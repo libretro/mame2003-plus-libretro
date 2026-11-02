@@ -229,6 +229,8 @@ void retro_set_environment(retro_environment_t cb)
     filestream_vfs_init(&vfs_iface_info);
     path_vfs_init(&vfs_iface_info);
   }
+
+  init_core_options(false);
 }
 
 
@@ -323,7 +325,7 @@ bool retro_load_game(const struct retro_game_info *game)
   log_cb(RETRO_LOG_INFO, LOGPRE "   save path: %s\n", options.libretro_save_path);
 
 
-  init_core_options();
+  init_core_options(true);
   update_variables(true);
 
   configure_cyclone_mode(driverIndex);
