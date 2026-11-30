@@ -4646,7 +4646,13 @@ READ32_HANDLER( psx_gpu_r )
 		break;
 	case 0x01:
 		/*verboselog( 1, "read GPU status (%08x)\n", m_n_gpustatus );*/
-		data = m_n_gpustatus;
+		/* bit 31, as current MAME: the field (bit 13) when interlaced, else the parity of the line being drawn */
+		data = m_n_gpustatus & ~( 1L << 31 );
+		if( ( ( m_n_gpustatus & ( 1L << 22 ) ) != 0 && ( m_n_gpustatus & ( 1L << 13 ) ) != 0 ) ||
+			( ( m_n_gpustatus & ( 1L << 22 ) ) == 0 && ( cpu_getscanline() & 1 ) != 0 ) )
+		{
+			data |= ( 1L << 31 );
+		}
 		break;
 	default:
 		/*verboselog( 0, "gpu_r( %08x, %08x ) unknown register\n", offset, mem_mask );*/
@@ -4658,7 +4664,15 @@ READ32_HANDLER( psx_gpu_r )
 
 INTERRUPT_GEN( psx_vblank )
 {
-	m_n_gpustatus ^= ( 1L << 31 );
+	/* the interlace field flips every vblank, as current MAME */
+	if( ( m_n_gpustatus & ( 1L << 22 ) ) != 0 )
+	{
+		m_n_gpustatus ^= ( 1L << 13 );
+	}
+	else
+	{
+		m_n_gpustatus |= ( 1L << 13 );
+	}
 	psx_irq_set( 0x0001 );
 }
 
