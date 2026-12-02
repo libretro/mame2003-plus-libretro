@@ -7,3 +7,5 @@
 *.d
 package.json
 .npmignore
+/tools/vfs_test/vfs_test
+/tools/vfs_test/vfs_test_scratch/

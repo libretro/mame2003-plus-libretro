@@ -4,6 +4,7 @@
 #include "osd_cpu.h"
 #include "mame2003.h"
 #include <stdio.h>
+#include <streams/file_stream.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -38,7 +39,7 @@ struct zipent {
 
 typedef struct _ZIP {
 	char* zip; /* zip name */
-	FILE* fp; /* zip handler */
+	RFILE* fp; /* zip handler */
 	int pathtype,pathindex;	/* additional path info */
 	long length; /* length of zip file */
 

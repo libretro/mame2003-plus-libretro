@@ -45,7 +45,7 @@ struct _mame_file
 #ifdef DEBUG_COOKIE
 	UINT32 debug_cookie;
 #endif
-	FILE *file;
+	RFILE *file;
 	UINT8 *data;
 	UINT64 offset;
 	UINT64 length;
@@ -288,16 +288,16 @@ int osd_get_path_info(int pathtype, int pathindex, const char *filename)
    return PATH_NOT_FOUND;
 }
 
-FILE* osd_fopen(int pathtype, int pathindex, const char *filename, const char *mode)
+RFILE* osd_fopen(int pathtype, int pathindex, const char *filename, unsigned mode)
 {
    char buffer[PATH_MAX_LENGTH]= {0};
    char currDir[PATH_MAX_LENGTH]= {0};
-   FILE* out;
+   RFILE* out;
 
    osd_get_path(pathtype, currDir);
    snprintf(buffer, PATH_MAX_LENGTH, "%s%c%s", currDir, PATH_DEFAULT_SLASH_C(), filename);
 
-   out = fopen(buffer, mode);
+   out = filestream_open(buffer, mode, RETRO_VFS_FILE_ACCESS_HINT_NONE);
    if (out)  log_cb(RETRO_LOG_DEBUG, LOGPRE "(osd_fopen) opened the file:  %s\n", buffer);
    else  log_cb(RETRO_LOG_DEBUG, LOGPRE "(osd_fopen) failed to open file:  %s\n", buffer);
 
@@ -359,7 +359,7 @@ void mame_fclose(mame_file *file)
 	switch (file->type)
 	{
 		case PLAIN_FILE:
-			fclose(file->file);
+			filestream_close(file->file);
 			break;
 
 		case ZIPPED_FILE:
@@ -440,7 +440,14 @@ UINT32 mame_fread(mame_file *file, void *buffer, UINT32 length)
 	switch (file->type)
 	{
 		case PLAIN_FILE:
-			return fread(buffer, 1, length, file->file);
+		{
+			int64_t got = filestream_read(file->file, buffer, length);
+			if (got < 0)
+				got = 0;
+			if ((UINT32)got < length)
+				file->eof = 1;
+			return (UINT32)got;
+		}
 
 		case ZIPPED_FILE:
 		case RAM_FILE:
@@ -477,7 +484,10 @@ UINT32 mame_fwrite(mame_file *file, const void *buffer, UINT32 length)
 	switch (file->type)
 	{
 		case PLAIN_FILE:
-			return fwrite(buffer, 1, length, file->file);
+		{
+			int64_t put = filestream_write(file->file, buffer, length);
+			return put < 0 ? 0 : (UINT32)put;
+		}
 	}
 
 	return 0;
@@ -497,7 +507,17 @@ int mame_fseek(mame_file *file, INT64 offset, int whence)
 	switch (file->type)
 	{
 		case PLAIN_FILE:
-			return fseek(file->file, offset, whence);
+		{
+			int position = RETRO_VFS_SEEK_POSITION_START;
+			if (whence == SEEK_CUR)
+				position = RETRO_VFS_SEEK_POSITION_CURRENT;
+			else if (whence == SEEK_END)
+				position = RETRO_VFS_SEEK_POSITION_END;
+			if (filestream_seek(file->file, offset, position) < 0)
+				return -1;
+			file->eof = 0;
+			return 0;
+		}
 
 		case ZIPPED_FILE:
 		case RAM_FILE:
@@ -557,14 +577,7 @@ UINT64 mame_fsize(mame_file *file)
 	switch (file->type)
 	{
 		case PLAIN_FILE:
-		{
-			int size, offs;
-			offs = ftell(file->file);
-			fseek(file->file, 0, SEEK_END);
-			size = ftell(file->file);
-			fseek(file->file, offs, SEEK_SET);
-			return size;
-		}
+			return (int)filestream_get_size(file->file);
 
 		case RAM_FILE:
 		case ZIPPED_FILE:
@@ -599,8 +612,9 @@ int mame_fgetc(mame_file *file)
 	switch (file->type)
 	{
 		case PLAIN_FILE:
-			if (fread(&buffer, 1, 1, file->file) == 1)
+			if (filestream_read(file->file, &buffer, 1) == 1)
 				return buffer;
+			file->eof = 1;
 			return EOF;
 
 		case RAM_FILE:
@@ -626,16 +640,11 @@ int mame_ungetc(int c, mame_file *file)
 	switch (file->type)
 	{
 		case PLAIN_FILE:
-			if (feof(file->file))
-			{
-				if (fseek(file->file, 0, SEEK_CUR))
-					return c;
-			}
-			else
-			{
-				if (fseek(file->file, -1, SEEK_CUR))
-					return c;
-			}
+			if (file->eof)
+				file->eof = 0;
+			else if (filestream_seek(file->file, -1,
+						RETRO_VFS_SEEK_POSITION_CURRENT) < 0)
+				return c;
 			return EOF;
 
 		case RAM_FILE:
@@ -714,7 +723,7 @@ int mame_feof(mame_file *file)
 	switch (file->type)
 	{
 		case PLAIN_FILE:
-			return feof(file->file);
+			return file->eof;
 
 		case RAM_FILE:
 		case ZIPPED_FILE:
@@ -736,7 +745,7 @@ UINT64 mame_ftell(mame_file *file)
 	switch (file->type)
 	{
 		case PLAIN_FILE:
-			return ftell(file->file);
+			return filestream_tell(file->file);
 
 		case RAM_FILE:
 		case ZIPPED_FILE:
@@ -920,7 +929,12 @@ const char *get_extension_for_filetype(int filetype)
 
 static mame_file *generic_fopen(int pathtype, const char *gamename, const char *filename, const char* hash, UINT32 flags)
 {
-	static const char *access_modes[] = { "rb", "rb", "wb", "r+b" };
+	static const unsigned access_modes[] = {
+		RETRO_VFS_FILE_ACCESS_READ,
+		RETRO_VFS_FILE_ACCESS_READ,
+		RETRO_VFS_FILE_ACCESS_WRITE,
+		RETRO_VFS_FILE_ACCESS_READ_WRITE | RETRO_VFS_FILE_ACCESS_UPDATE_EXISTING
+	};
 	const char *extension = get_extension_for_filetype(pathtype);
 	int pathcount = osd_get_path_count(pathtype);
 	int pathindex, pathstart, pathstop, pathinc;
@@ -986,7 +1000,7 @@ static mame_file *generic_fopen(int pathtype, const char *gamename, const char *
 				file.type = PLAIN_FILE;
 				file.file = osd_fopen(pathtype, pathindex, name, access_modes[flags & 3]);
 				if (file.file == NULL && (flags & 3) == 3)
-					file.file = osd_fopen(pathtype, pathindex, name, "w+b");
+					file.file = osd_fopen(pathtype, pathindex, name, RETRO_VFS_FILE_ACCESS_READ_WRITE);
 				if (file.file != NULL)
 					break;
 			}
@@ -1121,54 +1135,41 @@ static mame_file *generic_fopen(int pathtype, const char *gamename, const char *
 
 static int checksum_file(int pathtype, int pathindex, const char *file, UINT8 **p, UINT64 *size, char* hash)
 {
-	UINT64 length;
+	int64_t length;
 	UINT8 *data;
-	FILE *f;
+	RFILE *f;
 	unsigned int functions;
 
 	/* open the file */
-	f = osd_fopen(pathtype, pathindex, file, "rb");
+	f = osd_fopen(pathtype, pathindex, file, RETRO_VFS_FILE_ACCESS_READ);
 	if (!f)
 		return -1;
 
 	/* determine length of file */
-	if (fseek(f, 0L, SEEK_END) != 0)
+	length = filestream_get_size(f);
+	if (length < 0)
 	{
-		fclose(f);
-		return -1;
-	}
-
-	length = ftell(f);
-	if (length == -1L)
-	{
-		fclose(f);
+		filestream_close(f);
 		return -1;
 	}
 
 	/* allocate space for entire file */
-	data = malloc(length);
+	data = malloc((size_t)length);
 	if (!data)
 	{
-		fclose(f);
+		filestream_close(f);
 		return -1;
 	}
 
 	/* read entire file into memory */
-	if (fseek(f, 0L, SEEK_SET) != 0)
+	if (filestream_read(f, data, length) != length)
 	{
 		free(data);
-		fclose(f);
+		filestream_close(f);
 		return -1;
 	}
 
-	if (fread(data, 1, length, f) != length)
-	{
-		free(data);
-		fclose(f);
-		return -1;
-	}
-
-	*size = length;
+	*size = (UINT64)length;
 
 
 	/* compute the checksums (only the functions for which we have an expected
@@ -1177,7 +1178,7 @@ static int checksum_file(int pathtype, int pathindex, const char *file, UINT8 **
 	functions = hash_data_used_functions(hash);
 	if (options.crc_only && (functions & HASH_CRC))
 		functions = HASH_CRC;
-	hash_compute(hash, data, length, functions);
+	hash_compute(hash, data, (unsigned int)length, functions);
 
 	/* if the caller wants the data, give it away, otherwise free it */
 	if (p)
@@ -1186,7 +1187,7 @@ static int checksum_file(int pathtype, int pathindex, const char *file, UINT8 **
 		free(data);
 
 	/* close the file */
-	fclose(f);
+	filestream_close(f);
 	return 0;
 }
 

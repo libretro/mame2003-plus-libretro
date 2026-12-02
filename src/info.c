@@ -13,7 +13,7 @@
 #define XML_TOP "game"
 
 /* Print a free format string */
-static void print_free_string(FILE* out, const char* s)
+static void print_free_string(RFILE* out, const char* s)
 {
     if (s)
     {
@@ -21,22 +21,22 @@ static void print_free_string(FILE* out, const char* s)
         {
             switch (*s)
             {
-                case '\"' : fprintf(out, "&quot;"); break;
-                case '&'  : fprintf(out, "&amp;"); break;
-                case '<'  : fprintf(out, "&lt;"); break;
-                case '>'  : fprintf(out, "&gt;"); break;
+                case '\"' : filestream_printf(out, "&quot;"); break;
+                case '&'  : filestream_printf(out, "&amp;"); break;
+                case '<'  : filestream_printf(out, "&lt;"); break;
+                case '>'  : filestream_printf(out, "&gt;"); break;
                 default:
                     if (*s>=' ' && *s<='~')
-                        fprintf(out, "%c", *s);
+                        filestream_printf(out, "%c", *s);
                     else
-                        fprintf(out, "&#%d;", (unsigned)(unsigned char)*s);
+                        filestream_printf(out, "&#%d;", (unsigned)(unsigned char)*s);
             }
             ++s;
         }
     }
 }
 
-static void print_game_switch(FILE* out, const struct GameDriver* game)
+static void print_game_switch(RFILE* out, const struct GameDriver* game)
 {
 	const struct InputPortTiny* input = game->input_ports;
 
@@ -46,34 +46,34 @@ static void print_game_switch(FILE* out, const struct GameDriver* game)
 		{
 			int def = input->default_value;
 
-			fprintf(out, "\t\t<dipswitch name=\"");
+			filestream_printf(out, "\t\t<dipswitch name=\"");
 			print_free_string(out, input->name);
-			fprintf(out, "%s", "\">\n");
+			filestream_printf(out, "%s", "\">\n");
 			++input;
 
 			while ((input->type & ~IPF_MASK)==IPT_DIPSWITCH_SETTING)
 			{
-				fprintf(out, "\t\t\t<dipvalue name=\"");
+				filestream_printf(out, "\t\t\t<dipvalue name=\"");
 				print_free_string(out, input->name);
-				fprintf(out, "%s", "\"");
+				filestream_printf(out, "%s", "\"");
 				if (def == input->default_value)
 				{
-					fprintf(out, " default=\"yes\"");
+					filestream_printf(out, " default=\"yes\"");
 				}
 
-				fprintf(out, "%s", "/>\n");
+				filestream_printf(out, "%s", "/>\n");
 
 				++input;
 			}
 
-			fprintf(out, "\t\t</dipswitch>\n");
+			filestream_printf(out, "\t\t</dipswitch>\n");
 		}
 		else
 			++input;
 	}
 }
 
-static void print_game_input(FILE* out, const struct GameDriver* game)
+static void print_game_input(RFILE* out, const struct GameDriver* game)
 {
 	const struct InputPortTiny* input = game->input_ports;
 	int nplayer = 0;
@@ -226,22 +226,22 @@ static void print_game_input(FILE* out, const struct GameDriver* game)
 		++input;
 	}
 
-	fprintf(out, "\t\t<input");
-	fprintf(out, " players=\"%d\"", nplayer );
+	filestream_printf(out, "\t\t<input");
+	filestream_printf(out, " players=\"%d\"", nplayer );
 	if (control)
-		fprintf(out, " control=\"%s\"", control );
+		filestream_printf(out, " control=\"%s\"", control );
 	if (nbutton)
-		fprintf(out, " buttons=\"%d\"", nbutton );
+		filestream_printf(out, " buttons=\"%d\"", nbutton );
 	if (ncoin)
-		fprintf(out, " coins=\"%d\"", ncoin );
+		filestream_printf(out, " coins=\"%d\"", ncoin );
 	if (service)
-		fprintf(out, " service=\"%s\"", service );
+		filestream_printf(out, " service=\"%s\"", service );
 	if (tilt)
-		fprintf(out, " tilt=\"%s\"", tilt );
-	fprintf(out, "/>\n");
+		filestream_printf(out, " tilt=\"%s\"", tilt );
+	filestream_printf(out, "/>\n");
 }
 
-static void print_game_bios(FILE* out, const struct GameDriver* game)
+static void print_game_bios(RFILE* out, const struct GameDriver* game)
 {
 	const struct SystemBios *thisbios;
 
@@ -253,16 +253,16 @@ static void print_game_bios(FILE* out, const struct GameDriver* game)
 	/* Match against bios short names */
 	while(!BIOSENTRY_ISEND(thisbios))
 	{
-		fprintf(out, "\t\t<biosset");
+		filestream_printf(out, "\t\t<biosset");
 
 		if (thisbios->_name)
-			fprintf(out, " name=\"%s\"", thisbios->_name);
+			filestream_printf(out, " name=\"%s\"", thisbios->_name);
 		if (thisbios->_description)
-			fprintf(out, " description=\"%s\"", thisbios->_description);
+			filestream_printf(out, " description=\"%s\"", thisbios->_description);
 		if (thisbios->value == 0)
-			fprintf(out, " default=\"yes\"");
+			filestream_printf(out, " default=\"yes\"");
 
-		fprintf(out, "/>\n");
+		filestream_printf(out, "/>\n");
 
 		thisbios++;
 	}
@@ -353,7 +353,7 @@ static const struct GameDriver *xml_dat_parent(const struct GameDriver* game)
 	return NULL;
 }
 
-static void print_game_rom(FILE* out, const struct GameDriver* game)
+static void print_game_rom(RFILE* out, const struct GameDriver* game)
 {
 	const struct RomModule *region, *rom, *chunk;
 	const struct RomModule *pregion, *prom, *fprom=NULL;
@@ -428,18 +428,18 @@ static void print_game_rom(FILE* out, const struct GameDriver* game)
 
 
 			if (!is_disk)
-				fprintf(out, "\t\t<rom");
+				filestream_printf(out, "\t\t<rom");
 			else
-				fprintf(out, "\t\t<disk");
+				filestream_printf(out, "\t\t<disk");
 
 			if (*name)
-				fprintf(out, " name=\"%s\"", name);
+				filestream_printf(out, " name=\"%s\"", name);
 			if (!is_disk && in_parent)
-				fprintf(out, " merge=\"%s\"", ROM_GETNAME(fprom));
+				filestream_printf(out, " merge=\"%s\"", ROM_GETNAME(fprom));
 			if (!is_disk && found_bios)
-				fprintf(out, " bios=\"%s\"", bios_name);
+				filestream_printf(out, " bios=\"%s\"", bios_name);
 			if (!is_disk)
-				fprintf(out, " size=\"%d\"", length);
+				filestream_printf(out, " size=\"%d\"", length);
 
 			/* dump checksum information only if there is a known dump */
 			if (!hash_data_has_info(ROM_GETHASHDATA(rom), HASH_INFO_NO_DUMP))
@@ -452,76 +452,76 @@ static void print_game_rom(FILE* out, const struct GameDriver* game)
 
 					if (hash_data_extract_printable_checksum(ROM_GETHASHDATA(rom), func, checksum))
 					{
-						fprintf(out, " %s=\"%s\"", func_name, checksum);
+						filestream_printf(out, " %s=\"%s\"", func_name, checksum);
 					}
 				}
 			}
 
 			switch (ROMREGION_GETTYPE(region))
 			{
-				case REGION_CPU1:   fprintf(out, " region=\"cpu1\""); break;
-				case REGION_CPU2:   fprintf(out, " region=\"cpu2\""); break;
-				case REGION_CPU3:   fprintf(out, " region=\"cpu3\""); break;
-				case REGION_CPU4:   fprintf(out, " region=\"cpu4\""); break;
-				case REGION_CPU5:   fprintf(out, " region=\"cpu5\""); break;
-				case REGION_CPU6:   fprintf(out, " region=\"cpu6\""); break;
-				case REGION_CPU7:   fprintf(out, " region=\"cpu7\""); break;
-				case REGION_CPU8:   fprintf(out, " region=\"cpu8\""); break;
-				case REGION_GFX1:   fprintf(out, " region=\"gfx1\""); break;
-				case REGION_GFX2:   fprintf(out, " region=\"gfx2\""); break;
-				case REGION_GFX3:   fprintf(out, " region=\"gfx3\""); break;
-				case REGION_GFX4:   fprintf(out, " region=\"gfx4\""); break;
-				case REGION_GFX5:   fprintf(out, " region=\"gfx5\""); break;
-				case REGION_GFX6:   fprintf(out, " region=\"gfx6\""); break;
-				case REGION_GFX7:   fprintf(out, " region=\"gfx7\""); break;
-				case REGION_GFX8:   fprintf(out, " region=\"gfx8\""); break;
-				case REGION_PROMS:  fprintf(out, " region=\"proms\""); break;
-				case REGION_SOUND1: fprintf(out, " region=\"sound1\""); break;
-				case REGION_SOUND2: fprintf(out, " region=\"sound2\""); break;
-				case REGION_SOUND3: fprintf(out, " region=\"sound3\""); break;
-				case REGION_SOUND4: fprintf(out, " region=\"sound4\""); break;
-				case REGION_SOUND5: fprintf(out, " region=\"sound5\""); break;
-				case REGION_SOUND6: fprintf(out, " region=\"sound6\""); break;
-				case REGION_SOUND7: fprintf(out, " region=\"sound7\""); break;
-				case REGION_SOUND8: fprintf(out, " region=\"sound8\""); break;
-				case REGION_USER1:  fprintf(out, " region=\"user1\""); break;
-				case REGION_USER2:  fprintf(out, " region=\"user2\""); break;
-				case REGION_USER3:  fprintf(out, " region=\"user3\""); break;
-				case REGION_USER4:  fprintf(out, " region=\"user4\""); break;
-				case REGION_USER5:  fprintf(out, " region=\"user5\""); break;
-				case REGION_USER6:  fprintf(out, " region=\"user6\""); break;
-				case REGION_USER7:  fprintf(out, " region=\"user7\""); break;
-				case REGION_USER8:  fprintf(out, " region=\"user8\""); break;
-				case REGION_DISKS:  fprintf(out, " region=\"disks\""); break;
-				default:            fprintf(out, " region=\"0x%x\"", ROMREGION_GETTYPE(region));
+				case REGION_CPU1:   filestream_printf(out, " region=\"cpu1\""); break;
+				case REGION_CPU2:   filestream_printf(out, " region=\"cpu2\""); break;
+				case REGION_CPU3:   filestream_printf(out, " region=\"cpu3\""); break;
+				case REGION_CPU4:   filestream_printf(out, " region=\"cpu4\""); break;
+				case REGION_CPU5:   filestream_printf(out, " region=\"cpu5\""); break;
+				case REGION_CPU6:   filestream_printf(out, " region=\"cpu6\""); break;
+				case REGION_CPU7:   filestream_printf(out, " region=\"cpu7\""); break;
+				case REGION_CPU8:   filestream_printf(out, " region=\"cpu8\""); break;
+				case REGION_GFX1:   filestream_printf(out, " region=\"gfx1\""); break;
+				case REGION_GFX2:   filestream_printf(out, " region=\"gfx2\""); break;
+				case REGION_GFX3:   filestream_printf(out, " region=\"gfx3\""); break;
+				case REGION_GFX4:   filestream_printf(out, " region=\"gfx4\""); break;
+				case REGION_GFX5:   filestream_printf(out, " region=\"gfx5\""); break;
+				case REGION_GFX6:   filestream_printf(out, " region=\"gfx6\""); break;
+				case REGION_GFX7:   filestream_printf(out, " region=\"gfx7\""); break;
+				case REGION_GFX8:   filestream_printf(out, " region=\"gfx8\""); break;
+				case REGION_PROMS:  filestream_printf(out, " region=\"proms\""); break;
+				case REGION_SOUND1: filestream_printf(out, " region=\"sound1\""); break;
+				case REGION_SOUND2: filestream_printf(out, " region=\"sound2\""); break;
+				case REGION_SOUND3: filestream_printf(out, " region=\"sound3\""); break;
+				case REGION_SOUND4: filestream_printf(out, " region=\"sound4\""); break;
+				case REGION_SOUND5: filestream_printf(out, " region=\"sound5\""); break;
+				case REGION_SOUND6: filestream_printf(out, " region=\"sound6\""); break;
+				case REGION_SOUND7: filestream_printf(out, " region=\"sound7\""); break;
+				case REGION_SOUND8: filestream_printf(out, " region=\"sound8\""); break;
+				case REGION_USER1:  filestream_printf(out, " region=\"user1\""); break;
+				case REGION_USER2:  filestream_printf(out, " region=\"user2\""); break;
+				case REGION_USER3:  filestream_printf(out, " region=\"user3\""); break;
+				case REGION_USER4:  filestream_printf(out, " region=\"user4\""); break;
+				case REGION_USER5:  filestream_printf(out, " region=\"user5\""); break;
+				case REGION_USER6:  filestream_printf(out, " region=\"user6\""); break;
+				case REGION_USER7:  filestream_printf(out, " region=\"user7\""); break;
+				case REGION_USER8:  filestream_printf(out, " region=\"user8\""); break;
+				case REGION_DISKS:  filestream_printf(out, " region=\"disks\""); break;
+				default:            filestream_printf(out, " region=\"0x%x\"", ROMREGION_GETTYPE(region));
 		}
 
 		if (!is_disk)
 		{
 
             if (hash_data_has_info(ROM_GETHASHDATA(rom), HASH_INFO_NO_DUMP))
-                fprintf(out, " status=\"nodump\"");
+                filestream_printf(out, " status=\"nodump\"");
             if (hash_data_has_info(ROM_GETHASHDATA(rom), HASH_INFO_BAD_DUMP))
-                fprintf(out, " status=\"baddump\"");
+                filestream_printf(out, " status=\"baddump\"");
             if (ROMREGION_GETFLAGS(region) & ROMREGION_DISPOSE)
-                fprintf(out, " dispose=\"yes\"");
+                filestream_printf(out, " dispose=\"yes\"");
             if (ROMREGION_GETFLAGS(region) & ROMREGION_SOUNDONLY)
-                fprintf(out, " soundonly=\"yes\"");
+                filestream_printf(out, " soundonly=\"yes\"");
 
-			fprintf(out, " offset=\"%x\"", offset);
-			fprintf(out, "/>\n");
+			filestream_printf(out, " offset=\"%x\"", offset);
+			filestream_printf(out, "/>\n");
 		}
 		else
 		{
-			fprintf(out, " index=\"%x\"", DISK_GETINDEX(rom));
-			fprintf(out, "/>\n");
+			filestream_printf(out, " index=\"%x\"", DISK_GETINDEX(rom));
+			filestream_printf(out, "/>\n");
 		}
 	}
 
 }
 
 static int sampleof;
-static void print_game_sampleof(FILE* out, const struct GameDriver* game)
+static void print_game_sampleof(RFILE* out, const struct GameDriver* game)
 {
 #if (HAS_SAMPLES)
 	struct InternalMachineDriver drv;
@@ -538,7 +538,7 @@ static void print_game_sampleof(FILE* out, const struct GameDriver* game)
 			if (samplenames[k][0]=='*'){
 				/* output sampleof only if different from game name */
 				if (strcmp(samplenames[k] + 1, game->name)!=0){
-					fprintf(out, " sampleof=\"%s\"", samplenames[k] + 1);
+					filestream_printf(out, " sampleof=\"%s\"", samplenames[k] + 1);
 					sampleof=1;
 					++k;
 				}
@@ -548,7 +548,7 @@ static void print_game_sampleof(FILE* out, const struct GameDriver* game)
 #endif
 }
 
-static void print_game_sample(FILE* out, const struct GameDriver* game)
+static void print_game_sample(RFILE* out, const struct GameDriver* game)
 {
 #if (HAS_SAMPLES)
 	struct InternalMachineDriver drv;
@@ -577,7 +577,7 @@ static void print_game_sample(FILE* out, const struct GameDriver* game)
 						while (l<k && strcmp(samplenames[k],samplenames[l])!=0)
 							++l;
 						if (l==k)
-							fprintf(out, "\t\t<sample name=\"%s\"/>\n", samplenames[k]);
+							filestream_printf(out, "\t\t<sample name=\"%s\"/>\n", samplenames[k]);
 					}
 						++k;
 				}
@@ -587,7 +587,7 @@ static void print_game_sample(FILE* out, const struct GameDriver* game)
 #endif
 }
 
-static void print_game_micro(FILE* out, const struct GameDriver* game)
+static void print_game_micro(RFILE* out, const struct GameDriver* game)
 {
 	struct InternalMachineDriver driver;
 	const struct MachineCPU* cpu;
@@ -602,17 +602,17 @@ static void print_game_micro(FILE* out, const struct GameDriver* game)
 	{
 		if (cpu[j].cpu_type!=0)
 		{
-			fprintf(out, "\t\t<chip");
+			filestream_printf(out, "\t\t<chip");
 			if (cpu[j].cpu_flags & CPU_AUDIO_CPU)
-				fprintf(out, " type=\"cpu\" soundonly=\"yes\"");
+				filestream_printf(out, " type=\"cpu\" soundonly=\"yes\"");
 			else
-				fprintf(out, " type=\"cpu\"");
+				filestream_printf(out, " type=\"cpu\"");
 
-			fprintf(out, " name=\"");
+			filestream_printf(out, " name=\"");
 			print_free_string(out, cputype_name(cpu[j].cpu_type));
-			fprintf(out, "%s", "\"");
+			filestream_printf(out, "%s", "\"");
 
-			fprintf(out, " clock=\"%d\"/>\n", cpu[j].cpu_clock);
+			filestream_printf(out, " clock=\"%d\"/>\n", cpu[j].cpu_clock);
 		}
 	}
 
@@ -627,18 +627,18 @@ static void print_game_micro(FILE* out, const struct GameDriver* game)
 
 			for(l=0;l<num;++l)
 			{
-				fprintf(out, "\t\t<chip type=\"audio\" name=\"");
+				filestream_printf(out, "\t\t<chip type=\"audio\" name=\"");
 				print_free_string(out, sound_name(&sound[j]));
-				fprintf(out, "%s", "\"");
+				filestream_printf(out, "%s", "\"");
 				if (sound_clock(&sound[j]))
-					fprintf(out, " clock=\"%d\"", sound_clock(&sound[j]));
-				fprintf(out, "/>\n");
+					filestream_printf(out, " clock=\"%d\"", sound_clock(&sound[j]));
+				filestream_printf(out, "/>\n");
 			}
 		}
 	}
 }
 
-static void print_game_video(FILE* out, const struct GameDriver* game)
+static void print_game_video(RFILE* out, const struct GameDriver* game)
 {
 	struct InternalMachineDriver driver;
 
@@ -651,15 +651,15 @@ static void print_game_video(FILE* out, const struct GameDriver* game)
 
 	expand_machine_driver(game->drv, &driver);
 
-	fprintf(out, "\t\t<video");
+	filestream_printf(out, "\t\t<video");
 	if (driver.video_attributes & VIDEO_TYPE_VECTOR)
 	{
-		fprintf(out, " screen=\"vector\"");
+		filestream_printf(out, " screen=\"vector\"");
 		showxy = 0;
 	}
 	else
 	{
-		fprintf(out, " screen=\"raster\"");
+		filestream_printf(out, " screen=\"raster\"");
 		showxy = 1;
 	}
 
@@ -688,16 +688,16 @@ static void print_game_video(FILE* out, const struct GameDriver* game)
 		orientation = 0;
 	}
 
-	fprintf(out, " orientation=\"%s\"", orientation ? "vertical" : "horizontal" );
+	filestream_printf(out, " orientation=\"%s\"", orientation ? "vertical" : "horizontal" );
 	if (showxy)
 	{
-		fprintf(out, " width=\"%d\" height=\"%d\"", dx, dy);
+		filestream_printf(out, " width=\"%d\" height=\"%d\"", dx, dy);
 	}
 
-	fprintf(out, " aspectx=\"%d\" aspecty=\"%d\" refresh=\"%f\"/>\n", ax, ay, driver.frames_per_second);
+	filestream_printf(out, " aspectx=\"%d\" aspecty=\"%d\" refresh=\"%f\"/>\n", ax, ay, driver.frames_per_second);
 }
 
-static void print_game_sound(FILE* out, const struct GameDriver* game)
+static void print_game_sound(RFILE* out, const struct GameDriver* game)
 {
 	struct InternalMachineDriver driver;
 	const struct MachineCPU* cpu;
@@ -726,75 +726,75 @@ static void print_game_sound(FILE* out, const struct GameDriver* game)
 		++i;
 	}
 
-	fprintf(out, "\t\t<sound");
+	filestream_printf(out, "\t\t<sound");
 
 	/* sound channel */
 	if (has_sound)
 	{
 		if (driver.sound_attributes & SOUND_SUPPORTS_STEREO)
-			fprintf(out, " channels=\"2\"");
+			filestream_printf(out, " channels=\"2\"");
 		else
-			fprintf(out, " channels=\"1\"");
+			filestream_printf(out, " channels=\"1\"");
 	}
 	else
-		fprintf(out, " channels=\"0\"");
+		filestream_printf(out, " channels=\"0\"");
 
-	fprintf(out, "/>\n");
+	filestream_printf(out, "/>\n");
 }
 
 #define HISTORY_BUFFER_MAX 16384
 
-static void print_game_history(FILE* out, const struct GameDriver* game)
+static void print_game_history(RFILE* out, const struct GameDriver* game)
 {
 	char buffer[HISTORY_BUFFER_MAX];
 
 	if (load_driver_history(game,buffer,HISTORY_BUFFER_MAX)==0)
 	{
-		fprintf(out, "\t\t<history>");
+		filestream_printf(out, "\t\t<history>");
 		print_free_string(out, buffer);
-		fprintf(out, "</history>\n");
+		filestream_printf(out, "</history>\n");
 	}
 }
 
-static void print_game_driver(FILE* out, const struct GameDriver* game)
+static void print_game_driver(RFILE* out, const struct GameDriver* game)
 {
 	struct InternalMachineDriver driver;
 
 	expand_machine_driver(game->drv, &driver);
 
-	fprintf(out, "\t\t<driver");
+	filestream_printf(out, "\t\t<driver");
 	if (game->flags & GAME_NOT_WORKING)
-		fprintf(out, " status=\"preliminary\"");
+		filestream_printf(out, " status=\"preliminary\"");
 	else if (game->flags & GAME_UNEMULATED_PROTECTION)
-		fprintf(out, " status=\"protection\"");
+		filestream_printf(out, " status=\"protection\"");
 	else
-		fprintf(out, " status=\"good\"");
+		filestream_printf(out, " status=\"good\"");
 
 	if (game->flags & GAME_WRONG_COLORS)
-		fprintf(out, " color=\"preliminary\"");
+		filestream_printf(out, " color=\"preliminary\"");
 	else if (game->flags & GAME_IMPERFECT_COLORS)
-		fprintf(out, " color=\"imperfect\"");
+		filestream_printf(out, " color=\"imperfect\"");
 	else
-		fprintf(out, " color=\"good\"");
+		filestream_printf(out, " color=\"good\"");
 
 	if (game->flags & GAME_NO_SOUND)
-		fprintf(out, " sound=\"preliminary\"");
+		filestream_printf(out, " sound=\"preliminary\"");
 	else if (game->flags & GAME_IMPERFECT_SOUND)
-		fprintf(out, " sound=\"imperfect\"");
+		filestream_printf(out, " sound=\"imperfect\"");
 	else
-		fprintf(out, " sound=\"good\"");
+		filestream_printf(out, " sound=\"good\"");
 
 	if (game->flags & GAME_IMPERFECT_GRAPHICS)
-		fprintf(out, " graphic=\"imperfect\"");
+		filestream_printf(out, " graphic=\"imperfect\"");
 	else
-		fprintf(out, " graphic=\"good\"");
+		filestream_printf(out, " graphic=\"good\"");
 
-	fprintf(out, " palettesize=\"%d\"/>\n", driver.total_colors);
+	filestream_printf(out, " palettesize=\"%d\"/>\n", driver.total_colors);
 
 }
 
 /* Print the MAME info record for a game */
-static void print_game_info(FILE* out, const struct GameDriver* game)
+static void print_game_info(RFILE* out, const struct GameDriver* game)
 {
 	extern struct GameDriver driver_0;
 	const char *start;
@@ -805,42 +805,42 @@ static void print_game_info(FILE* out, const struct GameDriver* game)
 
 	parent = xml_dat_parent(game);
 
-	fprintf(out, "\t<" XML_TOP);
+	filestream_printf(out, "\t<" XML_TOP);
 
-	fprintf(out, " name=\"%s\"", game->name ); /* use GameDrv "name" field as the filename */
+	filestream_printf(out, " name=\"%s\"", game->name ); /* use GameDrv "name" field as the filename */
 
 	start = strrchr(game->source_file, '/');
 	if (!start)
 		start = strrchr(game->source_file, '\\');
 	if (!start)
 		start = game->source_file - 1;
-	fprintf(out, " sourcefile=\"%s\"", start + 1);
+	filestream_printf(out, " sourcefile=\"%s\"", start + 1);
 
 
 	if (parent && !(parent->flags & NOT_A_DRIVER))
-		fprintf(out, " cloneof=\"%s\"", parent->name);
+		filestream_printf(out, " cloneof=\"%s\"", parent->name);
 
 	if (parent && parent != &driver_0)
-		fprintf(out, " romof=\"%s\"", parent->name);
+		filestream_printf(out, " romof=\"%s\"", parent->name);
 
 	if (xml_dat_mode != XML_DAT_CHDS)
 		print_game_sampleof(out, game);
 
-	fprintf(out, "%s", ">\n");
+	filestream_printf(out, "%s", ">\n");
 
-	fprintf(out, "\t\t<description>");
+	filestream_printf(out, "\t\t<description>");
 	print_free_string(out, game->description);
-	fprintf(out, "</description>\n");
+	filestream_printf(out, "</description>\n");
 
 	/* print the year */
 	if (game->year != NULL)
-		fprintf(out, "\t\t<year>%s</year>\n", game->year );
+		filestream_printf(out, "\t\t<year>%s</year>\n", game->year );
 
 	if (game->manufacturer)
 	{
-		fprintf(out, "\t\t<manufacturer>");
+		filestream_printf(out, "\t\t<manufacturer>");
 		print_free_string(out, game->manufacturer);
-		fprintf(out, "</manufacturer>\n");
+		filestream_printf(out, "</manufacturer>\n");
 	}
 
 /*	print_game_history(out, game); */
@@ -856,37 +856,37 @@ static void print_game_info(FILE* out, const struct GameDriver* game)
 	print_game_switch(out, game);
 	print_game_driver(out, game);
 
-	fprintf(out, "\t</" XML_TOP ">\n");
+	filestream_printf(out, "\t</" XML_TOP ">\n");
 }
 
 /* Print the resource info */
-static void print_resource_info(FILE* out, const struct GameDriver* game)
+static void print_resource_info(RFILE* out, const struct GameDriver* game)
 {
-	fprintf(out, "\t<" XML_TOP " runnable=\"no\" name=\"%s\">\n", game->name);
+	filestream_printf(out, "\t<" XML_TOP " runnable=\"no\" name=\"%s\">\n", game->name);
 
 	if (game->description)
 	{
-		fprintf(out, "\t\t<description>");
+		filestream_printf(out, "\t\t<description>");
 		print_free_string(out, game->description);
-		fprintf(out, "</description>\n");
+		filestream_printf(out, "</description>\n");
 	}
 
 	/* print the year */
 	if (game->year != NULL)
-		fprintf(out, "\t\t<year>%s</year>\n", game->year );
+		filestream_printf(out, "\t\t<year>%s</year>\n", game->year );
 
 	if (game->manufacturer)
 	{
-		fprintf(out, "\t\t<manufacturer>");
+		filestream_printf(out, "\t\t<manufacturer>");
 		print_free_string(out, game->manufacturer);
-		fprintf(out, "</manufacturer>\n");
+		filestream_printf(out, "</manufacturer>\n");
 	}
 
 	print_game_bios(out, game);
 	print_game_rom(out, game);
 	print_game_sample(out, game);
 
-	fprintf(out, "\t</" XML_TOP ">\n");
+	filestream_printf(out, "\t</" XML_TOP ">\n");
 }
 
 /* Import the driver object and print it as a resource */
@@ -902,7 +902,7 @@ static void print_resource_info(FILE* out, const struct GameDriver* game)
 static void print_xml_dat(const char *filename, int mode)
 {
     int driver_index = 0;
-    FILE *xml_dat = osd_fopen(FILETYPE_XML_DAT, 1, filename, "w+b");
+    RFILE *xml_dat = osd_fopen(FILETYPE_XML_DAT, 1, filename, RETRO_VFS_FILE_ACCESS_WRITE);
 
     if (xml_dat != NULL)
     {
@@ -914,7 +914,7 @@ static void print_xml_dat(const char *filename, int mode)
 
 	xml_dat_mode = mode;
 
-  fprintf(xml_dat,
+  filestream_printf(xml_dat,
 		"<?xml version=\"1.0\"?>\n"
 		"<!DOCTYPE " XML_ROOT " [\n"
 		"<!ELEMENT " XML_ROOT " (" XML_TOP "+)>\n"
@@ -1024,8 +1024,8 @@ static void print_xml_dat(const char *filename, int mode)
 	PRINT_RESOURCE(model1io);
 	PRINT_RESOURCE(model1io2);
 #endif
-	fprintf(xml_dat, "</" XML_ROOT ">\n");
-    fclose(xml_dat);
+	filestream_printf(xml_dat, "</" XML_ROOT ">\n");
+    filestream_close(xml_dat);
 	xml_dat_mode = XML_DAT_FULL;
 }
 
