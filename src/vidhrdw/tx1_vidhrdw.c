@@ -389,7 +389,7 @@ static void tx1_build_road_lut(void)
 	tx1_road_lut_valid = 1;
 }
 
-INLINE void tx1_draw_road_pixel(UINT8 *dst, const UINT8 *line_lut,
+static INLINE void tx1_draw_road_pixel(UINT8 *dst, const UINT8 *line_lut,
 									const UINT8 *apix, const UINT8 *bpix, UINT32 pixnuma, UINT32 pixnumb,
 									UINT32 bnk, UINT32 rorev, UINT32 eb, UINT32 r, UINT32 delr)
 {

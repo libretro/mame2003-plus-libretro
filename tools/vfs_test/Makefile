@@ -4,6 +4,11 @@
 #   make -C tools/vfs_test check SET=<set name> SET_DIR=<dir holding <set>.zip>
 #
 # Windows (MSYS2 MINGW64): the same; CORE defaults to the DLL there.
+#
+# Against a sanitizer build of the core, build the harness the same way:
+#   make -C tools/vfs_test check SET=... SET_DIR=... \
+#      CFLAGS="-O1 -g -std=c89 -D_DEFAULT_SOURCE -fsanitize=address,undefined" \
+#      LIBS="-ldl -fsanitize=address,undefined"
 CC      ?= cc
 CFLAGS  ?= -O1 -g -Wall -std=c89 -D_DEFAULT_SOURCE
 ROOT    := ../..

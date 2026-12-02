@@ -128,7 +128,7 @@ static UINT8 parity_table[256];
 
 const UINT8* v25v35_decryptiontable = 0;
 
-INLINE UINT8 fetchop(void)
+static INLINE UINT8 fetchop(void)
 {
 	UINT8 ret = cpu_readop((I.sregs[CS]<<4)+I.ip++);
 

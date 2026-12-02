@@ -11,6 +11,12 @@
  *    content path is checked, the archive is opened and read through
  *    the VFS, and the game runs.
  *
+ * The core is opened with every symbol bound up front, so a library
+ * that leaves one unresolved (a non-static inline the compiler did
+ * not inline, as at -O0) fails to open.  Run against a DEBUG=1 build
+ * for that, and against a SANITIZER=address,undefined build (with the
+ * harness built the same way) for leaks over a load and unload.
+ *
  * Usage:
  *   vfs_test <core library> <scratch dir> [<set name> <set dir>]
  */
@@ -323,11 +329,20 @@ static int core_open(const char *path, struct core *c)
    void *lib;
 #ifdef _WIN32
    lib = (void*)LoadLibraryA(path);
-#else
-   lib = dlopen(path, RTLD_NOW | RTLD_LOCAL);
-#endif
    if (!lib)
+   {
+      fprintf(stderr, "LoadLibrary: error %lu\n", (unsigned long)GetLastError());
       return 0;
+   }
+#else
+   /* RTLD_NOW: a symbol the library leaves unresolved fails here */
+   lib = dlopen(path, RTLD_NOW | RTLD_LOCAL);
+   if (!lib)
+   {
+      fprintf(stderr, "dlopen: %s\n", dlerror());
+      return 0;
+   }
+#endif
 #define SYM(field, name) *(void**)(&c->field) = core_sym(lib, name)
    SYM(set_environment,        "retro_set_environment");
    SYM(set_video_refresh,      "retro_set_video_refresh");

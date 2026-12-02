@@ -369,7 +369,7 @@ WRITE_HANDLER( tx1_ay8910_b_w )
 
  ***************************************************************************/
 
-INLINE void update_engine(INT32 eng[4])
+static INLINE void update_engine(INT32 eng[4])
 {
 	INT32 p0 = eng[0];
 	INT32 p1 = eng[1];
@@ -382,7 +382,7 @@ INLINE void update_engine(INT32 eng[4])
 	eng[3] = !p2;
 }
 
-INLINE INT16 clip16(double v)
+static INLINE INT16 clip16(double v)
 {
 	if (v > 32767.0) return 32767;
 	if (v < -32768.0) return -32768;
