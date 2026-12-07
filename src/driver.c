@@ -3396,6 +3396,28 @@ DokiDoki Penguin Land *not confirmed
 	DRIVER( thndrbld1 ) /* (protected?) */
 
 	/* Working */
+	/* Sega Y-board */
+	DRIVER( gforce2 )
+	DRIVER( gforce2sd )
+	DRIVER( gforce2ja )
+	DRIVER( gforce2j )
+	DRIVER( gloc )
+	DRIVER( glocj )
+	DRIVER( glocu )
+	DRIVER( glocr360 )
+	DRIVER( glocr360j )
+	DRIVER( pdrift )
+	DRIVER( pdrifta )
+	DRIVER( pdrifte )
+	DRIVER( pdriftj )
+	DRIVER( pdriftjb )
+	DRIVER( pdriftja )
+	DRIVER( pdriftl )
+	DRIVER( rchase )
+	DRIVER( rchasej )
+	DRIVER( rchasejb )
+	DRIVER( strkfgtr )
+	DRIVER( strkfgtrj )
 	DRIVER( abcop )  /* 1990 (decrypted) */
 	DRIVER( aburner )	/* (c) 1987 */
 	DRIVER( aburner2 )  /* (c) 1987 */

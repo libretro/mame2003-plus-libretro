@@ -101,8 +101,10 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * FixEight (bootleg)
 * Flying Tiger
 * Frog & Spiders (bootleg)
+* G-LOC Air Battle (World, Japan, US) and G-LOC R360 (World, Japan) - Romsets `gloc`, `glocj`, `glocu`, `glocr360`, `glocr360j`
 * Gaia: The Last Choice Of Earth
 * Galactica - Batalha Espacial
+* Galaxy Force 2 - Romsets `gforce2`, `gforce2sd`, `gforce2ja`, `gforce2j`
 * Ghostlop
 * Gladmort (NeoGeo Final Release)
 * Glass (Ver 1.1, Break Edition, Checksum D419AB69, Version 1994) (censored, unprotected)
@@ -197,6 +199,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Pochi & Nyaa
 * Pocket Gal Deluxe * Mature *
 * Power Balls
+* Power Drift (World and Japan revisions) - Romsets `pdrift`, `pdrifta`, `pdrifte`, `pdriftj`, `pdriftjb`, `pdriftja`; the link version `pdriftl` is not working (no cabinet link), as in current MAME
 * Power Instinct Legends
 * Power Instinct Matrimelee
 * Power Up Baseball
@@ -216,6 +219,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Raiden II
 * Raiden DX
 * Raiden II / Raiden DX New
+* Rail Chase (World, Japan) - Romsets `rchase`, `rchasej`, `rchasejb`
 * Recalhorn (prototype)
 * Revenger '84 (newer) - Romset `revngr84`; the older set `revenger` is a bad dump and stays not working
 * Riot
@@ -259,6 +263,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Steel Worker
 * Street Fighter III 3rd Strike: Fight for the Future (Widescreen 20220908, Bank Bank hack) - Romset `sfiii3ws`
 * Street Fighter Zero 3 Mix v0.32 (Zero800 hack, CPS2Turbo) - Romset `sfz3mix`, optional music samples `sfz3mix.zip`
+* Strike Fighter (World, Japan) - Romsets `strkfgtr`, `strkfgtrj`
 * Success Joe
 * Super Bishi Bashi Championship (ver JAA, 2 Players)
 * Super Bubble Bobble (Sun Mixing, Megadrive clone hardware)
@@ -862,6 +867,7 @@ Notes on this option:
 
 
 ## Misc Changes
+* Sega Y-Board: new driver (`drivers/segaybd.c`, as in current MAME, sets and ROM names of current MAME), with the Y-Board sprite planes (the 16B front plane and the indirected back plane) and the rotation layer added to `vidhrdw/segaic16.c`; three 68000s, Z80 with YM2151 and SegaPCM, analog sticks, pedals and the Rail Chase light guns
 * Save states (RunAhead, netplay) of the Galaxian/Scramble/Frogger hardware: Galaxian video (stars, flip, banks, background), the 7474 flip-flops, the Scramble sound RAM and timer, the RC filters of the sound streams, the global sound enable
 * Sega System 18: all the games on the 315-5195 memory mapper, the segaic16 video and the VDP layer as in current MAME (171-5874, 171-5987 and Shadow Dancer ROM boards, FD1094 sets, Laser Ghost light guns, Wally wo Sagase! trackballs); the old `astorm` and `astorm2p` are now `astormj` and `astorm`
 * Sega Mega Drive VDP (315-5313): now a module of its own (`vidhrdw/segavdp.c`), started with its own configuration by System C/C2, Mega-Tech, Mega Play, the Mega Drive bootlegs and System 18, so a change for one board no longer reaches the others; a game loaded after a Mega Play game in the same session no longer inherits its interrupt mode (e.g. Columns attract out of sync), and the VDP window position and VBLANK flag are in the save states
