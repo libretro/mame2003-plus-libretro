@@ -13,3 +13,5 @@ jobs:
         run: sudo apt-get update -q && sudo apt-get install -y -q gcc-mingw-w64-x86-64
       - name: TUs reaching retro_atomic.h build with windows.h
         run: sh tools/ci/msvc_windows_h.sh x86_64-w64-mingw32-gcc
+      - name: libretro-common includes resolve on every platform branch
+        run: sh tools/ci/lrcommon_includes.sh
