@@ -406506,7 +406506,7 @@
 		<biosset name="debug" description="Debug MVS (Hack?)"/>
 		<biosset name="asia-aes" description="Asia AES"/>
 		<rom name="spf2ng.p1" size="1048576" crc="00000000" region="cpu1" offset="0"/>
-		<rom name="spf2ng.p2" size="4194304" crc="00000000" region="cpu1" offset="100000"/>
+		<rom name="spf2ng.p2" size="2097152" crc="00000000" region="cpu1" offset="100000"/>
 		<rom name="spf2ng.s1" size="131072" crc="00000000" region="gfx1" offset="0"/>
 		<rom name="sfix.sfx" merge="sfix.sfx" size="131072" crc="354029fc" sha1="4ae4bf23b4c2acff875775d4cbff5583893ce2a1" region="gfx2" offset="0"/>
 		<rom name="sp-s2.sp1" merge="sp-s2.sp1" bios="euro" size="131072" crc="9036d879" sha1="4f5ed7105b7128794654ce82b51723e16e389543" region="user1" offset="0"/>
@@ -406525,11 +406525,11 @@
 		<rom name="neodebug.rom" merge="neodebug.rom" bios="debug" size="131072" crc="698ebb7d" sha1="081c49aa8cc7dad5939833dc1b18338321ea0a07" region="user1" offset="0"/>
 		<rom name="neo-epo.bin" merge="neo-epo.bin" bios="asia-aes" size="131072" crc="d27a71f1" sha1="1b3b22092f30c4d1b2c15f04d1670eb1e9fbea07" region="user1" offset="0"/>
 		<rom name="mame.sm1" merge="mame.sm1" size="131072" crc="97cf998b" sha1="977387a7c76ef9b21d0b01fa69830e949a9a9626" region="cpu2" offset="0"/>
-		<rom name="spf2ng.m1" size="262144" crc="00000000" region="cpu2" offset="0"/>
+		<rom name="spf2ng.m1" size="131072" crc="00000000" region="cpu2" offset="0"/>
 		<rom name="mamelo.lo" merge="mamelo.lo" size="65536" crc="e09e253c" sha1="2b1c719531dac9bb503f22644e6e4236b91e7cfc" region="gfx4" offset="0"/>
 		<rom name="spf2ng.v1" size="8388608" crc="00000000" region="sound1" soundonly="yes" offset="0"/>
-		<rom name="spf2ng.c1" size="16777216" crc="00000000" region="gfx3" offset="0"/>
-		<rom name="spf2ng.c2" size="16777216" crc="00000000" region="gfx3" offset="1"/>
+		<rom name="spf2ng.c1" size="8388608" crc="00000000" region="gfx3" offset="0"/>
+		<rom name="spf2ng.c2" size="8388608" crc="00000000" region="gfx3" offset="1"/>
 		<chip type="cpu" name="68000" clock="12000000"/>
 		<chip type="cpu" soundonly="yes" name="Z80" clock="4000000"/>
 		<chip type="audio" name="YM2610" clock="8000000"/>

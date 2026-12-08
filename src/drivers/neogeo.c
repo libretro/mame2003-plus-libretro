@@ -4137,22 +4137,22 @@ ROM_END
 /* Super Puzzle Fighter II Turbo X" for the Neo Geo (homebrew, github zanac/psx-puzzle-fighter-x-prime,
    branch neogeo): built from your own arcade set (spf2enh) by its builder: no fixed CRCs (the build machine may round the sounds differently) */
 ROM_START( spf2ng )
-	ROM_REGION( 0x500000, REGION_CPU1, 0 )
+	ROM_REGION( 0x300000, REGION_CPU1, 0 )
 	ROM_LOAD16_WORD_SWAP( "spf2ng.p1", 0x000000, 0x100000, CRC(00000000) )
-	ROM_LOAD16_WORD_SWAP( "spf2ng.p2", 0x100000, 0x400000, CRC(00000000) ) /* 4 banks at 0x200000 */
+	ROM_LOAD16_WORD_SWAP( "spf2ng.p2", 0x100000, 0x200000, CRC(00000000) ) /* 2 banks at 0x200000 */
 
 	NEO_SFIX_128K( "spf2ng.s1", CRC(00000000) )
 
-	NEO_BIOS_SOUND_256K( "spf2ng.m1", CRC(00000000) )
+	NEO_BIOS_SOUND_128K( "spf2ng.m1", CRC(00000000) )
 
 	ROM_REGION( 0x800000, REGION_SOUND1, ROMREGION_SOUNDONLY )
 	ROM_LOAD( "spf2ng.v1", 0x000000, 0x800000, CRC(00000000) )
 
 	NO_DELTAT_REGION
 
-	ROM_REGION( 0x2000000, REGION_GFX3, 0 )
-	ROM_LOAD16_BYTE( "spf2ng.c1", 0x0000000, 0x1000000, CRC(00000000) ) /* Plane 0,1 */
-	ROM_LOAD16_BYTE( "spf2ng.c2", 0x0000001, 0x1000000, CRC(00000000) ) /* Plane 2,3 */
+	ROM_REGION( 0x1000000, REGION_GFX3, 0 )
+	ROM_LOAD16_BYTE( "spf2ng.c1", 0x0000000, 0x800000, CRC(00000000) ) /* Plane 0,1 */
+	ROM_LOAD16_BYTE( "spf2ng.c2", 0x0000001, 0x800000, CRC(00000000) ) /* Plane 2,3 */
 ROM_END
 
 ROM_START( puzzledp )
