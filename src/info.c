@@ -1,6 +1,7 @@
 #include <ctype.h>
 
 #include "driver.h"
+#include <streams/file_stream.h>
 #include "sound/samples.h"
 #include "info.h"
 #include "hash.h"

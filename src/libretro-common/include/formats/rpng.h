@@ -81,6 +81,13 @@ const uint32_t *rpng_apng_stream_next(rpng_apng_stream_t *s,
 bool rpng_apng_stream_set_argb(rpng_apng_stream_t *s, int argb);
 void rpng_apng_stream_rewind(rpng_apng_stream_t *s);
 
+/* Lend output storage for fully indexed, full-canvas SOURCE animations
+ * without PREVIOUS disposal. Stride is in pixels (0 means width). False
+ * leaves the previous output unchanged. Caller owns the buffer, which is
+ * written only by next(); NULL restores the private canvas. */
+bool rpng_apng_stream_set_output_stride(rpng_apng_stream_t *s,
+      uint32_t *out, unsigned stride);
+
 /* Progressive open over a partially-resident buffer: only the first
  * 'avail' bytes are guaranteed present.  Succeeds once the header and
  * at least one frame are in; move the bound with
@@ -146,6 +153,30 @@ bool rpng_get_info(const rpng_t *rpng, struct rpng_info *info);
  * Returns false when it is too late, IHDR has not been read, or @stride
  * is short of the width. */
 bool rpng_set_output(rpng_t *rpng, uint32_t *dst, size_t stride);
+
+/* Where a decode's rows go instead of an image (rpng_set_rows):
+ *   size  the image's size, before any row; false: the image is made
+ *         as without rpng_set_rows (NULL: any size)
+ *   done  row y, 0 to height - 1 in order, width 32-bit pixels in the
+ *         format rpng_process_image is asked for, in byte order (as an
+ *         image's words lie on a little-endian host); valid until the
+ *         call returns */
+struct rpng_out_rows
+{
+   bool (*size)(void *user, unsigned width, unsigned height);
+   void (*done)(void *user, unsigned y, const uint8_t *px);
+   void  *user;
+};
+
+/* Before the first rpng_process_image: the decode, in its steps as
+ * ever, hands its rows to @rows, and the IMAGE_PROCESS_END that
+ * finishes it gives no image (*buf NULL), so the image is never made
+ * whole (an interlaced one keeps its even rows until its last pass
+ * brings the odd ones between them).  One decoded to 10-bit, one given
+ * rpng_set_output, or one whose size @rows declines is made as without
+ * the call.  For that one image; @rows stays the caller's until then.
+ * Returns false once the decode has begun. */
+bool rpng_set_rows(rpng_t *rpng, const struct rpng_out_rows *rows);
 
 /* Source pixel format for the encoder.  Bytes-per-pixel alone cannot
  * select the 32-bit path: ARGB32 and RGBA32 are both four bytes per

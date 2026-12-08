@@ -1,0 +1,15 @@
+name: MSVC windows.h exposure
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  windows-h:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install MinGW
+        run: sudo apt-get update -q && sudo apt-get install -y -q gcc-mingw-w64-x86-64
+      - name: TUs reaching retro_atomic.h build with windows.h
+        run: sh tools/ci/msvc_windows_h.sh x86_64-w64-mingw32-gcc

@@ -993,8 +993,10 @@ endif
 # 1. Map object files to dependency trackers
 DEPFILES := $(OBJECTS:.o=.d)
 
-# 2. ONLY read or handle dependencies if we are NOT running a clean command
+# 2. ONLY read or handle dependencies if we are NOT running a clean command;
+#    not with MSVC, whose cl has no -MM and compiles and links each file instead
 ifneq ($(MAKECMDGOALS),clean)
+ifeq (,$(findstring msvc,$(platform)))
 -include $(DEPFILES)
 
 # 3. FIXED: Generate a pure, clean dependency file directly using the -MM flag
@@ -1004,4 +1006,5 @@ ifneq ($(MAKECMDGOALS),clean)
 
 # 4. Fallback stub to prevent build errors if a header file is deleted
 $(DEPFILES):
+endif
 endif

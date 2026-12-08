@@ -99,6 +99,11 @@ bool rjson_string_equal(const char *data, size_t length, const char *text);
 /* Create a new parser instance from various sources */
 rjson_t *rjson_open_buffer(const void *buffer, size_t len);
 rjson_t *rjson_open_string(const char *string, size_t len);
+
+/* Parses @buffer in place, copying none of it. It stays lent to the
+ * parser until rjson_free, which writes into it (string terminators),
+ * so it is the caller's to discard afterwards, not to parse again. */
+rjson_t *rjson_open_lent(void *buffer, size_t len);
 rjson_t *rjson_open_user(rjson_io_t io, void *user_data, int io_block_size);
 
 /* Free the parser instance created with rjson_open_* */
@@ -222,6 +227,13 @@ rjsonwriter_t *rjsonwriter_open_user(rjsonwriter_io_t io, void *user_data);
  * Returns NULL if writing ran out of memory or not opened from memory.
  * Returned buffer is only valid until writer is modified or freed. */
 char* rjsonwriter_get_memory_buffer(rjsonwriter_t *writer, int* len);
+
+/* When opened with rjsonwriter_open_memory, hands the generated JSON
+ * over rather than lending it: the caller owns the result and frees it
+ * with free(). It is null-terminated, so the byte past @len is the
+ * caller's to overwrite. The writer is left empty and still needs
+ * rjsonwriter_free. NULL where get_memory_buffer would give NULL. */
+char* rjsonwriter_take_memory_buffer(rjsonwriter_t *writer, int* len);
 
 /* When opened with rjsonwriter_open_memory, will return current length */
 int rjsonwriter_count_memory_buffer(rjsonwriter_t *writer);

@@ -172,6 +172,17 @@ int64_t intfstream_get_size(intfstream_internal_t *intf)
    return 0;
 }
 
+bool intfstream_resize(intfstream_internal_t *intf,
+      intfstream_info_t *info)
+{
+   if (     !intf || !info
+         || intf->type != INTFSTREAM_MEMORY || !intf->memory.fp)
+      return false;
+   memstream_set_buffer(intf->memory.fp, info->memory.buf.data,
+         info->memory.buf.size, info->memory.writable);
+   return true;
+}
+
 bool intfstream_open(intfstream_internal_t *intf, const char *path,
       unsigned mode, unsigned hints)
 {
@@ -535,6 +546,27 @@ int64_t intfstream_read_at(intfstream_internal_t *intf, void *s,
    return got;
 }
 
+int64_t intfstream_read_at_direct(intfstream_internal_t *intf, void *s,
+      uint64_t len, int64_t offset)
+{
+   if (!intf || offset < 0)
+      return -1;
+   switch (intf->type)
+   {
+      case INTFSTREAM_FILE:
+         return filestream_read_at(intf->file.fp, s, (int64_t)len, offset);
+      case INTFSTREAM_MEMORY:
+         return memstream_read_at(intf->memory.fp, s, len, offset);
+      case INTFSTREAM_BUFFERED:
+         return filestream_read_at(intf->buffered.fp, s, (int64_t)len,
+               offset);
+      case INTFSTREAM_CHD:
+      case INTFSTREAM_RZIP:
+         break;
+   }
+   return -1;
+}
+
 int64_t intfstream_view(intfstream_internal_t *intf, uint64_t len,
       const uint8_t **ptr)
 {
@@ -564,6 +596,8 @@ int64_t intfstream_view(intfstream_internal_t *intf, uint64_t len,
             intf->buffered.pos = p + n;
             return (int64_t)n;
          }
+      case INTFSTREAM_MEMORY:
+         return memstream_view(intf->memory.fp, len, ptr);
       default:
          break;
    }

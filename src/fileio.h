@@ -10,13 +10,16 @@
 #define FILEIO_H
 
 #include <stdarg.h>
-#include <streams/file_stream.h>
 #include "mame2003.h"
 #include "hash.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+/* Not <streams/file_stream.h>: through vfs.h it brings <windows.h>
+   into every driver on MSVC. */
+struct RFILE;
 
 
 /* file types */
@@ -78,7 +81,7 @@ struct bin2cFILE {
 int osd_get_path_info(int pathtype, int pathindex, const char *filename);
 
 /* Attempt to open a file with the given name and mode using the specified path type */
-RFILE* osd_fopen(int pathtype, int pathindex, const char *filename, unsigned mode);
+struct RFILE *osd_fopen(int pathtype, int pathindex, const char *filename, unsigned mode);
 
 /* Rename a file in the folder of the given path type, replacing newname if it */
 /* exists; returns non-zero on success */

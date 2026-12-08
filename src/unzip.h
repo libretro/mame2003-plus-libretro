@@ -4,11 +4,12 @@
 #include "osd_cpu.h"
 #include "mame2003.h"
 #include <stdio.h>
-#include <streams/file_stream.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+struct RFILE;
 
 /***************************************************************************
  * Support for retrieving files from zipfiles
@@ -39,7 +40,7 @@ struct zipent {
 
 typedef struct _ZIP {
 	char* zip; /* zip name */
-	RFILE* fp; /* zip handler */
+	struct RFILE *fp; /* zip handler */
 	int pathtype,pathindex;	/* additional path info */
 	long length; /* length of zip file */
 

@@ -184,6 +184,15 @@ void _rjson_setup(rjson_t *json, rjson_io_t io, void *user_data, int input_len)
    json->option_flags        = 0;
 }
 
+/* Reads @data where it lies, with no io; user_data keeps its start. */
+static void _rjson_setup_borrowed(rjson_t *json, const char *data, size_t length)
+{
+   _rjson_setup(json, NULL, (void*)data, 0);
+   json->input_p         = (const unsigned char *)data;
+   json->input_end       = json->input_p + length;
+   json->source_column_p = json->input_p;
+}
+
 rjson_t *rjson_open_user(rjson_io_t io, void *user_data, int io_block_size)
 {
    rjson_t* json;
@@ -210,10 +219,13 @@ static int _rjson_buffer_io(void* buf, int len, void *user)
 
 rjson_t *rjson_open_buffer(const void *buffer, size_t len)
 {
+   /* One block: the reader, then the read cursor and end of buffer
+    * just past it, so rjson_free releases both. */
    rjson_t *json   = (rjson_t *)malloc(sizeof(rjson_t) + sizeof(const char *)*2);
-   const char **ud = (const char **)(json + 1);
+   const char **ud;
    if (!json)
       return NULL;
+   ud    = (const char **)(json + 1);
    ud[0] = (const char *)buffer;
    ud[1] = ud[0] + len;
    _rjson_setup(json, _rjson_buffer_io, (void*)ud, sizeof(json->input_buf));
@@ -223,6 +235,15 @@ rjson_t *rjson_open_buffer(const void *buffer, size_t len)
 rjson_t *rjson_open_string(const char *string, size_t len)
 {
    return rjson_open_buffer(string, len);
+}
+
+rjson_t *rjson_open_lent(void *buffer, size_t len)
+{
+   /* parsed in place: the handle's input block stays unused */
+   rjson_t *json = (rjson_t *)malloc(sizeof(rjson_t));
+   if (json)
+      _rjson_setup_borrowed(json, (const char *)buffer, len);
+   return json;
 }
 
 void rjson_set_options(rjson_t *json, char rjson_option_flags)
@@ -282,23 +303,38 @@ size_t rjson_get_source_column(rjson_t *json)
          json->input_p - json->source_column_p);
 }
 
+/* Up to 256 bytes either side of the read position, within what is
+ * in memory: the last block read, or all of a lent buffer. */
+static unsigned char *_rjson_context(rjson_t *json,
+      const unsigned char **end)
+{
+   unsigned char *from = (json->io ? json->input_buf
+         : (unsigned char *)json->user_data);
+   const unsigned char *p = json->input_p;
+   *end = ((size_t)(json->input_end - p) > 256 ? p + 256 : json->input_end);
+   return ((size_t)(p - from) > 256 ? (unsigned char *)p - 256 : from);
+}
+
 int rjson_get_source_context_len(rjson_t *json)
 {
-   const unsigned char *from = json->input_buf, *to = json->input_end, *p = json->input_p;
-   return (int)(((p + 256 < to ? p + 256 : to) - (p > from + 256 ? p - 256 : from)));
+   const unsigned char *end;
+   const unsigned char *from = _rjson_context(json, &end);
+   return (int)(end - from);
 }
 
 const char* rjson_get_source_context_buf(rjson_t *json)
 {
-   /* inside the input buffer, some " may have been replaced with \0. */
-   const unsigned char *p = json->input_p, *from = json->input_buf;
-   unsigned char *i = json->input_buf;
-   for (; i != json->input_end; i++)
+   /* a string's closing " may have been replaced with \0 */
+   const unsigned char *end;
+   unsigned char *from = _rjson_context(json, &end), *i;
+   if (json->io)
+      end = json->input_end;
+   for (i = from; i != end; i++)
    {
       if (*i == '\0')
          *i = '"';
    }
-   return (const char*)(p > from + 256 ? p - 256 : from);
+   return (const char*)from;
 }
 
 bool rjson_check_context(rjson_t *json, unsigned int depth, ...)
@@ -357,14 +393,6 @@ void rjson_free(rjson_t *json)
    free(json);
 }
 
-
-static void _rjson_setup_borrowed(rjson_t *json, const char *data, size_t length)
-{
-   _rjson_setup(json, NULL, NULL, 0);
-   json->input_p = (const unsigned char *)data;
-   json->input_end = json->input_p + length;
-   json->source_column_p = json->input_p;
-}
 
 static enum rjson_type _rjson_next_span(rjson_t *json, rjson_span_t *span)
 {
@@ -811,6 +839,12 @@ static int _rjsonwriter_memory_io(const void* buf, int len, void *user)
       return 0;
    }
    target = (size_t)writer->buf_num + append_len + 512;
+   /* doubling, so a document written in small pieces grows in a few
+    * steps rather than one every 512 bytes */
+   if (target < (size_t)writer->buf_cap * 2)
+      target = (size_t)writer->buf_cap * 2;
+   if (target > _RJSON_MAX_SIZE)
+      target = _RJSON_MAX_SIZE;
    new_cap = (int)target;
    if (!writer->final_flush && (is_append || new_cap > writer->buf_cap))
    {
@@ -851,6 +885,27 @@ char* rjsonwriter_get_memory_buffer(rjsonwriter_t *writer, int* len)
    if (len)
       *len = writer->buf_num;
    return writer->buf;
+}
+
+char* rjsonwriter_take_memory_buffer(rjsonwriter_t *writer, int* len)
+{
+   int   num;
+   char *out = rjsonwriter_get_memory_buffer(writer, &num);
+   if (!out)
+      return NULL;
+   /* only the inline buffer is copied: it is the writer's own */
+   if (out == writer->inline_buf)
+   {
+      if (!(out = (char*)malloc((size_t)num + 1)))
+         return NULL;
+      memcpy(out, writer->inline_buf, (size_t)num + 1);
+   }
+   writer->buf     = writer->inline_buf;
+   writer->buf_cap = sizeof(writer->inline_buf);
+   writer->buf_num = 0;
+   if (len)
+      *len = num;
+   return out;
 }
 
 int rjsonwriter_count_memory_buffer(rjsonwriter_t *writer)
