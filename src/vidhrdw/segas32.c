@@ -5,23 +5,12 @@
 	  double buffering they are using seems to be out of sync with the sprite
 	  rendering.
 
-	- In radr, NBG1 should be opaque on select screen, and NBG3 should be
-	  opaque while driving.
-	  This is controlled by register $31ff8e (respectively $200 and $800),
-	  likewise darkedge sets $800 on the first attract fight
-	  (which has ugly black pens which should be white according to the ref).
-	  harddunk sets $0f00 which completely breaks text display if current
-	  hookup is enabled.
-	  The theory is that opaque pens should go above background layer and
-	  behind everything else like System 24.
-
 	- Verify that X/Y center has 10 bits of resolution when zooming and
 	  9 when not.
 
 	- Sonic while globally flipped via the service menu, fails to flip
 	  the "SEGA" and "SEGASONIC" sprite based logos on the title screen.
 
-	- Tilemap opaque behaviour is incorrect
 
     Information extracted from below, and from Modeler:
 
