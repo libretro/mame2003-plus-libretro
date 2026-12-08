@@ -1972,7 +1972,7 @@ static int draw_one_sprite(UINT16 *data, int xoffs, int yoffs, const struct rect
 		goto bail;
 
 	/* sprite group modes 0-3 take the top group bit from palette bit 15, the other modes use pixel bit 15 for shadows */
-	if ((mixer_control[(is_multi32 && BIT(data[3], 11)) ? 1 : 0][0x4c/2] & 0x0c) == 0)
+	if ((mixer_control[(is_multi32 && BIT(data[3], 11))][0x4c/2] & 0x0c) == 0)
 		color |= data[7] & 0x8000;
 	else
 		color |= 0x8000;
