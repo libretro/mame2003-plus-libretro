@@ -200,6 +200,9 @@
 
 #define TILEMAP_CACHE_SIZE		32
 
+/* set on an NBG layer pixel for an opaque pen 0 ($31FF8E bits 8-11) */
+#define OPAQUE_PEN0_FLAG		0x8000
+
 
 
 /*************************************
@@ -844,7 +847,8 @@ static void get_tile_info(int tile_index)
 	}
 
 	data = system32_videoram[((entry->page & 0x7f) << 9) | tile_index];
-	SET_TILE_INFO(0, (entry->bank << 13) | (data & 0x1fff), (data >> 4) & 0x1ff, (data >> 14) & 3)
+	/* name word bit 13 goes to color bit 9 (pixel bit 13): it allows an opaque pen 0 */
+	SET_TILE_INFO(0, (entry->bank << 13) | (data & 0x1fff), ((data >> 4) & 0x1ff) | ((data >> 4) & 0x200), (data >> 14) & 3)
 }
 
 
@@ -1156,7 +1160,7 @@ static void update_tilemap_zoom(struct layer_info *layer, const struct rectangle
 	get_tilemaps(bgnum, tilemaps);
 
 	/* configure the layer */
-	opaque = (opaque_blend) ? BIT(system32_videoram[0x1ff8e/2], (8 + bgnum)) : 0;
+	opaque = BIT(system32_videoram[0x1ff8e/2], (8 + bgnum));
 
 	/* determine flipping */
 	compute_tilemap_flips(bgnum, &flipx, &flipy);
@@ -1247,11 +1251,17 @@ static void update_tilemap_zoom(struct layer_info *layer, const struct rectangle
 					for (x = extents[0]; x < extents[1]; x++)
 					{
 						UINT16 pix = src[(srcx >> 29) & 1][(srcx >> 20) & 0x1ff];
+						bool opaquetile = BIT(pix, 13);
 						srcx += srcxstep;
-						if ((pix & 0x0f) == 0 && !opaque)
-							pix = 0, transparent++;
-						else if ((pix & 0x0f) == 0 && titlef_kludge)
-							pix |= 0x2000;
+						pix &= 0x1fff;
+						if ((pix & 0x0f) == 0)
+						{
+							/* only tiles with name bit 13 have an opaque pen 0 */
+							if (opaque && opaquetile)
+								pix |= OPAQUE_PEN0_FLAG;
+							else
+								pix = 0, transparent++;
+						}
 						dst[x] = pix;
 					}
 				}
@@ -1320,7 +1330,7 @@ static void update_tilemap_rowscroll(struct layer_info *layer, const struct rect
 	get_tilemaps(bgnum, tilemaps);
 
 	/* configure the layer */
-	opaque = (opaque_blend) ? BIT(system32_videoram[0x1ff8e/2], (8 + bgnum)) : 0;
+	opaque = BIT(system32_videoram[0x1ff8e/2], (8 + bgnum));
 
 	/* determine flipping */
 	compute_tilemap_flips(bgnum, &flipx, &flipy);
@@ -1406,10 +1416,16 @@ static void update_tilemap_rowscroll(struct layer_info *layer, const struct rect
 					for (x = extents[0]; x < extents[1]; x++, srcx += srcxstep)
 					{
 						UINT16 pix = src[(srcx >> 9) & 1][srcx & 0x1ff];
-						if ((pix & 0x0f) == 0 && !opaque)
-							pix = 0, transparent++;
-						else if ((pix & 0x0f) == 0 && titlef_kludge)
-							pix |= 0x2000;
+						bool opaquetile = BIT(pix, 13);
+						pix &= 0x1fff;
+						if ((pix & 0x0f) == 0)
+						{
+							/* only tiles with name bit 13 have an opaque pen 0 */
+							if (opaque && opaquetile)
+								pix |= OPAQUE_PEN0_FLAG;
+							else
+								pix = 0, transparent++;
+						}
 						dst[x] = pix;
 					}
 				}
@@ -1634,7 +1650,7 @@ static void update_bitmap(struct layer_info *layer, const struct rectangle *clip
 	/* determine x/y scroll */
 	xscroll = system32_videoram[0x1ff88/2] & 0x1ff;
 	yscroll = system32_videoram[0x1ff8a/2] & 0x1ff;
-	color = (system32_videoram[0x1ff8c/2] << 4) & 0x1fff0 & ~((1 << bpp) - 1);
+	color = (system32_videoram[0x1ff8c/2] << 4) & 0x1ff0 & ~((1 << bpp) - 1);
 
 	/* loop over target rows */
 	for (y = cliprect->min_y; y <= cliprect->max_y; y++)
@@ -2471,9 +2487,7 @@ static void mix_all_layers(int which, int xoffs, struct mame_bitmap *bitmap, con
 				if (laynum != MIXER_LAYER_SPRITES)
 				{
 					firstpix = layerbase[laynum][x] & 0x1fff;
-					if (firstpix != 0 || laynum == MIXER_LAYER_BACKGROUND)
-						break;
-					else if ((layerbase[laynum][x] & 0x2000) && titlef_kludge)
+					if (firstpix != 0 || laynum == MIXER_LAYER_BACKGROUND || (layerbase[laynum][x] & OPAQUE_PEN0_FLAG))
 						break;
 				}
 
@@ -2516,9 +2530,7 @@ static void mix_all_layers(int which, int xoffs, struct mame_bitmap *bitmap, con
 					if (laynum != MIXER_LAYER_SPRITES)
 					{
 						secondpix = layerbase[laynum][x] & 0x1fff;
-						if (secondpix != 0 || laynum == MIXER_LAYER_BACKGROUND)
-							break;
-						else if ((layerbase[laynum][x] & 0x2000) && titlef_kludge)
+						if (secondpix != 0 || laynum == MIXER_LAYER_BACKGROUND || (layerbase[laynum][x] & OPAQUE_PEN0_FLAG))
 							break;
 					}
 
