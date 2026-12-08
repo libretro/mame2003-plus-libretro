@@ -6981,4 +6981,10 @@ Other Sun games
 	DRIVER( buggyboy )	/* (c) 1985 Tatsumi */
 	DRIVER( buggyboyb )	/* (c) 1986 Tatsumi */
 	DRIVER( buggyboyjr )	/* (c) 1986 Tatsumi */
+
+ /* Para Amusements */
+ DRIVER( puzzlove ) /* (c) 1994 Para */
+ DRIVER( puzzlovek ) /* (c) 1994 Para (Korea) */
+ DRIVER( silvmil ) /* (c) 1995 Para */
+
 #endif	/* DRIVER_RECURSIVE */
