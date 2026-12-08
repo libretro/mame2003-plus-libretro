@@ -137,7 +137,8 @@
          $31FF8A : ---- ---y yyyy yyyy : Bitmap Y scroll (bit 8 ONLY available when format is 4bpp)
          $31FF8C : ---- ---b bbbb b--- : Bitmap palette base? (bit 3 ONLY available when format is 4bpp)
 
-         $31FF8E : ---- ---- --b- ---- : 1= Bitmap layer disable
+         $31FF8E : ---- 3210 ---- ---- : 1= NBG3-0 pen 0 opaque, in tiles with name bit 13 set
+                   ---- ---- --b- ---- : 1= Bitmap layer disable
                    ---- ---- ---3 ---- : 1= NBG3 layer disable
                    ---- ---- ---- 2--- : 1= NBG2 layer disable
                    ---- ---- ---- -1-- : 1= NBG1 layer disable
