@@ -5,23 +5,12 @@
 	  double buffering they are using seems to be out of sync with the sprite
 	  rendering.
 
-	- In radr, NBG1 should be opaque on select screen, and NBG3 should be
-	  opaque while driving.
-	  This is controlled by register $31ff8e (respectively $200 and $800),
-	  likewise darkedge sets $800 on the first attract fight
-	  (which has ugly black pens which should be white according to the ref).
-	  harddunk sets $0f00 which completely breaks text display if current
-	  hookup is enabled.
-	  The theory is that opaque pens should go above background layer and
-	  behind everything else like System 24.
-
 	- Verify that X/Y center has 10 bits of resolution when zooming and
 	  9 when not.
 
 	- Sonic while globally flipped via the service menu, fails to flip
 	  the "SEGA" and "SEGASONIC" sprite based logos on the title screen.
 
-	- Tilemap opaque behaviour is incorrect
 
     Information extracted from below, and from Modeler:
 
@@ -148,7 +137,8 @@
          $31FF8A : ---- ---y yyyy yyyy : Bitmap Y scroll (bit 8 ONLY available when format is 4bpp)
          $31FF8C : ---- ---b bbbb b--- : Bitmap palette base? (bit 3 ONLY available when format is 4bpp)
 
-         $31FF8E : ---- ---- --b- ---- : 1= Bitmap layer disable
+         $31FF8E : ---- 3210 ---- ---- : 1= NBG3-0 pen 0 opaque, in tiles with name bit 13 set
+                   ---- ---- --b- ---- : 1= Bitmap layer disable
                    ---- ---- ---3 ---- : 1= NBG3 layer disable
                    ---- ---- ---- 2--- : 1= NBG2 layer disable
                    ---- ---- ---- -1-- : 1= NBG1 layer disable
@@ -199,6 +189,9 @@
 #define MIXER_LAYER_MULTISPR_2	10
 
 #define TILEMAP_CACHE_SIZE		32
+
+/* set on an NBG layer pixel for an opaque pen 0 ($31FF8E bits 8-11) */
+#define OPAQUE_PEN0_FLAG		0x8000
 
 
 
@@ -257,9 +250,6 @@ UINT16 *system32_spriteram;
 UINT16 *system32_paletteram[2];
 UINT16 system32_displayenable[2];
 UINT16 system32_tilebank_external;
-
-bool opaque_blend  = true;
-bool titlef_kludge = false;
 
 
 
@@ -844,7 +834,8 @@ static void get_tile_info(int tile_index)
 	}
 
 	data = system32_videoram[((entry->page & 0x7f) << 9) | tile_index];
-	SET_TILE_INFO(0, (entry->bank << 13) | (data & 0x1fff), (data >> 4) & 0x1ff, (data >> 14) & 3)
+	/* name word bit 13 goes to color bit 9 (pixel bit 13): it allows an opaque pen 0 */
+	SET_TILE_INFO(0, (entry->bank << 13) | (data & 0x1fff), ((data >> 4) & 0x1ff) | ((data >> 4) & 0x200), (data >> 14) & 3)
 }
 
 
@@ -1156,7 +1147,7 @@ static void update_tilemap_zoom(struct layer_info *layer, const struct rectangle
 	get_tilemaps(bgnum, tilemaps);
 
 	/* configure the layer */
-	opaque = (opaque_blend) ? BIT(system32_videoram[0x1ff8e/2], (8 + bgnum)) : 0;
+	opaque = BIT(system32_videoram[0x1ff8e/2], (8 + bgnum));
 
 	/* determine flipping */
 	compute_tilemap_flips(bgnum, &flipx, &flipy);
@@ -1247,11 +1238,17 @@ static void update_tilemap_zoom(struct layer_info *layer, const struct rectangle
 					for (x = extents[0]; x < extents[1]; x++)
 					{
 						UINT16 pix = src[(srcx >> 29) & 1][(srcx >> 20) & 0x1ff];
+						bool opaquetile = BIT(pix, 13);
 						srcx += srcxstep;
-						if ((pix & 0x0f) == 0 && !opaque)
-							pix = 0, transparent++;
-						else if ((pix & 0x0f) == 0 && titlef_kludge)
-							pix |= 0x2000;
+						pix &= 0x1fff;
+						if ((pix & 0x0f) == 0)
+						{
+							/* only tiles with name bit 13 have an opaque pen 0 */
+							if (opaque && opaquetile)
+								pix |= OPAQUE_PEN0_FLAG;
+							else
+								pix = 0, transparent++;
+						}
 						dst[x] = pix;
 					}
 				}
@@ -1320,7 +1317,7 @@ static void update_tilemap_rowscroll(struct layer_info *layer, const struct rect
 	get_tilemaps(bgnum, tilemaps);
 
 	/* configure the layer */
-	opaque = (opaque_blend) ? BIT(system32_videoram[0x1ff8e/2], (8 + bgnum)) : 0;
+	opaque = BIT(system32_videoram[0x1ff8e/2], (8 + bgnum));
 
 	/* determine flipping */
 	compute_tilemap_flips(bgnum, &flipx, &flipy);
@@ -1406,10 +1403,16 @@ static void update_tilemap_rowscroll(struct layer_info *layer, const struct rect
 					for (x = extents[0]; x < extents[1]; x++, srcx += srcxstep)
 					{
 						UINT16 pix = src[(srcx >> 9) & 1][srcx & 0x1ff];
-						if ((pix & 0x0f) == 0 && !opaque)
-							pix = 0, transparent++;
-						else if ((pix & 0x0f) == 0 && titlef_kludge)
-							pix |= 0x2000;
+						bool opaquetile = BIT(pix, 13);
+						pix &= 0x1fff;
+						if ((pix & 0x0f) == 0)
+						{
+							/* only tiles with name bit 13 have an opaque pen 0 */
+							if (opaque && opaquetile)
+								pix |= OPAQUE_PEN0_FLAG;
+							else
+								pix = 0, transparent++;
+						}
 						dst[x] = pix;
 					}
 				}
@@ -1634,7 +1637,7 @@ static void update_bitmap(struct layer_info *layer, const struct rectangle *clip
 	/* determine x/y scroll */
 	xscroll = system32_videoram[0x1ff88/2] & 0x1ff;
 	yscroll = system32_videoram[0x1ff8a/2] & 0x1ff;
-	color = (system32_videoram[0x1ff8c/2] << 4) & 0x1fff0 & ~((1 << bpp) - 1);
+	color = (system32_videoram[0x1ff8c/2] << 4) & 0x1ff0 & ~((1 << bpp) - 1);
 
 	/* loop over target rows */
 	for (y = cliprect->min_y; y <= cliprect->max_y; y++)
@@ -1970,7 +1973,7 @@ static int draw_one_sprite(UINT16 *data, int xoffs, int yoffs, const struct rect
 		goto bail;
 
 	/* sprite group modes 0-3 take the top group bit from palette bit 15, the other modes use pixel bit 15 for shadows */
-	if ((mixer_control[(is_multi32 && BIT(data[3], 11)) ? 1 : 0][0x4c/2] & 0x0c) == 0)
+	if ((mixer_control[(is_multi32 && BIT(data[3], 11))][0x4c/2] & 0x0c) == 0)
 		color |= data[7] & 0x8000;
 	else
 		color |= 0x8000;
@@ -2471,9 +2474,7 @@ static void mix_all_layers(int which, int xoffs, struct mame_bitmap *bitmap, con
 				if (laynum != MIXER_LAYER_SPRITES)
 				{
 					firstpix = layerbase[laynum][x] & 0x1fff;
-					if (firstpix != 0 || laynum == MIXER_LAYER_BACKGROUND)
-						break;
-					else if ((layerbase[laynum][x] & 0x2000) && titlef_kludge)
+					if (firstpix != 0 || laynum == MIXER_LAYER_BACKGROUND || (layerbase[laynum][x] & OPAQUE_PEN0_FLAG))
 						break;
 				}
 
@@ -2516,9 +2517,7 @@ static void mix_all_layers(int which, int xoffs, struct mame_bitmap *bitmap, con
 					if (laynum != MIXER_LAYER_SPRITES)
 					{
 						secondpix = layerbase[laynum][x] & 0x1fff;
-						if (secondpix != 0 || laynum == MIXER_LAYER_BACKGROUND)
-							break;
-						else if ((layerbase[laynum][x] & 0x2000) && titlef_kludge)
+						if (secondpix != 0 || laynum == MIXER_LAYER_BACKGROUND || (layerbase[laynum][x] & OPAQUE_PEN0_FLAG))
 							break;
 					}
 
