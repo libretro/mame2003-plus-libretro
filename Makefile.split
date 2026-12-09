@@ -468,12 +468,13 @@ endif
 ifneq (,$(filter $(INCLUDE_DRV),drv_asuka core_none))
 	CPUS+=M68000@
 	CPUS+=Z80@
+	CPUS+=UPD7810@
 	SOUNDS+=YM2610@
 	#SOUNDS+=YM2151@
 	SOUNDS+=YM2151_ALT@
 	SOUNDS+=ADPCM@
 	SOURCES_C += \
-		$(CORE_DIR)/machine/bonzeadv.c \
+		$(CORE_DIR)/machine/taitocchip.c \
 		$(CORE_DIR)/vidhrdw/taitoic.c \
 		$(CORE_DIR)/vidhrdw/asuka_vidhrdw.c \
 		$(CORE_DIR)/sndhrdw/taitosnd.c \

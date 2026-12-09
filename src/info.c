@@ -1024,6 +1024,7 @@ static void print_xml_dat(const char *filename, int mode)
 	PRINT_RESOURCE(namcoc74);
 	PRINT_RESOURCE(model1io);
 	PRINT_RESOURCE(model1io2);
+	PRINT_RESOURCE(cchip);
 #endif
 	filestream_printf(xml_dat, "</" XML_ROOT ">\n");
     filestream_close(xml_dat);

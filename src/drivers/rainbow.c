@@ -19,7 +19,7 @@ version. They are all related to secret rooms;
    The first code segment is entered at the start of a secret room.
 
 
-         rainbowo                             rainbow
+         rbislando                            rbisland
    $55EE lea    $C01308,a0              $55EE lea    $C00B08,a0
          move.w #$13,d0                       bsr    $561C
    $55F8 move.w #$15fa,2(a0)                  lea    $C00D08,a0
@@ -37,7 +37,7 @@ version. They are all related to secret rooms;
    point bonus. If you have entered all 10 secret rooms, you receive a 50,000,000 point
    bonus. (BUG THAT'S NOT A BUG - the games says 1,000,000 and 5,000,000, but the code gives
    you 10mil and 50mil)
-   The counter is in $10D05C.b, the (rainbowo) romset never increments this counter, making
+   The counter is in $10D05C.b, the (rbislando) romset never increments this counter, making
    it impossible to achieve.
 
    $56A2 cmpi.w #$31,$11c6(a5)          $56CA addi.b #1,$105C(a5)   ;increment the secret room count
@@ -45,7 +45,7 @@ version. They are all related to secret rooms;
                                               bne
 
    The final change fixes a Secret room bug that was noted by Stefan Jokisch.
-   In (rainbowo) it is possible to scroll the screen inside a secret room.
+   In (rbislando) it is possible to scroll the screen inside a secret room.
    You can walk right off the top of the screen, and scroll the 'next' secret
    room into view. This is fixed in (rainbow) with the following code;
 
@@ -56,7 +56,7 @@ version. They are all related to secret rooms;
                                               ...
                                         $600A rts
 
-   The (jumping) bootleg is based on the (rainbowo) roms.
+   The (jumping) bootleg is based on the (rbislando) roms.
 
 Notes on Rainbow Islands Extra by Robert Gallagher
 --------------------------------------------------
@@ -201,6 +201,8 @@ that can be entered on the copyright screen:
 ***************************************************************************/
 
 #include "driver.h"
+#include "cpu/upd7810/upd7810.h"
+#include "machine/taitocchip.h"
 #include "state.h"
 #include "vidhrdw/generic.h"
 #include "vidhrdw/taitoic.h"
@@ -214,14 +216,8 @@ VIDEO_UPDATE( jumping );
 
 WRITE16_HANDLER( jumping_spritectrl_w );
 WRITE16_HANDLER( rainbow_spritectrl_w );
-WRITE16_HANDLER( rainbow_cchip_ram_w );
-WRITE16_HANDLER( rainbow_cchip_ctrl_w );
-WRITE16_HANDLER( rainbow_cchip_bank_w );
 
-READ16_HANDLER( rainbow_cchip_ram_r );
-READ16_HANDLER( rainbow_cchip_ctrl_r );
 
-void rainbow_cchip_init(int version);
 
 static int jumping_latch = 0;
 
@@ -249,8 +245,8 @@ static MEMORY_READ16_START( rainbow_readmem )
 	{ 0x3b0000, 0x3b0003, input_port_1_word_r },
 	{ 0x3e0000, 0x3e0001, MRA16_NOP },
 	{ 0x3e0002, 0x3e0003, taitosound_comm16_lsb_r },
-	{ 0x800000, 0x8007ff, rainbow_cchip_ram_r },
-	{ 0x800802, 0x800803, rainbow_cchip_ctrl_r },
+	{ 0x800000, 0x8007ff, taitocchip_mem68_r },		/* C-Chip RAM window */
+	{ 0x800800, 0x800fff, taitocchip_asic68_r },	/* C-Chip ASIC */
 	{ 0xc00000, 0xc0ffff, PC080SN_word_0_r },
 	{ 0xd00000, 0xd03fff, PC090OJ_word_0_r },	/* sprite ram + other stuff */
 MEMORY_END
@@ -264,9 +260,8 @@ static MEMORY_WRITE16_START( rainbow_writemem )
 	{ 0x3c0000, 0x3c0003, MWA16_NOP },	/* written very often, watchdog? */
 	{ 0x3e0000, 0x3e0001, taitosound_port16_lsb_w },
 	{ 0x3e0002, 0x3e0003, taitosound_comm16_lsb_w },
-	{ 0x800000, 0x8007ff, rainbow_cchip_ram_w },
-	{ 0x800802, 0x800803, rainbow_cchip_ctrl_w },
-	{ 0x800c00, 0x800c01, rainbow_cchip_bank_w },
+	{ 0x800000, 0x8007ff, taitocchip_mem68_w },
+	{ 0x800800, 0x800fff, taitocchip_asic68_w },
 	{ 0xc00000, 0xc0ffff, PC080SN_word_0_w },
 	{ 0xc20000, 0xc20003, PC080SN_yscroll_word_0_w },
 	{ 0xc40000, 0xc40003, PC080SN_xscroll_word_0_w },
@@ -411,11 +406,16 @@ INPUT_PORTS_START( rainbow )
 	PORT_DIPNAME( 0x40, 0x00, "Language" )
 	PORT_DIPSETTING(    0x00, "English" )
 	PORT_DIPSETTING(    0x40, "Japanese" )
-	PORT_DIPNAME( 0x80, 0x00, "Coin Type" )
-	PORT_DIPSETTING(    0x00, "Type 1" )
-	PORT_DIPSETTING(    0x80, "Type 2" )
+	PORT_DIPNAME( 0x80, 0x00, "Coin Mode" )	/* the coinage above is Mode B; the C-Chip reads it */
+	PORT_DIPSETTING(    0x00, "Mode B (World)" )
+	PORT_DIPSETTING(    0x80, "Mode A (Japan)" )
 
 	PORT_START	/* 800007 */
+	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_UNKNOWN )
 	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_START2 )
 	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_START1 )
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_SERVICE1 )
@@ -423,9 +423,16 @@ INPUT_PORTS_START( rainbow )
 	PORT_START /* 800009 */
 	PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_COIN1 )
 	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_COIN2 )
+	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_UNKNOWN )
 
 	PORT_START	/* 80000B */
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_TILT )
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_UNKNOWN )
 	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_UNKNOWN )
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_UNKNOWN )
 	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_JOYSTICK_LEFT  | IPF_2WAY )
@@ -433,13 +440,15 @@ INPUT_PORTS_START( rainbow )
 	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_BUTTON1 )
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_BUTTON2 )
 
-	PORT_START	/* 80000d */
+	PORT_START	/* 80000d: read by the C-Chip through its A/D converter */
+	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_UNKNOWN )
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_UNKNOWN )
 	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_UNKNOWN )
-	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_JOYSTICK_LEFT  | IPF_2WAY | IPF_PLAYER2 )
-	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_JOYSTICK_RIGHT | IPF_2WAY | IPF_PLAYER2 )
-	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_BUTTON1 | IPF_PLAYER2 )
-	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_BUTTON2 | IPF_PLAYER2 )
+	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_JOYSTICK_LEFT  | IPF_2WAY | IPF_COCKTAIL )
+	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_JOYSTICK_RIGHT | IPF_2WAY | IPF_COCKTAIL )
+	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_BUTTON1 | IPF_COCKTAIL )
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_BUTTON2 | IPF_COCKTAIL )
+	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_UNKNOWN )
 INPUT_PORTS_END
 
 INPUT_PORTS_START( jumping )
@@ -604,6 +613,53 @@ static struct YM2203interface ym2203_interface =
 
 
 /***********************************************************
+                         C-CHIP
+***********************************************************/
+
+/* port B out: coin lockouts and counters */
+static WRITE_HANDLER( rbisland_counters_w )
+{
+	coin_lockout_w(1, data & 0x80);
+	coin_lockout_w(0, data & 0x40);
+	coin_counter_w(1, data & 0x20);
+	coin_counter_w(0, data & 0x10);
+}
+
+/* AN0-AN7: the bits of the 0x80000d inputs (0xff when set) */
+static READ_HANDLER( rbisland_an_r )
+{
+	return (readinputport(5) & (1 << offset)) ? 0xff : 0x00;
+}
+
+static PORT_READ_START( rbisland_cchip_readport )
+	{ UPD7810_PORTA, UPD7810_PORTA, input_port_2_r },	/* 0x800007 */
+	{ UPD7810_PORTB, UPD7810_PORTB, input_port_3_r },	/* 0x800009 */
+	{ UPD7810_PORTC, UPD7810_PORTC, input_port_4_r },	/* 0x80000b */
+	{ UPD7810_AN0,   UPD7810_AN7,   rbisland_an_r },	/* 0x80000d */
+PORT_END
+
+static PORT_WRITE_START( rbisland_cchip_writeport )
+	{ UPD7810_PORTA, UPD7810_PORTA, MWA_NOP },	/* not connected */
+	{ UPD7810_PORTB, UPD7810_PORTB, rbisland_counters_w },
+	{ UPD7810_PORTC, UPD7810_PORTF, MWA_NOP },	/* not connected */
+PORT_END
+
+static UPD7810_CONFIG rbisland_cchip_config =
+{
+	TYPE_7810,		/* uPD78C11: a 7810 with internal ROM and RAM */
+	NULL,
+	1				/* the inputs at +0x0d are read through the A/D converter */
+};
+
+/* VBLANK: IRQ4 on the 68000, and the external interrupt of the C-Chip */
+static INTERRUPT_GEN( rbisland_interrupt )
+{
+	cpu_set_irq_line(0, 4, HOLD_LINE);
+	taitocchip_ext_interrupt();
+}
+
+
+/***********************************************************
                       MACHINE DRIVERS
 ***********************************************************/
 
@@ -612,10 +668,15 @@ static MACHINE_DRIVER_START( rainbow )
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 8000000)
 	MDRV_CPU_MEMORY(rainbow_readmem,rainbow_writemem)
-	MDRV_CPU_VBLANK_INT(irq4_line_hold,1)
+	MDRV_CPU_VBLANK_INT(rbisland_interrupt,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)
 	MDRV_CPU_MEMORY(rainbow_s_readmem,rainbow_s_writemem)
+
+	MDRV_CPU_ADD(UPD7810, 12000000)	/* C-Chip, 12 MHz OSC next to it */
+	MDRV_CPU_CONFIG(rbisland_cchip_config)
+	MDRV_CPU_MEMORY(taitocchip_readmem,taitocchip_writemem)
+	MDRV_CPU_PORTS(rbisland_cchip_readport,rbisland_cchip_writeport)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -669,7 +730,7 @@ MACHINE_DRIVER_END
                                   DRIVERS
 ***************************************************************************/
 
-ROM_START( rainbow )
+ROM_START( rbisland )
 	ROM_REGION( 0x80000, REGION_CPU1, 0 )
 	ROM_LOAD16_BYTE( "b22-10-1.19",   0x00000, 0x10000, CRC(e34a50ca) SHA1(17a92cd7182db1e18000b1ae689758fcfd70fe16) )
 	ROM_LOAD16_BYTE( "b22-11-1.20",   0x00001, 0x10000, CRC(6a31a093) SHA1(1e99ae47811c0d3774d138dab02ac50bc1b92173) )
@@ -682,16 +743,18 @@ ROM_START( rainbow )
 	ROM_LOAD( "b22-14.43",            0x00000, 0x4000, CRC(113c1a5b) SHA1(effa2adf54a6be78b2d4baf3a47529342fb0d895) )
 	ROM_CONTINUE(                     0x10000, 0xc000 )
 
+	TAITO_CCHIP( "cchip_b22-15.53", CRC(08c588a6) SHA1(7e38342be68d37f7106df069dd2021c509be1244) )
+
 	ROM_REGION( 0x80000, REGION_GFX1, ROMREGION_DISPOSE )
 	ROM_LOAD( "b22-01.2",             0x00000, 0x80000, CRC(b76c9168) SHA1(e924be0c8294b930488bb04583784254a840a52e) )	/* tiles */
 
 	ROM_REGION( 0xa0000, REGION_GFX2, ROMREGION_DISPOSE )
-	ROM_LOAD( "b22-01.5",             0x00000, 0x80000, CRC(1b87ecf0) SHA1(37a463184f4064fe0565367236e289d57639614c) )	/* sprites */
+	ROM_LOAD( "b22-02.5",             0x00000, 0x80000, CRC(1b87ecf0) SHA1(37a463184f4064fe0565367236e289d57639614c) )	/* sprites */
 	ROM_LOAD16_BYTE( "b22-12.7",      0x80000, 0x10000, CRC(67a76dc6) SHA1(626ee684eb3ea859c695ffe03344ccaa442da4af) )
 	ROM_LOAD16_BYTE( "b22-13.6",      0x80001, 0x10000, CRC(2fda099f) SHA1(a1e27a4497f6733608be924d69d965b19f725b99) )
 ROM_END
 
-ROM_START( rainbowo )
+ROM_START( rbislando )
 	ROM_REGION( 0x80000, REGION_CPU1, 0 )
 	ROM_LOAD16_BYTE( "b22-10.19",     0x00000, 0x10000, CRC(3b013495) SHA1(fc89f401a80b9bde174df8a257bb7fad4937c838) )
 	ROM_LOAD16_BYTE( "b22-11.20",     0x00001, 0x10000, CRC(80041a3d) SHA1(619d71a2bef5fd898a15d37d8016850f832428c3) )
@@ -704,16 +767,18 @@ ROM_START( rainbowo )
 	ROM_LOAD( "b22-14.43",            0x00000, 0x4000, CRC(113c1a5b) SHA1(effa2adf54a6be78b2d4baf3a47529342fb0d895) )
 	ROM_CONTINUE(                     0x10000, 0xc000 )
 
+	TAITO_CCHIP( "cchip_b22-15.53", CRC(08c588a6) SHA1(7e38342be68d37f7106df069dd2021c509be1244) )
+
 	ROM_REGION( 0x80000, REGION_GFX1, ROMREGION_DISPOSE )
 	ROM_LOAD( "b22-01.2",             0x00000, 0x80000, CRC(b76c9168) SHA1(e924be0c8294b930488bb04583784254a840a52e) )	/* tiles */
 
 	ROM_REGION( 0xa0000, REGION_GFX2, ROMREGION_DISPOSE )
-  	ROM_LOAD( "b22-01.5",             0x00000, 0x80000, CRC(1b87ecf0) SHA1(37a463184f4064fe0565367236e289d57639614c) )	/* sprites */
+  	ROM_LOAD( "b22-02.5",             0x00000, 0x80000, CRC(1b87ecf0) SHA1(37a463184f4064fe0565367236e289d57639614c) )	/* sprites */
 	ROM_LOAD16_BYTE( "b22-12.7",      0x80000, 0x10000, CRC(67a76dc6) SHA1(626ee684eb3ea859c695ffe03344ccaa442da4af) )
 	ROM_LOAD16_BYTE( "b22-13.6",      0x80001, 0x10000, CRC(2fda099f) SHA1(a1e27a4497f6733608be924d69d965b19f725b99) )
 ROM_END
 
-ROM_START( rainbowe )
+ROM_START( rbislande )
 	ROM_REGION( 0x80000, REGION_CPU1, 0 )
 	ROM_LOAD16_BYTE( "b39-01.19",     0x00000, 0x10000, CRC(50690880) SHA1(88cd8739eaa6e4e5988be225c31d2a6605173d39) )
 	ROM_LOAD16_BYTE( "b39-02.20",     0x00001, 0x10000, CRC(4dead71f) SHA1(03e9df33fc8fc64d6eeb1c3a763acac00b10c071) )
@@ -726,11 +791,13 @@ ROM_START( rainbowe )
 	ROM_LOAD( "b22-14.43",            0x00000, 0x4000, CRC(113c1a5b) SHA1(effa2adf54a6be78b2d4baf3a47529342fb0d895) )
 	ROM_CONTINUE(                     0x10000, 0xc000 )
 
+	TAITO_CCHIP( "cchip_b39-05.53", CRC(397735e3) SHA1(86e78dbe7930f826dc8fce0ba56f5e79216df852) )
+
 	ROM_REGION( 0x80000, REGION_GFX1, ROMREGION_DISPOSE )
 	ROM_LOAD( "b22-01.2",             0x00000, 0x80000, CRC(b76c9168) SHA1(e924be0c8294b930488bb04583784254a840a52e) )	/* tiles */
 
 	ROM_REGION( 0xa0000, REGION_GFX2, ROMREGION_DISPOSE )
-  	ROM_LOAD( "b22-01.5",             0x00000, 0x80000, CRC(1b87ecf0) SHA1(37a463184f4064fe0565367236e289d57639614c) )	/* sprites */
+  	ROM_LOAD( "b22-02.5",             0x00000, 0x80000, CRC(1b87ecf0) SHA1(37a463184f4064fe0565367236e289d57639614c) )	/* sprites */
 	ROM_LOAD16_BYTE( "b22-12.7",      0x80000, 0x10000, CRC(67a76dc6) SHA1(626ee684eb3ea859c695ffe03344ccaa442da4af) )
 	ROM_LOAD16_BYTE( "b22-13.6",      0x80001, 0x10000, CRC(2fda099f) SHA1(a1e27a4497f6733608be924d69d965b19f725b99) )
 ROM_END
@@ -776,14 +843,9 @@ ROM_START( jumping )
 ROM_END
 
 
-static DRIVER_INIT( rainbow )
+static DRIVER_INIT( rbisland )
 {
-	rainbow_cchip_init(0);
-}
-
-static DRIVER_INIT( rainbowe )
-{
-	rainbow_cchip_init(1);
+	taitocchip_init(2);
 }
 
 static DRIVER_INIT( jumping )
@@ -799,7 +861,7 @@ static DRIVER_INIT( jumping )
 }
 
 
-GAME( 1987, rainbow,  0,       rainbow, rainbow, rainbow,  ROT0, "Taito Corporation", "Rainbow Islands (new version)" )
-GAME( 1987, rainbowo, rainbow, rainbow, rainbow, rainbow,  ROT0, "Taito Corporation", "Rainbow Islands (old version)" )
-GAME( 1988, rainbowe, rainbow, rainbow, rainbow, rainbowe, ROT0, "Taito Corporation", "Rainbow Islands (Extra)" )
-GAME( 1989, jumping,  rainbow, jumping, jumping, jumping,  ROT0, "bootleg", "Jumping" )
+GAME( 1987, rbisland,  cchip,    rainbow, rainbow, rbisland, ROT0, "Taito Corporation", "Rainbow Islands (rev 1)" )
+GAME( 1987, rbislando, rbisland, rainbow, rainbow, rbisland, ROT0, "Taito Corporation", "Rainbow Islands" )
+GAME( 1988, rbislande, cchip,    rainbow, rainbow, rbisland, ROT0, "Taito Corporation", "Rainbow Islands - Extra Version" )
+GAME( 1989, jumping,   rbisland, jumping, jumping, jumping,  ROT0, "bootleg", "Jumping" )

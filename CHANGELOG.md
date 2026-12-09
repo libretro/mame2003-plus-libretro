@@ -328,6 +328,10 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 
 ## New Clones
 
+* Bonze Adventure (World), (World, prototype, newer) and (World, prototype, older), Jigoku Meguri (Japan) - Romsets `bonzeadvo`, `bonzeadvp`, `bonzeadvp2`, `jigkmgria`; the US set is now `bonzeadvu`, as in current MAME
+* Operation Wolf (World, rev 2, set 1), (World, rev 2, set 2), (Japan, rev 2) and (Japan, SC) - Romsets `opwolf`, `opwolfa`, `opwolfj`, `opwolfjsc`; the old `opwolf` (US) is now `opwolfu`, as in current MAME
+* Superman (US) and (Japan) - Romsets `supermanu`, `supermanj`
+* Volfied (World), (US) and (Japan) - Romsets `volfiedo`, `volfieduo`, `volfiedjo`
 * 800 Fathoms (older), Knock Out!! (bootleg, set 2 and set 3), Triple Punch (set 2) - Romsets `800fatha`, `knockoutb`, `knockoutc`, `triplepa`
 * Alien Storm (bootlegs of the 3 players and Japan sets) - Romsets `astorm3d`, `astormud`, `astormjd`
 * Asura Buster - Eternal Warriors (USA), (Japan, set 2) and (Japan) (ARCADIA review build) - Romsets `asurabus`, `asurabusja`, `asurabusjr`; the Japan set 1 is now `asurabusj`, as in current MAME
@@ -867,6 +871,8 @@ Notes on this option:
 
 
 ## Misc Changes
+* Taito C-Chip: the real uPD78C11 MCU (`machine/taitocchip.c`, as in current MAME, internal ROM in `cchip.zip` plus the game's C-Chip EPROM) replaces the C-Chip simulations of Operation Wolf, Rainbow Islands and Rainbow Islands Extra, Bonze Adventure, Volfied and Superman; the uPD7810 CPU core gets the A/D converter of current MAME (used by the C-Chip for the second player inputs); Rainbow Islands is now `rbisland`, `rbislando` and `rbislande`, as in current MAME
+* Operation Wolf and Operation Bear: the two TC0060DCA programmable volume controls of the sound board (sample and master volumes, curve as in current MAME) and the YM2151/MSM5205 mix of current MAME, so the overall volume now matches MAME (it was about 33% louder)
 * Sega Y-Board: new driver (`drivers/segaybd.c`, as in current MAME, sets and ROM names of current MAME), with the Y-Board sprite planes (the 16B front plane and the indirected back plane) and the rotation layer added to `vidhrdw/segaic16.c`; three 68000s, Z80 with YM2151 and SegaPCM, analog sticks, pedals and the Rail Chase light guns
 * Save states (RunAhead, netplay) of the Galaxian/Scramble/Frogger hardware: Galaxian video (stars, flip, banks, background), the 7474 flip-flops, the Scramble sound RAM and timer, the RC filters of the sound streams, the global sound enable
 * Sega System 18: all the games on the 315-5195 memory mapper, the segaic16 video and the VDP layer as in current MAME (171-5874, 171-5987 and Shadow Dancer ROM boards, FD1094 sets, Laser Ghost light guns, Wally wo Sagase! trackballs); the old `astorm` and `astorm2p` are now `astormj` and `astorm`

@@ -449,8 +449,12 @@ const struct GameDriver *test_drivers[] =
 #if defined(drv_asuka) || defined(core_none)
 	/* asuka.c */
 	DRIVER( bonzeadv )	/* B41 (c) 1988 Taito Corporation Japan (World) */
-	DRIVER( bonzeadu )	/* B41 (c) 1988 Taito America Corporation (US) */
+	DRIVER( bonzeadvo )	/* B41 (c) 1988 Taito Corporation Japan (World) */
+	DRIVER( bonzeadvu )	/* B41 (c) 1988 Taito America Corporation (US) */
 	DRIVER( jigkmgri )	/* B41 (c) 1988 Taito Corporation (Japan)*/
+	DRIVER( jigkmgria )	/* B41 (c) 1988 Taito Corporation (Japan)*/
+	DRIVER( bonzeadvp )	/* B41 (c) 1988 Taito Corporation Japan (prototype) */
+	DRIVER( bonzeadvp2 )	/* B41 (c) 1988 Taito Corporation Japan (prototype) */
 	DRIVER( asuka )		/* ??? (c) 1988 Taito Corporation (Japan) */
 	DRIVER( mofflott )	/* C17 (c) 1989 Taito Corporation (Japan) */
 	DRIVER( cadash )	/* C21 (c) 1989 Taito Corporation Japan */
