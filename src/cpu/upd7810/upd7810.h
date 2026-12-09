@@ -37,6 +37,7 @@ typedef int (*upd7810_io_callback)(int ioline, int state);
 typedef struct {
     UPD7810_TYPE type;
     upd7810_io_callback io_callback;
+    int an_inputs;	/* 1: the A/D converter reads AN0-AN7 through the port map (UPD7810_AN0-7), 0: they read 0 */
 } UPD7810_CONFIG;
 
 enum {
@@ -53,9 +54,13 @@ enum {
 	UPD7810_TXD, UPD7810_RXD, UPD7810_SCK, UPD7810_TI, UPD7810_TO, UPD7810_CI, UPD7810_CO0, UPD7810_CO1
 };
 
-/* port numbers for PA,PB,PC,PD and PF */
+/* port numbers for PA,PB,PC,PD and PF, and the analog inputs AN0-AN7 (read
+   by the A/D converter, 0x00-0xff; numbered after UPD7807_PORTT so that they
+   never clash with it) */
 enum {
-	UPD7810_PORTA, UPD7810_PORTB, UPD7810_PORTC, UPD7810_PORTD, UPD7810_PORTF
+	UPD7810_PORTA, UPD7810_PORTB, UPD7810_PORTC, UPD7810_PORTD, UPD7810_PORTF,
+	UPD7810_AN0 = 8, UPD7810_AN1, UPD7810_AN2, UPD7810_AN3,
+	UPD7810_AN4, UPD7810_AN5, UPD7810_AN6, UPD7810_AN7
 };
 
 enum {
@@ -171,6 +176,15 @@ typedef struct {
 	INT32	ovce;	/* overflow counter for ecnt */
 	INT32	ovcf;	/* overflow counter for fixed clock div 3 mode */
 	INT32	ovcs;	/* overflow counter for serial I/O */
+	INT32	adcnt;	/* A/D converter: cycles since the last conversion */
+	INT32	adtot;	/* A/D converter: cycles per conversion */
+	UINT8	panm;	/* A/D converter: previous ANM */
+	UINT8	tmpcr;	/* A/D converter: sampled value */
+	UINT8	shdone;	/* A/D converter: sample and hold done */
+	UINT8	adout;	/* A/D converter: next CR register */
+	UINT8	adin;	/* A/D converter: input channel */
+	UINT8	adrange;	/* A/D converter: AN0-3 or AN4-7 in scan mode */
+	UINT8	is7807;	/* set by upd7807_reset: the CPU has no A/D converter */
 	UINT8	edges;	/* rising/falling edge flag for serial I/O */
 	const struct opcode_s *opXX;	/* opcode table */
 	const struct opcode_s *op48;

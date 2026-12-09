@@ -1505,6 +1505,52 @@ static void upd7810_timers(int cycles)
 		}
 		break;
 	}
+
+	/**** ADC ****/
+	/* (from current MAME; the uPD7807 has no A/D converter, whatever its config says) */
+	if (upd7810.config.type != TYPE_7807 && !upd7810.is7807)
+	{
+		upd7810.adcnt += cycles;
+		if (upd7810.panm != ANM)
+		{
+			/* reset A/D converter */
+			upd7810.adcnt = 0;
+			upd7810.adtot = (ANM & 0x10) ? 144 : 192;
+			upd7810.adout = 0;
+			upd7810.shdone = 0;
+			if (ANM & 0x01)
+				upd7810.adin = (ANM >> 1) & 0x07;		/* select mode */
+			else
+			{
+				upd7810.adin = 0;						/* scan mode */
+				upd7810.adrange = (ANM >> 1) & 0x04;
+			}
+		}
+		upd7810.panm = ANM;
+		if (upd7810.shdone == 0)
+		{
+			int channel = (ANM & 0x01) ? upd7810.adin : (upd7810.adin | upd7810.adrange);
+			upd7810.tmpcr = upd7810.config.an_inputs ? cpu_readport16(UPD7810_AN0 + channel) : 0;
+			upd7810.shdone = 1;
+		}
+		if (upd7810.adcnt > upd7810.adtot)
+		{
+			upd7810.adcnt -= upd7810.adtot;
+			switch (upd7810.adout)
+			{
+				case 0: CR0 = upd7810.tmpcr; break;
+				case 1: CR1 = upd7810.tmpcr; break;
+				case 2: CR2 = upd7810.tmpcr; break;
+				case 3: CR3 = upd7810.tmpcr; break;
+			}
+			if (!(ANM & 0x01))
+				upd7810.adin = (upd7810.adin + 1) & 0x03;	/* scan mode: AN0-3 or AN4-7 */
+			upd7810.adout = (upd7810.adout + 1) & 0x03;
+			if (upd7810.adout == 0)
+				IRR |= INTFAD;
+			upd7810.shdone = 0;
+		}
+	}
 }
 
 void upd7810_init(void)
@@ -1572,6 +1618,14 @@ void upd7810_init(void)
 	state_save_register_INT32 ("upd7810", cpu, "ovc1", &upd7810.ovc1, 1);
 	state_save_register_INT32 ("upd7810", cpu, "ovcf", &upd7810.ovcf, 1);
 	state_save_register_INT32 ("upd7810", cpu, "ovcs", &upd7810.ovcs, 1);
+	state_save_register_INT32 ("upd7810", cpu, "adcnt", &upd7810.adcnt, 1);
+	state_save_register_INT32 ("upd7810", cpu, "adtot", &upd7810.adtot, 1);
+	state_save_register_UINT8 ("upd7810", cpu, "panm", &upd7810.panm, 1);
+	state_save_register_UINT8 ("upd7810", cpu, "tmpcr", &upd7810.tmpcr, 1);
+	state_save_register_UINT8 ("upd7810", cpu, "shdone", &upd7810.shdone, 1);
+	state_save_register_UINT8 ("upd7810", cpu, "adout", &upd7810.adout, 1);
+	state_save_register_UINT8 ("upd7810", cpu, "adin", &upd7810.adin, 1);
+	state_save_register_UINT8 ("upd7810", cpu, "adrange", &upd7810.adrange, 1);
 	state_save_register_UINT8 ("upd7810", cpu, "edges",&upd7810.edges,1);
 }
 
@@ -1583,6 +1637,7 @@ void upd7810_reset (void *param)
 	memset(&upd7810, 0, sizeof(upd7810));
 	upd7810.opXX = opXX_7810;
 	upd7810.config = *(UPD7810_CONFIG*) param;
+	upd7810.panm = 0xff;	/* restart the A/D converter, as in MAME */
 	ETMM = 0xff;
 	TMM = 0xff;
 	MA = 0xff;
@@ -1608,6 +1663,7 @@ void upd7807_reset (void *param)
 {
 	upd7810_reset(param);
 	upd7810.opXX = opXX_7807;
+	upd7810.is7807 = 1;	/* no A/D converter */
 }
 
 void upd7810_exit (void)

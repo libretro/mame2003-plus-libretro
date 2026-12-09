@@ -93857,20 +93857,23 @@
 		</dipswitch>
 		<driver status="good" color="good" sound="good" graphic="good" palettesize="8192"/>
 	</game>
-	<game name="opwolf" sourcefile="opwolf.c">
-		<description>Operation Wolf (US)</description>
+	<game name="opwolf" sourcefile="opwolf.c" romof="cchip">
+		<description>Operation Wolf (World, rev 2, set 1)</description>
 		<year>1987</year>
-		<manufacturer>Taito America Corporation</manufacturer>
-		<rom name="opwlf.40" size="65536" crc="3ffbfe3a" sha1="e41257e6af18bab4e36267a0c25a6aaa742972d2" region="cpu1" offset="0"/>
-		<rom name="opwlf.30" size="65536" crc="fdabd8a5" sha1="866ec6168489024b8d157f2d5b1553d7f6e3d9b7" region="cpu1" offset="1"/>
-		<rom name="opwlf.39" size="65536" crc="216b4838" sha1="2851cae00bb3e32e20f35fdab8ed6f149e658363" region="cpu1" offset="20000"/>
-		<rom name="opwlf.29" size="65536" crc="b71bc44c" sha1="5b404bd7630f01517ab98bda40ca43c11268035a" region="cpu1" offset="20001"/>
-		<rom name="opwlf_s.10" size="65536" crc="45c7ace3" sha1="06f7393f6b973b7735c27e8380cb4148650cfc16" region="cpu2" offset="0"/>
-		<rom name="opwlf.13" size="524288" crc="f6acdab1" sha1="716b94ab3fa330ecf22df576f6a9f47a49c7554a" region="gfx1" dispose="yes" offset="0"/>
-		<rom name="opwlf.72" size="524288" crc="89f889e5" sha1="1592f6ce4fbb75e33d6ab957e5b90242a7a7a8c4" region="gfx2" dispose="yes" offset="0"/>
-		<rom name="opwlf_s.21" size="524288" crc="f3e19c64" sha1="39d48645f776c9c2ade537d959ecc6f9dc6dfa1b" region="sound1" offset="0"/>
-		<chip type="cpu" name="68000" clock="12000000"/>
+		<manufacturer>Taito</manufacturer>
+		<rom name="b20-05-02.40" size="65536" crc="3ffbfe3a" sha1="e41257e6af18bab4e36267a0c25a6aaa742972d2" region="cpu1" offset="0"/>
+		<rom name="b20-03-02.30" size="65536" crc="fdabd8a5" sha1="866ec6168489024b8d157f2d5b1553d7f6e3d9b7" region="cpu1" offset="1"/>
+		<rom name="b20-04.39" size="65536" crc="216b4838" sha1="2851cae00bb3e32e20f35fdab8ed6f149e658363" region="cpu1" offset="20000"/>
+		<rom name="b20-20.29" size="65536" crc="d244431a" sha1="cb6c1d330a526f05c205f68247328161b8d4a1ba" region="cpu1" offset="20001"/>
+		<rom name="b20-07.10" size="65536" crc="45c7ace3" sha1="06f7393f6b973b7735c27e8380cb4148650cfc16" region="cpu2" offset="0"/>
+		<rom name="cchip_upd78c11.bin" merge="cchip_upd78c11.bin" size="4096" crc="43021521" sha1="73bc4b46cd2d6805ec926f39f22af00e38a3f822" region="cpu3" offset="0"/>
+		<rom name="b20-18.73" size="8192" crc="5987b4e9" sha1="d4b3d1c35a6eac86c86bd4ea49f1f157a2c05b2a" region="cpu3" offset="2000"/>
+		<rom name="b20-13.13" size="524288" crc="f6acdab1" sha1="716b94ab3fa330ecf22df576f6a9f47a49c7554a" region="gfx1" dispose="yes" offset="0"/>
+		<rom name="b20-14.72" size="524288" crc="89f889e5" sha1="1592f6ce4fbb75e33d6ab957e5b90242a7a7a8c4" region="gfx2" dispose="yes" offset="0"/>
+		<rom name="b20-08.21" size="524288" crc="f3e19c64" sha1="39d48645f776c9c2ade537d959ecc6f9dc6dfa1b" region="sound1" offset="0"/>
+		<chip type="cpu" name="68000" clock="8000000"/>
 		<chip type="cpu" name="Z80" clock="4000000"/>
+		<chip type="cpu" name="uPD7810" clock="12000000"/>
 		<chip type="audio" name="YM2151" clock="4000000"/>
 		<chip type="audio" name="MSM5205" clock="384000"/>
 		<chip type="audio" name="MSM5205" clock="384000"/>
@@ -93923,9 +93926,325 @@
 			<dipvalue name="Off" default="yes"/>
 			<dipvalue name="On"/>
 		</dipswitch>
+		<dipswitch name="Discount When Continuing">
+			<dipvalue name="No"/>
+			<dipvalue name="Yes" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Language">
+			<dipvalue name="Japanese"/>
+			<dipvalue name="English" default="yes"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="8192"/>
+	</game>
+	<game name="opwolfa" sourcefile="opwolf.c" cloneof="opwolf" romof="opwolf">
+		<description>Operation Wolf (World, rev 2, set 2)</description>
+		<year>1987</year>
+		<manufacturer>Taito</manufacturer>
+		<rom name="b20-05-02.40" merge="b20-05-02.40" size="65536" crc="3ffbfe3a" sha1="e41257e6af18bab4e36267a0c25a6aaa742972d2" region="cpu1" offset="0"/>
+		<rom name="b20-03-02.30" merge="b20-03-02.30" size="65536" crc="fdabd8a5" sha1="866ec6168489024b8d157f2d5b1553d7f6e3d9b7" region="cpu1" offset="1"/>
+		<rom name="b20-04.39" merge="b20-04.39" size="65536" crc="216b4838" sha1="2851cae00bb3e32e20f35fdab8ed6f149e658363" region="cpu1" offset="20000"/>
+		<rom name="b20-17.29" size="65536" crc="6043188e" sha1="3a6f4836b1c19d37713f5714a947276baf1df50c" region="cpu1" offset="20001"/>
+		<rom name="b20-07.10" merge="b20-07.10" size="65536" crc="45c7ace3" sha1="06f7393f6b973b7735c27e8380cb4148650cfc16" region="cpu2" offset="0"/>
+		<rom name="cchip_upd78c11.bin" merge="cchip_upd78c11.bin" size="4096" crc="43021521" sha1="73bc4b46cd2d6805ec926f39f22af00e38a3f822" region="cpu3" offset="0"/>
+		<rom name="b20-18.73" merge="b20-18.73" size="8192" crc="5987b4e9" sha1="d4b3d1c35a6eac86c86bd4ea49f1f157a2c05b2a" region="cpu3" offset="2000"/>
+		<rom name="b20-13.13" merge="b20-13.13" size="524288" crc="f6acdab1" sha1="716b94ab3fa330ecf22df576f6a9f47a49c7554a" region="gfx1" dispose="yes" offset="0"/>
+		<rom name="b20-14.72" merge="b20-14.72" size="524288" crc="89f889e5" sha1="1592f6ce4fbb75e33d6ab957e5b90242a7a7a8c4" region="gfx2" dispose="yes" offset="0"/>
+		<rom name="b20-08.21" merge="b20-08.21" size="524288" crc="f3e19c64" sha1="39d48645f776c9c2ade537d959ecc6f9dc6dfa1b" region="sound1" offset="0"/>
+		<chip type="cpu" name="68000" clock="8000000"/>
+		<chip type="cpu" name="Z80" clock="4000000"/>
+		<chip type="cpu" name="uPD7810" clock="12000000"/>
+		<chip type="audio" name="YM2151" clock="4000000"/>
+		<chip type="audio" name="MSM5205" clock="384000"/>
+		<chip type="audio" name="MSM5205" clock="384000"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="1" control="lightgun" buttons="2" coins="2" tilt="yes"/>
+		<dipswitch name="NY Conversion of Upright">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Allow Continue">
+			<dipvalue name="No"/>
+			<dipvalue name="Yes" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Demo Sounds">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Coin A">
+			<dipvalue name="4 Coins/1 Credit"/>
+			<dipvalue name="3 Coins/1 Credit"/>
+			<dipvalue name="2 Coins/1 Credit"/>
+			<dipvalue name="1 Coin/1 Credit" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Coin B">
+			<dipvalue name="1 Coin/2 Credits" default="yes"/>
+			<dipvalue name="1 Coin/3 Credits"/>
+			<dipvalue name="1 Coin/4 Credits"/>
+			<dipvalue name="1 Coin/6 Credits"/>
+		</dipswitch>
+		<dipswitch name="Difficulty">
+			<dipvalue name="Easy"/>
+			<dipvalue name="Medium" default="yes"/>
+			<dipvalue name="Hard"/>
+			<dipvalue name="Hardest"/>
+		</dipswitch>
+		<dipswitch name="Ammo Magazines at Start">
+			<dipvalue name="4"/>
+			<dipvalue name="5"/>
+			<dipvalue name="6" default="yes"/>
+			<dipvalue name="7"/>
+		</dipswitch>
 		<dipswitch name="Unused">
 			<dipvalue name="Off" default="yes"/>
 			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Discount When Continuing">
+			<dipvalue name="No"/>
+			<dipvalue name="Yes" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Language">
+			<dipvalue name="Japanese"/>
+			<dipvalue name="English" default="yes"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="8192"/>
+	</game>
+	<game name="opwolfj" sourcefile="opwolf.c" cloneof="opwolf" romof="opwolf">
+		<description>Operation Wolf (Japan, rev 2)</description>
+		<year>1987</year>
+		<manufacturer>Taito</manufacturer>
+		<rom name="b20-05-02.40" merge="b20-05-02.40" size="65536" crc="3ffbfe3a" sha1="e41257e6af18bab4e36267a0c25a6aaa742972d2" region="cpu1" offset="0"/>
+		<rom name="b20-03-02.30" merge="b20-03-02.30" size="65536" crc="fdabd8a5" sha1="866ec6168489024b8d157f2d5b1553d7f6e3d9b7" region="cpu1" offset="1"/>
+		<rom name="b20-04.39" merge="b20-04.39" size="65536" crc="216b4838" sha1="2851cae00bb3e32e20f35fdab8ed6f149e658363" region="cpu1" offset="20000"/>
+		<rom name="b20-18.29" size="65536" crc="fd202470" sha1="3108c14953d2f50d861946e9f646813b7050b58a" region="cpu1" offset="20001"/>
+		<rom name="b20-07.10" merge="b20-07.10" size="65536" crc="45c7ace3" sha1="06f7393f6b973b7735c27e8380cb4148650cfc16" region="cpu2" offset="0"/>
+		<rom name="cchip_upd78c11.bin" merge="cchip_upd78c11.bin" size="4096" crc="43021521" sha1="73bc4b46cd2d6805ec926f39f22af00e38a3f822" region="cpu3" offset="0"/>
+		<rom name="b20-18.73" merge="b20-18.73" size="8192" crc="5987b4e9" sha1="d4b3d1c35a6eac86c86bd4ea49f1f157a2c05b2a" region="cpu3" offset="2000"/>
+		<rom name="b20-13.13" merge="b20-13.13" size="524288" crc="f6acdab1" sha1="716b94ab3fa330ecf22df576f6a9f47a49c7554a" region="gfx1" dispose="yes" offset="0"/>
+		<rom name="b20-14.72" merge="b20-14.72" size="524288" crc="89f889e5" sha1="1592f6ce4fbb75e33d6ab957e5b90242a7a7a8c4" region="gfx2" dispose="yes" offset="0"/>
+		<rom name="b20-08.21" merge="b20-08.21" size="524288" crc="f3e19c64" sha1="39d48645f776c9c2ade537d959ecc6f9dc6dfa1b" region="sound1" offset="0"/>
+		<chip type="cpu" name="68000" clock="8000000"/>
+		<chip type="cpu" name="Z80" clock="4000000"/>
+		<chip type="cpu" name="uPD7810" clock="12000000"/>
+		<chip type="audio" name="YM2151" clock="4000000"/>
+		<chip type="audio" name="MSM5205" clock="384000"/>
+		<chip type="audio" name="MSM5205" clock="384000"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="1" control="lightgun" buttons="2" coins="2" tilt="yes"/>
+		<dipswitch name="NY Conversion of Upright">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Allow Continue">
+			<dipvalue name="No"/>
+			<dipvalue name="Yes" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Demo Sounds">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Coin A">
+			<dipvalue name="2 Coins/1 Credit"/>
+			<dipvalue name="1 Coin/1 Credit" default="yes"/>
+			<dipvalue name="2 Coins/3 Credits"/>
+			<dipvalue name="1 Coin/2 Credits"/>
+		</dipswitch>
+		<dipswitch name="Coin B">
+			<dipvalue name="2 Coins/1 Credit"/>
+			<dipvalue name="1 Coin/1 Credit" default="yes"/>
+			<dipvalue name="2 Coins/3 Credits"/>
+			<dipvalue name="1 Coin/2 Credits"/>
+		</dipswitch>
+		<dipswitch name="Difficulty">
+			<dipvalue name="Easy"/>
+			<dipvalue name="Medium" default="yes"/>
+			<dipvalue name="Hard"/>
+			<dipvalue name="Hardest"/>
+		</dipswitch>
+		<dipswitch name="Ammo Magazines at Start">
+			<dipvalue name="4"/>
+			<dipvalue name="5"/>
+			<dipvalue name="6" default="yes"/>
+			<dipvalue name="7"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Discount When Continuing">
+			<dipvalue name="No"/>
+			<dipvalue name="Yes" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Language">
+			<dipvalue name="Japanese"/>
+			<dipvalue name="English" default="yes"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="8192"/>
+	</game>
+	<game name="opwolfjsc" sourcefile="opwolf.c" cloneof="opwolf" romof="opwolf">
+		<description>Operation Wolf (Japan, SC)</description>
+		<year>1987</year>
+		<manufacturer>Taito</manufacturer>
+		<rom name="b20_27.ic40.27512" size="65536" crc="6bd02046" sha1="3d3047b7665635e890337f1f46351427e307bfe7" region="cpu1" offset="0"/>
+		<rom name="b20_26.ic30.27512" size="65536" crc="644dd415" sha1="0cdc1152cb16fb872387f8cab3d9ee4b6286b965" region="cpu1" offset="1"/>
+		<rom name="b20-04.39" merge="b20-04.39" size="65536" crc="216b4838" sha1="2851cae00bb3e32e20f35fdab8ed6f149e658363" region="cpu1" offset="20000"/>
+		<rom name="b20-18.29" size="65536" crc="fd202470" sha1="3108c14953d2f50d861946e9f646813b7050b58a" region="cpu1" offset="20001"/>
+		<rom name="b20-07.10" merge="b20-07.10" size="65536" crc="45c7ace3" sha1="06f7393f6b973b7735c27e8380cb4148650cfc16" region="cpu2" offset="0"/>
+		<rom name="cchip_upd78c11.bin" merge="cchip_upd78c11.bin" size="4096" crc="43021521" sha1="73bc4b46cd2d6805ec926f39f22af00e38a3f822" region="cpu3" offset="0"/>
+		<rom name="b20-18.73" merge="b20-18.73" size="8192" crc="5987b4e9" sha1="d4b3d1c35a6eac86c86bd4ea49f1f157a2c05b2a" region="cpu3" offset="2000"/>
+		<rom name="b20-13.13" merge="b20-13.13" size="524288" crc="f6acdab1" sha1="716b94ab3fa330ecf22df576f6a9f47a49c7554a" region="gfx1" dispose="yes" offset="0"/>
+		<rom name="b20-14.72" merge="b20-14.72" size="524288" crc="89f889e5" sha1="1592f6ce4fbb75e33d6ab957e5b90242a7a7a8c4" region="gfx2" dispose="yes" offset="0"/>
+		<rom name="b20-08.21" merge="b20-08.21" size="524288" crc="f3e19c64" sha1="39d48645f776c9c2ade537d959ecc6f9dc6dfa1b" region="sound1" offset="0"/>
+		<chip type="cpu" name="68000" clock="8000000"/>
+		<chip type="cpu" name="Z80" clock="4000000"/>
+		<chip type="cpu" name="uPD7810" clock="12000000"/>
+		<chip type="audio" name="YM2151" clock="4000000"/>
+		<chip type="audio" name="MSM5205" clock="384000"/>
+		<chip type="audio" name="MSM5205" clock="384000"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="1" control="lightgun" buttons="2" coins="2" tilt="yes"/>
+		<dipswitch name="NY Conversion of Upright">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Allow Continue">
+			<dipvalue name="No"/>
+			<dipvalue name="Yes" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Demo Sounds">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Coin A">
+			<dipvalue name="2 Coins/1 Credit"/>
+			<dipvalue name="1 Coin/1 Credit" default="yes"/>
+			<dipvalue name="2 Coins/3 Credits"/>
+			<dipvalue name="1 Coin/2 Credits"/>
+		</dipswitch>
+		<dipswitch name="Coin B">
+			<dipvalue name="2 Coins/1 Credit"/>
+			<dipvalue name="1 Coin/1 Credit" default="yes"/>
+			<dipvalue name="2 Coins/3 Credits"/>
+			<dipvalue name="1 Coin/2 Credits"/>
+		</dipswitch>
+		<dipswitch name="Difficulty">
+			<dipvalue name="Easy"/>
+			<dipvalue name="Medium" default="yes"/>
+			<dipvalue name="Hard"/>
+			<dipvalue name="Hardest"/>
+		</dipswitch>
+		<dipswitch name="Ammo Magazines at Start">
+			<dipvalue name="4"/>
+			<dipvalue name="5"/>
+			<dipvalue name="6" default="yes"/>
+			<dipvalue name="7"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Discount When Continuing">
+			<dipvalue name="No"/>
+			<dipvalue name="Yes" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Language">
+			<dipvalue name="Japanese"/>
+			<dipvalue name="English" default="yes"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="8192"/>
+	</game>
+	<game name="opwolfu" sourcefile="opwolf.c" cloneof="opwolf" romof="opwolf">
+		<description>Operation Wolf (US, rev 2)</description>
+		<year>1987</year>
+		<manufacturer>Taito America</manufacturer>
+		<rom name="b20-05-02.40" merge="b20-05-02.40" size="65536" crc="3ffbfe3a" sha1="e41257e6af18bab4e36267a0c25a6aaa742972d2" region="cpu1" offset="0"/>
+		<rom name="b20-03-02.30" merge="b20-03-02.30" size="65536" crc="fdabd8a5" sha1="866ec6168489024b8d157f2d5b1553d7f6e3d9b7" region="cpu1" offset="1"/>
+		<rom name="b20-04.39" merge="b20-04.39" size="65536" crc="216b4838" sha1="2851cae00bb3e32e20f35fdab8ed6f149e658363" region="cpu1" offset="20000"/>
+		<rom name="b20-19.29" size="65536" crc="b71bc44c" sha1="5b404bd7630f01517ab98bda40ca43c11268035a" region="cpu1" offset="20001"/>
+		<rom name="b20-07.10" merge="b20-07.10" size="65536" crc="45c7ace3" sha1="06f7393f6b973b7735c27e8380cb4148650cfc16" region="cpu2" offset="0"/>
+		<rom name="cchip_upd78c11.bin" merge="cchip_upd78c11.bin" size="4096" crc="43021521" sha1="73bc4b46cd2d6805ec926f39f22af00e38a3f822" region="cpu3" offset="0"/>
+		<rom name="b20-18.73" merge="b20-18.73" size="8192" crc="5987b4e9" sha1="d4b3d1c35a6eac86c86bd4ea49f1f157a2c05b2a" region="cpu3" offset="2000"/>
+		<rom name="b20-13.13" merge="b20-13.13" size="524288" crc="f6acdab1" sha1="716b94ab3fa330ecf22df576f6a9f47a49c7554a" region="gfx1" dispose="yes" offset="0"/>
+		<rom name="b20-14.72" merge="b20-14.72" size="524288" crc="89f889e5" sha1="1592f6ce4fbb75e33d6ab957e5b90242a7a7a8c4" region="gfx2" dispose="yes" offset="0"/>
+		<rom name="b20-08.21" merge="b20-08.21" size="524288" crc="f3e19c64" sha1="39d48645f776c9c2ade537d959ecc6f9dc6dfa1b" region="sound1" offset="0"/>
+		<chip type="cpu" name="68000" clock="8000000"/>
+		<chip type="cpu" name="Z80" clock="4000000"/>
+		<chip type="cpu" name="uPD7810" clock="12000000"/>
+		<chip type="audio" name="YM2151" clock="4000000"/>
+		<chip type="audio" name="MSM5205" clock="384000"/>
+		<chip type="audio" name="MSM5205" clock="384000"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="1" control="lightgun" buttons="2" coins="2" tilt="yes"/>
+		<dipswitch name="NY Conversion of Upright">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Allow Continue">
+			<dipvalue name="No"/>
+			<dipvalue name="Yes" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Demo Sounds">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Coin A">
+			<dipvalue name="2 Coins/1 Credit"/>
+			<dipvalue name="1 Coin/1 Credit" default="yes"/>
+			<dipvalue name="2 Coins/3 Credits"/>
+			<dipvalue name="1 Coin/2 Credits"/>
+		</dipswitch>
+		<dipswitch name="Coin B">
+			<dipvalue name="2 Coins/1 Credit"/>
+			<dipvalue name="1 Coin/1 Credit" default="yes"/>
+			<dipvalue name="2 Coins/3 Credits"/>
+			<dipvalue name="1 Coin/2 Credits"/>
+		</dipswitch>
+		<dipswitch name="Difficulty">
+			<dipvalue name="Easy"/>
+			<dipvalue name="Medium" default="yes"/>
+			<dipvalue name="Hard"/>
+			<dipvalue name="Hardest"/>
+		</dipswitch>
+		<dipswitch name="Ammo Magazines at Start">
+			<dipvalue name="4"/>
+			<dipvalue name="5"/>
+			<dipvalue name="6" default="yes"/>
+			<dipvalue name="7"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Discount When Continuing">
+			<dipvalue name="No"/>
+			<dipvalue name="Yes" default="yes"/>
 		</dipswitch>
 		<dipswitch name="Language">
 			<dipvalue name="Japanese"/>
@@ -93934,9 +94253,9 @@
 		<driver status="good" color="good" sound="good" graphic="good" palettesize="8192"/>
 	</game>
 	<game name="opwolfb" sourcefile="opwolf.c" cloneof="opwolf" romof="opwolf">
-		<description>Operation Bear</description>
+		<description>Operation Bear (bootleg of Operation Wolf)</description>
 		<year>1987</year>
-		<manufacturer>bootleg</manufacturer>
+		<manufacturer>bootleg (Bear Corporation)</manufacturer>
 		<rom name="opwlfb.12" size="65536" crc="d87e4405" sha1="de8a7763acd57293fbbff609e949ecd66c0f9234" region="cpu1" offset="0"/>
 		<rom name="opwlfb.10" size="65536" crc="9ab6f75c" sha1="85310258ca005ffb031e8d6b3f43c3d1fc29ef14" region="cpu1" offset="1"/>
 		<rom name="opwlfb.13" size="65536" crc="61230c6e" sha1="942764aec0c55ba00df8dbb54e127b73e24192ae" region="cpu1" offset="20000"/>
@@ -94022,9 +94341,9 @@
 			<dipvalue name="Off" default="yes"/>
 			<dipvalue name="On"/>
 		</dipswitch>
-		<dipswitch name="Unused">
-			<dipvalue name="Off" default="yes"/>
-			<dipvalue name="On"/>
+		<dipswitch name="Discount When Continuing">
+			<dipvalue name="No"/>
+			<dipvalue name="Yes" default="yes"/>
 		</dipswitch>
 		<dipswitch name="Language">
 			<dipvalue name="Japanese"/>
@@ -94186,8 +94505,8 @@
 		</dipswitch>
 		<driver status="good" color="good" sound="good" graphic="good" palettesize="4096"/>
 	</game>
-	<game name="rainbow" sourcefile="rainbow.c">
-		<description>Rainbow Islands (new version)</description>
+	<game name="rbisland" sourcefile="rainbow.c" romof="cchip">
+		<description>Rainbow Islands (rev 1)</description>
 		<year>1987</year>
 		<manufacturer>Taito Corporation</manufacturer>
 		<rom name="b22-10-1.19" size="65536" crc="e34a50ca" sha1="17a92cd7182db1e18000b1ae689758fcfd70fe16" region="cpu1" offset="0"/>
@@ -94197,12 +94516,15 @@
 		<rom name="b22-03.23" size="131072" crc="3ebb0fb8" sha1="1b41b305623d121255eb70cb992e4d9da13abd82" region="cpu1" offset="40000"/>
 		<rom name="b22-04.24" size="131072" crc="91625e7f" sha1="765afd973d9b82bb496b04beca284bf2769d6e6f" region="cpu1" offset="40001"/>
 		<rom name="b22-14.43" size="65536" crc="113c1a5b" sha1="effa2adf54a6be78b2d4baf3a47529342fb0d895" region="cpu2" offset="0"/>
+		<rom name="cchip_upd78c11.bin" merge="cchip_upd78c11.bin" size="4096" crc="43021521" sha1="73bc4b46cd2d6805ec926f39f22af00e38a3f822" region="cpu3" offset="0"/>
+		<rom name="cchip_b22-15.53" size="8192" crc="08c588a6" sha1="7e38342be68d37f7106df069dd2021c509be1244" region="cpu3" offset="2000"/>
 		<rom name="b22-01.2" size="524288" crc="b76c9168" sha1="e924be0c8294b930488bb04583784254a840a52e" region="gfx1" dispose="yes" offset="0"/>
-		<rom name="b22-01.5" size="524288" crc="1b87ecf0" sha1="37a463184f4064fe0565367236e289d57639614c" region="gfx2" dispose="yes" offset="0"/>
+		<rom name="b22-02.5" size="524288" crc="1b87ecf0" sha1="37a463184f4064fe0565367236e289d57639614c" region="gfx2" dispose="yes" offset="0"/>
 		<rom name="b22-12.7" size="65536" crc="67a76dc6" sha1="626ee684eb3ea859c695ffe03344ccaa442da4af" region="gfx2" dispose="yes" offset="80000"/>
 		<rom name="b22-13.6" size="65536" crc="2fda099f" sha1="a1e27a4497f6733608be924d69d965b19f725b99" region="gfx2" dispose="yes" offset="80001"/>
 		<chip type="cpu" name="68000" clock="8000000"/>
 		<chip type="cpu" name="Z80" clock="4000000"/>
+		<chip type="cpu" name="uPD7810" clock="12000000"/>
 		<chip type="audio" name="YM2151" clock="4000000"/>
 		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
 		<sound channels="1"/>
@@ -94257,14 +94579,14 @@
 			<dipvalue name="English" default="yes"/>
 			<dipvalue name="Japanese"/>
 		</dipswitch>
-		<dipswitch name="Coin Type">
-			<dipvalue name="Type 1" default="yes"/>
-			<dipvalue name="Type 2"/>
+		<dipswitch name="Coin Mode">
+			<dipvalue name="Mode B (World)" default="yes"/>
+			<dipvalue name="Mode A (Japan)"/>
 		</dipswitch>
 		<driver status="good" color="good" sound="good" graphic="good" palettesize="8192"/>
 	</game>
-	<game name="rainbowo" sourcefile="rainbow.c" cloneof="rainbow" romof="rainbow">
-		<description>Rainbow Islands (old version)</description>
+	<game name="rbislando" sourcefile="rainbow.c" cloneof="rbisland" romof="rbisland">
+		<description>Rainbow Islands</description>
 		<year>1987</year>
 		<manufacturer>Taito Corporation</manufacturer>
 		<rom name="b22-10.19" size="65536" crc="3b013495" sha1="fc89f401a80b9bde174df8a257bb7fad4937c838" region="cpu1" offset="0"/>
@@ -94274,12 +94596,15 @@
 		<rom name="b22-03.23" merge="b22-03.23" size="131072" crc="3ebb0fb8" sha1="1b41b305623d121255eb70cb992e4d9da13abd82" region="cpu1" offset="40000"/>
 		<rom name="b22-04.24" merge="b22-04.24" size="131072" crc="91625e7f" sha1="765afd973d9b82bb496b04beca284bf2769d6e6f" region="cpu1" offset="40001"/>
 		<rom name="b22-14.43" merge="b22-14.43" size="65536" crc="113c1a5b" sha1="effa2adf54a6be78b2d4baf3a47529342fb0d895" region="cpu2" offset="0"/>
+		<rom name="cchip_upd78c11.bin" merge="cchip_upd78c11.bin" size="4096" crc="43021521" sha1="73bc4b46cd2d6805ec926f39f22af00e38a3f822" region="cpu3" offset="0"/>
+		<rom name="cchip_b22-15.53" merge="cchip_b22-15.53" size="8192" crc="08c588a6" sha1="7e38342be68d37f7106df069dd2021c509be1244" region="cpu3" offset="2000"/>
 		<rom name="b22-01.2" merge="b22-01.2" size="524288" crc="b76c9168" sha1="e924be0c8294b930488bb04583784254a840a52e" region="gfx1" dispose="yes" offset="0"/>
-		<rom name="b22-01.5" merge="b22-01.5" size="524288" crc="1b87ecf0" sha1="37a463184f4064fe0565367236e289d57639614c" region="gfx2" dispose="yes" offset="0"/>
+		<rom name="b22-02.5" merge="b22-02.5" size="524288" crc="1b87ecf0" sha1="37a463184f4064fe0565367236e289d57639614c" region="gfx2" dispose="yes" offset="0"/>
 		<rom name="b22-12.7" merge="b22-12.7" size="65536" crc="67a76dc6" sha1="626ee684eb3ea859c695ffe03344ccaa442da4af" region="gfx2" dispose="yes" offset="80000"/>
 		<rom name="b22-13.6" merge="b22-13.6" size="65536" crc="2fda099f" sha1="a1e27a4497f6733608be924d69d965b19f725b99" region="gfx2" dispose="yes" offset="80001"/>
 		<chip type="cpu" name="68000" clock="8000000"/>
 		<chip type="cpu" name="Z80" clock="4000000"/>
+		<chip type="cpu" name="uPD7810" clock="12000000"/>
 		<chip type="audio" name="YM2151" clock="4000000"/>
 		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
 		<sound channels="1"/>
@@ -94334,29 +94659,32 @@
 			<dipvalue name="English" default="yes"/>
 			<dipvalue name="Japanese"/>
 		</dipswitch>
-		<dipswitch name="Coin Type">
-			<dipvalue name="Type 1" default="yes"/>
-			<dipvalue name="Type 2"/>
+		<dipswitch name="Coin Mode">
+			<dipvalue name="Mode B (World)" default="yes"/>
+			<dipvalue name="Mode A (Japan)"/>
 		</dipswitch>
 		<driver status="good" color="good" sound="good" graphic="good" palettesize="8192"/>
 	</game>
-	<game name="rainbowe" sourcefile="rainbow.c" cloneof="rainbow" romof="rainbow">
-		<description>Rainbow Islands (Extra)</description>
+	<game name="rbislande" sourcefile="rainbow.c" romof="cchip">
+		<description>Rainbow Islands - Extra Version</description>
 		<year>1988</year>
 		<manufacturer>Taito Corporation</manufacturer>
 		<rom name="b39-01.19" size="65536" crc="50690880" sha1="88cd8739eaa6e4e5988be225c31d2a6605173d39" region="cpu1" offset="0"/>
 		<rom name="b39-02.20" size="65536" crc="4dead71f" sha1="03e9df33fc8fc64d6eeb1c3a763acac00b10c071" region="cpu1" offset="1"/>
 		<rom name="b39-03.21" size="65536" crc="4a4cb785" sha1="6ba7de3901a001cbb31713664ccb68b943a5578f" region="cpu1" offset="20000"/>
 		<rom name="b39-04.22" size="65536" crc="4caa53bd" sha1="302c668b77de41ffef96a3ca9d94877b4affc466" region="cpu1" offset="20001"/>
-		<rom name="b22-03.23" merge="b22-03.23" size="131072" crc="3ebb0fb8" sha1="1b41b305623d121255eb70cb992e4d9da13abd82" region="cpu1" offset="40000"/>
-		<rom name="b22-04.24" merge="b22-04.24" size="131072" crc="91625e7f" sha1="765afd973d9b82bb496b04beca284bf2769d6e6f" region="cpu1" offset="40001"/>
-		<rom name="b22-14.43" merge="b22-14.43" size="65536" crc="113c1a5b" sha1="effa2adf54a6be78b2d4baf3a47529342fb0d895" region="cpu2" offset="0"/>
-		<rom name="b22-01.2" merge="b22-01.2" size="524288" crc="b76c9168" sha1="e924be0c8294b930488bb04583784254a840a52e" region="gfx1" dispose="yes" offset="0"/>
-		<rom name="b22-01.5" merge="b22-01.5" size="524288" crc="1b87ecf0" sha1="37a463184f4064fe0565367236e289d57639614c" region="gfx2" dispose="yes" offset="0"/>
-		<rom name="b22-12.7" merge="b22-12.7" size="65536" crc="67a76dc6" sha1="626ee684eb3ea859c695ffe03344ccaa442da4af" region="gfx2" dispose="yes" offset="80000"/>
-		<rom name="b22-13.6" merge="b22-13.6" size="65536" crc="2fda099f" sha1="a1e27a4497f6733608be924d69d965b19f725b99" region="gfx2" dispose="yes" offset="80001"/>
+		<rom name="b22-03.23" size="131072" crc="3ebb0fb8" sha1="1b41b305623d121255eb70cb992e4d9da13abd82" region="cpu1" offset="40000"/>
+		<rom name="b22-04.24" size="131072" crc="91625e7f" sha1="765afd973d9b82bb496b04beca284bf2769d6e6f" region="cpu1" offset="40001"/>
+		<rom name="b22-14.43" size="65536" crc="113c1a5b" sha1="effa2adf54a6be78b2d4baf3a47529342fb0d895" region="cpu2" offset="0"/>
+		<rom name="cchip_upd78c11.bin" merge="cchip_upd78c11.bin" size="4096" crc="43021521" sha1="73bc4b46cd2d6805ec926f39f22af00e38a3f822" region="cpu3" offset="0"/>
+		<rom name="cchip_b39-05.53" size="8192" crc="397735e3" sha1="86e78dbe7930f826dc8fce0ba56f5e79216df852" region="cpu3" offset="2000"/>
+		<rom name="b22-01.2" size="524288" crc="b76c9168" sha1="e924be0c8294b930488bb04583784254a840a52e" region="gfx1" dispose="yes" offset="0"/>
+		<rom name="b22-02.5" size="524288" crc="1b87ecf0" sha1="37a463184f4064fe0565367236e289d57639614c" region="gfx2" dispose="yes" offset="0"/>
+		<rom name="b22-12.7" size="65536" crc="67a76dc6" sha1="626ee684eb3ea859c695ffe03344ccaa442da4af" region="gfx2" dispose="yes" offset="80000"/>
+		<rom name="b22-13.6" size="65536" crc="2fda099f" sha1="a1e27a4497f6733608be924d69d965b19f725b99" region="gfx2" dispose="yes" offset="80001"/>
 		<chip type="cpu" name="68000" clock="8000000"/>
 		<chip type="cpu" name="Z80" clock="4000000"/>
+		<chip type="cpu" name="uPD7810" clock="12000000"/>
 		<chip type="audio" name="YM2151" clock="4000000"/>
 		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
 		<sound channels="1"/>
@@ -94411,13 +94739,13 @@
 			<dipvalue name="English" default="yes"/>
 			<dipvalue name="Japanese"/>
 		</dipswitch>
-		<dipswitch name="Coin Type">
-			<dipvalue name="Type 1" default="yes"/>
-			<dipvalue name="Type 2"/>
+		<dipswitch name="Coin Mode">
+			<dipvalue name="Mode B (World)" default="yes"/>
+			<dipvalue name="Mode A (Japan)"/>
 		</dipswitch>
 		<driver status="good" color="good" sound="good" graphic="good" palettesize="8192"/>
 	</game>
-	<game name="jumping" sourcefile="rainbow.c" cloneof="rainbow" romof="rainbow">
+	<game name="jumping" sourcefile="rainbow.c" cloneof="rbisland" romof="rbisland">
 		<description>Jumping</description>
 		<year>1989</year>
 		<manufacturer>bootleg</manufacturer>
@@ -95566,31 +95894,36 @@
 		<input players="1" control="joy8way" buttons="1" coins="1"/>
 		<driver status="good" color="good" sound="good" graphic="good" palettesize="2"/>
 	</game>
-	<game name="volfied" sourcefile="volfied.c">
-		<description>Volfied (World)</description>
+	<game name="volfied" sourcefile="volfied.c" romof="cchip">
+		<description>Volfied (World, rev 1)</description>
 		<year>1989</year>
 		<manufacturer>Taito Corporation Japan</manufacturer>
-		<rom name="c04-12-1.bin" size="65536" crc="afb6a058" sha1="fca488e86725a0a673332afeb0002f0e77ef2dbf" region="cpu1" offset="0"/>
-		<rom name="c04-08-1.bin" size="65536" crc="19f7e66b" sha1="51b5d0d00ec398ed717154286bec24b05c3f81b8" region="cpu1" offset="1"/>
-		<rom name="c04-11-1.bin" size="65536" crc="1aaf6e9b" sha1="4be643283dc78eb57e9fe4c5afebdc427e4354e8" region="cpu1" offset="20000"/>
-		<rom name="volf-w.512" size="65536" crc="b39e04f9" sha1="7ae2cfbea30bc510e3ed6d2de8281bdfb0d75182" region="cpu1" offset="20001"/>
-		<rom name="c04-20.bin" size="131072" crc="0aea651f" sha1="a438a37ec9dc764c841561608924da158ddde66f" region="cpu1" offset="80000"/>
-		<rom name="c04-22.bin" size="131072" crc="f405d465" sha1="67f6a4baf640dc74d9534ffda790f76677e944e8" region="cpu1" offset="80001"/>
-		<rom name="c04-19.bin" size="131072" crc="231493ae" sha1="2658e6556fd0e75ddd0f0b8628cfa5237c187a06" region="cpu1" offset="c0000"/>
-		<rom name="c04-21.bin" size="131072" crc="8598d38e" sha1="4ec1b819586b50e2f6aff2aaa5e3b06704b9bec2" region="cpu1" offset="c0001"/>
-		<rom name="c04-16.bin" size="131072" crc="8c2476ef" sha1="972ddc8e47a669f1aeca67d02b4a0bed867ddb7d" region="gfx1" dispose="yes" offset="0"/>
-		<rom name="c04-18.bin" size="131072" crc="7665212c" sha1="b816ac2a95ee273aaf90991f53766d7f0d5d9238" region="gfx1" dispose="yes" offset="1"/>
-		<rom name="c04-15.bin" size="131072" crc="7c50b978" sha1="aa9cad5f09f5d9dceaf4e06bcd347f1d5d02d292" region="gfx1" dispose="yes" offset="40000"/>
-		<rom name="c04-17.bin" size="131072" crc="c62fdeb8" sha1="a9f6ca8335071169d772e65a9f5315a22a310b25" region="gfx1" dispose="yes" offset="40001"/>
-		<rom name="c04-10.bin" size="65536" crc="429b6b49" sha1="dcb0c8bc9d67643d96b2ffdf5ccd747318704c37" region="gfx1" dispose="yes" offset="80000"/>
-		<rom name="c04-09.bin" size="65536" crc="c78cf057" sha1="097982e57b1d20fbdf21986c23684adefe6f1ce1" region="gfx1" dispose="yes" offset="80001"/>
-		<rom name="c04-06.bin" size="32768" crc="b70106b2" sha1="d71062f9d9b11492e13fc93982b95883f564f902" region="cpu2" offset="0"/>
+		<rom name="c04-12-1.30" size="65536" crc="afb6a058" sha1="fca488e86725a0a673332afeb0002f0e77ef2dbf" region="cpu1" offset="0"/>
+		<rom name="c04-08-1.10" size="65536" crc="19f7e66b" sha1="51b5d0d00ec398ed717154286bec24b05c3f81b8" region="cpu1" offset="1"/>
+		<rom name="c04-11-1.29" size="65536" crc="1aaf6e9b" sha1="4be643283dc78eb57e9fe4c5afebdc427e4354e8" region="cpu1" offset="20000"/>
+		<rom name="c04-25-1.9" size="65536" crc="b39e04f9" sha1="7ae2cfbea30bc510e3ed6d2de8281bdfb0d75182" region="cpu1" offset="20001"/>
+		<rom name="c04-20.7" size="131072" crc="0aea651f" sha1="a438a37ec9dc764c841561608924da158ddde66f" region="cpu1" offset="80000"/>
+		<rom name="c04-22.9" size="131072" crc="f405d465" sha1="67f6a4baf640dc74d9534ffda790f76677e944e8" region="cpu1" offset="80001"/>
+		<rom name="c04-19.6" size="131072" crc="231493ae" sha1="2658e6556fd0e75ddd0f0b8628cfa5237c187a06" region="cpu1" offset="c0000"/>
+		<rom name="c04-21.8" size="131072" crc="8598d38e" sha1="4ec1b819586b50e2f6aff2aaa5e3b06704b9bec2" region="cpu1" offset="c0001"/>
+		<rom name="cchip_upd78c11.bin" merge="cchip_upd78c11.bin" size="4096" crc="43021521" sha1="73bc4b46cd2d6805ec926f39f22af00e38a3f822" region="cpu3" offset="0"/>
+		<rom name="cchip_c04-23" size="8192" crc="46b0b479" sha1="73aa2267eb468c5aa5db67183047e9aef8321215" region="cpu3" offset="2000"/>
+		<rom name="c04-16.2" size="131072" crc="8c2476ef" sha1="972ddc8e47a669f1aeca67d02b4a0bed867ddb7d" region="gfx1" dispose="yes" offset="0"/>
+		<rom name="c04-18.4" size="131072" crc="7665212c" sha1="b816ac2a95ee273aaf90991f53766d7f0d5d9238" region="gfx1" dispose="yes" offset="1"/>
+		<rom name="c04-15.1" size="131072" crc="7c50b978" sha1="aa9cad5f09f5d9dceaf4e06bcd347f1d5d02d292" region="gfx1" dispose="yes" offset="40000"/>
+		<rom name="c04-17.3" size="131072" crc="c62fdeb8" sha1="a9f6ca8335071169d772e65a9f5315a22a310b25" region="gfx1" dispose="yes" offset="40001"/>
+		<rom name="c04-10.15" size="65536" crc="429b6b49" sha1="dcb0c8bc9d67643d96b2ffdf5ccd747318704c37" region="gfx1" dispose="yes" offset="80000"/>
+		<rom name="c04-09.14" size="65536" crc="c78cf057" sha1="097982e57b1d20fbdf21986c23684adefe6f1ce1" region="gfx1" dispose="yes" offset="80001"/>
+		<rom name="c04-06.71" size="32768" crc="b70106b2" sha1="d71062f9d9b11492e13fc93982b95883f564f902" region="cpu2" offset="0"/>
+		<rom name="c04-4-1.3" size="512" crc="ab9fae65" sha1="e2b29606aa63e42e041d3c47216551f62846bd99" region="proms" offset="0"/>
+		<rom name="c04-5.75" size="512" crc="2763ec89" sha1="1e8339e21ee35b526d8604a21cfed9a1ac6455e8" region="proms" offset="200"/>
 		<chip type="cpu" name="68000" clock="8000000"/>
 		<chip type="cpu" name="Z80" clock="4000000"/>
+		<chip type="cpu" name="uPD7810" clock="10000000"/>
 		<chip type="audio" name="YM2203" clock="4000000"/>
 		<video screen="raster" orientation="vertical" width="240" height="320" aspectx="3" aspecty="4" refresh="60.000000"/>
 		<sound channels="1"/>
-		<input players="2" control="joy8way" buttons="1" coins="2" tilt="yes"/>
+		<input players="2" control="joy4way" buttons="1" coins="2" tilt="yes"/>
 		<dipswitch name="Cabinet">
 			<dipvalue name="Upright" default="yes"/>
 			<dipvalue name="Cocktail"/>
@@ -95644,30 +95977,35 @@
 		<driver status="good" color="good" sound="good" graphic="good" palettesize="8192"/>
 	</game>
 	<game name="volfiedu" sourcefile="volfied.c" cloneof="volfied" romof="volfied">
-		<description>Volfied (US)</description>
+		<description>Volfied (US, rev 1)</description>
 		<year>1989</year>
 		<manufacturer>Taito America Corporation</manufacturer>
-		<rom name="c04-12-1.bin" merge="c04-12-1.bin" size="65536" crc="afb6a058" sha1="fca488e86725a0a673332afeb0002f0e77ef2dbf" region="cpu1" offset="0"/>
-		<rom name="c04-08-1.bin" merge="c04-08-1.bin" size="65536" crc="19f7e66b" sha1="51b5d0d00ec398ed717154286bec24b05c3f81b8" region="cpu1" offset="1"/>
-		<rom name="c04-11-1.bin" merge="c04-11-1.bin" size="65536" crc="1aaf6e9b" sha1="4be643283dc78eb57e9fe4c5afebdc427e4354e8" region="cpu1" offset="20000"/>
-		<rom name="volf-usa.512" size="65536" crc="c499346f" sha1="f039b36050e6091929c44ab22e03af3d66d41eaf" region="cpu1" offset="20001"/>
-		<rom name="c04-20.bin" merge="c04-20.bin" size="131072" crc="0aea651f" sha1="a438a37ec9dc764c841561608924da158ddde66f" region="cpu1" offset="80000"/>
-		<rom name="c04-22.bin" merge="c04-22.bin" size="131072" crc="f405d465" sha1="67f6a4baf640dc74d9534ffda790f76677e944e8" region="cpu1" offset="80001"/>
-		<rom name="c04-19.bin" merge="c04-19.bin" size="131072" crc="231493ae" sha1="2658e6556fd0e75ddd0f0b8628cfa5237c187a06" region="cpu1" offset="c0000"/>
-		<rom name="c04-21.bin" merge="c04-21.bin" size="131072" crc="8598d38e" sha1="4ec1b819586b50e2f6aff2aaa5e3b06704b9bec2" region="cpu1" offset="c0001"/>
-		<rom name="c04-16.bin" merge="c04-16.bin" size="131072" crc="8c2476ef" sha1="972ddc8e47a669f1aeca67d02b4a0bed867ddb7d" region="gfx1" dispose="yes" offset="0"/>
-		<rom name="c04-18.bin" merge="c04-18.bin" size="131072" crc="7665212c" sha1="b816ac2a95ee273aaf90991f53766d7f0d5d9238" region="gfx1" dispose="yes" offset="1"/>
-		<rom name="c04-15.bin" merge="c04-15.bin" size="131072" crc="7c50b978" sha1="aa9cad5f09f5d9dceaf4e06bcd347f1d5d02d292" region="gfx1" dispose="yes" offset="40000"/>
-		<rom name="c04-17.bin" merge="c04-17.bin" size="131072" crc="c62fdeb8" sha1="a9f6ca8335071169d772e65a9f5315a22a310b25" region="gfx1" dispose="yes" offset="40001"/>
-		<rom name="c04-10.bin" merge="c04-10.bin" size="65536" crc="429b6b49" sha1="dcb0c8bc9d67643d96b2ffdf5ccd747318704c37" region="gfx1" dispose="yes" offset="80000"/>
-		<rom name="c04-09.bin" merge="c04-09.bin" size="65536" crc="c78cf057" sha1="097982e57b1d20fbdf21986c23684adefe6f1ce1" region="gfx1" dispose="yes" offset="80001"/>
-		<rom name="c04-06.bin" merge="c04-06.bin" size="32768" crc="b70106b2" sha1="d71062f9d9b11492e13fc93982b95883f564f902" region="cpu2" offset="0"/>
+		<rom name="c04-12-1.30" merge="c04-12-1.30" size="65536" crc="afb6a058" sha1="fca488e86725a0a673332afeb0002f0e77ef2dbf" region="cpu1" offset="0"/>
+		<rom name="c04-08-1.10" merge="c04-08-1.10" size="65536" crc="19f7e66b" sha1="51b5d0d00ec398ed717154286bec24b05c3f81b8" region="cpu1" offset="1"/>
+		<rom name="c04-11-1.29" merge="c04-11-1.29" size="65536" crc="1aaf6e9b" sha1="4be643283dc78eb57e9fe4c5afebdc427e4354e8" region="cpu1" offset="20000"/>
+		<rom name="c04-24-1.9" size="65536" crc="c499346f" sha1="f039b36050e6091929c44ab22e03af3d66d41eaf" region="cpu1" offset="20001"/>
+		<rom name="c04-20.7" merge="c04-20.7" size="131072" crc="0aea651f" sha1="a438a37ec9dc764c841561608924da158ddde66f" region="cpu1" offset="80000"/>
+		<rom name="c04-22.9" merge="c04-22.9" size="131072" crc="f405d465" sha1="67f6a4baf640dc74d9534ffda790f76677e944e8" region="cpu1" offset="80001"/>
+		<rom name="c04-19.6" merge="c04-19.6" size="131072" crc="231493ae" sha1="2658e6556fd0e75ddd0f0b8628cfa5237c187a06" region="cpu1" offset="c0000"/>
+		<rom name="c04-21.8" merge="c04-21.8" size="131072" crc="8598d38e" sha1="4ec1b819586b50e2f6aff2aaa5e3b06704b9bec2" region="cpu1" offset="c0001"/>
+		<rom name="cchip_upd78c11.bin" merge="cchip_upd78c11.bin" size="4096" crc="43021521" sha1="73bc4b46cd2d6805ec926f39f22af00e38a3f822" region="cpu3" offset="0"/>
+		<rom name="cchip_c04-23" merge="cchip_c04-23" size="8192" crc="46b0b479" sha1="73aa2267eb468c5aa5db67183047e9aef8321215" region="cpu3" offset="2000"/>
+		<rom name="c04-16.2" merge="c04-16.2" size="131072" crc="8c2476ef" sha1="972ddc8e47a669f1aeca67d02b4a0bed867ddb7d" region="gfx1" dispose="yes" offset="0"/>
+		<rom name="c04-18.4" merge="c04-18.4" size="131072" crc="7665212c" sha1="b816ac2a95ee273aaf90991f53766d7f0d5d9238" region="gfx1" dispose="yes" offset="1"/>
+		<rom name="c04-15.1" merge="c04-15.1" size="131072" crc="7c50b978" sha1="aa9cad5f09f5d9dceaf4e06bcd347f1d5d02d292" region="gfx1" dispose="yes" offset="40000"/>
+		<rom name="c04-17.3" merge="c04-17.3" size="131072" crc="c62fdeb8" sha1="a9f6ca8335071169d772e65a9f5315a22a310b25" region="gfx1" dispose="yes" offset="40001"/>
+		<rom name="c04-10.15" merge="c04-10.15" size="65536" crc="429b6b49" sha1="dcb0c8bc9d67643d96b2ffdf5ccd747318704c37" region="gfx1" dispose="yes" offset="80000"/>
+		<rom name="c04-09.14" merge="c04-09.14" size="65536" crc="c78cf057" sha1="097982e57b1d20fbdf21986c23684adefe6f1ce1" region="gfx1" dispose="yes" offset="80001"/>
+		<rom name="c04-06.71" merge="c04-06.71" size="32768" crc="b70106b2" sha1="d71062f9d9b11492e13fc93982b95883f564f902" region="cpu2" offset="0"/>
+		<rom name="c04-4-1.3" merge="c04-4-1.3" size="512" crc="ab9fae65" sha1="e2b29606aa63e42e041d3c47216551f62846bd99" region="proms" offset="0"/>
+		<rom name="c04-5.75" merge="c04-5.75" size="512" crc="2763ec89" sha1="1e8339e21ee35b526d8604a21cfed9a1ac6455e8" region="proms" offset="200"/>
 		<chip type="cpu" name="68000" clock="8000000"/>
 		<chip type="cpu" name="Z80" clock="4000000"/>
+		<chip type="cpu" name="uPD7810" clock="10000000"/>
 		<chip type="audio" name="YM2203" clock="4000000"/>
 		<video screen="raster" orientation="vertical" width="240" height="320" aspectx="3" aspecty="4" refresh="60.000000"/>
 		<sound channels="1"/>
-		<input players="2" control="joy8way" buttons="1" coins="2" tilt="yes"/>
+		<input players="2" control="joy4way" buttons="1" coins="2" tilt="yes"/>
 		<dipswitch name="Cabinet">
 			<dipvalue name="Upright" default="yes"/>
 			<dipvalue name="Cocktail"/>
@@ -95723,30 +96061,35 @@
 		<driver status="good" color="good" sound="good" graphic="good" palettesize="8192"/>
 	</game>
 	<game name="volfiedj" sourcefile="volfied.c" cloneof="volfied" romof="volfied">
-		<description>Volfied (Japan)</description>
+		<description>Volfied (Japan, rev 1)</description>
 		<year>1989</year>
 		<manufacturer>Taito Corporation</manufacturer>
-		<rom name="c04-12-1.bin" merge="c04-12-1.bin" size="65536" crc="afb6a058" sha1="fca488e86725a0a673332afeb0002f0e77ef2dbf" region="cpu1" offset="0"/>
-		<rom name="c04-08-1.bin" merge="c04-08-1.bin" size="65536" crc="19f7e66b" sha1="51b5d0d00ec398ed717154286bec24b05c3f81b8" region="cpu1" offset="1"/>
-		<rom name="c04-11-1.bin" merge="c04-11-1.bin" size="65536" crc="1aaf6e9b" sha1="4be643283dc78eb57e9fe4c5afebdc427e4354e8" region="cpu1" offset="20000"/>
-		<rom name="c04-07-1.bin" size="65536" crc="5d9065d5" sha1="5682c92da14a736f76b5b6b3870571743cdde211" region="cpu1" offset="20001"/>
-		<rom name="c04-20.bin" merge="c04-20.bin" size="131072" crc="0aea651f" sha1="a438a37ec9dc764c841561608924da158ddde66f" region="cpu1" offset="80000"/>
-		<rom name="c04-22.bin" merge="c04-22.bin" size="131072" crc="f405d465" sha1="67f6a4baf640dc74d9534ffda790f76677e944e8" region="cpu1" offset="80001"/>
-		<rom name="c04-19.bin" merge="c04-19.bin" size="131072" crc="231493ae" sha1="2658e6556fd0e75ddd0f0b8628cfa5237c187a06" region="cpu1" offset="c0000"/>
-		<rom name="c04-21.bin" merge="c04-21.bin" size="131072" crc="8598d38e" sha1="4ec1b819586b50e2f6aff2aaa5e3b06704b9bec2" region="cpu1" offset="c0001"/>
-		<rom name="c04-16.bin" merge="c04-16.bin" size="131072" crc="8c2476ef" sha1="972ddc8e47a669f1aeca67d02b4a0bed867ddb7d" region="gfx1" dispose="yes" offset="0"/>
-		<rom name="c04-18.bin" merge="c04-18.bin" size="131072" crc="7665212c" sha1="b816ac2a95ee273aaf90991f53766d7f0d5d9238" region="gfx1" dispose="yes" offset="1"/>
-		<rom name="c04-15.bin" merge="c04-15.bin" size="131072" crc="7c50b978" sha1="aa9cad5f09f5d9dceaf4e06bcd347f1d5d02d292" region="gfx1" dispose="yes" offset="40000"/>
-		<rom name="c04-17.bin" merge="c04-17.bin" size="131072" crc="c62fdeb8" sha1="a9f6ca8335071169d772e65a9f5315a22a310b25" region="gfx1" dispose="yes" offset="40001"/>
-		<rom name="c04-10.bin" merge="c04-10.bin" size="65536" crc="429b6b49" sha1="dcb0c8bc9d67643d96b2ffdf5ccd747318704c37" region="gfx1" dispose="yes" offset="80000"/>
-		<rom name="c04-09.bin" merge="c04-09.bin" size="65536" crc="c78cf057" sha1="097982e57b1d20fbdf21986c23684adefe6f1ce1" region="gfx1" dispose="yes" offset="80001"/>
-		<rom name="c04-06.bin" merge="c04-06.bin" size="32768" crc="b70106b2" sha1="d71062f9d9b11492e13fc93982b95883f564f902" region="cpu2" offset="0"/>
+		<rom name="c04-12-1.30" merge="c04-12-1.30" size="65536" crc="afb6a058" sha1="fca488e86725a0a673332afeb0002f0e77ef2dbf" region="cpu1" offset="0"/>
+		<rom name="c04-08-1.10" merge="c04-08-1.10" size="65536" crc="19f7e66b" sha1="51b5d0d00ec398ed717154286bec24b05c3f81b8" region="cpu1" offset="1"/>
+		<rom name="c04-11-1.29" merge="c04-11-1.29" size="65536" crc="1aaf6e9b" sha1="4be643283dc78eb57e9fe4c5afebdc427e4354e8" region="cpu1" offset="20000"/>
+		<rom name="c04-07-1.9" size="65536" crc="5d9065d5" sha1="5682c92da14a736f76b5b6b3870571743cdde211" region="cpu1" offset="20001"/>
+		<rom name="c04-20.7" merge="c04-20.7" size="131072" crc="0aea651f" sha1="a438a37ec9dc764c841561608924da158ddde66f" region="cpu1" offset="80000"/>
+		<rom name="c04-22.9" merge="c04-22.9" size="131072" crc="f405d465" sha1="67f6a4baf640dc74d9534ffda790f76677e944e8" region="cpu1" offset="80001"/>
+		<rom name="c04-19.6" merge="c04-19.6" size="131072" crc="231493ae" sha1="2658e6556fd0e75ddd0f0b8628cfa5237c187a06" region="cpu1" offset="c0000"/>
+		<rom name="c04-21.8" merge="c04-21.8" size="131072" crc="8598d38e" sha1="4ec1b819586b50e2f6aff2aaa5e3b06704b9bec2" region="cpu1" offset="c0001"/>
+		<rom name="cchip_upd78c11.bin" merge="cchip_upd78c11.bin" size="4096" crc="43021521" sha1="73bc4b46cd2d6805ec926f39f22af00e38a3f822" region="cpu3" offset="0"/>
+		<rom name="cchip_c04-23" merge="cchip_c04-23" size="8192" crc="46b0b479" sha1="73aa2267eb468c5aa5db67183047e9aef8321215" region="cpu3" offset="2000"/>
+		<rom name="c04-16.2" merge="c04-16.2" size="131072" crc="8c2476ef" sha1="972ddc8e47a669f1aeca67d02b4a0bed867ddb7d" region="gfx1" dispose="yes" offset="0"/>
+		<rom name="c04-18.4" merge="c04-18.4" size="131072" crc="7665212c" sha1="b816ac2a95ee273aaf90991f53766d7f0d5d9238" region="gfx1" dispose="yes" offset="1"/>
+		<rom name="c04-15.1" merge="c04-15.1" size="131072" crc="7c50b978" sha1="aa9cad5f09f5d9dceaf4e06bcd347f1d5d02d292" region="gfx1" dispose="yes" offset="40000"/>
+		<rom name="c04-17.3" merge="c04-17.3" size="131072" crc="c62fdeb8" sha1="a9f6ca8335071169d772e65a9f5315a22a310b25" region="gfx1" dispose="yes" offset="40001"/>
+		<rom name="c04-10.15" merge="c04-10.15" size="65536" crc="429b6b49" sha1="dcb0c8bc9d67643d96b2ffdf5ccd747318704c37" region="gfx1" dispose="yes" offset="80000"/>
+		<rom name="c04-09.14" merge="c04-09.14" size="65536" crc="c78cf057" sha1="097982e57b1d20fbdf21986c23684adefe6f1ce1" region="gfx1" dispose="yes" offset="80001"/>
+		<rom name="c04-06.71" merge="c04-06.71" size="32768" crc="b70106b2" sha1="d71062f9d9b11492e13fc93982b95883f564f902" region="cpu2" offset="0"/>
+		<rom name="c04-4-1.3" merge="c04-4-1.3" size="512" crc="ab9fae65" sha1="e2b29606aa63e42e041d3c47216551f62846bd99" region="proms" offset="0"/>
+		<rom name="c04-5.75" merge="c04-5.75" size="512" crc="2763ec89" sha1="1e8339e21ee35b526d8604a21cfed9a1ac6455e8" region="proms" offset="200"/>
 		<chip type="cpu" name="68000" clock="8000000"/>
 		<chip type="cpu" name="Z80" clock="4000000"/>
+		<chip type="cpu" name="uPD7810" clock="10000000"/>
 		<chip type="audio" name="YM2203" clock="4000000"/>
 		<video screen="raster" orientation="vertical" width="240" height="320" aspectx="3" aspecty="4" refresh="60.000000"/>
 		<sound channels="1"/>
-		<input players="2" control="joy8way" buttons="1" coins="2" tilt="yes"/>
+		<input players="2" control="joy4way" buttons="1" coins="2" tilt="yes"/>
 		<dipswitch name="Cabinet">
 			<dipvalue name="Upright" default="yes"/>
 			<dipvalue name="Cocktail"/>
@@ -95799,8 +96142,254 @@
 		</dipswitch>
 		<driver status="good" color="good" sound="good" graphic="good" palettesize="8192"/>
 	</game>
-	<game name="bonzeadv" sourcefile="asuka.c">
-		<description>Bonze Adventure (World)</description>
+	<game name="volfiedo" sourcefile="volfied.c" cloneof="volfied" romof="volfied">
+		<description>Volfied (World)</description>
+		<year>1989</year>
+		<manufacturer>Taito Corporation Japan</manufacturer>
+		<rom name="c04-12.30" size="65536" crc="e319c7ec" sha1="e76fb872191fce0186ed0ac5066385a9913fdc4c" region="cpu1" offset="0"/>
+		<rom name="c04-08.10" size="65536" crc="81c6f755" sha1="43ad72bb05d847f58b3043c674fb9b1e317691df" region="cpu1" offset="1"/>
+		<rom name="c04-11.29" size="65536" crc="f05696a6" sha1="8514e5751e2f11840379e8cc6883a23cf1b3a4eb" region="cpu1" offset="20000"/>
+		<rom name="c04-25.9" size="65536" crc="a0e3c0a8" sha1="716b43d2f38ef50f85f9044d403444695ca48456" region="cpu1" offset="20001"/>
+		<rom name="c04-20.7" merge="c04-20.7" size="131072" crc="0aea651f" sha1="a438a37ec9dc764c841561608924da158ddde66f" region="cpu1" offset="80000"/>
+		<rom name="c04-22.9" merge="c04-22.9" size="131072" crc="f405d465" sha1="67f6a4baf640dc74d9534ffda790f76677e944e8" region="cpu1" offset="80001"/>
+		<rom name="c04-19.6" merge="c04-19.6" size="131072" crc="231493ae" sha1="2658e6556fd0e75ddd0f0b8628cfa5237c187a06" region="cpu1" offset="c0000"/>
+		<rom name="c04-21.8" merge="c04-21.8" size="131072" crc="8598d38e" sha1="4ec1b819586b50e2f6aff2aaa5e3b06704b9bec2" region="cpu1" offset="c0001"/>
+		<rom name="cchip_upd78c11.bin" merge="cchip_upd78c11.bin" size="4096" crc="43021521" sha1="73bc4b46cd2d6805ec926f39f22af00e38a3f822" region="cpu3" offset="0"/>
+		<rom name="cchip_c04-23" merge="cchip_c04-23" size="8192" crc="46b0b479" sha1="73aa2267eb468c5aa5db67183047e9aef8321215" region="cpu3" offset="2000"/>
+		<rom name="c04-16.2" merge="c04-16.2" size="131072" crc="8c2476ef" sha1="972ddc8e47a669f1aeca67d02b4a0bed867ddb7d" region="gfx1" dispose="yes" offset="0"/>
+		<rom name="c04-18.4" merge="c04-18.4" size="131072" crc="7665212c" sha1="b816ac2a95ee273aaf90991f53766d7f0d5d9238" region="gfx1" dispose="yes" offset="1"/>
+		<rom name="c04-15.1" merge="c04-15.1" size="131072" crc="7c50b978" sha1="aa9cad5f09f5d9dceaf4e06bcd347f1d5d02d292" region="gfx1" dispose="yes" offset="40000"/>
+		<rom name="c04-17.3" merge="c04-17.3" size="131072" crc="c62fdeb8" sha1="a9f6ca8335071169d772e65a9f5315a22a310b25" region="gfx1" dispose="yes" offset="40001"/>
+		<rom name="c04-10.15" merge="c04-10.15" size="65536" crc="429b6b49" sha1="dcb0c8bc9d67643d96b2ffdf5ccd747318704c37" region="gfx1" dispose="yes" offset="80000"/>
+		<rom name="c04-09.14" merge="c04-09.14" size="65536" crc="c78cf057" sha1="097982e57b1d20fbdf21986c23684adefe6f1ce1" region="gfx1" dispose="yes" offset="80001"/>
+		<rom name="c04-06.71" merge="c04-06.71" size="32768" crc="b70106b2" sha1="d71062f9d9b11492e13fc93982b95883f564f902" region="cpu2" offset="0"/>
+		<rom name="c04-4-1.3" merge="c04-4-1.3" size="512" crc="ab9fae65" sha1="e2b29606aa63e42e041d3c47216551f62846bd99" region="proms" offset="0"/>
+		<rom name="c04-5.75" merge="c04-5.75" size="512" crc="2763ec89" sha1="1e8339e21ee35b526d8604a21cfed9a1ac6455e8" region="proms" offset="200"/>
+		<chip type="cpu" name="68000" clock="8000000"/>
+		<chip type="cpu" name="Z80" clock="4000000"/>
+		<chip type="cpu" name="uPD7810" clock="10000000"/>
+		<chip type="audio" name="YM2203" clock="4000000"/>
+		<video screen="raster" orientation="vertical" width="240" height="320" aspectx="3" aspecty="4" refresh="60.000000"/>
+		<sound channels="1"/>
+		<input players="2" control="joy4way" buttons="1" coins="2" tilt="yes"/>
+		<dipswitch name="Cabinet">
+			<dipvalue name="Upright" default="yes"/>
+			<dipvalue name="Cocktail"/>
+		</dipswitch>
+		<dipswitch name="Flip Screen">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Demo Sounds">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Coin A">
+			<dipvalue name="2 Coins/1 Credit"/>
+			<dipvalue name="1 Coin/1 Credit" default="yes"/>
+			<dipvalue name="2 Coins/3 Credits"/>
+			<dipvalue name="1 Coin/2 Credits"/>
+		</dipswitch>
+		<dipswitch name="Coin B">
+			<dipvalue name="2 Coins/1 Credit"/>
+			<dipvalue name="1 Coin/1 Credit" default="yes"/>
+			<dipvalue name="2 Coins/3 Credits"/>
+			<dipvalue name="1 Coin/2 Credits"/>
+		</dipswitch>
+		<dipswitch name="Bonus Life">
+			<dipvalue name="20k,40k,120k,480k,2400k"/>
+			<dipvalue name="50k,150k,600k,3000k" default="yes"/>
+			<dipvalue name="70k,280k,1400k"/>
+			<dipvalue name="100k,500k"/>
+		</dipswitch>
+		<dipswitch name="Difficulty">
+			<dipvalue name="Easy"/>
+			<dipvalue name="Normal" default="yes"/>
+			<dipvalue name="Hard"/>
+			<dipvalue name="Hardest"/>
+		</dipswitch>
+		<dipswitch name="Lives">
+			<dipvalue name="3" default="yes"/>
+			<dipvalue name="4"/>
+			<dipvalue name="5"/>
+			<dipvalue name="6"/>
+		</dipswitch>
+		<dipswitch name="Infinite Lives">
+		</dipswitch>
+		<dipswitch name="Language">
+			<dipvalue name="Japanese" default="yes"/>
+			<dipvalue name="English"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="8192"/>
+	</game>
+	<game name="volfieduo" sourcefile="volfied.c" cloneof="volfied" romof="volfied">
+		<description>Volfied (US)</description>
+		<year>1989</year>
+		<manufacturer>Taito America Corporation</manufacturer>
+		<rom name="c04-12.30" size="65536" crc="e319c7ec" sha1="e76fb872191fce0186ed0ac5066385a9913fdc4c" region="cpu1" offset="0"/>
+		<rom name="c04-08.10" size="65536" crc="81c6f755" sha1="43ad72bb05d847f58b3043c674fb9b1e317691df" region="cpu1" offset="1"/>
+		<rom name="c04-11.29" size="65536" crc="f05696a6" sha1="8514e5751e2f11840379e8cc6883a23cf1b3a4eb" region="cpu1" offset="20000"/>
+		<rom name="c04-24.9" size="65536" crc="d7e4f03e" sha1="acb643f0c7f5d250ab8d1b3dbbe08cdf15136fc6" region="cpu1" offset="20001"/>
+		<rom name="c04-20.7" merge="c04-20.7" size="131072" crc="0aea651f" sha1="a438a37ec9dc764c841561608924da158ddde66f" region="cpu1" offset="80000"/>
+		<rom name="c04-22.9" merge="c04-22.9" size="131072" crc="f405d465" sha1="67f6a4baf640dc74d9534ffda790f76677e944e8" region="cpu1" offset="80001"/>
+		<rom name="c04-19.6" merge="c04-19.6" size="131072" crc="231493ae" sha1="2658e6556fd0e75ddd0f0b8628cfa5237c187a06" region="cpu1" offset="c0000"/>
+		<rom name="c04-21.8" merge="c04-21.8" size="131072" crc="8598d38e" sha1="4ec1b819586b50e2f6aff2aaa5e3b06704b9bec2" region="cpu1" offset="c0001"/>
+		<rom name="cchip_upd78c11.bin" merge="cchip_upd78c11.bin" size="4096" crc="43021521" sha1="73bc4b46cd2d6805ec926f39f22af00e38a3f822" region="cpu3" offset="0"/>
+		<rom name="cchip_c04-23" merge="cchip_c04-23" size="8192" crc="46b0b479" sha1="73aa2267eb468c5aa5db67183047e9aef8321215" region="cpu3" offset="2000"/>
+		<rom name="c04-16.2" merge="c04-16.2" size="131072" crc="8c2476ef" sha1="972ddc8e47a669f1aeca67d02b4a0bed867ddb7d" region="gfx1" dispose="yes" offset="0"/>
+		<rom name="c04-18.4" merge="c04-18.4" size="131072" crc="7665212c" sha1="b816ac2a95ee273aaf90991f53766d7f0d5d9238" region="gfx1" dispose="yes" offset="1"/>
+		<rom name="c04-15.1" merge="c04-15.1" size="131072" crc="7c50b978" sha1="aa9cad5f09f5d9dceaf4e06bcd347f1d5d02d292" region="gfx1" dispose="yes" offset="40000"/>
+		<rom name="c04-17.3" merge="c04-17.3" size="131072" crc="c62fdeb8" sha1="a9f6ca8335071169d772e65a9f5315a22a310b25" region="gfx1" dispose="yes" offset="40001"/>
+		<rom name="c04-10.15" merge="c04-10.15" size="65536" crc="429b6b49" sha1="dcb0c8bc9d67643d96b2ffdf5ccd747318704c37" region="gfx1" dispose="yes" offset="80000"/>
+		<rom name="c04-09.14" merge="c04-09.14" size="65536" crc="c78cf057" sha1="097982e57b1d20fbdf21986c23684adefe6f1ce1" region="gfx1" dispose="yes" offset="80001"/>
+		<rom name="c04-06.71" merge="c04-06.71" size="32768" crc="b70106b2" sha1="d71062f9d9b11492e13fc93982b95883f564f902" region="cpu2" offset="0"/>
+		<rom name="c04-4-1.3" merge="c04-4-1.3" size="512" crc="ab9fae65" sha1="e2b29606aa63e42e041d3c47216551f62846bd99" region="proms" offset="0"/>
+		<rom name="c04-5.75" merge="c04-5.75" size="512" crc="2763ec89" sha1="1e8339e21ee35b526d8604a21cfed9a1ac6455e8" region="proms" offset="200"/>
+		<chip type="cpu" name="68000" clock="8000000"/>
+		<chip type="cpu" name="Z80" clock="4000000"/>
+		<chip type="cpu" name="uPD7810" clock="10000000"/>
+		<chip type="audio" name="YM2203" clock="4000000"/>
+		<video screen="raster" orientation="vertical" width="240" height="320" aspectx="3" aspecty="4" refresh="60.000000"/>
+		<sound channels="1"/>
+		<input players="2" control="joy4way" buttons="1" coins="2" tilt="yes"/>
+		<dipswitch name="Cabinet">
+			<dipvalue name="Upright" default="yes"/>
+			<dipvalue name="Cocktail"/>
+		</dipswitch>
+		<dipswitch name="Flip Screen">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Demo Sounds">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Coin A">
+			<dipvalue name="2 Coins/1 Credit"/>
+			<dipvalue name="1 Coin/1 Credit" default="yes"/>
+			<dipvalue name="2 Coins/3 Credits"/>
+			<dipvalue name="1 Coin/2 Credits"/>
+		</dipswitch>
+		<dipswitch name="Coin B">
+			<dipvalue name="2 Coins/1 Credit"/>
+			<dipvalue name="1 Coin/1 Credit" default="yes"/>
+			<dipvalue name="2 Coins/3 Credits"/>
+			<dipvalue name="1 Coin/2 Credits"/>
+		</dipswitch>
+		<dipswitch name="Bonus Life">
+			<dipvalue name="20k,40k,120k,480k,2400k"/>
+			<dipvalue name="50k,150k,600k,3000k" default="yes"/>
+			<dipvalue name="70k,280k,1400k"/>
+			<dipvalue name="100k,500k"/>
+		</dipswitch>
+		<dipswitch name="Difficulty">
+			<dipvalue name="Easy"/>
+			<dipvalue name="Normal" default="yes"/>
+			<dipvalue name="Hard"/>
+			<dipvalue name="Hardest"/>
+		</dipswitch>
+		<dipswitch name="Lives">
+			<dipvalue name="3" default="yes"/>
+			<dipvalue name="4"/>
+			<dipvalue name="5"/>
+			<dipvalue name="6"/>
+		</dipswitch>
+		<dipswitch name="Infinite Lives">
+		</dipswitch>
+		<dipswitch name="Language">
+			<dipvalue name="Japanese" default="yes"/>
+			<dipvalue name="English"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="8192"/>
+	</game>
+	<game name="volfiedjo" sourcefile="volfied.c" cloneof="volfied" romof="volfied">
+		<description>Volfied (Japan)</description>
+		<year>1989</year>
+		<manufacturer>Taito Corporation</manufacturer>
+		<rom name="c04-12.30" size="65536" crc="e319c7ec" sha1="e76fb872191fce0186ed0ac5066385a9913fdc4c" region="cpu1" offset="0"/>
+		<rom name="c04-08.10" size="65536" crc="81c6f755" sha1="43ad72bb05d847f58b3043c674fb9b1e317691df" region="cpu1" offset="1"/>
+		<rom name="c04-11.29" size="65536" crc="f05696a6" sha1="8514e5751e2f11840379e8cc6883a23cf1b3a4eb" region="cpu1" offset="20000"/>
+		<rom name="c04-07.9" size="65536" crc="4eeda184" sha1="8d6bb20bd75ad17199d8ebb319849842f9106e90" region="cpu1" offset="20001"/>
+		<rom name="c04-20.7" merge="c04-20.7" size="131072" crc="0aea651f" sha1="a438a37ec9dc764c841561608924da158ddde66f" region="cpu1" offset="80000"/>
+		<rom name="c04-22.9" merge="c04-22.9" size="131072" crc="f405d465" sha1="67f6a4baf640dc74d9534ffda790f76677e944e8" region="cpu1" offset="80001"/>
+		<rom name="c04-19.6" merge="c04-19.6" size="131072" crc="231493ae" sha1="2658e6556fd0e75ddd0f0b8628cfa5237c187a06" region="cpu1" offset="c0000"/>
+		<rom name="c04-21.8" merge="c04-21.8" size="131072" crc="8598d38e" sha1="4ec1b819586b50e2f6aff2aaa5e3b06704b9bec2" region="cpu1" offset="c0001"/>
+		<rom name="cchip_upd78c11.bin" merge="cchip_upd78c11.bin" size="4096" crc="43021521" sha1="73bc4b46cd2d6805ec926f39f22af00e38a3f822" region="cpu3" offset="0"/>
+		<rom name="cchip_c04-23" merge="cchip_c04-23" size="8192" crc="46b0b479" sha1="73aa2267eb468c5aa5db67183047e9aef8321215" region="cpu3" offset="2000"/>
+		<rom name="c04-16.2" merge="c04-16.2" size="131072" crc="8c2476ef" sha1="972ddc8e47a669f1aeca67d02b4a0bed867ddb7d" region="gfx1" dispose="yes" offset="0"/>
+		<rom name="c04-18.4" merge="c04-18.4" size="131072" crc="7665212c" sha1="b816ac2a95ee273aaf90991f53766d7f0d5d9238" region="gfx1" dispose="yes" offset="1"/>
+		<rom name="c04-15.1" merge="c04-15.1" size="131072" crc="7c50b978" sha1="aa9cad5f09f5d9dceaf4e06bcd347f1d5d02d292" region="gfx1" dispose="yes" offset="40000"/>
+		<rom name="c04-17.3" merge="c04-17.3" size="131072" crc="c62fdeb8" sha1="a9f6ca8335071169d772e65a9f5315a22a310b25" region="gfx1" dispose="yes" offset="40001"/>
+		<rom name="c04-10.15" merge="c04-10.15" size="65536" crc="429b6b49" sha1="dcb0c8bc9d67643d96b2ffdf5ccd747318704c37" region="gfx1" dispose="yes" offset="80000"/>
+		<rom name="c04-09.14" merge="c04-09.14" size="65536" crc="c78cf057" sha1="097982e57b1d20fbdf21986c23684adefe6f1ce1" region="gfx1" dispose="yes" offset="80001"/>
+		<rom name="c04-06.71" merge="c04-06.71" size="32768" crc="b70106b2" sha1="d71062f9d9b11492e13fc93982b95883f564f902" region="cpu2" offset="0"/>
+		<rom name="c04-4-1.3" merge="c04-4-1.3" size="512" crc="ab9fae65" sha1="e2b29606aa63e42e041d3c47216551f62846bd99" region="proms" offset="0"/>
+		<rom name="c04-5.75" merge="c04-5.75" size="512" crc="2763ec89" sha1="1e8339e21ee35b526d8604a21cfed9a1ac6455e8" region="proms" offset="200"/>
+		<chip type="cpu" name="68000" clock="8000000"/>
+		<chip type="cpu" name="Z80" clock="4000000"/>
+		<chip type="cpu" name="uPD7810" clock="10000000"/>
+		<chip type="audio" name="YM2203" clock="4000000"/>
+		<video screen="raster" orientation="vertical" width="240" height="320" aspectx="3" aspecty="4" refresh="60.000000"/>
+		<sound channels="1"/>
+		<input players="2" control="joy4way" buttons="1" coins="2" tilt="yes"/>
+		<dipswitch name="Cabinet">
+			<dipvalue name="Upright" default="yes"/>
+			<dipvalue name="Cocktail"/>
+		</dipswitch>
+		<dipswitch name="Flip Screen">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Demo Sounds">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Coin A">
+			<dipvalue name="2 Coins/1 Credit"/>
+			<dipvalue name="1 Coin/1 Credit" default="yes"/>
+			<dipvalue name="2 Coins/3 Credits"/>
+			<dipvalue name="1 Coin/2 Credits"/>
+		</dipswitch>
+		<dipswitch name="Coin B">
+			<dipvalue name="2 Coins/1 Credit"/>
+			<dipvalue name="1 Coin/1 Credit" default="yes"/>
+			<dipvalue name="2 Coins/3 Credits"/>
+			<dipvalue name="1 Coin/2 Credits"/>
+		</dipswitch>
+		<dipswitch name="Bonus Life">
+			<dipvalue name="20k,40k,120k,480k,2400k"/>
+			<dipvalue name="50k,150k,600k,3000k" default="yes"/>
+			<dipvalue name="70k,280k,1400k"/>
+			<dipvalue name="100k,500k"/>
+		</dipswitch>
+		<dipswitch name="Difficulty">
+			<dipvalue name="Easy"/>
+			<dipvalue name="Normal" default="yes"/>
+			<dipvalue name="Hard"/>
+			<dipvalue name="Hardest"/>
+		</dipswitch>
+		<dipswitch name="Lives">
+			<dipvalue name="3" default="yes"/>
+			<dipvalue name="4"/>
+			<dipvalue name="5"/>
+			<dipvalue name="6"/>
+		</dipswitch>
+		<dipswitch name="Infinite Lives">
+		</dipswitch>
+		<dipswitch name="Language">
+			<dipvalue name="Japanese" default="yes"/>
+			<dipvalue name="English"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="8192"/>
+	</game>
+	<game name="bonzeadv" sourcefile="asuka.c" romof="cchip">
+		<description>Bonze Adventure (World, rev 1)</description>
 		<year>1988</year>
 		<manufacturer>Taito Corporation Japan</manufacturer>
 		<rom name="b41-09-1.17" size="65536" crc="af821fbc" sha1="55bc13742033a31c92d6268d6b8344062ca78633" region="cpu1" offset="0"/>
@@ -95808,12 +96397,15 @@
 		<rom name="b41-10.16" size="65536" crc="4ca94d77" sha1="69a9f6bcb6d5e4132eed50860bdfe8d6b6d914cd" region="cpu1" offset="20000"/>
 		<rom name="b41-15.25" size="65536" crc="aed7a0d0" sha1="99ffc0b0e88b81231756610bf48df5365e12603b" region="cpu1" offset="20001"/>
 		<rom name="b41-01.15" size="524288" crc="5d072fa4" sha1="6ffe1b8531381eb6dd3f1fec18c91294a6aca9f6" region="cpu1" offset="80000"/>
+		<rom name="cchip_upd78c11.bin" merge="cchip_upd78c11.bin" size="4096" crc="43021521" sha1="73bc4b46cd2d6805ec926f39f22af00e38a3f822" region="cpu3" offset="0"/>
+		<rom name="cchip_b41-05.43" size="8192" crc="75c52553" sha1="87bbaefab90e7d43f63556fbae3e937baf9d397b" region="cpu3" offset="2000"/>
 		<rom name="b41-03.1" size="524288" crc="736d35d0" sha1="7d41a7d71e117714bbd2cdda2953589cda6e763a" region="gfx1" dispose="yes" offset="0"/>
 		<rom name="b41-02.7" size="524288" crc="29f205d9" sha1="9e9f0c2755a9aa5acfe2601911bfa07d8d61164c" region="gfx2" dispose="yes" offset="0"/>
 		<rom name="b41-13.20" size="65536" crc="9e464254" sha1="b6f6126b54c15320ecaa652d0eeabaa4cd94bd26" region="cpu2" offset="0"/>
 		<rom name="b41-04.48" size="524288" crc="c668638f" sha1="07238a6cb4d93ffaf6351657163b5d80f0dbf688" region="sound1" soundonly="yes" offset="0"/>
 		<chip type="cpu" name="68000" clock="8000000"/>
 		<chip type="cpu" name="Z80" clock="4000000"/>
+		<chip type="cpu" name="uPD7810" clock="12000000"/>
 		<chip type="audio" name="YM2610" clock="8000000"/>
 		<video screen="raster" orientation="horizontal" width="320" height="224" aspectx="4" aspecty="3" refresh="60.000000"/>
 		<sound channels="1"/>
@@ -95872,8 +96464,84 @@
 		</dipswitch>
 		<driver status="good" color="good" sound="good" graphic="good" palettesize="4096"/>
 	</game>
-	<game name="bonzeadu" sourcefile="asuka.c" cloneof="bonzeadv" romof="bonzeadv">
-		<description>Bonze Adventure (US)</description>
+	<game name="bonzeadvo" sourcefile="asuka.c" cloneof="bonzeadv" romof="bonzeadv">
+		<description>Bonze Adventure (World)</description>
+		<year>1988</year>
+		<manufacturer>Taito Corporation Japan</manufacturer>
+		<rom name="b41-09.17" size="65536" crc="06818710" sha1="b8045f4e15246231a5645d22bb965953f7fb47a3" region="cpu1" offset="0"/>
+		<rom name="b41-11.26" size="65536" crc="33c4c2f4" sha1="3f1e76932d8f7e06e976b968a711177d25254bef" region="cpu1" offset="1"/>
+		<rom name="b41-10.16" merge="b41-10.16" size="65536" crc="4ca94d77" sha1="69a9f6bcb6d5e4132eed50860bdfe8d6b6d914cd" region="cpu1" offset="20000"/>
+		<rom name="b41-15.25" merge="b41-15.25" size="65536" crc="aed7a0d0" sha1="99ffc0b0e88b81231756610bf48df5365e12603b" region="cpu1" offset="20001"/>
+		<rom name="b41-01.15" merge="b41-01.15" size="524288" crc="5d072fa4" sha1="6ffe1b8531381eb6dd3f1fec18c91294a6aca9f6" region="cpu1" offset="80000"/>
+		<rom name="cchip_upd78c11.bin" merge="cchip_upd78c11.bin" size="4096" crc="43021521" sha1="73bc4b46cd2d6805ec926f39f22af00e38a3f822" region="cpu3" offset="0"/>
+		<rom name="cchip_b41-05.43" merge="cchip_b41-05.43" size="8192" crc="75c52553" sha1="87bbaefab90e7d43f63556fbae3e937baf9d397b" region="cpu3" offset="2000"/>
+		<rom name="b41-03.1" merge="b41-03.1" size="524288" crc="736d35d0" sha1="7d41a7d71e117714bbd2cdda2953589cda6e763a" region="gfx1" dispose="yes" offset="0"/>
+		<rom name="b41-02.7" merge="b41-02.7" size="524288" crc="29f205d9" sha1="9e9f0c2755a9aa5acfe2601911bfa07d8d61164c" region="gfx2" dispose="yes" offset="0"/>
+		<rom name="b41-13.20" merge="b41-13.20" size="65536" crc="9e464254" sha1="b6f6126b54c15320ecaa652d0eeabaa4cd94bd26" region="cpu2" offset="0"/>
+		<rom name="b41-04.48" merge="b41-04.48" size="524288" crc="c668638f" sha1="07238a6cb4d93ffaf6351657163b5d80f0dbf688" region="sound1" soundonly="yes" offset="0"/>
+		<chip type="cpu" name="68000" clock="8000000"/>
+		<chip type="cpu" name="Z80" clock="4000000"/>
+		<chip type="cpu" name="uPD7810" clock="12000000"/>
+		<chip type="audio" name="YM2610" clock="8000000"/>
+		<video screen="raster" orientation="horizontal" width="320" height="224" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="1"/>
+		<input players="2" control="joy8way" buttons="2" coins="2" tilt="yes"/>
+		<dipswitch name="Cabinet">
+			<dipvalue name="Upright" default="yes"/>
+			<dipvalue name="Cocktail"/>
+		</dipswitch>
+		<dipswitch name="Flip Screen">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Demo Sounds">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Coin A">
+			<dipvalue name="4 Coins/1 Credit"/>
+			<dipvalue name="3 Coins/1 Credit"/>
+			<dipvalue name="2 Coins/1 Credit"/>
+			<dipvalue name="1 Coin/1 Credit" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Coin B">
+			<dipvalue name="1 Coin/2 Credits" default="yes"/>
+			<dipvalue name="1 Coin/3 Credits"/>
+			<dipvalue name="1 Coin/4 Credits"/>
+			<dipvalue name="1 Coin/6 Credits"/>
+		</dipswitch>
+		<dipswitch name="Difficulty">
+			<dipvalue name="Easy"/>
+			<dipvalue name="Medium" default="yes"/>
+			<dipvalue name="Hard"/>
+			<dipvalue name="Hardest"/>
+		</dipswitch>
+		<dipswitch name="Bonus Life">
+			<dipvalue name="40k,100k"/>
+			<dipvalue name="50k,150k" default="yes"/>
+			<dipvalue name="60k,200k"/>
+			<dipvalue name="80k,250k"/>
+		</dipswitch>
+		<dipswitch name="Lives">
+			<dipvalue name="2"/>
+			<dipvalue name="3" default="yes"/>
+			<dipvalue name="4"/>
+			<dipvalue name="5"/>
+		</dipswitch>
+		<dipswitch name="Allow Continue">
+			<dipvalue name="No"/>
+			<dipvalue name="Yes" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="4096"/>
+	</game>
+	<game name="bonzeadvu" sourcefile="asuka.c" cloneof="bonzeadv" romof="bonzeadv">
+		<description>Bonze Adventure (US, rev 1)</description>
 		<year>1988</year>
 		<manufacturer>Taito America Corporation</manufacturer>
 		<rom name="b41-09-1.17" merge="b41-09-1.17" size="65536" crc="af821fbc" sha1="55bc13742033a31c92d6268d6b8344062ca78633" region="cpu1" offset="0"/>
@@ -95881,12 +96549,15 @@
 		<rom name="b41-10.16" merge="b41-10.16" size="65536" crc="4ca94d77" sha1="69a9f6bcb6d5e4132eed50860bdfe8d6b6d914cd" region="cpu1" offset="20000"/>
 		<rom name="b41-14.25" size="65536" crc="37def16a" sha1="b0a3b7206db55e29454672fffadf4e2a64eed873" region="cpu1" offset="20001"/>
 		<rom name="b41-01.15" merge="b41-01.15" size="524288" crc="5d072fa4" sha1="6ffe1b8531381eb6dd3f1fec18c91294a6aca9f6" region="cpu1" offset="80000"/>
+		<rom name="cchip_upd78c11.bin" merge="cchip_upd78c11.bin" size="4096" crc="43021521" sha1="73bc4b46cd2d6805ec926f39f22af00e38a3f822" region="cpu3" offset="0"/>
+		<rom name="cchip_b41-05.43" merge="cchip_b41-05.43" size="8192" crc="75c52553" sha1="87bbaefab90e7d43f63556fbae3e937baf9d397b" region="cpu3" offset="2000"/>
 		<rom name="b41-03.1" merge="b41-03.1" size="524288" crc="736d35d0" sha1="7d41a7d71e117714bbd2cdda2953589cda6e763a" region="gfx1" dispose="yes" offset="0"/>
 		<rom name="b41-02.7" merge="b41-02.7" size="524288" crc="29f205d9" sha1="9e9f0c2755a9aa5acfe2601911bfa07d8d61164c" region="gfx2" dispose="yes" offset="0"/>
 		<rom name="b41-13.20" merge="b41-13.20" size="65536" crc="9e464254" sha1="b6f6126b54c15320ecaa652d0eeabaa4cd94bd26" region="cpu2" offset="0"/>
 		<rom name="b41-04.48" merge="b41-04.48" size="524288" crc="c668638f" sha1="07238a6cb4d93ffaf6351657163b5d80f0dbf688" region="sound1" soundonly="yes" offset="0"/>
 		<chip type="cpu" name="68000" clock="8000000"/>
 		<chip type="cpu" name="Z80" clock="4000000"/>
+		<chip type="cpu" name="uPD7810" clock="12000000"/>
 		<chip type="audio" name="YM2610" clock="8000000"/>
 		<video screen="raster" orientation="horizontal" width="320" height="224" aspectx="4" aspecty="3" refresh="60.000000"/>
 		<sound channels="1"/>
@@ -95946,7 +96617,7 @@
 		<driver status="good" color="good" sound="good" graphic="good" palettesize="4096"/>
 	</game>
 	<game name="jigkmgri" sourcefile="asuka.c" cloneof="bonzeadv" romof="bonzeadv">
-		<description>Jigoku Meguri (Japan)</description>
+		<description>Jigoku Meguri (Japan, rev 1)</description>
 		<year>1988</year>
 		<manufacturer>Taito Corporation</manufacturer>
 		<rom name="b41-09-1.17" merge="b41-09-1.17" size="65536" crc="af821fbc" sha1="55bc13742033a31c92d6268d6b8344062ca78633" region="cpu1" offset="0"/>
@@ -95954,12 +96625,279 @@
 		<rom name="b41-10.16" merge="b41-10.16" size="65536" crc="4ca94d77" sha1="69a9f6bcb6d5e4132eed50860bdfe8d6b6d914cd" region="cpu1" offset="20000"/>
 		<rom name="b41-12.25" size="65536" crc="40d9c1fc" sha1="6f03d263e10559988aaa2be00d9bbf55f2fb864e" region="cpu1" offset="20001"/>
 		<rom name="b41-01.15" merge="b41-01.15" size="524288" crc="5d072fa4" sha1="6ffe1b8531381eb6dd3f1fec18c91294a6aca9f6" region="cpu1" offset="80000"/>
+		<rom name="cchip_upd78c11.bin" merge="cchip_upd78c11.bin" size="4096" crc="43021521" sha1="73bc4b46cd2d6805ec926f39f22af00e38a3f822" region="cpu3" offset="0"/>
+		<rom name="cchip_b41-05.43" merge="cchip_b41-05.43" size="8192" crc="75c52553" sha1="87bbaefab90e7d43f63556fbae3e937baf9d397b" region="cpu3" offset="2000"/>
 		<rom name="b41-03.1" merge="b41-03.1" size="524288" crc="736d35d0" sha1="7d41a7d71e117714bbd2cdda2953589cda6e763a" region="gfx1" dispose="yes" offset="0"/>
 		<rom name="b41-02.7" merge="b41-02.7" size="524288" crc="29f205d9" sha1="9e9f0c2755a9aa5acfe2601911bfa07d8d61164c" region="gfx2" dispose="yes" offset="0"/>
 		<rom name="b41-13.20" merge="b41-13.20" size="65536" crc="9e464254" sha1="b6f6126b54c15320ecaa652d0eeabaa4cd94bd26" region="cpu2" offset="0"/>
 		<rom name="b41-04.48" merge="b41-04.48" size="524288" crc="c668638f" sha1="07238a6cb4d93ffaf6351657163b5d80f0dbf688" region="sound1" soundonly="yes" offset="0"/>
 		<chip type="cpu" name="68000" clock="8000000"/>
 		<chip type="cpu" name="Z80" clock="4000000"/>
+		<chip type="cpu" name="uPD7810" clock="12000000"/>
+		<chip type="audio" name="YM2610" clock="8000000"/>
+		<video screen="raster" orientation="horizontal" width="320" height="224" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="1"/>
+		<input players="2" control="joy8way" buttons="2" coins="2" tilt="yes"/>
+		<dipswitch name="Cabinet">
+			<dipvalue name="Upright" default="yes"/>
+			<dipvalue name="Cocktail"/>
+		</dipswitch>
+		<dipswitch name="Flip Screen">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Demo Sounds">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Coin A">
+			<dipvalue name="2 Coins/1 Credit"/>
+			<dipvalue name="1 Coin/1 Credit" default="yes"/>
+			<dipvalue name="2 Coins/3 Credits"/>
+			<dipvalue name="1 Coin/2 Credits"/>
+		</dipswitch>
+		<dipswitch name="Coin B">
+			<dipvalue name="2 Coins/1 Credit"/>
+			<dipvalue name="1 Coin/1 Credit" default="yes"/>
+			<dipvalue name="2 Coins/3 Credits"/>
+			<dipvalue name="1 Coin/2 Credits"/>
+		</dipswitch>
+		<dipswitch name="Difficulty">
+			<dipvalue name="Easy"/>
+			<dipvalue name="Medium" default="yes"/>
+			<dipvalue name="Hard"/>
+			<dipvalue name="Hardest"/>
+		</dipswitch>
+		<dipswitch name="Bonus Life">
+			<dipvalue name="40k,100k"/>
+			<dipvalue name="50k,150k" default="yes"/>
+			<dipvalue name="60k,200k"/>
+			<dipvalue name="80k,250k"/>
+		</dipswitch>
+		<dipswitch name="Lives">
+			<dipvalue name="2"/>
+			<dipvalue name="3" default="yes"/>
+			<dipvalue name="4"/>
+			<dipvalue name="5"/>
+		</dipswitch>
+		<dipswitch name="Allow Continue">
+			<dipvalue name="No"/>
+			<dipvalue name="Yes" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="4096"/>
+	</game>
+	<game name="jigkmgria" sourcefile="asuka.c" cloneof="bonzeadv" romof="bonzeadv">
+		<description>Jigoku Meguri (Japan)</description>
+		<year>1988</year>
+		<manufacturer>Taito Corporation</manufacturer>
+		<rom name="b41-09.17" size="65536" crc="06818710" sha1="b8045f4e15246231a5645d22bb965953f7fb47a3" region="cpu1" offset="0"/>
+		<rom name="b41-11.26" size="65536" crc="33c4c2f4" sha1="3f1e76932d8f7e06e976b968a711177d25254bef" region="cpu1" offset="1"/>
+		<rom name="b41-10.16" merge="b41-10.16" size="65536" crc="4ca94d77" sha1="69a9f6bcb6d5e4132eed50860bdfe8d6b6d914cd" region="cpu1" offset="20000"/>
+		<rom name="b41-12.25" size="65536" crc="40d9c1fc" sha1="6f03d263e10559988aaa2be00d9bbf55f2fb864e" region="cpu1" offset="20001"/>
+		<rom name="b41-01.15" merge="b41-01.15" size="524288" crc="5d072fa4" sha1="6ffe1b8531381eb6dd3f1fec18c91294a6aca9f6" region="cpu1" offset="80000"/>
+		<rom name="cchip_upd78c11.bin" merge="cchip_upd78c11.bin" size="4096" crc="43021521" sha1="73bc4b46cd2d6805ec926f39f22af00e38a3f822" region="cpu3" offset="0"/>
+		<rom name="cchip_b41-05.43" merge="cchip_b41-05.43" size="8192" crc="75c52553" sha1="87bbaefab90e7d43f63556fbae3e937baf9d397b" region="cpu3" offset="2000"/>
+		<rom name="b41-03.1" merge="b41-03.1" size="524288" crc="736d35d0" sha1="7d41a7d71e117714bbd2cdda2953589cda6e763a" region="gfx1" dispose="yes" offset="0"/>
+		<rom name="b41-02.7" merge="b41-02.7" size="524288" crc="29f205d9" sha1="9e9f0c2755a9aa5acfe2601911bfa07d8d61164c" region="gfx2" dispose="yes" offset="0"/>
+		<rom name="b41-13.20" merge="b41-13.20" size="65536" crc="9e464254" sha1="b6f6126b54c15320ecaa652d0eeabaa4cd94bd26" region="cpu2" offset="0"/>
+		<rom name="b41-04.48" merge="b41-04.48" size="524288" crc="c668638f" sha1="07238a6cb4d93ffaf6351657163b5d80f0dbf688" region="sound1" soundonly="yes" offset="0"/>
+		<chip type="cpu" name="68000" clock="8000000"/>
+		<chip type="cpu" name="Z80" clock="4000000"/>
+		<chip type="cpu" name="uPD7810" clock="12000000"/>
+		<chip type="audio" name="YM2610" clock="8000000"/>
+		<video screen="raster" orientation="horizontal" width="320" height="224" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="1"/>
+		<input players="2" control="joy8way" buttons="2" coins="2" tilt="yes"/>
+		<dipswitch name="Cabinet">
+			<dipvalue name="Upright" default="yes"/>
+			<dipvalue name="Cocktail"/>
+		</dipswitch>
+		<dipswitch name="Flip Screen">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Demo Sounds">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Coin A">
+			<dipvalue name="2 Coins/1 Credit"/>
+			<dipvalue name="1 Coin/1 Credit" default="yes"/>
+			<dipvalue name="2 Coins/3 Credits"/>
+			<dipvalue name="1 Coin/2 Credits"/>
+		</dipswitch>
+		<dipswitch name="Coin B">
+			<dipvalue name="2 Coins/1 Credit"/>
+			<dipvalue name="1 Coin/1 Credit" default="yes"/>
+			<dipvalue name="2 Coins/3 Credits"/>
+			<dipvalue name="1 Coin/2 Credits"/>
+		</dipswitch>
+		<dipswitch name="Difficulty">
+			<dipvalue name="Easy"/>
+			<dipvalue name="Medium" default="yes"/>
+			<dipvalue name="Hard"/>
+			<dipvalue name="Hardest"/>
+		</dipswitch>
+		<dipswitch name="Bonus Life">
+			<dipvalue name="40k,100k"/>
+			<dipvalue name="50k,150k" default="yes"/>
+			<dipvalue name="60k,200k"/>
+			<dipvalue name="80k,250k"/>
+		</dipswitch>
+		<dipswitch name="Lives">
+			<dipvalue name="2"/>
+			<dipvalue name="3" default="yes"/>
+			<dipvalue name="4"/>
+			<dipvalue name="5"/>
+		</dipswitch>
+		<dipswitch name="Allow Continue">
+			<dipvalue name="No"/>
+			<dipvalue name="Yes" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="4096"/>
+	</game>
+	<game name="bonzeadvp" sourcefile="asuka.c" cloneof="bonzeadv" romof="bonzeadv">
+		<description>Bonze Adventure (World, prototype, newer)</description>
+		<year>1988</year>
+		<manufacturer>Taito Corporation Japan</manufacturer>
+		<rom name="0l.ic17" size="65536" crc="9e046e6f" sha1="a05ed46930bcfa8f59fda6f1d370b841ad261258" region="cpu1" offset="0"/>
+		<rom name="0h.ic26" size="65536" crc="3e2b2628" sha1="66ee0e5d2c38c467edc3f22b83b73643764ae8f0" region="cpu1" offset="1"/>
+		<rom name="1h.ic16" size="65536" crc="52f31b98" sha1="8a20a79350073438522361d3f598afa42f0f62ed" region="cpu1" offset="20000"/>
+		<rom name="1l.ic25" size="65536" crc="c7e79b98" sha1="1d92861c6337362cdd9d31a2da944d8eb3171170" region="cpu1" offset="20001"/>
+		<rom name="fd65.ic20" size="131072" crc="c32f3bd5" sha1="d9db14ec26cac5504a61058e87da4e404647ca94" region="cpu1" offset="80001"/>
+		<rom name="49eb.ic26" size="131072" crc="c747650b" sha1="ef03931d233ec1f9e61d45d02abb23e69edd8c15" region="cpu1" offset="80000"/>
+		<rom name="a418.ic23" size="131072" crc="51b02be6" sha1="20e3423aea359f3ca92dd24f4f87351d93c279b6" region="cpu1" offset="c0001"/>
+		<rom name="0e7e.ic28" size="131072" crc="dc1f9fd0" sha1="88addfa2c3bb854efd88a3556d23a7607b6ec848" region="cpu1" offset="c0000"/>
+		<rom name="cchip_upd78c11.bin" merge="cchip_upd78c11.bin" size="4096" crc="43021521" sha1="73bc4b46cd2d6805ec926f39f22af00e38a3f822" region="cpu3" offset="0"/>
+		<rom name="cchip_b41-05.43" merge="cchip_b41-05.43" size="8192" crc="75c52553" sha1="87bbaefab90e7d43f63556fbae3e937baf9d397b" region="cpu3" offset="2000"/>
+		<rom name="abbe.ic9" size="131072" crc="50e6581c" sha1="230724d65c9b1ea5d72117dca077464dd599ad68" region="gfx1" dispose="yes" offset="0"/>
+		<rom name="0ac8.ic15" size="131072" crc="29002fc4" sha1="5ddbefc0d173865802362990e99a3b542c096412" region="gfx1" dispose="yes" offset="1"/>
+		<rom name="5ebf.ic5" size="131072" crc="dac6f11f" sha1="8c79d05ca539ebfbec35c7426c207937745c1949" region="gfx1" dispose="yes" offset="40000"/>
+		<rom name="77c8.ic12" size="131072" crc="d8aaae12" sha1="240dda7d7e74ffc6a084c39ca19903fd35ad0157" region="gfx1" dispose="yes" offset="40001"/>
+		<rom name="9369.ic19" size="131072" crc="a9dd7f90" sha1="c3acf2dcd9325b9a74967d4b9cfff59bdb4045c6" region="gfx2" dispose="yes" offset="0"/>
+		<rom name="e3ed.ic25" size="131072" crc="7cc66ee2" sha1="145d3bd0e3ef765874fc679e709391d516e74ef0" region="gfx2" dispose="yes" offset="1"/>
+		<rom name="03eb.ic16" size="131072" crc="39f32715" sha1="5c555fde1ae0bb1e796e0122157bc694392122f3" region="gfx2" dispose="yes" offset="40000"/>
+		<rom name="b8e1.ic22" size="131072" crc="15b836cf" sha1="0f7e5cb6a57c336125909e28af664fe7387947d4" region="gfx2" dispose="yes" offset="40001"/>
+		<rom name="b41-13.20" merge="b41-13.20" size="65536" crc="9e464254" sha1="b6f6126b54c15320ecaa652d0eeabaa4cd94bd26" region="cpu2" offset="0"/>
+		<rom name="6089.ic17" size="131072" crc="b092783c" sha1="e13f765e2884b6194926bf982595de18376ffef9" region="sound1" soundonly="yes" offset="0"/>
+		<rom name="2e1f.ic14" size="131072" crc="df1f87c0" sha1="ad3df38c22f1bb7bdc449922bd3c2a5c78aa87f8" region="sound1" soundonly="yes" offset="20000"/>
+		<rom name="f66e.ic11" size="131072" crc="c6df1b3e" sha1="84d6ad3e3af565060aa4324c6e3e91e4dc5089b6" region="sound1" soundonly="yes" offset="40000"/>
+		<rom name="49d7.ic7" size="131072" crc="5584c02c" sha1="00402df66debb257c97a609a37de0f8eeeb6e9f0" region="sound1" soundonly="yes" offset="60000"/>
+		<chip type="cpu" name="68000" clock="8000000"/>
+		<chip type="cpu" name="Z80" clock="4000000"/>
+		<chip type="cpu" name="uPD7810" clock="12000000"/>
+		<chip type="audio" name="YM2610" clock="8000000"/>
+		<video screen="raster" orientation="horizontal" width="320" height="224" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="1"/>
+		<input players="2" control="joy8way" buttons="2" coins="2" tilt="yes"/>
+		<dipswitch name="Cabinet">
+			<dipvalue name="Upright" default="yes"/>
+			<dipvalue name="Cocktail"/>
+		</dipswitch>
+		<dipswitch name="Flip Screen">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Demo Sounds">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Coin A">
+			<dipvalue name="2 Coins/1 Credit"/>
+			<dipvalue name="1 Coin/1 Credit" default="yes"/>
+			<dipvalue name="2 Coins/3 Credits"/>
+			<dipvalue name="1 Coin/2 Credits"/>
+		</dipswitch>
+		<dipswitch name="Coin B">
+			<dipvalue name="2 Coins/1 Credit"/>
+			<dipvalue name="1 Coin/1 Credit" default="yes"/>
+			<dipvalue name="2 Coins/3 Credits"/>
+			<dipvalue name="1 Coin/2 Credits"/>
+		</dipswitch>
+		<dipswitch name="Difficulty">
+			<dipvalue name="Easy"/>
+			<dipvalue name="Medium" default="yes"/>
+			<dipvalue name="Hard"/>
+			<dipvalue name="Hardest"/>
+		</dipswitch>
+		<dipswitch name="Bonus Life">
+			<dipvalue name="40k,100k"/>
+			<dipvalue name="50k,150k" default="yes"/>
+			<dipvalue name="60k,200k"/>
+			<dipvalue name="80k,250k"/>
+		</dipswitch>
+		<dipswitch name="Lives">
+			<dipvalue name="2"/>
+			<dipvalue name="3" default="yes"/>
+			<dipvalue name="4"/>
+			<dipvalue name="5"/>
+		</dipswitch>
+		<dipswitch name="Allow Continue">
+			<dipvalue name="No"/>
+			<dipvalue name="Yes" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="4096"/>
+	</game>
+	<game name="bonzeadvp2" sourcefile="asuka.c" cloneof="bonzeadv" romof="bonzeadv">
+		<description>Bonze Adventure (World, prototype, older)</description>
+		<year>1988</year>
+		<manufacturer>Taito Corporation Japan</manufacturer>
+		<rom name="prg 0h.ic17" size="65536" crc="ce530615" sha1="23263f5cb5aa28bb8dfae90351c93056f6560fe6" region="cpu1" offset="0"/>
+		<rom name="prg 0l.ic26" size="65536" crc="048a0dcb" sha1="2b74e8fd1aa9119b528660dc82d5ea3d779f3e7d" region="cpu1" offset="1"/>
+		<rom name="prg 1h.ic16" size="65536" crc="e5d63e9b" sha1="e9cb0052811098c0f1f97575fd297cf5fde5d480" region="cpu1" offset="20000"/>
+		<rom name="prg 1l europe.ic25" size="65536" crc="d04b8e2b" sha1="0f9f44a76e90c08745481117d2610eb02ea25d99" region="cpu1" offset="20001"/>
+		<rom name="map 0h ad2e.ic7" size="65536" crc="ca894028" sha1="8d650763d7451f3c4e0c84fecee73a6e2b7ce653" region="cpu1" offset="80000"/>
+		<rom name="map 0l 676f.ic2" size="65536" crc="956bc558" sha1="65ef807ce203e542c38da689fd519f97192e1062" region="cpu1" offset="80001"/>
+		<rom name="map 1h 9cbd.ic8" size="65536" crc="08a5320f" sha1="8ac6b55fb55c5117bb8f980ea7cfa664025d7aa4" region="cpu1" offset="a0000"/>
+		<rom name="map 1l 95f6.ic3" size="65536" crc="f65988c0" sha1="e05764217aa7a8b92a3d03227538d67bb4a994c6" region="cpu1" offset="a0001"/>
+		<rom name="map 2h 0e7e.ic9" size="65536" crc="4513dcf7" sha1="637dc4bc28b054f27e323febc8ac47d9863e5c13" region="cpu1" offset="c0000"/>
+		<rom name="map 2l a418.ic4" size="65536" crc="106475e3" sha1="5a737e933f39a7820300adc8db7f531fd4449b96" region="cpu1" offset="c0001"/>
+		<rom name="cchip_upd78c11.bin" merge="cchip_upd78c11.bin" size="4096" crc="43021521" sha1="73bc4b46cd2d6805ec926f39f22af00e38a3f822" region="cpu3" offset="0"/>
+		<rom name="cchip_b41-05.43" merge="cchip_b41-05.43" size="8192" crc="75c52553" sha1="87bbaefab90e7d43f63556fbae3e937baf9d397b" region="cpu3" offset="2000"/>
+		<rom name="scn 0h 8711.ic7" size="65536" crc="17466da0" sha1="1de9cc4bcbfa50d6c40d1acd4ac0a47c705e2f09" region="gfx1" dispose="yes" offset="1"/>
+		<rom name="scn 0l 7fe0.ic2" size="65536" crc="c6413f92" sha1="ac8b1cfc3ba140a68192df1de6750998f5e357a0" region="gfx1" dispose="yes" offset="0"/>
+		<rom name="scn 1h 83b7.ic8" size="65536" crc="35fde3c7" sha1="b6caddff84e607b5ca2dd021151def80ff051f41" region="gfx1" dispose="yes" offset="20001"/>
+		<rom name="scn 1l 2bde.ic3" size="65536" crc="ca459623" sha1="b071e672df6872fa777d1baae663ec85f92ec728" region="gfx1" dispose="yes" offset="20000"/>
+		<rom name="scn 2h f411.ic9" size="65536" crc="229debcf" sha1="ea99d0ea0169b72109b830cd335a43eb122c0e34" region="gfx1" dispose="yes" offset="40001"/>
+		<rom name="scn 2l db08.ic4" size="65536" crc="2431e8db" sha1="1773f0dfe59c4cb9b114a784f345b7fc05bb8934" region="gfx1" dispose="yes" offset="40000"/>
+		<rom name="obj 0h 6ce2.ic7" size="65536" crc="d5bff0fd" sha1="c4998a788c48371d0f83ebec8987b584c5e94d1a" region="gfx2" dispose="yes" offset="1"/>
+		<rom name="obj 0l c67e.ic2" size="65536" crc="2f9615a8" sha1="d89f122ce4af193f56560f5183993e242b22551c" region="gfx2" dispose="yes" offset="0"/>
+		<rom name="obj 1h 7708.ic8" size="65536" crc="81357279" sha1="241954743238815a18598d76d96a8a312e087351" region="gfx2" dispose="yes" offset="20001"/>
+		<rom name="obj 1l ccf7.ic3" size="65536" crc="c7a654d9" sha1="58b7e5e2e05f7980ad199083b31b5c406b99298e" region="gfx2" dispose="yes" offset="20000"/>
+		<rom name="obj 2h 818b.ic9" size="65536" crc="d614732b" sha1="0bfa5dd2876a3480d4f5f3e2baeb94e9601a691a" region="gfx2" dispose="yes" offset="40001"/>
+		<rom name="obj 2l 6096.ic4" size="65536" crc="6dd67af8" sha1="7d9d836d0aee2d3d636f28af84bf5f04fc54db74" region="gfx2" dispose="yes" offset="40000"/>
+		<rom name="obj 3h 3756.ic10" size="65536" crc="981e66a9" sha1="98db800e99a2508fbe05a8bf12617abd18721f4b" region="gfx2" dispose="yes" offset="60001"/>
+		<rom name="obj 3l a355.ic5" size="65536" crc="173ddd11" sha1="c28fd4f728066f7926752f9af1115bc90ce838fc" region="gfx2" dispose="yes" offset="60000"/>
+		<rom name="sound main 3-9.ic20" size="65536" crc="2b4fc69a" sha1="030ba4eb81c59174527edcda65f2ed94bd768140" region="cpu2" offset="0"/>
+		<rom name="sound 0h 3-8.ic2" size="65536" crc="2996e756" sha1="b6fa6f20bdecb1e6ed7166083c9581f8f97f9836" region="sound1" soundonly="yes" offset="0"/>
+		<rom name="sound 1h 3-8.ic3" size="65536" crc="780368ac" sha1="bc5592fbefa310b1c496b4a9f60e29cb1efa9070" region="sound1" soundonly="yes" offset="10000"/>
+		<rom name="sound 2h 3-8.ic4" size="65536" crc="8f3b9fa5" sha1="c4d536af730336b70813653e3b216f7ca9518909" region="sound1" soundonly="yes" offset="20000"/>
+		<rom name="sound 3h 3-8.ic5" size="65536" crc="1a8be621" sha1="410a4f93e95f1824643ee918a06fb8c3ac93765d" region="sound1" soundonly="yes" offset="30000"/>
+		<rom name="sound 0l 3-8.ic7" size="65536" crc="3711abfa" sha1="35237b13b201f2883bc969ebbb51f7e112f0eb35" region="sound1" soundonly="yes" offset="40000"/>
+		<rom name="sound 1l 3-8.ic8" size="65536" crc="f24a3d1a" sha1="c2d8a8e4835429b7830dad5a8d3cdf1afe21b7d6" region="sound1" soundonly="yes" offset="50000"/>
+		<rom name="sound 2l 3-8.ic9" size="65536" crc="5987900c" sha1="1109e48d196b3ed5788326df235f1ad950492d17" region="sound1" soundonly="yes" offset="60000"/>
+		<rom name="sound 3l 3-8.ic10" size="65536" crc="e8a6a9e6" sha1="435a599d188f6c4650bd3dd72d8080541824148d" region="sound1" soundonly="yes" offset="70000"/>
+		<chip type="cpu" name="68000" clock="8000000"/>
+		<chip type="cpu" name="Z80" clock="4000000"/>
+		<chip type="cpu" name="uPD7810" clock="12000000"/>
 		<chip type="audio" name="YM2610" clock="8000000"/>
 		<video screen="raster" orientation="horizontal" width="320" height="224" aspectx="4" aspecty="3" refresh="60.000000"/>
 		<sound channels="1"/>
@@ -97953,22 +98891,25 @@
 		</dipswitch>
 		<driver status="good" color="good" sound="good" graphic="good" palettesize="8192"/>
 	</game>
-	<game name="superman" sourcefile="taito_x.c">
-		<description>Superman</description>
+	<game name="superman" sourcefile="taito_x.c" romof="cchip">
+		<description>Superman (World)</description>
 		<year>1988</year>
 		<manufacturer>Taito Corporation</manufacturer>
-		<rom name="a10_09.bin" size="131072" crc="640f1d58" sha1="e768d32eae1dba39c23189996fbd5454c8627809" region="cpu1" offset="0"/>
-		<rom name="a05_07.bin" size="131072" crc="fddb9953" sha1="8b562712810a5a72f4647f1ba1314a1be2e249e7" region="cpu1" offset="1"/>
-		<rom name="a08_08.bin" size="131072" crc="79fc028e" sha1="bf42b3f84dcad8fd9085c702a78dc895cc12d670" region="cpu1" offset="40000"/>
-		<rom name="a03_13.bin" size="131072" crc="9f446a44" sha1="16f7cd6438e47fdaac93a368df5c093f6ff0f1f0" region="cpu1" offset="40001"/>
-		<rom name="d18_10.bin" size="65536" crc="6efe79e8" sha1="7a76efaaeab71473f4b0b23a89141f203488ce1d" region="cpu2" offset="0"/>
-		<rom name="f01_14.bin" size="524288" crc="89368c3e" sha1="8d227439ab321fd5d432d860544daea0e78ce588" region="gfx1" dispose="yes" offset="0"/>
-		<rom name="h01_15.bin" size="524288" crc="910cc4f9" sha1="9ecfa84123a8f9d048f0a689647e92f25af73899" region="gfx1" dispose="yes" offset="80000"/>
-		<rom name="j01_16.bin" size="524288" crc="3622ed2f" sha1="03f4383f6ff8b5f1e26bc6bbef2fb1855d3bb93f" region="gfx1" dispose="yes" offset="100000"/>
-		<rom name="k01_17.bin" size="524288" crc="c34f27e0" sha1="07ee02c18ce29f35e8ae87d0c1ed80b726c246a6" region="gfx1" dispose="yes" offset="180000"/>
-		<rom name="e18_01.bin" size="524288" crc="3cf99786" sha1="f6febf9bda87ca04f0a5890d0e8001c26dfa6c81" region="sound1" offset="0"/>
+		<rom name="b61_09.a10" size="131072" crc="640f1d58" sha1="e768d32eae1dba39c23189996fbd5454c8627809" region="cpu1" offset="0"/>
+		<rom name="b61_07.a5" size="131072" crc="fddb9953" sha1="8b562712810a5a72f4647f1ba1314a1be2e249e7" region="cpu1" offset="1"/>
+		<rom name="b61_08.a8" size="131072" crc="79fc028e" sha1="bf42b3f84dcad8fd9085c702a78dc895cc12d670" region="cpu1" offset="40000"/>
+		<rom name="b61_13.a3" size="131072" crc="9f446a44" sha1="16f7cd6438e47fdaac93a368df5c093f6ff0f1f0" region="cpu1" offset="40001"/>
+		<rom name="b61_10.d18" size="65536" crc="6efe79e8" sha1="7a76efaaeab71473f4b0b23a89141f203488ce1d" region="cpu2" offset="0"/>
+		<rom name="cchip_upd78c11.bin" merge="cchip_upd78c11.bin" size="4096" crc="43021521" sha1="73bc4b46cd2d6805ec926f39f22af00e38a3f822" region="cpu3" offset="0"/>
+		<rom name="b61_11.m11" size="8192" crc="3bc5d44b" sha1="6ba3ba35fe313af77d732412572d91a202b50542" region="cpu3" offset="2000"/>
+		<rom name="b61-14.f1" size="524288" crc="89368c3e" sha1="8d227439ab321fd5d432d860544daea0e78ce588" region="gfx1" dispose="yes" offset="0"/>
+		<rom name="b61-15.h1" size="524288" crc="910cc4f9" sha1="9ecfa84123a8f9d048f0a689647e92f25af73899" region="gfx1" dispose="yes" offset="80000"/>
+		<rom name="b61-16.j1" size="524288" crc="3622ed2f" sha1="03f4383f6ff8b5f1e26bc6bbef2fb1855d3bb93f" region="gfx1" dispose="yes" offset="100000"/>
+		<rom name="b61-17.k1" size="524288" crc="c34f27e0" sha1="07ee02c18ce29f35e8ae87d0c1ed80b726c246a6" region="gfx1" dispose="yes" offset="180000"/>
+		<rom name="b61-01.e18" size="524288" crc="3cf99786" sha1="f6febf9bda87ca04f0a5890d0e8001c26dfa6c81" region="sound1" offset="0"/>
 		<chip type="cpu" name="68000" clock="8000000"/>
 		<chip type="cpu" name="Z80" clock="4000000"/>
+		<chip type="cpu" name="uPD7810" clock="8000000"/>
 		<chip type="audio" name="YM2610" clock="8000000"/>
 		<video screen="raster" orientation="horizontal" width="384" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
 		<sound channels="2"/>
@@ -97998,6 +98939,164 @@
 			<dipvalue name="1 Coin/3 Credits"/>
 			<dipvalue name="1 Coin/4 Credits"/>
 			<dipvalue name="1 Coin/6 Credits"/>
+		</dipswitch>
+		<dipswitch name="Difficulty">
+			<dipvalue name="Easy"/>
+			<dipvalue name="Medium" default="yes"/>
+			<dipvalue name="Hard"/>
+			<dipvalue name="Hardest"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Lives">
+			<dipvalue name="2"/>
+			<dipvalue name="3" default="yes"/>
+			<dipvalue name="4"/>
+			<dipvalue name="5"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="2048"/>
+	</game>
+	<game name="supermanu" sourcefile="taito_x.c" cloneof="superman" romof="superman">
+		<description>Superman (US)</description>
+		<year>1988</year>
+		<manufacturer>Taito Corporation</manufacturer>
+		<rom name="b61_09.a10" merge="b61_09.a10" size="131072" crc="640f1d58" sha1="e768d32eae1dba39c23189996fbd5454c8627809" region="cpu1" offset="0"/>
+		<rom name="b61_07.a5" merge="b61_07.a5" size="131072" crc="fddb9953" sha1="8b562712810a5a72f4647f1ba1314a1be2e249e7" region="cpu1" offset="1"/>
+		<rom name="b61_08.a8" merge="b61_08.a8" size="131072" crc="79fc028e" sha1="bf42b3f84dcad8fd9085c702a78dc895cc12d670" region="cpu1" offset="40000"/>
+		<rom name="b61_12.a3" size="131072" crc="064d3bfe" sha1="75abf924a6e44203169d2fa15852caa0bf57db30" region="cpu1" offset="40001"/>
+		<rom name="b61_10.d18" merge="b61_10.d18" size="65536" crc="6efe79e8" sha1="7a76efaaeab71473f4b0b23a89141f203488ce1d" region="cpu2" offset="0"/>
+		<rom name="cchip_upd78c11.bin" merge="cchip_upd78c11.bin" size="4096" crc="43021521" sha1="73bc4b46cd2d6805ec926f39f22af00e38a3f822" region="cpu3" offset="0"/>
+		<rom name="b61_11.m11" merge="b61_11.m11" size="8192" crc="3bc5d44b" sha1="6ba3ba35fe313af77d732412572d91a202b50542" region="cpu3" offset="2000"/>
+		<rom name="b61-14.f1" merge="b61-14.f1" size="524288" crc="89368c3e" sha1="8d227439ab321fd5d432d860544daea0e78ce588" region="gfx1" dispose="yes" offset="0"/>
+		<rom name="b61-15.h1" merge="b61-15.h1" size="524288" crc="910cc4f9" sha1="9ecfa84123a8f9d048f0a689647e92f25af73899" region="gfx1" dispose="yes" offset="80000"/>
+		<rom name="b61-16.j1" merge="b61-16.j1" size="524288" crc="3622ed2f" sha1="03f4383f6ff8b5f1e26bc6bbef2fb1855d3bb93f" region="gfx1" dispose="yes" offset="100000"/>
+		<rom name="b61-17.k1" merge="b61-17.k1" size="524288" crc="c34f27e0" sha1="07ee02c18ce29f35e8ae87d0c1ed80b726c246a6" region="gfx1" dispose="yes" offset="180000"/>
+		<rom name="b61-01.e18" merge="b61-01.e18" size="524288" crc="3cf99786" sha1="f6febf9bda87ca04f0a5890d0e8001c26dfa6c81" region="sound1" offset="0"/>
+		<chip type="cpu" name="68000" clock="8000000"/>
+		<chip type="cpu" name="Z80" clock="4000000"/>
+		<chip type="cpu" name="uPD7810" clock="8000000"/>
+		<chip type="audio" name="YM2610" clock="8000000"/>
+		<video screen="raster" orientation="horizontal" width="384" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="2" coins="2" tilt="yes"/>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Flip Screen">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Demo Sounds">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Coinage">
+			<dipvalue name="4 Coins/1 Credit"/>
+			<dipvalue name="3 Coins/1 Credit"/>
+			<dipvalue name="2 Coins/1 Credit"/>
+			<dipvalue name="1 Coin/1 Credit" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Price to Continue">
+			<dipvalue name="3 Coins/1 Credit"/>
+			<dipvalue name="2 Coins/1 Credit"/>
+			<dipvalue name="1 Coin/1 Credit"/>
+			<dipvalue name="Same as Start" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Difficulty">
+			<dipvalue name="Easy"/>
+			<dipvalue name="Medium" default="yes"/>
+			<dipvalue name="Hard"/>
+			<dipvalue name="Hardest"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Lives">
+			<dipvalue name="2"/>
+			<dipvalue name="3" default="yes"/>
+			<dipvalue name="4"/>
+			<dipvalue name="5"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="2048"/>
+	</game>
+	<game name="supermanj" sourcefile="taito_x.c" cloneof="superman" romof="superman">
+		<description>Superman (Japan)</description>
+		<year>1988</year>
+		<manufacturer>Taito Corporation</manufacturer>
+		<rom name="b61_09.a10" merge="b61_09.a10" size="131072" crc="640f1d58" sha1="e768d32eae1dba39c23189996fbd5454c8627809" region="cpu1" offset="0"/>
+		<rom name="b61_07.a5" merge="b61_07.a5" size="131072" crc="fddb9953" sha1="8b562712810a5a72f4647f1ba1314a1be2e249e7" region="cpu1" offset="1"/>
+		<rom name="b61_08.a8" merge="b61_08.a8" size="131072" crc="79fc028e" sha1="bf42b3f84dcad8fd9085c702a78dc895cc12d670" region="cpu1" offset="40000"/>
+		<rom name="b61_06.a3" size="131072" crc="714a0b68" sha1="b0b42c55d2404c7c193eb8cab3bd92e321947845" region="cpu1" offset="40001"/>
+		<rom name="b61_10.d18" merge="b61_10.d18" size="65536" crc="6efe79e8" sha1="7a76efaaeab71473f4b0b23a89141f203488ce1d" region="cpu2" offset="0"/>
+		<rom name="cchip_upd78c11.bin" merge="cchip_upd78c11.bin" size="4096" crc="43021521" sha1="73bc4b46cd2d6805ec926f39f22af00e38a3f822" region="cpu3" offset="0"/>
+		<rom name="b61_11.m11" merge="b61_11.m11" size="8192" crc="3bc5d44b" sha1="6ba3ba35fe313af77d732412572d91a202b50542" region="cpu3" offset="2000"/>
+		<rom name="b61-14.f1" merge="b61-14.f1" size="524288" crc="89368c3e" sha1="8d227439ab321fd5d432d860544daea0e78ce588" region="gfx1" dispose="yes" offset="0"/>
+		<rom name="b61-15.h1" merge="b61-15.h1" size="524288" crc="910cc4f9" sha1="9ecfa84123a8f9d048f0a689647e92f25af73899" region="gfx1" dispose="yes" offset="80000"/>
+		<rom name="b61-16.j1" merge="b61-16.j1" size="524288" crc="3622ed2f" sha1="03f4383f6ff8b5f1e26bc6bbef2fb1855d3bb93f" region="gfx1" dispose="yes" offset="100000"/>
+		<rom name="b61-17.k1" merge="b61-17.k1" size="524288" crc="c34f27e0" sha1="07ee02c18ce29f35e8ae87d0c1ed80b726c246a6" region="gfx1" dispose="yes" offset="180000"/>
+		<rom name="b61-01.e18" merge="b61-01.e18" size="524288" crc="3cf99786" sha1="f6febf9bda87ca04f0a5890d0e8001c26dfa6c81" region="sound1" offset="0"/>
+		<chip type="cpu" name="68000" clock="8000000"/>
+		<chip type="cpu" name="Z80" clock="4000000"/>
+		<chip type="cpu" name="uPD7810" clock="8000000"/>
+		<chip type="audio" name="YM2610" clock="8000000"/>
+		<video screen="raster" orientation="horizontal" width="384" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="2" coins="2" tilt="yes"/>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Flip Screen">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Demo Sounds">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Coin A">
+			<dipvalue name="2 Coins/1 Credit"/>
+			<dipvalue name="1 Coin/1 Credit" default="yes"/>
+			<dipvalue name="2 Coins/3 Credits"/>
+			<dipvalue name="1 Coin/2 Credits"/>
+		</dipswitch>
+		<dipswitch name="Coin B">
+			<dipvalue name="2 Coins/1 Credit"/>
+			<dipvalue name="1 Coin/1 Credit" default="yes"/>
+			<dipvalue name="2 Coins/3 Credits"/>
+			<dipvalue name="1 Coin/2 Credits"/>
 		</dipswitch>
 		<dipswitch name="Difficulty">
 			<dipvalue name="Easy"/>
@@ -423437,5 +424536,11 @@
 		<year>1994</year>
 		<manufacturer>Namco</manufacturer>
 		<rom name="c76.bin" size="16384" crc="399faac7" sha1="ceb184ef0486caf715dd997101999785f67a40b8" region="user4" offset="0"/>
+	</game>
+	<game runnable="no" name="cchip">
+		<description>Taito C-Chip internal ROM</description>
+		<year>1987</year>
+		<manufacturer>Taito</manufacturer>
+		<rom name="cchip_upd78c11.bin" size="4096" crc="43021521" sha1="73bc4b46cd2d6805ec926f39f22af00e38a3f822" region="cpu1" offset="0"/>
 	</game>
 </mame>
