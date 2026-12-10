@@ -9,6 +9,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 
 ## New games
 
+* 119
 * 3 On 3 Dunk Madness
 * 96 Flag Rally
 * 1943 - The Battle Of Midway Mark II
@@ -1313,3 +1314,5 @@ could crash on the score calc between levels is sorted [amadvance, arcadez]
 * Ported the galastrm.c driver across from AdvanceMAME [arcadez, vanni and claude]
 * Ported the metlfrzr.c driver across from AdvanceMAME [arcadez, grant2258]
 * Ported the silvmil.c driver across from AdvanceMAME [arcadez]
+* Added Support for Coreland / Sega's 119 to the galaxian driver [arcadez, vanni and claude]
+* Hooked up the proper M68705 MCU for the Arkanoid sets [arcadez, grant2258]
