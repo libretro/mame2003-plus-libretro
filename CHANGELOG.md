@@ -9,6 +9,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 
 ## New games
 
+* 3 On 3 Dunk Madness
 * 96 Flag Rally
 * 1943 - The Battle Of Midway Mark II
 * 19XX: The War Against Destiny (All Sets)
@@ -105,6 +106,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Gaia: The Last Choice Of Earth
 * Galactica - Batalha Espacial
 * Galaxy Force 2 - Romsets `gforce2`, `gforce2sd`, `gforce2ja`, `gforce2j`
+* Galactic Storm
 * Ghostlop
 * Gladmort (NeoGeo Final Release)
 * Glass (Ver 1.1, Break Edition, Checksum D419AB69, Version 1994) (censored, unprotected)
@@ -160,6 +162,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Match It II * Mature *
 * Maze Invaders 
 * Megumi Rescue
+* Metal Freezer
 * Metal Slug 4
 * Metal Slug 5
 * Mighty Pang (All Sets)
@@ -207,6 +210,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Puckman Pockimon Genie 2000 - Romset `puckpkmn` - the set of current MAME; the old `puckpkmn` set is now its clone `puckpkmnb`, as in current MAME
 * Puyo Puyo (World) - Romset `puyo`; the old `puyopuyo`, `puyopuya` and `puyopuyb` are now its clones `puyoj`, `puyoja` and `puyobl`, as in current MAME
 * Puzz Loop 2 (All Sets)
+* Puzz Love
 * Puzzle Break
 * Puzzle Star
 * Puzzle! Mushihime-Tama (all sets) - Romsets `mushitam`, `mushitama`
@@ -241,6 +245,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * SegaSonic Popcorn Shop (Rev B) - Romset `sonicpop` - the popcorn machine itself isn't emulated, as in current MAME
 * Sengoku 3
 * Shuihu Feng Yun Zhuan
+* Silver Millenium
 * Skater (Deco Cassette)
 * Skull Fang
 * Sky Robo / Tatakae! Big Fighter
@@ -321,6 +326,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Wonderboy In Monsterland (English Virtual Console Version)
 * Woodpecker
 * World Cup Volley 95
+* Wyvern F0
 * Xeno Crisis
 * Zero Team 2000
 * Zintrick
@@ -1301,4 +1307,9 @@ could crash on the score calc between levels is sorted [amadvance, arcadez]
 * Added support for the hvyunit.c driver ported across from my xbox project [arcadez, mistydreams, vanni and claude]
 * Added Sky Robo / Tatakae! Big Fighter to armedf.c and hooked it up to the new mcs51 cpu
 [arcadez, grant2258, AdvanceMAME, Zanac]
-* Ported a driver for Atari's Akka Arrh across from AdvanceMAME [arcadez, AdvanceMAME]
+* Ported a driver for Atari's Akka Arrh across from AdvanceMAME [arcadez]
+* Added support for 3 On 3 Dunk Madness to the infuku.c driver [arcadez]
+* Ported the wyvernfo.c driver across from AdvanceMAME [arcadez]
+* Ported the galastrm.c driver across from AdvanceMAME [arcadez, vanni and claude]
+* Ported the metlfrzr.c driver across from AdvanceMAME [arcadez, grant2258]
+* Ported the silvmil.c driver across from AdvanceMAME [arcadez]
