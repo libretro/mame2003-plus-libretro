@@ -2505,9 +2505,10 @@ static void mix_all_layers(int which, int xoffs, struct mame_bitmap *bitmap, con
 			   priority, which otherwise win the tie (radm's rear view mirror frame covers the cars) */
 			if (penpriority && laynum == MIXER_LAYER_SPRITES)
 			{
-				for (mixer_layer_info const *l = first + 1; l->index != MIXER_LAYER_BACKGROUND; l++)
+				struct mixer_layer_info *l;
+				for (l = first + 1; l->index != MIXER_LAYER_BACKGROUND; l++)
 				{
-					const int pix = layerbase[l->index][x];
+					int pix = layerbase[l->index][x];
 					if ((pix & 0x1fff) == 0 && !(pix & OPAQUE_PEN0_FLAG))
 						continue;
 					if ((l->effpri >> 3) == (first->effpri >> 3) && (pix & 8))
