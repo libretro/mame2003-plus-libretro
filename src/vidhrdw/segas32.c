@@ -218,6 +218,7 @@
 struct layer_info
 {
 	struct mame_bitmap *	bitmap;
+	struct mame_bitmap *	blend;
 	UINT8 *					transparent;
 };
 
@@ -333,6 +334,7 @@ static int common_start(int multi32)
 	for (tmap = 0; tmap < 9 + 2 * multi32; tmap++)
 	{
 		layer_data[tmap].bitmap = auto_bitmap_alloc_depth(416, 224, 16);
+		layer_data[tmap].blend = auto_bitmap_alloc_depth(416, 224, 8);
 		layer_data[tmap].transparent = auto_malloc(sizeof(layer_data[tmap].transparent[0]) * 256);
 		memset(layer_data[tmap].transparent, 0, sizeof(layer_data[tmap].transparent[0]) * 256);
 	}
@@ -1799,10 +1801,14 @@ static void sprite_erase_buffer(void)
 {
 	/* erase the visible sprite buffer and clear the checksums */
 	fillbitmap(layer_data[MIXER_LAYER_SPRITES].bitmap, 0xffff, NULL);
+	fillbitmap(layer_data[MIXER_LAYER_SPRITES].blend, 0, NULL);
 
 	/* for multi32, erase the other buffer as well */
 	if (is_multi32)
+	{
 		fillbitmap(layer_data[MIXER_LAYER_MULTISPR].bitmap, 0xffff, NULL);
+		fillbitmap(layer_data[MIXER_LAYER_MULTISPR].blend, 0, NULL);
+	}
 }
 
 
@@ -1861,6 +1867,7 @@ static void sprite_swap_buffers(void)
  *       +8   ----yyyy yyyyyyyy  Y position
  *       +A   ----xxxx xxxxxxxx  X position
  *       +C   oooooooo oooooooo  Offset within selected sprite bank
+ *       +E   b------- --------  0 = blends with a layer below that blends with it (see mix_all_layers)
  *       +E   -----ppp pppp----  Palette
  *       +E   -------- ----rrrr  Priority?
  *
@@ -1877,7 +1884,10 @@ static void sprite_swap_buffers(void)
 			if (pix != 0)													\
 			{																\
 				if (!shadow)												\
+				{												\
 					dest[x] = color | pix;									\
+					blenddest[x] = blendabove;									\
+				}												\
 				else														\
 					dest[x] &= 0x7fff;										\
 			}																\
@@ -1888,7 +1898,10 @@ static void sprite_swap_buffers(void)
 			if ((indpix & transmask) != transmask)							\
 			{																\
 				if (!shadow)												\
+				{												\
 					dest[x] = indpix;										\
+					blenddest[x] = blendabove;										\
+				}									\
 				else														\
 					dest[x] &= 0x7fff;										\
 			}																\
@@ -1906,7 +1919,10 @@ static void sprite_swap_buffers(void)
 			if (pix != 0)													\
 			{																\
 				if (!shadow)												\
+				{												\
 					dest[x] = color | pix;									\
+					blenddest[x] = blendabove;									\
+				}												\
 				else														\
 					dest[x] &= 0x7fff;										\
 			}																\
@@ -1917,7 +1933,10 @@ static void sprite_swap_buffers(void)
 			if ((indpix & transmask) != transmask)							\
 			{																\
 				if (!shadow)												\
+				{												\
 					dest[x] = indpix;										\
+					blenddest[x] = blendabove;										\
+				}									\
 				else														\
 					dest[x] &= 0x7fff;										\
 			}																\
@@ -1934,7 +1953,8 @@ static int draw_one_sprite(UINT16 *data, int xoffs, int yoffs, const struct rect
 		{ 0x1fff, 0x0fff, 0x07ff, 0x03ff }
 	};
 
-	struct mame_bitmap *bitmap = layer_data[(!is_multi32 || !BIT(data[3], 11)) ? MIXER_LAYER_SPRITES_2 : MIXER_LAYER_MULTISPR_2].bitmap;
+	struct layer_info *layer = &layer_data[(!is_multi32 || !BIT(data[3], 11)) ? MIXER_LAYER_SPRITES_2 : MIXER_LAYER_MULTISPR_2];
+	struct mame_bitmap *bitmap = layer->bitmap;
 	UINT8 numbanks = (memory_region_length(REGION_GFX2) >> 20)/sizeof(UINT32); /* memory_region_length in bytes */
 	const UINT32 *spritebase = (const UINT32 *)memory_region(REGION_GFX2);
 
@@ -1961,6 +1981,7 @@ static int draw_one_sprite(UINT16 *data, int xoffs, int yoffs, const struct rect
 	int xpos      = SEXT(data[5], 12);
 	UINT32 addr   = data[6] | ((data[2] & 0xf000) << 4);
 	int color     = data[7] & (bpp8 ? 0x7f00 : 0x7ff0);
+	UINT8 blendabove = BIT(data[7], 15) ? 0 : 1;   /* palette bit 15 clear: blends with a layer below (see mix_all_layers) */
 	int hzoom, vzoom;
 	int xdelta = 1, ydelta = 1;
 	int x, y, xtarget, ytarget, yacc = 0, pix, transmask;
@@ -2069,6 +2090,7 @@ static int draw_one_sprite(UINT16 *data, int xoffs, int yoffs, const struct rect
 		{
 			int do_clipout = (y >= clipout->min_y && y <= clipout->max_y);
 			UINT16 *dest = (UINT16 *)bitmap->line[y];
+			UINT8 *blenddest = (UINT8 *)layer->blend->line[y];
 			int xacc = 0;
 
 			/* 4bpp case */
@@ -2277,7 +2299,7 @@ static void mix_all_layers(int which, int xoffs, struct mame_bitmap *bitmap, con
 		UINT8		effpri;				/* effective priority = (priority << 3) | layer_priority */
 		UINT8		mixshift;			/* shift from control reg */
 		UINT8		coloroffs;			/* color offset index */
-		UINT8		sprabove;			/* layers: priority + 1 of the sprites above that blend with it (0 = none); sprites: priority + 1 */
+		UINT8		sprabove;			/* layers: 1 = blends with the sprites above of the priorities in sprblendmask; sprites: priority */
 	} layerorder[16][8], layersort[8];
 	struct layer_info temp_sprite_save = { 0 };
 	UINT8 sprgroup_shift, sprgroup_mask;
@@ -2350,10 +2372,13 @@ static void mix_all_layers(int which, int xoffs, struct mame_bitmap *bitmap, con
 			layersort[numlayers].blendmask = blendenable ? ((mixer_control[which][0x30/2 + laynum] >> 6) & 0xff) : 0;
 			layersort[numlayers].sprblendmask = compute_sprite_blend(mixer_control[which][0x30/2 + laynum] & 0x3f);
 			layersort[numlayers].coloroffs = compute_color_offsets(which, BIT(mixer_control[which][0x3e/2], laynum), BIT(mixer_control[which][0x30/2 + laynum], 14));
-			/* a layer that blends with the sprites of exactly one value (bit 12, bits 4-5 = 0) also
-			   blends with the sprites of that priority above it: radm's and darkedge's title logos
-			   (100E) are translucent on the PCB, f1lap's car (1030) is solid */
-			layersort[numlayers].sprabove = (blendenable && BIT(blendreg, 12) && ((blendreg >> 4) & 3) == 0) ? (blendreg & 0x0f) + 1 : 0;
+			/* a layer that blends with the sprites (bit 12) by a comparison (bits 4-5 = 0-2: priority
+			   ==, <= or >= the value) also blends with the sprites above it whose priority passes it,
+			   if their palette bit 15 is clear; "always" (3) never does. On the PCB: radm's and
+			   darkedge's title logos (100E) are translucent, as is darkedge's distant city in the
+			   fights (521A); dbzvrvs's title dragon (102B) is solid until the game clears its bit 15,
+			   then fades out; alien3's title blocks (103C) and f1lap's title logo (1030) are solid */
+			layersort[numlayers].sprabove = (blendenable && BIT(blendreg, 12) && ((blendreg >> 4) & 3) != 3) ? 1 : 0;
 			numlayers++;
 		}
 	}
@@ -2406,7 +2431,7 @@ static void mix_all_layers(int which, int xoffs, struct mame_bitmap *bitmap, con
 		layerorder[groupnum][sprindex].blendmask = 0;
 		layerorder[groupnum][sprindex].sprblendmask = 0;
 		layerorder[groupnum][sprindex].coloroffs = compute_color_offsets(which, BIT(mixer_control[which][0x3e/2], 6), BIT(mixer_control[which][0x4c/2], 15));
-		layerorder[groupnum][sprindex].sprabove = priority + 1;
+		layerorder[groupnum][sprindex].sprabove = priority;
 	}
 /*
 {
@@ -2459,6 +2484,7 @@ static void mix_all_layers(int which, int xoffs, struct mame_bitmap *bitmap, con
 		layerbase[MIXER_LAYER_BITMAP] = get_layer_scanline(MIXER_LAYER_BITMAP, y);
 		layerbase[MIXER_LAYER_SPRITES] = get_layer_scanline(MIXER_LAYER_SPRITES, spry);
 		layerbase[MIXER_LAYER_BACKGROUND] = get_layer_scanline(MIXER_LAYER_BACKGROUND, y);
+		UINT8 *sprblend = (UINT8 *)layer_data[MIXER_LAYER_SPRITES].blend->line[spry];
 
 		/* loop over columns */
 		for (x = cliprect->min_x, sprx = sprx_start; x <= cliprect->max_x; x++, sprx += sprdx)
@@ -2532,7 +2558,7 @@ static void mix_all_layers(int which, int xoffs, struct mame_bitmap *bitmap, con
 			b = ((firstpix >> 10) & 0x1f) + rgbdelta[2];
 
 			/* if there are potential blends, keep looking (a sprite may blend with the layer below, sprabove) */
-			if (first->blendmask != 0 || laynum == MIXER_LAYER_SPRITES)
+			if (first->blendmask != 0 || (laynum == MIXER_LAYER_SPRITES && sprblend[sprx]))
 			{
 				struct mixer_layer_info *second;
 				int secondpix;
@@ -2568,7 +2594,7 @@ static void mix_all_layers(int which, int xoffs, struct mame_bitmap *bitmap, con
 				/* are we blending with that layer? */
 				if ((BIT(first->blendmask, laynum) &&
 				   (laynum != MIXER_LAYER_SPRITES || BIT(first->sprblendmask, sprgroup))) ||
-				   (first->index == MIXER_LAYER_SPRITES && second->sprabove == first->sprabove))
+				   (first->index == MIXER_LAYER_SPRITES && second->sprabove && BIT(second->sprblendmask, first->sprabove)))
 				{
 					/* adjust the second pixel */
 					secondpix = system32_paletteram[which][(second->palbase + ((secondpix >> second->mixshift) & 0xfff0) + (secondpix & 0x0f)) & 0x3fff];
