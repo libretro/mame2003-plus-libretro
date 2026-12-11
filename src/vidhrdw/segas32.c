@@ -2335,7 +2335,7 @@ static void mix_all_layers(int which, int xoffs, struct mame_bitmap *bitmap, con
 	switch (mixer_control[which][0x4c/2] & 0x0f)
 	{
 		default:
-		case 0x0:	sprgroup_shift = 14;	sprgroup_mask = 0x01;	break;
+		case 0x0:	sprgroup_shift = 15;	sprgroup_mask = 0x01;	break;
 		case 0x1:	sprgroup_shift = 14;	sprgroup_mask = 0x03;	break;
 		case 0x2:	sprgroup_shift = 13;	sprgroup_mask = 0x07;	break;
 		case 0x3:	sprgroup_shift = 12;	sprgroup_mask = 0x0f;	break;
