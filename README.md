@@ -23,3 +23,33 @@ Developer documentation can be found in **[the MAME 2003-Plus wiki](https://gith
 **mame2003-plus was originally built from the MAME 0.78 codebase, meaning that 95% or more of MAME 0.78 romsets will work as-is in mame2003-plus, where they immediately benefit from its bugfixes and other improvements.** In order to play the new games and games which received ROM updates in mame2003-plus, you will need to find or build the correct romsets.
 
 **[Read more about rebuilding romsets in the libretro core documentation for mame2003-plus](https://docs.libretro.com/library/mame2003_plus/#Building-romsets-for-MAME-2003-Plus)**.
+
+## Want to contribute using AI?
+
+Contributions made with the help of AI tools (LLM coding assistants and similar) are **not forbidden**. They are reviewed exactly like any other contribution, so they must follow the MAME 2003-Plus development codeline. You are the author: you must understand every line you submit, have tested it yourself, and be able to answer review questions about it.
+
+Before opening a pull request, make sure that:
+
+**The code builds everywhere the core is built**
+- It is **C89** (ANSI X3.159-1989):
+  - no `//` comments, no declarations after statements (`-Werror=declaration-after-statement`), no variable-length arrays (`-Werror=vla`);
+  - no C99 headers such as `stdint.h` or `stdbool.h`: use the MAME types (`UINT8`, `INT32`, `UINT64`, ...) and the `INLINE` macro.
+- It uses no C99-only library calls (`logb`, `round`, `snprintf`, ...), or it provides a C89 fallback (see #2086).
+- It builds with the legacy MSVC toolchains (2003, 2005, 2010, 2017, 2017-UWP), on ARM (32 and 64 bit) and on Darwin (macOS, iOS, tvOS), with no new compiler warnings.
+
+**Backports follow current MAME and the 0.78 API**
+- Set names, ROM names, CRC/SHA1, inputs, DIP switches and game flags match current MAME, and merged romsets work.
+- Code taken from current MAME is adapted to the MAME 0.78 API of this core (memory maps, `mem_mask`, timers, interrupts). Modern MAME frameworks are not imported.
+- Save states work: new state is registered with `state_save_register_*`, and a save state reloaded gives the same frames.
+- `CHANGELOG.md` and `metadata/mame2003-plus.xml` are updated for new or changed games.
+
+**The pull request is easy to review**
+- One topic per pull request, submitted as **a single squashed commit**.
+- No debug code, logging or test scaffolding is left in.
+- Changes to shared code (CPU cores, sound chips, `src/*.c`) do not change other drivers, or the pull request says which drivers are affected and how they were tested.
+- The pull request description includes:
+  - what changed and why;
+  - **non-regression tests**: the games you tested, compared with current MAME and with the core before your change (screenshots, audio, save states);
+  - **a performance comparison with current MAME** for the affected games.
+
+See also [CONTRIBUTING.md](.github/CONTRIBUTING.md) for the git workflow and the license terms that apply to every contribution.
