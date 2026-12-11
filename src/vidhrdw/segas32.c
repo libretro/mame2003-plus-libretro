@@ -218,7 +218,7 @@
 struct layer_info
 {
 	struct mame_bitmap *	bitmap;
-	struct mame_bitmap *	blend;
+	struct mame_bitmap *	blend; /* sprite layers: per pixel, 1 = drawn by a sprite with palette bit 15 clear */
 	UINT8 *					transparent;
 };
 
