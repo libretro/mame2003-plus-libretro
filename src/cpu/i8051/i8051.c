@@ -752,7 +752,7 @@ static INLINE void transmit_receive(mcs51_state_t *mcs51_state, int source)
 	int mode = (GET_SM0<<1) | GET_SM1;
 
 	if (source == 1) /* timer1 */
-		mcs51_state->uart.smod_div = (mcs51_state->uart.smod_div + 1) & (2-GET_SMOD);
+		mcs51_state->uart.smod_div = (mcs51_state->uart.smod_div + 1) & (1-GET_SMOD);	/* as in current MAME */
 
 	switch(mode) {
 		/*8 bit shifter ( + start,stop bit ) - baud set by clock freq / 12 */
@@ -945,11 +945,13 @@ static INLINE void update_timer_t1(mcs51_state_t *mcs51_state, int cycles)
 					TL1 = count & 0xff;
 					break;
 				case 2:			/* 8 Bit Autoreload */
+					/* reload on every overflow: with a reload value near 0xff (serial
+					   baud rate generator) one instruction can overflow more than once */
 					count = ((UINT32) TL1) + delta;
-					overflow = count & 0xffffff00; /* Check for overflow */
-					if ( overflow )
+					while (count & 0xffffff00)
 					{
-						count += TH1;						/* Reload timer */
+						count = count - 0x100 + TH1;	/* Reload timer */
+						overflow++;
 					}
 					/* Update new values of the counter */
 					TL1 =  count & 0xff;
@@ -961,7 +963,10 @@ static INLINE void update_timer_t1(mcs51_state_t *mcs51_state, int cycles)
 			if (overflow)
 			{
 				SET_TF1(1);
-				transmit_receive(mcs51_state, 1);
+				if (mode != 2)
+					overflow = 1;
+				while (overflow--)
+					transmit_receive(mcs51_state, 1);
 			}
 		}
 	}
@@ -1105,7 +1110,8 @@ static INLINE void serial_receive(mcs51_state_t *mcs51_state)
 {
 	int mode = (GET_SM0<<1) | GET_SM1;
 
-	if(GET_ES && GET_REN) {
+	/* the receiver only needs REN; ES just enables the interrupt (RI is polled otherwise) */
+	if(GET_REN) {
 		switch(mode) {
 			/*8 bit shifter ( + start,stop bit ) - baud set by clock freq / 12 */
 			case 0:
@@ -1799,6 +1805,41 @@ static UINT8 mcs51_sfr_read(mcs51_state_t *mcs51_state, size_t offset)
 	}
 }
 
+/* 8052: timer 2 registers */
+static void i8052_sfr_write(mcs51_state_t *mcs51_state, size_t offset, UINT8 data)
+{
+	switch (offset)
+	{
+		/* 8052 family specific */
+		case ADDR_T2CON:
+		case ADDR_RCAP2L:
+		case ADDR_RCAP2H:
+		case ADDR_TL2:
+		case ADDR_TH2:
+			mcs51_state->sfr_ram[offset] = data;
+			break;
+
+		default:
+			mcs51_sfr_write(mcs51_state, offset, data);
+	}
+}
+
+static UINT8 i8052_sfr_read(mcs51_state_t *mcs51_state, size_t offset)
+{
+	switch (offset)
+	{
+		/* 8052 family specific */
+		case ADDR_T2CON:
+		case ADDR_RCAP2L:
+		case ADDR_RCAP2H:
+		case ADDR_TL2:
+		case ADDR_TH2:
+			return mcs51_state->sfr_ram[offset];
+		default:
+			return mcs51_sfr_read(mcs51_state, offset);
+	}
+}
+
 /***************************************************************************
     MAME 0.78 CPU INTERFACE
 ***************************************************************************/
@@ -1893,6 +1934,18 @@ void i8051_init(void)
 }
 
 /* Reset registers to the initial values */
+void i8052_reset(void *param)
+{
+	mcs51_state_t *mcs51_state = &i8051;
+	i8051_reset(param);
+	/* 8052: 256 bytes of ram, 6 interrupts (timer 2) */
+	mcs51_state->features = FEATURE_I8052;
+	mcs51_state->ram_mask = 0xFF;
+	mcs51_state->num_interrupts = 6;
+	mcs51_state->sfr_read = i8052_sfr_read;
+	mcs51_state->sfr_write = i8052_sfr_write;
+}
+
 void i8051_reset(void *param)
 {
 	mcs51_state_t *mcs51_state = &i8051;
@@ -2120,4 +2173,11 @@ unsigned i8051_dasm(char *buffer, unsigned pc)
 {
 	sprintf(buffer, "$%02X", cpu_readop(pc));
 	return 1;
+}
+
+const char *i8052_info(void *context, int regnum)
+{
+	if (regnum == CPU_INFO_NAME)
+		return "I8052";
+	return i8051_info(context, regnum);
 }
