@@ -558,7 +558,7 @@ static void vh_qs1000_init(void)
 {
 	qs_latch = 0;
 	qs_latch_pending = 0;
-	qs1000_init(1, REGION_CPU2, REGION_SOUND1, 1);
+	qs1000_init(1, REGION_CPU2, REGION_SOUND1, 0x8000 - 0x100);
 	state_save_register_int("vamphalf", 0, "qs_latch", &qs_latch);
 	state_save_register_int("vamphalf", 0, "qs_latch_pending", &qs_latch_pending);
 }

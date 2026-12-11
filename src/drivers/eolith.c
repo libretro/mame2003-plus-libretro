@@ -106,6 +106,10 @@ static const struct
 	{ "penfana",  0x4001fab6, 0xffffffff, 240 },
 	{ "candy",    0x4001990c, 0xffffffff, 240 },
 	{ "hidnc2k",  0x40016824, 0xffffffff, 240 },
+	/* eolith16.cpp */
+	{ "klondkp",  0x0001a046, 0xffffffff, 240 },
+	/* vegaeo.cpp */
+	{ "crazywar", 0x00008cf8, 0xffffffff, 240 },
 	{ 0 }
 };
 
@@ -143,10 +147,19 @@ static void eolith_speedup_read(void)
 	}
 }
 
+static void eolith_resume_cb(int param)
+{
+	cpu_trigger(1000);
+}
+
 static INTERRUPT_GEN( eolith_vblank_start )
 {
-	/* MAME's scanline timer fires the trigger at the resume scanline (240) */
-	cpu_trigger(1000);
+	/* MAME's scanline timer fires the trigger at the resume scanline (240);
+	   on the boards whose visible area ends earlier (KlonDike+), wait for it */
+	if (Machine->visible_area.max_y >= 239)
+		cpu_trigger(1000);
+	else
+		timer_set(cpu_getscanlinetime(240), 0, eolith_resume_cb);
 }
 
 /***************************************************************************
@@ -1518,6 +1531,499 @@ static DRIVER_INIT( hidctch3 )
 }
 
 /***************************************************************************
+    KlonDike+ (Eolith 16-bit board: E1-16T, 93C66, OKI M6295)
+    MAME: eolith16.cpp
+***************************************************************************/
+
+static UINT8 *klondkp_vram;		/* 0x20000 bytes, big endian, 2 banks */
+static int klondkp_vrambank;
+
+static READ16_HANDLER( klondkp_vram_r )
+{
+	const UINT8 *v = &klondkp_vram[klondkp_vrambank * 0x10000 + offset * 2];
+	return (v[0] << 8) | v[1];
+}
+
+static WRITE16_HANDLER( klondkp_vram_w )
+{
+	UINT8 *v = &klondkp_vram[klondkp_vrambank * 0x10000 + offset * 2];
+	if (!(mem_mask & 0xff00))
+		v[0] = data >> 8;
+	if (!(mem_mask & 0x00ff))
+		v[1] = data & 0xff;
+}
+
+static WRITE16_HANDLER( klondkp_eeprom_w )
+{
+	if (mem_mask & 0x00ff)
+		return;
+	klondkp_vrambank = ((data & 0x80) >> 7) ^ 1;
+	coin_counter_w(0, data & 1);
+	EEPROM_set_cs_line((data & 0x10) ? CLEAR_LINE : ASSERT_LINE);
+	EEPROM_set_clock_line((data & 0x20) ? ASSERT_LINE : CLEAR_LINE);
+	EEPROM_write_bit((data & 0x40) ? 1 : 0);
+	/* data & 0x100 and data & 0x004 always set */
+}
+
+static READ16_HANDLER( klondkp_custom_r )
+{
+	/* bit 4 = eeprom, bit 7 = vblank (active low), others unused (active low) */
+	data16_t res = 0xff6f;
+	eolith_speedup_read();
+	res |= EEPROM_read_bit() << 4;
+	if (!eolith_vblank())
+		res |= 0x80;
+	return res;
+}
+
+static READ16_HANDLER( klondkp_system_r ) { return readinputport(0); }
+static READ16_HANDLER( klondkp_inputs_r ) { return readinputport(1); }
+
+static READ16_HANDLER( klondkp_oki_r )
+{
+	return OKIM6295_status_0_r(0);
+}
+
+static WRITE16_HANDLER( klondkp_oki_w )
+{
+	if (!(mem_mask & 0x00ff))
+		OKIM6295_data_0_w(0, data & 0xff);
+}
+
+static MEMORY_READ16_START( klondkp_readmem )
+	{ 0x00000000, 0x001fffff, MRA16_RAM },
+	{ 0x50000000, 0x5000ffff, klondkp_vram_r },
+	{ 0xff000000, 0xff1fffff, MRA16_BANK2 },
+	{ 0xffe40000, 0xffe40001, klondkp_oki_r },
+	{ 0xffea0000, 0xffea0001, klondkp_custom_r },
+	{ 0xffea0002, 0xffea0003, klondkp_system_r },
+	{ 0xffec0000, 0xffec0001, MRA16_NOP },	/* not used? */
+	{ 0xffec0002, 0xffec0003, klondkp_inputs_r },
+	{ 0xfff80000, 0xffffffff, MRA16_BANK1 },
+MEMORY_END
+
+static MEMORY_WRITE16_START( klondkp_writemem )
+	{ 0x00000000, 0x001fffff, MWA16_RAM },
+	{ 0x50000000, 0x5000ffff, klondkp_vram_w },
+	{ 0x90000000, 0x9000002f, MWA16_NOP },	/* ? */
+	{ 0xff000000, 0xff1fffff, MWA16_ROM },
+	{ 0xffe40000, 0xffe40001, klondkp_oki_w },
+	{ 0xffe80000, 0xffe80001, klondkp_eeprom_w },
+	{ 0xfff80000, 0xffffffff, MWA16_ROM },
+MEMORY_END
+
+/* 8 bits per pixel: RRRGGGBB with the resistor weights of MAME */
+static PALETTE_INIT( klondkp )
+{
+	int c;
+	for (c = 0; c < 256; c++)
+	{
+		int r = 0x21 * ((c >> 0) & 1) + 0x47 * ((c >> 1) & 1) + 0x97 * ((c >> 2) & 1);
+		int g = 0x21 * ((c >> 3) & 1) + 0x47 * ((c >> 4) & 1) + 0x97 * ((c >> 5) & 1);
+		int b = 0x55 * ((c >> 6) & 1) + 0xaa * ((c >> 7) & 1);
+		palette_set_color(c, r, g, b);
+	}
+}
+
+static VIDEO_START( klondkp )
+{
+	klondkp_vram = auto_malloc(0x20000);
+	memset(klondkp_vram, 0, 0x20000);
+	klondkp_vrambank = 0;
+	state_save_register_UINT8("klondkp", 0, "vram", klondkp_vram, 0x20000);
+	state_save_register_int("klondkp", 0, "vrambank", &klondkp_vrambank);
+	return 0;
+}
+
+static VIDEO_UPDATE( klondkp )
+{
+	int x, y;
+	int maxy = cliprect->max_y < 203 ? cliprect->max_y : 203;
+
+	for (y = cliprect->min_y; y <= maxy; y++)
+	{
+		UINT16 *dest = (UINT16 *)bitmap->line[y];
+		/* MAME keeps this RAM as a bank of the big endian 16-bit bus (byte
+		   address A stored at A ^ 1 on little endian hosts) and draws the
+		   raw array: pixel x is the byte at CPU address x ^ 1 */
+		for (x = 0; x < 320; x++)
+			dest[x] = Machine->pens[klondkp_vram[(y * 320 + x) ^ 1]];
+	}
+}
+
+static struct OKIM6295interface klondkp_okim6295_interface =
+{
+	1,
+	{ 1000000/132 },	/* 1 MHz, pin 7 high */
+	{ REGION_SOUND1 },
+	{ 100 }
+};
+
+static MACHINE_DRIVER_START( klondkp )
+	MDRV_CPU_ADD_TAG("main", E116T, 60000000)	/* 60 MHz, no internal multiplier */
+	MDRV_CPU_MEMORY(klondkp_readmem,klondkp_writemem)
+	MDRV_CPU_VBLANK_INT(eolith_vblank_start,1)
+
+	MDRV_FRAMES_PER_SECOND(60)
+	MDRV_VBLANK_DURATION(3944)	/* 62 of 262 lines */
+
+	MDRV_NVRAM_HANDLER(eolith)
+
+	/* video hardware */
+	MDRV_VIDEO_ATTRIBUTES(VIDEO_TYPE_RASTER)
+	MDRV_SCREEN_SIZE(512, 262)
+	MDRV_VISIBLE_AREA(0, 319, 0, 199)
+	MDRV_PALETTE_LENGTH(256)
+
+	MDRV_PALETTE_INIT(klondkp)
+	MDRV_VIDEO_START(klondkp)
+	MDRV_VIDEO_UPDATE(klondkp)
+
+	/* sound hardware */
+	MDRV_SOUND_ADD(OKIM6295, klondkp_okim6295_interface)
+MACHINE_DRIVER_END
+
+INPUT_PORTS_START( klondkp )
+	PORT_START	/* SYSTEM */
+	PORT_BIT( 0x0001, IP_ACTIVE_LOW, IPT_COIN1 )
+	PORT_BIT( 0x0002, IP_ACTIVE_LOW, IPT_UNUSED )
+	PORT_BIT( 0x0004, IP_ACTIVE_LOW, IPT_START1 )
+	PORT_BIT( 0x0008, IP_ACTIVE_LOW, IPT_UNUSED )
+	PORT_BIT( 0x0010, IP_ACTIVE_LOW, IPT_UNUSED )
+	PORT_BIT( 0x0020, IP_ACTIVE_LOW, IPT_SERVICE1 )
+	PORT_SERVICE_NO_TOGGLE( 0x0040, IP_ACTIVE_LOW )
+	PORT_BIT( 0xff80, IP_ACTIVE_LOW, IPT_UNUSED )
+
+	PORT_START	/* INPUTS */
+	PORT_BIT( 0x0001, IP_ACTIVE_LOW, IPT_JOYSTICK_UP | IPF_PLAYER1 )
+	PORT_BIT( 0x0002, IP_ACTIVE_LOW, IPT_JOYSTICK_DOWN | IPF_PLAYER1 )
+	PORT_BIT( 0x0004, IP_ACTIVE_LOW, IPT_JOYSTICK_LEFT | IPF_PLAYER1 )
+	PORT_BIT( 0x0008, IP_ACTIVE_LOW, IPT_JOYSTICK_RIGHT | IPF_PLAYER1 )
+	PORT_BIT( 0x0010, IP_ACTIVE_LOW, IPT_BUTTON1 | IPF_PLAYER1 )
+	PORT_BIT( 0xffe0, IP_ACTIVE_LOW, IPT_UNUSED )
+INPUT_PORTS_END
+
+static DRIVER_INIT( klondkp )
+{
+	cpu_setbank(1, memory_region(REGION_USER1));
+	cpu_setbank(2, memory_region(REGION_USER2));
+	eolith_init_speedup();
+	eolith_stealsee = 0;
+}
+
+ROM_START( klondkp )
+	ROM_REGION16_BE( 0x200000, REGION_CPU1, ROMREGION_ERASE00 ) /* work RAM */
+	ROM_REGION16_BE( 0x80000, REGION_USER1, 0 ) /* E1-16T program code */
+	ROM_LOAD( "kd.u5",  0x000000, 0x080000, CRC(591f0c73) SHA1(a9f338204c77a724fa6a6e08d78ca89bd5191aba) )
+
+	ROM_REGION16_BE( 0x200000, REGION_USER2, 0 ) /* gfx data */
+	ROM_LOAD16_WORD_SWAP( "kd.u31", 0x000000, 0x200000, CRC(e5dd12b5) SHA1(0a0cd75cbcdccce3575e5a58ba09c88452e1a5ee) )
+
+	ROM_REGION( 0x80000, REGION_SOUND1, 0 ) /* oki samples */
+	ROM_LOAD( "kd.u28", 0x000000, 0x080000, CRC(c12112a1) SHA1(729bbaca6db933a730099a4a560a10ed99cae1c3) )
+ROM_END
+
+/***************************************************************************
+    Crazy War (Eolith Vega: GMS30C2132, AT28C16, QS1000)
+    MAME: vegaeo.cpp
+***************************************************************************/
+
+static UINT8 *vega_vram;		/* 2 x 0x14000 bytes */
+static int vega_vbuffer;
+static UINT8 vega_at28c16[0x800];
+static int vega_qs_latch, vega_qs_latch_pending;
+
+static READ32_HANDLER( vega_vram_r )
+{
+	const UINT8 *v = &vega_vram[0x14000 * vega_vbuffer + offset * 4];
+	return (v[0] << 24) | (v[1] << 16) | (v[2] << 8) | v[3];
+}
+
+static WRITE32_HANDLER( vega_vram_w )
+{
+	UINT8 *v = &vega_vram[0x14000 * vega_vbuffer + offset * 4];
+	int i;
+	/* don't write the transparent pen */
+	for (i = 0; i < 4; i++)
+	{
+		int shift = 24 - 8 * i;
+		UINT8 b = (data >> shift) & 0xff;
+		if (!(mem_mask & (0xff << shift)) && b != 0xff)
+			v[i] = b;
+	}
+}
+
+static READ32_HANDLER( vega_at28c16_r )
+{
+	return vega_at28c16[offset & 0x7ff];
+}
+
+static WRITE32_HANDLER( vega_at28c16_w )
+{
+	if (!(mem_mask & 0x000000ff))
+		vega_at28c16[offset & 0x7ff] = data & 0xff;
+}
+
+static READ32_HANDLER( vega_palette_r )
+{
+	return paletteram16[offset];
+}
+
+static WRITE32_HANDLER( vega_palette_w )
+{
+	int c;
+	if (mem_mask & 0x0000ffff)
+		return;
+	paletteram16[offset] = data & 0xffff;
+	c = paletteram16[offset];
+	palette_set_color(offset, pal5bit(c >> 10), pal5bit(c >> 5), pal5bit(c));
+}
+
+static void vega_qs_latch_cb(int data)
+{
+	vega_qs_latch = data;
+	vega_qs_latch_pending = 1;
+	qs1000_set_irq(1);
+}
+
+static WRITE32_HANDLER( vega_soundlatch_w )
+{
+	if (!(mem_mask & 0x000000ff))
+		timer_set(TIME_NOW, data & 0xff, vega_qs_latch_cb);
+}
+
+static WRITE32_HANDLER( vega_misc_w )
+{
+	/* other bits ??? */
+	vega_vbuffer = data & 1;
+}
+
+static READ32_HANDLER( vega_custom_r )
+{
+	UINT32 res;
+	eolith_speedup_read();
+	res = (readinputport(0) | 0xffff0000) & ~0x40;
+	if (!eolith_vblank())
+		res |= 0x40;	/* vblank, active low */
+	return res;
+}
+
+static READ32_HANDLER( vega_p1_p2_r ) { return readinputport(1) | 0xffff0000; }	/* bits 16-31 unused, active low */
+
+static MEMORY_READ32_START( vega_readmem )
+	{ 0x00000000, 0x001fffff, MRA32_RAM },
+	{ 0x80000000, 0x80013fff, vega_vram_r },
+	{ 0xfc000000, 0xfc0000ff, vega_at28c16_r },
+	{ 0xfc200000, 0xfc2003ff, vega_palette_r },
+	{ 0xfcc00000, 0xfcc00003, vega_custom_r },
+	{ 0xfce00000, 0xfce00003, vega_p1_p2_r },
+	{ 0xfd000000, 0xfeffffff, MRA32_BANK2 },
+	{ 0xfff80000, 0xffffffff, MRA32_BANK1 },
+MEMORY_END
+
+static MEMORY_WRITE32_START( vega_writemem )
+	{ 0x00000000, 0x001fffff, MWA32_RAM },
+	{ 0x7fff0000, 0x7fffffff, MWA32_NOP },	/* drawing past the VRAM edges: unmapped in MAME too */
+	{ 0x80000000, 0x80013fff, vega_vram_w },
+	{ 0x80014000, 0x8001ffff, MWA32_NOP },
+	{ 0xfc000000, 0xfc0000ff, vega_at28c16_w },
+	{ 0xfc200000, 0xfc2003ff, vega_palette_w },
+	{ 0xfc400000, 0xfc40005b, MWA32_NOP },	/* crt registers ? */
+	{ 0xfc600000, 0xfc600003, vega_soundlatch_w },
+	{ 0xfc800000, 0xfc800003, MWA32_NOP },	/* written every frame, unmapped in MAME too */
+	{ 0xfca00000, 0xfca00003, vega_misc_w },
+	{ 0xfd000000, 0xfeffffff, MWA32_ROM },
+	{ 0xfff80000, 0xffffffff, MWA32_ROM },
+MEMORY_END
+
+/* QS1000: P1 = sound latch, P3 = program ROM bank and /IRQ clear */
+static READ_HANDLER( vega_qs_p1_r )
+{
+	return vega_qs_latch;
+}
+
+static READ_HANDLER( vega_qs_p0_r )
+{
+	return 0;
+}
+
+static WRITE_HANDLER( vega_qs_p3_w )
+{
+	/* .... .xxx - Data ROM bank (64kB), ..x. .... - /IRQ clear */
+	qs1000_set_bank(data & 7);
+	if (!(data & 0x20))
+	{
+		vega_qs_latch_pending = 0;
+		qs1000_set_irq(0);
+	}
+}
+
+static PORT_READ_START( vega_qs1000_readport )
+	{ I8051_P0, I8051_P0, vega_qs_p0_r },
+	{ I8051_P1, I8051_P1, vega_qs_p1_r },
+	{ I8051_P2, I8051_P3, vega_qs_p0_r },
+PORT_END
+
+static PORT_WRITE_START( vega_qs1000_writeport )
+	{ I8051_P0, I8051_P2, MWA_NOP },
+	{ I8051_P3, I8051_P3, vega_qs_p3_w },
+PORT_END
+
+static NVRAM_HANDLER( vega )
+{
+	if (read_or_write)
+		mame_fwrite(file, vega_at28c16, sizeof(vega_at28c16));
+	else
+	{
+		memset(vega_at28c16, 0xff, sizeof(vega_at28c16));
+		if (file)
+			mame_fread(file, vega_at28c16, sizeof(vega_at28c16));
+	}
+}
+
+static VIDEO_START( vega )
+{
+	vega_vram = auto_malloc(0x14000 * 2);
+	memset(vega_vram, 0, 0x14000 * 2);
+	vega_vbuffer = 0;
+	paletteram16 = auto_malloc(0x100 * sizeof(data16_t));
+	memset(paletteram16, 0, 0x100 * sizeof(data16_t));
+	state_save_register_UINT8 ("vega", 0, "vram", vega_vram, 0x14000 * 2);
+	state_save_register_int   ("vega", 0, "vbuffer", &vega_vbuffer);
+	state_save_register_UINT16("vega", 0, "palette", paletteram16, 0x100);
+	return 0;
+}
+
+static void vega_postload(void)
+{
+	int i;
+	for (i = 0; i < 0x100; i++)
+	{
+		int c = paletteram16[i];
+		palette_set_color(i, pal5bit(c >> 10), pal5bit(c >> 5), pal5bit(c));
+	}
+}
+
+static VIDEO_UPDATE( vega )
+{
+	int x, y;
+	int maxy = cliprect->max_y < 239 ? cliprect->max_y : 239;
+
+	for (y = cliprect->min_y; y <= maxy; y++)
+	{
+		const UINT8 *src = &vega_vram[0x14000 * (vega_vbuffer ^ 1) + y * 320];
+		UINT16 *dest = (UINT16 *)bitmap->line[y];
+		for (x = 0; x < 320; x++)
+			dest[x] = Machine->pens[src[x]];
+	}
+}
+
+static MACHINE_DRIVER_START( crazywar )
+	MDRV_CPU_ADD_TAG("main", GMS30C2132, 55000000)	/* 55 MHz */
+	MDRV_CPU_MEMORY(vega_readmem,vega_writemem)
+	MDRV_CPU_VBLANK_INT(eolith_vblank_start,1)
+
+	MDRV_CPU_ADD_TAG("qs1000", I8052, 24000000 / I8051_CLOCK_DIVIDER)
+	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
+	MDRV_CPU_MEMORY(qs1000_readmem,qs1000_writemem)
+	MDRV_CPU_PORTS(vega_qs1000_readport,vega_qs1000_writeport)
+
+	MDRV_FRAMES_PER_SECOND(60)
+	MDRV_VBLANK_DURATION(1400)	/* 22 of 262 lines */
+	MDRV_INTERLEAVE(20)
+
+	MDRV_NVRAM_HANDLER(vega)
+
+	/* video hardware */
+	MDRV_VIDEO_ATTRIBUTES(VIDEO_TYPE_RASTER)
+	MDRV_SCREEN_SIZE(512, 262)
+	MDRV_VISIBLE_AREA(0, 319, 0, 239)
+	MDRV_PALETTE_LENGTH(256)
+
+	MDRV_VIDEO_START(vega)
+	MDRV_VIDEO_UPDATE(vega)
+
+	/* sound hardware */
+	MDRV_SOUND_ATTRIBUTES(SOUND_SUPPORTS_STEREO)
+	MDRV_SOUND_ADD(CUSTOM, qs1000_custom_interface)
+MACHINE_DRIVER_END
+
+INPUT_PORTS_START( crazywar )
+	PORT_START	/* SYSTEM */
+	PORT_BIT( 0x00000001, IP_ACTIVE_LOW, IPT_COIN1 )
+	PORT_BIT( 0x00000002, IP_ACTIVE_LOW, IPT_UNUSED )
+	PORT_BIT( 0x00000004, IP_ACTIVE_LOW, IPT_START1 )
+	PORT_BIT( 0x00000008, IP_ACTIVE_LOW, IPT_START2 )
+	PORT_BIT( 0x00000010, IP_ACTIVE_LOW, IPT_SERVICE1 )
+	PORT_SERVICE_NO_TOGGLE( 0x00000020, IP_ACTIVE_LOW )
+	PORT_BIT( 0x00000040, IP_ACTIVE_LOW, IPT_SPECIAL )	/* vblank */
+	PORT_BIT( 0xff80, IP_ACTIVE_LOW, IPT_UNUSED )
+
+	PORT_START	/* P1_P2 */
+	PORT_BIT( 0x00000001, IP_ACTIVE_LOW, IPT_JOYSTICK_UP    | IPF_8WAY | IPF_PLAYER1 )
+	PORT_BIT( 0x00000002, IP_ACTIVE_LOW, IPT_JOYSTICK_DOWN  | IPF_8WAY | IPF_PLAYER1 )
+	PORT_BIT( 0x00000004, IP_ACTIVE_LOW, IPT_JOYSTICK_LEFT  | IPF_8WAY | IPF_PLAYER1 )
+	PORT_BIT( 0x00000008, IP_ACTIVE_LOW, IPT_JOYSTICK_RIGHT | IPF_8WAY | IPF_PLAYER1 )
+	PORT_BIT( 0x00000010, IP_ACTIVE_LOW, IPT_BUTTON1 | IPF_PLAYER1 )
+	PORT_BIT( 0x00000020, IP_ACTIVE_LOW, IPT_BUTTON2 | IPF_PLAYER1 )
+	PORT_BIT( 0x000000c0, IP_ACTIVE_LOW, IPT_UNUSED )
+	PORT_BIT( 0x00000100, IP_ACTIVE_LOW, IPT_JOYSTICK_UP    | IPF_8WAY | IPF_PLAYER2 )
+	PORT_BIT( 0x00000200, IP_ACTIVE_LOW, IPT_JOYSTICK_DOWN  | IPF_8WAY | IPF_PLAYER2 )
+	PORT_BIT( 0x00000400, IP_ACTIVE_LOW, IPT_JOYSTICK_LEFT  | IPF_8WAY | IPF_PLAYER2 )
+	PORT_BIT( 0x00000800, IP_ACTIVE_LOW, IPT_JOYSTICK_RIGHT | IPF_8WAY | IPF_PLAYER2 )
+	PORT_BIT( 0x00001000, IP_ACTIVE_LOW, IPT_BUTTON1 | IPF_PLAYER2 )
+	PORT_BIT( 0x00002000, IP_ACTIVE_LOW, IPT_BUTTON2 | IPF_PLAYER2 )
+	PORT_BIT( 0xc000, IP_ACTIVE_LOW, IPT_UNUSED )
+INPUT_PORTS_END
+
+static DRIVER_INIT( crazywar )
+{
+	cpu_setbank(1, memory_region(REGION_USER1));
+	cpu_setbank(2, memory_region(REGION_USER2));
+	eolith_init_speedup();
+	eolith_stealsee = 0;
+
+	vega_qs_latch = 0;
+	vega_qs_latch_pending = 0;
+	qs1000_init(1, REGION_CPU2, REGION_SOUND1, 0x10000);
+	state_save_register_UINT8("vega", 0, "at28c16", vega_at28c16, sizeof(vega_at28c16));
+	state_save_register_int  ("vega", 0, "qs_latch", &vega_qs_latch);
+	state_save_register_int  ("vega", 0, "qs_latch_pending", &vega_qs_latch_pending);
+	state_save_register_func_postload(vega_postload);
+}
+
+ROM_START( crazywar )
+	ROM_REGION32_BE( 0x200000, REGION_CPU1, ROMREGION_ERASE00 ) /* work RAM */
+	ROM_REGION32_BE( 0x80000, REGION_USER1, 0 ) /* Hyperstone CPU Code */
+	ROM_LOAD( "u7",         0x00000, 0x80000, CRC(697c2505) SHA1(c787007f05d2ddf1706e15e9d9ef9b2479708f12) )
+
+	ROM_REGION32_BE( 0x2000000, REGION_USER2, ROMREGION_ERASE00 ) /* Game Data - banked ROM, swapping necessary */
+	ROM_LOAD32_WORD_SWAP( "00", 0x0000000, 0x200000, CRC(fbb917ae) SHA1(1fd975cda06b3cb748503b7c8009e6184b46af3f) )
+	ROM_LOAD32_WORD_SWAP( "01", 0x0000002, 0x200000, CRC(59308556) SHA1(bc8c28531fca009be5b7b3b1a4a9b3ebcc9d3c3a) )
+	ROM_LOAD32_WORD_SWAP( "02", 0x0400000, 0x200000, CRC(34813167) SHA1(d04c71164b36af78425dcd637e60aee45c39a1ba) )
+	ROM_LOAD32_WORD_SWAP( "03", 0x0400002, 0x200000, CRC(7fcb0a53) SHA1(f74e0512b5d4854d0c4b04bf8c917f8dccb4dc0f) )
+	ROM_LOAD32_WORD_SWAP( "04", 0x0800000, 0x200000, CRC(f8eb8ce5) SHA1(a631f6979a9df2fda622483256ea569c6b4d1586) )
+	ROM_LOAD32_WORD_SWAP( "05", 0x0800002, 0x200000, CRC(14d854df) SHA1(5527fb1a12193e27a3fad5ca7f4e3027f462ee50) )
+	ROM_LOAD32_WORD_SWAP( "06", 0x0c00000, 0x200000, CRC(31c67f0a) SHA1(7a587bb86bc6450c66016c82efe047f2d350d586) )
+	ROM_LOAD32_WORD_SWAP( "07", 0x0c00002, 0x200000, CRC(dddf93d2) SHA1(c982f18c4bd242885a6150252c9c2fa4a07ebf4b) )
+	ROM_LOAD32_WORD_SWAP( "08", 0x1000000, 0x200000, CRC(dc37bcb9) SHA1(144050056905e3dce08795d1a4ac17a45f2a1fec) )
+	ROM_LOAD32_WORD_SWAP( "09", 0x1000002, 0x200000, CRC(86ba59cc) SHA1(566cc6527188e24a6eae4a64131deca7e2140ada) )
+	ROM_LOAD32_WORD_SWAP( "10", 0x1400000, 0x200000, CRC(524bf126) SHA1(85a27a74ba4caaf3ab1e1f0e8e8b516bb0182ae7) )
+	ROM_LOAD32_WORD_SWAP( "11", 0x1400002, 0x200000, CRC(613b2764) SHA1(7a7c85c8cf1cba74e2e98a3b77d5ea44bb76a563) )
+	ROM_LOAD32_WORD_SWAP( "12", 0x1800000, 0x200000, CRC(3c81d117) SHA1(76d6728f8c55e68c84d68ff2f242684bde30f4dd) )
+	ROM_LOAD32_WORD_SWAP( "13", 0x1800002, 0x200000, CRC(b86545a0) SHA1(4aaa23c37d776647f3288ba541cefa79ddbd962d) )
+	ROM_LOAD32_WORD_SWAP( "14", 0x1c00000, 0x200000, CRC(38ede322) SHA1(9496685a1280885a61a568047c4a8c2cd70d1b83) )
+	ROM_LOAD32_WORD_SWAP( "15", 0x1c00002, 0x200000, CRC(d35e630a) SHA1(8c220f1baddd39cc978e3e5a874cc58e78b74c62) )
+
+	ROM_REGION( 0x080000, REGION_CPU2, 0 ) /* QDSP (8052) Code */
+	ROM_LOAD( "bgm.u84",      0x000000, 0x080000, CRC(13aa7778) SHA1(131f74e1b73dd7a7038864593dc7ca24af0ffc30) )
+
+	ROM_REGION( 0x1000000, REGION_SOUND1, 0 ) /* QDSP samples */
+	ROM_LOAD( "effect.u85",   0x000000, 0x100000, CRC(9159fcc6) SHA1(2be9a197a51303a0da9484dced12a3f6d3b0d867) )
+	ROM_LOAD( "qs1001a.u86",  0x200000, 0x080000, CRC(d13c6407) SHA1(57b14f97c7d4f9b5d9745d3571a0b7115fbe3176) )
+ROM_END
+
+/***************************************************************************
     Game drivers
 ***************************************************************************/
 
@@ -1542,3 +2048,9 @@ GAME( 2000, stealsee,  0,        eolith45, eolith,    eolith,   ROT0, "Moov Gene
 GAME( 2000, hidctch3,  0,        eolith50, hidctch3,  hidctch3, ROT0, "Eolith", "Hidden Catch 3 (ver 1.00 / pcb ver 3.05)" )
 GAME( 2001, fort2b,    0,        eolith50, eolith,    eolith,   ROT0, "Eolith", "Fortress 2 Blue Arcade (World) (ver 1.01 / pcb ver 3.05)" )
 GAME( 2001, fort2ba,   fort2b,   eolith50, eolith,    eolith,   ROT0, "Eolith", "Fortress 2 Blue Arcade (Korea) (ver 1.00 / pcb ver 3.05)" )
+
+/* Eolith 16-bit board (MAME: eolith16.cpp) */
+GAME( 1999, klondkp,   0,        klondkp,  klondkp,   klondkp,  ROT0, "Eolith", "KlonDike+" )
+
+/* Eolith Vega (MAME: vegaeo.cpp) */
+GAME( 2002, crazywar,  0,        crazywar, crazywar,  crazywar, ROT0, "Eolith", "Crazy War" )

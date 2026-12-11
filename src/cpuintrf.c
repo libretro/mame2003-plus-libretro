@@ -205,7 +205,7 @@
 #if (HAS_SPC700)
 #include "cpu/spc700/spc700.h"
 #endif
-#if (HAS_E132XS || HAS_E116T || HAS_GMS30C2116 || HAS_E132T || HAS_E132XN || HAS_E132N || HAS_E132XT)
+#if (HAS_E132XS || HAS_E116T || HAS_GMS30C2116 || HAS_E132T || HAS_E132XN || HAS_E132N || HAS_E132XT || HAS_E116XT || HAS_GMS30C2132 || HAS_GMS30C2232)
 #include "cpu/e132xs/e132xs.h"
 #endif
 
@@ -721,6 +721,15 @@ const struct cpu_interface cpuintrf[] =
 #endif
 #if (HAS_E132XT)
 	CPU0(E132XT,   e132xt,	 7,0,1.00, 32, 32bedw,	  0,32,BE,2, 6	),
+#endif
+#if (HAS_E116XT)
+	CPU0(E116XT,   e116xt,	 7,0,1.00, 16, 32bew,	  0,32,BE,2, 6	),
+#endif
+#if (HAS_GMS30C2132)
+	CPU0(GMS30C2132, gms30c2132, 7,0,1.00, 32, 32bedw, 0,32,BE,2, 6	),
+#endif
+#if (HAS_GMS30C2232)
+	CPU0(GMS30C2232, gms30c2232, 7,0,1.00, 32, 32bedw, 0,32,BE,2, 6	),
 #endif
 #if (HAS_KS0164)
 	CPU0(KS0164,   ks0164,	16,0,1.00, 16, 16bew,	  0,16,BE,2, 4	),
