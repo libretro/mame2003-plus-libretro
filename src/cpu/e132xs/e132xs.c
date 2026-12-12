@@ -1,91 +1,177 @@
 /********************************************************************
-
- Hyperstone E1-32XS cpu emulator
+ Hyperstone cpu emulator
  written by Pierpaolo Prazzoli
 
- All the types are compatible:
- - Hyperstone E1-32
- - Hyperstone E1-16
- - Hyperstone E1-32X
- - Hyperstone E1-16X
- - Hyperstone E1-32XN
- - Hyperstone E1-32XT
- - Hyperstone E1-16XT
- - Hyperstone E1-32XS
- - Hyperstone E1-16XS
- - Hyperstone E1-32XP (ever released?)
- - Hyperstone E1-32XSB (compatible?)
- - Hyperstone E1-16XSB (compatible?)
+ All the types are compatible, but they have different IRAM size and cycles
+
+ Hyperstone models:
+
+ 16 bits
+ - E1-16T
+ - E1-16XT
+ - E1-16XS
+ - E1-16XSR
+
+ 32bits
+ - E1-32N   or  E1-32T
+ - E1-32XN  or  E1-32XT
+ - E1-32XS
+ - E1-32XSR
+
+ Hynix models:
+
+ 16 bits
+ - GMS30C2116
+ - GMS30C2216
+
+ 32bits
+ - GMS30C2132
+ - GMS30C2232
 
  TODO:
- - Fix the debug interface
- - Check if the inverted values are correct and also the sign is correct
- - Check the signs where it's not specified in the docs and if the range is good
- - Check register bounds when Lsf, Ldf, Rsf and Rdf are used
- - Check the delay
- - Check operation with 7 bits variables
- - Check if	L0 is always interpreted as L16
- - Load / Store instruction should use the pipeline
- - Add the latency
- - Add Interrupts
- - Add floating point opcodes
- - Add cast when 8/16 bits are read used?
- - All the TODO in the source
- - Are the read/write functions used correct?
+ - some wrong cycle counts
 
  CHANGELOG:
 
+ Pierpaolo Prazzoli
+ - Fixed LDxx.N/P/S opcodes not to increment the destination register when
+   it's the same as the source or "next source" one.
+
+ Pierpaolo Prazzoli
+ - Removed nested delays
+ - Added better delay branch support
+ - Fixed PC seen by a delay instruction, because a delay instruction
+   should use the delayed PC (thus allowing the execution of software
+   opcodes too)
+
+ Tomasz Slanina
+ - Fixed delayed branching for delay instructions longer than 2 bytes
+
+ Pierpaolo Prazzoli
+ - Added and fixed Timer without hack
+
+ Tomasz Slanina
+ - Fixed MULU/MULS
+ - Fixed Carry in ADDC/SUBC
+
+ Pierpaolo Prazzoli
+ - Fixed software opcodes used as delay instructions
+ - Added nested delays
+
+ Tomasz Slanina
+ - Added "undefined" C flag to shift left instructions
+
+ Pierpaolo Prazzoli
+ - Added interrupts-block for delay instructions
+ - Fixed get_emu_code_addr
+ - Added LDW.S and STW.S instructions
+ - Fixed floating point opcodes
+
+ Tomasz Slanina
+ - interrputs after call and before frame are prohibited now
+ - emulation of FCR register
+ - Floating point opcodes (preliminary)
+ - Fixed stack addressing in RET/FRAME opcodes
+ - Fixed bug in SET_RS macro
+ - Fixed bug in return opcode (S flag)
+ - Added C/N flags calculation in add/adc/addi/adds/addsi and some shift opcodes
+ - Added writeback to ROL
+ - Fixed ROL/SAR/SARD/SHR/SHRD/SHL/SHLD opcode decoding (Local/Global regs)
+ - Fixed I and T flag in RET opcode
+ - Fixed XX/XM opcodes
+ - Fixed MOV opcode, when RD = PC
+ - Fixed execute_trap()
+ - Fixed ST opcodes, when when RS = SR
+ - Added interrupts
+ - Fixed I/O addressing
+
+ Pierpaolo Prazzoli
+ - Fixed fetch
+ - Fixed decode of hyperstone_xm opcode
+ - Fixed 7 bits difference number in FRAME / RET instructions
+ - Some debbugger fixes
+ - Added generic registers decode function
+ - Some other little fixes.
+
+ MooglyGuy 29/03/2004
+    - Changed MOVI to use unsigned values instead of signed, correcting
+      an ugly glitch when loading 32-bit immediates.
+ Pierpaolo Prazzoli
+    - Same fix in get_const
+
+ MooglyGuy - 02/27/04
+    - Fixed delayed branching
+    - const_val for CALL should always have bit 0 clear
+
+ Pierpaolo Prazzoli - 02/25/04
+    - Fixed some wrong addresses to address local registers instead of memory
+    - Fixed FRAME and RET instruction
+    - Added preliminary I/O space
+    - Fixed some load / store instructions
+
+ Pierpaolo Prazzoli - 02/20/04
+    - Added execute_exception function
+    - Added FL == 0 always interpreted as 16
+
+ Pierpaolo Prazzoli - 02/19/04
+    - Changed the reset to use the execute_trap(reset) which should be right to set
+      the initiale state of the cpu
+    - Added Trace exception
+    - Set of T flag in RET instruction
+    - Set I flag in interrupts entries and resetted by a RET instruction
+    - Added correct set instruction for SR
+
  Pierpaolo Prazzoli - 10/26/03
-	- Changed get_lrconst to get_const and changed it to use the removed GET_CONST_RR
-	  macro.
-	- Removed the High flag used in some opcodes, it should be used only in
-	  MOV and MOVI instruction.
-	- Fixed MOV and MOVI instruction.
-	- Set to 1 FP is SR register at reset.
-	  (From the doc: A Call, Trap or Software instruction increments the FP and sets FL
-	  to 6, thus creating a new stack frame with the length of 6 registers).
+    - Changed get_lrconst to get_const and changed it to use the removed GET_CONST_RR
+      macro.
+    - Removed the High flag used in some opcodes, it should be used only in
+      MOV and MOVI instruction.
+    - Fixed MOV and MOVI instruction.
+    - Set to 1 FP is SR register at reset.
+      (From the doc: A Call, Trap or Software instruction increments the FP and sets FL
+      to 6, thus creating a new stack frame with the length of 6 registers).
 
  MooglyGuy - 10/25/03
- 	- Fixed CALL enough that it at least jumps to the right address, no word
- 	  yet as to whether or not it's working enough to return.
- 	- Added get_lrconst() to get the const value for the CALL operand, since
- 	  apparently using immediate_value() was wrong. The code is ugly, but it
- 	  works properly. Vampire 1/2 now gets far enough to try to test its RAM.
- 	- Just from looking at it, CALL apparently doesn't frame properly. I'm not
- 	  sure about FRAME, but perhaps it doesn't work properly - I'm not entirely
- 	  positive. The return address when vamphalf's memory check routine is
- 	  called at FFFFFD7E is stored in register L8, and then the RET instruction
- 	  at the end of the routine uses L1 as the return address, so that might
- 	  provide some clues as to how it works.
- 	- I'd almost be willing to bet money that there's no framing at all since
- 	  the values in L0 - L15 as displayed by the debugger would change during a
- 	  CALL or FRAME operation. I'll look when I'm in the mood.
- 	- The mood struck me, and I took a look at SET_L_REG and GET_L_REG.
- 	  Apparently no matter what the current frame pointer is they'll always use
- 	  local_regs[0] through local_regs[15].
+    - Fixed CALL enough that it at least jumps to the right address, no word
+      yet as to whether or not it's working enough to return.
+    - Added get_lrconst() to get the const value for the CALL operand, since
+      apparently using immediate_value() was wrong. The code is ugly, but it
+      works properly. Vampire 1/2 now gets far enough to try to test its RAM.
+    - Just from looking at it, CALL apparently doesn't frame properly. I'm not
+      sure about FRAME, but perhaps it doesn't work properly - I'm not entirely
+      positive. The return address when vamphalf's memory check routine is
+      called at FFFFFD7E is stored in register L8, and then the RET instruction
+      at the end of the routine uses L1 as the return address, so that might
+      provide some clues as to how it works.
+    - I'd almost be willing to bet money that there's no framing at all since
+      the values in L0 - L15 as displayed by the debugger would change during a
+      CALL or FRAME operation. I'll look when I'm in the mood.
+    - The mood struck me, and I took a look at SET_L_REG and GET_L_REG.
+      Apparently no matter what the current frame pointer is they'll always use
+      local_regs[0] through local_regs[15].
 
  MooglyGuy - 08/20/03
- 	- Added H flag support for MOV and MOVI
- 	- Changed init routine to set S flag on boot. Apparently the CPU defaults to
- 	  supervisor mode as opposed to user mode when it powers on, as shown by the
- 	  vamphalf power-on routines. Makes sense, too, since if the machine booted
- 	  in user mode, it would be impossible to get into supervisor mode.
+    - Added H flag support for MOV and MOVI
+    - Changed init routine to set S flag on boot. Apparently the CPU defaults to
+      supervisor mode as opposed to user mode when it powers on, as shown by the
+      vamphalf power-on routines. Makes sense, too, since if the machine booted
+      in user mode, it would be impossible to get into supervisor mode.
 
- Pierpaolo Prazzoli	- 08/19/03
-	- Added check for D_BIT and S_BIT where PC or SR must or must not be denoted.
-	  (movd, divu, divs, ldxx1, ldxx2, stxx1, stxx2, mulu, muls, set, mul
-	  call, chk)
+ Pierpaolo Prazzoli - 08/19/03
+    - Added check for D_BIT and S_BIT where PC or SR must or must not be denoted.
+      (movd, divu, divs, ldxx1, ldxx2, stxx1, stxx2, mulu, muls, set, mul
+      call, chk)
 
  MooglyGuy - 08/17/03
-	- Working on support for H flag, nothing quite done yet
-	- Added trap Range Error for CHK PC, PC
-	- Fixed relative jumps, they have to be taken from the opcode following the
-	  jump minstead of the jump opcode itself.
+    - Working on support for H flag, nothing quite done yet
+    - Added trap Range Error for CHK PC, PC
+    - Fixed relative jumps, they have to be taken from the opcode following the
+      jump minstead of the jump opcode itself.
 
- Pierpaolo Prazzoli	- 08/17/03
-	- Fixed get_pcrel() when OP & 0x80 is set.
-	- Decremented PC by 2 also in MOV, ADD, ADDI, SUM, SUB and added the check if
-	  D_BIT is not set. (when pc is changed they are implicit branch)
+ Pierpaolo Prazzoli - 08/17/03
+    - Fixed get_pcrel() when OP & 0x80 is set.
+    - Decremented PC by 2 also in MOV, ADD, ADDI, SUM, SUB and added the check if
+      D_BIT is not set. (when pc is changed they are implicit branch)
 
  MooglyGuy - 08/17/03
     - Implemented a crude hack to set FL in the SR to 6, since according to the docs
@@ -104,1051 +190,1300 @@
       this is the desired effect. Check for signed/unsigned relative branch, maybe?
 
  MooglyGuy - 08/16/03
- 	- Fixed the debugger at least somewhat so that it displays hex instead of decimal,
- 	  and so that it disassembles opcodes properly.
- 	- Fixed e132xs_execute() to increment PC *after* executing the opcode instead of
- 	  before. This is probably why vamphalf was booting to fffffff8, but executing at
- 	  fffffffa instead.
- 	- Changed execute_trap to decrement PC by 2 so that the next opcode isn't skipped
- 	  after a trap
- 	- Changed execute_br to decrement PC by 2 so that the next opcode isn't skipped
- 	  after a branch
- 	- Changed e132xs_movi to decrement PC by 2 when G0 (PC) is modified so that the
- 	  next opcode isn't skipped after a branch
- 	- Changed e132xs_movi to default to a UINT32 being moved into the register
- 	  as opposed to a UINT8. This is wrong, the bit width is quite likely to be
- 	  dependent on the n field in the Rimm instruction type. However, vamphalf uses
- 	  MOVI G0,[FFFF]FBAC (n=$13) since there's apparently no absolute branch opcode.
- 	  What kind of CPU is this that it doesn't have an absolute jump in its branch
- 	  instructions and you have to use an immediate MOV to do an abs. jump!?
+    - Fixed the debugger at least somewhat so that it displays hex instead of decimal,
+      and so that it disassembles opcodes properly.
+    - Fixed hyperstone_execute() to increment PC *after* executing the opcode instead of
+      before. This is probably why vamphalf was booting to fffffff8, but executing at
+      fffffffa instead.
+    - Changed execute_trap to decrement PC by 2 so that the next opcode isn't skipped
+      after a trap
+    - Changed execute_br to decrement PC by 2 so that the next opcode isn't skipped
+      after a branch
+    - Changed hyperstone_movi to decrement PC by 2 when G0 (PC) is modified so that the
+      next opcode isn't skipped after a branch
+    - Changed hyperstone_movi to default to a UINT32 being moved into the register
+      as opposed to a UINT8. This is wrong, the bit width is quite likely to be
+      dependent on the n field in the Rimm instruction type. However, vamphalf uses
+      MOVI G0,[FFFF]FBAC (n=$13) since there's apparently no absolute branch opcode.
+      What kind of CPU is this that it doesn't have an absolute jump in its branch
+      instructions and you have to use an immediate MOV to do an abs. jump!?
+    - Replaced usage of logerror() with smf's verboselog()
 
 *********************************************************************/
 
-/*
-
-Add in cpuintrf.c
-
-#if (HAS_E132XS)
-#include "cpu/e132xs/e132xs.h"
-#endif
-
-//TODO: check -> nirq,dirq,mem,shift,bits,align
-#if (HAS_E132XS)
-	CPU0(E132XS,   e132xs, 	 1,0,1.00, 32, 32bedw,	  0,32,BE,4, 6	),
-#endif
-
-Add in cpuintrf.h
-
-#if (HAS_E132XS)
-	CPU_E132XS,
-#endif
-
-Add in rules.mak
-
-CPU=$(strip $(findstring E132XS@,$(CPUS)))
-ifneq ($(CPU),)
-OBJDIRS += $(OBJ)/cpu/e132xs
-CPUDEFS += -DHAS_E132XS=1
-CPUOBJS += $(OBJ)/cpu/e132xs/e132xs.o
-DBGOBJS += $(OBJ)/cpu/e132xs/32xsdasm.o
-$(OBJ)/cpu/e132xs/e132xs.o: e132xs.c e132xs.h
-else
-CPUDEFS += -DHAS_E132XS=0
-endif
-
-Add in mame.mak
-
-CPUS+=E132XS@
-
-*/
-
+#include <stdio.h>
+#include <string.h>
+#include <math.h>
 #include "driver.h"
 #include "cpuintrf.h"
 #include "state.h"
 #include "mamedbg.h"
 #include "e132xs.h"
 
-int e132xs_ICount;
-int h_clear;
 
-void e132xs_chk(void);
-void e132xs_movd(void);
-void e132xs_divu(void);
-void e132xs_divs(void);
-void e132xs_xm(void);
-void e132xs_mask(void);
-void e132xs_sum(void);
-void e132xs_sums(void);
-void e132xs_cmp(void);
-void e132xs_mov(void);
-void e132xs_add(void);
-void e132xs_adds(void);
-void e132xs_cmpb(void);
-void e132xs_andn(void);
-void e132xs_or(void);
-void e132xs_xor(void);
-void e132xs_subc(void);
-void e132xs_not(void);
-void e132xs_sub(void);
-void e132xs_subs(void);
-void e132xs_addc(void);
-void e132xs_and(void);
-void e132xs_neg(void);
-void e132xs_negs(void);
-void e132xs_cmpi(void);
-void e132xs_movi(void);
-void e132xs_addi(void);
-void e132xs_addsi(void);
-void e132xs_cmpbi(void);
-void e132xs_andni(void);
-void e132xs_ori(void);
-void e132xs_xori(void);
-void e132xs_shrdi(void);
-void e132xs_shrd(void);
-void e132xs_shr(void);
-void e132xs_sardi(void);
-void e132xs_sard(void);
-void e132xs_sar(void);
-void e132xs_shldi(void);
-void e132xs_shld(void);
-void e132xs_shl(void);
-void reserved(void);
-void e132xs_testlz(void);
-void e132xs_rol(void);
-void e132xs_ldxx1(void);
-void e132xs_ldxx2(void);
-void e132xs_stxx1(void);
-void e132xs_stxx2(void);
-void e132xs_shri(void);
-void e132xs_sari(void);
-void e132xs_shli(void);
-void e132xs_mulu(void);
-void e132xs_muls(void);
-void e132xs_set(void);
-void e132xs_mul(void);
-void e132xs_fadd(void);
-void e132xs_faddd(void);
-void e132xs_fsub(void);
-void e132xs_fsubd(void);
-void e132xs_fmul(void);
-void e132xs_fmuld(void);
-void e132xs_fdiv(void);
-void e132xs_fdivd(void);
-void e132xs_fcmp(void);
-void e132xs_fcmpd(void);
-void e132xs_fcmpu(void);
-void e132xs_fcmpud(void);
-void e132xs_fcvt(void);
-void e132xs_fcvtd(void);
-void e132xs_extend(void);
-void e132xs_do(void);
-void e132xs_ldwr(void);
-void e132xs_lddr(void);
-void e132xs_ldwp(void);
-void e132xs_lddp(void);
-void e132xs_stwr(void);
-void e132xs_stdr(void);
-void e132xs_stwp(void);
-void e132xs_stdp(void);
-void e132xs_dbv(void);
-void e132xs_dbnv(void);
-void e132xs_dbe(void);
-void e132xs_dbne(void);
-void e132xs_dbc(void);
-void e132xs_dbnc(void);
-void e132xs_dbse(void);
-void e132xs_dbht(void);
-void e132xs_dbn(void);
-void e132xs_dbnn(void);
-void e132xs_dble(void);
-void e132xs_dbgt(void);
-void e132xs_dbr(void);
-void e132xs_frame(void);
-void e132xs_call(void);
-void e132xs_bv(void);
-void e132xs_bnv(void);
-void e132xs_be(void);
-void e132xs_bne(void);
-void e132xs_bc(void);
-void e132xs_bnc(void);
-void e132xs_bse(void);
-void e132xs_bht(void);
-void e132xs_bn(void);
-void e132xs_bnn(void);
-void e132xs_ble(void);
-void e132xs_bgt(void);
-void e132xs_br(void);
-void e132xs_trap(void);
+/* helpers of later MAME versions */
+#define CONCAT_64(hi,lo)	(((UINT64)(hi) << 32) | (UINT32)(lo))
+#define EXTRACT_64HI(val)	((UINT32)((val) >> 32))
+#define EXTRACT_64LO(val)	((UINT32)(val))
+#define mulu_32x32(a,b)		((UINT64)(UINT32)(a) * (UINT64)(UINT32)(b))
+
+#ifdef MAME_DEBUG
+#define DEBUG_PRINTF(x) do { log_cb(RETRO_LOG_DEBUG, LOGPRE "%s", ""); } while (0)
+#else
+#define DEBUG_PRINTF(x) do { } while (0)
+#endif
+
+/* set C in adds/addsi/subs/sums */
+#define SETCARRYS 0
+#define MISSIONCRAFT_FLAGS 1
 
 /* Registers */
-enum
-{
 
-	E132XS_PC = 1,
-	E132XS_SR,
-	E132XS_FER,
-	E132XS_SP,
-	E132XS_UB,
-	E132XS_BCR,
-	E132XS_TPR,
-	E132XS_TCR,
-	E132XS_TR,
-	E132XS_WCR,
-	E132XS_ISR,
-	E132XS_FCR,
-	E132XS_MCR,
-	E132XS_G0,  E132XS_G1,  E132XS_G2,  E132XS_G3,
-	E132XS_G4,  E132XS_G5,  E132XS_G6,  E132XS_G7,
-	E132XS_G8,  E132XS_G9,  E132XS_G10, E132XS_G11,
-	E132XS_G12, E132XS_G13, E132XS_G14, E132XS_G15,
-	E132XS_L0,  E132XS_L1,  E132XS_L2,  E132XS_L3,
-	E132XS_L4,  E132XS_L5,  E132XS_L6,  E132XS_L7,
-	E132XS_L8,  E132XS_L9,  E132XS_L10, E132XS_L11,
-	E132XS_L12, E132XS_L13, E132XS_L14, E132XS_L15,
+/* register enum: see e132xs.h */
+
+
+/* Delay information */
+struct _delay
+{
+	INT32	delay_cmd;
+	UINT32	delay_pc;
 };
 
 /* Internal registers */
-typedef struct
+typedef struct _hyperstone_state hyperstone_state;
+struct _hyperstone_state
 {
-	UINT32 global_regs[32];
-	UINT32 local_regs[64]; /*stack registers which contain the most recent stack*/
-						   /*current stack frame (maximun 16 registers) is always in registers*/
+	UINT32	global_regs[32];
+	UINT32	local_regs[64];
 
 	/* internal stuff */
-	UINT32			ppc; /*previous pc*/
-	UINT16			op;	 /*opcode*/
-	int				delay;
-	int				delay_pc;
+	UINT32	ppc;	/* previous pc */
+	UINT16	op;		/* opcode */
+	UINT32	trap_entry; /* entry point to get trap address */
 
-} e132xs_regs;
+	UINT8	clock_scale_mask;
+	UINT8	clock_scale;
+	UINT8	clock_cycles_1;
+	UINT8	clock_cycles_2;
+	UINT8	clock_cycles_4;
+	UINT8	clock_cycles_6;
 
-static e132xs_regs e132xs;
+	UINT64	tr_base_cycles;
+	UINT32	tr_base_value;
+	UINT32	tr_clocks_per_tick;
+	UINT8	timer_int_pending;
+	mame_timer *timer;
 
-/* Opcodes table */
-static void (*e132xs_op[0x100])(void) = {
-	e132xs_chk,	 e132xs_chk,  e132xs_chk,   e132xs_chk,		/* CHK - CHKZ - NOP */
-	e132xs_movd, e132xs_movd, e132xs_movd,  e132xs_movd,	/* MOVD - RET */
-	e132xs_divu, e132xs_divu, e132xs_divu,  e132xs_divu,	/* DIVU */
-	e132xs_divs, e132xs_divs, e132xs_divs,  e132xs_divs,	/* DIVS */
-	e132xs_xm,	 e132xs_xm,   e132xs_xm,    e132xs_xm,		/* XMx - XXx */
-	e132xs_mask, e132xs_mask, e132xs_mask,  e132xs_mask,	/* MASK */
-	e132xs_sum,  e132xs_sum,  e132xs_sum,   e132xs_sum,		/* SUM */
-	e132xs_sums, e132xs_sums, e132xs_sums,  e132xs_sums,	/* SUMS */
-	e132xs_cmp,  e132xs_cmp,  e132xs_cmp,   e132xs_cmp,		/* CMP */
-	e132xs_mov,  e132xs_mov,  e132xs_mov,   e132xs_mov,		/* MOV */
-	e132xs_add,  e132xs_add,  e132xs_add,   e132xs_add,		/* ADD */
-	e132xs_adds, e132xs_adds, e132xs_adds,  e132xs_adds,	/* ADDS */
-	e132xs_cmpb, e132xs_cmpb, e132xs_cmpb,  e132xs_cmpb,	/* CMPB */
-	e132xs_andn, e132xs_andn, e132xs_andn,  e132xs_andn,	/* ANDN */
-	e132xs_or,   e132xs_or,   e132xs_or,    e132xs_or,		/* OR */
-	e132xs_xor,  e132xs_xor,  e132xs_xor,   e132xs_xor,		/* XOR */
-	e132xs_subc, e132xs_subc, e132xs_subc,  e132xs_subc,	/* SUBC */
-	e132xs_not,  e132xs_not,  e132xs_not,   e132xs_not,		/* NOT */
-	e132xs_sub,  e132xs_sub,  e132xs_sub,   e132xs_sub,		/* SUB */
-	e132xs_subs, e132xs_subs, e132xs_subs,  e132xs_subs,	/* SUBS */
-	e132xs_addc, e132xs_addc, e132xs_addc,  e132xs_addc,	/* ADDC */
-	e132xs_and,  e132xs_and,  e132xs_and,   e132xs_and,		/* AND */
-	e132xs_neg,  e132xs_neg,  e132xs_neg,   e132xs_neg,		/* NEG */
-	e132xs_negs, e132xs_negs, e132xs_negs,  e132xs_negs,	/* NEGS */
-	e132xs_cmpi, e132xs_cmpi, e132xs_cmpi,  e132xs_cmpi,	/* CMPI */
-	e132xs_movi, e132xs_movi, e132xs_movi,  e132xs_movi,	/* MOVI */
-	e132xs_addi, e132xs_addi, e132xs_addi,  e132xs_addi,	/* ADDI */
-	e132xs_addsi,e132xs_addsi,e132xs_addsi, e132xs_addsi,	/* ADDSI */
-	e132xs_cmpbi,e132xs_cmpbi,e132xs_cmpbi, e132xs_cmpbi,	/* CMPBI */
-	e132xs_andni,e132xs_andni,e132xs_andni, e132xs_andni,	/* ANDNI */
-	e132xs_ori,  e132xs_ori,  e132xs_ori,   e132xs_ori,		/* ORI */
-	e132xs_xori, e132xs_xori, e132xs_xori,  e132xs_xori,	/* XORI */
-	e132xs_shrdi,e132xs_shrdi,e132xs_shrd,  e132xs_shr,		/* SHRDI, SHRD, SHR */
-	e132xs_sardi,e132xs_sardi,e132xs_sard,  e132xs_sar,		/* SARDI, SARD, SAR */
-	e132xs_shldi,e132xs_shldi,e132xs_shld,  e132xs_shl,		/* SHLDI, SHLD, SHL */
-	reserved,    reserved,	  e132xs_testlz,e132xs_rol,		/* RESERVED, TESTLZ, ROL */
-	e132xs_ldxx1,e132xs_ldxx1,e132xs_ldxx1, e132xs_ldxx1,	/* LDxx.D/A/IOD/IOA */
-	e132xs_ldxx2,e132xs_ldxx2,e132xs_ldxx2, e132xs_ldxx2,	/* LDxx.N/S */
-	e132xs_stxx1,e132xs_stxx1,e132xs_stxx1,e132xs_stxx1,	/* STxx.D/A/IOD/IOA */
-	e132xs_stxx2,e132xs_stxx2,e132xs_stxx2,e132xs_stxx2,	/* STxx.N/S */
-	e132xs_shri, e132xs_shri, e132xs_shri,  e132xs_shri,	/* SHRI */
-	e132xs_sari, e132xs_sari, e132xs_sari,  e132xs_sari,	/* SARI */
-	e132xs_shli, e132xs_shli, e132xs_shli,  e132xs_shli,	/* SHLI */
-	reserved,    reserved,    reserved,     reserved,		/* RESERVED */
-	e132xs_mulu, e132xs_mulu, e132xs_mulu,  e132xs_mulu,	/* MULU */
-	e132xs_muls, e132xs_muls, e132xs_muls,  e132xs_muls,	/* MULS */
-	e132xs_set,  e132xs_set,  e132xs_set,   e132xs_set,		/* SETxx - SETADR - FETCH */
-	e132xs_mul,  e132xs_mul,  e132xs_mul,   e132xs_mul,		/* MUL */
-	e132xs_fadd, e132xs_faddd,e132xs_fsub,  e132xs_fsubd,	/* FADD, FADDD, FSUB, FSUBD */
-	e132xs_fmul, e132xs_fmuld,e132xs_fdiv,  e132xs_fdivd,	/* FMUL, FMULD, FDIV, FDIVD */
-	e132xs_fcmp, e132xs_fcmpd,e132xs_fcmpu, e132xs_fcmpud,	/* FCMP, FCMPD, FCMPU, FCMPUD */
-	e132xs_fcvt, e132xs_fcvtd,e132xs_extend,e132xs_do,		/* FCVT, FCVTD, EXTEND, DO */
-	e132xs_ldwr, e132xs_ldwr, e132xs_lddr,  e132xs_lddr,	/* LDW.R, LDD.R */
-	e132xs_ldwp, e132xs_ldwp, e132xs_lddp,  e132xs_lddp,	/* LDW.P, LDD.P */
-	e132xs_stwr, e132xs_stwr, e132xs_stdr,  e132xs_stdr,	/* STW.R, STD.R */
-	e132xs_stwp, e132xs_stwp, e132xs_stdp,  e132xs_stdp,	/* STW.P, STD.P */
-	e132xs_dbv,  e132xs_dbnv, e132xs_dbe,   e132xs_dbne,	/* DBV, DBNV, DBE, DBNE */
-	e132xs_dbc,  e132xs_dbnc, e132xs_dbse,  e132xs_dbht,	/* DBC, DBNC, DBSE, DBHT */
-	e132xs_dbn,  e132xs_dbnn, e132xs_dble,  e132xs_dbgt,	/* DBN, DBNN, DBLE, DBGT */
-	e132xs_dbr,  e132xs_frame,e132xs_call,  e132xs_call,	/* DBR, FRAME, CALL */
-	e132xs_bv,   e132xs_bnv,  e132xs_be,    e132xs_bne,		/* BV, BNV, BE, BNE */
-	e132xs_bc,   e132xs_bnc,  e132xs_bse,   e132xs_bht,		/* BC, BNC, BSE, BHT */
-	e132xs_bn,   e132xs_bnn,  e132xs_ble,   e132xs_bgt,		/* BN, BNN, BLE, BGT */
-	e132xs_br,   e132xs_trap, e132xs_trap,  e132xs_trap		/* BR, TRAPxx - TRAP */
+	struct _delay delay;
+
+	int (*irq_callback)(int irqline);
+	int cpunum;
+	int bus16;			/* E1-16 / GMS30C2116: 16-bit data bus */
+	UINT32 iram_mask;	/* internal RAM size - 1 */
+	UINT32 opcodexor;
+
+	INT32 instruction_length;
+	INT32 intblock;
+
+	int icount;
 };
 
-static UINT32 entry_point = 0xffffff00;	/*default @ MEM3*/
+struct regs_decode
+{
+	UINT8	src, dst;	    /* destination and source register code */
+	UINT32	src_value;      /* current source register value */
+	UINT32	next_src_value; /* current next source register value */
+	UINT32	dst_value;      /* current destination register value */
+	UINT32	next_dst_value; /* current next destination register value */
+	UINT8	sub_type;		/* sub type opcode (for DD and X_CODE bits) */
+	union
+	{
+		UINT32 u;
+		INT32  s;
+	} extra;				/* extra value such as immediate value, const, pcrel, ... */
+	UINT8	src_is_local;
+	UINT8	dst_is_local;
+	UINT8   same_src_dst;
+	UINT8   same_src_dstf;
+	UINT8   same_srcf_dst;
+};
+
+static void check_interrupts(hyperstone_state *cpustate);
+
+#define SREG  (decode)->src_value
+#define SREGF (decode)->next_src_value
+#define DREG  (decode)->dst_value
+#define DREGF (decode)->next_dst_value
+#define EXTRA_U (decode)->extra.u
+#define EXTRA_S (decode)->extra.s
+
+#define SET_SREG( _data_ )  ((decode)->src_is_local ? set_local_register(cpustate, (decode)->src, (UINT32)_data_) : set_global_register(cpustate, (decode)->src, (UINT32)_data_))
+#define SET_SREGF( _data_ ) ((decode)->src_is_local ? set_local_register(cpustate, (decode)->src + 1, (UINT32)_data_) : set_global_register(cpustate, (decode)->src + 1, (UINT32)_data_))
+#define SET_DREG( _data_ )  ((decode)->dst_is_local ? set_local_register(cpustate, (decode)->dst, (UINT32)_data_) : set_global_register(cpustate, (decode)->dst, (UINT32)_data_))
+#define SET_DREGF( _data_ ) ((decode)->dst_is_local ? set_local_register(cpustate, (decode)->dst + 1, (UINT32)_data_) : set_global_register(cpustate, (decode)->dst + 1, (UINT32)_data_))
+
+#define SRC_IS_PC      (!(decode)->src_is_local && (decode)->src == PC_REGISTER)
+#define DST_IS_PC      (!(decode)->dst_is_local && (decode)->dst == PC_REGISTER)
+#define SRC_IS_SR      (!(decode)->src_is_local && (decode)->src == SR_REGISTER)
+#define DST_IS_SR      (!(decode)->dst_is_local && (decode)->dst == SR_REGISTER)
+#define SAME_SRC_DST   (decode)->same_src_dst
+#define SAME_SRC_DSTF  (decode)->same_src_dstf
+#define SAME_SRCF_DST  (decode)->same_srcf_dst
+
+/* the internal RAM is emulated in e132xsmem.h */
+
+
+/* the CPU state (one Hyperstone per machine at most) and its internal RAM, kept
+   out of the context so that a context switch doesn't copy it */
+static hyperstone_state hyperstone;
+static UINT8 hyperstone_iram[0x4000];
+int hyperstone_ICount;
+
+#include "e132xsmem.h"
 
 /* Return the entry point for a determinated trap */
-UINT32 get_trap_addr(UINT8 trap_no)
+static UINT32 get_trap_addr(hyperstone_state *cpustate, UINT8 trapno)
 {
 	UINT32 addr;
-	if( entry_point & 0xffffff00 ) /* @ MEM3 */
+	if( cpustate->trap_entry == 0xffffff00 ) /* @ MEM3 */
 	{
-		addr = trap_no * 4;
+		addr = trapno * 4;
 	}
 	else
 	{
-		addr = (63 - trap_no) * 4;
+		addr = (63 - trapno) * 4;
 	}
-	addr |= entry_point;
+	addr |= cpustate->trap_entry;
+
 	return addr;
 }
 
 /* Return the entry point for a determinated emulated code (the one for "extend" opcode is reserved) */
-UINT32 get_emu_code_addr(UINT8 num) /* num is OP */
+static UINT32 get_emu_code_addr(hyperstone_state *cpustate, UINT8 num) /* num is OP */
 {
 	UINT32 addr;
-	if( entry_point & 0xffffff00 ) /* @ MEM3 */
+	if( cpustate->trap_entry == 0xffffff00 ) /* @ MEM3 */
 	{
-		addr = (entry_point - 0x100) | (num << 4);
+		addr = (cpustate->trap_entry - 0x100) | ((num & 0xf) << 4);
 	}
 	else
 	{
-		addr = entry_point | (0x10c | ((0x0f - num) << 4));
+		addr = cpustate->trap_entry | (0x10c | ((0xcf - num) << 4));
 	}
 	return addr;
 }
 
-#define OP					e132xs.op
-
-/* TODO: i need to use these 3 define?*/
-#define SET_PC(val)		PC = (val & 0xfffffffe) /*PC(0) = 0*/
-#define SET_SP(val)		SP = (val & 0xfffffffc) /*SP(0) = SP(1) = 0*/
-#define SET_UB(val)		UB = (val & 0xfffffffc) /*UB(0) = UB(1) = 0*/
-
-#define PPC				e132xs.ppc /*previous pc*/
-#define PC				e132xs.global_regs[0] /*Program Counter*/
-#define SR				e132xs.global_regs[1] /*Status Register*/
-#define FER				e132xs.global_regs[2] /*Floating-Point Exception Register*/
-/*#define ?? global_regs[3 - 15] */ /*General Purpose Registers*/
-/*#define ?? global_regs[16] */ /*reserved*/
-/*#define ?? global_regs[17] */ /*reserved*/
-#define SP				e132xs.global_regs[18] /*Stack Pointer*/
-#define UB				e132xs.global_regs[19] /*Upper Stack Bound*/
-#define BCR				e132xs.global_regs[20] /*Bus Control Register*/
-#define TPR				e132xs.global_regs[21] /*Timer Prescaler Register*/
-#define TCR				e132xs.global_regs[22] /*Timer Compare Register*/
-#define TR				e132xs.global_regs[23] /*Timer Register*/
-#define WCR				e132xs.global_regs[24] /*Watchdog Compare Register*/
-#define ISR				e132xs.global_regs[25] /*Input Status Register*/
-#define FCR				e132xs.global_regs[26] /*Function Control Register*/
-#define MCR				e132xs.global_regs[27] /*Memory Control Register*/
-/*#define ??			e132xs.global_regs[28] */ /*reserved*/
-/*#define ??			e132xs.global_regs[29] */ /*reserved*/
-/*#define ??			e132xs.global_regs[30] */ /*reserved*/
-/*#define ??			e132xs.global_regs[31] */ /*reserved*/
-
-/* Registers Number	*/
-#define REG_BCR			20
-#define REG_TPR			21
-#define REG_FCR			26
-#define REG_MCR			27
-
-#define GET_G_REG(code)			e132xs.global_regs[code]
-#define GET_L_REG(code)			e132xs.local_regs[code]
-#define SET_G_REG(code,val)		e132xs.global_regs[code] = val
-#define SET_L_REG(code,val)		e132xs.local_regs[code] = val
-
-#define S_BIT					((OP & 0x100) >> 8)
-#define N_BIT					S_BIT	/*it's the same bit but with different name and use*/
-#define D_BIT					((OP & 0x200) >> 9)
-#define N_VALUE					((N_BIT << 4 ) | (OP & 0x0f))
-#define D_CODE					((OP & 0xf0) >> 4)
-#define S_CODE					(OP & 0x0f)
-#define SIGN_BIT(val)			((val & 0x80000000) >> 31)
-#define NOINC					0
-#define INC						1
-
-#define SET_RD(val,inc)										\
-		if( D_BIT )											\
-		{													\
-			SET_L_REG(D_CODE + inc, val);					\
-		}													\
-		else												\
-		{													\
-			SET_G_REG(D_CODE + inc, val);					\
-		}
-
-#define SET_LD(val,inc)										\
-		if( !D_CODE )										\
-			SET_L_REG(16 + inc, val);						\
-		else												\
-			SET_L_REG(D_CODE + inc, val);
-
-#define SET_RS(val,inc)										\
-		if( S_BIT )											\
-		{													\
-			SET_L_REG(S_CODE + inc, val);					\
-		}													\
-		else												\
-		{													\
-			SET_G_REG(D_CODE + inc, val);	\
-		}
-
-/* SR flags */
-#define GET_C					( SR & 0x00000001) /*bit 0 */ /*CARRY*/
-#define GET_Z					((SR & 0x00000002)>>1) /*bit 1 */ /*ZERO*/
-#define GET_N					((SR & 0x00000004)>>2) /*bit 2 */ /*NEGATIVE*/
-#define GET_V					((SR & 0x00000008)>>3) /*bit 3 */ /*OVERFLOW*/
-#define GET_M					((SR & 0x00000010)>>4) /*bit 4 */ /*CACHE-MODE*/
-#define GET_H					((SR & 0x00000020)>>5) /*bit 5 */ /*HIGHGLOBAL*/
-/*#define RESERVED				((SR & 0x00000040)>>6) */ /*bit 6 //always 0*/
-#define GET_I					((SR & 0x00000080)>>7) /*bit 7 */ /*INTERRUPT-MODE*/
-#define GET_FTE					((SR & 0x00001f00)>>8) /*bits 12 - 8 	*/ /*Floating-Point Trap Enable*/
-#define	GET_FRM					((SR & 0x00006000)>>13) /*bits 14 - 13 */ /*Floating-Point Rounding Mode*/
-#define GET_L					((SR & 0x00008000)>>15) /*bit 15 */ /*INTERRUPT-LOCK*/
-#define GET_T					((SR & 0x00010000)>>16) /*bit 16 */ /*TRACE-MODE*/
-#define GET_P					((SR & 0x00020000)>>17) /*bit 17 */ /*TRACE PENDING*/
-#define GET_S					((SR & 0x00040000)>>18) /*bit 18 */ /*SUPERVISOR STATE*/
-#define GET_ILC					((SR & 0x00180000)>>19) /*bits 20 - 19 */ /*INSTRUCTION-LENGTH*/
-#define GET_FL					((SR & 0x01e00000)>>21) /*bits 24 - 21 */ /*FRAME LENGTH*/
-#define GET_FP					((SR & 0xfe000000)>>25) /*bits 31 - 25 */ /*FRAME POINTER*/
-
-/* TODO: do i need to use this?*/
-#define SET_SR(val)				(SR = (SR & 0xffff0000) | (val & 0x0000ffff)) /*when SR is addressed, only low 15 bits can be changed*/
-
-#define SET_C(val)				(SR = (SR & 0xfffffffe) |  val)
-#define SET_Z(val)				(SR = (SR & 0xfffffffd) | (val << 1))
-#define SET_N(val)				(SR = (SR & 0xfffffffb) | (val << 2))
-#define SET_V(val)				(SR = (SR & 0xfffffff7) | (val << 3))
-#define SET_M(val)				(SR = (SR & 0xffffffef) | (val << 4))
-#define SET_H(val)				(SR = (SR & 0xffffffdf) | (val << 5))
-/*#define RESERVED*/
-#define SET_I(val)				(SR = (SR & 0xffffff7f) | (val << 7))
-#define SET_FTE(val)			(SR = (SR & 0xffffe0ff) | (val << 8))
-#define	SET_FRM(val)			(SR = (SR & 0xffff9fff) | (val << 13))
-#define SET_L(val)				(SR = (SR & 0xffff7fff) | (val << 15))
-#define SET_T(val)				(SR = (SR & 0xfffeffff) | (val << 16))
-#define SET_P(val)				(SR = (SR & 0xfffdffff) | (val << 17))
-#define SET_S(val)				(SR = (SR & 0xfffbffff) | (val << 18))
-#define SET_ILC(val)			(SR = (SR & 0xffe7ffff) | (val << 19))
-#define SET_FL(val)				(SR = (SR & 0xfe1fffff) | (val << 21))
-#define SET_FP(val)				(SR = (SR & 0x1fffffff) | (val << 25))
-
-/* TODO: do i need to use these?*/
-/* FER flags */
-#define GET_ACCRUED				(FER & 0x0000001f) /*bits  4 - 0 */ /*Floating-Point Accrued Exceptions*/
-#define GET_ACTUAL				(FER & 0x00001f00) /*bits 12 - 8 */ /*Floating-Point Actual  Exceptions*/
-/*other bits are reversed, in particular 7 - 5 for the operating system.*/
-/*the user program can only changes the above 2 flags*/
-
-
-static UINT8 e132xs_reg_layout[] =
-{
-	E132XS_PC,  E132XS_SR,  E132XS_FER, E132XS_SP,  E132XS_UB,  -1,
-	E132XS_BCR, E132XS_ISR, E132XS_FCR, E132XS_MCR, -1,
-	E132XS_TR,  E132XS_TPR, E132XS_TCR, E132XS_WCR, -1,
-	E132XS_G0,  E132XS_G1,  E132XS_G2,  E132XS_G3,  -1,
-	E132XS_G4,  E132XS_G5,  E132XS_G6,  E132XS_G7,  -1,
-	E132XS_G8,  E132XS_G9,  E132XS_G10, E132XS_G11, -1,
-	E132XS_G12, E132XS_G13, E132XS_G14, E132XS_G15, -1,
-	E132XS_L0,  E132XS_L1,  E132XS_L2,  E132XS_L3,  -1,
-	E132XS_L4,  E132XS_L5,  E132XS_L6,  E132XS_L7,  -1,
-	E132XS_L8,  E132XS_L9,  E132XS_L10, E132XS_L11, -1,
-	E132XS_L12, E132XS_L13, E132XS_L14, E132XS_L15, 0
-};
-
-UINT8 e132xs_win_layout[] =
-{
-	0, 0,80, 8, /* register window (top rows) */
-	0, 9,34,13, /* disassembler window (left, middle columns) */
-	35, 9,46, 6, /* memory #1 window (right, upper middle) */
-	35,16,46, 6, /* memory #2 window (right, lower middle) */
-	0,23,80, 1  /* command line window (bottom row) */
-};
-
-void e132xs_set_entry_point(int which)
+static void hyperstone_set_trap_entry(hyperstone_state *cpustate, int which)
 {
 	switch( which )
 	{
 		case E132XS_ENTRY_MEM0:
-			entry_point = 0x00000000;
+			cpustate->trap_entry = 0x00000000;
 			break;
 
 		case E132XS_ENTRY_MEM1:
-			entry_point = 0x40000000;
+			cpustate->trap_entry = 0x40000000;
 			break;
 
 		case E132XS_ENTRY_MEM2:
-			entry_point = 0x80000000;
+			cpustate->trap_entry = 0x80000000;
 			break;
 
 		case E132XS_ENTRY_MEM3:
-			entry_point = 0xffffff00;
+			cpustate->trap_entry = 0xffffff00;
 			break;
 
 		case E132XS_ENTRY_IRAM:
-			entry_point = 0xc0000000;
+			cpustate->trap_entry = 0xc0000000;
 			break;
 
 		default:
-			log_cb(RETRO_LOG_DEBUG, LOGPRE "E1-32XS: Entry Point Error. Target not defined (= %d)\n",which);
+			DEBUG_PRINTF(("Set entry point to a reserved value: %d\n", which));
 			break;
 	}
 }
 
-INT32 immediate_value(void)
+#define OP  			cpustate->op
+#define PPC				cpustate->ppc /*previous pc */
+#define PC				cpustate->global_regs[0] /*Program Counter */
+#define SR				cpustate->global_regs[1] /*Status Register */
+#define FER				cpustate->global_regs[2] /*Floating-Point Exception Register */
+/* 03 - 15  General Purpose Registers */
+/* 16 - 17  Reserved */
+#define SP				cpustate->global_regs[18] /*Stack Pointer */
+#define UB				cpustate->global_regs[19] /*Upper Stack Bound */
+#define BCR				cpustate->global_regs[20] /*Bus Control Register */
+#define TPR				cpustate->global_regs[21] /*Timer Prescaler Register */
+#define TCR				cpustate->global_regs[22] /*Timer Compare Register */
+#define TR				compute_tr(cpustate) /*Timer Register */
+#define WCR				cpustate->global_regs[24] /*Watchdog Compare Register */
+#define ISR				cpustate->global_regs[25] /*Input Status Register */
+#define FCR				cpustate->global_regs[26] /*Function Control Register */
+#define MCR				cpustate->global_regs[27] /*Memory Control Register */
+/* 28 - 31  Reserved */
+
+/* SR flags */
+#define GET_C					( SR & 0x00000001)      /* bit 0 //CARRY */
+#define GET_Z					((SR & 0x00000002)>>1)  /* bit 1 //ZERO */
+#define GET_N					((SR & 0x00000004)>>2)  /* bit 2 //NEGATIVE */
+#define GET_V					((SR & 0x00000008)>>3)  /* bit 3 //OVERFLOW */
+#define GET_M					((SR & 0x00000010)>>4)  /* bit 4 //CACHE-MODE */
+#define GET_H					((SR & 0x00000020)>>5)  /* bit 5 //HIGHGLOBAL */
+/* bit 6 RESERVED (always 0) */
+#define GET_I					((SR & 0x00000080)>>7)  /* bit 7 //INTERRUPT-MODE */
+#define GET_FTE					((SR & 0x00001f00)>>8)  /* bits 12 - 8  //Floating-Point Trap Enable */
+#define GET_FRM					((SR & 0x00006000)>>13) /* bits 14 - 13 //Floating-Point Rounding Mode */
+#define GET_L					((SR & 0x00008000)>>15) /* bit 15 //INTERRUPT-LOCK */
+#define GET_T					((SR & 0x00010000)>>16) /* bit 16 //TRACE-MODE */
+#define GET_P					((SR & 0x00020000)>>17) /* bit 17 //TRACE PENDING */
+#define GET_S					((SR & 0x00040000)>>18) /* bit 18 //SUPERVISOR STATE */
+#define GET_ILC					((SR & 0x00180000)>>19) /* bits 20 - 19 //INSTRUCTION-LENGTH */
+/* if FL is zero it is always interpreted as 16 */
+#define GET_FL					((SR & 0x01e00000) ? ((SR & 0x01e00000)>>21) : 16) /* bits 24 - 21 //FRAME LENGTH */
+#define GET_FP					((SR & 0xfe000000)>>25) /* bits 31 - 25 //FRAME POINTER */
+
+#define SET_C(val)				(SR = (SR & ~0x00000001) | (val))
+#define SET_Z(val)				(SR = (SR & ~0x00000002) | ((val) << 1))
+#define SET_N(val)				(SR = (SR & ~0x00000004) | ((val) << 2))
+#define SET_V(val)				(SR = (SR & ~0x00000008) | ((val) << 3))
+#define SET_M(val)				(SR = (SR & ~0x00000010) | ((val) << 4))
+#define SET_H(val)				(SR = (SR & ~0x00000020) | ((val) << 5))
+#define SET_I(val)				(SR = (SR & ~0x00000080) | ((val) << 7))
+#define SET_FTE(val)			(SR = (SR & ~0x00001f00) | ((val) << 8))
+#define	SET_FRM(val)			(SR = (SR & ~0x00006000) | ((val) << 13))
+#define SET_L(val)				(SR = (SR & ~0x00008000) | ((val) << 15))
+#define SET_T(val)				(SR = (SR & ~0x00010000) | ((val) << 16))
+#define SET_P(val)				(SR = (SR & ~0x00020000) | ((val) << 17))
+#define SET_S(val)				(SR = (SR & ~0x00040000) | ((val) << 18))
+#define SET_ILC(val)			(SR = (SR & ~0x00180000) | ((val) << 19))
+#define SET_FL(val)				(SR = (SR & ~0x01e00000) | ((val) << 21))
+#define SET_FP(val)				(SR = (SR & ~0xfe000000) | ((val) << 25))
+
+#define SET_PC(val)				PC = ((val) & 0xfffffffe) /*PC(0) = 0 */
+#define SET_SP(val)				SP = ((val) & 0xfffffffc) /*SP(0) = SP(1) = 0 */
+#define SET_UB(val)				UB = ((val) & 0xfffffffc) /*UB(0) = UB(1) = 0 */
+
+#define SET_LOW_SR(val)			(SR = (SR & 0xffff0000) | ((val) & 0x0000ffff)) /* when SR is addressed, only low 16 bits can be changed */
+
+
+#define CHECK_C(x)				(SR = (SR & ~0x00000001) | (((x) & (((UINT64)1) << 32)) ? 1 : 0 ))
+#define CHECK_VADD(x,y,z)		(SR = (SR & ~0x00000008) | ((((x) ^ (z)) & ((y) ^ (z)) & 0x80000000) ? 8: 0))
+#define CHECK_VADD3(x,y,w,z)	(SR = (SR & ~0x00000008) | ((((x) ^ (z)) & ((y) ^ (z)) & ((w) ^ (z)) & 0x80000000) ? 8: 0))
+#define CHECK_VSUB(x,y,z)		(SR = (SR & ~0x00000008) | ((((z) ^ (y)) & ((y) ^ (x)) & 0x80000000) ? 8: 0))
+
+
+/* FER flags */
+#define GET_ACCRUED				(FER & 0x0000001f) /*bits  4 - 0 //Floating-Point Accrued Exceptions */
+#define GET_ACTUAL				(FER & 0x00001f00) /*bits 12 - 8 //Floating-Point Actual  Exceptions */
+/*other bits are reversed, in particular 7 - 5 for the operating system. */
+/*the user program can only changes the above 2 flags */
+
+
+
+
+static UINT32 compute_tr(hyperstone_state *cpustate)
 {
-	INT16 imm1, imm2;
-	INT32 ret;
-
-	switch( N_VALUE )
-	{
-		case 0:	case 1:  case 2:  case 3:  case 4:  case 5:  case 6:  case 7: case 8:
-		case 9:	case 10: case 11: case 12: case 13: case 14: case 15: case 16:
-			return N_VALUE;
-
-		case 17:
-			PC += 2;
-			imm1 = READ_OP(PC);
-			PC += 2;
-			imm2 = READ_OP(PC);
-			ret = (imm1 << 16) | imm2;
-			return ret;
-
-
-		case 18:
-			PC += 2;
-			ret = (UINT32) READ_OP(PC);
-			return ret;
-
-		case 19:
-			PC += 2;
-			ret = 0xffff0000 | ((INT32) READ_OP(PC));
-			return ret;
-
-		case 20:
-			return 32;	/*bit 5 = 1, others = 0*/
-
-		case 21:
-			return 64;	/*bit 6 = 1, others = 0*/
-
-		case 22:
-			return 128; /*bit 7 = 1, others = 0*/
-
-		case 23:
-			return 0x80000000; /*bit 31 = 1, others = 0 (2 at the power of 31)*/
-
-		case 24:
-			return -8;
-
-		case 25:
-			return -7;
-
-		case 26:
-			return -6;
-
-		case 27:
-			return -5;
-
-		case 28:
-			return -4;
-
-		case 29:
-			return -3;
-
-		case 30:
-			return -2;
-
-		case 31:
-			return -1;
-	}
-
-	return 0; /*it should never executed*/
+	UINT64 cycles_since_base = cpu_gettotalcycles64(cpustate->cpunum) - cpustate->tr_base_cycles;
+	UINT64 clocks_since_base = cycles_since_base >> cpustate->clock_scale;
+	return cpustate->tr_base_value + (clocks_since_base / cpustate->tr_clocks_per_tick);
 }
 
-INT32 get_const(void)
+static void update_timer_prescale(hyperstone_state *cpustate)
 {
-	INT32 const_val;
-	INT16 imm1;
+	UINT32 prevtr = compute_tr(cpustate);
+	TPR &= ~0x80000000;
+	cpustate->clock_scale = (TPR >> 26) & cpustate->clock_scale_mask;
+	cpustate->clock_cycles_1 = 1 << cpustate->clock_scale;
+	cpustate->clock_cycles_2 = 2 << cpustate->clock_scale;
+	cpustate->clock_cycles_4 = 4 << cpustate->clock_scale;
+	cpustate->clock_cycles_6 = 6 << cpustate->clock_scale;
+	cpustate->tr_clocks_per_tick = ((TPR >> 16) & 0xff) + 2;
+	cpustate->tr_base_value = prevtr;
+	cpustate->tr_base_cycles = cpu_gettotalcycles64(cpustate->cpunum);
+}
 
-	PC += 2;
-	imm1 = READ_OP(PC);
+static void adjust_timer_interrupt(hyperstone_state *cpustate)
+{
+	UINT64 cycles_since_base = cpu_gettotalcycles64(cpustate->cpunum) - cpustate->tr_base_cycles;
+	UINT64 clocks_since_base = cycles_since_base >> cpustate->clock_scale;
+	UINT64 cycles_until_next_clock = cycles_since_base - (clocks_since_base << cpustate->clock_scale);
 
-	if( E_BIT(imm1) )
+	if (cycles_until_next_clock == 0)
+		cycles_until_next_clock = (UINT64)(1 << cpustate->clock_scale);
+
+	/* special case: if we have a change pending, set a timer to fire then */
+	if (TPR & 0x80000000)
 	{
-		INT16 imm2;
+		UINT64 clocks_until_int = cpustate->tr_clocks_per_tick - (clocks_since_base % cpustate->tr_clocks_per_tick);
+		UINT64 cycles_until_int = (clocks_until_int << cpustate->clock_scale) + cycles_until_next_clock;
+		timer_adjust(cpustate->timer, TIME_IN_CYCLES((double)(cycles_until_int + 1), cpustate->cpunum), (cpustate->cpunum << 1) | 1, 0);
+	}
 
-		PC += 2;
-		imm2 = READ_OP(PC);
-
-		const_val = imm2;
-		const_val |= ((imm1 & 0x3fff) << 16 );
-
-		if( S_BIT_CONST(imm1) )
+	/* else if the timer interrupt is enabled, configure it to fire at the appropriate time */
+	else if (!(FCR & 0x00800000))
+	{
+		UINT32 curtr = cpustate->tr_base_value + (clocks_since_base / cpustate->tr_clocks_per_tick);
+		UINT32 delta = TCR - curtr;
+		if (delta > 0x80000000)
 		{
-			const_val |= 0xc0000000;
+			if (!cpustate->timer_int_pending)
+				timer_adjust(cpustate->timer, 0, cpustate->cpunum << 1, 0);
 		}
+		else
+		{
+			UINT64 clocks_until_int = mulu_32x32(delta, cpustate->tr_clocks_per_tick);
+			UINT64 cycles_until_int = (clocks_until_int << cpustate->clock_scale) + cycles_until_next_clock;
+			timer_adjust(cpustate->timer, TIME_IN_CYCLES((double)cycles_until_int, cpustate->cpunum), cpustate->cpunum << 1, 0);
+		}
+	}
+
+	/* otherwise, disable the timer */
+	else
+		timer_adjust(cpustate->timer, TIME_NEVER, 0, 0);
+}
+
+static void e132xs_timer_callback(int param)
+{
+	hyperstone_state *cpustate;
+	int update = param & 1;
+
+	/* timers run outside of the CPU: switch to its context, or the change
+	   would be lost at the next context switch (machines with other CPUs) */
+	cpuintrf_push_context(param >> 1);
+	cpustate = &hyperstone;
+
+	/* update the values if necessary */
+	if (update)
+		update_timer_prescale(cpustate);
+
+	/* see if the timer is right for firing */
+	if (!((compute_tr(cpustate) - TCR) & 0x80000000))
+		cpustate->timer_int_pending = 1;
+
+	/* adjust ourselves for the next time */
+	else
+		adjust_timer_interrupt(cpustate);
+
+	cpuintrf_pop_context();
+}
+
+
+
+
+static UINT32 get_global_register(hyperstone_state *cpustate, UINT8 code)
+{
+/*
+    if( code >= 16 )
+    {
+        switch( code )
+        {
+        case 16:
+        case 17:
+        case 28:
+        case 29:
+        case 30:
+        case 31:
+            DEBUG_PRINTF(("read _Reserved_ Global Register %d @ %08X\n",code,PC));
+            break;
+
+        case BCR_REGISTER:
+            DEBUG_PRINTF(("read write-only BCR register @ %08X\n",PC));
+            return 0;
+
+        case TPR_REGISTER:
+            DEBUG_PRINTF(("read write-only TPR register @ %08X\n",PC));
+            return 0;
+
+        case FCR_REGISTER:
+            DEBUG_PRINTF(("read write-only FCR register @ %08X\n",PC));
+            return 0;
+
+        case MCR_REGISTER:
+            DEBUG_PRINTF(("read write-only MCR register @ %08X\n",PC));
+            return 0;
+        }
+    }
+*/
+	if (code == TR_REGISTER)
+	{
+		/* it is common to poll this in a loop */
+		if (hyperstone_ICount > cpustate->tr_clocks_per_tick / 2)
+			hyperstone_ICount -= cpustate->tr_clocks_per_tick / 2;
+		return compute_tr(cpustate);
+	}
+	return cpustate->global_regs[code];
+}
+
+static INLINE void set_global_register(hyperstone_state *cpustate, UINT8 code, UINT32 val)
+{
+	/*TODO: add correct FER set instruction */
+
+	if( code == PC_REGISTER )
+	{
+		SET_PC(val);
+	}
+	else if( code == SR_REGISTER )
+	{
+		SET_LOW_SR(val); /* only a RET instruction can change the full content of SR */
+		SR &= ~0x40; /*reserved bit 6 always zero */
+		if (cpustate->intblock < 1)
+			cpustate->intblock = 1;
 	}
 	else
 	{
-		const_val = imm1 & 0x3fff;
+		UINT32 oldval = cpustate->global_regs[code];
+		if( code != ISR_REGISTER )
+			cpustate->global_regs[code] = val;
+		else
+			DEBUG_PRINTF(("Written to ISR register. PC = %08X\n", PC));
 
-		if( S_BIT_CONST(imm1) )
+		/*are these set only when privilege bit is set? */
+		if( code >= 16 )
 		{
-			const_val |= 0xffffc000;
+			switch( code )
+			{
+			case 18:
+				SET_SP(val);
+				break;
+
+			case 19:
+				SET_UB(val);
+				break;
+/*
+            case ISR_REGISTER:
+                DEBUG_PRINTF(("written %08X to read-only ISR register\n",val));
+                break;
+
+            case TCR_REGISTER:
+//              DEBUG_PRINTF(("written %08X to TCR register\n",val));
+                break;
+
+            case 23:
+//              DEBUG_PRINTF(("written %08X to TR register\n",val));
+                break;
+
+            case 24:
+//              DEBUG_PRINTF(("written %08X to WCR register\n",val));
+                break;
+
+            case 16:
+            case 17:
+            case 28:
+            case 29:
+            case 30:
+            case 31:
+                DEBUG_PRINTF(("written %08X to _Reserved_ Global Register %d\n",val,code));
+                break;
+
+            case BCR_REGISTER:
+                break;
+*/
+			case TR_REGISTER:
+				cpustate->tr_base_value = val;
+				cpustate->tr_base_cycles = cpu_gettotalcycles64(cpustate->cpunum);
+				adjust_timer_interrupt(cpustate);
+				break;
+
+			case TPR_REGISTER:
+				if (!(val & 0x80000000)) /* change immediately */
+					update_timer_prescale(cpustate);
+				adjust_timer_interrupt(cpustate);
+				break;
+
+            case TCR_REGISTER:
+				if (oldval != val)
+				{
+					adjust_timer_interrupt(cpustate);
+					if (cpustate->intblock < 1)
+						cpustate->intblock = 1;
+				}
+                break;
+
+            case FCR_REGISTER:
+				if ((oldval ^ val) & 0x00800000)
+					adjust_timer_interrupt(cpustate);
+				if (cpustate->intblock < 1)
+					cpustate->intblock = 1;
+                break;
+
+			case MCR_REGISTER:
+				/* bits 14..12 EntryTableMap */
+				hyperstone_set_trap_entry(cpustate, (val & 0x7000) >> 12);
+				break;
+			}
 		}
 	}
-
-	return const_val;
 }
 
-INT32 get_pcrel(void)
+static INLINE void set_local_register(hyperstone_state *cpustate, UINT8 code, UINT32 val)
 {
-	INT32 ret;
+	UINT8 new_code = (code + GET_FP) % 64;
 
-	if( OP & 0x80 )
-	{
-		UINT16 next;
-		PC += 2;
-		next = READ_OP(PC);
-
-		ret = (OP & 0x7f) << 16;
-
-		ret |= (next & 0xfffe);
-
-		if( next & 1 )
-			ret |= 0xff800000;
-	}
-	else
-	{
-		ret = OP & 0x7e;
-
-		if( OP & 1 )
-			ret |= 0xffffff80;
-	}
-
-	return ret;
+	cpustate->local_regs[new_code] = val;
 }
 
-INT32 get_dis(UINT32 val )
+#define GET_ABS_L_REG(code)			cpustate->local_regs[code]
+#define SET_L_REG(code, val)	    set_local_register(cpustate, code, val)
+#define SET_ABS_L_REG(code, val)	cpustate->local_regs[code] = val
+#define GET_G_REG(code)				get_global_register(cpustate, code)
+#define SET_G_REG(code, val)	    set_global_register(cpustate, code, val)
+
+#define S_BIT					((OP & 0x100) >> 8)
+#define N_BIT					S_BIT
+#define D_BIT					((OP & 0x200) >> 9)
+#define N_VALUE					((N_BIT << 4) | (OP & 0x0f))
+#define DST_CODE				((OP & 0xf0) >> 4)
+#define SRC_CODE				(OP & 0x0f)
+#define SIGN_BIT(val)			((val & 0x80000000) >> 31)
+
+#define LOCAL  1
+
+static const INT32 immediate_values[32] =
 {
-	INT32 ret;
+	0, 1, 2, 3, 4, 5, 6, 7,
+	8, 9, 10, 11, 12, 13, 14, 15,
+	16, 0, 0, 0, 32, 64, 128, 0x80000000,
+	-8, -7, -6, -5, -4, -3, -2, -1
+};
 
-	if( E_BIT(val) )
-	{
-		UINT16 next;
+#define WRITE_ONLY_REGMASK	((1 << BCR_REGISTER) | (1 << TPR_REGISTER) | (1 << FCR_REGISTER) | (1 << MCR_REGISTER))
 
-		PC += 2;
+#define decode_source(decode, local, hflag)											\
+do																					\
+{																					\
+	if(local)																		\
+	{																				\
+		UINT8 code = (decode)->src;													\
+		(decode)->src_is_local = 1;													\
+		code = ((decode)->src + GET_FP) % 64; /* registers offset by frame pointer  */\
+		SREG = cpustate->local_regs[code];											\
+		code = ((decode)->src + 1 + GET_FP) % 64;									\
+		SREGF = cpustate->local_regs[code];										\
+	}																				\
+	else																			\
+	{																				\
+		(decode)->src_is_local = 0;													\
+																					\
+		if (!hflag)																	\
+		{																			\
+			SREG = get_global_register(cpustate, (decode)->src);								\
+																					\
+			/* bound safe */														\
+			if ((decode)->src != 15)												\
+				SREGF = get_global_register(cpustate, (decode)->src + 1);						\
+		}																			\
+		else																		\
+		{																			\
+			(decode)->src += 16;													\
+																					\
+			SREG = get_global_register(cpustate, (decode)->src);								\
+			if ((WRITE_ONLY_REGMASK >> (decode)->src) & 1)							\
+				SREG = 0; /* write-only registers */								\
+			else if ((decode)->src == ISR_REGISTER)									\
+				DEBUG_PRINTF(("read src ISR. PC = %08X\n",PPC));					\
+																					\
+			/* bound safe */														\
+			if ((decode)->src != 31)												\
+				SREGF = get_global_register(cpustate, (decode)->src + 1);						\
+		}																			\
+	}																				\
+} while (0)
 
-		next = READ_OP(PC);
+#define decode_dest(decode, local, hflag)											\
+do																					\
+{																					\
+	if(local)																		\
+	{																				\
+		UINT8 code = (decode)->dst;													\
+		(decode)->dst_is_local = 1;													\
+		code = ((decode)->dst + GET_FP) % 64; /* registers offset by frame pointer */\
+		DREG = cpustate->local_regs[code];											\
+		code = ((decode)->dst + 1 + GET_FP) % 64;									\
+		DREGF = cpustate->local_regs[code];										\
+	}																				\
+	else																			\
+	{																				\
+		(decode)->dst_is_local = 0;													\
+																					\
+		if (!hflag)																	\
+		{																			\
+			DREG = get_global_register(cpustate, (decode)->dst);								\
+																					\
+			/* bound safe */														\
+			if ((decode)->dst != 15)												\
+				DREGF = get_global_register(cpustate, (decode)->dst + 1);						\
+		}																			\
+		else																		\
+		{																			\
+			(decode)->dst += 16;													\
+																					\
+			DREG = get_global_register(cpustate, (decode)->dst);								\
+			if( (decode)->dst == ISR_REGISTER )										\
+				DEBUG_PRINTF(("read dst ISR. PC = %08X\n",PPC));					\
+																					\
+			/* bound safe */														\
+			if ((decode)->dst != 31)												\
+				DREGF = get_global_register(cpustate, (decode)->dst + 1);						\
+		}																			\
+	}																				\
+} while (0)
 
-		ret = next;
-		ret |= ( ( val & 0xfff ) << 16 );
+#define decode_RR(decode, dlocal, slocal)											\
+do																					\
+{																					\
+	(decode)->src = SRC_CODE;														\
+	(decode)->dst = DST_CODE;														\
+	decode_source(decode, slocal, 0);												\
+	decode_dest(decode, dlocal, 0);													\
+																					\
+	if( (slocal) == (dlocal) && SRC_CODE == DST_CODE )								\
+		SAME_SRC_DST = 1;															\
+																					\
+	if( (slocal) == LOCAL && (dlocal) == LOCAL )									\
+	{																				\
+		if( SRC_CODE == ((DST_CODE + 1) % 64) )										\
+			SAME_SRC_DSTF = 1;														\
+																					\
+		if( ((SRC_CODE + 1) % 64) == DST_CODE )										\
+			SAME_SRCF_DST = 1;														\
+	}																				\
+	else if( (slocal) == 0 && (dlocal) == 0 )										\
+	{																				\
+		if( SRC_CODE == (DST_CODE + 1) )											\
+			SAME_SRC_DSTF = 1;														\
+																					\
+		if( (SRC_CODE + 1) == DST_CODE )											\
+			SAME_SRCF_DST = 1;														\
+	}																				\
+} while (0)
 
-		if( S_BIT_CONST(val) )
-		{
-			ret |= 0xf0000000;
-		}
-	}
-	else
-	{
-		ret = val & 0xfff;
-		if( S_BIT_CONST(val) )
-		{
-			ret |= 0xfffff000;
-		}
-	}
+#define decode_LL(decode)															\
+do																					\
+{																					\
+	(decode)->src = SRC_CODE;														\
+	(decode)->dst = DST_CODE;														\
+	decode_source(decode, LOCAL, 0);												\
+	decode_dest(decode, LOCAL, 0);													\
+																					\
+	if( SRC_CODE == DST_CODE )														\
+		SAME_SRC_DST = 1;															\
+																					\
+	if( SRC_CODE == ((DST_CODE + 1) % 64) )											\
+		SAME_SRC_DSTF = 1;															\
+} while (0)
 
-	return ret;
-}
+#define decode_LR(decode, slocal)													\
+do																					\
+{																					\
+	(decode)->src = SRC_CODE;														\
+	(decode)->dst = DST_CODE;														\
+	decode_source(decode, slocal, 0);												\
+	decode_dest(decode, LOCAL, 0);													\
+																					\
+	if( ((SRC_CODE + 1) % 64) == DST_CODE && slocal == LOCAL )						\
+		SAME_SRCF_DST = 1;															\
+} while (0)
 
-void execute_br(INT32 rel)
+#define check_delay_PC()															\
+do																					\
+{																					\
+	/* if PC is used in a delay instruction, the delayed PC should be used */		\
+	if( cpustate->delay.delay_cmd == DELAY_EXECUTE )								\
+	{																				\
+		PC = cpustate->delay.delay_pc;												\
+		cpustate->delay.delay_cmd = NO_DELAY;										\
+	}																				\
+} while (0)
+
+#define decode_immediate(decode, nbit)												\
+do																					\
+{																					\
+	if (!nbit)																		\
+		EXTRA_U = immediate_values[OP & 0x0f];										\
+	else																			\
+		switch( OP & 0x0f )															\
+		{																			\
+			default:																\
+				EXTRA_U = immediate_values[0x10 + (OP & 0x0f)];						\
+				break;																\
+																					\
+			case 1:																	\
+				cpustate->instruction_length = 3;									\
+				EXTRA_U = (READ_OP(cpustate, PC) << 16) | READ_OP(cpustate, PC + 2);\
+				PC += 4;															\
+				break;																\
+																					\
+			case 2:																	\
+				cpustate->instruction_length = 2;									\
+				EXTRA_U = READ_OP(cpustate, PC);									\
+				PC += 2;															\
+				break;																\
+																					\
+			case 3:																	\
+				cpustate->instruction_length = 2;									\
+				EXTRA_U = 0xffff0000 | READ_OP(cpustate, PC);						\
+				PC += 2;															\
+				break;																\
+		}																			\
+} while (0)
+
+#define decode_const(decode)														\
+do																					\
+{																					\
+	UINT16 imm_1 = READ_OP(cpustate, PC);											\
+																					\
+	PC += 2;																		\
+	cpustate->instruction_length = 2;												\
+																					\
+	if( E_BIT(imm_1) )																\
+	{																				\
+		UINT16 imm_2 = READ_OP(cpustate, PC);										\
+																					\
+		PC += 2;																	\
+		cpustate->instruction_length = 3;											\
+																					\
+		EXTRA_S = imm_2;															\
+		EXTRA_S |= ((imm_1 & 0x3fff) << 16);										\
+																					\
+		if( S_BIT_CONST(imm_1) )													\
+		{																			\
+			EXTRA_S |= 0xc0000000;													\
+		}																			\
+	}																				\
+	else																			\
+	{																				\
+		EXTRA_S = imm_1 & 0x3fff;													\
+																					\
+		if( S_BIT_CONST(imm_1) )													\
+		{																			\
+			EXTRA_S |= 0xffffc000;													\
+		}																			\
+	}																				\
+} while (0)
+
+#define decode_pcrel(decode)														\
+do																					\
+{																					\
+	if( OP & 0x80 )																	\
+	{																				\
+		UINT16 next = READ_OP(cpustate, PC);										\
+																					\
+		PC += 2;																	\
+		cpustate->instruction_length = 2;											\
+																					\
+		EXTRA_S = (OP & 0x7f) << 16;												\
+		EXTRA_S |= (next & 0xfffe);													\
+																					\
+		if( next & 1 )																\
+			EXTRA_S |= 0xff800000;													\
+	}																				\
+	else																			\
+	{																				\
+		EXTRA_S = OP & 0x7e;														\
+																					\
+		if( OP & 1 )																\
+			EXTRA_S |= 0xffffff80;													\
+	}																				\
+} while (0)
+
+#define decode_dis(decode)															\
+do																					\
+{																					\
+	UINT16 next_1 = READ_OP(cpustate, PC);											\
+																					\
+	PC += 2;																		\
+	cpustate->instruction_length = 2;												\
+																					\
+	(decode)->sub_type = DD(next_1);												\
+																					\
+	if( E_BIT(next_1) )																\
+	{																				\
+		UINT16 next_2 = READ_OP(cpustate, PC);										\
+																					\
+		PC += 2;																	\
+		cpustate->instruction_length = 3;											\
+																					\
+		EXTRA_S = next_2;															\
+		EXTRA_S |= ((next_1 & 0xfff) << 16);										\
+																					\
+		if( S_BIT_CONST(next_1) )													\
+		{																			\
+			EXTRA_S |= 0xf0000000;													\
+		}																			\
+	}																				\
+	else																			\
+	{																				\
+		EXTRA_S = next_1 & 0xfff;													\
+																					\
+		if( S_BIT_CONST(next_1) )													\
+		{																			\
+			EXTRA_S |= 0xfffff000;													\
+		}																			\
+	}																				\
+} while (0)
+
+#define decode_lim(decode)															\
+do																					\
+{																					\
+	UINT32 next = READ_OP(cpustate, PC);											\
+	PC += 2;																		\
+	cpustate->instruction_length = 2;												\
+																					\
+	(decode)->sub_type = X_CODE(next);												\
+																					\
+	if( E_BIT(next) )																\
+	{																				\
+		EXTRA_U = ((next & 0xfff) << 16) | READ_OP(cpustate, PC);					\
+		PC += 2;																	\
+		cpustate->instruction_length = 3;											\
+	}																				\
+	else																			\
+	{																				\
+		EXTRA_U = next & 0xfff;														\
+	}																				\
+} while (0)
+
+#define RRdecode(decode, dlocal, slocal)											\
+do																					\
+{																					\
+	check_delay_PC();																\
+	decode_RR(decode, dlocal, slocal);												\
+} while (0)
+
+#define RRlimdecode(decode, dlocal, slocal)											\
+do																					\
+{																					\
+	decode_lim(decode);																\
+	check_delay_PC();																\
+	decode_RR(decode, dlocal, slocal);												\
+} while (0)
+
+#define RRconstdecode(decode, dlocal, slocal)										\
+do																					\
+{																					\
+	decode_const(decode);															\
+	check_delay_PC();																\
+	decode_RR(decode, dlocal, slocal);												\
+} while (0)
+
+#define RRdisdecode(decode, dlocal, slocal)											\
+do																					\
+{																					\
+	decode_dis(decode);																\
+	check_delay_PC();																\
+	decode_RR(decode, dlocal, slocal);												\
+} while (0)
+
+#define RRdecodewithHflag(decode, dlocal, slocal)									\
+do																					\
+{																					\
+	check_delay_PC();																\
+	(decode)->src = SRC_CODE;														\
+	(decode)->dst = DST_CODE;														\
+	decode_source(decode, slocal, GET_H);											\
+	decode_dest(decode, dlocal, GET_H);												\
+																					\
+	if(GET_H)																		\
+		if(slocal == 0 && dlocal == 0)												\
+			DEBUG_PRINTF(("MOV with hflag and 2 GRegs! PC = %08X\n",PPC));			\
+} while (0)
+
+#define Rimmdecode(decode, dlocal, nbit)											\
+do																					\
+{																					\
+	decode_immediate(decode, nbit);													\
+	check_delay_PC();																\
+	(decode)->dst = DST_CODE;														\
+	decode_dest(decode, dlocal, 0);													\
+} while (0)
+
+#define Rndecode(decode, dlocal)													\
+do																					\
+{																					\
+	check_delay_PC();																\
+	(decode)->dst = DST_CODE;														\
+	decode_dest(decode, dlocal, 0);													\
+} while (0)
+
+#define RimmdecodewithHflag(decode, dlocal, nbit)									\
+do																					\
+{																					\
+	decode_immediate(decode, nbit);													\
+	check_delay_PC();																\
+	(decode)->dst = DST_CODE;														\
+	decode_dest(decode, dlocal, GET_H);												\
+} while (0)
+
+#define Lndecode(decode)															\
+do																					\
+{																					\
+	check_delay_PC();																\
+	(decode)->dst = DST_CODE;														\
+	decode_dest(decode, LOCAL, 0);													\
+} while (0)
+
+#define LLdecode(decode)															\
+do																					\
+{																					\
+	check_delay_PC();																\
+	decode_LL(decode);																\
+} while (0)
+
+#define LLextdecode(decode)															\
+do																					\
+{																					\
+	cpustate->instruction_length = 2;												\
+	EXTRA_U = READ_OP(cpustate, PC);												\
+	PC += 2;																		\
+	check_delay_PC();																\
+	decode_LL(decode);																\
+} while (0)
+
+#define LRdecode(decode, slocal)													\
+do																					\
+{																					\
+	check_delay_PC();																\
+	decode_LR(decode, slocal);														\
+} while (0)
+
+#define LRconstdecode(decode, slocal)												\
+do																					\
+{																					\
+	decode_const(decode);															\
+	check_delay_PC();																\
+	decode_LR(decode, slocal);														\
+} while (0)
+
+#define PCreldecode(decode)															\
+do																					\
+{																					\
+	decode_pcrel(decode);															\
+	check_delay_PC();																\
+} while (0)
+
+#define PCadrdecode(decode)															\
+do																					\
+{																					\
+	check_delay_PC();																\
+} while (0)
+
+#define no_decode(decode)															\
+do																					\
+{																					\
+} while (0)
+
+
+static INLINE void execute_br(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	/* Reip - TODO: if in get_pcrel() is read the next pc, do i need to increment the pc?*/
-	/* MooglyGuy - No, you need to decrement it by two, since after e132xs_execute() you'll
-	               be incrementing PC by two. If you don't decrement, it'll skip over the
-	               next opcode. See below. */
 	PPC = PC;
-	PC += rel;
-/*	PC -= 2;*/
+	PC += EXTRA_S;
 	SET_M(0);
 
-	/*TODO: change when there's latency*/
-/*	if target is on-chip cache*/
-	e132xs_ICount -= 2;
-/*	else 2 + memory read latency*/
-
+	hyperstone_ICount -= cpustate->clock_cycles_2;
 }
 
-void execute_dbr(INT32 rel)
+static INLINE void execute_dbr(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	/* Reip - TODO: if in get_pcrel() is read the next pc, do i need to increment the pc?*/
-	/*              block all the exception except the reset*/
-	/* MooglyGuy - Well, I'm not quite sure about that. */
+	cpustate->delay.delay_cmd = DELAY_EXECUTE;
+	cpustate->delay.delay_pc  = PC + EXTRA_S;
 
-	e132xs.delay_pc = PC + rel;
-	e132xs.delay    = DELAY_TAKEN;
+	cpustate->intblock = 3;
 
-	/*TODO: change when there's latency*/
-/*	if target in on-chip cache*/
-	e132xs_ICount -= 1;
-/*	else 1 + memory read latency cycles exceeding (dealy instruction cycles - 1)*/
+	/* a taken delayed branch costs 2 cycles, as in current MAME
+	   (the conditional handlers add the other one) */
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void execute_trap(UINT32 addr)
-{
-	UINT32 write_addr;
 
-	write_addr = GET_FP + GET_FL;
-	WRITE_W(write_addr, (PC & 0xfffffffe) | GET_S);
-	WRITE_W(write_addr + 1, SR); /*TODO: or +4 because it's 32bit?*/
-	SET_FP(write_addr);
+static void execute_trap(hyperstone_state *cpustate, UINT32 addr)
+{
+	UINT8 reg;
+	UINT32 oldSR;
+	reg = GET_FP + GET_FL;
+
+	SET_ILC(cpustate->instruction_length & 3);
+
+	oldSR = SR;
+
 	SET_FL(6);
+	SET_FP(reg);
+
+	SET_L_REG(0, (PC & 0xfffffffe) | GET_S);
+	SET_L_REG(1, oldSR);
+
 	SET_M(0);
 	SET_T(0);
 	SET_L(1);
 	SET_S(1);
+
 	PPC = PC;
 	PC = addr;
-	PC -= 2;
 
-	e132xs_ICount -= 2;	/* TODO: + delay...*/
+	hyperstone_ICount -= cpustate->clock_cycles_2;
 }
 
-void e132xs_init(void)
+
+static void execute_int(hyperstone_state *cpustate, UINT32 addr)
 {
-	int cpu = cpu_getactivecpu();
+	UINT8 reg;
+	UINT32 oldSR;
+	reg = GET_FP + GET_FL;
 
-	/*TODO: add the reserved registers too? and the local registers too?*/
+	SET_ILC(cpustate->instruction_length & 3);
 
-	state_save_register_UINT32("e132xs", cpu, "PC",  &PC,  1);
-	state_save_register_UINT32("e132xs", cpu, "SR",  &SR,  1);
-	state_save_register_UINT32("e132xs", cpu, "FER", &FER, 1);
-	state_save_register_UINT32("e132xs", cpu, "SP",  &SP,  1);
-	state_save_register_UINT32("e132xs", cpu, "UB",  &UB,  1);
-	state_save_register_UINT32("e132xs", cpu, "BCR", &BCR, 1);
-	state_save_register_UINT32("e132xs", cpu, "TPR", &TPR, 1);
-	state_save_register_UINT32("e132xs", cpu, "TCR", &TCR, 1);
-	state_save_register_UINT32("e132xs", cpu, "TR",  &TR,  1);
-	state_save_register_UINT32("e132xs", cpu, "WCR", &WCR, 1);
-	state_save_register_UINT32("e132xs", cpu, "ISR", &ISR, 1);
-	state_save_register_UINT32("e132xs", cpu, "FCR", &FCR, 1);
-	state_save_register_UINT32("e132xs", cpu, "MCR", &MCR, 1);
-}
+	oldSR = SR;
 
-void e132xs_reset(void *param)
-{
-	/*TODO: other to do at reset?*/
+	SET_FL(2);
+	SET_FP(reg);
 
+	SET_L_REG(0, (PC & 0xfffffffe) | GET_S);
+	SET_L_REG(1, oldSR);
+
+	SET_M(0);
+	SET_T(0);
+	SET_L(1);
 	SET_S(1);
+	SET_I(1);
+
+	PPC = PC;
+	PC = addr;
+
+	hyperstone_ICount -= cpustate->clock_cycles_2;
+}
+
+/* TODO: mask Parity Error and Extended Overflow exceptions */
+static void execute_exception(hyperstone_state *cpustate, UINT32 addr)
+{
+	UINT8 reg;
+	UINT32 oldSR;
+	reg = GET_FP + GET_FL;
+
+	SET_ILC(cpustate->instruction_length & 3);
+
+	oldSR = SR;
+
+	SET_FP(reg);
+	SET_FL(2);
+
+	SET_L_REG(0, (PC & 0xfffffffe) | GET_S);
+	SET_L_REG(1, oldSR);
+
+	SET_M(0);
+	SET_T(0);
+	SET_L(1);
+	SET_S(1);
+
+	PPC = PC;
+	PC = addr;
+
+	DEBUG_PRINTF(("EXCEPTION! PPC = %08X PC = %08X\n",PPC-2,PC-2));
+	hyperstone_ICount -= cpustate->clock_cycles_2;
+}
+
+static void execute_software(hyperstone_state *cpustate, struct regs_decode *decode)
+{
+	UINT8 reg;
+	UINT32 oldSR;
+	UINT32 addr;
+	UINT32 stack_of_dst;
+
+	SET_ILC(1);
+
+	addr = get_emu_code_addr(cpustate, (OP & 0xff00) >> 8);
+	reg = GET_FP + GET_FL;
+
+	/*since it's sure the register is in the register part of the stack, */
+	/*set the stack address to a value above the highest address */
+	/*that can be set by a following frame instruction */
+	stack_of_dst = (SP & ~0xff) + 64*4 + (((GET_FP + decode->dst) % 64) * 4); /*converted to 32bits offset */
+
+	oldSR = SR;
+
 	SET_FL(6);
-	SET_FP(1);
+	SET_FP(reg);
 
-	PC = get_trap_addr(RESET);
+	SET_L_REG(0, stack_of_dst);
+	SET_L_REG(1, SREG);
+	SET_L_REG(2, SREGF);
+	SET_L_REG(3, (PC & 0xfffffffe) | GET_S);
+	SET_L_REG(4, oldSR);
+
+	SET_M(0);
+	SET_T(0);
+	SET_L(1);
+
+	PPC = PC;
+	PC = addr;
 }
 
-void e132xs_exit(void)
-{
-	/* nothing */
-}
 
-int e132xs_execute(int cycles)
-{
-	e132xs_ICount = cycles;
+/*
+    IRQ lines :
+        0 - IO2     (trap 48)
+        1 - IO1     (trap 49)
+        2 - INT4    (trap 50)
+        3 - INT3    (trap 51)
+        4 - INT2    (trap 52)
+        5 - INT1    (trap 53)
+        6 - IO3     (trap 54)
+        7 - TIMER   (trap 55)
+*/
 
-	do
+#define INT1_LINE_STATE		((ISR >> 0) & 1)
+#define INT2_LINE_STATE		((ISR >> 1) & 1)
+#define INT3_LINE_STATE		((ISR >> 2) & 1)
+#define INT4_LINE_STATE		((ISR >> 3) & 1)
+#define IO1_LINE_STATE		((ISR >> 4) & 1)
+#define IO2_LINE_STATE		((ISR >> 5) & 1)
+#define IO3_LINE_STATE		((ISR >> 6) & 1)
+
+static void check_interrupts(hyperstone_state *cpustate)
+{
+	/* Interrupt-Lock flag isn't set */
+	if (GET_L || cpustate->intblock > 0)
+		return;
+
+	/* quick exit if nothing */
+	if (!cpustate->timer_int_pending && (ISR & 0x7f) == 0)
+		return;
+
+	/* IO3 is priority 5; state is in bit 6 of ISR; FCR bit 10 enables input and FCR bit 8 inhibits interrupt */
+	if (IO3_LINE_STATE && (FCR & 0x00000500) == 0x00000400)
 	{
-		PPC = PC;	/* copy PC to previous PC */
-
-		if( e132xs.delay == DELAY_EXECUTE )
-		{
-			/*TODO: should i use change_pc32bedw or something similar?*/
-			PC = e132xs.delay_pc;
-			e132xs.delay_pc = 0;
-			e132xs.delay = NO_DELAY;
-		}
-
-		CALL_MAME_DEBUG;
-
-		OP = READ_OP(PC);
-
-		log_cb(RETRO_LOG_DEBUG, LOGPRE "Executing opcode %04x at PC %08x\n", OP, PC );
-
-		if(GET_H)
-		{
-			h_clear = 1;
-		}
-
-		e132xs_op[(OP & 0xff00) >> 8]();
-
-		if(h_clear == 1)
-		{
-			SET_H(0);
-			h_clear = 0; 
-		}
-
-		PC += 2;
-
-		if( e132xs.delay == DELAY_TAKEN )
-		{
-			e132xs.delay--;
-		}
-
-	} while( e132xs_ICount > 0 );
-
-	return cycles - e132xs_ICount;  /*TODO: check this*/
-}
-
-unsigned e132xs_get_context(void *regs)
-{
-	/* copy the context */
-	if( regs )
-		*(e132xs_regs *)regs = e132xs;
-
-	/* return the context size */
-	return sizeof(e132xs_regs);
-}
-
-void e132xs_set_context(void *regs)
-{
-	/* copy the context */
-	if (regs)
-		e132xs = *(e132xs_regs *)regs;
-
-	/*TODO: other to do? check interrupt?*/
-
-}
-
-unsigned e132xs_get_reg(int regnum)
-{
-	switch( regnum )
-	{
-		case REG_PC:
-		case E132XS_PC:			return PC;
-		case E132XS_SR:			return SR;
-		case E132XS_FER:		return FER;
-		case REG_SP:
-		case E132XS_SP:			return SP;
-		case E132XS_UB:			return UB;
-		case E132XS_BCR:		return BCR;
-		case E132XS_TPR:		return TPR;
-		case E132XS_TCR:		return TCR;
-		case E132XS_TR:			return TR;
-		case E132XS_WCR:		return WCR;
-		case E132XS_ISR:		return ISR;
-		case E132XS_FCR:		return FCR;
-
-		case REG_PREVIOUSPC:	return PPC;
-
-		default:
-			if (regnum <= REG_SP_CONTENTS)
-			{
-				/*TODO: add stack*/
-			}
+		execute_int(cpustate, get_trap_addr(cpustate, TRAPNO_IO3));
+		(*cpustate->irq_callback)(IRQ_IO3);
+		return;
 	}
 
-	return 0;
-}
-
-void e132xs_set_reg(int regnum, unsigned val)
-{
-	switch( regnum )
+	/* timer int might be priority 6 if FCR bits 20-21 == 3; FCR bit 23 inhibits interrupt */
+	if (cpustate->timer_int_pending && (FCR & 0x00b00000) == 0x00300000)
 	{
-		case REG_PC:
-		case E132XS_PC:			PC  = val;	break;
-		case E132XS_SR:			SR  = val;	break;
-		case E132XS_FER:		FER = val;	break;
-		case REG_SP:
-		case E132XS_SP:			SP  = val;	break;
-		case E132XS_UB:			UB  = val;	break;
-		case E132XS_BCR:		BCR = val;	break;
-		case E132XS_TPR:		TPR = val;	break;
-		case E132XS_TCR:		TCR = val;	break;
-		case E132XS_TR:			TR  = val;	break;
-		case E132XS_WCR:		WCR = val;	break;
-		case E132XS_ISR:		ISR = val;	break;
-		case E132XS_FCR:		FCR = val;	break;
-
-		default:
-			if (regnum <= REG_SP_CONTENTS)
-			{
-				/*TODO: add stack*/
-			}
+		cpustate->timer_int_pending = 0;
+		execute_int(cpustate, get_trap_addr(cpustate, TRAPNO_TIMER));
+		return;
 	}
 
-}
-
-void e132xs_set_irq_line(int irqline, int state)
-{
-}
-
-void e132xs_set_irq_callback(int (*callback)(int irqline))
-{
-}
-
-const char *e132xs_info(void *context, int regnum)
-{
-	static char buffer[16][47+1]; /* TODO: check the length!*/
-	static int which = 0;
-	e132xs_regs *r = context;
-
-	which = (which+1) % 16;
-	buffer[which][0] = '\0';
-	if( !context )
-		r = &e132xs;
-
-	switch (regnum)
+	/* INT1 is priority 7; state is in bit 0 of ISR; FCR bit 28 inhibits interrupt */
+	if (INT1_LINE_STATE && (FCR & 0x10000000) == 0x00000000)
 	{
-		case CPU_INFO_REG+E132XS_PC:  sprintf(buffer[which], "PC:%08X",  r->global_regs[0]); break;
-		case CPU_INFO_REG+E132XS_SR:  sprintf(buffer[which], "SR:%08X",  r->global_regs[1]); break;
-		case CPU_INFO_REG+E132XS_FER: sprintf(buffer[which], "FER:%08X", r->global_regs[2]); break;
-		case CPU_INFO_REG+E132XS_SP:  sprintf(buffer[which], "SP:%08X",  r->global_regs[18]); break;
-		case CPU_INFO_REG+E132XS_UB:  sprintf(buffer[which], "UB:%08X",  r->global_regs[19]); break;
-		case CPU_INFO_REG+E132XS_BCR: sprintf(buffer[which], "BCR:%08X", r->global_regs[20]); break;
-		case CPU_INFO_REG+E132XS_TPR: sprintf(buffer[which], "TPR:%08X", r->global_regs[21]); break;
-		case CPU_INFO_REG+E132XS_TCR: sprintf(buffer[which], "TCR:%08X", r->global_regs[22]); break;
-		case CPU_INFO_REG+E132XS_TR:  sprintf(buffer[which], "TR:%08X",  r->global_regs[23]); break;
-		case CPU_INFO_REG+E132XS_WCR: sprintf(buffer[which], "WCR:%08X", r->global_regs[24]); break;
-		case CPU_INFO_REG+E132XS_ISR: sprintf(buffer[which], "ISR:%08X", r->global_regs[25]); break;
-		case CPU_INFO_REG+E132XS_FCR: sprintf(buffer[which], "FCR:%08X", r->global_regs[26]); break;
-		case CPU_INFO_REG+E132XS_MCR: sprintf(buffer[which], "MCR:%08X", r->global_regs[27]); break;
-		case CPU_INFO_REG+E132XS_G0:  sprintf(buffer[which], "G0 :%08X", r->global_regs[0]); break;
-		case CPU_INFO_REG+E132XS_G1:  sprintf(buffer[which], "G1 :%08X", r->global_regs[1]); break;
-		case CPU_INFO_REG+E132XS_G2:  sprintf(buffer[which], "G2 :%08X", r->global_regs[2]); break;
-		case CPU_INFO_REG+E132XS_G3:  sprintf(buffer[which], "G3 :%08X", r->global_regs[3]); break;
-		case CPU_INFO_REG+E132XS_G4:  sprintf(buffer[which], "G4 :%08X", r->global_regs[4]); break;
-		case CPU_INFO_REG+E132XS_G5:  sprintf(buffer[which], "G5 :%08X", r->global_regs[5]); break;
-		case CPU_INFO_REG+E132XS_G6:  sprintf(buffer[which], "G6 :%08X", r->global_regs[6]); break;
-		case CPU_INFO_REG+E132XS_G7:  sprintf(buffer[which], "G7 :%08X", r->global_regs[7]); break;
-		case CPU_INFO_REG+E132XS_G8:  sprintf(buffer[which], "G8 :%08X", r->global_regs[8]); break;
-		case CPU_INFO_REG+E132XS_G9:  sprintf(buffer[which], "G9 :%08X", r->global_regs[9]); break;
-		case CPU_INFO_REG+E132XS_G10: sprintf(buffer[which], "G10:%08X", r->global_regs[10]); break;
-		case CPU_INFO_REG+E132XS_G11: sprintf(buffer[which], "G11:%08X", r->global_regs[11]); break;
-		case CPU_INFO_REG+E132XS_G12: sprintf(buffer[which], "G12:%08X", r->global_regs[12]); break;
-		case CPU_INFO_REG+E132XS_G13: sprintf(buffer[which], "G13:%08X", r->global_regs[13]); break;
-		case CPU_INFO_REG+E132XS_G14: sprintf(buffer[which], "G14:%08X", r->global_regs[14]); break;
-		case CPU_INFO_REG+E132XS_G15: sprintf(buffer[which], "G15:%08X", r->global_regs[15]); break;
-		case CPU_INFO_REG+E132XS_L0:  sprintf(buffer[which], "L0 :%08X", r->local_regs[0]); break;
-		case CPU_INFO_REG+E132XS_L1:  sprintf(buffer[which], "L1 :%08X", r->local_regs[1]); break;
-		case CPU_INFO_REG+E132XS_L2:  sprintf(buffer[which], "L2 :%08X", r->local_regs[2]); break;
-		case CPU_INFO_REG+E132XS_L3:  sprintf(buffer[which], "L3 :%08X", r->local_regs[3]); break;
-		case CPU_INFO_REG+E132XS_L4:  sprintf(buffer[which], "L4 :%08X", r->local_regs[4]); break;
-		case CPU_INFO_REG+E132XS_L5:  sprintf(buffer[which], "L5 :%08X", r->local_regs[5]); break;
-		case CPU_INFO_REG+E132XS_L6:  sprintf(buffer[which], "L6 :%08X", r->local_regs[6]); break;
-		case CPU_INFO_REG+E132XS_L7:  sprintf(buffer[which], "L7 :%08X", r->local_regs[7]); break;
-		case CPU_INFO_REG+E132XS_L8:  sprintf(buffer[which], "L8 :%08X", r->local_regs[8]); break;
-		case CPU_INFO_REG+E132XS_L9:  sprintf(buffer[which], "L9 :%08X", r->local_regs[9]); break;
-		case CPU_INFO_REG+E132XS_L10: sprintf(buffer[which], "L10:%08X", r->local_regs[10]); break;
-		case CPU_INFO_REG+E132XS_L11: sprintf(buffer[which], "L11:%08X", r->local_regs[11]); break;
-		case CPU_INFO_REG+E132XS_L12: sprintf(buffer[which], "L12:%08X", r->local_regs[12]); break;
-		case CPU_INFO_REG+E132XS_L13: sprintf(buffer[which], "L13:%08X", r->local_regs[13]); break;
-		case CPU_INFO_REG+E132XS_L14: sprintf(buffer[which], "L14:%08X", r->local_regs[14]); break;
-		case CPU_INFO_REG+E132XS_L15: sprintf(buffer[which], "L15:%08X", r->local_regs[15]); break;
-		case CPU_INFO_FLAGS:
-			sprintf(buffer[which], "%c%c%c%c%c%c%c%c%c%c%c%c FTE:%x FRM:%x ILC:%x FL:%x FP:%x",
-				r->global_regs[1] & 0x40000 ? 'S':'.',
-				r->global_regs[1] & 0x20000 ? 'P':'.',
-				r->global_regs[1] & 0x10000 ? 'T':'.',
-				r->global_regs[1] & 0x80000 ? 'L':'.',
-				r->global_regs[1] & 0x00080 ? 'I':'.',
-				r->global_regs[1] & 0x00040 ? '?':'.',
-				r->global_regs[1] & 0x00020 ? 'H':'.',
-				r->global_regs[1] & 0x00010 ? 'M':'.',
-				r->global_regs[1] & 0x00008 ? 'V':'.',
-				r->global_regs[1] & 0x00004 ? 'N':'.',
-				r->global_regs[1] & 0x00002 ? 'Z':'.',
-				r->global_regs[1] & 0x00001 ? 'C':'.',
-				(r->global_regs[1] & 0x00001f00)>>8,
-				(r->global_regs[1] & 0x00006000)>>13,
-				(r->global_regs[1] & 0x00180000)>>19,
-				(r->global_regs[1] & 0x01e00000)>>21,
-				(r->global_regs[1] & 0xfe000000)>>25);
-			break;
-
-		case CPU_INFO_NAME: return "E1-32XS";
-		case CPU_INFO_FAMILY: return "Hyperstone E1-32XS";
-		case CPU_INFO_VERSION: return "0.1";
-		case CPU_INFO_FILE: return __FILE__;
-		case CPU_INFO_CREDITS: return "Copyright Pierpaolo Prazzoli and Ryan Holtz";
-		case CPU_INFO_REG_LAYOUT: return (const char *)e132xs_reg_layout;
-		case CPU_INFO_WIN_LAYOUT: return (const char *)e132xs_win_layout;
+		execute_int(cpustate, get_trap_addr(cpustate, TRAPNO_INT1));
+		(*cpustate->irq_callback)(IRQ_INT1);
+		return;
 	}
-	return buffer[which];
+
+	/* timer int might be priority 8 if FCR bits 20-21 == 2; FCR bit 23 inhibits interrupt */
+	if (cpustate->timer_int_pending && (FCR & 0x00b00000) == 0x00200000)
+	{
+		cpustate->timer_int_pending = 0;
+		execute_int(cpustate, get_trap_addr(cpustate, TRAPNO_TIMER));
+		return;
+	}
+
+	/* INT2 is priority 9; state is in bit 1 of ISR; FCR bit 29 inhibits interrupt */
+	if (INT2_LINE_STATE && (FCR & 0x20000000) == 0x00000000)
+	{
+		execute_int(cpustate, get_trap_addr(cpustate, TRAPNO_INT2));
+		(*cpustate->irq_callback)(IRQ_INT2);
+		return;
+	}
+
+	/* timer int might be priority 10 if FCR bits 20-21 == 1; FCR bit 23 inhibits interrupt */
+	if (cpustate->timer_int_pending && (FCR & 0x00b00000) == 0x00100000)
+	{
+		cpustate->timer_int_pending = 0;
+		execute_int(cpustate, get_trap_addr(cpustate, TRAPNO_TIMER));
+		return;
+	}
+
+	/* INT3 is priority 11; state is in bit 2 of ISR; FCR bit 30 inhibits interrupt */
+	if (INT3_LINE_STATE && (FCR & 0x40000000) == 0x00000000)
+	{
+		execute_int(cpustate, get_trap_addr(cpustate, TRAPNO_INT3));
+		(*cpustate->irq_callback)(IRQ_INT3);
+		return;
+	}
+
+	/* timer int might be priority 12 if FCR bits 20-21 == 0; FCR bit 23 inhibits interrupt */
+	if (cpustate->timer_int_pending && (FCR & 0x00b00000) == 0x00000000)
+	{
+		cpustate->timer_int_pending = 0;
+		execute_int(cpustate, get_trap_addr(cpustate, TRAPNO_TIMER));
+		return;
+	}
+
+	/* INT4 is priority 13; state is in bit 3 of ISR; FCR bit 31 inhibits interrupt */
+	if (INT4_LINE_STATE && (FCR & 0x80000000) == 0x00000000)
+	{
+		execute_int(cpustate, get_trap_addr(cpustate, TRAPNO_INT4));
+		(*cpustate->irq_callback)(IRQ_INT4);
+		return;
+	}
+
+	/* IO1 is priority 14; state is in bit 4 of ISR; FCR bit 2 enables input and FCR bit 0 inhibits interrupt */
+	if (IO1_LINE_STATE && (FCR & 0x00000005) == 0x00000004)
+	{
+		execute_int(cpustate, get_trap_addr(cpustate, TRAPNO_IO1));
+		(*cpustate->irq_callback)(IRQ_IO1);
+		return;
+	}
+
+	/* IO2 is priority 15; state is in bit 5 of ISR; FCR bit 6 enables input and FCR bit 4 inhibits interrupt */
+	if (IO2_LINE_STATE && (FCR & 0x00000050) == 0x00000040)
+	{
+		execute_int(cpustate, get_trap_addr(cpustate, TRAPNO_IO2));
+		(*cpustate->irq_callback)(IRQ_IO2);
+		return;
+	}
 }
 
-unsigned e132xs_dasm(char *buffer, unsigned pc)
+static void set_irq_line(hyperstone_state *cpustate, int irqline, int state)
 {
-#ifdef MAME_DEBUG
-	return dasm_e132xs( buffer, pc );
-#else
-	sprintf(buffer, "$%08x", READ_OP(pc));
-	return 1;
-#endif
+	if (state)
+		ISR |= 1 << irqline;
+	else
+		ISR &= ~(1 << irqline);
 }
-
 
 /* Opcodes */
-/*TODO: Add the opcodes inline?*/
 
-void e132xs_chk(void)
+static INLINE void hyperstone_chk(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	UINT32 val1, val2;
+	UINT32 addr = get_trap_addr(cpustate, TRAPNO_RANGE_ERROR);
 
-	if( S_BIT )
+	if( SRC_IS_SR )
 	{
-		val1 = GET_L_REG(S_CODE);
+		if( DREG == 0 )
+			execute_exception(cpustate, addr);
 	}
 	else
 	{
-		val1 = GET_G_REG(S_CODE);
+		if( SRC_IS_PC )
+		{
+			if( DREG >= SREG )
+				execute_exception(cpustate, addr);
+		}
+		else
+		{
+			if( DREG > SREG )
+				execute_exception(cpustate, addr);
+		}
 	}
 
-	if( D_BIT )
-	{
-		val2 = GET_L_REG(D_CODE);
-	}
-	else
-	{
-		val2 = GET_G_REG(D_CODE);
-	}
-
-	/*TODO: test it with Rs = PC and CHK, PC, PC*/
-
-	/*if CHK, L0, L0 -> NOP, only in the debugger, here it's the same*/
-	if( (!(S_CODE == SR_CODE && !S_BIT) && (val2 > val1)) || ((S_CODE == SR_CODE && !S_BIT) && (val2 == 0)) )
-	{
-		UINT32 addr = get_trap_addr(RANGE_ERROR);
-		execute_trap(addr);
-	}
-	if((S_CODE == PC_CODE && !S_BIT) && (D_CODE == PC_CODE && !D_BIT))
-	{
-		UINT32 addr = get_trap_addr(RANGE_ERROR);
-		execute_trap(addr);
-	}
-
-	e132xs_ICount -= 1;
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_movd(void)
+static INLINE void hyperstone_movd(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	/*Rd denotes PC*/
-	if( D_CODE == PC_CODE && !D_BIT )
+	if( DST_IS_PC ) /* Rd denotes PC */
 	{
-		/* RET instruction*/
+		/* RET instruction */
 
-		unsigned char old_s, old_l;
-		UINT8 difference; /*really it's 7 bits*/
+		UINT8 old_s, old_l;
+		INT8 difference; /* really it's 7 bits */
 
-		if( (S_CODE == PC_CODE && !S_BIT) || (S_CODE == SR_CODE && !S_BIT) )
-		{	/*future expansion*/
-			log_cb(RETRO_LOG_DEBUG, LOGPRE "Denoted PC or SR used in RET instruction @ %x\n", PC );
+		if( SRC_IS_PC || SRC_IS_SR )
+		{
+			DEBUG_PRINTF(("Denoted PC or SR in RET instruction. PC = %08X\n", PC));
 		}
 		else
 		{
@@ -1156,1264 +1491,897 @@ void e132xs_movd(void)
 			old_l = GET_L;
 			PPC = PC;
 
-			if( S_BIT )
-			{
-				PC = GET_L_REG(S_CODE) & 0xfffffffe;
-				SR = (GET_L_REG(S_CODE + INC) & 0xffe00000) | ((GET_L_REG(S_CODE) & 0x01) << 18 ) | (GET_L_REG(S_CODE + INC) & 0x3ffff);
-				SET_S(GET_L_REG(S_CODE) & 0x01);
-			}
-			else
-			{
-				PC = GET_G_REG(S_CODE) & 0xfffffffe;
-				SR = (GET_G_REG(S_CODE + INC) & 0xffe00000) | ((GET_G_REG(S_CODE) & 0x01) << 18 ) | (GET_G_REG(S_CODE + INC) & 0x3ffff);
-				SET_S(GET_G_REG(S_CODE) & 0x01);
-			}
+			SET_PC(SREG);
+			SR = (SREGF & 0xffe00000) | ((SREG & 0x01) << 18 ) | (SREGF & 0x3ffff);
+			if (cpustate->intblock < 1)
+				cpustate->intblock = 1;
 
-			SET_ILC(0);
+			cpustate->instruction_length = 0; /* undefined */
 
 			if( (!old_s && GET_S) || (!GET_S && !old_l && GET_L))
 			{
-				UINT32 addr = get_trap_addr(PRIVILEGE_ERROR);
-				execute_trap(addr);
+				UINT32 addr = get_trap_addr(cpustate, TRAPNO_PRIVILEGE_ERROR);
+				execute_exception(cpustate, addr);
 			}
 
-			difference = GET_FP - ( ( SP & 0x1fc ) >> 2 );
+			difference = GET_FP - ((SP & 0x1fc) >> 2);
 
-			/* bit 6 of difference is sign*/
-			if( difference & 0x40 ) /*else it's finished*/
+			/* convert to 8 bits */
+			if(difference > 63)
+				difference = (INT8)(difference|0x80);
+			else if( difference < -64 )
+				difference = difference & 0x7f;
+
+			if( difference < 0 ) /*else it's finished */
 			{
 				do
 				{
 					SP -= 4;
-
-					SET_L_REG( ( SP & 0xfc ), READ_W( SP ) );
-
+					SET_ABS_L_REG(((SP & 0xfc) >> 2), READ_W(cpustate, SP));
 					difference++;
-					difference = ((difference & 0x7f) + ((difference & 0x80) >> 7)) & 0x7f; /*TODO: ok?*/
 
-				} while( !( difference & 0x40 ) );
+				} while(difference != 0);
 			}
 		}
 
-		/*TODO: no 1!*/
-		e132xs_ICount -= 1;
+		/*TODO: no 1! */
+		hyperstone_ICount -= cpustate->clock_cycles_1;
 	}
-	/*Rd doesn't denote PC and Rs denotes SR*/
-	else if( S_CODE == SR_CODE && !S_BIT )
+	else if( SRC_IS_SR ) /* Rd doesn't denote PC and Rs denotes SR */
 	{
-		SET_RD(0, NOINC);
-		SET_RD(0, INC);
+		SET_DREG(0);
+		SET_DREGF(0);
 		SET_Z(1);
 		SET_N(0);
-		/*SET_V(); */ /*undefined*/
 
-		e132xs_ICount -= 2;
+		hyperstone_ICount -= cpustate->clock_cycles_2;
 	}
-	/*Rd doesn't denote PC and Rs doesn't denote SR*/
-	else
+	else /* Rd doesn't denote PC and Rs doesn't denote SR */
 	{
-		UINT32 val1, val2;
 		UINT64 tmp;
 
-		if( S_BIT )
-		{
-			val1 = GET_L_REG(S_CODE);
-			val2 = GET_L_REG(S_CODE + INC);
-		}
-		else
-		{
-			val1 = GET_G_REG(S_CODE);
-			val2 = GET_G_REG(S_CODE + INC);
-		}
+		SET_DREG(SREG);
+		SET_DREGF(SREGF);
 
-		SET_RD(val1, NOINC);
-		SET_RD(val2, INC);
-		tmp = COMBINE_U64_U32_U32(val1, val2);
-		SET_Z(tmp == 0 ? 1 : 0);
-		SET_N(SIGN_BIT(val1));
-		/*SET_V(); */ /*undefined*/
+		tmp = CONCAT_64(SREG, SREGF);
+		SET_Z( tmp == 0 ? 1 : 0 );
+		SET_N( SIGN_BIT(SREG) );
 
-		e132xs_ICount -= 2;
+		hyperstone_ICount -= cpustate->clock_cycles_2;
 	}
 }
 
-void e132xs_divu(void)
+static INLINE void hyperstone_divu(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	UINT64 dividend;
-	UINT32 dividend_low, dividend_high;
-	UINT32 divisor;
-
-	/*TODO: can D_CODE be PC or SR?*/
-
-	if( S_CODE == D_CODE && S_CODE == (D_CODE + INC) )
+	if( SAME_SRC_DST || SAME_SRC_DSTF )
 	{
-		log_cb(RETRO_LOG_DEBUG, LOGPRE "Denoted the same register code in DIVU instruction @ %x\n", PC );
+		DEBUG_PRINTF(("Denoted the same register code in hyperstone_divu instruction. PC = %08X\n", PC));
 	}
 	else
 	{
-		if( (S_CODE == PC_CODE && !S_BIT) && (S_CODE == SR_CODE && !S_BIT) )
+		if( SRC_IS_PC || SRC_IS_SR )
 		{
-			log_cb(RETRO_LOG_DEBUG, LOGPRE "Denoted PC / SR as source register in DIVU instruction @ %x\n", PC );
+			DEBUG_PRINTF(("Denoted PC or SR as source register in hyperstone_divu instruction. PC = %08X\n", PC));
 		}
 		else
 		{
-			if( S_BIT )
-			{
-				divisor = GET_L_REG(S_CODE);
-			}
-			else
-			{
-				divisor = GET_G_REG(S_CODE);
-			}
+			UINT64 dividend;
 
-			if( D_BIT )
-			{
-				dividend_high = GET_L_REG(D_CODE);
-				dividend_low  = GET_L_REG(D_CODE + INC);
-			}
-			else
-			{
-				dividend_high = GET_G_REG(D_CODE);
-				dividend_low  = GET_G_REG(D_CODE + INC);
-			}
+			dividend = CONCAT_64(DREG, DREGF);
 
-			dividend = COMBINE_U64_U32_U32(dividend_high, dividend_low);
-
-			if( divisor == 0 || dividend > 0xffffffff )
+			if( SREG == 0 )
 			{
-				/*Rd*/ /*Rdf -> undefined*/
-				/*Z -> undefined*/
-				/*N -> undefined*/
+				/*Rd//Rdf -> undefined */
+				/*Z -> undefined */
+				/*N -> undefined */
 				UINT32 addr;
 				SET_V(1);
-				addr = get_trap_addr(RANGE_ERROR);
-				execute_trap(addr);
+				addr = get_trap_addr(cpustate, TRAPNO_RANGE_ERROR);
+				execute_exception(cpustate, addr);
 			}
 			else
 			{
 				UINT32 quotient, remainder;
 
-				quotient = dividend / divisor;
-				remainder = dividend % divisor;
+				/* TODO: add quotient overflow */
+				quotient = dividend / SREG;
+				remainder = dividend % SREG;
 
-				SET_RD( remainder, NOINC );
-				SET_RD( quotient, INC );
-				SET_Z((quotient == 0 ? 1 : 0));
-				SET_N(SIGN_BIT(quotient));
+				SET_DREG(remainder);
+				SET_DREGF(quotient);
+
+				SET_Z( quotient == 0 ? 1 : 0 );
+				SET_N( SIGN_BIT(quotient) );
 				SET_V(0);
 			}
 		}
 	}
 
-	e132xs_ICount -= 36;
+	hyperstone_ICount -= 36 << cpustate->clock_scale;
 }
 
-void e132xs_divs(void)
+static INLINE void hyperstone_divs(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	INT64 dividend;
-	INT32 dividend_low, dividend_high;
-	INT32 divisor;
-
-	/*TODO: can D_CODE be PC or SR?*/
-
-	if( S_CODE == D_CODE && S_CODE == (D_CODE + INC) )
+	if( SAME_SRC_DST || SAME_SRC_DSTF )
 	{
-		log_cb(RETRO_LOG_DEBUG, LOGPRE "Denoted the same register code in DIVS instruction @ %x\n", PC );
+		DEBUG_PRINTF(("Denoted the same register code in hyperstone_divs instruction. PC = %08X\n", PC));
 	}
 	else
 	{
-		if( (S_CODE == PC_CODE && !S_BIT) && (S_CODE == SR_CODE && !S_BIT) )
+		if( SRC_IS_PC || SRC_IS_SR )
 		{
-			log_cb(RETRO_LOG_DEBUG, LOGPRE "Denoted PC / SR as source register in DIVS instruction @ %x\n", PC );
+			DEBUG_PRINTF(("Denoted PC or SR as source register in hyperstone_divs instruction. PC = %08X\n", PC));
 		}
 		else
 		{
-			if( S_BIT )
-			{
-				divisor = GET_L_REG(S_CODE);
-			}
-			else
-			{
-				divisor = GET_G_REG(S_CODE);
-			}
+			INT64 dividend;
 
-			if( D_BIT )
-			{
-				dividend_high = GET_L_REG(D_CODE);
-				dividend_low  = GET_L_REG(D_CODE + INC);
-			}
-			else
-			{
-				dividend_high = GET_G_REG(D_CODE);
-				dividend_low  = GET_G_REG(D_CODE + INC);
-			}
+			dividend = (INT64) CONCAT_64(DREG, DREGF);
 
-			dividend = (INT64) COMBINE_64_32_32(dividend_high, dividend_low);
-
-			if( divisor == 0 || dividend > 0xffffffff || (dividend_high & 0x80000000) )
+			if( SREG == 0 || (DREG & 0x80000000) )
 			{
-				/*Rd*/ /*Rdf -> undefined*/
-				/*Z -> undefined*/
-				/*N -> undefined*/
+				/*Rd//Rdf -> undefined */
+				/*Z -> undefined */
+				/*N -> undefined */
 				UINT32 addr;
 				SET_V(1);
-				addr = get_trap_addr(RANGE_ERROR);
-				execute_trap(addr);
+				addr = get_trap_addr(cpustate, TRAPNO_RANGE_ERROR);
+				execute_exception(cpustate, addr);
 			}
 			else
 			{
 				INT32 quotient, remainder;
 
-				quotient = dividend / divisor;
-				remainder = dividend % divisor;
-				/*a non-zero remainder has the sign bit of the dividend*/
-				/*TODO: add the above comment? isn't the dividend non-negative signed?*/
+				/* TODO: add quotient overflow */
+				quotient = dividend / ((INT32)(SREG));
+				remainder = dividend % ((INT32)(SREG));
 
-				SET_RD( remainder, NOINC );
-				SET_RD( quotient, INC );
-				SET_Z((quotient == 0 ? 1 : 0));
-				SET_N(SIGN_BIT(quotient));
+				SET_DREG(remainder);
+				SET_DREGF(quotient);
+
+				SET_Z( quotient == 0 ? 1 : 0 );
+				SET_N( SIGN_BIT(quotient) );
 				SET_V(0);
 			}
 		}
 	}
 
-	e132xs_ICount -= 36;
+	hyperstone_ICount -= 36 << cpustate->clock_scale;
 }
 
-void e132xs_xm(void)
+static INLINE void hyperstone_xm(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	UINT32 val;
-	UINT16 next_source;
-	unsigned int x_code, lim;
-
-	if( S_BIT )
+	if( SRC_IS_SR || DST_IS_SR || DST_IS_PC )
 	{
-		val = GET_L_REG(S_CODE);
+		DEBUG_PRINTF(("Denoted PC or SR in hyperstone_xm. PC = %08X\n", PC));
 	}
 	else
 	{
-		val = GET_G_REG(S_CODE);
+		switch( decode->sub_type ) /* x_code */
+		{
+			case 0:
+			case 1:
+			case 2:
+			case 3:
+				if( !SRC_IS_PC && (SREG > EXTRA_U) )
+				{
+					UINT32 addr = get_trap_addr(cpustate, TRAPNO_RANGE_ERROR);
+					execute_exception(cpustate, addr);
+				}
+				else if( SRC_IS_PC && (SREG >= EXTRA_U) )
+				{
+					UINT32 addr = get_trap_addr(cpustate, TRAPNO_RANGE_ERROR);
+					execute_exception(cpustate, addr);
+				}
+				else
+				{
+					SREG <<= decode->sub_type;
+				}
+
+				break;
+
+			case 4:
+			case 5:
+			case 6:
+			case 7:
+				decode->sub_type -= 4;
+				SREG <<= decode->sub_type;
+
+				break;
+		}
+
+		SET_DREG(SREG);
 	}
 
-	PC += 2;
-
-	next_source = READ_OP(PC);
-
-	x_code = X_CODE(next_source);
-
-	if( E_BIT(next_source) )
-	{
-		UINT16 next_source_2;
-
-		PC += 2;
-
-		next_source_2 = READ_OP(PC);
-
-		lim = ((next_source & 0xfff) << 5 ) | next_source_2;
-	}
-	else
-	{
-		lim = next_source & 0xfff;
-	}
-
-	switch( x_code )
-	{
-		case 0:
-		case 1:
-		case 2:
-		case 3:
-			if( val > lim )
-			{
-				UINT32 addr = get_trap_addr(RANGE_ERROR);
-				execute_trap(addr);
-			}
-			else
-			{
-				val <<= x_code;
-			}
-
-			break;
-
-		case 4:
-		case 5:
-		case 6:
-		case 7:
-			x_code -= 4;
-			val <<= x_code;
-
-			break;
-	}
-
-	SET_RD(val, NOINC);
-
-	e132xs_ICount -= 1;
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_mask(void)
+static INLINE void hyperstone_mask(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	INT32 val, const_val;
+	DREG = SREG & EXTRA_U;
 
-	if( S_BIT )
-	{
-		val = GET_L_REG(S_CODE);
-	}
-	else
-	{
-		val = GET_G_REG(S_CODE);
-	}
+	SET_DREG(DREG);
+	SET_Z( DREG == 0 ? 1 : 0 );
 
-	const_val = get_const();
-
-	val &= const_val;
-
-	SET_RD(val, NOINC);
-
-	SET_Z((val == 0 ? 1: 0));
-
-	e132xs_ICount -= 1;
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_sum(void)
+static INLINE void hyperstone_sum(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	UINT32 op1;
-	INT32 const_val;
+	UINT64 tmp;
 
-	if( S_BIT )
-	{
-		op1 = GET_L_REG(S_CODE);
-	}
-	else
-	{
-		if( S_CODE == SR_CODE ) /*source denotes SR*/
-			op1 = GET_C;
-		else
-			op1 = GET_G_REG(S_CODE);
-	}
+	if( SRC_IS_SR )
+		SREG = GET_C;
 
-	const_val = get_const();
+	tmp = (UINT64)(SREG) + (UINT64)(EXTRA_U);
+	CHECK_C(tmp);
+	CHECK_VADD(SREG,EXTRA_U,tmp);
 
-	if(D_CODE == PC_CODE && !D_BIT)
-		PC -= 2;
+	DREG = SREG + EXTRA_U;
 
-	op1 += const_val;
-	SET_RD(op1, NOINC);
-	SET_Z((op1 == 0 ? 1: 0));
-	SET_N(SIGN_BIT(op1)); /*sign*/
-/*	SET_V(); */ /*TODO!*/
-/*	SET_C(); */ /*carry //TODO!*/
+	SET_DREG(DREG);
 
-	e132xs_ICount -= 1;
+	if( DST_IS_PC )
+		SET_M(0);
+
+	SET_Z( DREG == 0 ? 1 : 0 );
+	SET_N( SIGN_BIT(DREG) );
+
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_sums(void)
+static INLINE void hyperstone_sums(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	INT32 op1, const_val;
+	INT32 res;
+	INT64 tmp;
 
-	if( S_BIT )
+	if( SRC_IS_SR )
+		SREG = GET_C;
+
+	tmp = (INT64)((INT32)(SREG)) + (INT64)(EXTRA_S);
+	CHECK_VADD(SREG,EXTRA_S,tmp);
+
+/*#if SETCARRYS */
+/*  CHECK_C(tmp); */
+/*#endif */
+
+	res = (INT32)(SREG) + EXTRA_S;
+
+	SET_DREG(res);
+
+	SET_Z( res == 0 ? 1 : 0 );
+	SET_N( SIGN_BIT(res) );
+
+	hyperstone_ICount -= cpustate->clock_cycles_1;
+
+	if( GET_V && !SRC_IS_SR )
 	{
-		op1 = GET_L_REG(S_CODE);
-	}
-	else
-	{
-		if( S_CODE == SR_CODE ) /*source denotes SR*/
-			op1 = GET_C;
-		else
-			op1 = GET_G_REG(S_CODE);
-	}
-
-	const_val = get_const();
-
-	op1 += const_val;
-	SET_RD(op1, NOINC);
-	SET_Z((op1 == 0 ? 1: 0));
-	SET_N(SIGN_BIT(op1)); /*sign*/
-/*	SET_V(); */ /*TODO!*/
-
-	e132xs_ICount -= 1;
-
-	if( GET_V && S_CODE != 1 )
-	{
-		UINT32 addr = get_trap_addr(RANGE_ERROR);
-		execute_trap(addr);
+		UINT32 addr = get_trap_addr(cpustate, TRAPNO_RANGE_ERROR);
+		execute_exception(cpustate, addr);
 	}
 }
 
-void e132xs_cmp(void)
+static INLINE void hyperstone_cmp(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	UINT32 op1, op2;
+	UINT64 tmp;
 
-	if( S_BIT )
-	{
-		op1 = GET_L_REG(S_CODE);
-	}
-	else
-	{
-		if( S_CODE == SR_CODE ) /*source denotes SR*/
-			op1 = GET_C;
-		else
-			op1 = GET_G_REG(S_CODE);
-	}
+	if( SRC_IS_SR )
+		SREG = GET_C;
 
-	if( D_BIT )
-	{
-		op2 = GET_L_REG(D_CODE);
-	}
-	else
-	{
-		op2 = GET_G_REG(D_CODE);
-	}
-
-	if( op1 == op2 )
+	if( DREG == SREG )
 		SET_Z(1);
 	else
 		SET_Z(0);
 
-	if( (INT32) op2 < (INT32) op1 )	/*TODO: should it be if( op2 < (INT32) op1 ) or is the one already implemented?*/
+	if( (INT32) DREG < (INT32) SREG )
 		SET_N(1);
 	else
 		SET_N(0);
 
-/*	SET_V(); */ /*TODO!*/
+	tmp = (UINT64)(DREG) - (UINT64)(SREG);
+	CHECK_VSUB(SREG,DREG,tmp);
 
-	if( op2 < op1 )
-		SET_C(1); /*borrow*/
+	if( DREG < SREG )
+		SET_C(1);
 	else
-		SET_C(0); /*borrow*/
+		SET_C(0);
 
-	e132xs_ICount -= 1;
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_mov(void)
+static INLINE void hyperstone_mov(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	UINT32 val;
-
-	if( S_BIT )
+	if( !GET_S && decode->dst >= 16 )
 	{
-		val = GET_L_REG(S_CODE);
-	}
-	else
-	{
-		if( !GET_H )
-		{
-			val = GET_G_REG(S_CODE);
-		}
-		else
-		{
-			UINT8 s_code = S_CODE + 16;
-
-			if( !(s_code == REG_BCR || s_code == REG_TPR || s_code == REG_FCR || s_code == REG_MCR) ) 
-			{
-				val = GET_G_REG(s_code);
-			}
-			else
-			{
-				/* Write only registers */
-				val = 0;
-			}
-		}
+		UINT32 addr = get_trap_addr(cpustate, TRAPNO_PRIVILEGE_ERROR);
+		execute_exception(cpustate, addr);
 	}
 
-	if( D_BIT )
-	{
-		SET_L_REG(D_CODE, val);
-	}
-	else
-	{
-		if( !GET_S && GET_H )
-		{
-			UINT32 addr = get_trap_addr(PRIVILEGE_ERROR);
-			execute_trap(addr);
-		}
-		else
-		{
-			SET_G_REG(D_CODE + GET_H * 16, val);
-		}
-	}
+	SET_DREG(SREG);
 
-	if(D_CODE == PC_CODE && !D_BIT && !GET_H)
-		PC -= 2;
+	if( DST_IS_PC )
+		SET_M(0);
 
-	SET_Z((val == 0 ? 1: 0));
-	SET_N(SIGN_BIT(val));
+	SET_Z( SREG == 0 ? 1 : 0 );
+	SET_N( SIGN_BIT(SREG) );
 
-	e132xs_ICount -= 1;
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_add(void)
+
+static INLINE void hyperstone_add(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	UINT32 op1, op2;
+	UINT64 tmp;
 
-	if( S_BIT )
-	{
-		op1 = GET_L_REG(S_CODE);
-	}
-	else
-	{
-		if( S_CODE == SR_CODE ) /*source denotes SR*/
-			op1 = GET_C;
-		else
-			op1 = GET_G_REG(S_CODE);
-	}
+	if( SRC_IS_SR )
+		SREG = GET_C;
 
-	if( D_BIT )
-	{
-		op2 = GET_L_REG(D_CODE);
-	}
-	else
-	{
-		op2 = GET_G_REG(D_CODE);
-	}
+	tmp = (UINT64)(SREG) + (UINT64)(DREG);
+	CHECK_C(tmp);
+	CHECK_VADD(SREG,DREG,tmp);
 
-	if(D_CODE == PC_CODE && !D_BIT)
-		PC -= 2;
+	DREG = SREG + DREG;
+	SET_DREG(DREG);
 
-	op2 += op1;
-	SET_RD(op2, NOINC);
-	SET_Z((op2 == 0 ? 1: 0));
-	SET_N(SIGN_BIT(op2)); /*sign*/
-/*	SET_V(); */ /*TODO!*/
-/*	SET_C(); */ /*carry //TODO!*/
+	if( DST_IS_PC )
+		SET_M(0);
 
-	e132xs_ICount -= 1;
+	SET_Z( DREG == 0 ? 1 : 0 );
+	SET_N( SIGN_BIT(DREG) );
+
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_adds(void)
+static INLINE void hyperstone_adds(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	INT32 op1, op2;
+	INT32 res;
+	INT64 tmp;
 
-	if( S_BIT )
-	{
-		op1 = GET_L_REG(S_CODE);
-	}
-	else
-	{
-		if( S_CODE == SR_CODE ) /*source denotes SR*/
-			op1 = GET_C;
-		else
-			op1 = GET_G_REG(S_CODE);
-	}
+	if( SRC_IS_SR )
+		SREG = GET_C;
 
-	if( D_BIT )
-	{
-		op2 = GET_L_REG(D_CODE);
-	}
-	else
-	{
-		op2 = GET_G_REG(D_CODE);
-	}
+	tmp = (INT64)((INT32)(SREG)) + (INT64)((INT32)(DREG));
 
-	op2 += op1;
-	SET_RD(op2, NOINC);
-	SET_Z((op2 == 0 ? 1: 0));
-	SET_N(SIGN_BIT(op2)); /*sign*/
-/*	SET_V(); */ /*TODO!*/
+	CHECK_VADD(SREG,DREG,tmp);
 
-	e132xs_ICount -= 1;
+/*#if SETCARRYS */
+/*  CHECK_C(tmp); */
+/*#endif */
+
+	res = (INT32)(SREG) + (INT32)(DREG);
+
+	SET_DREG(res);
+	SET_Z( res == 0 ? 1 : 0 );
+	SET_N( SIGN_BIT(res) );
+
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 
 	if( GET_V )
 	{
-		UINT32 addr = get_trap_addr(RANGE_ERROR);
-		execute_trap(addr);
+		UINT32 addr = get_trap_addr(cpustate, TRAPNO_RANGE_ERROR);
+		execute_exception(cpustate, addr);
 	}
 }
 
-void e132xs_cmpb(void)
+static INLINE void hyperstone_cmpb(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	UINT32 val1, val2;
+	SET_Z( (DREG & SREG) == 0 ? 1 : 0 );
 
-	if( S_BIT )
-	{
-		val1 = GET_L_REG(S_CODE);
-	}
-	else
-	{
-		val1 = GET_G_REG(S_CODE);
-	}
-
-	if( D_BIT )
-	{
-		val2 = GET_L_REG(D_CODE);
-	}
-	else
-	{
-		val2 = GET_G_REG(D_CODE);
-	}
-
-	SET_Z(((val1 & val2) == 0 ? 1: 0));
-
-	e132xs_ICount -= 1;
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_andn(void)
+static INLINE void hyperstone_andn(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	UINT32 op1, op2, ret;
+	DREG = DREG & ~SREG;
 
-	if( S_BIT )
-	{
-		op1 = ~GET_L_REG(S_CODE);
-	}
-	else
-	{
-		op1 = ~GET_G_REG(S_CODE);
-	}
+	SET_DREG(DREG);
+	SET_Z( DREG == 0 ? 1 : 0 );
 
-	if( D_BIT )
-	{
-		op2 = GET_L_REG(D_CODE);
-	}
-	else
-	{
-		op2 = GET_G_REG(D_CODE);
-	}
-
-	ret = op1 & op2;
-
-	SET_RD(ret, NOINC);
-	SET_Z((ret == 0 ? 1: 0));
-
-	e132xs_ICount -= 1;
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_or(void)
+static INLINE void hyperstone_or(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	UINT32 op1, op2, ret;
+	DREG = DREG | SREG;
 
-	if( S_BIT )
-	{
-		op1 = GET_L_REG(S_CODE);
-	}
-	else
-	{
-		op1 = GET_G_REG(S_CODE);
-	}
+	SET_DREG(DREG);
+	SET_Z( DREG == 0 ? 1 : 0 );
 
-	if( D_BIT )
-	{
-		op2 = GET_L_REG(D_CODE);
-	}
-	else
-	{
-		op2 = GET_G_REG(D_CODE);
-	}
-
-	ret = op1 | op2;
-
-	SET_RD(ret, NOINC);
-	SET_Z((ret == 0 ? 1: 0));
-
-	e132xs_ICount -= 1;
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_xor(void)
+static INLINE void hyperstone_xor(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	UINT32 op1, op2, ret;
+	DREG = DREG ^ SREG;
 
-	if( S_BIT )
-	{
-		op1 = GET_L_REG(S_CODE);
-	}
-	else
-	{
-		op1 = GET_G_REG(S_CODE);
-	}
+	SET_DREG(DREG);
+	SET_Z( DREG == 0 ? 1 : 0 );
 
-	if( D_BIT )
-	{
-		op2 = GET_L_REG(D_CODE);
-	}
-	else
-	{
-		op2 = GET_G_REG(D_CODE);
-	}
-
-	ret = op1 ^ op2;
-
-	SET_RD(ret, NOINC);
-	SET_Z((ret == 0 ? 1: 0));
-
-	e132xs_ICount -= 1;
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_subc(void)
+static INLINE void hyperstone_subc(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	UINT32 op1, op2;
+	UINT64 tmp;
 
-	op1 = GET_C;
-	if( S_BIT )
+	if( SRC_IS_SR )
 	{
-		op1 += GET_L_REG(S_CODE);
+		tmp = (UINT64)(DREG) - (UINT64)(GET_C);
+		CHECK_VSUB(GET_C,DREG,tmp);
 	}
 	else
 	{
-		if( S_CODE != SR_CODE ) /*source doesn't denote SR*/
-			op1 += GET_G_REG(S_CODE);
+		tmp = (UINT64)(DREG) - ((UINT64)(SREG) + (UINT64)(GET_C));
+		/*CHECK! */
+		CHECK_VSUB(SREG + GET_C,DREG,tmp);
 	}
 
-	if( D_BIT )
+
+	if( SRC_IS_SR )
 	{
-		op2 = GET_L_REG(D_CODE);
+		DREG = DREG - GET_C;
 	}
 	else
 	{
-		op2 = GET_G_REG(D_CODE);
+		DREG = DREG - (SREG + GET_C);
 	}
 
-	op2 -= op1;
-	SET_RD(op2, NOINC);
-	SET_Z(GET_Z & (op2 == 0 ? 1: 0));
-	SET_N(SIGN_BIT(op2)); /*sign*/
-/*	SET_V(); */ /*TODO!*/
-/*	SET_C(); */ /*borrow //TODO!*/
+	CHECK_C(tmp);
 
-	e132xs_ICount -= 1;
+	SET_DREG(DREG);
+
+	SET_Z( GET_Z & (DREG == 0 ? 1 : 0) );
+	SET_N( SIGN_BIT(DREG) );
+
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_not(void)
+static INLINE void hyperstone_not(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	UINT32 ret;
+	SET_DREG(~SREG);
+	SET_Z( ~SREG == 0 ? 1 : 0 );
 
-	if( S_BIT )
-	{
-		ret = ~GET_L_REG(S_CODE);
-	}
-	else
-	{
-		ret = ~GET_G_REG(S_CODE);
-	}
-
-	SET_RD(ret, NOINC);
-	SET_Z((ret == 0 ? 1: 0));
-
-	e132xs_ICount -= 1;
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_sub(void)
+static INLINE void hyperstone_sub(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	UINT32 op1, op2;
+	UINT64 tmp;
 
-	if( S_BIT )
-	{
-		op1 = GET_L_REG(S_CODE);
-	}
-	else
-	{
-		if( S_CODE == SR_CODE ) /*source denotes SR*/
-			op1 = GET_C;
-		else
-			op1 = GET_G_REG(S_CODE);
-	}
+	if( SRC_IS_SR )
+		SREG = GET_C;
 
-	if( D_BIT )
-	{
-		op2 = GET_L_REG(D_CODE);
-	}
-	else
-	{
-		op2 = GET_G_REG(D_CODE);
-	}
+	tmp = (UINT64)(DREG) - (UINT64)(SREG);
+	CHECK_C(tmp);
+	CHECK_VSUB(SREG,DREG,tmp);
 
-	if(D_CODE == PC_CODE && !D_BIT)
-		PC -= 2;
+	DREG = DREG - SREG;
+	SET_DREG(DREG);
 
-	op2 -= op1;
-	SET_RD(op2, NOINC);
-	SET_Z((op2 == 0 ? 1: 0));
-	SET_N(SIGN_BIT(op2)); /*sign*/
-/*	SET_V(); */ /*TODO!*/
-/*	SET_C(); */ /*borrow //TODO!*/
+	if( DST_IS_PC )
+		SET_M(0);
 
-	e132xs_ICount -= 1;
+	SET_Z( DREG == 0 ? 1 : 0 );
+	SET_N( SIGN_BIT(DREG) );
+
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_subs(void)
+static INLINE void hyperstone_subs(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	INT32 op1, op2;
+	INT32 res;
+	INT64 tmp;
 
-	if( S_BIT )
-	{
-		op1 = GET_L_REG(S_CODE);
-	}
-	else
-	{
-		if( S_CODE == SR_CODE ) /*source denotes SR*/
-			op1 = GET_C;
-		else
-			op1 = GET_G_REG(S_CODE);
-	}
+	if( SRC_IS_SR )
+		SREG = GET_C;
 
-	if( D_BIT )
-	{
-		op2 = GET_L_REG(D_CODE);
-	}
-	else
-	{
-		op2 = GET_G_REG(D_CODE);
-	}
+	tmp = (INT64)((INT32)(DREG)) - (INT64)((INT32)(SREG));
 
-	op2 -= op1;
-	SET_RD(op2, NOINC);
-	SET_Z((op2 == 0 ? 1: 0));
-	SET_N(SIGN_BIT(op2)); /*sign*/
-/*	SET_V(); */ /*TODO!*/
+/*#ifdef SETCARRYS */
+/*  CHECK_C(tmp); */
+/*#endif */
 
-	e132xs_ICount -= 1;
+	CHECK_VSUB(SREG,DREG,tmp);
+
+	res = (INT32)(DREG) - (INT32)(SREG);
+
+	SET_DREG(res);
+
+	SET_Z( res == 0 ? 1 : 0 );
+	SET_N( SIGN_BIT(res) );
+
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 
 	if( GET_V )
 	{
-		UINT32 addr = get_trap_addr(RANGE_ERROR);
-		execute_trap(addr);
+		UINT32 addr = get_trap_addr(cpustate, TRAPNO_RANGE_ERROR);
+		execute_exception(cpustate, addr);
 	}
 }
 
-void e132xs_addc(void)
+static INLINE void hyperstone_addc(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	UINT32 op1, op2;
+	UINT64 tmp;
 
-	op1 = GET_C;
-	if( S_BIT )
+	if( SRC_IS_SR )
 	{
-		op1 += GET_L_REG(S_CODE);
+		tmp = (UINT64)(DREG) + (UINT64)(GET_C);
+		CHECK_VADD(DREG,GET_C,tmp);
 	}
 	else
 	{
-		if( S_CODE != SR_CODE ) /*source doesn't denote SR*/
-			op1 += GET_G_REG(S_CODE);
+		tmp = (UINT64)(SREG) + (UINT64)(DREG) + (UINT64)(GET_C);
+
+		/*CHECK! */
+		/*CHECK_VADD1: V = (DREG == 0x7FFF) && (C == 1); */
+		/*OVERFLOW = CHECK_VADD1(DREG, C, DREG+C) | CHECK_VADD(SREG, DREG+C, SREG+DREG+C) */
+		/* check if DREG + GET_C overflows */
+/*      if( (DREG == 0x7FFFFFFF) && (GET_C == 1) ) */
+/*          SET_V(1); */
+/*      else */
+/*          CHECK_VADD(SREG,DREG + GET_C,tmp); */
+
+		CHECK_VADD3(SREG,DREG,GET_C,tmp);
 	}
 
-	if( D_BIT )
-	{
-		op2 = GET_L_REG(D_CODE);
-	}
+
+
+	if( SRC_IS_SR )
+		DREG = DREG + GET_C;
 	else
-	{
-		op2 = GET_G_REG(D_CODE);
-	}
+		DREG = SREG + DREG + GET_C;
 
-	op2 += op1;
-	SET_RD(op2, NOINC);
-	SET_Z(GET_Z & (op2 == 0 ? 1: 0));
-	SET_N(SIGN_BIT(op2)); /*sign*/
-/*	SET_V(); */ /*TODO!*/
-/*	SET_C(); */ /*carry //TODO!*/
+	CHECK_C(tmp);
 
-	e132xs_ICount -= 1;
+	SET_DREG(DREG);
+	SET_Z( GET_Z & (DREG == 0 ? 1 : 0) );
+	SET_N( SIGN_BIT(DREG) );
+
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_and(void)
+static INLINE void hyperstone_and(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	UINT32 op1, op2, ret;
+	DREG = DREG & SREG;
 
-	if( S_BIT )
-	{
-		op1 = GET_L_REG(S_CODE);
-	}
-	else
-	{
-		op1 = GET_G_REG(S_CODE);
-	}
+	SET_DREG(DREG);
+	SET_Z( DREG == 0 ? 1 : 0 );
 
-	if( D_BIT )
-	{
-		op2 = GET_L_REG(D_CODE);
-	}
-	else
-	{
-		op2 = GET_G_REG(D_CODE);
-	}
-
-	ret = op1 & op2;
-
-	SET_RD(ret, NOINC);
-	SET_Z((ret == 0 ? 1: 0));
-
-	e132xs_ICount -= 1;
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_neg(void)
+static INLINE void hyperstone_neg(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	UINT32 op1, op2;
+	UINT64 tmp;
 
-	if( S_BIT )
-	{
-		op1 = GET_L_REG(S_CODE);
+	if( SRC_IS_SR )
+		SREG = GET_C;
 
-	}
-	else
-	{
-		if( S_CODE == SR_CODE ) /*source denote SR*/
-			op1 = GET_C;
-		else
-			op1 = GET_G_REG(S_CODE);
-	}
+	tmp = -(UINT64)(SREG);
+	CHECK_C(tmp);
+	CHECK_VSUB(SREG,0,tmp);
 
-	op2 = -op1;
+	DREG = -SREG;
 
-	SET_RD(op2, NOINC);
-	SET_Z(GET_Z & (op2 == 0 ? 1: 0));
-	SET_N(SIGN_BIT(op2)); /*sign*/
-/*	SET_V(); */ /*TODO!*/
-/*	SET_C(); */ /*carry //TODO!*/
+	SET_DREG(DREG);
 
-	e132xs_ICount -= 1;
+	SET_Z( DREG == 0 ? 1 : 0 );
+	SET_N( SIGN_BIT(DREG) );
+
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_negs(void)
+static INLINE void hyperstone_negs(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	INT32 op1, op2;
+	INT32 res;
+	INT64 tmp;
 
-	if( S_BIT )
+	if( SRC_IS_SR )
+		SREG = GET_C;
+
+	tmp = -(INT64)((INT32)(SREG));
+	CHECK_VSUB(SREG,0,tmp);
+
+/*#if SETCARRYS */
+/*  CHECK_C(tmp); */
+/*#endif */
+
+	res = -(INT32)(SREG);
+
+	SET_DREG(res);
+
+	SET_Z( res == 0 ? 1 : 0 );
+	SET_N( SIGN_BIT(res) );
+
+
+	hyperstone_ICount -= cpustate->clock_cycles_1;
+
+	if( GET_V && !SRC_IS_SR ) /*trap doesn't occur when source is SR */
 	{
-		op1 = GET_L_REG(S_CODE);
-	}
-	else
-	{
-		if( S_CODE == SR_CODE ) /*source denotes SR*/
-			op1 = GET_C;
-		else
-			op1 = GET_G_REG(S_CODE);
-	}
-
-	op2 = -op1;
-
-	SET_RD(op2, NOINC);
-	SET_Z((op2 == 0 ? 1: 0));
-	SET_N(SIGN_BIT(op2)); /*sign*/
-/*	SET_V(); */ /*TODO!*/
-
-	e132xs_ICount -= 1;
-
-	if( GET_V && S_CODE != 1 ) /*trap doesn't occur when source is SR*/
-	{
-		UINT32 addr = get_trap_addr(RANGE_ERROR);
-		execute_trap(addr);
+		UINT32 addr = get_trap_addr(cpustate, TRAPNO_RANGE_ERROR);
+		execute_exception(cpustate, addr);
 	}
 }
 
-void e132xs_cmpi(void)
+static INLINE void hyperstone_cmpi(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	UINT32 op1, op2;
+	UINT64 tmp;
 
-	op1 = immediate_value();
+	tmp = (UINT64)(DREG) - (UINT64)(EXTRA_U);
+	CHECK_VSUB(EXTRA_U,DREG,tmp);
 
-	if( D_BIT )
-	{
-		op2 = GET_L_REG(D_CODE);
-	}
-	else
-	{
-		op2 = GET_G_REG(D_CODE);
-	}
-
-	if( op1 == op2 )
+	if( DREG == EXTRA_U )
 		SET_Z(1);
 	else
 		SET_Z(0);
 
-	if( (INT32) op2 < (INT32) op1 )	/*TODO: should it be if( op2 < (INT32) op1 ) or is the one already implemented?*/
+	if( (INT32) DREG < (INT32) EXTRA_U )
 		SET_N(1);
 	else
 		SET_N(0);
 
-/*	SET_V(); */ /*TODO!*/
-
-	if( op2 < op1 )
-		SET_C(1); /*borrow*/
+	if( DREG < EXTRA_U )
+		SET_C(1);
 	else
-		SET_C(0); /*borrow*/
+		SET_C(0);
 
-	e132xs_ICount -= 1;
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_movi(void)
+static INLINE void hyperstone_movi(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	UINT32 val;
-
-	val = immediate_value();
-
-	log_cb(RETRO_LOG_DEBUG, LOGPRE "Setting register %02x to value %08x\n", D_CODE, val );
-
-	if( D_BIT )
+	if( !GET_S && decode->dst >= 16 )
 	{
-		SET_L_REG(D_CODE, val);
-	}
-	else
-	{
-		if( !GET_S && GET_H )
-		{
-			UINT32 addr = get_trap_addr(PRIVILEGE_ERROR);
-			execute_trap(addr);
-		}
-		else
-		{
-			SET_G_REG(D_CODE + GET_H * 16, val);
-		}
+		UINT32 addr = get_trap_addr(cpustate, TRAPNO_PRIVILEGE_ERROR);
+		execute_exception(cpustate, addr);
 	}
 
-	if(D_CODE == PC_CODE && !D_BIT && !GET_H)
-		PC -= 2;
+	SET_DREG(EXTRA_U);
 
-	SET_Z((val == 0 ? 1: 0));
-	SET_N(SIGN_BIT(val));
+	if( DST_IS_PC )
+		SET_M(0);
 
-	e132xs_ICount -= 1;
+	SET_Z( EXTRA_U == 0 ? 1 : 0 );
+	SET_N( SIGN_BIT(EXTRA_U) );
+
+#if MISSIONCRAFT_FLAGS
+	SET_V(0); /* or V undefined ? */
+#endif
+
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_addi(void)
+static INLINE void hyperstone_addi(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	UINT32 op1, op2;
+	UINT32 imm;
+	UINT64 tmp;
 
-	if( D_BIT )
-	{
-		op2 = GET_L_REG(D_CODE);
-	}
+	if( N_VALUE )
+		imm = EXTRA_U;
 	else
-	{
-		op2 = GET_G_REG(D_CODE);
-	}
+		imm = GET_C & ((GET_Z == 0 ? 1 : 0) | (DREG & 0x01));
 
-	if( !N_VALUE )
-		op1 = GET_C & ((GET_Z == 0 ? 1 : 0) | (op2 & 0x01));
-	else
-		op1 = immediate_value();
 
-	if(D_CODE == PC_CODE && !D_BIT)
-		PC -= 2;
+	tmp = (UINT64)(imm) + (UINT64)(DREG);
+	CHECK_C(tmp);
+	CHECK_VADD(imm,DREG,tmp);
 
-	op2 += op1;
-	SET_RD(op2, NOINC);
-	SET_Z((op2 == 0 ? 1: 0));
-	SET_N(SIGN_BIT(op2)); /*sign*/
-/*	SET_V(); */ /*TODO!*/
-/*	SET_C(); */ /*carry //TODO!*/
+	DREG = imm + DREG;
+	SET_DREG(DREG);
 
-	e132xs_ICount -= 1;
+	if( DST_IS_PC )
+		SET_M(0);
+
+	SET_Z( DREG == 0 ? 1 : 0 );
+	SET_N( SIGN_BIT(DREG) );
+
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_addsi(void)
+static INLINE void hyperstone_addsi(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	INT32 op1, op2;
+	INT32 imm, res;
+	INT64 tmp;
 
-	if( D_BIT )
-	{
-		op2 = GET_L_REG(D_CODE);
-	}
+	if( N_VALUE )
+		imm = EXTRA_S;
 	else
-	{
-		op2 = GET_G_REG(D_CODE);
-	}
+		imm = GET_C & ((GET_Z == 0 ? 1 : 0) | (DREG & 0x01));
 
-	if( !N_VALUE )
-		op1 = GET_C & ((GET_Z == 0 ? 1 : 0) | (op2 & 0x01));
-	else
-		op1 = immediate_value();
+	tmp = (INT64)(imm) + (INT64)((INT32)(DREG));
+	CHECK_VADD(imm,DREG,tmp);
 
-	op2 += op1;
-	SET_RD(op2, NOINC);
-	SET_Z((op2 == 0 ? 1: 0));
-	SET_N(SIGN_BIT(op2)); /*sign*/
-/*	SET_V(); */ /*TODO!*/
+/*#if SETCARRYS */
+/*  CHECK_C(tmp); */
+/*#endif */
 
-	e132xs_ICount -= 1;
+	res = imm + (INT32)(DREG);
+
+	SET_DREG(res);
+
+	SET_Z( res == 0 ? 1 : 0 );
+	SET_N( SIGN_BIT(res) );
+
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 
 	if( GET_V )
 	{
-		UINT32 addr = get_trap_addr(RANGE_ERROR);
-		execute_trap(addr);
+		UINT32 addr = get_trap_addr(cpustate, TRAPNO_RANGE_ERROR);
+		execute_exception(cpustate, addr);
 	}
 }
 
-void e132xs_cmpbi(void)
+static INLINE void hyperstone_cmpbi(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	UINT32 val1, val2;
+	UINT32 imm;
 
-	val1 = 0;
 	if( N_VALUE )
 	{
 		if( N_VALUE == 31 )
-			val1 = 0x7fffffff; /*bit 31 = 0, others = 1*/
+		{
+			imm = 0x7fffffff; /* bit 31 = 0, others = 1 */
+		}
 		else
-			val1 = (UINT32) immediate_value();
-	}
+		{
+			imm = EXTRA_U;
+		}
 
-	if( D_BIT )
-	{
-		val2 = GET_L_REG(D_CODE);
+		SET_Z( (DREG & imm) == 0 ? 1 : 0 );
 	}
 	else
 	{
-		val2 = GET_G_REG(D_CODE);
-	}
-
-	if( N_VALUE )
-	{
-		SET_Z(((val1 & val2) == 0 ? 1: 0));
-	}
-	else
-	{
-		if( !(val2 & 0xff000000) || !(val2 & 0x00ff0000) || !(val2 & 0x0000ff00) || !(val2 & 0x000000ff) )
+		if( (DREG & 0xff000000) == 0 || (DREG & 0x00ff0000) == 0 ||
+			(DREG & 0x0000ff00) == 0 || (DREG & 0x000000ff) == 0 )
 			SET_Z(1);
 		else
 			SET_Z(0);
-
 	}
 
-	e132xs_ICount -= 1;
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_andni(void)
+static INLINE void hyperstone_andni(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	UINT32 op1, op2, ret;
+	UINT32 imm;
 
 	if( N_VALUE == 31 )
-		op1 = ~0x7fffffff; /*bit 31 = 0, others = 1*/
+		imm = 0x7fffffff; /* bit 31 = 0, others = 1 */
 	else
-		op1 = ~immediate_value();
+		imm = EXTRA_U;
 
-	if( D_BIT )
-	{
-		op2 = GET_L_REG(D_CODE);
-	}
-	else
-	{
-		op2 = GET_G_REG(D_CODE);
-	}
+	DREG = DREG & ~imm;
 
-	ret = op1 & op2;
+	SET_DREG(DREG);
+	SET_Z( DREG == 0 ? 1 : 0 );
 
-	SET_RD(ret, NOINC);
-	SET_Z((ret == 0 ? 1: 0));
-
-	e132xs_ICount -= 1;
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_ori(void)
+static INLINE void hyperstone_ori(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	UINT32 op1, op2, ret;
+	DREG = DREG | EXTRA_U;
 
-	op1 = immediate_value();
+	SET_DREG(DREG);
+	SET_Z( DREG == 0 ? 1 : 0 );
 
-	if( D_BIT )
-	{
-		op2 = GET_L_REG(D_CODE);
-	}
-	else
-	{
-		op2 = GET_G_REG(D_CODE);
-	}
-
-	ret = op1 | op2;
-
-	SET_RD(ret, NOINC);
-	SET_Z((ret == 0 ? 1: 0));
-
-	e132xs_ICount -= 1;
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_xori(void)
+static INLINE void hyperstone_xori(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	UINT32 op1, op2, ret;
+	DREG = DREG ^ EXTRA_U;
 
-	op1 = immediate_value();
+	SET_DREG(DREG);
+	SET_Z( DREG == 0 ? 1 : 0 );
 
-	if( D_BIT )
-	{
-		op2 = GET_L_REG(D_CODE);
-	}
-	else
-	{
-		op2 = GET_G_REG(D_CODE);
-	}
-
-	ret = op1 ^ op2;
-
-	SET_RD(ret, NOINC);
-	SET_Z((ret == 0 ? 1: 0));
-
-	e132xs_ICount -= 1;
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_shrdi(void)
+static INLINE void hyperstone_shrdi(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	UINT32 low_order, high_order;
 	UINT64 val;
 
-	high_order = GET_L_REG(D_CODE);
-	low_order = GET_L_REG(D_CODE + INC);
+	high_order = DREG;
+	low_order  = DREGF;
 
-	val = COMBINE_U64_U32_U32(high_order, low_order);
+	val = CONCAT_64(high_order, low_order);
+
+	if( N_VALUE )
+		SET_C((val >> (N_VALUE - 1)) & 1);
+	else
+		SET_C(0);
 
 	val >>= N_VALUE;
 
-	high_order = (val & 0xffffffff00000000) >> 32;
-	low_order = val & 0x00000000ffffffff;
+	high_order = EXTRACT_64HI(val);
+	low_order  = EXTRACT_64LO(val);
 
-	SET_RD(high_order, NOINC);
-	SET_RD(low_order, INC);
-	SET_Z((val == 0 ? 1: 0));
-	SET_N(SIGN_BIT(high_order));
-/*	SET_C(); */ /*TODO!*/
+	SET_DREG(high_order);
+	SET_DREGF(low_order);
+	SET_Z( val == 0 ? 1 : 0 );
+	SET_N( SIGN_BIT(high_order) );
 
-	e132xs_ICount -= 2;
+	hyperstone_ICount -= cpustate->clock_cycles_2;
 }
 
-void e132xs_shrd(void)
+static INLINE void hyperstone_shrd(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	UINT32 low_order, high_order;
 	UINT64 val;
-	unsigned int n = OP & 0x1f; /*TODO: is it correct? documentation says bits 4..0 of source, but source uses bits are 3..0*/
+	UINT8 n = SREG & 0x1f;
 
-	/*RESULT UNDEFINED IF LS DENOTES THE SAME REGISTER AS LD OR LDF*/
-	if( S_CODE != D_CODE && S_CODE != (D_CODE + INC) )
+	/* result undefined if Ls denotes the same register as Ld or Ldf */
+	if( SAME_SRC_DST || SAME_SRC_DSTF )
 	{
-		high_order = GET_L_REG(D_CODE);
-		low_order = GET_L_REG(D_CODE + INC);
+		DEBUG_PRINTF(("Denoted same registers in hyperstone_shrd. PC = %08X\n", PC));
+	}
+	else
+	{
+		high_order = DREG;
+		low_order  = DREGF;
 
-		val = COMBINE_U64_U32_U32(high_order, low_order);
+		val = CONCAT_64(high_order, low_order);
+
+		if( n )
+			SET_C((val >> (n - 1)) & 1);
+		else
+			SET_C(0);
 
 		val >>= n;
 
-		high_order = (val & 0xffffffff00000000) >> 32;
-		low_order = val & 0x00000000ffffffff;
+		high_order = EXTRACT_64HI(val);
+		low_order  = EXTRACT_64LO(val);
 
-		SET_RD(high_order, NOINC);
-		SET_RD(low_order, INC);
-		SET_Z((val == 0 ? 1: 0));
-		SET_N(SIGN_BIT(high_order));
-/*		SET_C(); */ /*TODO!*/
+		SET_DREG(high_order);
+		SET_DREGF(low_order);
+
+		SET_Z( val == 0 ? 1 : 0 );
+		SET_N( SIGN_BIT(high_order) );
 	}
 
-	e132xs_ICount -= 2;
+	hyperstone_ICount -= cpustate->clock_cycles_2;
 }
 
-void e132xs_shr(void)
+static INLINE void hyperstone_shr(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	UINT32 ret;
-	unsigned int n = OP & 0x1f; /*TODO: is it correct? documentation says bits 4..0 of source, but source uses bits are 3..0*/
+	UINT8 n;
 
-	ret = GET_L_REG(D_CODE);
+	n = SREG & 0x1f;
+	ret = DREG;
+
+	if( n )
+		SET_C((ret >> (n - 1)) & 1);
+	else
+		SET_C(0);
 
 	ret >>= n;
-	SET_RD(ret, NOINC);
-	SET_Z((ret == 0 ? 1: 0));
-	SET_N(SIGN_BIT(ret));
-/*	SET_C(); */ /*??? //TODO!*/
 
-	e132xs_ICount -= 1;
+	SET_DREG(ret);
+	SET_Z( ret == 0 ? 1 : 0 );
+	SET_N( SIGN_BIT(ret) );
+
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_sardi(void)
+static INLINE void hyperstone_sardi(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	INT32 low_order, high_order;
-	INT64 val;
-	int sign_bit;
+	UINT32 low_order, high_order;
+	UINT64 val;
+	UINT8 sign_bit;
 
-	high_order = GET_L_REG(D_CODE);
-	low_order = GET_L_REG(D_CODE + INC);
+	high_order = DREG;
+	low_order  = DREGF;
 
-	val = (INT64) COMBINE_64_32_32(high_order, low_order);
+	val = CONCAT_64(high_order, low_order);
 
-	sign_bit = (val & 0x8000000000000000) >> 63;
+	if( N_VALUE )
+		SET_C((val >> (N_VALUE - 1)) & 1);
+	else
+		SET_C(0);
+
+	sign_bit = val >> 63;
 	val >>= N_VALUE;
 
 	if( sign_bit )
@@ -2421,37 +2389,48 @@ void e132xs_sardi(void)
 		int i;
 		for( i = 0; i < N_VALUE; i++ )
 		{
-			val |= (0x8000000000000000 >> i);
+			val |= ((((UINT64)1) << 63) >> i);
 		}
 	}
 
-	high_order = (val & 0xffffffff00000000) >> 32;
-	low_order = val & 0x00000000ffffffff;
+	high_order = val >> 32;
+	low_order  = val & 0xffffffff;
 
-	SET_RD(high_order, NOINC);
-	SET_RD(low_order, INC);
-	SET_Z((val == 0 ? 1: 0));
-	SET_N(SIGN_BIT(high_order));
-/*	SET_C(); */ /*?? //TODO!*/
+	SET_DREG(high_order);
+	SET_DREGF(low_order);
 
-	e132xs_ICount -= 2;
+	SET_Z( val == 0 ? 1 : 0 );
+	SET_N( SIGN_BIT(high_order) );
+
+	hyperstone_ICount -= cpustate->clock_cycles_2;
 }
 
-void e132xs_sard(void)
+static INLINE void hyperstone_sard(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	INT32 low_order, high_order;
-	INT64 val;
-	unsigned int n = OP & 0x1f; /*TODO: is it correct? documentation says bits 4..0 of source, but source uses bits are 3..0*/
-	int sign_bit;
+	UINT32 low_order, high_order;
+	UINT64 val;
+	UINT8 n, sign_bit;
 
-	/*RESULT UNDEFINED IF LS DENOTES THE SAME REGISTER AS LD OR LDF*/
-	if( S_CODE != D_CODE && S_CODE != (D_CODE + INC) )
+	n = SREG & 0x1f;
+
+	/* result undefined if Ls denotes the same register as Ld or Ldf */
+	if( SAME_SRC_DST || SAME_SRC_DSTF )
 	{
-		high_order = GET_L_REG(D_CODE);
-		low_order = GET_L_REG(D_CODE + INC);
+		DEBUG_PRINTF(("Denoted same registers in hyperstone_sard. PC = %08X\n", PC));
+	}
+	else
+	{
+		high_order = DREG;
+		low_order  = DREGF;
 
-		val = (INT64) COMBINE_64_32_32(high_order, low_order);
-		sign_bit = (val & 0x8000000000000000) >> 63;
+		val = CONCAT_64(high_order, low_order);
+
+		if( n )
+			SET_C((val >> (n - 1)) & 1);
+		else
+			SET_C(0);
+
+		sign_bit = val >> 63;
 
 		val >>= n;
 
@@ -2460,31 +2439,35 @@ void e132xs_sard(void)
 			int i;
 			for( i = 0; i < n; i++ )
 			{
-				val |= (0x8000000000000000 >> i);
+				val |= ((((UINT64)1) << 63) >> i);
 			}
 		}
 
-		high_order = (val & 0xffffffff00000000) >> 32;
-		low_order = val & 0x00000000ffffffff;
+		high_order = val >> 32;
+		low_order  = val & 0xffffffff;
 
-		SET_RD(high_order, NOINC);
-		SET_RD(low_order, INC);
-		SET_Z((val == 0 ? 1: 0));
-		SET_N(SIGN_BIT(high_order));
-/*		SET_C(); */ /*TODO!*/
+		SET_DREG(high_order);
+		SET_DREGF(low_order);
+		SET_Z( val == 0 ? 1 : 0 );
+		SET_N( SIGN_BIT(high_order) );
 	}
 
-	e132xs_ICount -= 2;
+	hyperstone_ICount -= cpustate->clock_cycles_2;
 }
 
-void e132xs_sar(void)
+static INLINE void hyperstone_sar(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	INT32 ret;
-	unsigned int n = OP & 0x1f; /*TODO: is it correct? documentation says bits 4..0 of source, but source uses bits are 3..0*/
-	int sign_bit;
+	UINT32 ret;
+	UINT8 n, sign_bit;
 
-	ret = GET_L_REG(D_CODE);
+	n = SREG & 0x1f;
+	ret = DREG;
 	sign_bit = (ret & 0x80000000) >> 31;
+
+	if( n )
+		SET_C((ret >> (n - 1)) & 1);
+	else
+		SET_C(0);
 
 	ret >>= n;
 
@@ -2497,100 +2480,127 @@ void e132xs_sar(void)
 		}
 	}
 
-	SET_RD(ret, NOINC);
-	SET_Z((ret == 0 ? 1: 0));
-	SET_N(SIGN_BIT(ret));
-/*	SET_C(); */ /*TODO!*/
+	SET_DREG(ret);
+	SET_Z( ret == 0 ? 1 : 0 );
+	SET_N( SIGN_BIT(ret) );
 
-	e132xs_ICount -= 1;
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_shldi(void)
+static INLINE void hyperstone_shldi(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	UINT32 low_order, high_order;
-	UINT64 val;
+	UINT32 low_order, high_order, tmp;
+	UINT64 val, mask;
 
-	high_order = GET_L_REG(D_CODE);
-	low_order = GET_L_REG(D_CODE + INC);
+	high_order = DREG;
+	low_order  = DREGF;
 
-	val = COMBINE_U64_U32_U32(high_order, low_order);
+	val  = CONCAT_64(high_order, low_order);
+	SET_C( (N_VALUE)?(((val<<(N_VALUE-1))&(((UINT64)1) << 63))?1:0):0);
+	mask = ((((UINT64)1) << (32 - N_VALUE)) - 1) ^ 0xffffffff;
+	tmp  = high_order << N_VALUE;
+
+	if( ((high_order & mask) && (!(tmp & 0x80000000))) ||
+			(((high_order & mask) ^ mask) && (tmp & 0x80000000)) )
+		SET_V(1);
+	else
+		SET_V(0);
 
 	val <<= N_VALUE;
 
-	high_order = (val & 0xffffffff00000000) >> 32;
-	low_order = val & 0x00000000ffffffff;
+	high_order = EXTRACT_64HI(val);
+	low_order  = EXTRACT_64LO(val);
 
-	SET_RD(high_order, NOINC);
-	SET_RD(low_order, INC);
-	SET_Z((val == 0 ? 1: 0));
-	SET_N(SIGN_BIT(high_order));
-/*	SET_V(); */ /* = ~GET_N ? //TODO!*/
-/*	SET_C(); */ /*undefined*/
+	SET_DREG(high_order);
+	SET_DREGF(low_order);
 
-	e132xs_ICount -= 2;
+	SET_Z( val == 0 ? 1 : 0 );
+	SET_N( SIGN_BIT(high_order) );
+
+	hyperstone_ICount -= cpustate->clock_cycles_2;
 }
 
-void e132xs_shld(void)
+static INLINE void hyperstone_shld(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	UINT32 low_order, high_order;
-	UINT64 val;
-	unsigned int n = OP & 0x1f; /*TODO: is it correct? documentation says bits 4..0 of source, but source uses bits are 3..0*/
+	UINT32 low_order, high_order, tmp, n;
+	UINT64 val, mask;
 
-	/*RESULT UNDEFINED IF LS DENOTES THE SAME REGISTER AS LD OR LDF*/
-	if( S_CODE != D_CODE && S_CODE != (D_CODE + INC) )
+	n = SREG & 0x1f;
+
+	/* result undefined if Ls denotes the same register as Ld or Ldf */
+	if( SAME_SRC_DST || SAME_SRC_DSTF )
 	{
-		high_order = GET_L_REG(D_CODE);
-		low_order = GET_L_REG(D_CODE + INC);
+		DEBUG_PRINTF(("Denoted same registers in hyperstone_shld. PC = %08X\n", PC));
+	}
+	else
+	{
+		high_order = DREG;
+		low_order  = DREGF;
 
-		val = COMBINE_U64_U32_U32(high_order, low_order);
+		mask = ((((UINT64)1) << (32 - n)) - 1) ^ 0xffffffff;
+
+		val = CONCAT_64(high_order, low_order);
+		SET_C( (n)?(((val<<(n-1))&(((UINT64)1) << 63))?1:0):0);
+		tmp = high_order << n;
+
+		if( ((high_order & mask) && (!(tmp & 0x80000000))) ||
+				(((high_order & mask) ^ mask) && (tmp & 0x80000000)) )
+			SET_V(1);
+		else
+			SET_V(0);
 
 		val <<= n;
 
-		high_order = (val & 0xffffffff00000000) >> 32;
-		low_order = val & 0x00000000ffffffff;
+		high_order = EXTRACT_64HI(val);
+		low_order  = EXTRACT_64LO(val);
 
-		SET_RD(high_order, NOINC);
-		SET_RD(low_order, INC);
-		SET_Z((val == 0 ? 1: 0));
-		SET_N(SIGN_BIT(high_order));
-	/*	SET_V(); */ /* = ~GET_N ? //TODO!*/
-	/*	SET_C(); */ /*undefined*/
+		SET_DREG(high_order);
+		SET_DREGF(low_order);
+
+		SET_Z( val == 0 ? 1 : 0 );
+		SET_N( SIGN_BIT(high_order) );
 	}
 
-	e132xs_ICount -= 2;
+	hyperstone_ICount -= cpustate->clock_cycles_2;
 }
 
-void e132xs_shl(void)
+static INLINE void hyperstone_shl(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	UINT32 ret;
-	unsigned int n = OP & 0x1f; /*TODO: is it correct? documentation says bits 4..0 of source, but source uses bits are 3..0*/
+	UINT32 base, ret, n;
+	UINT64 mask;
 
-	ret = GET_L_REG(D_CODE);
+	n    = SREG & 0x1f;
+	base = DREG;
+	mask = ((((UINT64)1) << (32 - n)) - 1) ^ 0xffffffff;
+	SET_C( (n)?(((base<<(n-1))&0x80000000)?1:0):0);
+	ret  = base << n;
 
-	ret <<= n;
-	SET_RD(ret, NOINC);
-	SET_Z((ret == 0 ? 1: 0));
-	SET_N(SIGN_BIT(ret));
-/*	SET_V(); */ /* = ~GET_N ? //TODO!*/
-/*	SET_C(); */ /*undefined*/
+	if( ((base & mask) && (!(ret & 0x80000000))) ||
+			(((base & mask) ^ mask) && (ret & 0x80000000)) )
+		SET_V(1);
+	else
+		SET_V(0);
 
-	e132xs_ICount -= 1;
+	SET_DREG(ret);
+	SET_Z( ret == 0 ? 1 : 0 );
+	SET_N( SIGN_BIT(ret) );
+
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void reserved(void)
+static void reserved(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	log_cb(RETRO_LOG_DEBUG, LOGPRE "- Reserved opcode executed @ %x, OP = %x\n", OP, PC );
+	DEBUG_PRINTF(("Executed Reserved opcode. PC = %08X OP = %04X\n", PC, OP));
 }
 
-void e132xs_testlz(void)
+static INLINE void hyperstone_testlz(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	UINT8 zeros = 0;
-	UINT32 code = GET_L_REG(S_CODE);
-	int mask;
+	UINT32 mask;
 
 	for( mask = 0x80000000; ; mask >>= 1 )
 	{
-		if( code & mask )
+		if( SREG & mask )
 			break;
 		else
 			zeros++;
@@ -2599,109 +2609,121 @@ void e132xs_testlz(void)
 			break;
 	}
 
-	SET_L_REG(D_CODE, zeros);
+	SET_DREG(zeros);
 
-	e132xs_ICount -= 2;
+	hyperstone_ICount -= cpustate->clock_cycles_2;
 }
 
-void e132xs_rol(void)
+static INLINE void hyperstone_rol(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	UINT32 val;
-	unsigned int n = OP & 0x1f; /*TODO: is it correct? documentation says bits 4..0 of source, but source uses bits are 3..0*/
+	UINT32 val, base;
+	UINT8 n;
+	UINT64 mask;
 
-	val = GET_L_REG(D_CODE);
+	n = SREG & 0x1f;
 
-	/*TODO: if n = 0 skip it ?*/
+	val = base = DREG;
+
+	mask = ((((UINT64)1) << (32 - n)) - 1) ^ 0xffffffff;
+
 	while( n > 0 )
 	{
 		val = (val << 1) | ((val & 0x80000000) >> 31);
 		n--;
 	}
 
-	SET_Z((val == 0 ? 1: 0));
-	SET_N(SIGN_BIT(val));
-	/*V -> undefined*/
-	/*C -> undefined*/
+#ifdef MISSIONCRAFT_FLAGS
 
-	e132xs_ICount -= 1;
+	if( ((base & mask) && (!(val & 0x80000000))) ||
+			(((base & mask) ^ mask) && (val & 0x80000000)) )
+		SET_V(1);
+	else
+		SET_V(0);
+
+#endif
+
+	SET_DREG(val);
+
+	SET_Z( val == 0 ? 1 : 0 );
+	SET_N( SIGN_BIT(val) );
+
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-/*TODO: add trap error*/
-void e132xs_ldxx1(void)
+/*TODO: add trap error */
+static INLINE void hyperstone_ldxx1(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	UINT32 load;
-	UINT16 next_op;
-	INT32 dis;
 
-	PC += 2;
-	next_op = READ_OP(PC);
-	dis = get_dis( next_op );
-
-	if( D_CODE == SR_CODE && !D_BIT )
+	if( DST_IS_SR )
 	{
-		switch( DD( next_op ) )
+		switch( decode->sub_type )
 		{
-			case 0:
-				/* LDBS.A*/
-				load = (INT8) READ_B(dis);
-				SET_RS( load, NOINC );
+			case 0: /* LDBS.A */
+
+				load = READ_B(cpustate, EXTRA_S);
+				load |= (load & 0x80) ? 0xffffff00 : 0;
+				SET_SREG(load);
 
 				break;
 
-			case 1:
-				/* LDBU.A*/
-				load = (UINT8) READ_B(dis);
-				SET_RS( load, NOINC );
+			case 1: /* LDBU.A */
+
+				load = READ_B(cpustate, EXTRA_S);
+				SET_SREG(load);
 
 				break;
 
 			case 2:
-				/* LDHS.A*/
-				if( dis & 1 )
+
+				load = READ_HW(cpustate, EXTRA_S & ~1);
+
+				if( EXTRA_S & 1 ) /* LDHS.A */
 				{
-					load = (INT16) READ_HW(dis);
-					SET_RS( load, NOINC );
+					load |= (load & 0x8000) ? 0xffff0000 : 0;
 				}
-				/* LDHU.A*/
-				else
-				{
-					load = (UINT16) READ_HW(dis);
-					SET_RS( load, NOINC );
-				}
+				/*
+                else          // LDHU.A
+                {
+                    // nothing more
+                }
+                */
+
+				SET_SREG(load);
 
 				break;
 
 			case 3:
-				/* LDD.IOA*/
-				if( ( dis & 2 ) && ( dis & 1 ) )
-				{
-					/* used in an I/O address*/
-					load = READ_W(dis);
-					SET_RS( load, NOINC );
-					load = READ_W(dis + 4);
-					SET_RS( load, INC );
 
-				}
-				/* LDW.IOA*/
-				else if( ( dis & 2 ) && !( dis & 1 ) )
+				if( (EXTRA_S & 3) == 3 )      /* LDD.IOA */
 				{
-					/* used in an I/O address*/
-					load = READ_W(dis);
-					SET_RS( load, NOINC );
+					load = IO_READ_W(cpustate, EXTRA_S & ~3);
+					SET_SREG(load);
+
+					load = IO_READ_W(cpustate, (EXTRA_S & ~3) + 4);
+					SET_SREGF(load);
+
+					hyperstone_ICount -= cpustate->clock_cycles_1; /* extra cycle */
 				}
-				/* LDD.A*/
-				else if( !( dis & 2 ) && ( dis & 1 ) )
+				else if( (EXTRA_S & 3) == 2 ) /* LDW.IOA */
 				{
-					load = READ_W(dis);
-					SET_RS( load, NOINC );
-					load = READ_W(dis + 4);
-					SET_RS( load, INC );
+					load = IO_READ_W(cpustate, EXTRA_S & ~3);
+					SET_SREG(load);
 				}
-				/* LDW.A*/
-				else
+				else if( (EXTRA_S & 3) == 1 ) /* LDD.A */
 				{
-					load = READ_W(dis);
-					SET_RS( load, NOINC );
+					load = READ_W(cpustate, EXTRA_S & ~1);
+					SET_SREG(load);
+
+					load = READ_W(cpustate, (EXTRA_S & ~1) + 4);
+					SET_SREGF(load);
+
+					hyperstone_ICount -= cpustate->clock_cycles_1; /* extra cycle */
+				}
+				else                      /* LDW.A */
+				{
+					load = READ_W(cpustate, EXTRA_S & ~1);
+					SET_SREG(load);
 				}
 
 				break;
@@ -2709,407 +2731,265 @@ void e132xs_ldxx1(void)
 	}
 	else
 	{
-		switch( DD( next_op ) )
+		switch( decode->sub_type )
 		{
-			case 0:
-				/* LDBS.D*/
-				if( D_BIT )
-				{
-					load = (INT8) READ_B( GET_L_REG(D_CODE) + dis );
-				}
-				else
-				{
-					load = (INT8) READ_B( GET_G_REG(D_CODE) + dis );
-				}
-				SET_RS( load, NOINC );
+			case 0: /* LDBS.D */
+
+				load = READ_B(cpustate, DREG + EXTRA_S);
+				load |= (load & 0x80) ? 0xffffff00 : 0;
+				SET_SREG(load);
 
 				break;
 
-			case 1:
-				/* LDBU.D*/
-				if( D_BIT )
-				{
-					load = (UINT8) READ_B( GET_L_REG(D_CODE) + dis );
-				}
-				else
-				{
-					load = (UINT8) READ_B( GET_G_REG(D_CODE) + dis );
-				}
-				SET_RS( load, NOINC );
+			case 1: /* LDBU.D */
+
+				load = READ_B(cpustate, DREG + EXTRA_S);
+				SET_SREG(load);
 
 				break;
 
 			case 2:
-				/* LDHS.D*/
-				if( dis & 1 )
+
+				load = READ_HW(cpustate, DREG + (EXTRA_S & ~1));
+
+				if( EXTRA_S & 1 ) /* LDHS.D */
 				{
-					if( D_BIT )
-					{
-						load = (INT16) READ_HW( GET_L_REG(D_CODE) + dis );
-					}
-					else
-					{
-						load = (INT16) READ_HW( GET_G_REG(D_CODE) + dis );
-					}
-					SET_RS( load, NOINC );
+					load |= (load & 0x8000) ? 0xffff0000 : 0;
 				}
-				/* LDHU.D*/
-				else
-				{
-					if( D_BIT )
-					{
-						load = (UINT16) READ_HW( GET_L_REG(D_CODE) + dis );
-					}
-					else
-					{
-						load = (UINT16) READ_HW( GET_G_REG(D_CODE) + dis );
-					}
-					SET_RS( load, NOINC );
-				}
+				/*
+                else          // LDHU.D
+                {
+                    // nothing more
+                }
+                */
+
+				SET_SREG(load);
 
 				break;
 
 			case 3:
-				/* LDD.IOD*/
-				if( ( dis & 2 ) && ( dis & 1 ) )
+
+				if( (EXTRA_S & 3) == 3 )      /* LDD.IOD */
 				{
-					/* used in an I/O address*/
+					load = IO_READ_W(cpustate, DREG + (EXTRA_S & ~3));
+					SET_SREG(load);
 
-					if( D_BIT )
-					{
-						load = READ_W( GET_L_REG(D_CODE) + dis );
-					}
-					else
-					{
-						load = READ_W( GET_G_REG(D_CODE) + dis );
-					}
-					SET_RS( load, NOINC );
+					load = IO_READ_W(cpustate, DREG + (EXTRA_S & ~3) + 4);
+					SET_SREGF(load);
 
-					if( D_BIT )
-					{
-						load = READ_W( GET_L_REG(D_CODE) + dis + 4 );
-					}
-					else
-					{
-						load = READ_W( GET_G_REG(D_CODE) + dis + 4 );
-					}
-					SET_RS( load, INC );
-
-					e132xs_ICount -= 1; /*extra cycle*/
+					hyperstone_ICount -= cpustate->clock_cycles_1; /* extra cycle */
 				}
-				/* LDW.IOD*/
-				else if( ( dis & 2 ) && !( dis & 1 ) )
+				else if( (EXTRA_S & 3) == 2 ) /* LDW.IOD */
 				{
-					/* used in an I/O address*/
-
-					if( D_BIT )
-					{
-						load = READ_W( GET_L_REG(D_CODE) + dis );
-					}
-					else
-					{
-						load = READ_W( GET_G_REG(D_CODE) + dis );
-					}
-					SET_RS( load, NOINC );
+					load = IO_READ_W(cpustate, DREG + (EXTRA_S & ~3));
+					SET_SREG(load);
 				}
-				/* LDD.D*/
-				else if( !( dis & 2 ) && ( dis & 1 ) )
+				else if( (EXTRA_S & 3) == 1 ) /* LDD.D */
 				{
-					if( D_BIT )
-					{
-						load = READ_W( GET_L_REG(D_CODE) + dis );
-					}
-					else
-					{
-						load = READ_W( GET_G_REG(D_CODE) + dis );
-					}
-					SET_RS( load, NOINC );
+					load = READ_W(cpustate, DREG + (EXTRA_S & ~1));
+					SET_SREG(load);
 
-					if( D_BIT )
-					{
-						load = READ_W( GET_L_REG(D_CODE) + dis + 4 );
-					}
-					else
-					{
-						load = READ_W( GET_G_REG(D_CODE) + dis + 4 );
-					}
-					SET_RS( load, INC );
+					load = READ_W(cpustate, DREG + (EXTRA_S & ~1) + 4);
+					SET_SREGF(load);
 
-					e132xs_ICount -= 1; /*extra cycle*/
+					hyperstone_ICount -= cpustate->clock_cycles_1; /* extra cycle */
 				}
-				/* LDW.D*/
-				else
+				else                      /* LDW.D */
 				{
-					if( D_BIT )
-					{
-						load = READ_W( GET_L_REG(D_CODE) + dis );
-					}
-					else
-					{
-						load = READ_W( GET_G_REG(D_CODE) + dis );
-					}
-					SET_RS( load, NOINC );
+					load = READ_W(cpustate, DREG + (EXTRA_S & ~1));
+					SET_SREG(load);
 				}
 
 				break;
 		}
 	}
 
-	e132xs_ICount -= 1;
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_ldxx2(void)
+static INLINE void hyperstone_ldxx2(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	UINT32 load;
-	UINT16 next_op;
-	INT32 dis;
 
-	PC += 2;
-	next_op = READ_OP(PC);
-	dis = get_dis( next_op );
-
-	if( (D_CODE == PC_CODE && !D_BIT) || (D_CODE == SR_CODE && !D_BIT) )
+	if( DST_IS_PC || DST_IS_SR )
 	{
-		log_cb(RETRO_LOG_DEBUG, LOGPRE "- In e132xs_ldxx2 must not denote PC or SR. PC = %x\n", PC );
+		DEBUG_PRINTF(("Denoted PC or SR in hyperstone_ldxx2. PC = %08X\n", PC));
 	}
 	else
 	{
-
-		switch( DD( next_op ) )
+		switch( decode->sub_type )
 		{
-			case 0:
-				/* LDBS.N*/
-				if( D_BIT )
-				{
-					load = (INT8) READ_B( GET_L_REG(D_CODE) );
-					SET_RD( GET_L_REG(D_CODE) + dis, NOINC );
-				}
-				else
-				{
-					load = (INT8) READ_B( GET_G_REG(D_CODE) );
-					SET_RD( GET_G_REG(D_CODE) + dis, NOINC );
-				}
-				SET_RS( load, NOINC );
+			case 0: /* LDBS.N */
+
+				if(SAME_SRC_DST)
+					DEBUG_PRINTF(("LDBS.N denoted same regs @ %08X",PPC));
+
+				load = READ_B(cpustate, DREG);
+				load |= (load & 0x80) ? 0xffffff00 : 0;
+				SET_SREG(load);
+
+				if(!SAME_SRC_DST)
+					SET_DREG(DREG + EXTRA_S);
 
 				break;
 
-			case 1:
-				/* LDBU.N*/
-				if( D_BIT )
-				{
-					load = (UINT8) READ_B( GET_L_REG(D_CODE) );
-					SET_RD( GET_L_REG(D_CODE) + dis, NOINC );
-				}
-				else
-				{
-					load = (UINT8) READ_B( GET_G_REG(D_CODE) );
-					SET_RD( GET_G_REG(D_CODE) + dis, NOINC );
-				}
-				SET_RS( load, NOINC );
+			case 1: /* LDBU.N */
+
+				if(SAME_SRC_DST)
+					DEBUG_PRINTF(("LDBU.N denoted same regs @ %08X",PPC));
+
+				load = READ_B(cpustate, DREG);
+				SET_SREG(load);
+
+				if(!SAME_SRC_DST)
+					SET_DREG(DREG + EXTRA_S);
 
 				break;
 
 			case 2:
-				/* LDHS.N*/
-				if( dis & 1 )
+
+				load = READ_HW(cpustate, DREG);
+
+				if( EXTRA_S & 1 ) /* LDHS.N */
 				{
-					if( D_BIT )
-					{
-						load = (INT16) READ_HW( GET_L_REG(D_CODE) );
-						SET_RD( GET_L_REG(D_CODE) + dis, NOINC );
-					}
-					else
-					{
-						load = (INT16) READ_HW( GET_G_REG(D_CODE) );
-						SET_RD( GET_G_REG(D_CODE) + dis, NOINC );
-					}
-					SET_RS( load, NOINC );
+					load |= (load & 0x8000) ? 0xffff0000 : 0;
+
+					if(SAME_SRC_DST)
+						DEBUG_PRINTF(("LDHS.N denoted same regs @ %08X",PPC));
 				}
-				/* LDHU.N*/
-				else
-				{
-					if( D_BIT )
-					{
-						load = (UINT16) READ_HW( GET_L_REG(D_CODE) );
-						SET_RD( GET_L_REG(D_CODE) + dis, NOINC );
-					}
-					else
-					{
-						load = (UINT16) READ_HW( GET_G_REG(D_CODE) );
-						SET_RD( GET_G_REG(D_CODE) + dis, NOINC );
-					}
-					SET_RS( load, NOINC );
-				}
+				/*
+                else          // LDHU.N
+                {
+                    // nothing more
+                }
+                */
+
+				SET_SREG(load);
+
+				if(!SAME_SRC_DST)
+					SET_DREG(DREG + (EXTRA_S & ~1));
 
 				break;
 
 			case 3:
-				/* LDW.S*/
-				if( ( dis & 2 ) && ( dis & 1 ) )
-				{
-					/*TODO: other? read notes in the docs*/
-					if( D_BIT )
-					{
-						load = READ_W( GET_L_REG(D_CODE) );
-						SET_RD( GET_L_REG(D_CODE) + dis, NOINC );
-					}
-					else
-					{
-						load = READ_W( GET_G_REG(D_CODE) );
-						SET_RD( GET_G_REG(D_CODE) + dis, NOINC );
-					}
-					SET_RS( load, NOINC );
 
-					e132xs_ICount -= 2; /*extra cycles*/
-				}
-				/* Reserved*/
-				else if( ( dis & 2 ) && !( dis & 1 ) )
+				if( (EXTRA_S & 3) == 3 )      /* LDW.S */
 				{
-					log_cb(RETRO_LOG_DEBUG, LOGPRE "- Reserved Load instruction @ %x\n", PC );
-				}
-				/* LDD.N*/
-				else if( !( dis & 2 ) && ( dis & 1 ) )
-				{
-					if( D_BIT )
-					{
-						load = READ_W( GET_L_REG(D_CODE) );
-						SET_RS( READ_W( GET_L_REG(D_CODE) + 4 ), INC );
-						SET_RD( GET_L_REG(D_CODE) + dis, NOINC );
-					}
-					else
-					{
-						load = READ_W( GET_G_REG(D_CODE) );
-						SET_RS( READ_W( GET_G_REG(D_CODE) + 4 ), INC );
-						SET_RD( GET_G_REG(D_CODE) + dis, NOINC );
-					}
-					SET_RS( load, NOINC );
+					if(SAME_SRC_DST)
+						DEBUG_PRINTF(("LDW.S denoted same regs @ %08X",PPC));
 
-					e132xs_ICount -= 1; /*extra cycle*/
-				}
-				/* LDW.N*/
-				else
-				{
-					if( D_BIT )
-					{
-						load = READ_W( GET_L_REG(D_CODE) );
-						SET_RD( GET_L_REG(D_CODE) + dis, NOINC );
-					}
+					if(DREG < SP)
+						SET_SREG(READ_W(cpustate, DREG));
 					else
-					{
-						load = READ_W( GET_G_REG(D_CODE) );
-						SET_RD( GET_G_REG(D_CODE) + dis, NOINC );
-					}
-					SET_RS( load, NOINC );
+						SET_SREG(GET_ABS_L_REG((DREG & 0xfc) >> 2));
+
+					if(!SAME_SRC_DST)
+						SET_DREG(DREG + (EXTRA_S & ~3));
+
+					hyperstone_ICount -= cpustate->clock_cycles_2; /* extra cycles */
+				}
+				else if( (EXTRA_S & 3) == 2 ) /* Reserved */
+				{
+					DEBUG_PRINTF(("Executed Reserved instruction in hyperstone_ldxx2. PC = %08X\n", PC));
+				}
+				else if( (EXTRA_S & 3) == 1 ) /* LDD.N */
+				{
+					if(SAME_SRC_DST || SAME_SRCF_DST)
+						DEBUG_PRINTF(("LDD.N denoted same regs @ %08X",PPC));
+
+					load = READ_W(cpustate, DREG);
+					SET_SREG(load);
+
+					load = READ_W(cpustate, DREG + 4);
+					SET_SREGF(load);
+
+					if(!SAME_SRC_DST && !SAME_SRCF_DST)
+						SET_DREG(DREG + (EXTRA_S & ~1));
+
+					hyperstone_ICount -= cpustate->clock_cycles_1; /* extra cycle */
+				}
+				else                      /* LDW.N */
+				{
+					if(SAME_SRC_DST)
+						DEBUG_PRINTF(("LDW.N denoted same regs @ %08X",PPC));
+
+					load = READ_W(cpustate, DREG);
+					SET_SREG(load);
+
+					if(!SAME_SRC_DST)
+						SET_DREG(DREG + (EXTRA_S & ~1));
 				}
 
 				break;
 		}
 	}
 
-	e132xs_ICount -= 1;
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-
-/*TODO: add trap error*/
-void e132xs_stxx1(void)
+/*TODO: add trap error */
+static INLINE void hyperstone_stxx1(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	UINT32 val;
-	UINT16 next_op;
-	INT32 dis;
+	if( SRC_IS_SR )
+		SREG = SREGF = 0;
 
-	PC += 2;
-	next_op = READ_OP(PC);
-	dis = get_dis( next_op );
-
-	if( S_BIT )
+	if( DST_IS_SR )
 	{
-		val = GET_L_REG(S_CODE);
-	}
-	else
-	{
-		val = GET_G_REG(S_CODE);
-	}
-
-	if( D_CODE == SR_CODE && !D_BIT )
-	{
-		switch( DD( next_op ) )
+		switch( decode->sub_type )
 		{
-			case 0:
-				/* STBS.A*/
-				WRITE_B( dis, (INT8) val );
+			case 0: /* STBS.A */
+
+				/* TODO: missing trap on range error */
+				WRITE_B(cpustate, EXTRA_S, SREG & 0xff);
 
 				break;
 
-			case 1:
-				/* STBU.A*/
-				WRITE_B( dis, (UINT8) val );
+			case 1: /* STBU.A */
+
+				WRITE_B(cpustate, EXTRA_S, SREG & 0xff);
 
 				break;
 
 			case 2:
-				/* STHS.A*/
-				if( dis & 1 )
-				{
-					WRITE_HW( dis, (INT16) val );
-				}
-				/* STHU.A*/
-				else
-				{
-					WRITE_HW( dis, (UINT16) val );
-				}
+
+				WRITE_HW(cpustate, EXTRA_S & ~1, SREG & 0xffff);
+
+				/*
+                if( EXTRA_S & 1 ) // STHS.A
+                {
+                    // TODO: missing trap on range error
+                }
+                else          // STHU.A
+                {
+                    // nothing more
+                }
+                */
 
 				break;
 
 			case 3:
-				/* STD.IOA*/
-				if( ( dis & 2 ) && ( dis & 1 ) )
+
+				if( (EXTRA_S & 3) == 3 )      /* STD.IOA */
 				{
-					/* used in an I/O address*/
-					UINT32 val2;
+					IO_WRITE_W(cpustate, EXTRA_S & ~3, SREG);
+					IO_WRITE_W(cpustate, (EXTRA_S & ~3) + 4, SREGF);
 
-					if( S_BIT )
-					{
-						val2 = GET_L_REG(S_CODE + INC);
-					}
-					else
-					{
-						val2 = GET_G_REG(S_CODE + INC);
-					}
-
-					WRITE_W( dis, val );
-					WRITE_W( dis + 4, val2 );
-
-					e132xs_ICount -= 1; /*extra cycle*/
+					hyperstone_ICount -= cpustate->clock_cycles_1; /* extra cycle */
 				}
-				/* STW.IOA*/
-				else if( ( dis & 2 ) && !( dis & 1 ) )
+				else if( (EXTRA_S & 3) == 2 ) /* STW.IOA */
 				{
-					/* used in an I/O address*/
-					WRITE_W( dis, val );
+					IO_WRITE_W(cpustate, EXTRA_S & ~3, SREG);
 				}
-				/* STD.A*/
-				else if( !( dis & 2 ) && ( dis & 1 ) )
+				else if( (EXTRA_S & 3) == 1 ) /* STD.A */
 				{
-					UINT32 val2;
+					WRITE_W(cpustate, EXTRA_S & ~1, SREG);
+					WRITE_W(cpustate, (EXTRA_S & ~1) + 4, SREGF);
 
-					if( S_BIT )
-					{
-						val2 = GET_L_REG(S_CODE + INC);
-					}
-					else
-					{
-						val2 = GET_G_REG(S_CODE + INC);
-					}
-
-					WRITE_W( dis, val );
-					WRITE_W( dis + 4, val2 );
-
-					e132xs_ICount -= 1; /*extra cycle*/
+					hyperstone_ICount -= cpustate->clock_cycles_1; /* extra cycle */
 				}
-				/* STW.A*/
-				else
+				else                      /* STW.A */
 				{
-					WRITE_W( dis, val );
+					WRITE_W(cpustate, EXTRA_S & ~1, SREG);
 				}
 
 				break;
@@ -3117,299 +2997,197 @@ void e132xs_stxx1(void)
 	}
 	else
 	{
-		switch( DD( next_op ) )
+		switch( decode->sub_type )
 		{
-			case 0:
-				/* STBS.D*/
-				if( D_BIT )
-				{
-					WRITE_B( GET_L_REG(D_CODE) + dis, (INT8) val );
-				}
-				else
-				{
-					WRITE_B( GET_G_REG(D_CODE) + dis, (INT8) val );
-				}
+			case 0: /* STBS.D */
+
+				/* TODO: missing trap on range error */
+				WRITE_B(cpustate, DREG + EXTRA_S, SREG & 0xff);
 
 				break;
 
-			case 1:
-				/* STBU.D*/
-				if( D_BIT )
-				{
-					WRITE_B( GET_L_REG(D_CODE) + dis, (UINT8) val );
-				}
-				else
-				{
-					WRITE_B( GET_G_REG(D_CODE) + dis, (UINT8) val );
-				}
+			case 1: /* STBU.D */
+
+				WRITE_B(cpustate, DREG + EXTRA_S, SREG & 0xff);
 
 				break;
 
 			case 2:
-				/* STHS.D*/
-				if( dis & 1 )
-				{
-					if( D_BIT )
-					{
-						WRITE_HW( GET_L_REG(D_CODE) + dis, (INT16) val );
-					}
-					else
-					{
-						WRITE_HW( GET_G_REG(D_CODE) + dis, (INT16) val );
-					}
-				}
-				/* STHU.D*/
-				else
-				{
-					if( D_BIT )
-					{
-						WRITE_HW( GET_L_REG(D_CODE) + dis, (UINT16) val );
-					}
-					else
-					{
-						WRITE_HW( GET_G_REG(D_CODE) + dis, (UINT16) val );
-					}
-				}
+
+				WRITE_HW(cpustate, DREG + (EXTRA_S & ~1), SREG & 0xffff);
+
+				/*
+                if( EXTRA_S & 1 ) // STHS.D
+                {
+                    // TODO: missing trap on range error
+                }
+                else          // STHU.D
+                {
+                    // nothing more
+                }
+                */
 
 				break;
 
 			case 3:
-				/* STD.IOD*/
-				if( ( dis & 2 ) && ( dis & 1 ) )
+
+				if( (EXTRA_S & 3) == 3 )      /* STD.IOD */
 				{
-					/* used in an I/O address*/
-					UINT32 val2;
+					IO_WRITE_W(cpustate, DREG + (EXTRA_S & ~3), SREG);
+					IO_WRITE_W(cpustate, DREG + (EXTRA_S & ~3) + 4, SREGF);
 
-					if( S_BIT )
-					{
-						val2 = GET_L_REG(S_CODE + INC);
-					}
-					else
-					{
-						val2 = GET_G_REG(S_CODE + INC);
-					}
-
-					if( D_BIT )
-					{
-						WRITE_W( GET_L_REG(D_CODE) + dis, val );
-						WRITE_W( GET_L_REG(D_CODE) + dis + 4, val2 );
-					}
-					else
-					{
-						WRITE_W( GET_G_REG(D_CODE) + dis, val );
-						WRITE_W( GET_G_REG(D_CODE) + dis + 4, val2 );
-					}
-
-					e132xs_ICount -= 1; /*extra cycle*/
+					hyperstone_ICount -= cpustate->clock_cycles_1; /* extra cycle */
 				}
-				/* STW.IOD*/
-				else if( ( dis & 2 ) && !( dis & 1 ) )
+				else if( (EXTRA_S & 3) == 2 ) /* STW.IOD */
 				{
-					/* used in an I/O address*/
-					if( D_BIT )
-					{
-						WRITE_W( GET_L_REG(D_CODE) + dis, val );
-					}
-					else
-					{
-						WRITE_W( GET_G_REG(D_CODE) + dis, val );
-					}
+					IO_WRITE_W(cpustate, DREG + (EXTRA_S & ~3), SREG);
 				}
-				/* STD.D*/
-				else if( !( dis & 2 ) && ( dis & 1 ) )
+				else if( (EXTRA_S & 3) == 1 ) /* STD.D */
 				{
-					UINT32 val2;
+					WRITE_W(cpustate, DREG + (EXTRA_S & ~1), SREG);
+					WRITE_W(cpustate, DREG + (EXTRA_S & ~1) + 4, SREGF);
 
-					if( S_BIT )
-					{
-						val2 = GET_L_REG(S_CODE + INC);
-					}
-					else
-					{
-						val2 = GET_G_REG(S_CODE + INC);
-					}
-
-					if( D_BIT )
-					{
-						WRITE_W( GET_L_REG(D_CODE) + dis, val );
-						WRITE_W( GET_L_REG(D_CODE) + dis + 4, val2 );
-					}
-					else
-					{
-						WRITE_W( GET_G_REG(D_CODE) + dis, val );
-						WRITE_W( GET_G_REG(D_CODE) + dis + 4, val2 );
-					}
-
-					e132xs_ICount -= 1; /*extra cycle*/
+					hyperstone_ICount -= cpustate->clock_cycles_1; /* extra cycle */
 				}
-				/* STW.D*/
-				else
+				else                      /* STW.D */
 				{
-					if( D_BIT )
-					{
-						WRITE_W( GET_L_REG(D_CODE) + dis, val );
-					}
-					else
-					{
-						WRITE_W( GET_G_REG(D_CODE) + dis, val );
-					}
+					WRITE_W(cpustate, DREG + (EXTRA_S & ~1), SREG);
 				}
 
 				break;
 		}
 	}
 
-	e132xs_ICount -= 1;
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_stxx2(void)
+static INLINE void hyperstone_stxx2(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	UINT32 val, addr;
-	UINT16 next_op;
-	INT32 dis;
+	if( SRC_IS_SR )
+		SREG = SREGF = 0;
 
-	PC += 2;
-	next_op = READ_OP(PC);
-	dis = get_dis( next_op );
-
-	if( (D_CODE == PC_CODE && !D_BIT) || (D_CODE == SR_CODE && !D_BIT) )
+	if( DST_IS_PC || DST_IS_SR )
 	{
-		log_cb(RETRO_LOG_DEBUG, LOGPRE "In e132xs_stxx2 must not denote PC or SR. PC = %x\n", PC );
+		DEBUG_PRINTF(("Denoted PC or SR in hyperstone_stxx2. PC = %08X\n", PC));
 	}
 	else
 	{
+		switch( decode->sub_type )
+		{
+			case 0: /* STBS.N */
 
-		if( S_BIT )
-		{
-			val = GET_L_REG(S_CODE);
-		}
-		else
-		{
-			val = GET_G_REG(S_CODE);
-		}
-
-		if( D_BIT )
-		{
-			addr = GET_L_REG(D_CODE);
-			SET_L_REG( D_CODE, addr + dis );
-		}
-		else
-		{
-			addr = GET_G_REG(D_CODE);
-			SET_G_REG( D_CODE, addr + dis );
-		}
-
-		switch( DD( next_op ) )
-		{
-			case 0:
-				/* STBS.N*/
-				WRITE_B( addr, (INT8) val );
+				/* TODO: missing trap on range error */
+				WRITE_B(cpustate, DREG, SREG & 0xff);
+				SET_DREG(DREG + EXTRA_S);
 
 				break;
 
-			case 1:
-				/* STBU.N*/
-				WRITE_B( addr, (UINT8) val );
+			case 1: /* STBU.N */
+
+				WRITE_B(cpustate, DREG, SREG & 0xff);
+				SET_DREG(DREG + EXTRA_S);
 
 				break;
 
 			case 2:
-				/* STHS.N*/
-				if( dis & 1 )
-				{
-					WRITE_HW( addr, (INT16) val );
-				}
-				/* STHU.N*/
-				else
-				{
-					WRITE_HW( addr, (UINT16) val );
-				}
+
+				WRITE_HW(cpustate, DREG, SREG & 0xffff);
+				SET_DREG(DREG + (EXTRA_S & ~1));
+
+				/*
+                if( EXTRA_S & 1 ) // STHS.N
+                {
+                    // TODO: missing trap on range error
+                }
+                else          // STHU.N
+                {
+                    // nothing more
+                }
+                */
 
 				break;
 
 			case 3:
-				/* STW.S*/
-				if( ( dis & 2 ) && ( dis & 1 ) )
-				{
-					WRITE_W( addr, val );
 
-					e132xs_ICount -= 2; /*extra cycles*/
-				}
-				/* Reserved*/
-				else if( ( dis & 2 ) && !( dis & 1 ) )
+				if( (EXTRA_S & 3) == 3 )      /* STW.S */
 				{
-					log_cb(RETRO_LOG_DEBUG, LOGPRE "Reserved Store instruction @ %x\n", PC );
-				}
-				/* STD.N*/
-				else if( !( dis & 2 ) && ( dis & 1 ) )
-				{
-					UINT32 val2;
-
-					if( S_BIT )
-					{
-						val2 = GET_L_REG(S_CODE + INC);
-					}
+					if(DREG < SP)
+						WRITE_W(cpustate, DREG, SREG);
 					else
 					{
-						val2 = GET_G_REG(S_CODE + INC);
+						if(((DREG & 0xfc) >> 2) == ((decode->src + GET_FP) % 64) && S_BIT == LOCAL)
+							DEBUG_PRINTF(("STW.S denoted the same local register @ %08X\n",PPC));
+
+						SET_ABS_L_REG((DREG & 0xfc) >> 2,SREG);
 					}
 
-					WRITE_W( addr, val );
-					WRITE_W( addr + 4, val2 );
+					SET_DREG(DREG + (EXTRA_S & ~3));
 
-					e132xs_ICount -= 1; /*extra cycle*/
+					hyperstone_ICount -= cpustate->clock_cycles_2; /* extra cycles */
+
 				}
-				/* STW.N*/
-				else
+				else if( (EXTRA_S & 3) == 2 ) /* Reserved */
 				{
-					WRITE_W( addr, val );
+					DEBUG_PRINTF(("Executed Reserved instruction in hyperstone_stxx2. PC = %08X\n", PC));
+				}
+				else if( (EXTRA_S & 3) == 1 ) /* STD.N */
+				{
+					WRITE_W(cpustate, DREG, SREG);
+					SET_DREG(DREG + (EXTRA_S & ~1));
+
+					if( SAME_SRCF_DST )
+						WRITE_W(cpustate, DREG + 4, SREGF + (EXTRA_S & ~1));  /* because DREG == SREGF and DREG has been incremented */
+					else
+						WRITE_W(cpustate, DREG + 4, SREGF);
+
+					hyperstone_ICount -= cpustate->clock_cycles_1; /* extra cycle */
+				}
+				else                      /* STW.N */
+				{
+					WRITE_W(cpustate, DREG, SREG);
+					SET_DREG(DREG + (EXTRA_S & ~1));
 				}
 
 				break;
 		}
 	}
 
-	e132xs_ICount -= 1;
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_shri(void)
+static INLINE void hyperstone_shri(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	UINT32 val;
 
-	if( D_BIT )
-	{
-		val = GET_L_REG(D_CODE);
-	}
+	val = DREG;
+
+	if( N_VALUE )
+		SET_C((val >> (N_VALUE - 1)) & 1);
 	else
-	{
-		val = GET_G_REG(D_CODE);
-	}
+		SET_C(0);
 
 	val >>= N_VALUE;
 
-	SET_RD(val, NOINC);
-	SET_Z((val == 0 ? 1: 0));
-	SET_N(SIGN_BIT(val));
-/*	SET_C(); */ /* 1 if( val & n ) ? //TODO!*/
+	SET_DREG(val);
+	SET_Z( val == 0 ? 1 : 0 );
+	SET_N( SIGN_BIT(val) );
 
-	e132xs_ICount -= 1;
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_sari(void)
+static INLINE void hyperstone_sari(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	INT32 val;
-	int sign_bit;
+	UINT32 val;
+	UINT8 sign_bit;
 
-	if( D_BIT )
-	{
-		val = GET_L_REG(D_CODE);
-	}
-	else
-	{
-		val = GET_G_REG(D_CODE);
-	}
-
+	val = DREG;
 	sign_bit = (val & 0x80000000) >> 31;
+
+	if( N_VALUE )
+		SET_C((val >> (N_VALUE - 1)) & 1);
+	else
+		SET_C(0);
+
 	val >>= N_VALUE;
 
 	if( sign_bit )
@@ -3421,194 +3199,152 @@ void e132xs_sari(void)
 		}
 	}
 
-	SET_RD(val, NOINC);
-	SET_Z((val == 0 ? 1: 0));
-	SET_N(SIGN_BIT(val));
-/*	SET_C(); */ /* 1 if( val & n ) ? //TODO!*/
+	SET_DREG(val);
+	SET_Z( val == 0 ? 1 : 0 );
+	SET_N( SIGN_BIT(val) );
 
-	e132xs_ICount -= 1;
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_shli(void)
+static INLINE void hyperstone_shli(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	UINT32 val;
+	UINT32 val, val2;
+	UINT64 mask;
 
-	if( D_BIT )
-	{
-		val = GET_L_REG(D_CODE);
-	}
+	val  = DREG;
+	SET_C( (N_VALUE)?(((val<<(N_VALUE-1))&0x80000000)?1:0):0);
+	mask = ((((UINT64)1) << (32 - N_VALUE)) - 1) ^ 0xffffffff;
+	val2 = val << N_VALUE;
+
+	if( ((val & mask) && (!(val2 & 0x80000000))) ||
+			(((val & mask) ^ mask) && (val2 & 0x80000000)) )
+		SET_V(1);
 	else
-	{
-		val = GET_G_REG(D_CODE);
-	}
+		SET_V(0);
 
-	val <<= N_VALUE;
-	SET_RD(val, NOINC);
-	SET_Z((val == 0 ? 1: 0));
-	SET_N(SIGN_BIT(val)); /*sign*/
-/*	SET_V(); */ /* = ~GET_N ? //TODO!*/
-/*	SET_C(); */ /*undefined*/
+	SET_DREG(val2);
+	SET_Z( val2 == 0 ? 1 : 0 );
+	SET_N( SIGN_BIT(val2) );
 
-	e132xs_ICount -= 1;
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_mulu(void)
+static INLINE void hyperstone_mulu(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	UINT32 op1, op2, low_order, high_order;
+	UINT32 low_order, high_order;
 	UINT64 double_word;
 
-	op1 = op2 = 0;
-
-	/*PC or SR aren't denoted, else result is undefined*/
-	if( (S_CODE == PC_CODE && !S_BIT) || (S_CODE == SR_CODE && !S_BIT) || (D_CODE == PC_CODE && !D_BIT) || (D_CODE == SR_CODE && !D_BIT) )
+	/* PC or SR aren't denoted, else result is undefined */
+	if( SRC_IS_PC || SRC_IS_SR || DST_IS_PC || DST_IS_SR  )
 	{
-		log_cb(RETRO_LOG_DEBUG, LOGPRE "Denoted PC or SR in MULU instruction @ x\n", PC );
+		DEBUG_PRINTF(("Denoted PC or SR in hyperstone_mulu instruction. PC = %08X\n", PC));
 	}
 	else
 	{
-		if( S_BIT )
-		{
-			op1 = GET_L_REG(S_CODE);
-		}
-		else
-		{
-			op1 = GET_G_REG(S_CODE);
-		}
+		double_word = (UINT64)SREG *(UINT64)DREG;
 
-		if( D_BIT )
-		{
-			op2 = GET_L_REG(D_CODE);
-		}
-		else
-		{
-			op2 = GET_G_REG(D_CODE);
-		}
+		low_order = double_word & 0xffffffff;
+		high_order = double_word >> 32;
 
-		double_word = (op1 * op2);
-		low_order = double_word & 0x00000000ffffffff;
-		high_order = (double_word & 0xffffffff00000000) >> 32;
+		SET_DREG(high_order);
+		SET_DREGF(low_order);
 
-		SET_RD(high_order, NOINC);
-		SET_RD(low_order, INC);
-		SET_Z((double_word == 0 ? 1: 0));
-		SET_N(SIGN_BIT(high_order)); /*sign*/
-	/*	SET_V(); */ /*undefined*/
-	/*	SET_C(); */ /*undefined*/
+		SET_Z( double_word == 0 ? 1 : 0 );
+		SET_N( SIGN_BIT(high_order) );
 	}
 
-	if( op1 <= 0xffff  && op2 <= 0xffff )
-		e132xs_ICount -= 4;
+	if(SREG <= 0xffff && DREG <= 0xffff)
+		hyperstone_ICount -= cpustate->clock_cycles_4;
 	else
-		e132xs_ICount -= 6;
+		hyperstone_ICount -= cpustate->clock_cycles_6;
 }
 
-void e132xs_muls(void)
+static INLINE void hyperstone_muls(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	INT32 op1, op2, low_order, high_order;
+	UINT32 low_order, high_order;
 	INT64 double_word;
 
-	op1 = op2 = 0;
-
-	/*PC or SR aren't denoted, else result is undefined*/
-	if( (S_CODE == PC_CODE && !S_BIT) || (S_CODE == SR_CODE && !S_BIT) || (D_CODE == PC_CODE && !D_BIT) || (D_CODE == SR_CODE && !D_BIT) )
+	/* PC or SR aren't denoted, else result is undefined */
+	if( SRC_IS_PC || SRC_IS_SR || DST_IS_PC || DST_IS_SR  )
 	{
-		log_cb(RETRO_LOG_DEBUG, LOGPRE "Denoted PC or SR in MULS instruction @ x\n", PC );
+		DEBUG_PRINTF(("Denoted PC or SR in hyperstone_muls instruction. PC = %08X\n", PC));
 	}
 	else
 	{
-		if( S_BIT )
-		{
-			op1 = GET_L_REG(S_CODE);
-		}
-		else
-		{
-			op1 = GET_G_REG(S_CODE);
-		}
+		double_word = (INT64)(INT32)(SREG) * (INT64)(INT32)(DREG);
+		low_order = double_word & 0xffffffff;
+		high_order = double_word >> 32;
 
-		if( D_BIT )
-		{
-			op2 = GET_L_REG(D_CODE);
-		}
-		else
-		{
-			op2 = GET_G_REG(D_CODE);
-		}
+		SET_DREG(high_order);
+		SET_DREGF(low_order);
 
-		double_word = (op1 * op2);
-		low_order = double_word & 0x00000000ffffffff;
-		high_order = (double_word & 0xffffffff00000000) >> 32;
-
-		SET_RD(high_order, NOINC);
-		SET_RD(low_order, INC);
-		SET_Z((double_word == 0 ? 1: 0));
-		SET_N(SIGN_BIT(high_order)); /*sign*/
-	/*	SET_V(); */ /*undefined*/
-	/*	SET_C(); */ /*undefined*/
+		SET_Z( double_word == 0 ? 1 : 0 );
+		SET_N( SIGN_BIT(high_order) );
 	}
 
-	if( ( op1 >= 0xffff8000 && op1 <= 0x7fff ) && ( op2 >= 0xffff8000 && op2 <= 0x7fff ) )
-		e132xs_ICount -= 4;
+	if((SREG >= 0xffff8000 && SREG <= 0x7fff) && (DREG >= 0xffff8000 && DREG <= 0x7fff))
+		hyperstone_ICount -= cpustate->clock_cycles_4;
 	else
-		e132xs_ICount -= 6;
+		hyperstone_ICount -= cpustate->clock_cycles_6;
 }
 
-void e132xs_set(void)
+static INLINE void hyperstone_set(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	int n = N_VALUE;
 
-	if( D_CODE == PC_CODE && !D_BIT )
+	if( DST_IS_PC )
 	{
-		log_cb(RETRO_LOG_DEBUG, LOGPRE "Denoted PC in e132xs_set @ %x, it is reserved for future use\n", PC );
+		DEBUG_PRINTF(("Denoted PC in hyperstone_set. PC = %08X\n", PC));
 	}
-	else if( D_CODE == SR_CODE && !D_BIT )
+	else if( DST_IS_SR )
 	{
-		/*TODO: add fetch opcode (when is there the pipeline?)*/
+		/*TODO: add fetch opcode when there's the pipeline */
 
-		/*TODO: no 1!*/
-		e132xs_ICount -= 1;
+		/*TODO: no 1! */
+		hyperstone_ICount -= cpustate->clock_cycles_1;
 	}
 	else
 	{
 		switch( n )
 		{
-			/* SETADR*/
+			/* SETADR */
 			case 0:
 			{
 				UINT32 val;
 				val =  (SP & 0xfffffe00) | (GET_FP << 2);
 
-				/*plus carry into bit 9*/
-				val += (((SP & 0x100) && !SIGN_BIT(SR)) ? 1 : 0);
+				/*plus carry into bit 9 */
+				val += (( (SP & 0x100) && (SIGN_BIT(SR) == 0) ) ? 1 : 0);
 
-				SET_RD(val, NOINC);
+				SET_DREG(val);
 
 				break;
 			}
-			/* Reserved*/
+			/* Reserved */
 			case 1:
 			case 16:
 			case 17:
 			case 19:
-				log_cb(RETRO_LOG_DEBUG, LOGPRE "Used reserved N value (%d) in e132xs_set @ %x\n", n, PC );
+				DEBUG_PRINTF(("Used reserved N value (%d) in hyperstone_set. PC = %08X\n", n, PC));
 				break;
 
-			/* SETxx*/
+			/* SETxx */
 			case 2:
-				SET_RD(1, NOINC);
+				SET_DREG(1);
 				break;
 
 			case 3:
-				SET_RD(0, NOINC);
+				SET_DREG(0);
 				break;
 
 			case 4:
 				if( GET_N || GET_Z )
 				{
-					SET_RD(1, NOINC);
+					SET_DREG(1);
 				}
 				else
 				{
-					SET_RD(0, NOINC);
+					SET_DREG(0);
 				}
 
 				break;
@@ -3616,11 +3352,11 @@ void e132xs_set(void)
 			case 5:
 				if( !GET_N && !GET_Z )
 				{
-					SET_RD(1, NOINC);
+					SET_DREG(1);
 				}
 				else
 				{
-					SET_RD(0, NOINC);
+					SET_DREG(0);
 				}
 
 				break;
@@ -3628,11 +3364,11 @@ void e132xs_set(void)
 			case 6:
 				if( GET_N )
 				{
-					SET_RD(1, NOINC);
+					SET_DREG(1);
 				}
 				else
 				{
-					SET_RD(0, NOINC);
+					SET_DREG(0);
 				}
 
 				break;
@@ -3640,11 +3376,11 @@ void e132xs_set(void)
 			case 7:
 				if( !GET_N )
 				{
-					SET_RD(1, NOINC);
+					SET_DREG(1);
 				}
 				else
 				{
-					SET_RD(0, NOINC);
+					SET_DREG(0);
 				}
 
 				break;
@@ -3652,11 +3388,11 @@ void e132xs_set(void)
 			case 8:
 				if( GET_C || GET_Z )
 				{
-					SET_RD(1, NOINC);
+					SET_DREG(1);
 				}
 				else
 				{
-					SET_RD(0, NOINC);
+					SET_DREG(0);
 				}
 
 				break;
@@ -3664,11 +3400,11 @@ void e132xs_set(void)
 			case 9:
 				if( !GET_C && !GET_Z )
 				{
-					SET_RD(1, NOINC);
+					SET_DREG(1);
 				}
 				else
 				{
-					SET_RD(0, NOINC);
+					SET_DREG(0);
 				}
 
 				break;
@@ -3676,11 +3412,11 @@ void e132xs_set(void)
 			case 10:
 				if( GET_C )
 				{
-					SET_RD(1, NOINC);
+					SET_DREG(1);
 				}
 				else
 				{
-					SET_RD(0, NOINC);
+					SET_DREG(0);
 				}
 
 				break;
@@ -3688,11 +3424,11 @@ void e132xs_set(void)
 			case 11:
 				if( !GET_C )
 				{
-					SET_RD(1, NOINC);
+					SET_DREG(1);
 				}
 				else
 				{
-					SET_RD(0, NOINC);
+					SET_DREG(0);
 				}
 
 				break;
@@ -3700,11 +3436,11 @@ void e132xs_set(void)
 			case 12:
 				if( GET_Z )
 				{
-					SET_RD(1, NOINC);
+					SET_DREG(1);
 				}
 				else
 				{
-					SET_RD(0, NOINC);
+					SET_DREG(0);
 				}
 
 				break;
@@ -3712,11 +3448,11 @@ void e132xs_set(void)
 			case 13:
 				if( !GET_Z )
 				{
-					SET_RD(1, NOINC);
+					SET_DREG(1);
 				}
 				else
 				{
-					SET_RD(0, NOINC);
+					SET_DREG(0);
 				}
 
 				break;
@@ -3724,11 +3460,11 @@ void e132xs_set(void)
 			case 14:
 				if( GET_V )
 				{
-					SET_RD(1, NOINC);
+					SET_DREG(1);
 				}
 				else
 				{
-					SET_RD(0, NOINC);
+					SET_DREG(0);
 				}
 
 				break;
@@ -3736,28 +3472,27 @@ void e132xs_set(void)
 			case 15:
 				if( !GET_V )
 				{
-					SET_RD(1, NOINC);
+					SET_DREG(1);
 				}
 				else
 				{
-					SET_RD(0, NOINC);
+					SET_DREG(0);
 				}
 
 				break;
 
 			case 18:
-				SET_RD(-1, NOINC);
-
+				SET_DREG(-1);
 				break;
 
 			case 20:
 				if( GET_N || GET_Z )
 				{
-					SET_RD(-1, NOINC);
+					SET_DREG(-1);
 				}
 				else
 				{
-					SET_RD(0, NOINC);
+					SET_DREG(0);
 				}
 
 				break;
@@ -3765,11 +3500,11 @@ void e132xs_set(void)
 			case 21:
 				if( !GET_N && !GET_Z )
 				{
-					SET_RD(-1, NOINC);
+					SET_DREG(-1);
 				}
 				else
 				{
-					SET_RD(0, NOINC);
+					SET_DREG(0);
 				}
 
 				break;
@@ -3777,11 +3512,11 @@ void e132xs_set(void)
 			case 22:
 				if( GET_N )
 				{
-					SET_RD(-1, NOINC);
+					SET_DREG(-1);
 				}
 				else
 				{
-					SET_RD(0, NOINC);
+					SET_DREG(0);
 				}
 
 				break;
@@ -3789,11 +3524,11 @@ void e132xs_set(void)
 			case 23:
 				if( !GET_N )
 				{
-					SET_RD(-1, NOINC);
+					SET_DREG(-1);
 				}
 				else
 				{
-					SET_RD(0, NOINC);
+					SET_DREG(0);
 				}
 
 				break;
@@ -3801,11 +3536,11 @@ void e132xs_set(void)
 			case 24:
 				if( GET_C || GET_Z )
 				{
-					SET_RD(-1, NOINC);
+					SET_DREG(-1);
 				}
 				else
 				{
-					SET_RD(0, NOINC);
+					SET_DREG(0);
 				}
 
 				break;
@@ -3813,11 +3548,11 @@ void e132xs_set(void)
 			case 25:
 				if( !GET_C && !GET_Z )
 				{
-					SET_RD(-1, NOINC);
+					SET_DREG(-1);
 				}
 				else
 				{
-					SET_RD(0, NOINC);
+					SET_DREG(0);
 				}
 
 				break;
@@ -3825,11 +3560,11 @@ void e132xs_set(void)
 			case 26:
 				if( GET_C )
 				{
-					SET_RD(-1, NOINC);
+					SET_DREG(-1);
 				}
 				else
 				{
-					SET_RD(0, NOINC);
+					SET_DREG(0);
 				}
 
 				break;
@@ -3837,11 +3572,11 @@ void e132xs_set(void)
 			case 27:
 				if( !GET_C )
 				{
-					SET_RD(-1, NOINC);
+					SET_DREG(-1);
 				}
 				else
 				{
-					SET_RD(0, NOINC);
+					SET_DREG(0);
 				}
 
 				break;
@@ -3849,11 +3584,11 @@ void e132xs_set(void)
 			case 28:
 				if( GET_Z )
 				{
-					SET_RD(-1, NOINC);
+					SET_DREG(-1);
 				}
 				else
 				{
-					SET_RD(0, NOINC);
+					SET_DREG(0);
 				}
 
 				break;
@@ -3861,11 +3596,11 @@ void e132xs_set(void)
 			case 29:
 				if( !GET_Z )
 				{
-					SET_RD(-1, NOINC);
+					SET_DREG(-1);
 				}
 				else
 				{
-					SET_RD(0, NOINC);
+					SET_DREG(0);
 				}
 
 				break;
@@ -3873,11 +3608,11 @@ void e132xs_set(void)
 			case 30:
 				if( GET_V )
 				{
-					SET_RD(-1, NOINC);
+					SET_DREG(-1);
 				}
 				else
 				{
-					SET_RD(0, NOINC);
+					SET_DREG(0);
 				}
 
 				break;
@@ -3885,142 +3620,142 @@ void e132xs_set(void)
 			case 31:
 				if( !GET_V )
 				{
-					SET_RD(-1, NOINC);
+					SET_DREG(-1);
 				}
 				else
 				{
-					SET_RD(0, NOINC);
+					SET_DREG(0);
 				}
 
 				break;
-
-			default:
-				log_cb(RETRO_LOG_DEBUG, LOGPRE "N value (%d) non defined in e132xs_set @ %x\n", n, PC );
 		}
 
-		e132xs_ICount -= 1;
+		hyperstone_ICount -= cpustate->clock_cycles_1;
 	}
 }
 
-void e132xs_mul(void)
+static INLINE void hyperstone_mul(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	INT32 op1, op2;
-	INT32 single_word;
+	UINT32 single_word;
 
-	op1 = op2 = 0;
-
-	/*PC or SR aren't denoted, else result is undefined*/
-	if( (S_CODE == PC_CODE && !S_BIT) || (S_CODE == SR_CODE && !S_BIT) || (D_CODE == PC_CODE && !D_BIT) || (D_CODE == SR_CODE && !D_BIT) )
+	/* PC or SR aren't denoted, else result is undefined */
+	if( SRC_IS_PC || SRC_IS_SR || DST_IS_PC || DST_IS_SR  )
 	{
-		log_cb(RETRO_LOG_DEBUG, LOGPRE "Denoted PC or SR in MUL instruction @ x\n", PC );
+		DEBUG_PRINTF(("Denoted PC or SR in hyperstone_mul instruction. PC = %08X\n", PC));
 	}
 	else
 	{
-		if( S_BIT )
-		{
-			op1 = GET_L_REG(S_CODE);
-		}
-		else
-		{
-			op1 = GET_G_REG(S_CODE);
-		}
+		single_word = (SREG * DREG);/* & 0xffffffff; // only the low-order word is taken */
 
-		if( D_BIT )
-		{
-			op2 = GET_L_REG(D_CODE);
-		}
-		else
-		{
-			op2 = GET_G_REG(D_CODE);
-		}
+		SET_DREG(single_word);
 
-		single_word = (op1 * op2) & 0xffffffff; /*only the low-order word is taken*/
-
-		SET_RD(single_word, NOINC);
-		SET_Z((single_word == 0 ? 1: 0));
-		SET_N(SIGN_BIT(single_word)); /*sign*/
-	/*	SET_V(); */ /*undefined*/
-	/*	SET_C(); */ /*undefined*/
+		SET_Z( single_word == 0 ? 1 : 0 );
+		SET_N( SIGN_BIT(single_word) );
 	}
 
-	if( ( op1 >= 0xffff8000 && op1 <= 0x7fff ) && ( op2 >= 0xffff8000 && op2 <= 0x7fff ) )
-		e132xs_ICount -= 3;
+	if((SREG >= 0xffff8000 && SREG <= 0x7fff) && (DREG >= 0xffff8000 && DREG <= 0x7fff))
+		hyperstone_ICount -= 3 << cpustate->clock_scale;
 	else
-		e132xs_ICount -= 5;
+		hyperstone_ICount -= 5 << cpustate->clock_scale;
 }
 
-void e132xs_fadd(void)
+static INLINE void hyperstone_fadd(hyperstone_state *cpustate, struct regs_decode *decode)
 {
+	execute_software(cpustate, decode);
+	hyperstone_ICount -= cpustate->clock_cycles_6;
 }
 
-void e132xs_faddd(void)
+static INLINE void hyperstone_faddd(hyperstone_state *cpustate, struct regs_decode *decode)
 {
+	execute_software(cpustate, decode);
+	hyperstone_ICount -= cpustate->clock_cycles_6;
 }
 
-void e132xs_fsub(void)
+static INLINE void hyperstone_fsub(hyperstone_state *cpustate, struct regs_decode *decode)
 {
+	execute_software(cpustate, decode);
+	hyperstone_ICount -= cpustate->clock_cycles_6;
 }
 
-void e132xs_fsubd(void)
+static INLINE void hyperstone_fsubd(hyperstone_state *cpustate, struct regs_decode *decode)
 {
+	execute_software(cpustate, decode);
+	hyperstone_ICount -= cpustate->clock_cycles_6;
 }
 
-void e132xs_fmul(void)
+static INLINE void hyperstone_fmul(hyperstone_state *cpustate, struct regs_decode *decode)
 {
+	execute_software(cpustate, decode);
+	hyperstone_ICount -= cpustate->clock_cycles_6;
 }
 
-void e132xs_fmuld(void)
+static INLINE void hyperstone_fmuld(hyperstone_state *cpustate, struct regs_decode *decode)
 {
+	execute_software(cpustate, decode);
+	hyperstone_ICount -= cpustate->clock_cycles_6;
 }
 
-void e132xs_fdiv(void)
+static INLINE void hyperstone_fdiv(hyperstone_state *cpustate, struct regs_decode *decode)
 {
+	execute_software(cpustate, decode);
+	hyperstone_ICount -= cpustate->clock_cycles_6;
 }
 
-void e132xs_fdivd(void)
+static INLINE void hyperstone_fdivd(hyperstone_state *cpustate, struct regs_decode *decode)
 {
+	execute_software(cpustate, decode);
+	hyperstone_ICount -= cpustate->clock_cycles_6;
 }
 
-void e132xs_fcmp(void)
+static INLINE void hyperstone_fcmp(hyperstone_state *cpustate, struct regs_decode *decode)
 {
+	execute_software(cpustate, decode);
+	hyperstone_ICount -= cpustate->clock_cycles_6;
 }
 
-void e132xs_fcmpd(void)
+static INLINE void hyperstone_fcmpd(hyperstone_state *cpustate, struct regs_decode *decode)
 {
+	execute_software(cpustate, decode);
+	hyperstone_ICount -= cpustate->clock_cycles_6;
 }
 
-void e132xs_fcmpu(void)
+static INLINE void hyperstone_fcmpu(hyperstone_state *cpustate, struct regs_decode *decode)
 {
+	execute_software(cpustate, decode);
+	hyperstone_ICount -= cpustate->clock_cycles_6;
 }
 
-void e132xs_fcmpud(void)
+static INLINE void hyperstone_fcmpud(hyperstone_state *cpustate, struct regs_decode *decode)
 {
+	execute_software(cpustate, decode);
+	hyperstone_ICount -= cpustate->clock_cycles_6;
 }
 
-void e132xs_fcvt(void)
+static INLINE void hyperstone_fcvt(hyperstone_state *cpustate, struct regs_decode *decode)
 {
+	execute_software(cpustate, decode);
+	hyperstone_ICount -= cpustate->clock_cycles_6;
 }
 
-void e132xs_fcvtd(void)
+static INLINE void hyperstone_fcvtd(hyperstone_state *cpustate, struct regs_decode *decode)
 {
+	execute_software(cpustate, decode);
+	hyperstone_ICount -= cpustate->clock_cycles_6;
 }
 
-void e132xs_extend(void)
+static INLINE void hyperstone_extend(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	/*TODO: add locks, overflow error and other things*/
-	UINT16 ext_opcode;
+	/*TODO: add locks, overflow error and other things */
 	UINT32 vals, vald;
 
-	vals = GET_L_REG(S_CODE);
-	vald = GET_L_REG(D_CODE);
+	vals = SREG;
+	vald = DREG;
 
-	PC += 2;
-	ext_opcode = READ_OP(PC);
-
-	switch( ext_opcode )
+	switch( EXTRA_U ) /* extended opcode */
 	{
-		/* signed or unsigned multiplication, single word product*/
+		/* signed or unsigned multiplication, single word product */
 		case EMUL:
+		case 0x100: /* used in "N" type cpu */
 		{
 			UINT32 result;
 
@@ -4029,105 +3764,105 @@ void e132xs_extend(void)
 
 			break;
 		}
-		/* unsigned multiplication, double word product*/
+		/* unsigned multiplication, double word product */
 		case EMULU:
 		{
 			UINT64 result;
 
-			result = vals * vald;
-			vals = (result & 0xffffffff00000000) >> 32;
-			vald = result & 0x00000000ffffffff;
+			result = (UINT64)vals * (UINT64)vald;
+			vals = result >> 32;
+			vald = result & 0xffffffff;
 			SET_G_REG(14, vals);
 			SET_G_REG(15, vald);
 
 			break;
 		}
-		/* signed multiplication, double word product*/
+		/* signed multiplication, double word product */
 		case EMULS:
 		{
 			INT64 result;
 
-			result = (INT32)vals * (INT32)vald;
-			vals = (result & 0xffffffff00000000) >> 32;
-			vald = result & 0x00000000ffffffff;
+			result = (INT64)(INT32)(vals) * (INT64)(INT32)(vald);
+			vals = result >> 32;
+			vald = result & 0xffffffff;
 			SET_G_REG(14, vals);
 			SET_G_REG(15, vald);
 
 			break;
 		}
-		/* signed multiply/add, single word product sum*/
+		/* signed multiply/add, single word product sum */
 		case EMAC:
 		{
 			INT32 result;
 
-			result = GET_G_REG(15) + ((INT32)vals * (INT32)vald);
+			result = (INT32)GET_G_REG(15) + ((INT32)(vals) * (INT32)(vald));
 			SET_G_REG(15, result);
 
 			break;
 		}
-		/* signed multiply/add, double word product sum*/
+		/* signed multiply/add, double word product sum */
 		case EMACD:
 		{
 			INT64 result;
 
-			result = COMBINE_64_32_32(GET_G_REG(14), GET_G_REG(15)) + ((INT32)vals * (INT32)vald);
+			result = (INT64)CONCAT_64(GET_G_REG(14), GET_G_REG(15)) + (INT64)((INT64)(INT32)(vals) * (INT64)(INT32)(vald));
 
-			vals = (result & 0xffffffff00000000) >> 32;
-			vald = result & 0x00000000ffffffff;
+			vals = result >> 32;
+			vald = result & 0xffffffff;
 			SET_G_REG(14, vals);
 			SET_G_REG(15, vald);
 
 			break;
 		}
-		/* signed multiply/substract, single word product difference*/
+		/* signed multiply/substract, single word product difference */
 		case EMSUB:
 		{
 			INT32 result;
 
-			result = GET_G_REG(15) - ((INT32)vals * (INT32)vald);
+			result = (INT32)GET_G_REG(15) - ((INT32)(vals) * (INT32)(vald));
 			SET_G_REG(15, result);
 
 			break;
 		}
-		/* signed multiply/substract, double word product difference*/
+		/* signed multiply/substract, double word product difference */
 		case EMSUBD:
 		{
 			INT64 result;
 
-			result = COMBINE_64_32_32(GET_G_REG(14), GET_G_REG(15)) - ((INT32)vals * (INT32)vald);
+			result = (INT64)CONCAT_64(GET_G_REG(14), GET_G_REG(15)) - (INT64)((INT64)(INT32)(vals) * (INT64)(INT32)(vald));
 
-			vals = (result & 0xffffffff00000000) >> 32;
-			vald = result & 0x00000000ffffffff;
+			vals = result >> 32;
+			vald = result & 0xffffffff;
 			SET_G_REG(14, vals);
 			SET_G_REG(15, vald);
 
 			break;
 		}
-		/* signed half-word multiply/add, single word product sum*/
+		/* signed half-word multiply/add, single word product sum */
 		case EHMAC:
 		{
 			INT32 result;
 
-			result = GET_G_REG(15) + (((vald & 0xffff0000) >> 16) * ((vals & 0xffff0000) >> 16)) + ((vald & 0xffff) * (vals & 0xffff));
+			result = (INT32)GET_G_REG(15) + ((INT32)((vald & 0xffff0000) >> 16) * (INT32)((vals & 0xffff0000) >> 16)) + ((INT32)(vald & 0xffff) * (INT32)(vals & 0xffff));
 			SET_G_REG(15, result);
 
 			break;
 		}
-		/* signed half-word multiply/add, double word product sum*/
+		/* signed half-word multiply/add, double word product sum */
 		case EHMACD:
 		{
 			INT64 result;
 
-			result = COMBINE_64_32_32(GET_G_REG(14), GET_G_REG(15)) + (((vald & 0xffff0000) >> 16) * ((vals & 0xffff0000) >> 16)) + ((vald & 0xffff) * (vals & 0xffff));
+			result = (INT64)CONCAT_64(GET_G_REG(14), GET_G_REG(15)) + (INT64)((INT64)(INT32)((vald & 0xffff0000) >> 16) * (INT64)(INT32)((vals & 0xffff0000) >> 16)) + ((INT64)(INT32)(vald & 0xffff) * (INT64)(INT32)(vals & 0xffff));
 
-			vals = (result & 0xffffffff00000000) >> 32;
-			vald = result & 0x00000000ffffffff;
+			vals = result >> 32;
+			vald = result & 0xffffffff;
 			SET_G_REG(14, vals);
 			SET_G_REG(15, vald);
 
 			break;
 		}
-		/* half-word complex multiply*/
+		/* half-word complex multiply */
 		case EHCMULD:
 		{
 			UINT32 result;
@@ -4140,7 +3875,7 @@ void e132xs_extend(void)
 
 			break;
 		}
-		/* half-word complex multiply/add*/
+		/* half-word complex multiply/add */
 		case EHCMACD:
 		{
 			UINT32 result;
@@ -4153,8 +3888,8 @@ void e132xs_extend(void)
 
 			break;
 		}
-		/* half-word (complex) add/substract*/
-		/* Ls is not used and should denote the same register as Ld*/
+		/* half-word (complex) add/substract */
+		/* Ls is not used and should denote the same register as Ld */
 		case EHCSUMD:
 		{
 			UINT32 result;
@@ -4169,8 +3904,8 @@ void e132xs_extend(void)
 
 			break;
 		}
-		/* half-word (complex) add/substract with fixed point adjustment*/
-		/* Ls is not used and should denote the same register as Ld*/
+		/* half-word (complex) add/substract with fixed point adjustment */
+		/* Ls is not used and should denote the same register as Ld */
 		case EHCFFTD:
 		{
 			UINT32 result;
@@ -4185,8 +3920,8 @@ void e132xs_extend(void)
 
 			break;
 		}
-		/* half-word (complex) add/substract with fixed point adjustment and shift*/
-		/* Ls is not used and should denote the same register as Ld*/
+		/* half-word (complex) add/substract with fixed point adjustment and shift */
+		/* Ls is not used and should denote the same register as Ld */
 		case EHCFFTSD:
 		{
 			UINT32 result;
@@ -4202,560 +3937,777 @@ void e132xs_extend(void)
 			break;
 		}
 		default:
-			log_cb(RETRO_LOG_DEBUG, LOGPRE "Illegal extended opcode (%x) @ %x\n", ext_opcode, PC );
+			DEBUG_PRINTF(("Executed Illegal extended opcode (%X). PC = %08X\n", EXTRA_U, PC));
 			break;
 	}
 
-	e132xs_ICount -= 1; /*TODO: with the latency it can change*/
+	hyperstone_ICount -= cpustate->clock_cycles_1; /*TODO: with the latency it can change */
 }
 
-void e132xs_do(void)
+static INLINE void hyperstone_do(hyperstone_state *cpustate, struct regs_decode *decode)
 {
+	fatalerror("Executed hyperstone_do instruction. PC = %08X", PPC);
 }
 
-void e132xs_ldwr(void)
+static INLINE void hyperstone_ldwr(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	UINT32 val;
+	SET_SREG(READ_W(cpustate, DREG));
 
-	val = GET_L_REG( D_CODE );
+	hyperstone_ICount -= cpustate->clock_cycles_1;
+}
 
-	if( S_BIT )
+static INLINE void hyperstone_lddr(hyperstone_state *cpustate, struct regs_decode *decode)
+{
+	SET_SREG(READ_W(cpustate, DREG));
+	SET_SREGF(READ_W(cpustate, DREG + 4));
+
+	hyperstone_ICount -= cpustate->clock_cycles_2;
+}
+
+static INLINE void hyperstone_ldwp(hyperstone_state *cpustate, struct regs_decode *decode)
+{
+	SET_SREG(READ_W(cpustate, DREG));
+
+	/* post increment the destination register if it's different from the source one */
+	/* (needed by Hidden Catch) */
+	if(!(decode->src == decode->dst && S_BIT == LOCAL))
+		SET_DREG(DREG + 4);
+
+	hyperstone_ICount -= cpustate->clock_cycles_1;
+}
+
+static INLINE void hyperstone_lddp(hyperstone_state *cpustate, struct regs_decode *decode)
+{
+	SET_SREG(READ_W(cpustate, DREG));
+	SET_SREGF(READ_W(cpustate, DREG + 4));
+
+	/* post increment the destination register if it's different from the source one */
+	/* and from the "next source" one */
+	if(!(decode->src == decode->dst && S_BIT == LOCAL) &&	!SAME_SRCF_DST )
 	{
-		SET_L_REG( S_CODE, READ_W(val) );
+		SET_DREG(DREG + 8);
 	}
 	else
 	{
-		SET_G_REG( S_CODE, READ_W(val) );
+		DEBUG_PRINTF(("LDD.P denoted same regs @ %08X",PPC));
 	}
 
-	e132xs_ICount -= 1;
+	hyperstone_ICount -= cpustate->clock_cycles_2;
 }
 
-void e132xs_lddr(void)
+static INLINE void hyperstone_stwr(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	UINT32 val_high, val_low;
+	if( SRC_IS_SR )
+		SREG = 0;
 
-	val_high = GET_L_REG( D_CODE );
-	val_low = GET_L_REG( D_CODE ) + 4;
+	WRITE_W(cpustate, DREG, SREG);
 
-	if( S_BIT )
-	{
-		SET_L_REG( S_CODE, READ_W(val_high) );
-		SET_L_REG( S_CODE + INC, READ_W(val_low) );
-	}
-	else
-	{
-		SET_G_REG( S_CODE, READ_W(val_high) );
-		SET_G_REG( S_CODE + INC, READ_W(val_low) );
-	}
-
-	e132xs_ICount -= 2;
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_ldwp(void)
+static INLINE void hyperstone_stdr(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	UINT32 val;
+	if( SRC_IS_SR )
+		SREG = SREGF = 0;
 
-	val = GET_L_REG( D_CODE );
+	WRITE_W(cpustate, DREG, SREG);
+	WRITE_W(cpustate, DREG + 4, SREGF);
 
-	if( S_BIT )
-	{
-		SET_L_REG( S_CODE, READ_W(val) );
-	}
-	else
-	{
-		SET_G_REG( S_CODE, READ_W(val) );
-	}
-
-	SET_L_REG( D_CODE, val + 4 );
-
-	e132xs_ICount -= 1;
+	hyperstone_ICount -= cpustate->clock_cycles_2;
 }
 
-void e132xs_lddp(void)
+static INLINE void hyperstone_stwp(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	UINT32 val_high, val_low;
+	if( SRC_IS_SR )
+		SREG = 0;
 
-	val_high = GET_L_REG( D_CODE );
-	val_low = GET_L_REG( D_CODE ) + 4;
+	WRITE_W(cpustate, DREG, SREG);
+	SET_DREG(DREG + 4);
 
-	if( S_BIT )
-	{
-		SET_L_REG( S_CODE, READ_W(val_high) );
-		SET_L_REG( S_CODE + INC, READ_W(val_low) );
-	}
-	else
-	{
-		SET_G_REG( S_CODE, READ_W(val_high) );
-		SET_G_REG( S_CODE + INC, READ_W(val_low) );
-	}
-
-	SET_L_REG( D_CODE, GET_L_REG( D_CODE ) + 8 );
-
-	e132xs_ICount -= 2;
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_stwr(void)
+static INLINE void hyperstone_stdp(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	UINT32 val;
+	if( SRC_IS_SR )
+		SREG = SREGF = 0;
 
-	if( S_BIT )
-	{
-		val = GET_L_REG(S_CODE);
-	}
+	WRITE_W(cpustate, DREG, SREG);
+	SET_DREG(DREG + 8);
+
+	if( SAME_SRCF_DST )
+		WRITE_W(cpustate, DREG + 4, SREGF + 8); /* because DREG == SREGF and DREG has been incremented */
 	else
-	{
-		val = GET_G_REG(S_CODE);
-	}
+		WRITE_W(cpustate, DREG + 4, SREGF);
 
-	WRITE_W( GET_L_REG(D_CODE), val );
-
-	e132xs_ICount -= 1;
+	hyperstone_ICount -= cpustate->clock_cycles_2;
 }
 
-void e132xs_stdr(void)
-{
-	UINT32 val_high, val_low;
-
-	if( S_BIT )
-	{
-		val_high = GET_L_REG(S_CODE);
-		val_low  = GET_L_REG(S_CODE + INC);
-	}
-	else
-	{
-		val_high = GET_G_REG(S_CODE);
-		val_low  = GET_G_REG(S_CODE + INC);
-	}
-
-	WRITE_W( GET_L_REG(D_CODE), val_high );
-	WRITE_W( GET_L_REG(D_CODE) + 4, val_low );
-
-	e132xs_ICount -= 2;
-}
-
-void e132xs_stwp(void)
-{
-	UINT32 val;
-
-	if( S_BIT )
-	{
-		val = GET_L_REG(S_CODE);
-	}
-	else
-	{
-		val = GET_G_REG(S_CODE);
-	}
-
-	WRITE_W( GET_L_REG(D_CODE), val );
-	SET_L_REG( D_CODE, GET_L_REG(D_CODE) + 4 );
-
-	e132xs_ICount -= 1;
-}
-
-void e132xs_stdp(void)
-{
-	UINT32 val_high, val_low;
-
-	if( S_BIT )
-	{
-		val_high = GET_L_REG(S_CODE);
-		val_low  = GET_L_REG(S_CODE + INC);
-	}
-	else
-	{
-		val_high = GET_G_REG(S_CODE);
-		val_low  = GET_G_REG(S_CODE + INC);
-	}
-
-	WRITE_W( GET_L_REG(D_CODE), val_high );
-	WRITE_W( GET_L_REG(D_CODE) + 4, val_low );
-	SET_L_REG( D_CODE, GET_L_REG(D_CODE) + 8 );
-
-	e132xs_ICount -= 2;
-}
-
-void e132xs_dbv(void)
+static INLINE void hyperstone_dbv(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	if( GET_V )
-		execute_dbr(get_pcrel());
-	else
-		e132xs_ICount -= 1;
+		execute_dbr(cpustate, decode);
+
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_dbnv(void)
+static INLINE void hyperstone_dbnv(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	if( !GET_V )
-		execute_dbr(get_pcrel());
-	else
-		e132xs_ICount -= 1;
+		execute_dbr(cpustate, decode);
+
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_dbe(void) /*or DBZ*/
+static INLINE void hyperstone_dbe(hyperstone_state *cpustate, struct regs_decode *decode) /*or DBZ */
 {
 	if( GET_Z )
-		execute_dbr(get_pcrel());
-	else
-		e132xs_ICount -= 1;
+		execute_dbr(cpustate, decode);
+
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_dbne(void) /*or DBNZ*/
+static INLINE void hyperstone_dbne(hyperstone_state *cpustate, struct regs_decode *decode) /*or DBNZ */
 {
 	if( !GET_Z )
-		execute_dbr(get_pcrel());
-	else
-		e132xs_ICount -= 1;
+		execute_dbr(cpustate, decode);
+
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_dbc(void) /*or DBST*/
+static INLINE void hyperstone_dbc(hyperstone_state *cpustate, struct regs_decode *decode) /*or DBST */
 {
 	if( GET_C )
-		execute_dbr(get_pcrel());
-	else
-		e132xs_ICount -= 1;
+		execute_dbr(cpustate, decode);
+
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_dbnc(void) /*or DBHE*/
+static INLINE void hyperstone_dbnc(hyperstone_state *cpustate, struct regs_decode *decode) /*or DBHE */
 {
 	if( !GET_C )
-		execute_dbr(get_pcrel());
-	else
-		e132xs_ICount -= 1;
+		execute_dbr(cpustate, decode);
+
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_dbse(void)
+static INLINE void hyperstone_dbse(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	if( GET_C || GET_Z )
-		execute_dbr(get_pcrel());
-	else
-		e132xs_ICount -= 1;
+		execute_dbr(cpustate, decode);
+
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_dbht(void)
+static INLINE void hyperstone_dbht(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	if( !GET_C && !GET_Z )
-		execute_dbr(get_pcrel());
-	else
-		e132xs_ICount -= 1;
+		execute_dbr(cpustate, decode);
+
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_dbn(void) /*or DBLT*/
+static INLINE void hyperstone_dbn(hyperstone_state *cpustate, struct regs_decode *decode) /*or DBLT */
 {
 	if( GET_N )
-		execute_dbr(get_pcrel());
-	else
-		e132xs_ICount -= 1;
+		execute_dbr(cpustate, decode);
+
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_dbnn(void) /*or DBGE*/
+static INLINE void hyperstone_dbnn(hyperstone_state *cpustate, struct regs_decode *decode) /*or DBGE */
 {
 	if( !GET_N )
-		execute_dbr(get_pcrel());
-	else
-		e132xs_ICount -= 1;
+		execute_dbr(cpustate, decode);
+
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_dble(void)
+static INLINE void hyperstone_dble(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	if( GET_N || GET_Z )
-		execute_dbr(get_pcrel());
-	else
-		e132xs_ICount -= 1;
+		execute_dbr(cpustate, decode);
+
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_dbgt(void)
+static INLINE void hyperstone_dbgt(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	if( !GET_N && !GET_Z )
-		execute_dbr(get_pcrel());
-	else
-		e132xs_ICount -= 1;
+		execute_dbr(cpustate, decode);
+
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_dbr(void)
+static INLINE void hyperstone_dbr(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	execute_dbr(get_pcrel());
+	execute_dbr(cpustate, decode);
+
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_frame(void)
+static INLINE void hyperstone_frame(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	/*TODO: check the bounds?*/
+	INT8 difference; /* really it's 7 bits */
+	UINT8 realfp = GET_FP - SRC_CODE;
 
-	UINT8 difference; /*really it's 7 bits*/
+	SET_FP(realfp);
+	SET_FL(DST_CODE);
+	SET_M(0);
 
-	SET_FP((GET_FP - S_CODE));
+	difference = ((SP & 0x1fc) >> 2) + (64 - 10) - (realfp + GET_FL);
 
-	if( D_CODE )
-		SET_FL( D_CODE );
-	else
-		SET_FL( 16 ); /*when Ld is L0*/
+	/* convert to 8 bits */
+	if(difference > 63)
+		difference = (INT8)(difference|0x80);
+	else if( difference < -64 )
+		difference = difference & 0x7f;
 
-	SET_M( 0 );
-
-	/*TODO: SP uses bits 8..0 as in the doc or 7..2 ?*/
-	if( GET_FL )
-		difference = ( SP & 0x1fc ) + ( 64 - 10 ) - ( GET_FP + GET_FL );
-	else
-		difference = ( SP & 0x1fc ) + ( 64 - 10 ) - ( GET_FP + 16 );
-
-	/* bit 6 of difference is sign*/
-	if( difference & 0x40 ) /*else it's finished*/
+	if( difference < 0 ) /* else it's finished */
 	{
-		unsigned char tmp_flag;
+		UINT8 tmp_flag;
 
 		tmp_flag = ( SP >= UB ? 1 : 0 );
 
 		do
 		{
-			WRITE_W(SP, ( SP & 0xfc ) );
+			WRITE_W(cpustate, SP, GET_ABS_L_REG((SP & 0xfc) >> 2));
 			SP += 4;
 			difference++;
-			difference = ((difference & 0x7f) + ((difference & 0x80) >> 7)) & 0x7f;
 
-		} while( !( difference & 0x40 ) );
+		} while(difference != 0);
 
 		if( tmp_flag )
 		{
-			UINT32 addr = get_trap_addr(FRAME_ERROR);
-			execute_trap(addr);
+			UINT32 addr = get_trap_addr(cpustate, TRAPNO_FRAME_ERROR);
+			execute_exception(cpustate, addr);
 		}
 	}
 
-	/*TODO: no 1!*/
-	e132xs_ICount -= 1;
+	/*TODO: no 1! */
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_call(void)
+static INLINE void hyperstone_call(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	INT32 const_val;
+	if( SRC_IS_SR )
+		SREG = 0;
 
-	/*TODO: add -> bit 0 of const must be 0 ?*/
-	const_val = get_const();
+	if( !DST_CODE )
+		decode->dst = 16;
 
-	log_cb(RETRO_LOG_DEBUG, LOGPRE "Immediate value for CALL: %04x\n", const_val );
+	EXTRA_S = (EXTRA_S & ~1) + SREG;
 
-	if( !(S_CODE == SR_CODE && !S_BIT) )
-	{
-		if( S_BIT )
-		{
-			const_val += GET_L_REG(S_CODE);
-		}
-		else
-		{
-			const_val += GET_G_REG(S_CODE);
-		}
-	}
+	SET_ILC(cpustate->instruction_length & 3);
 
-	SET_LD(((PC & 0xfffffffe) | GET_S), NOINC);
-	SET_LD(SR, INC);
+	SET_DREG((PC & 0xfffffffe) | GET_S);
+	SET_DREGF(SR);
 
-	if( D_CODE )
-		SET_FP((GET_FP + D_CODE));
-	else
-		SET_FP((GET_FP + 16));
+	SET_FP(GET_FP + decode->dst);
 
-	SET_FL(6);
+	SET_FL(6); /*default value for call */
 	SET_M(0);
 
 	PPC = PC;
-	PC = const_val;
+	PC = EXTRA_S; /* const value */
 
-	/*TODO: add interrupt locks, errors, ....*/
+	cpustate->intblock = 2;
 
-	/*TODO: no 1!*/
-	e132xs_ICount -= 1;
+	/*TODO: add interrupt locks, errors, .... */
+
+	/*TODO: no 1! */
+	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_bv(void)
+static INLINE void hyperstone_bv(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	if( GET_V )
-		execute_br(get_pcrel());
+		execute_br(cpustate, decode);
 	else
-		e132xs_ICount -= 1;
+		hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_bnv(void)
+static INLINE void hyperstone_bnv(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	if( !GET_V )
-		execute_br(get_pcrel());
+		execute_br(cpustate, decode);
 	else
-		e132xs_ICount -= 1;
+		hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_be(void) /*or BZ*/
+static INLINE void hyperstone_be(hyperstone_state *cpustate, struct regs_decode *decode) /*or BZ */
 {
 	if( GET_Z )
-		execute_br(get_pcrel());
+		execute_br(cpustate, decode);
 	else
-		e132xs_ICount -= 1;
+		hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_bne(void) /*or BNZ*/
+static INLINE void hyperstone_bne(hyperstone_state *cpustate, struct regs_decode *decode) /*or BNZ */
 {
 	if( !GET_Z )
-		execute_br(get_pcrel());
+		execute_br(cpustate, decode);
 	else
-		e132xs_ICount -= 1;
+		hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_bc(void) /*or BST*/
+static INLINE void hyperstone_bc(hyperstone_state *cpustate, struct regs_decode *decode) /*or BST */
 {
 	if( GET_C )
-		execute_br(get_pcrel());
+		execute_br(cpustate, decode);
 	else
-		e132xs_ICount -= 1;
+		hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_bnc(void) /*or BHE*/
+static INLINE void hyperstone_bnc(hyperstone_state *cpustate, struct regs_decode *decode) /*or BHE */
 {
 	if( !GET_C )
-		execute_br(get_pcrel());
+		execute_br(cpustate, decode);
 	else
-		e132xs_ICount -= 1;
+		hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_bse(void)
+static INLINE void hyperstone_bse(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	if( GET_C || GET_Z )
-		execute_br(get_pcrel());
+		execute_br(cpustate, decode);
 	else
-		e132xs_ICount -= 1;
+		hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_bht(void)
+static INLINE void hyperstone_bht(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	if( !GET_C && !GET_Z )
-		execute_br(get_pcrel());
+		execute_br(cpustate, decode);
 	else
-		e132xs_ICount -= 1;
+		hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_bn(void) /*or BLT*/
+static INLINE void hyperstone_bn(hyperstone_state *cpustate, struct regs_decode *decode) /*or BLT */
 {
 	if( GET_N )
-		execute_br(get_pcrel());
+		execute_br(cpustate, decode);
 	else
-		e132xs_ICount -= 1;
+		hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_bnn(void) /*or BGE*/
+static INLINE void hyperstone_bnn(hyperstone_state *cpustate, struct regs_decode *decode) /*or BGE */
 {
 	if( !GET_N )
-		execute_br(get_pcrel());
+		execute_br(cpustate, decode);
 	else
-		e132xs_ICount -= 1;
+		hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_ble(void)
+static INLINE void hyperstone_ble(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	if( GET_N || GET_Z )
-		execute_br(get_pcrel());
+		execute_br(cpustate, decode);
 	else
-		e132xs_ICount -= 1;
+		hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_bgt(void)
+static INLINE void hyperstone_bgt(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	if( !GET_N && !GET_Z )
-		execute_br(get_pcrel());
+		execute_br(cpustate, decode);
 	else
-		e132xs_ICount -= 1;
+		hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-void e132xs_br(void)
+static INLINE void hyperstone_br(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	execute_br(get_pcrel());
+	execute_br(cpustate, decode);
 }
 
-void e132xs_trap(void)
+static INLINE void hyperstone_trap(hyperstone_state *cpustate, struct regs_decode *decode)
 {
-	unsigned int code;
+	UINT8 code, trapno;
 	UINT32 addr;
 
-	addr = 0xffffff00 | (OP & 0xfc); /*TODO: what do i need to use? 0xffffff00 or entry_point or GET_TRAP_ADDR ?*/
-	/*TODO: what is the trapno ?*/
+	trapno = (OP & 0xfc) >> 2;
+
+	addr = get_trap_addr(cpustate, trapno);
 	code = ((OP & 0x300) >> 6) | (OP & 0x03);
 
 	switch( code )
 	{
-	/*	case 0:
-		case 1:
-		case 2:
-		case 3:
-			log_cb(RETRO_LOG_DEBUG, LOGPRE "- Trap code not available (%d) @ %x\n", trapno, PC );
-			break;
-	*/
 		case TRAPLE:
 			if( GET_N || GET_Z )
-				execute_trap(addr);
+				execute_trap(cpustate, addr);
 
 			break;
 
 		case TRAPGT:
 			if( !GET_N && !GET_Z )
-				execute_trap(addr);
+				execute_trap(cpustate, addr);
 
 			break;
 
 		case TRAPLT:
 			if( GET_N )
-				execute_trap(addr);
+				execute_trap(cpustate, addr);
 
 			break;
 
 		case TRAPGE:
 			if( !GET_N )
-				execute_trap(addr);
+				execute_trap(cpustate, addr);
 
 			break;
 
 		case TRAPSE:
 			if( GET_C || GET_Z )
-				execute_trap(addr);
+				execute_trap(cpustate, addr);
 
 			break;
 
 		case TRAPHT:
 			if( !GET_C && !GET_Z )
-				execute_trap(addr);
+				execute_trap(cpustate, addr);
 
 			break;
 
 		case TRAPST:
 			if( GET_C )
-				execute_trap(addr);
+				execute_trap(cpustate, addr);
 
 			break;
 
 		case TRAPHE:
 			if( !GET_C )
-				execute_trap(addr);
+				execute_trap(cpustate, addr);
 
 			break;
 
 		case TRAPE:
 			if( GET_Z )
-				execute_trap(addr);
+				execute_trap(cpustate, addr);
 
 			break;
 
 		case TRAPNE:
 			if( !GET_Z )
-				execute_trap(addr);
+				execute_trap(cpustate, addr);
 
 			break;
 
 		case TRAPV:
 			if( GET_V )
-				execute_trap(addr);
+				execute_trap(cpustate, addr);
 
 			break;
 
 		case TRAP:
-			execute_trap(addr);
+			execute_trap(cpustate, addr);
 
 			break;
+	}
 
+	hyperstone_ICount -= cpustate->clock_cycles_1;
+}
+
+
+
+#include "e132xsop.c"
+
+/**************************************************************************
+ * CPU interface (MAME 0.78 style)
+ **************************************************************************/
+
+static int default_irq_callback(int irqline)
+{
+	return 0;
+}
+
+static void hyperstone_init_common(int bus16, UINT32 iram_size, int scale_mask)
+{
+	hyperstone_state *cpustate = &hyperstone;
+	int cpu = cpu_getactivecpu();
+
+	memset(cpustate, 0, sizeof(*cpustate));
+	memset(hyperstone_iram, 0, sizeof(hyperstone_iram));
+	cpustate->cpunum = cpu;
+	cpustate->bus16 = bus16;
+	cpustate->iram_mask = iram_size - 1;
+	cpustate->opcodexor = bus16 ? 0 : WORD_XOR_BE(0);
+	cpustate->clock_scale_mask = scale_mask;
+	cpustate->irq_callback = default_irq_callback;
+	cpustate->timer = timer_alloc(e132xs_timer_callback);
+
+	state_save_register_UINT32("hyperstone", cpu, "global_regs", cpustate->global_regs, 32);
+	state_save_register_UINT32("hyperstone", cpu, "local_regs", cpustate->local_regs, 64);
+	state_save_register_UINT32("hyperstone", cpu, "ppc", &cpustate->ppc, 1);
+	state_save_register_UINT32("hyperstone", cpu, "trap_entry", &cpustate->trap_entry, 1);
+	state_save_register_UINT32("hyperstone", cpu, "delay_pc", &cpustate->delay.delay_pc, 1);
+	state_save_register_INT32("hyperstone", cpu, "delay_cmd", &cpustate->delay.delay_cmd, 1);
+	state_save_register_INT32("hyperstone", cpu, "instruction_length", &cpustate->instruction_length, 1);
+	state_save_register_INT32("hyperstone", cpu, "intblock", &cpustate->intblock, 1);
+	state_save_register_UINT8("hyperstone", cpu, "clock_scale", &cpustate->clock_scale, 1);
+	state_save_register_UINT8("hyperstone", cpu, "clock_cycles_1", &cpustate->clock_cycles_1, 1);
+	state_save_register_UINT8("hyperstone", cpu, "clock_cycles_2", &cpustate->clock_cycles_2, 1);
+	state_save_register_UINT8("hyperstone", cpu, "clock_cycles_4", &cpustate->clock_cycles_4, 1);
+	state_save_register_UINT8("hyperstone", cpu, "clock_cycles_6", &cpustate->clock_cycles_6, 1);
+	state_save_register_UINT32("hyperstone", cpu, "tr_base_value", &cpustate->tr_base_value, 1);
+	state_save_register_UINT32("hyperstone", cpu, "tr_clocks_per_tick", &cpustate->tr_clocks_per_tick, 1);
+	state_save_register_UINT8("hyperstone", cpu, "timer_int_pending", &cpustate->timer_int_pending, 1);
+	state_save_register_UINT8("hyperstone", cpu, "iram", hyperstone_iram, iram_size);
+	/* tr_base_cycles is a 64-bit cycle count: kept as two halves */
+	state_save_register_UINT32("hyperstone", cpu, "tr_base_cycles", (UINT32 *)&cpustate->tr_base_cycles, 2);
+}
+
+static void hyperstone_reset_common(void *param)
+{
+	hyperstone_state *cpustate = &hyperstone;
+	int (*save_irqcallback)(int);
+	mame_timer *save_timer;
+	int save_cpunum, save_bus16;
+	UINT32 save_iram_mask, save_opcodexor;
+	UINT8 save_scale_mask;
+
+	/*TODO: Add different reset initializations for BCR, MCR, FCR, TPR */
+
+	save_irqcallback = cpustate->irq_callback;
+	save_timer = cpustate->timer;
+	save_cpunum = cpustate->cpunum;
+	save_bus16 = cpustate->bus16;
+	save_iram_mask = cpustate->iram_mask;
+	save_opcodexor = cpustate->opcodexor;
+	save_scale_mask = cpustate->clock_scale_mask;
+	memset(cpustate, 0, sizeof(*cpustate));
+	cpustate->irq_callback = save_irqcallback;
+	cpustate->timer = save_timer;
+	cpustate->cpunum = save_cpunum;
+	cpustate->bus16 = save_bus16;
+	cpustate->iram_mask = save_iram_mask;
+	cpustate->opcodexor = save_opcodexor;
+	cpustate->clock_scale_mask = save_scale_mask;
+
+	cpustate->tr_clocks_per_tick = 2;
+	cpustate->tr_base_cycles = cpu_gettotalcycles64(cpustate->cpunum);
+
+	hyperstone_set_trap_entry(cpustate, E132XS_ENTRY_MEM3); /* default entry point @ MEM3 */
+
+	set_global_register(cpustate, BCR_REGISTER, ~0);
+	set_global_register(cpustate, MCR_REGISTER, ~0);
+	set_global_register(cpustate, FCR_REGISTER, ~0);
+	set_global_register(cpustate, TPR_REGISTER, 0xc000000);
+
+	PC = get_trap_addr(cpustate, TRAPNO_RESET);
+
+	SET_FP(0);
+	SET_FL(2);
+
+	SET_M(0);
+	SET_T(0);
+	SET_L(1);
+	SET_S(1);
+
+	SET_L_REG(0, (PC & 0xfffffffe) | GET_S);
+	SET_L_REG(1, SR);
+
+	hyperstone_ICount -= cpustate->clock_cycles_2;
+}
+
+static int hyperstone_execute(int cycles)
+{
+	hyperstone_state *cpustate = &hyperstone;
+
+	hyperstone_ICount = cycles;
+
+	if (cpustate->intblock < 0)
+		cpustate->intblock = 0;
+	check_interrupts(cpustate);
+
+	do
+	{
+		UINT32 oldh = SR & 0x00000020;
+
+		PPC = PC;	/* copy PC to previous PC */
+		CALL_MAME_DEBUG;
+
+		OP = READ_OP(cpustate, PC);
+		PC += 2;
+
+		cpustate->instruction_length = 1;
+
+		/* execute opcode */
+		(*hyperstone_op[(OP & 0xff00) >> 8])(cpustate);
+
+		/* clear the H state if it was previously set */
+		SR ^= oldh;
+
+		SET_ILC(cpustate->instruction_length & 3);
+
+		if( GET_T && GET_P && cpustate->delay.delay_cmd == NO_DELAY ) /* Not in a Delayed Branch instructions */
+		{
+			UINT32 addr = get_trap_addr(cpustate, TRAPNO_TRACE_EXCEPTION);
+			execute_exception(cpustate, addr);
+		}
+
+		if (--cpustate->intblock == 0)
+			check_interrupts(cpustate);
+
+	} while( hyperstone_ICount > 0 );
+
+	return cycles - hyperstone_ICount;
+}
+
+static unsigned hyperstone_get_context(void *regs)
+{
+	if (regs)
+		*(hyperstone_state *)regs = hyperstone;
+	return sizeof(hyperstone_state);
+}
+
+static void hyperstone_set_context(void *regs)
+{
+	if (regs)
+		hyperstone = *(hyperstone_state *)regs;
+}
+
+static unsigned hyperstone_get_reg(int regnum)
+{
+	hyperstone_state *cpustate = &hyperstone;
+
+	switch (regnum)
+	{
+		case REG_PC:
+		case E132XS_PC:			return PC;
+		case REG_SP:
+		case E132XS_SP:			return SP;
+		case REG_PREVIOUSPC:	return PPC;
+		case E132XS_SR:			return SR;
+		case E132XS_FER:		return FER;
+		case E132XS_UB:			return UB;
+		case E132XS_BCR:		return BCR;
+		case E132XS_TPR:		return TPR;
+		case E132XS_TCR:		return TCR;
+		case E132XS_TR:			return compute_tr(cpustate);
+		case E132XS_WCR:		return WCR;
+		case E132XS_ISR:		return ISR;
+		case E132XS_FCR:		return FCR;
+		case E132XS_MCR:		return MCR;
 		default:
-			e132xs_ICount -= 1;
+			if (regnum >= E132XS_G3 && regnum <= E132XS_G15)
+				return cpustate->global_regs[regnum - E132XS_G3 + 3];
+			if (regnum >= E132XS_L0 && regnum <= E132XS_L63)
+				return cpustate->local_regs[regnum - E132XS_L0];
+			break;
+	}
+	return 0;
+}
+
+static void hyperstone_set_reg(int regnum, unsigned val)
+{
+	hyperstone_state *cpustate = &hyperstone;
+
+	switch (regnum)
+	{
+		case REG_PC:
+		case E132XS_PC:			PC = val;	break;
+		case REG_SP:
+		case E132XS_SP:			SP = val;	break;
+		case E132XS_SR:			SR = val;	break;
+		case E132XS_FER:		FER = val;	break;
+		case E132XS_UB:			UB = val;	break;
+		case E132XS_BCR:		BCR = val;	break;
+		case E132XS_TPR:		TPR = val;	break;
+		case E132XS_TCR:		TCR = val;	break;
+		case E132XS_WCR:		WCR = val;	break;
+		case E132XS_ISR:		ISR = val;	break;
+		case E132XS_FCR:		FCR = val;	break;
+		case E132XS_MCR:		MCR = val;	break;
+		default:
+			if (regnum >= E132XS_G3 && regnum <= E132XS_G15)
+				cpustate->global_regs[regnum - E132XS_G3 + 3] = val;
+			else if (regnum >= E132XS_L0 && regnum <= E132XS_L63)
+				cpustate->local_regs[regnum - E132XS_L0] = val;
+			break;
 	}
 }
+
+static void hyperstone_set_irq_line_if(int irqline, int state)
+{
+	set_irq_line(&hyperstone, irqline, state != CLEAR_LINE);
+}
+
+static void hyperstone_set_irq_callback(int (*callback)(int irqline))
+{
+	hyperstone.irq_callback = callback ? callback : default_irq_callback;
+}
+
+static const char *hyperstone_info(void *context, int regnum, const char *name)
+{
+	static char buffer[16][47+1];
+	static int which = 0;
+	hyperstone_state *r = context;
+
+	which = (which+1) % 16;
+	buffer[which][0] = '\0';
+	if (!context)
+		r = &hyperstone;
+
+	switch (regnum)
+	{
+		case CPU_INFO_REG+E132XS_PC:  sprintf(buffer[which], "PC:%08X",  r->global_regs[0]); break;
+		case CPU_INFO_REG+E132XS_SR:  sprintf(buffer[which], "SR:%08X",  r->global_regs[1]); break;
+		case CPU_INFO_REG+E132XS_FER: sprintf(buffer[which], "FER:%08X", r->global_regs[2]); break;
+		case CPU_INFO_REG+E132XS_SP:  sprintf(buffer[which], "SP:%08X",  r->global_regs[18]); break;
+		case CPU_INFO_REG+E132XS_UB:  sprintf(buffer[which], "UB:%08X",  r->global_regs[19]); break;
+		case CPU_INFO_REG+E132XS_ISR: sprintf(buffer[which], "ISR:%08X", r->global_regs[25]); break;
+		case CPU_INFO_FLAGS:
+			sprintf(buffer[which], "%c%c%c%c%c%c%c%c%c%c%c%c FL:%x FP:%x",
+				r->global_regs[1] & 0x40000 ? 'S':'.',
+				r->global_regs[1] & 0x20000 ? 'P':'.',
+				r->global_regs[1] & 0x10000 ? 'T':'.',
+				r->global_regs[1] & 0x08000 ? 'L':'.',
+				r->global_regs[1] & 0x00080 ? 'I':'.',
+				r->global_regs[1] & 0x00040 ? '?':'.',
+				r->global_regs[1] & 0x00020 ? 'H':'.',
+				r->global_regs[1] & 0x00010 ? 'M':'.',
+				r->global_regs[1] & 0x00008 ? 'V':'.',
+				r->global_regs[1] & 0x00004 ? 'N':'.',
+				r->global_regs[1] & 0x00002 ? 'Z':'.',
+				r->global_regs[1] & 0x00001 ? 'C':'.',
+				(r->global_regs[1] & 0x01e00000)>>21,
+				(r->global_regs[1] & 0xfe000000)>>25);
+			break;
+		case CPU_INFO_NAME:		return name;
+		case CPU_INFO_FAMILY:	return "Hyperstone CPU";
+		case CPU_INFO_VERSION:	return "0.145";
+		case CPU_INFO_FILE:		return __FILE__;
+		case CPU_INFO_CREDITS:	return "Copyright Pierpaolo Prazzoli";
+	}
+	return buffer[which];
+}
+
+static unsigned hyperstone_dasm(char *buffer, unsigned pc)
+{
+	sprintf(buffer, "$%04x", READ_OP(&hyperstone, pc));
+	return 2;
+}
+
+/* one entry point set per variant:
+   bus16 = 16-bit external bus, iram = internal RAM size, scale = clock scale mask */
+#define HYPERSTONE_VARIANT(name, cpuname, bus16, iram, scale) \
+void name##_init(void) { hyperstone_init_common(bus16, iram, scale); } \
+void name##_reset(void *param) { hyperstone_reset_common(param); } \
+void name##_exit(void) { } \
+int name##_execute(int cycles) { return hyperstone_execute(cycles); } \
+unsigned name##_get_context(void *regs) { return hyperstone_get_context(regs); } \
+void name##_set_context(void *regs) { hyperstone_set_context(regs); } \
+unsigned name##_get_reg(int regnum) { return hyperstone_get_reg(regnum); } \
+void name##_set_reg(int regnum, unsigned val) { hyperstone_set_reg(regnum, val); } \
+void name##_set_irq_line(int irqline, int state) { hyperstone_set_irq_line_if(irqline, state); } \
+void name##_set_irq_callback(int (*callback)(int irqline)) { hyperstone_set_irq_callback(callback); } \
+const char *name##_info(void *context, int regnum) { return hyperstone_info(context, regnum, cpuname); } \
+unsigned name##_dasm(char *buffer, unsigned pc) { return hyperstone_dasm(buffer, pc); }
+
+HYPERSTONE_VARIANT(e116t,      "E1-16T",     1, 0x1000, 0)
+HYPERSTONE_VARIANT(gms30c2116, "GMS30C2116", 1, 0x1000, 0)
+HYPERSTONE_VARIANT(e132t,      "E1-32T",     0, 0x1000, 0)
+HYPERSTONE_VARIANT(e132n,      "E1-32N",     0, 0x1000, 0)
+HYPERSTONE_VARIANT(e132xn,     "E1-32XN",    0, 0x2000, 3)
+HYPERSTONE_VARIANT(e132xt,     "E1-32XT",    0, 0x2000, 3)
+HYPERSTONE_VARIANT(e132xs,     "E1-32XS",    0, 0x4000, 7)
