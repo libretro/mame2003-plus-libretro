@@ -133,6 +133,9 @@ enum
 #if (HAS_I8051)
 	CPU_I8051,
 #endif
+#if (HAS_I8052)
+	CPU_I8052,
+#endif
 #if (HAS_M6800)
 	CPU_M6800,
 #endif
@@ -340,6 +343,27 @@ enum
 #endif
 #if (HAS_E132XS)
 	CPU_E132XS,
+#endif
+#if (HAS_E116T)
+	CPU_E116T,
+#endif
+#if (HAS_GMS30C2116)
+	CPU_GMS30C2116,
+#endif
+#if (HAS_E132T)
+	CPU_E132T,
+#endif
+#if (HAS_E132XN)
+	CPU_E132XN,
+#endif
+#if (HAS_E132N)
+	CPU_E132N,
+#endif
+#if (HAS_E132XT)
+	CPU_E132XT,
+#endif
+#if (HAS_KS0164)
+	CPU_KS0164,
 #endif
 #if (HAS_I960)
 	CPU_I960,

@@ -79,8 +79,11 @@
 #if (HAS_I8X41)
 #include "cpu/i8x41/i8x41.h"
 #endif
-#if (HAS_I8051)
+#if (HAS_I8051 || HAS_I8052)
 #include "cpu/i8051/i8051.h"
+#endif
+#if (HAS_KS0164)
+#include "cpu/ks0164/ks0164.h"
 #endif
 #if (HAS_M6800 || HAS_M6801 || HAS_M6802 || HAS_M6803 || HAS_M6808 || HAS_HD63701)
 #include "cpu/m6800/m6800.h"
@@ -202,7 +205,7 @@
 #if (HAS_SPC700)
 #include "cpu/spc700/spc700.h"
 #endif
-#if (HAS_E132XS)
+#if (HAS_E132XS || HAS_E116T || HAS_GMS30C2116 || HAS_E132T || HAS_E132XN || HAS_E132N || HAS_E132XT)
 #include "cpu/e132xs/e132xs.h"
 #endif
 
@@ -474,6 +477,9 @@ const struct cpu_interface cpuintrf[] =
 #if (HAS_I8051)
 	CPU0(I8051,    i8051,	 5,  0,1.00, 8, 16,	  0,16,LE,1, 3	),
 #endif
+#if (HAS_I8052)
+	CPU0(I8052,    i8052,	 5,  0,1.00, 8, 16,	  0,16,LE,1, 3	),
+#endif
 #if (HAS_M6800)
 	CPU0(M6800,    m6800,	 1,  0,1.00, 8, 16,	  0,16,BE,1, 4	),
 #endif
@@ -696,7 +702,28 @@ const struct cpu_interface cpuintrf[] =
 	CPU0(SPC700,   spc700,	 0,  0,1.00, 8, 16,	  0,16,LE,1, 3	),
 #endif
 #if (HAS_E132XS)
-	CPU0(E132XS,   e132xs, 	 1,0,1.00, 32, 32bedw,	  0,32,BE,2, 6	),
+	CPU0(E132XS,   e132xs, 	 7,0,1.00, 32, 32bedw,	  0,32,BE,2, 6	),
+#endif
+#if (HAS_E116T)
+	CPU0(E116T,    e116t,	 7,0,1.00, 16, 32bew,	  0,32,BE,2, 6	),
+#endif
+#if (HAS_GMS30C2116)
+	CPU0(GMS30C2116, gms30c2116, 7,0,1.00, 16, 32bew,  0,32,BE,2, 6	),
+#endif
+#if (HAS_E132T)
+	CPU0(E132T,    e132t,	 7,0,1.00, 32, 32bedw,	  0,32,BE,2, 6	),
+#endif
+#if (HAS_E132XN)
+	CPU0(E132XN,   e132xn,	 7,0,1.00, 32, 32bedw,	  0,32,BE,2, 6	),
+#endif
+#if (HAS_E132N)
+	CPU0(E132N,    e132n,	 7,0,1.00, 32, 32bedw,	  0,32,BE,2, 6	),
+#endif
+#if (HAS_E132XT)
+	CPU0(E132XT,   e132xt,	 7,0,1.00, 32, 32bedw,	  0,32,BE,2, 6	),
+#endif
+#if (HAS_KS0164)
+	CPU0(KS0164,   ks0164,	16,0,1.00, 16, 16bew,	  0,16,BE,2, 4	),
 #endif
 #if (HAS_I960)
 	#define i960_ICount i960_icount

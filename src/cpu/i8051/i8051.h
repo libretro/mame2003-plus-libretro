@@ -97,6 +97,21 @@ extern void i8051_set_movx_handlers(int cpunum, read8_handler rd, write8_handler
 extern void i8051_set_serial_tx_callback(int cpunum, void (*callback)(int data));
 extern void i8051_set_serial_rx_callback(int cpunum, int (*callback)(void));
 
+/* The 8052: 256 bytes of internal RAM, timer 2 and its interrupt */
+#define i8052_ICount i8051_ICount
+#define i8052_init i8051_init
+extern void i8052_reset(void *param);
+#define i8052_exit i8051_exit
+#define i8052_execute i8051_execute
+#define i8052_get_context i8051_get_context
+#define i8052_set_context i8051_set_context
+#define i8052_get_reg i8051_get_reg
+#define i8052_set_reg i8051_set_reg
+#define i8052_set_irq_line i8051_set_irq_line
+#define i8052_set_irq_callback i8051_set_irq_callback
+extern const char *i8052_info(void *context, int regnum);
+#define i8052_dasm i8051_dasm
+
 /* The 8751 is an 8051 with internal EPROM: the driver loads the dump in the
    MCU's CPU region exactly as for the 8051. */
 #define CPU_I8751	CPU_I8051

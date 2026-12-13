@@ -1432,13 +1432,22 @@ else
 CPUDEFS += -DHAS_I8X41=0
 endif
 
+CPU=$(strip $(findstring KS0164@,$(CPUS)))
+ifneq ($(CPU),)
+OBJDIRS += $(CORE_DIR)/cpu/ks0164
+CPUDEFS += -DHAS_KS0164=1
+SOURCES_C += $(CORE_DIR)/cpu/ks0164/ks0164.c
+else
+CPUDEFS += -DHAS_KS0164=0
+endif
+
 CPU=$(strip $(findstring I8051@,$(CPUS)))
 ifneq ($(CPU),)
 OBJDIRS += $(CORE_DIR)/cpu/i8051
-CPUDEFS += -DHAS_I8051=1
+CPUDEFS += -DHAS_I8051=1 -DHAS_I8052=1
 SOURCES_C += $(CORE_DIR)/cpu/i8051/i8051.c
 else
-CPUDEFS += -DHAS_I8051=0
+CPUDEFS += -DHAS_I8051=0 -DHAS_I8052=0
 endif
 
 CPU=$(strip $(findstring M6800@,$(CPUS)))
@@ -2121,13 +2130,10 @@ endif
 
 CPU=$(strip $(findstring E132XS@,$(CPUS)))
 ifneq ($(CPU),)
-CPUDEFS += -DHAS_E132XS=1
+CPUDEFS += -DHAS_E132XS=1 -DHAS_E116T=1 -DHAS_GMS30C2116=1 -DHAS_E132T=1 -DHAS_E132XN=1 -DHAS_E132N=1 -DHAS_E132XT=1
 SOURCES_C += $(CORE_DIR)/cpu/e132xs/e132xs.c
-ifeq ($(DEBUGGER),1)
-SOURCES_C += $(CORE_DIR)/cpu/e132xs/32xsdasm.c
-endif
 else
-CPUDEFS += -DHAS_E132XS=0
+CPUDEFS += -DHAS_E132XS=0 -DHAS_E116T=0 -DHAS_GMS30C2116=0 -DHAS_E132T=0 -DHAS_E132XN=0 -DHAS_E132N=0 -DHAS_E132XT=0
 endif
 
 SOUND=$(strip $(findstring CUSTOM@,$(SOUNDS)))

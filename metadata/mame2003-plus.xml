@@ -398724,98 +398724,2066 @@
 		</dipswitch>
 		<driver status="preliminary" color="good" sound="good" graphic="good" palettesize="256"/>
 	</game>
-	<game name="vamphalf" sourcefile="vamphalf.c">
-		<description>Vamp 1-2</description>
-		<year>19??</year>
-		<manufacturer>Danbi</manufacturer>
-		<rom name="prom1" size="524288" crc="f05e8e96" sha1="c860e65c811cbda2dc70300437430fb4239d3e2d" region="user1" offset="0"/>
-		<rom name="roml00" size="2097152" crc="cc075484" sha1="6496d94740457cbfdac3d918dce2e52957341616" region="gfx1" offset="0"/>
-		<rom name="roml01" size="2097152" crc="626c9925" sha1="c90c72372d145165a8d3588def12e15544c6223b" region="gfx1" offset="400000"/>
-		<rom name="romu00" size="2097152" crc="711c8e20" sha1="1ef7f500d6f5790f5ae4a8b58f96ee9343ef8d92" region="gfx1" offset="2"/>
-		<rom name="romu01" size="2097152" crc="d5be3363" sha1="dbdd0586909064e015f190087f338f37bbf205d2" region="gfx1" offset="400002"/>
-		<rom name="vrom1" size="262144" crc="ee9e371e" sha1="3ead5333121a77d76e4e40a0e0bf0dbc75f261eb" region="sound1" offset="0"/>
-		<chip type="cpu" name="E1-32XS" clock="10000000"/>
-		<video screen="raster" orientation="horizontal" width="256" height="256" aspectx="4" aspecty="3" refresh="60.000000"/>
-		<sound channels="0"/>
-		<input players="0"/>
-		<driver status="preliminary" color="good" sound="preliminary" graphic="good" palettesize="256"/>
+	<game name="coolmini" sourcefile="vamphalf.c">
+		<description>Cool Minigame Collection</description>
+		<year>1999</year>
+		<manufacturer>SemiCom</manufacturer>
+		<rom name="cm-rom1" size="524288" crc="9688fa98" sha1="d5ebeb1407980072f689c3b3a5161263c7082e9a" region="user2" offset="0"/>
+		<rom name="cm-rom2" size="524288" crc="9d588fef" sha1="7b6b0ba074c7fa0aecda2b55f411557b015522b6" region="user2" offset="80000"/>
+		<rom name="roml00" size="2097152" crc="4b141f31" sha1="cf4885789b0df67d00f9f3659c445248c4e72446" region="gfx1" offset="0"/>
+		<rom name="romu00" size="2097152" crc="9b2fb12a" sha1="8dce367c4c2cab6e84f586bd8dfea3ea0b6d7225" region="gfx1" offset="2"/>
+		<rom name="roml01" size="2097152" crc="1e3a04bb" sha1="9eb84b6a0172a8868f440065c30b4519e0c3fe33" region="gfx1" offset="400000"/>
+		<rom name="romu01" size="2097152" crc="06dd1a6c" sha1="8c707d388848bc5826fbfc48c3035fdaf5018515" region="gfx1" offset="400002"/>
+		<rom name="roml02" size="2097152" crc="1e8c12cb" sha1="f57489e81eb1e476939148cfc8d03f3df03b2a84" region="gfx1" offset="800000"/>
+		<rom name="romu02" size="2097152" crc="4551d4fc" sha1="4ec102120ab99e324d9574bfce93837d8334da06" region="gfx1" offset="800002"/>
+		<rom name="roml03" size="2097152" crc="231650bf" sha1="065f742a37d5476ec6f72f0bd8ba2cfbe626b872" region="gfx1" offset="c00000"/>
+		<rom name="romu03" size="2097152" crc="273d5654" sha1="0ae3d1c4c4862a8642dbebd7c955b29df29c4938" region="gfx1" offset="c00002"/>
+		<rom name="cm-vrom1" size="262144" crc="fcc28081" sha1="44031df0ee28ca49df12bcb73c83299fac205e21" region="sound1" offset="0"/>
+		<chip type="cpu" name="E1-16T" clock="50000000"/>
+		<chip type="audio" name="YM2151" clock="3500000"/>
+		<chip type="audio" name="MSM6295" clock="13257"/>
+		<video screen="raster" orientation="horizontal" width="320" height="236" aspectx="4" aspecty="3" refresh="59.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="4" coins="2" service="yes"/>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
 	</game>
-	<game name="hidnctch" sourcefile="vamphalf.c">
-		<description>Hidden Catch</description>
-		<year>19??</year>
+	<game name="coolminii" sourcefile="vamphalf.c" cloneof="coolmini" romof="coolmini">
+		<description>Cool Minigame Collection (Italy)</description>
+		<year>1999</year>
+		<manufacturer>SemiCom</manufacturer>
+		<rom name="cm-rom1.040" size="524288" crc="aa94bb86" sha1="f1d75bf54b75f234cc872779c5b1ff6679778841" region="user2" offset="0"/>
+		<rom name="cm-rom2.040" size="524288" crc="be7d02c8" sha1="4897f3c890dd66f94d7a29f7a73c59857e4af218" region="user2" offset="80000"/>
+		<rom name="roml00" merge="roml00" size="2097152" crc="4b141f31" sha1="cf4885789b0df67d00f9f3659c445248c4e72446" region="gfx1" offset="0"/>
+		<rom name="romu00" merge="romu00" size="2097152" crc="9b2fb12a" sha1="8dce367c4c2cab6e84f586bd8dfea3ea0b6d7225" region="gfx1" offset="2"/>
+		<rom name="roml01" merge="roml01" size="2097152" crc="1e3a04bb" sha1="9eb84b6a0172a8868f440065c30b4519e0c3fe33" region="gfx1" offset="400000"/>
+		<rom name="romu01" merge="romu01" size="2097152" crc="06dd1a6c" sha1="8c707d388848bc5826fbfc48c3035fdaf5018515" region="gfx1" offset="400002"/>
+		<rom name="roml02" merge="roml02" size="2097152" crc="1e8c12cb" sha1="f57489e81eb1e476939148cfc8d03f3df03b2a84" region="gfx1" offset="800000"/>
+		<rom name="romu02" merge="romu02" size="2097152" crc="4551d4fc" sha1="4ec102120ab99e324d9574bfce93837d8334da06" region="gfx1" offset="800002"/>
+		<rom name="roml03.l03" size="2097152" crc="30a7fe2f" sha1="f2c56728fcbe656bf22239763884518b01b3697c" region="gfx1" offset="c00000"/>
+		<rom name="romu03.u03" size="2097152" crc="eb7c943d" sha1="2a3207dea482a71d7cce017c429a2915ae99fdb1" region="gfx1" offset="c00002"/>
+		<rom name="cm-vrom1" merge="cm-vrom1" size="262144" crc="fcc28081" sha1="44031df0ee28ca49df12bcb73c83299fac205e21" region="sound1" offset="0"/>
+		<chip type="cpu" name="E1-16T" clock="50000000"/>
+		<chip type="audio" name="YM2151" clock="3500000"/>
+		<chip type="audio" name="MSM6295" clock="13257"/>
+		<video screen="raster" orientation="horizontal" width="320" height="236" aspectx="4" aspecty="3" refresh="59.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="4" coins="2" service="yes"/>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="jmpbreak" sourcefile="vamphalf.c">
+		<description>Jumping Break (set 1)</description>
+		<year>1999</year>
+		<manufacturer>F2 System</manufacturer>
+		<rom name="rom1.bin" size="524288" crc="7e237f7d" sha1="042e672be34644311eefc7b998bcdf6a9ea2c28a" region="user2" offset="0"/>
+		<rom name="rom2.bin" size="524288" crc="c722f7be" sha1="d8b3c6b5fd0942147e0a61169c3eb6334a3b5a40" region="user2" offset="80000"/>
+		<rom name="roml00.bin" size="2097152" crc="4b99190a" sha1="30af068f7d9f9f349db5696c19ab53ac33304271" region="gfx1" offset="0"/>
+		<rom name="romu00.bin" size="2097152" crc="e93762f8" sha1="cc589b59e3ab7aa7092e96a1ff8a9de8a499b257" region="gfx1" offset="2"/>
+		<rom name="roml01.bin" size="2097152" crc="6796a104" sha1="3f7352cd37f78c1b01f7df45344ee7800db110f9" region="gfx1" offset="400000"/>
+		<rom name="romu01.bin" size="2097152" crc="0cc907c8" sha1="86029eca0870f3b7dd4f1ee8093ccb09077cc00b" region="gfx1" offset="400002"/>
+		<rom name="vrom1.bin" size="262144" crc="1b6e3671" sha1="bd601460387b56c989785ae03d5bb3c6cdb30a50" region="sound1" offset="0"/>
+		<chip type="cpu" name="E1-16T" clock="50000000"/>
+		<chip type="audio" name="YM2151" clock="3500000"/>
+		<chip type="audio" name="MSM6295" clock="13257"/>
+		<video screen="raster" orientation="horizontal" width="320" height="236" aspectx="4" aspecty="3" refresh="59.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="4" coins="2" service="yes"/>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="jmpbreaka" sourcefile="vamphalf.c" cloneof="jmpbreak" romof="jmpbreak">
+		<description>Jumping Break (set 2)</description>
+		<year>1999</year>
+		<manufacturer>F2 System</manufacturer>
+		<rom name="2.rom1" size="524288" crc="553af133" sha1="e2ae803e8f58426417093cc4b3784dee858f41ef" region="user2" offset="0"/>
+		<rom name="3.rom2" size="524288" crc="bd0a5eed" sha1="9aaf83e4dcd4d02fb9b1c3156264c013a6873972" region="user2" offset="80000"/>
+		<rom name="roml00.bin" merge="roml00.bin" size="2097152" crc="4b99190a" sha1="30af068f7d9f9f349db5696c19ab53ac33304271" region="gfx1" status="baddump" offset="0"/>
+		<rom name="romu00.bin" merge="romu00.bin" size="2097152" crc="e93762f8" sha1="cc589b59e3ab7aa7092e96a1ff8a9de8a499b257" region="gfx1" status="baddump" offset="2"/>
+		<rom name="roml01.bin" merge="roml01.bin" size="2097152" crc="6796a104" sha1="3f7352cd37f78c1b01f7df45344ee7800db110f9" region="gfx1" status="baddump" offset="400000"/>
+		<rom name="romu01.bin" merge="romu01.bin" size="2097152" crc="0cc907c8" sha1="86029eca0870f3b7dd4f1ee8093ccb09077cc00b" region="gfx1" status="baddump" offset="400002"/>
+		<rom name="1.vrom1" merge="vrom1.bin" size="262144" crc="1b6e3671" sha1="bd601460387b56c989785ae03d5bb3c6cdb30a50" region="sound1" offset="0"/>
+		<rom name="palce22v10h.gal1" size="733" crc="0ff86470" sha1="0cc2bd2958c71d0bb58081a8f88327b09e92e2ea" region="user3" dispose="yes" offset="0"/>
+		<chip type="cpu" name="E1-16T" clock="50000000"/>
+		<chip type="audio" name="YM2151" clock="3500000"/>
+		<chip type="audio" name="MSM6295" clock="13257"/>
+		<video screen="raster" orientation="horizontal" width="320" height="236" aspectx="4" aspecty="3" refresh="59.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="4" coins="2" service="yes"/>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="poosho" sourcefile="vamphalf.c">
+		<description>Poosho Poosho</description>
+		<year>1999</year>
+		<manufacturer>F2 System</manufacturer>
+		<rom name="rom1.bin" size="524288" crc="2072c120" sha1="cf066cd277840fdbb7a854a052a80b2fbb582278" region="user2" offset="0"/>
+		<rom name="rom2.bin" size="524288" crc="80e70d7a" sha1="cdafce4bfe7370978414a12aaf482e07a1c89ff8" region="user2" offset="80000"/>
+		<rom name="roml00.bin" size="2097152" crc="9efb0673" sha1="3aeae96e591a415c27942dce90fc64c11287097d" region="gfx1" offset="0"/>
+		<rom name="romu00.bin" size="2097152" crc="fe1d6a02" sha1="4d451cfc6457f56a98bcec7998713757dbefa2b5" region="gfx1" offset="2"/>
+		<rom name="roml01.bin" size="2097152" crc="05e81ca0" sha1="22c6b78e3a0f27195142221bd179a4ecac819684" region="gfx1" offset="400000"/>
+		<rom name="romu01.bin" size="2097152" crc="fd2d02c7" sha1="cc4fb765c6083e36a49f32f0d4e77792eb354f44" region="gfx1" offset="400002"/>
+		<rom name="vrom1.bin" size="262144" crc="1b6e3671" sha1="bd601460387b56c989785ae03d5bb3c6cdb30a50" region="sound1" offset="0"/>
+		<rom name="gal1.bin" size="741" crc="90352c93" sha1="cb72e52313dcd9fc0c8b794a1745d54af76a6129" region="user3" dispose="yes" offset="0"/>
+		<chip type="cpu" name="E1-16T" clock="50000000"/>
+		<chip type="audio" name="YM2151" clock="3500000"/>
+		<chip type="audio" name="MSM6295" clock="13257"/>
+		<video screen="raster" orientation="horizontal" width="320" height="236" aspectx="4" aspecty="3" refresh="59.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="4" coins="2" service="yes"/>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="newxpang" sourcefile="vamphalf.c">
+		<description>New Cross Pang (set 1)</description>
+		<year>1999</year>
+		<manufacturer>F2 System</manufacturer>
+		<rom name="rom2.bin" size="524288" crc="6d69c799" sha1="e8c9b8c00056c4d019b44918a2e03e18cf68b833" region="user2" offset="80000"/>
+		<rom name="roml00.bin" size="2097152" crc="4f8253d3" sha1="0a4d5db879da6412326bff3edc3007402883fb02" region="gfx1" offset="0"/>
+		<rom name="romu00.bin" size="2097152" crc="0ac8f8e4" sha1="af89b1bb422faa42f5a0980a999803150e7d9f39" region="gfx1" offset="2"/>
+		<rom name="roml01.bin" size="2097152" crc="66e6e05e" sha1="032fa6155590bea879ce09ce8d08101c9eed8b7b" region="gfx1" offset="400000"/>
+		<rom name="romu01.bin" size="2097152" crc="73907b33" sha1="63320131f9c1c07ab537c98cf5f31a077fb70799" region="gfx1" offset="400002"/>
+		<rom name="vrom1.bin" size="262144" crc="0f339d68" sha1="9dc128aa35d37c84c2caee839f69bd0d090bae8f" region="sound1" offset="0"/>
+		<chip type="cpu" name="E1-16T" clock="50000000"/>
+		<chip type="audio" name="YM2151" clock="3500000"/>
+		<chip type="audio" name="MSM6295" clock="13257"/>
+		<video screen="raster" orientation="horizontal" width="320" height="236" aspectx="4" aspecty="3" refresh="59.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="4" coins="2" service="yes"/>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="newxpanga" sourcefile="vamphalf.c" cloneof="newxpang" romof="newxpang">
+		<description>New Cross Pang (set 2)</description>
+		<year>1999</year>
+		<manufacturer>F2 System</manufacturer>
+		<rom name="rom2.bin" size="524288" crc="325c2c4f" sha1="8019032cb714d85f182bb15650f9dad4fe89d8f0" region="user2" offset="80000"/>
+		<rom name="roml00.bin" merge="roml00.bin" size="2097152" crc="4f8253d3" sha1="0a4d5db879da6412326bff3edc3007402883fb02" region="gfx1" status="baddump" offset="0"/>
+		<rom name="romu00.bin" merge="romu00.bin" size="2097152" crc="0ac8f8e4" sha1="af89b1bb422faa42f5a0980a999803150e7d9f39" region="gfx1" status="baddump" offset="2"/>
+		<rom name="roml01.bin" merge="roml01.bin" size="2097152" crc="66e6e05e" sha1="032fa6155590bea879ce09ce8d08101c9eed8b7b" region="gfx1" status="baddump" offset="400000"/>
+		<rom name="romu01.bin" merge="romu01.bin" size="2097152" crc="73907b33" sha1="63320131f9c1c07ab537c98cf5f31a077fb70799" region="gfx1" status="baddump" offset="400002"/>
+		<rom name="vrom1.bin" merge="vrom1.bin" size="262144" crc="0f339d68" sha1="9dc128aa35d37c84c2caee839f69bd0d090bae8f" region="sound1" offset="0"/>
+		<chip type="cpu" name="E1-16T" clock="50000000"/>
+		<chip type="audio" name="YM2151" clock="3500000"/>
+		<chip type="audio" name="MSM6295" clock="13257"/>
+		<video screen="raster" orientation="horizontal" width="320" height="236" aspectx="4" aspecty="3" refresh="59.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="4" coins="2" service="yes"/>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="worldadv" sourcefile="vamphalf.c">
+		<description>World Adventure</description>
+		<year>1999</year>
+		<manufacturer>Logic / F2 System</manufacturer>
+		<rom name="rom1.bin" size="524288" crc="1855c235" sha1="b4f7488365474248be8473c61bd2545e59132e44" region="user2" offset="0"/>
+		<rom name="rom2.bin" size="524288" crc="671ddbb0" sha1="07f856ae33105440e08e4ae353952db4df65ad9f" region="user2" offset="80000"/>
+		<rom name="roml00.bin" size="2097152" crc="fe422890" sha1="98c52f924345718a3b86d49b42b8c6fbba596da7" region="gfx1" offset="0"/>
+		<rom name="romu00.bin" size="2097152" crc="dd1066f5" sha1="bf10217404eebbddc8bc639e86ca77f935e0b148" region="gfx1" offset="2"/>
+		<rom name="roml01.bin" size="2097152" crc="9ab76649" sha1="ba4ae12638e1b25e77e7b7d20e6518bf9ce6bd1b" region="gfx1" offset="400000"/>
+		<rom name="romu01.bin" size="2097152" crc="62132228" sha1="7588fa90424ce4e557d1f43d3944cb89e007d63b" region="gfx1" offset="400002"/>
+		<rom name="vrom1.bin" size="262144" crc="c87cce3b" sha1="0b189fee8fb87c8fb06a67ae9d901732b89fbf38" region="sound1" offset="0"/>
+		<chip type="cpu" name="E1-16T" clock="50000000"/>
+		<chip type="audio" name="YM2151" clock="3500000"/>
+		<chip type="audio" name="MSM6295" clock="13257"/>
+		<video screen="raster" orientation="horizontal" width="320" height="236" aspectx="4" aspecty="3" refresh="59.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="4" coins="2" service="yes"/>
+		<driver status="preliminary" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="solitaire" sourcefile="vamphalf.c">
+		<description>Solitaire (version 2.5)</description>
+		<year>1999</year>
+		<manufacturer>F2 System</manufacturer>
+		<rom name="rom2.bin" size="524288" crc="304e4338" sha1="6b2817d7505c943ca7cdfa9176c9504e30936235" region="user2" offset="80000"/>
+		<rom name="romu00.bin" size="2097152" crc="7fee63ac" sha1="ef22145da9ce3100c8736e9a77e59da4f984aaba" region="gfx1" offset="2"/>
+		<rom name="roml00.bin" size="2097152" crc="0d973625" sha1="b482a97732a6117d9c1c7507118e111ac4f7f3f1" region="gfx1" offset="0"/>
+		<rom name="romu01.bin" size="2097152" crc="f3f3f3e5" sha1="9a0d91351903b70049fbbc76a9ccff1a382ecbfd" region="gfx1" offset="400002"/>
+		<rom name="roml01.bin" size="2097152" crc="5bba95b8" sha1="6d884a694cbbad6768e606afd5b234a07a3b5b50" region="gfx1" offset="400000"/>
+		<rom name="vrom1.bin" size="262144" crc="bbbf4ac8" sha1="b37f945143a9ed7a372a953ef93dbea01c4fcce4" region="sound1" offset="0"/>
+		<rom name="palce22v10.gal1" size="733" region="user3" status="nodump" dispose="yes" offset="0"/>
+		<chip type="cpu" name="E1-16T" clock="50000000"/>
+		<chip type="audio" name="YM2151" clock="3500000"/>
+		<chip type="audio" name="MSM6295" clock="13257"/>
+		<video screen="raster" orientation="horizontal" width="320" height="236" aspectx="4" aspecty="3" refresh="59.000000"/>
+		<sound channels="2"/>
+		<input players="2" buttons="10" coins="2" service="yes"/>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="suplup" sourcefile="vamphalf.c">
+		<description>Super Lup Lup Puzzle / Zhuan Zhuan Puzzle (version 4.0 / 990518)</description>
+		<year>1999</year>
+		<manufacturer>Omega System</manufacturer>
+		<rom name="suplup-rom1.bin" size="524288" crc="61fb2dbe" sha1="21cb8f571b2479de6779b877b656d1ffe5b3516f" region="user2" offset="0"/>
+		<rom name="suplup-rom2.bin" size="524288" crc="0c176c57" sha1="f103a1afc528c01cbc18639273ab797fb9afacb1" region="user2" offset="80000"/>
+		<rom name="suplup-roml00.bin" size="2097152" crc="7848e183" sha1="1db8f0ea8f73f42824423d382b37b4d75fa3e54c" region="gfx1" offset="0"/>
+		<rom name="suplup-romu00.bin" size="2097152" crc="13e3ab7f" sha1="d5b6b15ca5aef2e2788d2b81e0418062f42bf2f2" region="gfx1" offset="2"/>
+		<rom name="suplup-roml01.bin" size="2097152" crc="15769f55" sha1="2c13e8da2682ccc7878218aaebe3c3c67d163fd2" region="gfx1" offset="400000"/>
+		<rom name="suplup-romu01.bin" size="2097152" crc="6687bc6f" sha1="cf842dfb2bcdfda0acc0859985bdba91d4a80434" region="gfx1" offset="400002"/>
+		<rom name="vrom1.bin" size="262144" crc="34a56987" sha1="4d8983648a7f0acf43ff4c9c8aa6c8640ee2bbfe" region="sound1" offset="0"/>
+		<rom name="eeprom-suplup.bin" size="128" crc="e60c9883" sha1="662dd8fb85eb97a8a4d53886198b269a5f6a6268" region="user1" offset="0"/>
+		<chip type="cpu" name="E1-16T" clock="50000000"/>
+		<chip type="audio" name="YM2151" clock="3579545"/>
+		<chip type="audio" name="MSM6295" clock="13558"/>
+		<video screen="raster" orientation="horizontal" width="320" height="236" aspectx="4" aspecty="3" refresh="59.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="4" coins="2" service="yes"/>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="luplup" sourcefile="vamphalf.c" cloneof="suplup" romof="suplup">
+		<description>Lup Lup Puzzle / Zhuan Zhuan Puzzle (version 3.0 / 990128)</description>
+		<year>1999</year>
+		<manufacturer>Omega System</manufacturer>
+		<rom name="luplup-rom1.v30" size="524288" crc="9ea67f87" sha1="73d16c056a8d64743181069a01559a43fee529a3" region="user2" offset="0"/>
+		<rom name="luplup-rom2.v30" size="524288" crc="99840155" sha1="e208f8731c06b634e84fb73e04f6cdbb8b504b94" region="user2" offset="80000"/>
+		<rom name="luplup-roml00" size="2097152" crc="08b2aa75" sha1="7577b3ab79c54980307a83186dd1500f044c1bc8" region="gfx1" offset="0"/>
+		<rom name="luplup-romu00" size="2097152" crc="b57f4ca5" sha1="b968c44a0ceb3274e066fa1d057fb6b017bb3fd3" region="gfx1" offset="2"/>
+		<rom name="luplup30-roml01" size="2097152" crc="40e85f94" sha1="531e67eb4eedf47b0dded52ba2f4942b12cbbe2f" region="gfx1" offset="400000"/>
+		<rom name="luplup30-romu01" size="2097152" crc="f2645b78" sha1="b54c3047346c0f40dba0ba23b0d607cc53384edb" region="gfx1" offset="400002"/>
+		<rom name="vrom1.bin" merge="vrom1.bin" size="262144" crc="34a56987" sha1="4d8983648a7f0acf43ff4c9c8aa6c8640ee2bbfe" region="sound1" offset="0"/>
+		<rom name="gal22v10b.gal1" size="741" region="user3" status="nodump" dispose="yes" offset="0"/>
+		<chip type="cpu" name="E1-16T" clock="50000000"/>
+		<chip type="audio" name="YM2151" clock="3579545"/>
+		<chip type="audio" name="MSM6295" clock="13558"/>
+		<video screen="raster" orientation="horizontal" width="320" height="236" aspectx="4" aspecty="3" refresh="59.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="4" coins="2" service="yes"/>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="luplup29" sourcefile="vamphalf.c" cloneof="suplup" romof="suplup">
+		<description>Lup Lup Puzzle / Zhuan Zhuan Puzzle (version 2.9 / 990108)</description>
+		<year>1999</year>
+		<manufacturer>Omega System</manufacturer>
+		<rom name="luplup-rom1.v29" size="524288" crc="36a8b8c1" sha1="fed3eb2d83adc1b071a12ce5d49d4cab0ca20cc7" region="user2" offset="0"/>
+		<rom name="luplup-rom2.v29" size="524288" crc="50dac70f" sha1="0e313114a988cb633a89508fda17eb09023827a2" region="user2" offset="80000"/>
+		<rom name="luplup-roml00" size="2097152" crc="08b2aa75" sha1="7577b3ab79c54980307a83186dd1500f044c1bc8" region="gfx1" offset="0"/>
+		<rom name="luplup-romu00" size="2097152" crc="b57f4ca5" sha1="b968c44a0ceb3274e066fa1d057fb6b017bb3fd3" region="gfx1" offset="2"/>
+		<rom name="luplup-roml01" size="2097152" crc="41c7ca8c" sha1="55704f9d54f31bbaa044cd9d10ac2d9cb5e8fb70" region="gfx1" offset="400000"/>
+		<rom name="luplup-romu01" size="2097152" crc="16746158" sha1="a5036a7aaa717fde89d62b7ff7a3fded8b7f5cda" region="gfx1" offset="400002"/>
+		<rom name="vrom1.bin" merge="vrom1.bin" size="262144" crc="34a56987" sha1="4d8983648a7f0acf43ff4c9c8aa6c8640ee2bbfe" region="sound1" offset="0"/>
+		<chip type="cpu" name="E1-16T" clock="50000000"/>
+		<chip type="audio" name="YM2151" clock="3579545"/>
+		<chip type="audio" name="MSM6295" clock="13558"/>
+		<video screen="raster" orientation="horizontal" width="320" height="236" aspectx="4" aspecty="3" refresh="59.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="4" coins="2" service="yes"/>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="luplup10" sourcefile="vamphalf.c" cloneof="suplup" romof="suplup">
+		<description>Lup Lup Puzzle / Zhuan Zhuan Puzzle (version 1.05 / 981214)</description>
+		<year>1999</year>
+		<manufacturer>Omega System (Adko license)</manufacturer>
+		<rom name="p0_rom1.rom1" size="524288" crc="a2684e3c" sha1="9178ab6e7695cfb5bcdac3f3b8f3ea2a86372018" region="user2" offset="0"/>
+		<rom name="p1_rom2.rom2" size="524288" crc="1043ce44" sha1="13a23f35ff2335d837f682761f774a70e298e77a" region="user2" offset="80000"/>
+		<rom name="roml00.roml00" size="2097152" crc="e2eeb61e" sha1="5261cf29cd7e10d86c0dd4bc640ad9c3db99cec3" region="gfx1" offset="0"/>
+		<rom name="romu00.romu00" size="2097152" crc="9ee855b9" sha1="a51b268a640b667d88a8ceab562607a811602fff" region="gfx1" offset="2"/>
+		<rom name="roml01.roml01" size="2097152" crc="7182864c" sha1="48789b20d9b8f41d7c9f5690f4f44bc6f15b8cfe" region="gfx1" offset="400000"/>
+		<rom name="romu01.romu01" size="2097152" crc="44f76640" sha1="6a49ed4d5584ecd0496b9ce19aefd5f4e0126da7" region="gfx1" offset="400002"/>
+		<rom name="vrom1.bin" merge="vrom1.bin" size="262144" crc="34a56987" sha1="4d8983648a7f0acf43ff4c9c8aa6c8640ee2bbfe" region="sound1" offset="0"/>
+		<rom name="gal22v10b.gal1" size="741" crc="776c5137" sha1="f6ced83ef803549cc61c14c276f914f267e91ce6" region="user3" dispose="yes" offset="0"/>
+		<chip type="cpu" name="E1-16T" clock="50000000"/>
+		<chip type="audio" name="YM2151" clock="3579545"/>
+		<chip type="audio" name="MSM6295" clock="13558"/>
+		<video screen="raster" orientation="horizontal" width="320" height="236" aspectx="4" aspecty="3" refresh="59.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="4" coins="2" service="yes"/>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="puzlbang" sourcefile="vamphalf.c" cloneof="suplup" romof="suplup">
+		<description>Puzzle Bang Bang (Korea, version 2.9 / 990108)</description>
+		<year>1999</year>
+		<manufacturer>Omega System</manufacturer>
+		<rom name="pbb-rom1.v29" size="524288" crc="eb829586" sha1="1f8a6af7c51c715724f5a242f4e22f7f6fb1f0ee" region="user2" offset="0"/>
+		<rom name="pbb-rom2.v29" size="524288" crc="fb84c793" sha1="a2d27caecdae457d12b48d88d19ce417f69507c6" region="user2" offset="80000"/>
+		<rom name="luplup-roml00" size="2097152" crc="08b2aa75" sha1="7577b3ab79c54980307a83186dd1500f044c1bc8" region="gfx1" offset="0"/>
+		<rom name="luplup-romu00" size="2097152" crc="b57f4ca5" sha1="b968c44a0ceb3274e066fa1d057fb6b017bb3fd3" region="gfx1" offset="2"/>
+		<rom name="luplup-roml01" size="2097152" crc="41c7ca8c" sha1="55704f9d54f31bbaa044cd9d10ac2d9cb5e8fb70" region="gfx1" offset="400000"/>
+		<rom name="luplup-romu01" size="2097152" crc="16746158" sha1="a5036a7aaa717fde89d62b7ff7a3fded8b7f5cda" region="gfx1" offset="400002"/>
+		<rom name="vrom1.bin" merge="vrom1.bin" size="262144" crc="34a56987" sha1="4d8983648a7f0acf43ff4c9c8aa6c8640ee2bbfe" region="sound1" offset="0"/>
+		<chip type="cpu" name="E1-16T" clock="50000000"/>
+		<chip type="audio" name="YM2151" clock="3579545"/>
+		<chip type="audio" name="MSM6295" clock="13558"/>
+		<video screen="raster" orientation="horizontal" width="320" height="236" aspectx="4" aspecty="3" refresh="59.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="4" coins="2" service="yes"/>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="puzlbanga" sourcefile="vamphalf.c" cloneof="suplup" romof="suplup">
+		<description>Puzzle Bang Bang (Korea, version 2.8 / 990106)</description>
+		<year>1999</year>
+		<manufacturer>Omega System</manufacturer>
+		<rom name="pbb-rom1.v28" size="524288" crc="fd21c5ff" sha1="bc6314bbb2495c140788025153c893d5fd00bdc1" region="user2" offset="0"/>
+		<rom name="pbb-rom2.v28" size="524288" crc="490ecaeb" sha1="2b0f25e3d681ddf95b3c65754900c046b5b50b09" region="user2" offset="80000"/>
+		<rom name="luplup-roml00" size="2097152" crc="08b2aa75" sha1="7577b3ab79c54980307a83186dd1500f044c1bc8" region="gfx1" offset="0"/>
+		<rom name="luplup-romu00" size="2097152" crc="b57f4ca5" sha1="b968c44a0ceb3274e066fa1d057fb6b017bb3fd3" region="gfx1" offset="2"/>
+		<rom name="luplup-roml01" size="2097152" crc="41c7ca8c" sha1="55704f9d54f31bbaa044cd9d10ac2d9cb5e8fb70" region="gfx1" offset="400000"/>
+		<rom name="luplup-romu01" size="2097152" crc="16746158" sha1="a5036a7aaa717fde89d62b7ff7a3fded8b7f5cda" region="gfx1" offset="400002"/>
+		<rom name="vrom1.bin" merge="vrom1.bin" size="262144" crc="34a56987" sha1="4d8983648a7f0acf43ff4c9c8aa6c8640ee2bbfe" region="sound1" offset="0"/>
+		<chip type="cpu" name="E1-16T" clock="50000000"/>
+		<chip type="audio" name="YM2151" clock="3579545"/>
+		<chip type="audio" name="MSM6295" clock="13558"/>
+		<video screen="raster" orientation="horizontal" width="320" height="236" aspectx="4" aspecty="3" refresh="59.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="4" coins="2" service="yes"/>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="vamphalf" sourcefile="vamphalf.c">
+		<description>Vamf x1/2 (Europe, version 1.1.0908)</description>
+		<year>1999</year>
+		<manufacturer>Danbi / F2 System</manufacturer>
+		<rom name="prg.rom1" size="524288" crc="9b1fc6c5" sha1="acf10a50d2119ac893b6cbd494911982a9352350" region="user2" offset="80000"/>
+		<rom name="eur.roml00" size="2097152" crc="bdee9a46" sha1="7e240b07377201afbe0cd0911ccee4ad52a74079" region="gfx1" offset="0"/>
+		<rom name="eur.romu00" size="2097152" crc="fa79e8ea" sha1="feaba99f0a863bc5d27ad91d206168684976b4c2" region="gfx1" offset="2"/>
+		<rom name="eur.roml01" size="2097152" crc="a7995b06" sha1="8b789b6a00bc177c3329ee4a31722fc65376b975" region="gfx1" offset="400000"/>
+		<rom name="eur.romu01" size="2097152" crc="e269f5fe" sha1="70f1308f11e147dd20f8bd45b91aefc9fd653da6" region="gfx1" offset="400002"/>
+		<rom name="snd.vrom1" size="262144" crc="ee9e371e" sha1="3ead5333121a77d76e4e40a0e0bf0dbc75f261eb" region="sound1" offset="0"/>
+		<chip type="cpu" name="E1-16T" clock="50000000"/>
+		<chip type="audio" name="YM2151" clock="3500000"/>
+		<chip type="audio" name="MSM6295" clock="13257"/>
+		<video screen="raster" orientation="horizontal" width="320" height="236" aspectx="4" aspecty="3" refresh="59.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="4" coins="2" service="yes"/>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="vamphalfr1" sourcefile="vamphalf.c" cloneof="vamphalf" romof="vamphalf">
+		<description>Vamf x1/2 (Europe, version 1.0.0903)</description>
+		<year>1999</year>
+		<manufacturer>Danbi / F2 System</manufacturer>
+		<rom name="ws1-01201.rom1" size="524288" crc="afa75c19" sha1="5dac104d1b3c026b6fce4d1f9126c048ebb557ef" region="user2" offset="80000"/>
+		<rom name="elc.roml01" size="4194304" crc="19df4056" sha1="8b05769d8e245f8b25bf92013b98c9d7e5ab4548" region="gfx1" offset="0"/>
+		<rom name="evi.romu01" size="4194304" crc="f9803923" sha1="adc1d4fa2c6283bc24829f924b58fbd9d1bacdd2" region="gfx1" offset="2"/>
+		<rom name="ws1-01202.vrom1" merge="snd.vrom1" size="262144" crc="ee9e371e" sha1="3ead5333121a77d76e4e40a0e0bf0dbc75f261eb" region="sound1" offset="0"/>
+		<chip type="cpu" name="E1-16T" clock="50000000"/>
+		<chip type="audio" name="YM2151" clock="3500000"/>
+		<chip type="audio" name="MSM6295" clock="13257"/>
+		<video screen="raster" orientation="horizontal" width="320" height="236" aspectx="4" aspecty="3" refresh="59.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="4" coins="2" service="yes"/>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="vamphalfk" sourcefile="vamphalf.c" cloneof="vamphalf" romof="vamphalf">
+		<description>Vamp x1/2 (Korea, version 1.1.0908)</description>
+		<year>1999</year>
+		<manufacturer>Danbi / F2 System</manufacturer>
+		<rom name="prom1" size="524288" crc="f05e8e96" sha1="c860e65c811cbda2dc70300437430fb4239d3e2d" region="user2" offset="80000"/>
+		<rom name="roml00" size="2097152" crc="cc075484" sha1="6496d94740457cbfdac3d918dce2e52957341616" region="gfx1" offset="0"/>
+		<rom name="romu00" size="2097152" crc="711c8e20" sha1="1ef7f500d6f5790f5ae4a8b58f96ee9343ef8d92" region="gfx1" offset="2"/>
+		<rom name="roml01" size="2097152" crc="626c9925" sha1="c90c72372d145165a8d3588def12e15544c6223b" region="gfx1" offset="400000"/>
+		<rom name="romu01" size="2097152" crc="d5be3363" sha1="dbdd0586909064e015f190087f338f37bbf205d2" region="gfx1" offset="400002"/>
+		<rom name="snd.vrom1" merge="snd.vrom1" size="262144" crc="ee9e371e" sha1="3ead5333121a77d76e4e40a0e0bf0dbc75f261eb" region="sound1" offset="0"/>
+		<chip type="cpu" name="E1-16T" clock="50000000"/>
+		<chip type="audio" name="YM2151" clock="3500000"/>
+		<chip type="audio" name="MSM6295" clock="13257"/>
+		<video screen="raster" orientation="horizontal" width="320" height="236" aspectx="4" aspecty="3" refresh="59.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="4" coins="2" service="yes"/>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="dquizgo2" sourcefile="vamphalf.c">
+		<description>Date Quiz Go Go Episode 2</description>
+		<year>2000</year>
+		<manufacturer>SemiCom</manufacturer>
+		<rom name="rom1" size="524288" crc="81eef038" sha1="9c925d1ef261ea85069925ccd1a5aeb939f55d5a" region="user2" offset="0"/>
+		<rom name="rom2" size="524288" crc="e8789d8a" sha1="1ee26c26cc7024c5df9d0da630b326021ece9f41" region="user2" offset="80000"/>
+		<rom name="roml00" size="2097152" crc="de811dd7" sha1="bf31e165440ed2e3cdddd2174521b15afd8b2e69" region="gfx1" offset="0"/>
+		<rom name="romu00" size="2097152" crc="2bdbfc6b" sha1="8e755574e3c9692bd8f82c7351fe3623a31ec136" region="gfx1" offset="2"/>
+		<rom name="roml01" size="2097152" crc="f574a2a3" sha1="c6a8aca75bd3a4e4109db5095f3a3edb9b1e6657" region="gfx1" offset="400000"/>
+		<rom name="romu01" size="2097152" crc="d05cf02f" sha1="624316d4ee42c6257bc64747e4260a0d3950f9cd" region="gfx1" offset="400002"/>
+		<rom name="roml02" size="2097152" crc="43ca2cff" sha1="02ad7cce42d917dbefdba2e4e8886fc883b1dc60" region="gfx1" offset="800000"/>
+		<rom name="romu02" size="2097152" crc="b8218222" sha1="1e1aa60e0de9c02b841896512a1163dda280c845" region="gfx1" offset="800002"/>
+		<rom name="vrom1" size="262144" crc="24d5b55f" sha1="cb4d3a22440831e37df0a7fe5433bea708d60f31" region="sound1" offset="0"/>
+		<chip type="cpu" name="E1-16T" clock="50000000"/>
+		<chip type="audio" name="YM2151" clock="3500000"/>
+		<chip type="audio" name="MSM6295" clock="13257"/>
+		<video screen="raster" orientation="horizontal" width="320" height="236" aspectx="4" aspecty="3" refresh="59.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="4" coins="2" service="yes"/>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="misncrft" sourcefile="vamphalf.c">
+		<description>Mission Craft (version 2.7)</description>
+		<year>2000</year>
+		<manufacturer>Sun</manufacturer>
+		<rom name="prg-rom2.bin" size="524288" crc="04d22da6" sha1="1c5be430000a31f21204fb756fadf2523a546b8b" region="user2" offset="80000"/>
+		<rom name="snd-rom2.us1" size="131072" crc="8821e5b9" sha1="4b8df97bc61b48aa16ed411614fcd7ed939cac33" region="cpu2" offset="0"/>
+		<rom name="roml00" size="2097152" crc="748c5ae5" sha1="28005f655920e18c82eccf05c0c449dac16ee36e" region="gfx1" offset="0"/>
+		<rom name="romh00" size="2097152" crc="f34ae697" sha1="2282e3ef2d100f3eea0167b25b66b35a64ddb0f8" region="gfx1" offset="2"/>
+		<rom name="roml01" size="2097152" crc="e37ece7b" sha1="744361bb73905bc0184e6938be640d3eda4b758d" region="gfx1" offset="400000"/>
+		<rom name="romh01" size="2097152" crc="71fe4bc3" sha1="08110b02707e835bf428d343d5112b153441e255" region="gfx1" offset="400002"/>
+		<rom name="snd-rom1.u15" size="524288" crc="fb381da9" sha1="2b1a5447ed856ab92e44d000f27a04d981e3ac52" region="sound1" offset="0"/>
+		<rom name="qs1001a.u17" size="524288" crc="d13c6407" sha1="57b14f97c7d4f9b5d9745d3571a0b7115fbe3176" region="sound1" offset="200000"/>
+		<rom name="93c46-eeprom-misncrft" size="128" crc="83c813eb" sha1="fe09ea1b4ad959c11fd904e55f7072dc12235491" region="user1" offset="0"/>
+		<chip type="cpu" name="GMS30C2116" clock="50000000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="2000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="vertical" width="236" height="320" aspectx="3" aspecty="4" refresh="59.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="4" coins="2" service="yes"/>
+		<driver status="preliminary" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="misncrfta" sourcefile="vamphalf.c" cloneof="misncrft" romof="misncrft">
+		<description>Mission Craft (version 2.4)</description>
+		<year>2000</year>
+		<manufacturer>Sun</manufacturer>
+		<rom name="prg-rom2.bin" size="524288" crc="059ae8c1" sha1="2c72fcf560166cb17cd8ad665beae302832d551c" region="user2" offset="80000"/>
+		<rom name="snd-rom2.us1" merge="snd-rom2.us1" size="131072" crc="8821e5b9" sha1="4b8df97bc61b48aa16ed411614fcd7ed939cac33" region="cpu2" offset="0"/>
+		<rom name="roml00" merge="roml00" size="2097152" crc="748c5ae5" sha1="28005f655920e18c82eccf05c0c449dac16ee36e" region="gfx1" offset="0"/>
+		<rom name="romh00" merge="romh00" size="2097152" crc="f34ae697" sha1="2282e3ef2d100f3eea0167b25b66b35a64ddb0f8" region="gfx1" offset="2"/>
+		<rom name="roml01" merge="roml01" size="2097152" crc="e37ece7b" sha1="744361bb73905bc0184e6938be640d3eda4b758d" region="gfx1" offset="400000"/>
+		<rom name="romh01" merge="romh01" size="2097152" crc="71fe4bc3" sha1="08110b02707e835bf428d343d5112b153441e255" region="gfx1" offset="400002"/>
+		<rom name="snd-rom1.u15" merge="snd-rom1.u15" size="524288" crc="fb381da9" sha1="2b1a5447ed856ab92e44d000f27a04d981e3ac52" region="sound1" offset="0"/>
+		<rom name="qs1001a.u17" merge="qs1001a.u17" size="524288" crc="d13c6407" sha1="57b14f97c7d4f9b5d9745d3571a0b7115fbe3176" region="sound1" offset="200000"/>
+		<rom name="93c46-eeprom-misncrfta" size="128" crc="9ad27077" sha1="7f0e98eff9cf6e1b60c19fc1016b888e50b087e0" region="user1" offset="0"/>
+		<chip type="cpu" name="GMS30C2116" clock="50000000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="2000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="vertical" width="236" height="320" aspectx="3" aspecty="4" refresh="59.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="4" coins="2" service="yes"/>
+		<driver status="preliminary" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="mrdig" sourcefile="vamphalf.c">
+		<description>Mr. Dig</description>
+		<year>2000</year>
+		<manufacturer>Sun</manufacturer>
+		<rom name="rom1.bin" size="524288" crc="5b960320" sha1="adf5499a39987041fc93e409bdb5fd07dacec4f9" region="user2" offset="0"/>
+		<rom name="rom2.bin" size="524288" crc="75d48b64" sha1="c9c492fb9cabafcf0bc05f44bf80ee6df3c21a1b" region="user2" offset="80000"/>
+		<rom name="roml00.bin" size="2097152" crc="f6b161ea" sha1="c417a4c877ffa2fdf5857ecc9c78ffc0c09dc516" region="gfx1" offset="0"/>
+		<rom name="romh00.bin" size="2097152" crc="5477efed" sha1="e4991ee1b41d512eaa508351b6a78261dfde5a3d" region="gfx1" offset="2"/>
+		<rom name="vrom1.bin" size="262144" crc="5fd9e1c6" sha1="fef82ef816af69f31d12fc4634d06d825e8b7416" region="sound1" offset="0"/>
+		<chip type="cpu" name="GMS30C2116" clock="50000000"/>
+		<chip type="audio" name="YM2151" clock="3500000"/>
+		<chip type="audio" name="MSM6295" clock="13257"/>
+		<video screen="raster" orientation="horizontal" width="320" height="236" aspectx="4" aspecty="3" refresh="59.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="4" coins="2" service="yes"/>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="dtfamily" sourcefile="vamphalf.c">
+		<description>Diet Family</description>
+		<year>2001</year>
+		<manufacturer>SemiCom</manufacturer>
+		<rom name="rom1" size="524288" crc="738636d2" sha1="ba7906df99764ee7e1f505c319d364c64c605ff0" region="user2" offset="0"/>
+		<rom name="rom2" size="524288" crc="0953f5e4" sha1="ee8b3c4f9c9301c9815747eab5435e006ec84ca1" region="user2" offset="80000"/>
+		<rom name="roml00" size="2097152" crc="7e2a7520" sha1="0ff157fe34ff31cd8636af821fe14c12242d757f" region="gfx1" offset="0"/>
+		<rom name="romu00" size="2097152" crc="c170755f" sha1="019d24979071f0ab2b3c93a5ec9327e6a0b2afa2" region="gfx1" offset="2"/>
+		<rom name="roml01" size="2097152" crc="3d487ffe" sha1="c5608423d608922c0e1ac8bdfaa0de062b2c9821" region="gfx1" offset="400000"/>
+		<rom name="romu01" size="2097152" crc="716efedb" sha1="fb468d93817a49173698872c49a289c257f77a92" region="gfx1" offset="400002"/>
+		<rom name="roml02" size="2097152" crc="c3dd3c96" sha1="2707f690b5850685f782fc04a7dbd1d91f443223" region="gfx1" offset="800000"/>
+		<rom name="romu02" size="2097152" crc="80830961" sha1="b318e9e3a4d1d7dca61d7d4c9ee01f605e2b2f4a" region="gfx1" offset="800002"/>
+		<rom name="vrom1" size="524288" crc="4aacaef3" sha1="c079170dc0ba0b91b1780cd175dc38151d640ff0" region="sound1" offset="0"/>
+		<chip type="cpu" name="E1-16T" clock="50000000"/>
+		<chip type="audio" name="YM2151" clock="3500000"/>
+		<chip type="audio" name="MSM6295" clock="13257"/>
+		<video screen="raster" orientation="horizontal" width="320" height="236" aspectx="4" aspecty="3" refresh="59.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="4" coins="2" service="yes"/>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="finalgdr" sourcefile="vamphalf.c">
+		<description>Final Godori (Korea, version 2.20.5915)</description>
+		<year>2001</year>
+		<manufacturer>SemiCom</manufacturer>
+		<rom name="rom1" size="524288" crc="45815931" sha1="80ba7a366994e40a1f520ea18fad82e6b068b279" region="user2" offset="80000"/>
+		<rom name="roml00" size="2097152" crc="8334459d" sha1="70ad560dada8aa8ce192e5307bd805744b82fcfe" region="gfx1" offset="0"/>
+		<rom name="romh00" size="2097152" crc="f28578a5" sha1="a5c7b17aff101f1f4f52657d0567a6c9d12a178d" region="gfx1" offset="2"/>
+		<rom name="u7" size="524288" crc="080f61f8" sha1="df3764b1b07f9fc38685e3706b0f834f62088727" region="sound1" offset="0"/>
+		<chip type="cpu" name="E1-32T" clock="50000000"/>
+		<chip type="audio" name="YM2151" clock="3500000"/>
+		<chip type="audio" name="MSM6295" clock="13257"/>
+		<video screen="raster" orientation="horizontal" width="320" height="236" aspectx="4" aspecty="3" refresh="59.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="3" coins="2" service="yes"/>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="mrkicker" sourcefile="vamphalf.c">
+		<description>Mr. Kicker (F-E1-16-010 PCB)</description>
+		<year>2001</year>
+		<manufacturer>SemiCom</manufacturer>
+		<rom name="3-semicom.rom2" size="524288" crc="3f7fa08b" sha1="dbffd44d8387e6ed1a4b5ec85ccf64d69a108d88" region="user2" offset="80000"/>
+		<rom name="roml00" size="2097152" crc="c677aac3" sha1="356073a29260e8e6c29dd12b2113b30140c6108c" region="gfx1" offset="0"/>
+		<rom name="romh00" size="2097152" crc="b6337d4a" sha1="2f46e2933af7fd0f71083900d5e6e4f602ab4c66" region="gfx1" offset="2"/>
+		<rom name="11-semicom.vrom1" size="524288" crc="e8141fcd" sha1="256fd1987030e0a1df0a66a228c1fea996cda686" region="sound1" offset="0"/>
+		<chip type="cpu" name="E1-16T" clock="50000000"/>
+		<chip type="audio" name="YM2151" clock="3500000"/>
+		<chip type="audio" name="MSM6295" clock="13257"/>
+		<video screen="raster" orientation="horizontal" width="320" height="236" aspectx="4" aspecty="3" refresh="59.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="4" coins="2" service="yes"/>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="mrkickera" sourcefile="vamphalf.c" cloneof="mrkicker" romof="mrkicker">
+		<description>Mr. Kicker (SEMICOM-003b PCB)</description>
+		<year>2001</year>
+		<manufacturer>SemiCom</manufacturer>
+		<rom name="2-semicom.rom1" size="524288" crc="d3da29ca" sha1="b843c650096a1c6d50f99e354ec0c93eb4406c5b" region="user2" offset="80000"/>
+		<rom name="roml00" merge="roml00" size="2097152" crc="c677aac3" sha1="356073a29260e8e6c29dd12b2113b30140c6108c" region="gfx1" offset="0"/>
+		<rom name="romh00" merge="romh00" size="2097152" crc="b6337d4a" sha1="2f46e2933af7fd0f71083900d5e6e4f602ab4c66" region="gfx1" offset="2"/>
+		<rom name="at27c040.u7" merge="11-semicom.vrom1" size="524288" crc="e8141fcd" sha1="256fd1987030e0a1df0a66a228c1fea996cda686" region="sound1" offset="0"/>
+		<rom name="eeprom-mrkicker.bin" size="128" crc="87afb8f7" sha1="444203b793c1d7929fc5916f18b510198719cd38" region="user1" offset="0"/>
+		<chip type="cpu" name="E1-32T" clock="50000000"/>
+		<chip type="audio" name="YM2151" clock="3500000"/>
+		<chip type="audio" name="MSM6295" clock="13257"/>
+		<video screen="raster" orientation="horizontal" width="320" height="236" aspectx="4" aspecty="3" refresh="59.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="3" coins="2" service="yes"/>
+		<driver status="preliminary" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="toyland" sourcefile="vamphalf.c">
+		<description>Toy Land Adventure</description>
+		<year>2001</year>
+		<manufacturer>SemiCom</manufacturer>
+		<rom name="rom2.bin" size="524288" crc="e3455002" sha1="5ad7884f82fb125d70829accec02f238e7d9593c" region="user2" offset="80000"/>
+		<rom name="roml00.bin" size="2097152" crc="06f5673d" sha1="23769015fc9a37d36b0fe4924964650aeca77573" region="gfx1" offset="0"/>
+		<rom name="romu00.bin" size="2097152" crc="8c3db0e4" sha1="6101ec550ae165338333fb04e0762edee65ca253" region="gfx1" offset="2"/>
+		<rom name="roml01.bin" size="2097152" crc="076a84e1" sha1="f58cb4cd874e1f3f266a5ccbf8ffb5e0111034d3" region="gfx1" offset="400000"/>
+		<rom name="romu01.bin" size="2097152" crc="1bc33d01" sha1="a2a3e6b473cefe463dbd60bda98cb5a4df2bc81b" region="gfx1" offset="400002"/>
+		<rom name="vrom1.bin" size="262144" crc="d7e6fc5d" sha1="ab5bca4035299214d98b222320276fbcaedb0898" region="sound1" offset="0"/>
+		<rom name="epr1.ic3" size="128" crc="812f3d87" sha1="744919ff4b44eaa3c4dcc75a1cc2f231ccbb4a3e" region="user1" offset="0"/>
+		<chip type="cpu" name="E1-16T" clock="50000000"/>
+		<chip type="audio" name="YM2151" clock="3500000"/>
+		<chip type="audio" name="MSM6295" clock="13257"/>
+		<video screen="raster" orientation="horizontal" width="320" height="236" aspectx="4" aspecty="3" refresh="59.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="4" coins="2" service="yes"/>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="wivernwg" sourcefile="vamphalf.c">
+		<description>Wivern Wings</description>
+		<year>2001</year>
+		<manufacturer>SemiCom</manufacturer>
+		<rom name="rom1" size="524288" crc="83eb9a36" sha1="d9c3b2facf42c137abc2923bbaeae300964ca4a0" region="user2" offset="0"/>
+		<rom name="rom2" size="524288" crc="5d657055" sha1="21baa81b80f28aec4a6be9eaf69709958bf2a129" region="user2" offset="80000"/>
+		<rom name="u7" size="131072" crc="00a3f705" sha1="f0a6bafd16bea53d4c05c8cc108983cbd41e5757" region="cpu2" offset="0"/>
+		<rom name="roml00" size="2097152" crc="fb3541b6" sha1="4f569ac7bde92c5febf005ab73f76552421ec223" region="gfx1" offset="0"/>
+		<rom name="romh00" size="2097152" crc="516aca48" sha1="42cf5678eb4c0ee7da2ab0bd66e4e34b2735c75a" region="gfx1" offset="2"/>
+		<rom name="roml01" size="2097152" crc="1c764f95" sha1="ba6ac1376e837b491bc0269f2a1d10577a3d40cb" region="gfx1" offset="400000"/>
+		<rom name="romh01" size="2097152" crc="fee42c63" sha1="a27b5cbca0defa9be85fee91dde1273f445d3372" region="gfx1" offset="400002"/>
+		<rom name="roml02" size="2097152" crc="fc846707" sha1="deaee15ab71927f644dcf576959e2ceaa55bfd44" region="gfx1" offset="800000"/>
+		<rom name="romh02" size="2097152" crc="86141c7d" sha1="22a82cc7d44d655b03867503a83e81f7c82d6c91" region="gfx1" offset="800002"/>
+		<rom name="l03" size="2097152" crc="85aa8db8" sha1="8ad067f92ff161683ac962ffc5391504145a3d4a" region="gfx1" offset="c00000"/>
+		<rom name="h03" size="2097152" crc="ade8af9f" sha1="05cdc1b38dec9d8a86302f2de794391fd3e376a5" region="gfx1" offset="c00002"/>
+		<rom name="romsnd.u15a" size="2097152" crc="fc89eedc" sha1="2ce28bdb773cfa5b5660e4c0a9ef454cb658f2da" region="sound1" offset="0"/>
+		<rom name="qs1001a" size="524288" crc="d13c6407" sha1="57b14f97c7d4f9b5d9745d3571a0b7115fbe3176" region="sound1" offset="200000"/>
+		<chip type="cpu" name="E1-32T" clock="50000000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="2000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="vertical" width="236" height="320" aspectx="3" aspecty="4" refresh="59.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="4" coins="2" service="yes"/>
+		<driver status="protection" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="wyvernwg" sourcefile="vamphalf.c" cloneof="wivernwg" romof="wivernwg">
+		<description>Wyvern Wings (set 1)</description>
+		<year>2001</year>
+		<manufacturer>SemiCom (Game Vision license)</manufacturer>
+		<rom name="rom1.bin" size="524288" crc="66bf3a5c" sha1="037d5e7a6ef6f5b4ac08a9c811498c668a9d2522" region="user2" offset="0"/>
+		<rom name="rom2.bin" size="524288" crc="fd9b5911" sha1="a01e8c6e5a9009024af385268ba3ba90e1ebec50" region="user2" offset="80000"/>
+		<rom name="u7" merge="u7" size="131072" crc="00a3f705" sha1="f0a6bafd16bea53d4c05c8cc108983cbd41e5757" region="cpu2" offset="0"/>
+		<rom name="roml00" merge="roml00" size="2097152" crc="fb3541b6" sha1="4f569ac7bde92c5febf005ab73f76552421ec223" region="gfx1" offset="0"/>
+		<rom name="romh00" merge="romh00" size="2097152" crc="516aca48" sha1="42cf5678eb4c0ee7da2ab0bd66e4e34b2735c75a" region="gfx1" offset="2"/>
+		<rom name="roml01" merge="roml01" size="2097152" crc="1c764f95" sha1="ba6ac1376e837b491bc0269f2a1d10577a3d40cb" region="gfx1" offset="400000"/>
+		<rom name="romh01" merge="romh01" size="2097152" crc="fee42c63" sha1="a27b5cbca0defa9be85fee91dde1273f445d3372" region="gfx1" offset="400002"/>
+		<rom name="roml02" merge="roml02" size="2097152" crc="fc846707" sha1="deaee15ab71927f644dcf576959e2ceaa55bfd44" region="gfx1" offset="800000"/>
+		<rom name="romh02" merge="romh02" size="2097152" crc="86141c7d" sha1="22a82cc7d44d655b03867503a83e81f7c82d6c91" region="gfx1" offset="800002"/>
+		<rom name="roml03" size="2097152" crc="b10bf37c" sha1="6af835b1e2573f0bb2c17057e016a7aecc8fcde8" region="gfx1" offset="c00000"/>
+		<rom name="romh03" size="2097152" crc="e01c2a92" sha1="f53c2db92d62f595d473b1835c46d426f0dbe6b3" region="gfx1" offset="c00002"/>
+		<rom name="romsnd.u15a" merge="romsnd.u15a" size="2097152" crc="fc89eedc" sha1="2ce28bdb773cfa5b5660e4c0a9ef454cb658f2da" region="sound1" offset="0"/>
+		<rom name="qs1001a" merge="qs1001a" size="524288" crc="d13c6407" sha1="57b14f97c7d4f9b5d9745d3571a0b7115fbe3176" region="sound1" offset="200000"/>
+		<chip type="cpu" name="E1-32T" clock="50000000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="2000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="vertical" width="236" height="320" aspectx="3" aspecty="4" refresh="59.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="4" coins="2" service="yes"/>
+		<driver status="protection" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="wyvernwga" sourcefile="vamphalf.c" cloneof="wivernwg" romof="wivernwg">
+		<description>Wyvern Wings (set 2)</description>
+		<year>2001</year>
+		<manufacturer>SemiCom (Game Vision license)</manufacturer>
+		<rom name="rom1.rom" size="524288" crc="586881fd" sha1="d335bbd91def8fa4935eb2375c9b00471a1f40eb" region="user2" offset="0"/>
+		<rom name="rom2.rom" size="524288" crc="938049ec" sha1="cc10944c99ceb388dd4aafc93377c40540861d14" region="user2" offset="80000"/>
+		<rom name="u7" merge="u7" size="131072" crc="00a3f705" sha1="f0a6bafd16bea53d4c05c8cc108983cbd41e5757" region="cpu2" offset="0"/>
+		<rom name="roml00" merge="roml00" size="2097152" crc="fb3541b6" sha1="4f569ac7bde92c5febf005ab73f76552421ec223" region="gfx1" offset="0"/>
+		<rom name="romh00" merge="romh00" size="2097152" crc="516aca48" sha1="42cf5678eb4c0ee7da2ab0bd66e4e34b2735c75a" region="gfx1" offset="2"/>
+		<rom name="roml01" merge="roml01" size="2097152" crc="1c764f95" sha1="ba6ac1376e837b491bc0269f2a1d10577a3d40cb" region="gfx1" offset="400000"/>
+		<rom name="romh01" merge="romh01" size="2097152" crc="fee42c63" sha1="a27b5cbca0defa9be85fee91dde1273f445d3372" region="gfx1" offset="400002"/>
+		<rom name="roml02" merge="roml02" size="2097152" crc="fc846707" sha1="deaee15ab71927f644dcf576959e2ceaa55bfd44" region="gfx1" offset="800000"/>
+		<rom name="romh02" merge="romh02" size="2097152" crc="86141c7d" sha1="22a82cc7d44d655b03867503a83e81f7c82d6c91" region="gfx1" offset="800002"/>
+		<rom name="roml03" size="2097152" crc="b10bf37c" sha1="6af835b1e2573f0bb2c17057e016a7aecc8fcde8" region="gfx1" offset="c00000"/>
+		<rom name="romh03" size="2097152" crc="e01c2a92" sha1="f53c2db92d62f595d473b1835c46d426f0dbe6b3" region="gfx1" offset="c00002"/>
+		<rom name="romsnd.u15a" merge="romsnd.u15a" size="2097152" crc="fc89eedc" sha1="2ce28bdb773cfa5b5660e4c0a9ef454cb658f2da" region="sound1" offset="0"/>
+		<rom name="qs1001a" merge="qs1001a" size="524288" crc="d13c6407" sha1="57b14f97c7d4f9b5d9745d3571a0b7115fbe3176" region="sound1" offset="200000"/>
+		<chip type="cpu" name="E1-32T" clock="50000000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="2000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="vertical" width="236" height="320" aspectx="3" aspecty="4" refresh="59.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="4" coins="2" service="yes"/>
+		<driver status="protection" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="aoh" sourcefile="vamphalf.c">
+		<description>Age Of Heroes - Silkroad 2 (v0.63 - 2001/02/07)</description>
+		<year>2001</year>
+		<manufacturer>Unico</manufacturer>
+		<rom name="rom1" size="2097152" crc="2e55ff55" sha1="b2b7605b87ee609dfbc7c21dfae0ef8d847019f0" region="user2" offset="0"/>
+		<rom name="rom2" size="2097152" crc="50f8a409" sha1="a8171b7cf59dd01de1e512ab21607b4f330f40b8" region="user2" offset="200000"/>
+		<rom name="g05" size="8388608" crc="64c8f493" sha1="d487a74c813abbd0a612f8346eed8a7c3ff3e84e" region="gfx1" offset="2"/>
+		<rom name="g09" size="8388608" crc="c359febb" sha1="7955385748e24dd076bc4f954b193a53c0a729c5" region="gfx1" offset="0"/>
+		<rom name="g06" size="8388608" crc="ffbc9fe5" sha1="5e0e5cfdf6af23db0733c9fedee9c5f9ccde1109" region="gfx1" offset="1000002"/>
+		<rom name="g10" size="8388608" crc="08217573" sha1="10cecdfc3a1ef835a62325b023d3bca8d0aea67d" region="gfx1" offset="1000000"/>
+		<rom name="g07" size="8388608" crc="5cb3c86a" sha1="2e89f467c1a220f2510977677215e040295c3dd0" region="gfx1" offset="2000002"/>
+		<rom name="g11" size="8388608" crc="5f0461b8" sha1="a0ac37d9a357e69367b8fee68bc358bfea5ecca0" region="gfx1" offset="2000000"/>
+		<rom name="g08" size="8388608" crc="1fd08aa0" sha1="376a91220cd6e63418b04d590b232bb1079a40c7" region="gfx1" offset="3000002"/>
+		<rom name="g12" size="8388608" crc="e437b35f" sha1="411d2926d619fba057476864f0e580f608830522" region="gfx1" offset="3000000"/>
+		<rom name="rom3" size="262144" crc="db8cb455" sha1="6723b4018208d554bd1bf1e0640b72d2f4f47302" region="sound1" offset="0"/>
+		<rom name="rom4" size="524288" crc="bba47755" sha1="e6eeb5f64eaa88a74536119b731a76921e79f8ff" region="sound2" offset="0"/>
+		<chip type="cpu" name="E1-32XN" clock="80000000"/>
+		<chip type="audio" name="YM2151" clock="3579545"/>
+		<chip type="audio" name="MSM6295" clock="30303"/>
+		<chip type="audio" name="MSM6295" clock="30303"/>
+		<video screen="raster" orientation="horizontal" width="384" height="224" aspectx="4" aspecty="3" refresh="59.185001"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="4" coins="2" service="yes"/>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="boonggab" sourcefile="vamphalf.c">
+		<description>Boong-Ga Boong-Ga (Spank'em!)</description>
+		<year>2001</year>
+		<manufacturer>Taff System</manufacturer>
+		<rom name="2.rom0" size="524288" crc="3395541b" sha1="4e822a52d6070bde232285e7ad8fbe74594bbf28" region="user2" offset="80000"/>
+		<rom name="1.rom1" size="524288" crc="50522da1" sha1="28f92fc818513d7a4934b9f8e5d39243d720cc80" region="user2" offset="0"/>
+		<rom name="boong-ga.roml00" size="2097152" crc="18be5f92" sha1="abccc578e5e9652a7829165b485776671938b9d9" region="gfx1" offset="0"/>
+		<rom name="boong-ga.romu00" size="2097152" crc="0158ba9e" sha1="b6cb699f0779b26d578043c42a0ce14a59fd8ac5" region="gfx1" offset="2"/>
+		<rom name="boong-ga.roml05" size="2097152" crc="76d60553" sha1="13a47aed2e7213be98e55a938887a3c2fb314fbe" region="gfx1" offset="400000"/>
+		<rom name="boong-ga.romu05" size="2097152" crc="35ee8fb5" sha1="79bd1775087bfaf7624978cec4e912553ca1f027" region="gfx1" offset="400002"/>
+		<rom name="boong-ga.roml01" size="2097152" crc="636e9d5d" sha1="d478ec905d6e56e4c46889430d8c32de98e9dc14" region="gfx1" offset="800000"/>
+		<rom name="boong-ga.romu01" size="2097152" crc="b8dcf6b7" sha1="8ea590f92832e6b6a4c27fb1f2aa18bb000f41e0" region="gfx1" offset="800002"/>
+		<rom name="boong-ga.roml06" size="2097152" crc="8dc521b7" sha1="37021bb05a582b80a4883bddf677c1d41e6777d2" region="gfx1" offset="c00000"/>
+		<rom name="boong-ga.romu06" size="2097152" crc="f6b83270" sha1="7971fdb99987ac701c76958a626b0cb75ba31451" region="gfx1" offset="c00002"/>
+		<rom name="boong-ga.roml02" size="2097152" crc="d0661c69" sha1="94f95df19b448565642db8c5aafb2532c0febc37" region="gfx1" offset="1000000"/>
+		<rom name="boong-ga.romu02" size="2097152" crc="eac01eb8" sha1="c730078d8422d566378d6a4b0deb42d2814f0dab" region="gfx1" offset="1000002"/>
+		<rom name="boong-ga.roml07" size="2097152" crc="3301813a" sha1="61997f07ca516eb77c9d9478b42950fd6fc42ac5" region="gfx1" offset="1400000"/>
+		<rom name="boong-ga.romu07" size="2097152" crc="3f1c3682" sha1="969491b0d3be054ddc199db2ced38c76c8f561ee" region="gfx1" offset="1400002"/>
+		<rom name="boong-ga.roml03" size="2097152" crc="4d4260b3" sha1="11a5d0b472b783094d44a5c931ee1cbe816b2a05" region="gfx1" offset="1800000"/>
+		<rom name="boong-ga.romu03" size="2097152" crc="4ba00032" sha1="de9e0640e80204f4906576b20eeaa17f03694b3f" region="gfx1" offset="1800002"/>
+		<rom name="3.vrom1" size="524288" crc="0696bfcb" sha1="bba61f3cae23271215bbbf8214ce3b73459d5da5" region="sound1" offset="0"/>
+		<rom name="4.vrom2" size="524288" crc="305c2b16" sha1="fa199c4cd4ebb952d934e3863fca8740eeba9294" region="sound1" offset="80000"/>
+		<chip type="cpu" name="E1-16T" clock="50000000"/>
+		<chip type="audio" name="YM2151" clock="3500000"/>
+		<chip type="audio" name="MSM6295" clock="13257"/>
+		<video screen="raster" orientation="vertical" width="236" height="320" aspectx="3" aspecty="4" refresh="59.000000"/>
+		<sound channels="2"/>
+		<input players="1" control="joy8way" buttons="7" coins="2" service="yes"/>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="yorijori" sourcefile="vamphalf.c">
+		<description>Yori Jori Kuk Kuk</description>
+		<year>2002</year>
+		<manufacturer>Golden Bell Entertainment</manufacturer>
+		<rom name="prg1" size="2097152" crc="0e04eb40" sha1="0cec9dc91aaf9cf7c459c7baac200cf0fcfddc18" region="user2" offset="0"/>
+		<rom name="snd5" size="131072" crc="79067367" sha1="a8f0c02dd616ff8c5fb49dea1a116fea2aced19c" region="cpu2" offset="0"/>
+		<rom name="roml00" size="2097152" crc="9299ce36" sha1="cd8a9e2619da93e2015704230e8189a6ae52de69" region="gfx1" offset="0"/>
+		<rom name="romh00" size="2097152" crc="16584ff2" sha1="69dce8c33b246b4327b330233116c1b72a8b7e84" region="gfx1" offset="2"/>
+		<rom name="roml01" size="2097152" crc="b5d1892f" sha1="20afcd00a506ec0fd1c4fffb2d9c853c8dc61e2e" region="gfx1" offset="400000"/>
+		<rom name="romh01" size="2097152" crc="fe0485ef" sha1="bd1a26aa386803df8e8e137ea5d5a2cdd6ad1197" region="gfx1" offset="400002"/>
+		<rom name="snd2" size="2097152" crc="8d9a8795" sha1="482acb3beafc9baa43284c54ac36086c57098465" region="sound1" offset="0"/>
+		<rom name="qs1001a.snd3" size="524288" crc="d13c6407" sha1="57b14f97c7d4f9b5d9745d3571a0b7115fbe3176" region="sound1" offset="200000"/>
+		<chip type="cpu" name="E1-32T" clock="50000000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="2000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="320" height="236" aspectx="4" aspecty="3" refresh="59.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="4" coins="2" service="yes"/>
+		<driver status="preliminary" color="good" sound="imperfect" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="linkypip" sourcefile="eolith.c">
+		<description>Linky Pipe</description>
+		<year>1998</year>
+		<manufacturer>Eolith</manufacturer>
+		<rom name="u43.bin" size="524288" crc="9ef937de" sha1="b121d683898311baaa1e2aba199dec0c1d59f55a" region="user1" offset="0"/>
+		<rom name="lp00.u39" size="4194304" crc="c1e71bbc" sha1="f54b374b05ce6044944ba10ba8a634eb661b092d" region="user2" offset="0"/>
+		<rom name="lp01.u34" size="4194304" crc="30780c08" sha1="15d7bf1397c25eb813c79fc9cea88ac427b1d9c7" region="user2" offset="2"/>
+		<rom name="lp02.u40" size="4194304" crc="3381bd2c" sha1="78b30f3940e5c9887ab4ad398bde356671deabb5" region="user2" offset="800000"/>
+		<rom name="lp03.u35" size="4194304" crc="459008f3" sha1="c59e58c3afc1b7466df306c1b57110a6b644cdf4" region="user2" offset="800002"/>
+		<rom name="u111.bin" size="32768" crc="52f419ea" sha1="79c9f135b0cf8b1928411faed9b447cd98a83287" region="cpu2" offset="0"/>
+		<rom name="u108.bin" size="524288" crc="ca65856f" sha1="f45868552389ccd637b5ccb1067b94e1226001ce" region="sound2" offset="0"/>
+		<rom name="u107.bin" size="32768" crc="afd5263d" sha1="71ace1b749d8a6b84d08b97185e7e512d04e4b8d" region="cpu3" offset="0"/>
+		<rom name="u97.bin" size="524288" crc="4465fe8d" sha1="4d77169fff2fee5424e8da833088a544318b2981" region="sound1" offset="0"/>
+		<rom name="qs1001a.u96" size="524288" crc="d13c6407" sha1="57b14f97c7d4f9b5d9745d3571a0b7115fbe3176" region="sound1" offset="80000"/>
+		<chip type="cpu" name="E1-32N" clock="45000000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="1000000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="2000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="3" coins="1"/>
+		<dipswitch name="Don't Touch">
+			<dipvalue name="Fail (0)"/>
+			<dipvalue name="Fail (1)"/>
+			<dipvalue name="Fail (2)"/>
+			<dipvalue name="Working (3)" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Coinage">
+			<dipvalue name="4 Coins/1 Credit"/>
+			<dipvalue name="3 Coins/1 Credit"/>
+			<dipvalue name="2 Coins/1 Credit"/>
+			<dipvalue name="1 Coin/1 Credit" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="ironfort" sourcefile="eolith.c">
+		<description>Iron Fortress</description>
+		<year>1998</year>
+		<manufacturer>Eolith</manufacturer>
+		<rom name="u43" size="524288" crc="29f55825" sha1="e048ec0f5d83d4b64aa48d706fa0947afcdc1a3d" region="user1" offset="0"/>
+		<rom name="if00-00.u39" size="4194304" crc="63b74601" sha1="c111ecf55359e9005a3ec1fe1202a34624f8b242" region="user2" offset="0"/>
+		<rom name="if00-01.u34" size="4194304" crc="890470b3" sha1="57df122ab01744b47ebd38554eb6a7d780977be2" region="user2" offset="2"/>
+		<rom name="if00-02.u40" size="4194304" crc="63b5cca5" sha1="4ec8b813c7e465f659a4a2361ddfbad763bf6e6a" region="user2" offset="800000"/>
+		<rom name="if00-03.u35" size="4194304" crc="54a76cb5" sha1="21fb3bedf065079d59f642b19487f76590f97558" region="user2" offset="800002"/>
+		<rom name="u111" size="32768" crc="5d1d1387" sha1="91c8aa4c7472b91c149bef9da64569a97df35298" region="cpu2" offset="0"/>
+		<rom name="u108" size="524288" crc="89233144" sha1="74e87679a7559450934b80fcfcb667d9845977a7" region="sound2" offset="0"/>
+		<rom name="u107" size="32768" crc="89450a2f" sha1="d58efa805f497bec179fdbfb8c5860ac5438b4ec" region="cpu3" offset="0"/>
+		<rom name="u97" size="524288" crc="47b9d43a" sha1="e0bc42892480cb563dc694fcefa8ca0b984749dd" region="sound1" offset="0"/>
+		<rom name="qs1001a.u96" size="524288" crc="d13c6407" sha1="57b14f97c7d4f9b5d9745d3571a0b7115fbe3176" region="sound1" offset="80000"/>
+		<chip type="cpu" name="E1-32N" clock="44900000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="1000000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="2000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="2" coins="1"/>
+		<dipswitch name="Show Dip-switch Information">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Demo Sounds">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Lives">
+			<dipvalue name="1"/>
+			<dipvalue name="2"/>
+			<dipvalue name="3" default="yes"/>
+			<dipvalue name="4"/>
+		</dipswitch>
+		<dipswitch name="Coinage">
+			<dipvalue name="3 Coins/1 Credit"/>
+			<dipvalue name="2 Coins/1 Credit"/>
+			<dipvalue name="1 Coin/1 Credit" default="yes"/>
+			<dipvalue name="Free Play"/>
+		</dipswitch>
+		<dipswitch name="Difficulty">
+			<dipvalue name="Very Hard"/>
+			<dipvalue name="Hard"/>
+			<dipvalue name="Normal" default="yes"/>
+			<dipvalue name="Easy"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="ironfortc" sourcefile="eolith.c" cloneof="ironfort" romof="ironfort">
+		<description>Gongtit Jiucoi Iron Fortress (Hong Kong)</description>
+		<year>1998</year>
+		<manufacturer>Eolith (Excellent Competence Ltd. license)</manufacturer>
+		<rom name="u43.bin" size="524288" crc="f1f19c9a" sha1="98531ecedd1277e6d10395794a66d615df7ddbd6" region="user1" offset="0"/>
+		<rom name="if00-00.u39" merge="if00-00.u39" size="4194304" crc="63b74601" sha1="c111ecf55359e9005a3ec1fe1202a34624f8b242" region="user2" offset="0"/>
+		<rom name="if00-01.u34" merge="if00-01.u34" size="4194304" crc="890470b3" sha1="57df122ab01744b47ebd38554eb6a7d780977be2" region="user2" offset="2"/>
+		<rom name="if00-02.u40" merge="if00-02.u40" size="4194304" crc="63b5cca5" sha1="4ec8b813c7e465f659a4a2361ddfbad763bf6e6a" region="user2" offset="800000"/>
+		<rom name="if00-03.u35" merge="if00-03.u35" size="4194304" crc="54a76cb5" sha1="21fb3bedf065079d59f642b19487f76590f97558" region="user2" offset="800002"/>
+		<rom name="u111" merge="u111" size="32768" crc="5d1d1387" sha1="91c8aa4c7472b91c149bef9da64569a97df35298" region="cpu2" offset="0"/>
+		<rom name="u108" merge="u108" size="524288" crc="89233144" sha1="74e87679a7559450934b80fcfcb667d9845977a7" region="sound2" offset="0"/>
+		<rom name="u107" merge="u107" size="32768" crc="89450a2f" sha1="d58efa805f497bec179fdbfb8c5860ac5438b4ec" region="cpu3" offset="0"/>
+		<rom name="u97" merge="u97" size="524288" crc="47b9d43a" sha1="e0bc42892480cb563dc694fcefa8ca0b984749dd" region="sound1" offset="0"/>
+		<rom name="qs1001a.u96" merge="qs1001a.u96" size="524288" crc="d13c6407" sha1="57b14f97c7d4f9b5d9745d3571a0b7115fbe3176" region="sound1" offset="80000"/>
+		<chip type="cpu" name="E1-32N" clock="44900000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="1000000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="2000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="2" coins="1"/>
+		<dipswitch name="Show Dip-switch Information">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Free Play">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Lives">
+			<dipvalue name="1"/>
+			<dipvalue name="2"/>
+			<dipvalue name="3" default="yes"/>
+			<dipvalue name="4"/>
+		</dipswitch>
+		<dipswitch name="Coinage">
+			<dipvalue name="4 Coins/1 Credit"/>
+			<dipvalue name="3 Coins/1 Credit"/>
+			<dipvalue name="2 Coins/1 Credit"/>
+			<dipvalue name="1 Coin/1 Credit" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Difficulty">
+			<dipvalue name="Very Hard"/>
+			<dipvalue name="Hard"/>
+			<dipvalue name="Normal" default="yes"/>
+			<dipvalue name="Easy"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="hidnctch" sourcefile="eolith.c">
+		<description>Hidden Catch (World) / Tul Lin Gu Lim Chat Ki '98 (Korea) (pcb ver 3.03)</description>
+		<year>1998</year>
 		<manufacturer>Eolith</manufacturer>
 		<rom name="hc_u43.bin" size="524288" crc="635b4478" sha1="31ea4a9725e0c329447c7d221c22494c905f6940" region="user1" offset="0"/>
-		<rom name="hc0_u39.bin" size="4194304" crc="eefb6add" sha1="a0f6f2cf86699a666be0647274d8c9381782640d" region="gfx1" offset="1"/>
-		<rom name="hc1_u34.bin" size="4194304" crc="482f3e52" sha1="7a527c6af4c80e10cc25219a04ccf7c7ea1b23af" region="gfx1" offset="0"/>
-		<rom name="hc2_u40.bin" size="4194304" crc="914a1544" sha1="683cb007ace50d1ba88253da6ad71dc3a395299d" region="gfx1" offset="800001"/>
-		<rom name="hc3_u35.bin" size="4194304" crc="80c59133" sha1="66ca4c2c014c4a1c87c46a3971732f0a2be95408" region="gfx1" offset="800000"/>
-		<rom name="hc4_u41.bin" size="4194304" crc="9a9e2203" sha1="a90f5842b63696753e6c16114b1893bbeb91e45c" region="gfx1" offset="1000001"/>
-		<rom name="hc5_u36.bin" size="4194304" crc="74b1719d" sha1="fe2325259117598ad7c23217426ac9c28440e3a0" region="gfx1" offset="1000000"/>
-		<rom name="hc_u108.bin" size="524288" crc="2bae46cb" sha1="7c43f1002dfc20b9c1bb1647f7261dfa7ed2b4f9" region="gfx2" offset="0"/>
-		<rom name="hc_u107.bin" size="32768" crc="afd5263d" sha1="71ace1b749d8a6b84d08b97185e7e512d04e4b8d" region="gfx3" offset="0"/>
-		<rom name="hc_u111.bin" size="32768" crc="79012474" sha1="09a2d5705d7bc52cc2d1644c87c1e31ee44813ef" region="gfx4" offset="0"/>
+		<rom name="hc0_u39.bin" size="4194304" crc="eefb6add" sha1="a0f6f2cf86699a666be0647274d8c9381782640d" region="user2" offset="0"/>
+		<rom name="hc1_u34.bin" size="4194304" crc="482f3e52" sha1="7a527c6af4c80e10cc25219a04ccf7c7ea1b23af" region="user2" offset="2"/>
+		<rom name="hc2_u40.bin" size="4194304" crc="914a1544" sha1="683cb007ace50d1ba88253da6ad71dc3a395299d" region="user2" offset="800000"/>
+		<rom name="hc3_u35.bin" size="4194304" crc="80c59133" sha1="66ca4c2c014c4a1c87c46a3971732f0a2be95408" region="user2" offset="800002"/>
+		<rom name="hc4_u41.bin" size="4194304" crc="9a9e2203" sha1="a90f5842b63696753e6c16114b1893bbeb91e45c" region="user2" offset="1000000"/>
+		<rom name="hc5_u36.bin" size="4194304" crc="74b1719d" sha1="fe2325259117598ad7c23217426ac9c28440e3a0" region="user2" offset="1000002"/>
+		<rom name="hc_u111.bin" size="32768" crc="79012474" sha1="09a2d5705d7bc52cc2d1644c87c1e31ee44813ef" region="cpu2" offset="0"/>
+		<rom name="hc_u108.bin" size="524288" crc="2bae46cb" sha1="7c43f1002dfc20b9c1bb1647f7261dfa7ed2b4f9" region="sound2" offset="0"/>
+		<rom name="hc_u107.bin" size="32768" crc="afd5263d" sha1="71ace1b749d8a6b84d08b97185e7e512d04e4b8d" region="cpu3" offset="0"/>
 		<rom name="hc_u97.bin" size="524288" crc="ebf9f77b" sha1="5d472aeb84fc011e19b9e61d34aeddfe7d6ac216" region="sound1" offset="0"/>
-		<chip type="cpu" name="E1-32XS" clock="10000000"/>
-		<video screen="raster" orientation="horizontal" width="256" height="256" aspectx="4" aspecty="3" refresh="60.000000"/>
-		<sound channels="0"/>
-		<input players="0"/>
-		<driver status="preliminary" color="good" sound="preliminary" graphic="good" palettesize="256"/>
+		<rom name="qs1001a.u96" size="524288" crc="d13c6407" sha1="57b14f97c7d4f9b5d9745d3571a0b7115fbe3176" region="sound1" offset="80000"/>
+		<chip type="cpu" name="E1-32N" clock="45000000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="1000000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="2000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="2" coins="2" service="yes"/>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Show Counters">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
 	</game>
-	<game name="landbrk" sourcefile="vamphalf.c">
-		<description>Land Breaker</description>
-		<year>19??</year>
+	<game name="hidnctcha" sourcefile="eolith.c" cloneof="hidnctch" romof="hidnctch">
+		<description>Hidden Catch (World) / Tul Lin Gu Lim Chat Ki '98 (Korea) (pcb ver 3.02)</description>
+		<year>1998</year>
 		<manufacturer>Eolith</manufacturer>
-		<rom name="lb_1.u43" size="524288" crc="f8bbcf44" sha1="ad85a890ae2f921cd08c1897b4d9a230ccf9e072" region="user1" offset="0"/>
-		<rom name="lb2-000.u39" size="4194304" crc="b37faf7a" sha1="30e9af3957ada7c72d85f55add221c2e9b3ea823" region="gfx1" offset="1"/>
-		<rom name="lb2-001.u34" size="4194304" crc="07e620c9" sha1="19f95316208fb4e52cef78f18c5d93460a644566" region="gfx1" offset="0"/>
-		<rom name="lb2-002.u40" size="4194304" crc="3bb4bca6" sha1="115029be4a4e322549a35f3ae5093ec161e9a421" region="gfx1" offset="800001"/>
-		<rom name="lb2-003.u35" size="4194304" crc="28ce863a" sha1="1ba7d8be0ed4459dbdf99df18a2ad817904b9f04" region="gfx1" offset="800000"/>
-		<rom name="lb2-004.u41" size="4194304" crc="cbe84b06" sha1="52505939fb88cd24f409c795fe5ceed5b41a52c2" region="gfx1" offset="1000001"/>
-		<rom name="lb2-005.u36" size="4194304" crc="350c77a3" sha1="231e65ea7db19019615a8aa4444922bcd5cf9e5c" region="gfx1" offset="1000000"/>
-		<rom name="lb2-006.u42" size="4194304" crc="22c57cd8" sha1="c9eb745523005876395ff7f0b3e996994b3f1220" region="gfx1" offset="1800001"/>
-		<rom name="lb2-007.u37" size="4194304" crc="31f957b3" sha1="ab1c4c50c2d5361ba8db047feb714423d84e6df4" region="gfx1" offset="1800000"/>
-		<rom name="lb_2.108" size="524288" crc="a99182d7" sha1="628c8d09efb3917a4e97d9e02b6b0ca1f339825d" region="gfx2" offset="0"/>
-		<rom name="lb.107" size="32768" crc="afd5263d" sha1="71ace1b749d8a6b84d08b97185e7e512d04e4b8d" region="gfx3" offset="0"/>
-		<rom name="lb_3.u97" size="524288" crc="5b34dff0" sha1="1668763e977e272781ddcc74beba97b53477cc9d" region="sound1" offset="0"/>
-		<chip type="cpu" name="E1-32XS" clock="10000000"/>
-		<video screen="raster" orientation="horizontal" width="256" height="256" aspectx="4" aspecty="3" refresh="60.000000"/>
-		<sound channels="0"/>
-		<input players="0"/>
-		<driver status="preliminary" color="good" sound="preliminary" graphic="good" palettesize="256"/>
+		<rom name="3.02.u43" size="524288" crc="9bb260a8" sha1="d58982ca0cf4cbb064e10c144ac6098d6567b880" region="user1" offset="0"/>
+		<rom name="hc0_u39.bin" merge="hc0_u39.bin" size="4194304" crc="eefb6add" sha1="a0f6f2cf86699a666be0647274d8c9381782640d" region="user2" offset="0"/>
+		<rom name="hc1_u34.bin" merge="hc1_u34.bin" size="4194304" crc="482f3e52" sha1="7a527c6af4c80e10cc25219a04ccf7c7ea1b23af" region="user2" offset="2"/>
+		<rom name="hc2_u40.bin" merge="hc2_u40.bin" size="4194304" crc="914a1544" sha1="683cb007ace50d1ba88253da6ad71dc3a395299d" region="user2" offset="800000"/>
+		<rom name="hc3_u35.bin" merge="hc3_u35.bin" size="4194304" crc="80c59133" sha1="66ca4c2c014c4a1c87c46a3971732f0a2be95408" region="user2" offset="800002"/>
+		<rom name="hc4_u41.bin" merge="hc4_u41.bin" size="4194304" crc="9a9e2203" sha1="a90f5842b63696753e6c16114b1893bbeb91e45c" region="user2" offset="1000000"/>
+		<rom name="hc5_u36.bin" merge="hc5_u36.bin" size="4194304" crc="74b1719d" sha1="fe2325259117598ad7c23217426ac9c28440e3a0" region="user2" offset="1000002"/>
+		<rom name="hc_u111.bin" merge="hc_u111.bin" size="32768" crc="79012474" sha1="09a2d5705d7bc52cc2d1644c87c1e31ee44813ef" region="cpu2" offset="0"/>
+		<rom name="hc_u108.bin" merge="hc_u108.bin" size="524288" crc="2bae46cb" sha1="7c43f1002dfc20b9c1bb1647f7261dfa7ed2b4f9" region="sound2" offset="0"/>
+		<rom name="hc_u107.bin" merge="hc_u107.bin" size="32768" crc="afd5263d" sha1="71ace1b749d8a6b84d08b97185e7e512d04e4b8d" region="cpu3" offset="0"/>
+		<rom name="hc_u97.bin" merge="hc_u97.bin" size="524288" crc="ebf9f77b" sha1="5d472aeb84fc011e19b9e61d34aeddfe7d6ac216" region="sound1" offset="0"/>
+		<rom name="qs1001a.u96" merge="qs1001a.u96" size="524288" crc="d13c6407" sha1="57b14f97c7d4f9b5d9745d3571a0b7115fbe3176" region="sound1" offset="80000"/>
+		<chip type="cpu" name="E1-32N" clock="45000000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="1000000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="2000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="2" coins="2" service="yes"/>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Show Counters">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
 	</game>
-	<game name="racoon" sourcefile="vamphalf.c">
-		<description>Racoon World</description>
-		<year>19??</year>
+	<game name="raccoon" sourcefile="eolith.c">
+		<description>Raccoon World</description>
+		<year>1998</year>
 		<manufacturer>Eolith</manufacturer>
 		<rom name="racoon-u.43" size="524288" crc="711ee026" sha1="c55dfaa24cbaa7a613657cfb25e7f0085f1e4cbf" region="user1" offset="0"/>
-		<rom name="racoon.u1" size="2097152" crc="49775125" sha1="2b8ee9dd767465999c828d65bb02b8aaad94177c" region="gfx1" offset="1"/>
-		<rom name="racoon.u10" size="2097152" crc="f702390e" sha1="47520ba0e6d3f044136a517ebbec7426a66ce33d" region="gfx1" offset="0"/>
-		<rom name="racoon.u2" size="2097152" crc="1eb00529" sha1="d9af75e116f5237a3c6812538b77155b9c08dd5c" region="gfx1" offset="800001"/>
-		<rom name="racoon.u11" size="2097152" crc="3f23f368" sha1="eb1ea51def2cde5e7e4f334888294b794aa03dfc" region="gfx1" offset="800000"/>
-		<rom name="racoon.u5" size="2097152" crc="5fbac174" sha1="1d3e3f40a737d61ff688627891dec183af7fa19a" region="gfx1" offset="1000001"/>
-		<rom name="racoon.u14" size="2097152" crc="870fe45e" sha1="f8d800b92eb1ee9ef4663319fd3cb1f5e52d0e72" region="gfx1" offset="1000000"/>
-		<rom name="racoon-u.108" size="524288" crc="fc4f30ee" sha1="74b9e60cceb03ad572e0e080fbe1de5cffa1b2c3" region="gfx2" offset="0"/>
-		<rom name="racoon-u.107" size="32768" crc="89450a2f" sha1="d58efa805f497bec179fdbfb8c5860ac5438b4ec" region="gfx3" offset="0"/>
-		<rom name="racoon-u.111" size="32768" crc="52f419ea" sha1="79c9f135b0cf8b1928411faed9b447cd98a83287" region="gfx4" offset="0"/>
+		<rom name="racoon.u10" size="2097152" crc="f702390e" sha1="47520ba0e6d3f044136a517ebbec7426a66ce33d" region="user2" offset="0"/>
+		<rom name="racoon.u1" size="2097152" crc="49775125" sha1="2b8ee9dd767465999c828d65bb02b8aaad94177c" region="user2" offset="2"/>
+		<rom name="racoon.u11" size="2097152" crc="3f23f368" sha1="eb1ea51def2cde5e7e4f334888294b794aa03dfc" region="user2" offset="400000"/>
+		<rom name="racoon.u2" size="2097152" crc="1eb00529" sha1="d9af75e116f5237a3c6812538b77155b9c08dd5c" region="user2" offset="400002"/>
+		<rom name="racoon.u14" size="2097152" crc="870fe45e" sha1="f8d800b92eb1ee9ef4663319fd3cb1f5e52d0e72" region="user2" offset="800000"/>
+		<rom name="racoon.u5" size="2097152" crc="5fbac174" sha1="1d3e3f40a737d61ff688627891dec183af7fa19a" region="user2" offset="800002"/>
+		<rom name="racoon-u.111" size="32768" crc="52f419ea" sha1="79c9f135b0cf8b1928411faed9b447cd98a83287" region="cpu2" offset="0"/>
+		<rom name="racoon-u.108" size="524288" crc="fc4f30ee" sha1="74b9e60cceb03ad572e0e080fbe1de5cffa1b2c3" region="sound2" offset="0"/>
+		<rom name="racoon-u.107" size="32768" crc="89450a2f" sha1="d58efa805f497bec179fdbfb8c5860ac5438b4ec" region="cpu3" offset="0"/>
 		<rom name="racoon-u.97" size="524288" crc="fef828b1" sha1="38352b67d18300db40113df9426c2aceec12a29b" region="sound1" offset="0"/>
-		<chip type="cpu" name="E1-32XS" clock="10000000"/>
-		<video screen="raster" orientation="horizontal" width="256" height="256" aspectx="4" aspecty="3" refresh="60.000000"/>
-		<sound channels="0"/>
-		<input players="0"/>
-		<driver status="preliminary" color="good" sound="preliminary" graphic="good" palettesize="256"/>
+		<rom name="qs1001a.u96" size="524288" crc="d13c6407" sha1="57b14f97c7d4f9b5d9745d3571a0b7115fbe3176" region="sound1" offset="80000"/>
+		<chip type="cpu" name="E1-32N" clock="45000000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="1000000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="2000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="2" coins="1"/>
+		<dipswitch name="Coinage">
+			<dipvalue name="4 Coins/1 Credit"/>
+			<dipvalue name="3 Coins/1 Credit"/>
+			<dipvalue name="2 Coins/1 Credit"/>
+			<dipvalue name="1 Coin/1 Credit" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="preliminary" color="good" sound="good" graphic="good" palettesize="32768"/>
 	</game>
-	<game name="xfiles" sourcefile="vamphalf.c">
-		<description>X-Files</description>
-		<year>19??</year>
-		<manufacturer>dfPIX Entertainment Inc.</manufacturer>
-		<rom name="u9.bin" size="4194304" crc="ebdb75c0" sha1="9aa5736bbf3215c35d62b424c2e5e40223227baf" region="user1" offset="0"/>
-		<rom name="u8.bin" size="4194304" crc="3b2c2bc1" sha1="1c07fb5bd8a8c9b5fb169e6400fef845f3aee7aa" region="gfx1" offset="0"/>
+	<game name="puzzlekg" sourcefile="eolith.c">
+		<description>Puzzle King (Dance &amp; Puzzle)</description>
+		<year>1998</year>
+		<manufacturer>Eolith</manufacturer>
+		<rom name="u43.bin" size="524288" crc="c3db7424" sha1="5ee2be0f06fddb0c74fc6e82679b275cc4e86bcc" region="user1" offset="0"/>
+		<rom name="u10.bin" size="2097152" crc="c9c3064b" sha1="10a46d4674c1ef64e50dfcb5eb44953206fe6163" region="user2" offset="0"/>
+		<rom name="u1.bin" size="2097152" crc="6b4b369d" sha1="3f528e557f2846d7c50afa332797e8bc541eeba8" region="user2" offset="2"/>
+		<rom name="u11.bin" size="2097152" crc="92615236" sha1="dc602cb4c2a3d671cc60b075b399cf3efb67d3d3" region="user2" offset="400000"/>
+		<rom name="u2.bin" size="2097152" crc="e76bbd1d" sha1="6c191e3c4c363132abf5f62882a40a0fbf0fb7ad" region="user2" offset="400002"/>
+		<rom name="u14.bin" size="2097152" crc="f5aa39d1" sha1="6dde4c63cde388313370ed0cbf410965cfdfdaaa" region="user2" offset="800000"/>
+		<rom name="u5.bin" size="2097152" crc="88bb70cf" sha1="9f6e7a97c7ee98d80a362395bcdcde25ceccec09" region="user2" offset="800002"/>
+		<rom name="u15.bin" size="2097152" crc="bcc1f74d" sha1="b2ee9b3761f77663a8f412fb3d3a724746e77c75" region="user2" offset="c00000"/>
+		<rom name="u6.bin" size="2097152" crc="ab2248ff" sha1="fcef9028973e7e8cc3a0b8bb1f4a261f24f49081" region="user2" offset="c00002"/>
+		<rom name="u12.bin" size="2097152" crc="1794973d" sha1="09000781c87fa407a49addd35660517870fc997b" region="user2" offset="1000000"/>
+		<rom name="u3.bin" size="2097152" crc="0980e877" sha1="325687d8f9f8bfe55a53d3bd9a857504738a4633" region="user2" offset="1000002"/>
+		<rom name="u13.bin" size="2097152" crc="31de6d19" sha1="6d270d83f6c49fa8e0fc5a8ec63d8ba9e6c99105" region="user2" offset="1400000"/>
+		<rom name="u4.bin" size="2097152" crc="2706f23c" sha1="a4ade1c243640a26b673e3f9d83de8c0b6927c74" region="user2" offset="1400002"/>
+		<rom name="u16.bin" size="2097152" crc="c2d09171" sha1="d74ccc92cd11fef52a13f3bd2c4835131f3262c2" region="user2" offset="1800000"/>
+		<rom name="u7.bin" size="2097152" crc="52405e69" sha1="e27648bb1e02c539758bf9223efab13360f6cd55" region="user2" offset="1800002"/>
+		<rom name="u17.bin" size="2097152" crc="234b7261" sha1="6bb95b8258133cc802f076c15e69c5412272e960" region="user2" offset="1c00000"/>
+		<rom name="u8.bin" size="2097152" crc="8f4e50d7" sha1="78808f0193a13467b45c84aef7f6a8f1cfe24feb" region="user2" offset="1c00002"/>
+		<rom name="u111.bin" size="32768" crc="79012474" sha1="09a2d5705d7bc52cc2d1644c87c1e31ee44813ef" region="cpu2" offset="0"/>
+		<rom name="u108.bin" size="524288" crc="e4555c6b" sha1="128196a5b47d13ee7163981043b96f7b4b27204b" region="sound2" offset="0"/>
+		<rom name="u107.bin" size="32768" crc="f3add818" sha1="96e77950154ced9f3234200de2aa29060c00d47f" region="cpu3" offset="0"/>
+		<rom name="u97.bin" size="524288" crc="f4604ce8" sha1="e061b203ef5df386120dbf089ece094d16a1b59b" region="sound1" offset="0"/>
+		<rom name="qs1001a.u96" size="524288" crc="d13c6407" sha1="57b14f97c7d4f9b5d9745d3571a0b7115fbe3176" region="sound1" offset="80000"/>
+		<chip type="cpu" name="E1-32N" clock="45000000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="1000000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="2000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="2" coins="1"/>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="candy" sourcefile="eolith.c">
+		<description>Candy Candy</description>
+		<year>1999</year>
+		<manufacturer>Eolith</manufacturer>
+		<rom name="cc.u43" size="524288" crc="837c9967" sha1="ccb38ec986d7cd598a48ee1c3806566c360fd783" region="user1" offset="0"/>
+		<rom name="00.u5" size="2097152" crc="04bc53e4" sha1="093651c4d4148dc36260d7a6cd8c322ba9a63195" region="user2" offset="0"/>
+		<rom name="01.u1" size="2097152" crc="288229f1" sha1="56e3ae101f8acc5d1e9bcc28b74ee48aa456bf28" region="user2" offset="2"/>
+		<rom name="02.u6" size="2097152" crc="5d3b130c" sha1="e247d0dd3a1909296c2a754733f10170d264825c" region="user2" offset="400000"/>
+		<rom name="03.u2" size="2097152" crc="e36cc85c" sha1="897955effd178aa3889bacabaede4f39efdeee4b" region="user2" offset="400002"/>
+		<rom name="04.u7" size="2097152" crc="5090624c" sha1="60973f3b7a4e62ad39faed1d1d108058f4990ab0" region="user2" offset="800000"/>
+		<rom name="05.u3" size="2097152" crc="c9e7c5d3" sha1="0495fde350125a39150d14caf2b801e21924cbe4" region="user2" offset="800002"/>
+		<rom name="06.u8" size="2097152" crc="e3b65d10" sha1="fdade9b9a1eb8444ddb96f8712910ab9d5ab17a7" region="user2" offset="c00000"/>
+		<rom name="07.u4" size="2097152" crc="5bf4cb29" sha1="7c2247b85cd55533d13e5fa96ffdb6ee8ec025b6" region="user2" offset="c00002"/>
+		<rom name="08.u15" size="2097152" crc="296f3ec3" sha1="3bfdbab85e178f13d8a713249785fc8b04de91d5" region="user2" offset="1000000"/>
+		<rom name="09.u10" size="2097152" crc="2ab8f847" sha1="f0573a365a8dede78257b7d6d6699d235d04229c" region="user2" offset="1000002"/>
+		<rom name="10.u16" size="2097152" crc="f382e9e8" sha1="2498b84fc559412e83be2b607fda1e1f37edd345" region="user2" offset="1400000"/>
+		<rom name="11.u11" size="2097152" crc="545ef2bf" sha1="cf81a7e215de8b18967ef4ac8e76d8e470bc45bd" region="user2" offset="1400002"/>
+		<rom name="12.u17" size="2097152" crc="8d125f1a" sha1="6d0a562ec40efde9540996f34351e05cebee4154" region="user2" offset="1800000"/>
+		<rom name="13.u12" size="2097152" crc="a10ea2e8" sha1="9780ba4b718b09474af49d15508031200164f3e9" region="user2" offset="1800002"/>
+		<rom name="14.u18" size="2097152" crc="7cdd8639" sha1="bdffcb2eeff10b7b3de5d178c766619205dd6f21" region="user2" offset="1c00000"/>
+		<rom name="15.u13" size="2097152" crc="8b0cf884" sha1="5acdd084732a15c4a452766bb53bd0e908c1e6f0" region="user2" offset="1c00002"/>
+		<rom name="cc.u111" size="32768" crc="79012474" sha1="09a2d5705d7bc52cc2d1644c87c1e31ee44813ef" region="cpu2" offset="0"/>
+		<rom name="cc.u108" size="524288" crc="6eedb497" sha1="d9c7322cba0efa21bef72bc6b1465aa45e8caef6" region="sound2" offset="0"/>
+		<rom name="hc_u107.bin" size="32768" crc="afd5263d" sha1="71ace1b749d8a6b84d08b97185e7e512d04e4b8d" region="cpu3" offset="0"/>
+		<rom name="cc.u97" size="524288" crc="1400c878" sha1="d643a9fa930d3a945786a2bb90919a0f6404c625" region="sound1" offset="0"/>
+		<rom name="qs1001a.u96" size="524288" crc="d13c6407" sha1="57b14f97c7d4f9b5d9745d3571a0b7115fbe3176" region="sound1" offset="80000"/>
+		<chip type="cpu" name="E1-32N" clock="50000000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="1000000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="2000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="2" coins="2" service="yes"/>
+		<dipswitch name="Free Play">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="imperfect" palettesize="32768"/>
+	</game>
+	<game name="hidctch2" sourcefile="eolith.c">
+		<description>Hidden Catch 2 (pcb ver 3.03) (Kor/Eng) (AT89c52 protected)</description>
+		<year>1999</year>
+		<manufacturer>Eolith</manufacturer>
+		<rom name="u43" size="524288" crc="326d1dbc" sha1="b33434cd263dc40ee2b6562f72a87a0439a9833e" region="user1" offset="0"/>
+		<rom name="00" size="2097152" crc="c6b1bc84" sha1="205d1dc5079562b11cef72fef25a3c570eaecf78" region="user2" offset="0"/>
+		<rom name="01" size="2097152" crc="5a1c1ab3" sha1="3c07a98f9ea8b30bac5a260403e688314fd12abb" region="user2" offset="2"/>
+		<rom name="02" size="2097152" crc="3f7815aa" sha1="ed46cbe03fde5cab15e004812036b0aaa00fc628" region="user2" offset="400000"/>
+		<rom name="03" size="2097152" crc="d686c59b" sha1="f82d97f17d9cb10cae4d47f4efdd3ba6c5baace3" region="user2" offset="400002"/>
+		<rom name="04" size="2097152" crc="d35cb515" sha1="75943b6c8052232c8b01ab57b4d32d54a22e7279" region="user2" offset="800000"/>
+		<rom name="05" size="2097152" crc="7870e5c6" sha1="e36a62cb205d396337abdea8e553d70b6da32f8f" region="user2" offset="800002"/>
+		<rom name="06" size="2097152" crc="10184a21" sha1="fc99bc003ba69b651691ca37a5490beae29e36bc" region="user2" offset="c00000"/>
+		<rom name="07" size="2097152" crc="b6c4879f" sha1="b672d5d7fc3dd1b32cd2f1084a71d1a225594866" region="user2" offset="c00002"/>
+		<rom name="08" size="2097152" crc="670204d1" sha1="efdead17ea1d1796f47abf65dc4792a10406b45c" region="user2" offset="1000000"/>
+		<rom name="09" size="2097152" crc="28c0f55c" sha1="0390aaf272deb1338293823d9d3a27306b2d9db6" region="user2" offset="1000002"/>
+		<rom name="10" size="2097152" crc="45f374f4" sha1="a5cec2fcb58445e0ff74c86b20aba7accd132ea5" region="user2" offset="1400000"/>
+		<rom name="11" size="2097152" crc="cac54db3" sha1="c31366e22d242ec0c0bb9f79869352894173db88" region="user2" offset="1400002"/>
+		<rom name="12" size="2097152" crc="66e681ff" sha1="8f78dec1dc3e5c6825f559cef69e413c98ed9aab" region="user2" offset="1800000"/>
+		<rom name="13" size="2097152" crc="14bd38a9" sha1="a3ff48de8150616a8ca49abf60225455397b938c" region="user2" offset="1800002"/>
+		<rom name="14" size="2097152" crc="8eb1b01b" sha1="e144ba01aa65dc96e22d1d41c3ca87ae19e874d5" region="user2" offset="1c00000"/>
+		<rom name="15" size="2097152" crc="3b06fe4e" sha1="35356a116e6b825b8ed93c8ea1e016491ac1863a" region="user2" offset="1c00002"/>
+		<rom name="hc2.103" size="2048" crc="92797034" sha1="b600f19972986b2e09c56be0ea0c09f92a9fe422" region="cpu2" status="baddump" offset="0"/>
+		<rom name="u108" size="524288" crc="75fc7a65" sha1="308715ab62d28787ee894ddcf7304464e2543b2e" region="sound2" offset="0"/>
+		<rom name="u107" size="32768" crc="89450a2f" sha1="d58efa805f497bec179fdbfb8c5860ac5438b4ec" region="cpu3" offset="0"/>
+		<rom name="u97" size="524288" crc="a7a1627e" sha1="a93ced858d839daac1fa9a85f4f8c89cb179bad5" region="sound1" offset="0"/>
+		<rom name="qs1001a.u96" size="524288" crc="d13c6407" sha1="57b14f97c7d4f9b5d9745d3571a0b7115fbe3176" region="sound1" offset="80000"/>
+		<chip type="cpu" name="E1-32N" clock="50000000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="1000000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="2000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="2" coins="2" service="yes"/>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Show Counters">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Skip ROM DATA Check">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="hidctch2a" sourcefile="eolith.c" cloneof="hidctch2" romof="hidctch2">
+		<description>Hidden Catch 2 (pcb ver 1.00) (Kor/Eng/Jpn/Chi)</description>
+		<year>1999</year>
+		<manufacturer>Eolith</manufacturer>
+		<rom name="hc2j.u43" size="524288" crc="8d3b8394" sha1="29093ee13eb3609abc670d6722f3095f03045af6" region="user1" offset="0"/>
+		<rom name="00" merge="00" size="2097152" crc="c6b1bc84" sha1="205d1dc5079562b11cef72fef25a3c570eaecf78" region="user2" offset="0"/>
+		<rom name="01" merge="01" size="2097152" crc="5a1c1ab3" sha1="3c07a98f9ea8b30bac5a260403e688314fd12abb" region="user2" offset="2"/>
+		<rom name="02" merge="02" size="2097152" crc="3f7815aa" sha1="ed46cbe03fde5cab15e004812036b0aaa00fc628" region="user2" offset="400000"/>
+		<rom name="03" merge="03" size="2097152" crc="d686c59b" sha1="f82d97f17d9cb10cae4d47f4efdd3ba6c5baace3" region="user2" offset="400002"/>
+		<rom name="04" merge="04" size="2097152" crc="d35cb515" sha1="75943b6c8052232c8b01ab57b4d32d54a22e7279" region="user2" offset="800000"/>
+		<rom name="05" merge="05" size="2097152" crc="7870e5c6" sha1="e36a62cb205d396337abdea8e553d70b6da32f8f" region="user2" offset="800002"/>
+		<rom name="06" merge="06" size="2097152" crc="10184a21" sha1="fc99bc003ba69b651691ca37a5490beae29e36bc" region="user2" offset="c00000"/>
+		<rom name="07" merge="07" size="2097152" crc="b6c4879f" sha1="b672d5d7fc3dd1b32cd2f1084a71d1a225594866" region="user2" offset="c00002"/>
+		<rom name="08" merge="08" size="2097152" crc="670204d1" sha1="efdead17ea1d1796f47abf65dc4792a10406b45c" region="user2" offset="1000000"/>
+		<rom name="09" merge="09" size="2097152" crc="28c0f55c" sha1="0390aaf272deb1338293823d9d3a27306b2d9db6" region="user2" offset="1000002"/>
+		<rom name="10" merge="10" size="2097152" crc="45f374f4" sha1="a5cec2fcb58445e0ff74c86b20aba7accd132ea5" region="user2" offset="1400000"/>
+		<rom name="11" merge="11" size="2097152" crc="cac54db3" sha1="c31366e22d242ec0c0bb9f79869352894173db88" region="user2" offset="1400002"/>
+		<rom name="12" merge="12" size="2097152" crc="66e681ff" sha1="8f78dec1dc3e5c6825f559cef69e413c98ed9aab" region="user2" offset="1800000"/>
+		<rom name="13" merge="13" size="2097152" crc="14bd38a9" sha1="a3ff48de8150616a8ca49abf60225455397b938c" region="user2" offset="1800002"/>
+		<rom name="14" merge="14" size="2097152" crc="8eb1b01b" sha1="e144ba01aa65dc96e22d1d41c3ca87ae19e874d5" region="user2" offset="1c00000"/>
+		<rom name="15" merge="15" size="2097152" crc="3b06fe4e" sha1="35356a116e6b825b8ed93c8ea1e016491ac1863a" region="user2" offset="1c00002"/>
+		<rom name="hc2j.u111" size="32768" crc="79012474" sha1="09a2d5705d7bc52cc2d1644c87c1e31ee44813ef" region="cpu2" offset="0"/>
+		<rom name="u108" merge="u108" size="524288" crc="75fc7a65" sha1="308715ab62d28787ee894ddcf7304464e2543b2e" region="sound2" offset="0"/>
+		<rom name="u107" merge="u107" size="32768" crc="89450a2f" sha1="d58efa805f497bec179fdbfb8c5860ac5438b4ec" region="cpu3" offset="0"/>
+		<rom name="u97" merge="u97" size="524288" crc="a7a1627e" sha1="a93ced858d839daac1fa9a85f4f8c89cb179bad5" region="sound1" offset="0"/>
+		<rom name="qs1001a.u96" merge="qs1001a.u96" size="524288" crc="d13c6407" sha1="57b14f97c7d4f9b5d9745d3571a0b7115fbe3176" region="sound1" offset="80000"/>
+		<chip type="cpu" name="E1-32N" clock="50000000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="1000000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="2000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="2" coins="2" service="yes"/>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Show Counters">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Skip ROM DATA Check">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="hidnc2k" sourcefile="eolith.c">
+		<description>Hidden Catch 2000 (AT89c52 protected)</description>
+		<year>1999</year>
+		<manufacturer>Eolith</manufacturer>
+		<rom name="27c040.u43" size="524288" crc="05063136" sha1="9c1b3066a571b1e52d57cfe790a55257b37d5b89" region="user1" offset="0"/>
+		<rom name="hc2000-0.u39" size="4194304" crc="10d4fd9a" sha1="8ecbc0708a41d27ddd5fa1b01eed6411a4f3e6ec" region="user2" offset="0"/>
+		<rom name="hc2000-1.u34" size="4194304" crc="6e029c0a" sha1="e217f6269e1c2a38f414c7220005e8bb6c636c57" region="user2" offset="2"/>
+		<rom name="hc2000-2.u40" size="4194304" crc="1dc3fb7f" sha1="c0cc5cac0be5e4e01fa1eaa9dc30f652431263ce" region="user2" offset="800000"/>
+		<rom name="hc2000-3.u35" size="4194304" crc="665a884e" sha1="d0b2c4a531e8f23d5e41dc49a4fb76d5bd53f2cb" region="user2" offset="800002"/>
+		<rom name="hc2000-4.u41" size="4194304" crc="242ec5b6" sha1="e1321768086c67980dd63a84ddd1b2197bc5d53a" region="user2" offset="1000000"/>
+		<rom name="hc2000-5.u36" size="4194304" crc="f9c514cd" sha1="6dd1f269a43e9a23d1ad65c33cf437f8855287a4" region="user2" offset="1000002"/>
+		<rom name="hc2000-6.u42" size="4194304" crc="8be32533" sha1="46a84a088144f5c1eb5799b86e4f1a84d018c8f3" region="user2" offset="1800000"/>
+		<rom name="hc2000-7.u37" size="4194304" crc="baa9eb90" sha1="3d449c96d50cfa1f86866d222c148572b5925853" region="user2" offset="1800002"/>
+		<rom name="sound.mcu" size="2048" crc="92797034" sha1="b600f19972986b2e09c56be0ea0c09f92a9fe422" region="cpu2" status="baddump" offset="0"/>
+		<rom name="27c4000.u108" size="524288" crc="776c7906" sha1="9b8062c944e96f8f9905e1af87b29c80a3b25a10" region="sound2" offset="0"/>
+		<rom name="275308.u107" size="32768" crc="afd5263d" sha1="71ace1b749d8a6b84d08b97185e7e512d04e4b8d" region="cpu3" offset="0"/>
+		<rom name="27c040.u97" size="524288" crc="0997a385" sha1="b4c569143d08179dd84ede70c3c80d9e36648f77" region="sound1" offset="0"/>
+		<rom name="qs1001a.u96" size="524288" crc="d13c6407" sha1="57b14f97c7d4f9b5d9745d3571a0b7115fbe3176" region="sound1" offset="80000"/>
+		<rom name="27c040.u1top" size="524288" crc="d2fece37" sha1="599908f995bfc55559cc200c07e981d49d6851ff" region="sound3" offset="0"/>
+		<chip type="cpu" name="E1-32N" clock="50000000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="1000000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="2000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="2" coins="2" service="yes"/>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Show Counters">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Skip ROM DATA Check">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="landbrk" sourcefile="eolith.c">
+		<description>Land Breaker (World) / Miss Tang Ja Ru Gi (Korea) (pcb ver 3.02)</description>
+		<year>1999</year>
+		<manufacturer>Eolith</manufacturer>
+		<rom name="rom3.u43" size="524288" crc="8429189a" sha1="f38e4792426ca2c138c44053a6c7525906281dff" region="user1" offset="0"/>
+		<rom name="00.bin" size="2097152" crc="a803aace" sha1="52a9e27b4f400767a953aa01321a9fa7cdbf3976" region="user2" offset="0"/>
+		<rom name="01.bin" size="2097152" crc="439c95cc" sha1="18830024b2e43f0a89a7bd32841fbcb574e50fc6" region="user2" offset="2"/>
+		<rom name="02.bin" size="2097152" crc="a0c2828c" sha1="967dc467d25f093749aa0146ebf54959c9803b92" region="user2" offset="400000"/>
+		<rom name="03.bin" size="2097152" crc="5106b61a" sha1="5e584ce5247d598e59d071579edb1da87fb2c9d6" region="user2" offset="400002"/>
+		<rom name="04.bin" size="2097152" crc="fbe4a215" sha1="2dec06a8641ef3db2a5448c95677ee8d7b0dc0ad" region="user2" offset="800000"/>
+		<rom name="05.bin" size="2097152" crc="61d422b2" sha1="c9774747c94cac44ffd3c1781374c009950b2add" region="user2" offset="800002"/>
+		<rom name="06.bin" size="2097152" crc="bc4f7f30" sha1="31e7a6077a823f16a645547c9c11640535e02eb3" region="user2" offset="c00000"/>
+		<rom name="07.bin" size="2097152" crc="d4d108ce" sha1="d462690b782b363db5a062e6e04fe0c00e21bd46" region="user2" offset="c00002"/>
+		<rom name="08.bin" size="2097152" crc="36237654" sha1="38a4d6d195683128c05d8869ff4184d79d26fead" region="user2" offset="1000000"/>
+		<rom name="09.bin" size="2097152" crc="9171828b" sha1="648a398654bfba2e7681a3eee61e3803538929b5" region="user2" offset="1000002"/>
+		<rom name="10.bin" size="2097152" crc="fe51744d" sha1="2f6fb5cc7a52d2fa3459b9b2cf3450a227c19643" region="user2" offset="1400000"/>
+		<rom name="11.bin" size="2097152" crc="fe6fd5e0" sha1="66442b0d308517ebf0e13653cf4289ee9e9e0741" region="user2" offset="1400002"/>
+		<rom name="12.bin" size="2097152" crc="9f0f17f3" sha1="c280dd5127ea6d1585f8b7ad753de45e1beaca8f" region="user2" offset="1800000"/>
+		<rom name="13.bin" size="2097152" crc="c7d51bbe" sha1="a399087496f1c3f4c4b9e9b97e97585302ff29e5" region="user2" offset="1800002"/>
+		<rom name="14.bin" size="2097152" crc="f30f7bc5" sha1="8b3e002b773a88229d013e1d95336736a259c698" region="user2" offset="1c00000"/>
+		<rom name="15.bin" size="2097152" crc="bc1664e3" sha1="a13a4e1df8d9825a72ecca1552ee52958c0d33d8" region="user2" offset="1c00002"/>
+		<rom name="rom1.u111" size="32768" crc="79012474" sha1="09a2d5705d7bc52cc2d1644c87c1e31ee44813ef" region="cpu2" offset="0"/>
+		<rom name="rom2.u108" size="524288" crc="f3b327ef" sha1="4b359171afd6ca10275961f795f3fe64f9df9897" region="sound2" offset="0"/>
+		<rom name="lb.107" size="32768" crc="afd5263d" sha1="71ace1b749d8a6b84d08b97185e7e512d04e4b8d" region="cpu3" offset="0"/>
+		<rom name="lb_3.u97" size="524288" crc="5b34dff0" sha1="1668763e977e272781ddcc74beba97b53477cc9d" region="sound1" offset="0"/>
+		<rom name="qs1001a.u96" size="524288" crc="d13c6407" sha1="57b14f97c7d4f9b5d9745d3571a0b7115fbe3176" region="sound1" offset="80000"/>
+		<chip type="cpu" name="E1-32N" clock="45000000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="1000000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="2000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="2" coins="1" service="yes"/>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Show Counters">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="landbrka" sourcefile="eolith.c" cloneof="landbrk" romof="landbrk">
+		<description>Land Breaker (World) / Miss Tang Ja Ru Gi (Korea) (pcb ver 3.03) (AT89c52 protected)</description>
+		<year>1999</year>
+		<manufacturer>Eolith</manufacturer>
+		<rom name="lb_1.u43" size="524288" crc="f8bbcf44" sha1="ad85a890ae2f921cd08c1897b4d9a230ccf9e072" region="user1" offset="0"/>
+		<rom name="lb2-000.u39" size="4194304" crc="b37faf7a" sha1="30e9af3957ada7c72d85f55add221c2e9b3ea823" region="user2" offset="0"/>
+		<rom name="lb2-001.u34" size="4194304" crc="07e620c9" sha1="19f95316208fb4e52cef78f18c5d93460a644566" region="user2" offset="2"/>
+		<rom name="lb2-002.u40" size="4194304" crc="3bb4bca6" sha1="115029be4a4e322549a35f3ae5093ec161e9a421" region="user2" offset="800000"/>
+		<rom name="lb2-003.u35" size="4194304" crc="28ce863a" sha1="1ba7d8be0ed4459dbdf99df18a2ad817904b9f04" region="user2" offset="800002"/>
+		<rom name="lb2-004.u41" size="4194304" crc="cbe84b06" sha1="52505939fb88cd24f409c795fe5ceed5b41a52c2" region="user2" offset="1000000"/>
+		<rom name="lb2-005.u36" size="4194304" crc="350c77a3" sha1="231e65ea7db19019615a8aa4444922bcd5cf9e5c" region="user2" offset="1000002"/>
+		<rom name="lb2-006.u42" size="4194304" crc="22c57cd8" sha1="c9eb745523005876395ff7f0b3e996994b3f1220" region="user2" offset="1800000"/>
+		<rom name="lb2-007.u37" size="4194304" crc="31f957b3" sha1="ab1c4c50c2d5361ba8db047feb714423d84e6df4" region="user2" offset="1800002"/>
+		<rom name="lb.103" size="2048" crc="92797034" sha1="b600f19972986b2e09c56be0ea0c09f92a9fe422" region="cpu2" status="baddump" offset="0"/>
+		<rom name="lb_2.108" size="524288" crc="a99182d7" sha1="628c8d09efb3917a4e97d9e02b6b0ca1f339825d" region="sound2" offset="0"/>
+		<rom name="lb.107" merge="lb.107" size="32768" crc="afd5263d" sha1="71ace1b749d8a6b84d08b97185e7e512d04e4b8d" region="cpu3" offset="0"/>
+		<rom name="lb_3.u97" merge="lb_3.u97" size="524288" crc="5b34dff0" sha1="1668763e977e272781ddcc74beba97b53477cc9d" region="sound1" offset="0"/>
+		<rom name="qs1001a.u96" merge="qs1001a.u96" size="524288" crc="d13c6407" sha1="57b14f97c7d4f9b5d9745d3571a0b7115fbe3176" region="sound1" offset="80000"/>
+		<chip type="cpu" name="E1-32N" clock="45000000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="1000000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="2000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="2" coins="1" service="yes"/>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Show Counters">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="landbrkb" sourcefile="eolith.c" cloneof="landbrk" romof="landbrk">
+		<description>Land Breaker (World) / Miss Tang Ja Ru Gi (Korea) (pcb ver 1.0) (AT89c52 protected)</description>
+		<year>1999</year>
+		<manufacturer>Eolith</manufacturer>
+		<rom name="lb_040.u43" size="524288" crc="a81d681b" sha1="e92b0217a86271dd1e51bef75f5b4fda7a8415ed" region="user1" offset="0"/>
+		<rom name="lb2-000.u39" size="4194304" crc="b37faf7a" sha1="30e9af3957ada7c72d85f55add221c2e9b3ea823" region="user2" offset="0"/>
+		<rom name="lb2-001.u34" size="4194304" crc="07e620c9" sha1="19f95316208fb4e52cef78f18c5d93460a644566" region="user2" offset="2"/>
+		<rom name="lb2-002.u40" size="4194304" crc="3bb4bca6" sha1="115029be4a4e322549a35f3ae5093ec161e9a421" region="user2" offset="800000"/>
+		<rom name="lb2-003.u35" size="4194304" crc="28ce863a" sha1="1ba7d8be0ed4459dbdf99df18a2ad817904b9f04" region="user2" offset="800002"/>
+		<rom name="lb2-004.u41" size="4194304" crc="cbe84b06" sha1="52505939fb88cd24f409c795fe5ceed5b41a52c2" region="user2" offset="1000000"/>
+		<rom name="lb2-005.u36" size="4194304" crc="350c77a3" sha1="231e65ea7db19019615a8aa4444922bcd5cf9e5c" region="user2" offset="1000002"/>
+		<rom name="lb2-006.u42" size="4194304" crc="22c57cd8" sha1="c9eb745523005876395ff7f0b3e996994b3f1220" region="user2" offset="1800000"/>
+		<rom name="lb2-007.u37" size="4194304" crc="31f957b3" sha1="ab1c4c50c2d5361ba8db047feb714423d84e6df4" region="user2" offset="1800002"/>
+		<rom name="lb.103" size="2048" crc="92797034" sha1="b600f19972986b2e09c56be0ea0c09f92a9fe422" region="cpu2" status="baddump" offset="0"/>
+		<rom name="lb_2.108" size="524288" crc="a99182d7" sha1="628c8d09efb3917a4e97d9e02b6b0ca1f339825d" region="sound2" offset="0"/>
+		<rom name="lb.107" merge="lb.107" size="32768" crc="afd5263d" sha1="71ace1b749d8a6b84d08b97185e7e512d04e4b8d" region="cpu3" offset="0"/>
+		<rom name="lb_3.u97" merge="lb_3.u97" size="524288" crc="5b34dff0" sha1="1668763e977e272781ddcc74beba97b53477cc9d" region="sound1" offset="0"/>
+		<rom name="qs1001a.u96" merge="qs1001a.u96" size="524288" crc="d13c6407" sha1="57b14f97c7d4f9b5d9745d3571a0b7115fbe3176" region="sound1" offset="80000"/>
+		<chip type="cpu" name="E1-32N" clock="45000000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="1000000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="2000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="2" coins="1" service="yes"/>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Show Counters">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="nhidctch" sourcefile="eolith.c">
+		<description>New Hidden Catch (World) / New Tul Lin Gu Lim Chat Ki '98 (Korea) (pcb ver 3.02)</description>
+		<year>1999</year>
+		<manufacturer>Eolith</manufacturer>
+		<rom name="u43" size="524288" crc="44296fdb" sha1="1faf7061342d4c86f6ca416d922cb98ffb72f250" region="user1" offset="0"/>
+		<rom name="hc000.u39" size="4194304" crc="eefb6add" sha1="a0f6f2cf86699a666be0647274d8c9381782640d" region="user2" offset="0"/>
+		<rom name="hc001.u34" size="4194304" crc="482f3e52" sha1="7a527c6af4c80e10cc25219a04ccf7c7ea1b23af" region="user2" offset="2"/>
+		<rom name="hc002.u40" size="4194304" crc="914a1544" sha1="683cb007ace50d1ba88253da6ad71dc3a395299d" region="user2" offset="800000"/>
+		<rom name="hc003.u35" size="4194304" crc="80c59133" sha1="66ca4c2c014c4a1c87c46a3971732f0a2be95408" region="user2" offset="800002"/>
+		<rom name="hc004.u41" size="4194304" crc="9a9e2203" sha1="a90f5842b63696753e6c16114b1893bbeb91e45c" region="user2" offset="1000000"/>
+		<rom name="hc005.u36" size="4194304" crc="74b1719d" sha1="fe2325259117598ad7c23217426ac9c28440e3a0" region="user2" offset="1000002"/>
+		<rom name="hc006.u42" size="4194304" crc="2ec58049" sha1="2a95d615f397cc4befdf92fcfca64a2726f6a791" region="user2" offset="1800000"/>
+		<rom name="hc007.u37" size="4194304" crc="07e25def" sha1="6e52a897cb2894625721010b8468ff237930b19b" region="user2" offset="1800002"/>
+		<rom name="u111" size="32768" crc="79012474" sha1="09a2d5705d7bc52cc2d1644c87c1e31ee44813ef" region="cpu2" offset="0"/>
+		<rom name="u108" size="524288" crc="2bae46cb" sha1="7c43f1002dfc20b9c1bb1647f7261dfa7ed2b4f9" region="sound2" offset="0"/>
+		<rom name="u107" size="32768" crc="afd5263d" sha1="71ace1b749d8a6b84d08b97185e7e512d04e4b8d" region="cpu3" offset="0"/>
+		<rom name="u97" size="524288" crc="ebf9f77b" sha1="5d472aeb84fc011e19b9e61d34aeddfe7d6ac216" region="sound1" offset="0"/>
+		<rom name="qs1001a.u96" size="524288" crc="d13c6407" sha1="57b14f97c7d4f9b5d9745d3571a0b7115fbe3176" region="sound1" offset="80000"/>
+		<chip type="cpu" name="E1-32N" clock="45000000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="1000000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="2000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="2" coins="2" service="yes"/>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Show Counters">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Skip ROM DATA Check">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="penfan" sourcefile="eolith.c">
+		<description>Penfan Girls - Step1. Mild Mind (set 1)</description>
+		<year>1999</year>
+		<manufacturer>Eolith</manufacturer>
+		<rom name="pfg.u43" size="524288" crc="84977191" sha1="2566bcbf0815e02d27cad6f2118eb3a1ed7e9ebc" region="user1" offset="0"/>
+		<rom name="00.u5" size="2097152" crc="77ce2855" sha1="715d12db11871750b886406673a6f3934b0b1a57" region="user2" offset="0"/>
+		<rom name="01.u1" size="2097152" crc="a7d7299d" sha1="e0c4d399ac0d2525d80249d908c72a51b701e9b0" region="user2" offset="2"/>
+		<rom name="02.u6" size="2097152" crc="79b05a66" sha1="8e6ffa751267147679fde84b5c8b9ef954e4a1d0" region="user2" offset="400000"/>
+		<rom name="03.u2" size="2097152" crc="bddd9ad8" sha1="5ceb9d7162393e83527e9de7599eff7dd978c614" region="user2" offset="400002"/>
+		<rom name="04.u7" size="2097152" crc="9fba61bd" sha1="6605d0a9eb7c9d0c956ca7cfafc5960c78e868de" region="user2" offset="800000"/>
+		<rom name="05.u3" size="2097152" crc="ed34befb" sha1="dde5dfe82789bbe542fb39881bd0eab6597efd9f" region="user2" offset="800002"/>
+		<rom name="06.u8" size="2097152" crc="cc3dff54" sha1="256f5cc407d5a991afcfc6f97f61bd24904cc412" region="user2" offset="c00000"/>
+		<rom name="07.u4" size="2097152" crc="9e33a480" sha1="74da19dc02e838e6d20ff522611eb6d30e961483" region="user2" offset="c00002"/>
+		<rom name="08.u15" size="2097152" crc="89449f18" sha1="820dc480d6e1d11a70eea2ad536f7c1a6a18c863" region="user2" offset="1000000"/>
+		<rom name="09.u10" size="2097152" crc="2b07cba0" sha1="1a1fbca6f60482d8255665270cdfc6518b333338" region="user2" offset="1000002"/>
+		<rom name="10.u16" size="2097152" crc="738abbaa" sha1="e261baf79e28b0b20dabaea6040cb1064f33baa5" region="user2" offset="1400000"/>
+		<rom name="11.u11" size="2097152" crc="ddcd2bae" sha1="c4fa5ebbaf801a7f06222150658033955966fe1b" region="user2" offset="1400002"/>
+		<rom name="12.u17" size="2097152" crc="2eed0f64" sha1="3b9e65e41d8699a93ea74225ba12a3f66ecba11d" region="user2" offset="1800000"/>
+		<rom name="13.u12" size="2097152" crc="cc3068a8" sha1="0022fad5a4d36678d35e99092c870f2b99d3d8d4" region="user2" offset="1800002"/>
+		<rom name="14.u18" size="2097152" crc="20a9a08e" sha1="fe4071cdf78d362bccaee92cdc70c66f7e30f817" region="user2" offset="1c00000"/>
+		<rom name="15.u13" size="2097152" crc="872fa9c4" sha1="4902faa97c9a3a9671cfefc6a711cfcd25f2d6bc" region="user2" offset="1c00002"/>
+		<rom name="pfg.u111" size="32768" crc="79012474" sha1="09a2d5705d7bc52cc2d1644c87c1e31ee44813ef" region="cpu2" offset="0"/>
+		<rom name="pfg.u108" size="524288" crc="ac97c23b" sha1="85319cbff811c84af2a802c2f609bd58cf9e7bc3" region="sound2" offset="0"/>
+		<rom name="pfg.u107" size="32768" crc="afd5263d" sha1="71ace1b749d8a6b84d08b97185e7e512d04e4b8d" region="cpu3" offset="0"/>
+		<rom name="pfg.u97" size="524288" crc="0c713eef" sha1="4c4ea19fec5af4f0cb983c8b9f71152d05c15047" region="sound1" offset="0"/>
+		<rom name="qs1001a.u96" size="524288" crc="d13c6407" sha1="57b14f97c7d4f9b5d9745d3571a0b7115fbe3176" region="sound1" offset="80000"/>
+		<chip type="cpu" name="E1-32N" clock="45000000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="1000000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="2000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="2" coins="1" service="yes"/>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="penfana" sourcefile="eolith.c" cloneof="penfan" romof="penfan">
+		<description>Penfan Girls - Step1. Mild Mind (set 2)</description>
+		<year>1999</year>
+		<manufacturer>Eolith</manufacturer>
+		<rom name="27c040.u43" size="524288" crc="a7637f8b" sha1="aadfaa03b43cd325ddbc04fe7b60ca704a9891a5" region="user1" offset="0"/>
+		<rom name="00.u5" merge="00.u5" size="2097152" crc="77ce2855" sha1="715d12db11871750b886406673a6f3934b0b1a57" region="user2" offset="0"/>
+		<rom name="01.u1" merge="01.u1" size="2097152" crc="a7d7299d" sha1="e0c4d399ac0d2525d80249d908c72a51b701e9b0" region="user2" offset="2"/>
+		<rom name="02.u6" merge="02.u6" size="2097152" crc="79b05a66" sha1="8e6ffa751267147679fde84b5c8b9ef954e4a1d0" region="user2" offset="400000"/>
+		<rom name="03.u2" merge="03.u2" size="2097152" crc="bddd9ad8" sha1="5ceb9d7162393e83527e9de7599eff7dd978c614" region="user2" offset="400002"/>
+		<rom name="04.u7" merge="04.u7" size="2097152" crc="9fba61bd" sha1="6605d0a9eb7c9d0c956ca7cfafc5960c78e868de" region="user2" offset="800000"/>
+		<rom name="05.u3" merge="05.u3" size="2097152" crc="ed34befb" sha1="dde5dfe82789bbe542fb39881bd0eab6597efd9f" region="user2" offset="800002"/>
+		<rom name="06.u8" merge="06.u8" size="2097152" crc="cc3dff54" sha1="256f5cc407d5a991afcfc6f97f61bd24904cc412" region="user2" offset="c00000"/>
+		<rom name="07.u4" merge="07.u4" size="2097152" crc="9e33a480" sha1="74da19dc02e838e6d20ff522611eb6d30e961483" region="user2" offset="c00002"/>
+		<rom name="08.u15" merge="08.u15" size="2097152" crc="89449f18" sha1="820dc480d6e1d11a70eea2ad536f7c1a6a18c863" region="user2" offset="1000000"/>
+		<rom name="09.u10" merge="09.u10" size="2097152" crc="2b07cba0" sha1="1a1fbca6f60482d8255665270cdfc6518b333338" region="user2" offset="1000002"/>
+		<rom name="10.u16" merge="10.u16" size="2097152" crc="738abbaa" sha1="e261baf79e28b0b20dabaea6040cb1064f33baa5" region="user2" offset="1400000"/>
+		<rom name="11.u11" merge="11.u11" size="2097152" crc="ddcd2bae" sha1="c4fa5ebbaf801a7f06222150658033955966fe1b" region="user2" offset="1400002"/>
+		<rom name="12.u17" merge="12.u17" size="2097152" crc="2eed0f64" sha1="3b9e65e41d8699a93ea74225ba12a3f66ecba11d" region="user2" offset="1800000"/>
+		<rom name="13.u12" merge="13.u12" size="2097152" crc="cc3068a8" sha1="0022fad5a4d36678d35e99092c870f2b99d3d8d4" region="user2" offset="1800002"/>
+		<rom name="pfg.u111" merge="pfg.u111" size="32768" crc="79012474" sha1="09a2d5705d7bc52cc2d1644c87c1e31ee44813ef" region="cpu2" offset="0"/>
+		<rom name="pfg.u108" merge="pfg.u108" size="524288" crc="ac97c23b" sha1="85319cbff811c84af2a802c2f609bd58cf9e7bc3" region="sound2" offset="0"/>
+		<rom name="pfg.u107" merge="pfg.u107" size="32768" crc="afd5263d" sha1="71ace1b749d8a6b84d08b97185e7e512d04e4b8d" region="cpu3" offset="0"/>
+		<rom name="pfg.u97" merge="pfg.u97" size="524288" crc="0c713eef" sha1="4c4ea19fec5af4f0cb983c8b9f71152d05c15047" region="sound1" offset="0"/>
+		<rom name="qs1001a.u96" merge="qs1001a.u96" size="524288" crc="d13c6407" sha1="57b14f97c7d4f9b5d9745d3571a0b7115fbe3176" region="sound1" offset="80000"/>
+		<chip type="cpu" name="E1-32N" clock="45000000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="1000000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="2000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="2" coins="1" service="yes"/>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="stealsee" sourcefile="eolith.c">
+		<description>Steal See</description>
+		<year>2000</year>
+		<manufacturer>Moov Generation / Eolith</manufacturer>
+		<rom name="ss.u43" size="524288" crc="b0a1a965" sha1="e13f336035a266da66ca8f95b92cac7295323989" region="user1" offset="0"/>
+		<rom name="00.u5" size="2097152" crc="59d247a7" sha1="a206cbb27f8054baca76dc72e6f45be4c9a914b1" region="user2" offset="0"/>
+		<rom name="01.u1" size="2097152" crc="255764f2" sha1="b1d25898961ddbed9865620269cb0cd0ab506cd9" region="user2" offset="2"/>
+		<rom name="02.u6" size="2097152" crc="ebc33180" sha1="7f59263754e9e2c32a5942daed60770dc4d4f6b5" region="user2" offset="400000"/>
+		<rom name="03.u2" size="2097152" crc="a81f9b6d" sha1="0bc018f1503c2d43ba0b089cb1476dfc276af94a" region="user2" offset="400002"/>
+		<rom name="04.u7" size="2097152" crc="24bf37ad" sha1="393bd11afd0135190d0c72f6affb625a933d8685" region="user2" offset="800000"/>
+		<rom name="05.u3" size="2097152" crc="ef6b9450" sha1="ef99a2e4127890b2e954547371eddcb364c74503" region="user2" offset="800002"/>
+		<rom name="06.u8" size="2097152" crc="284629c6" sha1="46d3beb68885faff40f9abe5fdbc84547b94937d" region="user2" offset="c00000"/>
+		<rom name="07.u4" size="2097152" crc="a64d4434" sha1="58ac9eef27a39d06723a13e7702d1c77d09eb9a5" region="user2" offset="c00002"/>
+		<rom name="08.u15" size="2097152" crc="861eab08" sha1="280c833553fb70252deb801a93b0685212e249fe" region="user2" offset="1000000"/>
+		<rom name="09.u10" size="2097152" crc="fd96282e" sha1="30e35bf61ad3fdd9bc2c384edd8619d8850f5c49" region="user2" offset="1000002"/>
+		<rom name="10.u16" size="2097152" crc="761e0a26" sha1="d9d73f9cf9d00e35298b5edfc4872a36019c9fcd" region="user2" offset="1400000"/>
+		<rom name="11.u11" size="2097152" crc="574571e7" sha1="8507b34c5b00253bf76d587e5a9e33aa71788139" region="user2" offset="1400002"/>
+		<rom name="12.u17" size="2097152" crc="9a4109e5" sha1="ba59caac5f5a80fc52c507d8a47f322a380aa9a1" region="user2" offset="1800000"/>
+		<rom name="13.u12" size="2097152" crc="9a4109e5" sha1="ba59caac5f5a80fc52c507d8a47f322a380aa9a1" region="user2" offset="1800002"/>
+		<rom name="14.u18" size="2097152" crc="9a4109e5" sha1="ba59caac5f5a80fc52c507d8a47f322a380aa9a1" region="user2" offset="1c00000"/>
+		<rom name="15.u13" size="2097152" crc="9a4109e5" sha1="ba59caac5f5a80fc52c507d8a47f322a380aa9a1" region="user2" offset="1c00002"/>
+		<rom name="ss.u111" size="32768" crc="79012474" sha1="09a2d5705d7bc52cc2d1644c87c1e31ee44813ef" region="cpu2" offset="0"/>
+		<rom name="ss.u108" size="524288" crc="95bd136d" sha1="a6e2d75fc5e8d600d4dceab13c596f6a7edb6e72" region="sound2" offset="0"/>
+		<rom name="ss.u107" size="32768" crc="afd5263d" sha1="71ace1b749d8a6b84d08b97185e7e512d04e4b8d" region="cpu3" offset="0"/>
+		<rom name="ss.u97" size="524288" crc="56c9f4a4" sha1="dfc7cb8b68ec9e77854287b8998131e3ef4ca18d" region="sound1" offset="0"/>
+		<rom name="qs1001a.u96" size="524288" crc="d13c6407" sha1="57b14f97c7d4f9b5d9745d3571a0b7115fbe3176" region="sound1" offset="80000"/>
+		<chip type="cpu" name="E1-32N" clock="45000000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="1000000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="2000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="2" coins="1" service="yes"/>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="hidctch3" sourcefile="eolith.c">
+		<description>Hidden Catch 3 (ver 1.00 / pcb ver 3.05)</description>
+		<year>2000</year>
+		<manufacturer>Eolith</manufacturer>
+		<rom name="u43" size="524288" crc="7b861339" sha1="fca7d47d7d538774ec6462deebc0a367ac073b67" region="user1" offset="0"/>
+		<rom name="00" size="2097152" crc="7fe5cd46" sha1="8190614a1cf1df6472590b43036200a1075bfe58" region="user2" offset="0"/>
+		<rom name="01" size="2097152" crc="09463ec9" sha1="0287da2e65521a61c06ad927e913243d023f0d72" region="user2" offset="2"/>
+		<rom name="02" size="2097152" crc="e5a08ebf" sha1="0ce2414b547a027710ee4ea8f890cc2fa23dff9a" region="user2" offset="400000"/>
+		<rom name="03" size="2097152" crc="b942b041" sha1="e8b17766bc6ae966109cbfdc0d682c5bc19f196c" region="user2" offset="400002"/>
+		<rom name="04" size="2097152" crc="d25256de" sha1="4f46f37b8245aea39a44cb43de36eefdbb8d8697" region="user2" offset="800000"/>
+		<rom name="05" size="2097152" crc="6ea89d41" sha1="24df7802c2756bb8b03632287b17361924e5cb86" region="user2" offset="800002"/>
+		<rom name="06" size="2097152" crc="67d3df6c" sha1="2026c77fc5f621e5f3b2696d5acb91fabab4b439" region="user2" offset="c00000"/>
+		<rom name="07" size="2097152" crc="74698a22" sha1="75370c2804c0f1b0ded3a487c2fc0107716d3e0c" region="user2" offset="c00002"/>
+		<rom name="08" size="2097152" crc="0bf28c1f" sha1="058e5157314687b6af3bd58495f3e2eaee9bf7f1" region="user2" offset="1000000"/>
+		<rom name="09" size="2097152" crc="8a5960ce" sha1="308f7aa586f781dbc280c288594d9a588d22220a" region="user2" offset="1000002"/>
+		<rom name="10" size="2097152" crc="58999d26" sha1="4f7a0050a4b2452563bb6af26236443ef2e24eb2" region="user2" offset="1400000"/>
+		<rom name="11" size="2097152" crc="25f21007" sha1="dc7d77ad35c34583d0dc08908535d94afcf9d10c" region="user2" offset="1400002"/>
+		<rom name="12" size="2097152" crc="c39eba49" sha1="eb9e15b7087d16029bfaddde8e8c2c447cb3cf73" region="user2" offset="1800000"/>
+		<rom name="13" size="2097152" crc="20feaaf1" sha1="b591b99e02596a94ad0aeab830dc550eb5c9a8a6" region="user2" offset="1800002"/>
+		<rom name="14" size="2097152" crc="6c042967" sha1="e81ec2bf4fe5880d283e76bebf5e22d60f0588f9" region="user2" offset="1c00000"/>
+		<rom name="15" size="2097152" crc="a49c0834" sha1="64ca242cbf3ad6160b79ea2cb8ca4e4958d40e59" region="user2" offset="1c00002"/>
+		<rom name="u111" size="32768" crc="79012474" sha1="09a2d5705d7bc52cc2d1644c87c1e31ee44813ef" region="cpu2" offset="0"/>
+		<rom name="u108" size="524288" crc="4a7de2e1" sha1="89da2423f22f98886d7cac807964b1e52398ee19" region="sound2" offset="0"/>
+		<rom name="u107" size="32768" crc="afd5263d" sha1="71ace1b749d8a6b84d08b97185e7e512d04e4b8d" region="cpu3" offset="0"/>
+		<rom name="u97" size="524288" crc="6d37aa1a" sha1="6827e500d9bf66e2e9236be563456ff88c78db91" region="sound1" offset="0"/>
+		<rom name="qs1001a.u96" size="524288" crc="d13c6407" sha1="57b14f97c7d4f9b5d9745d3571a0b7115fbe3176" region="sound1" offset="80000"/>
+		<chip type="cpu" name="E1-32N" clock="50000000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="1000000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="2000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="lightgun" buttons="1" coins="1" service="yes"/>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="fort2b" sourcefile="eolith.c">
+		<description>Fortress 2 Blue Arcade (World) (ver 1.01 / pcb ver 3.05)</description>
+		<year>2001</year>
+		<manufacturer>Eolith</manufacturer>
+		<rom name="1.u43" size="524288" crc="b2279485" sha1="022591b260be28820f04a1c1fdd61cb9b68d6703" region="user1" offset="0"/>
+		<rom name="00.u5" size="2097152" crc="4437b595" sha1="b87518110955947264d93b1f377289f1741ce5dc" region="user2" offset="0"/>
+		<rom name="01.u1" size="2097152" crc="2a410aed" sha1="def822ead339180aa3e0ebb266b6a6eb1271a2ae" region="user2" offset="2"/>
+		<rom name="02.u6" size="2097152" crc="12f0e4c0" sha1="fa1e1c3510af61b4058507f1aca801377cafffb4" region="user2" offset="400000"/>
+		<rom name="03.u2" size="2097152" crc="aaa7c45a" sha1="fa06932ab1d41eddd384785f1b2b4dc70046da0f" region="user2" offset="400002"/>
+		<rom name="04.u7" size="2097152" crc="428070d2" sha1="3e25c644be28fd64e8ea60a5b6c675ce2a84ec91" region="user2" offset="800000"/>
+		<rom name="05.u3" size="2097152" crc="a66f9ba9" sha1="3984c42358403b692b7e09b5849c2444578305f0" region="user2" offset="800002"/>
+		<rom name="06.u8" size="2097152" crc="899d318e" sha1="3bd552eae9985928fe211186f1913c155cbde1a5" region="user2" offset="c00000"/>
+		<rom name="07.u4" size="2097152" crc="c4644798" sha1="3debeef3abc6ce4aea5eb0c6be9f99689a9f111c" region="user2" offset="c00002"/>
+		<rom name="08.u15" size="2097152" crc="ce0cccfc" sha1="42cb6698e9168712699616d46ece5a6482825e87" region="user2" offset="1000000"/>
+		<rom name="09.u10" size="2097152" crc="5b7de0f1" sha1="f0ee1c6d0766fec95d77d46a9c68b8c3b0d09dde" region="user2" offset="1000002"/>
+		<rom name="10.u16" size="2097152" crc="b47fc014" sha1="e1094bc8a3edff635c4abe311a7902a714b9102c" region="user2" offset="1400000"/>
+		<rom name="11.u11" size="2097152" crc="7113d3f9" sha1="5c34b2b21bb09c5dec075fabfd426c143a0a8dc2" region="user2" offset="1400002"/>
+		<rom name="12.u17" size="2097152" crc="8c4b63a6" sha1="2493c9e9547cb06fbdc6240fb67b15047b66a5fd" region="user2" offset="1800000"/>
+		<rom name="13.u12" size="2097152" crc="1d9b9995" sha1="e18b93c244d8e959053dff66e2e5e4341e2b8034" region="user2" offset="1800002"/>
+		<rom name="14.u18" size="2097152" crc="450fa784" sha1="d1244b94be6571f1f8930154778362af5cd4c334" region="user2" offset="1c00000"/>
+		<rom name="15.u13" size="2097152" crc="c1f02d5c" sha1="73fe9e654c097cd57863b49545c6aa05996a7645" region="user2" offset="1c00002"/>
+		<rom name="4.u111" size="32768" crc="79012474" sha1="09a2d5705d7bc52cc2d1644c87c1e31ee44813ef" region="cpu2" offset="0"/>
+		<rom name="3.u108" size="524288" crc="9b996b60" sha1="c4e34601f754ae2908dd6d59ea9da0c5c6f56f2d" region="sound2" offset="0"/>
+		<rom name="5.u107" size="32768" crc="afd5263d" sha1="71ace1b749d8a6b84d08b97185e7e512d04e4b8d" region="cpu3" offset="0"/>
+		<rom name="2.u97" size="524288" crc="8a431b14" sha1="5a9824280f30ef2e7b7f16652b2f9f9559cb764f" region="sound1" offset="0"/>
+		<rom name="qs1001a.u96" size="524288" crc="d13c6407" sha1="57b14f97c7d4f9b5d9745d3571a0b7115fbe3176" region="sound1" offset="80000"/>
+		<chip type="cpu" name="E1-32N" clock="50000000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="1000000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="2000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="2" coins="1" service="yes"/>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="fort2ba" sourcefile="eolith.c" cloneof="fort2b" romof="fort2b">
+		<description>Fortress 2 Blue Arcade (Korea) (ver 1.00 / pcb ver 3.05)</description>
+		<year>2001</year>
+		<manufacturer>Eolith</manufacturer>
+		<rom name="ftii012.u43" size="524288" crc="6424e05f" sha1="2f02f103de180561e372ce897f8410a11c4cb58d" region="user1" offset="0"/>
+		<rom name="ftii000.u39" size="4194304" crc="be74121d" sha1="ee072044f84e11c48537d79bd9766bf8cc28f002" region="user2" offset="0"/>
+		<rom name="ftii004.u34" size="4194304" crc="d4399f98" sha1="88f5a1097f44d2070cfc96c9cd83342d1975dcfe" region="user2" offset="2"/>
+		<rom name="ftii001.u40" size="4194304" crc="35c396ff" sha1="d05dee021e1a93e224b05949c18a5107e0aceb4d" region="user2" offset="800000"/>
+		<rom name="ftii005.u35" size="4194304" crc="ff553679" sha1="d9f1ebc28098a20a59b76ee859527e946c82a1df" region="user2" offset="800002"/>
+		<rom name="ftii002.u41" size="4194304" crc="1d79ed5a" sha1="0319392dbfe4a20be462ca9cc5a66575ba0a32b4" region="user2" offset="1000000"/>
+		<rom name="ftii006.u36" size="4194304" crc="c6049bbc" sha1="bd9231b5fe1a7307668960c1f9f188f4a49f1c45" region="user2" offset="1000002"/>
+		<rom name="ftii003.u42" size="4194304" crc="3cac1efe" sha1="aca009a39b5d6049e3cf234f4412868a569ffb18" region="user2" offset="1800000"/>
+		<rom name="ftii007.u37" size="4194304" crc="a583a672" sha1="b013fbfaa1e3f573a305e6346e50b930766daa1d" region="user2" offset="1800002"/>
+		<rom name="ftii008.u111" merge="4.u111" size="32768" crc="79012474" sha1="09a2d5705d7bc52cc2d1644c87c1e31ee44813ef" region="cpu2" offset="0"/>
+		<rom name="ftii009.u108" merge="3.u108" size="524288" crc="9b996b60" sha1="c4e34601f754ae2908dd6d59ea9da0c5c6f56f2d" region="sound2" offset="0"/>
+		<rom name="ftii010.u107" merge="5.u107" size="32768" crc="afd5263d" sha1="71ace1b749d8a6b84d08b97185e7e512d04e4b8d" region="cpu3" offset="0"/>
+		<rom name="ftii011.u97" merge="2.u97" size="524288" crc="8a431b14" sha1="5a9824280f30ef2e7b7f16652b2f9f9559cb764f" region="sound1" offset="0"/>
+		<rom name="qs1001a.u96" merge="qs1001a.u96" size="524288" crc="d13c6407" sha1="57b14f97c7d4f9b5d9745d3571a0b7115fbe3176" region="sound1" offset="80000"/>
+		<chip type="cpu" name="E1-32N" clock="50000000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="1000000"/>
+		<chip type="cpu" soundonly="yes" name="I8052" clock="2000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="2" coins="1" service="yes"/>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="elfin" sourcefile="dgpix.c">
+		<description>Elfin</description>
+		<year>1999</year>
+		<manufacturer>dgPIX Entertainment Inc.</manufacturer>
+		<rom name="flash.u8" size="4194304" crc="eb56d7ca" sha1="7c1cfcc68579cf3bdd9707da7d745a410223b8d9" region="user1" offset="1800000"/>
+		<rom name="flash.u9" size="4194304" crc="cbf64ef4" sha1="1a231872ee14e6d718c3f8888185ede7483e79dd" region="user1" offset="1c00000"/>
+		<rom name="flash.u10" size="4194304" crc="d378fe55" sha1="5cc7bc5ae258cd48816857793a262e7c6c330795" region="sound1" offset="0"/>
+		<rom name="elfin_pic" size="4096" region="user2" status="nodump" dispose="yes" offset="0"/>
+		<chip type="cpu" name="E1-32XT" clock="80000000"/>
+		<chip type="cpu" soundonly="yes" name="KS0164" clock="2822400"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="2" coins="2" service="yes"/>
+		<driver status="good" color="good" sound="imperfect" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="jumpjump" sourcefile="dgpix.c">
+		<description>Jump Jump</description>
+		<year>1999</year>
+		<manufacturer>dgPIX Entertainment Inc.</manufacturer>
+		<rom name="jumpjump.u8" size="4194304" crc="210dfd8b" sha1="a1aee4ec8c01832e77d2e4e334a62c246d7e3635" region="user1" offset="1800000"/>
+		<rom name="jumpjump.u9" size="4194304" crc="16d1e352" sha1="3c43974fb8d90b0c84472dd9f2167eb983142095" region="user1" offset="1c00000"/>
+		<rom name="jumpjump.u10" size="4194304" crc="2152ecce" sha1="522d389952a07fa0830ca8aaa6de3aacf834e32e" region="sound1" offset="0"/>
+		<rom name="jumpjump_pic" size="4096" region="user2" status="nodump" dispose="yes" offset="0"/>
+		<chip type="cpu" name="E1-32XT" clock="80000000"/>
+		<chip type="cpu" soundonly="yes" name="KS0164" clock="2822400"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="2" coins="2" service="yes"/>
+		<driver status="good" color="good" sound="imperfect" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="xfiles" sourcefile="dgpix.c">
+		<description>The X-Files</description>
+		<year>1999</year>
+		<manufacturer>dgPIX Entertainment Inc.</manufacturer>
+		<rom name="flash.u8" size="4194304" crc="231ad82a" sha1="a1cc5c4122605e564d51137f1dca2afa82616202" region="user1" offset="1800000"/>
+		<rom name="flash.u9" size="4194304" crc="d68994b7" sha1="c1752d6795f7aaa6beef73643327205a1c32f0f5" region="user1" offset="1c00000"/>
+		<rom name="flash.u10" size="4194304" crc="1af33cda" sha1="9bbcfb07a4a5bcff3efc1c7bcc51bc16c47ca9e6" region="sound1" offset="0"/>
+		<rom name="xfiles_pic" size="4096" region="user2" status="nodump" dispose="yes" offset="0"/>
+		<chip type="cpu" name="E1-32XT" clock="80000000"/>
+		<chip type="cpu" soundonly="yes" name="KS0164" clock="2822400"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="2" coins="2" service="yes"/>
+		<driver status="good" color="good" sound="imperfect" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="xfilesk" sourcefile="dgpix.c" cloneof="xfiles" romof="xfiles">
+		<description>The X-Files (Censored, Korea)</description>
+		<year>1999</year>
+		<manufacturer>dgPIX Entertainment Inc.</manufacturer>
+		<rom name="u8.bin" size="4194304" crc="3b2c2bc1" sha1="1c07fb5bd8a8c9b5fb169e6400fef845f3aee7aa" region="user1" offset="1800000"/>
+		<rom name="u9.bin" size="4194304" crc="6ecdd1eb" sha1="e26c9711e589865cc75ec693d382758fa52528b8" region="user1" offset="1c00000"/>
 		<rom name="u10.bin" size="4194304" crc="f2ef1eb9" sha1="d033d140fce6716d7d78509aa5387829f0a1404c" region="sound1" offset="0"/>
-		<chip type="cpu" name="E1-32XS" clock="10000000"/>
-		<video screen="raster" orientation="horizontal" width="256" height="256" aspectx="4" aspecty="3" refresh="60.000000"/>
-		<sound channels="0"/>
-		<input players="0"/>
-		<driver status="preliminary" color="good" sound="preliminary" graphic="good" palettesize="256"/>
+		<rom name="xfilesk_pic" size="4096" region="user2" status="nodump" dispose="yes" offset="0"/>
+		<chip type="cpu" name="E1-32XT" clock="80000000"/>
+		<chip type="cpu" soundonly="yes" name="KS0164" clock="2822400"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="2" coins="2" service="yes"/>
+		<driver status="good" color="good" sound="imperfect" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="kdynastg" sourcefile="dgpix.c">
+		<description>King of Dynast Gear (version 1.8)</description>
+		<year>1999</year>
+		<manufacturer>EZ Graphics</manufacturer>
+		<rom name="flash.u6" size="4194304" crc="280dd64e" sha1="0e23b227b1183fb5591c3a849b5a5fe7faa23cc8" region="user1" offset="1000000"/>
+		<rom name="flash.u7" size="4194304" crc="f9125894" sha1="abaad31f7a02143ea7029e47e6baf2976365f70c" region="user1" offset="1400000"/>
+		<rom name="flash.u8" size="4194304" crc="1016b61c" sha1="eab4934e1f41cc26259e5187a94ceebd45888a94" region="user1" offset="1800000"/>
+		<rom name="flash.u9" size="4194304" crc="093d9243" sha1="2a643acc7144193aaa3606a84b0c67aadb4c543b" region="user1" offset="1c00000"/>
+		<rom name="flash.u10" size="4194304" crc="3f103cb1" sha1="2ff9bd73f3005f09d872018b81c915b01d6703f5" region="sound1" offset="0"/>
+		<rom name="kdynastg_pic" size="4096" region="user2" status="nodump" dispose="yes" offset="0"/>
+		<chip type="cpu" name="E1-32XT" clock="80000000"/>
+		<chip type="cpu" soundonly="yes" name="KS0164" clock="2822400"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="2" coins="2" service="yes"/>
+		<driver status="good" color="good" sound="imperfect" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="letsdnce" sourcefile="dgpix.c">
+		<description>Let's Dance</description>
+		<year>1999</year>
+		<manufacturer>dgPIX Entertainment Inc.</manufacturer>
+		<rom name="flash.u9" size="4194304" crc="90e181d6" sha1="c698b842c045f95a5f3a5483b5e5d12ca06c8f08" region="user1" offset="1800000"/>
+		<rom name="flash.u10" size="4194304" crc="1416acb3" sha1="097b89d5cebeaa29742abec8ed84b50313f0b387" region="user1" offset="1c00000"/>
+		<rom name="flash.u20" size="4194304" crc="e88ccc12" sha1="6d988fe337a166f6e77ed67e83de7a64688958d1" region="sound1" offset="0"/>
+		<rom name="flash.u21" size="4194304" crc="ffbbde83" sha1="a6307d782024cd1b6c9fd83ffeef64c31c6bd22d" region="sound1" offset="400000"/>
+		<rom name="flash.u22" size="4194304" crc="068c376a" sha1="622db2b76d84d53bc235fd77aea85cdb2d8c286c" region="sound1" offset="800000"/>
+		<rom name="flash.u23" size="4194304" crc="ab033dc7" sha1="e46c0902bc5cc2608011bbb27fb136d9ccae1789" region="sound1" offset="c00000"/>
+		<rom name="flash.u24" size="4194304" crc="23a556d8" sha1="8ed58febbb1c51f4315494859afa04c916155471" region="sound1" offset="1000000"/>
+		<rom name="flash.u25" size="4194304" crc="2a0f0e06" sha1="9b1d6978a72c354aa1ef97ca4aa5902985f0aaed" region="sound1" offset="1400000"/>
+		<rom name="flash.u26" size="4194304" crc="2a0c396b" sha1="a8eead3de11c85997c930f000ed48c783bcee07c" region="sound1" offset="1800000"/>
+		<rom name="letsdnce_pic" size="4096" region="user2" status="nodump" dispose="yes" offset="0"/>
+		<rom name="palce16v8h.u11" size="279" crc="47e474c9" sha1="f13ef4050072ab000a45140c180a3b97dacd8675" region="user3" dispose="yes" offset="0"/>
+		<chip type="cpu" name="E1-32XT" clock="80000000"/>
+		<chip type="cpu" soundonly="yes" name="KS0164" clock="2822400"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" buttons="6" coins="2" service="yes"/>
+		<driver status="preliminary" color="good" sound="imperfect" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="btplay2k" sourcefile="dgpix.c">
+		<description>Beat Player 2000</description>
+		<year>2000</year>
+		<manufacturer>dgPIX Entertainment Inc.</manufacturer>
+		<rom name="flash.u9" size="4194304" crc="28d5a2cb" sha1="69082810849031379018babe6d87c5528e97cfba" region="user1" offset="1800000"/>
+		<rom name="flash.u10" size="4194304" crc="4f6c963b" sha1="775df9c33ff73a85bf478e695f09577d3a07c997" region="user1" offset="1c00000"/>
+		<rom name="flash.u20" size="4194304" crc="cbbb5c11" sha1="dfc9eeadb077efb86277ff73fbd0e51608c2a2eb" region="sound1" offset="0"/>
+		<rom name="flash.u21" size="4194304" crc="f1dc0d33" sha1="6e1e4f8da2a8ea59703e8684613c05a05c60d0ac" region="sound1" offset="400000"/>
+		<rom name="flash.u22" size="4194304" crc="b783feb6" sha1="86ca43262a4ccd64f4bd079ad8eaa0a3c113db1f" region="sound1" offset="800000"/>
+		<rom name="flash.u23" size="4194304" crc="fa298e11" sha1="9c54d4f37fd2ed367b6f9fdb01c361b25b6f2048" region="sound1" offset="c00000"/>
+		<rom name="flash.u24" size="4194304" crc="29827f0c" sha1="050e6ed33cf38d5ed45b7d05d039e618f06b5c5b" region="sound1" offset="1000000"/>
+		<rom name="flash.u25" size="4194304" crc="81b974fa" sha1="30c11fa926437f144fa6929df2eb85751777bcac" region="sound1" offset="1400000"/>
+		<rom name="flash.u26" size="4194304" crc="6ff2f3ec" sha1="8193851b5fdf5248d328f14c0edc2501d12233f3" region="sound1" offset="1800000"/>
+		<rom name="btplay2k_pic" size="4096" region="user2" status="nodump" dispose="yes" offset="0"/>
+		<rom name="palce16v8h.u11" size="279" crc="47e474c9" sha1="f13ef4050072ab000a45140c180a3b97dacd8675" region="user3" dispose="yes" offset="0"/>
+		<chip type="cpu" name="E1-32XT" clock="80000000"/>
+		<chip type="cpu" soundonly="yes" name="KS0164" clock="2822400"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="5" coins="2" service="yes"/>
+		<driver status="preliminary" color="good" sound="imperfect" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="fmaniac2p" sourcefile="dgpix.c">
+		<description>Fishing Maniac 2+</description>
+		<year>2000</year>
+		<manufacturer>Saero Entertainment</manufacturer>
+		<rom name="flash.u8" size="4194304" crc="acc7da30" sha1="8c4ffbf646777104a0e108c9d1b49446c12adddc" region="user1" offset="1800000"/>
+		<rom name="flash.u9" size="4194304" crc="b7f7079d" sha1="2c97d106a8a28e6fa2a18fb324412533e24f46cc" region="user1" offset="1c00000"/>
+		<rom name="flash.u10" size="4194304" crc="9a4b15fa" sha1="64a7c6eff049b15a005a9f2d87b340c81c2ee69c" region="sound1" offset="0"/>
+		<chip type="cpu" name="E1-32XT" clock="80000000"/>
+		<chip type="cpu" soundonly="yes" name="KS0164" clock="2822400"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="2" coins="2" service="yes"/>
+		<driver status="good" color="good" sound="imperfect" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="fmaniac3" sourcefile="dgpix.c">
+		<description>Fishing Maniac 3</description>
+		<year>2002</year>
+		<manufacturer>Saero Entertainment</manufacturer>
+		<rom name="flash.u8" size="4194304" crc="dc08a224" sha1="4d14145eb84ad13674296f81e90b9d60403fa0de" region="user1" offset="1800000"/>
+		<rom name="flash.u9" size="4194304" crc="c1fee95f" sha1="0ed5ed9fa18e7da9242a6df2c210c46de25a2281" region="user1" offset="1c00000"/>
+		<rom name="flash.u10" size="4194304" crc="dfeb91a0" sha1="a4a79073c3f6135957ea8a4a66a9c71a3a39893c" region="sound1" offset="0"/>
+		<chip type="cpu" name="E1-32XT" clock="80000000"/>
+		<chip type="cpu" soundonly="yes" name="KS0164" clock="2822400"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="2" coins="2" service="yes"/>
+		<driver status="good" color="good" sound="imperfect" graphic="good" palettesize="32768"/>
 	</game>
 	<game name="strvmstr" sourcefile="strvmstr.c">
 		<description>Super Trivia Master</description>
