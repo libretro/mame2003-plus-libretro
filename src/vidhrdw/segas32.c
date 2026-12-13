@@ -2371,9 +2371,9 @@ static void mix_all_layers(int which, int xoffs, struct mame_bitmap *bitmap, con
 			layersort[numlayers].effpri = (priority << 3) | (6 - laynum);
 			layersort[numlayers].palbase = (mixer_control[which][0x20/2 + laynum] & 0x00f0) << 6;
 			layersort[numlayers].mixshift = (mixer_control[which][0x20/2 + laynum] >> 8) & 3;
-			layersort[numlayers].blendmask = blendenable ? ((mixer_control[which][0x30/2 + laynum] >> 6) & 0xff) : 0;
-			layersort[numlayers].sprblendmask = compute_sprite_blend(mixer_control[which][0x30/2 + laynum] & 0x3f);
-			layersort[numlayers].coloroffs = compute_color_offsets(which, BIT(mixer_control[which][0x3e/2], laynum), BIT(mixer_control[which][0x30/2 + laynum], 14));
+			layersort[numlayers].blendmask = blendenable ? ((blendreg >> 6) & 0xff) : 0;
+			layersort[numlayers].sprblendmask = compute_sprite_blend(blendreg & 0x3f);
+			layersort[numlayers].coloroffs = compute_color_offsets(which, BIT(mixer_control[which][0x3e/2], laynum), BIT(blendreg, 14));
 			/* a layer that blends with the sprites (bit 12) by a comparison (bits 4-5 = 0-2: priority
 			   ==, <= or >= the value) also blends with the sprites above it whose priority passes it,
 			   if their palette bits above the sprite group are clear (bit 15, and bit 14 in group
