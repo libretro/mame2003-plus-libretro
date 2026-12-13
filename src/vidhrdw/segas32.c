@@ -2383,7 +2383,7 @@ static void mix_all_layers(int which, int xoffs, struct mame_bitmap *bitmap, con
 			   the same stage (bit 14 set); dbzvrvs's title dragon (102B) is solid until the game clears
 			   its bit 15, then fades out; alien3's title blocks (103C) and f1lap's title logo (1030)
 			   are solid */
-			layersort[numlayers].sprabove = (blendenable && BIT(blendreg, 12) && ((blendreg >> 4) & 3) != 3) ? 1 : 0;
+			layersort[numlayers].sprabove = (blendenable && BIT(blendreg, 12) && ((blendreg >> 4) & 3) != 3);
 			numlayers++;
 		}
 	}
