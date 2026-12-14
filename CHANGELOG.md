@@ -71,6 +71,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Cotton (set 4, World) (unprotected of FD1094 317-0181a set)
 * Counter Run (Bootleg, Set 1)
 * Counter Run (Bootleg, Set 3)
+* Crazy War
 * Crossed Swords 2
 * Cute Fighter
 * Cycle Warriors
@@ -98,6 +99,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Dream World
 * Dunk shot all sets
 * Dyna Gear
+* Dynamite Bomber (Korea, Rev 1.5)
 * Eeekk!
 * Elfin
 * ESPGaluda
@@ -115,6 +117,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Fortress 2 Blue Arcade (World) (ver 1.01 / pcb ver 3.05)
 * Frog & Spiders (bootleg)
 * G-LOC Air Battle (World, Japan, US) and G-LOC R360 (World, Japan) - Romsets `gloc`, `glocj`, `glocu`, `glocr360`, `glocr360j`
+* G-Stream G2020
 * Gaia: The Last Choice Of Earth
 * Galactica - Batalha Espacial
 * Galaxy Force 2 - Romsets `gforce2`, `gforce2sd`, `gforce2ja`, `gforce2j`
@@ -166,16 +169,19 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Ketsui: Kizuna Jigoku Tachi
 * Ketsui: Kizuna Jigoku Tachi - IKD 2007 Special Version
 * King of Dynast Gear (version 1.8)
+* KlonDike+
 * Knightmare
 * Knights Chance (NeoGeo)
 * Last Hope
 * Led Storm Rally 2011
+* Legend of Heroes
 * Lethal Enforcers
 * Line Of Fire
 * Linky Pipe
 * Mad Alien
 * Mad Ball V2.0 * Mature * - Romset `madballn`
 * Magic Purple
+* Mahjong Senpu
 * Manhattan (Deco Cassette)
 * Marble Madness II (prototype)
 * Master's Fury
@@ -194,6 +200,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * More More
 * Mortal Kombat 3 (scrambled bootleg of Mega Drive version) - Romset `mk3mdb` - 6 button pads
 * Mortal Race
+* Mosaic (F2 System)
 * Mouse Shooter GoGo
 * Mr. Dig
 * Mr. Kicker
@@ -217,6 +224,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Pack'n Bang Bang
 * Parallel Turn
 * Party Time: Gonta the Diver II / Ganbare! Gonta!! 2 * Mature *
+* Pasha Pasha 2
 * Passing Shot (Japan 2 players) 
 * Penfan Girls - Step1. Mild Mind
 * Penky
@@ -256,6 +264,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Riot
 * Rolling Crush
 * Round Up 5 - Super Delta Force
+* Royal Poker 2 (Network version 3.12)
 * Rumba Lumber
 * Samurai Shodown V
 * Samurai Shodown V Special
@@ -289,6 +298,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Space Launcher
 * Space Raider
 * Spectrum 2000 (Euro)
+* Spotty (Ver. 2.0.2)
 * Squash
 * Stack Columns (World) - Romset `stkclmns`; the old `stkclmns` (Japan) is now its clone `stkclmnsj`, as in current MAME
 * Stadium Cross (World, linkable) and (US) - Romsets `scrossa`, `scrossu`; `scross` now uses the ROM names of current MAME
@@ -300,6 +310,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Strike Fighter (World, Japan) - Romsets `strkfgtr`, `strkfgtrj`
 * Success Joe
 * Super Bishi Bashi Championship (ver JAA, 2 Players)
+* Super Bubble 2003 (World, Ver 1.0)
 * Super Bubble Bobble (Sun Mixing, Megadrive clone hardware)
 * Super Doubles Tennis (Deco Cassette)
 * Sunset Riders (scrambled bootleg of Mega Drive version) - Romset `srmdb`
@@ -359,6 +370,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Woodpecker
 * World Cup Volley 95
 * Wyvern F0
+* X2222 (final debug?)
 * Xeno Crisis
 * Zero Team 2000
 * Zintrick
@@ -379,6 +391,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Operation Wolf (World, rev 2, set 1), (World, rev 2, set 2), (Japan, rev 2) and (Japan, SC) - Romsets `opwolf`, `opwolfa`, `opwolfj`, `opwolfjsc`; the old `opwolf` (US) is now `opwolfu`, as in current MAME
 * Penfan Girls - Step1. Mild Mind (set 2)
 * Puzzle Bang Bang (Korea, version 2.9 / 990108) and (Korea, version 2.8 / 990106)
+* Super Bubble 2003 (Asia, Ver 1.0)
 * Superman (US) and (Japan) - Romsets `supermanu`, `supermanj`
 * The X-Files (Censored, Korea)
 * Vamf x1/2 (Europe, version 1.0.0903), Vamp x1/2 (Korea, version 1.1.0908)
@@ -472,6 +485,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * World Cup Volley 95 Extra Version
 * Wyvern Wings (set 1) and (set 2)
 * X-men (6 Players ver UCB)
+* X2222 (5-level prototype)
 * Yosaku To Donbei (set 2)
 
 
@@ -930,6 +944,7 @@ Notes on this option:
 * Hyperstone CPU core: the MAME 0.145 core (as current MAME), with the E1-16T, GMS30C2116, E1-32T, E1-32N, E1-32XN, E1-32XT and E1-32XS variants; taken delayed branches take 2 cycles, as in current MAME
 * `vamphalf.c` rewritten from current MAME: the SemiCom, F2 System, Omega System, Sun, Unico and Taff System Hyperstone games (YM2151/OKI and QS1000 boards); Raccoon World is now `raccoon`, in `eolith.c`, as in current MAME
 * QS1000 wavetable sound (`sndhrdw/qs1000.c`, from current MAME) and an I8052 variant of the 8051 CPU core (256 bytes of internal RAM, timer 2); 8051 core fixes: timer 1 auto-reload overflows, serial receiver, SMOD divider as in current MAME
+* The other Hyperstone drivers of current MAME: `eolith.c` (KlonDike+ from `eolith16.cpp`, Crazy War from `vegaeo.cpp`), `f32.c`, `pasha2.c`, `limenko.c`, `gstream.c` and `mjsenpu.c`; Hyperstone E1-16XT, GMS30C2132 and GMS30C2232 variants; the QS1000 program ROM bank size is set by the driver (0x10000 on the Eolith Vega and Limenko boards)
 * KS0164 sound chip and its CPU core (`cpu/ks0164`, from current MAME), Intel 28F320J5 flash emulation for the dgPIX games
 * Taito C-Chip: the real uPD78C11 MCU (`machine/taitocchip.c`, as in current MAME, internal ROM in `cchip.zip` plus the game's C-Chip EPROM) replaces the C-Chip simulations of Operation Wolf, Rainbow Islands and Rainbow Islands Extra, Bonze Adventure, Volfied and Superman; the uPD7810 CPU core gets the A/D converter of current MAME (used by the C-Chip for the second player inputs); Rainbow Islands is now `rbisland`, `rbislando` and `rbislande`, as in current MAME
 * Operation Wolf and Operation Bear: the two TC0060DCA programmable volume controls of the sound board (sample and master volumes, curve as in current MAME) and the YM2151/MSM5205 mix of current MAME, so the overall volume now matches MAME (it was about 33% louder)

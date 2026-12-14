@@ -62,7 +62,7 @@ static UINT8 *qs_cpurom;
 static UINT32 qs_cpurom_len;
 static UINT8 qs_xram[0x100];
 static int qs_bank;
-static int qs_banked;
+static UINT32 qs_bank_stride;	/* 0 = no banked ROM */
 static UINT32 qs_frac;
 
 static int qs_diff_lookup[49 * 16];
@@ -230,12 +230,12 @@ static READ_HANDLER( qs1000_movx_r )
 	if (offset < 0x100)
 		return qs_xram[offset];
 
-	if (!qs_banked)
+	if (!qs_bank_stride)
 		return 0;
 
-	/* ROM bank, as in MAME: entries of 0x7f00 bytes starting at 0x100 */
+	/* ROM bank, as in MAME: entries of bank_stride bytes starting at 0x100 */
 	{
-		UINT32 a = 0x100 + qs_bank * (0x8000 - 0x100) + (offset - 0x100);
+		UINT32 a = 0x100 + qs_bank * qs_bank_stride + (offset - 0x100);
 		return (a < qs_cpurom_len) ? qs_cpurom[a] : 0xff;
 	}
 }
@@ -259,7 +259,7 @@ void qs1000_set_irq(int state)
 	cpu_set_irq_line(qs_cpunum, I8051_INT1_LINE, state ? ASSERT_LINE : CLEAR_LINE);
 }
 
-void qs1000_init(int cpunum, int cpu_region, int sample_region, int banked)
+void qs1000_init(int cpunum, int cpu_region, int sample_region, UINT32 bank_stride)
 {
 	int i;
 
@@ -270,7 +270,7 @@ void qs1000_init(int cpunum, int cpu_region, int sample_region, int banked)
 	qs_samples_len = memory_region_length(sample_region);
 	qs_samples_mask = ((qs_samples_len & (qs_samples_len - 1)) == 0) ? qs_samples_len - 1 : 0;
 	qs_bank = 0;
-	qs_banked = banked;
+	qs_bank_stride = bank_stride;
 	memset(qs_xram, 0, sizeof(qs_xram));
 
 	i8051_set_movx_handlers(cpunum, qs1000_movx_r, qs1000_movx_w);

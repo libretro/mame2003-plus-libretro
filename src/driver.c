@@ -6646,6 +6646,20 @@ Other Sun games
 	DRIVER( hidctch3 )	/* eolith.c */
 	DRIVER( fort2b )	/* eolith.c */
 	DRIVER( fort2ba )	/* eolith.c */
+	DRIVER( klondkp )	/* eolith.c */
+	DRIVER( crazywar )	/* eolith.c */
+	DRIVER( mosaicf2 )	/* f32.c */
+	DRIVER( royalpk2 )	/* f32.c */
+	DRIVER( pasha2 )	/* pasha2.c */
+	DRIVER( dynabomb )	/* limenko.c */
+	DRIVER( legendoh )	/* limenko.c */
+	DRIVER( sb2003 )	/* limenko.c */
+	DRIVER( sb2003a )	/* limenko.c */
+	DRIVER( spotty )	/* limenko.c */
+	DRIVER( gstream )	/* gstream.c */
+	DRIVER( x2222 )	/* gstream.c */
+	DRIVER( x2222o )	/* gstream.c */
+	DRIVER( mjsenpu )	/* mjsenpu.c */
 	DRIVER( elfin )	/* dgpix.c */
 	DRIVER( jumpjump )	/* dgpix.c */
 	DRIVER( xfiles )	/* dgpix.c */

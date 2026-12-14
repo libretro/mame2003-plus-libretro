@@ -40,6 +40,9 @@ HYPERSTONE_DECLARE(e132t)
 HYPERSTONE_DECLARE(e132n)
 HYPERSTONE_DECLARE(e132xn)
 HYPERSTONE_DECLARE(e132xt)
+HYPERSTONE_DECLARE(e116xt)
+HYPERSTONE_DECLARE(gms30c2132)
+HYPERSTONE_DECLARE(gms30c2232)
 HYPERSTONE_DECLARE(e132xs)
 
 extern int hyperstone_ICount;
@@ -49,6 +52,9 @@ extern int hyperstone_ICount;
 #define e132n_ICount		hyperstone_ICount
 #define e132xn_ICount		hyperstone_ICount
 #define e132xt_ICount		hyperstone_ICount
+#define e116xt_ICount		hyperstone_ICount
+#define gms30c2132_ICount	hyperstone_ICount
+#define gms30c2232_ICount	hyperstone_ICount
 #define e132xs_ICount		hyperstone_ICount
 
 /*

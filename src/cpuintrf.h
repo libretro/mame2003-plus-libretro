@@ -362,6 +362,15 @@ enum
 #if (HAS_E132XT)
 	CPU_E132XT,
 #endif
+#if (HAS_E116XT)
+	CPU_E116XT,
+#endif
+#if (HAS_GMS30C2132)
+	CPU_GMS30C2132,
+#endif
+#if (HAS_GMS30C2232)
+	CPU_GMS30C2232,
+#endif
 #if (HAS_KS0164)
 	CPU_KS0164,
 #endif
