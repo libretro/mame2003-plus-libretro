@@ -193,6 +193,12 @@ static READ32_HANDLER( royalpk2_system_p2_r )
 	UINT32 res = (readinputport(2) << 16) | readinputport(1);
 	if (cpu_getvblank())
 		res &= ~0x00800000;	/* vblank, active low */
+	else if (activecpu_get_pc() == 0x3e190 && !(activecpu_get_reg(E132XS_FCR) & (1 << 29)))
+	{
+		/* idle loop waiting for the start of vblank, which is also when the
+		   vblank interrupt (INT2) comes: sleep until then */
+		cpu_spinuntil_int();
+	}
 	return res;
 }
 

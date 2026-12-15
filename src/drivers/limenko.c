@@ -169,32 +169,41 @@ static void limenko_draw_layer(struct mame_bitmap *bitmap, const struct rectangl
 		UINT16 *dest = (UINT16 *)bitmap->line[y];
 		UINT8 *p = pri ? &pri[y * 512] : NULL;
 
-		int lasttile = -1;
-		const UINT8 *gfx = NULL;
-		const pen_t *pens = NULL;
-
-		for (x = cliprect->min_x; x <= cliprect->max_x; x++)
+		x = cliprect->min_x;
+		while (x <= cliprect->max_x)
 		{
+			/* one tile row at a time: fetch the tile once, then up to 8 pixels */
 			int sx = (x + scrollx) & 0x3ff;
-			UINT8 c;
+			data32_t tile = row[sx >> 3];
+			UINT32 code = (tile & 0x7ffff) % limenko_gfx_tiles;
+			const UINT8 *gfx = &limenko_gfx[code * 64 + (sy & 7) * 8] + (sx & 7);
+			const pen_t *pens = &Machine->pens[((tile >> 28) & 0xf) * 256];
+			int n = 8 - (sx & 7), i;
 
-			/* fetch the tile only when it changes */
-			if ((sx >> 3) != lasttile)
-			{
-				data32_t tile = row[sx >> 3];
-				UINT32 code = (tile & 0x7ffff) % limenko_gfx_tiles;
-				lasttile = sx >> 3;
-				gfx = &limenko_gfx[code * 64 + (sy & 7) * 8];
-				pens = &Machine->pens[((tile >> 28) & 0xf) * 256];
-			}
+			if (n > cliprect->max_x - x + 1)
+				n = cliprect->max_x - x + 1;
 
-			c = gfx[sx & 7];
-			if (opaque || c != 0)
+			if (opaque)
 			{
-				dest[x] = pens[c];
+				for (i = 0; i < n; i++)
+					dest[x + i] = pens[gfx[i]];
 				if (p)
-					p[x] = pri_value;
+					memset(&p[x], pri_value, n);
 			}
+			else
+			{
+				for (i = 0; i < n; i++)
+				{
+					UINT8 c = gfx[i];
+					if (c != 0)
+					{
+						dest[x + i] = pens[c];
+						if (p)
+							p[x + i] = pri_value;
+					}
+				}
+			}
+			x += n;
 		}
 	}
 }
@@ -844,12 +853,21 @@ ROM_END
 static UINT32 limenko_speedup_pc;
 static UINT32 limenko_speedup_addr;
 
+/* the idle loop waits for the vblank interrupt (INT1) to set the variable:
+   sleep until the next interrupt instead of eating cycles (MAME: eat 50) */
 static READ32_HANDLER( limenko_speedup_r )
 {
-	if (activecpu_get_pc() == limenko_speedup_pc)
-		activecpu_adjust_icount(-50);
+	data32_t v = limenko_mainram[limenko_speedup_addr / 4];
 
-	return limenko_mainram[limenko_speedup_addr / 4];
+	if (activecpu_get_pc() == limenko_speedup_pc)
+	{
+		if (v == 0 && !(activecpu_get_reg(E132XS_FCR) & (1 << 28)))
+			cpu_spinuntil_int();
+		else
+			activecpu_adjust_icount(-50);
+	}
+
+	return v;
 }
 
 static void limenko_postload(void)

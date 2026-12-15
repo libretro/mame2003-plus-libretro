@@ -304,15 +304,16 @@ void qs1000_init(int cpunum, int cpu_region, int sample_region, UINT32 bank_stri
     Sound generation
 ***************************************************************************/
 
-/* one sample at the engine rate, in MAME's output units (x 32768) */
-static void qs1000_tick(INT32 *outl, INT32 *outr)
+/* one sample at the engine rate, in MAME's output units (x 32768), of the
+   channels in the list (the ones that were playing when the update began) */
+static void qs1000_tick(struct qs1000_channel **list, int count, INT32 *outl, INT32 *outr)
 {
 	INT32 l = 0, r = 0;
-	int ch;
+	int i;
 
-	for (ch = 0; ch < QS1000_CHANNELS; ch++)
+	for (i = 0; i < count; i++)
 	{
-		struct qs1000_channel *c = &qs_channels[ch];
+		struct qs1000_channel *c = list[i];
 		INT32 lvol, rvol, vol, result;
 
 		if (!(c->flags & QS1000_PLAYING))
@@ -368,29 +369,43 @@ static void qs1000_update(int param, INT16 **buffer, int length)
 {
 	INT16 *bl = buffer[0], *br = buffer[1];
 	UINT32 outrate = Machine->sample_rate;
+	struct qs1000_channel *list[QS1000_CHANNELS];
+	int count = 0;
 	int i;
+
+	/* the engine runs at 750 kHz: only go through the playing channels
+	   (channels are started by the sound CPU, never during an update) */
+	for (i = 0; i < QS1000_CHANNELS; i++)
+		if (qs_channels[i].flags & QS1000_PLAYING)
+			list[count++] = &qs_channels[i];
 
 	for (i = 0; i < length; i++)
 	{
-		INT32 suml = 0, sumr = 0, n = 0;
+		INT32 suml = 0, sumr = 0;
+		UINT32 n, k;
 
+		/* engine samples in this output sample */
 		qs_frac += QS1000_RATE;
-		while (qs_frac >= outrate)
+		n = qs_frac / outrate;
+		qs_frac -= n * outrate;
+
+		if (count == 0 || n == 0)
+		{
+			bl[i] = br[i] = 0;
+			continue;
+		}
+
+		for (k = 0; k < n; k++)
 		{
 			INT32 l, r;
-			qs1000_tick(&l, &r);
+			qs1000_tick(list, count, &l, &r);
 			suml += l;
 			sumr += r;
-			n++;
-			qs_frac -= outrate;
 		}
 
 		/* MAME: sample * 32768 / (32768 << 12) */
-		if (n)
-		{
-			suml = suml / n / 4096;
-			sumr = sumr / n / 4096;
-		}
+		suml = suml / (INT32)n / 4096;
+		sumr = sumr / (INT32)n / 4096;
 		bl[i] = (suml > 32767) ? 32767 : (suml < -32768) ? -32768 : suml;
 		br[i] = (sumr > 32767) ? 32767 : (sumr < -32768) ? -32768 : sumr;
 	}
