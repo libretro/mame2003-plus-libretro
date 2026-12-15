@@ -2479,6 +2479,7 @@ static void mix_all_layers(int which, int xoffs, struct mame_bitmap *bitmap, con
 	{
 		UINT32 *dest = (UINT32 *)bitmap->line[y] + xoffs;
 		UINT16 *layerbase[8];
+		UINT8 *sprblend;
 
 		/* get the starting address for each layer */
 		layerbase[MIXER_LAYER_TEXT] = get_layer_scanline(MIXER_LAYER_TEXT, y);
@@ -2489,7 +2490,7 @@ static void mix_all_layers(int which, int xoffs, struct mame_bitmap *bitmap, con
 		layerbase[MIXER_LAYER_BITMAP] = get_layer_scanline(MIXER_LAYER_BITMAP, y);
 		layerbase[MIXER_LAYER_SPRITES] = get_layer_scanline(MIXER_LAYER_SPRITES, spry);
 		layerbase[MIXER_LAYER_BACKGROUND] = get_layer_scanline(MIXER_LAYER_BACKGROUND, y);
-		UINT8 *sprblend = (UINT8 *)layer_data[MIXER_LAYER_SPRITES].blend->line[spry];
+		sprblend = (UINT8 *)layer_data[MIXER_LAYER_SPRITES].blend->line[spry];
 
 		/* loop over columns */
 		for (x = cliprect->min_x, sprx = sprx_start; x <= cliprect->max_x; x++, sprx += sprdx)
