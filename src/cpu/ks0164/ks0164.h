@@ -36,6 +36,10 @@ unsigned ks0164_get_reg(int regnum);
 void ks0164_set_reg(int regnum, unsigned val);
 void ks0164_set_irq_line(int irqline, int state);
 void ks0164_set_irq_callback(int (*callback)(int irqline));
+
+/* optional: read the words fetched through the PC in [start, end] (even
+   addresses) with this function instead of the memory handlers */
+void ks0164_set_fetch(UINT32 start, UINT32 end, UINT16 (*fetch)(UINT32 address));
 const char *ks0164_info(void *context, int regnum);
 unsigned ks0164_dasm(char *buffer, unsigned pc);
 

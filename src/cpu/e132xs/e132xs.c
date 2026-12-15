@@ -220,6 +220,17 @@
 #include "mamedbg.h"
 #include "e132xs.h"
 
+/* the opcode handlers are expanded into each of the 256 opcode functions,
+   so that the decoded operands stay in registers and the local/global
+   tests fold into constants */
+#if defined(_MSC_VER)
+#define HS_FORCEINLINE	__forceinline
+#elif defined(__GNUC__)
+#define HS_FORCEINLINE	__inline__ __attribute__((always_inline))
+#else
+#define HS_FORCEINLINE	INLINE
+#endif
+
 
 /* helpers of later MAME versions */
 #define CONCAT_64(hi,lo)	(((UINT64)(hi) << 32) | (UINT32)(lo))
@@ -286,6 +297,11 @@ struct _hyperstone_state
 	INT32 intblock;
 
 	int icount;
+
+	/* opcode fetch window (see hs_read_op in e132xsmem.h) */
+	UINT32 op_lo;		/* first address */
+	UINT32 op_span;		/* last address - first address */
+	UINT8 *op_key;		/* OP_ROM when the window was taken */
 };
 
 struct regs_decode
@@ -336,7 +352,8 @@ static void check_interrupts(hyperstone_state *cpustate);
 /* the CPU state (one Hyperstone per machine at most) and its internal RAM, kept
    out of the context so that a context switch doesn't copy it */
 static hyperstone_state hyperstone;
-static UINT8 hyperstone_iram[0x4000];
+static UINT32 hyperstone_iram_mem[0x4000 / 4];	/* dwords for the alignment; big-endian bytes */
+#define hyperstone_iram	((UINT8 *)hyperstone_iram_mem)
 int hyperstone_ICount;
 
 #include "e132xsmem.h"
@@ -570,6 +587,66 @@ static void e132xs_timer_callback(int param)
 
 
 
+/* TR wait loops (hyperstone_set_tr_wait): a function that returns TR, called in
+   a loop that goes on while a local register (the time to wait for) is greater
+   than the returned value. Once the loop has gone round with a steady cycle
+   count, the iterations that are certain to repeat (TR still below the
+   target, and enough cycles left in the time slice) are skipped by taking
+   their cycles: the next read returns exactly what it would have returned. */
+static UINT32 tr_wait_pc, tr_wait_ret;
+static UINT64 tr_wait_last_cycles;
+static UINT32 tr_wait_last_delta;
+static int tr_wait_last_burned;
+
+void hyperstone_set_tr_wait(UINT32 pc, UINT32 return_pc)
+{
+	tr_wait_pc = pc;
+	tr_wait_ret = return_pc;
+	tr_wait_last_delta = 0;
+	tr_wait_last_burned = 0;
+}
+
+static void hyperstone_tr_wait(hyperstone_state *cpustate, int burned)
+{
+	UINT32 fp = GET_FP;
+	UINT64 now;
+	UINT32 delta;
+
+	/* called from the wait loop? (L1 is the return address after FRAME) */
+	if ((cpustate->local_regs[(fp + 1) % 64] & ~1) != tr_wait_ret)
+	{
+		tr_wait_last_delta = 0;
+		tr_wait_last_burned = 0;
+		return;
+	}
+
+	now = cpu_gettotalcycles64(cpustate->cpunum);
+	delta = (UINT32)(now - tr_wait_last_cycles);
+
+	if (burned && tr_wait_last_burned && delta != 0 && delta < 100000 && delta == tr_wait_last_delta && hyperstone_ICount > 0)
+	{
+		/* the caller's target is two registers below the returned value */
+		INT32 ticks = (INT32)(cpustate->local_regs[(fp + 62) % 64] - compute_tr(cpustate));
+		if (ticks > 0)
+		{
+			UINT64 since = now - cpustate->tr_base_cycles;
+			UINT64 tick0 = (since >> cpustate->clock_scale) / cpustate->tr_clocks_per_tick;
+			/* cycles until TR reaches the target */
+			UINT64 limit = ((tick0 + (UINT32)ticks) * cpustate->tr_clocks_per_tick) << cpustate->clock_scale;
+			UINT64 k2 = (limit - since - 1) / delta + 1;
+			UINT32 k = (UINT32)(hyperstone_ICount - 1) / delta;
+			if (k2 < k)
+				k = (UINT32)k2;
+			hyperstone_ICount -= k * delta;
+			now += k * delta;
+		}
+	}
+
+	tr_wait_last_delta = delta;
+	tr_wait_last_cycles = now;
+	tr_wait_last_burned = burned;
+}
+
 static UINT32 get_global_register(hyperstone_state *cpustate, UINT8 code)
 {
 /*
@@ -607,8 +684,14 @@ static UINT32 get_global_register(hyperstone_state *cpustate, UINT8 code)
 	if (code == TR_REGISTER)
 	{
 		/* it is common to poll this in a loop */
+		int burned = 0;
 		if (hyperstone_ICount > cpustate->tr_clocks_per_tick / 2)
+		{
 			hyperstone_ICount -= cpustate->tr_clocks_per_tick / 2;
+			burned = 1;
+		}
+		if (tr_wait_pc != 0 && PC == tr_wait_pc)
+			hyperstone_tr_wait(cpustate, burned);
 		return compute_tr(cpustate);
 	}
 	return cpustate->global_regs[code];
@@ -1446,7 +1529,7 @@ static void set_irq_line(hyperstone_state *cpustate, int irqline, int state)
 
 /* Opcodes */
 
-static INLINE void hyperstone_chk(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_chk(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	UINT32 addr = get_trap_addr(cpustate, TRAPNO_RANGE_ERROR);
 
@@ -1472,7 +1555,7 @@ static INLINE void hyperstone_chk(hyperstone_state *cpustate, struct regs_decode
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_movd(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_movd(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	if( DST_IS_PC ) /* Rd denotes PC */
 	{
@@ -1551,7 +1634,7 @@ static INLINE void hyperstone_movd(hyperstone_state *cpustate, struct regs_decod
 	}
 }
 
-static INLINE void hyperstone_divu(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_divu(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	if( SAME_SRC_DST || SAME_SRC_DSTF )
 	{
@@ -1600,7 +1683,7 @@ static INLINE void hyperstone_divu(hyperstone_state *cpustate, struct regs_decod
 	hyperstone_ICount -= 36 << cpustate->clock_scale;
 }
 
-static INLINE void hyperstone_divs(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_divs(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	if( SAME_SRC_DST || SAME_SRC_DSTF )
 	{
@@ -1649,7 +1732,7 @@ static INLINE void hyperstone_divs(hyperstone_state *cpustate, struct regs_decod
 	hyperstone_ICount -= 36 << cpustate->clock_scale;
 }
 
-static INLINE void hyperstone_xm(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_xm(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	if( SRC_IS_SR || DST_IS_SR || DST_IS_PC )
 	{
@@ -1696,7 +1779,7 @@ static INLINE void hyperstone_xm(hyperstone_state *cpustate, struct regs_decode 
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_mask(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_mask(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	DREG = SREG & EXTRA_U;
 
@@ -1706,7 +1789,7 @@ static INLINE void hyperstone_mask(hyperstone_state *cpustate, struct regs_decod
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_sum(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_sum(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	UINT64 tmp;
 
@@ -1730,7 +1813,7 @@ static INLINE void hyperstone_sum(hyperstone_state *cpustate, struct regs_decode
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_sums(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_sums(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	INT32 res;
 	INT64 tmp;
@@ -1761,7 +1844,7 @@ static INLINE void hyperstone_sums(hyperstone_state *cpustate, struct regs_decod
 	}
 }
 
-static INLINE void hyperstone_cmp(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_cmp(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	UINT64 tmp;
 
@@ -1789,7 +1872,7 @@ static INLINE void hyperstone_cmp(hyperstone_state *cpustate, struct regs_decode
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_mov(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_mov(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	if( !GET_S && decode->dst >= 16 )
 	{
@@ -1809,7 +1892,7 @@ static INLINE void hyperstone_mov(hyperstone_state *cpustate, struct regs_decode
 }
 
 
-static INLINE void hyperstone_add(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_add(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	UINT64 tmp;
 
@@ -1832,7 +1915,7 @@ static INLINE void hyperstone_add(hyperstone_state *cpustate, struct regs_decode
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_adds(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_adds(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	INT32 res;
 	INT64 tmp;
@@ -1863,14 +1946,14 @@ static INLINE void hyperstone_adds(hyperstone_state *cpustate, struct regs_decod
 	}
 }
 
-static INLINE void hyperstone_cmpb(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_cmpb(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	SET_Z( (DREG & SREG) == 0 ? 1 : 0 );
 
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_andn(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_andn(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	DREG = DREG & ~SREG;
 
@@ -1880,7 +1963,7 @@ static INLINE void hyperstone_andn(hyperstone_state *cpustate, struct regs_decod
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_or(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_or(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	DREG = DREG | SREG;
 
@@ -1890,7 +1973,7 @@ static INLINE void hyperstone_or(hyperstone_state *cpustate, struct regs_decode 
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_xor(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_xor(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	DREG = DREG ^ SREG;
 
@@ -1900,7 +1983,7 @@ static INLINE void hyperstone_xor(hyperstone_state *cpustate, struct regs_decode
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_subc(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_subc(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	UINT64 tmp;
 
@@ -1936,7 +2019,7 @@ static INLINE void hyperstone_subc(hyperstone_state *cpustate, struct regs_decod
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_not(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_not(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	SET_DREG(~SREG);
 	SET_Z( ~SREG == 0 ? 1 : 0 );
@@ -1944,7 +2027,7 @@ static INLINE void hyperstone_not(hyperstone_state *cpustate, struct regs_decode
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_sub(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_sub(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	UINT64 tmp;
 
@@ -1967,7 +2050,7 @@ static INLINE void hyperstone_sub(hyperstone_state *cpustate, struct regs_decode
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_subs(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_subs(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	INT32 res;
 	INT64 tmp;
@@ -1999,7 +2082,7 @@ static INLINE void hyperstone_subs(hyperstone_state *cpustate, struct regs_decod
 	}
 }
 
-static INLINE void hyperstone_addc(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_addc(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	UINT64 tmp;
 
@@ -2040,7 +2123,7 @@ static INLINE void hyperstone_addc(hyperstone_state *cpustate, struct regs_decod
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_and(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_and(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	DREG = DREG & SREG;
 
@@ -2050,7 +2133,7 @@ static INLINE void hyperstone_and(hyperstone_state *cpustate, struct regs_decode
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_neg(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_neg(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	UINT64 tmp;
 
@@ -2071,7 +2154,7 @@ static INLINE void hyperstone_neg(hyperstone_state *cpustate, struct regs_decode
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_negs(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_negs(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	INT32 res;
 	INT64 tmp;
@@ -2103,7 +2186,7 @@ static INLINE void hyperstone_negs(hyperstone_state *cpustate, struct regs_decod
 	}
 }
 
-static INLINE void hyperstone_cmpi(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_cmpi(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	UINT64 tmp;
 
@@ -2128,7 +2211,7 @@ static INLINE void hyperstone_cmpi(hyperstone_state *cpustate, struct regs_decod
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_movi(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_movi(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	if( !GET_S && decode->dst >= 16 )
 	{
@@ -2151,7 +2234,7 @@ static INLINE void hyperstone_movi(hyperstone_state *cpustate, struct regs_decod
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_addi(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_addi(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	UINT32 imm;
 	UINT64 tmp;
@@ -2178,7 +2261,7 @@ static INLINE void hyperstone_addi(hyperstone_state *cpustate, struct regs_decod
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_addsi(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_addsi(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	INT32 imm, res;
 	INT64 tmp;
@@ -2211,7 +2294,7 @@ static INLINE void hyperstone_addsi(hyperstone_state *cpustate, struct regs_deco
 	}
 }
 
-static INLINE void hyperstone_cmpbi(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_cmpbi(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	UINT32 imm;
 
@@ -2240,7 +2323,7 @@ static INLINE void hyperstone_cmpbi(hyperstone_state *cpustate, struct regs_deco
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_andni(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_andni(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	UINT32 imm;
 
@@ -2257,7 +2340,7 @@ static INLINE void hyperstone_andni(hyperstone_state *cpustate, struct regs_deco
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_ori(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_ori(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	DREG = DREG | EXTRA_U;
 
@@ -2267,7 +2350,7 @@ static INLINE void hyperstone_ori(hyperstone_state *cpustate, struct regs_decode
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_xori(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_xori(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	DREG = DREG ^ EXTRA_U;
 
@@ -2277,7 +2360,7 @@ static INLINE void hyperstone_xori(hyperstone_state *cpustate, struct regs_decod
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_shrdi(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_shrdi(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	UINT32 low_order, high_order;
 	UINT64 val;
@@ -2305,7 +2388,7 @@ static INLINE void hyperstone_shrdi(hyperstone_state *cpustate, struct regs_deco
 	hyperstone_ICount -= cpustate->clock_cycles_2;
 }
 
-static INLINE void hyperstone_shrd(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_shrd(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	UINT32 low_order, high_order;
 	UINT64 val;
@@ -2343,7 +2426,7 @@ static INLINE void hyperstone_shrd(hyperstone_state *cpustate, struct regs_decod
 	hyperstone_ICount -= cpustate->clock_cycles_2;
 }
 
-static INLINE void hyperstone_shr(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_shr(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	UINT32 ret;
 	UINT8 n;
@@ -2365,7 +2448,7 @@ static INLINE void hyperstone_shr(hyperstone_state *cpustate, struct regs_decode
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_sardi(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_sardi(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	UINT32 low_order, high_order;
 	UINT64 val;
@@ -2405,7 +2488,7 @@ static INLINE void hyperstone_sardi(hyperstone_state *cpustate, struct regs_deco
 	hyperstone_ICount -= cpustate->clock_cycles_2;
 }
 
-static INLINE void hyperstone_sard(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_sard(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	UINT32 low_order, high_order;
 	UINT64 val;
@@ -2455,7 +2538,7 @@ static INLINE void hyperstone_sard(hyperstone_state *cpustate, struct regs_decod
 	hyperstone_ICount -= cpustate->clock_cycles_2;
 }
 
-static INLINE void hyperstone_sar(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_sar(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	UINT32 ret;
 	UINT8 n, sign_bit;
@@ -2487,7 +2570,7 @@ static INLINE void hyperstone_sar(hyperstone_state *cpustate, struct regs_decode
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_shldi(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_shldi(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	UINT32 low_order, high_order, tmp;
 	UINT64 val, mask;
@@ -2520,7 +2603,7 @@ static INLINE void hyperstone_shldi(hyperstone_state *cpustate, struct regs_deco
 	hyperstone_ICount -= cpustate->clock_cycles_2;
 }
 
-static INLINE void hyperstone_shld(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_shld(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	UINT32 low_order, high_order, tmp, n;
 	UINT64 val, mask;
@@ -2564,7 +2647,7 @@ static INLINE void hyperstone_shld(hyperstone_state *cpustate, struct regs_decod
 	hyperstone_ICount -= cpustate->clock_cycles_2;
 }
 
-static INLINE void hyperstone_shl(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_shl(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	UINT32 base, ret, n;
 	UINT64 mask;
@@ -2593,7 +2676,7 @@ static void reserved(hyperstone_state *cpustate, struct regs_decode *decode)
 	DEBUG_PRINTF(("Executed Reserved opcode. PC = %08X OP = %04X\n", PC, OP));
 }
 
-static INLINE void hyperstone_testlz(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_testlz(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	UINT8 zeros = 0;
 	UINT32 mask;
@@ -2614,7 +2697,7 @@ static INLINE void hyperstone_testlz(hyperstone_state *cpustate, struct regs_dec
 	hyperstone_ICount -= cpustate->clock_cycles_2;
 }
 
-static INLINE void hyperstone_rol(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_rol(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	UINT32 val, base;
 	UINT8 n;
@@ -2651,7 +2734,7 @@ static INLINE void hyperstone_rol(hyperstone_state *cpustate, struct regs_decode
 }
 
 /*TODO: add trap error */
-static INLINE void hyperstone_ldxx1(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_ldxx1(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	UINT32 load;
 
@@ -2807,7 +2890,7 @@ static INLINE void hyperstone_ldxx1(hyperstone_state *cpustate, struct regs_deco
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_ldxx2(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_ldxx2(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	UINT32 load;
 
@@ -2928,7 +3011,7 @@ static INLINE void hyperstone_ldxx2(hyperstone_state *cpustate, struct regs_deco
 }
 
 /*TODO: add trap error */
-static INLINE void hyperstone_stxx1(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_stxx1(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	if( SRC_IS_SR )
 		SREG = SREGF = 0;
@@ -3061,7 +3144,7 @@ static INLINE void hyperstone_stxx1(hyperstone_state *cpustate, struct regs_deco
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_stxx2(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_stxx2(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	if( SRC_IS_SR )
 		SREG = SREGF = 0;
@@ -3155,7 +3238,7 @@ static INLINE void hyperstone_stxx2(hyperstone_state *cpustate, struct regs_deco
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_shri(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_shri(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	UINT32 val;
 
@@ -3175,7 +3258,7 @@ static INLINE void hyperstone_shri(hyperstone_state *cpustate, struct regs_decod
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_sari(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_sari(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	UINT32 val;
 	UINT8 sign_bit;
@@ -3206,7 +3289,7 @@ static INLINE void hyperstone_sari(hyperstone_state *cpustate, struct regs_decod
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_shli(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_shli(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	UINT32 val, val2;
 	UINT64 mask;
@@ -3229,7 +3312,7 @@ static INLINE void hyperstone_shli(hyperstone_state *cpustate, struct regs_decod
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_mulu(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_mulu(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	UINT32 low_order, high_order;
 	UINT64 double_word;
@@ -3259,7 +3342,7 @@ static INLINE void hyperstone_mulu(hyperstone_state *cpustate, struct regs_decod
 		hyperstone_ICount -= cpustate->clock_cycles_6;
 }
 
-static INLINE void hyperstone_muls(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_muls(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	UINT32 low_order, high_order;
 	INT64 double_word;
@@ -3288,7 +3371,7 @@ static INLINE void hyperstone_muls(hyperstone_state *cpustate, struct regs_decod
 		hyperstone_ICount -= cpustate->clock_cycles_6;
 }
 
-static INLINE void hyperstone_set(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_set(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	int n = N_VALUE;
 
@@ -3634,7 +3717,7 @@ static INLINE void hyperstone_set(hyperstone_state *cpustate, struct regs_decode
 	}
 }
 
-static INLINE void hyperstone_mul(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_mul(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	UINT32 single_word;
 
@@ -3659,91 +3742,91 @@ static INLINE void hyperstone_mul(hyperstone_state *cpustate, struct regs_decode
 		hyperstone_ICount -= 5 << cpustate->clock_scale;
 }
 
-static INLINE void hyperstone_fadd(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_fadd(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	execute_software(cpustate, decode);
 	hyperstone_ICount -= cpustate->clock_cycles_6;
 }
 
-static INLINE void hyperstone_faddd(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_faddd(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	execute_software(cpustate, decode);
 	hyperstone_ICount -= cpustate->clock_cycles_6;
 }
 
-static INLINE void hyperstone_fsub(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_fsub(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	execute_software(cpustate, decode);
 	hyperstone_ICount -= cpustate->clock_cycles_6;
 }
 
-static INLINE void hyperstone_fsubd(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_fsubd(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	execute_software(cpustate, decode);
 	hyperstone_ICount -= cpustate->clock_cycles_6;
 }
 
-static INLINE void hyperstone_fmul(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_fmul(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	execute_software(cpustate, decode);
 	hyperstone_ICount -= cpustate->clock_cycles_6;
 }
 
-static INLINE void hyperstone_fmuld(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_fmuld(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	execute_software(cpustate, decode);
 	hyperstone_ICount -= cpustate->clock_cycles_6;
 }
 
-static INLINE void hyperstone_fdiv(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_fdiv(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	execute_software(cpustate, decode);
 	hyperstone_ICount -= cpustate->clock_cycles_6;
 }
 
-static INLINE void hyperstone_fdivd(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_fdivd(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	execute_software(cpustate, decode);
 	hyperstone_ICount -= cpustate->clock_cycles_6;
 }
 
-static INLINE void hyperstone_fcmp(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_fcmp(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	execute_software(cpustate, decode);
 	hyperstone_ICount -= cpustate->clock_cycles_6;
 }
 
-static INLINE void hyperstone_fcmpd(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_fcmpd(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	execute_software(cpustate, decode);
 	hyperstone_ICount -= cpustate->clock_cycles_6;
 }
 
-static INLINE void hyperstone_fcmpu(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_fcmpu(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	execute_software(cpustate, decode);
 	hyperstone_ICount -= cpustate->clock_cycles_6;
 }
 
-static INLINE void hyperstone_fcmpud(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_fcmpud(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	execute_software(cpustate, decode);
 	hyperstone_ICount -= cpustate->clock_cycles_6;
 }
 
-static INLINE void hyperstone_fcvt(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_fcvt(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	execute_software(cpustate, decode);
 	hyperstone_ICount -= cpustate->clock_cycles_6;
 }
 
-static INLINE void hyperstone_fcvtd(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_fcvtd(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	execute_software(cpustate, decode);
 	hyperstone_ICount -= cpustate->clock_cycles_6;
 }
 
-static INLINE void hyperstone_extend(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_extend(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	/*TODO: add locks, overflow error and other things */
 	UINT32 vals, vald;
@@ -3944,19 +4027,19 @@ static INLINE void hyperstone_extend(hyperstone_state *cpustate, struct regs_dec
 	hyperstone_ICount -= cpustate->clock_cycles_1; /*TODO: with the latency it can change */
 }
 
-static INLINE void hyperstone_do(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_do(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	fatalerror("Executed hyperstone_do instruction. PC = %08X", PPC);
 }
 
-static INLINE void hyperstone_ldwr(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_ldwr(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	SET_SREG(READ_W(cpustate, DREG));
 
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_lddr(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_lddr(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	SET_SREG(READ_W(cpustate, DREG));
 	SET_SREGF(READ_W(cpustate, DREG + 4));
@@ -3964,7 +4047,7 @@ static INLINE void hyperstone_lddr(hyperstone_state *cpustate, struct regs_decod
 	hyperstone_ICount -= cpustate->clock_cycles_2;
 }
 
-static INLINE void hyperstone_ldwp(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_ldwp(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	SET_SREG(READ_W(cpustate, DREG));
 
@@ -3976,7 +4059,7 @@ static INLINE void hyperstone_ldwp(hyperstone_state *cpustate, struct regs_decod
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_lddp(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_lddp(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	SET_SREG(READ_W(cpustate, DREG));
 	SET_SREGF(READ_W(cpustate, DREG + 4));
@@ -3995,7 +4078,7 @@ static INLINE void hyperstone_lddp(hyperstone_state *cpustate, struct regs_decod
 	hyperstone_ICount -= cpustate->clock_cycles_2;
 }
 
-static INLINE void hyperstone_stwr(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_stwr(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	if( SRC_IS_SR )
 		SREG = 0;
@@ -4005,7 +4088,7 @@ static INLINE void hyperstone_stwr(hyperstone_state *cpustate, struct regs_decod
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_stdr(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_stdr(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	if( SRC_IS_SR )
 		SREG = SREGF = 0;
@@ -4016,7 +4099,7 @@ static INLINE void hyperstone_stdr(hyperstone_state *cpustate, struct regs_decod
 	hyperstone_ICount -= cpustate->clock_cycles_2;
 }
 
-static INLINE void hyperstone_stwp(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_stwp(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	if( SRC_IS_SR )
 		SREG = 0;
@@ -4027,7 +4110,7 @@ static INLINE void hyperstone_stwp(hyperstone_state *cpustate, struct regs_decod
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_stdp(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_stdp(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	if( SRC_IS_SR )
 		SREG = SREGF = 0;
@@ -4043,7 +4126,7 @@ static INLINE void hyperstone_stdp(hyperstone_state *cpustate, struct regs_decod
 	hyperstone_ICount -= cpustate->clock_cycles_2;
 }
 
-static INLINE void hyperstone_dbv(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_dbv(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	if( GET_V )
 		execute_dbr(cpustate, decode);
@@ -4051,7 +4134,7 @@ static INLINE void hyperstone_dbv(hyperstone_state *cpustate, struct regs_decode
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_dbnv(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_dbnv(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	if( !GET_V )
 		execute_dbr(cpustate, decode);
@@ -4059,7 +4142,7 @@ static INLINE void hyperstone_dbnv(hyperstone_state *cpustate, struct regs_decod
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_dbe(hyperstone_state *cpustate, struct regs_decode *decode) /*or DBZ */
+static HS_FORCEINLINE void hyperstone_dbe(hyperstone_state *cpustate, struct regs_decode *decode) /*or DBZ */
 {
 	if( GET_Z )
 		execute_dbr(cpustate, decode);
@@ -4067,7 +4150,7 @@ static INLINE void hyperstone_dbe(hyperstone_state *cpustate, struct regs_decode
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_dbne(hyperstone_state *cpustate, struct regs_decode *decode) /*or DBNZ */
+static HS_FORCEINLINE void hyperstone_dbne(hyperstone_state *cpustate, struct regs_decode *decode) /*or DBNZ */
 {
 	if( !GET_Z )
 		execute_dbr(cpustate, decode);
@@ -4075,7 +4158,7 @@ static INLINE void hyperstone_dbne(hyperstone_state *cpustate, struct regs_decod
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_dbc(hyperstone_state *cpustate, struct regs_decode *decode) /*or DBST */
+static HS_FORCEINLINE void hyperstone_dbc(hyperstone_state *cpustate, struct regs_decode *decode) /*or DBST */
 {
 	if( GET_C )
 		execute_dbr(cpustate, decode);
@@ -4083,7 +4166,7 @@ static INLINE void hyperstone_dbc(hyperstone_state *cpustate, struct regs_decode
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_dbnc(hyperstone_state *cpustate, struct regs_decode *decode) /*or DBHE */
+static HS_FORCEINLINE void hyperstone_dbnc(hyperstone_state *cpustate, struct regs_decode *decode) /*or DBHE */
 {
 	if( !GET_C )
 		execute_dbr(cpustate, decode);
@@ -4091,7 +4174,7 @@ static INLINE void hyperstone_dbnc(hyperstone_state *cpustate, struct regs_decod
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_dbse(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_dbse(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	if( GET_C || GET_Z )
 		execute_dbr(cpustate, decode);
@@ -4099,7 +4182,7 @@ static INLINE void hyperstone_dbse(hyperstone_state *cpustate, struct regs_decod
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_dbht(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_dbht(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	if( !GET_C && !GET_Z )
 		execute_dbr(cpustate, decode);
@@ -4107,7 +4190,7 @@ static INLINE void hyperstone_dbht(hyperstone_state *cpustate, struct regs_decod
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_dbn(hyperstone_state *cpustate, struct regs_decode *decode) /*or DBLT */
+static HS_FORCEINLINE void hyperstone_dbn(hyperstone_state *cpustate, struct regs_decode *decode) /*or DBLT */
 {
 	if( GET_N )
 		execute_dbr(cpustate, decode);
@@ -4115,7 +4198,7 @@ static INLINE void hyperstone_dbn(hyperstone_state *cpustate, struct regs_decode
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_dbnn(hyperstone_state *cpustate, struct regs_decode *decode) /*or DBGE */
+static HS_FORCEINLINE void hyperstone_dbnn(hyperstone_state *cpustate, struct regs_decode *decode) /*or DBGE */
 {
 	if( !GET_N )
 		execute_dbr(cpustate, decode);
@@ -4123,7 +4206,7 @@ static INLINE void hyperstone_dbnn(hyperstone_state *cpustate, struct regs_decod
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_dble(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_dble(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	if( GET_N || GET_Z )
 		execute_dbr(cpustate, decode);
@@ -4131,7 +4214,7 @@ static INLINE void hyperstone_dble(hyperstone_state *cpustate, struct regs_decod
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_dbgt(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_dbgt(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	if( !GET_N && !GET_Z )
 		execute_dbr(cpustate, decode);
@@ -4139,14 +4222,14 @@ static INLINE void hyperstone_dbgt(hyperstone_state *cpustate, struct regs_decod
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_dbr(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_dbr(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	execute_dbr(cpustate, decode);
 
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_frame(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_frame(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	INT8 difference; /* really it's 7 bits */
 	UINT8 realfp = GET_FP - SRC_CODE;
@@ -4188,7 +4271,7 @@ static INLINE void hyperstone_frame(hyperstone_state *cpustate, struct regs_deco
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_call(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_call(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	if( SRC_IS_SR )
 		SREG = 0;
@@ -4219,7 +4302,7 @@ static INLINE void hyperstone_call(hyperstone_state *cpustate, struct regs_decod
 	hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_bv(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_bv(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	if( GET_V )
 		execute_br(cpustate, decode);
@@ -4227,7 +4310,7 @@ static INLINE void hyperstone_bv(hyperstone_state *cpustate, struct regs_decode 
 		hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_bnv(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_bnv(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	if( !GET_V )
 		execute_br(cpustate, decode);
@@ -4235,7 +4318,7 @@ static INLINE void hyperstone_bnv(hyperstone_state *cpustate, struct regs_decode
 		hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_be(hyperstone_state *cpustate, struct regs_decode *decode) /*or BZ */
+static HS_FORCEINLINE void hyperstone_be(hyperstone_state *cpustate, struct regs_decode *decode) /*or BZ */
 {
 	if( GET_Z )
 		execute_br(cpustate, decode);
@@ -4243,7 +4326,7 @@ static INLINE void hyperstone_be(hyperstone_state *cpustate, struct regs_decode 
 		hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_bne(hyperstone_state *cpustate, struct regs_decode *decode) /*or BNZ */
+static HS_FORCEINLINE void hyperstone_bne(hyperstone_state *cpustate, struct regs_decode *decode) /*or BNZ */
 {
 	if( !GET_Z )
 		execute_br(cpustate, decode);
@@ -4251,7 +4334,7 @@ static INLINE void hyperstone_bne(hyperstone_state *cpustate, struct regs_decode
 		hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_bc(hyperstone_state *cpustate, struct regs_decode *decode) /*or BST */
+static HS_FORCEINLINE void hyperstone_bc(hyperstone_state *cpustate, struct regs_decode *decode) /*or BST */
 {
 	if( GET_C )
 		execute_br(cpustate, decode);
@@ -4259,7 +4342,7 @@ static INLINE void hyperstone_bc(hyperstone_state *cpustate, struct regs_decode 
 		hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_bnc(hyperstone_state *cpustate, struct regs_decode *decode) /*or BHE */
+static HS_FORCEINLINE void hyperstone_bnc(hyperstone_state *cpustate, struct regs_decode *decode) /*or BHE */
 {
 	if( !GET_C )
 		execute_br(cpustate, decode);
@@ -4267,7 +4350,7 @@ static INLINE void hyperstone_bnc(hyperstone_state *cpustate, struct regs_decode
 		hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_bse(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_bse(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	if( GET_C || GET_Z )
 		execute_br(cpustate, decode);
@@ -4275,7 +4358,7 @@ static INLINE void hyperstone_bse(hyperstone_state *cpustate, struct regs_decode
 		hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_bht(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_bht(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	if( !GET_C && !GET_Z )
 		execute_br(cpustate, decode);
@@ -4283,7 +4366,7 @@ static INLINE void hyperstone_bht(hyperstone_state *cpustate, struct regs_decode
 		hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_bn(hyperstone_state *cpustate, struct regs_decode *decode) /*or BLT */
+static HS_FORCEINLINE void hyperstone_bn(hyperstone_state *cpustate, struct regs_decode *decode) /*or BLT */
 {
 	if( GET_N )
 		execute_br(cpustate, decode);
@@ -4291,7 +4374,7 @@ static INLINE void hyperstone_bn(hyperstone_state *cpustate, struct regs_decode 
 		hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_bnn(hyperstone_state *cpustate, struct regs_decode *decode) /*or BGE */
+static HS_FORCEINLINE void hyperstone_bnn(hyperstone_state *cpustate, struct regs_decode *decode) /*or BGE */
 {
 	if( !GET_N )
 		execute_br(cpustate, decode);
@@ -4299,7 +4382,7 @@ static INLINE void hyperstone_bnn(hyperstone_state *cpustate, struct regs_decode
 		hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_ble(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_ble(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	if( GET_N || GET_Z )
 		execute_br(cpustate, decode);
@@ -4307,7 +4390,7 @@ static INLINE void hyperstone_ble(hyperstone_state *cpustate, struct regs_decode
 		hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_bgt(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_bgt(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	if( !GET_N && !GET_Z )
 		execute_br(cpustate, decode);
@@ -4315,12 +4398,12 @@ static INLINE void hyperstone_bgt(hyperstone_state *cpustate, struct regs_decode
 		hyperstone_ICount -= cpustate->clock_cycles_1;
 }
 
-static INLINE void hyperstone_br(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_br(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	execute_br(cpustate, decode);
 }
 
-static INLINE void hyperstone_trap(hyperstone_state *cpustate, struct regs_decode *decode)
+static HS_FORCEINLINE void hyperstone_trap(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	UINT8 code, trapno;
 	UINT32 addr;
@@ -4426,7 +4509,8 @@ static void hyperstone_init_common(int bus16, UINT32 iram_size, int scale_mask)
 	int cpu = cpu_getactivecpu();
 
 	memset(cpustate, 0, sizeof(*cpustate));
-	memset(hyperstone_iram, 0, sizeof(hyperstone_iram));
+	tr_wait_pc = 0;	/* set by the driver init, which runs later */
+	memset(hyperstone_iram, 0, sizeof(hyperstone_iram_mem));
 	cpustate->cpunum = cpu;
 	cpustate->bus16 = bus16;
 	cpustate->iram_mask = iram_size - 1;
@@ -4532,7 +4616,7 @@ static int hyperstone_execute(int cycles)
 		cpustate->instruction_length = 1;
 
 		/* execute opcode */
-		(*hyperstone_op[(OP & 0xff00) >> 8])(cpustate);
+		hyperstone_dispatch(cpustate, (OP & 0xff00) >> 8);
 
 		/* clear the H state if it was previously set */
 		SR ^= oldh;

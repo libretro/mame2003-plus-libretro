@@ -325,9 +325,12 @@ static const UINT16 ks_sample_dec[0x100] =
 	0xffc0, 0xffc8, 0xffd0, 0xffd8, 0xffe0, 0xffe8, 0xfff0, 0xfff8,
 };
 
+static UINT32 ks_rom_lenmask;	/* ks_rom_len - 1 when it is a power of 2 */
+
 static INLINE UINT8 ks_byte(UINT32 a)
 {
-	return ks_rom[(ks_rom_base + ((a & ks_rom_mask) ^ ks_swap)) % ks_rom_len];
+	UINT32 i = ks_rom_base + ((a & ks_rom_mask) ^ ks_swap);
+	return ks_rom[ks_rom_lenmask ? (i & ks_rom_lenmask) : (i % ks_rom_len)];
 }
 
 static INLINE UINT16 ks_word(UINT32 a)
@@ -345,6 +348,12 @@ static void ks_set_irq(int line, int state)
 		ks0164_set_irq_line(line, state);
 	else
 		cpu_set_irq_line(KS_CPU, line, state);
+}
+
+/* program ROM words for the CPU core, same as ks_rom_r */
+static UINT16 ks_fetch_r(UINT32 address)
+{
+	return ks_word(address);
 }
 
 /* KS0164 CPU memory map */
@@ -650,11 +659,40 @@ static WRITE32_HANDLER( dg_vram_w )
 		dg_vram_word_w(offset * 2 + 1, data & 0xffff);
 }
 
+/* Wait loops that only poll the vblank port (King of Dynast Gear): when the
+   loop has just gone round once with the same port value, it will keep doing
+   exactly the same until the end of the time slice (the port only changes
+   between slices), so the whole iterations left in the slice are skipped by
+   taking their cycles: the CPU stops at the same instruction, with the same
+   cycle count, as if it had run them. */
+static UINT32 dg_poll_pc;
+static UINT64 dg_poll_last_cycles;
+static UINT32 dg_poll_last_delta;
+static UINT32 dg_poll_last_value;
+
 static READ32_HANDLER( dg_vblank_r )
 {
+	UINT32 value = readinputport(0);
+
 	/* burn a bunch of cycles because this is polled frequently during busy loops */
 	activecpu_adjust_icount(-100);
-	return readinputport(0);
+
+	if (dg_poll_pc && activecpu_get_pc() == dg_poll_pc)
+	{
+		UINT64 now = activecpu_gettotalcycles64();
+		UINT32 delta = (UINT32)(now - dg_poll_last_cycles);
+
+		if (delta != 0 && delta < 1000 && delta == dg_poll_last_delta && value == dg_poll_last_value && hyperstone_ICount > 0)
+		{
+			UINT32 skip = ((UINT32)(hyperstone_ICount - 1) / delta) * delta;
+			activecpu_adjust_icount(-(int)skip);
+			now += skip;
+		}
+		dg_poll_last_delta = delta;
+		dg_poll_last_cycles = now;
+		dg_poll_last_value = value;
+	}
+	return value;
 }
 
 static WRITE32_HANDLER( dg_vbuffer_w )
@@ -1103,6 +1141,8 @@ static void dgpix_init_common(int bmkey, int first_flash)
 {
 	int k;
 
+	dg_poll_pc = 0;
+
 	dg_flashmem = memory_region(REGION_USER1);
 	cpu_setbank(1, dg_flashmem);
 
@@ -1117,6 +1157,8 @@ static void dgpix_init_common(int bmkey, int first_flash)
 
 	ks_rom = memory_region(REGION_SOUND1);
 	ks_rom_len = memory_region_length(REGION_SOUND1);
+	ks_rom_lenmask = (ks_rom_len & (ks_rom_len - 1)) ? 0 : ks_rom_len - 1;
+	ks0164_set_fetch(0x0080, 0x3fff, ks_fetch_r);
 	ks_rom_mask = 0x3fffff;
 	ks_rom_base = 0;
 	/* the KS0164 is big endian, and its ROM files have little endian 16-bit
@@ -1160,9 +1202,9 @@ static void dgpix_init_common(int bmkey, int first_flash)
 }
 
 static DRIVER_INIT( dgpix )		{ dgpix_init_common(0, 6); }
-static DRIVER_INIT( elfin )		{ dgpix_init_common(0, 6); dg_patch_nop3(0x3a9e94); }
+static DRIVER_INIT( elfin )		{ dgpix_init_common(0, 6); dg_patch_nop3(0x3a9e94); hyperstone_set_tr_wait(0x11742, 0x10570); }
 static DRIVER_INIT( jumpjump )	{ dgpix_init_common(0, 6); dg_patch_nop3(0x3a829a); }
-static DRIVER_INIT( xfiles )	{ dgpix_init_common(0, 6); dg_patch_nop3(0x3a9a2a); }
+static DRIVER_INIT( xfiles )	{ dgpix_init_common(0, 6); dg_patch_nop3(0x3a9a2a); hyperstone_set_tr_wait(0x8782, 0x145ac); }
 static DRIVER_INIT( xfilesk )	{ dgpix_init_common(0, 6); dg_patch_nop3(0x3aa92e); }
 static DRIVER_INIT( letsdnce )	{ dgpix_init_common(1, 6); dg_patch_nop3(0x3a9eb2); }
 static DRIVER_INIT( btplay2k )	{ dgpix_init_common(1, 6); dg_patch_nop3(0x3a7914); }
@@ -1170,6 +1212,7 @@ static DRIVER_INIT( btplay2k )	{ dgpix_init_common(1, 6); dg_patch_nop3(0x3a7914
 static DRIVER_INIT( kdynastg )
 {
 	dgpix_init_common(0, 4);
+	dg_poll_pc = 0xe88e;		/* vblank wait loop at e884 */
 	dg_patch_nop3(0x3aaa10);	/* 129f0 - nopped call */
 	dg_patch(0x3a45c8, 0);		/* c5a8 - added ret */
 	dg_patch(0x3a45c9, 5);

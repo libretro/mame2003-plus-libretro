@@ -1743,6 +1743,27 @@ static WRITE32_HANDLER( vega_vram_w )
 {
 	UINT8 *v = &vega_vram[0x14000 * vega_vbuffer + offset * 4];
 	int i;
+	/* fast path: full dword with no transparent (0xff) byte */
+	if (mem_mask == 0)
+	{
+		UINT32 inv = ~data;
+		if (((inv - 0x01010101) & ~inv & 0x80808080) == 0)
+		{
+			v[0] = data >> 24;
+			v[1] = data >> 16;
+			v[2] = data >> 8;
+			v[3] = data;
+			return;
+		}
+	}
+	/* fast path: one byte */
+	switch (mem_mask)
+	{
+		case 0x00ffffff: if ((data >> 24) != 0xff) v[0] = data >> 24; return;
+		case 0xff00ffff: if (((data >> 16) & 0xff) != 0xff) v[1] = data >> 16; return;
+		case 0xffff00ff: if (((data >> 8) & 0xff) != 0xff) v[2] = data >> 8; return;
+		case 0xffffff00: if ((data & 0xff) != 0xff) v[3] = data; return;
+	}
 	/* don't write the transparent pen */
 	for (i = 0; i < 4; i++)
 	{

@@ -603,13 +603,24 @@ static INLINE UINT16 vh_tile(int i)
 	return vh_tiles16[i];
 }
 
+#define VH_TILE_TRANSPARENT	0
+#define VH_TILE_OPAQUE		1
+#define VH_TILE_MIXED		2
+static UINT8 *vh_gfx_flags;
+
 static void vh_drawtile(struct mame_bitmap *bitmap, const struct rectangle *clip,
 	UINT32 code, int color, int fx, int fy, int sx, int sy)
 {
-	const UINT8 *src = vh_gfx + (code % vh_gfx_tiles) * 256;
+	const UINT8 *src;
 	const pen_t *pens = Machine->pens + color * 256;
-	int row, col;
+	int row, col, opaque;
 	int x0 = sx, x1 = sx + 15;
+
+	code %= vh_gfx_tiles;
+	if (vh_gfx_flags[code] == VH_TILE_TRANSPARENT)
+		return;
+	opaque = (vh_gfx_flags[code] == VH_TILE_OPAQUE);
+	src = vh_gfx + code * 256;
 
 	if (x0 < clip->min_x) x0 = clip->min_x;
 	if (x1 > clip->max_x) x1 = clip->max_x;
@@ -628,7 +639,16 @@ static void vh_drawtile(struct mame_bitmap *bitmap, const struct rectangle *clip
 		s = src + (fy ? 15 - row : row) * 16;
 		dest = (UINT16 *)bitmap->line[dy];
 
-		if (fx)
+		if (opaque)
+		{
+			if (fx)
+				for (col = x0; col <= x1; col++)
+					dest[col] = pens[s[15 - (col - sx)]];
+			else
+				for (col = x0; col <= x1; col++)
+					dest[col] = pens[s[col - sx]];
+		}
+		else if (fx)
 		{
 			for (col = x0; col <= x1; col++)
 			{
@@ -737,6 +757,23 @@ static VIDEO_START( vamphalf )
 {
 	vh_gfx = memory_region(REGION_GFX1);
 	vh_gfx_tiles = memory_region_length(REGION_GFX1) / 256;
+
+	/* for every tile: fully transparent (skipped), fully opaque or mixed */
+	vh_gfx_flags = auto_malloc(vh_gfx_tiles);
+	if (!vh_gfx_flags)
+		return 1;
+	{
+		UINT32 t;
+		for (t = 0; t < vh_gfx_tiles; t++)
+		{
+			const UINT8 *p = vh_gfx + t * 256;
+			int i, n = 0;
+			for (i = 0; i < 256; i++)
+				if (p[i])
+					n++;
+			vh_gfx_flags[t] = (n == 0) ? VH_TILE_TRANSPARENT : (n == 256) ? VH_TILE_OPAQUE : VH_TILE_MIXED;
+		}
+	}
 	vh_flipscreen = 0;
 	vh_last_flip = 0;
 	return 0;
@@ -2216,7 +2253,21 @@ static DRIVER_INIT( jmpbreaka )  { vh_init(0, 0, 0); vh_install_jmpbreak_flip();
 static DRIVER_INIT( mrdig )      { vh_init(0, 0, 0); vh_install_jmpbreak_flip(); vh_speedup16(0, 0xe0768, 0xae38); }
 static DRIVER_INIT( poosho )     { vh_init(0, 0, 0); vh_install_jmpbreak_flip(); vh_speedup16(0, 0xc8b58, 0xa8c78); }
 static DRIVER_INIT( newxpang )   { vh_init(0, 0, 0); vh_install_jmpbreak_flip(); vh_speedup16(0, 0x61218, 0x8b8e); }
-static DRIVER_INIT( newxpanga )  { vh_init(0, 0, 0); vh_install_jmpbreak_flip(); }
+/* not in MAME: the idle loop copies the vblank counter at 0x82ada to 0x82ad8
+   and waits for the vblank interrupt to change it */
+static READ16_HANDLER( newxpanga_speedup_r )
+{
+	if (activecpu_get_pc() == 0x86ec && vh_wram16[0x82ad8 / 2] == vh_wram16[0x82ada / 2] && vh_irq_active())
+		cpu_spinuntil_int();
+	return vh_wram16[0x82ad8 / 2];
+}
+
+static DRIVER_INIT( newxpanga )
+{
+	vh_init(0, 0, 0);
+	vh_install_jmpbreak_flip();
+	install_mem_read16_handler(0, 0x82ad8, 0x82ad9, newxpanga_speedup_r);
+}
 static DRIVER_INIT( worldadv )   { vh_init(0, 0, 0); vh_install_jmpbreak_flip(); vh_speedup16(0, 0xc5e78, 0x93ae); }
 static DRIVER_INIT( solitaire )  { vh_init(0, 0, 0); vh_speedup16(0, 0x5d1c0, 0x8810); }
 
@@ -2266,6 +2317,18 @@ static DRIVER_INIT( wyvernwg )
 	vh_speedup32n(2, 0xb74f0, 0x10766);
 }
 
+/* not in MAME: the idle loop runs the task list (count at 0x5c3fc) and waits
+   for the vblank interrupt (INT3) to change the counter at 0x5c404 from its
+   copy at 0x5c400; sleep until then when there are no tasks */
+static READ32_HANDLER( yorijori_speedup_r )
+{
+	if (activecpu_get_pc() == 0x1224c && vh_wram32[0x5c3fc / 4] == 0 &&
+		vh_wram32[0x5c400 / 4] == vh_wram32[0x5c404 / 4] &&
+		!(activecpu_get_reg(E132XS_FCR) & (1 << 30)))
+		cpu_spinuntil_int();
+	return vh_wram32[0x5c400 / 4];
+}
+
 static DRIVER_INIT( yorijori )
 {
 	UINT8 *romx = memory_region(REGION_USER2);
@@ -2278,6 +2341,8 @@ static DRIVER_INIT( yorijori )
 	/* prevent code dying after a trap 33 by patching it out (as in MAME) */
 	romx[BYTE4_XOR_BE(0x8ff0)] = 3;
 	romx[BYTE4_XOR_BE(0x8ff1)] = 0;
+
+	install_mem_read32_handler(0, 0x5c400, 0x5c403, yorijori_speedup_r);
 }
 
 static DRIVER_INIT( aoh )

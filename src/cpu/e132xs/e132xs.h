@@ -46,6 +46,11 @@ HYPERSTONE_DECLARE(gms30c2232)
 HYPERSTONE_DECLARE(e132xs)
 
 extern int hyperstone_ICount;
+
+/* idle loop skipping for a function that returns TR (pc: address after its
+   MOV from TR), called from a loop (return_pc) that goes on while the local
+   register two below the returned value is greater than it */
+void hyperstone_set_tr_wait(UINT32 pc, UINT32 return_pc);
 #define e116t_ICount		hyperstone_ICount
 #define gms30c2116_ICount	hyperstone_ICount
 #define e132t_ICount		hyperstone_ICount

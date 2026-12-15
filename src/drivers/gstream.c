@@ -32,8 +32,13 @@ static int gstream_is_x2222;
 
 /* gfx: 0 = sprites (16x16), 1-3 = bg layers (32x32); 8bpp, linear */
 static UINT8 *gstream_gfx[4];
-static UINT8 *gstream_gfx_lower[4];	/* X2222: high bytes of the 16-bit pixels */
+static UINT16 *gstream_gfx16[4];	/* X2222: 16-bit pixels */
 static UINT32 gstream_gfx_elements[4];
+static UINT8 *gstream_gfx_flags[4];	/* per tile: GFX_TRANSPARENT/OPAQUE/MIXED */
+
+#define GFX_TRANSPARENT	0
+#define GFX_OPAQUE		1
+#define GFX_MIXED		2
 
 #define GSTREAM_BLACK_PEN	0x1c00	/* bitmap.fill(0) is true black in MAME */
 
@@ -66,51 +71,88 @@ static void gstream_drawgfx(struct mame_bitmap *bitmap, const struct rectangle *
 {
 	int size = gfxnum ? 32 : 16;
 	int colorbase = gfxnum ? (0x1000 + (gfxnum - 1) * 0x400) : 0;
-	const UINT8 *src, *src2 = NULL;
 	int srcx = 0, srcy = 0;
 	int destendx = destx + size - 1;
 	int destendy = desty + size - 1;
-	int x, y;
+	int x, y, w, flags;
+	const pen_t *pens;
 
 	if (destx > cliprect->max_x || destendx < cliprect->min_x)
 		return;
 	if (desty > cliprect->max_y || destendy < cliprect->min_y)
 		return;
+
+	code %= gstream_gfx_elements[gfxnum];
+	flags = gstream_gfx_flags[gfxnum][code];
+	if (flags == GFX_TRANSPARENT)
+		return;
+
 	if (destx < cliprect->min_x) { srcx = cliprect->min_x - destx; destx = cliprect->min_x; }
 	if (destendx > cliprect->max_x) destendx = cliprect->max_x;
 	if (desty < cliprect->min_y) { srcy = cliprect->min_y - desty; desty = cliprect->min_y; }
 	if (destendy > cliprect->max_y) destendy = cliprect->max_y;
+	w = destendx - destx + 1;
 
-	code %= gstream_gfx_elements[gfxnum];
-	src = gstream_gfx[gfxnum] + code * size * size + srcy * size + srcx;
 	if (gstream_is_x2222)
-		src2 = gstream_gfx_lower[gfxnum] + code * size * size + srcy * size + srcx;
-
-	for (y = desty; y <= destendy; y++)
 	{
-		UINT16 *dest = (UINT16 *)bitmap->line[y];
-		const UINT8 *s = src;
-		if (gstream_is_x2222)
+		const UINT16 *src = gstream_gfx16[gfxnum] + code * size * size + srcy * size + srcx;
+		pens = Machine->pens;
+		for (y = desty; y <= destendy; y++, src += size)
 		{
-			const UINT8 *s2 = src2;
-			for (x = destx; x <= destendx; x++)
-			{
-				UINT16 full = *s++ | (*s2++ << 8);
-				if (full != 0)
-					dest[x] = Machine->pens[full];
-			}
-			src2 += size;
+			UINT16 *dest = (UINT16 *)bitmap->line[y] + destx;
+			if (flags == GFX_OPAQUE)
+				for (x = 0; x < w; x++)
+					dest[x] = pens[src[x]];
+			else
+				for (x = 0; x < w; x++)
+				{
+					UINT16 c = src[x];
+					if (c != 0)
+						dest[x] = pens[c];
+				}
 		}
-		else
+	}
+	else
+	{
+		const UINT8 *src = gstream_gfx[gfxnum] + code * size * size + srcy * size + srcx;
+		pens = Machine->pens + colorbase + color * 256;
+		for (y = desty; y <= destendy; y++, src += size)
 		{
-			for (x = destx; x <= destendx; x++)
-			{
-				UINT8 c = *s++;
-				if (c != 0)	/* transpen 0 */
-					dest[x] = Machine->pens[colorbase + color * 256 + c];
-			}
+			UINT16 *dest = (UINT16 *)bitmap->line[y] + destx;
+			if (flags == GFX_OPAQUE)
+				for (x = 0; x < w; x++)
+					dest[x] = pens[src[x]];
+			else
+				for (x = 0; x < w; x++)
+				{
+					UINT8 c = src[x];
+					if (c != 0)	/* transpen 0 */
+						dest[x] = pens[c];
+				}
 		}
-		src += size;
+	}
+}
+
+/* precompute, for every tile, whether it is fully transparent, fully opaque or mixed */
+static void gstream_compute_flags(int gfxnum)
+{
+	int size = gfxnum ? 32 : 16;
+	int pixels = size * size;
+	UINT32 code;
+
+	gstream_gfx_flags[gfxnum] = auto_malloc(gstream_gfx_elements[gfxnum]);
+	for (code = 0; code < gstream_gfx_elements[gfxnum]; code++)
+	{
+		int i, opaque = 0;
+		for (i = 0; i < pixels; i++)
+		{
+			int c = gstream_is_x2222 ? gstream_gfx16[gfxnum][code * pixels + i]
+			                         : gstream_gfx[gfxnum][code * pixels + i];
+			if (c != 0)
+				opaque++;
+		}
+		gstream_gfx_flags[gfxnum][code] = (opaque == 0) ? GFX_TRANSPARENT :
+		                                  (opaque == pixels) ? GFX_OPAQUE : GFX_MIXED;
 	}
 }
 
@@ -695,18 +737,33 @@ ROM_END
 
 static UINT32 gstream_speedup_addr[2], gstream_speedup_pc[2];
 
+/* the idle loops wait for the vblank interrupt (INT1) to set the variable
+   (G-Stream: to 2, X2222: to non zero): sleep until the next interrupt
+   instead of eating cycles (MAME: eat 50) */
+static void gstream_speedup_check(int which, data32_t v)
+{
+	if (activecpu_get_pc() == gstream_speedup_pc[which])
+	{
+		int waiting = gstream_is_x2222 ? (v == 0) : (v != 2);
+		if (waiting && !(activecpu_get_reg(E132XS_FCR) & (1 << 28)))
+			cpu_spinuntil_int();
+		else
+			activecpu_adjust_icount(-50);
+	}
+}
+
 static READ32_HANDLER( gstream_speedup0_r )
 {
-	if (activecpu_get_pc() == gstream_speedup_pc[0])
-		activecpu_adjust_icount(-50);
-	return gstream_workram[gstream_speedup_addr[0] / 4];
+	data32_t v = gstream_workram[gstream_speedup_addr[0] / 4];
+	gstream_speedup_check(0, v);
+	return v;
 }
 
 static READ32_HANDLER( gstream_speedup1_r )
 {
-	if (activecpu_get_pc() == gstream_speedup_pc[1])
-		activecpu_adjust_icount(-50);
-	return gstream_workram[gstream_speedup_addr[1] / 4];
+	data32_t v = gstream_workram[gstream_speedup_addr[1] / 4];
+	gstream_speedup_check(1, v);
+	return v;
 }
 
 static void gstream_postload(void)
@@ -746,6 +803,7 @@ static DRIVER_INIT( gstream )
 	{
 		gstream_gfx[i] = memory_region(REGION_GFX1 + i);
 		gstream_gfx_elements[i] = memory_region_length(REGION_GFX1 + i) / (i ? 32 * 32 : 16 * 16);
+		gstream_compute_flags(i);
 	}
 
 	paletteram32 = auto_malloc(0x7000);
@@ -761,35 +819,27 @@ static DRIVER_INIT( gstream )
 }
 
 /* the dword stores of MAME, on a little endian host */
-static void x2222_rearrange_sprite_data(const UINT8 *rom, UINT8 *dst, UINT8 *dst2)
+static void x2222_rearrange_sprite_data(const UINT8 *rom, UINT16 *dst)
 {
 	int i;
 	for (i = 0; i < 0x200000; i++)
 	{
-		dst[i*4+0]  = rom[(i * 2) + 0x000000];
-		dst[i*4+1]  = rom[(i * 2) + 0x400000];
-		dst[i*4+2]  = rom[(i * 2) + 0x800000];
-		dst[i*4+3]  = rom[(i * 2) + 0xc00000];
-		dst2[i*4+0] = rom[(i * 2) + 0x000001];
-		dst2[i*4+1] = rom[(i * 2) + 0x400001];
-		dst2[i*4+2] = rom[(i * 2) + 0x800001];
-		dst2[i*4+3] = rom[(i * 2) + 0xc00001];
+		dst[i*4+0] = rom[(i * 2) + 0x000000] | (rom[(i * 2) + 0x000001] << 8);
+		dst[i*4+1] = rom[(i * 2) + 0x400000] | (rom[(i * 2) + 0x400001] << 8);
+		dst[i*4+2] = rom[(i * 2) + 0x800000] | (rom[(i * 2) + 0x800001] << 8);
+		dst[i*4+3] = rom[(i * 2) + 0xc00000] | (rom[(i * 2) + 0xc00001] << 8);
 	}
 }
 
-static void x2222_rearrange_tile_data(const UINT8 *rom, UINT8 *dst, UINT8 *dst2)
+static void x2222_rearrange_tile_data(const UINT8 *rom, UINT16 *dst)
 {
 	int i;
 	for (i = 0; i < 0x80000; i++)
 	{
-		dst[i*4+0]  = rom[(i * 8) + 0];
-		dst[i*4+1]  = rom[(i * 8) + 1];
-		dst[i*4+2]  = rom[(i * 8) + 4];
-		dst[i*4+3]  = rom[(i * 8) + 5];
-		dst2[i*4+0] = rom[(i * 8) + 2];
-		dst2[i*4+1] = rom[(i * 8) + 3];
-		dst2[i*4+2] = rom[(i * 8) + 6];
-		dst2[i*4+3] = rom[(i * 8) + 7];
+		dst[i*4+0] = rom[(i * 8) + 0] | (rom[(i * 8) + 2] << 8);
+		dst[i*4+1] = rom[(i * 8) + 1] | (rom[(i * 8) + 3] << 8);
+		dst[i*4+2] = rom[(i * 8) + 4] | (rom[(i * 8) + 6] << 8);
+		dst[i*4+3] = rom[(i * 8) + 5] | (rom[(i * 8) + 7] << 8);
 	}
 }
 
@@ -800,16 +850,16 @@ static DRIVER_INIT( x2222 )
 	gstream_is_x2222 = 1;
 	cpu_setbank(1, memory_region(REGION_USER1));
 
-	gstream_gfx[0] = auto_malloc(0x800000);
-	gstream_gfx_lower[0] = auto_malloc(0x800000);
-	x2222_rearrange_sprite_data(memory_region(REGION_USER5), gstream_gfx[0], gstream_gfx_lower[0]);
+	gstream_gfx16[0] = auto_malloc(0x800000 * 2);
+	x2222_rearrange_sprite_data(memory_region(REGION_USER5), gstream_gfx16[0]);
 	gstream_gfx_elements[0] = 0x800000 / (16 * 16);
+	gstream_compute_flags(0);
 	for (i = 1; i < 4; i++)
 	{
-		gstream_gfx[i] = auto_malloc(0x200000);
-		gstream_gfx_lower[i] = auto_malloc(0x200000);
-		x2222_rearrange_tile_data(memory_region(REGION_USER6 + i - 1), gstream_gfx[i], gstream_gfx_lower[i]);
+		gstream_gfx16[i] = auto_malloc(0x200000 * 2);
+		x2222_rearrange_tile_data(memory_region(REGION_USER6 + i - 1), gstream_gfx16[i]);
 		gstream_gfx_elements[i] = 0x200000 / (32 * 32);
+		gstream_compute_flags(i);
 	}
 
 	x2222_ram40 = auto_malloc(0x400000);

@@ -35,6 +35,28 @@ int ks0164_ICount;
 
 /* program space: 16-bit big-endian bus, 16-bit addresses */
 #define RW(a)		cpu_readmem16bew_word((a) & 0xfffe)
+
+/* words fetched through the PC (opcodes and their operands): the driver can
+   give a function that reads them directly in a range of addresses (its
+   program ROM), instead of going through the memory handlers */
+static UINT16 (*ks_fetch)(UINT32 address);
+static UINT32 ks_fetch_start, ks_fetch_span;
+
+static INLINE UINT16 ks_fetch_word(UINT32 address)
+{
+	address &= 0xfffe;
+	if ((UINT32)(address - ks_fetch_start) <= ks_fetch_span && ks_fetch)
+		return (*ks_fetch)(address);
+	return cpu_readmem16bew_word(address);
+}
+
+void ks0164_set_fetch(UINT32 start, UINT32 end, UINT16 (*fetch)(UINT32 address))
+{
+	ks_fetch = fetch;
+	ks_fetch_start = start;
+	ks_fetch_span = end - start;
+}
+#define RWPC(a)		ks_fetch_word(a)
 #define WW(a,d)		cpu_writemem16bew_word((a) & 0xfffe, (d))
 #define RB(a)		cpu_readmem16bew((a) & 0xffff)
 #define WB(a,d)		cpu_writemem16bew((a) & 0xffff, (d))
@@ -161,7 +183,7 @@ int ks0164_execute(int cycles)
 
 		CALL_MAME_DEBUG;
 
-		opcode = RW(ks.r[R_PC]);
+		opcode = RWPC(ks.r[R_PC]);
 		ks.r[R_PC] += 2;
 
 		/* first switch level on bits 15-14 and 2-0 */
@@ -214,7 +236,7 @@ int ks0164_execute(int cycles)
 			case 0x15:
 			{
 				/* ALU functions with immediate: 10ff frrr S... w101 */
-				UINT16 rv = RW(ks.r[R_PC]);
+				UINT16 rv = RWPC(ks.r[R_PC]);
 				UINT16 v;
 				ks.r[R_PC] += 2;
 				v = (opcode & 0x0008) ? rv : (opcode & 0x0080) ? (UINT16)(INT16)(INT8)rv : (UINT16)(rv & 0xff);
@@ -230,7 +252,7 @@ int ks0164_execute(int cycles)
 				UINT16 v;
 				if (opcode & 1)
 				{
-					a += RW(ks.r[R_PC]);
+					a += RWPC(ks.r[R_PC]);
 					ks.r[R_PC] += 2;
 				}
 				v = (opcode & 0x0008) ? RW(a) : (opcode & 0x0080) ? (UINT16)(INT16)(INT8)RB(a) : (UINT16)RB(a);
@@ -260,7 +282,7 @@ int ks0164_execute(int cycles)
 					{
 						/* min/max with immediate: 1101 Mrrr S000 1000 */
 						UINT16 v1 = ks.r[(opcode >> 8) & 7];
-						UINT16 v2 = RW(ks.r[R_PC]);
+						UINT16 v2 = RWPC(ks.r[R_PC]);
 						UINT16 res;
 						ks.r[R_PC] += 2;
 						switch (((opcode >> 10) & 2) | ((opcode >> 7) & 1))
@@ -299,7 +321,7 @@ int ks0164_execute(int cycles)
 						break;
 					case 1:
 						/* absolute jump */
-						ks.r[R_PC] = RW(ks.r[R_PC]);
+						ks.r[R_PC] = RWPC(ks.r[R_PC]);
 						break;
 					case 2:
 						/* bit set in register */
@@ -336,7 +358,7 @@ int ks0164_execute(int cycles)
 					case 1:
 					{
 						/* absolute subroutine call */
-						UINT16 a = RW(ks.r[R_PC]);
+						UINT16 a = RWPC(ks.r[R_PC]);
 						WW(ks.r[R_SP] - 2, ks.r[R_PC] + 2);
 						ks.r[R_SP] -= 2;
 						ks.r[R_PC] = a;
@@ -381,7 +403,7 @@ int ks0164_execute(int cycles)
 					case 2:
 					{
 						/* bit test from memory indexed and offset */
-						UINT16 a = ks.r[(opcode >> 8) & 7] + RW(ks.r[R_PC]);
+						UINT16 a = ks.r[(opcode >> 8) & 7] + RWPC(ks.r[R_PC]);
 						UINT16 v;
 						ks.r[R_PC] += 2;
 						v = (opcode & 0x0008) ? RW(a) : RB(a);
@@ -455,7 +477,7 @@ int ks0164_execute(int cycles)
 					{
 						/* decrement and branch: 1111 .rrr .... .100 */
 						int r = (opcode >> 8) & 7;
-						UINT16 a = RW(ks.r[R_PC]);
+						UINT16 a = RWPC(ks.r[R_PC]);
 						ks.r[R_PC] += 2;
 						ks.r[r]--;
 						if (ks.r[r] != 0)
@@ -520,8 +542,8 @@ int ks0164_execute(int cycles)
 					default:
 					{
 						/* compare with immediate and branch if equal: 1111 .rrr .... .101 */
-						UINT16 v = RW(ks.r[R_PC]);
-						UINT16 a = RW(ks.r[R_PC] + 2);
+						UINT16 v = RWPC(ks.r[R_PC]);
+						UINT16 a = RWPC(ks.r[R_PC] + 2);
 						ks.r[R_PC] += 4;
 						do_alu((opcode & 0x07ff) | 0x1000, v);
 						if (ks.r[R_PSW] & F_Z)
@@ -623,7 +645,7 @@ int ks0164_execute(int cycles)
 					case 2:
 					{
 						/* write memory indexed and offset: 1110 .rrr .sss w111 */
-						UINT16 a = ks.r[(opcode >> 8) & 7] + RW(ks.r[R_PC]);
+						UINT16 a = ks.r[(opcode >> 8) & 7] + RWPC(ks.r[R_PC]);
 						ks.r[R_PC] += 2;
 						if (opcode & 0x0008)
 							WW(a, ks.r[(opcode >> 4) & 7]);
