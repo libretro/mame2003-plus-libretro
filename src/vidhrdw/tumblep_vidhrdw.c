@@ -15,6 +15,7 @@ to switch between 8*8 tiles and 16*16 tiles.
 
 #include "driver.h"
 #include "vidhrdw/generic.h"
+#include "state.h"
 
 static UINT16 tumblep_control_0[8];
 UINT16 *tumblep_pf1_data,*tumblep_pf2_data;
@@ -142,7 +143,7 @@ static void jumpkids_drawsprites(struct mame_bitmap *bitmap,const struct rectang
 					sprite - multi * inc,
 					colour,
 					fx,fy,
-					x-1,y + mult * multi, /* x-1 for bcstory .. realign other layers? */
+					x,y + mult * multi,
 					cliprect,TRANSPARENCY_PEN,0);
 
 			multi--;
@@ -231,6 +232,15 @@ WRITE16_HANDLER( chokchok_tilebank_w )
 }
 
 
+WRITE16_HANDLER( wlstar_tilebank_w )
+{
+	/* it just writes 0000 or ffff */
+	bcstory_tilebank = data & 0x4000;
+	tilemap_mark_all_tiles_dirty(pf1_tilemap);
+	tilemap_mark_all_tiles_dirty(pf1_alt_tilemap);
+	tilemap_mark_all_tiles_dirty(pf2_tilemap);
+}
+
 WRITE16_HANDLER( suprtrio_tilebank_w )
 {
 	bcstory_tilebank = data<<14; /* shift it here, makes using bcstory_tilebank easier */
@@ -264,6 +274,25 @@ WRITE16_HANDLER( tumblep_pf2_data_w )
 
 }
 
+/* Pang Pang: two words per tile, attribute then code */
+WRITE16_HANDLER( pangpang_pf1_data_w )
+{
+	UINT16 oldword=tumblep_pf1_data[offset];
+	COMBINE_DATA(&tumblep_pf1_data[offset]);
+	if (oldword!=tumblep_pf1_data[offset]) {
+		tilemap_mark_tile_dirty(pf1_tilemap,offset/2);
+		tilemap_mark_tile_dirty(pf1_alt_tilemap,offset/2);
+	}
+}
+
+WRITE16_HANDLER( pangpang_pf2_data_w )
+{
+	UINT16 oldword=tumblep_pf2_data[offset];
+	COMBINE_DATA(&tumblep_pf2_data[offset]);
+	if (oldword!=tumblep_pf2_data[offset])
+		tilemap_mark_tile_dirty(pf2_tilemap,offset/2);
+}
+
 WRITE16_HANDLER( fncywld_pf1_data_w )
 {
 	UINT16 oldword=tumblep_pf1_data[offset];
@@ -292,6 +321,13 @@ WRITE16_HANDLER( tumblep_control_0_w )
 }
 
 /******************************************************************************/
+
+/* the scroll registers and the tile bank are not in a memory region */
+static void tumblep_register_state(void)
+{
+	state_save_register_UINT16("tumblep", 0, "control_0", tumblep_control_0, 8);
+	state_save_register_UINT16("tumblep", 0, "tilebank", &bcstory_tilebank, 1);
+}
 
 static UINT32 tumblep_scan(UINT32 col,UINT32 row,UINT32 num_cols,UINT32 num_rows)
 {
@@ -398,6 +434,79 @@ static void get_jumppop_fg_tile_info(int tile_index)
 			0)
 }
 
+static void get_pangpang_bg1_tile_info(int tile_index)
+{
+	int data = tumblep_pf1_data[tile_index*2+1];
+	int attr = tumblep_pf1_data[tile_index*2];
+
+	SET_TILE_INFO(
+			2,
+			data & 0x1fff,
+			(attr >> 12) & 0xf,
+			0)
+}
+
+static void get_pangpang_bg2_tile_info(int tile_index)
+{
+	int data = tumblep_pf2_data[tile_index*2+1];
+	int attr = tumblep_pf2_data[tile_index*2];
+
+	SET_TILE_INFO(
+			1,
+			(data & 0xfff) + 0x1000,
+			(attr >> 12) & 0xf,
+			0)
+}
+
+static void get_pangpang_fg_tile_info(int tile_index)
+{
+	int data = tumblep_pf1_data[tile_index*2+1];
+	int attr = tumblep_pf1_data[tile_index*2];
+
+	SET_TILE_INFO(
+			0,
+			data & 0x1fff,
+			(attr >> 12) & 0x1f,
+			0)
+}
+
+VIDEO_START( pangpang )
+{
+	pf1_tilemap =     tilemap_create(get_pangpang_fg_tile_info, tilemap_scan_rows,TILEMAP_TRANSPARENT, 8, 8,64,32);
+	pf1_alt_tilemap = tilemap_create(get_pangpang_bg1_tile_info,tumblep_scan,TILEMAP_TRANSPARENT,16,16,64,32);
+	pf2_tilemap =     tilemap_create(get_pangpang_bg2_tile_info,tumblep_scan,TILEMAP_OPAQUE,     16,16,64,32);
+
+	if (!pf1_tilemap || !pf1_alt_tilemap || !pf2_tilemap)
+		return 1;
+
+	tilemap_set_transparent_pen(pf1_tilemap,0);
+	tilemap_set_transparent_pen(pf1_alt_tilemap,0);
+	bcstory_tilebank = 0;
+
+	tumblep_register_state();
+
+	return 0;
+}
+
+VIDEO_START( sdfight )
+{
+	/* 64x64 for the 8x8 layer, as in current MAME: the fighting screens use the lower half */
+	pf1_tilemap =     tilemap_create(get_fg_tile_info, tilemap_scan_rows,TILEMAP_TRANSPARENT, 8, 8,64,64);
+	pf1_alt_tilemap = tilemap_create(get_bg1_tile_info,tumblep_scan,TILEMAP_TRANSPARENT,16,16,64,32);
+	pf2_tilemap =     tilemap_create(get_bg2_tile_info,tumblep_scan,TILEMAP_OPAQUE,     16,16,64,32);
+
+	if (!pf1_tilemap || !pf1_alt_tilemap || !pf2_tilemap)
+		return 1;
+
+	tilemap_set_transparent_pen(pf1_tilemap,0);
+	tilemap_set_transparent_pen(pf1_alt_tilemap,0);
+	bcstory_tilebank = 0;
+
+	tumblep_register_state();
+
+	return 0;
+}
+
 VIDEO_START( tumblep )
 {
 	pf1_tilemap =     tilemap_create(get_fg_tile_info, tilemap_scan_rows,TILEMAP_TRANSPARENT, 8, 8,64,32);
@@ -410,6 +519,8 @@ VIDEO_START( tumblep )
 	tilemap_set_transparent_pen(pf1_tilemap,0);
 	tilemap_set_transparent_pen(pf1_alt_tilemap,0);
 	bcstory_tilebank = 0;
+
+	tumblep_register_state();
 
 	return 0;
 }
@@ -426,6 +537,8 @@ VIDEO_START( fncywld )
 	tilemap_set_transparent_pen(pf1_tilemap,15);
 	tilemap_set_transparent_pen(pf1_alt_tilemap,15);
 	bcstory_tilebank = 0;
+
+	tumblep_register_state();
 
 	return 0;
 }
@@ -596,6 +709,30 @@ VIDEO_UPDATE( bcstory )
 	jumpkids_drawsprites(bitmap,cliprect);
 }
 
+VIDEO_UPDATE( semibase )
+{
+	int offs,offs2;
+
+	flipscreen=tumblep_control_0[0]&0x80;
+	tilemap_set_flip(ALL_TILEMAPS,flipscreen ? (TILEMAP_FLIPY | TILEMAP_FLIPX) : 0);
+	offs=-1;
+	offs2=-2;
+
+	tilemap_set_scrollx( pf1_tilemap,0, tumblep_control_0[1]+offs2 );
+	tilemap_set_scrolly( pf1_tilemap,0, tumblep_control_0[2] );
+	tilemap_set_scrollx( pf1_alt_tilemap,0, tumblep_control_0[1]+offs2 );
+	tilemap_set_scrolly( pf1_alt_tilemap,0, tumblep_control_0[2] );
+	tilemap_set_scrollx( pf2_tilemap,0, tumblep_control_0[3]+offs );
+	tilemap_set_scrolly( pf2_tilemap,0, tumblep_control_0[4] );
+
+	tilemap_draw(bitmap,cliprect,pf2_tilemap,0,0);
+	if (tumblep_control_0[6]&0x80)
+		tilemap_draw(bitmap,cliprect,pf1_tilemap,0,0);
+	else
+		tilemap_draw(bitmap,cliprect,pf1_alt_tilemap,0,0);
+	jumpkids_drawsprites(bitmap,cliprect);
+}
+
 VIDEO_UPDATE( sdfight )
 {
 	int offs,offs2;
@@ -612,7 +749,7 @@ VIDEO_UPDATE( sdfight )
 	tilemap_set_scrollx( pf1_alt_tilemap,0, tumblep_control_0[1]+offs2 );
 	tilemap_set_scrolly( pf1_alt_tilemap,0, tumblep_control_0[2]-16 );
 	tilemap_set_scrollx( pf2_tilemap,0, tumblep_control_0[3]+offs );
-	tilemap_set_scrolly( pf2_tilemap,0, tumblep_control_0[4]-16 );
+	tilemap_set_scrolly( pf2_tilemap,0, tumblep_control_0[4] ); /* only the foreground has the offset */
 
 	tilemap_draw(bitmap,cliprect,pf2_tilemap,0,0);
 	if (tumblep_control_0[6]&0x80)

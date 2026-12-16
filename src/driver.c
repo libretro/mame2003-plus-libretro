@@ -1901,6 +1901,15 @@ const struct GameDriver *test_drivers[] =
 	DRIVER( hyperpcb )	/* bootleg */
 	DRIVER( chokchok )  /* (c) 1995 SemiCom */
 	DRIVER( cookbib )   /* (c) 1995 SemiCom */
+	DRIVER( cookbiba )  /* (c) 1995 SemiCom */
+	DRIVER( pangpang )  /* (c) 1994 Dong Gue La Mi Ltd. */
+	DRIVER( metlsavr )  /* (c) 1994 First Amusement */
+	DRIVER( magicbal )  /* (c) 1994 SemiCom */
+	DRIVER( wlstar )    /* (c) 1995 Mijin */
+	DRIVER( carket )    /* (c) 1996 SemiCom */
+	DRIVER( wondl96 )   /* (c) 1996 SemiCom */
+	DRIVER( semibase )  /* (c) 1997 SemiCom / DMD */
+	DRIVER( dquizgo )   /* (c) 1998 SemiCom / AceVer */
 	DRIVER( cookbib2 )  /* (c) 1996 SemiCom */
 	DRIVER( sdfight )   /* (c) 1996 SemiCom */
 	DRIVER( toppyrap )	/* (c) 1996 SemiCom */
@@ -6677,6 +6686,11 @@ Other Sun games
 	DRIVER( malzak )
 	DRIVER( supertnk )	/* (c) 1981 VIDEO GAMES GmbH, W.-GERMANY */
 	DRIVER( crospang )
+	DRIVER( heuksun )
+	DRIVER( bestri )
+	DRIVER( bestria )
+	DRIVER( pitapat )
+	DRIVER( pitapata )
 	DRIVER( funybubl )	/* Comad Industries */
 
 	/* Neo Geo games */
