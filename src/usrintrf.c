@@ -27,7 +27,7 @@ static char message_buffer[MAX_MESSAGE_LENGTH];
 static char messagetext[MAX_MESSAGE_LENGTH];
 static int  messagecounter;
 
-#define XML_DAT_GAMES_PER_FRAME 100
+#define XML_DAT_GAMES_PER_FRAME 1000
 
 static bool generate_DAT;           /* allows us to display a UI message before and while the DAT is generated */
 
