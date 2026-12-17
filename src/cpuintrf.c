@@ -676,6 +676,7 @@ void arm_get_info(UINT32 state, union cpuinfo *info);
 #endif
 #if (HAS_ARM7)
 void arm7_get_info(UINT32 state, union cpuinfo *info);
+void arm946es_get_info(UINT32 state, union cpuinfo *info);
 #endif
 #if (HAS_DSP32C)
 void dsp32c_get_info(UINT32 state, union cpuinfo *info);
@@ -1051,6 +1052,7 @@ static const struct
 #endif
 #if (HAS_ARM7)
 	{ CPU_ARM7,	arm7_get_info },
+	{ CPU_ARM946ES,	arm946es_get_info },
 #endif
 #if (HAS_DSP32C)
 	{ CPU_DSP32C,	dsp32c_get_info },

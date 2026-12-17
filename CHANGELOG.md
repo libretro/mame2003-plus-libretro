@@ -96,6 +96,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Dolmen
 * Dodge Man
 * DoDonPachi Dai-Ou-Jou
+* DoDonPachi Dai-Ou-Jou Tamashii
 * Doki Doki Penguin Land
 * Double Wings
 * Dragon Bowl
@@ -176,6 +177,8 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * KlonDike+
 * Knightmare
 * Knights Chance (NeoGeo)
+* Knights of Valour 2 New Legend (All Sets)
+* Knights of Valour 3 (All Sets)
 * Last Hope
 * Led Storm Rally 2011
 * Legend of Heroes
@@ -224,6 +227,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Ninja Kazan
 * Oo Parts (Japan, Prototype)
 * Opa Opa (Rev A Unprotected)
+* Oriental Legend 2 (All Sets)
 * Oriental Legend Special - Xi You Shi E Zhuan Super (ver. 101, Korean Board)
 * Oriental Legend Special - Xi You Shi E Zhuan Super (ver. 103, China, Tencent) (unprotected)
 * Osman
@@ -335,6 +339,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Tetris (Sega System E)
 * Tetris The Absolute The Grand Master 2
 * The Killing Blade
+* The King of Fighters '98: Ultimate Match HERO
 * The King of Fighters 2001
 * The King of Fighters 2002
 * The King of Fighters 2003
@@ -1401,3 +1406,4 @@ could crash on the score calc between levels is sorted [amadvance, arcadez]
 * Ported the silvmil.c driver across from AdvanceMAME [arcadez]
 * Added Support for Coreland / Sega's 119 to the galaxian driver [arcadez, vanni and claude]
 * Hooked up the proper M68705 MCU for the Arkanoid sets [arcadez, grant2258]
+* Ported the IGS PGM2 driver from current MAME: ARM946E-S (ARMv5TE) in the ARM7 core for the IGS036, the YMZ774 in the YMZ770 sound core, the IGS036 program decryption, the KOV3 program module and the IC cards [MAMEDev, vanni and claude]
