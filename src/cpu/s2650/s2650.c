@@ -9,9 +9,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include <retro_inline.h>
-#undef INLINE
-#define INLINE static inline
+#include "osd_cpu.h"
 
 #include "driver.h"
 #include "state.h"

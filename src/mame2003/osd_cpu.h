@@ -30,7 +30,7 @@
 #include <retro_inline.h>
 
 #undef INLINE
-#define INLINE inline
+#define INLINE static __inline
 #include <stdio.h>
 
 #define ARRAY_LENGTH(x) (sizeof(x)/sizeof(x[0]))

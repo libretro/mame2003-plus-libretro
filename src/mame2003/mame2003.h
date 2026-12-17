@@ -13,8 +13,6 @@
  * involing the DWORD define so we'll include only some useful bits for now
  */
 #include <retro_inline.h>
-#undef INLINE
-#define INLINE static inline
 
 #if defined(__CELLOS_LV2__)
 #include <sys/fs_external.h>

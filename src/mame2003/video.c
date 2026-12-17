@@ -1,8 +1,5 @@
 #include "libretro.h"
 #include "libretro_perf.h"
-#include "retro_inline.h"
-#undef INLINE
-#define INLINE static inline
 #include "mame2003.h"
 #include "palette.h"
 #include "fileio.h"

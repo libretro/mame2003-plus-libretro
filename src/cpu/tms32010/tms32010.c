@@ -68,11 +68,6 @@
 #endif
 
 
-#ifndef INLINE
-#define INLINE static inline
-#endif
-
-
 #define M_RDROM(A)		TMS32010_ROM_RDMEM(A)
 #define M_WRTROM(A,V)	TMS32010_ROM_WRMEM(A,V)
 #define M_RDRAM(A)		TMS32010_RAM_RDMEM(A)

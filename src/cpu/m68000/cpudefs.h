@@ -7,9 +7,7 @@
 
 #include <stdlib.h>
 
-#include <retro_inline.h>
-#undef INLINE
-#define INLINE static inline
+#include "osd_cpu.h"
 
 #include "memory.h"
 

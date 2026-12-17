@@ -32,9 +32,7 @@
 #ifndef M68KCONF__HEADER
 #define M68KCONF__HEADER
 
-#include <retro_inline.h>
-#undef INLINE
-#define INLINE static inline
+#include "osd_cpu.h"
 
 
 /* Configuration switches.
