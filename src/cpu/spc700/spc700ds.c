@@ -19,9 +19,7 @@ author (Karl Stenerud) at karl@higashiyama-unet.ocn.ne.jp.
 #include "spc700ds.h"
 #include <stdio.h>
 
-#include <retro_inline.h>
-#undef INLINE
-#define INLINE static inline
+#include "osd_cpu.h"
 
 
 

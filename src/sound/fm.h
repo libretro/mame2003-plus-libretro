@@ -7,9 +7,7 @@
 
 #ifndef __FM_H__
 #define __FM_H__
-#include <retro_inline.h>
-#undef INLINE
-#define INLINE static inline
+#include "osd_cpu.h"
 
 /* --- select emulation chips --- */
 #define BUILD_YM2203  (HAS_YM2203)		/* build YM2203(OPN)   emulator */

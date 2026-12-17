@@ -16,9 +16,6 @@
 #include "state.h"
 #include "mamedbg.h"
 
-#undef INLINE
-#define INLINE inline
-
 #define READ8(addr)			cpu_read8(addr)
 #define WRITE8(addr,data)	cpu_write8(addr,data)
 #define READ32(addr)		cpu_read32(addr)
@@ -248,19 +245,19 @@ static void arm_check_irq_state(void);
 
 /***************************************************************************/
 
-static INLINE void cpu_write32( int addr, data32_t data )
+INLINE void cpu_write32( int addr, data32_t data )
 {
 	/* Unaligned writes are treated as normal writes */
 	program_write_dword_32le(addr&ADDRESS_MASK,data);
 	if (ARM_DEBUG_CORE && addr&3) log_cb(RETRO_LOG_DEBUG, LOGPRE "%08x: Unaligned write %08x\n",R15,addr);
 }
 
-static INLINE void cpu_write8( int addr, data8_t data )
+INLINE void cpu_write8( int addr, data8_t data )
 {
 	program_write_byte_32le(addr,data);
 }
 
-static INLINE data32_t cpu_read32( int addr )
+INLINE data32_t cpu_read32( int addr )
 {
 	data32_t result = program_read_dword_32le(addr&ADDRESS_MASK);
 
@@ -280,17 +277,17 @@ static INLINE data32_t cpu_read32( int addr )
 	return result;
 }
 
-static INLINE data8_t cpu_read8( int addr )
+INLINE data8_t cpu_read8( int addr )
 {
 	return program_read_byte_32le(addr);
 }
 
-static INLINE data32_t GetRegister( int rIndex )
+INLINE data32_t GetRegister( int rIndex )
 {
 	return arm.sArmRegister[sRegisterTable[MODE][rIndex]];
 }
 
-static INLINE void SetRegister( int rIndex, data32_t value )
+INLINE void SetRegister( int rIndex, data32_t value )
 {
 	arm.sArmRegister[sRegisterTable[MODE][rIndex]] = value;
 }

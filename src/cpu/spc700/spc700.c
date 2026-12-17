@@ -65,9 +65,7 @@ spctodo says sleep and standby modes cannot be used.
 
 #include <limits.h>
 #include <stdio.h>
-#include <retro_inline.h>
-#undef INLINE
-#define INLINE static inline
+#include "osd_cpu.h"
 #include "spc700.h"
 #include "state.h"
 

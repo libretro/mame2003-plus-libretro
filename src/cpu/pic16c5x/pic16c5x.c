@@ -66,11 +66,6 @@
 #define CLK 1	/* 1 cycle equals 4 Q-clock ticks */
 
 
-#ifndef INLINE
-#define INLINE inline
-#endif
-
-
 #define M_RDRAM(A)		(((A) < 8) ? R.internalram[A] : PIC16C5x_RAM_RDMEM(A))
 #define M_WRTRAM(A,V)	do { if ((A) < 8) R.internalram[A] = (V); else PIC16C5x_RAM_WRMEM(A,V); } while (0)
 #define M_RDOP(A)		PIC16C5x_RDOP(A)

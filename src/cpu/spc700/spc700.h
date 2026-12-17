@@ -1,9 +1,7 @@
 #ifndef SPC700__HEADER
 #define SPC700__HEADER
 
-#include <retro_inline.h>
-#undef INLINE
-#define INLINE static inline
+#include "osd_cpu.h"
 
 /* ======================================================================== */
 /* ============================= Configuration ============================ */

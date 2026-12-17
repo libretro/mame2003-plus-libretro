@@ -131,11 +131,6 @@ Table 3-2.  TMS32025/26 Memory Blocks
 #define CLK 4	/* 1 cycle equals 4 clock ticks */		/* PE/DI */
 
 
-#ifndef INLINE
-#define INLINE static inline
-#endif
-
-
 data16_t *tms32025_pgmmap[0x200];
 data16_t *tms32025_datamap[0x200];
 
