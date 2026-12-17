@@ -93,7 +93,7 @@ VIDEO_START( milliped )
  *
  *************************************/
 
-WRITE_HANDLER( centiped_videoram_w )
+WRITE8_HANDLER( centiped_videoram_w )
 {
 	videoram[offset] = data;
 	tilemap_mark_tile_dirty(tilemap, offset);
@@ -107,7 +107,7 @@ WRITE_HANDLER( centiped_videoram_w )
  *
  *************************************/
 
-WRITE_HANDLER( centiped_flip_screen_w )
+WRITE8_HANDLER( centiped_flip_screen_w )
 {
 	centiped_flipscreen = data >> 7;
 }
@@ -182,7 +182,7 @@ PALETTE_INIT( centiped )
 }
 
 
-WRITE_HANDLER( centiped_paletteram_w )
+WRITE8_HANDLER( centiped_paletteram_w )
 {
 	int r, g, b;
 
@@ -298,7 +298,7 @@ PALETTE_INIT( milliped )
 }
 
 
-WRITE_HANDLER( milliped_paletteram_w )
+WRITE8_HANDLER( milliped_paletteram_w )
 {
 	int bit0,bit1,bit2;
 	int r,g,b;
@@ -326,7 +326,7 @@ WRITE_HANDLER( milliped_paletteram_w )
 	palette_set_color(offset, r, g, b);
 }
 
-WRITE_HANDLER( mazeinv_paletteram_w )
+WRITE8_HANDLER( mazeinv_paletteram_w )
 {
 	int bit0,bit1,bit2;
 	int r,g,b;

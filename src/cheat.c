@@ -728,7 +728,7 @@ struct SearchRegion
 	UINT8	flags;
 
 	UINT8	* cachedPointer;
-	const struct Memory_WriteAddress
+	const struct address_map_t
 			* writeHandler;
 
 	UINT8	* first;
@@ -7701,7 +7701,7 @@ static void RestoreRegionBackup(SearchRegion * region)
 
 static UINT8 DefaultEnableRegion(SearchRegion * region, SearchInfo * info)
 {
-	mem_write_handler	handler = region->writeHandler->handler;
+	write8_handler	handler = region->writeHandler->write.handler8;
 	FPTR handlerAddress = (FPTR)handler;
 
 	switch(info->searchSpeed)
@@ -7720,14 +7720,14 @@ static UINT8 DefaultEnableRegion(SearchRegion * region, SearchInfo * info)
 			}
 #endif
 
-			if( (handler == MWA_RAM) && (!region->writeHandler->base))
+			if( (handler == MWA8_RAM) && (!region->writeHandler->base))
 				return 1;
 
 			/* for neogeo, search bank one*/
 			if(	(options.content_flags[CONTENT_NEOGEO]) &&
 				(info->targetType == kRegionType_CPU) &&
 				(info->targetIdx == 0) &&
-				(handler == MWA_BANK1))
+				(handler == MWA8_BANK1))
 					return 1;
 
 #if HAS_TMS34010
@@ -7736,14 +7736,14 @@ static UINT8 DefaultEnableRegion(SearchRegion * region, SearchInfo * info)
 			if(	(Machine->drv->cpu[1].cpu_type == CPU_TMS34010) &&
 				(info->targetType == kRegionType_CPU) &&
 				(info->targetIdx == 1) &&
-				(handler == MWA_BANK1))
+				(handler == MWA8_BANK1))
 				return 1;
 
 			/* for smashtv, search bank two*/
 			if(	(Machine->drv->cpu[0].cpu_type == CPU_TMS34010) &&
 				(info->targetType == kRegionType_CPU) &&
 				(info->targetIdx == 0) &&
-				(handler == MWA_BANK2))
+				(handler == MWA8_BANK2))
 				return 1;
 
 #endif
@@ -7751,18 +7751,18 @@ static UINT8 DefaultEnableRegion(SearchRegion * region, SearchInfo * info)
 			return 0;
 
 		case kSearchSpeed_Medium:
-			if ((handlerAddress >= (FPTR)MWA_BANK1) &&
-			(handlerAddress <= (FPTR)MWA_BANK24))
+			if ((handlerAddress >= (FPTR)MWA8_BANK1) &&
+			(handlerAddress <= (FPTR)MWA8_BANK24))
 				return 1;
 
-			if(handler == MWA_RAM)
+			if(handler == MWA8_RAM)
 				return 1;
 
 			return 0;
 
 		case kSearchSpeed_Slow:
-			if(	(handler == MWA_NOP) ||
-				(handler == MWA_ROM))
+			if(	(handler == MWA8_NOP) ||
+				(handler == MWA8_ROM))
 				return 0;
 
 			if(	(handlerAddress > STATIC_COUNT) &&
@@ -7772,8 +7772,8 @@ static UINT8 DefaultEnableRegion(SearchRegion * region, SearchInfo * info)
 			return 1;
 
 		case kSearchSpeed_VerySlow:
-			if(	(handler == MWA_NOP) ||
-				(handler == MWA_ROM))
+			if(	(handler == MWA8_NOP) ||
+				(handler == MWA8_ROM))
 				return 0;
 
 			return 1;
@@ -7792,22 +7792,22 @@ static void SetSearchRegionDefaultName(SearchRegion * region)
 
 			if(region->writeHandler)
 			{
-				mem_write_handler	handler = region->writeHandler->handler;
+				write8_handler	handler = region->writeHandler->write.handler8;
 				FPTR handlerAddress = (FPTR)handler;
 
-				if ((handlerAddress >= (FPTR)MWA_BANK1) &&
-						(handlerAddress <= (FPTR)MWA_BANK24))
+				if ((handlerAddress >= (FPTR)MWA8_BANK1) &&
+						(handlerAddress <= (FPTR)MWA8_BANK24))
 				{
-					sprintf(desc, "BANK%.2d", (int)((handlerAddress - (FPTR)MWA_BANK1) + 1));
+					sprintf(desc, "BANK%.2d", (int)((handlerAddress - (FPTR)MWA8_BANK1) + 1));
 				}
 				else
 				{
 					switch(handlerAddress)
 					{
-						case (FPTR)MWA_NOP:    strcpy(desc, "NOP   "); break;
-						case (FPTR)MWA_RAM:    strcpy(desc, "RAM   "); break;
-						case (FPTR)MWA_ROM:    strcpy(desc, "ROM   "); break;
-						case (FPTR)MWA_RAMROM: strcpy(desc, "RAMROM"); break;
+						case (FPTR)MWA8_NOP:    strcpy(desc, "NOP   "); break;
+						case (FPTR)MWA8_RAM:    strcpy(desc, "RAM   "); break;
+						case (FPTR)MWA8_ROM:    strcpy(desc, "ROM   "); break;
+						case (FPTR)MWA8_RAMROM: strcpy(desc, "RAMROM"); break;
 						default:					strcpy(desc, "CUSTOM");	break;
 					}
 				}
@@ -7936,15 +7936,15 @@ static void BuildSearchRegions(SearchInfo * info)
 			}
 			else if(info->targetIdx < cpu_gettotalcpu())
 			{
-				const struct Memory_WriteAddress	* mwa = NULL;
+				const struct address_map_t	* mwa = NULL;
 				SearchRegion						* traverse;
 				int									count = 0;
 
-				mwa = Machine->drv->cpu[info->targetIdx].memory_write;
+				mwa = memory_get_map(info->targetIdx, ADDRESS_SPACE_PROGRAM);
 
-				while(!IS_MEMPORT_END(mwa))
+				while(mwa && !IS_AMENTRY_END(mwa))
 				{
-					if(!IS_MEMPORT_MARKER(mwa))
+					if(!IS_AMENTRY_EXTENDED(mwa) && mwa->write.handler)
 					{
 						count++;
 					}
@@ -7956,11 +7956,11 @@ static void BuildSearchRegions(SearchInfo * info)
 				info->regionListLength = count;
 				traverse = info->regionList;
 
-				mwa = Machine->drv->cpu[info->targetIdx].memory_write;
+				mwa = memory_get_map(info->targetIdx, ADDRESS_SPACE_PROGRAM);
 
-				while(!IS_MEMPORT_END(mwa))
+				while(mwa && !IS_AMENTRY_END(mwa))
 				{
-					if(!IS_MEMPORT_MARKER(mwa))
+					if(!IS_AMENTRY_EXTENDED(mwa) && mwa->write.handler)
 					{
 						UINT32	length = (mwa->end - mwa->start) + 1;
 
@@ -8226,7 +8226,7 @@ static void HandleLocalCommandCheat(UINT32 type, UINT32 address, UINT32 data, UI
 
 						overclock /= 65536.0;
 
-						timer_set_overclock(address, overclock);
+						cpunum_set_overclock(address, overclock);
 					}
 				}
 				break;
@@ -9030,11 +9030,11 @@ static void DoSearch(SearchInfo * search)
 
 static UINT8 ** LookupHandlerMemory(UINT8 cpu, UINT32 address, UINT32 * outRelativeAddress)
 {
-	const struct Memory_WriteAddress	* mwa = Machine->drv->cpu[cpu].memory_write;
+	const struct address_map_t	* mwa = memory_get_map(cpu, ADDRESS_SPACE_PROGRAM);
 
-	while(!IS_MEMPORT_END(mwa))
+	while(mwa && !IS_AMENTRY_END(mwa))
 	{
-		if(!IS_MEMPORT_MARKER(mwa))
+		if(!IS_AMENTRY_EXTENDED(mwa) && mwa->write.handler)
 		{
 			if(	(address >= mwa->start) &&
 				(address <= mwa->end))
@@ -9042,7 +9042,7 @@ static UINT8 ** LookupHandlerMemory(UINT8 cpu, UINT32 address, UINT32 * outRelat
 				if(outRelativeAddress)
 					*outRelativeAddress = address - mwa->start;
 
-				return mwa->base;
+				return (UINT8 **)mwa->base;
 			}
 		}
 
@@ -10164,7 +10164,7 @@ static void BuildCPUInfoList(void)
 			int		type = Machine->drv->cpu[i].cpu_type;
 
 			info->type = type;
-			info->dataBits = cputype_databus_width(type);
+			info->dataBits = cputype_databus_width(type, ADDRESS_SPACE_PROGRAM);
 			info->addressBits = cputype_address_bits(type);
 			info->addressMask = 0xFFFFFFFF >> (32 - cputype_address_bits(type));
 

@@ -26,7 +26,7 @@
 
 #define VERBOSE_LEVEL ( 0 )
 
-static INLINE void verboselog( int n_level, const char *s_fmt, ... )
+INLINE void verboselog( int n_level, const char *s_fmt, ... )
 {
 	if( VERBOSE_LEVEL >= n_level )
 	{
@@ -227,7 +227,7 @@ static UINT16 m_p_n_prevpointlist4b[] = { 0, 2, 3, 1 };
 
 /* the GPU does not draw a triangle with two vertices more than 1023 pixels
    apart, across or down (current MAME, CullVertex) */
-static INLINE int CullVertex( int a, int b )
+INLINE int CullVertex( int a, int b )
 {
 	int d = a - b;
 	return d < -1023 || d > 1023;
@@ -1223,7 +1223,7 @@ struct psx_texspan
 };
 
 #ifdef PSX_TEXSPAN_VERIFY
-static INLINE UINT16 psx_texspan_texel( const struct psx_texspan *s, int win, UINT32 u, UINT32 v )
+INLINE UINT16 psx_texspan_texel( const struct psx_texspan *s, int win, UINT32 u, UINT32 v )
 {
 	UINT32 n_u = ( u >> 16 ) & s->umask;
 	UINT32 n_v = ( v >> 16 ) & s->vmask;
@@ -1245,7 +1245,7 @@ static INLINE UINT16 psx_texspan_texel( const struct psx_texspan *s, int win, UI
 #endif
 
 /* one pixel through the tables, as SHADEDPIXEL / TRANSPARENTPIXEL */
-static INLINE void psx_texspan_pixel( const struct psx_texspan *s, UINT16 *p_vram, UINT16 n_bgr, UINT32 r, UINT32 g, UINT32 b )
+INLINE void psx_texspan_pixel( const struct psx_texspan *s, UINT16 *p_vram, UINT16 n_bgr, UINT32 r, UINT32 g, UINT32 b )
 {
 	UINT16 *p_n_f = m_p_n_f1, *p_n_redb = m_p_n_redb1, *p_n_greenb = m_p_n_greenb1, *p_n_blueb = m_p_n_blueb1;
 	UINT16 *p_n_redtrans = m_p_n_redaddtrans, *p_n_greentrans = m_p_n_greenaddtrans, *p_n_bluetrans = m_p_n_blueaddtrans;

@@ -1,4 +1,5 @@
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 
@@ -217,12 +218,28 @@ WRITE16_HANDLER( welltris_charvideoram_w )
 		tilemap_mark_tile_dirty(char_tilemap, offset);
 }
 
+static void welltris_video_postload(void)
+{
+	tilemap_mark_all_tiles_dirty(char_tilemap);
+}
+
+void welltris_driver_register_state(void);
+
 VIDEO_START( welltris )
 {
 	char_tilemap = tilemap_create(get_welltris_tile_info, tilemap_scan_rows, TILEMAP_TRANSPARENT, 8, 8, 64, 32);
 	if (!char_tilemap) return 1;
 
 	tilemap_set_transparent_pen(char_tilemap, 15);
+
+	state_save_register_UINT8("welltris", 0, "gfxbank", gfxbank, 8);
+	state_save_register_UINT16("welltris", 0, "charpalettebank", &charpalettebank, 1);
+	state_save_register_UINT16("welltris", 0, "spritepalettebank", &spritepalettebank, 1);
+	state_save_register_UINT16("welltris", 0, "pixelpalettebank", &pixelpalettebank, 1);
+	state_save_register_int("welltris", 0, "scrollx", &welltris_scrollx);
+	state_save_register_int("welltris", 0, "scrolly", &welltris_scrolly);
+	state_save_register_func_postload(welltris_video_postload);
+	welltris_driver_register_state();
 
 	return 0;
 }

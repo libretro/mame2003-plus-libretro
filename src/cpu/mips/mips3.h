@@ -95,75 +95,19 @@ extern int mips3_icount;
 **	PUBLIC FUNCTIONS
 **#################################################################################################*/
 
-extern void mips3_init(void);
-extern void mips3_exit(void);
-extern int mips3_execute(int cycles);
-extern unsigned mips3_get_context(void *dst);
-extern void mips3_set_context(void *src);
-extern unsigned mips3_get_reg(int regnum);
-extern void mips3_set_reg(int regnum, unsigned val);
-extern void mips3_set_irq_line(int irqline, int state);
-extern void mips3_set_irq_callback(int (*callback)(int irqline));
-extern unsigned mips3_dasm(char *buffer, unsigned pc);
 
 #if HAS_R4600
-extern const char *r4600_info(void *context, int regnum);
-extern void r4600be_reset(void *param);
-extern void r4600le_reset(void *param);
+void r4600be_get_info(UINT32 state, union cpuinfo *info);
+void r4600le_get_info(UINT32 state, union cpuinfo *info);
 
-#define r4600be_init				mips3_init
-#define r4600be_exit				mips3_exit
-#define r4600be_execute				mips3_execute
-#define r4600be_get_context			mips3_get_context
-#define r4600be_set_context			mips3_set_context
-#define r4600be_get_reg				mips3_get_reg
-#define r4600be_set_reg				mips3_set_reg
-#define r4600be_set_irq_line		mips3_set_irq_line
-#define r4600be_set_irq_callback	mips3_set_irq_callback
-#define r4600be_info 				r4600_info
-#define r4600be_dasm 				mips3_dasm
 
-#define r4600le_init				mips3_init
-#define r4600le_exit				mips3_exit
-#define r4600le_execute				mips3_execute
-#define r4600le_get_context			mips3_get_context
-#define r4600le_set_context			mips3_set_context
-#define r4600le_get_reg				mips3_get_reg
-#define r4600le_set_reg				mips3_set_reg
-#define r4600le_set_irq_line		mips3_set_irq_line
-#define r4600le_set_irq_callback	mips3_set_irq_callback
-#define r4600le_info 				r4600_info
-#define r4600le_dasm 				mips3_dasm
 #endif
 
 #if HAS_R5000
-extern const char *r5000_info(void *context, int regnum);
-extern void r5000be_reset(void *param);
-extern void r5000le_reset(void *param);
+void r5000be_get_info(UINT32 state, union cpuinfo *info);
+void r5000le_get_info(UINT32 state, union cpuinfo *info);
 
-#define r5000be_init				mips3_init
-#define r5000be_exit				mips3_exit
-#define r5000be_execute				mips3_execute
-#define r5000be_get_context			mips3_get_context
-#define r5000be_set_context			mips3_set_context
-#define r5000be_get_reg				mips3_get_reg
-#define r5000be_set_reg				mips3_set_reg
-#define r5000be_set_irq_line		mips3_set_irq_line
-#define r5000be_set_irq_callback	mips3_set_irq_callback
-#define r5000be_info 				r5000_info
-#define r5000be_dasm 				mips3_dasm
 
-#define r5000le_init				mips3_init
-#define r5000le_exit				mips3_exit
-#define r5000le_execute				mips3_execute
-#define r5000le_get_context			mips3_get_context
-#define r5000le_set_context			mips3_set_context
-#define r5000le_get_reg				mips3_get_reg
-#define r5000le_set_reg				mips3_set_reg
-#define r5000le_set_irq_line		mips3_set_irq_line
-#define r5000le_set_irq_callback	mips3_set_irq_callback
-#define r5000le_info 				r5000_info
-#define r5000le_dasm 				mips3_dasm
 #endif
 
 
@@ -182,6 +126,12 @@ extern void r5000le_reset(void *param);
 #define MIPS3DRC_FASTEST_OPTIONS	(MIPS3DRC_DIRECT_RAM)
 
 void mips3drc_set_options(UINT8 cpunum, UINT32 opts);
+
+union cpuinfo;
+void r4600be_get_info(UINT32 state, union cpuinfo *info);
+void r4600le_get_info(UINT32 state, union cpuinfo *info);
+void r5000be_get_info(UINT32 state, union cpuinfo *info);
+void r5000le_get_info(UINT32 state, union cpuinfo *info);
 
 /* optional speedups for a single MIPS3 CPU, off by default; set them up in DRIVER_INIT */
 /* plain RAM accessed through a direct pointer (no handlers may sit in the range) */

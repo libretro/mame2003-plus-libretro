@@ -69,7 +69,7 @@ static data8_t bus16_wlatch;
 
 /* a 16-bit read handler on the byte bus: an aligned word is one read */
 #define BUS16_READ(name, func)												\
-static READ_HANDLER( name )													\
+static READ8_HANDLER( name )													\
 {																			\
 	if (offset & 1)															\
 	{																		\
@@ -87,7 +87,7 @@ static READ_HANDLER( name )													\
 
 /* a 16-bit write handler on the byte bus: an aligned word is one write */
 #define BUS16_WRITE(name, func)												\
-static WRITE_HANDLER( name )												\
+static WRITE8_HANDLER( name )												\
 {																			\
 	if (offset & 1)															\
 	{																		\
@@ -104,12 +104,12 @@ static WRITE_HANDLER( name )												\
 
 /* a RAM of host order words on the byte bus */
 #define WORD_RAM(rname, wname, ram)											\
-static READ_HANDLER( rname )												\
+static READ8_HANDLER( rname )												\
 {																			\
 	data16_t w = ram[offset >> 1];											\
 	return (offset & 1) ? (w >> 8) : (w & 0xff);							\
 }																			\
-static WRITE_HANDLER( wname )												\
+static WRITE8_HANDLER( wname )												\
 {																			\
 	if (offset & 1)															\
 		ram[offset >> 1] = (ram[offset >> 1] & 0x00ff) | (data << 8);		\
@@ -156,27 +156,27 @@ BUS16_READ ( bb_spcs_rom_r8,    buggyboy_spcs_rom_r )
  *
  *************************************/
 
-static WRITE_HANDLER( resume_math_w )
+static WRITE8_HANDLER( resume_math_w )
 {
-	cpu_set_irq_line(1, TX1_TEST_LINE, ASSERT_LINE);
+	cpunum_set_input_line(1, TX1_TEST_LINE, ASSERT_LINE);
 }
 
-static WRITE_HANDLER( halt_math_w )
+static WRITE8_HANDLER( halt_math_w )
 {
-	cpu_set_irq_line(1, TX1_TEST_LINE, CLEAR_LINE);
+	cpunum_set_input_line(1, TX1_TEST_LINE, CLEAR_LINE);
 }
 
 /* the RAM mirrors of TX-1 */
-static READ_HANDLER( tx1_ram0_mirror_r )   { return memory_region(REGION_CPU1)[0x0000 + offset]; }
-static WRITE_HANDLER( tx1_ram0_mirror_w )  { memory_region(REGION_CPU1)[0x0000 + offset] = data; }
-static READ_HANDLER( tx1_ram1_mirror_r )   { return memory_region(REGION_CPU1)[0x2000 + offset]; }
-static WRITE_HANDLER( tx1_ram1_mirror_w )  { memory_region(REGION_CPU1)[0x2000 + offset] = data; }
-static READ_HANDLER( tx1_nvram_mirror_r )  { return memory_region(REGION_CPU1)[0x4000 + offset]; }
-static WRITE_HANDLER( tx1_nvram_mirror_w ) { memory_region(REGION_CPU1)[0x4000 + offset] = data; }
+static READ8_HANDLER( tx1_ram0_mirror_r )   { return memory_region(REGION_CPU1)[0x0000 + offset]; }
+static WRITE8_HANDLER( tx1_ram0_mirror_w )  { memory_region(REGION_CPU1)[0x0000 + offset] = data; }
+static READ8_HANDLER( tx1_ram1_mirror_r )   { return memory_region(REGION_CPU1)[0x2000 + offset]; }
+static WRITE8_HANDLER( tx1_ram1_mirror_w )  { memory_region(REGION_CPU1)[0x2000 + offset] = data; }
+static READ8_HANDLER( tx1_nvram_mirror_r )  { return memory_region(REGION_CPU1)[0x4000 + offset]; }
+static WRITE8_HANDLER( tx1_nvram_mirror_w ) { memory_region(REGION_CPU1)[0x4000 + offset] = data; }
 
 /* the Z80 RAM mirror of TX-1 */
-static READ_HANDLER( tx1_z80_ram_mirror_r )  { return tx1_z80_ram[offset]; }
-static WRITE_HANDLER( tx1_z80_ram_mirror_w ) { tx1_z80_ram[offset] = data; }
+static READ8_HANDLER( tx1_z80_ram_mirror_r )  { return tx1_z80_ram[offset]; }
+static WRITE8_HANDLER( tx1_z80_ram_mirror_w ) { tx1_z80_ram[offset] = data; }
 
 
 /*************************************
@@ -185,103 +185,66 @@ static WRITE_HANDLER( tx1_z80_ram_mirror_w ) { tx1_z80_ram[offset] = data; }
  *
  *************************************/
 
-static MEMORY_READ_START( tx1_main_readmem )
-	{ 0x00000, 0x00fff, MRA_RAM },
-	{ 0x01000, 0x01fff, tx1_ram0_mirror_r },
-	{ 0x02000, 0x02fff, MRA_RAM },
-	{ 0x03000, 0x03fff, tx1_ram1_mirror_r },
-	{ 0x04000, 0x04fff, MRA_RAM },
-	{ 0x05000, 0x05fff, tx1_nvram_mirror_r },
-	{ 0x06000, 0x06fff, crtc_r8 },
-	{ 0x08000, 0x09fff, vram_r },
-	{ 0x0a000, 0x0afff, rcram_r },
-	{ 0x0b000, 0x0b001, dipswitches_r8 },
-	{ 0x0f000, 0x0f001, MRA_NOP },		/* watchdog */
-	{ 0x10000, 0x1ffff, z80_shared_r8 },
+static ADDRESS_MAP_START( tx1_main_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x00000, 0x00fff) AM_RAM
+	AM_RANGE(0x01000, 0x01fff) AM_READWRITE(tx1_ram0_mirror_r, tx1_ram0_mirror_w)
+	AM_RANGE(0x02000, 0x02fff) AM_RAM
+	AM_RANGE(0x03000, 0x03fff) AM_READWRITE(tx1_ram1_mirror_r, tx1_ram1_mirror_w)
+	AM_RANGE(0x04000, 0x04fff) AM_RAM AM_BASE(&generic_nvram) AM_SIZE(&generic_nvram_size)
+	AM_RANGE(0x05000, 0x05fff) AM_READWRITE(tx1_nvram_mirror_r, tx1_nvram_mirror_w)
+	AM_RANGE(0x06000, 0x06fff) AM_READWRITE(crtc_r8, crtc_w8)
+	AM_RANGE(0x08000, 0x09fff) AM_READWRITE(vram_r, vram_w)
+	AM_RANGE(0x0a000, 0x0afff) AM_READWRITE(rcram_r, rcram_w)
+	AM_RANGE(0x0b000, 0x0b001) AM_READWRITE(dipswitches_r8, z80_busreq_w8)
+	AM_RANGE(0x0c000, 0x0c001) AM_WRITE(tx1_scolst_w8)
+	AM_RANGE(0x0d000, 0x0d003) AM_WRITE(slincs_w8)
+	AM_RANGE(0x0e000, 0x0e001) AM_WRITE(slock_w8)
+	AM_RANGE(0x0f000, 0x0f001) AM_READWRITE(MRA8_NOP, resume_math_w)	/* watchdog */
+	AM_RANGE(0x10000, 0x1ffff) AM_READWRITE(z80_shared_r8, z80_shared_w8)
 	/* the ROM and its mirrors (0x20000-0x2ffff, mirror 0xd0000) */
-	{ 0x20000, 0x3ffff, MRA_ROM },
-	{ 0x60000, 0x7ffff, MRA_ROM },
-	{ 0xa0000, 0xbffff, MRA_ROM },
-	{ 0xe0000, 0xfffff, MRA_ROM },
-	{ 0x00000, 0xfffff, MRA_NOP },	/* unmapped (not in the save states) */
-MEMORY_END
-
-static MEMORY_WRITE_START( tx1_main_writemem )
-	{ 0x00000, 0x00fff, MWA_RAM },
-	{ 0x01000, 0x01fff, tx1_ram0_mirror_w },
-	{ 0x02000, 0x02fff, MWA_RAM },
-	{ 0x03000, 0x03fff, tx1_ram1_mirror_w },
-	{ 0x04000, 0x04fff, MWA_RAM, &generic_nvram, &generic_nvram_size },
-	{ 0x05000, 0x05fff, tx1_nvram_mirror_w },
-	{ 0x06000, 0x06fff, crtc_w8 },
-	{ 0x08000, 0x09fff, vram_w },
-	{ 0x0a000, 0x0afff, rcram_w },
-	{ 0x0b000, 0x0b001, z80_busreq_w8 },
-	{ 0x0c000, 0x0c001, tx1_scolst_w8 },
-	{ 0x0d000, 0x0d003, slincs_w8 },
-	{ 0x0e000, 0x0e001, slock_w8 },
-	{ 0x0f000, 0x0f001, resume_math_w },
-	{ 0x10000, 0x1ffff, z80_shared_w8 },
-	{ 0x20000, 0x3ffff, MWA_ROM },
-	{ 0x60000, 0x7ffff, MWA_ROM },
-	{ 0xa0000, 0xbffff, MWA_ROM },
-	{ 0xe0000, 0xfffff, MWA_ROM },
-	{ 0x00000, 0xfffff, MWA_NOP },	/* unmapped (not in the save states) */
-MEMORY_END
+	AM_RANGE(0x20000, 0x3ffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x60000, 0x7ffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xa0000, 0xbffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xe0000, 0xfffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x00000, 0xfffff) AM_NOP
+ADDRESS_MAP_END
 
 /* the ROM is at 0x4000-0x7fff, mirrored (0xf8000): its 0x5000-0x7fff are
    read through the arithmetic unit, its mirrors are plain ROM */
-static MEMORY_READ_START( tx1_math_readmem )
-	{ 0x00000, 0x007ff, math_ram_r },
-	{ 0x00800, 0x00fff, tx1_spcs_ram_r8 },
-	{ 0x01000, 0x01fff, rcram_r },
-	{ 0x02000, 0x022ff, objram_r },
-	{ 0x03000, 0x03fff, tx1_math_r8 },
-	{ 0x04000, 0x04fff, MRA_ROM },
-	{ 0x05000, 0x07fff, tx1_spcs_rom_r8 },
-	{ 0x08000, 0xfffff, MRA_ROM },
-	{ 0x00000, 0xfffff, MRA_NOP },	/* unmapped (not in the save states) */
-MEMORY_END
 
-static MEMORY_WRITE_START( tx1_math_writemem )
-	{ 0x00000, 0x007ff, math_ram_w },
-	{ 0x00800, 0x00fff, tx1_spcs_ram_w8 },
-	{ 0x01000, 0x01fff, rcram_w },
-	{ 0x02000, 0x022ff, objram_w },
-	{ 0x02400, 0x027ff, bankcs_w8 },
-	{ 0x02800, 0x02bff, halt_math_w },
-	{ 0x02c00, 0x02fff, flgcs_w8 },
-	{ 0x03000, 0x03fff, tx1_math_w8 },
-	{ 0x04000, 0xfffff, MWA_ROM },
-	{ 0x00000, 0xfffff, MWA_NOP },	/* unmapped (not in the save states) */
-MEMORY_END
+static ADDRESS_MAP_START( tx1_math_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x00000, 0x007ff) AM_READWRITE(math_ram_r, math_ram_w)
+	AM_RANGE(0x00800, 0x00fff) AM_READWRITE(tx1_spcs_ram_r8, tx1_spcs_ram_w8)
+	AM_RANGE(0x01000, 0x01fff) AM_READWRITE(rcram_r, rcram_w)
+	AM_RANGE(0x02000, 0x022ff) AM_READWRITE(objram_r, objram_w)
+	AM_RANGE(0x02400, 0x027ff) AM_WRITE(bankcs_w8)
+	AM_RANGE(0x02800, 0x02bff) AM_WRITE(halt_math_w)
+	AM_RANGE(0x02c00, 0x02fff) AM_WRITE(flgcs_w8)
+	AM_RANGE(0x03000, 0x03fff) AM_READWRITE(tx1_math_r8, tx1_math_w8)
+	AM_RANGE(0x04000, 0x04fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x04000, 0xfffff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x05000, 0x07fff) AM_READ(tx1_spcs_rom_r8)
+	AM_RANGE(0x08000, 0xfffff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x00000, 0xfffff) AM_NOP
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( tx1_sound_readmem )
-	{ 0x0000, 0x1fff, MRA_ROM },
-	{ 0x3000, 0x37ff, MRA_RAM },
-	{ 0x3800, 0x3fff, tx1_z80_ram_mirror_r },
-	{ 0x5000, 0x5003, ppi8255_0_r },
-	{ 0x6000, 0x6003, tx1_pit8253_r },
-	{ 0xb000, 0xbfff, tx1_ts_r },
-	{ 0x0000, 0xffff, MRA_NOP },	/* unmapped (not in the save states) */
-MEMORY_END
+static ADDRESS_MAP_START( tx1_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x3000, 0x37ff) AM_RAM AM_BASE(&tx1_z80_ram)
+	AM_RANGE(0x3800, 0x3fff) AM_READWRITE(tx1_z80_ram_mirror_r, tx1_z80_ram_mirror_w)
+	AM_RANGE(0x4000, 0x4000) AM_WRITE(tx1_z80_intreq_w)
+	AM_RANGE(0x5000, 0x5003) AM_READWRITE(ppi8255_0_r, ppi8255_0_w)
+	AM_RANGE(0x6000, 0x6003) AM_READWRITE(tx1_pit8253_r, tx1_pit8253_w)
+	AM_RANGE(0x7000, 0x7fff) AM_WRITE(tx1_ppi_latch_w)
+	AM_RANGE(0xb000, 0xbfff) AM_READWRITE(tx1_ts_r, tx1_ts_w)
+	AM_RANGE(0x0000, 0xffff) AM_NOP
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( tx1_sound_writemem )
-	{ 0x0000, 0x1fff, MWA_ROM },
-	{ 0x3000, 0x37ff, MWA_RAM, &tx1_z80_ram },
-	{ 0x3800, 0x3fff, tx1_z80_ram_mirror_w },
-	{ 0x4000, 0x4000, tx1_z80_intreq_w },
-	{ 0x5000, 0x5003, ppi8255_0_w },
-	{ 0x6000, 0x6003, tx1_pit8253_w },
-	{ 0x7000, 0x7fff, tx1_ppi_latch_w },
-	{ 0xb000, 0xbfff, tx1_ts_w },
-	{ 0x0000, 0xffff, MWA_NOP },	/* unmapped (not in the save states) */
-MEMORY_END
-
-static PORT_WRITE_START( tx1_sound_writeport )
-	{ 0x40, 0x40, AY8910_write_port_0_w },
-	{ 0x41, 0x41, AY8910_control_port_0_w },
-PORT_END
+static ADDRESS_MAP_START( tx1_sound_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x40, 0x40) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x41, 0x41) AM_WRITE(AY8910_control_port_0_w)
+ADDRESS_MAP_END
 
 
 /*************************************
@@ -290,139 +253,86 @@ PORT_END
  *
  *************************************/
 
-static MEMORY_READ_START( buggyboy_main_readmem )
-	{ 0x00000, 0x03fff, MRA_RAM },
-	{ 0x04000, 0x04fff, crtc_r8 },
-	{ 0x08000, 0x09fff, vram_r },
-	{ 0x0a000, 0x0afff, rcram_r },
-	{ 0x0b000, 0x0b001, dipswitches_r8 },
-	{ 0x0f000, 0x0f003, MRA_NOP },		/* watchdog */
-	{ 0x10000, 0x1ffff, z80_shared_r8 },
-	{ 0x20000, 0x2ffff, MRA_ROM },
-	{ 0xf0000, 0xfffff, MRA_ROM },
-	{ 0x00000, 0xfffff, MRA_NOP },	/* unmapped (not in the save states) */
-MEMORY_END
+static ADDRESS_MAP_START( buggyboy_main_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x00000, 0x03fff) AM_RAM AM_BASE(&generic_nvram) AM_SIZE(&generic_nvram_size)
+	AM_RANGE(0x04000, 0x04fff) AM_READWRITE(crtc_r8, crtc_w8)
+	AM_RANGE(0x08000, 0x09fff) AM_READWRITE(vram_r, vram_w)
+	AM_RANGE(0x0a000, 0x0afff) AM_READWRITE(rcram_r, rcram_w)
+	AM_RANGE(0x0b000, 0x0b001) AM_READWRITE(dipswitches_r8, z80_busreq_w8)
+	AM_RANGE(0x0c000, 0x0c001) AM_WRITE(bb_scolst_w8)
+	AM_RANGE(0x0d000, 0x0d003) AM_WRITE(slincs_w8)
+	AM_RANGE(0x0e000, 0x0e001) AM_WRITE(bb_sky_w8)
+	AM_RANGE(0x0f000, 0x0f003) AM_READWRITE(MRA8_NOP, resume_math_w)	/* watchdog */
+	AM_RANGE(0x10000, 0x1ffff) AM_READWRITE(z80_shared_r8, z80_shared_w8)
+	AM_RANGE(0x20000, 0x2ffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xf0000, 0xfffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x00000, 0xfffff) AM_NOP
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( buggyboy_main_writemem )
-	{ 0x00000, 0x03fff, MWA_RAM, &generic_nvram, &generic_nvram_size },
-	{ 0x04000, 0x04fff, crtc_w8 },
-	{ 0x08000, 0x09fff, vram_w },
-	{ 0x0a000, 0x0afff, rcram_w },
-	{ 0x0b000, 0x0b001, z80_busreq_w8 },
-	{ 0x0c000, 0x0c001, bb_scolst_w8 },
-	{ 0x0d000, 0x0d003, slincs_w8 },
-	{ 0x0e000, 0x0e001, bb_sky_w8 },
-	{ 0x0f000, 0x0f003, resume_math_w },
-	{ 0x10000, 0x1ffff, z80_shared_w8 },
-	{ 0x20000, 0x2ffff, MWA_ROM },
-	{ 0xf0000, 0xfffff, MWA_ROM },
-	{ 0x00000, 0xfffff, MWA_NOP },	/* unmapped (not in the save states) */
-MEMORY_END
+static ADDRESS_MAP_START( buggybjr_main_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x00000, 0x03fff) AM_RAM AM_BASE(&generic_nvram) AM_SIZE(&generic_nvram_size)
+	AM_RANGE(0x04000, 0x04fff) AM_READWRITE(crtc_r8, crtc_w8)
+	AM_RANGE(0x08000, 0x08fff) AM_READWRITE(vram_r, vram_w)
+	AM_RANGE(0x0a000, 0x0afff) AM_READWRITE(rcram_r, rcram_w)
+	AM_RANGE(0x0b000, 0x0b001) AM_READWRITE(dipswitches_r8, z80_busreq_w8)
+	AM_RANGE(0x0c000, 0x0c001) AM_WRITE(bb_scolst_w8)
+	AM_RANGE(0x0d000, 0x0d003) AM_WRITE(slincs_w8)
+	AM_RANGE(0x0e000, 0x0e001) AM_WRITE(bb_sky_w8)
+	AM_RANGE(0x0f000, 0x0f003) AM_READWRITE(MRA8_NOP, resume_math_w)	/* watchdog */
+	AM_RANGE(0x10000, 0x1ffff) AM_READWRITE(z80_shared_r8, z80_shared_w8)
+	AM_RANGE(0x20000, 0x2ffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xf0000, 0xfffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x00000, 0xfffff) AM_NOP
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( buggybjr_main_readmem )
-	{ 0x00000, 0x03fff, MRA_RAM },
-	{ 0x04000, 0x04fff, crtc_r8 },
-	{ 0x08000, 0x08fff, vram_r },
-	{ 0x0a000, 0x0afff, rcram_r },
-	{ 0x0b000, 0x0b001, dipswitches_r8 },
-	{ 0x0f000, 0x0f003, MRA_NOP },		/* watchdog */
-	{ 0x10000, 0x1ffff, z80_shared_r8 },
-	{ 0x20000, 0x2ffff, MRA_ROM },
-	{ 0xf0000, 0xfffff, MRA_ROM },
-	{ 0x00000, 0xfffff, MRA_NOP },	/* unmapped (not in the save states) */
-MEMORY_END
-
-static MEMORY_WRITE_START( buggybjr_main_writemem )
-	{ 0x00000, 0x03fff, MWA_RAM, &generic_nvram, &generic_nvram_size },
-	{ 0x04000, 0x04fff, crtc_w8 },
-	{ 0x08000, 0x08fff, vram_w },
-	{ 0x0a000, 0x0afff, rcram_w },
-	{ 0x0b000, 0x0b001, z80_busreq_w8 },
-	{ 0x0c000, 0x0c001, bb_scolst_w8 },
-	{ 0x0d000, 0x0d003, slincs_w8 },
-	{ 0x0e000, 0x0e001, bb_sky_w8 },
-	{ 0x0f000, 0x0f003, resume_math_w },
-	{ 0x10000, 0x1ffff, z80_shared_w8 },
-	{ 0x20000, 0x2ffff, MWA_ROM },
-	{ 0xf0000, 0xfffff, MWA_ROM },
-	{ 0x00000, 0xfffff, MWA_NOP },	/* unmapped (not in the save states) */
-MEMORY_END
-
-static MEMORY_READ_START( buggyboy_math_readmem )
-	{ 0x00000, 0x007ff, math_ram_r },
-	{ 0x00800, 0x00fff, bb_spcs_ram_r8 },
-	{ 0x01000, 0x01fff, rcram_r },
-	{ 0x02000, 0x022ff, objram_r },
-	{ 0x03000, 0x03fff, bb_math_r8 },
-	{ 0x04000, 0x04fff, MRA_ROM },
-	{ 0x05000, 0x07fff, bb_spcs_rom_r8 },
-	{ 0x08000, 0xfffff, MRA_ROM },
-	{ 0x00000, 0xfffff, MRA_NOP },	/* unmapped (not in the save states) */
-MEMORY_END
-
-static MEMORY_WRITE_START( buggyboy_math_writemem )
-	{ 0x00000, 0x007ff, math_ram_w },
-	{ 0x00800, 0x00fff, bb_spcs_ram_w8 },
-	{ 0x01000, 0x01fff, rcram_w },
-	{ 0x02000, 0x022ff, objram_w },
-	{ 0x02400, 0x024ff, gas_w8 },
-	{ 0x03000, 0x03fff, bb_math_w8 },
-	{ 0x04000, 0xfffff, MWA_ROM },
-	{ 0x00000, 0xfffff, MWA_NOP },	/* unmapped (not in the save states) */
-MEMORY_END
+static ADDRESS_MAP_START( buggyboy_math_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x00000, 0x007ff) AM_READWRITE(math_ram_r, math_ram_w)
+	AM_RANGE(0x00800, 0x00fff) AM_READWRITE(bb_spcs_ram_r8, bb_spcs_ram_w8)
+	AM_RANGE(0x01000, 0x01fff) AM_READWRITE(rcram_r, rcram_w)
+	AM_RANGE(0x02000, 0x022ff) AM_READWRITE(objram_r, objram_w)
+	AM_RANGE(0x02400, 0x024ff) AM_WRITE(gas_w8)
+	AM_RANGE(0x03000, 0x03fff) AM_READWRITE(bb_math_r8, bb_math_w8)
+	AM_RANGE(0x04000, 0x04fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x04000, 0xfffff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x05000, 0x07fff) AM_READ(bb_spcs_rom_r8)
+	AM_RANGE(0x08000, 0xfffff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x00000, 0xfffff) AM_NOP
+ADDRESS_MAP_END
 
 /* Buggy Boy Sound PCB TC033A */
-static MEMORY_READ_START( buggyboy_sound_readmem )
-	{ 0x0000, 0x3fff, MRA_ROM },
-	{ 0x4000, 0x47ff, MRA_RAM },
-	{ 0x6000, 0x6001, bb_analog_r },
-	{ 0x6800, 0x6803, ppi8255_0_r },
-	{ 0x7000, 0x7003, tx1_pit8253_r },
-	{ 0xc000, 0xc7ff, tx1_ts_r },
-	{ 0x0000, 0xffff, MRA_NOP },	/* unmapped (not in the save states) */
-MEMORY_END
 
-static MEMORY_WRITE_START( buggyboy_sound_writemem )
-	{ 0x0000, 0x3fff, MWA_ROM },
-	{ 0x4000, 0x47ff, MWA_RAM, &tx1_z80_ram },
-	{ 0x6800, 0x6803, ppi8255_0_w },
-	{ 0x7000, 0x7003, tx1_pit8253_w },
-	{ 0x7800, 0x7800, tx1_z80_intreq_w },
-	{ 0xc000, 0xc7ff, tx1_ts_w },
-	{ 0x0000, 0xffff, MWA_NOP },	/* unmapped (not in the save states) */
-MEMORY_END
+static ADDRESS_MAP_START( buggyboy_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x4000, 0x47ff) AM_RAM AM_BASE(&tx1_z80_ram)
+	AM_RANGE(0x6000, 0x6001) AM_READ(bb_analog_r)
+	AM_RANGE(0x6800, 0x6803) AM_READWRITE(ppi8255_0_r, ppi8255_0_w)
+	AM_RANGE(0x7000, 0x7003) AM_READWRITE(tx1_pit8253_r, tx1_pit8253_w)
+	AM_RANGE(0x7800, 0x7800) AM_WRITE(tx1_z80_intreq_w)
+	AM_RANGE(0xc000, 0xc7ff) AM_READWRITE(tx1_ts_r, tx1_ts_w)
+	AM_RANGE(0x0000, 0xffff) AM_NOP
+ADDRESS_MAP_END
 
 /* Buggy Boy Jr Sound PCB TC043 */
-static MEMORY_READ_START( buggybjr_sound_readmem )
-	{ 0x0000, 0x3fff, MRA_ROM },
-	{ 0x4000, 0x47ff, MRA_RAM },
-	{ 0x5000, 0x5003, tx1_pit8253_r },
-	{ 0x6000, 0x6001, bbjr_analog_r },
-	{ 0xc000, 0xc7ff, tx1_ts_r },
-	{ 0x0000, 0xffff, MRA_NOP },	/* unmapped (not in the save states) */
-MEMORY_END
 
-static MEMORY_WRITE_START( buggybjr_sound_writemem )
-	{ 0x0000, 0x3fff, MWA_ROM },
-	{ 0x4000, 0x47ff, MWA_RAM, &tx1_z80_ram },
-	{ 0x5000, 0x5003, tx1_pit8253_w },
-	{ 0x7000, 0x7000, tx1_z80_intreq_w },
-	{ 0xc000, 0xc7ff, tx1_ts_w },
-	{ 0x0000, 0xffff, MWA_NOP },	/* unmapped (not in the save states) */
-MEMORY_END
+static ADDRESS_MAP_START( buggybjr_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x4000, 0x47ff) AM_RAM AM_BASE(&tx1_z80_ram)
+	AM_RANGE(0x5000, 0x5003) AM_READWRITE(tx1_pit8253_r, tx1_pit8253_w)
+	AM_RANGE(0x6000, 0x6001) AM_READ(bbjr_analog_r)
+	AM_RANGE(0x7000, 0x7000) AM_WRITE(tx1_z80_intreq_w)
+	AM_RANGE(0xc000, 0xc7ff) AM_READWRITE(tx1_ts_r, tx1_ts_w)
+	AM_RANGE(0x0000, 0xffff) AM_NOP
+ADDRESS_MAP_END
 
 /* Common */
-static PORT_READ_START( buggyboy_sound_readport )
-	{ 0x40, 0x40, AY8910_read_port_0_r },
-	{ 0x80, 0x80, AY8910_read_port_1_r },
-PORT_END
 
-static PORT_WRITE_START( buggyboy_sound_writeport )
-	{ 0x40, 0x40, AY8910_write_port_0_w },
-	{ 0x41, 0x41, AY8910_control_port_0_w },
-	{ 0x80, 0x80, AY8910_write_port_1_w },
-	{ 0x81, 0x81, AY8910_control_port_1_w },
-PORT_END
+static ADDRESS_MAP_START( buggyboy_sound_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x40, 0x40) AM_READWRITE(AY8910_read_port_0_r, AY8910_write_port_0_w)
+	AM_RANGE(0x41, 0x41) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x80, 0x80) AM_READWRITE(AY8910_read_port_1_r, AY8910_write_port_1_w)
+	AM_RANGE(0x81, 0x81) AM_WRITE(AY8910_control_port_1_w)
+ADDRESS_MAP_END
 
 
 /*************************************
@@ -677,8 +587,8 @@ INPUT_PORTS_END
  *
  *************************************/
 
-static READ_HANDLER( tx1_ppi_portc_r ) { return readinputport(TX1_PORT_PPI_C); }
-static READ_HANDLER( bb_ppi_porta_r )  { return readinputport(TX1_PORT_PPI_A); }
+static READ8_HANDLER( tx1_ppi_portc_r ) { return readinputport(TX1_PORT_PPI_C); }
+static READ8_HANDLER( bb_ppi_porta_r )  { return readinputport(TX1_PORT_PPI_A); }
 
 static ppi8255_interface tx1_ppi8255_intf =
 {
@@ -859,15 +769,15 @@ static MACHINE_DRIVER_START( tx1 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(I86, CPU_MASTER_CLOCK / 3)
-	MDRV_CPU_MEMORY(tx1_main_readmem, tx1_main_writemem)
+	MDRV_CPU_PROGRAM_MAP(tx1_main_map, 0)
 
 	MDRV_CPU_ADD(I86, CPU_MASTER_CLOCK / 3)
-	MDRV_CPU_MEMORY(tx1_math_readmem, tx1_math_writemem)
+	MDRV_CPU_PROGRAM_MAP(tx1_math_map, 0)
 
 	MDRV_CPU_ADD(Z80, TX1_PIXEL_CLOCK / 2)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(tx1_sound_readmem, tx1_sound_writemem)
-	MDRV_CPU_PORTS(0, tx1_sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(tx1_sound_map, 0)
+	MDRV_CPU_IO_MAP(tx1_sound_portmap, 0)
 	MDRV_CPU_PERIODIC_INT(tx1_z80_irq, TX1_PIXEL_CLOCK / 4 / 2048 / 2)
 
 	MDRV_FRAMES_PER_SECOND((double)TX1_PIXEL_CLOCK / (TX1_HTOTAL * TX1_VTOTAL))
@@ -899,15 +809,15 @@ static MACHINE_DRIVER_START( buggyboy )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(I86, CPU_MASTER_CLOCK / 3)
-	MDRV_CPU_MEMORY(buggyboy_main_readmem, buggyboy_main_writemem)
+	MDRV_CPU_PROGRAM_MAP(buggyboy_main_map, 0)
 
 	MDRV_CPU_ADD(I86, CPU_MASTER_CLOCK / 3)
-	MDRV_CPU_MEMORY(buggyboy_math_readmem, buggyboy_math_writemem)
+	MDRV_CPU_PROGRAM_MAP(buggyboy_math_map, 0)
 
 	MDRV_CPU_ADD(Z80, BUGGYBOY_ZCLK / 2)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(buggyboy_sound_readmem, buggyboy_sound_writemem)
-	MDRV_CPU_PORTS(buggyboy_sound_readport, buggyboy_sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(buggyboy_sound_map, 0)
+	MDRV_CPU_IO_MAP(buggyboy_sound_portmap, 0)
 	MDRV_CPU_PERIODIC_INT(tx1_z80_irq, BUGGYBOY_ZCLK / 2 / 4 / 2048)
 
 	MDRV_FRAMES_PER_SECOND((double)BB_PIXEL_CLOCK / (BB_HTOTAL * BB_VTOTAL))
@@ -939,15 +849,15 @@ static MACHINE_DRIVER_START( buggybjr )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(I86, CPU_MASTER_CLOCK / 3)
-	MDRV_CPU_MEMORY(buggybjr_main_readmem, buggybjr_main_writemem)
+	MDRV_CPU_PROGRAM_MAP(buggybjr_main_map, 0)
 
 	MDRV_CPU_ADD(I86, CPU_MASTER_CLOCK / 3)
-	MDRV_CPU_MEMORY(buggyboy_math_readmem, buggyboy_math_writemem)
+	MDRV_CPU_PROGRAM_MAP(buggyboy_math_map, 0)
 
 	MDRV_CPU_ADD(Z80, BUGGYBOY_ZCLK / 2)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(buggybjr_sound_readmem, buggybjr_sound_writemem)
-	MDRV_CPU_PORTS(buggyboy_sound_readport, buggyboy_sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(buggybjr_sound_map, 0)
+	MDRV_CPU_IO_MAP(buggyboy_sound_portmap, 0)
 	MDRV_CPU_PERIODIC_INT(tx1_z80_irq, BUGGYBOY_ZCLK / 2 / 4 / 2048)
 
 	MDRV_FRAMES_PER_SECOND((double)BB_PIXEL_CLOCK / (BB_HTOTAL * BB_VTOTAL))

@@ -1,4 +1,5 @@
 #include "driver.h"
+#include "state.h"
 
 data8_t *usg_videoram,*usg_charram;
 
@@ -44,6 +45,15 @@ static void get_usg_tile_info(int tile_index)
 	SET_TILE_INFO(0,tileno,colour,0)
 }
 
+
+static void usg_video_postload(void)
+{
+	int i;
+	for (i = 0; i < 0x100; i++)
+		decodechar(Machine->gfx[0], i, usg_charram, Machine->drv->gfxdecodeinfo[0].gfxlayout);
+	tilemap_mark_all_tiles_dirty(usg_tilemap);
+}
+
 VIDEO_START(usg)
 {
 	usg_tilemap = tilemap_create(get_usg_tile_info,tilemap_scan_rows,TILEMAP_OPAQUE, 8, 8,64,32);
@@ -51,17 +61,18 @@ VIDEO_START(usg)
 	if (!usg_tilemap)
 		return 1;
 
+	state_save_register_func_postload(usg_video_postload);
 	return 0;
 }
 
 
-WRITE_HANDLER( usg_videoram_w )
+WRITE8_HANDLER( usg_videoram_w )
 {
 	usg_videoram[offset] = data;
 	tilemap_mark_tile_dirty(usg_tilemap,offset/2);
 }
 
-WRITE_HANDLER( usg_charram_w )
+WRITE8_HANDLER( usg_charram_w )
 {
 	usg_charram[offset] = data;
 

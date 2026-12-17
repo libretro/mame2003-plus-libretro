@@ -12,6 +12,7 @@
 ******************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 
@@ -282,6 +283,8 @@ WRITE16_HANDLER( inufuku_text_videoram_w )
 
 ******************************************************************************/
 
+void inufuku_driver_register_state(void);
+
 VIDEO_START( inufuku )
 {
 	dunk_sprite_buffer = auto_malloc(0x2000);
@@ -293,6 +296,16 @@ VIDEO_START( inufuku )
 
 	tilemap_set_transparent_pen(inufuku_bg_tilemap, 255);
 	tilemap_set_transparent_pen(inufuku_text_tilemap, 255);
+
+	state_save_register_UINT16("inufuku", 0, "dunk_sprite_buffer", dunk_sprite_buffer, 0x2000/2);
+	state_save_register_int("inufuku", 0, "bg_scrollx", &inufuku_bg_scrollx);
+	state_save_register_int("inufuku", 0, "bg_scrolly", &inufuku_bg_scrolly);
+	state_save_register_int("inufuku", 0, "text_scrollx", &inufuku_text_scrollx);
+	state_save_register_int("inufuku", 0, "text_scrolly", &inufuku_text_scrolly);
+	state_save_register_int("inufuku", 0, "bg_raster", &inufuku_bg_raster);
+	state_save_register_int("inufuku", 0, "bg_palettebank", &inufuku_bg_palettebank);
+	state_save_register_int("inufuku", 0, "text_palettebank", &inufuku_text_palettebank);
+	inufuku_driver_register_state();
 
 	return 0;
 }

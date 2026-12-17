@@ -100,6 +100,7 @@ enum { IPT_END=1,IPT_PORT,
 	/* 8 player support */
 	IPT_START5, IPT_START6, IPT_START7, IPT_START8,
 	IPT_COIN5, IPT_COIN6, IPT_COIN7, IPT_COIN8,
+	IPT_INCLUDE, IPT_MODIFY,
 	__ipt_max
 };
 
@@ -195,6 +196,15 @@ enum { IPT_END=1,IPT_PORT,
 /* start of a new input port */
 #define PORT_START \
 	{ 0, 0, IPT_PORT, 0 },
+
+#define PORT_START_TAG(tag_) \
+	{ 0, 0, IPT_PORT, tag_ },
+
+#define PORT_INCLUDE(name) \
+	{ 0, 0, IPT_INCLUDE, (const char *)input_ports_##name },
+
+#define PORT_MODIFY(tag_) \
+	{ 0, 0, IPT_MODIFY, tag_ },
 
 /* input bit definition */
 #define PORT_BIT_NAME(mask,default,type,name) \
@@ -326,6 +336,7 @@ const char *input_port_name(const struct InputPort *in);
 InputSeq* input_port_type_seq(int type);
 InputSeq* input_port_seq(const struct InputPort *in);
 
+const struct InputPortTiny *input_port_resolve(const struct InputPortTiny *src);
 struct InputPort* input_port_allocate(const struct InputPortTiny *src);
 void input_port_free(struct InputPort* dst);
 
@@ -336,36 +347,39 @@ void update_input_ports(void);	/* called by cpuintrf.c - not for external use */
 void inputport_vblank_end(void);	/* called by cpuintrf.c - not for external use */
 
 int readinputport(int port);
-READ_HANDLER( input_port_0_r );
-READ_HANDLER( input_port_1_r );
-READ_HANDLER( input_port_2_r );
-READ_HANDLER( input_port_3_r );
-READ_HANDLER( input_port_4_r );
-READ_HANDLER( input_port_5_r );
-READ_HANDLER( input_port_6_r );
-READ_HANDLER( input_port_7_r );
-READ_HANDLER( input_port_8_r );
-READ_HANDLER( input_port_9_r );
-READ_HANDLER( input_port_10_r );
-READ_HANDLER( input_port_11_r );
-READ_HANDLER( input_port_12_r );
-READ_HANDLER( input_port_13_r );
-READ_HANDLER( input_port_14_r );
-READ_HANDLER( input_port_15_r );
-READ_HANDLER( input_port_16_r );
-READ_HANDLER( input_port_17_r );
-READ_HANDLER( input_port_18_r );
-READ_HANDLER( input_port_19_r );
-READ_HANDLER( input_port_20_r );
-READ_HANDLER( input_port_21_r );
-READ_HANDLER( input_port_22_r );
-READ_HANDLER( input_port_23_r );
-READ_HANDLER( input_port_24_r );
-READ_HANDLER( input_port_25_r );
-READ_HANDLER( input_port_26_r );
-READ_HANDLER( input_port_27_r );
-READ_HANDLER( input_port_28_r );
-READ_HANDLER( input_port_29_r );
+int port_tag_to_index(const char *tag);
+UINT32 readinputportbytag(const char *tag);
+UINT32 readinputportbytag_safe(const char *tag, UINT32 defvalue);
+READ8_HANDLER( input_port_0_r );
+READ8_HANDLER( input_port_1_r );
+READ8_HANDLER( input_port_2_r );
+READ8_HANDLER( input_port_3_r );
+READ8_HANDLER( input_port_4_r );
+READ8_HANDLER( input_port_5_r );
+READ8_HANDLER( input_port_6_r );
+READ8_HANDLER( input_port_7_r );
+READ8_HANDLER( input_port_8_r );
+READ8_HANDLER( input_port_9_r );
+READ8_HANDLER( input_port_10_r );
+READ8_HANDLER( input_port_11_r );
+READ8_HANDLER( input_port_12_r );
+READ8_HANDLER( input_port_13_r );
+READ8_HANDLER( input_port_14_r );
+READ8_HANDLER( input_port_15_r );
+READ8_HANDLER( input_port_16_r );
+READ8_HANDLER( input_port_17_r );
+READ8_HANDLER( input_port_18_r );
+READ8_HANDLER( input_port_19_r );
+READ8_HANDLER( input_port_20_r );
+READ8_HANDLER( input_port_21_r );
+READ8_HANDLER( input_port_22_r );
+READ8_HANDLER( input_port_23_r );
+READ8_HANDLER( input_port_24_r );
+READ8_HANDLER( input_port_25_r );
+READ8_HANDLER( input_port_26_r );
+READ8_HANDLER( input_port_27_r );
+READ8_HANDLER( input_port_28_r );
+READ8_HANDLER( input_port_29_r );
 
 READ16_HANDLER( input_port_0_word_r );
 READ16_HANDLER( input_port_1_word_r );
@@ -397,6 +411,40 @@ READ16_HANDLER( input_port_26_word_r );
 READ16_HANDLER( input_port_27_word_r );
 READ16_HANDLER( input_port_28_word_r );
 READ16_HANDLER( input_port_29_word_r );
+READ32_HANDLER( input_port_0_dword_r );
+READ32_HANDLER( input_port_1_dword_r );
+READ32_HANDLER( input_port_2_dword_r );
+READ32_HANDLER( input_port_3_dword_r );
+READ32_HANDLER( input_port_4_dword_r );
+READ32_HANDLER( input_port_5_dword_r );
+READ32_HANDLER( input_port_6_dword_r );
+READ32_HANDLER( input_port_7_dword_r );
+READ32_HANDLER( input_port_8_dword_r );
+READ32_HANDLER( input_port_9_dword_r );
+READ32_HANDLER( input_port_10_dword_r );
+READ32_HANDLER( input_port_11_dword_r );
+READ32_HANDLER( input_port_12_dword_r );
+READ32_HANDLER( input_port_13_dword_r );
+READ32_HANDLER( input_port_14_dword_r );
+READ32_HANDLER( input_port_15_dword_r );
+READ32_HANDLER( input_port_16_dword_r );
+READ32_HANDLER( input_port_17_dword_r );
+READ32_HANDLER( input_port_18_dword_r );
+READ32_HANDLER( input_port_19_dword_r );
+READ32_HANDLER( input_port_20_dword_r );
+READ32_HANDLER( input_port_21_dword_r );
+READ32_HANDLER( input_port_22_dword_r );
+READ32_HANDLER( input_port_23_dword_r );
+READ32_HANDLER( input_port_24_dword_r );
+READ32_HANDLER( input_port_25_dword_r );
+READ32_HANDLER( input_port_26_dword_r );
+READ32_HANDLER( input_port_27_dword_r );
+READ32_HANDLER( input_port_28_dword_r );
+READ32_HANDLER( input_port_29_dword_r );
+
+read8_handler port_tag_to_handler8(const char *tag);
+read16_handler port_tag_to_handler16(const char *tag);
+read32_handler port_tag_to_handler32(const char *tag);
 
 struct ipd
 {

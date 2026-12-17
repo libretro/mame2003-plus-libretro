@@ -86,7 +86,7 @@ PALETTE_INIT( pacland )
 	}
 }
 
-WRITE_HANDLER( pacland_videoram_w )
+WRITE8_HANDLER( pacland_videoram_w )
 {
 	if (videoram[offset] != data)
 	{
@@ -95,7 +95,7 @@ WRITE_HANDLER( pacland_videoram_w )
 	}
 }
 
-WRITE_HANDLER( pacland_videoram2_w )
+WRITE8_HANDLER( pacland_videoram2_w )
 {
 	if (pacland_videoram2[offset] != data)
 	{
@@ -104,7 +104,7 @@ WRITE_HANDLER( pacland_videoram2_w )
 	}
 }
 
-WRITE_HANDLER( pacland_scroll0_w )
+WRITE8_HANDLER( pacland_scroll0_w )
 {
 	int row;
 
@@ -114,18 +114,14 @@ WRITE_HANDLER( pacland_scroll0_w )
 	}
 }
 
-WRITE_HANDLER( pacland_scroll1_w )
+WRITE8_HANDLER( pacland_scroll1_w )
 {
 	tilemap_set_scrollx(bg_tilemap, 0, data + 256 * offset);
 }
 
-WRITE_HANDLER( pacland_bankswitch_w )
+WRITE8_HANDLER( pacland_bankswitch_w )
 {
-	int bankaddress;
-	UINT8 *RAM = memory_region(REGION_CPU1);
-
-	bankaddress = 0x10000 + ((data & 0x07) << 13);
-	cpu_setbank(1,&RAM[bankaddress]);
+	memory_set_bank(1, data & 0x07);
 
 /*	pbc = data & 0x20;*/
 
@@ -165,7 +161,7 @@ WRITE_HANDLER( pacland_bankswitch_w )
 	}
 }
 
-WRITE_HANDLER( pacland_flipscreen_w )
+WRITE8_HANDLER( pacland_flipscreen_w )
 {
 	flip_screen_set(~data & 0xa0);
 }

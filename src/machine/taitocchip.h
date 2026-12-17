@@ -16,8 +16,7 @@
 #define TAITOCCHIP_H
 
 /* the MCU's memory map, for MDRV_CPU_MEMORY */
-extern const struct Memory_ReadAddress taitocchip_readmem[];
-extern const struct Memory_WriteAddress taitocchip_writemem[];
+ADDRESS_MAP_EXTERN(taitocchip_map);
 
 /* reset the banks and the ASIC registers, register the save state */
 void taitocchip_init(int mcu_cpu);

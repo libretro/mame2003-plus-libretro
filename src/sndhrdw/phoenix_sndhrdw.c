@@ -10,6 +10,7 @@
 
 #include <math.h>
 #include "driver.h"
+#include "state.h"
 
 /****************************************************************************
  * 4006
@@ -55,9 +56,36 @@ static int tone2_level;
 
 static UINT32 *poly18 = NULL;
 
-static INLINE int tone1_vco1(int samplerate)
+static int tone1_vco1_output;
+static int tone1_vco1_counter;
+static int tone1_vco1_level;
+static int tone1_vco2_output;
+static int tone1_vco2_counter;
+static int tone1_vco2_level;
+static int tone1_vco_counter;
+static int tone1_vco_level;
+static int tone1_vco_rate;
+static int tone1_vco_charge;
+static int tone1_counter;
+static int tone1_divisor;
+static int tone1_output;
+static int tone2_vco_counter;
+static int tone2_vco_level;
+static int tone2_counter;
+static int tone2_divisor;
+static int tone2_output;
+static int update_c24_counter;
+static int update_c24_level;
+static int update_c25_counter;
+static int update_c25_level;
+static int noise_counter;
+static int noise_polyoffs;
+static int noise_polybit;
+static int noise_lowpass_counter;
+static int noise_lowpass_polybit;
+
+INLINE int tone1_vco1(int samplerate)
 {
-    static int output, counter, level;
 	/*
 	 * L447 (NE555): Ra=47k, Rb=100k, C = 0.01uF, 0.48uF, 1.01uF or 1.48uF
      * charge times = 0.639*(Ra+Rb)*C = 0.0092s, 0.0451s, 0.0949s, 0.1390s
@@ -83,46 +111,45 @@ static INLINE int tone1_vco1(int samplerate)
 			VMAX*2/3/(0.693*R41*C18d)
         }
 	};
-	if( output )
+	if( tone1_vco1_output )
 	{
-		if (level > VMAX*1/3)
+		if (tone1_vco1_level > VMAX*1/3)
 		{
-			counter -= rate[1][tone1_vco1_cap];
-			if( counter <= 0 )
+			tone1_vco1_counter -= rate[1][tone1_vco1_cap];
+			if( tone1_vco1_counter <= 0 )
 			{
-				int steps = -counter / samplerate + 1;
-				counter += steps * samplerate;
-				if( (level -= steps) <= VMAX*1/3 )
+				int steps = -tone1_vco1_counter / samplerate + 1;
+				tone1_vco1_counter += steps * samplerate;
+				if( (tone1_vco1_level -= steps) <= VMAX*1/3 )
 				{
-					level = VMAX*1/3;
-                    output = 0;
+					tone1_vco1_level = VMAX*1/3;
+                    tone1_vco1_output = 0;
 				}
 			}
 		}
 	}
 	else
 	{
-		if (level < VMAX*2/3)
+		if (tone1_vco1_level < VMAX*2/3)
 		{
-			counter -= rate[0][tone1_vco1_cap];
-			if( counter <= 0 )
+			tone1_vco1_counter -= rate[0][tone1_vco1_cap];
+			if( tone1_vco1_counter <= 0 )
 			{
-                int steps = -counter / samplerate + 1;
-				counter += steps * samplerate;
-				if( (level += steps) >= VMAX*2/3 )
+                int steps = -tone1_vco1_counter / samplerate + 1;
+				tone1_vco1_counter += steps * samplerate;
+				if( (tone1_vco1_level += steps) >= VMAX*2/3 )
 				{
-					level = VMAX*2/3;
-					output = 1;
+					tone1_vco1_level = VMAX*2/3;
+					tone1_vco1_output = 1;
 				}
 			}
 		}
 	}
-	return output;
+	return tone1_vco1_output;
 }
 
-static INLINE int tone1_vco2(int samplerate)
+INLINE int tone1_vco2(int samplerate)
 {
-	static int output, counter, level;
 
 	/*
 	 * L517 (NE555): Ra=570k, Rb=570k, C=10uF
@@ -133,64 +160,63 @@ static INLINE int tone1_vco2(int samplerate)
 	#define R43 570000
 	#define R44 570000
 
-	if( output )
+	if( tone1_vco2_output )
 	{
-		if (level > VMIN)
+		if (tone1_vco2_level > VMIN)
 		{
-			counter -= (int)(VMAX*2/3 / (0.693 * R44 * C20));
-			if( counter <= 0 )
+			tone1_vco2_counter -= (int)(VMAX*2/3 / (0.693 * R44 * C20));
+			if( tone1_vco2_counter <= 0 )
 			{
-				int steps = -counter / samplerate + 1;
-				counter += steps * samplerate;
-				if( (level -= steps) <= VMAX*1/3 )
+				int steps = -tone1_vco2_counter / samplerate + 1;
+				tone1_vco2_counter += steps * samplerate;
+				if( (tone1_vco2_level -= steps) <= VMAX*1/3 )
 				{
-					level = VMAX*1/3;
-					output = 0;
+					tone1_vco2_level = VMAX*1/3;
+					tone1_vco2_output = 0;
 				}
 			}
 		}
 	}
 	else
 	{
-		if (level < VMAX)
+		if (tone1_vco2_level < VMAX)
 		{
-			counter -= (int)(VMAX*2/3 / (0.693 * (R43 + R44) * C20));
-			if( counter <= 0 )
+			tone1_vco2_counter -= (int)(VMAX*2/3 / (0.693 * (R43 + R44) * C20));
+			if( tone1_vco2_counter <= 0 )
 			{
-				int steps = -counter / samplerate + 1;
-				counter += steps * samplerate;
-				if( (level += steps) >= VMAX*2/3 )
+				int steps = -tone1_vco2_counter / samplerate + 1;
+				tone1_vco2_counter += steps * samplerate;
+				if( (tone1_vco2_level += steps) >= VMAX*2/3 )
 				{
-					level = VMAX*2/3;
-					output = 1;
+					tone1_vco2_level = VMAX*2/3;
+					tone1_vco2_output = 1;
 				}
 			}
 		}
 	}
 
-	return output;
+	return tone1_vco2_output;
 }
 
-static INLINE int tone1_vco(int samplerate, int vco1, int vco2)
+INLINE int tone1_vco(int samplerate, int vco1, int vco2)
 {
-	static int counter, level, rate, charge;
 	int voltage;
 
-	if (level != charge)
+	if (tone1_vco_level != tone1_vco_charge)
     {
         /* charge or discharge C22 */
-        counter -= rate;
-        while( counter <= 0 )
+        tone1_vco_counter -= tone1_vco_rate;
+        while( tone1_vco_counter <= 0 )
         {
-            counter += samplerate;
-            if( level < charge )
+            tone1_vco_counter += samplerate;
+            if( tone1_vco_level < tone1_vco_charge )
             {
-				if( ++level == charge )
+				if( ++tone1_vco_level == tone1_vco_charge )
                     break;
             }
             else
             {
-				if( --level == charge )
+				if( --tone1_vco_level == tone1_vco_charge )
                     break;
             }
         }
@@ -215,9 +241,9 @@ static INLINE int tone1_vco(int samplerate, int vco1, int vco2)
 			 *			   |
 			 *			  0V
 			 */
-			charge = VMAX;
-			rate = (int)((charge - level) / (RP * C22));
-			voltage = level + (VMAX-level) * R46 / (R46 + R42);
+			tone1_vco_charge = VMAX;
+			tone1_vco_rate = (int)((tone1_vco_charge - tone1_vco_level) / (RP * C22));
+			voltage = tone1_vco_level + (VMAX-tone1_vco_level) * R46 / (R46 + R42);
 		}
 		else
 		{
@@ -232,12 +258,12 @@ static INLINE int tone1_vco(int samplerate, int vco1, int vco2)
 			 *			  0V
              */
 			/* simplification: charge = (R42 + R46) / (R42 + R45 + R46); */
-            charge = VMAX * 27 / 50;
-			if (charge >= level)
-				rate = (int)((charge - level) / (R45 * C22));
+            tone1_vco_charge = VMAX * 27 / 50;
+			if (tone1_vco_charge >= tone1_vco_level)
+				tone1_vco_rate = (int)((tone1_vco_charge - tone1_vco_level) / (R45 * C22));
 			else
-				rate = (int)((level - charge) / ((R46+R42) * C22));
-			voltage = level * R42 / (R46 + R42);
+				tone1_vco_rate = (int)((tone1_vco_level - tone1_vco_charge) / ((R46+R42) * C22));
+			voltage = tone1_vco_level * R42 / (R46 + R42);
 		}
 	}
 	else
@@ -255,12 +281,12 @@ static INLINE int tone1_vco(int samplerate, int vco1, int vco2)
 			 *			  0V
 			 */
 			/* simplification: charge = VMAX * R45 / (R42 + R45 + R46); */
-            charge = VMAX * 23 / 50;
-			if (charge >= level)
-				rate = (int)((charge - level) / ((R42 + R46) * C22));
+            tone1_vco_charge = VMAX * 23 / 50;
+			if (tone1_vco_charge >= tone1_vco_level)
+				tone1_vco_rate = (int)((tone1_vco_charge - tone1_vco_level) / ((R42 + R46) * C22));
 			else
-				rate = (int)((level - charge) / (R45 * C22));
-			voltage = level + (VMAX - level) * R46 / (R42 + R46);
+				tone1_vco_rate = (int)((tone1_vco_level - tone1_vco_charge) / (R45 * C22));
+			voltage = tone1_vco_level + (VMAX - tone1_vco_level) * R46 / (R42 + R46);
 		}
 		else
 		{
@@ -274,9 +300,9 @@ static INLINE int tone1_vco(int samplerate, int vco1, int vco2)
 			 *			   |
 			 *			  0V
 			 */
-			charge = VMIN;
-			rate = (int)((level - charge) / (RP * C22));
-			voltage = level * R42 / (R46 + R42);
+			tone1_vco_charge = VMIN;
+			tone1_vco_rate = (int)((tone1_vco_level - tone1_vco_charge) / (RP * C22));
+			voltage = tone1_vco_level * R42 / (R46 + R42);
 		}
 	}
 
@@ -286,33 +312,31 @@ static INLINE int tone1_vco(int samplerate, int vco1, int vco2)
 	return 24000*1/3 + 24000*2/3 * voltage / 32768;
 }
 
-static INLINE int tone1(int samplerate)
+INLINE int tone1(int samplerate)
 {
-	static int counter, divisor, output;
 	int vco1 = tone1_vco1(samplerate);
 	int vco2 = tone1_vco2(samplerate);
 	int frequency = tone1_vco(samplerate, vco1, vco2);
 
 	if( (sound_latch_a & 15) != 15 )
 	{
-		counter -= frequency;
-		while( counter <= 0 )
+		tone1_counter -= frequency;
+		while( tone1_counter <= 0 )
 		{
-			counter += samplerate;
-			if( ++divisor == 16 )
+			tone1_counter += samplerate;
+			if( ++tone1_divisor == 16 )
 			{
-				divisor = sound_latch_a & 15;
-				output ^= 1;
+				tone1_divisor = sound_latch_a & 15;
+				tone1_output ^= 1;
 			}
 		}
 	}
 
-	return output ? tone1_level : -tone1_level;
+	return tone1_output ? tone1_level : -tone1_level;
 }
 
-static INLINE int tone2_vco(int samplerate)
+INLINE int tone2_vco(int samplerate)
 {
-	static int counter, level;
 
 	/*
 	 * This is how the tone2 part of the circuit looks like.
@@ -354,24 +378,24 @@ static INLINE int tone2_vco(int samplerate)
 
 	if( (sound_latch_b & 0x10) == 0 )
 	{
-		counter -= (C7_MAX - level) * 12 / (R23 * C7) / 5;
-		if( counter <= 0 )
+		tone2_vco_counter -= (C7_MAX - tone2_vco_level) * 12 / (R23 * C7) / 5;
+		if( tone2_vco_counter <= 0 )
 		{
-			int n = (-counter / samplerate) + 1;
-			counter += n * samplerate;
-			if( (level += n) > C7_MAX)
-				level = C7_MAX;
+			int n = (-tone2_vco_counter / samplerate) + 1;
+			tone2_vco_counter += n * samplerate;
+			if( (tone2_vco_level += n) > C7_MAX)
+				tone2_vco_level = C7_MAX;
 		}
 	}
 	else
 	{
-		counter -= (level - C7_MIN) * 12 / (R22pR24 * C7) / 5;
-		if( counter <= 0 )
+		tone2_vco_counter -= (tone2_vco_level - C7_MIN) * 12 / (R22pR24 * C7) / 5;
+		if( tone2_vco_counter <= 0 )
 		{
-			int n = (-counter / samplerate) + 1;
-			counter += n * samplerate;
-			if( (level -= n) < C7_MIN)
-				level = C7_MIN;
+			int n = (-tone2_vco_counter / samplerate) + 1;
+			tone2_vco_counter += n * samplerate;
+			if( (tone2_vco_level -= n) < C7_MIN)
+				tone2_vco_level = C7_MIN;
 		}
 	}
 	/*
@@ -379,33 +403,31 @@ static INLINE int tone2_vco(int samplerate)
 	 * Ra = R25 (47k), Rb = R26 (47k), C = C8 (0.001uF)
 	 * frequency 1.44/((Ra+2*Rb)*C) = 10212 Hz
 	 */
-	return 10212 * level / 32768;
+	return 10212 * tone2_vco_level / 32768;
 }
 
-static INLINE int tone2(int samplerate)
+INLINE int tone2(int samplerate)
 {
-	static int counter, divisor, output;
 	int frequency = tone2_vco(samplerate);
 
 	if( (sound_latch_b & 15) != 15 )
 	{
-		counter -= frequency;
-		while( counter <= 0 )
+		tone2_counter -= frequency;
+		while( tone2_counter <= 0 )
 		{
-			counter += samplerate;
-			if( ++divisor == 16 )
+			tone2_counter += samplerate;
+			if( ++tone2_divisor == 16 )
 			{
-				divisor = sound_latch_b & 15;
-				output ^= 1;
+				tone2_divisor = sound_latch_b & 15;
+				tone2_output ^= 1;
 			}
 		}
 	}
-	return output ? tone2_level : -tone2_level;
+	return tone2_output ? tone2_level : -tone2_level;
 }
 
-static INLINE int update_c24(int samplerate)
+INLINE int update_c24(int samplerate)
 {
-	static int counter, level;
 	/*
 	 * Noise frequency control (Port B):
 	 * Bit 6 lo charges C24 (6.8u) via R51 (330) and when
@@ -418,38 +440,37 @@ static INLINE int update_c24(int samplerate)
 	#define R52 20000
 	if( sound_latch_a & 0x40 )
 	{
-		if (level > VMIN)
+		if (update_c24_level > VMIN)
 		{
-			counter -= (int)((level - VMIN) / (R52 * C24));
-			if( counter <= 0 )
+			update_c24_counter -= (int)((update_c24_level - VMIN) / (R52 * C24));
+			if( update_c24_counter <= 0 )
 			{
-				int n = -counter / samplerate + 1;
-				counter += n * samplerate;
-				if( (level -= n) < VMIN)
-					level = VMIN;
+				int n = -update_c24_counter / samplerate + 1;
+				update_c24_counter += n * samplerate;
+				if( (update_c24_level -= n) < VMIN)
+					update_c24_level = VMIN;
 			}
 		}
     }
 	else
 	{
-		if (level < VMAX)
+		if (update_c24_level < VMAX)
 		{
-			counter -= (int)((VMAX - level) / ((R51+R49) * C24));
-			if( counter <= 0 )
+			update_c24_counter -= (int)((VMAX - update_c24_level) / ((R51+R49) * C24));
+			if( update_c24_counter <= 0 )
 			{
-				int n = -counter / samplerate + 1;
-				counter += n * samplerate;
-				if( (level += n) > VMAX)
-					level = VMAX;
+				int n = -update_c24_counter / samplerate + 1;
+				update_c24_counter += n * samplerate;
+				if( (update_c24_level += n) > VMAX)
+					update_c24_level = VMAX;
 			}
 		}
     }
-	return VMAX - level;
+	return VMAX - update_c24_level;
 }
 
-static INLINE int update_c25(int samplerate)
+INLINE int update_c25(int samplerate)
 {
-	static int counter, level;
 	/*
 	 * Bit 7 hi charges C25 (6.8u) over a R50 (1k) and R53 (330) and when
 	 * bit 7 is lo, C25 is discharged through R54 (47k)
@@ -462,39 +483,38 @@ static INLINE int update_c25(int samplerate)
 
 	if( sound_latch_a & 0x80 )
 	{
-		if (level < VMAX)
+		if (update_c25_level < VMAX)
 		{
-			counter -= (int)((VMAX - level) / ((R50+R53) * C25));
-			if( counter <= 0 )
+			update_c25_counter -= (int)((VMAX - update_c25_level) / ((R50+R53) * C25));
+			if( update_c25_counter <= 0 )
 			{
-				int n = -counter / samplerate + 1;
-				counter += n * samplerate;
-				if( (level += n) > VMAX )
-					level = VMAX;
+				int n = -update_c25_counter / samplerate + 1;
+				update_c25_counter += n * samplerate;
+				if( (update_c25_level += n) > VMAX )
+					update_c25_level = VMAX;
 			}
 		}
 	}
 	else
 	{
-		if (level > VMIN)
+		if (update_c25_level > VMIN)
 		{
-			counter -= (int)((level - VMIN) / (R54 * C25));
-			if( counter <= 0 )
+			update_c25_counter -= (int)((update_c25_level - VMIN) / (R54 * C25));
+			if( update_c25_counter <= 0 )
 			{
-				int n = -counter / samplerate + 1;
-				counter += n * samplerate;
-				if( (level -= n) < VMIN )
-					level = VMIN;
+				int n = -update_c25_counter / samplerate + 1;
+				update_c25_counter += n * samplerate;
+				if( (update_c25_level -= n) < VMIN )
+					update_c25_level = VMIN;
 			}
 		}
 	}
-	return level;
+	return update_c25_level;
 }
 
 
-static INLINE int noise(int samplerate)
+INLINE int noise(int samplerate)
 {
-	static int counter, polyoffs, polybit, lowpass_counter, lowpass_polybit;
 	int vc24 = update_c24(samplerate);
 	int vc25 = update_c25(samplerate);
 	int sum = 0, level, frequency;
@@ -517,25 +537,25 @@ static INLINE int noise(int samplerate)
 	 * R71 (2700 Ohms) parallel to R73 (47k Ohms) = approx. 2553 Ohms
 	 * maxfreq = 1.44 / ((2553+2*1000) * 0.05e-6) = approx. 6325 Hz
 	 */
-	counter -= frequency;
-	if( counter <= 0 )
+	noise_counter -= frequency;
+	if( noise_counter <= 0 )
 	{
-		int n = (-counter / samplerate) + 1;
-		counter += n * samplerate;
-		polyoffs = (polyoffs + n) & 0x3ffff;
-		polybit = (poly18[polyoffs>>5] >> (polyoffs & 31)) & 1;
+		int n = (-noise_counter / samplerate) + 1;
+		noise_counter += n * samplerate;
+		noise_polyoffs = (noise_polyoffs + n) & 0x3ffff;
+		noise_polybit = (poly18[noise_polyoffs>>5] >> (noise_polyoffs & 31)) & 1;
 	}
-	if (!polybit)
+	if (!noise_polybit)
 		sum += vc24;
 
 	/* 400Hz crude low pass filter: this is only a guess!! */
-	lowpass_counter -= 400;
-	if( lowpass_counter <= 0 )
+	noise_lowpass_counter -= 400;
+	if( noise_lowpass_counter <= 0 )
 	{
-		lowpass_counter += samplerate;
-		lowpass_polybit = polybit;
+		noise_lowpass_counter += samplerate;
+		noise_lowpass_polybit = noise_polybit;
 	}
-	if (!lowpass_polybit)
+	if (!noise_lowpass_polybit)
 		sum += vc25;
 
 	return sum;
@@ -554,7 +574,7 @@ static void phoenix_sound_update(int param, INT16 *buffer, int length)
 	}
 }
 
-WRITE_HANDLER( phoenix_sound_control_a_w )
+WRITE8_HANDLER( phoenix_sound_control_a_w )
 {
 	if( data == sound_latch_a )
 		return;
@@ -569,7 +589,7 @@ WRITE_HANDLER( phoenix_sound_control_a_w )
 		tone1_level = VMAX;
 }
 
-WRITE_HANDLER( phoenix_sound_control_b_w )
+WRITE8_HANDLER( phoenix_sound_control_b_w )
 {
 	if( data == sound_latch_b )
 		return;
@@ -614,6 +634,39 @@ int phoenix_sh_start(const struct MachineSound *msound)
 	channel = stream_init("Custom", 50, Machine->sample_rate, 0, phoenix_sound_update);
 	if( channel == -1 )
 		return 1;
+
+	state_save_register_int("phoenix_snd", 0, "sound_latch_a", &sound_latch_a);
+	state_save_register_int("phoenix_snd", 0, "sound_latch_b", &sound_latch_b);
+	state_save_register_int("phoenix_snd", 0, "tone1_vco1_cap", &tone1_vco1_cap);
+	state_save_register_int("phoenix_snd", 0, "tone1_level", &tone1_level);
+	state_save_register_int("phoenix_snd", 0, "tone2_level", &tone2_level);
+	state_save_register_int("phoenix_snd", 0, "tone1_vco1_output", &tone1_vco1_output);
+	state_save_register_int("phoenix_snd", 0, "tone1_vco1_counter", &tone1_vco1_counter);
+	state_save_register_int("phoenix_snd", 0, "tone1_vco1_level", &tone1_vco1_level);
+	state_save_register_int("phoenix_snd", 0, "tone1_vco2_output", &tone1_vco2_output);
+	state_save_register_int("phoenix_snd", 0, "tone1_vco2_counter", &tone1_vco2_counter);
+	state_save_register_int("phoenix_snd", 0, "tone1_vco2_level", &tone1_vco2_level);
+	state_save_register_int("phoenix_snd", 0, "tone1_vco_counter", &tone1_vco_counter);
+	state_save_register_int("phoenix_snd", 0, "tone1_vco_level", &tone1_vco_level);
+	state_save_register_int("phoenix_snd", 0, "tone1_vco_rate", &tone1_vco_rate);
+	state_save_register_int("phoenix_snd", 0, "tone1_vco_charge", &tone1_vco_charge);
+	state_save_register_int("phoenix_snd", 0, "tone1_counter", &tone1_counter);
+	state_save_register_int("phoenix_snd", 0, "tone1_divisor", &tone1_divisor);
+	state_save_register_int("phoenix_snd", 0, "tone1_output", &tone1_output);
+	state_save_register_int("phoenix_snd", 0, "tone2_vco_counter", &tone2_vco_counter);
+	state_save_register_int("phoenix_snd", 0, "tone2_vco_level", &tone2_vco_level);
+	state_save_register_int("phoenix_snd", 0, "tone2_counter", &tone2_counter);
+	state_save_register_int("phoenix_snd", 0, "tone2_divisor", &tone2_divisor);
+	state_save_register_int("phoenix_snd", 0, "tone2_output", &tone2_output);
+	state_save_register_int("phoenix_snd", 0, "update_c24_counter", &update_c24_counter);
+	state_save_register_int("phoenix_snd", 0, "update_c24_level", &update_c24_level);
+	state_save_register_int("phoenix_snd", 0, "update_c25_counter", &update_c25_counter);
+	state_save_register_int("phoenix_snd", 0, "update_c25_level", &update_c25_level);
+	state_save_register_int("phoenix_snd", 0, "noise_counter", &noise_counter);
+	state_save_register_int("phoenix_snd", 0, "noise_polyoffs", &noise_polyoffs);
+	state_save_register_int("phoenix_snd", 0, "noise_polybit", &noise_polybit);
+	state_save_register_int("phoenix_snd", 0, "noise_lowpass_counter", &noise_lowpass_counter);
+	state_save_register_int("phoenix_snd", 0, "noise_lowpass_polybit", &noise_lowpass_polybit);
 
 	return 0;
 }

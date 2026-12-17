@@ -87,7 +87,7 @@ INTERRUPT_GEN( twincobr_interrupt )
 {
 	if (twincobr_intenable) {
 		twincobr_intenable = 0;
-		cpu_set_irq_line(0, MC68000_IRQ_4, HOLD_LINE);
+		cpunum_set_input_line(0, MC68000_IRQ_4, HOLD_LINE);
 	}
 }
 
@@ -193,7 +193,7 @@ WRITE16_HANDLER( twincobr_dsp_w )
 #if LOG_DSP_CALLS
 				log_cb(RETRO_LOG_DEBUG, LOGPRE "Turning %s on\n",toaplan_cpu_type[toaplan_main_cpu]);
 #endif
-				timer_suspendcpu(0, CLEAR, SUSPEND_REASON_HALT);
+				cpunum_resume(0, SUSPEND_REASON_HALT);
 				dsp_execute = 0;
 			}
 			twincobr_dsp_BIO = ASSERT_LINE;
@@ -221,7 +221,7 @@ READ16_HANDLER ( twincobr_BIO_r )
 }
 
 
-WRITE_HANDLER( wardner_mainram_w )
+WRITE8_HANDLER( wardner_mainram_w )
 {
 #if 0
 	if ((offset == 4) && (data != 4)) log_cb(RETRO_LOG_DEBUG, LOGPRE "CPU #0:%04x  Writing %02x to %04x of main RAM (DSP command number)\n",activecpu_get_pc(),data, offset + 0x7000);
@@ -229,7 +229,7 @@ WRITE_HANDLER( wardner_mainram_w )
 	wardner_mainram[offset] = data;
 
 }
-READ_HANDLER( wardner_mainram_r )
+READ8_HANDLER( wardner_mainram_r )
 {
 	return wardner_mainram[offset];
 }
@@ -262,17 +262,17 @@ static void toaplan0_control_w(int offset, int data)
 #if LOG_DSP_CALLS
 						log_cb(RETRO_LOG_DEBUG, LOGPRE "Turning DSP on and %s off\n",toaplan_cpu_type[toaplan_main_cpu]);
 #endif
-						timer_suspendcpu(2, CLEAR, SUSPEND_REASON_HALT);
-						cpu_set_irq_line(2, 0, ASSERT_LINE); /* TMS32010 INT */
-						timer_suspendcpu(0, ASSERT, SUSPEND_REASON_HALT);
+						cpunum_resume(2, SUSPEND_REASON_HALT);
+						cpunum_set_input_line(2, 0, ASSERT_LINE); /* TMS32010 INT */
+						cpunum_suspend(0, SUSPEND_REASON_HALT, 1);
 					} break;
 		case 0x000d: if (twincobr_display_on) {
 						/* This means inhibit the INT line to the DSP */
 #if LOG_DSP_CALLS
 						log_cb(RETRO_LOG_DEBUG, LOGPRE "Turning DSP off\n");
 #endif
-						cpu_set_irq_line(2, 0, CLEAR_LINE); /* TMS32010 INT */
-						timer_suspendcpu(2, ASSERT, SUSPEND_REASON_HALT);
+						cpunum_set_input_line(2, 0, CLEAR_LINE); /* TMS32010 INT */
+						cpunum_suspend(2, SUSPEND_REASON_HALT, 1);
 					} break;
 	}
 }
@@ -283,7 +283,7 @@ WRITE16_HANDLER( twincobr_control_w )
 		toaplan0_control_w(offset, data & 0xff);
 	}
 }
-WRITE_HANDLER( wardner_control_w )
+WRITE8_HANDLER( wardner_control_w )
 {
 	toaplan0_control_w(offset, data);
 }
@@ -322,16 +322,16 @@ static void toaplan0_coin_dsp_w(int offset, int data)
 #if LOG_DSP_CALLS
 					log_cb(RETRO_LOG_DEBUG, LOGPRE "Turning DSP on and %s off\n",toaplan_cpu_type[toaplan_main_cpu]);
 #endif
-					timer_suspendcpu(2, CLEAR, SUSPEND_REASON_HALT);
-					cpu_set_irq_line(2, 0, ASSERT_LINE); /* TMS32010 INT */
-					timer_suspendcpu(0, ASSERT, SUSPEND_REASON_HALT);
+					cpunum_resume(2, SUSPEND_REASON_HALT);
+					cpunum_set_input_line(2, 0, ASSERT_LINE); /* TMS32010 INT */
+					cpunum_suspend(0, SUSPEND_REASON_HALT, 1);
 					break;
 		case 0x01:	/* This means inhibit the INT line to the DSP */
 #if LOG_DSP_CALLS
 					log_cb(RETRO_LOG_DEBUG, LOGPRE "Turning DSP off\n");
 #endif
-					cpu_set_irq_line(2, 0, CLEAR_LINE); /* TMS32010 INT */
-					timer_suspendcpu(2, ASSERT, SUSPEND_REASON_HALT);
+					cpunum_set_input_line(2, 0, CLEAR_LINE); /* TMS32010 INT */
+					cpunum_suspend(2, SUSPEND_REASON_HALT, 1);
 					break;
 	}
 }
@@ -342,11 +342,11 @@ WRITE16_HANDLER( fshark_coin_dsp_w )
 		toaplan0_coin_dsp_w(offset, data & 0xff);
 	}
 }
-WRITE_HANDLER( twincobr_coin_w )
+WRITE8_HANDLER( twincobr_coin_w )
 {
 	toaplan0_coin_dsp_w(offset, data);
 }
-WRITE_HANDLER( wardner_coin_dsp_w )
+WRITE8_HANDLER( wardner_coin_dsp_w )
 {
 	toaplan0_coin_dsp_w(offset, data);
 }

@@ -303,7 +303,7 @@ Notes & Todo:
 #define N2A03_DEFAULTCLOCK (21477272.724 / 12)
 
 /* from vidhrdw */
-extern WRITE_HANDLER( playch10_videoram_w );
+extern WRITE8_HANDLER( playch10_videoram_w );
 extern PALETTE_INIT( playch10 );
 extern VIDEO_START( playch10 );
 extern VIDEO_UPDATE( playch10 );
@@ -326,24 +326,24 @@ extern DRIVER_INIT( pcgboard_type2 ); /* g-board games with 4 screen mirror */
 extern DRIVER_INIT( pchboard );	/* h-board games */
 extern DRIVER_INIT( pciboard );	/* i-board games */
 extern DRIVER_INIT( pckboard );	/* k-board games */
-extern READ_HANDLER( pc10_port_0_r );
-extern READ_HANDLER( pc10_instrom_r );
-extern READ_HANDLER( pc10_prot_r );
-extern READ_HANDLER( pc10_detectclr_r );
-extern READ_HANDLER( pc10_in0_r );
-extern READ_HANDLER( pc10_in1_r );
-extern WRITE_HANDLER( pc10_SDCS_w );
-extern WRITE_HANDLER( pc10_CNTRLMASK_w );
-extern WRITE_HANDLER( pc10_DISPMASK_w );
-extern WRITE_HANDLER( pc10_SOUNDMASK_w );
-extern WRITE_HANDLER( pc10_NMIENABLE_w );
-extern WRITE_HANDLER( pc10_DOGDI_w );
-extern WRITE_HANDLER( pc10_GAMERES_w );
-extern WRITE_HANDLER( pc10_GAMESTOP_w );
-extern WRITE_HANDLER( pc10_PPURES_w );
-extern WRITE_HANDLER( pc10_prot_w );
-extern WRITE_HANDLER( pc10_CARTSEL_w );
-extern WRITE_HANDLER( pc10_in0_w );
+extern READ8_HANDLER( pc10_port_0_r );
+extern READ8_HANDLER( pc10_instrom_r );
+extern READ8_HANDLER( pc10_prot_r );
+extern READ8_HANDLER( pc10_detectclr_r );
+extern READ8_HANDLER( pc10_in0_r );
+extern READ8_HANDLER( pc10_in1_r );
+extern WRITE8_HANDLER( pc10_SDCS_w );
+extern WRITE8_HANDLER( pc10_CNTRLMASK_w );
+extern WRITE8_HANDLER( pc10_DISPMASK_w );
+extern WRITE8_HANDLER( pc10_SOUNDMASK_w );
+extern WRITE8_HANDLER( pc10_NMIENABLE_w );
+extern WRITE8_HANDLER( pc10_DOGDI_w );
+extern WRITE8_HANDLER( pc10_GAMERES_w );
+extern WRITE8_HANDLER( pc10_GAMESTOP_w );
+extern WRITE8_HANDLER( pc10_PPURES_w );
+extern WRITE8_HANDLER( pc10_prot_w );
+extern WRITE8_HANDLER( pc10_CARTSEL_w );
+extern WRITE8_HANDLER( pc10_in0_w );
 
 extern int pc10_sdcs;
 extern int pc10_nmi_enable;
@@ -355,12 +355,12 @@ extern int pc10_dog_di;
 static UINT8 *work_ram, *ram_8w;
 static int up_8w;
 
-static WRITE_HANDLER( up8w_w )
+static WRITE8_HANDLER( up8w_w )
 {
 	up_8w = data & 1;
 }
 
-static READ_HANDLER( ram_8w_r )
+static READ8_HANDLER( ram_8w_r )
 {
 	if ( offset >= 0x400 && up_8w )
 		return ram_8w[offset];
@@ -368,7 +368,7 @@ static READ_HANDLER( ram_8w_r )
 	return ram_8w[offset & 0x3ff];
 }
 
-static WRITE_HANDLER( ram_8w_w )
+static WRITE8_HANDLER( ram_8w_w )
 {
 	if ( offset >= 0x400 && up_8w )
 		ram_8w[offset] = data;
@@ -376,17 +376,17 @@ static WRITE_HANDLER( ram_8w_w )
 		ram_8w[offset & 0x3ff] = data;
 }
 
-static READ_HANDLER( mirror_ram_r )
+static READ8_HANDLER( mirror_ram_r )
 {
 	return work_ram[ offset & 0x7ff ];
 }
 
-static WRITE_HANDLER( mirror_ram_w )
+static WRITE8_HANDLER( mirror_ram_w )
 {
 	work_ram[ offset & 0x7ff ] = data;
 }
 
-static WRITE_HANDLER( sprite_dma_w )
+static WRITE8_HANDLER( sprite_dma_w )
 {
 	int source = ( data & 7 ) * 0x100;
 
@@ -408,68 +408,46 @@ static NVRAM_HANDLER( playch10 )
 /******************************************************************************/
 
 /* BIOS */
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x3fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },	/* 8V */
-	{ 0x8800, 0x8fff, ram_8w_r },	/* 8W */
-	{ 0x9000, 0x97ff, MRA_RAM },
-	{ 0xc000, 0xdfff, MRA_ROM },
-	{ 0xe000, 0xffff, pc10_prot_r },
-MEMORY_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x3fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM }, /* 8V */
-	{ 0x8800, 0x8fff, ram_8w_w, &ram_8w }, /* 8W */
-	{ 0x9000, 0x97ff, playch10_videoram_w, &videoram },
-	{ 0xc000, 0xdfff, MWA_ROM },
-	{ 0xe000, 0xffff, pc10_prot_w },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM	/* 8V */
+	AM_RANGE(0x8800, 0x8fff) AM_READWRITE(ram_8w_r, ram_8w_w) AM_BASE(&ram_8w)	/* 8W */
+	AM_RANGE(0x9000, 0x97ff) AM_READWRITE(MRA8_RAM, playch10_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0xc000, 0xdfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xe000, 0xffff) AM_READWRITE(pc10_prot_r, pc10_prot_w)
+ADDRESS_MAP_END
 
-static PORT_READ_START( readport )
-	{ 0x00, 0x00, pc10_port_0_r },	/* coins, service */
-	{ 0x01, 0x01, input_port_1_r },	/* dipswitch 1 */
-	{ 0x02, 0x02, input_port_2_r }, /* dipswitch 2 */
-	{ 0x03, 0x03, pc10_detectclr_r },
-PORT_END
-
-static PORT_WRITE_START( writeport )
-	{ 0x00, 0x00, pc10_SDCS_w },
-	{ 0x01, 0x01, pc10_CNTRLMASK_w },
-	{ 0x02, 0x02, pc10_DISPMASK_w },
-	{ 0x03, 0x03, pc10_SOUNDMASK_w },
-	{ 0x04, 0x04, pc10_GAMERES_w },
-	{ 0x05, 0x05, pc10_GAMESTOP_w },
-	{ 0x06, 0x07, IOWP_NOP },
-	{ 0x08, 0x08, pc10_NMIENABLE_w },
-	{ 0x09, 0x09, pc10_DOGDI_w },
-	{ 0x0a, 0x0a, pc10_PPURES_w },
-	{ 0x0b, 0x0e, pc10_CARTSEL_w },
-	{ 0x0f, 0x0f, up8w_w },
-PORT_END
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READWRITE(pc10_port_0_r, pc10_SDCS_w)	/* coins, service */
+	AM_RANGE(0x01, 0x01) AM_READWRITE(input_port_1_r, pc10_CNTRLMASK_w)	/* dipswitch 1 */
+	AM_RANGE(0x02, 0x02) AM_READWRITE(input_port_2_r, pc10_DISPMASK_w)	/* dipswitch 2 */
+	AM_RANGE(0x03, 0x03) AM_READWRITE(pc10_detectclr_r, pc10_SOUNDMASK_w)
+	AM_RANGE(0x04, 0x04) AM_WRITE(pc10_GAMERES_w)
+	AM_RANGE(0x05, 0x05) AM_WRITE(pc10_GAMESTOP_w)
+	AM_RANGE(0x06, 0x07) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0x08, 0x08) AM_WRITE(pc10_NMIENABLE_w)
+	AM_RANGE(0x09, 0x09) AM_WRITE(pc10_DOGDI_w)
+	AM_RANGE(0x0a, 0x0a) AM_WRITE(pc10_PPURES_w)
+	AM_RANGE(0x0b, 0x0e) AM_WRITE(pc10_CARTSEL_w)
+	AM_RANGE(0x0f, 0x0f) AM_WRITE(up8w_w)
+ADDRESS_MAP_END
 
 /* Cart */
-static MEMORY_READ_START( cart_readmem )
-	{ 0x0000, 0x07ff, MRA_RAM },
-	{ 0x0800, 0x1fff, mirror_ram_r },
-	{ 0x2000, 0x3fff, ppu2c03b_0_r },
-	{ 0x4000, 0x4015, NESPSG_0_r },
-	{ 0x4016, 0x4016, pc10_in0_r },
-	{ 0x4017, 0x4017, pc10_in1_r },
-	{ 0x8000, 0xffff, MRA_ROM },
-MEMORY_END
 
-static MEMORY_WRITE_START( cart_writemem )
-	{ 0x0000, 0x07ff, MWA_RAM, &work_ram },
-	{ 0x0800, 0x1fff, mirror_ram_w },
-	{ 0x2000, 0x3fff, ppu2c03b_0_w },
-	{ 0x4011, 0x4011, DAC_0_data_w },
-	{ 0x4014, 0x4014, sprite_dma_w },
-	{ 0x4000, 0x4015, NESPSG_0_w },
-	{ 0x4016, 0x4016, pc10_in0_w },
-	{ 0x4017, 0x4017, MWA_NOP }, /* in 1 writes ignored */
-	{ 0x8000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( cart_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x07ff) AM_RAM AM_BASE(&work_ram)
+	AM_RANGE(0x0800, 0x1fff) AM_READWRITE(mirror_ram_r, mirror_ram_w)
+	AM_RANGE(0x2000, 0x3fff) AM_READWRITE(ppu2c03b_0_r, ppu2c03b_0_w)
+	AM_RANGE(0x4011, 0x4011) AM_WRITE(DAC_0_data_w)
+	AM_RANGE(0x4014, 0x4014) AM_WRITE(sprite_dma_w)
+	AM_RANGE(0x4000, 0x4015) AM_READWRITE(NESPSG_0_r, NESPSG_0_w)
+	AM_RANGE(0x4016, 0x4016) AM_READWRITE(pc10_in0_r, pc10_in0_w)
+	AM_RANGE(0x4017, 0x4017) AM_READWRITE(pc10_in1_r, MWA8_NOP)	/* in 1 writes ignored */
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x4018, 0x7fff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 /******************************************************************************/
 
@@ -746,11 +724,11 @@ static INTERRUPT_GEN( playch10_interrupt ) {
 
 	/* LS161A, Sheet 1 - bottom left of Z80 */
 	if ( !pc10_dog_di && !pc10_nmi_enable ) {
-		cpu_set_reset_line( 0, PULSE_LINE );
+		cpunum_set_input_line(0, INPUT_LINE_RESET, PULSE_LINE);
 	}
 
 	else if ( pc10_nmi_enable )
-		cpu_set_irq_line(0, IRQ_LINE_NMI, PULSE_LINE);
+		cpunum_set_input_line(0, INPUT_LINE_NMI, PULSE_LINE);
 }
 
 static struct NESinterface nes_interface =
@@ -770,12 +748,12 @@ static struct DACinterface nes_dac_interface =
 static MACHINE_DRIVER_START( playch10 )
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 8000000 / 2)        /* 8 MHz / 2 */
-	MDRV_CPU_MEMORY(readmem, writemem)
-	MDRV_CPU_PORTS(readport, writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(playch10_interrupt, 1)
 
 	MDRV_CPU_ADD(N2A03, N2A03_DEFAULTCLOCK)
-	MDRV_CPU_MEMORY(cart_readmem, cart_writemem)
+	MDRV_CPU_PROGRAM_MAP(cart_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(( ( ( 1.0 / 60.0 ) * 1000000.0 ) / 262 ) * ( 262 - 239 ))

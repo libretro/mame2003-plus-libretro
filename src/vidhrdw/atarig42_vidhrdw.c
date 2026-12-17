@@ -20,6 +20,7 @@
 
 
 #include "driver.h"
+#include "state.h"
 #include "machine/atarigen.h"
 #include "atarig42.h"
 
@@ -91,6 +92,13 @@ static UINT32 atarig42_playfield_scan(UINT32 col, UINT32 row, UINT32 num_cols, U
  *
  *************************************/
 
+static void atarig42_video_postload(void)
+{
+	tilemap_set_scrollx(atarigen_playfield_tilemap, 0, playfield_xscroll);
+	tilemap_set_scrolly(atarigen_playfield_tilemap, 0, playfield_yscroll);
+	tilemap_mark_all_tiles_dirty(atarigen_playfield_tilemap);
+}
+
 VIDEO_START( atarig42 )
 {
 	static const struct atarirle_desc modesc =
@@ -143,6 +151,13 @@ VIDEO_START( atarig42 )
 	playfield_color_bank = 0;
 	playfield_xscroll = 0;
 	playfield_yscroll = 0;
+
+	state_save_register_UINT16("atarig42_vid", 0, "current_control", &current_control, 1);
+	state_save_register_UINT8("atarig42_vid", 0, "playfield_tile_bank", &playfield_tile_bank, 1);
+	state_save_register_UINT8("atarig42_vid", 0, "playfield_color_bank", &playfield_color_bank, 1);
+	state_save_register_UINT16("atarig42_vid", 0, "playfield_xscroll", &playfield_xscroll, 1);
+	state_save_register_UINT16("atarig42_vid", 0, "playfield_yscroll", &playfield_yscroll, 1);
+	state_save_register_func_postload(atarig42_video_postload);
 	return 0;
 }
 

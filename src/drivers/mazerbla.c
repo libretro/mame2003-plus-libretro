@@ -36,6 +36,7 @@ TO DO:
 ****************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 static data8_t *cfb_ram;
@@ -292,20 +293,20 @@ VIDEO_UPDATE( mazerbla )
 
 static UINT8 zpu_int_vector;
 
-static WRITE_HANDLER( cfb_zpu_int_req_set_w )
+static WRITE8_HANDLER( cfb_zpu_int_req_set_w )
 {
 	zpu_int_vector &= ~2;	/* clear D1 on INTA (interrupt acknowledge) */
 
-	cpu_set_irq_line(0, 0, ASSERT_LINE);	/* main cpu interrupt (comes from CFB (generated at the start of INT routine on CFB) - vblank?) */
+	cpunum_set_input_line(0, 0, ASSERT_LINE);	/* main cpu interrupt (comes from CFB (generated at the start of INT routine on CFB) - vblank?) */
 }
 
-static READ_HANDLER( cfb_zpu_int_req_clr )
+static READ8_HANDLER( cfb_zpu_int_req_clr )
 {
 	zpu_int_vector |= 2;
 
 	/* clear the INT line when there are no more interrupt requests */
 	if (zpu_int_vector==0xff)
-		cpu_set_irq_line(0, 0, CLEAR_LINE);
+		cpunum_set_input_line(0, 0, CLEAR_LINE);
 
 	return 0;
 }
@@ -331,11 +332,11 @@ note:
 
 
 static data8_t *cfb_zpu_sharedram;
-static WRITE_HANDLER ( sharedram_CFB_ZPU_w )
+static WRITE8_HANDLER ( sharedram_CFB_ZPU_w )
 {
 	cfb_zpu_sharedram[offset] = data;
 }
-static READ_HANDLER ( sharedram_CFB_ZPU_r )
+static READ8_HANDLER ( sharedram_CFB_ZPU_r )
 {
 	return cfb_zpu_sharedram[offset];
 }
@@ -345,7 +346,7 @@ static READ_HANDLER ( sharedram_CFB_ZPU_r )
 static UINT8 ls670_0[4];
 static UINT8 ls670_1[4];
 
-static READ_HANDLER( ls670_0_r )
+static READ8_HANDLER( ls670_0_r )
 {
 	/* set a timer to force synchronization after the read */
 	timer_set(TIME_NOW, 0, NULL);
@@ -361,7 +362,7 @@ static void deferred_ls670_0_w(int param )
 	ls670_0[offset] = data;
 }
 
-static WRITE_HANDLER( ls670_0_w )
+static WRITE8_HANDLER( ls670_0_w )
 {
 	/* do this on a timer to let the CPUs synchronize */
 	timer_set(TIME_NOW, (offset<<8) | data, deferred_ls670_0_w);
@@ -369,7 +370,7 @@ static WRITE_HANDLER( ls670_0_w )
 
 
 
-static READ_HANDLER( ls670_1_r )
+static READ8_HANDLER( ls670_1_r )
 {
 	/* set a timer to force synchronization after the read */
 	timer_set(TIME_NOW, 0, NULL);
@@ -385,7 +386,7 @@ static void deferred_ls670_1_w(int param )
 	ls670_1[offset] = data;
 }
 
-static WRITE_HANDLER( ls670_1_w )
+static WRITE8_HANDLER( ls670_1_w )
 {
 	/* do this on a timer to let the CPUs synchronize */
 	timer_set(TIME_NOW, (offset<<8) | data, deferred_ls670_1_w);
@@ -395,7 +396,7 @@ static WRITE_HANDLER( ls670_1_w )
 /* bcd decoder used a input select (a mux) for reads from port 0x62 */
 static UINT8 bcd_7445 = 0;
 
-static WRITE_HANDLER(zpu_bcd_decoder_w)
+static WRITE8_HANDLER(zpu_bcd_decoder_w)
 {
 
 /*
@@ -446,7 +447,7 @@ Vertical movement of gun is Strobe 9, Bits 0-7.
 	bcd_7445 = data & 15;
 }
 
-static READ_HANDLER( zpu_inputs_r )
+static READ8_HANDLER( zpu_inputs_r )
 {
 	UINT8 ret = 0;
 
@@ -461,13 +462,13 @@ static READ_HANDLER( zpu_inputs_r )
 
 
 
-static WRITE_HANDLER(zpu_led_w)
+static WRITE8_HANDLER(zpu_led_w)
 {
 	/* 0x6e - reset (offset = 0)*/
 	/* 0x6f - set */
 	set_led_status(0, offset&1 );
 }
-static WRITE_HANDLER(zpu_lamps_w)
+static WRITE8_HANDLER(zpu_lamps_w)
 {
 	/* bit 4 = /LAMP0 */
 	/* bit 5 = /LAMP1 */
@@ -476,44 +477,34 @@ static WRITE_HANDLER(zpu_lamps_w)
 	/*set_led_status(1, (data&0x20)>>4 );*/
 }
 
-static WRITE_HANDLER(zpu_coin_counter_w)
+static WRITE8_HANDLER(zpu_coin_counter_w)
 {
 	/* bit 6 = coin counter */
 	coin_counter_w(offset, (data&0x40)>>6 );
 }
 
-static PORT_READ_START( readport )
-	{ 0x4c, 0x4f, ls670_1_r },
-	{ 0x62, 0x62, zpu_inputs_r },
-PORT_END
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x4c, 0x4f) AM_READWRITE(ls670_1_r, ls670_0_w)
+	AM_RANGE(0x60, 0x60) AM_WRITE(zpu_bcd_decoder_w)
+	AM_RANGE(0x62, 0x62) AM_READ(zpu_inputs_r)
+	AM_RANGE(0x68, 0x68) AM_WRITE(zpu_coin_counter_w)
+	AM_RANGE(0x6a, 0x6a) AM_WRITE(zpu_lamps_w)
+	AM_RANGE(0x6e, 0x6f) AM_WRITE(zpu_led_w)
+ADDRESS_MAP_END
 
-static PORT_WRITE_START( writeport )
-	{ 0x4c, 0x4f, ls670_0_w },
-	{ 0x60, 0x60, zpu_bcd_decoder_w },
-	{ 0x68, 0x68, zpu_coin_counter_w },
-	{ 0x6a, 0x6a, zpu_lamps_w },
-	{ 0x6e, 0x6f, zpu_led_w },
-PORT_END
-
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0xc000, 0xc7ff, sharedram_CFB_ZPU_r },
-	{ 0xd800, 0xd800, cfb_zpu_int_req_clr },
-	{ 0xe000, 0xe7ff, MRA_RAM },
-	{ 0xe800, 0xefff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0xc000, 0xc7ff, sharedram_CFB_ZPU_w },
-	{ 0xe000, 0xe7ff, MWA_RAM, &videoram, &videoram_size },
-	{ 0xe800, 0xefff, MWA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xc7ff) AM_READWRITE(sharedram_CFB_ZPU_r, sharedram_CFB_ZPU_w)
+	AM_RANGE(0xd800, 0xd800) AM_READ(cfb_zpu_int_req_clr)
+	AM_RANGE(0xe000, 0xe7ff) AM_RAM AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0xe800, 0xefff) AM_RAM
+ADDRESS_MAP_END
 
 
 
 static UINT8 vsb_ls273;
-static WRITE_HANDLER( vsb_ls273_audio_control_w )
+static WRITE8_HANDLER( vsb_ls273_audio_control_w )
 {
 	vsb_ls273 = data;
 
@@ -522,43 +513,35 @@ static WRITE_HANDLER( vsb_ls273_audio_control_w )
 }
 
 
-static PORT_READ_START( readport_cpu2 )
-	{ 0x80, 0x83, ls670_0_r },
-PORT_END
+static ADDRESS_MAP_START( portmap_cpu2, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_WRITE(vsb_ls273_audio_control_w)
+	AM_RANGE(0x80, 0x83) AM_READWRITE(ls670_0_r, ls670_1_w)
+ADDRESS_MAP_END
 
-static PORT_WRITE_START( writeport_cpu2 )
-	{ 0x00, 0x00, vsb_ls273_audio_control_w },
-	{ 0x80, 0x83, ls670_1_w },
-PORT_END
-
-static MEMORY_READ_START( readmem_cpu2 )
-	{ 0x0000, 0x1fff, MRA_ROM },
-	{ 0x4000, 0x43ff, MRA_RAM },
-	{ 0x8000, 0x83ff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem_cpu2 )
-	{ 0x0000, 0x1fff, MWA_ROM },
-	{ 0x4000, 0x43ff, MWA_RAM }, /* main RAM (stack) */
-	{ 0x8000, 0x83ff, MWA_RAM }, /* waveform ???*/
-MEMORY_END
+static ADDRESS_MAP_START( map_cpu2, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x4000, 0x43ff) AM_RAM	/* main RAM (stack) */
+	AM_RANGE(0x8000, 0x83ff) AM_RAM	/* waveform ???*/
+	AM_RANGE(0x8400, 0xffff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
 
 
 
 /* Color Frame Buffer PCB */
-static WRITE_HANDLER ( cfb_ram_w )
+static WRITE8_HANDLER ( cfb_ram_w )
 {
 	cfb_ram[offset] = data;
 }
-static READ_HANDLER ( cfb_ram_r )
+static READ8_HANDLER ( cfb_ram_r )
 {
 	return cfb_ram[offset];
 }
 
 
-static WRITE_HANDLER(cfb_led_w)
+static WRITE8_HANDLER(cfb_led_w)
 {
 	/* bit 7 - led on */
 	set_led_status(2,(data&0x80)>>7);
@@ -566,7 +549,7 @@ static WRITE_HANDLER(cfb_led_w)
 
 
 static UINT8 bknd_col = 0xaa;
-static WRITE_HANDLER(cfb_backgnd_color_w)
+static WRITE8_HANDLER(cfb_backgnd_color_w)
 {
 
 	if (bknd_col != data)
@@ -598,7 +581,7 @@ static WRITE_HANDLER(cfb_backgnd_color_w)
 }
 
 
-static WRITE_HANDLER(cfb_vbank_w)
+static WRITE8_HANDLER(cfb_vbank_w)
 {
 	data = (data & 0x40)>>6;	/* only bit 6 connected */
 	if (vbank != data)
@@ -609,54 +592,52 @@ static WRITE_HANDLER(cfb_vbank_w)
 }
 
 
-static WRITE_HANDLER(cfb_rom_bank_sel_w)	/* mazer blazer */
+static WRITE8_HANDLER(cfb_rom_bank_sel_w)	/* mazer blazer */
 {
 	gfx_rom_bank = data;
 
-	cpu_setbank( 1, memory_region(REGION_CPU3) + (gfx_rom_bank * 0x2000) + 0x10000 );
+	memory_set_bank(1, gfx_rom_bank);
 }
-static WRITE_HANDLER(cfb_rom_bank_sel_w_gg)	/* great guns */
+static WRITE8_HANDLER(cfb_rom_bank_sel_w_gg)	/* great guns */
 {
 	gfx_rom_bank = data>>1;
 
-	cpu_setbank( 1, memory_region(REGION_CPU3) + (gfx_rom_bank * 0x2000) + 0x10000 );
+	memory_set_bank(1, gfx_rom_bank);
 }
 
 
 /* ????????????? */
 static UINT8 port02_status = 0;
-static READ_HANDLER( cfb_port_02_r )
+static READ8_HANDLER( cfb_port_02_r )
 {
 	port02_status ^= 0xff;
 	return (port02_status);
 }
 
-static PORT_READ_START( readport_cpu3 )
-	{ 0x02, 0x02, cfb_port_02_r },	/* VCU status ? */
-PORT_END
-
-static PORT_WRITE_START( writeport_cpu3_mb )
-	{ 0x01, 0x01, cfb_backgnd_color_w },
-	{ 0x02, 0x02, cfb_led_w },
-	{ 0x03, 0x03, cfb_zpu_int_req_set_w },
-	{ 0x04, 0x04, cfb_rom_bank_sel_w },
-	{ 0x05, 0x05, cfb_vbank_w },	/*visible/writable videopage select?*/
-PORT_END
+static ADDRESS_MAP_START( portmap_cpu3_mb, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x01, 0x01) AM_WRITE(cfb_backgnd_color_w)
+	AM_RANGE(0x02, 0x02) AM_READWRITE(cfb_port_02_r, cfb_led_w)	/* VCU status ? */
+	AM_RANGE(0x03, 0x03) AM_WRITE(cfb_zpu_int_req_set_w)
+	AM_RANGE(0x04, 0x04) AM_WRITE(cfb_rom_bank_sel_w)
+	AM_RANGE(0x05, 0x05) AM_WRITE(cfb_vbank_w)	/*visible/writable videopage select?*/
+ADDRESS_MAP_END
 
 /* Great Guns has a little different banking layout */
-static PORT_WRITE_START( writeport_cpu3_gg )
-	{ 0x00, 0x00, IOWP_NOP },
-	{ 0x01, 0x01, cfb_backgnd_color_w },
-	{ 0x02, 0x02, cfb_led_w },
-	{ 0x03, 0x03, cfb_zpu_int_req_set_w },
-	{ 0x04, 0x04, cfb_rom_bank_sel_w_gg },
-	{ 0x05, 0x05, cfb_vbank_w },	/*visible/writable videopage select?*/
-PORT_END
+static ADDRESS_MAP_START( portmap_cpu3_gg, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0x01, 0x01) AM_WRITE(cfb_backgnd_color_w)
+	AM_RANGE(0x02, 0x02) AM_READWRITE(cfb_port_02_r, cfb_led_w)	/* VCU status ? */
+	AM_RANGE(0x03, 0x03) AM_WRITE(cfb_zpu_int_req_set_w)
+	AM_RANGE(0x04, 0x04) AM_WRITE(cfb_rom_bank_sel_w_gg)
+	AM_RANGE(0x05, 0x05) AM_WRITE(cfb_vbank_w)	/*visible/writable videopage select?*/
+ADDRESS_MAP_END
 
 
 
 static UINT8 VCU_video_reg[4];
-static WRITE_HANDLER( VCU_video_reg_w )
+static WRITE8_HANDLER( VCU_video_reg_w )
 {
 	if (VCU_video_reg[offset] != data)
 	{
@@ -666,7 +647,7 @@ static WRITE_HANDLER( VCU_video_reg_w )
 	}
 }
 
-static READ_HANDLER( VCU_set_cmd_param_r )
+static READ8_HANDLER( VCU_set_cmd_param_r )
 {
 	VCU_gfx_param_addr = offset;
 
@@ -685,7 +666,7 @@ static READ_HANDLER( VCU_set_cmd_param_r )
 }
 
 
-static READ_HANDLER( VCU_set_gfx_addr_r )
+static READ8_HANDLER( VCU_set_gfx_addr_r )
 {
 int offs;
 int x,y;
@@ -850,7 +831,7 @@ unsigned char * rom = memory_region(REGION_CPU3) + (gfx_rom_bank * 0x2000) + 0x1
 	return 0;
 }
 
-static READ_HANDLER( VCU_set_clr_addr_r )
+static READ8_HANDLER( VCU_set_clr_addr_r )
 {
 int offs;
 int x,y;
@@ -1047,23 +1028,17 @@ unsigned char * rom = memory_region(REGION_CPU3) + (gfx_rom_bank * 0x2000) + 0x1
 	return 0;
 }
 
-static MEMORY_READ_START( readmem_cpu3 )
-	{ 0x0000, 0x37ff, MRA_ROM },
-	{ 0x3800, 0x3fff, sharedram_CFB_ZPU_r },
-	{ 0x4000, 0x5fff, MRA_BANK1 },				/* GFX roms */
-	{ 0x6000, 0x67ff, cfb_ram_r },				/* RAM for VCU commands and parameters */
+static ADDRESS_MAP_START( map_cpu3, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x37ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x3800, 0x3fff) AM_READWRITE(sharedram_CFB_ZPU_r, sharedram_CFB_ZPU_w) AM_BASE(&cfb_zpu_sharedram)
+	AM_RANGE(0x4000, 0x5fff) AM_READ(MRA8_BANK1)				/* GFX roms */
+	AM_RANGE(0x4000, 0x4003) AM_WRITE(VCU_video_reg_w)
+	AM_RANGE(0x6000, 0x67ff) AM_READWRITE(cfb_ram_r, cfb_ram_w) AM_BASE(&cfb_ram)	/* RAM for VCU commands and parameters */
 
-	{ 0xa000, 0xa7ff, VCU_set_cmd_param_r },	/* VCU command and parameters LOAD */
-	{ 0xc000, 0xdfff, VCU_set_gfx_addr_r },		/* gfx LOAD (blit) */
-	{ 0xe000, 0xffff, VCU_set_clr_addr_r },		/* palette? LOAD */
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem_cpu3 )
-	{ 0x0000, 0x37ff, MWA_ROM },
-	{ 0x3800, 0x3fff, sharedram_CFB_ZPU_w, &cfb_zpu_sharedram },
-	{ 0x4000, 0x4003, VCU_video_reg_w },
-	{ 0x6000, 0x67ff, cfb_ram_w, &cfb_ram },
-MEMORY_END
+	AM_RANGE(0xa000, 0xa7ff) AM_READ(VCU_set_cmd_param_r)	/* VCU command and parameters LOAD */
+	AM_RANGE(0xc000, 0xdfff) AM_READ(VCU_set_gfx_addr_r)		/* gfx LOAD (blit) */
+	AM_RANGE(0xe000, 0xffff) AM_READ(VCU_set_clr_addr_r)		/* palette? LOAD */
+ADDRESS_MAP_END
 
 
 
@@ -1074,7 +1049,7 @@ MEMORY_END
 
 static UINT8 soundlatch;
 
-static READ_HANDLER( soundcommand_r )
+static READ8_HANDLER( soundcommand_r )
 {
 	return soundlatch;
 }
@@ -1084,27 +1059,26 @@ static void delayed_sound_w(int param)
 	soundlatch = param;
 
 	/* cause NMI on sound CPU */
-	cpu_set_nmi_line(1, ASSERT_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_NMI, ASSERT_LINE);
 }
 
 
-static WRITE_HANDLER( main_sound_w )
+static WRITE8_HANDLER( main_sound_w )
 {
 	timer_set(TIME_NOW, data & 0xff, delayed_sound_w);
 }
 
 
-static PORT_READ_START( gg_readport )
-	{ 0x62, 0x62, zpu_inputs_r },
-PORT_END
-static PORT_WRITE_START( gg_writeport )
-	{ 0x4c, 0x4c, main_sound_w },
-	{ 0x60, 0x60, zpu_bcd_decoder_w },
-	{ 0x66, 0x66, IOWP_NOP },
-	{ 0x68, 0x68, IOWP_NOP },
+static ADDRESS_MAP_START( gg_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x4c, 0x4c) AM_WRITE(main_sound_w)
+	AM_RANGE(0x60, 0x60) AM_WRITE(zpu_bcd_decoder_w)
+	AM_RANGE(0x62, 0x62) AM_READ(zpu_inputs_r)
+	AM_RANGE(0x66, 0x66) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0x68, 0x68) AM_WRITE(MWA8_NOP)
 
-	{ 0x6e, 0x6f, zpu_led_w },
-PORT_END
+	AM_RANGE(0x6e, 0x6f) AM_WRITE(zpu_led_w)
+ADDRESS_MAP_END
 
 
 
@@ -1112,42 +1086,36 @@ PORT_END
 /* frequency is 14.318 MHz/16/16/16/16 */
 static INTERRUPT_GEN( sound_interrupt )
 {
-	cpu_set_irq_line(1, 0, ASSERT_LINE);
+	cpunum_set_input_line(1, 0, ASSERT_LINE);
 }
 
-static WRITE_HANDLER( sound_int_clear_w )
+static WRITE8_HANDLER( sound_int_clear_w )
 {
-	cpu_set_irq_line(1, 0, CLEAR_LINE);
+	cpunum_set_input_line(1, 0, CLEAR_LINE);
 }
-static WRITE_HANDLER( sound_nmi_clear_w )
+static WRITE8_HANDLER( sound_nmi_clear_w )
 {
-	cpu_set_nmi_line(1, CLEAR_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_NMI, CLEAR_LINE);
 }
 
-static WRITE_HANDLER( gg_led_ctrl_w )
+static WRITE8_HANDLER( gg_led_ctrl_w )
 {
 	/* bit 0, bit 1 - led on */
 	set_led_status(1,data&0x01);
 }
 
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x1fff, MRA_ROM },
-	{ 0x2000, 0x27ff, MRA_RAM },
-	{ 0x4000, 0x4000, AY8910_read_port_0_r },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x2000, 0x27ff) AM_RAM	/* main RAM (stack) */
 
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0x1fff, MWA_ROM },
-	{ 0x2000, 0x27ff, MWA_RAM }, /* main RAM (stack) */
+	AM_RANGE(0x4000, 0x4000) AM_READWRITE(AY8910_read_port_0_r, AY8910_control_port_0_w)
+	AM_RANGE(0x4001, 0x4001) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x6000, 0x6000) AM_WRITE(AY8910_control_port_1_w)
+	AM_RANGE(0x6001, 0x6001) AM_WRITE(AY8910_write_port_1_w)
 
-	{ 0x4000, 0x4000, AY8910_control_port_0_w },
-	{ 0x4001, 0x4001, AY8910_write_port_0_w },
-	{ 0x6000, 0x6000, AY8910_control_port_1_w },
-	{ 0x6001, 0x6001, AY8910_write_port_1_w },
-
-	{ 0x8000, 0x8000, sound_int_clear_w },
-	{ 0xa000, 0xa000, sound_nmi_clear_w },
-MEMORY_END
+	AM_RANGE(0x8000, 0x8000) AM_WRITE(sound_int_clear_w)
+	AM_RANGE(0xa000, 0xa000) AM_WRITE(sound_nmi_clear_w)
+ADDRESS_MAP_END
 
 
 
@@ -1446,11 +1414,46 @@ INPUT_PORTS_END
 
 
 
+static void mazerbla_register_state(void)
+{
+	int i;
+
+	memory_configure_bank(1, 0, (memory_region_length(REGION_CPU3) - 0x10000) / 0x2000, memory_region(REGION_CPU3) + 0x10000, 0x2000);
+
+	for (i = 0; i < 4; i++)
+		state_save_register_bitmap("mazerbla", i, "tmpbitmap", tmpbitmaps[i]);
+	state_save_register_UINT8("mazerbla", 0, "cfb_ram", cfb_ram, 0x800);
+	state_save_register_UINT8("mazerbla", 0, "sharedram", cfb_zpu_sharedram, 0x800);
+	state_save_register_UINT32("mazerbla", 0, "VCU_gfx_addr", &VCU_gfx_addr, 1);
+	state_save_register_UINT32("mazerbla", 0, "VCU_gfx_param_addr", &VCU_gfx_param_addr, 1);
+	state_save_register_UINT32("mazerbla", 0, "xpos", &xpos, 1);
+	state_save_register_UINT32("mazerbla", 0, "ypos", &ypos, 1);
+	state_save_register_UINT32("mazerbla", 0, "pix_xsize", &pix_xsize, 1);
+	state_save_register_UINT32("mazerbla", 0, "pix_ysize", &pix_ysize, 1);
+	state_save_register_UINT8("mazerbla", 0, "color", &color, 1);
+	state_save_register_UINT8("mazerbla", 0, "color2", &color2, 1);
+	state_save_register_UINT8("mazerbla", 0, "mode", &mode, 1);
+	state_save_register_UINT8("mazerbla", 0, "plane", &plane, 1);
+	state_save_register_UINT8("mazerbla", 0, "vbank", &vbank, 1);
+	state_save_register_UINT32("mazerbla", 0, "gfx_rom_bank", &gfx_rom_bank, 1);
+	state_save_register_UINT8("mazerbla", 0, "lookup_RAM", lookup_RAM, 0x100*4);
+	state_save_register_UINT8("mazerbla", 0, "zpu_int_vector", &zpu_int_vector, 1);
+	state_save_register_UINT8("mazerbla", 0, "ls670_0", ls670_0, 4);
+	state_save_register_UINT8("mazerbla", 0, "ls670_1", ls670_1, 4);
+	state_save_register_UINT8("mazerbla", 0, "bcd_7445", &bcd_7445, 1);
+	state_save_register_UINT8("mazerbla", 0, "vsb_ls273", &vsb_ls273, 1);
+	state_save_register_UINT8("mazerbla", 0, "bknd_col", &bknd_col, 1);
+	state_save_register_UINT8("mazerbla", 0, "port02_status", &port02_status, 1);
+	state_save_register_UINT8("mazerbla", 0, "VCU_video_reg", VCU_video_reg, 4);
+	state_save_register_UINT8("mazerbla", 0, "soundlatch", &soundlatch, 1);
+}
+
 static MACHINE_INIT( mazerbla )
 {
 	game_id = MAZERBLA;
 	zpu_int_vector = 0xff;
 	cpu_set_irq_callback(0, irq_callback);
+	mazerbla_register_state();
 }
 
 
@@ -1459,6 +1462,7 @@ static MACHINE_INIT( greatgun )
 	game_id = GREATGUN;
 	zpu_int_vector = 0xff;
 	cpu_set_irq_callback(0, irq_callback);
+	mazerbla_register_state();
 
 
 /*patch VCU test*/
@@ -1487,17 +1491,17 @@ static struct AY8910interface ay8912_interface =
 static MACHINE_DRIVER_START( mazerbla )
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 4000000)	/* 4 MHz, no NMI, IM2 - vectors at 0xf8, 0xfa, 0xfc */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 
 	MDRV_CPU_ADD(Z80, 4000000)	/* 4 MHz, NMI, IM1 INT */
-	MDRV_CPU_MEMORY(readmem_cpu2,writemem_cpu2)
-	MDRV_CPU_PORTS(readport_cpu2,writeport_cpu2)
+	MDRV_CPU_PROGRAM_MAP(map_cpu2, 0)
+	MDRV_CPU_IO_MAP(portmap_cpu2, 0)
 /*MDRV_CPU_PERIODIC_INT(irq0_line_hold, 400 )  // frequency in Hz /*/
 
 	MDRV_CPU_ADD(Z80, 4000000)	/* 4 MHz, no  NMI, IM1 INT */
-	MDRV_CPU_MEMORY(readmem_cpu3,writemem_cpu3)
-	MDRV_CPU_PORTS(readport_cpu3,writeport_cpu3_mb)
+	MDRV_CPU_PROGRAM_MAP(map_cpu3, 0)
+	MDRV_CPU_IO_MAP(portmap_cpu3_mb, 0)
 /* (vblank related ??) int generated by a custom video processor
 and cleared on ANY port access.
 but handled differently for now
@@ -1529,18 +1533,18 @@ static MACHINE_DRIVER_START( greatgun )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 4000000)	/* 4 MHz, no NMI, IM2 - vectors at 0xf8, 0xfa, 0xfc */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(gg_readport,gg_writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(gg_portmap, 0)
 
 	MDRV_CPU_ADD(Z80, 14318000 / 4)	/* 3.579500 MHz, NMI - caused by sound command write, periodic INT */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 	/* IRQ frequency is: 14318000.0 Hz/16/16/16/16 = 218.475341796875 Hz */
 	/*   that is a period of 1000000000.0 / 218.475341796875 = 4577175.5831 ns */
 	MDRV_CPU_PERIODIC_INT(sound_interrupt, 4577176 ) /* period in nanoseconds */
 
 	MDRV_CPU_ADD(Z80, 4000000)	/* 4 MHz, no  NMI, IM1 INT */
-	MDRV_CPU_MEMORY(readmem_cpu3,writemem_cpu3)
-	MDRV_CPU_PORTS(readport_cpu3,writeport_cpu3_gg)
+	MDRV_CPU_PROGRAM_MAP(map_cpu3, 0)
+	MDRV_CPU_IO_MAP(portmap_cpu3_gg, 0)
 /* (vblank related ??) int generated by a custom video processor
 and cleared on ANY port access.
 but handled differently for now

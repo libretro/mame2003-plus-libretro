@@ -604,7 +604,7 @@ static const char *voodoo_reg_name[] =
  *************************************/
 
 /* the 16 dithered 5-6-5 values of a colour (fastfill), as current MAME */
-static INLINE void dither_to_matrix(UINT32 color, UINT16 *matrix)
+INLINE void dither_to_matrix(UINT32 color, UINT16 *matrix)
 {
 	int r = (color >> 16) & 0xff, g = (color >> 8) & 0xff, b = color & 0xff;
 	int m = (fbz_dither_matrix == dither_matrix_2x2);
@@ -622,7 +622,7 @@ static INLINE void dither_to_matrix(UINT32 color, UINT16 *matrix)
  *
  *************************************/
 
-static INLINE UINT16 float_to_depth(float val)
+INLINE UINT16 float_to_depth(float val)
 {
 	INT32 ival, ex;
 	

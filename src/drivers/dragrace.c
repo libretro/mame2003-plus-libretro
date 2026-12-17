@@ -5,6 +5,7 @@ Atari Drag Race Driver
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 
 extern VIDEO_START( dragrace );
 extern VIDEO_UPDATE( dragrace );
@@ -38,6 +39,10 @@ static void dragrace_frame_callback(int dummy)
 static MACHINE_INIT( dragrace )
 {
 	timer_pulse(cpu_getscanlinetime(0), 0, dragrace_frame_callback);
+
+	state_save_register_UINT32("dragrace", 0, "misc_flags", &dragrace_misc_flags, 1);
+	state_save_register_int("dragrace", 0, "gear0", &dragrace_gear[0]);
+	state_save_register_int("dragrace", 0, "gear1", &dragrace_gear[1]);
 }
 
 static void dragrace_update_misc_flags(void)
@@ -93,7 +98,7 @@ static void dragrace_update_misc_flags(void)
 	discrete_sound_w(0x03, (dragrace_misc_flags & 0x20000000) ? 1: 0);	/* HiTone enable*/
 }
 
-WRITE_HANDLER( dragrace_misc_w )
+WRITE8_HANDLER( dragrace_misc_w )
 {
 	/* Set/clear individual bit */
 	UINT32 mask = 1 << offset;
@@ -105,7 +110,7 @@ WRITE_HANDLER( dragrace_misc_w )
 	dragrace_update_misc_flags();
 	}
 
-WRITE_HANDLER( dragrace_misc_clear_w )
+WRITE8_HANDLER( dragrace_misc_clear_w )
 {
 	/* Clear 8 bits */
 	UINT32 mask = 0xff << (((offset >> 3) & 0x03) * 8);
@@ -114,7 +119,7 @@ WRITE_HANDLER( dragrace_misc_clear_w )
 	dragrace_update_misc_flags();
 }
 
-READ_HANDLER( dragrace_input_r )
+READ8_HANDLER( dragrace_input_r )
 {
 	int val = readinputport(2);
 
@@ -142,7 +147,7 @@ READ_HANDLER( dragrace_input_r )
 }
 
 
-READ_HANDLER( dragrace_steering_r )
+READ8_HANDLER( dragrace_steering_r )
 {
 	int bitA[2];
 	int bitB[2];
@@ -163,31 +168,26 @@ READ_HANDLER( dragrace_steering_r )
 }
 
 
-READ_HANDLER( dragrace_scanline_r )
+READ8_HANDLER( dragrace_scanline_r )
 {
 	return (cpu_getscanline() ^ 0xf0) | 0x0f;
 }
 
 
-static MEMORY_READ_START( dragrace_readmem )
-	{ 0x0080, 0x00ff, MRA_RAM },
-	{ 0x0800, 0x083f, dragrace_input_r },
-	{ 0x0c00, 0x0c00, dragrace_steering_r },
-	{ 0x0d00, 0x0d00, dragrace_scanline_r },
-	{ 0x1000, 0x1fff, MRA_ROM }, /* program */
-	{ 0xf800, 0xffff, MRA_ROM }, /* program mirror */
-MEMORY_END
-
-static MEMORY_WRITE_START( dragrace_writemem )
-	{ 0x0080, 0x00ff, MWA_RAM },
-	{ 0x0900, 0x091f, dragrace_misc_w },
-	{ 0x0920, 0x093f, dragrace_misc_clear_w },
-	{ 0x0a00, 0x0aff, MWA_RAM, &dragrace_playfield_ram },
-	{ 0x0b00, 0x0bff, MWA_RAM, &dragrace_position_ram },
-	{ 0x0e00, 0x0e00, MWA_NOP }, /* watchdog (disabled in service mode) */
-	{ 0x1000, 0x1fff, MWA_ROM }, /* program */
-	{ 0xf800, 0xffff, MWA_ROM }, /* program mirror */
-MEMORY_END
+static ADDRESS_MAP_START( dragrace_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0080, 0x00ff) AM_RAM
+	AM_RANGE(0x0800, 0x083f) AM_READ(dragrace_input_r)
+	AM_RANGE(0x0900, 0x091f) AM_WRITE(dragrace_misc_w)
+	AM_RANGE(0x0920, 0x093f) AM_WRITE(dragrace_misc_clear_w)
+	AM_RANGE(0x0a00, 0x0aff) AM_WRITE(MWA8_RAM) AM_BASE(&dragrace_playfield_ram)
+	AM_RANGE(0x0b00, 0x0bff) AM_WRITE(MWA8_RAM) AM_BASE(&dragrace_position_ram)
+	AM_RANGE(0x0c00, 0x0c00) AM_READ(dragrace_steering_r)
+	AM_RANGE(0x0d00, 0x0d00) AM_READ(dragrace_scanline_r)
+	AM_RANGE(0x0e00, 0x0e00) AM_WRITE(MWA8_NOP) /* watchdog (disabled in service mode) */
+	AM_RANGE(0x1000, 0x1fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* program */
+	AM_RANGE(0xf800, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* program mirror */
+	AM_RANGE(0x2000, 0xf7ff) AM_ROM
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( dragrace )
@@ -526,7 +526,7 @@ static MACHINE_DRIVER_START( dragrace )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6800, 12096000 / 12)
-	MDRV_CPU_MEMORY(dragrace_readmem, dragrace_writemem)
+	MDRV_CPU_PROGRAM_MAP(dragrace_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold, 4)
 
 	MDRV_FRAMES_PER_SECOND(60)

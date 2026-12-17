@@ -54,9 +54,9 @@ unsigned char *brkthru_nmi_enable; /* needs to be tracked down */
 extern unsigned char *brkthru_videoram;
 extern size_t brkthru_videoram_size;
 
-WRITE_HANDLER( brkthru_1800_w );
-WRITE_HANDLER( brkthru_bgram_w );
-WRITE_HANDLER( brkthru_fgram_w );
+WRITE8_HANDLER( brkthru_1800_w );
+WRITE8_HANDLER( brkthru_bgram_w );
+WRITE8_HANDLER( brkthru_fgram_w );
 VIDEO_START( brkthru );
 PALETTE_INIT( brkthru );
 VIDEO_UPDATE( brkthru );
@@ -64,14 +64,14 @@ VIDEO_UPDATE( brkthru );
 
 static int nmi_enable;
 
-WRITE_HANDLER( brkthru_1803_w )
+WRITE8_HANDLER( brkthru_1803_w )
 {
 	/* bit 0 = NMI enable */
 	nmi_enable = ~data & 1;
 
 	/* bit 1 = ? maybe IRQ acknowledge */
 }
-WRITE_HANDLER( darwin_0803_w )
+WRITE8_HANDLER( darwin_0803_w )
 {
 	/* bit 0 = NMI enable */
 	/*nmi_enable = ~data & 1;*/
@@ -80,80 +80,56 @@ WRITE_HANDLER( darwin_0803_w )
 	/* bit 1 = ? maybe IRQ acknowledge */
 }
 
-WRITE_HANDLER( brkthru_soundlatch_w )
+WRITE8_HANDLER( brkthru_soundlatch_w )
 {
 	soundlatch_w(offset,data);
-	cpu_set_irq_line(1,IRQ_LINE_NMI,PULSE_LINE);
+	cpunum_set_input_line(1,INPUT_LINE_NMI,PULSE_LINE);
 }
 
 
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x03ff, MRA_RAM },		/* Plane 0: Text */
-	{ 0x0400, 0x0bff, MRA_RAM },
-	{ 0x0c00, 0x0fff, MRA_RAM },		/* Plane 2  Background */
-	{ 0x1000, 0x10ff, MRA_RAM },		/* Plane 1: Sprites */
-	{ 0x1100, 0x17ff, MRA_RAM },
-	{ 0x1800, 0x1800, input_port_0_r },	/* player controls, player start */
-	{ 0x1801, 0x1801, input_port_1_r },	/* cocktail player controls */
-	{ 0x1802, 0x1802, input_port_3_r },	/* DSW 0 */
-	{ 0x1803, 0x1803, input_port_2_r },	/* coin input & DSW */
-	{ 0x2000, 0x3fff, MRA_BANK1 },
-	{ 0x4000, 0xffff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x03ff) AM_READWRITE(MRA8_RAM, brkthru_fgram_w) AM_BASE(&brkthru_videoram) AM_SIZE(&brkthru_videoram_size)	/* Plane 0: Text */
+	AM_RANGE(0x0400, 0x0bff) AM_RAM
+	AM_RANGE(0x0c00, 0x0fff) AM_READWRITE(MRA8_RAM, brkthru_bgram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)	/* Plane 2  Background */
+	AM_RANGE(0x1000, 0x10ff) AM_RAM AM_BASE(&spriteram) AM_SIZE(&spriteram_size)	/* Plane 1: Sprites */
+	AM_RANGE(0x1100, 0x17ff) AM_RAM
+	AM_RANGE(0x1800, 0x1800) AM_READ(input_port_0_r)	/* player controls, player start */
+	AM_RANGE(0x1800, 0x1801) AM_WRITE(brkthru_1800_w)	/* bg scroll and color, ROM bank selection, flip screen */
+	AM_RANGE(0x1801, 0x1801) AM_READ(input_port_1_r)	/* cocktail player controls */
+	AM_RANGE(0x1802, 0x1802) AM_READWRITE(input_port_3_r, brkthru_soundlatch_w)	/* DSW 0 */
+	AM_RANGE(0x1803, 0x1803) AM_READWRITE(input_port_2_r, brkthru_1803_w)	/* coin input & DSW */ /* NMI enable, + ? */
+	AM_RANGE(0x2000, 0x3fff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0x2000, 0xffff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x4000, 0xffff) AM_READ(MRA8_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x03ff, brkthru_fgram_w, &brkthru_videoram, &brkthru_videoram_size },
-	{ 0x0400, 0x0bff, MWA_RAM },
-	{ 0x0c00, 0x0fff, brkthru_bgram_w, &videoram, &videoram_size },
-	{ 0x1000, 0x10ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0x1100, 0x17ff, MWA_RAM },
-	{ 0x1800, 0x1801, brkthru_1800_w },	/* bg scroll and color, ROM bank selection, flip screen */
-	{ 0x1802, 0x1802, brkthru_soundlatch_w },
-	{ 0x1803, 0x1803, brkthru_1803_w },	/* NMI enable, + ? */
-	{ 0x2000, 0xffff, MWA_ROM },
-MEMORY_END
-static MEMORY_READ_START( darwin_readmem )
-	{ 0x1000, 0x13ff, MRA_RAM },		/* Plane 0: Text */
-	{ 0x0400, 0x07ff, MRA_RAM },
-	{ 0x1c00, 0x1fff, MRA_RAM },		/* Plane 2  Background */
-	{ 0x0000, 0x00ff, MRA_RAM },		/* Plane 1: Sprites */
- 	{ 0x1400, 0x1bff, MRA_RAM },
-	{ 0x0800, 0x0800, input_port_0_r },	/* player controls, player start */
-	{ 0x0801, 0x0801, input_port_1_r },	/* cocktail player controls */
-	{ 0x0802, 0x0802, input_port_3_r },	/* DSW 0 */
-	{ 0x0803, 0x0803, input_port_2_r },	/* coin input & DSW */
-	{ 0x2000, 0x3fff, MRA_BANK1 },
-	{ 0x4000, 0xffff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( darwin_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x1000, 0x13ff) AM_READWRITE(MRA8_RAM, brkthru_fgram_w) AM_BASE(&brkthru_videoram) AM_SIZE(&brkthru_videoram_size)	/* Plane 0: Text */
+	AM_RANGE(0x0400, 0x07ff) AM_READ(MRA8_RAM)
+	AM_RANGE(0x1c00, 0x1fff) AM_READWRITE(MRA8_RAM, brkthru_bgram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)	/* Plane 2  Background */
+	AM_RANGE(0x0000, 0x00ff) AM_RAM AM_BASE(&spriteram) AM_SIZE(&spriteram_size)	/* Plane 1: Sprites */
+	AM_RANGE(0x1400, 0x1bff) AM_RAM
+	AM_RANGE(0x0100, 0x01ff) AM_WRITE(MWA8_NOP) /*tidyup, nothing realy here?*/
+	AM_RANGE(0x0800, 0x0800) AM_READ(input_port_0_r)	/* player controls, player start */
+	AM_RANGE(0x0800, 0x0801) AM_WRITE(brkthru_1800_w)     /* bg scroll and color, ROM bank selection, flip screen */
+	AM_RANGE(0x0801, 0x0801) AM_READ(input_port_1_r)	/* cocktail player controls */
+	AM_RANGE(0x0802, 0x0802) AM_READWRITE(input_port_3_r, brkthru_soundlatch_w)	/* DSW 0 */
+	AM_RANGE(0x0803, 0x0803) AM_READWRITE(input_port_2_r, darwin_0803_w)	/* coin input & DSW */ /* NMI enable, + ? */
+	AM_RANGE(0x2000, 0x3fff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0x2000, 0xffff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x4000, 0xffff) AM_READ(MRA8_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( darwin_writemem )
-	{ 0x1000, 0x13ff, brkthru_fgram_w, &brkthru_videoram, &brkthru_videoram_size },
-	{ 0x1c00, 0x1fff, brkthru_bgram_w, &videoram, &videoram_size },
-	{ 0x0000, 0x00ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0x1400, 0x1bff, MWA_RAM },
-	{ 0x0100, 0x01ff, MWA_NOP  }, /*tidyup, nothing realy here?*/
-	{ 0x0800, 0x0801, brkthru_1800_w },     /* bg scroll and color, ROM bank selection, flip screen */
-	{ 0x0802, 0x0802, brkthru_soundlatch_w },
-	{ 0x0803, 0x0803, darwin_0803_w },     /* NMI enable, + ? */
-	{ 0x2000, 0xffff, MWA_ROM },
-MEMORY_END
-
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x1fff, MRA_RAM },
-	{ 0x4000, 0x4000, soundlatch_r },
-	{ 0x6000, 0x6000, YM2203_status_port_0_r },
-	{ 0x8000, 0xffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0x1fff, MWA_RAM },
-	{ 0x2000, 0x2000, YM3526_control_port_0_w  },
-	{ 0x2001, 0x2001, YM3526_write_port_0_w },
-	{ 0x6000, 0x6000, YM2203_control_port_0_w },
-	{ 0x6001, 0x6001, YM2203_write_port_0_w },
-	{ 0x8000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_RAM
+	AM_RANGE(0x2000, 0x2000) AM_WRITE(YM3526_control_port_0_w)
+	AM_RANGE(0x2001, 0x2001) AM_WRITE(YM3526_write_port_0_w)
+	AM_RANGE(0x4000, 0x4000) AM_READ(soundlatch_r)
+	AM_RANGE(0x6000, 0x6000) AM_READWRITE(YM2203_status_port_0_r, YM2203_control_port_0_w)
+	AM_RANGE(0x6001, 0x6001) AM_WRITE(YM2203_write_port_0_w)
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
 
 
@@ -162,13 +138,13 @@ INTERRUPT_GEN( brkthru_interrupt )
 	if (cpu_getiloops() == 0)
 	{
 		if (nmi_enable)
-			cpu_set_irq_line(0, IRQ_LINE_NMI, PULSE_LINE);
+			cpunum_set_input_line(0, INPUT_LINE_NMI, PULSE_LINE);
 	}
 	else
 	{
 		/* generate IRQ on coin insertion */
 		if ((readinputport(2) & 0xe0) != 0xe0)
-			cpu_set_irq_line(0, 0, HOLD_LINE);
+			cpunum_set_input_line(0, 0, HOLD_LINE);
 	}
 }
 
@@ -432,7 +408,7 @@ static struct GfxDecodeInfo gfxdecodeinfo[] =
 /* handler called by the 3812 emulator when the internal timers cause an IRQ */
 static void irqhandler(int linestate)
 {
-	cpu_set_irq_line(1,M6809_IRQ_LINE,linestate);
+	cpunum_set_input_line(1,M6809_IRQ_LINE,linestate);
 }
 
 static struct YM2203interface ym2203_interface =
@@ -456,17 +432,23 @@ static struct YM3526interface ym3526_interface =
 
 
 
+static MACHINE_INIT( brkthru )
+{
+	memory_configure_bank(1, 0, 8, memory_region(REGION_CPU1) + 0x10000, 0x2000);
+}
+
 static MACHINE_DRIVER_START( brkthru )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6809, 1250000)        /* 1.25 MHz ? */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(brkthru_interrupt,2)
 
 	MDRV_CPU_ADD(M6809, 1250000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)        /* 1.25 MHz ? */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 
+	MDRV_MACHINE_INIT(brkthru)
 	MDRV_FRAMES_PER_SECOND(58)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)	/* frames per second, vblank duration (not sure) */
 
@@ -490,13 +472,14 @@ static MACHINE_DRIVER_START( darwin )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6809, 1500000)        /* 1.25 MHz ? */
-	MDRV_CPU_MEMORY(darwin_readmem,darwin_writemem)
+	MDRV_CPU_PROGRAM_MAP(darwin_map, 0)
 	MDRV_CPU_VBLANK_INT(brkthru_interrupt,2)
 
 	MDRV_CPU_ADD(M6809, 1500000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)        /* 1.25 MHz ? */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 
+	MDRV_MACHINE_INIT(brkthru)
 	MDRV_FRAMES_PER_SECOND(15625.0/272)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
 	/* frames per second, vblank duration

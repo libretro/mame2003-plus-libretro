@@ -5,6 +5,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 data16_t *zerozone_videoram;
@@ -40,12 +41,20 @@ static void get_zerozone_tile_info(int tile_index)
 	SET_TILE_INFO(0,tileno,colour>>12,0)
 }
 
+static void zerozone_video_postload(void)
+{
+	tilemap_mark_all_tiles_dirty(zerozone_tilemap);
+}
+
 VIDEO_START( zerozone )
 {
 	/* i'm not 100% sure it should be opaque, pink title screen looks strange in las vegas girls*/
 	/* but if its transparent other things look incorrect*/
 	zerozone_tilemap = tilemap_create(get_zerozone_tile_info,tilemap_scan_cols,TILEMAP_OPAQUE,      8, 8, 64,32);
 
+	state_save_register_UINT16("zerozone", 0, "videoram", zerozone_videoram, 0x1000/2);
+	state_save_register_UINT16("zerozone", 0, "tilebank", &zerozone_tilebank, 1);
+	state_save_register_func_postload(zerozone_video_postload);
 	return 0;
 }
 

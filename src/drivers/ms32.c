@@ -502,7 +502,7 @@ static void irq_init(void)
 {
 	irqreq = 0;
 	irq_line_asserted = 0;
-	cpu_set_irq_line(0, 0, CLEAR_LINE);
+	cpunum_set_input_line(0, 0, CLEAR_LINE);
 	cpu_set_irq_callback(0, irq_callback);
 }
 
@@ -519,13 +519,13 @@ static void irq_raise(int level, int state)
 	if ((irqreq != 0) != irq_line_asserted)
 	{
 		irq_line_asserted = (irqreq != 0);
-		cpu_set_irq_line(0, 0, irq_line_asserted ? ASSERT_LINE : CLEAR_LINE);
+		cpunum_set_input_line(0, 0, irq_line_asserted ? ASSERT_LINE : CLEAR_LINE);
 
 		/* the core applies line changes at the next timeslice: when the V70
 		   clears its own last pending level (an ack), drop the line now, or a
 		   RETI before the change would take an interrupt with no level pending */
 		if (!irq_line_asserted && cpu_getexecutingcpu() == 0)
-			activecpu_set_irq_line(0, INTERNAL_CLEAR_LINE);
+			activecpu_set_input_line(0, INTERNAL_CLEAR_LINE);
 	}
 }
 
@@ -734,7 +734,7 @@ static WRITE32_HANDLER( ms32_mahjong_select_w )
 static WRITE32_HANDLER( ms32_sound_command_w )
 {
 	soundlatch_w(0, data & 0xff);
-	cpu_set_irq_line(1, IRQ_LINE_NMI, ASSERT_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_NMI, ASSERT_LINE);
 
 	/* give the Z80 time to respond */
 	cpu_spinuntil_time(TIME_IN_USEC(40));
@@ -750,7 +750,7 @@ static READ32_HANDLER( ms32_sound_result_r )
 static void sound_reset_line_w(int state)
 {
 	if (state)
-		cpu_set_reset_line(1, PULSE_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_RESET, PULSE_LINE);
 }
 
 static void sound_ack_w(int state)
@@ -846,49 +846,31 @@ static WRITE32_HANDLER( ms32_coin_counter_w )
 
 /********** MEMORY MAP **********/
 
-static MEMORY_READ32_START( ms32_readmem )
-	{ 0xfc000000, 0xfc1fffff, ms32_nvram_r },
-	{ 0xfc800000, 0xfc800003, MRA32_NOP },
-	{ 0xfcc00004, 0xfcc00007, ms32_inputs_r },
-	{ 0xfcc00010, 0xfcc00013, ms32_dsw_r },
-	{ 0xfce00200, 0xfce0027f, ms32_sprite_ctrl_r },
-	{ 0xfce00600, 0xfce0065f, ms32_roz_ctrl_r },
-	{ 0xfce00a00, 0xfce00a17, ms32_tx_scroll_r },
-	{ 0xfce00a20, 0xfce00a37, ms32_bg_scroll_r },
-	{ 0xfd000000, 0xfd000003, ms32_sound_result_r },
-	{ 0xfd180000, 0xfd1bffff, ms32_priram_r },
-	{ 0xfd400000, 0xfd5fffff, ms32_palram_r },
-	{ 0xfe000000, 0xfe1fffff, ms32_rozram_r },
-	{ 0xfe200000, 0xfe3fffff, ms32_lineram_r },
-	{ 0xfe800000, 0xfe9fffff, ms32_sprram_r },
-	{ 0xfec00000, 0xfedfffff, ms32_txbgram_r },
-	{ 0xfee00000, 0xfee1ffff, MRA32_RAM },
-	{ 0xfee20000, 0xfeffffff, ms32_mainram_mirror_r },
-	{ 0xffe00000, 0xffffffff, MRA32_BANK1 },
-MEMORY_END
-
-static MEMORY_WRITE32_START( ms32_writemem )
-	{ 0xfc000000, 0xfc1fffff, ms32_nvram_w },
-	{ 0xfc800000, 0xfc800003, ms32_sound_command_w },
-	{ 0xfce00000, 0xfce0005f, ms32_sysctrl_w },
-	{ 0xfce00200, 0xfce0027f, ms32_sprite_ctrl_w },
-	{ 0xfce00280, 0xfce0028f, ms32_brightness_w },	/* global brightness control */
-	{ 0xfce00600, 0xfce0065f, ms32_roz_ctrl_w },
-	{ 0xfce00a00, 0xfce00a17, ms32_tx_scroll_w },
-	{ 0xfce00a20, 0xfce00a37, ms32_bg_scroll_w },
-	{ 0xfce00a7c, 0xfce00a7f, ms32_bgmode_w },
-	{ 0xfce00e00, 0xfce00e03, ms32_coin_counter_w },	/* coin counters + something else */
-	{ 0xfd180000, 0xfd1bffff, ms32_priram_w },
-	{ 0xfd1c0000, 0xfd1c0003, ms32_mahjong_select_w },
-	{ 0xfd400000, 0xfd5fffff, ms32_palram_w },
-	{ 0xfe000000, 0xfe1fffff, ms32_rozram_w },
-	{ 0xfe200000, 0xfe3fffff, ms32_lineram_w },
-	{ 0xfe800000, 0xfe9fffff, ms32_sprram_w },
-	{ 0xfec00000, 0xfedfffff, ms32_txbgram_w },
-	{ 0xfee00000, 0xfee1ffff, MWA32_RAM, &ms32_mainram },
-	{ 0xfee20000, 0xfeffffff, ms32_mainram_mirror_w },
-	{ 0xffe00000, 0xffffffff, MWA32_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( ms32_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0xfc000000, 0xfc1fffff) AM_READWRITE(ms32_nvram_r, ms32_nvram_w)
+	AM_RANGE(0xfc800000, 0xfc800003) AM_READWRITE(MRA32_NOP, ms32_sound_command_w)
+	AM_RANGE(0xfcc00004, 0xfcc00007) AM_READ(ms32_inputs_r)
+	AM_RANGE(0xfcc00010, 0xfcc00013) AM_READ(ms32_dsw_r)
+	AM_RANGE(0xfce00000, 0xfce0005f) AM_WRITE(ms32_sysctrl_w)
+	AM_RANGE(0xfce00200, 0xfce0027f) AM_READWRITE(ms32_sprite_ctrl_r, ms32_sprite_ctrl_w)
+	AM_RANGE(0xfce00280, 0xfce0028f) AM_WRITE(ms32_brightness_w)	/* global brightness control */
+	AM_RANGE(0xfce00600, 0xfce0065f) AM_READWRITE(ms32_roz_ctrl_r, ms32_roz_ctrl_w)
+	AM_RANGE(0xfce00a00, 0xfce00a17) AM_READWRITE(ms32_tx_scroll_r, ms32_tx_scroll_w)
+	AM_RANGE(0xfce00a20, 0xfce00a37) AM_READWRITE(ms32_bg_scroll_r, ms32_bg_scroll_w)
+	AM_RANGE(0xfce00a7c, 0xfce00a7f) AM_WRITE(ms32_bgmode_w)
+	AM_RANGE(0xfce00e00, 0xfce00e03) AM_WRITE(ms32_coin_counter_w)	/* coin counters + something else */
+	AM_RANGE(0xfd000000, 0xfd000003) AM_READ(ms32_sound_result_r)
+	AM_RANGE(0xfd180000, 0xfd1bffff) AM_READWRITE(ms32_priram_r, ms32_priram_w)
+	AM_RANGE(0xfd1c0000, 0xfd1c0003) AM_WRITE(ms32_mahjong_select_w)
+	AM_RANGE(0xfd400000, 0xfd5fffff) AM_READWRITE(ms32_palram_r, ms32_palram_w)
+	AM_RANGE(0xfe000000, 0xfe1fffff) AM_READWRITE(ms32_rozram_r, ms32_rozram_w)
+	AM_RANGE(0xfe200000, 0xfe3fffff) AM_READWRITE(ms32_lineram_r, ms32_lineram_w)
+	AM_RANGE(0xfe800000, 0xfe9fffff) AM_READWRITE(ms32_sprram_r, ms32_sprram_w)
+	AM_RANGE(0xfec00000, 0xfedfffff) AM_READWRITE(ms32_txbgram_r, ms32_txbgram_w)
+	AM_RANGE(0xfee00000, 0xfee1ffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&ms32_mainram)
+	AM_RANGE(0xfee20000, 0xfeffffff) AM_READWRITE(ms32_mainram_mirror_r, ms32_mainram_mirror_w)
+	AM_RANGE(0xffe00000, 0xffffffff) AM_READWRITE(MRA32_BANK1, MWA32_ROM)
+ADDRESS_MAP_END
 
 /********** F-1 SUPER BATTLE **********/
 
@@ -1492,65 +1474,40 @@ MS32_RAM16(f1superb_road_vram, ms32_road_vram, 0x7fff)
 MS32_RAM16(f1superb_road_lineram, ms32_road_lineram, 0x7fff)
 MS32_REGS(f1superb_road_ctrl, ms32_road_ctrl)
 
-static MEMORY_READ32_START( f1superb_readmem )
-	{ 0xfc000000, 0xfc1fffff, ms32_nvram_r },
-	{ 0xfc800000, 0xfc800003, MRA32_NOP },
-	{ 0xfcc00004, 0xfcc00007, ms32_inputs_r },
-	{ 0xfcc00010, 0xfcc00013, ms32_dsw_r },
-	{ 0xfce00200, 0xfce0027f, ms32_sprite_ctrl_r },
-	{ 0xfce00600, 0xfce0065f, ms32_roz_ctrl_r },
-	{ 0xfce00800, 0xfce0085f, f1superb_road_ctrl_r },
-	{ 0xfce00a00, 0xfce00a17, ms32_tx_scroll_r },
-	{ 0xfce00a20, 0xfce00a37, ms32_bg_scroll_r },
-	{ 0xfd000000, 0xfd000003, ms32_sound_result_r },
-	{ 0xfd0c0000, 0xfd0c0fff, MRA32_RAM },	/* comms RAM */
-	{ 0xfd0d0000, 0xfd0d0003, f1superb_dsw2_r },	/* MB-93159 */
-	{ 0xfd0e0000, 0xfd0e0003, f1superb_analog_r },
-	{ 0xfd100000, 0xfd105fff, jalfpu0_r },
-	{ 0xfd140000, 0xfd145fff, jalfpu1_r },
-	{ 0xfd180000, 0xfd1bffff, ms32_priram_r },
-	{ 0xfd400000, 0xfd5fffff, ms32_palram_r },
-	{ 0xfdc00000, 0xfdc1ffff, f1superb_road_vram_r },
-	{ 0xfde00000, 0xfde1ffff, f1superb_road_lineram_r },
-	{ 0xfe000000, 0xfe1fffff, ms32_rozram_r },
-	{ 0xfe200000, 0xfe3fffff, ms32_lineram_r },
-	{ 0xfe800000, 0xfe9fffff, ms32_sprram_r },
-	{ 0xfec00000, 0xfedfffff, ms32_txbgram_r },
-	{ 0xfee00000, 0xfee1ffff, MRA32_RAM },
-	{ 0xfee20000, 0xfeffffff, ms32_mainram_mirror_r },
-	{ 0xffe00000, 0xffffffff, MRA32_BANK1 },
-MEMORY_END
-
-static MEMORY_WRITE32_START( f1superb_writemem )
-	{ 0xfc000000, 0xfc1fffff, ms32_nvram_w },
-	{ 0xfc800000, 0xfc800003, ms32_sound_command_w },
-	{ 0xfce00000, 0xfce0005f, ms32_sysctrl_w },
-	{ 0xfce00200, 0xfce0027f, ms32_sprite_ctrl_w },
-	{ 0xfce00280, 0xfce0028f, ms32_brightness_w },
-	{ 0xfce00600, 0xfce0065f, ms32_roz_ctrl_w },
-	{ 0xfce00800, 0xfce0085f, f1superb_road_ctrl_w },
-	{ 0xfce00a00, 0xfce00a17, ms32_tx_scroll_w },
-	{ 0xfce00a20, 0xfce00a37, ms32_bg_scroll_w },
-	{ 0xfce00a7c, 0xfce00a7f, ms32_bgmode_w },
-	{ 0xfce00e00, 0xfce00e03, ms32_coin_counter_w },
-	{ 0xfd0c0000, 0xfd0c0fff, MWA32_RAM, &f1superb_comms_ram },	/* comms RAM */
-	{ 0xfd0e0000, 0xfd0e0003, MWA32_NOP },	/* writes 7-led seg at very least */
-	{ 0xfd0f0000, 0xfd0f0003, MWA32_NOP },	/* bit 1: steering shock, bit 0: seat motor */
-	{ 0xfd100000, 0xfd105fff, jalfpu0_w },
-	{ 0xfd140000, 0xfd145fff, jalfpu1_w },
-	{ 0xfd180000, 0xfd1bffff, ms32_priram_w },
-	{ 0xfd1c0000, 0xfd1c0003, ms32_mahjong_select_w },
-	{ 0xfd400000, 0xfd5fffff, ms32_palram_w },
-	{ 0xfdc00000, 0xfdc1ffff, f1superb_road_vram_w },
-	{ 0xfde00000, 0xfde1ffff, f1superb_road_lineram_w },
-	{ 0xfe000000, 0xfe1fffff, ms32_rozram_w },
-	{ 0xfe200000, 0xfe3fffff, ms32_lineram_w },
-	{ 0xfe800000, 0xfe9fffff, ms32_sprram_w },
-	{ 0xfec00000, 0xfedfffff, ms32_txbgram_w },
-	{ 0xfee00000, 0xfee1ffff, MWA32_RAM, &ms32_mainram },
-	{ 0xfee20000, 0xfeffffff, ms32_mainram_mirror_w },
-	{ 0xffe00000, 0xffffffff, MWA32_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( f1superb_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0xfc000000, 0xfc1fffff) AM_READWRITE(ms32_nvram_r, ms32_nvram_w)
+	AM_RANGE(0xfc800000, 0xfc800003) AM_READWRITE(MRA32_NOP, ms32_sound_command_w)
+	AM_RANGE(0xfcc00004, 0xfcc00007) AM_READ(ms32_inputs_r)
+	AM_RANGE(0xfcc00010, 0xfcc00013) AM_READ(ms32_dsw_r)
+	AM_RANGE(0xfce00000, 0xfce0005f) AM_WRITE(ms32_sysctrl_w)
+	AM_RANGE(0xfce00200, 0xfce0027f) AM_READWRITE(ms32_sprite_ctrl_r, ms32_sprite_ctrl_w)
+	AM_RANGE(0xfce00280, 0xfce0028f) AM_WRITE(ms32_brightness_w)
+	AM_RANGE(0xfce00600, 0xfce0065f) AM_READWRITE(ms32_roz_ctrl_r, ms32_roz_ctrl_w)
+	AM_RANGE(0xfce00800, 0xfce0085f) AM_READWRITE(f1superb_road_ctrl_r, f1superb_road_ctrl_w)
+	AM_RANGE(0xfce00a00, 0xfce00a17) AM_READWRITE(ms32_tx_scroll_r, ms32_tx_scroll_w)
+	AM_RANGE(0xfce00a20, 0xfce00a37) AM_READWRITE(ms32_bg_scroll_r, ms32_bg_scroll_w)
+	AM_RANGE(0xfce00a7c, 0xfce00a7f) AM_WRITE(ms32_bgmode_w)
+	AM_RANGE(0xfce00e00, 0xfce00e03) AM_WRITE(ms32_coin_counter_w)
+	AM_RANGE(0xfd000000, 0xfd000003) AM_READ(ms32_sound_result_r)
+	AM_RANGE(0xfd0c0000, 0xfd0c0fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&f1superb_comms_ram)	/* comms RAM */
+	AM_RANGE(0xfd0d0000, 0xfd0d0003) AM_READ(f1superb_dsw2_r)	/* MB-93159 */
+	AM_RANGE(0xfd0e0000, 0xfd0e0003) AM_READWRITE(f1superb_analog_r, MWA32_NOP)	/* writes 7-led seg at very least */
+	AM_RANGE(0xfd0f0000, 0xfd0f0003) AM_WRITE(MWA32_NOP)	/* bit 1: steering shock, bit 0: seat motor */
+	AM_RANGE(0xfd100000, 0xfd105fff) AM_READWRITE(jalfpu0_r, jalfpu0_w)
+	AM_RANGE(0xfd140000, 0xfd145fff) AM_READWRITE(jalfpu1_r, jalfpu1_w)
+	AM_RANGE(0xfd180000, 0xfd1bffff) AM_READWRITE(ms32_priram_r, ms32_priram_w)
+	AM_RANGE(0xfd1c0000, 0xfd1c0003) AM_WRITE(ms32_mahjong_select_w)
+	AM_RANGE(0xfd400000, 0xfd5fffff) AM_READWRITE(ms32_palram_r, ms32_palram_w)
+	AM_RANGE(0xfdc00000, 0xfdc1ffff) AM_READWRITE(f1superb_road_vram_r, f1superb_road_vram_w)
+	AM_RANGE(0xfde00000, 0xfde1ffff) AM_READWRITE(f1superb_road_lineram_r, f1superb_road_lineram_w)
+	AM_RANGE(0xfe000000, 0xfe1fffff) AM_READWRITE(ms32_rozram_r, ms32_rozram_w)
+	AM_RANGE(0xfe200000, 0xfe3fffff) AM_READWRITE(ms32_lineram_r, ms32_lineram_w)
+	AM_RANGE(0xfe800000, 0xfe9fffff) AM_READWRITE(ms32_sprram_r, ms32_sprram_w)
+	AM_RANGE(0xfec00000, 0xfedfffff) AM_READWRITE(ms32_txbgram_r, ms32_txbgram_w)
+	AM_RANGE(0xfee00000, 0xfee1ffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&ms32_mainram)
+	AM_RANGE(0xfee20000, 0xfeffffff) AM_READWRITE(ms32_mainram_mirror_r, ms32_mainram_mirror_w)
+	AM_RANGE(0xffe00000, 0xffffffff) AM_READWRITE(MRA32_BANK1, MWA32_ROM)
+ADDRESS_MAP_END
 
 /********** SOUND **********/
 
@@ -1575,51 +1532,40 @@ MEMORY_END
  code at $38 reads the 2nd command latch ??
 */
 
-static READ_HANDLER( latch_r )
+static READ8_HANDLER( latch_r )
 {
-	cpu_set_irq_line(1, IRQ_LINE_NMI, CLEAR_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_NMI, CLEAR_LINE);
 	return soundlatch_r(0) ^ 0xff;
 }
 
-static UINT8 ms32_snd_bank;
-
-static WRITE_HANDLER( ms32_snd_bank_w )
+static WRITE8_HANDLER( ms32_snd_bank_w )
 {
-	ms32_snd_bank = data;
-	cpu_setbank(4, memory_region(REGION_CPU2) + 0x4000 + 0x4000 * ((data >> 0) & 0x0f));
-	cpu_setbank(5, memory_region(REGION_CPU2) + 0x4000 + 0x4000 * ((data >> 4) & 0x0f));
+	memory_set_bank(4, (data >> 0) & 0x0f);
+	memory_set_bank(5, (data >> 4) & 0x0f);
 }
 
 /* the sound RAM is separate from the ROM banked at 0x4000 in the region */
 static UINT8 ms32_z80_ram[0x4000];
 
-static WRITE_HANDLER( to_main_w )
+static WRITE8_HANDLER( to_main_w )
 {
 	ms32_to_main = data;
 	irq_raise(1, 1);
 }
 
-static MEMORY_READ_START( ms32_snd_readmem )
-	{ 0x0000, 0x3eff, MRA_ROM },
-	{ 0x3f00, 0x3f0f, YMF271_0_r },
-	{ 0x3f10, 0x3f10, latch_r },
-	{ 0x3f20, 0x3f20, MRA_NOP },	/* 2nd latch ? */
-	{ 0x4000, 0x7fff, MRA_BANK6 },
-	{ 0x8000, 0xbfff, MRA_BANK4 },
-	{ 0xc000, 0xffff, MRA_BANK5 },
-MEMORY_END
-
-static MEMORY_WRITE_START( ms32_snd_writemem )
-	{ 0x0000, 0x3eff, MWA_ROM },
-	{ 0x3f00, 0x3f0f, YMF271_0_w },
-	{ 0x3f10, 0x3f10, to_main_w },
-	{ 0x3f20, 0x3f20, MWA_NOP },	/* to_main2_w  ? */
-	{ 0x3f40, 0x3f40, MWA_NOP },	/* YMF271 pin 4 (bit 1) , YMF271 pin 39 (bit 4) */
-	{ 0x3f70, 0x3f70, MWA_NOP },	/* watchdog? banking? very noisy */
-	{ 0x3f80, 0x3f80, ms32_snd_bank_w },
-	{ 0x4000, 0x7fff, MWA_BANK6 },
-	{ 0x8000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( ms32_snd_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x3eff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x3f00, 0x3f0f) AM_READWRITE(YMF271_0_r, YMF271_0_w)
+	AM_RANGE(0x3f10, 0x3f10) AM_READWRITE(latch_r, to_main_w)
+	AM_RANGE(0x3f20, 0x3f20) AM_NOP	/* 2nd latch ? */ /* to_main2_w  ? */
+	AM_RANGE(0x3f40, 0x3f40) AM_WRITE(MWA8_NOP)	/* YMF271 pin 4 (bit 1) , YMF271 pin 39 (bit 4) */
+	AM_RANGE(0x3f70, 0x3f70) AM_WRITE(MWA8_NOP)	/* watchdog? banking? very noisy */
+	AM_RANGE(0x3f80, 0x3f80) AM_WRITE(ms32_snd_bank_w)
+	AM_RANGE(0x4000, 0x7fff) AM_READWRITE(MRA8_BANK6, MWA8_BANK6)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK4)
+	AM_RANGE(0x8000, 0xffff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0xc000, 0xffff) AM_READ(MRA8_BANK5)
+ADDRESS_MAP_END
 
 static struct YMF271interface ymf271_interface =
 {
@@ -1719,11 +1665,12 @@ static void ms32_set_idle_loops(void)
 
 static MACHINE_INIT( ms32 )
 {
-	cpu_setbank(1, memory_region(REGION_CPU1));
-	ms32_snd_bank = 0x10;
-	cpu_setbank(4, memory_region(REGION_CPU2) + 0x4000);
-	cpu_setbank(5, memory_region(REGION_CPU2) + 0x8000);
-	cpu_setbank(6, ms32_z80_ram);
+	memory_set_bankptr(1, memory_region(REGION_CPU1));
+	memory_configure_bank(4, 0, (memory_region_length(REGION_CPU2) - 0x4000) / 0x4000, memory_region(REGION_CPU2) + 0x4000, 0x4000);
+	memory_configure_bank(5, 0, (memory_region_length(REGION_CPU2) - 0x4000) / 0x4000, memory_region(REGION_CPU2) + 0x4000, 0x4000);
+	memory_set_bank(4, 0);
+	memory_set_bank(5, 1);
+	memory_set_bankptr(6, ms32_z80_ram);
 	prg_timer = timer_alloc(prg_timer_tick);
 	field_timer = timer_alloc(field_timer_tick);
 	irq_init();
@@ -1756,12 +1703,12 @@ static MACHINE_DRIVER_START( ms32 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("main", V70, 20000000)	/* D70632GD-20 20MHz (40MHz / 2) */
-	MDRV_CPU_MEMORY(ms32_readmem,ms32_writemem)
+	MDRV_CPU_PROGRAM_MAP(ms32_map, 0)
 	MDRV_CPU_VBLANK_INT(ms32_vblank,1)
 
 	MDRV_CPU_ADD(Z80, 8000000)	/* Z0840008PSC, Clock from notes (40MHz / 5 or 48MHz / 6?) */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(ms32_snd_readmem, ms32_snd_writemem)
+	MDRV_CPU_PROGRAM_MAP(ms32_snd_map, 0)
 
 	/* dot clock is 48/8 MHz: 384 x 263 total, 320 x 224 visible */
 	MDRV_FRAMES_PER_SECOND(6000000.0 / (384 * 263))
@@ -1788,7 +1735,7 @@ MACHINE_DRIVER_END
 static MACHINE_DRIVER_START( f1superb )
 	MDRV_IMPORT_FROM(ms32)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(f1superb_readmem,f1superb_writemem)
+	MDRV_CPU_PROGRAM_MAP(f1superb_map, 0)
 MACHINE_DRIVER_END
 
 
@@ -4211,7 +4158,6 @@ static void init_ms32_common(void)
 
 	state_save_register_UINT16("ms32", 0, "irqreq", &irqreq, 1);
 	state_save_register_UINT8("ms32", 0, "z80_ram", ms32_z80_ram, 0x4000);
-	state_save_register_UINT8("ms32", 0, "snd_bank", &ms32_snd_bank, 1);
 	state_save_register_func_presave(ms32_presave);
 	state_save_register_func_postload(ms32_postload);
 	state_save_register_double("ms32", 0, "prg_timer_left", &prg_timer_left, 1);
@@ -4249,9 +4195,7 @@ static void ms32_postload(void)
 	timer_adjust(prg_timer, sysctrl.timer_irq_enable ? prg_timer_left : TIME_NEVER, 0, 0);
 	timer_adjust(field_timer, field_timer_left, 0, 0);
 	irq_line_asserted = (irqreq != 0);
-	cpu_set_irq_line(0, 0, irq_line_asserted ? ASSERT_LINE : CLEAR_LINE);
-	cpu_setbank(4, memory_region(REGION_CPU2) + 0x4000 + 0x4000 * (ms32_snd_bank & 0x0f));
-	cpu_setbank(5, memory_region(REGION_CPU2) + 0x4000 + 0x4000 * (ms32_snd_bank >> 4));
+	cpunum_set_input_line(0, 0, irq_line_asserted ? ASSERT_LINE : CLEAR_LINE);
 }
 
 /* SS91022-10: desertwr, gratiaa, tp2m32, gametngk */
@@ -4303,7 +4247,7 @@ static DRIVER_INIT (ss92046_01_invert)
 /* mahjong games read their keys through a matrix */
 static void install_mahjong_inputs(void)
 {
-	install_mem_read32_handler(0, 0xfcc00004, 0xfcc00007, ms32_mahjong_inputs_r);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0xfcc00004, 0xfcc00007, 0, 0, ms32_mahjong_inputs_r);
 }
 
 static DRIVER_INIT (ss92047_01_mahjong)

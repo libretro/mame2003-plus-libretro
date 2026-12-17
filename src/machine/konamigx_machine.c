@@ -41,7 +41,7 @@ static void chk_ldw(void)
 	ldw = 0;
 }
 
-WRITE_HANDLER( tms57002_control_w )
+WRITE8_HANDLER( tms57002_control_w )
 {
 	chk_ldw();
 
@@ -82,13 +82,13 @@ WRITE_HANDLER( tms57002_control_w )
 	}
 }
 
-READ_HANDLER( tms57002_status_r )
+READ8_HANDLER( tms57002_status_r )
 {
 	chk_ldw();
 	return 1;
 }
 
-WRITE_HANDLER( tms57002_data_w )
+WRITE8_HANDLER( tms57002_data_w )
 {
 	switch(tms57002.control)
 	{
@@ -128,7 +128,7 @@ WRITE_HANDLER( tms57002_data_w )
 	}
 }
 
-READ_HANDLER( tms57002_data_r )
+READ8_HANDLER( tms57002_data_r )
 {
 	unsigned char res;
 
@@ -246,7 +246,7 @@ void K053936GP_set_cliprect(int chip, int minx, int maxx, int miny, int maxy)
 	edx += eax;          \
 	dst_ptr[ecx] = edx; }
 
-static INLINE void K053936GP_copyroz32clip( struct mame_bitmap *dst_bitmap, struct mame_bitmap *src_bitmap,
+INLINE void K053936GP_copyroz32clip( struct mame_bitmap *dst_bitmap, struct mame_bitmap *src_bitmap,
 		const struct rectangle *dst_cliprect, const struct rectangle *src_cliprect,
 		UINT32 _startx,UINT32 _starty,int _incxx,int _incxy,int _incyx,int _incyy,
 		int tilebpp, int blend, int clip )
@@ -498,7 +498,7 @@ void K053936GP_1_zoom_draw(struct mame_bitmap *bitmap, const struct rectangle *c
 	pri     : 0 = topmost, 255 = backmost (pixel priority)
 */
 
-static INLINE void zdrawgfxzoom32GP( struct mame_bitmap *bitmap, const struct GfxElement *gfx, const struct rectangle *cliprect,
+INLINE void zdrawgfxzoom32GP( struct mame_bitmap *bitmap, const struct GfxElement *gfx, const struct rectangle *cliprect,
 		unsigned int code, unsigned int color, int flipx, int flipy, int sx, int sy,
 		int scalex, int scaley, int alpha, int drawmode, int zcode, int pri)
 {
@@ -993,7 +993,7 @@ static void konamigx_precache_registers(void)
 	osmixon  = K055555_read_register(K55_OSBLEND_ON);
 }
 
-static INLINE int K053247GX_combine_c18(int attrib) /* (see p.46)*/
+INLINE int K053247GX_combine_c18(int attrib) /* (see p.46)*/
 {
 	int c18;
 
@@ -1005,7 +1005,7 @@ static INLINE int K053247GX_combine_c18(int attrib) /* (see p.46)*/
 	return(c18);
 }
 
-static INLINE int K055555GX_decode_objcolor(int c18) /* (see p.59 7.2.2)*/
+INLINE int K055555GX_decode_objcolor(int c18) /* (see p.59 7.2.2)*/
 {
 	int ocb, opon;
 
@@ -1017,7 +1017,7 @@ static INLINE int K055555GX_decode_objcolor(int c18) /* (see p.59 7.2.2)*/
 	return((ocb | c18) >> K053247_coregshift);
 }
 
-static INLINE int K055555GX_decode_inpri(int c18) /* (see p.59 7.2.2)*/
+INLINE int K055555GX_decode_inpri(int c18) /* (see p.59 7.2.2)*/
 {
 	int op = opri;
 
@@ -1871,6 +1871,17 @@ void konamigx_mixer(struct mame_bitmap *bitmap, const struct rectangle *cliprect
 /* K055550/K053990 protection chips, perform simple memset() and other game logic operations*/
 static UINT16 prot_data[0x20];
 
+void konamigx_machine_register_state(void)
+{
+	state_save_register_UINT8("konamigx_m", 0, "tms57002", (UINT8 *)&tms57002, sizeof(tms57002));
+	state_save_register_int("konamigx_m", 0, "ldw", &ldw);
+	state_save_register_UINT16("konamigx_m", 0, "prot_data", prot_data, 0x20);
+	state_save_register_UINT8("konamigx_m", 0, "wrport1_0", &konamigx_wrport1_0, 1);
+	state_save_register_UINT16("konamigx_m", 0, "wrport2", &konamigx_wrport2, 1);
+	if (gx_objdma && gx_spriteram)
+		state_save_register_UINT16("konamigx_m", 0, "gx_spriteram", gx_spriteram, 0x800);
+}
+
 READ16_HANDLER( K055550_word_r )
 {
 	return(prot_data[offset]);
@@ -1897,7 +1908,7 @@ WRITE16_HANDLER( K055550_word_w )
 
 				lim = adr+bsize*count;
 				for(i=adr; i<lim; i+=2)
-					cpu_writemem24bew_word(i, prot_data[0x1a/2]);
+					program_write_word_16be(i, prot_data[0x1a/2]);
 			break;
 
 			/* WARNING: The following cases are speculation based with questionable accuracy!(AAT)*/
@@ -1928,41 +1939,41 @@ WRITE16_HANDLER( K055550_word_w )
 				/* let's hope GCC will inline the mem24bew calls*/
 				for (src=adr; src<srcend; src+=bsize)
 				{
-					cx1 = (short)cpu_readmem24bew_word(src);
-					sx1 = (short)cpu_readmem24bew_word(src + 2);
-					wx1 = (short)cpu_readmem24bew_word(src + 4);
+					cx1 = (short)program_read_word_16be(src);
+					sx1 = (short)program_read_word_16be(src + 2);
+					wx1 = (short)program_read_word_16be(src + 4);
 
-					cy1 = (short)cpu_readmem24bew_word(src + 6);
-					sy1 = (short)cpu_readmem24bew_word(src + 8);
-					wy1 = (short)cpu_readmem24bew_word(src +10);
+					cy1 = (short)program_read_word_16be(src + 6);
+					sy1 = (short)program_read_word_16be(src + 8);
+					wy1 = (short)program_read_word_16be(src +10);
 
-					cz1 = (short)cpu_readmem24bew_word(src +12);
-					sz1 = (short)cpu_readmem24bew_word(src +14);
-					wz1 = (short)cpu_readmem24bew_word(src +16);
+					cz1 = (short)program_read_word_16be(src +12);
+					sz1 = (short)program_read_word_16be(src +14);
+					wz1 = (short)program_read_word_16be(src +16);
 
 					count = i = src + skip;
 					tgt = src + bsize;
 
-					for (; count<tgt; count++) cpu_writemem24bew(count, 0);
+					for (; count<tgt; count++) program_write_byte_16be(count, 0);
 
 					for (; tgt<tgtend; i++, tgt+=bsize)
 					{
-						c2 = (short)cpu_readmem24bew_word(tgt);
-						s2 = (short)cpu_readmem24bew_word(tgt + 2);
-						w2 = (short)cpu_readmem24bew_word(tgt + 4);
+						c2 = (short)program_read_word_16be(tgt);
+						s2 = (short)program_read_word_16be(tgt + 2);
+						w2 = (short)program_read_word_16be(tgt + 4);
 						if (abs((cx1+sx1)-(c2+s2))>=wx1+w2) continue; /* X rejection*/
 
-						c2 = (short)cpu_readmem24bew_word(tgt + 6);
-						s2 = (short)cpu_readmem24bew_word(tgt + 8);
-						w2 = (short)cpu_readmem24bew_word(tgt +10);
+						c2 = (short)program_read_word_16be(tgt + 6);
+						s2 = (short)program_read_word_16be(tgt + 8);
+						w2 = (short)program_read_word_16be(tgt +10);
 						if (abs((cy1+sy1)-(c2+s2))>=wy1+w2) continue; /* Y rejection*/
 
-						c2 = (short)cpu_readmem24bew_word(tgt +12);
-						s2 = (short)cpu_readmem24bew_word(tgt +14);
-						w2 = (short)cpu_readmem24bew_word(tgt +16);
+						c2 = (short)program_read_word_16be(tgt +12);
+						s2 = (short)program_read_word_16be(tgt +14);
+						w2 = (short)program_read_word_16be(tgt +16);
 						if (abs((cz1+sz1)-(c2+s2))>=wz1+w2) continue; /* Z rejection*/
 
-						cpu_writemem24bew(i, 0x80); /* collision confirmed*/
+						program_write_byte_16be(i, 0x80); /* collision confirmed*/
 					}
 				}
 			break;
@@ -2036,13 +2047,13 @@ WRITE16_HANDLER( K053990_martchmp_word_w )
 				if (element_size == 1)
 				for (i=src_count; i; i--)
 				{
-					cpu_writemem24bew(dst_addr, cpu_readmem24bew(src_addr));
+					program_write_byte_16be(dst_addr, program_read_byte_16be(src_addr));
 					src_addr += src_skip;
 					dst_addr += dst_skip;
 				}
 				else for (i=src_count; i; i--)
 				{
-					cpu_writemem24bew_word(dst_addr, cpu_readmem24bew_word(src_addr));
+					program_write_word_16be(dst_addr, program_read_word_16be(src_addr));
 					src_addr += src_skip;
 					dst_addr += dst_skip;
 				}
@@ -2067,15 +2078,15 @@ WRITE16_HANDLER( K053990_martchmp_word_w )
 
 				for (i=mod_count; i; i--)
 				{
-					mod_val  = cpu_readmem24bew_word(mod_addr);
+					mod_val  = program_read_word_16be(mod_addr);
 					mod_addr += mod_skip;
 
-					mod_data = cpu_readmem24bew_word(src_addr);
+					mod_data = program_read_word_16be(src_addr);
 					src_addr += src_skip;
 
 					mod_data += mod_val;
 
-					cpu_writemem24bew_word(dst_addr, mod_data);
+					program_write_word_16be(dst_addr, mod_data);
 					dst_addr += dst_skip;
 				}
 			break;

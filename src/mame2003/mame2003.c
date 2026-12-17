@@ -550,6 +550,8 @@ bool retro_unserialize(const void * data, size_t size)
         /* finish and close */
         state_save_load_finish();
 
+        cpuint_load_done();
+
 
         return true;
 	}

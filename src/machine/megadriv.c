@@ -104,9 +104,9 @@ static void update_interrupts(void)
 
 	/* either set or clear the appropriate lines */
 	if (level)
-		cpu_set_irq_line(0, level, ASSERT_LINE);
+		cpunum_set_input_line(0, level, ASSERT_LINE);
 	else
-		cpu_set_irq_line(0, 7, CLEAR_LINE);
+		cpunum_set_input_line(0, 7, CLEAR_LINE);
 }
 
 
@@ -246,7 +246,7 @@ MACHINE_INIT( genesis )
 	genesis_z80_ram[0] = 0x76;
 	genesis_z80_ram[0x38] = 0x76;
 
-	cpu_set_halt_line(1, ASSERT_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_HALT, ASSERT_LINE);
 
 	z80running = 0;
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "Machine init\n");
@@ -286,9 +286,9 @@ static int genesis_irq_ack_callback(int irqline)
 
 	/* drop the line now (an immediate clear cannot re-enter the CPU core),
 	   then re-assert whatever is still pending */
-	activecpu_set_irq_line(7, INTERNAL_CLEAR_LINE);
+	activecpu_set_input_line(7, INTERNAL_CLEAR_LINE);
 	if (level)
-		cpu_set_irq_line(0, level, ASSERT_LINE);
+		cpunum_set_input_line(0, level, ASSERT_LINE);
 
 	return MC68000_INT_ACK_AUTOVECTOR;
 }
@@ -354,15 +354,15 @@ WRITE16_HANDLER(genesis_ctrl_w)
 		if (data == 0x100)
 		{
 			z80running = 0;
-			cpu_set_halt_line(1, ASSERT_LINE);	/* halt Z80 */
+			cpunum_set_input_line(1, INPUT_LINE_HALT, ASSERT_LINE);	/* halt Z80 */
 			/* log_cb(RETRO_LOG_DEBUG, LOGPRE "z80 stopped by 68k BusReq\n"); */
 		}
 		else
 		{
 			z80running = 1;
-			cpu_setbank(1, &genesis_z80_ram[0]);
+			memory_set_bankptr(1, &genesis_z80_ram[0]);
 
-			cpu_set_halt_line(1, CLEAR_LINE);
+			cpunum_set_input_line(1, INPUT_LINE_HALT, CLEAR_LINE);
 			/* log_cb(RETRO_LOG_DEBUG, LOGPRE "z80 started, BusReq ends\n"); */
 		}
 		return;
@@ -370,10 +370,10 @@ WRITE16_HANDLER(genesis_ctrl_w)
 	case 0x100:						/* Z80 CPU Reset */
 		if (data == 0x00)
 		{
-			cpu_set_halt_line(1, ASSERT_LINE);
-			cpu_set_reset_line(1, PULSE_LINE);
+			cpunum_set_input_line(1, INPUT_LINE_HALT, ASSERT_LINE);
+			cpunum_set_input_line(1, INPUT_LINE_RESET, PULSE_LINE);
 
-			cpu_set_halt_line(1, ASSERT_LINE);
+			cpunum_set_input_line(1, INPUT_LINE_HALT, ASSERT_LINE);
 			/* log_cb(RETRO_LOG_DEBUG, LOGPRE "z80 reset, ram is %p\n", &genesis_z80_ram[0]); */
 			z80running = 0;
 			return;
@@ -768,7 +768,7 @@ WRITE16_HANDLER ( genesis_68000_io_w )
 
 
 
-static WRITE_HANDLER ( genesis_bank_select_w ) /* note value will be meaningless unless all bits are correctly set in */
+static WRITE8_HANDLER ( genesis_bank_select_w ) /* note value will be meaningless unless all bits are correctly set in */
 {
 	if (offset !=0 ) return;
 /*	if (!z80running) log_cb(RETRO_LOG_DEBUG, LOGPRE "undead Z80 latch write!\n");*/
@@ -784,7 +784,7 @@ static WRITE_HANDLER ( genesis_bank_select_w ) /* note value will be meaningless
 	}
 }
 
-READ_HANDLER ( genesis_z80_r )
+READ8_HANDLER ( genesis_z80_r )
 {
 	offset += 0x4000;
 
@@ -821,7 +821,7 @@ READ_HANDLER ( genesis_z80_r )
 	return 0x00;
 }
 
-WRITE_HANDLER ( genesis_z80_w )
+WRITE8_HANDLER ( genesis_z80_w )
 {
 	offset += 0x4000;
 
@@ -866,7 +866,7 @@ WRITE_HANDLER ( genesis_z80_w )
 	}
 }
 
-READ_HANDLER ( genesis_z80_bank_r )
+READ8_HANDLER ( genesis_z80_bank_r )
 {
 	int address = (z80_68000_latch) + (offset & 0x7fff);
 
@@ -885,19 +885,14 @@ READ_HANDLER ( genesis_z80_bank_r )
 }
 
 
-static MEMORY_READ_START(genesis_z80_readmem)
- 	{ 0x0000, 0x1fff, MRA_BANK1 },
- 	{ 0x2000, 0x3fff, MRA_BANK2 }, /* mirror */
-	{ 0x4000, 0x7fff, genesis_z80_r },
-	{ 0x8000, 0xffff, genesis_z80_bank_r },
-MEMORY_END
-
-static MEMORY_WRITE_START(genesis_z80_writemem)
-	{ 0x0000, 0x1fff, MWA_BANK1, &genesis_z80_ram },
- 	{ 0x2000, 0x3fff, MWA_BANK2 }, /* mirror */
-	{ 0x4000, 0x7fff, genesis_z80_w },
+static ADDRESS_MAP_START( genesis_z80_map, ADDRESS_SPACE_PROGRAM, 8 )
+ 	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_BANK1, MWA8_BANK1) AM_BASE(&genesis_z80_ram)
+ 	AM_RANGE(0x2000, 0x3fff) AM_READWRITE(MRA8_BANK2, MWA8_BANK2)	/* mirror */
+ 	AM_RANGE(0x4000, 0x7fff) AM_READWRITE(genesis_z80_r, genesis_z80_w)
+	AM_RANGE(0x8000, 0xffff) AM_READ(genesis_z80_bank_r)
  /*	{ 0x8000, 0xffff, genesis_z80_bank_w },*/
-MEMORY_END
+	AM_RANGE(0x8000, 0xffff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
 /******************************************************************************
@@ -935,7 +930,7 @@ MACHINE_DRIVER_START( genesis_base )
 	MDRV_CPU_VBLANK_INT(genesis_vblank_interrupt,1)
 
 	MDRV_CPU_ADD_TAG("sound", Z80, 53693100 / 15)
-	MDRV_CPU_MEMORY(genesis_z80_readmem, genesis_z80_writemem)
+	MDRV_CPU_PROGRAM_MAP(genesis_z80_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold, 1) /* from vdp at scanline 0xe0 */
 
 	MDRV_FRAMES_PER_SECOND(60)

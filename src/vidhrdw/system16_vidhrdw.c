@@ -90,6 +90,7 @@ type1		type0			function
 
 ***************************************************************************/
 #include "driver.h"
+#include "state.h"
 #include "system16.h"
 #include "vidhrdw/res_net.h"
 
@@ -988,6 +989,37 @@ WRITE16_HANDLER( sys16_textram_w ){
 
 /***************************************************************************/
 
+void sys16_7751_register_state(void);
+
+static void sys16_video_register_state(void)
+{
+	state_save_register_int("sys16_vid", 0, "sys16_tile_bank1", &sys16_tile_bank1);
+	state_save_register_int("sys16_vid", 0, "sys16_tile_bank0", &sys16_tile_bank0);
+	state_save_register_int("sys16_vid", 0, "sys16_refreshenable", &sys16_refreshenable);
+	state_save_register_int("sys16_vid", 0, "sys16_bg_scrollx", &sys16_bg_scrollx);
+	state_save_register_int("sys16_vid", 0, "sys16_bg_scrolly", &sys16_bg_scrolly);
+	state_save_register_int("sys16_vid", 0, "sys16_bg2_scrollx", &sys16_bg2_scrollx);
+	state_save_register_int("sys16_vid", 0, "sys16_bg2_scrolly", &sys16_bg2_scrolly);
+	state_save_register_int("sys16_vid", 0, "sys16_fg_scrollx", &sys16_fg_scrollx);
+	state_save_register_int("sys16_vid", 0, "sys16_fg_scrolly", &sys16_fg_scrolly);
+	state_save_register_int("sys16_vid", 0, "sys16_fg2_scrollx", &sys16_fg2_scrollx);
+	state_save_register_int("sys16_vid", 0, "sys16_fg2_scrolly", &sys16_fg2_scrolly);
+	state_save_register_int("sys16_vid", 0, "sys18_bg2_active", &sys18_bg2_active);
+	state_save_register_int("sys16_vid", 0, "sys18_fg2_active", &sys18_fg2_active);
+	state_save_register_int("sys16_vid", 0, "sys16_gr_palette", &sys16_gr_palette);
+	state_save_register_int("sys16_vid", 0, "old_tile_bank1", &old_tile_bank1);
+	state_save_register_int("sys16_vid", 0, "old_tile_bank0", &old_tile_bank0);
+	state_save_register_INT32("sys16_vid", 0, "sys16_bg_page", (INT32 *)sys16_bg_page, 4);
+	state_save_register_INT32("sys16_vid", 0, "sys16_bg2_page", (INT32 *)sys16_bg2_page, 4);
+	state_save_register_INT32("sys16_vid", 0, "sys16_fg_page", (INT32 *)sys16_fg_page, 4);
+	state_save_register_INT32("sys16_vid", 0, "sys16_fg2_page", (INT32 *)sys16_fg2_page, 4);
+	state_save_register_INT32("sys16_vid", 0, "old_bg_page", (INT32 *)old_bg_page, 4);
+	state_save_register_INT32("sys16_vid", 0, "old_fg_page", (INT32 *)old_fg_page, 4);
+	state_save_register_INT32("sys16_vid", 0, "old_bg2_page", (INT32 *)old_bg2_page, 4);
+	state_save_register_INT32("sys16_vid", 0, "old_fg2_page", (INT32 *)old_fg2_page, 4);
+}
+void sys16_driver_register_state(void);
+
 VIDEO_START( system16 ){
 	static int bank_default[16] = {
 		0x0,0x1,0x2,0x3,
@@ -1107,6 +1139,9 @@ VIDEO_START( system16 ){
 			}
 		}
 #endif
+		sys16_video_register_state();
+		sys16_7751_register_state();
+		sys16_driver_register_state();
 		return 0;
 	}
 	return 1;

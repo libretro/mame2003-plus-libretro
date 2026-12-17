@@ -151,7 +151,7 @@ static WRITE16_HANDLER( sound_cmd_w )
 
 static WRITE16_HANDLER( sound_irq_w )
 {
-	cpu_set_irq_line(1, 0, HOLD_LINE);
+	cpunum_set_input_line(1, 0, HOLD_LINE);
 }
 
 static WRITE16_HANDLER( xmen_18fa00_w )
@@ -162,115 +162,76 @@ static WRITE16_HANDLER( xmen_18fa00_w )
 	}
 }
 
-static data8_t sound_curbank;
-
-static void sound_reset_bank(void)
+static WRITE8_HANDLER( sound_bankswitch_w )
 {
-	cpu_setbank(4, memory_region(REGION_CPU2) + 0x10000 + (sound_curbank & 0x07) * 0x4000);
-}
-
-static WRITE_HANDLER( sound_bankswitch_w )
-{
-	sound_curbank = data;
-	sound_reset_bank();
+	memory_set_bank(4, data & 0x07);
 }
 
 
-static MEMORY_READ16_START( readmem )
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x080000, 0x0fffff, MRA16_ROM },
-	{ 0x100000, 0x100fff, K053247_word_r },
-	{ 0x101000, 0x101fff, MRA16_RAM },
-	{ 0x104000, 0x104fff, MRA16_RAM },
-	{ 0x108054, 0x108055, sound_status_r },
-	{ 0x10a000, 0x10a001, input_port_0_word_r },
-	{ 0x10a002, 0x10a003, input_port_1_word_r },
-	{ 0x10a004, 0x10a005, eeprom_r },
-	{ 0x10a00c, 0x10a00d, K053246_word_r },
-	{ 0x110000, 0x113fff, MRA16_RAM },	/* main RAM */
-	{ 0x18c000, 0x197fff, K052109_lsb_r },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x080000, 0x0fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x100000, 0x100fff) AM_READWRITE(K053247_word_r, K053247_word_w)
+	AM_RANGE(0x101000, 0x101fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x104000, 0x104fff) AM_READWRITE(MRA16_RAM, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x108000, 0x108001) AM_WRITE(eeprom_w)
+	AM_RANGE(0x108020, 0x108027) AM_WRITE(K053246_word_w)
+	AM_RANGE(0x10804c, 0x10804d) AM_WRITE(sound_cmd_w)
+	AM_RANGE(0x10804e, 0x10804f) AM_WRITE(sound_irq_w)
+	AM_RANGE(0x108054, 0x108055) AM_READ(sound_status_r)
+	AM_RANGE(0x108060, 0x10807f) AM_WRITE(K053251_lsb_w)
+	AM_RANGE(0x10a000, 0x10a001) AM_READWRITE(input_port_0_word_r, watchdog_reset16_w)
+	AM_RANGE(0x10a002, 0x10a003) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x10a004, 0x10a005) AM_READ(eeprom_r)
+	AM_RANGE(0x10a00c, 0x10a00d) AM_READ(K053246_word_r)
+	AM_RANGE(0x110000, 0x113fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* main RAM */
+	AM_RANGE(0x18fa00, 0x18fa01) AM_WRITE(xmen_18fa00_w)
+	AM_RANGE(0x18c000, 0x197fff) AM_READWRITE(K052109_lsb_r, K052109_lsb_w)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE16_START( writemem )
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x080000, 0x0fffff, MWA16_ROM },
-	{ 0x100000, 0x100fff, K053247_word_w },
-	{ 0x101000, 0x101fff, MWA16_RAM },
-	{ 0x104000, 0x104fff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 },
-	{ 0x108000, 0x108001, eeprom_w },
-	{ 0x108020, 0x108027, K053246_word_w },
-	{ 0x10804c, 0x10804d, sound_cmd_w },
-	{ 0x10804e, 0x10804f, sound_irq_w },
-	{ 0x108060, 0x10807f, K053251_lsb_w },
-	{ 0x10a000, 0x10a001, watchdog_reset16_w },
-	{ 0x110000, 0x113fff, MWA16_RAM },	/* main RAM */
-	{ 0x18fa00, 0x18fa01, xmen_18fa00_w },
-	{ 0x18c000, 0x197fff, K052109_lsb_w },
-MEMORY_END
-
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK4 },
-	{ 0xc000, 0xdfff, MRA_RAM },
-	{ 0xe000, 0xe22f, K054539_0_r },
-	{ 0xec01, 0xec01, YM2151_status_port_0_r },
-	{ 0xf002, 0xf002, soundlatch_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xdfff, MWA_RAM },
-	{ 0xe000, 0xe22f, K054539_0_w },
-	{ 0xe800, 0xe800, YM2151_register_port_0_w },
-	{ 0xec01, 0xec01, YM2151_data_port_0_w },
-	{ 0xf000, 0xf000, soundlatch2_w },
-	{ 0xf800, 0xf800, sound_bankswitch_w },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK4)
+	AM_RANGE(0xc000, 0xdfff) AM_RAM
+	AM_RANGE(0xe000, 0xe22f) AM_READWRITE(K054539_0_r, K054539_0_w)
+	AM_RANGE(0xe800, 0xe800) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0xec01, 0xec01) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0xf000, 0xf000) AM_WRITE(soundlatch2_w)
+	AM_RANGE(0xf002, 0xf002) AM_READ(soundlatch_r)
+	AM_RANGE(0xf800, 0xf800) AM_WRITE(sound_bankswitch_w)
+	AM_RANGE(0xf003, 0xffff) AM_ROM
+ADDRESS_MAP_END
 
 /* 6p version */
 
-static MEMORY_READ16_START( readmem6p )
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x080000, 0x0fffff, MRA16_ROM },
-	{ 0x100000, 0x100fff, MRA16_RAM }, /* 1st sprite list on 6p */
-	{ 0x101000, 0x101fff, MRA16_RAM },
-	{ 0x102000, 0x102fff, MRA16_RAM }, /* 2nd sprite list on 6p */
-	{ 0x102000, 0x103fff, MRA16_RAM }, /* 6p - a buffer? */
-	{ 0x104000, 0x104fff, MRA16_RAM },
-	{ 0x108054, 0x108055, sound_status_r },
-	{ 0x10a000, 0x10a001, input_port_0_word_r },
-	{ 0x10a002, 0x10a003, input_port_1_word_r },
-	{ 0x10a004, 0x10a005, xmen6p_eeprom_r },
-	{ 0x10a006, 0x10a007, input_port_3_word_r },
-	{ 0x10a00c, 0x10a00d, K053246_word_r }, /* sprites */
-	{ 0x110000, 0x113fff, MRA16_RAM },	/* main RAM */
-	{ 0x18c000, 0x197fff, MRA16_RAM }, /* left tilemap */
-	{ 0x1ac000, 0x1b7fff, MRA16_RAM }, /* right tilemap */
-	{ 0x1cc000, 0x1d7fff, MRA16_RAM }, /* tilemap ?*/
-	{ 0x1ec000, 0x1f7fff, MRA16_RAM }, /* tilemap ?*/
-MEMORY_END
-
-static MEMORY_WRITE16_START( writemem6p )
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x080000, 0x0fffff, MWA16_ROM },
-	{ 0x100000, 0x100fff, MWA16_RAM, &xmen6p_spriteramleft }, /* sprites (screen 1) */
-	{ 0x101000, 0x101fff, MWA16_RAM },
-	{ 0x102000, 0x102fff, MWA16_RAM, &xmen6p_spriteramright },/* sprites (screen 2) */
-	{ 0x103000, 0x103fff, MWA16_RAM },
-	{ 0x104000, 0x104fff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 },
-	{ 0x108000, 0x108001, eeprom_w },
-	{ 0x108020, 0x108027, K053246_word_w }, /* sprites */
-	{ 0x10804c, 0x10804d, sound_cmd_w },
-	{ 0x10804e, 0x10804f, sound_irq_w },
-	{ 0x108060, 0x10807f, K053251_lsb_w },
-	{ 0x10a000, 0x10a001, watchdog_reset16_w },
-	{ 0x110000, 0x113fff, MWA16_RAM },	/* main RAM */
-	{ 0x18fa00, 0x18fa01, xmen_18fa00_w },
-	{ 0x18c000, 0x197fff, MWA16_RAM, &xmen6p_tilemapleft }, /* left tilemap (p1,p2,p3 counters) */
-	{ 0x1ac000, 0x1b7fff, MWA16_RAM, &xmen6p_tilemapright }, /* tilemap right side (p4,p5,p6 counters) */
-	{ 0x1cc000, 0x1d7fff, MWA16_RAM, &xmen6p_tilemapleftalt }, /* left tilemap (p1,p2,p3 counters) */
-	{ 0x1ec000, 0x1f7fff, MWA16_RAM, &xmen6p_tilemaprightalt }, /* tilemap right side (p4,p5,p6 counters) */
-MEMORY_END
+static ADDRESS_MAP_START( map6p, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x080000, 0x0fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x100000, 0x100fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&xmen6p_spriteramleft)	/* 1st sprite list on 6p */ /* sprites (screen 1) */
+	AM_RANGE(0x101000, 0x101fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x102000, 0x102fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&xmen6p_spriteramright)	/* 2nd sprite list on 6p */ /* sprites (screen 2) */
+	AM_RANGE(0x102000, 0x103fff) AM_READ(MRA16_RAM) /* 6p - a buffer? */
+	AM_RANGE(0x103000, 0x103fff) AM_WRITE(MWA16_RAM)
+	AM_RANGE(0x104000, 0x104fff) AM_READWRITE(MRA16_RAM, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x108000, 0x108001) AM_WRITE(eeprom_w)
+	AM_RANGE(0x108020, 0x108027) AM_WRITE(K053246_word_w) /* sprites */
+	AM_RANGE(0x10804c, 0x10804d) AM_WRITE(sound_cmd_w)
+	AM_RANGE(0x10804e, 0x10804f) AM_WRITE(sound_irq_w)
+	AM_RANGE(0x108054, 0x108055) AM_READ(sound_status_r)
+	AM_RANGE(0x108060, 0x10807f) AM_WRITE(K053251_lsb_w)
+	AM_RANGE(0x10a000, 0x10a001) AM_READWRITE(input_port_0_word_r, watchdog_reset16_w)
+	AM_RANGE(0x10a002, 0x10a003) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x10a004, 0x10a005) AM_READ(xmen6p_eeprom_r)
+	AM_RANGE(0x10a006, 0x10a007) AM_READ(input_port_3_word_r)
+	AM_RANGE(0x10a00c, 0x10a00d) AM_READ(K053246_word_r) /* sprites */
+	AM_RANGE(0x110000, 0x113fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* main RAM */
+	AM_RANGE(0x18fa00, 0x18fa01) AM_WRITE(xmen_18fa00_w)
+	AM_RANGE(0x18c000, 0x197fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&xmen6p_tilemapleft)	/* left tilemap */ /* left tilemap (p1,p2,p3 counters) */
+	AM_RANGE(0x1ac000, 0x1b7fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&xmen6p_tilemapright)	/* right tilemap */ /* tilemap right side (p4,p5,p6 counters) */
+	AM_RANGE(0x1cc000, 0x1d7fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&xmen6p_tilemapleftalt)	/* tilemap ?*/ /* left tilemap (p1,p2,p3 counters) */
+	AM_RANGE(0x1ec000, 0x1f7fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&xmen6p_tilemaprightalt)	/* tilemap ?*/ /* tilemap right side (p4,p5,p6 counters) */
+ADDRESS_MAP_END
 
 INPUT_PORTS_START( xmen )
 	PORT_START	/* IN1 */
@@ -478,12 +439,12 @@ static MACHINE_DRIVER_START( xmen )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 16000000)	/* ? */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(xmen_interrupt,2)
 
 	MDRV_CPU_ADD(Z80,2*3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* ????? */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -531,12 +492,12 @@ static MACHINE_DRIVER_START( xmen6p )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 16000000)	/* ? */
-	MDRV_CPU_MEMORY(readmem6p,writemem6p)
+	MDRV_CPU_PROGRAM_MAP(map6p, 0)
 	MDRV_CPU_VBLANK_INT(xmen6p_interrupt,2)
 
 	MDRV_CPU_ADD(Z80, 8000000)	/* verified with M1, guessed but accurate */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* ????? */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -705,8 +666,7 @@ static DRIVER_INIT( xmen )
 	konami_rom_deinterleave_2(REGION_GFX1);
 	konami_rom_deinterleave_4(REGION_GFX2);
 
-	state_save_register_UINT8("main", 0, "sound bank", &sound_curbank, 1);
-	state_save_register_func_postload(sound_reset_bank);
+	memory_configure_bank(4, 0, 8, memory_region(REGION_CPU2) + 0x10000, 0x4000);
 
 	/* the EEPROM reads left that hold the service switch down on a board
 	   that starts without a saved EEPROM */

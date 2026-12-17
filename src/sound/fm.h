@@ -8,6 +8,8 @@
 #ifndef __FM_H__
 #define __FM_H__
 #include <retro_inline.h>
+#undef INLINE
+#define INLINE static inline
 
 /* --- select emulation chips --- */
 #define BUILD_YM2203  (HAS_YM2203)		/* build YM2203(OPN)   emulator */
@@ -173,6 +175,7 @@ void YM2608UpdateOne(int num, INT16 **buffer, int length);
 int YM2608Write(int n, int a,unsigned char v);
 unsigned char YM2608Read(int n,int a);
 int YM2608TimerOver(int n, int c );
+void YM2608_ext_state_register(int chips);
 #endif /* BUILD_YM2608 */
 
 #if (BUILD_YM2610||BUILD_YM2610B)

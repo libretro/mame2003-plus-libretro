@@ -7,6 +7,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 
@@ -210,6 +211,9 @@ VIDEO_START( gaplus )
 
 	starfield_init();
 
+	state_save_register_UINT32("gaplus_vid", 0, "stars", (UINT32 *)stars, sizeof(stars) / sizeof(UINT32));
+	state_save_register_UINT8("gaplus_vid", 0, "starfield_control", gaplus_starfield_control, 4);
+
 	return 0;
 }
 
@@ -221,12 +225,12 @@ VIDEO_START( gaplus )
 
 ***************************************************************************/
 
-READ_HANDLER( gaplus_videoram_r )
+READ8_HANDLER( gaplus_videoram_r )
 {
 	return gaplus_videoram[offset];
 }
 
-WRITE_HANDLER( gaplus_videoram_w )
+WRITE8_HANDLER( gaplus_videoram_w )
 {
 	if (gaplus_videoram[offset] != data)
 	{
@@ -235,7 +239,7 @@ WRITE_HANDLER( gaplus_videoram_w )
 	}
 }
 
-WRITE_HANDLER( gaplus_starfield_control_w )
+WRITE8_HANDLER( gaplus_starfield_control_w )
 {
 	offset &= 3;
 	gaplus_starfield_control[offset] = data;

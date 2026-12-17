@@ -1,19 +1,23 @@
 #include "driver.h"
+#include "state.h"
 
 unsigned char *mexico86_videoram,*mexico86_objectram;
 size_t mexico86_objectram_size;
 static int charbank;
-
-
-
-WRITE_HANDLER( mexico86_bankswitch_w )
+void mexico86_video_register_state(void)
 {
-	unsigned char *RAM = memory_region(REGION_CPU1);
+	memory_configure_bank(1, 0, (memory_region_length(REGION_CPU1) - 0x10000) / 0x4000, memory_region(REGION_CPU1) + 0x10000, 0x4000);
+	state_save_register_int("mexico86_vid", 0, "charbank", &charbank);
+}
 
+
+
+WRITE8_HANDLER( mexico86_bankswitch_w )
+{
 	if ((data & 7) > 5)
 		usrintf_showmessage( "Switching to invalid bank!" );
 
-	cpu_setbank(1, &RAM[0x10000 + 0x4000 * (data & 0x07)]);
+	memory_set_bank(1, data & 0x07);
 
 	charbank = (data & 0x20) >> 5;
 }

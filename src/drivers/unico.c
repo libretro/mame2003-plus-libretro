@@ -63,45 +63,32 @@ static WRITE16_HANDLER( burglarx_sound_bank_w )
 	}
 }
 
-static MEMORY_READ16_START( readmem_burglarx )
-	{ 0x000000, 0x0fffff, MRA16_ROM						},	/* ROM*/
-	{ 0xff0000, 0xffffff, MRA16_RAM						},	/* RAM*/
-	{ 0x800000, 0x800001, input_port_0_word_r			},	/* P1 + P2*/
-	{ 0x800018, 0x800019, input_port_1_word_r			},	/* Buttons*/
-	{ 0x80001a, 0x80001b, input_port_2_word_r			},	/* DSW*/
-	{ 0x80001c, 0x80001d, input_port_3_word_r			},	/* DSW*/
-	{ 0x800188, 0x800189, OKIM6295_status_0_lsb_r		},	/* Sound*/
-	{ 0x80018c, 0x80018d, YM3812_status_port_0_msb_r	},	/**/
-/**/{ 0x904000, 0x907fff, MRA16_RAM						},	/* Layers*/
-/**/{ 0x908000, 0x90bfff, MRA16_RAM						},	/**/
-/**/{ 0x90c000, 0x90ffff, MRA16_RAM						},	/**/
-/**/{ 0x920000, 0x923fff, MRA16_RAM						},	/* ? 0*/
-/**/{ 0x930000, 0x9307ff, MRA16_RAM						},	/* Sprites*/
-/**/{ 0x940000, 0x947fff, MRA16_RAM						},	/* Palette*/
-MEMORY_END
-
-static MEMORY_WRITE16_START( writemem_burglarx )
-	{ 0x000000, 0x0fffff, MWA16_ROM							},	/* ROM*/
-	{ 0xff0000, 0xffffff, MWA16_RAM							},	/* RAM*/
-	{ 0x800030, 0x800031, MWA16_NOP							},	/* ? 0*/
-	{ 0x80010c, 0x80010d, MWA16_RAM, &unico_scrollx_0		},	/* Scroll*/
-	{ 0x80010e, 0x80010f, MWA16_RAM, &unico_scrolly_0		},	/**/
-	{ 0x800110, 0x800111, MWA16_RAM, &unico_scrolly_2		},	/**/
-	{ 0x800114, 0x800115, MWA16_RAM, &unico_scrollx_2		},	/**/
-	{ 0x800116, 0x800117, MWA16_RAM, &unico_scrollx_1		},	/**/
-	{ 0x800120, 0x800121, MWA16_RAM, &unico_scrolly_1		},	/**/
-	{ 0x800188, 0x800189, OKIM6295_data_0_lsb_w				},	/* Sound*/
-	{ 0x80018a, 0x80018b, YM3812_data_port_0_msb_w			},	/**/
-	{ 0x80018c, 0x80018d, YM3812_register_port_0_msb_w		},	/**/
-	{ 0x80018e, 0x80018f, burglarx_sound_bank_w				},	/**/
-	{ 0x8001e0, 0x8001e1, MWA16_RAM							},	/* ? IRQ Ack*/
-	{ 0x904000, 0x907fff, unico_vram_1_w, &unico_vram_1	},	/* Layers*/
-	{ 0x908000, 0x90bfff, unico_vram_2_w, &unico_vram_2	},	/**/
-	{ 0x90c000, 0x90ffff, unico_vram_0_w, &unico_vram_0	},	/**/
-	{ 0x920000, 0x923fff, MWA16_RAM							},	/* ? 0*/
-	{ 0x930000, 0x9307ff, MWA16_RAM, &spriteram16, &spriteram_size	},	/* Sprites*/
-	{ 0x940000, 0x947fff, unico_palette_w, &paletteram16	},	/* Palette*/
-MEMORY_END
+static ADDRESS_MAP_START( map_burglarx, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* ROM*/
+	AM_RANGE(0xff0000, 0xffffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* RAM*/
+	AM_RANGE(0x800000, 0x800001) AM_READ(input_port_0_word_r)	/* P1 + P2*/
+	AM_RANGE(0x800018, 0x800019) AM_READ(input_port_1_word_r)	/* Buttons*/
+	AM_RANGE(0x80001a, 0x80001b) AM_READ(input_port_2_word_r)	/* DSW*/
+	AM_RANGE(0x80001c, 0x80001d) AM_READ(input_port_3_word_r)	/* DSW*/
+	AM_RANGE(0x800030, 0x800031) AM_WRITE(MWA16_NOP)	/* ? 0*/
+	AM_RANGE(0x80010c, 0x80010d) AM_WRITE(MWA16_RAM) AM_BASE(&unico_scrollx_0)	/* Scroll*/
+	AM_RANGE(0x80010e, 0x80010f) AM_WRITE(MWA16_RAM) AM_BASE(&unico_scrolly_0)	/**/
+	AM_RANGE(0x800110, 0x800111) AM_WRITE(MWA16_RAM) AM_BASE(&unico_scrolly_2)	/**/
+	AM_RANGE(0x800114, 0x800115) AM_WRITE(MWA16_RAM) AM_BASE(&unico_scrollx_2)	/**/
+	AM_RANGE(0x800116, 0x800117) AM_WRITE(MWA16_RAM) AM_BASE(&unico_scrollx_1)	/**/
+	AM_RANGE(0x800120, 0x800121) AM_WRITE(MWA16_RAM) AM_BASE(&unico_scrolly_1)	/**/
+	AM_RANGE(0x800188, 0x800189) AM_READWRITE(OKIM6295_status_0_lsb_r, OKIM6295_data_0_lsb_w)	/* Sound*/
+	AM_RANGE(0x80018a, 0x80018b) AM_WRITE(YM3812_data_port_0_msb_w)	/**/
+	AM_RANGE(0x80018c, 0x80018d) AM_READWRITE(YM3812_status_port_0_msb_r, YM3812_register_port_0_msb_w)	/**/
+	AM_RANGE(0x80018e, 0x80018f) AM_WRITE(burglarx_sound_bank_w)	/**/
+	AM_RANGE(0x8001e0, 0x8001e1) AM_WRITE(MWA16_RAM)	/* ? IRQ Ack*/
+	AM_RANGE(0x904000, 0x907fff) AM_READWRITE(MRA16_RAM, unico_vram_1_w) AM_BASE(&unico_vram_1)	/* Layers*/
+	AM_RANGE(0x908000, 0x90bfff) AM_READWRITE(MRA16_RAM, unico_vram_2_w) AM_BASE(&unico_vram_2)	/**/
+	AM_RANGE(0x90c000, 0x90ffff) AM_READWRITE(MRA16_RAM, unico_vram_0_w) AM_BASE(&unico_vram_0)	/**/
+	AM_RANGE(0x920000, 0x923fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* ? 0*/
+	AM_RANGE(0x930000, 0x9307ff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)	/* Sprites*/
+	AM_RANGE(0x940000, 0x947fff) AM_READWRITE(MRA16_RAM, unico_palette_w) AM_BASE(&paletteram16)	/* Palette*/
+ADDRESS_MAP_END
 
 
 
@@ -178,48 +165,35 @@ static READ16_HANDLER( unico_guny_1_msb_r )
 	return GetGunY(1);
 }
 
-static MEMORY_READ16_START( readmem_zeropnt )
-	{ 0x000000, 0x0fffff, MRA16_ROM						},	/* ROM*/
-	{ 0xef0000, 0xefffff, MRA16_RAM						},	/* RAM*/
-	{ 0x800018, 0x800019, input_port_0_word_r			},	/* Buttons*/
-	{ 0x80001a, 0x80001b, input_port_1_word_r			},	/* DSW*/
-	{ 0x80001c, 0x80001d, input_port_2_word_r			},	/* DSW*/
-	{ 0x800170, 0x800171, unico_guny_0_msb_r			},	/* Light Guns*/
-	{ 0x800174, 0x800175, unico_gunx_0_msb_r			},	/**/
-	{ 0x800178, 0x800179, unico_guny_1_msb_r			},	/**/
-	{ 0x80017c, 0x80017d, unico_gunx_1_msb_r			},	/**/
-	{ 0x800188, 0x800189, OKIM6295_status_0_lsb_r		},	/* Sound*/
-	{ 0x80018c, 0x80018d, YM3812_status_port_0_msb_r	},	/**/
-/**/{ 0x904000, 0x907fff, MRA16_RAM						},	/* Layers*/
-/**/{ 0x908000, 0x90bfff, MRA16_RAM						},	/**/
-/**/{ 0x90c000, 0x90ffff, MRA16_RAM						},	/**/
-/**/{ 0x920000, 0x923fff, MRA16_RAM						},	/* ? 0*/
-/**/{ 0x930000, 0x9307ff, MRA16_RAM						},	/* Sprites*/
-/**/{ 0x940000, 0x947fff, MRA16_RAM						},	/* Palette*/
-MEMORY_END
-
-static MEMORY_WRITE16_START( writemem_zeropnt )
-	{ 0x000000, 0x0fffff, MWA16_ROM							},	/* ROM*/
-	{ 0xef0000, 0xefffff, MWA16_RAM							},	/* RAM*/
-	{ 0x800030, 0x800031, MWA16_NOP							},	/* ? 0*/
-	{ 0x80010c, 0x80010d, MWA16_RAM, &unico_scrollx_0		},	/* Scroll*/
-	{ 0x80010e, 0x80010f, MWA16_RAM, &unico_scrolly_0		},	/**/
-	{ 0x800110, 0x800111, MWA16_RAM, &unico_scrolly_2		},	/**/
-	{ 0x800114, 0x800115, MWA16_RAM, &unico_scrollx_2		},	/**/
-	{ 0x800116, 0x800117, MWA16_RAM, &unico_scrollx_1		},	/**/
-	{ 0x800120, 0x800121, MWA16_RAM, &unico_scrolly_1		},	/**/
-	{ 0x800188, 0x800189, OKIM6295_data_0_lsb_w				},	/* Sound*/
-	{ 0x80018a, 0x80018b, YM3812_data_port_0_msb_w			},	/**/
-	{ 0x80018c, 0x80018d, YM3812_register_port_0_msb_w		},	/**/
-	{ 0x80018e, 0x80018f, zeropnt_sound_bank_w				},	/**/
-	{ 0x8001e0, 0x8001e1, MWA16_RAM							},	/* ? IRQ Ack*/
-	{ 0x904000, 0x907fff, unico_vram_1_w, &unico_vram_1	},	/* Layers*/
-	{ 0x908000, 0x90bfff, unico_vram_2_w, &unico_vram_2	},	/**/
-	{ 0x90c000, 0x90ffff, unico_vram_0_w, &unico_vram_0	},	/**/
-	{ 0x920000, 0x923fff, MWA16_RAM							},	/* ? 0*/
-	{ 0x930000, 0x9307ff, MWA16_RAM, &spriteram16, &spriteram_size	},	/* Sprites*/
-	{ 0x940000, 0x947fff, unico_palette_w, &paletteram16	},	/* Palette*/
-MEMORY_END
+static ADDRESS_MAP_START( map_zeropnt, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* ROM*/
+	AM_RANGE(0xef0000, 0xefffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* RAM*/
+	AM_RANGE(0x800018, 0x800019) AM_READ(input_port_0_word_r)	/* Buttons*/
+	AM_RANGE(0x80001a, 0x80001b) AM_READ(input_port_1_word_r)	/* DSW*/
+	AM_RANGE(0x80001c, 0x80001d) AM_READ(input_port_2_word_r)	/* DSW*/
+	AM_RANGE(0x800030, 0x800031) AM_WRITE(MWA16_NOP)	/* ? 0*/
+	AM_RANGE(0x80010c, 0x80010d) AM_WRITE(MWA16_RAM) AM_BASE(&unico_scrollx_0)	/* Scroll*/
+	AM_RANGE(0x80010e, 0x80010f) AM_WRITE(MWA16_RAM) AM_BASE(&unico_scrolly_0)	/**/
+	AM_RANGE(0x800110, 0x800111) AM_WRITE(MWA16_RAM) AM_BASE(&unico_scrolly_2)	/**/
+	AM_RANGE(0x800114, 0x800115) AM_WRITE(MWA16_RAM) AM_BASE(&unico_scrollx_2)	/**/
+	AM_RANGE(0x800116, 0x800117) AM_WRITE(MWA16_RAM) AM_BASE(&unico_scrollx_1)	/**/
+	AM_RANGE(0x800120, 0x800121) AM_WRITE(MWA16_RAM) AM_BASE(&unico_scrolly_1)	/**/
+	AM_RANGE(0x800170, 0x800171) AM_READ(unico_guny_0_msb_r)	/* Light Guns*/
+	AM_RANGE(0x800174, 0x800175) AM_READ(unico_gunx_0_msb_r)	/**/
+	AM_RANGE(0x800178, 0x800179) AM_READ(unico_guny_1_msb_r)	/**/
+	AM_RANGE(0x80017c, 0x80017d) AM_READ(unico_gunx_1_msb_r)	/**/
+	AM_RANGE(0x800188, 0x800189) AM_READWRITE(OKIM6295_status_0_lsb_r, OKIM6295_data_0_lsb_w)	/* Sound*/
+	AM_RANGE(0x80018a, 0x80018b) AM_WRITE(YM3812_data_port_0_msb_w)	/**/
+	AM_RANGE(0x80018c, 0x80018d) AM_READWRITE(YM3812_status_port_0_msb_r, YM3812_register_port_0_msb_w)	/**/
+	AM_RANGE(0x80018e, 0x80018f) AM_WRITE(zeropnt_sound_bank_w)	/**/
+	AM_RANGE(0x8001e0, 0x8001e1) AM_WRITE(MWA16_RAM)	/* ? IRQ Ack*/
+	AM_RANGE(0x904000, 0x907fff) AM_READWRITE(MRA16_RAM, unico_vram_1_w) AM_BASE(&unico_vram_1)	/* Layers*/
+	AM_RANGE(0x908000, 0x90bfff) AM_READWRITE(MRA16_RAM, unico_vram_2_w) AM_BASE(&unico_vram_2)	/**/
+	AM_RANGE(0x90c000, 0x90ffff) AM_READWRITE(MRA16_RAM, unico_vram_0_w) AM_BASE(&unico_vram_0)	/**/
+	AM_RANGE(0x920000, 0x923fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* ? 0*/
+	AM_RANGE(0x930000, 0x9307ff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)	/* Sprites*/
+	AM_RANGE(0x940000, 0x947fff) AM_READWRITE(MRA16_RAM, unico_palette_w) AM_BASE(&paletteram16)	/* Palette*/
+ADDRESS_MAP_END
 
 
 /***************************************************************************
@@ -284,47 +258,33 @@ static WRITE32_HANDLER( zeropnt2_eeprom_w )
 	}
 }
 
-static MEMORY_READ32_START( readmem_zeropnt2 )
-	{ 0x000000, 0x1fffff, MRA32_ROM						},	/* ROM*/
-	{ 0x800018, 0x80001b, zeropnt2_coins_r				},	/* Coins*/
-	{ 0x800024, 0x800027, zeropnt2_oki0_r				},	/* Sound*/
-	{ 0x80002c, 0x80002f, zeropnt2_ym2151_status_r		},	/**/
-	{ 0x800030, 0x800033, zeropnt2_oki1_r				},	/**/
-	{ 0x800140, 0x800143, zeropnt2_guny_0_msb_r			},	/* Light Guns*/
-	{ 0x800144, 0x800147, zeropnt2_gunx_0_msb_r			},	/**/
-	{ 0x800148, 0x80014b, zeropnt2_guny_1_msb_r			},	/**/
-	{ 0x80014c, 0x80014f, zeropnt2_gunx_1_msb_r			},	/**/
-	{ 0x800150, 0x800153, zeropnt2_dsw1_r				},	/* DSW*/
-	{ 0x800154, 0x800157, zeropnt2_dsw2_r				},	/* DSW*/
-	{ 0x80015c, 0x80015f, zeropnt2_buttons_r			},	/* Buttons*/
-/**/{ 0x904000, 0x907fff, MRA32_RAM						},	/* Layers*/
-/**/{ 0x908000, 0x90bfff, MRA32_RAM						},	/**/
-/**/{ 0x90c000, 0x90ffff, MRA32_RAM						},	/**/
-/**/{ 0x920000, 0x923fff, MRA32_RAM						},	/* ? 0*/
-/**/{ 0x930000, 0x9307ff, MRA32_RAM						},	/* Sprites*/
-/**/{ 0x940000, 0x947fff, MRA32_RAM						},	/* Palette*/
-	{ 0xfe0000, 0xffffff, MRA32_RAM						},	/* RAM*/
-MEMORY_END
-
-static MEMORY_WRITE32_START( writemem_zeropnt2 )
-	{ 0x000000, 0x1fffff, MWA32_ROM							},	/* ROM*/
-	{ 0x800024, 0x800027, zeropnt2_oki0_w					},	/* Sound*/
-	{ 0x800028, 0x80002b, zeropnt2_ym2151_reg_w				},	/**/
-	{ 0x80002c, 0x80002f, zeropnt2_ym2151_data_w			},	/**/
-	{ 0x800030, 0x800033, zeropnt2_oki1_w					},	/**/
-	{ 0x800034, 0x800037, zeropnt2_sound_bank_w				},	/**/
-	{ 0x800038, 0x80003b, zeropnt2_leds_w					},	/* ?*/
-	{ 0x80010c, 0x800123, MWA32_RAM, &unico_scroll32		},	/* Scroll*/
-	{ 0x8001e0, 0x8001e3, MWA32_RAM							},	/* ? IRQ Ack*/
-	{ 0x8001f0, 0x8001f3, zeropnt2_eeprom_w					},	/* EEPROM*/
-	{ 0x904000, 0x907fff, unico_vram32_1_w, &unico_vram32_1	},	/* Layers*/
-	{ 0x908000, 0x90bfff, unico_vram32_2_w, &unico_vram32_2	},	/**/
-	{ 0x90c000, 0x90ffff, unico_vram32_0_w, &unico_vram32_0	},	/**/
-	{ 0x920000, 0x923fff, MWA32_RAM							},	/* ? 0*/
-	{ 0x930000, 0x9307ff, MWA32_RAM, &spriteram32, &spriteram_size	},	/* Sprites*/
-	{ 0x940000, 0x947fff, unico_palette32_w, &paletteram32	},	/* Palette*/
-	{ 0xfe0000, 0xffffff, MWA32_RAM							},	/* RAM*/
-MEMORY_END
+static ADDRESS_MAP_START( map_zeropnt2, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x000000, 0x1fffff) AM_READWRITE(MRA32_ROM, MWA32_ROM)	/* ROM*/
+	AM_RANGE(0x800018, 0x80001b) AM_READ(zeropnt2_coins_r)	/* Coins*/
+	AM_RANGE(0x800024, 0x800027) AM_READWRITE(zeropnt2_oki0_r, zeropnt2_oki0_w)	/* Sound*/
+	AM_RANGE(0x800028, 0x80002b) AM_WRITE(zeropnt2_ym2151_reg_w)	/**/
+	AM_RANGE(0x80002c, 0x80002f) AM_READWRITE(zeropnt2_ym2151_status_r, zeropnt2_ym2151_data_w)	/**/
+	AM_RANGE(0x800030, 0x800033) AM_READWRITE(zeropnt2_oki1_r, zeropnt2_oki1_w)	/**/
+	AM_RANGE(0x800034, 0x800037) AM_WRITE(zeropnt2_sound_bank_w)	/**/
+	AM_RANGE(0x800038, 0x80003b) AM_WRITE(zeropnt2_leds_w)	/* ?*/
+	AM_RANGE(0x80010c, 0x800123) AM_WRITE(MWA32_RAM) AM_BASE(&unico_scroll32)	/* Scroll*/
+	AM_RANGE(0x800140, 0x800143) AM_READ(zeropnt2_guny_0_msb_r)	/* Light Guns*/
+	AM_RANGE(0x800144, 0x800147) AM_READ(zeropnt2_gunx_0_msb_r)	/**/
+	AM_RANGE(0x800148, 0x80014b) AM_READ(zeropnt2_guny_1_msb_r)	/**/
+	AM_RANGE(0x80014c, 0x80014f) AM_READ(zeropnt2_gunx_1_msb_r)	/**/
+	AM_RANGE(0x800150, 0x800153) AM_READ(zeropnt2_dsw1_r)	/* DSW*/
+	AM_RANGE(0x800154, 0x800157) AM_READ(zeropnt2_dsw2_r)	/* DSW*/
+	AM_RANGE(0x80015c, 0x80015f) AM_READ(zeropnt2_buttons_r)	/* Buttons*/
+	AM_RANGE(0x8001e0, 0x8001e3) AM_WRITE(MWA32_RAM)	/* ? IRQ Ack*/
+	AM_RANGE(0x8001f0, 0x8001f3) AM_WRITE(zeropnt2_eeprom_w)	/* EEPROM*/
+	AM_RANGE(0x904000, 0x907fff) AM_READWRITE(MRA32_RAM, unico_vram32_1_w) AM_BASE(&unico_vram32_1)	/* Layers*/
+	AM_RANGE(0x908000, 0x90bfff) AM_READWRITE(MRA32_RAM, unico_vram32_2_w) AM_BASE(&unico_vram32_2)	/**/
+	AM_RANGE(0x90c000, 0x90ffff) AM_READWRITE(MRA32_RAM, unico_vram32_0_w) AM_BASE(&unico_vram32_0)	/**/
+	AM_RANGE(0x920000, 0x923fff) AM_READWRITE(MRA32_RAM, MWA32_RAM)	/* ? 0*/
+	AM_RANGE(0x930000, 0x9307ff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&spriteram32) AM_SIZE(&spriteram_size)	/* Sprites*/
+	AM_RANGE(0x940000, 0x947fff) AM_READWRITE(MRA32_RAM, unico_palette32_w) AM_BASE(&paletteram32)	/* Palette*/
+	AM_RANGE(0xfe0000, 0xffffff) AM_READWRITE(MRA32_RAM, MWA32_RAM)	/* RAM*/
+ADDRESS_MAP_END
 
 
 /***************************************************************************
@@ -722,7 +682,7 @@ static MACHINE_DRIVER_START( burglarx )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 16000000)
-	MDRV_CPU_MEMORY(readmem_burglarx,writemem_burglarx)
+	MDRV_CPU_PROGRAM_MAP(map_burglarx, 0)
 	MDRV_CPU_VBLANK_INT(irq2_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -763,7 +723,7 @@ static MACHINE_DRIVER_START( zeropnt )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 16000000)
-	MDRV_CPU_MEMORY(readmem_zeropnt,writemem_zeropnt)
+	MDRV_CPU_PROGRAM_MAP(map_zeropnt, 0)
 	MDRV_CPU_VBLANK_INT(irq2_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -797,7 +757,7 @@ static MACHINE_DRIVER_START( zeropnt2 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68EC020, 16000000)
-	MDRV_CPU_MEMORY(readmem_zeropnt2,writemem_zeropnt2)
+	MDRV_CPU_PROGRAM_MAP(map_zeropnt2, 0)
 	MDRV_CPU_VBLANK_INT(irq2_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)

@@ -14,26 +14,23 @@ static int GRLowByte = 0;
 
 MACHINE_INIT( capbowl )
 {
+	memory_configure_bank(1, 0, (memory_region_length(REGION_CPU1) - 0x10000) / 0x4000, memory_region(REGION_CPU1) + 0x10000, 0x4000);
 	/* Initialize the ticket dispenser to 100 milliseconds */
 	/* (I'm not sure what the correct value really is) */
 	ticket_dispenser_init(100, TICKET_MOTOR_ACTIVE_HIGH, TICKET_STATUS_ACTIVE_LOW);
 }
 
 
-WRITE_HANDLER( capbowl_rom_select_w )
+WRITE8_HANDLER( capbowl_rom_select_w )
 {
-	int bankaddress = 0x10000 + ((data & 0x0c) << 13) + ((data & 0x01) << 14);
-	unsigned char *RAM = memory_region(REGION_CPU1);
-
-
-	cpu_setbank(1,&RAM[bankaddress]);
+	memory_set_bank(1, ((data & 0x0c) >> 1) + (data & 0x01));
 }
 
 
 /*
 	Write to GR Address upper word (2 bits)
 */
-WRITE_HANDLER( bowlrama_turbo_w )
+WRITE8_HANDLER( bowlrama_turbo_w )
 {
 	switch( offset )
 	{
@@ -57,7 +54,7 @@ WRITE_HANDLER( bowlrama_turbo_w )
 }
 
 
-READ_HANDLER( bowlrama_turbo_r )
+READ8_HANDLER( bowlrama_turbo_r )
 {
 	int ret = 0;
 	int data = memory_region(REGION_GFX1)[currentaddress];

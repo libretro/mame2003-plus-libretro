@@ -8,6 +8,8 @@
 
 #include "vidhrdw/generic.h"
 #include "vidhrdw/s2636.h"
+#include "cpu/s2650/s2650.h"
+#include "state.h"
 
 #define MAX_STARS        250
 #define STARS_COLOR_BASE 16
@@ -43,7 +45,6 @@ static int    character_page=0;
 static int    scroll_reg = 0;
 static int    stars_scroll=0;
 
-int  s2650_get_flag(void);
 
 unsigned char *dirty_character;
 unsigned char *character_1_ram;
@@ -114,13 +115,6 @@ PALETTE_INIT( cvs )
     	COLOR(0,map*2 + 2073) = 8 + map;
     }
 
-    /* Initialise Dirty Character Array */
-
-	memset(dirty_character, 0, 256);
-    memset(character_1_ram, 0, 1024);
-    memset(character_2_ram, 0, 1024);
-    memset(character_3_ram, 0, 1024);
-
     /* Set Sprite chip offsets */
 
 	s2636_x_offset = -26;
@@ -133,7 +127,7 @@ PALETTE_INIT( cvs )
     scroll[7]=0;
 }
 
-WRITE_HANDLER( cvs_video_fx_w )
+WRITE8_HANDLER( cvs_video_fx_w )
 {
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "%4x : Data Port = %2x\n",activecpu_get_pc(),data);
 
@@ -152,7 +146,7 @@ WRITE_HANDLER( cvs_video_fx_w )
     set_led_status(2,data & 32);	/* Lamp 2 */
 }
 
-READ_HANDLER( cvs_character_mode_r )
+READ8_HANDLER( cvs_character_mode_r )
 {
 	/* Really a write - uses address info */
 
@@ -170,18 +164,18 @@ READ_HANDLER( cvs_character_mode_r )
     return 0;
 }
 
-READ_HANDLER( cvs_collision_r )
+READ8_HANDLER( cvs_collision_r )
 {
 	return CollisionRegister;
 }
 
-READ_HANDLER( cvs_collision_clear )
+READ8_HANDLER( cvs_collision_clear )
 {
 	CollisionRegister=0;
     return 0;
 }
 
-WRITE_HANDLER( cvs_scroll_w )
+WRITE8_HANDLER( cvs_scroll_w )
 {
 	scroll_reg = 255 - data;
 
@@ -192,9 +186,9 @@ WRITE_HANDLER( cvs_scroll_w )
     scroll[5]=scroll_reg;
 }
 
-WRITE_HANDLER( cvs_videoram_w )
+WRITE8_HANDLER( cvs_videoram_w )
 {
-	if(!s2650_get_flag())
+	if(!activecpu_get_reg(S2650_FO))
     {
     	/* Colour Map*/
 
@@ -208,9 +202,9 @@ WRITE_HANDLER( cvs_videoram_w )
     }
 }
 
-READ_HANDLER( cvs_videoram_r )
+READ8_HANDLER( cvs_videoram_r )
 {
-	if(!s2650_get_flag())
+	if(!activecpu_get_reg(S2650_FO))
     {
     	/* Colour Map*/
 
@@ -224,9 +218,9 @@ READ_HANDLER( cvs_videoram_r )
     }
 }
 
-WRITE_HANDLER( cvs_bullet_w )
+WRITE8_HANDLER( cvs_bullet_w )
 {
-	if(!s2650_get_flag())
+	if(!activecpu_get_reg(S2650_FO))
     {
     	/* Bullet Ram*/
 
@@ -240,9 +234,9 @@ WRITE_HANDLER( cvs_bullet_w )
     }
 }
 
-READ_HANDLER( cvs_bullet_r )
+READ8_HANDLER( cvs_bullet_r )
 {
-	if(!s2650_get_flag())
+	if(!activecpu_get_reg(S2650_FO))
     {
     	/* Bullet Ram*/
 
@@ -256,9 +250,9 @@ READ_HANDLER( cvs_bullet_r )
     }
 }
 
-WRITE_HANDLER( cvs_2636_1_w )
+WRITE8_HANDLER( cvs_2636_1_w )
 {
-	if(!s2650_get_flag())
+	if(!activecpu_get_reg(S2650_FO))
     {
     	/* First 2636*/
 
@@ -276,9 +270,9 @@ WRITE_HANDLER( cvs_2636_1_w )
 	}
 }
 
-READ_HANDLER( cvs_2636_1_r )
+READ8_HANDLER( cvs_2636_1_r )
 {
-	if(!s2650_get_flag())
+	if(!activecpu_get_reg(S2650_FO))
     {
     	/* First 2636*/
 
@@ -292,9 +286,9 @@ READ_HANDLER( cvs_2636_1_r )
     }
 }
 
-WRITE_HANDLER( cvs_2636_2_w )
+WRITE8_HANDLER( cvs_2636_2_w )
 {
-	if(!s2650_get_flag())
+	if(!activecpu_get_reg(S2650_FO))
     {
     	/* Second 2636*/
 
@@ -312,9 +306,9 @@ WRITE_HANDLER( cvs_2636_2_w )
     }
 }
 
-READ_HANDLER( cvs_2636_2_r )
+READ8_HANDLER( cvs_2636_2_r )
 {
-	if(!s2650_get_flag())
+	if(!activecpu_get_reg(S2650_FO))
     {
     	/* Second 2636*/
 
@@ -328,9 +322,9 @@ READ_HANDLER( cvs_2636_2_r )
     }
 }
 
-WRITE_HANDLER( cvs_2636_3_w )
+WRITE8_HANDLER( cvs_2636_3_w )
 {
-	if(!s2650_get_flag())
+	if(!activecpu_get_reg(S2650_FO))
     {
     	/* Third 2636*/
 
@@ -348,9 +342,9 @@ WRITE_HANDLER( cvs_2636_3_w )
     }
 }
 
-READ_HANDLER( cvs_2636_3_r )
+READ8_HANDLER( cvs_2636_3_r )
 {
-	if(!s2650_get_flag())
+	if(!activecpu_get_reg(S2650_FO))
     {
     	/* Third 2636*/
 
@@ -364,12 +358,34 @@ READ_HANDLER( cvs_2636_3_r )
     }
 }
 
+static void cvs_video_postload(void)
+{
+	memset(&dirty_character[128], 1, 128);
+	memset(dirtybuffer, 1, videoram_size);
+	memset(s2636_1_dirty, 1, 4);
+	memset(s2636_2_dirty, 1, 4);
+	memset(s2636_3_dirty, 1, 4);
+}
+
 VIDEO_START( cvs )
 {
 	int generator = 0;
     int x,y;
 
 	video_start_generic();
+
+	character_1_ram = auto_malloc(0x1400);
+	dirty_character = auto_malloc(0x100);
+	colorram = auto_malloc(0x400);
+	paletteram = auto_malloc(0x100);
+	if (!character_1_ram || !dirty_character || !colorram || !paletteram)
+		return 1;
+	memset(character_1_ram, 0, 0x1400);
+	memset(dirty_character, 0, 0x100);
+	memset(colorram, 0, 0x400);
+	memset(paletteram, 0, 0x100);
+	character_2_ram = character_1_ram + 0x800;
+	character_3_ram = character_1_ram + 0x1000;
 
 	/* precalculate the star background */
 
@@ -426,6 +442,19 @@ VIDEO_START( cvs )
 	if ((scrolled_background = auto_bitmap_alloc_depth(Machine->drv->screen_width,Machine->drv->screen_height,8)) == 0)
 		return 1;
 
+	state_save_register_UINT8("cvs_vid", 0, "character_ram", character_1_ram, 0x1400);
+	state_save_register_UINT8("cvs_vid", 0, "dirty_character", dirty_character, 0x100);
+	state_save_register_UINT8("cvs_vid", 0, "colorram", colorram, 0x400);
+	state_save_register_UINT8("cvs_vid", 0, "paletteram", paletteram, 0x100);
+	state_save_register_INT32("cvs_vid", 0, "scroll", scroll, 8);
+	state_save_register_int("cvs_vid", 0, "CollisionRegister", &CollisionRegister);
+	state_save_register_int("cvs_vid", 0, "stars_on", &stars_on);
+	state_save_register_int("cvs_vid", 0, "character_mode", &character_mode);
+	state_save_register_int("cvs_vid", 0, "character_page", &character_page);
+	state_save_register_int("cvs_vid", 0, "scroll_reg", &scroll_reg);
+	state_save_register_int("cvs_vid", 0, "stars_scroll", &stars_scroll);
+	state_save_register_func_postload(cvs_video_postload);
+
 	return 0;
 }
 
@@ -433,11 +462,11 @@ INTERRUPT_GEN( cvs_interrupt )
 {
 	stars_scroll++;
 
-	cpu_irq_line_vector_w(0,0,0x03);
-	cpu_set_irq_line(0,0,PULSE_LINE);
+	cpunum_set_input_line_vector(0,0,0x03);
+	cpunum_set_input_line(0,0,PULSE_LINE);
 }
 
-static INLINE void plot_star(struct mame_bitmap *bitmap, int x, int y)
+INLINE void plot_star(struct mame_bitmap *bitmap, int x, int y)
 {
 	if (flip_screen_x)
 	{

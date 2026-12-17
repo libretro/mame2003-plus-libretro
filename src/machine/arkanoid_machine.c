@@ -41,7 +41,7 @@ static UINT8 pa_value(void)
 
 static void update_irq(void)
 {
-	cpu_set_irq_line(1, M68705_IRQ_LINE, host_flag ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1, M68705_IRQ_LINE, host_flag ? ASSERT_LINE : CLEAR_LINE);
 }
 
 /* bit 7 of the Z80 register at d008 resets the MCU and the semaphore flip-flops */
@@ -58,17 +58,17 @@ void arkanoid_mcu_reset_w(int run)
 		/* the ports are inputs after a reset */
 		ddrA = ddrC = 0;
 	}
-	cpu_set_reset_line(1, run ? CLEAR_LINE : ASSERT_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_RESET, run ? CLEAR_LINE : ASSERT_LINE);
 }
 
-READ_HANDLER( arkanoid_Z80_mcu_r )
+READ8_HANDLER( arkanoid_Z80_mcu_r )
 {
 	/* return the last value the 68705 wrote, and clear its semaphore */
 	mcu_flag = 0;
 	return mcu_latch;
 }
 
-WRITE_HANDLER( arkanoid_Z80_mcu_w )
+WRITE8_HANDLER( arkanoid_Z80_mcu_w )
 {
 	if (!reset_input)
 		host_flag = 1;
@@ -80,12 +80,12 @@ WRITE_HANDLER( arkanoid_Z80_mcu_w )
 	cpu_boost_interleave(0, TIME_IN_USEC(10));
 }
 
-READ_HANDLER( arkanoid_68705_portA_r )
+READ8_HANDLER( arkanoid_68705_portA_r )
 {
 	return (portA_latch & ddrA) | (portA_in & ~ddrA);
 }
 
-WRITE_HANDLER( arkanoid_68705_portA_w )
+WRITE8_HANDLER( arkanoid_68705_portA_w )
 {
 	UINT8 diff = portA_latch ^ data;
 	portA_latch = data;
@@ -93,7 +93,7 @@ WRITE_HANDLER( arkanoid_68705_portA_w )
 		portA_out = data;
 }
 
-WRITE_HANDLER( arkanoid_68705_ddrA_w )
+WRITE8_HANDLER( arkanoid_68705_ddrA_w )
 {
 	if (data != ddrA)
 	{
@@ -103,7 +103,7 @@ WRITE_HANDLER( arkanoid_68705_ddrA_w )
 }
 
 
-READ_HANDLER( arkanoid_68705_portC_r )
+READ8_HANDLER( arkanoid_68705_portC_r )
 {
 	/* bit 0 is the host semaphore flag (active high), bit 1 is the MCU semaphore flag (active low) */
 	UINT8 res = (host_flag ? 0x01 : 0x00) | (mcu_flag ? 0x00 : 0x02) | 0xfc;
@@ -145,7 +145,7 @@ static void portC_update(void)
 	portC_out = data;
 }
 
-WRITE_HANDLER( arkanoid_68705_portC_w )
+WRITE8_HANDLER( arkanoid_68705_portC_w )
 {
 	UINT8 diff = portC_latch ^ data;
 	portC_latch = data;
@@ -153,7 +153,7 @@ WRITE_HANDLER( arkanoid_68705_portC_w )
 		portC_update();
 }
 
-WRITE_HANDLER( arkanoid_68705_ddrC_w )
+WRITE8_HANDLER( arkanoid_68705_ddrC_w )
 {
 	if (data != ddrC)
 	{
@@ -163,7 +163,7 @@ WRITE_HANDLER( arkanoid_68705_ddrC_w )
 }
 
 
-READ_HANDLER( arkanoid_68705_input_0_r )
+READ8_HANDLER( arkanoid_68705_input_0_r )
 {
 	int res = input_port_0_r(offset) & 0x3f;
 
@@ -174,7 +174,7 @@ READ_HANDLER( arkanoid_68705_input_0_r )
 	return res;
 }
 
-READ_HANDLER( arkanoid_input_2_r )
+READ8_HANDLER( arkanoid_input_2_r )
 {
 	if (arkanoid_paddle_select)
 	{

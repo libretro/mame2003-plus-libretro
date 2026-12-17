@@ -5,6 +5,7 @@
 *********************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "ost_samples.h"
 
 /* Mixing level of the OST music. sa_volume (0-100) was passed to the
@@ -19,6 +20,7 @@ static int  last_left;
 static int  last_right;
 static bool fadingMusic;
 static bool schedule_default_sound;
+static bool allow_fade = true;
 
 
 /* game specific variables */
@@ -612,6 +614,17 @@ void ost_init(void)
   ff_alternate_song_1 = false;
   ff_alternate_song_2 = false;
   start_counter       = 0;
+
+  state_save_register_int  ("ost", 0, "sa_volume",     &sa_volume);
+  state_save_register_int  ("ost", 0, "last_left",     &last_left);
+  state_save_register_int  ("ost", 0, "last_right",    &last_right);
+  state_save_register_UINT8("ost", 0, "fadingMusic",   (UINT8 *)&fadingMusic, sizeof(bool));
+  state_save_register_UINT8("ost", 0, "schedule_default_sound", (UINT8 *)&schedule_default_sound, sizeof(bool));
+  state_save_register_UINT8("ost", 0, "allow_fade",    (UINT8 *)&allow_fade, sizeof(bool));
+  state_save_register_int  ("ost", 0, "ddragon_stage", &ddragon_stage);
+  state_save_register_UINT8("ost", 0, "ff_alternate_song_1", (UINT8 *)&ff_alternate_song_1, sizeof(bool));
+  state_save_register_UINT8("ost", 0, "ff_alternate_song_2", (UINT8 *)&ff_alternate_song_2, sizeof(bool));
+  state_save_register_int  ("ost", 0, "start_counter", &start_counter);
 }
 
 
@@ -744,7 +757,6 @@ static bool ost_last_played(int sa_left, int sa_right)
 
 void ost_fade_volume(void)
 {
-  static bool allow_fade = true;
   /*usrintf_showmessage("fadingMusic:%i  volume:%i", fadingMusic, sa_volume);*/
 
   if(fadingMusic == false) return;

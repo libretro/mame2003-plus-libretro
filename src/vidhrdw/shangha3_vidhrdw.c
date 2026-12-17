@@ -59,6 +59,7 @@ Word | Bit(s)           | Use
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 
@@ -71,6 +72,8 @@ static data16_t gfxlist_addr;
 static struct mame_bitmap *rawbitmap;
 
 
+
+void shangha3_driver_register_state(void);
 
 VIDEO_START( shangha3 )
 {
@@ -89,6 +92,10 @@ VIDEO_START( shangha3 )
 		for (i = 0;i < 128;i++)
 			palette_shadow_table[Machine->pens[i]] = Machine->pens[i+128];
 	}
+
+	state_save_register_bitmap("shangha3", 0, "rawbitmap", rawbitmap);
+	state_save_register_UINT16("shangha3", 0, "gfxlist_addr", &gfxlist_addr, 1);
+	shangha3_driver_register_state();
 
 	return 0;
 }

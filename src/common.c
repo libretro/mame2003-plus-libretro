@@ -10,7 +10,9 @@
 #include "bootstrap.h"
 #include <stdarg.h>
 #include <ctype.h>
+#include "libretro_inline_begin.h"
 #include <string/stdstring.h>
+#include "libretro_inline_end.h"
 #include "libretro-deps/libFLAC/include/FLAC/all.h"
 #include "log.h"
 /*#define LOG_LOAD */
@@ -35,6 +37,7 @@ struct malloc_info
 {
 	int tag;
 	void *ptr;
+	size_t size;
 };
 
 
@@ -932,8 +935,21 @@ void *auto_malloc(size_t size)
 		info = &malloc_list[malloc_list_index++];
 		info->tag = get_resource_tag();
 		info->ptr = result;
+		info->size = size;
 	}
 	return result;
+}
+
+
+size_t auto_malloc_size(const void *ptr)
+{
+	int i;
+	if (!ptr)
+		return 0;
+	for (i = malloc_list_index - 1; i >= 0; i--)
+		if (malloc_list[i].ptr == ptr)
+			return malloc_list[i].size;
+	return 0;
 }
 
 
@@ -1421,7 +1437,7 @@ static void region_post_process(struct rom_load_data *romdata, const struct RomM
 		int cputype = Machine->drv->cpu[type - REGION_CPU1].cpu_type;
 		if (cputype != 0)
 		{
-			datawidth = cputype_databus_width(cputype) / 8;
+			datawidth = cputype_databus_width(cputype, ADDRESS_SPACE_PROGRAM) / 8;
 			littleendian = (cputype_endianess(cputype) == CPU_IS_LE);
 			log_cb(RETRO_LOG_DEBUG, LOGPRE "+ CPU region #%d: datawidth=%d little=%d\n", type - REGION_CPU1, datawidth, littleendian);
 		}

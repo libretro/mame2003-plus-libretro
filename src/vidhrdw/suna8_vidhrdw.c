@@ -71,6 +71,7 @@
 
 #include "driver.h"
 #include "vidhrdw/generic.h"
+#include "state.h"
 
 #define TILEMAPS 0
 
@@ -81,8 +82,8 @@ data8_t suna8_unknown;
 
 /* Functions defined in vidhrdw: */
 
-WRITE_HANDLER( suna8_spriteram_w );			/* for debug */
-WRITE_HANDLER( suna8_banked_spriteram_w );	/* for debug */
+WRITE8_HANDLER( suna8_spriteram_w );			/* for debug */
+WRITE8_HANDLER( suna8_banked_spriteram_w );	/* for debug */
 
 VIDEO_START( suna8 );
 VIDEO_UPDATE( suna8 );
@@ -114,19 +115,19 @@ static void get_tile_info(int tile_index)
 #endif
 
 
-READ_HANDLER( suna8_banked_paletteram_r )
+READ8_HANDLER( suna8_banked_paletteram_r )
 {
 	offset += suna8_palettebank * 0x200;
 	return paletteram[offset];
 }
 
-READ_HANDLER( suna8_banked_spriteram_r )
+READ8_HANDLER( suna8_banked_spriteram_r )
 {
 	offset += suna8_spritebank * 0x2000;
 	return spriteram[offset];
 }
 
-WRITE_HANDLER( suna8_spriteram_w )
+WRITE8_HANDLER( suna8_spriteram_w )
 {
 	if (spriteram[offset] != data)
 	{
@@ -137,7 +138,7 @@ WRITE_HANDLER( suna8_spriteram_w )
 	}
 }
 
-WRITE_HANDLER( suna8_banked_spriteram_w )
+WRITE8_HANDLER( suna8_banked_spriteram_w )
 {
 	offset += suna8_spritebank * 0x2000;
 	if (spriteram[offset] != data)
@@ -152,7 +153,7 @@ WRITE_HANDLER( suna8_banked_spriteram_w )
 /*
 	Banked Palette RAM. The data is scrambled
 */
-WRITE_HANDLER( brickzn_banked_paletteram_w )
+WRITE8_HANDLER( brickzn_banked_paletteram_w )
 {
 	int r,g,b;
 	UINT16 rgb;
@@ -180,6 +181,8 @@ WRITE_HANDLER( brickzn_banked_paletteram_w )
 
 
 
+void suna8_driver_register_state(void);
+
 int suna8_vh_start_common(int dim)
 {
 	suna8_text_dim = dim;
@@ -189,7 +192,16 @@ int suna8_vh_start_common(int dim)
 		spriteram	=	memory_region(REGION_USER2);
 		suna8_spritebank  = 0;
 		suna8_palettebank = 0;
+
+		state_save_register_UINT8("suna8", 0, "paletteram_banks", paletteram, memory_region_length(REGION_USER1));
+		state_save_register_UINT8("suna8", 0, "spriteram_banks", spriteram, memory_region_length(REGION_USER2));
 	}
+
+	state_save_register_UINT8("suna8", 0, "rombank", &suna8_rombank, 1);
+	state_save_register_UINT8("suna8", 0, "spritebank", &suna8_spritebank, 1);
+	state_save_register_UINT8("suna8", 0, "palettebank", &suna8_palettebank, 1);
+	state_save_register_UINT8("suna8", 0, "unknown", &suna8_unknown, 1);
+	suna8_driver_register_state();
 
 #if TILEMAPS
 	tilemap = tilemap_create(	get_tile_info, tilemap_scan_cols,

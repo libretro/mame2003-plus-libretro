@@ -39,10 +39,10 @@ static int rombank;
 static INTERRUPT_GEN( blockhl_interrupt )
 {
 	if (K052109_is_IRQ_enabled() && rombank == 0)	/* kludge to prevent crashes */
-		cpu_set_irq_line(0, KONAMI_IRQ_LINE, HOLD_LINE);
+		cpunum_set_input_line(0, KONAMI_IRQ_LINE, HOLD_LINE);
 }
 
-static READ_HANDLER( bankedram_r )
+static READ8_HANDLER( bankedram_r )
 {
 	if (palette_selected)
 		return paletteram_r(offset);
@@ -50,7 +50,7 @@ static READ_HANDLER( bankedram_r )
 		return ram[offset];
 }
 
-static WRITE_HANDLER( bankedram_w )
+static WRITE8_HANDLER( bankedram_w )
 {
 	if (palette_selected)
 		paletteram_xBBBBBGGGGGRRRRR_swap_w(offset,data);
@@ -58,51 +58,37 @@ static WRITE_HANDLER( bankedram_w )
 		ram[offset] = data;
 }
 
-WRITE_HANDLER( blockhl_sh_irqtrigger_w )
+WRITE8_HANDLER( blockhl_sh_irqtrigger_w )
 {
-	cpu_set_irq_line_and_vector(1, 0, HOLD_LINE, 0xff);
+	cpunum_set_input_line_and_vector(1, 0, HOLD_LINE, 0xff);
 }
 
 
 
-static MEMORY_READ_START( readmem )
-	{ 0x1f94, 0x1f94, input_port_4_r },
-	{ 0x1f95, 0x1f95, input_port_0_r },
-	{ 0x1f96, 0x1f96, input_port_1_r },
-	{ 0x1f97, 0x1f97, input_port_2_r },
-	{ 0x1f98, 0x1f98, input_port_3_r },
-	{ 0x0000, 0x3fff, K052109_051960_r },
-	{ 0x4000, 0x57ff, MRA_RAM },
-	{ 0x5800, 0x5fff, bankedram_r },
-	{ 0x6000, 0x7fff, MRA_BANK1 },
-	{ 0x8000, 0xffff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x1f84, 0x1f84) AM_WRITE(soundlatch_w)
+	AM_RANGE(0x1f88, 0x1f88) AM_WRITE(blockhl_sh_irqtrigger_w)
+	AM_RANGE(0x1f8c, 0x1f8c) AM_WRITE(watchdog_reset_w)
+	AM_RANGE(0x1f94, 0x1f94) AM_READ(input_port_4_r)
+	AM_RANGE(0x1f95, 0x1f95) AM_READ(input_port_0_r)
+	AM_RANGE(0x1f96, 0x1f96) AM_READ(input_port_1_r)
+	AM_RANGE(0x1f97, 0x1f97) AM_READ(input_port_2_r)
+	AM_RANGE(0x1f98, 0x1f98) AM_READ(input_port_3_r)
+	AM_RANGE(0x0000, 0x3fff) AM_READWRITE(K052109_051960_r, K052109_051960_w)
+	AM_RANGE(0x4000, 0x57ff) AM_RAM
+	AM_RANGE(0x5800, 0x5fff) AM_READWRITE(bankedram_r, bankedram_w) AM_BASE(&ram)
+	AM_RANGE(0x6000, 0x7fff) AM_READWRITE(MRA8_BANK1, MWA8_ROM)
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x1f84, 0x1f84, soundlatch_w },
-	{ 0x1f88, 0x1f88, blockhl_sh_irqtrigger_w },
-	{ 0x1f8c, 0x1f8c, watchdog_reset_w },
-	{ 0x0000, 0x3fff, K052109_051960_w },
-	{ 0x4000, 0x57ff, MWA_RAM },
-	{ 0x5800, 0x5fff, bankedram_w, &ram },
-	{ 0x6000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0xffff, MWA_ROM },
-MEMORY_END
-
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0xa000, 0xa000, soundlatch_r },
-	{ 0xc001, 0xc001, YM2151_status_port_0_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-	{ 0xc000, 0xc000, YM2151_register_port_0_w },
-	{ 0xc001, 0xc001, YM2151_data_port_0_w },
-	{ 0xe00c, 0xe00d, MWA_NOP },		/* leftover from missing 007232? */
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM
+	AM_RANGE(0xa000, 0xa000) AM_READ(soundlatch_r)
+	AM_RANGE(0xc000, 0xc000) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0xc001, 0xc001) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0xe00c, 0xe00d) AM_WRITE(MWA8_NOP)		/* leftover from missing 007232? */
+ADDRESS_MAP_END
 
 /***************************************************************************
 
@@ -229,12 +215,12 @@ static MACHINE_DRIVER_START( blockhl )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(KONAMI,3000000)		/* Konami custom 052526 */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(blockhl_interrupt,1)
 
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)		/* ? */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -317,13 +303,9 @@ ROM_END
 
 static void blockhl_banking( int lines )
 {
-	unsigned char *RAM = memory_region(REGION_CPU1);
-	int offs;
-
 	/* bits 0-1 = ROM bank */
 	rombank = lines & 0x03;
-	offs = 0x10000 + (lines & 0x03) * 0x2000;
-	cpu_setbank(1,&RAM[offs]);
+	memory_set_bank(1, lines & 0x03);
 
 	/* bits 3/4 = coin counters */
 	coin_counter_w(0,lines & 0x08);
@@ -347,6 +329,7 @@ static MACHINE_INIT( blockhl )
 	unsigned char *RAM = memory_region(REGION_CPU1);
 
 	konami_cpu_setlines_callback = blockhl_banking;
+	memory_configure_bank(1, 0, 4, &RAM[0x10000], 0x2000);
 
 	paletteram = &RAM[0x18000];
 }

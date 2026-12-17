@@ -15,6 +15,7 @@
 #include <math.h>
 
 #include "driver.h"
+#include "state.h"
 #include "tms5110.h"
 
 
@@ -70,6 +71,12 @@ int tms5110_sh_start(const struct MachineSound *msound)
 		return 1;
 
     /* request a sound channel */
+	tms5110_register_state();
+	state_save_register_INT16("tms5110intf", 0, "last_sample", &last_sample, 1);
+	state_save_register_INT16("tms5110intf", 0, "curr_sample", &curr_sample, 1);
+	state_save_register_UINT32("tms5110intf", 0, "source_step", &source_step, 1);
+	state_save_register_UINT32("tms5110intf", 0, "source_pos", &source_pos, 1);
+
     return 0;
 }
 
@@ -106,7 +113,7 @@ commands like Speech, Reset, etc., are loaded into the chip via the CTL pins
 
 ******************************************************************************/
 
-WRITE_HANDLER( tms5110_CTL_w )
+WRITE8_HANDLER( tms5110_CTL_w )
 {
     /* bring up to date first */
     stream_update(stream, 0);
@@ -119,7 +126,7 @@ WRITE_HANDLER( tms5110_CTL_w )
 
 ******************************************************************************/
 
-WRITE_HANDLER( tms5110_PDC_w )
+WRITE8_HANDLER( tms5110_PDC_w )
 {
     /* bring up to date first */
     stream_update(stream, 0);
@@ -134,7 +141,7 @@ WRITE_HANDLER( tms5110_PDC_w )
 
 ******************************************************************************/
 
-READ_HANDLER( tms5110_status_r )
+READ8_HANDLER( tms5110_status_r )
 {
     /* bring up to date first */
     stream_update(stream, 0);
@@ -194,7 +201,7 @@ static void tms5110_update(int ch, INT16 *buffer, int length)
 
 	/* compute how many new samples we need */
 	final_pos = source_pos + length * source_step;
-	new_samples = (final_pos + FRAC_ONE - 1) >> FRAC_BITS;
+	new_samples = (final_pos >> FRAC_BITS) + 1;
 	if (new_samples > MAX_SAMPLE_CHUNK)
 		new_samples = MAX_SAMPLE_CHUNK;
 

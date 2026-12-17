@@ -41,10 +41,13 @@
 /**************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "artwork.h"
 #include "8080bw.h"
 #include "math.h"
+
+static void c8080bw_video_statics_register(void);
 
 static int screen_red;
 static int screen_red_enabled;		/* 1 for games that can turn the screen red */
@@ -53,18 +56,18 @@ static int background_color;
 static UINT8 cloud_pos;
 static data8_t bowler_bonus_display;
 
-static mem_write_handler videoram_w_p;
+static write8_handler videoram_w_p;
 static void (*video_update_p)(struct mame_bitmap *bitmap,const struct rectangle *cliprect);
 
-static WRITE_HANDLER( bw_videoram_w );
-static WRITE_HANDLER( schaser_videoram_w );
-static WRITE_HANDLER( lupin3_videoram_w );
-static WRITE_HANDLER( polaris_videoram_w );
-static WRITE_HANDLER( sstrngr2_videoram_w );
-static WRITE_HANDLER( phantom2_videoram_w );
-static WRITE_HANDLER( invadpt2_videoram_w );
-static WRITE_HANDLER( cosmo_videoram_w );
-static WRITE_HANDLER( lrescue_videoram_w );
+static WRITE8_HANDLER( bw_videoram_w );
+static WRITE8_HANDLER( schaser_videoram_w );
+static WRITE8_HANDLER( lupin3_videoram_w );
+static WRITE8_HANDLER( polaris_videoram_w );
+static WRITE8_HANDLER( sstrngr2_videoram_w );
+static WRITE8_HANDLER( phantom2_videoram_w );
+static WRITE8_HANDLER( invadpt2_videoram_w );
+static WRITE8_HANDLER( cosmo_videoram_w );
+static WRITE8_HANDLER( lrescue_videoram_w );
 
 static VIDEO_UPDATE( 8080bw_common );
 static VIDEO_UPDATE( seawolf );
@@ -415,6 +418,9 @@ OVERLAY_START( galactic_overlay )
 OVERLAY_END
 
 
+void c8080bw_machine_register_state(void);
+void c8080bw_sound_register_state(void);
+
 DRIVER_INIT( 8080bw )
 {
 	videoram_w_p = bw_videoram_w;
@@ -423,6 +429,17 @@ DRIVER_INIT( 8080bw )
 	screen_red_enabled = 0;
 	color_map_select = 0;
 	flip_screen_set(0);
+
+	state_save_register_int("c8080bw_vid", 0, "screen_red", &screen_red);
+	state_save_register_int("c8080bw_vid", 0, "color_map_select", &color_map_select);
+	state_save_register_int("c8080bw_vid", 0, "background_color", &background_color);
+	state_save_register_UINT8("c8080bw_vid", 0, "cloud_pos", &cloud_pos, 1);
+	state_save_register_UINT8("c8080bw_vid", 0, "bowler_bonus_display", &bowler_bonus_display, 1);
+	state_save_register_int("c8080bw_vid", 0, "flip_screen_x", &flip_screen_x);
+	state_save_register_int("c8080bw_vid", 0, "flip_screen_y", &flip_screen_y);
+	c8080bw_video_statics_register();
+	c8080bw_machine_register_state();
+	c8080bw_sound_register_state();
 }
 
 DRIVER_INIT( cosmicmo )
@@ -635,15 +652,16 @@ void c8080bw_screen_red_w(int data)
 }
 
 
+static int polaris_interrupt_cloud_speed;
+
 INTERRUPT_GEN( polaris_interrupt )
 {
-	static int cloud_speed;
 
-	cloud_speed++;
+	polaris_interrupt_cloud_speed++;
 
-	if (cloud_speed >= 8)	/* every 4 frames - this was verified against real machine */
+	if (polaris_interrupt_cloud_speed >= 8)	/* every 4 frames - this was verified against real machine */
 	{
-		cloud_speed = 0;
+		polaris_interrupt_cloud_speed = 0;
 
 		cloud_pos--;
 
@@ -659,15 +677,16 @@ INTERRUPT_GEN( polaris_interrupt )
 }
 
 
+static int phantom2_interrupt_cloud_speed;
+
 INTERRUPT_GEN( phantom2_interrupt )
 {
-	static int cloud_speed;
 
-	cloud_speed++;
+	phantom2_interrupt_cloud_speed++;
 
-	if (cloud_speed >= 2)	/* every 2 frames - no idea of correct */
+	if (phantom2_interrupt_cloud_speed >= 2)	/* every 2 frames - no idea of correct */
 	{
-		cloud_speed = 0;
+		phantom2_interrupt_cloud_speed = 0;
 
 		cloud_pos++;
 		set_vh_global_attribute(NULL,0);
@@ -688,7 +707,7 @@ static void plot_pixel_8080(int x, int y, int col)
 	plot_pixel(tmpbitmap,x,y,Machine->pens[col]);
 }
 
-static INLINE void plot_byte(int x, int y, int data, int fore_color, int back_color)
+INLINE void plot_byte(int x, int y, int data, int fore_color, int back_color)
 {
 	int i;
 
@@ -702,13 +721,13 @@ static INLINE void plot_byte(int x, int y, int data, int fore_color, int back_co
 }
 
 
-WRITE_HANDLER( c8080bw_videoram_w )
+WRITE8_HANDLER( c8080bw_videoram_w )
 {
 	videoram_w_p(offset, data);
 }
 
 
-static WRITE_HANDLER( bw_videoram_w )
+static WRITE8_HANDLER( bw_videoram_w )
 {
 	int x,y;
 
@@ -720,7 +739,7 @@ static WRITE_HANDLER( bw_videoram_w )
 	plot_byte(x, y, data, 1, 0);
 }
 
-static WRITE_HANDLER( schaser_videoram_w )
+static WRITE8_HANDLER( schaser_videoram_w )
 {
 	UINT8 x,y,col;
 
@@ -734,7 +753,7 @@ static WRITE_HANDLER( schaser_videoram_w )
 	plot_byte(x, y, data, col, background_color);
 }
 
-static WRITE_HANDLER( lupin3_videoram_w )
+static WRITE8_HANDLER( lupin3_videoram_w )
 {
 	UINT8 x,y,col;
 
@@ -748,7 +767,7 @@ static WRITE_HANDLER( lupin3_videoram_w )
 	plot_byte(x, y, data, col, 0);
 }
 
-static WRITE_HANDLER( polaris_videoram_w )
+static WRITE8_HANDLER( polaris_videoram_w )
 {
 	int x,i,col,back_color,fore_color,color_map;
 	UINT8 y, cloud_y;
@@ -814,7 +833,7 @@ static WRITE_HANDLER( polaris_videoram_w )
 }
 
 
-WRITE_HANDLER( schaser_colorram_w )
+WRITE8_HANDLER( schaser_colorram_w )
 {
 	int i;
 
@@ -830,13 +849,13 @@ WRITE_HANDLER( schaser_colorram_w )
 	}
 }
 
-READ_HANDLER( schaser_colorram_r )
+READ8_HANDLER( schaser_colorram_r )
 {
 	return colorram[offset & 0x1f1f];
 }
 
 
-static WRITE_HANDLER( phantom2_videoram_w )
+static WRITE8_HANDLER( phantom2_videoram_w )
 {
 	static int CLOUD_SHIFT[] = { 0x01, 0x01, 0x02, 0x02, 0x04, 0x04, 0x08, 0x08,
 	                             0x10, 0x10, 0x20, 0x20, 0x40, 0x40, 0x80, 0x80 };
@@ -1021,7 +1040,7 @@ static VIDEO_UPDATE( desertgu )
 }
 
 
-WRITE_HANDLER( bowler_bonus_display_w )
+WRITE8_HANDLER( bowler_bonus_display_w )
 {
 	/* Bits 0-6 control which score is lit.
 	   Bit 7 appears to be a global enable, but the exact
@@ -1149,7 +1168,7 @@ PALETTE_INIT( sflush )
 }
 
 
-static WRITE_HANDLER( invadpt2_videoram_w )
+static WRITE8_HANDLER( invadpt2_videoram_w )
 {
 	UINT8 x,y,col;
 
@@ -1172,7 +1191,7 @@ static WRITE_HANDLER( invadpt2_videoram_w )
 	plot_byte(x, y, data, col, 0);
 }
 
-static WRITE_HANDLER( lrescue_videoram_w )
+static WRITE8_HANDLER( lrescue_videoram_w )
 {
 	UINT8 x,y,col;
 
@@ -1209,7 +1228,7 @@ PALETTE_INIT( cosmo )
 	}
 }
 
-WRITE_HANDLER( cosmo_colorram_w )
+WRITE8_HANDLER( cosmo_colorram_w )
 {
 	int i;
 	int offs = ((offset>>5)<<8) | (offset&0x1f);
@@ -1224,7 +1243,7 @@ WRITE_HANDLER( cosmo_colorram_w )
 	}		
 }
 
-static WRITE_HANDLER( cosmo_videoram_w )
+static WRITE8_HANDLER( cosmo_videoram_w )
 {
 	UINT8 x,y,col;
 
@@ -1239,7 +1258,7 @@ static WRITE_HANDLER( cosmo_videoram_w )
 	plot_byte(8*x, y, data, col, 0);
 }
 
-static WRITE_HANDLER( sstrngr2_videoram_w )
+static WRITE8_HANDLER( sstrngr2_videoram_w )
 {
 	UINT8 x,y,col;
 
@@ -1266,4 +1285,11 @@ static WRITE_HANDLER( sstrngr2_videoram_w )
 	}
 
 	plot_byte(x, y, data, col, 0);
+}
+
+
+static void c8080bw_video_statics_register(void)
+{
+	state_save_register_int("c8080bw_vid", 0, "polaris_interrupt_cloud_speed", &polaris_interrupt_cloud_speed);
+	state_save_register_int("c8080bw_vid", 0, "phantom2_interrupt_cloud_speed", &phantom2_interrupt_cloud_speed);
 }

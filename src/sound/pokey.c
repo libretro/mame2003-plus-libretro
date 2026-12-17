@@ -48,6 +48,7 @@
  *****************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 
 /*
  * Defining this produces much more (about twice as much)
@@ -188,10 +189,10 @@ struct POKEYregisters {
 	int timer_param[3];		/* computed parameters for these timers */
     void *rtimer;           /* timer for calculating the random offset */
 	void *ptimer[8];		/* pot timers */
-	mem_read_handler pot_r[8];
-	mem_read_handler allpot_r;
-	mem_read_handler serin_r;
-	mem_write_handler serout_w;
+	read8_handler pot_r[8];
+	read8_handler allpot_r;
+	read8_handler serin_r;
+	write8_handler serout_w;
 	void (*interrupt_cb)(int mask);
     UINT8 AUDF[4];          /* AUDFx (D200, D202, D204, D206) */
 	UINT8 AUDC[4];			/* AUDCx (D201, D203, D205, D207) */
@@ -662,6 +663,37 @@ int pokey_sh_start(const struct MachineSound *msound)
 			log_cb(RETRO_LOG_DEBUG, LOGPRE "failed to initialize sound channel\n");
             return 1;
 		}
+
+		state_save_register_INT32("pokey", chip, "counter", p->counter, 4);
+		state_save_register_INT32("pokey", chip, "divisor", p->divisor, 4);
+		state_save_register_UINT32("pokey", chip, "volume", p->volume, 4);
+		state_save_register_UINT8("pokey", chip, "output", p->output, 4);
+		state_save_register_UINT8("pokey", chip, "audible", p->audible, 4);
+		state_save_register_UINT32("pokey", chip, "samplepos_fract", &p->samplepos_fract, 1);
+		state_save_register_UINT32("pokey", chip, "samplepos_whole", &p->samplepos_whole, 1);
+		state_save_register_UINT32("pokey", chip, "polyadjust", &p->polyadjust, 1);
+		state_save_register_UINT32("pokey", chip, "p4", &p->p4, 1);
+		state_save_register_UINT32("pokey", chip, "p5", &p->p5, 1);
+		state_save_register_UINT32("pokey", chip, "p9", &p->p9, 1);
+		state_save_register_UINT32("pokey", chip, "p17", &p->p17, 1);
+		state_save_register_UINT32("pokey", chip, "r9", &p->r9, 1);
+		state_save_register_UINT32("pokey", chip, "r17", &p->r17, 1);
+		state_save_register_UINT32("pokey", chip, "clockmult", &p->clockmult, 1);
+		state_save_register_double("pokey", chip, "timer_period", p->timer_period, 3);
+		state_save_register_INT32("pokey", chip, "timer_param", (INT32 *)p->timer_param, 3);
+		state_save_register_UINT8("pokey", chip, "AUDF", p->AUDF, 4);
+		state_save_register_UINT8("pokey", chip, "AUDC", p->AUDC, 4);
+		state_save_register_UINT8("pokey", chip, "POTx", p->POTx, 8);
+		state_save_register_UINT8("pokey", chip, "AUDCTL", &p->AUDCTL, 1);
+		state_save_register_UINT8("pokey", chip, "ALLPOT", &p->ALLPOT, 1);
+		state_save_register_UINT8("pokey", chip, "KBCODE", &p->KBCODE, 1);
+		state_save_register_UINT8("pokey", chip, "RANDOM", &p->RANDOM, 1);
+		state_save_register_UINT8("pokey", chip, "SERIN", &p->SERIN, 1);
+		state_save_register_UINT8("pokey", chip, "SEROUT", &p->SEROUT, 1);
+		state_save_register_UINT8("pokey", chip, "IRQST", &p->IRQST, 1);
+		state_save_register_UINT8("pokey", chip, "IRQEN", &p->IRQEN, 1);
+		state_save_register_UINT8("pokey", chip, "SKSTAT", &p->SKSTAT, 1);
+		state_save_register_UINT8("pokey", chip, "SKCTL", &p->SKCTL, 1);
 	}
 
     return 0;
@@ -953,27 +985,27 @@ int pokey_register_r(int chip, int offs)
     return data;
 }
 
-READ_HANDLER( pokey1_r )
+READ8_HANDLER( pokey1_r )
 {
 	return pokey_register_r(0, offset);
 }
 
-READ_HANDLER( pokey2_r )
+READ8_HANDLER( pokey2_r )
 {
 	return pokey_register_r(1, offset);
 }
 
-READ_HANDLER( pokey3_r )
+READ8_HANDLER( pokey3_r )
 {
 	return pokey_register_r(2, offset);
 }
 
-READ_HANDLER( pokey4_r )
+READ8_HANDLER( pokey4_r )
 {
 	return pokey_register_r(3, offset);
 }
 
-READ_HANDLER( quad_pokey_r )
+READ8_HANDLER( quad_pokey_r )
 {
 	int pokey_num = (offset >> 3) & ~0x04;
 	int control = (offset & 0x20) >> 2;
@@ -1366,27 +1398,27 @@ void pokey_register_w(int chip, int offs, int data)
     }
 }
 
-WRITE_HANDLER( pokey1_w )
+WRITE8_HANDLER( pokey1_w )
 {
 	pokey_register_w(0,offset,data);
 }
 
-WRITE_HANDLER( pokey2_w )
+WRITE8_HANDLER( pokey2_w )
 {
     pokey_register_w(1,offset,data);
 }
 
-WRITE_HANDLER( pokey3_w )
+WRITE8_HANDLER( pokey3_w )
 {
     pokey_register_w(2,offset,data);
 }
 
-WRITE_HANDLER( pokey4_w )
+WRITE8_HANDLER( pokey4_w )
 {
     pokey_register_w(3,offset,data);
 }
 
-WRITE_HANDLER( quad_pokey_w )
+WRITE8_HANDLER( quad_pokey_w )
 {
     int pokey_num = (offset >> 3) & ~0x04;
     int control = (offset & 0x20) >> 2;

@@ -17,6 +17,7 @@ To do:
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 
@@ -25,15 +26,15 @@ VIDEO_UPDATE( tankbust );
 
 extern data8_t * txt_ram;
 
-WRITE_HANDLER( tankbust_background_videoram_w );
-READ_HANDLER ( tankbust_background_videoram_r );
-WRITE_HANDLER( tankbust_background_colorram_w );
-READ_HANDLER ( tankbust_background_colorram_r );
-WRITE_HANDLER( tankbust_txtram_w );
-READ_HANDLER ( tankbust_txtram_r );
+WRITE8_HANDLER( tankbust_background_videoram_w );
+READ8_HANDLER ( tankbust_background_videoram_r );
+WRITE8_HANDLER( tankbust_background_colorram_w );
+READ8_HANDLER ( tankbust_background_colorram_r );
+WRITE8_HANDLER( tankbust_txtram_w );
+READ8_HANDLER ( tankbust_txtram_r );
 
-WRITE_HANDLER( tankbust_xscroll_w );
-WRITE_HANDLER( tankbust_yscroll_w );
+WRITE8_HANDLER( tankbust_xscroll_w );
+WRITE8_HANDLER( tankbust_yscroll_w );
 
 
 /*port A of ay8910#0*/
@@ -44,19 +45,19 @@ static void soundlatch_callback (int data)
 	latch = data;
 }
 
-static WRITE_HANDLER( tankbust_soundlatch_w )
+static WRITE8_HANDLER( tankbust_soundlatch_w )
 {
 	timer_set(TIME_NOW,data,soundlatch_callback);
 }
 
-static READ_HANDLER( tankbust_soundlatch_r )
+static READ8_HANDLER( tankbust_soundlatch_r )
 {
 	return latch;
 }
 
 /*port B of ay8910#0*/
 static unsigned int timer1=0;
-static READ_HANDLER( tankbust_soundtimer_r )
+static READ8_HANDLER( tankbust_soundtimer_r )
 {
 	int ret;
 
@@ -70,13 +71,13 @@ static void soundirqline_callback (int param)
 /*logerror("sound_irq_line write = %2x (after CPUs synced) \n",param);*/
 
 		if ((param&1) == 0)
-			cpu_set_irq_line(1, 0, HOLD_LINE);
+			cpunum_set_input_line(1, 0, HOLD_LINE);
 }
 
 
 static int e0xx_data[8] = { 0,0,0,0, 0,0,0,0 };
 
-static WRITE_HANDLER( tankbust_e0xx_w )
+static WRITE8_HANDLER( tankbust_e0xx_w )
 {
 	e0xx_data[offset] = data;
 
@@ -113,13 +114,13 @@ static WRITE_HANDLER( tankbust_e0xx_w )
 	case 7: /* 0xe007 bankswitch */
 		/* bank 1 at 0x6000-9fff = from 0x10000 when bit0=0 else from 0x14000 */
 		/* bank 2 at 0xa000-bfff = from 0x18000 when bit0=0 else from 0x1a000 */
-		cpu_setbank( 1, memory_region(REGION_CPU1) + 0x10000 + ((data&1) * 0x4000) );
-		cpu_setbank( 2, memory_region(REGION_CPU1) + 0x18000 + ((data&1) * 0x2000) ); /* verified (the game will reset after the "game over" otherwise) */
+		memory_set_bank( 1, data & 1 );
+		memory_set_bank( 2, data & 1 ); /* verified (the game will reset after the "game over" otherwise) */
 	break;
 	}
 }
 
-static READ_HANDLER( debug_output_area_r )
+static READ8_HANDLER( debug_output_area_r )
 {
 	return e0xx_data[offset];
 }
@@ -178,88 +179,73 @@ PALETTE_INIT( tankbust )
 }
 
 #if 0
-static READ_HANDLER( read_from_unmapped_memory )
+static READ8_HANDLER( read_from_unmapped_memory )
 {
 	return 0xff;
 }
 #endif
 
 static int variable_data=0x11;
-static READ_HANDLER( some_changing_input )
+
+void tankbust_driver_register_state(void)
+{
+	memory_configure_bank(1, 0, 2, memory_region(REGION_CPU1) + 0x10000, 0x4000);
+	memory_configure_bank(2, 0, 2, memory_region(REGION_CPU1) + 0x18000, 0x2000);
+	state_save_register_int("tankbust", 0, "latch", &latch);
+	state_save_register_UINT32("tankbust", 0, "timer1", &timer1, 1);
+	state_save_register_INT32("tankbust", 0, "e0xx_data", (INT32 *)e0xx_data, 8);
+	state_save_register_int("tankbust", 0, "variable_data", &variable_data);
+}
+static READ8_HANDLER( some_changing_input )
 {
 	variable_data = (variable_data+8) & 0xff;
 	return variable_data;
 }
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x5fff, MRA_ROM },
-	{ 0x6000, 0x9fff, MRA_BANK1 },
-	{ 0xa000, 0xbfff, MRA_BANK2 },
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x5fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x6000, 0x9fff) AM_READWRITE(MRA8_BANK1, MWA8_ROM)
+	AM_RANGE(0xa000, 0xbfff) AM_READWRITE(MRA8_BANK2, MWA8_ROM)
 
-	{ 0xe000, 0xe007, debug_output_area_r },
+	AM_RANGE(0xe000, 0xe007) AM_READ(debug_output_area_r)
 
-	{ 0xf000, 0xf7ff, MRA_RAM },
+	AM_RANGE(0xf000, 0xf7ff) AM_RAM
+
+	AM_RANGE(0xe000, 0xe007) AM_WRITE(tankbust_e0xx_w)
 
 /*{ 0xf800, 0xffff, read_from_unmapped_memory },	 // a bug in game code ? /*/
 
-	{ 0xe800, 0xe800, input_port_0_r },
-	{ 0xe801, 0xe801, input_port_1_r },
-	{ 0xe802, 0xe802, input_port_2_r },
-	{ 0xe803, 0xe803, some_changing_input },/*unknown. Game expects this to change so this is not player input */
+	AM_RANGE(0xe800, 0xe800) AM_READWRITE(input_port_0_r, tankbust_yscroll_w)
+	AM_RANGE(0xe801, 0xe801) AM_READ(input_port_1_r)
+	AM_RANGE(0xe801, 0xe802) AM_WRITE(tankbust_xscroll_w)
+	AM_RANGE(0xe802, 0xe802) AM_READ(input_port_2_r)
+	AM_RANGE(0xe803, 0xe803) AM_READWRITE(some_changing_input, tankbust_soundlatch_w)	/*unknown. Game expects this to change so this is not player input */
+	AM_RANGE(0xe804, 0xe804) AM_WRITE(MWA8_NOP)	/* watchdog ? ; written in long-lasting loops */
 
-	{ 0xc000, 0xc7ff, tankbust_background_videoram_r },
-	{ 0xc800, 0xcfff, tankbust_background_colorram_r },
-	{ 0xd000, 0xd7ff, tankbust_txtram_r },
-	{ 0xd800, 0xd8ff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x5fff, MWA_ROM },
-	{ 0x6000, 0x9fff, MWA_ROM },
-	{ 0xa000, 0xbfff, MWA_ROM },
-
-	{ 0xf000, 0xf7ff, MWA_RAM },
-
-	{ 0xe000, 0xe007, tankbust_e0xx_w },
-
-	{ 0xe800, 0xe800, tankbust_yscroll_w },
-	{ 0xe801, 0xe802, tankbust_xscroll_w },
-	{ 0xe803, 0xe803, tankbust_soundlatch_w },
-	{ 0xe804, 0xe804, MWA_NOP },	/* watchdog ? ; written in long-lasting loops */
-
-	{ 0xc000, 0xc7ff, tankbust_background_videoram_w, &videoram },
-	{ 0xc800, 0xcfff, tankbust_background_colorram_w, &colorram },
-	{ 0xd000, 0xd7ff, tankbust_txtram_w, &txt_ram },
-	{ 0xd800, 0xd8ff, MWA_RAM, &spriteram, &spriteram_size },
-MEMORY_END
+	AM_RANGE(0xc000, 0xc7ff) AM_READWRITE(tankbust_background_videoram_r, tankbust_background_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0xc800, 0xcfff) AM_READWRITE(tankbust_background_colorram_r, tankbust_background_colorram_w) AM_BASE(&colorram)
+	AM_RANGE(0xd000, 0xd7ff) AM_READWRITE(tankbust_txtram_r, tankbust_txtram_w) AM_BASE(&txt_ram)
+	AM_RANGE(0xd800, 0xd8ff) AM_RAM AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+ADDRESS_MAP_END
 
 
-static PORT_READ_START( readport2 )
-	{ 0xc0, 0xc0, AY8910_read_port_0_r },
-	{ 0x30, 0x30, AY8910_read_port_1_r },
-PORT_END
-
-static PORT_WRITE_START( writeport2 )
-	{ 0xc0, 0xc0, AY8910_control_port_0_w },
-	{ 0x40, 0x40, AY8910_write_port_0_w },
-	{ 0x30, 0x30, AY8910_control_port_1_w },
-	{ 0x10, 0x10, AY8910_write_port_1_w },
-PORT_END
+static ADDRESS_MAP_START( portmap2, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0xc0, 0xc0) AM_READWRITE(AY8910_read_port_0_r, AY8910_control_port_0_w)
+	AM_RANGE(0x40, 0x40) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x30, 0x30) AM_READWRITE(AY8910_read_port_1_r, AY8910_control_port_1_w)
+	AM_RANGE(0x10, 0x10) AM_WRITE(AY8910_write_port_1_w)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( readmem2 )
-	{ 0x0000, 0x1fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( map2, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM
 
-static MEMORY_WRITE_START( writemem2 )
-	{ 0x0000, 0x1fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-
-	{ 0x2000, 0x3fff, MWA_NOP },	/* garbage, written in initialization loop */
+	AM_RANGE(0x2000, 0x3fff) AM_WRITE(MWA8_NOP)	/* garbage, written in initialization loop */
 /*0x4000 and 0x4040-0x4045 seem to be used (referenced in the code)*/
-	{ 0x4000, 0x7fff, MWA_NOP },	/* garbage, written in initialization loop */
-MEMORY_END
+	AM_RANGE(0x4000, 0x7fff) AM_WRITE(MWA8_NOP)	/* garbage, written in initialization loop */
+ADDRESS_MAP_END
 
 
 
@@ -373,12 +359,12 @@ static MACHINE_DRIVER_START( tankbust )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 4000000)		/* 4 MHz ? */
-	MDRV_CPU_MEMORY( readmem, writemem )
+	MDRV_CPU_PROGRAM_MAP( map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)		/* 3.072 MHz ? */
-	MDRV_CPU_MEMORY( readmem2, writemem2 )
-	MDRV_CPU_PORTS( readport2, writeport2 )
+	MDRV_CPU_PROGRAM_MAP( map2, 0)
+	MDRV_CPU_IO_MAP( portmap2, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)

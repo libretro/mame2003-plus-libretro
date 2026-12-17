@@ -109,10 +109,10 @@ VIDEO_UPDATE( gionbana );
 VIDEO_START( gionbana );
 VIDEO_START( hanamomo );
 
-READ_HANDLER( gionbana_palette_r );
-WRITE_HANDLER( gionbana_palette_w );
-READ_HANDLER( maiko_palette_r );
-WRITE_HANDLER( maiko_palette_w );
+READ8_HANDLER( gionbana_palette_r );
+WRITE8_HANDLER( gionbana_palette_w );
+READ8_HANDLER( maiko_palette_r );
+WRITE8_HANDLER( maiko_palette_w );
 void gionbana_radrx_w(int data);
 void gionbana_radry_w(int data);
 void gionbana_sizex_w(int data);
@@ -124,8 +124,8 @@ void gionbana_scrolly_w(int data);
 void gionbana_vramsel_w(int data);
 void gionbana_romsel_w(int data);
 void gionbana_paltblnum_w(int data);
-READ_HANDLER( gionbana_paltbl_r );
-WRITE_HANDLER( gionbana_paltbl_w );
+READ8_HANDLER( gionbana_paltbl_r );
+WRITE8_HANDLER( gionbana_paltbl_w );
 
 
 static DRIVER_INIT( gionbana )
@@ -338,90 +338,49 @@ static DRIVER_INIT( mmcamera )
 
 
 
-static MEMORY_READ_START( readmem_gionbana )
-	{ 0x0000, 0xefff, MRA_ROM },
-	{ 0xf000, 0xf00f, gionbana_paltbl_r },
-	{ 0xf400, 0xf5ff, gionbana_palette_r },
-	{ 0xf800, 0xffff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( map_gionbana, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xefff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xf000, 0xf00f) AM_READWRITE(gionbana_paltbl_r, gionbana_paltbl_w)
+	AM_RANGE(0xf400, 0xf5ff) AM_READWRITE(gionbana_palette_r, gionbana_palette_w)
+	AM_RANGE(0xf800, 0xffff) AM_RAM AM_BASE(&nb1413m3_nvram) AM_SIZE(&nb1413m3_nvram_size)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem_gionbana )
-	{ 0x0000, 0xefff, MWA_ROM },
-	{ 0xf000, 0xf00f, gionbana_paltbl_w },
-	{ 0xf400, 0xf5ff, gionbana_palette_w },
-	{ 0xf800, 0xffff, MWA_RAM, &nb1413m3_nvram, &nb1413m3_nvram_size },
-MEMORY_END
+static ADDRESS_MAP_START( map_hanamomo, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xefff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xf000, 0xf1ff) AM_READWRITE(gionbana_palette_r, gionbana_palette_w)
+	AM_RANGE(0xf400, 0xf40f) AM_READWRITE(gionbana_paltbl_r, gionbana_paltbl_w)
+	AM_RANGE(0xf800, 0xffff) AM_RAM
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( readmem_hanamomo )
-	{ 0x0000, 0xefff, MRA_ROM },
-	{ 0xf000, 0xf1ff, gionbana_palette_r },
-	{ 0xf400, 0xf40f, gionbana_paltbl_r },
-	{ 0xf800, 0xffff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( map_scandalm, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xefff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xf400, 0xf5ff) AM_READWRITE(gionbana_palette_r, gionbana_palette_w)
+	AM_RANGE(0xf800, 0xffff) AM_RAM AM_BASE(&nb1413m3_nvram) AM_SIZE(&nb1413m3_nvram_size)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem_hanamomo )
-	{ 0x0000, 0xefff, MWA_ROM },
-	{ 0xf000, 0xf1ff, gionbana_palette_w },
-	{ 0xf400, 0xf40f, gionbana_paltbl_w },
-	{ 0xf800, 0xffff, MWA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( map_club90s, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xefff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xf000, 0xf7ff) AM_RAM
+	AM_RANGE(0xf800, 0xf80f) AM_READWRITE(gionbana_paltbl_r, gionbana_paltbl_w)
+	AM_RANGE(0xfc00, 0xfdff) AM_READWRITE(gionbana_palette_r, gionbana_palette_w)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( readmem_scandalm )
-	{ 0x0000, 0xefff, MRA_ROM },
-	{ 0xf400, 0xf5ff, gionbana_palette_r },
-	{ 0xf800, 0xffff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( map_maiko, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xefff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xf000, 0xf1ff) AM_READWRITE(maiko_palette_r, maiko_palette_w)
+	AM_RANGE(0xf400, 0xf40f) AM_READWRITE(gionbana_paltbl_r, gionbana_paltbl_w)
+	AM_RANGE(0xf800, 0xffff) AM_RAM
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem_scandalm )
-	{ 0x0000, 0xefff, MWA_ROM },
-	{ 0xf400, 0xf5ff, gionbana_palette_w },
-	{ 0xf800, 0xffff, MWA_RAM, &nb1413m3_nvram, &nb1413m3_nvram_size },
-MEMORY_END
-
-static MEMORY_READ_START( readmem_club90s )
-	{ 0x0000, 0xefff, MRA_ROM },
-	{ 0xf000, 0xf7ff, MRA_RAM },
-	{ 0xf800, 0xf80f, gionbana_paltbl_r },
-	{ 0xfc00, 0xfdff, gionbana_palette_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem_club90s )
-	{ 0x0000, 0xefff, MWA_ROM },
-	{ 0xf000, 0xf7ff, MWA_RAM },
-	{ 0xf800, 0xf80f, gionbana_paltbl_w },
-	{ 0xfc00, 0xfdff, gionbana_palette_w },
-MEMORY_END
-
-static MEMORY_READ_START( readmem_maiko )
-	{ 0x0000, 0xefff, MRA_ROM },
-	{ 0xf000, 0xf1ff, maiko_palette_r },
-	{ 0xf400, 0xf40f, gionbana_paltbl_r },
-	{ 0xf800, 0xffff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem_maiko )
-	{ 0x0000, 0xefff, MWA_ROM },
-	{ 0xf000, 0xf1ff, maiko_palette_w },
-	{ 0xf400, 0xf40f, gionbana_paltbl_w },
-	{ 0xf800, 0xffff, MWA_RAM },
-MEMORY_END
-
-static MEMORY_READ_START( readmem_hanaoji )
-	{ 0x0000, 0xefff, MRA_ROM },
-	{ 0xf200, 0xf3ff, maiko_palette_r },
-	{ 0xf700, 0xf70f, gionbana_paltbl_r },
-	{ 0xf800, 0xffff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem_hanaoji )
-	{ 0x0000, 0xefff, MWA_ROM },
-	{ 0xf200, 0xf3ff, maiko_palette_w },
-	{ 0xf700, 0xf70f, gionbana_paltbl_w },
-	{ 0xf800, 0xffff, MWA_RAM, &nb1413m3_nvram, &nb1413m3_nvram_size },
-MEMORY_END
+static ADDRESS_MAP_START( map_hanaoji, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xefff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xf200, 0xf3ff) AM_READWRITE(maiko_palette_r, maiko_palette_w)
+	AM_RANGE(0xf700, 0xf70f) AM_READWRITE(gionbana_paltbl_r, gionbana_paltbl_w)
+	AM_RANGE(0xf800, 0xffff) AM_RAM AM_BASE(&nb1413m3_nvram) AM_SIZE(&nb1413m3_nvram_size)
+ADDRESS_MAP_END
 
 
-static READ_HANDLER( io_gionbana_r )
+static READ8_HANDLER( io_gionbana_r )
 {
 	offset = (((offset & 0xff00) >> 8) | ((offset & 0x00ff) << 8));
 
@@ -439,11 +398,7 @@ static READ_HANDLER( io_gionbana_r )
 	}
 }
 
-static PORT_READ_START( readport_gionbana )
-	{ 0x0000, 0xffff, io_gionbana_r },
-PORT_END
-
-static WRITE_HANDLER( io_gionbana_w )
+static WRITE8_HANDLER( io_gionbana_w )
 {
 	offset = (((offset & 0xff00) >> 8) | ((offset & 0x00ff) << 8));
 
@@ -476,11 +431,11 @@ static WRITE_HANDLER( io_gionbana_w )
 	}
 }
 
-static PORT_WRITE_START( writeport_gionbana )
-	{ 0x0000, 0xffff, io_gionbana_w },
-PORT_END
+static ADDRESS_MAP_START( portmap_gionbana, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x0000, 0xffff) AM_READWRITE(io_gionbana_r, io_gionbana_w)
+ADDRESS_MAP_END
 
-static WRITE_HANDLER( io_hanamomo_w )
+static WRITE8_HANDLER( io_hanamomo_w )
 {
 	offset = (((offset & 0xff00) >> 8) | ((offset & 0x00ff) << 8));
 
@@ -513,11 +468,11 @@ static WRITE_HANDLER( io_hanamomo_w )
 	}
 }
 
-static PORT_WRITE_START( writeport_hanamomo )
-	{ 0x0000, 0xffff, io_hanamomo_w },
-PORT_END
+static ADDRESS_MAP_START( portmap_hanamomo, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x0000, 0xffff) AM_READWRITE(io_gionbana_r, io_hanamomo_w)
+ADDRESS_MAP_END
 
-static WRITE_HANDLER( io_msjiken_w )
+static WRITE8_HANDLER( io_msjiken_w )
 {
 	offset = (((offset & 0xff00) >> 8) | ((offset & 0x00ff) << 8));
 
@@ -550,11 +505,11 @@ static WRITE_HANDLER( io_msjiken_w )
 	}
 }
 
-static PORT_WRITE_START( writeport_msjiken )
-	{ 0x0000, 0xffff, io_msjiken_w },
-PORT_END
+static ADDRESS_MAP_START( portmap_msjiken, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x0000, 0xffff) AM_READWRITE(io_gionbana_r, io_msjiken_w)
+ADDRESS_MAP_END
 
-static WRITE_HANDLER( io_scandal_w )
+static WRITE8_HANDLER( io_scandal_w )
 {
 	offset = (((offset & 0xff00) >> 8) | ((offset & 0x00ff) << 8));
 
@@ -592,11 +547,11 @@ static WRITE_HANDLER( io_scandal_w )
 	}
 }
 
-static PORT_WRITE_START( writeport_scandal )
-	{ 0x0000, 0xffff, io_scandal_w },
-PORT_END
+static ADDRESS_MAP_START( portmap_scandal, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x0000, 0xffff) AM_READWRITE(io_gionbana_r, io_scandal_w)
+ADDRESS_MAP_END
 
-static READ_HANDLER( io_scandalm_r )
+static READ8_HANDLER( io_scandalm_r )
 {
 	offset = (((offset & 0xff00) >> 8) | ((offset & 0x00ff) << 8));
 
@@ -615,11 +570,7 @@ static READ_HANDLER( io_scandalm_r )
 	}
 }
 
-static PORT_READ_START( readport_scandalm )
-	{ 0x0000, 0xffff, io_scandalm_r },
-PORT_END
-
-static WRITE_HANDLER( io_scandalm_w )
+static WRITE8_HANDLER( io_scandalm_w )
 {
 	offset = (((offset & 0xff00) >> 8) | ((offset & 0x00ff) << 8));
 
@@ -657,11 +608,11 @@ static WRITE_HANDLER( io_scandalm_w )
 	}
 }
 
-static PORT_WRITE_START( writeport_scandalm )
-	{ 0x0000, 0xffff, io_scandalm_w },
-PORT_END
+static ADDRESS_MAP_START( portmap_scandalm, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x0000, 0xffff) AM_READWRITE(io_scandalm_r, io_scandalm_w)
+ADDRESS_MAP_END
 
-static WRITE_HANDLER( io_bananadr_w )
+static WRITE8_HANDLER( io_bananadr_w )
 {
 	offset = (((offset & 0xff00) >> 8) | ((offset & 0x00ff) << 8));
 
@@ -700,11 +651,11 @@ static WRITE_HANDLER( io_bananadr_w )
 	}
 }
 
-static PORT_WRITE_START( writeport_bananadr )
-	{ 0x0000, 0xffff, io_bananadr_w },
-PORT_END
+static ADDRESS_MAP_START( portmap_bananadr, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x0000, 0xffff) AM_READWRITE(io_gionbana_r, io_bananadr_w)
+ADDRESS_MAP_END
 
-static READ_HANDLER( io_maiko_r )
+static READ8_HANDLER( io_maiko_r )
 {
 	offset = (((offset & 0xff00) >> 8) | ((offset & 0x00ff) << 8));
 
@@ -722,11 +673,7 @@ static READ_HANDLER( io_maiko_r )
 	}
 }
 
-static PORT_READ_START( readport_maiko )
-	{ 0x0000, 0xffff, io_maiko_r },
-PORT_END
-
-static WRITE_HANDLER( io_maiko_w )
+static WRITE8_HANDLER( io_maiko_w )
 {
 	offset = (((offset & 0xff00) >> 8) | ((offset & 0x00ff) << 8));
 
@@ -759,9 +706,9 @@ static WRITE_HANDLER( io_maiko_w )
 	}
 }
 
-static PORT_WRITE_START( writeport_maiko )
-	{ 0x0000, 0xffff, io_maiko_w },
-PORT_END
+static ADDRESS_MAP_START( portmap_maiko, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x0000, 0xffff) AM_READWRITE(io_maiko_r, io_maiko_w)
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( hanamomo )
@@ -2260,8 +2207,8 @@ static MACHINE_DRIVER_START( gionbana )
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("main", Z80, 20000000/4)	/* 5.00 MHz ? */
 	MDRV_CPU_FLAGS(CPU_16BIT_PORT)
-	MDRV_CPU_MEMORY(readmem_gionbana,writemem_gionbana)
-	MDRV_CPU_PORTS(readport_gionbana,writeport_gionbana)
+	MDRV_CPU_PROGRAM_MAP(map_gionbana, 0)
+	MDRV_CPU_IO_MAP(portmap_gionbana, 0)
 	MDRV_CPU_VBLANK_INT(nb1413m3_interrupt,132)	/* nmiclock = 60*/
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -2290,7 +2237,7 @@ static MACHINE_DRIVER_START( mmcamera )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(gionbana)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(readport_gionbana,writeport_hanamomo)
+	MDRV_CPU_IO_MAP(portmap_hanamomo, 0)
 	MDRV_CPU_VBLANK_INT(nb1413m3_interrupt,128)
 
 	MDRV_NVRAM_HANDLER(nb1413m3)
@@ -2305,8 +2252,8 @@ static MACHINE_DRIVER_START( hanamomo )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(gionbana)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(readmem_hanamomo,writemem_hanamomo)
-	MDRV_CPU_PORTS(readport_gionbana,writeport_hanamomo)
+	MDRV_CPU_PROGRAM_MAP(map_hanamomo, 0)
+	MDRV_CPU_IO_MAP(portmap_hanamomo, 0)
 	MDRV_CPU_VBLANK_INT(nb1413m3_interrupt,128)
 
 	/* video hardware */
@@ -2320,8 +2267,8 @@ static MACHINE_DRIVER_START( msjiken )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(hanamomo)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(readmem_gionbana,writemem_gionbana)
-	MDRV_CPU_PORTS(readport_gionbana,writeport_msjiken)
+	MDRV_CPU_PROGRAM_MAP(map_gionbana, 0)
+	MDRV_CPU_IO_MAP(portmap_msjiken, 0)
 	MDRV_CPU_VBLANK_INT(nb1413m3_interrupt,142)	/* nmiclock = 70*/
 MACHINE_DRIVER_END
 
@@ -2369,7 +2316,7 @@ static MACHINE_DRIVER_START( mjnanpas )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(gionbana)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(readmem_club90s,writemem_club90s)
+	MDRV_CPU_PROGRAM_MAP(map_club90s, 0)
 MACHINE_DRIVER_END
 
 
@@ -2378,8 +2325,8 @@ static MACHINE_DRIVER_START( maiko )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(mjnanpas)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(readmem_maiko,writemem_maiko)
-	MDRV_CPU_PORTS(readport_maiko,writeport_maiko)
+	MDRV_CPU_PROGRAM_MAP(map_maiko, 0)
+	MDRV_CPU_IO_MAP(portmap_maiko, 0)
 MACHINE_DRIVER_END
 
 
@@ -2388,7 +2335,7 @@ static MACHINE_DRIVER_START( hanaoji )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(maiko)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(readmem_hanaoji,writemem_hanaoji)
+	MDRV_CPU_PROGRAM_MAP(map_hanaoji, 0)
 
 	MDRV_NVRAM_HANDLER(nb1413m3)
 MACHINE_DRIVER_END
@@ -2399,8 +2346,8 @@ static MACHINE_DRIVER_START( scandal )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(hanamomo)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(readmem_scandalm,writemem_scandalm)
-	MDRV_CPU_PORTS(readport_gionbana,writeport_scandal)
+	MDRV_CPU_PROGRAM_MAP(map_scandalm, 0)
+	MDRV_CPU_IO_MAP(portmap_scandal, 0)
 MACHINE_DRIVER_END
 
 
@@ -2409,8 +2356,8 @@ static MACHINE_DRIVER_START( bananadr )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(mjnanpas)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(readmem_scandalm,writemem_scandalm)
-	MDRV_CPU_PORTS(readport_gionbana,writeport_bananadr)
+	MDRV_CPU_PROGRAM_MAP(map_scandalm, 0)
+	MDRV_CPU_IO_MAP(portmap_bananadr, 0)
 
 	MDRV_NVRAM_HANDLER(nb1413m3)
 MACHINE_DRIVER_END
@@ -2422,8 +2369,8 @@ static MACHINE_DRIVER_START( mjfocusm )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(gionbana)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(readmem_scandalm,writemem_scandalm)
-	MDRV_CPU_PORTS(readport_scandalm,writeport_scandalm)
+	MDRV_CPU_PROGRAM_MAP(map_scandalm, 0)
+	MDRV_CPU_IO_MAP(portmap_scandalm, 0)
 	MDRV_CPU_VBLANK_INT(nb1413m3_interrupt,128)
 
 	MDRV_NVRAM_HANDLER(nb1413m3)

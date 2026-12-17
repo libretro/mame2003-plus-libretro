@@ -151,20 +151,20 @@ static WRITE16_HANDLER( eeprom_w )
 
 static INTERRUPT_GEN( cpuA_interrupt )
 {
-	if (cpu_getiloops()) cpu_set_irq_line(0, 5, HOLD_LINE);
-	else cpu_set_irq_line(0, 4, HOLD_LINE);
+	if (cpu_getiloops()) cpunum_set_input_line(0, 5, HOLD_LINE);
+	else cpunum_set_input_line(0, 4, HOLD_LINE);
 }
 
 static INTERRUPT_GEN( cpuB_interrupt )
 {
-	if (K053246_is_IRQ_enabled()) cpu_set_irq_line(1, 4, HOLD_LINE);
+	if (K053246_is_IRQ_enabled()) cpunum_set_input_line(1, 4, HOLD_LINE);
 }
 
 
 static MACHINE_INIT( overdriv )
 {
 	/* start with cpu B halted */
-	cpu_set_reset_line(1,ASSERT_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_RESET, ASSERT_LINE);
 }
 
 static WRITE16_HANDLER( cpuA_ctrl_w )
@@ -172,7 +172,7 @@ static WRITE16_HANDLER( cpuA_ctrl_w )
 	if (ACCESSING_LSB)
 	{
 		/* bit 0 probably enables the second 68000 */
-		cpu_set_reset_line(1,(data & 0x01) ? CLEAR_LINE : ASSERT_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_RESET, (data & 0x01) ? CLEAR_LINE : ASSERT_LINE);
 
 		/* bit 1 is clear during service mode - function unknown */
 
@@ -234,107 +234,77 @@ static READ16_HANDLER( overdriv_sound_1_r )
 
 static WRITE16_HANDLER( overdriv_soundirq_w )
 {
-	cpu_set_irq_line(2,M6809_IRQ_LINE,HOLD_LINE);
+	cpunum_set_input_line(2,M6809_IRQ_LINE,HOLD_LINE);
 }
 
 static WRITE16_HANDLER( overdriv_cpuB_irq5_w )
 {
-	cpu_set_irq_line(1,5,HOLD_LINE);
+	cpunum_set_input_line(1,5,HOLD_LINE);
 }
 
 static WRITE16_HANDLER( overdriv_cpuB_irq6_w )
 {
-	cpu_set_irq_line(1,6,HOLD_LINE);
+	cpunum_set_input_line(1,6,HOLD_LINE);
 }
 
 
 
 
-static MEMORY_READ16_START( overdriv_readmem )
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x040000, 0x043fff, MRA16_RAM },
-	{ 0x080000, 0x080fff, MRA16_RAM },
-	{ 0x0c0000, 0x0c0001, eeprom_r },
-	{ 0x0c0002, 0x0c0003, input_port_1_word_r },
-	{ 0x180000, 0x180001, input_port_2_word_r },
-	{ 0x1d8000, 0x1d8003, overdriv_sound_0_r },	/* K053260 */
-	{ 0x1e0000, 0x1e0003, overdriv_sound_1_r },	/* K053260 */
-	{ 0x200000, 0x203fff, sharedram_r },
-	{ 0x210000, 0x210fff, K051316_0_msb_r },
-	{ 0x218000, 0x218fff, K051316_1_msb_r },
-	{ 0x220000, 0x220fff, K051316_rom_0_msb_r },
-	{ 0x228000, 0x228fff, K051316_rom_1_msb_r },
-MEMORY_END
-
-static MEMORY_WRITE16_START( overdriv_writemem )
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x040000, 0x043fff, MWA16_RAM },	/* work RAM */
-	{ 0x080000, 0x080fff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 },
-	{ 0x0e0000, 0x0e0001, MWA16_NOP },	/* unknown (always 0x30) */
-	{ 0x100000, 0x10001f, MWA16_NOP },	/* 053252? (LSB) */
-	{ 0x140000, 0x140001, watchdog_reset16_w },
-	{ 0x1c0000, 0x1c001f, K051316_ctrl_0_msb_w },
-	{ 0x1c8000, 0x1c801f, K051316_ctrl_1_msb_w },
-	{ 0x1d0000, 0x1d001f, K053251_msb_w },
-	{ 0x1d8000, 0x1d8003, K053260_0_lsb_w },
-	{ 0x1e0000, 0x1e0003, K053260_1_lsb_w },
-	{ 0x1e8000, 0x1e8001, overdriv_soundirq_w },
-	{ 0x1f0000, 0x1f0001, cpuA_ctrl_w },	/* halt cpu B, coin counter, start lamp, other? */
-	{ 0x1f8000, 0x1f8001, eeprom_w },
-	{ 0x200000, 0x203fff, sharedram_w, &sharedram },
-	{ 0x210000, 0x210fff, K051316_0_msb_w },
-	{ 0x218000, 0x218fff, K051316_1_msb_w },
-	{ 0x230000, 0x230001, overdriv_cpuB_irq6_w },
-	{ 0x238000, 0x238001, overdriv_cpuB_irq5_w },
-MEMORY_END
+static ADDRESS_MAP_START( overdriv_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x040000, 0x043fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* work RAM */
+	AM_RANGE(0x080000, 0x080fff) AM_READWRITE(MRA16_RAM, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x0c0000, 0x0c0001) AM_READ(eeprom_r)
+	AM_RANGE(0x0c0002, 0x0c0003) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x0e0000, 0x0e0001) AM_WRITE(MWA16_NOP)	/* unknown (always 0x30) */
+	AM_RANGE(0x100000, 0x10001f) AM_WRITE(MWA16_NOP)	/* 053252? (LSB) */
+	AM_RANGE(0x140000, 0x140001) AM_WRITE(watchdog_reset16_w)
+	AM_RANGE(0x180000, 0x180001) AM_READ(input_port_2_word_r)
+	AM_RANGE(0x1c0000, 0x1c001f) AM_WRITE(K051316_ctrl_0_msb_w)
+	AM_RANGE(0x1c8000, 0x1c801f) AM_WRITE(K051316_ctrl_1_msb_w)
+	AM_RANGE(0x1d0000, 0x1d001f) AM_WRITE(K053251_msb_w)
+	AM_RANGE(0x1d8000, 0x1d8003) AM_READWRITE(overdriv_sound_0_r, K053260_0_lsb_w)	/* K053260 */
+	AM_RANGE(0x1e0000, 0x1e0003) AM_READWRITE(overdriv_sound_1_r, K053260_1_lsb_w)	/* K053260 */
+	AM_RANGE(0x1e8000, 0x1e8001) AM_WRITE(overdriv_soundirq_w)
+	AM_RANGE(0x1f0000, 0x1f0001) AM_WRITE(cpuA_ctrl_w)	/* halt cpu B, coin counter, start lamp, other? */
+	AM_RANGE(0x1f8000, 0x1f8001) AM_WRITE(eeprom_w)
+	AM_RANGE(0x200000, 0x203fff) AM_READWRITE(sharedram_r, sharedram_w) AM_BASE(&sharedram)
+	AM_RANGE(0x210000, 0x210fff) AM_READWRITE(K051316_0_msb_r, K051316_0_msb_w)
+	AM_RANGE(0x218000, 0x218fff) AM_READWRITE(K051316_1_msb_r, K051316_1_msb_w)
+	AM_RANGE(0x220000, 0x220fff) AM_READ(K051316_rom_0_msb_r)
+	AM_RANGE(0x228000, 0x228fff) AM_READ(K051316_rom_1_msb_r)
+	AM_RANGE(0x230000, 0x230001) AM_WRITE(overdriv_cpuB_irq6_w)
+	AM_RANGE(0x238000, 0x238001) AM_WRITE(overdriv_cpuB_irq5_w)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ16_START( overdriv_readmem2 )
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x080000, 0x083fff, MRA16_RAM },
-{ 0x0c0000, 0x0c1fff, MRA16_RAM },
-{ 0x100000, 0x10000f, MRA16_NOP },	/* K053250 #0*/
-{ 0x108000, 0x10800f, MRA16_NOP },	/* K053250 #1*/
-	{ 0x118000, 0x118fff, K053247_word_r },
-	{ 0x120000, 0x120001, K053246_word_r },
-	{ 0x128000, 0x128001, cpuB_ctrl_r },
-	{ 0x200000, 0x203fff, sharedram_r },
-{ 0x208000, 0x20bfff, MRA16_RAM },
+static ADDRESS_MAP_START( overdriv_map2, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x080000, 0x083fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* work RAM */
+	AM_RANGE(0x0c0000, 0x0c1fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x100000, 0x10000f) AM_READWRITE(MRA16_NOP, MWA16_NOP)	/* K053250 #0*/
+	AM_RANGE(0x108000, 0x10800f) AM_READWRITE(MRA16_NOP, MWA16_NOP)	/* K053250 #1*/
+	AM_RANGE(0x118000, 0x118fff) AM_READWRITE(K053247_word_r, K053247_word_w)
+	AM_RANGE(0x120000, 0x120001) AM_READ(K053246_word_r)
+	AM_RANGE(0x128000, 0x128001) AM_READWRITE(cpuB_ctrl_r, cpuB_ctrl_w)	/* enable K053247 ROM reading, plus something else */
+	AM_RANGE(0x130000, 0x130007) AM_WRITE(K053246_word_w)
+	AM_RANGE(0x200000, 0x203fff) AM_READWRITE(sharedram_r, sharedram_w)
+	AM_RANGE(0x208000, 0x20bfff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
 
-{ 0x218000, 0x219fff, MRA16_NOP },	/* K053250 #0 gfx ROM read (LSB)*/
-{ 0x220000, 0x221fff, MRA16_NOP },	/* K053250 #1 gfx ROM read (LSB)*/
-MEMORY_END
-
-static MEMORY_WRITE16_START( overdriv_writemem2 )
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x080000, 0x083fff, MWA16_RAM },	/* work RAM */
-{ 0x0c0000, 0x0c1fff, MWA16_RAM },
-{ 0x100000, 0x10000f, MWA16_NOP },	/* K053250 #0*/
-{ 0x108000, 0x10800f, MWA16_NOP },	/* K053250 #1*/
-	{ 0x118000, 0x118fff, K053247_word_w },
-	{ 0x128000, 0x128001, cpuB_ctrl_w },	/* enable K053247 ROM reading, plus something else */
-	{ 0x130000, 0x130007, K053246_word_w },
-	{ 0x200000, 0x203fff, sharedram_w },
-{ 0x208000, 0x20bfff, MWA16_RAM },
-MEMORY_END
+AM_RANGE(0x218000, 0x219fff) AM_READ(MRA16_NOP)	/* K053250 #0 gfx ROM read (LSB)*/
+AM_RANGE(0x220000, 0x221fff) AM_READ(MRA16_NOP)	/* K053250 #1 gfx ROM read (LSB)*/
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( overdriv_s_readmem )
-	{ 0x0201, 0x0201, YM2151_status_port_0_r },
-	{ 0x0400, 0x042f, K053260_0_r },
-	{ 0x0600, 0x062f, K053260_1_r },
-	{ 0x0800, 0x0fff, MRA_RAM },
-	{ 0x1000, 0xffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( overdriv_s_writemem )
-	{ 0x0200, 0x0200, YM2151_register_port_0_w },
-	{ 0x0201, 0x0201, YM2151_data_port_0_w },
-	{ 0x0400, 0x042f, K053260_0_w },
-	{ 0x0600, 0x062f, K053260_1_w },
-	{ 0x0800, 0x0fff, MWA_RAM },
-	{ 0x1000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( overdriv_s_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0200, 0x0200) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0x0201, 0x0201) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0x0400, 0x042f) AM_READWRITE(K053260_0_r, K053260_0_w)
+	AM_RANGE(0x0600, 0x062f) AM_READWRITE(K053260_1_r, K053260_1_w)
+	AM_RANGE(0x0800, 0x0fff) AM_RAM
+	AM_RANGE(0x1000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x0000, 0x01ff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
 
@@ -408,18 +378,18 @@ static MACHINE_DRIVER_START( overdriv )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000,24000000/2)	/* 12 MHz */
-	MDRV_CPU_MEMORY(overdriv_readmem,overdriv_writemem)
+	MDRV_CPU_PROGRAM_MAP(overdriv_map, 0)
 	MDRV_CPU_VBLANK_INT(cpuA_interrupt,4)	/* ??? IRQ 4 is vblank, IRQ 5 of unknown origin */
 
 	MDRV_CPU_ADD(M68000,24000000/2)	/* 12 MHz */
-	MDRV_CPU_MEMORY(overdriv_readmem2,overdriv_writemem2)
+	MDRV_CPU_PROGRAM_MAP(overdriv_map2, 0)
 	MDRV_CPU_VBLANK_INT(cpuB_interrupt,1)	/* IRQ 5 and 6 are generated by the main CPU. */
 								/* IRQ 5 is used only in test mode, to request the checksums of the gfx ROMs. */
 	MDRV_CPU_ADD(M6809,3579545/2)	/* 1.789 MHz?? This might be the right speed, but ROM testing */
 						/* takes a little too much (the counter wraps from 0000 to 9999). */
 						/* This might just mean that the video refresh rate is less than */
 						/* 60 fps, that's how I fixed it for now. */
-	MDRV_CPU_MEMORY(overdriv_s_readmem,overdriv_s_writemem)
+	MDRV_CPU_PROGRAM_MAP(overdriv_s_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(59)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)

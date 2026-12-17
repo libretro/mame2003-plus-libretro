@@ -19,6 +19,7 @@
 
 
 #include "driver.h"
+#include "state.h"
 #include "machine/atarigen.h"
 #include "vidhrdw/atarirle.h"
 #include "cpu/m68000/m68000.h"
@@ -66,17 +67,20 @@ static void update_interrupts(void)
 		newstate = 6;
 
 	if (newstate)
-		cpu_set_irq_line(0, newstate, ASSERT_LINE);
+		cpunum_set_input_line(0, newstate, ASSERT_LINE);
 	else
-		cpu_set_irq_line(0, 7, CLEAR_LINE);
+		cpunum_set_input_line(0, 7, CLEAR_LINE);
 }
 
+
+static void atarigt_register_state(void);
 
 static MACHINE_INIT( atarigt )
 {
 	atarigen_eeprom_reset();
 	atarigen_interrupt_reset(update_interrupts);
 	atarigen_scanline_timer_reset(atarigt_scanline_update, 8);
+	atarigt_register_state();
 }
 
 
@@ -128,7 +132,7 @@ static READ32_HANDLER( special_port3_r )
 
 
 #if (HACK_TMEK_CONTROLS)
-static INLINE void compute_fake_pots(int *pots)
+INLINE void compute_fake_pots(int *pots)
 {
 	int fake = readinputport(4);
 
@@ -277,6 +281,15 @@ static UINT16 protresult;
 static UINT8 protdata[0x800];
 
 static UINT8 ignore_writes = 0;
+
+static void atarigt_register_state(void)
+{
+	state_save_register_UINT32("atarigt", 0, "protaddr", (UINT32 *)protaddr, ADDRSEQ_COUNT);
+	state_save_register_UINT8("atarigt", 0, "protmode", &protmode, 1);
+	state_save_register_UINT16("atarigt", 0, "protresult", &protresult, 1);
+	state_save_register_UINT8("atarigt", 0, "protdata", protdata, 0x800);
+	state_save_register_UINT8("atarigt", 0, "ignore_writes", &ignore_writes, 1);
+}
 
 static void tmek_update_mode(offs_t offset)
 {
@@ -474,8 +487,8 @@ static void primrage_protection_r(offs_t offset, data16_t *data)
 			break;
 		case 0x275cc:
 			a6 = activecpu_get_reg(M68K_A6);
-			p1 = (cpu_readmem24bedw_word(a6+8) << 16) | cpu_readmem24bedw_word(a6+10);
-			p2 = (cpu_readmem24bedw_word(a6+12) << 16) | cpu_readmem24bedw_word(a6+14);
+			p1 = (program_read_word_32be(a6+8) << 16) | program_read_word_32be(a6+10);
+			p2 = (program_read_word_32be(a6+12) << 16) | program_read_word_32be(a6+14);
 			log_cb(RETRO_LOG_DEBUG, LOGPRE "Known Protection @ 275BC(%08X, %08X): R@%06X ", p1, p2, offset);
 			break;
 		case 0x275d2:
@@ -492,7 +505,7 @@ static void primrage_protection_r(offs_t offset, data16_t *data)
 		/* protection code from 3d8dc - 3d95a */
 		case 0x3d8f4:
 			a6 = activecpu_get_reg(M68K_A6);
-			p1 = (cpu_readmem24bedw_word(a6+12) << 16) | cpu_readmem24bedw_word(a6+14);
+			p1 = (program_read_word_32be(a6+12) << 16) | program_read_word_32be(a6+14);
 			log_cb(RETRO_LOG_DEBUG, LOGPRE "Known Protection @ 3D8F4(%08X): R@%06X ", p1, offset);
 			break;
 		case 0x3d8fa:
@@ -503,7 +516,7 @@ static void primrage_protection_r(offs_t offset, data16_t *data)
 		/* protection code from 437fa - 43860 */
 		case 0x43814:
 			a6 = activecpu_get_reg(M68K_A6);
-			p1 = cpu_readmem24bedw(a6+15);
+			p1 = program_read_byte_32be(a6+15);
 			log_cb(RETRO_LOG_DEBUG, LOGPRE "Known Protection @ 43814(%08X): R@%06X ", p1, offset);
 			break;
 		case 0x4381c:
@@ -610,42 +623,33 @@ static WRITE32_HANDLER( colorram_protection_w )
  *
  *************************************/
 
-static MEMORY_READ32_START( readmem )
-	{ 0x000000, 0x1fffff, MRA32_ROM },
-	{ 0xc00000, 0xc00003, sound_data_r },
-	{ 0xd00014, 0xd00017, analog_port0_r },
-	{ 0xd0001c, 0xd0001f, analog_port1_r },
-	{ 0xd20000, 0xd20fff, atarigen_eeprom_upper32_r },
-	{ 0xd70000, 0xd7ffff, MRA32_RAM },
-	{ 0xd80000, 0xdfffff, colorram_protection_r },
-	{ 0xe80000, 0xe80003, inputs_01_r },
-	{ 0xe82000, 0xe82003, special_port2_r },
-	{ 0xe82004, 0xe82007, special_port3_r },
-	{ 0xf80000, 0xffffff, MRA32_RAM },
-MEMORY_END
-
-
-static MEMORY_WRITE32_START( writemem )
-	{ 0x000000, 0x1fffff, MWA32_ROM },
-	{ 0xc00000, 0xc00003, sound_data_w },
-	{ 0xd20000, 0xd20fff, atarigen_eeprom32_w, (data32_t **)&atarigen_eeprom, &atarigen_eeprom_size },
-	{ 0xd40000, 0xd4ffff, atarigen_eeprom_enable32_w },
-	{ 0xd70000, 0xd71fff, MWA32_RAM },
-	{ 0xd72000, 0xd75fff, atarigen_playfield32_w, &atarigen_playfield32 },
-	{ 0xd76000, 0xd76fff, atarigen_alpha32_w, &atarigen_alpha32 },
-	{ 0xd77000, 0xd77fff, MWA32_RAM },
-	{ 0xd78000, 0xd78fff, atarirle_0_spriteram32_w, &atarirle_0_spriteram32 },
-	{ 0xd79000, 0xd7a1ff, MWA32_RAM },
-	{ 0xd7a200, 0xd7a203, mo_command_w, &mo_command },
-	{ 0xd7a204, 0xd7ffff, MWA32_RAM },
-	{ 0xd80000, 0xdfffff, colorram_protection_w, (data32_t **)&atarigt_colorram },
-	{ 0xe04000, 0xe04003, led_w },
-	{ 0xe08000, 0xe08003, latch_w },
-	{ 0xe0a000, 0xe0a003, atarigen_scanline_int_ack32_w },
-	{ 0xe0c000, 0xe0c003, atarigen_video_int_ack32_w },
-	{ 0xe0e000, 0xe0e003, MWA32_NOP },/*watchdog_reset_w },*/
-	{ 0xf80000, 0xffffff, MWA32_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x000000, 0x1fffff) AM_READWRITE(MRA32_ROM, MWA32_ROM)
+	AM_RANGE(0xc00000, 0xc00003) AM_READWRITE(sound_data_r, sound_data_w)
+	AM_RANGE(0xd00014, 0xd00017) AM_READ(analog_port0_r)
+	AM_RANGE(0xd0001c, 0xd0001f) AM_READ(analog_port1_r)
+	AM_RANGE(0xd20000, 0xd20fff) AM_READWRITE(atarigen_eeprom_upper32_r, atarigen_eeprom32_w) AM_BASE((data32_t **)&atarigen_eeprom) AM_SIZE(&atarigen_eeprom_size)
+	AM_RANGE(0xd40000, 0xd4ffff) AM_WRITE(atarigen_eeprom_enable32_w)
+	AM_RANGE(0xd70000, 0xd7ffff) AM_READ(MRA32_RAM)
+	AM_RANGE(0xd70000, 0xd71fff) AM_WRITE(MWA32_RAM)
+	AM_RANGE(0xd72000, 0xd75fff) AM_WRITE(atarigen_playfield32_w) AM_BASE(&atarigen_playfield32)
+	AM_RANGE(0xd76000, 0xd76fff) AM_WRITE(atarigen_alpha32_w) AM_BASE(&atarigen_alpha32)
+	AM_RANGE(0xd77000, 0xd77fff) AM_WRITE(MWA32_RAM)
+	AM_RANGE(0xd78000, 0xd78fff) AM_WRITE(atarirle_0_spriteram32_w) AM_BASE(&atarirle_0_spriteram32)
+	AM_RANGE(0xd79000, 0xd7a1ff) AM_WRITE(MWA32_RAM)
+	AM_RANGE(0xd7a200, 0xd7a203) AM_WRITE(mo_command_w) AM_BASE(&mo_command)
+	AM_RANGE(0xd7a204, 0xd7ffff) AM_WRITE(MWA32_RAM)
+	AM_RANGE(0xd80000, 0xdfffff) AM_READWRITE(colorram_protection_r, colorram_protection_w) AM_BASE((data32_t **)&atarigt_colorram)
+	AM_RANGE(0xe04000, 0xe04003) AM_WRITE(led_w)
+	AM_RANGE(0xe08000, 0xe08003) AM_WRITE(latch_w)
+	AM_RANGE(0xe0a000, 0xe0a003) AM_WRITE(atarigen_scanline_int_ack32_w)
+	AM_RANGE(0xe0c000, 0xe0c003) AM_WRITE(atarigen_video_int_ack32_w)
+	AM_RANGE(0xe0e000, 0xe0e003) AM_WRITE(MWA32_NOP)/*watchdog_reset_w },*/
+	AM_RANGE(0xe80000, 0xe80003) AM_READ(inputs_01_r)
+	AM_RANGE(0xe82000, 0xe82003) AM_READ(special_port2_r)
+	AM_RANGE(0xe82004, 0xe82007) AM_READ(special_port3_r)
+	AM_RANGE(0xf80000, 0xffffff) AM_READWRITE(MRA32_RAM, MWA32_RAM)
+ADDRESS_MAP_END
 
 
 
@@ -844,7 +848,7 @@ static MACHINE_DRIVER_START( atarigt )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68EC020, ATARI_CLOCK_50MHz/2)
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(atarigen_video_int_gen,1)
 	MDRV_CPU_PERIODIC_INT(atarigen_scanline_int_gen,250)
 
@@ -1148,7 +1152,7 @@ static DRIVER_INIT( tmek )
 	protection_w = tmek_protection_w;
 
 	/* temp hack */
-	install_mem_write32_handler(0, 0xd72000, 0xd75fff, tmek_pf_w);
+	memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0xd72000, 0xd75fff, 0, 0, tmek_pf_w);
 }
 
 

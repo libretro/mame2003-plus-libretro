@@ -5,6 +5,7 @@
 *************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "gridlee.h"
 
 
@@ -27,6 +28,7 @@
 static UINT32 tone_step;
 static UINT32 tone_fraction;
 static UINT8 tone_volume;
+static UINT8 sound_data[24];
 
 /* sound streaming variables */
 static int gridlee_stream;
@@ -67,14 +69,18 @@ int gridlee_sh_start(const struct MachineSound *msound)
 	if (Machine->sample_rate != 0)
 		freq_to_step = (double)(1 << 24) / (double)Machine->sample_rate;
 
+	state_save_register_UINT32("gridlee_sound", 0, "tone_step", &tone_step, 1);
+	state_save_register_UINT32("gridlee_sound", 0, "tone_fraction", &tone_fraction, 1);
+	state_save_register_UINT8("gridlee_sound", 0, "tone_volume", &tone_volume, 1);
+	state_save_register_UINT8("gridlee_sound", 0, "sound_data", sound_data, 24);
+
 	return 0;
 }
 
 
 
-WRITE_HANDLER( gridlee_sound_w )
+WRITE8_HANDLER( gridlee_sound_w )
 {
-static UINT8 sound_data[24];
 
 	stream_update(gridlee_stream, 0);
 

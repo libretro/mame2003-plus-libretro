@@ -98,7 +98,7 @@ VIDEO_START(lethalen)
 	return 0;
 }
 
-WRITE_HANDLER(le_palette_control)
+WRITE8_HANDLER(le_palette_control)
 {
 	switch (offset)
 	{

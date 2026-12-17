@@ -8,6 +8,7 @@ Video hardware
 ******************************************************************************/
 
 #include "vidhrdw/generic.h"
+#include "state.h"
 
 static data8_t *mayumi_videoram;
 static struct tilemap *mayumi_tilemap;
@@ -20,6 +21,11 @@ static void get_tile_info(int tile_index)
 	SET_TILE_INFO(0, code, col, 0)
 }
 
+static void mayumi_video_postload(void)
+{
+	tilemap_mark_all_tiles_dirty(mayumi_tilemap);
+}
+
 VIDEO_START( mayumi )
 {
 	mayumi_videoram = auto_malloc(0x1800);
@@ -29,17 +35,20 @@ VIDEO_START( mayumi )
 	if (!mayumi_videoram || !mayumi_tilemap )
 		return 1;
 
+	state_save_register_UINT8("mayumi", 0, "videoram", mayumi_videoram, 0x1800);
+	state_save_register_func_postload(mayumi_video_postload);
+
 	return 0;
 }
 
-WRITE_HANDLER( mayumi_videoram_w )
+WRITE8_HANDLER( mayumi_videoram_w )
 {
 	mayumi_videoram[offset] = data;
 
 	tilemap_mark_tile_dirty(mayumi_tilemap, offset & 0x7ff );
 }
 
-READ_HANDLER( mayumi_videoram_r )
+READ8_HANDLER( mayumi_videoram_r )
 {
 	return mayumi_videoram[offset];
 }

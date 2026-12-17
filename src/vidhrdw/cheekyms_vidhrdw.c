@@ -41,13 +41,13 @@ PALETTE_INIT( cheekyms )
 }
 
 
-WRITE_HANDLER( cheekyms_sprite_w )
+WRITE8_HANDLER( cheekyms_sprite_w )
 {
 	sprites[offset] = data;
 }
 
 
-WRITE_HANDLER( cheekyms_port_40_w )
+WRITE8_HANDLER( cheekyms_port_40_w )
 {
 	DAC_data_w(0, BIT(data, 7) << 7); /* tune                */
 	DAC_data_w(1, BIT(data, 6) << 6); /* mouse eating cheese */
@@ -59,7 +59,7 @@ WRITE_HANDLER( cheekyms_port_40_w )
 }
 
 
-WRITE_HANDLER( cheekyms_port_80_w )
+WRITE8_HANDLER( cheekyms_port_80_w )
 {
 	/* Bits 0-1 Sound enables, not sure which bit is which */
 

@@ -11,9 +11,12 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "cpu/i8039/i8039.h"
 #include <math.h>
+
+static void n8080_statics_register(void);
 
 #define HARDWARE_IS_SPACE_FEVER     ( n8080_hardware == 1 )
 #define HARDWARE_IS_SHERIFF         ( n8080_hardware == 2 )
@@ -174,19 +177,19 @@ struct SN76477interface spacefev_sn76477_interface =
 };
 
 
-static WRITE_HANDLER( n8080_shift_bits_w )
+static WRITE8_HANDLER( n8080_shift_bits_w )
 {
 	shift_bits = data & 7;
 }
 
 
-static WRITE_HANDLER( n8080_shift_data_w )
+static WRITE8_HANDLER( n8080_shift_data_w )
 {
 	shift_data = (shift_data >> 8) | (data << 8);
 }
 
 
-static READ_HANDLER( n8080_shift_r )
+static READ8_HANDLER( n8080_shift_r )
 {
 	return shift_data >> (8 - shift_bits);
 }
@@ -553,11 +556,11 @@ static INTERRUPT_GEN( interrupt )
 {
 	if (cpu_getvblank())
 	{
-		cpu_set_irq_line_and_vector(0, 0, PULSE_LINE, 0xcf);  /* RST $08 */
+		cpunum_set_input_line_and_vector(0, 0, PULSE_LINE, 0xcf);  /* RST $08 */
 	}
 	else
 	{
-		cpu_set_irq_line_and_vector(0, 0, PULSE_LINE, 0xd7);  /* RST $10 */
+		cpunum_set_input_line_and_vector(0, 0, PULSE_LINE, 0xd7);  /* RST $10 */
 	}
 }
 
@@ -708,7 +711,7 @@ static void spacefev_sound_pins_changed(void)
 	}
 
 	irq_active = (~curr_sound_pins & ((1 << 0x2) | (1 << 0x3) | (1 << 0x5))) != 0;
-	cpu_set_irq_line(1, 0, irq_active ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1, 0, irq_active ? ASSERT_LINE : CLEAR_LINE);
 }
 
 
@@ -732,7 +735,7 @@ static void sheriff_sound_pins_changed(void)
 	}
 
 	irq_active = (~curr_sound_pins & ((1 << 0x2) | (1 << 0x3) | (1 << 0x5))) != 0;
-	cpu_set_irq_line(1, 0, irq_active ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1, 0, irq_active ? ASSERT_LINE : CLEAR_LINE);
 }
 
 
@@ -745,7 +748,7 @@ static void helifire_sound_pins_changed(void)
 	/* lacking emulation of sound bits 10, 11, 12 and 4 */
 
 	irq_active = (~curr_sound_pins & (1 << 6)) != 0;
-	cpu_set_irq_line(1, 0, irq_active ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1, 0, irq_active ? ASSERT_LINE : CLEAR_LINE);
 }
 
 
@@ -768,9 +771,10 @@ static void sound_pins_changed(void)
 }
 
 
+static UINT8 delayed_sound_1_prev_data = 0;
+
 static void delayed_sound_1(int data)
 {
-	static UINT8 prev_data = 0;
 
 	curr_sound_pins &= ~(
 		(1 << 0x7) |
@@ -789,7 +793,7 @@ static void delayed_sound_1(int data)
 
 	if (HARDWARE_IS_SPACE_FEVER)
 	{
-		if (data & ~prev_data & 0x10)
+		if (data & ~delayed_sound_1_prev_data & 0x10)
 		{
 			start_red_cannon(TIME_IN_MSEC(0.55 * 68 * 10));
 		}
@@ -799,7 +803,7 @@ static void delayed_sound_1(int data)
 
 	sound_pins_changed();
 
-	prev_data = data;
+	delayed_sound_1_prev_data = data;
 }
 
 
@@ -834,19 +838,19 @@ static void delayed_sound_2(int data)
 }
 
 
-static WRITE_HANDLER( n8080_sound_1_w )
+static WRITE8_HANDLER( n8080_sound_1_w )
 {
 	timer_set(TIME_NOW, data, delayed_sound_1); /* force CPUs to sync */
 }
 
 
-static WRITE_HANDLER( n8080_sound_2_w )
+static WRITE8_HANDLER( n8080_sound_2_w )
 {
 	timer_set(TIME_NOW, data, delayed_sound_2); /* force CPUs to sync */
 }
 
 
-static READ_HANDLER( n8080_8035_p1_r )
+static READ8_HANDLER( n8080_8035_p1_r )
 {
 	UINT8 val = 0;
 
@@ -863,7 +867,7 @@ static READ_HANDLER( n8080_8035_p1_r )
 }
 
 
-static READ_HANDLER( helifire_8035_extended_ram_r )
+static READ8_HANDLER( helifire_8035_extended_ram_r )
 {
 	UINT8 val = 0;
 
@@ -876,49 +880,49 @@ static READ_HANDLER( helifire_8035_extended_ram_r )
 }
 
 
-static READ_HANDLER( n8080_8035_t0_r )
+static READ8_HANDLER( n8080_8035_t0_r )
 {
 	return (curr_sound_pins & (1 << 0x7)) ? 1 : 0;
 }
 
 
-static READ_HANDLER( n8080_8035_t1_r )
+static READ8_HANDLER( n8080_8035_t1_r )
 {
 	return (curr_sound_pins & (1 << 0xC)) ? 1 : 0;
 }
 
 
-static READ_HANDLER( helifire_8035_t0_r )
+static READ8_HANDLER( helifire_8035_t0_r )
 {
 	return (curr_sound_pins & (1 << 0x3)) ? 1 : 0;
 }
 
 
-static READ_HANDLER( helifire_8035_t1_r )
+static READ8_HANDLER( helifire_8035_t1_r )
 {
 	return (curr_sound_pins & (1 << 0x4)) ? 1 : 0;
 }
 
 
-static WRITE_HANDLER( n8080_dac_w )
+static WRITE8_HANDLER( n8080_dac_w )
 {
 	DAC_data_w(0, data & 0x80);
 }
 
 
-static WRITE_HANDLER( helifire_dac_data_w )
+static WRITE8_HANDLER( helifire_dac_data_w )
 {
 	DAC_data_w(0, data);
 }
 
 
-static WRITE_HANDLER( helifire_dac_vref_w )
+static WRITE8_HANDLER( helifire_dac_vref_w )
 {
 	helifire_decay = ~data & 0x80;
 }
 
 
-static WRITE_HANDLER( n8080_video_control_w )
+static WRITE8_HANDLER( n8080_video_control_w )
 {
 	sheriff_color_mode = (data >> 3) & 3;
 	sheriff_color_data = (data >> 0) & 7;
@@ -927,92 +931,80 @@ static WRITE_HANDLER( n8080_video_control_w )
 }
 
 
-static MEMORY_READ_START( main_cpu_readmem )
-	MEMORY_ADDRESS_BITS(15)
-	{ 0x0000, 0x3fff, MRA_ROM },
-	{ 0x4000, 0x7fff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( main_cpu_map, ADDRESS_SPACE_PROGRAM, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(15) )
+	AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x4000, 0x7fff) AM_RAM AM_BASE(&videoram)
+ADDRESS_MAP_END
 
 
-static MEMORY_WRITE_START( main_cpu_writemem )
-	MEMORY_ADDRESS_BITS(15)
-	{ 0x0000, 0x3fff, MWA_ROM },
-	{ 0x4000, 0x7fff, MWA_RAM, &videoram },
-MEMORY_END
+static ADDRESS_MAP_START( helifire_main_cpu_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x4000, 0x7fff) AM_RAM AM_BASE(&videoram)
+	AM_RANGE(0xc000, 0xdfff) AM_RAM AM_BASE(&colorram)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( helifire_main_cpu_readmem )
-	{ 0x0000, 0x3fff, MRA_ROM },
-	{ 0x4000, 0x7fff, MRA_RAM },
-	{ 0xc000, 0xdfff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( helifire_main_cpu_writemem )
-	{ 0x0000, 0x3fff, MWA_ROM },
-	{ 0x4000, 0x7fff, MWA_RAM, &videoram },
-	{ 0xc000, 0xdfff, MWA_RAM, &colorram },
-MEMORY_END
-
-
-static PORT_READ_START( n8080_main_io_readport )
-	PORT_ADDRESS_BITS(3)
-	{ 0x00, 0x00, input_port_0_r },
-	{ 0x01, 0x01, input_port_1_r },
-	{ 0x02, 0x02, input_port_2_r },
-	{ 0x03, 0x03, n8080_shift_r },
-	{ 0x04, 0x04, input_port_3_r },
-PORT_END
+static ADDRESS_MAP_START( n8080_main_io_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(3) )
+	AM_RANGE(0x00, 0x00) AM_READ(input_port_0_r)
+	AM_RANGE(0x01, 0x01) AM_READ(input_port_1_r)
+	AM_RANGE(0x02, 0x02) AM_READWRITE(input_port_2_r, n8080_shift_bits_w)
+	AM_RANGE(0x03, 0x03) AM_READWRITE(n8080_shift_r, n8080_shift_data_w)
+	AM_RANGE(0x04, 0x04) AM_READWRITE(input_port_3_r, n8080_sound_1_w)
+	AM_RANGE(0x05, 0x05) AM_WRITE(n8080_sound_2_w)
+	AM_RANGE(0x06, 0x06) AM_WRITE(n8080_video_control_w)
+ADDRESS_MAP_END
 
 
-static PORT_WRITE_START( n8080_main_io_writeport )
-	PORT_ADDRESS_BITS(3)
-	{ 0x02, 0x02, n8080_shift_bits_w },
-	{ 0x03, 0x03, n8080_shift_data_w },
-	{ 0x04, 0x04, n8080_sound_1_w },
-	{ 0x05, 0x05, n8080_sound_2_w },
-	{ 0x06, 0x06, n8080_video_control_w },
-PORT_END
+static ADDRESS_MAP_START( sound_cpu_map, ADDRESS_SPACE_PROGRAM, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(10) )
+	AM_RANGE(0x0000, 0x03ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( sound_cpu_readmem )
-	MEMORY_ADDRESS_BITS(10)
-	{ 0x0000, 0x03ff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( n8080_sound_io_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(I8039_t0, I8039_t0) AM_READ(n8080_8035_t0_r)
+	AM_RANGE(I8039_t1, I8039_t1) AM_READ(n8080_8035_t1_r)
+	AM_RANGE(I8039_p1, I8039_p1) AM_READ(n8080_8035_p1_r)
+	AM_RANGE(I8039_p2, I8039_p2) AM_WRITE(n8080_dac_w)
+ADDRESS_MAP_END
 
 
-static MEMORY_WRITE_START( sound_cpu_writemem )
-	MEMORY_ADDRESS_BITS(10)
-	{ 0x0000, 0x03ff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( helifire_sound_io_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(I8039_t0, I8039_t0) AM_READ(helifire_8035_t0_r)
+	AM_RANGE(I8039_t1, I8039_t1) AM_READ(helifire_8035_t1_r)
+	AM_RANGE(I8039_p1, I8039_p1) AM_WRITE(helifire_dac_data_w)
+	AM_RANGE(I8039_p2, I8039_p2) AM_WRITE(helifire_dac_vref_w)
+	AM_RANGE(0x00, 0x7f) AM_READ(helifire_8035_extended_ram_r)
+ADDRESS_MAP_END
 
 
-static PORT_READ_START( n8080_sound_io_readport )
-	{ I8039_t0, I8039_t0, n8080_8035_t0_r },
-	{ I8039_t1, I8039_t1, n8080_8035_t1_r },
-	{ I8039_p1, I8039_p1, n8080_8035_p1_r },
-PORT_END
 
-
-static PORT_WRITE_START( n8080_sound_io_writeport )
-	{ I8039_p2, I8039_p2, n8080_dac_w },
-PORT_END
-
-
-static PORT_READ_START( helifire_sound_io_readport )
-	{ I8039_t0, I8039_t0, helifire_8035_t0_r },
-	{ I8039_t1, I8039_t1, helifire_8035_t1_r },
-	{ 0x00, 0x7f, helifire_8035_extended_ram_r },
-PORT_END
-
-
-static PORT_WRITE_START( helifire_sound_io_writeport )
-	{ I8039_p1, I8039_p1, helifire_dac_data_w },
-	{ I8039_p2, I8039_p2, helifire_dac_vref_w },
-PORT_END
-
+static void n8080_register_state(void)
+{
+	state_save_register_INT32("n8080", 0, "mono_flop", (INT32 *)mono_flop, 3);
+	state_save_register_int("n8080", 0, "sheriff_color_mode", &sheriff_color_mode);
+	state_save_register_int("n8080", 0, "sheriff_color_data", &sheriff_color_data);
+	state_save_register_int("n8080", 0, "helifire_decay", &helifire_decay);
+	state_save_register_UINT8("n8080", 0, "helifire_LSFR", helifire_LSFR, 63);
+	state_save_register_int("n8080", 0, "spacefev_ufo_frame", &spacefev_ufo_frame);
+	state_save_register_int("n8080", 0, "spacefev_ufo_cycle", &spacefev_ufo_cycle);
+	state_save_register_int("n8080", 0, "spacefev_red_screen", &spacefev_red_screen);
+	state_save_register_int("n8080", 0, "spacefev_red_cannon", &spacefev_red_cannon);
+	state_save_register_int("n8080", 0, "helifire_flash", &helifire_flash);
+	state_save_register_UINT32("n8080", 0, "shift_data", &shift_data, 1);
+	state_save_register_UINT32("n8080", 0, "shift_bits", &shift_bits, 1);
+	state_save_register_UINT16("n8080", 0, "prev_sound_pins", &prev_sound_pins, 1);
+	state_save_register_UINT16("n8080", 0, "curr_sound_pins", &curr_sound_pins, 1);
+	state_save_register_UINT32("n8080", 0, "helifire_mv", &helifire_mv, 1);
+	state_save_register_UINT32("n8080", 0, "helifire_sc", &helifire_sc, 1);
+	n8080_statics_register();
+}
 
 static MACHINE_INIT( spacefev )
 {
+	n8080_register_state();
 	n8080_hardware = 1;
 
 	timer_pulse(TIME_IN_HZ(1000), 0, spacefev_vco_voltage_timer);
@@ -1041,6 +1033,7 @@ static MACHINE_INIT( spacefev )
 
 static MACHINE_INIT( sheriff )
 {
+	n8080_register_state();
 	n8080_hardware = 2;
 
 	sound_timer[0] = timer_alloc(stop_mono_flop);
@@ -1065,6 +1058,7 @@ static MACHINE_INIT( sheriff )
 
 static MACHINE_INIT( helifire )
 {
+	n8080_register_state();
 	n8080_hardware = 3;
 
 	timer_pulse(TIME_IN_HZ(1000), 0, helifire_decay_timer);
@@ -1082,14 +1076,14 @@ static MACHINE_DRIVER_START( n8080 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("main", 8080, 20160000 / 10)
-	MDRV_CPU_MEMORY(main_cpu_readmem, main_cpu_writemem)
-	MDRV_CPU_PORTS(n8080_main_io_readport, n8080_main_io_writeport)
+	MDRV_CPU_PROGRAM_MAP(main_cpu_map, 0)
+	MDRV_CPU_IO_MAP(n8080_main_io_portmap, 0)
 	MDRV_CPU_VBLANK_INT(interrupt, 2)
 
 	MDRV_CPU_ADD_TAG("sound", I8035, 6000000 / I8039_CLOCK_DIVIDER)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_cpu_readmem, sound_cpu_writemem)
-	MDRV_CPU_PORTS(n8080_sound_io_readport, n8080_sound_io_writeport)
+	MDRV_CPU_PROGRAM_MAP(sound_cpu_map, 0)
+	MDRV_CPU_IO_MAP(n8080_sound_io_portmap, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -1146,12 +1140,12 @@ static MACHINE_DRIVER_START( helifire )
 	MDRV_MACHINE_INIT(helifire)
 
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(helifire_main_cpu_readmem, helifire_main_cpu_writemem)
-	MDRV_CPU_PORTS(n8080_main_io_readport, n8080_main_io_writeport)
+	MDRV_CPU_PROGRAM_MAP(helifire_main_cpu_map, 0)
+	MDRV_CPU_IO_MAP(n8080_main_io_portmap, 0)
 
 	MDRV_CPU_MODIFY("sound")
-	MDRV_CPU_MEMORY(sound_cpu_readmem, sound_cpu_writemem)
-	MDRV_CPU_PORTS(helifire_sound_io_readport, helifire_sound_io_writeport)
+	MDRV_CPU_PROGRAM_MAP(sound_cpu_map, 0)
+	MDRV_CPU_IO_MAP(helifire_sound_io_portmap, 0)
 
 	/* video hardware */
 	/* the sky and sea gradients use 8 bits per gun: with RGB565 output
@@ -1682,3 +1676,9 @@ GAME (1979, sheriff,  0,        sheriff,  sheriff,  0, ROT270, "Nintendo", "Sher
 GAME (1980, bandido,  sheriff,  sheriff,  bandido,  0, ROT270, "Exidy",    "Bandido" )
 GAMEX(1980, helifire, 0,        helifire, helifire, 0, ROT270, "Nintendo", "HeliFire (set 1)", GAME_IMPERFECT_SOUND | GAME_IMPERFECT_GRAPHICS )
 GAMEX(1980, helifira, helifire, helifire, helifire, 0, ROT270, "Nintendo", "HeliFire (set 2)", GAME_IMPERFECT_SOUND | GAME_IMPERFECT_GRAPHICS )
+
+
+static void n8080_statics_register(void)
+{
+	state_save_register_UINT8("n8080", 0, "delayed_sound_1_prev_data", &delayed_sound_1_prev_data, 1);
+}

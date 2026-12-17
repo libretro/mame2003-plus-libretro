@@ -9,6 +9,7 @@ The DS5002FP has 32KB undumped gameplay code making the game unplayable :_(
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "cpu/m68000/m68000.h"
 
@@ -44,13 +45,13 @@ static INTERRUPT_GEN(targeth_interrupt )
 {
 	switch(cpu_getiloops()){
 		case 0: /* IRQ 2: drives the game */
-			cpu_set_irq_line(0, 2, HOLD_LINE);
+			cpunum_set_input_line(0, 2, HOLD_LINE);
 			break;
 		case 1: /* IRQ 4: Read 1P Gun */
-			cpu_set_irq_line(0, 4, HOLD_LINE);
+			cpunum_set_input_line(0, 4, HOLD_LINE);
 			break;
 		case 2:	/* IRQ 6: Read 2P Gun */
-			cpu_set_irq_line(0, 6, HOLD_LINE);
+			cpunum_set_input_line(0, 6, HOLD_LINE);
 			break;
 	}
 }
@@ -61,31 +62,30 @@ static READ16_HANDLER(service_mirror_r)
    return readinputport(7) << 8;
 }
 
-static MEMORY_READ16_START( targeth_readmem )
-	{ 0x000000, 0x0fffff, MRA16_ROM },			/* ROM */
-	{ 0x100000, 0x103fff, MRA16_RAM },			/* Video RAM */
-	{ 0x108000, 0x108001, input_port_0_word_r },/* Gun 1P X */
-	{ 0x108002, 0x108003, input_port_1_word_r },/* Gun 1P Y */
-	{ 0x108004, 0x108005, input_port_2_word_r },/* Gun 2P X */
-	{ 0x108006, 0x108007, input_port_3_word_r },/* Gun 2P Y */
-	{ 0x200000, 0x2007ff, MRA16_RAM },			/* Palette */
-	{ 0x440000, 0x440fff, MRA16_RAM },			/* Sprite RAM */
-	{ 0x700000, 0x700001, input_port_4_word_r },/* DIPSW #2 */
-	{ 0x700002, 0x700003, input_port_5_word_r },/* DIPSW #1 */
-	{ 0x700006, 0x700007, input_port_6_word_r },/* Coins, Start & Fire buttons */
-	{ 0x700008, 0x700009, input_port_7_word_r },/* Service & Guns Reload? */
-	{ 0x70000a, 0x70000b, service_mirror_r    },/* quickshts reads the service switch here instead */
-	{ 0x70000e, 0x70000f, OKIM6295_status_0_lsb_r },/* OKI6295 status register */
-	{ 0xfe0000, 0xfeffff, MRA16_RAM },			/* Work RAM (partially shared with DS5002FP) */
-MEMORY_END
+static int targeth_okibank = -1;
 
 static WRITE16_HANDLER( OKIM6295_bankswitch_w )
 {
 	unsigned char *RAM = memory_region(REGION_SOUND1);
 
 	if (ACCESSING_LSB){
+		targeth_okibank = data & 0x0f;
 		memcpy(&RAM[0x30000], &RAM[0x40000 + (data & 0x0f)*0x10000], 0x10000);
 	}
+}
+
+static void targeth_postload(void)
+{
+	unsigned char *RAM = memory_region(REGION_SOUND1);
+
+	if (targeth_okibank >= 0)
+		memcpy(&RAM[0x30000], &RAM[0x40000 + targeth_okibank*0x10000], 0x10000);
+}
+
+void targeth_driver_register_state(void)
+{
+	state_save_register_int("targeth", 0, "okibank", &targeth_okibank);
+	state_save_register_func_postload(targeth_postload);
 }
 
 static WRITE16_HANDLER( targeth_coin_counter_w )
@@ -93,19 +93,28 @@ static WRITE16_HANDLER( targeth_coin_counter_w )
 	coin_counter_w( (offset >> 3) & 0x01, data & 0x01);
 }
 
-static MEMORY_WRITE16_START( targeth_writemem )
-	{ 0x000000, 0x0fffff, MWA16_ROM },								/* ROM */
-	{ 0x100000, 0x103fff, targeth_vram_w, &targeth_videoram },		/* Video RAM */
-	{ 0x108000, 0x108007, MWA16_RAM, &targeth_vregs },				/* Video Registers */
-	{ 0x10800c, 0x10800d, MWA16_NOP },								/* CLR Video INT */
-	{ 0x200000, 0x2007ff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 },/* Palette */
-	{ 0x440000, 0x440fff, MWA16_RAM, &targeth_spriteram },			/* Sprite RAM */
-	{ 0x70000c, 0x70000d, OKIM6295_bankswitch_w },					/* OKI6295 bankswitch */
-	{ 0x70000e, 0x70000f, OKIM6295_data_0_lsb_w },					/* OKI6295 data register */
-	{ 0x70002a, 0x70003b, targeth_coin_counter_w },					/* Coin counters */
-	{ 0x700010, 0x70001b, MWA16_NOP },							    /* ??? Guns reload related? */ /* switch address fixes sound */
-	{ 0xfe0000, 0xfeffff, MWA16_RAM },								/* Work RAM (partially shared with DS5002FP) */
-MEMORY_END
+static ADDRESS_MAP_START( targeth_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* ROM */
+	AM_RANGE(0x100000, 0x103fff) AM_READWRITE(MRA16_RAM, targeth_vram_w) AM_BASE(&targeth_videoram)	/* Video RAM */
+	AM_RANGE(0x108000, 0x108001) AM_READ(input_port_0_word_r)/* Gun 1P X */
+	AM_RANGE(0x108000, 0x108007) AM_WRITE(MWA16_RAM) AM_BASE(&targeth_vregs)				/* Video Registers */
+	AM_RANGE(0x108002, 0x108003) AM_READ(input_port_1_word_r)/* Gun 1P Y */
+	AM_RANGE(0x108004, 0x108005) AM_READ(input_port_2_word_r)/* Gun 2P X */
+	AM_RANGE(0x108006, 0x108007) AM_READ(input_port_3_word_r)/* Gun 2P Y */
+	AM_RANGE(0x10800c, 0x10800d) AM_WRITE(MWA16_NOP)								/* CLR Video INT */
+	AM_RANGE(0x200000, 0x2007ff) AM_READWRITE(MRA16_RAM, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)	/* Palette */
+	AM_RANGE(0x440000, 0x440fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&targeth_spriteram)	/* Sprite RAM */
+	AM_RANGE(0x700000, 0x700001) AM_READ(input_port_4_word_r)/* DIPSW #2 */
+	AM_RANGE(0x700002, 0x700003) AM_READ(input_port_5_word_r)/* DIPSW #1 */
+	AM_RANGE(0x700006, 0x700007) AM_READ(input_port_6_word_r)/* Coins, Start & Fire buttons */
+	AM_RANGE(0x700008, 0x700009) AM_READ(input_port_7_word_r)/* Service & Guns Reload? */
+	AM_RANGE(0x70000a, 0x70000b) AM_READ(service_mirror_r)/* quickshts reads the service switch here instead */
+	AM_RANGE(0x70000c, 0x70000d) AM_WRITE(OKIM6295_bankswitch_w)					/* OKI6295 bankswitch */
+	AM_RANGE(0x70000e, 0x70000f) AM_READWRITE(OKIM6295_status_0_lsb_r, OKIM6295_data_0_lsb_w)	/* OKI6295 status register */ /* OKI6295 data register */
+	AM_RANGE(0x70002a, 0x70003b) AM_WRITE(targeth_coin_counter_w)					/* Coin counters */
+	AM_RANGE(0x700010, 0x70001b) AM_WRITE(MWA16_NOP)							    /* ??? Guns reload related? */ /* switch address fixes sound */
+	AM_RANGE(0xfe0000, 0xfeffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Work RAM (partially shared with DS5002FP) */
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( targeth )
@@ -205,7 +214,7 @@ static MACHINE_DRIVER_START( targeth )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000,24000000/2)			/* 12 MHz */
-	MDRV_CPU_MEMORY(targeth_readmem,targeth_writemem)
+	MDRV_CPU_PROGRAM_MAP(targeth_map, 0)
 	MDRV_CPU_VBLANK_INT(targeth_interrupt,3)
 
 	MDRV_FRAMES_PER_SECOND(60)

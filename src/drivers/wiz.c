@@ -158,6 +158,7 @@ Stephh's notes (based on the games Z80 code and some tests) :
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 extern unsigned char *wiz_videoram2;
@@ -166,22 +167,28 @@ extern unsigned char *wiz_attributesram;
 extern unsigned char *wiz_attributesram2;
 extern unsigned char *wiz_sprite_bank;
 
-WRITE_HANDLER( wiz_char_bank_select_w );
-WRITE_HANDLER( wiz_attributes_w );
-WRITE_HANDLER( wiz_palettebank_w );
-WRITE_HANDLER( wiz_bgcolor_w );
-WRITE_HANDLER( wiz_flipx_w );
-WRITE_HANDLER( wiz_flipy_w );
+WRITE8_HANDLER( wiz_char_bank_select_w );
+WRITE8_HANDLER( wiz_attributes_w );
+WRITE8_HANDLER( wiz_palettebank_w );
+WRITE8_HANDLER( wiz_bgcolor_w );
+WRITE8_HANDLER( wiz_flipx_w );
+WRITE8_HANDLER( wiz_flipy_w );
 VIDEO_START( wiz );
 PALETTE_INIT( wiz );
 VIDEO_UPDATE( wiz );
 VIDEO_UPDATE( stinger );
 VIDEO_UPDATE( kungfut );
 
-static WRITE_HANDLER( sound_command_w )
-{
-	static int dsc0=1, dsc1=1;
+static int dsc0=1, dsc1=1;
 
+void wiz_driver_register_state(void)
+{
+	state_save_register_int("wiz", 0, "dsc0", &dsc0);
+	state_save_register_int("wiz", 0, "dsc1", &dsc1);
+}
+
+static WRITE8_HANDLER( sound_command_w )
+{
 	switch (offset)
 	{
 		/* 0x90 triggers a jump to non-existant address(development system?) and must be filtered*/
@@ -203,7 +210,7 @@ static WRITE_HANDLER( sound_command_w )
 	}
 }
 
-static READ_HANDLER( wiz_protection_r )
+static READ8_HANDLER( wiz_protection_r )
 {
 	switch (wiz_colorram2[0])
 	{
@@ -215,65 +222,54 @@ static READ_HANDLER( wiz_protection_r )
 	return wiz_colorram2[0];
 }
 
-static WRITE_HANDLER( wiz_coin_counter_w )
+static WRITE8_HANDLER( wiz_coin_counter_w )
 {
 	coin_counter_w(offset,data);
 }
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0xbfff, MRA_ROM },
-	{ 0xc000, 0xc7ff, MRA_RAM },
-	{ 0xd000, 0xd85f, MRA_RAM },
-	{ 0xe000, 0xe85f, MRA_RAM },
-	{ 0xf000, 0xf000, input_port_2_r },	/* DSW0 */
-	{ 0xf008, 0xf008, input_port_3_r },	/* DSW1 */
-	{ 0xf010, 0xf010, input_port_0_r },	/* IN0 */
-	{ 0xf018, 0xf018, input_port_1_r },	/* IN1 */
-	{ 0xf800, 0xf800, watchdog_reset_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xc7ff, MWA_RAM },
-	{ 0xc800, 0xc801, wiz_coin_counter_w },
-	{ 0xd000, 0xd3ff, MWA_RAM, &wiz_videoram2 },
-	{ 0xd400, 0xd7ff, MWA_RAM, &wiz_colorram2 },
-	{ 0xd800, 0xd83f, MWA_RAM, &wiz_attributesram2 },
-	{ 0xd840, 0xd85f, MWA_RAM, &spriteram_2, &spriteram_size },
-	{ 0xe000, 0xe3ff, videoram_w, &videoram, &videoram_size },
-	{ 0xe400, 0xe7ff, colorram_w, &colorram },
-	{ 0xe800, 0xe83f, wiz_attributes_w, &wiz_attributesram },
-	{ 0xe840, 0xe85f, MWA_RAM, &spriteram },
-	{ 0xf000, 0xf000, MWA_RAM, &wiz_sprite_bank },
-	{ 0xf001, 0xf001, interrupt_enable_w },
-	{ 0xf002, 0xf003, wiz_palettebank_w },
-	{ 0xf004, 0xf005, wiz_char_bank_select_w },
-	{ 0xf006, 0xf006, wiz_flipx_w },
-	{ 0xf007, 0xf007, wiz_flipy_w },
-	{ 0xf008, 0xf00f, MWA_NOP },			/* initialized by Stinger/Scion*/
-	{ 0xf800, 0xf80f, sound_command_w },	/* sound registers*/
-	{ 0xf818, 0xf818, wiz_bgcolor_w },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xc7ff) AM_RAM
+	AM_RANGE(0xc800, 0xc801) AM_WRITE(wiz_coin_counter_w)
+	AM_RANGE(0xd000, 0xd85f) AM_READ(MRA8_RAM)
+	AM_RANGE(0xd000, 0xd3ff) AM_WRITE(MWA8_RAM) AM_BASE(&wiz_videoram2)
+	AM_RANGE(0xd400, 0xd7ff) AM_WRITE(MWA8_RAM) AM_BASE(&wiz_colorram2)
+	AM_RANGE(0xd800, 0xd83f) AM_WRITE(MWA8_RAM) AM_BASE(&wiz_attributesram2)
+	AM_RANGE(0xd840, 0xd85f) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram_2) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xe000, 0xe85f) AM_READ(MRA8_RAM)
+	AM_RANGE(0xe000, 0xe3ff) AM_WRITE(videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0xe400, 0xe7ff) AM_WRITE(colorram_w) AM_BASE(&colorram)
+	AM_RANGE(0xe800, 0xe83f) AM_WRITE(wiz_attributes_w) AM_BASE(&wiz_attributesram)
+	AM_RANGE(0xe840, 0xe85f) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram)
+	AM_RANGE(0xf000, 0xf000) AM_READWRITE(input_port_2_r, MWA8_RAM) AM_BASE(&wiz_sprite_bank)	/* DSW0 */
+	AM_RANGE(0xf001, 0xf001) AM_WRITE(interrupt_enable_w)
+	AM_RANGE(0xf002, 0xf003) AM_WRITE(wiz_palettebank_w)
+	AM_RANGE(0xf004, 0xf005) AM_WRITE(wiz_char_bank_select_w)
+	AM_RANGE(0xf006, 0xf006) AM_WRITE(wiz_flipx_w)
+	AM_RANGE(0xf007, 0xf007) AM_WRITE(wiz_flipy_w)
+	AM_RANGE(0xf008, 0xf008) AM_READ(input_port_3_r)	/* DSW1 */
+	AM_RANGE(0xf008, 0xf00f) AM_WRITE(MWA8_NOP)			/* initialized by Stinger/Scion*/
+	AM_RANGE(0xf010, 0xf010) AM_READ(input_port_0_r)	/* IN0 */
+	AM_RANGE(0xf018, 0xf018) AM_READ(input_port_1_r)	/* IN1 */
+	AM_RANGE(0xf800, 0xf800) AM_READ(watchdog_reset_r)
+	AM_RANGE(0xf800, 0xf80f) AM_WRITE(sound_command_w)	/* sound registers*/
+	AM_RANGE(0xf818, 0xf818) AM_WRITE(wiz_bgcolor_w)
+	AM_RANGE(0xc800, 0xcfff) AM_ROM
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x1fff, MRA_ROM },
-	{ 0x2000, 0x23ff, MRA_RAM },
-	{ 0x3000, 0x3000, soundlatch_r },	/* Stinger/Scion */
-	{ 0x7000, 0x7000, soundlatch_r },	/* Wiz */
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x2000, 0x23ff, MWA_RAM },
-	{ 0x3000, 0x3000, interrupt_enable_w },			/* Stinger/Scion */
-	{ 0x4000, 0x4000, AY8910_control_port_2_w },
-	{ 0x4001, 0x4001, AY8910_write_port_2_w },
-	{ 0x5000, 0x5000, AY8910_control_port_0_w },
-	{ 0x5001, 0x5001, AY8910_write_port_0_w },
-	{ 0x6000, 0x6000, AY8910_control_port_1_w },	/* Wiz only */
-	{ 0x6001, 0x6001, AY8910_write_port_1_w },		/* Wiz only */
-	{ 0x7000, 0x7000, interrupt_enable_w },			/* Wiz */
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x2000, 0x23ff) AM_RAM
+	AM_RANGE(0x3000, 0x3000) AM_READWRITE(soundlatch_r, interrupt_enable_w)	/* Stinger/Scion */
+	AM_RANGE(0x4000, 0x4000) AM_WRITE(AY8910_control_port_2_w)
+	AM_RANGE(0x4001, 0x4001) AM_WRITE(AY8910_write_port_2_w)
+	AM_RANGE(0x5000, 0x5000) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x5001, 0x5001) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x6000, 0x6000) AM_WRITE(AY8910_control_port_1_w)	/* Wiz only */
+	AM_RANGE(0x6001, 0x6001) AM_WRITE(AY8910_write_port_1_w)		/* Wiz only */
+	AM_RANGE(0x7000, 0x7000) AM_READWRITE(soundlatch_r, interrupt_enable_w)	/* Wiz */
+ADDRESS_MAP_END
 
 
 
@@ -786,12 +782,12 @@ static MACHINE_DRIVER_START( wiz )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 18432000/6)	/* 3.072 MHz ??? */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,1)
 
 	MDRV_CPU_ADD(Z80, 14318000/8)	/* ? */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,4)	/* ??? */
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -1097,7 +1093,7 @@ static DRIVER_INIT( stinger )
 
 static DRIVER_INIT( wiz )
 {
-	install_mem_read_handler(0, 0xd400, 0xd400, wiz_protection_r);
+	memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM, 0xd400, 0xd400, 0, 0, wiz_protection_r);
 }
 
 

@@ -661,7 +661,7 @@ static void dsp_dma( void )
 #endif			
 		for ( counter = 0; counter < transfer_cnt ; counter++ )
 		{
-		    data = cpu_readmem32bedw_dword( source );
+		    data = program_read_dword_32be( source );
 #ifdef DEBUG_DSP
             fprintf( log_file, "%08X, %08X,\n", source, data );
 #endif            		    
@@ -683,7 +683,7 @@ static void dsp_dma( void )
 #endif					
 		for ( counter = 0; counter < transfer_cnt; counter++ )
 		{
-			cpu_writemem32bedw_dword( dest, cpu_readmem32bew_word( dsp_get_mem_source_dma( dsp_mem, counter ) ) );
+			program_write_dword_32be( dest, program_read_word_16be( dsp_get_mem_source_dma( dsp_mem, counter ) ) );
 			if ( sh2_jit_code_present )
 				sh2_jit_ram_written( dest, 4 );
 			dest += add;

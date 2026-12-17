@@ -8,6 +8,7 @@
 #include "machine/8255ppi.h"
 #include "turbo.h"
 #include "artwork.h"
+#include "state.h"
 
 /* globals */
 UINT8 turbo_opa, turbo_opb, turbo_opc;
@@ -38,6 +39,9 @@ static UINT8 old_segment_data[32];
 static UINT8 new_segment_data[32];
 
 static int segment_init;
+
+static UINT8 subroc3d_sound_B_last, subroc3d_sound_C_last;
+static int buckrog_sound_A_last = -1, buckrog_sound_B_last = -1;
 
 
 /*******************************************
@@ -87,43 +91,43 @@ static void buckrog_update_samples(void)
 	3 = IC6 - CPU Board, Sheet 5, D7
 */
 
-static WRITE_HANDLER( turbo_opa_w )
+static WRITE8_HANDLER( turbo_opa_w )
 {
 	turbo_opa = data;	/* signals 0PA0 to 0PA7 */
 }
 
 
-static WRITE_HANDLER( turbo_opb_w )
+static WRITE8_HANDLER( turbo_opb_w )
 {
 	turbo_opb = data;	/* signals 0PB0 to 0PB7 */
 }
 
 
-static WRITE_HANDLER( turbo_opc_w )
+static WRITE8_HANDLER( turbo_opc_w )
 {
 	turbo_opc = data;	/* signals 0PC0 to 0PC7 */
 }
 
 
-static WRITE_HANDLER( turbo_ipa_w )
+static WRITE8_HANDLER( turbo_ipa_w )
 {
 	turbo_ipa = data;	/* signals 1PA0 to 1PA7 */
 }
 
 
-static WRITE_HANDLER( turbo_ipb_w )
+static WRITE8_HANDLER( turbo_ipb_w )
 {
 	turbo_ipb = data;	/* signals 1PB0 to 1PB7 */
 }
 
 
-static WRITE_HANDLER( turbo_ipc_w )
+static WRITE8_HANDLER( turbo_ipc_w )
 {
 	turbo_ipc = data;	/* signals 1PC0 to 1PC7 */
 }
 
 
-static WRITE_HANDLER( turbo_sound_A_w )
+static WRITE8_HANDLER( turbo_sound_A_w )
 {
 	/*
 		2PA0 = /CRASH
@@ -147,7 +151,7 @@ static WRITE_HANDLER( turbo_sound_A_w )
 }
 
 
-static WRITE_HANDLER( turbo_sound_B_w )
+static WRITE8_HANDLER( turbo_sound_B_w )
 {
 	/*
 		2PB0 = ACC0
@@ -174,7 +178,7 @@ static WRITE_HANDLER( turbo_sound_B_w )
 }
 
 
-static WRITE_HANDLER( turbo_sound_C_w )
+static WRITE8_HANDLER( turbo_sound_C_w )
 {
 	/*
 		2PC0 = OSEL1
@@ -194,7 +198,7 @@ static WRITE_HANDLER( turbo_sound_C_w )
 }
 
 
-static WRITE_HANDLER( turbo_pla_col_w )
+static WRITE8_HANDLER( turbo_pla_col_w )
 {
 	/* bit 0-3 = signals PLA0 to PLA3 */
 	/* bit 4-6 = signals COL0 to COL2 */
@@ -223,13 +227,13 @@ static ppi8255_interface turbo_8255_intf =
 
 *******************************************/
 
-static WRITE_HANDLER( subroc3d_sprite_pri_w )
+static WRITE8_HANDLER( subroc3d_sprite_pri_w )
 {
 	subroc3d_ply = data & 0x0f;
 }
 
 
-static WRITE_HANDLER( subroc3d_coin_led_w )
+static WRITE8_HANDLER( subroc3d_coin_led_w )
 {
 	coin_counter_w(0, data & 0x01);
 	coin_counter_w(1, data & 0x02);
@@ -238,13 +242,13 @@ static WRITE_HANDLER( subroc3d_coin_led_w )
 }
 
 
-static WRITE_HANDLER( subroc3d_palette_w )
+static WRITE8_HANDLER( subroc3d_palette_w )
 {
 	subroc3d_col = data & 0x0f;
 }
 
 
-static WRITE_HANDLER( subroc3d_sound_A_w )
+static WRITE8_HANDLER( subroc3d_sound_A_w )
 {
 	/* bits 4 to 6 control balance */
 
@@ -253,41 +257,39 @@ static WRITE_HANDLER( subroc3d_sound_A_w )
 }
 
 
-static WRITE_HANDLER( subroc3d_sound_B_w )
+static WRITE8_HANDLER( subroc3d_sound_B_w )
 {
-	static UINT8 last = 0;
 
 	int volume = 16 * (15 - subroc3d_volume) * 100 / 255;
 
-	if ((data & 1) && !(last & 1))
+	if ((data & 1) && !(subroc3d_sound_B_last & 1))
 		sample_set_volume(0, volume);
-	if ((data & 2) && !(last & 2))
+	if ((data & 2) && !(subroc3d_sound_B_last & 2))
 		sample_set_volume(1, volume);
-	if ((data & 4) && !(last & 4))
+	if ((data & 4) && !(subroc3d_sound_B_last & 4))
 		sample_set_volume(2, volume);
-	if ((data & 8) && !(last & 8))
+	if ((data & 8) && !(subroc3d_sound_B_last & 8))
 		sample_set_volume(3, volume);
 
-	last = data;
+	subroc3d_sound_B_last = data;
 }
 
 
-static WRITE_HANDLER( subroc3d_sound_C_w )
+static WRITE8_HANDLER( subroc3d_sound_C_w )
 {
-	static UINT8 last = 0;
 
-	if ((data & 0x01) && !(last & 0x01))
+	if ((data & 0x01) && !(subroc3d_sound_C_last & 0x01))
 		sample_start(4, (data & 0x02) ? 6 : 5, 0);
-	if ((data & 0x04) && !(last & 0x04))
+	if ((data & 0x04) && !(subroc3d_sound_C_last & 0x04))
 		sample_start(6, 7, 0);
-	if ((data & 0x08) && !(last & 0x08))
+	if ((data & 0x08) && !(subroc3d_sound_C_last & 0x08))
 		sample_start(3, subroc3d_select ? 4 : 3, 0);
-	if ((data & 0x10) && !(last & 0x10))
+	if ((data & 0x10) && !(subroc3d_sound_C_last & 0x10))
 		sample_start(5, (data & 0x20) ? 10 : 9, 0);
 
 	sample_set_volume(7, (data & 0x40) ? 0 : 100);
 
-	last = data;
+	subroc3d_sound_C_last = data;
 
 	mixer_sound_enable_global_w(!(data & 0x80));
 }
@@ -312,67 +314,65 @@ static ppi8255_interface subroc3d_8255_intf =
 
 *******************************************/
 
-static READ_HANDLER( buckrog_cpu2_status_r )
+static READ8_HANDLER( buckrog_cpu2_status_r )
 {
 	return buckrog_status;
 }
 
 
-static WRITE_HANDLER( buckrog_cpu2_command_w )
+static WRITE8_HANDLER( buckrog_cpu2_command_w )
 {
 	buckrog_status &= ~0x80;
 	buckrog_command = data;
-	cpu_set_irq_line(1, 0, HOLD_LINE);
+	cpunum_set_input_line(1, 0, HOLD_LINE);
 }
 
 
-static WRITE_HANDLER( buckrog_back_palette_w )
+static WRITE8_HANDLER( buckrog_back_palette_w )
 {
 	buckrog_mov = data & 0x1f;
 }
 
 
-static WRITE_HANDLER( buckrog_fore_palette_w )
+static WRITE8_HANDLER( buckrog_fore_palette_w )
 {
 	buckrog_fchg = data & 0x07;
 }
 
 
-static WRITE_HANDLER( buckrog_sound_A_w )
+static WRITE8_HANDLER( buckrog_sound_A_w )
 {
 	/* sound controls */
-	static int last = -1;
 
-	if ((last & 0x10) && !(data & 0x10))
+	if ((buckrog_sound_A_last & 0x10) && !(data & 0x10))
 	{
 		buckrog_hit = data & 0x07;
 		buckrog_update_samples();
 	}
 
-	if ((last & 0x20) && !(data & 0x20))
+	if ((buckrog_sound_A_last & 0x20) && !(data & 0x20))
 	{
 		buckrog_myship = data & 0x0f;
 		buckrog_update_samples();
 	}
 
-	if ((last & 0x40) && !(data & 0x40)) sample_start(5, 0, 0); /* alarm0 */
-	if ((last & 0x80) && !(data & 0x80)) sample_start(5, 1, 0); /* alarm1 */
+	if ((buckrog_sound_A_last & 0x40) && !(data & 0x40)) sample_start(5, 0, 0); /* alarm0 */
+	if ((buckrog_sound_A_last & 0x80) && !(data & 0x80)) sample_start(5, 1, 0); /* alarm1 */
 
-	last = data;
+	buckrog_sound_A_last = data;
 }
 
 
-static WRITE_HANDLER( buckrog_sound_B_w )
+static WRITE8_HANDLER( buckrog_sound_B_w )
 {
 	/* sound controls */
-	static int last = -1;
 
-	if ((last & 0x01) && !(data & 0x01)) sample_start(5, 2, 0); /* alarm2 */
-	if ((last & 0x02) && !(data & 0x02)) sample_start(5, 3, 0); /* alarm3 */
-	if ((last & 0x04) && !(data & 0x04)) sample_start(2, 5, 0); /* fire */
-	if ((last & 0x08) && !(data & 0x08)) sample_start(3, 4, 0); /* exp */
-	if ((last & 0x10) && !(data & 0x10)) { sample_start(1, 7, 0); buckrog_update_samples(); } /* hit */
-	if ((last & 0x20) && !(data & 0x20)) sample_start(4, 6, 0);	/* rebound */
+	if ((buckrog_sound_B_last & 0x01) && !(data & 0x01)) sample_start(5, 2, 0); /* alarm2 */
+	if ((buckrog_sound_B_last & 0x02) && !(data & 0x02)) sample_start(5, 3, 0); /* alarm3 */
+	if ((buckrog_sound_B_last & 0x04) && !(data & 0x04)) sample_start(2, 5, 0); /* fire */
+	if ((buckrog_sound_B_last & 0x08) && !(data & 0x08)) sample_start(3, 4, 0); /* exp */
+	if ((buckrog_sound_B_last & 0x10) && !(data & 0x10)) { sample_start(1, 7, 0); buckrog_update_samples(); } /* hit */
+	if ((buckrog_sound_B_last & 0x20) && !(data & 0x20)) sample_start(4, 6, 0);	/* rebound */
 
 	if ((data & 0x40) && !sample_playing(0))
 	{
@@ -384,11 +384,11 @@ static WRITE_HANDLER( buckrog_sound_B_w )
 
 	mixer_sound_enable_global_w(data & 0x80);
 
-	last = data;
+	buckrog_sound_B_last = data;
 }
 
 
-static WRITE_HANDLER( buckrog_extra_w )
+static WRITE8_HANDLER( buckrog_extra_w )
 {
 	buckrog_obch = data & 0x07;
 	coin_counter_w(0, data & 0x10);
@@ -417,8 +417,47 @@ static ppi8255_interface buckrog_8255_intf =
 
 *******************************************/
 
+static void turbo_register_state(void)
+{
+	state_save_register_UINT8("turbo", 0, "opa", &turbo_opa, 1);
+	state_save_register_UINT8("turbo", 0, "opb", &turbo_opb, 1);
+	state_save_register_UINT8("turbo", 0, "opc", &turbo_opc, 1);
+	state_save_register_UINT8("turbo", 0, "ipa", &turbo_ipa, 1);
+	state_save_register_UINT8("turbo", 0, "ipb", &turbo_ipb, 1);
+	state_save_register_UINT8("turbo", 0, "ipc", &turbo_ipc, 1);
+	state_save_register_UINT8("turbo", 0, "fbpla", &turbo_fbpla, 1);
+	state_save_register_UINT8("turbo", 0, "fbcol", &turbo_fbcol, 1);
+	state_save_register_UINT8("turbo", 0, "subroc3d_col", &subroc3d_col, 1);
+	state_save_register_UINT8("turbo", 0, "subroc3d_ply", &subroc3d_ply, 1);
+	state_save_register_UINT8("turbo", 0, "subroc3d_chofs", &subroc3d_chofs, 1);
+	state_save_register_UINT8("turbo", 0, "buckrog_fchg", &buckrog_fchg, 1);
+	state_save_register_UINT8("turbo", 0, "buckrog_mov", &buckrog_mov, 1);
+	state_save_register_UINT8("turbo", 0, "buckrog_obch", &buckrog_obch, 1);
+	state_save_register_UINT8("turbo", 0, "segment_address", &segment_address, 1);
+	state_save_register_UINT8("turbo", 0, "segment_increment", &segment_increment, 1);
+	state_save_register_UINT8("turbo", 0, "osel", &osel, 1);
+	state_save_register_UINT8("turbo", 0, "bsel", &bsel, 1);
+	state_save_register_UINT8("turbo", 0, "port_8279", &port_8279, 1);
+	state_save_register_UINT8("turbo", 0, "turbo_accel", &turbo_accel, 1);
+	state_save_register_UINT8("turbo", 0, "turbo_speed", &turbo_speed, 1);
+	state_save_register_UINT8("turbo", 0, "buckrog_status", &buckrog_status, 1);
+	state_save_register_UINT8("turbo", 0, "buckrog_command", &buckrog_command, 1);
+	state_save_register_UINT8("turbo", 0, "buckrog_hit", &buckrog_hit, 1);
+	state_save_register_UINT8("turbo", 0, "buckrog_myship", &buckrog_myship, 1);
+	state_save_register_UINT8("turbo", 0, "subroc3d_volume", &subroc3d_volume, 1);
+	state_save_register_UINT8("turbo", 0, "subroc3d_select", &subroc3d_select, 1);
+	state_save_register_UINT8("turbo", 0, "old_segment_data", old_segment_data, 32);
+	state_save_register_UINT8("turbo", 0, "new_segment_data", new_segment_data, 32);
+	state_save_register_int("turbo", 0, "segment_init", &segment_init);
+	state_save_register_UINT8("turbo", 0, "subroc3d_sound_B_last", &subroc3d_sound_B_last, 1);
+	state_save_register_UINT8("turbo", 0, "subroc3d_sound_C_last", &subroc3d_sound_C_last, 1);
+	state_save_register_int("turbo", 0, "buckrog_sound_A_last", &buckrog_sound_A_last);
+	state_save_register_int("turbo", 0, "buckrog_sound_B_last", &buckrog_sound_B_last);
+}
+
 MACHINE_INIT( turbo )
 {
+	turbo_register_state();
 	ppi8255_init(&turbo_8255_intf);
 	segment_address = segment_increment = 0;
 	segment_init = 1;
@@ -428,6 +467,7 @@ MACHINE_INIT( turbo )
 
 MACHINE_INIT( subroc3d )
 {
+	turbo_register_state();
 	ppi8255_init(&subroc3d_8255_intf);
 	segment_address = segment_increment = 0;
 	segment_init = 1;
@@ -440,6 +480,7 @@ MACHINE_INIT( subroc3d )
 
 MACHINE_INIT( buckrog )
 {
+	turbo_register_state();
 	ppi8255_init(&buckrog_8255_intf);
 	segment_address = segment_increment = 0;
 	segment_init = 1;
@@ -457,7 +498,7 @@ MACHINE_INIT( buckrog )
 
 *******************************************/
 
-READ_HANDLER( turbo_8279_r )
+READ8_HANDLER( turbo_8279_r )
 {
 	if ((offset & 1) == 0)
 		return readinputport(1);  /* DSW 1 */
@@ -468,7 +509,7 @@ READ_HANDLER( turbo_8279_r )
 	}
 }
 
-WRITE_HANDLER( turbo_8279_w )
+WRITE8_HANDLER( turbo_8279_w )
 {
 	switch (offset & 1)
 	{
@@ -532,19 +573,19 @@ void turbo_update_segments(void)
 
 *******************************************/
 
-READ_HANDLER( turbo_collision_r )
+READ8_HANDLER( turbo_collision_r )
 {
 	return readinputport(3) | (turbo_collision & 15);
 }
 
 
-WRITE_HANDLER( turbo_collision_clear_w )
+WRITE8_HANDLER( turbo_collision_clear_w )
 {
 	turbo_collision = 0;
 }
 
 
-WRITE_HANDLER( turbo_coin_and_lamp_w )
+WRITE8_HANDLER( turbo_coin_and_lamp_w )
 {
 	switch (offset & 7)
 	{
@@ -698,14 +739,14 @@ void turbo_rom_decode(void)
 
 *******************************************/
 
-READ_HANDLER( buckrog_cpu2_command_r )
+READ8_HANDLER( buckrog_cpu2_command_r )
 {
 	buckrog_status |= 0x80;
 	return buckrog_command;
 }
 
 
-READ_HANDLER( buckrog_port_2_r )
+READ8_HANDLER( buckrog_port_2_r )
 {
 	int inp1 = readinputport(2);
 	int inp2 = readinputport(3);
@@ -721,7 +762,7 @@ READ_HANDLER( buckrog_port_2_r )
 }
 
 
-READ_HANDLER( buckrog_port_3_r )
+READ8_HANDLER( buckrog_port_3_r )
 {
 	int inp1 = readinputport(2);
 	int inp2 = readinputport(3);

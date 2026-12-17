@@ -151,24 +151,24 @@ VIDEO_UPDATE( bublbobl );
 
 /* machine/bublbobl.c */
 extern unsigned char *bublbobl_sharedram1,*bublbobl_sharedram2;
-READ_HANDLER( bublbobl_sharedram1_r );
-READ_HANDLER( bublbobl_sharedram2_r );
-WRITE_HANDLER( bublbobl_sharedram1_w );
-WRITE_HANDLER( bublbobl_sharedram2_w );
+READ8_HANDLER( bublbobl_sharedram1_r );
+READ8_HANDLER( bublbobl_sharedram2_r );
+WRITE8_HANDLER( bublbobl_sharedram1_w );
+WRITE8_HANDLER( bublbobl_sharedram2_w );
 INTERRUPT_GEN( bublbobl_m68705_interrupt );
-READ_HANDLER( bublbobl_68705_portA_r );
-WRITE_HANDLER( bublbobl_68705_portA_w );
-WRITE_HANDLER( bublbobl_68705_ddrA_w );
-READ_HANDLER( bublbobl_68705_portB_r );
-WRITE_HANDLER( bublbobl_68705_portB_w );
-WRITE_HANDLER( bublbobl_68705_ddrB_w );
-WRITE_HANDLER( bublbobl_bankswitch_w );
-WRITE_HANDLER( tokio_bankswitch_w );
-WRITE_HANDLER( tokio_videoctrl_w );
-WRITE_HANDLER( bublbobl_nmitrigger_w );
-WRITE_HANDLER( bublbobl_sound_command_w );
-WRITE_HANDLER( bublbobl_sh_nmi_disable_w );
-WRITE_HANDLER( bublbobl_sh_nmi_enable_w );
+READ8_HANDLER( bublbobl_68705_portA_r );
+WRITE8_HANDLER( bublbobl_68705_portA_w );
+WRITE8_HANDLER( bublbobl_68705_ddrA_w );
+READ8_HANDLER( bublbobl_68705_portB_r );
+WRITE8_HANDLER( bublbobl_68705_portB_w );
+WRITE8_HANDLER( bublbobl_68705_ddrB_w );
+WRITE8_HANDLER( bublbobl_bankswitch_w );
+WRITE8_HANDLER( tokio_bankswitch_w );
+WRITE8_HANDLER( tokio_videoctrl_w );
+WRITE8_HANDLER( bublbobl_nmitrigger_w );
+WRITE8_HANDLER( bublbobl_sound_command_w );
+WRITE8_HANDLER( bublbobl_sh_nmi_disable_w );
+WRITE8_HANDLER( bublbobl_sh_nmi_enable_w );
 
 
 void bublbobl_save_state(void);
@@ -191,61 +191,61 @@ static void bublbobl_register_state(void)
 	state_save_register_int("bublbobl", 0, "port4_out", &port4_out);
 }
 
-READ_HANDLER( bublbobl_mcu_ddr1_r )
+READ8_HANDLER( bublbobl_mcu_ddr1_r )
 {
 	return ddr1;
 }
 
-WRITE_HANDLER( bublbobl_mcu_ddr1_w )
+WRITE8_HANDLER( bublbobl_mcu_ddr1_w )
 {
 	ddr1 = data;
 }
 
-READ_HANDLER( bublbobl_mcu_ddr2_r )
+READ8_HANDLER( bublbobl_mcu_ddr2_r )
 {
 	return ddr2;
 }
 
-WRITE_HANDLER( bublbobl_mcu_ddr2_w )
+WRITE8_HANDLER( bublbobl_mcu_ddr2_w )
 {
 	ddr2 = data;
 }
 
-READ_HANDLER( bublbobl_mcu_ddr3_r )
+READ8_HANDLER( bublbobl_mcu_ddr3_r )
 {
 	return ddr3;
 }
 
-WRITE_HANDLER( bublbobl_mcu_ddr3_w )
+WRITE8_HANDLER( bublbobl_mcu_ddr3_w )
 {
 	ddr3 = data;
 }
 
-READ_HANDLER( bublbobl_mcu_ddr4_r )
+READ8_HANDLER( bublbobl_mcu_ddr4_r )
 {
 	return ddr4;
 }
 
-WRITE_HANDLER( bublbobl_mcu_ddr4_w )
+WRITE8_HANDLER( bublbobl_mcu_ddr4_w )
 {
 	ddr4 = data;
 }
 
-READ_HANDLER( bublbobl_mcu_port1_r )
+READ8_HANDLER( bublbobl_mcu_port1_r )
 {
 	port1_in = readinputport(0);
 	return (port1_out & ddr1) | (port1_in & ~ddr1);
 }
 
-WRITE_HANDLER( bublbobl_mcu_port1_w )
+WRITE8_HANDLER( bublbobl_mcu_port1_w )
 {
 	coin_lockout_w( 0, (~data & 0x10) );
 	coin_lockout_w( 1, (~data & 0x10) );
 
 	if ((port1_out & 0x40) && (~data & 0x40))
 	{
-		cpu_irq_line_vector_w(0, 0, bublbobl_sharedram2[0]);
-		cpu_set_irq_line(0, 0, HOLD_LINE);
+		cpunum_set_input_line_vector(0, 0, bublbobl_sharedram2[0]);
+		cpunum_set_input_line(0, 0, HOLD_LINE);
 	}
 
 	/* bit 7: select read or write shared RAM*/
@@ -253,12 +253,12 @@ WRITE_HANDLER( bublbobl_mcu_port1_w )
 	port1_out = data;
 }
 
-READ_HANDLER( bublbobl_mcu_port2_r )
+READ8_HANDLER( bublbobl_mcu_port2_r )
 {
 	return (port2_out & ddr2) | (port2_in & ~ddr2);
 }
 
-WRITE_HANDLER( bublbobl_mcu_port2_w )
+WRITE8_HANDLER( bublbobl_mcu_port2_w )
 {
 	if ((~port2_out & 0x10) && (data & 0x10))
 	{
@@ -282,40 +282,40 @@ WRITE_HANDLER( bublbobl_mcu_port2_w )
 	port2_out = data;
 }
 
-READ_HANDLER( bublbobl_mcu_port3_r )
+READ8_HANDLER( bublbobl_mcu_port3_r )
 {
 	return (port3_out & ddr3) | (port3_in & ~ddr3);
 }
 
-WRITE_HANDLER( bublbobl_mcu_port3_w )
+WRITE8_HANDLER( bublbobl_mcu_port3_w )
 {
 	port3_out = data;
 }
 
-READ_HANDLER( bublbobl_mcu_port4_r )
+READ8_HANDLER( bublbobl_mcu_port4_r )
 {
 	return (port4_out & ddr4) | (port4_in & ~ddr4);
 }
 
-WRITE_HANDLER( bublbobl_mcu_port4_w )
+WRITE8_HANDLER( bublbobl_mcu_port4_w )
 {
 	port4_out = data;
 }
 
 /* tokio mcu */
-READ_HANDLER ( tokio_68705_portA_r );
-WRITE_HANDLER( tokio_68705_portA_w );
-READ_HANDLER ( tokio_68705_portB_r );
-WRITE_HANDLER( tokio_68705_portB_w );
-READ_HANDLER ( tokio_68705_portC_r );
-WRITE_HANDLER( tokio_68705_portC_w );
-WRITE_HANDLER( tokio_68705_ddrA_w );
-WRITE_HANDLER( tokio_68705_ddrB_w );
-WRITE_HANDLER( tokio_68705_ddrC_w );
-WRITE_HANDLER( tokio_mcu_w );
-READ_HANDLER ( tokio_mcu_r );
-READ_HANDLER ( tokio_mcu_status_r );
-READ_HANDLER ( tokio_fake_r ); /* faked mcu commands for bootleg */
+READ8_HANDLER ( tokio_68705_portA_r );
+WRITE8_HANDLER( tokio_68705_portA_w );
+READ8_HANDLER ( tokio_68705_portB_r );
+WRITE8_HANDLER( tokio_68705_portB_w );
+READ8_HANDLER ( tokio_68705_portC_r );
+WRITE8_HANDLER( tokio_68705_portC_w );
+WRITE8_HANDLER( tokio_68705_ddrA_w );
+WRITE8_HANDLER( tokio_68705_ddrB_w );
+WRITE8_HANDLER( tokio_68705_ddrC_w );
+WRITE8_HANDLER( tokio_mcu_w );
+READ8_HANDLER ( tokio_mcu_r );
+READ8_HANDLER ( tokio_mcu_status_r );
+READ8_HANDLER ( tokio_fake_r ); /* faked mcu commands for bootleg */
 
 static unsigned char from_main,from_mcu;
 static int mcu_sent = 0,main_sent = 0;
@@ -341,32 +341,32 @@ static void tokio_register_state(void)
 	state_save_register_UINT8("tokio", 0, "ddrC", &ddrC, 1);
 }
 
-READ_HANDLER( tokio_68705_portA_r )
+READ8_HANDLER( tokio_68705_portA_r )
 {
 	return (portA_out & ddrA) | (portA_in & ~ddrA);
 }
 
-WRITE_HANDLER( tokio_68705_portA_w )
+WRITE8_HANDLER( tokio_68705_portA_w )
 {
 	portA_out = data;
 }
 
-WRITE_HANDLER( tokio_68705_ddrA_w )
+WRITE8_HANDLER( tokio_68705_ddrA_w )
 {
 	ddrA = data;
 }
 
-READ_HANDLER( tokio_68705_portB_r )
+READ8_HANDLER( tokio_68705_portB_r )
 {
 	return (portB_out & ddrB) | (portB_in & ~ddrB);
 }
 
-WRITE_HANDLER( tokio_68705_portB_w )
+WRITE8_HANDLER( tokio_68705_portB_w )
 {
 	if ((ddrB & 0x02) && (~data & 0x02) && (portB_out & 0x02))
 	{
 		portA_in = from_main;
-		if (main_sent) cpu_set_irq_line(3,0,CLEAR_LINE);
+		if (main_sent) cpunum_set_input_line(3,0,CLEAR_LINE);
 		main_sent = 0;
 	}
 	if ((ddrB & 0x04) && (data & 0x04) && (~portB_out & 0x04))
@@ -378,13 +378,13 @@ WRITE_HANDLER( tokio_68705_portB_w )
 	portB_out = data;
 }
 
-WRITE_HANDLER( tokio_68705_ddrB_w )
+WRITE8_HANDLER( tokio_68705_ddrB_w )
 {
 	ddrB = data;
 }
 
 
-READ_HANDLER( tokio_68705_portC_r )
+READ8_HANDLER( tokio_68705_portC_r )
 {
 	data8_t ret = 0;
 
@@ -399,30 +399,30 @@ READ_HANDLER( tokio_68705_portC_r )
 
 }
 
-WRITE_HANDLER( tokio_68705_portC_w )
+WRITE8_HANDLER( tokio_68705_portC_w )
 {
 	portC_out = data;
 }
 
-WRITE_HANDLER( tokio_68705_ddrC_w )
+WRITE8_HANDLER( tokio_68705_ddrC_w )
 {
 	ddrC = data;
 }
 
-WRITE_HANDLER( tokio_mcu_w )
+WRITE8_HANDLER( tokio_mcu_w )
 {
 	from_main = data;
 	main_sent = 1;
-	cpu_set_irq_line(3,0,ASSERT_LINE);
+	cpunum_set_input_line(3,0,ASSERT_LINE);
 }
 
-READ_HANDLER( tokio_mcu_r )
+READ8_HANDLER( tokio_mcu_r )
 {
 	mcu_sent = 0;
 	return from_mcu;
 }
 
-READ_HANDLER( tokio_mcu_status_r )
+READ8_HANDLER( tokio_mcu_status_r )
 {
     int res = input_port_2_r(0);
  
@@ -437,225 +437,161 @@ READ_HANDLER( tokio_mcu_status_r )
 }
 
 
-static MEMORY_READ_START( bublbobl_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xc000, 0xdfff, MRA_RAM },
-	{ 0xe000, 0xf7ff, bublbobl_sharedram1_r },
-	{ 0xf800, 0xf9ff, paletteram_r },
-	{ 0xfc00, 0xffff, bublbobl_sharedram2_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( bublbobl_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xdcff, MWA_RAM, &videoram, &videoram_size },
-	{ 0xdd00, 0xdfff, MWA_RAM, &bublbobl_objectram, &bublbobl_objectram_size },
-	{ 0xe000, 0xf7ff, bublbobl_sharedram1_w, &bublbobl_sharedram1 },
-	{ 0xf800, 0xf9ff, paletteram_RRRRGGGGBBBBxxxx_swap_w, &paletteram },
-	{ 0xfa00, 0xfa00, bublbobl_sound_command_w },
+static ADDRESS_MAP_START( bublbobl_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0xc000, 0xdfff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xc000, 0xdcff) AM_WRITE(MWA8_RAM) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0xdd00, 0xdfff) AM_WRITE(MWA8_RAM) AM_BASE(&bublbobl_objectram) AM_SIZE(&bublbobl_objectram_size)
+	AM_RANGE(0xe000, 0xf7ff) AM_READWRITE(bublbobl_sharedram1_r, bublbobl_sharedram1_w) AM_BASE(&bublbobl_sharedram1)
+	AM_RANGE(0xf800, 0xf9ff) AM_READWRITE(paletteram_r, paletteram_RRRRGGGGBBBBxxxx_swap_w) AM_BASE(&paletteram)
+	AM_RANGE(0xfa00, 0xfa00) AM_WRITE(bublbobl_sound_command_w)
 /*	{ 0xfa03, 0xfa03,  }, clocks reset to sound cpu*/
-	{ 0xfa80, 0xfa80, watchdog_reset_w },
-	{ 0xfb00, 0xfb00, bublbobl_nmitrigger_w },	/* not used by Bubble Bobble, only by Tokio */
-	{ 0xfb40, 0xfb40, bublbobl_bankswitch_w },
-	{ 0xfc00, 0xffff, bublbobl_sharedram2_w, &bublbobl_sharedram2 },
-MEMORY_END
+	AM_RANGE(0xfa80, 0xfa80) AM_WRITE(watchdog_reset_w)
+	AM_RANGE(0xfb00, 0xfb00) AM_WRITE(bublbobl_nmitrigger_w)	/* not used by Bubble Bobble, only by Tokio */
+	AM_RANGE(0xfb40, 0xfb40) AM_WRITE(bublbobl_bankswitch_w)
+	AM_RANGE(0xfc00, 0xffff) AM_READWRITE(bublbobl_sharedram2_r, bublbobl_sharedram2_w) AM_BASE(&bublbobl_sharedram2)
+	AM_RANGE(0xfa01, 0xfa7f) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( m6801_readmem )
-    { 0x0000, 0x0000, bublbobl_mcu_ddr1_r },
-	{ 0x0001, 0x0001, bublbobl_mcu_ddr2_r },
-	{ 0x0002, 0x0002, bublbobl_mcu_port1_r },
-	{ 0x0003, 0x0003, bublbobl_mcu_port2_r },
-	{ 0x0004, 0x0004, bublbobl_mcu_ddr3_r },
-	{ 0x0005, 0x0005, bublbobl_mcu_ddr4_r },
-	{ 0x0006, 0x0006, bublbobl_mcu_port3_r },
-	{ 0x0007, 0x0007, bublbobl_mcu_port4_r },
-	{ 0x0040, 0x00ff, MRA_RAM },
-	{ 0xf000, 0xffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( m6801_writemem )
-    { 0x0000, 0x0000, bublbobl_mcu_ddr1_w },
-	{ 0x0001, 0x0001, bublbobl_mcu_ddr2_w },
-	{ 0x0002, 0x0002, bublbobl_mcu_port1_w },
-	{ 0x0003, 0x0003, bublbobl_mcu_port2_w },
-	{ 0x0004, 0x0004, bublbobl_mcu_ddr3_w },
-	{ 0x0005, 0x0005, bublbobl_mcu_ddr4_w },
-	{ 0x0006, 0x0006, bublbobl_mcu_port3_w },
-	{ 0x0007, 0x0007, bublbobl_mcu_port4_w },
-	{ 0x0040, 0x00ff, MWA_RAM },
-	{ 0xf000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( m6801_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x0000) AM_READWRITE(bublbobl_mcu_ddr1_r, bublbobl_mcu_ddr1_w)
+    AM_RANGE(0x0001, 0x0001) AM_READWRITE(bublbobl_mcu_ddr2_r, bublbobl_mcu_ddr2_w)
+    AM_RANGE(0x0002, 0x0002) AM_READWRITE(bublbobl_mcu_port1_r, bublbobl_mcu_port1_w)
+    AM_RANGE(0x0003, 0x0003) AM_READWRITE(bublbobl_mcu_port2_r, bublbobl_mcu_port2_w)
+    AM_RANGE(0x0004, 0x0004) AM_READWRITE(bublbobl_mcu_ddr3_r, bublbobl_mcu_ddr3_w)
+    AM_RANGE(0x0005, 0x0005) AM_READWRITE(bublbobl_mcu_ddr4_r, bublbobl_mcu_ddr4_w)
+    AM_RANGE(0x0006, 0x0006) AM_READWRITE(bublbobl_mcu_port3_r, bublbobl_mcu_port3_w)
+    AM_RANGE(0x0007, 0x0007) AM_READWRITE(bublbobl_mcu_port4_r, bublbobl_mcu_port4_w)
+    AM_RANGE(0x0040, 0x00ff) AM_RAM
+    AM_RANGE(0xf000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+    AM_RANGE(0x0008, 0x003f) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( boblbobl_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xc000, 0xdfff, MRA_RAM },
-	{ 0xe000, 0xf7ff, bublbobl_sharedram1_r },
-	{ 0xf800, 0xf9ff, paletteram_r },
-	{ 0xfc00, 0xfcff, bublbobl_sharedram2_r },
-	{ 0xff00, 0xff00, input_port_0_r },
-	{ 0xff01, 0xff01, input_port_1_r },
-	{ 0xff02, 0xff02, input_port_2_r },
-	{ 0xff03, 0xff03, input_port_3_r },
-MEMORY_END
+static ADDRESS_MAP_START( boblbobl_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0xc000, 0xdfff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xc000, 0xdcff) AM_WRITE(MWA8_RAM) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0xdd00, 0xdfff) AM_WRITE(MWA8_RAM) AM_BASE(&bublbobl_objectram) AM_SIZE(&bublbobl_objectram_size)
+	AM_RANGE(0xe000, 0xf7ff) AM_READWRITE(bublbobl_sharedram1_r, bublbobl_sharedram1_w) AM_BASE(&bublbobl_sharedram1)
+	AM_RANGE(0xf800, 0xf9ff) AM_READWRITE(paletteram_r, paletteram_RRRRGGGGBBBBxxxx_swap_w) AM_BASE(&paletteram)
+	AM_RANGE(0xfa00, 0xfa00) AM_WRITE(bublbobl_sound_command_w)
+	AM_RANGE(0xfa80, 0xfa80) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xfb00, 0xfb00) AM_WRITE(bublbobl_nmitrigger_w)	/* not used by Bubble Bobble, only by Tokio */
+	AM_RANGE(0xfb40, 0xfb40) AM_WRITE(bublbobl_bankswitch_w)
+	AM_RANGE(0xfc00, 0xfcff) AM_READWRITE(bublbobl_sharedram2_r, bublbobl_sharedram2_w) AM_BASE(&bublbobl_sharedram2)
+	AM_RANGE(0xff00, 0xff00) AM_READ(input_port_0_r)
+	AM_RANGE(0xff01, 0xff01) AM_READ(input_port_1_r)
+	AM_RANGE(0xff02, 0xff02) AM_READ(input_port_2_r)
+	AM_RANGE(0xff03, 0xff03) AM_READ(input_port_3_r)
+	AM_RANGE(0xfa01, 0xfa7f) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xfd00, 0xfeff) AM_ROM
+	AM_RANGE(0xfd00, 0xffff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( boblbobl_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xdcff, MWA_RAM, &videoram, &videoram_size },
-	{ 0xdd00, 0xdfff, MWA_RAM, &bublbobl_objectram, &bublbobl_objectram_size },
-	{ 0xe000, 0xf7ff, bublbobl_sharedram1_w, &bublbobl_sharedram1 },
-	{ 0xf800, 0xf9ff, paletteram_RRRRGGGGBBBBxxxx_swap_w, &paletteram },
-	{ 0xfa00, 0xfa00, bublbobl_sound_command_w },
-	{ 0xfa80, 0xfa80, MWA_NOP },
-	{ 0xfb00, 0xfb00, bublbobl_nmitrigger_w },	/* not used by Bubble Bobble, only by Tokio */
-	{ 0xfb40, 0xfb40, bublbobl_bankswitch_w },
-	{ 0xfc00, 0xfcff, bublbobl_sharedram2_w, &bublbobl_sharedram2 },
-MEMORY_END
-
-static MEMORY_READ_START( bublbobl_readmem2 )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0xe000, 0xf7ff, bublbobl_sharedram1_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( bublbobl_writemem2 )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0xe000, 0xf7ff, bublbobl_sharedram1_w },
-MEMORY_END
+static ADDRESS_MAP_START( bublbobl_map2, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xe000, 0xf7ff) AM_READWRITE(bublbobl_sharedram1_r, bublbobl_sharedram1_w)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x8fff, MRA_RAM },
-	{ 0x9000, 0x9000, YM2203_status_port_0_r },
-	{ 0x9001, 0x9001, YM2203_read_port_0_r },
-	{ 0xa000, 0xa000, YM3526_status_port_0_r },
-	{ 0xb000, 0xb000, soundlatch_r },
-	{ 0xb001, 0xb001, MRA_NOP },	/* bit 0: message pending for main cpu */
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x8fff) AM_RAM
+	AM_RANGE(0x9000, 0x9000) AM_READWRITE(YM2203_status_port_0_r, YM2203_control_port_0_w)
+	AM_RANGE(0x9001, 0x9001) AM_READWRITE(YM2203_read_port_0_r, YM2203_write_port_0_w)
+	AM_RANGE(0xa000, 0xa000) AM_READWRITE(YM3526_status_port_0_r, YM3526_control_port_0_w)
+	AM_RANGE(0xa001, 0xa001) AM_WRITE(YM3526_write_port_0_w)
+	AM_RANGE(0xb000, 0xb000) AM_READWRITE(soundlatch_r, MWA8_NOP)	/* message for main cpu */
+	AM_RANGE(0xb001, 0xb001) AM_READWRITE(MRA8_NOP, bublbobl_sh_nmi_enable_w)	/* bit 0: message pending for main cpu */
+	AM_RANGE(0xb002, 0xb002) AM_WRITE(bublbobl_sh_nmi_disable_w)
 									/* bit 1: message pending for sound cpu */
-	{ 0xe000, 0xefff, MRA_ROM },	/* space for diagnostic ROM? */
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x8fff, MWA_RAM },
-	{ 0x9000, 0x9000, YM2203_control_port_0_w },
-	{ 0x9001, 0x9001, YM2203_write_port_0_w },
-	{ 0xa000, 0xa000, YM3526_control_port_0_w },
-	{ 0xa001, 0xa001, YM3526_write_port_0_w },
-	{ 0xb000, 0xb000, MWA_NOP },	/* message for main cpu */
-	{ 0xb001, 0xb001, bublbobl_sh_nmi_enable_w },
-	{ 0xb002, 0xb002, bublbobl_sh_nmi_disable_w },
-	{ 0xe000, 0xefff, MWA_ROM },	/* space for diagnostic ROM? */
-MEMORY_END
+	AM_RANGE(0xe000, 0xefff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* space for diagnostic ROM? */
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( tokio_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xc000, 0xdfff, MRA_RAM },
-	{ 0xe000, 0xf7ff, bublbobl_sharedram1_r },
-	{ 0xf800, 0xf9ff, paletteram_r },
-	{ 0xfa03, 0xfa03, input_port_0_r },
-	{ 0xfa04, 0xfa04, input_port_1_r },
-	{ 0xfa05, 0xfa05, tokio_mcu_status_r }, /* M68705 commands */
-	{ 0xfa06, 0xfa06, input_port_3_r },
-	{ 0xfa07, 0xfa07, input_port_4_r },
-	{ 0xfe00, 0xfe00, tokio_mcu_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( tokio_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xdcff, MWA_RAM, &videoram, &videoram_size },
-	{ 0xdd00, 0xdfff, MWA_RAM, &bublbobl_objectram, &bublbobl_objectram_size },
-	{ 0xe000, 0xf7ff, bublbobl_sharedram1_w, &bublbobl_sharedram1 },
-	{ 0xf800, 0xf9ff, paletteram_RRRRGGGGBBBBxxxx_swap_w, &paletteram },
-	{ 0xfa00, 0xfa00, MWA_NOP },
-	{ 0xfa80, 0xfa80, tokio_bankswitch_w },
-	{ 0xfb00, 0xfb00, tokio_videoctrl_w },
-	{ 0xfb80, 0xfb80, bublbobl_nmitrigger_w },
-	{ 0xfc00, 0xfc00, bublbobl_sound_command_w },
-	{ 0xfe00, 0xfe00, tokio_mcu_w },
-MEMORY_END
+static ADDRESS_MAP_START( tokio_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0xc000, 0xdfff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xc000, 0xdcff) AM_WRITE(MWA8_RAM) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0xdd00, 0xdfff) AM_WRITE(MWA8_RAM) AM_BASE(&bublbobl_objectram) AM_SIZE(&bublbobl_objectram_size)
+	AM_RANGE(0xe000, 0xf7ff) AM_READWRITE(bublbobl_sharedram1_r, bublbobl_sharedram1_w) AM_BASE(&bublbobl_sharedram1)
+	AM_RANGE(0xf800, 0xf9ff) AM_READWRITE(paletteram_r, paletteram_RRRRGGGGBBBBxxxx_swap_w) AM_BASE(&paletteram)
+	AM_RANGE(0xfa00, 0xfa00) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xfa03, 0xfa03) AM_READ(input_port_0_r)
+	AM_RANGE(0xfa04, 0xfa04) AM_READ(input_port_1_r)
+	AM_RANGE(0xfa05, 0xfa05) AM_READ(tokio_mcu_status_r) /* M68705 commands */
+	AM_RANGE(0xfa06, 0xfa06) AM_READ(input_port_3_r)
+	AM_RANGE(0xfa07, 0xfa07) AM_READ(input_port_4_r)
+	AM_RANGE(0xfa80, 0xfa80) AM_WRITE(tokio_bankswitch_w)
+	AM_RANGE(0xfb00, 0xfb00) AM_WRITE(tokio_videoctrl_w)
+	AM_RANGE(0xfb80, 0xfb80) AM_WRITE(bublbobl_nmitrigger_w)
+	AM_RANGE(0xfc00, 0xfc00) AM_WRITE(bublbobl_sound_command_w)
+	AM_RANGE(0xfe00, 0xfe00) AM_READWRITE(tokio_mcu_r, tokio_mcu_w)
+	AM_RANGE(0xfa08, 0xfdff) AM_ROM
+ADDRESS_MAP_END
 
 /* bootleg uses fake mcu hookup */
-static MEMORY_READ_START( tokiob_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xc000, 0xdfff, MRA_RAM },
-	{ 0xe000, 0xf7ff, bublbobl_sharedram1_r },
-	{ 0xf800, 0xf9ff, paletteram_r },
-	{ 0xfa03, 0xfa03, input_port_0_r },
-	{ 0xfa04, 0xfa04, input_port_1_r },
-	{ 0xfa05, 0xfa05, input_port_2_r },
-	{ 0xfa06, 0xfa06, input_port_3_r },
-	{ 0xfa07, 0xfa07, input_port_4_r },
-	{ 0xfe00, 0xfe00, tokio_fake_r },
-MEMORY_END
 
-static MEMORY_WRITE_START( tokiob_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xdcff, MWA_RAM, &videoram, &videoram_size },
-	{ 0xdd00, 0xdfff, MWA_RAM, &bublbobl_objectram, &bublbobl_objectram_size },
-	{ 0xe000, 0xf7ff, bublbobl_sharedram1_w, &bublbobl_sharedram1 },
-	{ 0xf800, 0xf9ff, paletteram_RRRRGGGGBBBBxxxx_swap_w, &paletteram },
-	{ 0xfa00, 0xfa00, MWA_NOP },
-	{ 0xfa80, 0xfa80, tokio_bankswitch_w },
-	{ 0xfb00, 0xfb00, tokio_videoctrl_w },
-	{ 0xfb80, 0xfb80, bublbobl_nmitrigger_w },
-	{ 0xfc00, 0xfc00, bublbobl_sound_command_w },
-	{ 0xfe00, 0xfe00, MWA_NOP }, /* ??? */
-MEMORY_END
+static ADDRESS_MAP_START( tokiob_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0xc000, 0xdfff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xc000, 0xdcff) AM_WRITE(MWA8_RAM) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0xdd00, 0xdfff) AM_WRITE(MWA8_RAM) AM_BASE(&bublbobl_objectram) AM_SIZE(&bublbobl_objectram_size)
+	AM_RANGE(0xe000, 0xf7ff) AM_READWRITE(bublbobl_sharedram1_r, bublbobl_sharedram1_w) AM_BASE(&bublbobl_sharedram1)
+	AM_RANGE(0xf800, 0xf9ff) AM_READWRITE(paletteram_r, paletteram_RRRRGGGGBBBBxxxx_swap_w) AM_BASE(&paletteram)
+	AM_RANGE(0xfa00, 0xfa00) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xfa03, 0xfa03) AM_READ(input_port_0_r)
+	AM_RANGE(0xfa04, 0xfa04) AM_READ(input_port_1_r)
+	AM_RANGE(0xfa05, 0xfa05) AM_READ(input_port_2_r)
+	AM_RANGE(0xfa06, 0xfa06) AM_READ(input_port_3_r)
+	AM_RANGE(0xfa07, 0xfa07) AM_READ(input_port_4_r)
+	AM_RANGE(0xfa80, 0xfa80) AM_WRITE(tokio_bankswitch_w)
+	AM_RANGE(0xfb00, 0xfb00) AM_WRITE(tokio_videoctrl_w)
+	AM_RANGE(0xfb80, 0xfb80) AM_WRITE(bublbobl_nmitrigger_w)
+	AM_RANGE(0xfc00, 0xfc00) AM_WRITE(bublbobl_sound_command_w)
+	AM_RANGE(0xfe00, 0xfe00) AM_READWRITE(tokio_fake_r, MWA8_NOP)	/* ??? */
+	AM_RANGE(0xfa08, 0xfdff) AM_ROM
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( tokio_readmem2 )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x97ff, bublbobl_sharedram1_r },
-MEMORY_END
+static ADDRESS_MAP_START( tokio_map2, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x97ff) AM_READWRITE(bublbobl_sharedram1_r, bublbobl_sharedram1_w)
+	AM_RANGE(0x9800, 0xffff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( tokio_writemem2 )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x97ff, bublbobl_sharedram1_w },
-MEMORY_END
+static ADDRESS_MAP_START( tokio_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x8fff) AM_RAM
+	AM_RANGE(0x9000, 0x9000) AM_READWRITE(soundlatch_r, MWA8_NOP)	/* ??? */
+	AM_RANGE(0x9800, 0x9800) AM_READ(MRA8_NOP)	/* ??? */
+	AM_RANGE(0xa000, 0xa000) AM_WRITE(bublbobl_sh_nmi_disable_w)
+	AM_RANGE(0xa800, 0xa800) AM_WRITE(bublbobl_sh_nmi_enable_w)
+	AM_RANGE(0xb000, 0xb000) AM_READWRITE(YM2203_status_port_0_r, YM2203_control_port_0_w)
+	AM_RANGE(0xb001, 0xb001) AM_READWRITE(YM2203_read_port_0_r, YM2203_write_port_0_w)
+	AM_RANGE(0xe000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* space for diagnostic ROM? */
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( tokio_sound_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x8fff, MRA_RAM },
-	{ 0x9000, 0x9000, soundlatch_r },
-	{ 0x9800, 0x9800, MRA_NOP },	/* ??? */
-	{ 0xb000, 0xb000, YM2203_status_port_0_r },
-	{ 0xb001, 0xb001, YM2203_read_port_0_r },
-	{ 0xe000, 0xffff, MRA_ROM },	/* space for diagnostic ROM? */
-MEMORY_END
-
-static MEMORY_WRITE_START( tokio_sound_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x8fff, MWA_RAM },
-	{ 0x9000, 0x9000, MWA_NOP },	/* ??? */
-	{ 0xa000, 0xa000, bublbobl_sh_nmi_disable_w },
-	{ 0xa800, 0xa800, bublbobl_sh_nmi_enable_w },
-	{ 0xb000, 0xb000, YM2203_control_port_0_w },
-	{ 0xb001, 0xb001, YM2203_write_port_0_w },
-	{ 0xe000, 0xffff, MWA_ROM },	/* space for diagnostic ROM? */
-MEMORY_END
-
-static MEMORY_READ_START( tokio_m68705_readmem )
-	{ 0x0000, 0x0000, tokio_68705_portA_r },
-	{ 0x0001, 0x0001, tokio_68705_portB_r },
-	{ 0x0002, 0x0002, tokio_68705_portC_r },
-	{ 0x0010, 0x007f, MRA_RAM },
-	{ 0x0080, 0x07ff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( tokio_m68705_writemem )
-	{ 0x0000, 0x0000, tokio_68705_portA_w },
-	{ 0x0001, 0x0001, tokio_68705_portB_w },
-	{ 0x0002, 0x0002, tokio_68705_portC_w },
-	{ 0x0004, 0x0004, tokio_68705_ddrA_w },
-	{ 0x0005, 0x0005, tokio_68705_ddrB_w },
-	{ 0x0006, 0x0006, tokio_68705_ddrC_w },
-	{ 0x0010, 0x007f, MWA_RAM },
-	{ 0x0080, 0x07ff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( tokio_m68705_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0000) AM_READWRITE(tokio_68705_portA_r, tokio_68705_portA_w)
+	AM_RANGE(0x0001, 0x0001) AM_READWRITE(tokio_68705_portB_r, tokio_68705_portB_w)
+	AM_RANGE(0x0002, 0x0002) AM_READWRITE(tokio_68705_portC_r, tokio_68705_portC_w)
+	AM_RANGE(0x0004, 0x0004) AM_WRITE(tokio_68705_ddrA_w)
+	AM_RANGE(0x0005, 0x0005) AM_WRITE(tokio_68705_ddrB_w)
+	AM_RANGE(0x0006, 0x0006) AM_WRITE(tokio_68705_ddrC_w)
+	AM_RANGE(0x0010, 0x007f) AM_RAM
+	AM_RANGE(0x0080, 0x07ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x0003, 0x000f) AM_ROM
+	AM_RANGE(0x0007, 0x000f) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 INPUT_PORTS_START( bublbobl )
 	PORT_START      /* IN0 */
@@ -1126,7 +1062,7 @@ static struct GfxDecodeInfo gfxdecodeinfo[] =
 /* handler called by the 2203 emulator when the internal timers cause an IRQ */
 static void irqhandler(int irq)
 {
-	cpu_set_irq_line(2,0,irq ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(2,0,irq ? ASSERT_LINE : CLEAR_LINE);
 }
 
 static struct YM2203interface ym2203_interface =
@@ -1167,19 +1103,19 @@ static MACHINE_DRIVER_START( bublbobl )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, MAIN_XTAL/4)	/* 6 MHz */
-	MDRV_CPU_MEMORY(bublbobl_readmem,bublbobl_writemem)
+	MDRV_CPU_PROGRAM_MAP(bublbobl_map, 0)
 
 	MDRV_CPU_ADD(Z80, MAIN_XTAL/4)	/* 6 MHz */
-	MDRV_CPU_MEMORY(bublbobl_readmem2,bublbobl_writemem2)
+	MDRV_CPU_PROGRAM_MAP(bublbobl_map2, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, MAIN_XTAL/8)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 3 MHz */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 								/* IRQs are triggered by the YM2203 */
 
 	MDRV_CPU_ADD(M6801,4000000/2)	/* xtal is 4MHz, I think it's divided by 2 internally */
-	MDRV_CPU_MEMORY(m6801_readmem,m6801_writemem)
+	MDRV_CPU_PROGRAM_MAP(m6801_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_pulse,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -1205,16 +1141,16 @@ static MACHINE_DRIVER_START( boblbobl )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, MAIN_XTAL/4)	/* 6 MHz */
-	MDRV_CPU_MEMORY(boblbobl_readmem,boblbobl_writemem)
+	MDRV_CPU_PROGRAM_MAP(boblbobl_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)	/* interrupt mode 1, unlike Bubble Bobble */
 
 	MDRV_CPU_ADD(Z80, MAIN_XTAL/4)	/* 6 MHz */
-	MDRV_CPU_MEMORY(bublbobl_readmem2,bublbobl_writemem2)
+	MDRV_CPU_PROGRAM_MAP(bublbobl_map2, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, MAIN_XTAL/8)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 3 MHz */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 								/* IRQs are triggered by the YM2203 */
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -1239,20 +1175,20 @@ static MACHINE_DRIVER_START( tokio )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, MAIN_XTAL/4)	/* 6 MHz */
-	MDRV_CPU_MEMORY(tokio_readmem,tokio_writemem)
+	MDRV_CPU_PROGRAM_MAP(tokio_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, MAIN_XTAL/4)	/* 6 MHz */
-	MDRV_CPU_MEMORY(tokio_readmem2,tokio_writemem2)
+	MDRV_CPU_PROGRAM_MAP(tokio_map2, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, MAIN_XTAL/8)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 3 MHz */
-	MDRV_CPU_MEMORY(tokio_sound_readmem,tokio_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(tokio_sound_map, 0)
 						/* NMIs are triggered by the main CPU */
 						/* IRQs are triggered by the YM2203 */
 	MDRV_CPU_ADD(M68705, MAIN_XTAL/8)  /* 3 MHz */
-	MDRV_CPU_MEMORY(tokio_m68705_readmem,tokio_m68705_writemem)
+	MDRV_CPU_PROGRAM_MAP(tokio_m68705_map, 0)
 		
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -1278,16 +1214,16 @@ static MACHINE_DRIVER_START( tokiob )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, MAIN_XTAL/4)	/* 6 MHz */
-	MDRV_CPU_MEMORY(tokiob_readmem,tokiob_writemem)
+	MDRV_CPU_PROGRAM_MAP(tokiob_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, MAIN_XTAL/4)	/* 6 MHz */
-	MDRV_CPU_MEMORY(tokio_readmem2,tokio_writemem2)
+	MDRV_CPU_PROGRAM_MAP(tokio_map2, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, MAIN_XTAL/8)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 3 MHz */
-	MDRV_CPU_MEMORY(tokio_sound_readmem,tokio_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(tokio_sound_map, 0)
 						/* NMIs are triggered by the main CPU */
 						/* IRQs are triggered by the YM2203 */
 

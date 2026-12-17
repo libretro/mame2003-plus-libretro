@@ -100,7 +100,7 @@ static double callback_timer_expire_time;
 	relative to the global_offset
 -------------------------------------------------*/
 
-static INLINE double get_relative_time(void)
+INLINE double get_relative_time(void)
 {
 	int activecpu;
 
@@ -123,7 +123,7 @@ static INLINE double get_relative_time(void)
 	timer_new - allocate a new timer
 -------------------------------------------------*/
 
-static INLINE mame_timer *timer_new(void)
+INLINE mame_timer *timer_new(void)
 {
 	mame_timer *timer;
 
@@ -145,7 +145,7 @@ static INLINE mame_timer *timer_new(void)
 	the list at the appropriate location
 -------------------------------------------------*/
 
-static INLINE void timer_list_insert(mame_timer *timer)
+INLINE void timer_list_insert(mame_timer *timer)
 {
 	double expire = timer->enabled ? timer->expire : TIME_NEVER;
 	mame_timer *t, *lt = NULL;
@@ -204,7 +204,7 @@ static INLINE void timer_list_insert(mame_timer *timer)
 	linked list
 -------------------------------------------------*/
 
-static INLINE void timer_list_remove(mame_timer *timer)
+INLINE void timer_list_remove(mame_timer *timer)
 {
 	/* sanity checks for the debug build */
 	#ifdef MAME_DEBUG
@@ -626,7 +626,6 @@ static INT32 ss_heads[1];
 static double ss_global_offset;
 #define SS_FINGERPRINT 8
 static INT32 ss_fingerprint[SS_FINGERPRINT];
-static int ss_timers_loaded;
 
 #define SS_FLAG_ENABLED		0x01
 #define SS_FLAG_TEMPORARY	0x02
@@ -710,7 +709,6 @@ static void timer_postload(void)
 	if (memcmp(fingerprint, ss_fingerprint, sizeof(fingerprint)) != 0)
 	{
 		log_cb(RETRO_LOG_WARN, LOGPRE "timer: the save state is from another build, the timers are not loaded\n");
-		ss_timers_loaded = 0;
 		return;
 	}
 
@@ -748,7 +746,6 @@ static void timer_postload(void)
 	global_offset = ss_global_offset;
 	callback_timer = NULL;
 	callback_timer_modified = 0;
-	ss_timers_loaded = 1;
 
 	/* a permanent timer allocated after the save is still held by its driver:
 	   it stays allocated and disabled */
@@ -769,17 +766,26 @@ static void timer_postload(void)
 	}
 }
 
-/* true when the last loaded state brought back the timers: the postload
-   functions registered before timer_save_init() run after it, and must not
-   start timers that the state already has */
+int timer_is_pending(void (*callback)(int), int param)
+{
+	mame_timer *timer;
+
+	for (timer = timer_head; timer; timer = timer->next)
+		if (timer->callback == callback && timer->callback_param == param && timer->enabled)
+			return 1;
+	return 0;
+}
+
 int timer_state_loaded(void)
 {
-	return ss_timers_loaded;
+	INT32 fingerprint[SS_FINGERPRINT];
+
+	timer_fingerprint(fingerprint);
+	return memcmp(fingerprint, ss_fingerprint, sizeof(fingerprint)) == 0;
 }
 
 void timer_save_init(void)
 {
-	ss_timers_loaded = 0;
 	state_save_register_INT32 ("timer", 0, "next",          ss_next,     MAX_TIMERS);
 	state_save_register_INT32 ("timer", 0, "prev",          ss_prev,     MAX_TIMERS);
 	state_save_register_INT32 ("timer", 0, "callback",      ss_callback, MAX_TIMERS);

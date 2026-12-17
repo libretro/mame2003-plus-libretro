@@ -109,6 +109,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "cpu/m6502/m6502.h"
 #include "vidhrdw/generic.h"
 #include "jedi.h"
@@ -138,8 +139,8 @@ static UINT8 nvram_enabled;
 static void generate_interrupt(int scanline)
 {
 	/* IRQ is set by /32V */
-	cpu_set_irq_line(0, M6502_IRQ_LINE, (scanline & 32) ? CLEAR_LINE : ASSERT_LINE);
-	cpu_set_irq_line(1, M6502_IRQ_LINE, (scanline & 32) ? CLEAR_LINE : ASSERT_LINE);
+	cpunum_set_input_line(0, M6502_IRQ_LINE, (scanline & 32) ? CLEAR_LINE : ASSERT_LINE);
+	cpunum_set_input_line(1, M6502_IRQ_LINE, (scanline & 32) ? CLEAR_LINE : ASSERT_LINE);
 
 	/* set up for the next */
 	scanline += 32;
@@ -149,15 +150,15 @@ static void generate_interrupt(int scanline)
 }
 
 
-static WRITE_HANDLER( main_irq_ack_w )
+static WRITE8_HANDLER( main_irq_ack_w )
 {
-	cpu_set_irq_line(0, M6502_IRQ_LINE, CLEAR_LINE);
+	cpunum_set_input_line(0, M6502_IRQ_LINE, CLEAR_LINE);
 }
 
 
-static WRITE_HANDLER( sound_irq_ack_w )
+static WRITE8_HANDLER( sound_irq_ack_w )
 {
-	cpu_set_irq_line(1, M6502_IRQ_LINE, CLEAR_LINE);
+	cpunum_set_input_line(1, M6502_IRQ_LINE, CLEAR_LINE);
 }
 
 
@@ -172,6 +173,8 @@ static MACHINE_INIT( jedi )
 	speech_strobe_state = 0;
 	nvram_enabled = 0;
 
+	memory_configure_bank(1, 0, 3, memory_region(REGION_CPU1) + 0x10000, 0x4000);
+
 	/* set a timer to run the interrupts */
 	timer_set(cpu_getscanlinetime(32), 32, generate_interrupt);
 }
@@ -184,13 +187,22 @@ static MACHINE_INIT( jedi )
  *
  *************************************/
 
-static WRITE_HANDLER( rom_banksel_w )
+void jedi_driver_register_state(void)
 {
-	UINT8 *RAM = memory_region(REGION_CPU1);
+	state_save_register_UINT8("jedi", 0, "control_num", &control_num, 1);
+	state_save_register_UINT8("jedi", 0, "sound_latch", &sound_latch, 1);
+	state_save_register_UINT8("jedi", 0, "sound_ack_latch", &sound_ack_latch, 1);
+	state_save_register_UINT8("jedi", 0, "sound_comm_stat", &sound_comm_stat, 1);
+	state_save_register_UINT8("jedi", 0, "speech_write_buffer", &speech_write_buffer, 1);
+	state_save_register_UINT8("jedi", 0, "speech_strobe_state", &speech_strobe_state, 1);
+	state_save_register_UINT8("jedi", 0, "nvram_enabled", &nvram_enabled, 1);
+}
 
-    if (data & 0x01) cpu_setbank(1, &RAM[0x10000]);
-    if (data & 0x02) cpu_setbank(1, &RAM[0x14000]);
-    if (data & 0x04) cpu_setbank(1, &RAM[0x18000]);
+static WRITE8_HANDLER( rom_banksel_w )
+{
+	if (data & 0x04) memory_set_bank(1, 2);
+	else if (data & 0x02) memory_set_bank(1, 1);
+	else if (data & 0x01) memory_set_bank(1, 0);
 }
 
 
@@ -201,9 +213,9 @@ static WRITE_HANDLER( rom_banksel_w )
  *
  *************************************/
 
-static WRITE_HANDLER( sound_reset_w )
+static WRITE8_HANDLER( sound_reset_w )
 {
-	cpu_set_reset_line(1, (data & 1) ? CLEAR_LINE : ASSERT_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_RESET, (data & 1) ? CLEAR_LINE : ASSERT_LINE);
 }
 
 
@@ -214,13 +226,13 @@ static void delayed_sound_latch_w(int data)
 }
 
 
-static WRITE_HANDLER( sound_latch_w )
+static WRITE8_HANDLER( sound_latch_w )
 {
 	timer_set(TIME_NOW, data, delayed_sound_latch_w);
 }
 
 
-static READ_HANDLER( sound_latch_r )
+static READ8_HANDLER( sound_latch_r )
 {
     sound_comm_stat &= ~0x80;
     return sound_latch;
@@ -234,14 +246,14 @@ static READ_HANDLER( sound_latch_r )
  *
  *************************************/
 
-static READ_HANDLER( sound_ack_latch_r )
+static READ8_HANDLER( sound_ack_latch_r )
 {
     sound_comm_stat &= ~0x40;
     return sound_ack_latch;
 }
 
 
-static WRITE_HANDLER( sound_ack_latch_w )
+static WRITE8_HANDLER( sound_ack_latch_w )
 {
     sound_ack_latch = data;
     sound_comm_stat |= 0x40;
@@ -255,7 +267,7 @@ static WRITE_HANDLER( sound_ack_latch_w )
  *
  *************************************/
 
-static READ_HANDLER( a2d_data_r )
+static READ8_HANDLER( a2d_data_r )
 {
 	switch (control_num)
 	{
@@ -267,25 +279,25 @@ static READ_HANDLER( a2d_data_r )
 }
 
 
-static READ_HANDLER( special_port1_r )
+static READ8_HANDLER( special_port1_r )
 {
 	return readinputport(1) ^ ((sound_comm_stat >> 1) & 0x60);
 }
 
 
-static WRITE_HANDLER( a2d_select_w )
+static WRITE8_HANDLER( a2d_select_w )
 {
     control_num = offset;
 }
 
 
-static READ_HANDLER( soundstat_r )
+static READ8_HANDLER( soundstat_r )
 {
     return sound_comm_stat;
 }
 
 
-static WRITE_HANDLER( jedi_coin_counter_w )
+static WRITE8_HANDLER( jedi_coin_counter_w )
 {
 	coin_counter_w(offset, data >> 7);
 }
@@ -298,13 +310,13 @@ static WRITE_HANDLER( jedi_coin_counter_w )
  *
  *************************************/
 
-static WRITE_HANDLER( speech_data_w )
+static WRITE8_HANDLER( speech_data_w )
 {
 	speech_write_buffer = data;
 }
 
 
-static WRITE_HANDLER( speech_strobe_w )
+static WRITE8_HANDLER( speech_strobe_w )
 {
 	int state = (~offset >> 8) & 1;
 
@@ -314,7 +326,7 @@ static WRITE_HANDLER( speech_strobe_w )
 }
 
 
-static READ_HANDLER( speech_ready_r )
+static READ8_HANDLER( speech_ready_r )
 {
     return (!tms5220_ready_r()) << 7;
 }
@@ -327,14 +339,14 @@ static READ_HANDLER( speech_ready_r )
  *
  *************************************/
 
-static WRITE_HANDLER( nvram_data_w )
+static WRITE8_HANDLER( nvram_data_w )
 {
 	if (nvram_enabled)
 		generic_nvram[offset] = data;
 }
 
 
-static WRITE_HANDLER( nvram_enable_w )
+static WRITE8_HANDLER( nvram_enable_w )
 {
 	nvram_enabled = ~offset & 1;
 }
@@ -347,46 +359,36 @@ static WRITE_HANDLER( nvram_enable_w )
  *
  *************************************/
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x07ff, MRA_RAM },
-	{ 0x0800, 0x08ff, MRA_RAM },
-	{ 0x0c00, 0x0c00, input_port_0_r },
-	{ 0x0c01, 0x0c01, special_port1_r },
-	{ 0x1400, 0x1400, sound_ack_latch_r },
-	{ 0x1800, 0x1800, a2d_data_r },
-	{ 0x2000, 0x27ff, MRA_RAM },
-	{ 0x2800, 0x2fff, MRA_RAM },
-	{ 0x3000, 0x37bf, MRA_RAM },
-	{ 0x37c0, 0x3bff, MRA_RAM },
-	{ 0x4000, 0x7fff, MRA_BANK1 },
-	{ 0x8000, 0xffff, MRA_ROM },
-MEMORY_END
-
-
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x07ff, MWA_RAM },
-	{ 0x0800, 0x08ff, nvram_data_w, &generic_nvram, &generic_nvram_size },
-	{ 0x1c00, 0x1c01, nvram_enable_w },
-	{ 0x1c80, 0x1c82, a2d_select_w },
-	{ 0x1d00, 0x1d00, MWA_NOP },	/* NVRAM store */
-	{ 0x1d80, 0x1d80, watchdog_reset_w },
-	{ 0x1e00, 0x1e00, main_irq_ack_w },
-	{ 0x1e80, 0x1e81, jedi_coin_counter_w },
-	{ 0x1e82, 0x1e83, MWA_NOP },	/* LED control; not used */
-	{ 0x1e84, 0x1e84, jedi_alpha_banksel_w },
-	{ 0x1e86, 0x1e86, sound_reset_w },
-	{ 0x1e87, 0x1e87, jedi_video_off_w },
-	{ 0x1f00, 0x1f00, sound_latch_w },
-	{ 0x1f80, 0x1f80, rom_banksel_w },
-	{ 0x2000, 0x27ff, jedi_backgroundram_w, &jedi_backgroundram, &jedi_backgroundram_size },
-	{ 0x2800, 0x2fff, jedi_paletteram_w, &paletteram },
-	{ 0x3000, 0x37bf, videoram_w, &videoram, &videoram_size },
-	{ 0x37c0, 0x3bff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0x3c00, 0x3c01, jedi_vscroll_w },
-	{ 0x3d00, 0x3d01, jedi_hscroll_w },
-	{ 0x3e00, 0x3fff, jedi_PIXIRAM_w, &jedi_PIXIRAM },
-	{ 0x4000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x07ff) AM_RAM
+	AM_RANGE(0x0800, 0x08ff) AM_READWRITE(MRA8_RAM, nvram_data_w) AM_BASE(&generic_nvram) AM_SIZE(&generic_nvram_size)
+	AM_RANGE(0x0c00, 0x0c00) AM_READ(input_port_0_r)
+	AM_RANGE(0x0c01, 0x0c01) AM_READ(special_port1_r)
+	AM_RANGE(0x1400, 0x1400) AM_READ(sound_ack_latch_r)
+	AM_RANGE(0x1800, 0x1800) AM_READ(a2d_data_r)
+	AM_RANGE(0x1c00, 0x1c01) AM_WRITE(nvram_enable_w)
+	AM_RANGE(0x1c80, 0x1c82) AM_WRITE(a2d_select_w)
+	AM_RANGE(0x1d00, 0x1d00) AM_WRITE(MWA8_NOP)	/* NVRAM store */
+	AM_RANGE(0x1d80, 0x1d80) AM_WRITE(watchdog_reset_w)
+	AM_RANGE(0x1e00, 0x1e00) AM_WRITE(main_irq_ack_w)
+	AM_RANGE(0x1e80, 0x1e81) AM_WRITE(jedi_coin_counter_w)
+	AM_RANGE(0x1e82, 0x1e83) AM_WRITE(MWA8_NOP)	/* LED control; not used */
+	AM_RANGE(0x1e84, 0x1e84) AM_WRITE(jedi_alpha_banksel_w)
+	AM_RANGE(0x1e86, 0x1e86) AM_WRITE(sound_reset_w)
+	AM_RANGE(0x1e87, 0x1e87) AM_WRITE(jedi_video_off_w)
+	AM_RANGE(0x1f00, 0x1f00) AM_WRITE(sound_latch_w)
+	AM_RANGE(0x1f80, 0x1f80) AM_WRITE(rom_banksel_w)
+	AM_RANGE(0x2000, 0x27ff) AM_READWRITE(MRA8_RAM, jedi_backgroundram_w) AM_BASE(&jedi_backgroundram) AM_SIZE(&jedi_backgroundram_size)
+	AM_RANGE(0x2800, 0x2fff) AM_READWRITE(MRA8_RAM, jedi_paletteram_w) AM_BASE(&paletteram)
+	AM_RANGE(0x3000, 0x37bf) AM_READWRITE(MRA8_RAM, videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0x37c0, 0x3bff) AM_RAM AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x3c00, 0x3c01) AM_WRITE(jedi_vscroll_w)
+	AM_RANGE(0x3d00, 0x3d01) AM_WRITE(jedi_hscroll_w)
+	AM_RANGE(0x3e00, 0x3fff) AM_WRITE(jedi_PIXIRAM_w) AM_BASE(&jedi_PIXIRAM)
+	AM_RANGE(0x4000, 0x7fff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0x4000, 0xffff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xffff) AM_READ(MRA8_ROM)
+ADDRESS_MAP_END
 
 
 
@@ -396,31 +398,22 @@ MEMORY_END
  *
  *************************************/
 
-static MEMORY_READ_START( readmem2 )
-	{ 0x0000, 0x07ff, MRA_RAM },
-	{ 0x0800, 0x080f, pokey1_r },
-	{ 0x0810, 0x081f, pokey2_r },
-	{ 0x0820, 0x082f, pokey3_r },
-	{ 0x0830, 0x083f, pokey4_r },
-	{ 0x1800, 0x1800, sound_latch_r },
-	{ 0x1c00, 0x1c00, speech_ready_r },
-	{ 0x1c01, 0x1c01, soundstat_r },
-	{ 0x8000, 0xffff, MRA_ROM },
-MEMORY_END
-
-
-static MEMORY_WRITE_START( writemem2 )
-	{ 0x0000, 0x07ff, MWA_RAM },
-	{ 0x0800, 0x080f, pokey1_w },
-	{ 0x0810, 0x081f, pokey2_w },
-	{ 0x0820, 0x082f, pokey3_w },
-	{ 0x0830, 0x083f, pokey4_w },
-	{ 0x1000, 0x1000, sound_irq_ack_w },
-	{ 0x1100, 0x11ff, speech_data_w },
-	{ 0x1200, 0x13ff, speech_strobe_w },
-	{ 0x1400, 0x1400, sound_ack_latch_w },
-	{ 0x8000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( map2, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x07ff) AM_RAM
+	AM_RANGE(0x0800, 0x080f) AM_READWRITE(pokey1_r, pokey1_w)
+	AM_RANGE(0x0810, 0x081f) AM_READWRITE(pokey2_r, pokey2_w)
+	AM_RANGE(0x0820, 0x082f) AM_READWRITE(pokey3_r, pokey3_w)
+	AM_RANGE(0x0830, 0x083f) AM_READWRITE(pokey4_r, pokey4_w)
+	AM_RANGE(0x1000, 0x1000) AM_WRITE(sound_irq_ack_w)
+	AM_RANGE(0x1100, 0x11ff) AM_WRITE(speech_data_w)
+	AM_RANGE(0x1200, 0x13ff) AM_WRITE(speech_strobe_w)
+	AM_RANGE(0x1400, 0x1400) AM_WRITE(sound_ack_latch_w)
+	AM_RANGE(0x1800, 0x1800) AM_READ(sound_latch_r)
+	AM_RANGE(0x1c00, 0x1c00) AM_READ(speech_ready_r)
+	AM_RANGE(0x1c01, 0x1c01) AM_READ(soundstat_r)
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x1401, 0x7fff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
 
@@ -555,10 +548,10 @@ static MACHINE_DRIVER_START( jedi )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6502,MAIN_CPU_OSC/2/2)		/* 2.5MHz */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 
 	MDRV_CPU_ADD(M6502,SOUND_CPU_OSC/2/4)		/* 1.5MHz */
-	MDRV_CPU_MEMORY(readmem2,writemem2)
+	MDRV_CPU_PROGRAM_MAP(map2, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)

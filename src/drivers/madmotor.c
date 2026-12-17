@@ -41,48 +41,37 @@ static WRITE16_HANDLER( madmotor_sound_w )
 	if (ACCESSING_LSB)
 	{
 		soundlatch_w(0,data & 0xff);
-		cpu_set_irq_line(1,0,HOLD_LINE);
+		cpunum_set_input_line(1,0,HOLD_LINE);
 	}
 }
 
 
 /******************************************************************************/
 
-static MEMORY_READ16_START( madmotor_readmem )
-	{ 0x000000, 0x07ffff, MRA16_ROM },
-	{ 0x184000, 0x1847ff, madmotor_pf1_rowscroll_r },
-	{ 0x188000, 0x189fff, madmotor_pf1_data_r },
-	{ 0x198000, 0x1987ff, madmotor_pf2_data_r },
-	{ 0x1a4000, 0x1a4fff, madmotor_pf3_data_r },
-	{ 0x18c000, 0x18c001, MRA16_NOP },
-	{ 0x19c000, 0x19c001, MRA16_NOP },
-	{ 0x3e0000, 0x3e3fff, MRA16_RAM },
-	{ 0x3e8000, 0x3e87ff, MRA16_RAM },
-	{ 0x3f0000, 0x3f07ff, MRA16_RAM },
-	{ 0x3f8002, 0x3f8003, input_port_0_word_r },
-	{ 0x3f8004, 0x3f8005, input_port_1_word_r },
-	{ 0x3f8006, 0x3f8007, input_port_2_word_r },
-MEMORY_END
-
-static MEMORY_WRITE16_START( madmotor_writemem )
-	{ 0x000000, 0x07ffff, MWA16_ROM },
-	{ 0x180000, 0x18001f, madmotor_pf1_control_w },
-	{ 0x184000, 0x1847ff, madmotor_pf1_rowscroll_w, &madmotor_pf1_rowscroll },
-	{ 0x188000, 0x189fff, madmotor_pf1_data_w, &madmotor_pf1_data },
-	{ 0x18c000, 0x18c001, MWA16_NOP },
-	{ 0x190000, 0x19001f, madmotor_pf2_control_w },
-	{ 0x198000, 0x1987ff, madmotor_pf2_data_w, &madmotor_pf2_data },
-	{ 0x1a0000, 0x1a001f, madmotor_pf3_control_w },
-	{ 0x1a4000, 0x1a4fff, madmotor_pf3_data_w, &madmotor_pf3_data },
-	{ 0x3e0000, 0x3e3fff, MWA16_RAM },
-	{ 0x3e8000, 0x3e87ff, MWA16_RAM, &spriteram16, &spriteram_size },
-	{ 0x3f0000, 0x3f07ff, paletteram16_xxxxBBBBGGGGRRRR_word_w, &paletteram16 },
-	{ 0x3fc004, 0x3fc005, madmotor_sound_w },
-MEMORY_END
+static ADDRESS_MAP_START( madmotor_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x180000, 0x18001f) AM_WRITE(madmotor_pf1_control_w)
+	AM_RANGE(0x184000, 0x1847ff) AM_READWRITE(madmotor_pf1_rowscroll_r, madmotor_pf1_rowscroll_w) AM_BASE(&madmotor_pf1_rowscroll)
+	AM_RANGE(0x188000, 0x189fff) AM_READWRITE(madmotor_pf1_data_r, madmotor_pf1_data_w) AM_BASE(&madmotor_pf1_data)
+	AM_RANGE(0x18c000, 0x18c001) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0x190000, 0x19001f) AM_WRITE(madmotor_pf2_control_w)
+	AM_RANGE(0x198000, 0x1987ff) AM_READWRITE(madmotor_pf2_data_r, madmotor_pf2_data_w) AM_BASE(&madmotor_pf2_data)
+	AM_RANGE(0x1a0000, 0x1a001f) AM_WRITE(madmotor_pf3_control_w)
+	AM_RANGE(0x1a4000, 0x1a4fff) AM_READWRITE(madmotor_pf3_data_r, madmotor_pf3_data_w) AM_BASE(&madmotor_pf3_data)
+	AM_RANGE(0x18c000, 0x18c001) AM_READ(MRA16_NOP)
+	AM_RANGE(0x19c000, 0x19c001) AM_READ(MRA16_NOP)
+	AM_RANGE(0x3e0000, 0x3e3fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x3e8000, 0x3e87ff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x3f0000, 0x3f07ff) AM_READWRITE(MRA16_RAM, paletteram16_xxxxBBBBGGGGRRRR_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x3f8002, 0x3f8003) AM_READ(input_port_0_word_r)
+	AM_RANGE(0x3f8004, 0x3f8005) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x3f8006, 0x3f8007) AM_READ(input_port_2_word_r)
+	AM_RANGE(0x3fc004, 0x3fc005) AM_WRITE(madmotor_sound_w)
+ADDRESS_MAP_END
 
 /******************************************************************************/
 
-static WRITE_HANDLER( YM2151_w )
+static WRITE8_HANDLER( YM2151_w )
 {
 	switch (offset) {
 	case 0:
@@ -94,7 +83,7 @@ static WRITE_HANDLER( YM2151_w )
 	}
 }
 
-static WRITE_HANDLER( YM2203_w )
+static WRITE8_HANDLER( YM2203_w )
 {
 	switch (offset) {
 	case 0:
@@ -107,26 +96,18 @@ static WRITE_HANDLER( YM2203_w )
 }
 
 /* Physical memory map (21 bits) */
-static MEMORY_READ_START( sound_readmem )
-	{ 0x000000, 0x00ffff, MRA_ROM },
-	{ 0x100000, 0x100001, YM2203_status_port_0_r },
-	{ 0x110000, 0x110001, YM2151_status_port_0_r },
-	{ 0x120000, 0x120001, OKIM6295_status_0_r },
-	{ 0x130000, 0x130001, OKIM6295_status_1_r },
-	{ 0x140000, 0x140001, soundlatch_r },
-	{ 0x1f0000, 0x1f1fff, MRA_BANK8 },
-MEMORY_END
 
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x000000, 0x00ffff, MWA_ROM },
-	{ 0x100000, 0x100001, YM2203_w },
-	{ 0x110000, 0x110001, YM2151_w },
-	{ 0x120000, 0x120001, OKIM6295_data_0_w },
-	{ 0x130000, 0x130001, OKIM6295_data_1_w },
-	{ 0x1f0000, 0x1f1fff, MWA_BANK8 },
-	{ 0x1fec00, 0x1fec01, H6280_timer_w },
-	{ 0x1ff402, 0x1ff403, H6280_irq_status_w },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x000000, 0x00ffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x100000, 0x100001) AM_READWRITE(YM2203_status_port_0_r, YM2203_w)
+	AM_RANGE(0x110000, 0x110001) AM_READWRITE(YM2151_status_port_0_r, YM2151_w)
+	AM_RANGE(0x120000, 0x120001) AM_READWRITE(OKIM6295_status_0_r, OKIM6295_data_0_w)
+	AM_RANGE(0x130000, 0x130001) AM_READWRITE(OKIM6295_status_1_r, OKIM6295_data_1_w)
+	AM_RANGE(0x140000, 0x140001) AM_READ(soundlatch_r)
+	AM_RANGE(0x1f0000, 0x1f1fff) AM_READWRITE(MRA8_BANK8, MWA8_BANK8)
+	AM_RANGE(0x1fec00, 0x1fec01) AM_WRITE(H6280_timer_w)
+	AM_RANGE(0x1ff402, 0x1ff403) AM_WRITE(H6280_irq_status_w)
+ADDRESS_MAP_END
 
 /******************************************************************************/
 
@@ -292,7 +273,7 @@ static struct YM2203interface ym2203_interface =
 
 static void sound_irq(int state)
 {
-	cpu_set_irq_line(1,1,state); /* IRQ 2 */
+	cpunum_set_input_line(1,1,state); /* IRQ 2 */
 }
 
 static struct YM2151interface ym2151_interface =
@@ -307,12 +288,12 @@ static MACHINE_DRIVER_START( madmotor )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 12000000) /* Custom chip 59, 24 MHz crystal */
-	MDRV_CPU_MEMORY(madmotor_readmem,madmotor_writemem)
+	MDRV_CPU_PROGRAM_MAP(madmotor_map, 0)
 	MDRV_CPU_VBLANK_INT(irq6_line_hold,1)/* VBL */
 
 	MDRV_CPU_ADD(H6280, 8053000/2) /* Custom chip 45, Crystal near CPU is 8.053 MHz */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(58)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION) /* frames per second, vblank duration taken from Burger Time */

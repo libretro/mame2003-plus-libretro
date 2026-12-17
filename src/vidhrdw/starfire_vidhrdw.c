@@ -5,6 +5,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 
@@ -27,6 +28,8 @@ static UINT8 starfire_color;
  *
  *************************************/
 
+void starfire_driver_register_state(void);
+
 VIDEO_START( starfire )
 {
 	/* make a temporary bitmap */
@@ -44,6 +47,15 @@ VIDEO_START( starfire )
 	memset(starfire_colorram, 0, 0x2000);
 	memset(scanline_dirty, 1, 256);
 
+	state_save_register_UINT8("starfire", 0, "videoram", starfire_videoram, 0x2000);
+	state_save_register_UINT8("starfire", 0, "colorram", starfire_colorram, 0x2000);
+	state_save_register_UINT8("starfire", 0, "scanline_dirty", scanline_dirty, 256);
+	state_save_register_bitmap("starfire", 0, "tmpbitmap", tmpbitmap);
+	state_save_register_UINT8("starfire", 0, "vidctrl", &starfire_vidctrl, 1);
+	state_save_register_UINT8("starfire", 0, "vidctrl1", &starfire_vidctrl1, 1);
+	state_save_register_UINT8("starfire", 0, "color", &starfire_color, 1);
+	starfire_driver_register_state();
+
 	return 0;
 }
 
@@ -55,12 +67,12 @@ VIDEO_START( starfire )
  *
  *************************************/
 
-WRITE_HANDLER( starfire_vidctrl_w )
+WRITE8_HANDLER( starfire_vidctrl_w )
 {
     starfire_vidctrl = data;
 }
 
-WRITE_HANDLER( starfire_vidctrl1_w )
+WRITE8_HANDLER( starfire_vidctrl1_w )
 {
     starfire_vidctrl1 = data;
 }
@@ -73,7 +85,7 @@ WRITE_HANDLER( starfire_vidctrl1_w )
  *
  *************************************/
 
-WRITE_HANDLER( starfire_colorram_w )
+WRITE8_HANDLER( starfire_colorram_w )
 {
 	/* handle writes to the pseudo-color RAM */
 	if ((offset & 0xe0) == 0)
@@ -109,7 +121,7 @@ WRITE_HANDLER( starfire_colorram_w )
 	}
 }
 
-READ_HANDLER( starfire_colorram_r )
+READ8_HANDLER( starfire_colorram_r )
 {
 	return starfire_colorram[offset];
 }
@@ -122,7 +134,7 @@ READ_HANDLER( starfire_colorram_r )
  *
  *************************************/
 
-WRITE_HANDLER( starfire_videoram_w )
+WRITE8_HANDLER( starfire_videoram_w )
 {
 	int sh, lr, dm, ds, mask, d0, dalu;
 	int offset1 = offset & 0x1fff;
@@ -203,7 +215,7 @@ WRITE_HANDLER( starfire_videoram_w )
 	}
 }
 
-READ_HANDLER( starfire_videoram_r )
+READ8_HANDLER( starfire_videoram_r )
 {
 	int sh, mask, d0;
 	int offset1 = offset & 0x1fff;

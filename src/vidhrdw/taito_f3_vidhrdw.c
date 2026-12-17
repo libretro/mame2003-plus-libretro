@@ -461,7 +461,7 @@ static void print_debug_info(int t0, int t1, int t2, int t3, int c0, int c1, int
 
 /******************************************************************************/
 
-static INLINE void get_tile_info(int tile_index, data32_t *gfx_base)
+INLINE void get_tile_info(int tile_index, data32_t *gfx_base)
 {
 	data32_t tile=gfx_base[tile_index];
 	UINT8 abtype=(tile>>(16+9))&0x1f;
@@ -607,6 +607,18 @@ VIDEO_STOP( f3 )
 #endif	/*DEBUG_F3*/
 }
 
+static void f3_video_postload(void)
+{
+	int tile;
+
+	for (tile = 0; tile < 256; tile++)
+		vram_dirty[tile] = 1;
+	for (tile = 0; tile < 2048; tile++)
+		pivot_dirty[tile] = 1;
+	vram_changed = pivot_changed = 1;
+	tilemap_mark_all_tiles_dirty(ALL_TILEMAPS);
+}
+
 VIDEO_START( f3 )
 {
 	const struct F3config *pCFG=&f3_config_table[0];
@@ -702,6 +714,10 @@ VIDEO_START( f3 )
 
 	state_save_register_UINT32("f3", 0, "vcontrol0", f3_control_0, 8);
 	state_save_register_UINT32("f3", 0, "vcontrol1", f3_control_1, 8);
+	state_save_register_UINT32("f3", 0, "spriteram_buffered", spriteram32_buffered, spriteram_size / 4);
+	state_save_register_int("f3", 0, "flipscreen", &flipscreen);
+	state_save_register_int("f3", 0, "skip_this_frame", &skip_this_frame);
+	state_save_register_func_postload(f3_video_postload);
 
 	/* Why?!??  These games have different offsets for the two middle playfields only */
 	if (f3_game==LANDMAKR || f3_game==EACTION2 || f3_game==DARIUSG || f3_game==GEKIRIDO || f3_game==RECALH)
@@ -992,7 +1008,7 @@ static int (**dpix_sp[9])(UINT32 s_pix);
 	d = alpha_cache.alpha[level+1];		\
 }
 
-static INLINE void f3_alpha_set_level(void)
+INLINE void f3_alpha_set_level(void)
 {
 /*	SET_ALPHA_LEVEL(alpha_s_1_1, f3_alpha_level_2ad)*/
 	SET_ALPHA_LEVEL(alpha_s_1_1, 255-f3_alpha_level_2as)
@@ -1039,7 +1055,7 @@ static INLINE void f3_alpha_set_level(void)
 #define COLOR3 2
 #endif
 
-static INLINE void f3_alpha_blend32_s( const UINT8 *alphas, UINT32 s )
+INLINE void f3_alpha_blend32_s( const UINT8 *alphas, UINT32 s )
 {
 	UINT8 *sc = (UINT8 *)&s;
 	UINT8 *dc = (UINT8 *)&dval;
@@ -1048,7 +1064,7 @@ static INLINE void f3_alpha_blend32_s( const UINT8 *alphas, UINT32 s )
 	dc[COLOR3] = alphas[sc[COLOR3]];
 }
 
-static INLINE void f3_alpha_blend32_d( const UINT8 *alphas, UINT32 s )
+INLINE void f3_alpha_blend32_d( const UINT8 *alphas, UINT32 s )
 {
 	UINT8 *sc = (UINT8 *)&s;
 	UINT8 *dc = (UINT8 *)&dval;
@@ -1059,30 +1075,30 @@ static INLINE void f3_alpha_blend32_d( const UINT8 *alphas, UINT32 s )
 
 /*============================================================================*/
 
-static INLINE void f3_alpha_blend_1_1( UINT32 s ){f3_alpha_blend32_d(alpha_s_1_1,s);}
-static INLINE void f3_alpha_blend_1_2( UINT32 s ){f3_alpha_blend32_d(alpha_s_1_2,s);}
-static INLINE void f3_alpha_blend_1_4( UINT32 s ){f3_alpha_blend32_d(alpha_s_1_4,s);}
-static INLINE void f3_alpha_blend_1_5( UINT32 s ){f3_alpha_blend32_d(alpha_s_1_5,s);}
-static INLINE void f3_alpha_blend_1_6( UINT32 s ){f3_alpha_blend32_d(alpha_s_1_6,s);}
-static INLINE void f3_alpha_blend_1_8( UINT32 s ){f3_alpha_blend32_d(alpha_s_1_8,s);}
-static INLINE void f3_alpha_blend_1_9( UINT32 s ){f3_alpha_blend32_d(alpha_s_1_9,s);}
-static INLINE void f3_alpha_blend_1_a( UINT32 s ){f3_alpha_blend32_d(alpha_s_1_a,s);}
+INLINE void f3_alpha_blend_1_1( UINT32 s ){f3_alpha_blend32_d(alpha_s_1_1,s);}
+INLINE void f3_alpha_blend_1_2( UINT32 s ){f3_alpha_blend32_d(alpha_s_1_2,s);}
+INLINE void f3_alpha_blend_1_4( UINT32 s ){f3_alpha_blend32_d(alpha_s_1_4,s);}
+INLINE void f3_alpha_blend_1_5( UINT32 s ){f3_alpha_blend32_d(alpha_s_1_5,s);}
+INLINE void f3_alpha_blend_1_6( UINT32 s ){f3_alpha_blend32_d(alpha_s_1_6,s);}
+INLINE void f3_alpha_blend_1_8( UINT32 s ){f3_alpha_blend32_d(alpha_s_1_8,s);}
+INLINE void f3_alpha_blend_1_9( UINT32 s ){f3_alpha_blend32_d(alpha_s_1_9,s);}
+INLINE void f3_alpha_blend_1_a( UINT32 s ){f3_alpha_blend32_d(alpha_s_1_a,s);}
 
-static INLINE void f3_alpha_blend_2a_0( UINT32 s ){f3_alpha_blend32_s(alpha_s_2a_0,s);}
-static INLINE void f3_alpha_blend_2a_4( UINT32 s ){f3_alpha_blend32_d(alpha_s_2a_4,s);}
-static INLINE void f3_alpha_blend_2a_8( UINT32 s ){f3_alpha_blend32_d(alpha_s_2a_8,s);}
+INLINE void f3_alpha_blend_2a_0( UINT32 s ){f3_alpha_blend32_s(alpha_s_2a_0,s);}
+INLINE void f3_alpha_blend_2a_4( UINT32 s ){f3_alpha_blend32_d(alpha_s_2a_4,s);}
+INLINE void f3_alpha_blend_2a_8( UINT32 s ){f3_alpha_blend32_d(alpha_s_2a_8,s);}
 
-static INLINE void f3_alpha_blend_2b_0( UINT32 s ){f3_alpha_blend32_s(alpha_s_2b_0,s);}
-static INLINE void f3_alpha_blend_2b_4( UINT32 s ){f3_alpha_blend32_d(alpha_s_2b_4,s);}
-static INLINE void f3_alpha_blend_2b_8( UINT32 s ){f3_alpha_blend32_d(alpha_s_2b_8,s);}
+INLINE void f3_alpha_blend_2b_0( UINT32 s ){f3_alpha_blend32_s(alpha_s_2b_0,s);}
+INLINE void f3_alpha_blend_2b_4( UINT32 s ){f3_alpha_blend32_d(alpha_s_2b_4,s);}
+INLINE void f3_alpha_blend_2b_8( UINT32 s ){f3_alpha_blend32_d(alpha_s_2b_8,s);}
 
-static INLINE void f3_alpha_blend_3a_0( UINT32 s ){f3_alpha_blend32_s(alpha_s_3a_0,s);}
-static INLINE void f3_alpha_blend_3a_1( UINT32 s ){f3_alpha_blend32_d(alpha_s_3a_1,s);}
-static INLINE void f3_alpha_blend_3a_2( UINT32 s ){f3_alpha_blend32_d(alpha_s_3a_2,s);}
+INLINE void f3_alpha_blend_3a_0( UINT32 s ){f3_alpha_blend32_s(alpha_s_3a_0,s);}
+INLINE void f3_alpha_blend_3a_1( UINT32 s ){f3_alpha_blend32_d(alpha_s_3a_1,s);}
+INLINE void f3_alpha_blend_3a_2( UINT32 s ){f3_alpha_blend32_d(alpha_s_3a_2,s);}
 
-static INLINE void f3_alpha_blend_3b_0( UINT32 s ){f3_alpha_blend32_s(alpha_s_3b_0,s);}
-static INLINE void f3_alpha_blend_3b_1( UINT32 s ){f3_alpha_blend32_d(alpha_s_3b_1,s);}
-static INLINE void f3_alpha_blend_3b_2( UINT32 s ){f3_alpha_blend32_d(alpha_s_3b_2,s);}
+INLINE void f3_alpha_blend_3b_0( UINT32 s ){f3_alpha_blend32_s(alpha_s_3b_0,s);}
+INLINE void f3_alpha_blend_3b_1( UINT32 s ){f3_alpha_blend32_d(alpha_s_3b_1,s);}
+INLINE void f3_alpha_blend_3b_2( UINT32 s ){f3_alpha_blend32_d(alpha_s_3b_2,s);}
 
 /*============================================================================*/
 
@@ -1270,7 +1286,7 @@ static int dpix_3_2(UINT32 s_pix)
 	return 0;
 }
 
-static INLINE void dpix_1_sprite(UINT32 s_pix)
+INLINE void dpix_1_sprite(UINT32 s_pix)
 {
 	if(s_pix)
 	{
@@ -1286,7 +1302,7 @@ static INLINE void dpix_1_sprite(UINT32 s_pix)
 	}
 }
 
-static INLINE void dpix_bg(UINT32 bgcolor)
+INLINE void dpix_bg(UINT32 bgcolor)
 {
 	UINT8 p1 = pval&0xf0;
 	if(!p1)			dval = bgcolor;
@@ -1475,7 +1491,7 @@ static void init_alpha_blend_func(void)
 
 /*============================================================================*/
 
-static INLINE void f3_drawscanlines(
+INLINE void f3_drawscanlines(
 		struct mame_bitmap *bitmap,int x,int xsize,INT16 *draw_line_num,
 		const struct f3_line_inf **line_t,
 		const int *sprite,
@@ -1651,7 +1667,7 @@ static INLINE void f3_drawscanlines(
 
 /******************************************************************************/
 
-static INLINE void clear_scanlines(struct mame_bitmap *bitmap,int x,int xsize,INT16 *draw_line_num,UINT32 orient)
+INLINE void clear_scanlines(struct mame_bitmap *bitmap,int x,int xsize,INT16 *draw_line_num,UINT32 orient)
 {
 	int length;
 
@@ -2593,7 +2609,7 @@ static void f3_draw_vram_layer(struct mame_bitmap *bitmap,const struct rectangle
 	dest++;						\
 	pri++;
 
-static INLINE void f3_drawgfx( struct mame_bitmap *dest_bmp,const struct GfxElement *gfx,
+INLINE void f3_drawgfx( struct mame_bitmap *dest_bmp,const struct GfxElement *gfx,
 		unsigned int code,
 		unsigned int color,
 		int flipx,int flipy,
@@ -2757,7 +2773,7 @@ static INLINE void f3_drawgfx( struct mame_bitmap *dest_bmp,const struct GfxElem
 #undef NEXT_P
 
 
-static INLINE void f3_drawgfxzoom( struct mame_bitmap *dest_bmp,const struct GfxElement *gfx,
+INLINE void f3_drawgfxzoom( struct mame_bitmap *dest_bmp,const struct GfxElement *gfx,
 		unsigned int code,
 		unsigned int color,
 		int flipx,int flipy,

@@ -10,18 +10,18 @@
 #include "cpu/m6805/m6805.h"
 
 /* machine/chaknpop.c */
-READ_HANDLER( chaknpop_68705_portA_r );
-WRITE_HANDLER( chaknpop_68705_portA_w );
-READ_HANDLER( chaknpop_68705_portB_r );
-WRITE_HANDLER( chaknpop_68705_portB_w );
-READ_HANDLER( chaknpop_68705_portC_r );
-WRITE_HANDLER( chaknpop_68705_portC_w );
-WRITE_HANDLER( chaknpop_68705_ddrA_w );
-WRITE_HANDLER( chaknpop_68705_ddrB_w );
-WRITE_HANDLER( chaknpop_68705_ddrC_w );
-WRITE_HANDLER( chaknpop_mcu_w );
-READ_HANDLER( chaknpop_mcu_r );
-READ_HANDLER( chaknpop_mcu_status_r );
+READ8_HANDLER( chaknpop_68705_portA_r );
+WRITE8_HANDLER( chaknpop_68705_portA_w );
+READ8_HANDLER( chaknpop_68705_portB_r );
+WRITE8_HANDLER( chaknpop_68705_portB_w );
+READ8_HANDLER( chaknpop_68705_portC_r );
+WRITE8_HANDLER( chaknpop_68705_portC_w );
+WRITE8_HANDLER( chaknpop_68705_ddrA_w );
+WRITE8_HANDLER( chaknpop_68705_ddrB_w );
+WRITE8_HANDLER( chaknpop_68705_ddrC_w );
+WRITE8_HANDLER( chaknpop_mcu_w );
+READ8_HANDLER( chaknpop_mcu_r );
+READ8_HANDLER( chaknpop_mcu_status_r );
 
 
 /* vidhrdw/chaknpop.c */
@@ -35,12 +35,12 @@ PALETTE_INIT( chaknpop );
 VIDEO_START( chaknpop );
 VIDEO_UPDATE( chaknpop );
 
-READ_HANDLER( chaknpop_gfxmode_r );
-WRITE_HANDLER( chaknpop_gfxmode_w );
+READ8_HANDLER( chaknpop_gfxmode_r );
+WRITE8_HANDLER( chaknpop_gfxmode_w );
 
-WRITE_HANDLER( chaknpop_txram_w );
+WRITE8_HANDLER( chaknpop_txram_w );
 
-WRITE_HANDLER( chaknpop_attrram_w );
+WRITE8_HANDLER( chaknpop_attrram_w );
 
 
 /***************************************************************************
@@ -49,17 +49,17 @@ WRITE_HANDLER( chaknpop_attrram_w );
 
 ***************************************************************************/
 
-static WRITE_HANDLER ( unknown_port_1_w )
+static WRITE8_HANDLER ( unknown_port_1_w )
 {
 	/*logerror("%04x: write to unknow port 1: 0x%02x\n", activecpu_get_pc(), data);*/
 }
 
-static WRITE_HANDLER ( unknown_port_2_w )
+static WRITE8_HANDLER ( unknown_port_2_w )
 {
 	/*logerror("%04x: write to unknow port 2: 0x%02x\n", activecpu_get_pc(), data);*/
 }
 
-static WRITE_HANDLER ( coinlock_w )
+static WRITE8_HANDLER ( coinlock_w )
 {
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: coin lock %sable\n", activecpu_get_pc(), data ? "dis" : "en");
 }
@@ -71,62 +71,40 @@ static WRITE_HANDLER ( coinlock_w )
 
 ***************************************************************************/
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0x8800, 0x8800, chaknpop_mcu_r },
-	{ 0x8801, 0x8801, chaknpop_mcu_status_r },
-	{ 0x8802, 0x8802, MRA_NOP },            /* watchdog? */
-	{ 0x8805, 0x8805, AY8910_read_port_0_r },
-	{ 0x8807, 0x8807, AY8910_read_port_1_r },
-	{ 0x8808, 0x8808, input_port_3_r },		/* DSW C*/
-	{ 0x8809, 0x8809, input_port_1_r },		/* IN1*/
-	{ 0x880a, 0x880a, input_port_0_r },		/* IN0*/
-	{ 0x880b, 0x880b, input_port_2_r },		/* IN2*/
-	{ 0x880c, 0x880c, chaknpop_gfxmode_r },
-	{ 0x9000, 0x93ff, MRA_RAM },			/* TX tilemap*/
-	{ 0x9800, 0x983f, MRA_RAM },			/* Color attribute*/
-	{ 0x9840, 0x98ff, MRA_RAM },			/* sprite*/
-	{ 0xa000, 0xbfff, MRA_ROM },
-	{ 0xc000, 0xffff, MRA_BANK1 },			/* bitmap plane 1-4*/
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM
+	AM_RANGE(0x8800, 0x8800) AM_READWRITE(chaknpop_mcu_r, chaknpop_mcu_w)
+	AM_RANGE(0x8801, 0x8801) AM_READ(chaknpop_mcu_status_r)
+	AM_RANGE(0x8802, 0x8802) AM_NOP	/* watchdog? */
+	AM_RANGE(0x8804, 0x8804) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x8805, 0x8805) AM_READWRITE(AY8910_read_port_0_r, AY8910_write_port_0_w)
+	AM_RANGE(0x8806, 0x8806) AM_WRITE(AY8910_control_port_1_w)
+	AM_RANGE(0x8807, 0x8807) AM_READWRITE(AY8910_read_port_1_r, AY8910_write_port_1_w)
+	AM_RANGE(0x8808, 0x8808) AM_READ(input_port_3_r)		/* DSW C*/
+	AM_RANGE(0x8809, 0x8809) AM_READ(input_port_1_r)		/* IN1*/
+	AM_RANGE(0x880a, 0x880a) AM_READ(input_port_0_r)		/* IN0*/
+	AM_RANGE(0x880b, 0x880b) AM_READ(input_port_2_r)		/* IN2*/
+	AM_RANGE(0x880c, 0x880c) AM_READWRITE(chaknpop_gfxmode_r, chaknpop_gfxmode_w)
+	AM_RANGE(0x880D, 0x880D) AM_WRITE(coinlock_w)			/* coin lock out*/
+	AM_RANGE(0x9000, 0x93ff) AM_READWRITE(MRA8_RAM, chaknpop_txram_w) AM_BASE(&chaknpop_txram)	/* TX tilemap*/
+	AM_RANGE(0x9800, 0x983f) AM_READWRITE(MRA8_RAM, chaknpop_attrram_w) AM_BASE(&chaknpop_attrram)	/* Color attribute*/
+	AM_RANGE(0x9840, 0x98ff) AM_RAM AM_BASE(&chaknpop_sprram) AM_SIZE(&chaknpop_sprram_size)	/* sprite*/
+	AM_RANGE(0xa000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xffff) AM_READWRITE(MRA8_BANK1, MWA8_BANK1)	/* bitmap plane 1-4*/ /* bitmap plane 1-4 */
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-	{ 0x8800, 0x8800, chaknpop_mcu_w },
-	{ 0x8802, 0x8802, MWA_NOP }, 
-	{ 0x8804, 0x8804, AY8910_control_port_0_w },
-	{ 0x8805, 0x8805, AY8910_write_port_0_w },
-	{ 0x8806, 0x8806, AY8910_control_port_1_w },
-	{ 0x8807, 0x8807, AY8910_write_port_1_w },
-	{ 0x880c, 0x880c, chaknpop_gfxmode_w },
-	{ 0x880D, 0x880D, coinlock_w },			/* coin lock out*/
-	{ 0x9000, 0x93ff, chaknpop_txram_w, &chaknpop_txram },
-	{ 0x9800, 0x983f, chaknpop_attrram_w, &chaknpop_attrram },
-	{ 0x9840, 0x98ff, MWA_RAM, &chaknpop_sprram, &chaknpop_sprram_size },
-	{ 0xa000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xffff, MWA_BANK1 },			/* bitmap plane 1-4 */
-MEMORY_END
-
-static MEMORY_READ_START( chaknpop_m68705_readmem )
-	{ 0x0000, 0x0000, chaknpop_68705_portA_r },
-	{ 0x0001, 0x0001, chaknpop_68705_portB_r },
-	{ 0x0002, 0x0002, chaknpop_68705_portC_r },
-	{ 0x0010, 0x007f, MRA_RAM },
-	{ 0x0080, 0x07ff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( chaknpop_m68705_writemem )
-	{ 0x0000, 0x0000, chaknpop_68705_portA_w },
-	{ 0x0001, 0x0001, chaknpop_68705_portB_w },
-	{ 0x0002, 0x0002, chaknpop_68705_portC_w },
-	{ 0x0004, 0x0004, chaknpop_68705_ddrA_w },
-	{ 0x0005, 0x0005, chaknpop_68705_ddrB_w },
-	{ 0x0006, 0x0006, chaknpop_68705_ddrC_w },
-	{ 0x0010, 0x007f, MWA_RAM },
-	{ 0x0080, 0x07ff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( chaknpop_m68705_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0000) AM_READWRITE(chaknpop_68705_portA_r, chaknpop_68705_portA_w)
+	AM_RANGE(0x0001, 0x0001) AM_READWRITE(chaknpop_68705_portB_r, chaknpop_68705_portB_w)
+	AM_RANGE(0x0002, 0x0002) AM_READWRITE(chaknpop_68705_portC_r, chaknpop_68705_portC_w)
+	AM_RANGE(0x0004, 0x0004) AM_WRITE(chaknpop_68705_ddrA_w)
+	AM_RANGE(0x0005, 0x0005) AM_WRITE(chaknpop_68705_ddrB_w)
+	AM_RANGE(0x0006, 0x0006) AM_WRITE(chaknpop_68705_ddrC_w)
+	AM_RANGE(0x0010, 0x007f) AM_RAM
+	AM_RANGE(0x0080, 0x07ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x0007, 0x000f) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 static struct AY8910interface ay8910_interface =
 {
@@ -306,11 +284,11 @@ static MACHINE_DRIVER_START( chaknpop )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 18000000 / 6)	/* Verified on PCB */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 	
 	MDRV_CPU_ADD(M68705, 18000000 / 6)	/* Verified on PCB */
-	MDRV_CPU_MEMORY(chaknpop_m68705_readmem,chaknpop_m68705_writemem)
+	MDRV_CPU_PROGRAM_MAP(chaknpop_m68705_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(59.1828)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)

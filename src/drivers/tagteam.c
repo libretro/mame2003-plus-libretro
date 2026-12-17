@@ -25,90 +25,84 @@ TODO:
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "cpu/m6502/m6502.h"
 
-extern WRITE_HANDLER( tagteam_videoram_w );
-extern WRITE_HANDLER( tagteam_colorram_w );
-extern READ_HANDLER( tagteam_mirrorvideoram_r );
-extern WRITE_HANDLER( tagteam_mirrorvideoram_w );
-extern READ_HANDLER( tagteam_mirrorcolorram_r );
-extern WRITE_HANDLER( tagteam_mirrorcolorram_w );
-extern WRITE_HANDLER( tagteam_video_control_w );
-extern WRITE_HANDLER( tagteam_control_w );
-extern WRITE_HANDLER( tagteam_flipscreen_w );
+extern WRITE8_HANDLER( tagteam_videoram_w );
+extern WRITE8_HANDLER( tagteam_colorram_w );
+extern READ8_HANDLER( tagteam_mirrorvideoram_r );
+extern WRITE8_HANDLER( tagteam_mirrorvideoram_w );
+extern READ8_HANDLER( tagteam_mirrorcolorram_r );
+extern WRITE8_HANDLER( tagteam_mirrorcolorram_w );
+extern WRITE8_HANDLER( tagteam_video_control_w );
+extern WRITE8_HANDLER( tagteam_control_w );
+extern WRITE8_HANDLER( tagteam_flipscreen_w );
 
 extern PALETTE_INIT( tagteam );
 extern VIDEO_START( tagteam );
 extern VIDEO_UPDATE( tagteam );
 
-static WRITE_HANDLER( sound_command_w )
+static WRITE8_HANDLER( sound_command_w )
 {
 	soundlatch_w(offset,data);
-	cpu_set_irq_line(1,M6502_IRQ_LINE,HOLD_LINE);
+	cpunum_set_input_line(1,M6502_IRQ_LINE,HOLD_LINE);
 }
 
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x07ff, MRA_RAM },
-	{ 0x2000, 0x2000, input_port_1_r },     /* IN1 */
-	{ 0x2001, 0x2001, input_port_0_r },     /* IN0 */
-	{ 0x2002, 0x2002, input_port_2_r },     /* DSW2 */
-	{ 0x2003, 0x2003, input_port_3_r },     /* DSW1 */
-	{ 0x4000, 0x43ff, tagteam_mirrorvideoram_r },
-	{ 0x4400, 0x47ff, tagteam_mirrorcolorram_r },
-	{ 0x4800, 0x4fff, MRA_RAM },
-	{ 0x8000, 0xffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x07ff, MWA_RAM },
-	{ 0x2000, 0x2000, tagteam_flipscreen_w },
-	{ 0x2001, 0x2001, tagteam_control_w },
-	{ 0x2002, 0x2002, sound_command_w },
-/*	{ 0x2003, 0x2003, MWA_NOP },  // Appears to increment when you're out of the ring /*/
-	{ 0x4000, 0x43ff, tagteam_mirrorvideoram_w },
-	{ 0x4400, 0x47ff, tagteam_mirrorcolorram_w },
-	{ 0x4800, 0x4bff, tagteam_videoram_w, &videoram },
-	{ 0x4c00, 0x4fff, tagteam_colorram_w, &colorram },
-	{ 0x8000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x07ff) AM_RAM
+	AM_RANGE(0x2000, 0x2000) AM_READWRITE(input_port_1_r, tagteam_flipscreen_w)	/* IN1 */
+	AM_RANGE(0x2001, 0x2001) AM_READWRITE(input_port_0_r, tagteam_control_w)	/* IN0 */
+	AM_RANGE(0x2002, 0x2002) AM_READWRITE(input_port_2_r, sound_command_w)	/* DSW2 */
+	AM_RANGE(0x2003, 0x2003) AM_READ(input_port_3_r)     /* DSW1 */
+/*	{ 0x2003, 0x2003, MWA8_NOP },  // Appears to increment when you're out of the ring /*/
+	AM_RANGE(0x4000, 0x43ff) AM_READWRITE(tagteam_mirrorvideoram_r, tagteam_mirrorvideoram_w)
+	AM_RANGE(0x4400, 0x47ff) AM_READWRITE(tagteam_mirrorcolorram_r, tagteam_mirrorcolorram_w)
+	AM_RANGE(0x4800, 0x4fff) AM_READ(MRA8_RAM)
+	AM_RANGE(0x4800, 0x4bff) AM_WRITE(tagteam_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0x4c00, 0x4fff) AM_WRITE(tagteam_colorram_w) AM_BASE(&colorram)
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x2003, 0x3fff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x03ff, MRA_RAM },
-	{ 0x2007, 0x2007, soundlatch_r },
-	{ 0x4000, 0xffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0x03ff, MWA_RAM },
-	{ 0x2000, 0x2000, AY8910_write_port_0_w },
-	{ 0x2001, 0x2001, AY8910_control_port_0_w },
-	{ 0x2002, 0x2002, AY8910_write_port_1_w },
-	{ 0x2003, 0x2003, AY8910_control_port_1_w },
-	{ 0x2004, 0x2004, DAC_0_data_w },
-	{ 0x2005, 0x2005, interrupt_enable_w },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x03ff) AM_RAM
+	AM_RANGE(0x2000, 0x2000) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x2001, 0x2001) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x2002, 0x2002) AM_WRITE(AY8910_write_port_1_w)
+	AM_RANGE(0x2003, 0x2003) AM_WRITE(AY8910_control_port_1_w)
+	AM_RANGE(0x2004, 0x2004) AM_WRITE(DAC_0_data_w)
+	AM_RANGE(0x2005, 0x2005) AM_WRITE(interrupt_enable_w)
+	AM_RANGE(0x2007, 0x2007) AM_READ(soundlatch_r)
+	AM_RANGE(0x4000, 0xffff) AM_READ(MRA8_ROM)
+ADDRESS_MAP_END
 
 
+
+static int tagteam_coin;
+
+void tagteam_driver_register_state(void)
+{
+	state_save_register_int("tagteam", 0, "coin", &tagteam_coin);
+}
 
 static INTERRUPT_GEN( tagteam_interrupt )
 {
-	static int coin;
 	int port;
 
 	port = readinputport(0) & 0xc0;
 
 	if (port != 0xc0)    /* Coin */
 	{
-		if (coin == 0)
+		if (tagteam_coin == 0)
 		{
-			coin = 1;
-			cpu_set_irq_line(0, IRQ_LINE_NMI, PULSE_LINE);
+			tagteam_coin = 1;
+			cpunum_set_input_line(0, INPUT_LINE_NMI, PULSE_LINE);
 		}
 	}
-	else coin = 0;
+	else tagteam_coin = 0;
 }
 
 
@@ -303,12 +297,12 @@ static MACHINE_DRIVER_START( tagteam )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6502, 1500000)	/* 1.5 MHz ?? */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(tagteam_interrupt,1)
 
 	MDRV_CPU_ADD(M6502, 975000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)  /* 975 kHz ?? */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,16)   /* IRQs are triggered by the main CPU */
 
 	MDRV_FRAMES_PER_SECOND(57)

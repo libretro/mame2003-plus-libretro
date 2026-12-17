@@ -11,6 +11,7 @@
 #define SHOW_CHARS
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 static int gameplan_this_is_kaos;
@@ -23,6 +24,15 @@ static const char *colour_names[] = {"WHITE", "CYAN", "MAGENTA", "BLUE",
 
 
 void gameplan_clear_screen(void);
+void gameplan_driver_register_state(void);
+
+static int port_b;
+static int new_request = 0;
+static int finished_sound = 0;
+static int cb2 = -1;
+static int gameplan_video_count;
+static int gameplan_r0 = -1;
+static UINT8 gameplan_xpos, gameplan_ypos, gameplan_colour = 7;
 
 
 /***************************************************************************
@@ -44,16 +54,24 @@ VIDEO_START( gameplan )
 	else
 		gameplan_this_is_megatack = 0;
 
+	state_save_register_int("gameplan", 0, "clear_to_colour", &clear_to_colour);
+	state_save_register_int("gameplan", 0, "fix_clear_to_colour", &fix_clear_to_colour);
+	state_save_register_int("gameplan", 0, "port_b", &port_b);
+	state_save_register_int("gameplan", 0, "new_request", &new_request);
+	state_save_register_int("gameplan", 0, "finished_sound", &finished_sound);
+	state_save_register_int("gameplan", 0, "cb2", &cb2);
+	state_save_register_int("gameplan", 0, "video_count", &gameplan_video_count);
+	state_save_register_int("gameplan", 0, "r0", &gameplan_r0);
+	state_save_register_UINT8("gameplan", 0, "xpos", &gameplan_xpos, 1);
+	state_save_register_UINT8("gameplan", 0, "ypos", &gameplan_ypos, 1);
+	state_save_register_UINT8("gameplan", 0, "colour", &gameplan_colour, 1);
+	gameplan_driver_register_state();
+
 	return video_start_generic_bitmapped();
 }
 
 
-static int port_b;
-static int new_request = 0;
-static int finished_sound = 0;
-static int cb2 = -1;
-
-READ_HANDLER( gameplan_sound_r )
+READ8_HANDLER( gameplan_sound_r )
 {
 #ifdef VERBOSE
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "GAME:  read reg%X at PC %04x\n", offset, activecpu_get_pc());
@@ -72,7 +90,7 @@ READ_HANDLER( gameplan_sound_r )
 		return 0;
 }
 
-WRITE_HANDLER( gameplan_sound_w )
+WRITE8_HANDLER( gameplan_sound_w )
 {
 #ifdef VERBOSE
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "GAME: write reg%X with %02x at PC %04x\n", offset, data, activecpu_get_pc());
@@ -87,7 +105,7 @@ WRITE_HANDLER( gameplan_sound_w )
 		if (cb2 == 0)
 		{
 /*	enabling this causes a hang in Challenger when entering high score name*/
-/*			cpu_set_reset_line(1,PULSE_LINE);*/
+/*			cpunum_set_input_line(1, INPUT_LINE_RESET, PULSE_LINE);*/
 			return;
 		}
 
@@ -113,7 +131,7 @@ WRITE_HANDLER( gameplan_sound_w )
 	}
 }
 
-READ_HANDLER( gameplan_via5_r )
+READ8_HANDLER( gameplan_via5_r )
 {
 #ifdef VERBOSE
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "SOUND:  read reg%X at PC %04x\n", offset, activecpu_get_pc());
@@ -149,7 +167,7 @@ READ_HANDLER( gameplan_via5_r )
 	return 1;
 }
 
-WRITE_HANDLER( gameplan_via5_w )
+WRITE8_HANDLER( gameplan_via5_w )
 {
 #ifdef VERBOSE
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "SOUND: write reg%X with %02x at PC %04x\n", offset, data, activecpu_get_pc());
@@ -164,20 +182,17 @@ WRITE_HANDLER( gameplan_via5_w )
 	}
 }
 
-READ_HANDLER( gameplan_video_r )
+READ8_HANDLER( gameplan_video_r )
 {
-	static int x;
-	x++;
+	int x = ++gameplan_video_count;
 #if 0
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: reading %d from 200d\n", activecpu_get_pc(), x);
 #endif
 	return x;
 }
 
-WRITE_HANDLER( gameplan_video_w )
+WRITE8_HANDLER( gameplan_video_w )
 {
-	static int r0 = -1;
-	static unsigned char xpos, ypos, colour = 7;
 
 #ifdef VERBOSE
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "VIA 1: PC %04x: %x -> reg%X\n", activecpu_get_pc(), data, offset);
@@ -185,17 +200,17 @@ WRITE_HANDLER( gameplan_video_w )
 
 	if (offset == 0)			/* write to 2000 */
 	{
-		r0 = data;
+		gameplan_r0 = data;
 #ifdef VERBOSE
 		log_cb(RETRO_LOG_DEBUG, LOGPRE "  mode = %d\n", data);
 #endif
 	}
 	else if (offset == 1)		/* write to 2001 */
 	{
-		if (r0 == 0)
+		if (gameplan_r0 == 0)
 		{
 			if (gameplan_this_is_kaos)
-				colour = ~data & 0x07;
+				gameplan_colour = ~data & 0x07;
 			else if (data & 0x0f)
 			{
 #ifdef VERBOSE
@@ -205,50 +220,50 @@ WRITE_HANDLER( gameplan_video_w )
 
 #ifdef VERBOSE_VIDEO
 #ifdef SHOW_CHARS
-			log_cb(RETRO_LOG_DEBUG, LOGPRE "%c", colour_names[colour][0]);
+			log_cb(RETRO_LOG_DEBUG, LOGPRE "%c", colour_names[gameplan_colour][0]);
 #else
-			log_cb(RETRO_LOG_DEBUG, LOGPRE "  line command %02x at (%d, %d) col %d (%s)\n", data, xpos, ypos, colour, colour_names[colour]);
+			log_cb(RETRO_LOG_DEBUG, LOGPRE "  line command %02x at (%d, %d) col %d (%s)\n", data, gameplan_xpos, gameplan_ypos, gameplan_colour, colour_names[gameplan_colour]);
 #endif
 #endif
 
 			if (data & 0x20)
 			{
 				if (data & 0x80)
-					ypos--;
+					gameplan_ypos--;
 				else
-					ypos++;
+					gameplan_ypos++;
 			}
 			if (data & 0x10)
 			{
 				if (data & 0x40)
-					xpos--;
+					gameplan_xpos--;
 				else
-					xpos++;
+					gameplan_xpos++;
 			}
 
-			plot_pixel(tmpbitmap, xpos, ypos, Machine->pens[colour]);
+			plot_pixel(tmpbitmap, gameplan_xpos, gameplan_ypos, Machine->pens[gameplan_colour]);
 		}
-		else if (r0 == 1)
+		else if (gameplan_r0 == 1)
 		{
-			xpos = data;
+			gameplan_xpos = data;
 #ifdef VERBOSE_VIDEO
 #ifdef SHOW_CHARS
 			log_cb(RETRO_LOG_DEBUG, LOGPRE "\n");
 #else
-			log_cb(RETRO_LOG_DEBUG, LOGPRE "  X = %d\n", xpos);
+			log_cb(RETRO_LOG_DEBUG, LOGPRE "  X = %d\n", gameplan_xpos);
 #endif
 #endif
 		}
-		else if (r0 == 2)
+		else if (gameplan_r0 == 2)
 		{
-			ypos = data;
+			gameplan_ypos = data;
 #ifdef VERBOSE_VIDEO
 #ifndef SHOW_CHARS
-			log_cb(RETRO_LOG_DEBUG, LOGPRE "  Y = %d\n", ypos);
+			log_cb(RETRO_LOG_DEBUG, LOGPRE "  Y = %d\n", gameplan_ypos);
 #endif
 #endif
 		}
-		else if (r0 == 3)
+		else if (gameplan_r0 == 3)
 		{
 			if (offset == 1 && data == 0)
 			{
@@ -277,12 +292,12 @@ WRITE_HANDLER( gameplan_video_w )
 			 */
 
 			if (!gameplan_this_is_megatack || fix_clear_to_colour == -1)
-				clear_to_colour = colour;
+				clear_to_colour = gameplan_colour;
 #ifdef VERBOSE_VIDEO
 			if (fix_clear_to_colour == -1)
-				log_cb(RETRO_LOG_DEBUG, LOGPRE "  clear screen colour = %d (%s)\n", colour, colour_names[colour]);
+				log_cb(RETRO_LOG_DEBUG, LOGPRE "  clear screen gameplan_colour = %d (%s)\n", gameplan_colour, colour_names[gameplan_colour]);
 			else
-				log_cb(RETRO_LOG_DEBUG, LOGPRE "  clear req colour %d hidden by fixed colour %d\n", colour, fix_clear_to_colour);
+				log_cb(RETRO_LOG_DEBUG, LOGPRE "  clear req gameplan_colour %d hidden by fixed gameplan_colour %d\n", gameplan_colour, fix_clear_to_colour);
 #endif
 		}
 #ifdef VERBOSE
@@ -292,16 +307,16 @@ WRITE_HANDLER( gameplan_video_w )
 	}
 	else if (offset == 3)
 	{
-		if (r0 == 0)
+		if (gameplan_r0 == 0)
 		{
 #ifdef VERBOSE
-			if ((data & 0xf8) != 0xf8)  log_cb(RETRO_LOG_DEBUG, LOGPRE "  !unknown data (%02x) written for pixel (%3d, %3d)\n", data, xpos, ypos);
+			if ((data & 0xf8) != 0xf8)  log_cb(RETRO_LOG_DEBUG, LOGPRE "  !unknown data (%02x) written for pixel (%3d, %3d)\n", data, gameplan_xpos, gameplan_ypos);
 #endif
 
-			colour = data & 7;
+			gameplan_colour = data & 7;
 #ifdef VERBOSE_VIDEO
 #ifndef SHOW_CHARS
-			log_cb(RETRO_LOG_DEBUG, LOGPRE "  colour %d, move to (%d, %d)\n", colour, xpos, ypos);
+			log_cb(RETRO_LOG_DEBUG, LOGPRE "  gameplan_colour %d, move to (%d, %d)\n", gameplan_colour, gameplan_xpos, gameplan_ypos);
 #endif
 #endif
 		}
@@ -309,7 +324,7 @@ WRITE_HANDLER( gameplan_video_w )
 		{
 			clear_to_colour = fix_clear_to_colour = data & 0x07;
 #ifdef VERBOSE
-			log_cb(RETRO_LOG_DEBUG, LOGPRE "  unusual colour request %d\n", data & 7);
+			log_cb(RETRO_LOG_DEBUG, LOGPRE "  unusual gameplan_colour request %d\n", data & 7);
 #endif
 		}
 #ifdef VERBOSE

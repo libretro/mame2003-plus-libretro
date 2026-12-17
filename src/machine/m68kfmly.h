@@ -6,6 +6,7 @@
 
 ******************************************************************************/
 
+void tmp68301_register_state(void);
 READ16_HANDLER( tmp68301_address_decoder_r );
 WRITE16_HANDLER( tmp68301_address_decoder_w );
 READ16_HANDLER( tmp68301_interrupt_controller_r );

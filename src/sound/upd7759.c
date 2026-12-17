@@ -234,7 +234,7 @@ const static int upd7759_state[16] = { -1, -1, 0, 0, 1, 2, 2, 3, -1, -1, 0, 0, 1
 
 *************************************************************/
 
-static INLINE void update_adpcm(struct upd7759_chip *chip, int data)
+INLINE void update_adpcm(struct upd7759_chip *chip, int data)
 {
 	/* update the sample and the state */
 	chip->sample += upd7759_step[chip->adpcm_state][data];
@@ -754,25 +754,25 @@ void upd7759_set_bank_base(int which, UINT32 base)
 
 *************************************************************/
 
-WRITE_HANDLER(upd7759_0_start_w)
+WRITE8_HANDLER(upd7759_0_start_w)
 {
 	upd7759_start_w(0,data);
 }
 
 
-WRITE_HANDLER(upd7759_0_reset_w)
+WRITE8_HANDLER(upd7759_0_reset_w)
 {
 	upd7759_reset_w(0,data);
 }
 
 
-WRITE_HANDLER(upd7759_0_port_w)
+WRITE8_HANDLER(upd7759_0_port_w)
 {
 	upd7759_port_w(0,data);
 }
 
 
-READ_HANDLER(upd7759_0_busy_r)
+READ8_HANDLER(upd7759_0_busy_r)
 {
 	return upd7759_busy_r(0);
 }

@@ -74,6 +74,7 @@ Stephh's notes (based on the games Z80 code and some tests) :
 ****************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 
@@ -130,7 +131,7 @@ PALETTE_INIT( mjderngr )
 }
 
 
-WRITE_HANDLER( royalmah_videoram_w )
+WRITE8_HANDLER( royalmah_videoram_w )
 {
 	int i;
 	UINT8 x, y;
@@ -157,7 +158,7 @@ WRITE_HANDLER( royalmah_videoram_w )
 }
 
 
-WRITE_HANDLER( royalmah_palbank_w )
+WRITE8_HANDLER( royalmah_palbank_w )
 {
 	/* bit 1 = coin counter */
 	coin_counter_w(0,data & 2);
@@ -168,7 +169,7 @@ WRITE_HANDLER( royalmah_palbank_w )
 	set_vh_global_attribute(&palette_base,(data & 0x08) >> 3);
 }
 
-WRITE_HANDLER( mjderngr_coin_w )
+WRITE8_HANDLER( mjderngr_coin_w )
 {
 	/* bit 1 = coin counter */
 	coin_counter_w(0,data & 2);
@@ -176,7 +177,7 @@ WRITE_HANDLER( mjderngr_coin_w )
 	/* bit 2 always set? */
 }
 
-WRITE_HANDLER( mjderngr_palbank_w )
+WRITE8_HANDLER( mjderngr_palbank_w )
 {
 	set_vh_global_attribute(&palette_base,data);
 }
@@ -201,7 +202,7 @@ VIDEO_UPDATE( royalmah )
 
 
 
-static WRITE_HANDLER( royalmah_rom_w )
+static WRITE8_HANDLER( royalmah_rom_w )
 {
 	/* using this handler will avoid all the entries in the error log that are the result of
 	   the RLD and RRD instructions this games uses to print text on the screen */
@@ -211,12 +212,12 @@ static WRITE_HANDLER( royalmah_rom_w )
 static int royalmah_input_port_select;
 static int majs101b_dsw_select;
 
-static WRITE_HANDLER( royalmah_input_port_select_w )
+static WRITE8_HANDLER( royalmah_input_port_select_w )
 {
 	royalmah_input_port_select = data;
 }
 
-static READ_HANDLER( royalmah_player_1_port_r )
+static READ8_HANDLER( royalmah_player_1_port_r )
 {
 	int ret = (input_port_0_r(offset) & 0xc0) | 0x3f;
 
@@ -229,7 +230,7 @@ static READ_HANDLER( royalmah_player_1_port_r )
 	return ret;
 }
 
-static READ_HANDLER( royalmah_player_2_port_r )
+static READ8_HANDLER( royalmah_player_2_port_r )
 {
 	int ret = (input_port_5_r(offset) & 0xc0) | 0x3f;
 
@@ -244,7 +245,7 @@ static READ_HANDLER( royalmah_player_2_port_r )
 
 
 
-static READ_HANDLER ( majs101b_dsw_r )
+static READ8_HANDLER ( majs101b_dsw_r )
 {
 	switch (majs101b_dsw_select)
 	{
@@ -258,7 +259,16 @@ static READ_HANDLER ( majs101b_dsw_r )
 
 static data8_t suzume_bank;
 
-static READ_HANDLER ( suzume_dsw_r )
+static MACHINE_INIT( royalmah )
+{
+	state_save_register_int("royalmah", 0, "palette_base", &palette_base);
+	state_save_register_int("royalmah", 0, "input_port_select", &royalmah_input_port_select);
+	state_save_register_int("royalmah", 0, "majs101b_dsw_select", &majs101b_dsw_select);
+	state_save_register_UINT8("royalmah", 0, "suzume_bank", &suzume_bank, 1);
+	memory_configure_bank(1, 0, (memory_region_length(REGION_CPU1) - 0x10000) / 0x8000, memory_region(REGION_CPU1) + 0x10000, 0x8000);
+}
+
+static READ8_HANDLER ( suzume_dsw_r )
 {
 	if (suzume_bank & 0x40)
 	{
@@ -276,10 +286,8 @@ static READ_HANDLER ( suzume_dsw_r )
 	}
 }
 
-static WRITE_HANDLER ( suzume_bank_w )
+static WRITE8_HANDLER ( suzume_bank_w )
 {
-	data8_t *rom = memory_region(REGION_CPU1);
-	int address;
 
 	suzume_bank = data;
 
@@ -287,15 +295,12 @@ log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: bank %02x\n",activecpu_get_pc(),data);
 
 	/* bits 6, 4 and 3 used for something input related? */
 
-	address = 0x10000 + (data & 0x07) * 0x8000;
-	cpu_setbank(1,&rom[address]);
+	memory_set_bank(1, data & 0x07);
 }
 
 
-static WRITE_HANDLER ( tontonb_bank_w )
+static WRITE8_HANDLER ( tontonb_bank_w )
 {
-	data8_t *rom = memory_region(REGION_CPU1);
-	int address;
 
 log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: bank %02x\n",activecpu_get_pc(),data);
 
@@ -303,17 +308,13 @@ log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: bank %02x\n",activecpu_get_pc(),data);
 
 	data &= 0x0f;
 
-	address = 0x10000 + data * 0x8000;
-
-	cpu_setbank(1,&rom[address]);
+	memory_set_bank(1, data);
 }
 
 
 /* bits 5 and 6 seem to affect which Dip Switch to read in 'majs101b' */
-static WRITE_HANDLER ( dynax_bank_w )
+static WRITE8_HANDLER ( dynax_bank_w )
 {
-	data8_t *rom = memory_region(REGION_CPU1);
-	int address;
 
 /*logerror("%04x: bank %02x\n",activecpu_get_pc(),data);*/
 
@@ -321,135 +322,99 @@ static WRITE_HANDLER ( dynax_bank_w )
 
 	data &= 0x1f;
 
-	address = 0x10000 + data * 0x8000;
-
-	cpu_setbank(1,&rom[address]);
+	memory_set_bank(1, data);
 }
 
 
 
 
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x6fff, MRA_ROM },
-	{ 0x7000, 0x7fff, MRA_RAM },
-	{ 0x8000, 0xffff, MRA_BANK1 },	/* banked ROMs not present in royalmah*/
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x6fff, royalmah_rom_w },
-	{ 0x7000, 0x7fff, MWA_RAM, &generic_nvram, &generic_nvram_size },
-	{ 0x8000, 0xffff, royalmah_videoram_w, &videoram, &videoram_size },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x6fff) AM_READWRITE(MRA8_ROM, royalmah_rom_w)
+	AM_RANGE(0x7000, 0x7fff) AM_RAM AM_BASE(&generic_nvram) AM_SIZE(&generic_nvram_size)
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_BANK1, royalmah_videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)	/* banked ROMs not present in royalmah*/
+ADDRESS_MAP_END
 
 
-static PORT_READ_START( royalmah_readport )
-	{ 0x01, 0x01, AY8910_read_port_0_r },
-	{ 0x10, 0x10, input_port_11_r },
-	{ 0x11, 0x11, input_port_10_r },
-PORT_END
+static ADDRESS_MAP_START( royalmah_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x01, 0x01) AM_READ(AY8910_read_port_0_r)
+	AM_RANGE(0x02, 0x02) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x03, 0x03) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x10, 0x10) AM_READWRITE(input_port_11_r, royalmah_palbank_w)
+	AM_RANGE(0x11, 0x11) AM_READWRITE(input_port_10_r, royalmah_input_port_select_w)
+ADDRESS_MAP_END
 
-static PORT_WRITE_START( royalmah_writeport )
-	{ 0x02, 0x02, AY8910_write_port_0_w },
-	{ 0x03, 0x03, AY8910_control_port_0_w },
-	{ 0x10, 0x10, royalmah_palbank_w },
-	{ 0x11, 0x11, royalmah_input_port_select_w },
-PORT_END
+static ADDRESS_MAP_START( suzume_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x01, 0x01) AM_READ(AY8910_read_port_0_r)
+	AM_RANGE(0x02, 0x02) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x03, 0x03) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x10, 0x10) AM_READWRITE(input_port_11_r, royalmah_palbank_w)
+	AM_RANGE(0x11, 0x11) AM_READWRITE(input_port_10_r, royalmah_input_port_select_w)
+	AM_RANGE(0x80, 0x80) AM_READ(suzume_dsw_r)
+	AM_RANGE(0x81, 0x81) AM_WRITE(suzume_bank_w)
+ADDRESS_MAP_END
 
-static PORT_READ_START( suzume_readport )
-	{ 0x01, 0x01, AY8910_read_port_0_r },
-	{ 0x10, 0x10, input_port_11_r },
-	{ 0x11, 0x11, input_port_10_r },
-	{ 0x80, 0x80, suzume_dsw_r },
-PORT_END
+static ADDRESS_MAP_START( dondenmj_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x01, 0x01) AM_READ(AY8910_read_port_0_r)
+	AM_RANGE(0x02, 0x02) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x03, 0x03) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x10, 0x10) AM_READWRITE(input_port_11_r, royalmah_palbank_w)
+	AM_RANGE(0x11, 0x11) AM_READWRITE(input_port_10_r, royalmah_input_port_select_w)
+	AM_RANGE(0x85, 0x85) AM_READ(input_port_12_r)	/* DSW2*/
+	AM_RANGE(0x86, 0x86) AM_READ(input_port_13_r)	/* DSW3*/
+	AM_RANGE(0x87, 0x87) AM_WRITE(dynax_bank_w)
+ADDRESS_MAP_END
 
-static PORT_WRITE_START( suzume_writeport )
-	{ 0x02, 0x02, AY8910_write_port_0_w },
-	{ 0x03, 0x03, AY8910_control_port_0_w },
-	{ 0x10, 0x10, royalmah_palbank_w },
-	{ 0x11, 0x11, royalmah_input_port_select_w },
-	{ 0x81, 0x81, suzume_bank_w },
-PORT_END
+static ADDRESS_MAP_START( mjdiplob_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x01, 0x01) AM_READ(AY8910_read_port_0_r)
+	AM_RANGE(0x02, 0x02) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x03, 0x03) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x10, 0x10) AM_READWRITE(input_port_11_r, royalmah_palbank_w)
+	AM_RANGE(0x11, 0x11) AM_READWRITE(input_port_10_r, royalmah_input_port_select_w)
+	AM_RANGE(0x61, 0x61) AM_WRITE(tontonb_bank_w)
+	AM_RANGE(0x62, 0x62) AM_READ(input_port_12_r)	/* DSW2*/
+	AM_RANGE(0x63, 0x63) AM_READ(input_port_13_r)	/* DSW3*/
+ADDRESS_MAP_END
 
-static PORT_READ_START( dondenmj_readport )
-	{ 0x01, 0x01, AY8910_read_port_0_r },
-	{ 0x10, 0x10, input_port_11_r },
-	{ 0x11, 0x11, input_port_10_r },
-	{ 0x85, 0x85, input_port_12_r },	/* DSW2*/
-	{ 0x86, 0x86, input_port_13_r },	/* DSW3*/
-PORT_END
+static ADDRESS_MAP_START( tontonb_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x01, 0x01) AM_READ(AY8910_read_port_0_r)
+	AM_RANGE(0x02, 0x02) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x03, 0x03) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x10, 0x10) AM_READWRITE(input_port_11_r, royalmah_palbank_w)
+	AM_RANGE(0x11, 0x11) AM_READWRITE(input_port_10_r, royalmah_input_port_select_w)
+	AM_RANGE(0x44, 0x44) AM_WRITE(tontonb_bank_w)
+	AM_RANGE(0x46, 0x46) AM_READ(input_port_13_r)	/* DSW2*/
+	AM_RANGE(0x47, 0x47) AM_READ(input_port_12_r)	/* DSW3*/
+ADDRESS_MAP_END
 
-static PORT_WRITE_START( dondenmj_writeport )
-	{ 0x02, 0x02, AY8910_write_port_0_w },
-	{ 0x03, 0x03, AY8910_control_port_0_w },
-	{ 0x10, 0x10, royalmah_palbank_w },
-	{ 0x11, 0x11, royalmah_input_port_select_w },
-	{ 0x87, 0x87, dynax_bank_w },
-PORT_END
+static ADDRESS_MAP_START( majs101b_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x01, 0x01) AM_READ(AY8910_read_port_0_r)
+	AM_RANGE(0x02, 0x02) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x03, 0x03) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x10, 0x10) AM_READWRITE(input_port_11_r, royalmah_palbank_w)
+	AM_RANGE(0x11, 0x11) AM_READWRITE(input_port_10_r, royalmah_input_port_select_w)
+	AM_RANGE(0x00, 0x00) AM_READWRITE(majs101b_dsw_r, dynax_bank_w)
+ADDRESS_MAP_END
 
-static PORT_READ_START( mjdiplob_readport )
-	{ 0x01, 0x01, AY8910_read_port_0_r },
-	{ 0x10, 0x10, input_port_11_r },
-	{ 0x11, 0x11, input_port_10_r },
-	{ 0x62, 0x62, input_port_12_r },	/* DSW2*/
-	{ 0x63, 0x63, input_port_13_r },	/* DSW3*/
-PORT_END
-
-static PORT_WRITE_START( mjdiplob_writeport )
-	{ 0x02, 0x02, AY8910_write_port_0_w },
-	{ 0x03, 0x03, AY8910_control_port_0_w },
-	{ 0x10, 0x10, royalmah_palbank_w },
-	{ 0x11, 0x11, royalmah_input_port_select_w },
-	{ 0x61, 0x61, tontonb_bank_w },
-PORT_END
-
-static PORT_READ_START( tontonb_readport )
-	{ 0x01, 0x01, AY8910_read_port_0_r },
-	{ 0x10, 0x10, input_port_11_r },
-	{ 0x11, 0x11, input_port_10_r },
-	{ 0x46, 0x46, input_port_13_r },	/* DSW2*/
-	{ 0x47, 0x47, input_port_12_r },	/* DSW3*/
-PORT_END
-
-static PORT_WRITE_START( tontonb_writeport )
-	{ 0x02, 0x02, AY8910_write_port_0_w },
-	{ 0x03, 0x03, AY8910_control_port_0_w },
-	{ 0x10, 0x10, royalmah_palbank_w },
-	{ 0x11, 0x11, royalmah_input_port_select_w },
-	{ 0x44, 0x44, tontonb_bank_w },
-PORT_END
-
-static PORT_READ_START( majs101b_readport )
-	{ 0x01, 0x01, AY8910_read_port_0_r },
-	{ 0x10, 0x10, input_port_11_r },
-	{ 0x11, 0x11, input_port_10_r },
-	{ 0x00, 0x00, majs101b_dsw_r },
-PORT_END
-
-static PORT_WRITE_START( majs101b_writeport )
-	{ 0x02, 0x02, AY8910_write_port_0_w },
-	{ 0x03, 0x03, AY8910_control_port_0_w },
-	{ 0x10, 0x10, royalmah_palbank_w },
-	{ 0x11, 0x11, royalmah_input_port_select_w },
-	{ 0x00, 0x00, dynax_bank_w },
-PORT_END
-
-static PORT_READ_START( mjderngr_readport )
-	{ 0x01, 0x01, AY8910_read_port_0_r },
+static ADDRESS_MAP_START( mjderngr_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x01, 0x01) AM_READ(AY8910_read_port_0_r)
+	AM_RANGE(0x02, 0x02) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x03, 0x03) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x10, 0x10) AM_WRITE(mjderngr_coin_w)	/* palette bank is set separately*/
 /*	{ 0x10, 0x10, input_port_11_r },*/
-	{ 0x11, 0x11, input_port_10_r },
-	{ 0x40, 0x40, input_port_13_r },	/* DSW2*/
-	{ 0x4c, 0x4c, input_port_12_r },	/* DSW3*/
-PORT_END
-
-static PORT_WRITE_START( mjderngr_writeport )
-	{ 0x02, 0x02, AY8910_write_port_0_w },
-	{ 0x03, 0x03, AY8910_control_port_0_w },
-	{ 0x10, 0x10, mjderngr_coin_w },	/* palette bank is set separately*/
-	{ 0x11, 0x11, royalmah_input_port_select_w },
-	{ 0x20, 0x20, dynax_bank_w },
-	{ 0x60, 0x60, mjderngr_palbank_w },
-PORT_END
+	AM_RANGE(0x11, 0x11) AM_READWRITE(input_port_10_r, royalmah_input_port_select_w)
+	AM_RANGE(0x20, 0x20) AM_WRITE(dynax_bank_w)
+	AM_RANGE(0x40, 0x40) AM_READ(input_port_13_r)	/* DSW2*/
+	AM_RANGE(0x4c, 0x4c) AM_READ(input_port_12_r)	/* DSW3*/
+	AM_RANGE(0x60, 0x60) AM_WRITE(mjderngr_palbank_w)
+ADDRESS_MAP_END
 
 
 
@@ -1146,13 +1111,14 @@ static MACHINE_DRIVER_START( royalmah )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 3000000)        /* 3.00 MHz ? */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(royalmah_readport,royalmah_writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(royalmah_portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
 
+	MDRV_MACHINE_INIT(royalmah)
 	MDRV_NVRAM_HANDLER(generic_0fill)
 
 	/* video hardware */
@@ -1174,13 +1140,14 @@ static MACHINE_DRIVER_START( dondenmj )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("main", Z80, 8000000/2)	/* 4 MHz ? */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(dondenmj_readport,dondenmj_writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(dondenmj_portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
 
+	MDRV_MACHINE_INIT(royalmah)
 	MDRV_NVRAM_HANDLER(generic_0fill)
 
 	/* video hardware */
@@ -1201,35 +1168,35 @@ static MACHINE_DRIVER_START( suzume )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(dondenmj)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(suzume_readport,suzume_writeport)
+	MDRV_CPU_IO_MAP(suzume_portmap, 0)
 MACHINE_DRIVER_END
 
 static MACHINE_DRIVER_START( tontonb )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(dondenmj)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(tontonb_readport,tontonb_writeport)
+	MDRV_CPU_IO_MAP(tontonb_portmap, 0)
 MACHINE_DRIVER_END
 
 static MACHINE_DRIVER_START( mjdiplob )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(dondenmj)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(mjdiplob_readport,mjdiplob_writeport)
+	MDRV_CPU_IO_MAP(mjdiplob_portmap, 0)
 MACHINE_DRIVER_END
 
 static MACHINE_DRIVER_START( majs101b )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(dondenmj)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(majs101b_readport,majs101b_writeport)
+	MDRV_CPU_IO_MAP(majs101b_portmap, 0)
 MACHINE_DRIVER_END
 
 static MACHINE_DRIVER_START( mjderngr )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(dondenmj)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(mjderngr_readport,mjderngr_writeport)
+	MDRV_CPU_IO_MAP(mjderngr_portmap, 0)
 
 	MDRV_PALETTE_LENGTH(512)
 

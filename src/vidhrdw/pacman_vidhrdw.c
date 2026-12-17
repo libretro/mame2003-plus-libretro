@@ -174,7 +174,7 @@ VIDEO_START( pacman )
 	return 0;
 }
 
-WRITE_HANDLER( pacman_videoram_w )
+WRITE8_HANDLER( pacman_videoram_w )
 {
 	if (videoram[offset] != data)
 	{
@@ -183,7 +183,7 @@ WRITE_HANDLER( pacman_videoram_w )
 	}
 }
 
-WRITE_HANDLER( mspactwin_videoram_w )
+WRITE8_HANDLER( mspactwin_videoram_w )
 {
 	if (videoram[offset] != data)
 	{
@@ -193,7 +193,7 @@ WRITE_HANDLER( mspactwin_videoram_w )
 	}
 }
 
-WRITE_HANDLER( pacman_colorram_w )
+WRITE8_HANDLER( pacman_colorram_w )
 {
 	if (colorram[offset] != data)
 	{
@@ -202,7 +202,7 @@ WRITE_HANDLER( pacman_colorram_w )
 	}
 }
 
-WRITE_HANDLER( pacman_flipscreen_w )
+WRITE8_HANDLER( pacman_flipscreen_w )
 {
 	if (flipscreen != (data & 1))
 	{
@@ -387,7 +387,7 @@ VIDEO_START( pengo )
     return 0;
 }
 
-WRITE_HANDLER( pengo_palettebank_w )
+WRITE8_HANDLER( pengo_palettebank_w )
 {
 	if (palettebank != data)
 	{
@@ -396,7 +396,7 @@ WRITE_HANDLER( pengo_palettebank_w )
 	}
 }
 
-WRITE_HANDLER( pengo_colortablebank_w )
+WRITE8_HANDLER( pengo_colortablebank_w )
 {
 	if (colortablebank != data)
 	{
@@ -405,7 +405,7 @@ WRITE_HANDLER( pengo_colortablebank_w )
 	}
 }
 
-WRITE_HANDLER( pengo_gfxbank_w )
+WRITE8_HANDLER( pengo_gfxbank_w )
 {
 	if (charbank != (data & 1))
 	{
@@ -422,7 +422,7 @@ Van Van
 
 **************************************************************************/
 
-WRITE_HANDLER( vanvan_bgcolor_w )
+WRITE8_HANDLER( vanvan_bgcolor_w )
 {
 	int c = 0xaa * (data & 1);
 	palette_set_color(0,c,c,c);
@@ -503,13 +503,13 @@ VIDEO_UPDATE( s2650games )
 	}
 }
 
-WRITE_HANDLER( s2650games_videoram_w )
+WRITE8_HANDLER( s2650games_videoram_w )
 {
 	videoram[offset] = data;
 	tilemap_mark_tile_dirty(tilemap,offset);
 }
 
-WRITE_HANDLER( s2650games_colorram_w )
+WRITE8_HANDLER( s2650games_colorram_w )
 {
 	int i;
 	colorram[offset & 0x1f] = data;
@@ -517,12 +517,12 @@ WRITE_HANDLER( s2650games_colorram_w )
 		tilemap_mark_tile_dirty(tilemap, i);
 }
 
-WRITE_HANDLER( s2650games_scroll_w )
+WRITE8_HANDLER( s2650games_scroll_w )
 {
 	tilemap_set_scrolly(tilemap, offset, data);
 }
 
-WRITE_HANDLER( s2650games_tilesbank_w )
+WRITE8_HANDLER( s2650games_tilesbank_w )
 {
 	tiles_bankram[offset] = data;
 	tilemap_mark_all_tiles_dirty(tilemap);
@@ -630,7 +630,7 @@ VIDEO_START( jrpacman )
 	return 0;
 }
 
-WRITE_HANDLER( jrpacman_videoram_w )
+WRITE8_HANDLER( jrpacman_videoram_w )
 {
 	if (videoram[offset] != data)
 	{
@@ -639,7 +639,7 @@ WRITE_HANDLER( jrpacman_videoram_w )
 	}
 }
 
-WRITE_HANDLER( jrpacman_charbank_w )
+WRITE8_HANDLER( jrpacman_charbank_w )
 {
 	if (charbank != (data & 1))
 	{
@@ -648,12 +648,12 @@ WRITE_HANDLER( jrpacman_charbank_w )
 	}
 }
 
-WRITE_HANDLER( jrpacman_spritebank_w )
+WRITE8_HANDLER( jrpacman_spritebank_w )
 {
 	spritebank = (data & 1);
 }
 
-WRITE_HANDLER( jrpacman_scroll_w )
+WRITE8_HANDLER( jrpacman_scroll_w )
 {
 	int i;
 	for( i = 2; i < 34; i++ )
@@ -662,7 +662,7 @@ WRITE_HANDLER( jrpacman_scroll_w )
 	}
 }
 
-WRITE_HANDLER( jrpacman_bgpriority_w )
+WRITE8_HANDLER( jrpacman_bgpriority_w )
 {
 	bgpriority = (data & 1);
 }

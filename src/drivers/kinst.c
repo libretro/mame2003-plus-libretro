@@ -78,10 +78,10 @@ static void kinst_register_state(void)
 
 static MACHINE_INIT( kinst )
 {
-	cpu_setbank(1, rambase1 + 0x1000/4);
-	cpu_setbank(2, rombase);
-	cpu_setbank(3, rambase1);
-	cpu_setbank(4, rambase2 + 0x90000/4);
+	memory_set_bankptr(1, rambase1 + 0x1000/4);
+	memory_set_bankptr(2, rombase);
+	memory_set_bankptr(3, rambase1);
+	memory_set_bankptr(4, rambase2 + 0x90000/4);
 
 	ide_controller_reset(0);
 
@@ -99,20 +99,20 @@ static MACHINE_INIT( kinst )
 
 static void irq0_stop(int param)
 {
-	cpu_set_irq_line(0, 0, CLEAR_LINE);
+	cpunum_set_input_line(0, 0, CLEAR_LINE);
 }
 
 
 static INTERRUPT_GEN( irq0_start )
 {
-	cpu_set_irq_line(0, 0, ASSERT_LINE);
+	cpunum_set_input_line(0, 0, ASSERT_LINE);
 	timer_adjust(irq0_timer, TIME_IN_USEC(50), 0, 0);
 }
 
 
 static void ide_interrupt(int state)
 {
-	cpu_set_irq_line(0, 1, state);
+	cpunum_set_input_line(0, 1, state);
 }
 
 
@@ -307,7 +307,7 @@ static void kinst_install_speedup(void)
 
 	/* the Count delay loop */
 	kinst_speedup_pc = info->pc;
-	kinst_speedup = install_mem_read32_handler(0, info->address, info->address + 3, kinst_speedup_r);
+	kinst_speedup = memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, info->address, info->address + 3, 0, 0, kinst_speedup_r);
 
 	/* the loops waiting for an interrupt in Cause (VBLANK, IRQ 0, and the others) are
 	   skipped exactly by the MIPS3 core; the input port at $a0 can be read inside them */
@@ -354,32 +354,18 @@ static void kinst_install_speedup(void)
  *
  *************************************/
 
-static MEMORY_READ32_START( main_readmem )
-	{ 0x00000000, 0x00000fff, MRA32_BANK4 },
-	{ 0x00001000, 0x0007ffff, MRA32_BANK1 },	/* -> rambase1 + 0x1000 */
-	{ 0x80000000, 0x8007ffff, MRA32_RAM },
-	{ 0x88000000, 0x887fffff, MRA32_RAM },
-	{ 0x9fc00000, 0x9fc7ffff, MRA32_BANK2 },	/* -> rombase */
-	{ 0xa0000000, 0xa007ffff, MRA32_BANK3 },	/* -> rambase1 */
-	{ 0xb0000080, 0xb00000ff, kinst_control_r },
-	{ 0xb0000100, 0xb000013f, ide_controller_r },
-	{ 0xb0000170, 0xb0000173, ide_controller_extra_r },
-	{ 0xbfc00000, 0xbfc7ffff, MRA32_ROM },
-MEMORY_END
-
-
-static MEMORY_WRITE32_START( main_writemem )
-	{ 0x00000000, 0x00000fff, MWA32_BANK4 },
-	{ 0x00001000, 0x0007ffff, MWA32_BANK1 },
-	{ 0x80000000, 0x8007ffff, MWA32_RAM, &rambase1 },
-	{ 0x88000000, 0x887fffff, MWA32_RAM, &rambase2 },
-	{ 0x9fc00000, 0x9fc7ffff, MWA32_ROM },
-	{ 0xa0000000, 0xa007ffff, MWA32_BANK3 },
-	{ 0xb0000080, 0xb00000ff, kinst_control_w, &kinst_control },
-	{ 0xb0000100, 0xb000013f, ide_controller_w },
-	{ 0xb0000170, 0xb0000173, ide_controller_extra_w },
-	{ 0xbfc00000, 0xbfc7ffff, MWA32_ROM, &rombase },
-MEMORY_END
+static ADDRESS_MAP_START( main_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x00000000, 0x00000fff) AM_READWRITE(MRA32_BANK4, MWA32_BANK4)
+	AM_RANGE(0x00001000, 0x0007ffff) AM_READWRITE(MRA32_BANK1, MWA32_BANK1)	/* -> rambase1 + 0x1000 */
+	AM_RANGE(0x80000000, 0x8007ffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&rambase1)
+	AM_RANGE(0x88000000, 0x887fffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&rambase2)
+	AM_RANGE(0x9fc00000, 0x9fc7ffff) AM_READWRITE(MRA32_BANK2, MWA32_ROM)	/* -> rombase */
+	AM_RANGE(0xa0000000, 0xa007ffff) AM_READWRITE(MRA32_BANK3, MWA32_BANK3)	/* -> rambase1 */
+	AM_RANGE(0xb0000080, 0xb00000ff) AM_READWRITE(kinst_control_r, kinst_control_w) AM_BASE(&kinst_control)
+	AM_RANGE(0xb0000100, 0xb000013f) AM_READWRITE(ide_controller_r, ide_controller_w)
+	AM_RANGE(0xb0000170, 0xb0000173) AM_READWRITE(ide_controller_extra_r, ide_controller_extra_w)
+	AM_RANGE(0xbfc00000, 0xbfc7ffff) AM_READWRITE(MRA32_ROM, MWA32_ROM) AM_BASE(&rombase)
+ADDRESS_MAP_END
 
 
 
@@ -615,7 +601,7 @@ MACHINE_DRIVER_START( kinst )
 	/* basic machine hardware */
 	MDRV_CPU_ADD(R4600LE, MASTER_CLOCK*2)
 	MDRV_CPU_CONFIG(config)
-	MDRV_CPU_MEMORY(main_readmem,main_writemem)
+	MDRV_CPU_PROGRAM_MAP(main_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_start,1)
 
 	MDRV_FRAMES_PER_SECOND(MASTER_CLOCK / 8.0 / (406 * 261))	/* 58.98 Hz, as in current MAME */

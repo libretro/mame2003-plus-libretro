@@ -30,6 +30,8 @@ Static Program ROM (48K bytes)            4000-FFFF   R    D0-D7
 
 ****************************************************************************/
 
+#include "driver.h"
+#include "state.h"
 #include "machine/atarigen.h"
 #include "sndhrdw/atarijsa.h"
 #include "cpu/m6502/m6502.h"
@@ -60,12 +62,12 @@ static UINT8 oki6295_volume;
 
 static void update_all_volumes(void);
 
-static READ_HANDLER( jsa1_io_r );
-static WRITE_HANDLER( jsa1_io_w );
-static READ_HANDLER( jsa2_io_r );
-static WRITE_HANDLER( jsa2_io_w );
-static READ_HANDLER( jsa3_io_r );
-static WRITE_HANDLER( jsa3_io_w );
+static READ8_HANDLER( jsa1_io_r );
+static WRITE8_HANDLER( jsa1_io_w );
+static READ8_HANDLER( jsa2_io_r );
+static WRITE8_HANDLER( jsa2_io_w );
+static READ8_HANDLER( jsa3_io_r );
+static WRITE8_HANDLER( jsa3_io_w );
 
 
 /*************************************
@@ -109,11 +111,21 @@ void atarijsa_init(int cpunum, int inputport, int testport, int testmask)
 		}
 	}
 
+	state_save_register_UINT8("atarijsa", 0, "speech_data", &speech_data, 1);
+	state_save_register_UINT8("atarijsa", 0, "last_ctl", &last_ctl, 1);
+	state_save_register_UINT32("atarijsa", 0, "oki6295_bank_base", &oki6295_bank_base, 1);
+	state_save_register_UINT8("atarijsa", 0, "overall_volume", &overall_volume, 1);
+	state_save_register_UINT8("atarijsa", 0, "pokey_volume", &pokey_volume, 1);
+	state_save_register_UINT8("atarijsa", 0, "ym2151_volume", &ym2151_volume, 1);
+	state_save_register_UINT8("atarijsa", 0, "tms5220_volume", &tms5220_volume, 1);
+	state_save_register_UINT8("atarijsa", 0, "oki6295_volume", &oki6295_volume, 1);
+	state_save_register_func_postload(update_all_volumes);
+
 	/* install POKEY memory handlers */
 	if (has_pokey)
 	{
-		install_mem_read_handler(cpunum, 0x2c00, 0x2c0f, pokey1_r);
-		install_mem_write_handler(cpunum, 0x2c00, 0x2c0f, pokey1_w);
+		memory_install_read8_handler(cpunum, ADDRESS_SPACE_PROGRAM, 0x2c00, 0x2c0f, 0, 0, pokey1_r);
+		memory_install_write8_handler(cpunum, ADDRESS_SPACE_PROGRAM, 0x2c00, 0x2c0f, 0, 0, pokey1_w);
 	}
 
 	atarijsa_reset();
@@ -165,7 +177,7 @@ void atarijsa_reset(void)
  *
  *************************************/
 
-static READ_HANDLER( jsa1_io_r )
+static READ8_HANDLER( jsa1_io_r )
 {
 	int result = 0xff;
 
@@ -213,7 +225,7 @@ static READ_HANDLER( jsa1_io_r )
 }
 
 
-static WRITE_HANDLER( jsa1_io_w )
+static WRITE8_HANDLER( jsa1_io_w )
 {
 	switch (offset & 0x206)
 	{
@@ -289,7 +301,7 @@ static WRITE_HANDLER( jsa1_io_w )
  *
  *************************************/
 
-static READ_HANDLER( jsa2_io_r )
+static READ8_HANDLER( jsa2_io_r )
 {
 	int result = 0xff;
 
@@ -339,7 +351,7 @@ static READ_HANDLER( jsa2_io_r )
 }
 
 
-static WRITE_HANDLER( jsa2_io_w )
+static WRITE8_HANDLER( jsa2_io_w )
 {
 	switch (offset & 0x206)
 	{
@@ -410,7 +422,7 @@ static WRITE_HANDLER( jsa2_io_w )
  *
  *************************************/
 
-static READ_HANDLER( jsa3_io_r )
+static READ8_HANDLER( jsa3_io_r )
 {
 	int result = 0xff;
 
@@ -458,7 +470,7 @@ static READ_HANDLER( jsa3_io_r )
 }
 
 
-static WRITE_HANDLER( jsa3_io_w )
+static WRITE8_HANDLER( jsa3_io_w )
 {
 	switch (offset & 0x206)
 	{
@@ -541,7 +553,7 @@ static WRITE_HANDLER( jsa3_io_w )
  *
  *************************************/
 
-static READ_HANDLER( jsa3s_io_r )
+static READ8_HANDLER( jsa3s_io_r )
 {
 	int result = 0xff;
 
@@ -594,7 +606,7 @@ static READ_HANDLER( jsa3s_io_r )
 }
 
 
-static WRITE_HANDLER( jsa3s_io_w )
+static WRITE8_HANDLER( jsa3s_io_w )
 {
 	switch (offset & 0x206)
 	{
@@ -700,72 +712,46 @@ static void update_all_volumes(void)
  *
  *************************************/
 
-MEMORY_READ_START( atarijsa1_readmem )
-	{ 0x0000, 0x1fff, MRA_RAM },
-	{ 0x2000, 0x2001, YM2151_status_port_0_r },
-	{ 0x2800, 0x2bff, jsa1_io_r },
-	{ 0x3000, 0xffff, MRA_ROM },
-MEMORY_END
+ADDRESS_MAP_START( atarijsa1_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_RAM
+	AM_RANGE(0x2000, 0x2001) AM_READ(YM2151_status_port_0_r)
+	AM_RANGE(0x2000, 0x2000) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0x2001, 0x2001) AM_WRITE(YM2151_data_port_0_w)
+	AM_RANGE(0x2800, 0x2bff) AM_READWRITE(jsa1_io_r, jsa1_io_w)
+	AM_RANGE(0x3000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x2002, 0x27ff) AM_RAM
+	AM_RANGE(0x2c00, 0x2fff) AM_RAM
+ADDRESS_MAP_END
 
 
-MEMORY_WRITE_START( atarijsa1_writemem )
-	{ 0x0000, 0x1fff, MWA_RAM },
-	{ 0x2000, 0x2000, YM2151_register_port_0_w },
-	{ 0x2001, 0x2001, YM2151_data_port_0_w },
-	{ 0x2800, 0x2bff, jsa1_io_w },
-	{ 0x3000, 0xffff, MWA_ROM },
-MEMORY_END
+ADDRESS_MAP_START( atarijsa2_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_RAM
+	AM_RANGE(0x2000, 0x2001) AM_READ(YM2151_status_port_0_r)
+	AM_RANGE(0x2000, 0x2000) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0x2001, 0x2001) AM_WRITE(YM2151_data_port_0_w)
+	AM_RANGE(0x2800, 0x2bff) AM_READWRITE(jsa2_io_r, jsa2_io_w)
+	AM_RANGE(0x3000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
 
-MEMORY_READ_START( atarijsa2_readmem )
-	{ 0x0000, 0x1fff, MRA_RAM },
-	{ 0x2000, 0x2001, YM2151_status_port_0_r },
-	{ 0x2800, 0x2bff, jsa2_io_r },
-	{ 0x3000, 0xffff, MRA_ROM },
-MEMORY_END
+ADDRESS_MAP_START( atarijsa3_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_RAM
+	AM_RANGE(0x2000, 0x2001) AM_READ(YM2151_status_port_0_r)
+	AM_RANGE(0x2000, 0x2000) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0x2001, 0x2001) AM_WRITE(YM2151_data_port_0_w)
+	AM_RANGE(0x2800, 0x2bff) AM_READWRITE(jsa3_io_r, jsa3_io_w)
+	AM_RANGE(0x3000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
 
-MEMORY_WRITE_START( atarijsa2_writemem )
-	{ 0x0000, 0x1fff, MWA_RAM },
-	{ 0x2000, 0x2000, YM2151_register_port_0_w },
-	{ 0x2001, 0x2001, YM2151_data_port_0_w },
-	{ 0x2800, 0x2bff, jsa2_io_w },
-	{ 0x3000, 0xffff, MWA_ROM },
-MEMORY_END
-
-
-MEMORY_READ_START( atarijsa3_readmem )
-	{ 0x0000, 0x1fff, MRA_RAM },
-	{ 0x2000, 0x2001, YM2151_status_port_0_r },
-	{ 0x2800, 0x2bff, jsa3_io_r },
-	{ 0x3000, 0xffff, MRA_ROM },
-MEMORY_END
-
-
-MEMORY_WRITE_START( atarijsa3_writemem )
-	{ 0x0000, 0x1fff, MWA_RAM },
-	{ 0x2000, 0x2000, YM2151_register_port_0_w },
-	{ 0x2001, 0x2001, YM2151_data_port_0_w },
-	{ 0x2800, 0x2bff, jsa3_io_w },
-	{ 0x3000, 0xffff, MWA_ROM },
-MEMORY_END
-
-
-MEMORY_READ_START( atarijsa3s_readmem )
-	{ 0x0000, 0x1fff, MRA_RAM },
-	{ 0x2000, 0x2001, YM2151_status_port_0_r },
-	{ 0x2800, 0x2bff, jsa3s_io_r },
-	{ 0x3000, 0xffff, MRA_ROM },
-MEMORY_END
-
-
-MEMORY_WRITE_START( atarijsa3s_writemem )
-	{ 0x0000, 0x1fff, MWA_RAM },
-	{ 0x2000, 0x2000, YM2151_register_port_0_w },
-	{ 0x2001, 0x2001, YM2151_data_port_0_w },
-	{ 0x2800, 0x2bff, jsa3s_io_w },
-	{ 0x3000, 0xffff, MWA_ROM },
-MEMORY_END
+ADDRESS_MAP_START( atarijsa3s_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_RAM
+	AM_RANGE(0x2000, 0x2001) AM_READ(YM2151_status_port_0_r)
+	AM_RANGE(0x2000, 0x2000) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0x2001, 0x2001) AM_WRITE(YM2151_data_port_0_w)
+	AM_RANGE(0x2800, 0x2bff) AM_READWRITE(jsa3s_io_r, jsa3s_io_w)
+	AM_RANGE(0x3000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
 
 
@@ -839,7 +825,7 @@ MACHINE_DRIVER_START( jsa_i_stereo )
 	
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("jsa", M6502, ATARI_CLOCK_3MHz/2)
-	MDRV_CPU_MEMORY(atarijsa1_readmem,atarijsa1_writemem)
+	MDRV_CPU_PROGRAM_MAP(atarijsa1_map,0)
 	MDRV_CPU_PERIODIC_INT(atarigen_6502_irq_gen,(UINT32)(1000000000.0/((double)ATARI_CLOCK_3MHz/4/16/16/14)))
 	
 	/* sound hardware */
@@ -888,7 +874,7 @@ MACHINE_DRIVER_START( jsa_ii_mono )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(jsa_i_stereo)
 	MDRV_CPU_MODIFY("jsa")
-	MDRV_CPU_MEMORY(atarijsa2_readmem,atarijsa2_writemem)
+	MDRV_CPU_PROGRAM_MAP(atarijsa2_map,0)
 	
 	/* sound hardware */
 	MDRV_SOUND_ATTRIBUTES(0)
@@ -902,7 +888,7 @@ MACHINE_DRIVER_START( jsa_iii_mono )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(jsa_ii_mono)
 	MDRV_CPU_MODIFY("jsa")
-	MDRV_CPU_MEMORY(atarijsa3_readmem,atarijsa3_writemem)
+	MDRV_CPU_PROGRAM_MAP(atarijsa3_map,0)
 MACHINE_DRIVER_END
 
 
@@ -923,7 +909,7 @@ MACHINE_DRIVER_START( jsa_iiis_stereo )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(jsa_iii_mono)
 	MDRV_CPU_MODIFY("jsa")
-	MDRV_CPU_MEMORY(atarijsa3s_readmem,atarijsa3s_writemem)
+	MDRV_CPU_PROGRAM_MAP(atarijsa3s_map,0)
 	
 	/* sound hardware */
 	MDRV_SOUND_ATTRIBUTES(SOUND_SUPPORTS_STEREO)

@@ -59,6 +59,7 @@ bottom line of the screen
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 /* These are defined in machine/stactics.c */
@@ -152,6 +153,18 @@ static unsigned char stactics_special_chars[32*8] = {
 
 static int firebeam_state;
 static int old_firebeam_state;
+
+static void stactics_video_postload(void)
+{
+    memset(dirty_videoram_b,1,videoram_size);
+    memset(dirty_videoram_d,1,videoram_size);
+    memset(dirty_videoram_e,1,videoram_size);
+    memset(dirty_videoram_f,1,videoram_size);
+    memset(dirty_chardata_b,1,DIRTY_CHARDATA_SIZE);
+    memset(dirty_chardata_d,1,DIRTY_CHARDATA_SIZE);
+    memset(dirty_chardata_e,1,DIRTY_CHARDATA_SIZE);
+    memset(dirty_chardata_f,1,DIRTY_CHARDATA_SIZE);
+}
 
 PALETTE_INIT( stactics )
 {
@@ -327,11 +340,25 @@ VIDEO_START( stactics )
     stactics_horiz_pos = 0;
     *stactics_motor_on = 0;
 
+    state_save_register_int("stactics", 0, "vblank_count", &stactics_vblank_count);
+    state_save_register_int("stactics", 0, "shot_standby", &stactics_shot_standby);
+    state_save_register_int("stactics", 0, "shot_arrive", &stactics_shot_arrive);
+    state_save_register_int("stactics", 0, "d_offset", &d_offset);
+    state_save_register_int("stactics", 0, "e_offset", &e_offset);
+    state_save_register_int("stactics", 0, "f_offset", &f_offset);
+    state_save_register_int("stactics", 0, "palette_select", &palette_select);
+    state_save_register_int("stactics", 0, "states_per_frame", &states_per_frame);
+    state_save_register_int("stactics", 0, "firebeam_state", &firebeam_state);
+    state_save_register_int("stactics", 0, "old_firebeam_state", &old_firebeam_state);
+    state_save_register_int("stactics", 0, "vert_pos", &stactics_vert_pos);
+    state_save_register_int("stactics", 0, "horiz_pos", &stactics_horiz_pos);
+    state_save_register_func_postload(stactics_video_postload);
+
     return 0;
 }
 
 
-WRITE_HANDLER( stactics_palette_w )
+WRITE8_HANDLER( stactics_palette_w )
 {
     int old_palette_select = palette_select;
 
@@ -358,7 +385,7 @@ WRITE_HANDLER( stactics_palette_w )
 }
 
 
-WRITE_HANDLER( stactics_scroll_ram_w )
+WRITE8_HANDLER( stactics_scroll_ram_w )
 {
     int temp;
 
@@ -390,7 +417,7 @@ WRITE_HANDLER( stactics_scroll_ram_w )
     }
 }
 
-WRITE_HANDLER( stactics_speed_latch_w )
+WRITE8_HANDLER( stactics_speed_latch_w )
 {
     /* This writes to a shift register which is clocked by   */
     /* a 555 oscillator.  This value determines the speed of */
@@ -414,17 +441,17 @@ WRITE_HANDLER( stactics_speed_latch_w )
     states_per_frame = num_rising_edges*19/8;
 }
 
-WRITE_HANDLER( stactics_shot_trigger_w )
+WRITE8_HANDLER( stactics_shot_trigger_w )
 {
     stactics_shot_standby = 0;
 }
 
-WRITE_HANDLER( stactics_shot_flag_clear_w )
+WRITE8_HANDLER( stactics_shot_flag_clear_w )
 {
     stactics_shot_arrive = 0;
 }
 
-WRITE_HANDLER( stactics_videoram_b_w )
+WRITE8_HANDLER( stactics_videoram_b_w )
 {
     if (stactics_videoram_b[offset] != data)
     {
@@ -433,7 +460,7 @@ WRITE_HANDLER( stactics_videoram_b_w )
     }
 }
 
-WRITE_HANDLER( stactics_chardata_b_w )
+WRITE8_HANDLER( stactics_chardata_b_w )
 {
     if (stactics_chardata_b[offset] != data)
     {
@@ -442,7 +469,7 @@ WRITE_HANDLER( stactics_chardata_b_w )
     }
 }
 
-WRITE_HANDLER( stactics_videoram_d_w )
+WRITE8_HANDLER( stactics_videoram_d_w )
 {
     if (stactics_videoram_d[offset] != data)
     {
@@ -451,7 +478,7 @@ WRITE_HANDLER( stactics_videoram_d_w )
     }
 }
 
-WRITE_HANDLER( stactics_chardata_d_w )
+WRITE8_HANDLER( stactics_chardata_d_w )
 {
     if (stactics_chardata_d[offset] != data)
     {
@@ -460,7 +487,7 @@ WRITE_HANDLER( stactics_chardata_d_w )
     }
 }
 
-WRITE_HANDLER( stactics_videoram_e_w )
+WRITE8_HANDLER( stactics_videoram_e_w )
 {
     if (stactics_videoram_e[offset] != data)
     {
@@ -469,7 +496,7 @@ WRITE_HANDLER( stactics_videoram_e_w )
     }
 }
 
-WRITE_HANDLER( stactics_chardata_e_w )
+WRITE8_HANDLER( stactics_chardata_e_w )
 {
     if (stactics_chardata_e[offset] != data)
     {
@@ -478,7 +505,7 @@ WRITE_HANDLER( stactics_chardata_e_w )
     }
 }
 
-WRITE_HANDLER( stactics_videoram_f_w )
+WRITE8_HANDLER( stactics_videoram_f_w )
 {
     if (stactics_videoram_f[offset] != data)
     {
@@ -487,7 +514,7 @@ WRITE_HANDLER( stactics_videoram_f_w )
     }
 }
 
-WRITE_HANDLER( stactics_chardata_f_w )
+WRITE8_HANDLER( stactics_chardata_f_w )
 {
     if (stactics_chardata_f[offset] != data)
     {

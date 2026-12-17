@@ -325,37 +325,37 @@ VIDEO_START( robokid )
   Memory handler
 ***************************************************************************/
 
-WRITE_HANDLER( omegaf_bg0_bank_w )
+WRITE8_HANDLER( omegaf_bg0_bank_w )
 {
 	omegaf_bg0_bank = data & bank_mask;
 }
 
-WRITE_HANDLER( omegaf_bg1_bank_w )
+WRITE8_HANDLER( omegaf_bg1_bank_w )
 {
 	omegaf_bg1_bank = data & bank_mask;
 }
 
-WRITE_HANDLER( omegaf_bg2_bank_w )
+WRITE8_HANDLER( omegaf_bg2_bank_w )
 {
 	omegaf_bg2_bank = data & bank_mask;
 }
 
-READ_HANDLER( omegaf_bg0_videoram_r )
+READ8_HANDLER( omegaf_bg0_videoram_r )
 {
 	return omegaf_bg0_videoram[ (omegaf_bg0_bank << 10) | offset ];
 }
 
-READ_HANDLER( omegaf_bg1_videoram_r )
+READ8_HANDLER( omegaf_bg1_videoram_r )
 {
 	return omegaf_bg1_videoram[ (omegaf_bg1_bank << 10) | offset ];
 }
 
-READ_HANDLER( omegaf_bg2_videoram_r )
+READ8_HANDLER( omegaf_bg2_videoram_r )
 {
 	return omegaf_bg2_videoram[ (omegaf_bg2_bank << 10) | offset ];
 }
 
-WRITE_HANDLER( omegaf_bg0_videoram_w )
+WRITE8_HANDLER( omegaf_bg0_videoram_w )
 {
 	int address;
 	int tile_index;
@@ -370,7 +370,7 @@ WRITE_HANDLER( omegaf_bg0_videoram_w )
 	}
 }
 
-WRITE_HANDLER( omegaf_bg1_videoram_w )
+WRITE8_HANDLER( omegaf_bg1_videoram_w )
 {
 	int address;
 	int tile_index;
@@ -385,7 +385,7 @@ WRITE_HANDLER( omegaf_bg1_videoram_w )
 	}
 }
 
-WRITE_HANDLER( omegaf_bg2_videoram_w )
+WRITE8_HANDLER( omegaf_bg2_videoram_w )
 {
 	int address;
 	int tile_index;
@@ -400,7 +400,7 @@ WRITE_HANDLER( omegaf_bg2_videoram_w )
 	}
 }
 
-WRITE_HANDLER( robokid_bg0_videoram_w )
+WRITE8_HANDLER( robokid_bg0_videoram_w )
 {
 	int address;
 	int tile_index;
@@ -415,7 +415,7 @@ WRITE_HANDLER( robokid_bg0_videoram_w )
 	}
 }
 
-WRITE_HANDLER( robokid_bg1_videoram_w )
+WRITE8_HANDLER( robokid_bg1_videoram_w )
 {
 	int address;
 	int tile_index;
@@ -430,7 +430,7 @@ WRITE_HANDLER( robokid_bg1_videoram_w )
 	}
 }
 
-WRITE_HANDLER( robokid_bg2_videoram_w )
+WRITE8_HANDLER( robokid_bg2_videoram_w )
 {
 	int address;
 	int tile_index;
@@ -445,7 +445,7 @@ WRITE_HANDLER( robokid_bg2_videoram_w )
 	}
 }
 
-WRITE_HANDLER( omegaf_bg0_scrollx_w )
+WRITE8_HANDLER( omegaf_bg0_scrollx_w )
 {
 	int scrollx;
 
@@ -456,7 +456,7 @@ WRITE_HANDLER( omegaf_bg0_scrollx_w )
 	tilemap_set_scrollx( bg0_tilemap, 0, scrollx );
 }
 
-WRITE_HANDLER( omegaf_bg0_scrolly_w )
+WRITE8_HANDLER( omegaf_bg0_scrolly_w )
 {
 	int scrolly;
 
@@ -467,7 +467,7 @@ WRITE_HANDLER( omegaf_bg0_scrolly_w )
 	tilemap_set_scrolly( bg0_tilemap, 0, scrolly );
 }
 
-WRITE_HANDLER( omegaf_bg1_scrollx_w )
+WRITE8_HANDLER( omegaf_bg1_scrollx_w )
 {
 	int scrollx;
 
@@ -478,7 +478,7 @@ WRITE_HANDLER( omegaf_bg1_scrollx_w )
 	tilemap_set_scrollx( bg1_tilemap, 0, scrollx );
 }
 
-WRITE_HANDLER( omegaf_bg1_scrolly_w )
+WRITE8_HANDLER( omegaf_bg1_scrolly_w )
 {
 	int scrolly;
 
@@ -489,7 +489,7 @@ WRITE_HANDLER( omegaf_bg1_scrolly_w )
 	tilemap_set_scrolly( bg1_tilemap, 0, scrolly );
 }
 
-WRITE_HANDLER( omegaf_bg2_scrollx_w )
+WRITE8_HANDLER( omegaf_bg2_scrollx_w )
 {
 	int scrollx;
 
@@ -500,7 +500,7 @@ WRITE_HANDLER( omegaf_bg2_scrollx_w )
 	tilemap_set_scrollx( bg2_tilemap, 0, scrollx );
 }
 
-WRITE_HANDLER( omegaf_bg2_scrolly_w )
+WRITE8_HANDLER( omegaf_bg2_scrolly_w )
 {
 	int scrolly;
 
@@ -511,7 +511,7 @@ WRITE_HANDLER( omegaf_bg2_scrolly_w )
 	tilemap_set_scrolly( bg2_tilemap, 0, scrolly );
 }
 
-WRITE_HANDLER( omegaf_fgvideoram_w )
+WRITE8_HANDLER( omegaf_fgvideoram_w )
 {
 	if (omegaf_fg_videoram[offset] != data)
 	{
@@ -520,25 +520,25 @@ WRITE_HANDLER( omegaf_fgvideoram_w )
 	}
 }
 
-WRITE_HANDLER( omegaf_bg0_enabled_w )
+WRITE8_HANDLER( omegaf_bg0_enabled_w )
 {
 	if (bg0_enabled != data)
 		bg0_enabled = data;
 }
 
-WRITE_HANDLER( omegaf_bg1_enabled_w )
+WRITE8_HANDLER( omegaf_bg1_enabled_w )
 {
 	if (bg1_enabled != data)
 		bg1_enabled = data;
 }
 
-WRITE_HANDLER( omegaf_bg2_enabled_w )
+WRITE8_HANDLER( omegaf_bg2_enabled_w )
 {
 	if (bg2_enabled != data)
 		bg2_enabled = data;
 }
 
-WRITE_HANDLER( omegaf_sprite_overdraw_w )
+WRITE8_HANDLER( omegaf_sprite_overdraw_w )
 {
 	log_cb(RETRO_LOG_DEBUG, LOGPRE  "sprite overdraw flag : %02x\n", data );
 	if (sprite_overdraw_enabled != (data & 1))
@@ -548,7 +548,7 @@ WRITE_HANDLER( omegaf_sprite_overdraw_w )
 	}
 }
 
-WRITE_HANDLER( omegaf_flipscreen_w )
+WRITE8_HANDLER( omegaf_flipscreen_w )
 {
 	flip_screen_set(data & 0x80);
 }

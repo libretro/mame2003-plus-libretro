@@ -71,17 +71,8 @@ void sh3_set_jit(int enable);
 /* the total number of cycles run */
 UINT32 sh3_total_cycles_lo(void);
 
-void sh3_init(void);
-void sh3_reset(void *param);
-void sh3_exit(void);
-int sh3_execute(int cycles);
-unsigned sh3_get_context(void *dst);
-void sh3_set_context(void *src);
-unsigned sh3_get_reg(int regnum);
-void sh3_set_reg(int regnum, unsigned val);
-void sh3_set_irq_line(int irqline, int state);
-void sh3_set_irq_callback(int (*callback)(int irqline));
-const char *sh3_info(void *context, int regnum);
-unsigned sh3_dasm(char *buffer, unsigned pc);
+void sh3_get_info(UINT32 state, union cpuinfo *info);
+union cpuinfo;
+void sh3_get_info(UINT32 state, union cpuinfo *info);
 
 #endif

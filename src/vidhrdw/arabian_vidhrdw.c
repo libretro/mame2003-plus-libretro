@@ -7,6 +7,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "arabian.h"
 
@@ -161,6 +162,8 @@ PALETTE_INIT( arabian )
  *
  *************************************/
 
+void arabian_driver_register_state(void);
+
 VIDEO_START( arabian )
 {
 	UINT8 *gfxbase = memory_region(REGION_GFX1);
@@ -220,6 +223,13 @@ VIDEO_START( arabian )
 		converted_gfx[offs * 4 + 0] = p4;
 	}
 
+	state_save_register_UINT8("arabian", 0, "main_bitmap", main_bitmap, BITMAP_WIDTH * BITMAP_HEIGHT);
+	state_save_register_UINT8("arabian", 0, "videoram", videoram, 0x4000);
+	state_save_register_UINT8("arabian", 0, "spriteram", spriteram, 0x80);
+	state_save_register_UINT8("arabian", 0, "video_control", &arabian_video_control, 1);
+	state_save_register_UINT8("arabian", 0, "flip_screen", &arabian_flip_screen, 1);
+	arabian_driver_register_state();
+
 	return 0;
 }
 
@@ -277,7 +287,7 @@ static void blit_area(UINT8 plane, UINT16 src, UINT8 x, UINT8 y, UINT8 sx, UINT8
  *
  *************************************/
 
-WRITE_HANDLER( arabian_blitter_w )
+WRITE8_HANDLER( arabian_blitter_w )
 {
 	/* write the data */
 	offset &= 7;
@@ -307,7 +317,7 @@ WRITE_HANDLER( arabian_blitter_w )
  *
  *************************************/
 
-WRITE_HANDLER( arabian_videoram_w )
+WRITE8_HANDLER( arabian_videoram_w )
 {
 	UINT8 *base;
 	UINT8 x, y;

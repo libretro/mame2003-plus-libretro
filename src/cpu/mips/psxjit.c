@@ -89,10 +89,10 @@ static int jit_nomem_logged;
 
 #define JIT_CODE_BUDGET		( 32 * 1024 * 1024 )
 
-static INLINE void mips_step( void );
+INLINE void mips_step( void );
 
 
-static INLINE UINT32 jit_codemap_index( const void *host )
+INLINE UINT32 jit_codemap_index( const void *host )
 {
 	return (UINT32)( ( (size_t)host >> JIT_CODEMAP_SHIFT ) & ( JIT_CODEMAP_SIZE - 1 ) );
 }
@@ -132,7 +132,7 @@ static void jit_flush( void )
 	The word stays marked in the codemap: the next store there comes
 	back here.
 */
-static INLINE UINT32 jit_table_index( UINT32 pc );
+INLINE UINT32 jit_table_index( UINT32 pc );
 
 static void jit_invalidate_host( const void *host )
 {
@@ -165,7 +165,7 @@ static void jit_invalidate_host( const void *host )
 }
 
 /* called by the fast RAM write handlers */
-static INLINE void psx_jit_check_write( const void *host )
+INLINE void psx_jit_check_write( const void *host )
 {
 	if( jit_code_present && jit_codemap[ jit_codemap_index( host ) ] )
 	{
@@ -966,7 +966,7 @@ static int jit_target_index( struct jit_ctx *ctx, UINT32 target )
 	blocks compiled, replaced or flushed later are seen, and a block that
 	is not there or does not fit is simply a return to the dispatcher.
 */
-static INLINE UINT32 jit_table_index( UINT32 pc )
+INLINE UINT32 jit_table_index( UINT32 pc )
 {
 	return ( ( pc >> 2 ) ^ ( pc >> 20 ) ) & ( JIT_TABLE_SIZE - 1 );
 }
@@ -1617,7 +1617,7 @@ static void jit_compile( struct jit_block *block, UINT32 pc )
 	A block that could not be translated is retried once the code at its
 	pc changes (code loaded there later, without a flush).
 */
-static INLINE int jit_untranslatable_changed( const struct jit_block *block )
+INLINE int jit_untranslatable_changed( const struct jit_block *block )
 {
 	struct psx_fastram *region;
 
@@ -1629,7 +1629,7 @@ static INLINE int jit_untranslatable_changed( const struct jit_block *block )
 	return region && *(const UINT32 *)(const void *)( region->base + ( block->pc - region->start ) ) != block->op0;
 }
 
-static INLINE struct jit_block *jit_lookup( UINT32 pc )
+INLINE struct jit_block *jit_lookup( UINT32 pc )
 {
 	struct jit_block *block = &jit_table[ jit_table_index( pc ) ];
 
@@ -1765,7 +1765,7 @@ static void jit_verify_block( struct jit_block *block, int before )
 	returns 1 when it ran at least one instruction (mipscpu.pc and
 	mips_ICount updated).
 */
-static INLINE int jit_run( void )
+INLINE int jit_run( void )
 {
 	struct jit_block *block;
 	int before;
@@ -1791,7 +1791,7 @@ static INLINE int jit_run( void )
 		return 0;
 	}
 	loop_pure_armed = 0;	/* the interpreter's loop tracking (psxloop.c) saw none of this */
-	change_pc32ledw( mipscpu.pc );
+	change_pc( mipscpu.pc );
 	return 1;
 }
 
@@ -1805,10 +1805,10 @@ static void jit_reset_flush( void )
 static void jit_reset_flush( void ) { }
 
 static const int jit_enabled = 0;
-static INLINE void psx_jit_check_write( const void *host ) { }
+INLINE void psx_jit_check_write( const void *host ) { }
 static void jit_init( void ) { }
 static void jit_exit( void ) { }
-static INLINE int jit_run( void ) { return 0; }
+INLINE int jit_run( void ) { return 0; }
 
 void psxcpu_ram_written( const void *host, UINT32 bytes )
 {

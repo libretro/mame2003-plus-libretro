@@ -102,6 +102,8 @@ WRITE16_HANDLER( yunsun16_vram_1_w )
 
 static int sprites_scrolldx, sprites_scrolldy;
 
+void yunsun16_driver_register_state(void);
+
 VIDEO_START( yunsun16 )
 {
 	tilemap_0 = tilemap_create(	get_tile_info_0,yunsun16_tilemap_scan_pages,
@@ -126,6 +128,8 @@ VIDEO_START( yunsun16 )
 
 	tilemap_set_transparent_pen(tilemap_0,0xff);
 	tilemap_set_transparent_pen(tilemap_1,0xff);
+
+	yunsun16_driver_register_state();
 	return 0;
 }
 

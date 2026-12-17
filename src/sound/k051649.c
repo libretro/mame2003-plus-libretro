@@ -23,13 +23,14 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 
 #define FREQBASEBITS	16
 
 /* this structure defines the parameters for a channel */
 typedef struct
 {
-	unsigned long counter;
+	UINT32 counter;
 	int frequency;
 	int volume;
 	int key;
@@ -40,6 +41,8 @@ static k051649_sound_channel channel_list[5];
 
 /* global sound parameters */
 static int stream,mclock,rate;
+
+static int freq_latch[10];
 
 /* mixer tables and internal buffers */
 static INT16 *mixer_table;
@@ -140,6 +143,19 @@ int K051649_sh_start(const struct MachineSound *msound)
 		return 1;
 	}
 
+	{
+		int i;
+		for (i = 0; i < 5; i++)
+		{
+			state_save_register_UINT32("k051649", i, "counter", &channel_list[i].counter, 1);
+			state_save_register_int   ("k051649", i, "frequency", &channel_list[i].frequency);
+			state_save_register_int   ("k051649", i, "volume", &channel_list[i].volume);
+			state_save_register_int   ("k051649", i, "key", &channel_list[i].key);
+			state_save_register_INT8  ("k051649", i, "waveform", channel_list[i].waveform, 32);
+		}
+		state_save_register_INT32("k051649", 0, "freq_latch", (INT32 *)freq_latch, 10);
+	}
+
 	return 0;
 }
 
@@ -164,7 +180,7 @@ void K051649_sh_stop(void)
 
 /********************************************************************************/
 
-WRITE_HANDLER( K051649_waveform_w )
+WRITE8_HANDLER( K051649_waveform_w )
 {
 	stream_update(stream,0);
 	channel_list[offset>>5].waveform[offset&0x1f]=data;
@@ -173,34 +189,33 @@ WRITE_HANDLER( K051649_waveform_w )
 		channel_list[4].waveform[offset&0x1f]=data;
 }
 
-READ_HANDLER ( K051649_waveform_r )
+READ8_HANDLER ( K051649_waveform_r )
 {
 	return channel_list[offset>>5].waveform[offset&0x1f];
 }
 
 /* SY 20001114: Channel 5 doesn't share the waveform with channel 4 on this chip */
-WRITE_HANDLER( K052539_waveform_w )
+WRITE8_HANDLER( K052539_waveform_w )
 {
 	stream_update(stream,0);
 	channel_list[offset>>5].waveform[offset&0x1f]=data;
 }
 
-WRITE_HANDLER( K051649_volume_w )
+WRITE8_HANDLER( K051649_volume_w )
 {
 	stream_update(stream,0);
 	channel_list[offset&0x7].volume=data&0xf;
 }
 
-WRITE_HANDLER( K051649_frequency_w )
+WRITE8_HANDLER( K051649_frequency_w )
 {
-	static int f[10];
-	f[offset]=data;
+	freq_latch[offset]=data;
 
 	stream_update(stream,0);
-	channel_list[offset>>1].frequency=(f[offset&0xe] + (f[offset|1]<<8))&0xfff;
+	channel_list[offset>>1].frequency=(freq_latch[offset&0xe] + (freq_latch[offset|1]<<8))&0xfff;
 }
 
-WRITE_HANDLER( K051649_keyonoff_w )
+WRITE8_HANDLER( K051649_keyonoff_w )
 {
 	stream_update(stream,0);
 	channel_list[0].key=data&1;

@@ -339,76 +339,55 @@ static WRITE32_HANDLER( limenko_soundlatch_w )
 		timer_set(TIME_NOW, (data >> 16) & 0xff, limenko_latch_cb);
 }
 
-static MEMORY_READ32_START( limenko_readmem )
-	{ 0x00000000, 0x001fffff, MRA32_RAM },
-	{ 0x40000000, 0x403fffff, MRA32_BANK2 },
-	{ 0x80000000, 0x8001ffff, limenko_vram_r },
-	{ 0xffe00000, 0xffffffff, MRA32_BANK1 },
-MEMORY_END
+static ADDRESS_MAP_START( limenko_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x00000000, 0x001fffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&limenko_mainram)
+	AM_RANGE(0x40000000, 0x403fffff) AM_READWRITE(MRA32_BANK2, MWA32_ROM)
+	AM_RANGE(0x80000000, 0x8001ffff) AM_READWRITE(limenko_vram_r, limenko_vram_w)
+	AM_RANGE(0x8003e000, 0x8003e003) AM_WRITE(limenko_spriteram_buffer_w)
+	AM_RANGE(0xffe00000, 0xffffffff) AM_READWRITE(MRA32_BANK1, MWA32_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE32_START( limenko_writemem )
-	{ 0x00000000, 0x001fffff, MWA32_RAM, &limenko_mainram },
-	{ 0x40000000, 0x403fffff, MWA32_ROM },
-	{ 0x80000000, 0x8001ffff, limenko_vram_w },
-	{ 0x8003e000, 0x8003e003, limenko_spriteram_buffer_w },
-	{ 0xffe00000, 0xffffffff, MWA32_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( limenko_portmap, ADDRESS_SPACE_IO, 32 )
+	AM_RANGE(0x0000, 0x0003) AM_READ(limenko_in0_r)
+	AM_RANGE(0x0800, 0x0803) AM_READ(limenko_in1_r)
+	AM_RANGE(0x1000, 0x1003) AM_READ(limenko_in2_r)
+	AM_RANGE(0x4000, 0x4003) AM_WRITE(limenko_coincounter_w)
+	AM_RANGE(0x4800, 0x4803) AM_WRITE(limenko_eeprom_w)
+	AM_RANGE(0x5000, 0x5003) AM_WRITE(limenko_soundlatch_w)
+ADDRESS_MAP_END
 
-static PORT_READ32_START( limenko_readport )
-	{ 0x0000, 0x0003, limenko_in0_r },
-	{ 0x0800, 0x0803, limenko_in1_r },
-	{ 0x1000, 0x1003, limenko_in2_r },
-PORT_END
+static ADDRESS_MAP_START( spotty_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x00000000, 0x001fffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&limenko_mainram)
+	AM_RANGE(0x40002000, 0x400024d3) AM_READWRITE(spotty_ram_r, spotty_ram_w)	/* ? */
+	AM_RANGE(0x80000000, 0x8001ffff) AM_READWRITE(limenko_vram_r, limenko_vram_w)
+	AM_RANGE(0x8003e000, 0x8003e003) AM_WRITE(limenko_spriteram_buffer_w)
+	AM_RANGE(0xfff00000, 0xffffffff) AM_READWRITE(MRA32_BANK1, MWA32_ROM)
+ADDRESS_MAP_END
 
-static PORT_WRITE32_START( limenko_writeport )
-	{ 0x4000, 0x4003, limenko_coincounter_w },
-	{ 0x4800, 0x4803, limenko_eeprom_w },
-	{ 0x5000, 0x5003, limenko_soundlatch_w },
-PORT_END
-
-static MEMORY_READ32_START( spotty_readmem )
-	{ 0x00000000, 0x001fffff, MRA32_RAM },
-	{ 0x40002000, 0x400024d3, spotty_ram_r },	/* ? */
-	{ 0x80000000, 0x8001ffff, limenko_vram_r },
-	{ 0xfff00000, 0xffffffff, MRA32_BANK1 },
-MEMORY_END
-
-static MEMORY_WRITE32_START( spotty_writemem )
-	{ 0x00000000, 0x001fffff, MWA32_RAM, &limenko_mainram },
-	{ 0x40002000, 0x400024d3, spotty_ram_w },
-	{ 0x80000000, 0x8001ffff, limenko_vram_w },
-	{ 0x8003e000, 0x8003e003, limenko_spriteram_buffer_w },
-	{ 0xfff00000, 0xffffffff, MWA32_ROM },
-MEMORY_END
-
-static PORT_READ32_START( spotty_readport )
-	{ 0x0000, 0x0003, limenko_in0_r },
-	{ 0x0800, 0x0803, limenko_in1_r },
-	{ 0x1000, 0x1003, limenko_in2_r },
-PORT_END
-
-static PORT_WRITE32_START( spotty_writeport )
-	{ 0x0800, 0x0803, MWA32_NOP },	/* hopper related */
-	{ 0x4800, 0x4803, limenko_eeprom_w },
-	{ 0x5000, 0x5003, limenko_soundlatch_w },
-PORT_END
+static ADDRESS_MAP_START( spotty_portmap, ADDRESS_SPACE_IO, 32 )
+	AM_RANGE(0x0000, 0x0003) AM_READ(limenko_in0_r)
+	AM_RANGE(0x0800, 0x0803) AM_READWRITE(limenko_in1_r, MWA32_NOP)	/* hopper related */
+	AM_RANGE(0x1000, 0x1003) AM_READ(limenko_in2_r)
+	AM_RANGE(0x4800, 0x4803) AM_WRITE(limenko_eeprom_w)
+	AM_RANGE(0x5000, 0x5003) AM_WRITE(limenko_soundlatch_w)
+ADDRESS_MAP_END
 
 
 /***************************************************************************
     Sound: QS1000 (P1 = latch, P3 = program ROM bank and /IRQ clear)
 ***************************************************************************/
 
-static READ_HANDLER( limenko_qs_p1_r )
+static READ8_HANDLER( limenko_qs_p1_r )
 {
 	return limenko_latch;
 }
 
-static READ_HANDLER( limenko_qs_zero_r )
+static READ8_HANDLER( limenko_qs_zero_r )
 {
 	return 0;
 }
 
-static WRITE_HANDLER( limenko_qs_p3_w )
+static WRITE8_HANDLER( limenko_qs_p3_w )
 {
 	qs1000_set_bank(data & 0x07);
 	if (!(data & 0x20))
@@ -418,46 +397,39 @@ static WRITE_HANDLER( limenko_qs_p3_w )
 	}
 }
 
-static MEMORY_READ_START( limenko_qs1000_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( limenko_qs1000_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( limenko_qs1000_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-MEMORY_END
-
-static PORT_READ_START( limenko_qs1000_readport )
-	{ I8051_P0, I8051_P0, limenko_qs_zero_r },
-	{ I8051_P1, I8051_P1, limenko_qs_p1_r },
-	{ I8051_P2, I8051_P3, limenko_qs_zero_r },
-PORT_END
-
-static PORT_WRITE_START( limenko_qs1000_writeport )
-	{ I8051_P0, I8051_P2, MWA_NOP },
-	{ I8051_P3, I8051_P3, limenko_qs_p3_w },
-PORT_END
+static ADDRESS_MAP_START( limenko_qs1000_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(I8051_P0, I8051_P0) AM_READ(limenko_qs_zero_r)
+	AM_RANGE(I8051_P1, I8051_P1) AM_READ(limenko_qs_p1_r)
+	AM_RANGE(I8051_P2, I8051_P3) AM_READ(limenko_qs_zero_r)
+	AM_RANGE(I8051_P0, I8051_P2) AM_WRITE(MWA8_NOP)
+	AM_RANGE(I8051_P3, I8051_P3) AM_WRITE(limenko_qs_p3_w)
+ADDRESS_MAP_END
 
 
 /***************************************************************************
     Sound: Spotty (AT89C4051 driving the OKI through P1/P3)
 ***************************************************************************/
 
-static READ_HANDLER( spotty_p1_r )
+static READ8_HANDLER( spotty_p1_r )
 {
 	return spotty_p1;
 }
 
-static WRITE_HANDLER( spotty_p1_w )
+static WRITE8_HANDLER( spotty_p1_w )
 {
 	spotty_p1 = data;
 }
 
-static READ_HANDLER( spotty_p3_r )
+static READ8_HANDLER( spotty_p3_r )
 {
 	return (limenko_latch_pending ? 0 : 1) << 2;
 }
 
-static WRITE_HANDLER( spotty_p3_w )
+static WRITE8_HANDLER( spotty_p3_w )
 {
 	if ((spotty_p3 & 0x01) && !(data & 0x01) && !(data & 0x80))
 		spotty_p1 = OKIM6295_status_0_r(0);
@@ -473,23 +445,14 @@ static WRITE_HANDLER( spotty_p3_w )
 	spotty_p3 = data;
 }
 
-static MEMORY_READ_START( spotty_audio_readmem )
-	{ 0x0000, 0x0fff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( spotty_audio_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( spotty_audio_writemem )
-	{ 0x0000, 0x0fff, MWA_ROM },
-MEMORY_END
-
-static PORT_READ_START( spotty_audio_readport )
-	{ I8051_P1, I8051_P1, spotty_p1_r },
-	{ I8051_P3, I8051_P3, spotty_p3_r },
-PORT_END
-
-static PORT_WRITE_START( spotty_audio_writeport )
-	{ I8051_P1, I8051_P1, spotty_p1_w },
-	{ I8051_P3, I8051_P3, spotty_p3_w },
-PORT_END
+static ADDRESS_MAP_START( spotty_audio_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(I8051_P1, I8051_P1) AM_READWRITE(spotty_p1_r, spotty_p1_w)
+	AM_RANGE(I8051_P3, I8051_P3) AM_READWRITE(spotty_p3_r, spotty_p3_w)
+ADDRESS_MAP_END
 
 
 /***************************************************************************
@@ -660,14 +623,15 @@ static struct OKIM6295interface spotty_okim6295_interface =
 
 static MACHINE_DRIVER_START( limenko )
 	MDRV_CPU_ADD_TAG("main", E132XN, 20000000*4)	/* 4x internal multiplier */
-	MDRV_CPU_MEMORY(limenko_readmem,limenko_writemem)
-	MDRV_CPU_PORTS(limenko_readport,limenko_writeport)
+	MDRV_CPU_PROGRAM_MAP(limenko_map, 0)
+	MDRV_CPU_IO_MAP(limenko_portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD_TAG("qs1000", I8052, 24000000 / I8051_CLOCK_DIVIDER)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(limenko_qs1000_readmem,limenko_qs1000_writemem)
-	MDRV_CPU_PORTS(limenko_qs1000_readport,limenko_qs1000_writeport)
+	MDRV_CPU_PROGRAM_MAP(limenko_qs1000_map, 0)
+	MDRV_CPU_DATA_MAP(qs1000_data_map, 0)
+	MDRV_CPU_IO_MAP(limenko_qs1000_portmap, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(0)
@@ -692,14 +656,14 @@ MACHINE_DRIVER_END
 
 static MACHINE_DRIVER_START( spotty )
 	MDRV_CPU_ADD_TAG("main", GMS30C2232, 20000000)	/* 20 MHz, no internal multiplier */
-	MDRV_CPU_MEMORY(spotty_readmem,spotty_writemem)
-	MDRV_CPU_PORTS(spotty_readport,spotty_writeport)
+	MDRV_CPU_PROGRAM_MAP(spotty_map, 0)
+	MDRV_CPU_IO_MAP(spotty_portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD_TAG("audio", I8051, 4000000 / I8051_CLOCK_DIVIDER)	/* AT89C4051 */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(spotty_audio_readmem,spotty_audio_writemem)
-	MDRV_CPU_PORTS(spotty_audio_readport,spotty_audio_writeport)
+	MDRV_CPU_PROGRAM_MAP(spotty_audio_map, 0)
+	MDRV_CPU_IO_MAP(spotty_audio_portmap, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(0)
@@ -884,13 +848,13 @@ static void limenko_init_common(UINT32 speedup_addr, UINT32 speedup_pc, int spot
 	limenko_gfx_len = memory_region_length(REGION_GFX1);
 	limenko_gfx_tiles = limenko_gfx_len / 64;
 
-	cpu_setbank(1, memory_region(REGION_USER1));
+	memory_set_bankptr(1, memory_region(REGION_USER1));
 	if (!spotty)
-		cpu_setbank(2, memory_region(REGION_USER2));
+		memory_set_bankptr(2, memory_region(REGION_USER2));
 
 	limenko_speedup_addr = speedup_addr;
 	limenko_speedup_pc = speedup_pc;
-	install_mem_read32_handler(0, speedup_addr, speedup_addr + 3, limenko_speedup_r);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, speedup_addr, speedup_addr + 3, 0, 0, limenko_speedup_r);
 
 	memset(limenko_vram, 0, sizeof(limenko_vram));
 	memset(spotty_ram, 0, sizeof(spotty_ram));

@@ -57,6 +57,7 @@ Note:	if MAME_DEBUG is defined, pressing Z with:
 
 **************************************************************************/
 #include "vidhrdw/generic.h"
+#include "state.h"
 
 /* Variables only used here */
 static struct tilemap *bg_tilemap, *fg_tilemap, *tx_tilemap;
@@ -142,6 +143,17 @@ WRITE16_HANDLER( ginganin_txtram16_w )
 }
 
 
+static void ginganin_video_postload(void)
+{
+	tilemap_set_scrolly(fg_tilemap, 0, ginganin_vregs16[0]);
+	tilemap_set_scrollx(fg_tilemap, 0, ginganin_vregs16[1]);
+	tilemap_set_scrolly(bg_tilemap, 0, ginganin_vregs16[2]);
+	tilemap_set_scrollx(bg_tilemap, 0, ginganin_vregs16[3]);
+	tilemap_set_flip(ALL_TILEMAPS,flipscreen ? (TILEMAP_FLIPY | TILEMAP_FLIPX) : 0);
+}
+
+void ginganin_driver_register_state(void);
+
 VIDEO_START( ginganin )
 {
 	bg_tilemap = tilemap_create(get_bg_tile_info,tilemap_scan_cols,TILEMAP_OPAQUE,16,16,BG_NX,BG_NY);
@@ -153,6 +165,11 @@ VIDEO_START( ginganin )
 
 	tilemap_set_transparent_pen(fg_tilemap,15);
 	tilemap_set_transparent_pen(tx_tilemap,15);
+
+	state_save_register_int("ginganin", 0, "layers_ctrl", &layers_ctrl);
+	state_save_register_int("ginganin", 0, "flipscreen", &flipscreen);
+	state_save_register_func_postload(ginganin_video_postload);
+	ginganin_driver_register_state();
 
 	return 0;
 }
@@ -189,7 +206,7 @@ WRITE16_HANDLER( ginganin_vregs16_w )
 		break;
 	case 7:
 		soundlatch_w(0,data);
-		cpu_set_nmi_line(1,PULSE_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_NMI, PULSE_LINE);
 		break;
 	default:
 		log_cb(RETRO_LOG_DEBUG, LOGPRE "CPU #0 PC %06X : Warning, videoreg %04X <- %04X\n",activecpu_get_pc(),offset,data);

@@ -142,15 +142,16 @@ reg: 0->1 (main->2nd) /     : (1->0) 2nd->main :
 ******************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "cpu/z80/z80.h"
 #include "machine/tait8741.h"
 
 
-extern WRITE_HANDLER( gsword_charbank_w );
-extern WRITE_HANDLER( gsword_videoctrl_w );
-extern WRITE_HANDLER( gsword_videoram_w );
-extern WRITE_HANDLER( gsword_scroll_w );
+extern WRITE8_HANDLER( gsword_charbank_w );
+extern WRITE8_HANDLER( gsword_videoctrl_w );
+extern WRITE8_HANDLER( gsword_videoram_w );
+extern WRITE8_HANDLER( gsword_scroll_w );
 
 extern PALETTE_INIT( josvolly );
 extern PALETTE_INIT( gsword );
@@ -171,6 +172,15 @@ static int gsword_nmi_enable;
 static UINT8 *gsword_cpu2_ram;
 static int gsword_protect_hack;
 
+void gsword_driver_register_state(void)
+{
+	state_save_register_int("gsword", 0, "coins", &coins);
+	state_save_register_int("gsword", 0, "fake8910_0", &fake8910_0);
+	state_save_register_int("gsword", 0, "fake8910_1", &fake8910_1);
+	state_save_register_int("gsword", 0, "nmi_enable", &gsword_nmi_enable);
+	state_save_register_int("gsword", 0, "protect_hack", &gsword_protect_hack);
+}
+
 #if 0
 static int gsword_coins_in(void)
 {
@@ -190,7 +200,7 @@ static int gsword_coins_in(void)
 /* CPU 2 memory hack */
 /* (402E) timeout upcount must be under 0AH                         */
 /* (4004,4005) clear down counter , if (4004,4005)==0 then (402E)=0 */
-static READ_HANDLER( gsword_hack_r )
+static READ8_HANDLER( gsword_hack_r )
 {
 	UINT8 data = gsword_cpu2_ram[offset + 4];
 
@@ -208,7 +218,7 @@ static READ_HANDLER( gsword_hack_r )
 	return data;
 }
 
-static READ_HANDLER( gsword_8741_2_r )
+static READ8_HANDLER( gsword_8741_2_r )
 {
 	switch (offset)
 	{
@@ -225,7 +235,7 @@ static READ_HANDLER( gsword_8741_2_r )
 	return 0;
 }
 
-static READ_HANDLER( gsword_8741_3_r )
+static READ8_HANDLER( gsword_8741_3_r )
 {
 	switch (offset)
 	{
@@ -273,7 +283,7 @@ static INTERRUPT_GEN( josvolly_snd_interrupt )
 {
 	if(josvolly_nmi_enable)
 	{
-		cpu_set_irq_line(1, IRQ_LINE_NMI, PULSE_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_NMI, PULSE_LINE);
 		josvolly_nmi_enable = 0;
 	}
 }
@@ -283,11 +293,11 @@ static INTERRUPT_GEN( gsword_snd_interrupt )
 {
 	if(gsword_nmi_enable)
 	{
-		cpu_set_irq_line(1, IRQ_LINE_NMI, PULSE_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_NMI, PULSE_LINE);
 	}
 }
 
-static WRITE_HANDLER( gsword_nmi_set_w )
+static WRITE8_HANDLER( gsword_nmi_set_w )
 {
 /*  printf("AY write %02X\n",data);*/
 
@@ -322,172 +332,125 @@ static WRITE_HANDLER( gsword_nmi_set_w )
 #endif
 }
 
-static WRITE_HANDLER( josvolly_nmi_enable_w )
+static WRITE8_HANDLER( josvolly_nmi_enable_w )
 {
 	josvolly_nmi_enable = 1;
 }
 
-static WRITE_HANDLER( gsword_AY8910_control_port_0_w )
+static WRITE8_HANDLER( gsword_AY8910_control_port_0_w )
 {
 	AY8910_control_port_0_w(offset,data);
 	fake8910_0 = data;
 }
-static WRITE_HANDLER( gsword_AY8910_control_port_1_w )
+static WRITE8_HANDLER( gsword_AY8910_control_port_1_w )
 {
 	AY8910_control_port_1_w(offset,data);
 	fake8910_1 = data;
 }
 
-static READ_HANDLER( gsword_fake_0_r )
+static READ8_HANDLER( gsword_fake_0_r )
 {
 	return fake8910_0+1;
 }
-static READ_HANDLER( gsword_fake_1_r )
+static READ8_HANDLER( gsword_fake_1_r )
 {
 	return fake8910_1+1;
 }
 
-WRITE_HANDLER( gsword_adpcm_data_w )
+WRITE8_HANDLER( gsword_adpcm_data_w )
 {
 	MSM5205_data_w (0,data & 0x0f); /* bit 0..3 */
 	MSM5205_reset_w(0,(data>>5)&1); /* bit 5    */
 	MSM5205_vclk_w(0,(data>>4)&1);  /* bit 4    */
 }
 
-WRITE_HANDLER( adpcm_soundcommand_w )
+WRITE8_HANDLER( adpcm_soundcommand_w )
 {
 	soundlatch_w(0,data);
-	cpu_set_nmi_line(2, PULSE_LINE);
+	cpunum_set_input_line(2, INPUT_LINE_NMI, PULSE_LINE);
 }
 
-static MEMORY_READ_START( cpu1_readmem )
-    { 0x0000, 0x8fff, MRA_ROM },
-	{ 0x9000, 0x9fff, MRA_RAM },
-	{ 0xa000, 0xa37f, MRA_RAM },
-	{ 0xa380, 0xa3ff, MRA_RAM },
-	{ 0xa400, 0xa77f, MRA_RAM },
-	{ 0xa780, 0xa7ff, MRA_RAM },
-	{ 0xb000, 0xb7ff, MRA_RAM }, 
-MEMORY_END
+static ADDRESS_MAP_START( cpu1_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x8fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+    AM_RANGE(0x9000, 0x9fff) AM_RAM
+    AM_RANGE(0xa000, 0xa37f) AM_RAM
+    AM_RANGE(0xa380, 0xa3ff) AM_RAM AM_BASE(&gsword_spritetile_ram)
+    AM_RANGE(0xa400, 0xa77f) AM_RAM
+    AM_RANGE(0xa780, 0xa7ff) AM_RAM AM_BASE(&gsword_spritexy_ram) AM_SIZE(&gsword_spritexy_size)
+	AM_RANGE(0xa980, 0xa980) AM_WRITE(gsword_charbank_w)
+    AM_RANGE(0xaa80, 0xaa80) AM_WRITE(gsword_videoctrl_w)	/* flip screen, char palette bank */
+	AM_RANGE(0xab00, 0xab00) AM_WRITE(gsword_scroll_w)
+	AM_RANGE(0xab80, 0xabff) AM_WRITE(MWA8_RAM) AM_BASE(&gsword_spriteattrib_ram)
+    AM_RANGE(0xb000, 0xb7ff) AM_READWRITE(MRA8_RAM, gsword_videoram_w) AM_BASE(&videoram)
+    AM_RANGE(0xa800, 0xa97f) AM_WRITE(MWA8_RAM)
+    AM_RANGE(0xa800, 0xafff) AM_ROM
+    AM_RANGE(0xa981, 0xaa7f) AM_WRITE(MWA8_RAM)
+    AM_RANGE(0xaa81, 0xaaff) AM_WRITE(MWA8_RAM)
+    AM_RANGE(0xab01, 0xab7f) AM_WRITE(MWA8_RAM)
+    AM_RANGE(0xac00, 0xafff) AM_WRITE(MWA8_RAM)
+    AM_RANGE(0xb800, 0xffff) AM_RAM
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( cpu1_writemem )
-    { 0x0000, 0x8fff, MWA_ROM },
-	{ 0x9000, 0x9fff, MWA_RAM },
-	{ 0xa000, 0xa37f, MWA_RAM },
-	{ 0xa380, 0xa3ff, MWA_RAM, &gsword_spritetile_ram },
-	{ 0xa400, 0xa77f, MWA_RAM },
-	{ 0xa780, 0xa7ff, MWA_RAM, &gsword_spritexy_ram, &gsword_spritexy_size },
-	{ 0xa980, 0xa980, gsword_charbank_w },
-    { 0xaa80, 0xaa80, gsword_videoctrl_w },	/* flip screen, char palette bank */
-	{ 0xab00, 0xab00, gsword_scroll_w },
-	{ 0xab80, 0xabff, MWA_RAM, &gsword_spriteattrib_ram },
-	{ 0xb000, 0xb7ff, gsword_videoram_w, &videoram },
-MEMORY_END
+static ADDRESS_MAP_START( cpu1_ports_map, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x7e, 0x7f) AM_READWRITE(TAITO8741_0_r, TAITO8741_0_w)
+ADDRESS_MAP_END
 
-static PORT_READ_START( cpu1_ports_readmem )
-	MEMORY_ADDRESS_BITS(8)
-	{ 0x7e, 0x7f, TAITO8741_0_r },
-PORT_END
-
-static PORT_WRITE_START( cpu1_ports_writemem )
-	MEMORY_ADDRESS_BITS(8)
-	{ 0x7e, 0x7f, TAITO8741_0_w },
-PORT_END
-
-static PORT_READ_START( josvolly_cpu1_ports_readmem )
-	MEMORY_ADDRESS_BITS(8)
-	{ 0x7e, 0x7f, josvolly_8741_0_r },
-PORT_END
-
-static PORT_WRITE_START( josvolly_cpu1_ports_writemem )
-	MEMORY_ADDRESS_BITS(8)
-	{ 0x7e, 0x7f, josvolly_8741_0_w },
-PORT_END
+static ADDRESS_MAP_START( josvolly_cpu1_ports_map, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x7e, 0x7f) AM_READWRITE(josvolly_8741_0_r, josvolly_8741_0_w)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( cpu2_readmem )
-    { 0x0000, 0x3fff, MRA_ROM },
-	{ 0x4000, 0x43ff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( cpu2_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+    AM_RANGE(0x4000, 0x43ff) AM_RAM AM_BASE(&gsword_cpu2_ram)
+	AM_RANGE(0x6000, 0x6000) AM_WRITE(adpcm_soundcommand_w)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( cpu2_writemem )
-    { 0x0000, 0x3fff, MWA_ROM },
-	{ 0x4000, 0x43ff, MWA_RAM, &gsword_cpu2_ram },
-	{ 0x6000, 0x6000, adpcm_soundcommand_w },
-MEMORY_END
+static ADDRESS_MAP_START( cpu2_ports_map, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x01) AM_READWRITE(TAITO8741_2_r, TAITO8741_2_w)
+	AM_RANGE(0x20, 0x21) AM_READWRITE(TAITO8741_3_r, TAITO8741_3_w)
+	AM_RANGE(0x40, 0x41) AM_READWRITE(TAITO8741_1_r, TAITO8741_1_w)
+	AM_RANGE(0x60, 0x60) AM_READWRITE(gsword_fake_0_r, gsword_AY8910_control_port_0_w)
+	AM_RANGE(0x61, 0x61) AM_READWRITE(AY8910_read_port_0_r, AY8910_write_port_0_w)
+	AM_RANGE(0x80, 0x80) AM_READWRITE(gsword_fake_1_r, gsword_AY8910_control_port_1_w)
+	AM_RANGE(0x81, 0x81) AM_READWRITE(AY8910_read_port_1_r, AY8910_write_port_1_w)
+	AM_RANGE(0xa0, 0xa0) AM_WRITE(MWA8_NOP) /* ?? */
+	AM_RANGE(0xe0, 0xe0) AM_NOP	/* ?? */ /* watch dog ?*/
+ADDRESS_MAP_END
 
-static PORT_READ_START( cpu2_ports_readmem )
-	MEMORY_ADDRESS_BITS(8)
-	{ 0x00, 0x01, TAITO8741_2_r },
-	{ 0x20, 0x21, TAITO8741_3_r },
-	{ 0x40, 0x41, TAITO8741_1_r },
-	{ 0x60, 0x60, gsword_fake_0_r },
-	{ 0x61, 0x61, AY8910_read_port_0_r },
-	{ 0x80, 0x80, gsword_fake_1_r },
-	{ 0x81, 0x81, AY8910_read_port_1_r },
-	{ 0xe0, 0xe0, MRA_NOP }, /* ?? */
-PORT_END
-
-static PORT_WRITE_START( cpu2_ports_writemem )
-	MEMORY_ADDRESS_BITS(8)
-	{ 0x00, 0x01, TAITO8741_2_w },
-	{ 0x20, 0x21, TAITO8741_3_w },
-	{ 0x40, 0x41, TAITO8741_1_w },
-	{ 0x60, 0x60, gsword_AY8910_control_port_0_w },
-	{ 0x61, 0x61, AY8910_write_port_0_w },         
-	{ 0x80, 0x80, gsword_AY8910_control_port_1_w },
-	{ 0x81, 0x81, AY8910_write_port_1_w },        
-	{ 0xa0, 0xa0, MWA_NOP }, /* ?? */
-	{ 0xe0, 0xe0, MWA_NOP }, /* watch dog ?*/
-PORT_END
-
-static MEMORY_READ_START( cpu3_readmem )
-    { 0x0000, 0x7fff, MRA_ROM },
-	{ 0xa000, 0xa000, soundlatch_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( cpu3_writemem )
-    { 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x8000, gsword_adpcm_data_w },
-MEMORY_END
+static ADDRESS_MAP_START( cpu3_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x8000) AM_WRITE(gsword_adpcm_data_w)
+	AM_RANGE(0xa000, 0xa000) AM_READ(soundlatch_r)
+    AM_RANGE(0x8001, 0xffff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( josvolly_cpu2_readmem )
-    { 0x0000, 0x3fff, MRA_ROM },
-	{ 0x4000, 0x43ff, MRA_RAM },
+static ADDRESS_MAP_START( josvolly_cpu2_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+    AM_RANGE(0x4000, 0x43ff) AM_RAM AM_BASE(&gsword_cpu2_ram)
 	/* 8000 to 8003 looks MCU */
-	{ 0x8000, 0x8000, input_port_1_r }, /* 1PL */
-	{ 0x8001, 0x8001, input_port_2_r }, /* 2PL / ACK */
-	{ 0x8002, 0x8002, input_port_0_r }, /* START */
-    { 0xA000, 0xA001, josvolly_8741_1_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( josvolly_cpu2_writemem )
-    { 0x0000, 0x3fff, MWA_ROM },
-	{ 0x4000, 0x43ff, MWA_RAM, &gsword_cpu2_ram },
+	AM_RANGE(0x8000, 0x8000) AM_READ(input_port_1_r) /* 1PL */
+	AM_RANGE(0x8001, 0x8001) AM_READ(input_port_2_r) /* 2PL / ACK */
+	AM_RANGE(0x8002, 0x8002) AM_READ(input_port_0_r) /* START */
 	/* 8000 to 8003 looks MCU */
 /*  { 0x6000, 0x6000, adpcm_soundcommand_w }, */
-    { 0xA000, 0xA001, josvolly_8741_1_w },
-MEMORY_END
+    AM_RANGE(0xA000, 0xA001) AM_READWRITE(josvolly_8741_1_r, josvolly_8741_1_w)
+    AM_RANGE(0x4400, 0x9fff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static PORT_READ_START( josvolly_cpu2_ports_readmem )
-	MEMORY_ADDRESS_BITS(8)
-	{ 0x00, 0x00, gsword_fake_0_r },
-	{ 0x01, 0x01, AY8910_read_port_0_r },
-	{ 0x40, 0x40, gsword_fake_1_r },
-	{ 0x41, 0x41, AY8910_read_port_1_r },
-	{ 0xC1, 0xC1, MRA_NOP }, /* irq clear */
-PORT_END
-
-static PORT_WRITE_START( josvolly_cpu2_ports_writemem )
-	MEMORY_ADDRESS_BITS(8)
-	{ 0x00, 0x00, gsword_AY8910_control_port_0_w },
-	{ 0x01, 0x01, AY8910_write_port_0_w },
-	{ 0x40, 0x40, gsword_AY8910_control_port_1_w },
-	{ 0x41, 0x41, AY8910_write_port_1_w },
-	{ 0x81, 0x81, josvolly_nmi_enable_w },
-	{ 0xC1, 0xC1, MWA_NOP }, /* irq clear */
-PORT_END
+static ADDRESS_MAP_START( josvolly_cpu2_ports_map, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READWRITE(gsword_fake_0_r, gsword_AY8910_control_port_0_w)
+	AM_RANGE(0x01, 0x01) AM_READWRITE(AY8910_read_port_0_r, AY8910_write_port_0_w)
+	AM_RANGE(0x40, 0x40) AM_READWRITE(gsword_fake_1_r, gsword_AY8910_control_port_1_w)
+	AM_RANGE(0x41, 0x41) AM_READWRITE(AY8910_read_port_1_r, AY8910_write_port_1_w)
+	AM_RANGE(0x81, 0x81) AM_WRITE(josvolly_nmi_enable_w)
+	AM_RANGE(0xC1, 0xC1) AM_NOP	/* irq clear */
+ADDRESS_MAP_END
 
 INPUT_PORTS_START( gsword )
 	PORT_START	/* IN0 (8741-2 port1?) */
@@ -748,18 +711,18 @@ static MACHINE_DRIVER_START( gsword )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 3000000)
-	MDRV_CPU_MEMORY(cpu1_readmem,cpu1_writemem)
-	MDRV_CPU_PORTS(cpu1_ports_readmem,cpu1_ports_writemem)
+	MDRV_CPU_PROGRAM_MAP(cpu1_map, 0)
+	MDRV_CPU_IO_MAP(cpu1_ports_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 3000000)
-	MDRV_CPU_MEMORY(cpu2_readmem,cpu2_writemem)
-	MDRV_CPU_PORTS(cpu2_ports_readmem,cpu2_ports_writemem)
+	MDRV_CPU_PROGRAM_MAP(cpu2_map, 0)
+	MDRV_CPU_IO_MAP(cpu2_ports_map, 0)
 	MDRV_CPU_VBLANK_INT(gsword_snd_interrupt,4)
 
 	MDRV_CPU_ADD(Z80, 3000000)
 	/* audio CPU */
-	MDRV_CPU_MEMORY(cpu3_readmem,cpu3_writemem)
+	MDRV_CPU_PROGRAM_MAP(cpu3_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -793,14 +756,14 @@ static MACHINE_DRIVER_START( josvolly )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 18000000/6) /* ? */
-	MDRV_CPU_MEMORY(cpu1_readmem,cpu1_writemem)
-	MDRV_CPU_PORTS(josvolly_cpu1_ports_readmem,josvolly_cpu1_ports_writemem)
+	MDRV_CPU_PROGRAM_MAP(cpu1_map, 0)
+	MDRV_CPU_IO_MAP(josvolly_cpu1_ports_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,2)
 
 	MDRV_CPU_ADD(Z80, 12000000/4) /* ? */
 	/* audio CPU */
-	MDRV_CPU_MEMORY(josvolly_cpu2_readmem,josvolly_cpu2_writemem)
-	MDRV_CPU_PORTS(josvolly_cpu2_ports_readmem,josvolly_cpu2_ports_writemem)
+	MDRV_CPU_PROGRAM_MAP(josvolly_cpu2_map, 0)
+	MDRV_CPU_IO_MAP(josvolly_cpu2_ports_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -922,7 +885,7 @@ static DRIVER_INIT( gsword )
 #endif
 #if 1
 	/* hack for sound protection or time out function */
-	install_mem_read_handler(1, 0x4004, 0x4005, gsword_hack_r);
+	memory_install_read8_handler(1, ADDRESS_SPACE_PROGRAM, 0x4004, 0x4005, 0, 0, gsword_hack_r);
 #endif
 }
 

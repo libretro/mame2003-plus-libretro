@@ -30,42 +30,32 @@
 
 
 
-static MEMORY_READ_START( readmem )
-    { 0x0000, 0x03ff, MRA_RAM },
-	{ 0x2000, 0x200f, via_0_r },
-	{ 0x2800, 0x280f, via_1_r },
-	{ 0x3000, 0x300f, via_2_r },
-    { 0x8000, 0xffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem )
-    { 0x0000, 0x03ff, MWA_RAM },
-	{ 0x2000, 0x200f, via_0_w },
-	{ 0x2800, 0x280f, via_1_w },
-	{ 0x3000, 0x300f, via_2_w },
-    { 0x8000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x03ff) AM_RAM
+    AM_RANGE(0x2000, 0x200f) AM_READWRITE(via_0_r, via_0_w)
+    AM_RANGE(0x2800, 0x280f) AM_READWRITE(via_1_r, via_1_w)
+    AM_RANGE(0x3000, 0x300f) AM_READWRITE(via_2_r, via_2_w)
+    AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+    AM_RANGE(0x0400, 0x1fff) AM_ROM
+    AM_RANGE(0x2010, 0x27ff) AM_ROM
+    AM_RANGE(0x3010, 0x7fff) AM_ROM
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( sound_readmem )
-    { 0x0000, 0x01ff, MRA_RAM },
-    { 0x0800, 0x0800, soundlatch_r },
-    { 0x0804, 0x0804, MRA_RAM },   /* ???*/
-    { 0x0805, 0x0805, leprechn_sh_0805_r },   /* ???*/
-    { 0x080c, 0x080c, MRA_RAM },   /* ???*/
-    { 0xa001, 0xa001, AY8910_read_port_0_r }, /* ???*/
-    { 0xf000, 0xffff, MRA_ROM},
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-    { 0x0000, 0x01ff, MWA_RAM },
-    { 0x0801, 0x0803, MWA_RAM },   /* ???*/
-    { 0x0806, 0x0806, MWA_RAM },   /* ???*/
-    { 0x081e, 0x081e, MWA_RAM },   /* ???*/
-    { 0xa000, 0xa000, AY8910_control_port_0_w },
-    { 0xa002, 0xa002, AY8910_write_port_0_w },
-    { 0xf000, 0xffff, MWA_ROM},
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x01ff) AM_RAM
+    AM_RANGE(0x0800, 0x0800) AM_READ(soundlatch_r)
+    AM_RANGE(0x0801, 0x0803) AM_WRITE(MWA8_RAM)   /* ???*/
+    AM_RANGE(0x0804, 0x0804) AM_READ(MRA8_RAM)   /* ???*/
+    AM_RANGE(0x0805, 0x0805) AM_READ(leprechn_sh_0805_r)   /* ???*/
+    AM_RANGE(0x0806, 0x0806) AM_WRITE(MWA8_RAM)   /* ???*/
+    AM_RANGE(0x080c, 0x080c) AM_READ(MRA8_RAM)   /* ???*/
+    AM_RANGE(0x081e, 0x081e) AM_WRITE(MWA8_RAM)   /* ???*/
+    AM_RANGE(0xa000, 0xa000) AM_WRITE(AY8910_control_port_0_w)
+    AM_RANGE(0xa001, 0xa001) AM_READ(AY8910_read_port_0_r) /* ???*/
+    AM_RANGE(0xa002, 0xa002) AM_WRITE(AY8910_write_port_0_w)
+    AM_RANGE(0xf000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( leprechn )
@@ -246,12 +236,12 @@ static MACHINE_DRIVER_START( leprechn )
 	/* should stop before the display switches to the name of the*/
 	/* next level*/
 	MDRV_CPU_ADD(M6502, 1250000)    /* 1.25 MHz ??? */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(M6502, 1500000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)    /* 1.5 MHz ??? */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(57)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)

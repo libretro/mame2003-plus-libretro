@@ -5,6 +5,7 @@
 **************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "cpu/tms34010/tms34010.h"
 #include "cpu/tms34010/34010ops.h"
 #include "midyunit.h"
@@ -98,6 +99,15 @@ static VIDEO_START( common )
 	/* reset DMA state */
 	memset(dma_register, 0, sizeof(dma_register));
 	memset(&dma_state, 0, sizeof(dma_state));
+
+	state_save_register_UINT16("midyunit_vid", 0, "cmos_ram", midyunit_cmos_ram, 0x2000 * 2);
+	state_save_register_UINT16("midyunit_vid", 0, "local_videoram", local_videoram, 0x80000 / 2);
+	state_save_register_UINT32("midyunit_vid", 0, "cmos_page", &midyunit_cmos_page, 1);
+	state_save_register_UINT8("midyunit_vid", 0, "autoerase_enable", &autoerase_enable, 1);
+	state_save_register_UINT8("midyunit_vid", 0, "videobank_select", &videobank_select, 1);
+	state_save_register_int("midyunit_vid", 0, "last_update_scanline", &last_update_scanline);
+	state_save_register_UINT16("midyunit_vid", 0, "dma_register", dma_register, 16);
+	state_save_register_UINT8("midyunit_vid", 0, "dma_state", (UINT8 *)&dma_state, sizeof(dma_state));
 
 	/* set up scanline 0 timer */
 	timer_set(cpu_getscanlinetime(0), 0, scanline0_callback);
@@ -455,7 +465,7 @@ DECLARE_BLITTER_SET(dma_draw)
 
 static int temp_irq_callback(int irqline)
 {
-	tms34010_set_irq_line(0, CLEAR_LINE);
+	cpunum_set_info_int(0, CPUINFO_INT_INPUT_STATE + 0, CLEAR_LINE);
 	return 0;
 }
 
@@ -465,11 +475,11 @@ static void dma_callback(int is_in_34010_context)
 	dma_register[DMA_COMMAND] &= ~0x8000; /* tell the cpu we're done */
 	if (is_in_34010_context)
 	{
-		tms34010_set_irq_callback(temp_irq_callback);
-		tms34010_set_irq_line(0, ASSERT_LINE);
+		cpunum_set_info_fct(0, CPUINFO_PTR_IRQ_CALLBACK, (genf *)temp_irq_callback);
+		cpunum_set_info_int(0, CPUINFO_INT_INPUT_STATE + 0, ASSERT_LINE);
 	}
 	else
-		cpu_set_irq_line(0, 0, HOLD_LINE);
+		cpunum_set_input_line(0, 0, HOLD_LINE);
 }
 
 
@@ -562,7 +572,7 @@ WRITE16_HANDLER( midyunit_dma_w )
 	command = dma_register[DMA_COMMAND];
 	if (!(command & 0x8000))
 	{
-		tms34010_set_irq_line(0, CLEAR_LINE);
+		cpunum_set_info_int(0, CPUINFO_INT_INPUT_STATE + 0, CLEAR_LINE);
 		return;
 	}
 

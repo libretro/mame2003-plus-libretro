@@ -22,19 +22,19 @@ static int mcu_sent = 0,main_sent = 0;
 
 static unsigned char portA_in,portA_out,ddrA;
 
-READ_HANDLER( chaknpop_68705_portA_r )
+READ8_HANDLER( chaknpop_68705_portA_r )
 {
 /*logerror("%04x: 68705 port A read %02x\n",activecpu_get_pc(),portA_in); */
 	return (portA_out & ddrA) | (portA_in & ~ddrA);
 }
 
-WRITE_HANDLER( chaknpop_68705_portA_w )
+WRITE8_HANDLER( chaknpop_68705_portA_w )
 {
 /*logerror("%04x: 68705 port A write %02x\n",activecpu_get_pc(),data); */
 	portA_out = data;
 }
 
-WRITE_HANDLER( chaknpop_68705_ddrA_w )
+WRITE8_HANDLER( chaknpop_68705_ddrA_w )
 {
 	ddrA = data;
 }
@@ -52,19 +52,19 @@ WRITE_HANDLER( chaknpop_68705_ddrA_w )
 
 static unsigned char portB_in,portB_out,ddrB;
 
-READ_HANDLER( chaknpop_68705_portB_r )
+READ8_HANDLER( chaknpop_68705_portB_r )
 {
 	return (portB_out & ddrB) | (portB_in & ~ddrB);
 }
 
-WRITE_HANDLER( chaknpop_68705_portB_w )
+WRITE8_HANDLER( chaknpop_68705_portB_w )
 {
 /*logerror("%04x: 68705 port B write %02x\n",activecpu_get_pc(),data); */
 
 	if ((ddrB & 0x02) && (~data & 0x02) && (portB_out & 0x02))
 	{
 		portA_in = from_main;
-		if (main_sent) cpu_set_irq_line(1,0,CLEAR_LINE);
+		if (main_sent) cpunum_set_input_line(1,0,CLEAR_LINE);
 		main_sent = 0;
 log_cb(RETRO_LOG_DEBUG, LOGPRE "read command %02x from main cpu\n",portA_in);
 	}
@@ -78,7 +78,7 @@ log_cb(RETRO_LOG_DEBUG, LOGPRE "send command %02x to main cpu\n",portA_out);
 	portB_out = data;
 }
 
-WRITE_HANDLER( chaknpop_68705_ddrB_w )
+WRITE8_HANDLER( chaknpop_68705_ddrB_w )
 {
 	ddrB = data;
 }
@@ -86,7 +86,7 @@ WRITE_HANDLER( chaknpop_68705_ddrB_w )
 
 static unsigned char portC_in,portC_out,ddrC;
 
-READ_HANDLER( chaknpop_68705_portC_r )
+READ8_HANDLER( chaknpop_68705_portC_r )
 {
 	portC_in = 0;
 	if (main_sent) portC_in |= 0x01;
@@ -95,33 +95,33 @@ READ_HANDLER( chaknpop_68705_portC_r )
 	return (portC_out & ddrC) | (portC_in & ~ddrC);
 }
 
-WRITE_HANDLER( chaknpop_68705_portC_w )
+WRITE8_HANDLER( chaknpop_68705_portC_w )
 {
 log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: 68705 port C write %02x\n",activecpu_get_pc(),data);
 	portC_out = data;
 }
 
-WRITE_HANDLER( chaknpop_68705_ddrC_w )
+WRITE8_HANDLER( chaknpop_68705_ddrC_w )
 {
 	ddrC = data;
 }
 
-WRITE_HANDLER( chaknpop_mcu_w )
+WRITE8_HANDLER( chaknpop_mcu_w )
 {
 log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: mcu_w %02x\n",activecpu_get_pc(),data);
 	from_main = data;
 	main_sent = 1;
-	cpu_set_irq_line(1,0,ASSERT_LINE);
+	cpunum_set_input_line(1,0,ASSERT_LINE);
 }
 
-READ_HANDLER( chaknpop_mcu_r )
+READ8_HANDLER( chaknpop_mcu_r )
 {
 log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: mcu_r %02x\n",activecpu_get_pc(),from_mcu);
 	mcu_sent = 0;
 	return from_mcu;
 }
 
-READ_HANDLER( chaknpop_mcu_status_r )
+READ8_HANDLER( chaknpop_mcu_status_r )
 {
 	int res = 0;
 

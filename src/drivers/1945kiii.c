@@ -129,72 +129,48 @@ WRITE16_HANDLER( flagrall_soundbanks_w )
 
 }
 
-static MEMORY_READ16_START( k3_readmem )
-    { 0x000000, 0x0fffff, MRA16_ROM },
-	{ 0x100000, 0x10ffff, MRA16_RAM },
-	{ 0x200000, 0x2003ff, MRA16_RAM },
-	{ 0x240000, 0x240fff, MRA16_RAM },
-	{ 0x280000, 0x280fff, MRA16_RAM },
-	{ 0x2c0000, 0x2c07ff, MRA16_RAM },
-	{ 0x2c0800, 0x2c0fff, MRA16_RAM },
-	{ 0x400000, 0x400001, input_port_0_word_r },
-	{ 0x440000, 0x440001, input_port_1_word_r },
-	{ 0x480000, 0x480001, input_port_2_word_r },
-	{ 0x4c0000, 0x4c0001, OKIM6295_status_1_msb_r },
-	{ 0x500000, 0x500001, OKIM6295_status_0_msb_r },
-	{ 0x8c0000, 0x8cffff, MRA16_RAM },/* not used? */
-MEMORY_END
-
-static MEMORY_WRITE16_START( k3_writemem )
-    { 0x0009CE, 0x0009CF, MWA16_NOP }, /* bug in code? (clean up log) */
-	{ 0x0009D0, 0x0009D1, MWA16_NOP },
-	{ 0x0009D2, 0x0009D3, MWA16_NOP }, /* bug in code? (clean up log) */
-	{ 0x000000, 0x0fffff, MWA16_ROM }, /* ROM */
-	{ 0x100000, 0x10ffff, MWA16_RAM },/* Main Ram */
-	{ 0x200000, 0x2003ff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 }, /* palette */
-	{ 0x240000, 0x240fff, MWA16_RAM, &k3_spriteram_1 },
-	{ 0x280000, 0x280fff, MWA16_RAM, &k3_spriteram_2 },
-	{ 0x2c0000, 0x2c07ff, k3_bgram_w, &k3_bgram },
-	{ 0x2c0800, 0x2c0fff, MWA16_RAM },/* or does k3 have a bigger tilemap? (flagrall is definitely 32x32 tiles) */
-	{ 0x340000, 0x340001, k3_scrollx_w },
-	{ 0x380000, 0x380001, k3_scrolly_w },
-	{ 0x3c0000, 0x3c0001, k3_soundbanks_w },
-	{ 0x4c0000, 0x4c0001, OKIM6295_data_1_msb_w },
-	{ 0x500000, 0x500001, OKIM6295_data_0_msb_w },
-	{ 0x8c0000, 0x8cffff, MWA16_RAM }, /* not used? */
-MEMORY_END
+static ADDRESS_MAP_START( k3_map, ADDRESS_SPACE_PROGRAM, 16 )
+    AM_RANGE(0x0009CE, 0x0009CF) AM_WRITE(MWA16_NOP) /* bug in code? (clean up log) */
+	AM_RANGE(0x0009D0, 0x0009D1) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0x0009D2, 0x0009D3) AM_WRITE(MWA16_NOP) /* bug in code? (clean up log) */
+    AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* ROM */
+    AM_RANGE(0x100000, 0x10ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Main Ram */
+    AM_RANGE(0x200000, 0x2003ff) AM_READWRITE(MRA16_RAM, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)	/* palette */
+    AM_RANGE(0x240000, 0x240fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&k3_spriteram_1)
+    AM_RANGE(0x280000, 0x280fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&k3_spriteram_2)
+    AM_RANGE(0x2c0000, 0x2c07ff) AM_READWRITE(MRA16_RAM, k3_bgram_w) AM_BASE(&k3_bgram)
+    AM_RANGE(0x2c0800, 0x2c0fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* or does k3 have a bigger tilemap? (flagrall is definitely 32x32 tiles) */
+	AM_RANGE(0x340000, 0x340001) AM_WRITE(k3_scrollx_w)
+	AM_RANGE(0x380000, 0x380001) AM_WRITE(k3_scrolly_w)
+	AM_RANGE(0x3c0000, 0x3c0001) AM_WRITE(k3_soundbanks_w)
+	AM_RANGE(0x400000, 0x400001) AM_READ(input_port_0_word_r)
+	AM_RANGE(0x440000, 0x440001) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x480000, 0x480001) AM_READ(input_port_2_word_r)
+    AM_RANGE(0x4c0000, 0x4c0001) AM_READWRITE(OKIM6295_status_1_msb_r, OKIM6295_data_1_msb_w)
+    AM_RANGE(0x500000, 0x500001) AM_READWRITE(OKIM6295_status_0_msb_r, OKIM6295_data_0_msb_w)
+    AM_RANGE(0x8c0000, 0x8cffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* not used? */
+ADDRESS_MAP_END
 
 
-static MEMORY_READ16_START( flagrall_readmem )
-    { 0x000000, 0x0fffff, MRA16_ROM },
-	{ 0x100000, 0x10ffff, MRA16_RAM },
-	{ 0x200000, 0x2003ff, MRA16_RAM },
-	{ 0x240000, 0x240fff, MRA16_RAM },
-	{ 0x280000, 0x280fff, MRA16_RAM },
-	{ 0x2c0000, 0x2c07ff, MRA16_RAM },
-	{ 0x2c0800, 0x2c0fff, MRA16_RAM },
-	{ 0x400000, 0x400001, input_port_0_word_r },
-	{ 0x440000, 0x440001, input_port_1_word_r },
-	{ 0x480000, 0x480001, input_port_2_word_r },
-	{ 0x4c0000, 0x4c0001, OKIM6295_status_0_lsb_r },
-MEMORY_END
-
-static MEMORY_WRITE16_START( flagrall_writemem )
-    { 0x0009CE, 0x0009CF, MWA16_NOP },/* bug in code? (clean up log) */
-    { 0x0009D0, 0x0009D1, MWA16_NOP },
-	{ 0x0009D2, 0x0009D3, MWA16_NOP }, /* bug in code? (clean up log) */
-	{ 0x000000, 0x0fffff, MWA16_ROM }, /* ROM */
-	{ 0x100000, 0x10ffff, MWA16_RAM }, /* Main Ram */
-	{ 0x200000, 0x2003ff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 }, /* palette */
-	{ 0x240000, 0x240fff, MWA16_RAM, &k3_spriteram_1 },
-	{ 0x280000, 0x280fff, MWA16_RAM, &k3_spriteram_2 },
-    { 0x2c0000, 0x2c07ff, k3_bgram_w, &k3_bgram },
-	{ 0x2c0800, 0x2c0fff, MWA16_RAM },/* or does k3 have a bigger tilemap? (flagrall is definitely 32x32 tiles) */
-	{ 0x340000, 0x340001, k3_scrollx_w },
-	{ 0x380000, 0x380001, k3_scrolly_w },
-	{ 0x3c0000, 0x3c0001, flagrall_soundbanks_w },
-	{ 0x4c0000, 0x4c0001, OKIM6295_data_0_lsb_w },
-MEMORY_END
+static ADDRESS_MAP_START( flagrall_map, ADDRESS_SPACE_PROGRAM, 16 )
+    AM_RANGE(0x0009CE, 0x0009CF) AM_WRITE(MWA16_NOP)/* bug in code? (clean up log) */
+    AM_RANGE(0x0009D0, 0x0009D1) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0x0009D2, 0x0009D3) AM_WRITE(MWA16_NOP) /* bug in code? (clean up log) */
+    AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* ROM */
+    AM_RANGE(0x100000, 0x10ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Main Ram */
+    AM_RANGE(0x200000, 0x2003ff) AM_READWRITE(MRA16_RAM, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)	/* palette */
+    AM_RANGE(0x240000, 0x240fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&k3_spriteram_1)
+    AM_RANGE(0x280000, 0x280fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&k3_spriteram_2)
+    AM_RANGE(0x2c0000, 0x2c07ff) AM_READWRITE(MRA16_RAM, k3_bgram_w) AM_BASE(&k3_bgram)
+    AM_RANGE(0x2c0800, 0x2c0fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* or does k3 have a bigger tilemap? (flagrall is definitely 32x32 tiles) */
+	AM_RANGE(0x340000, 0x340001) AM_WRITE(k3_scrollx_w)
+	AM_RANGE(0x380000, 0x380001) AM_WRITE(k3_scrolly_w)
+	AM_RANGE(0x3c0000, 0x3c0001) AM_WRITE(flagrall_soundbanks_w)
+	AM_RANGE(0x400000, 0x400001) AM_READ(input_port_0_word_r)
+	AM_RANGE(0x440000, 0x440001) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x480000, 0x480001) AM_READ(input_port_2_word_r)
+    AM_RANGE(0x4c0000, 0x4c0001) AM_READWRITE(OKIM6295_status_0_lsb_r, OKIM6295_data_0_lsb_w)
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( k3 )
@@ -371,7 +347,7 @@ static struct OKIM6295interface okim6295_interface =
 
 static MACHINE_DRIVER_START( flagrall )
 	MDRV_CPU_ADD(M68000, 16000000)
-	MDRV_CPU_MEMORY(flagrall_readmem,flagrall_writemem)
+	MDRV_CPU_PROGRAM_MAP(flagrall_map, 0)
 	MDRV_CPU_VBLANK_INT(irq4_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -392,7 +368,7 @@ MACHINE_DRIVER_END
 
 static MACHINE_DRIVER_START( k3 )
 	MDRV_CPU_ADD(M68000, 16000000)
-	MDRV_CPU_MEMORY(k3_readmem,k3_writemem)
+	MDRV_CPU_PROGRAM_MAP(k3_map, 0)
 	MDRV_CPU_VBLANK_INT(irq4_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)

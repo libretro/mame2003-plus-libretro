@@ -7,6 +7,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "includes/berzerk.h"
 
@@ -16,6 +17,23 @@ data8_t *berzerk_magicram;
 static data8_t magicram_control = 0xff;
 static data8_t magicram_latch = 0xff;
 static data8_t collision = 0;
+
+void berzerk_machine_register_state(void);
+void berzerk_sound_register_state(void);
+
+VIDEO_START( berzerk )
+{
+	if (video_start_generic_bitmapped())
+		return 1;
+
+	state_save_register_bitmap("berzerk_vid", 0, "tmpbitmap", tmpbitmap);
+	state_save_register_UINT8("berzerk_vid", 0, "magicram_control", &magicram_control, 1);
+	state_save_register_UINT8("berzerk_vid", 0, "magicram_latch", &magicram_latch, 1);
+	state_save_register_UINT8("berzerk_vid", 0, "collision", &collision, 1);
+	berzerk_machine_register_state();
+	berzerk_sound_register_state();
+	return 0;
+}
 
 
 PALETTE_INIT( berzerk )
@@ -35,7 +53,7 @@ PALETTE_INIT( berzerk )
 }
 
 
-static INLINE void copy_byte(UINT8 x, UINT8 y, data8_t data, data8_t col)
+INLINE void copy_byte(UINT8 x, UINT8 y, data8_t data, data8_t col)
 {
 	pen_t fore, back;
 
@@ -57,7 +75,7 @@ static INLINE void copy_byte(UINT8 x, UINT8 y, data8_t data, data8_t col)
 }
 
 
-WRITE_HANDLER( berzerk_videoram_w )
+WRITE8_HANDLER( berzerk_videoram_w )
 {
 	offs_t coloroffset;
 	UINT8 x, y;
@@ -75,7 +93,7 @@ WRITE_HANDLER( berzerk_videoram_w )
 }
 
 
-WRITE_HANDLER( berzerk_colorram_w )
+WRITE8_HANDLER( berzerk_colorram_w )
 {
 	int i;
 	UINT8 x, y;
@@ -97,7 +115,7 @@ WRITE_HANDLER( berzerk_colorram_w )
 }
 
 
-WRITE_HANDLER( berzerk_magicram_w )
+WRITE8_HANDLER( berzerk_magicram_w )
 {
 	data16_t data2;
 	data8_t data3;
@@ -155,7 +173,7 @@ WRITE_HANDLER( berzerk_magicram_w )
 }
 
 
-WRITE_HANDLER( berzerk_magicram_control_w )
+WRITE8_HANDLER( berzerk_magicram_control_w )
 {
 	magicram_control = data;
 	magicram_latch = 0;
@@ -163,7 +181,7 @@ WRITE_HANDLER( berzerk_magicram_control_w )
 }
 
 
-READ_HANDLER( berzerk_port_4e_r )
+READ8_HANDLER( berzerk_port_4e_r )
 {
 	return input_port_3_r(0) | collision;
 }

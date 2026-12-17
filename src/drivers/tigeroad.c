@@ -160,7 +160,7 @@ static WRITE16_HANDLER( tigeroad_soundcmd_w )
 		soundlatch_w(offset,data >> 8);
 }
 
-static WRITE_HANDLER( msm5205_w )
+static WRITE8_HANDLER( msm5205_w )
 {
 	MSM5205_reset_w(offset,(data>>7)&1);
 	MSM5205_data_w(offset,data);
@@ -171,68 +171,46 @@ static WRITE_HANDLER( msm5205_w )
 
 /***************************************************************************/
 
-static MEMORY_READ16_START( readmem )
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0xfe0800, 0xfe0cff, MRA16_RAM },
-	{ 0xfe0d00, 0xfe1807, MRA16_RAM },
-	{ 0xfe4000, 0xfe4001, input_port_0_word_r },
-	{ 0xfe4002, 0xfe4003, input_port_1_word_r },
-	{ 0xfe4004, 0xfe4005, input_port_2_word_r },
-	{ 0xfec000, 0xfec7ff, MRA16_RAM },
-	{ 0xff8200, 0xff867f, MRA16_RAM },
-	{ 0xffc000, 0xffffff, MRA16_RAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( writemem )
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0xfe0800, 0xfe0cff, MWA16_RAM, &spriteram16, &spriteram_size },
-	{ 0xfe0d00, 0xfe1807, MWA16_RAM },  /* still part of OBJ RAM */
-	{ 0xfe4000, 0xfe4001, tigeroad_videoctrl_w },	/* char bank, coin counters, + ? */
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0xfe0800, 0xfe0cff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xfe0d00, 0xfe1807) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* still part of OBJ RAM */
+	AM_RANGE(0xfe4000, 0xfe4001) AM_READWRITE(input_port_0_word_r, tigeroad_videoctrl_w)	/* char bank, coin counters, + ? */
+	AM_RANGE(0xfe4002, 0xfe4003) AM_READ(input_port_1_word_r)
+	AM_RANGE(0xfe4004, 0xfe4005) AM_READ(input_port_2_word_r)
 	/*{ 0xfe4002, 0xfe4003, tigeroad_soundcmd_w }, added by init_tigeroad() */
-	{ 0xfec000, 0xfec7ff, tigeroad_videoram_w, &videoram16 },
-	{ 0xfe8000, 0xfe8003, tigeroad_scroll_w },
-	{ 0xfe800e, 0xfe800f, MWA16_RAM },    /* fe800e = watchdog or IRQ acknowledge */
-	{ 0xff8200, 0xff867f, paletteram16_xxxxRRRRGGGGBBBB_word_w, &paletteram16 },
-	{ 0xffc000, 0xffffff, MWA16_RAM, &ram16 },
-MEMORY_END
+	AM_RANGE(0xfec000, 0xfec7ff) AM_READWRITE(MRA16_RAM, tigeroad_videoram_w) AM_BASE(&videoram16)
+	AM_RANGE(0xfe8000, 0xfe8003) AM_WRITE(tigeroad_scroll_w)
+	AM_RANGE(0xfe800e, 0xfe800f) AM_WRITE(MWA16_RAM)    /* fe800e = watchdog or IRQ acknowledge */
+	AM_RANGE(0xff8200, 0xff867f) AM_READWRITE(MRA16_RAM, paletteram16_xxxxRRRRGGGGBBBB_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0xffc000, 0xffffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&ram16)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x8000, YM2203_status_port_0_r },
-	{ 0xa000, 0xa000, YM2203_status_port_1_r },
-	{ 0xc000, 0xc7ff, MRA_RAM },
-	{ 0xe000, 0xe000, soundlatch_r },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x8000) AM_READWRITE(YM2203_status_port_0_r, YM2203_control_port_0_w)
+	AM_RANGE(0x8001, 0x8001) AM_WRITE(YM2203_write_port_0_w)
+	AM_RANGE(0xa000, 0xa000) AM_READWRITE(YM2203_status_port_1_r, YM2203_control_port_1_w)
+	AM_RANGE(0xa001, 0xa001) AM_WRITE(YM2203_write_port_1_w)
+	AM_RANGE(0xc000, 0xc7ff) AM_RAM
+	AM_RANGE(0xe000, 0xe000) AM_READ(soundlatch_r)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x8000, YM2203_control_port_0_w },
-	{ 0x8001, 0x8001, YM2203_write_port_0_w },
-	{ 0xa000, 0xa000, YM2203_control_port_1_w },
-	{ 0xa001, 0xa001, YM2203_write_port_1_w },
-	{ 0xc000, 0xc7ff, MWA_RAM },
-MEMORY_END
-
-static PORT_WRITE_START( sound_writeport )
-	{ 0x7f, 0x7f, soundlatch2_w },
-PORT_END
-
-static MEMORY_READ_START( sample_readmem )
-	{ 0x0000, 0xffff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( sound_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x7f, 0x7f) AM_WRITE(soundlatch2_w)
+ADDRESS_MAP_END
 
 /* yes, no RAM */
-static MEMORY_WRITE_START( sample_writemem )
-	{ 0x0000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( sample_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
-static PORT_READ_START( sample_readport )
-	{ 0x00, 0x00, soundlatch2_r },
-PORT_END
-
-static PORT_WRITE_START( sample_writeport )
-	{ 0x01, 0x01, msm5205_w },
-PORT_END
+static ADDRESS_MAP_START( sample_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READ(soundlatch2_r)
+	AM_RANGE(0x01, 0x01) AM_WRITE(msm5205_w)
+ADDRESS_MAP_END
 
 
 
@@ -526,7 +504,7 @@ static struct GfxDecodeInfo gfxdecodeinfo[] =
 /* handler called by the 2203 emulator when the internal timers cause an IRQ */
 static void irqhandler(int irq)
 {
-	cpu_set_irq_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
 }
 
 static struct YM2203interface ym2203_interface =
@@ -555,13 +533,13 @@ static MACHINE_DRIVER_START( tigeroad )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 6000000) /* ? Main clock is 24MHz */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(irq2_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)    /* 4 MHz ??? */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
-	MDRV_CPU_PORTS(0,sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
+	MDRV_CPU_IO_MAP(sound_portmap, 0)
 								/* IRQs are triggered by the YM2203 */
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -590,8 +568,8 @@ static MACHINE_DRIVER_START( toramich )
 
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* ? */
-	MDRV_CPU_MEMORY(sample_readmem,sample_writemem)
-	MDRV_CPU_PORTS(sample_readport,sample_writeport)
+	MDRV_CPU_PROGRAM_MAP(sample_map, 0)
+	MDRV_CPU_IO_MAP(sample_portmap, 0)
 	MDRV_CPU_PERIODIC_INT(irq0_line_hold,4000)	/* ? */
 
 	/* sound hardware */
@@ -749,12 +727,12 @@ ROM_END
 
 DRIVER_INIT( tigeroad )
 {
-	install_mem_write16_handler(0, 0xfe4002, 0xfe4003, tigeroad_soundcmd_w);
+	memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0xfe4002, 0xfe4003, 0, 0, tigeroad_soundcmd_w);
 }
 
 DRIVER_INIT( f1dream )
 {
-	install_mem_write16_handler(0, 0xfe4002, 0xfe4003, f1dream_control_w);
+	memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0xfe4002, 0xfe4003, 0, 0, f1dream_control_w);
 }
 
 

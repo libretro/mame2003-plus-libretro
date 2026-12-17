@@ -32,16 +32,16 @@ extern data8_t *aeroboto_starx, *aeroboto_stary, *aeroboto_bgcolor;
 VIDEO_START( aeroboto );
 VIDEO_UPDATE( aeroboto );
 
-READ_HANDLER( aeroboto_in0_r );
-WRITE_HANDLER( aeroboto_3000_w );
-WRITE_HANDLER( aeroboto_videoram_w );
-WRITE_HANDLER( aeroboto_tilecolor_w );
+READ8_HANDLER( aeroboto_in0_r );
+WRITE8_HANDLER( aeroboto_3000_w );
+WRITE8_HANDLER( aeroboto_videoram_w );
+WRITE8_HANDLER( aeroboto_tilecolor_w );
 
 static data8_t *aeroboto_mainram;
 static int disable_irq = 0;
 
 
-static READ_HANDLER( aeroboto_201_r )
+static READ8_HANDLER( aeroboto_201_r )
 {
 	/* if you keep a button pressed during boot, the game will expect this */
 	/* serie of values to be returned from 3004, and display "PASS 201" if it is */
@@ -55,75 +55,56 @@ static READ_HANDLER( aeroboto_201_r )
 static INTERRUPT_GEN( aeroboto_interrupt )
 {
 	if (!disable_irq)
-		cpu_set_irq_line(0, 0, HOLD_LINE);
+		cpunum_set_input_line(0, 0, HOLD_LINE);
 	else
 		disable_irq--;
 }
 
-static READ_HANDLER( aeroboto_2973_r )
+static READ8_HANDLER( aeroboto_2973_r )
 {
 	aeroboto_mainram[0x02be] = 0;
 	return(0xff);
 }
 
-static WRITE_HANDLER ( aeroboto_1a2_w )
+static WRITE8_HANDLER ( aeroboto_1a2_w )
 {
 	aeroboto_mainram[0x01a2] = data;
 	if (data) disable_irq = 1;
 }
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x07ff, MRA_RAM }, /* main RAM*/
-	{ 0x0800, 0x08ff, MRA_RAM }, /* tile color buffer; copied to 0x2000*/
-	{ 0x1000, 0x17ff, MRA_RAM }, /* tile RAM*/
-	{ 0x1800, 0x183f, MRA_RAM }, /* horizontal scroll regs*/
-	{ 0x2000, 0x20ff, MRA_RAM }, /* tile color RAM*/
-	{ 0x2800, 0x28ff, MRA_RAM }, /* sprite RAM*/
-	{ 0x2973, 0x2973, aeroboto_2973_r }, /* protection read*/
-	{ 0x3000, 0x3000, aeroboto_in0_r },
-	{ 0x3001, 0x3001, input_port_2_r },
-	{ 0x3002, 0x3002, input_port_3_r },
-	{ 0x3004, 0x3004, aeroboto_201_r }, /* protection read*/
-	{ 0x3800, 0x3800, MRA_NOP }, /* watchdog or IRQ ack*/
-	{ 0x4000, 0xffff, MRA_ROM }, /* main ROM*/
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x01a2, 0x01a2) AM_WRITE(aeroboto_1a2_w) /* affects IRQ line (more protection?)*/
+	AM_RANGE(0x0000, 0x07ff) AM_RAM AM_BASE(&aeroboto_mainram)	/* main RAM*/
+	AM_RANGE(0x0800, 0x08ff) AM_RAM	/* tile color buffer; copied to 0x2000*/
+	AM_RANGE(0x0900, 0x09ff) AM_WRITE(MWA8_RAM) /* a backup of default tile colors*/
+	AM_RANGE(0x1000, 0x17ff) AM_READWRITE(MRA8_RAM, aeroboto_videoram_w) AM_BASE(&aeroboto_videoram)	/* tile RAM*/
+	AM_RANGE(0x1800, 0x183f) AM_RAM AM_BASE(&aeroboto_hscroll)	/* horizontal scroll regs*/
+	AM_RANGE(0x2000, 0x20ff) AM_READWRITE(MRA8_RAM, aeroboto_tilecolor_w) AM_BASE(&aeroboto_tilecolor)	/* tile color RAM*/
+	AM_RANGE(0x1840, 0x27ff) AM_WRITE(MWA8_NOP) /* cleared during custom LSI test*/
+	AM_RANGE(0x2800, 0x28ff) AM_RAM AM_BASE(&spriteram) AM_SIZE(&spriteram_size)	/* sprite RAM*/
+	AM_RANGE(0x2900, 0x2fff) AM_WRITE(MWA8_NOP) /* cleared along with sprite RAM*/
+	AM_RANGE(0x2973, 0x2973) AM_READ(aeroboto_2973_r) /* protection read*/
+	AM_RANGE(0x3000, 0x3000) AM_READWRITE(aeroboto_in0_r, aeroboto_3000_w)
+	AM_RANGE(0x3001, 0x3001) AM_READWRITE(input_port_2_r, soundlatch_w)
+	AM_RANGE(0x3002, 0x3002) AM_READWRITE(input_port_3_r, soundlatch2_w)
+	AM_RANGE(0x3003, 0x3003) AM_WRITE(MWA8_RAM) AM_BASE(&aeroboto_vscroll)
+	AM_RANGE(0x3004, 0x3004) AM_READWRITE(aeroboto_201_r, MWA8_RAM) AM_BASE(&aeroboto_starx)	/* protection read*/
+	AM_RANGE(0x3005, 0x3005) AM_WRITE(MWA8_RAM) AM_BASE(&aeroboto_stary) /* usable but probably wrong*/
+	AM_RANGE(0x3006, 0x3006) AM_WRITE(MWA8_RAM) AM_BASE(&aeroboto_bgcolor)
+	AM_RANGE(0x3800, 0x3800) AM_READ(MRA8_NOP) /* watchdog or IRQ ack*/
+	AM_RANGE(0x4000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* main ROM*/
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x01a2, 0x01a2, aeroboto_1a2_w }, /* affects IRQ line (more protection?)*/
-	{ 0x0000, 0x07ff, MWA_RAM, &aeroboto_mainram },
-	{ 0x0800, 0x08ff, MWA_RAM },
-	{ 0x0900, 0x09ff, MWA_RAM }, /* a backup of default tile colors*/
-	{ 0x1000, 0x17ff, aeroboto_videoram_w, &aeroboto_videoram },
-	{ 0x1800, 0x183f, MWA_RAM, &aeroboto_hscroll },
-	{ 0x2000, 0x20ff, aeroboto_tilecolor_w, &aeroboto_tilecolor },
-	{ 0x1840, 0x27ff, MWA_NOP }, /* cleared during custom LSI test*/
-	{ 0x2800, 0x28ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0x2900, 0x2fff, MWA_NOP }, /* cleared along with sprite RAM*/
-	{ 0x3000, 0x3000, aeroboto_3000_w },
-	{ 0x3001, 0x3001, soundlatch_w },
-	{ 0x3002, 0x3002, soundlatch2_w },
-	{ 0x3003, 0x3003, MWA_RAM, &aeroboto_vscroll },
-	{ 0x3004, 0x3004, MWA_RAM, &aeroboto_starx },
-	{ 0x3005, 0x3005, MWA_RAM, &aeroboto_stary }, /* usable but probably wrong*/
-	{ 0x3006, 0x3006, MWA_RAM, &aeroboto_bgcolor },
-	{ 0x4000, 0xffff, MWA_ROM },
-MEMORY_END
-
-static MEMORY_READ_START( readmem_sound )
-	{ 0x0000, 0x0fff, MRA_RAM },
-	{ 0x9002, 0x9002, AY8910_read_port_0_r },
-	{ 0xa002, 0xa002, AY8910_read_port_1_r },
-	{ 0xf000, 0xffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem_sound )
-	{ 0x0000, 0x0fff, MWA_RAM },
-	{ 0x9000, 0x9000, AY8910_control_port_0_w },
-	{ 0x9001, 0x9001, AY8910_write_port_0_w },
-	{ 0xa000, 0xa000, AY8910_control_port_1_w },
-	{ 0xa001, 0xa001, AY8910_write_port_1_w },
-	{ 0xf000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( map_sound, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0fff) AM_RAM
+	AM_RANGE(0x9000, 0x9000) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x9001, 0x9001) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x9002, 0x9002) AM_READ(AY8910_read_port_0_r)
+	AM_RANGE(0xa000, 0xa000) AM_WRITE(AY8910_control_port_1_w)
+	AM_RANGE(0xa001, 0xa001) AM_WRITE(AY8910_write_port_1_w)
+	AM_RANGE(0xa002, 0xa002) AM_READ(AY8910_read_port_1_r)
+	AM_RANGE(0xf000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
 
 
@@ -261,12 +242,12 @@ static MACHINE_DRIVER_START( formatz )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6809, 1250000) /* 1.25MHz*/
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(aeroboto_interrupt,1)
 
 	MDRV_CPU_ADD(M6809, 640000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(readmem_sound,writemem_sound)
+	MDRV_CPU_PROGRAM_MAP(map_sound, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)

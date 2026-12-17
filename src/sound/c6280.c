@@ -318,6 +318,31 @@ int c6280_sh_start(const struct MachineSound *msound)
         stream[i] = stream_init_multi(2, name, volume, Machine->sample_rate, i, c6280_update);
         if(stream[i] == -1)
             return 1;
+
+        {
+            c6280_t *p = &c6280[i];
+            int ch;
+            state_save_register_UINT8("c6280", i, "select", &p->select, 1);
+            state_save_register_UINT8("c6280", i, "balance", &p->balance, 1);
+            state_save_register_UINT8("c6280", i, "lfo_frequency", &p->lfo_frequency, 1);
+            state_save_register_UINT8("c6280", i, "lfo_control", &p->lfo_control, 1);
+            for (ch = 0; ch < 8; ch++)
+            {
+                t_channel *q = &p->channel[ch];
+                char n[32];
+#define C6280_SAVE(type, field, count) sprintf(n, "ch%d_" #field, ch); state_save_register_##type("c6280", i, n, &q->field, count)
+                C6280_SAVE(UINT16, frequency, 1);
+                C6280_SAVE(UINT8, control, 1);
+                C6280_SAVE(UINT8, balance, 1);
+                C6280_SAVE(UINT8, waveform[0], 32);
+                C6280_SAVE(UINT8, index, 1);
+                C6280_SAVE(INT16, dda, 1);
+                C6280_SAVE(UINT8, noise_control, 1);
+                C6280_SAVE(UINT32, noise_counter, 1);
+                C6280_SAVE(UINT32, counter, 1);
+#undef C6280_SAVE
+            }
+        }
     }
 
     return 0;
@@ -327,5 +352,5 @@ void c6280_sh_stop(void)
 {
 }
 
-WRITE_HANDLER( C6280_0_w ) {  c6280_write(0,offset,data); }
-WRITE_HANDLER( C6280_1_w ) {  c6280_write(1,offset,data); }
+WRITE8_HANDLER( C6280_0_w ) {  c6280_write(0,offset,data); }
+WRITE8_HANDLER( C6280_1_w ) {  c6280_write(1,offset,data); }

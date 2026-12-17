@@ -7,6 +7,7 @@
 ****************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "balsente.h"
 
@@ -27,6 +28,19 @@ static UINT8 *sprite_bank[2];
 static UINT8 last_scanline_palette;
 static UINT8 screen_refresh_counter;
 static UINT8 palettebank_vis;
+
+static INT32 sprite_bank_sel;
+
+static void balsente_video_presave(void)
+{
+	sprite_bank_sel = (sprite_data == sprite_bank[1]) ? 1 : 0;
+}
+
+static void balsente_video_postload(void)
+{
+	sprite_data = sprite_bank[sprite_bank_sel ? 1 : 0];
+	memset(scanline_dirty, 1, 256);
+}
 
 
 
@@ -75,6 +89,15 @@ VIDEO_START( balsente )
 	sprite_data = memory_region(REGION_GFX1);
 	sprite_mask = memory_region_length(REGION_GFX1) - 1;
 
+	state_save_register_UINT8("balsente_vid", 0, "local_videoram", local_videoram, 256 * 256);
+	state_save_register_UINT8("balsente_vid", 0, "scanline_palette", scanline_palette, 256);
+	state_save_register_UINT8("balsente_vid", 0, "last_scanline_palette", &last_scanline_palette, 1);
+	state_save_register_UINT8("balsente_vid", 0, "screen_refresh_counter", &screen_refresh_counter, 1);
+	state_save_register_UINT8("balsente_vid", 0, "palettebank_vis", &palettebank_vis, 1);
+	state_save_register_INT32("balsente_vid", 0, "sprite_bank_sel", &sprite_bank_sel, 1);
+	state_save_register_func_presave(balsente_video_presave);
+	state_save_register_func_postload(balsente_video_postload);
+
 	return 0;
 }
 
@@ -86,7 +109,7 @@ VIDEO_START( balsente )
  *
  *************************************/
 
-WRITE_HANDLER( balsente_videoram_w )
+WRITE8_HANDLER( balsente_videoram_w )
 {
 	videoram[offset] = data;
 
@@ -143,7 +166,7 @@ static void update_palette(void)
 }
 
 
-WRITE_HANDLER( balsente_palette_select_w )
+WRITE8_HANDLER( balsente_palette_select_w )
 {
 	/* only update if changed */
 	if (palettebank_vis != (data & 3))
@@ -164,7 +187,7 @@ WRITE_HANDLER( balsente_palette_select_w )
  *
  *************************************/
 
-WRITE_HANDLER( balsente_paletteram_w )
+WRITE8_HANDLER( balsente_paletteram_w )
 {
 	int r, g, b;
 
@@ -182,7 +205,7 @@ WRITE_HANDLER( balsente_paletteram_w )
  *
  *************************************/
 
-WRITE_HANDLER( shrike_sprite_select_w )
+WRITE8_HANDLER( shrike_sprite_select_w )
 {
   if( sprite_data != sprite_bank[ (data & 0x80 >> 7) ^ 1 ] )
   {

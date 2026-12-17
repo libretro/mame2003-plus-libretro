@@ -36,19 +36,19 @@ VIDEO_START( ninjakd2 )
 	return 0;
 }
 
-WRITE_HANDLER( ninjakd2_bgvideoram_w )
+WRITE8_HANDLER( ninjakd2_bgvideoram_w )
 {
 	ninjakd2_bg_videoram[offset] = data;
 	tilemap_mark_tile_dirty(bg_tilemap, offset >> 1);
 }
 
-WRITE_HANDLER( ninjakd2_fgvideoram_w )
+WRITE8_HANDLER( ninjakd2_fgvideoram_w )
 {
 	ninjakd2_fg_videoram[offset] = data;
 	tilemap_mark_tile_dirty(fg_tilemap, offset >> 1);
 }
 
-WRITE_HANDLER( ninjakd2_scrollx_w )
+WRITE8_HANDLER( ninjakd2_scrollx_w )
 {
 	if(offset)
 		ninjakd2_scrollx = ((ninjakd2_scrollx & 0x0ff) | data*256) & 0x1ff;
@@ -56,7 +56,7 @@ WRITE_HANDLER( ninjakd2_scrollx_w )
 		ninjakd2_scrollx = ((ninjakd2_scrollx & 0x100) | data) & 0x1ff;
 }
 
-WRITE_HANDLER( ninjakd2_scrolly_w )
+WRITE8_HANDLER( ninjakd2_scrolly_w )
 {
 	if(offset)
 		ninjakd2_scrolly = ((ninjakd2_scrolly & 0x0ff) | data*256) & 0x1ff;
@@ -64,12 +64,12 @@ WRITE_HANDLER( ninjakd2_scrolly_w )
 		ninjakd2_scrolly = ((ninjakd2_scrolly & 0x100) | data) & 0x1ff;
 }
 
-WRITE_HANDLER( ninjakd2_background_enable_w )
+WRITE8_HANDLER( ninjakd2_background_enable_w )
 {
 	ninjakd2_bg_enable = data & 1;
 }
 
-WRITE_HANDLER( ninjakd2_sprite_overdraw_w )
+WRITE8_HANDLER( ninjakd2_sprite_overdraw_w )
 {
 	sprite_overdraw_enabled = data & 1;
 

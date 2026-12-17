@@ -7,6 +7,7 @@
 ******************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "nb1413m3.h"
 
@@ -28,6 +29,34 @@ static struct mame_bitmap *gionbana_tmpbitmap0, *gionbana_tmpbitmap1;
 static unsigned char *gionbana_videoram0, *gionbana_videoram1;
 static unsigned char *gionbana_palette;
 static unsigned char *gionbana_paltbl;
+static int gionbana_flipscreen_old = -1;
+
+static void gionbana_register_state(void)
+{
+	int size = Machine->drv->screen_width * Machine->drv->screen_height;
+
+	state_save_register_int("nbmj8891", 0, "scrolly1", &gionbana_scrolly1);
+	state_save_register_int("nbmj8891", 0, "scrolly2", &gionbana_scrolly2);
+	state_save_register_int("nbmj8891", 0, "drawx", &gionbana_drawx);
+	state_save_register_int("nbmj8891", 0, "drawy", &gionbana_drawy);
+	state_save_register_int("nbmj8891", 0, "sizex", &gionbana_sizex);
+	state_save_register_int("nbmj8891", 0, "sizey", &gionbana_sizey);
+	state_save_register_int("nbmj8891", 0, "radrx", &gionbana_radrx);
+	state_save_register_int("nbmj8891", 0, "radry", &gionbana_radry);
+	state_save_register_int("nbmj8891", 0, "vram", &gionbana_vram);
+	state_save_register_int("nbmj8891", 0, "gfxrom", &gionbana_gfxrom);
+	state_save_register_int("nbmj8891", 0, "dispflag", &gionbana_dispflag);
+	state_save_register_int("nbmj8891", 0, "flipscreen", &gionbana_flipscreen);
+	state_save_register_int("nbmj8891", 0, "flipx", &gionbana_flipx);
+	state_save_register_int("nbmj8891", 0, "flipy", &gionbana_flipy);
+	state_save_register_int("nbmj8891", 0, "paltblnum", &gionbana_paltblnum);
+	state_save_register_int("nbmj8891", 0, "flipscreen_old", &gionbana_flipscreen_old);
+	state_save_register_UINT8("nbmj8891", 0, "videoram0", gionbana_videoram0, size);
+	if (gfxdraw_mode)
+		state_save_register_UINT8("nbmj8891", 0, "videoram1", gionbana_videoram1, size);
+	state_save_register_UINT8("nbmj8891", 0, "palette", gionbana_palette, 0x200);
+	state_save_register_UINT8("nbmj8891", 0, "paltbl", gionbana_paltbl, 0x800);
+}
 
 
 static void gionbana_vramflip(int vram);
@@ -38,12 +67,12 @@ static void gionbana_gfxdraw(void);
 
 
 ******************************************************************************/
-READ_HANDLER( gionbana_palette_r )
+READ8_HANDLER( gionbana_palette_r )
 {
 	return gionbana_palette[offset];
 }
 
-WRITE_HANDLER( gionbana_palette_w )
+WRITE8_HANDLER( gionbana_palette_w )
 {
 	int r, g, b;
 
@@ -64,12 +93,12 @@ WRITE_HANDLER( gionbana_palette_w )
 	palette_set_color((offset >> 1), r, g, b);
 }
 
-READ_HANDLER( maiko_palette_r )
+READ8_HANDLER( maiko_palette_r )
 {
 	return gionbana_palette[offset];
 }
 
-WRITE_HANDLER( maiko_palette_w )
+WRITE8_HANDLER( maiko_palette_w )
 {
 	int r, g, b;
 
@@ -118,8 +147,6 @@ void gionbana_sizey_w(int data)
 
 void gionbana_gfxflag_w(int data)
 {
-	static int gionbana_flipscreen_old = -1;
-
 	gionbana_flipx = (data & 0x01) ? 1 : 0;
 	gionbana_flipy = (data & 0x02) ? 1 : 0;
 	gionbana_flipscreen = (data & 0x04) ? 1 : 0;
@@ -179,12 +206,12 @@ void gionbana_paltblnum_w(int data)
 	gionbana_paltblnum = data;
 }
 
-READ_HANDLER( gionbana_paltbl_r )
+READ8_HANDLER( gionbana_paltbl_r )
 {
 	return gionbana_paltbl[offset];
 }
 
-WRITE_HANDLER( gionbana_paltbl_w )
+WRITE8_HANDLER( gionbana_paltbl_w )
 {
 	gionbana_paltbl[((gionbana_paltblnum & 0x7f) * 0x10) + (offset & 0x0f)] = data;
 }
@@ -402,6 +429,7 @@ VIDEO_START( gionbana )
 	memset(gionbana_videoram0, 0x00, (Machine->drv->screen_width * Machine->drv->screen_height * sizeof(char)));
 	memset(gionbana_videoram1, 0x00, (Machine->drv->screen_width * Machine->drv->screen_height * sizeof(char)));
 	gfxdraw_mode = 1;
+	gionbana_register_state();
 	return 0;
 }
 
@@ -413,6 +441,7 @@ VIDEO_START( hanamomo )
 	if ((gionbana_paltbl = auto_malloc(0x800 * sizeof(char))) == 0) return 1;
 	memset(gionbana_videoram0, 0x00, (Machine->drv->screen_width * Machine->drv->screen_height * sizeof(char)));
 	gfxdraw_mode = 0;
+	gionbana_register_state();
 	return 0;
 }
 

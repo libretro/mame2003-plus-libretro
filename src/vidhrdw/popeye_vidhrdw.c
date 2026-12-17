@@ -7,6 +7,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 UINT8 *popeye_background_pos;
@@ -17,6 +18,7 @@ static size_t popeye_bitmapram_size = 0x2000;
 static struct mame_bitmap *tmpbitmap2;
 static int invertmask;
 static int bitmap_type;
+static int popeye_lastflip = 0;
 enum { TYPE_SKYSKIPR, TYPE_POPEYE };
 
 #define BGRAM_SIZE 0x2000
@@ -189,7 +191,7 @@ static void set_background_palette(int bank)
 	}
 }
 
-WRITE_HANDLER( popeye_videoram_w )
+WRITE8_HANDLER( popeye_videoram_w )
 {
 	if (videoram[offset] != data)
 	{
@@ -198,7 +200,7 @@ WRITE_HANDLER( popeye_videoram_w )
 	}
 }
 
-WRITE_HANDLER( popeye_colorram_w )
+WRITE8_HANDLER( popeye_colorram_w )
 {
 	if (colorram[offset] != data)
 	{
@@ -207,7 +209,7 @@ WRITE_HANDLER( popeye_colorram_w )
 	}
 }
 
-WRITE_HANDLER( popeye_bitmap_w )
+WRITE8_HANDLER( popeye_bitmap_w )
 {
 	int sx,sy,x,y,colour;
 
@@ -249,7 +251,7 @@ WRITE_HANDLER( popeye_bitmap_w )
 	}
 }
 
-WRITE_HANDLER( skyskipr_bitmap_w )
+WRITE8_HANDLER( skyskipr_bitmap_w )
 {
 	offset = ((offset & 0xfc0) << 1) | (offset & 0x03f);
 	if (data & 0x80)
@@ -264,6 +266,21 @@ static void get_fg_tile_info(int tile_index)
 	int color = colorram[tile_index] & 0x0f;
 
 	SET_TILE_INFO(0, code, color, 0)
+}
+
+static void popeye_postload(void)
+{
+	popeye_lastflip = -1;
+}
+
+void popeye_driver_register_state(void);
+
+static void popeye_register_state(void)
+{
+	state_save_register_UINT8("popeye", 0, "bitmapram", popeye_bitmapram, popeye_bitmapram_size);
+	state_save_register_int("popeye", 0, "lastflip", &popeye_lastflip);
+	state_save_register_func_postload(popeye_postload);
+	popeye_driver_register_state();
 }
 
 VIDEO_START( skyskipr )
@@ -283,6 +300,8 @@ VIDEO_START( skyskipr )
 		return 1;
 
 	tilemap_set_transparent_pen(fg_tilemap, 0);
+
+	popeye_register_state();
 
 	return 0;
 }
@@ -305,20 +324,21 @@ VIDEO_START( popeye )
 
 	tilemap_set_transparent_pen(fg_tilemap, 0);
 
+	popeye_register_state();
+
 	return 0;
 }
 
 static void popeye_draw_background(struct mame_bitmap *bitmap, const struct rectangle *cliprect)
 {
 	int offs;
-	static int lastflip = 0;
 
-	if (lastflip != flip_screen)
+	if (popeye_lastflip != flip_screen)
 	{
 		for (offs = 0;offs < popeye_bitmapram_size;offs++)
 			popeye_bitmap_w(offs,popeye_bitmapram[offs]);
 
-		lastflip = flip_screen;
+		popeye_lastflip = flip_screen;
 	}
 
 	set_background_palette((*popeye_palettebank & 0x08) >> 3);

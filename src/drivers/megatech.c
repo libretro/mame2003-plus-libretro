@@ -70,23 +70,23 @@ static void sms_reset(void);
 static void megatech_switch_cart(void)
 {
 	/* the game CPUs are held in reset, the one of the cart restarts */
-	cpu_set_reset_line(0, ASSERT_LINE);
-	cpu_set_halt_line(1, ASSERT_LINE);
+	cpunum_set_input_line(0, INPUT_LINE_RESET, ASSERT_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_HALT, ASSERT_LINE);
 
 	if (mt_cart_select == 0)
 	{
 		if (mt_sms_cart)
 		{
 			sms_reset();
-			cpu_set_reset_line(1, PULSE_LINE);
-			cpu_set_halt_line(1, CLEAR_LINE);
+			cpunum_set_input_line(1, INPUT_LINE_RESET, PULSE_LINE);
+			cpunum_set_input_line(1, INPUT_LINE_HALT, CLEAR_LINE);
 		}
 		else
-			cpu_set_reset_line(0, CLEAR_LINE);
+			cpunum_set_input_line(0, INPUT_LINE_RESET, CLEAR_LINE);
 	}
 }
 
-static READ_HANDLER( megatech_io1_r )
+static READ8_HANDLER( megatech_io1_r )
 {
 	if (offset == 0)
 		return readinputport(10);		/* DSW A */
@@ -97,7 +97,7 @@ static READ_HANDLER( megatech_io1_r )
 	return 0;
 }
 
-static WRITE_HANDLER( megatech_io1_w )
+static WRITE8_HANDLER( megatech_io1_w )
 {
 	int port;
 
@@ -124,22 +124,22 @@ static WRITE_HANDLER( megatech_io1_w )
 		mt_io1_dir[4] = (data & 0x0f) | 0xf0;
 }
 
-static READ_HANDLER( megatech_banked_ram_r )
+static READ8_HANDLER( megatech_banked_ram_r )
 {
 	return mt_banked_ram[offset + 0x1000 * mt_cart_select];
 }
 
-static WRITE_HANDLER( megatech_banked_ram_w )
+static WRITE8_HANDLER( megatech_banked_ram_w )
 {
 	mt_banked_ram[offset + 0x1000 * mt_cart_select] = data;
 }
 
-static WRITE_HANDLER( megatech_z80_bank_w )
+static WRITE8_HANDLER( megatech_z80_bank_w )
 {
 	mt_bank_addr = ((mt_bank_addr >> 1) | (data << 23)) & 0xff8000;
 }
 
-static READ_HANDLER( megatech_68k_window_r )
+static READ8_HANDLER( megatech_68k_window_r )
 {
 	UINT32 address = mt_bank_addr + offset;
 
@@ -149,7 +149,7 @@ static READ_HANDLER( megatech_68k_window_r )
 	return memory_region(REGION_CPU1)[BYTE_XOR_BE(address)];
 }
 
-static READ_HANDLER( bios_ctrl_r )
+static READ8_HANDLER( bios_ctrl_r )
 {
 	if(offset == 0)
 		return 0;
@@ -159,7 +159,7 @@ static READ_HANDLER( bios_ctrl_r )
 	return bios_ctrl[offset];
 }
 
-static WRITE_HANDLER( bios_ctrl_w )
+static WRITE8_HANDLER( bios_ctrl_w )
 {
 	if(offset == 1)
 	{
@@ -169,7 +169,7 @@ static WRITE_HANDLER( bios_ctrl_w )
 }
 
 /* the BIOS VDP ports (also used by drivers/megaplay.c), from drivers/segasyse.c */
-READ_HANDLER (megatech_bios_port_be_bf_r)
+READ8_HANDLER (megatech_bios_port_be_bf_r)
 {
 	UINT8 temp = 0;
 
@@ -182,7 +182,7 @@ READ_HANDLER (megatech_bios_port_be_bf_r)
 	}
 	return temp;
 }
-WRITE_HANDLER (megatech_bios_port_be_bf_w)
+WRITE8_HANDLER (megatech_bios_port_be_bf_w)
 {
 	switch (offset)
 	{
@@ -290,12 +290,12 @@ static READ16_HANDLER ( megatech_genesis_io_r )
 	return return_value | return_value << 8;
 }
 
-static WRITE_HANDLER (megatech_bios_port_ctrl_w)
+static WRITE8_HANDLER (megatech_bios_port_ctrl_w)
 {
 	bios_port_ctrl = data;
 }
 
-static READ_HANDLER (megatech_bios_port_dc_r)
+static READ8_HANDLER (megatech_bios_port_dc_r)
 {
 	if(bios_port_ctrl == 0x55)
 		return readinputport(12);
@@ -303,7 +303,7 @@ static READ_HANDLER (megatech_bios_port_dc_r)
 		return readinputport(9);
 }
 
-static READ_HANDLER (megatech_bios_port_dd_r)
+static READ8_HANDLER (megatech_bios_port_dd_r)
 {
 	if(bios_port_ctrl == 0x55)
 		return readinputport(12);
@@ -311,23 +311,20 @@ static READ_HANDLER (megatech_bios_port_dd_r)
 		return readinputport(8);
 }
 
-static WRITE_HANDLER (megatech_bios_port_7f_w)
+static WRITE8_HANDLER (megatech_bios_port_7f_w)
 {
 /*	usrintf_showmessage("CPU #3: I/O port 0x7F write, data %02x",data);*/
 }
 
 
-static PORT_READ_START( megatech_bios_readport )
-	{ 0xdc, 0xdc, megatech_bios_port_dc_r },  /* player inputs*/
-	{ 0xdd, 0xdd, megatech_bios_port_dd_r },  /* other player 2 inputs*/
-	{ 0xbe, 0xbf, megatech_bios_port_be_bf_r },			/* VDP */
-PORT_END
-
-static PORT_WRITE_START( megatech_bios_writeport )
-	{ 0x3f, 0x3f, megatech_bios_port_ctrl_w },
-	{ 0x7f, 0x7f, megatech_bios_port_7f_w },
-	{ 0xbe, 0xbf, megatech_bios_port_be_bf_w },			/* VDP */
-PORT_END
+static ADDRESS_MAP_START( megatech_bios_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x3f, 0x3f) AM_WRITE(megatech_bios_port_ctrl_w)
+	AM_RANGE(0x7f, 0x7f) AM_WRITE(megatech_bios_port_7f_w)
+	AM_RANGE(0xdc, 0xdc) AM_READ(megatech_bios_port_dc_r)  /* player inputs*/
+	AM_RANGE(0xdd, 0xdd) AM_READ(megatech_bios_port_dd_r)  /* other player 2 inputs*/
+	AM_RANGE(0xbe, 0xbf) AM_READWRITE(megatech_bios_port_be_bf_r, megatech_bios_port_be_bf_w)	/* VDP */
+ADDRESS_MAP_END
 
 /******************************************************************************
 	The Master System carts
@@ -380,17 +377,17 @@ static void sms_update_irq(void)
 	int state = ((smsvdp_status & 0x80) && (smsvdp_reg[1] & 0x20)) ||
 	            (smsvdp_hint && (smsvdp_reg[0] & 0x10));
 
-	cpu_set_irq_line(1, 0, state ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1, 0, state ? ASSERT_LINE : CLEAR_LINE);
 }
 
 static void sms_set_banks(void)
 {
-	cpu_setbank(4, sms_rom + (sms_bankreg[1] & 0x1f) * 0x4000);
-	cpu_setbank(5, sms_rom + (sms_bankreg[2] & 0x1f) * 0x4000);
-	cpu_setbank(6, sms_rom + (sms_bankreg[3] & 0x1f) * 0x4000);
+	memory_set_bank(4, sms_bankreg[1] & 0x1f);
+	memory_set_bank(5, sms_bankreg[2] & 0x1f);
+	memory_set_bank(6, sms_bankreg[3] & 0x1f);
 }
 
-static WRITE_HANDLER( sms_mapper_w )
+static WRITE8_HANDLER( sms_mapper_w )
 {
 	sms_ram[0x1ffc + offset] = data;
 	sms_bankreg[offset] = data;
@@ -398,7 +395,7 @@ static WRITE_HANDLER( sms_mapper_w )
 		sms_set_banks();
 }
 
-static READ_HANDLER( sms_count_r )
+static READ8_HANDLER( sms_count_r )
 {
 	/* the V counter of an NTSC 192 line frame: 0x00-0xda, then 0xd5-0xff;
 	   the H counter is only latched by the light gun input */
@@ -408,12 +405,12 @@ static READ_HANDLER( sms_count_r )
 	return (smsvdp_line <= 0xda) ? smsvdp_line : smsvdp_line - 6;
 }
 
-static WRITE_HANDLER( sms_psg_w )
+static WRITE8_HANDLER( sms_psg_w )
 {
 	SN76496_0_w(0, data);
 }
 
-static READ_HANDLER( sms_vdp_r )
+static READ8_HANDLER( sms_vdp_r )
 {
 	UINT8 result;
 
@@ -436,7 +433,7 @@ static READ_HANDLER( sms_vdp_r )
 	return result;
 }
 
-static WRITE_HANDLER( sms_vdp_w )
+static WRITE8_HANDLER( sms_vdp_w )
 {
 	if (!(offset & 1))
 	{
@@ -479,13 +476,13 @@ static WRITE_HANDLER( sms_vdp_w )
 	}
 }
 
-static READ_HANDLER( sms_port_dc_r )
+static READ8_HANDLER( sms_port_dc_r )
 {
 	/* up, down, left, right, buttons 1 and 2, player 2 up and down */
 	return readinputport(9);
 }
 
-static READ_HANDLER( sms_port_dd_r )
+static READ8_HANDLER( sms_port_dd_r )
 {
 	/* player 2 left, right, buttons 1 and 2; reset (not pressed) */
 	return (readinputport(8) & 0x0f) | 0x10;
@@ -725,7 +722,6 @@ static void sms_state_register(void)
 	state_save_register_UINT8 ("mt_sms", 0, "line_counter", &smsvdp_line_counter, 1);
 	state_save_register_UINT8 ("mt_sms", 0, "reg9copy", &smsvdp_reg9copy, 1);
 	state_save_register_UINT16("mt_sms", 0, "line", &smsvdp_line, 1);
-	state_save_register_func_postload(sms_set_banks);
 }
 
 static void sms_reset(void)
@@ -736,8 +732,8 @@ static void sms_reset(void)
 	sms_bankreg[2] = 1;
 	sms_bankreg[3] = 2;
 	sms_set_banks();
-	cpu_setbank(7, sms_ram);
-	cpu_setbank(8, sms_ram);
+	memory_set_bankptr(7, sms_ram);
+	memory_set_bankptr(8, sms_ram);
 
 	memset(smsvdp_vram, 0, sizeof(smsvdp_vram));
 	memset(smsvdp_cram, 0, sizeof(smsvdp_cram));
@@ -760,79 +756,57 @@ static void sms_reset(void)
 	sms_state_register();
 }
 
-static MEMORY_READ_START( megatech_sms_readmem )
-	{ 0x0000, 0x3fff, MRA_BANK4 },
-	{ 0x4000, 0x7fff, MRA_BANK5 },
-	{ 0x8000, 0xbfff, MRA_BANK6 },
-	{ 0xc000, 0xdfff, MRA_BANK7 },
-	{ 0xe000, 0xffff, MRA_BANK8 },		/* mirror */
-MEMORY_END
+static ADDRESS_MAP_START( megatech_sms_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x3fff) AM_READ(MRA8_BANK4)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0x4000, 0x7fff) AM_READ(MRA8_BANK5)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK6)
+	AM_RANGE(0xc000, 0xdfff) AM_READWRITE(MRA8_BANK7, MWA8_BANK7)
+	AM_RANGE(0xe000, 0xffff) AM_READ(MRA8_BANK8)		/* mirror */
+	AM_RANGE(0xe000, 0xfffb) AM_WRITE(MWA8_BANK8)		/* mirror */
+	AM_RANGE(0xfffc, 0xffff) AM_WRITE(sms_mapper_w)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( megatech_sms_writemem )
-	{ 0x0000, 0xbfff, MWA_NOP },
-	{ 0xc000, 0xdfff, MWA_BANK7 },
-	{ 0xe000, 0xfffb, MWA_BANK8 },		/* mirror */
-	{ 0xfffc, 0xffff, sms_mapper_w },
-MEMORY_END
-
-static PORT_READ_START( megatech_sms_readport )
-	{ 0x10, 0x10, sms_port_dd_r },
-	{ 0x40, 0x7f, sms_count_r },
-	{ 0x80, 0xbf, sms_vdp_r },
-	{ 0xdc, 0xdc, sms_port_dc_r },
-	{ 0xdd, 0xdf, sms_port_dd_r },
-PORT_END
-
-static PORT_WRITE_START( megatech_sms_writeport )
-	{ 0x40, 0x7f, sms_psg_w },
-	{ 0x80, 0xbf, sms_vdp_w },
-PORT_END
+static ADDRESS_MAP_START( megatech_sms_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x10, 0x10) AM_READ(sms_port_dd_r)
+	AM_RANGE(0x40, 0x7f) AM_READWRITE(sms_count_r, sms_psg_w)
+	AM_RANGE(0x80, 0xbf) AM_READWRITE(sms_vdp_r, sms_vdp_w)
+	AM_RANGE(0xdc, 0xdc) AM_READ(sms_port_dc_r)
+	AM_RANGE(0xdd, 0xdf) AM_READ(sms_port_dd_r)
+ADDRESS_MAP_END
 
 /******************************************************************************
 	Memory maps
 ******************************************************************************/
 
-static MEMORY_READ16_START( megatech_68k_readmem )
-	{ 0x000000, 0x3fffff, MRA16_ROM },					/* Cartridge Program Rom */
-	{ 0xa10000, 0xa1001f, megatech_genesis_io_r },				/* Genesis Input */
-	{ 0xa00000, 0xa0ffff, genesis_68k_to_z80_r },
-	{ 0xc00000, 0xc0001f, segavdp_r },				/* VDP Access */
-	{ 0xfe0000, 0xfeffff, MRA16_BANK3 },				/* Main Ram */
-	{ 0xff0000, 0xffffff, MRA16_RAM },					/* Main Ram */
-MEMORY_END
+static ADDRESS_MAP_START( megatech_68k_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x3fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* Cartridge Program Rom */
+	AM_RANGE(0xa10000, 0xa1001f) AM_READWRITE(megatech_genesis_io_r, genesis_io_w) AM_BASE(&genesis_io_ram)	/* Genesis Input */
+	AM_RANGE(0xa11000, 0xa11203) AM_WRITE(genesis_ctrl_w)
+	AM_RANGE(0xa00000, 0xa0ffff) AM_READWRITE(genesis_68k_to_z80_r, genesis_68k_to_z80_w)
+	AM_RANGE(0xc00000, 0xc0001f) AM_READ(segavdp_r)				/* VDP Access */
+	AM_RANGE(0xc00000, 0xc0000f) AM_WRITE(segavdp_w)				/* VDP Access */
+	AM_RANGE(0xc00010, 0xc00017) AM_WRITE(sn76489_w)					/* SN76489 Access */
+	AM_RANGE(0xfe0000, 0xfeffff) AM_READWRITE(MRA16_BANK3, MWA16_BANK3)	/* Main Ram */
+	AM_RANGE(0xff0000, 0xffffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&genesis_68k_ram)	/* Main Ram */
+ADDRESS_MAP_END
 
-static MEMORY_WRITE16_START( megatech_68k_writemem )
-	{ 0x000000, 0x3fffff, MWA16_ROM },					/* Cartridge Program Rom */
-	{ 0xa10000, 0xa1001f, genesis_io_w, &genesis_io_ram },				/* Genesis Input */
-	{ 0xa11000, 0xa11203, genesis_ctrl_w },
-	{ 0xa00000, 0xa0ffff, genesis_68k_to_z80_w },
-	{ 0xc00000, 0xc0000f, segavdp_w },				/* VDP Access */
-	{ 0xc00010, 0xc00017, sn76489_w },					/* SN76489 Access */
-	{ 0xfe0000, 0xfeffff, MWA16_BANK3 },				/* Main Ram */
-	{ 0xff0000, 0xffffff, MWA16_RAM, &genesis_68k_ram },/* Main Ram */
-MEMORY_END
-
-static MEMORY_READ_START(megatech_bios_readmem)
-	{ 0x0000, 0x2fff, MRA_ROM },
-	{ 0x3000, 0x3fff, megatech_banked_ram_r },	/* per slot */
-	{ 0x4000, 0x5fff, MRA_RAM },
-	{ 0x6400, 0x6407, megatech_io1_r },
-	{ 0x6800, 0x6800, input_port_6_r },
-	{ 0x6801, 0x6801, input_port_7_r },
-	{ 0x6802, 0x6807, bios_ctrl_r },
-	{ 0x7000, 0x77ff, MRA_ROM },
-	{ 0x8000, 0x9fff, megatech_68k_window_r },	/* the selected cart */
-MEMORY_END
-
-static MEMORY_WRITE_START(megatech_bios_writemem)
-	{ 0x0000, 0x2fff, MWA_ROM },
-	{ 0x3000, 0x3fff, megatech_banked_ram_w },
-	{ 0x4000, 0x5fff, MWA_RAM },
-	{ 0x6000, 0x6000, megatech_z80_bank_w },
-	{ 0x6400, 0x6407, megatech_io1_w },
-	{ 0x6802, 0x6807, bios_ctrl_w },
-	{ 0x7000, 0x77ff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( megatech_bios_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x2fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x3000, 0x3fff) AM_READWRITE(megatech_banked_ram_r, megatech_banked_ram_w)	/* per slot */
+	AM_RANGE(0x4000, 0x5fff) AM_RAM
+	AM_RANGE(0x6000, 0x6000) AM_WRITE(megatech_z80_bank_w)
+	AM_RANGE(0x6400, 0x6407) AM_READWRITE(megatech_io1_r, megatech_io1_w)
+	AM_RANGE(0x6800, 0x6800) AM_READ(input_port_6_r)
+	AM_RANGE(0x6801, 0x6801) AM_READ(input_port_7_r)
+	AM_RANGE(0x6802, 0x6807) AM_READWRITE(bios_ctrl_r, bios_ctrl_w)
+	AM_RANGE(0x7000, 0x77ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x9fff) AM_READ(megatech_68k_window_r)	/* the selected cart */
+	AM_RANGE(0x6808, 0x6fff) AM_RAM
+	AM_RANGE(0x7800, 0x7fff) AM_ROM
+	AM_RANGE(0x7800, 0xffff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 /******************************************************************************
 	Machine init
@@ -844,18 +818,20 @@ static MACHINE_INIT( megatech )
 	if (mt_sms_cart)
 		genesis_z80_ram = sms_genesis_z80_ram;
 
-	/* mirroring of ram etc. */
-	cpu_setbank(1, &genesis_z80_ram[0]);
-	cpu_setbank(2, &genesis_z80_ram[0]);
-	cpu_setbank(3, &genesis_68k_ram[0]);
+	if (!mt_sms_cart)
+	{
+		memory_set_bankptr(1, &genesis_z80_ram[0]);
+		memory_set_bankptr(2, &genesis_z80_ram[0]);
+	}
+	memory_set_bankptr(3, &genesis_68k_ram[0]);
 
 	machine_init_genesis();
 
 	/* a Master System cart: the 68000 is off, the Z80 runs the cart */
 	if (mt_sms_cart)
 	{
-		cpu_set_halt_line(0, ASSERT_LINE);
-		cpu_set_halt_line(1, CLEAR_LINE);
+		cpunum_set_input_line(0, INPUT_LINE_HALT, ASSERT_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_HALT, CLEAR_LINE);
 		sms_reset();
 	}
 
@@ -1088,7 +1064,7 @@ static INTERRUPT_GEN( megatech_bios_irq )
 
 			if (reg[0] & 0x10)
 			{
-				cpu_set_irq_line(2, 0, HOLD_LINE);
+				cpunum_set_input_line(2, 0, HOLD_LINE);
 				return;
 			}
 		}
@@ -1101,7 +1077,7 @@ static INTERRUPT_GEN( megatech_bios_irq )
 		bios_hintcount = reg[10];
 
 		if (sline < height + 32 && vintpending)
-			cpu_set_irq_line(2, 0, HOLD_LINE);
+			cpunum_set_input_line(2, 0, HOLD_LINE);
 	}
 }
 
@@ -1241,7 +1217,7 @@ static MACHINE_DRIVER_START( megatech )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM( genesis_base )
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(megatech_68k_readmem, megatech_68k_writemem)
+	MDRV_CPU_PROGRAM_MAP(megatech_68k_map, 0)
 	MDRV_VIDEO_ATTRIBUTES(VIDEO_TYPE_RASTER | VIDEO_HAS_SHADOWS | VIDEO_HAS_HIGHLIGHTS | VIDEO_DUAL_MONITOR)
 
 	MDRV_VIDEO_START(megatech_mt)
@@ -1254,8 +1230,8 @@ static MACHINE_DRIVER_START( megatech )
 	MDRV_PALETTE_LENGTH(2048+32+64+64) /* +32 for the BIOS VDP code, +64+64 for the mode 4 colours */
 
 	MDRV_CPU_ADD_TAG("megatech_bios", Z80, 53693100 / 15) /* ?? */
-	MDRV_CPU_MEMORY(megatech_bios_readmem, megatech_bios_writemem)
-	MDRV_CPU_PORTS(megatech_bios_readport,megatech_bios_writeport)
+	MDRV_CPU_PROGRAM_MAP(megatech_bios_map, 0)
+	MDRV_CPU_IO_MAP(megatech_bios_portmap, 0)
 	MDRV_CPU_VBLANK_INT(megatech_bios_irq, 262)
 	MDRV_SOUND_ADD(SN76496, megatech_sn76489_intf)
 
@@ -1267,8 +1243,8 @@ static MACHINE_DRIVER_START( megatech_sms )
 	MDRV_IMPORT_FROM( megatech )
 
 	MDRV_CPU_MODIFY("sound")
-	MDRV_CPU_MEMORY(megatech_sms_readmem, megatech_sms_writemem)
-	MDRV_CPU_PORTS(megatech_sms_readport, megatech_sms_writeport)
+	MDRV_CPU_PROGRAM_MAP(megatech_sms_map, 0)
+	MDRV_CPU_IO_MAP(megatech_sms_portmap, 0)
 	MDRV_CPU_VBLANK_INT(megatech_sms_line, 262)
 
 	MDRV_VIDEO_UPDATE(megatech_sms)
@@ -1583,6 +1559,9 @@ static DRIVER_INIT( mt_sms )
 	sms_rom = auto_malloc(0x80000);
 	for (i = 0; i < 0x80000; i++)
 		sms_rom[i] = rom[BYTE_XOR_LE(i)];
+	memory_configure_bank(4, 0, 32, sms_rom, 0x4000);
+	memory_configure_bank(5, 0, 32, sms_rom, 0x4000);
+	memory_configure_bank(6, 0, 32, sms_rom, 0x4000);
 
 	mt_sms_cart = 1;
 }

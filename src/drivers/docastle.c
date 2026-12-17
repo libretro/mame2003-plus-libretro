@@ -126,159 +126,132 @@ not currently hooked up
 */
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 
 
-extern READ_HANDLER( docastle_shared0_r );
-extern READ_HANDLER( docastle_shared1_r );
-extern WRITE_HANDLER( docastle_shared0_w );
-extern WRITE_HANDLER( docastle_shared1_w );
-extern WRITE_HANDLER( docastle_nmitrigger_w );
+extern READ8_HANDLER( docastle_shared0_r );
+extern READ8_HANDLER( docastle_shared1_r );
+extern WRITE8_HANDLER( docastle_shared0_w );
+extern WRITE8_HANDLER( docastle_shared1_w );
+extern WRITE8_HANDLER( docastle_nmitrigger_w );
 
-extern WRITE_HANDLER( docastle_videoram_w );
-extern WRITE_HANDLER( docastle_colorram_w );
-extern READ_HANDLER( docastle_flipscreen_off_r );
-extern READ_HANDLER( docastle_flipscreen_on_r );
-extern WRITE_HANDLER( docastle_flipscreen_off_w );
-extern WRITE_HANDLER( docastle_flipscreen_on_w );
+extern WRITE8_HANDLER( docastle_videoram_w );
+extern WRITE8_HANDLER( docastle_colorram_w );
+extern READ8_HANDLER( docastle_flipscreen_off_r );
+extern READ8_HANDLER( docastle_flipscreen_on_r );
+extern WRITE8_HANDLER( docastle_flipscreen_off_w );
+extern WRITE8_HANDLER( docastle_flipscreen_on_w );
 
 extern PALETTE_INIT( docastle );
 extern PALETTE_INIT( dorunrun );
 extern VIDEO_START( docastle );
 extern VIDEO_UPDATE( docastle );
 
-static MEMORY_READ_START( docastle_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x97ff, MRA_RAM },
-	{ 0xa000, 0xa008, docastle_shared0_r },
-	{ 0xb800, 0xbbff, videoram_r }, /* mirror of video ram */
-	{ 0xbc00, 0xbfff, colorram_r }, /* mirror of color ram */
-MEMORY_END
+static ADDRESS_MAP_START( docastle_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x97ff) AM_RAM
+	AM_RANGE(0x9800, 0x99ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xa000, 0xa008) AM_READWRITE(docastle_shared0_r, docastle_shared1_w)
+	AM_RANGE(0xa800, 0xa800) AM_WRITE(watchdog_reset_w)
+	AM_RANGE(0xb000, 0xb3ff) AM_WRITE(docastle_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0xb400, 0xb7ff) AM_WRITE(docastle_colorram_w) AM_BASE(&colorram)
+	AM_RANGE(0xb800, 0xbbff) AM_READ(videoram_r) /* mirror of video ram */
+	AM_RANGE(0xbc00, 0xbfff) AM_READ(colorram_r) /* mirror of color ram */
+	AM_RANGE(0xe000, 0xe000) AM_WRITE(docastle_nmitrigger_w)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( docastle_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x97ff, MWA_RAM },
-	{ 0x9800, 0x99ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0xa000, 0xa008, docastle_shared1_w },
-	{ 0xa800, 0xa800, watchdog_reset_w },
-	{ 0xb000, 0xb3ff, docastle_videoram_w, &videoram },
-	{ 0xb400, 0xb7ff, docastle_colorram_w, &colorram },
-	{ 0xe000, 0xe000, docastle_nmitrigger_w },
-MEMORY_END
+static ADDRESS_MAP_START( docastle_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+    AM_RANGE(0x00, 0x00) AM_NOP	/* goes to CRT 46505S */
+    AM_RANGE(0x02, 0x02) AM_NOP	/* goes to CRT 46505S */
+ADDRESS_MAP_END
 
-static PORT_READ_START( docastle_readport )
-    { 0x00, 0x00, MRA_NOP }, /* goes to CRT 46505S */
-    { 0x02, 0x02, MRA_NOP }, /* goes to CRT 46505S */
-PORT_END
+static ADDRESS_MAP_START( docastle_map2, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM
+	AM_RANGE(0xa000, 0xa008) AM_READWRITE(docastle_shared1_r, docastle_shared0_w)
+	AM_RANGE(0xc001, 0xc001) AM_READ(input_port_4_r)
+	AM_RANGE(0xc081, 0xc081) AM_READ(input_port_4_r)
+	AM_RANGE(0xc002, 0xc002) AM_READ(input_port_3_r)
+	AM_RANGE(0xc082, 0xc082) AM_READ(input_port_3_r)
+	AM_RANGE(0xc003, 0xc003) AM_READ(input_port_0_r)
+	AM_RANGE(0xc083, 0xc083) AM_READ(input_port_0_r)
+	AM_RANGE(0xc004, 0xc004) AM_READWRITE(docastle_flipscreen_off_r, docastle_flipscreen_off_w)
+	AM_RANGE(0xc005, 0xc005) AM_READ(input_port_1_r)
+	AM_RANGE(0xc085, 0xc085) AM_READ(input_port_1_r)
+	AM_RANGE(0xc007, 0xc007) AM_READ(input_port_2_r)
+	AM_RANGE(0xc087, 0xc087) AM_READ(input_port_2_r)
+	AM_RANGE(0xc084, 0xc084) AM_READWRITE(docastle_flipscreen_on_r, docastle_flipscreen_on_w)
+	AM_RANGE(0xe000, 0xe000) AM_WRITE(SN76496_0_w)
+	AM_RANGE(0xe400, 0xe400) AM_WRITE(SN76496_1_w)
+	AM_RANGE(0xe800, 0xe800) AM_WRITE(SN76496_2_w)
+	AM_RANGE(0xec00, 0xec00) AM_WRITE(SN76496_3_w)
+ADDRESS_MAP_END
 
-static PORT_WRITE_START( docastle_writeport )
-    { 0x00, 0x00, MWA_NOP }, /* goes to CRT 46505S */
-    { 0x02, 0x02, MWA_NOP }, /* goes to CRT 46505S */
-PORT_END
+static ADDRESS_MAP_START( docastle_map3, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x00ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x4000, 0x47ff) AM_RAM
+	AM_RANGE(0x8000, 0x8008) AM_READ(docastle_shared1_r)	/* ??? */
+	AM_RANGE(0xc003, 0xc003) AM_NOP	/* EP according to schematics */
+	AM_RANGE(0xc432, 0xc435) AM_NOP	/* ??? */
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( docastle_readmem2 )
-	{ 0x0000, 0x3fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0xa000, 0xa008, docastle_shared1_r },
-	{ 0xc001, 0xc001, input_port_4_r },
-	{ 0xc081, 0xc081, input_port_4_r },
-	{ 0xc002, 0xc002, input_port_3_r },
-	{ 0xc082, 0xc082, input_port_3_r },
-	{ 0xc003, 0xc003, input_port_0_r },
-	{ 0xc083, 0xc083, input_port_0_r },
-	{ 0xc004, 0xc004, docastle_flipscreen_off_r },
-	{ 0xc005, 0xc005, input_port_1_r },
-	{ 0xc085, 0xc085, input_port_1_r },
-	{ 0xc007, 0xc007, input_port_2_r },
-	{ 0xc087, 0xc087, input_port_2_r },
-	{ 0xc084, 0xc084, docastle_flipscreen_on_r },
-MEMORY_END
+static ADDRESS_MAP_START( dorunrun_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x2000, 0x37ff) AM_RAM
+	AM_RANGE(0x3800, 0x39ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x4000, 0x9fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xa000, 0xa008) AM_READWRITE(docastle_shared0_r, docastle_shared1_w)
+	AM_RANGE(0xa800, 0xa800) AM_WRITE(watchdog_reset_w)
+	AM_RANGE(0xb000, 0xb3ff) AM_WRITE(docastle_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0xb400, 0xb7ff) AM_WRITE(docastle_colorram_w) AM_BASE(&colorram)
+	AM_RANGE(0xb800, 0xb800) AM_WRITE(docastle_nmitrigger_w)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( docastle_writemem2 )
-	{ 0x0000, 0x3fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-	{ 0xa000, 0xa008, docastle_shared0_w },
-	{ 0xc004, 0xc004, docastle_flipscreen_off_w },
-	{ 0xc084, 0xc084, docastle_flipscreen_on_w },
-	{ 0xe000, 0xe000, SN76496_0_w },
-	{ 0xe400, 0xe400, SN76496_1_w },
-	{ 0xe800, 0xe800, SN76496_2_w },
-	{ 0xec00, 0xec00, SN76496_3_w },
-MEMORY_END
-
-static MEMORY_READ_START( docastle_readmem3 )
-	{ 0x0000, 0x00ff, MRA_ROM },
-	{ 0x4000, 0x47ff, MRA_RAM },
-	{ 0x8000, 0x8008, docastle_shared1_r },	/* ??? */
-	{ 0xc003, 0xc003, MRA_NOP }, /* EP according to schematics */
-	{ 0xc432, 0xc435, MRA_NOP }, /* ??? */
-MEMORY_END
-
-static MEMORY_WRITE_START( docastle_writemem3 )
-	{ 0x0000, 0x00ff, MWA_ROM },
-	{ 0x4000, 0x47ff, MWA_RAM },
-	{ 0xc003, 0xc003, MWA_NOP }, /* EP according to schematics */
-	{ 0xc432, 0xc435, MWA_NOP }, /* ??? */
-MEMORY_END
-
-static MEMORY_READ_START( dorunrun_readmem )
-	{ 0x0000, 0x1fff, MRA_ROM },
-	{ 0x2000, 0x37ff, MRA_RAM },
-	{ 0x4000, 0x9fff, MRA_ROM },
-	{ 0xa000, 0xa008, docastle_shared0_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( dorunrun_writemem )
-	{ 0x0000, 0x1fff, MWA_ROM },
-	{ 0x2000, 0x37ff, MWA_RAM },
-	{ 0x3800, 0x39ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0x4000, 0x9fff, MWA_ROM },
-	{ 0xa000, 0xa008, docastle_shared1_w },
-	{ 0xa800, 0xa800, watchdog_reset_w },
-	{ 0xb000, 0xb3ff, docastle_videoram_w, &videoram },
-	{ 0xb400, 0xb7ff, docastle_colorram_w, &colorram },
-	{ 0xb800, 0xb800, docastle_nmitrigger_w },
-MEMORY_END
-
-static MEMORY_READ_START( dorunrun_readmem2 )
-	{ 0x0000, 0x3fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0xc001, 0xc001, input_port_4_r },
-	{ 0xc081, 0xc081, input_port_4_r },
-	{ 0xc002, 0xc002, input_port_3_r },
-	{ 0xc082, 0xc082, input_port_3_r },
-	{ 0xc003, 0xc003, input_port_0_r },
-	{ 0xc083, 0xc083, input_port_0_r },
-	{ 0xc004, 0xc004, docastle_flipscreen_off_r },
-	{ 0xc005, 0xc005, input_port_1_r },
-	{ 0xc085, 0xc085, input_port_1_r },
-	{ 0xc007, 0xc007, input_port_2_r },
-	{ 0xc087, 0xc087, input_port_2_r },
-	{ 0xc084, 0xc084, docastle_flipscreen_on_r },
-	{ 0xe000, 0xe008, docastle_shared1_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( dorunrun_writemem2 )
-	{ 0x0000, 0x3fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-	{ 0xa000, 0xa000, SN76496_0_w },
-	{ 0xa400, 0xa400, SN76496_1_w },
-	{ 0xa800, 0xa800, SN76496_2_w },
-	{ 0xac00, 0xac00, SN76496_3_w },
-	{ 0xc004, 0xc004, docastle_flipscreen_off_w },
-	{ 0xc084, 0xc084, docastle_flipscreen_on_w },
-	{ 0xe000, 0xe008, docastle_shared0_w },
-MEMORY_END
+static ADDRESS_MAP_START( dorunrun_map2, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM
+	AM_RANGE(0xa000, 0xa000) AM_WRITE(SN76496_0_w)
+	AM_RANGE(0xa400, 0xa400) AM_WRITE(SN76496_1_w)
+	AM_RANGE(0xa800, 0xa800) AM_WRITE(SN76496_2_w)
+	AM_RANGE(0xac00, 0xac00) AM_WRITE(SN76496_3_w)
+	AM_RANGE(0xc001, 0xc001) AM_READ(input_port_4_r)
+	AM_RANGE(0xc081, 0xc081) AM_READ(input_port_4_r)
+	AM_RANGE(0xc002, 0xc002) AM_READ(input_port_3_r)
+	AM_RANGE(0xc082, 0xc082) AM_READ(input_port_3_r)
+	AM_RANGE(0xc003, 0xc003) AM_READ(input_port_0_r)
+	AM_RANGE(0xc083, 0xc083) AM_READ(input_port_0_r)
+	AM_RANGE(0xc004, 0xc004) AM_READWRITE(docastle_flipscreen_off_r, docastle_flipscreen_off_w)
+	AM_RANGE(0xc005, 0xc005) AM_READ(input_port_1_r)
+	AM_RANGE(0xc085, 0xc085) AM_READ(input_port_1_r)
+	AM_RANGE(0xc007, 0xc007) AM_READ(input_port_2_r)
+	AM_RANGE(0xc087, 0xc087) AM_READ(input_port_2_r)
+	AM_RANGE(0xc084, 0xc084) AM_READWRITE(docastle_flipscreen_on_r, docastle_flipscreen_on_w)
+	AM_RANGE(0xe000, 0xe008) AM_READWRITE(docastle_shared1_r, docastle_shared0_w)
+ADDRESS_MAP_END
 
 
 /* Read/Write Handlers */
 
 static int adpcm_pos, adpcm_idle;
+static int adpcm_data = -1;
+static int adpcm_status;
+
+void docastle_machine_register_state(void);
+
+void docastle_driver_register_state(void)
+{
+	state_save_register_int("docastle", 0, "adpcm_pos", &adpcm_pos);
+	state_save_register_int("docastle", 0, "adpcm_idle", &adpcm_idle);
+	state_save_register_int("docastle", 0, "adpcm_data", &adpcm_data);
+	state_save_register_int("docastle", 0, "adpcm_status", &adpcm_status);
+	docastle_machine_register_state();
+}
 
 static void idsoccer_adpcm_int(int chip)
 {
-	static int adpcm_data = -1;
 
 	if (adpcm_pos >= memory_region_length(REGION_SOUND1))
 	{
@@ -297,15 +270,14 @@ static void idsoccer_adpcm_int(int chip)
 	}
 }
 
-static READ_HANDLER( idsoccer_adpcm_status_r )
+static READ8_HANDLER( idsoccer_adpcm_status_r )
 {
 	/* this is wrong, but the samples work anyway!! */
-	static int i;
-	i ^= 0x80;
-	return i;
+	adpcm_status ^= 0x80;
+	return adpcm_status;
 }
 
-static WRITE_HANDLER( idsoccer_adpcm_w )
+static WRITE8_HANDLER( idsoccer_adpcm_w )
 {
 	if (data & 0x80)
 	{
@@ -320,47 +292,45 @@ static WRITE_HANDLER( idsoccer_adpcm_w )
 	}
 }
 
-static MEMORY_READ_START( idsoccer_readmem )
-	{ 0x0000, 0x3fff, MRA_ROM },
-	{ 0x4000, 0x59ff, MRA_RAM },
-	{ 0x6000, 0x9fff, MRA_ROM },
-	{ 0xa000, 0xa008, docastle_shared0_r },
-	{ 0xb800, 0xbbff, videoram_r },
-	{ 0xbc00, 0xbfff, colorram_r },
-	{ 0xc000, 0xc000, idsoccer_adpcm_status_r }, /* sound */
-MEMORY_END
-
-static MEMORY_WRITE_START( idsoccer_writemem )
-	{ 0x0000, 0x3fff, MWA_ROM },
-	{ 0x4000, 0x57ff, MWA_RAM },
-	{ 0x5800, 0x59ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0x6000, 0x9fff, MWA_ROM },
-	{ 0xa000, 0xa008, docastle_shared1_w },
-	{ 0xa800, 0xa800, watchdog_reset_w },
-	{ 0xb000, 0xb3ff, docastle_videoram_w, &videoram },
-	{ 0xb400, 0xb7ff, docastle_colorram_w, &colorram },
-	{ 0xc000, 0xc000, idsoccer_adpcm_w }, /* sound */
-	{ 0xe000, 0xe000, docastle_nmitrigger_w },
-MEMORY_END
+static ADDRESS_MAP_START( idsoccer_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x4000, 0x59ff) AM_READ(MRA8_RAM)
+	AM_RANGE(0x4000, 0x57ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x5800, 0x59ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x6000, 0x9fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xa000, 0xa008) AM_READWRITE(docastle_shared0_r, docastle_shared1_w)
+	AM_RANGE(0xa800, 0xa800) AM_WRITE(watchdog_reset_w)
+	AM_RANGE(0xb000, 0xb3ff) AM_WRITE(docastle_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0xb400, 0xb7ff) AM_WRITE(docastle_colorram_w) AM_BASE(&colorram)
+	AM_RANGE(0xb800, 0xbbff) AM_READ(videoram_r)
+	AM_RANGE(0xbc00, 0xbfff) AM_READ(colorram_r)
+	AM_RANGE(0xc000, 0xc000) AM_READWRITE(idsoccer_adpcm_status_r, idsoccer_adpcm_w)	/* sound */
+	AM_RANGE(0xe000, 0xe000) AM_WRITE(docastle_nmitrigger_w)
+	AM_RANGE(0xa009, 0xb7ff) AM_ROM
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( idsoccer_readmem2 )
-	{ 0x0000, 0x3fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0xa000, 0xa008, docastle_shared1_r },
-	{ 0xc001, 0xc001, input_port_4_r },
-	{ 0xc081, 0xc081, input_port_4_r },
-	{ 0xc002, 0xc002, input_port_3_r },
-	{ 0xc082, 0xc082, input_port_3_r },
-	{ 0xc003, 0xc003, input_port_0_r },
-	{ 0xc083, 0xc083, input_port_0_r },
-	{ 0xc004, 0xc004, input_port_5_r },
-	{ 0xc084, 0xc084, input_port_5_r },
-	{ 0xc005, 0xc005, input_port_1_r },
-	{ 0xc085, 0xc085, input_port_1_r },
-	{ 0xc007, 0xc007, input_port_2_r },
-	{ 0xc087, 0xc087, input_port_2_r },
-MEMORY_END
+static ADDRESS_MAP_START( idsoccer_map2, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM
+	AM_RANGE(0xa000, 0xa008) AM_READWRITE(docastle_shared1_r, docastle_shared0_w)
+	AM_RANGE(0xc001, 0xc001) AM_READ(input_port_4_r)
+	AM_RANGE(0xc081, 0xc081) AM_READ(input_port_4_r)
+	AM_RANGE(0xc002, 0xc002) AM_READ(input_port_3_r)
+	AM_RANGE(0xc082, 0xc082) AM_READ(input_port_3_r)
+	AM_RANGE(0xc003, 0xc003) AM_READ(input_port_0_r)
+	AM_RANGE(0xc083, 0xc083) AM_READ(input_port_0_r)
+	AM_RANGE(0xc004, 0xc004) AM_READWRITE(input_port_5_r, docastle_flipscreen_off_w)
+	AM_RANGE(0xc084, 0xc084) AM_READWRITE(input_port_5_r, docastle_flipscreen_on_w)
+	AM_RANGE(0xc005, 0xc005) AM_READ(input_port_1_r)
+	AM_RANGE(0xc085, 0xc085) AM_READ(input_port_1_r)
+	AM_RANGE(0xc007, 0xc007) AM_READ(input_port_2_r)
+	AM_RANGE(0xc087, 0xc087) AM_READ(input_port_2_r)
+	AM_RANGE(0xe000, 0xe000) AM_WRITE(SN76496_0_w)
+	AM_RANGE(0xe400, 0xe400) AM_WRITE(SN76496_1_w)
+	AM_RANGE(0xe800, 0xe800) AM_WRITE(SN76496_2_w)
+	AM_RANGE(0xec00, 0xec00) AM_WRITE(SN76496_3_w)
+ADDRESS_MAP_END
 
 /* Input Ports */
 
@@ -717,16 +687,16 @@ static MACHINE_DRIVER_START( docastle )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 3900000)  /* make dip switches work in docastle and dorunrun */
-	MDRV_CPU_MEMORY(docastle_readmem,docastle_writemem)
-	MDRV_CPU_PORTS(docastle_readport,docastle_writeport)
+	MDRV_CPU_PROGRAM_MAP(docastle_map, 0)
+	MDRV_CPU_IO_MAP(docastle_portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)	/* 4 MHz */
-	MDRV_CPU_MEMORY(docastle_readmem2,docastle_writemem2)
+	MDRV_CPU_PROGRAM_MAP(docastle_map2, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,8)
 
 	MDRV_CPU_ADD(Z80, 4000000)	/* 4 MHz */
-	MDRV_CPU_MEMORY(docastle_readmem3,docastle_writemem3)
+	MDRV_CPU_PROGRAM_MAP(docastle_map3, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -751,16 +721,16 @@ static MACHINE_DRIVER_START( dorunrun )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 3900000)	/* make dip switches work in docastle and dorunrun */
-	MDRV_CPU_MEMORY(dorunrun_readmem,dorunrun_writemem)
-	MDRV_CPU_PORTS(docastle_readport,docastle_writeport)
+	MDRV_CPU_PROGRAM_MAP(dorunrun_map, 0)
+	MDRV_CPU_IO_MAP(docastle_portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)	/* 4 MHz */
-	MDRV_CPU_MEMORY(dorunrun_readmem2,dorunrun_writemem2)
+	MDRV_CPU_PROGRAM_MAP(dorunrun_map2, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,8)
 
 	MDRV_CPU_ADD(Z80, 4000000)	/* 4 MHz */
-	MDRV_CPU_MEMORY(docastle_readmem3,docastle_writemem3)
+	MDRV_CPU_PROGRAM_MAP(docastle_map3, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -785,15 +755,15 @@ static MACHINE_DRIVER_START( idsoccer )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 4000000)	/* 4 MHz */
-	MDRV_CPU_MEMORY(idsoccer_readmem,idsoccer_writemem)
+	MDRV_CPU_PROGRAM_MAP(idsoccer_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)	/* 4 MHz */
-	MDRV_CPU_MEMORY(idsoccer_readmem2,docastle_writemem2)
+	MDRV_CPU_PROGRAM_MAP(idsoccer_map2, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,8)
 
 	MDRV_CPU_ADD(Z80, 4000000)	/* 4 MHz */
-	MDRV_CPU_MEMORY(docastle_readmem3,docastle_writemem3)
+	MDRV_CPU_PROGRAM_MAP(docastle_map3, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)

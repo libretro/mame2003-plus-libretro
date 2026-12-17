@@ -1,4 +1,5 @@
 #include "driver.h"
+#include "state.h"
 #include <math.h>
 
 
@@ -61,6 +62,15 @@ int hc55516_sh_start(const struct MachineSound *msound)
 		/* bail on fail */
 		if (chip->channel == -1)
 			return 1;
+
+		state_save_register_UINT8("hc55516", i, "last_clock", &chip->last_clock, 1);
+		state_save_register_UINT8("hc55516", i, "databit", &chip->databit, 1);
+		state_save_register_UINT8("hc55516", i, "shiftreg", &chip->shiftreg, 1);
+		state_save_register_INT16("hc55516", i, "curr_value", &chip->curr_value, 1);
+		state_save_register_INT16("hc55516", i, "next_value", &chip->next_value, 1);
+		state_save_register_UINT32("hc55516", i, "update_count", &chip->update_count, 1);
+		state_save_register_double("hc55516", i, "filter", &chip->filter, 1);
+		state_save_register_double("hc55516", i, "integrator", &chip->integrator, 1);
 	}
 
 	/* success */
@@ -186,14 +196,14 @@ void hc55516_digit_clock_clear_w(int num, int data)
 }
 
 
-WRITE_HANDLER( hc55516_0_digit_w )	{ hc55516_digit_w(0,data); }
-WRITE_HANDLER( hc55516_0_clock_w )	{ hc55516_clock_w(0,data); }
-WRITE_HANDLER( hc55516_0_clock_clear_w )	{ hc55516_clock_clear_w(0,data); }
-WRITE_HANDLER( hc55516_0_clock_set_w )		{ hc55516_clock_set_w(0,data); }
-WRITE_HANDLER( hc55516_0_digit_clock_clear_w )	{ hc55516_digit_clock_clear_w(0,data); }
+WRITE8_HANDLER( hc55516_0_digit_w )	{ hc55516_digit_w(0,data); }
+WRITE8_HANDLER( hc55516_0_clock_w )	{ hc55516_clock_w(0,data); }
+WRITE8_HANDLER( hc55516_0_clock_clear_w )	{ hc55516_clock_clear_w(0,data); }
+WRITE8_HANDLER( hc55516_0_clock_set_w )		{ hc55516_clock_set_w(0,data); }
+WRITE8_HANDLER( hc55516_0_digit_clock_clear_w )	{ hc55516_digit_clock_clear_w(0,data); }
 
-WRITE_HANDLER( hc55516_1_digit_w ) { hc55516_digit_w(1,data); }
-WRITE_HANDLER( hc55516_1_clock_w ) { hc55516_clock_w(1,data); }
-WRITE_HANDLER( hc55516_1_clock_clear_w ) { hc55516_clock_clear_w(1,data); }
-WRITE_HANDLER( hc55516_1_clock_set_w )  { hc55516_clock_set_w(1,data); }
-WRITE_HANDLER( hc55516_1_digit_clock_clear_w ) { hc55516_digit_clock_clear_w(1,data); }
+WRITE8_HANDLER( hc55516_1_digit_w ) { hc55516_digit_w(1,data); }
+WRITE8_HANDLER( hc55516_1_clock_w ) { hc55516_clock_w(1,data); }
+WRITE8_HANDLER( hc55516_1_clock_clear_w ) { hc55516_clock_clear_w(1,data); }
+WRITE8_HANDLER( hc55516_1_clock_set_w )  { hc55516_clock_set_w(1,data); }
+WRITE8_HANDLER( hc55516_1_digit_clock_clear_w ) { hc55516_digit_clock_clear_w(1,data); }

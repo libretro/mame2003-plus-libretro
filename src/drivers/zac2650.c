@@ -15,11 +15,11 @@
 
 extern UINT8 *s2636ram;
 
-extern WRITE_HANDLER( tinvader_videoram_w );
-extern WRITE_HANDLER( zac_s2636_w );
-extern WRITE_HANDLER( tinvader_sound_w );
-extern READ_HANDLER( zac_s2636_r );
-extern READ_HANDLER( tinvader_port_0_r );
+extern WRITE8_HANDLER( tinvader_videoram_w );
+extern WRITE8_HANDLER( zac_s2636_w );
+extern WRITE8_HANDLER( tinvader_sound_w );
+extern READ8_HANDLER( zac_s2636_r );
+extern READ8_HANDLER( tinvader_port_0_r );
 
 extern VIDEO_START( tinvader );
 extern VIDEO_UPDATE( tinvader );
@@ -35,33 +35,24 @@ OVERLAY_START( tinv2650_overlay )
 	OVERLAY_RECT( 576,   0, 627, 768, PURPLE )
 OVERLAY_END
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x17ff, MRA_ROM },
-    { 0x1800, 0x1bff, MRA_RAM },
-	{ 0x1c00, 0x1cff, MRA_RAM },
-	{ 0x1d00, 0x1dff, MRA_RAM },
-    { 0x1e80, 0x1e80, tinvader_port_0_r },
-    { 0x1e81, 0x1e81, input_port_1_r },
-    { 0x1e82, 0x1e82, input_port_2_r },
-	{ 0x1e85, 0x1e85, input_port_4_r },			/* Dodgem Only */
-	{ 0x1e86, 0x1e86, input_port_5_r },			/* Dodgem Only */
-    { 0x1f00, 0x1fff, zac_s2636_r },			/* S2636 Chip */
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x17ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x1800, 0x1bff) AM_READWRITE(MRA8_RAM, tinvader_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0x1c00, 0x1cff) AM_RAM
+	AM_RANGE(0x1d00, 0x1dff) AM_RAM
+	AM_RANGE(0x1e80, 0x1e80) AM_READWRITE(tinvader_port_0_r, tinvader_sound_w)
+    AM_RANGE(0x1e81, 0x1e81) AM_READ(input_port_1_r)
+    AM_RANGE(0x1e82, 0x1e82) AM_READ(input_port_2_r)
+	AM_RANGE(0x1e85, 0x1e85) AM_READ(input_port_4_r)			/* Dodgem Only */
+	AM_RANGE(0x1e86, 0x1e86) AM_READWRITE(input_port_5_r, MWA8_NOP)	/* Dodgem Only */
+	AM_RANGE(0x1f00, 0x1fff) AM_READWRITE(zac_s2636_r, zac_s2636_w) AM_BASE(&s2636ram)	/* S2636 Chip */
+	AM_RANGE(0x1e81, 0x1e85) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x1e87, 0x1eff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x17ff, MWA_ROM },
-	{ 0x1800, 0x1bff, tinvader_videoram_w, &videoram },
-	{ 0x1c00, 0x1cff, MWA_RAM },
-    { 0x1d00, 0x1dff, MWA_RAM },
-    { 0x1e80, 0x1e80, tinvader_sound_w },
-	{ 0x1e86, 0x1e86, MWA_NOP },				/* Dodgem Only */
-    { 0x1f00, 0x1fff, zac_s2636_w, &s2636ram },
-MEMORY_END
-
-static PORT_READ_START( readport )
-    { S2650_SENSE_PORT, S2650_SENSE_PORT, input_port_3_r },
-PORT_END
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+    AM_RANGE(S2650_SENSE_PORT, S2650_SENSE_PORT) AM_READ(input_port_3_r)
+ADDRESS_MAP_END
 
 INPUT_PORTS_START( tinvader )
 
@@ -324,8 +315,8 @@ static MACHINE_DRIVER_START( tinvader )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(S2650, 3800000/4/3)
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,0)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap,0)
 
 	MDRV_FRAMES_PER_SECOND(55)
 	MDRV_VBLANK_DURATION(1041)
@@ -345,7 +336,7 @@ static MACHINE_DRIVER_START( tinvader )
 	/* sound hardware */
 MACHINE_DRIVER_END
 
-WRITE_HANDLER( tinvader_sound_w )
+WRITE8_HANDLER( tinvader_sound_w )
 {
     /* sounds are NOT the same as space invaders */
 

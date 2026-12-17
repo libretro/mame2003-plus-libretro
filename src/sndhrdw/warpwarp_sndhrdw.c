@@ -9,6 +9,9 @@
 
 #include <math.h>
 #include "driver.h"
+#include "state.h"
+
+static void warpwarp_snd_statics_register(void);
 
 #define CLOCK_16H	(18432000/3/2/16)
 #define CLOCK_1V    (18432000/3/2/384)
@@ -32,7 +35,7 @@ static void sound_volume_decay(int param)
 		sound_volume = 0;
 }
 
-WRITE_HANDLER( warpwarp_sound_w )
+WRITE8_HANDLER( warpwarp_sound_w )
 {
 	stream_update(channel,0);
 	sound_latch = data;
@@ -67,7 +70,7 @@ WRITE_HANDLER( warpwarp_sound_w )
     }
 }
 
-WRITE_HANDLER( warpwarp_music1_w )
+WRITE8_HANDLER( warpwarp_music1_w )
 {
     stream_update(channel,0);
 	music1_latch = data & 63;
@@ -79,7 +82,7 @@ static void music_volume_decay(int param)
         music_volume = 0;
 }
 
-WRITE_HANDLER( warpwarp_music2_w )
+WRITE8_HANDLER( warpwarp_music2_w )
 {
     stream_update(channel,0);
 	music2_latch = data;
@@ -113,12 +116,13 @@ WRITE_HANDLER( warpwarp_music2_w )
 
 }
 
+static int warpwarp_sound_update_vcarry = 0;
+static int warpwarp_sound_update_vcount = 0;
+static int warpwarp_sound_update_mcarry = 0;
+static int warpwarp_sound_update_mcount = 0;
+
 static void warpwarp_sound_update(int param, INT16 *buffer, int length)
 {
-    static int vcarry = 0;
-    static int vcount = 0;
-    static int mcarry = 0;
-	static int mcount = 0;
 
     while (length--)
     {
@@ -137,26 +141,26 @@ static void warpwarp_sound_update(int param, INT16 *buffer, int length)
 		 * ...
 		 * 63 =   4 steps -> 48 kHz
 		 */
-		mcarry -= CLOCK_16H / (4 * (64 - music1_latch));
-		while( mcarry < 0 )
+		warpwarp_sound_update_mcarry -= CLOCK_16H / (4 * (64 - music1_latch));
+		while( warpwarp_sound_update_mcarry < 0 )
 		{
-			mcarry += Machine->sample_rate;
-			mcount++;
-			music_signal = (mcount & ~music2_latch & 15) ? decay[music_volume] : 0;
+			warpwarp_sound_update_mcarry += Machine->sample_rate;
+			warpwarp_sound_update_mcount++;
+			music_signal = (warpwarp_sound_update_mcount & ~music2_latch & 15) ? decay[music_volume] : 0;
 			/* override by noise gate? */
 			if( (music2_latch & 32) && (noise & 0x8000) )
 				music_signal = decay[music_volume];
 		}
 
 		/* clock 1V = 8kHz */
-		vcarry -= CLOCK_1V;
-        while (vcarry < 0)
+		warpwarp_sound_update_vcarry -= CLOCK_1V;
+        while (warpwarp_sound_update_vcarry < 0)
         {
-            vcarry += Machine->sample_rate;
-            vcount++;
+            warpwarp_sound_update_vcarry += Machine->sample_rate;
+            warpwarp_sound_update_vcount++;
 
             /* noise is clocked with raising edge of 2V */
-			if ((vcount & 3) == 2)
+			if ((warpwarp_sound_update_vcount & 3) == 2)
 			{
 				/* bit0 = bit0 ^ !bit10 */
 				if ((noise & 1) == ((noise >> 10) & 1))
@@ -168,25 +172,25 @@ static void warpwarp_sound_update(int param, INT16 *buffer, int length)
             switch (sound_latch & 7)
             {
             case 0: /* 4V */
-				sound_signal = (vcount & 0x04) ? decay[sound_volume] : 0;
+				sound_signal = (warpwarp_sound_update_vcount & 0x04) ? decay[sound_volume] : 0;
                 break;
             case 1: /* 8V */
-				sound_signal = (vcount & 0x08) ? decay[sound_volume] : 0;
+				sound_signal = (warpwarp_sound_update_vcount & 0x08) ? decay[sound_volume] : 0;
                 break;
             case 2: /* 16V */
-				sound_signal = (vcount & 0x10) ? decay[sound_volume] : 0;
+				sound_signal = (warpwarp_sound_update_vcount & 0x10) ? decay[sound_volume] : 0;
                 break;
             case 3: /* 32V */
-				sound_signal = (vcount & 0x20) ? decay[sound_volume] : 0;
+				sound_signal = (warpwarp_sound_update_vcount & 0x20) ? decay[sound_volume] : 0;
                 break;
             case 4: /* TONE1 */
-				sound_signal = !(vcount & 0x01) && !(vcount & 0x10) ? decay[sound_volume] : 0;
+				sound_signal = !(warpwarp_sound_update_vcount & 0x01) && !(warpwarp_sound_update_vcount & 0x10) ? decay[sound_volume] : 0;
                 break;
             case 5: /* TONE2 */
-				sound_signal = !(vcount & 0x02) && !(vcount & 0x20) ? decay[sound_volume] : 0;
+				sound_signal = !(warpwarp_sound_update_vcount & 0x02) && !(warpwarp_sound_update_vcount & 0x20) ? decay[sound_volume] : 0;
                 break;
             case 6: /* TONE3 */
-				sound_signal = !(vcount & 0x04) && !(vcount & 0x40) ? decay[sound_volume] : 0;
+				sound_signal = !(warpwarp_sound_update_vcount & 0x04) && !(warpwarp_sound_update_vcount & 0x40) ? decay[sound_volume] : 0;
                 break;
 			default: /* NOISE */
 				/* QH of 74164 #4V */
@@ -212,6 +216,16 @@ int warpwarp_sh_start(const struct MachineSound *msound)
 
 	sound_volume_timer = timer_alloc(sound_volume_decay);
 	music_volume_timer = timer_alloc(music_volume_decay);
+
+	state_save_register_int("warpwarp_snd", 0, "sound_latch", &sound_latch);
+	state_save_register_int("warpwarp_snd", 0, "music1_latch", &music1_latch);
+	state_save_register_int("warpwarp_snd", 0, "music2_latch", &music2_latch);
+	state_save_register_int("warpwarp_snd", 0, "sound_signal", &sound_signal);
+	state_save_register_int("warpwarp_snd", 0, "sound_volume", &sound_volume);
+	state_save_register_int("warpwarp_snd", 0, "music_signal", &music_signal);
+	state_save_register_int("warpwarp_snd", 0, "music_volume", &music_volume);
+	state_save_register_int("warpwarp_snd", 0, "noise", &noise);
+	warpwarp_snd_statics_register();
     return 0;
 }
 
@@ -222,4 +236,13 @@ void warpwarp_sh_stop(void)
 void warpwarp_sh_update(void)
 {
 	stream_update(channel,0);
+}
+
+
+static void warpwarp_snd_statics_register(void)
+{
+	state_save_register_int("warpwarp_snd", 0, "warpwarp_sound_update_vcarry", &warpwarp_sound_update_vcarry);
+	state_save_register_int("warpwarp_snd", 0, "warpwarp_sound_update_vcount", &warpwarp_sound_update_vcount);
+	state_save_register_int("warpwarp_snd", 0, "warpwarp_sound_update_mcarry", &warpwarp_sound_update_mcarry);
+	state_save_register_int("warpwarp_snd", 0, "warpwarp_sound_update_mcount", &warpwarp_sound_update_mcount);
 }

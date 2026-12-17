@@ -25,10 +25,10 @@ static unsigned char *ram;
 
 static INTERRUPT_GEN( surpratk_interrupt )
 {
-	if (K052109_is_IRQ_enabled()) cpu_set_irq_line(0,0,HOLD_LINE);
+	if (K052109_is_IRQ_enabled()) cpunum_set_input_line(0,0,HOLD_LINE);
 }
 
-static READ_HANDLER( bankedram_r )
+static READ8_HANDLER( bankedram_r )
 {
 	if (videobank & 0x02)
 	{
@@ -43,7 +43,7 @@ static READ_HANDLER( bankedram_r )
 		return ram[offset];
 }
 
-static WRITE_HANDLER( bankedram_w )
+static WRITE8_HANDLER( bankedram_w )
 {
 	if (videobank & 0x02)
 	{
@@ -58,7 +58,7 @@ static WRITE_HANDLER( bankedram_w )
 		ram[offset] = data;
 }
 
-static WRITE_HANDLER( surpratk_videobank_w )
+static WRITE8_HANDLER( surpratk_videobank_w )
 {
 log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: videobank = %02x\n",activecpu_get_pc(),data);
 	/* bit 0 = select 053245 at 0000-07ff */
@@ -67,7 +67,7 @@ log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: videobank = %02x\n",activecpu_get_pc(),dat
 	videobank = data;
 }
 
-static WRITE_HANDLER( surpratk_5fc0_w )
+static WRITE8_HANDLER( surpratk_5fc0_w )
 {
 	if ((data & 0xf4) != 0x10) log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: 3fc0 = %02x\n",activecpu_get_pc(),data);
 
@@ -84,35 +84,25 @@ static WRITE_HANDLER( surpratk_5fc0_w )
 
 /********************************************/
 
-static MEMORY_READ_START( surpratk_readmem )
-	{ 0x0000, 0x07ff, bankedram_r },
-	{ 0x0800, 0x1fff, MRA_RAM },
-	{ 0x2000, 0x3fff, MRA_BANK1 },			/* banked ROM */
-	{ 0x5f8c, 0x5f8c, input_port_0_r },
-	{ 0x5f8d, 0x5f8d, input_port_1_r },
-	{ 0x5f8e, 0x5f8e, input_port_4_r },
-	{ 0x5f8f, 0x5f8f, input_port_2_r },
-	{ 0x5f90, 0x5f90, input_port_3_r },
+static ADDRESS_MAP_START( surpratk_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x07ff) AM_READWRITE(bankedram_r, bankedram_w) AM_BASE(&ram)
+	AM_RANGE(0x0800, 0x1fff) AM_RAM
+	AM_RANGE(0x2000, 0x3fff) AM_READWRITE(MRA8_BANK1, MWA8_ROM)	/* banked ROM */
+	AM_RANGE(0x5f8c, 0x5f8c) AM_READ(input_port_0_r)
+	AM_RANGE(0x5f8d, 0x5f8d) AM_READ(input_port_1_r)
+	AM_RANGE(0x5f8e, 0x5f8e) AM_READ(input_port_4_r)
+	AM_RANGE(0x5f8f, 0x5f8f) AM_READ(input_port_2_r)
+	AM_RANGE(0x5f90, 0x5f90) AM_READ(input_port_3_r)
 /*	{ 0x5f91, 0x5f91, YM2151_status_port_0_r },	 // ? /*/
-	{ 0x5fa0, 0x5faf, K053244_r },
-	{ 0x5fc0, 0x5fc0, watchdog_reset_r },
-	{ 0x4000, 0x7fff, K052109_r },
-	{ 0x8000, 0xffff, MRA_ROM },			/* ROM */
-MEMORY_END
-
-static MEMORY_WRITE_START( surpratk_writemem )
-	{ 0x0000, 0x07ff, bankedram_w, &ram },
-	{ 0x0800, 0x1fff, MWA_RAM },
-	{ 0x2000, 0x3fff, MWA_ROM },					/* banked ROM */
-	{ 0x5fa0, 0x5faf, K053244_w },
-	{ 0x5fb0, 0x5fbf, K053251_w },
-	{ 0x5fc0, 0x5fc0, surpratk_5fc0_w },
-	{ 0x5fd0, 0x5fd0, YM2151_register_port_0_w },
-	{ 0x5fd1, 0x5fd1, YM2151_data_port_0_w },
-	{ 0x5fc4, 0x5fc4, surpratk_videobank_w },
-	{ 0x4000, 0x7fff, K052109_w },
-	{ 0x8000, 0xffff, MWA_ROM },					/* ROM */
-MEMORY_END
+	AM_RANGE(0x5fa0, 0x5faf) AM_READWRITE(K053244_r, K053244_w)
+	AM_RANGE(0x5fb0, 0x5fbf) AM_WRITE(K053251_w)
+	AM_RANGE(0x5fc0, 0x5fc0) AM_READWRITE(watchdog_reset_r, surpratk_5fc0_w)
+	AM_RANGE(0x5fd0, 0x5fd0) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0x5fd1, 0x5fd1) AM_WRITE(YM2151_data_port_0_w)
+	AM_RANGE(0x5fc4, 0x5fc4) AM_WRITE(surpratk_videobank_w)
+	AM_RANGE(0x4000, 0x7fff) AM_READWRITE(K052109_r, K052109_w)
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* ROM */
+ADDRESS_MAP_END
 
 
 /***************************************************************************
@@ -223,7 +213,7 @@ INPUT_PORTS_END
 
 static void irqhandler(int linestate)
 {
-	cpu_set_irq_line(0,KONAMI_FIRQ_LINE,linestate);
+	cpunum_set_input_line(0,KONAMI_FIRQ_LINE,linestate);
 }
 
 static struct YM2151interface ym2151_interface =
@@ -240,7 +230,7 @@ static MACHINE_DRIVER_START( surpratk )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(KONAMI, 3000000)	/* 053248 */
-	MDRV_CPU_MEMORY(surpratk_readmem,surpratk_writemem)
+	MDRV_CPU_PROGRAM_MAP(surpratk_map, 0)
 	MDRV_CPU_VBLANK_INT(surpratk_interrupt,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -291,19 +281,16 @@ ROM_END
 
 static void surpratk_banking(int lines)
 {
-	unsigned char *RAM = memory_region(REGION_CPU1);
-	int offs = 0;
-
 log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: setlines %02x\n",activecpu_get_pc(),lines);
 
-	offs = 0x10000 + ((lines & 0x1f) * 0x2000);
-	if (offs >= 0x48000) offs -= 0x40000;
-	cpu_setbank(1,&RAM[offs]);
+	memory_set_bank(1, lines & 0x1f);
 }
 
 static MACHINE_INIT( surpratk )
 {
 	konami_cpu_setlines_callback = surpratk_banking;
+	memory_configure_bank(1, 0, 28, memory_region(REGION_CPU1) + 0x10000, 0x2000);
+	memory_configure_bank(1, 28, 4, memory_region(REGION_CPU1) + 0x08000, 0x2000);
 
 	paletteram = &memory_region(REGION_CPU1)[0x48000];
 }

@@ -89,7 +89,7 @@ static UINT32 jit_tpage0[MIPS3_MAX_FASTRAM], jit_tpage1[MIPS3_MAX_FASTRAM];	/* p
 static int jit_tregions;
 
 
-static INLINE UINT32 jit_codemap_index(const void *host)
+INLINE UINT32 jit_codemap_index(const void *host)
 {
 	return (UINT32)(((size_t)host >> 2) & (JIT_CODEMAP_SIZE - 1));
 }
@@ -171,7 +171,7 @@ static void jit_tables_code(const UINT8 *h0, const UINT8 *h1)
 }
 
 /* called by the fast RAM write handlers */
-static INLINE void jit_check_write(const void *host)
+INLINE void jit_check_write(const void *host)
 {
 	if (jit_code_present)
 	{
@@ -2109,7 +2109,7 @@ static void jit_compile(struct jit_block *block, UINT32 pc)
 }
 
 /* returns the block at pc, or NULL if it cannot be translated */
-static INLINE struct jit_block *jit_lookup(UINT32 pc)
+INLINE struct jit_block *jit_lookup(UINT32 pc)
 {
 	struct jit_block *block = &jit_table[(pc >> 2) & (JIT_TABLE_SIZE - 1)];
 
@@ -2125,7 +2125,7 @@ static INLINE struct jit_block *jit_lookup(UINT32 pc)
 #else	/* !MIPS3_JIT_SUPPORTED */
 
 static const int jit_enabled = 0;
-static INLINE void jit_check_write(const void *host) { }
+INLINE void jit_check_write(const void *host) { }
 static void jit_flush(void) { }
 static void jit_init(void) { }
 static void jit_exit(void) { }

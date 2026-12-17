@@ -33,6 +33,7 @@
 
 
 #include "driver.h"
+#include "state.h"
 #include "cpu/m6809/m6809.h"
 #include "cpu/m68000/m68000.h"
 #include "machine/ticket.h"
@@ -88,7 +89,7 @@ static UINT8 is_drivedge;
  *
  *************************************/
 
-static INLINE int determine_irq_state(int vint, int xint, int qint)
+INLINE int determine_irq_state(int vint, int xint, int qint)
 {
 	int level = 0;
 
@@ -115,9 +116,9 @@ void itech32_update_interrupts(int vint, int xint, int qint)
 
 	/* update it */
 	if (level)
-		cpu_set_irq_line(0, level, ASSERT_LINE);
+		cpunum_set_input_line(0, level, ASSERT_LINE);
 	else
-		cpu_set_irq_line(0, 7, CLEAR_LINE);
+		cpunum_set_input_line(0, 7, CLEAR_LINE);
 }
 
 
@@ -146,6 +147,7 @@ static void via6522_timer_callback(int which);
 
 static MACHINE_INIT( itech32 )
 {
+	memory_configure_bank(1, 0, (memory_region_length(REGION_CPU2) - 0x10000) / 0x4000, memory_region(REGION_CPU2) + 0x10000, 0x4000);
 	vint_state = xint_state = qint_state = 0;
 	sound_data = 0;
 	sound_int_state = 0;
@@ -161,7 +163,18 @@ static MACHINE_INIT( itech32 )
 
 	/* map the mirrored RAM in Driver's Edge */
 	if (is_drivedge)
-		cpu_setbank(2, main_ram);
+		memory_set_bankptr(2, main_ram);
+
+	state_save_register_UINT8("itech32", 0, "vint_state", &vint_state, 1);
+	state_save_register_UINT8("itech32", 0, "xint_state", &xint_state, 1);
+	state_save_register_UINT8("itech32", 0, "qint_state", &qint_state, 1);
+	state_save_register_UINT8("itech32", 0, "sound_data", &sound_data, 1);
+	state_save_register_UINT8("itech32", 0, "sound_int_state", &sound_int_state, 1);
+	if (via6522)
+		state_save_register_UINT8("itech32", 0, "via6522", via6522, 0x10);
+	state_save_register_UINT16("itech32", 0, "via6522_timer_count", via6522_timer_count, 2);
+	state_save_register_UINT8("itech32", 0, "via6522_int_state", &via6522_int_state, 1);
+	state_save_register_UINT32("itech32", 0, "prot_address", &itech020_prot_address, 1);
 }
 
 
@@ -315,10 +328,10 @@ static READ32_HANDLER( itech020_prot_result_r )
  *
  *************************************/
 
-static WRITE_HANDLER( sound_bank_w )
+static WRITE8_HANDLER( sound_bank_w )
 {
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "sound bank = %02x", data);
-	cpu_setbank(1, &memory_region(REGION_CPU2)[0x10000 + data * 0x4000]);
+	memory_set_bank(1, data);
 }
 
 
@@ -333,7 +346,7 @@ static void delayed_sound_data_w(int data)
 {
 	sound_data = data;
 	sound_int_state = 1;
-	cpu_set_irq_line(1, M6809_IRQ_LINE, ASSERT_LINE);
+	cpunum_set_input_line(1, M6809_IRQ_LINE, ASSERT_LINE);
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "sound_data_w() = %02x", sound_data);
 }
 
@@ -352,16 +365,16 @@ static WRITE32_HANDLER( sound_data32_w )
 }
 
 
-static READ_HANDLER( sound_data_r )
+static READ8_HANDLER( sound_data_r )
 {
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "sound_data_r() = %02x", sound_data);
-	cpu_set_irq_line(1, M6809_IRQ_LINE, CLEAR_LINE);
+	cpunum_set_input_line(1, M6809_IRQ_LINE, CLEAR_LINE);
 	sound_int_state = 0;
 	return sound_data;
 }
 
 
-static READ_HANDLER( sound_data_buffer_r )
+static READ8_HANDLER( sound_data_buffer_r )
 {
 	return 0;
 }
@@ -374,7 +387,7 @@ static READ_HANDLER( sound_data_buffer_r )
  *
  *************************************/
 
-static WRITE_HANDLER( pia_portb_out )
+static WRITE8_HANDLER( pia_portb_out )
 {
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "PIA port B write = %02x", data);
 
@@ -386,7 +399,7 @@ static WRITE_HANDLER( pia_portb_out )
 }
 
 
-static WRITE_HANDLER( sound_output_w )
+static WRITE8_HANDLER( sound_output_w )
 {
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "sound output write = %02x", data);
 
@@ -401,13 +414,13 @@ static WRITE_HANDLER( sound_output_w )
  *
  *************************************/
 
-static INLINE void update_via_int(void)
+INLINE void update_via_int(void)
 {
 	/* if interrupts are enabled and one is pending, set the line */
 	if ((via6522[14] & 0x80) && (via6522_int_state & via6522[14]))
-		cpu_set_irq_line(1, M6809_FIRQ_LINE, ASSERT_LINE);
+		cpunum_set_input_line(1, M6809_FIRQ_LINE, ASSERT_LINE);
 	else
-		cpu_set_irq_line(1, M6809_FIRQ_LINE, CLEAR_LINE);
+		cpunum_set_input_line(1, M6809_FIRQ_LINE, CLEAR_LINE);
 }
 
 
@@ -418,7 +431,7 @@ static void via6522_timer_callback(int which)
 }
 
 
-static WRITE_HANDLER( via6522_w )
+static WRITE8_HANDLER( via6522_w )
 {
 	double period;
 
@@ -454,7 +467,7 @@ static WRITE_HANDLER( via6522_w )
 }
 
 
-static READ_HANDLER( via6522_r )
+static READ8_HANDLER( via6522_r )
 {
 	int result = 0;
 
@@ -484,9 +497,9 @@ static READ_HANDLER( via6522_r )
  *
  *************************************/
 
-static WRITE_HANDLER( firq_clear_w )
+static WRITE8_HANDLER( firq_clear_w )
 {
-	cpu_set_irq_line(1, M6809_FIRQ_LINE, CLEAR_LINE);
+	cpunum_set_input_line(1, M6809_FIRQ_LINE, CLEAR_LINE);
 }
 
 
@@ -497,7 +510,7 @@ static WRITE_HANDLER( firq_clear_w )
  *
  *************************************/
 
-static READ_HANDLER( sound_speedup_r )
+static READ8_HANDLER( sound_speedup_r )
 {
 	if (sound_speedup_data[0] == sound_speedup_data[1] && activecpu_get_previouspc() == sound_speedup_pc)
 		cpu_spinuntil_int();
@@ -597,190 +610,137 @@ static NVRAM_HANDLER( itech020 )
  *************************************/
 
 /*------ Time Killers memory layout ------*/
-static MEMORY_READ16_START( timekill_readmem )
-	{ 0x000000, 0x003fff, MRA16_RAM },
-	{ 0x040000, 0x040001, input_port_0_word_r },
-	{ 0x048000, 0x048001, input_port_1_word_r },
-	{ 0x050000, 0x050001, input_port_2_word_r },
-	{ 0x058000, 0x058001, special_port3_r },
-	{ 0x080000, 0x08007f, itech32_video_r },
-	{ 0x0c0000, 0x0c7fff, MRA16_RAM },
-	{ 0x100000, 0x17ffff, MRA16_ROM },
-MEMORY_END
 
 
-static MEMORY_WRITE16_START( timekill_writemem )
-	{ 0x000000, 0x003fff, MWA16_RAM, &main_ram, &main_ram_size },
-	{ 0x050000, 0x050001, timekill_intensity_w },
-	{ 0x058000, 0x058001, watchdog_reset16_w },
-	{ 0x060000, 0x060001, timekill_colora_w },
-	{ 0x068000, 0x068001, timekill_colorbc_w },
-	{ 0x070000, 0x070001, MWA16_NOP },	/* noisy */
-	{ 0x078000, 0x078001, sound_data_w },
-	{ 0x080000, 0x08007f, itech32_video_w, &itech32_video },
-	{ 0x0a0000, 0x0a0001, int1_ack_w },
-	{ 0x0c0000, 0x0c7fff, timekill_paletteram_w, &paletteram16 },
-	{ 0x100000, 0x17ffff, MWA16_ROM, &main_rom },
-MEMORY_END
+static ADDRESS_MAP_START( timekill_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x003fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&main_ram) AM_SIZE(&main_ram_size)
+	AM_RANGE(0x040000, 0x040001) AM_READ(input_port_0_word_r)
+	AM_RANGE(0x048000, 0x048001) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x050000, 0x050001) AM_READWRITE(input_port_2_word_r, timekill_intensity_w)
+	AM_RANGE(0x058000, 0x058001) AM_READWRITE(special_port3_r, watchdog_reset16_w)
+	AM_RANGE(0x060000, 0x060001) AM_WRITE(timekill_colora_w)
+	AM_RANGE(0x068000, 0x068001) AM_WRITE(timekill_colorbc_w)
+	AM_RANGE(0x070000, 0x070001) AM_WRITE(MWA16_NOP)	/* noisy */
+	AM_RANGE(0x078000, 0x078001) AM_WRITE(sound_data_w)
+	AM_RANGE(0x080000, 0x08007f) AM_READWRITE(itech32_video_r, itech32_video_w) AM_BASE(&itech32_video)
+	AM_RANGE(0x0a0000, 0x0a0001) AM_WRITE(int1_ack_w)
+	AM_RANGE(0x0c0000, 0x0c7fff) AM_READWRITE(MRA16_RAM, timekill_paletteram_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x100000, 0x17ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM) AM_BASE(&main_rom)
+ADDRESS_MAP_END
 
 
 /*------ BloodStorm and later games memory layout ------*/
-static MEMORY_READ16_START( bloodstm_readmem )
-	{ 0x000000, 0x00ffff, MRA16_RAM },
-	{ 0x080000, 0x080001, input_port_0_word_r },
-	{ 0x100000, 0x100001, input_port_1_word_r },
-	{ 0x180000, 0x180001, input_port_2_word_r },
-	{ 0x200000, 0x200001, input_port_3_word_r },
-	{ 0x280000, 0x280001, special_port4_r },
-	{ 0x500000, 0x5000ff, bloodstm_video_r },
-	{ 0x580000, 0x59ffff, MRA16_RAM },
-	{ 0x780000, 0x780001, input_port_5_word_r },
-	{ 0x800000, 0x87ffff, MRA16_ROM },
-MEMORY_END
 
 
-static MEMORY_WRITE16_START( bloodstm_writemem )
-	{ 0x000000, 0x00ffff, MWA16_RAM, &main_ram, &main_ram_size },
-	{ 0x080000, 0x080001, int1_ack_w },
-	{ 0x200000, 0x200001, watchdog_reset16_w },
-	{ 0x300000, 0x300001, bloodstm_color1_w },
-	{ 0x380000, 0x380001, bloodstm_color2_w },
-	{ 0x400000, 0x400001, watchdog_reset16_w },
-	{ 0x480000, 0x480001, sound_data_w },
-	{ 0x500000, 0x5000ff, bloodstm_video_w, &itech32_video },
-	{ 0x580000, 0x59ffff, bloodstm_paletteram_w, &paletteram16 },
-	{ 0x700000, 0x700001, bloodstm_plane_w },
-	{ 0x800000, 0x87ffff, MWA16_ROM, &main_rom },
-MEMORY_END
+static ADDRESS_MAP_START( bloodstm_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x00ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&main_ram) AM_SIZE(&main_ram_size)
+	AM_RANGE(0x080000, 0x080001) AM_READWRITE(input_port_0_word_r, int1_ack_w)
+	AM_RANGE(0x100000, 0x100001) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x180000, 0x180001) AM_READ(input_port_2_word_r)
+	AM_RANGE(0x200000, 0x200001) AM_READWRITE(input_port_3_word_r, watchdog_reset16_w)
+	AM_RANGE(0x280000, 0x280001) AM_READ(special_port4_r)
+	AM_RANGE(0x300000, 0x300001) AM_WRITE(bloodstm_color1_w)
+	AM_RANGE(0x380000, 0x380001) AM_WRITE(bloodstm_color2_w)
+	AM_RANGE(0x400000, 0x400001) AM_WRITE(watchdog_reset16_w)
+	AM_RANGE(0x480000, 0x480001) AM_WRITE(sound_data_w)
+	AM_RANGE(0x500000, 0x5000ff) AM_READWRITE(bloodstm_video_r, bloodstm_video_w) AM_BASE(&itech32_video)
+	AM_RANGE(0x580000, 0x59ffff) AM_READWRITE(MRA16_RAM, bloodstm_paletteram_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x700000, 0x700001) AM_WRITE(bloodstm_plane_w)
+	AM_RANGE(0x780000, 0x780001) AM_READ(input_port_5_word_r)
+	AM_RANGE(0x800000, 0x87ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM) AM_BASE(&main_rom)
+ADDRESS_MAP_END
 
 
 /*------ Pairs memory layout ------*/
-static MEMORY_READ16_START( pairs_readmem )
-	{ 0x000000, 0x00ffff, MRA16_RAM },
-	{ 0x080000, 0x080001, input_port_0_word_r },
-	{ 0x100000, 0x100001, input_port_1_word_r },
-	{ 0x180000, 0x180001, input_port_2_word_r },
-	{ 0x200000, 0x200001, input_port_3_word_r },
-	{ 0x280000, 0x280001, special_port4_r },
-	{ 0x500000, 0x5000ff, bloodstm_video_r },
-	{ 0x580000, 0x59ffff, MRA16_RAM },
-	{ 0x780000, 0x780001, input_port_5_word_r },
-	{ 0xd00000, 0xd7ffff, MRA16_ROM },
-MEMORY_END
 
 
-static MEMORY_WRITE16_START( pairs_writemem )
-	{ 0x000000, 0x00ffff, MWA16_RAM, &main_ram, &main_ram_size },
-	{ 0x080000, 0x080001, int1_ack_w },
-	{ 0x200000, 0x200001, watchdog_reset16_w },
-	{ 0x300000, 0x300001, bloodstm_color1_w },
-	{ 0x380000, 0x380001, bloodstm_color2_w },
-	{ 0x400000, 0x400001, watchdog_reset16_w },
-	{ 0x480000, 0x480001, sound_data_w },
-	{ 0x500000, 0x5000ff, bloodstm_video_w, &itech32_video },
-	{ 0x580000, 0x59ffff, bloodstm_paletteram_w, &paletteram16 },
-	{ 0x700000, 0x700001, bloodstm_plane_w },
-	{ 0xd00000, 0xd7ffff, MWA16_ROM, &main_rom },
-MEMORY_END
+static ADDRESS_MAP_START( pairs_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x00ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&main_ram) AM_SIZE(&main_ram_size)
+	AM_RANGE(0x080000, 0x080001) AM_READWRITE(input_port_0_word_r, int1_ack_w)
+	AM_RANGE(0x100000, 0x100001) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x180000, 0x180001) AM_READ(input_port_2_word_r)
+	AM_RANGE(0x200000, 0x200001) AM_READWRITE(input_port_3_word_r, watchdog_reset16_w)
+	AM_RANGE(0x280000, 0x280001) AM_READ(special_port4_r)
+	AM_RANGE(0x300000, 0x300001) AM_WRITE(bloodstm_color1_w)
+	AM_RANGE(0x380000, 0x380001) AM_WRITE(bloodstm_color2_w)
+	AM_RANGE(0x400000, 0x400001) AM_WRITE(watchdog_reset16_w)
+	AM_RANGE(0x480000, 0x480001) AM_WRITE(sound_data_w)
+	AM_RANGE(0x500000, 0x5000ff) AM_READWRITE(bloodstm_video_r, bloodstm_video_w) AM_BASE(&itech32_video)
+	AM_RANGE(0x580000, 0x59ffff) AM_READWRITE(MRA16_RAM, bloodstm_paletteram_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x700000, 0x700001) AM_WRITE(bloodstm_plane_w)
+	AM_RANGE(0x780000, 0x780001) AM_READ(input_port_5_word_r)
+	AM_RANGE(0xd00000, 0xd7ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM) AM_BASE(&main_rom)
+ADDRESS_MAP_END
 
 
 /*------ Driver's Edge memory layout ------*/
-static MEMORY_READ32_START( drivedge_readmem )
-	{ 0x000000, 0x03ffff, MRA32_RAM },
-	{ 0x040000, 0x07ffff, MRA32_BANK2 },
-	{ 0x08c000, 0x08c003, input_port_0_msw_r },
-	{ 0x08e000, 0x08e003, input_port_1_msw_r },
-	{ 0x1a0000, 0x1bffff, MRA32_RAM },
-	{ 0x1e0000, 0x1e00ff, itech020_video_r },
-	{ 0x200000, 0x200003, input_port_2_msw_r },
-	{ 0x280000, 0x280fff, MRA32_RAM },
-	{ 0x300000, 0x300fff, MRA32_RAM },
-	{ 0x600000, 0x607fff, MRA32_ROM },
-MEMORY_END
 
 
-static MEMORY_WRITE32_START( drivedge_writemem )
-	{ 0x000000, 0x03ffff, MWA32_RAM, (data32_t **)&main_ram, &main_ram_size },
-	{ 0x040000, 0x07ffff, MWA32_BANK2 },
-	{ 0x084000, 0x084003, sound_data32_w },
+static ADDRESS_MAP_START( drivedge_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE((data32_t **)&main_ram) AM_SIZE(&main_ram_size)
+	AM_RANGE(0x040000, 0x07ffff) AM_READWRITE(MRA32_BANK2, MWA32_BANK2)
+	AM_RANGE(0x084000, 0x084003) AM_WRITE(sound_data32_w)
+	AM_RANGE(0x08c000, 0x08c003) AM_READ(input_port_0_msw_r)
+	AM_RANGE(0x08e000, 0x08e003) AM_READ(input_port_1_msw_r)
 /*	{ 0x100000, 0x10000f, ???_w },	= 4 longwords (TMS control?)*/
-	{ 0x180000, 0x180003, drivedge_color0_w },
-	{ 0x1a0000, 0x1bffff, itech020_paletteram_w, &paletteram32 },
+	AM_RANGE(0x180000, 0x180003) AM_WRITE(drivedge_color0_w)
+	AM_RANGE(0x1a0000, 0x1bffff) AM_READWRITE(MRA32_RAM, itech020_paletteram_w) AM_BASE(&paletteram32)
 /*	{ 0x1c0000, 0x1c0001, ???_w },	= 0x64*/
-	{ 0x1e0000, 0x1e00ff, itech020_video_w, (data32_t **)&itech32_video },
+	AM_RANGE(0x1e0000, 0x1e00ff) AM_READWRITE(itech020_video_r, itech020_video_w) AM_BASE((data32_t **)&itech32_video)
+	AM_RANGE(0x200000, 0x200003) AM_READ(input_port_2_msw_r)
 /*	{ 0x1e4000, 0x1e4003, ???_w },	= 0x1ffff*/
-	{ 0x280000, 0x280fff, MWA32_RAM },	/* initialized to zero*/
-	{ 0x300000, 0x300fff, MWA32_RAM },	/* initialized to zero*/
-	{ 0x380000, 0x380003, MWA32_NOP },	/* watchdog*/
-	{ 0x600000, 0x607fff, MWA32_ROM, (data32_t **)&main_rom },
-MEMORY_END
+	AM_RANGE(0x280000, 0x280fff) AM_READWRITE(MRA32_RAM, MWA32_RAM)	/* initialized to zero*/
+	AM_RANGE(0x300000, 0x300fff) AM_READWRITE(MRA32_RAM, MWA32_RAM)	/* initialized to zero*/
+	AM_RANGE(0x380000, 0x380003) AM_WRITE(MWA32_NOP)	/* watchdog*/
+	AM_RANGE(0x600000, 0x607fff) AM_READWRITE(MRA32_ROM, MWA32_ROM) AM_BASE((data32_t **)&main_rom)
+ADDRESS_MAP_END
 
 /* 0x10000c/0/4/8 = $8000/$0/$0/$ffff1e*/
 /* 0x100008/c     = $ffffff/$8000*/
 
 
 /*------ 68EC020-based memory layout ------*/
-static MEMORY_READ32_START( itech020_readmem )
-	{ 0x000000, 0x007fff, MRA32_RAM },
-	{ 0x080000, 0x080003, input_port_0_msw_r },
-	{ 0x100000, 0x100003, input_port_1_msw_r },
-	{ 0x180000, 0x180003, input_port_2_msw_r },
-	{ 0x200000, 0x200003, input_port_3_msw_r },
-	{ 0x280000, 0x280003, input_port_4_msw_r },
-	{ 0x500000, 0x5000ff, itech020_video_r },
-	{ 0x578000, 0x57ffff, MRA32_NOP },				/* touched by protection */
-	{ 0x580000, 0x59ffff, MRA32_RAM },
-	{ 0x600000, 0x603fff, MRA32_RAM },
-	{ 0x680000, 0x680003, itech020_prot_result_r },
-	{ 0x800000, 0x9fffff, MRA32_ROM },
-MEMORY_END
 
 
-static MEMORY_WRITE32_START( itech020_writemem )
-	{ 0x000000, 0x007fff, MWA32_RAM, (data32_t **)&main_ram, &main_ram_size },
-	{ 0x080000, 0x080003, int1_ack32_w },
-	{ 0x300000, 0x300003, itech020_color1_w },
-	{ 0x380000, 0x380003, itech020_color2_w },
-	{ 0x400000, 0x400003, itech020_watchdog_w },
-	{ 0x480000, 0x480003, sound_data32_w },
-	{ 0x500000, 0x5000ff, itech020_video_w, (data32_t **)&itech32_video },
-	{ 0x580000, 0x59ffff, itech020_paletteram_w, &paletteram32 },
-	{ 0x600000, 0x603fff, MWA32_RAM, &nvram, &nvram_size },
-	{ 0x680000, 0x680003, MWA32_NOP },				/* written by protection */
-	{ 0x700000, 0x700003, itech020_plane_w },
-	{ 0x800000, 0x9fffff, MWA32_ROM, (data32_t **)&main_rom },
-MEMORY_END
+static ADDRESS_MAP_START( itech020_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x000000, 0x007fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE((data32_t **)&main_ram) AM_SIZE(&main_ram_size)
+	AM_RANGE(0x080000, 0x080003) AM_READWRITE(input_port_0_msw_r, int1_ack32_w)
+	AM_RANGE(0x100000, 0x100003) AM_READ(input_port_1_msw_r)
+	AM_RANGE(0x180000, 0x180003) AM_READ(input_port_2_msw_r)
+	AM_RANGE(0x200000, 0x200003) AM_READ(input_port_3_msw_r)
+	AM_RANGE(0x280000, 0x280003) AM_READ(input_port_4_msw_r)
+	AM_RANGE(0x300000, 0x300003) AM_WRITE(itech020_color1_w)
+	AM_RANGE(0x380000, 0x380003) AM_WRITE(itech020_color2_w)
+	AM_RANGE(0x400000, 0x400003) AM_WRITE(itech020_watchdog_w)
+	AM_RANGE(0x480000, 0x480003) AM_WRITE(sound_data32_w)
+	AM_RANGE(0x500000, 0x5000ff) AM_READWRITE(itech020_video_r, itech020_video_w) AM_BASE((data32_t **)&itech32_video)
+	AM_RANGE(0x578000, 0x57ffff) AM_READ(MRA32_NOP)				/* touched by protection */
+	AM_RANGE(0x580000, 0x59ffff) AM_READWRITE(MRA32_RAM, itech020_paletteram_w) AM_BASE(&paletteram32)
+	AM_RANGE(0x600000, 0x603fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&nvram) AM_SIZE(&nvram_size)
+	AM_RANGE(0x680000, 0x680003) AM_READWRITE(itech020_prot_result_r, MWA32_NOP)	/* written by protection */
+	AM_RANGE(0x700000, 0x700003) AM_WRITE(itech020_plane_w)
+	AM_RANGE(0x800000, 0x9fffff) AM_READWRITE(MRA32_ROM, MWA32_ROM) AM_BASE((data32_t **)&main_rom)
+ADDRESS_MAP_END
 
-static MEMORY_READ32_START( gt_readmem )
-	{ 0x000000, 0x007fff, MRA32_RAM },
-	{ 0x080000, 0x080003, input_port_0_msw_r },
-	{ 0x100000, 0x100003, input_port_1_msw_r },
-	{ 0x180000, 0x180003, input_port_2_msw_r },
-	{ 0x200000, 0x200003, input_port_3_msw_r },
-	{ 0x280000, 0x280003, input_port_4_msw_r },
-	{ 0x500000, 0x5000ff, itech020_video_r },
-	{ 0x578000, 0x57ffff, MRA32_NOP },				/* touched by protection */
-	{ 0x580000, 0x59ffff, MRA32_RAM },
-	{ 0x600000, 0x61ffff, MRA32_RAM }, /* pubball */
-	{ 0x680000, 0x680003, itech020_prot_result_r },
-	{ 0x800000, 0xbfffff, MRA32_ROM },
-MEMORY_END
-
-
-static MEMORY_WRITE32_START( gt_writemem )
-	{ 0x000000, 0x007fff, MWA32_RAM, (data32_t **)&main_ram, &main_ram_size },
-	{ 0x080000, 0x080003, int1_ack32_w },
-	{ 0x300000, 0x300003, itech020_color1_w },
-	{ 0x380000, 0x380003, itech020_color2_w },
-	{ 0x400000, 0x400003, itech020_watchdog_w },
-	{ 0x480000, 0x480003, sound_data32_w },
-	{ 0x500000, 0x5000ff, itech020_video_w, (data32_t **)&itech32_video },
-	{ 0x580000, 0x59ffff, itech020_paletteram_w, &paletteram32 },
-	{ 0x600000, 0x61ffff, MWA32_RAM, &nvram, &nvram_size }, /* pubball */
-	{ 0x680000, 0x680003, MWA32_NOP },				/* written by protection */
-	{ 0x700000, 0x700003, itech020_plane_w },
-	{ 0x800000, 0xbfffff, MWA32_ROM, (data32_t **)&main_rom },
-MEMORY_END
+static ADDRESS_MAP_START( gt_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x000000, 0x007fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE((data32_t **)&main_ram) AM_SIZE(&main_ram_size)
+	AM_RANGE(0x080000, 0x080003) AM_READWRITE(input_port_0_msw_r, int1_ack32_w)
+	AM_RANGE(0x100000, 0x100003) AM_READ(input_port_1_msw_r)
+	AM_RANGE(0x180000, 0x180003) AM_READ(input_port_2_msw_r)
+	AM_RANGE(0x200000, 0x200003) AM_READ(input_port_3_msw_r)
+	AM_RANGE(0x280000, 0x280003) AM_READ(input_port_4_msw_r)
+	AM_RANGE(0x300000, 0x300003) AM_WRITE(itech020_color1_w)
+	AM_RANGE(0x380000, 0x380003) AM_WRITE(itech020_color2_w)
+	AM_RANGE(0x400000, 0x400003) AM_WRITE(itech020_watchdog_w)
+	AM_RANGE(0x480000, 0x480003) AM_WRITE(sound_data32_w)
+	AM_RANGE(0x500000, 0x5000ff) AM_READWRITE(itech020_video_r, itech020_video_w) AM_BASE((data32_t **)&itech32_video)
+	AM_RANGE(0x578000, 0x57ffff) AM_READ(MRA32_NOP)				/* touched by protection */
+	AM_RANGE(0x580000, 0x59ffff) AM_READWRITE(MRA32_RAM, itech020_paletteram_w) AM_BASE(&paletteram32)
+	AM_RANGE(0x600000, 0x61ffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&nvram) AM_SIZE(&nvram_size)	/* pubball */
+	AM_RANGE(0x680000, 0x680003) AM_READWRITE(itech020_prot_result_r, MWA32_NOP)	/* written by protection */
+	AM_RANGE(0x700000, 0x700003) AM_WRITE(itech020_plane_w)
+	AM_RANGE(0x800000, 0xbfffff) AM_READWRITE(MRA32_ROM, MWA32_ROM) AM_BASE((data32_t **)&main_rom)
+ADDRESS_MAP_END
 
 
 /*************************************
@@ -790,51 +750,42 @@ MEMORY_END
  *************************************/
 
 /*------ Rev 1 sound board memory layout ------*/
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0400, 0x0400, sound_data_r },
-	{ 0x0800, 0x083f, ES5506_data_0_r },
-	{ 0x0880, 0x08bf, ES5506_data_0_r },
-	{ 0x1400, 0x140f, via6522_r },
-	{ 0x2000, 0x3fff, MRA_RAM },
-	{ 0x4000, 0x7fff, MRA_BANK1 },
-	{ 0x8000, 0xffff, MRA_ROM },
-MEMORY_END
 
 
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0800, 0x083f, ES5506_data_0_w },
-	{ 0x0880, 0x08bf, ES5506_data_0_w },
-	{ 0x0c00, 0x0c00, sound_bank_w },
-	{ 0x1000, 0x1000, MWA_NOP },	/* noisy */
-	{ 0x1400, 0x140f, via6522_w, &via6522 },
-	{ 0x2000, 0x3fff, MWA_RAM },
-	{ 0x4000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0400, 0x0400) AM_READ(sound_data_r)
+	AM_RANGE(0x0800, 0x083f) AM_READWRITE(ES5506_data_0_r, ES5506_data_0_w)
+	AM_RANGE(0x0880, 0x08bf) AM_READWRITE(ES5506_data_0_r, ES5506_data_0_w)
+	AM_RANGE(0x0c00, 0x0c00) AM_WRITE(sound_bank_w)
+	AM_RANGE(0x1000, 0x1000) AM_WRITE(MWA8_NOP)	/* noisy */
+	AM_RANGE(0x1400, 0x140f) AM_READWRITE(via6522_r, via6522_w) AM_BASE(&via6522)
+	AM_RANGE(0x2000, 0x3fff) AM_RAM
+	AM_RANGE(0x4000, 0x7fff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0x4000, 0xffff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xffff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0x07ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x1410, 0x1fff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
 /*------ Rev 2 sound board memory layout ------*/
-static MEMORY_READ_START( sound_020_readmem )
-	{ 0x0000, 0x0000, sound_data_r },
-	{ 0x0400, 0x0400, sound_data_r },
-	{ 0x0800, 0x083f, ES5506_data_0_r },
-	{ 0x0880, 0x08bf, ES5506_data_0_r },
-	{ 0x1800, 0x1800, sound_data_buffer_r },
-	{ 0x2000, 0x3fff, MRA_RAM },
-	{ 0x4000, 0x7fff, MRA_BANK1 },
-	{ 0x8000, 0xffff, MRA_ROM },
-MEMORY_END
 
 
-static MEMORY_WRITE_START( sound_020_writemem )
-	{ 0x0800, 0x083f, ES5506_data_0_w },
-	{ 0x0880, 0x08bf, ES5506_data_0_w },
-	{ 0x0c00, 0x0c00, sound_bank_w },
-	{ 0x1400, 0x1400, firq_clear_w },
-	{ 0x1800, 0x1800, MWA_NOP },
-	{ 0x1c00, 0x1c00, sound_output_w },
-	{ 0x2000, 0x3fff, MWA_RAM },
-	{ 0x4000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( sound_020_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0000) AM_READ(sound_data_r)
+	AM_RANGE(0x0400, 0x0400) AM_READ(sound_data_r)
+	AM_RANGE(0x0800, 0x083f) AM_READWRITE(ES5506_data_0_r, ES5506_data_0_w)
+	AM_RANGE(0x0880, 0x08bf) AM_READWRITE(ES5506_data_0_r, ES5506_data_0_w)
+	AM_RANGE(0x0c00, 0x0c00) AM_WRITE(sound_bank_w)
+	AM_RANGE(0x1400, 0x1400) AM_WRITE(firq_clear_w)
+	AM_RANGE(0x1800, 0x1800) AM_READWRITE(sound_data_buffer_r, MWA8_NOP)
+	AM_RANGE(0x1c00, 0x1c00) AM_WRITE(sound_output_w)
+	AM_RANGE(0x2000, 0x3fff) AM_RAM
+	AM_RANGE(0x4000, 0x7fff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0x4000, 0xffff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xffff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0x07ff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
 
@@ -1667,11 +1618,11 @@ static MACHINE_DRIVER_START( timekill )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("main", M68000, CLOCK_12MHz)
-	MDRV_CPU_MEMORY(timekill_readmem,timekill_writemem)
+	MDRV_CPU_PROGRAM_MAP(timekill_map, 0)
 	MDRV_CPU_VBLANK_INT(generate_int1,1)
 
 	MDRV_CPU_ADD_TAG("sound", M6809, CLOCK_8MHz/4)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION((int)(((263. - 240.) / 263.) * 1000000. / 60.))
@@ -1696,11 +1647,11 @@ static MACHINE_DRIVER_START( sftmrate )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("main", M68000, CLOCK_12MHz)
-	MDRV_CPU_MEMORY(timekill_readmem,timekill_writemem)
+	MDRV_CPU_PROGRAM_MAP(timekill_map, 0)
 	MDRV_CPU_VBLANK_INT(generate_int1,1)
 
 	MDRV_CPU_ADD_TAG("sound", M6809, CLOCK_8MHz/4)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(55)
 	MDRV_VBLANK_DURATION((int)(((263. - 240.) / 263.) * 1000000. / 55.))
@@ -1728,7 +1679,7 @@ static MACHINE_DRIVER_START( bloodstm )
 	MDRV_IMPORT_FROM(timekill)
 
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(bloodstm_readmem,bloodstm_writemem)
+	MDRV_CPU_PROGRAM_MAP(bloodstm_map, 0)
 
 	/* video hardware */
 	MDRV_PALETTE_LENGTH(32768)
@@ -1741,7 +1692,7 @@ static MACHINE_DRIVER_START( pairs )
 	MDRV_IMPORT_FROM(bloodstm)
 
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(pairs_readmem,pairs_writemem)
+	MDRV_CPU_PROGRAM_MAP(pairs_map, 0)
 MACHINE_DRIVER_END
 
 
@@ -1761,7 +1712,7 @@ static MACHINE_DRIVER_START( drivedge )
 	MDRV_IMPORT_FROM(bloodstm)
 
 	MDRV_CPU_REPLACE("main", M68EC020, CLOCK_25MHz)
-	MDRV_CPU_MEMORY(drivedge_readmem,drivedge_writemem)
+	MDRV_CPU_PROGRAM_MAP(drivedge_map, 0)
 	MDRV_CPU_VBLANK_INT(NULL,0)
 
 	MDRV_NVRAM_HANDLER(itech020)
@@ -1774,10 +1725,10 @@ static MACHINE_DRIVER_START( sftm )
 	MDRV_IMPORT_FROM(bloodstm)
 
 	MDRV_CPU_REPLACE("main", M68EC020, CLOCK_25MHz)
-	MDRV_CPU_MEMORY(itech020_readmem,itech020_writemem)
+	MDRV_CPU_PROGRAM_MAP(itech020_map, 0)
 
 	MDRV_CPU_MODIFY("sound")
-	MDRV_CPU_MEMORY(sound_020_readmem,sound_020_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_020_map, 0)
 	MDRV_CPU_VBLANK_INT(irq1_line_assert,4)
 
 	MDRV_NVRAM_HANDLER(itech020)
@@ -1792,10 +1743,10 @@ static MACHINE_DRIVER_START( gt3d )
 	MDRV_IMPORT_FROM(bloodstm)
 
 	MDRV_CPU_REPLACE("main", M68EC020, CLOCK_25MHz)
-	MDRV_CPU_MEMORY(gt_readmem,gt_writemem)
+	MDRV_CPU_PROGRAM_MAP(gt_map, 0)
 
 	MDRV_CPU_MODIFY("sound")
-	MDRV_CPU_MEMORY(sound_020_readmem,sound_020_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_020_map, 0)
 	MDRV_CPU_VBLANK_INT(irq1_line_assert,4)
 
 	MDRV_NVRAM_HANDLER(itech020)
@@ -1820,16 +1771,16 @@ static MACHINE_DRIVER_START( sftmspec )
 	MDRV_IMPORT_FROM(sftmrate)
 
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(bloodstm_readmem,bloodstm_writemem)
+	MDRV_CPU_PROGRAM_MAP(bloodstm_map, 0)
 
 	/* video hardware */
 	MDRV_PALETTE_LENGTH(32768)
 
 	MDRV_CPU_REPLACE("main", M68EC020, CLOCK_25MHz)
-	MDRV_CPU_MEMORY(itech020_readmem,itech020_writemem)
+	MDRV_CPU_PROGRAM_MAP(itech020_map, 0)
 
 	MDRV_CPU_MODIFY("sound")
-	MDRV_CPU_MEMORY(sound_020_readmem,sound_020_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_020_map, 0)
 	MDRV_CPU_VBLANK_INT(irq1_line_assert,4)
 
 	MDRV_NVRAM_HANDLER(itech020)
@@ -2832,7 +2783,7 @@ static void init_program_rom(void)
 
 static void init_sound_speedup(offs_t offset, offs_t pc)
 {
-	sound_speedup_data = install_mem_read_handler(1, offset, offset, sound_speedup_r);
+	sound_speedup_data = memory_install_read8_handler(1, ADDRESS_SPACE_PROGRAM, offset, offset, 0, 0, sound_speedup_r);
 	sound_speedup_pc = pc;
 }
 
@@ -2874,11 +2825,11 @@ static DRIVER_INIT( wcbowl )
 	itech32_vram_height = 1024;
 	itech32_planes = 1;
 
-	install_mem_read16_handler(0, 0x680000, 0x680001, trackball_r);
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x680000, 0x680001, 0, 0, trackball_r);
 
-	install_mem_read16_handler(0, 0x578000, 0x57ffff, MRA16_NOP);
-	install_mem_read16_handler(0, 0x680080, 0x680081, wcbowl_prot_result_r);
-	install_mem_write16_handler(0, 0x680080, 0x680081, MWA16_NOP);
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x578000, 0x57ffff, 0, 0, MRA16_NOP);
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x680080, 0x680081, 0, 0, wcbowl_prot_result_r);
+	memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x680080, 0x680081, 0, 0, MWA16_NOP);
 }
 
 
@@ -2902,8 +2853,8 @@ static void init_sftm_common(int prot_addr, int sound_pc)
 
 	itech020_prot_address = prot_addr;
 
-	install_mem_write32_handler(0, 0x300000, 0x300003, itech020_color2_w);
-	install_mem_write32_handler(0, 0x380000, 0x380003, itech020_color1_w);
+	memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0x300000, 0x300003, 0, 0, itech020_color2_w);
+	memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0x380000, 0x380003, 0, 0, itech020_color1_w);
 }
 
 
@@ -2934,10 +2885,10 @@ static void init_shuffle_bowl_common(int prot_addr, int sound_pc)
 
 	itech020_prot_address = prot_addr;
 
-	install_mem_write32_handler(0, 0x300000, 0x300003, itech020_color2_w);
-	install_mem_write32_handler(0, 0x380000, 0x380003, itech020_color1_w);
-	install_mem_read32_handler(0, 0x180800, 0x180803, trackball32_4bit_r);
-	install_mem_read32_handler(0, 0x181000, 0x181003, trackball32_4bit_p2_r);
+	memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0x300000, 0x300003, 0, 0, itech020_color2_w);
+	memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0x380000, 0x380003, 0, 0, itech020_color1_w);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x180800, 0x180803, 0, 0, trackball32_4bit_r);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x181000, 0x181003, 0, 0, trackball32_4bit_p2_r);
 }
 
 static DRIVER_INIT( shufshot )	/* PIC 16C54 labeled as ITSHF-1 */
@@ -2967,8 +2918,8 @@ static DRIVER_INIT( aama )
 
 	itech020_prot_address = 0x112f;
 
-	install_mem_read32_handler(0, 0x180800, 0x180803, trackball32_4bit_r);
-	install_mem_read32_handler(0, 0x181000, 0x181003, trackball32_4bit_p2_r);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x180800, 0x180803, 0, 0, trackball32_4bit_r);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x181000, 0x181003, 0, 0, trackball32_4bit_p2_r);
 }
 
 static DRIVER_INIT( pubball )
@@ -2979,10 +2930,10 @@ static DRIVER_INIT( pubball )
 	itech32_planes = 2;
 	is_drivedge = 0;
 
-	install_mem_write32_handler(0, 0x300000, 0x300003, itech020_color2_w);
-	install_mem_write32_handler(0, 0x380000, 0x380003, itech020_color1_w);
-	install_mem_read32_handler(0, 0x180800, 0x180803, trackball32_4bit_r);
-	install_mem_read32_handler(0, 0x181000, 0x181003, trackball32_4bit_p2_r);
+	memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0x300000, 0x300003, 0, 0, itech020_color2_w);
+	memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0x380000, 0x380003, 0, 0, itech020_color1_w);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x180800, 0x180803, 0, 0, trackball32_4bit_r);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x181000, 0x181003, 0, 0, trackball32_4bit_p2_r);
 }
 
 /*************************************

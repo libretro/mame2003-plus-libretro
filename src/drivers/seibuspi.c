@@ -139,7 +139,7 @@ static void z80_enable_w(UINT8 data)
 {
 	/* d0: reset z80 */
 	z80_prg_transfer_pos = 0;
-	cpu_set_reset_line(1, (data & 1) ? CLEAR_LINE : ASSERT_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_RESET, (data & 1) ? CLEAR_LINE : ASSERT_LINE);
 }
 
 static void eeprom_w(UINT8 data)
@@ -371,53 +371,29 @@ static READ32_HANDLER( oki_1_r ) { return OKIM6295_status_1_r(0); }
 static WRITE32_HANDLER( oki_0_w ) { if (!(mem_mask & 0xff)) OKIM6295_data_0_w(0, data & 0xff); }
 static WRITE32_HANDLER( oki_1_w ) { if (!(mem_mask & 0xff)) OKIM6295_data_1_w(0, data & 0xff); }
 
-static MEMORY_READ32_START( spi_readmem )
-	{ 0x00000400, 0x000007ff, spi_io32_r },
-	{ 0x00000000, 0x0003ffff, MRA32_BANK1 },
-	{ 0x00200000, 0x003fffff, MRA32_BANK2 },
-	{ 0x00a00000, 0x013fffff, MRA32_BANK4 },
-	{ 0xffe00000, 0xffffffff, MRA32_BANK3 },	/* ROM location in real-mode */
-MEMORY_END
+static ADDRESS_MAP_START( spi_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x00000400, 0x000007ff) AM_READWRITE(spi_io32_r, spi_io32_w)
+	AM_RANGE(0x00000000, 0x0003ffff) AM_READWRITE(MRA32_BANK1, MWA32_BANK1)
+	AM_RANGE(0x00200000, 0x003fffff) AM_READWRITE(MRA32_BANK2, MWA32_NOP)
+	AM_RANGE(0x00a00000, 0x013fffff) AM_READWRITE(MRA32_BANK4, MWA32_NOP)
+	AM_RANGE(0xffe00000, 0xffffffff) AM_READWRITE(MRA32_BANK3, MWA32_NOP)	/* ROM location in real-mode */
+ADDRESS_MAP_END
 
-static MEMORY_WRITE32_START( spi_writemem )
-	{ 0x00000400, 0x000007ff, spi_io32_w },
-	{ 0x00000000, 0x0003ffff, MWA32_BANK1 },
-	{ 0x00200000, 0x003fffff, MWA32_NOP },
-	{ 0x00a00000, 0x013fffff, MWA32_NOP },
-	{ 0xffe00000, 0xffffffff, MWA32_NOP },
-MEMORY_END
+static ADDRESS_MAP_START( sxx2e_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x00000400, 0x000007ff) AM_READWRITE(spi_io32_r, spi_io32_w)
+	AM_RANGE(0x00000000, 0x0003ffff) AM_READWRITE(MRA32_BANK1, MWA32_BANK1)
+	AM_RANGE(0x00200000, 0x003fffff) AM_READWRITE(MRA32_BANK2, MWA32_NOP)
+	AM_RANGE(0xffe00000, 0xffffffff) AM_READWRITE(MRA32_BANK3, MWA32_NOP)
+ADDRESS_MAP_END
 
-static MEMORY_READ32_START( sxx2e_readmem )
-	{ 0x00000400, 0x000007ff, spi_io32_r },
-	{ 0x00000000, 0x0003ffff, MRA32_BANK1 },
-	{ 0x00200000, 0x003fffff, MRA32_BANK2 },
-	{ 0xffe00000, 0xffffffff, MRA32_BANK3 },
-MEMORY_END
-
-static MEMORY_WRITE32_START( sxx2e_writemem )
-	{ 0x00000400, 0x000007ff, spi_io32_w },
-	{ 0x00000000, 0x0003ffff, MWA32_BANK1 },
-	{ 0x00200000, 0x003fffff, MWA32_NOP },
-	{ 0xffe00000, 0xffffffff, MWA32_NOP },
-MEMORY_END
-
-static MEMORY_READ32_START( sys386i_readmem )
-	{ 0x00000400, 0x000007ff, spi_io32_r },
-	{ 0x00000000, 0x0003ffff, MRA32_BANK1 },
-	{ 0x00200000, 0x003fffff, MRA32_BANK2 },
-	{ 0x01200000, 0x01200003, oki_0_r },
-	{ 0x01200004, 0x01200007, oki_1_r },
-	{ 0xffe00000, 0xffffffff, MRA32_BANK3 },
-MEMORY_END
-
-static MEMORY_WRITE32_START( sys386i_writemem )
-	{ 0x00000400, 0x000007ff, spi_io32_w },
-	{ 0x00000000, 0x0003ffff, MWA32_BANK1 },
-	{ 0x00200000, 0x003fffff, MWA32_NOP },
-	{ 0x01200000, 0x01200003, oki_0_w },
-	{ 0x01200004, 0x01200007, oki_1_w },
-	{ 0xffe00000, 0xffffffff, MWA32_NOP },
-MEMORY_END
+static ADDRESS_MAP_START( sys386i_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x00000400, 0x000007ff) AM_READWRITE(spi_io32_r, spi_io32_w)
+	AM_RANGE(0x00000000, 0x0003ffff) AM_READWRITE(MRA32_BANK1, MWA32_BANK1)
+	AM_RANGE(0x00200000, 0x003fffff) AM_READWRITE(MRA32_BANK2, MWA32_NOP)
+	AM_RANGE(0x01200000, 0x01200003) AM_READWRITE(oki_0_r, oki_0_w)
+	AM_RANGE(0x01200004, 0x01200007) AM_READWRITE(oki_1_r, oki_1_w)
+	AM_RANGE(0xffe00000, 0xffffffff) AM_READWRITE(MRA32_BANK3, MWA32_NOP)
+ADDRESS_MAP_END
 
 
 /*****************************************************************************
@@ -426,18 +402,18 @@ MEMORY_END
 
 *****************************************************************************/
 
-static READ_HANDLER( z80_soundfifo_r )
+static READ8_HANDLER( z80_soundfifo_r )
 {
 	return fifo_read(&spi_fifo[0]);
 }
 
-static WRITE_HANDLER( z80_soundfifo_w )
+static WRITE8_HANDLER( z80_soundfifo_w )
 {
 	if (spi_board <= SPI_SXX2C_RISE)
 		fifo_write(&spi_fifo[1], data);
 }
 
-static READ_HANDLER( z80_soundfifo_status_r )
+static READ8_HANDLER( z80_soundfifo_status_r )
 {
 	/* d0: fifo full flag (main) */
 	/* d1: fifo empty flag (z80) */
@@ -445,7 +421,7 @@ static READ_HANDLER( z80_soundfifo_status_r )
 	return d0 | FIFO_EF(&spi_fifo[0]) << 1;
 }
 
-static WRITE_HANDLER( z80_bank_w )
+static WRITE8_HANDLER( z80_bank_w )
 {
 	/* d0-d2: bank @ 8000 */
 	/* d3: watchdog? */
@@ -454,11 +430,11 @@ static WRITE_HANDLER( z80_bank_w )
 	if (bank != z80_lastbank)
 	{
 		z80_lastbank = bank;
-		cpu_setbank(5, memory_region(REGION_CPU2) + bank * 0x8000);
+		memory_set_bankptr(5, memory_region(REGION_CPU2) + bank * 0x8000);
 	}
 }
 
-static WRITE_HANDLER( spi_coin_w )
+static WRITE8_HANDLER( spi_coin_w )
 {
 	coin_counter_w(0, data & 1);
 	coin_counter_w(1, (data >> 1) & 1);
@@ -470,33 +446,26 @@ static WRITE_HANDLER( spi_coin_w )
 		sb_coin_latch = 0;
 }
 
-static READ_HANDLER( z80_jumpers_r )
+static READ8_HANDLER( z80_jumpers_r )
 {
 	/* JP1 (SXX2C only) */
 	return (spi_board <= SPI_SXX2C_RISE) ? readinputport(3) : 0;
 }
 
-static MEMORY_READ_START( spi_sound_readmem )
-	{ 0x0000, 0x1fff, MRA_ROM },
-	{ 0x2000, 0x3fff, MRA_BANK6 },
-	{ 0x4008, 0x4008, z80_soundfifo_r },
-	{ 0x4009, 0x4009, z80_soundfifo_status_r },
-	{ 0x400a, 0x400a, z80_jumpers_r },
-	{ 0x4013, 0x4013, input_port_2_r },
-	{ 0x6000, 0x600f, YMF271_0_r },
-	{ 0x8000, 0xffff, MRA_BANK5 },
-MEMORY_END
-
-static MEMORY_WRITE_START( spi_sound_writemem )
-	{ 0x0000, 0x1fff, MWA_NOP },
-	{ 0x2000, 0x3fff, MWA_BANK6 },
-	{ 0x4002, 0x4003, MWA_NOP },
-	{ 0x4004, 0x4004, spi_coin_w },
-	{ 0x4008, 0x4008, z80_soundfifo_w },
-	{ 0x400b, 0x400b, MWA_NOP },
-	{ 0x401b, 0x401b, z80_bank_w },
-	{ 0x6000, 0x600f, YMF271_0_w },
-MEMORY_END
+static ADDRESS_MAP_START( spi_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_ROM, MWA8_NOP)
+	AM_RANGE(0x2000, 0x3fff) AM_READWRITE(MRA8_BANK6, MWA8_BANK6)
+	AM_RANGE(0x4002, 0x4003) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0x4004, 0x4004) AM_WRITE(spi_coin_w)
+	AM_RANGE(0x4008, 0x4008) AM_READWRITE(z80_soundfifo_r, z80_soundfifo_w)
+	AM_RANGE(0x4009, 0x4009) AM_READ(z80_soundfifo_status_r)
+	AM_RANGE(0x400a, 0x400a) AM_READ(z80_jumpers_r)
+	AM_RANGE(0x400b, 0x400b) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0x4013, 0x4013) AM_READ(input_port_2_r)
+	AM_RANGE(0x401b, 0x401b) AM_WRITE(z80_bank_w)
+	AM_RANGE(0x6000, 0x600f) AM_READWRITE(YMF271_0_r, YMF271_0_w)
+	AM_RANGE(0x8000, 0xffff) AM_READ(MRA8_BANK5)
+ADDRESS_MAP_END
 
 
 /*****************************************************************************
@@ -505,13 +474,13 @@ MEMORY_END
 
 *****************************************************************************/
 
-static READ_HANDLER( spi_flash_r )
+static READ8_HANDLER( spi_flash_r )
 {
 	offset &= 0x1fffff;
 	return intelfsh_read(offset >> 20, offset & 0xfffff);
 }
 
-static WRITE_HANDLER( spi_flash_w )
+static WRITE8_HANDLER( spi_flash_w )
 {
 	offset &= 0x1fffff;
 	intelfsh_write(offset >> 20, offset & 0xfffff, data);
@@ -520,7 +489,7 @@ static WRITE_HANDLER( spi_flash_w )
 static void spi_ymf271_irq(int state)
 {
 	/* Z80 IM0, RST10 */
-	cpu_set_irq_line_and_vector(1, 0, state ? ASSERT_LINE : CLEAR_LINE, 0xd7);
+	cpunum_set_input_line_and_vector(1, 0, state ? ASSERT_LINE : CLEAR_LINE, 0xd7);
 }
 
 static struct YMF271interface spi_ymf271_interface =
@@ -691,13 +660,14 @@ static struct EEPROM_interface spi_eeprom_interface =
 static INTERRUPT_GEN( spi_interrupt )
 {
 	/* where is ack? */
-	cpu_set_irq_line_and_vector(0, 0, HOLD_LINE, 0x20);
+	cpunum_set_input_line_and_vector(0, 0, HOLD_LINE, 0x20);
 }
 
 static void spi_postload(void)
 {
-	cpu_setbank(5, memory_region(REGION_CPU2) + z80_lastbank * 0x8000);
-	if (spi_board == SPI_SYS386I)
+	if (spi_board != SPI_SYS386I)
+		memory_set_bankptr(5, memory_region(REGION_CPU2) + z80_lastbank * 0x8000);
+	else
 		OKIM6295_set_bank_base(1, oki_bank * 0x40000);
 }
 
@@ -706,26 +676,26 @@ static void spi_postload(void)
 /* speedup: the address of the idle loop counter, read by its handler */
 static void spi_common_init(int rise, offs_t speedup)
 {
-	const struct Memory_ReadAddress32 *map = (const struct Memory_ReadAddress32 *)Machine->drv->cpu[0].memory_read;
+	construct_map_t map = Machine->drv->cpu[0].construct_map[ADDRESS_SPACE_PROGRAM][0];
 
-	if (map == sys386i_readmem)
+	if (map == construct_map_sys386i_map)
 		spi_board = SPI_SYS386I;
-	else if (map == sxx2e_readmem)
+	else if (map == construct_map_sxx2e_map)
 		spi_board = rise ? SPI_SXX2F : SPI_SXX2E;
 	else
 		spi_board = rise ? SPI_SXX2C_RISE : SPI_SXX2C;
 
 	spi_mainram = auto_malloc(0x40000);
 	memset(spi_mainram, 0, 0x40000);
-	cpu_setbank(1, spi_mainram);
-	cpu_setbank(2, memory_region(REGION_CPU1));
-	cpu_setbank(3, memory_region(REGION_CPU1));
+	memory_set_bankptr(1, spi_mainram);
+	memory_set_bankptr(2, memory_region(REGION_CPU1));
+	memory_set_bankptr(3, memory_region(REGION_CPU1));
 	if (spi_board <= SPI_SXX2C_RISE)
-		cpu_setbank(4, memory_region(REGION_USER1));
+		memory_set_bankptr(4, memory_region(REGION_USER1));
 	if (spi_board != SPI_SYS386I)
 	{
-		cpu_setbank(5, memory_region(REGION_CPU2));
-		cpu_setbank(6, z80_ram);
+		memory_set_bankptr(5, memory_region(REGION_CPU2));
+		memory_set_bankptr(6, z80_ram);
 	}
 
 	/* the 386 fetches and reads the ROM and the RAM directly; not the I/O */
@@ -783,12 +753,12 @@ static MACHINE_INIT( spi )
 	z80_lastbank = 0;
 	sb_coin_latch = 0;
 	if (spi_board != SPI_SYS386I)
-		cpu_setbank(5, memory_region(REGION_CPU2));
+		memory_set_bankptr(5, memory_region(REGION_CPU2));
 
 	if (spi_board <= SPI_SXX2C_RISE)
 	{
 		/* the Z80 waits for its program */
-		cpu_set_reset_line(1, ASSERT_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_RESET, ASSERT_LINE);
 		z80_prg_transfer_pos = 0;
 
 		/* Hack: fix the magic ID byte so users can't "brick" the machine */
@@ -854,12 +824,12 @@ static MACHINE_DRIVER_START( spi )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("main", I386, 50000000/2)	/* AMD or Intel 386DX, 25MHz */
-	MDRV_CPU_MEMORY(spi_readmem, spi_writemem)
+	MDRV_CPU_PROGRAM_MAP(spi_map, 0)
 	MDRV_CPU_VBLANK_INT(spi_interrupt, 1)
 
 	MDRV_CPU_ADD_TAG("sound", Z80, 28636363/4)	/* Z84C0008PEC, 7.159MHz */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(spi_sound_readmem, spi_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(spi_sound_map, 0)
 
 	/* 28.636363MHz / 4, 448 x 296 pixels */
 	MDRV_FRAMES_PER_SECOND(28636363.0 / 4 / 448 / 296)
@@ -893,7 +863,7 @@ MACHINE_DRIVER_END
 static MACHINE_DRIVER_START( sxx2e )
 	MDRV_IMPORT_FROM(spi)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(sxx2e_readmem, sxx2e_writemem)
+	MDRV_CPU_PROGRAM_MAP(sxx2e_map, 0)
 	MDRV_NVRAM_HANDLER(sxx2e)
 
 	/* Single PCBs only output mono sound, SXX2E : unverified */
@@ -920,7 +890,7 @@ MACHINE_DRIVER_END
 static MACHINE_DRIVER_START( sys386i )
 	MDRV_IMPORT_FROM(spi)
 	MDRV_CPU_REPLACE("main", I386, 40000000)	/* AMD 386DX, 40MHz */
-	MDRV_CPU_MEMORY(sys386i_readmem, sys386i_writemem)
+	MDRV_CPU_PROGRAM_MAP(sys386i_map, 0)
 	MDRV_CPU_REMOVE("sound")
 	MDRV_NVRAM_HANDLER(sxx2f)
 
@@ -984,43 +954,43 @@ static void init_sei252(offs_t speedup)
 
 static DRIVER_INIT( senkyu )
 {
-	install_mem_read32_handler(0, 0x0018cb4, 0x0018cb7, senkyu_speedup);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x0018cb4, 0x0018cb7, 0, 0, senkyu_speedup);
 	init_sei252(0x0018cb4);
 }
 
 static DRIVER_INIT( senkyua )
 {
-	install_mem_read32_handler(0, 0x0018c9c, 0x0018c9f, senkyua_speedup);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x0018c9c, 0x0018c9f, 0, 0, senkyua_speedup);
 	init_sei252(0x0018c9c);
 }
 
 static DRIVER_INIT( batlball )
 {
-	install_mem_read32_handler(0, 0x0018db4, 0x0018db7, batlball_speedup);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x0018db4, 0x0018db7, 0, 0, batlball_speedup);
 	init_sei252(0x0018db4);
 }
 
 static DRIVER_INIT( viprp1 )
 {
-	install_mem_read32_handler(0, 0x001e2e0, 0x001e2e3, viprp1_speedup);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x001e2e0, 0x001e2e3, 0, 0, viprp1_speedup);
 	init_sei252(0x001e2e0);
 }
 
 static DRIVER_INIT( viprp1o )
 {
-	install_mem_read32_handler(0, 0x001d49c, 0x001d49f, viprp1o_speedup);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x001d49c, 0x001d49f, 0, 0, viprp1o_speedup);
 	init_sei252(0x001d49c);
 }
 
 static DRIVER_INIT( rdft )
 {
-	install_mem_read32_handler(0, 0x00298d0, 0x00298d3, rdft_speedup);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x00298d0, 0x00298d3, 0, 0, rdft_speedup);
 	init_sei252(0x00298d0);
 }
 
 static DRIVER_INIT( rdft2 )
 {
-	install_mem_read32_handler(0, 0x00282ac, 0x00282af, rf2_speedup);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x00282ac, 0x00282af, 0, 0, rf2_speedup);
 	seibuspi_rdft2_text_decrypt(memory_region(REGION_GFX1));
 	seibuspi_rdft2_bg_decrypt(memory_region(REGION_GFX2), memory_region_length(REGION_GFX2));
 	seibuspi_rise10_sprite_decrypt(memory_region(REGION_GFX3), 0x600000);
@@ -1029,7 +999,7 @@ static DRIVER_INIT( rdft2 )
 
 static DRIVER_INIT( rfjet )
 {
-	install_mem_read32_handler(0, 0x002894c, 0x002894f, rfjet_speedup);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x002894c, 0x002894f, 0, 0, rfjet_speedup);
 	seibuspi_rfjet_text_decrypt(memory_region(REGION_GFX1));
 	seibuspi_rfjet_bg_decrypt(memory_region(REGION_GFX2), memory_region_length(REGION_GFX2));
 	seibuspi_rise11_sprite_decrypt_rfjet(memory_region(REGION_GFX3), 0x800000);

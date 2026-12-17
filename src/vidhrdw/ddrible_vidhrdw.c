@@ -7,6 +7,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 extern int ddrible_int_enable_0;
@@ -35,7 +36,7 @@ PALETTE_INIT( ddrible )
 		COLOR(3,i) = (*(color_prom++) & 0x0f);
 }
 
-WRITE_HANDLER( K005885_0_w )
+WRITE8_HANDLER( K005885_0_w )
 {
 	switch (offset){
 		case 0x03:	/* char bank selection for set 1 */
@@ -52,7 +53,7 @@ WRITE_HANDLER( K005885_0_w )
 	ddribble_vregs[0][offset] = data;
 }
 
-WRITE_HANDLER( K005885_1_w )
+WRITE8_HANDLER( K005885_1_w )
 {
 	switch (offset){
 		case 0x03:	/* char bank selection for set 2 */
@@ -111,6 +112,14 @@ static void get_bg_tile_info(int tile_index)
 
 ***************************************************************************/
 
+void ddrible_driver_register_state(void);
+
+static void ddrible_video_postload(void)
+{
+	tilemap_mark_all_tiles_dirty(fg_tilemap);
+	tilemap_mark_all_tiles_dirty(bg_tilemap);
+}
+
 VIDEO_START( ddrible )
 {
 	fg_tilemap = tilemap_create(get_fg_tile_info,tilemap_scan,TILEMAP_TRANSPARENT,8,8,64,32);
@@ -121,6 +130,10 @@ VIDEO_START( ddrible )
 
 	tilemap_set_transparent_pen(fg_tilemap,0);
 
+	state_save_register_INT32("ddrible_vid", 0, "vregs", (INT32 *)ddribble_vregs, 2*5);
+	state_save_register_INT32("ddrible_vid", 0, "charbank", (INT32 *)charbank, 2);
+	state_save_register_func_postload(ddrible_video_postload);
+	ddrible_driver_register_state();
 	return 0;
 }
 
@@ -130,7 +143,7 @@ VIDEO_START( ddrible )
 
 ***************************************************************************/
 
-WRITE_HANDLER( ddrible_fg_videoram_w )
+WRITE8_HANDLER( ddrible_fg_videoram_w )
 {
 	if (ddrible_fg_videoram[offset] != data)
 	{
@@ -139,7 +152,7 @@ WRITE_HANDLER( ddrible_fg_videoram_w )
 	}
 }
 
-WRITE_HANDLER( ddrible_bg_videoram_w )
+WRITE8_HANDLER( ddrible_bg_videoram_w )
 {
 	if (ddrible_bg_videoram[offset] != data)
 	{

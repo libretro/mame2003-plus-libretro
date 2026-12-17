@@ -191,40 +191,26 @@ static WRITE32_HANDLER( mjsenpu_nvram_w ) { COMBINE_DATA(&mjsenpu_nvram[offset])
     Memory maps
 ***************************************************************************/
 
-static MEMORY_READ32_START( mjsenpu_readmem )
-	{ 0x00000000, 0x001fffff, MRA32_RAM },
-	{ 0x40000000, 0x401fffff, MRA32_BANK2 },	/* main game rom */
-	{ 0x80000000, 0x8001ffff, mjsenpu_vram_r },
-	{ 0xffc00000, 0xffc000ff, mjsenpu_palette_low_r },
-	{ 0xffd00000, 0xffd000ff, mjsenpu_palette_high_r },
-	{ 0xffe00000, 0xffe007ff, mjsenpu_nvram_r },
-	{ 0xfff80000, 0xffffffff, MRA32_BANK1 },	/* boot rom */
-MEMORY_END
+static ADDRESS_MAP_START( mjsenpu_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x00000000, 0x001fffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&mjsenpu_mainram)
+	AM_RANGE(0x40000000, 0x401fffff) AM_READWRITE(MRA32_BANK2, MWA32_ROM)	/* main game rom */
+	AM_RANGE(0x80000000, 0x8001ffff) AM_READWRITE(mjsenpu_vram_r, mjsenpu_vram_w)
+	AM_RANGE(0xffc00000, 0xffc000ff) AM_READWRITE(mjsenpu_palette_low_r, mjsenpu_palette_low_w)
+	AM_RANGE(0xffd00000, 0xffd000ff) AM_READWRITE(mjsenpu_palette_high_r, mjsenpu_palette_high_w)
+	AM_RANGE(0xffe00000, 0xffe007ff) AM_READWRITE(mjsenpu_nvram_r, mjsenpu_nvram_w)
+	AM_RANGE(0xfff80000, 0xffffffff) AM_READWRITE(MRA32_BANK1, MWA32_ROM)	/* boot rom */
+ADDRESS_MAP_END
 
-static MEMORY_WRITE32_START( mjsenpu_writemem )
-	{ 0x00000000, 0x001fffff, MWA32_RAM, &mjsenpu_mainram },
-	{ 0x40000000, 0x401fffff, MWA32_ROM },
-	{ 0x80000000, 0x8001ffff, mjsenpu_vram_w },
-	{ 0xffc00000, 0xffc000ff, mjsenpu_palette_low_w },
-	{ 0xffd00000, 0xffd000ff, mjsenpu_palette_high_w },
-	{ 0xffe00000, 0xffe007ff, mjsenpu_nvram_w },
-	{ 0xfff80000, 0xffffffff, MWA32_ROM },
-MEMORY_END
-
-static PORT_READ32_START( mjsenpu_readport )
-	{ 0x4000, 0x4003, mjsenpu_muxed_inputs_r },
-	{ 0x4010, 0x4013, mjsenpu_in1_r },
-	{ 0x4030, 0x4033, mjsenpu_dsw1_r },
-	{ 0x4040, 0x4043, mjsenpu_dsw2_r },
-	{ 0x4050, 0x4053, mjsenpu_dsw3_r },
-	{ 0x4070, 0x4073, mjsenpu_oki_r },
-PORT_END
-
-static PORT_WRITE32_START( mjsenpu_writeport )
-	{ 0x4020, 0x4023, mjsenpu_control_w },
-	{ 0x4060, 0x4063, mjsenpu_mux_w },
-	{ 0x4070, 0x4073, mjsenpu_oki_w },
-PORT_END
+static ADDRESS_MAP_START( mjsenpu_portmap, ADDRESS_SPACE_IO, 32 )
+	AM_RANGE(0x4000, 0x4003) AM_READ(mjsenpu_muxed_inputs_r)
+	AM_RANGE(0x4010, 0x4013) AM_READ(mjsenpu_in1_r)
+	AM_RANGE(0x4020, 0x4023) AM_WRITE(mjsenpu_control_w)
+	AM_RANGE(0x4030, 0x4033) AM_READ(mjsenpu_dsw1_r)
+	AM_RANGE(0x4040, 0x4043) AM_READ(mjsenpu_dsw2_r)
+	AM_RANGE(0x4050, 0x4053) AM_READ(mjsenpu_dsw3_r)
+	AM_RANGE(0x4060, 0x4063) AM_WRITE(mjsenpu_mux_w)
+	AM_RANGE(0x4070, 0x4073) AM_READWRITE(mjsenpu_oki_r, mjsenpu_oki_w)
+ADDRESS_MAP_END
 
 
 /***************************************************************************
@@ -392,8 +378,8 @@ static struct OKIM6295interface mjsenpu_okim6295_interface =
 
 static MACHINE_DRIVER_START( mjsenpu )
 	MDRV_CPU_ADD_TAG("main", E132XT, 27000000*2)	/* ?? Mhz */
-	MDRV_CPU_MEMORY(mjsenpu_readmem,mjsenpu_writemem)
-	MDRV_CPU_PORTS(mjsenpu_readport,mjsenpu_writeport)
+	MDRV_CPU_PROGRAM_MAP(mjsenpu_map, 0)
+	MDRV_CPU_IO_MAP(mjsenpu_portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -464,9 +450,9 @@ static void mjsenpu_postload(void)
 
 static DRIVER_INIT( mjsenpu )
 {
-	cpu_setbank(1, memory_region(REGION_USER1));
-	cpu_setbank(2, memory_region(REGION_USER2));
-	install_mem_read32_handler(0, 0x23468, 0x2346b, mjsenpu_speedup_r);
+	memory_set_bankptr(1, memory_region(REGION_USER1));
+	memory_set_bankptr(2, memory_region(REGION_USER2));
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x23468, 0x2346b, 0, 0, mjsenpu_speedup_r);
 
 	memset(mjsenpu_pal, 0, sizeof(mjsenpu_pal));
 	memset(mjsenpu_vram0, 0, sizeof(mjsenpu_vram0));

@@ -7,6 +7,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "vidhrdw/crtc6845.h"
 
@@ -23,6 +24,13 @@ static int *screenbuffer;
   Start the video hardware emulation.
 
 ***************************************************************************/
+static void spiders_postload(void)
+{
+	memset(screenbuffer,1,SCREENBUFFER_SIZE*sizeof(int));
+}
+
+void spiders_machine_register_state(void);
+
 VIDEO_START( spiders )
 {
 	int loop;
@@ -43,6 +51,12 @@ VIDEO_START( spiders )
 
 	if ((screenbuffer = auto_malloc(SCREENBUFFER_SIZE*sizeof(int))) == 0) return 1;
 	memset(screenbuffer,1,SCREENBUFFER_SIZE*sizeof(int));
+
+	state_save_register_bitmap("spiders", 0, "tmpbitmap", tmpbitmap);
+	state_save_register_int("spiders", 0, "video_flip", &spiders_video_flip);
+	state_save_register_func_postload(spiders_postload);
+	spiders_machine_register_state();
+	crtc6845_register_state();
 
 	return 0;
 }

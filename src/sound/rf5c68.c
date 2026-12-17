@@ -167,7 +167,7 @@ int RF5C68_sh_start( const struct MachineSound *msound )
 	}
 	state_save_register_UINT8("rf5c68", 0, "cbank",  &chip->cbank, 1);
 	state_save_register_UINT8("rf5c68", 0, "wbank",  &chip->wbank, 1);
-	state_save_register_UINT8("rf5c68", 0, "enable", &chip->enable, 1);
+	state_save_register_UINT8("rf5c68", 0, "chip_enable", &chip->enable, 1);
 	state_save_register_UINT8("rf5c68", 0, "data",   chip->data, 0x10000);
 
 	return 0;
@@ -179,7 +179,7 @@ int RF5C68_sh_start( const struct MachineSound *msound )
 /*    RF5C68 write register                     */
 /************************************************/
 
-WRITE_HANDLER( RF5C68_reg_w )
+WRITE8_HANDLER( RF5C68_reg_w )
 {
 	struct pcm_channel *chan = &chip->chan[chip->cbank];
 	int i;
@@ -244,7 +244,7 @@ WRITE_HANDLER( RF5C68_reg_w )
 /*    RF5C68 read memory                        */
 /************************************************/
 
-READ_HANDLER( RF5C68_r )
+READ8_HANDLER( RF5C68_r )
 {
 	return chip->data[chip->wbank * 0x1000 + offset];
 }
@@ -254,7 +254,7 @@ READ_HANDLER( RF5C68_r )
 /*    RF5C68 write memory                       */
 /************************************************/
 
-WRITE_HANDLER( RF5C68_w )
+WRITE8_HANDLER( RF5C68_w )
 {
 	chip->data[chip->wbank * 0x1000 + offset] = data;
 }

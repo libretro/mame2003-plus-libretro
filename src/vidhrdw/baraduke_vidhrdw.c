@@ -110,12 +110,12 @@ VIDEO_START( baraduke )
 
 ***************************************************************************/
 
-READ_HANDLER( baraduke_videoram_r )
+READ8_HANDLER( baraduke_videoram_r )
 {
 	return baraduke_videoram[offset];
 }
 
-WRITE_HANDLER( baraduke_videoram_w )
+WRITE8_HANDLER( baraduke_videoram_w )
 {
 	if (baraduke_videoram[offset] != data)
 	{
@@ -154,11 +154,11 @@ static void scroll_w(int layer,int offset,int data)
 	tilemap_set_scrolly(tilemap[layer], 0, scrolly);
 }
 
-WRITE_HANDLER( baraduke_scroll0_w )
+WRITE8_HANDLER( baraduke_scroll0_w )
 {
 	scroll_w(0, offset, data);
 }
-WRITE_HANDLER( baraduke_scroll1_w )
+WRITE8_HANDLER( baraduke_scroll1_w )
 {
 	scroll_w(1, offset, data);
 }

@@ -55,6 +55,7 @@ Note:	if MAME_DEBUG is defined, pressing Z with:
 **************************************************************************/
 
 #include "vidhrdw/generic.h"
+#include "state.h"
 
 
 /* Variables that driver has access to: */
@@ -168,6 +169,11 @@ void psikyo_switch_banks( int tilemap, int bank )
 }
 
 
+static void psikyo_video_postload(void)
+{
+	tilemap_mark_all_tiles_dirty(ALL_TILEMAPS);
+}
+
 VIDEO_START( psikyo )
 {
 	/* The Hardware is Capable of Changing the Dimensions of the Tilemaps, its safer to create
@@ -222,6 +228,15 @@ VIDEO_START( psikyo )
 
 	spritebuf1 = auto_malloc(0x2000);
 	spritebuf2 = auto_malloc(0x2000);
+
+	if (spritebuf1 && spritebuf2)
+	{
+		state_save_register_UINT8("psikyo", 0, "tilemap_0_bank", &tilemap_0_bank, 1);
+		state_save_register_UINT8("psikyo", 0, "tilemap_1_bank", &tilemap_1_bank, 1);
+		state_save_register_UINT32("psikyo", 0, "spritebuf1", spritebuf1, 0x2000/4);
+		state_save_register_UINT32("psikyo", 0, "spritebuf2", spritebuf2, 0x2000/4);
+		state_save_register_func_postload(psikyo_video_postload);
+	}
 
 	if (tilemap_0_size0 && tilemap_0_size1 && tilemap_0_size2 && tilemap_0_size3 &&
 		tilemap_1_size0 && tilemap_1_size1 && tilemap_1_size2 && tilemap_1_size3 &&

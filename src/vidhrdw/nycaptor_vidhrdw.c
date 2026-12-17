@@ -7,6 +7,7 @@
 ***************************************************************************/
 #include "driver.h"
 #include "vidhrdw/generic.h"
+#include "state.h"
 
 
 #ifdef MAME_DEBUG
@@ -35,12 +36,12 @@ static int nycaptor_spot(void)
 		return 0;
 }
 
-WRITE_HANDLER(nycaptor_spriteram_w)
+WRITE8_HANDLER(nycaptor_spriteram_w)
 {
 	nycaptor_spriteram[offset]=data;
 }
 
-READ_HANDLER(nycaptor_spriteram_r)
+READ8_HANDLER(nycaptor_spriteram_r)
 {
 	return nycaptor_spriteram[offset];
 }
@@ -69,6 +70,14 @@ static void get_tile_info(int tile_index)
 }
 
 
+static void nycaptor_video_postload(void)
+{
+	int col;
+	for (col = 0; col < 32; col++)
+		tilemap_set_scrolly(tilemap, col, nycaptor_scrlram[col]);
+	tilemap_mark_all_tiles_dirty(tilemap);
+}
+
 VIDEO_START( nycaptor )
 {
   nycaptor_spriteram = auto_malloc (160);
@@ -82,21 +91,29 @@ VIDEO_START( nycaptor )
 	paletteram = auto_malloc(0x200);
 	paletteram_2 = auto_malloc(0x200);
 	tilemap_set_scroll_cols(tilemap,32);
+
+	state_save_register_UINT8("nycaptor_vid", 0, "spriteram", nycaptor_spriteram, 160);
+	state_save_register_UINT8("nycaptor_vid", 0, "paletteram", paletteram, 0x200);
+	state_save_register_UINT8("nycaptor_vid", 0, "paletteram_2", paletteram_2, 0x200);
+	state_save_register_int("nycaptor_vid", 0, "char_bank", &char_bank);
+	state_save_register_int("nycaptor_vid", 0, "palette_bank", &palette_bank);
+	state_save_register_int("nycaptor_vid", 0, "gfxctrl", &gfxctrl);
+	state_save_register_func_postload(nycaptor_video_postload);
 	return video_start_generic();
 }
 
-WRITE_HANDLER( nycaptor_videoram_w )
+WRITE8_HANDLER( nycaptor_videoram_w )
 {
 	videoram[offset] = data;
 	tilemap_mark_tile_dirty(tilemap,offset>>1);
 }
 
-READ_HANDLER( nycaptor_videoram_r )
+READ8_HANDLER( nycaptor_videoram_r )
 {
 	return videoram[offset];
 }
 
-WRITE_HANDLER( nycaptor_palette_w )
+WRITE8_HANDLER( nycaptor_palette_w )
 {
 	if(nyc_gametype==2) /* colt */
 		return;
@@ -107,7 +124,7 @@ WRITE_HANDLER( nycaptor_palette_w )
 		paletteram_xxxxBBBBGGGGRRRR_split1_w((offset & 0xff) + (palette_bank << 8),data);
 }
 
-READ_HANDLER( nycaptor_palette_r )
+READ8_HANDLER( nycaptor_palette_r )
 {
 	if (offset & 0x100)
 		return paletteram_2[ (offset & 0xff) + (palette_bank << 8) ];
@@ -115,7 +132,7 @@ READ_HANDLER( nycaptor_palette_r )
 		return paletteram  [ (offset & 0xff) + (palette_bank << 8) ];
 }
 
-WRITE_HANDLER( nycaptor_gfxctrl_w )
+WRITE8_HANDLER( nycaptor_gfxctrl_w )
 {
 	if (gfxctrl == data)
 		return;
@@ -130,17 +147,17 @@ WRITE_HANDLER( nycaptor_gfxctrl_w )
 
 }
 
-READ_HANDLER( nycaptor_gfxctrl_r )
+READ8_HANDLER( nycaptor_gfxctrl_r )
 {
 		return 	gfxctrl;
 }
 
-READ_HANDLER( nycaptor_scrlram_r )
+READ8_HANDLER( nycaptor_scrlram_r )
 {
 	return nycaptor_scrlram[offset];
 }
 
-WRITE_HANDLER( nycaptor_scrlram_w )
+WRITE8_HANDLER( nycaptor_scrlram_w )
 {
 	nycaptor_scrlram[offset] = data;
 	tilemap_set_scrolly(tilemap, offset, data );

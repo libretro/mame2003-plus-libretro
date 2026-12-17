@@ -109,6 +109,7 @@
 #include "artwork.h"
 #include "state.h"
 #include "vidhrdw/generic.h"
+#include "sndhrdw/taitosnd.h"
 #include "vidhrdw/vector.h"
 #include "palette.h"
 #include "harddisk.h"
@@ -213,7 +214,7 @@ static int init_buffered_spriteram(void);
 	printed
 -------------------------------------------------*/
 
-static INLINE void bail_and_print(const char *message)
+INLINE void bail_and_print(const char *message)
 {
 	if (!bailing)
 	{
@@ -411,10 +412,17 @@ static int run_machine(void)
 		tilemap_init();
 
 		/* start up the driver's video */
+		dirtybuffer = NULL;
+		dirtybuffer16 = NULL;
+		dirtybuffer32 = NULL;
 		if (Machine->drv->video_start && (*Machine->drv->video_start)())
 			bail_and_print("Unable to start video emulation");
 		else
 		{
+			video_generic_register_state();
+
+			taitosound_state_register();
+
 			/* start the audio system */
 			if (sound_start())
 				bail_and_print("Unable to start audio emulation");
@@ -1485,6 +1493,7 @@ void machine_remove_sound(struct InternalMachineDriver *machine, const char *tag
 
 
 
+
 /***************************************************************************
 
 	Huge bunch of validity checks for the debug build
@@ -1657,231 +1666,69 @@ static int validitychecks(void)
 			{
 				if (drv.cpu[cpu].cpu_type)
 				{
-					int alignunit,databus_width;
+					int space, mapnum;
 
-
-					alignunit = cputype_align_unit(drv.cpu[cpu].cpu_type);
-					databus_width = cputype_databus_width(drv.cpu[cpu].cpu_type);
-
-					if (drv.cpu[cpu].memory_read)
-					{
-						const struct Memory_ReadAddress *mra = drv.cpu[cpu].memory_read;
-
-						if (!IS_MEMPORT_MARKER(mra) || (mra->end & MEMPORT_DIRECTION_MASK) != MEMPORT_DIRECTION_READ)
+					for (space = 0;space < ADDRESS_SPACES;space++)
+						for (mapnum = 0;mapnum < 2;mapnum++)
 						{
-							log_cb(RETRO_LOG_ERROR, LOGPRE "%s: %s wrong MEMPORT_READ_START\n",drivers[i]->source_file,drivers[i]->name);
-							error = 1;
-						}
+							int alignunit,databus_width,addr_shift;
 
-						switch (databus_width)
-						{
-							case 8:
-								if ((mra->end & MEMPORT_WIDTH_MASK) != MEMPORT_WIDTH_8)
-								{
-									log_cb(RETRO_LOG_ERROR, LOGPRE "%s: %s cpu #%d uses wrong data width memory read handlers! (width = %d, memory = %08x)\n",drivers[i]->source_file,drivers[i]->name,cpu,databus_width,mra->end);
-									error = 1;
-								}
-								break;
-							case 16:
-								if ((mra->end & MEMPORT_WIDTH_MASK) != MEMPORT_WIDTH_16)
-								{
-									log_cb(RETRO_LOG_ERROR, LOGPRE "%s: %s cpu #%d uses wrong data width memory read handlers! (width = %d, memory = %08x)\n",drivers[i]->source_file,drivers[i]->name,cpu,databus_width,mra->end);
-									error = 1;
-								}
-								break;
-							case 32:
-								if ((mra->end & MEMPORT_WIDTH_MASK) != MEMPORT_WIDTH_32)
-								{
-									log_cb(RETRO_LOG_ERROR, LOGPRE "%s: %s cpu #%d uses wrong data width memory read handlers! (width = %d, memory = %08x)\n",drivers[i]->source_file,drivers[i]->name,cpu,databus_width,mra->end);
-									error = 1;
-								}
-								break;
-						}
+							databus_width = cputype_databus_width(drv.cpu[cpu].cpu_type, space);
+							addr_shift = cputype_addrbus_shift(drv.cpu[cpu].cpu_type, space);
+							alignunit = databus_width/8;
 
-						while (!IS_MEMPORT_END(mra))
-						{
-							if (!IS_MEMPORT_MARKER(mra))
+#define SPACE_SHIFT_V(a)		((addr_shift < 0) ? ((a) << -addr_shift) : ((a) >> addr_shift))
+#define SPACE_SHIFT_END_V(a)	((addr_shift < 0) ? (((a) << -addr_shift) | ((1 << -addr_shift) - 1)) : ((a) >> addr_shift))
+
+							if (drv.cpu[cpu].construct_map[space][mapnum])
 							{
-								if (mra->end < mra->start)
+								struct address_map_t address_map[MAX_ADDRESS_MAP_SIZE];
+								const struct address_map_t *map = address_map;
+								UINT32 flags, val;
+
+								memset(address_map, 0, sizeof(address_map));
+								(*drv.cpu[cpu].construct_map[space][mapnum])(address_map);
+
+								if (IS_AMENTRY_END(map))
+									continue;
+								if (!IS_AMENTRY_EXTENDED(map))
 								{
-									log_cb(RETRO_LOG_ERROR, LOGPRE "%s: %s wrong memory read handler start = %08x > end = %08x\n",drivers[i]->source_file,drivers[i]->name,mra->start,mra->end);
+									log_cb(RETRO_LOG_ERROR, LOGPRE "%s: %s wrong ADDRESS_MAP_START\n",drivers[i]->source_file,drivers[i]->name);
 									error = 1;
 								}
-								if ((mra->start & (alignunit-1)) != 0 || (mra->end & (alignunit-1)) != (alignunit-1))
+
+								flags = AM_EXTENDED_FLAGS(map);
+								if (flags & AMEF_SPECIFIES_DBITS)
 								{
-									log_cb(RETRO_LOG_ERROR, LOGPRE "%s: %s wrong memory read handler start = %08x, end = %08x ALIGN = %d\n",drivers[i]->source_file,drivers[i]->name,mra->start,mra->end,alignunit);
-									error = 1;
+									val = (flags & AMEF_DBITS_MASK) >> AMEF_DBITS_SHIFT;
+									val = (val + 1) * 8;
+									if (val != databus_width)
+									{
+										log_cb(RETRO_LOG_ERROR, LOGPRE "%s: %s cpu #%d uses wrong data width memory handlers! (width = %d, memory = %08x)\n",drivers[i]->source_file,drivers[i]->name,cpu,databus_width,AM_EXTENDED_FLAGS(map));
+										error = 1;
+									}
+								}
+
+								while (!IS_AMENTRY_END(map))
+								{
+									if (!IS_AMENTRY_EXTENDED(map) && !IS_AMENTRY_MATCH_MASK(map) && alignunit)
+									{
+										if (map->end < map->start)
+										{
+											log_cb(RETRO_LOG_ERROR, LOGPRE "%s: %s wrong memory handler start = %08x > end = %08x\n",drivers[i]->source_file,drivers[i]->name,map->start,map->end);
+											error = 1;
+										}
+										if ((SPACE_SHIFT_V(map->start) & (alignunit-1)) != 0 || (SPACE_SHIFT_END_V(map->end) & (alignunit-1)) != (alignunit-1))
+										{
+											log_cb(RETRO_LOG_WARN, LOGPRE "%s: %s memory handler start = %08x, end = %08x not aligned to %d\n",drivers[i]->source_file,drivers[i]->name,map->start,map->end,alignunit);
+										}
+									}
+									map++;
 								}
 							}
-							mra++;
+#undef SPACE_SHIFT_V
+#undef SPACE_SHIFT_END_V
 						}
-					}
-					if (drv.cpu[cpu].memory_write)
-					{
-						const struct Memory_WriteAddress *mwa = drv.cpu[cpu].memory_write;
-
-						if (mwa->start != MEMPORT_MARKER ||
-								(mwa->end & MEMPORT_DIRECTION_MASK) != MEMPORT_DIRECTION_WRITE)
-						{
-							log_cb(RETRO_LOG_ERROR, LOGPRE "%s: %s wrong MEMPORT_WRITE_START\n",drivers[i]->source_file,drivers[i]->name);
-							error = 1;
-						}
-
-						switch (databus_width)
-						{
-							case 8:
-								if ((mwa->end & MEMPORT_WIDTH_MASK) != MEMPORT_WIDTH_8)
-								{
-									log_cb(RETRO_LOG_ERROR, LOGPRE "%s: %s cpu #%d uses wrong data width memory write handlers! (width = %d, memory = %08x)\n",drivers[i]->source_file,drivers[i]->name,cpu,databus_width,mwa->end);
-									error = 1;
-								}
-								break;
-							case 16:
-								if ((mwa->end & MEMPORT_WIDTH_MASK) != MEMPORT_WIDTH_16)
-								{
-									log_cb(RETRO_LOG_ERROR, LOGPRE "%s: %s cpu #%d uses wrong data width memory write handlers! (width = %d, memory = %08x)\n",drivers[i]->source_file,drivers[i]->name,cpu,databus_width,mwa->end);
-									error = 1;
-								}
-								break;
-							case 32:
-								if ((mwa->end & MEMPORT_WIDTH_MASK) != MEMPORT_WIDTH_32)
-								{
-									log_cb(RETRO_LOG_ERROR, LOGPRE "%s: %s cpu #%d uses wrong data width memory write handlers! (width = %d, memory = %08x)\n",drivers[i]->source_file,drivers[i]->name,cpu,databus_width,mwa->end);
-									error = 1;
-								}
-								break;
-						}
-
-						while (!IS_MEMPORT_END(mwa))
-						{
-							if (!IS_MEMPORT_MARKER(mwa))
-							{
-								if (mwa->end < mwa->start)
-								{
-									log_cb(RETRO_LOG_ERROR, LOGPRE "%s: %s wrong memory write handler start = %08x > end = %08x\n",drivers[i]->source_file,drivers[i]->name,mwa->start,mwa->end);
-									error = 1;
-								}
-								if ((mwa->start & (alignunit-1)) != 0 || (mwa->end & (alignunit-1)) != (alignunit-1))
-								{
-									log_cb(RETRO_LOG_ERROR, LOGPRE "%s: %s wrong memory write handler start = %08x, end = %08x ALIGN = %d\n",drivers[i]->source_file,drivers[i]->name,mwa->start,mwa->end,alignunit);
-									error = 1;
-								}
-							}
-							mwa++;
-						}
-					}
-
-					if (drv.cpu[cpu].port_read)
-					{
-						const struct IO_ReadPort *pra = drv.cpu[cpu].port_read;
-
-						if (!IS_MEMPORT_MARKER(pra) || (pra->end & MEMPORT_DIRECTION_MASK) != MEMPORT_DIRECTION_READ)
-						{
-							log_cb(RETRO_LOG_ERROR, LOGPRE "%s: %s wrong PORT_READ_START\n",drivers[i]->source_file,drivers[i]->name);
-							error = 1;
-						}
-
-						switch (databus_width)
-						{
-							case 8:
-								if ((pra->end & MEMPORT_WIDTH_MASK) != MEMPORT_WIDTH_8)
-								{
-									log_cb(RETRO_LOG_ERROR, LOGPRE "%s: %s cpu #%d uses wrong data width port handlers! (width = %d, port = %08x)\n",drivers[i]->source_file,drivers[i]->name,cpu,databus_width,pra->end);
-									error = 1;
-								}
-								break;
-							case 16:
-								if ((pra->end & MEMPORT_WIDTH_MASK) != MEMPORT_WIDTH_16)
-								{
-									log_cb(RETRO_LOG_ERROR, LOGPRE "%s: %s cpu #%d uses wrong data width port handlers! (width = %d, port = %08x)\n",drivers[i]->source_file,drivers[i]->name,cpu,databus_width,pra->end);
-									error = 1;
-								}
-								break;
-							case 32:
-								if ((pra->end & MEMPORT_WIDTH_MASK) != MEMPORT_WIDTH_32)
-								{
-									log_cb(RETRO_LOG_ERROR, LOGPRE "%s: %s cpu #%d uses wrong data width port handlers! (width = %d, port = %08x)\n",drivers[i]->source_file,drivers[i]->name,cpu,databus_width,pra->end);
-									error = 1;
-								}
-								break;
-						}
-
-						while (!IS_MEMPORT_END(pra))
-						{
-							if (!IS_MEMPORT_MARKER(pra))
-							{
-								if (pra->end < pra->start)
-								{
-									log_cb(RETRO_LOG_ERROR, LOGPRE "%s: %s wrong port read handler start = %08x > end = %08x\n",drivers[i]->source_file,drivers[i]->name,pra->start,pra->end);
-									error = 1;
-								}
-								if ((pra->start & (alignunit-1)) != 0 || (pra->end & (alignunit-1)) != (alignunit-1))
-								{
-									log_cb(RETRO_LOG_ERROR, LOGPRE "%s: %s wrong port read handler start = %08x, end = %08x ALIGN = %d\n",drivers[i]->source_file,drivers[i]->name,pra->start,pra->end,alignunit);
-									error = 1;
-								}
-
-							}
-							pra++;
-						}
-					}
-
-					if (drv.cpu[cpu].port_write)
-					{
-						const struct IO_WritePort *pwa = drv.cpu[cpu].port_write;
-
-						if (pwa->start != MEMPORT_MARKER ||
-								(pwa->end & MEMPORT_DIRECTION_MASK) != MEMPORT_DIRECTION_WRITE)
-						{
-							log_cb(RETRO_LOG_ERROR, LOGPRE "%s: %s wrong PORT_WRITE_START\n",drivers[i]->source_file,drivers[i]->name);
-							error = 1;
-						}
-
-						switch (databus_width)
-						{
-							case 8:
-								if ((pwa->end & MEMPORT_WIDTH_MASK) != MEMPORT_WIDTH_8)
-								{
-									log_cb(RETRO_LOG_ERROR, LOGPRE "%s: %s cpu #%d uses wrong data width port handlers! (width = %d, port = %08x)\n",drivers[i]->source_file,drivers[i]->name,cpu,databus_width,pwa->end);
-									error = 1;
-								}
-								break;
-							case 16:
-								if ((pwa->end & MEMPORT_WIDTH_MASK) != MEMPORT_WIDTH_16)
-								{
-									log_cb(RETRO_LOG_ERROR, LOGPRE "%s: %s cpu #%d uses wrong data width port handlers! (width = %d, port = %08x)\n",drivers[i]->source_file,drivers[i]->name,cpu,databus_width,pwa->end);
-									error = 1;
-								}
-								break;
-							case 32:
-								if ((pwa->end & MEMPORT_WIDTH_MASK) != MEMPORT_WIDTH_32)
-								{
-									log_cb(RETRO_LOG_ERROR, LOGPRE "%s: %s cpu #%d uses wrong data width port handlers! (width = %d, port = %08x)\n",drivers[i]->source_file,drivers[i]->name,cpu,databus_width,pwa->end);
-									error = 1;
-								}
-								break;
-						}
-
-						while (!IS_MEMPORT_END(pwa))
-						{
-							if (!IS_MEMPORT_MARKER(pwa))
-							{
-								if (pwa->end < pwa->start)
-								{
-									log_cb(RETRO_LOG_ERROR, LOGPRE "%s: %s wrong port write handler start = %08x > end = %08x\n",drivers[i]->source_file,drivers[i]->name,pwa->start,pwa->end);
-									error = 1;
-								}
-								if ((pwa->start & (alignunit-1)) != 0 || (pwa->end & (alignunit-1)) != (alignunit-1))
-								{
-									log_cb(RETRO_LOG_ERROR, LOGPRE "%s: %s wrong port write handler start = %08x, end = %08x ALIGN = %d\n",drivers[i]->source_file,drivers[i]->name,pwa->start,pwa->end,alignunit);
-									error = 1;
-								}
-
-							}
-							pwa++;
-						}
-					}
-
 				}
 			}
 
@@ -1926,7 +1773,7 @@ static int validitychecks(void)
 		}
 
 
-		inp = drivers[i]->input_ports;
+		inp = input_port_resolve(drivers[i]->input_ports);
 
 		if (inp)
 		{

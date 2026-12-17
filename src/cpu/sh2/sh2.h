@@ -80,20 +80,11 @@ void sh2_jit_set(int enable);
 void sh2_jit_ram_written(UINT32 address, UINT32 bytes);
 extern int sh2_jit_code_present;
 
-extern void sh2_init(void);
-extern void sh2_reset (void *param);		  /* Reset registers to the initial values */
-extern void sh2_exit  (void);				  /* Shut down CPU core */
-extern int	sh2_execute(int cycles);		  /* Execute cycles - returns number of cycles actually run */
-extern unsigned sh2_get_context (void *dst);  /* Get registers, return context size */
-extern void sh2_set_context (void *src);	  /* Set registers */
-extern unsigned sh2_get_reg (int regnum);
-extern void sh2_set_reg (int regnum, unsigned val);
-extern void sh2_set_irq_line(int irqline, int state);
-extern void sh2_set_irq_callback(int (*callback)(int irqline));
+void sh2_get_info(UINT32 state, union cpuinfo *info);
 extern void sh2_state_save(void *file);
 extern void sh2_state_load(void *file);
-extern const char *sh2_info(void *context, int regnum);
-extern unsigned sh2_dasm(char *buffer, unsigned pc);
+union cpuinfo;
+void sh2_get_info(UINT32 state, union cpuinfo *info);
 
 extern void sh2_set_frt_input(int cpu, int state);
 

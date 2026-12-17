@@ -74,7 +74,7 @@ static data32_t m_n_spu_delay;
 #define SPU_REG( a ) ( ( a - 0xc00 ) / 4 )
 #define SPU_CHANNEL_REG( a ) ( a / 4 )
 
-static INLINE int spu_volume( data16_t n_volume )
+INLINE int spu_volume( data16_t n_volume )
 {
 	int v;
 	if( ( n_volume & 0x8000 ) != 0 )
@@ -86,7 +86,7 @@ static INLINE int spu_volume( data16_t n_volume )
 	return v;
 }
 
-static INLINE int spu_limit( int v )
+INLINE int spu_limit( int v )
 {
 	if( v < -32768 )
 		return -32768;
@@ -137,7 +137,7 @@ static void spu_envelope_rate( int n_channel, int *p_shift, int *p_step, int *p_
 	}
 }
 
-static INLINE void spu_envelope_tick( int n_channel )
+INLINE void spu_envelope_tick( int n_channel )
 {
 	int n_level = m_p_n_adsrvolume[ n_channel ];
 	int n_shift, n_step, n_exp, n_dec, n_cycles;

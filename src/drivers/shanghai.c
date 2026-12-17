@@ -16,6 +16,7 @@ settings, but music runs too fast.
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 
 /* the on-chip FIFO is 16 bytes long, but we use a larger one to simplify */
 /* decoding of long commands. Commands can be up to 64KB long... but Shanghai */
@@ -30,6 +31,9 @@ static UINT16 HD63484_reg[256/2];
 static int org,rwp;
 static UINT16 cl0,cl1,ccmp;
 static INT16 cpx,cpy;
+static int regno;
+static UINT8 HD63484_addr_latch[2];
+static UINT8 HD63484_data_latch[2];
 
 
 static int instruction_length[64] =
@@ -78,6 +82,22 @@ int HD63484_start(void)
 	HD63484_ram = auto_malloc(HD63484_RAM_SIZE);
 	if (!HD63484_ram) return 1;
 	memset(HD63484_ram,0,HD63484_RAM_SIZE);
+
+	state_save_register_UINT8("HD63484", 0, "ram", HD63484_ram, HD63484_RAM_SIZE);
+	state_save_register_UINT16("HD63484", 0, "reg", HD63484_reg, 256/2);
+	state_save_register_int("HD63484", 0, "fifo_counter", &fifo_counter);
+	state_save_register_UINT16("HD63484", 0, "fifo", fifo, FIFO_LENGTH);
+	state_save_register_UINT16("HD63484", 0, "readfifo", &readfifo, 1);
+	state_save_register_int("HD63484", 0, "org", &org);
+	state_save_register_int("HD63484", 0, "rwp", &rwp);
+	state_save_register_UINT16("HD63484", 0, "cl0", &cl0, 1);
+	state_save_register_UINT16("HD63484", 0, "cl1", &cl1, 1);
+	state_save_register_UINT16("HD63484", 0, "ccmp", &ccmp, 1);
+	state_save_register_INT16("HD63484", 0, "cpx", &cpx, 1);
+	state_save_register_INT16("HD63484", 0, "cpy", &cpy, 1);
+	state_save_register_int("HD63484", 0, "regno", &regno);
+	state_save_register_UINT8("HD63484", 0, "addr_latch", HD63484_addr_latch, 2);
+	state_save_register_UINT8("HD63484", 0, "data_latch", HD63484_data_latch, 2);
 	return 0;
 }
 
@@ -609,9 +629,7 @@ usrintf_showmessage("unsupported command %s (%04x)",instruction_name[fifo[0]>>10
 	}
 }
 
-static int regno;
-
-static READ_HANDLER( HD63484_status_r )
+static READ8_HANDLER( HD63484_status_r )
 {
 	if (offset == 1) return 0xff;	/* high 8 bits - not used */
 
@@ -619,24 +637,20 @@ static READ_HANDLER( HD63484_status_r )
 	return 0x22|4;	/* write FIFO ready + command end    + read FIFO ready */
 }
 
-static WRITE_HANDLER( HD63484_address_w )
+static WRITE8_HANDLER( HD63484_address_w )
 {
-	static unsigned char reg[2];
-
-	reg[offset] = data;
-	regno = reg[0];	/* only low 8 bits are used */
+	HD63484_addr_latch[offset] = data;
+	regno = HD63484_addr_latch[0];	/* only low 8 bits are used */
 /*if (offset == 0)*/
 /*	log_cb(RETRO_LOG_DEBUG, LOGPRE "PC %05x: HD63484 select register %02x\n",activecpu_get_pc(),regno);*/
 }
 
-static WRITE_HANDLER( HD63484_data_w )
+static WRITE8_HANDLER( HD63484_data_w )
 {
-	static unsigned char dat[2];
-
-	dat[offset] = data;
+	HD63484_data_latch[offset] = data;
 	if (offset == 1)
 	{
-		int val = dat[0] + 256 * dat[1];
+		int val = HD63484_data_latch[0] + 256 * HD63484_data_latch[1];
 
 		if (regno == 0)	/* FIFO */
 			HD63484_command_w(val);
@@ -649,7 +663,7 @@ log_cb(RETRO_LOG_DEBUG, LOGPRE "PC %05x: HD63484 register %02x write %04x\n",act
 	}
 }
 
-static READ_HANDLER( HD63484_data_r )
+static READ8_HANDLER( HD63484_data_r )
 {
 	int res;
 
@@ -758,72 +772,48 @@ VIDEO_UPDATE( shanghai )
 
 static INTERRUPT_GEN( shanghai_interrupt )
 {
-	cpu_set_irq_line_and_vector(0,0,HOLD_LINE,0x80);
+	cpunum_set_input_line_and_vector(0,0,HOLD_LINE,0x80);
 }
 
-static WRITE_HANDLER( shanghai_coin_w )
+static WRITE8_HANDLER( shanghai_coin_w )
 {
 	coin_counter_w(0,data & 1);
 	coin_counter_w(1,data & 2);
 }
 
-static MEMORY_READ_START( readmem )
-	{ 0x00000, 0x03fff, MRA_RAM },
-	{ 0x80000, 0xfffff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x00000, 0x03fff) AM_RAM
+	AM_RANGE(0x80000, 0xfffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x00000, 0x03fff, MWA_RAM },
-	{ 0x80000, 0xfffff, MWA_ROM },
-MEMORY_END
-
-static PORT_READ_START( readport )
-	{ 0x00, 0x01, HD63484_status_r },
-	{ 0x02, 0x03, HD63484_data_r },
-	{ 0x20, 0x20, YM2203_status_port_0_r },
-	{ 0x22, 0x22, YM2203_read_port_0_r },
-	{ 0x40, 0x40, input_port_0_r },
-	{ 0x44, 0x44, input_port_1_r },
-	{ 0x48, 0x48, input_port_2_r },
-PORT_END
-
-static PORT_WRITE_START( writeport )
-	{ 0x00, 0x01, HD63484_address_w },
-	{ 0x02, 0x03, HD63484_data_w },
-	{ 0x20, 0x20, YM2203_control_port_0_w },
-	{ 0x22, 0x22, YM2203_write_port_0_w },
-	{ 0x4c, 0x4c, shanghai_coin_w },
-PORT_END
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x00, 0x01) AM_READWRITE(HD63484_status_r, HD63484_address_w)
+	AM_RANGE(0x02, 0x03) AM_READWRITE(HD63484_data_r, HD63484_data_w)
+	AM_RANGE(0x20, 0x20) AM_READWRITE(YM2203_status_port_0_r, YM2203_control_port_0_w)
+	AM_RANGE(0x22, 0x22) AM_READWRITE(YM2203_read_port_0_r, YM2203_write_port_0_w)
+	AM_RANGE(0x40, 0x40) AM_READ(input_port_0_r)
+	AM_RANGE(0x44, 0x44) AM_READ(input_port_1_r)
+	AM_RANGE(0x48, 0x48) AM_READ(input_port_2_r)
+	AM_RANGE(0x4c, 0x4c) AM_WRITE(shanghai_coin_w)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( shangha2_readmem )
-	{ 0x00000, 0x03fff, MRA_RAM },
-	{ 0x80000, 0xfffff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( shangha2_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x00000, 0x03fff) AM_RAM
+	AM_RANGE(0x04000, 0x041ff) AM_WRITE(paletteram_xxxxBBBBGGGGRRRR_w) AM_BASE(&paletteram)
+	AM_RANGE(0x80000, 0xfffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( shangha2_writemem )
-	{ 0x00000, 0x03fff, MWA_RAM },
-	{ 0x04000, 0x041ff, paletteram_xxxxBBBBGGGGRRRR_w, &paletteram },
-	{ 0x80000, 0xfffff, MWA_ROM },
-MEMORY_END
-
-static PORT_READ_START( shangha2_readport )
-	{ 0x00, 0x00, input_port_0_r },
-	{ 0x10, 0x10, input_port_1_r },
-	{ 0x20, 0x20, input_port_2_r },
-	{ 0x30, 0x31, HD63484_status_r },
-	{ 0x32, 0x33, HD63484_data_r },
-	{ 0x40, 0x40, YM2203_status_port_0_r },
-	{ 0x42, 0x42, YM2203_read_port_0_r },
-PORT_END
-
-static PORT_WRITE_START( shangha2_writeport )
-	{ 0x30, 0x31, HD63484_address_w },
-	{ 0x32, 0x33, HD63484_data_w },
-	{ 0x40, 0x40, YM2203_control_port_0_w },
-	{ 0x42, 0x42, YM2203_write_port_0_w },
-	{ 0x50, 0x50, shanghai_coin_w },
-PORT_END
+static ADDRESS_MAP_START( shangha2_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x00, 0x00) AM_READ(input_port_0_r)
+	AM_RANGE(0x10, 0x10) AM_READ(input_port_1_r)
+	AM_RANGE(0x20, 0x20) AM_READ(input_port_2_r)
+	AM_RANGE(0x30, 0x31) AM_READWRITE(HD63484_status_r, HD63484_address_w)
+	AM_RANGE(0x32, 0x33) AM_READWRITE(HD63484_data_r, HD63484_data_w)
+	AM_RANGE(0x40, 0x40) AM_READWRITE(YM2203_status_port_0_r, YM2203_control_port_0_w)
+	AM_RANGE(0x42, 0x42) AM_READWRITE(YM2203_read_port_0_r, YM2203_write_port_0_w)
+	AM_RANGE(0x50, 0x50) AM_WRITE(shanghai_coin_w)
+ADDRESS_MAP_END
 
 
 
@@ -1003,8 +993,8 @@ static MACHINE_DRIVER_START( shanghai )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(V30,16000000/2)	/* ? */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(shanghai_interrupt,1)
 
 	MDRV_FRAMES_PER_SECOND(30)
@@ -1029,8 +1019,8 @@ static MACHINE_DRIVER_START( shangha2 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(V30,16000000/2)	/* ? */
-	MDRV_CPU_MEMORY(shangha2_readmem,shangha2_writemem)
-	MDRV_CPU_PORTS(shangha2_readport,shangha2_writeport)
+	MDRV_CPU_PROGRAM_MAP(shangha2_map, 0)
+	MDRV_CPU_IO_MAP(shangha2_portmap, 0)
 	MDRV_CPU_VBLANK_INT(shanghai_interrupt,1)
 
 	MDRV_FRAMES_PER_SECOND(30)

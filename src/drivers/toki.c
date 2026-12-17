@@ -43,7 +43,7 @@ WRITE16_HANDLER( toki_foreground_videoram16_w );
 static WRITE16_HANDLER( tokib_soundcommand16_w )
 {
 	soundlatch_w(0,data & 0xff);
-	cpu_set_irq_line(1, 0, HOLD_LINE);
+	cpunum_set_input_line(1, 0, HOLD_LINE);
 }
 
 static READ16_HANDLER( pip16_r )
@@ -63,23 +63,18 @@ static void toki_adpcm_int (int data)
 
 	toggle ^= 1;
 	if (toggle)
-		cpu_set_nmi_line(1, PULSE_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_NMI, PULSE_LINE);
 }
 
-static WRITE_HANDLER( toki_adpcm_control_w )
+static WRITE8_HANDLER( toki_adpcm_control_w )
 {
-	int bankaddress;
-	unsigned char *RAM = memory_region(REGION_CPU2);
-
-
 	/* the code writes either 2 or 3 in the bottom two bits */
-	bankaddress = 0x10000 + (data & 0x01) * 0x4000;
-	cpu_setbank(1,&RAM[bankaddress]);
+	memory_set_bank(1, data & 0x01);
 
 	MSM5205_reset_w(0,data & 0x08);
 }
 
-static WRITE_HANDLER( toki_adpcm_data_w )
+static WRITE8_HANDLER( toki_adpcm_data_w )
 {
 	msm5205next = data;
 }
@@ -87,84 +82,60 @@ static WRITE_HANDLER( toki_adpcm_data_w )
 
 /*****************************************************************************/
 
-static MEMORY_READ16_START( toki_readmem )
-	{ 0x000000, 0x05ffff, MRA16_ROM },
-	{ 0x060000, 0x06d7ff, MRA16_RAM },
-	{ 0x06d800, 0x06dfff, MRA16_RAM },
-	{ 0x06e000, 0x06e7ff, MRA16_RAM },
-	{ 0x06e800, 0x06efff, MRA16_RAM },
-	{ 0x06f000, 0x06f7ff, MRA16_RAM },
-	{ 0x06f800, 0x06ffff, MRA16_RAM },
-	{ 0x080000, 0x08000d, seibu_main_word_r },
-	{ 0x0c0000, 0x0c0001, input_port_1_word_r },
-	{ 0x0c0002, 0x0c0003, input_port_2_word_r },
-	{ 0x0c0004, 0x0c0005, input_port_3_word_r },
-MEMORY_END
-
-static MEMORY_WRITE16_START( toki_writemem )
-	{ 0x000000, 0x05ffff, MWA16_ROM },
-	{ 0x060000, 0x06d7ff, MWA16_RAM },
-	{ 0x06d800, 0x06dfff, MWA16_RAM, &spriteram16, &spriteram_size },
-	{ 0x06e000, 0x06e7ff, paletteram16_xxxxBBBBGGGGRRRR_word_w, &paletteram16 },
-	{ 0x06e800, 0x06efff, toki_background1_videoram16_w, &toki_background1_videoram16 },
-	{ 0x06f000, 0x06f7ff, toki_background2_videoram16_w, &toki_background2_videoram16 },
-	{ 0x06f800, 0x06ffff, toki_foreground_videoram16_w, &videoram16 },
-	{ 0x080000, 0x08000d, seibu_main_word_w },
-	{ 0x0a0000, 0x0a005f, toki_control_w, &toki_scrollram16 },
-MEMORY_END
+static ADDRESS_MAP_START( toki_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x05ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x060000, 0x06d7ff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x06d800, 0x06dfff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x06e000, 0x06e7ff) AM_READWRITE(MRA16_RAM, paletteram16_xxxxBBBBGGGGRRRR_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x06e800, 0x06efff) AM_READWRITE(MRA16_RAM, toki_background1_videoram16_w) AM_BASE(&toki_background1_videoram16)
+	AM_RANGE(0x06f000, 0x06f7ff) AM_READWRITE(MRA16_RAM, toki_background2_videoram16_w) AM_BASE(&toki_background2_videoram16)
+	AM_RANGE(0x06f800, 0x06ffff) AM_READWRITE(MRA16_RAM, toki_foreground_videoram16_w) AM_BASE(&videoram16)
+	AM_RANGE(0x080000, 0x08000d) AM_READWRITE(seibu_main_word_r, seibu_main_word_w)
+	AM_RANGE(0x0a0000, 0x0a005f) AM_WRITE(toki_control_w) AM_BASE(&toki_scrollram16)
+	AM_RANGE(0x0c0000, 0x0c0001) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x0c0002, 0x0c0003) AM_READ(input_port_2_word_r)
+	AM_RANGE(0x0c0004, 0x0c0005) AM_READ(input_port_3_word_r)
+ADDRESS_MAP_END
 
 /* In the bootleg, sound and sprites are remapped to 0x70000 */
-static MEMORY_READ16_START( tokib_readmem )
-	{ 0x000000, 0x05ffff, MRA16_ROM },
-	{ 0x060000, 0x06dfff, MRA16_RAM },
-	{ 0x06e000, 0x06e7ff, MRA16_RAM },
-	{ 0x06e800, 0x06efff, MRA16_RAM },
-	{ 0x06f000, 0x06f7ff, MRA16_RAM },
-	{ 0x06f800, 0x06ffff, MRA16_RAM },
-	{ 0x072000, 0x072001, watchdog_reset16_r },   /* probably */
-	{ 0x0c0000, 0x0c0001, input_port_0_word_r },
-	{ 0x0c0002, 0x0c0003, input_port_1_word_r },
-	{ 0x0c0004, 0x0c0005, input_port_2_word_r },
-	{ 0x0c000e, 0x0c000f, pip16_r },  /* sound related, if we return 0 the code writes */
+
+static ADDRESS_MAP_START( tokib_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x05ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x060000, 0x06dfff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x06e000, 0x06e7ff) AM_READWRITE(MRA16_RAM, paletteram16_xxxxBBBBGGGGRRRR_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x06e800, 0x06efff) AM_READWRITE(MRA16_RAM, toki_background1_videoram16_w) AM_BASE(&toki_background1_videoram16)
+	AM_RANGE(0x06f000, 0x06f7ff) AM_READWRITE(MRA16_RAM, toki_background2_videoram16_w) AM_BASE(&toki_background2_videoram16)
+	AM_RANGE(0x06f800, 0x06ffff) AM_READWRITE(MRA16_RAM, toki_foreground_videoram16_w) AM_BASE(&videoram16)
+	AM_RANGE(0x071000, 0x071001) AM_WRITE(MWA16_NOP)	/* sprite related? seems another scroll register */
+				/* gets written the same value as 75000a (bg2 scrollx) */
+	AM_RANGE(0x071804, 0x071807) AM_WRITE(MWA16_NOP)	/* sprite related, always 01be0100 */
+	AM_RANGE(0x07180e, 0x071e45) AM_WRITE(MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x072000, 0x072001) AM_READ(watchdog_reset16_r)   /* probably */
+	AM_RANGE(0x075000, 0x075001) AM_WRITE(tokib_soundcommand16_w)
+	AM_RANGE(0x075004, 0x07500b) AM_WRITE(MWA16_RAM) AM_BASE(&toki_scrollram16)
+	AM_RANGE(0x0c0000, 0x0c0001) AM_READ(input_port_0_word_r)
+	AM_RANGE(0x0c0002, 0x0c0003) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x0c0004, 0x0c0005) AM_READ(input_port_2_word_r)
+	AM_RANGE(0x0c000e, 0x0c000f) AM_READ(pip16_r)  /* sound related, if we return 0 the code writes */
 				/* the sound command quickly followed by 0 and the */
 				/* sound CPU often misses the command. */
-MEMORY_END
-
-static MEMORY_WRITE16_START( tokib_writemem )
-	{ 0x000000, 0x05ffff, MWA16_ROM },
-	{ 0x060000, 0x06dfff, MWA16_RAM },
-	{ 0x06e000, 0x06e7ff, paletteram16_xxxxBBBBGGGGRRRR_word_w, &paletteram16 },
-	{ 0x06e800, 0x06efff, toki_background1_videoram16_w, &toki_background1_videoram16 },
-	{ 0x06f000, 0x06f7ff, toki_background2_videoram16_w, &toki_background2_videoram16 },
-	{ 0x06f800, 0x06ffff, toki_foreground_videoram16_w, &videoram16 },
-	{ 0x071000, 0x071001, MWA16_NOP },	/* sprite related? seems another scroll register */
-				/* gets written the same value as 75000a (bg2 scrollx) */
-	{ 0x071804, 0x071807, MWA16_NOP },	/* sprite related, always 01be0100 */
-	{ 0x07180e, 0x071e45, MWA16_RAM, &spriteram16, &spriteram_size },
-	{ 0x075000, 0x075001, tokib_soundcommand16_w },
-	{ 0x075004, 0x07500b, MWA16_RAM, &toki_scrollram16 },
-MEMORY_END
+ADDRESS_MAP_END
 
 /*****************************************************************************/
 
-static MEMORY_READ_START( tokib_sound_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xec00, 0xec00, YM3812_status_port_0_r },
-	{ 0xf000, 0xf7ff, MRA_RAM },
-	{ 0xf800, 0xf800, soundlatch_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( tokib_sound_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xe000, 0xe000, toki_adpcm_control_w },	/* MSM5205 + ROM bank */
-	{ 0xe400, 0xe400, toki_adpcm_data_w },
-	{ 0xec00, 0xec00, YM3812_control_port_0_w },
-	{ 0xec01, 0xec01, YM3812_write_port_0_w },
-	{ 0xec08, 0xec08, YM3812_control_port_0_w },	/* mirror address, it seems */
-	{ 0xec09, 0xec09, YM3812_write_port_0_w },	/* mirror address, it seems */
-	{ 0xf000, 0xf7ff, MWA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( tokib_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0xe000, 0xe000) AM_WRITE(toki_adpcm_control_w)	/* MSM5205 + ROM bank */
+	AM_RANGE(0xe400, 0xe400) AM_WRITE(toki_adpcm_data_w)
+	AM_RANGE(0xec00, 0xec00) AM_READWRITE(YM3812_status_port_0_r, YM3812_control_port_0_w)
+	AM_RANGE(0xec01, 0xec01) AM_WRITE(YM3812_write_port_0_w)
+	AM_RANGE(0xec08, 0xec08) AM_WRITE(YM3812_control_port_0_w)	/* mirror address, it seems */
+	AM_RANGE(0xec09, 0xec09) AM_WRITE(YM3812_write_port_0_w)	/* mirror address, it seems */
+	AM_RANGE(0xf000, 0xf7ff) AM_RAM
+	AM_RANGE(0xf800, 0xf800) AM_READ(soundlatch_r)
+ADDRESS_MAP_END
 
 /*****************************************************************************/
 
@@ -461,7 +432,7 @@ static MACHINE_DRIVER_START( toki )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000,20000000/2) 	/* Accurate?  There is a 20MHz near the cpu, but a 12MHz elsewhere */
-	MDRV_CPU_MEMORY(toki_readmem,toki_writemem)
+	MDRV_CPU_PROGRAM_MAP(toki_map, 0)
 	MDRV_CPU_VBLANK_INT(irq1_line_hold,1)/* VBL */
 
 	SEIBU_SOUND_SYSTEM_CPU(14318180/4)
@@ -490,12 +461,12 @@ static MACHINE_DRIVER_START( tokib )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 12000000)	/* 10MHz causes bad slowdowns with monkey machine rd1 */
-	MDRV_CPU_MEMORY(tokib_readmem,tokib_writemem)
+	MDRV_CPU_PROGRAM_MAP(tokib_map, 0)
 	MDRV_CPU_VBLANK_INT(irq6_line_hold,1)/* VBL (could be level1, same vector) */
 
 	MDRV_CPU_ADD(Z80, 4000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 4 MHz (?) */
-	MDRV_CPU_MEMORY(tokib_sound_readmem,tokib_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(tokib_sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -711,6 +682,8 @@ DRIVER_INIT( tokib )
 {
 	unsigned char *temp = malloc (65536 * 2);
 	int i, offs;
+
+	memory_configure_bank(1, 0, 2, memory_region(REGION_CPU2) + 0x10000, 0x4000);
 
 	/* invert the sprite data in the ROMs */
 	for (i = 0; i < memory_region_length(REGION_GFX2); i++)

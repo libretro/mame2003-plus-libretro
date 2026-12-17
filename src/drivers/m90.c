@@ -29,31 +29,21 @@ Notes:
 #include "sndhrdw/m72.h"
 #include "state.h"
 
-static int bankaddress;
 
 extern unsigned char *m90_video_data;
 
 VIDEO_UPDATE( m90 );
 VIDEO_UPDATE( m90_bootleg );
-WRITE_HANDLER( m90_video_control_w );
-WRITE_HANDLER( m90_video_w );
+WRITE8_HANDLER( m90_video_control_w );
+WRITE8_HANDLER( m90_video_w );
 VIDEO_START( m90 );
 
 /***************************************************************************/
 
-static void set_m90_bank(void)
-{
-	data8_t *rom = memory_region(REGION_USER1);
-
-	if (!rom)
-		usrintf_showmessage("bankswitch with no banked ROM!");
-	else
-		cpu_setbank(1,rom + bankaddress);
-}
 
 /***************************************************************************/
 
-static WRITE_HANDLER( m90_coincounter_w )
+static WRITE8_HANDLER( m90_coincounter_w )
 {
 	if (offset==0)
 	{
@@ -64,115 +54,95 @@ static WRITE_HANDLER( m90_coincounter_w )
 	}
 }
 
-static WRITE_HANDLER( quizf1_bankswitch_w )
+static WRITE8_HANDLER( quizf1_bankswitch_w )
 {
 	if (offset == 0)
 	{
-		bankaddress = 0x10000 * (data & 0x0f);
-		set_m90_bank();
+		memory_set_bank(1, data & 0x0f);
 	}
 }
 
 /***************************************************************************/
 
-static MEMORY_READ_START( readmem )
-	{ 0x00000, 0x7ffff, MRA_ROM },
-	{ 0x80000, 0x8ffff, MRA_BANK1 },	/* Quiz F1 only */
-	{ 0xa0000, 0xa3fff, MRA_RAM },
-	{ 0xd0000, 0xdffff, MRA_RAM },
-	{ 0xe0000, 0xe03ff, paletteram_r },
-	{ 0xffff0, 0xfffff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x00000, 0x7ffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x80000, 0x8ffff) AM_READWRITE(MRA8_BANK1, MWA8_ROM)	/* Quiz F1 only */
+	AM_RANGE(0xa0000, 0xa3fff) AM_RAM
+	AM_RANGE(0xd0000, 0xdffff) AM_READWRITE(MRA8_RAM, m90_video_w) AM_BASE(&m90_video_data)
+	AM_RANGE(0xe0000, 0xe03ff) AM_READWRITE(paletteram_r, paletteram_xBBBBBGGGGGRRRRR_w) AM_BASE(&paletteram)
+	AM_RANGE(0xffff0, 0xfffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x90000, 0x9ffff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xe0400, 0xfffef) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x00000, 0x7ffff, MWA_ROM },
-	{ 0x80000, 0x8ffff, MWA_ROM },	/* Quiz F1 only */
-	{ 0xa0000, 0xa3fff, MWA_RAM },
-	{ 0xd0000, 0xdffff, m90_video_w, &m90_video_data },
-	{ 0xe0000, 0xe03ff, paletteram_xBBBBBGGGGGRRRRR_w, &paletteram },
-	{ 0xffff0, 0xfffff, MWA_ROM },
-MEMORY_END
-
-static MEMORY_READ_START( bootleg_readmem )
-	{ 0x00000, 0x3ffff, MRA_ROM },
-	{ 0x60000, 0x60fff, MRA_RAM },
-	{ 0xa0000, 0xa3fff, MRA_RAM },
-	{ 0xd0000, 0xdffff, MRA_RAM },
-	{ 0xe0000, 0xe03ff, paletteram_r },
-	{ 0xffff0, 0xfffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( bootleg_writemem )
-	{ 0x00000, 0x3ffff, MWA_ROM },
-	{ 0x6000e, 0x60fff, MWA_RAM, &spriteram },
-	{ 0xa0000, 0xa3fff, MWA_RAM },
+static ADDRESS_MAP_START( bootleg_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x00000, 0x3ffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x60000, 0x60fff) AM_READ(MRA8_RAM)
+	AM_RANGE(0x6000e, 0x60fff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram)
+	AM_RANGE(0xa0000, 0xa3fff) AM_RAM
+	AM_RANGE(0xd0000, 0xdffff) AM_READ(MRA8_RAM)
 /*	{ 0xd0000, 0xdffff, m90_bootleg_video_w, &m90_video_data },*/
-	{ 0xe0000, 0xe03ff, paletteram_xBBBBBGGGGGRRRRR_w, &paletteram },
-	{ 0xffff0, 0xfffff, MWA_ROM },
-MEMORY_END
+	AM_RANGE(0xe0000, 0xe03ff) AM_READWRITE(paletteram_r, paletteram_xBBBBBGGGGGRRRRR_w) AM_BASE(&paletteram)
+	AM_RANGE(0xffff0, 0xfffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x40000, 0x6000d) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x61000, 0x9ffff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static PORT_READ_START( readport )
-	{ 0x00, 0x00, input_port_0_r }, /* Player 1 */
-	{ 0x01, 0x01, input_port_1_r }, /* Player 2 */
-	{ 0x02, 0x02, input_port_2_r }, /* Coins */
-	{ 0x03, 0x03, MRA_NOP },		/* Unused?  High byte of above */
-	{ 0x04, 0x04, input_port_3_r }, /* Dip 1 */
-	{ 0x05, 0x05, input_port_4_r }, /* Dip 2 */
-	{ 0x06, 0x06, input_port_5_r }, /* Player 3 */
-	{ 0x07, 0x07, input_port_6_r }, /* Player 4 */
-PORT_END
-
-static PORT_WRITE_START( writeport )
-	{ 0x00, 0x01, m72_sound_command_w },
-	{ 0x02, 0x03, m90_coincounter_w },
-	{ 0x04, 0x05, quizf1_bankswitch_w },
-	{ 0x80, 0x8f, m90_video_control_w },
-PORT_END
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x00, 0x00) AM_READ(input_port_0_r) /* Player 1 */
+	AM_RANGE(0x00, 0x01) AM_WRITE(m72_sound_command_w)
+	AM_RANGE(0x01, 0x01) AM_READ(input_port_1_r) /* Player 2 */
+	AM_RANGE(0x02, 0x02) AM_READ(input_port_2_r) /* Coins */
+	AM_RANGE(0x02, 0x03) AM_WRITE(m90_coincounter_w)
+	AM_RANGE(0x03, 0x03) AM_READ(MRA8_NOP)		/* Unused?  High byte of above */
+	AM_RANGE(0x04, 0x04) AM_READ(input_port_3_r) /* Dip 1 */
+	AM_RANGE(0x04, 0x05) AM_WRITE(quizf1_bankswitch_w)
+	AM_RANGE(0x05, 0x05) AM_READ(input_port_4_r) /* Dip 2 */
+	AM_RANGE(0x06, 0x06) AM_READ(input_port_5_r) /* Player 3 */
+	AM_RANGE(0x07, 0x07) AM_READ(input_port_6_r) /* Player 4 */
+	AM_RANGE(0x80, 0x8f) AM_WRITE(m90_video_control_w)
+ADDRESS_MAP_END
 
 /* to avoid a non valid bankcall message on boot */
-static PORT_WRITE_START( dice_writeport )
-	{ 0x00, 0x01, m72_sound_command_w },
-	{ 0x02, 0x03, m90_coincounter_w },
-	{ 0x80, 0x8f, m90_video_control_w },
-PORT_END
+static ADDRESS_MAP_START( dice_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x00, 0x00) AM_READ(input_port_0_r) /* Player 1 */
+	AM_RANGE(0x00, 0x01) AM_WRITE(m72_sound_command_w)
+	AM_RANGE(0x01, 0x01) AM_READ(input_port_1_r) /* Player 2 */
+	AM_RANGE(0x02, 0x02) AM_READ(input_port_2_r) /* Coins */
+	AM_RANGE(0x02, 0x03) AM_WRITE(m90_coincounter_w)
+	AM_RANGE(0x03, 0x03) AM_READ(MRA8_NOP)		/* Unused?  High byte of above */
+	AM_RANGE(0x04, 0x04) AM_READ(input_port_3_r) /* Dip 1 */
+	AM_RANGE(0x05, 0x05) AM_READ(input_port_4_r) /* Dip 2 */
+	AM_RANGE(0x06, 0x06) AM_READ(input_port_5_r) /* Player 3 */
+	AM_RANGE(0x07, 0x07) AM_READ(input_port_6_r) /* Player 4 */
+	AM_RANGE(0x80, 0x8f) AM_WRITE(m90_video_control_w)
+ADDRESS_MAP_END
 
 /*****************************************************************************/
 
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0xefff, MRA_ROM },
-	{ 0xf000, 0xffff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xefff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xf000, 0xffff) AM_RAM
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0xefff, MWA_ROM },
-	{ 0xf000, 0xffff, MWA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( sound_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0x01, 0x01) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0x80, 0x80) AM_READ(soundlatch_r)
+	AM_RANGE(0x80, 0x81) AM_WRITE(rtype2_sample_addr_w)
+	AM_RANGE(0x82, 0x82) AM_WRITE(m72_sample_w)
+	AM_RANGE(0x83, 0x83) AM_WRITE(m72_sound_irq_ack_w)
+	AM_RANGE(0x84, 0x84) AM_READ(m72_sample_r)
+ADDRESS_MAP_END
 
-static PORT_READ_START( sound_readport )
-	{ 0x01, 0x01, YM2151_status_port_0_r },
-	{ 0x80, 0x80, soundlatch_r },
-	{ 0x84, 0x84, m72_sample_r },
-PORT_END
-
-static PORT_WRITE_START( sound_writeport )
-	{ 0x00, 0x00, YM2151_register_port_0_w },
-	{ 0x01, 0x01, YM2151_data_port_0_w },
-	{ 0x80, 0x81, rtype2_sample_addr_w },
-	{ 0x82, 0x82, m72_sample_w },
-	{ 0x83, 0x83, m72_sound_irq_ack_w },
-PORT_END
-
-static PORT_READ_START( bbmanw_sound_readport )
-	{ 0x41, 0x41, YM2151_status_port_0_r },
-	{ 0x42, 0x42, soundlatch_r },
-PORT_END
-
-static PORT_WRITE_START( bbmanw_sound_writeport )
-    { 0x00, 0x01, poundfor_sample_addr_w },
-	{ 0x40, 0x40, YM2151_register_port_0_w },
-	{ 0x41, 0x41, YM2151_data_port_0_w },
-	{ 0x42, 0x42, m72_sound_irq_ack_w },
-PORT_END
+static ADDRESS_MAP_START( bbmanw_sound_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+    AM_RANGE(0x00, 0x01) AM_WRITE(poundfor_sample_addr_w)
+	AM_RANGE(0x40, 0x40) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0x41, 0x41) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0x42, 0x42) AM_READWRITE(soundlatch_r, m72_sound_irq_ack_w)
+ADDRESS_MAP_END
 
 /*****************************************************************************/
 
@@ -765,7 +735,7 @@ static struct DACinterface dac_interface =
 
 static INTERRUPT_GEN( m90_interrupt )
 {
-	cpu_set_irq_line_and_vector(0, 0, HOLD_LINE, 0x60/4);
+	cpunum_set_input_line_and_vector(0, 0, HOLD_LINE, 0x60/4);
 }
 
 static INTERRUPT_GEN(bbmanw_fake_nmi)
@@ -779,14 +749,14 @@ static MACHINE_DRIVER_START( m90 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(V30,32000000/4)	/* 8 MHz ??????? */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(m90_interrupt,1)
 
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 3.579545 MHz */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
-	MDRV_CPU_PORTS(sound_readport,sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
+	MDRV_CPU_IO_MAP(sound_portmap, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,128)	/* clocked by V1? (Vigilante) */
 								/* IRQs are generated by main Z80 and YM2151 */
 	MDRV_FRAMES_PER_SECOND(60)
@@ -821,14 +791,14 @@ static MACHINE_DRIVER_START( bombrman )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(V30,32000000/4)	/* 8 MHz ??????? */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(m90_interrupt,1)
 
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 3.579545 MHz */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
-	MDRV_CPU_PORTS(sound_readport,sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
+	MDRV_CPU_IO_MAP(sound_portmap, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,128)	/* clocked by V1? (Vigilante) */
 								/* IRQs are generated by main Z80 and YM2151 */
 	MDRV_FRAMES_PER_SECOND(60)
@@ -855,14 +825,14 @@ static MACHINE_DRIVER_START( bbmanw )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(V30,32000000/4)	/* 8 MHz ??????? */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(m90_interrupt,1)
 
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 3.579545 MHz */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
-	MDRV_CPU_PORTS(bbmanw_sound_readport,bbmanw_sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
+	MDRV_CPU_IO_MAP(bbmanw_sound_portmap, 0)
 	MDRV_CPU_VBLANK_INT(bbmanw_fake_nmi,128)	/* clocked by V1? (Vigilante) */
 								/* IRQs are generated by main Z80 and YM2151 */
 	MDRV_FRAMES_PER_SECOND(60)
@@ -889,14 +859,14 @@ static MACHINE_DRIVER_START( bootleg )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(V30,32000000/4)	/* 16 MHz */
-	MDRV_CPU_MEMORY(bootleg_readmem,bootleg_writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(bootleg_map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(m90_interrupt,1)
 
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 3.579545 MHz */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
-	MDRV_CPU_PORTS(sound_readport,sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
+	MDRV_CPU_IO_MAP(sound_portmap, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,128)	/* clocked by V1? (Vigilante) */
 								/* IRQs are generated by main Z80 and YM2151 */
 	MDRV_FRAMES_PER_SECOND(60)
@@ -922,14 +892,14 @@ static MACHINE_DRIVER_START( riskchal )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(V30,32000000/4)	/* 8 MHz ??????? */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(m90_interrupt,1)
 
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 3.579545 MHz */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
-	MDRV_CPU_PORTS(sound_readport,sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
+	MDRV_CPU_IO_MAP(sound_portmap, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,128)	/* clocked by V1? (Vigilante) */
 								/* IRQs are generated by main Z80 and YM2151 */
 	MDRV_FRAMES_PER_SECOND(60)
@@ -956,14 +926,14 @@ static MACHINE_DRIVER_START( dicegame )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(V30,32000000/4)	/* 8 MHz ??????? */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,dice_writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(dice_portmap, 0)
 	MDRV_CPU_VBLANK_INT(m90_interrupt,1)
 
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 3.579545 MHz */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
-	MDRV_CPU_PORTS(sound_readport,sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
+	MDRV_CPU_IO_MAP(sound_portmap, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,128)	/* clocked by V1? (Vigilante) */
 								/* IRQs are generated by main Z80 and YM2151 */
 	MDRV_FRAMES_PER_SECOND(60)
@@ -1271,11 +1241,8 @@ static DRIVER_INIT( quizf1 )
 {
     v25v35_decryptiontable = lethalth_decryption_table;
 	
-	bankaddress = 0;
-	set_m90_bank();
-
-	state_save_register_int("main", 0, "bankaddress", &bankaddress);
-	state_save_register_func_postload(set_m90_bank);
+	memory_configure_bank(1, 0, 16, memory_region(REGION_USER1), 0x10000);
+	memory_set_bank(1, 0);
 }
 
 

@@ -1,7 +1,9 @@
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 static int flipscreen;
+static int pandoras_scroll;
 static struct tilemap *layer0;
 extern unsigned char *pandoras_sharedram;
 
@@ -89,12 +91,25 @@ static void get_tile_info0(int tile_index)
 
 ***************************************************************************/
 
+static void pandoras_video_postload(void)
+{
+	tilemap_set_scrolly(layer0,0,pandoras_scroll);
+	tilemap_set_flip(ALL_TILEMAPS, flipscreen ? (TILEMAP_FLIPY | TILEMAP_FLIPX) : 0);
+}
+
+void pandoras_driver_register_state(void);
+
 VIDEO_START( pandoras )
 {
 	layer0 = tilemap_create(get_tile_info0,tilemap_scan_rows,TILEMAP_OPAQUE,8,8,32,32);
 
 	if (!layer0)
 		return 1;
+
+	state_save_register_int("pandoras", 0, "flipscreen", &flipscreen);
+	state_save_register_int("pandoras", 0, "scroll", &pandoras_scroll);
+	state_save_register_func_postload(pandoras_video_postload);
+	pandoras_driver_register_state();
 
 	return 0;
 }
@@ -105,17 +120,17 @@ VIDEO_START( pandoras )
 
 ***************************************************************************/
 
-READ_HANDLER( pandoras_vram_r )
+READ8_HANDLER( pandoras_vram_r )
 {
 	return videoram[offset];
 }
 
-READ_HANDLER( pandoras_cram_r )
+READ8_HANDLER( pandoras_cram_r )
 {
 	return colorram[offset];
 }
 
-WRITE_HANDLER( pandoras_vram_w )
+WRITE8_HANDLER( pandoras_vram_w )
 {
 	if (videoram[offset] != data)
 	{
@@ -124,7 +139,7 @@ WRITE_HANDLER( pandoras_vram_w )
 	}
 }
 
-WRITE_HANDLER( pandoras_cram_w )
+WRITE8_HANDLER( pandoras_cram_w )
 {
 	if (colorram[offset] != data)
 	{
@@ -133,12 +148,13 @@ WRITE_HANDLER( pandoras_cram_w )
 	}
 }
 
-WRITE_HANDLER( pandoras_scrolly_w )
+WRITE8_HANDLER( pandoras_scrolly_w )
 {
+	pandoras_scroll = data;
 	tilemap_set_scrolly(layer0,0,data);
 }
 
-WRITE_HANDLER( pandoras_flipscreen_w )
+WRITE8_HANDLER( pandoras_flipscreen_w )
 {
 	flipscreen = data;
 	tilemap_set_flip(ALL_TILEMAPS, flipscreen ? (TILEMAP_FLIPY | TILEMAP_FLIPX) : 0);

@@ -7,6 +7,7 @@
 /*----------- defined in machine/harddriv.c -----------*/
 
 extern INT8 hdcpu_main;
+extern data16_t *hdadsp_data_memory;
 extern INT8 hdcpu_gsp;
 extern INT8 hdcpu_msp;
 extern INT8 hdcpu_adsp;

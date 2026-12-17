@@ -68,11 +68,11 @@ WRITE16_HANDLER( afega_soundlatch_w )
 	if (ACCESSING_LSB && Machine->sample_rate)
 	{
 		soundlatch_w(0,data&0xff);
-		cpu_set_irq_line(1, 0, PULSE_LINE); /* Fire Hawk */
+		cpunum_set_input_line(1, 0, PULSE_LINE); /* Fire Hawk */
 	}
 }
 
-static WRITE_HANDLER( spec2k_oki1_banking_w )
+static WRITE8_HANDLER( spec2k_oki1_banking_w )
 {
  	if(data == 0xfe)
  		OKIM6295_set_bank_base(1, 0);
@@ -87,120 +87,77 @@ static WRITE_HANDLER( spec2k_oki1_banking_w )
  AFAIK)
 */
 
-static MEMORY_READ16_START( afega_readmem )
-	{ 0x000000, 0x07ffff, MRA16_ROM					},	/* ROM*/
-	{ 0x080000, 0x080001, input_port_0_word_r		},	/* Buttons*/
-	{ 0x080002, 0x080003, input_port_1_word_r		},	/* P1 + P2*/
-	{ 0x080004, 0x080005, input_port_2_word_r		},	/* 2 x DSW*/
-	{ 0x080012, 0x080013, afega_unknown_r           },
-/**/{ 0x088000, 0x0885ff, MRA16_RAM					},	/* Palette*/
-/**/{ 0x08c000, 0x08c003, MRA16_RAM					},	/* Scroll*/
-/**/{ 0x08c004, 0x08c007, MRA16_RAM					},	/**/
-/**/{ 0x090000, 0x091fff, MRA16_RAM					},	/* Layer 0*/
-/**/{ 0x092000, 0x093fff, MRA16_RAM           		},	/* ?*/
-/**/{ 0x09c000, 0x09c7ff, MRA16_RAM					},	/* Layer 1*/
-	{ 0x3c0000, 0x3c7fff, MRA16_RAM					},	/* RAM*/
-	{ 0x3c8000, 0x3c8fff, MRA16_RAM					},	/* Sprites*/
-	{ 0x3c9000, 0x3cffff, MRA16_RAM					},	/* RAM*/
-	{ 0xff8000, 0xff8fff, MRA16_BANK1				},	/* Sprites Mirror*/
-MEMORY_END
-
-static MEMORY_WRITE16_START( afega_writemem )
-	{ 0x000000, 0x07ffff, MWA16_ROM						},	/* ROM*/
-	{ 0x080000, 0x08001d, MWA16_RAM						},	/**/
-	{ 0x08001e, 0x08001f, afega_soundlatch_w			},	/* To Sound CPU*/
-	{ 0x080020, 0x087fff, MWA16_RAM						},	/**/
-	{ 0x088000, 0x0885ff, afega_palette_w, &paletteram16},	/* Palette*/
-	{ 0x088600, 0x08bfff, MWA16_RAM						},	/**/
-	{ 0x08c000, 0x08c003, MWA16_RAM, &afega_scroll_0	},	/* Scroll*/
-	{ 0x08c004, 0x08c007, MWA16_RAM, &afega_scroll_1	},	/**/
-	{ 0x08c008, 0x08ffff, MWA16_RAM						},	/**/
-	{ 0x090000, 0x091fff, afega_vram_0_w, &afega_vram_0	},	/* Layer 0*/
-	{ 0x092000, 0x093fff, MWA16_RAM						},	/* ?*/
-	{ 0x09c000, 0x09c7ff, afega_vram_1_w, &afega_vram_1	},	/* Layer 1*/
-	{ 0x3c0000, 0x3c7fff, MWA16_RAM						},	/* RAM*/
-	{ 0x3c8000, 0x3c8fff, MWA16_RAM, &spriteram16, &spriteram_size	},	/* Sprites*/
-	{ 0x3c9000, 0x3cffff, MWA16_RAM						},	/* RAM*/
-	{ 0xff8000, 0xff8fff, MWA16_BANK1				},	/* Sprites Mirror*/
-MEMORY_END
+static ADDRESS_MAP_START( afega_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* ROM*/
+	AM_RANGE(0x080000, 0x080001) AM_READ(input_port_0_word_r)	/* Buttons*/
+	AM_RANGE(0x080000, 0x08001d) AM_WRITE(MWA16_RAM)	/**/
+	AM_RANGE(0x080002, 0x080003) AM_READ(input_port_1_word_r)	/* P1 + P2*/
+	AM_RANGE(0x080004, 0x080005) AM_READ(input_port_2_word_r)	/* 2 x DSW*/
+	AM_RANGE(0x080012, 0x080013) AM_READ(afega_unknown_r)
+	AM_RANGE(0x08001e, 0x08001f) AM_WRITE(afega_soundlatch_w)	/* To Sound CPU*/
+	AM_RANGE(0x080020, 0x087fff) AM_WRITE(MWA16_RAM)	/**/
+	AM_RANGE(0x088000, 0x0885ff) AM_READWRITE(MRA16_RAM, afega_palette_w) AM_BASE(&paletteram16)	/* Palette*/
+	AM_RANGE(0x088600, 0x08bfff) AM_WRITE(MWA16_RAM)	/**/
+	AM_RANGE(0x08c000, 0x08c003) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&afega_scroll_0)	/* Scroll*/
+	AM_RANGE(0x08c004, 0x08c007) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&afega_scroll_1)	/**/
+	AM_RANGE(0x08c008, 0x08ffff) AM_WRITE(MWA16_RAM)	/**/
+	AM_RANGE(0x090000, 0x091fff) AM_READWRITE(MRA16_RAM, afega_vram_0_w) AM_BASE(&afega_vram_0)	/* Layer 0*/
+	AM_RANGE(0x092000, 0x093fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* ?*/
+	AM_RANGE(0x09c000, 0x09c7ff) AM_READWRITE(MRA16_RAM, afega_vram_1_w) AM_BASE(&afega_vram_1)	/* Layer 1*/
+	AM_RANGE(0x3c0000, 0x3c7fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* RAM*/
+	AM_RANGE(0x3c8000, 0x3c8fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)	/* Sprites*/
+	AM_RANGE(0x3c9000, 0x3cffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* RAM*/
+	AM_RANGE(0xff8000, 0xff8fff) AM_READWRITE(MRA16_BANK1, MWA16_BANK1)	/* Sprites Mirror*/
+ADDRESS_MAP_END
 
 /* redhawk has main ram / sprites in a different location */
 
-static MEMORY_READ16_START( redhawk_readmem )
-	{ 0x000000, 0x07ffff, MRA16_ROM					},	/* ROM*/
-	{ 0x080000, 0x080001, input_port_0_word_r		},	/* Buttons*/
-	{ 0x080002, 0x080003, input_port_1_word_r		},	/* P1 + P2*/
-	{ 0x080004, 0x080005, input_port_2_word_r		},	/* 2 x DSW*/
-/**/{ 0x088000, 0x0885ff, MRA16_RAM					},	/* Palette*/
-/**/{ 0x08c000, 0x08c003, MRA16_RAM					},	/* Scroll*/
-/**/{ 0x08c004, 0x08c007, MRA16_RAM					},	/**/
-/**/{ 0x090000, 0x091fff, MRA16_RAM					},	/* Layer 0*/
-/**/{ 0x092000, 0x093fff, MRA16_RAM					},	/* ?*/
-/**/{ 0x09c000, 0x09c7ff, MRA16_RAM					},	/* Layer 1*/
-	{ 0x0c0000, 0x0c7fff, MRA16_RAM					},	/* RAM*/
-	{ 0x0c8000, 0x0c8fff, MRA16_RAM					},	/* Sprites*/
-	{ 0x0c9000, 0x0cffff, MRA16_RAM					},	/* RAM*/
-	{ 0xff8000, 0xff8fff, MRA16_BANK1				},	/* Sprites Mirror*/
-MEMORY_END
-
-static MEMORY_WRITE16_START( redhawk_writemem )
-	{ 0x000000, 0x07ffff, MWA16_ROM						},	/* ROM*/
-	{ 0x080000, 0x08001d, MWA16_RAM						},	/**/
-	{ 0x08001e, 0x08001f, afega_soundlatch_w			},	/* To Sound CPU*/
-	{ 0x080020, 0x087fff, MWA16_RAM						},	/**/
-	{ 0x088000, 0x0885ff, afega_palette_w, &paletteram16},	/* Palette*/
-	{ 0x088600, 0x08bfff, MWA16_RAM						},	/**/
-	{ 0x08c000, 0x08c003, MWA16_RAM, &afega_scroll_0	},	/* Scroll*/
-	{ 0x08c004, 0x08c007, MWA16_RAM, &afega_scroll_1	},	/**/
-	{ 0x08c008, 0x08ffff, MWA16_RAM						},	/**/
-	{ 0x090000, 0x091fff, afega_vram_0_w, &afega_vram_0	},	/* Layer 0*/
-	{ 0x092000, 0x093fff, MWA16_RAM						},	/* ?*/
-	{ 0x09c000, 0x09c7ff, afega_vram_1_w, &afega_vram_1	},	/* Layer 1*/
-	{ 0x0c0000, 0x0c7fff, MWA16_RAM						},	/* RAM*/
-	{ 0x0c8000, 0x0c8fff, MWA16_RAM, &spriteram16, &spriteram_size	},	/* Sprites*/
-	{ 0x0c9000, 0x0cffff, MWA16_RAM						},	/* RAM*/
-	{ 0xff8000, 0xff8fff, MWA16_BANK1				},	/* Sprites Mirror*/
-MEMORY_END
+static ADDRESS_MAP_START( redhawk_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* ROM*/
+	AM_RANGE(0x080000, 0x080001) AM_READ(input_port_0_word_r)	/* Buttons*/
+	AM_RANGE(0x080000, 0x08001d) AM_WRITE(MWA16_RAM)	/**/
+	AM_RANGE(0x080002, 0x080003) AM_READ(input_port_1_word_r)	/* P1 + P2*/
+	AM_RANGE(0x080004, 0x080005) AM_READ(input_port_2_word_r)	/* 2 x DSW*/
+	AM_RANGE(0x08001e, 0x08001f) AM_WRITE(afega_soundlatch_w)	/* To Sound CPU*/
+	AM_RANGE(0x080020, 0x087fff) AM_WRITE(MWA16_RAM)	/**/
+	AM_RANGE(0x088000, 0x0885ff) AM_READWRITE(MRA16_RAM, afega_palette_w) AM_BASE(&paletteram16)	/* Palette*/
+	AM_RANGE(0x088600, 0x08bfff) AM_WRITE(MWA16_RAM)	/**/
+	AM_RANGE(0x08c000, 0x08c003) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&afega_scroll_0)	/* Scroll*/
+	AM_RANGE(0x08c004, 0x08c007) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&afega_scroll_1)	/**/
+	AM_RANGE(0x08c008, 0x08ffff) AM_WRITE(MWA16_RAM)	/**/
+	AM_RANGE(0x090000, 0x091fff) AM_READWRITE(MRA16_RAM, afega_vram_0_w) AM_BASE(&afega_vram_0)	/* Layer 0*/
+	AM_RANGE(0x092000, 0x093fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* ?*/
+	AM_RANGE(0x09c000, 0x09c7ff) AM_READWRITE(MRA16_RAM, afega_vram_1_w) AM_BASE(&afega_vram_1)	/* Layer 1*/
+	AM_RANGE(0x0c0000, 0x0c7fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* RAM*/
+	AM_RANGE(0x0c8000, 0x0c8fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)	/* Sprites*/
+	AM_RANGE(0x0c9000, 0x0cffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* RAM*/
+	AM_RANGE(0xff8000, 0xff8fff) AM_READWRITE(MRA16_BANK1, MWA16_BANK1)	/* Sprites Mirror*/
+ADDRESS_MAP_END
 
 /* firehawk has main ram / sprites / sprite banking in a different location */
 
-static MEMORY_READ16_START( firehawk_readmem )
-MEMORY_ADDRESS_BITS(20) /* required for the game to boot */
-	{ 0x000000, 0x07ffff, MRA16_ROM					},	/* ROM*/
-	{ 0x080000, 0x080001, input_port_0_word_r		},	/* Buttons*/
-	{ 0x080002, 0x080003, input_port_1_word_r		},	/* P1 + P2*/
-	{ 0x080004, 0x080005, input_port_2_word_r		},	/* 2 x DSW*/
-/**/{ 0x088000, 0x0885ff, MRA16_RAM					},	/* Palette*/
-/**/{ 0x08c000, 0x08c003, MRA16_RAM					},	/* Scroll*/
-/**/{ 0x08c004, 0x08c007, MRA16_RAM					},	/**/
-/**/{ 0x090000, 0x091fff, MRA16_RAM					},	/* Layer 0*/
-/**/{ 0x092000, 0x093fff, MRA16_RAM					},	/* ?*/
-/**/{ 0x09c000, 0x09c7ff, MRA16_RAM					},	/* Layer 1*/
-	{ 0x0c0000, 0x0c7fff, MRA16_RAM					},	/* RAM*/
-	{ 0x0c8000, 0x0c8fff, MRA16_RAM					},	/* Sprites*/
-	{ 0x0c9000, 0x0cffff, MRA16_RAM					},	/* RAM*/
-	{ 0x0f8000, 0x0f8fff, MRA16_BANK1				},	/* Sprites Mirror*/
-MEMORY_END
-
-static MEMORY_WRITE16_START( firehawk_writemem )
-MEMORY_ADDRESS_BITS(20)
-	{ 0x000000, 0x07ffff, MWA16_ROM						},	/* ROM*/
-	{ 0x080000, 0x08001d, MWA16_RAM						},	/**/
-	{ 0x08001e, 0x08001f, afega_soundlatch_w			},	/* To Sound CPU*/
-	{ 0x080020, 0x087fff, MWA16_RAM						},	/**/
-	{ 0x088000, 0x0885ff, afega_palette_w, &paletteram16},	/* Palette*/
-	{ 0x088600, 0x08bfff, MWA16_RAM						},	/**/
-	{ 0x08c000, 0x08c003, MWA16_RAM, &afega_scroll_0	},	/* Scroll*/
-	{ 0x08c004, 0x08c007, MWA16_RAM, &afega_scroll_1	},	/**/
-	{ 0x08c008, 0x08ffff, MWA16_RAM						},	/**/
-	{ 0x090000, 0x091fff, afega_vram_0_w, &afega_vram_0	},	/* Layer 0*/
-	{ 0x092000, 0x093fff, MWA16_RAM						},	/* ?*/
-	{ 0x09c000, 0x09c7ff, afega_vram_1_w, &afega_vram_1	},	/* Layer 1*/
-	{ 0x0c0000, 0x0c7fff, MWA16_RAM						},	/* RAM*/
-	{ 0x0c8000, 0x0c8fff, MWA16_RAM, &spriteram16, &spriteram_size	},	/* Sprites*/
-	{ 0x0c9000, 0x0cffff, MWA16_RAM						},	/* RAM*/
-	{ 0x0f8000, 0x0f8fff, MWA16_BANK1				},	/* Sprites Mirror*/
-MEMORY_END
+static ADDRESS_MAP_START( firehawk_map, ADDRESS_SPACE_PROGRAM, 16 )
+ADDRESS_MAP_FLAGS( AMEF_ABITS(20) ) /* required for the game to boot */
+	AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* ROM*/
+	AM_RANGE(0x080000, 0x080001) AM_READ(input_port_0_word_r)	/* Buttons*/
+	AM_RANGE(0x080000, 0x08001d) AM_WRITE(MWA16_RAM)	/**/
+	AM_RANGE(0x080002, 0x080003) AM_READ(input_port_1_word_r)	/* P1 + P2*/
+	AM_RANGE(0x080004, 0x080005) AM_READ(input_port_2_word_r)	/* 2 x DSW*/
+	AM_RANGE(0x08001e, 0x08001f) AM_WRITE(afega_soundlatch_w)	/* To Sound CPU*/
+	AM_RANGE(0x080020, 0x087fff) AM_WRITE(MWA16_RAM)	/**/
+	AM_RANGE(0x088000, 0x0885ff) AM_READWRITE(MRA16_RAM, afega_palette_w) AM_BASE(&paletteram16)	/* Palette*/
+	AM_RANGE(0x088600, 0x08bfff) AM_WRITE(MWA16_RAM)	/**/
+	AM_RANGE(0x08c000, 0x08c003) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&afega_scroll_0)	/* Scroll*/
+	AM_RANGE(0x08c004, 0x08c007) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&afega_scroll_1)	/**/
+	AM_RANGE(0x08c008, 0x08ffff) AM_WRITE(MWA16_RAM)	/**/
+	AM_RANGE(0x090000, 0x091fff) AM_READWRITE(MRA16_RAM, afega_vram_0_w) AM_BASE(&afega_vram_0)	/* Layer 0*/
+	AM_RANGE(0x092000, 0x093fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* ?*/
+	AM_RANGE(0x09c000, 0x09c7ff) AM_READWRITE(MRA16_RAM, afega_vram_1_w) AM_BASE(&afega_vram_1)	/* Layer 1*/
+	AM_RANGE(0x0c0000, 0x0c7fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* RAM*/
+	AM_RANGE(0x0c8000, 0x0c8fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)	/* Sprites*/
+	AM_RANGE(0x0c9000, 0x0cffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* RAM*/
+	AM_RANGE(0x0f8000, 0x0f8fff) AM_READWRITE(MRA16_BANK1, MWA16_BANK1)	/* Sprites Mirror*/
+ADDRESS_MAP_END
 
 /***************************************************************************
 
@@ -210,39 +167,24 @@ MEMORY_END
 
 ***************************************************************************/
 
-static MEMORY_READ_START( afega_sound_readmem )
-	{ 0x0000, 0xefff, MRA_ROM					},	/* ROM*/
-	{ 0xf000, 0xf7ff, MRA_RAM					},	/* RAM*/
-	{ 0xf800, 0xf800, soundlatch_r				},	/* From Main CPU*/
-	{ 0xf809, 0xf809, YM2151_status_port_0_r	},	/* YM2151*/
-	{ 0xf80a, 0xf80a, OKIM6295_status_0_r		},	/* M6295*/
-MEMORY_END
+static ADDRESS_MAP_START( afega_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xefff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* ROM*/
+	AM_RANGE(0xf000, 0xf7ff) AM_RAM	/* RAM*/
+	AM_RANGE(0xf800, 0xf800) AM_READ(soundlatch_r)	/* From Main CPU*/
+	AM_RANGE(0xf808, 0xf808) AM_WRITE(YM2151_register_port_0_w)	/* YM2151*/
+	AM_RANGE(0xf809, 0xf809) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)	/* YM2151*/ /**/
+	AM_RANGE(0xf80a, 0xf80a) AM_READWRITE(OKIM6295_status_0_r, OKIM6295_data_0_w)	/* M6295*/
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( afega_sound_writemem )
-	{ 0x0000, 0xefff, MWA_ROM					},	/* ROM*/
-	{ 0xf000, 0xf7ff, MWA_RAM					},	/* RAM*/
-	{ 0xf808, 0xf808, YM2151_register_port_0_w	},	/* YM2151*/
-	{ 0xf809, 0xf809, YM2151_data_port_0_w		},	/**/
-	{ 0xf80a, 0xf80a, OKIM6295_data_0_w			},	/* M6295*/
-MEMORY_END
-
-static MEMORY_READ_START( firehawk_sound_readmem )
-    { 0x0000, 0xefff, MRA_ROM },
-	{ 0xf000, 0xf7ff, MRA_RAM },
-	{ 0xfff0, 0xfff0, soundlatch_r },
-	{ 0xfff8, 0xfff8, OKIM6295_status_1_r },
-	{ 0xfffa, 0xfffa, OKIM6295_status_0_r },
-	{ 0xf800, 0xffff, MRA_RAM }, /* not used, only tested */
-MEMORY_END
-
-static MEMORY_WRITE_START( firehawk_sound_writemem )
-    { 0x0000, 0xefff, MWA_ROM },
-	{ 0xf000, 0xf7ff, MWA_RAM },
-	{ 0xfff2, 0xfff2, spec2k_oki1_banking_w },
-	{ 0xfff8, 0xfff8, OKIM6295_data_1_w },
-	{ 0xfffa, 0xfffa, OKIM6295_data_0_w },
-	{ 0xf800, 0xffff, MWA_RAM }, /* not used, only  tested */
-MEMORY_END
+static ADDRESS_MAP_START( firehawk_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0xefff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+    AM_RANGE(0xf000, 0xf7ff) AM_RAM
+	AM_RANGE(0xfff0, 0xfff0) AM_READ(soundlatch_r)
+	AM_RANGE(0xfff2, 0xfff2) AM_WRITE(spec2k_oki1_banking_w)
+    AM_RANGE(0xfff8, 0xfff8) AM_READWRITE(OKIM6295_status_1_r, OKIM6295_data_1_w)
+    AM_RANGE(0xfffa, 0xfffa) AM_READWRITE(OKIM6295_status_0_r, OKIM6295_data_0_w)
+    AM_RANGE(0xf800, 0xffff) AM_RAM	/* not used, only tested */ /* not used, only  tested */
+ADDRESS_MAP_END
 
 /***************************************************************************
 
@@ -741,7 +683,7 @@ static struct GfxDecodeInfo stagger1_gfxdecodeinfo[] =
 
 static void irq_handler(int irq)
 {
-	cpu_set_irq_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
 }
 
 static struct YM2151interface afega_ym2151_intf =
@@ -782,19 +724,19 @@ INTERRUPT_GEN( interrupt_afega )
 MACHINE_INIT( afega )
 {
 	/* Sprites Mirror required due to bug in the game code ( movem.w instead of movem.l ) */
-	cpu_setbank( 1, spriteram16 );
+	memory_set_bankptr( 1, spriteram16 );
 }
 
 static MACHINE_DRIVER_START( stagger1 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("main",M68000,10000000)	/* 3.072 MHz */
-	MDRV_CPU_MEMORY(afega_readmem,afega_writemem)
+	MDRV_CPU_PROGRAM_MAP(afega_map, 0)
 	MDRV_CPU_VBLANK_INT(interrupt_afega,2)
 
 	MDRV_CPU_ADD(Z80, 3000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* ? */
-	MDRV_CPU_MEMORY(afega_sound_readmem,afega_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(afega_sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -822,7 +764,7 @@ static MACHINE_DRIVER_START( redhawk )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(stagger1)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(redhawk_readmem,redhawk_writemem)
+	MDRV_CPU_PROGRAM_MAP(redhawk_map, 0)
 
 MACHINE_DRIVER_END
 
@@ -830,12 +772,12 @@ static MACHINE_DRIVER_START( grdnstrm )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 10000000)
-	MDRV_CPU_MEMORY(afega_readmem,afega_writemem)
+	MDRV_CPU_PROGRAM_MAP(afega_map, 0)
 	MDRV_CPU_VBLANK_INT(interrupt_afega,2)
 
 	MDRV_CPU_ADD(Z80, 3000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* ? */
-	MDRV_CPU_MEMORY(afega_sound_readmem,afega_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(afega_sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -873,12 +815,12 @@ static MACHINE_DRIVER_START( firehawk )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000,12000000)
-	MDRV_CPU_MEMORY(firehawk_readmem,firehawk_writemem)
+	MDRV_CPU_PROGRAM_MAP(firehawk_map, 0)
 	MDRV_CPU_VBLANK_INT(interrupt_afega,2)
 
 	MDRV_CPU_ADD(Z80,4000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(firehawk_sound_readmem,firehawk_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(firehawk_sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(56)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)

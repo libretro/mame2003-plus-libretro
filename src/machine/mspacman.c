@@ -188,14 +188,13 @@ static UINT8 mspacman_rom_active;
 
 static void mspacman_set_bank(void)
 {
-	unsigned char *RAM = memory_region(REGION_CPU1);
-
-	cpu_setbank (1, &RAM[mspacman_rom_active ? 0x10000 : 0x00000]);
+	memory_set_bank(1, mspacman_rom_active ? 1 : 0);
 }
 
 MACHINE_INIT( mspacman )
 {
 	mspacman_decode();
+	memory_configure_bank(1, 0, 2, memory_region(REGION_CPU1), 0x10000);
 	mspacman_rom_active = 0;
 	mspacman_set_bank();
 
@@ -206,7 +205,7 @@ MACHINE_INIT( mspacman )
 }
 
 
-WRITE_HANDLER( mspacman_activate_rom )
+WRITE8_HANDLER( mspacman_activate_rom )
 {
 	if (data == 1)
 	{

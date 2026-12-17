@@ -9,6 +9,7 @@
 **************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "cpu/tms34010/tms34010.h"
 #include "cpu/m6809/m6809.h"
 #include "6821pia.h"
@@ -42,7 +43,7 @@ static UINT8 prot_index;
 	midyunit_speedup_spin[0] = spin1; \
 	midyunit_speedup_spin[1] = offs1; \
 	midyunit_speedup_spin[2] = offs2; \
-	midyunit_speedup_base = install_mem_read16_handler(0, TOBYTE((addr) & ~0x1f), TOBYTE((addr) | 0x1f), midyunit_generic_speedup_1_16bit);
+	midyunit_speedup_base = memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, ((addr) & ~0x1f), ((addr) | 0x1f), 0, 0, midyunit_generic_speedup_1_16bit);
 
 #define INSTALL_SPEEDUP_1_MIXEDBITS(addr, pc, spin1, offs1, offs2) \
 	midyunit_speedup_pc = (pc); \
@@ -50,7 +51,7 @@ static UINT8 prot_index;
 	midyunit_speedup_spin[0] = spin1; \
 	midyunit_speedup_spin[1] = offs1; \
 	midyunit_speedup_spin[2] = offs2; \
-	midyunit_speedup_base = install_mem_read16_handler(0, TOBYTE((addr) & ~0x1f), TOBYTE((addr) | 0x1f), midyunit_generic_speedup_1_mixedbits);
+	midyunit_speedup_base = memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, ((addr) & ~0x1f), ((addr) | 0x1f), 0, 0, midyunit_generic_speedup_1_mixedbits);
 
 #define INSTALL_SPEEDUP_1_32BIT(addr, pc, spin1, offs1, offs2) \
 	midyunit_speedup_pc = (pc); \
@@ -58,7 +59,7 @@ static UINT8 prot_index;
 	midyunit_speedup_spin[0] = spin1; \
 	midyunit_speedup_spin[1] = offs1; \
 	midyunit_speedup_spin[2] = offs2; \
-	midyunit_speedup_base = install_mem_read16_handler(0, TOBYTE((addr) & ~0x1f), TOBYTE((addr) | 0x1f), midyunit_generic_speedup_1_32bit);
+	midyunit_speedup_base = memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, ((addr) & ~0x1f), ((addr) | 0x1f), 0, 0, midyunit_generic_speedup_1_32bit);
 
 #define INSTALL_SPEEDUP_3(addr, pc, spin1, spin2, spin3) \
 	midyunit_speedup_pc = (pc); \
@@ -66,7 +67,7 @@ static UINT8 prot_index;
 	midyunit_speedup_spin[0] = spin1; \
 	midyunit_speedup_spin[1] = spin2; \
 	midyunit_speedup_spin[2] = spin3; \
-	midyunit_speedup_base = install_mem_read16_handler(0, TOBYTE((addr) & ~0x1f), TOBYTE((addr) | 0x1f), midyunit_generic_speedup_3);
+	midyunit_speedup_base = memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, ((addr) & ~0x1f), ((addr) | 0x1f), 0, 0, midyunit_generic_speedup_3);
 
 
 /* code related variables */
@@ -143,7 +144,7 @@ WRITE16_HANDLER( midyunit_cmos_enable_w )
 		{
 			if (data == 0x500)
 			{
-				prot_result = cpu_readmem29lew_word(TOBYTE(0x10a4390)) << 4;
+				prot_result = program_read_word_16le(TOBYTE(0x10a4390)) << 4;
 				log_cb(RETRO_LOG_DEBUG, LOGPRE "  desired result = %04X\n", prot_result);
 			}
 		}
@@ -682,7 +683,7 @@ READ16_HANDLER( midyunit_generic_speedup_3 )
  *************************************/
 
 static UINT8 *cvsd_protection_base;
-static WRITE_HANDLER( cvsd_protection_w )
+static WRITE8_HANDLER( cvsd_protection_w )
 {
 	/* because the entire CVSD ROM is banked, we have to make sure that writes */
 	/* go to the proper location (i.e., bank 0); currently bank 0 always lives */
@@ -754,7 +755,7 @@ static void init_generic(int bpp, int sound, int prot_start, int prot_end)
 			memcpy(&base[0x20000], &base[0x10000], 0x10000);
 			memcpy(&base[0x40000], &base[0x30000], 0x10000);
 			memcpy(&base[0x60000], &base[0x50000], 0x10000);
-			cvsd_protection_base = install_mem_write_handler(1, prot_start, prot_end, cvsd_protection_w);
+			cvsd_protection_base = memory_install_write8_handler(1, ADDRESS_SPACE_PROGRAM, prot_start, prot_end, 0, 0, cvsd_protection_w);
 			break;
 
 		case SOUND_ADPCM:
@@ -762,12 +763,12 @@ static void init_generic(int bpp, int sound, int prot_start, int prot_end)
 			memcpy(base + 0xa0000, base + 0x20000, 0x20000);
 			memcpy(base + 0x80000, base + 0x60000, 0x20000);
 			memcpy(base + 0x60000, base + 0x20000, 0x20000);
-			install_mem_write_handler(1, prot_start, prot_end, MWA_RAM);
+			memory_install_write8_handler(1, ADDRESS_SPACE_PROGRAM, prot_start, prot_end, 0, 0, MWA8_RAM);
 			break;
 
 		case SOUND_CVSD:
 		case SOUND_NARC:
-			install_mem_write_handler(1, prot_start, prot_end, MWA_RAM);
+			memory_install_write8_handler(1, ADDRESS_SPACE_PROGRAM, prot_start, prot_end, 0, 0, MWA8_RAM);
 			break;
 	}
 }
@@ -1034,38 +1035,38 @@ static void init_term2_common(void)
 	init_generic(6, SOUND_ADPCM, 0xfa8d, 0xfa9c);
 
 	/* special inputs */
-	install_mem_read16_handler(0, TOBYTE(0x01c00000), TOBYTE(0x01c0005f), term2_input_r);
-	install_mem_write16_handler(0, TOBYTE(0x01e00000), TOBYTE(0x01e0001f), term2_sound_w);
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x01c00000, 0x01c0005f, 0, 0, term2_input_r);
+	memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x01e00000, 0x01e0001f, 0, 0, term2_sound_w);
 }
 
 DRIVER_INIT( term2 )
 {
 	init_term2_common();
-	install_mem_read16_handler(0, TOBYTE(0x010aa040), TOBYTE(0x010aa05f), term2_speedup_r);
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x010aa040, 0x010aa05f, 0, 0, term2_speedup_r);
 
 	/* HACK: this prevents the freeze on the movies */
 	/* until we figure whats causing it, this is better than nothing */
-	t2_hack_mem = install_mem_write16_handler(0, TOBYTE(0x010aa0e0), TOBYTE(0x010aa0ff), term2_hack_w);
+	t2_hack_mem = memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x010aa0e0, 0x010aa0ff, 0, 0, term2_hack_w);
 }
 
 DRIVER_INIT( term2la2 )
 {
 	init_term2_common();
-	install_mem_read16_handler(0, TOBYTE(0x010aa040), TOBYTE(0x010aa05f), term2_speedup_r);
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x010aa040, 0x010aa05f, 0, 0, term2_speedup_r);
 
 	/* HACK: this prevents the freeze on the movies */
 	/* until we figure whats causing it, this is better than nothing */
-	t2_hack_mem = install_mem_write16_handler(0, TOBYTE(0x010aa0e0), TOBYTE(0x010aa0ff), term2la2_hack_w);
+	t2_hack_mem = memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x010aa0e0, 0x010aa0ff, 0, 0, term2la2_hack_w);
 }
 
 DRIVER_INIT( term2la1 )
 {
 	init_term2_common();
-	install_mem_read16_handler(0, TOBYTE(0x010aa040), TOBYTE(0x010aa05f), term2_speedup_r);
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x010aa040, 0x010aa05f, 0, 0, term2_speedup_r);
 
 	/* HACK: this prevents the freeze on the movies */
 	/* until we figure whats causing it, this is better than nothing */
-	t2_hack_mem = install_mem_write16_handler(0, TOBYTE(0x010aa0e0), TOBYTE(0x010aa0ff), term2la1_hack_w);
+	t2_hack_mem = memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x010aa0e0, 0x010aa0ff, 0, 0, term2la1_hack_w);
 }
 
 
@@ -1108,6 +1109,12 @@ DRIVER_INIT( totcarnp )
 
 MACHINE_INIT( midyunit )
 {
+	state_save_register_UINT16("midyunit", 0, "prot_result", &prot_result, 1);
+	state_save_register_UINT16("midyunit", 0, "prot_sequence", prot_sequence, 3);
+	state_save_register_UINT8("midyunit", 0, "prot_index", &prot_index, 1);
+	state_save_register_UINT8("midyunit", 0, "term2_analog_select", &term2_analog_select, 1);
+	state_save_register_UINT8("midyunit", 0, "cmos_w_enable", &cmos_w_enable, 1);
+
 	/* reset sound */
 	switch (sound_type)
 	{

@@ -19931,15 +19931,15 @@ ddonpchj:0:101935:99:000:Always have x99 max PL2
 ddonpchj:0:101937:99:500:Always have x99 max PL2 (2/2)
 
 ; [ Double Dragon II - The Revenge (US) ]
-ddragn2u:0:0F49:99:000:Infinite Time
-ddragn2u:0:03EA:09:000:Infinite Lives PL1
-ddragn2u:0:03C1:35:000:Infinite Energy PL1
-ddragn2u:0:03CE:40:000:Invincibility 'ON' PL1:To be used when you blink, you do not get invincibility against holds though!
-ddragn2u:0:03CE:01:001:Invincibility 'OFF' PL1
-ddragn2u:0:0449:09:000:Infinite Lives PL2
-ddragn2u:0:0420:35:000:Infinite Energy PL2
-ddragn2u:0:042D:40:000:Invincibility 'ON' PL2:To be used when you blink, you do not get invincibility against holds though!
-ddragn2u:0:042D:01:001:Invincibility 'OFF' PL2
+ddragon2u:0:0F49:99:000:Infinite Time
+ddragon2u:0:03EA:09:000:Infinite Lives PL1
+ddragon2u:0:03C1:35:000:Infinite Energy PL1
+ddragon2u:0:03CE:40:000:Invincibility 'ON' PL1:To be used when you blink, you do not get invincibility against holds though!
+ddragon2u:0:03CE:01:001:Invincibility 'OFF' PL1
+ddragon2u:0:0449:09:000:Infinite Lives PL2
+ddragon2u:0:0420:35:000:Infinite Energy PL2
+ddragon2u:0:042D:40:000:Invincibility 'ON' PL2:To be used when you blink, you do not get invincibility against holds though!
+ddragon2u:0:042D:01:001:Invincibility 'OFF' PL2
 
 ; [ Double Dragon 3 - The Rosetta Stone (bootleg) ]
 ddrago3b:0:1C001E:09:000:Infinite Time
@@ -19957,15 +19957,15 @@ ddrago3b:0:1C2214:03:000:Infinite Energy PL3
 ddrago3b:0:1C2215:E7:500:Infinite Energy PL3 (2/2)
 
 ; [ Double Dragon (Japan) ]
-ddragon:0:0E5E:99:000:Infinite Time
-ddragon:0:03EA:09:000:Infinite Lives PL1
-ddragon:0:03C1:35:000:Infinite Energy PL1
-ddragon:0:03CE:40:000:Invincibility 'ON' PL1:To be used when you blink, you do not get invincibility against holds though!
-ddragon:0:03CE:01:001:Invincibility 'OFF' PL1
-ddragon:0:0448:09:000:Infinite Lives PL2
-ddragon:0:041F:35:000:Infinite Energy PL2
-ddragon:0:042C:40:000:Invincibility 'ON' PL2:To be used when you blink, you do not get invincibility against holds though!
-ddragon:0:042C:01:001:Invincibility 'OFF' PL2
+ddragonj:0:0E5E:99:000:Infinite Time
+ddragonj:0:03EA:09:000:Infinite Lives PL1
+ddragonj:0:03C1:35:000:Infinite Energy PL1
+ddragonj:0:03CE:40:000:Invincibility 'ON' PL1:To be used when you blink, you do not get invincibility against holds though!
+ddragonj:0:03CE:01:001:Invincibility 'OFF' PL1
+ddragonj:0:0448:09:000:Infinite Lives PL2
+ddragonj:0:041F:35:000:Infinite Energy PL2
+ddragonj:0:042C:40:000:Invincibility 'ON' PL2:To be used when you blink, you do not get invincibility against holds though!
+ddragonj:0:042C:01:001:Invincibility 'OFF' PL2
 
 ; [ Double Dragon II - The Revenge (World) ]
 ddragon2:0:0F49:99:000:Infinite Time
@@ -19994,15 +19994,15 @@ ddragon3:0:1C2214:03:000:Infinite Energy PL3
 ddragon3:0:1C2215:E7:500:Infinite Energy PL3 (2/2)
 
 ; [ Double Dragon (bootleg) ]
-ddragonb:0:0E5E:99:000:Infinite Time
-ddragonb:0:03EA:09:000:Infinite Lives PL1
-ddragonb:0:03C1:35:000:Infinite Energy PL1
-ddragonb:0:03CE:40:000:Invincibility 'ON' PL1:To be used when you blink, you do not get invincibility against holds though!
-ddragonb:0:03CE:01:001:Invincibility 'OFF' PL1
-ddragonb:0:0448:09:000:Infinite Lives PL2
-ddragonb:0:041F:35:000:Infinite Energy PL2
-ddragonb:0:042C:40:000:Invincibility 'ON' PL2:To be used when you blink, you do not get invincibility against holds though!
-ddragonb:0:042C:01:001:Invincibility 'OFF' PL2
+ddragonbl:0:0E5E:99:000:Infinite Time
+ddragonbl:0:03EA:09:000:Infinite Lives PL1
+ddragonbl:0:03C1:35:000:Infinite Energy PL1
+ddragonbl:0:03CE:40:000:Invincibility 'ON' PL1:To be used when you blink, you do not get invincibility against holds though!
+ddragonbl:0:03CE:01:001:Invincibility 'OFF' PL1
+ddragonbl:0:0448:09:000:Infinite Lives PL2
+ddragonbl:0:041F:35:000:Infinite Energy PL2
+ddragonbl:0:042C:40:000:Invincibility 'ON' PL2:To be used when you blink, you do not get invincibility against holds though!
+ddragonbl:0:042C:01:001:Invincibility 'OFF' PL2
 
 ; [ Double Dragon (US) ]
 ddragonu:0:0E5E:99:000:Infinite Time
@@ -20016,15 +20016,15 @@ ddragonu:0:042C:40:000:Invincibility 'ON' PL2:To be used when you blink, you do 
 ddragonu:0:042C:01:001:Invincibility 'OFF' PL2
 
 ; [ Double Dragon (World) ]
-ddragonw:0:0E5E:99:000:Infinite Time
-ddragonw:0:03EA:09:000:Infinite Lives PL1
-ddragonw:0:03C1:35:000:Infinite Energy PL1
-ddragonw:0:03CE:40:000:Invincibility 'ON' PL1:To be used when you blink, you do not get invincibility against holds though!
-ddragonw:0:03CE:01:001:Invincibility 'OFF' PL1
-ddragonw:0:0448:09:000:Infinite Lives PL2
-ddragonw:0:041F:35:000:Infinite Energy PL2
-ddragonw:0:042C:40:000:Invincibility 'ON' PL2:To be used when you blink, you do not get invincibility against holds though!
-ddragonw:0:042C:01:001:Invincibility 'OFF' PL2
+ddragon:0:0E5E:99:000:Infinite Time
+ddragon:0:03EA:09:000:Infinite Lives PL1
+ddragon:0:03C1:35:000:Infinite Energy PL1
+ddragon:0:03CE:40:000:Invincibility 'ON' PL1:To be used when you blink, you do not get invincibility against holds though!
+ddragon:0:03CE:01:001:Invincibility 'OFF' PL1
+ddragon:0:0448:09:000:Infinite Lives PL2
+ddragon:0:041F:35:000:Infinite Energy PL2
+ddragon:0:042C:40:000:Invincibility 'ON' PL2:To be used when you blink, you do not get invincibility against holds though!
+ddragon:0:042C:01:001:Invincibility 'OFF' PL2
 
 ; [ Double Dribble ]
 ddribble:0:4025:59:000:Infinite Time
@@ -28750,14 +28750,14 @@ ddtodur1:0:FF8575:09:000:Infinite Cont. Light 'CLERIC' PL4
 ddtodur1:0:FF857F:09:000:Infinite Striking 'CLERIC' PL4
 
 ; [ Dangerous Dungeons ]
-ddungeon:0:08C4:10:000:No Objects Ever Needed
-ddungeon:0:08C5:10:500:No Objects Ever Needed (2/2)
-ddungeon:0:08BE:04:000:Infinite Lives PL1
+ddungeone:0:08C4:10:000:No Objects Ever Needed
+ddungeone:0:08C5:10:500:No Objects Ever Needed (2/2)
+ddungeone:0:08BE:04:000:Infinite Lives PL1
 :ddungeon:000000E0:08C2:000000FA:FFFFFFFF:Infinite Energy PL1
-ddungeon:0:08C0:04:000:Infinite Bombs PL1
-ddungeon:0:08BF:04:000:Infinite Lives PL2
+ddungeone:0:08C0:04:000:Infinite Bombs PL1
+ddungeone:0:08BF:04:000:Infinite Lives PL2
 :ddungeon:000000E0:08C3:000000FA:FFFFFFFF:Infinite Energy PL2
-ddungeon:0:08C1:04:000:Infinite Bombs PL2
+ddungeone:0:08C1:04:000:Infinite Bombs PL2
 
 ; [ Dynamite Dux (bootleg) ]
 dduxbl:0:FFD435:09:000:Infinite Lives PL1
@@ -124918,14 +124918,14 @@ stocker:0:017C:28:000:Infinite Fuel
 stocker:0:016F:00:000:Infinite Tickets
 
 ; [ Super Toffy ]
-stoffy:0:08C4:10:000:No Objects Ever Needed
-stoffy:0:08C5:10:500:No Objects Ever Needed (2/2)
-stoffy:0:08BE:04:000:Infinite Lives PL1
+stoffyu:0:08C4:10:000:No Objects Ever Needed
+stoffyu:0:08C5:10:500:No Objects Ever Needed (2/2)
+stoffyu:0:08BE:04:000:Infinite Lives PL1
 :stoffy:000000E0:08C2:000000FA:FFFFFFFF:Infinite Energy PL1
-stoffy:0:08C0:04:000:Infinite Bombs PL1
-stoffy:0:08BF:04:000:Infinite Lives PL2
+stoffyu:0:08C0:04:000:Infinite Bombs PL1
+stoffyu:0:08BF:04:000:Infinite Lives PL2
 :stoffy:000000E0:08C3:000000FA:FFFFFFFF:Infinite Energy PL2
-stoffy:0:08C1:04:000:Infinite Bombs PL2
+stoffyu:0:08C1:04:000:Infinite Bombs PL2
 
 ; [ Stompin' ]
 stompin:0:0102:09:000:Infinite Credits
@@ -130565,14 +130565,14 @@ tshingna:0:0F003D:00:001:Finish this Scene Now!
 tshoot:0:BF00:03:000:Infinite Lives
 
 ; [ Thunder Strike ]
-tstrike:0:0000:00:999:[ There are no cheats   ]:REASON 1
-tstrike:0:0000:00:999:[ for this game as it   ]:REASON 1
-tstrike:0:0000:00:999:[ didn't work the last  ]:REASON 1
-tstrike:0:0000:00:999:[ time it was tested.   ]:REASON 1
-tstrike:0:0000:00:999:[ If the game now works ]:REASON 1
-tstrike:0:0000:00:999:[ please request cheats ]:REASON 1
-tstrike:0:0000:00:999:[ for it on the cheat   ]:REASON 1
-tstrike:0:0000:00:999:[ forums.               ]:REASON 1
+tstrikea:0:0000:00:999:[ There are no cheats   ]:REASON 1
+tstrikea:0:0000:00:999:[ for this game as it   ]:REASON 1
+tstrikea:0:0000:00:999:[ didn't work the last  ]:REASON 1
+tstrikea:0:0000:00:999:[ time it was tested.   ]:REASON 1
+tstrikea:0:0000:00:999:[ If the game now works ]:REASON 1
+tstrikea:0:0000:00:999:[ please request cheats ]:REASON 1
+tstrikea:0:0000:00:999:[ for it on the cheat   ]:REASON 1
+tstrikea:0:0000:00:999:[ forums.               ]:REASON 1
 
 ; [ Galaxian Test ROM ]
 tst_galx:0:0000:00:999:[ Now you really don't expect ]

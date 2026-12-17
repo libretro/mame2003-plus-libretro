@@ -18,6 +18,7 @@ pending:
 
 #include <stdio.h>
 #include "driver.h"
+#include "state.h"
 #include "z80fmly.h"
 #include "cpu/z80/z80.h"
 
@@ -28,7 +29,7 @@ typedef struct
 	double invclock16;          /* 16/system clock */
 	double invclock256;         /* 256/system clock */
 	void (*intr)(int which);    /* interrupt callback */
-	mem_write_handler zc[4];    /* zero crossing callbacks */
+	write8_handler zc[4];    /* zero crossing callbacks */
 	int notimer;                /* no timer masks */
 	int mask[4];                /* masked channel flags */
 	int mode[4];                /* current mode */
@@ -105,6 +106,14 @@ void z80ctc_init (z80ctc_interface *intf)
 		ctcs[i].zc[2] = intf->zc2[i];
 		ctcs[i].zc[3] = 0;
 		z80ctc_reset (i);
+
+		state_save_register_int  ("z80ctc", i, "vector",    &ctcs[i].vector);
+		state_save_register_INT32("z80ctc", i, "mask",      ctcs[i].mask, 4);
+		state_save_register_INT32("z80ctc", i, "mode",      ctcs[i].mode, 4);
+		state_save_register_INT32("z80ctc", i, "tconst",    ctcs[i].tconst, 4);
+		state_save_register_INT32("z80ctc", i, "down",      ctcs[i].down, 4);
+		state_save_register_INT32("z80ctc", i, "extclk",    ctcs[i].extclk, 4);
+		state_save_register_INT32("z80ctc", i, "int_state", ctcs[i].int_state, 4);
 	}
 }
 
@@ -257,8 +266,8 @@ void z80ctc_w (int which, int offset, int data)
 	}
 }
 
-WRITE_HANDLER( z80ctc_0_w ) { z80ctc_w (0, offset, data); }
-WRITE_HANDLER( z80ctc_1_w ) { z80ctc_w (1, offset, data); }
+WRITE8_HANDLER( z80ctc_0_w ) { z80ctc_w (0, offset, data); }
+WRITE8_HANDLER( z80ctc_1_w ) { z80ctc_w (1, offset, data); }
 
 
 int z80ctc_r (int which, int ch)
@@ -289,8 +298,8 @@ log_cb(RETRO_LOG_DEBUG, LOGPRE "CTC clock %f\n",1.0/clock);
 	}
 }
 
-READ_HANDLER( z80ctc_0_r ) { return z80ctc_r (0, offset); }
-READ_HANDLER( z80ctc_1_r ) { return z80ctc_r (1, offset); }
+READ8_HANDLER( z80ctc_0_r ) { return z80ctc_r (0, offset); }
+READ8_HANDLER( z80ctc_1_r ) { return z80ctc_r (1, offset); }
 
 
 int z80ctc_interrupt( int which )
@@ -410,14 +419,14 @@ log_cb(RETRO_LOG_DEBUG, LOGPRE "CTC clock %f\n",1.0/clock);
 	}
 }
 
-WRITE_HANDLER( z80ctc_0_trg0_w ) { z80ctc_trg_w (0, 0, offset, data); }
-WRITE_HANDLER( z80ctc_0_trg1_w ) { z80ctc_trg_w (0, 1, offset, data); }
-WRITE_HANDLER( z80ctc_0_trg2_w ) { z80ctc_trg_w (0, 2, offset, data); }
-WRITE_HANDLER( z80ctc_0_trg3_w ) { z80ctc_trg_w (0, 3, offset, data); }
-WRITE_HANDLER( z80ctc_1_trg0_w ) { z80ctc_trg_w (1, 0, offset, data); }
-WRITE_HANDLER( z80ctc_1_trg1_w ) { z80ctc_trg_w (1, 1, offset, data); }
-WRITE_HANDLER( z80ctc_1_trg2_w ) { z80ctc_trg_w (1, 2, offset, data); }
-WRITE_HANDLER( z80ctc_1_trg3_w ) { z80ctc_trg_w (1, 3, offset, data); }
+WRITE8_HANDLER( z80ctc_0_trg0_w ) { z80ctc_trg_w (0, 0, offset, data); }
+WRITE8_HANDLER( z80ctc_0_trg1_w ) { z80ctc_trg_w (0, 1, offset, data); }
+WRITE8_HANDLER( z80ctc_0_trg2_w ) { z80ctc_trg_w (0, 2, offset, data); }
+WRITE8_HANDLER( z80ctc_0_trg3_w ) { z80ctc_trg_w (0, 3, offset, data); }
+WRITE8_HANDLER( z80ctc_1_trg0_w ) { z80ctc_trg_w (1, 0, offset, data); }
+WRITE8_HANDLER( z80ctc_1_trg1_w ) { z80ctc_trg_w (1, 1, offset, data); }
+WRITE8_HANDLER( z80ctc_1_trg2_w ) { z80ctc_trg_w (1, 2, offset, data); }
+WRITE8_HANDLER( z80ctc_1_trg3_w ) { z80ctc_trg_w (1, 3, offset, data); }
 
 
 /*---------------------- Z80 PIO ---------------------------------*/
@@ -483,6 +492,17 @@ void z80pio_init (z80pio_interface *intf)
 		pios[i].rdyr[0] = intf->rdyA[i];
 		pios[i].rdyr[1] = intf->rdyB[i];
 		z80pio_reset (i);
+
+		state_save_register_INT32("z80pio", i, "vector",    pios[i].vector, 2);
+		state_save_register_INT32("z80pio", i, "mode",      pios[i].mode, 2);
+		state_save_register_INT32("z80pio", i, "enable",    pios[i].enable, 2);
+		state_save_register_INT32("z80pio", i, "mask",      pios[i].mask, 2);
+		state_save_register_INT32("z80pio", i, "dir",       pios[i].dir, 2);
+		state_save_register_INT32("z80pio", i, "rdy",       pios[i].rdy, 2);
+		state_save_register_INT32("z80pio", i, "in",        pios[i].in, 2);
+		state_save_register_INT32("z80pio", i, "out",       pios[i].out, 2);
+		state_save_register_INT32("z80pio", i, "strobe",    pios[i].strobe, 2);
+		state_save_register_INT32("z80pio", i, "int_state", pios[i].int_state, 2);
 	}
 }
 
@@ -746,21 +766,21 @@ int z80pio_p_r( int which , int ch )
 
 void z80pio_0_reset (void) { z80pio_reset (0); }
 
-WRITE_HANDLER( z80pio_0_w )
+WRITE8_HANDLER( z80pio_0_w )
 {
 	if(offset&1) z80pio_c_w(0,(offset/2)&1,data);
 	else         z80pio_d_w(0,(offset/2)&1,data);
 }
 
-READ_HANDLER( z80pio_0_r )
+READ8_HANDLER( z80pio_0_r )
 {
 	return (offset&1) ? z80pio_c_r(0,(offset/2)&1) : z80pio_d_r(0,(offset/2)&1);
 }
 
-WRITE_HANDLER( z80pioA_0_p_w ) { z80pio_p_w(0,0,data);   }
-WRITE_HANDLER( z80pioB_0_p_w ) { z80pio_p_w(0,1,data);   }
-READ_HANDLER( z80pioA_0_p_r )           { return z80pio_p_r(0,0); }
-READ_HANDLER( z80pioB_0_p_r )           { return z80pio_p_r(0,1); }
+WRITE8_HANDLER( z80pioA_0_p_w ) { z80pio_p_w(0,0,data);   }
+WRITE8_HANDLER( z80pioB_0_p_w ) { z80pio_p_w(0,1,data);   }
+READ8_HANDLER( z80pioA_0_p_r )           { return z80pio_p_r(0,0); }
+READ8_HANDLER( z80pioB_0_p_r )           { return z80pio_p_r(0,1); }
 
 static void z80pio_update_strobe(int which, int ch, int state)
 {

@@ -77,6 +77,8 @@ WRITE16_HANDLER( targeth_vram_w )
 
 ***************************************************************************/
 
+void targeth_driver_register_state(void);
+
 VIDEO_START( targeth )
 {
 	pant[0] = tilemap_create(get_tile_info_targeth_screen0,tilemap_scan_rows,TILEMAP_TRANSPARENT,16,16,64,32);
@@ -87,6 +89,7 @@ VIDEO_START( targeth )
 
 	tilemap_set_transparent_pen(pant[0],0);
 
+	targeth_driver_register_state();
 	return 0;
 }
 

@@ -49,19 +49,19 @@ static DRIVER_INIT( poolshrk )
 }
 
 
-WRITE_HANDLER( poolshrk_scratch_sound_w ) {}
-WRITE_HANDLER( poolshrk_score_sound_w ) {}
-WRITE_HANDLER( poolshrk_click_sound_w ) {}
-WRITE_HANDLER( poolshrk_bump_sound_w ) {}
+WRITE8_HANDLER( poolshrk_scratch_sound_w ) {}
+WRITE8_HANDLER( poolshrk_score_sound_w ) {}
+WRITE8_HANDLER( poolshrk_click_sound_w ) {}
+WRITE8_HANDLER( poolshrk_bump_sound_w ) {}
 
 
-WRITE_HANDLER( poolshrk_da_latch_w )
+WRITE8_HANDLER( poolshrk_da_latch_w )
 {
 	poolshrk_da_latch = data & 15;
 }
 
 
-WRITE_HANDLER( poolshrk_led_w )
+WRITE8_HANDLER( poolshrk_led_w )
 {
 	if (offset & 2)
 		set_led_status(0, offset & 1);
@@ -70,7 +70,7 @@ WRITE_HANDLER( poolshrk_led_w )
 }
 
 
-READ_HANDLER( poolshrk_input_r )
+READ8_HANDLER( poolshrk_input_r )
 {
 	UINT8 val = readinputport(offset);
 
@@ -84,37 +84,32 @@ READ_HANDLER( poolshrk_input_r )
 }
 
 
-READ_HANDLER( poolshrk_interrupt_ack_r )
+READ8_HANDLER( poolshrk_interrupt_ack_r )
 {
-	cpu_set_irq_line(0, 0, CLEAR_LINE);
+	cpunum_set_input_line(0, 0, CLEAR_LINE);
 
 	return 0;
 }
 
 
-static MEMORY_READ_START( poolshrk_readmem )
-	{ 0x0000, 0x00ff, MRA_RAM },
-	{ 0x1000, 0x1003, poolshrk_input_r },
-	{ 0x6800, 0x6800, poolshrk_interrupt_ack_r },
-	{ 0x7000, 0x7fff, MRA_ROM }, /* program */
-	{ 0xf800, 0xffff, MRA_ROM }, /* program mirror */
-MEMORY_END
-
-static MEMORY_WRITE_START( poolshrk_writemem )
-	{ 0x0000, 0x00ff, MWA_RAM },
-	{ 0x0400, 0x07ff, MWA_RAM, &poolshrk_playfield_ram },
-	{ 0x0800, 0x0810, MWA_RAM, &poolshrk_hpos_ram },
-	{ 0x0c00, 0x0c10, MWA_RAM, &poolshrk_vpos_ram },
-	{ 0x1003, 0x1003, watchdog_reset_w },
-	{ 0x1400, 0x1401, poolshrk_scratch_sound_w },
-	{ 0x1800, 0x1800, poolshrk_score_sound_w },
-	{ 0x1c00, 0x1c00, poolshrk_click_sound_w },
-	{ 0x6000, 0x6000, poolshrk_da_latch_w },
-	{ 0x6400, 0x6401, poolshrk_bump_sound_w },
-	{ 0x6c00, 0x6c07, poolshrk_led_w },
-	{ 0x7000, 0x7fff, MWA_ROM }, /* program */
-	{ 0xf800, 0xffff, MWA_ROM }, /* program mirror */
-MEMORY_END
+static ADDRESS_MAP_START( poolshrk_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x00ff) AM_RAM
+	AM_RANGE(0x0400, 0x07ff) AM_WRITE(MWA8_RAM) AM_BASE(&poolshrk_playfield_ram)
+	AM_RANGE(0x0800, 0x0810) AM_WRITE(MWA8_RAM) AM_BASE(&poolshrk_hpos_ram)
+	AM_RANGE(0x0c00, 0x0c10) AM_WRITE(MWA8_RAM) AM_BASE(&poolshrk_vpos_ram)
+	AM_RANGE(0x1000, 0x1003) AM_READ(poolshrk_input_r)
+	AM_RANGE(0x1003, 0x1003) AM_WRITE(watchdog_reset_w)
+	AM_RANGE(0x1400, 0x1401) AM_WRITE(poolshrk_scratch_sound_w)
+	AM_RANGE(0x1800, 0x1800) AM_WRITE(poolshrk_score_sound_w)
+	AM_RANGE(0x1c00, 0x1c00) AM_WRITE(poolshrk_click_sound_w)
+	AM_RANGE(0x6000, 0x6000) AM_WRITE(poolshrk_da_latch_w)
+	AM_RANGE(0x6400, 0x6401) AM_WRITE(poolshrk_bump_sound_w)
+	AM_RANGE(0x6800, 0x6800) AM_READ(poolshrk_interrupt_ack_r)
+	AM_RANGE(0x6c00, 0x6c07) AM_WRITE(poolshrk_led_w)
+	AM_RANGE(0x7000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* program */
+	AM_RANGE(0xf800, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* program mirror */
+	AM_RANGE(0x1004, 0x67ff) AM_ROM
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( poolshrk )
@@ -218,7 +213,7 @@ static MACHINE_DRIVER_START( poolshrk )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6800, 11055000 / 8) /* ? */
-	MDRV_CPU_MEMORY(poolshrk_readmem, poolshrk_writemem)
+	MDRV_CPU_PROGRAM_MAP(poolshrk_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_assert, 1)
 
 	MDRV_FRAMES_PER_SECOND(60)

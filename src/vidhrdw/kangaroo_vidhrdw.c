@@ -75,7 +75,7 @@ VIDEO_START( kangaroo )
 
 
 
-WRITE_HANDLER( kangaroo_video_control_w )
+WRITE8_HANDLER( kangaroo_video_control_w )
 {
 	/* A & B bitmap control latch (A=playfield B=motion)
 		  bit 5 FLIP A
@@ -94,24 +94,18 @@ WRITE_HANDLER( kangaroo_video_control_w )
 }
 
 
-WRITE_HANDLER( kangaroo_bank_select_w )
+WRITE8_HANDLER( kangaroo_bank_select_w )
 {
-	unsigned char *RAM = memory_region(REGION_GFX1);
-
-
 	/* this is a VERY crude way to handle the banked ROMs - but it's */
 	/* correct enough to pass the self test */
-	if (data & 0x05)
-		cpu_setbank(1,&RAM[0x0000]);
-	else
-		cpu_setbank(1,&RAM[0x2000]);
+	memory_set_bank(1, (data & 0x05) ? 0 : 1);
 
 	*kangaroo_bank_select = data;
 }
 
 
 
-WRITE_HANDLER( kangaroo_color_mask_w )
+WRITE8_HANDLER( kangaroo_color_mask_w )
 {
 	int i;
 
@@ -145,7 +139,7 @@ WRITE_HANDLER( kangaroo_color_mask_w )
 
 
 
-WRITE_HANDLER( kangaroo_blitter_w )
+WRITE8_HANDLER( kangaroo_blitter_w )
 {
 	kangaroo_blitter[offset] = data;
 
@@ -170,7 +164,7 @@ WRITE_HANDLER( kangaroo_blitter_w )
 		{
 			for (y = 0;y <= yb;y++)
 			{
-				cpu_writemem16(dest++, cpu_readmem16(src++));
+				program_write_byte_8(dest++, program_read_byte_8(src++));
 			}
 
 			dest = dest - (yb + 1) + 256;
@@ -185,7 +179,7 @@ WRITE_HANDLER( kangaroo_blitter_w )
 		{
 			for (y = 0;y <= yb;y++)
 			{
-				cpu_writemem16(dest++, cpu_readmem16(src++));
+				program_write_byte_8(dest++, program_read_byte_8(src++));
 			}
 
 			dest = dest - (yb + 1) + 256;
@@ -197,7 +191,7 @@ WRITE_HANDLER( kangaroo_blitter_w )
 
 
 
-static INLINE void kangaroo_plot_pixel(struct mame_bitmap *bitmap, int x, int y, int col, int color_base, int flip)
+INLINE void kangaroo_plot_pixel(struct mame_bitmap *bitmap, int x, int y, int col, int color_base, int flip)
 {
 	if (flip)
 	{
@@ -208,7 +202,7 @@ static INLINE void kangaroo_plot_pixel(struct mame_bitmap *bitmap, int x, int y,
 	plot_pixel(bitmap, x, y, Machine->pens[((col & 0x08) ? 0 : color_base) + (col & 0x07)]);
 }
 
-static INLINE void kangaroo_redraw_4pixels(int x, int y)
+INLINE void kangaroo_redraw_4pixels(int x, int y)
 {
 	int offs, flipA, flipB;
 
@@ -228,7 +222,7 @@ static INLINE void kangaroo_redraw_4pixels(int x, int y)
 	kangaroo_plot_pixel(tmpbitmap2, x+3, y, videoram[offs+3] >> 4,   16, flipB);
 }
 
-WRITE_HANDLER( kangaroo_videoram_w )
+WRITE8_HANDLER( kangaroo_videoram_w )
 {
 	int a_Z_R,a_G_B,b_Z_R,b_G_B;
 	int sx, sy, offs;

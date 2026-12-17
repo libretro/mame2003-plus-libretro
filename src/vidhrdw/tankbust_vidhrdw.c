@@ -3,6 +3,7 @@
 */
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 /*
@@ -11,6 +12,8 @@
 
 static struct tilemap *bg_tilemap;
 static struct tilemap *txt_tilemap;
+static UINT8 xscroll[2];
+static UINT8 yscroll[2];
 data8_t * txt_ram;
 
 /***************************************************************************
@@ -81,6 +84,19 @@ static void get_txt_tile_info(int tile_index)
 
 ***************************************************************************/
 
+static void tankbust_video_postload(void)
+{
+	int x = xscroll[0] + 256 * (xscroll[1]&1);
+	int y = yscroll[0];
+	if (x>=0x100) x-=0x200;
+	if (y>=0x80) y-=0x100;
+	tilemap_set_scrollx(bg_tilemap, 0, x );
+	tilemap_set_scrolly(bg_tilemap, 0, y );
+	tilemap_mark_all_tiles_dirty(ALL_TILEMAPS);
+}
+
+void tankbust_driver_register_state(void);
+
 VIDEO_START( tankbust )
 {
 	/* not scrollable */
@@ -95,6 +111,14 @@ VIDEO_START( tankbust )
 
 	tilemap_set_transparent_pen(txt_tilemap, 0);
 
+	state_save_register_UINT8("tankbust", 0, "videoram", videoram, 0x800);
+	state_save_register_UINT8("tankbust", 0, "colorram", colorram, 0x800);
+	state_save_register_UINT8("tankbust", 0, "txt_ram", txt_ram, 0x800);
+	state_save_register_UINT8("tankbust", 0, "xscroll", xscroll, 2);
+	state_save_register_UINT8("tankbust", 0, "yscroll", yscroll, 2);
+	state_save_register_func_postload(tankbust_video_postload);
+	tankbust_driver_register_state();
+
 	return 0;
 }
 
@@ -105,7 +129,7 @@ VIDEO_START( tankbust )
 
 ***************************************************************************/
 
-WRITE_HANDLER( tankbust_background_videoram_w )
+WRITE8_HANDLER( tankbust_background_videoram_w )
 {
 	if( videoram[offset]!=data )
 	{
@@ -113,12 +137,12 @@ WRITE_HANDLER( tankbust_background_videoram_w )
 		tilemap_mark_tile_dirty(bg_tilemap, offset);
 	}
 }
-READ_HANDLER( tankbust_background_videoram_r )
+READ8_HANDLER( tankbust_background_videoram_r )
 {
 	return videoram[offset];
 }
 
-WRITE_HANDLER( tankbust_background_colorram_w )
+WRITE8_HANDLER( tankbust_background_colorram_w )
 {
 	if( colorram[offset]!=data )
 	{
@@ -126,12 +150,12 @@ WRITE_HANDLER( tankbust_background_colorram_w )
 		tilemap_mark_tile_dirty(bg_tilemap, offset);
 	}
 }
-READ_HANDLER( tankbust_background_colorram_r )
+READ8_HANDLER( tankbust_background_colorram_r )
 {
 	return colorram[offset];
 }
 
-WRITE_HANDLER( tankbust_txtram_w )
+WRITE8_HANDLER( tankbust_txtram_w )
 {
 	if( txt_ram[offset]!=data )
 	{
@@ -139,15 +163,13 @@ WRITE_HANDLER( tankbust_txtram_w )
 		tilemap_mark_tile_dirty(txt_tilemap, offset);
 	}
 }
-READ_HANDLER( tankbust_txtram_r )
+READ8_HANDLER( tankbust_txtram_r )
 {
 	return txt_ram[offset];
 }
 
 
-static UINT8 xscroll[2];
-
-WRITE_HANDLER( tankbust_xscroll_w )
+WRITE8_HANDLER( tankbust_xscroll_w )
 {
 	if( xscroll[offset] != data )
 	{
@@ -162,9 +184,7 @@ WRITE_HANDLER( tankbust_xscroll_w )
 /*usrintf_showmessage("x=%02x %02x", xscroll[0], xscroll[1]);*/
 }
 
-static UINT8 yscroll[2];
-
-WRITE_HANDLER( tankbust_yscroll_w )
+WRITE8_HANDLER( tankbust_yscroll_w )
 {
 	if( yscroll[offset] != data )
 	{

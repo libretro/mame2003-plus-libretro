@@ -20,7 +20,7 @@ Main CPU: ( 6502 )
 2100-2100 Sound latch write
 2800-2801 Protection
 3800-3800 VBblank ( bootleg 1 only )
-4000-ffff MRA_ROM
+4000-ffff MRA8_ROM
 
 Sound Cpu: ( 6809 )
 0000-1fff RAM
@@ -65,12 +65,12 @@ sign is intact, however Credit is spelt incorrectly.
 #include "cpu/m6809/m6809.h"
 
 
-extern WRITE_HANDLER( exprraid_videoram_w );
-extern WRITE_HANDLER( exprraid_colorram_w );
-extern WRITE_HANDLER( exprraid_flipscreen_w );
-extern WRITE_HANDLER( exprraid_bgselect_w );
-extern WRITE_HANDLER( exprraid_scrollx_w );
-extern WRITE_HANDLER( exprraid_scrolly_w );
+extern WRITE8_HANDLER( exprraid_videoram_w );
+extern WRITE8_HANDLER( exprraid_colorram_w );
+extern WRITE8_HANDLER( exprraid_flipscreen_w );
+extern WRITE8_HANDLER( exprraid_bgselect_w );
+extern WRITE8_HANDLER( exprraid_scrollx_w );
+extern WRITE8_HANDLER( exprraid_scrolly_w );
 
 extern VIDEO_START( exprraid );
 extern VIDEO_UPDATE( exprraid );
@@ -82,7 +82,7 @@ extern VIDEO_UPDATE( exprraid );
 
 static UINT8 *main_ram;
 
-static READ_HANDLER( exprraid_protection_r )
+static READ8_HANDLER( exprraid_protection_r )
 {
 	switch (offset)
 	{
@@ -95,13 +95,13 @@ static READ_HANDLER( exprraid_protection_r )
 	return 0;
 }
 
-static WRITE_HANDLER( sound_cpu_command_w )
+static WRITE8_HANDLER( sound_cpu_command_w )
 {
     soundlatch_w(0,data);
-    cpu_set_irq_line(1,IRQ_LINE_NMI,PULSE_LINE);
+    cpunum_set_input_line(1,INPUT_LINE_NMI,PULSE_LINE);
 }
 
-static READ_HANDLER( vblank_r ) {
+static READ8_HANDLER( vblank_r ) {
 	int val = readinputport( 0 );
 
 	if ( ( val & 0x02 ) )
@@ -110,51 +110,40 @@ static READ_HANDLER( vblank_r ) {
 	return val;
 }
 
-static MEMORY_READ_START( readmem )
-	  { 0x00ff, 0x00ff, vblank_r }, /* HACK!!!! see init_exprraid below */
-    { 0x0000, 0x05ff, MRA_RAM },
-    { 0x0600, 0x07ff, MRA_RAM }, /* sprites */
-    { 0x0800, 0x0bff, MRA_RAM },
-    { 0x0c00, 0x0fff, MRA_RAM },
-    { 0x1800, 0x1800, input_port_1_r }, /* DSW 0 */
-    { 0x1801, 0x1801, input_port_2_r }, /* Controls */
-    { 0x1802, 0x1802, input_port_3_r }, /* Coins */
-    { 0x1803, 0x1803, input_port_4_r }, /* DSW 1 */
-	  { 0x2800, 0x2801, exprraid_protection_r }, /* protection */
-    { 0x4000, 0xffff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	  AM_RANGE(0x00ff, 0x00ff) AM_READ(vblank_r) /* HACK!!!! see init_exprraid below */
+	  AM_RANGE(0x0000, 0x05ff) AM_RAM AM_BASE(&main_ram)	/* protection */
+	  AM_RANGE(0x0600, 0x07ff) AM_RAM AM_BASE(&spriteram) AM_SIZE(&spriteram_size)	/* sprites */
+	  AM_RANGE(0x0800, 0x0bff) AM_READWRITE(MRA8_RAM, exprraid_videoram_w) AM_BASE(&videoram)
+	  AM_RANGE(0x0c00, 0x0fff) AM_READWRITE(MRA8_RAM, exprraid_colorram_w) AM_BASE(&colorram)
+    AM_RANGE(0x1800, 0x1800) AM_READ(input_port_1_r) /* DSW 0 */
+    AM_RANGE(0x1801, 0x1801) AM_READ(input_port_2_r) /* Controls */
+    AM_RANGE(0x1802, 0x1802) AM_READ(input_port_3_r) /* Coins */
+    AM_RANGE(0x1803, 0x1803) AM_READ(input_port_4_r) /* DSW 1 */
+    AM_RANGE(0x2001, 0x2001) AM_WRITE(sound_cpu_command_w)
+	  AM_RANGE(0x2002, 0x2002) AM_WRITE(exprraid_flipscreen_w)
+	  AM_RANGE(0x2800, 0x2801) AM_READ(exprraid_protection_r) /* protection */
+    AM_RANGE(0x2800, 0x2803) AM_WRITE(exprraid_bgselect_w)
+    AM_RANGE(0x2804, 0x2804) AM_WRITE(exprraid_scrolly_w)
+    AM_RANGE(0x2805, 0x2806) AM_WRITE(exprraid_scrollx_w)
+    AM_RANGE(0x2807, 0x2807) AM_WRITE(MWA8_NOP)	/* Scroll related ?*/
+	  AM_RANGE(0x4000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	  AM_RANGE(0x1000, 0x17ff) AM_ROM
+	  AM_RANGE(0x1000, 0x2000) AM_WRITE(MWA8_RAM)
+	  AM_RANGE(0x1804, 0x27ff) AM_ROM
+	  AM_RANGE(0x2003, 0x27ff) AM_WRITE(MWA8_RAM)
+	  AM_RANGE(0x2802, 0x3fff) AM_ROM
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-    { 0x0000, 0x05ff, MWA_RAM, &main_ram }, /* protection */
-    { 0x0600, 0x07ff, MWA_RAM, &spriteram, &spriteram_size }, /* sprites */
-    { 0x0800, 0x0bff, exprraid_videoram_w, &videoram },
-    { 0x0c00, 0x0fff, exprraid_colorram_w, &colorram },
-    { 0x2001, 0x2001, sound_cpu_command_w },
-	  { 0x2002, 0x2002, exprraid_flipscreen_w },
-    { 0x2800, 0x2803, exprraid_bgselect_w },
-    { 0x2804, 0x2804, exprraid_scrolly_w },
-    { 0x2805, 0x2806, exprraid_scrollx_w },
-    { 0x2807, 0x2807, MWA_NOP },	/* Scroll related ?*/
-    { 0x4000, 0xffff, MWA_ROM },
-MEMORY_END
-
-static MEMORY_READ_START( sub_readmem )
-    { 0x0000, 0x1fff, MRA_RAM },
-    { 0x2000, 0x2000, YM2203_status_port_0_r },
-	  { 0x2001, 0x2001, YM2203_read_port_0_r },
-    { 0x4000, 0x4000, YM3526_status_port_0_r },
-	  { 0x6000, 0x6000, soundlatch_r },
-    { 0x8000, 0xffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( sub_writemem )
-    { 0x0000, 0x1fff, MWA_RAM },
-    { 0x2000, 0x2000, YM2203_control_port_0_w },
-	  { 0x2001, 0x2001, YM2203_write_port_0_w },
-    { 0x4000, 0x4000, YM3526_control_port_0_w },
-    { 0x4001, 0x4001, YM3526_write_port_0_w },
-    { 0x8000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( sub_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x1fff) AM_RAM
+    AM_RANGE(0x2000, 0x2000) AM_READWRITE(YM2203_status_port_0_r, YM2203_control_port_0_w)
+    AM_RANGE(0x2001, 0x2001) AM_READWRITE(YM2203_read_port_0_r, YM2203_write_port_0_w)
+    AM_RANGE(0x4000, 0x4000) AM_READWRITE(YM3526_status_port_0_r, YM3526_control_port_0_w)
+    AM_RANGE(0x4001, 0x4001) AM_WRITE(YM3526_write_port_0_w)
+	  AM_RANGE(0x6000, 0x6000) AM_READ(soundlatch_r)
+    AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
 INPUT_PORTS_START( exprraid )
 	PORT_START /* IN 0 - 0x3800 */
@@ -300,7 +289,7 @@ static struct GfxDecodeInfo gfxdecodeinfo[] =
 /* handler called by the 3812 emulator when the internal timers cause an IRQ */
 static void irqhandler(int linestate)
 {
-	cpu_set_irq_line_and_vector(1,0,linestate,0xff);
+	cpunum_set_input_line_and_vector(1,0,linestate,0xff);
 }
 
 static struct YM2203interface ym2203_interface =
@@ -329,7 +318,7 @@ static INTERRUPT_GEN( exprraid_interrupt )
 	if ( ( ~readinputport( 3 ) ) & 0xc0 ) {
 		if ( coin == 0 ) {
 			coin = 1;
-			cpu_set_irq_line(0, IRQ_LINE_NMI, PULSE_LINE);
+			cpunum_set_input_line(0, INPUT_LINE_NMI, PULSE_LINE);
 		}
 	} else
 		coin = 0;
@@ -339,11 +328,11 @@ static MACHINE_DRIVER_START( exprraid )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6502, 4000000)        /* 4 MHz ??? */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(exprraid_interrupt,1)
 
 	MDRV_CPU_ADD(M6809, 2000000)        /* 2 MHz ??? */
-	MDRV_CPU_MEMORY(sub_readmem,sub_writemem)
+	MDRV_CPU_PROGRAM_MAP(sub_map, 0)
 								/* IRQs are caused by the YM3526 */
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -578,13 +567,13 @@ static DRIVER_INIT( exprraid )
 
 static DRIVER_INIT( wexpresb )
 {
-	install_mem_read_handler(0, 0x3800, 0x3800, vblank_r);
+	memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM, 0x3800, 0x3800, 0, 0, vblank_r);
 	exprraid_gfx_expand();
 }
 
 static DRIVER_INIT( wexpresc )
 {
-	install_mem_read_handler(0, 0xFFC0, 0xFFC0, vblank_r);
+	memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM, 0xFFC0, 0xFFC0, 0, 0, vblank_r);
 	exprraid_gfx_expand();
 }
 

@@ -7,6 +7,7 @@
 ******************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "nb1413m3.h"
 
@@ -23,6 +24,7 @@ static int pstadium_flipscreen;
 static int pstadium_flipx, pstadium_flipy;
 static int pstadium_paltblnum;
 static int pstadium_screen_refresh;
+static int pstadium_flipscreen_old = -1;
 
 static struct mame_bitmap *pstadium_tmpbitmap;
 static unsigned char *pstadium_videoram;
@@ -38,7 +40,7 @@ static void pstadium_gfxdraw(void);
 
 ******************************************************************************/
 
-WRITE_HANDLER( pstadium_palette_w )
+WRITE8_HANDLER( pstadium_palette_w )
 {
 	int r, g, b;
 
@@ -59,7 +61,7 @@ WRITE_HANDLER( pstadium_palette_w )
 	palette_set_color((offset >> 1), r, g, b);
 }
 
-WRITE_HANDLER( galkoku_palette_w )
+WRITE8_HANDLER( galkoku_palette_w )
 {
 	int r, g, b;
 
@@ -80,7 +82,7 @@ WRITE_HANDLER( galkoku_palette_w )
 	palette_set_color((offset >> 1), r, g, b);
 }
 
-WRITE_HANDLER( galkaika_palette_w )
+WRITE8_HANDLER( galkaika_palette_w )
 {
 	int r, g, b;
 
@@ -150,7 +152,6 @@ void pstadium_sizey_w(int data)
 
 void pstadium_gfxflag_w(int data)
 {
-	static int pstadium_flipscreen_old = -1;
 
 	pstadium_flipx = (data & 0x01) ? 1 : 0;
 	pstadium_flipy = (data & 0x02) ? 1 : 0;
@@ -211,12 +212,12 @@ void pstadium_paltblnum_w(int data)
 	pstadium_paltblnum = data;
 }
 
-READ_HANDLER( pstadium_paltbl_r )
+READ8_HANDLER( pstadium_paltbl_r )
 {
 	return pstadium_paltbl[offset];
 }
 
-WRITE_HANDLER( pstadium_paltbl_w )
+WRITE8_HANDLER( pstadium_paltbl_w )
 {
 	pstadium_paltbl[((pstadium_paltblnum & 0x7f) * 0x10) + (offset & 0x0f)] = data;
 }
@@ -358,6 +359,42 @@ static void pstadium_gfxdraw(void)
 
 }
 
+
+static void nbmj8991_video_postload(void)
+{
+	pstadium_screen_refresh = 1;
+}
+
+static void nbmj8991_register_state(void)
+{
+	state_save_register_int("nbmj8991", 0, "pstadium_scrollx", &pstadium_scrollx);
+	state_save_register_int("nbmj8991", 0, "pstadium_scrollx1", &pstadium_scrollx1);
+	state_save_register_int("nbmj8991", 0, "pstadium_scrollx2", &pstadium_scrollx2);
+	state_save_register_int("nbmj8991", 0, "pstadium_scrolly", &pstadium_scrolly);
+	state_save_register_int("nbmj8991", 0, "pstadium_scrolly1", &pstadium_scrolly1);
+	state_save_register_int("nbmj8991", 0, "pstadium_scrolly2", &pstadium_scrolly2);
+	state_save_register_int("nbmj8991", 0, "pstadium_drawx", &pstadium_drawx);
+	state_save_register_int("nbmj8991", 0, "pstadium_drawx1", &pstadium_drawx1);
+	state_save_register_int("nbmj8991", 0, "pstadium_drawx2", &pstadium_drawx2);
+	state_save_register_int("nbmj8991", 0, "pstadium_drawy", &pstadium_drawy);
+	state_save_register_int("nbmj8991", 0, "pstadium_drawy1", &pstadium_drawy1);
+	state_save_register_int("nbmj8991", 0, "pstadium_drawy2", &pstadium_drawy2);
+	state_save_register_int("nbmj8991", 0, "pstadium_sizex", &pstadium_sizex);
+	state_save_register_int("nbmj8991", 0, "pstadium_sizey", &pstadium_sizey);
+	state_save_register_int("nbmj8991", 0, "pstadium_radrx", &pstadium_radrx);
+	state_save_register_int("nbmj8991", 0, "pstadium_radry", &pstadium_radry);
+	state_save_register_int("nbmj8991", 0, "pstadium_gfxrom", &pstadium_gfxrom);
+	state_save_register_int("nbmj8991", 0, "pstadium_dispflag", &pstadium_dispflag);
+	state_save_register_int("nbmj8991", 0, "pstadium_flipscreen", &pstadium_flipscreen);
+	state_save_register_int("nbmj8991", 0, "pstadium_flipx", &pstadium_flipx);
+	state_save_register_int("nbmj8991", 0, "pstadium_flipy", &pstadium_flipy);
+	state_save_register_int("nbmj8991", 0, "pstadium_paltblnum", &pstadium_paltblnum);
+	state_save_register_int("nbmj8991", 0, "pstadium_flipscreen_old", &pstadium_flipscreen_old);
+	state_save_register_UINT8("nbmj8991", 0, "pstadium_videoram", pstadium_videoram, Machine->drv->screen_width * Machine->drv->screen_height);
+	state_save_register_UINT8("nbmj8991", 0, "pstadium_paltbl", pstadium_paltbl, 0x800);
+	state_save_register_func_postload(nbmj8991_video_postload);
+}
+
 /******************************************************************************
 
 
@@ -368,6 +405,7 @@ VIDEO_START( pstadium )
 	if ((pstadium_videoram = auto_malloc(Machine->drv->screen_width * Machine->drv->screen_height * sizeof(char))) == 0) return 1;
 	if ((pstadium_paltbl = auto_malloc(0x800 * sizeof(char))) == 0) return 1;
 	memset(pstadium_videoram, 0x00, (Machine->drv->screen_width * Machine->drv->screen_height * sizeof(char)));
+	nbmj8991_register_state();
 	return 0;
 }
 

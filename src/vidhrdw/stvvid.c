@@ -40,19 +40,19 @@
 
 #define BMP32(bmp, y)       ((UINT32 *)(bmp)->line[y])
 
-static INLINE UINT32 stv_alpha_blend_r32(UINT32 d, UINT32 s, UINT8 level)
+INLINE UINT32 stv_alpha_blend_r32(UINT32 d, UINT32 s, UINT8 level)
 {
 	return ((((s & 0x00ff00ff) * level + (d & 0x00ff00ff) * (256 - level)) >> 8) & 0x00ff00ff) |
 		((((s & 0x0000ff00) * level + (d & 0x0000ff00) * (256 - level)) >> 8) & 0x0000ff00);
 }
 
-static INLINE UINT16 stv_alpha_blend_r16(UINT16 d, UINT16 s, UINT8 level)
+INLINE UINT16 stv_alpha_blend_r16(UINT16 d, UINT16 s, UINT8 level)
 {
 	return ((((s & 0x7c1f) * level + (d & 0x7c1f) * (256 - level)) >> 8) & 0x7c1f) |
 		((((s & 0x03e0) * level + (d & 0x03e0) * (256 - level)) >> 8) & 0x03e0);
 }
 
-static INLINE UINT32 add_blend_r32(UINT32 d, UINT32 s)
+INLINE UINT32 add_blend_r32(UINT32 d, UINT32 s)
 {
 	UINT32 r = RGB_RED(d) + RGB_RED(s);
 	UINT32 g = RGB_GREEN(d) + RGB_GREEN(s);
@@ -63,7 +63,7 @@ static INLINE UINT32 add_blend_r32(UINT32 d, UINT32 s)
 	return RGB_MAKE(r, g, b);
 }
 
-static INLINE INT32 mul_32x32_shift(INT32 a, INT32 b, int shift)
+INLINE INT32 mul_32x32_shift(INT32 a, INT32 b, int shift)
 {
 	return (INT32)(((INT64)a * (INT64)b) >> shift);
 }
@@ -350,7 +350,7 @@ static const UINT8 *gfx_get_data_band(struct stv_gfx *g, int code, UINT32 *rows_
 #endif
 
 /* an element's pixels, and if asked its row masks */
-static INLINE const UINT8 *gfx_get_data_rows(struct stv_gfx *g, int code, UINT32 *rows_any, UINT32 *rows_full)
+INLINE const UINT8 *gfx_get_data_rows(struct stv_gfx *g, int code, UINT32 *rows_any, UINT32 *rows_full)
 {
 	code %= g->elements;
 	if (g->dirty[code])
@@ -749,7 +749,7 @@ static void vdp1_framebuffer0_w(offs_t offset, UINT32 data, UINT32 mem_mask);
 static UINT32 vdp1_framebuffer0_r(offs_t offset, UINT32 mem_mask);
 static void clear_gouraud_shading(void);
 static UINT8 read_gouraud_table(void);
-static INLINE INT32 _shading( INT32 color, INT32 correction );
+INLINE INT32 _shading( INT32 color, INT32 correction );
 static UINT16 vdp1_apply_gouraud_shading( int x, int y, UINT16 pix );
 static void vdp1_setup_shading_for_line( INT32 y, INT32 x1, INT32 x2, INT32 r1, INT32 g1, INT32 b1, INT32 r2, INT32 g2, INT32 b2);
 static void vdp1_setup_shading_for_slope( INT32 x1, INT32 x2, INT32 sl1, INT32 sl2, INT32 *nx1, INT32 *nx2, INT32 r1, INT32 r2, INT32 slr1, INT32 slr2, INT32 *nr1, INT32 *nr2, INT32 g1, INT32 g2, INT32 slg1, INT32 slg2, INT32 *ng1, INT32 *ng2, INT32 b1, INT32 b2, INT32 slb1, INT32 slb2, INT32 *nb1, INT32 *nb2, INT32 _y1, INT32 y2);
@@ -802,7 +802,7 @@ static void vdp2_draw_line(struct mame_bitmap *bitmap, const struct rectangle *c
 static void vdp2_draw_mosaic(struct mame_bitmap *bitmap, const struct rectangle *cliprect, UINT8 is_roz);
 static void vdp2_check_tilemap(struct mame_bitmap *bitmap, const struct rectangle *cliprect);
 static void vdp2_copy_roz_bitmap(struct mame_bitmap *bitmap, struct mame_bitmap *roz_bitmap, const struct rectangle *cliprect, int iRP, int planesizex, int planesizey, int planerenderedsizex, int planerenderedsizey);
-static INLINE int get_roz_window_pixel(int s_x,int e_x,int s_y,int e_y,int x, int y,UINT8 winenable, UINT8 winarea);
+INLINE int get_roz_window_pixel(int s_x,int e_x,int s_y,int e_y,int x, int y,UINT8 winenable, UINT8 winarea);
 static void vdp2_draw_NBG0(struct mame_bitmap *bitmap, const struct rectangle *cliprect);
 static void vdp2_draw_NBG1(struct mame_bitmap *bitmap, const struct rectangle *cliprect);
 static void vdp2_draw_NBG2(struct mame_bitmap *bitmap, const struct rectangle *cliprect);
@@ -820,9 +820,9 @@ static void vdp2_regs_w(offs_t offset, UINT16 data, UINT16 mem_mask);
 static void vdp2_state_save_postload(void);
 static int vdp2_start(void);
 static void vdp2_fade_effects(void);
-static INLINE void vdp2_get_window0_coordinates(int *s_x, int *e_x, int *s_y, int *e_y, int y);
-static INLINE void vdp2_get_window1_coordinates(int *s_x, int *e_x, int *s_y, int *e_y, int y);
-static INLINE int vdp2_window_process(int x,int y);
+INLINE void vdp2_get_window0_coordinates(int *s_x, int *e_x, int *s_y, int *e_y, int y);
+INLINE void vdp2_get_window1_coordinates(int *s_x, int *e_x, int *s_y, int *e_y, int y);
+INLINE int vdp2_window_process(int x,int y);
 static int vdp2_apply_window_on_layer(struct rectangle *cliprect);
 static void draw_sprites(struct mame_bitmap *bitmap, const struct rectangle *cliprect, UINT8 pri);
 static void vdp2_render(struct mame_bitmap *bitmap, const struct rectangle *cliprect);
@@ -1263,7 +1263,7 @@ static UINT8 read_gouraud_table(void)
 	}
 }
 
-static INLINE INT32 _shading( INT32 color, INT32 correction )
+INLINE INT32 _shading( INT32 color, INT32 correction )
 {
 	correction = (correction >> 16) & 0x1f;
 	color += (correction - 16);
@@ -5320,7 +5320,7 @@ static void vdp2_color_offset_values(int cor, int *r, int *g, int *b)
 	}
 }
 
-static INLINE rgb_t vdp2_apply_color_offset(rgb_t rgb, int ro, int go, int bo)
+INLINE rgb_t vdp2_apply_color_offset(rgb_t rgb, int ro, int go, int bo)
 {
 	int r = (int)RGB_RED(rgb) + ro;
 	int g = (int)RGB_GREEN(rgb) + go;
@@ -6023,8 +6023,8 @@ static VDP2_TLS struct
 	int s1, e1, in1;	/* window 1 */
 } vdp2_wline;
 static void vdp2_window_line(int y, int key);
-static INLINE void vdp2_get_window0_coordinates(int *s_x, int *e_x, int *s_y, int *e_y, int y);
-static INLINE void vdp2_get_window1_coordinates(int *s_x, int *e_x, int *s_y, int *e_y, int y);
+INLINE void vdp2_get_window0_coordinates(int *s_x, int *e_x, int *s_y, int *e_y, int y);
+INLINE void vdp2_get_window1_coordinates(int *s_x, int *e_x, int *s_y, int *e_y, int y);
 
 /* the runs of pixels a line shows through the windows of the current layer
    (vdp2_window_process gives 1 inside them), one entry per line, for the
@@ -6115,7 +6115,7 @@ static const struct vdp2_window_span *vdp2_window_spans_get(int y)
 }
 
 /* the settings of the windows of the current layer, as the key of the cache */
-static INLINE int vdp2_window_spans_key(void)
+INLINE int vdp2_window_spans_key(void)
 {
 	return (current_tilemap.window_control.enabled[0] ? 1 : 0)
 		| (current_tilemap.window_control.enabled[1] ? 2 : 0)
@@ -6126,7 +6126,7 @@ static INLINE int vdp2_window_spans_key(void)
 
 /* vdp2_window_spans_get for a line, with the key of the layer worked out by
    the caller once per tile: the cached line is checked here, inline */
-static INLINE const struct vdp2_window_span *vdp2_window_spans_line(int y, int key)
+INLINE const struct vdp2_window_span *vdp2_window_spans_line(int y, int key)
 {
 	if (y >= 0 && y < VDP2_WINDOW_LINES)
 	{
@@ -8262,7 +8262,7 @@ static void vdp2_copy_roz_bitmap(struct mame_bitmap *bitmap,
 	}
 }
 
-static INLINE int get_roz_window_pixel(int s_x,int e_x,int s_y,int e_y,int x, int y,UINT8 winenable, UINT8 winarea)
+INLINE int get_roz_window_pixel(int s_x,int e_x,int s_y,int e_y,int x, int y,UINT8 winenable, UINT8 winarea)
 {
 	int res;
 
@@ -9524,7 +9524,7 @@ static void vdp2_get_window0_coordinates_calc(int *s_x, int *e_x, int *s_y, int 
    entry per line. Not thread local: with the threaded video a line is only
    drawn by the thread of its strip, and the generation changes before the
    strips start */
-static INLINE void vdp2_get_window0_coordinates(int *s_x, int *e_x, int *s_y, int *e_y, int y)
+INLINE void vdp2_get_window0_coordinates(int *s_x, int *e_x, int *s_y, int *e_y, int y)
 {
 	struct vdp2_window_coord *c;
 	if (y < 0 || y >= VDP2_WINDOW_LINES)
@@ -9606,7 +9606,7 @@ static void vdp2_get_window1_coordinates_calc(int *s_x, int *e_x, int *s_y, int 
    entry per line. Not thread local: with the threaded video a line is only
    drawn by the thread of its strip, and the generation changes before the
    strips start */
-static INLINE void vdp2_get_window1_coordinates(int *s_x, int *e_x, int *s_y, int *e_y, int y)
+INLINE void vdp2_get_window1_coordinates(int *s_x, int *e_x, int *s_y, int *e_y, int y)
 {
 	struct vdp2_window_coord *c;
 	if (y < 0 || y >= VDP2_WINDOW_LINES)
@@ -9646,7 +9646,7 @@ static void vdp2_window_line(int y, int key)
 }
 
 /* same result as get_window_pixel() on both windows, a disabled window counts as 1 */
-static INLINE int vdp2_window_process(int x,int y)
+INLINE int vdp2_window_process(int x,int y)
 {
 	int en0 = current_tilemap.window_control.enabled[0];
 	int en1 = current_tilemap.window_control.enabled[1];

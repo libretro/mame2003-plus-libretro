@@ -39,6 +39,7 @@
 
 
 #include "driver.h"
+#include "state.h"
 #include "nes_apu.h"
 #include "cpu/m6502/m6502.h"
 
@@ -93,7 +94,7 @@ static char apu_queuenotfull(unsigned int chip)
 }
 
 /* ADD AN ENTRY TO THE QUEUE */
-static INLINE void apu_enqueue(unsigned int chip,unsigned char reg,unsigned char val)
+INLINE void apu_enqueue(unsigned int chip,unsigned char reg,unsigned char val)
 {
   queue_t *entry;
 
@@ -112,7 +113,7 @@ static INLINE void apu_enqueue(unsigned int chip,unsigned char reg,unsigned char
 }
 
 /* EXTRACT AN ENTRY FROM THE QUEUE */
-static INLINE queue_t * apu_dequeue(int chip)
+INLINE queue_t * apu_dequeue(int chip)
 {
   queue_t *p=&cur->queue[(cur->tail)];
 
@@ -381,7 +382,7 @@ static int8 apu_noise(noise_t *chan)
 }
 
 /* RESET DPCM PARAMETERS */
-static INLINE void apu_dpcmreset(dpcm_t *chan)
+INLINE void apu_dpcmreset(dpcm_t *chan)
 {
    chan->address = 0xC000 + (uint16) (chan->regs[2] << 6);
    chan->length = (uint16) (chan->regs[3] << 4) + 1;
@@ -456,7 +457,7 @@ static int8 apu_dpcm(dpcm_t *chan)
 }
 
 /* WRITE REGISTER VALUE */
-static INLINE void apu_regwrite(int chip,int address, uint8 value)
+INLINE void apu_regwrite(int chip,int address, uint8 value)
 {
    int chan = (address & 4) ? 1 : 0;
 
@@ -649,7 +650,7 @@ static INLINE void apu_regwrite(int chip,int address, uint8 value)
 }
 
 /* UPDATE SOUND BUFFER USING CURRENT DATA */
-static INLINE void apu_update(int chip)
+INLINE void apu_update(int chip)
 {
    static INT16 *buffer16 = NULL;
    int accum;
@@ -702,7 +703,7 @@ static INLINE void apu_update(int chip)
 }
 
 /* READ VALUES FROM REGISTERS */
-static INLINE uint8 apu_read(int chip,int address)
+INLINE uint8 apu_read(int chip,int address)
 {
   if (address == 0x0f) /*FIXED* Address $4015 has different behaviour*/
   {
@@ -722,7 +723,7 @@ static INLINE uint8 apu_read(int chip,int address)
 }
 
 /* WRITE VALUE TO TEMP REGISTRY AND QUEUE EVENT */
-static INLINE void apu_write(int chip,int address, uint8 value)
+INLINE void apu_write(int chip,int address, uint8 value)
 {
    APU[chip].regs[address]=value;
 #ifdef USE_QUEUE
@@ -736,10 +737,10 @@ static INLINE void apu_write(int chip,int address, uint8 value)
 /* EXTERNAL INTERFACE FUNCTIONS */
 
 /* REGISTER READ/WRITE FUNCTIONS */
-READ_HANDLER( NESPSG_0_r ) {return apu_read(0,offset);}
-READ_HANDLER( NESPSG_1_r ) {return apu_read(1,offset);}
-WRITE_HANDLER( NESPSG_0_w ) {apu_write(0,offset,data);}
-WRITE_HANDLER( NESPSG_1_w ) {apu_write(1,offset,data);}
+READ8_HANDLER( NESPSG_0_r ) {return apu_read(0,offset);}
+READ8_HANDLER( NESPSG_1_r ) {return apu_read(1,offset);}
+WRITE8_HANDLER( NESPSG_0_w ) {apu_write(0,offset,data);}
+WRITE8_HANDLER( NESPSG_1_w ) {apu_write(1,offset,data);}
 
 /* INITIALIZE APU SYSTEM */
 int NESPSG_sh_start(const struct MachineSound *msound)
@@ -789,6 +790,65 @@ int NESPSG_sh_start(const struct MachineSound *msound)
 
     sprintf(name,"%s #%d",sound_name(msound),i);
     mixer_set_name(channel,name);
+  }
+
+  for (i = 0;i < chip_max;i++)
+  {
+    apu_t *a = &APU[i];
+    const char *n = "nes_apu";
+    int c;
+    char s[32];
+
+    for (c = 0; c < 2; c++)
+    {
+      square_t *q = &a->squ[c];
+#define SQ_SAVE(type, field, cnt) sprintf(s, "squ%d_" #field, c); state_save_register_##type(n, i, s, &q->field, cnt)
+      SQ_SAVE(UINT8, regs[0], 4);
+      SQ_SAVE(INT32, vbl_length, 1);
+      SQ_SAVE(INT32, freq, 1);
+      SQ_SAVE(float, phaseacc, 1);
+      SQ_SAVE(float, output_vol, 1);
+      SQ_SAVE(float, env_phase, 1);
+      SQ_SAVE(float, sweep_phase, 1);
+      SQ_SAVE(UINT8, adder, 1);
+      SQ_SAVE(UINT8, env_vol, 1);
+      SQ_SAVE(INT8, enabled, 1);
+#undef SQ_SAVE
+    }
+#define CH_SAVE(type, ch, field, cnt) state_save_register_##type(n, i, #ch "_" #field, &a->ch.field, cnt)
+    CH_SAVE(UINT8, tri, regs[0], 4);
+    CH_SAVE(INT32, tri, linear_length, 1);
+    CH_SAVE(INT32, tri, vbl_length, 1);
+    CH_SAVE(INT32, tri, write_latency, 1);
+    CH_SAVE(float, tri, phaseacc, 1);
+    CH_SAVE(float, tri, output_vol, 1);
+    CH_SAVE(UINT8, tri, adder, 1);
+    CH_SAVE(INT8, tri, counter_started, 1);
+    CH_SAVE(INT8, tri, enabled, 1);
+    CH_SAVE(UINT8, noi, regs[0], 4);
+    CH_SAVE(INT32, noi, cur_pos, 1);
+    CH_SAVE(INT32, noi, vbl_length, 1);
+    CH_SAVE(float, noi, phaseacc, 1);
+    CH_SAVE(float, noi, output_vol, 1);
+    CH_SAVE(float, noi, env_phase, 1);
+    CH_SAVE(UINT8, noi, env_vol, 1);
+    CH_SAVE(INT8, noi, enabled, 1);
+    CH_SAVE(UINT8, dpcm, regs[0], 4);
+    CH_SAVE(UINT32, dpcm, address, 1);
+    CH_SAVE(UINT32, dpcm, length, 1);
+    CH_SAVE(INT32, dpcm, bits_left, 1);
+    CH_SAVE(float, dpcm, phaseacc, 1);
+    CH_SAVE(float, dpcm, output_vol, 1);
+    CH_SAVE(UINT8, dpcm, cur_byte, 1);
+    CH_SAVE(INT8, dpcm, enabled, 1);
+    CH_SAVE(INT8, dpcm, irq_occurred, 1);
+    CH_SAVE(INT8, dpcm, vol, 1);
+#undef CH_SAVE
+    state_save_register_UINT8(n, i, "regs", a->regs, 22);
+    state_save_register_UINT8(n, i, "buffer", (UINT8 *)a->buffer, buffer_size);
+#ifndef USE_QUEUE
+    state_save_register_int(n, i, "buf_pos", &a->buf_pos);
+#endif
   }
 
   return 0;

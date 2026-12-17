@@ -1,4 +1,5 @@
 #include "driver.h"
+#include "state.h"
 
 static int counter,vector_reg,imr_status;
 static data16_t es5510_dsp_ram[0x200];
@@ -80,8 +81,8 @@ static void timer_callback(int param)
 {
 	/* Only cause IRQ if the mask is set to allow it */
 	if (m68681_imr&8) {
-		cpu_irq_line_vector_w(1, 6, vector_reg);
-		cpu_set_irq_line(1, 6, ASSERT_LINE);
+		cpunum_set_input_line_vector(1, 6, vector_reg);
+		cpunum_set_input_line(1, 6, ASSERT_LINE);
 		imr_status|=0x8;
 	}
 }
@@ -89,6 +90,21 @@ static void timer_callback(int param)
 void f3_68681_reset(void)
 {
 	timer_68681 = timer_alloc(timer_callback);
+
+	state_save_register_int("f3snd", 0, "counter", &counter);
+	state_save_register_int("f3snd", 0, "vector_reg", &vector_reg);
+	state_save_register_int("f3snd", 0, "imr_status", &imr_status);
+	state_save_register_int("f3snd", 0, "timer_mode", &timer_mode);
+	state_save_register_int("f3snd", 0, "m68681_imr", &m68681_imr);
+	state_save_register_int("f3snd", 0, "es_tmp", &es_tmp);
+	state_save_register_UINT16("f3snd", 0, "es5510_dsp_ram", es5510_dsp_ram, 0x200);
+	state_save_register_UINT32("f3snd", 0, "es5510_gpr", es5510_gpr, 0xc0);
+	state_save_register_UINT32("f3snd", 0, "es5510_dram", es5510_dram, 1<<16);
+	state_save_register_UINT32("f3snd", 0, "es5510_dol_latch", &es5510_dol_latch, 1);
+	state_save_register_UINT32("f3snd", 0, "es5510_dil_latch", &es5510_dil_latch, 1);
+	state_save_register_UINT32("f3snd", 0, "es5510_dadr_latch", &es5510_dadr_latch, 1);
+	state_save_register_UINT32("f3snd", 0, "es5510_gpr_latch", &es5510_gpr_latch, 1);
+	state_save_register_UINT8("f3snd", 0, "es5510_ram_sel", &es5510_ram_sel, 1);
 }
 
 READ16_HANDLER(f3_68681_r)
@@ -104,7 +120,7 @@ READ16_HANDLER(f3_68681_r)
 
 	/* IRQ ack */
 	if (offset==0xf) {
-		cpu_set_irq_line(1, 6, CLEAR_LINE);
+		cpunum_set_input_line(1, 6, CLEAR_LINE);
 		return 0;
 	}
 

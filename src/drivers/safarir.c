@@ -38,6 +38,7 @@ TODO:
 ****************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 
@@ -48,7 +49,7 @@ static UINT8 safarir_ram_bank;
 static struct tilemap *bg_tilemap, *fg_tilemap;
 
 
-WRITE_HANDLER( safarir_ram_w )
+WRITE8_HANDLER( safarir_ram_w )
 {
 	if (safarir_ram_bank)
 		safarir_ram2[offset] = data;
@@ -58,17 +59,17 @@ WRITE_HANDLER( safarir_ram_w )
 	tilemap_mark_tile_dirty((offset & 0x0400) ? bg_tilemap : fg_tilemap, offset & 0x03ff);
 }
 
-READ_HANDLER( safarir_ram_r )
+READ8_HANDLER( safarir_ram_r )
 {
 	return safarir_ram_bank ? safarir_ram2[offset] : safarir_ram1[offset];
 }
 
-WRITE_HANDLER( safarir_scroll_w )
+WRITE8_HANDLER( safarir_scroll_w )
 {
 	tilemap_set_scrollx(bg_tilemap, 0, data);
 }
 
-WRITE_HANDLER( safarir_ram_bank_w )
+WRITE8_HANDLER( safarir_ram_bank_w )
 {
 	safarir_ram_bank = data & 0x01;
 
@@ -165,7 +166,7 @@ static UINT8 port_last;
 static UINT8 port_last2;
 
 
-WRITE_HANDLER( safarir_audio_w )
+WRITE8_HANDLER( safarir_audio_w )
 {
 	UINT8 rising_bits = data & ~port_last;
 
@@ -242,21 +243,18 @@ static PALETTE_INIT( safarir )
 }
 
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x17ff, MRA_ROM },
-	{ 0x2000, 0x27ff, safarir_ram_r },
-	{ 0x3800, 0x38ff, input_port_0_r },
-	{ 0x3c00, 0x3cff, input_port_1_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x17ff, MWA_ROM },
-	{ 0x2000, 0x27ff, safarir_ram_w, &safarir_ram1, &safarir_ram_size },
-	{ 0x2800, 0x28ff, safarir_ram_bank_w },
-	{ 0x2c00, 0x2cff, safarir_scroll_w },
-	{ 0x3000, 0x30ff, safarir_audio_w },	/* goes to SN76477 */
-	{ 0x8000, 0x87ff, MWA_NOP, &safarir_ram2 },	/* only here to initialize pointer */
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x17ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x2000, 0x27ff) AM_READWRITE(safarir_ram_r, safarir_ram_w) AM_BASE(&safarir_ram1) AM_SIZE(&safarir_ram_size)
+	AM_RANGE(0x2800, 0x28ff) AM_WRITE(safarir_ram_bank_w)
+	AM_RANGE(0x2c00, 0x2cff) AM_WRITE(safarir_scroll_w)
+	AM_RANGE(0x3000, 0x30ff) AM_WRITE(safarir_audio_w)	/* goes to SN76477 */
+	AM_RANGE(0x3800, 0x38ff) AM_READ(input_port_0_r)
+	AM_RANGE(0x3c00, 0x3cff) AM_READ(input_port_1_r)
+	AM_RANGE(0x8000, 0x87ff) AM_WRITE(MWA8_NOP) AM_BASE(&safarir_ram2)	/* only here to initialize pointer */
+	AM_RANGE(0x3100, 0x7fff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x8800, 0xffff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( safarir )
@@ -341,7 +339,7 @@ static MACHINE_DRIVER_START( safarir )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(8080, 18000000/8)	/* 2.25 MHz ? */
-	MDRV_CPU_MEMORY(readmem, writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -408,6 +406,12 @@ DRIVER_INIT( safarir )
 
 	port_last = 0;
 	port_last2 = 0;
+
+	state_save_register_UINT8("safarir", 0, "ram1", safarir_ram1, safarir_ram_size);
+	state_save_register_UINT8("safarir", 0, "ram2", safarir_ram2, safarir_ram_size);
+	state_save_register_UINT8("safarir", 0, "ram_bank", &safarir_ram_bank, 1);
+	state_save_register_UINT8("safarir", 0, "port_last", &port_last, 1);
+	state_save_register_UINT8("safarir", 0, "port_last2", &port_last2, 1);
 }
 
 

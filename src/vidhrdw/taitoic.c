@@ -583,7 +583,7 @@ Newer version of the I/O chip ?
 		dstp = (UINT8 *)((UINT8 *)bitmapp->line[0] + dy * ty / sizeof(type)) + tx;	\
 	}
 
-static INLINE void taitoic_drawscanline(
+INLINE void taitoic_drawscanline(
 		struct mame_bitmap *bitmap,int x,int y,
 		const UINT16 *src,int transparent,UINT32 orient,int pri, const struct rectangle *cliprect)
 {
@@ -624,56 +624,31 @@ static INLINE void taitoic_drawscanline(
    only CPU#0 is of interest. If in doubt, check the routine. */
 
 
+static int has_write_handler(int cpunum, write16_handler handler)
+{
+	const struct address_map_t *map;
+	for (map = memory_get_map(cpunum, ADDRESS_SPACE_PROGRAM); map && !IS_AMENTRY_END(map); map++)
+		if (map->write.handler16 == handler)
+			return 1;
+	
+	return 0;
+}
+
 int number_of_TC0100SCN(void)
 {
 	int has_chip[3] = {0,0,0};
-	const struct Memory_WriteAddress16 *mwa;
 
 	/* scan the memory handlers and see how many TC0100SCN are used */
+	if (has_write_handler(0, TC0100SCN_word_0_w) ||
+		has_write_handler(0, TC0100SCN_dual_screen_w) ||
+		has_write_handler(0, TC0100SCN_triple_screen_w))
+		has_chip[0] = 1;
 
-	mwa = Machine->drv->cpu[0].memory_write;
-	if (mwa)
-	{
-		while (!IS_MEMPORT_END(mwa))
-		{
-			if (!IS_MEMPORT_MARKER(mwa))
-			{
-				if ((mwa->handler == TC0100SCN_word_0_w) ||
-					(mwa->handler == TC0100SCN_dual_screen_w) ||
-					(mwa->handler == TC0100SCN_triple_screen_w))
-				has_chip[0] = 1;
-			}
-			mwa++;
-		}
-	}
+	if (has_write_handler(0, TC0100SCN_word_1_w))
+		has_chip[1] = 1;
 
-	mwa = Machine->drv->cpu[0].memory_write;
-	if (mwa)
-	{
-		while (!IS_MEMPORT_END(mwa))
-		{
-			if (!IS_MEMPORT_MARKER(mwa))
-			{
-				if (mwa->handler == TC0100SCN_word_1_w)
-					has_chip[1] = 1;
-			}
-			mwa++;
-		}
-	}
-
-	mwa = Machine->drv->cpu[0].memory_write;
-	if (mwa)
-	{
-		while (!IS_MEMPORT_END(mwa))
-		{
-			if (!IS_MEMPORT_MARKER(mwa))
-			{
-				if (mwa->handler == TC0100SCN_word_2_w)
-					has_chip[2] = 1;
-			}
-			mwa++;
-		}
-	}
+	if (has_write_handler(0, TC0100SCN_word_2_w))
+		has_chip[2] = 1;
 
 	/* Catch illegal configurations */
 	/* TODO: we should give an appropriate warning */
@@ -690,218 +665,53 @@ int number_of_TC0100SCN(void)
 
 int has_TC0110PCR(void)
 {
-	const struct Memory_WriteAddress16 *mwa;
-
-	/* scan the memory handlers and see if the TC0110PCR is used */
-
-	mwa = Machine->drv->cpu[0].memory_write;
-	if (mwa)
-	{
-		while (!IS_MEMPORT_END(mwa))
-		{
-			if (!IS_MEMPORT_MARKER(mwa))
-			{
-				if ((mwa->handler == TC0110PCR_word_w) || (mwa->handler == TC0110PCR_step1_word_w) ||
-					(mwa->handler == TC0110PCR_step1_rbswap_word_w) || (mwa->handler == TC0110PCR_step1_4bpg_word_w))
-					return 1;
-			}
-			mwa++;
-		}
-	}
-
-	return 0;
+	return	has_write_handler(0, TC0110PCR_word_w) ||
+			has_write_handler(0, TC0110PCR_step1_word_w) ||
+			has_write_handler(0, TC0110PCR_step1_rbswap_word_w) ||
+			has_write_handler(0, TC0110PCR_step1_4bpg_word_w);
 }
 
 int has_second_TC0110PCR(void)
 {
-	const struct Memory_WriteAddress16 *mwa;
-
-	/* scan the memory handlers and see if a second TC0110PCR is used */
-
-	mwa = Machine->drv->cpu[0].memory_write;
-	if (mwa)
-	{
-		while (!IS_MEMPORT_END(mwa))
-		{
-			if (!IS_MEMPORT_MARKER(mwa))
-			{
-				if (mwa->handler == TC0110PCR_step1_word_1_w)
-					return 1;
-			}
-			mwa++;
-		}
-	}
-
-	return 0;
+	return	has_write_handler(0, TC0110PCR_step1_word_1_w);
 }
 
 int has_third_TC0110PCR(void)
 {
-	const struct Memory_WriteAddress16 *mwa;
-
-	/* scan the memory handlers and see if a third TC0110PCR is used */
-
-	mwa = Machine->drv->cpu[0].memory_write;
-	if (mwa)
-	{
-		while (!IS_MEMPORT_END(mwa))
-		{
-			if (!IS_MEMPORT_MARKER(mwa))
-			{
-				if (mwa->handler == TC0110PCR_step1_word_2_w)
-					return 1;
-			}
-			mwa++;
-		}
-	}
-
-	return 0;
+	return	has_write_handler(0, TC0110PCR_step1_word_2_w);
 }
 
 
 int has_TC0150ROD(void)
 {
-	const struct Memory_WriteAddress16 *mwa;
-
-	/* scan the memory handlers for cpus 0-2 and see if the TC0150ROD is used */
-
-	mwa = Machine->drv->cpu[0].memory_write;
-	if (mwa)
-	{
-		while (!IS_MEMPORT_END(mwa))
-		{
-			if (!IS_MEMPORT_MARKER(mwa))
-			{
-				if (mwa->handler == TC0150ROD_word_w)
-					return 1;
-			}
-			mwa++;
-		}
-	}
-
-	mwa = Machine->drv->cpu[1].memory_write;
-	if (mwa)
-	{
-		while (!IS_MEMPORT_END(mwa))
-		{
-			if (!IS_MEMPORT_MARKER(mwa))
-			{
-				if (mwa->handler == TC0150ROD_word_w)
-					return 1;
-			}
-			mwa++;
-		}
-	}
-
-	mwa = Machine->drv->cpu[2].memory_write;	/* needed if Z80 sandwiched between 68Ks */
-	if (mwa)
-	{
-		while (!IS_MEMPORT_END(mwa))
-		{
-			if (!IS_MEMPORT_MARKER(mwa))
-			{
-				if (mwa->handler == TC0150ROD_word_w)
-					return 1;
-			}
-			mwa++;
-		}
-	}
-
-	return 0;
+	return	has_write_handler(0, TC0150ROD_word_w) ||
+			has_write_handler(1, TC0150ROD_word_w) ||
+			has_write_handler(2, TC0150ROD_word_w);
 }
 
 
 int has_TC0280GRD(void)
 {
-	const struct Memory_WriteAddress16 *mwa;
-
-	/* scan the memory handlers and see if the TC0280GRD is used */
-	mwa = Machine->drv->cpu[0].memory_write;
-	if (mwa)
-	{
-		while (!IS_MEMPORT_END(mwa))
-		{
-			if (!IS_MEMPORT_MARKER(mwa))
-			{
-				if (mwa->handler == TC0280GRD_word_w)
-					return 1;
-			}
-			mwa++;
-		}
-	}
-
-	return 0;
+	return	has_write_handler(0, TC0280GRD_word_w);
 }
 
 
 int has_TC0360PRI(void)
 {
-	const struct Memory_WriteAddress16 *mwa;
-
-	/* scan the memory handlers and see if the TC0360PRI is used */
-	mwa = Machine->drv->cpu[0].memory_write;
-	if (mwa)
-	{
-		while (!IS_MEMPORT_END(mwa))
-		{
-			if (!IS_MEMPORT_MARKER(mwa))
-			{
-				if ((mwa->handler == TC0360PRI_halfword_w) ||
-						(mwa->handler == TC0360PRI_halfword_swap_w))
-					return 1;
-			}
-			mwa++;
-		}
-	}
-
-	return 0;
+	return	has_write_handler(0, TC0360PRI_halfword_w) ||
+			has_write_handler(0, TC0360PRI_halfword_swap_w);
 }
 
 
 int has_TC0430GRW(void)
 {
-	const struct Memory_WriteAddress16 *mwa;
-
-	/* scan the memory handlers and see if the TC0430GRW is used */
-	mwa = Machine->drv->cpu[0].memory_write;
-	if (mwa)
-	{
-		while (!IS_MEMPORT_END(mwa))
-		{
-			if (!IS_MEMPORT_MARKER(mwa))
-			{
-				if (mwa->handler == TC0430GRW_word_w)
-					return 1;
-			}
-			mwa++;
-		}
-	}
-
-	return 0;
+	return	has_write_handler(0, TC0430GRW_word_w);
 }
 
 
 int has_TC0480SCP(void)
 {
-	const struct Memory_WriteAddress16 *mwa;
-
-	/* scan the memory handlers and see if the TC0480SCP is used */
-
-	mwa = Machine->drv->cpu[0].memory_write;
-	if (mwa)
-	{
-		while (!IS_MEMPORT_END(mwa))
-		{
-			if (!IS_MEMPORT_MARKER(mwa))
-			{
-				if (mwa->handler == TC0480SCP_word_w)
-					return 1;
-			}
-			mwa++;
-		}
-	}
-
-	return 0;
+	return	has_write_handler(0, TC0480SCP_word_w);
 }
 
 
@@ -927,7 +737,7 @@ static struct tilemap *PC080SN_tilemap[PC080SN_MAX_CHIPS][2];
 static int PC080SN_bg_gfx[PC080SN_MAX_CHIPS];
 static int PC080SN_yinvert,PC080SN_dblwidth;
 
-static INLINE void common_get_PC080SN_bg_tile_info(data16_t *ram,int gfxnum,int tile_index)
+INLINE void common_get_PC080SN_bg_tile_info(data16_t *ram,int gfxnum,int tile_index)
 {
 	UINT16 code,attr;
 
@@ -949,7 +759,7 @@ static INLINE void common_get_PC080SN_bg_tile_info(data16_t *ram,int gfxnum,int 
 			TILE_FLIPYX((attr & 0xc000) >> 14))
 }
 
-static INLINE void common_get_PC080SN_fg_tile_info(data16_t *ram,int gfxnum,int tile_index)
+INLINE void common_get_PC080SN_fg_tile_info(data16_t *ram,int gfxnum,int tile_index)
 {
 	UINT16 code,attr;
 
@@ -1497,6 +1307,7 @@ int PC090OJ_vh_start(int gfxnum,int x_offset,int y_offset,int use_buffer)
 	state_save_register_UINT16("PC090OJ", 0, "memory", PC090OJ_ram, PC090OJ_RAM_SIZE/2);
 	state_save_register_UINT16("PC090OJb", 0, "memory", PC090OJ_ram_buffered, PC090OJ_RAM_SIZE/2);
 	state_save_register_UINT16("PC090OJc", 0, "register", &PC090OJ_ctrl, 1);
+	state_save_register_UINT16("PC090OJd", 0, "sprite_ctrl", &PC090OJ_sprite_ctrl, 1);
 
 /*	state_save_register_func_postload(PC090OJ_restore);*/
 
@@ -2348,7 +2159,7 @@ static int TC0100SCN_gfxbank,TC0100SCN_chip_colbank[3],TC0100SCN_colbank[3];
 static int TC0100SCN_dblwidth[TC0100SCN_MAX_CHIPS];
 
 
-static INLINE void common_get_bg0_tile_info(data16_t *ram,int gfxnum,int tile_index,int colbank,int dblwidth)
+INLINE void common_get_bg0_tile_info(data16_t *ram,int gfxnum,int tile_index,int colbank,int dblwidth)
 {
 	int code,attr;
 
@@ -2370,7 +2181,7 @@ static INLINE void common_get_bg0_tile_info(data16_t *ram,int gfxnum,int tile_in
 			TILE_FLIPYX((attr & 0xc000) >> 14))
 }
 
-static INLINE void common_get_bg1_tile_info(data16_t *ram,int gfxnum,int tile_index,int colbank,int dblwidth)
+INLINE void common_get_bg1_tile_info(data16_t *ram,int gfxnum,int tile_index,int colbank,int dblwidth)
 {
 	int code,attr;
 
@@ -2392,7 +2203,7 @@ static INLINE void common_get_bg1_tile_info(data16_t *ram,int gfxnum,int tile_in
 			TILE_FLIPYX((attr & 0xc000) >> 14))
 }
 
-static INLINE void common_get_tx_tile_info(data16_t *ram,int gfxnum,int tile_index,int colbank,int dblwidth)
+INLINE void common_get_tx_tile_info(data16_t *ram,int gfxnum,int tile_index,int colbank,int dblwidth)
 {
 	int attr = ram[tile_index];
 
@@ -3273,7 +3084,7 @@ int TC0360PRI_vh_start(void)
 	return 0;
 }
 
-WRITE_HANDLER( TC0360PRI_w )
+WRITE8_HANDLER( TC0360PRI_w )
 {
 	TC0360PRI_regs[offset] = data;
 
@@ -3345,7 +3156,7 @@ static int TC0480SCP_text_xoffs,TC0480SCP_text_yoffs;
 static int TC0480SCP_flip_xoffs,TC0480SCP_flip_yoffs;
 
 
-static INLINE void common_get_tc0480bg_tile_info(data16_t *ram,int gfxnum,int tile_index)
+INLINE void common_get_tc0480bg_tile_info(data16_t *ram,int gfxnum,int tile_index)
 {
 	int code = ram[2*tile_index + 1] & 0x7fff;
 	int attr = ram[2*tile_index];
@@ -3356,7 +3167,7 @@ static INLINE void common_get_tc0480bg_tile_info(data16_t *ram,int gfxnum,int ti
 			TILE_FLIPYX((attr & 0xc000) >> 14))
 }
 
-static INLINE void common_get_tc0480tx_tile_info(data16_t *ram,int gfxnum,int tile_index)
+INLINE void common_get_tc0480tx_tile_info(data16_t *ram,int gfxnum,int tile_index)
 {
 	int shift = 0;
 	int attr = ram[tile_index];
@@ -3476,62 +3287,44 @@ static void TC0480SCP_restore_scroll(void)
 {
 	int reg;
 	int flip = TC0480SCP_ctrl[0xf] & 0x40;
+	int tflip = flip ? (TILEMAP_FLIPX | TILEMAP_FLIPY) : 0;
 
-	tilemap_set_flip(TC0480SCP_tilemap[0][0],flip);
-	tilemap_set_flip(TC0480SCP_tilemap[1][0],flip);
-	tilemap_set_flip(TC0480SCP_tilemap[2][0],flip);
-	tilemap_set_flip(TC0480SCP_tilemap[3][0],flip);
-	tilemap_set_flip(TC0480SCP_tilemap[4][0],flip);
+	TC0480SCP_pri_reg = TC0480SCP_ctrl[0xf];
 
-	tilemap_set_flip(TC0480SCP_tilemap[0][1],flip);
-	tilemap_set_flip(TC0480SCP_tilemap[1][1],flip);
-	tilemap_set_flip(TC0480SCP_tilemap[2][1],flip);
-	tilemap_set_flip(TC0480SCP_tilemap[3][1],flip);
-	tilemap_set_flip(TC0480SCP_tilemap[4][1],flip);
+	tilemap_set_flip(TC0480SCP_tilemap[0][0],tflip);
+	tilemap_set_flip(TC0480SCP_tilemap[1][0],tflip);
+	tilemap_set_flip(TC0480SCP_tilemap[2][0],tflip);
+	tilemap_set_flip(TC0480SCP_tilemap[3][0],tflip);
+	tilemap_set_flip(TC0480SCP_tilemap[4][0],tflip);
 
-	reg = TC0480SCP_ctrl[0];
-	if (!flip)  reg = -reg;
-	TC0480SCP_bgscrollx[0] = reg;
+	tilemap_set_flip(TC0480SCP_tilemap[0][1],tflip);
+	tilemap_set_flip(TC0480SCP_tilemap[1][1],tflip);
+	tilemap_set_flip(TC0480SCP_tilemap[2][1],tflip);
+	tilemap_set_flip(TC0480SCP_tilemap[3][1],tflip);
+	tilemap_set_flip(TC0480SCP_tilemap[4][1],tflip);
 
-	reg = TC0480SCP_ctrl[1] + 4;
-	if (!flip)  reg = -reg;
-	TC0480SCP_bgscrollx[1] = reg;
+	for (reg = 0; reg < 4; reg++)
+	{
+		data16_t x = TC0480SCP_ctrl[reg] + 4 * reg;
+		data16_t y = TC0480SCP_ctrl[4 + reg];
+		if (!flip)  x = -x;
+		if (flip)   y = -y;
+		TC0480SCP_bgscrollx[reg] = x;
+		TC0480SCP_bgscrolly[reg] = y;
+	}
 
-	reg = TC0480SCP_ctrl[2] + 8;
-	if (!flip)  reg = -reg;
-	TC0480SCP_bgscrollx[2] = reg;
-
-	reg = TC0480SCP_ctrl[3] + 12;
-	if (!flip)  reg = -reg;
-	TC0480SCP_bgscrollx[3] = reg;
-
-	reg = TC0480SCP_ctrl[4];
-	if (!flip)  reg = -reg;
-	TC0480SCP_bgscrolly[0] = reg;
-
-	reg = TC0480SCP_ctrl[5];
-	if (!flip)  reg = -reg;
-	TC0480SCP_bgscrolly[1] = reg;
-
-	reg = TC0480SCP_ctrl[6];
-	if (!flip)  reg = -reg;
-	TC0480SCP_bgscrolly[2] = reg;
-
-	reg = TC0480SCP_ctrl[7];
-	if (!flip)  reg = -reg;
-	TC0480SCP_bgscrolly[3] = reg;
-
-	reg = TC0480SCP_ctrl[0x0c];
-	if (!flip)	reg -= TC0480SCP_text_xoffs;
-	if (flip)	reg += TC0480SCP_text_xoffs;
-	tilemap_set_scrollx(TC0480SCP_tilemap[4][0], 0, -reg);
-	tilemap_set_scrollx(TC0480SCP_tilemap[4][1], 0, -reg);
-
-	reg = TC0480SCP_ctrl[0x0d];
-	if (!flip)	reg -= TC0480SCP_text_yoffs;
-	if (flip)	reg += TC0480SCP_text_yoffs;
-	tilemap_set_scrolly(TC0480SCP_tilemap[4][0], 0, -reg);
-	tilemap_set_scrolly(TC0480SCP_tilemap[4][1], 0, -reg);
+	{
+		data16_t tx = TC0480SCP_ctrl[0x0c];
+		data16_t ty = TC0480SCP_ctrl[0x0d];
+		if (!flip)	tx -= TC0480SCP_text_xoffs;
+		if (flip)	tx += TC0480SCP_text_xoffs;
+		if (!flip)	ty -= TC0480SCP_text_yoffs;
+		if (flip)	ty += TC0480SCP_text_yoffs;
+		tilemap_set_scrollx(TC0480SCP_tilemap[4][0], 0, -tx);
+		tilemap_set_scrollx(TC0480SCP_tilemap[4][1], 0, -tx);
+		tilemap_set_scrolly(TC0480SCP_tilemap[4][0], 0, -ty);
+		tilemap_set_scrolly(TC0480SCP_tilemap[4][1], 0, -ty);
+	}
 }
 
 
@@ -5242,6 +5035,8 @@ int TC0110PCR_vh_start(void)
 	state_save_register_UINT16("TC0110PCR-0", 0, "memory", TC0110PCR_ram[0],
 		TC0110PCR_RAM_SIZE * sizeof(*TC0110PCR_ram[0]) / 2);
 	state_save_register_func_postload(TC0110PCR_restore_cols_0);
+	state_save_register_int("TC0110PCR-0", 0, "addr", &TC0110PCR_addr[0]);
+	state_save_register_int("TC0110PCR-0", 0, "type", &TC0110PCR_type);
 
 	TC0110PCR_type = 0;	/* default, xBBBBBGGGGGRRRRR */
 
@@ -5257,6 +5052,7 @@ int TC0110PCR_1_vh_start(void)
 	state_save_register_UINT16("TC0110PCR-1", 0, "memory", TC0110PCR_ram[1],
 		TC0110PCR_RAM_SIZE * sizeof(*TC0110PCR_ram[1])/2);
 	state_save_register_func_postload(TC0110PCR_restore_cols_1);
+	state_save_register_int("TC0110PCR-1", 0, "addr", &TC0110PCR_addr[1]);
 
 	return 0;
 }
@@ -5270,6 +5066,7 @@ int TC0110PCR_2_vh_start(void)
 	state_save_register_UINT16("TC0110PCR-2", 0, "memory", TC0110PCR_ram[2],
 		TC0110PCR_RAM_SIZE * sizeof(*TC0110PCR_ram[2])/2);
 	state_save_register_func_postload(TC0110PCR_restore_cols_2);
+	state_save_register_int("TC0110PCR-2", 0, "addr", &TC0110PCR_addr[2]);
 
 	return 0;
 }
@@ -5524,7 +5321,13 @@ log_cb(RETRO_LOG_DEBUG, LOGPRE "PC %06x: warning - write %04x to TC0110PCR addre
 static data8_t TC0220IOC_regs[8];
 static data8_t TC0220IOC_port;
 
-READ_HANDLER( TC0220IOC_r )
+void TC0220IOC_register_state(void)
+{
+	state_save_register_UINT8("TC0220IOC", 0, "regs", TC0220IOC_regs, 8);
+	state_save_register_UINT8("TC0220IOC", 0, "port", &TC0220IOC_port, 1);
+}
+
+READ8_HANDLER( TC0220IOC_r )
 {
 	switch (offset)
 	{
@@ -5552,7 +5355,7 @@ log_cb(RETRO_LOG_DEBUG, LOGPRE "PC %06x: warning - read TC0220IOC address %02x\n
 	}
 }
 
-WRITE_HANDLER( TC0220IOC_w )
+WRITE8_HANDLER( TC0220IOC_w )
 {
 	TC0220IOC_regs[offset] = data;
 
@@ -5579,22 +5382,22 @@ log_cb(RETRO_LOG_DEBUG, LOGPRE "PC %06x: warning - write %02x to TC0220IOC addre
 	}
 }
 
-READ_HANDLER( TC0220IOC_port_r )
+READ8_HANDLER( TC0220IOC_port_r )
 {
 	return TC0220IOC_port;
 }
 
-WRITE_HANDLER( TC0220IOC_port_w )
+WRITE8_HANDLER( TC0220IOC_port_w )
 {
 	TC0220IOC_port = data;
 }
 
-READ_HANDLER( TC0220IOC_portreg_r )
+READ8_HANDLER( TC0220IOC_portreg_r )
 {
 	return TC0220IOC_r(TC0220IOC_port);
 }
 
-WRITE_HANDLER( TC0220IOC_portreg_w )
+WRITE8_HANDLER( TC0220IOC_portreg_w )
 {
 	TC0220IOC_w(TC0220IOC_port, data);
 }
@@ -5685,7 +5488,7 @@ log_cb(RETRO_LOG_DEBUG, LOGPRE "CPU #0 PC %06x: warning - write to LSB of TC0220
 
 static data8_t TC0510NIO_regs[8];
 
-READ_HANDLER( TC0510NIO_r )
+READ8_HANDLER( TC0510NIO_r )
 {
 	switch (offset)
 	{
@@ -5713,7 +5516,7 @@ log_cb(RETRO_LOG_DEBUG, LOGPRE "PC %06x: warning - read TC0510NIO address %02x\n
 	}
 }
 
-WRITE_HANDLER( TC0510NIO_w )
+WRITE8_HANDLER( TC0510NIO_w )
 {
 	TC0510NIO_regs[offset] = data;
 
@@ -5768,7 +5571,7 @@ WRITE16_HANDLER( TC0510NIO_halfword_wordswap_w )
 
 static data8_t TC0640FIO_regs[8];
 
-READ_HANDLER( TC0640FIO_r )
+READ8_HANDLER( TC0640FIO_r )
 {
 	switch (offset)
 	{
@@ -5796,7 +5599,7 @@ log_cb(RETRO_LOG_DEBUG, LOGPRE "PC %06x: warning - read TC0640FIO address %02x\n
 	}
 }
 
-WRITE_HANDLER( TC0640FIO_w )
+WRITE8_HANDLER( TC0640FIO_w )
 {
 	TC0640FIO_regs[offset] = data;
 

@@ -134,12 +134,6 @@ static int m_vblank_frame;
  *  Helpers
  *************************************/
 
-static INLINE float u2f(UINT32 v)
-{
-	union { float f; UINT32 u; } x;
-	x.u = v;
-	return x.f;
-}
 
 /* float to int as x86 converts it (MAME's reference): NaN and values out
    of range give INT_MIN. C leaves them undefined and other CPUs (PowerPC,
@@ -170,13 +164,13 @@ static int m1_lround(double v)
 	return (int)(long)r;
 }
 
-static INLINE float vec3_dot(const struct m1_vec3 *a, const struct m1_vec3 *b)
+INLINE float vec3_dot(const struct m1_vec3 *a, const struct m1_vec3 *b)
 {
 	return a->x * b->x + a->y * b->y + a->z * b->z;
 }
 
 /* glm::normalize: v * inversesqrt(dot(v, v)) */
-static INLINE void vec3_normalize(struct m1_vec3 *v)
+INLINE void vec3_normalize(struct m1_vec3 *v)
 {
 	float inv = 1.0f / (float)sqrt((double)vec3_dot(v, v));
 	v->x *= inv;
@@ -219,14 +213,14 @@ static UINT32 rgb_to_pen(UINT32 rgb)
 	return (r << m_pen_shift[0]) | (g << m_pen_shift[1]) | (b << m_pen_shift[2]);
 }
 
-static INLINE UINT32 get_pixel(struct mame_bitmap *bitmap, int x, int y)
+INLINE UINT32 get_pixel(struct mame_bitmap *bitmap, int x, int y)
 {
 	if (bitmap->depth == 32)
 		return ((UINT32 *)bitmap->line[y])[x];
 	return ((UINT16 *)bitmap->line[y])[x];
 }
 
-static INLINE void set_pixel(struct mame_bitmap *bitmap, int x, int y, UINT32 pen)
+INLINE void set_pixel(struct mame_bitmap *bitmap, int x, int y, UINT32 pen)
 {
 	if (bitmap->depth == 32)
 		((UINT32 *)bitmap->line[y])[x] = pen;

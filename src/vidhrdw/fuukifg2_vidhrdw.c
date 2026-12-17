@@ -93,6 +93,8 @@ PALETTE_INIT( fuuki16 )
 		palette_set_color(pen,0,0,0);
 }
 
+void fuuki16_driver_register_state(void);
+
 VIDEO_START( fuuki16 )
 {
 	tilemap_0 = tilemap_create(	get_tile_info_0, tilemap_scan_rows,
@@ -117,6 +119,7 @@ VIDEO_START( fuuki16 )
 
 	Machine->gfx[2]->color_granularity=16; /* 256 colour tiles with palette selectable on 16 colour boundaries */
 
+	fuuki16_driver_register_state();
 	return 0;
 }
 

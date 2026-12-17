@@ -21,74 +21,75 @@ unsigned char *jackal_spritebank = 0;
 
 MACHINE_INIT( jackal )
 {
-	cpu_setbank(1,&((memory_region(REGION_CPU1))[0x4000]));
+	memory_configure_bank(1, 0, 2, memory_region(REGION_CPU1) + 0x4000, 0x10000);
+	memory_set_bank(1, 0);
  	jackal_rambank = &((memory_region(REGION_CPU1))[0]);
 	jackal_spritebank = &((memory_region(REGION_CPU1))[0]);
 }
 
 
 
-READ_HANDLER( jackal_zram_r )
+READ8_HANDLER( jackal_zram_r )
 {
 	return jackal_rambank[0x0020+offset];
 }
 
 
-READ_HANDLER( jackal_commonram_r )
+READ8_HANDLER( jackal_commonram_r )
 {
 	return jackal_rambank[0x0060+offset];
 }
 
 
-READ_HANDLER( jackal_commonram1_r )
+READ8_HANDLER( jackal_commonram1_r )
 {
 	return (memory_region(REGION_CPU1))[0x0060+offset];
 }
 
 
-READ_HANDLER( jackal_voram_r )
+READ8_HANDLER( jackal_voram_r )
 {
 	return jackal_rambank[0x2000+offset];
 }
 
 
-READ_HANDLER( jackal_spriteram_r )
+READ8_HANDLER( jackal_spriteram_r )
 {
 	return jackal_spritebank[0x3000+offset];
 }
 
 
-WRITE_HANDLER( jackal_rambank_w )
+WRITE8_HANDLER( jackal_rambank_w )
 {
 if (data & 0xc4) usrintf_showmessage("jackal_rambank_w %02x",data);
 	coin_counter_w(0,data & 0x01);
 	coin_counter_w(1,data & 0x02);
 	jackal_rambank = &((memory_region(REGION_CPU1))[((data & 0x10) << 12)]);
 	jackal_spritebank = &((memory_region(REGION_CPU1))[((data & 0x08) << 13)]);
-	cpu_setbank(1,&((memory_region(REGION_CPU1))[((data & 0x20) << 11) + 0x4000]));
+	memory_set_bank(1, (data & 0x20) >> 5);
 }
 
 
-WRITE_HANDLER( jackal_zram_w )
+WRITE8_HANDLER( jackal_zram_w )
 {
 	jackal_rambank[0x0020+offset] = data;
 }
 
 
-WRITE_HANDLER( jackal_commonram_w )
+WRITE8_HANDLER( jackal_commonram_w )
 {
 	jackal_rambank[0x0060+offset] = data;
 }
 
 
-WRITE_HANDLER( jackal_commonram1_w )
+WRITE8_HANDLER( jackal_commonram1_w )
 {
 	(memory_region(REGION_CPU1))[0x0060+offset] = data;
 	(memory_region(REGION_CPU2))[0x6060+offset] = data;
 }
 
 
-WRITE_HANDLER( jackal_voram_w )
+WRITE8_HANDLER( jackal_voram_w )
 {
 	if ((offset & 0xF800) == 0)
 	{
@@ -98,7 +99,7 @@ WRITE_HANDLER( jackal_voram_w )
 }
 
 
-WRITE_HANDLER( jackal_spriteram_w )
+WRITE8_HANDLER( jackal_spriteram_w )
 {
 	jackal_spritebank[0x3000+offset] = data;
 }

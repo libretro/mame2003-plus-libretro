@@ -5,6 +5,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 
@@ -69,6 +70,15 @@ static int command7(void);
  *
  *************************************/
 
+static void victory_video_postload(void)
+{
+	memset(bgdirty, 1, 32 * 32);
+	memset(chardirty, 1, 256);
+	memset(scandirty, 1, 512);
+}
+
+void victory_driver_register_state(void);
+
 VIDEO_START( victory )
 {
 	/* allocate bitmapram */
@@ -104,6 +114,39 @@ VIDEO_START( victory )
 	memset(&micro, 0, sizeof(micro));
 	micro.timer = timer_alloc(NULL);
 
+	state_save_register_UINT8("victory", 0, "paletteram", paletteram, 0x200);
+	state_save_register_UINT8("victory", 0, "rram", rram, 0x4000);
+	state_save_register_UINT8("victory", 0, "gram", gram, 0x4000);
+	state_save_register_UINT8("victory", 0, "bram", bram, 0x4000);
+	state_save_register_UINT8("victory", 0, "bgbitmap", bgbitmap, 256 * 256);
+	state_save_register_UINT8("victory", 0, "fgbitmap", fgbitmap, 256 * 256);
+	state_save_register_UINT8("victory", 0, "vblank_irq", &vblank_irq, 1);
+	state_save_register_UINT8("victory", 0, "fgcoll", &fgcoll, 1);
+	state_save_register_UINT8("victory", 0, "fgcollx", &fgcollx, 1);
+	state_save_register_UINT8("victory", 0, "fgcolly", &fgcolly, 1);
+	state_save_register_UINT8("victory", 0, "bgcoll", &bgcoll, 1);
+	state_save_register_UINT8("victory", 0, "bgcollx", &bgcollx, 1);
+	state_save_register_UINT8("victory", 0, "bgcolly", &bgcolly, 1);
+	state_save_register_UINT8("victory", 0, "scrollx", &scrollx, 1);
+	state_save_register_UINT8("victory", 0, "scrolly", &scrolly, 1);
+	state_save_register_UINT8("victory", 0, "update_complete", &update_complete, 1);
+	state_save_register_UINT8("victory", 0, "video_control", &video_control, 1);
+	state_save_register_UINT16("victory_micro", 0, "i", &micro.i, 1);
+	state_save_register_UINT16("victory_micro", 0, "pc", &micro.pc, 1);
+	state_save_register_UINT8("victory_micro", 0, "r", &micro.r, 1);
+	state_save_register_UINT8("victory_micro", 0, "g", &micro.g, 1);
+	state_save_register_UINT8("victory_micro", 0, "b", &micro.b, 1);
+	state_save_register_UINT8("victory_micro", 0, "x", &micro.x, 1);
+	state_save_register_UINT8("victory_micro", 0, "xp", &micro.xp, 1);
+	state_save_register_UINT8("victory_micro", 0, "y", &micro.y, 1);
+	state_save_register_UINT8("victory_micro", 0, "yp", &micro.yp, 1);
+	state_save_register_UINT8("victory_micro", 0, "cmd", &micro.cmd, 1);
+	state_save_register_UINT8("victory_micro", 0, "cmdlo", &micro.cmdlo, 1);
+	state_save_register_UINT8("victory_micro", 0, "timer_active", &micro.timer_active, 1);
+	state_save_register_double("victory_micro", 0, "endtime", &micro.endtime, 1);
+	state_save_register_func_postload(victory_video_postload);
+	victory_driver_register_state();
+
 	return 0;
 }
 
@@ -118,9 +161,9 @@ VIDEO_START( victory )
 void victory_update_irq(void)
 {
 	if (vblank_irq || fgcoll || (bgcoll && (video_control & 0x20)))
-		cpu_set_irq_line(0, 0, ASSERT_LINE);
+		cpunum_set_input_line(0, 0, ASSERT_LINE);
 	else
-		cpu_set_irq_line(0, 0, CLEAR_LINE);
+		cpunum_set_input_line(0, 0, CLEAR_LINE);
 }
 
 
@@ -139,7 +182,7 @@ INTERRUPT_GEN( victory_vblank_interrupt )
  *
  *************************************/
 
-WRITE_HANDLER( victory_videoram_w )
+WRITE8_HANDLER( victory_videoram_w )
 {
 	if (videoram[offset] != data)
 	{
@@ -156,7 +199,7 @@ WRITE_HANDLER( victory_videoram_w )
  *
  *************************************/
 
-WRITE_HANDLER( victory_charram_w )
+WRITE8_HANDLER( victory_charram_w )
 {
 	if (victory_charram[offset] != data)
 	{
@@ -173,7 +216,7 @@ WRITE_HANDLER( victory_charram_w )
  *
  *************************************/
 
-WRITE_HANDLER( victory_paletteram_w )
+WRITE8_HANDLER( victory_paletteram_w )
 {
 	int red = ((offset & 0x80) >> 5) | ((data & 0xc0) >> 6);
 	int blue = (data & 0x38) >> 3;
@@ -196,7 +239,7 @@ WRITE_HANDLER( victory_paletteram_w )
  *
  *************************************/
 
-READ_HANDLER( victory_video_control_r )
+READ8_HANDLER( victory_video_control_r )
 {
 	int result = 0;
 
@@ -262,7 +305,7 @@ READ_HANDLER( victory_video_control_r )
  *
  *************************************/
 
-WRITE_HANDLER( victory_video_control_w )
+WRITE8_HANDLER( victory_video_control_w )
 {
 	switch (offset)
 	{
@@ -570,7 +613,7 @@ Registers:
  *
  *************************************/
 
-static INLINE void count_states(int states)
+INLINE void count_states(int states)
 {
 	if (!micro.timer)
 	{

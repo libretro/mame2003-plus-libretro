@@ -1,4 +1,5 @@
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 UINT8 *blktiger_txvideoram;
@@ -69,6 +70,22 @@ static void get_tx_tile_info(int tile_index)
 
 ***************************************************************************/
 
+static UINT8 blktiger_scrolly[2], blktiger_scrollx[2];
+
+static void blktiger_video_postload(void)
+{
+	int sx = blktiger_scrollx[0] | (blktiger_scrollx[1] << 8);
+	int sy = blktiger_scrolly[0] | (blktiger_scrolly[1] << 8);
+	tilemap_set_scrollx(bg_tilemap8x4,0,sx);
+	tilemap_set_scrollx(bg_tilemap4x8,0,sx);
+	tilemap_set_scrolly(bg_tilemap8x4,0,sy);
+	tilemap_set_scrolly(bg_tilemap4x8,0,sy);
+	tilemap_set_enable(bg_tilemap8x4, screen_layout);
+	tilemap_set_enable(bg_tilemap4x8,!screen_layout);
+	tilemap_mark_all_tiles_dirty(bg_tilemap8x4);
+	tilemap_mark_all_tiles_dirty(bg_tilemap4x8);
+}
+
 VIDEO_START( blktiger )
 {
 	scroll_ram = auto_malloc(BGRAM_BANK_SIZE * BGRAM_BANKS);
@@ -89,6 +106,16 @@ VIDEO_START( blktiger )
 	tilemap_set_transmask(bg_tilemap4x8,2,0xff00,0x80ff);
 	tilemap_set_transmask(bg_tilemap4x8,3,0xf000,0x8fff);
 
+	state_save_register_UINT8("blktiger_vid", 0, "scroll_ram", scroll_ram, BGRAM_BANK_SIZE * BGRAM_BANKS);
+	state_save_register_UINT32("blktiger_vid", 0, "scroll_bank", &blktiger_scroll_bank, 1);
+	state_save_register_UINT8("blktiger_vid", 0, "screen_layout", &screen_layout, 1);
+	state_save_register_UINT8("blktiger_vid", 0, "chon", &chon, 1);
+	state_save_register_UINT8("blktiger_vid", 0, "objon", &objon, 1);
+	state_save_register_UINT8("blktiger_vid", 0, "bgon", &bgon, 1);
+	state_save_register_UINT8("blktiger_vid", 0, "scrollx", blktiger_scrollx, 2);
+	state_save_register_UINT8("blktiger_vid", 0, "scrolly", blktiger_scrolly, 2);
+	state_save_register_func_postload(blktiger_video_postload);
+
 	return 0;
 }
 
@@ -100,18 +127,18 @@ VIDEO_START( blktiger )
 
 ***************************************************************************/
 
-WRITE_HANDLER( blktiger_txvideoram_w )
+WRITE8_HANDLER( blktiger_txvideoram_w )
 {
 	blktiger_txvideoram[offset] = data;
 	tilemap_mark_tile_dirty(tx_tilemap,offset & 0x3ff);
 }
 
-READ_HANDLER( blktiger_bgvideoram_r )
+READ8_HANDLER( blktiger_bgvideoram_r )
 {
 	return scroll_ram[offset + blktiger_scroll_bank];
 }
 
-WRITE_HANDLER( blktiger_bgvideoram_w )
+WRITE8_HANDLER( blktiger_bgvideoram_w )
 {
 	offset += blktiger_scroll_bank;
 
@@ -120,43 +147,41 @@ WRITE_HANDLER( blktiger_bgvideoram_w )
 	tilemap_mark_tile_dirty(bg_tilemap4x8,offset/2);
 }
 
-WRITE_HANDLER( blktiger_bgvideoram_bank_w )
+WRITE8_HANDLER( blktiger_bgvideoram_bank_w )
 {
 	blktiger_scroll_bank = (data % BGRAM_BANKS) * BGRAM_BANK_SIZE;
 }
 
 
-WRITE_HANDLER( blktiger_scrolly_w )
+WRITE8_HANDLER( blktiger_scrolly_w )
 {
-	static UINT8 scroll[2];
 	int scrolly;
 
-	scroll[offset] = data;
-	scrolly = scroll[0] | (scroll[1] << 8);
+	blktiger_scrolly[offset] = data;
+	scrolly = blktiger_scrolly[0] | (blktiger_scrolly[1] << 8);
 	tilemap_set_scrolly(bg_tilemap8x4,0,scrolly);
 	tilemap_set_scrolly(bg_tilemap4x8,0,scrolly);
 }
 
-WRITE_HANDLER( blktiger_scrollx_w )
+WRITE8_HANDLER( blktiger_scrollx_w )
 {
-	static UINT8 scroll[2];
 	int scrollx;
 
-	scroll[offset] = data;
-	scrollx = scroll[0] | (scroll[1] << 8);
+	blktiger_scrollx[offset] = data;
+	scrollx = blktiger_scrollx[0] | (blktiger_scrollx[1] << 8);
 	tilemap_set_scrollx(bg_tilemap8x4,0,scrollx);
 	tilemap_set_scrollx(bg_tilemap4x8,0,scrollx);
 }
 
 
-WRITE_HANDLER( blktiger_video_control_w )
+WRITE8_HANDLER( blktiger_video_control_w )
 {
 	/* bits 0 and 1 are coin counters */
 	coin_counter_w(0,data & 1);
 	coin_counter_w(1,data & 2);
 
 	/* bit 5 resets the sound CPU */
-	cpu_set_reset_line(1,(data & 0x20) ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_RESET, (data & 0x20) ? ASSERT_LINE : CLEAR_LINE);
 
 	/* bit 6 flips screen */
 	flip_screen_set(data & 0x40);
@@ -165,7 +190,7 @@ WRITE_HANDLER( blktiger_video_control_w )
 	chon = ~data & 0x80;
 }
 
-WRITE_HANDLER( blktiger_video_enable_w )
+WRITE8_HANDLER( blktiger_video_enable_w )
 {
 	/* not sure which is which, but I think that bit 1 and 2 enable background and sprites */
 	/* bit 1 enables bg ? */
@@ -175,7 +200,7 @@ WRITE_HANDLER( blktiger_video_enable_w )
 	objon = ~data & 0x04;
 }
 
-WRITE_HANDLER( blktiger_screen_layout_w )
+WRITE8_HANDLER( blktiger_screen_layout_w )
 {
 	screen_layout = data;
 	tilemap_set_enable(bg_tilemap8x4, screen_layout);

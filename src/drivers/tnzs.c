@@ -175,6 +175,7 @@ Driver by Takahiro Nogi (nogi@kt.rim.or.jp) 1999/11/06
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "cpu/i8x41/i8x41.h"
 #include "sound/dac.h"
@@ -193,18 +194,18 @@ DRIVER_INIT( tnzsb );
 DRIVER_INIT( kabukiz );
 DRIVER_INIT( insectx );
 DRIVER_INIT( kageki );
-READ_HANDLER( arknoid2_sh_f000_r );
+READ8_HANDLER( arknoid2_sh_f000_r );
 MACHINE_INIT( tnzs );
 INTERRUPT_GEN( arknoid2_interrupt );
-READ_HANDLER( tnzs_port1_r );
-READ_HANDLER( tnzs_port2_r );
-WRITE_HANDLER( tnzs_port2_w );
-READ_HANDLER( tnzs_mcu_r );
-READ_HANDLER( tnzs_sharedram_r );
-WRITE_HANDLER( tnzs_sharedram_w );
-WRITE_HANDLER( tnzs_mcu_w );
-WRITE_HANDLER( tnzs_bankswitch_w );
-WRITE_HANDLER( tnzs_bankswitch1_w );
+READ8_HANDLER( tnzs_port1_r );
+READ8_HANDLER( tnzs_port2_r );
+WRITE8_HANDLER( tnzs_port2_w );
+READ8_HANDLER( tnzs_mcu_r );
+READ8_HANDLER( tnzs_sharedram_r );
+WRITE8_HANDLER( tnzs_sharedram_w );
+WRITE8_HANDLER( tnzs_mcu_w );
+WRITE8_HANDLER( tnzs_bankswitch_w );
+WRITE8_HANDLER( tnzs_bankswitch1_w );
 
 
 /* prototypes for functions in ../vidhrdw/tnzs.c */
@@ -254,6 +255,7 @@ int kageki_init_samples(const struct MachineSound *msound)
 
 		samples->sample[i]->smpfreq = 7000;	/* 7 KHz??? */
 		samples->sample[i]->resolution = 8;	/* 8 bit */
+		samples->sample[i]->b_decoded = 1;
 		samples->sample[i]->length = size;
 
 		/* signed 8-bit sample to unsigned 8-bit sample convert*/
@@ -271,7 +273,7 @@ int kageki_init_samples(const struct MachineSound *msound)
 
 
 static int kageki_csport_sel = 0;
-static READ_HANDLER( kageki_csport_r )
+static READ8_HANDLER( kageki_csport_r )
 {
 	int	dsw, dsw1, dsw2;
 
@@ -300,7 +302,7 @@ static READ_HANDLER( kageki_csport_r )
 	return (dsw & 0xff);
 }
 
-static WRITE_HANDLER( kageki_csport_w )
+static WRITE8_HANDLER( kageki_csport_w )
 {
 	char mess[80];
 
@@ -323,224 +325,163 @@ static WRITE_HANDLER( kageki_csport_w )
 	}
 }
 
-static WRITE_HANDLER( kabukiz_sound_bank_w )
+static WRITE8_HANDLER( kabukiz_sound_bank_w )
 {
 	/* to avoid the write when the sound chip is initialized */
 	if(data != 0xff)
-	{
-		data8_t *ROM = memory_region(REGION_CPU3);
-		cpu_setbank(3, &ROM[0x10000 + 0x4000 * (data & 0x07)]);
-	}
+		memory_set_bank(3, data & 0x07);
 }
 
-static WRITE_HANDLER( kabukiz_sample_w )
+void tnzs_driver_register_state(void)
+{
+	state_save_register_int("tnzs", 0, "kageki_csport_sel", &kageki_csport_sel);
+}
+
+static WRITE8_HANDLER( kabukiz_sample_w )
 {
 	/* to avoid the write when the sound chip is initialized */
 	if(data != 0xff)
 		DAC_0_data_w(0, data );
 }
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 }, /* ROM + RAM */
-	{ 0xc000, 0xdfff, MRA_RAM },
-	{ 0xe000, 0xefff, tnzs_sharedram_r },	/* WORK RAM (shared by the 2 z80's */
-	{ 0xf000, 0xf1ff, MRA_RAM },	/* VDC RAM */
-	{ 0xf600, 0xf600, MRA_NOP },	/* ? */
-	{ 0xf800, 0xfbff, MRA_RAM },	/* not in extrmatn and arknoid2 (PROMs instead) */
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0xbfff, MWA_BANK1 },	/* ROM + RAM */
-	{ 0xc000, 0xdfff, MWA_RAM, &tnzs_objram },
-	{ 0xe000, 0xefff, tnzs_sharedram_w, &tnzs_sharedram },
-	{ 0xf000, 0xf1ff, MWA_RAM, &tnzs_vdcram },
-    { 0xf200, 0xf2ff, MWA_RAM, &tnzs_scrollram }, /* scrolling info */
-	{ 0xf300, 0xf303, MWA_RAM, &tnzs_objctrl }, /* control registers (0x80 mirror used by Arkanoid 2) */
-	{ 0xf3fc, 0xf3ff, MWA_RAM, &tnzs_objctrl }, /* mirror of above */
-	{ 0xf400, 0xf400, MWA_NOP },	/* ? */
-	{ 0xf600, 0xf600, tnzs_bankswitch_w },
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READWRITE(MRA8_BANK1, MWA8_BANK1)	/* ROM + RAM */
+	AM_RANGE(0xc000, 0xdfff) AM_RAM AM_BASE(&tnzs_objram)
+	AM_RANGE(0xe000, 0xefff) AM_READWRITE(tnzs_sharedram_r, tnzs_sharedram_w) AM_BASE(&tnzs_sharedram)	/* WORK RAM (shared by the 2 z80's */
+	AM_RANGE(0xf000, 0xf1ff) AM_RAM AM_BASE(&tnzs_vdcram)	/* VDC RAM */
+    AM_RANGE(0xf200, 0xf2ff) AM_WRITE(MWA8_RAM) AM_BASE(&tnzs_scrollram) /* scrolling info */
+	AM_RANGE(0xf300, 0xf303) AM_WRITE(MWA8_RAM) AM_BASE(&tnzs_objctrl) /* control registers (0x80 mirror used by Arkanoid 2) */
+	AM_RANGE(0xf3fc, 0xf3ff) AM_WRITE(MWA8_RAM) AM_BASE(&tnzs_objctrl) /* mirror of above */
+	AM_RANGE(0xf400, 0xf400) AM_WRITE(MWA8_NOP)	/* ? */
+	AM_RANGE(0xf600, 0xf600) AM_READWRITE(MRA8_NOP, tnzs_bankswitch_w)	/* ? */
 	/* arknoid2, extrmatn, plumppop and drtoppel have PROMs instead of RAM */
 	/* drtoppel writes here anyway! (maybe leftover from tests during development) */
 	/* so the handler is patched out in init_drtopple() */
-	{ 0xf800, 0xfbff, paletteram_xRRRRRGGGGGBBBBB_w, &paletteram },
-MEMORY_END
+	AM_RANGE(0xf800, 0xfbff) AM_READWRITE(MRA8_RAM, paletteram_xRRRRRGGGGGBBBBB_w) AM_BASE(&paletteram)	/* not in extrmatn and arknoid2 (PROMs instead) */
+	AM_RANGE(0xf200, 0xf5ff) AM_ROM
+	AM_RANGE(0xf304, 0xf3fb) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xfc00, 0xffff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( tnzsb_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 }, /* ROM + RAM */
-	{ 0xc000, 0xdfff, MRA_RAM },
-	{ 0xe000, 0xefff, tnzs_sharedram_r },	/* WORK RAM (shared by the 2 z80's */
-	{ 0xf000, 0xf1ff, MRA_RAM },	/* VDC RAM */
-	{ 0xf800, 0xfbff, MRA_RAM },	/* not in extrmatn and arknoid2 (PROMs instead) */
-MEMORY_END
-
-static MEMORY_WRITE_START( tnzsb_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0xbfff, MWA_BANK1 },	/* ROM + RAM */
-	{ 0xc000, 0xdfff, MWA_RAM, &tnzs_objram },
-	{ 0xe000, 0xefff, tnzs_sharedram_w, &tnzs_sharedram },
-	{ 0xf000, 0xf1ff, MWA_RAM, &tnzs_vdcram },
-    { 0xf200, 0xf2ff, MWA_RAM, &tnzs_scrollram }, /* scrolling info */
-	{ 0xf300, 0xf303, MWA_RAM, &tnzs_objctrl }, /* control registers (0x80 mirror used by Arkanoid 2) */
-	{ 0xf3fc, 0xf3ff, MWA_RAM, &tnzs_objctrl }, /* mirror of above */
-	{ 0xf400, 0xf400, MWA_NOP },	/* ? */
-	{ 0xf600, 0xf600, tnzs_bankswitch_w },
+static ADDRESS_MAP_START( tnzsb_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READWRITE(MRA8_BANK1, MWA8_BANK1)	/* ROM + RAM */
+	AM_RANGE(0xc000, 0xdfff) AM_RAM AM_BASE(&tnzs_objram)
+	AM_RANGE(0xe000, 0xefff) AM_READWRITE(tnzs_sharedram_r, tnzs_sharedram_w) AM_BASE(&tnzs_sharedram)	/* WORK RAM (shared by the 2 z80's */
+	AM_RANGE(0xf000, 0xf1ff) AM_RAM AM_BASE(&tnzs_vdcram)	/* VDC RAM */
+    AM_RANGE(0xf200, 0xf2ff) AM_WRITE(MWA8_RAM) AM_BASE(&tnzs_scrollram) /* scrolling info */
+	AM_RANGE(0xf300, 0xf303) AM_WRITE(MWA8_RAM) AM_BASE(&tnzs_objctrl) /* control registers (0x80 mirror used by Arkanoid 2) */
+	AM_RANGE(0xf3fc, 0xf3ff) AM_WRITE(MWA8_RAM) AM_BASE(&tnzs_objctrl) /* mirror of above */
+	AM_RANGE(0xf400, 0xf400) AM_WRITE(MWA8_NOP)	/* ? */
+	AM_RANGE(0xf600, 0xf600) AM_WRITE(tnzs_bankswitch_w)
 	/* kabukiz still writes here but it's not used (it's paletteram in type1 map) */
-	{ 0xf800, 0xfbff, MWA_NOP },
-MEMORY_END	
+	AM_RANGE(0xf800, 0xfbff) AM_READWRITE(MRA8_RAM, MWA8_NOP)	/* not in extrmatn and arknoid2 (PROMs instead) */
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( sub_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x9fff, MRA_BANK2 },
-	{ 0xb000, 0xb000, YM2203_status_port_0_r },
-	{ 0xb001, 0xb001, YM2203_read_port_0_r },
-	{ 0xc000, 0xc001, tnzs_mcu_r },	/* plain input ports in insectx (memory handler */
+static ADDRESS_MAP_START( sub_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0x9fff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0x9fff) AM_READ(MRA8_BANK2)
+	AM_RANGE(0xa000, 0xa000) AM_WRITE(tnzs_bankswitch1_w)
+	AM_RANGE(0xb000, 0xb000) AM_READWRITE(YM2203_status_port_0_r, YM2203_control_port_0_w)
+	AM_RANGE(0xb001, 0xb001) AM_READWRITE(YM2203_read_port_0_r, YM2203_write_port_0_w)
+	AM_RANGE(0xc000, 0xc001) AM_READWRITE(tnzs_mcu_r, tnzs_mcu_w)	/* plain input ports in insectx (memory handler */ /* not present in insectx */
 									/* changed in insectx_init() ) */
-	{ 0xd000, 0xdfff, MRA_RAM },
-	{ 0xe000, 0xefff, tnzs_sharedram_r },
-	{ 0xf000, 0xf003, arknoid2_sh_f000_r },	/* paddles in arkanoid2/plumppop. The ports are */
+	AM_RANGE(0xd000, 0xdfff) AM_RAM
+	AM_RANGE(0xe000, 0xefff) AM_READWRITE(tnzs_sharedram_r, tnzs_sharedram_w)
+	AM_RANGE(0xf000, 0xf003) AM_READ(arknoid2_sh_f000_r)	/* paddles in arkanoid2/plumppop. The ports are */
 						/* read but not used by the other games, and are not read at */
 						/* all by insectx. */
-MEMORY_END
-
-static MEMORY_WRITE_START( sub_writemem )
-	{ 0x0000, 0x9fff, MWA_ROM },
-	{ 0xa000, 0xa000, tnzs_bankswitch1_w },
-	{ 0xb000, 0xb000, YM2203_control_port_0_w },
-	{ 0xb001, 0xb001, YM2203_write_port_0_w },
-	{ 0xc000, 0xc001, tnzs_mcu_w },	/* not present in insectx */
-	{ 0xd000, 0xdfff, MWA_RAM },
-	{ 0xe000, 0xefff, tnzs_sharedram_w },
-MEMORY_END
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( kageki_sub_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x9fff, MRA_BANK2 },
-	{ 0xb000, 0xb000, YM2203_status_port_0_r },
-	{ 0xb001, 0xb001, YM2203_read_port_0_r },
-	{ 0xc000, 0xc000, input_port_2_r },
-	{ 0xc001, 0xc001, input_port_3_r },
-	{ 0xc002, 0xc002, input_port_4_r },
-	{ 0xd000, 0xdfff, MRA_RAM },
-	{ 0xe000, 0xefff, tnzs_sharedram_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( kageki_sub_writemem )
-	{ 0x0000, 0x9fff, MWA_ROM },
-	{ 0xa000, 0xa000, tnzs_bankswitch1_w },
-	{ 0xb000, 0xb000, YM2203_control_port_0_w },
-	{ 0xb001, 0xb001, YM2203_write_port_0_w },
-	{ 0xd000, 0xdfff, MWA_RAM },
-	{ 0xe000, 0xefff, tnzs_sharedram_w },
-MEMORY_END
+static ADDRESS_MAP_START( kageki_sub_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0x9fff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0x9fff) AM_READ(MRA8_BANK2)
+	AM_RANGE(0xa000, 0xa000) AM_WRITE(tnzs_bankswitch1_w)
+	AM_RANGE(0xb000, 0xb000) AM_READWRITE(YM2203_status_port_0_r, YM2203_control_port_0_w)
+	AM_RANGE(0xb001, 0xb001) AM_READWRITE(YM2203_read_port_0_r, YM2203_write_port_0_w)
+	AM_RANGE(0xc000, 0xc000) AM_READ(input_port_2_r)
+	AM_RANGE(0xc001, 0xc001) AM_READ(input_port_3_r)
+	AM_RANGE(0xc002, 0xc002) AM_READ(input_port_4_r)
+	AM_RANGE(0xd000, 0xdfff) AM_RAM
+	AM_RANGE(0xe000, 0xefff) AM_READWRITE(tnzs_sharedram_r, tnzs_sharedram_w)
+ADDRESS_MAP_END
 
 /* the later board is different, it has a third CPU (and of course no mcu) */
 
-static WRITE_HANDLER( tnzsb_sound_command_w )
+static WRITE8_HANDLER( tnzsb_sound_command_w )
 {
 	soundlatch_w(offset,data);
-	cpu_set_irq_line_and_vector(2,0,HOLD_LINE,0xff);
+	cpunum_set_input_line_and_vector(2,0,HOLD_LINE,0xff);
 }
 
-static MEMORY_READ_START( tnzsb_readmem1 )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x9fff, MRA_BANK2 },
-	{ 0xb002, 0xb002, input_port_0_r },
-	{ 0xb003, 0xb003, input_port_1_r },
-	{ 0xc000, 0xc000, input_port_2_r },
-	{ 0xc001, 0xc001, input_port_3_r },
-	{ 0xc002, 0xc002, input_port_4_r },
-	{ 0xd000, 0xdfff, MRA_RAM },
-	{ 0xe000, 0xefff, tnzs_sharedram_r },
-	{ 0xf000, 0xf003, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( tnzsb_map1, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0x9fff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0x9fff) AM_READ(MRA8_BANK2)
+	AM_RANGE(0xb002, 0xb002) AM_READ(input_port_0_r)
+	AM_RANGE(0xb003, 0xb003) AM_READ(input_port_1_r)
+	AM_RANGE(0xc000, 0xc000) AM_READ(input_port_2_r)
+	AM_RANGE(0xc001, 0xc001) AM_READ(input_port_3_r)
+	AM_RANGE(0xc002, 0xc002) AM_READ(input_port_4_r)
+	AM_RANGE(0xd000, 0xdfff) AM_RAM
+	AM_RANGE(0xa000, 0xa000) AM_WRITE(tnzs_bankswitch1_w)
+	AM_RANGE(0xb004, 0xb004) AM_WRITE(tnzsb_sound_command_w)
+	AM_RANGE(0xe000, 0xefff) AM_READWRITE(tnzs_sharedram_r, tnzs_sharedram_w)
+	AM_RANGE(0xf000, 0xf003) AM_READ(MRA8_RAM)
+	AM_RANGE(0xf000, 0xf3ff) AM_WRITE(paletteram_xRRRRRGGGGGBBBBB_w) AM_BASE(&paletteram)
+	AM_RANGE(0xa001, 0xb003) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( tnzsb_writemem1 )
-	{ 0x0000, 0x9fff, MWA_ROM },
-	{ 0xd000, 0xdfff, MWA_RAM },
-	{ 0xa000, 0xa000, tnzs_bankswitch1_w },
-	{ 0xb004, 0xb004, tnzsb_sound_command_w },
-	{ 0xe000, 0xefff, tnzs_sharedram_w },
-	{ 0xf000, 0xf3ff, paletteram_xRRRRRGGGGGBBBBB_w, &paletteram },
-MEMORY_END
+static ADDRESS_MAP_START( kabukiz_map1, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0x9fff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0x9fff) AM_READ(MRA8_BANK2)
+	AM_RANGE(0xb002, 0xb002) AM_READ(input_port_0_r)
+	AM_RANGE(0xb003, 0xb003) AM_READ(input_port_1_r)
+	AM_RANGE(0xc000, 0xc000) AM_READ(input_port_2_r)
+	AM_RANGE(0xc001, 0xc001) AM_READ(input_port_3_r)
+	AM_RANGE(0xc002, 0xc002) AM_READ(input_port_4_r)
+	AM_RANGE(0xd000, 0xdfff) AM_RAM
+	AM_RANGE(0xa000, 0xa000) AM_WRITE(tnzs_bankswitch1_w)
+	AM_RANGE(0xb004, 0xb004) AM_WRITE(tnzsb_sound_command_w)
+	AM_RANGE(0xe000, 0xefff) AM_READWRITE(tnzs_sharedram_r, tnzs_sharedram_w)
+	AM_RANGE(0xf800, 0xfbff) AM_WRITE(paletteram_xRRRRRGGGGGBBBBB_w) AM_BASE(&paletteram)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( kabukiz_readmem1 )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x9fff, MRA_BANK2 },
-	{ 0xb002, 0xb002, input_port_0_r },
-	{ 0xb003, 0xb003, input_port_1_r },
-	{ 0xc000, 0xc000, input_port_2_r },
-	{ 0xc001, 0xc001, input_port_3_r },
-	{ 0xc002, 0xc002, input_port_4_r },
-	{ 0xd000, 0xdfff, MRA_RAM },
-	{ 0xe000, 0xefff, tnzs_sharedram_r },
-MEMORY_END
+static ADDRESS_MAP_START( tnzsb_map2, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xdfff) AM_RAM
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( kabukiz_writemem1 )
-	{ 0x0000, 0x9fff, MWA_ROM },
-	{ 0xd000, 0xdfff, MWA_RAM },
-	{ 0xa000, 0xa000, tnzs_bankswitch1_w },
-	{ 0xb004, 0xb004, tnzsb_sound_command_w },
-	{ 0xe000, 0xefff, tnzs_sharedram_w },
-	{ 0xf800, 0xfbff, paletteram_xRRRRRGGGGGBBBBB_w, &paletteram },
-MEMORY_END
+static ADDRESS_MAP_START( kabukiz_map2, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READWRITE(MRA8_BANK3, MWA8_BANK3)
+	AM_RANGE(0xe000, 0xffff) AM_RAM
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( tnzsb_readmem2 )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0xc000, 0xdfff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( tnzsb_writemem2 )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0xc000, 0xdfff, MWA_RAM },
-MEMORY_END
-
-static MEMORY_READ_START( kabukiz_readmem2 )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK3 },
-	{ 0xe000, 0xffff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( kabukiz_writemem2 )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0xbfff, MWA_BANK3 },
-	{ 0xe000, 0xffff, MWA_RAM },
-MEMORY_END
-
-static PORT_READ_START( tnzsb_readport )
-	{ 0x00, 0x00, YM2203_status_port_0_r  },
-	{ 0x02, 0x02, soundlatch_r  },
-PORT_END
-
-static PORT_WRITE_START( tnzsb_writeport )
-	{ 0x00, 0x00, YM2203_control_port_0_w  },
-	{ 0x01, 0x01, YM2203_write_port_0_w  },
-PORT_END
+static ADDRESS_MAP_START( tnzsb_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READWRITE(YM2203_status_port_0_r, YM2203_control_port_0_w)
+	AM_RANGE(0x01, 0x01) AM_WRITE(YM2203_write_port_0_w)
+	AM_RANGE(0x02, 0x02) AM_READ(soundlatch_r)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( i8742_readmem )
-	{ 0x0000, 0x07ff, MRA_ROM },
-	{ 0x0800, 0x08ff, MRA_RAM },	/* Internal i8742 RAM */
-MEMORY_END
+static ADDRESS_MAP_START( i8742_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x07ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x0800, 0x08ff) AM_RAM	/* Internal i8742 RAM */
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( i8742_writemem )
-	{ 0x0000, 0x07ff, MWA_ROM },
-	{ 0x0800, 0x08ff, MWA_RAM },	/* Internal i8742 RAM */
-MEMORY_END
-
-static PORT_READ_START( i8742_readport )
-	{ 0x01, 0x01, tnzs_port1_r },
-	{ 0x02, 0x02, tnzs_port2_r },
-	{ I8X41_t0, I8X41_t0, input_port_5_r },
-	{ I8X41_t1, I8X41_t1, input_port_6_r },
-PORT_END
-
-static PORT_WRITE_START( i8742_writeport )
-	{ 0x02, 0x02, tnzs_port2_w },
-PORT_END
+static ADDRESS_MAP_START( i8742_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x01, 0x01) AM_READ(tnzs_port1_r)
+	AM_RANGE(0x02, 0x02) AM_READWRITE(tnzs_port2_r, tnzs_port2_w)
+	AM_RANGE(I8X41_t0, I8X41_t0) AM_READ(input_port_5_r)
+	AM_RANGE(I8X41_t1, I8X41_t1) AM_READ(input_port_6_r)
+ADDRESS_MAP_END
 
 
 
@@ -1852,7 +1793,7 @@ static struct YM2203interface ym2203_interface =
 /* handler called by the 2203 emulator when the internal timers cause an IRQ */
 static void irqhandler(int irq)
 {
-	cpu_set_nmi_line(2,irq ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(2, INPUT_LINE_NMI, irq ? ASSERT_LINE : CLEAR_LINE);
 }
 
 static struct YM2203interface ym2203b_interface =
@@ -1916,11 +1857,11 @@ static MACHINE_DRIVER_START( arknoid2 )
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 8000000)	/* ?? Hz (only crystal is 12MHz) */
 								/* 8MHz is wrong, but extrmatn doesn't work properly at 6MHz */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(arknoid2_interrupt,1)
 
 	MDRV_CPU_ADD(Z80, 6000000)	/* ?? Hz */
-	MDRV_CPU_MEMORY(sub_readmem,sub_writemem)
+	MDRV_CPU_PROGRAM_MAP(sub_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -1949,11 +1890,11 @@ static MACHINE_DRIVER_START( drtoppel )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80,12000000/2)		/* 6.0 MHz ??? - Main board Crystal is 12MHz */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(arknoid2_interrupt,1)
 
 	MDRV_CPU_ADD(Z80,12000000/2)		/* 6.0 MHz ??? - Main board Crystal is 12MHz */
-	MDRV_CPU_MEMORY(sub_readmem,sub_writemem)
+	MDRV_CPU_PROGRAM_MAP(sub_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -1982,16 +1923,16 @@ static MACHINE_DRIVER_START( tnzs )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80,12000000/2)		/* 6.0 MHz ??? - Main board Crystal is 12MHz */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80,12000000/2)		/* 6.0 MHz ??? - Main board Crystal is 12MHz */
-	MDRV_CPU_MEMORY(sub_readmem,sub_writemem)
+	MDRV_CPU_PROGRAM_MAP(sub_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(I8X41,(12000000/2)/I8X41_CLOCK_DIVIDER)	/* 400KHz ??? - Main board Crystal is 12MHz */
-	MDRV_CPU_MEMORY(i8742_readmem,i8742_writemem)
-	MDRV_CPU_PORTS(i8742_readport,i8742_writeport)
+	MDRV_CPU_PROGRAM_MAP(i8742_map, 0)
+	MDRV_CPU_IO_MAP(i8742_portmap, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -2018,11 +1959,11 @@ static MACHINE_DRIVER_START( insectx )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 6000000)	/* 6 MHz(?) */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 6000000)	/* 6 MHz(?) */
-	MDRV_CPU_MEMORY(sub_readmem,sub_writemem)
+	MDRV_CPU_PROGRAM_MAP(sub_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -2050,11 +1991,11 @@ static MACHINE_DRIVER_START( kageki )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 6000000)		/* 12000000/2 ??? */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)		/* 12000000/3 ??? */
-	MDRV_CPU_MEMORY(kageki_sub_readmem,kageki_sub_writemem)
+	MDRV_CPU_PROGRAM_MAP(kageki_sub_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -2084,16 +2025,16 @@ static MACHINE_DRIVER_START( tnzsb )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 6000000)		/* 6 MHz */
-    MDRV_CPU_MEMORY(tnzsb_readmem,tnzsb_writemem)
+    MDRV_CPU_PROGRAM_MAP(tnzsb_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 6000000)		/* 6 MHz */
-	MDRV_CPU_MEMORY(tnzsb_readmem1,tnzsb_writemem1)
+	MDRV_CPU_PROGRAM_MAP(tnzsb_map1, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 6000000)		/* 6 MHz */
-	MDRV_CPU_MEMORY(tnzsb_readmem2,tnzsb_writemem2)
-	MDRV_CPU_PORTS(tnzsb_readport,tnzsb_writeport)
+	MDRV_CPU_PROGRAM_MAP(tnzsb_map2, 0)
+	MDRV_CPU_IO_MAP(tnzsb_portmap, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -2119,16 +2060,16 @@ static MACHINE_DRIVER_START( kabukiz )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 6000000)		/* 6 MHz */
-    MDRV_CPU_MEMORY(tnzsb_readmem,tnzsb_writemem)
+    MDRV_CPU_PROGRAM_MAP(tnzsb_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 6000000)		/* 6 MHz */
-	MDRV_CPU_MEMORY(kabukiz_readmem1,kabukiz_writemem1)
+	MDRV_CPU_PROGRAM_MAP(kabukiz_map1, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 6000000)		/* 6 MHz */
-	MDRV_CPU_MEMORY(kabukiz_readmem2,kabukiz_writemem2)
-	MDRV_CPU_PORTS(tnzsb_readport,tnzsb_writeport)
+	MDRV_CPU_PROGRAM_MAP(kabukiz_map2, 0)
+	MDRV_CPU_IO_MAP(tnzsb_portmap, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)

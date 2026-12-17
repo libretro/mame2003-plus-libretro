@@ -5,6 +5,7 @@ Atari Fire Truck + Super Bug + Monte Carlo video emulation
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "firetrk.h"
 
 UINT8* firetrk_alpha_num_ram;
@@ -39,9 +40,20 @@ static struct sprite_data car[2];
 static struct tilemap* tilemap1; /* for screen display */
 static struct tilemap* tilemap2; /* for collision detection */
 
+static int firetrk_vert;
+static int firetrk_horz;
+
+static void firetrk_video_postload(void)
+{
+	tilemap_set_scrolly(tilemap1, 0, firetrk_vert);
+	tilemap_set_scrolly(tilemap2, 0, firetrk_vert);
+	tilemap_set_scrollx(tilemap1, 0, firetrk_horz - 37);
+	tilemap_set_scrollx(tilemap2, 0, firetrk_horz - 37);
+}
 
 
-static INLINE int arrow_code(int c)
+
+INLINE int arrow_code(int c)
 {
 	if (GAME_IS_FIRETRUCK)
 	{
@@ -175,33 +187,35 @@ static void get_tile_info2(int tile_index)
 }
 
 
-WRITE_HANDLER( firetrk_vert_w )
+WRITE8_HANDLER( firetrk_vert_w )
 {
+	firetrk_vert = data;
 	tilemap_set_scrolly(tilemap1, 0, data);
 	tilemap_set_scrolly(tilemap2, 0, data);
 }
 
 
-WRITE_HANDLER( firetrk_horz_w )
+WRITE8_HANDLER( firetrk_horz_w )
 {
+	firetrk_horz = data;
 	tilemap_set_scrollx(tilemap1, 0, data - 37);
 	tilemap_set_scrollx(tilemap2, 0, data - 37);
 }
 
 
-WRITE_HANDLER( firetrk_drone_hpos_w )
+WRITE8_HANDLER( firetrk_drone_hpos_w )
 {
 	drone_hpos = data;
 }
 
 
-WRITE_HANDLER( firetrk_drone_vpos_w )
+WRITE8_HANDLER( firetrk_drone_vpos_w )
 {
 	drone_vpos = data;
 }
 
 
-WRITE_HANDLER( firetrk_car_rot_w )
+WRITE8_HANDLER( firetrk_car_rot_w )
 {
 	if (GAME_IS_FIRETRUCK)
 	{
@@ -256,7 +270,7 @@ WRITE_HANDLER( firetrk_car_rot_w )
 }
 
 
-WRITE_HANDLER( firetrk_drone_rot_w )
+WRITE8_HANDLER( firetrk_drone_rot_w )
 {
 	car[1].number = data & 0x07;
 
@@ -283,7 +297,7 @@ WRITE_HANDLER( firetrk_drone_rot_w )
 }
 
 
-WRITE_HANDLER( firetrk_playfield_w )
+WRITE8_HANDLER( firetrk_playfield_w )
 {
 	if (firetrk_playfield_ram[offset] != data)
 	{
@@ -331,6 +345,29 @@ VIDEO_START( firetrk )
 		car[0].layout = 3;
 		car[1].layout = 4;
 	}
+
+	{
+		int i;
+		for (i = 0; i < 2; i++)
+		{
+			state_save_register_int("firetrk_car", i, "layout", &car[i].layout);
+			state_save_register_int("firetrk_car", i, "number", &car[i].number);
+			state_save_register_int("firetrk_car", i, "x", &car[i].x);
+			state_save_register_int("firetrk_car", i, "y", &car[i].y);
+			state_save_register_int("firetrk_car", i, "flipx", &car[i].flipx);
+			state_save_register_int("firetrk_car", i, "flipy", &car[i].flipy);
+			state_save_register_int("firetrk_car", i, "color", &car[i].color);
+		}
+	}
+	state_save_register_INT32("firetrk", 0, "skid", (INT32 *)firetrk_skid, 2);
+	state_save_register_INT32("firetrk", 0, "crash", (INT32 *)firetrk_crash, 2);
+	state_save_register_int("firetrk", 0, "blink", &blink);
+	state_save_register_int("firetrk", 0, "flash", &flash);
+	state_save_register_int("firetrk", 0, "drone_hpos", &drone_hpos);
+	state_save_register_int("firetrk", 0, "drone_vpos", &drone_vpos);
+	state_save_register_int("firetrk", 0, "vert", &firetrk_vert);
+	state_save_register_int("firetrk", 0, "horz", &firetrk_horz);
+	state_save_register_func_postload(firetrk_video_postload);
 
 	return 0;
 }

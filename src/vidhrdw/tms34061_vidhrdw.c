@@ -11,6 +11,7 @@
  ****************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "tms34061.h"
 
 
@@ -58,6 +59,19 @@ static void tms34061_interrupt(int param);
  *	Hardware startup
  *
  *************************************/
+
+static INT32 tms34061_shiftreg_offset;
+
+static void tms34061_presave(void)
+{
+	tms34061_shiftreg_offset = (INT32)(tms34061.shiftreg - tms34061.vram);
+}
+
+static void tms34061_postload(void)
+{
+	tms34061.shiftreg = tms34061.vram + tms34061_shiftreg_offset;
+	memset(tms34061.dirty, 1, 1 << (20 - tms34061.dirtyshift));
+}
 
 int tms34061_start(struct tms34061_interface *interface)
 {
@@ -120,6 +134,17 @@ int tms34061_start(struct tms34061_interface *interface)
 
 	/* start vertical interrupt timer */
 	tms34061.timer = timer_alloc(tms34061_interrupt);
+
+	state_save_register_UINT16("tms34061", 0, "regs", tms34061.regs, TMS34061_REGCOUNT);
+	state_save_register_UINT16("tms34061", 0, "xmask", &tms34061.xmask, 1);
+	state_save_register_UINT8("tms34061", 0, "yshift", &tms34061.yshift, 1);
+	state_save_register_UINT32("tms34061", 0, "vrammask", &tms34061.vrammask, 1);
+	state_save_register_UINT8("tms34061", 0, "vram", tms34061.vram - 256, tms34061.intf.vramsize + 256 * 2);
+	state_save_register_UINT8("tms34061", 0, "latchram", tms34061.latchram - 256, tms34061.intf.vramsize + 256 * 2);
+	state_save_register_UINT8("tms34061", 0, "latchdata", &tms34061.latchdata, 1);
+	state_save_register_INT32("tms34061", 0, "shiftreg", &tms34061_shiftreg_offset, 1);
+	state_save_register_func_presave(tms34061_presave);
+	state_save_register_func_postload(tms34061_postload);
 	return 0;
 }
 
@@ -131,7 +156,7 @@ int tms34061_start(struct tms34061_interface *interface)
  *
  *************************************/
 
-static INLINE void update_interrupts(void)
+INLINE void update_interrupts(void)
 {
 	/* if we have a callback, process it */
 	if (tms34061.intf.interrupt)
@@ -165,7 +190,7 @@ static void tms34061_interrupt(int param)
  *
  *************************************/
 
-static WRITE_HANDLER( register_w )
+static WRITE8_HANDLER( register_w )
 {
 	int regnum = offset >> 2;
 	UINT16 oldval = tms34061.regs[regnum];
@@ -232,7 +257,7 @@ static WRITE_HANDLER( register_w )
  *
  *************************************/
 
-static READ_HANDLER( register_r )
+static READ8_HANDLER( register_r )
 {
 	int regnum = offset >> 2;
 	data8_t result;
@@ -277,7 +302,7 @@ static READ_HANDLER( register_r )
  *
  *************************************/
 
-static INLINE void adjust_xyaddress(int offset)
+INLINE void adjust_xyaddress(int offset)
 {
 	/* note that carries are allowed if the Y coordinate isn't being modified */
 	switch (offset & 0x1e)
@@ -360,7 +385,7 @@ static INLINE void adjust_xyaddress(int offset)
 }
 
 
-static WRITE_HANDLER( xypixel_w )
+static WRITE8_HANDLER( xypixel_w )
 {
 	/* determine the offset, then adjust it */
 	offs_t pixeloffs = tms34061.regs[TMS34061_XYADDRESS];
@@ -383,7 +408,7 @@ static WRITE_HANDLER( xypixel_w )
 }
 
 
-static READ_HANDLER( xypixel_r )
+static READ8_HANDLER( xypixel_r )
 {
 	/* determine the offset, then adjust it */
 	offs_t pixeloffs = tms34061.regs[TMS34061_XYADDRESS];
@@ -533,13 +558,13 @@ data8_t tms34061_r(int col, int row, int func)
  *
  *************************************/
 
-READ_HANDLER( tms34061_latch_r )
+READ8_HANDLER( tms34061_latch_r )
 {
 	return tms34061.latchdata;
 }
 
 
-WRITE_HANDLER( tms34061_latch_w )
+WRITE8_HANDLER( tms34061_latch_w )
 {
 	tms34061.latchdata = data;
 }

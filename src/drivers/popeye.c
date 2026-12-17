@@ -17,6 +17,7 @@ Notes:
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "cpu/z80/z80.h"
 
@@ -24,11 +25,11 @@ Notes:
 extern UINT8 *popeye_background_pos;
 extern UINT8 *popeye_palettebank;
 
-extern WRITE_HANDLER( popeye_videoram_w );
-extern WRITE_HANDLER( popeye_colorram_w );
-extern WRITE_HANDLER( popeye_backgroundram_w );
-extern WRITE_HANDLER( popeye_bitmap_w );
-extern WRITE_HANDLER( skyskipr_bitmap_w );
+extern WRITE8_HANDLER( popeye_videoram_w );
+extern WRITE8_HANDLER( popeye_colorram_w );
+extern WRITE8_HANDLER( popeye_backgroundram_w );
+extern WRITE8_HANDLER( popeye_bitmap_w );
+extern WRITE8_HANDLER( skyskipr_bitmap_w );
 
 extern PALETTE_INIT( popeye );
 extern PALETTE_INIT( popeyebl );
@@ -42,7 +43,7 @@ static INTERRUPT_GEN( popeye_interrupt )
 {
 	/* NMIs are enabled by the I register?? How can that be? */
 	if (activecpu_get_reg(Z80_I) & 1)	/* skyskipr: 0/1, popeye: 2/3 but also 0/1 */
-		cpu_set_nmi_line(0, PULSE_LINE);
+		cpunum_set_input_line(0, INPUT_LINE_NMI, PULSE_LINE);
 }
 
 
@@ -50,7 +51,7 @@ static INTERRUPT_GEN( popeye_interrupt )
 /* by a variable amount. */
 static int prot0,prot1,prot_shift;
 
-static READ_HANDLER( protection_r )
+static READ8_HANDLER( protection_r )
 {
 	if (offset == 0)
 	{
@@ -63,7 +64,7 @@ static READ_HANDLER( protection_r )
 	}
 }
 
-static WRITE_HANDLER( protection_w )
+static WRITE8_HANDLER( protection_w )
 {
 	if (offset == 0)
 	{
@@ -80,83 +81,58 @@ static WRITE_HANDLER( protection_w )
 
 
 
-static MEMORY_READ_START( skyskipr_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0x8c00, 0x8e7f, MRA_RAM },
-	{ 0x8e80, 0x8fff, MRA_RAM },
-	{ 0xe000, 0xe001, protection_r },
-MEMORY_END
+static ADDRESS_MAP_START( skyskipr_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM
+	AM_RANGE(0x8c00, 0x8e7f) AM_READ(MRA8_RAM)
+	AM_RANGE(0x8c00, 0x8c02) AM_WRITE(MWA8_RAM) AM_BASE(&popeye_background_pos)
+	AM_RANGE(0x8c03, 0x8c03) AM_WRITE(MWA8_RAM) AM_BASE(&popeye_palettebank)
+	AM_RANGE(0x8c04, 0x8e7f) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x8e80, 0x8fff) AM_RAM
+	AM_RANGE(0xa000, 0xa3ff) AM_WRITE(popeye_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0xa400, 0xa7ff) AM_WRITE(popeye_colorram_w) AM_BASE(&colorram)
+	AM_RANGE(0xc000, 0xcfff) AM_WRITE(skyskipr_bitmap_w)
+	AM_RANGE(0xe000, 0xe001) AM_READWRITE(protection_r, protection_w)
+	AM_RANGE(0x8800, 0x8bff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( skyskipr_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-	{ 0x8c00, 0x8c02, MWA_RAM, &popeye_background_pos },
-	{ 0x8c03, 0x8c03, MWA_RAM, &popeye_palettebank },
-	{ 0x8c04, 0x8e7f, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0x8e80, 0x8fff, MWA_RAM },
-	{ 0xa000, 0xa3ff, popeye_videoram_w, &videoram },
-	{ 0xa400, 0xa7ff, popeye_colorram_w, &colorram },
-	{ 0xc000, 0xcfff, skyskipr_bitmap_w },
-	{ 0xe000, 0xe001, protection_w },
-MEMORY_END
+static ADDRESS_MAP_START( popeye_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM
+	AM_RANGE(0x8800, 0x8bff) AM_RAM
+	AM_RANGE(0x8c00, 0x8e7f) AM_READ(MRA8_RAM)
+	AM_RANGE(0x8c00, 0x8c02) AM_WRITE(MWA8_RAM) AM_BASE(&popeye_background_pos)
+	AM_RANGE(0x8c03, 0x8c03) AM_WRITE(MWA8_RAM) AM_BASE(&popeye_palettebank)
+	AM_RANGE(0x8c04, 0x8e7f) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x8e80, 0x8fff) AM_RAM
+	AM_RANGE(0xa000, 0xa3ff) AM_WRITE(popeye_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0xa400, 0xa7ff) AM_WRITE(popeye_colorram_w) AM_BASE(&colorram)
+	AM_RANGE(0xc000, 0xdfff) AM_WRITE(popeye_bitmap_w)
+	AM_RANGE(0xe000, 0xe001) AM_READWRITE(protection_r, protection_w)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( popeye_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0x8800, 0x8bff, MRA_RAM },
-	{ 0x8c00, 0x8e7f, MRA_RAM },
-	{ 0x8e80, 0x8fff, MRA_RAM },
-	{ 0xe000, 0xe001, protection_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( popeye_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-	{ 0x8800, 0x8bff, MWA_RAM },
-	{ 0x8c00, 0x8c02, MWA_RAM, &popeye_background_pos },
-	{ 0x8c03, 0x8c03, MWA_RAM, &popeye_palettebank },
-	{ 0x8c04, 0x8e7f, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0x8e80, 0x8fff, MWA_RAM },
-	{ 0xa000, 0xa3ff, popeye_videoram_w, &videoram },
-	{ 0xa400, 0xa7ff, popeye_colorram_w, &colorram },
-	{ 0xc000, 0xdfff, popeye_bitmap_w },
-	{ 0xe000, 0xe001, protection_w },
-MEMORY_END
-
-static MEMORY_READ_START( popeyebl_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0x8c00, 0x8e7f, MRA_RAM },
-	{ 0x8e80, 0x8fff, MRA_RAM },
-	{ 0xe000, 0xe01f, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( popeyebl_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-	{ 0x8c00, 0x8c02, MWA_RAM, &popeye_background_pos },
-	{ 0x8c03, 0x8c03, MWA_RAM, &popeye_palettebank },
-	{ 0x8c04, 0x8e7f, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0x8e80, 0x8fff, MWA_RAM },
-	{ 0xa000, 0xa3ff, popeye_videoram_w, &videoram },
-	{ 0xa400, 0xa7ff, popeye_colorram_w, &colorram },
-	{ 0xc000, 0xcfff, skyskipr_bitmap_w },
-	{ 0xe000, 0xe01f, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( popeyebl_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM
+	AM_RANGE(0x8c00, 0x8e7f) AM_READ(MRA8_RAM)
+	AM_RANGE(0x8c00, 0x8c02) AM_WRITE(MWA8_RAM) AM_BASE(&popeye_background_pos)
+	AM_RANGE(0x8c03, 0x8c03) AM_WRITE(MWA8_RAM) AM_BASE(&popeye_palettebank)
+	AM_RANGE(0x8c04, 0x8e7f) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x8e80, 0x8fff) AM_RAM
+	AM_RANGE(0xa000, 0xa3ff) AM_WRITE(popeye_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0xa400, 0xa7ff) AM_WRITE(popeye_colorram_w) AM_BASE(&colorram)
+	AM_RANGE(0xc000, 0xcfff) AM_WRITE(skyskipr_bitmap_w)
+	AM_RANGE(0xe000, 0xe01f) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
 
-static PORT_READ_START( readport )
-	{ 0x00, 0x00, input_port_0_r },
-	{ 0x01, 0x01, input_port_1_r },
-	{ 0x02, 0x02, input_port_2_r },
-	{ 0x03, 0x03, AY8910_read_port_0_r },
-PORT_END
-
-static PORT_WRITE_START( writeport )
-	{ 0x00, 0x00, AY8910_control_port_0_w },
-	{ 0x01, 0x01, AY8910_write_port_0_w },
-PORT_END
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READWRITE(input_port_0_r, AY8910_control_port_0_w)
+	AM_RANGE(0x01, 0x01) AM_READWRITE(input_port_1_r, AY8910_write_port_0_w)
+	AM_RANGE(0x02, 0x02) AM_READ(input_port_2_r)
+	AM_RANGE(0x03, 0x03) AM_READ(AY8910_read_port_0_r)
+ADDRESS_MAP_END
 
 
 
@@ -449,7 +425,15 @@ static struct GfxDecodeInfo gfxdecodeinfo[] =
 
 static int dswbit;
 
-static WRITE_HANDLER( popeye_portB_w )
+void popeye_driver_register_state(void)
+{
+	state_save_register_int("popeye", 0, "prot0", &prot0);
+	state_save_register_int("popeye", 0, "prot1", &prot1);
+	state_save_register_int("popeye", 0, "prot_shift", &prot_shift);
+	state_save_register_int("popeye", 0, "dswbit", &dswbit);
+}
+
+static WRITE8_HANDLER( popeye_portB_w )
 {
 	/* bit 0 flips screen */
 	flip_screen_set(data & 1);
@@ -458,7 +442,7 @@ static WRITE_HANDLER( popeye_portB_w )
 	dswbit = (data & 0x0e) >> 1;
 }
 
-static READ_HANDLER( popeye_portA_r )
+static READ8_HANDLER( popeye_portA_r )
 {
 	int res;
 
@@ -485,8 +469,8 @@ static struct AY8910interface ay8910_interface =
 static MACHINE_DRIVER_START( skyskipr )
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("main", Z80, 8000000/2)	/* 4 MHz */
-	MDRV_CPU_MEMORY(skyskipr_readmem,skyskipr_writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(skyskipr_map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(popeye_interrupt,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -512,7 +496,7 @@ MACHINE_DRIVER_END
 static MACHINE_DRIVER_START( popeye )
 	MDRV_IMPORT_FROM(skyskipr)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(popeye_readmem,popeye_writemem)
+	MDRV_CPU_PROGRAM_MAP(popeye_map, 0)
 
 	MDRV_VIDEO_START(popeye)
 MACHINE_DRIVER_END
@@ -521,7 +505,7 @@ MACHINE_DRIVER_END
 static MACHINE_DRIVER_START( popeyebl )
 	MDRV_IMPORT_FROM(skyskipr)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(popeyebl_readmem,popeyebl_writemem)
+	MDRV_CPU_PROGRAM_MAP(popeyebl_map, 0)
 
 	MDRV_PALETTE_INIT(popeyebl)
 	MDRV_VIDEO_START(popeye)

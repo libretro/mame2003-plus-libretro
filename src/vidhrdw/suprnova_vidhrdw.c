@@ -15,6 +15,7 @@ Tilemap flip flags were reversed
 */
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 extern data32_t *skns_tilemapA_ram, *skns_tilemapB_ram, *skns_v3slc_ram;
@@ -644,6 +645,11 @@ VIDEO_START(skns)
 
 	Machine->gfx[2]->color_granularity=256;
 	Machine->gfx[3]->color_granularity=256;
+
+	state_save_register_int("skns_vid", 0, "old_depthA", &old_depthA);
+	state_save_register_int("skns_vid", 0, "depthA", &depthA);
+	state_save_register_int("skns_vid", 0, "old_depthB", &old_depthB);
+	state_save_register_int("skns_vid", 0, "depthB", &depthB);
 
 	return 0;
 }

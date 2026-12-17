@@ -38,6 +38,7 @@
 *******************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 PALETTE_INIT( karnov );
@@ -55,6 +56,18 @@ static data16_t i8751_return,i8751_needs_ack,i8751_coin_pending,i8751_command_qu
 static data16_t *karnov_ram;
 extern data16_t karnov_scroll[2], *karnov_pf_data;
 static int microcontroller_id,coin_mask;
+static int chelnov_level;
+static int karnov_coin_latch;
+
+void karnov_driver_register_state(void)
+{
+	state_save_register_UINT16("karnov", 0, "i8751_return", &i8751_return, 1);
+	state_save_register_UINT16("karnov", 0, "i8751_needs_ack", &i8751_needs_ack, 1);
+	state_save_register_UINT16("karnov", 0, "i8751_coin_pending", &i8751_coin_pending, 1);
+	state_save_register_UINT16("karnov", 0, "i8751_command_queue", &i8751_command_queue, 1);
+	state_save_register_int("karnov", 0, "chelnov_level", &chelnov_level);
+	state_save_register_int("karnov", 0, "coin_latch", &karnov_coin_latch);
+}
 
 /******************************************************************************/
 
@@ -85,7 +98,7 @@ static void karnov_i8751_w(int data)
 
 /*	if (!i8751_return && data!=0x300) log_cb(RETRO_LOG_DEBUG, LOGPRE "CPU %04x - Unknown Write %02x intel\n",activecpu_get_pc(),data);*/
 
-	cpu_set_irq_line(0,6,HOLD_LINE); /* Signal main cpu task is complete */
+	cpunum_set_input_line(0,6,HOLD_LINE); /* Signal main cpu task is complete */
 	i8751_needs_ack=1;
 }
 
@@ -139,13 +152,12 @@ static void wndrplnt_i8751_w(int data)
 	if (data==0x501) i8751_return=0x6bf8;
 	if (data==0x500) i8751_return=0x4e75;
 
-	cpu_set_irq_line(0,6,HOLD_LINE); /* Signal main cpu task is complete */
+	cpunum_set_input_line(0,6,HOLD_LINE); /* Signal main cpu task is complete */
 	i8751_needs_ack=1;
 }
 
 static void chelnov_i8751_w(int data)
 {
-	static int level;
 
 	/* Pending coin operations may cause protection commands to be queued */
 	if (i8751_needs_ack) {
@@ -162,11 +174,11 @@ static void chelnov_i8751_w(int data)
 	if (data==0x100 && microcontroller_id==CHELNOVW)  i8751_return=0x71c; /* World version */
 
 	if (data>=0x6000 && data<0x8000) i8751_return=1;  /* patched */
-	if ((data&0xf000)==0x1000) level=1; /* Level 1 */
-	if ((data&0xf000)==0x2000) level++; /* Level Increment */
+	if ((data&0xf000)==0x1000) chelnov_level=1; /* Level 1 */
+	if ((data&0xf000)==0x2000) chelnov_level++; /* Level Increment */
 	if ((data&0xf000)==0x3000) {        /* Sprite table mapping */
 		int b=data&0xff;
-		switch (level) {
+		switch (chelnov_level) {
 			case 1: /* Level 1, Sprite mapping tables */
 				if (microcontroller_id==CHELNOV) { /* USA */
 					if (b<2) i8751_return=0;
@@ -249,7 +261,7 @@ static void chelnov_i8751_w(int data)
 
 /*	log_cb(RETRO_LOG_DEBUG, LOGPRE "CPU %04x - Unknown Write %02x intel\n",activecpu_get_pc(),data);*/
 
-	cpu_set_irq_line(0,6,HOLD_LINE); /* Signal main cpu task is complete */
+	cpunum_set_input_line(0,6,HOLD_LINE); /* Signal main cpu task is complete */
 	i8751_needs_ack=1;
 }
 
@@ -260,14 +272,14 @@ static WRITE16_HANDLER( karnov_control_w )
 	/* Mnemonics filled in from the schematics, brackets are my comments */
 	switch (offset<<1) {
 		case 0: /* SECLR (Interrupt ack for Level 6 i8751 interrupt) */
-			cpu_set_irq_line(0,6,CLEAR_LINE);
+			cpunum_set_input_line(0,6,CLEAR_LINE);
 
 			if (i8751_needs_ack) {
 				/* If a command and coin insert happen at once, then the i8751 will queue the
 					coin command until the previous command is ACK'd */
 				if (i8751_coin_pending) {
 					i8751_return=i8751_coin_pending;
-					cpu_set_irq_line(0,6,HOLD_LINE);
+					cpunum_set_input_line(0,6,HOLD_LINE);
 					i8751_coin_pending=0;
 				} else if (i8751_command_queue) {
 					/* Pending control command - just write it back as SECREQ */
@@ -282,7 +294,7 @@ static WRITE16_HANDLER( karnov_control_w )
 
 		case 2: /* SONREQ (Sound CPU byte) */
 			soundlatch_w(0,data&0xff);
-			cpu_set_irq_line (1, IRQ_LINE_NMI, PULSE_LINE);
+			cpunum_set_input_line (1, INPUT_LINE_NMI, PULSE_LINE);
 			break;
 
 		case 4: /* DM (DMA to buffer spriteram) */
@@ -313,7 +325,7 @@ static WRITE16_HANDLER( karnov_control_w )
 			break;
 
 		case 0xe: /* INTCLR (Interrupt ack for Level 7 vbl interrupt) */
-			cpu_set_irq_line(0,7,CLEAR_LINE);
+			cpunum_set_input_line(0,7,CLEAR_LINE);
 			break;
 	}
 }
@@ -338,40 +350,28 @@ static READ16_HANDLER( karnov_control_r )
 
 /******************************************************************************/
 
-static MEMORY_READ16_START( karnov_readmem )
-	{ 0x000000, 0x05ffff, MRA16_ROM },
-	{ 0x060000, 0x063fff, MRA16_RAM },
-	{ 0x080000, 0x080fff, MRA16_RAM },
-	{ 0x0a0000, 0x0a07ff, MRA16_RAM },
-	{ 0x0c0000, 0x0c0007, karnov_control_r },
-MEMORY_END
-
-static MEMORY_WRITE16_START( karnov_writemem )
-	{ 0x000000, 0x05ffff, MWA16_ROM },
-	{ 0x060000, 0x063fff, MWA16_RAM , &karnov_ram },
-	{ 0x080000, 0x080fff, MWA16_RAM , &spriteram16, &spriteram_size },
-	{ 0x0a0000, 0x0a07ff, karnov_videoram_w , &videoram16 },
-	{ 0x0a0800, 0x0a0fff, karnov_videoram_w }, /* Wndrplnt Mirror */
-	{ 0x0a1000, 0x0a1fff, karnov_playfield_w, &karnov_pf_data },
-	{ 0x0c0000, 0x0c000f, karnov_control_w },
-MEMORY_END
+static ADDRESS_MAP_START( karnov_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x05ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x060000, 0x063fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&karnov_ram)
+	AM_RANGE(0x080000, 0x080fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x0a0000, 0x0a07ff) AM_READWRITE(MRA16_RAM, karnov_videoram_w) AM_BASE(&videoram16)
+	AM_RANGE(0x0a0800, 0x0a0fff) AM_WRITE(karnov_videoram_w) /* Wndrplnt Mirror */
+	AM_RANGE(0x0a1000, 0x0a1fff) AM_WRITE(karnov_playfield_w) AM_BASE(&karnov_pf_data)
+	AM_RANGE(0x0c0000, 0x0c0007) AM_READ(karnov_control_r)
+	AM_RANGE(0x0c0000, 0x0c000f) AM_WRITE(karnov_control_w)
+ADDRESS_MAP_END
 
 /******************************************************************************/
 
-static MEMORY_READ_START( karnov_s_readmem )
-	{ 0x0000, 0x05ff, MRA_RAM},
-	{ 0x0800, 0x0800, soundlatch_r },
-	{ 0x8000, 0xffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( karnov_s_writemem )
- 	{ 0x0000, 0x05ff, MWA_RAM},
-	{ 0x1000, 0x1000, YM2203_control_port_0_w }, /* OPN */
-	{ 0x1001, 0x1001, YM2203_write_port_0_w },
-	{ 0x1800, 0x1800, YM3526_control_port_0_w }, /* OPL */
-	{ 0x1801, 0x1801, YM3526_write_port_0_w },
- 	{ 0x8000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( karnov_s_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x05ff) AM_RAM
+	AM_RANGE(0x0800, 0x0800) AM_READ(soundlatch_r)
+	AM_RANGE(0x1000, 0x1000) AM_WRITE(YM2203_control_port_0_w) /* OPN */
+	AM_RANGE(0x1001, 0x1001) AM_WRITE(YM2203_write_port_0_w)
+	AM_RANGE(0x1800, 0x1800) AM_WRITE(YM3526_control_port_0_w) /* OPL */
+	AM_RANGE(0x1801, 0x1801) AM_WRITE(YM3526_write_port_0_w)
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
 /******************************************************************************/
 
@@ -682,28 +682,26 @@ static struct GfxDecodeInfo karnov_gfxdecodeinfo[] =
 
 static INTERRUPT_GEN( karnov_interrupt )
 {
-	static int latch;
-
 	/* Coin input to the i8751 generates an interrupt to the main cpu */
-	if (readinputport(3) == coin_mask) latch=1;
-	if (readinputport(3) != coin_mask && latch) {
+	if (readinputport(3) == coin_mask) karnov_coin_latch=1;
+	if (readinputport(3) != coin_mask && karnov_coin_latch) {
 		if (i8751_needs_ack) {
 			/* i8751 is busy - queue the command */
 			i8751_coin_pending=readinputport(3) | 0x8000;
 		} else {
 			i8751_return=readinputport(3) | 0x8000;
-			cpu_set_irq_line(0,6,HOLD_LINE);
+			cpunum_set_input_line(0,6,HOLD_LINE);
 			i8751_needs_ack=1;
 		}
-		latch=0;
+		karnov_coin_latch=0;
 	}
 
-	cpu_set_irq_line(0,7,HOLD_LINE);	/* VBL */
+	cpunum_set_input_line(0,7,HOLD_LINE);	/* VBL */
 }
 
 static void sound_irq(int linestate)
 {
-	cpu_set_irq_line(1,0,linestate); /* IRQ */
+	cpunum_set_input_line(1,0,linestate); /* IRQ */
 }
 
 static struct YM2203interface ym2203_interface =
@@ -736,12 +734,12 @@ static MACHINE_DRIVER_START( karnov )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 10000000)	/* 10 MHz */
-	MDRV_CPU_MEMORY(karnov_readmem,karnov_writemem)
+	MDRV_CPU_PROGRAM_MAP(karnov_map, 0)
 	MDRV_CPU_VBLANK_INT(karnov_interrupt,1)
 
 	MDRV_CPU_ADD(M6502, 1500000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* Accurate */
-	MDRV_CPU_MEMORY(karnov_s_readmem,karnov_s_writemem)
+	MDRV_CPU_PROGRAM_MAP(karnov_s_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -769,12 +767,12 @@ static MACHINE_DRIVER_START( wndrplnt )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 10000000)	/* 10 MHz */
-	MDRV_CPU_MEMORY(karnov_readmem,karnov_writemem)
+	MDRV_CPU_PROGRAM_MAP(karnov_map, 0)
 	MDRV_CPU_VBLANK_INT(karnov_interrupt,1)
 
 	MDRV_CPU_ADD(M6502, 1500000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* Accurate */
-	MDRV_CPU_MEMORY(karnov_s_readmem,karnov_s_writemem)
+	MDRV_CPU_PROGRAM_MAP(karnov_s_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)

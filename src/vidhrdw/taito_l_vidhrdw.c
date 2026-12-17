@@ -1,4 +1,5 @@
 #include "driver.h"
+#include "state.h"
 
 
 extern unsigned char *taitol_rambanks;
@@ -107,7 +108,7 @@ VIDEO_START( taitol )
 
 ***************************************************************************/
 
-WRITE_HANDLER( horshoes_bankg_w )
+WRITE8_HANDLER( horshoes_bankg_w )
 {
 	if (horshoes_gfxbank != data)
 	{
@@ -118,7 +119,7 @@ WRITE_HANDLER( horshoes_bankg_w )
 	}
 }
 
-WRITE_HANDLER( taitol_bankc_w )
+WRITE8_HANDLER( taitol_bankc_w )
 {
 	if (bankc[offset] != data)
 	{
@@ -130,13 +131,13 @@ WRITE_HANDLER( taitol_bankc_w )
 	}
 }
 
-READ_HANDLER( taitol_bankc_r )
+READ8_HANDLER( taitol_bankc_r )
 {
 	return bankc[offset];
 }
 
 
-WRITE_HANDLER( taitol_control_w )
+WRITE8_HANDLER( taitol_control_w )
 {
 /*	log_cb(RETRO_LOG_DEBUG, LOGPRE "Control Write %02x (%04x)\n", data, activecpu_get_pc());*/
 
@@ -156,7 +157,7 @@ WRITE_HANDLER( taitol_control_w )
 	/* bit 5 display enable - handled in vh_screenrefresh() */
 }
 
-READ_HANDLER( taitol_control_r )
+READ8_HANDLER( taitol_control_r )
 {
 /*	log_cb(RETRO_LOG_DEBUG, LOGPRE "Control Read %02x (%04x)\n", cur_ctrl, activecpu_get_pc());*/
 	return cur_ctrl;
@@ -353,4 +354,20 @@ VIDEO_EOF( taitol )
 	unsigned char *spriteram = taitol_rambanks + 0x7000;
 
 	memcpy(buffered_spriteram,spriteram,SPRITERAM_SIZE);
+}
+
+
+static void taitol_video_postload(void)
+{
+	tilemap_set_flip(ALL_TILEMAPS,flipscreen ? (TILEMAP_FLIPY | TILEMAP_FLIPX) : 0);
+}
+
+void taitol_video_register_state(void)
+{
+	state_save_register_int("taitol_vid", 0, "cur_ctrl", &cur_ctrl);
+	state_save_register_int("taitol_vid", 0, "horshoes_gfxbank", &horshoes_gfxbank);
+	state_save_register_INT32("taitol_vid", 0, "bankc", (INT32 *)bankc, 4);
+	state_save_register_int("taitol_vid", 0, "flipscreen", &flipscreen);
+	state_save_register_UINT8("taitol_vid", 0, "buffered_spriteram", buffered_spriteram, SPRITERAM_SIZE);
+	state_save_register_func_postload(taitol_video_postload);
 }

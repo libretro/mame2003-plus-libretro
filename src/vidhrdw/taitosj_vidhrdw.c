@@ -7,6 +7,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 #ifndef MIN
@@ -147,7 +148,7 @@ PALETTE_INIT( taitosj )
 
 
 
-WRITE_HANDLER( taitosj_paletteram_w )
+WRITE8_HANDLER( taitosj_paletteram_w )
 {
 	int bit0,bit1,bit2;
 	int r,g,b,val;
@@ -237,7 +238,7 @@ VIDEO_START( taitosj )
 
 
 
-READ_HANDLER( taitosj_gfxrom_r )
+READ8_HANDLER( taitosj_gfxrom_r )
 {
 	int offs;
 
@@ -253,7 +254,7 @@ READ_HANDLER( taitosj_gfxrom_r )
 }
 
 
-WRITE_HANDLER( taitosj_videoram2_w )
+WRITE8_HANDLER( taitosj_videoram2_w )
 {
 	if (taitosj_videoram2[offset] != data)
 	{
@@ -265,7 +266,7 @@ WRITE_HANDLER( taitosj_videoram2_w )
 
 
 
-WRITE_HANDLER( taitosj_videoram3_w )
+WRITE8_HANDLER( taitosj_videoram3_w )
 {
 	if (taitosj_videoram3[offset] != data)
 	{
@@ -277,7 +278,7 @@ WRITE_HANDLER( taitosj_videoram3_w )
 
 
 
-WRITE_HANDLER( taitosj_colorbank_w )
+WRITE8_HANDLER( taitosj_colorbank_w )
 {
 	if (taitosj_colorbank[offset] != data)
 	{
@@ -292,7 +293,7 @@ log_cb(RETRO_LOG_DEBUG, LOGPRE "colorbank %d = %02x\n",offset,data);
 
 
 
-WRITE_HANDLER( taitosj_videoenable_w )
+WRITE8_HANDLER( taitosj_videoenable_w )
 {
 	if (taitosj_video_enable != data)
 	{
@@ -323,7 +324,7 @@ log_cb(RETRO_LOG_DEBUG, LOGPRE "videoenable = %02x\n",data);
 
 
 
-WRITE_HANDLER( taitosj_characterram_w )
+WRITE8_HANDLER( taitosj_characterram_w )
 {
 	if (taitosj_characterram[offset] != data)
 	{
@@ -342,7 +343,7 @@ WRITE_HANDLER( taitosj_characterram_w )
 	}
 }
 
-WRITE_HANDLER( junglhbr_characterram_w )
+WRITE8_HANDLER( junglhbr_characterram_w )
 {
 	taitosj_characterram_w(offset, data ^ 0xfc);
 }
@@ -353,12 +354,12 @@ WRITE_HANDLER( junglhbr_characterram_w )
   collision detection.
 
 ***************************************************************************/
-READ_HANDLER( taitosj_collision_reg_r )
+READ8_HANDLER( taitosj_collision_reg_r )
 {
 	return taitosj_collision_reg[offset];
 }
 
-WRITE_HANDLER( taitosj_collision_reg_clear_w )
+WRITE8_HANDLER( taitosj_collision_reg_clear_w )
 {
 	taitosj_collision_reg[0] = 0;
 	taitosj_collision_reg[1] = 0;
@@ -366,7 +367,7 @@ WRITE_HANDLER( taitosj_collision_reg_clear_w )
 	taitosj_collision_reg[3] = 0;
 }
 
-static INLINE int get_sprite_xy(UINT8 num, UINT8* sx, UINT8* sy)
+INLINE int get_sprite_xy(UINT8 num, UINT8* sx, UINT8* sy)
 {
 	int offs = num * 4;
 
@@ -927,4 +928,21 @@ VIDEO_UPDATE( taitosj )
 	check_sprite_plane_collision();
 
 	/*check_plane_plane_collision();*/	/*not implemented !!!*/
+}
+
+
+static void taitosj_video_postload(void)
+{
+	memset(dirtycharacter1, 1, sizeof(dirtycharacter1));
+	memset(dirtycharacter2, 1, sizeof(dirtycharacter2));
+	memset(dirtysprite1, 1, sizeof(dirtysprite1));
+	memset(dirtysprite2, 1, sizeof(dirtysprite2));
+}
+
+void taitosj_video_register_state(void)
+{
+	state_save_register_UINT8("taitosj_vid", 0, "collision_reg", taitosj_collision_reg, 4);
+	state_save_register_int("taitosj_vid", 0, "video_enable", &taitosj_video_enable);
+	state_save_register_INT32("taitosj_vid", 0, "flipscreen", (INT32 *)flipscreen, 2);
+	state_save_register_func_postload(taitosj_video_postload);
 }

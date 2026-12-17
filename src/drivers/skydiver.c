@@ -120,7 +120,7 @@ static PALETTE_INIT( skydiver )
  *
  *************************************/
 
-static WRITE_HANDLER( skydiver_nmion_w )
+static WRITE8_HANDLER( skydiver_nmion_w )
 {
 	skydiver_nmion = offset;
 }
@@ -137,7 +137,7 @@ static INTERRUPT_GEN( skydiver_interrupt )
 
 
 	if (skydiver_nmion)
-		cpu_set_irq_line(0, IRQ_LINE_NMI, PULSE_LINE);
+		cpunum_set_input_line(0, INPUT_LINE_NMI, PULSE_LINE);
 }
 
 /*************************************
@@ -146,22 +146,22 @@ static INTERRUPT_GEN( skydiver_interrupt )
  *
  *************************************/
 
-static WRITE_HANDLER( skydiver_sound_enable_w )
+static WRITE8_HANDLER( skydiver_sound_enable_w )
 {
 	discrete_sound_w(9, offset);
 }
 
-static WRITE_HANDLER( skydiver_whistle_w )
+static WRITE8_HANDLER( skydiver_whistle_w )
 {
 	discrete_sound_w(5 + (offset / 2), offset & 0x01);
 }
 
-static WRITE_HANDLER( skydiver_oct_w )
+static WRITE8_HANDLER( skydiver_oct_w )
 {
 	discrete_sound_w(7 + (offset / 2), offset & 0x01);
 }
 
-static WRITE_HANDLER( skydiver_noise_reset_w )
+static WRITE8_HANDLER( skydiver_noise_reset_w )
 {
 	discrete_sound_w(4, !offset);
 }
@@ -174,59 +174,51 @@ static WRITE_HANDLER( skydiver_noise_reset_w )
  *
  *************************************/
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x007f, skydiver_wram_r },
-	{ 0x0080, 0x00ff, MRA_RAM },		/* RAM B1 */
-	{ 0x0400, 0x07ff, MRA_RAM },		/* RAMs K1,M1,P1,J1,N1,K/L1,L1,H/J1 */
-	{ 0x1800, 0x1800, input_port_0_r },
-	{ 0x1801, 0x1801, input_port_1_r },
-	{ 0x1802, 0x1802, input_port_2_r },
-	{ 0x1803, 0x1803, input_port_3_r },
-	{ 0x1804, 0x1804, input_port_4_r },
-	{ 0x1805, 0x1805, input_port_5_r },
-	{ 0x1806, 0x1806, input_port_6_r },
-	{ 0x1807, 0x1807, input_port_7_r },
-	{ 0x1808, 0x1808, input_port_8_r },
-	{ 0x1809, 0x1809, input_port_9_r },
-	{ 0x180a, 0x180a, input_port_10_r },
-	{ 0x180b, 0x180b, input_port_11_r },
-	{ 0x1810, 0x1810, input_port_12_r },
-	{ 0x1811, 0x1811, input_port_13_r },
-	{ 0x2000, 0x2000, watchdog_reset_r },
-	{ 0x2800, 0x3fff, MRA_ROM },
-	{ 0x7800, 0x7fff, MRA_ROM },
-	{ 0xf800, 0xffff, MRA_ROM },
-MEMORY_END
-
-
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x007f, skydiver_wram_w },
-	{ 0x0080, 0x00ff, MWA_RAM },
-	{ 0x0400, 0x07ff, skydiver_videoram_w, &skydiver_videoram },
-	{ 0x0800, 0x0801, skydiver_lamp_s_w },
-	{ 0x0802, 0x0803, skydiver_lamp_k_w },
-	{ 0x0804, 0x0805, skydiver_start_lamp_1_w },
-	{ 0x0806, 0x0807, skydiver_start_lamp_2_w },
-	{ 0x0808, 0x0809, skydiver_lamp_y_w },
-	{ 0x080a, 0x080b, skydiver_lamp_d_w },
-	{ 0x080c, 0x080d, skydiver_sound_enable_w },
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x007f) AM_READWRITE(skydiver_wram_r, skydiver_wram_w)
+	AM_RANGE(0x0080, 0x00ff) AM_RAM	/* RAM B1 */
+	AM_RANGE(0x0400, 0x07ff) AM_READWRITE(MRA8_RAM, skydiver_videoram_w) AM_BASE(&skydiver_videoram)	/* RAMs K1,M1,P1,J1,N1,K/L1,L1,H/J1 */
+	AM_RANGE(0x0800, 0x0801) AM_WRITE(skydiver_lamp_s_w)
+	AM_RANGE(0x0802, 0x0803) AM_WRITE(skydiver_lamp_k_w)
+	AM_RANGE(0x0804, 0x0805) AM_WRITE(skydiver_start_lamp_1_w)
+	AM_RANGE(0x0806, 0x0807) AM_WRITE(skydiver_start_lamp_2_w)
+	AM_RANGE(0x0808, 0x0809) AM_WRITE(skydiver_lamp_y_w)
+	AM_RANGE(0x080a, 0x080b) AM_WRITE(skydiver_lamp_d_w)
+	AM_RANGE(0x080c, 0x080d) AM_WRITE(skydiver_sound_enable_w)
 	/* { 0x1000, 0x1001, skydiver_jump1_lamps_w },*/
-	{ 0x1002, 0x1003, skydiver_coin_lockout_w },
+	AM_RANGE(0x1002, 0x1003) AM_WRITE(skydiver_coin_lockout_w)
 	/* { 0x1006, 0x1007, skydiver_jump2_lamps_w },*/
-	{ 0x1008, 0x100b, skydiver_whistle_w },
-	{ 0x100c, 0x100d, skydiver_nmion_w },
-	{ 0x100e, 0x100f, skydiver_width_w },
-	{ 0x2000, 0x2000, watchdog_reset_w },
-	{ 0x2002, 0x2003, skydiver_lamp_i_w },
-	{ 0x2004, 0x2005, skydiver_lamp_v_w },
-	{ 0x2006, 0x2007, skydiver_lamp_e_w },
-	{ 0x2008, 0x2009, skydiver_lamp_r_w },
-	{ 0x200a, 0x200d, skydiver_oct_w },
-	{ 0x200e, 0x200f, skydiver_noise_reset_w },
-	{ 0x2800, 0x3fff, MWA_ROM },
-	{ 0x7800, 0x7fff, MWA_ROM },
-	{ 0xf800, 0xffff, MWA_ROM },
-MEMORY_END
+	AM_RANGE(0x1008, 0x100b) AM_WRITE(skydiver_whistle_w)
+	AM_RANGE(0x100c, 0x100d) AM_WRITE(skydiver_nmion_w)
+	AM_RANGE(0x100e, 0x100f) AM_WRITE(skydiver_width_w)
+	AM_RANGE(0x1800, 0x1800) AM_READ(input_port_0_r)
+	AM_RANGE(0x1801, 0x1801) AM_READ(input_port_1_r)
+	AM_RANGE(0x1802, 0x1802) AM_READ(input_port_2_r)
+	AM_RANGE(0x1803, 0x1803) AM_READ(input_port_3_r)
+	AM_RANGE(0x1804, 0x1804) AM_READ(input_port_4_r)
+	AM_RANGE(0x1805, 0x1805) AM_READ(input_port_5_r)
+	AM_RANGE(0x1806, 0x1806) AM_READ(input_port_6_r)
+	AM_RANGE(0x1807, 0x1807) AM_READ(input_port_7_r)
+	AM_RANGE(0x1808, 0x1808) AM_READ(input_port_8_r)
+	AM_RANGE(0x1809, 0x1809) AM_READ(input_port_9_r)
+	AM_RANGE(0x180a, 0x180a) AM_READ(input_port_10_r)
+	AM_RANGE(0x180b, 0x180b) AM_READ(input_port_11_r)
+	AM_RANGE(0x1810, 0x1810) AM_READ(input_port_12_r)
+	AM_RANGE(0x1811, 0x1811) AM_READ(input_port_13_r)
+	AM_RANGE(0x2000, 0x2000) AM_READWRITE(watchdog_reset_r, watchdog_reset_w)
+	AM_RANGE(0x2002, 0x2003) AM_WRITE(skydiver_lamp_i_w)
+	AM_RANGE(0x2004, 0x2005) AM_WRITE(skydiver_lamp_v_w)
+	AM_RANGE(0x2006, 0x2007) AM_WRITE(skydiver_lamp_e_w)
+	AM_RANGE(0x2008, 0x2009) AM_WRITE(skydiver_lamp_r_w)
+	AM_RANGE(0x200a, 0x200d) AM_WRITE(skydiver_oct_w)
+	AM_RANGE(0x200e, 0x200f) AM_WRITE(skydiver_noise_reset_w)
+	AM_RANGE(0x2800, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x7800, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xf800, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x0800, 0x17ff) AM_ROM
+	AM_RANGE(0x080e, 0x1001) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x1004, 0x1007) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
 
@@ -527,7 +519,7 @@ static MACHINE_DRIVER_START( skydiver )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6800,3000000/4)	   /* ???? */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(skydiver_interrupt,8)
 
 	MDRV_FRAMES_PER_SECOND(60)

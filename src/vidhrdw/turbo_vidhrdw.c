@@ -7,6 +7,7 @@
 #include "driver.h"
 #include "turbo.h"
 #include "vidhrdw/generic.h"
+#include "state.h"
 
 
 /* constants */
@@ -468,6 +469,8 @@ VIDEO_START( buckrog )
 
 	/* allocate the bitmap RAM */
 	buckrog_bitmap_ram = auto_malloc(0xe000);
+	if (buckrog_bitmap_ram)
+		state_save_register_UINT8("buckrog", 0, "bitmap_ram", buckrog_bitmap_ram, 0xe000);
 	if (!buckrog_bitmap_ram)
 		return 1;
 
@@ -1006,7 +1009,7 @@ VIDEO_UPDATE( buckrog )
 
 ***************************************************************************/
 
-WRITE_HANDLER( buckrog_bitmap_w )
+WRITE8_HANDLER( buckrog_bitmap_w )
 {
 	buckrog_bitmap_ram[offset] = data & 1;
 }

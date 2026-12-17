@@ -136,7 +136,7 @@ static void unimplemented(void)
 }
 
 
-static INLINE void execute_one(void)
+INLINE void execute_one(void)
 {
 	PROCESS_DEFERRED_MEMORY();
 	CALL_MAME_DEBUG;
@@ -191,7 +191,7 @@ static void cau_write_pi_special(UINT8 i, UINT32 val)
 }
 
 
-static INLINE UINT8 cau_read_pi_1byte(int pi)
+INLINE UINT8 cau_read_pi_1byte(int pi)
 {
 	int p = (pi >> 5) & 0x1f;
 	int i = (pi >> 0) & 0x1f;
@@ -206,7 +206,7 @@ static INLINE UINT8 cau_read_pi_1byte(int pi)
 }
 
 
-static INLINE UINT16 cau_read_pi_2byte(int pi)
+INLINE UINT16 cau_read_pi_2byte(int pi)
 {
 	int p = (pi >> 5) & 0x1f;
 	int i = (pi >> 0) & 0x1f;
@@ -224,7 +224,7 @@ static INLINE UINT16 cau_read_pi_2byte(int pi)
 }
 
 
-static INLINE UINT32 cau_read_pi_4byte(int pi)
+INLINE UINT32 cau_read_pi_4byte(int pi)
 {
 	int p = (pi >> 5) & 0x1f;
 	int i = (pi >> 0) & 0x1f;
@@ -242,7 +242,7 @@ static INLINE UINT32 cau_read_pi_4byte(int pi)
 }
 
 
-static INLINE void cau_write_pi_1byte(int pi, UINT8 val)
+INLINE void cau_write_pi_1byte(int pi, UINT8 val)
 {
 	int p = (pi >> 5) & 0x1f;
 	int i = (pi >> 0) & 0x1f;
@@ -256,7 +256,7 @@ static INLINE void cau_write_pi_1byte(int pi, UINT8 val)
 }
 
 
-static INLINE void cau_write_pi_2byte(int pi, UINT16 val)
+INLINE void cau_write_pi_2byte(int pi, UINT16 val)
 {
 	int p = (pi >> 5) & 0x1f;
 	int i = (pi >> 0) & 0x1f;
@@ -273,7 +273,7 @@ static INLINE void cau_write_pi_2byte(int pi, UINT16 val)
 }
 
 
-static INLINE void cau_write_pi_4byte(int pi, UINT32 val)
+INLINE void cau_write_pi_4byte(int pi, UINT32 val)
 {
 	int p = (pi >> 5) & 0x1f;
 	int i = (pi >> 0) & 0x1f;
@@ -300,7 +300,7 @@ static INLINE void cau_write_pi_4byte(int pi, UINT32 val)
 #pragma mark DAU HELPERS
 #endif
 
-static INLINE double dau_get_amult(int aidx)
+INLINE double dau_get_amult(int aidx)
 {
 	int bufidx = (dsp32.abuf_index - 1) & 3;
 	double val = dsp32.a[aidx];
@@ -314,7 +314,7 @@ static INLINE double dau_get_amult(int aidx)
 }
 
 
-static INLINE double dau_get_anzflags(void)
+INLINE double dau_get_anzflags(void)
 {
 	int bufidx = (dsp32.abuf_index - 1) & 3;
 	double nzflags = dsp32.NZflags;
@@ -327,7 +327,7 @@ static INLINE double dau_get_anzflags(void)
 }
 
 
-static INLINE UINT8 dau_get_avuflags(void)
+INLINE UINT8 dau_get_avuflags(void)
 {
 #if (!IGNORE_DAU_UV_FLAGS)
 	int bufidx = (dsp32.abuf_index - 1) & 3;
@@ -344,7 +344,7 @@ static INLINE UINT8 dau_get_avuflags(void)
 }
 
 
-static INLINE void remember_last_dau(int aidx)
+INLINE void remember_last_dau(int aidx)
 {
 #if (EMULATE_MULTIPLIER_LATENCY || EMULATE_AFLAGS_LATENCY)
 	int bufidx = dsp32.abuf_index++ & 3;
@@ -359,14 +359,14 @@ static INLINE void remember_last_dau(int aidx)
 }
 
 
-static INLINE void dau_set_val_noflags(int aidx, double res)
+INLINE void dau_set_val_noflags(int aidx, double res)
 {
 	remember_last_dau(aidx);
 	dsp32.a[aidx] = res;
 }
 
 
-static INLINE void dau_set_val_flags(int aidx, double res)
+INLINE void dau_set_val_flags(int aidx, double res)
 {
 	remember_last_dau(aidx);
 #if (!IGNORE_DAU_UV_FLAGS)
@@ -382,8 +382,8 @@ static INLINE void dau_set_val_flags(int aidx, double res)
 	else if (absres > 3.40282e38)
 	{
 		dsp32.VUflags = VFLAGBIT;
-/*		debug_key_pressed = 1;*/
-/*		fprintf(stderr, "Result = %g\n", absres);*/
+/*		debug_key_pressed = 1; */
+/*		fprintf(stderr, "Result = %g\n", absres); */
 		res = (res < 0) ? -3.40282e38 : 3.40282e38;
 	}
 }
@@ -393,7 +393,7 @@ static INLINE void dau_set_val_flags(int aidx, double res)
 }
 
 
-static INLINE double dsp_to_double(UINT32 val)
+INLINE double dsp_to_double(UINT32 val)
 {
 	int_double id;
 
@@ -416,7 +416,7 @@ static INLINE double dsp_to_double(UINT32 val)
 }
 
 
-static INLINE UINT32 double_to_dsp(double val)
+INLINE UINT32 double_to_dsp(double val)
 {
 	int mantissa, exponent;
 	int_double id;
@@ -427,8 +427,8 @@ static INLINE UINT32 double_to_dsp(double val)
 		return 0x00000000;
 	else if (exponent > 255)
 	{
-/*		debug_key_pressed = 1;*/
-/*		fprintf(stderr, "Exponent = %d\n", exponent);*/
+/*		debug_key_pressed = 1; */
+/*		fprintf(stderr, "Exponent = %d\n", exponent); */
 		return ((INT32)id.i[BYTE_XOR_BE(0)] >= 0) ? 0x7fffffff : 0x800000ff;
 	}
 	else if ((INT32)id.i[BYTE_XOR_BE(0)] >= 0)
@@ -459,7 +459,7 @@ static void dau_write_pi_special(int i, double val)
 
 static int lastp;
 
-static INLINE double dau_read_pi_double_1st(int pi, int multiplier)
+INLINE double dau_read_pi_double_1st(int pi, int multiplier)
 {
 	int p = (pi >> 3) & 15;
 	int i = (pi >> 0) & 7;
@@ -481,7 +481,7 @@ static INLINE double dau_read_pi_double_1st(int pi, int multiplier)
 }
 
 
-static INLINE double dau_read_pi_double_2nd(int pi, int multiplier, double xval)
+INLINE double dau_read_pi_double_2nd(int pi, int multiplier, double xval)
 {
 	int p = (pi >> 3) & 15;
 	int i = (pi >> 0) & 7;
@@ -505,7 +505,7 @@ static INLINE double dau_read_pi_double_2nd(int pi, int multiplier, double xval)
 }
 
 
-static INLINE UINT32 dau_read_pi_4bytes(int pi)
+INLINE UINT32 dau_read_pi_4bytes(int pi)
 {
 	int p = (pi >> 3) & 15;
 	int i = (pi >> 0) & 7;
@@ -527,7 +527,7 @@ static INLINE UINT32 dau_read_pi_4bytes(int pi)
 }
 
 
-static INLINE UINT16 dau_read_pi_2bytes(int pi)
+INLINE UINT16 dau_read_pi_2bytes(int pi)
 {
 	int p = (pi >> 3) & 15;
 	int i = (pi >> 0) & 7;
@@ -549,7 +549,7 @@ static INLINE UINT16 dau_read_pi_2bytes(int pi)
 }
 
 
-static INLINE void dau_write_pi_double(int pi, double val)
+INLINE void dau_write_pi_double(int pi, double val)
 {
 	int p = (pi >> 3) & 15;
 	int i = (pi >> 0) & 7;
@@ -570,7 +570,7 @@ static INLINE void dau_write_pi_double(int pi, double val)
 }
 
 
-static INLINE void dau_write_pi_4bytes(int pi, UINT32 val)
+INLINE void dau_write_pi_4bytes(int pi, UINT32 val)
 {
 	int p = (pi >> 3) & 15;
 	int i = (pi >> 0) & 7;
@@ -592,7 +592,7 @@ static INLINE void dau_write_pi_4bytes(int pi, UINT32 val)
 }
 
 
-static INLINE void dau_write_pi_2bytes(int pi, UINT16 val)
+INLINE void dau_write_pi_2bytes(int pi, UINT16 val)
 {
 	int p = (pi >> 3) & 15;
 	int i = (pi >> 0) & 7;
@@ -719,7 +719,7 @@ static void nop(void)
 		return;
 	execute_one();
 	dsp32.PC = TRUNCATE24(REG24((op >> 16) & 0x1f) + (INT16)op);
-	cpu_setopbase24ledw(dsp32.PC);
+	memory_set_opbase(dsp32.PC);
 
 }
 
@@ -729,7 +729,7 @@ static void goto_t(void)
 	UINT32 op = OP;
 	execute_one();
 	dsp32.PC = TRUNCATE24(REG24((op >> 16) & 0x1f) + (INT16)op);
-	cpu_setopbase24ledw(dsp32.PC);
+	memory_set_opbase(dsp32.PC);
 }
 
 
@@ -740,7 +740,7 @@ static void goto_pl(void)
 		UINT32 op = OP;
 		execute_one();
 		dsp32.PC = TRUNCATE24(REG24((op >> 16) & 0x1f) + (INT16)op);
-		cpu_setopbase24ledw(dsp32.PC);
+		memory_set_opbase(dsp32.PC);
 	}
 }
 
@@ -752,7 +752,7 @@ static void goto_mi(void)
 		UINT32 op = OP;
 		execute_one();
 		dsp32.PC = TRUNCATE24(REG24((op >> 16) & 0x1f) + (INT16)op);
-		cpu_setopbase24ledw(dsp32.PC);
+		memory_set_opbase(dsp32.PC);
 	}
 }
 
@@ -764,7 +764,7 @@ static void goto_ne(void)
 		UINT32 op = OP;
 		execute_one();
 		dsp32.PC = TRUNCATE24(REG24((op >> 16) & 0x1f) + (INT16)op);
-		cpu_setopbase24ledw(dsp32.PC);
+		memory_set_opbase(dsp32.PC);
 	}
 }
 
@@ -776,7 +776,7 @@ static void goto_eq(void)
 		UINT32 op = OP;
 		execute_one();
 		dsp32.PC = TRUNCATE24(REG24((op >> 16) & 0x1f) + (INT16)op);
-		cpu_setopbase24ledw(dsp32.PC);
+		memory_set_opbase(dsp32.PC);
 	}
 }
 
@@ -788,7 +788,7 @@ static void goto_vc(void)
 		UINT32 op = OP;
 		execute_one();
 		dsp32.PC = TRUNCATE24(REG24((op >> 16) & 0x1f) + (INT16)op);
-		cpu_setopbase24ledw(dsp32.PC);
+		memory_set_opbase(dsp32.PC);
 	}
 }
 
@@ -800,7 +800,7 @@ static void goto_vs(void)
 		UINT32 op = OP;
 		execute_one();
 		dsp32.PC = TRUNCATE24(REG24((op >> 16) & 0x1f) + (INT16)op);
-		cpu_setopbase24ledw(dsp32.PC);
+		memory_set_opbase(dsp32.PC);
 	}
 }
 
@@ -812,7 +812,7 @@ static void goto_cc(void)
 		UINT32 op = OP;
 		execute_one();
 		dsp32.PC = TRUNCATE24(REG24((op >> 16) & 0x1f) + (INT16)op);
-		cpu_setopbase24ledw(dsp32.PC);
+		memory_set_opbase(dsp32.PC);
 	}
 }
 
@@ -824,7 +824,7 @@ static void goto_cs(void)
 		UINT32 op = OP;
 		execute_one();
 		dsp32.PC = TRUNCATE24(REG24((op >> 16) & 0x1f) + (INT16)op);
-		cpu_setopbase24ledw(dsp32.PC);
+		memory_set_opbase(dsp32.PC);
 	}
 }
 
@@ -836,7 +836,7 @@ static void goto_ge(void)
 		UINT32 op = OP;
 		execute_one();
 		dsp32.PC = TRUNCATE24(REG24((op >> 16) & 0x1f) + (INT16)op);
-		cpu_setopbase24ledw(dsp32.PC);
+		memory_set_opbase(dsp32.PC);
 	}
 }
 
@@ -848,7 +848,7 @@ static void goto_lt(void)
 		UINT32 op = OP;
 		execute_one();
 		dsp32.PC = TRUNCATE24(REG24((op >> 16) & 0x1f) + (INT16)op);
-		cpu_setopbase24ledw(dsp32.PC);
+		memory_set_opbase(dsp32.PC);
 	}
 }
 
@@ -860,7 +860,7 @@ static void goto_gt(void)
 		UINT32 op = OP;
 		execute_one();
 		dsp32.PC = TRUNCATE24(REG24((op >> 16) & 0x1f) + (INT16)op);
-		cpu_setopbase24ledw(dsp32.PC);
+		memory_set_opbase(dsp32.PC);
 	}
 }
 
@@ -872,7 +872,7 @@ static void goto_le(void)
 		UINT32 op = OP;
 		execute_one();
 		dsp32.PC = TRUNCATE24(REG24((op >> 16) & 0x1f) + (INT16)op);
-		cpu_setopbase24ledw(dsp32.PC);
+		memory_set_opbase(dsp32.PC);
 	}
 }
 
@@ -884,7 +884,7 @@ static void goto_hi(void)
 		UINT32 op = OP;
 		execute_one();
 		dsp32.PC = TRUNCATE24(REG24((op >> 16) & 0x1f) + (INT16)op);
-		cpu_setopbase24ledw(dsp32.PC);
+		memory_set_opbase(dsp32.PC);
 	}
 }
 
@@ -896,7 +896,7 @@ static void goto_ls(void)
 		UINT32 op = OP;
 		execute_one();
 		dsp32.PC = TRUNCATE24(REG24((op >> 16) & 0x1f) + (INT16)op);
-		cpu_setopbase24ledw(dsp32.PC);
+		memory_set_opbase(dsp32.PC);
 	}
 }
 
@@ -908,7 +908,7 @@ static void goto_auc(void)
 		UINT32 op = OP;
 		execute_one();
 		dsp32.PC = TRUNCATE24(REG24((op >> 16) & 0x1f) + (INT16)op);
-		cpu_setopbase24ledw(dsp32.PC);
+		memory_set_opbase(dsp32.PC);
 	}
 }
 
@@ -920,7 +920,7 @@ static void goto_aus(void)
 		UINT32 op = OP;
 		execute_one();
 		dsp32.PC = TRUNCATE24(REG24((op >> 16) & 0x1f) + (INT16)op);
-		cpu_setopbase24ledw(dsp32.PC);
+		memory_set_opbase(dsp32.PC);
 	}
 }
 
@@ -932,7 +932,7 @@ static void goto_age(void)
 		UINT32 op = OP;
 		execute_one();
 		dsp32.PC = TRUNCATE24(REG24((op >> 16) & 0x1f) + (INT16)op);
-		cpu_setopbase24ledw(dsp32.PC);
+		memory_set_opbase(dsp32.PC);
 	}
 }
 
@@ -944,7 +944,7 @@ static void goto_alt(void)
 		UINT32 op = OP;
 		execute_one();
 		dsp32.PC = TRUNCATE24(REG24((op >> 16) & 0x1f) + (INT16)op);
-		cpu_setopbase24ledw(dsp32.PC);
+		memory_set_opbase(dsp32.PC);
 	}
 }
 
@@ -956,7 +956,7 @@ static void goto_ane(void)
 		UINT32 op = OP;
 		execute_one();
 		dsp32.PC = TRUNCATE24(REG24((op >> 16) & 0x1f) + (INT16)op);
-		cpu_setopbase24ledw(dsp32.PC);
+		memory_set_opbase(dsp32.PC);
 	}
 }
 
@@ -968,7 +968,7 @@ static void goto_aeq(void)
 		UINT32 op = OP;
 		execute_one();
 		dsp32.PC = TRUNCATE24(REG24((op >> 16) & 0x1f) + (INT16)op);
-		cpu_setopbase24ledw(dsp32.PC);
+		memory_set_opbase(dsp32.PC);
 	}
 }
 
@@ -980,7 +980,7 @@ static void goto_avc(void)
 		UINT32 op = OP;
 		execute_one();
 		dsp32.PC = TRUNCATE24(REG24((op >> 16) & 0x1f) + (INT16)op);
-		cpu_setopbase24ledw(dsp32.PC);
+		memory_set_opbase(dsp32.PC);
 	}
 }
 
@@ -992,7 +992,7 @@ static void goto_avs(void)
 		UINT32 op = OP;
 		execute_one();
 		dsp32.PC = TRUNCATE24(REG24((op >> 16) & 0x1f) + (INT16)op);
-		cpu_setopbase24ledw(dsp32.PC);
+		memory_set_opbase(dsp32.PC);
 	}
 }
 
@@ -1004,7 +1004,7 @@ static void goto_agt(void)
 		UINT32 op = OP;
 		execute_one();
 		dsp32.PC = TRUNCATE24(REG24((op >> 16) & 0x1f) + (INT16)op);
-		cpu_setopbase24ledw(dsp32.PC);
+		memory_set_opbase(dsp32.PC);
 	}
 }
 
@@ -1016,7 +1016,7 @@ static void goto_ale(void)
 		UINT32 op = OP;
 		execute_one();
 		dsp32.PC = TRUNCATE24(REG24((op >> 16) & 0x1f) + (INT16)op);
-		cpu_setopbase24ledw(dsp32.PC);
+		memory_set_opbase(dsp32.PC);
 	}
 }
 
@@ -1127,7 +1127,7 @@ static void dec_goto(void)
 		UINT32 op = OP;
 		execute_one();
 		dsp32.PC = TRUNCATE24(REG24((op >> 16) & 0x1f) + (INT16)op);
-		cpu_setopbase24ledw(dsp32.PC);
+		memory_set_opbase(dsp32.PC);
 	}
 }
 
@@ -1140,7 +1140,7 @@ static void call(void)
 		dsp32.r[mr] = dsp32.PC + 4;
 	execute_one();
 	dsp32.PC = TRUNCATE24(REG24((op >> 16) & 0x1f) + (INT16)op);
-	cpu_setopbase24ledw(dsp32.PC);
+	memory_set_opbase(dsp32.PC);
 }
 
 
@@ -1149,7 +1149,7 @@ static void goto24(void)
 	UINT32 op = OP;
 	execute_one();
 	dsp32.PC = TRUNCATE24(REG24((op >> 16) & 0x1f) + (op & 0xffff) + ((op >> 5) & 0xff0000));
-	cpu_setopbase24ledw(dsp32.PC);
+	memory_set_opbase(dsp32.PC);
 }
 
 
@@ -1161,7 +1161,7 @@ static void call24(void)
 		dsp32.r[mr] = dsp32.PC + 4;
 	execute_one();
 	dsp32.PC = (op & 0xffff) + ((op >> 5) & 0xff0000);
-	cpu_setopbase24ledw(dsp32.PC);
+	memory_set_opbase(dsp32.PC);
 }
 
 

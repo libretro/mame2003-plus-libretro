@@ -7,6 +7,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 
@@ -17,6 +18,25 @@ unsigned char *gberet_scrollram;
 static struct tilemap *bg_tilemap;
 static int interruptenable;
 static int flipscreen;
+static int gberetb_scroll = -1;
+
+static void gberet_video_postload(void)
+{
+	int offset;
+
+	tilemap_set_flip(ALL_TILEMAPS,flipscreen ? (TILEMAP_FLIPY | TILEMAP_FLIPX) : 0);
+	if (gberetb_scroll >= 0)
+	{
+		for (offset = 6;offset < 29;offset++)
+			tilemap_set_scrollx(bg_tilemap,offset,gberetb_scroll + 64-8);
+	}
+	else if (gberet_scrollram)
+	{
+		for (offset = 0;offset < 32;offset++)
+			tilemap_set_scrollx(bg_tilemap,offset,gberet_scrollram[offset] | (gberet_scrollram[offset | 0x20] << 8));
+	}
+}
+
 
 
 /***************************************************************************
@@ -116,6 +136,11 @@ VIDEO_START( gberet )
 	tilemap_set_transparent_pen(bg_tilemap,0x10);
 	tilemap_set_scroll_rows(bg_tilemap,32);
 
+	state_save_register_int("gberet", 0, "interruptenable", &interruptenable);
+	state_save_register_int("gberet", 0, "flipscreen", &flipscreen);
+	state_save_register_int("gberet", 0, "gberetb_scroll", &gberetb_scroll);
+	state_save_register_func_postload(gberet_video_postload);
+
 	return 0;
 }
 
@@ -127,7 +152,7 @@ VIDEO_START( gberet )
 
 ***************************************************************************/
 
-WRITE_HANDLER( gberet_videoram_w )
+WRITE8_HANDLER( gberet_videoram_w )
 {
 	if (gberet_videoram[offset] != data)
 	{
@@ -136,7 +161,7 @@ WRITE_HANDLER( gberet_videoram_w )
 	}
 }
 
-WRITE_HANDLER( gberet_colorram_w )
+WRITE8_HANDLER( gberet_colorram_w )
 {
 	if (gberet_colorram[offset] != data)
 	{
@@ -145,7 +170,7 @@ WRITE_HANDLER( gberet_colorram_w )
 	}
 }
 
-WRITE_HANDLER( gberet_e044_w )
+WRITE8_HANDLER( gberet_e044_w )
 {
 	/* bit 0 enables interrupts */
 	interruptenable = data & 1;
@@ -157,7 +182,7 @@ WRITE_HANDLER( gberet_e044_w )
 	/* don't know about the other bits */
 }
 
-WRITE_HANDLER( gberet_scroll_w )
+WRITE8_HANDLER( gberet_scroll_w )
 {
 	int scroll;
 
@@ -167,12 +192,13 @@ WRITE_HANDLER( gberet_scroll_w )
 	tilemap_set_scrollx(bg_tilemap,offset & 0x1f,scroll);
 }
 
-WRITE_HANDLER( gberetb_scroll_w )
+WRITE8_HANDLER( gberetb_scroll_w )
 {
 	int scroll;
 
 	scroll = data;
 	if (offset) scroll |= 0x100;
+	gberetb_scroll = scroll;
 
 	for (offset = 6;offset < 29;offset++)
 		tilemap_set_scrollx(bg_tilemap,offset,scroll + 64-8);
@@ -182,11 +208,11 @@ WRITE_HANDLER( gberetb_scroll_w )
 INTERRUPT_GEN( gberet_interrupt )
 {
 	if (cpu_getiloops() == 0)
-		cpu_set_irq_line(0, 0, HOLD_LINE);
+		cpunum_set_input_line(0, 0, HOLD_LINE);
 	else if (cpu_getiloops() % 2)
 	{
 		if (interruptenable)
-			cpu_set_irq_line(0, IRQ_LINE_NMI, PULSE_LINE);
+			cpunum_set_input_line(0, INPUT_LINE_NMI, PULSE_LINE);
 	}
 }
 

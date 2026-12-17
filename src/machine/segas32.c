@@ -13,27 +13,27 @@
 static UINT16 MemRead16_16(offs_t address)
 {
 	if (!(address & 1))
-		return cpu_readmem24lew_word(address);
+		return program_read_word_16le(address);
 	else
 	{
-		UINT16 result = cpu_readmem24lew(address);
-		return result | cpu_readmem24lew(address + 1) << 8;
+		UINT16 result = program_read_byte_16le(address);
+		return result | program_read_byte_16le(address + 1) << 8;
 	}
 }
 
 static void MemWrite16_16(offs_t address, UINT16 data)
 {
 	if (!(address & 1))
-		cpu_writemem24lew_word(address, data);
+		program_write_word_16le(address, data);
 	else
 	{
-		cpu_writemem24lew(address, data);
-		cpu_writemem24lew(address + 1, data >> 8);
+		program_write_byte_16le(address, data);
+		program_write_byte_16le(address + 1, data >> 8);
 	}
 }
 
-#define program_read_byte  cpu_readmem24lew
-#define program_write_byte cpu_writemem24lew
+#define program_read_byte  program_read_byte_16le
+#define program_write_byte program_write_byte_16le
 #define program_read_word   MemRead16_16
 #define program_write_word MemWrite16_16
 
@@ -192,12 +192,12 @@ WRITE16_HANDLER( jleague_protection_w )
 		/* Map team browser selection to opponent browser selection*/
 		/* using same lookup table that V60 uses for sound sample mapping.*/
 		case 0:
-			cpu_writemem24lew( 0x20f708, cpu_readmem24lew_word( 0x7bbc0 + data*2 ) );
+			program_write_byte_16le( 0x20f708, program_read_word_16le( 0x7bbc0 + data*2 ) );
 			break;
 
 		/* move on to team browser*/
 		case 4/2:
-			cpu_writemem24lew( 0x200016, data & 0xff );
+			program_write_byte_16le( 0x200016, data & 0xff );
 			break;
 
 		default:
@@ -356,11 +356,11 @@ void f1lap_fd1149_vblank(void)
 {
 	data8_t val;
 
-	cpu_writemem24lew(0x20F7C6, 0);
+	program_write_byte_16le(0x20F7C6, 0);
 
 	/* needed to start a game */
-	val = cpu_readmem24lew(0x20EE81);
-	if (val == 0xff) cpu_writemem24lew(0x20EE81,0);
+	val = program_read_byte_16le(0x20EE81);
+	if (val == 0xff) program_write_byte_16le(0x20EE81,0);
 }
 
 

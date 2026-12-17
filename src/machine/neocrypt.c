@@ -57,6 +57,7 @@ analyzed, quickly leading to the algorithm.
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "neogeo.h"
 
 
@@ -1065,7 +1066,7 @@ void patch_cthd2003( void )
 	UINT16 *mem16 = (UINT16 *)memory_region(REGION_CPU1);
 
 	/* special ROM banking handler */
-    install_mem_write16_handler(0, 0x2ffff0, 0x2fffff, cthd2003_bankswitch_w);
+    memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x2ffff0, 0x2fffff, 0, 0, cthd2003_bankswitch_w);
 	/* theres still a problem on the character select screen but it seems to be related to cpu core timing issues, */
 	/* overclocking the 68k prevents it. */
 
@@ -1264,11 +1265,21 @@ static WRITE16_HANDLER( kof10th_bankswitch_w )
 	}
 }
 
+static void kof10th_postload(void)
+{
+	UINT8 *src = memory_region( REGION_CPU1 );
+	memcpy (src + 0x400,  src + ((kof10thExtraRAMB[0xFFC] & 1) ? 0x800400 : 0x700400), 0xdfbff);
+}
+
 void install_kof10th_protection ( void )
 {
-	install_mem_read16_handler(0, 0x2fe000, 0x2fffff, kof10th_RAMB_r);
-	install_mem_write16_handler(0, 0x200000, 0x23ffff, kof10th_custom_w);
-	install_mem_write16_handler(0, 0x240000, 0x2fffff, kof10th_bankswitch_w);
+	state_save_register_UINT16("kof10th", 0, "extra_ram_b", kof10thExtraRAMB, 0x1000);
+	state_save_register_UINT16("kof10th", 0, "ram_bank_a", (UINT16 *)(memory_region( REGION_CPU1 ) + 0xE0000), 0x20000/2);
+	state_save_register_func_postload(kof10th_postload);
+
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x2fe000, 0x2fffff, 0, 0, kof10th_RAMB_r);
+	memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x200000, 0x23ffff, 0, 0, kof10th_custom_w);
+	memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x240000, 0x2fffff, 0, 0, kof10th_bankswitch_w);
 }
 
 void decrypt_kof10th( void )
@@ -1491,8 +1502,9 @@ static WRITE16_HANDLER( pvc_prot_w )
 
 void install_pvc_protection( void )
 {
-	install_mem_read16_handler(0, 0x2fe000, 0x2fffff, pvc_prot_r);
-	install_mem_write16_handler(0, 0x2fe000, 0x2fffff, pvc_prot_w);
+	state_save_register_UINT16("pvc", 0, "cart_ram", CartRAM, 0x1000);
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x2fe000, 0x2fffff, 0, 0, pvc_prot_r);
+	memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x2fe000, 0x2fffff, 0, 0, pvc_prot_w);
 }
 
 static UINT16 kof2003_tbl[4096];
@@ -1539,8 +1551,9 @@ WRITE16_HANDLER( kof2003p_w )
 
 void kf2k3bl_install_protection(void)
 {
-    install_mem_read16_handler( 0, 0x2fe000, 0x2fffff, kof2003_r );
-    install_mem_write16_handler( 0, 0x2fe000, 0x2fffff, kof2003_w );
+	state_save_register_UINT16("kf2k3bl", 0, "table", kof2003_tbl, 4096);
+    memory_install_read16_handler( 0, ADDRESS_SPACE_PROGRAM, 0x2fe000, 0x2fffff, 0, 0, kof2003_r );
+    memory_install_write16_handler( 0, ADDRESS_SPACE_PROGRAM, 0x2fe000, 0x2fffff, 0, 0, kof2003_w );
 }
 
 void kf2k3pl_px_decrypt( void )
@@ -1564,8 +1577,9 @@ void kf2k3pl_px_decrypt( void )
 
 void kf2k3pl_install_protection(void)
 {
-    install_mem_read16_handler( 0, 0x2fe000, 0x2fffff, kof2003_r );
-    install_mem_write16_handler( 0, 0x2fe000, 0x2fffff,  kof2003p_w );
+	state_save_register_UINT16("kf2k3bl", 0, "table", kof2003_tbl, 4096);
+    memory_install_read16_handler( 0, ADDRESS_SPACE_PROGRAM, 0x2fe000, 0x2fffff, 0, 0, kof2003_r );
+    memory_install_write16_handler( 0, ADDRESS_SPACE_PROGRAM, 0x2fe000, 0x2fffff, 0, 0,  kof2003p_w );
 }
 
 void kf2k3upl_px_decrypt( void )
@@ -1592,8 +1606,8 @@ void kf2k3upl_px_decrypt( void )
 
 void kf2k3upl_install_protection(void)
 {
-    install_mem_read16_handler( 0, 0x2fe000, 0x2fffff, kof2003_r );
-    install_mem_write16_handler( 0, 0x2fe000, 0x2fffff, kof2003_w );
+    memory_install_read16_handler( 0, ADDRESS_SPACE_PROGRAM, 0x2fe000, 0x2fffff, 0, 0, kof2003_r );
+    memory_install_write16_handler( 0, ADDRESS_SPACE_PROGRAM, 0x2fe000, 0x2fffff, 0, 0, kof2003_w );
 }
 
 /* kof99, garou, garouo, mslug3 and kof2000 have and SMA chip which contains program code and decrypts the 68k roms */
@@ -1660,10 +1674,10 @@ static WRITE16_HANDLER( kof99_bankswitch_w )
 
 void kof99_install_protection(void)
 {
-	install_mem_write16_handler(0, 0x2ffff0, 0x2ffff1, kof99_bankswitch_w);
-	install_mem_read16_handler(0, 0x2fe446, 0x2fe447, prot_9a37_r);
-	install_mem_read16_handler(0, 0x2ffff8, 0x2ffff9, sma_random_r);
-	install_mem_read16_handler(0, 0x2ffffa, 0x2ffffb, sma_random_r);
+	memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x2ffff0, 0x2ffff1, 0, 0, kof99_bankswitch_w);
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x2fe446, 0x2fe447, 0, 0, prot_9a37_r);
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x2ffff8, 0x2ffff9, 0, 0, sma_random_r);
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x2ffffa, 0x2ffffb, 0, 0, sma_random_r);
 }
 
 void garou_decrypt_68k(void)
@@ -1737,10 +1751,10 @@ static WRITE16_HANDLER( garou_bankswitch_w )
 
 void garou_install_protection(void)
 {
-	install_mem_write16_handler(0, 0x2fffc0, 0x2fffc1, garou_bankswitch_w);
-	install_mem_read16_handler(0, 0x2fe446, 0x2fe447, prot_9a37_r);
-	install_mem_read16_handler(0, 0x2ffff8, 0x2ffff9, sma_random_r);
-	install_mem_read16_handler(0, 0x2ffffa, 0x2ffffb, sma_random_r);
+	memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x2fffc0, 0x2fffc1, 0, 0, garou_bankswitch_w);
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x2fe446, 0x2fe447, 0, 0, prot_9a37_r);
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x2ffff8, 0x2ffff9, 0, 0, sma_random_r);
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x2ffffa, 0x2ffffb, 0, 0, sma_random_r);
 }
 
 void garouo_decrypt_68k(void)
@@ -1816,10 +1830,10 @@ static WRITE16_HANDLER( garouo_bankswitch_w )
 
 void garouo_install_protection(void)
 {
-	install_mem_write16_handler(0, 0x2fffc0, 0x2fffc1, garouo_bankswitch_w);
-	install_mem_read16_handler(0, 0x2fe446, 0x2fe447, prot_9a37_r);
-	install_mem_read16_handler(0, 0x2ffff8, 0x2ffff9, sma_random_r);
-	install_mem_read16_handler(0, 0x2ffffa, 0x2ffffb, sma_random_r);
+	memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x2fffc0, 0x2fffc1, 0, 0, garouo_bankswitch_w);
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x2fe446, 0x2fe447, 0, 0, prot_9a37_r);
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x2ffff8, 0x2ffff9, 0, 0, sma_random_r);
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x2ffffa, 0x2ffffb, 0, 0, sma_random_r);
 }
 
 void mslug3_decrypt_68k(void)
@@ -1892,10 +1906,10 @@ static WRITE16_HANDLER( mslug3_bankswitch_w )
 
 void mslug3_install_protection(void)
 {
-	install_mem_write16_handler(0, 0x2fffe4, 0x2fffe5, mslug3_bankswitch_w);
-	install_mem_read16_handler(0, 0x2fe446, 0x2fe447, prot_9a37_r);
-	install_mem_read16_handler(0, 0x2ffff8, 0x2ffff9, sma_random_r);
-	install_mem_read16_handler(0, 0x2ffffa, 0x2ffffb, sma_random_r);
+	memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x2fffe4, 0x2fffe5, 0, 0, mslug3_bankswitch_w);
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x2fe446, 0x2fe447, 0, 0, prot_9a37_r);
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x2ffff8, 0x2ffff9, 0, 0, sma_random_r);
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x2ffffa, 0x2ffffb, 0, 0, sma_random_r);
 }
 
 void kof2000_decrypt_68k(void)
@@ -1963,10 +1977,10 @@ static WRITE16_HANDLER( kof2000_bankswitch_w )
 
 void kof2000_install_protection(void)
 {
-	install_mem_write16_handler(0, 0x2fffec, 0x2fffed, kof2000_bankswitch_w);
-	install_mem_read16_handler(0, 0x2fe446, 0x2fe447, prot_9a37_r);
-	install_mem_read16_handler(0, 0x2ffff8, 0x2ffff9, sma_random_r);
-	install_mem_read16_handler(0, 0x2ffffa, 0x2ffffb, sma_random_r);
+	memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x2fffec, 0x2fffed, 0, 0, kof2000_bankswitch_w);
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x2fe446, 0x2fe447, 0, 0, prot_9a37_r);
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x2ffff8, 0x2ffff9, 0, 0, sma_random_r);
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x2ffffa, 0x2ffffb, 0, 0, sma_random_r);
 }
 
 /* Kof98 uses an early encryption, quite different from the others */
@@ -2043,7 +2057,7 @@ void install_kof98_protection(void)
 	/* when 0x20aaaa contains 0x0090 (word) then 0x100 (normally the neogeo header) should return 0x00c200fd
    worked out using real hw */
 
-		install_mem_write16_handler(0, 0x20aaaa, 0x20aaab, kof98_prot_w);
+		memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x20aaaa, 0x20aaab, 0, 0, kof98_prot_w);
 }
 
 void matrim_decrypt_68k(void)

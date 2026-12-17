@@ -8,6 +8,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 
 
 /*Creation date: 98-02-18 */
@@ -207,7 +208,7 @@ unsigned char row, column, val;
 }
 
 
-WRITE_HANDLER( bagman_pal16r6_w )
+WRITE8_HANDLER( bagman_pal16r6_w )
 {
 unsigned char line;
 
@@ -215,6 +216,8 @@ unsigned char line;
 	columnvalue[line  ] = data&1;
 	columnvalue[line+1] = 1-(data&1);
 }
+
+void bagman_driver_register_state(void);
 
 MACHINE_INIT( bagman )
 {
@@ -227,9 +230,14 @@ MACHINE_INIT( bagman )
 	bagman_pal16r6_w(6,1);	/*pin 8*/
 	bagman_pal16r6_w(7,1);	/*pin 9*/
 	update_pal();
+
+	state_save_register_UINT8("bagman_pal", 0, "andmap", andmap, 64);
+	state_save_register_UINT8("bagman_pal", 0, "columnvalue", columnvalue, 32);
+	state_save_register_UINT8("bagman_pal", 0, "outvalue", outvalue, 8);
+	bagman_driver_register_state();
 }
 
-READ_HANDLER( bagman_pal16r6_r )
+READ8_HANDLER( bagman_pal16r6_r )
 {
 	update_pal();
 	return	(outvalue[6]) + (outvalue[5]<<1) + (outvalue[4]<<2) +

@@ -36,18 +36,7 @@ enum
 
 extern int i960_icount;
 
-extern void i960_init(void);
-extern void i960_reset(void *param);
-extern void i960_exit(void);
-extern int i960_execute(int cycles);
-extern unsigned i960_get_context(void *dst);
-extern void i960_set_context(void *src);
-extern unsigned i960_get_reg(int regnum);
-extern void i960_set_reg(int regnum, unsigned val);
-extern void i960_set_irq_line(int irqline, int state);
-extern void i960_set_irq_callback(int (*callback)(int irqline));
-extern const char *i960_info(void *context, int regnum);
-extern unsigned i960_dasm(char *buffer, unsigned pc);
+void i960_get_info(UINT32 state, union cpuinfo *info);
 
 /* Model 2: a FIFO access that cannot complete now (copro FIFO empty or
    full) repeats the instruction later; a multi-word access already half

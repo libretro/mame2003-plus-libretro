@@ -78,6 +78,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "cpu/i86/i186intf.h"
 #include "cpu/z80/z80.h"
 #include "leland.h"
@@ -144,6 +145,11 @@ int leland_sh_start(const struct MachineSound *msound)
 	dac_buffer[1] = auto_malloc(DAC_BUFFER_SIZE);
 	if (!dac_buffer[0] || !dac_buffer[1])
 		return 1;
+
+	state_save_register_UINT8("leland_dac", 0, "buffer0", dac_buffer[0], DAC_BUFFER_SIZE);
+	state_save_register_UINT8("leland_dac", 0, "buffer1", dac_buffer[1], DAC_BUFFER_SIZE);
+	state_save_register_UINT32("leland_dac", 0, "bufin", dac_bufin, 2);
+	state_save_register_UINT32("leland_dac", 0, "bufout", dac_bufout, 2);
 
 	return 0;
 }
@@ -303,8 +309,8 @@ static struct counter_state
 
 static void set_dac_frequency(int which, int frequency);
 
-static READ_HANDLER( peripheral_r );
-static WRITE_HANDLER( peripheral_w );
+static READ8_HANDLER( peripheral_r );
+static WRITE8_HANDLER( peripheral_w );
 
 
 
@@ -510,6 +516,7 @@ static void leland_i186_extern_update(int param, INT16 *buffer, int length)
 
 static void internal_timer_int(int which);
 static void dma_timer_callback(int which);
+static void leland_i186_register_state(void);
 
 int leland_i186_sh_start(const struct MachineSound *msound)
 {
@@ -552,6 +559,7 @@ int leland_i186_sh_start(const struct MachineSound *msound)
 	for (i = 0; i < 9; i++)
 		counter[i].timer = timer_alloc(NULL);
 
+	leland_i186_register_state();
 	return 0;
 }
 
@@ -609,8 +617,8 @@ static void leland_i186_reset(void)
 void leland_i186_sound_init(void)
 {
 	/* RAM is multiply mapped in the first 128k of address space */
-	cpu_setbank(6, ram_base);
-	cpu_setbank(7, ram_base);
+	memory_set_bankptr(6, ram_base);
+	memory_set_bankptr(7, ram_base);
 
 	/* reset the I86 registers */
 	leland_i186_reset();
@@ -638,7 +646,7 @@ static int int_callback(int line)
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "(%f) **** Acknowledged interrupt vector %02X\n", timer_get_time(), i186.intr.poll_status & 0x1f);
 
 	/* clear the interrupt */
-	i86_set_irq_line(0, CLEAR_LINE);
+	activecpu_set_info_int(CPUINFO_INT_INPUT_STATE + 0, CLEAR_LINE);
 	i186.intr.pending = 0;
 
 	/* clear the request and set the in-service bit */
@@ -746,7 +754,7 @@ generate_int:
 	/* generate the appropriate interrupt */
 	i186.intr.poll_status = 0x8000 | new_vector;
 	if (!i186.intr.pending)
-		cpu_set_irq_line(2, 0, ASSERT_LINE);
+		cpunum_set_input_line(2, 0, ASSERT_LINE);
 	i186.intr.pending = 1;
 	cpu_trigger(CPU_RESUME_TRIGGER);
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "  - trigger due to interrupt pending\n");
@@ -1102,7 +1110,7 @@ static void update_dma_control(int which, int new_control)
  *
  *************************************/
 
-static READ_HANDLER( i186_internal_port_r )
+static READ8_HANDLER( i186_internal_port_r )
 {
 	int shift = 8 * (offset & 1);
 	int temp, which;
@@ -1287,9 +1295,10 @@ static READ_HANDLER( i186_internal_port_r )
  *
  *************************************/
 
-static WRITE_HANDLER( i186_internal_port_w )
+static UINT8 i186_port_even_byte;
+static WRITE8_HANDLER( i186_internal_port_w )
 {
-	static UINT8 even_byte;
+#define even_byte i186_port_even_byte
 	int temp, which, data16;
 
 	/* warning: this assumes all port writes here are word-sized */
@@ -1445,20 +1454,20 @@ static WRITE_HANDLER( i186_internal_port_w )
 			temp = (i186.mem.peripheral & 0xffc0) << 4;
 			if (i186.mem.middle_size & 0x0040)
 			{
-				install_mem_read_handler(2, temp, temp + 0x2ff, peripheral_r);
-				install_mem_write_handler(2, temp, temp + 0x2ff, peripheral_w);
+				memory_install_read8_handler(2, ADDRESS_SPACE_PROGRAM, temp, temp + 0x2ff, 0, 0, peripheral_r);
+				memory_install_write8_handler(2, ADDRESS_SPACE_PROGRAM, temp, temp + 0x2ff, 0, 0, peripheral_w);
 			}
 			else
 			{
 				temp &= 0xffff;
-				install_port_read_handler(2, temp, temp + 0x2ff, peripheral_r);
-				install_port_write_handler(2, temp, temp + 0x2ff, peripheral_w);
+				memory_install_read8_handler(2, ADDRESS_SPACE_IO, temp, temp + 0x2ff, 0, 0, peripheral_r);
+				memory_install_write8_handler(2, ADDRESS_SPACE_IO, temp, temp + 0x2ff, 0, 0, peripheral_w);
 			}
 
 			/* we need to do this at a time when the I86 context is swapped in */
 			/* this register is generally set once at startup and never again, so it's a good */
 			/* time to set it up */
-			i86_set_irq_callback(int_callback);
+			activecpu_set_info_fct(CPUINFO_PTR_IRQ_CALLBACK, (genf *)int_callback);
 			break;
 
 		case 0xc0:
@@ -1518,14 +1527,14 @@ static WRITE_HANDLER( i186_internal_port_w )
 			temp = (data16 & 0x0fff) << 8;
 			if (data16 & 0x1000)
 			{
-				install_mem_read_handler(2, temp, temp + 0xff, i186_internal_port_r);
-				install_mem_write_handler(2, temp, temp + 0xff, i186_internal_port_w);
+				memory_install_read8_handler(2, ADDRESS_SPACE_PROGRAM, temp, temp + 0xff, 0, 0, i186_internal_port_r);
+				memory_install_write8_handler(2, ADDRESS_SPACE_PROGRAM, temp, temp + 0xff, 0, 0, i186_internal_port_w);
 			}
 			else
 			{
 				temp &= 0xffff;
-				install_port_read_handler(2, temp, temp + 0xff, i186_internal_port_r);
-				install_port_write_handler(2, temp, temp + 0xff, i186_internal_port_w);
+				memory_install_read8_handler(2, ADDRESS_SPACE_IO, temp, temp + 0xff, 0, 0, i186_internal_port_r);
+				memory_install_write8_handler(2, ADDRESS_SPACE_IO, temp, temp + 0xff, 0, 0, i186_internal_port_w);
 			}
 /*			usrintf_showmessage("Sound CPU reset");*/
 			break;
@@ -1544,7 +1553,7 @@ static WRITE_HANDLER( i186_internal_port_w )
  *
  *************************************/
 
-static INLINE void counter_update_count(int which)
+INLINE void counter_update_count(int which)
 {
 	/* only update if the timer is running */
 	if (counter[which].timer)
@@ -1556,7 +1565,7 @@ static INLINE void counter_update_count(int which)
 }
 
 
-static READ_HANDLER( pit8254_r )
+static READ8_HANDLER( pit8254_r )
 {
 	struct counter_state *ctr;
 	int which = offset / 0x80;
@@ -1598,7 +1607,7 @@ static READ_HANDLER( pit8254_r )
 }
 
 
-static WRITE_HANDLER( pit8254_w )
+static WRITE8_HANDLER( pit8254_w )
 {
 	struct counter_state *ctr;
 	int which = offset / 0x80;
@@ -1676,7 +1685,7 @@ static WRITE_HANDLER( pit8254_w )
  *
  *************************************/
 
-WRITE_HANDLER( leland_i86_control_w )
+WRITE8_HANDLER( leland_i86_control_w )
 {
 	/* see if anything changed */
 	int diff = (last_control ^ data) & 0xf8;
@@ -1694,14 +1703,14 @@ WRITE_HANDLER( leland_i86_control_w )
 
 
 	/* /RESET */
-	cpu_set_reset_line(2, data & 0x80  ? CLEAR_LINE : ASSERT_LINE);
+	cpunum_set_input_line(2, INPUT_LINE_RESET, data & 0x80  ? CLEAR_LINE : ASSERT_LINE);
 
 	/* /NMI */
 /* 	If the master CPU doesn't get a response by the time it's ready to send
 	the next command, it uses an NMI to force the issue; unfortunately, this
 	seems to really screw up the sound system. It turns out it's better to
 	just wait for the original interrupt to occur naturally */
-/*	cpu_set_nmi_line  (2, data & 0x40  ? CLEAR_LINE : ASSERT_LINE);*/
+/*	cpunum_set_input_line(2, INPUT_LINE_NMI, data & 0x40  ? CLEAR_LINE : ASSERT_LINE);*/
 
 	/* INT0 */
 	if (data & 0x20)
@@ -1745,20 +1754,20 @@ static void command_lo_sync(int data)
 }
 
 
-WRITE_HANDLER( leland_i86_command_lo_w )
+WRITE8_HANDLER( leland_i86_command_lo_w )
 {
 	timer_set(TIME_NOW, data, command_lo_sync);
 }
 
 
-WRITE_HANDLER( leland_i86_command_hi_w )
+WRITE8_HANDLER( leland_i86_command_hi_w )
 {
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "%04X:Write sound command latch hi = %02X\n", activecpu_get_previouspc(), data);
 	sound_command[1] = data;
 }
 
 
-static READ_HANDLER( main_to_sound_comm_r )
+static READ8_HANDLER( main_to_sound_comm_r )
 {
 	if (!(offset & 1))
 	{
@@ -1804,7 +1813,7 @@ static void delayed_response_r(int checkpc)
 }
 
 
-READ_HANDLER( leland_i86_response_r )
+READ8_HANDLER( leland_i86_response_r )
 {
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "%04X:Read sound response latch = %02X\n", activecpu_get_previouspc(), sound_response);
 
@@ -1820,7 +1829,7 @@ READ_HANDLER( leland_i86_response_r )
 }
 
 
-static WRITE_HANDLER( sound_to_main_comm_w )
+static WRITE8_HANDLER( sound_to_main_comm_w )
 {
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "%05X:Write sound response latch = %02X\n", activecpu_get_pc(), data);
 	sound_response = data;
@@ -1862,7 +1871,7 @@ static void set_dac_frequency(int which, int frequency)
 }
 
 
-static WRITE_HANDLER( dac_w )
+static WRITE8_HANDLER( dac_w )
 {
 	int which = offset / 2;
 	struct dac_state *d = &dac[which];
@@ -1902,7 +1911,7 @@ static WRITE_HANDLER( dac_w )
 }
 
 
-static WRITE_HANDLER( redline_dac_w )
+static WRITE8_HANDLER( redline_dac_w )
 {
 	int which = offset / 0x200;
 	struct dac_state *d = &dac[which];
@@ -1933,9 +1942,11 @@ static WRITE_HANDLER( redline_dac_w )
 }
 
 
-static WRITE_HANDLER( dac_10bit_w )
+static UINT8 dac_10bit_even_byte;
+static WRITE8_HANDLER( dac_10bit_w )
 {
-	static UINT8 even_byte;
+#undef even_byte
+#define even_byte dac_10bit_even_byte
 	struct dac_state *d = &dac[6];
 	int count = (d->bufin - d->bufout) & DAC_BUFFER_SIZE_MASK;
 	int data16;
@@ -1969,9 +1980,10 @@ static WRITE_HANDLER( dac_10bit_w )
 			clock_active &= ~0x40;
 	}
 }
+#undef even_byte
 
 
-static WRITE_HANDLER( ataxx_dac_control )
+static WRITE8_HANDLER( ataxx_dac_control )
 {
 	/* handle common offsets */
 	switch (offset)
@@ -2044,7 +2056,7 @@ static WRITE_HANDLER( ataxx_dac_control )
  *
  *************************************/
 
-static READ_HANDLER( peripheral_r )
+static READ8_HANDLER( peripheral_r )
 {
 	int select = offset / 0x80;
 	offset &= 0x7f;
@@ -2110,7 +2122,7 @@ static READ_HANDLER( peripheral_r )
 }
 
 
-static WRITE_HANDLER( peripheral_w )
+static WRITE8_HANDLER( peripheral_w )
 {
 	int select = offset / 0x80;
 	offset &= 0x7f;
@@ -2175,7 +2187,7 @@ void leland_i86_optimize_address(offs_t offset)
  *
  *************************************/
 
-WRITE_HANDLER( ataxx_i86_control_w )
+WRITE8_HANDLER( ataxx_i86_control_w )
 {
 	/* compute the bit-shuffled variants of the bits and then write them */
 	int modified = 	((data & 0x01) << 7) |
@@ -2193,44 +2205,29 @@ WRITE_HANDLER( ataxx_i86_control_w )
  *
  *************************************/
 
-MEMORY_READ_START( leland_i86_readmem )
-	{ 0x00000, 0x03fff, MRA_RAM },
-	{ 0x0c000, 0x0ffff, MRA_BANK6 },	/* used by Ataxx */
-	{ 0x1c000, 0x1ffff, MRA_BANK7 },	/* used by Super Offroad */
-	{ 0x20000, 0xfffff, MRA_ROM },
-MEMORY_END
+ADDRESS_MAP_START( leland_i86_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x00000, 0x03fff) AM_RAM AM_BASE(&ram_base)
+	AM_RANGE(0x0c000, 0x0ffff) AM_READWRITE(MRA8_BANK6, MWA8_BANK6)	/* used by Ataxx */
+	AM_RANGE(0x1c000, 0x1ffff) AM_READWRITE(MRA8_BANK7, MWA8_BANK7)	/* used by Super Offroad */
+	AM_RANGE(0x20000, 0xfffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
 
-MEMORY_WRITE_START( leland_i86_writemem )
-	{ 0x00000, 0x03fff, MWA_RAM, &ram_base },
-	{ 0x0c000, 0x0ffff, MWA_BANK6 },
-	{ 0x1c000, 0x1ffff, MWA_BANK7 },
-	{ 0x20000, 0xfffff, MWA_ROM },
-MEMORY_END
+ADDRESS_MAP_START( redline_i86_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x6000, 0x6fff) AM_WRITE(redline_dac_w)
+	AM_RANGE(0xff00, 0xffff) AM_READWRITE(i186_internal_port_r, i186_internal_port_w)
+ADDRESS_MAP_END
 
+ADDRESS_MAP_START( leland_i86_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x0000, 0x000b) AM_WRITE(dac_w)
+	AM_RANGE(0x0080, 0x008b) AM_WRITE(dac_w)
+	AM_RANGE(0x00c0, 0x00cb) AM_WRITE(dac_w)
+	AM_RANGE(0xff00, 0xffff) AM_READWRITE(i186_internal_port_r, i186_internal_port_w)
+ADDRESS_MAP_END
 
-PORT_READ_START( leland_i86_readport )
-	{ 0xff00, 0xffff, i186_internal_port_r },
-PORT_END
-
-
-PORT_WRITE_START( redline_i86_writeport )
-	{ 0x6000, 0x6fff, redline_dac_w },
-	{ 0xff00, 0xffff, i186_internal_port_w },
-PORT_END
-
-
-PORT_WRITE_START( leland_i86_writeport )
-	{ 0x0000, 0x000b, dac_w },
-	{ 0x0080, 0x008b, dac_w },
-	{ 0x00c0, 0x00cb, dac_w },
-	{ 0xff00, 0xffff, i186_internal_port_w },
-PORT_END
-
-
-PORT_WRITE_START( ataxx_i86_writeport )
-	{ 0xff00, 0xffff, i186_internal_port_w },
-PORT_END
+ADDRESS_MAP_START( ataxx_i86_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0xff00, 0xffff) AM_READWRITE(i186_internal_port_r, i186_internal_port_w)
+ADDRESS_MAP_END
 
 
 /************************************************************************
@@ -2257,3 +2254,95 @@ Memory configurations:
 		FFD9D:80186 middle P chip select = C0BC
 
 ************************************************************************/
+
+
+
+static INT32 active_mask_offset;
+
+static void leland_i186_presave(void)
+{
+	active_mask_offset = active_mask ? (INT32)(active_mask - memory_region(REGION_CPU3)) : 0;
+}
+
+static void leland_i186_postload(void)
+{
+	active_mask = active_mask_offset ? memory_region(REGION_CPU3) + active_mask_offset : NULL;
+}
+
+static void leland_i186_register_state(void)
+{
+	const char *m = "leland_186";
+	int i;
+
+	state_save_register_UINT8(m, 0, "last_control", &last_control, 1);
+	state_save_register_UINT8(m, 0, "clock_active", &clock_active, 1);
+	state_save_register_UINT8(m, 0, "clock_tick", &clock_tick, 1);
+	state_save_register_UINT8(m, 0, "sound_command", sound_command, 2);
+	state_save_register_UINT8(m, 0, "sound_response", &sound_response, 1);
+	state_save_register_UINT32(m, 0, "ext_start", &ext_start, 1);
+	state_save_register_UINT32(m, 0, "ext_stop", &ext_stop, 1);
+	state_save_register_UINT8(m, 0, "ext_active", &ext_active, 1);
+	state_save_register_int(m, 0, "total_reads", &total_reads);
+	state_save_register_INT32(m, 0, "active_mask", &active_mask_offset, 1);
+	state_save_register_UINT8(m, 0, "port_even_byte", &i186_port_even_byte, 1);
+	state_save_register_UINT8(m, 0, "dac_10bit_even_byte", &dac_10bit_even_byte, 1);
+
+	for (i = 0; i < 3; i++)
+	{
+		struct timer_state *t = &i186.timer[i];
+		state_save_register_UINT16("leland_186_timer", i, "control", &t->control, 1);
+		state_save_register_UINT16("leland_186_timer", i, "maxA", &t->maxA, 1);
+		state_save_register_UINT16("leland_186_timer", i, "maxB", &t->maxB, 1);
+		state_save_register_UINT16("leland_186_timer", i, "count", &t->count, 1);
+		state_save_register_UINT8("leland_186_timer", i, "time_timer_active", &t->time_timer_active, 1);
+		state_save_register_double("leland_186_timer", i, "last_time", &t->last_time, 1);
+	}
+	for (i = 0; i < 2; i++)
+	{
+		struct dma_state *d = &i186.dma[i];
+		state_save_register_UINT32("leland_186_dma", i, "source", &d->source, 1);
+		state_save_register_UINT32("leland_186_dma", i, "dest", &d->dest, 1);
+		state_save_register_UINT16("leland_186_dma", i, "count", &d->count, 1);
+		state_save_register_UINT16("leland_186_dma", i, "control", &d->control, 1);
+		state_save_register_UINT8("leland_186_dma", i, "finished", &d->finished, 1);
+	}
+	state_save_register_UINT8(m, 0, "intr_pending", &i186.intr.pending, 1);
+	state_save_register_UINT16(m, 0, "intr_ack_mask", &i186.intr.ack_mask, 1);
+	state_save_register_UINT16(m, 0, "intr_priority_mask", &i186.intr.priority_mask, 1);
+	state_save_register_UINT16(m, 0, "intr_in_service", &i186.intr.in_service, 1);
+	state_save_register_UINT16(m, 0, "intr_request", &i186.intr.request, 1);
+	state_save_register_UINT16(m, 0, "intr_status", &i186.intr.status, 1);
+	state_save_register_UINT16(m, 0, "intr_poll_status", &i186.intr.poll_status, 1);
+	state_save_register_UINT16(m, 0, "intr_timer", &i186.intr.timer, 1);
+	state_save_register_UINT16(m, 0, "intr_dma", i186.intr.dma, 2);
+	state_save_register_UINT16(m, 0, "intr_ext", i186.intr.ext, 4);
+	state_save_register_UINT16(m, 0, "mem_lower", &i186.mem.lower, 1);
+	state_save_register_UINT16(m, 0, "mem_upper", &i186.mem.upper, 1);
+	state_save_register_UINT16(m, 0, "mem_middle", &i186.mem.middle, 1);
+	state_save_register_UINT16(m, 0, "mem_middle_size", &i186.mem.middle_size, 1);
+	state_save_register_UINT16(m, 0, "mem_peripheral", &i186.mem.peripheral, 1);
+
+	for (i = 0; i < 8; i++)
+	{
+		struct dac_state *d = &dac[i];
+		state_save_register_INT16("leland_186_dac", i, "value", &d->value, 1);
+		state_save_register_INT16("leland_186_dac", i, "volume", &d->volume, 1);
+		state_save_register_UINT32("leland_186_dac", i, "frequency", &d->frequency, 1);
+		state_save_register_UINT32("leland_186_dac", i, "step", &d->step, 1);
+		state_save_register_UINT32("leland_186_dac", i, "fraction", &d->fraction, 1);
+		state_save_register_INT16("leland_186_dac", i, "buffer", d->buffer, DAC_BUFFER_SIZE);
+		state_save_register_UINT32("leland_186_dac", i, "bufin", &d->bufin, 1);
+		state_save_register_UINT32("leland_186_dac", i, "bufout", &d->bufout, 1);
+		state_save_register_UINT32("leland_186_dac", i, "buftarget", &d->buftarget, 1);
+	}
+	for (i = 0; i < 9; i++)
+	{
+		struct counter_state *c = &counter[i];
+		state_save_register_INT32("leland_186_counter", i, "count", &c->count, 1);
+		state_save_register_UINT8("leland_186_counter", i, "mode", &c->mode, 1);
+		state_save_register_UINT8("leland_186_counter", i, "readbyte", &c->readbyte, 1);
+		state_save_register_UINT8("leland_186_counter", i, "writebyte", &c->writebyte, 1);
+	}
+	state_save_register_func_presave(leland_i186_presave);
+	state_save_register_func_postload(leland_i186_postload);
+}

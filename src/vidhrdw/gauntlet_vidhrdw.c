@@ -5,6 +5,7 @@
 ****************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "machine/atarigen.h"
 #include "gauntlet.h"
 
@@ -62,6 +63,16 @@ static void get_playfield_tile_info(int tile_index)
  *	Video system start
  *
  *************************************/
+
+static void gauntlet_video_postload(void)
+{
+	playfield_tile_bank = *atarigen_yscroll & 3;
+	tilemap_mark_all_tiles_dirty(atarigen_playfield_tilemap);
+	tilemap_set_scrollx(atarigen_playfield_tilemap, 0, *atarigen_xscroll);
+	atarimo_set_xscroll(0, *atarigen_xscroll & 0x1ff);
+	tilemap_set_scrolly(atarigen_playfield_tilemap, 0, *atarigen_yscroll >> 7);
+	atarimo_set_yscroll(0, (*atarigen_yscroll >> 7) & 0x1ff);
+}
 
 VIDEO_START( gauntlet )
 {
@@ -127,6 +138,8 @@ VIDEO_START( gauntlet )
 
 	/* set up the base color for the playfield */
 	playfield_color_bank = vindctr2_screen_refresh ? 0 : 1;
+
+	state_save_register_func_postload(gauntlet_video_postload);
 	return 0;
 }
 

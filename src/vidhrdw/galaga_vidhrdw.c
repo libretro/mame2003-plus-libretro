@@ -20,44 +20,44 @@ data8_t *galaga_ram1,*galaga_ram2,*galaga_ram3;
 data8_t galaga_starcontrol[6];
 static unsigned int stars_scrollx,stars_scrolly;
 
-READ_HANDLER( galaga_sharedram1_r );
-WRITE_HANDLER( galaga_sharedram1_w );
-READ_HANDLER( galaga_sharedram2_r );
-WRITE_HANDLER( galaga_sharedram2_w );
-READ_HANDLER( galaga_sharedram3_r );
-WRITE_HANDLER( galaga_sharedram3_w );
+READ8_HANDLER( galaga_sharedram1_r );
+WRITE8_HANDLER( galaga_sharedram1_w );
+READ8_HANDLER( galaga_sharedram2_r );
+WRITE8_HANDLER( galaga_sharedram2_w );
+READ8_HANDLER( galaga_sharedram3_r );
+WRITE8_HANDLER( galaga_sharedram3_w );
 
-READ_HANDLER( galaga_sharedram1_r )
+READ8_HANDLER( galaga_sharedram1_r )
 {
 	return galaga_ram1[offset];
 }
 
 
-WRITE_HANDLER( galaga_sharedram1_w )
+WRITE8_HANDLER( galaga_sharedram1_w )
 {
 
 	galaga_ram1[offset] = data;
 }
 
-READ_HANDLER( galaga_sharedram2_r )
+READ8_HANDLER( galaga_sharedram2_r )
 {
 	return galaga_ram2[offset];
 }
 
 
-WRITE_HANDLER( galaga_sharedram2_w )
+WRITE8_HANDLER( galaga_sharedram2_w )
 {
 
 	galaga_ram2[offset] = data;
 }
 
-READ_HANDLER( galaga_sharedram3_r )
+READ8_HANDLER( galaga_sharedram3_r )
 {
 	return galaga_ram3[offset];
 }
 
 
-WRITE_HANDLER( galaga_sharedram3_w )
+WRITE8_HANDLER( galaga_sharedram3_w )
 {
 
 	galaga_ram3[offset] = data;
@@ -266,12 +266,12 @@ VIDEO_START( galaga )
 
 ***************************************************************************/
 
-READ_HANDLER( galaga_videoram_r )
+READ8_HANDLER( galaga_videoram_r )
 {
 	return galaga_videoram[offset];
 }
 
-WRITE_HANDLER( galaga_videoram_w )
+WRITE8_HANDLER( galaga_videoram_w )
 {
 	if (galaga_videoram[offset] != data)
 	{
@@ -280,12 +280,12 @@ WRITE_HANDLER( galaga_videoram_w )
 	}
 }
 
-WRITE_HANDLER( galaga_starcontrol_w )
+WRITE8_HANDLER( galaga_starcontrol_w )
 {
 	galaga_starcontrol[offset] = data & 1;
 }
 
-WRITE_HANDLER ( gatsbee_bank_w )
+WRITE8_HANDLER ( gatsbee_bank_w )
 {
 	galaga_gfxbank = data & 0x1;
 	tilemap_mark_all_tiles_dirty(tx_tilemap);

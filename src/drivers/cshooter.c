@@ -104,7 +104,7 @@ static void get_cstx_tile_info(int tile_index)
 			0)
 }
 
-WRITE_HANDLER(cshooter_txram_w)
+WRITE8_HANDLER(cshooter_txram_w)
 {
 	cshooter_txram[offset] = data;
 	tilemap_mark_tile_dirty(cshooter_txtilemap,offset/2);
@@ -127,7 +127,7 @@ VIDEO_UPDATE(cshooter)
 
 INTERRUPT_GEN( cshooter_interrupt )
 {
-	cpu_set_irq_line_and_vector(0, 0, HOLD_LINE, 0x08); /* almost certainly wrong?*/
+	cpunum_set_input_line_and_vector(0, 0, HOLD_LINE, 0x08); /* almost certainly wrong?*/
 }
 
 
@@ -138,7 +138,7 @@ static MACHINE_INIT( cshooter )
 	cshooter_counter = 0;
 }
 
-READ_HANDLER ( cshooter_coin_r )
+READ8_HANDLER ( cshooter_coin_r )
 {
 	/* Even reads must return 0xff - Odd reads must return the contents of input port 5.
 	   Code at 0x5061 is executed once during P.O.S.T. where there is one read.
@@ -147,72 +147,57 @@ READ_HANDLER ( cshooter_coin_r )
 	return ( (cshooter_counter++ & 1) ? 0xff : input_port_5_r(0) );
 }
 
-WRITE_HANDLER ( cshooter_c500_w )
+WRITE8_HANDLER ( cshooter_c500_w )
 {
 }
 
-WRITE_HANDLER ( cshooter_c700_w )
+WRITE8_HANDLER ( cshooter_c700_w )
 {
 }
 
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },			/* to be confirmed*/
-	{ 0xb000, 0xb0ff, MRA_RAM },			/* sound related ?*/
-	{ 0xc000, 0xc1ff, MRA_RAM },
-	{ 0xc200, 0xc200, input_port_0_r },
-	{ 0xc201, 0xc201, input_port_1_r },
-	{ 0xc202, 0xc202, input_port_2_r },
-	{ 0xc203, 0xc203, input_port_3_r },
-	{ 0xc204, 0xc204, input_port_4_r },
-	{ 0xc205, 0xc205, cshooter_coin_r },	/* hack until I understand*/
-	{ 0xd000, 0xd7ff, MRA_RAM },
-	{ 0xd800, 0xdfff, MRA_RAM },
-	{ 0xe000, 0xffff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM	/* to be confirmed*/
+	AM_RANGE(0xb000, 0xb0ff) AM_READ(MRA8_RAM)			/* sound related ?*/
+	AM_RANGE(0xc000, 0xc1ff) AM_READWRITE(MRA8_RAM, paletteram_BBGGGRRR_w) AM_BASE(&paletteram)	/* guess, maybe not*/
+	AM_RANGE(0xc200, 0xc200) AM_READ(input_port_0_r)
+	AM_RANGE(0xc201, 0xc201) AM_READ(input_port_1_r)
+	AM_RANGE(0xc202, 0xc202) AM_READ(input_port_2_r)
+	AM_RANGE(0xc203, 0xc203) AM_READ(input_port_3_r)
+	AM_RANGE(0xc204, 0xc204) AM_READ(input_port_4_r)
+	AM_RANGE(0xc205, 0xc205) AM_READ(cshooter_coin_r)	/* hack until I understand*/
+	AM_RANGE(0xc500, 0xc500) AM_WRITE(cshooter_c500_w)
+	AM_RANGE(0xc600, 0xc600) AM_WRITE(MWA8_NOP)			/* see notes*/
+	AM_RANGE(0xc700, 0xc700) AM_WRITE(cshooter_c700_w)
+	AM_RANGE(0xc801, 0xc801) AM_WRITE(MWA8_NOP)			/* see notes*/
+	AM_RANGE(0xd000, 0xd7ff) AM_READWRITE(MRA8_RAM, cshooter_txram_w) AM_BASE(&cshooter_txram)
+	AM_RANGE(0xd800, 0xdfff) AM_RAM
+	AM_RANGE(0xe000, 0xffff) AM_RAM
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },			/* to be confirmed*/
-	{ 0xc000, 0xc1ff, paletteram_BBGGGRRR_w, &paletteram },	/* guess, maybe not*/
-	{ 0xc500, 0xc500, cshooter_c500_w },
-	{ 0xc600, 0xc600, MWA_NOP },			/* see notes*/
-	{ 0xc700, 0xc700, cshooter_c700_w },
-	{ 0xc801, 0xc801, MWA_NOP },			/* see notes*/
-	{ 0xd000, 0xd7ff, cshooter_txram_w, &cshooter_txram },
-	{ 0xd800, 0xdfff, MWA_RAM },
-	{ 0xe000, 0xffff, MWA_RAM },
-MEMORY_END
-
-static PORT_READ_START( readport )
-PORT_END
-
-static PORT_WRITE_START( writeport )
-PORT_END
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+ADDRESS_MAP_END
 
 
 /* Sound CPU */
 
-static MEMORY_READ_START( s_readmem )
-	{ 0x0000, 0x3fff, MRA_ROM },
-	{ 0xf800, 0xffff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( s_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xc000) AM_WRITE(MWA8_NOP) /* YM2203_control_port_0_w ?*/
+	AM_RANGE(0xc001, 0xc001) AM_WRITE(MWA8_NOP) /* YM2203_write_port_0_w*/
+	AM_RANGE(0xc800, 0xc800) AM_WRITE(MWA8_NOP) /* YM2203_control_port_1_w ?*/
+	AM_RANGE(0xc801, 0xc801) AM_WRITE(MWA8_NOP) /* YM2203_write_port_1_w*/
+	AM_RANGE(0xf800, 0xffff) AM_RAM
+	AM_RANGE(0x4000, 0xbfff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x4000, 0xf7ff) AM_ROM
+	AM_RANGE(0xc802, 0xf7ff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( s_writemem )
-	{ 0x0000, 0x3fff, MWA_ROM },
-	{ 0xc000, 0xc000, MWA_NOP }, /* YM2203_control_port_0_w ?*/
-	{ 0xc001, 0xc001, MWA_NOP }, /* YM2203_write_port_0_w*/
-	{ 0xc800, 0xc800, MWA_NOP }, /* YM2203_control_port_1_w ?*/
-	{ 0xc801, 0xc801, MWA_NOP }, /* YM2203_write_port_1_w*/
-	{ 0xf800, 0xffff, MWA_RAM },
-MEMORY_END
-
-static PORT_READ_START( s_readport )
-PORT_END
-
-static PORT_WRITE_START( s_writeport )
-PORT_END
+static ADDRESS_MAP_START( s_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( cshooter )
@@ -337,13 +322,13 @@ static struct GfxDecodeInfo gfxdecodeinfo[] =
 
 static MACHINE_DRIVER_START( cshooter )
 	MDRV_CPU_ADD(Z80,6000000)		 /* ? MHz */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(cshooter_interrupt,1)
 
 	MDRV_CPU_ADD(Z80,6000000)		 /* ? MHz */
-	MDRV_CPU_MEMORY(s_readmem,s_writemem)
-	MDRV_CPU_PORTS(s_readport,s_writeport)
+	MDRV_CPU_PROGRAM_MAP(s_map, 0)
+	MDRV_CPU_IO_MAP(s_portmap, 0)
 /*	MDRV_CPU_VBLANK_INT(cshooter_interrupt,1)*/
 
 	MDRV_FRAMES_PER_SECOND(60)

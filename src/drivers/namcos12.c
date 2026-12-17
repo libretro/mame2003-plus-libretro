@@ -55,7 +55,7 @@ X101: M53.693 KDS 745 (near CXD8654Q)
 
 #define VERBOSE_LEVEL ( 0 )
 
-static INLINE void verboselog( int n_level, const char *s_fmt, ... )
+INLINE void verboselog( int n_level, const char *s_fmt, ... )
 {
 	if( VERBOSE_LEVEL >= n_level )
 	{
@@ -180,23 +180,15 @@ static READ16_HANDLER( s12_h8_in1_r )
 	return readinputport( 2 );
 }
 
-static MEMORY_READ16_START( s12h8_readmem )
-	{ 0x000000, 0x07ffff, MRA16_ROM },
-	{ 0x080000, 0x08ffff, s12_h8_sharedram_r },
-	{ 0x280000, 0x287fff, c352_0_r },
-	{ 0x300000, 0x300001, s12_h8_in0_r },
-	{ 0x300002, 0x300003, s12_h8_in1_r },
-	{ 0x300010, 0x300011, MRA16_NOP },	/* golgo13 writes here a lot, possibly also a wait state generator? */
-	{ 0x300030, 0x300031, MRA16_NOP },	/* most S12 bioses write here simply to generate a wait state.  there is no deeper meaning. */
-MEMORY_END
-
-static MEMORY_WRITE16_START( s12h8_writemem )
-	{ 0x000000, 0x07ffff, MWA16_ROM },
-	{ 0x080000, 0x08ffff, s12_h8_sharedram_w },
-	{ 0x280000, 0x287fff, c352_0_w },
-	{ 0x300010, 0x300011, MWA16_NOP },
-	{ 0x300030, 0x300031, MWA16_NOP },
-MEMORY_END
+static ADDRESS_MAP_START( s12h8_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x080000, 0x08ffff) AM_READWRITE(s12_h8_sharedram_r, s12_h8_sharedram_w)
+	AM_RANGE(0x280000, 0x287fff) AM_READWRITE(c352_0_r, c352_0_w)
+	AM_RANGE(0x300000, 0x300001) AM_READ(s12_h8_in0_r)
+	AM_RANGE(0x300002, 0x300003) AM_READ(s12_h8_in1_r)
+	AM_RANGE(0x300010, 0x300011) AM_READWRITE(MRA16_NOP, MWA16_NOP)	/* golgo13 writes here a lot, possibly also a wait state generator? */
+	AM_RANGE(0x300030, 0x300031) AM_READWRITE(MRA16_NOP, MWA16_NOP)	/* most S12 bioses write here simply to generate a wait state.  there is no deeper meaning. */
+ADDRESS_MAP_END
 
 /* emulation of the Epson R4543 real time clock
    in System 12, bit 0 of H8/3002 port A is connected to it's chip enable
@@ -426,7 +418,7 @@ static void bankoffset_update( void )
 	{
 		n_bank %= n_banks;
 	}
-	cpu_setbank( 7, memory_region( REGION_USER3 ) + ( n_bank * 0x200000 ) );
+	memory_set_bank( 7, n_bank );
 }
 
 static WRITE32_HANDLER( bankoffset_w )
@@ -598,62 +590,40 @@ static NVRAM_HANDLER( namcos12 )
 	}
 }
 
-static MEMORY_WRITE32_START( namcos12_writemem )
-	{ 0x00000000, 0x003fffff, MWA32_RAM },    /* ram */
-	{ 0x1f000000, 0x1f000003, bankoffset_w }, /* banking */
-	{ 0x1f008000, 0x1f008003, MWA32_NOP },    /* ?? */
-	{ 0x1f010000, 0x1f010003, MWA32_NOP },    /* ?? */
-	{ 0x1f018000, 0x1f018003, MWA32_NOP },    /* ?? */
-	{ 0x1f080000, 0x1f083fff, sharedram_w, &namcos12_sharedram }, /* shared ram?? */
-	{ 0x1f140000, 0x1f141fff, MWA32_RAM, (data32_t **)&generic_nvram, &generic_nvram_size }, /* flash */
-	{ 0x1f1bff08, 0x1f1bff0f, MWA32_NOP },    /* ?? */
-	{ 0x1f700000, 0x1f70ffff, dmaoffset_w },  /* dma */
-	{ 0x1f800000, 0x1f8003ff, MWA32_BANK1 },  /* scratchpad */
-	{ 0x1f801000, 0x1f801007, MWA32_NOP },
-	{ 0x1f801008, 0x1f80100b, MWA32_RAM },    /* ?? */
-	{ 0x1f80100c, 0x1f80102f, MWA32_NOP },
-	{ 0x1f801040, 0x1f80105f, psx_sio_w },
-	{ 0x1f801060, 0x1f80106f, MWA32_NOP },
-	{ 0x1f801070, 0x1f801077, psx_irq_w },
-	{ 0x1f801080, 0x1f8010ff, psx_dma_w },
-	{ 0x1f801100, 0x1f80113f, psx_counter_w },
-	{ 0x1f801810, 0x1f801817, psx_gpu_w },
-	{ 0x1f801820, 0x1f801827, psx_mdec_w },
-	{ 0x1f801c00, 0x1f801dff, MWA32_NOP },
-	{ 0x1f802020, 0x1f802033, MWA32_RAM },
-	{ 0x1f802040, 0x1f802043, MWA32_NOP },
-	{ 0x1fc00000, 0x1fffffff, MWA32_ROM },    /* bios */
-	{ 0x80000000, 0x803fffff, MWA32_BANK3 },  /* ram mirror */
-	{ 0x9fc00000, 0x9fffffff, MWA32_ROM },    /* bios */
-	{ 0xa0000000, 0xa03fffff, MWA32_BANK5 },  /* ram mirror */
-	{ 0xbfc00000, 0xbfffffff, MWA32_ROM },    /* bios */
-	{ 0xfffe0130, 0xfffe0133, MWA32_NOP },
-MEMORY_END
-
-static MEMORY_READ32_START( namcos12_readmem )
-	{ 0x00000000, 0x003fffff, MRA32_RAM },    /* ram */
-	{ 0x1f000000, 0x1f000003, MRA32_NOP },    /* banking */
-	{ 0x1f080000, 0x1f083fff, sharedram_r },  /* shared ram */
-	{ 0x1f140000, 0x1f141fff, MRA32_RAM },    /* flash */
-	{ 0x1f800000, 0x1f8003ff, MRA32_BANK1 },  /* scratchpad */
-	{ 0x1f801008, 0x1f80100b, MRA32_RAM },    /* ?? */
-	{ 0x1f801010, 0x1f801013, MRA32_NOP },
-	{ 0x1f801014, 0x1f801017, MRA32_NOP },
-	{ 0x1f801040, 0x1f80105f, psx_sio_r },
-	{ 0x1f801070, 0x1f801077, psx_irq_r },
-	{ 0x1f801080, 0x1f8010ff, psx_dma_r },
-	{ 0x1f801100, 0x1f80113f, psx_counter_r },
-	{ 0x1f801810, 0x1f801817, psx_gpu_r },
-	{ 0x1f801820, 0x1f801827, psx_mdec_r },
-	{ 0x1f801c00, 0x1f801dff, MRA32_NOP },
-	{ 0x1f802020, 0x1f802033, MRA32_RAM },
-	{ 0x1fa00000, 0x1fbfffff, MRA32_BANK7 },  /* banked roms */
-	{ 0x1fc00000, 0x1fffffff, MRA32_BANK2 },  /* bios mirror */
-	{ 0x80000000, 0x803fffff, MRA32_BANK3 },  /* ram mirror */
-	{ 0x9fc00000, 0x9fffffff, MRA32_BANK4 },  /* bios mirror */
-	{ 0xa0000000, 0xa03fffff, MRA32_BANK5 },  /* ram mirror */
-	{ 0xbfc00000, 0xbfffffff, MRA32_BANK6 },  /* bios */
-MEMORY_END
+static ADDRESS_MAP_START( namcos12_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x00000000, 0x003fffff) AM_READWRITE(MRA32_RAM, MWA32_RAM)	/* ram */
+	AM_RANGE(0x1f000000, 0x1f000003) AM_READWRITE(MRA32_NOP, bankoffset_w)	/* banking */
+	AM_RANGE(0x1f008000, 0x1f008003) AM_WRITE(MWA32_NOP)    /* ?? */
+	AM_RANGE(0x1f010000, 0x1f010003) AM_WRITE(MWA32_NOP)    /* ?? */
+	AM_RANGE(0x1f018000, 0x1f018003) AM_WRITE(MWA32_NOP)    /* ?? */
+	AM_RANGE(0x1f080000, 0x1f083fff) AM_READWRITE(sharedram_r, sharedram_w) AM_BASE(&namcos12_sharedram)	/* shared ram */ /* shared ram?? */
+	AM_RANGE(0x1f140000, 0x1f141fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE((data32_t **)&generic_nvram) AM_SIZE(&generic_nvram_size)	/* flash */
+	AM_RANGE(0x1f1bff08, 0x1f1bff0f) AM_WRITE(MWA32_NOP)    /* ?? */
+	AM_RANGE(0x1f700000, 0x1f70ffff) AM_WRITE(dmaoffset_w)  /* dma */
+	AM_RANGE(0x1f800000, 0x1f8003ff) AM_READWRITE(MRA32_BANK1, MWA32_BANK1)	/* scratchpad */
+	AM_RANGE(0x1f801000, 0x1f801007) AM_WRITE(MWA32_NOP)
+	AM_RANGE(0x1f801008, 0x1f80100b) AM_READWRITE(MRA32_RAM, MWA32_RAM)	/* ?? */
+	AM_RANGE(0x1f80100c, 0x1f80102f) AM_WRITE(MWA32_NOP)
+	AM_RANGE(0x1f801010, 0x1f801013) AM_READ(MRA32_NOP)
+	AM_RANGE(0x1f801014, 0x1f801017) AM_READ(MRA32_NOP)
+	AM_RANGE(0x1f801040, 0x1f80105f) AM_READWRITE(psx_sio_r, psx_sio_w)
+	AM_RANGE(0x1f801060, 0x1f80106f) AM_WRITE(MWA32_NOP)
+	AM_RANGE(0x1f801070, 0x1f801077) AM_READWRITE(psx_irq_r, psx_irq_w)
+	AM_RANGE(0x1f801080, 0x1f8010ff) AM_READWRITE(psx_dma_r, psx_dma_w)
+	AM_RANGE(0x1f801100, 0x1f80113f) AM_READWRITE(psx_counter_r, psx_counter_w)
+	AM_RANGE(0x1f801810, 0x1f801817) AM_READWRITE(psx_gpu_r, psx_gpu_w)
+	AM_RANGE(0x1f801820, 0x1f801827) AM_READWRITE(psx_mdec_r, psx_mdec_w)
+	AM_RANGE(0x1f801c00, 0x1f801dff) AM_READWRITE(MRA32_NOP, MWA32_NOP)
+	AM_RANGE(0x1f802020, 0x1f802033) AM_READWRITE(MRA32_RAM, MWA32_RAM)
+	AM_RANGE(0x1f802040, 0x1f802043) AM_WRITE(MWA32_NOP)
+	AM_RANGE(0x1fa00000, 0x1fbfffff) AM_READ(MRA32_BANK7)  /* banked roms */
+	AM_RANGE(0x1fc00000, 0x1fffffff) AM_READWRITE(MRA32_BANK2, MWA32_ROM)	/* bios mirror */ /* bios */
+	AM_RANGE(0x80000000, 0x803fffff) AM_READWRITE(MRA32_BANK3, MWA32_BANK3)	/* ram mirror */
+	AM_RANGE(0x9fc00000, 0x9fffffff) AM_READWRITE(MRA32_BANK4, MWA32_ROM)	/* bios mirror */ /* bios */
+	AM_RANGE(0xa0000000, 0xa03fffff) AM_READWRITE(MRA32_BANK5, MWA32_BANK5)	/* ram mirror */
+	AM_RANGE(0xbfc00000, 0xbfffffff) AM_READWRITE(MRA32_BANK6, MWA32_ROM)	/* bios */
+	AM_RANGE(0xfffe0130, 0xfffe0133) AM_WRITE(MWA32_NOP)
+ADDRESS_MAP_END
 
 /***************************************************************************
 
@@ -753,82 +723,61 @@ static READ32_HANDLER( tektagt_protection_3_r )
 	return 0;
 }
 
-static MEMORY_READ32_START( tektagt_readmem )
-	{ 0x1f700000, 0x1f700003, tektagt_protection_3_r },
-	{ 0x1ff00000, 0x1ff00003, tektagt_protection_3_r },
-	{ 0x1fb00000, 0x1fb00003, tektagt_protection_1_r },
-	{ 0x1fb80000, 0x1fb80003, tektagt_protection_2_r },
-	{ 0x00000000, 0x003fffff, MRA32_RAM },    /* ram */
-	{ 0x1f000000, 0x1f000003, MRA32_NOP },    /* banking */
-	{ 0x1f080000, 0x1f083fff, sharedram_r },  /* shared ram */
-	{ 0x1f140000, 0x1f141fff, MRA32_RAM },    /* flash */
-	{ 0x1f800000, 0x1f8003ff, MRA32_BANK1 },  /* scratchpad */
-	{ 0x1f801008, 0x1f80100b, MRA32_RAM },    /* ?? */
-	{ 0x1f801010, 0x1f801013, MRA32_NOP },
-	{ 0x1f801014, 0x1f801017, MRA32_NOP },
-	{ 0x1f801040, 0x1f80105f, psx_sio_r },
-	{ 0x1f801070, 0x1f801077, psx_irq_r },
-	{ 0x1f801080, 0x1f8010ff, psx_dma_r },
-	{ 0x1f801100, 0x1f80113f, psx_counter_r },
-	{ 0x1f801810, 0x1f801817, psx_gpu_r },
-	{ 0x1f801820, 0x1f801827, psx_mdec_r },
-	{ 0x1f801c00, 0x1f801dff, MRA32_NOP },
-	{ 0x1f802020, 0x1f802033, MRA32_RAM },
-	{ 0x1fa00000, 0x1fbfffff, MRA32_BANK7 },  /* banked roms */
-	{ 0x1fc00000, 0x1fffffff, MRA32_BANK2 },  /* bios mirror */
-	{ 0x80000000, 0x803fffff, MRA32_BANK3 },  /* ram mirror */
-	{ 0x9fc00000, 0x9fffffff, MRA32_BANK4 },  /* bios mirror */
-	{ 0xa0000000, 0xa03fffff, MRA32_BANK5 },  /* ram mirror */
-	{ 0xbfc00000, 0xbfffffff, MRA32_BANK6 },  /* bios */
-MEMORY_END
-
-static MEMORY_WRITE32_START( tektagt_writemem )
-	{ 0x1fb00000, 0x1fb00003, tektagt_protection_1_w },
-	{ 0x1fb80000, 0x1fb80003, tektagt_protection_2_w },
-	{ 0x00000000, 0x003fffff, MWA32_RAM },    /* ram */
-	{ 0x1f000000, 0x1f000003, bankoffset_w }, /* banking */
-	{ 0x1f008000, 0x1f008003, MWA32_NOP },    /* ?? */
-	{ 0x1f010000, 0x1f010003, MWA32_NOP },    /* ?? */
-	{ 0x1f018000, 0x1f018003, MWA32_NOP },    /* ?? */
-	{ 0x1f080000, 0x1f083fff, sharedram_w, &namcos12_sharedram }, /* shared ram?? */
-	{ 0x1f140000, 0x1f141fff, MWA32_RAM, (data32_t **)&generic_nvram, &generic_nvram_size }, /* flash */
-	{ 0x1f1bff08, 0x1f1bff0f, MWA32_NOP },    /* ?? */
-	{ 0x1f700000, 0x1f70ffff, dmaoffset_w },  /* dma */
-	{ 0x1f800000, 0x1f8003ff, MWA32_BANK1 },  /* scratchpad */
-	{ 0x1f801000, 0x1f801007, MWA32_NOP },
-	{ 0x1f801008, 0x1f80100b, MWA32_RAM },    /* ?? */
-	{ 0x1f80100c, 0x1f80102f, MWA32_NOP },
-	{ 0x1f801040, 0x1f80105f, psx_sio_w },
-	{ 0x1f801060, 0x1f80106f, MWA32_NOP },
-	{ 0x1f801070, 0x1f801077, psx_irq_w },
-	{ 0x1f801080, 0x1f8010ff, psx_dma_w },
-	{ 0x1f801100, 0x1f80113f, psx_counter_w },
-	{ 0x1f801810, 0x1f801817, psx_gpu_w },
-	{ 0x1f801820, 0x1f801827, psx_mdec_w },
-	{ 0x1f801c00, 0x1f801dff, MWA32_NOP },
-	{ 0x1f802020, 0x1f802033, MWA32_RAM },
-	{ 0x1f802040, 0x1f802043, MWA32_NOP },
-	{ 0x1fc00000, 0x1fffffff, MWA32_ROM },    /* bios */
-	{ 0x80000000, 0x803fffff, MWA32_BANK3 },  /* ram mirror */
-	{ 0x9fc00000, 0x9fffffff, MWA32_ROM },    /* bios */
-	{ 0xa0000000, 0xa03fffff, MWA32_BANK5 },  /* ram mirror */
-	{ 0xbfc00000, 0xbfffffff, MWA32_ROM },    /* bios */
-	{ 0xfffe0130, 0xfffe0133, MWA32_NOP },
-MEMORY_END
+static ADDRESS_MAP_START( tektagt_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x1f700000, 0x1f700003) AM_READ(tektagt_protection_3_r)
+	AM_RANGE(0x1ff00000, 0x1ff00003) AM_READ(tektagt_protection_3_r)
+	AM_RANGE(0x1fb00000, 0x1fb00003) AM_READWRITE(tektagt_protection_1_r, tektagt_protection_1_w)
+	AM_RANGE(0x1fb80000, 0x1fb80003) AM_READWRITE(tektagt_protection_2_r, tektagt_protection_2_w)
+	AM_RANGE(0x00000000, 0x003fffff) AM_READWRITE(MRA32_RAM, MWA32_RAM)	/* ram */
+	AM_RANGE(0x1f000000, 0x1f000003) AM_READWRITE(MRA32_NOP, bankoffset_w)	/* banking */
+	AM_RANGE(0x1f008000, 0x1f008003) AM_WRITE(MWA32_NOP)    /* ?? */
+	AM_RANGE(0x1f010000, 0x1f010003) AM_WRITE(MWA32_NOP)    /* ?? */
+	AM_RANGE(0x1f018000, 0x1f018003) AM_WRITE(MWA32_NOP)    /* ?? */
+	AM_RANGE(0x1f080000, 0x1f083fff) AM_READWRITE(sharedram_r, sharedram_w) AM_BASE(&namcos12_sharedram)	/* shared ram */ /* shared ram?? */
+	AM_RANGE(0x1f140000, 0x1f141fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE((data32_t **)&generic_nvram) AM_SIZE(&generic_nvram_size)	/* flash */
+	AM_RANGE(0x1f1bff08, 0x1f1bff0f) AM_WRITE(MWA32_NOP)    /* ?? */
+	AM_RANGE(0x1f700000, 0x1f70ffff) AM_WRITE(dmaoffset_w)  /* dma */
+	AM_RANGE(0x1f800000, 0x1f8003ff) AM_READWRITE(MRA32_BANK1, MWA32_BANK1)	/* scratchpad */
+	AM_RANGE(0x1f801000, 0x1f801007) AM_WRITE(MWA32_NOP)
+	AM_RANGE(0x1f801008, 0x1f80100b) AM_READWRITE(MRA32_RAM, MWA32_RAM)	/* ?? */
+	AM_RANGE(0x1f80100c, 0x1f80102f) AM_WRITE(MWA32_NOP)
+	AM_RANGE(0x1f801010, 0x1f801013) AM_READ(MRA32_NOP)
+	AM_RANGE(0x1f801014, 0x1f801017) AM_READ(MRA32_NOP)
+	AM_RANGE(0x1f801040, 0x1f80105f) AM_READWRITE(psx_sio_r, psx_sio_w)
+	AM_RANGE(0x1f801060, 0x1f80106f) AM_WRITE(MWA32_NOP)
+	AM_RANGE(0x1f801070, 0x1f801077) AM_READWRITE(psx_irq_r, psx_irq_w)
+	AM_RANGE(0x1f801080, 0x1f8010ff) AM_READWRITE(psx_dma_r, psx_dma_w)
+	AM_RANGE(0x1f801100, 0x1f80113f) AM_READWRITE(psx_counter_r, psx_counter_w)
+	AM_RANGE(0x1f801810, 0x1f801817) AM_READWRITE(psx_gpu_r, psx_gpu_w)
+	AM_RANGE(0x1f801820, 0x1f801827) AM_READWRITE(psx_mdec_r, psx_mdec_w)
+	AM_RANGE(0x1f801c00, 0x1f801dff) AM_READWRITE(MRA32_NOP, MWA32_NOP)
+	AM_RANGE(0x1f802020, 0x1f802033) AM_READWRITE(MRA32_RAM, MWA32_RAM)
+	AM_RANGE(0x1f802040, 0x1f802043) AM_WRITE(MWA32_NOP)
+	AM_RANGE(0x1fa00000, 0x1fbfffff) AM_READ(MRA32_BANK7)  /* banked roms */
+	AM_RANGE(0x1fc00000, 0x1fffffff) AM_READWRITE(MRA32_BANK2, MWA32_ROM)	/* bios mirror */ /* bios */
+	AM_RANGE(0x80000000, 0x803fffff) AM_READWRITE(MRA32_BANK3, MWA32_BANK3)	/* ram mirror */
+	AM_RANGE(0x9fc00000, 0x9fffffff) AM_READWRITE(MRA32_BANK4, MWA32_ROM)	/* bios mirror */ /* bios */
+	AM_RANGE(0xa0000000, 0xa03fffff) AM_READWRITE(MRA32_BANK5, MWA32_BANK5)	/* ram mirror */
+	AM_RANGE(0xbfc00000, 0xbfffffff) AM_READWRITE(MRA32_BANK6, MWA32_ROM)	/* bios */
+	AM_RANGE(0xfffe0130, 0xfffe0133) AM_WRITE(MWA32_NOP)
+ADDRESS_MAP_END
 
 static DRIVER_INIT( namcos12 )
 {
-	cpu_setbank( 1, memory_region( REGION_USER1 ) );
-	cpu_setbank( 2, memory_region( REGION_USER2 ) );
-	cpu_setbank( 3, memory_region( REGION_CPU1 ) );
-	cpu_setbank( 4, memory_region( REGION_USER2 ) );
-	cpu_setbank( 5, memory_region( REGION_CPU1 ) );
-	cpu_setbank( 6, memory_region( REGION_USER2 ) );
+	memory_set_bankptr( 1, memory_region( REGION_USER1 ) );
+	memory_set_bankptr( 2, memory_region( REGION_USER2 ) );
+	memory_set_bankptr( 3, memory_region( REGION_CPU1 ) );
+	memory_set_bankptr( 4, memory_region( REGION_USER2 ) );
+	memory_set_bankptr( 5, memory_region( REGION_CPU1 ) );
+	memory_set_bankptr( 6, memory_region( REGION_USER2 ) );
+
+	if( memory_region_length( REGION_USER3 ) >= 0x200000 )
+		memory_configure_bank( 7, 0, memory_region_length( REGION_USER3 ) / 0x200000, memory_region( REGION_USER3 ), 0x200000 );
 
 	m_alt_bank = 0;
 	m_n_bankoffset = 0;
 	m_n_expbase = 0;
-	install_mem_write32_handler( 0, 0x1f801000, 0x1f801003, expbase_w );
+	memory_install_write32_handler( 0, ADDRESS_SPACE_PROGRAM, 0x1f801000, 0x1f801003, 0, 0, expbase_w );
 
 	psx_driver_init();
 
@@ -914,10 +863,10 @@ static DRIVER_INIT( ptblank2 )
 {
 	init_namcos12_h8b();
 
-	install_mem_read32_handler( 0, 0x1f780000, 0x1f78000f, ptblank2_gun_r );
-	install_mem_read32_handler( 0, 0x1ff80000, 0x1ff8000f, ptblank2_gun_r );
-	install_mem_write32_handler( 0, 0x1f788000, 0x1f788003, MWA32_NOP );	/* lamps and recoil */
-	install_mem_write32_handler( 0, 0x1ff88000, 0x1ff88003, MWA32_NOP );
+	memory_install_read32_handler( 0, ADDRESS_SPACE_PROGRAM, 0x1f780000, 0x1f78000f, 0, 0, ptblank2_gun_r );
+	memory_install_read32_handler( 0, ADDRESS_SPACE_PROGRAM, 0x1ff80000, 0x1ff8000f, 0, 0, ptblank2_gun_r );
+	memory_install_write32_handler( 0, ADDRESS_SPACE_PROGRAM, 0x1f788000, 0x1f788003, 0, 0, MWA32_NOP );	/* lamps and recoil */
+	memory_install_write32_handler( 0, ADDRESS_SPACE_PROGRAM, 0x1ff88000, 0x1ff88003, 0, 0, MWA32_NOP );
 
 	/* HACK (current MAME): patch out the wait for DMA 5 to complete */
 	*( (data32_t *)( memory_region( REGION_USER2 ) + 0x331c4 ) ) = 0;
@@ -963,29 +912,37 @@ static DRIVER_INIT( kartduel )
 	state_save_register_UINT32( "kartduel", 0, "link_ram", kartduel_link_ram, 0x10000 / 4 );
 	state_save_register_UINT32( "kartduel", 0, "link_regs", kartduel_link_regs, 0x10 );
 
-	install_mem_read32_handler( 0, 0x1f780000, 0x1f78ffff, kartduel_link_ram_r );
-	install_mem_write32_handler( 0, 0x1f780000, 0x1f78ffff, kartduel_link_ram_w );
-	install_mem_write32_handler( 0, 0x1f796000, 0x1f796003, MWA32_NOP );	/* link cpu reset */
-	install_mem_read32_handler( 0, 0x1f796004, 0x1f79600b, kartduel_link_regs_r );
-	install_mem_write32_handler( 0, 0x1f796004, 0x1f79600b, kartduel_link_regs_w );
-	install_mem_read32_handler( 0, 0x1f796014, 0x1f796017, kartduel_link_regs_r );
-	install_mem_write32_handler( 0, 0x1f796014, 0x1f796017, kartduel_link_regs_w );
-	install_mem_read32_handler( 0, 0x1f796020, 0x1f796023, kartduel_link_regs_r );
-	install_mem_write32_handler( 0, 0x1f796020, 0x1f796023, kartduel_link_regs_w );
-	install_mem_read32_handler( 0, 0x1f797000, 0x1f797003, kartduel_link_regs_r );
-	install_mem_write32_handler( 0, 0x1f797000, 0x1f797003, kartduel_link_regs_w );
+	memory_install_read32_handler( 0, ADDRESS_SPACE_PROGRAM, 0x1f780000, 0x1f78ffff, 0, 0, kartduel_link_ram_r );
+	memory_install_write32_handler( 0, ADDRESS_SPACE_PROGRAM, 0x1f780000, 0x1f78ffff, 0, 0, kartduel_link_ram_w );
+	memory_install_write32_handler( 0, ADDRESS_SPACE_PROGRAM, 0x1f796000, 0x1f796003, 0, 0, MWA32_NOP );	/* link cpu reset */
+	memory_install_read32_handler( 0, ADDRESS_SPACE_PROGRAM, 0x1f796004, 0x1f79600b, 0, 0, kartduel_link_regs_r );
+	memory_install_write32_handler( 0, ADDRESS_SPACE_PROGRAM, 0x1f796004, 0x1f79600b, 0, 0, kartduel_link_regs_w );
+	memory_install_read32_handler( 0, ADDRESS_SPACE_PROGRAM, 0x1f796014, 0x1f796017, 0, 0, kartduel_link_regs_r );
+	memory_install_write32_handler( 0, ADDRESS_SPACE_PROGRAM, 0x1f796014, 0x1f796017, 0, 0, kartduel_link_regs_w );
+	memory_install_read32_handler( 0, ADDRESS_SPACE_PROGRAM, 0x1f796020, 0x1f796023, 0, 0, kartduel_link_regs_r );
+	memory_install_write32_handler( 0, ADDRESS_SPACE_PROGRAM, 0x1f796020, 0x1f796023, 0, 0, kartduel_link_regs_w );
+	memory_install_read32_handler( 0, ADDRESS_SPACE_PROGRAM, 0x1f797000, 0x1f797003, 0, 0, kartduel_link_regs_r );
+	memory_install_write32_handler( 0, ADDRESS_SPACE_PROGRAM, 0x1f797000, 0x1f797003, 0, 0, kartduel_link_regs_w );
+}
+
+static void namcos12_bank_reset( void )
+{
+	m_n_bankoffset = 0;
+	bankoffset_update();
 }
 
 MACHINE_INIT( namcos12 )
 {
 	psx_machine_init();
 	psx_machine_cpu_speedups();
+	namcos12_bank_reset();
 }
 
 MACHINE_INIT( namcos12_h8 )
 {
 	psx_machine_init();
 	psx_machine_cpu_speedups();
+	namcos12_bank_reset();
 
 	s12_porta = 0;
 	s12_rtcstate = 0;
@@ -1004,7 +961,7 @@ MACHINE_INIT( namcos12_h8 )
 static MACHINE_DRIVER_START( coh700 )
 	/* basic machine hardware */
 	MDRV_CPU_ADD( PSXCPU, 100000000 / 4 ) /* CXD8661R, 100MHz XTAL; one cycle per four clocks as in current MAME */
-	MDRV_CPU_MEMORY( namcos12_readmem, namcos12_writemem )
+	MDRV_CPU_PROGRAM_MAP( namcos12_map, 0)
 	MDRV_CPU_VBLANK_INT( namcos12_vblank, 1 )
 
 	MDRV_FRAMES_PER_SECOND( 60 )
@@ -1037,11 +994,11 @@ MACHINE_DRIVER_END
 static MACHINE_DRIVER_START( coh700s )
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG( "main", PSXCPU, 100000000 / 4 ) /* CXD8661R, 100MHz XTAL; one cycle per four clocks as in current MAME */
-	MDRV_CPU_MEMORY( namcos12_readmem, namcos12_writemem )
+	MDRV_CPU_PROGRAM_MAP( namcos12_map, 0)
 	MDRV_CPU_VBLANK_INT( namcos12_vblank_h8, 1 )
 
 	MDRV_CPU_ADD( H83002, 16934400 ) /* frequency based on research (superctr) */
-	MDRV_CPU_MEMORY( s12h8_readmem, s12h8_writemem )
+	MDRV_CPU_PROGRAM_MAP( s12h8_map, 0)
 	MDRV_CPU_VBLANK_INT( irq1_line_pulse, 1 )
 
 	MDRV_FRAMES_PER_SECOND( 60 )
@@ -1082,7 +1039,7 @@ MACHINE_DRIVER_END
 static MACHINE_DRIVER_START( tektagt )
 	MDRV_IMPORT_FROM( coh700s )
 	MDRV_CPU_MODIFY( "main" )
-	MDRV_CPU_MEMORY( tektagt_readmem, tektagt_writemem )
+	MDRV_CPU_PROGRAM_MAP( tektagt_map, 0)
 MACHINE_DRIVER_END
 
 /* inputs read by the H8/3002 (port 7 and 0x300000/0x300002) */

@@ -16,8 +16,8 @@ void segadsb_init( int type, int cpu );	/* from DRIVER_INIT */
 void segadsb_reset( void );
 void segadsb_midi_in( UINT8 data );		/* a byte of the game's sound line */
 
-READ_HANDLER( segadsb_z80_port_r );
-WRITE_HANDLER( segadsb_z80_port_w );
+READ8_HANDLER( segadsb_z80_port_r );
+WRITE8_HANDLER( segadsb_z80_port_w );
 READ16_HANDLER( segadsb_68k_r );
 WRITE16_HANDLER( segadsb_68k_w );
 

@@ -4,13 +4,15 @@
 
 ****************************************************************************/
 
+#include "driver.h"
+#include "state.h"
 #include "cpu/tms32010/tms32010.h"
 #include "machine/atarigen.h"
 #include "harddriv.h"
 
 
 #define BIO_FREQUENCY		(1000000 / 50)
-#define CYCLES_PER_BIO		(20000000 / BIO_FREQUENCY)
+#define CYCLES_PER_BIO		(5000000 / BIO_FREQUENCY)
 
 
 data16_t *hdsnddsp_ram;
@@ -53,6 +55,16 @@ void hdsnd_init(void)
 	romsize = memory_region_length(REGION_SOUND1);
 	comram = (UINT16 *)(memory_region(REGION_CPU1 + hdcpu_sounddsp) + 0x1000);
 	last_bio_cycles = 0;
+
+	state_save_register_UINT8("hdsnd", 0, "soundflag", &soundflag, 1);
+	state_save_register_UINT8("hdsnd", 0, "mainflag", &mainflag, 1);
+	state_save_register_UINT16("hdsnd", 0, "sounddata", &sounddata, 1);
+	state_save_register_UINT16("hdsnd", 0, "maindata", &maindata, 1);
+	state_save_register_UINT8("hdsnd", 0, "dacmute", &dacmute, 1);
+	state_save_register_UINT8("hdsnd", 0, "cramen", &cramen, 1);
+	state_save_register_UINT8("hdsnd", 0, "irq68k", &irq68k, 1);
+	state_save_register_UINT32("hdsnd", 0, "sound_rom_offs", &sound_rom_offs, 1);
+	state_save_register_UINT32("hdsnd", 0, "last_bio_cycles", &last_bio_cycles, 1);
 }
 
 
@@ -71,9 +83,9 @@ static void update_68k_interrupts(void)
 	if (irq68k) irqline = 3;
 
 	if (irqline)
-		cpu_set_irq_line(hdcpu_sound, irqline, ASSERT_LINE);
+		cpunum_set_input_line(hdcpu_sound, irqline, ASSERT_LINE);
 	else
-		cpu_set_irq_line(hdcpu_sound, 7, CLEAR_LINE);
+		cpunum_set_input_line(hdcpu_sound, 7, CLEAR_LINE);
 }
 
 
@@ -115,8 +127,8 @@ WRITE16_HANDLER( hd68k_snd_data_w )
 
 WRITE16_HANDLER( hd68k_snd_reset_w )
 {
-	cpu_set_reset_line(hdcpu_sound, ASSERT_LINE);
-	cpu_set_reset_line(hdcpu_sound, CLEAR_LINE);
+	cpunum_set_input_line(hdcpu_sound, INPUT_LINE_RESET, ASSERT_LINE);
+	cpunum_set_input_line(hdcpu_sound, INPUT_LINE_RESET, CLEAR_LINE);
 	mainflag = soundflag = 0;
 	update_68k_interrupts();
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "%06X:Reset sound\n", activecpu_get_previouspc());
@@ -219,7 +231,7 @@ WRITE16_HANDLER( hdsnd68k_latches_w )
 		case 4:	/* RES320 */
 			log_cb(RETRO_LOG_DEBUG, LOGPRE "%06X:RES320=%d\n", activecpu_get_previouspc(), data);
 			if (hdcpu_sounddsp != -1)
-				cpu_set_halt_line(hdcpu_sounddsp, data ? CLEAR_LINE : ASSERT_LINE);
+				cpunum_set_input_line(hdcpu_sounddsp, INPUT_LINE_HALT, data ? CLEAR_LINE : ASSERT_LINE);
 			break;
 
 		case 7:	/* LED */

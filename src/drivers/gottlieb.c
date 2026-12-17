@@ -147,34 +147,35 @@ VBlank duration: 1/VSYNC * (16/256) = 1017.6 us
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 extern UINT8 *gottlieb_charram;
 
-extern WRITE_HANDLER( gottlieb_videoram_w );
-extern WRITE_HANDLER( gottlieb_charram_w );
-extern WRITE_HANDLER( gottlieb_video_outputs_w );
-extern WRITE_HANDLER( usvsthem_video_outputs_w );
-extern WRITE_HANDLER( gottlieb_paletteram_w );
+extern WRITE8_HANDLER( gottlieb_videoram_w );
+extern WRITE8_HANDLER( gottlieb_charram_w );
+extern WRITE8_HANDLER( gottlieb_video_outputs_w );
+extern WRITE8_HANDLER( usvsthem_video_outputs_w );
+extern WRITE8_HANDLER( gottlieb_paletteram_w );
 
 extern VIDEO_START( gottlieb );
 extern VIDEO_UPDATE( gottlieb );
 
-extern WRITE_HANDLER( gottlieb_sh_w );
+extern WRITE8_HANDLER( gottlieb_sh_w );
 
 extern UINT8 *riot_ram;
-extern READ_HANDLER( riot_ram_r );
-extern READ_HANDLER( gottlieb_riot_r );
-extern WRITE_HANDLER( riot_ram_w );
-extern WRITE_HANDLER( gottlieb_riot_w );
-extern WRITE_HANDLER( gottlieb_speech_w );
-extern WRITE_HANDLER( gottlieb_speech_clock_DAC_w );
+extern READ8_HANDLER( riot_ram_r );
+extern READ8_HANDLER( gottlieb_riot_r );
+extern WRITE8_HANDLER( riot_ram_w );
+extern WRITE8_HANDLER( gottlieb_riot_w );
+extern WRITE8_HANDLER( gottlieb_speech_w );
+extern WRITE8_HANDLER( gottlieb_speech_clock_DAC_w );
 extern void gottlieb_sound_init(void);
-extern READ_HANDLER( stooges_sound_input_r );
-extern WRITE_HANDLER( stooges_8910_latch_w );
-extern WRITE_HANDLER( stooges_sound_control_w );
-extern WRITE_HANDLER( gottlieb_nmi_rate_w );
-extern WRITE_HANDLER( gottlieb_cause_dac_nmi_w );
+extern READ8_HANDLER( stooges_sound_input_r );
+extern WRITE8_HANDLER( stooges_8910_latch_w );
+extern WRITE8_HANDLER( stooges_sound_control_w );
+extern WRITE8_HANDLER( gottlieb_nmi_rate_w );
+extern WRITE8_HANDLER( gottlieb_cause_dac_nmi_w );
 
 
 static UINT8 *audiobuffer_region;
@@ -182,25 +183,32 @@ static UINT8 *audiobuffer_region;
 MACHINE_INIT( gottlieb )
 {
 	UINT8 *ram = memory_region(REGION_CPU1);
-	cpu_setbank(1, &ram[0x8000]);
-	cpu_setbank(2, &ram[0x0000]);
+	memory_set_bankptr(1, &ram[0x8000]);
+	memory_set_bankptr(2, &ram[0x0000]);
+	audiobuffer_region = memory_region(REGION_USER1);
+}
+
+MACHINE_INIT( gottlieb_bank1 )
+{
+	UINT8 *ram = memory_region(REGION_CPU1);
+	memory_set_bankptr(1, &ram[0x8000]);
 	audiobuffer_region = memory_region(REGION_USER1);
 }
 
 
 static int track[2];
 
-READ_HANDLER( gottlieb_track_0_r )
+READ8_HANDLER( gottlieb_track_0_r )
 {
 	return input_port_2_r(offset) - track[0];
 }
 
-READ_HANDLER( gottlieb_track_1_r )
+READ8_HANDLER( gottlieb_track_1_r )
 {
 	return input_port_3_r(offset) - track[1];
 }
 
-WRITE_HANDLER( gottlieb_track_reset_w )
+WRITE8_HANDLER( gottlieb_track_reset_w )
 {
 	/* reset the trackball counters */
 	track[0] = input_port_2_r(offset);
@@ -209,7 +217,7 @@ WRITE_HANDLER( gottlieb_track_reset_w )
 
 static int joympx;
 
-READ_HANDLER( stooges_IN4_r )
+READ8_HANDLER( stooges_IN4_r )
 {
 	int joy;
 
@@ -230,7 +238,13 @@ READ_HANDLER( stooges_IN4_r )
 	return joy | (readinputport(4) & 0xf0);
 }
 
-WRITE_HANDLER( reactor_output_w )
+void gottlieb_driver_register_state(void)
+{
+	state_save_register_INT32("gottlieb", 0, "track", track, 2);
+	state_save_register_int("gottlieb", 0, "joympx", &joympx);
+}
+
+WRITE8_HANDLER( reactor_output_w )
 {
 	set_led_status(0,data & 0x20);
 	set_led_status(1,data & 0x40);
@@ -238,7 +252,7 @@ WRITE_HANDLER( reactor_output_w )
 	gottlieb_video_outputs_w(offset,data);
 }
 
-WRITE_HANDLER( stooges_output_w )
+WRITE8_HANDLER( stooges_output_w )
 {
 	joympx = (data >> 5) & 0x03;
 	gottlieb_video_outputs_w(offset,data);
@@ -271,7 +285,7 @@ static int access_time;
  * This gives a total of 1+3+3+19*53=1014 bytes, the 10 last bytes are ignored
  */
 
-READ_HANDLER( gottlieb_laserdisc_status_r )
+READ8_HANDLER( gottlieb_laserdisc_status_r )
 {
 	int tmp;
 	switch (offset)
@@ -312,13 +326,13 @@ READ_HANDLER( gottlieb_laserdisc_status_r )
 	return 0;
 }
 
-WRITE_HANDLER( gottlieb_laserdisc_mpx_w )
+WRITE8_HANDLER( gottlieb_laserdisc_mpx_w )
 {
 	lasermpx = data & 1;
 	if (lasermpx==0) skipfirstbyte=1;	/* first byte of the 1K buffer (0x67) is not returned... */
 }
 
-WRITE_HANDLER( gottlieb_laserdisc_command_w )
+WRITE8_HANDLER( gottlieb_laserdisc_command_w )
 {
 	static int loop;
 	int cmd;
@@ -400,215 +414,168 @@ log_cb(RETRO_LOG_DEBUG, LOGPRE "current frame : %d\n",current_frame);
 			else audioready = 0;
 		}
 	}
-	cpu_set_irq_line(0, IRQ_LINE_NMI, PULSE_LINE);
+	cpunum_set_input_line(0, INPUT_LINE_NMI, PULSE_LINE);
 }
 
 
-static MEMORY_READ_START( reactor_readmem )
-	{ 0x00000, 0x01fff, MRA_RAM },
-	{ 0x03000, 0x033ff, MRA_RAM },
-	{ 0x04000, 0x04fff, MRA_RAM },
-	{ 0x07000, 0x07000, input_port_0_r },	/* DSW */
-	{ 0x07001, 0x07001, input_port_1_r },	/* buttons */
-	{ 0x07002, 0x07002, gottlieb_track_0_r },	/* trackball H */
-	{ 0x07003, 0x07003, gottlieb_track_1_r },	/* trackball V */
-	{ 0x07004, 0x07004, input_port_4_r },	/* joystick */
-	{ 0x08000, 0x0ffff, MRA_ROM },
+static ADDRESS_MAP_START( reactor_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x00000, 0x01fff) AM_RAM
+	AM_RANGE(0x02000, 0x020ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x03000, 0x033ff) AM_READWRITE(MRA8_RAM, gottlieb_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0x03400, 0x037ff) AM_WRITE(gottlieb_videoram_w)	/* mirror address, some games write to it */
+	AM_RANGE(0x04000, 0x04fff) AM_READWRITE(MRA8_RAM, gottlieb_charram_w) AM_BASE(&gottlieb_charram)
+	AM_RANGE(0x06000, 0x0601f) AM_WRITE(gottlieb_paletteram_w) AM_BASE(&paletteram)
+	AM_RANGE(0x07000, 0x07000) AM_READWRITE(input_port_0_r, watchdog_reset_w)	/* DSW */
+	AM_RANGE(0x07001, 0x07001) AM_READWRITE(input_port_1_r, gottlieb_track_reset_w)	/* buttons */
+	AM_RANGE(0x07002, 0x07002) AM_READWRITE(gottlieb_track_0_r, gottlieb_sh_w)	/* trackball H */ /* sound/speech command */
+	AM_RANGE(0x07003, 0x07003) AM_READWRITE(gottlieb_track_1_r, reactor_output_w)	/* trackball V */ /* OUT1 */
+	AM_RANGE(0x07004, 0x07004) AM_READ(input_port_4_r)	/* joystick */
+	AM_RANGE(0x08000, 0x0ffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
 	/* map the ROM into Fxxxx so we can boot */
-	{ 0xf8000, 0xfffff, MRA_BANK1 },
-MEMORY_END
+	AM_RANGE(0xf8000, 0xfffff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0x5000, 0x5fff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( reactor_writemem )
-	{ 0x00000, 0x01fff, MWA_RAM },
-	{ 0x02000, 0x020ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0x03000, 0x033ff, gottlieb_videoram_w, &videoram },
-	{ 0x03400, 0x037ff, gottlieb_videoram_w },	/* mirror address, some games write to it */
-	{ 0x04000, 0x04fff, gottlieb_charram_w, &gottlieb_charram },
-	{ 0x06000, 0x0601f, gottlieb_paletteram_w, &paletteram },
-	{ 0x07000, 0x07000, watchdog_reset_w },
-	{ 0x07001, 0x07001, gottlieb_track_reset_w },
-	{ 0x07002, 0x07002, gottlieb_sh_w }, /* sound/speech command */
-	{ 0x07003, 0x07003, reactor_output_w },       /* OUT1 */
-	{ 0x08000, 0x0ffff, MWA_ROM },
-MEMORY_END
-
-static MEMORY_READ_START( gottlieb_readmem )
-	{ 0x00000, 0x00fff, MRA_RAM },
-	{ 0x01000, 0x01fff, MRA_RAM },	/* or ROM */
-	{ 0x02000, 0x02fff, MRA_RAM },	/* or ROM */
-	{ 0x03800, 0x03bff, MRA_RAM },
-	{ 0x04000, 0x04fff, MRA_RAM },
-	{ 0x05800, 0x05800, input_port_0_r },	/* DSW */
-	{ 0x05801, 0x05801, input_port_1_r },	/* buttons */
-	{ 0x05802, 0x05802, gottlieb_track_0_r },	/* trackball H */
-	{ 0x05803, 0x05803, gottlieb_track_1_r },	/* trackball V */
-	{ 0x05804, 0x05804, input_port_4_r },	/* joystick */
-	{ 0x05805, 0x05807, gottlieb_laserdisc_status_r },
-	{ 0x06000, 0x0ffff, MRA_ROM },
-	/* Us vs Them and Q*bert Qubes use the Exxxx address space */
-	{ 0xe5800, 0xe5800, input_port_0_r },	/* DSW */
-	{ 0xe5801, 0xe5801, input_port_1_r },	/* buttons */
-	{ 0xe5802, 0xe5802, gottlieb_track_0_r },	/* trackball H */
-	{ 0xe5803, 0xe5803, gottlieb_track_1_r },	/* trackball V */
-	{ 0xe5804, 0xe5804, input_port_4_r },	/* joystick */
-	{ 0xe5805, 0xe5807, gottlieb_laserdisc_status_r },
-	{ 0xe0000, 0xeffff, MRA_BANK2 },
-	/* map the ROM into Fxxxx so we can boot */
-	{ 0xf8000, 0xfffff, MRA_BANK1 },
-MEMORY_END
-
-static MEMORY_WRITE_START( gottlieb_writemem )
-	{ 0x00000, 0x00fff, MWA_RAM, &generic_nvram, &generic_nvram_size },
-	{ 0x01000, 0x01fff, MWA_RAM },	/* ROM in Krull */
-	{ 0x02000, 0x02fff, MWA_RAM },	/* ROM in Krull and 3 Stooges */
-	{ 0x03000, 0x030ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0x03800, 0x03bff, gottlieb_videoram_w, &videoram },
-	{ 0x03c00, 0x03fff, gottlieb_videoram_w },	/* mirror address, some games write to it */
-	{ 0x04000, 0x04fff, gottlieb_charram_w, &gottlieb_charram },
-	{ 0x05000, 0x0501f, gottlieb_paletteram_w, &paletteram },
-	{ 0x05800, 0x05800, watchdog_reset_w },
-	{ 0x05801, 0x05801, gottlieb_track_reset_w },
-	{ 0x05802, 0x05802, gottlieb_sh_w }, /* sound/speech command */
-	{ 0x05803, 0x05803, gottlieb_video_outputs_w },       /* OUT1 */
-	{ 0x06000, 0x0ffff, MWA_ROM },
+static ADDRESS_MAP_START( gottlieb_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x00000, 0x00fff) AM_RAM AM_BASE(&generic_nvram) AM_SIZE(&generic_nvram_size)
+	AM_RANGE(0x01000, 0x01fff) AM_RAM	/* or ROM */ /* ROM in Krull */
+	AM_RANGE(0x02000, 0x02fff) AM_RAM	/* or ROM */ /* ROM in Krull and 3 Stooges */
+	AM_RANGE(0x03000, 0x030ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x03800, 0x03bff) AM_READWRITE(MRA8_RAM, gottlieb_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0x03c00, 0x03fff) AM_WRITE(gottlieb_videoram_w)	/* mirror address, some games write to it */
+	AM_RANGE(0x04000, 0x04fff) AM_READWRITE(MRA8_RAM, gottlieb_charram_w) AM_BASE(&gottlieb_charram)
+	AM_RANGE(0x05000, 0x0501f) AM_WRITE(gottlieb_paletteram_w) AM_BASE(&paletteram)
+	AM_RANGE(0x05800, 0x05800) AM_READWRITE(input_port_0_r, watchdog_reset_w)	/* DSW */
+	AM_RANGE(0x05801, 0x05801) AM_READWRITE(input_port_1_r, gottlieb_track_reset_w)	/* buttons */
+	AM_RANGE(0x05802, 0x05802) AM_READWRITE(gottlieb_track_0_r, gottlieb_sh_w)	/* trackball H */ /* sound/speech command */
+	AM_RANGE(0x05803, 0x05803) AM_READWRITE(gottlieb_track_1_r, gottlieb_video_outputs_w)	/* trackball V */ /* OUT1 */
+	AM_RANGE(0x05804, 0x05804) AM_READ(input_port_4_r)	/* joystick */
+	AM_RANGE(0x05805, 0x05807) AM_READ(gottlieb_laserdisc_status_r)
+	AM_RANGE(0x06000, 0x0ffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
 	/* Q*bert Qubes uses the Exxxx address space */
-	{ 0xe0000, 0xe37ff, MWA_BANK2 },
-	{ 0xe3800, 0xe3bff, gottlieb_videoram_w },
-	{ 0xe3c00, 0xe3fff, gottlieb_videoram_w },	/* mirror address, some games write to it */
-	{ 0xe4000, 0xe4fff, gottlieb_charram_w },
-	{ 0xe5000, 0xe501f, gottlieb_paletteram_w },
-	{ 0xe5800, 0xe5800, watchdog_reset_w },
-	{ 0xe5801, 0xe5801, gottlieb_track_reset_w },
-	{ 0xe5802, 0xe5802, gottlieb_sh_w }, /* sound/speech command */
-	{ 0xe5803, 0xe5803, gottlieb_video_outputs_w },       /* OUT1 */
-MEMORY_END
+	AM_RANGE(0xe0000, 0xe37ff) AM_WRITE(MWA8_BANK2)
+	AM_RANGE(0xe3800, 0xe3bff) AM_WRITE(gottlieb_videoram_w)
+	AM_RANGE(0xe3c00, 0xe3fff) AM_WRITE(gottlieb_videoram_w)	/* mirror address, some games write to it */
+	AM_RANGE(0xe4000, 0xe4fff) AM_WRITE(gottlieb_charram_w)
+	AM_RANGE(0xe5000, 0xe501f) AM_WRITE(gottlieb_paletteram_w)
+	/* Us vs Them and Q*bert Qubes use the Exxxx address space */
+	AM_RANGE(0xe5800, 0xe5800) AM_READWRITE(input_port_0_r, watchdog_reset_w)	/* DSW */
+	AM_RANGE(0xe5801, 0xe5801) AM_READWRITE(input_port_1_r, gottlieb_track_reset_w)	/* buttons */
+	AM_RANGE(0xe5802, 0xe5802) AM_READWRITE(gottlieb_track_0_r, gottlieb_sh_w)	/* trackball H */ /* sound/speech command */
+	AM_RANGE(0xe5803, 0xe5803) AM_READWRITE(gottlieb_track_1_r, gottlieb_video_outputs_w)	/* trackball V */ /* OUT1 */
+	AM_RANGE(0xe5804, 0xe5804) AM_READ(input_port_4_r)	/* joystick */
+	AM_RANGE(0xe5805, 0xe5807) AM_READ(gottlieb_laserdisc_status_r)
+	AM_RANGE(0xe0000, 0xeffff) AM_READ(MRA8_BANK2)
+	/* map the ROM into Fxxxx so we can boot */
+	AM_RANGE(0xf8000, 0xfffff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0x3100, 0x37ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x5804, 0x5fff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
 /* same as above, different video_outputs plus laser disc control outputs */
-static MEMORY_WRITE_START( usvsthem_writemem )
-	{ 0x00000, 0x00fff, MWA_RAM, &generic_nvram, &generic_nvram_size },
-	{ 0x01000, 0x01fff, MWA_RAM },	/* ROM in Krull */
-	{ 0x02000, 0x02fff, MWA_RAM },	/* ROM in Krull and 3 Stooges */
-	{ 0x03000, 0x030ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0x03800, 0x03bff, gottlieb_videoram_w, &videoram },
-	{ 0x03c00, 0x03fff, gottlieb_videoram_w },	/* mirror address, some games write to it */
-	{ 0x04000, 0x04fff, gottlieb_charram_w, &gottlieb_charram },
-	{ 0x05000, 0x0501f, gottlieb_paletteram_w, &paletteram },
-	{ 0x05800, 0x05800, watchdog_reset_w },
-	{ 0x05801, 0x05801, gottlieb_track_reset_w },
-	{ 0x05802, 0x05802, gottlieb_sh_w }, /* sound/speech command */
-	{ 0x05803, 0x05803, usvsthem_video_outputs_w },       /* OUT1 */
-	{ 0x05805, 0x05805, gottlieb_laserdisc_command_w },	/* command for the player */
-	{ 0x05806, 0x05806, gottlieb_laserdisc_mpx_w },
-	{ 0x06000, 0x0ffff, MWA_ROM },
+static ADDRESS_MAP_START( usvsthem_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x00000, 0x00fff) AM_RAM AM_BASE(&generic_nvram) AM_SIZE(&generic_nvram_size)
+	AM_RANGE(0x01000, 0x01fff) AM_RAM	/* or ROM */ /* ROM in Krull */
+	AM_RANGE(0x02000, 0x02fff) AM_RAM	/* or ROM */ /* ROM in Krull and 3 Stooges */
+	AM_RANGE(0x03000, 0x030ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x03800, 0x03bff) AM_READWRITE(MRA8_RAM, gottlieb_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0x03c00, 0x03fff) AM_WRITE(gottlieb_videoram_w)	/* mirror address, some games write to it */
+	AM_RANGE(0x04000, 0x04fff) AM_READWRITE(MRA8_RAM, gottlieb_charram_w) AM_BASE(&gottlieb_charram)
+	AM_RANGE(0x05000, 0x0501f) AM_WRITE(gottlieb_paletteram_w) AM_BASE(&paletteram)
+	AM_RANGE(0x05800, 0x05800) AM_READWRITE(input_port_0_r, watchdog_reset_w)	/* DSW */
+	AM_RANGE(0x05801, 0x05801) AM_READWRITE(input_port_1_r, gottlieb_track_reset_w)	/* buttons */
+	AM_RANGE(0x05802, 0x05802) AM_READWRITE(gottlieb_track_0_r, gottlieb_sh_w)	/* trackball H */ /* sound/speech command */
+	AM_RANGE(0x05803, 0x05803) AM_READWRITE(gottlieb_track_1_r, usvsthem_video_outputs_w)	/* trackball V */ /* OUT1 */
+	AM_RANGE(0x05804, 0x05804) AM_READ(input_port_4_r)	/* joystick */
+	AM_RANGE(0x05805, 0x05807) AM_READ(gottlieb_laserdisc_status_r)
+	AM_RANGE(0x05805, 0x05805) AM_WRITE(gottlieb_laserdisc_command_w)	/* command for the player */
+	AM_RANGE(0x05806, 0x05806) AM_WRITE(gottlieb_laserdisc_mpx_w)
+	AM_RANGE(0x06000, 0x0ffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
 	/* Us vs Them uses the Exxxx address space */
-	{ 0xe0000, 0xe37ff, MWA_BANK2 },
-	{ 0xe3800, 0xe3bff, gottlieb_videoram_w },
-	{ 0xe3c00, 0xe3fff, gottlieb_videoram_w },	/* mirror address, some games write to it */
-	{ 0xe4000, 0xe4fff, gottlieb_charram_w },
-	{ 0xe5000, 0xe501f, gottlieb_paletteram_w },
-	{ 0xe5800, 0xe5800, watchdog_reset_w },
-	{ 0xe5801, 0xe5801, gottlieb_track_reset_w },
-	{ 0xe5802, 0xe5802, gottlieb_sh_w }, /* sound/speech command */
-	{ 0xe5803, 0xe5803, usvsthem_video_outputs_w },       /* OUT1 */
-	{ 0xe5805, 0xe5805, gottlieb_laserdisc_command_w },	/* command for the player */
-	{ 0xe5806, 0xe5806, gottlieb_laserdisc_mpx_w },
-MEMORY_END
+	AM_RANGE(0xe0000, 0xe37ff) AM_WRITE(MWA8_BANK2)
+	AM_RANGE(0xe3800, 0xe3bff) AM_WRITE(gottlieb_videoram_w)
+	AM_RANGE(0xe3c00, 0xe3fff) AM_WRITE(gottlieb_videoram_w)	/* mirror address, some games write to it */
+	AM_RANGE(0xe4000, 0xe4fff) AM_WRITE(gottlieb_charram_w)
+	AM_RANGE(0xe5000, 0xe501f) AM_WRITE(gottlieb_paletteram_w)
+	/* Us vs Them and Q*bert Qubes use the Exxxx address space */
+	AM_RANGE(0xe5800, 0xe5800) AM_READWRITE(input_port_0_r, watchdog_reset_w)	/* DSW */
+	AM_RANGE(0xe5801, 0xe5801) AM_READWRITE(input_port_1_r, gottlieb_track_reset_w)	/* buttons */
+	AM_RANGE(0xe5802, 0xe5802) AM_READWRITE(gottlieb_track_0_r, gottlieb_sh_w)	/* trackball H */ /* sound/speech command */
+	AM_RANGE(0xe5803, 0xe5803) AM_READWRITE(gottlieb_track_1_r, usvsthem_video_outputs_w)	/* trackball V */ /* OUT1 */
+	AM_RANGE(0xe5804, 0xe5804) AM_READ(input_port_4_r)	/* joystick */
+	AM_RANGE(0xe5805, 0xe5807) AM_READ(gottlieb_laserdisc_status_r)
+	AM_RANGE(0xe0000, 0xeffff) AM_READ(MRA8_BANK2)
+	AM_RANGE(0xe5805, 0xe5805) AM_WRITE(gottlieb_laserdisc_command_w)	/* command for the player */
+	AM_RANGE(0xe5806, 0xe5806) AM_WRITE(gottlieb_laserdisc_mpx_w)
+	/* map the ROM into Fxxxx so we can boot */
+	AM_RANGE(0xf8000, 0xfffff) AM_READ(MRA8_BANK1)
+ADDRESS_MAP_END
 
 /* same as above, different IN4 */
-static MEMORY_READ_START( stooges_readmem )
-	{ 0x00000, 0x00fff, MRA_RAM },
-	{ 0x01000, 0x01fff, MRA_RAM },
-	{ 0x02000, 0x02fff, MRA_ROM },
-	{ 0x03800, 0x03bff, MRA_RAM },
-	{ 0x04000, 0x04fff, MRA_RAM },
-	{ 0x05800, 0x05800, input_port_0_r },	/* DSW */
-	{ 0x05801, 0x05801, input_port_1_r },	/* buttons */
-	{ 0x05802, 0x05802, gottlieb_track_0_r },	/* trackball H */
-	{ 0x05803, 0x05803, gottlieb_track_1_r },	/* trackball V */
-	{ 0x05804, 0x05804, stooges_IN4_r },	/* joystick */
-	{ 0x06000, 0x0ffff, MRA_ROM },
-	/* map the ROM into Fxxxx so we can boot */
-	{ 0xf8000, 0xfffff, MRA_BANK1 },
-MEMORY_END
 
 /* same as above, different video_outputs */
-static MEMORY_WRITE_START( stooges_writemem )
-	{ 0x00000, 0x00fff, MWA_RAM, &generic_nvram, &generic_nvram_size },
-	{ 0x01000, 0x01fff, MWA_RAM },
-	{ 0x02000, 0x02fff, MWA_ROM },
-	{ 0x03000, 0x030ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0x03800, 0x03bff, gottlieb_videoram_w, &videoram },
-	{ 0x03c00, 0x03fff, gottlieb_videoram_w },	/* mirror address, some games write to it */
-	{ 0x04000, 0x04fff, gottlieb_charram_w, &gottlieb_charram },
-	{ 0x05000, 0x0501f, gottlieb_paletteram_w, &paletteram },
-	{ 0x05800, 0x05800, watchdog_reset_w },
-	{ 0x05801, 0x05801, gottlieb_track_reset_w },
-	{ 0x05802, 0x05802, gottlieb_sh_w }, /* sound/speech command */
-	{ 0x05803, 0x05803, stooges_output_w },       /* OUT1 */
-	{ 0x06000, 0x0ffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( stooges_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x00000, 0x00fff) AM_RAM AM_BASE(&generic_nvram) AM_SIZE(&generic_nvram_size)
+	AM_RANGE(0x01000, 0x01fff) AM_RAM
+	AM_RANGE(0x02000, 0x02fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x03000, 0x030ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x03800, 0x03bff) AM_READWRITE(MRA8_RAM, gottlieb_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0x03c00, 0x03fff) AM_WRITE(gottlieb_videoram_w)	/* mirror address, some games write to it */
+	AM_RANGE(0x04000, 0x04fff) AM_READWRITE(MRA8_RAM, gottlieb_charram_w) AM_BASE(&gottlieb_charram)
+	AM_RANGE(0x05000, 0x0501f) AM_WRITE(gottlieb_paletteram_w) AM_BASE(&paletteram)
+	AM_RANGE(0x05800, 0x05800) AM_READWRITE(input_port_0_r, watchdog_reset_w)	/* DSW */
+	AM_RANGE(0x05801, 0x05801) AM_READWRITE(input_port_1_r, gottlieb_track_reset_w)	/* buttons */
+	AM_RANGE(0x05802, 0x05802) AM_READWRITE(gottlieb_track_0_r, gottlieb_sh_w)	/* trackball H */ /* sound/speech command */
+	AM_RANGE(0x05803, 0x05803) AM_READWRITE(gottlieb_track_1_r, stooges_output_w)	/* trackball V */ /* OUT1 */
+	AM_RANGE(0x05804, 0x05804) AM_READ(stooges_IN4_r)	/* joystick */
+	AM_RANGE(0x06000, 0x0ffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	/* map the ROM into Fxxxx so we can boot */
+	AM_RANGE(0xf8000, 0xfffff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0x3c00, 0x3fff) AM_ROM
+ADDRESS_MAP_END
 
 
 
-MEMORY_READ_START( gottlieb_sound_readmem )
-	{ 0x0000, 0x01ff, riot_ram_r },
-	{ 0x0200, 0x03ff, gottlieb_riot_r },
-	{ 0x6000, 0x7fff, MRA_ROM },
+ADDRESS_MAP_START( gottlieb_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x01ff) AM_READWRITE(riot_ram_r, riot_ram_w) AM_BASE(&riot_ram)
+	AM_RANGE(0x0200, 0x03ff) AM_READWRITE(gottlieb_riot_r, gottlieb_riot_w)
+	AM_RANGE(0x1000, 0x1000) AM_WRITE(DAC_0_data_w)
+	AM_RANGE(0x2000, 0x2000) AM_WRITE(gottlieb_speech_w)
+	AM_RANGE(0x3000, 0x3000) AM_WRITE(gottlieb_speech_clock_DAC_w)
+	AM_RANGE(0x6000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
 			 /* A15 not decoded except in expansion socket */
-	{ 0x8000, 0x81ff, riot_ram_r },
-	{ 0x8200, 0x83ff, gottlieb_riot_r },
-	{ 0xe000, 0xffff, MRA_ROM },
-MEMORY_END
-
-MEMORY_WRITE_START( gottlieb_sound_writemem )
-	{ 0x0000, 0x01ff, riot_ram_w, &riot_ram },
-	{ 0x0200, 0x03ff, gottlieb_riot_w },
-	{ 0x1000, 0x1000, DAC_0_data_w },
-	{ 0x2000, 0x2000, gottlieb_speech_w },
-	{ 0x3000, 0x3000, gottlieb_speech_clock_DAC_w },
-	{ 0x6000, 0x7fff, MWA_ROM },
-			 /* A15 not decoded except in expansion socket */
-	{ 0x8000, 0x81ff, riot_ram_w },
-	{ 0x8200, 0x83ff, gottlieb_riot_w },
-	{ 0x9000, 0x9000, DAC_0_data_w },
-	{ 0xa000, 0xa000, gottlieb_speech_w },
-	{ 0xb000, 0xb000, gottlieb_speech_clock_DAC_w },
-	{ 0xe000, 0xffff, MWA_ROM },
-MEMORY_END
+	AM_RANGE(0x8000, 0x81ff) AM_READWRITE(riot_ram_r, riot_ram_w)
+	AM_RANGE(0x8200, 0x83ff) AM_READWRITE(gottlieb_riot_r, gottlieb_riot_w)
+	AM_RANGE(0x9000, 0x9000) AM_WRITE(DAC_0_data_w)
+	AM_RANGE(0xa000, 0xa000) AM_WRITE(gottlieb_speech_w)
+	AM_RANGE(0xb000, 0xb000) AM_WRITE(gottlieb_speech_clock_DAC_w)
+	AM_RANGE(0xe000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( stooges_sound_readmem )
-	{ 0x0000, 0x03ff, MRA_RAM },
-	{ 0x8000, 0x8000, soundlatch_r },
-	{ 0xe000, 0xffff, MRA_ROM },
-MEMORY_END
-
-MEMORY_WRITE_START( stooges_sound_writemem )
-	{ 0x0000, 0x03ff, MWA_RAM },
-	{ 0x4000, 0x4001, DAC_0_data_w },
-	{ 0xe000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( stooges_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x03ff) AM_RAM
+	AM_RANGE(0x4000, 0x4001) AM_WRITE(DAC_0_data_w)
+	AM_RANGE(0x8000, 0x8000) AM_READ(soundlatch_r)
+	AM_RANGE(0xe000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( stooges_sound2_readmem )
-	{ 0x0000, 0x03ff, MRA_RAM },
-	{ 0x6000, 0x6000, stooges_sound_input_r },	/* various signals */
-	{ 0xa800, 0xa800, soundlatch_r },
-	{ 0xc000, 0xffff, MRA_ROM },
-MEMORY_END
-
-MEMORY_WRITE_START( stooges_sound2_writemem )
-	{ 0x0000, 0x03ff, MWA_RAM },
-	{ 0x2000, 0x2000, MWA_NOP },	/* speech chip. The game sends strings */
+static ADDRESS_MAP_START( stooges_sound2_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x03ff) AM_RAM
+	AM_RANGE(0x2000, 0x2000) AM_WRITE(MWA8_NOP)	/* speech chip. The game sends strings */
 									/* of 15 bytes (clocked by 4000). The chip also */
 									/* checks a DATA REQUEST bit in 6000. */
-	{ 0x4000, 0x4000, stooges_sound_control_w },
-	{ 0x8000, 0x8000, stooges_8910_latch_w },
-	{ 0xa000, 0xa000, gottlieb_nmi_rate_w },	/* the timer generates NMIs */
-	{ 0xb000, 0xb000, gottlieb_cause_dac_nmi_w },
-	{ 0xc000, 0xffff, MWA_ROM },
-MEMORY_END
+	AM_RANGE(0x4000, 0x4000) AM_WRITE(stooges_sound_control_w)
+	AM_RANGE(0x6000, 0x6000) AM_READ(stooges_sound_input_r)	/* various signals */
+	AM_RANGE(0x8000, 0x8000) AM_WRITE(stooges_8910_latch_w)
+	AM_RANGE(0xa000, 0xa000) AM_WRITE(gottlieb_nmi_rate_w)	/* the timer generates NMIs */
+	AM_RANGE(0xa800, 0xa800) AM_READ(soundlatch_r)
+	AM_RANGE(0xb000, 0xb000) AM_WRITE(gottlieb_cause_dac_nmi_w)
+	AM_RANGE(0xc000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xa801, 0xbfff) AM_ROM
+ADDRESS_MAP_END
 
 
 
@@ -1626,12 +1593,12 @@ static MACHINE_DRIVER_START( gottlieb )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("main", I86, 5000000)	/* 5 MHz */
-	MDRV_CPU_MEMORY(gottlieb_readmem,gottlieb_writemem)
+	MDRV_CPU_PROGRAM_MAP(gottlieb_map, 0)
 	MDRV_CPU_VBLANK_INT(gottlieb_interrupt,1)
 
 	MDRV_CPU_ADD_TAG("sound", M6502, 3579545/4)	/* the board can be set to /2 as well */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(gottlieb_sound_readmem,gottlieb_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(gottlieb_sound_map,0)
 								/* NMIs are triggered by the Votrax SC-01 */
 	MDRV_FRAMES_PER_SECOND(61)
 	MDRV_VBLANK_DURATION(1018)	/* frames per second, vblank duration */
@@ -1659,7 +1626,8 @@ static MACHINE_DRIVER_START( reactor )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(gottlieb)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(reactor_readmem, reactor_writemem)
+	MDRV_CPU_PROGRAM_MAP(reactor_map, 0)
+	MDRV_MACHINE_INIT(gottlieb_bank1)
 
 	MDRV_NVRAM_HANDLER(NULL)
 
@@ -1694,16 +1662,16 @@ static MACHINE_DRIVER_START( gottlieb2 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("main", I86, 5000000)	/* 5 MHz */
-	MDRV_CPU_MEMORY(gottlieb_readmem,gottlieb_writemem)
+	MDRV_CPU_PROGRAM_MAP(gottlieb_map, 0)
 	MDRV_CPU_VBLANK_INT(gottlieb_interrupt,1)
 
 	MDRV_CPU_ADD_TAG("sound", M6502, 1000000)	/* 1 MHz */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(stooges_sound_readmem,stooges_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(stooges_sound_map, 0)
 
 	MDRV_CPU_ADD_TAG("sound2", M6502, 1000000)	/* 1 MHz */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(stooges_sound2_readmem,stooges_sound2_writemem)
+	MDRV_CPU_PROGRAM_MAP(stooges_sound2_map, 0)
 								/* NMIs are triggered by the Votrax SC-01 */
 	MDRV_FRAMES_PER_SECOND(61)
 	MDRV_VBLANK_DURATION(1018)	/* frames per second, vblank duration */
@@ -1732,7 +1700,7 @@ static MACHINE_DRIVER_START( mach3 )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(gottlieb2)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(gottlieb_readmem,usvsthem_writemem)
+	MDRV_CPU_PROGRAM_MAP(usvsthem_map, 0)
 MACHINE_DRIVER_END
 
 
@@ -1748,7 +1716,8 @@ static MACHINE_DRIVER_START( stooges )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(gottlieb2)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(stooges_readmem,stooges_writemem)
+	MDRV_CPU_PROGRAM_MAP(stooges_map, 0)
+	MDRV_MACHINE_INIT(gottlieb_bank1)
 
 	/* video hardware */
 	MDRV_GFXDECODE(charRAM_gfxdecodeinfo)

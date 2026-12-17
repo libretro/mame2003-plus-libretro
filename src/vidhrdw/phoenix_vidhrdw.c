@@ -7,10 +7,11 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 
 
 /* in sndhrdw/pleiads.c */
-WRITE_HANDLER( pleiads_sound_control_c_w );
+WRITE8_HANDLER( pleiads_sound_control_c_w );
 
 static unsigned char *videoram_pg1;
 static unsigned char *videoram_pg2;
@@ -21,6 +22,15 @@ static int cocktail_mode;
 static int pleiads_protection_question;
 static int survival_protection_value;
 static struct tilemap *fg_tilemap, *bg_tilemap;
+static int bg_scrollx;
+
+static void phoenix_video_postload(void)
+{
+	current_videoram_pg = (current_videoram_pg_index == 1) ? videoram_pg2 : videoram_pg1;
+	tilemap_set_flip(ALL_TILEMAPS, cocktail_mode ? (TILEMAP_FLIPX | TILEMAP_FLIPY) : 0);
+	tilemap_set_scrollx(bg_tilemap, 0, bg_scrollx);
+	tilemap_mark_all_tiles_dirty(ALL_TILEMAPS);
+}
 
 
 /***************************************************************************
@@ -185,6 +195,17 @@ VIDEO_START( phoenix )
 	tilemap_set_scrolldx(bg_tilemap,0,8);
 	tilemap_set_scrolldy(bg_tilemap,0,48);
 
+	bg_scrollx = 0;
+	state_save_register_UINT8("phoenix_vid", 0, "videoram_pg1", videoram_pg1, 0x1000);
+	state_save_register_UINT8("phoenix_vid", 0, "videoram_pg2", videoram_pg2, 0x1000);
+	state_save_register_int("phoenix_vid", 0, "videoram_pg_index", &current_videoram_pg_index);
+	state_save_register_int("phoenix_vid", 0, "palette_bank", &palette_bank);
+	state_save_register_int("phoenix_vid", 0, "cocktail_mode", &cocktail_mode);
+	state_save_register_int("phoenix_vid", 0, "pleiads_protection_question", &pleiads_protection_question);
+	state_save_register_int("phoenix_vid", 0, "survival_protection_value", &survival_protection_value);
+	state_save_register_int("phoenix_vid", 0, "bg_scrollx", &bg_scrollx);
+	state_save_register_func_postload(phoenix_video_postload);
+
 	return 0;
 }
 
@@ -195,12 +216,12 @@ VIDEO_START( phoenix )
 
 ***************************************************************************/
 
-READ_HANDLER( phoenix_videoram_r )
+READ8_HANDLER( phoenix_videoram_r )
 {
 	return current_videoram_pg[offset];
 }
 
-WRITE_HANDLER( phoenix_videoram_w )
+WRITE8_HANDLER( phoenix_videoram_w )
 {
 	unsigned char *rom = memory_region(REGION_CPU1);
 
@@ -219,7 +240,7 @@ WRITE_HANDLER( phoenix_videoram_w )
 }
 
 
-WRITE_HANDLER( phoenix_videoreg_w )
+WRITE8_HANDLER( phoenix_videoreg_w )
 {
     if (current_videoram_pg_index != (data & 1))
 	{
@@ -242,7 +263,7 @@ WRITE_HANDLER( phoenix_videoreg_w )
 	}
 }
 
-WRITE_HANDLER( pleiads_videoreg_w )
+WRITE8_HANDLER( pleiads_videoreg_w )
 {
     if (current_videoram_pg_index != (data & 1))
 	{
@@ -277,13 +298,14 @@ WRITE_HANDLER( pleiads_videoreg_w )
 }
 
 
-WRITE_HANDLER( phoenix_scroll_w )
+WRITE8_HANDLER( phoenix_scroll_w )
 {
+	bg_scrollx = data;
 	tilemap_set_scrollx(bg_tilemap,0,data);
 }
 
 
-READ_HANDLER( phoenix_input_port_0_r )
+READ8_HANDLER( phoenix_input_port_0_r )
 {
 	if (cocktail_mode)
 		return (input_port_0_r(0) & 0x07) | (input_port_1_r(0) & 0xf8);
@@ -291,7 +313,7 @@ READ_HANDLER( phoenix_input_port_0_r )
 		return input_port_0_r(0);
 }
 
-READ_HANDLER( pleiads_input_port_0_r )
+READ8_HANDLER( pleiads_input_port_0_r )
 {
 	int ret = phoenix_input_port_0_r(0) & 0xf7;
 
@@ -314,7 +336,7 @@ READ_HANDLER( pleiads_input_port_0_r )
 	return ret;
 }
 
-READ_HANDLER( survival_input_port_0_r )
+READ8_HANDLER( survival_input_port_0_r )
 {
 	int ret = phoenix_input_port_0_r(0);
 
@@ -326,7 +348,7 @@ READ_HANDLER( survival_input_port_0_r )
 	return ret;
 }
 
-READ_HANDLER( survival_protection_r )
+READ8_HANDLER( survival_protection_r )
 {
 	if (activecpu_get_pc() == 0x2017)
 	{

@@ -1,4 +1,7 @@
 #include "driver.h"
+#include "state.h"
+
+static void aerofgt_video_statics_register(void);
 
 
 data16_t *aerofgt_rasterram;
@@ -92,6 +95,18 @@ static void get_bg2_tile_info(int tile_index)
 
 ***************************************************************************/
 
+static void aerofgt_video_register_state(void)
+{
+	state_save_register_UINT8("aerofgt_vid", 0, "gfxbank", gfxbank, 8);
+	state_save_register_UINT16("aerofgt_vid", 0, "bg1scrollx", &bg1scrollx, 1);
+	state_save_register_UINT16("aerofgt_vid", 0, "bg1scrolly", &bg1scrolly, 1);
+	state_save_register_UINT16("aerofgt_vid", 0, "bg2scrollx", &bg2scrollx, 1);
+	state_save_register_UINT16("aerofgt_vid", 0, "bg2scrolly", &bg2scrolly, 1);
+	state_save_register_int("aerofgt_vid", 0, "charpalettebank", &charpalettebank);
+	state_save_register_int("aerofgt_vid", 0, "spritepalettebank", &spritepalettebank);
+	aerofgt_video_statics_register();
+}
+
 VIDEO_START( pspikes )
 {
 	bg1_tilemap = tilemap_create(get_pspikes_tile_info,tilemap_scan_rows,TILEMAP_OPAQUE,8,8,64,32);
@@ -102,6 +117,7 @@ VIDEO_START( pspikes )
 
 	sprite_gfx = 1;
 
+	aerofgt_video_register_state();
 	return 0;
 }
 
@@ -119,6 +135,7 @@ VIDEO_START( karatblz )
 
 	sprite_gfx = 2;
 
+	aerofgt_video_register_state();
 	return 0;
 }
 
@@ -151,6 +168,7 @@ VIDEO_START( spinlbrk )
 	for (i = 0;i < aerofgt_spriteram1_size/2;i++)
 		aerofgt_spriteram1[i] = i;
 
+	aerofgt_video_register_state();
 	return 0;
 }
 
@@ -168,6 +186,7 @@ VIDEO_START( turbofrc )
 
 	sprite_gfx = 2;
 
+	aerofgt_video_register_state();
 	return 0;
 }
 
@@ -232,12 +251,13 @@ WRITE16_HANDLER( spinlbrk_gfxbank_w )
 	}
 }
 
+static data16_t turbofrc_gfxbank_w_bank[2];
+
 WRITE16_HANDLER( turbofrc_gfxbank_w )
 {
-	static data16_t bank[2];
 	struct tilemap *tmap = (offset == 0) ? bg1_tilemap : bg2_tilemap;
 
-	data = COMBINE_DATA(&bank[offset]);
+	data = COMBINE_DATA(&turbofrc_gfxbank_w_bank[offset]);
 
 	setbank(tmap,4*offset + 0,(data >>  0) & 0x0f);
 	setbank(tmap,4*offset + 1,(data >>  4) & 0x0f);
@@ -245,12 +265,13 @@ WRITE16_HANDLER( turbofrc_gfxbank_w )
 	setbank(tmap,4*offset + 3,(data >> 12) & 0x0f);
 }
 
+static data16_t aerofgt_gfxbank_w_bank[4];
+
 WRITE16_HANDLER( aerofgt_gfxbank_w )
 {
-	static data16_t bank[4];
 	struct tilemap *tmap = (offset < 2) ? bg1_tilemap : bg2_tilemap;
 
-	data = COMBINE_DATA(&bank[offset]);
+	data = COMBINE_DATA(&aerofgt_gfxbank_w_bank[offset]);
 
 	setbank(tmap,2*offset + 0,(data >> 8) & 0xff);
 	setbank(tmap,2*offset + 1,(data >> 0) & 0xff);
@@ -624,4 +645,11 @@ VIDEO_UPDATE( aerofgt )
 
 	aerofgt_drawsprites(bitmap,cliprect,2);
 	aerofgt_drawsprites(bitmap,cliprect,3);
+}
+
+
+static void aerofgt_video_statics_register(void)
+{
+	state_save_register_UINT16("aerofgt_vid", 0, "turbofrc_gfxbank_w_bank", &turbofrc_gfxbank_w_bank[0], (2));
+	state_save_register_UINT16("aerofgt_vid", 0, "aerofgt_gfxbank_w_bank", &aerofgt_gfxbank_w_bank[0], (4));
 }

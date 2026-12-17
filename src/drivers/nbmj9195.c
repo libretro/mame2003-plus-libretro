@@ -94,6 +94,7 @@ Memo:
 ******************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "cpu/z80/z80.h"
 #include "machine/z80fmly.h"
 #include "vidhrdw/generic.h"
@@ -108,37 +109,37 @@ VIDEO_START( mjkoiura );
 VIDEO_UPDATE( mscoutm );
 VIDEO_START( mscoutm );
 
-READ_HANDLER( sailorws_palette_r );
-WRITE_HANDLER( sailorws_palette_w );
-READ_HANDLER( mscoutm_palette_r );
-WRITE_HANDLER( mscoutm_palette_w );
+READ8_HANDLER( sailorws_palette_r );
+WRITE8_HANDLER( sailorws_palette_w );
+READ8_HANDLER( mscoutm_palette_r );
+WRITE8_HANDLER( mscoutm_palette_w );
 
-WRITE_HANDLER( sailorws_gfxflag_0_w );
-WRITE_HANDLER( sailorws_scrollx_0_w );
-WRITE_HANDLER( sailorws_scrolly_0_w );
-WRITE_HANDLER( sailorws_radr_0_w );
-WRITE_HANDLER( sailorws_sizex_0_w );
-WRITE_HANDLER( sailorws_sizey_0_w );
-WRITE_HANDLER( sailorws_drawx_0_w );
-WRITE_HANDLER( sailorws_drawy_0_w );
+WRITE8_HANDLER( sailorws_gfxflag_0_w );
+WRITE8_HANDLER( sailorws_scrollx_0_w );
+WRITE8_HANDLER( sailorws_scrolly_0_w );
+WRITE8_HANDLER( sailorws_radr_0_w );
+WRITE8_HANDLER( sailorws_sizex_0_w );
+WRITE8_HANDLER( sailorws_sizey_0_w );
+WRITE8_HANDLER( sailorws_drawx_0_w );
+WRITE8_HANDLER( sailorws_drawy_0_w );
 
-WRITE_HANDLER( sailorws_gfxflag_1_w );
-WRITE_HANDLER( sailorws_scrollx_1_w );
-WRITE_HANDLER( sailorws_scrolly_1_w );
-WRITE_HANDLER( sailorws_radr_1_w );
-WRITE_HANDLER( sailorws_sizex_1_w );
-WRITE_HANDLER( sailorws_sizey_1_w );
-WRITE_HANDLER( sailorws_drawx_1_w );
-WRITE_HANDLER( sailorws_drawy_1_w );
+WRITE8_HANDLER( sailorws_gfxflag_1_w );
+WRITE8_HANDLER( sailorws_scrollx_1_w );
+WRITE8_HANDLER( sailorws_scrolly_1_w );
+WRITE8_HANDLER( sailorws_radr_1_w );
+WRITE8_HANDLER( sailorws_sizex_1_w );
+WRITE8_HANDLER( sailorws_sizey_1_w );
+WRITE8_HANDLER( sailorws_drawx_1_w );
+WRITE8_HANDLER( sailorws_drawy_1_w );
 
 void sailorws_gfxflag2_w(int data);
 void sailorws_paltblnum_w(int data);
-WRITE_HANDLER( sailorws_paltbl_0_w );
-WRITE_HANDLER( sailorws_paltbl_1_w );
-READ_HANDLER( sailorws_gfxbusy_0_r );
-READ_HANDLER( sailorws_gfxbusy_1_r );
-READ_HANDLER( sailorws_gfxrom_0_r );
-READ_HANDLER( sailorws_gfxrom_1_r );
+WRITE8_HANDLER( sailorws_paltbl_0_w );
+WRITE8_HANDLER( sailorws_paltbl_1_w );
+READ8_HANDLER( sailorws_gfxbusy_0_r );
+READ8_HANDLER( sailorws_gfxbusy_1_r );
+READ8_HANDLER( sailorws_gfxrom_0_r );
+READ8_HANDLER( sailorws_gfxrom_1_r );
 
 
 static int sailorws_inputport;
@@ -166,9 +167,7 @@ static NVRAM_HANDLER( sailorws )
 
 static void sailorws_soundbank_w(int data)
 {
-	unsigned char *SNDROM = memory_region(REGION_CPU2);
-
-	cpu_setbank(1, &SNDROM[0x08000 + (0x8000 * (data & 0x03))]);
+	memory_set_bank(1, data & 0x03);
 }
 
 static int sailorws_sound_r(int offset)
@@ -176,7 +175,7 @@ static int sailorws_sound_r(int offset)
 	return soundlatch_r(0);
 }
 
-static WRITE_HANDLER( sailorws_sound_w )
+static WRITE8_HANDLER( sailorws_sound_w )
 {
 	soundlatch_w(0, data);
 }
@@ -197,7 +196,7 @@ static void sailorws_outcoin_flag_w(int data)
 	else sailorws_outcoin_flag = 1;
 }
 
-static WRITE_HANDLER( sailorws_inputportsel_w )
+static WRITE8_HANDLER( sailorws_inputportsel_w )
 {
 	sailorws_inputport = (data ^ 0xff);
 }
@@ -231,7 +230,7 @@ static void mscoutm_inputportsel_w(int data)
 	mscoutm_inputport = (data ^ 0xff);
 }
 
-static READ_HANDLER( mscoutm_dipsw_0_r )
+static READ8_HANDLER( mscoutm_dipsw_0_r )
 {
 	/* DIPSW A*/
 	return (((readinputport(0) & 0x01) << 7) | ((readinputport(0) & 0x02) << 5) |
@@ -240,7 +239,7 @@ static READ_HANDLER( mscoutm_dipsw_0_r )
 	        ((readinputport(0) & 0x40) >> 5) | ((readinputport(0) & 0x80) >> 7));
 }
 
-static READ_HANDLER( mscoutm_dipsw_1_r )
+static READ8_HANDLER( mscoutm_dipsw_1_r )
 {
 	/* DIPSW B*/
 	return (((readinputport(1) & 0x01) << 7) | ((readinputport(1) & 0x02) << 5) |
@@ -496,64 +495,64 @@ static void tmpz84c011_pio_w(int offset, int data)
 /* CPU interface */
 
 /* device 0 */
-static READ_HANDLER( tmpz84c011_0_pa_r ) { return (tmpz84c011_pio_r(0) & ~pio_dir[0]) | (pio_latch[0] & pio_dir[0]); }
-static READ_HANDLER( tmpz84c011_0_pb_r ) { return (tmpz84c011_pio_r(1) & ~pio_dir[1]) | (pio_latch[1] & pio_dir[1]); }
-static READ_HANDLER( tmpz84c011_0_pc_r ) { return (tmpz84c011_pio_r(2) & ~pio_dir[2]) | (pio_latch[2] & pio_dir[2]); }
-static READ_HANDLER( tmpz84c011_0_pd_r ) { return (tmpz84c011_pio_r(3) & ~pio_dir[3]) | (pio_latch[3] & pio_dir[3]); }
-static READ_HANDLER( tmpz84c011_0_pe_r ) { return (tmpz84c011_pio_r(4) & ~pio_dir[4]) | (pio_latch[4] & pio_dir[4]); }
+static READ8_HANDLER( tmpz84c011_0_pa_r ) { return (tmpz84c011_pio_r(0) & ~pio_dir[0]) | (pio_latch[0] & pio_dir[0]); }
+static READ8_HANDLER( tmpz84c011_0_pb_r ) { return (tmpz84c011_pio_r(1) & ~pio_dir[1]) | (pio_latch[1] & pio_dir[1]); }
+static READ8_HANDLER( tmpz84c011_0_pc_r ) { return (tmpz84c011_pio_r(2) & ~pio_dir[2]) | (pio_latch[2] & pio_dir[2]); }
+static READ8_HANDLER( tmpz84c011_0_pd_r ) { return (tmpz84c011_pio_r(3) & ~pio_dir[3]) | (pio_latch[3] & pio_dir[3]); }
+static READ8_HANDLER( tmpz84c011_0_pe_r ) { return (tmpz84c011_pio_r(4) & ~pio_dir[4]) | (pio_latch[4] & pio_dir[4]); }
 
-static WRITE_HANDLER( tmpz84c011_0_pa_w ) { pio_latch[0] = data; tmpz84c011_pio_w(0, data); }
-static WRITE_HANDLER( tmpz84c011_0_pb_w ) { pio_latch[1] = data; tmpz84c011_pio_w(1, data); }
-static WRITE_HANDLER( tmpz84c011_0_pc_w ) { pio_latch[2] = data; tmpz84c011_pio_w(2, data); }
-static WRITE_HANDLER( tmpz84c011_0_pd_w ) { pio_latch[3] = data; tmpz84c011_pio_w(3, data); }
-static WRITE_HANDLER( tmpz84c011_0_pe_w ) { pio_latch[4] = data; tmpz84c011_pio_w(4, data); }
+static WRITE8_HANDLER( tmpz84c011_0_pa_w ) { pio_latch[0] = data; tmpz84c011_pio_w(0, data); }
+static WRITE8_HANDLER( tmpz84c011_0_pb_w ) { pio_latch[1] = data; tmpz84c011_pio_w(1, data); }
+static WRITE8_HANDLER( tmpz84c011_0_pc_w ) { pio_latch[2] = data; tmpz84c011_pio_w(2, data); }
+static WRITE8_HANDLER( tmpz84c011_0_pd_w ) { pio_latch[3] = data; tmpz84c011_pio_w(3, data); }
+static WRITE8_HANDLER( tmpz84c011_0_pe_w ) { pio_latch[4] = data; tmpz84c011_pio_w(4, data); }
 
-static READ_HANDLER( tmpz84c011_0_dir_pa_r ) { return pio_dir[0]; }
-static READ_HANDLER( tmpz84c011_0_dir_pb_r ) { return pio_dir[1]; }
-static READ_HANDLER( tmpz84c011_0_dir_pc_r ) { return pio_dir[2]; }
-static READ_HANDLER( tmpz84c011_0_dir_pd_r ) { return pio_dir[3]; }
-static READ_HANDLER( tmpz84c011_0_dir_pe_r ) { return pio_dir[4]; }
+static READ8_HANDLER( tmpz84c011_0_dir_pa_r ) { return pio_dir[0]; }
+static READ8_HANDLER( tmpz84c011_0_dir_pb_r ) { return pio_dir[1]; }
+static READ8_HANDLER( tmpz84c011_0_dir_pc_r ) { return pio_dir[2]; }
+static READ8_HANDLER( tmpz84c011_0_dir_pd_r ) { return pio_dir[3]; }
+static READ8_HANDLER( tmpz84c011_0_dir_pe_r ) { return pio_dir[4]; }
 
-static WRITE_HANDLER( tmpz84c011_0_dir_pa_w ) { pio_dir[0] = data; }
-static WRITE_HANDLER( tmpz84c011_0_dir_pb_w ) { pio_dir[1] = data; }
-static WRITE_HANDLER( tmpz84c011_0_dir_pc_w ) { pio_dir[2] = data; }
-static WRITE_HANDLER( tmpz84c011_0_dir_pd_w ) { pio_dir[3] = data; }
-static WRITE_HANDLER( tmpz84c011_0_dir_pe_w ) { pio_dir[4] = data; }
+static WRITE8_HANDLER( tmpz84c011_0_dir_pa_w ) { pio_dir[0] = data; }
+static WRITE8_HANDLER( tmpz84c011_0_dir_pb_w ) { pio_dir[1] = data; }
+static WRITE8_HANDLER( tmpz84c011_0_dir_pc_w ) { pio_dir[2] = data; }
+static WRITE8_HANDLER( tmpz84c011_0_dir_pd_w ) { pio_dir[3] = data; }
+static WRITE8_HANDLER( tmpz84c011_0_dir_pe_w ) { pio_dir[4] = data; }
 
 /* device 1 */
-static READ_HANDLER( tmpz84c011_1_pa_r ) { return (tmpz84c011_pio_r(5) & ~pio_dir[5]) | (pio_latch[5] & pio_dir[5]); }
-static READ_HANDLER( tmpz84c011_1_pb_r ) { return (tmpz84c011_pio_r(6) & ~pio_dir[6]) | (pio_latch[6] & pio_dir[6]); }
-static READ_HANDLER( tmpz84c011_1_pc_r ) { return (tmpz84c011_pio_r(7) & ~pio_dir[7]) | (pio_latch[7] & pio_dir[7]); }
-static READ_HANDLER( tmpz84c011_1_pd_r ) { return (tmpz84c011_pio_r(8) & ~pio_dir[8]) | (pio_latch[8] & pio_dir[8]); }
-static READ_HANDLER( tmpz84c011_1_pe_r ) { return (tmpz84c011_pio_r(9) & ~pio_dir[9]) | (pio_latch[9] & pio_dir[9]); }
+static READ8_HANDLER( tmpz84c011_1_pa_r ) { return (tmpz84c011_pio_r(5) & ~pio_dir[5]) | (pio_latch[5] & pio_dir[5]); }
+static READ8_HANDLER( tmpz84c011_1_pb_r ) { return (tmpz84c011_pio_r(6) & ~pio_dir[6]) | (pio_latch[6] & pio_dir[6]); }
+static READ8_HANDLER( tmpz84c011_1_pc_r ) { return (tmpz84c011_pio_r(7) & ~pio_dir[7]) | (pio_latch[7] & pio_dir[7]); }
+static READ8_HANDLER( tmpz84c011_1_pd_r ) { return (tmpz84c011_pio_r(8) & ~pio_dir[8]) | (pio_latch[8] & pio_dir[8]); }
+static READ8_HANDLER( tmpz84c011_1_pe_r ) { return (tmpz84c011_pio_r(9) & ~pio_dir[9]) | (pio_latch[9] & pio_dir[9]); }
 
-static WRITE_HANDLER( tmpz84c011_1_pa_w ) { pio_latch[5] = data; tmpz84c011_pio_w(5, data); }
-static WRITE_HANDLER( tmpz84c011_1_pb_w ) { pio_latch[6] = data; tmpz84c011_pio_w(6, data); }
-static WRITE_HANDLER( tmpz84c011_1_pc_w ) { pio_latch[7] = data; tmpz84c011_pio_w(7, data); }
-static WRITE_HANDLER( tmpz84c011_1_pd_w ) { pio_latch[8] = data; tmpz84c011_pio_w(8, data); }
-static WRITE_HANDLER( tmpz84c011_1_pe_w ) { pio_latch[9] = data; tmpz84c011_pio_w(9, data); }
+static WRITE8_HANDLER( tmpz84c011_1_pa_w ) { pio_latch[5] = data; tmpz84c011_pio_w(5, data); }
+static WRITE8_HANDLER( tmpz84c011_1_pb_w ) { pio_latch[6] = data; tmpz84c011_pio_w(6, data); }
+static WRITE8_HANDLER( tmpz84c011_1_pc_w ) { pio_latch[7] = data; tmpz84c011_pio_w(7, data); }
+static WRITE8_HANDLER( tmpz84c011_1_pd_w ) { pio_latch[8] = data; tmpz84c011_pio_w(8, data); }
+static WRITE8_HANDLER( tmpz84c011_1_pe_w ) { pio_latch[9] = data; tmpz84c011_pio_w(9, data); }
 
-static READ_HANDLER( tmpz84c011_1_dir_pa_r ) { return pio_dir[5]; }
-static READ_HANDLER( tmpz84c011_1_dir_pb_r ) { return pio_dir[6]; }
-static READ_HANDLER( tmpz84c011_1_dir_pc_r ) { return pio_dir[7]; }
-static READ_HANDLER( tmpz84c011_1_dir_pd_r ) { return pio_dir[8]; }
-static READ_HANDLER( tmpz84c011_1_dir_pe_r ) { return pio_dir[9]; }
+static READ8_HANDLER( tmpz84c011_1_dir_pa_r ) { return pio_dir[5]; }
+static READ8_HANDLER( tmpz84c011_1_dir_pb_r ) { return pio_dir[6]; }
+static READ8_HANDLER( tmpz84c011_1_dir_pc_r ) { return pio_dir[7]; }
+static READ8_HANDLER( tmpz84c011_1_dir_pd_r ) { return pio_dir[8]; }
+static READ8_HANDLER( tmpz84c011_1_dir_pe_r ) { return pio_dir[9]; }
 
-static WRITE_HANDLER( tmpz84c011_1_dir_pa_w ) { pio_dir[5] = data; }
-static WRITE_HANDLER( tmpz84c011_1_dir_pb_w ) { pio_dir[6] = data; }
-static WRITE_HANDLER( tmpz84c011_1_dir_pc_w ) { pio_dir[7] = data; }
-static WRITE_HANDLER( tmpz84c011_1_dir_pd_w ) { pio_dir[8] = data; }
-static WRITE_HANDLER( tmpz84c011_1_dir_pe_w ) { pio_dir[9] = data; }
+static WRITE8_HANDLER( tmpz84c011_1_dir_pa_w ) { pio_dir[5] = data; }
+static WRITE8_HANDLER( tmpz84c011_1_dir_pb_w ) { pio_dir[6] = data; }
+static WRITE8_HANDLER( tmpz84c011_1_dir_pc_w ) { pio_dir[7] = data; }
+static WRITE8_HANDLER( tmpz84c011_1_dir_pd_w ) { pio_dir[8] = data; }
+static WRITE8_HANDLER( tmpz84c011_1_dir_pe_w ) { pio_dir[9] = data; }
 
 
 static void ctc0_interrupt(int state)
 {
-	cpu_set_irq_line_and_vector(0, 0, HOLD_LINE, Z80_VECTOR(0, state));
+	cpunum_set_input_line_and_vector(0, 0, HOLD_LINE, Z80_VECTOR(0, state));
 }
 
 static void ctc1_interrupt(int state)
 {
-	cpu_set_irq_line_and_vector(1, 0, HOLD_LINE, Z80_VECTOR(0, state));
+	cpunum_set_input_line_and_vector(1, 0, HOLD_LINE, Z80_VECTOR(0, state));
 }
 
 /* CTC of main cpu, ch0 trigger is vblank */
@@ -585,6 +584,13 @@ static void tmpz84c011_init(void)
 		tmpz84c011_pio_w(i, 0);
 	}
 
+	state_save_register_UINT8("nbmj9195", 0, "pio_dir",   pio_dir, 5 * 2);
+	state_save_register_UINT8("nbmj9195", 0, "pio_latch", pio_latch, 5 * 2);
+	state_save_register_int("nbmj9195", 0, "inputport",      &sailorws_inputport);
+	state_save_register_int("nbmj9195", 0, "dipswbitsel",    &sailorws_dipswbitsel);
+	state_save_register_int("nbmj9195", 0, "outcoin_flag",   &sailorws_outcoin_flag);
+	state_save_register_int("nbmj9195", 0, "mscoutm_inputport", &mscoutm_inputport);
+
 	/* initialize the CTC*/
 	ctc_intf.baseclock[0] = Machine->drv->cpu[0].cpu_clock;
 	ctc_intf.baseclock[1] = Machine->drv->cpu[1].cpu_clock;
@@ -607,6 +613,7 @@ static void initialize_driver(void)
 	tmpz84c011_init();
 
 	/* initialize sound rom bank*/
+	memory_configure_bank(1, 0, (memory_region_length(REGION_CPU2) - 0x8000) / 0x8000, memory_region(REGION_CPU2) + 0x8000, 0x8000);
 	sailorws_soundbank_w(0);
 }
 
@@ -637,1355 +644,970 @@ static DRIVER_INIT( imekura ) { initialize_driver(); }
 static DRIVER_INIT( mjegolf ) { initialize_driver(); }
 
 
-static MEMORY_READ_START( readmem_sailorws )
-	{ 0x0000, 0xefff, MRA_ROM },
-	{ 0xf000, 0xf1ff, sailorws_palette_r },
-	{ 0xf800, 0xffff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem_sailorws )
-	{ 0x0000, 0xefff, MWA_ROM },
-	{ 0xf000, 0xf1ff, sailorws_palette_w },
-	{ 0xf800, 0xffff, MWA_RAM, &sailorws_nvram, &sailorws_nvram_size },
-MEMORY_END
-
-static MEMORY_READ_START( readmem_mjuraden )
-	{ 0x0000, 0xefff, MRA_ROM },
-	{ 0xf200, 0xf3ff, sailorws_palette_r },
-	{ 0xf800, 0xffff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem_mjuraden )
-	{ 0x0000, 0xefff, MWA_ROM },
-	{ 0xf200, 0xf3ff, sailorws_palette_w },
-	{ 0xf800, 0xffff, MWA_RAM },
-MEMORY_END
-
-static MEMORY_READ_START( readmem_koinomp )
-	{ 0x0000, 0xdfff, MRA_ROM },
-	{ 0xe000, 0xe1ff, sailorws_palette_r },
-	{ 0xe800, 0xefff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem_koinomp )
-	{ 0x0000, 0xdfff, MWA_ROM },
-	{ 0xe000, 0xe1ff, sailorws_palette_w },
-	{ 0xe800, 0xefff, MWA_RAM, &sailorws_nvram, &sailorws_nvram_size },
-MEMORY_END
-
-static MEMORY_READ_START( readmem_ngpgal )
-	{ 0x0000, 0xcfff, MRA_ROM },
-	{ 0xd000, 0xd1ff, sailorws_palette_r },
-	{ 0xd800, 0xdfff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem_ngpgal )
-	{ 0x0000, 0xcfff, MWA_ROM },
-	{ 0xd000, 0xd1ff, sailorws_palette_w },
-	{ 0xd800, 0xdfff, MWA_RAM },
-MEMORY_END
-
-static MEMORY_READ_START( readmem_mscoutm )
-	{ 0x0000, 0xdfff, MRA_ROM },
-	{ 0xe000, 0xe5ff, MRA_RAM },
-	{ 0xe600, 0xebff, mscoutm_palette_r },
-	{ 0xec00, 0xf1ff, MRA_RAM },
-	{ 0xf200, 0xffff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem_mscoutm )
-	{ 0x0000, 0xdfff, MWA_ROM },
-	{ 0xe000, 0xe5ff, MWA_RAM },
-	{ 0xe600, 0xebff, mscoutm_palette_w },
-	{ 0xec00, 0xf1ff, MWA_RAM },
-	{ 0xf200, 0xffff, MWA_RAM },
-MEMORY_END
-
-static MEMORY_READ_START( readmem_mjegolf )
-	{ 0x0000, 0xdfff, MRA_ROM },
-	{ 0xe000, 0xe5ff, mscoutm_palette_r },
-	{ 0xe600, 0xebff, MRA_RAM },
-	{ 0xec00, 0xf1ff, MRA_RAM },
-	{ 0xf200, 0xffff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem_mjegolf )
-	{ 0x0000, 0xdfff, MWA_ROM },
-	{ 0xe000, 0xe5ff, mscoutm_palette_w },
-	{ 0xe600, 0xebff, MWA_RAM },
-	{ 0xec00, 0xf1ff, MWA_RAM },
-	{ 0xf200, 0xffff, MWA_RAM },
-MEMORY_END
-
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x77ff, MRA_ROM },
-	{ 0x7800, 0x7fff, MRA_RAM },
-	{ 0x8000, 0xffff, MRA_BANK1 },
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0x77ff, MWA_ROM },
-	{ 0x7800, 0x7fff, MWA_RAM },
-MEMORY_END
-
-
-static PORT_READ_START( readport_mjuraden )
-	{ 0x10, 0x13, z80ctc_0_r },
-	{ 0x50, 0x50, tmpz84c011_0_pa_r },
-	{ 0x51, 0x51, tmpz84c011_0_pb_r },
-	{ 0x52, 0x52, tmpz84c011_0_pc_r },
-	{ 0x30, 0x30, tmpz84c011_0_pd_r },
-	{ 0x40, 0x40, tmpz84c011_0_pe_r },
-	{ 0x54, 0x54, tmpz84c011_0_dir_pa_r },
-	{ 0x55, 0x55, tmpz84c011_0_dir_pb_r },
-	{ 0x56, 0x56, tmpz84c011_0_dir_pc_r },
-	{ 0x34, 0x34, tmpz84c011_0_dir_pd_r },
-	{ 0x44, 0x44, tmpz84c011_0_dir_pe_r },
-
-	{ 0x80, 0x80, sailorws_gfxbusy_0_r },
-	{ 0x81, 0x81, sailorws_gfxrom_0_r },
-PORT_END
-
-static PORT_WRITE_START( writeport_mjuraden )
-	{ 0x10, 0x13, z80ctc_0_w },
-	{ 0x50, 0x50, tmpz84c011_0_pa_w },
-	{ 0x51, 0x51, tmpz84c011_0_pb_w },
-	{ 0x52, 0x52, tmpz84c011_0_pc_w },
-	{ 0x30, 0x30, tmpz84c011_0_pd_w },
-	{ 0x40, 0x40, tmpz84c011_0_pe_w },
-	{ 0x54, 0x54, tmpz84c011_0_dir_pa_w },
-	{ 0x55, 0x55, tmpz84c011_0_dir_pb_w },
-	{ 0x56, 0x56, tmpz84c011_0_dir_pc_w },
-	{ 0x34, 0x34, tmpz84c011_0_dir_pd_w },
-	{ 0x44, 0x44, tmpz84c011_0_dir_pe_w },
-
-	{ 0x90, 0x9f, sailorws_paltbl_0_w },
-
-	{ 0x80, 0x80, sailorws_gfxflag_0_w },
-	{ 0x81, 0x82, sailorws_scrollx_0_w },
-	{ 0x83, 0x84, sailorws_scrolly_0_w },
-	{ 0x85, 0x87, sailorws_radr_0_w },
-	{ 0x88, 0x88, sailorws_sizex_0_w },
-	{ 0x89, 0x89, sailorws_sizey_0_w },
-	{ 0x8a, 0x8b, sailorws_drawx_0_w },
-	{ 0x8c, 0x8d, sailorws_drawy_0_w },
-	{ 0x8f, 0x8f, IOWP_NOP },
-
-	{ 0xb0, 0xb0, sailorws_sound_w },
-	{ 0xb2, 0xb2, IOWP_NOP },
-	{ 0xb4, 0xb4, IOWP_NOP },
-	{ 0xb6, 0xb6, sailorws_inputportsel_w },
-PORT_END
-
-
-static PORT_READ_START( readport_koinomp )
-	{ 0x10, 0x13, z80ctc_0_r },
-	{ 0x50, 0x50, tmpz84c011_0_pa_r },
-	{ 0x51, 0x51, tmpz84c011_0_pb_r },
-	{ 0x52, 0x52, tmpz84c011_0_pc_r },
-	{ 0x30, 0x30, tmpz84c011_0_pd_r },
-	{ 0x40, 0x40, tmpz84c011_0_pe_r },
-	{ 0x54, 0x54, tmpz84c011_0_dir_pa_r },
-	{ 0x55, 0x55, tmpz84c011_0_dir_pb_r },
-	{ 0x56, 0x56, tmpz84c011_0_dir_pc_r },
-	{ 0x34, 0x34, tmpz84c011_0_dir_pd_r },
-	{ 0x44, 0x44, tmpz84c011_0_dir_pe_r },
-
-	{ 0x80, 0x80, sailorws_gfxbusy_0_r },
-	{ 0x81, 0x81, sailorws_gfxrom_0_r },
-	{ 0xa0, 0xa0, sailorws_gfxbusy_1_r },
-	{ 0xa1, 0xa1, sailorws_gfxrom_1_r },
-PORT_END
-
-static PORT_WRITE_START( writeport_koinomp )
-	{ 0x10, 0x13, z80ctc_0_w },
-	{ 0x50, 0x50, tmpz84c011_0_pa_w },
-	{ 0x51, 0x51, tmpz84c011_0_pb_w },
-	{ 0x52, 0x52, tmpz84c011_0_pc_w },
-	{ 0x30, 0x30, tmpz84c011_0_pd_w },
-	{ 0x40, 0x40, tmpz84c011_0_pe_w },
-	{ 0x54, 0x54, tmpz84c011_0_dir_pa_w },
-	{ 0x55, 0x55, tmpz84c011_0_dir_pb_w },
-	{ 0x56, 0x56, tmpz84c011_0_dir_pc_w },
-	{ 0x34, 0x34, tmpz84c011_0_dir_pd_w },
-	{ 0x44, 0x44, tmpz84c011_0_dir_pe_w },
-
-	{ 0x90, 0x9f, sailorws_paltbl_0_w },
-	{ 0xb0, 0xbf, sailorws_paltbl_1_w },
-
-	{ 0x80, 0x80, sailorws_gfxflag_0_w },
-	{ 0x81, 0x82, sailorws_scrollx_0_w },
-	{ 0x83, 0x84, sailorws_scrolly_0_w },
-	{ 0x85, 0x87, sailorws_radr_0_w },
-	{ 0x88, 0x88, sailorws_sizex_0_w },
-	{ 0x89, 0x89, sailorws_sizey_0_w },
-	{ 0x8a, 0x8b, sailorws_drawx_0_w },
-	{ 0x8c, 0x8d, sailorws_drawy_0_w },
-	{ 0x8f, 0x8f, IOWP_NOP },
-
-	{ 0xa0, 0xa0, sailorws_gfxflag_1_w },
-	{ 0xa1, 0xa2, sailorws_scrollx_1_w },
-	{ 0xa3, 0xa4, sailorws_scrolly_1_w },
-	{ 0xa5, 0xa7, sailorws_radr_1_w },
-	{ 0xa8, 0xa8, sailorws_sizex_1_w },
-	{ 0xa9, 0xa9, sailorws_sizey_1_w },
-	{ 0xaa, 0xab, sailorws_drawx_1_w },
-	{ 0xac, 0xad, sailorws_drawy_1_w },
-	{ 0xaf, 0xaf, IOWP_NOP },
-
-	{ 0xc0, 0xc0, sailorws_sound_w },
-	{ 0xc2, 0xc2, IOWP_NOP },
-	{ 0xc4, 0xc4, IOWP_NOP },
-	{ 0xc6, 0xc6, sailorws_inputportsel_w },
-	{ 0xcf, 0xcf, IOWP_NOP },
-PORT_END
-
-
-static PORT_READ_START( readport_patimono )
-	{ 0x10, 0x13, z80ctc_0_r },
-	{ 0x50, 0x50, tmpz84c011_0_pa_r },
-	{ 0x51, 0x51, tmpz84c011_0_pb_r },
-	{ 0x52, 0x52, tmpz84c011_0_pc_r },
-	{ 0x30, 0x30, tmpz84c011_0_pd_r },
-	{ 0x40, 0x40, tmpz84c011_0_pe_r },
-	{ 0x54, 0x54, tmpz84c011_0_dir_pa_r },
-	{ 0x55, 0x55, tmpz84c011_0_dir_pb_r },
-	{ 0x56, 0x56, tmpz84c011_0_dir_pc_r },
-	{ 0x34, 0x34, tmpz84c011_0_dir_pd_r },
-	{ 0x44, 0x44, tmpz84c011_0_dir_pe_r },
-
-	{ 0xc0, 0xc0, sailorws_gfxbusy_0_r },
-	{ 0xc1, 0xc1, sailorws_gfxrom_0_r },
-	{ 0x80, 0x80, sailorws_gfxbusy_1_r },
-	{ 0x81, 0x81, sailorws_gfxrom_1_r },
-PORT_END
-
-static PORT_WRITE_START( writeport_patimono )
-	{ 0x10, 0x13, z80ctc_0_w },
-	{ 0x50, 0x50, tmpz84c011_0_pa_w },
-	{ 0x51, 0x51, tmpz84c011_0_pb_w },
-	{ 0x52, 0x52, tmpz84c011_0_pc_w },
-	{ 0x30, 0x30, tmpz84c011_0_pd_w },
-	{ 0x40, 0x40, tmpz84c011_0_pe_w },
-	{ 0x54, 0x54, tmpz84c011_0_dir_pa_w },
-	{ 0x55, 0x55, tmpz84c011_0_dir_pb_w },
-	{ 0x56, 0x56, tmpz84c011_0_dir_pc_w },
-	{ 0x34, 0x34, tmpz84c011_0_dir_pd_w },
-	{ 0x44, 0x44, tmpz84c011_0_dir_pe_w },
-
-	{ 0x90, 0x9f, sailorws_paltbl_0_w },
-	{ 0xd0, 0xdf, sailorws_paltbl_1_w },
-
-	{ 0xc0, 0xc0, sailorws_gfxflag_0_w },
-	{ 0xc1, 0xc2, sailorws_scrollx_0_w },
-	{ 0xc3, 0xc4, sailorws_scrolly_0_w },
-	{ 0xc5, 0xc7, sailorws_radr_0_w },
-	{ 0xc8, 0xc8, sailorws_sizex_0_w },
-	{ 0xc9, 0xc9, sailorws_sizey_0_w },
-	{ 0xca, 0xcb, sailorws_drawx_0_w },
-	{ 0xcc, 0xcd, sailorws_drawy_0_w },
-	{ 0xcf, 0xcf, IOWP_NOP },
-
-	{ 0x80, 0x80, sailorws_gfxflag_1_w },
-	{ 0x81, 0x82, sailorws_scrollx_1_w },
-	{ 0x83, 0x84, sailorws_scrolly_1_w },
-	{ 0x85, 0x87, sailorws_radr_1_w },
-	{ 0x88, 0x88, sailorws_sizex_1_w },
-	{ 0x89, 0x89, sailorws_sizey_1_w },
-	{ 0x8a, 0x8b, sailorws_drawx_1_w },
-	{ 0x8c, 0x8d, sailorws_drawy_1_w },
-	{ 0x8f, 0x8f, IOWP_NOP },
-
-	{ 0xa0, 0xa0, sailorws_sound_w },
-	{ 0xa4, 0xa8, IOWP_NOP },
-	{ 0xb0, 0xb8, sailorws_inputportsel_w },
-PORT_END
-
-
-static PORT_READ_START( readport_mmehyou )
-	{ 0x10, 0x13, z80ctc_0_r },
-	{ 0x50, 0x50, tmpz84c011_0_pa_r },
-	{ 0x51, 0x51, tmpz84c011_0_pb_r },
-	{ 0x52, 0x52, tmpz84c011_0_pc_r },
-	{ 0x30, 0x30, tmpz84c011_0_pd_r },
-	{ 0x40, 0x40, tmpz84c011_0_pe_r },
-	{ 0x54, 0x54, tmpz84c011_0_dir_pa_r },
-	{ 0x55, 0x55, tmpz84c011_0_dir_pb_r },
-	{ 0x56, 0x56, tmpz84c011_0_dir_pc_r },
-	{ 0x34, 0x34, tmpz84c011_0_dir_pd_r },
-	{ 0x44, 0x44, tmpz84c011_0_dir_pe_r },
-
-	{ 0x80, 0x80, sailorws_gfxbusy_0_r },
-	{ 0x81, 0x81, sailorws_gfxrom_0_r },
-PORT_END
-
-static PORT_WRITE_START( writeport_mmehyou )
-	{ 0x10, 0x13, z80ctc_0_w },
-	{ 0x50, 0x50, tmpz84c011_0_pa_w },
-	{ 0x51, 0x51, tmpz84c011_0_pb_w },
-	{ 0x52, 0x52, tmpz84c011_0_pc_w },
-	{ 0x30, 0x30, tmpz84c011_0_pd_w },
-	{ 0x40, 0x40, tmpz84c011_0_pe_w },
-	{ 0x54, 0x54, tmpz84c011_0_dir_pa_w },
-	{ 0x55, 0x55, tmpz84c011_0_dir_pb_w },
-	{ 0x56, 0x56, tmpz84c011_0_dir_pc_w },
-	{ 0x34, 0x34, tmpz84c011_0_dir_pd_w },
-	{ 0x44, 0x44, tmpz84c011_0_dir_pe_w },
-
-	{ 0x90, 0x9f, sailorws_paltbl_0_w },
-
-	{ 0x80, 0x80, sailorws_gfxflag_0_w },
-	{ 0x81, 0x82, sailorws_scrollx_0_w },
-	{ 0x83, 0x84, sailorws_scrolly_0_w },
-	{ 0x85, 0x87, sailorws_radr_0_w },
-	{ 0x88, 0x88, sailorws_sizex_0_w },
-	{ 0x89, 0x89, sailorws_sizey_0_w },
-	{ 0x8a, 0x8b, sailorws_drawx_0_w },
-	{ 0x8c, 0x8d, sailorws_drawy_0_w },
-	{ 0x8f, 0x8f, IOWP_NOP },
-
-	{ 0xa0, 0xa0, sailorws_sound_w },
-	{ 0xa4, 0xa4, IOWP_NOP },
-	{ 0xa8, 0xa8, IOWP_NOP },
-	{ 0xb0, 0xb0, sailorws_inputportsel_w },
-PORT_END
-
-
-static PORT_READ_START( readport_gal10ren )
-	{ 0x10, 0x13, z80ctc_0_r },
-	{ 0x50, 0x50, tmpz84c011_0_pa_r },
-	{ 0x51, 0x51, tmpz84c011_0_pb_r },
-	{ 0x52, 0x52, tmpz84c011_0_pc_r },
-	{ 0x30, 0x30, tmpz84c011_0_pd_r },
-	{ 0x40, 0x40, tmpz84c011_0_pe_r },
-	{ 0x54, 0x54, tmpz84c011_0_dir_pa_r },
-	{ 0x55, 0x55, tmpz84c011_0_dir_pb_r },
-	{ 0x56, 0x56, tmpz84c011_0_dir_pc_r },
-	{ 0x34, 0x34, tmpz84c011_0_dir_pd_r },
-	{ 0x44, 0x44, tmpz84c011_0_dir_pe_r },
-
-	{ 0x60, 0x60, sailorws_gfxbusy_0_r },
-	{ 0x61, 0x61, sailorws_gfxrom_0_r },
-	{ 0xa0, 0xa0, sailorws_gfxbusy_1_r },
-	{ 0xa1, 0xa1, sailorws_gfxrom_1_r },
-PORT_END
-
-static PORT_WRITE_START( writeport_gal10ren )
-	{ 0x10, 0x13, z80ctc_0_w },
-	{ 0x50, 0x50, tmpz84c011_0_pa_w },
-	{ 0x51, 0x51, tmpz84c011_0_pb_w },
-	{ 0x52, 0x52, tmpz84c011_0_pc_w },
-	{ 0x30, 0x30, tmpz84c011_0_pd_w },
-	{ 0x40, 0x40, tmpz84c011_0_pe_w },
-	{ 0x54, 0x54, tmpz84c011_0_dir_pa_w },
-	{ 0x55, 0x55, tmpz84c011_0_dir_pb_w },
-	{ 0x56, 0x56, tmpz84c011_0_dir_pc_w },
-	{ 0x34, 0x34, tmpz84c011_0_dir_pd_w },
-	{ 0x44, 0x44, tmpz84c011_0_dir_pe_w },
-
-	{ 0x70, 0x7f, sailorws_paltbl_0_w },
-	{ 0xb0, 0xbf, sailorws_paltbl_1_w },
-
-	{ 0x60, 0x60, sailorws_gfxflag_0_w },
-	{ 0x61, 0x62, sailorws_scrollx_0_w },
-	{ 0x63, 0x64, sailorws_scrolly_0_w },
-	{ 0x65, 0x67, sailorws_radr_0_w },
-	{ 0x68, 0x68, sailorws_sizex_0_w },
-	{ 0x69, 0x69, sailorws_sizey_0_w },
-	{ 0x6a, 0x6b, sailorws_drawx_0_w },
-	{ 0x6c, 0x6d, sailorws_drawy_0_w },
-	{ 0x6f, 0x6f, IOWP_NOP },
-
-	{ 0xa0, 0xa0, sailorws_gfxflag_1_w },
-	{ 0xa1, 0xa2, sailorws_scrollx_1_w },
-	{ 0xa3, 0xa4, sailorws_scrolly_1_w },
-	{ 0xa5, 0xa7, sailorws_radr_1_w },
-	{ 0xa8, 0xa8, sailorws_sizex_1_w },
-	{ 0xa9, 0xa9, sailorws_sizey_1_w },
-	{ 0xaa, 0xab, sailorws_drawx_1_w },
-	{ 0xac, 0xad, sailorws_drawy_1_w },
-	{ 0xaf, 0xaf, IOWP_NOP },
-
-	{ 0xc0, 0xc0, sailorws_sound_w },
-	{ 0xc8, 0xc8, IOWP_NOP },
-	{ 0xd0, 0xd0, IOWP_NOP },
-	{ 0xd8, 0xd8, sailorws_inputportsel_w },
-PORT_END
-
-
-static PORT_READ_START( readport_renaiclb )
-	{ 0x10, 0x13, z80ctc_0_r },
-	{ 0x50, 0x50, tmpz84c011_0_pa_r },
-	{ 0x51, 0x51, tmpz84c011_0_pb_r },
-	{ 0x52, 0x52, tmpz84c011_0_pc_r },
-	{ 0x30, 0x30, tmpz84c011_0_pd_r },
-	{ 0x40, 0x40, tmpz84c011_0_pe_r },
-	{ 0x54, 0x54, tmpz84c011_0_dir_pa_r },
-	{ 0x55, 0x55, tmpz84c011_0_dir_pb_r },
-	{ 0x56, 0x56, tmpz84c011_0_dir_pc_r },
-	{ 0x34, 0x34, tmpz84c011_0_dir_pd_r },
-	{ 0x44, 0x44, tmpz84c011_0_dir_pe_r },
-
-	{ 0x60, 0x60, sailorws_gfxbusy_1_r },
-	{ 0x61, 0x61, sailorws_gfxrom_1_r },
-	{ 0xe0, 0xe0, sailorws_gfxbusy_0_r },
-	{ 0xe1, 0xe1, sailorws_gfxrom_0_r },
-PORT_END
-
-static PORT_WRITE_START( writeport_renaiclb )
-	{ 0x10, 0x13, z80ctc_0_w },
-	{ 0x50, 0x50, tmpz84c011_0_pa_w },
-	{ 0x51, 0x51, tmpz84c011_0_pb_w },
-	{ 0x52, 0x52, tmpz84c011_0_pc_w },
-	{ 0x30, 0x30, tmpz84c011_0_pd_w },
-	{ 0x40, 0x40, tmpz84c011_0_pe_w },
-	{ 0x54, 0x54, tmpz84c011_0_dir_pa_w },
-	{ 0x55, 0x55, tmpz84c011_0_dir_pb_w },
-	{ 0x56, 0x56, tmpz84c011_0_dir_pc_w },
-	{ 0x34, 0x34, tmpz84c011_0_dir_pd_w },
-	{ 0x44, 0x44, tmpz84c011_0_dir_pe_w },
-
-	{ 0x70, 0x7f, sailorws_paltbl_1_w },
-	{ 0xf0, 0xff, sailorws_paltbl_0_w },
-
-	{ 0x60, 0x60, sailorws_gfxflag_1_w },
-	{ 0x61, 0x62, sailorws_scrollx_1_w },
-	{ 0x63, 0x64, sailorws_scrolly_1_w },
-	{ 0x65, 0x67, sailorws_radr_1_w },
-	{ 0x68, 0x68, sailorws_sizex_1_w },
-	{ 0x69, 0x69, sailorws_sizey_1_w },
-	{ 0x6a, 0x6b, sailorws_drawx_1_w },
-	{ 0x6c, 0x6d, sailorws_drawy_1_w },
-	{ 0x6f, 0x6f, IOWP_NOP },
-
-	{ 0xe0, 0xe0, sailorws_gfxflag_0_w },
-	{ 0xe1, 0xe2, sailorws_scrollx_0_w },
-	{ 0xe3, 0xe4, sailorws_scrolly_0_w },
-	{ 0xe5, 0xe7, sailorws_radr_0_w },
-	{ 0xe8, 0xe8, sailorws_sizex_0_w },
-	{ 0xe9, 0xe9, sailorws_sizey_0_w },
-	{ 0xea, 0xeb, sailorws_drawx_0_w },
-	{ 0xec, 0xed, sailorws_drawy_0_w },
-	{ 0xef, 0xef, IOWP_NOP },
-
-	{ 0x20, 0x20, sailorws_sound_w },
-	{ 0x24, 0x24, IOWP_NOP },
-	{ 0x28, 0x28, IOWP_NOP },
-	{ 0x2c, 0x2c, sailorws_inputportsel_w },
-PORT_END
-
-
-static PORT_READ_START( readport_mjlaman )
-	{ 0x10, 0x13, z80ctc_0_r },
-	{ 0x50, 0x50, tmpz84c011_0_pa_r },
-	{ 0x51, 0x51, tmpz84c011_0_pb_r },
-	{ 0x52, 0x52, tmpz84c011_0_pc_r },
-	{ 0x30, 0x30, tmpz84c011_0_pd_r },
-	{ 0x40, 0x40, tmpz84c011_0_pe_r },
-	{ 0x54, 0x54, tmpz84c011_0_dir_pa_r },
-	{ 0x55, 0x55, tmpz84c011_0_dir_pb_r },
-	{ 0x56, 0x56, tmpz84c011_0_dir_pc_r },
-	{ 0x34, 0x34, tmpz84c011_0_dir_pd_r },
-	{ 0x44, 0x44, tmpz84c011_0_dir_pe_r },
-
-	{ 0x80, 0x80, sailorws_gfxbusy_0_r },
-	{ 0x81, 0x81, sailorws_gfxrom_0_r },
-	{ 0xe0, 0xe0, sailorws_gfxbusy_1_r },
-	{ 0xe1, 0xe1, sailorws_gfxrom_1_r },
-PORT_END
-
-static PORT_WRITE_START( writeport_mjlaman )
-	{ 0x10, 0x13, z80ctc_0_w },
-	{ 0x50, 0x50, tmpz84c011_0_pa_w },
-	{ 0x51, 0x51, tmpz84c011_0_pb_w },
-	{ 0x52, 0x52, tmpz84c011_0_pc_w },
-	{ 0x30, 0x30, tmpz84c011_0_pd_w },
-	{ 0x40, 0x40, tmpz84c011_0_pe_w },
-	{ 0x54, 0x54, tmpz84c011_0_dir_pa_w },
-	{ 0x55, 0x55, tmpz84c011_0_dir_pb_w },
-	{ 0x56, 0x56, tmpz84c011_0_dir_pc_w },
-	{ 0x34, 0x34, tmpz84c011_0_dir_pd_w },
-	{ 0x44, 0x44, tmpz84c011_0_dir_pe_w },
-
-	{ 0x90, 0x9f, sailorws_paltbl_0_w },
-	{ 0xf0, 0xff, sailorws_paltbl_1_w },
-
-	{ 0x80, 0x80, sailorws_gfxflag_0_w },
-	{ 0x81, 0x82, sailorws_scrollx_0_w },
-	{ 0x83, 0x84, sailorws_scrolly_0_w },
-	{ 0x85, 0x87, sailorws_radr_0_w },
-	{ 0x88, 0x88, sailorws_sizex_0_w },
-	{ 0x89, 0x89, sailorws_sizey_0_w },
-	{ 0x8a, 0x8b, sailorws_drawx_0_w },
-	{ 0x8c, 0x8d, sailorws_drawy_0_w },
-	{ 0x8f, 0x8f, IOWP_NOP },
-
-	{ 0xe0, 0xe0, sailorws_gfxflag_1_w },
-	{ 0xe1, 0xe2, sailorws_scrollx_1_w },
-	{ 0xe3, 0xe4, sailorws_scrolly_1_w },
-	{ 0xe5, 0xe7, sailorws_radr_1_w },
-	{ 0xe8, 0xe8, sailorws_sizex_1_w },
-	{ 0xe9, 0xe9, sailorws_sizey_1_w },
-	{ 0xea, 0xeb, sailorws_drawx_1_w },
-	{ 0xec, 0xed, sailorws_drawy_1_w },
-	{ 0xef, 0xef, IOWP_NOP },
-
-	{ 0x20, 0x20, sailorws_sound_w },
-	{ 0x22, 0x22, IOWP_NOP },
-	{ 0x24, 0x24, IOWP_NOP },
-	{ 0x26, 0x26, sailorws_inputportsel_w },
-PORT_END
-
-
-static PORT_READ_START( readport_mkeibaou )
-	{ 0x10, 0x13, z80ctc_0_r },
-	{ 0x50, 0x50, tmpz84c011_0_pa_r },
-	{ 0x51, 0x51, tmpz84c011_0_pb_r },
-	{ 0x52, 0x52, tmpz84c011_0_pc_r },
-	{ 0x30, 0x30, tmpz84c011_0_pd_r },
-	{ 0x40, 0x40, tmpz84c011_0_pe_r },
-	{ 0x54, 0x54, tmpz84c011_0_dir_pa_r },
-	{ 0x55, 0x55, tmpz84c011_0_dir_pb_r },
-	{ 0x56, 0x56, tmpz84c011_0_dir_pc_r },
-	{ 0x34, 0x34, tmpz84c011_0_dir_pd_r },
-	{ 0x44, 0x44, tmpz84c011_0_dir_pe_r },
-
-	{ 0x80, 0x80, sailorws_gfxbusy_0_r },
-	{ 0x81, 0x81, sailorws_gfxrom_0_r },
-	{ 0xa0, 0xa0, sailorws_gfxbusy_1_r },
-	{ 0xa1, 0xa1, sailorws_gfxrom_1_r },
-PORT_END
-
-static PORT_WRITE_START( writeport_mkeibaou )
-	{ 0x10, 0x13, z80ctc_0_w },
-	{ 0x50, 0x50, tmpz84c011_0_pa_w },
-	{ 0x51, 0x51, tmpz84c011_0_pb_w },
-	{ 0x52, 0x52, tmpz84c011_0_pc_w },
-	{ 0x30, 0x30, tmpz84c011_0_pd_w },
-	{ 0x40, 0x40, tmpz84c011_0_pe_w },
-	{ 0x54, 0x54, tmpz84c011_0_dir_pa_w },
-	{ 0x55, 0x55, tmpz84c011_0_dir_pb_w },
-	{ 0x56, 0x56, tmpz84c011_0_dir_pc_w },
-	{ 0x34, 0x34, tmpz84c011_0_dir_pd_w },
-	{ 0x44, 0x44, tmpz84c011_0_dir_pe_w },
-
-	{ 0x90, 0x9f, sailorws_paltbl_0_w },
-	{ 0xb0, 0xbf, sailorws_paltbl_1_w },
-
-	{ 0x80, 0x80, sailorws_gfxflag_0_w },
-	{ 0x81, 0x82, sailorws_scrollx_0_w },
-	{ 0x83, 0x84, sailorws_scrolly_0_w },
-	{ 0x85, 0x87, sailorws_radr_0_w },
-	{ 0x88, 0x88, sailorws_sizex_0_w },
-	{ 0x89, 0x89, sailorws_sizey_0_w },
-	{ 0x8a, 0x8b, sailorws_drawx_0_w },
-	{ 0x8c, 0x8d, sailorws_drawy_0_w },
-	{ 0x8f, 0x8f, IOWP_NOP },
-
-	{ 0xa0, 0xa0, sailorws_gfxflag_1_w },
-	{ 0xa1, 0xa2, sailorws_scrollx_1_w },
-	{ 0xa3, 0xa4, sailorws_scrolly_1_w },
-	{ 0xa5, 0xa7, sailorws_radr_1_w },
-	{ 0xa8, 0xa8, sailorws_sizex_1_w },
-	{ 0xa9, 0xa9, sailorws_sizey_1_w },
-	{ 0xaa, 0xab, sailorws_drawx_1_w },
-	{ 0xac, 0xad, sailorws_drawy_1_w },
-	{ 0xaf, 0xaf, IOWP_NOP },
-
-	{ 0xd8, 0xd8, sailorws_sound_w },
-	{ 0xda, 0xda, IOWP_NOP },
-	{ 0xdc, 0xdc, IOWP_NOP },
-	{ 0xde, 0xde, sailorws_inputportsel_w },
-PORT_END
-
-
-static PORT_READ_START( readport_pachiten )
-	{ 0x10, 0x13, z80ctc_0_r },
-	{ 0x50, 0x50, tmpz84c011_0_pa_r },
-	{ 0x51, 0x51, tmpz84c011_0_pb_r },
-	{ 0x52, 0x52, tmpz84c011_0_pc_r },
-	{ 0x30, 0x30, tmpz84c011_0_pd_r },
-	{ 0x40, 0x40, tmpz84c011_0_pe_r },
-	{ 0x54, 0x54, tmpz84c011_0_dir_pa_r },
-	{ 0x55, 0x55, tmpz84c011_0_dir_pb_r },
-	{ 0x56, 0x56, tmpz84c011_0_dir_pc_r },
-	{ 0x34, 0x34, tmpz84c011_0_dir_pd_r },
-	{ 0x44, 0x44, tmpz84c011_0_dir_pe_r },
-
-	{ 0x60, 0x60, sailorws_gfxbusy_0_r },
-	{ 0x61, 0x61, sailorws_gfxrom_0_r },
-	{ 0xa0, 0xa0, sailorws_gfxbusy_1_r },
-	{ 0xa1, 0xa1, sailorws_gfxrom_1_r },
-PORT_END
-
-static PORT_WRITE_START( writeport_pachiten )
-	{ 0x10, 0x13, z80ctc_0_w },
-	{ 0x50, 0x50, tmpz84c011_0_pa_w },
-	{ 0x51, 0x51, tmpz84c011_0_pb_w },
-	{ 0x52, 0x52, tmpz84c011_0_pc_w },
-	{ 0x30, 0x30, tmpz84c011_0_pd_w },
-	{ 0x40, 0x40, tmpz84c011_0_pe_w },
-	{ 0x54, 0x54, tmpz84c011_0_dir_pa_w },
-	{ 0x55, 0x55, tmpz84c011_0_dir_pb_w },
-	{ 0x56, 0x56, tmpz84c011_0_dir_pc_w },
-	{ 0x34, 0x34, tmpz84c011_0_dir_pd_w },
-	{ 0x44, 0x44, tmpz84c011_0_dir_pe_w },
-
-	{ 0x70, 0x7f, sailorws_paltbl_0_w },
-	{ 0xb0, 0xbf, sailorws_paltbl_1_w },
-
-	{ 0x60, 0x60, sailorws_gfxflag_0_w },
-	{ 0x61, 0x62, sailorws_scrollx_0_w },
-	{ 0x63, 0x64, sailorws_scrolly_0_w },
-	{ 0x65, 0x67, sailorws_radr_0_w },
-	{ 0x68, 0x68, sailorws_sizex_0_w },
-	{ 0x69, 0x69, sailorws_sizey_0_w },
-	{ 0x6a, 0x6b, sailorws_drawx_0_w },
-	{ 0x6c, 0x6d, sailorws_drawy_0_w },
-	{ 0x6f, 0x6f, IOWP_NOP },
-
-	{ 0xa0, 0xa0, sailorws_gfxflag_1_w },
-	{ 0xa1, 0xa2, sailorws_scrollx_1_w },
-	{ 0xa3, 0xa4, sailorws_scrolly_1_w },
-	{ 0xa5, 0xa7, sailorws_radr_1_w },
-	{ 0xa8, 0xa8, sailorws_sizex_1_w },
-	{ 0xa9, 0xa9, sailorws_sizey_1_w },
-	{ 0xaa, 0xab, sailorws_drawx_1_w },
-	{ 0xac, 0xad, sailorws_drawy_1_w },
-	{ 0xaf, 0xaf, IOWP_NOP },
-
-	{ 0xe0, 0xe0, sailorws_sound_w },
-	{ 0xe2, 0xe2, IOWP_NOP },
-	{ 0xe4, 0xe4, IOWP_NOP },
-	{ 0xe6, 0xe6, sailorws_inputportsel_w },
-PORT_END
-
-
-static PORT_READ_START( readport_sailorws )
-	{ 0x10, 0x13, z80ctc_0_r },
-	{ 0x50, 0x50, tmpz84c011_0_pa_r },
-	{ 0x51, 0x51, tmpz84c011_0_pb_r },
-	{ 0x52, 0x52, tmpz84c011_0_pc_r },
-	{ 0x30, 0x30, tmpz84c011_0_pd_r },
-	{ 0x40, 0x40, tmpz84c011_0_pe_r },
-	{ 0x54, 0x54, tmpz84c011_0_dir_pa_r },
-	{ 0x55, 0x55, tmpz84c011_0_dir_pb_r },
-	{ 0x56, 0x56, tmpz84c011_0_dir_pc_r },
-	{ 0x34, 0x34, tmpz84c011_0_dir_pd_r },
-	{ 0x44, 0x44, tmpz84c011_0_dir_pe_r },
-
-	{ 0x60, 0x60, sailorws_gfxbusy_0_r },
-	{ 0x61, 0x61, sailorws_gfxrom_0_r },
-	{ 0x80, 0x80, sailorws_gfxbusy_1_r },
-	{ 0x81, 0x81, sailorws_gfxrom_1_r },
-PORT_END
-
-static PORT_WRITE_START( writeport_sailorws )
-	{ 0x10, 0x13, z80ctc_0_w },
-	{ 0x50, 0x50, tmpz84c011_0_pa_w },
-	{ 0x51, 0x51, tmpz84c011_0_pb_w },
-	{ 0x52, 0x52, tmpz84c011_0_pc_w },
-	{ 0x30, 0x30, tmpz84c011_0_pd_w },
-	{ 0x40, 0x40, tmpz84c011_0_pe_w },
-	{ 0x54, 0x54, tmpz84c011_0_dir_pa_w },
-	{ 0x55, 0x55, tmpz84c011_0_dir_pb_w },
-	{ 0x56, 0x56, tmpz84c011_0_dir_pc_w },
-	{ 0x34, 0x34, tmpz84c011_0_dir_pd_w },
-	{ 0x44, 0x44, tmpz84c011_0_dir_pe_w },
-
-	{ 0x70, 0x7f, sailorws_paltbl_0_w },
-	{ 0x90, 0x9f, sailorws_paltbl_1_w },
-
-	{ 0x60, 0x60, sailorws_gfxflag_0_w },
-	{ 0x61, 0x62, sailorws_scrollx_0_w },
-	{ 0x63, 0x64, sailorws_scrolly_0_w },
-	{ 0x65, 0x67, sailorws_radr_0_w },
-	{ 0x68, 0x68, sailorws_sizex_0_w },
-	{ 0x69, 0x69, sailorws_sizey_0_w },
-	{ 0x6a, 0x6b, sailorws_drawx_0_w },
-	{ 0x6c, 0x6d, sailorws_drawy_0_w },
-	{ 0x6f, 0x6f, IOWP_NOP },
-
-	{ 0x80, 0x80, sailorws_gfxflag_1_w },
-	{ 0x81, 0x82, sailorws_scrollx_1_w },
-	{ 0x83, 0x84, sailorws_scrolly_1_w },
-	{ 0x85, 0x87, sailorws_radr_1_w },
-	{ 0x88, 0x88, sailorws_sizex_1_w },
-	{ 0x89, 0x89, sailorws_sizey_1_w },
-	{ 0x8a, 0x8b, sailorws_drawx_1_w },
-	{ 0x8c, 0x8d, sailorws_drawy_1_w },
-	{ 0x8f, 0x8f, IOWP_NOP },
-
-	{ 0xf0, 0xf0, sailorws_sound_w },
-	{ 0xf2, 0xf2, IOWP_NOP },
-	{ 0xf4, 0xf4, IOWP_NOP },
-	{ 0xf6, 0xf6, sailorws_inputportsel_w },
-PORT_END
-
-
-static PORT_READ_START( readport_sailorwr )
-	{ 0x10, 0x13, z80ctc_0_r },
-	{ 0x50, 0x50, tmpz84c011_0_pa_r },
-	{ 0x51, 0x51, tmpz84c011_0_pb_r },
-	{ 0x52, 0x52, tmpz84c011_0_pc_r },
-	{ 0x30, 0x30, tmpz84c011_0_pd_r },
-	{ 0x40, 0x40, tmpz84c011_0_pe_r },
-	{ 0x54, 0x54, tmpz84c011_0_dir_pa_r },
-	{ 0x55, 0x55, tmpz84c011_0_dir_pb_r },
-	{ 0x56, 0x56, tmpz84c011_0_dir_pc_r },
-	{ 0x34, 0x34, tmpz84c011_0_dir_pd_r },
-	{ 0x44, 0x44, tmpz84c011_0_dir_pe_r },
-
-	{ 0x60, 0x60, sailorws_gfxbusy_0_r },
-	{ 0x61, 0x61, sailorws_gfxrom_0_r },
-	{ 0x80, 0x80, sailorws_gfxbusy_1_r },
-	{ 0x81, 0x81, sailorws_gfxrom_1_r },
-PORT_END
-
-static PORT_WRITE_START( writeport_sailorwr )
-	{ 0x10, 0x13, z80ctc_0_w },
-	{ 0x50, 0x50, tmpz84c011_0_pa_w },
-	{ 0x51, 0x51, tmpz84c011_0_pb_w },
-	{ 0x52, 0x52, tmpz84c011_0_pc_w },
-	{ 0x30, 0x30, tmpz84c011_0_pd_w },
-	{ 0x40, 0x40, tmpz84c011_0_pe_w },
-	{ 0x54, 0x54, tmpz84c011_0_dir_pa_w },
-	{ 0x55, 0x55, tmpz84c011_0_dir_pb_w },
-	{ 0x56, 0x56, tmpz84c011_0_dir_pc_w },
-	{ 0x34, 0x34, tmpz84c011_0_dir_pd_w },
-	{ 0x44, 0x44, tmpz84c011_0_dir_pe_w },
-
-	{ 0x70, 0x7f, sailorws_paltbl_0_w },
-	{ 0x90, 0x9f, sailorws_paltbl_1_w },
-
-	{ 0x60, 0x60, sailorws_gfxflag_0_w },
-	{ 0x61, 0x62, sailorws_scrollx_0_w },
-	{ 0x63, 0x64, sailorws_scrolly_0_w },
-	{ 0x65, 0x67, sailorws_radr_0_w },
-	{ 0x68, 0x68, sailorws_sizex_0_w },
-	{ 0x69, 0x69, sailorws_sizey_0_w },
-	{ 0x6a, 0x6b, sailorws_drawx_0_w },
-	{ 0x6c, 0x6d, sailorws_drawy_0_w },
-	{ 0x6f, 0x6f, IOWP_NOP },
-
-	{ 0x80, 0x80, sailorws_gfxflag_1_w },
-	{ 0x81, 0x82, sailorws_scrollx_1_w },
-	{ 0x83, 0x84, sailorws_scrolly_1_w },
-	{ 0x85, 0x87, sailorws_radr_1_w },
-	{ 0x88, 0x88, sailorws_sizex_1_w },
-	{ 0x89, 0x89, sailorws_sizey_1_w },
-	{ 0x8a, 0x8b, sailorws_drawx_1_w },
-	{ 0x8c, 0x8d, sailorws_drawy_1_w },
-	{ 0x8f, 0x8f, IOWP_NOP },
-
-	{ 0xf8, 0xf8, sailorws_sound_w },
-	{ 0xfa, 0xfa, IOWP_NOP },
-	{ 0xfc, 0xfc, IOWP_NOP },
-	{ 0xfe, 0xfe, sailorws_inputportsel_w },
-PORT_END
-
-
-static PORT_READ_START( readport_psailor1 )
-	{ 0x10, 0x13, z80ctc_0_r },
-	{ 0x50, 0x50, tmpz84c011_0_pa_r },
-	{ 0x51, 0x51, tmpz84c011_0_pb_r },
-	{ 0x52, 0x52, tmpz84c011_0_pc_r },
-	{ 0x30, 0x30, tmpz84c011_0_pd_r },
-	{ 0x40, 0x40, tmpz84c011_0_pe_r },
-	{ 0x54, 0x54, tmpz84c011_0_dir_pa_r },
-	{ 0x55, 0x55, tmpz84c011_0_dir_pb_r },
-	{ 0x56, 0x56, tmpz84c011_0_dir_pc_r },
-	{ 0x34, 0x34, tmpz84c011_0_dir_pd_r },
-	{ 0x44, 0x44, tmpz84c011_0_dir_pe_r },
-
-	{ 0x60, 0x60, sailorws_gfxbusy_0_r },
-	{ 0x61, 0x61, sailorws_gfxrom_0_r },
-	{ 0xc0, 0xc0, sailorws_gfxbusy_1_r },
-	{ 0xc1, 0xc1, sailorws_gfxrom_1_r },
-PORT_END
-
-static PORT_WRITE_START( writeport_psailor1 )
-	{ 0x10, 0x13, z80ctc_0_w },
-	{ 0x50, 0x50, tmpz84c011_0_pa_w },
-	{ 0x51, 0x51, tmpz84c011_0_pb_w },
-	{ 0x52, 0x52, tmpz84c011_0_pc_w },
-	{ 0x30, 0x30, tmpz84c011_0_pd_w },
-	{ 0x40, 0x40, tmpz84c011_0_pe_w },
-	{ 0x54, 0x54, tmpz84c011_0_dir_pa_w },
-	{ 0x55, 0x55, tmpz84c011_0_dir_pb_w },
-	{ 0x56, 0x56, tmpz84c011_0_dir_pc_w },
-	{ 0x34, 0x34, tmpz84c011_0_dir_pd_w },
-	{ 0x44, 0x44, tmpz84c011_0_dir_pe_w },
-
-	{ 0x70, 0x7f, sailorws_paltbl_0_w },
-	{ 0xd0, 0xdf, sailorws_paltbl_1_w },
-
-	{ 0x60, 0x60, sailorws_gfxflag_0_w },
-	{ 0x61, 0x62, sailorws_scrollx_0_w },
-	{ 0x63, 0x64, sailorws_scrolly_0_w },
-	{ 0x65, 0x67, sailorws_radr_0_w },
-	{ 0x68, 0x68, sailorws_sizex_0_w },
-	{ 0x69, 0x69, sailorws_sizey_0_w },
-	{ 0x6a, 0x6b, sailorws_drawx_0_w },
-	{ 0x6c, 0x6d, sailorws_drawy_0_w },
-	{ 0x6f, 0x6f, IOWP_NOP },
-
-	{ 0xc0, 0xc0, sailorws_gfxflag_1_w },
-	{ 0xc1, 0xc2, sailorws_scrollx_1_w },
-	{ 0xc3, 0xc4, sailorws_scrolly_1_w },
-	{ 0xc5, 0xc7, sailorws_radr_1_w },
-	{ 0xc8, 0xc8, sailorws_sizex_1_w },
-	{ 0xc9, 0xc9, sailorws_sizey_1_w },
-	{ 0xca, 0xcb, sailorws_drawx_1_w },
-	{ 0xcc, 0xcd, sailorws_drawy_1_w },
-	{ 0xcf, 0xcf, IOWP_NOP },
-
-	{ 0xf0, 0xf0, sailorws_sound_w },
-	{ 0xf2, 0xf2, IOWP_NOP },
-	{ 0xf4, 0xf4, IOWP_NOP },
-	{ 0xf6, 0xf6, sailorws_inputportsel_w },
-PORT_END
-
-
-static PORT_READ_START( readport_psailor2 )
-	{ 0x10, 0x13, z80ctc_0_r },
-	{ 0x50, 0x50, tmpz84c011_0_pa_r },
-	{ 0x51, 0x51, tmpz84c011_0_pb_r },
-	{ 0x52, 0x52, tmpz84c011_0_pc_r },
-	{ 0x30, 0x30, tmpz84c011_0_pd_r },
-	{ 0x40, 0x40, tmpz84c011_0_pe_r },
-	{ 0x54, 0x54, tmpz84c011_0_dir_pa_r },
-	{ 0x55, 0x55, tmpz84c011_0_dir_pb_r },
-	{ 0x56, 0x56, tmpz84c011_0_dir_pc_r },
-	{ 0x34, 0x34, tmpz84c011_0_dir_pd_r },
-	{ 0x44, 0x44, tmpz84c011_0_dir_pe_r },
-
-	{ 0x60, 0x60, sailorws_gfxbusy_0_r },
-	{ 0x61, 0x61, sailorws_gfxrom_0_r },
-	{ 0xa0, 0xa0, sailorws_gfxbusy_1_r },
-	{ 0xa1, 0xa1, sailorws_gfxrom_1_r },
-PORT_END
-
-static PORT_WRITE_START( writeport_psailor2 )
-	{ 0x10, 0x13, z80ctc_0_w },
-	{ 0x50, 0x50, tmpz84c011_0_pa_w },
-	{ 0x51, 0x51, tmpz84c011_0_pb_w },
-	{ 0x52, 0x52, tmpz84c011_0_pc_w },
-	{ 0x30, 0x30, tmpz84c011_0_pd_w },
-	{ 0x40, 0x40, tmpz84c011_0_pe_w },
-	{ 0x54, 0x54, tmpz84c011_0_dir_pa_w },
-	{ 0x55, 0x55, tmpz84c011_0_dir_pb_w },
-	{ 0x56, 0x56, tmpz84c011_0_dir_pc_w },
-	{ 0x34, 0x34, tmpz84c011_0_dir_pd_w },
-	{ 0x44, 0x44, tmpz84c011_0_dir_pe_w },
-
-	{ 0x70, 0x7f, sailorws_paltbl_0_w },
-	{ 0xb0, 0xbf, sailorws_paltbl_1_w },
-
-	{ 0x60, 0x60, sailorws_gfxflag_0_w },
-	{ 0x61, 0x62, sailorws_scrollx_0_w },
-	{ 0x63, 0x64, sailorws_scrolly_0_w },
-	{ 0x65, 0x67, sailorws_radr_0_w },
-	{ 0x68, 0x68, sailorws_sizex_0_w },
-	{ 0x69, 0x69, sailorws_sizey_0_w },
-	{ 0x6a, 0x6b, sailorws_drawx_0_w },
-	{ 0x6c, 0x6d, sailorws_drawy_0_w },
-	{ 0x6f, 0x6f, IOWP_NOP },
-
-	{ 0xa0, 0xa0, sailorws_gfxflag_1_w },
-	{ 0xa1, 0xa2, sailorws_scrollx_1_w },
-	{ 0xa3, 0xa4, sailorws_scrolly_1_w },
-	{ 0xa5, 0xa7, sailorws_radr_1_w },
-	{ 0xa8, 0xa8, sailorws_sizex_1_w },
-	{ 0xa9, 0xa9, sailorws_sizey_1_w },
-	{ 0xaa, 0xab, sailorws_drawx_1_w },
-	{ 0xac, 0xad, sailorws_drawy_1_w },
-	{ 0xaf, 0xaf, IOWP_NOP },
-
-	{ 0xe0, 0xe0, sailorws_sound_w },
-	{ 0xe2, 0xe2, IOWP_NOP },
-	{ 0xe4, 0xe4, IOWP_NOP },
-	{ 0xf6, 0xf6, sailorws_inputportsel_w },
-PORT_END
-
-
-static PORT_READ_START( readport_otatidai )
-	{ 0x10, 0x13, z80ctc_0_r },
-	{ 0x50, 0x50, tmpz84c011_0_pa_r },
-	{ 0x51, 0x51, tmpz84c011_0_pb_r },
-	{ 0x52, 0x52, tmpz84c011_0_pc_r },
-	{ 0x30, 0x30, tmpz84c011_0_pd_r },
-	{ 0x40, 0x40, tmpz84c011_0_pe_r },
-	{ 0x54, 0x54, tmpz84c011_0_dir_pa_r },
-	{ 0x55, 0x55, tmpz84c011_0_dir_pb_r },
-	{ 0x56, 0x56, tmpz84c011_0_dir_pc_r },
-	{ 0x34, 0x34, tmpz84c011_0_dir_pd_r },
-	{ 0x44, 0x44, tmpz84c011_0_dir_pe_r },
-
-	{ 0x60, 0x60, sailorws_gfxbusy_0_r },
-	{ 0x61, 0x61, sailorws_gfxrom_0_r },
-	{ 0x80, 0x80, sailorws_gfxbusy_1_r },
-	{ 0x81, 0x81, sailorws_gfxrom_1_r },
-PORT_END
-
-static PORT_WRITE_START( writeport_otatidai )
-	{ 0x10, 0x13, z80ctc_0_w },
-	{ 0x50, 0x50, tmpz84c011_0_pa_w },
-	{ 0x51, 0x51, tmpz84c011_0_pb_w },
-	{ 0x52, 0x52, tmpz84c011_0_pc_w },
-	{ 0x30, 0x30, tmpz84c011_0_pd_w },
-	{ 0x40, 0x40, tmpz84c011_0_pe_w },
-	{ 0x54, 0x54, tmpz84c011_0_dir_pa_w },
-	{ 0x55, 0x55, tmpz84c011_0_dir_pb_w },
-	{ 0x56, 0x56, tmpz84c011_0_dir_pc_w },
-	{ 0x34, 0x34, tmpz84c011_0_dir_pd_w },
-	{ 0x44, 0x44, tmpz84c011_0_dir_pe_w },
-
-	{ 0x70, 0x7f, sailorws_paltbl_0_w },
-	{ 0x90, 0x9f, sailorws_paltbl_1_w },
-
-	{ 0x60, 0x60, sailorws_gfxflag_0_w },
-	{ 0x61, 0x62, sailorws_scrollx_0_w },
-	{ 0x63, 0x64, sailorws_scrolly_0_w },
-	{ 0x65, 0x67, sailorws_radr_0_w },
-	{ 0x68, 0x68, sailorws_sizex_0_w },
-	{ 0x69, 0x69, sailorws_sizey_0_w },
-	{ 0x6a, 0x6b, sailorws_drawx_0_w },
-	{ 0x6c, 0x6d, sailorws_drawy_0_w },
-	{ 0x6f, 0x6f, IOWP_NOP },
-
-	{ 0x80, 0x80, sailorws_gfxflag_1_w },
-	{ 0x81, 0x82, sailorws_scrollx_1_w },
-	{ 0x83, 0x84, sailorws_scrolly_1_w },
-	{ 0x85, 0x87, sailorws_radr_1_w },
-	{ 0x88, 0x88, sailorws_sizex_1_w },
-	{ 0x89, 0x89, sailorws_sizey_1_w },
-	{ 0x8a, 0x8b, sailorws_drawx_1_w },
-	{ 0x8c, 0x8d, sailorws_drawy_1_w },
-	{ 0x8f, 0x8f, IOWP_NOP },
-
-	{ 0xa0, 0xa0, sailorws_sound_w },
-	{ 0xa8, 0xa8, IOWP_NOP },
-	{ 0xb0, 0xb0, IOWP_NOP },
-	{ 0xb8, 0xb8, sailorws_inputportsel_w },
-PORT_END
-
-
-static PORT_READ_START( readport_ngpgal )
-	{ 0x10, 0x13, z80ctc_0_r },
-	{ 0x50, 0x50, tmpz84c011_0_pa_r },
-	{ 0x51, 0x51, tmpz84c011_0_pb_r },
-	{ 0x52, 0x52, tmpz84c011_0_pc_r },
-	{ 0x30, 0x30, tmpz84c011_0_pd_r },
-	{ 0x40, 0x40, tmpz84c011_0_pe_r },
-	{ 0x54, 0x54, tmpz84c011_0_dir_pa_r },
-	{ 0x55, 0x55, tmpz84c011_0_dir_pb_r },
-	{ 0x56, 0x56, tmpz84c011_0_dir_pc_r },
-	{ 0x34, 0x34, tmpz84c011_0_dir_pd_r },
-	{ 0x44, 0x44, tmpz84c011_0_dir_pe_r },
-
-	{ 0xc0, 0xc0, sailorws_gfxbusy_0_r },
-	{ 0xc1, 0xc1, sailorws_gfxrom_0_r },
-PORT_END
-
-static PORT_WRITE_START( writeport_ngpgal )
-	{ 0x10, 0x13, z80ctc_0_w },
-	{ 0x50, 0x50, tmpz84c011_0_pa_w },
-	{ 0x51, 0x51, tmpz84c011_0_pb_w },
-	{ 0x52, 0x52, tmpz84c011_0_pc_w },
-	{ 0x30, 0x30, tmpz84c011_0_pd_w },
-	{ 0x40, 0x40, tmpz84c011_0_pe_w },
-	{ 0x54, 0x54, tmpz84c011_0_dir_pa_w },
-	{ 0x55, 0x55, tmpz84c011_0_dir_pb_w },
-	{ 0x56, 0x56, tmpz84c011_0_dir_pc_w },
-	{ 0x34, 0x34, tmpz84c011_0_dir_pd_w },
-	{ 0x44, 0x44, tmpz84c011_0_dir_pe_w },
-
-	{ 0xd0, 0xdf, sailorws_paltbl_0_w },
-
-	{ 0xc0, 0xc0, sailorws_gfxflag_0_w },
-	{ 0xc1, 0xc2, sailorws_scrollx_0_w },
-	{ 0xc3, 0xc4, sailorws_scrolly_0_w },
-	{ 0xc5, 0xc7, sailorws_radr_0_w },
-	{ 0xc8, 0xc8, sailorws_sizex_0_w },
-	{ 0xc9, 0xc9, sailorws_sizey_0_w },
-	{ 0xca, 0xcb, sailorws_drawx_0_w },
-	{ 0xcc, 0xcd, sailorws_drawy_0_w },
-	{ 0xcf, 0xcf, IOWP_NOP },
-
-	{ 0xa0, 0xa0, sailorws_sound_w },
-	{ 0xa4, 0xa4, IOWP_NOP },
-	{ 0xa8, 0xa8, IOWP_NOP },
-	{ 0xb0, 0xb0, sailorws_inputportsel_w },
-PORT_END
-
-
-static PORT_READ_START( readport_mjgottsu )
-	{ 0x10, 0x13, z80ctc_0_r },
-	{ 0x50, 0x50, tmpz84c011_0_pa_r },
-	{ 0x51, 0x51, tmpz84c011_0_pb_r },
-	{ 0x52, 0x52, tmpz84c011_0_pc_r },
-	{ 0x30, 0x30, tmpz84c011_0_pd_r },
-	{ 0x40, 0x40, tmpz84c011_0_pe_r },
-	{ 0x54, 0x54, tmpz84c011_0_dir_pa_r },
-	{ 0x55, 0x55, tmpz84c011_0_dir_pb_r },
-	{ 0x56, 0x56, tmpz84c011_0_dir_pc_r },
-	{ 0x34, 0x34, tmpz84c011_0_dir_pd_r },
-	{ 0x44, 0x44, tmpz84c011_0_dir_pe_r },
-
-	{ 0x80, 0x80, sailorws_gfxbusy_0_r },
-	{ 0x81, 0x81, sailorws_gfxrom_0_r },
-PORT_END
-
-static PORT_WRITE_START( writeport_mjgottsu )
-	{ 0x10, 0x13, z80ctc_0_w },
-	{ 0x50, 0x50, tmpz84c011_0_pa_w },
-	{ 0x51, 0x51, tmpz84c011_0_pb_w },
-	{ 0x52, 0x52, tmpz84c011_0_pc_w },
-	{ 0x30, 0x30, tmpz84c011_0_pd_w },
-	{ 0x40, 0x40, tmpz84c011_0_pe_w },
-	{ 0x54, 0x54, tmpz84c011_0_dir_pa_w },
-	{ 0x55, 0x55, tmpz84c011_0_dir_pb_w },
-	{ 0x56, 0x56, tmpz84c011_0_dir_pc_w },
-	{ 0x34, 0x34, tmpz84c011_0_dir_pd_w },
-	{ 0x44, 0x44, tmpz84c011_0_dir_pe_w },
-
-	{ 0x90, 0x9f, sailorws_paltbl_0_w },
-
-	{ 0x80, 0x80, sailorws_gfxflag_0_w },
-	{ 0x81, 0x82, sailorws_scrollx_0_w },
-	{ 0x83, 0x84, sailorws_scrolly_0_w },
-	{ 0x85, 0x87, sailorws_radr_0_w },
-	{ 0x88, 0x88, sailorws_sizex_0_w },
-	{ 0x89, 0x89, sailorws_sizey_0_w },
-	{ 0x8a, 0x8b, sailorws_drawx_0_w },
-	{ 0x8c, 0x8d, sailorws_drawy_0_w },
-	{ 0x8f, 0x8f, IOWP_NOP },
-
-	{ 0xa0, 0xa0, sailorws_sound_w },
-	{ 0xa4, 0xa4, IOWP_NOP },
-	{ 0xa8, 0xa8, IOWP_NOP },
-	{ 0xb0, 0xb0, sailorws_inputportsel_w },
-PORT_END
-
-
-static PORT_READ_START( readport_cmehyou )
-	{ 0x10, 0x13, z80ctc_0_r },
-	{ 0x50, 0x50, tmpz84c011_0_pa_r },
-	{ 0x51, 0x51, tmpz84c011_0_pb_r },
-	{ 0x52, 0x52, tmpz84c011_0_pc_r },
-	{ 0x30, 0x30, tmpz84c011_0_pd_r },
-	{ 0x40, 0x40, tmpz84c011_0_pe_r },
-	{ 0x54, 0x54, tmpz84c011_0_dir_pa_r },
-	{ 0x55, 0x55, tmpz84c011_0_dir_pb_r },
-	{ 0x56, 0x56, tmpz84c011_0_dir_pc_r },
-	{ 0x34, 0x34, tmpz84c011_0_dir_pd_r },
-	{ 0x44, 0x44, tmpz84c011_0_dir_pe_r },
-
-	{ 0xc0, 0xc0, sailorws_gfxbusy_0_r },
-	{ 0xc1, 0xc1, sailorws_gfxrom_0_r },
-PORT_END
-
-static PORT_WRITE_START( writeport_cmehyou )
-	{ 0x10, 0x13, z80ctc_0_w },
-	{ 0x50, 0x50, tmpz84c011_0_pa_w },
-	{ 0x51, 0x51, tmpz84c011_0_pb_w },
-	{ 0x52, 0x52, tmpz84c011_0_pc_w },
-	{ 0x30, 0x30, tmpz84c011_0_pd_w },
-	{ 0x40, 0x40, tmpz84c011_0_pe_w },
-	{ 0x54, 0x54, tmpz84c011_0_dir_pa_w },
-	{ 0x55, 0x55, tmpz84c011_0_dir_pb_w },
-	{ 0x56, 0x56, tmpz84c011_0_dir_pc_w },
-	{ 0x34, 0x34, tmpz84c011_0_dir_pd_w },
-	{ 0x44, 0x44, tmpz84c011_0_dir_pe_w },
-
-	{ 0xd0, 0xdf, sailorws_paltbl_0_w },
-
-	{ 0xc0, 0xc0, sailorws_gfxflag_0_w },
-	{ 0xc1, 0xc2, sailorws_scrollx_0_w },
-	{ 0xc3, 0xc4, sailorws_scrolly_0_w },
-	{ 0xc5, 0xc7, sailorws_radr_0_w },
-	{ 0xc8, 0xc8, sailorws_sizex_0_w },
-	{ 0xc9, 0xc9, sailorws_sizey_0_w },
-	{ 0xca, 0xcb, sailorws_drawx_0_w },
-	{ 0xcc, 0xcd, sailorws_drawy_0_w },
-	{ 0xcf, 0xcf, IOWP_NOP },
-
-	{ 0xa0, 0xa0, sailorws_sound_w },
-	{ 0xa8, 0xa8, IOWP_NOP },
-	{ 0xb0, 0xb0, sailorws_inputportsel_w },
-	{ 0xb4, 0xb4, IOWP_NOP },
-PORT_END
-
-
-static PORT_READ_START( readport_mjkoiura )
-	{ 0x10, 0x13, z80ctc_0_r },
-	{ 0x50, 0x50, tmpz84c011_0_pa_r },
-	{ 0x51, 0x51, tmpz84c011_0_pb_r },
-	{ 0x52, 0x52, tmpz84c011_0_pc_r },
-	{ 0x30, 0x30, tmpz84c011_0_pd_r },
-	{ 0x40, 0x40, tmpz84c011_0_pe_r },
-	{ 0x54, 0x54, tmpz84c011_0_dir_pa_r },
-	{ 0x55, 0x55, tmpz84c011_0_dir_pb_r },
-	{ 0x56, 0x56, tmpz84c011_0_dir_pc_r },
-	{ 0x34, 0x34, tmpz84c011_0_dir_pd_r },
-	{ 0x44, 0x44, tmpz84c011_0_dir_pe_r },
-
-	{ 0x80, 0x80, sailorws_gfxbusy_0_r },
-	{ 0x81, 0x81, sailorws_gfxrom_0_r },
-PORT_END
-
-static PORT_WRITE_START( writeport_mjkoiura )
-	{ 0x10, 0x13, z80ctc_0_w },
-	{ 0x50, 0x50, tmpz84c011_0_pa_w },
-	{ 0x51, 0x51, tmpz84c011_0_pb_w },
-	{ 0x52, 0x52, tmpz84c011_0_pc_w },
-	{ 0x30, 0x30, tmpz84c011_0_pd_w },
-	{ 0x40, 0x40, tmpz84c011_0_pe_w },
-	{ 0x54, 0x54, tmpz84c011_0_dir_pa_w },
-	{ 0x55, 0x55, tmpz84c011_0_dir_pb_w },
-	{ 0x56, 0x56, tmpz84c011_0_dir_pc_w },
-	{ 0x34, 0x34, tmpz84c011_0_dir_pd_w },
-	{ 0x44, 0x44, tmpz84c011_0_dir_pe_w },
-
-	{ 0x90, 0x9f, sailorws_paltbl_0_w },
-
-	{ 0x80, 0x80, sailorws_gfxflag_0_w },
-	{ 0x81, 0x82, sailorws_scrollx_0_w },
-	{ 0x83, 0x84, sailorws_scrolly_0_w },
-	{ 0x85, 0x87, sailorws_radr_0_w },
-	{ 0x88, 0x88, sailorws_sizex_0_w },
-	{ 0x89, 0x89, sailorws_sizey_0_w },
-	{ 0x8a, 0x8b, sailorws_drawx_0_w },
-	{ 0x8c, 0x8d, sailorws_drawy_0_w },
-	{ 0x8f, 0x8f, IOWP_NOP },
-
-	{ 0xa0, 0xa0, sailorws_sound_w },
-	{ 0xa4, 0xa4, IOWP_NOP },
-	{ 0xa8, 0xa8, IOWP_NOP },
-	{ 0xb0, 0xb0, sailorws_inputportsel_w },
-PORT_END
-
-
-static PORT_READ_START( readport_mscoutm )
-	{ 0x10, 0x13, z80ctc_0_r },
-	{ 0x50, 0x50, tmpz84c011_0_pa_r },
-	{ 0x51, 0x51, tmpz84c011_0_pb_r },
-	{ 0x52, 0x52, tmpz84c011_0_pc_r },
-	{ 0x30, 0x30, tmpz84c011_0_pd_r },
-	{ 0x40, 0x40, tmpz84c011_0_pe_r },
-	{ 0x54, 0x54, tmpz84c011_0_dir_pa_r },
-	{ 0x55, 0x55, tmpz84c011_0_dir_pb_r },
-	{ 0x56, 0x56, tmpz84c011_0_dir_pc_r },
-	{ 0x34, 0x34, tmpz84c011_0_dir_pd_r },
-	{ 0x44, 0x44, tmpz84c011_0_dir_pe_r },
-
-	{ 0x80, 0x80, mscoutm_dipsw_1_r },
-	{ 0x82, 0x82, mscoutm_dipsw_0_r },
-	{ 0xc0, 0xc0, sailorws_gfxbusy_0_r },
-	{ 0xc1, 0xc1, sailorws_gfxrom_0_r },
-	{ 0xe0, 0xe0, sailorws_gfxbusy_1_r },
-	{ 0xe1, 0xe1, sailorws_gfxrom_1_r },
-PORT_END
-
-static PORT_WRITE_START( writeport_mscoutm )
-	{ 0x10, 0x13, z80ctc_0_w },
-	{ 0x50, 0x50, tmpz84c011_0_pa_w },
-	{ 0x51, 0x51, tmpz84c011_0_pb_w },
-	{ 0x52, 0x52, tmpz84c011_0_pc_w },
-	{ 0x30, 0x30, tmpz84c011_0_pd_w },
-	{ 0x40, 0x40, tmpz84c011_0_pe_w },
-	{ 0x54, 0x54, tmpz84c011_0_dir_pa_w },
-	{ 0x55, 0x55, tmpz84c011_0_dir_pb_w },
-	{ 0x56, 0x56, tmpz84c011_0_dir_pc_w },
-	{ 0x34, 0x34, tmpz84c011_0_dir_pd_w },
-	{ 0x44, 0x44, tmpz84c011_0_dir_pe_w },
-
-	{ 0xd0, 0xdf, sailorws_paltbl_0_w },
-	{ 0xf0, 0xff, sailorws_paltbl_1_w },
-
-	{ 0xa0, 0xa6, IOWP_NOP },			/* nb22090 param ?*/
-
-	{ 0xc0, 0xc0, sailorws_gfxflag_0_w },
-	{ 0xc1, 0xc2, sailorws_scrollx_0_w },
-	{ 0xc3, 0xc4, sailorws_scrolly_0_w },
-	{ 0xc5, 0xc7, sailorws_radr_0_w },
-	{ 0xc8, 0xc8, sailorws_sizex_0_w },
-	{ 0xc9, 0xc9, sailorws_sizey_0_w },
-	{ 0xca, 0xcb, sailorws_drawx_0_w },
-	{ 0xcc, 0xcd, sailorws_drawy_0_w },
-	{ 0xcf, 0xcf, IOWP_NOP },
-
-	{ 0xe0, 0xe0, sailorws_gfxflag_1_w },
-	{ 0xe1, 0xe2, sailorws_scrollx_1_w },
-	{ 0xe3, 0xe4, sailorws_scrolly_1_w },
-	{ 0xe5, 0xe7, sailorws_radr_1_w },
-	{ 0xe8, 0xe8, sailorws_sizex_1_w },
-	{ 0xe9, 0xe9, sailorws_sizey_1_w },
-	{ 0xea, 0xeb, sailorws_drawx_1_w },
-	{ 0xec, 0xed, sailorws_drawy_1_w },
-	{ 0xef, 0xef, IOWP_NOP },
-
-	{ 0x84, 0x84, sailorws_sound_w },
-PORT_END
-
-
-static PORT_READ_START( readport_imekura )
-	{ 0x10, 0x13, z80ctc_0_r },
-	{ 0x50, 0x50, tmpz84c011_0_pa_r },
-	{ 0x51, 0x51, tmpz84c011_0_pb_r },
-	{ 0x52, 0x52, tmpz84c011_0_pc_r },
-	{ 0x30, 0x30, tmpz84c011_0_pd_r },
-	{ 0x40, 0x40, tmpz84c011_0_pe_r },
-	{ 0x54, 0x54, tmpz84c011_0_dir_pa_r },
-	{ 0x55, 0x55, tmpz84c011_0_dir_pb_r },
-	{ 0x56, 0x56, tmpz84c011_0_dir_pc_r },
-	{ 0x34, 0x34, tmpz84c011_0_dir_pd_r },
-	{ 0x44, 0x44, tmpz84c011_0_dir_pe_r },
-
-	{ 0x80, 0x80, mscoutm_dipsw_1_r },
-	{ 0x82, 0x82, mscoutm_dipsw_0_r },
-	{ 0xc0, 0xc0, sailorws_gfxbusy_0_r },
-	{ 0xc1, 0xc1, sailorws_gfxrom_0_r },
-	{ 0xe0, 0xe0, sailorws_gfxbusy_1_r },
-	{ 0xe1, 0xe1, sailorws_gfxrom_1_r },
-PORT_END
-
-static PORT_WRITE_START( writeport_imekura )
-	{ 0x10, 0x13, z80ctc_0_w },
-	{ 0x50, 0x50, tmpz84c011_0_pa_w },
-	{ 0x51, 0x51, tmpz84c011_0_pb_w },
-	{ 0x52, 0x52, tmpz84c011_0_pc_w },
-	{ 0x30, 0x30, tmpz84c011_0_pd_w },
-	{ 0x40, 0x40, tmpz84c011_0_pe_w },
-	{ 0x54, 0x54, tmpz84c011_0_dir_pa_w },
-	{ 0x55, 0x55, tmpz84c011_0_dir_pb_w },
-	{ 0x56, 0x56, tmpz84c011_0_dir_pc_w },
-	{ 0x34, 0x34, tmpz84c011_0_dir_pd_w },
-	{ 0x44, 0x44, tmpz84c011_0_dir_pe_w },
-
-	{ 0xd0, 0xdf, sailorws_paltbl_0_w },
-	{ 0xf0, 0xff, sailorws_paltbl_1_w },
-
-	{ 0xb0, 0xb6, IOWP_NOP },			/* nb22090 param ?*/
-
-	{ 0xc0, 0xc0, sailorws_gfxflag_0_w },
-	{ 0xc1, 0xc2, sailorws_scrollx_0_w },
-	{ 0xc3, 0xc4, sailorws_scrolly_0_w },
-	{ 0xc5, 0xc7, sailorws_radr_0_w },
-	{ 0xc8, 0xc8, sailorws_sizex_0_w },
-	{ 0xc9, 0xc9, sailorws_sizey_0_w },
-	{ 0xca, 0xcb, sailorws_drawx_0_w },
-	{ 0xcc, 0xcd, sailorws_drawy_0_w },
-	{ 0xcf, 0xcf, IOWP_NOP },
-
-	{ 0xe0, 0xe0, sailorws_gfxflag_1_w },
-	{ 0xe1, 0xe2, sailorws_scrollx_1_w },
-	{ 0xe3, 0xe4, sailorws_scrolly_1_w },
-	{ 0xe5, 0xe7, sailorws_radr_1_w },
-	{ 0xe8, 0xe8, sailorws_sizex_1_w },
-	{ 0xe9, 0xe9, sailorws_sizey_1_w },
-	{ 0xea, 0xeb, sailorws_drawx_1_w },
-	{ 0xec, 0xed, sailorws_drawy_1_w },
-	{ 0xef, 0xef, IOWP_NOP },
-
-	{ 0x84, 0x84, sailorws_sound_w },
-PORT_END
-
-
-static PORT_READ_START( readport_mjegolf )
-	{ 0x10, 0x13, z80ctc_0_r },
-	{ 0x50, 0x50, tmpz84c011_0_pa_r },
-	{ 0x51, 0x51, tmpz84c011_0_pb_r },
-	{ 0x52, 0x52, tmpz84c011_0_pc_r },
-	{ 0x30, 0x30, tmpz84c011_0_pd_r },
-	{ 0x40, 0x40, tmpz84c011_0_pe_r },
-	{ 0x54, 0x54, tmpz84c011_0_dir_pa_r },
-	{ 0x55, 0x55, tmpz84c011_0_dir_pb_r },
-	{ 0x56, 0x56, tmpz84c011_0_dir_pc_r },
-	{ 0x34, 0x34, tmpz84c011_0_dir_pd_r },
-	{ 0x44, 0x44, tmpz84c011_0_dir_pe_r },
-
-	{ 0xe0, 0xe0, mscoutm_dipsw_1_r },
-	{ 0xe2, 0xe2, mscoutm_dipsw_0_r },
-	{ 0xa0, 0xa0, sailorws_gfxbusy_0_r },
-	{ 0xa1, 0xa1, sailorws_gfxrom_0_r },
-	{ 0xc0, 0xc0, sailorws_gfxbusy_1_r },
-	{ 0xc1, 0xc1, sailorws_gfxrom_1_r },
-PORT_END
-
-static PORT_WRITE_START( writeport_mjegolf )
-	{ 0x10, 0x13, z80ctc_0_w },
-	{ 0x50, 0x50, tmpz84c011_0_pa_w },
-	{ 0x51, 0x51, tmpz84c011_0_pb_w },
-	{ 0x52, 0x52, tmpz84c011_0_pc_w },
-	{ 0x30, 0x30, tmpz84c011_0_pd_w },
-	{ 0x40, 0x40, tmpz84c011_0_pe_w },
-	{ 0x54, 0x54, tmpz84c011_0_dir_pa_w },
-	{ 0x55, 0x55, tmpz84c011_0_dir_pb_w },
-	{ 0x56, 0x56, tmpz84c011_0_dir_pc_w },
-	{ 0x34, 0x34, tmpz84c011_0_dir_pd_w },
-	{ 0x44, 0x44, tmpz84c011_0_dir_pe_w },
-
-	{ 0xb0, 0xbf, sailorws_paltbl_0_w },
-	{ 0xd0, 0xdf, sailorws_paltbl_1_w },
-
-	{ 0x80, 0x86, IOWP_NOP },			/* nb22090 param ?*/
-
-	{ 0xa0, 0xa0, sailorws_gfxflag_0_w },
-	{ 0xa1, 0xa2, sailorws_scrollx_0_w },
-	{ 0xa3, 0xa4, sailorws_scrolly_0_w },
-	{ 0xa5, 0xa7, sailorws_radr_0_w },
-	{ 0xa8, 0xa8, sailorws_sizex_0_w },
-	{ 0xa9, 0xa9, sailorws_sizey_0_w },
-	{ 0xaa, 0xab, sailorws_drawx_0_w },
-	{ 0xac, 0xad, sailorws_drawy_0_w },
-	{ 0xaf, 0xaf, IOWP_NOP },
-
-	{ 0xc0, 0xc0, sailorws_gfxflag_1_w },
-	{ 0xc1, 0xc2, sailorws_scrollx_1_w },
-	{ 0xc3, 0xc4, sailorws_scrolly_1_w },
-	{ 0xc5, 0xc7, sailorws_radr_1_w },
-	{ 0xc8, 0xc8, sailorws_sizex_1_w },
-	{ 0xc9, 0xc9, sailorws_sizey_1_w },
-	{ 0xca, 0xcb, sailorws_drawx_1_w },
-	{ 0xcc, 0xcd, sailorws_drawy_1_w },
-	{ 0xcf, 0xcf, IOWP_NOP },
-
-	{ 0xe4, 0xe4, sailorws_sound_w },
-PORT_END
-
-
-static PORT_READ_START( sound_readport )
-	{ 0x10, 0x13, z80ctc_1_r },
-	{ 0x50, 0x50, tmpz84c011_1_pa_r },
-	{ 0x51, 0x51, tmpz84c011_1_pb_r },
-	{ 0x52, 0x52, tmpz84c011_1_pc_r },
-	{ 0x30, 0x30, tmpz84c011_1_pd_r },
-	{ 0x40, 0x40, tmpz84c011_1_pe_r },
-	{ 0x54, 0x54, tmpz84c011_1_dir_pa_r },
-	{ 0x55, 0x55, tmpz84c011_1_dir_pb_r },
-	{ 0x56, 0x56, tmpz84c011_1_dir_pc_r },
-	{ 0x34, 0x34, tmpz84c011_1_dir_pd_r },
-	{ 0x44, 0x44, tmpz84c011_1_dir_pe_r },
-PORT_END
-
-static PORT_WRITE_START( sound_writeport )
-	{ 0x10, 0x13, z80ctc_1_w },
-	{ 0x50, 0x50, tmpz84c011_1_pa_w },
-	{ 0x51, 0x51, tmpz84c011_1_pb_w },
-	{ 0x52, 0x52, tmpz84c011_1_pc_w },
-	{ 0x30, 0x30, tmpz84c011_1_pd_w },
-	{ 0x40, 0x40, tmpz84c011_1_pe_w },
-	{ 0x54, 0x54, tmpz84c011_1_dir_pa_w },
-	{ 0x55, 0x55, tmpz84c011_1_dir_pb_w },
-	{ 0x56, 0x56, tmpz84c011_1_dir_pc_w },
-	{ 0x34, 0x34, tmpz84c011_1_dir_pd_w },
-	{ 0x44, 0x44, tmpz84c011_1_dir_pe_w },
-
-	{ 0x80, 0x80, YM3812_control_port_0_w },
-	{ 0x81, 0x81, YM3812_write_port_0_w },
-PORT_END
+static ADDRESS_MAP_START( map_sailorws, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xefff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xf000, 0xf1ff) AM_READWRITE(sailorws_palette_r, sailorws_palette_w)
+	AM_RANGE(0xf800, 0xffff) AM_RAM AM_BASE(&sailorws_nvram) AM_SIZE(&sailorws_nvram_size)
+ADDRESS_MAP_END
+
+static ADDRESS_MAP_START( map_mjuraden, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xefff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xf200, 0xf3ff) AM_READWRITE(sailorws_palette_r, sailorws_palette_w)
+	AM_RANGE(0xf800, 0xffff) AM_RAM
+ADDRESS_MAP_END
+
+static ADDRESS_MAP_START( map_koinomp, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xdfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xe000, 0xe1ff) AM_READWRITE(sailorws_palette_r, sailorws_palette_w)
+	AM_RANGE(0xe800, 0xefff) AM_RAM AM_BASE(&sailorws_nvram) AM_SIZE(&sailorws_nvram_size)
+ADDRESS_MAP_END
+
+static ADDRESS_MAP_START( map_ngpgal, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xcfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xd000, 0xd1ff) AM_READWRITE(sailorws_palette_r, sailorws_palette_w)
+	AM_RANGE(0xd800, 0xdfff) AM_RAM
+ADDRESS_MAP_END
+
+static ADDRESS_MAP_START( map_mscoutm, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xdfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xe000, 0xe5ff) AM_RAM
+	AM_RANGE(0xe600, 0xebff) AM_READWRITE(mscoutm_palette_r, mscoutm_palette_w)
+	AM_RANGE(0xec00, 0xf1ff) AM_RAM
+	AM_RANGE(0xf200, 0xffff) AM_RAM
+ADDRESS_MAP_END
+
+static ADDRESS_MAP_START( map_mjegolf, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xdfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xe000, 0xe5ff) AM_READWRITE(mscoutm_palette_r, mscoutm_palette_w)
+	AM_RANGE(0xe600, 0xebff) AM_RAM
+	AM_RANGE(0xec00, 0xf1ff) AM_RAM
+	AM_RANGE(0xf200, 0xffff) AM_RAM
+ADDRESS_MAP_END
+
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x77ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x7800, 0x7fff) AM_RAM
+	AM_RANGE(0x8000, 0xffff) AM_READ(MRA8_BANK1)
+ADDRESS_MAP_END
+
+
+static ADDRESS_MAP_START( portmap_mjuraden, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x10, 0x13) AM_READWRITE(z80ctc_0_r, z80ctc_0_w)
+	AM_RANGE(0x50, 0x50) AM_READWRITE(tmpz84c011_0_pa_r, tmpz84c011_0_pa_w)
+	AM_RANGE(0x51, 0x51) AM_READWRITE(tmpz84c011_0_pb_r, tmpz84c011_0_pb_w)
+	AM_RANGE(0x52, 0x52) AM_READWRITE(tmpz84c011_0_pc_r, tmpz84c011_0_pc_w)
+	AM_RANGE(0x30, 0x30) AM_READWRITE(tmpz84c011_0_pd_r, tmpz84c011_0_pd_w)
+	AM_RANGE(0x40, 0x40) AM_READWRITE(tmpz84c011_0_pe_r, tmpz84c011_0_pe_w)
+	AM_RANGE(0x54, 0x54) AM_READWRITE(tmpz84c011_0_dir_pa_r, tmpz84c011_0_dir_pa_w)
+	AM_RANGE(0x55, 0x55) AM_READWRITE(tmpz84c011_0_dir_pb_r, tmpz84c011_0_dir_pb_w)
+	AM_RANGE(0x56, 0x56) AM_READWRITE(tmpz84c011_0_dir_pc_r, tmpz84c011_0_dir_pc_w)
+	AM_RANGE(0x34, 0x34) AM_READWRITE(tmpz84c011_0_dir_pd_r, tmpz84c011_0_dir_pd_w)
+	AM_RANGE(0x44, 0x44) AM_READWRITE(tmpz84c011_0_dir_pe_r, tmpz84c011_0_dir_pe_w)
+
+	AM_RANGE(0x90, 0x9f) AM_WRITE(sailorws_paltbl_0_w)
+
+	AM_RANGE(0x80, 0x80) AM_READWRITE(sailorws_gfxbusy_0_r, sailorws_gfxflag_0_w)
+	AM_RANGE(0x81, 0x81) AM_READ(sailorws_gfxrom_0_r)
+	AM_RANGE(0x81, 0x82) AM_WRITE(sailorws_scrollx_0_w)
+	AM_RANGE(0x83, 0x84) AM_WRITE(sailorws_scrolly_0_w)
+	AM_RANGE(0x85, 0x87) AM_WRITE(sailorws_radr_0_w)
+	AM_RANGE(0x88, 0x88) AM_WRITE(sailorws_sizex_0_w)
+	AM_RANGE(0x89, 0x89) AM_WRITE(sailorws_sizey_0_w)
+	AM_RANGE(0x8a, 0x8b) AM_WRITE(sailorws_drawx_0_w)
+	AM_RANGE(0x8c, 0x8d) AM_WRITE(sailorws_drawy_0_w)
+	AM_RANGE(0x8f, 0x8f) AM_WRITE(MWA8_NOP)
+
+	AM_RANGE(0xb0, 0xb0) AM_WRITE(sailorws_sound_w)
+	AM_RANGE(0xb2, 0xb2) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xb4, 0xb4) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xb6, 0xb6) AM_WRITE(sailorws_inputportsel_w)
+ADDRESS_MAP_END
+
+
+static ADDRESS_MAP_START( portmap_koinomp, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x10, 0x13) AM_READWRITE(z80ctc_0_r, z80ctc_0_w)
+	AM_RANGE(0x50, 0x50) AM_READWRITE(tmpz84c011_0_pa_r, tmpz84c011_0_pa_w)
+	AM_RANGE(0x51, 0x51) AM_READWRITE(tmpz84c011_0_pb_r, tmpz84c011_0_pb_w)
+	AM_RANGE(0x52, 0x52) AM_READWRITE(tmpz84c011_0_pc_r, tmpz84c011_0_pc_w)
+	AM_RANGE(0x30, 0x30) AM_READWRITE(tmpz84c011_0_pd_r, tmpz84c011_0_pd_w)
+	AM_RANGE(0x40, 0x40) AM_READWRITE(tmpz84c011_0_pe_r, tmpz84c011_0_pe_w)
+	AM_RANGE(0x54, 0x54) AM_READWRITE(tmpz84c011_0_dir_pa_r, tmpz84c011_0_dir_pa_w)
+	AM_RANGE(0x55, 0x55) AM_READWRITE(tmpz84c011_0_dir_pb_r, tmpz84c011_0_dir_pb_w)
+	AM_RANGE(0x56, 0x56) AM_READWRITE(tmpz84c011_0_dir_pc_r, tmpz84c011_0_dir_pc_w)
+	AM_RANGE(0x34, 0x34) AM_READWRITE(tmpz84c011_0_dir_pd_r, tmpz84c011_0_dir_pd_w)
+	AM_RANGE(0x44, 0x44) AM_READWRITE(tmpz84c011_0_dir_pe_r, tmpz84c011_0_dir_pe_w)
+
+	AM_RANGE(0x90, 0x9f) AM_WRITE(sailorws_paltbl_0_w)
+	AM_RANGE(0xb0, 0xbf) AM_WRITE(sailorws_paltbl_1_w)
+
+	AM_RANGE(0x80, 0x80) AM_READWRITE(sailorws_gfxbusy_0_r, sailorws_gfxflag_0_w)
+	AM_RANGE(0x81, 0x81) AM_READ(sailorws_gfxrom_0_r)
+	AM_RANGE(0x81, 0x82) AM_WRITE(sailorws_scrollx_0_w)
+	AM_RANGE(0x83, 0x84) AM_WRITE(sailorws_scrolly_0_w)
+	AM_RANGE(0x85, 0x87) AM_WRITE(sailorws_radr_0_w)
+	AM_RANGE(0x88, 0x88) AM_WRITE(sailorws_sizex_0_w)
+	AM_RANGE(0x89, 0x89) AM_WRITE(sailorws_sizey_0_w)
+	AM_RANGE(0x8a, 0x8b) AM_WRITE(sailorws_drawx_0_w)
+	AM_RANGE(0x8c, 0x8d) AM_WRITE(sailorws_drawy_0_w)
+	AM_RANGE(0x8f, 0x8f) AM_WRITE(MWA8_NOP)
+
+	AM_RANGE(0xa0, 0xa0) AM_READWRITE(sailorws_gfxbusy_1_r, sailorws_gfxflag_1_w)
+	AM_RANGE(0xa1, 0xa1) AM_READ(sailorws_gfxrom_1_r)
+	AM_RANGE(0xa1, 0xa2) AM_WRITE(sailorws_scrollx_1_w)
+	AM_RANGE(0xa3, 0xa4) AM_WRITE(sailorws_scrolly_1_w)
+	AM_RANGE(0xa5, 0xa7) AM_WRITE(sailorws_radr_1_w)
+	AM_RANGE(0xa8, 0xa8) AM_WRITE(sailorws_sizex_1_w)
+	AM_RANGE(0xa9, 0xa9) AM_WRITE(sailorws_sizey_1_w)
+	AM_RANGE(0xaa, 0xab) AM_WRITE(sailorws_drawx_1_w)
+	AM_RANGE(0xac, 0xad) AM_WRITE(sailorws_drawy_1_w)
+	AM_RANGE(0xaf, 0xaf) AM_WRITE(MWA8_NOP)
+
+	AM_RANGE(0xc0, 0xc0) AM_WRITE(sailorws_sound_w)
+	AM_RANGE(0xc2, 0xc2) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xc4, 0xc4) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xc6, 0xc6) AM_WRITE(sailorws_inputportsel_w)
+	AM_RANGE(0xcf, 0xcf) AM_WRITE(MWA8_NOP)
+ADDRESS_MAP_END
+
+
+static ADDRESS_MAP_START( portmap_patimono, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x10, 0x13) AM_READWRITE(z80ctc_0_r, z80ctc_0_w)
+	AM_RANGE(0x50, 0x50) AM_READWRITE(tmpz84c011_0_pa_r, tmpz84c011_0_pa_w)
+	AM_RANGE(0x51, 0x51) AM_READWRITE(tmpz84c011_0_pb_r, tmpz84c011_0_pb_w)
+	AM_RANGE(0x52, 0x52) AM_READWRITE(tmpz84c011_0_pc_r, tmpz84c011_0_pc_w)
+	AM_RANGE(0x30, 0x30) AM_READWRITE(tmpz84c011_0_pd_r, tmpz84c011_0_pd_w)
+	AM_RANGE(0x40, 0x40) AM_READWRITE(tmpz84c011_0_pe_r, tmpz84c011_0_pe_w)
+	AM_RANGE(0x54, 0x54) AM_READWRITE(tmpz84c011_0_dir_pa_r, tmpz84c011_0_dir_pa_w)
+	AM_RANGE(0x55, 0x55) AM_READWRITE(tmpz84c011_0_dir_pb_r, tmpz84c011_0_dir_pb_w)
+	AM_RANGE(0x56, 0x56) AM_READWRITE(tmpz84c011_0_dir_pc_r, tmpz84c011_0_dir_pc_w)
+	AM_RANGE(0x34, 0x34) AM_READWRITE(tmpz84c011_0_dir_pd_r, tmpz84c011_0_dir_pd_w)
+	AM_RANGE(0x44, 0x44) AM_READWRITE(tmpz84c011_0_dir_pe_r, tmpz84c011_0_dir_pe_w)
+
+	AM_RANGE(0x90, 0x9f) AM_WRITE(sailorws_paltbl_0_w)
+	AM_RANGE(0xd0, 0xdf) AM_WRITE(sailorws_paltbl_1_w)
+
+	AM_RANGE(0xc0, 0xc0) AM_READWRITE(sailorws_gfxbusy_0_r, sailorws_gfxflag_0_w)
+	AM_RANGE(0xc1, 0xc1) AM_READ(sailorws_gfxrom_0_r)
+	AM_RANGE(0xc1, 0xc2) AM_WRITE(sailorws_scrollx_0_w)
+	AM_RANGE(0xc3, 0xc4) AM_WRITE(sailorws_scrolly_0_w)
+	AM_RANGE(0xc5, 0xc7) AM_WRITE(sailorws_radr_0_w)
+	AM_RANGE(0xc8, 0xc8) AM_WRITE(sailorws_sizex_0_w)
+	AM_RANGE(0xc9, 0xc9) AM_WRITE(sailorws_sizey_0_w)
+	AM_RANGE(0xca, 0xcb) AM_WRITE(sailorws_drawx_0_w)
+	AM_RANGE(0xcc, 0xcd) AM_WRITE(sailorws_drawy_0_w)
+	AM_RANGE(0xcf, 0xcf) AM_WRITE(MWA8_NOP)
+
+	AM_RANGE(0x80, 0x80) AM_READWRITE(sailorws_gfxbusy_1_r, sailorws_gfxflag_1_w)
+	AM_RANGE(0x81, 0x81) AM_READ(sailorws_gfxrom_1_r)
+	AM_RANGE(0x81, 0x82) AM_WRITE(sailorws_scrollx_1_w)
+	AM_RANGE(0x83, 0x84) AM_WRITE(sailorws_scrolly_1_w)
+	AM_RANGE(0x85, 0x87) AM_WRITE(sailorws_radr_1_w)
+	AM_RANGE(0x88, 0x88) AM_WRITE(sailorws_sizex_1_w)
+	AM_RANGE(0x89, 0x89) AM_WRITE(sailorws_sizey_1_w)
+	AM_RANGE(0x8a, 0x8b) AM_WRITE(sailorws_drawx_1_w)
+	AM_RANGE(0x8c, 0x8d) AM_WRITE(sailorws_drawy_1_w)
+	AM_RANGE(0x8f, 0x8f) AM_WRITE(MWA8_NOP)
+
+	AM_RANGE(0xa0, 0xa0) AM_WRITE(sailorws_sound_w)
+	AM_RANGE(0xa4, 0xa8) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xb0, 0xb8) AM_WRITE(sailorws_inputportsel_w)
+ADDRESS_MAP_END
+
+
+static ADDRESS_MAP_START( portmap_mmehyou, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x10, 0x13) AM_READWRITE(z80ctc_0_r, z80ctc_0_w)
+	AM_RANGE(0x50, 0x50) AM_READWRITE(tmpz84c011_0_pa_r, tmpz84c011_0_pa_w)
+	AM_RANGE(0x51, 0x51) AM_READWRITE(tmpz84c011_0_pb_r, tmpz84c011_0_pb_w)
+	AM_RANGE(0x52, 0x52) AM_READWRITE(tmpz84c011_0_pc_r, tmpz84c011_0_pc_w)
+	AM_RANGE(0x30, 0x30) AM_READWRITE(tmpz84c011_0_pd_r, tmpz84c011_0_pd_w)
+	AM_RANGE(0x40, 0x40) AM_READWRITE(tmpz84c011_0_pe_r, tmpz84c011_0_pe_w)
+	AM_RANGE(0x54, 0x54) AM_READWRITE(tmpz84c011_0_dir_pa_r, tmpz84c011_0_dir_pa_w)
+	AM_RANGE(0x55, 0x55) AM_READWRITE(tmpz84c011_0_dir_pb_r, tmpz84c011_0_dir_pb_w)
+	AM_RANGE(0x56, 0x56) AM_READWRITE(tmpz84c011_0_dir_pc_r, tmpz84c011_0_dir_pc_w)
+	AM_RANGE(0x34, 0x34) AM_READWRITE(tmpz84c011_0_dir_pd_r, tmpz84c011_0_dir_pd_w)
+	AM_RANGE(0x44, 0x44) AM_READWRITE(tmpz84c011_0_dir_pe_r, tmpz84c011_0_dir_pe_w)
+
+	AM_RANGE(0x90, 0x9f) AM_WRITE(sailorws_paltbl_0_w)
+
+	AM_RANGE(0x80, 0x80) AM_READWRITE(sailorws_gfxbusy_0_r, sailorws_gfxflag_0_w)
+	AM_RANGE(0x81, 0x81) AM_READ(sailorws_gfxrom_0_r)
+	AM_RANGE(0x81, 0x82) AM_WRITE(sailorws_scrollx_0_w)
+	AM_RANGE(0x83, 0x84) AM_WRITE(sailorws_scrolly_0_w)
+	AM_RANGE(0x85, 0x87) AM_WRITE(sailorws_radr_0_w)
+	AM_RANGE(0x88, 0x88) AM_WRITE(sailorws_sizex_0_w)
+	AM_RANGE(0x89, 0x89) AM_WRITE(sailorws_sizey_0_w)
+	AM_RANGE(0x8a, 0x8b) AM_WRITE(sailorws_drawx_0_w)
+	AM_RANGE(0x8c, 0x8d) AM_WRITE(sailorws_drawy_0_w)
+	AM_RANGE(0x8f, 0x8f) AM_WRITE(MWA8_NOP)
+
+	AM_RANGE(0xa0, 0xa0) AM_WRITE(sailorws_sound_w)
+	AM_RANGE(0xa4, 0xa4) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xa8, 0xa8) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xb0, 0xb0) AM_WRITE(sailorws_inputportsel_w)
+ADDRESS_MAP_END
+
+
+static ADDRESS_MAP_START( portmap_gal10ren, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x10, 0x13) AM_READWRITE(z80ctc_0_r, z80ctc_0_w)
+	AM_RANGE(0x50, 0x50) AM_READWRITE(tmpz84c011_0_pa_r, tmpz84c011_0_pa_w)
+	AM_RANGE(0x51, 0x51) AM_READWRITE(tmpz84c011_0_pb_r, tmpz84c011_0_pb_w)
+	AM_RANGE(0x52, 0x52) AM_READWRITE(tmpz84c011_0_pc_r, tmpz84c011_0_pc_w)
+	AM_RANGE(0x30, 0x30) AM_READWRITE(tmpz84c011_0_pd_r, tmpz84c011_0_pd_w)
+	AM_RANGE(0x40, 0x40) AM_READWRITE(tmpz84c011_0_pe_r, tmpz84c011_0_pe_w)
+	AM_RANGE(0x54, 0x54) AM_READWRITE(tmpz84c011_0_dir_pa_r, tmpz84c011_0_dir_pa_w)
+	AM_RANGE(0x55, 0x55) AM_READWRITE(tmpz84c011_0_dir_pb_r, tmpz84c011_0_dir_pb_w)
+	AM_RANGE(0x56, 0x56) AM_READWRITE(tmpz84c011_0_dir_pc_r, tmpz84c011_0_dir_pc_w)
+	AM_RANGE(0x34, 0x34) AM_READWRITE(tmpz84c011_0_dir_pd_r, tmpz84c011_0_dir_pd_w)
+	AM_RANGE(0x44, 0x44) AM_READWRITE(tmpz84c011_0_dir_pe_r, tmpz84c011_0_dir_pe_w)
+
+	AM_RANGE(0x70, 0x7f) AM_WRITE(sailorws_paltbl_0_w)
+	AM_RANGE(0xb0, 0xbf) AM_WRITE(sailorws_paltbl_1_w)
+
+	AM_RANGE(0x60, 0x60) AM_READWRITE(sailorws_gfxbusy_0_r, sailorws_gfxflag_0_w)
+	AM_RANGE(0x61, 0x61) AM_READ(sailorws_gfxrom_0_r)
+	AM_RANGE(0x61, 0x62) AM_WRITE(sailorws_scrollx_0_w)
+	AM_RANGE(0x63, 0x64) AM_WRITE(sailorws_scrolly_0_w)
+	AM_RANGE(0x65, 0x67) AM_WRITE(sailorws_radr_0_w)
+	AM_RANGE(0x68, 0x68) AM_WRITE(sailorws_sizex_0_w)
+	AM_RANGE(0x69, 0x69) AM_WRITE(sailorws_sizey_0_w)
+	AM_RANGE(0x6a, 0x6b) AM_WRITE(sailorws_drawx_0_w)
+	AM_RANGE(0x6c, 0x6d) AM_WRITE(sailorws_drawy_0_w)
+	AM_RANGE(0x6f, 0x6f) AM_WRITE(MWA8_NOP)
+
+	AM_RANGE(0xa0, 0xa0) AM_READWRITE(sailorws_gfxbusy_1_r, sailorws_gfxflag_1_w)
+	AM_RANGE(0xa1, 0xa1) AM_READ(sailorws_gfxrom_1_r)
+	AM_RANGE(0xa1, 0xa2) AM_WRITE(sailorws_scrollx_1_w)
+	AM_RANGE(0xa3, 0xa4) AM_WRITE(sailorws_scrolly_1_w)
+	AM_RANGE(0xa5, 0xa7) AM_WRITE(sailorws_radr_1_w)
+	AM_RANGE(0xa8, 0xa8) AM_WRITE(sailorws_sizex_1_w)
+	AM_RANGE(0xa9, 0xa9) AM_WRITE(sailorws_sizey_1_w)
+	AM_RANGE(0xaa, 0xab) AM_WRITE(sailorws_drawx_1_w)
+	AM_RANGE(0xac, 0xad) AM_WRITE(sailorws_drawy_1_w)
+	AM_RANGE(0xaf, 0xaf) AM_WRITE(MWA8_NOP)
+
+	AM_RANGE(0xc0, 0xc0) AM_WRITE(sailorws_sound_w)
+	AM_RANGE(0xc8, 0xc8) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xd0, 0xd0) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xd8, 0xd8) AM_WRITE(sailorws_inputportsel_w)
+ADDRESS_MAP_END
+
+
+static ADDRESS_MAP_START( portmap_renaiclb, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x10, 0x13) AM_READWRITE(z80ctc_0_r, z80ctc_0_w)
+	AM_RANGE(0x50, 0x50) AM_READWRITE(tmpz84c011_0_pa_r, tmpz84c011_0_pa_w)
+	AM_RANGE(0x51, 0x51) AM_READWRITE(tmpz84c011_0_pb_r, tmpz84c011_0_pb_w)
+	AM_RANGE(0x52, 0x52) AM_READWRITE(tmpz84c011_0_pc_r, tmpz84c011_0_pc_w)
+	AM_RANGE(0x30, 0x30) AM_READWRITE(tmpz84c011_0_pd_r, tmpz84c011_0_pd_w)
+	AM_RANGE(0x40, 0x40) AM_READWRITE(tmpz84c011_0_pe_r, tmpz84c011_0_pe_w)
+	AM_RANGE(0x54, 0x54) AM_READWRITE(tmpz84c011_0_dir_pa_r, tmpz84c011_0_dir_pa_w)
+	AM_RANGE(0x55, 0x55) AM_READWRITE(tmpz84c011_0_dir_pb_r, tmpz84c011_0_dir_pb_w)
+	AM_RANGE(0x56, 0x56) AM_READWRITE(tmpz84c011_0_dir_pc_r, tmpz84c011_0_dir_pc_w)
+	AM_RANGE(0x34, 0x34) AM_READWRITE(tmpz84c011_0_dir_pd_r, tmpz84c011_0_dir_pd_w)
+	AM_RANGE(0x44, 0x44) AM_READWRITE(tmpz84c011_0_dir_pe_r, tmpz84c011_0_dir_pe_w)
+
+	AM_RANGE(0x70, 0x7f) AM_WRITE(sailorws_paltbl_1_w)
+	AM_RANGE(0xf0, 0xff) AM_WRITE(sailorws_paltbl_0_w)
+
+	AM_RANGE(0x60, 0x60) AM_READWRITE(sailorws_gfxbusy_1_r, sailorws_gfxflag_1_w)
+	AM_RANGE(0x61, 0x61) AM_READ(sailorws_gfxrom_1_r)
+	AM_RANGE(0x61, 0x62) AM_WRITE(sailorws_scrollx_1_w)
+	AM_RANGE(0x63, 0x64) AM_WRITE(sailorws_scrolly_1_w)
+	AM_RANGE(0x65, 0x67) AM_WRITE(sailorws_radr_1_w)
+	AM_RANGE(0x68, 0x68) AM_WRITE(sailorws_sizex_1_w)
+	AM_RANGE(0x69, 0x69) AM_WRITE(sailorws_sizey_1_w)
+	AM_RANGE(0x6a, 0x6b) AM_WRITE(sailorws_drawx_1_w)
+	AM_RANGE(0x6c, 0x6d) AM_WRITE(sailorws_drawy_1_w)
+	AM_RANGE(0x6f, 0x6f) AM_WRITE(MWA8_NOP)
+
+	AM_RANGE(0xe0, 0xe0) AM_READWRITE(sailorws_gfxbusy_0_r, sailorws_gfxflag_0_w)
+	AM_RANGE(0xe1, 0xe1) AM_READ(sailorws_gfxrom_0_r)
+	AM_RANGE(0xe1, 0xe2) AM_WRITE(sailorws_scrollx_0_w)
+	AM_RANGE(0xe3, 0xe4) AM_WRITE(sailorws_scrolly_0_w)
+	AM_RANGE(0xe5, 0xe7) AM_WRITE(sailorws_radr_0_w)
+	AM_RANGE(0xe8, 0xe8) AM_WRITE(sailorws_sizex_0_w)
+	AM_RANGE(0xe9, 0xe9) AM_WRITE(sailorws_sizey_0_w)
+	AM_RANGE(0xea, 0xeb) AM_WRITE(sailorws_drawx_0_w)
+	AM_RANGE(0xec, 0xed) AM_WRITE(sailorws_drawy_0_w)
+	AM_RANGE(0xef, 0xef) AM_WRITE(MWA8_NOP)
+
+	AM_RANGE(0x20, 0x20) AM_WRITE(sailorws_sound_w)
+	AM_RANGE(0x24, 0x24) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0x28, 0x28) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0x2c, 0x2c) AM_WRITE(sailorws_inputportsel_w)
+ADDRESS_MAP_END
+
+
+static ADDRESS_MAP_START( portmap_mjlaman, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x10, 0x13) AM_READWRITE(z80ctc_0_r, z80ctc_0_w)
+	AM_RANGE(0x50, 0x50) AM_READWRITE(tmpz84c011_0_pa_r, tmpz84c011_0_pa_w)
+	AM_RANGE(0x51, 0x51) AM_READWRITE(tmpz84c011_0_pb_r, tmpz84c011_0_pb_w)
+	AM_RANGE(0x52, 0x52) AM_READWRITE(tmpz84c011_0_pc_r, tmpz84c011_0_pc_w)
+	AM_RANGE(0x30, 0x30) AM_READWRITE(tmpz84c011_0_pd_r, tmpz84c011_0_pd_w)
+	AM_RANGE(0x40, 0x40) AM_READWRITE(tmpz84c011_0_pe_r, tmpz84c011_0_pe_w)
+	AM_RANGE(0x54, 0x54) AM_READWRITE(tmpz84c011_0_dir_pa_r, tmpz84c011_0_dir_pa_w)
+	AM_RANGE(0x55, 0x55) AM_READWRITE(tmpz84c011_0_dir_pb_r, tmpz84c011_0_dir_pb_w)
+	AM_RANGE(0x56, 0x56) AM_READWRITE(tmpz84c011_0_dir_pc_r, tmpz84c011_0_dir_pc_w)
+	AM_RANGE(0x34, 0x34) AM_READWRITE(tmpz84c011_0_dir_pd_r, tmpz84c011_0_dir_pd_w)
+	AM_RANGE(0x44, 0x44) AM_READWRITE(tmpz84c011_0_dir_pe_r, tmpz84c011_0_dir_pe_w)
+
+	AM_RANGE(0x90, 0x9f) AM_WRITE(sailorws_paltbl_0_w)
+	AM_RANGE(0xf0, 0xff) AM_WRITE(sailorws_paltbl_1_w)
+
+	AM_RANGE(0x80, 0x80) AM_READWRITE(sailorws_gfxbusy_0_r, sailorws_gfxflag_0_w)
+	AM_RANGE(0x81, 0x81) AM_READ(sailorws_gfxrom_0_r)
+	AM_RANGE(0x81, 0x82) AM_WRITE(sailorws_scrollx_0_w)
+	AM_RANGE(0x83, 0x84) AM_WRITE(sailorws_scrolly_0_w)
+	AM_RANGE(0x85, 0x87) AM_WRITE(sailorws_radr_0_w)
+	AM_RANGE(0x88, 0x88) AM_WRITE(sailorws_sizex_0_w)
+	AM_RANGE(0x89, 0x89) AM_WRITE(sailorws_sizey_0_w)
+	AM_RANGE(0x8a, 0x8b) AM_WRITE(sailorws_drawx_0_w)
+	AM_RANGE(0x8c, 0x8d) AM_WRITE(sailorws_drawy_0_w)
+	AM_RANGE(0x8f, 0x8f) AM_WRITE(MWA8_NOP)
+
+	AM_RANGE(0xe0, 0xe0) AM_READWRITE(sailorws_gfxbusy_1_r, sailorws_gfxflag_1_w)
+	AM_RANGE(0xe1, 0xe1) AM_READ(sailorws_gfxrom_1_r)
+	AM_RANGE(0xe1, 0xe2) AM_WRITE(sailorws_scrollx_1_w)
+	AM_RANGE(0xe3, 0xe4) AM_WRITE(sailorws_scrolly_1_w)
+	AM_RANGE(0xe5, 0xe7) AM_WRITE(sailorws_radr_1_w)
+	AM_RANGE(0xe8, 0xe8) AM_WRITE(sailorws_sizex_1_w)
+	AM_RANGE(0xe9, 0xe9) AM_WRITE(sailorws_sizey_1_w)
+	AM_RANGE(0xea, 0xeb) AM_WRITE(sailorws_drawx_1_w)
+	AM_RANGE(0xec, 0xed) AM_WRITE(sailorws_drawy_1_w)
+	AM_RANGE(0xef, 0xef) AM_WRITE(MWA8_NOP)
+
+	AM_RANGE(0x20, 0x20) AM_WRITE(sailorws_sound_w)
+	AM_RANGE(0x22, 0x22) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0x24, 0x24) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0x26, 0x26) AM_WRITE(sailorws_inputportsel_w)
+ADDRESS_MAP_END
+
+
+static ADDRESS_MAP_START( portmap_mkeibaou, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x10, 0x13) AM_READWRITE(z80ctc_0_r, z80ctc_0_w)
+	AM_RANGE(0x50, 0x50) AM_READWRITE(tmpz84c011_0_pa_r, tmpz84c011_0_pa_w)
+	AM_RANGE(0x51, 0x51) AM_READWRITE(tmpz84c011_0_pb_r, tmpz84c011_0_pb_w)
+	AM_RANGE(0x52, 0x52) AM_READWRITE(tmpz84c011_0_pc_r, tmpz84c011_0_pc_w)
+	AM_RANGE(0x30, 0x30) AM_READWRITE(tmpz84c011_0_pd_r, tmpz84c011_0_pd_w)
+	AM_RANGE(0x40, 0x40) AM_READWRITE(tmpz84c011_0_pe_r, tmpz84c011_0_pe_w)
+	AM_RANGE(0x54, 0x54) AM_READWRITE(tmpz84c011_0_dir_pa_r, tmpz84c011_0_dir_pa_w)
+	AM_RANGE(0x55, 0x55) AM_READWRITE(tmpz84c011_0_dir_pb_r, tmpz84c011_0_dir_pb_w)
+	AM_RANGE(0x56, 0x56) AM_READWRITE(tmpz84c011_0_dir_pc_r, tmpz84c011_0_dir_pc_w)
+	AM_RANGE(0x34, 0x34) AM_READWRITE(tmpz84c011_0_dir_pd_r, tmpz84c011_0_dir_pd_w)
+	AM_RANGE(0x44, 0x44) AM_READWRITE(tmpz84c011_0_dir_pe_r, tmpz84c011_0_dir_pe_w)
+
+	AM_RANGE(0x90, 0x9f) AM_WRITE(sailorws_paltbl_0_w)
+	AM_RANGE(0xb0, 0xbf) AM_WRITE(sailorws_paltbl_1_w)
+
+	AM_RANGE(0x80, 0x80) AM_READWRITE(sailorws_gfxbusy_0_r, sailorws_gfxflag_0_w)
+	AM_RANGE(0x81, 0x81) AM_READ(sailorws_gfxrom_0_r)
+	AM_RANGE(0x81, 0x82) AM_WRITE(sailorws_scrollx_0_w)
+	AM_RANGE(0x83, 0x84) AM_WRITE(sailorws_scrolly_0_w)
+	AM_RANGE(0x85, 0x87) AM_WRITE(sailorws_radr_0_w)
+	AM_RANGE(0x88, 0x88) AM_WRITE(sailorws_sizex_0_w)
+	AM_RANGE(0x89, 0x89) AM_WRITE(sailorws_sizey_0_w)
+	AM_RANGE(0x8a, 0x8b) AM_WRITE(sailorws_drawx_0_w)
+	AM_RANGE(0x8c, 0x8d) AM_WRITE(sailorws_drawy_0_w)
+	AM_RANGE(0x8f, 0x8f) AM_WRITE(MWA8_NOP)
+
+	AM_RANGE(0xa0, 0xa0) AM_READWRITE(sailorws_gfxbusy_1_r, sailorws_gfxflag_1_w)
+	AM_RANGE(0xa1, 0xa1) AM_READ(sailorws_gfxrom_1_r)
+	AM_RANGE(0xa1, 0xa2) AM_WRITE(sailorws_scrollx_1_w)
+	AM_RANGE(0xa3, 0xa4) AM_WRITE(sailorws_scrolly_1_w)
+	AM_RANGE(0xa5, 0xa7) AM_WRITE(sailorws_radr_1_w)
+	AM_RANGE(0xa8, 0xa8) AM_WRITE(sailorws_sizex_1_w)
+	AM_RANGE(0xa9, 0xa9) AM_WRITE(sailorws_sizey_1_w)
+	AM_RANGE(0xaa, 0xab) AM_WRITE(sailorws_drawx_1_w)
+	AM_RANGE(0xac, 0xad) AM_WRITE(sailorws_drawy_1_w)
+	AM_RANGE(0xaf, 0xaf) AM_WRITE(MWA8_NOP)
+
+	AM_RANGE(0xd8, 0xd8) AM_WRITE(sailorws_sound_w)
+	AM_RANGE(0xda, 0xda) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xdc, 0xdc) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xde, 0xde) AM_WRITE(sailorws_inputportsel_w)
+ADDRESS_MAP_END
+
+
+static ADDRESS_MAP_START( portmap_pachiten, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x10, 0x13) AM_READWRITE(z80ctc_0_r, z80ctc_0_w)
+	AM_RANGE(0x50, 0x50) AM_READWRITE(tmpz84c011_0_pa_r, tmpz84c011_0_pa_w)
+	AM_RANGE(0x51, 0x51) AM_READWRITE(tmpz84c011_0_pb_r, tmpz84c011_0_pb_w)
+	AM_RANGE(0x52, 0x52) AM_READWRITE(tmpz84c011_0_pc_r, tmpz84c011_0_pc_w)
+	AM_RANGE(0x30, 0x30) AM_READWRITE(tmpz84c011_0_pd_r, tmpz84c011_0_pd_w)
+	AM_RANGE(0x40, 0x40) AM_READWRITE(tmpz84c011_0_pe_r, tmpz84c011_0_pe_w)
+	AM_RANGE(0x54, 0x54) AM_READWRITE(tmpz84c011_0_dir_pa_r, tmpz84c011_0_dir_pa_w)
+	AM_RANGE(0x55, 0x55) AM_READWRITE(tmpz84c011_0_dir_pb_r, tmpz84c011_0_dir_pb_w)
+	AM_RANGE(0x56, 0x56) AM_READWRITE(tmpz84c011_0_dir_pc_r, tmpz84c011_0_dir_pc_w)
+	AM_RANGE(0x34, 0x34) AM_READWRITE(tmpz84c011_0_dir_pd_r, tmpz84c011_0_dir_pd_w)
+	AM_RANGE(0x44, 0x44) AM_READWRITE(tmpz84c011_0_dir_pe_r, tmpz84c011_0_dir_pe_w)
+
+	AM_RANGE(0x70, 0x7f) AM_WRITE(sailorws_paltbl_0_w)
+	AM_RANGE(0xb0, 0xbf) AM_WRITE(sailorws_paltbl_1_w)
+
+	AM_RANGE(0x60, 0x60) AM_READWRITE(sailorws_gfxbusy_0_r, sailorws_gfxflag_0_w)
+	AM_RANGE(0x61, 0x61) AM_READ(sailorws_gfxrom_0_r)
+	AM_RANGE(0x61, 0x62) AM_WRITE(sailorws_scrollx_0_w)
+	AM_RANGE(0x63, 0x64) AM_WRITE(sailorws_scrolly_0_w)
+	AM_RANGE(0x65, 0x67) AM_WRITE(sailorws_radr_0_w)
+	AM_RANGE(0x68, 0x68) AM_WRITE(sailorws_sizex_0_w)
+	AM_RANGE(0x69, 0x69) AM_WRITE(sailorws_sizey_0_w)
+	AM_RANGE(0x6a, 0x6b) AM_WRITE(sailorws_drawx_0_w)
+	AM_RANGE(0x6c, 0x6d) AM_WRITE(sailorws_drawy_0_w)
+	AM_RANGE(0x6f, 0x6f) AM_WRITE(MWA8_NOP)
+
+	AM_RANGE(0xa0, 0xa0) AM_READWRITE(sailorws_gfxbusy_1_r, sailorws_gfxflag_1_w)
+	AM_RANGE(0xa1, 0xa1) AM_READ(sailorws_gfxrom_1_r)
+	AM_RANGE(0xa1, 0xa2) AM_WRITE(sailorws_scrollx_1_w)
+	AM_RANGE(0xa3, 0xa4) AM_WRITE(sailorws_scrolly_1_w)
+	AM_RANGE(0xa5, 0xa7) AM_WRITE(sailorws_radr_1_w)
+	AM_RANGE(0xa8, 0xa8) AM_WRITE(sailorws_sizex_1_w)
+	AM_RANGE(0xa9, 0xa9) AM_WRITE(sailorws_sizey_1_w)
+	AM_RANGE(0xaa, 0xab) AM_WRITE(sailorws_drawx_1_w)
+	AM_RANGE(0xac, 0xad) AM_WRITE(sailorws_drawy_1_w)
+	AM_RANGE(0xaf, 0xaf) AM_WRITE(MWA8_NOP)
+
+	AM_RANGE(0xe0, 0xe0) AM_WRITE(sailorws_sound_w)
+	AM_RANGE(0xe2, 0xe2) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xe4, 0xe4) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xe6, 0xe6) AM_WRITE(sailorws_inputportsel_w)
+ADDRESS_MAP_END
+
+
+static ADDRESS_MAP_START( portmap_sailorws, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x10, 0x13) AM_READWRITE(z80ctc_0_r, z80ctc_0_w)
+	AM_RANGE(0x50, 0x50) AM_READWRITE(tmpz84c011_0_pa_r, tmpz84c011_0_pa_w)
+	AM_RANGE(0x51, 0x51) AM_READWRITE(tmpz84c011_0_pb_r, tmpz84c011_0_pb_w)
+	AM_RANGE(0x52, 0x52) AM_READWRITE(tmpz84c011_0_pc_r, tmpz84c011_0_pc_w)
+	AM_RANGE(0x30, 0x30) AM_READWRITE(tmpz84c011_0_pd_r, tmpz84c011_0_pd_w)
+	AM_RANGE(0x40, 0x40) AM_READWRITE(tmpz84c011_0_pe_r, tmpz84c011_0_pe_w)
+	AM_RANGE(0x54, 0x54) AM_READWRITE(tmpz84c011_0_dir_pa_r, tmpz84c011_0_dir_pa_w)
+	AM_RANGE(0x55, 0x55) AM_READWRITE(tmpz84c011_0_dir_pb_r, tmpz84c011_0_dir_pb_w)
+	AM_RANGE(0x56, 0x56) AM_READWRITE(tmpz84c011_0_dir_pc_r, tmpz84c011_0_dir_pc_w)
+	AM_RANGE(0x34, 0x34) AM_READWRITE(tmpz84c011_0_dir_pd_r, tmpz84c011_0_dir_pd_w)
+	AM_RANGE(0x44, 0x44) AM_READWRITE(tmpz84c011_0_dir_pe_r, tmpz84c011_0_dir_pe_w)
+
+	AM_RANGE(0x70, 0x7f) AM_WRITE(sailorws_paltbl_0_w)
+	AM_RANGE(0x90, 0x9f) AM_WRITE(sailorws_paltbl_1_w)
+
+	AM_RANGE(0x60, 0x60) AM_READWRITE(sailorws_gfxbusy_0_r, sailorws_gfxflag_0_w)
+	AM_RANGE(0x61, 0x61) AM_READ(sailorws_gfxrom_0_r)
+	AM_RANGE(0x61, 0x62) AM_WRITE(sailorws_scrollx_0_w)
+	AM_RANGE(0x63, 0x64) AM_WRITE(sailorws_scrolly_0_w)
+	AM_RANGE(0x65, 0x67) AM_WRITE(sailorws_radr_0_w)
+	AM_RANGE(0x68, 0x68) AM_WRITE(sailorws_sizex_0_w)
+	AM_RANGE(0x69, 0x69) AM_WRITE(sailorws_sizey_0_w)
+	AM_RANGE(0x6a, 0x6b) AM_WRITE(sailorws_drawx_0_w)
+	AM_RANGE(0x6c, 0x6d) AM_WRITE(sailorws_drawy_0_w)
+	AM_RANGE(0x6f, 0x6f) AM_WRITE(MWA8_NOP)
+
+	AM_RANGE(0x80, 0x80) AM_READWRITE(sailorws_gfxbusy_1_r, sailorws_gfxflag_1_w)
+	AM_RANGE(0x81, 0x81) AM_READ(sailorws_gfxrom_1_r)
+	AM_RANGE(0x81, 0x82) AM_WRITE(sailorws_scrollx_1_w)
+	AM_RANGE(0x83, 0x84) AM_WRITE(sailorws_scrolly_1_w)
+	AM_RANGE(0x85, 0x87) AM_WRITE(sailorws_radr_1_w)
+	AM_RANGE(0x88, 0x88) AM_WRITE(sailorws_sizex_1_w)
+	AM_RANGE(0x89, 0x89) AM_WRITE(sailorws_sizey_1_w)
+	AM_RANGE(0x8a, 0x8b) AM_WRITE(sailorws_drawx_1_w)
+	AM_RANGE(0x8c, 0x8d) AM_WRITE(sailorws_drawy_1_w)
+	AM_RANGE(0x8f, 0x8f) AM_WRITE(MWA8_NOP)
+
+	AM_RANGE(0xf0, 0xf0) AM_WRITE(sailorws_sound_w)
+	AM_RANGE(0xf2, 0xf2) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xf4, 0xf4) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xf6, 0xf6) AM_WRITE(sailorws_inputportsel_w)
+ADDRESS_MAP_END
+
+
+static ADDRESS_MAP_START( portmap_sailorwr, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x10, 0x13) AM_READWRITE(z80ctc_0_r, z80ctc_0_w)
+	AM_RANGE(0x50, 0x50) AM_READWRITE(tmpz84c011_0_pa_r, tmpz84c011_0_pa_w)
+	AM_RANGE(0x51, 0x51) AM_READWRITE(tmpz84c011_0_pb_r, tmpz84c011_0_pb_w)
+	AM_RANGE(0x52, 0x52) AM_READWRITE(tmpz84c011_0_pc_r, tmpz84c011_0_pc_w)
+	AM_RANGE(0x30, 0x30) AM_READWRITE(tmpz84c011_0_pd_r, tmpz84c011_0_pd_w)
+	AM_RANGE(0x40, 0x40) AM_READWRITE(tmpz84c011_0_pe_r, tmpz84c011_0_pe_w)
+	AM_RANGE(0x54, 0x54) AM_READWRITE(tmpz84c011_0_dir_pa_r, tmpz84c011_0_dir_pa_w)
+	AM_RANGE(0x55, 0x55) AM_READWRITE(tmpz84c011_0_dir_pb_r, tmpz84c011_0_dir_pb_w)
+	AM_RANGE(0x56, 0x56) AM_READWRITE(tmpz84c011_0_dir_pc_r, tmpz84c011_0_dir_pc_w)
+	AM_RANGE(0x34, 0x34) AM_READWRITE(tmpz84c011_0_dir_pd_r, tmpz84c011_0_dir_pd_w)
+	AM_RANGE(0x44, 0x44) AM_READWRITE(tmpz84c011_0_dir_pe_r, tmpz84c011_0_dir_pe_w)
+
+	AM_RANGE(0x70, 0x7f) AM_WRITE(sailorws_paltbl_0_w)
+	AM_RANGE(0x90, 0x9f) AM_WRITE(sailorws_paltbl_1_w)
+
+	AM_RANGE(0x60, 0x60) AM_READWRITE(sailorws_gfxbusy_0_r, sailorws_gfxflag_0_w)
+	AM_RANGE(0x61, 0x61) AM_READ(sailorws_gfxrom_0_r)
+	AM_RANGE(0x61, 0x62) AM_WRITE(sailorws_scrollx_0_w)
+	AM_RANGE(0x63, 0x64) AM_WRITE(sailorws_scrolly_0_w)
+	AM_RANGE(0x65, 0x67) AM_WRITE(sailorws_radr_0_w)
+	AM_RANGE(0x68, 0x68) AM_WRITE(sailorws_sizex_0_w)
+	AM_RANGE(0x69, 0x69) AM_WRITE(sailorws_sizey_0_w)
+	AM_RANGE(0x6a, 0x6b) AM_WRITE(sailorws_drawx_0_w)
+	AM_RANGE(0x6c, 0x6d) AM_WRITE(sailorws_drawy_0_w)
+	AM_RANGE(0x6f, 0x6f) AM_WRITE(MWA8_NOP)
+
+	AM_RANGE(0x80, 0x80) AM_READWRITE(sailorws_gfxbusy_1_r, sailorws_gfxflag_1_w)
+	AM_RANGE(0x81, 0x81) AM_READ(sailorws_gfxrom_1_r)
+	AM_RANGE(0x81, 0x82) AM_WRITE(sailorws_scrollx_1_w)
+	AM_RANGE(0x83, 0x84) AM_WRITE(sailorws_scrolly_1_w)
+	AM_RANGE(0x85, 0x87) AM_WRITE(sailorws_radr_1_w)
+	AM_RANGE(0x88, 0x88) AM_WRITE(sailorws_sizex_1_w)
+	AM_RANGE(0x89, 0x89) AM_WRITE(sailorws_sizey_1_w)
+	AM_RANGE(0x8a, 0x8b) AM_WRITE(sailorws_drawx_1_w)
+	AM_RANGE(0x8c, 0x8d) AM_WRITE(sailorws_drawy_1_w)
+	AM_RANGE(0x8f, 0x8f) AM_WRITE(MWA8_NOP)
+
+	AM_RANGE(0xf8, 0xf8) AM_WRITE(sailorws_sound_w)
+	AM_RANGE(0xfa, 0xfa) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xfc, 0xfc) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xfe, 0xfe) AM_WRITE(sailorws_inputportsel_w)
+ADDRESS_MAP_END
+
+
+static ADDRESS_MAP_START( portmap_psailor1, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x10, 0x13) AM_READWRITE(z80ctc_0_r, z80ctc_0_w)
+	AM_RANGE(0x50, 0x50) AM_READWRITE(tmpz84c011_0_pa_r, tmpz84c011_0_pa_w)
+	AM_RANGE(0x51, 0x51) AM_READWRITE(tmpz84c011_0_pb_r, tmpz84c011_0_pb_w)
+	AM_RANGE(0x52, 0x52) AM_READWRITE(tmpz84c011_0_pc_r, tmpz84c011_0_pc_w)
+	AM_RANGE(0x30, 0x30) AM_READWRITE(tmpz84c011_0_pd_r, tmpz84c011_0_pd_w)
+	AM_RANGE(0x40, 0x40) AM_READWRITE(tmpz84c011_0_pe_r, tmpz84c011_0_pe_w)
+	AM_RANGE(0x54, 0x54) AM_READWRITE(tmpz84c011_0_dir_pa_r, tmpz84c011_0_dir_pa_w)
+	AM_RANGE(0x55, 0x55) AM_READWRITE(tmpz84c011_0_dir_pb_r, tmpz84c011_0_dir_pb_w)
+	AM_RANGE(0x56, 0x56) AM_READWRITE(tmpz84c011_0_dir_pc_r, tmpz84c011_0_dir_pc_w)
+	AM_RANGE(0x34, 0x34) AM_READWRITE(tmpz84c011_0_dir_pd_r, tmpz84c011_0_dir_pd_w)
+	AM_RANGE(0x44, 0x44) AM_READWRITE(tmpz84c011_0_dir_pe_r, tmpz84c011_0_dir_pe_w)
+
+	AM_RANGE(0x70, 0x7f) AM_WRITE(sailorws_paltbl_0_w)
+	AM_RANGE(0xd0, 0xdf) AM_WRITE(sailorws_paltbl_1_w)
+
+	AM_RANGE(0x60, 0x60) AM_READWRITE(sailorws_gfxbusy_0_r, sailorws_gfxflag_0_w)
+	AM_RANGE(0x61, 0x61) AM_READ(sailorws_gfxrom_0_r)
+	AM_RANGE(0x61, 0x62) AM_WRITE(sailorws_scrollx_0_w)
+	AM_RANGE(0x63, 0x64) AM_WRITE(sailorws_scrolly_0_w)
+	AM_RANGE(0x65, 0x67) AM_WRITE(sailorws_radr_0_w)
+	AM_RANGE(0x68, 0x68) AM_WRITE(sailorws_sizex_0_w)
+	AM_RANGE(0x69, 0x69) AM_WRITE(sailorws_sizey_0_w)
+	AM_RANGE(0x6a, 0x6b) AM_WRITE(sailorws_drawx_0_w)
+	AM_RANGE(0x6c, 0x6d) AM_WRITE(sailorws_drawy_0_w)
+	AM_RANGE(0x6f, 0x6f) AM_WRITE(MWA8_NOP)
+
+	AM_RANGE(0xc0, 0xc0) AM_READWRITE(sailorws_gfxbusy_1_r, sailorws_gfxflag_1_w)
+	AM_RANGE(0xc1, 0xc1) AM_READ(sailorws_gfxrom_1_r)
+	AM_RANGE(0xc1, 0xc2) AM_WRITE(sailorws_scrollx_1_w)
+	AM_RANGE(0xc3, 0xc4) AM_WRITE(sailorws_scrolly_1_w)
+	AM_RANGE(0xc5, 0xc7) AM_WRITE(sailorws_radr_1_w)
+	AM_RANGE(0xc8, 0xc8) AM_WRITE(sailorws_sizex_1_w)
+	AM_RANGE(0xc9, 0xc9) AM_WRITE(sailorws_sizey_1_w)
+	AM_RANGE(0xca, 0xcb) AM_WRITE(sailorws_drawx_1_w)
+	AM_RANGE(0xcc, 0xcd) AM_WRITE(sailorws_drawy_1_w)
+	AM_RANGE(0xcf, 0xcf) AM_WRITE(MWA8_NOP)
+
+	AM_RANGE(0xf0, 0xf0) AM_WRITE(sailorws_sound_w)
+	AM_RANGE(0xf2, 0xf2) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xf4, 0xf4) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xf6, 0xf6) AM_WRITE(sailorws_inputportsel_w)
+ADDRESS_MAP_END
+
+
+static ADDRESS_MAP_START( portmap_psailor2, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x10, 0x13) AM_READWRITE(z80ctc_0_r, z80ctc_0_w)
+	AM_RANGE(0x50, 0x50) AM_READWRITE(tmpz84c011_0_pa_r, tmpz84c011_0_pa_w)
+	AM_RANGE(0x51, 0x51) AM_READWRITE(tmpz84c011_0_pb_r, tmpz84c011_0_pb_w)
+	AM_RANGE(0x52, 0x52) AM_READWRITE(tmpz84c011_0_pc_r, tmpz84c011_0_pc_w)
+	AM_RANGE(0x30, 0x30) AM_READWRITE(tmpz84c011_0_pd_r, tmpz84c011_0_pd_w)
+	AM_RANGE(0x40, 0x40) AM_READWRITE(tmpz84c011_0_pe_r, tmpz84c011_0_pe_w)
+	AM_RANGE(0x54, 0x54) AM_READWRITE(tmpz84c011_0_dir_pa_r, tmpz84c011_0_dir_pa_w)
+	AM_RANGE(0x55, 0x55) AM_READWRITE(tmpz84c011_0_dir_pb_r, tmpz84c011_0_dir_pb_w)
+	AM_RANGE(0x56, 0x56) AM_READWRITE(tmpz84c011_0_dir_pc_r, tmpz84c011_0_dir_pc_w)
+	AM_RANGE(0x34, 0x34) AM_READWRITE(tmpz84c011_0_dir_pd_r, tmpz84c011_0_dir_pd_w)
+	AM_RANGE(0x44, 0x44) AM_READWRITE(tmpz84c011_0_dir_pe_r, tmpz84c011_0_dir_pe_w)
+
+	AM_RANGE(0x70, 0x7f) AM_WRITE(sailorws_paltbl_0_w)
+	AM_RANGE(0xb0, 0xbf) AM_WRITE(sailorws_paltbl_1_w)
+
+	AM_RANGE(0x60, 0x60) AM_READWRITE(sailorws_gfxbusy_0_r, sailorws_gfxflag_0_w)
+	AM_RANGE(0x61, 0x61) AM_READ(sailorws_gfxrom_0_r)
+	AM_RANGE(0x61, 0x62) AM_WRITE(sailorws_scrollx_0_w)
+	AM_RANGE(0x63, 0x64) AM_WRITE(sailorws_scrolly_0_w)
+	AM_RANGE(0x65, 0x67) AM_WRITE(sailorws_radr_0_w)
+	AM_RANGE(0x68, 0x68) AM_WRITE(sailorws_sizex_0_w)
+	AM_RANGE(0x69, 0x69) AM_WRITE(sailorws_sizey_0_w)
+	AM_RANGE(0x6a, 0x6b) AM_WRITE(sailorws_drawx_0_w)
+	AM_RANGE(0x6c, 0x6d) AM_WRITE(sailorws_drawy_0_w)
+	AM_RANGE(0x6f, 0x6f) AM_WRITE(MWA8_NOP)
+
+	AM_RANGE(0xa0, 0xa0) AM_READWRITE(sailorws_gfxbusy_1_r, sailorws_gfxflag_1_w)
+	AM_RANGE(0xa1, 0xa1) AM_READ(sailorws_gfxrom_1_r)
+	AM_RANGE(0xa1, 0xa2) AM_WRITE(sailorws_scrollx_1_w)
+	AM_RANGE(0xa3, 0xa4) AM_WRITE(sailorws_scrolly_1_w)
+	AM_RANGE(0xa5, 0xa7) AM_WRITE(sailorws_radr_1_w)
+	AM_RANGE(0xa8, 0xa8) AM_WRITE(sailorws_sizex_1_w)
+	AM_RANGE(0xa9, 0xa9) AM_WRITE(sailorws_sizey_1_w)
+	AM_RANGE(0xaa, 0xab) AM_WRITE(sailorws_drawx_1_w)
+	AM_RANGE(0xac, 0xad) AM_WRITE(sailorws_drawy_1_w)
+	AM_RANGE(0xaf, 0xaf) AM_WRITE(MWA8_NOP)
+
+	AM_RANGE(0xe0, 0xe0) AM_WRITE(sailorws_sound_w)
+	AM_RANGE(0xe2, 0xe2) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xe4, 0xe4) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xf6, 0xf6) AM_WRITE(sailorws_inputportsel_w)
+ADDRESS_MAP_END
+
+
+static ADDRESS_MAP_START( portmap_otatidai, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x10, 0x13) AM_READWRITE(z80ctc_0_r, z80ctc_0_w)
+	AM_RANGE(0x50, 0x50) AM_READWRITE(tmpz84c011_0_pa_r, tmpz84c011_0_pa_w)
+	AM_RANGE(0x51, 0x51) AM_READWRITE(tmpz84c011_0_pb_r, tmpz84c011_0_pb_w)
+	AM_RANGE(0x52, 0x52) AM_READWRITE(tmpz84c011_0_pc_r, tmpz84c011_0_pc_w)
+	AM_RANGE(0x30, 0x30) AM_READWRITE(tmpz84c011_0_pd_r, tmpz84c011_0_pd_w)
+	AM_RANGE(0x40, 0x40) AM_READWRITE(tmpz84c011_0_pe_r, tmpz84c011_0_pe_w)
+	AM_RANGE(0x54, 0x54) AM_READWRITE(tmpz84c011_0_dir_pa_r, tmpz84c011_0_dir_pa_w)
+	AM_RANGE(0x55, 0x55) AM_READWRITE(tmpz84c011_0_dir_pb_r, tmpz84c011_0_dir_pb_w)
+	AM_RANGE(0x56, 0x56) AM_READWRITE(tmpz84c011_0_dir_pc_r, tmpz84c011_0_dir_pc_w)
+	AM_RANGE(0x34, 0x34) AM_READWRITE(tmpz84c011_0_dir_pd_r, tmpz84c011_0_dir_pd_w)
+	AM_RANGE(0x44, 0x44) AM_READWRITE(tmpz84c011_0_dir_pe_r, tmpz84c011_0_dir_pe_w)
+
+	AM_RANGE(0x70, 0x7f) AM_WRITE(sailorws_paltbl_0_w)
+	AM_RANGE(0x90, 0x9f) AM_WRITE(sailorws_paltbl_1_w)
+
+	AM_RANGE(0x60, 0x60) AM_READWRITE(sailorws_gfxbusy_0_r, sailorws_gfxflag_0_w)
+	AM_RANGE(0x61, 0x61) AM_READ(sailorws_gfxrom_0_r)
+	AM_RANGE(0x61, 0x62) AM_WRITE(sailorws_scrollx_0_w)
+	AM_RANGE(0x63, 0x64) AM_WRITE(sailorws_scrolly_0_w)
+	AM_RANGE(0x65, 0x67) AM_WRITE(sailorws_radr_0_w)
+	AM_RANGE(0x68, 0x68) AM_WRITE(sailorws_sizex_0_w)
+	AM_RANGE(0x69, 0x69) AM_WRITE(sailorws_sizey_0_w)
+	AM_RANGE(0x6a, 0x6b) AM_WRITE(sailorws_drawx_0_w)
+	AM_RANGE(0x6c, 0x6d) AM_WRITE(sailorws_drawy_0_w)
+	AM_RANGE(0x6f, 0x6f) AM_WRITE(MWA8_NOP)
+
+	AM_RANGE(0x80, 0x80) AM_READWRITE(sailorws_gfxbusy_1_r, sailorws_gfxflag_1_w)
+	AM_RANGE(0x81, 0x81) AM_READ(sailorws_gfxrom_1_r)
+	AM_RANGE(0x81, 0x82) AM_WRITE(sailorws_scrollx_1_w)
+	AM_RANGE(0x83, 0x84) AM_WRITE(sailorws_scrolly_1_w)
+	AM_RANGE(0x85, 0x87) AM_WRITE(sailorws_radr_1_w)
+	AM_RANGE(0x88, 0x88) AM_WRITE(sailorws_sizex_1_w)
+	AM_RANGE(0x89, 0x89) AM_WRITE(sailorws_sizey_1_w)
+	AM_RANGE(0x8a, 0x8b) AM_WRITE(sailorws_drawx_1_w)
+	AM_RANGE(0x8c, 0x8d) AM_WRITE(sailorws_drawy_1_w)
+	AM_RANGE(0x8f, 0x8f) AM_WRITE(MWA8_NOP)
+
+	AM_RANGE(0xa0, 0xa0) AM_WRITE(sailorws_sound_w)
+	AM_RANGE(0xa8, 0xa8) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xb0, 0xb0) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xb8, 0xb8) AM_WRITE(sailorws_inputportsel_w)
+ADDRESS_MAP_END
+
+
+static ADDRESS_MAP_START( portmap_ngpgal, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x10, 0x13) AM_READWRITE(z80ctc_0_r, z80ctc_0_w)
+	AM_RANGE(0x50, 0x50) AM_READWRITE(tmpz84c011_0_pa_r, tmpz84c011_0_pa_w)
+	AM_RANGE(0x51, 0x51) AM_READWRITE(tmpz84c011_0_pb_r, tmpz84c011_0_pb_w)
+	AM_RANGE(0x52, 0x52) AM_READWRITE(tmpz84c011_0_pc_r, tmpz84c011_0_pc_w)
+	AM_RANGE(0x30, 0x30) AM_READWRITE(tmpz84c011_0_pd_r, tmpz84c011_0_pd_w)
+	AM_RANGE(0x40, 0x40) AM_READWRITE(tmpz84c011_0_pe_r, tmpz84c011_0_pe_w)
+	AM_RANGE(0x54, 0x54) AM_READWRITE(tmpz84c011_0_dir_pa_r, tmpz84c011_0_dir_pa_w)
+	AM_RANGE(0x55, 0x55) AM_READWRITE(tmpz84c011_0_dir_pb_r, tmpz84c011_0_dir_pb_w)
+	AM_RANGE(0x56, 0x56) AM_READWRITE(tmpz84c011_0_dir_pc_r, tmpz84c011_0_dir_pc_w)
+	AM_RANGE(0x34, 0x34) AM_READWRITE(tmpz84c011_0_dir_pd_r, tmpz84c011_0_dir_pd_w)
+	AM_RANGE(0x44, 0x44) AM_READWRITE(tmpz84c011_0_dir_pe_r, tmpz84c011_0_dir_pe_w)
+
+	AM_RANGE(0xd0, 0xdf) AM_WRITE(sailorws_paltbl_0_w)
+
+	AM_RANGE(0xc0, 0xc0) AM_READWRITE(sailorws_gfxbusy_0_r, sailorws_gfxflag_0_w)
+	AM_RANGE(0xc1, 0xc1) AM_READ(sailorws_gfxrom_0_r)
+	AM_RANGE(0xc1, 0xc2) AM_WRITE(sailorws_scrollx_0_w)
+	AM_RANGE(0xc3, 0xc4) AM_WRITE(sailorws_scrolly_0_w)
+	AM_RANGE(0xc5, 0xc7) AM_WRITE(sailorws_radr_0_w)
+	AM_RANGE(0xc8, 0xc8) AM_WRITE(sailorws_sizex_0_w)
+	AM_RANGE(0xc9, 0xc9) AM_WRITE(sailorws_sizey_0_w)
+	AM_RANGE(0xca, 0xcb) AM_WRITE(sailorws_drawx_0_w)
+	AM_RANGE(0xcc, 0xcd) AM_WRITE(sailorws_drawy_0_w)
+	AM_RANGE(0xcf, 0xcf) AM_WRITE(MWA8_NOP)
+
+	AM_RANGE(0xa0, 0xa0) AM_WRITE(sailorws_sound_w)
+	AM_RANGE(0xa4, 0xa4) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xa8, 0xa8) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xb0, 0xb0) AM_WRITE(sailorws_inputportsel_w)
+ADDRESS_MAP_END
+
+
+static ADDRESS_MAP_START( portmap_mjgottsu, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x10, 0x13) AM_READWRITE(z80ctc_0_r, z80ctc_0_w)
+	AM_RANGE(0x50, 0x50) AM_READWRITE(tmpz84c011_0_pa_r, tmpz84c011_0_pa_w)
+	AM_RANGE(0x51, 0x51) AM_READWRITE(tmpz84c011_0_pb_r, tmpz84c011_0_pb_w)
+	AM_RANGE(0x52, 0x52) AM_READWRITE(tmpz84c011_0_pc_r, tmpz84c011_0_pc_w)
+	AM_RANGE(0x30, 0x30) AM_READWRITE(tmpz84c011_0_pd_r, tmpz84c011_0_pd_w)
+	AM_RANGE(0x40, 0x40) AM_READWRITE(tmpz84c011_0_pe_r, tmpz84c011_0_pe_w)
+	AM_RANGE(0x54, 0x54) AM_READWRITE(tmpz84c011_0_dir_pa_r, tmpz84c011_0_dir_pa_w)
+	AM_RANGE(0x55, 0x55) AM_READWRITE(tmpz84c011_0_dir_pb_r, tmpz84c011_0_dir_pb_w)
+	AM_RANGE(0x56, 0x56) AM_READWRITE(tmpz84c011_0_dir_pc_r, tmpz84c011_0_dir_pc_w)
+	AM_RANGE(0x34, 0x34) AM_READWRITE(tmpz84c011_0_dir_pd_r, tmpz84c011_0_dir_pd_w)
+	AM_RANGE(0x44, 0x44) AM_READWRITE(tmpz84c011_0_dir_pe_r, tmpz84c011_0_dir_pe_w)
+
+	AM_RANGE(0x90, 0x9f) AM_WRITE(sailorws_paltbl_0_w)
+
+	AM_RANGE(0x80, 0x80) AM_READWRITE(sailorws_gfxbusy_0_r, sailorws_gfxflag_0_w)
+	AM_RANGE(0x81, 0x81) AM_READ(sailorws_gfxrom_0_r)
+	AM_RANGE(0x81, 0x82) AM_WRITE(sailorws_scrollx_0_w)
+	AM_RANGE(0x83, 0x84) AM_WRITE(sailorws_scrolly_0_w)
+	AM_RANGE(0x85, 0x87) AM_WRITE(sailorws_radr_0_w)
+	AM_RANGE(0x88, 0x88) AM_WRITE(sailorws_sizex_0_w)
+	AM_RANGE(0x89, 0x89) AM_WRITE(sailorws_sizey_0_w)
+	AM_RANGE(0x8a, 0x8b) AM_WRITE(sailorws_drawx_0_w)
+	AM_RANGE(0x8c, 0x8d) AM_WRITE(sailorws_drawy_0_w)
+	AM_RANGE(0x8f, 0x8f) AM_WRITE(MWA8_NOP)
+
+	AM_RANGE(0xa0, 0xa0) AM_WRITE(sailorws_sound_w)
+	AM_RANGE(0xa4, 0xa4) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xa8, 0xa8) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xb0, 0xb0) AM_WRITE(sailorws_inputportsel_w)
+ADDRESS_MAP_END
+
+
+static ADDRESS_MAP_START( portmap_cmehyou, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x10, 0x13) AM_READWRITE(z80ctc_0_r, z80ctc_0_w)
+	AM_RANGE(0x50, 0x50) AM_READWRITE(tmpz84c011_0_pa_r, tmpz84c011_0_pa_w)
+	AM_RANGE(0x51, 0x51) AM_READWRITE(tmpz84c011_0_pb_r, tmpz84c011_0_pb_w)
+	AM_RANGE(0x52, 0x52) AM_READWRITE(tmpz84c011_0_pc_r, tmpz84c011_0_pc_w)
+	AM_RANGE(0x30, 0x30) AM_READWRITE(tmpz84c011_0_pd_r, tmpz84c011_0_pd_w)
+	AM_RANGE(0x40, 0x40) AM_READWRITE(tmpz84c011_0_pe_r, tmpz84c011_0_pe_w)
+	AM_RANGE(0x54, 0x54) AM_READWRITE(tmpz84c011_0_dir_pa_r, tmpz84c011_0_dir_pa_w)
+	AM_RANGE(0x55, 0x55) AM_READWRITE(tmpz84c011_0_dir_pb_r, tmpz84c011_0_dir_pb_w)
+	AM_RANGE(0x56, 0x56) AM_READWRITE(tmpz84c011_0_dir_pc_r, tmpz84c011_0_dir_pc_w)
+	AM_RANGE(0x34, 0x34) AM_READWRITE(tmpz84c011_0_dir_pd_r, tmpz84c011_0_dir_pd_w)
+	AM_RANGE(0x44, 0x44) AM_READWRITE(tmpz84c011_0_dir_pe_r, tmpz84c011_0_dir_pe_w)
+
+	AM_RANGE(0xd0, 0xdf) AM_WRITE(sailorws_paltbl_0_w)
+
+	AM_RANGE(0xc0, 0xc0) AM_READWRITE(sailorws_gfxbusy_0_r, sailorws_gfxflag_0_w)
+	AM_RANGE(0xc1, 0xc1) AM_READ(sailorws_gfxrom_0_r)
+	AM_RANGE(0xc1, 0xc2) AM_WRITE(sailorws_scrollx_0_w)
+	AM_RANGE(0xc3, 0xc4) AM_WRITE(sailorws_scrolly_0_w)
+	AM_RANGE(0xc5, 0xc7) AM_WRITE(sailorws_radr_0_w)
+	AM_RANGE(0xc8, 0xc8) AM_WRITE(sailorws_sizex_0_w)
+	AM_RANGE(0xc9, 0xc9) AM_WRITE(sailorws_sizey_0_w)
+	AM_RANGE(0xca, 0xcb) AM_WRITE(sailorws_drawx_0_w)
+	AM_RANGE(0xcc, 0xcd) AM_WRITE(sailorws_drawy_0_w)
+	AM_RANGE(0xcf, 0xcf) AM_WRITE(MWA8_NOP)
+
+	AM_RANGE(0xa0, 0xa0) AM_WRITE(sailorws_sound_w)
+	AM_RANGE(0xa8, 0xa8) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xb0, 0xb0) AM_WRITE(sailorws_inputportsel_w)
+	AM_RANGE(0xb4, 0xb4) AM_WRITE(MWA8_NOP)
+ADDRESS_MAP_END
+
+
+static ADDRESS_MAP_START( portmap_mjkoiura, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x10, 0x13) AM_READWRITE(z80ctc_0_r, z80ctc_0_w)
+	AM_RANGE(0x50, 0x50) AM_READWRITE(tmpz84c011_0_pa_r, tmpz84c011_0_pa_w)
+	AM_RANGE(0x51, 0x51) AM_READWRITE(tmpz84c011_0_pb_r, tmpz84c011_0_pb_w)
+	AM_RANGE(0x52, 0x52) AM_READWRITE(tmpz84c011_0_pc_r, tmpz84c011_0_pc_w)
+	AM_RANGE(0x30, 0x30) AM_READWRITE(tmpz84c011_0_pd_r, tmpz84c011_0_pd_w)
+	AM_RANGE(0x40, 0x40) AM_READWRITE(tmpz84c011_0_pe_r, tmpz84c011_0_pe_w)
+	AM_RANGE(0x54, 0x54) AM_READWRITE(tmpz84c011_0_dir_pa_r, tmpz84c011_0_dir_pa_w)
+	AM_RANGE(0x55, 0x55) AM_READWRITE(tmpz84c011_0_dir_pb_r, tmpz84c011_0_dir_pb_w)
+	AM_RANGE(0x56, 0x56) AM_READWRITE(tmpz84c011_0_dir_pc_r, tmpz84c011_0_dir_pc_w)
+	AM_RANGE(0x34, 0x34) AM_READWRITE(tmpz84c011_0_dir_pd_r, tmpz84c011_0_dir_pd_w)
+	AM_RANGE(0x44, 0x44) AM_READWRITE(tmpz84c011_0_dir_pe_r, tmpz84c011_0_dir_pe_w)
+
+	AM_RANGE(0x90, 0x9f) AM_WRITE(sailorws_paltbl_0_w)
+
+	AM_RANGE(0x80, 0x80) AM_READWRITE(sailorws_gfxbusy_0_r, sailorws_gfxflag_0_w)
+	AM_RANGE(0x81, 0x81) AM_READ(sailorws_gfxrom_0_r)
+	AM_RANGE(0x81, 0x82) AM_WRITE(sailorws_scrollx_0_w)
+	AM_RANGE(0x83, 0x84) AM_WRITE(sailorws_scrolly_0_w)
+	AM_RANGE(0x85, 0x87) AM_WRITE(sailorws_radr_0_w)
+	AM_RANGE(0x88, 0x88) AM_WRITE(sailorws_sizex_0_w)
+	AM_RANGE(0x89, 0x89) AM_WRITE(sailorws_sizey_0_w)
+	AM_RANGE(0x8a, 0x8b) AM_WRITE(sailorws_drawx_0_w)
+	AM_RANGE(0x8c, 0x8d) AM_WRITE(sailorws_drawy_0_w)
+	AM_RANGE(0x8f, 0x8f) AM_WRITE(MWA8_NOP)
+
+	AM_RANGE(0xa0, 0xa0) AM_WRITE(sailorws_sound_w)
+	AM_RANGE(0xa4, 0xa4) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xa8, 0xa8) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xb0, 0xb0) AM_WRITE(sailorws_inputportsel_w)
+ADDRESS_MAP_END
+
+
+static ADDRESS_MAP_START( portmap_mscoutm, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x10, 0x13) AM_READWRITE(z80ctc_0_r, z80ctc_0_w)
+	AM_RANGE(0x50, 0x50) AM_READWRITE(tmpz84c011_0_pa_r, tmpz84c011_0_pa_w)
+	AM_RANGE(0x51, 0x51) AM_READWRITE(tmpz84c011_0_pb_r, tmpz84c011_0_pb_w)
+	AM_RANGE(0x52, 0x52) AM_READWRITE(tmpz84c011_0_pc_r, tmpz84c011_0_pc_w)
+	AM_RANGE(0x30, 0x30) AM_READWRITE(tmpz84c011_0_pd_r, tmpz84c011_0_pd_w)
+	AM_RANGE(0x40, 0x40) AM_READWRITE(tmpz84c011_0_pe_r, tmpz84c011_0_pe_w)
+	AM_RANGE(0x54, 0x54) AM_READWRITE(tmpz84c011_0_dir_pa_r, tmpz84c011_0_dir_pa_w)
+	AM_RANGE(0x55, 0x55) AM_READWRITE(tmpz84c011_0_dir_pb_r, tmpz84c011_0_dir_pb_w)
+	AM_RANGE(0x56, 0x56) AM_READWRITE(tmpz84c011_0_dir_pc_r, tmpz84c011_0_dir_pc_w)
+	AM_RANGE(0x34, 0x34) AM_READWRITE(tmpz84c011_0_dir_pd_r, tmpz84c011_0_dir_pd_w)
+	AM_RANGE(0x44, 0x44) AM_READWRITE(tmpz84c011_0_dir_pe_r, tmpz84c011_0_dir_pe_w)
+
+	AM_RANGE(0x80, 0x80) AM_READ(mscoutm_dipsw_1_r)
+	AM_RANGE(0x82, 0x82) AM_READ(mscoutm_dipsw_0_r)
+
+	AM_RANGE(0xd0, 0xdf) AM_WRITE(sailorws_paltbl_0_w)
+	AM_RANGE(0xf0, 0xff) AM_WRITE(sailorws_paltbl_1_w)
+
+	AM_RANGE(0xa0, 0xa6) AM_WRITE(MWA8_NOP)			/* nb22090 param ?*/
+
+	AM_RANGE(0xc0, 0xc0) AM_READWRITE(sailorws_gfxbusy_0_r, sailorws_gfxflag_0_w)
+	AM_RANGE(0xc1, 0xc1) AM_READ(sailorws_gfxrom_0_r)
+	AM_RANGE(0xc1, 0xc2) AM_WRITE(sailorws_scrollx_0_w)
+	AM_RANGE(0xc3, 0xc4) AM_WRITE(sailorws_scrolly_0_w)
+	AM_RANGE(0xc5, 0xc7) AM_WRITE(sailorws_radr_0_w)
+	AM_RANGE(0xc8, 0xc8) AM_WRITE(sailorws_sizex_0_w)
+	AM_RANGE(0xc9, 0xc9) AM_WRITE(sailorws_sizey_0_w)
+	AM_RANGE(0xca, 0xcb) AM_WRITE(sailorws_drawx_0_w)
+	AM_RANGE(0xcc, 0xcd) AM_WRITE(sailorws_drawy_0_w)
+	AM_RANGE(0xcf, 0xcf) AM_WRITE(MWA8_NOP)
+
+	AM_RANGE(0xe0, 0xe0) AM_READWRITE(sailorws_gfxbusy_1_r, sailorws_gfxflag_1_w)
+	AM_RANGE(0xe1, 0xe1) AM_READ(sailorws_gfxrom_1_r)
+	AM_RANGE(0xe1, 0xe2) AM_WRITE(sailorws_scrollx_1_w)
+	AM_RANGE(0xe3, 0xe4) AM_WRITE(sailorws_scrolly_1_w)
+	AM_RANGE(0xe5, 0xe7) AM_WRITE(sailorws_radr_1_w)
+	AM_RANGE(0xe8, 0xe8) AM_WRITE(sailorws_sizex_1_w)
+	AM_RANGE(0xe9, 0xe9) AM_WRITE(sailorws_sizey_1_w)
+	AM_RANGE(0xea, 0xeb) AM_WRITE(sailorws_drawx_1_w)
+	AM_RANGE(0xec, 0xed) AM_WRITE(sailorws_drawy_1_w)
+	AM_RANGE(0xef, 0xef) AM_WRITE(MWA8_NOP)
+
+	AM_RANGE(0x84, 0x84) AM_WRITE(sailorws_sound_w)
+ADDRESS_MAP_END
+
+
+static ADDRESS_MAP_START( portmap_imekura, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x10, 0x13) AM_READWRITE(z80ctc_0_r, z80ctc_0_w)
+	AM_RANGE(0x50, 0x50) AM_READWRITE(tmpz84c011_0_pa_r, tmpz84c011_0_pa_w)
+	AM_RANGE(0x51, 0x51) AM_READWRITE(tmpz84c011_0_pb_r, tmpz84c011_0_pb_w)
+	AM_RANGE(0x52, 0x52) AM_READWRITE(tmpz84c011_0_pc_r, tmpz84c011_0_pc_w)
+	AM_RANGE(0x30, 0x30) AM_READWRITE(tmpz84c011_0_pd_r, tmpz84c011_0_pd_w)
+	AM_RANGE(0x40, 0x40) AM_READWRITE(tmpz84c011_0_pe_r, tmpz84c011_0_pe_w)
+	AM_RANGE(0x54, 0x54) AM_READWRITE(tmpz84c011_0_dir_pa_r, tmpz84c011_0_dir_pa_w)
+	AM_RANGE(0x55, 0x55) AM_READWRITE(tmpz84c011_0_dir_pb_r, tmpz84c011_0_dir_pb_w)
+	AM_RANGE(0x56, 0x56) AM_READWRITE(tmpz84c011_0_dir_pc_r, tmpz84c011_0_dir_pc_w)
+	AM_RANGE(0x34, 0x34) AM_READWRITE(tmpz84c011_0_dir_pd_r, tmpz84c011_0_dir_pd_w)
+	AM_RANGE(0x44, 0x44) AM_READWRITE(tmpz84c011_0_dir_pe_r, tmpz84c011_0_dir_pe_w)
+
+	AM_RANGE(0x80, 0x80) AM_READ(mscoutm_dipsw_1_r)
+	AM_RANGE(0x82, 0x82) AM_READ(mscoutm_dipsw_0_r)
+
+	AM_RANGE(0xd0, 0xdf) AM_WRITE(sailorws_paltbl_0_w)
+	AM_RANGE(0xf0, 0xff) AM_WRITE(sailorws_paltbl_1_w)
+
+	AM_RANGE(0xb0, 0xb6) AM_WRITE(MWA8_NOP)			/* nb22090 param ?*/
+
+	AM_RANGE(0xc0, 0xc0) AM_READWRITE(sailorws_gfxbusy_0_r, sailorws_gfxflag_0_w)
+	AM_RANGE(0xc1, 0xc1) AM_READ(sailorws_gfxrom_0_r)
+	AM_RANGE(0xc1, 0xc2) AM_WRITE(sailorws_scrollx_0_w)
+	AM_RANGE(0xc3, 0xc4) AM_WRITE(sailorws_scrolly_0_w)
+	AM_RANGE(0xc5, 0xc7) AM_WRITE(sailorws_radr_0_w)
+	AM_RANGE(0xc8, 0xc8) AM_WRITE(sailorws_sizex_0_w)
+	AM_RANGE(0xc9, 0xc9) AM_WRITE(sailorws_sizey_0_w)
+	AM_RANGE(0xca, 0xcb) AM_WRITE(sailorws_drawx_0_w)
+	AM_RANGE(0xcc, 0xcd) AM_WRITE(sailorws_drawy_0_w)
+	AM_RANGE(0xcf, 0xcf) AM_WRITE(MWA8_NOP)
+
+	AM_RANGE(0xe0, 0xe0) AM_READWRITE(sailorws_gfxbusy_1_r, sailorws_gfxflag_1_w)
+	AM_RANGE(0xe1, 0xe1) AM_READ(sailorws_gfxrom_1_r)
+	AM_RANGE(0xe1, 0xe2) AM_WRITE(sailorws_scrollx_1_w)
+	AM_RANGE(0xe3, 0xe4) AM_WRITE(sailorws_scrolly_1_w)
+	AM_RANGE(0xe5, 0xe7) AM_WRITE(sailorws_radr_1_w)
+	AM_RANGE(0xe8, 0xe8) AM_WRITE(sailorws_sizex_1_w)
+	AM_RANGE(0xe9, 0xe9) AM_WRITE(sailorws_sizey_1_w)
+	AM_RANGE(0xea, 0xeb) AM_WRITE(sailorws_drawx_1_w)
+	AM_RANGE(0xec, 0xed) AM_WRITE(sailorws_drawy_1_w)
+	AM_RANGE(0xef, 0xef) AM_WRITE(MWA8_NOP)
+
+	AM_RANGE(0x84, 0x84) AM_WRITE(sailorws_sound_w)
+ADDRESS_MAP_END
+
+
+static ADDRESS_MAP_START( portmap_mjegolf, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x10, 0x13) AM_READWRITE(z80ctc_0_r, z80ctc_0_w)
+	AM_RANGE(0x50, 0x50) AM_READWRITE(tmpz84c011_0_pa_r, tmpz84c011_0_pa_w)
+	AM_RANGE(0x51, 0x51) AM_READWRITE(tmpz84c011_0_pb_r, tmpz84c011_0_pb_w)
+	AM_RANGE(0x52, 0x52) AM_READWRITE(tmpz84c011_0_pc_r, tmpz84c011_0_pc_w)
+	AM_RANGE(0x30, 0x30) AM_READWRITE(tmpz84c011_0_pd_r, tmpz84c011_0_pd_w)
+	AM_RANGE(0x40, 0x40) AM_READWRITE(tmpz84c011_0_pe_r, tmpz84c011_0_pe_w)
+	AM_RANGE(0x54, 0x54) AM_READWRITE(tmpz84c011_0_dir_pa_r, tmpz84c011_0_dir_pa_w)
+	AM_RANGE(0x55, 0x55) AM_READWRITE(tmpz84c011_0_dir_pb_r, tmpz84c011_0_dir_pb_w)
+	AM_RANGE(0x56, 0x56) AM_READWRITE(tmpz84c011_0_dir_pc_r, tmpz84c011_0_dir_pc_w)
+	AM_RANGE(0x34, 0x34) AM_READWRITE(tmpz84c011_0_dir_pd_r, tmpz84c011_0_dir_pd_w)
+	AM_RANGE(0x44, 0x44) AM_READWRITE(tmpz84c011_0_dir_pe_r, tmpz84c011_0_dir_pe_w)
+
+	AM_RANGE(0xb0, 0xbf) AM_WRITE(sailorws_paltbl_0_w)
+	AM_RANGE(0xd0, 0xdf) AM_WRITE(sailorws_paltbl_1_w)
+
+	AM_RANGE(0x80, 0x86) AM_WRITE(MWA8_NOP)			/* nb22090 param ?*/
+
+	AM_RANGE(0xe0, 0xe0) AM_READ(mscoutm_dipsw_1_r)
+	AM_RANGE(0xe2, 0xe2) AM_READ(mscoutm_dipsw_0_r)
+
+	AM_RANGE(0xa0, 0xa0) AM_READWRITE(sailorws_gfxbusy_0_r, sailorws_gfxflag_0_w)
+	AM_RANGE(0xa1, 0xa1) AM_READ(sailorws_gfxrom_0_r)
+	AM_RANGE(0xa1, 0xa2) AM_WRITE(sailorws_scrollx_0_w)
+	AM_RANGE(0xa3, 0xa4) AM_WRITE(sailorws_scrolly_0_w)
+	AM_RANGE(0xa5, 0xa7) AM_WRITE(sailorws_radr_0_w)
+	AM_RANGE(0xa8, 0xa8) AM_WRITE(sailorws_sizex_0_w)
+	AM_RANGE(0xa9, 0xa9) AM_WRITE(sailorws_sizey_0_w)
+	AM_RANGE(0xaa, 0xab) AM_WRITE(sailorws_drawx_0_w)
+	AM_RANGE(0xac, 0xad) AM_WRITE(sailorws_drawy_0_w)
+	AM_RANGE(0xaf, 0xaf) AM_WRITE(MWA8_NOP)
+
+	AM_RANGE(0xc0, 0xc0) AM_READWRITE(sailorws_gfxbusy_1_r, sailorws_gfxflag_1_w)
+	AM_RANGE(0xc1, 0xc1) AM_READ(sailorws_gfxrom_1_r)
+	AM_RANGE(0xc1, 0xc2) AM_WRITE(sailorws_scrollx_1_w)
+	AM_RANGE(0xc3, 0xc4) AM_WRITE(sailorws_scrolly_1_w)
+	AM_RANGE(0xc5, 0xc7) AM_WRITE(sailorws_radr_1_w)
+	AM_RANGE(0xc8, 0xc8) AM_WRITE(sailorws_sizex_1_w)
+	AM_RANGE(0xc9, 0xc9) AM_WRITE(sailorws_sizey_1_w)
+	AM_RANGE(0xca, 0xcb) AM_WRITE(sailorws_drawx_1_w)
+	AM_RANGE(0xcc, 0xcd) AM_WRITE(sailorws_drawy_1_w)
+	AM_RANGE(0xcf, 0xcf) AM_WRITE(MWA8_NOP)
+
+	AM_RANGE(0xe4, 0xe4) AM_WRITE(sailorws_sound_w)
+ADDRESS_MAP_END
+
+
+static ADDRESS_MAP_START( sound_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x10, 0x13) AM_READWRITE(z80ctc_1_r, z80ctc_1_w)
+	AM_RANGE(0x50, 0x50) AM_READWRITE(tmpz84c011_1_pa_r, tmpz84c011_1_pa_w)
+	AM_RANGE(0x51, 0x51) AM_READWRITE(tmpz84c011_1_pb_r, tmpz84c011_1_pb_w)
+	AM_RANGE(0x52, 0x52) AM_READWRITE(tmpz84c011_1_pc_r, tmpz84c011_1_pc_w)
+	AM_RANGE(0x30, 0x30) AM_READWRITE(tmpz84c011_1_pd_r, tmpz84c011_1_pd_w)
+	AM_RANGE(0x40, 0x40) AM_READWRITE(tmpz84c011_1_pe_r, tmpz84c011_1_pe_w)
+	AM_RANGE(0x54, 0x54) AM_READWRITE(tmpz84c011_1_dir_pa_r, tmpz84c011_1_dir_pa_w)
+	AM_RANGE(0x55, 0x55) AM_READWRITE(tmpz84c011_1_dir_pb_r, tmpz84c011_1_dir_pb_w)
+	AM_RANGE(0x56, 0x56) AM_READWRITE(tmpz84c011_1_dir_pc_r, tmpz84c011_1_dir_pc_w)
+	AM_RANGE(0x34, 0x34) AM_READWRITE(tmpz84c011_1_dir_pd_r, tmpz84c011_1_dir_pd_w)
+	AM_RANGE(0x44, 0x44) AM_READWRITE(tmpz84c011_1_dir_pe_r, tmpz84c011_1_dir_pe_w)
+
+	AM_RANGE(0x80, 0x80) AM_WRITE(YM3812_control_port_0_w)
+	AM_RANGE(0x81, 0x81) AM_WRITE(YM3812_write_port_0_w)
+ADDRESS_MAP_END
 
 
 #define MJCTRL_SAILORWS_PORT1 \
@@ -3821,15 +3443,15 @@ static MACHINE_DRIVER_START( NBMJDRV1 )
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("main",Z80,12000000/2)		/* TMPZ84C011, 6.00 MHz */
 	MDRV_CPU_CONFIG(daisy_chain_main)
-	MDRV_CPU_MEMORY(readmem_sailorws, writemem_sailorws)
-	MDRV_CPU_PORTS(readport_sailorws, writeport_sailorws)
+	MDRV_CPU_PROGRAM_MAP(map_sailorws, 0)
+	MDRV_CPU_IO_MAP(portmap_sailorws, 0)
 	MDRV_CPU_VBLANK_INT(ctc0_trg1, 1)	/* vblank is connect to ctc triggfer */
 
 	MDRV_CPU_ADD(Z80,8000000/1)			/* TMPZ84C011, 8.00 MHz */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
 	MDRV_CPU_CONFIG(daisy_chain_sound)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
-	MDRV_CPU_PORTS(sound_readport,sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
+	MDRV_CPU_IO_MAP(sound_portmap, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -3883,8 +3505,8 @@ static MACHINE_DRIVER_START( mjuraden )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM( NBMJDRV1 )
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(readmem_mjuraden,writemem_mjuraden)
-	MDRV_CPU_PORTS(readport_mjuraden,writeport_mjuraden)
+	MDRV_CPU_PROGRAM_MAP(map_mjuraden, 0)
+	MDRV_CPU_IO_MAP(portmap_mjuraden, 0)
 MACHINE_DRIVER_END
 
 
@@ -3893,8 +3515,8 @@ static MACHINE_DRIVER_START( koinomp )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM( NBMJDRV1 )
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(readmem_koinomp,writemem_koinomp)
-	MDRV_CPU_PORTS(readport_koinomp,writeport_koinomp)
+	MDRV_CPU_PROGRAM_MAP(map_koinomp, 0)
+	MDRV_CPU_IO_MAP(portmap_koinomp, 0)
 MACHINE_DRIVER_END
 
 
@@ -3903,7 +3525,7 @@ static MACHINE_DRIVER_START( patimono )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM( NBMJDRV1 )
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(readport_patimono,writeport_patimono)
+	MDRV_CPU_IO_MAP(portmap_patimono, 0)
 MACHINE_DRIVER_END
 
 
@@ -3912,7 +3534,7 @@ static MACHINE_DRIVER_START( mjanbari )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM( NBMJDRV1 )
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(readport_patimono,writeport_patimono)
+	MDRV_CPU_IO_MAP(portmap_patimono, 0)
 
 	MDRV_NVRAM_HANDLER(sailorws)
 MACHINE_DRIVER_END
@@ -3923,8 +3545,8 @@ static MACHINE_DRIVER_START( mmehyou )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM( NBMJDRV1 )
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(readmem_koinomp,writemem_koinomp)
-	MDRV_CPU_PORTS(readport_mmehyou,writeport_mmehyou)
+	MDRV_CPU_PROGRAM_MAP(map_koinomp, 0)
+	MDRV_CPU_IO_MAP(portmap_mmehyou, 0)
 
 	MDRV_NVRAM_HANDLER(sailorws)
 MACHINE_DRIVER_END
@@ -3935,8 +3557,8 @@ static MACHINE_DRIVER_START( ultramhm )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM( NBMJDRV1 )
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(readmem_koinomp,writemem_koinomp)
-	MDRV_CPU_PORTS(readport_koinomp,writeport_koinomp)
+	MDRV_CPU_PROGRAM_MAP(map_koinomp, 0)
+	MDRV_CPU_IO_MAP(portmap_koinomp, 0)
 
 	MDRV_NVRAM_HANDLER(sailorws)
 MACHINE_DRIVER_END
@@ -3947,7 +3569,7 @@ static MACHINE_DRIVER_START( gal10ren )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM( NBMJDRV1 )
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(readport_gal10ren,writeport_gal10ren)
+	MDRV_CPU_IO_MAP(portmap_gal10ren, 0)
 MACHINE_DRIVER_END
 
 
@@ -3956,7 +3578,7 @@ static MACHINE_DRIVER_START( renaiclb )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM( NBMJDRV1 )
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(readport_renaiclb,writeport_renaiclb)
+	MDRV_CPU_IO_MAP(portmap_renaiclb, 0)
 MACHINE_DRIVER_END
 
 
@@ -3965,7 +3587,7 @@ static MACHINE_DRIVER_START( mjlaman )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM( NBMJDRV1 )
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(readport_mjlaman,writeport_mjlaman)
+	MDRV_CPU_IO_MAP(portmap_mjlaman, 0)
 MACHINE_DRIVER_END
 
 
@@ -3974,7 +3596,7 @@ static MACHINE_DRIVER_START( mkeibaou )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM( NBMJDRV1 )
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(readport_mkeibaou,writeport_mkeibaou)
+	MDRV_CPU_IO_MAP(portmap_mkeibaou, 0)
 MACHINE_DRIVER_END
 
 
@@ -3983,7 +3605,7 @@ static MACHINE_DRIVER_START( pachiten )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM( NBMJDRV1 )
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(readport_pachiten,writeport_pachiten)
+	MDRV_CPU_IO_MAP(portmap_pachiten, 0)
 
 	MDRV_NVRAM_HANDLER(sailorws)
 MACHINE_DRIVER_END
@@ -4001,7 +3623,7 @@ static MACHINE_DRIVER_START( sailorwr )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM( NBMJDRV1 )
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(readport_sailorwr,writeport_sailorwr)
+	MDRV_CPU_IO_MAP(portmap_sailorwr, 0)
 
 	MDRV_NVRAM_HANDLER(sailorws)
 MACHINE_DRIVER_END
@@ -4012,7 +3634,7 @@ static MACHINE_DRIVER_START( psailor1 )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM( NBMJDRV1 )
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(readport_psailor1,writeport_psailor1)
+	MDRV_CPU_IO_MAP(portmap_psailor1, 0)
 MACHINE_DRIVER_END
 
 
@@ -4021,7 +3643,7 @@ static MACHINE_DRIVER_START( psailor2 )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM( NBMJDRV1 )
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(readport_psailor2,writeport_psailor2)
+	MDRV_CPU_IO_MAP(portmap_psailor2, 0)
 MACHINE_DRIVER_END
 
 
@@ -4030,7 +3652,7 @@ static MACHINE_DRIVER_START( otatidai )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM( NBMJDRV1 )
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(readport_otatidai,writeport_otatidai)
+	MDRV_CPU_IO_MAP(portmap_otatidai, 0)
 MACHINE_DRIVER_END
 
 
@@ -4039,8 +3661,8 @@ static MACHINE_DRIVER_START( ngpgal )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM( NBMJDRV2 )
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(readmem_ngpgal,writemem_ngpgal)
-	MDRV_CPU_PORTS(readport_ngpgal,writeport_ngpgal)
+	MDRV_CPU_PROGRAM_MAP(map_ngpgal, 0)
+	MDRV_CPU_IO_MAP(portmap_ngpgal, 0)
 MACHINE_DRIVER_END
 
 
@@ -4049,8 +3671,8 @@ static MACHINE_DRIVER_START( mjgottsu )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM( NBMJDRV2 )
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(readmem_ngpgal,writemem_ngpgal)
-	MDRV_CPU_PORTS(readport_mjgottsu,writeport_mjgottsu)
+	MDRV_CPU_PROGRAM_MAP(map_ngpgal, 0)
+	MDRV_CPU_IO_MAP(portmap_mjgottsu, 0)
 MACHINE_DRIVER_END
 
 
@@ -4059,8 +3681,8 @@ static MACHINE_DRIVER_START( bakuhatu )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM( NBMJDRV2 )
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(readmem_ngpgal,writemem_ngpgal)
-	MDRV_CPU_PORTS(readport_mjgottsu,writeport_mjgottsu)
+	MDRV_CPU_PROGRAM_MAP(map_ngpgal, 0)
+	MDRV_CPU_IO_MAP(portmap_mjgottsu, 0)
 MACHINE_DRIVER_END
 
 
@@ -4069,8 +3691,8 @@ static MACHINE_DRIVER_START( cmehyou )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM( NBMJDRV2 )
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(readmem_ngpgal,writemem_ngpgal)
-	MDRV_CPU_PORTS(readport_cmehyou,writeport_cmehyou)
+	MDRV_CPU_PROGRAM_MAP(map_ngpgal, 0)
+	MDRV_CPU_IO_MAP(portmap_cmehyou, 0)
 MACHINE_DRIVER_END
 
 
@@ -4079,8 +3701,8 @@ static MACHINE_DRIVER_START( mjkoiura )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM( NBMJDRV2 )
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(readmem_mjuraden,writemem_mjuraden)
-	MDRV_CPU_PORTS(readport_mjkoiura,writeport_mjkoiura)
+	MDRV_CPU_PROGRAM_MAP(map_mjuraden, 0)
+	MDRV_CPU_IO_MAP(portmap_mjkoiura, 0)
 MACHINE_DRIVER_END
 
 
@@ -4089,8 +3711,8 @@ static MACHINE_DRIVER_START( mscoutm )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM( NBMJDRV3 )
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(readmem_mscoutm,writemem_mscoutm)
-	MDRV_CPU_PORTS(readport_mscoutm,writeport_mscoutm)
+	MDRV_CPU_PROGRAM_MAP(map_mscoutm, 0)
+	MDRV_CPU_IO_MAP(portmap_mscoutm, 0)
 MACHINE_DRIVER_END
 
 
@@ -4099,8 +3721,8 @@ static MACHINE_DRIVER_START( imekura )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM( NBMJDRV3 )
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(readmem_mjegolf,writemem_mjegolf)
-	MDRV_CPU_PORTS(readport_imekura,writeport_imekura)
+	MDRV_CPU_PROGRAM_MAP(map_mjegolf, 0)
+	MDRV_CPU_IO_MAP(portmap_imekura, 0)
 MACHINE_DRIVER_END
 
 
@@ -4109,8 +3731,8 @@ static MACHINE_DRIVER_START( mjegolf )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM( NBMJDRV3 )
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(readmem_mjegolf,writemem_mjegolf)
-	MDRV_CPU_PORTS(readport_mjegolf,writeport_mjegolf)
+	MDRV_CPU_PROGRAM_MAP(map_mjegolf, 0)
+	MDRV_CPU_IO_MAP(portmap_mjegolf, 0)
 MACHINE_DRIVER_END
 
 

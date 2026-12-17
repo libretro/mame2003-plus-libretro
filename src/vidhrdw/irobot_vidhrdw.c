@@ -5,6 +5,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "irobot.h"
 
@@ -90,7 +91,7 @@ PALETTE_INIT( irobot )
 }
 
 
-WRITE_HANDLER( irobot_paletteram_w )
+WRITE8_HANDLER( irobot_paletteram_w )
 {
     int r,g,b;
 	int bits,intensity;
@@ -113,6 +114,18 @@ WRITE_HANDLER( irobot_paletteram_w )
   Start the video hardware emulation.
 
 ***************************************************************************/
+static int irobot_polybitmap_sel;
+
+static void irobot_video_presave(void)
+{
+	irobot_polybitmap_sel = (polybitmap == polybitmap2);
+}
+
+static void irobot_video_postload(void)
+{
+	polybitmap = irobot_polybitmap_sel ? polybitmap2 : polybitmap1;
+}
+
 VIDEO_START( irobot )
 {
 	/* Setup 2 bitmaps for the polygon generator */
@@ -125,6 +138,13 @@ VIDEO_START( irobot )
 	ir_xmin = ir_ymin = 0;
 	ir_xmax = Machine->drv->screen_width;
 	ir_ymax = Machine->drv->screen_height;
+
+	polybitmap = polybitmap1;
+	state_save_register_UINT8("irobot", 0, "polybitmap1", polybitmap1, BITMAP_WIDTH * Machine->drv->screen_height);
+	state_save_register_UINT8("irobot", 0, "polybitmap2", polybitmap2, BITMAP_WIDTH * Machine->drv->screen_height);
+	state_save_register_int("irobot", 0, "polybitmap_sel", &irobot_polybitmap_sel);
+	state_save_register_func_presave(irobot_video_presave);
+	state_save_register_func_postload(irobot_video_postload);
 
 	return 0;
 }

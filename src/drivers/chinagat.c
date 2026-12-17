@@ -78,8 +78,8 @@ Input is unique but has a few similarities to DD2 (the coin inputs)
 
 /**************** Video stuff ******************/
 
-WRITE_HANDLER( ddragon_bgvideoram_w );
-WRITE_HANDLER( ddragon_fgvideoram_w );
+WRITE8_HANDLER( ddragon_bgvideoram_w );
+WRITE8_HANDLER( ddragon_fgvideoram_w );
 
 VIDEO_START( chinagat );
 VIDEO_UPDATE( ddragon );
@@ -108,10 +108,12 @@ static MACHINE_INIT( chinagat )
 {
 	technos_video_hw = 1;
 	sprite_irq = M6809_IRQ_LINE;
-	sound_irq = IRQ_LINE_NMI;
+	sound_irq = INPUT_LINE_NMI;
+	memory_configure_bank(1, 0, (memory_region_length(REGION_CPU1) - 0x10000) / 0x4000, memory_region(REGION_CPU1) + 0x10000, 0x4000);
+	memory_configure_bank(4, 0, (memory_region_length(REGION_CPU2) - 0x10000) / 0x4000, memory_region(REGION_CPU2) + 0x10000, 0x4000);
 }
 
-WRITE_HANDLER( chinagat_video_ctrl_w )
+WRITE8_HANDLER( chinagat_video_ctrl_w )
 {
 	/***************************
 	---- ---x   X Scroll MSB
@@ -120,64 +122,62 @@ WRITE_HANDLER( chinagat_video_ctrl_w )
 	--x- ----   Enable video ???
 	****************************/
 
-	ddragon_scrolly_hi = ( ( data & 0x02 ) << 7 );
-	ddragon_scrollx_hi = ( ( data & 0x01 ) << 8 );
+	ddragon_scrolly_hi = ( data & 0x02 ) >> 1;
+	ddragon_scrollx_hi = data & 0x01;
 
 	flip_screen_set(~data & 0x04);
 }
 
-static WRITE_HANDLER( chinagat_bankswitch_w )
+static WRITE8_HANDLER( chinagat_bankswitch_w )
 {
-	data8_t *RAM = memory_region(REGION_CPU1);
-	cpu_setbank( 1,&RAM[ 0x10000 + (0x4000 * (data & 7)) ] );
+	memory_set_bank(1, data & 7);
 }
 
-static WRITE_HANDLER( chinagat_sub_bankswitch_w )
+static WRITE8_HANDLER( chinagat_sub_bankswitch_w )
 {
-	data8_t *RAM = memory_region( REGION_CPU2 );
-	cpu_setbank( 4,&RAM[ 0x10000 + (0x4000 * (data & 7)) ] );
+	memory_set_bank(4, data & 7);
 }
 
-static WRITE_HANDLER( chinagat_sub_IRQ_w )
+static WRITE8_HANDLER( chinagat_sub_IRQ_w )
 {
-	cpu_set_irq_line( 1, sprite_irq, (sprite_irq == IRQ_LINE_NMI) ? PULSE_LINE : HOLD_LINE );
+	cpunum_set_input_line( 1, sprite_irq, (sprite_irq == INPUT_LINE_NMI) ? PULSE_LINE : HOLD_LINE );
 }
 
-static WRITE_HANDLER( chinagat_cpu_sound_cmd_w )
+static WRITE8_HANDLER( chinagat_cpu_sound_cmd_w )
 {
 	soundlatch_w( offset, data );
-	cpu_set_irq_line( 2, sound_irq, (sound_irq == IRQ_LINE_NMI) ? PULSE_LINE : HOLD_LINE );
+	cpunum_set_input_line( 2, sound_irq, (sound_irq == INPUT_LINE_NMI) ? PULSE_LINE : HOLD_LINE );
 }
 
-static READ_HANDLER( saiyugb1_mcu_command_r )
+static READ8_HANDLER( saiyugb1_mcu_command_r )
 {
 #if 0
 	if (saiyugb1_mcu_command == 0x78)
 	{
-		timer_suspendcpu(3, 1, SUSPEND_REASON_HALT);	/* Suspend (speed up) */
+		cpunum_suspend(3, SUSPEND_REASON_HALT, 1);	/* Suspend (speed up) */
 	}
 #endif
 	return saiyugb1_mcu_command;
 }
 
-static WRITE_HANDLER( saiyugb1_mcu_command_w )
+static WRITE8_HANDLER( saiyugb1_mcu_command_w )
 {
 	saiyugb1_mcu_command = data;
 #if 0
 	if (data != 0x78)
 	{
-		timer_suspendcpu(3, 0, SUSPEND_REASON_HALT);	/* Wake up */
+		cpunum_resume(3, SUSPEND_REASON_HALT);	/* Wake up */
 	}
 #endif
 }
 
-static WRITE_HANDLER( saiyugb1_adpcm_rom_addr_w )
+static WRITE8_HANDLER( saiyugb1_adpcm_rom_addr_w )
 {
 	/* i8748 Port 1 write */
 	saiyugb1_i8748_P1 = data;
 }
 
-static WRITE_HANDLER( saiyugb1_adpcm_control_w )
+static WRITE8_HANDLER( saiyugb1_adpcm_control_w )
 {
 	/* i8748 Port 2 write */
 
@@ -224,7 +224,7 @@ static WRITE_HANDLER( saiyugb1_adpcm_control_w )
 	saiyugb1_i8748_P2 = data;
 }
 
-static WRITE_HANDLER( saiyugb1_m5205_clk_w )
+static WRITE8_HANDLER( saiyugb1_m5205_clk_w )
 {
 	/* i8748 T0 output clk mode */
 	/* This signal goes through a divide by 8 counter */
@@ -246,7 +246,7 @@ static WRITE_HANDLER( saiyugb1_m5205_clk_w )
 #endif
 }
 
-static READ_HANDLER( saiyugb1_m5205_irq_r )
+static READ8_HANDLER( saiyugb1_m5205_irq_r )
 {
 	if (adpcm_sound_irq)
 	{
@@ -260,133 +260,98 @@ static void saiyugb1_m5205_irq_w(int num)
 	adpcm_sound_irq = 1;
 }
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x1fff, MRA_BANK2 },
-	{ 0x3f00, 0x3f00, input_port_0_r },
-	{ 0x3f01, 0x3f01, input_port_1_r },
-	{ 0x3f02, 0x3f02, input_port_2_r },
-	{ 0x3f03, 0x3f03, input_port_3_r },
-	{ 0x3f04, 0x3f04, input_port_4_r },
-	{ 0x4000, 0x7fff, MRA_BANK1 },
-	{ 0x8000, 0xffff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_BANK2, MWA8_BANK2)
+	AM_RANGE(0x2000, 0x27ff) AM_WRITE(ddragon_fgvideoram_w) AM_BASE(&ddragon_fgvideoram)
+	AM_RANGE(0x2800, 0x2fff) AM_WRITE(ddragon_bgvideoram_w) AM_BASE(&ddragon_bgvideoram)
+	AM_RANGE(0x3000, 0x317f) AM_WRITE(paletteram_xxxxBBBBGGGGRRRR_split1_w) AM_BASE(&paletteram)
+	AM_RANGE(0x3400, 0x357f) AM_WRITE(paletteram_xxxxBBBBGGGGRRRR_split2_w) AM_BASE(&paletteram_2)
+	AM_RANGE(0x3800, 0x397f) AM_WRITE(MWA8_BANK3) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x3e00, 0x3e00) AM_WRITE(chinagat_cpu_sound_cmd_w)
+/*	{ 0x3e01, 0x3e01, MWA8_NOP },*/
+/*	{ 0x3e02, 0x3e02, MWA8_NOP },*/
+/*	{ 0x3e03, 0x3e03, MWA8_NOP },*/
+	AM_RANGE(0x3e04, 0x3e04) AM_WRITE(chinagat_sub_IRQ_w)
+	AM_RANGE(0x3e06, 0x3e06) AM_WRITE(MWA8_RAM) AM_BASE(&ddragon_scrolly_lo)
+	AM_RANGE(0x3e07, 0x3e07) AM_WRITE(MWA8_RAM) AM_BASE(&ddragon_scrollx_lo)
+	AM_RANGE(0x3f00, 0x3f00) AM_READWRITE(input_port_0_r, chinagat_video_ctrl_w)
+	AM_RANGE(0x3f01, 0x3f01) AM_READWRITE(input_port_1_r, chinagat_bankswitch_w)
+	AM_RANGE(0x3f02, 0x3f02) AM_READ(input_port_2_r)
+	AM_RANGE(0x3f03, 0x3f03) AM_READ(input_port_3_r)
+	AM_RANGE(0x3f04, 0x3f04) AM_READ(input_port_4_r)
+	AM_RANGE(0x4000, 0x7fff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0x4000, 0xffff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xffff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x3e01, 0x3e03) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x1fff, MWA_BANK2 },
-	{ 0x2000, 0x27ff, ddragon_fgvideoram_w, &ddragon_fgvideoram },
-	{ 0x2800, 0x2fff, ddragon_bgvideoram_w, &ddragon_bgvideoram },
-	{ 0x3000, 0x317f, paletteram_xxxxBBBBGGGGRRRR_split1_w, &paletteram },
-	{ 0x3400, 0x357f, paletteram_xxxxBBBBGGGGRRRR_split2_w, &paletteram_2 },
-	{ 0x3800, 0x397f, MWA_BANK3, &spriteram, &spriteram_size },
-	{ 0x3e00, 0x3e00, chinagat_cpu_sound_cmd_w },
-/*	{ 0x3e01, 0x3e01, MWA_NOP },*/
-/*	{ 0x3e02, 0x3e02, MWA_NOP },*/
-/*	{ 0x3e03, 0x3e03, MWA_NOP },*/
-	{ 0x3e04, 0x3e04, chinagat_sub_IRQ_w },
-	{ 0x3e06, 0x3e06, MWA_RAM, &ddragon_scrolly_lo },
-	{ 0x3e07, 0x3e07, MWA_RAM, &ddragon_scrollx_lo },
-	{ 0x3f00, 0x3f00, chinagat_video_ctrl_w },
-	{ 0x3f01, 0x3f01, chinagat_bankswitch_w },
-	{ 0x4000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( sub_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_BANK2, MWA8_BANK2)
+	AM_RANGE(0x2000, 0x2000) AM_WRITE(chinagat_sub_bankswitch_w)
+	AM_RANGE(0x2800, 0x2800) AM_WRITE(MWA8_RAM) /* Called on CPU start and after return from jump table */
+/*	{ 0x2a2b, 0x2a2b, MRA8_NOP },  // What lives here? /*/
+/*	{ 0x2a30, 0x2a30, MRA8_NOP },  // What lives here? /*/
+	AM_RANGE(0x4000, 0x7fff) AM_READ(MRA8_BANK4)
+	AM_RANGE(0x4000, 0xffff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xffff) AM_READ(MRA8_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( sub_readmem )
-	{ 0x0000, 0x1fff, MRA_BANK2 },
-/*	{ 0x2a2b, 0x2a2b, MRA_NOP },  // What lives here? /*/
-/*	{ 0x2a30, 0x2a30, MRA_NOP },  // What lives here? /*/
-	{ 0x4000, 0x7fff, MRA_BANK4 },
-	{ 0x8000, 0xffff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM
+	AM_RANGE(0x8800, 0x8800) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0x8801, 0x8801) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0x9800, 0x9800) AM_READWRITE(OKIM6295_status_0_r, OKIM6295_data_0_w)
+	AM_RANGE(0xA000, 0xA000) AM_READ(soundlatch_r)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( sub_writemem )
-	{ 0x0000, 0x1fff, MWA_BANK2 },
-	{ 0x2000, 0x2000, chinagat_sub_bankswitch_w },
-	{ 0x2800, 0x2800, MWA_RAM }, /* Called on CPU start and after return from jump table */
-	{ 0x4000, 0xffff, MWA_ROM },
-MEMORY_END
-
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0x8801, 0x8801, YM2151_status_port_0_r },
-	{ 0x9800, 0x9800, OKIM6295_status_0_r },
-	{ 0xA000, 0xA000, soundlatch_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-	{ 0x8800, 0x8800, YM2151_register_port_0_w },
-	{ 0x8801, 0x8801, YM2151_data_port_0_w },
-	{ 0x9800, 0x9800, OKIM6295_data_0_w },
-MEMORY_END
-
-static MEMORY_READ_START( ym2203c_sound_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0x8800, 0x8800, YM2203_status_port_0_r },
-/*	{ 0x8802, 0x8802, OKIM6295_status_0_r },*/
-	{ 0x8804, 0x8804, YM2203_status_port_1_r },
-/*	{ 0x8801, 0x8801, YM2151_status_port_0_r },*/
-/*	{ 0x9800, 0x9800, OKIM6295_status_0_r },*/
-	{ 0xA000, 0xA000, soundlatch_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( ym2203c_sound_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
+static ADDRESS_MAP_START( ym2203c_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM
 /* 8804 and/or 8805 make a gong sound when the coin goes in*/
 /* but only on the title screen....*/
 
-	{ 0x8800, 0x8800, YM2203_control_port_0_w },
-	{ 0x8801, 0x8801, YM2203_write_port_0_w },
+	AM_RANGE(0x8800, 0x8800) AM_READWRITE(YM2203_status_port_0_r, YM2203_control_port_0_w)
+	AM_RANGE(0x8801, 0x8801) AM_WRITE(YM2203_write_port_0_w)
+/*	{ 0x8802, 0x8802, OKIM6295_status_0_r },*/
 /*	{ 0x8802, 0x8802, OKIM6295_data_0_w },*/
 /*	{ 0x8803, 0x8803, OKIM6295_data_0_w },*/
-	{ 0x8804, 0x8804, YM2203_control_port_1_w },
-	{ 0x8805, 0x8805, YM2203_write_port_1_w },
-/*	{ 0x8804, 0x8804, MWA_RAM },*/
-/*	{ 0x8805, 0x8805, MWA_RAM },*/
-
+	AM_RANGE(0x8804, 0x8804) AM_READWRITE(YM2203_status_port_1_r, YM2203_control_port_1_w)
+	AM_RANGE(0x8805, 0x8805) AM_WRITE(YM2203_write_port_1_w)
+/*	{ 0x8801, 0x8801, YM2151_status_port_0_r },*/
+/*	{ 0x9800, 0x9800, OKIM6295_status_0_r },*/
+	AM_RANGE(0xA000, 0xA000) AM_READ(soundlatch_r)
+/*	{ 0x8804, 0x8804, MWA8_RAM },*/
+/*	{ 0x8805, 0x8805, MWA8_RAM },*/
 /*	{ 0x8800, 0x8800, YM2151_register_port_0_w },*/
 /*	{ 0x8801, 0x8801, YM2151_data_port_0_w },*/
 /*	{ 0x9800, 0x9800, OKIM6295_data_0_w },*/
-MEMORY_END
+	AM_RANGE(0x8802, 0x8803) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x8805, 0x9fff) AM_ROM
+	AM_RANGE(0x8806, 0xffff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( saiyugb1_sound_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0x8801, 0x8801, YM2151_status_port_0_r },
-	{ 0xA000, 0xA000, soundlatch_r },
-MEMORY_END
+static ADDRESS_MAP_START( saiyugb1_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM
+	AM_RANGE(0x8800, 0x8800) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0x8801, 0x8801) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0x9800, 0x9800) AM_WRITE(saiyugb1_mcu_command_w)
+	AM_RANGE(0xA000, 0xA000) AM_READ(soundlatch_r)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( saiyugb1_sound_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-	{ 0x8800, 0x8800, YM2151_register_port_0_w },
-	{ 0x8801, 0x8801, YM2151_data_port_0_w },
-	{ 0x9800, 0x9800, saiyugb1_mcu_command_w },
-MEMORY_END
+static ADDRESS_MAP_START( i8748_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x03ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x0400, 0x07ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* i8749 version */
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( i8748_readmem )
-	{ 0x0000, 0x03ff, MRA_ROM },
-	{ 0x0400, 0x07ff, MRA_ROM },	/* i8749 version */
-MEMORY_END
-
-static MEMORY_WRITE_START( i8748_writemem )
-	{ 0x0000, 0x03ff, MWA_ROM },
-	{ 0x0400, 0x07ff, MWA_ROM },
-MEMORY_END
-
-static PORT_READ_START( i8748_readport )
-	{ I8039_bus, I8039_bus, saiyugb1_mcu_command_r },
-	{ I8039_t1,  I8039_t1,  saiyugb1_m5205_irq_r },
-PORT_END
-
-static PORT_WRITE_START( i8748_writeport )
-	{ I8039_t0,  I8039_t0,  saiyugb1_m5205_clk_w }, 		/* Drives the clock on the m5205 at 1/8 of this frequency */
-	{ I8039_p1,  I8039_p1,  saiyugb1_adpcm_rom_addr_w },
-	{ I8039_p2,  I8039_p2,  saiyugb1_adpcm_control_w },
-PORT_END
+static ADDRESS_MAP_START( i8748_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(I8039_bus, I8039_bus) AM_READ(saiyugb1_mcu_command_r)
+	AM_RANGE(I8039_t1, I8039_t1) AM_READ(saiyugb1_m5205_irq_r)
+	AM_RANGE(I8039_t0, I8039_t0) AM_WRITE(saiyugb1_m5205_clk_w) 		/* Drives the clock on the m5205 at 1/8 of this frequency */
+	AM_RANGE(I8039_p1, I8039_p1) AM_WRITE(saiyugb1_adpcm_rom_addr_w)
+	AM_RANGE(I8039_p2, I8039_p2) AM_WRITE(saiyugb1_adpcm_control_w)
+ADDRESS_MAP_END
 
 
 
@@ -499,7 +464,7 @@ static struct GfxDecodeInfo gfxdecodeinfo[] =
 };
 
 static void chinagat_irq_handler(int irq) {
-	cpu_set_irq_line( 2, 0, irq ? ASSERT_LINE : CLEAR_LINE );
+	cpunum_set_input_line( 2, 0, irq ? ASSERT_LINE : CLEAR_LINE );
 }
 
 static struct YM2151interface ym2151_interface =
@@ -531,8 +496,8 @@ static struct MSM5205interface msm5205_interface =
 
 static INTERRUPT_GEN( chinagat_interrupt )
 {
-	cpu_set_irq_line(0, 1, HOLD_LINE);	/* hold the FIRQ line */
-	cpu_set_nmi_line(0, PULSE_LINE);	/* pulse the NMI line */
+	cpunum_set_input_line(0, 1, HOLD_LINE);	/* hold the FIRQ line */
+	cpunum_set_input_line(0, INPUT_LINE_NMI, PULSE_LINE);	/* pulse the NMI line */
 }
 
 /* This is only on the second bootleg board */
@@ -552,14 +517,14 @@ static MACHINE_DRIVER_START( chinagat )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(HD6309,12000000/8)		/* 1.5 MHz (12MHz oscillator ???) */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(chinagat_interrupt,1)
 
 	MDRV_CPU_ADD(HD6309,12000000/8)		/* 1.5 MHz (12MHz oscillator ???) */
-	MDRV_CPU_MEMORY(sub_readmem,sub_writemem)
+	MDRV_CPU_PROGRAM_MAP(sub_map, 0)
 
 	MDRV_CPU_ADD(Z80, 3579545)	/* 3.579545 MHz */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(56)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -570,7 +535,7 @@ static MACHINE_DRIVER_START( chinagat )
 	/* video hardware */
 	MDRV_VIDEO_ATTRIBUTES(VIDEO_TYPE_RASTER)
 	MDRV_SCREEN_SIZE(32*8, 32*8)
-	MDRV_VISIBLE_AREA(1*8, 31*8-1, 2*8, 30*8-1)
+	MDRV_VISIBLE_AREA(0, 256-1, 0, 240-1)
 	MDRV_GFXDECODE(gfxdecodeinfo)
 	MDRV_PALETTE_LENGTH(384)
 
@@ -586,18 +551,18 @@ static MACHINE_DRIVER_START( saiyugb1 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6809,12000000/8)		/* 68B09EP 1.5 MHz (12MHz oscillator) */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(chinagat_interrupt,1)
 
 	MDRV_CPU_ADD(M6809,12000000/8)		/* 68B09EP 1.5 MHz (12MHz oscillator) */
-	MDRV_CPU_MEMORY(sub_readmem,sub_writemem)
+	MDRV_CPU_PROGRAM_MAP(sub_map, 0)
 
 	MDRV_CPU_ADD(Z80, 3579545)		/* 3.579545 MHz oscillator */
-	MDRV_CPU_MEMORY(saiyugb1_sound_readmem,saiyugb1_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(saiyugb1_sound_map, 0)
 
 	MDRV_CPU_ADD(I8048,9263750/3)		/* 3.087916 MHz (9.263750 MHz oscillator) */
-	MDRV_CPU_MEMORY(i8748_readmem,i8748_writemem)
-	MDRV_CPU_PORTS(i8748_readport,i8748_writeport)
+	MDRV_CPU_PROGRAM_MAP(i8748_map, 0)
+	MDRV_CPU_IO_MAP(i8748_portmap, 0)
 
 	MDRV_FRAMES_PER_SECOND(56)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -608,7 +573,7 @@ static MACHINE_DRIVER_START( saiyugb1 )
 	/* video hardware */
 	MDRV_VIDEO_ATTRIBUTES(VIDEO_TYPE_RASTER)
 	MDRV_SCREEN_SIZE(32*8, 32*8)
-	MDRV_VISIBLE_AREA(1*8, 31*8-1, 2*8, 30*8-1)
+	MDRV_VISIBLE_AREA(0, 256-1, 0, 240-1)
 	MDRV_GFXDECODE(gfxdecodeinfo)
 	MDRV_PALETTE_LENGTH(384)
 
@@ -624,14 +589,14 @@ static MACHINE_DRIVER_START( saiyugb2 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6809,12000000/8)		/* 1.5 MHz (12MHz oscillator) */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(chinagat_interrupt,1)
 
 	MDRV_CPU_ADD(M6809,12000000/8)		/* 1.5 MHz (12MHz oscillator) */
-	MDRV_CPU_MEMORY(sub_readmem,sub_writemem)
+	MDRV_CPU_PROGRAM_MAP(sub_map, 0)
 
 	MDRV_CPU_ADD(Z80, 3579545)		/* 3.579545 MHz oscillator */
-	MDRV_CPU_MEMORY(ym2203c_sound_readmem,ym2203c_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(ym2203c_sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(56)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -642,7 +607,7 @@ static MACHINE_DRIVER_START( saiyugb2 )
 	/* video hardware */
 	MDRV_VIDEO_ATTRIBUTES(VIDEO_TYPE_RASTER)
 	MDRV_SCREEN_SIZE(32*8, 32*8)
-	MDRV_VISIBLE_AREA(1*8, 31*8-1, 2*8, 30*8-1)
+	MDRV_VISIBLE_AREA(0, 256-1, 0, 240-1)
 	MDRV_GFXDECODE(gfxdecodeinfo)
 	MDRV_PALETTE_LENGTH(384)
 

@@ -15,8 +15,8 @@
 
 extern UINT8* videopin_video_ram;
 
-extern WRITE_HANDLER( videopin_video_ram_w );
-extern WRITE_HANDLER( videopin_ball_w );
+extern WRITE8_HANDLER( videopin_video_ram_w );
+extern WRITE8_HANDLER( videopin_ball_w );
 
 extern VIDEO_START( videopin );
 extern VIDEO_UPDATE( videopin );
@@ -27,8 +27,8 @@ static double time_released;
 static UINT8 prev = 0;
 static UINT8 mask = 0;
 
-static WRITE_HANDLER(videopin_out1_w);
-static WRITE_HANDLER(videopin_out2_w);
+static WRITE8_HANDLER(videopin_out1_w);
+static WRITE8_HANDLER(videopin_out2_w);
 
 
 static void update_plunger(void)
@@ -43,7 +43,7 @@ static void update_plunger(void)
 
 			if (!mask)
 			{
-				cpu_set_nmi_line(0, ASSERT_LINE);
+				cpunum_set_input_line(0, INPUT_LINE_NMI, ASSERT_LINE);
 			}
 		}
 		else
@@ -60,7 +60,7 @@ static void interrupt_callback(int scanline)
 {
 	update_plunger();
 
-	cpu_set_irq_line(0, 0, ASSERT_LINE);
+	cpunum_set_input_line(0, 0, ASSERT_LINE);
 
 	scanline = scanline + 32;
 
@@ -90,7 +90,7 @@ static double calc_plunger_pos(void)
 }
 
 
-static READ_HANDLER( videopin_misc_r )
+static READ8_HANDLER( videopin_misc_r )
 {
 	double plunger = calc_plunger_pos();
 
@@ -118,7 +118,7 @@ static READ_HANDLER( videopin_misc_r )
 }
 
 
-static WRITE_HANDLER( videopin_led_w )
+static WRITE8_HANDLER( videopin_led_w )
 {
 	static const char* matrix[8][4] =
 	{
@@ -144,11 +144,11 @@ static WRITE_HANDLER( videopin_led_w )
 		set_led_status(0, data & 8);   /* start button */
 	}
 
-	cpu_set_irq_line(0, 0, CLEAR_LINE);
+	cpunum_set_input_line(0, 0, CLEAR_LINE);
 }
 
 
-static WRITE_HANDLER( videopin_out1_w )
+static WRITE8_HANDLER( videopin_out1_w )
 {
 	/* D0 => OCTAVE0  */
 	/* D1 => OCTACE1  */
@@ -163,14 +163,14 @@ static WRITE_HANDLER( videopin_out1_w )
 
 	if (mask)
 	{
-		cpu_set_nmi_line(0, CLEAR_LINE);
+		cpunum_set_input_line(0, INPUT_LINE_NMI, CLEAR_LINE);
 	}
 
 	coin_lockout_global_w(~data & 0x08);
 }
 
 
-static WRITE_HANDLER( videopin_out2_w )
+static WRITE8_HANDLER( videopin_out2_w )
 {
 	/* D0 => VOL0      */
 	/* D1 => VOL1      */
@@ -185,7 +185,7 @@ static WRITE_HANDLER( videopin_out2_w )
 }
 
 
-static WRITE_HANDLER( videopin_note_dvsr_w )
+static WRITE8_HANDLER( videopin_note_dvsr_w )
 {
 	/* sound not implemented */
 }
@@ -197,27 +197,21 @@ static WRITE_HANDLER( videopin_note_dvsr_w )
  *
  *************************************/
 
-static MEMORY_READ_START( videopin_readmem )
-	{ 0x0000, 0x07ff, MRA_RAM },
-	{ 0x0800, 0x0800, videopin_misc_r },
-	{ 0x1000, 0x1000, input_port_0_r },
-	{ 0x1800, 0x1800, input_port_1_r },
-	{ 0x2000, 0x3fff, MRA_ROM },
-	{ 0xe000, 0xffff, MRA_ROM },   /* mirror for 6502 vectors */
-MEMORY_END
-
-
-static MEMORY_WRITE_START( videopin_writemem )
-	{ 0x0000, 0x01ff, MWA_RAM },
-	{ 0x0200, 0x07ff, videopin_video_ram_w, &videopin_video_ram },
-	{ 0x0800, 0x0800, videopin_note_dvsr_w },
-	{ 0x0801, 0x0801, videopin_led_w },
-	{ 0x0802, 0x0802, watchdog_reset_w },
-	{ 0x0804, 0x0804, videopin_ball_w },
-	{ 0x0805, 0x0805, videopin_out1_w },
-	{ 0x0806, 0x0806, videopin_out2_w },
-	{ 0x2000, 0x3fff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( videopin_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x07ff) AM_READ(MRA8_RAM)
+	AM_RANGE(0x0000, 0x01ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x0200, 0x07ff) AM_WRITE(videopin_video_ram_w) AM_BASE(&videopin_video_ram)
+	AM_RANGE(0x0800, 0x0800) AM_READWRITE(videopin_misc_r, videopin_note_dvsr_w)
+	AM_RANGE(0x0801, 0x0801) AM_WRITE(videopin_led_w)
+	AM_RANGE(0x0802, 0x0802) AM_WRITE(watchdog_reset_w)
+	AM_RANGE(0x0804, 0x0804) AM_WRITE(videopin_ball_w)
+	AM_RANGE(0x0805, 0x0805) AM_WRITE(videopin_out1_w)
+	AM_RANGE(0x0806, 0x0806) AM_WRITE(videopin_out2_w)
+	AM_RANGE(0x1000, 0x1000) AM_READ(input_port_0_r)
+	AM_RANGE(0x1800, 0x1800) AM_READ(input_port_1_r)
+	AM_RANGE(0x2000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xe000, 0xffff) AM_READ(MRA8_ROM)   /* mirror for 6502 vectors */
+ADDRESS_MAP_END
 
 
 
@@ -338,7 +332,7 @@ static MACHINE_DRIVER_START( videopin )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6502, 12096000 / 16)
-	MDRV_CPU_MEMORY(videopin_readmem, videopin_writemem)
+	MDRV_CPU_PROGRAM_MAP(videopin_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(23. * 1000000 / 15750)

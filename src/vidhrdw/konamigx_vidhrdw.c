@@ -138,6 +138,16 @@ static void konamigx_alpha_tile_callback(int layer, int *code, int *color)
 > so, well, the top bits of the code are suspicious
 */
 
+static void konamigx_video_postload(void)
+{
+	int i;
+	for (i = 0; i < 8; i++)
+		gx_oldbanks[i] = -1;
+	for (i = 0; i < 4; i++)
+		layer_colorbase[i] = -1;
+	last_psac_colorbase = -1;
+}
+
 static int _gxcommoninitnosprites(void)
 {
 	int i;
@@ -153,6 +163,7 @@ static int _gxcommoninitnosprites(void)
 	}
 
 	state_save_register_INT32("KGXVideo", 0, "tilebanks", gx_tilebanks, 8);
+	state_save_register_func_postload(konamigx_video_postload);
 
 	gx_invertlayersBC = 0;
 	gx_tilemode = 0;

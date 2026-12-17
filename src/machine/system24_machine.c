@@ -1,4 +1,5 @@
 #include "driver.h"
+#include "state.h"
 #include "system16.h"
 
 /* system24temp_ functions / variables are from shared rewrite files,
@@ -29,6 +30,12 @@ static void   (*system24temp_sys16_io_cnt_w)(UINT8 data);
 static READ16_HANDLER ((*system24temp_sys16_io_iod_r));
 static WRITE16_HANDLER((*system24temp_sys16_io_iod_w));
 static UINT8 system24temp_sys16_io_cnt, system24temp_sys16_io_dir;
+
+void system24temp_sys16_io_register_state(void)
+{
+	state_save_register_UINT8("system24_io", 0, "cnt", &system24temp_sys16_io_cnt, 1);
+	state_save_register_UINT8("system24_io", 0, "dir", &system24temp_sys16_io_dir, 1);
+}
 
 void system24temp_sys16_io_set_callbacks(UINT8 (*io_r)(int port),
 							  void  (*io_w)(int port, UINT8 data),

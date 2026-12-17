@@ -22,6 +22,7 @@ Unmapped registers:
 
 #include <math.h>
 #include "driver.h"
+#include "state.h"
 
 #define MAX_VOICE 24
 
@@ -57,23 +58,23 @@ static INT16 pcmtbl[8];		/*2000.06.26 CAB*/
 
 typedef struct
 {
-	long	ptoffset;
-	long	pos;
-	long	key;
+	INT32	ptoffset;
+	INT32	pos;
+	INT32	key;
 	/*--work*/
-	long	lastdt;
-	long	prevdt;
-	long	dltdt;
+	INT32	lastdt;
+	INT32	prevdt;
+	INT32	dltdt;
 	/*--reg*/
-	long	rvol;
-	long	lvol;
-	long	frequency;
-	long	bank;
-	long	mode;
+	INT32	rvol;
+	INT32	lvol;
+	INT32	frequency;
+	INT32	bank;
+	INT32	mode;
 
-	long	sample_start;
-	long	sample_end;
-	long	sample_loop;
+	INT32	sample_start;
+	INT32	sample_end;
+	INT32	sample_loop;
 } VOICE;
 
 VOICE voi[MAX_VOICE];
@@ -92,7 +93,7 @@ static void init_voice( VOICE *v )
 	v->sample_loop=0;
 }
 
-READ_HANDLER( C140_r )
+READ8_HANDLER( C140_r )
 {
 	offset&=0x1ff;
 	return REG[offset];
@@ -149,7 +150,7 @@ static long find_sample( long adrs, long bank)
 
 	return (newadr);
 }
-WRITE_HANDLER( C140_w )
+WRITE8_HANDLER( C140_w )
 {
 	stream_update(stream, 0);
 
@@ -184,7 +185,7 @@ WRITE_HANDLER( C140_w )
 	}
 }
 
-static INLINE int limit(INT32 in)
+INLINE int limit(INT32 in)
 {
 	if(in>0x7fff)		return 0x7fff;
 	else if(in<-0x8000)	return -0x8000;
@@ -398,6 +399,25 @@ int C140_sh_start( const struct MachineSound *msound )
 	{
 		int i;
 		for(i=0;i<MAX_VOICE;i++) init_voice( &voi[i] );
+
+		state_save_register_UINT8("c140", 0, "REG", REG, 0x200);
+		for(i=0;i<MAX_VOICE;i++)
+		{
+			state_save_register_INT32("c140", i, "ptoffset", &voi[i].ptoffset, 1);
+			state_save_register_INT32("c140", i, "pos", &voi[i].pos, 1);
+			state_save_register_INT32("c140", i, "key", &voi[i].key, 1);
+			state_save_register_INT32("c140", i, "lastdt", &voi[i].lastdt, 1);
+			state_save_register_INT32("c140", i, "prevdt", &voi[i].prevdt, 1);
+			state_save_register_INT32("c140", i, "dltdt", &voi[i].dltdt, 1);
+			state_save_register_INT32("c140", i, "rvol", &voi[i].rvol, 1);
+			state_save_register_INT32("c140", i, "lvol", &voi[i].lvol, 1);
+			state_save_register_INT32("c140", i, "frequency", &voi[i].frequency, 1);
+			state_save_register_INT32("c140", i, "bank", &voi[i].bank, 1);
+			state_save_register_INT32("c140", i, "mode", &voi[i].mode, 1);
+			state_save_register_INT32("c140", i, "sample_start", &voi[i].sample_start, 1);
+			state_save_register_INT32("c140", i, "sample_end", &voi[i].sample_end, 1);
+			state_save_register_INT32("c140", i, "sample_loop", &voi[i].sample_loop, 1);
+		}
 	}
 
 	/* allocate a pair of buffers to mix into - 1 second's worth should be more than enough */

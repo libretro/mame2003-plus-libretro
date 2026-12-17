@@ -10,12 +10,35 @@
 *******************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "cpu/m6502/m6502.h"
 
 static int background_color,background_disable;
 static struct tilemap *background_tilemap, *fix_tilemap;
 static data8_t deco16_io_ram[16];
+static int ss_flip;
+
+static void liberate_video_presave(void)
+{
+	ss_flip = flip_screen;
+}
+
+static void liberate_video_postload(void)
+{
+	flip_screen_set(ss_flip);
+	tilemap_mark_all_tiles_dirty(ALL_TILEMAPS);
+}
+
+static void liberate_video_register_state(void)
+{
+	state_save_register_UINT8("liberate_vid", 0, "deco16_io_ram", deco16_io_ram, 16);
+	state_save_register_int("liberate_vid", 0, "background_color", &background_color);
+	state_save_register_int("liberate_vid", 0, "background_disable", &background_disable);
+	state_save_register_int("liberate_vid", 0, "flip", &ss_flip);
+	state_save_register_func_presave(liberate_video_presave);
+	state_save_register_func_postload(liberate_video_postload);
+}
 
 #if 0
 void debug_print(struct mame_bitmap *bitmap)
@@ -87,7 +110,7 @@ static void get_fix_tile_info( int tile_index )
 
 /***************************************************************************/
 
-WRITE_HANDLER( deco16_io_w )
+WRITE8_HANDLER( deco16_io_w )
 {
 	deco16_io_ram[offset]=data;
 	if (offset>1 && offset<6)
@@ -106,16 +129,16 @@ WRITE_HANDLER( deco16_io_w )
 			/* Todo */
 			break;
 		case 8: /* Irq ack */
-			cpu_set_irq_line(0,DECO16_IRQ_LINE,CLEAR_LINE);
+			cpunum_set_input_line(0,DECO16_IRQ_LINE,CLEAR_LINE);
 			break;
 		case 9: /* Sound */
 			soundlatch_w(0,data);
-			cpu_set_irq_line(1,M6502_IRQ_LINE,HOLD_LINE);
+			cpunum_set_input_line(1,M6502_IRQ_LINE,HOLD_LINE);
 			break;
 	}
 }
 
-WRITE_HANDLER( liberate_videoram_w )
+WRITE8_HANDLER( liberate_videoram_w )
 {
 	videoram[offset]=data;
 	tilemap_mark_tile_dirty(fix_tilemap,offset&0x3ff);
@@ -133,6 +156,8 @@ VIDEO_START( prosoccr )
 
 	tilemap_set_transparent_pen(fix_tilemap,0);
 
+	liberate_video_register_state();
+
 	return 0;
 }
 
@@ -147,6 +172,8 @@ VIDEO_START( boomrang )
 	tilemap_set_transmask(background_tilemap,0,0x0001,0x007e); /* Bottom 1 pen/Top 7 pens */
 	tilemap_set_transparent_pen(fix_tilemap,0);
 
+	liberate_video_register_state();
+
 	return 0;
 }
 
@@ -160,12 +187,14 @@ VIDEO_START( liberate )
 
 	tilemap_set_transparent_pen(fix_tilemap,0);
 
+	liberate_video_register_state();
+
 	return 0;
 }
 
 /***************************************************************************/
 
-WRITE_HANDLER( prosport_paletteram_w )
+WRITE8_HANDLER( prosport_paletteram_w )
 {
 	/* RGB output is inverted */
 	paletteram_BBGGGRRR_w(offset,~data);

@@ -53,14 +53,17 @@ static void update_interrupts(void)
 		newstate |= 6;
 
 	if (newstate)
-		cpu_set_irq_line(0, newstate, ASSERT_LINE);
+		cpunum_set_input_line(0, newstate, ASSERT_LINE);
 	else
-		cpu_set_irq_line(0, 7, CLEAR_LINE);
+		cpunum_set_input_line(0, 7, CLEAR_LINE);
 
-	if (newstate2)
-		cpu_set_irq_line(1, newstate2, ASSERT_LINE);
-	else
-		cpu_set_irq_line(1, 7, CLEAR_LINE);
+	if (Machine->drv->cpu[1].cpu_type == CPU_M68000)
+	{
+		if (newstate2)
+			cpunum_set_input_line(1, newstate2, ASSERT_LINE);
+		else
+			cpunum_set_input_line(1, 7, CLEAR_LINE);
+	}
 }
 
 
@@ -114,9 +117,9 @@ static WRITE16_HANDLER( eprom_latch_w )
 	if (ACCESSING_LSB)
 	{
 		if (data & 1)
-			cpu_set_reset_line(1, CLEAR_LINE);
+			cpunum_set_input_line(1, INPUT_LINE_RESET, CLEAR_LINE);
 		else
-			cpu_set_reset_line(1, ASSERT_LINE);
+			cpunum_set_input_line(1, INPUT_LINE_RESET, ASSERT_LINE);
 	}
 }
 
@@ -153,69 +156,52 @@ static WRITE16_HANDLER( sync_w )
  *
  *************************************/
 
-static MEMORY_READ16_START( main_readmem )
-	{ 0x000000, 0x09ffff, MRA16_ROM },
-	{ 0x0e0000, 0x0e0fff, atarigen_eeprom_r },
-	{ 0x160000, 0x16ffff, MRA16_BANK1 },
-	{ 0x260000, 0x26000f, input_port_0_word_r },
-	{ 0x260010, 0x26001f, special_port1_r },
-	{ 0x260020, 0x26002f, adc_r },
-	{ 0x260030, 0x260031, atarigen_sound_r },
-	{ 0x3e0000, 0x3e0fff, MRA16_RAM },
-	{ 0x3f0000, 0x3f9fff, MRA16_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( main_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x09ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x0e0000, 0x0e0fff) AM_READWRITE(atarigen_eeprom_r, atarigen_eeprom_w) AM_BASE(&atarigen_eeprom) AM_SIZE(&atarigen_eeprom_size)
+	AM_RANGE(0x160000, 0x16ffff) AM_READWRITE(MRA16_BANK1, MWA16_BANK1)	/* shared */
+	AM_RANGE(0x1f0000, 0x1fffff) AM_WRITE(atarigen_eeprom_enable_w)
+	AM_RANGE(0x260000, 0x26000f) AM_READ(input_port_0_word_r)
+	AM_RANGE(0x260010, 0x26001f) AM_READ(special_port1_r)
+	AM_RANGE(0x260020, 0x26002f) AM_READ(adc_r)
+	AM_RANGE(0x260030, 0x260031) AM_READ(atarigen_sound_r)
+	AM_RANGE(0x2e0000, 0x2e0001) AM_WRITE(watchdog_reset16_w)
+	AM_RANGE(0x360000, 0x360001) AM_WRITE(atarigen_video_int_ack_w)
+	AM_RANGE(0x360010, 0x360011) AM_WRITE(eprom_latch_w)
+	AM_RANGE(0x360020, 0x360021) AM_WRITE(atarigen_sound_reset_w)
+	AM_RANGE(0x360030, 0x360031) AM_WRITE(atarigen_sound_w)
+	AM_RANGE(0x3e0000, 0x3e0fff) AM_READWRITE(MRA16_RAM, paletteram16_IIIIRRRRGGGGBBBB_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x3f0000, 0x3f9fff) AM_READ(MRA16_RAM)
+	AM_RANGE(0x3f0000, 0x3f1fff) AM_WRITE(atarigen_playfield_w) AM_BASE(&atarigen_playfield)
+	AM_RANGE(0x3f2000, 0x3f3fff) AM_WRITE(atarimo_0_spriteram_w) AM_BASE(&atarimo_0_spriteram)
+	AM_RANGE(0x3f4000, 0x3f4f7f) AM_WRITE(atarigen_alpha_w) AM_BASE(&atarigen_alpha)
+	AM_RANGE(0x3f4f80, 0x3f4fff) AM_WRITE(atarimo_0_slipram_w) AM_BASE(&atarimo_0_slipram)
+	AM_RANGE(0x3f5000, 0x3f7fff) AM_WRITE(MWA16_RAM)
+	AM_RANGE(0x3f8000, 0x3f9fff) AM_WRITE(atarigen_playfield_upper_w) AM_BASE(&atarigen_playfield_upper)
+ADDRESS_MAP_END
 
-
-static MEMORY_WRITE16_START( main_writemem )
-	{ 0x000000, 0x09ffff, MWA16_ROM },
-	{ 0x0e0000, 0x0e0fff, atarigen_eeprom_w, &atarigen_eeprom, &atarigen_eeprom_size },
-	{ 0x160000, 0x16ffff, MWA16_BANK1 },	/* shared */
-	{ 0x1f0000, 0x1fffff, atarigen_eeprom_enable_w },
-	{ 0x2e0000, 0x2e0001, watchdog_reset16_w },
-	{ 0x360000, 0x360001, atarigen_video_int_ack_w },
-	{ 0x360010, 0x360011, eprom_latch_w },
-	{ 0x360020, 0x360021, atarigen_sound_reset_w },
-	{ 0x360030, 0x360031, atarigen_sound_w },
-	{ 0x3e0000, 0x3e0fff, paletteram16_IIIIRRRRGGGGBBBB_word_w, &paletteram16 },
-	{ 0x3f0000, 0x3f1fff, atarigen_playfield_w, &atarigen_playfield },
-	{ 0x3f2000, 0x3f3fff, atarimo_0_spriteram_w, &atarimo_0_spriteram },
-	{ 0x3f4000, 0x3f4f7f, atarigen_alpha_w, &atarigen_alpha },
-	{ 0x3f4f80, 0x3f4fff, atarimo_0_slipram_w, &atarimo_0_slipram },
-	{ 0x3f5000, 0x3f7fff, MWA16_RAM },
-	{ 0x3f8000, 0x3f9fff, atarigen_playfield_upper_w, &atarigen_playfield_upper },
-MEMORY_END
-
-static MEMORY_READ16_START( guts_main_readmem )
-	{ 0x000000, 0x09ffff, MRA16_ROM },
-	{ 0x0e0000, 0x0e0fff, atarigen_eeprom_r },
-	{ 0x160000, 0x16ffff, MRA16_BANK1 },	/* shared  */
-	{ 0x260000, 0x26000f, input_port_0_word_r },
-	{ 0x260010, 0x26001f, special_port1_r },
-	{ 0x260020, 0x26002f, adc_r },
-	{ 0x260030, 0x260031, atarigen_sound_r },
-	{ 0x3e0000, 0x3e0fff, MRA16_RAM },
-	{ 0xff0000, 0xff1fff, MRA16_RAM },
-	{ 0xff8000, 0xffffff, MRA16_RAM },
-MEMORY_END
-
-
-static MEMORY_WRITE16_START( guts_main_writemem )
-	{ 0x000000, 0x09ffff, MWA16_ROM },
-	{ 0x0e0000, 0x0e0fff, atarigen_eeprom_w, &atarigen_eeprom, &atarigen_eeprom_size },
-	{ 0x160000, 0x16ffff, MWA16_BANK1 },	/* shared */
-	{ 0x1f0000, 0x1fffff, atarigen_eeprom_enable_w },
-	{ 0x2e0000, 0x2e0001, watchdog_reset16_w },
-	{ 0x360000, 0x360001, atarigen_video_int_ack_w },
-	{ 0x360020, 0x360021, atarigen_sound_reset_w },
-	{ 0x360030, 0x360031, atarigen_sound_w },
-	{ 0x3e0000, 0x3e0fff, paletteram16_IIIIRRRRGGGGBBBB_word_w, &paletteram16 },
-	{ 0xff0000, 0xff1fff, atarigen_playfield_upper_w, &atarigen_playfield_upper },
-	{ 0xff8000, 0xff9fff, atarigen_playfield_w, &atarigen_playfield },
-	{ 0xffa000, 0xffbfff, atarimo_0_spriteram_w, &atarimo_0_spriteram },
-	{ 0xffc000, 0xffcf7f, atarigen_alpha_w, &atarigen_alpha },
-	{ 0xffcf80, 0xffcfff, atarimo_0_slipram_w, &atarimo_0_slipram },
-	{ 0xffd000, 0xffffff, MWA16_RAM }, /* slipram +1 on first address +3 on second */
-MEMORY_END
+static ADDRESS_MAP_START( guts_main_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x09ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x0e0000, 0x0e0fff) AM_READWRITE(atarigen_eeprom_r, atarigen_eeprom_w) AM_BASE(&atarigen_eeprom) AM_SIZE(&atarigen_eeprom_size)
+	AM_RANGE(0x160000, 0x16ffff) AM_READWRITE(MRA16_BANK1, MWA16_BANK1)	/* shared  */ /* shared */
+	AM_RANGE(0x1f0000, 0x1fffff) AM_WRITE(atarigen_eeprom_enable_w)
+	AM_RANGE(0x260000, 0x26000f) AM_READ(input_port_0_word_r)
+	AM_RANGE(0x260010, 0x26001f) AM_READ(special_port1_r)
+	AM_RANGE(0x260020, 0x26002f) AM_READ(adc_r)
+	AM_RANGE(0x260030, 0x260031) AM_READ(atarigen_sound_r)
+	AM_RANGE(0x2e0000, 0x2e0001) AM_WRITE(watchdog_reset16_w)
+	AM_RANGE(0x360000, 0x360001) AM_WRITE(atarigen_video_int_ack_w)
+	AM_RANGE(0x360020, 0x360021) AM_WRITE(atarigen_sound_reset_w)
+	AM_RANGE(0x360030, 0x360031) AM_WRITE(atarigen_sound_w)
+	AM_RANGE(0x3e0000, 0x3e0fff) AM_READWRITE(MRA16_RAM, paletteram16_IIIIRRRRGGGGBBBB_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0xff0000, 0xff1fff) AM_READWRITE(MRA16_RAM, atarigen_playfield_upper_w) AM_BASE(&atarigen_playfield_upper)
+	AM_RANGE(0xff8000, 0xffffff) AM_READ(MRA16_RAM)
+	AM_RANGE(0xff8000, 0xff9fff) AM_WRITE(atarigen_playfield_w) AM_BASE(&atarigen_playfield)
+	AM_RANGE(0xffa000, 0xffbfff) AM_WRITE(atarimo_0_spriteram_w) AM_BASE(&atarimo_0_spriteram)
+	AM_RANGE(0xffc000, 0xffcf7f) AM_WRITE(atarigen_alpha_w) AM_BASE(&atarigen_alpha)
+	AM_RANGE(0xffcf80, 0xffcfff) AM_WRITE(atarimo_0_slipram_w) AM_BASE(&atarimo_0_slipram)
+	AM_RANGE(0xffd000, 0xffffff) AM_WRITE(MWA16_RAM) /* slipram +1 on first address +3 on second */
+ADDRESS_MAP_END
 
 /*************************************
  *
@@ -223,26 +209,19 @@ MEMORY_END
  *
  *************************************/
 
-static MEMORY_READ16_START( extra_readmem )
-	{ 0x000000, 0x07ffff, MRA16_ROM },
-	{ 0x16cc00, 0x16cc01, sync_r },
-	{ 0x160000, 0x16ffff, MRA16_BANK1 },
-	{ 0x260000, 0x26000f, input_port_0_word_r },
-	{ 0x260010, 0x26001f, special_port1_r },
-	{ 0x260020, 0x26002f, adc_r },
-	{ 0x260030, 0x260031, atarigen_sound_r },
-MEMORY_END
-
-
-static MEMORY_WRITE16_START( extra_writemem )
-	{ 0x000000, 0x07ffff, MWA16_ROM },
-	{ 0x16cc00, 0x16cc01, sync_w, &sync_data },
-	{ 0x160000, 0x16ffff, MWA16_BANK1 },	/* shared */
-	{ 0x360000, 0x360001, atarigen_video_int_ack_w },
-	{ 0x360010, 0x360011, eprom_latch_w },
-	{ 0x360020, 0x360021, atarigen_sound_reset_w },
-	{ 0x360030, 0x360031, atarigen_sound_w },
-MEMORY_END
+static ADDRESS_MAP_START( extra_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x16cc00, 0x16cc01) AM_READWRITE(sync_r, sync_w) AM_BASE(&sync_data)
+	AM_RANGE(0x160000, 0x16ffff) AM_READWRITE(MRA16_BANK1, MWA16_BANK1)	/* shared */
+	AM_RANGE(0x260000, 0x26000f) AM_READ(input_port_0_word_r)
+	AM_RANGE(0x260010, 0x26001f) AM_READ(special_port1_r)
+	AM_RANGE(0x260020, 0x26002f) AM_READ(adc_r)
+	AM_RANGE(0x260030, 0x260031) AM_READ(atarigen_sound_r)
+	AM_RANGE(0x360000, 0x360001) AM_WRITE(atarigen_video_int_ack_w)
+	AM_RANGE(0x360010, 0x360011) AM_WRITE(eprom_latch_w)
+	AM_RANGE(0x360020, 0x360021) AM_WRITE(atarigen_sound_reset_w)
+	AM_RANGE(0x360030, 0x360031) AM_WRITE(atarigen_sound_w)
+ADDRESS_MAP_END
 
 
 
@@ -427,11 +406,11 @@ static MACHINE_DRIVER_START( eprom )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, ATARI_CLOCK_14MHz/2)
-	MDRV_CPU_MEMORY(main_readmem,main_writemem)
+	MDRV_CPU_PROGRAM_MAP(main_map, 0)
 	MDRV_CPU_VBLANK_INT(atarigen_video_int_gen,1)
 	
 	MDRV_CPU_ADD(M68000, ATARI_CLOCK_14MHz/2)
-	MDRV_CPU_MEMORY(extra_readmem,extra_writemem)
+	MDRV_CPU_PROGRAM_MAP(extra_map, 0)
 	
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -459,7 +438,7 @@ static MACHINE_DRIVER_START( klaxp )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, ATARI_CLOCK_14MHz/2)
-	MDRV_CPU_MEMORY(main_readmem,main_writemem)
+	MDRV_CPU_PROGRAM_MAP(main_map, 0)
 	MDRV_CPU_VBLANK_INT(atarigen_video_int_gen,1)
 	
 	MDRV_FRAMES_PER_SECOND(60)
@@ -487,7 +466,7 @@ static MACHINE_DRIVER_START( guts )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, ATARI_CLOCK_14MHz/2)
-	MDRV_CPU_MEMORY(guts_main_readmem,guts_main_writemem)
+	MDRV_CPU_PROGRAM_MAP(guts_main_map, 0)
 	MDRV_CPU_VBLANK_INT(atarigen_video_int_gen,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -716,10 +695,10 @@ static DRIVER_INIT( eprom )
 	atarigen_init_6502_speedup(2, 0x4158, 0x4170);
 
 	/* install CPU synchronization handlers */
-	sync_data = install_mem_read16_handler(0, 0x16cc00, 0x16cc01, sync_r);
-	sync_data = install_mem_read16_handler(1, 0x16cc00, 0x16cc01, sync_r);
-	sync_data = install_mem_write16_handler(0, 0x16cc00, 0x16cc01, sync_w);
-	sync_data = install_mem_write16_handler(1, 0x16cc00, 0x16cc01, sync_w);
+	sync_data = memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x16cc00, 0x16cc01, 0, 0, sync_r);
+	sync_data = memory_install_read16_handler(1, ADDRESS_SPACE_PROGRAM, 0x16cc00, 0x16cc01, 0, 0, sync_r);
+	sync_data = memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x16cc00, 0x16cc01, 0, 0, sync_w);
+	sync_data = memory_install_write16_handler(1, ADDRESS_SPACE_PROGRAM, 0x16cc00, 0x16cc01, 0, 0, sync_w);
 }
 
 

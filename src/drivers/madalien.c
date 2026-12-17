@@ -372,7 +372,7 @@ INTERRUPT_GEN( madalien_interrupt )
 		if (coin == 0)
 		{
 			coin = 1;
-			cpu_set_irq_line(0, IRQ_LINE_NMI, PULSE_LINE);
+			cpunum_set_input_line(0, INPUT_LINE_NMI, PULSE_LINE);
 		}
 	}
 	else
@@ -380,27 +380,27 @@ INTERRUPT_GEN( madalien_interrupt )
 }
 
 
-READ_HANDLER( madalien_shift_reg_lo_r )
+READ8_HANDLER( madalien_shift_reg_lo_r )
 {
 	return madalien_shift_reg_lo;
 }
 
-READ_HANDLER( madalien_shift_reg_hi_r )
+READ8_HANDLER( madalien_shift_reg_hi_r )
 {
 	return madalien_shift_reg_hi;
 }
 
-READ_HANDLER( madalien_videoram_r )
+READ8_HANDLER( madalien_videoram_r )
 {
 	return madalien_videoram[offset];
 }
 
-READ_HANDLER( madalien_charram_r )
+READ8_HANDLER( madalien_charram_r )
 {
 	return madalien_charram[offset];
 }
 
-WRITE_HANDLER(madalien_video_register_w)
+WRITE8_HANDLER(madalien_video_register_w)
 {
 	int bit0, bit2, bit3;
 
@@ -431,7 +431,7 @@ WRITE_HANDLER(madalien_video_register_w)
 	};
 }
 
-WRITE_HANDLER( madalien_charram_w )
+WRITE8_HANDLER( madalien_charram_w )
 {
 	if (madalien_charram[offset] != data)
 	{
@@ -440,12 +440,12 @@ WRITE_HANDLER( madalien_charram_w )
 	}
 }
 
-WRITE_HANDLER( madalien_scroll_light_w )
+WRITE8_HANDLER( madalien_scroll_light_w )
 {
 	madalien_scroll_light = data;
 }
 
-WRITE_HANDLER( madalien_scroll_v_w )
+WRITE8_HANDLER( madalien_scroll_v_w )
 {
 	madalien_scroll_v = (255 - (data & 0xfc));
 
@@ -459,17 +459,17 @@ WRITE_HANDLER( madalien_scroll_v_w )
 	tilemap_mark_all_tiles_dirty( fg_tilemap );
 }
 
-WRITE_HANDLER( madalien_scroll_l_w )
+WRITE8_HANDLER( madalien_scroll_l_w )
 {
 	madalien_scroll_l = data;
 }
 
-WRITE_HANDLER( madalien_scroll_r_w )
+WRITE8_HANDLER( madalien_scroll_r_w )
 {
 	madalien_scroll_r = data;
 }
 
-WRITE_HANDLER( madalien_shift_counter_w )
+WRITE8_HANDLER( madalien_shift_counter_w )
 {
 	madalien_shift_counter = data & 0x07;
 }
@@ -497,7 +497,7 @@ UINT8 swap_bits( int x )	/* special bit swap by wiring in Mad Alien hardware */
 	return n;
 }
 
-WRITE_HANDLER( madalien_shift_reg_w )
+WRITE8_HANDLER( madalien_shift_reg_w )
 {
 	int rom_addr_0, rom_addr_1;
 	rom_addr_0 = madalien_shift_counter * 256 + data;
@@ -506,7 +506,7 @@ WRITE_HANDLER( madalien_shift_reg_w )
 	madalien_shift_reg_hi = swap_bits( madalien_shift_data[rom_addr_1] );
 }
 
-WRITE_HANDLER( madalien_videoram_w )
+WRITE8_HANDLER( madalien_videoram_w )
 {
 	if (madalien_videoram[offset] != data)
 	{
@@ -515,7 +515,7 @@ WRITE_HANDLER( madalien_videoram_w )
 	}
 }
 
-WRITE_HANDLER( madalien_flip_screen_w )
+WRITE8_HANDLER( madalien_flip_screen_w )
 {
 	if (readinputport(1) & 0x40)	/* hack for screen flipping in cocktail mode - main board schematics needed */
 		madalien_flip_screen = (data & 1);
@@ -523,18 +523,18 @@ WRITE_HANDLER( madalien_flip_screen_w )
 		madalien_flip_screen = 0;
 }
 
-WRITE_HANDLER( madalien_sound_command_w )
+WRITE8_HANDLER( madalien_sound_command_w )
 {
 	soundlatch_w(offset, data);
-	cpu_set_irq_line(1, 0, HOLD_LINE);
+	cpunum_set_input_line(1, 0, HOLD_LINE);
 }
 
-WRITE_HANDLER( madalien_soundreg_w )
+WRITE8_HANDLER( madalien_soundreg_w )
 {
 	madalien_sound_reg = data;
 }
 
-READ_HANDLER( madalien_soundreg_r )
+READ8_HANDLER( madalien_soundreg_r )
 {
 	return madalien_sound_reg;
 }
@@ -585,53 +585,37 @@ static struct AY8910interface ay8910_interface =
 };
 
 
-static MEMORY_READ_START( madalien_readmem )
-    { 0x0000, 0x03ff, MRA_RAM },			/* Program RAM */
-	{ 0x6000, 0x63ff, madalien_videoram_r },		/* Video RAM   */
-	{ 0x6800, 0x7fff, madalien_charram_r },		/* Character generator RAM */
-	{ 0x8006, 0x8006, soundlatch2_r },			/* Input from sound board */
-	{ 0x8008, 0x8008, madalien_shift_reg_lo_r },	/* Low byte of shift reg. after shift operation */
-	{ 0x8009, 0x8009, madalien_shift_reg_hi_r },	/* Low byte of shift reg. after shift operation */
-	{ 0x9000, 0x9000, input_port_0_r },   		/* Input ports */
-	{ 0x9001, 0x9001, input_port_1_r },    
-	{ 0x9002, 0x9002, input_port_2_r },    
-	{ 0xc000, 0xffff, MRA_ROM },			/* Program ROM */
-MEMORY_END
+static ADDRESS_MAP_START( madalien_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x03ff) AM_RAM	/* Program RAM */ /* Normal RAM */
+    AM_RANGE(0x6000, 0x63ff) AM_READWRITE(madalien_videoram_r, madalien_videoram_w) AM_BASE(&madalien_videoram)	/* Video RAM   */
+    AM_RANGE(0x6800, 0x7fff) AM_READWRITE(madalien_charram_r, madalien_charram_w) AM_BASE(&madalien_charram)	/* Character generator RAM */
+	AM_RANGE(0x8004, 0x8004) AM_WRITE(madalien_flip_screen_w)		/* Flip screen in cocktail mode */
+    AM_RANGE(0x8006, 0x8006) AM_READWRITE(soundlatch2_r, madalien_sound_command_w)	/* Input from sound board */ /* Command to sound board */
+    AM_RANGE(0x8008, 0x8008) AM_READWRITE(madalien_shift_reg_lo_r, madalien_shift_counter_w)	/* Low byte of shift reg. after shift operation */ /* Set counter for shifter circuitry */
+    AM_RANGE(0x8009, 0x8009) AM_READWRITE(madalien_shift_reg_hi_r, madalien_shift_reg_w)	/* Low byte of shift reg. after shift operation */ /* Put data to be shifted */
+	AM_RANGE(0x800b, 0x800b) AM_WRITE(madalien_video_register_w)		/* Video register (light/color/landscape) */
+	AM_RANGE(0x800c, 0x800c) AM_WRITE(madalien_scroll_light_w)		/* Car headlight horiz. scroll register */
+	AM_RANGE(0x800d, 0x800d) AM_WRITE(madalien_scroll_l_w)		/* Background horiz. scroll register left part */
+	AM_RANGE(0x800e, 0x800e) AM_WRITE(madalien_scroll_r_w)		/* Background horiz. scroll register right part */
+	AM_RANGE(0x800f, 0x800f) AM_WRITE(madalien_scroll_v_w)		/* Background vertical scroll register */
+	AM_RANGE(0x9000, 0x9000) AM_READ(input_port_0_r)   		/* Input ports */
+	AM_RANGE(0x9001, 0x9001) AM_READ(input_port_1_r)    
+	AM_RANGE(0x9002, 0x9002) AM_READ(input_port_2_r)    
+    AM_RANGE(0xc000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* Program ROM */
+    AM_RANGE(0x6400, 0x67ff) AM_RAM
+    AM_RANGE(0x8000, 0x8003) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
-
-static MEMORY_WRITE_START( madalien_writemem )
-    { 0x0000, 0x03ff, MWA_RAM },						/* Normal RAM */
-	{ 0x6000, 0x63ff, madalien_videoram_w, &madalien_videoram },	/* Video RAM   */
-	{ 0x6800, 0x7fff, madalien_charram_w, &madalien_charram },	/* Character generator RAM */
-	{ 0x8004, 0x8004, madalien_flip_screen_w },		/* Flip screen in cocktail mode */
-	{ 0x8006, 0x8006, madalien_sound_command_w },	/* Command to sound board */
-	{ 0x8008, 0x8008, madalien_shift_counter_w },		/* Set counter for shifter circuitry */
-	{ 0x8009, 0x8009, madalien_shift_reg_w }, 		/* Put data to be shifted */
-	{ 0x800b, 0x800b, madalien_video_register_w },		/* Video register (light/color/landscape) */
-	{ 0x800c, 0x800c, madalien_scroll_light_w },		/* Car headlight horiz. scroll register */
-	{ 0x800d, 0x800d, madalien_scroll_l_w },		/* Background horiz. scroll register left part */
-	{ 0x800e, 0x800e, madalien_scroll_r_w },		/* Background horiz. scroll register right part */
-	{ 0x800f, 0x800f, madalien_scroll_v_w },		/* Background vertical scroll register */
-	{ 0xc000, 0xffff, MWA_ROM },			/* Program ROM */
-MEMORY_END
-
-
-static MEMORY_READ_START( sound_readmem )
-    { 0x0000, 0x03ff, MRA_RAM },		/* Sound board RAM */
-	{ 0x6800, 0x6800, madalien_soundreg_r },	/* Sound board register, just to write in and read out */
-	{ 0x8000, 0x8000, soundlatch_r },		/* Sound board input from master CPU */
-	{ 0xf800, 0xffff, MRA_ROM },		/* Sound board program ROM */
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-    { 0x0000, 0x03ff, MWA_RAM },			/* Sound board RAM */
-	{ 0x6500, 0x6500, madalien_soundreg_w },		/* Sound board register */
-	{ 0x8000, 0x8000, AY8910_control_port_0_w },	/* AY-3-8910 control port */
-	{ 0x8001, 0x8001, AY8910_write_port_0_w },	/* AY-3-8910 data port */
-	{ 0x8006, 0x8006, soundlatch2_w },		/* Sound board output to master CPU */
-	{ 0xf800, 0xffff, MWA_ROM },			/* Sound board program ROM */
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x03ff) AM_RAM	/* Sound board RAM */
+	AM_RANGE(0x6500, 0x6500) AM_WRITE(madalien_soundreg_w)		/* Sound board register */
+	AM_RANGE(0x6800, 0x6800) AM_READ(madalien_soundreg_r)	/* Sound board register, just to write in and read out */
+    AM_RANGE(0x8000, 0x8000) AM_READWRITE(soundlatch_r, AY8910_control_port_0_w)	/* Sound board input from master CPU */ /* AY-3-8910 control port */
+	AM_RANGE(0x8001, 0x8001) AM_WRITE(AY8910_write_port_0_w)	/* AY-3-8910 data port */
+	AM_RANGE(0x8006, 0x8006) AM_WRITE(soundlatch2_w)		/* Sound board output to master CPU */
+    AM_RANGE(0xf800, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* Sound board program ROM */
+ADDRESS_MAP_END
 
 
 
@@ -687,12 +671,12 @@ static MACHINE_DRIVER_START( madalien )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("main", M6502, 750000)    /* 750 kHz ? */
-	MDRV_CPU_MEMORY(madalien_readmem, madalien_writemem)
+	MDRV_CPU_PROGRAM_MAP(madalien_map, 0)
 	MDRV_CPU_VBLANK_INT(madalien_interrupt, 1)
 
 	MDRV_CPU_ADD_TAG("sound", M6502, 500000)   /* 500 kHz ? */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem, sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse, 16)
 
 	MDRV_FRAMES_PER_SECOND(60)

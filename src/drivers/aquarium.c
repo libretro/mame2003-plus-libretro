@@ -46,6 +46,7 @@ Stephh's notes (based on the game M68000 code and some tests) :
 
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 #define AQUARIUS_HACK	0
@@ -75,11 +76,12 @@ static MACHINE_INIT( aquarium )
 }
 #endif
 
+static int aquarium_coins_toggle = 0x0000;
+
 READ16_HANDLER( aquarium_coins_r )
 {
-	static int toggle = 0x0000;
-	toggle ^= 0x8000; /* sound status */
-	return (input_port_2_word_r(0,mem_mask) & 0x7fff) | toggle;	/* IN1 */
+	aquarium_coins_toggle ^= 0x8000; /* sound status */
+	return (input_port_2_word_r(0,mem_mask) & 0x7fff) | aquarium_coins_toggle;	/* IN1 */
 }
 
 WRITE16_HANDLER( aquarium_sound_w )
@@ -87,67 +89,48 @@ WRITE16_HANDLER( aquarium_sound_w )
 /*	usrintf_showmessage("sound write %04x",data);*/
 
 	soundlatch_w(1,data&0xff);
-	cpu_set_irq_line( 1, IRQ_LINE_NMI, PULSE_LINE );
+	cpunum_set_input_line( 1, INPUT_LINE_NMI, PULSE_LINE );
 }
 
-static WRITE_HANDLER( aquarium_z80_bank_w )
+static WRITE8_HANDLER( aquarium_z80_bank_w )
 {
-	int soundbank = ((data & 0x7) + 1) * 0x8000;
-	data8_t *Z80 = (data8_t *)memory_region(REGION_CPU2);
-
-	cpu_setbank(1, &Z80[soundbank + 0x10000]);
+	memory_set_bank(1, data & 0x7);
 }
 
-static MEMORY_READ16_START( readmem )
-	{ 0x000000, 0x07ffff, MRA16_ROM },
-	{ 0xc00000, 0xc03fff, MRA16_RAM },
-	{ 0xc80000, 0xc81fff, MRA16_RAM },	/* sprite ram */
-	{ 0xd00000, 0xd00fff, MRA16_RAM },
-	{ 0xd80080, 0xd80081, input_port_0_word_r },
-	{ 0xd80082, 0xd80083, MRA16_NOP },	/* stored but not read back ? check code at 0x01f440 */
-	{ 0xd80084, 0xd80085, input_port_1_word_r },
-	{ 0xd80086, 0xd80087, aquarium_coins_r },
-	{ 0xff0000, 0xffffff, MRA16_RAM },	/* RAM */
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0xc00000, 0xc03fff) AM_READ(MRA16_RAM)
+	AM_RANGE(0xc00000, 0xc00fff) AM_WRITE(aquarium_mid_videoram_w) AM_BASE(&aquarium_mid_videoram)
+	AM_RANGE(0xc01000, 0xc01fff) AM_WRITE(aquarium_bak_videoram_w) AM_BASE(&aquarium_bak_videoram)
+	AM_RANGE(0xc02000, 0xc03fff) AM_WRITE(aquarium_txt_videoram_w) AM_BASE(&aquarium_txt_videoram)
+	AM_RANGE(0xc80000, 0xc81fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)	/* sprite ram */
+	AM_RANGE(0xd00000, 0xd00fff) AM_READWRITE(MRA16_RAM, paletteram16_RRRRGGGGBBBBRGBx_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0xd80014, 0xd8001f) AM_WRITE(MWA16_RAM) AM_BASE(&aquarium_scroll)
+	AM_RANGE(0xd80068, 0xd80069) AM_WRITE(MWA16_RAM) AM_BASE(&aquarium_priority)  /* maybe not on this game? */
+	AM_RANGE(0xd80080, 0xd80081) AM_READ(input_port_0_word_r)
+	AM_RANGE(0xd80082, 0xd80083) AM_READ(MRA16_NOP)	/* stored but not read back ? check code at 0x01f440 */
+	AM_RANGE(0xd80084, 0xd80085) AM_READ(input_port_1_word_r)
+	AM_RANGE(0xd80086, 0xd80087) AM_READ(aquarium_coins_r)
+	AM_RANGE(0xd80088, 0xd80089) AM_WRITE(MWA16_NOP) /* ?? */
+	AM_RANGE(0xd8008a, 0xd8008b) AM_WRITE(aquarium_sound_w)
+	AM_RANGE(0xff0000, 0xffffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* RAM */
+ADDRESS_MAP_END
 
-static MEMORY_WRITE16_START( writemem )
-	{ 0x000000, 0x07ffff, MWA16_ROM },
-	{ 0xc00000, 0xc00fff, aquarium_mid_videoram_w, &aquarium_mid_videoram },
-	{ 0xc01000, 0xc01fff, aquarium_bak_videoram_w, &aquarium_bak_videoram },
-	{ 0xc02000, 0xc03fff, aquarium_txt_videoram_w, &aquarium_txt_videoram },
-	{ 0xc80000, 0xc81fff, MWA16_RAM, &spriteram16, &spriteram_size },
-	{ 0xd00000, 0xd00fff, paletteram16_RRRRGGGGBBBBRGBx_word_w, &paletteram16 },
-	{ 0xd80014, 0xd8001f, MWA16_RAM, &aquarium_scroll },
-	{ 0xd80068, 0xd80069, MWA16_RAM, &aquarium_priority },  /* maybe not on this game? */
-	{ 0xd80088, 0xd80089, MWA16_NOP }, /* ?? */
-	{ 0xd8008a, 0xd8008b, aquarium_sound_w },
-	{ 0xff0000, 0xffffff, MWA16_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( snd_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x7800, 0x7fff) AM_RAM
+	AM_RANGE(0x8000, 0xffff) AM_READ(MRA8_BANK1)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( snd_readmem )
-	{ 0x0000, 0x3fff, MRA_ROM },
-	{ 0x7800, 0x7fff, MRA_RAM },
-	{ 0x8000, 0xffff, MRA_BANK1 },
-MEMORY_END
-
-static MEMORY_WRITE_START( snd_writemem )
-	{ 0x0000, 0x3fff, MWA_ROM },
-	{ 0x7800, 0x7fff, MWA_RAM },
-MEMORY_END
-
-static PORT_READ_START( snd_readport )
-	{ 0x01, 0x01, YM2151_status_port_0_r },
-	{ 0x02, 0x02, OKIM6295_status_0_r },
-	{ 0x04, 0x04, soundlatch_r },
-PORT_END
-
-static PORT_WRITE_START( snd_writeport )
-	{ 0x00, 0x00, YM2151_register_port_0_w },
-	{ 0x01, 0x01, YM2151_data_port_0_w },
-	{ 0x02, 0x02, OKIM6295_data_0_w },
-	{ 0x06, 0x06, IOWP_NOP },	/* zero is always written here, command ack? */
-	{ 0x08, 0x08, aquarium_z80_bank_w },
-PORT_END
+static ADDRESS_MAP_START( snd_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0x01, 0x01) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0x02, 0x02) AM_READWRITE(OKIM6295_status_0_r, OKIM6295_data_0_w)
+	AM_RANGE(0x04, 0x04) AM_READ(soundlatch_r)
+	AM_RANGE(0x06, 0x06) AM_WRITE(MWA8_NOP)	/* zero is always written here, command ack? */
+	AM_RANGE(0x08, 0x08) AM_WRITE(aquarium_z80_bank_w)
+ADDRESS_MAP_END
 
 INPUT_PORTS_START( aquarium )
 	PORT_START	/* DSW */
@@ -305,7 +288,10 @@ static DRIVER_INIT( aquarium )
 	}
 
 	/* reset the sound bank */
+	memory_configure_bank(1, 0, 7, memory_region(REGION_CPU2) + 0x18000, 0x8000);
 	aquarium_z80_bank_w(0, 0);
+
+	state_save_register_int("aquarium", 0, "coins_toggle", &aquarium_coins_toggle);
 }
 
 
@@ -320,7 +306,7 @@ struct GfxDecodeInfo gfxdecodeinfo[] =
 
 static void irq_handler(int irq)
 {
-	cpu_set_irq_line( 1, 0 , irq ? ASSERT_LINE : CLEAR_LINE );
+	cpunum_set_input_line( 1, 0 , irq ? ASSERT_LINE : CLEAR_LINE );
 }
 
 static struct YM2151interface ym2151_interface =
@@ -343,13 +329,13 @@ static MACHINE_DRIVER_START( aquarium )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 32000000/2)
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(irq1_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 6000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(snd_readmem,snd_writemem)
-	MDRV_CPU_PORTS(snd_readport,snd_writeport)
+	MDRV_CPU_PROGRAM_MAP(snd_map, 0)
+	MDRV_CPU_IO_MAP(snd_portmap, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)

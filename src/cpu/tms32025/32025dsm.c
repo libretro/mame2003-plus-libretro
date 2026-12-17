@@ -37,12 +37,11 @@
 #include "memory.h"
 #include "tms32025.h"
 #include "mamedbg.h"
-extern offs_t TMS32025_DATA_BANK[0x10];
-extern offs_t TMS32025_PRGM_BANK[0x10];
-/*#define READOP16(A)  (cpu_readop16((A)     | (TMS32025_PGM_OFFSET << 1)))*/
-/*#define READARG16(A) (cpu_readop_arg16((A) | (TMS32025_PGM_OFFSET << 1)))*/
-#define READOP16(A)  (cpu_readop16(TMS32025_PRGM_BANK( (A>>1) )))
-#define READARG16(A) (cpu_readop_arg16(TMS32025_PRGM_BANK( (A>>1) )))
+extern data16_t *tms32025_pgmmap[0x200];
+/*#define READOP16(A)  (cpu_readop16((A)     | (TMS32025_PGM_OFFSET << 1))) */
+/*#define READARG16(A) (cpu_readop_arg16((A) | (TMS32025_PGM_OFFSET << 1))) */
+#define READOP16(A)		((tms32025_pgmmap[(A) >> 7]) ? (tms32025_pgmmap[(A) >> 7][(A) & 0x7f]) : cpu_readop16((A)<<1))
+#define READARG16(A)	((tms32025_pgmmap[(A) >> 7]) ? (tms32025_pgmmap[(A) >> 7][(A) & 0x7f]) : cpu_readop16((A)<<1))
 #else								/* Compile interface for standalone */
 extern unsigned char *Buffer;
 #ifdef MSB_FIRST
@@ -62,7 +61,7 @@ typedef unsigned short int word;
 #define FMT(a,b) a, b
 #define PTRS_PER_FORMAT 2
 
-static const char *arith[8] = { "*", "*-", "*+", "??", "*0-", "*0+", "*BR0-", "*BR0+" } ;
+static const char *arith[8] = { "*", "*-", "*+", "??", "BR0-", "*0-", "*0+", "*BR0+" } ;
 static const char *nextar[16] = { "", "", "", "", "", "", "", "", ",AR0", ",AR1", ",AR2", ",AR3", ",AR4", ",AR5", ",AR6", ",AR7" } ;
 static const char *cmpmode[4] = { "0 (ARx = AR0)" , "1 (ARx < AR0)" , "2 (ARx > AR0)" , "3 (ARx <> AR0)" } ;
 
@@ -420,7 +419,7 @@ unsigned Dasm32025(char *str, unsigned pc)
 	if (!OpInizialized) InitDasm32025();
 
 	op = -1;				/* no matching opcode */
-	code = READOP16(2*pc);
+	code = READOP16(pc);
 	for ( i = 0; i < MAX_OPS; i++)
 	{
 		if ((code & Op[i].mask) == Op[i].bits)
@@ -443,7 +442,7 @@ unsigned Dasm32025(char *str, unsigned pc)
 	{
 		bit = 31;
 		code <<= 16;
-		code |= READARG16(2*(pc+cnt));
+		code |= READARG16(pc+cnt);
 		cnt++;
 	}
 	else
@@ -457,7 +456,7 @@ unsigned Dasm32025(char *str, unsigned pc)
 
 	while (bit >= 0)
 	{
-		log_cb(RETRO_LOG_DEBUG, LOGPRE "{%c/%d}",*cp,bit);
+		/* printf("{%c/%d}",*cp,bit); */
 		switch(*cp)
 		{
 			case 'a': a <<=1; a |= ((code & (1<<bit)) ? 1 : 0); bit--; break;
@@ -475,7 +474,7 @@ unsigned Dasm32025(char *str, unsigned pc)
 			case 'x': bit--; break;
 			case ' ': break;
 			case '1': case '0': bit--; break;
-			case '\0': log_cb(RETRO_LOG_DEBUG, LOGPRE "premature end of parse string, opcode %x, bit = %d\n",code,bit); exit(1);
+			case '\0': printf("premature end of parse string, opcode %x, bit = %d\n",code,bit); exit(1);
 		}
 		cp++;
 	}
@@ -504,7 +503,7 @@ unsigned Dasm32025(char *str, unsigned pc)
 				case 'W': sprintf(num,"%04Xh",w); break;
 				case 'X': break;
 				default:
-					log_cb(RETRO_LOG_DEBUG, LOGPRE "illegal escape character in format '%s'\n",Op[op].fmt);
+					printf("illegal escape character in format '%s'\n",Op[op].fmt);
 					exit(1);
 			}
 			q = num; while (*q) *str++ = *q++;

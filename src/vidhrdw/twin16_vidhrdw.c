@@ -16,6 +16,7 @@
 */
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 extern UINT16 twin16_custom_vidhrdw;
@@ -496,6 +497,24 @@ static void get_fg_tile_info(int tile_index)
 	SET_TILE_INFO(0, code, color, 0)
 }
 
+void twin16_driver_register_state(void);
+
+static void twin16_video_postload(void)
+{
+	tilemap_mark_all_tiles_dirty(fg_tilemap);
+}
+
+static void twin16_video_register_state(void)
+{
+	state_save_register_int("twin16_vid", 0, "need_process_spriteram", &need_process_spriteram);
+	state_save_register_UINT16("twin16_vid", 0, "gfx_bank", &gfx_bank, 1);
+	state_save_register_UINT16("twin16_vid", 0, "scrollx", scrollx, 3);
+	state_save_register_UINT16("twin16_vid", 0, "scrolly", scrolly, 3);
+	state_save_register_UINT16("twin16_vid", 0, "video_register", &video_register, 1);
+	state_save_register_func_postload(twin16_video_postload);
+	twin16_driver_register_state();
+}
+
 VIDEO_START( twin16 )
 {
 	fg_tilemap = tilemap_create(get_fg_tile_info, tilemap_scan_rows_flip_y,
@@ -506,6 +525,7 @@ VIDEO_START( twin16 )
 
 	tilemap_set_transparent_pen(fg_tilemap, 0);
 
+	twin16_video_register_state();
 	return 0;
 }
 
@@ -519,6 +539,7 @@ VIDEO_START( fround )
 
 	tilemap_set_transparent_pen(fg_tilemap, 0);
 
+	twin16_video_register_state();
 	return 0;
 }
 

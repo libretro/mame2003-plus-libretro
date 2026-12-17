@@ -10,10 +10,22 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 unsigned char *polyplay_characterram;
 static unsigned char dirtycharacter[256];
+
+static void polyplay_video_postload(void)
+{
+	memset(dirtycharacter + 0x80, 1, 0x80);
+}
+
+void polyplay_video_register_state(void)
+{
+	state_save_register_UINT8("polyplay", 0, "characterram", polyplay_characterram, 0xc00);
+	state_save_register_func_postload(polyplay_video_postload);
+}
 
 
 
@@ -33,7 +45,7 @@ PALETTE_INIT( polyplay )
 }
 
 
-WRITE_HANDLER( polyplay_characterram_w )
+WRITE8_HANDLER( polyplay_characterram_w )
 {
 	if (polyplay_characterram[offset] != data)
 	{
@@ -43,7 +55,7 @@ WRITE_HANDLER( polyplay_characterram_w )
 	}
 }
 
-READ_HANDLER( polyplay_characterram_r )
+READ8_HANDLER( polyplay_characterram_r )
 {
 	return polyplay_characterram[offset];
 }

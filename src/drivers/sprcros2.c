@@ -60,10 +60,10 @@ Notes:
 extern data8_t *sprcros2_fgvideoram, *sprcros2_spriteram, *sprcros2_bgvideoram;
 extern size_t sprcros2_spriteram_size;
 
-WRITE_HANDLER( sprcros2_fgvideoram_w );
-WRITE_HANDLER( sprcros2_bgvideoram_w );
-WRITE_HANDLER( sprcros2_bgscrollx_w );
-WRITE_HANDLER( sprcros2_bgscrolly_w );
+WRITE8_HANDLER( sprcros2_fgvideoram_w );
+WRITE8_HANDLER( sprcros2_bgvideoram_w );
+WRITE8_HANDLER( sprcros2_bgscrollx_w );
+WRITE8_HANDLER( sprcros2_bgscrolly_w );
 
 PALETTE_INIT( sprcros2 );
 VIDEO_START( sprcros2 );
@@ -72,20 +72,18 @@ static data8_t *sprcros2_sharedram;
 int sprcros2_m_port7 = 0;
 static int sprcros2_s_port3 = 0;
 
-static READ_HANDLER( sprcros2_sharedram_r )
+static READ8_HANDLER( sprcros2_sharedram_r )
 {
 	return sprcros2_sharedram[offset];
 }
 
-static WRITE_HANDLER( sprcros2_sharedram_w )
+static WRITE8_HANDLER( sprcros2_sharedram_w )
 {
 	sprcros2_sharedram[offset]=data;
 }
 
-static WRITE_HANDLER( sprcros2_m_port7_w )
+static WRITE8_HANDLER( sprcros2_m_port7_w )
 {
-	unsigned char *RAM = memory_region(REGION_CPU1);
-
 	/*76543210*/
 	/*x------- unused*/
 	/*-x------ bankswitch halves of scm-01.10k into c000-dfff*/
@@ -96,17 +94,15 @@ static WRITE_HANDLER( sprcros2_m_port7_w )
 	/*-------x nmi enable*/
 
 	if((sprcros2_m_port7^data)&0x40)
-		cpu_setbank(1,&RAM[0x10000+((data&0x40)<<7)]);
+		memory_set_bank(1, (data & 0x40) >> 6);
 
 	tilemap_set_flip( ALL_TILEMAPS,data&0x02?(TILEMAP_FLIPX|TILEMAP_FLIPY):0 );
 
 	sprcros2_m_port7 = data;
 }
 
-static WRITE_HANDLER( sprcros2_s_port3_w )
+static WRITE8_HANDLER( sprcros2_s_port3_w )
 {
-	unsigned char *RAM = memory_region(REGION_CPU2);
-
 	/*76543210*/
 	/*xxxx---- unused*/
 	/*----x--- bankswitch halves of scs-27.5k into c000-dfff*/
@@ -114,67 +110,50 @@ static WRITE_HANDLER( sprcros2_s_port3_w )
 	/*-------x nmi enable*/
 
 	if((sprcros2_s_port3^data)&0x08)
-		cpu_setbank(2,&RAM[0x10000+((data&0x08)<<10)]);
+		memory_set_bank(2, (data & 0x08) >> 3);
 
 	sprcros2_s_port3 = data;
 }
 
-static MEMORY_READ_START( sprcros2_m_readmem )
-	{ 0x0000, 0xbfff, MRA_ROM },
-	{ 0xc000, 0xdfff, MRA_BANK1 },
-	{ 0xe000, 0xf7ff, MRA_RAM },
-	{ 0xf800, 0xffff, MRA_RAM },						/*shared with slave cpu*/
-MEMORY_END
+static ADDRESS_MAP_START( sprcros2_m_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xdfff) AM_READWRITE(MRA8_BANK1, MWA8_BANK1)
+	AM_RANGE(0xe000, 0xf7ff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xe000, 0xe7ff) AM_WRITE(sprcros2_fgvideoram_w) AM_BASE(&sprcros2_fgvideoram)
+	AM_RANGE(0xe800, 0xe817) AM_WRITE(MWA8_RAM)						/*always zero*/
+	AM_RANGE(0xe818, 0xe83f) AM_WRITE(MWA8_RAM) AM_BASE(&sprcros2_spriteram) AM_SIZE(&sprcros2_spriteram_size)
+	AM_RANGE(0xe840, 0xefff) AM_WRITE(MWA8_RAM)						/*always zero*/
+	AM_RANGE(0xf000, 0xf7ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xf800, 0xffff) AM_RAM AM_BASE(&sprcros2_sharedram)	/*shared with slave cpu*/
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( sprcros2_m_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xdfff, MWA_BANK1 },
-	{ 0xe000, 0xe7ff, sprcros2_fgvideoram_w, &sprcros2_fgvideoram },
-	{ 0xe800, 0xe817, MWA_RAM },						/*always zero*/
-	{ 0xe818, 0xe83f, MWA_RAM, &sprcros2_spriteram, &sprcros2_spriteram_size },
-	{ 0xe840, 0xefff, MWA_RAM },						/*always zero*/
-	{ 0xf000, 0xf7ff, MWA_RAM },
-	{ 0xf800, 0xffff, MWA_RAM, &sprcros2_sharedram },	/*shared with slave cpu*/
-MEMORY_END
+static ADDRESS_MAP_START( sprcros2_m_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READWRITE(input_port_0_r, SN76496_0_w)
+	AM_RANGE(0x01, 0x01) AM_READWRITE(input_port_1_r, SN76496_1_w)
+	AM_RANGE(0x02, 0x02) AM_READWRITE(input_port_2_r, SN76496_2_w)
+	AM_RANGE(0x04, 0x04) AM_READ(input_port_3_r)
+	AM_RANGE(0x05, 0x05) AM_READ(input_port_4_r)
+	AM_RANGE(0x07, 0x07) AM_WRITE(sprcros2_m_port7_w)
+ADDRESS_MAP_END
 
-static PORT_READ_START( sprcros2_m_readport )
-	{ 0x00, 0x00, input_port_0_r },
-	{ 0x01, 0x01, input_port_1_r },
-	{ 0x02, 0x02, input_port_2_r },
-	{ 0x04, 0x04, input_port_3_r },
-	{ 0x05, 0x05, input_port_4_r },
-PORT_END
+static ADDRESS_MAP_START( sprcros2_s_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xdfff) AM_READWRITE(MRA8_BANK2, MWA8_BANK2)
+	AM_RANGE(0xe000, 0xf7ff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xe000, 0xe7ff) AM_WRITE(sprcros2_bgvideoram_w) AM_BASE(&sprcros2_bgvideoram)
+	AM_RANGE(0xe800, 0xefff) AM_WRITE(MWA8_RAM)						/*always zero*/
+	AM_RANGE(0xf000, 0xf7ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xf800, 0xffff) AM_READWRITE(sprcros2_sharedram_r, sprcros2_sharedram_w)
+ADDRESS_MAP_END
 
-static PORT_WRITE_START( sprcros2_m_writeport )
-	{ 0x00, 0x00, SN76496_0_w },
-	{ 0x01, 0x01, SN76496_1_w },
-	{ 0x02, 0x02, SN76496_2_w },
-	{ 0x07, 0x07, sprcros2_m_port7_w },
-PORT_END
-
-static MEMORY_READ_START( sprcros2_s_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_ROM },
-	{ 0xc000, 0xdfff, MRA_BANK2 },
-	{ 0xe000, 0xf7ff, MRA_RAM },
-	{ 0xf800, 0xffff, sprcros2_sharedram_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( sprcros2_s_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xdfff, MWA_BANK2 },
-	{ 0xe000, 0xe7ff, sprcros2_bgvideoram_w, &sprcros2_bgvideoram },
-	{ 0xe800, 0xefff, MWA_RAM },						/*always zero*/
-	{ 0xf000, 0xf7ff, MWA_RAM },
-	{ 0xf800, 0xffff, sprcros2_sharedram_w },
-MEMORY_END
-
-static PORT_WRITE_START( sprcros2_s_writeport )
-	{ 0x00, 0x00, sprcros2_bgscrollx_w },
-	{ 0x01, 0x01, sprcros2_bgscrolly_w },
-	{ 0x03, 0x03, sprcros2_s_port3_w },
-PORT_END
+static ADDRESS_MAP_START( sprcros2_s_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_WRITE(sprcros2_bgscrollx_w)
+	AM_RANGE(0x01, 0x01) AM_WRITE(sprcros2_bgscrolly_w)
+	AM_RANGE(0x03, 0x03) AM_WRITE(sprcros2_s_port3_w)
+ADDRESS_MAP_END
 
 INPUT_PORTS_START( sprcros2 )
 	PORT_START	/* IN0 */
@@ -282,32 +261,32 @@ static INTERRUPT_GEN( sprcros2_m_interrupt )
 	if (cpu_getiloops() == 0)
 	{
 		if(sprcros2_m_port7&0x01)
-			cpu_set_irq_line(0, IRQ_LINE_NMI, PULSE_LINE);
+			cpunum_set_input_line(0, INPUT_LINE_NMI, PULSE_LINE);
 	}
 	else
 	{
 		if(sprcros2_m_port7&0x08)
-			cpu_set_irq_line(0, 0, HOLD_LINE);
+			cpunum_set_input_line(0, 0, HOLD_LINE);
 	}
 }
 
 static INTERRUPT_GEN( sprcros2_s_interrupt )
 {
 	if(sprcros2_s_port3&0x01)
-		cpu_set_irq_line(1, IRQ_LINE_NMI, PULSE_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_NMI, PULSE_LINE);
 }
 
 static MACHINE_DRIVER_START( sprcros2 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80,10000000/2)
-	MDRV_CPU_MEMORY(sprcros2_m_readmem,sprcros2_m_writemem)
-	MDRV_CPU_PORTS(sprcros2_m_readport,sprcros2_m_writeport)
+	MDRV_CPU_PROGRAM_MAP(sprcros2_m_map, 0)
+	MDRV_CPU_IO_MAP(sprcros2_m_portmap, 0)
 	MDRV_CPU_VBLANK_INT(sprcros2_m_interrupt,2)	/*1 nmi + 1 irq*/
 
 	MDRV_CPU_ADD(Z80,10000000/2)
-	MDRV_CPU_MEMORY(sprcros2_s_readmem,sprcros2_s_writemem)
-	MDRV_CPU_PORTS(0,sprcros2_s_writeport)
+	MDRV_CPU_PROGRAM_MAP(sprcros2_s_map, 0)
+	MDRV_CPU_IO_MAP(sprcros2_s_portmap, 0)
 	MDRV_CPU_VBLANK_INT(sprcros2_s_interrupt,2)	/*2 nmis*/
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -331,6 +310,8 @@ MACHINE_DRIVER_END
 
 static DRIVER_INIT( sprcros2 )
 {
+	memory_configure_bank(1, 0, 2, memory_region(REGION_CPU1) + 0x10000, 0x2000);
+	memory_configure_bank(2, 0, 2, memory_region(REGION_CPU2) + 0x10000, 0x2000);
 	state_save_register_int("main", 0, "m_cpu_port7", &sprcros2_m_port7);
 	state_save_register_int("main", 0, "s_cpu_port3", &sprcros2_s_port3);
 }

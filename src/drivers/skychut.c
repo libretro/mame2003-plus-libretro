@@ -24,8 +24,8 @@ extern UINT8* iremm15_chargen;
 
 VIDEO_UPDATE( skychut );
 VIDEO_UPDATE( iremm15 );
-WRITE_HANDLER( skychut_colorram_w );
-WRITE_HANDLER( skychut_ctrl_w );
+WRITE8_HANDLER( skychut_colorram_w );
+WRITE8_HANDLER( skychut_ctrl_w );
 
 static UINT8 *memory;
 
@@ -51,60 +51,47 @@ static PALETTE_INIT( skychut )
 }
 
 
-static MEMORY_READ_START( skychut_readmem )
-	{ 0x0000, 0x02ff, MRA_RAM }, /* scratch ram */
-	{ 0x1000, 0x2fff, MRA_ROM },
-	{ 0x4000, 0x43ff, MRA_RAM },
-	{ 0x4800, 0x4bff, MRA_RAM }, /* Foreground colour  */
-	{ 0x5000, 0x53ff, MRA_RAM }, /* BKgrnd colour ??? */
-	{ 0xa200, 0xa200, input_port_1_r },
-	{ 0xa300, 0xa300, input_port_0_r },
+static ADDRESS_MAP_START( skychut_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x02ff) AM_RAM AM_BASE(&memory)	/* scratch ram */
+	AM_RANGE(0x1000, 0x2fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x4000, 0x43ff) AM_READWRITE(MRA8_RAM, videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0x4800, 0x4bff) AM_READWRITE(MRA8_RAM, skychut_colorram_w) AM_BASE(&colorram)	/* Foreground colour  */ /* foreground colour  */
+	AM_RANGE(0x5000, 0x53ff) AM_RAM AM_BASE(&iremm15_chargen)	/* BKgrnd colour ??? */ /* background ????? */
+	AM_RANGE(0xa200, 0xa200) AM_READ(input_port_1_r)
+	AM_RANGE(0xa300, 0xa300) AM_READ(input_port_0_r)
+/*	{ 0xa100, 0xa1ff, MWA8_RAM },  // Sound writes????? /*/
+	AM_RANGE(0xa400, 0xa400) AM_WRITE(skychut_ctrl_w)	/* line at bottom of screen?, sound, flip screen */
 /*	{ 0xa700, 0xa700, input_port_3_r },*/
-	{ 0xfc00, 0xffff, MRA_ROM },	/* for the reset / interrupt vectors */
-MEMORY_END
+	AM_RANGE(0xfc00, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* for the reset / interrupt vectors */
+	AM_RANGE(0x5400, 0xa3ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xa301, 0xfbff) AM_ROM
+	AM_RANGE(0xa401, 0xfbff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-
-static MEMORY_WRITE_START( skychut_writemem )
-	{ 0x0000, 0x02ff, MWA_RAM, &memory },
-	{ 0x1000, 0x2fff, MWA_ROM },
-	{ 0x4000, 0x43ff, videoram_w, &videoram, &videoram_size },
-	{ 0x4800, 0x4bff, skychut_colorram_w, &colorram }, /* foreground colour  */
-	{ 0x5000, 0x53ff, MWA_RAM, &iremm15_chargen }, /* background ????? */
-/*	{ 0xa100, 0xa1ff, MWA_RAM },  // Sound writes????? /*/
-	{ 0xa400, 0xa400, skychut_ctrl_w },	/* line at bottom of screen?, sound, flip screen */
-	{ 0xfc00, 0xffff, MWA_ROM },	/* for the reset / interrupt vectors */
-MEMORY_END
-
-static MEMORY_READ_START( greenberet_readmem )
-	{ 0x0000, 0x02ff, MRA_RAM }, /* scratch ram */
-	{ 0x1000, 0x33ff, MRA_ROM },
-	{ 0x4000, 0x43ff, MRA_RAM },
-	{ 0x4800, 0x4bff, MRA_RAM }, /* Foreground colour  */
-	{ 0x5000, 0x57ff, MRA_RAM },
-	{ 0xa000, 0xa000, input_port_3_r },
-	{ 0xa200, 0xa200, input_port_1_r },
-	{ 0xa300, 0xa300, input_port_0_r },
-	{ 0xfc00, 0xffff, MRA_ROM },	/* for the reset / interrupt vectors */
-MEMORY_END
-
-static MEMORY_WRITE_START( greenberet_writemem )
-	{ 0x0000, 0x02ff, MWA_RAM, &memory },
-	{ 0x1000, 0x33ff, MWA_ROM },
-	{ 0x4000, 0x43ff, videoram_w, &videoram, &videoram_size },
-	{ 0x4800, 0x4bff, skychut_colorram_w, &colorram }, /* foreground colour  */
-	{ 0x5000, 0x57ff, MWA_RAM, &iremm15_chargen },
-	{ 0xa100, 0xa1ff, MWA_RAM }, /* Sound writes????? */
-	{ 0xa400, 0xa400, MWA_NOP },	/* sound, flip screen */
-	{ 0xfc00, 0xffff, MWA_ROM },	/* for the reset / interrupt vectors */
-MEMORY_END
+static ADDRESS_MAP_START( greenberet_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x02ff) AM_RAM AM_BASE(&memory)	/* scratch ram */
+	AM_RANGE(0x1000, 0x33ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x4000, 0x43ff) AM_READWRITE(MRA8_RAM, videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0x4800, 0x4bff) AM_READWRITE(MRA8_RAM, skychut_colorram_w) AM_BASE(&colorram)	/* Foreground colour  */ /* foreground colour  */
+	AM_RANGE(0x5000, 0x57ff) AM_RAM AM_BASE(&iremm15_chargen)
+	AM_RANGE(0xa000, 0xa000) AM_READ(input_port_3_r)
+	AM_RANGE(0xa100, 0xa1ff) AM_WRITE(MWA8_RAM) /* Sound writes????? */
+	AM_RANGE(0xa200, 0xa200) AM_READ(input_port_1_r)
+	AM_RANGE(0xa300, 0xa300) AM_READ(input_port_0_r)
+	AM_RANGE(0xa400, 0xa400) AM_WRITE(MWA8_NOP)	/* sound, flip screen */
+	AM_RANGE(0xfc00, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* for the reset / interrupt vectors */
+	AM_RANGE(0x3400, 0x3fff) AM_ROM
+	AM_RANGE(0x5800, 0x9fff) AM_ROM
+	AM_RANGE(0xa301, 0xfbff) AM_ROM
+ADDRESS_MAP_END
 
 
 INTERRUPT_GEN( skychut_interrupt )
 {
 	if (readinputport(2) & 1)	/* Left Coin */
-        cpu_set_irq_line(0, IRQ_LINE_NMI, PULSE_LINE);
+        cpunum_set_input_line(0, INPUT_LINE_NMI, PULSE_LINE);
     else
-    	cpu_set_irq_line(0, 0, HOLD_LINE);
+    	cpunum_set_input_line(0, 0, HOLD_LINE);
 }
 
 INPUT_PORTS_START( skychut )
@@ -180,11 +167,19 @@ static struct GfxDecodeInfo gfxdecodeinfo[] =
 };
 
 
+void skychut_video_register_state(void);
+
+static MACHINE_INIT( skychut )
+{
+	skychut_video_register_state();
+}
+
+
 static MACHINE_DRIVER_START( skychut )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6502,20000000/8)
-	MDRV_CPU_MEMORY(skychut_readmem,skychut_writemem)
+	MDRV_CPU_PROGRAM_MAP(skychut_map, 0)
 	MDRV_CPU_VBLANK_INT(skychut_interrupt,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -199,6 +194,7 @@ static MACHINE_DRIVER_START( skychut )
 	MDRV_COLORTABLE_LENGTH(2*8)
 
 	MDRV_PALETTE_INIT(skychut)
+	MDRV_MACHINE_INIT(skychut)
 	MDRV_VIDEO_START(generic)
 	MDRV_VIDEO_UPDATE(skychut)
 
@@ -210,7 +206,7 @@ static MACHINE_DRIVER_START( greenberet )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6502,20000000/8)
-	MDRV_CPU_MEMORY(greenberet_readmem,greenberet_writemem)
+	MDRV_CPU_PROGRAM_MAP(greenberet_map, 0)
 	MDRV_CPU_VBLANK_INT(skychut_interrupt,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -224,6 +220,7 @@ static MACHINE_DRIVER_START( greenberet )
 	MDRV_COLORTABLE_LENGTH(2*8)
 
 	MDRV_PALETTE_INIT(skychut)
+	MDRV_MACHINE_INIT(skychut)
 	MDRV_VIDEO_START(generic)
 	MDRV_VIDEO_UPDATE(iremm15)
 

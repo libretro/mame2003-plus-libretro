@@ -8,6 +8,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "tlc34076.h"
 
 static UINT8 local_paletteram[0x300];
@@ -67,6 +68,13 @@ static void update_palette(int which)
 
 void tlc34076_reset(int dacwidth)
 {
+	state_save_register_UINT8("tlc34076", 0, "local_paletteram", local_paletteram, 0x300);
+	state_save_register_UINT8("tlc34076", 0, "regs", regs, 0x10);
+	state_save_register_UINT8("tlc34076", 0, "palettedata", palettedata, 3);
+	state_save_register_UINT8("tlc34076", 0, "writeindex", &writeindex, 1);
+	state_save_register_UINT8("tlc34076", 0, "readindex", &readindex, 1);
+	state_save_register_UINT8("tlc34076", 0, "dacbits", &dacbits, 1);
+
 	/* set the DAC width */
 	dacbits = dacwidth;
 	if (dacbits != 6 && dacbits != 8)
@@ -94,7 +102,7 @@ void tlc34076_reset(int dacwidth)
  *
  *************************************/
 
-READ_HANDLER( tlc34076_r )
+READ8_HANDLER( tlc34076_r )
 {
 	UINT8 result;
 
@@ -132,7 +140,7 @@ READ_HANDLER( tlc34076_r )
  *
  *************************************/
 
-WRITE_HANDLER( tlc34076_w )
+WRITE8_HANDLER( tlc34076_w )
 {
 	UINT8 oldval;
 

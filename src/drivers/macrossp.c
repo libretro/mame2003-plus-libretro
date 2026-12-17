@@ -282,7 +282,7 @@ static WRITE32_HANDLER( macrossp_soundcmd_w )
 		/*logerror("%08x write soundcmd %08x (%08x)\n",activecpu_get_pc(),data,mem_mask);*/
 		soundlatch_word_w(0,data >> 16,0);
 		sndpending = 1;
-		cpu_set_irq_line(1,2,HOLD_LINE);
+		cpunum_set_input_line(1,2,HOLD_LINE);
 		/* spin for a while to let the sound CPU read the command */
 		cpu_spinuntil_time(TIME_IN_USEC(50));
 	}
@@ -298,76 +298,54 @@ static READ16_HANDLER( macrossp_soundcmd_r )
 
 /*** MEMORY MAPS *************************************************************/
 
-static MEMORY_READ32_START( readmem )
-	{ 0x000000, 0x3fffff, MRA32_ROM },
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x000000, 0x3fffff) AM_READWRITE(MRA32_ROM, MWA32_ROM)
 
-	{ 0x800000, 0x802fff, MRA32_RAM },
-
-	{ 0x900000, 0x903fff, MRA32_RAM },
-	{ 0x908000, 0x90bfff, MRA32_RAM },
-	{ 0x910000, 0x913fff, MRA32_RAM },
-	{ 0x918000, 0x91bfff, MRA32_RAM },
-
-	{ 0xa00000, 0xa03fff, MRA32_RAM },
-
-	{ 0xb00000, 0xb00003, macrossp_ports1_r },
-	{ 0xb00004, 0xb00007, macrossp_soundstatus_r },
-	{ 0xb0000c, 0xb0000f, macrossp_ports2_r },
-
-	{ 0xf00000, 0xf1ffff, MRA32_RAM },
-
-/*	{ 0xfe0000, 0xfe0003, MRA32_NOP },*/
-MEMORY_END
-
-static MEMORY_WRITE32_START( writemem )
-	{ 0x000000, 0x3fffff, MWA32_ROM },
-	{ 0x800000, 0x802fff, MWA32_RAM, &macrossp_spriteram, &spriteram_size },
+	AM_RANGE(0x800000, 0x802fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&macrossp_spriteram) AM_SIZE(&spriteram_size)
 
 	/* SCR A Layer */
-	{ 0x900000, 0x903fff, macrossp_scra_videoram_w, &macrossp_scra_videoram },
-	{ 0x904200, 0x9043ff, MWA32_RAM }, /* W/O? */
-	{ 0x905000, 0x90500b, MWA32_RAM, &macrossp_scra_videoregs }, /* W/O? */
+	AM_RANGE(0x900000, 0x903fff) AM_READWRITE(MRA32_RAM, macrossp_scra_videoram_w) AM_BASE(&macrossp_scra_videoram)
+	AM_RANGE(0x904200, 0x9043ff) AM_WRITE(MWA32_RAM) /* W/O? */
+	AM_RANGE(0x905000, 0x90500b) AM_WRITE(MWA32_RAM) AM_BASE(&macrossp_scra_videoregs) /* W/O? */
 	/* SCR B Layer */
-	{ 0x908000, 0x90bfff, macrossp_scrb_videoram_w, &macrossp_scrb_videoram },
-	{ 0x90c200, 0x90c3ff, MWA32_RAM }, /* W/O? */
-	{ 0x90d000, 0x90d00b, MWA32_RAM, &macrossp_scrb_videoregs }, /* W/O? */
+	AM_RANGE(0x908000, 0x90bfff) AM_READWRITE(MRA32_RAM, macrossp_scrb_videoram_w) AM_BASE(&macrossp_scrb_videoram)
+	AM_RANGE(0x90c200, 0x90c3ff) AM_WRITE(MWA32_RAM) /* W/O? */
+	AM_RANGE(0x90d000, 0x90d00b) AM_WRITE(MWA32_RAM) AM_BASE(&macrossp_scrb_videoregs) /* W/O? */
 	/* SCR C Layer */
-	{ 0x910000, 0x913fff, macrossp_scrc_videoram_w, &macrossp_scrc_videoram },
-	{ 0x914200, 0x9143ff, MWA32_RAM }, /* W/O? */
-	{ 0x915000, 0x91500b, MWA32_RAM, &macrossp_scrc_videoregs }, /* W/O? */
+	AM_RANGE(0x910000, 0x913fff) AM_READWRITE(MRA32_RAM, macrossp_scrc_videoram_w) AM_BASE(&macrossp_scrc_videoram)
+	AM_RANGE(0x914200, 0x9143ff) AM_WRITE(MWA32_RAM) /* W/O? */
+	AM_RANGE(0x915000, 0x91500b) AM_WRITE(MWA32_RAM) AM_BASE(&macrossp_scrc_videoregs) /* W/O? */
 	/* Text Layer */
-	{ 0x918000, 0x91bfff, macrossp_text_videoram_w, &macrossp_text_videoram  },
-	{ 0x91c200, 0x91c3ff, MWA32_RAM }, /* W/O? */
-	{ 0x91d000, 0x91d00b, MWA32_RAM, &macrossp_text_videoregs }, /* W/O? */
+	AM_RANGE(0x918000, 0x91bfff) AM_READWRITE(MRA32_RAM, macrossp_text_videoram_w) AM_BASE(&macrossp_text_videoram)
+	AM_RANGE(0x91c200, 0x91c3ff) AM_WRITE(MWA32_RAM) /* W/O? */
+	AM_RANGE(0x91d000, 0x91d00b) AM_WRITE(MWA32_RAM) AM_BASE(&macrossp_text_videoregs) /* W/O? */
 
-	{ 0xa00000, 0xa03fff, paletteram32_macrossp_w, &paletteram32 },
+	AM_RANGE(0xa00000, 0xa03fff) AM_READWRITE(MRA32_RAM, paletteram32_macrossp_w) AM_BASE(&paletteram32)
 
-	{ 0xb00004, 0xb00007, MWA32_NOP },	/* ????*/
-	{ 0xb00008, 0xb0000b, MWA32_NOP },	/* ????*/
+	AM_RANGE(0xb00000, 0xb00003) AM_READ(macrossp_ports1_r)
+
+	AM_RANGE(0xb00004, 0xb00007) AM_READWRITE(macrossp_soundstatus_r, MWA32_NOP)	/* ????*/
+	AM_RANGE(0xb00008, 0xb0000b) AM_WRITE(MWA32_NOP)	/* ????*/
+	AM_RANGE(0xb0000c, 0xb0000f) AM_READ(macrossp_ports2_r)
 /*	{ 0xb0000c, 0xb0000f, MWA32_NOP },*/
-	{ 0xb00010, 0xb00013, MWA32_RAM },	/* macrossp palette fade*/
+	AM_RANGE(0xb00010, 0xb00013) AM_WRITE(MWA32_RAM)	/* macrossp palette fade*/
 /*	{ 0xb00020, 0xb00023, MWA32_NOP },*/
 
-	{ 0xc00000, 0xc00003, macrossp_soundcmd_w },
+	AM_RANGE(0xc00000, 0xc00003) AM_WRITE(macrossp_soundcmd_w)
 
-	{ 0xf00000, 0xf1ffff, MWA32_RAM, &macrossp_mainram }, /* Main Ram */
+	AM_RANGE(0xf00000, 0xf1ffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&macrossp_mainram)	/* Main Ram */
 
+/*	{ 0xfe0000, 0xfe0003, MRA32_NOP },*/
 /*	{ 0xfe0000, 0xfe0003, MWA32_NOP },*/
-MEMORY_END
+ADDRESS_MAP_END
 
 
-static MEMORY_READ16_START( sound_readmem )
-	{ 0x000000, 0x0fffff, MRA16_ROM },
-	{ 0x200000, 0x207fff, MRA16_RAM },
-	{ 0x400000, 0x40007f, ES5506_data_0_word_r },
-	{ 0x600000, 0x600001, macrossp_soundcmd_r },
-MEMORY_END
-
-static MEMORY_WRITE16_START( sound_writemem )
-	{ 0x000000, 0x0fffff, MWA16_ROM },
-	{ 0x200000, 0x207fff, MWA16_RAM },
-	{ 0x400000, 0x40007f, ES5506_data_0_word_w },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x200000, 0x207fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x400000, 0x40007f) AM_READWRITE(ES5506_data_0_word_r, ES5506_data_0_word_w)
+	AM_RANGE(0x600000, 0x600001) AM_READ(macrossp_soundcmd_r)
+ADDRESS_MAP_END
 
 /*** INPUT PORTS *************************************************************/
 
@@ -750,7 +728,7 @@ static void irqhandler(int irq)
 
 	/* IRQ lines 1 & 4 on the sound 68000 are definitely triggered by the ES5506,
 	but I haven't noticed the ES5506 ever assert the line - maybe only used when developing the game? */
-/*	cpu_set_irq_line(1,1,irq ? ASSERT_LINE : CLEAR_LINE);*/
+/*	cpunum_set_input_line(1,1,irq ? ASSERT_LINE : CLEAR_LINE);*/
 }
 
 static struct ES5506interface es5506_interface =
@@ -770,12 +748,12 @@ static struct ES5506interface es5506_interface =
 static MACHINE_DRIVER_START( macrossp )
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68EC020, 50000000/2)	/* 25 MHz */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(irq3_line_hold,1) /* there are others ...*/
 
 	MDRV_CPU_ADD(M68000, 32000000/2)	/* 16 MHz */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -921,7 +899,7 @@ static DRIVER_INIT( macrossp )
 
 	memcpy(dst,src+0x400000,0x400000);
 
-	install_mem_write32_handler(0, 0xf10158, 0xf1015b, macrossp_speedup_w );
+	memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0xf10158, 0xf1015b, 0, 0, macrossp_speedup_w );
 }
 
 static DRIVER_INIT( quizmoon )

@@ -124,7 +124,7 @@
 #if (HAS_TMS32010)
 #include "cpu/tms32010/tms32010.h"
 #endif
-#if (HAS_TMS32025)
+#if (HAS_TMS32025 || HAS_TMS32026)
 #include "cpu/tms32025/tms32025.h"
 #endif
 #if (HAS_NAMCOC71)
@@ -257,7 +257,7 @@
  *
  *************************************/
 
-struct cpuinfo
+struct cpu_instance
 {
 	struct cpu_interface intf; 		/* copy of the interface data */
 	int cputype; 					/* type index of this CPU */
@@ -273,485 +273,11 @@ struct cpuinfo
  *
  *************************************/
 
-static void dummy_init(void);
-static void dummy_reset(void *param);
-static void dummy_exit(void);
-static int dummy_execute(int cycles);
-static unsigned dummy_get_context(void *regs);
-static void dummy_set_context(void *regs);
-static unsigned dummy_get_reg(int regnum);
-static void dummy_set_reg(int regnum, unsigned val);
-static void dummy_set_irq_line(int irqline, int state);
-static void dummy_set_irq_callback(int (*callback)(int irqline));
-static int dummy_ICount;
-static const char *dummy_info(void *context, int regnum);
-static unsigned dummy_dasm(char *buffer, unsigned pc);
+void dummy_get_info(UINT32 state, union cpuinfo *info);
 
 
 
-/*************************************
- *
- *	Macros to generate CPU entries
- *
- *************************************/
-
-/* most CPUs use this macro */
-#define CPU0(cpu,name,nirq,dirq,oc,datawidth,mem,shift,bits,endian,align,maxinst) \
-	{																			   \
-		CPU_##cpu,																   \
-		name##_init, name##_reset, name##_exit, name##_execute, NULL,			   \
-		name##_get_context, name##_set_context, NULL, NULL, 					   \
-		name##_get_reg, name##_set_reg,			   \
-		name##_set_irq_line, name##_set_irq_callback,		   \
-		name##_info, name##_dasm, 										   \
-		nirq, dirq, &name##_ICount, oc, 							   \
-		datawidth,																   \
-		(mem_read_handler)cpu_readmem##mem, (mem_write_handler)cpu_writemem##mem, NULL, NULL,						   \
-		0, cpu_setopbase##mem,													   \
-		shift, bits, CPU_IS_##endian, align, maxinst							   \
-	}
-
-/* CPUs which have the _burn function */
-#define CPU1(cpu,name,nirq,dirq,oc,datawidth,mem,shift,bits,endian,align,maxinst)	 \
-	{																			   \
-		CPU_##cpu,																   \
-		name##_init, name##_reset, name##_exit, name##_execute, 				   \
-		name##_burn,															   \
-		name##_get_context, name##_set_context, 								   \
-		name##_get_cycle_table, name##_set_cycle_table, 						   \
-		name##_get_reg, name##_set_reg,			   \
-		name##_set_irq_line, name##_set_irq_callback,		   \
-		name##_info, name##_dasm, 										   \
-		nirq, dirq, &name##_ICount, oc, 							   \
-		datawidth,																   \
-		(mem_read_handler)cpu_readmem##mem, (mem_write_handler)cpu_writemem##mem, NULL, NULL,						   \
-		0, cpu_setopbase##mem,													   \
-		shift, bits, CPU_IS_##endian, align, maxinst							   \
-	}
-
-/* like CPU0, but CPU has Harvard-architecture like program/data memory */
-#define CPU3(cpu,name,nirq,dirq,oc,datawidth,mem,shift,bits,endian,align,maxinst) \
-	{																			   \
-		CPU_##cpu,																   \
-		name##_init, name##_reset, name##_exit, name##_execute, NULL,			   \
-		name##_get_context, name##_set_context, NULL, NULL, 					   \
-		name##_get_reg, name##_set_reg,			   \
-		name##_set_irq_line, name##_set_irq_callback,		   \
-		name##_info, name##_dasm, 										   \
-		nirq, dirq, &name##_icount, oc, 							   \
-		datawidth,																   \
-		(mem_read_handler)cpu_readmem##mem, (mem_write_handler)cpu_writemem##mem, NULL, NULL,						   \
-		cpu##_PGM_OFFSET, cpu_setopbase##mem,									   \
-		shift, bits, CPU_IS_##endian, align, maxinst							   \
-	}
-
-/* like CPU0, but CPU has internal memory (or I/O ports, timers or similiar) */
-#define CPU4(cpu,name,nirq,dirq,oc,datawidth,mem,shift,bits,endian,align,maxinst) \
-	{																			   \
-		CPU_##cpu,																   \
-		name##_init, name##_reset, name##_exit, name##_execute, NULL,			   \
-		name##_get_context, name##_set_context, NULL, NULL, 					   \
-		name##_get_reg, name##_set_reg,			   \
-		name##_set_irq_line, name##_set_irq_callback,		   \
-		name##_info, name##_dasm, 										   \
-		nirq, dirq, &name##_icount, oc, 							   \
-		datawidth,																   \
-		(mem_read_handler)cpu_readmem##mem, (mem_write_handler)cpu_writemem##mem, (mem_read_handler)name##_internal_r, (mem_write_handler)name##_internal_w, \
-		0, cpu_setopbase##mem,													   \
-		shift, bits, CPU_IS_##endian, align, maxinst							   \
-	}
-
-
-
-/*************************************
- *
- *	The core list of CPU interfaces
- *
- *************************************/
-
-const struct cpu_interface cpuintrf[] =
-{
-	CPU0(DUMMY,    dummy,	 1,  0,1.00, 8, 16,	  0,16,LE,1, 1	),
-#if (HAS_Z80)
-	CPU1(Z80,	   z80, 	 1,255,1.00, 8, 16,	  0,16,LE,1, 4	),
-#endif
-#if (HAS_DRZ80)
-	CPU1(DRZ80,	   drz80, 	 1,255,1.00, 8, 16,   0,16,LE,1, 4	),
-#endif
-#if (HAS_Z180)
-	CPU1(Z180,	   z180, 	 1,255,1.00, 8, 20,	  0,20,LE,1, 4	),
-#endif
-#if (HAS_8080)
-	CPU0(8080,	   i8080,	 4,255,1.00, 8, 16,	  0,16,LE,1, 3	),
-#endif
-#if (HAS_8085A)
-	CPU0(8085A,    i8085,	 4,255,1.00, 8, 16,	  0,16,LE,1, 3	),
-#endif
-#if (HAS_M6502)
-	CPU0(M6502,    m6502,	 1,  0,1.00, 8, 16,	  0,16,LE,1, 3	),
-#endif
-#if (HAS_M65C02)
-	CPU0(M65C02,   m65c02,	 1,  0,1.00, 8, 16,	  0,16,LE,1, 3	),
-#endif
-#if (HAS_M65SC02)
-	CPU0(M65SC02,  m65sc02,  1,  0,1.00, 8, 16,	  0,16,LE,1, 3	),
-#endif
-#if (HAS_M65CE02)
-	CPU0(M65CE02,  m65ce02,  1,  0,1.00, 8, 16,	  0,16,LE,1, 3	),
-#endif
-#if (HAS_M6509)
-	CPU0(M6509,    m6509,	 1,  0,1.00, 8, 20,	  0,20,LE,1, 3	),
-#endif
-#if (HAS_M6510)
-	CPU0(M6510,    m6510,	 1,  0,1.00, 8, 16,	  0,16,LE,1, 3	),
-#endif
-#if (HAS_M6510T)
-	CPU0(M6510T,   m6510t,	 1,  0,1.00, 8, 16,	  0,16,LE,1, 3	),
-#endif
-#if (HAS_M7501)
-	CPU0(M7501,    m7501,	 1,  0,1.00, 8, 16,	  0,16,LE,1, 3	),
-#endif
-#if (HAS_M8502)
-	CPU0(M8502,    m8502,	 1,  0,1.00, 8, 16,	  0,16,LE,1, 3	),
-#endif
-#if (HAS_N2A03)
-	CPU0(N2A03,    n2a03,	 1,  0,1.00, 8, 16,	  0,16,LE,1, 3	),
-#endif
-#if (HAS_DECO16)
-	CPU0(DECO16,   deco16,	 1,  0,1.00, 8, 16,	  0,16,LE,1, 3	),
-#endif
-#if (HAS_M4510)
-	CPU0(M4510,    m4510,	 1,  0,1.00, 8, 20,	  0,20,LE,1, 3	),
-#endif
-#if (HAS_H6280)
-	CPU0(H6280,    h6280,	 3,  0,1.00, 8, 21,	  0,21,LE,1, 3	),
-#endif
-#if (HAS_I86)
-	CPU0(I86,	   i86, 	 1,255,1.00, 8, 20,	  0,20,LE,1, 5	),
-#endif
-#if (HAS_I88)
-	CPU0(I88,	   i88, 	 1,255,1.00, 8, 20,	  0,20,LE,1, 5	),
-#endif
-#if (HAS_I186)
-	CPU0(I186,	   i186,	 1,255,1.00, 8, 20,	  0,20,LE,1, 5	),
-#endif
-#if (HAS_I188)
-	CPU0(I188,	   i188,	 1,255,1.00, 8, 20,	  0,20,LE,1, 5	),
-#endif
-#if (HAS_I286)
-	CPU0(I286,	   i286,	 1,255,1.00, 8, 24,	  0,24,LE,1, 5	),
-#endif
-#if (HAS_V20)
-	CPU0(V20,	   v20, 	 1,255,1.00, 8, 20,	  0,20,LE,1, 5	),
-#endif
-#if (HAS_V30)
-	CPU0(V30,	   v30, 	 1,255,1.00, 8, 20,	  0,20,LE,1, 5	),
-#endif
-#if (HAS_V25)
-	CPU0(V25,	   v25, 	 1,255,1.00, 8, 20,	  0,20,LE,1, 5	),
-#endif
-#if (HAS_V33)
-	CPU0(V33,	   v33, 	 1,255,1.00, 8, 20,	  0,20,LE,1, 5	),
-#endif
-#if (HAS_V60)
-	CPU0(V60,	   v60, 	 1,  0,1.00,16, 24lew, 0,24,LE,1, 11	),
-#endif
-#if (HAS_V70)
-	CPU0(V70,	   v70, 	 1,  0,1.00,32, 32ledw,0,32,LE,1, 11	),
-#endif
-#if (HAS_I8035)
-	CPU0(I8035,    i8035,	 1,  0,1.00, 8, 16,	  0,16,LE,1, 2	),
-#endif
-#if (HAS_I8039)
-	CPU0(I8039,    i8039,	 1,  0,1.00, 8, 16,	  0,16,LE,1, 2	),
-#endif
-#if (HAS_I8048)
-	CPU0(I8048,    i8048,	 1,  0,1.00, 8, 16,	  0,16,LE,1, 2	),
-#endif
-#if (HAS_N7751)
-	CPU0(N7751,    n7751,	 1,  0,1.00, 8, 16,	  0,16,LE,1, 2	),
-#endif
-#if (HAS_I8X41)
-	CPU0(I8X41,    i8x41,	 1,  0,1.00, 8, 16,	  0,16,LE,1, 2	),
-#endif
-#if (HAS_I8051)
-	CPU0(I8051,    i8051,	 5,  0,1.00, 8, 16,	  0,16,LE,1, 3	),
-#endif
-#if (HAS_I8052)
-	CPU0(I8052,    i8052,	 5,  0,1.00, 8, 16,	  0,16,LE,1, 3	),
-#endif
-#if (HAS_M6800)
-	CPU0(M6800,    m6800,	 1,  0,1.00, 8, 16,	  0,16,BE,1, 4	),
-#endif
-#if (HAS_M6801)
-	CPU0(M6801,    m6801,	 1,  0,1.00, 8, 16,	  0,16,BE,1, 4	),
-#endif
-#if (HAS_M6802)
-	CPU0(M6802,    m6802,	 1,  0,1.00, 8, 16,	  0,16,BE,1, 4	),
-#endif
-#if (HAS_M6803)
-	CPU0(M6803,    m6803,	 1,  0,1.00, 8, 16,	  0,16,BE,1, 4	),
-#endif
-#if (HAS_M6808)
-	CPU0(M6808,    m6808,	 1,  0,1.00, 8, 16,	  0,16,BE,1, 4	),
-#endif
-#if (HAS_HD63701)
-	CPU0(HD63701,  hd63701,  1,  0,1.00, 8, 16,	  0,16,BE,1, 4	),
-#endif
-#if (HAS_NSC8105)
-	CPU0(NSC8105,  nsc8105,  1,  0,1.00, 8, 16,	  0,16,BE,1, 4	),
-#endif
-#if (HAS_M6805)
-	CPU0(M6805,    m6805,	 1,  0,1.00, 8, 16,	  0,11,BE,1, 3	),
-#endif
-#if (HAS_M68705)
-	CPU0(M68705,   m68705,	 1,  0,1.00, 8, 16,	  0,11,BE,1, 3	),
-#endif
-#if (HAS_HD63705)
-	CPU0(HD63705,  hd63705,  8,  0,1.00, 8, 16,	  0,16,BE,1, 3	),
-#endif
-#if (HAS_HD6309)
-	CPU0(HD6309,   hd6309,	 2,  0,1.00, 8, 16,	  0,16,BE,1, 4	),
-#endif
-#if (HAS_M6809)
-	CPU0(M6809,    m6809,	 2,  0,1.00, 8, 16,	  0,16,BE,1, 4	),
-#endif
-#if (HAS_KONAMI)
-	CPU0(KONAMI,   konami,	 2,  0,1.00, 8, 16,	  0,16,BE,1, 4	),
-#endif
-#if (HAS_M68000)
-	CPU0(M68000,   m68000,	 8, -1,1.00,16,24bew,  0,24,BE,2,10	),
-#endif
-#if (HAS_CYCLONE)
-	CPU0(CYCLONE,  cyclone,  8, -1,1.00,16,24bew,  0,24,BE,2,10 ),
-#endif
-#if (HAS_M68010)
-	CPU0(M68010,   m68010,	 8, -1,1.00,16,24bew,  0,24,BE,2,10	),
-#endif
-#if (HAS_M68EC020)
-	CPU0(M68EC020, m68ec020, 8, -1,1.00,32,24bedw, 0,24,BE,4,10	),
-#endif
-#if (HAS_M68020)
-	CPU0(M68020,   m68020,	 8, -1,1.00,32,32bedw, 0,32,BE,4,10	),
-#endif
-#if (HAS_T11)
-	CPU0(T11,	   t11, 	 4,  0,1.00,16,16lew,  0,16,LE,2, 6	),
-#endif
-#if (HAS_S2650)
-	CPU0(S2650,    s2650,	 2,  0,1.00, 8, 16,	  0,15,LE,1, 3	),
-#endif
-#if (HAS_TMS34010)
-	CPU0(TMS34010, tms34010, 2,  0,1.00,16,29lew,  3,29,LE,2,10	),
-#endif
-#if (HAS_TMS34020)
-	CPU0(TMS34020, tms34020, 2,  0,1.00,16,29lew,  3,29,LE,2,10	),
-#endif
-#if (HAS_TI990_10)
-	/*CPU4*/CPU0(TI990_10, ti990_10, 1,  0,1.00,			   16,/*21*/24bew,  0,/*21*/24,BE,2, 6	),
-#endif
-#if (HAS_TMS9900)
-	CPU0(TMS9900,  tms9900,  1,  0,1.00,16,16bew,  0,16,BE,2, 6	),
-#endif
-#if (HAS_TMS9940)
-	CPU0(TMS9940,  tms9940,  1,  0,1.00,16,16bew,  0,16,BE,2, 6	),
-#endif
-#if (HAS_TMS9980)
-	CPU0(TMS9980,  tms9980a, 1,  0,1.00, 8, 16,	  0,16,BE,1, 6	),
-#endif
-#if (HAS_TMS9985)
-	CPU0(TMS9985,  tms9985,  1,  0,1.00, 8, 16,	  0,16,BE,1, 6	),
-#endif
-#if (HAS_TMS9989)
-	CPU0(TMS9989,  tms9989,  1,  0,1.00, 8, 16,	  0,16,BE,1, 6	),
-#endif
-#if (HAS_TMS9995)
-	CPU0(TMS9995,  tms9995,  1,  0,1.00, 8, 16,	  0,16,BE,1, 6	),
-#endif
-#if (HAS_TMS99105A)
-	CPU0(TMS99105A,tms99105a,1,  0,1.00,16,16bew,  0,16,BE,2, 6	),
-#endif
-#if (HAS_TMS99110A)
-	CPU0(TMS99110A,tms99110a,1,  0,1.00,16,16bew,  0,16,BE,2, 6	),
-#endif
-#if (HAS_Z8000)
-	CPU0(Z8000,    z8000,	 2,  0,1.00,16,16bew,  0,16,BE,2, 6	),
-#endif
-#if (HAS_TMS32010)
-	CPU3(TMS32010,tms32010,  1,  0,1.00,16,16bew, -1,16,BE,2, 4 ),
-#endif
-#if (HAS_TMS32025)
-	CPU3(TMS32025,tms32025,  3,  0,1.00,16,18bew, -1,18,BE,2, 4	),
-#endif
-#if (HAS_NAMCOC71)
-	#define c71_ICount c71_icount
-	CPU0(NAMCOC71, c71,      6,  0,1.00,16,16bew, -1,16,BE,2, 4	),
-#endif
-#if (HAS_TMS32031)
-	#define tms32031_ICount tms32031_icount
-	CPU0(TMS32031,tms32031,  4,  0,1.00,32,26ledw,-2,26,LE,4, 4 ),
-#endif
-#if (HAS_CCPU)
-	CPU3(CCPU,	   ccpu,	 2,  0,1.00,16,16bew,  0,15,BE,2, 3	),
-#endif
-#if (HAS_ADSP2100)
-	CPU3(ADSP2100, adsp2100, 4,  0,1.00,16,17lew, -1,15,LE,2, 4 ),
-#endif
-#if (HAS_ADSP2101)
-	CPU3(ADSP2101, adsp2101, 4,  0,1.00,16,17lew, -1,15,LE,2, 4 ),
-#endif
-#if (HAS_ADSP2104)
-	CPU3(ADSP2104, adsp2104, 4,  0,1.00,16,17lew, -1,15,LE,2, 4 ),
-#endif
-#if (HAS_ADSP2105)
-	CPU3(ADSP2105, adsp2105, 4,  0,1.00,16,17lew, -1,15,LE,2, 4 ),
-#endif
-#if (HAS_ADSP2115)
-	CPU3(ADSP2115, adsp2115, 4,  0,1.00,16,17lew, -1,15,LE,2, 4 ),
-#endif
-#if (HAS_ADSP2181)
-	CPU3(ADSP2181, adsp2181, 10, 0,1.00,16,17lew, -1,15,LE,2, 4 ),
-#endif
-#if (HAS_PSXCPU)
-	CPU0(PSXCPU,   mips,	 1,  0,1.00,32,32ledw, 0,32,LE,4, 4 ),
-#endif
-#if (HAS_H83002)
-	CPU0(H83002,   h8_3002,	 8,  0,1.00,16,24bew,  0,24,BE,2,10 ),
-#endif
-#if (HAS_I386)
-	CPU0(I386,     i386,	 1,  0,1.00,32,32ledw, 0,32,LE,1,15 ),
-#endif
-#if (HAS_MN10200)
-	CPU0(MN10200,  mn10200,	 4,  0,1.00,16,24lew,  0,24,LE,1, 6 ),
-#endif
-#if (HAS_M37702)
-	/* 16 cpuint lines: the maskable ones (M37710_LINE_ADC..IRQ0); the
-	   non-maskable and timer tick lines are raised by the core itself */
-	CPU0(M37702,   m37702,	16,  0,1.00,16,24lew,  0,24,LE,1, 6 ),
-#endif
-#if (HAS_ASAP)
-	#define asap_ICount asap_icount
-	CPU0(ASAP,	   asap,	 1,  0,1.00,32,32ledw, 0,32,LE,4, 12 ),
-#endif
-#if (HAS_UPD7810)
-#define upd7810_ICount upd7810_icount
-	CPU0(UPD7810,  upd7810,  2,  0,1.00, 8, 16,	  0,16,LE,1, 4	),
-#endif
-#if (HAS_UPD7807)
-#define upd7807_ICount upd7810_icount
-	CPU0(UPD7807,  upd7807,  2,  0,1.00, 8, 16,	  0,16,LE,1, 4	),
-#endif
-#if (HAS_JAGUAR)
-	#define jaguargpu_ICount jaguar_icount
-	#define jaguardsp_ICount jaguar_icount
-	CPU0(JAGUARGPU,jaguargpu,6,  0,1.00,32,24bedw, 0,24,BE,4, 12 ),
-	CPU0(JAGUARDSP,jaguardsp,6,  0,1.00,32,24bedw, 0,24,BE,4, 12 ),
-#endif
-#if (HAS_R3000)
-	#define r3000be_ICount r3000_icount
-	#define r3000le_ICount r3000_icount
-	CPU0(R3000BE,  r3000be,  1,  0,1.00,32,29bedw, 0,29,BE,4, 4 ),
-	CPU0(R3000LE,  r3000le,  1,  0,1.00,32,29ledw, 0,29,LE,4, 4 ),
-#endif
-#if (HAS_R4600)
-	#define r4600be_ICount mips3_icount
-	#define r4600le_ICount mips3_icount
-	CPU0(R4600BE,  r4600be,  1,  0,1.00,32,32bedw, 0,32,BE,4, 4 ),
-	CPU0(R4600LE,  r4600le,  1,  0,1.00,32,32ledw, 0,32,LE,4, 4 ),
-#endif
-#if (HAS_R5000)
-	#define r5000be_ICount mips3_icount
-	#define r5000le_ICount mips3_icount
-	CPU0(R5000BE,  r5000be,  1,  0,1.00,32,32bedw, 0,32,BE,4, 4 ),
-	CPU0(R5000LE,  r5000le,  1,  0,1.00,32,32ledw, 0,32,LE,4, 4 ),
-#endif
-#if (HAS_ARM)
-	CPU0(ARM,	   arm, 	 2,  0,1.00,32,26ledw, 0,26,LE,4, 4	),
-#endif
-#if (HAS_ARM7)
-	CPU0(ARM7,	   arm7, 	 5,  0,1.00,32,32ledw, 0,32,LE,2, 4	),
-#endif
-#if (HAS_SH2)
-	CPU4(SH2,	   sh2, 	16,  0,1.00,32,32bedw,   0,32,BE,2, 2  ),
-#endif
-#if (HAS_SH3)
-	CPU0(SH3,	   sh3, 	 4,  0,1.00,32,32bedw,   0,32,BE,2, 2  ),
-#endif
-#if (HAS_DSP32C)
-	#define dsp32c_ICount dsp32_icount
-	CPU0(DSP32C,   dsp32c,   4,  0,1.00,32,24ledw, 0,24,LE,4, 4 ),
-#endif
-#if (HAS_PIC16C54)
-	CPU3(PIC16C54,pic16C54,  0,  0,1.00,8,16lew, 0,13,LE,1, 2 ),
-#endif
-#if (HAS_PIC16C55)
-	CPU3(PIC16C55,pic16C55,  0,  0,1.00,8,16lew, 0,13,LE,1, 2 ),
-#endif
-#if (HAS_PIC16C56)
-	CPU3(PIC16C56,pic16C56,  0,  0,1.00,8,16lew, 0,13,LE,1, 2 ),
-#endif
-#if (HAS_PIC16C57)
-	CPU3(PIC16C57,pic16C57,  0,  0,1.00,8,16lew, 0,13,LE,1, 2 ),
-#endif
-#if (HAS_PIC16C58)
-	CPU3(PIC16C58,pic16C58,  0,  0,1.00,8,16lew, 0,13,LE,1, 2 ),
-#endif
-#if (HAS_G65816)
-	CPU0(G65816,  g65816,	 1,  0,1.00, 8, 24,	  0,24,BE,1, 3	),
-#endif
-#if (HAS_SPC700)
-	CPU0(SPC700,   spc700,	 0,  0,1.00, 8, 16,	  0,16,LE,1, 3	),
-#endif
-#if (HAS_E132XS)
-	CPU0(E132XS,   e132xs, 	 7,0,1.00, 32, 32bedw,	  0,32,BE,2, 6	),
-#endif
-#if (HAS_E116T)
-	CPU0(E116T,    e116t,	 7,0,1.00, 16, 32bew,	  0,32,BE,2, 6	),
-#endif
-#if (HAS_GMS30C2116)
-	CPU0(GMS30C2116, gms30c2116, 7,0,1.00, 16, 32bew,  0,32,BE,2, 6	),
-#endif
-#if (HAS_E132T)
-	CPU0(E132T,    e132t,	 7,0,1.00, 32, 32bedw,	  0,32,BE,2, 6	),
-#endif
-#if (HAS_E132XN)
-	CPU0(E132XN,   e132xn,	 7,0,1.00, 32, 32bedw,	  0,32,BE,2, 6	),
-#endif
-#if (HAS_E132N)
-	CPU0(E132N,    e132n,	 7,0,1.00, 32, 32bedw,	  0,32,BE,2, 6	),
-#endif
-#if (HAS_E132XT)
-	CPU0(E132XT,   e132xt,	 7,0,1.00, 32, 32bedw,	  0,32,BE,2, 6	),
-#endif
-#if (HAS_E116XT)
-	CPU0(E116XT,   e116xt,	 7,0,1.00, 16, 32bew,	  0,32,BE,2, 6	),
-#endif
-#if (HAS_GMS30C2132)
-	CPU0(GMS30C2132, gms30c2132, 7,0,1.00, 32, 32bedw, 0,32,BE,2, 6	),
-#endif
-#if (HAS_GMS30C2232)
-	CPU0(GMS30C2232, gms30c2232, 7,0,1.00, 32, 32bedw, 0,32,BE,2, 6	),
-#endif
-#if (HAS_KS0164)
-	CPU0(KS0164,   ks0164,	16,0,1.00, 16, 16bew,	  0,16,BE,2, 4	),
-#endif
-#if (HAS_I960)
-	#define i960_ICount i960_icount
-	CPU0(I960,     i960,	 4,  0,1.00,32,32ledw,	  0,32,LE,4,12	),
-#endif
-#if (HAS_MB86233)
-	#define mb86233_ICount mb86233_icount
-	CPU0(MB86233,  mb86233,	 0,  0,1.00,32,32ledw,	  0,32,LE,4, 4	),
-#endif
-#if (HAS_MB86235)
-	#define mb86235_ICount mb86235_icount
-	CPU0(MB86235,  mb86235,	 0,  0,1.00,32,32ledw,	  0,32,LE,8, 8	),
-#endif
-#if (HAS_ADSP21062)
-	#define sharc_ICount sharc_icount
-	CPU0(ADSP21062, sharc,	 3,  0,1.00,32,32ledw,	  0,32,LE,4, 8	),
-#endif
-
-};
+struct cpu_interface cpuintrf[CPU_COUNT];
 
 
 
@@ -772,6 +298,887 @@ UINT8 default_win_layout[] =
 
 
 
+static INT64 info_get_int(cpu_info_func get_info, UINT32 state)
+{
+	union cpuinfo info;
+	info.i = 0;
+	(*get_info)(state, &info);
+	return info.i;
+}
+
+static void *info_get_ptr(cpu_info_func get_info, UINT32 state)
+{
+	union cpuinfo info;
+	info.p = NULL;
+	(*get_info)(state, &info);
+	return info.p;
+}
+
+static genf *info_get_func(cpu_info_func get_info, UINT32 state)
+{
+	union cpuinfo info;
+	info.f = NULL;
+	(*get_info)(state, &info);
+	return info.f;
+}
+
+
+static unsigned dasm_length(offs_t result)
+{
+	return (result & DASMFLAG_SUPPORTED) ? (result & DASMFLAG_LENGTHMASK) : result;
+}
+
+static unsigned intf_get_reg(const struct cpu_interface *intf, int regnum)
+{
+	return (unsigned)info_get_int(intf->get_info, CPUINFO_INT_REGISTER + regnum);
+}
+
+static void intf_set_reg(const struct cpu_interface *intf, int regnum, unsigned val)
+{
+	union cpuinfo info;
+
+	if (!intf->set_info)
+		return;
+	info.i = val;
+	(*intf->set_info)(CPUINFO_INT_REGISTER + regnum, &info);
+}
+
+static void intf_set_irq_line(const struct cpu_interface *intf, int irqline, int linestate)
+{
+	union cpuinfo info;
+
+	if (irqline < 0 || irqline >= MAX_INPUT_LINES || !intf->set_info)
+		return;
+	info.i = linestate;
+	(*intf->set_info)(CPUINFO_INT_INPUT_STATE + irqline, &info);
+}
+
+static void intf_set_irq_callback(const struct cpu_interface *intf, int (*callback)(int irqline))
+{
+	union cpuinfo info;
+
+	if (!intf->set_info)
+		return;
+	info.irqcallback = callback;
+	(*intf->set_info)(CPUINFO_PTR_IRQ_CALLBACK, &info);
+}
+
+static const char *intf_string(const struct cpu_interface *intf, UINT32 state)
+{
+	union cpuinfo info;
+	info.s = NULL;
+	(*intf->get_info)(state, &info);
+	return info.s ? info.s : "";
+}
+
+
+static void cpuintrf_setup(int cputype, cpu_info_func get_info)
+{
+	struct cpu_interface *intf = &cpuintrf[cputype];
+	int databus, addrbits, endian, space;
+
+	databus  = (int)info_get_int(get_info, CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_PROGRAM);
+	addrbits = (int)info_get_int(get_info, CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_PROGRAM);
+	endian   = (int)info_get_int(get_info, CPUINFO_INT_ENDIANNESS);
+
+	memset(intf, 0, sizeof(*intf));
+	intf->cpu_num			= cputype;
+	intf->get_info			= get_info;
+	intf->set_info			= (cpu_info_func)info_get_func(get_info, CPUINFO_PTR_SET_INFO);
+	intf->get_context		= (void (*)(void *))info_get_func(get_info, CPUINFO_PTR_GET_CONTEXT);
+	intf->set_context		= (void (*)(void *))info_get_func(get_info, CPUINFO_PTR_SET_CONTEXT);
+	intf->init				= (void (*)(void))info_get_func(get_info, CPUINFO_PTR_INIT);
+	intf->reset				= (void (*)(void *))info_get_func(get_info, CPUINFO_PTR_RESET);
+	intf->exit				= (void (*)(void))info_get_func(get_info, CPUINFO_PTR_EXIT);
+	intf->execute			= (int (*)(int))info_get_func(get_info, CPUINFO_PTR_EXECUTE);
+	intf->burn				= (void (*)(int))info_get_func(get_info, CPUINFO_PTR_BURN);
+	intf->disassemble		= (offs_t (*)(char *, offs_t))info_get_func(get_info, CPUINFO_PTR_DISASSEMBLE);
+	intf->context_size		= (size_t)info_get_int(get_info, CPUINFO_INT_CONTEXT_SIZE);
+	intf->address_shift		= (int)info_get_int(get_info, CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_PROGRAM);
+	intf->icount			= (int *)info_get_ptr(get_info, CPUINFO_PTR_INSTRUCTION_COUNTER);
+	intf->num_irqs			= (unsigned)info_get_int(get_info, CPUINFO_INT_INPUT_LINES);
+	intf->default_vector	= (int)info_get_int(get_info, CPUINFO_INT_DEFAULT_IRQ_VECTOR);
+	intf->overclock			= 1.0;
+	intf->databus_width		= databus;
+	intf->address_bits		= addrbits;
+	intf->endianess			= endian;
+	intf->align_unit		= (unsigned)info_get_int(get_info, CPUINFO_INT_MIN_INSTRUCTION_BYTES);
+	intf->max_inst_len		= (unsigned)info_get_int(get_info, CPUINFO_INT_MAX_INSTRUCTION_BYTES);
+
+	for (space = 0; space < ADDRESS_SPACES; space++)
+	{
+		intf->space_dbits[space] = (int)info_get_int(get_info, CPUINFO_INT_DATABUS_WIDTH + space);
+		intf->space_abits[space] = (int)info_get_int(get_info, CPUINFO_INT_ADDRBUS_WIDTH + space);
+		intf->space_shift[space] = (int)info_get_int(get_info, CPUINFO_INT_ADDRBUS_SHIFT + space);
+	}
+}
+
+
+
+#if (HAS_M68000)
+void m68000_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_M68010)
+void m68010_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_M68EC020)
+void m68ec020_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_M68020)
+void m68020_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_PSXCPU)
+void mips_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_Z80)
+void z80_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_Z180)
+void z180_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_SH2)
+void sh2_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_SH3)
+void sh3_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_ADSP2100)
+void adsp2100_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_ADSP2101)
+void adsp2101_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_ADSP2104)
+void adsp2104_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_ADSP2105)
+void adsp2105_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_ADSP2115)
+void adsp2115_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_ADSP2181)
+void adsp2181_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_R4600)
+void r4600be_get_info(UINT32 state, union cpuinfo *info);
+void r4600le_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_R5000)
+void r5000be_get_info(UINT32 state, union cpuinfo *info);
+void r5000le_get_info(UINT32 state, union cpuinfo *info);
+#endif
+
+#if (HAS_8080)
+void i8080_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_8085A)
+void i8085_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_M6502)
+void m6502_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_M65C02)
+void m65c02_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_M65SC02)
+void m65sc02_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_M6510)
+void m6510_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_M6510T)
+void m6510t_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_M7501)
+void m7501_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_M8502)
+void m8502_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_N2A03)
+void n2a03_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_DECO16)
+void deco16_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_H6280)
+void h6280_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_I86)
+void i86_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_I88)
+void i88_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_I186)
+void i186_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_I188)
+void i188_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_I286)
+void i286_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_V20)
+void v20_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_V30)
+void v30_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_V25)
+void v25_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_V33)
+void v33_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_V60)
+void v60_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_V70)
+void v70_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_I8035)
+void i8035_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_I8039)
+void i8039_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_I8048)
+void i8048_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_N7751)
+void n7751_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_I8X41)
+void i8x41_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_I8051)
+void i8051_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_I8052)
+void i8052_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_M6800)
+void m6800_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_M6801)
+void m6801_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_M6802)
+void m6802_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_M6803)
+void m6803_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_M6808)
+void m6808_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_HD63701)
+void hd63701_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_NSC8105)
+void nsc8105_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_M6805)
+void m6805_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_M68705)
+void m68705_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_HD6309)
+void hd6309_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_M6809)
+void m6809_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_KONAMI)
+void konami_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_T11)
+void t11_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_S2650)
+void s2650_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_Z8000)
+void z8000_get_info(UINT32 state, union cpuinfo *info);
+#endif
+
+#if (HAS_HD63705)
+void hd63705_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_TMS34010)
+void tms34010_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_TMS34020)
+void tms34020_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_TMS9980)
+void tms9980a_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_TMS9995)
+void tms9995_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_TMS32010)
+void tms32010_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_TMS32025)
+void tms32025_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_TMS32026)
+void tms32026_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_NAMCOC71)
+void c71_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_TMS32031)
+void tms32031_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_CCPU)
+void ccpu_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_H83002)
+void h8_3002_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_I386)
+void i386_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_MN10200)
+void mn10200_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_M37702)
+void m37702_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_ASAP)
+void asap_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_UPD7810)
+void upd7810_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_UPD7807)
+void upd7807_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_JAGUAR)
+void jaguargpu_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_JAGUAR)
+void jaguardsp_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_R3000)
+void r3000be_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_R3000)
+void r3000le_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_ARM)
+void arm_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_ARM7)
+void arm7_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_DSP32C)
+void dsp32c_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_PIC16C55)
+void pic16C55_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_PIC16C57)
+void pic16C57_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_G65816)
+void g65816_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_SPC700)
+void spc700_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_E132XS)
+void e132xs_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_E116T)
+void e116t_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_E132N)
+void e132n_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_E132XT)
+void e132xt_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_GMS30C2116)
+void gms30c2116_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_E132T)
+void e132t_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_E132XN)
+void e132xn_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_E116XT)
+void e116xt_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_GMS30C2132)
+void gms30c2132_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_GMS30C2232)
+void gms30c2232_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_KS0164)
+void ks0164_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_I960)
+void i960_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_MB86233)
+void mb86233_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_MB86235)
+void mb86235_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_ADSP21062)
+void sharc_get_info(UINT32 state, union cpuinfo *info);
+#endif
+
+#if (HAS_PIC16C54)
+void pic16C54_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_PIC16C56)
+void pic16C56_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_PIC16C58)
+void pic16C58_get_info(UINT32 state, union cpuinfo *info);
+#endif
+
+#if (HAS_M6509)
+void m6509_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_M65CE02)
+void m65ce02_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_M4510)
+void m4510_get_info(UINT32 state, union cpuinfo *info);
+#endif
+
+#if (HAS_TMS9900)
+void tms9900_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_TMS9940)
+void tms9940_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_TMS9985)
+void tms9985_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_TMS9989)
+void tms9989_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_TMS99105A)
+void tms99105a_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_TMS99110A)
+void tms99110a_get_info(UINT32 state, union cpuinfo *info);
+#endif
+
+#if (HAS_DRZ80)
+void drz80_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_CYCLONE)
+void cyclone_get_info(UINT32 state, union cpuinfo *info);
+#endif
+
+void dummy_get_info(UINT32 state, union cpuinfo *info);
+
+static const struct
+{
+	int				cputype;
+	cpu_info_func	get_info;
+} cpu_get_info_list[] =
+{
+#if (HAS_M68000)
+	{ CPU_M68000,	m68000_get_info },
+#endif
+#if (HAS_M68010)
+	{ CPU_M68010,	m68010_get_info },
+#endif
+#if (HAS_M68EC020)
+	{ CPU_M68EC020,	m68ec020_get_info },
+#endif
+#if (HAS_M68020)
+	{ CPU_M68020,	m68020_get_info },
+#endif
+#if (HAS_PSXCPU)
+	{ CPU_PSXCPU,	mips_get_info },
+#endif
+#if (HAS_Z80)
+	{ CPU_Z80,		z80_get_info },
+#endif
+#if (HAS_Z180)
+	{ CPU_Z180,		z180_get_info },
+#endif
+#if (HAS_SH2)
+	{ CPU_SH2,		sh2_get_info },
+#endif
+#if (HAS_SH3)
+	{ CPU_SH3,		sh3_get_info },
+#endif
+#if (HAS_ADSP2100)
+	{ CPU_ADSP2100,	adsp2100_get_info },
+#endif
+#if (HAS_ADSP2101)
+	{ CPU_ADSP2101,	adsp2101_get_info },
+#endif
+#if (HAS_ADSP2104)
+	{ CPU_ADSP2104,	adsp2104_get_info },
+#endif
+#if (HAS_ADSP2105)
+	{ CPU_ADSP2105,	adsp2105_get_info },
+#endif
+#if (HAS_ADSP2115)
+	{ CPU_ADSP2115,	adsp2115_get_info },
+#endif
+#if (HAS_ADSP2181)
+	{ CPU_ADSP2181,	adsp2181_get_info },
+#endif
+#if (HAS_R4600)
+	{ CPU_R4600BE,	r4600be_get_info },
+	{ CPU_R4600LE,	r4600le_get_info },
+#endif
+#if (HAS_R5000)
+	{ CPU_R5000BE,	r5000be_get_info },
+	{ CPU_R5000LE,	r5000le_get_info },
+#endif
+#if (HAS_8080)
+	{ CPU_8080,	i8080_get_info },
+#endif
+#if (HAS_8085A)
+	{ CPU_8085A,	i8085_get_info },
+#endif
+#if (HAS_M6502)
+	{ CPU_M6502,	m6502_get_info },
+#endif
+#if (HAS_M65C02)
+	{ CPU_M65C02,	m65c02_get_info },
+#endif
+#if (HAS_M65SC02)
+	{ CPU_M65SC02,	m65sc02_get_info },
+#endif
+#if (HAS_M6510)
+	{ CPU_M6510,	m6510_get_info },
+#endif
+#if (HAS_M6510T)
+	{ CPU_M6510T,	m6510t_get_info },
+#endif
+#if (HAS_M7501)
+	{ CPU_M7501,	m7501_get_info },
+#endif
+#if (HAS_M8502)
+	{ CPU_M8502,	m8502_get_info },
+#endif
+#if (HAS_N2A03)
+	{ CPU_N2A03,	n2a03_get_info },
+#endif
+#if (HAS_DECO16)
+	{ CPU_DECO16,	deco16_get_info },
+#endif
+#if (HAS_H6280)
+	{ CPU_H6280,	h6280_get_info },
+#endif
+#if (HAS_I86)
+	{ CPU_I86,	i86_get_info },
+#endif
+#if (HAS_I88)
+	{ CPU_I88,	i88_get_info },
+#endif
+#if (HAS_I186)
+	{ CPU_I186,	i186_get_info },
+#endif
+#if (HAS_I188)
+	{ CPU_I188,	i188_get_info },
+#endif
+#if (HAS_I286)
+	{ CPU_I286,	i286_get_info },
+#endif
+#if (HAS_V20)
+	{ CPU_V20,	v20_get_info },
+#endif
+#if (HAS_V30)
+	{ CPU_V30,	v30_get_info },
+#endif
+#if (HAS_V25)
+	{ CPU_V25,	v25_get_info },
+#endif
+#if (HAS_V33)
+	{ CPU_V33,	v33_get_info },
+#endif
+#if (HAS_V60)
+	{ CPU_V60,	v60_get_info },
+#endif
+#if (HAS_V70)
+	{ CPU_V70,	v70_get_info },
+#endif
+#if (HAS_I8035)
+	{ CPU_I8035,	i8035_get_info },
+#endif
+#if (HAS_I8039)
+	{ CPU_I8039,	i8039_get_info },
+#endif
+#if (HAS_I8048)
+	{ CPU_I8048,	i8048_get_info },
+#endif
+#if (HAS_N7751)
+	{ CPU_N7751,	n7751_get_info },
+#endif
+#if (HAS_I8X41)
+	{ CPU_I8X41,	i8x41_get_info },
+#endif
+#if (HAS_I8051)
+	{ CPU_I8051,	i8051_get_info },
+#endif
+#if (HAS_I8052)
+	{ CPU_I8052,	i8052_get_info },
+#endif
+#if (HAS_M6800)
+	{ CPU_M6800,	m6800_get_info },
+#endif
+#if (HAS_M6801)
+	{ CPU_M6801,	m6801_get_info },
+#endif
+#if (HAS_M6802)
+	{ CPU_M6802,	m6802_get_info },
+#endif
+#if (HAS_M6803)
+	{ CPU_M6803,	m6803_get_info },
+#endif
+#if (HAS_M6808)
+	{ CPU_M6808,	m6808_get_info },
+#endif
+#if (HAS_HD63701)
+	{ CPU_HD63701,	hd63701_get_info },
+#endif
+#if (HAS_NSC8105)
+	{ CPU_NSC8105,	nsc8105_get_info },
+#endif
+#if (HAS_M6805)
+	{ CPU_M6805,	m6805_get_info },
+#endif
+#if (HAS_M68705)
+	{ CPU_M68705,	m68705_get_info },
+#endif
+#if (HAS_HD6309)
+	{ CPU_HD6309,	hd6309_get_info },
+#endif
+#if (HAS_M6809)
+	{ CPU_M6809,	m6809_get_info },
+#endif
+#if (HAS_KONAMI)
+	{ CPU_KONAMI,	konami_get_info },
+#endif
+#if (HAS_T11)
+	{ CPU_T11,	t11_get_info },
+#endif
+#if (HAS_S2650)
+	{ CPU_S2650,	s2650_get_info },
+#endif
+#if (HAS_Z8000)
+	{ CPU_Z8000,	z8000_get_info },
+#endif
+#if (HAS_HD63705)
+	{ CPU_HD63705,	hd63705_get_info },
+#endif
+#if (HAS_TMS34010)
+	{ CPU_TMS34010,	tms34010_get_info },
+#endif
+#if (HAS_TMS34020)
+	{ CPU_TMS34020,	tms34020_get_info },
+#endif
+#if (HAS_TMS9980)
+	{ CPU_TMS9980,	tms9980a_get_info },
+#endif
+#if (HAS_TMS9995)
+	{ CPU_TMS9995,	tms9995_get_info },
+#endif
+#if (HAS_TMS32010)
+	{ CPU_TMS32010,	tms32010_get_info },
+#endif
+#if (HAS_TMS32025)
+	{ CPU_TMS32025,	tms32025_get_info },
+#endif
+#if (HAS_TMS32026)
+	{ CPU_TMS32026,	tms32026_get_info },
+#endif
+#if (HAS_NAMCOC71)
+	{ CPU_NAMCOC71,	c71_get_info },
+#endif
+#if (HAS_TMS32031)
+	{ CPU_TMS32031,	tms32031_get_info },
+#endif
+#if (HAS_CCPU)
+	{ CPU_CCPU,	ccpu_get_info },
+#endif
+#if (HAS_H83002)
+	{ CPU_H83002,	h8_3002_get_info },
+#endif
+#if (HAS_I386)
+	{ CPU_I386,	i386_get_info },
+#endif
+#if (HAS_MN10200)
+	{ CPU_MN10200,	mn10200_get_info },
+#endif
+#if (HAS_M37702)
+	{ CPU_M37702,	m37702_get_info },
+#endif
+#if (HAS_ASAP)
+	{ CPU_ASAP,	asap_get_info },
+#endif
+#if (HAS_UPD7810)
+	{ CPU_UPD7810,	upd7810_get_info },
+#endif
+#if (HAS_UPD7807)
+	{ CPU_UPD7807,	upd7807_get_info },
+#endif
+#if (HAS_JAGUAR)
+	{ CPU_JAGUARGPU,	jaguargpu_get_info },
+#endif
+#if (HAS_JAGUAR)
+	{ CPU_JAGUARDSP,	jaguardsp_get_info },
+#endif
+#if (HAS_R3000)
+	{ CPU_R3000BE,	r3000be_get_info },
+#endif
+#if (HAS_R3000)
+	{ CPU_R3000LE,	r3000le_get_info },
+#endif
+#if (HAS_ARM)
+	{ CPU_ARM,	arm_get_info },
+#endif
+#if (HAS_ARM7)
+	{ CPU_ARM7,	arm7_get_info },
+#endif
+#if (HAS_DSP32C)
+	{ CPU_DSP32C,	dsp32c_get_info },
+#endif
+#if (HAS_PIC16C55)
+	{ CPU_PIC16C55,	pic16C55_get_info },
+#endif
+#if (HAS_PIC16C57)
+	{ CPU_PIC16C57,	pic16C57_get_info },
+#endif
+#if (HAS_G65816)
+	{ CPU_G65816,	g65816_get_info },
+#endif
+#if (HAS_SPC700)
+	{ CPU_SPC700,	spc700_get_info },
+#endif
+#if (HAS_E132XS)
+	{ CPU_E132XS,	e132xs_get_info },
+#endif
+#if (HAS_E116T)
+	{ CPU_E116T,	e116t_get_info },
+#endif
+#if (HAS_E132N)
+	{ CPU_E132N,	e132n_get_info },
+#endif
+#if (HAS_E132XT)
+	{ CPU_E132XT,	e132xt_get_info },
+#endif
+#if (HAS_GMS30C2116)
+	{ CPU_GMS30C2116,	gms30c2116_get_info },
+#endif
+#if (HAS_E132T)
+	{ CPU_E132T,	e132t_get_info },
+#endif
+#if (HAS_E132XN)
+	{ CPU_E132XN,	e132xn_get_info },
+#endif
+#if (HAS_E116XT)
+	{ CPU_E116XT,	e116xt_get_info },
+#endif
+#if (HAS_GMS30C2132)
+	{ CPU_GMS30C2132,	gms30c2132_get_info },
+#endif
+#if (HAS_GMS30C2232)
+	{ CPU_GMS30C2232,	gms30c2232_get_info },
+#endif
+#if (HAS_KS0164)
+	{ CPU_KS0164,	ks0164_get_info },
+#endif
+#if (HAS_I960)
+	{ CPU_I960,	i960_get_info },
+#endif
+#if (HAS_MB86233)
+	{ CPU_MB86233,	mb86233_get_info },
+#endif
+#if (HAS_MB86235)
+	{ CPU_MB86235,	mb86235_get_info },
+#endif
+#if (HAS_ADSP21062)
+	{ CPU_ADSP21062,	sharc_get_info },
+#endif
+#if (HAS_PIC16C54)
+	{ CPU_PIC16C54,	pic16C54_get_info },
+#endif
+#if (HAS_PIC16C56)
+	{ CPU_PIC16C56,	pic16C56_get_info },
+#endif
+#if (HAS_PIC16C58)
+	{ CPU_PIC16C58,	pic16C58_get_info },
+#endif
+#if (HAS_M6509)
+	{ CPU_M6509,	m6509_get_info },
+#endif
+#if (HAS_M65CE02)
+	{ CPU_M65CE02,	m65ce02_get_info },
+#endif
+#if (HAS_M4510)
+	{ CPU_M4510,	m4510_get_info },
+#endif
+#if (HAS_TMS9900)
+	{ CPU_TMS9900,	tms9900_get_info },
+#endif
+#if (HAS_TMS9940)
+	{ CPU_TMS9940,	tms9940_get_info },
+#endif
+#if (HAS_TMS9985)
+	{ CPU_TMS9985,	tms9985_get_info },
+#endif
+#if (HAS_TMS9989)
+	{ CPU_TMS9989,	tms9989_get_info },
+#endif
+#if (HAS_TMS99105A)
+	{ CPU_TMS99105A,	tms99105a_get_info },
+#endif
+#if (HAS_TMS99110A)
+	{ CPU_TMS99110A,	tms99110a_get_info },
+#endif
+#if (HAS_DRZ80)
+	{ CPU_DRZ80,	drz80_get_info },
+#endif
+#if (HAS_CYCLONE)
+	{ CPU_CYCLONE,	cyclone_get_info },
+#endif
+	{ CPU_DUMMY,	dummy_get_info },
+	{ -1, NULL }
+};
+
+static void cpuintrf_setup_all(void)
+{
+	static int done = 0;
+	int i;
+
+	if (done)
+		return;
+	done = 1;
+	for (i = 0; cpu_get_info_list[i].get_info; i++)
+		cpuintrf_setup(cpu_get_info_list[i].cputype, cpu_get_info_list[i].get_info);
+}
+
+
+const struct cpu_interface *cputype_get_interface(int cputype)
+{
+	cpuintrf_setup_all();
+	return &cpuintrf[cputype];
+}
+
+
+
 /*************************************
  *
  *	Other variables we own
@@ -782,7 +1189,7 @@ int activecpu;		/* index of active CPU (or -1) */
 int executingcpu;	/* index of executing CPU (or -1) */
 int totalcpu;		/* total number of CPUs */
 
-static struct cpuinfo cpu[MAX_CPU];
+static struct cpu_instance cpu[MAX_CPU];
 
 static int cpu_active_context[CPU_COUNT];
 static int cpu_context_stack[4];
@@ -798,7 +1205,7 @@ static unsigned (*cpu_dasm_override)(int cpunum, char *buffer, unsigned pc);
  *
  *************************************/
 
-static INLINE void set_cpu_context(int cpunum)
+INLINE void set_cpu_context(int cpunum)
 {
 	int newfamily = cpu[cpunum].family;
 	int oldcontext = cpu_active_context[newfamily];
@@ -865,6 +1272,8 @@ void cpuintrf_pop_context(void)
 int cpuintrf_init(void)
 {
 	int cputype;
+
+	cpuintrf_setup_all();
 
 	/* verify the order of entries in the cpuintrf[] array */
 	for (cputype = 0; cputype < CPU_COUNT; cputype++)
@@ -936,7 +1345,7 @@ int cpuintrf_init_cpu(int cpunum, int cputype)
 		}
 
 	/* determine the context size */
-	size = (*cpu[cpunum].intf.get_context)(NULL);
+	size = cpu[cpunum].intf.context_size;
 	if (size == 0)
 	{
 		/* that can't really be true */
@@ -1024,7 +1433,7 @@ int activecpu_get_icount(void)
 void activecpu_reset_banking(void)
 {
 	VERIFY_ACTIVECPU_VOID(activecpu_reset_banking);
-	(*cpu[activecpu].intf.set_op_base)(activecpu_get_pc_byte());
+	memory_set_opbase(activecpu_get_pc_byte());
 }
 
 
@@ -1032,33 +1441,15 @@ void activecpu_reset_banking(void)
  	IRQ line setting
 --------------------------*/
 
-void activecpu_set_irq_line(int irqline, int state)
+void activecpu_set_input_line(int irqline, int state)
 {
-	VERIFY_ACTIVECPU_VOID(activecpu_set_irq_line);
+	VERIFY_ACTIVECPU_VOID(activecpu_set_input_line);
 	if (state != INTERNAL_CLEAR_LINE && state != INTERNAL_ASSERT_LINE)
 	{
-		/*logerror("activecpu_set_irq_line called when cpu_set_irq_line should have been used!\n");*/
+		/*logerror("activecpu_set_input_line called when cpunum_set_input_line should have been used!\n");*/
 		return;
 	}
-	(*cpu[activecpu].intf.set_irq_line)(irqline, state - INTERNAL_CLEAR_LINE);
-}
-
-
-/*--------------------------
- 	Get/set cycle table
---------------------------*/
-
-const void *activecpu_get_cycle_table(int which)
-{
-	VERIFY_ACTIVECPU(NULL, activecpu_get_cycle_table);
-	return (*cpu[activecpu].intf.get_cycle_table)(which);
-}
-
-
-void activecpu_set_cycle_tbl(int which, void *new_table)
-{
-	VERIFY_ACTIVECPU_VOID(activecpu_set_cycle_tbl);
-	(*cpu[activecpu].intf.set_cycle_table)(which, new_table);
+	intf_set_irq_line(&cpu[activecpu].intf, irqline, state - INTERNAL_CLEAR_LINE);
 }
 
 
@@ -1069,14 +1460,14 @@ void activecpu_set_cycle_tbl(int which, void *new_table)
 unsigned activecpu_get_reg(int regnum)
 {
 	VERIFY_ACTIVECPU(0, activecpu_get_reg);
-	return (*cpu[activecpu].intf.get_reg)(regnum);
+	return intf_get_reg(&cpu[activecpu].intf, regnum);
 }
 
 
 void activecpu_set_reg(int regnum, unsigned val)
 {
 	VERIFY_ACTIVECPU_VOID(activecpu_set_reg);
-	(*cpu[activecpu].intf.set_reg)(regnum, val);
+	intf_set_reg(&cpu[activecpu].intf, regnum, val);
 }
 
 
@@ -1086,21 +1477,20 @@ void activecpu_set_reg(int regnum, unsigned val)
 
 offs_t activecpu_get_pc_byte(void)
 {
-	offs_t base, pc;
+	offs_t pc;
 	int shift;
 
 	VERIFY_ACTIVECPU(0, activecpu_get_pc_byte);
 	shift = cpu[activecpu].intf.address_shift;
-	base = cpu[activecpu].intf.pgm_memory_base;
-	pc = (*cpu[activecpu].intf.get_reg)(REG_PC);
-	return base + ((shift < 0) ? (pc << -shift) : (pc >> shift));
+	pc = intf_get_reg(&cpu[activecpu].intf, REG_PC);
+	return (shift < 0) ? (pc << -shift) : (pc >> shift);
 }
 
 
 void activecpu_set_op_base(unsigned val)
 {
 	VERIFY_ACTIVECPU_VOID(activecpu_set_op_base);
-	(*cpu[activecpu].intf.set_op_base)(val);
+	memory_set_opbase(val);
 }
 
 
@@ -1117,7 +1507,7 @@ static unsigned internal_dasm(int cpunum, char *buffer, unsigned pc)
 		if (result)
 			return result;
 	}
-	return (*cpu[cpunum].intf.cpu_dasm)(buffer, pc);
+	return dasm_length((*cpu[cpunum].intf.disassemble)(buffer, pc));
 }
 
 
@@ -1136,14 +1526,14 @@ unsigned activecpu_dasm(char *buffer, unsigned pc)
 const char *activecpu_flags(void)
 {
 	VERIFY_ACTIVECPU("", activecpu_flags);
-	return (*cpu[activecpu].intf.cpu_info)(NULL, CPU_INFO_FLAGS);
+	return intf_string(&cpu[activecpu].intf, CPUINFO_STR_FLAGS);
 }
 
 
 const char *activecpu_dump_reg(int regnum)
 {
 	VERIFY_ACTIVECPU("", activecpu_dump_reg);
-	return (*cpu[activecpu].intf.cpu_info)(NULL, CPU_INFO_REG + regnum);
+	return intf_string(&cpu[activecpu].intf, CPUINFO_STR_REGISTER + regnum);
 }
 
 
@@ -1215,13 +1605,13 @@ CPU_FUNC(unsigned,     activecpu_endianess,          0,  cpu[activecpu].intf.end
 CPU_FUNC(unsigned,     activecpu_databus_width,      0,  cpu[activecpu].intf.databus_width)
 CPU_FUNC(unsigned,     activecpu_align_unit,         0,  cpu[activecpu].intf.align_unit)
 CPU_FUNC(unsigned,     activecpu_max_inst_len,       0,  cpu[activecpu].intf.max_inst_len)
-CPU_FUNC(const char *, activecpu_name,               "", (*cpu[activecpu].intf.cpu_info)(NULL, CPU_INFO_NAME))
-CPU_FUNC(const char *, activecpu_core_family,        "", (*cpu[activecpu].intf.cpu_info)(NULL, CPU_INFO_FAMILY))
-CPU_FUNC(const char *, activecpu_core_version,       "", (*cpu[activecpu].intf.cpu_info)(NULL, CPU_INFO_VERSION))
-CPU_FUNC(const char *, activecpu_core_file,          "", (*cpu[activecpu].intf.cpu_info)(NULL, CPU_INFO_FILE))
-CPU_FUNC(const char *, activecpu_core_credits,       "", (*cpu[activecpu].intf.cpu_info)(NULL, CPU_INFO_CREDITS))
-CPU_FUNC(const char *, activecpu_reg_layout,         "", (*cpu[activecpu].intf.cpu_info)(NULL, CPU_INFO_REG_LAYOUT))
-CPU_FUNC(const char *, activecpu_win_layout,         "", (*cpu[activecpu].intf.cpu_info)(NULL, CPU_INFO_WIN_LAYOUT))
+CPU_FUNC(const char *, activecpu_name,               "", intf_string(&cpu[activecpu].intf, CPUINFO_STR_NAME))
+CPU_FUNC(const char *, activecpu_core_family,        "", intf_string(&cpu[activecpu].intf, CPUINFO_STR_CORE_FAMILY))
+CPU_FUNC(const char *, activecpu_core_version,       "", intf_string(&cpu[activecpu].intf, CPUINFO_STR_CORE_VERSION))
+CPU_FUNC(const char *, activecpu_core_file,          "", intf_string(&cpu[activecpu].intf, CPUINFO_STR_CORE_FILE))
+CPU_FUNC(const char *, activecpu_core_credits,       "", intf_string(&cpu[activecpu].intf, CPUINFO_STR_CORE_CREDITS))
+CPU_FUNC(const char *, activecpu_reg_layout,         "", (const char *)info_get_ptr((cpu[activecpu].intf).get_info, CPUINFO_PTR_REGISTER_LAYOUT))
+CPU_FUNC(const char *, activecpu_win_layout,         "", (const char *)info_get_ptr((cpu[activecpu].intf).get_info, CPUINFO_PTR_WINDOW_LAYOUT))
 
 
 
@@ -1241,7 +1631,7 @@ int cpunum_execute(int cpunum, int cycles)
 	VERIFY_CPUNUM(0, cpunum_execute);
 	cpuintrf_push_context(cpunum);
 	executingcpu = cpunum;
-	(*cpu[cpunum].intf.set_op_base)(activecpu_get_pc_byte());
+	memory_set_opbase(activecpu_get_pc_byte());
 	ran = (*cpu[cpunum].intf.execute)(cycles);
 	executingcpu = -1;
 	cpuintrf_pop_context();
@@ -1257,10 +1647,10 @@ void cpunum_reset(int cpunum, void *param, int (*irqack)(int))
 {
 	VERIFY_CPUNUM_VOID(cpunum_reset);
 	cpuintrf_push_context(cpunum);
-	(*cpu[cpunum].intf.set_op_base)(0);
+	memory_set_opbase(0);
 	(*cpu[cpunum].intf.reset)(param);
 	if (irqack)
-		(*cpu[cpunum].intf.set_irq_callback)(irqack);
+		intf_set_irq_callback(&cpu[cpunum].intf, irqack);
 	cpuintrf_pop_context();
 }
 
@@ -1274,7 +1664,7 @@ data8_t cpunum_read_byte(int cpunum, offs_t address)
 	int result;
 	VERIFY_CPUNUM(0, cpunum_read_byte);
 	cpuintrf_push_context(cpunum);
-	result = (*cpu[cpunum].intf.memory_read)(address);
+	result = program_read_byte(address);
 	cpuintrf_pop_context();
 	return result;
 }
@@ -1288,7 +1678,7 @@ void cpunum_write_byte(int cpunum, offs_t address, data8_t data)
 {
 	VERIFY_CPUNUM_VOID(cpunum_write_byte);
 	cpuintrf_push_context(cpunum);
-	(*cpu[cpunum].intf.memory_write)(address, data);
+	program_write_byte(address, data);
 	cpuintrf_pop_context();
 }
 
@@ -1305,7 +1695,7 @@ void cpunum_read_bytes(int cpunum, offs_t address, UINT8 *data, UINT32 count)
 	VERIFY_CPUNUM_VOID(cpunum_read_bytes);
 	cpuintrf_push_context(cpunum);
 	while (count--)
-		*data++ = (*cpu[cpunum].intf.memory_read)(address++);
+		*data++ = program_read_byte(address++);
 	cpuintrf_pop_context();
 }
 
@@ -1314,7 +1704,7 @@ void cpunum_write_bytes(int cpunum, offs_t address, const UINT8 *data, UINT32 co
 	VERIFY_CPUNUM_VOID(cpunum_write_bytes);
 	cpuintrf_push_context(cpunum);
 	while (count--)
-		(*cpu[cpunum].intf.memory_write)(address++, *data++);
+		program_write_byte(address++, *data++);
 	cpuintrf_pop_context();
 }
 
@@ -1340,30 +1730,6 @@ void *cpunum_get_context_buffer(int cpunum)
 
 
 /*--------------------------
- 	Get/set cycle table
---------------------------*/
-
-const void *cpunum_get_cycle_table(int cpunum, int which)
-{
-	const void *result;
-	VERIFY_CPUNUM(NULL, cpunum_get_cycle_table);
-	cpuintrf_push_context(cpunum);
-	result = (*cpu[cpunum].intf.get_cycle_table)(which);
-	cpuintrf_pop_context();
-	return result;
-}
-
-
-void cpunum_set_cycle_tbl(int cpunum, int which, void *new_table)
-{
-	VERIFY_CPUNUM_VOID(cpunum_set_cycle_tbl);
-	cpuintrf_push_context(cpunum);
-	(*cpu[cpunum].intf.set_cycle_table)(which, new_table);
-	cpuintrf_pop_context();
-}
-
-
-/*--------------------------
  	Get/set registers
 --------------------------*/
 
@@ -1372,7 +1738,7 @@ unsigned cpunum_get_reg(int cpunum, int regnum)
 	unsigned result;
 	VERIFY_CPUNUM(0, cpunum_get_reg);
 	cpuintrf_push_context(cpunum);
-	result = (*cpu[cpunum].intf.get_reg)(regnum);
+	result = intf_get_reg(&cpu[cpunum].intf, regnum);
 	cpuintrf_pop_context();
 	return result;
 }
@@ -1382,7 +1748,7 @@ void cpunum_set_reg(int cpunum, int regnum, unsigned val)
 {
 	VERIFY_CPUNUM_VOID(cpunum_set_reg);
 	cpuintrf_push_context(cpunum);
-	(*cpu[cpunum].intf.set_reg)(regnum, val);
+	intf_set_reg(&cpu[cpunum].intf, regnum, val);
 	cpuintrf_pop_context();
 }
 
@@ -1393,16 +1759,15 @@ void cpunum_set_reg(int cpunum, int regnum, unsigned val)
 
 offs_t cpunum_get_pc_byte(int cpunum)
 {
-	offs_t base, pc;
+	offs_t pc;
 	int shift;
 
 	VERIFY_CPUNUM(0, cpunum_get_pc_byte);
 	shift = cpu[cpunum].intf.address_shift;
-	base = cpu[cpunum].intf.pgm_memory_base;
 	cpuintrf_push_context(cpunum);
-	pc = (*cpu[cpunum].intf.get_reg)(REG_PC);
+	pc = intf_get_reg(&cpu[cpunum].intf, REG_PC);
 	cpuintrf_pop_context();
-	return base + ((shift < 0) ? (pc << -shift) : (pc >> shift));
+	return (shift < 0) ? (pc << -shift) : (pc >> shift);
 }
 
 
@@ -1410,7 +1775,7 @@ void cpunum_set_op_base(int cpunum, unsigned val)
 {
 	VERIFY_CPUNUM_VOID(cpunum_set_op_base);
 	cpuintrf_push_context(cpunum);
-	(*cpu[cpunum].intf.set_op_base)(val);
+	memory_set_opbase(val);
 	cpuintrf_pop_context();
 }
 
@@ -1439,7 +1804,7 @@ const char *cpunum_flags(int cpunum)
 	const char *result;
 	VERIFY_CPUNUM("", cpunum_flags);
 	cpuintrf_push_context(cpunum);
-	result = (*cpu[cpunum].intf.cpu_info)(NULL, CPU_INFO_FLAGS);
+	result = intf_string(&cpu[cpunum].intf, CPUINFO_STR_FLAGS);
 	cpuintrf_pop_context();
 	return result;
 }
@@ -1450,7 +1815,7 @@ const char *cpunum_dump_reg(int cpunum, int regnum)
 	const char *result;
 	VERIFY_CPUNUM("", cpunum_dump_reg);
 	cpuintrf_push_context(cpunum);
-	result = (*cpu[cpunum].intf.cpu_info)(NULL, CPU_INFO_REG + regnum);
+	result = intf_string(&cpu[cpunum].intf, CPUINFO_STR_REGISTER + regnum);
 	cpuintrf_pop_context();
 	return result;
 }
@@ -1490,13 +1855,13 @@ CPUNUM_FUNC(unsigned,     cpunum_endianess,          0,  cpu[cpunum].intf.endian
 CPUNUM_FUNC(unsigned,     cpunum_databus_width,      0,  cpu[cpunum].intf.databus_width)
 CPUNUM_FUNC(unsigned,     cpunum_align_unit,         0,  cpu[cpunum].intf.align_unit)
 CPUNUM_FUNC(unsigned,     cpunum_max_inst_len,       0,  cpu[cpunum].intf.max_inst_len)
-CPUNUM_FUNC(const char *, cpunum_name,               "", (*cpu[cpunum].intf.cpu_info)(NULL, CPU_INFO_NAME))
-CPUNUM_FUNC(const char *, cpunum_core_family,        "", (*cpu[cpunum].intf.cpu_info)(NULL, CPU_INFO_FAMILY))
-CPUNUM_FUNC(const char *, cpunum_core_version,       "", (*cpu[cpunum].intf.cpu_info)(NULL, CPU_INFO_VERSION))
-CPUNUM_FUNC(const char *, cpunum_core_file,          "", (*cpu[cpunum].intf.cpu_info)(NULL, CPU_INFO_FILE))
-CPUNUM_FUNC(const char *, cpunum_core_credits,       "", (*cpu[cpunum].intf.cpu_info)(NULL, CPU_INFO_CREDITS))
-CPUNUM_FUNC(const char *, cpunum_reg_layout,         "", (*cpu[cpunum].intf.cpu_info)(NULL, CPU_INFO_REG_LAYOUT))
-CPUNUM_FUNC(const char *, cpunum_win_layout,         "", (*cpu[cpunum].intf.cpu_info)(NULL, CPU_INFO_WIN_LAYOUT))
+CPUNUM_FUNC(const char *, cpunum_name,               "", intf_string(&cpu[cpunum].intf, CPUINFO_STR_NAME))
+CPUNUM_FUNC(const char *, cpunum_core_family,        "", intf_string(&cpu[cpunum].intf, CPUINFO_STR_CORE_FAMILY))
+CPUNUM_FUNC(const char *, cpunum_core_version,       "", intf_string(&cpu[cpunum].intf, CPUINFO_STR_CORE_VERSION))
+CPUNUM_FUNC(const char *, cpunum_core_file,          "", intf_string(&cpu[cpunum].intf, CPUINFO_STR_CORE_FILE))
+CPUNUM_FUNC(const char *, cpunum_core_credits,       "", intf_string(&cpu[cpunum].intf, CPUINFO_STR_CORE_CREDITS))
+CPUNUM_FUNC(const char *, cpunum_reg_layout,         "", (const char *)info_get_ptr((cpu[cpunum].intf).get_info, CPUINFO_PTR_REGISTER_LAYOUT))
+CPUNUM_FUNC(const char *, cpunum_win_layout,         "", (const char *)info_get_ptr((cpu[cpunum].intf).get_info, CPUINFO_PTR_WINDOW_LAYOUT))
 
 
 
@@ -1509,6 +1874,7 @@ CPUNUM_FUNC(const char *, cpunum_win_layout,         "", (*cpu[cpunum].intf.cpu_
 #define CPUTYPE_FUNC(rettype, name, defresult, result)		\
 rettype name(int cputype)									\
 { 															\
+	cpuintrf_setup_all();										\
 	if (cputype >= 0 && cputype < CPU_COUNT)				\
 		return result;										\
 	return defresult;										\
@@ -1519,16 +1885,15 @@ CPUTYPE_FUNC(unsigned,     cputype_address_bits,       0,  cpuintrf[cputype].add
 CPUTYPE_FUNC(unsigned,     cputype_address_mask,       0,  0xffffffffUL >> (32 - cpuintrf[cputype].address_bits))
 CPUTYPE_FUNC(int,          cputype_address_shift,      0,  cpuintrf[cputype].address_shift)
 CPUTYPE_FUNC(unsigned,     cputype_endianess,          0,  cpuintrf[cputype].endianess)
-CPUTYPE_FUNC(unsigned,     cputype_databus_width,      0,  cpuintrf[cputype].databus_width)
 CPUTYPE_FUNC(unsigned,     cputype_align_unit,         0,  cpuintrf[cputype].align_unit)
 CPUTYPE_FUNC(unsigned,     cputype_max_inst_len,       0,  cpuintrf[cputype].max_inst_len)
-CPUTYPE_FUNC(const char *, cputype_name,               "", (*cpuintrf[cputype].cpu_info)(NULL, CPU_INFO_NAME))
-CPUTYPE_FUNC(const char *, cputype_core_family,        "", (*cpuintrf[cputype].cpu_info)(NULL, CPU_INFO_FAMILY))
-CPUTYPE_FUNC(const char *, cputype_core_version,       "", (*cpuintrf[cputype].cpu_info)(NULL, CPU_INFO_VERSION))
-CPUTYPE_FUNC(const char *, cputype_core_file,          "", (*cpuintrf[cputype].cpu_info)(NULL, CPU_INFO_FILE))
-CPUTYPE_FUNC(const char *, cputype_core_credits,       "", (*cpuintrf[cputype].cpu_info)(NULL, CPU_INFO_CREDITS))
-CPUTYPE_FUNC(const char *, cputype_reg_layout,         "", (*cpuintrf[cputype].cpu_info)(NULL, CPU_INFO_REG_LAYOUT))
-CPUTYPE_FUNC(const char *, cputype_win_layout,         "", (*cpuintrf[cputype].cpu_info)(NULL, CPU_INFO_WIN_LAYOUT))
+CPUTYPE_FUNC(const char *, cputype_name,               "", intf_string(&cpuintrf[cputype], CPUINFO_STR_NAME))
+CPUTYPE_FUNC(const char *, cputype_core_family,        "", intf_string(&cpuintrf[cputype], CPUINFO_STR_CORE_FAMILY))
+CPUTYPE_FUNC(const char *, cputype_core_version,       "", intf_string(&cpuintrf[cputype], CPUINFO_STR_CORE_VERSION))
+CPUTYPE_FUNC(const char *, cputype_core_file,          "", intf_string(&cpuintrf[cputype], CPUINFO_STR_CORE_FILE))
+CPUTYPE_FUNC(const char *, cputype_core_credits,       "", intf_string(&cpuintrf[cputype], CPUINFO_STR_CORE_CREDITS))
+CPUTYPE_FUNC(const char *, cputype_reg_layout,         "", (const char *)info_get_ptr((cpuintrf[cputype]).get_info, CPUINFO_PTR_REGISTER_LAYOUT))
+CPUTYPE_FUNC(const char *, cputype_win_layout,         "", (const char *)info_get_ptr((cpuintrf[cputype]).get_info, CPUINFO_PTR_WINDOW_LAYOUT))
 
 
 
@@ -1555,101 +1920,274 @@ void cpu_dump_states(void)
  *
  *************************************/
 
+static int dummy_icount;
+
 static void dummy_init(void) { }
 static void dummy_reset(void *param) { }
 static void dummy_exit(void) { }
 static int dummy_execute(int cycles) { return cycles; }
-static unsigned dummy_get_context(void *regs) { return 0; }
+static void dummy_get_context(void *regs) { }
 static void dummy_set_context(void *regs) { }
-static unsigned dummy_get_reg(int regnum) { return 0; }
-static void dummy_set_reg(int regnum, unsigned val) { }
-static void dummy_set_irq_line(int irqline, int state) { }
-static void dummy_set_irq_callback(int (*callback)(int irqline)) { }
 
-static const char *dummy_info(void *context, int regnum)
-{
-	switch (regnum)
-	{
-		case CPU_INFO_NAME: return "";
-		case CPU_INFO_FAMILY: return "no CPU";
-		case CPU_INFO_VERSION: return "0.0";
-		case CPU_INFO_FILE: return __FILE__;
-		case CPU_INFO_CREDITS: return "The MAME team.";
-	}
-	return "";
-}
-
-static unsigned dummy_dasm(char *buffer, unsigned pc)
+static offs_t dummy_dasm(char *buffer, offs_t pc)
 {
 	strcpy(buffer, "???");
 	return 1;
 }
 
-
-
-/*************************************
- *
- *	68000 reset kludge
- *
- *************************************/
-
-#if (HAS_M68000 || HAS_M68010 || HAS_M68020 || HAS_M68EC020 || HAS_CYCLONE)
-void cpu_set_m68k_reset(int cpunum, void (*resetfn)(void))
+static void dummy_set_info(UINT32 state, union cpuinfo *info)
 {
-	void m68k_set_reset_instr_callback(void (*callback)(void));
-	void m68000_set_reset_callback(void (*callback)(void));
-	void m68020_set_reset_callback(void (*callback)(void));
+}
 
-	if ( 1
-#if (HAS_M68000)
-		&& cpu[cpunum].cputype != CPU_M68000
-#endif
-#if (HAS_CYCLONE)
-		&& cpu[cpunum].cputype != CPU_CYCLONE
-#endif
-#if (HAS_M68010)
-		&& cpu[cpunum].cputype != CPU_M68010
-#endif
-#if (HAS_M68020)
-		&& cpu[cpunum].cputype != CPU_M68020
-#endif
-#if (HAS_M68EC020)
-		&& cpu[cpunum].cputype != CPU_M68EC020
-#endif
-		)
+void dummy_get_info(UINT32 state, union cpuinfo *info)
+{
+	switch (state)
 	{
-		/*logerror("Trying to set m68k reset vector on non-68k cpu\n");*/
-		exit(1);
-	}
+		case CPUINFO_INT_CONTEXT_SIZE:					info->i = 0;							break;
+		case CPUINFO_INT_INPUT_LINES:					info->i = 1;							break;
+		case CPUINFO_INT_DEFAULT_IRQ_VECTOR:			info->i = 0;							break;
+		case CPUINFO_INT_ENDIANNESS:					info->i = CPU_IS_LE;					break;
+		case CPUINFO_INT_CLOCK_DIVIDER:					info->i = 1;							break;
+		case CPUINFO_INT_MIN_INSTRUCTION_BYTES:			info->i = 1;							break;
+		case CPUINFO_INT_MAX_INSTRUCTION_BYTES:			info->i = 1;							break;
+		case CPUINFO_INT_MIN_CYCLES:					info->i = 1;							break;
+		case CPUINFO_INT_MAX_CYCLES:					info->i = 1;							break;
 
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 8;					break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_PROGRAM: info->i = 16;					break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_PROGRAM: info->i = 0;					break;
+
+		case CPUINFO_PTR_SET_INFO:						info->setinfo = dummy_set_info;			break;
+		case CPUINFO_PTR_GET_CONTEXT:					info->getcontext = dummy_get_context;	break;
+		case CPUINFO_PTR_SET_CONTEXT:					info->setcontext = dummy_set_context;	break;
+		case CPUINFO_PTR_INIT:							info->init = dummy_init;				break;
+		case CPUINFO_PTR_RESET:							info->reset = dummy_reset;				break;
+		case CPUINFO_PTR_EXIT:							info->exit = dummy_exit;				break;
+		case CPUINFO_PTR_EXECUTE:						info->execute = dummy_execute;			break;
+		case CPUINFO_PTR_BURN:							info->burn = NULL;						break;
+		case CPUINFO_PTR_DISASSEMBLE:					info->disassemble = dummy_dasm;			break;
+		case CPUINFO_PTR_INSTRUCTION_COUNTER:			info->icount = &dummy_icount;			break;
+		case CPUINFO_PTR_WINDOW_LAYOUT:					info->p = default_win_layout;			break;
+
+		case CPUINFO_STR_NAME:							strcpy(info->s = cpuintrf_temp_str(), "");				break;
+		case CPUINFO_STR_CORE_FAMILY:					strcpy(info->s = cpuintrf_temp_str(), "no CPU");		break;
+		case CPUINFO_STR_CORE_VERSION:					strcpy(info->s = cpuintrf_temp_str(), "0.0");			break;
+		case CPUINFO_STR_CORE_FILE:						strcpy(info->s = cpuintrf_temp_str(), __FILE__);		break;
+		case CPUINFO_STR_CORE_CREDITS:					strcpy(info->s = cpuintrf_temp_str(), "The MAME team.");	break;
+	}
+}
+
+
+
+INT64 cputype_get_info_int(int cputype, UINT32 state)
+{
+	cpuintrf_setup_all();
+	if (cputype < 0 || cputype >= CPU_COUNT || !cpuintrf[cputype].get_info)
+		return 0;
+	return info_get_int(cpuintrf[cputype].get_info, state);
+}
+
+void *cputype_get_info_ptr(int cputype, UINT32 state)
+{
+	cpuintrf_setup_all();
+	if (cputype < 0 || cputype >= CPU_COUNT || !cpuintrf[cputype].get_info)
+		return NULL;
+	return info_get_ptr(cpuintrf[cputype].get_info, state);
+}
+
+genf *cputype_get_info_fct(int cputype, UINT32 state)
+{
+	cpuintrf_setup_all();
+	if (cputype < 0 || cputype >= CPU_COUNT || !cpuintrf[cputype].get_info)
+		return NULL;
+	return info_get_func(cpuintrf[cputype].get_info, state);
+}
+
+const char *cputype_get_info_string(int cputype, UINT32 state)
+{
+	union cpuinfo info;
+	cpuintrf_setup_all();
+	if (cputype < 0 || cputype >= CPU_COUNT || !cpuintrf[cputype].get_info)
+		return "";
+	info.s = NULL;
+	(*cpuintrf[cputype].get_info)(state, &info);
+	return info.s ? info.s : "";
+}
+
+unsigned cputype_databus_width(int cputype, int space)
+{
+	cpuintrf_setup_all();
+	if (cputype < 0 || cputype >= CPU_COUNT || space < 0 || space >= ADDRESS_SPACES)
+		return 0;
+	return cpuintrf[cputype].space_dbits[space];
+}
+
+unsigned cputype_addrbus_width(int cputype, int space)
+{
+	cpuintrf_setup_all();
+	if (cputype < 0 || cputype >= CPU_COUNT || space < 0 || space >= ADDRESS_SPACES)
+		return 0;
+	return cpuintrf[cputype].space_abits[space];
+}
+
+int cputype_addrbus_shift(int cputype, int space)
+{
+	cpuintrf_setup_all();
+	if (cputype < 0 || cputype >= CPU_COUNT || space < 0 || space >= ADDRESS_SPACES)
+		return 0;
+	return cpuintrf[cputype].space_shift[space];
+}
+
+
+INT64 activecpu_get_info_int(UINT32 state)
+{
+	VERIFY_ACTIVECPU(0, activecpu_get_info_int);
+	return info_get_int(cpu[activecpu].intf.get_info, state);
+}
+
+void *activecpu_get_info_ptr(UINT32 state)
+{
+	VERIFY_ACTIVECPU(NULL, activecpu_get_info_ptr);
+	return info_get_ptr(cpu[activecpu].intf.get_info, state);
+}
+
+genf *activecpu_get_info_fct(UINT32 state)
+{
+	VERIFY_ACTIVECPU(NULL, activecpu_get_info_fct);
+	return info_get_func(cpu[activecpu].intf.get_info, state);
+}
+
+const char *activecpu_get_info_string(UINT32 state)
+{
+	union cpuinfo info;
+	VERIFY_ACTIVECPU("", activecpu_get_info_string);
+	info.s = NULL;
+	(*cpu[activecpu].intf.get_info)(state, &info);
+	return info.s ? info.s : "";
+}
+
+void activecpu_set_info_int(UINT32 state, INT64 data)
+{
+	union cpuinfo info;
+	VERIFY_ACTIVECPU_VOID(activecpu_set_info_int);
+	if (!cpu[activecpu].intf.set_info)
+		return;
+	info.i = data;
+	(*cpu[activecpu].intf.set_info)(state, &info);
+}
+
+void activecpu_set_info_ptr(UINT32 state, void *data)
+{
+	union cpuinfo info;
+	VERIFY_ACTIVECPU_VOID(activecpu_set_info_ptr);
+	if (!cpu[activecpu].intf.set_info)
+		return;
+	info.p = data;
+	(*cpu[activecpu].intf.set_info)(state, &info);
+}
+
+void activecpu_set_info_fct(UINT32 state, genf *data)
+{
+	union cpuinfo info;
+	VERIFY_ACTIVECPU_VOID(activecpu_set_info_fct);
+	if (!cpu[activecpu].intf.set_info)
+		return;
+	info.f = data;
+	(*cpu[activecpu].intf.set_info)(state, &info);
+}
+
+void activecpu_set_opbase(unsigned val)
+{
+	VERIFY_ACTIVECPU_VOID(activecpu_set_opbase);
+	memory_set_opbase(val);
+}
+
+
+INT64 cpunum_get_info_int(int cpunum, UINT32 state)
+{
+	INT64 result;
+	VERIFY_CPUNUM(0, cpunum_get_info_int);
 	cpuintrf_push_context(cpunum);
+	result = info_get_int(cpu[cpunum].intf.get_info, state);
+	cpuintrf_pop_context();
+	return result;
+}
 
-	if ( 0
-#if (HAS_M68000)
-		|| cpu[cpunum].cputype == CPU_M68000
-#endif
-#if (HAS_CYCLONE)
-		|| cpu[cpunum].cputype == CPU_CYCLONE
-#endif
-#if (HAS_M68010)
-		|| cpu[cpunum].cputype == CPU_M68010
-#endif
-	   )
-	{
-#ifdef A68K0
-		m68000_set_reset_callback(resetfn);
-#else
-		m68k_set_reset_instr_callback(resetfn);
-#endif
-	}
-	else
-	{
-#ifdef A68K2
-		m68020_set_reset_callback(resetfn);
-#else
-		m68k_set_reset_instr_callback(resetfn);
-#endif
-	}
+void *cpunum_get_info_ptr(int cpunum, UINT32 state)
+{
+	void *result;
+	VERIFY_CPUNUM(NULL, cpunum_get_info_ptr);
+	cpuintrf_push_context(cpunum);
+	result = info_get_ptr(cpu[cpunum].intf.get_info, state);
+	cpuintrf_pop_context();
+	return result;
+}
+
+genf *cpunum_get_info_fct(int cpunum, UINT32 state)
+{
+	genf *result;
+	VERIFY_CPUNUM(NULL, cpunum_get_info_fct);
+	cpuintrf_push_context(cpunum);
+	result = info_get_func(cpu[cpunum].intf.get_info, state);
+	cpuintrf_pop_context();
+	return result;
+}
+
+const char *cpunum_get_info_string(int cpunum, UINT32 state)
+{
+	union cpuinfo info;
+	VERIFY_CPUNUM("", cpunum_get_info_string);
+	cpuintrf_push_context(cpunum);
+	info.s = NULL;
+	(*cpu[cpunum].intf.get_info)(state, &info);
+	cpuintrf_pop_context();
+	return info.s ? info.s : "";
+}
+
+void cpunum_set_info_int(int cpunum, UINT32 state, INT64 data)
+{
+	union cpuinfo info;
+	VERIFY_CPUNUM_VOID(cpunum_set_info_int);
+	if (!cpu[cpunum].intf.set_info)
+		return;
+	cpuintrf_push_context(cpunum);
+	info.i = data;
+	(*cpu[cpunum].intf.set_info)(state, &info);
 	cpuintrf_pop_context();
 }
-#endif
+
+void cpunum_set_info_ptr(int cpunum, UINT32 state, void *data)
+{
+	union cpuinfo info;
+	VERIFY_CPUNUM_VOID(cpunum_set_info_ptr);
+	if (!cpu[cpunum].intf.set_info)
+		return;
+	cpuintrf_push_context(cpunum);
+	info.p = data;
+	(*cpu[cpunum].intf.set_info)(state, &info);
+	cpuintrf_pop_context();
+}
+
+
+#define TEMP_STRING_POOL_ENTRIES 16
+static char temp_string_pool[TEMP_STRING_POOL_ENTRIES][256];
+static int temp_string_pool_index;
+
+char *cpuintrf_temp_str(void)
+{
+	char *string = &temp_string_pool[temp_string_pool_index++ % TEMP_STRING_POOL_ENTRIES][0];
+	string[0] = 0;
+	return string;
+}
+
+void cpunum_set_info_fct(int cpunum, UINT32 state, genf *data)
+{
+	union cpuinfo info;
+	VERIFY_CPUNUM_VOID(cpunum_set_info_fct);
+	if (!cpu[cpunum].intf.set_info)
+		return;
+	cpuintrf_push_context(cpunum);
+	info.f = data;
+	(*cpu[cpunum].intf.set_info)(state, &info);
+	cpuintrf_pop_context();
+}

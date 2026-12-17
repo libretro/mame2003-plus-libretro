@@ -37,7 +37,7 @@ unsigned char *lkage_scroll, *lkage_vreg;
         00 4e f3 : attract#4    110
 */
 
-WRITE_HANDLER( lkage_videoram_w )
+WRITE8_HANDLER( lkage_videoram_w )
 {
 	if( videoram[offset]!=data )
 	{

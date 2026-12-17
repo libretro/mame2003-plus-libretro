@@ -36,17 +36,18 @@ Notes:
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 extern UINT8 *sidearms_bg_scrollx;
 extern UINT8 *sidearms_bg_scrolly;
 
-extern WRITE_HANDLER( sidearms_videoram_w );
-extern WRITE_HANDLER( sidearms_colorram_w );
-extern WRITE_HANDLER( sidearms_star_scrollx_w );
-extern WRITE_HANDLER( sidearms_star_scrolly_w );
-extern WRITE_HANDLER( sidearms_c804_w );
-extern WRITE_HANDLER( sidearms_gfxctrl_w );
+extern WRITE8_HANDLER( sidearms_videoram_w );
+extern WRITE8_HANDLER( sidearms_colorram_w );
+extern WRITE8_HANDLER( sidearms_star_scrollx_w );
+extern WRITE8_HANDLER( sidearms_star_scrolly_w );
+extern WRITE8_HANDLER( sidearms_c804_w );
+extern WRITE8_HANDLER( sidearms_gfxctrl_w );
 
 extern PALETTE_INIT( sidearms );
 extern VIDEO_START( sidearms );
@@ -54,23 +55,22 @@ extern VIDEO_UPDATE( sidearms );
 extern VIDEO_EOF( sidearms );
 
 int sidearms_gameid;
-
-static WRITE_HANDLER( sidearms_bankswitch_w )
+void sidearms_driver_register_state(void)
 {
-	int bankaddress;
-	unsigned char *RAM = memory_region(REGION_CPU1);
+	memory_configure_bank(1, 0, (memory_region_length(REGION_CPU1) - 0x10000) / 0x4000, memory_region(REGION_CPU1) + 0x10000, 0x4000);
+}
 
-
+static WRITE8_HANDLER( sidearms_bankswitch_w )
+{
 	/* bits 0 and 1 select the ROM bank */
-	bankaddress = 0x10000 + (data & 0x0f) * 0x4000;
-	cpu_setbank(1,&RAM[bankaddress]);
+	memory_set_bank(1, data & 0x0f);
 }
 
 
 
 
 /* Turtle Ship input ports are rotated 90 degrees */
-static READ_HANDLER( turtship_ports_r )
+static READ8_HANDLER( turtship_ports_r )
 {
 	int i,res;
 
@@ -83,89 +83,69 @@ static READ_HANDLER( turtship_ports_r )
 }
 
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xc800, 0xc800, input_port_0_r },
-	{ 0xc801, 0xc801, input_port_1_r },
-	{ 0xc802, 0xc802, input_port_2_r },
-	{ 0xc803, 0xc803, input_port_3_r },
-	{ 0xc804, 0xc804, input_port_4_r },
-	{ 0xc805, 0xc805, input_port_5_r },
-	{ 0xd000, 0xffff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xc3ff, paletteram_xxxxBBBBRRRRGGGG_split1_w, &paletteram },
-	{ 0xc400, 0xc7ff, paletteram_xxxxBBBBRRRRGGGG_split2_w, &paletteram_2 },
-	{ 0xc800, 0xc800, soundlatch_w },
-	{ 0xc801, 0xc801, sidearms_bankswitch_w },
-	{ 0xc802, 0xc802, watchdog_reset_w },
-	{ 0xc804, 0xc804, sidearms_c804_w },
-	{ 0xc805, 0xc805, sidearms_star_scrollx_w },
-	{ 0xc806, 0xc806, sidearms_star_scrolly_w },
-	{ 0xc808, 0xc809, MWA_RAM, &sidearms_bg_scrollx },
-	{ 0xc80a, 0xc80b, MWA_RAM, &sidearms_bg_scrolly },
-	{ 0xc80c, 0xc80c, sidearms_gfxctrl_w },	/* background and sprite enable */
-	{ 0xd000, 0xd7ff, sidearms_videoram_w, &videoram },
-	{ 0xd800, 0xdfff, sidearms_colorram_w, &colorram },
-	{ 0xe000, 0xefff, MWA_RAM },
-	{ 0xf000, 0xffff, MWA_RAM, &spriteram, &spriteram_size },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0xc000, 0xc3ff) AM_WRITE(paletteram_xxxxBBBBRRRRGGGG_split1_w) AM_BASE(&paletteram)
+	AM_RANGE(0xc400, 0xc7ff) AM_WRITE(paletteram_xxxxBBBBRRRRGGGG_split2_w) AM_BASE(&paletteram_2)
+	AM_RANGE(0xc800, 0xc800) AM_READWRITE(input_port_0_r, soundlatch_w)
+	AM_RANGE(0xc801, 0xc801) AM_READWRITE(input_port_1_r, sidearms_bankswitch_w)
+	AM_RANGE(0xc802, 0xc802) AM_READWRITE(input_port_2_r, watchdog_reset_w)
+	AM_RANGE(0xc803, 0xc803) AM_READ(input_port_3_r)
+	AM_RANGE(0xc804, 0xc804) AM_READWRITE(input_port_4_r, sidearms_c804_w)
+	AM_RANGE(0xc805, 0xc805) AM_READWRITE(input_port_5_r, sidearms_star_scrollx_w)
+	AM_RANGE(0xc806, 0xc806) AM_WRITE(sidearms_star_scrolly_w)
+	AM_RANGE(0xc808, 0xc809) AM_WRITE(MWA8_RAM) AM_BASE(&sidearms_bg_scrollx)
+	AM_RANGE(0xc80a, 0xc80b) AM_WRITE(MWA8_RAM) AM_BASE(&sidearms_bg_scrolly)
+	AM_RANGE(0xc80c, 0xc80c) AM_WRITE(sidearms_gfxctrl_w)	/* background and sprite enable */
+	AM_RANGE(0xd000, 0xffff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xd000, 0xd7ff) AM_WRITE(sidearms_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0xd800, 0xdfff) AM_WRITE(sidearms_colorram_w) AM_BASE(&colorram)
+	AM_RANGE(0xe000, 0xefff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xf000, 0xffff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( turtship_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xc000, 0xe7ff, MRA_RAM },
-	{ 0xe800, 0xe807, turtship_ports_r },
-	{ 0xf000, 0xffff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( turtship_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xcfff, MWA_RAM },
-	{ 0xd000, 0xdfff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0xe000, 0xe3ff, paletteram_xxxxBBBBRRRRGGGG_split1_w, &paletteram },
-	{ 0xe400, 0xe7ff, paletteram_xxxxBBBBRRRRGGGG_split2_w, &paletteram_2 },
-	{ 0xe800, 0xe800, soundlatch_w },
-	{ 0xe801, 0xe801, sidearms_bankswitch_w },
-	{ 0xe802, 0xe802, watchdog_reset_w },
-	{ 0xe804, 0xe804, sidearms_c804_w },
-	{ 0xe805, 0xe805, sidearms_star_scrollx_w },
-	{ 0xe806, 0xe806, sidearms_star_scrolly_w },
-	{ 0xe808, 0xe809, MWA_RAM, &sidearms_bg_scrollx },
-	{ 0xe80a, 0xe80b, MWA_RAM, &sidearms_bg_scrolly },
-	{ 0xe80c, 0xe80c, sidearms_gfxctrl_w },	/* background and sprite enable */
-	{ 0xf000, 0xf7ff, sidearms_videoram_w, &videoram },
-	{ 0xf800, 0xffff, sidearms_colorram_w, &colorram },
-MEMORY_END
+static ADDRESS_MAP_START( turtship_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0xc000, 0xe7ff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xc000, 0xcfff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xd000, 0xdfff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xe000, 0xe3ff) AM_WRITE(paletteram_xxxxBBBBRRRRGGGG_split1_w) AM_BASE(&paletteram)
+	AM_RANGE(0xe400, 0xe7ff) AM_WRITE(paletteram_xxxxBBBBRRRRGGGG_split2_w) AM_BASE(&paletteram_2)
+	AM_RANGE(0xe800, 0xe807) AM_READ(turtship_ports_r)
+	AM_RANGE(0xe800, 0xe800) AM_WRITE(soundlatch_w)
+	AM_RANGE(0xe801, 0xe801) AM_WRITE(sidearms_bankswitch_w)
+	AM_RANGE(0xe802, 0xe802) AM_WRITE(watchdog_reset_w)
+	AM_RANGE(0xe804, 0xe804) AM_WRITE(sidearms_c804_w)
+	AM_RANGE(0xe805, 0xe805) AM_WRITE(sidearms_star_scrollx_w)
+	AM_RANGE(0xe806, 0xe806) AM_WRITE(sidearms_star_scrolly_w)
+	AM_RANGE(0xe808, 0xe809) AM_WRITE(MWA8_RAM) AM_BASE(&sidearms_bg_scrollx)
+	AM_RANGE(0xe80a, 0xe80b) AM_WRITE(MWA8_RAM) AM_BASE(&sidearms_bg_scrolly)
+	AM_RANGE(0xe80c, 0xe80c) AM_WRITE(sidearms_gfxctrl_w)	/* background and sprite enable */
+	AM_RANGE(0xf000, 0xffff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xf000, 0xf7ff) AM_WRITE(sidearms_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0xf800, 0xffff) AM_WRITE(sidearms_colorram_w) AM_BASE(&colorram)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0xc000, 0xc7ff, MRA_RAM },
-	{ 0xd000, 0xd000, soundlatch_r },
-	{ 0xf000, 0xf000, YM2203_status_port_0_r },
-	{ 0xf002, 0xf002, YM2203_status_port_1_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0xc000, 0xc7ff, MWA_RAM },
-	{ 0xf000, 0xf000, YM2203_control_port_0_w },
-	{ 0xf001, 0xf001, YM2203_write_port_0_w },
-	{ 0xf002, 0xf002, YM2203_control_port_1_w },
-	{ 0xf003, 0xf003, YM2203_write_port_1_w },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xc7ff) AM_RAM
+	AM_RANGE(0xd000, 0xd000) AM_READ(soundlatch_r)
+	AM_RANGE(0xf000, 0xf000) AM_READWRITE(YM2203_status_port_0_r, YM2203_control_port_0_w)
+	AM_RANGE(0xf001, 0xf001) AM_WRITE(YM2203_write_port_0_w)
+	AM_RANGE(0xf002, 0xf002) AM_READWRITE(YM2203_status_port_1_r, YM2203_control_port_1_w)
+	AM_RANGE(0xf003, 0xf003) AM_WRITE(YM2203_write_port_1_w)
+ADDRESS_MAP_END
 
 /* Whizz */
 
-static WRITE_HANDLER( whizz_bankswitch_w )
+static WRITE8_HANDLER( whizz_bankswitch_w )
 {
-	int bankaddress;
-	unsigned char *RAM = memory_region(REGION_CPU1);
 	int bank = 0;
 
 	switch (data & 0xC0)
@@ -176,65 +156,47 @@ static WRITE_HANDLER( whizz_bankswitch_w )
 		case 0xC0 :	bank = 3;	break;
 	}
 
-	bankaddress = 0x10000 + bank * 0x4000;
-	cpu_setbank(1,&RAM[bankaddress]);
+	memory_set_bank(1, bank);
 }
 
-static MEMORY_READ_START( whizz_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xc800, 0xc800, input_port_0_r },
-	{ 0xc801, 0xc801, input_port_1_r },
-	{ 0xc802, 0xc802, input_port_2_r },
-	{ 0xc803, 0xc803, input_port_3_r },
-	{ 0xc804, 0xc804, input_port_4_r },
-	{ 0xc805, 0xc805, input_port_5_r },
-	{ 0xc806, 0xc806, input_port_6_r },
-	{ 0xc807, 0xc807, input_port_7_r },
-	{ 0xd000, 0xffff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( whizz_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0xc000, 0xc3ff) AM_WRITE(paletteram_xxxxBBBBRRRRGGGG_split1_w) AM_BASE(&paletteram)
+	AM_RANGE(0xc400, 0xc7ff) AM_WRITE(paletteram_xxxxBBBBRRRRGGGG_split2_w) AM_BASE(&paletteram_2)
+	AM_RANGE(0xc800, 0xc800) AM_READWRITE(input_port_0_r, soundlatch_w)
+	AM_RANGE(0xc801, 0xc801) AM_READWRITE(input_port_1_r, whizz_bankswitch_w)
+	AM_RANGE(0xc802, 0xc802) AM_READWRITE(input_port_2_r, watchdog_reset_w)
+	AM_RANGE(0xc803, 0xc803) AM_READWRITE(input_port_3_r, MWA8_NOP)	/* ? */
+	AM_RANGE(0xc804, 0xc804) AM_READWRITE(input_port_4_r, sidearms_c804_w)
+	AM_RANGE(0xc805, 0xc805) AM_READWRITE(input_port_5_r, MWA8_NOP)	/* ? */
+	AM_RANGE(0xc806, 0xc806) AM_READ(input_port_6_r)
+	AM_RANGE(0xc807, 0xc807) AM_READ(input_port_7_r)
+	AM_RANGE(0xd000, 0xffff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xe805, 0xe805) AM_WRITE(sidearms_star_scrollx_w)
+	AM_RANGE(0xe806, 0xe806) AM_WRITE(sidearms_star_scrolly_w)
+	AM_RANGE(0xc808, 0xc809) AM_WRITE(MWA8_RAM) AM_BASE(&sidearms_bg_scrollx)
+	AM_RANGE(0xc80a, 0xc80b) AM_WRITE(MWA8_RAM) AM_BASE(&sidearms_bg_scrolly)
+	AM_RANGE(0xc80c, 0xc80c) AM_WRITE(sidearms_gfxctrl_w)
+	AM_RANGE(0xd000, 0xd7ff) AM_WRITE(sidearms_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0xd800, 0xdfff) AM_WRITE(sidearms_colorram_w) AM_BASE(&colorram)
+	AM_RANGE(0xe000, 0xefff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xf000, 0xffff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( whizz_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xc3ff, paletteram_xxxxBBBBRRRRGGGG_split1_w, &paletteram },
-	{ 0xc400, 0xc7ff, paletteram_xxxxBBBBRRRRGGGG_split2_w, &paletteram_2 },
-	{ 0xc800, 0xc800, soundlatch_w },
-	{ 0xc801, 0xc801, whizz_bankswitch_w },
-	{ 0xc802, 0xc802, watchdog_reset_w },
-	{ 0xc803, 0xc803, MWA_NOP }, /* ? */
-	{ 0xc804, 0xc804, sidearms_c804_w },
-	{ 0xc805, 0xc805, MWA_NOP }, /* ? */
-	{ 0xe805, 0xe805, sidearms_star_scrollx_w },
-	{ 0xe806, 0xe806, sidearms_star_scrolly_w },
-	{ 0xc808, 0xc809, MWA_RAM, &sidearms_bg_scrollx },
-	{ 0xc80a, 0xc80b, MWA_RAM, &sidearms_bg_scrolly },
-	{ 0xc80c, 0xc80c, sidearms_gfxctrl_w },
-	{ 0xd000, 0xd7ff, sidearms_videoram_w, &videoram },
-	{ 0xd800, 0xdfff, sidearms_colorram_w, &colorram },
-	{ 0xe000, 0xefff, MWA_RAM },
-	{ 0xf000, 0xffff, MWA_RAM, &spriteram, &spriteram_size },
-MEMORY_END
+static ADDRESS_MAP_START( whizz_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xf800, 0xffff) AM_RAM
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( whizz_sound_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0xf800, 0xffff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( whizz_sound_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0xf800, 0xffff, MWA_RAM },
-MEMORY_END
-
-static PORT_READ_START( whizz_readport )
-	{ 0x01, 0x01, YM2151_status_port_0_r },
-	{ 0xc0, 0xc0, soundlatch_r },
-MEMORY_END
-
-static PORT_WRITE_START( whizz_writeport )
-	{ 0x00, 0x00, YM2151_register_port_0_w },
-	{ 0x01, 0x01, YM2151_data_port_0_w },
-	{ 0x40, 0x40, MWA_NOP },
-MEMORY_END
+static ADDRESS_MAP_START( whizz_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0x01, 0x01) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0x40, 0x40) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xc0, 0xc0) AM_READ(soundlatch_r)
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( sidearms )
@@ -699,7 +661,7 @@ static struct GfxDecodeInfo turtship_gfxdecodeinfo[] =
 /* handler called by the 2203 emulator when the internal timers cause an IRQ */
 static void irqhandler(int irq)
 {
-	cpu_set_irq_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
 }
 
 static struct YM2203interface ym2203_interface =
@@ -726,12 +688,12 @@ static MACHINE_DRIVER_START( sidearms )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 4000000) /* 4 MHz (?) */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000) /* 4 MHz (?) */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -756,12 +718,12 @@ static MACHINE_DRIVER_START( turtship )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 4000000) /* 4 MHz (?) */
-	MDRV_CPU_MEMORY(turtship_readmem,turtship_writemem)
+	MDRV_CPU_PROGRAM_MAP(turtship_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000) /* 4 MHz (?) */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -785,13 +747,13 @@ static MACHINE_DRIVER_START( whizz )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 4000000)        /* 4 MHz (?) */
-	MDRV_CPU_MEMORY(whizz_readmem,whizz_writemem)
+	MDRV_CPU_PROGRAM_MAP(whizz_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)        /* 4 MHz (?) */
-	MDRV_CPU_MEMORY(whizz_sound_readmem,whizz_sound_writemem)
-	MDRV_CPU_PORTS(whizz_readport,whizz_writeport)
+	MDRV_CPU_PROGRAM_MAP(whizz_sound_map, 0)
+	MDRV_CPU_IO_MAP(whizz_portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)

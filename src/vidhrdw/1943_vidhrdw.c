@@ -129,10 +129,8 @@ VIDEO_START( 1943 )
 
 
 
-WRITE_HANDLER( c1943_c804_w )
+WRITE8_HANDLER( c1943_c804_w )
 {
-	int bankaddress;
-	unsigned char *RAM = memory_region(REGION_CPU1);
 
 
 	/* bits 0 and 1 are coin counters */
@@ -140,8 +138,7 @@ WRITE_HANDLER( c1943_c804_w )
 	coin_counter_w(1,data & 2);
 
 	/* bits 2, 3 and 4 select the ROM bank */
-	bankaddress = 0x10000 + (data & 0x1c) * 0x1000;
-	cpu_setbank(1,&RAM[bankaddress]);
+	memory_set_bank(1, (data & 0x1c) >> 2);
 
 	/* bit 5 resets the sound CPU - we ignore it */
 
@@ -158,7 +155,7 @@ WRITE_HANDLER( c1943_c804_w )
 
 
 
-WRITE_HANDLER( c1943_d806_w )
+WRITE8_HANDLER( c1943_d806_w )
 {
 	/* bit 4 enables bg 1 */
 	sc1on = data & 0x10;

@@ -19,9 +19,9 @@
 **#################################################################################################*/
 
 #ifdef MSB_FIRST
-#define ROPCODE(pc)		(*(UINT16 *)&OP_ROM[(UINT32)(pc)])
+#define ROPCODE(pc)		(*(UINT16 *)&opcode_base[(UINT32)(pc)])
 #else
-#define ROPCODE(pc)		(*(UINT16 *)&OP_ROM[(UINT32)(pc) ^ 2])
+#define ROPCODE(pc)		(*(UINT16 *)&opcode_base[(UINT32)(pc) ^ 2])
 #endif
 
 
@@ -75,7 +75,7 @@ static const char *condition[32] =
 **	CODE CODE
 **#################################################################################################*/
 
-static INLINE char *signed_16bit(INT16 val)
+INLINE char *signed_16bit(INT16 val)
 {
 	static char temp[10];
 	if (val < 0)

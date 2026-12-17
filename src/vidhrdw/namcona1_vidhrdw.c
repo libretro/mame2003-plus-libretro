@@ -1,5 +1,7 @@
 /*	Namco System NA1/2 Video Hardware */
 
+#include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "namcona1.h"
 
@@ -224,6 +226,19 @@ static void update_gfx( void )
 	}
 } /* update_gfx */
 
+static void namcona1_video_postload(void)
+{
+	int i;
+	memset(dirtychar, 1, 0x1000);
+	dirtygfx = 1;
+	palette_is_dirty = 1;
+	for (i = 0; i < NAMCONA1_NUM_TILEMAPS; i++)
+	{
+		tilemap_palette_bank[i] = -1;
+		tilemap_mark_all_tiles_dirty(tilemap[i]);
+	}
+}
+
 VIDEO_START( namcona1 )
 {
 	int i;
@@ -248,6 +263,10 @@ VIDEO_START( namcona1 )
 
 	if( shaperam && cgram && dirtychar )
 	{
+		state_save_register_UINT16("namcona1_vid", 0, "shaperam", shaperam, 0x1000*4);
+		state_save_register_UINT16("namcona1_vid", 0, "cgram", cgram, 0x1000*0x20);
+		state_save_register_func_postload(namcona1_video_postload);
+
 		gfx0 = decodegfx( (UINT8 *)cgram,&cg_layout );
 		gfx1 = decodegfx( (UINT8 *)shaperam,&shape_layout );
 		if( gfx0 && gfx1 )

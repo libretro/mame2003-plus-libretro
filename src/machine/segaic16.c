@@ -5,6 +5,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "segaic16.h"
 #include "vidhrdw/res_net.h"
 
@@ -215,6 +216,22 @@ WRITE16_HANDLER( segaic16_divide_2_w ) { divide_w(2, offset, data, mem_mask); }
  *	Compare/timer chip
  *
  *************************************/
+
+void segaic16_chips_register_state(void)
+{
+	int i;
+	for (i = 0; i < 3; i++)
+	{
+		state_save_register_UINT16("segaic16_multiply", i, "regs", multiply[i].regs, 4);
+		state_save_register_UINT16("segaic16_divide", i, "regs", divide[i].regs, 8);
+	}
+	for (i = 0; i < 2; i++)
+	{
+		state_save_register_UINT16("segaic16_compare", i, "regs", compare_timer[i].regs, 16);
+		state_save_register_UINT16("segaic16_compare", i, "counter", &compare_timer[i].counter, 1);
+		state_save_register_UINT8("segaic16_compare", i, "bit", &compare_timer[i].bit, 1);
+	}
+}
 
 void segaic16_compare_timer_init(int which, void (*sound_write_callback)(data8_t), void (*timer_ack_callback)(void))
 {

@@ -36,13 +36,12 @@
 #endif
 
 /* seibu_pending_w exists in sndhrdw/seibu.c but is not declared by the old header */
-WRITE_HANDLER( seibu_pending_w );
+WRITE8_HANDLER( seibu_pending_w );
 
 static struct tilemap *r2play_background_layer,*r2play_midground_layer,*r2play_foreground_layer,*r2play_text_layer;
 static int r2play_bg_bank, r2play_mid_bank, r2play_fg_bank, r2play_tx_bank;
 static UINT8 r2_scroll[12];
 static UINT16 r2_layer_enable;
-static UINT16 r2_prg_bank;
 static int r2_is_raidendx;
 /* The old memory system uses REGION_CPU1[0..1ffff] as writable RAM.
    Preserve both switchable ROM pages before the first CPU/reset runs. */
@@ -110,7 +109,7 @@ static struct r2_collision_info r2_collision[2];
 
 static UINT8 r2_mem_r8(UINT32 a)
 {
-	return (UINT8)cpu_readmem20(a & 0xfffff);
+	return (UINT8)program_read_byte_8(a & 0xfffff);
 }
 
 static UINT16 r2_mem_r16(UINT32 a)
@@ -125,7 +124,7 @@ static UINT32 r2_mem_r32(UINT32 a)
 
 static void r2_mem_w8(UINT32 a, UINT8 v)
 {
-	cpu_writemem20(a & 0xfffff, v);
+	program_write_byte_8(a & 0xfffff, v);
 }
 
 static void r2_mem_w16(UINT32 a, UINT16 v)
@@ -366,7 +365,7 @@ static void r2_cop_command(int offset, UINT16 data)
 			r2_mem_w32(r2_cop_regs[2], r2_mem_r32(r2_cop_regs[0] + 4));
 			break;
 		case 0x7e05: /* raidendx */
-			cpu_writemem20(0x470, r2_mem_r8(r2_cop_regs[4]));
+			program_write_byte_8(0x470, r2_mem_r8(r2_cop_regs[4]));
 			break;
 		case 0xa100: case 0xa180:
 			r2_collision_read_pos(0, r2_cop_regs[0], data & 0x0080); break;
@@ -560,30 +559,24 @@ static void r2_crtc_write(UINT32 addr, UINT8 data)
 
 static void r2_main_bankswitch(UINT16 data)
 {
-	UINT8 *rom = r2_bank_rom;
 	int bb = (~(data >> 15)) & 1;
-	r2_prg_bank = data;
-	if (rom)
+	if (r2_bank_rom)
 	{
-		cpu_setbank(3, rom + bb * 0x20000);
-		cpu_setbank(4, rom + bb * 0x20000 + 0x10000);
+		memory_set_bank(3, bb);
+		memory_set_bank(4, bb);
 	}
 }
-
-static int r2_dx_bank;
 
 static void r2_dx_bankswitch(int bb)
 {
-	UINT8 *cpu1 = memory_region(REGION_CPU1);
-	r2_dx_bank = bb & 0x0f;
-	if (cpu1 && memory_region_length(REGION_CPU1) >= 0x200000)
+	if (memory_region(REGION_CPU1) && memory_region_length(REGION_CPU1) >= 0x200000)
 	{
-		cpu_setbank(3, cpu1 + 0x100000 + (bb & 0x0f) * 0x10000);
-		cpu_setbank(4, cpu1 + 0x30000);
+		memory_set_bank(3, bb & 0x0f);
+		memory_set_bank(4, 0);
 	}
 }
 
-static READ_HANDLER(r2_cop_r)
+static READ8_HANDLER(r2_cop_r)
 {
 	UINT32 addr = R2_COP_BASE + offset;
 	UINT16 ret;
@@ -623,7 +616,7 @@ static READ_HANDLER(r2_cop_r)
 	return (ret >> ((addr & 1) * 8)) & 0xff;
 }
 
-static WRITE_HANDLER(r2_cop_w)
+static WRITE8_HANDLER(r2_cop_w)
 {
 	UINT32 addr = R2_COP_BASE + offset;
 	UINT32 o = addr - R2_COP_BASE;
@@ -728,7 +721,7 @@ static WRITE_HANDLER(r2_cop_w)
 	}
 }
 
-static READ_HANDLER(r2_dst1_r)
+static READ8_HANDLER(r2_dst1_r)
 {
 	return (r2_dst1 >> (offset * 8)) & 0xff;
 }
@@ -1315,7 +1308,7 @@ VIDEO_UPDATE(r2play)
  * Main CPU memory
  * ----------------------------------------------------------------------- */
 
-static READ_HANDLER(r2_inputs_r)
+static READ8_HANDLER(r2_inputs_r)
 {
 	int value = 0xff;
 	switch (offset) {
@@ -1329,7 +1322,7 @@ static READ_HANDLER(r2_inputs_r)
 }
 
 /* Zero Team: P3/P4 at 0x748, cabinet DIP switches in the high byte of 0x74c */
-static READ_HANDLER(zeroteam_inputs_r)
+static READ8_HANDLER(zeroteam_inputs_r)
 {
 	switch (offset)
 	{
@@ -1348,13 +1341,13 @@ static READ_HANDLER(zeroteam_inputs_r)
 /* Raiden II spreads eight Seibu registers across 32 V30 byte addresses.
    Modern MAME divides its WORD offset by two; our BYTE offset must divide
    by four. Keep the generic Seibu handler unchanged for other games. */
-static READ_HANDLER(r2_sound_main_r)
+static READ8_HANDLER(r2_sound_main_r)
 {
  UINT16 word = seibu_main_word_r((offset >> 2) & 7, 0);
  return (word >> ((offset & 1) * 8)) & 0xff;
 }
 
-static WRITE_HANDLER(r2_sound_main_w)
+static WRITE8_HANDLER(r2_sound_main_w)
 {
  /* Only the low byte is wired. Bit 1 of the address is a mirror. */
  if (!(offset & 1)) seibu_main_word_w((offset >> 2) & 7, data & 0xff, 0xff00);
@@ -1363,63 +1356,50 @@ static WRITE_HANDLER(r2_sound_main_w)
 /* The tilemaps and the palette are in the private memory of the video chips,
    filled by the COP DMA (modes 0x14 and 0x15): for the CPU, 0x800-0x1ffff
    is plain RAM. */
-static MEMORY_READ_START( r2play_readmem )
-	{ 0x00000, 0x003ff, MRA_RAM },
-	{ 0x00400, 0x006ff, r2_cop_r },
-	{ 0x00700, 0x0071f, r2_sound_main_r },
-	{ 0x00740, 0x0074d, r2_inputs_r },
-	{ 0x00762, 0x00763, r2_dst1_r },
-	{ 0x00000, 0x007ff, MRA_RAM }, /* unassigned low I/O shadow, as on the Vez map */
-	{ 0x00800, 0x1ffff, MRA_RAM },
-	{ 0x20000, 0x2ffff, MRA_BANK3 },
-	{ 0x30000, 0x3ffff, MRA_BANK4 },
-	{ 0x40000, 0xfffff, MRA_ROM },
-MEMORY_END
 
-static MEMORY_WRITE_START( r2play_writemem )
-	{ 0x00000, 0x003ff, MWA_RAM },
+static ADDRESS_MAP_START( r2play_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x00000, 0x003ff) AM_RAM
 	/* Specific register must precede the overlapping COP range: the old
 	 * memory-map builder gives the first matching entry precedence. */
-	{ 0x0068e, 0x0068f, buffer_spriteram_w },
-	{ 0x00400, 0x006ff, r2_cop_w },
-	{ 0x00700, 0x0071f, r2_sound_main_w },
-	{ 0x00000, 0x007ff, MWA_RAM },
-	{ 0x00800, 0x0bfff, MWA_RAM },
-	{ 0x0c000, 0x0cfff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0x0d000, 0x1ffff, MWA_RAM },
-	{ 0x20000, 0xfffff, MWA_ROM },
-MEMORY_END
+	AM_RANGE(0x0068e, 0x0068f) AM_WRITE(buffer_spriteram_w)
+	AM_RANGE(0x00400, 0x006ff) AM_READWRITE(r2_cop_r, r2_cop_w)
+	AM_RANGE(0x00700, 0x0071f) AM_READWRITE(r2_sound_main_r, r2_sound_main_w)
+	AM_RANGE(0x00740, 0x0074d) AM_READ(r2_inputs_r)
+	AM_RANGE(0x00762, 0x00763) AM_READ(r2_dst1_r)
+	AM_RANGE(0x00000, 0x007ff) AM_RAM	/* unassigned low I/O shadow, as on the Vez map */
+	AM_RANGE(0x00800, 0x1ffff) AM_READ(MRA8_RAM)
+	AM_RANGE(0x00800, 0x0bfff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x0c000, 0x0cfff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x0d000, 0x1ffff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x20000, 0x2ffff) AM_READ(MRA8_BANK3)
+	AM_RANGE(0x20000, 0xfffff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x30000, 0x3ffff) AM_READ(MRA8_BANK4)
+	AM_RANGE(0x40000, 0xfffff) AM_READ(MRA8_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( zeroteam_readmem )
-	{ 0x00000, 0x003ff, MRA_RAM },
-	{ 0x00400, 0x006ff, r2_cop_r },
-	{ 0x00700, 0x0071f, r2_sound_main_r },
-	{ 0x00740, 0x0074d, zeroteam_inputs_r },
-	{ 0x00762, 0x00763, r2_dst1_r },
-	{ 0x00000, 0x007ff, MRA_RAM },
-	{ 0x00800, 0x1ffff, MRA_RAM },
-	{ 0x20000, 0x2ffff, MRA_BANK3 },
-	{ 0x30000, 0x3ffff, MRA_BANK4 },
-	{ 0x40000, 0xfffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( zeroteam_writemem )
-	{ 0x00000, 0x003ff, MWA_RAM },
-	{ 0x0068e, 0x0068f, buffer_spriteram_w },
-	{ 0x00400, 0x006ff, r2_cop_w },
-	{ 0x00700, 0x0071f, r2_sound_main_w },
-	{ 0x00000, 0x007ff, MWA_RAM },
-	{ 0x00800, 0x0efff, MWA_RAM },
-	{ 0x0f000, 0x0ffff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0x10000, 0x1ffff, MWA_RAM },
-	{ 0x20000, 0xfffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( zeroteam_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x00000, 0x003ff) AM_RAM
+	AM_RANGE(0x0068e, 0x0068f) AM_WRITE(buffer_spriteram_w)
+	AM_RANGE(0x00400, 0x006ff) AM_READWRITE(r2_cop_r, r2_cop_w)
+	AM_RANGE(0x00700, 0x0071f) AM_READWRITE(r2_sound_main_r, r2_sound_main_w)
+	AM_RANGE(0x00740, 0x0074d) AM_READ(zeroteam_inputs_r)
+	AM_RANGE(0x00762, 0x00763) AM_READ(r2_dst1_r)
+	AM_RANGE(0x00000, 0x007ff) AM_RAM
+	AM_RANGE(0x00800, 0x1ffff) AM_READ(MRA8_RAM)
+	AM_RANGE(0x00800, 0x0efff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x0f000, 0x0ffff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x10000, 0x1ffff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x20000, 0x2ffff) AM_READ(MRA8_BANK3)
+	AM_RANGE(0x20000, 0xfffff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x30000, 0x3ffff) AM_READ(MRA8_BANK4)
+	AM_RANGE(0x40000, 0xfffff) AM_READ(MRA8_ROM)
+ADDRESS_MAP_END
 
 /* -----------------------------------------------------------------------
  * Sound CPU: YM2151 + dual OKIM6295
  * ----------------------------------------------------------------------- */
 
-static READ_HANDLER(r2_sound_z80_r)
+static READ8_HANDLER(r2_sound_z80_r)
 {
 	int value;
 	if(offset<2) value=seibu_soundlatch_r(offset);
@@ -1428,69 +1408,55 @@ static READ_HANDLER(r2_sound_z80_r)
 	return value;
 }
 
-static WRITE_HANDLER(r2_sound_z80_reply_w)
+static WRITE8_HANDLER(r2_sound_z80_reply_w)
 {
 	seibu_main_data_w(offset,data);
 }
 
-static WRITE_HANDLER(r2_sound_z80_pending_w)
+static WRITE8_HANDLER(r2_sound_z80_pending_w)
 {
 	seibu_pending_w(offset,data);
 }
 
-static MEMORY_READ_START( r2play_sound_readmem )
-	{ 0x0000, 0x1fff, MRA_ROM },
-	{ 0x2000, 0x27ff, MRA_RAM },
-	{ 0x4009, 0x4009, YM2151_status_port_0_r },
-	{ 0x4010, 0x4013, r2_sound_z80_r },
-	{ 0x6000, 0x6000, OKIM6295_status_0_r },
-	{ 0x6002, 0x6002, OKIM6295_status_1_r },
-	{ 0x8000, 0xffff, MRA_BANK1 },
-MEMORY_END
-
-static MEMORY_WRITE_START( r2play_sound_writemem )
-	{ 0x0000, 0x1fff, MWA_ROM },
-	{ 0x2000, 0x27ff, MWA_RAM },
-	{ 0x4000, 0x4000, r2_sound_z80_pending_w },
-	{ 0x4001, 0x4001, seibu_irq_clear_w },
-	{ 0x4002, 0x4002, seibu_rst10_ack_w },
-	{ 0x4003, 0x4003, seibu_rst18_ack_w },
-	{ 0x4007, 0x4007, seibu_bank_w },
-	{ 0x4008, 0x4008, YM2151_register_port_0_w },
-	{ 0x4009, 0x4009, YM2151_data_port_0_w },
-	{ 0x4018, 0x4019, r2_sound_z80_reply_w },
-	{ 0x401a, 0x401a, seibu_bank_w },
-	{ 0x401b, 0x401b, seibu_coin_w },
-	{ 0x6000, 0x6000, OKIM6295_data_0_w },
-	{ 0x6002, 0x6002, OKIM6295_data_1_w },
-	{ 0x8000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( r2play_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x2000, 0x27ff) AM_RAM
+	AM_RANGE(0x4000, 0x4000) AM_WRITE(r2_sound_z80_pending_w)
+	AM_RANGE(0x4001, 0x4001) AM_WRITE(seibu_irq_clear_w)
+	AM_RANGE(0x4002, 0x4002) AM_WRITE(seibu_rst10_ack_w)
+	AM_RANGE(0x4003, 0x4003) AM_WRITE(seibu_rst18_ack_w)
+	AM_RANGE(0x4007, 0x4007) AM_WRITE(seibu_bank_w)
+	AM_RANGE(0x4008, 0x4008) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0x4009, 0x4009) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0x4010, 0x4013) AM_READ(r2_sound_z80_r)
+	AM_RANGE(0x4018, 0x4019) AM_WRITE(r2_sound_z80_reply_w)
+	AM_RANGE(0x401a, 0x401a) AM_WRITE(seibu_bank_w)
+	AM_RANGE(0x401b, 0x401b) AM_WRITE(seibu_coin_w)
+	AM_RANGE(0x6000, 0x6000) AM_READWRITE(OKIM6295_status_0_r, OKIM6295_data_0_w)
+	AM_RANGE(0x6002, 0x6002) AM_READWRITE(OKIM6295_status_1_r, OKIM6295_data_1_w)
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_BANK1, MWA8_ROM)
+	AM_RANGE(0x4004, 0x4006) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 /* Zero Team: YM3812 and one OKI */
-static MEMORY_READ_START( zeroteam_sound_readmem )
-	{ 0x0000, 0x1fff, MRA_ROM },
-	{ 0x2000, 0x27ff, MRA_RAM },
-	{ 0x4008, 0x4008, YM3812_status_port_0_r },
-	{ 0x4010, 0x4013, r2_sound_z80_r },
-	{ 0x6000, 0x6000, OKIM6295_status_0_r },
-	{ 0x8000, 0xffff, MRA_BANK1 },
-MEMORY_END
 
-static MEMORY_WRITE_START( zeroteam_sound_writemem )
-	{ 0x0000, 0x1fff, MWA_ROM },
-	{ 0x2000, 0x27ff, MWA_RAM },
-	{ 0x4000, 0x4000, r2_sound_z80_pending_w },
-	{ 0x4001, 0x4001, seibu_irq_clear_w },
-	{ 0x4002, 0x4002, seibu_rst10_ack_w },
-	{ 0x4003, 0x4003, seibu_rst18_ack_w },
-	{ 0x4008, 0x4008, YM3812_control_port_0_w },
-	{ 0x4009, 0x4009, YM3812_write_port_0_w },
-	{ 0x4018, 0x4019, r2_sound_z80_reply_w },
-	{ 0x401a, 0x401a, seibu_bank_w },
-	{ 0x401b, 0x401b, seibu_coin_w },
-	{ 0x6000, 0x6000, OKIM6295_data_0_w },
-	{ 0x8000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( zeroteam_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x2000, 0x27ff) AM_RAM
+	AM_RANGE(0x4000, 0x4000) AM_WRITE(r2_sound_z80_pending_w)
+	AM_RANGE(0x4001, 0x4001) AM_WRITE(seibu_irq_clear_w)
+	AM_RANGE(0x4002, 0x4002) AM_WRITE(seibu_rst10_ack_w)
+	AM_RANGE(0x4003, 0x4003) AM_WRITE(seibu_rst18_ack_w)
+	AM_RANGE(0x4008, 0x4008) AM_READWRITE(YM3812_status_port_0_r, YM3812_control_port_0_w)
+	AM_RANGE(0x4009, 0x4009) AM_WRITE(YM3812_write_port_0_w)
+	AM_RANGE(0x4010, 0x4013) AM_READ(r2_sound_z80_r)
+	AM_RANGE(0x4018, 0x4019) AM_WRITE(r2_sound_z80_reply_w)
+	AM_RANGE(0x401a, 0x401a) AM_WRITE(seibu_bank_w)
+	AM_RANGE(0x401b, 0x401b) AM_WRITE(seibu_coin_w)
+	AM_RANGE(0x6000, 0x6000) AM_READWRITE(OKIM6295_status_0_r, OKIM6295_data_0_w)
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_BANK1, MWA8_ROM)
+	AM_RANGE(0x4004, 0x4007) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 static struct YM2151interface r2play_ym2151_interface =
 {
@@ -2038,7 +2004,7 @@ static struct GfxDecodeInfo r2dx_gfxdecodeinfo[] =
 
 static INTERRUPT_GEN( r2play_interrupt )
 {
-	cpu_set_irq_line_and_vector(cpu_getactivecpu(), 0, HOLD_LINE, 0xc0/4);
+	cpunum_set_input_line_and_vector(cpu_getactivecpu(), 0, HOLD_LINE, 0xc0/4);
 }
 
 /* MAME: 32 MHz / 4 pixel clock, 512 x 282 total */
@@ -2068,7 +2034,6 @@ static void r2_common_reset(int game, const int *spri, int fg_bank, int mid_bank
 	if (r2play_text_layer) tilemap_mark_all_tiles_dirty(r2play_text_layer);
 	memset(r2_scroll, 0, sizeof(r2_scroll));
 	r2_layer_enable = 0;
-	r2_prg_bank = 0;
 	r2_reset_cop();
 	if (buffered_spriteram)
 		memset(buffered_spriteram, 0, spriteram_size);
@@ -2100,12 +2065,12 @@ static MACHINE_INIT(zeroteam)
 
 static MACHINE_DRIVER_START( raiden2 )
 	MDRV_CPU_ADD(V30, 32000000/2)
-	MDRV_CPU_MEMORY(r2play_readmem, r2play_writemem)
+	MDRV_CPU_PROGRAM_MAP(r2play_map, 0)
 	MDRV_CPU_VBLANK_INT(r2play_interrupt, 1)
 
 	MDRV_CPU_ADD(Z80, 28636360/8)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(r2play_sound_readmem, r2play_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(r2play_sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(R2_REFRESH)
 	MDRV_VBLANK_DURATION((282 - 240) * R2_LINE_US)
@@ -2147,12 +2112,12 @@ static struct OKIM6295interface zeroteam_oki_interface =
 
 static MACHINE_DRIVER_START( zeroteam )
 	MDRV_CPU_ADD(V30, 32000000/2)
-	MDRV_CPU_MEMORY(zeroteam_readmem, zeroteam_writemem)
+	MDRV_CPU_PROGRAM_MAP(zeroteam_map, 0)
 	MDRV_CPU_VBLANK_INT(r2play_interrupt, 1)
 
 	MDRV_CPU_ADD(Z80, 28636360/8)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(zeroteam_sound_readmem, zeroteam_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(zeroteam_sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(R2_REFRESH)
 	MDRV_VBLANK_DURATION((282 - 256) * R2_LINE_US)
@@ -2178,7 +2143,7 @@ MACHINE_DRIVER_END
 static UINT16 nzt_i_dx, nzt_i_dy, nzt_i_angle;
 static UINT32 nzt_i_sdist;
 
-static WRITE_HANDLER(nzt_math_w)
+static WRITE8_HANDLER(nzt_math_w)
 {
 	switch (offset)
 	{
@@ -2195,7 +2160,7 @@ static WRITE_HANDLER(nzt_math_w)
 	}
 }
 
-static READ_HANDLER(nzt_math_r)
+static READ8_HANDLER(nzt_math_r)
 {
 	UINT8 *math = memory_region(REGION_USER2);
 	switch (offset)
@@ -2250,7 +2215,7 @@ static READ_HANDLER(nzt_math_r)
 }
 
 /* tilemaps from 0xd000 and palette from 0x1f000 to the private buffers */
-static WRITE_HANDLER(nzt_tilemapdma_w)
+static WRITE8_HANDLER(nzt_tilemapdma_w)
 {
 	UINT32 i;
 	if (offset != 1) return;
@@ -2258,7 +2223,7 @@ static WRITE_HANDLER(nzt_tilemapdma_w)
 		r2_tile_w(i, r2_mem_r16(0xd000 + i * 2));
 }
 
-static WRITE_HANDLER(nzt_paldma_w)
+static WRITE8_HANDLER(nzt_paldma_w)
 {
 	UINT32 i;
 	if (offset != 1) return;
@@ -2266,27 +2231,27 @@ static WRITE_HANDLER(nzt_paldma_w)
 		r2_palette_w(i, r2_mem_r16(0x1f000 + i * 2));
 }
 
-static READ_HANDLER(r2_crtc_r)
+static READ8_HANDLER(r2_crtc_r)
 {
 	return r2_cop_r(0x200 + offset);
 }
 
-static WRITE_HANDLER(r2_crtc_w)
+static WRITE8_HANDLER(r2_crtc_w)
 {
 	r2_cop_w(0x200 + offset, data);
 }
 
-static READ_HANDLER(r2_cop_6c0_r)
+static READ8_HANDLER(r2_cop_6c0_r)
 {
 	return r2_cop_r(0x2c0 + offset);
 }
 
-static WRITE_HANDLER(r2_cop_6c0_w)
+static WRITE8_HANDLER(r2_cop_6c0_w)
 {
 	r2_cop_w(0x2c0 + offset, data);
 }
 
-static READ_HANDLER(nzt_inputs_r)
+static READ8_HANDLER(nzt_inputs_r)
 {
 	switch (offset)
 	{
@@ -2299,58 +2264,48 @@ static READ_HANDLER(nzt_inputs_r)
 	}
 }
 
-static MEMORY_READ_START( nzeroteam_readmem )
-	{ 0x00000, 0x003ff, MRA_RAM },
-	{ 0x00430, 0x00437, nzt_math_r },
-	{ 0x00600, 0x0064f, r2_crtc_r },
-	{ 0x00740, 0x0074f, nzt_inputs_r },
-	{ 0x00780, 0x0079f, r2_sound_main_r },
-	{ 0x00000, 0x007ff, MRA_RAM },
-	{ 0x00800, 0x0bfff, MRA_RAM },
-	{ 0x0c000, 0x0cfff, MRA_RAM },
-	{ 0x0d000, 0x0f7ff, MRA_RAM },
-	{ 0x0f800, 0x0ffff, MRA_RAM },
-	{ 0x10000, 0x1efff, MRA_RAM },
-	{ 0x1f000, 0x1ffff, MRA_RAM },
-	{ 0x20000, 0xfffff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( nzeroteam_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x00000, 0x003ff) AM_RAM
+	AM_RANGE(0x00400, 0x00401) AM_WRITE(nzt_tilemapdma_w)
+	AM_RANGE(0x00402, 0x00403) AM_WRITE(nzt_paldma_w)
+	AM_RANGE(0x00406, 0x00407) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0x00420, 0x00429) AM_WRITE(nzt_math_w)
+	AM_RANGE(0x00430, 0x00437) AM_READ(nzt_math_r)
+	AM_RANGE(0x00600, 0x0064f) AM_READWRITE(r2_crtc_r, r2_crtc_w)
+	AM_RANGE(0x0068e, 0x0068f) AM_WRITE(buffer_spriteram_w)
+	AM_RANGE(0x006b0, 0x006bd) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0x00740, 0x0074f) AM_READ(nzt_inputs_r)
+	AM_RANGE(0x00780, 0x0079f) AM_READWRITE(r2_sound_main_r, r2_sound_main_w)
+	AM_RANGE(0x00000, 0x007ff) AM_RAM
+	AM_RANGE(0x00800, 0x0bfff) AM_RAM
+	AM_RANGE(0x0c000, 0x0cfff) AM_RAM AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x0d000, 0x0f7ff) AM_RAM
+	AM_RANGE(0x0f800, 0x0ffff) AM_RAM
+	AM_RANGE(0x10000, 0x1efff) AM_RAM
+	AM_RANGE(0x1f000, 0x1ffff) AM_RAM
+	AM_RANGE(0x20000, 0xfffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( nzeroteam_writemem )
-	{ 0x00000, 0x003ff, MWA_RAM },
-	{ 0x00400, 0x00401, nzt_tilemapdma_w },
-	{ 0x00402, 0x00403, nzt_paldma_w },
-	{ 0x00406, 0x00407, MWA_NOP },
-	{ 0x00420, 0x00429, nzt_math_w },
-	{ 0x00600, 0x0064f, r2_crtc_w },
-	{ 0x0068e, 0x0068f, buffer_spriteram_w },
-	{ 0x006b0, 0x006bd, MWA_NOP },
-	{ 0x00780, 0x0079f, r2_sound_main_w },
-	{ 0x00000, 0x007ff, MWA_RAM },
-	{ 0x00800, 0x0bfff, MWA_RAM },
-	{ 0x0c000, 0x0cfff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0x0d000, 0x0f7ff, MWA_RAM },
-	{ 0x0f800, 0x0ffff, MWA_RAM },
-	{ 0x10000, 0x1efff, MWA_RAM },
-	{ 0x1f000, 0x1ffff, MWA_RAM },
-	{ 0x20000, 0xfffff, MWA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( nzeroteam_sound_writemem )
-	{ 0x0000, 0x1fff, MWA_ROM },
-	{ 0x2000, 0x27ff, MWA_RAM },
-	{ 0x4000, 0x4000, seibu_pending_w },
-	{ 0x4001, 0x4001, seibu_irq_clear_w },
-	{ 0x4002, 0x4002, seibu_rst10_ack_w },
-	{ 0x4003, 0x4003, seibu_rst18_ack_w },
-	{ 0x4007, 0x4007, seibu_bank_w },
-	{ 0x4008, 0x4008, YM3812_control_port_0_w },
-	{ 0x4009, 0x4009, YM3812_write_port_0_w },
-	{ 0x4018, 0x4019, seibu_main_data_w },
-	{ 0x401a, 0x401a, seibu_bank_w },
-	{ 0x401b, 0x401b, seibu_coin_w },
-	{ 0x6000, 0x6000, OKIM6295_data_0_w },
-	{ 0x8000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( nzeroteam_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x2000, 0x27ff) AM_RAM
+	AM_RANGE(0x4000, 0x4000) AM_WRITE(seibu_pending_w)
+	AM_RANGE(0x4001, 0x4001) AM_WRITE(seibu_irq_clear_w)
+	AM_RANGE(0x4002, 0x4002) AM_WRITE(seibu_rst10_ack_w)
+	AM_RANGE(0x4003, 0x4003) AM_WRITE(seibu_rst18_ack_w)
+	AM_RANGE(0x4007, 0x4007) AM_WRITE(seibu_bank_w)
+	AM_RANGE(0x4008, 0x4008) AM_READWRITE(YM3812_status_port_0_r, YM3812_control_port_0_w)
+	AM_RANGE(0x4009, 0x4009) AM_WRITE(YM3812_write_port_0_w)
+	AM_RANGE(0x4010, 0x4011) AM_READ(seibu_soundlatch_r)
+	AM_RANGE(0x4012, 0x4012) AM_READ(seibu_main_data_pending_r)
+	AM_RANGE(0x4013, 0x4013) AM_READ(input_port_0_r)
+	AM_RANGE(0x4018, 0x4019) AM_WRITE(seibu_main_data_w)
+	AM_RANGE(0x401a, 0x401a) AM_WRITE(seibu_bank_w)
+	AM_RANGE(0x401b, 0x401b) AM_WRITE(seibu_coin_w)
+	AM_RANGE(0x6000, 0x6000) AM_READWRITE(OKIM6295_status_0_r, OKIM6295_data_0_w)
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_BANK1, MWA8_ROM)
+	AM_RANGE(0x4004, 0x4006) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 static MACHINE_INIT(nzeroteam)
 {
@@ -2386,12 +2341,12 @@ static struct OKIM6295interface r2dx_v33_oki_interface =
 
 static MACHINE_DRIVER_START( nzeroteam )
 	MDRV_CPU_ADD(V33, 32000000/2)
-	MDRV_CPU_MEMORY(nzeroteam_readmem, nzeroteam_writemem)
+	MDRV_CPU_PROGRAM_MAP(nzeroteam_map, 0)
 	MDRV_CPU_VBLANK_INT(r2play_interrupt, 1)
 
 	MDRV_CPU_ADD(Z80, 14318180/4)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(seibu_sound_readmem, nzeroteam_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(nzeroteam_sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(55.47)
 	MDRV_VBLANK_DURATION(500)
@@ -2416,13 +2371,12 @@ static int r2dx_okibank;
 
 static void r2dx_setbanking(void)
 {
-	UINT8 *rom = memory_region(REGION_USER1);
-	if (!rom) return;
-	cpu_setbank(5, rom + (m_r2dxgameselect * 0x20 + m_r2dxbank + 16) * 0x10000);
-	cpu_setbank(6, rom + (m_r2dxgameselect ? 0x230000 : 0x030000));
+	if (!memory_region(REGION_USER1)) return;
+	memory_set_bank(5, m_r2dxgameselect * 0x20 + m_r2dxbank + 16);
+	memory_set_bank(6, m_r2dxgameselect);
 }
 
-static WRITE_HANDLER(r2dx_rom_bank_w)
+static WRITE8_HANDLER(r2dx_rom_bank_w)
 {
 	if (offset == 0)
 	{
@@ -2431,7 +2385,7 @@ static WRITE_HANDLER(r2dx_rom_bank_w)
 	}
 }
 
-static WRITE_HANDLER(r2dx_tile_bank_w)
+static WRITE8_HANDLER(r2dx_tile_bank_w)
 {
 	if (offset == 0)
 	{
@@ -2456,7 +2410,7 @@ static WRITE_HANDLER(r2dx_tile_bank_w)
 	}
 }
 
-static WRITE_HANDLER(r2dx_v33_eeprom_w)
+static WRITE8_HANDLER(r2dx_v33_eeprom_w)
 {
 	if (offset == 0)
 	{
@@ -2473,7 +2427,7 @@ static WRITE_HANDLER(r2dx_v33_eeprom_w)
 	}
 }
 
-static READ_HANDLER(r2dx_v33_inputs_r)
+static READ8_HANDLER(r2dx_v33_inputs_r)
 {
 	switch (offset)
 	{
@@ -2496,7 +2450,7 @@ static READ_HANDLER(r2dx_v33_inputs_r)
 	}
 }
 
-static WRITE_HANDLER(zerotm2k_eeprom_w)
+static WRITE8_HANDLER(zerotm2k_eeprom_w)
 {
 	if (offset == 0)
 	{
@@ -2506,7 +2460,7 @@ static WRITE_HANDLER(zerotm2k_eeprom_w)
 	}
 }
 
-static READ_HANDLER(zerotm2k_inputs_r)
+static READ8_HANDLER(zerotm2k_inputs_r)
 {
 	switch (offset)
 	{
@@ -2524,84 +2478,56 @@ static READ_HANDLER(zerotm2k_inputs_r)
 	}
 }
 
-static MEMORY_READ_START( r2dx_v33_readmem )
-	{ 0x00000, 0x003ff, MRA_RAM },
-	{ 0x00430, 0x00437, nzt_math_r },
-	{ 0x00600, 0x0064f, r2_crtc_r },
-	{ 0x006c0, 0x006ff, r2_cop_6c0_r },
-	{ 0x00740, 0x0074f, r2dx_v33_inputs_r },
-	{ 0x00762, 0x00763, r2_dst1_r },
-	{ 0x00780, 0x00780, OKIM6295_status_0_r },
-	{ 0x00000, 0x007ff, MRA_RAM },
-	{ 0x00800, 0x0bfff, MRA_RAM },
-	{ 0x0c000, 0x0cfff, MRA_RAM },
-	{ 0x0d000, 0x0f7ff, MRA_RAM },
-	{ 0x0f800, 0x0ffff, MRA_RAM },
-	{ 0x10000, 0x1efff, MRA_RAM },
-	{ 0x1f000, 0x1ffff, MRA_RAM },
-	{ 0x20000, 0x2ffff, MRA_BANK5 },
-	{ 0x30000, 0xfffff, MRA_BANK6 },
-MEMORY_END
+static ADDRESS_MAP_START( r2dx_v33_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x00000, 0x003ff) AM_RAM
+	AM_RANGE(0x00400, 0x00401) AM_WRITE(nzt_tilemapdma_w)
+	AM_RANGE(0x00402, 0x00403) AM_WRITE(nzt_paldma_w)
+	AM_RANGE(0x00404, 0x00405) AM_WRITE(r2dx_rom_bank_w)
+	AM_RANGE(0x00406, 0x00407) AM_WRITE(r2dx_tile_bank_w)
+	AM_RANGE(0x00420, 0x00429) AM_WRITE(nzt_math_w)
+	AM_RANGE(0x00430, 0x00437) AM_READ(nzt_math_r)
+	AM_RANGE(0x00600, 0x0064f) AM_READWRITE(r2_crtc_r, r2_crtc_w)
+	AM_RANGE(0x0068e, 0x0068f) AM_WRITE(buffer_spriteram_w)
+	AM_RANGE(0x006b0, 0x006bd) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0x006c0, 0x006ff) AM_READWRITE(r2_cop_6c0_r, r2_cop_6c0_w)
+	AM_RANGE(0x00700, 0x00701) AM_WRITE(r2dx_v33_eeprom_w)
+	AM_RANGE(0x00740, 0x0074f) AM_READ(r2dx_v33_inputs_r)
+	AM_RANGE(0x00762, 0x00763) AM_READ(r2_dst1_r)
+	AM_RANGE(0x00780, 0x00780) AM_READWRITE(OKIM6295_status_0_r, OKIM6295_data_0_w)
+	AM_RANGE(0x00000, 0x007ff) AM_RAM
+	AM_RANGE(0x00800, 0x0bfff) AM_RAM
+	AM_RANGE(0x0c000, 0x0cfff) AM_RAM AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x0d000, 0x0f7ff) AM_RAM
+	AM_RANGE(0x0f800, 0x0ffff) AM_RAM
+	AM_RANGE(0x10000, 0x1efff) AM_RAM
+	AM_RANGE(0x1f000, 0x1ffff) AM_RAM
+	AM_RANGE(0x20000, 0x2ffff) AM_READ(MRA8_BANK5)
+	AM_RANGE(0x20000, 0xfffff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x30000, 0xfffff) AM_READ(MRA8_BANK6)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( r2dx_v33_writemem )
-	{ 0x00000, 0x003ff, MWA_RAM },
-	{ 0x00400, 0x00401, nzt_tilemapdma_w },
-	{ 0x00402, 0x00403, nzt_paldma_w },
-	{ 0x00404, 0x00405, r2dx_rom_bank_w },
-	{ 0x00406, 0x00407, r2dx_tile_bank_w },
-	{ 0x00420, 0x00429, nzt_math_w },
-	{ 0x00600, 0x0064f, r2_crtc_w },
-	{ 0x0068e, 0x0068f, buffer_spriteram_w },
-	{ 0x006b0, 0x006bd, MWA_NOP },
-	{ 0x006c0, 0x006ff, r2_cop_6c0_w },
-	{ 0x00700, 0x00701, r2dx_v33_eeprom_w },
-	{ 0x00780, 0x00780, OKIM6295_data_0_w },
-	{ 0x00000, 0x007ff, MWA_RAM },
-	{ 0x00800, 0x0bfff, MWA_RAM },
-	{ 0x0c000, 0x0cfff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0x0d000, 0x0f7ff, MWA_RAM },
-	{ 0x0f800, 0x0ffff, MWA_RAM },
-	{ 0x10000, 0x1efff, MWA_RAM },
-	{ 0x1f000, 0x1ffff, MWA_RAM },
-	{ 0x20000, 0xfffff, MWA_ROM },
-MEMORY_END
-
-static MEMORY_READ_START( zerotm2k_readmem )
-	{ 0x00000, 0x003ff, MRA_RAM },
-	{ 0x00430, 0x00437, nzt_math_r },
-	{ 0x00600, 0x0064f, r2_crtc_r },
-	{ 0x00740, 0x0074f, zerotm2k_inputs_r },
-	{ 0x00780, 0x0079f, r2_sound_main_r },
-	{ 0x00000, 0x007ff, MRA_RAM },
-	{ 0x00800, 0x0bfff, MRA_RAM },
-	{ 0x0c000, 0x0cfff, MRA_RAM },
-	{ 0x0d000, 0x0f7ff, MRA_RAM },
-	{ 0x0f800, 0x0ffff, MRA_RAM },
-	{ 0x10000, 0x1efff, MRA_RAM },
-	{ 0x1f000, 0x1ffff, MRA_RAM },
-	{ 0x20000, 0xfffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( zerotm2k_writemem )
-	{ 0x00000, 0x003ff, MWA_RAM },
-	{ 0x00400, 0x00401, nzt_tilemapdma_w },
-	{ 0x00402, 0x00403, nzt_paldma_w },
-	{ 0x00406, 0x00407, MWA_NOP },
-	{ 0x00420, 0x00429, nzt_math_w },
-	{ 0x00600, 0x0064f, r2_crtc_w },
-	{ 0x0068e, 0x0068f, buffer_spriteram_w },
-	{ 0x006b0, 0x006bd, MWA_NOP },
-	{ 0x00748, 0x00749, zerotm2k_eeprom_w },
-	{ 0x00780, 0x0079f, r2_sound_main_w },
-	{ 0x00000, 0x007ff, MWA_RAM },
-	{ 0x00800, 0x0bfff, MWA_RAM },
-	{ 0x0c000, 0x0cfff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0x0d000, 0x0f7ff, MWA_RAM },
-	{ 0x0f800, 0x0ffff, MWA_RAM },
-	{ 0x10000, 0x1efff, MWA_RAM },
-	{ 0x1f000, 0x1ffff, MWA_RAM },
-	{ 0x20000, 0xfffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( zerotm2k_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x00000, 0x003ff) AM_RAM
+	AM_RANGE(0x00400, 0x00401) AM_WRITE(nzt_tilemapdma_w)
+	AM_RANGE(0x00402, 0x00403) AM_WRITE(nzt_paldma_w)
+	AM_RANGE(0x00406, 0x00407) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0x00420, 0x00429) AM_WRITE(nzt_math_w)
+	AM_RANGE(0x00430, 0x00437) AM_READ(nzt_math_r)
+	AM_RANGE(0x00600, 0x0064f) AM_READWRITE(r2_crtc_r, r2_crtc_w)
+	AM_RANGE(0x0068e, 0x0068f) AM_WRITE(buffer_spriteram_w)
+	AM_RANGE(0x006b0, 0x006bd) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0x00740, 0x0074f) AM_READ(zerotm2k_inputs_r)
+	AM_RANGE(0x00748, 0x00749) AM_WRITE(zerotm2k_eeprom_w)
+	AM_RANGE(0x00780, 0x0079f) AM_READWRITE(r2_sound_main_r, r2_sound_main_w)
+	AM_RANGE(0x00000, 0x007ff) AM_RAM
+	AM_RANGE(0x00800, 0x0bfff) AM_RAM
+	AM_RANGE(0x0c000, 0x0cfff) AM_RAM AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x0d000, 0x0f7ff) AM_RAM
+	AM_RANGE(0x0f800, 0x0ffff) AM_RAM
+	AM_RANGE(0x10000, 0x1efff) AM_RAM
+	AM_RANGE(0x1f000, 0x1ffff) AM_RAM
+	AM_RANGE(0x20000, 0xfffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
 static NVRAM_HANDLER( r2dx_v33 )
 {
@@ -2626,13 +2552,18 @@ static MACHINE_INIT(r2dx_v33)
 	nzt_i_sdist = 0;
 	r2_is_r2dx_v33 = 1;
 	r2dx_okibank = 0;
+	if (memory_region(REGION_USER1) && memory_region_length(REGION_USER1) >= 0x400000)
+	{
+		memory_configure_bank(5, 0, 64, memory_region(REGION_USER1), 0x10000);
+		memory_configure_bank(6, 0, 2, memory_region(REGION_USER1) + 0x30000, 0x200000);
+	}
 	r2dx_setbanking();
 	OKIM6295_set_bank_base(0, 0);
 }
 
 static MACHINE_DRIVER_START( r2dx_v33 )
 	MDRV_CPU_ADD(V33, 32000000/2)
-	MDRV_CPU_MEMORY(r2dx_v33_readmem, r2dx_v33_writemem)
+	MDRV_CPU_PROGRAM_MAP(r2dx_v33_map, 0)
 	MDRV_CPU_VBLANK_INT(r2play_interrupt, 1)
 
 	MDRV_FRAMES_PER_SECOND(55.47)
@@ -2654,12 +2585,12 @@ MACHINE_DRIVER_END
 
 static MACHINE_DRIVER_START( zerotm2k )
 	MDRV_CPU_ADD(V33, 32000000/2)
-	MDRV_CPU_MEMORY(zerotm2k_readmem, zerotm2k_writemem)
+	MDRV_CPU_PROGRAM_MAP(zerotm2k_map, 0)
 	MDRV_CPU_VBLANK_INT(r2play_interrupt, 1)
 
 	MDRV_CPU_ADD(Z80, 14318180/4)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(seibu_sound_readmem, nzeroteam_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(nzeroteam_sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(55.47)
 	MDRV_VBLANK_DURATION(500)
@@ -2689,18 +2620,8 @@ static void r2_state_postload(void)
 {
 	int i;
 
-	if (r2_game == R2_GAME_RAIDENDX)
-		r2_dx_bankswitch(r2_dx_bank);
-	else if (r2_game == R2_GAME_V33)
-	{
-		if (r2_is_r2dx_v33)
-		{
-			r2dx_setbanking();
-			OKIM6295_set_bank_base(0, r2dx_okibank * 0x40000);
-		}
-	}
-	else if (r2_bank_rom)
-		r2_main_bankswitch(r2_prg_bank);
+	if (r2_game == R2_GAME_V33 && r2_is_r2dx_v33)
+		OKIM6295_set_bank_base(0, r2dx_okibank * 0x40000);
 
 	for (i = 0; i < 0x1000 / 2; i++)
 	{
@@ -2730,8 +2651,6 @@ static void r2_state_register(void)
 	state_save_register_int(m, 0, "tx_bank", &r2play_tx_bank);
 	state_save_register_UINT8(m, 0, "scroll", r2_scroll, 12);
 	state_save_register_UINT16(m, 0, "layer_enable", &r2_layer_enable, 1);
-	state_save_register_UINT16(m, 0, "prg_bank", &r2_prg_bank, 1);
-	state_save_register_int(m, 0, "dx_bank", &r2_dx_bank);
 
 	m = "raiden2_cop";
 	state_save_register_UINT8(m, 0, "ram", r2_copram, sizeof(r2_copram));
@@ -4545,7 +4464,11 @@ static void r2_set_bank_rom(void)
 	UINT8 *cpu1 = memory_region(REGION_CPU1);
 	r2_bank_rom = NULL;
 	if (cpu1 && memory_region_length(REGION_CPU1) >= 0x200000)
+	{
 		r2_bank_rom = cpu1 + 0x100000;
+		memory_configure_bank(3, 0, 2, r2_bank_rom, 0x20000);
+		memory_configure_bank(4, 0, 2, r2_bank_rom + 0x10000, 0x20000);
+	}
 }
 
 static DRIVER_INIT( raiden2 )
@@ -4559,6 +4482,11 @@ static DRIVER_INIT( raidendx )
 {
 	r2_init_blending(raiden_blended_colors);
 	r2_bank_rom = NULL;
+	if (memory_region(REGION_CPU1) && memory_region_length(REGION_CPU1) >= 0x200000)
+	{
+		memory_configure_bank(3, 0, 16, memory_region(REGION_CPU1) + 0x100000, 0x10000);
+		memory_configure_bank(4, 0, 1, memory_region(REGION_CPU1) + 0x30000, 0);
+	}
 	r2play_prepare_and_decrypt_sprites(memory_region(REGION_GFX3));
 }
 

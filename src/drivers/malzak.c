@@ -42,101 +42,83 @@ extern unsigned char s2636_2_dirty[4];
 /* in vidhrdw/malzak.c*/
 VIDEO_START( malzak );
 VIDEO_UPDATE( malzak );
-WRITE_HANDLER( playfield_w );
+WRITE8_HANDLER( playfield_w );
 
-READ_HANDLER( malzak_s2636_1_r )
+READ8_HANDLER( malzak_s2636_1_r )
 {
 	return malzak_s2636_1_ram[offset];
 }
 
-READ_HANDLER( malzak_s2636_2_r )
+READ8_HANDLER( malzak_s2636_2_r )
 {
 	return malzak_s2636_2_ram[offset];
 }
 
-WRITE_HANDLER( malzak_s2636_1_w )
+WRITE8_HANDLER( malzak_s2636_1_w )
 {
 	s2636_w(malzak_s2636_1_ram,offset,data,s2636_1_dirty);
 }
 
-WRITE_HANDLER( malzak_s2636_2_w )
+WRITE8_HANDLER( malzak_s2636_2_w )
 {
 	s2636_w(malzak_s2636_2_ram,offset,data,s2636_2_dirty);
 }
 
 
-static READ_HANDLER( saa5050_r )
+static READ8_HANDLER( saa5050_r )
 {
 	return saa5050_vidram[offset];
 }
 
-static WRITE_HANDLER( saa5050_w )
+static WRITE8_HANDLER( saa5050_w )
 {
 	saa5050_vidram[offset] = data;
 }
 
-static READ_HANDLER( fake_VRLE_r )
+static READ8_HANDLER( fake_VRLE_r )
 {
 	return (malzak_s2636_1_ram[0xcb] & 0x3f) + (cpu_getvblank()*0x40);
 }
 
-static READ_HANDLER( ram_mirror_r )
+static READ8_HANDLER( ram_mirror_r )
 {
-	return cpu_readmem16(0x1000+offset);
+	return program_read_byte_8(0x1000+offset);
 }
 
-static WRITE_HANDLER( ram_mirror_w )
+static WRITE8_HANDLER( ram_mirror_w )
 {
-	cpu_writemem16(0x1000+offset,data);
+	program_write_byte_8(0x1000+offset,data);
 }
 
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x0fff, MRA_ROM },
-	{ 0x1000, 0x10ff, MRA_RAM },
-	{ 0x1100, 0x11ff, MRA_RAM },
-	{ 0x1200, 0x12ff, MRA_RAM },
-	{ 0x1300, 0x13ff, MRA_RAM },
-	{ 0x14cb, 0x14cb, fake_VRLE_r },
-	{ 0x1400, 0x14ff, malzak_s2636_1_r },
-	{ 0x1500, 0x15ff, malzak_s2636_2_r },
-	{ 0x1600, 0x16ff, MRA_RAM },
-	{ 0x1700, 0x17ff, MRA_RAM },
-	{ 0x1800, 0x1fff, saa5050_r },  /* SAA 5050 video RAM*/
-	{ 0x2000, 0x2fff, MRA_ROM },
-	{ 0x3000, 0x3fff, ram_mirror_r },
-	{ 0x4000, 0x4fff, MRA_ROM },
-	{ 0x5000, 0x5fff, ram_mirror_r },
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x1000, 0x10ff) AM_RAM
+	AM_RANGE(0x1100, 0x11ff) AM_RAM
+	AM_RANGE(0x1200, 0x12ff) AM_RAM
+	AM_RANGE(0x1300, 0x13ff) AM_RAM
+	AM_RANGE(0x14cb, 0x14cb) AM_READ(fake_VRLE_r)
+	AM_RANGE(0x1400, 0x14ff) AM_READWRITE(malzak_s2636_1_r, malzak_s2636_1_w)	/* S2636 offset $CB bit 40 tested as collision ?*/
+	AM_RANGE(0x1500, 0x15ff) AM_READWRITE(malzak_s2636_2_r, malzak_s2636_2_w)
+	AM_RANGE(0x1600, 0x16ff) AM_READWRITE(MRA8_RAM, playfield_w)
+	AM_RANGE(0x1600, 0x16ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x1700, 0x17ff) AM_RAM
+	AM_RANGE(0x1800, 0x1fff) AM_READWRITE(saa5050_r, saa5050_w)	/* SAA 5050 video RAM*/
+	AM_RANGE(0x2000, 0x2fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x3000, 0x3fff) AM_READWRITE(ram_mirror_r, ram_mirror_w)
+	AM_RANGE(0x4000, 0x4fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x5000, 0x5fff) AM_READ(ram_mirror_r)
+	AM_RANGE(0x5000, 0x5dff) AM_WRITE(ram_mirror_w)
 
-MEMORY_END
+ADDRESS_MAP_END
 
-
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x0fff, MWA_ROM },
-	{ 0x1000, 0x10ff, MWA_RAM },
-	{ 0x1100, 0x11ff, MWA_RAM },
-	{ 0x1200, 0x12ff, MWA_RAM },
-	{ 0x1300, 0x13ff, MWA_RAM },
-	{ 0x1400, 0x14ff, malzak_s2636_1_w }, /* S2636 offset $CB bit 40 tested as collision ?*/
-	{ 0x1500, 0x15ff, malzak_s2636_2_w },
-	{ 0x1600, 0x16ff, playfield_w },
-	{ 0x1600, 0x16ff, MWA_RAM },
-	{ 0x1700, 0x17ff, MWA_RAM },
-	{ 0x1800, 0x1fff, saa5050_w },  /* SAA 5050 video RAM*/
-	{ 0x2000, 0x2fff, MWA_ROM },
-	{ 0x3000, 0x3fff, ram_mirror_w },
-	{ 0x4000, 0x4fff, MWA_ROM },
-	{ 0x5000, 0x5dff, ram_mirror_w },
-
-MEMORY_END
-
-static READ_HANDLER( s2650_data_r )
+static READ8_HANDLER( s2650_data_r )
 {
 	usrintf_showmessage("S2650 data port read");
 	return 0xff;
 }
 
-static WRITE_HANDLER( port40_w )
+static WRITE8_HANDLER( port40_w )
 {
 /*	usrintf_showmessage("S2650 [0x%04x]: port 0x40 write: 0x%02x",cpunum_get_pc_byte(0),data);*/
 /*	if(data & 0x01)*/
@@ -145,17 +127,17 @@ static WRITE_HANDLER( port40_w )
 /*		irqenable = 0;*/
 }
 
-static WRITE_HANDLER( port60_w )
+static WRITE8_HANDLER( port60_w )
 {
 	temp_x = data;
 }
 
-static WRITE_HANDLER( portc0_w )
+static WRITE8_HANDLER( portc0_w )
 {
 	temp_y = data;
 }
 
-static READ_HANDLER( collision_r )
+static READ8_HANDLER( collision_r )
 {
 	/* High 4 bits seem to refer to the row affected.*/
 	static int counter;
@@ -165,19 +147,16 @@ static READ_HANDLER( collision_r )
 	return 0xd0 + counter;
 }
 
-static PORT_READ_START( readport )
-	{ 0x00, 0x00, collision_r }, /* returns where a collision can occur.*/
-    { 0x80, 0x80, input_port_0_r },  /*controls*/
-	{ S2650_DATA_PORT, S2650_DATA_PORT, s2650_data_r },  /* read upon death*/
-    { S2650_SENSE_PORT, S2650_SENSE_PORT, input_port_3_r },
-PORT_END
-
-static PORT_WRITE_START( writeport )
-	{ 0x40, 0x40, port40_w },  /* possibly sound codes for dual SN76477s*/
-	{ 0x60, 0x60, port60_w },  /* possibly playfield scroll X offset*/
-	{ 0xa0, 0xa0, MWA_NOP },  /* echoes I/O port read from port 0x80*/
-	{ 0xc0, 0xc0, portc0_w },  /* possibly playfield scroll Y offset*/
-PORT_END
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x00, 0x00) AM_READ(collision_r) /* returns where a collision can occur.*/
+	AM_RANGE(0x40, 0x40) AM_WRITE(port40_w)  /* possibly sound codes for dual SN76477s*/
+	AM_RANGE(0x60, 0x60) AM_WRITE(port60_w)  /* possibly playfield scroll X offset*/
+    AM_RANGE(0x80, 0x80) AM_READ(input_port_0_r)  /*controls*/
+	AM_RANGE(S2650_DATA_PORT, S2650_DATA_PORT) AM_READ(s2650_data_r)  /* read upon death*/
+    AM_RANGE(S2650_SENSE_PORT, S2650_SENSE_PORT) AM_READ(input_port_3_r)
+	AM_RANGE(0xa0, 0xa0) AM_WRITE(MWA8_NOP)  /* echoes I/O port read from port 0x80*/
+	AM_RANGE(0xc0, 0xc0) AM_WRITE(portc0_w)  /* possibly playfield scroll Y offset*/
+ADDRESS_MAP_END
 
 INPUT_PORTS_START( malzak )
 
@@ -335,7 +314,7 @@ static int val = -1;
 static INTERRUPT_GEN( malzak_interrupt )
 {
 /*	if(irqenable != 0)*/
-/*		cpu_set_irq_line_and_vector(0,0,HOLD_LINE,0x0300);*/
+/*		cpunum_set_input_line_and_vector(0,0,HOLD_LINE,0x0300);*/
 }
 
 static PALETTE_INIT( malzak )
@@ -378,8 +357,8 @@ static MACHINE_DRIVER_START( malzak )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(S2650, 3800000/4/3)
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 /*	MDRV_CPU_VBLANK_INT(malzak_interrupt,1)*/
 
 	MDRV_FRAMES_PER_SECOND(50)

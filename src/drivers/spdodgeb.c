@@ -18,6 +18,7 @@ Notes:
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "cpu/m6809/m6809.h"
 
@@ -28,9 +29,9 @@ PALETTE_INIT( spdodgeb );
 VIDEO_START( spdodgeb );
 VIDEO_UPDATE( spdodgeb );
 INTERRUPT_GEN( spdodgeb_interrupt );
-WRITE_HANDLER( spdodgeb_scrollx_lo_w );
-WRITE_HANDLER( spdodgeb_ctrl_w );
-WRITE_HANDLER( spdodgeb_videoram_w );
+WRITE8_HANDLER( spdodgeb_scrollx_lo_w );
+WRITE8_HANDLER( spdodgeb_ctrl_w );
+WRITE8_HANDLER( spdodgeb_videoram_w );
 
 
 /* private globals */
@@ -39,13 +40,13 @@ static int adpcm_pos[2],adpcm_end[2],adpcm_idle[2];
 /* end of private globals */
 
 
-static WRITE_HANDLER( sound_command_w )
+static WRITE8_HANDLER( sound_command_w )
 {
 	soundlatch_w(offset,data);
-	cpu_set_irq_line(1,M6809_IRQ_LINE,HOLD_LINE);
+	cpunum_set_input_line(1,M6809_IRQ_LINE,HOLD_LINE);
 }
 
-static WRITE_HANDLER( spd_adpcm_w )
+static WRITE8_HANDLER( spd_adpcm_w )
 {
 	int chip = offset & 1;
 
@@ -71,10 +72,10 @@ static WRITE_HANDLER( spd_adpcm_w )
 	}
 }
 
+static int adpcm_data[2] = { -1, -1 };
+
 static void spd_adpcm_int(int chip)
 {
-	static int adpcm_data[2] = { -1, -1 };
-
 	if (adpcm_pos[chip] >= adpcm_end[chip] || adpcm_pos[chip] >= 0x10000)
 	{
 		adpcm_idle[chip] = 1;
@@ -97,6 +98,24 @@ static void spd_adpcm_int(int chip)
 
 static int mcu63701_command;
 static int inputs[4];
+
+static UINT8 tapc[4] = {0,0,0,0};	/* R1, R2, L1, L2*/
+static UINT8 last_port[2] = {0,0};
+static UINT8 last_dash[2] = {0,0};
+
+void spdodgeb_driver_register_state(void)
+{
+	state_save_register_int("spdodgeb", 0, "toggle", &toggle);
+	state_save_register_INT32("spdodgeb", 0, "adpcm_pos", (INT32 *)adpcm_pos, 2);
+	state_save_register_INT32("spdodgeb", 0, "adpcm_end", (INT32 *)adpcm_end, 2);
+	state_save_register_INT32("spdodgeb", 0, "adpcm_idle", (INT32 *)adpcm_idle, 2);
+	state_save_register_INT32("spdodgeb", 0, "adpcm_data", (INT32 *)adpcm_data, 2);
+	state_save_register_int("spdodgeb", 0, "mcu63701_command", &mcu63701_command);
+	state_save_register_INT32("spdodgeb", 0, "inputs", (INT32 *)inputs, 4);
+	state_save_register_UINT8("spdodgeb", 0, "tapc", tapc, 4);
+	state_save_register_UINT8("spdodgeb", 0, "last_port", last_port, 2);
+	state_save_register_UINT8("spdodgeb", 0, "last_dash", last_dash, 2);
+}
 
 #if 0	/* default - more sensitive (state change and timing measured on real board?)*/
 static void mcu63705_update_inputs(void)
@@ -173,9 +192,6 @@ static void mcu63705_update_inputs(void)
 #define A 0x10
 #define D 0x20
 
-	static UINT8 tapc[4] = {0,0,0,0};	/* R1, R2, L1, L2*/
-	static UINT8 last_port[2] = {0,0};
-	static UINT8 last_dash[2] = {0,0};
 	UINT8 curr_port[2];
 	UINT8 curr_dash[2];
 	int p;
@@ -225,7 +241,7 @@ static void mcu63705_update_inputs(void)
 }
 #endif
 
-static READ_HANDLER( mcu63701_r )
+static READ8_HANDLER( mcu63701_r )
 {
 /*	log_cb(RETRO_LOG_DEBUG, LOGPRE "CPU #0 PC %04x: read from port %02x of 63701 data address 3801\n",activecpu_get_pc(),offset);*/
 
@@ -241,7 +257,7 @@ static READ_HANDLER( mcu63701_r )
 	}
 }
 
-static WRITE_HANDLER( mcu63701_w )
+static WRITE8_HANDLER( mcu63701_w )
 {
 /*	log_cb(RETRO_LOG_DEBUG, LOGPRE "CPU #0 PC %04x: write %02x to 63701 control address 3800\n",activecpu_get_pc(),data);*/
 	mcu63701_command = data;
@@ -249,7 +265,7 @@ static WRITE_HANDLER( mcu63701_w )
 }
 
 
-static READ_HANDLER( port_0_r )
+static READ8_HANDLER( port_0_r )
 {
 	int port = readinputport(0);
 
@@ -260,44 +276,36 @@ static READ_HANDLER( port_0_r )
 
 
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x0fff, MRA_RAM },
-	{ 0x2000, 0x2fff, MRA_RAM },
-	{ 0x3000, 0x3000, port_0_r },
-	{ 0x3001, 0x3001, input_port_1_r },	/* DIPs */
-	{ 0x3801, 0x3805, mcu63701_r },
-	{ 0x4000, 0x7fff, MRA_BANK1 },
-	{ 0x8000, 0xffff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0fff) AM_RAM
+	AM_RANGE(0x1000, 0x10ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x2000, 0x2fff) AM_READWRITE(MRA8_RAM, spdodgeb_videoram_w) AM_BASE(&spdodgeb_videoram)
+	AM_RANGE(0x3000, 0x3000) AM_READ(port_0_r)
+	AM_RANGE(0x3001, 0x3001) AM_READ(input_port_1_r)	/* DIPs */
+/*	{ 0x3000, 0x3000, MWA8_RAM },*/
+/*	{ 0x3001, 0x3001, MWA8_RAM },*/
+	AM_RANGE(0x3002, 0x3002) AM_WRITE(sound_command_w)
+/*	{ 0x3003, 0x3003, MWA8_RAM },*/
+	AM_RANGE(0x3004, 0x3004) AM_WRITE(spdodgeb_scrollx_lo_w)
+/*	{ 0x3005, 0x3005, MWA8_RAM },  // mcu63701_output_w /*/
+	AM_RANGE(0x3006, 0x3006) AM_WRITE(spdodgeb_ctrl_w)	/* scroll hi, flip screen, bank switch, palette select */
+	AM_RANGE(0x3800, 0x3800) AM_WRITE(mcu63701_w)
+	AM_RANGE(0x3801, 0x3805) AM_READ(mcu63701_r)
+	AM_RANGE(0x4000, 0x7fff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0x4000, 0xffff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xffff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x3000, 0x3001) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x3005, 0x3005) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x0fff, MWA_RAM },
-	{ 0x1000, 0x10ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0x2000, 0x2fff, spdodgeb_videoram_w, &spdodgeb_videoram },
-/*	{ 0x3000, 0x3000, MWA_RAM },*/
-/*	{ 0x3001, 0x3001, MWA_RAM },*/
-	{ 0x3002, 0x3002, sound_command_w },
-/*	{ 0x3003, 0x3003, MWA_RAM },*/
-	{ 0x3004, 0x3004, spdodgeb_scrollx_lo_w },
-/*	{ 0x3005, 0x3005, MWA_RAM },  // mcu63701_output_w /*/
-	{ 0x3006, 0x3006, spdodgeb_ctrl_w },	/* scroll hi, flip screen, bank switch, palette select */
-	{ 0x3800, 0x3800, mcu63701_w },
-	{ 0x4000, 0xffff, MWA_ROM },
-MEMORY_END
-
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x0fff, MRA_RAM },
-	{ 0x1000, 0x1000, soundlatch_r },
-	{ 0x8000, 0xffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0x0fff, MWA_RAM },
-	{ 0x2800, 0x2800, YM3812_control_port_0_w },
-	{ 0x2801, 0x2801, YM3812_write_port_0_w },
-	{ 0x3800, 0x3807, spd_adpcm_w },
-	{ 0x8000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0fff) AM_RAM
+	AM_RANGE(0x1000, 0x1000) AM_READ(soundlatch_r)
+	AM_RANGE(0x2800, 0x2800) AM_WRITE(YM3812_control_port_0_w)
+	AM_RANGE(0x2801, 0x2801) AM_WRITE(YM3812_write_port_0_w)
+	AM_RANGE(0x3800, 0x3807) AM_WRITE(spd_adpcm_w)
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( spdodgeb )
@@ -411,7 +419,7 @@ static struct GfxDecodeInfo gfxdecodeinfo[] =
 
 static void irq_handler(int irq)
 {
-	cpu_set_irq_line(1,M6809_FIRQ_LINE,irq ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1,M6809_FIRQ_LINE,irq ? ASSERT_LINE : CLEAR_LINE);
 }
 
 static struct YM3812interface ym3812_interface =
@@ -437,12 +445,12 @@ static MACHINE_DRIVER_START( spdodgeb )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6502,12000000/6)	/* 2MHz ? */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(spdodgeb_interrupt,33)	/* 1 IRQ every 8 visible scanlines, plus NMI for vblank */
 
 	MDRV_CPU_ADD(M6809,12000000/6)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 2MHz ? */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)

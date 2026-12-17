@@ -157,90 +157,79 @@ static VIDEO_UPDATE(mirax)
 }
 
 
-static WRITE_HANDLER(audio_w)
+static WRITE8_HANDLER(audio_w)
 {
     nAyCtrl=offset;
 }
 
-static WRITE_HANDLER(ay_sel1)
+static WRITE8_HANDLER(ay_sel1)
 {
 	AY8910_control_port_0_w(0,nAyCtrl);
 	AY8910_write_port_0_w(0,data);
 }
 
-static WRITE_HANDLER(ay_sel2)
+static WRITE8_HANDLER(ay_sel2)
 {
 	AY8910_control_port_1_w(0,nAyCtrl);
 	AY8910_write_port_1_w(0,data);
 }
 
-static READ_HANDLER( unk_r )
+static READ8_HANDLER( unk_r )
 {
 	return 0xff;
 }
 
-static WRITE_HANDLER( nmi_mask_w )
+static WRITE8_HANDLER( nmi_mask_w )
 {
 	nmi_mask = data & 1;
 	if(data & 0xfe)
 		printf("Warning: %02x written at $f501\n",data);
 }
 
-static WRITE_HANDLER( mirax_sound_cmd_w )
+static WRITE8_HANDLER( mirax_sound_cmd_w )
 {
 	soundlatch_w(0, data & 0xff);
-	cpu_set_irq_line(1,IRQ_LINE_NMI, PULSE_LINE);
+	cpunum_set_input_line(1,INPUT_LINE_NMI, PULSE_LINE);
 }
 
 /* might be coin counter instead */
-static WRITE_HANDLER( coin_w )
+static WRITE8_HANDLER( coin_w )
 {
 	coin_lockout_w(0, data & 1);
 	coin_lockout_w(1, data & 2);
 }
 
 
-static MEMORY_READ_START( mirax_main_readmem )
-    { 0x0000, 0xbfff, MRA_ROM },
-	{ 0xc800, 0xd7ff, MRA_RAM },
-	{ 0xe000, 0xe3ff, MRA_RAM },
-	{ 0xe800, 0xe9ff, MRA_RAM },
-	{ 0xea00, 0xea3f, MRA_RAM },
-	{ 0xf000, 0xf000, input_port_0_r },
-	{ 0xf100, 0xf100, input_port_1_r },
-	{ 0xf200, 0xf200, input_port_2_r },
-	{ 0xf300, 0xf300, unk_r }, /* watchdog? value is always read then discarded */
-	{ 0xf400, 0xf400, input_port_3_r },
-MEMORY_END
+static ADDRESS_MAP_START( mirax_main_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+    AM_RANGE(0xc800, 0xd7ff) AM_RAM
+    AM_RANGE(0xe000, 0xe3ff) AM_RAM AM_BASE(&videoram)
+    AM_RANGE(0xe800, 0xe9ff) AM_RAM AM_BASE(&spriteram)
+    AM_RANGE(0xea00, 0xea3f) AM_RAM AM_BASE(&colorram)	/* per-column color + bank bits for the videoram */
+	AM_RANGE(0xf000, 0xf000) AM_READ(input_port_0_r)
+	AM_RANGE(0xf100, 0xf100) AM_READ(input_port_1_r)
+	AM_RANGE(0xf200, 0xf200) AM_READ(input_port_2_r)
+	AM_RANGE(0xf300, 0xf300) AM_READ(unk_r) /* watchdog? value is always read then discarded */
+	AM_RANGE(0xf400, 0xf400) AM_READ(input_port_3_r)
+    AM_RANGE(0xf500, 0xf500) AM_WRITE(coin_w)
+	AM_RANGE(0xf501, 0xf501) AM_WRITE(nmi_mask_w)
+	AM_RANGE(0xf800, 0xf800) AM_WRITE(mirax_sound_cmd_w)
+    AM_RANGE(0xf502, 0xf7ff) AM_WRITE(MWA8_RAM)
+    AM_RANGE(0xf801, 0xffff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( mirax_main_writemem )
-    { 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc800, 0xd7ff, MWA_RAM },
-	{ 0xe000, 0xe3ff, MWA_RAM, &videoram },
-	{ 0xe800, 0xe9ff, MWA_RAM, &spriteram },
-	{ 0xea00, 0xea3f, MWA_RAM, &colorram }, /* per-column color + bank bits for the videoram */
-    { 0xf500, 0xf500, coin_w },
-	{ 0xf501, 0xf501, nmi_mask_w },
-	{ 0xf800, 0xf800, mirax_sound_cmd_w },
-MEMORY_END
-
-static MEMORY_READ_START( mirax_sound_readmem )
-    { 0x0000, 0x1fff, MRA_ROM },
-	{ 0x8000, 0x8fff, MRA_RAM },
-	{ 0xa000, 0xa000, soundlatch_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( mirax_sound_writemem )
-    { 0x0000, 0x1fff, MWA_ROM },
-	{ 0x8000, 0x8fff, MWA_RAM },
-	{ 0xe000, 0xe000, MWA_NOP },
-	{ 0xe001, 0xe001, MWA_NOP },
-	{ 0xe003, 0xe003, ay_sel1 }, /* 1st ay ? */
-	{ 0xe400, 0xe400, MWA_NOP },
-	{ 0xe401, 0xe401, MWA_NOP },
-	{ 0xe403, 0xe403, ay_sel2 }, /* 2nd ay ? */
-    { 0xf900, 0xf9ff, audio_w },
-MEMORY_END
+static ADDRESS_MAP_START( mirax_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+    AM_RANGE(0x8000, 0x8fff) AM_RAM
+	AM_RANGE(0xa000, 0xa000) AM_READ(soundlatch_r)
+	AM_RANGE(0xe000, 0xe000) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xe001, 0xe001) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xe003, 0xe003) AM_WRITE(ay_sel1) /* 1st ay ? */
+	AM_RANGE(0xe400, 0xe400) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xe401, 0xe401) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xe403, 0xe403) AM_WRITE(ay_sel2) /* 2nd ay ? */
+    AM_RANGE(0xf900, 0xf9ff) AM_WRITE(audio_w)
+ADDRESS_MAP_END
 
 static struct GfxLayout layout16 =
 {
@@ -381,7 +370,7 @@ static PALETTE_INIT( mirax )
 static INTERRUPT_GEN( mirax_vblank_irq )
 {
 	if(nmi_mask)
-	cpu_set_irq_line(0, IRQ_LINE_NMI, PULSE_LINE);
+	cpunum_set_input_line(0, INPUT_LINE_NMI, PULSE_LINE);
 }
 
 static struct AY8910interface ay8910_interface =
@@ -398,11 +387,11 @@ static struct AY8910interface ay8910_interface =
 
 static MACHINE_DRIVER_START( mirax )
 	MDRV_CPU_ADD(Z80, 12000000/4) /* ceramic potted module, encrypted z80 */
-	MDRV_CPU_MEMORY(mirax_main_readmem, mirax_main_writemem)
+	MDRV_CPU_PROGRAM_MAP(mirax_main_map, 0)
 	MDRV_CPU_VBLANK_INT(mirax_vblank_irq,1)
 
 	MDRV_CPU_ADD(Z80, 12000000/4) /* audio cpu ? */
-	MDRV_CPU_MEMORY(mirax_sound_readmem, mirax_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(mirax_sound_map, 0)
 	MDRV_CPU_PERIODIC_INT(irq0_line_hold, 4*60)
 
 	/* video hardware */

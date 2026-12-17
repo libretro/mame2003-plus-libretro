@@ -8,6 +8,7 @@ Nintendo VS UniSystem and DualSystem - (c) 1984 Nintendo of America
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/ppu2c03b.h"
 
 /* Globals */
@@ -109,7 +110,7 @@ static int remap_colors( int num, int addr, int data )
  *	Input Ports
  *
  *************************************/
-WRITE_HANDLER( vsnes_in0_w )
+WRITE8_HANDLER( vsnes_in0_w )
 {
 	/* Toggling bit 0 high then low resets both controllers */
 	if ( data & 1 )
@@ -120,7 +121,7 @@ WRITE_HANDLER( vsnes_in0_w )
 	}
 }
 
-READ_HANDLER( gun_in0_r )
+READ8_HANDLER( gun_in0_r )
 {
 	int ret = ( input_latch[0] ) & 1;
 
@@ -145,7 +146,7 @@ READ_HANDLER( gun_in0_r )
 }
 
 
-READ_HANDLER( vsnes_in0_r )
+READ8_HANDLER( vsnes_in0_r )
 {
 
 	int ret = ( input_latch[0] ) & 1;
@@ -161,7 +162,7 @@ READ_HANDLER( vsnes_in0_r )
 }
 
 
-READ_HANDLER( vsnes_in1_r )
+READ8_HANDLER( vsnes_in1_r )
 {
 	int ret = ( input_latch[1] ) & 1;
 
@@ -173,7 +174,7 @@ READ_HANDLER( vsnes_in1_r )
 	return ret;
 }
 
-WRITE_HANDLER( vsnes_in0_1_w )
+WRITE8_HANDLER( vsnes_in0_1_w )
 {
 	/* Toggling bit 0 high then low resets both controllers */
 	if ( data & 1 )
@@ -184,7 +185,7 @@ WRITE_HANDLER( vsnes_in0_1_w )
 	}
 }
 
-READ_HANDLER( vsnes_in0_1_r )
+READ8_HANDLER( vsnes_in0_1_r )
 {
 	int ret = ( input_latch[2] ) & 1;
 
@@ -196,7 +197,7 @@ READ_HANDLER( vsnes_in0_1_r )
 	return ret;
 }
 
-READ_HANDLER( vsnes_in1_1_r )
+READ8_HANDLER( vsnes_in1_1_r )
 {
 	int ret = ( input_latch[3] ) & 1;
 
@@ -215,6 +216,8 @@ READ_HANDLER( vsnes_in1_1_r )
  *
  *************************************/
 
+static void vsnes_register_state(void);
+
 MACHINE_INIT( vsnes )
 {
 	input_latch[0] = input_latch[1] = 0;
@@ -222,6 +225,8 @@ MACHINE_INIT( vsnes )
 
 	/* reset the ppu */
 	ppu2c03b_reset( 0, 1 );
+
+	vsnes_register_state();
 
 	/* if we need to remap, install the callback */
 	if ( remapped_colortable )
@@ -241,6 +246,8 @@ MACHINE_INIT( vsdual )
 	/* reset the ppu */
 	ppu2c03b_reset( 0,1);
 	ppu2c03b_reset( 1,1 );
+
+	vsnes_register_state();
 
 	/* if we need to remap, install the callback */
 	if ( remapped_colortable )
@@ -270,7 +277,7 @@ DRIVER_INIT( vsnes )
  *
  **********************************************************************************/
 
-static WRITE_HANDLER( vsnormal_vrom_banking )
+static WRITE8_HANDLER( vsnormal_vrom_banking )
 {
 	/* switch vrom */
 	ppu2c03b_set_videorom_bank( 0, 0, 8, ( data & 4 ) ? 1 : 0, 512 );
@@ -286,10 +293,10 @@ static WRITE_HANDLER( vsnormal_vrom_banking )
 DRIVER_INIT( vsnormal )
 {
 	/* vrom switching is enabled with bit 2 of $4016 */
-	install_mem_write_handler( 0, 0x4016, 0x4016, vsnormal_vrom_banking );
+	memory_install_write8_handler( 0, ADDRESS_SPACE_PROGRAM, 0x4016, 0x4016, 0, 0, vsnormal_vrom_banking );
 }
 
-static WRITE_HANDLER( ppuRC2C05_protection )
+static WRITE8_HANDLER( ppuRC2C05_protection )
 {
 	/* This PPU has registers mapped at $2000 and $2001 inverted */
 	/* and no remapped color */
@@ -316,8 +323,8 @@ DRIVER_INIT( suprmrio )
 	init_vsnormal();
 
 	/* extra ram at $6000 is enabled with bit 1 of $4016 */
-	install_mem_read_handler( 0, 0x6000, 0x7fff, MRA_RAM );
-	install_mem_write_handler( 0, 0x6000, 0x7fff, MWA_RAM );
+	memory_install_read8_handler( 0, ADDRESS_SPACE_PROGRAM, 0x6000, 0x7fff, 0, 0, MRA8_RAM );
+	memory_install_write8_handler( 0, ADDRESS_SPACE_PROGRAM, 0x6000, 0x7fff, 0, 0, MWA8_RAM );
 
 	/* now override the vidaccess callback */
 	/* we need to remap color tables */
@@ -329,7 +336,7 @@ DRIVER_INIT( suprmrio )
 
 /* Gun Games - VROM Banking in controller 0 write */
 
-static WRITE_HANDLER( gun_in0_w )
+static WRITE8_HANDLER( gun_in0_w )
 {
 	static int zapstore;
 
@@ -383,9 +390,9 @@ static WRITE_HANDLER( gun_in0_w )
 
 DRIVER_INIT( duckhunt )
 {
-	install_mem_read_handler ( 0, 0x4016, 0x4016, gun_in0_r);
+	memory_install_read8_handler ( 0, ADDRESS_SPACE_PROGRAM, 0x4016, 0x4016, 0, 0, gun_in0_r);
 	/* vrom switching is enabled with bit 2 of $4016 */
-	install_mem_write_handler( 0, 0x4016, 0x4016, gun_in0_w );
+	memory_install_write8_handler( 0, ADDRESS_SPACE_PROGRAM, 0x4016, 0x4016, 0, 0, gun_in0_w );
 
 	/* common init */
 	init_vsnes();
@@ -399,7 +406,7 @@ DRIVER_INIT( duckhunt )
 
 /* The Goonies, VS Gradius: ROMs bankings at $8000-$ffff */
 
-static WRITE_HANDLER( goonies_rom_banking )
+static WRITE8_HANDLER( goonies_rom_banking )
 {
 	int reg = ( offset >> 12 ) & 0x07;
 	int bankoffset = ( data & 7 ) * 0x2000 + 0x10000;
@@ -435,7 +442,7 @@ DRIVER_INIT( goonies )
 	memcpy( &memory_region( REGION_CPU1 )[0x08000], &memory_region( REGION_CPU1 )[0x18000], 0x8000 );
 
 	/* banking is done with writes to the $8000-$ffff area */
-	install_mem_write_handler( 0, 0x8000, 0xffff, goonies_rom_banking );
+	memory_install_write8_handler( 0, ADDRESS_SPACE_PROGRAM, 0x8000, 0xffff, 0, 0, goonies_rom_banking );
 
 	/* common init */
 	init_vsnes();
@@ -451,7 +458,7 @@ DRIVER_INIT( vsgradus )
 	memcpy( &memory_region( REGION_CPU1 )[0x08000], &memory_region( REGION_CPU1 )[0x18000], 0x8000 );
 
 	/* banking is done with writes to the $8000-$ffff area */
-	install_mem_write_handler( 0, 0x8000, 0xffff, goonies_rom_banking );
+	memory_install_write8_handler( 0, ADDRESS_SPACE_PROGRAM, 0x8000, 0xffff, 0, 0, goonies_rom_banking );
 
 	/* common init */
 	init_vsnes();
@@ -476,9 +483,9 @@ DRIVER_INIT( vspinbal )
 DRIVER_INIT( hogalley )
 {
 
-	install_mem_read_handler ( 0, 0x4016, 0x4016, gun_in0_r);
+	memory_install_read8_handler ( 0, ADDRESS_SPACE_PROGRAM, 0x4016, 0x4016, 0, 0, gun_in0_r);
 	/* vrom switching is enabled with bit 2 of $4016 */
-	install_mem_write_handler( 0, 0x4016, 0x4016, gun_in0_w );
+	memory_install_write8_handler( 0, ADDRESS_SPACE_PROGRAM, 0x4016, 0x4016, 0, 0, gun_in0_w );
 
 	/* common init */
 	init_vsnes();
@@ -495,7 +502,7 @@ DRIVER_INIT( hogalley )
 
 /* Vs. Gumshoe */
 
-static READ_HANDLER( vsgshoe_security_r )
+static READ8_HANDLER( vsgshoe_security_r )
 {
 	/* low part must be 0x1c */
 	return ppu2c03b_0_r( 2 ) | 0x1c;
@@ -513,12 +520,12 @@ DRIVER_INIT( vsgshoe )
 	memcpy (&memory_region( REGION_CPU1 )[0x0a000], &memory_region( REGION_CPU1 )[0x14000], 0x6000);
 
 	/* Protection */
-	install_mem_read_handler( 0,0x2002, 0x2002, vsgshoe_security_r );
-	install_mem_write_handler( 0, 0x2000, 0x2001, ppuRC2C05_protection );
+	memory_install_read8_handler( 0, ADDRESS_SPACE_PROGRAM,0x2002, 0x2002, 0, 0, vsgshoe_security_r );
+	memory_install_write8_handler( 0, ADDRESS_SPACE_PROGRAM, 0x2000, 0x2001, 0, 0, ppuRC2C05_protection );
 
-	install_mem_read_handler ( 0, 0x4016, 0x4016, gun_in0_r);
+	memory_install_read8_handler ( 0, ADDRESS_SPACE_PROGRAM, 0x4016, 0x4016, 0, 0, gun_in0_r);
 	/* vrom switching is enabled with bit 2 of $4016 */
-	install_mem_write_handler( 0, 0x4016, 0x4016, gun_in0_w );
+	memory_install_write8_handler( 0, ADDRESS_SPACE_PROGRAM, 0x4016, 0x4016, 0, 0, gun_in0_w );
 
 	/* common init */
 	init_vsnes();
@@ -534,7 +541,7 @@ DRIVER_INIT( vsgshoe )
 static int drmario_shiftreg;
 static int drmario_shiftcount;
 
-static WRITE_HANDLER( drmario_rom_banking )
+static WRITE8_HANDLER( drmario_rom_banking )
 {
 	/* basically, a MMC1 mapper from the nes */
 	static int size16k, switchlow, vrom4k;
@@ -652,7 +659,7 @@ DRIVER_INIT( drmario )
 	memcpy( &memory_region( REGION_CPU1 )[0x0c000], &memory_region( REGION_CPU1 )[0x1c000], 0x4000 );
 
 	/* MMC1 mapper at writes to $8000-$ffff */
-	install_mem_write_handler( 0, 0x8000, 0xffff, drmario_rom_banking );
+	memory_install_write8_handler( 0, ADDRESS_SPACE_PROGRAM, 0x8000, 0xffff, 0, 0, drmario_rom_banking );
 
 	drmario_shiftreg = 0;
 	drmario_shiftcount = 0;
@@ -734,7 +741,7 @@ DRIVER_INIT( vsslalom )
 
 /* Castelvania: ROMs bankings at $8000-$ffff */
 
-static WRITE_HANDLER( castlevania_rom_banking )
+static WRITE8_HANDLER( castlevania_rom_banking )
 {
 	int rombank = 0x10000 + ( data & 7 ) * 0x4000;
 
@@ -747,7 +754,7 @@ DRIVER_INIT( cstlevna )
 	memcpy( &memory_region( REGION_CPU1 )[0x08000], &memory_region( REGION_CPU1 )[0x28000], 0x8000 );
 
    	/* banking is done with writes to the $8000-$ffff area */
-	install_mem_write_handler( 0, 0x8000, 0xffff, castlevania_rom_banking );
+	memory_install_write8_handler( 0, ADDRESS_SPACE_PROGRAM, 0x8000, 0xffff, 0, 0, castlevania_rom_banking );
 
 	/* common init */
 	init_vsnes();
@@ -762,7 +769,7 @@ DRIVER_INIT( cstlevna )
 
 /* VS Top Gun: ROMs bankings at $8000-$ffff, plus some protection */
 
-static READ_HANDLER( topgun_security_r )
+static READ8_HANDLER( topgun_security_r )
 {
 	/* low part must be 0x1b */
 	return ppu2c03b_0_r( 2 ) | 0x1b;
@@ -774,11 +781,11 @@ DRIVER_INIT( topgun )
 	memcpy( &memory_region( REGION_CPU1 )[0x08000], &memory_region( REGION_CPU1 )[0x28000], 0x8000 );
 
    	/* banking is done with writes to the $8000-$ffff area */
-	install_mem_write_handler( 0, 0x8000, 0xffff, castlevania_rom_banking );
+	memory_install_write8_handler( 0, ADDRESS_SPACE_PROGRAM, 0x8000, 0xffff, 0, 0, castlevania_rom_banking );
 
 	/* tap on the PPU, due to some tricky protection */
-	install_mem_read_handler( 0, 0x2002, 0x2002, topgun_security_r );
-	install_mem_write_handler( 0, 0x2000, 0x2001, ppuRC2C05_protection );
+	memory_install_read8_handler( 0, ADDRESS_SPACE_PROGRAM, 0x2002, 0x2002, 0, 0, topgun_security_r );
+	memory_install_write8_handler( 0, ADDRESS_SPACE_PROGRAM, 0x2000, 0x2001, 0, 0, ppuRC2C05_protection );
 
 	/* common init */
 	init_vsnes();
@@ -833,31 +840,32 @@ static void mapper4_irq ( int num, int scanline, int vblank, int blanked )
 			if (IRQ_count == 0)
 			{
 				IRQ_count = IRQ_count_latch;
-				cpu_set_irq_line (0, 0, HOLD_LINE);
+				cpunum_set_input_line (0, 0, HOLD_LINE);
 			}
 			IRQ_count --;
 		}
 	}
 }
 
-static WRITE_HANDLER( mapper4_w )
-{
-	static UINT8 last_bank = 0xff;
+static UINT8 MMC3_last_bank = 0xff;
+static int MMC3_used;
 
+static WRITE8_HANDLER( mapper4_w )
+{
 	switch (offset & 0x7001)
 	{
 		case 0x0000: /* $8000 */
 			MMC3_cmd = data;
 
 			/* Toggle between switching $8000 and $c000 */
-			if (last_bank != (data & 0xc0))
+			if (MMC3_last_bank != (data & 0xc0))
 			{
 				/* Reset the banks */
 				mapper4_set_prg ();
 				mapper4_set_chr ();
 
 			}
-			last_bank = data & 0xc0;
+			MMC3_last_bank = data & 0xc0;
 			break;
 
 		case 0x0001: /* $8001 */
@@ -941,6 +949,7 @@ static WRITE_HANDLER( mapper4_w )
 
 DRIVER_INIT( MMC3 )
 {
+	MMC3_used = 1;
 	IRQ_enable = IRQ_count = IRQ_count_latch = 0;
 	MMC3_prg0 = 0xfe;
 	MMC3_prg1 = 0xff;
@@ -956,11 +965,11 @@ DRIVER_INIT( MMC3 )
 	memcpy( &memory_region( REGION_CPU1 )[0xe000], &memory_region( REGION_CPU1 )[(MMC3_prg_chunks-1) * 0x4000 + 0x12000], 0x2000 );
 
 	/* MMC3 mapper at writes to $8000-$ffff */
-	install_mem_write_handler( 0, 0x8000, 0xffff, mapper4_w );
+	memory_install_write8_handler( 0, ADDRESS_SPACE_PROGRAM, 0x8000, 0xffff, 0, 0, mapper4_w );
 
 	/* extra ram at $6000-$7fff */
-	install_mem_read_handler( 0, 0x6000, 0x7fff, MRA_RAM );
-	install_mem_write_handler( 0, 0x6000, 0x7fff, MWA_RAM );
+	memory_install_read8_handler( 0, ADDRESS_SPACE_PROGRAM, 0x6000, 0x7fff, 0, 0, MRA8_RAM );
+	memory_install_write8_handler( 0, ADDRESS_SPACE_PROGRAM, 0x6000, 0x7fff, 0, 0, MWA8_RAM );
 
 	/* common init */
 	init_vsnes();
@@ -968,7 +977,7 @@ DRIVER_INIT( MMC3 )
 
 /* Vs. RBI Baseball */
 
-static READ_HANDLER( rbi_hack_r)
+static READ8_HANDLER( rbi_hack_r)
 {
 	/* Supplied by Ben Parnell <xodnizel@home.com> of FCE Ultra fame */
 
@@ -1004,7 +1013,7 @@ DRIVER_INIT( rbibb )
 	init_MMC3();
 
 	/* RBI Base ball hack */
-	install_mem_read_handler(0,0x5e00, 0x5e01, rbi_hack_r) ;
+	memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM,0x5e00, 0x5e01, 0, 0, rbi_hack_r) ;
 
 	remapped_colortable = rp2c04003_colortable;
 }
@@ -1013,12 +1022,12 @@ DRIVER_INIT( rbibb )
 
 static int supxevs_prot_index = 0;
 
-static READ_HANDLER( supxevs_read_prot_1_r )
+static READ8_HANDLER( supxevs_read_prot_1_r )
 {
 	return 0x05;
 }
 
-static READ_HANDLER( supxevs_read_prot_2_r )
+static READ8_HANDLER( supxevs_read_prot_2_r )
 {
 	if( supxevs_prot_index )
 		return 0;
@@ -1026,7 +1035,7 @@ static READ_HANDLER( supxevs_read_prot_2_r )
 		return 0x01;
 }
 
-static READ_HANDLER( supxevs_read_prot_3_r )
+static READ8_HANDLER( supxevs_read_prot_3_r )
 {
 	if( supxevs_prot_index )
 		return 0xd1;
@@ -1034,7 +1043,7 @@ static READ_HANDLER( supxevs_read_prot_3_r )
 		return 0x89;
 }
 
-static READ_HANDLER( supxevs_read_prot_4_r )
+static READ8_HANDLER( supxevs_read_prot_4_r )
 {
 	if( supxevs_prot_index )
 	{
@@ -1054,19 +1063,20 @@ DRIVER_INIT( supxevs )
 	init_MMC3();
 
 	/* Vs. Super Xevious Protection */
-	install_mem_read_handler( 0, 0x54ff, 0x54ff, supxevs_read_prot_1_r );
-	install_mem_read_handler( 0, 0x5678, 0x5678, supxevs_read_prot_2_r );
-	install_mem_read_handler( 0, 0x578f, 0x578f, supxevs_read_prot_3_r );
-	install_mem_read_handler( 0, 0x5567, 0x5567, supxevs_read_prot_4_r );
+	memory_install_read8_handler( 0, ADDRESS_SPACE_PROGRAM, 0x54ff, 0x54ff, 0, 0, supxevs_read_prot_1_r );
+	memory_install_read8_handler( 0, ADDRESS_SPACE_PROGRAM, 0x5678, 0x5678, 0, 0, supxevs_read_prot_2_r );
+	memory_install_read8_handler( 0, ADDRESS_SPACE_PROGRAM, 0x578f, 0x578f, 0, 0, supxevs_read_prot_3_r );
+	memory_install_read8_handler( 0, ADDRESS_SPACE_PROGRAM, 0x5567, 0x5567, 0, 0, supxevs_read_prot_4_r );
 
 	remapped_colortable = rp2c04001_colortable;
 }
 
 /* Vs. TKO Boxing */
 
-static READ_HANDLER( tko_security_r )
+static int tko_security_counter;
+
+static READ8_HANDLER( tko_security_r )
 {
-	static int security_counter;
 	static UINT8 security_data[] = {
 		0xff, 0xbf, 0xb7, 0x97, 0x97, 0x17, 0x57, 0x4f,
 		0x6f, 0x6b, 0xeb, 0xa9, 0xb1, 0x90, 0x94, 0x14,
@@ -1076,11 +1086,11 @@ static READ_HANDLER( tko_security_r )
 
 	if ( offset == 0 )
 	{
-		security_counter = 0;
+		tko_security_counter = 0;
 		return 0;
 	}
 
-	return security_data[(security_counter++)];
+	return security_data[(tko_security_counter++) & 0x1f];
 
 }
 
@@ -1089,7 +1099,7 @@ DRIVER_INIT( tkoboxng )
 	init_MMC3();
 
 	/* security device at $5e00-$5e01 */
-	install_mem_read_handler( 0, 0x5e00, 0x5e01, tko_security_r );
+	memory_install_read8_handler( 0, ADDRESS_SPACE_PROGRAM, 0x5e00, 0x5e01, 0, 0, tko_security_r );
 
 	/* now override the vidaccess callback */
 	/* we need to remap color tables */
@@ -1103,8 +1113,8 @@ DRIVER_INIT( vsfdf )
 {
 	init_MMC3();
 
-	install_mem_read_handler ( 0, 0x4016, 0x4016, gun_in0_r );
-	install_mem_write_handler( 0, 0x4016, 0x4016, gun_in0_w );
+	memory_install_read8_handler ( 0, ADDRESS_SPACE_PROGRAM, 0x4016, 0x4016, 0, 0, gun_in0_r );
+	memory_install_write8_handler( 0, ADDRESS_SPACE_PROGRAM, 0x4016, 0x4016, 0, 0, gun_in0_w );
 
 	vsnes_gun_controller = 1;
 	vsnes_do_vrom_bank = 0;
@@ -1115,7 +1125,7 @@ DRIVER_INIT( vsfdf )
 /**********************************************************************************/
 /* Platoon rom banking */
 
-static WRITE_HANDLER( mapper68_rom_banking ){
+static WRITE8_HANDLER( mapper68_rom_banking ){
 
 	switch (offset & 0x7000)
 	{
@@ -1153,7 +1163,7 @@ DRIVER_INIT( platoon )
 	memcpy( &memory_region( REGION_CPU1 )[0x08000], &memory_region( REGION_CPU1 )[0x10000], 0x4000 );
 	memcpy( &memory_region( REGION_CPU1 )[0x0c000], &memory_region( REGION_CPU1 )[0x2c000], 0x4000 );
 
-	install_mem_write_handler( 0, 0x8000, 0xffff, mapper68_rom_banking );
+	memory_install_write8_handler( 0, ADDRESS_SPACE_PROGRAM, 0x8000, 0xffff, 0, 0, mapper68_rom_banking );
 
 	init_vsnes();
 
@@ -1165,27 +1175,27 @@ DRIVER_INIT( platoon )
 /* Vs. Raid on Bungeling Bay (Japan) */
 
 static int ret;
-static WRITE_HANDLER ( set_bnglngby_irq_w )
+static WRITE8_HANDLER ( set_bnglngby_irq_w )
 {
 	ret = data;
-	cpu_set_irq_line( 0, 0, ( data & 2 ) ? ASSERT_LINE : CLEAR_LINE );
+	cpunum_set_input_line( 0, 0, ( data & 2 ) ? ASSERT_LINE : CLEAR_LINE );
 	/* other values ??? */
 	/* 0, 4, 84 */
 }
 
-static READ_HANDLER ( set_bnglngby_irq_r )
+static READ8_HANDLER ( set_bnglngby_irq_r )
 {
 	return ret;
 }
 
 DRIVER_INIT( bnglngby )
 {
-	install_mem_read_handler( 0, 0x0231, 0x0231, set_bnglngby_irq_r );
-	install_mem_write_handler( 0, 0x0231, 0x0231, set_bnglngby_irq_w );
+	memory_install_read8_handler( 0, ADDRESS_SPACE_PROGRAM, 0x0231, 0x0231, 0, 0, set_bnglngby_irq_r );
+	memory_install_write8_handler( 0, ADDRESS_SPACE_PROGRAM, 0x0231, 0x0231, 0, 0, set_bnglngby_irq_w );
 
 	/* extra ram */
-	install_mem_read_handler( 0, 0x6000, 0x7fff, MRA_RAM );
-	install_mem_write_handler( 0, 0x6000, 0x7fff, MWA_RAM );
+	memory_install_read8_handler( 0, ADDRESS_SPACE_PROGRAM, 0x6000, 0x7fff, 0, 0, MRA8_RAM );
+	memory_install_write8_handler( 0, ADDRESS_SPACE_PROGRAM, 0x6000, 0x7fff, 0, 0, MWA8_RAM );
 
 	ret = 0;
 
@@ -1201,7 +1211,7 @@ DRIVER_INIT( bnglngby )
 /**********************************************************************************/
 /* Vs. Ninja Jajamaru Kun */
 
-static READ_HANDLER( jajamaru_security_r )
+static READ8_HANDLER( jajamaru_security_r )
 {
 	/* low part must be 0x40 */
 	return ppu2c03b_0_r( 2 ) | 0x40;
@@ -1214,8 +1224,8 @@ DRIVER_INIT( jajamaru )
 	/*Maybe it should be a DOP (double NOP)*/
 
 	/* Protection */
-	install_mem_read_handler( 0, 0x2002, 0x2002, jajamaru_security_r );
-	install_mem_write_handler( 0, 0x2000, 0x2001, ppuRC2C05_protection );
+	memory_install_read8_handler( 0, ADDRESS_SPACE_PROGRAM, 0x2002, 0x2002, 0, 0, jajamaru_security_r );
+	memory_install_write8_handler( 0, ADDRESS_SPACE_PROGRAM, 0x2000, 0x2001, 0, 0, ppuRC2C05_protection );
 
 	/* common init */
 	init_vsnes();
@@ -1228,7 +1238,7 @@ DRIVER_INIT( jajamaru )
 
 /* Vs. Mighty Bomb Jack */
 
-static READ_HANDLER( mightybj_security_r )
+static READ8_HANDLER( mightybj_security_r )
 {
 	/* low part must be 0x3d */
 	return ppu2c03b_0_r( 2 ) | 0x3d;
@@ -1237,8 +1247,8 @@ static READ_HANDLER( mightybj_security_r )
 DRIVER_INIT( mightybj )
 {
 	/* Protection */
-	install_mem_read_handler( 0, 0x2002, 0x2002, mightybj_security_r );
-	install_mem_write_handler( 0, 0x2000, 0x2001, ppuRC2C05_protection );
+	memory_install_read8_handler( 0, ADDRESS_SPACE_PROGRAM, 0x2002, 0x2002, 0, 0, mightybj_security_r );
+	memory_install_write8_handler( 0, ADDRESS_SPACE_PROGRAM, 0x2000, 0x2001, 0, 0, ppuRC2C05_protection );
 
 	/* common init */
 	init_vsnes();
@@ -1247,7 +1257,7 @@ DRIVER_INIT( mightybj )
 /**********************************************************************************/
 /* VS Tennis */
 
-static WRITE_HANDLER( vstennis_vrom_banking )
+static WRITE8_HANDLER( vstennis_vrom_banking )
 {
 	int other_cpu = cpu_getactivecpu() ^ 1;
 
@@ -1255,7 +1265,7 @@ static WRITE_HANDLER( vstennis_vrom_banking )
 	ppu2c03b_set_videorom_bank( cpu_getactivecpu(), 0, 8, ( data & 4 ) ? 1 : 0, 512 );
 
 	/* bit 1 ( data & 2 ) triggers irq on the other cpu */
-	cpu_set_irq_line( other_cpu, 0, ( data & 2 ) ? CLEAR_LINE : ASSERT_LINE );
+	cpunum_set_input_line( other_cpu, 0, ( data & 2 ) ? CLEAR_LINE : ASSERT_LINE );
 
 	/* move along */
 	if ( cpu_getactivecpu() == 0 )
@@ -1267,15 +1277,16 @@ static WRITE_HANDLER( vstennis_vrom_banking )
 DRIVER_INIT( vstennis )
 {
 	/* vrom switching is enabled with bit 2 of $4016 */
-	install_mem_write_handler( 0, 0x4016, 0x4016, vstennis_vrom_banking );
-	install_mem_write_handler( 1, 0x4016, 0x4016, vstennis_vrom_banking );
+	memory_install_write8_handler( 0, ADDRESS_SPACE_PROGRAM, 0x4016, 0x4016, 0, 0, vstennis_vrom_banking );
+	memory_install_write8_handler( 1, ADDRESS_SPACE_PROGRAM, 0x4016, 0x4016, 0, 0, vstennis_vrom_banking );
 
 	/* shared ram at $6000 */
-	install_mem_read_handler( 0, 0x6000, 0x7fff, MRA_BANK2 );
-	install_mem_write_handler( 0, 0x6000, 0x7fff, MWA_BANK2 );
-	install_mem_read_handler( 1, 0x6000, 0x7fff, MRA_BANK2 );
-	install_mem_write_handler( 1, 0x6000, 0x7fff, MWA_BANK2 );
+	memory_install_read8_handler( 0, ADDRESS_SPACE_PROGRAM, 0x6000, 0x7fff, 0, 0, MRA8_BANK2 );
+	memory_install_write8_handler( 0, ADDRESS_SPACE_PROGRAM, 0x6000, 0x7fff, 0, 0, MWA8_BANK2 );
+	memory_install_read8_handler( 1, ADDRESS_SPACE_PROGRAM, 0x6000, 0x7fff, 0, 0, MRA8_BANK2 );
+	memory_install_write8_handler( 1, ADDRESS_SPACE_PROGRAM, 0x6000, 0x7fff, 0, 0, MWA8_BANK2 );
 
+	memory_set_bankptr(2, &memory_region(REGION_CPU1)[0x6000]);
 }
 
 /**********************************************************************/
@@ -1343,10 +1354,39 @@ DRIVER_INIT( btlecity )
 DRIVER_INIT( vstetris )
 {
 	/* extra ram at $6000 is enabled with bit 1 of $4016 */
-	install_mem_read_handler( 0, 0x6000, 0x7fff, MRA_RAM );
-	install_mem_write_handler( 0, 0x6000, 0x7fff, MWA_RAM );
+	memory_install_read8_handler( 0, ADDRESS_SPACE_PROGRAM, 0x6000, 0x7fff, 0, 0, MRA8_RAM );
+	memory_install_write8_handler( 0, ADDRESS_SPACE_PROGRAM, 0x6000, 0x7fff, 0, 0, MWA8_RAM );
 
 	init_vsnes();
 	init_vsnormal();
 	remapped_colortable = rp2c04003_colortable;
+}
+
+
+static void vsnes_postload(void)
+{
+	if (MMC3_used)
+	{
+		mapper4_set_prg();
+		mapper4_set_chr();
+		ppu2c03b_set_scanline_callback(0, IRQ_enable ? mapper4_irq : 0);
+	}
+}
+
+static void vsnes_register_state(void)
+{
+	state_save_register_INT32("vsnes", 0, "input_latch", input_latch, 4);
+	if (MMC3_used)
+	{
+		state_save_register_int("vsnes_mmc3", 0, "cmd", &MMC3_cmd);
+		state_save_register_int("vsnes_mmc3", 0, "prg0", &MMC3_prg0);
+		state_save_register_int("vsnes_mmc3", 0, "prg1", &MMC3_prg1);
+		state_save_register_INT32("vsnes_mmc3", 0, "chr", MMC3_chr, 6);
+		state_save_register_int("vsnes_mmc3", 0, "IRQ_enable", &IRQ_enable);
+		state_save_register_int("vsnes_mmc3", 0, "IRQ_count", &IRQ_count);
+		state_save_register_int("vsnes_mmc3", 0, "IRQ_count_latch", &IRQ_count_latch);
+		state_save_register_UINT8("vsnes_mmc3", 0, "last_bank", &MMC3_last_bank, 1);
+		state_save_register_int("vsnes_mmc3", 0, "tko_security_counter", &tko_security_counter);
+	}
+	state_save_register_func_postload(vsnes_postload);
 }

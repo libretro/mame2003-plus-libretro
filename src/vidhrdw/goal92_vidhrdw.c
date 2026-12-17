@@ -5,6 +5,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 data16_t *goal92_back_data,*goal92_fore_data,*goal92_textram,*goal92_scrollram16;
@@ -140,6 +141,8 @@ static void draw_sprites(struct mame_bitmap *bitmap,const struct rectangle *clip
 }
 
 
+void goal92_driver_register_state(void);
+
 VIDEO_START( goal92 )
 {
 	background_layer = tilemap_create(get_back_tile_info,tilemap_scan_rows,TILEMAP_TRANSPARENT,16,16,32,32);
@@ -154,6 +157,10 @@ VIDEO_START( goal92 )
 	tilemap_set_transparent_pen(background_layer,15);
 	tilemap_set_transparent_pen(foreground_layer,15);
 	tilemap_set_transparent_pen(text_layer,15);
+
+	state_save_register_UINT16("goal92", 0, "buffered_spriteram", buffered_spriteram16, 0x400);
+	state_save_register_UINT16("goal92", 0, "fg_bank", &fg_bank, 1);
+	goal92_driver_register_state();
 
 	return 0;
 }

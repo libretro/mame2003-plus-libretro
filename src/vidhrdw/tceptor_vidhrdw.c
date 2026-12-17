@@ -112,7 +112,7 @@ PALETTE_INIT( tceptor )
 
 /*******************************************************************/
 
-static INLINE int get_tile_addr(int tile_index)
+INLINE int get_tile_addr(int tile_index)
 {
 	int x = tile_index / 28;
 	int y = tile_index % 28;
@@ -164,12 +164,12 @@ static void tile_mark_dirty(int offset)
 }
 
 
-READ_HANDLER( tceptor_tile_ram_r )
+READ8_HANDLER( tceptor_tile_ram_r )
 {
 	return tceptor_tile_ram[offset];
 }
 
-WRITE_HANDLER( tceptor_tile_ram_w )
+WRITE8_HANDLER( tceptor_tile_ram_w )
 {
 	if (tceptor_tile_ram[offset] != data)
 	{
@@ -178,12 +178,12 @@ WRITE_HANDLER( tceptor_tile_ram_w )
 	}
 }
 
-READ_HANDLER( tceptor_tile_attr_r )
+READ8_HANDLER( tceptor_tile_attr_r )
 {
 	return tceptor_tile_attr[offset];
 }
 
-WRITE_HANDLER( tceptor_tile_attr_w )
+WRITE8_HANDLER( tceptor_tile_attr_w )
 {
 	if (tceptor_tile_attr[offset] != data)
 	{
@@ -213,12 +213,12 @@ static void get_bg2_tile_info(int tile_index)
 	SET_TILE_INFO(bg, code, color, 0);
 }
 
-READ_HANDLER( tceptor_bg_ram_r )
+READ8_HANDLER( tceptor_bg_ram_r )
 {
 	return tceptor_bg_ram[offset];
 }
 
-WRITE_HANDLER( tceptor_bg_ram_w )
+WRITE8_HANDLER( tceptor_bg_ram_w )
 {
 	if (tceptor_bg_ram[offset] != data)
 	{
@@ -232,7 +232,7 @@ WRITE_HANDLER( tceptor_bg_ram_w )
 	}
 }
 
-WRITE_HANDLER( tceptor_bg_scroll_w )
+WRITE8_HANDLER( tceptor_bg_scroll_w )
 {
 	switch (offset)
 	{

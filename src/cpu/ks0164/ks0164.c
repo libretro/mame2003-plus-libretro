@@ -34,7 +34,7 @@ static ks0164_regs ks;
 int ks0164_ICount;
 
 /* program space: 16-bit big-endian bus, 16-bit addresses */
-#define RW(a)		cpu_readmem16bew_word((a) & 0xfffe)
+#define RW(a)		program_read_word_16be((a) & 0xfffe)
 
 /* words fetched through the PC (opcodes and their operands): the driver can
    give a function that reads them directly in a range of addresses (its
@@ -42,12 +42,12 @@ int ks0164_ICount;
 static UINT16 (*ks_fetch)(UINT32 address);
 static UINT32 ks_fetch_start, ks_fetch_span;
 
-static INLINE UINT16 ks_fetch_word(UINT32 address)
+INLINE UINT16 ks_fetch_word(UINT32 address)
 {
 	address &= 0xfffe;
 	if ((UINT32)(address - ks_fetch_start) <= ks_fetch_span && ks_fetch)
 		return (*ks_fetch)(address);
-	return cpu_readmem16bew_word(address);
+	return program_read_word_16be(address);
 }
 
 void ks0164_set_fetch(UINT32 start, UINT32 end, UINT16 (*fetch)(UINT32 address))
@@ -57,11 +57,11 @@ void ks0164_set_fetch(UINT32 start, UINT32 end, UINT16 (*fetch)(UINT32 address))
 	ks_fetch_span = end - start;
 }
 #define RWPC(a)		ks_fetch_word(a)
-#define WW(a,d)		cpu_writemem16bew_word((a) & 0xfffe, (d))
-#define RB(a)		cpu_readmem16bew((a) & 0xffff)
-#define WB(a,d)		cpu_writemem16bew((a) & 0xffff, (d))
+#define WW(a,d)		program_write_word_16be((a) & 0xfffe, (d))
+#define RB(a)		program_read_byte_16be((a) & 0xffff)
+#define WB(a,d)		program_write_byte_16be((a) & 0xffff, (d))
 
-static INLINE INT16 sext10(UINT16 v)
+INLINE INT16 sext10(UINT16 v)
 {
 	return (v & 0x200) ? (INT16)(v | 0xfc00) : (INT16)(v & 0x3ff);
 }
@@ -170,7 +170,7 @@ static UINT16 nz_flags(UINT16 res)
 	return res ? ((res & 0x8000) ? F_N : 0) : F_Z;
 }
 
-int ks0164_execute(int cycles)
+static int ks0164_execute(int cycles)
 {
 	ks0164_ICount = cycles;
 
@@ -682,14 +682,14 @@ static int default_irq_callback(int irqline)
 	return 0;
 }
 
-void ks0164_init(void)
+static void ks0164_init(void)
 {
 	int cpu = cpu_getactivecpu();
 	state_save_register_UINT16("ks0164", cpu, "R", ks.r, 8);
 	state_save_register_UINT32("ks0164", cpu, "IRQ", &ks.irq, 1);
 }
 
-void ks0164_reset(void *param)
+static void ks0164_reset(void *param)
 {
 	int (*cb)(int) = ks.irq_callback;
 	memset(&ks, 0, sizeof(ks));
@@ -698,58 +698,19 @@ void ks0164_reset(void *param)
 	ks.r[R_PSW] = F_I;
 }
 
-void ks0164_exit(void)
-{
-}
-
-unsigned ks0164_get_context(void *dst)
+static void ks0164_get_context(void *dst)
 {
 	if (dst)
 		*(ks0164_regs *)dst = ks;
-	return sizeof(ks0164_regs);
 }
 
-void ks0164_set_context(void *src)
+static void ks0164_set_context(void *src)
 {
 	if (src)
 		ks = *(ks0164_regs *)src;
 }
 
-unsigned ks0164_get_reg(int regnum)
-{
-	switch (regnum)
-	{
-		case REG_PC:
-		case KS0164_PC:			return ks.r[R_PC];
-		case REG_SP:
-		case KS0164_SP:			return ks.r[R_SP];
-		case REG_PREVIOUSPC:	return ks.r[R_PC];
-		case KS0164_PSW:		return ks.r[R_PSW];
-		case KS0164_R0:			return ks.r[0];
-		case KS0164_R1:			return ks.r[1];
-		case KS0164_R2:			return ks.r[2];
-		case KS0164_R3:			return ks.r[3];
-	}
-	return 0;
-}
-
-void ks0164_set_reg(int regnum, unsigned val)
-{
-	switch (regnum)
-	{
-		case REG_PC:
-		case KS0164_PC:			ks.r[R_PC] = val; break;
-		case REG_SP:
-		case KS0164_SP:			ks.r[R_SP] = val; break;
-		case KS0164_PSW:		ks.r[R_PSW] = val; break;
-		case KS0164_R0:			ks.r[0] = val; break;
-		case KS0164_R1:			ks.r[1] = val; break;
-		case KS0164_R2:			ks.r[2] = val; break;
-		case KS0164_R3:			ks.r[3] = val; break;
-	}
-}
-
-void ks0164_set_irq_line(int irqline, int state)
+static void ks0164_set_irq_line(int irqline, int state)
 {
 	if (irqline < 0 || irqline >= KS0164_INPUT_LINES)
 		return;
@@ -759,51 +720,103 @@ void ks0164_set_irq_line(int irqline, int state)
 		ks.irq &= ~(1 << irqline);
 }
 
-void ks0164_set_irq_callback(int (*callback)(int irqline))
-{
-	ks.irq_callback = callback ? callback : default_irq_callback;
-}
-
-const char *ks0164_info(void *context, int regnum)
-{
-	static char buffer[8][32];
-	static int which = 0;
-	ks0164_regs *r = context ? (ks0164_regs *)context : &ks;
-
-	which = (which + 1) % 8;
-	buffer[which][0] = '\0';
-
-	switch (regnum)
-	{
-		case CPU_INFO_REG+KS0164_PC:	sprintf(buffer[which], "PC:%04X", r->r[R_PC]); break;
-		case CPU_INFO_REG+KS0164_PSW:	sprintf(buffer[which], "PSW:%04X", r->r[R_PSW]); break;
-		case CPU_INFO_REG+KS0164_SP:	sprintf(buffer[which], "SP:%04X", r->r[R_SP]); break;
-		case CPU_INFO_REG+KS0164_R0:	sprintf(buffer[which], "R0:%04X", r->r[0]); break;
-		case CPU_INFO_REG+KS0164_R1:	sprintf(buffer[which], "R1:%04X", r->r[1]); break;
-		case CPU_INFO_REG+KS0164_R2:	sprintf(buffer[which], "R2:%04X", r->r[2]); break;
-		case CPU_INFO_REG+KS0164_R3:	sprintf(buffer[which], "R3:%04X", r->r[3]); break;
-		case CPU_INFO_FLAGS:
-			sprintf(buffer[which], "%c %c%c%c%c %x",
-				r->r[R_PSW] & F_I ? 'I' : '-',
-				r->r[R_PSW] & F_V ? 'V' : '-',
-				r->r[R_PSW] & F_C ? 'C' : '-',
-				r->r[R_PSW] & F_N ? 'N' : '-',
-				r->r[R_PSW] & F_Z ? 'Z' : '-',
-				r->r[R_PSW] & 0xf);
-			break;
-		case CPU_INFO_NAME:			return "KS0164";
-		case CPU_INFO_FAMILY:		return "Samsung KS0164";
-		case CPU_INFO_VERSION:		return "1.0 (MAME 0.264)";
-		case CPU_INFO_FILE:			return __FILE__;
-		case CPU_INFO_CREDITS:		return "Olivier Galibert, David Carne";
-		case CPU_INFO_REG_LAYOUT:	return (const char *)ks0164_reg_layout;
-		case CPU_INFO_WIN_LAYOUT:	return (const char *)ks0164_win_layout;
-	}
-	return buffer[which];
-}
-
-unsigned ks0164_dasm(char *buffer, unsigned pc)
+static offs_t ks0164_dasm(char *buffer, offs_t pc)
 {
 	sprintf(buffer, "$%04X", cpu_readop16(pc & 0xfffe));
 	return 2;
+}
+
+static void ks0164_set_info(UINT32 state, union cpuinfo *info)
+{
+	if (state >= CPUINFO_INT_INPUT_STATE && state < CPUINFO_INT_INPUT_STATE + KS0164_INPUT_LINES)
+	{
+		ks0164_set_irq_line(state - CPUINFO_INT_INPUT_STATE, info->i);
+		return;
+	}
+	switch (state)
+	{
+		case CPUINFO_INT_PC:
+		case CPUINFO_INT_REGISTER + KS0164_PC:			ks.r[R_PC] = info->i;		break;
+		case CPUINFO_INT_SP:
+		case CPUINFO_INT_REGISTER + KS0164_SP:			ks.r[R_SP] = info->i;		break;
+		case CPUINFO_INT_REGISTER + KS0164_PSW:			ks.r[R_PSW] = info->i;		break;
+		case CPUINFO_INT_REGISTER + KS0164_R0:			ks.r[0] = info->i;			break;
+		case CPUINFO_INT_REGISTER + KS0164_R1:			ks.r[1] = info->i;			break;
+		case CPUINFO_INT_REGISTER + KS0164_R2:			ks.r[2] = info->i;			break;
+		case CPUINFO_INT_REGISTER + KS0164_R3:			ks.r[3] = info->i;			break;
+		case CPUINFO_PTR_IRQ_CALLBACK:					ks.irq_callback = info->irqcallback ? info->irqcallback : default_irq_callback;	break;
+	}
+}
+
+void ks0164_get_info(UINT32 state, union cpuinfo *info)
+{
+	switch (state)
+	{
+		case CPUINFO_INT_CONTEXT_SIZE:					info->i = sizeof(ks0164_regs);	break;
+		case CPUINFO_INT_INPUT_LINES:					info->i = KS0164_INPUT_LINES;	break;
+		case CPUINFO_INT_DEFAULT_IRQ_VECTOR:			info->i = 0;					break;
+		case CPUINFO_INT_ENDIANNESS:					info->i = CPU_IS_BE;			break;
+		case CPUINFO_INT_CLOCK_DIVIDER:					info->i = 1;					break;
+		case CPUINFO_INT_MIN_INSTRUCTION_BYTES:			info->i = 2;					break;
+		case CPUINFO_INT_MAX_INSTRUCTION_BYTES:			info->i = 4;					break;
+		case CPUINFO_INT_MIN_CYCLES:					info->i = 1;					break;
+		case CPUINFO_INT_MAX_CYCLES:					info->i = 16;					break;
+
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 16;			break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_PROGRAM: info->i = 16;			break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_PROGRAM: info->i = 0;			break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_DATA:	info->i = 0;			break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_DATA: 	info->i = 0;			break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_DATA: 	info->i = 0;			break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 0;			break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_IO: 		info->i = 0;			break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_IO: 		info->i = 0;			break;
+
+		case CPUINFO_INT_PREVIOUSPC:
+		case CPUINFO_INT_PC:
+		case CPUINFO_INT_REGISTER + KS0164_PC:			info->i = ks.r[R_PC];		break;
+		case CPUINFO_INT_SP:
+		case CPUINFO_INT_REGISTER + KS0164_SP:			info->i = ks.r[R_SP];		break;
+		case CPUINFO_INT_REGISTER + KS0164_PSW:			info->i = ks.r[R_PSW];		break;
+		case CPUINFO_INT_REGISTER + KS0164_R0:			info->i = ks.r[0];			break;
+		case CPUINFO_INT_REGISTER + KS0164_R1:			info->i = ks.r[1];			break;
+		case CPUINFO_INT_REGISTER + KS0164_R2:			info->i = ks.r[2];			break;
+		case CPUINFO_INT_REGISTER + KS0164_R3:			info->i = ks.r[3];			break;
+
+		case CPUINFO_PTR_SET_INFO:						info->setinfo = ks0164_set_info;		break;
+		case CPUINFO_PTR_GET_CONTEXT:					info->getcontext = ks0164_get_context;	break;
+		case CPUINFO_PTR_SET_CONTEXT:					info->setcontext = ks0164_set_context;	break;
+		case CPUINFO_PTR_INIT:							info->init = ks0164_init;				break;
+		case CPUINFO_PTR_RESET:							info->reset = ks0164_reset;				break;
+		case CPUINFO_PTR_EXIT:							info->exit = NULL;						break;
+		case CPUINFO_PTR_EXECUTE:						info->execute = ks0164_execute;			break;
+		case CPUINFO_PTR_BURN:							info->burn = NULL;						break;
+		case CPUINFO_PTR_DISASSEMBLE:					info->disassemble = ks0164_dasm;		break;
+		case CPUINFO_PTR_IRQ_CALLBACK:					info->irqcallback = ks.irq_callback;	break;
+		case CPUINFO_PTR_INSTRUCTION_COUNTER:			info->icount = &ks0164_ICount;			break;
+		case CPUINFO_PTR_REGISTER_LAYOUT:				info->p = ks0164_reg_layout;			break;
+		case CPUINFO_PTR_WINDOW_LAYOUT:					info->p = ks0164_win_layout;			break;
+
+		case CPUINFO_STR_REGISTER + KS0164_PC:			sprintf(info->s = cpuintrf_temp_str(), "PC:%04X", ks.r[R_PC]); break;
+		case CPUINFO_STR_REGISTER + KS0164_PSW:			sprintf(info->s = cpuintrf_temp_str(), "PSW:%04X", ks.r[R_PSW]); break;
+		case CPUINFO_STR_REGISTER + KS0164_SP:			sprintf(info->s = cpuintrf_temp_str(), "SP:%04X", ks.r[R_SP]); break;
+		case CPUINFO_STR_REGISTER + KS0164_R0:			sprintf(info->s = cpuintrf_temp_str(), "R0:%04X", ks.r[0]); break;
+		case CPUINFO_STR_REGISTER + KS0164_R1:			sprintf(info->s = cpuintrf_temp_str(), "R1:%04X", ks.r[1]); break;
+		case CPUINFO_STR_REGISTER + KS0164_R2:			sprintf(info->s = cpuintrf_temp_str(), "R2:%04X", ks.r[2]); break;
+		case CPUINFO_STR_REGISTER + KS0164_R3:			sprintf(info->s = cpuintrf_temp_str(), "R3:%04X", ks.r[3]); break;
+		case CPUINFO_STR_FLAGS:
+			sprintf(info->s = cpuintrf_temp_str(), "%c %c%c%c%c %x",
+				ks.r[R_PSW] & F_I ? 'I' : '-',
+				ks.r[R_PSW] & F_V ? 'V' : '-',
+				ks.r[R_PSW] & F_C ? 'C' : '-',
+				ks.r[R_PSW] & F_N ? 'N' : '-',
+				ks.r[R_PSW] & F_Z ? 'Z' : '-',
+				ks.r[R_PSW] & 0xf);
+			break;
+		case CPUINFO_STR_NAME:							strcpy(info->s = cpuintrf_temp_str(), "KS0164"); break;
+		case CPUINFO_STR_CORE_FAMILY:					strcpy(info->s = cpuintrf_temp_str(), "Samsung KS0164"); break;
+		case CPUINFO_STR_CORE_VERSION:					strcpy(info->s = cpuintrf_temp_str(), "1.0 (MAME 0.264)"); break;
+		case CPUINFO_STR_CORE_FILE:						strcpy(info->s = cpuintrf_temp_str(), __FILE__); break;
+		case CPUINFO_STR_CORE_CREDITS:					strcpy(info->s = cpuintrf_temp_str(), "Olivier Galibert, David Carne"); break;
+	}
 }

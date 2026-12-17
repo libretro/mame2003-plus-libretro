@@ -7,6 +7,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 data8_t *superqix_videoram;
@@ -29,6 +30,27 @@ data8_t *superqix_bitmapram2 = sq_bitmap_2;
   Callbacks for the TileMap code
 
 ***************************************************************************/
+
+static int superqix_flip;
+
+static void superqix_video_postload(void)
+{
+	flip_screen_set(superqix_flip);
+	tilemap_mark_all_tiles_dirty(bg_tilemap);
+}
+
+void superqix_driver_register_state(void);
+
+static void superqix_video_register_state(void)
+{
+	memory_configure_bank(1, 0, 4, memory_region(REGION_CPU1) + 0x10000, 0x4000);
+	state_save_register_UINT8("superqix", 0, "p_ram", p_ram, 0x200);
+	state_save_register_int("superqix", 0, "gfxbank", &gfxbank);
+	state_save_register_int("superqix", 0, "show_power", &pbillian_show_power);
+	state_save_register_int("superqix", 0, "flip", &superqix_flip);
+	state_save_register_func_postload(superqix_video_postload);
+	superqix_driver_register_state();
+}
 
 static void pb_get_bg_tile_info(int tile_index)
 {
@@ -66,6 +88,7 @@ VIDEO_START( pbillian )
 	if (!bg_tilemap)
 		return 1;
 
+	superqix_video_register_state();
 	return 0;
 }
 
@@ -82,6 +105,11 @@ VIDEO_START( superqix )
 	tilemap_set_transmask(bg_tilemap,0,0xffff,0x0000); /* split type 0 is totally transparent in front half */
 	tilemap_set_transmask(bg_tilemap,1,0x0001,0xfffe); /* split type 1 has pen 0 transparent in front half */
 
+	state_save_register_UINT8("superqix", 0, "bitmapram", sq_bitmap_1, 0x7000);
+	state_save_register_UINT8("superqix", 0, "bitmapram2", sq_bitmap_2, 0x7000);
+	state_save_register_bitmap("superqix", 0, "bitmap1", bitmap1);
+	state_save_register_bitmap("superqix", 0, "bitmap2", bitmap2);
+	superqix_video_register_state();
 	return 0;
 }
 
@@ -93,7 +121,7 @@ VIDEO_START( superqix )
 
 ***************************************************************************/
 
-WRITE_HANDLER( superqix_videoram_w )
+WRITE8_HANDLER( superqix_videoram_w )
 {
 	if (superqix_videoram[offset] != data)
 	{
@@ -102,17 +130,17 @@ WRITE_HANDLER( superqix_videoram_w )
 	}
 }
 
-READ_HANDLER( superqix_bitmapram_r )
+READ8_HANDLER( superqix_bitmapram_r )
 {
 	return superqix_bitmapram[offset];
 }
 
-READ_HANDLER( superqix_bitmapram2_r )
+READ8_HANDLER( superqix_bitmapram2_r )
 {
 	return superqix_bitmapram2[offset];
 }
 
-WRITE_HANDLER( superqix_bitmapram_w )
+WRITE8_HANDLER( superqix_bitmapram_w )
 {
 	
 	if (superqix_bitmapram[offset] != data)
@@ -130,7 +158,7 @@ WRITE_HANDLER( superqix_bitmapram_w )
 superqix_bitmapram[offset]=data;
 }
 
-WRITE_HANDLER( superqix_bitmapram2_w )
+WRITE8_HANDLER( superqix_bitmapram2_w )
 {
 	if (data != superqix_bitmapram2[offset])
 	{
@@ -145,10 +173,8 @@ WRITE_HANDLER( superqix_bitmapram2_w )
 superqix_bitmapram2[offset]=data;
 }
 
-WRITE_HANDLER( pbillian_0410_w )
+WRITE8_HANDLER( pbillian_0410_w )
 {
-	int bankaddress;
-	UINT8 *rom = memory_region(REGION_CPU1);
 
 	/*
 	 -------0  ? [not used]
@@ -162,17 +188,15 @@ WRITE_HANDLER( pbillian_0410_w )
 	coin_counter_w(0,data & 0x02);
 	coin_counter_w(1,data & 0x04);
 
-	bankaddress = 0x10000 + ((data & 0x08) >> 3) * 0x4000;
-	cpu_setbank(1,&rom[bankaddress]);
+	memory_set_bank(1, (data & 0x08) >> 3);
 
 	interrupt_enable_w(0,data & 0x10);
+	superqix_flip = data & 0x20;
 	flip_screen_set(data & 0x20);
 }
 
-WRITE_HANDLER( superqix_0410_w )
+WRITE8_HANDLER( superqix_0410_w )
 {
-	int bankaddress;
-	UINT8 *rom = memory_region(REGION_CPU1);
 
 	/* bits 0-1 select the tile bank */
 	if (gfxbank != (data & 0x03))
@@ -187,8 +211,7 @@ WRITE_HANDLER( superqix_0410_w )
 	interrupt_enable_w(offset,data & 0x08);
 
 	/* bits 4-5 control ROM bank */
-	bankaddress = 0x10000 + ((data & 0x30) >> 4) * 0x4000;
-	cpu_setbank(1,&rom[bankaddress]);
+	memory_set_bank(1, (data & 0x30) >> 4);
 }
 
 

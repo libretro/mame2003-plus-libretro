@@ -52,6 +52,7 @@ Note:	if MAME_DEBUG is defined, pressing Z with:
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "vidhrdw/konamiic.h"
 
@@ -189,7 +190,7 @@ static UINT8 *empty_tiles;
 
 
 /* 8x8x4 tiles only */
-static INLINE void get_tile_info(int tile_index,int layer,data16_t *vram)
+INLINE void get_tile_info(int tile_index,int layer,data16_t *vram)
 {
 	data16_t code;
 	int      table_index;
@@ -227,7 +228,7 @@ static INLINE void get_tile_info(int tile_index,int layer,data16_t *vram)
 
 /* 8x8x4 or 8x8x8 tiles. It's the tile's color that decides: if its low 4
    bits are high ($f,$1f,$2f etc) the tile is 8bpp, otherwise it's 4bpp */
-static INLINE void get_tile_info_8bit(int tile_index,int layer,data16_t *vram)
+INLINE void get_tile_info_8bit(int tile_index,int layer,data16_t *vram)
 {
 	data16_t code;
 	int      table_index;
@@ -270,7 +271,7 @@ static INLINE void get_tile_info_8bit(int tile_index,int layer,data16_t *vram)
 
 /* 16x16x4 or 16x16x8 tiles. It's the tile's color that decides: if its low 4
    bits are high ($f,$1f,$2f etc) the tile is 8bpp, otherwise it's 4bpp */
-static INLINE void get_tile_info_16x16_8bit(int tile_index,int layer,data16_t *vram)
+INLINE void get_tile_info_16x16_8bit(int tile_index,int layer,data16_t *vram)
 {
 	data16_t code;
 	int      table_index;
@@ -312,7 +313,7 @@ static INLINE void get_tile_info_16x16_8bit(int tile_index,int layer,data16_t *v
 }
 
 
-static INLINE void metro_vram_w(offs_t offset,data16_t data,data16_t mem_mask,int layer,data16_t *vram)
+INLINE void metro_vram_w(offs_t offset,data16_t data,data16_t mem_mask,int layer,data16_t *vram)
 {
 	data16_t olddata = vram[offset];
 	data16_t newdata = COMBINE_DATA(&vram[offset]);
@@ -946,4 +947,23 @@ if (keyboard_pressed(KEYCODE_Z))
 			for (i = 0; i < 0x20; i++)
 				metro_draw_sprites(bitmap,cliprect, i);
 	}
+}
+
+
+static void metro_video_postload(void)
+{
+	int i;
+	for (i = 0; i < 3; i++)
+	{
+		if (tilemap[i]) tilemap_mark_all_tiles_dirty(tilemap[i]);
+		if (tilemap_16x16[i]) tilemap_mark_all_tiles_dirty(tilemap_16x16[i]);
+	}
+	if (metro_K053936_tilemap) tilemap_mark_all_tiles_dirty(metro_K053936_tilemap);
+}
+
+void metro_video_register_state(void)
+{
+	if (metro_tiletable_old)
+		state_save_register_UINT16("metro_vid", 0, "tiletable_old", metro_tiletable_old, metro_tiletable_size / 2);
+	state_save_register_func_postload(metro_video_postload);
 }

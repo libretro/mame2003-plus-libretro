@@ -23,24 +23,24 @@ Could be bad dump ('final' romset is made of two sets marked as 'bad' )
 
 data8_t *jcr_textram;
 
-WRITE_HANDLER( snkwave_w );
+WRITE8_HANDLER( snkwave_w );
 
-READ_HANDLER( jcross_background_ram_r );
-WRITE_HANDLER( jcross_background_ram_w );
+READ8_HANDLER( jcross_background_ram_r );
+WRITE8_HANDLER( jcross_background_ram_w );
 
-READ_HANDLER( jcross_text_ram_r );
-WRITE_HANDLER( jcross_text_ram_w );
+READ8_HANDLER( jcross_text_ram_r );
+WRITE8_HANDLER( jcross_text_ram_w );
 
 extern VIDEO_START( jcross );
 extern VIDEO_UPDATE( jcross );
 extern int jcross_vregs[5];
-WRITE_HANDLER( jcross_palettebank_w );
+WRITE8_HANDLER( jcross_palettebank_w );
 
 static int sound_cpu_busy=0;
 
 data8_t *jcr_sharedram;
-static READ_HANDLER(sharedram_r){	return jcr_sharedram[offset];}
-static WRITE_HANDLER(sharedram_w){	jcr_sharedram[offset]=data;}
+static READ8_HANDLER(sharedram_r){	return jcr_sharedram[offset];}
+static WRITE8_HANDLER(sharedram_w){	jcr_sharedram[offset]=data;}
 
 static struct namco_interface snkwave_interface =
 {
@@ -61,102 +61,82 @@ static struct AY8910interface ay8910_interface =
 	{ 0 }
 };
 
-static WRITE_HANDLER( sound_command_w )
+static WRITE8_HANDLER( sound_command_w )
 {
 	sound_cpu_busy = 0x20;
 	soundlatch_w(0, data);
-	cpu_set_irq_line(2, IRQ_LINE_NMI, PULSE_LINE);
+	cpunum_set_input_line(2, INPUT_LINE_NMI, PULSE_LINE);
 }
 
-static READ_HANDLER( sound_command_r )
+static READ8_HANDLER( sound_command_r )
 {
 	sound_cpu_busy = 0;
 	return(soundlatch_r(0));
 }
 
-static READ_HANDLER( sound_nmi_ack_r )
+static READ8_HANDLER( sound_nmi_ack_r )
 {
-	cpu_set_nmi_line(2, CLEAR_LINE);
+	cpunum_set_input_line(2, INPUT_LINE_NMI, CLEAR_LINE);
 	return 0;
 }
 
-static READ_HANDLER( jcross_port_0_r )
+static READ8_HANDLER( jcross_port_0_r )
 {
 	return(input_port_0_r(0) | sound_cpu_busy);
 }
 
-static WRITE_HANDLER(jcross_vregs0_w){jcross_vregs[0]=data;}
-static WRITE_HANDLER(jcross_vregs1_w){jcross_vregs[1]=data;}
-static WRITE_HANDLER(jcross_vregs2_w){jcross_vregs[2]=data;}
-static WRITE_HANDLER(jcross_vregs3_w){jcross_vregs[3]=data;}
-static WRITE_HANDLER(jcross_vregs4_w){jcross_vregs[4]=data;}
+static WRITE8_HANDLER(jcross_vregs0_w){jcross_vregs[0]=data;}
+static WRITE8_HANDLER(jcross_vregs1_w){jcross_vregs[1]=data;}
+static WRITE8_HANDLER(jcross_vregs2_w){jcross_vregs[2]=data;}
+static WRITE8_HANDLER(jcross_vregs3_w){jcross_vregs[3]=data;}
+static WRITE8_HANDLER(jcross_vregs4_w){jcross_vregs[4]=data;}
 
 
-static MEMORY_READ_START( readmem_sound )
-	{ 0x0000, 0x3fff, MRA_ROM },
-	{ 0x8000,0x87ff,MRA_RAM },
-	{ 0xa000, 0xa000, sound_command_r },
-	{ 0xc000, 0xc000, sound_nmi_ack_r },
-	MEMORY_END
+static ADDRESS_MAP_START( map_sound, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM) AM_BASE(&namco_wavedata)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM
+	AM_RANGE(0xa000, 0xa000) AM_READ(sound_command_r)
+	AM_RANGE(0xc000, 0xc000) AM_READ(sound_nmi_ack_r)
+	AM_RANGE(0xe000, 0xe000) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0xe001, 0xe001) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0xe002, 0xe007) AM_WRITE(snkwave_w)
+	AM_RANGE(0xe008, 0xe008) AM_WRITE(AY8910_control_port_1_w)
+	AM_RANGE(0xe009, 0xe009) AM_WRITE(AY8910_write_port_1_w)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem_sound )
-	{ 0x0000, 0x3fff, MWA_ROM, &namco_wavedata },
-	{ 0x8000, 0x87ff,MWA_RAM },
-	{ 0xe000, 0xe000, AY8910_control_port_0_w },
-	{ 0xe001, 0xe001, AY8910_write_port_0_w },
-	{ 0xe002, 0xe007, snkwave_w },
-	{ 0xe008, 0xe008, AY8910_control_port_1_w },
-	{ 0xe009, 0xe009, AY8910_write_port_1_w },
+static ADDRESS_MAP_START( map_CPUA, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x9fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xa000, 0xa000) AM_READ(jcross_port_0_r)
+	AM_RANGE(0xa100, 0xa100) AM_READ(input_port_1_r)
+	AM_RANGE(0xa200, 0xa200) AM_READ(input_port_2_r)
+	AM_RANGE(0xa300, 0xa300) AM_WRITE(sound_command_w)
+	AM_RANGE(0xa400, 0xa400) AM_READ(input_port_3_r)
+	AM_RANGE(0xa500, 0xa500) AM_READ(input_port_4_r)
+	AM_RANGE(0xa600, 0xa600) AM_WRITE(jcross_palettebank_w)
+	AM_RANGE(0xa700, 0xa700) AM_READWRITE(snk_cpuB_nmi_trigger_r, snk_cpuA_nmi_ack_w)
+	AM_RANGE(0xd300, 0xd300) AM_WRITE(jcross_vregs0_w)
+	AM_RANGE(0xd400, 0xd400) AM_WRITE(jcross_vregs1_w)
+	AM_RANGE(0xd500, 0xd500) AM_WRITE(jcross_vregs2_w)
+	AM_RANGE(0xd600, 0xd600) AM_WRITE(jcross_vregs3_w)
+	AM_RANGE(0xd700, 0xd700) AM_WRITE(jcross_vregs4_w)
+	AM_RANGE(0xd800, 0xdfff) AM_READWRITE(sharedram_r, sharedram_w) AM_BASE(&jcr_sharedram)
+	AM_RANGE(0xf000, 0xf3ff) AM_READ(jcross_text_ram_r)
+	AM_RANGE(0xe000, 0xefff) AM_READWRITE(jcross_background_ram_r, jcross_background_ram_w) AM_BASE(&videoram)
+	AM_RANGE(0xf000, 0xf3ff) AM_WRITE(jcross_text_ram_w) AM_BASE(&jcr_textram)
+	AM_RANGE(0xf400, 0xffff) AM_RAM
+ADDRESS_MAP_END
 
-MEMORY_END
+static ADDRESS_MAP_START( map_CPUB, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xa700, 0xa700) AM_READWRITE(snk_cpuA_nmi_trigger_r, snk_cpuB_nmi_ack_w)
+	AM_RANGE(0xc000, 0xc7ff) AM_READWRITE(sharedram_r, sharedram_w)
+	AM_RANGE(0xc800, 0xd7ff) AM_READ(jcross_background_ram_r) /* unknown ??? */
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( readmem_CPUA )
-	{ 0x0000, 0x9fff, MRA_ROM },
-	{ 0xa000, 0xa000, jcross_port_0_r },
-	{ 0xa100, 0xa100, input_port_1_r },
-	{ 0xa200, 0xa200, input_port_2_r },
-	{ 0xa400, 0xa400, input_port_3_r },
-	{ 0xa500, 0xa500, input_port_4_r },
-	{ 0xa700, 0xa700, snk_cpuB_nmi_trigger_r  },
-	{ 0xd800, 0xdfff, sharedram_r },
-	{ 0xf000, 0xf3ff, jcross_text_ram_r },
-  	{ 0xe000, 0xefff, jcross_background_ram_r },
-	{ 0xf400, 0xffff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem_CPUA )
-	{ 0x0000, 0x9fff, MWA_ROM },
-	{ 0xa300, 0xa300, sound_command_w },
-	{ 0xa600, 0xa600, jcross_palettebank_w },
-	{ 0xa700, 0xa700, snk_cpuA_nmi_ack_w},
-	{ 0xd300, 0xd300, jcross_vregs0_w},
-	{ 0xd400, 0xd400, jcross_vregs1_w},
-	{ 0xd500, 0xd500, jcross_vregs2_w},
-	{ 0xd600, 0xd600, jcross_vregs3_w},
-	{ 0xd700, 0xd700, jcross_vregs4_w},
- 	{ 0xd800, 0xdfff, sharedram_w, &jcr_sharedram },
-	{ 0xe000, 0xefff, jcross_background_ram_w, &videoram },
-	{ 0xf000, 0xf3ff, jcross_text_ram_w, &jcr_textram},
-	{ 0xf400, 0xffff, MWA_RAM },
-
-MEMORY_END
-
-static MEMORY_READ_START( readmem_CPUB )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0xa700, 0xa700, snk_cpuA_nmi_trigger_r },
-  	{ 0xc000, 0xc7ff, sharedram_r },
-	{ 0xc800, 0xd7ff, jcross_background_ram_r }, /* unknown ??? */
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem_CPUB )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0xa700, 0xa700, snk_cpuB_nmi_ack_w  },
-  	{ 0xc000, 0xc7ff, sharedram_w },
-MEMORY_END
-
-static PORT_READ_START( readport_sound )
-	{ 0x0000, 0x0000, MRA_NOP },
-PORT_END
+static ADDRESS_MAP_START( sound_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x0000, 0x0000) AM_READ(MRA8_NOP)
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( jcross )
@@ -293,17 +273,17 @@ static struct GfxDecodeInfo jcross_gfxdecodeinfo[] =
 static MACHINE_DRIVER_START( jcross )
 
 	MDRV_CPU_ADD(Z80, 3360000)
-	MDRV_CPU_MEMORY(readmem_CPUA,writemem_CPUA)
+	MDRV_CPU_PROGRAM_MAP(map_CPUA, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 3360000)
-	MDRV_CPU_MEMORY(readmem_CPUB,writemem_CPUB)
+	MDRV_CPU_PROGRAM_MAP(map_CPUB, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(readmem_sound,writemem_sound)
-	MDRV_CPU_PORTS(readport_sound,0)
+	MDRV_CPU_PROGRAM_MAP(map_sound, 0)
+	MDRV_CPU_IO_MAP(sound_portmap,0)
 	MDRV_CPU_PERIODIC_INT(irq0_line_hold, 244)
 
 	MDRV_FRAMES_PER_SECOND(61)

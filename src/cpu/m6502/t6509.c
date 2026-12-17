@@ -24,7 +24,7 @@
  *****************************************************************************/
 
 #undef	OP
-#define OP(nn) static INLINE void m6509_##nn(void)
+#define OP(nn) INLINE void m6509_##nn(void)
 
 OP(00) {		  m6509_ICount -= 7;		 BRK;		  } /* 7 BRK */
 OP(20) {		  m6509_ICount -= 6;		 JSR;		  } /* 6 JSR */
@@ -348,3 +348,5 @@ static void (*insn6509[0x100])(void) = {
 	m6509_f0,m6509_f1,m6509_f2,m6509_f3,m6509_f4,m6509_f5,m6509_f6,m6509_f7,
 	m6509_f8,m6509_f9,m6509_fa,m6509_fb,m6509_fc,m6509_fd,m6509_fe,m6509_ff
 };
+
+

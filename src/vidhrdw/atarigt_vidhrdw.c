@@ -20,6 +20,7 @@
 
 
 #include "driver.h"
+#include "state.h"
 #include "machine/atarigen.h"
 #include "atarigt.h"
 
@@ -109,6 +110,26 @@ static UINT32 atarigt_playfield_scan(UINT32 col, UINT32 row, UINT32 num_cols, UI
  *
  *************************************/
 
+static void atarigt_video_postload(void)
+{
+	int address;
+
+	tram_checksum = 0;
+	for (address = 0x10000; address < 0x14000; address++)
+		tram_checksum += atarigt_colorram[address];
+	for (address = 0x20000; address < 0x28000; address++)
+	{
+		expanded_mram[0 * MRAM_ENTRIES + (address & 0x7fff)] = (atarigt_colorram[address] >> 8) << rshift;
+		expanded_mram[1 * MRAM_ENTRIES + (address & 0x7fff)] = (atarigt_colorram[address] & 0xff) << gshift;
+	}
+	for (address = 0x30000; address < 0x38000; address++)
+		expanded_mram[2 * MRAM_ENTRIES + (address & 0x7fff)] = (atarigt_colorram[address] & 0xff) << bshift;
+
+	tilemap_set_scrollx(atarigen_playfield_tilemap, 0, playfield_xscroll);
+	tilemap_set_scrolly(atarigen_playfield_tilemap, 0, playfield_yscroll);
+	tilemap_mark_all_tiles_dirty(atarigen_playfield_tilemap);
+}
+
 VIDEO_START( atarigt )
 {
 	extern UINT32 direct_rgb_components[3];
@@ -179,6 +200,13 @@ VIDEO_START( atarigt )
 	playfield_yscroll = 0;
 	tram_checksum = 0;
 	memset(atarigt_colorram, 0, 0x80000);
+
+	state_save_register_UINT16("atarigt_vid", 0, "colorram", atarigt_colorram, 0x80000/2);
+	state_save_register_UINT8("atarigt_vid", 0, "playfield_tile_bank", &playfield_tile_bank, 1);
+	state_save_register_UINT8("atarigt_vid", 0, "playfield_color_bank", &playfield_color_bank, 1);
+	state_save_register_UINT16("atarigt_vid", 0, "playfield_xscroll", &playfield_xscroll, 1);
+	state_save_register_UINT16("atarigt_vid", 0, "playfield_yscroll", &playfield_yscroll, 1);
+	state_save_register_func_postload(atarigt_video_postload);
 	return 0;
 }
 

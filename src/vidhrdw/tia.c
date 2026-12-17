@@ -5,9 +5,10 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include <math.h>
 
-extern WRITE_HANDLER( tia_sound_w );
+extern WRITE8_HANDLER( tia_sound_w );
 
 static UINT32 frame_cycles;
 static UINT32 paddle_cycles;
@@ -211,6 +212,59 @@ VIDEO_START( tia )
 		return 1;
 	if (helper[1] == NULL)
 		return 1;
+
+	state_save_register_UINT32("tia_video", 0, "frame_cycles", &frame_cycles, 1);
+	state_save_register_UINT32("tia_video", 0, "paddle_cycles", &paddle_cycles, 1);
+	state_save_register_int("tia_video", 0, "horzP0", &horzP0);
+	state_save_register_int("tia_video", 0, "horzP1", &horzP1);
+	state_save_register_int("tia_video", 0, "horzM0", &horzM0);
+	state_save_register_int("tia_video", 0, "horzM1", &horzM1);
+	state_save_register_int("tia_video", 0, "horzBL", &horzBL);
+	state_save_register_int("tia_video", 0, "current_bitmap", &current_bitmap);
+	state_save_register_int("tia_video", 0, "prev_x", &prev_x);
+	state_save_register_int("tia_video", 0, "prev_y", &prev_y);
+	state_save_register_UINT8("tia_video", 0, "VSYNC", &VSYNC, 1);
+	state_save_register_UINT8("tia_video", 0, "VBLANK", &VBLANK, 1);
+	state_save_register_UINT8("tia_video", 0, "COLUP0", &COLUP0, 1);
+	state_save_register_UINT8("tia_video", 0, "COLUP1", &COLUP1, 1);
+	state_save_register_UINT8("tia_video", 0, "COLUBK", &COLUBK, 1);
+	state_save_register_UINT8("tia_video", 0, "COLUPF", &COLUPF, 1);
+	state_save_register_UINT8("tia_video", 0, "CTRLPF", &CTRLPF, 1);
+	state_save_register_UINT8("tia_video", 0, "GRP0", &GRP0, 1);
+	state_save_register_UINT8("tia_video", 0, "GRP1", &GRP1, 1);
+	state_save_register_UINT8("tia_video", 0, "REFP0", &REFP0, 1);
+	state_save_register_UINT8("tia_video", 0, "REFP1", &REFP1, 1);
+	state_save_register_UINT8("tia_video", 0, "HMP0", &HMP0, 1);
+	state_save_register_UINT8("tia_video", 0, "HMP1", &HMP1, 1);
+	state_save_register_UINT8("tia_video", 0, "HMM0", &HMM0, 1);
+	state_save_register_UINT8("tia_video", 0, "HMM1", &HMM1, 1);
+	state_save_register_UINT8("tia_video", 0, "HMBL", &HMBL, 1);
+	state_save_register_UINT8("tia_video", 0, "VDELP0", &VDELP0, 1);
+	state_save_register_UINT8("tia_video", 0, "VDELP1", &VDELP1, 1);
+	state_save_register_UINT8("tia_video", 0, "VDELBL", &VDELBL, 1);
+	state_save_register_UINT8("tia_video", 0, "NUSIZ0", &NUSIZ0, 1);
+	state_save_register_UINT8("tia_video", 0, "NUSIZ1", &NUSIZ1, 1);
+	state_save_register_UINT8("tia_video", 0, "ENAM0", &ENAM0, 1);
+	state_save_register_UINT8("tia_video", 0, "ENAM1", &ENAM1, 1);
+	state_save_register_UINT8("tia_video", 0, "ENABL", &ENABL, 1);
+	state_save_register_UINT8("tia_video", 0, "CXM0P", &CXM0P, 1);
+	state_save_register_UINT8("tia_video", 0, "CXM1P", &CXM1P, 1);
+	state_save_register_UINT8("tia_video", 0, "CXP0FB", &CXP0FB, 1);
+	state_save_register_UINT8("tia_video", 0, "CXP1FB", &CXP1FB, 1);
+	state_save_register_UINT8("tia_video", 0, "CXM0FB", &CXM0FB, 1);
+	state_save_register_UINT8("tia_video", 0, "CXM1FB", &CXM1FB, 1);
+	state_save_register_UINT8("tia_video", 0, "CXBLPF", &CXBLPF, 1);
+	state_save_register_UINT8("tia_video", 0, "CXPPMM", &CXPPMM, 1);
+	state_save_register_UINT8("tia_video", 0, "RESMP0", &RESMP0, 1);
+	state_save_register_UINT8("tia_video", 0, "RESMP1", &RESMP1, 1);
+	state_save_register_UINT8("tia_video", 0, "PF0", &PF0, 1);
+	state_save_register_UINT8("tia_video", 0, "PF1", &PF1, 1);
+	state_save_register_UINT8("tia_video", 0, "PF2", &PF2, 1);
+	state_save_register_UINT8("tia_video", 0, "INPT4", &INPT4, 1);
+	state_save_register_UINT8("tia_video", 0, "INPT5", &INPT5, 1);
+	state_save_register_UINT8("tia_video", 0, "prevGRP0", &prevGRP0, 1);
+	state_save_register_UINT8("tia_video", 0, "prevGRP1", &prevGRP1, 1);
+	state_save_register_UINT8("tia_video", 0, "prevENABL", &prevENABL, 1);
 
 	return 0;
 }
@@ -569,7 +623,7 @@ static void button_callback(int dummy)
 }
 
 
-static WRITE_HANDLER( WSYNC_w )
+static WRITE8_HANDLER( WSYNC_w )
 {
 	int cycles = activecpu_gettotalcycles() - frame_cycles;
 
@@ -580,7 +634,7 @@ static WRITE_HANDLER( WSYNC_w )
 }
 
 
-static WRITE_HANDLER( VSYNC_w )
+static WRITE8_HANDLER( VSYNC_w )
 {
 	if (data & 2)
 	{
@@ -603,7 +657,7 @@ static WRITE_HANDLER( VSYNC_w )
 }
 
 
-static WRITE_HANDLER( VBLANK_w )
+static WRITE8_HANDLER( VBLANK_w )
 {
 	if (data & 0x80)
 	{
@@ -614,7 +668,7 @@ static WRITE_HANDLER( VBLANK_w )
 }
 
 
-static WRITE_HANDLER( HMOVE_w )
+static WRITE8_HANDLER( HMOVE_w )
 {
 	int curr_x = current_x();
 	int curr_y = current_y();
@@ -654,13 +708,13 @@ static WRITE_HANDLER( HMOVE_w )
 }
 
 
-static WRITE_HANDLER( RSYNC_w )
+static WRITE8_HANDLER( RSYNC_w )
 {
 	/* this address is used in chip testing */
 }
 
 
-static WRITE_HANDLER( HMCLR_w )
+static WRITE8_HANDLER( HMCLR_w )
 {
 	HMP0 = 0;
 	HMP1 = 0;
@@ -670,7 +724,7 @@ static WRITE_HANDLER( HMCLR_w )
 }
 
 
-static WRITE_HANDLER( CXCLR_w )
+static WRITE8_HANDLER( CXCLR_w )
 {
 	CXM0P = 0;
 	CXM1P = 0;
@@ -683,7 +737,7 @@ static WRITE_HANDLER( CXCLR_w )
 }
 
 
-static WRITE_HANDLER( RESP0_w )
+static WRITE8_HANDLER( RESP0_w )
 {
 	horzP0 = current_x();
 
@@ -698,7 +752,7 @@ static WRITE_HANDLER( RESP0_w )
 }
 
 
-static WRITE_HANDLER( RESP1_w )
+static WRITE8_HANDLER( RESP1_w )
 {
 	horzP1 = current_x();
 
@@ -713,7 +767,7 @@ static WRITE_HANDLER( RESP1_w )
 }
 
 
-static WRITE_HANDLER( RESM0_w )
+static WRITE8_HANDLER( RESM0_w )
 {
 	horzM0 = current_x();
 
@@ -728,7 +782,7 @@ static WRITE_HANDLER( RESM0_w )
 }
 
 
-static WRITE_HANDLER( RESM1_w )
+static WRITE8_HANDLER( RESM1_w )
 {
 	horzM1 = current_x();
 
@@ -743,7 +797,7 @@ static WRITE_HANDLER( RESM1_w )
 }
 
 
-static WRITE_HANDLER( RESBL_w )
+static WRITE8_HANDLER( RESBL_w )
 {
 	horzBL = current_x();
 
@@ -758,7 +812,7 @@ static WRITE_HANDLER( RESBL_w )
 }
 
 
-static WRITE_HANDLER( RESMP0_w )
+static WRITE8_HANDLER( RESMP0_w )
 {
 	if (RESMP0 & 2)
 	{
@@ -769,7 +823,7 @@ static WRITE_HANDLER( RESMP0_w )
 }
 
 
-static WRITE_HANDLER( RESMP1_w )
+static WRITE8_HANDLER( RESMP1_w )
 {
 	if (RESMP1 & 2)
 	{
@@ -780,7 +834,7 @@ static WRITE_HANDLER( RESMP1_w )
 }
 
 
-static WRITE_HANDLER( GRP0_w )
+static WRITE8_HANDLER( GRP0_w )
 {
 	prevGRP1 = GRP1;
 
@@ -788,7 +842,7 @@ static WRITE_HANDLER( GRP0_w )
 }
 
 
-static WRITE_HANDLER( GRP1_w )
+static WRITE8_HANDLER( GRP1_w )
 {
 	prevGRP0 = GRP0;
 
@@ -798,7 +852,7 @@ static WRITE_HANDLER( GRP1_w )
 }
 
 
-static READ_HANDLER( INPT_r )
+static READ8_HANDLER( INPT_r )
 {
 	UINT32 elapsed = activecpu_gettotalcycles() - paddle_cycles;
 
@@ -806,7 +860,7 @@ static READ_HANDLER( INPT_r )
 }
 
 
-READ_HANDLER( tia_r )
+READ8_HANDLER( tia_r )
 {
 	UINT8 data = 0;
 
@@ -851,7 +905,7 @@ READ_HANDLER( tia_r )
 }
 
 
-WRITE_HANDLER( tia_w )
+WRITE8_HANDLER( tia_w )
 {
 	static const int delay[0x40] =
 	{

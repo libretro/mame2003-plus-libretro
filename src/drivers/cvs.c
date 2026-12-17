@@ -83,6 +83,7 @@ Hardware Info
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "cpu/s2650/s2650.h"
 #include "sound/tms5110.h"
@@ -91,7 +92,6 @@ INTERRUPT_GEN( cvs_interrupt );
 PALETTE_INIT( cvs );
 VIDEO_UPDATE( cvs );
 VIDEO_START( cvs );
-int  s2650_get_flag(void);
 
 extern unsigned char *dirty_character;
 extern unsigned char *character_1_ram;
@@ -102,35 +102,35 @@ extern unsigned char *cvs_s2636_1_ram;
 extern unsigned char *cvs_s2636_2_ram;
 extern unsigned char *cvs_s2636_3_ram;
 
-WRITE_HANDLER( cvs_videoram_w );
-WRITE_HANDLER( cvs_bullet_w );
-WRITE_HANDLER( cvs_2636_1_w );
-WRITE_HANDLER( cvs_2636_2_w );
-WRITE_HANDLER( cvs_2636_3_w );
-WRITE_HANDLER( cvs_scroll_w );
-WRITE_HANDLER( cvs_video_fx_w );
+WRITE8_HANDLER( cvs_videoram_w );
+WRITE8_HANDLER( cvs_bullet_w );
+WRITE8_HANDLER( cvs_2636_1_w );
+WRITE8_HANDLER( cvs_2636_2_w );
+WRITE8_HANDLER( cvs_2636_3_w );
+WRITE8_HANDLER( cvs_scroll_w );
+WRITE8_HANDLER( cvs_video_fx_w );
 
-READ_HANDLER( cvs_collision_r );
-READ_HANDLER( cvs_collision_clear );
-READ_HANDLER( cvs_videoram_r );
-READ_HANDLER( cvs_bullet_r );
-READ_HANDLER( cvs_2636_1_r );
-READ_HANDLER( cvs_2636_2_r );
-READ_HANDLER( cvs_2636_3_r );
-READ_HANDLER( cvs_character_mode_r );
+READ8_HANDLER( cvs_collision_r );
+READ8_HANDLER( cvs_collision_clear );
+READ8_HANDLER( cvs_videoram_r );
+READ8_HANDLER( cvs_bullet_r );
+READ8_HANDLER( cvs_2636_1_r );
+READ8_HANDLER( cvs_2636_2_r );
+READ8_HANDLER( cvs_2636_3_r );
+READ8_HANDLER( cvs_character_mode_r );
 
 /***************************************************************************
 	S2650 Memory Mirroring calls
 ***************************************************************************/
 
-READ_HANDLER( cvs_mirror_r )
+READ8_HANDLER( cvs_mirror_r )
 {
-	return cpu_readmem16(0x1400+offset);
+	return program_read_byte_8(0x1400+offset);
 }
 
-WRITE_HANDLER( cvs_mirror_w )
+WRITE8_HANDLER( cvs_mirror_w )
 {
-	cpu_writemem16(0x1400+offset,data);
+	program_write_byte_8(0x1400+offset,data);
 }
 
 /***************************************************************************
@@ -139,6 +139,12 @@ WRITE_HANDLER( cvs_mirror_w )
 
 static int speech_rom_address = 0;
 static int speech_rom_bit = 0;
+
+static MACHINE_INIT( cvs )
+{
+	state_save_register_int("cvs", 0, "speech_rom_address", &speech_rom_address);
+	state_save_register_int("cvs", 0, "speech_rom_bit", &speech_rom_bit);
+}
 
 static void start_talking (void)
 {
@@ -167,7 +173,7 @@ static void reset_talking (void)
     speech_rom_bit     = 0x0;
 }
 
-WRITE_HANDLER( control_port_w )
+WRITE8_HANDLER( control_port_w )
 {
 	/* Controls both Speech and Effects */
 
@@ -176,7 +182,7 @@ WRITE_HANDLER( control_port_w )
     /* Sample CPU write - Causes interrupt if bit 7 set */
 
     soundlatch_w(0,data);
-	if(data & 0x80) cpu_set_irq_line(1,3,HOLD_LINE);
+	if(data & 0x80) cpunum_set_input_line(1,3,HOLD_LINE);
 
 
     /* Speech CPU stuff */
@@ -220,7 +226,7 @@ int cvs_speech_rom_read_bit(void)
 	return bit;
 }
 
-WRITE_HANDLER( cvs_DAC2_w )
+WRITE8_HANDLER( cvs_DAC2_w )
 {
     /* 4 Bit DAC - 4 memory locations used */
 
@@ -232,7 +238,7 @@ WRITE_HANDLER( cvs_DAC2_w )
 	DAC_1_data_w(0,DAC_Value);
 }
 
-READ_HANDLER( CVS_393hz_Clock_r )
+READ8_HANDLER( CVS_393hz_Clock_r )
 {
   	if(cpu_scalebyfcount(6) & 1) return 0x80;
     else return 0;
@@ -252,83 +258,49 @@ static struct DACinterface dac_interface =
 	{ 100 }
 };
 
-static MEMORY_READ_START( cvs_readmem )
-	{ 0x0000, 0x13ff, MRA_ROM },
-	{ 0x2000, 0x33ff, MRA_ROM },
-	{ 0x4000, 0x53ff, MRA_ROM },
-	{ 0x6000, 0x73ff, MRA_ROM },
-    { 0x1400, 0x14ff, cvs_bullet_r },
-    { 0x1500, 0x15ff, cvs_2636_3_r },
-    { 0x1600, 0x16ff, cvs_2636_2_r },
-    { 0x1700, 0x17ff, cvs_2636_1_r },
-	{ 0x1800, 0x1bff, cvs_videoram_r },
-    { 0x1c00, 0x1fff, MRA_RAM },
-	{ 0x3400, 0x3fff, cvs_mirror_r },
-	{ 0x5400, 0x5fff, cvs_mirror_r },
-	{ 0x7400, 0x7fff, cvs_mirror_r },
-MEMORY_END
+static ADDRESS_MAP_START( cvs_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x13ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x2000, 0x33ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x4000, 0x53ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x6000, 0x73ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x1400, 0x14ff) AM_READWRITE(cvs_bullet_r, cvs_bullet_w) AM_BASE(&bullet_ram)
+	AM_RANGE(0x1500, 0x15ff) AM_READWRITE(cvs_2636_3_r, cvs_2636_3_w) AM_BASE(&cvs_s2636_3_ram)
+	AM_RANGE(0x1600, 0x16ff) AM_READWRITE(cvs_2636_2_r, cvs_2636_2_w) AM_BASE(&cvs_s2636_2_ram)
+	AM_RANGE(0x1700, 0x17ff) AM_READWRITE(cvs_2636_1_r, cvs_2636_1_w) AM_BASE(&cvs_s2636_1_ram)
+	AM_RANGE(0x1800, 0x1bff) AM_READWRITE(cvs_videoram_r, cvs_videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0x1c00, 0x1fff) AM_RAM
+	AM_RANGE(0x3400, 0x3fff) AM_READWRITE(cvs_mirror_r, cvs_mirror_w)
+	AM_RANGE(0x5400, 0x5fff) AM_READWRITE(cvs_mirror_r, cvs_mirror_w)
+	AM_RANGE(0x7400, 0x7fff) AM_READWRITE(cvs_mirror_r, cvs_mirror_w)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( cvs_writemem )
-	{ 0x0000, 0x13ff, MWA_ROM },
-	{ 0x2000, 0x33ff, MWA_ROM },
-	{ 0x4000, 0x53ff, MWA_ROM },
-	{ 0x6000, 0x73ff, MWA_ROM },
-    { 0x1400, 0x14ff, cvs_bullet_w, &bullet_ram },
-    { 0x1500, 0x15ff, cvs_2636_3_w, &cvs_s2636_3_ram },
-    { 0x1600, 0x16ff, cvs_2636_2_w, &cvs_s2636_2_ram },
-    { 0x1700, 0x17ff, cvs_2636_1_w, &cvs_s2636_1_ram },
-	{ 0x1800, 0x1bff, cvs_videoram_w, &videoram, &videoram_size },
-    { 0x1c00, 0x1fff, MWA_RAM },
-	{ 0x3400, 0x3fff, cvs_mirror_w },
-	{ 0x5400, 0x5fff, cvs_mirror_w },
-	{ 0x7400, 0x7fff, cvs_mirror_w },
+static ADDRESS_MAP_START( cvs_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x000, 0x000) AM_READ(input_port_0_r)
+	AM_RANGE(0, 0xff) AM_WRITE(cvs_scroll_w)
+    AM_RANGE(0x002, 0x002) AM_READ(input_port_1_r)
+	AM_RANGE(0x003, 0x003) AM_READ(input_port_2_r)
+    AM_RANGE(0x004, 0x004) AM_READ(input_port_3_r)
+	AM_RANGE(0x006, 0x006) AM_READ(input_port_4_r)		/* Dip 1*/
+	AM_RANGE(0x007, 0x007) AM_READ(input_port_5_r)		/* Dip 2*/
+    AM_RANGE(0x010, 0x0ff) AM_READ(cvs_character_mode_r)	/* Programmable Character Settings*/
+	AM_RANGE(S2650_DATA_PORT, S2650_DATA_PORT) AM_READ(cvs_collision_clear)
+	AM_RANGE(S2650_CTRL_PORT, S2650_CTRL_PORT) AM_READWRITE(cvs_collision_r, control_port_w)
+    AM_RANGE(S2650_SENSE_PORT, S2650_SENSE_PORT) AM_READ(input_port_6_r)
+	AM_RANGE(S2650_DATA_PORT, S2650_DATA_PORT) AM_WRITE(cvs_video_fx_w)
+ADDRESS_MAP_END
 
-    /** Not real addresses, just memory blocks **/
+static ADDRESS_MAP_START( cvs_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x1000, 0x107f) AM_RAM
+    AM_RANGE(0x1800, 0x1800) AM_READ(soundlatch_r)
+    AM_RANGE(0x1840, 0x1840) AM_WRITE(DAC_0_data_w)
+    AM_RANGE(0x1880, 0x1883) AM_WRITE(cvs_DAC2_w)
+    AM_RANGE(0x1884, 0x1887) AM_WRITE(MWA8_NOP)		/* Not connected to anything */
+ADDRESS_MAP_END
 
-    { 0x8000, 0x83ff, MWA_RAM, &character_1_ram },	/* same bitplane */
-    { 0x8800, 0x8bff, MWA_RAM, &character_2_ram },	/* separation as */
-    { 0x9000, 0x93ff, MWA_RAM, &character_3_ram },	/* rom character */
-	{ 0x9400, 0x97ff, MWA_RAM, &colorram },
-    { 0x9800, 0x98ff, MWA_RAM, &paletteram },
-    { 0x9900, 0x99ff, MWA_RAM, &dirty_character },
-MEMORY_END
-
-static PORT_READ_START( cvs_readport )
-	{ 0x000, 0x000, input_port_0_r },
-    { 0x002, 0x002, input_port_1_r },
-	{ 0x003, 0x003, input_port_2_r },
-    { 0x004, 0x004, input_port_3_r },
-	{ 0x006, 0x006, input_port_4_r },		/* Dip 1*/
-	{ 0x007, 0x007, input_port_5_r },		/* Dip 2*/
-    { 0x010, 0x0ff, cvs_character_mode_r },	/* Programmable Character Settings*/
-	{ S2650_DATA_PORT, S2650_DATA_PORT, cvs_collision_clear },
-	{ S2650_CTRL_PORT, S2650_CTRL_PORT, cvs_collision_r },
-    { S2650_SENSE_PORT, S2650_SENSE_PORT, input_port_6_r },
-PORT_END
-
-static PORT_WRITE_START( cvs_writeport )
-	{ 0              , 0xff           , cvs_scroll_w },
-	{ S2650_CTRL_PORT, S2650_CTRL_PORT, control_port_w },
-	{ S2650_DATA_PORT, S2650_DATA_PORT, cvs_video_fx_w },
-PORT_END
-
-static MEMORY_READ_START( cvs_sound_readmem )
-	{ 0x0000, 0x0fff, MRA_ROM },
-    { 0x1000, 0x107f, MRA_RAM },
-    { 0x1800, 0x1800, soundlatch_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( cvs_sound_writemem )
-	{ 0x0000, 0x0fff, MWA_ROM },
-    { 0x1000, 0x107f, MWA_RAM },
-    { 0x1840, 0x1840, DAC_0_data_w },
-    { 0x1880, 0x1883, cvs_DAC2_w },
-    { 0x1884, 0x1887, MWA_NOP },		/* Not connected to anything */
-MEMORY_END
-
-static PORT_READ_START( cvs_sound_readport )
-    { S2650_SENSE_PORT, S2650_SENSE_PORT, CVS_393hz_Clock_r },
-PORT_END
+static ADDRESS_MAP_START( cvs_sound_portmap, ADDRESS_SPACE_IO, 8 )
+    AM_RANGE(S2650_SENSE_PORT, S2650_SENSE_PORT) AM_READ(CVS_393hz_Clock_r)
+ADDRESS_MAP_END
 
 INPUT_PORTS_START( cvs )
 
@@ -437,14 +409,14 @@ static MACHINE_DRIVER_START( cvs )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(S2650,894886.25/3)
-	MDRV_CPU_MEMORY(cvs_readmem,cvs_writemem)
-	MDRV_CPU_PORTS(cvs_readport,cvs_writeport)
+	MDRV_CPU_PROGRAM_MAP(cvs_map, 0)
+	MDRV_CPU_IO_MAP(cvs_portmap, 0)
 	MDRV_CPU_VBLANK_INT(cvs_interrupt,1)
 
 	MDRV_CPU_ADD(S2650,894886.25/3)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(cvs_sound_readmem,cvs_sound_writemem)
-	MDRV_CPU_PORTS(cvs_sound_readport,0)
+	MDRV_CPU_PROGRAM_MAP(cvs_sound_map, 0)
+	MDRV_CPU_IO_MAP(cvs_sound_portmap,0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(1000)
@@ -458,6 +430,7 @@ static MACHINE_DRIVER_START( cvs )
 	MDRV_COLORTABLE_LENGTH(4096)
 
 	MDRV_PALETTE_INIT(cvs)
+	MDRV_MACHINE_INIT(cvs)
 	MDRV_VIDEO_START(cvs)
 	MDRV_VIDEO_UPDATE(cvs)
 

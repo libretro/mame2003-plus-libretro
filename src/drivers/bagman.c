@@ -57,20 +57,21 @@ I/O C  ;AY-3-8910 Data Read Reg.
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "sound/tms5110.h"
 
 
-extern READ_HANDLER( bagman_pal16r6_r );
+extern READ8_HANDLER( bagman_pal16r6_r );
 extern MACHINE_INIT( bagman );
-extern WRITE_HANDLER( bagman_pal16r6_w );
+extern WRITE8_HANDLER( bagman_pal16r6_w );
 
 
 extern UINT8 *bagman_video_enable;
 
-extern WRITE_HANDLER( bagman_videoram_w );
-extern WRITE_HANDLER( bagman_colorram_w );
-extern WRITE_HANDLER( bagman_flipscreen_w );
+extern WRITE8_HANDLER( bagman_videoram_w );
+extern WRITE8_HANDLER( bagman_colorram_w );
+extern WRITE8_HANDLER( bagman_flipscreen_w );
 
 extern PALETTE_INIT( bagman );
 extern VIDEO_START( bagman );
@@ -80,6 +81,12 @@ extern VIDEO_UPDATE( bagman );
 static int speech_rom_address = 0;
 
 static UINT8 ls259_buf[8] = {0,0,0,0,0,0,0,0};
+
+void bagman_driver_register_state(void)
+{
+	state_save_register_int("bagman", 0, "speech_rom_address", &speech_rom_address);
+	state_save_register_UINT8("bagman", 0, "ls259_buf", ls259_buf, 8);
+}
 
 
 static void start_talking (void)
@@ -155,13 +162,13 @@ int bagman_speech_rom_read_bit(void)
 }
 
 #if 0
-static READ_HANDLER( bagman_ls259_r )
+static READ8_HANDLER( bagman_ls259_r )
 {
 	return ls259_buf[offset];
 }
 #endif
 
-static WRITE_HANDLER( bagman_ls259_w )
+static WRITE8_HANDLER( bagman_ls259_w )
 {
 	bagman_pal16r6_w(offset,data); /*this is just a simulation*/
 
@@ -183,84 +190,72 @@ static WRITE_HANDLER( bagman_ls259_w )
 	}
 }
 
-static WRITE_HANDLER( bagman_coin_counter_w )
+static WRITE8_HANDLER( bagman_coin_counter_w )
 {
 	coin_counter_w(offset,data);
 }
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x5fff, MRA_ROM },
-	{ 0x6000, 0x67ff, MRA_RAM },
-	{ 0x9000, 0x93ff, MRA_RAM },
-	{ 0x9800, 0x9bff, MRA_RAM },
-	{ 0xa000, 0xa000, bagman_pal16r6_r },
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x5fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x6000, 0x67ff) AM_RAM
+	AM_RANGE(0x9000, 0x93ff) AM_READWRITE(MRA8_RAM, bagman_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0x9800, 0x9bff) AM_READWRITE(MRA8_RAM, bagman_colorram_w) AM_BASE(&colorram)
+	AM_RANGE(0xa000, 0xa000) AM_READWRITE(bagman_pal16r6_r, interrupt_enable_w)
+	AM_RANGE(0xa001, 0xa002) AM_WRITE(bagman_flipscreen_w)
+	AM_RANGE(0xa003, 0xa003) AM_WRITE(MWA8_RAM) AM_BASE(&bagman_video_enable)
 	/*{ 0xa800, 0xa805, bagman_ls259_r },  //just for debugging purposes/*/
-	{ 0xb000, 0xb000, input_port_2_r }, /* DSW */
-	{ 0xb800, 0xb800, MRA_NOP },
-	{ 0xc000, 0xffff, MRA_ROM },	/* Super Bagman only */
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x5fff, MWA_ROM },
-	{ 0x6000, 0x67ff, MWA_RAM },
-	{ 0x9000, 0x93ff, bagman_videoram_w, &videoram },
-	{ 0x9800, 0x9bff, bagman_colorram_w, &colorram },
-	{ 0xa000, 0xa000, interrupt_enable_w },
-	{ 0xa001, 0xa002, bagman_flipscreen_w },
-	{ 0xa003, 0xa003, MWA_RAM, &bagman_video_enable },
-	{ 0xc000, 0xffff, MWA_ROM },	/* Super Bagman only */
-	{ 0x9800, 0x981f, MWA_RAM, &spriteram, &spriteram_size },	/* hidden portion of color RAM */
+	AM_RANGE(0xb000, 0xb000) AM_READ(input_port_2_r) /* DSW */
+	AM_RANGE(0xb800, 0xb800) AM_READ(MRA8_NOP)
+	AM_RANGE(0xc000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* Super Bagman only */
+	AM_RANGE(0x9800, 0x981f) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)	/* hidden portion of color RAM */
 									/* here only to initialize the pointer, */
 									/* writes are handled by colorram_w */
-	{ 0xa800, 0xa805, bagman_ls259_w }, /* TMS5110 driving state machine */
-	{ 0x9c00, 0x9fff, MWA_NOP },	/* written to, but unused */
-	{ 0xa004, 0xa004, bagman_coin_counter_w },
+	AM_RANGE(0xa800, 0xa805) AM_WRITE(bagman_ls259_w) /* TMS5110 driving state machine */
+	AM_RANGE(0x9c00, 0x9fff) AM_WRITE(MWA8_NOP)	/* written to, but unused */
+	AM_RANGE(0xa004, 0xa004) AM_WRITE(bagman_coin_counter_w)
 
 #if 0
-	{ 0xa007, 0xa007, MWA_NOP },	/* ???? */
-	{ 0xb000, 0xb000, MWA_NOP },	/* ???? */
-	{ 0xb800, 0xb800, MWA_NOP },	/* ???? */
+	AM_RANGE(0xa007, 0xa007) AM_WRITE(MWA8_NOP)	/* ???? */
+	AM_RANGE(0xb000, 0xb000) AM_WRITE(MWA8_NOP)	/* ???? */
+	AM_RANGE(0xb800, 0xb800) AM_WRITE(MWA8_NOP)	/* ???? */
 #endif
-MEMORY_END
+	AM_RANGE(0xa001, 0xafff) AM_ROM
+	AM_RANGE(0xa005, 0xa7ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xa806, 0xbfff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( pickin_readmem )
-	{ 0x0000, 0x5fff, MRA_ROM },
-	{ 0x7000, 0x77ff, MRA_RAM },
-	{ 0x8800, 0x8bff, MRA_RAM },
-	{ 0x9800, 0x9bff, MRA_RAM },
-	{ 0xa800, 0xa800, input_port_2_r },
-	{ 0xb800, 0xb800, MRA_NOP },
-MEMORY_END
-
-static MEMORY_WRITE_START( pickin_writemem )
-	{ 0x0000, 0x5fff, MWA_ROM },
-	{ 0x7000, 0x77ff, MWA_RAM },
-	{ 0x8800, 0x8bff, bagman_videoram_w, &videoram },
-	{ 0x9800, 0x9bff, bagman_colorram_w, &colorram },
-	{ 0xa000, 0xa000, interrupt_enable_w },
-	{ 0xa001, 0xa002, bagman_flipscreen_w },
-	{ 0xa003, 0xa003, MWA_RAM, &bagman_video_enable },
-	{ 0x9800, 0x981f, MWA_RAM, &spriteram, &spriteram_size },	/* hidden portion of color RAM */
+static ADDRESS_MAP_START( pickin_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x5fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x7000, 0x77ff) AM_RAM
+	AM_RANGE(0x8800, 0x8bff) AM_READWRITE(MRA8_RAM, bagman_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0x9800, 0x9bff) AM_READWRITE(MRA8_RAM, bagman_colorram_w) AM_BASE(&colorram)
+	AM_RANGE(0xa000, 0xa000) AM_WRITE(interrupt_enable_w)
+	AM_RANGE(0xa001, 0xa002) AM_WRITE(bagman_flipscreen_w)
+	AM_RANGE(0xa003, 0xa003) AM_WRITE(MWA8_RAM) AM_BASE(&bagman_video_enable)
+	AM_RANGE(0x9800, 0x981f) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)	/* hidden portion of color RAM */
 									/* here only to initialize the pointer, */
 									/* writes are handled by colorram_w */
-	{ 0x9c00, 0x9fff, MWA_NOP },	/* written to, but unused */
-	{ 0xa004, 0xa004, bagman_coin_counter_w },
+	AM_RANGE(0x9c00, 0x9fff) AM_WRITE(MWA8_NOP)	/* written to, but unused */
+	AM_RANGE(0xa004, 0xa004) AM_WRITE(bagman_coin_counter_w)
 #if 0
-	{ 0xa007, 0xa007, MWA_NOP },	/* ???? */
-	{ 0xb000, 0xb000, MWA_NOP },	/* ???? */
-	{ 0xb800, 0xb800, MWA_NOP },	/* ???? */
+	AM_RANGE(0xa007, 0xa007) AM_WRITE(MWA8_NOP)	/* ???? */
+	AM_RANGE(0xb000, 0xb000) AM_WRITE(MWA8_NOP)	/* ???? */
+	AM_RANGE(0xb800, 0xb800) AM_WRITE(MWA8_NOP)	/* ???? */
 #endif
-MEMORY_END
+	AM_RANGE(0xa800, 0xa800) AM_READ(input_port_2_r)
+	AM_RANGE(0xb800, 0xb800) AM_READ(MRA8_NOP)
+	AM_RANGE(0x7800, 0x87ff) AM_ROM
+	AM_RANGE(0x8c00, 0x97ff) AM_ROM
+	AM_RANGE(0xa005, 0xffff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static PORT_READ_START( readport )
-	{ 0x0c, 0x0c, AY8910_read_port_0_r },
-PORT_END
-
-static PORT_WRITE_START( writeport )
-	{ 0x08, 0x08, AY8910_control_port_0_w },
-	{ 0x09, 0x09, AY8910_write_port_0_w },
-	/*{ 0x56, 0x56, IOWP_NOP },*/
-PORT_END
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x08, 0x08) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x09, 0x09) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x0c, 0x0c) AM_READ(AY8910_read_port_0_r)
+	/*{ 0x56, 0x56, MWA8_NOP },*/
+ADDRESS_MAP_END
 
 
 
@@ -620,8 +615,8 @@ static MACHINE_DRIVER_START( bagman )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 3072000)	/* 3.072 MHz (?) */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -649,8 +644,8 @@ static MACHINE_DRIVER_START( pickin )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 3072000)	/* 3.072 MHz (?) */
-	MDRV_CPU_MEMORY(pickin_readmem,pickin_writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(pickin_map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -677,8 +672,8 @@ static MACHINE_DRIVER_START( botanic )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 3072000)	/* 3.072 MHz (?) */
-	MDRV_CPU_MEMORY(pickin_readmem,pickin_writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(pickin_map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)

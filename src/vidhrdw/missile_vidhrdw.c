@@ -5,6 +5,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "missile.h"
 
@@ -17,6 +18,15 @@ unsigned char *missile_videoram;
 
 ***************************************************************************/
 
+static void missile_blit_w (offs_t offset);
+
+static void missile_video_postload(void)
+{
+	int offs;
+	for (offs = 0x1900; offs <= 0xffff; offs++)
+		missile_blit_w (offs);
+}
+
 VIDEO_START( missile )
 {
 	/* force video ram to be $0000-$FFFF even though only $1900-$FFFF is used */
@@ -27,13 +37,16 @@ VIDEO_START( missile )
 		return 1;
 
 	memset (missile_videoram, 0, 256 * 256);
+
+	state_save_register_UINT8("missile_vid", 0, "videoram", missile_videoram, 256 * 256);
+	state_save_register_func_postload(missile_video_postload);
 	return 0;
 }
 
 
 
 /********************************************************************************************/
-READ_HANDLER( missile_video_r )
+READ8_HANDLER( missile_video_r )
 {
 	return (missile_videoram[offset] & 0xe0);
 }
@@ -67,7 +80,7 @@ static void missile_blit_w (offs_t offset)
 }
 
 /********************************************************************************************/
-WRITE_HANDLER( missile_video_w )
+WRITE8_HANDLER( missile_video_w )
 {
 	/* $0640 - $4fff */
 	int wbyte, wbit;
@@ -92,7 +105,7 @@ WRITE_HANDLER( missile_video_w )
 	}
 }
 
-WRITE_HANDLER( missile_video2_w )
+WRITE8_HANDLER( missile_video2_w )
 {
 	/* $5000 - $ffff */
 	offset += 0x5000;
@@ -100,7 +113,7 @@ WRITE_HANDLER( missile_video2_w )
 }
 
 /********************************************************************************************/
-WRITE_HANDLER( missile_video_mult_w )
+WRITE8_HANDLER( missile_video_mult_w )
 {
 	/*
 		$1900 - $3fff
@@ -130,7 +143,7 @@ WRITE_HANDLER( missile_video_mult_w )
 
 
 /********************************************************************************************/
-WRITE_HANDLER( missile_video_3rd_bit_w )
+WRITE8_HANDLER( missile_video_3rd_bit_w )
 {
 	int i;
 	unsigned char *RAM = memory_region(REGION_CPU1);

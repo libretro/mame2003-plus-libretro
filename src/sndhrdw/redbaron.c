@@ -16,6 +16,7 @@
 
 #include <math.h>
 #include "driver.h"
+#include "state.h"
 #include "bzone.h"
 
 /* used in drivers/redbaron.c to select joystick pot */
@@ -43,7 +44,7 @@ static int squeal_off_counter;
 static int squeal_on_counter;
 static int squeal_out;
 
-WRITE_HANDLER( redbaron_sounds_w )
+WRITE8_HANDLER( redbaron_sounds_w )
 {
 	/* If sound is off, don't bother playing samples */
 	if( data == latch )
@@ -54,7 +55,7 @@ WRITE_HANDLER( redbaron_sounds_w )
     rb_input_select = data & 1;
 }
 
-WRITE_HANDLER( redbaron_pokey_w )
+WRITE8_HANDLER( redbaron_pokey_w )
 {
     if( latch & 0x20 )
         pokey1_w (offset, data);
@@ -211,7 +212,19 @@ int redbaron_sh_start(const struct MachineSound *msound)
     if( channel == -1 )
         return 1;
 
-    return 0;
+	state_save_register_int("redbaron_snd", 0, "latch", &latch);
+	state_save_register_int("redbaron_snd", 0, "poly_counter", &poly_counter);
+	state_save_register_int("redbaron_snd", 0, "poly_shift", &poly_shift);
+	state_save_register_int("redbaron_snd", 0, "filter_counter", &filter_counter);
+	state_save_register_int("redbaron_snd", 0, "crash_amp", &crash_amp);
+	state_save_register_int("redbaron_snd", 0, "shot_amp", &shot_amp);
+	state_save_register_int("redbaron_snd", 0, "shot_amp_counter", &shot_amp_counter);
+	state_save_register_int("redbaron_snd", 0, "squeal_amp", &squeal_amp);
+	state_save_register_int("redbaron_snd", 0, "squeal_amp_counter", &squeal_amp_counter);
+	state_save_register_int("redbaron_snd", 0, "squeal_off_counter", &squeal_off_counter);
+	state_save_register_int("redbaron_snd", 0, "squeal_on_counter", &squeal_on_counter);
+	state_save_register_int("redbaron_snd", 0, "squeal_out", &squeal_out);
+	return 0;
 }
 
 void redbaron_sh_stop(void)

@@ -4,11 +4,20 @@
 #include "m68000.h"
 #include "state.h"
 
+offs_t m68k_encrypted_opcode_start[MAX_CPU];
+offs_t m68k_encrypted_opcode_end[MAX_CPU];
+
+void m68k_set_encrypted_opcode_range(int cpunum, offs_t start, offs_t end)
+{
+	m68k_encrypted_opcode_start[cpunum] = start;
+	m68k_encrypted_opcode_end[cpunum] = end;
+}
+
+
 /* global access */
 
 struct m68k_memory_interface m68k_memory_intf;
 
-#ifndef A68K0
 
 /****************************************************************************
  * 24-bit address, 16-bit data memory interface
@@ -16,41 +25,39 @@ struct m68k_memory_interface m68k_memory_intf;
 
 static data32_t readlong_a24_d16(offs_t address)
 {
-	data32_t result = cpu_readmem24bew_word(address) << 16;
-	return result | cpu_readmem24bew_word(address + 2);
+	data32_t result = program_read_word_16be(address) << 16;
+	return result | program_read_word_16be(address + 2);
 }
 
 static void writelong_a24_d16(offs_t address, data32_t data)
 {
-	cpu_writemem24bew_word(address, data >> 16);
-	cpu_writemem24bew_word(address + 2, data);
+	program_write_word_16be(address, data >> 16);
+	program_write_word_16be(address + 2, data);
 }
 
 static void changepc_a24_d16(offs_t pc)
 {
-	change_pc24bew(pc);
+	change_pc(pc);
 }
 
 /* interface for 24-bit address bus, 16-bit data bus (68000, 68010) */
 static const struct m68k_memory_interface interface_a24_d16 =
 {
 	0,
-	cpu_readmem24bew,
-	cpu_readmem24bew_word,
+	program_read_byte_16be,
+	program_read_word_16be,
 	readlong_a24_d16,
-	cpu_writemem24bew,
-	cpu_writemem24bew_word,
+	program_write_byte_16be,
+	program_write_word_16be,
 	writelong_a24_d16,
 	changepc_a24_d16
 };
 
-#endif /* A68K0 */
 
 /****************************************************************************
  * 24-bit address, 32-bit data memory interface
  ****************************************************************************/
 
-#ifndef A68K2
 
 /* potentially misaligned 16-bit reads with a 32-bit data bus (and 24-bit address bus) */
 static data16_t readword_a24_d32(offs_t address)
@@ -58,9 +65,9 @@ static data16_t readword_a24_d32(offs_t address)
 	data16_t result;
 
 	if (!(address & 1))
-		return cpu_readmem24bedw_word(address);
-	result = cpu_readmem24bedw(address) << 8;
-	return result | cpu_readmem24bedw(address + 1);
+		return program_read_word_32be(address);
+	result = program_read_byte_32be(address) << 8;
+	return result | program_read_byte_32be(address + 1);
 }
 
 /* potentially misaligned 16-bit writes with a 32-bit data bus (and 24-bit address bus) */
@@ -68,11 +75,11 @@ static void writeword_a24_d32(offs_t address, data16_t data)
 {
 	if (!(address & 1))
 	{
-		cpu_writemem24bedw_word(address, data);
+		program_write_word_32be(address, data);
 		return;
 	}
-	cpu_writemem24bedw(address, data >> 8);
-	cpu_writemem24bedw(address + 1, data);
+	program_write_byte_32be(address, data >> 8);
+	program_write_byte_32be(address + 1, data);
 }
 
 /* potentially misaligned 32-bit reads with a 32-bit data bus (and 24-bit address bus) */
@@ -81,15 +88,15 @@ static data32_t readlong_a24_d32(offs_t address)
 	data32_t result;
 
 	if (!(address & 3))
-		return cpu_readmem24bedw_dword(address);
+		return program_read_dword_32be(address);
 	else if (!(address & 1))
 	{
-		result = cpu_readmem24bedw_word(address) << 16;
-		return result | cpu_readmem24bedw_word(address + 2);
+		result = program_read_word_32be(address) << 16;
+		return result | program_read_word_32be(address + 2);
 	}
-	result = cpu_readmem24bedw(address) << 24;
-	result |= cpu_readmem24bedw_word(address + 1) << 8;
-	return result | cpu_readmem24bedw(address + 3);
+	result = program_read_byte_32be(address) << 24;
+	result |= program_read_word_32be(address + 1) << 8;
+	return result | program_read_byte_32be(address + 3);
 }
 
 /* potentially misaligned 32-bit writes with a 32-bit data bus (and 24-bit address bus) */
@@ -97,33 +104,33 @@ static void writelong_a24_d32(offs_t address, data32_t data)
 {
 	if (!(address & 3))
 	{
-		cpu_writemem24bedw_dword(address, data);
+		program_write_dword_32be(address, data);
 		return;
 	}
 	else if (!(address & 1))
 	{
-		cpu_writemem24bedw_word(address, data >> 16);
-		cpu_writemem24bedw_word(address + 2, data);
+		program_write_word_32be(address, data >> 16);
+		program_write_word_32be(address + 2, data);
 		return;
 	}
-	cpu_writemem24bedw(address, data >> 24);
-	cpu_writemem24bedw_word(address + 1, data >> 8);
-	cpu_writemem24bedw(address + 3, data);
+	program_write_byte_32be(address, data >> 24);
+	program_write_word_32be(address + 1, data >> 8);
+	program_write_byte_32be(address + 3, data);
 }
 
 static void changepc_a24_d32(offs_t pc)
 {
-	change_pc24bedw(pc);
+	change_pc(pc);
 }
 
 /* interface for 24-bit address bus, 32-bit data bus (68EC020) */
 static const struct m68k_memory_interface interface_a24_d32 =
 {
 	WORD_XOR_BE(0),
-	cpu_readmem24bedw,
+	program_read_byte_32be,
 	readword_a24_d32,
 	readlong_a24_d32,
-	cpu_writemem24bedw,
+	program_write_byte_32be,
 	writeword_a24_d32,
 	writelong_a24_d32,
 	changepc_a24_d32
@@ -140,9 +147,9 @@ static data16_t readword_a32_d32(offs_t address)
 	data16_t result;
 
 	if (!(address & 1))
-		return cpu_readmem32bedw_word(address);
-	result = cpu_readmem32bedw(address) << 8;
-	return result | cpu_readmem32bedw(address + 1);
+		return program_read_word_32be(address);
+	result = program_read_byte_32be(address) << 8;
+	return result | program_read_byte_32be(address + 1);
 }
 
 /* potentially misaligned 16-bit writes with a 32-bit data bus (and 32-bit address bus) */
@@ -150,11 +157,11 @@ static void writeword_a32_d32(offs_t address, data16_t data)
 {
 	if (!(address & 1))
 	{
-		cpu_writemem32bedw_word(address, data);
+		program_write_word_32be(address, data);
 		return;
 	}
-	cpu_writemem32bedw(address, data >> 8);
-	cpu_writemem32bedw(address + 1, data);
+	program_write_byte_32be(address, data >> 8);
+	program_write_byte_32be(address + 1, data);
 }
 
 /* potentially misaligned 32-bit reads with a 32-bit data bus (and 32-bit address bus) */
@@ -163,15 +170,15 @@ static data32_t readlong_a32_d32(offs_t address)
 	data32_t result;
 
 	if (!(address & 3))
-		return cpu_readmem32bedw_dword(address);
+		return program_read_dword_32be(address);
 	else if (!(address & 1))
 	{
-		result = cpu_readmem32bedw_word(address) << 16;
-		return result | cpu_readmem32bedw_word(address + 2);
+		result = program_read_word_32be(address) << 16;
+		return result | program_read_word_32be(address + 2);
 	}
-	result = cpu_readmem32bedw(address) << 24;
-	result |= cpu_readmem32bedw_word(address + 1) << 8;
-	return result | cpu_readmem32bedw(address + 3);
+	result = program_read_byte_32be(address) << 24;
+	result |= program_read_word_32be(address + 1) << 8;
+	return result | program_read_byte_32be(address + 3);
 }
 
 /* potentially misaligned 32-bit writes with a 32-bit data bus (and 32-bit address bus) */
@@ -179,33 +186,33 @@ static void writelong_a32_d32(offs_t address, data32_t data)
 {
 	if (!(address & 3))
 	{
-		cpu_writemem32bedw_dword(address, data);
+		program_write_dword_32be(address, data);
 		return;
 	}
 	else if (!(address & 1))
 	{
-		cpu_writemem32bedw_word(address,     data >> 16);
-		cpu_writemem32bedw_word(address + 2, data);
+		program_write_word_32be(address,     data >> 16);
+		program_write_word_32be(address + 2, data);
 		return;
 	}
-	cpu_writemem32bedw(address, data >> 24);
-	cpu_writemem32bedw_word(address + 1, data >> 8);
-	cpu_writemem32bedw(address + 3, data);
+	program_write_byte_32be(address, data >> 24);
+	program_write_word_32be(address + 1, data >> 8);
+	program_write_byte_32be(address + 3, data);
 }
 
 static void changepc_a32_d32(offs_t pc)
 {
-	change_pc32bedw(pc);
+	change_pc(pc);
 }
 
 /* interface for 24-bit address bus, 32-bit data bus (68020) */
 static const struct m68k_memory_interface interface_a32_d32 =
 {
 	WORD_XOR_BE(0),
-	cpu_readmem32bedw,
+	program_read_byte_32be,
 	readword_a32_d32,
 	readlong_a32_d32,
-	cpu_writemem32bedw,
+	program_write_byte_32be,
 	writeword_a32_d32,
 	writelong_a32_d32,
 	changepc_a32_d32
@@ -214,13 +221,11 @@ static const struct m68k_memory_interface interface_a32_d32 =
 /* global access */
 struct m68k_memory_interface m68k_memory_intf;
 
-#endif /* A68K2 */
 
 /****************************************************************************
  * 68000 section
  ****************************************************************************/
 
-#ifndef A68K0
 
 static UINT8 m68000_reg_layout[] = {
 	M68K_PC, M68K_ISP, -1,
@@ -243,124 +248,45 @@ static UINT8 m68000_win_layout[] = {
 	 0,23,80, 1 	/* command line window (bottom rows) */
 };
 
-void m68000_init(void)
+static void m68000_init(void)
 {
 	m68k_init();
+	m68k_set_encrypted_opcode_range(cpu_getactivecpu(), 0, 0);
 	m68k_set_cpu_type(M68K_CPU_TYPE_68000);
 	m68k_memory_intf = interface_a24_d16;
 	m68k_state_register("m68000");
 }
 
-void m68000_reset(void* param)
+static void m68000_reset(void* param)
 {
 	m68k_pulse_reset();
 }
 
-void m68000_exit(void)
+static void m68000_exit(void)
 {
 	/* nothing to do */
 }
 
-int m68000_execute(int cycles)
+static int m68000_execute(int cycles)
 {
 	return m68k_execute(cycles);
 }
 
-unsigned m68000_get_context(void *dst)
+static void m68000_get_context(void *dst)
 {
-	return m68k_get_context(dst);
+	m68k_get_context(dst);
 }
 
-void m68000_set_context(void *src)
+static void m68000_set_context(void *src)
 {
-	if (m68k_memory_intf.read8 != cpu_readmem24bew)
+	if (m68k_memory_intf.read8 != program_read_byte_16be)
 		m68k_memory_intf = interface_a24_d16;
 	m68k_set_context(src);
 }
 
-unsigned m68000_get_reg(int regnum)
+static void m68000_set_irq_line(int irqline, int state)
 {
-	switch( regnum )
-	{
-		case REG_PC:   return m68k_get_reg(NULL, M68K_REG_PC)&0x00ffffff;
-		case M68K_PC:  return m68k_get_reg(NULL, M68K_REG_PC);
-		case REG_SP:
-		case M68K_SP:  return m68k_get_reg(NULL, M68K_REG_SP);
-		case M68K_ISP: return m68k_get_reg(NULL, M68K_REG_ISP);
-		case M68K_USP: return m68k_get_reg(NULL, M68K_REG_USP);
-		case M68K_SR:  return m68k_get_reg(NULL, M68K_REG_SR);
-		case M68K_D0:  return m68k_get_reg(NULL, M68K_REG_D0);
-		case M68K_D1:  return m68k_get_reg(NULL, M68K_REG_D1);
-		case M68K_D2:  return m68k_get_reg(NULL, M68K_REG_D2);
-		case M68K_D3:  return m68k_get_reg(NULL, M68K_REG_D3);
-		case M68K_D4:  return m68k_get_reg(NULL, M68K_REG_D4);
-		case M68K_D5:  return m68k_get_reg(NULL, M68K_REG_D5);
-		case M68K_D6:  return m68k_get_reg(NULL, M68K_REG_D6);
-		case M68K_D7:  return m68k_get_reg(NULL, M68K_REG_D7);
-		case M68K_A0:  return m68k_get_reg(NULL, M68K_REG_A0);
-		case M68K_A1:  return m68k_get_reg(NULL, M68K_REG_A1);
-		case M68K_A2:  return m68k_get_reg(NULL, M68K_REG_A2);
-		case M68K_A3:  return m68k_get_reg(NULL, M68K_REG_A3);
-		case M68K_A4:  return m68k_get_reg(NULL, M68K_REG_A4);
-		case M68K_A5:  return m68k_get_reg(NULL, M68K_REG_A5);
-		case M68K_A6:  return m68k_get_reg(NULL, M68K_REG_A6);
-		case M68K_A7:  return m68k_get_reg(NULL, M68K_REG_A7);
-		case M68K_PREF_ADDR:  return m68k_get_reg(NULL, M68K_REG_PREF_ADDR);
-		case M68K_PREF_DATA:  return m68k_get_reg(NULL, M68K_REG_PREF_DATA);
-		case REG_PREVIOUSPC: return m68k_get_reg(NULL, M68K_REG_PPC);
-/* TODO: return contents of [SP + wordsize * (REG_SP_CONTENTS-regnum)] */
-		default:
-			if( regnum < REG_SP_CONTENTS )
-			{
-				unsigned offset = m68k_get_reg(NULL, M68K_REG_SP) + 4 * (REG_SP_CONTENTS - regnum);
-				if( offset < 0xfffffd )
-					return m68k_read_memory_32( offset );
-			}
-	}
-	return 0;
-}
-
-void m68000_set_reg(int regnum, unsigned val)
-{
-	switch( regnum )
-	{
-		case REG_PC:   m68k_set_reg(M68K_REG_PC, val&0x00ffffff); break;
-		case M68K_PC:  m68k_set_reg(M68K_REG_PC, val); break;
-		case REG_SP:
-		case M68K_SP:  m68k_set_reg(M68K_REG_SP, val); break;
-		case M68K_ISP: m68k_set_reg(M68K_REG_ISP, val); break;
-		case M68K_USP: m68k_set_reg(M68K_REG_USP, val); break;
-		case M68K_SR:  m68k_set_reg(M68K_REG_SR, val); break;
-		case M68K_D0:  m68k_set_reg(M68K_REG_D0, val); break;
-		case M68K_D1:  m68k_set_reg(M68K_REG_D1, val); break;
-		case M68K_D2:  m68k_set_reg(M68K_REG_D2, val); break;
-		case M68K_D3:  m68k_set_reg(M68K_REG_D3, val); break;
-		case M68K_D4:  m68k_set_reg(M68K_REG_D4, val); break;
-		case M68K_D5:  m68k_set_reg(M68K_REG_D5, val); break;
-		case M68K_D6:  m68k_set_reg(M68K_REG_D6, val); break;
-		case M68K_D7:  m68k_set_reg(M68K_REG_D7, val); break;
-		case M68K_A0:  m68k_set_reg(M68K_REG_A0, val); break;
-		case M68K_A1:  m68k_set_reg(M68K_REG_A1, val); break;
-		case M68K_A2:  m68k_set_reg(M68K_REG_A2, val); break;
-		case M68K_A3:  m68k_set_reg(M68K_REG_A3, val); break;
-		case M68K_A4:  m68k_set_reg(M68K_REG_A4, val); break;
-		case M68K_A5:  m68k_set_reg(M68K_REG_A5, val); break;
-		case M68K_A6:  m68k_set_reg(M68K_REG_A6, val); break;
-		case M68K_A7:  m68k_set_reg(M68K_REG_A7, val); break;
-/* TODO: set contents of [SP + wordsize * (REG_SP_CONTENTS-regnum)] */
-		default:
-			if( regnum < REG_SP_CONTENTS )
-			{
-				unsigned offset = m68k_get_reg(NULL, M68K_REG_SP) + 4 * (REG_SP_CONTENTS - regnum);
-				if( offset < 0xfffffd )
-					m68k_write_memory_16( offset, val );
-			}
-	}
-}
-
-void m68000_set_irq_line(int irqline, int state)
-{
-	if (irqline == IRQ_LINE_NMI)
+	if (irqline == INPUT_LINE_NMI)
 		irqline = 7;
 	switch(state)
 	{
@@ -376,78 +302,7 @@ void m68000_set_irq_line(int irqline, int state)
 	}
 }
 
-void m68000_set_irq_callback(int (*callback)(int irqline))
-{
-	m68k_set_int_ack_callback(callback);
-}
-
-
-const char *m68000_info(void *context, int regnum)
-{
-	static char buffer[32][47+1];
-	static int which = 0;
-	int sr;
-
-	which = (which+1) % 32;
-	buffer[which][0] = '\0';
-
-	switch( regnum )
-	{
-		case CPU_INFO_REG+M68K_PC:	sprintf(buffer[which], "PC :%08X", m68k_get_reg(context, M68K_REG_PC)); break;
-		case CPU_INFO_REG+M68K_SR:  sprintf(buffer[which], "SR :%04X", m68k_get_reg(context, M68K_REG_SR)); break;
-		case CPU_INFO_REG+M68K_SP:  sprintf(buffer[which], "SP :%08X", m68k_get_reg(context, M68K_REG_SP)); break;
-		case CPU_INFO_REG+M68K_ISP: sprintf(buffer[which], "ISP:%08X", m68k_get_reg(context, M68K_REG_ISP)); break;
-		case CPU_INFO_REG+M68K_USP: sprintf(buffer[which], "USP:%08X", m68k_get_reg(context, M68K_REG_USP)); break;
-		case CPU_INFO_REG+M68K_D0:	sprintf(buffer[which], "D0 :%08X", m68k_get_reg(context, M68K_REG_D0)); break;
-		case CPU_INFO_REG+M68K_D1:	sprintf(buffer[which], "D1 :%08X", m68k_get_reg(context, M68K_REG_D1)); break;
-		case CPU_INFO_REG+M68K_D2:	sprintf(buffer[which], "D2 :%08X", m68k_get_reg(context, M68K_REG_D2)); break;
-		case CPU_INFO_REG+M68K_D3:	sprintf(buffer[which], "D3 :%08X", m68k_get_reg(context, M68K_REG_D3)); break;
-		case CPU_INFO_REG+M68K_D4:	sprintf(buffer[which], "D4 :%08X", m68k_get_reg(context, M68K_REG_D4)); break;
-		case CPU_INFO_REG+M68K_D5:	sprintf(buffer[which], "D5 :%08X", m68k_get_reg(context, M68K_REG_D5)); break;
-		case CPU_INFO_REG+M68K_D6:	sprintf(buffer[which], "D6 :%08X", m68k_get_reg(context, M68K_REG_D6)); break;
-		case CPU_INFO_REG+M68K_D7:	sprintf(buffer[which], "D7 :%08X", m68k_get_reg(context, M68K_REG_D7)); break;
-		case CPU_INFO_REG+M68K_A0:	sprintf(buffer[which], "A0 :%08X", m68k_get_reg(context, M68K_REG_A0)); break;
-		case CPU_INFO_REG+M68K_A1:	sprintf(buffer[which], "A1 :%08X", m68k_get_reg(context, M68K_REG_A1)); break;
-		case CPU_INFO_REG+M68K_A2:	sprintf(buffer[which], "A2 :%08X", m68k_get_reg(context, M68K_REG_A2)); break;
-		case CPU_INFO_REG+M68K_A3:	sprintf(buffer[which], "A3 :%08X", m68k_get_reg(context, M68K_REG_A3)); break;
-		case CPU_INFO_REG+M68K_A4:	sprintf(buffer[which], "A4 :%08X", m68k_get_reg(context, M68K_REG_A4)); break;
-		case CPU_INFO_REG+M68K_A5:	sprintf(buffer[which], "A5 :%08X", m68k_get_reg(context, M68K_REG_A5)); break;
-		case CPU_INFO_REG+M68K_A6:	sprintf(buffer[which], "A6 :%08X", m68k_get_reg(context, M68K_REG_A6)); break;
-		case CPU_INFO_REG+M68K_A7:	sprintf(buffer[which], "A7 :%08X", m68k_get_reg(context, M68K_REG_A7)); break;
-		case CPU_INFO_REG+M68K_PREF_ADDR:	sprintf(buffer[which], "PAR:%08X", m68k_get_reg(context, M68K_REG_PREF_ADDR)); break;
-		case CPU_INFO_REG+M68K_PREF_DATA:	sprintf(buffer[which], "PDA:%08X", m68k_get_reg(context, M68K_REG_PREF_DATA)); break;
-		case CPU_INFO_FLAGS:
-			sr = m68k_get_reg(context, M68K_REG_SR);
-			sprintf(buffer[which], "%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c",
-				sr & 0x8000 ? 'T':'.',
-				sr & 0x4000 ? '?':'.',
-				sr & 0x2000 ? 'S':'.',
-				sr & 0x1000 ? '?':'.',
-				sr & 0x0800 ? '?':'.',
-				sr & 0x0400 ? 'I':'.',
-				sr & 0x0200 ? 'I':'.',
-				sr & 0x0100 ? 'I':'.',
-				sr & 0x0080 ? '?':'.',
-				sr & 0x0040 ? '?':'.',
-				sr & 0x0020 ? '?':'.',
-				sr & 0x0010 ? 'X':'.',
-				sr & 0x0008 ? 'N':'.',
-				sr & 0x0004 ? 'Z':'.',
-				sr & 0x0002 ? 'V':'.',
-				sr & 0x0001 ? 'C':'.');
-			break;
-		case CPU_INFO_NAME: return "68000";
-		case CPU_INFO_FAMILY: return "Motorola 68K";
-		case CPU_INFO_VERSION: return "3.2";
-		case CPU_INFO_FILE: return __FILE__;
-		case CPU_INFO_CREDITS: return "Copyright 1999-2000 Karl Stenerud. All rights reserved. (2.1 fixes HJB)";
-		case CPU_INFO_REG_LAYOUT: return (const char*)m68000_reg_layout;
-		case CPU_INFO_WIN_LAYOUT: return (const char*)m68000_win_layout;
-	}
-	return buffer[which];
-}
-
-unsigned m68000_dasm(char *buffer, unsigned pc)
+static offs_t m68000_dasm(char *buffer, offs_t pc)
 {
 	M68K_SET_PC_CALLBACK(pc);
 #ifdef MAME_DEBUG
@@ -488,130 +343,45 @@ static UINT8 m68010_win_layout[] = {
 };
 
 
-void m68010_init(void)
+static void m68010_init(void)
 {
 	m68k_init();
+	m68k_set_encrypted_opcode_range(cpu_getactivecpu(), 0, 0);
 	m68k_set_cpu_type(M68K_CPU_TYPE_68010);
 	m68k_memory_intf = interface_a24_d16;
 	m68k_state_register("m68010");
 }
 
-void m68010_reset(void* param)
+static void m68010_reset(void* param)
 {
 	m68k_pulse_reset();
 }
 
-void m68010_exit(void)
+static void m68010_exit(void)
 {
 	/* nothing to do */
 }
 
-int m68010_execute(int cycles)
+static int m68010_execute(int cycles)
 {
 	return m68k_execute(cycles);
 }
 
-unsigned m68010_get_context(void *dst)
+static void m68010_get_context(void *dst)
 {
-	return m68k_get_context(dst);
+	m68k_get_context(dst);
 }
 
-void m68010_set_context(void *src)
+static void m68010_set_context(void *src)
 {
-	if (m68k_memory_intf.read8 != cpu_readmem24bew)
+	if (m68k_memory_intf.read8 != program_read_byte_16be)
 		m68k_memory_intf = interface_a24_d16;
 	m68k_set_context(src);
 }
 
-unsigned m68010_get_reg(int regnum)
+static void m68010_set_irq_line(int irqline, int state)
 {
-	switch( regnum )
-	{
-		case M68K_VBR: return m68k_get_reg(NULL, M68K_REG_VBR); /* 68010+ */
-		case M68K_SFC: return m68k_get_reg(NULL, M68K_REG_SFC); /* 68010" */
-		case M68K_DFC: return m68k_get_reg(NULL, M68K_REG_DFC); /* 68010+ */
-		case REG_PC:   return m68k_get_reg(NULL, M68K_REG_PC)&0x00ffffff;
-		case M68K_PC:  return m68k_get_reg(NULL, M68K_REG_PC);
-		case REG_SP:
-		case M68K_SP:  return m68k_get_reg(NULL, M68K_REG_SP);
-		case M68K_ISP: return m68k_get_reg(NULL, M68K_REG_ISP);
-		case M68K_USP: return m68k_get_reg(NULL, M68K_REG_USP);
-		case M68K_SR:  return m68k_get_reg(NULL, M68K_REG_SR);
-		case M68K_D0:  return m68k_get_reg(NULL, M68K_REG_D0);
-		case M68K_D1:  return m68k_get_reg(NULL, M68K_REG_D1);
-		case M68K_D2:  return m68k_get_reg(NULL, M68K_REG_D2);
-		case M68K_D3:  return m68k_get_reg(NULL, M68K_REG_D3);
-		case M68K_D4:  return m68k_get_reg(NULL, M68K_REG_D4);
-		case M68K_D5:  return m68k_get_reg(NULL, M68K_REG_D5);
-		case M68K_D6:  return m68k_get_reg(NULL, M68K_REG_D6);
-		case M68K_D7:  return m68k_get_reg(NULL, M68K_REG_D7);
-		case M68K_A0:  return m68k_get_reg(NULL, M68K_REG_A0);
-		case M68K_A1:  return m68k_get_reg(NULL, M68K_REG_A1);
-		case M68K_A2:  return m68k_get_reg(NULL, M68K_REG_A2);
-		case M68K_A3:  return m68k_get_reg(NULL, M68K_REG_A3);
-		case M68K_A4:  return m68k_get_reg(NULL, M68K_REG_A4);
-		case M68K_A5:  return m68k_get_reg(NULL, M68K_REG_A5);
-		case M68K_A6:  return m68k_get_reg(NULL, M68K_REG_A6);
-		case M68K_A7:  return m68k_get_reg(NULL, M68K_REG_A7);
-		case M68K_PREF_ADDR:  return m68k_get_reg(NULL, M68K_REG_PREF_ADDR);
-		case M68K_PREF_DATA:  return m68k_get_reg(NULL, M68K_REG_PREF_DATA);
-		case REG_PREVIOUSPC: return m68k_get_reg(NULL, M68K_REG_PPC);
-/* TODO: return contents of [SP + wordsize * (REG_SP_CONTENTS-regnum)] */
-		default:
-			if( regnum < REG_SP_CONTENTS )
-			{
-				unsigned offset = m68k_get_reg(NULL, M68K_REG_SP) + 4 * (REG_SP_CONTENTS - regnum);
-				if( offset < 0xfffffd )
-					return m68k_read_memory_32( offset );
-			}
-	}
-	return 0;
-}
-
-void m68010_set_reg(int regnum, unsigned val)
-{
-	switch( regnum )
-	{
-		case M68K_VBR: m68k_set_reg(M68K_REG_VBR, val); break; /* 68010+ */
-		case M68K_SFC: m68k_set_reg(M68K_REG_SFC, val); break; /* 68010+ */
-		case M68K_DFC: m68k_set_reg(M68K_REG_DFC, val); break; /* 68010+ */
-		case REG_PC:   m68k_set_reg(M68K_REG_PC, val&0x00ffffff); break;
-		case M68K_PC:  m68k_set_reg(M68K_REG_PC, val); break;
-		case REG_SP:
-		case M68K_SP:  m68k_set_reg(M68K_REG_SP, val); break;
-		case M68K_ISP: m68k_set_reg(M68K_REG_ISP, val); break;
-		case M68K_USP: m68k_set_reg(M68K_REG_USP, val); break;
-		case M68K_SR:  m68k_set_reg(M68K_REG_SR, val); break;
-		case M68K_D0:  m68k_set_reg(M68K_REG_D0, val); break;
-		case M68K_D1:  m68k_set_reg(M68K_REG_D1, val); break;
-		case M68K_D2:  m68k_set_reg(M68K_REG_D2, val); break;
-		case M68K_D3:  m68k_set_reg(M68K_REG_D3, val); break;
-		case M68K_D4:  m68k_set_reg(M68K_REG_D4, val); break;
-		case M68K_D5:  m68k_set_reg(M68K_REG_D5, val); break;
-		case M68K_D6:  m68k_set_reg(M68K_REG_D6, val); break;
-		case M68K_D7:  m68k_set_reg(M68K_REG_D7, val); break;
-		case M68K_A0:  m68k_set_reg(M68K_REG_A0, val); break;
-		case M68K_A1:  m68k_set_reg(M68K_REG_A1, val); break;
-		case M68K_A2:  m68k_set_reg(M68K_REG_A2, val); break;
-		case M68K_A3:  m68k_set_reg(M68K_REG_A3, val); break;
-		case M68K_A4:  m68k_set_reg(M68K_REG_A4, val); break;
-		case M68K_A5:  m68k_set_reg(M68K_REG_A5, val); break;
-		case M68K_A6:  m68k_set_reg(M68K_REG_A6, val); break;
-		case M68K_A7:  m68k_set_reg(M68K_REG_A7, val); break;
-/* TODO: set contents of [SP + wordsize * (REG_SP_CONTENTS-regnum)] */
-		default:
-			if( regnum < REG_SP_CONTENTS )
-			{
-				unsigned offset = m68k_get_reg(NULL, M68K_REG_SP) + 4 * (REG_SP_CONTENTS - regnum);
-				if( offset < 0xfffffd )
-					m68k_write_memory_16( offset, val );
-			}
-	}
-}
-
-void m68010_set_irq_line(int irqline, int state)
-{
-	if (irqline == IRQ_LINE_NMI)
+	if (irqline == INPUT_LINE_NMI)
 		irqline = 7;
 	switch(state)
 	{
@@ -627,81 +397,7 @@ void m68010_set_irq_line(int irqline, int state)
 	}
 }
 
-void m68010_set_irq_callback(int (*callback)(int irqline))
-{
-	m68k_set_int_ack_callback(callback);
-}
-
-
-const char *m68010_info(void *context, int regnum)
-{
-	static char buffer[32][47+1];
-	static int which = 0;
-	int sr;
-
-	which = (which+1) % 32;
-	buffer[which][0] = '\0';
-
-	switch( regnum )
-	{
-		case CPU_INFO_REG+M68K_SFC: sprintf(buffer[which], "SFC:%X",   m68k_get_reg(context, M68K_REG_SFC)); break;
-		case CPU_INFO_REG+M68K_DFC: sprintf(buffer[which], "DFC:%X",   m68k_get_reg(context, M68K_REG_DFC)); break;
-		case CPU_INFO_REG+M68K_VBR: sprintf(buffer[which], "VBR:%08X", m68k_get_reg(context, M68K_REG_VBR)); break;
-		case CPU_INFO_REG+M68K_PC:	sprintf(buffer[which], "PC :%08X", m68k_get_reg(context, M68K_REG_PC)); break;
-		case CPU_INFO_REG+M68K_SR:  sprintf(buffer[which], "SR :%04X", m68k_get_reg(context, M68K_REG_SR)); break;
-		case CPU_INFO_REG+M68K_SP:  sprintf(buffer[which], "SP :%08X", m68k_get_reg(context, M68K_REG_SP)); break;
-		case CPU_INFO_REG+M68K_ISP: sprintf(buffer[which], "ISP:%08X", m68k_get_reg(context, M68K_REG_ISP)); break;
-		case CPU_INFO_REG+M68K_USP: sprintf(buffer[which], "USP:%08X", m68k_get_reg(context, M68K_REG_USP)); break;
-		case CPU_INFO_REG+M68K_D0:	sprintf(buffer[which], "D0 :%08X", m68k_get_reg(context, M68K_REG_D0)); break;
-		case CPU_INFO_REG+M68K_D1:	sprintf(buffer[which], "D1 :%08X", m68k_get_reg(context, M68K_REG_D1)); break;
-		case CPU_INFO_REG+M68K_D2:	sprintf(buffer[which], "D2 :%08X", m68k_get_reg(context, M68K_REG_D2)); break;
-		case CPU_INFO_REG+M68K_D3:	sprintf(buffer[which], "D3 :%08X", m68k_get_reg(context, M68K_REG_D3)); break;
-		case CPU_INFO_REG+M68K_D4:	sprintf(buffer[which], "D4 :%08X", m68k_get_reg(context, M68K_REG_D4)); break;
-		case CPU_INFO_REG+M68K_D5:	sprintf(buffer[which], "D5 :%08X", m68k_get_reg(context, M68K_REG_D5)); break;
-		case CPU_INFO_REG+M68K_D6:	sprintf(buffer[which], "D6 :%08X", m68k_get_reg(context, M68K_REG_D6)); break;
-		case CPU_INFO_REG+M68K_D7:	sprintf(buffer[which], "D7 :%08X", m68k_get_reg(context, M68K_REG_D7)); break;
-		case CPU_INFO_REG+M68K_A0:	sprintf(buffer[which], "A0 :%08X", m68k_get_reg(context, M68K_REG_A0)); break;
-		case CPU_INFO_REG+M68K_A1:	sprintf(buffer[which], "A1 :%08X", m68k_get_reg(context, M68K_REG_A1)); break;
-		case CPU_INFO_REG+M68K_A2:	sprintf(buffer[which], "A2 :%08X", m68k_get_reg(context, M68K_REG_A2)); break;
-		case CPU_INFO_REG+M68K_A3:	sprintf(buffer[which], "A3 :%08X", m68k_get_reg(context, M68K_REG_A3)); break;
-		case CPU_INFO_REG+M68K_A4:	sprintf(buffer[which], "A4 :%08X", m68k_get_reg(context, M68K_REG_A4)); break;
-		case CPU_INFO_REG+M68K_A5:	sprintf(buffer[which], "A5 :%08X", m68k_get_reg(context, M68K_REG_A5)); break;
-		case CPU_INFO_REG+M68K_A6:	sprintf(buffer[which], "A6 :%08X", m68k_get_reg(context, M68K_REG_A6)); break;
-		case CPU_INFO_REG+M68K_A7:	sprintf(buffer[which], "A7 :%08X", m68k_get_reg(context, M68K_REG_A7)); break;
-		case CPU_INFO_REG+M68K_PREF_ADDR:	sprintf(buffer[which], "PAR:%08X", m68k_get_reg(context, M68K_REG_PREF_ADDR)); break;
-		case CPU_INFO_REG+M68K_PREF_DATA:	sprintf(buffer[which], "PDA:%08X", m68k_get_reg(context, M68K_REG_PREF_DATA)); break;
-		case CPU_INFO_FLAGS:
-			sr = m68k_get_reg(context, M68K_REG_SR);
-			sprintf(buffer[which], "%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c",
-				sr & 0x8000 ? 'T':'.',
-				sr & 0x4000 ? '?':'.',
-				sr & 0x2000 ? 'S':'.',
-				sr & 0x1000 ? '?':'.',
-				sr & 0x0800 ? '?':'.',
-				sr & 0x0400 ? 'I':'.',
-				sr & 0x0200 ? 'I':'.',
-				sr & 0x0100 ? 'I':'.',
-				sr & 0x0080 ? '?':'.',
-				sr & 0x0040 ? '?':'.',
-				sr & 0x0020 ? '?':'.',
-				sr & 0x0010 ? 'X':'.',
-				sr & 0x0008 ? 'N':'.',
-				sr & 0x0004 ? 'Z':'.',
-				sr & 0x0002 ? 'V':'.',
-				sr & 0x0001 ? 'C':'.');
-			break;
-		case CPU_INFO_NAME: return "68010";
-		case CPU_INFO_FAMILY: return "Motorola 68K";
-		case CPU_INFO_VERSION: return "3.2";
-		case CPU_INFO_FILE: return __FILE__;
-		case CPU_INFO_CREDITS: return "Copyright 1999-2000 Karl Stenerud. All rights reserved. (2.1 fixes HJB)";
-		case CPU_INFO_REG_LAYOUT: return (const char*)m68010_reg_layout;
-		case CPU_INFO_WIN_LAYOUT: return (const char*)m68010_win_layout;
-	}
-	return buffer[which];
-}
-
-unsigned m68010_dasm(char *buffer, unsigned pc)
+static offs_t m68010_dasm(char *buffer, offs_t pc)
 {
 	M68K_SET_PC_CALLBACK(pc);
 #ifdef MAME_DEBUG
@@ -714,13 +410,11 @@ unsigned m68010_dasm(char *buffer, unsigned pc)
 
 #endif /* HAS_M68010 */
 
-#endif /* A68K0 */
 
 /****************************************************************************
  * M680EC20 section
  ****************************************************************************/
 
-#ifndef A68K2
 
 #if HAS_M68EC020
 
@@ -748,136 +442,45 @@ static UINT8 m68ec020_win_layout[] = {
 };
 
 
-void m68ec020_init(void)
+static void m68ec020_init(void)
 {
 	m68k_init();
+	m68k_set_encrypted_opcode_range(cpu_getactivecpu(), 0, 0);
 	m68k_set_cpu_type(M68K_CPU_TYPE_68EC020);
 	m68k_memory_intf = interface_a24_d32;
 	m68k_state_register("m68ec020");
 }
 
-void m68ec020_reset(void* param)
+static void m68ec020_reset(void* param)
 {
 	m68k_pulse_reset();
 }
 
-void m68ec020_exit(void)
+static void m68ec020_exit(void)
 {
 	/* nothing to do */
 }
 
-int m68ec020_execute(int cycles)
+static int m68ec020_execute(int cycles)
 {
 	return m68k_execute(cycles);
 }
 
-unsigned m68ec020_get_context(void *dst)
+static void m68ec020_get_context(void *dst)
 {
-	return m68k_get_context(dst);
+	m68k_get_context(dst);
 }
 
-void m68ec020_set_context(void *src)
+static void m68ec020_set_context(void *src)
 {
-	if (m68k_memory_intf.read8 != cpu_readmem24bedw)
+	if (m68k_memory_intf.read8 != program_read_byte_32be)
 		m68k_memory_intf = interface_a24_d32;
 	m68k_set_context(src);
 }
 
-unsigned m68ec020_get_reg(int regnum)
+static void m68ec020_set_irq_line(int irqline, int state)
 {
-	switch( regnum )
-	{
-		case M68K_MSP: return m68k_get_reg(NULL, M68K_REG_MSP); /* 68020+ */
-		case M68K_CACR:  return m68k_get_reg(NULL, M68K_REG_CACR); /* 68020+ */
-		case M68K_CAAR:  return m68k_get_reg(NULL, M68K_REG_CAAR); /* 68020+ */
-		case M68K_VBR: return m68k_get_reg(NULL, M68K_REG_VBR); /* 68010+ */
-		case M68K_SFC: return m68k_get_reg(NULL, M68K_REG_SFC); /* 68010" */
-		case M68K_DFC: return m68k_get_reg(NULL, M68K_REG_DFC); /* 68010+ */
-		case REG_PC:   return m68k_get_reg(NULL, M68K_REG_PC)&0x00ffffff;
-		case M68K_PC:  return m68k_get_reg(NULL, M68K_REG_PC);
-		case REG_SP:
-		case M68K_SP:  return m68k_get_reg(NULL, M68K_REG_SP);
-		case M68K_ISP: return m68k_get_reg(NULL, M68K_REG_ISP);
-		case M68K_USP: return m68k_get_reg(NULL, M68K_REG_USP);
-		case M68K_SR:  return m68k_get_reg(NULL, M68K_REG_SR);
-		case M68K_D0:  return m68k_get_reg(NULL, M68K_REG_D0);
-		case M68K_D1:  return m68k_get_reg(NULL, M68K_REG_D1);
-		case M68K_D2:  return m68k_get_reg(NULL, M68K_REG_D2);
-		case M68K_D3:  return m68k_get_reg(NULL, M68K_REG_D3);
-		case M68K_D4:  return m68k_get_reg(NULL, M68K_REG_D4);
-		case M68K_D5:  return m68k_get_reg(NULL, M68K_REG_D5);
-		case M68K_D6:  return m68k_get_reg(NULL, M68K_REG_D6);
-		case M68K_D7:  return m68k_get_reg(NULL, M68K_REG_D7);
-		case M68K_A0:  return m68k_get_reg(NULL, M68K_REG_A0);
-		case M68K_A1:  return m68k_get_reg(NULL, M68K_REG_A1);
-		case M68K_A2:  return m68k_get_reg(NULL, M68K_REG_A2);
-		case M68K_A3:  return m68k_get_reg(NULL, M68K_REG_A3);
-		case M68K_A4:  return m68k_get_reg(NULL, M68K_REG_A4);
-		case M68K_A5:  return m68k_get_reg(NULL, M68K_REG_A5);
-		case M68K_A6:  return m68k_get_reg(NULL, M68K_REG_A6);
-		case M68K_A7:  return m68k_get_reg(NULL, M68K_REG_A7);
-		case M68K_PREF_ADDR:  return m68k_get_reg(NULL, M68K_REG_PREF_ADDR);
-		case M68K_PREF_DATA:  return m68k_get_reg(NULL, M68K_REG_PREF_DATA);
-		case REG_PREVIOUSPC: return m68k_get_reg(NULL, M68K_REG_PPC);
-/* TODO: return contents of [SP + wordsize * (REG_SP_CONTENTS-regnum)] */
-		default:
-			if( regnum < REG_SP_CONTENTS )
-			{
-				unsigned offset = m68k_get_reg(NULL, M68K_REG_SP) + 4 * (REG_SP_CONTENTS - regnum);
-				if( offset < 0xfffffd )
-					return m68k_read_memory_32( offset );
-			}
-	}
-	return 0;
-}
-
-void m68ec020_set_reg(int regnum, unsigned val)
-{
-	switch( regnum )
-	{
-		case M68K_MSP:  m68k_set_reg(M68K_REG_MSP, val); break; /* 68020+ */
-		case M68K_CACR: m68k_set_reg(M68K_REG_CACR, val); break; /* 68020+ */
-		case M68K_CAAR: m68k_set_reg(M68K_REG_CAAR, val); break; /* 68020+ */
-		case M68K_VBR: m68k_set_reg(M68K_REG_VBR, val); break; /* 68010+ */
-		case M68K_SFC: m68k_set_reg(M68K_REG_SFC, val); break; /* 68010+ */
-		case M68K_DFC: m68k_set_reg(M68K_REG_DFC, val); break; /* 68010+ */
-		case REG_PC:   m68k_set_reg(M68K_REG_PC, val&0x00ffffff); break;
-		case M68K_PC:  m68k_set_reg(M68K_REG_PC, val); break;
-		case REG_SP:
-		case M68K_SP:  m68k_set_reg(M68K_REG_SP, val); break;
-		case M68K_ISP: m68k_set_reg(M68K_REG_ISP, val); break;
-		case M68K_USP: m68k_set_reg(M68K_REG_USP, val); break;
-		case M68K_SR:  m68k_set_reg(M68K_REG_SR, val); break;
-		case M68K_D0:  m68k_set_reg(M68K_REG_D0, val); break;
-		case M68K_D1:  m68k_set_reg(M68K_REG_D1, val); break;
-		case M68K_D2:  m68k_set_reg(M68K_REG_D2, val); break;
-		case M68K_D3:  m68k_set_reg(M68K_REG_D3, val); break;
-		case M68K_D4:  m68k_set_reg(M68K_REG_D4, val); break;
-		case M68K_D5:  m68k_set_reg(M68K_REG_D5, val); break;
-		case M68K_D6:  m68k_set_reg(M68K_REG_D6, val); break;
-		case M68K_D7:  m68k_set_reg(M68K_REG_D7, val); break;
-		case M68K_A0:  m68k_set_reg(M68K_REG_A0, val); break;
-		case M68K_A1:  m68k_set_reg(M68K_REG_A1, val); break;
-		case M68K_A2:  m68k_set_reg(M68K_REG_A2, val); break;
-		case M68K_A3:  m68k_set_reg(M68K_REG_A3, val); break;
-		case M68K_A4:  m68k_set_reg(M68K_REG_A4, val); break;
-		case M68K_A5:  m68k_set_reg(M68K_REG_A5, val); break;
-		case M68K_A6:  m68k_set_reg(M68K_REG_A6, val); break;
-		case M68K_A7:  m68k_set_reg(M68K_REG_A7, val); break;
-/* TODO: set contents of [SP + wordsize * (REG_SP_CONTENTS-regnum)] */
-		default:
-			if( regnum < REG_SP_CONTENTS )
-			{
-				unsigned offset = m68k_get_reg(NULL, M68K_REG_SP) + 4 * (REG_SP_CONTENTS - regnum);
-				if( offset < 0xfffffd )
-					m68k_write_memory_16( offset, val );
-			}
-	}
-}
-
-void m68ec020_set_irq_line(int irqline, int state)
-{
-	if (irqline == IRQ_LINE_NMI)
+	if (irqline == INPUT_LINE_NMI)
 		irqline = 7;
 	switch(state)
 	{
@@ -893,83 +496,7 @@ void m68ec020_set_irq_line(int irqline, int state)
 	}
 }
 
-void m68ec020_set_irq_callback(int (*callback)(int irqline))
-{
-	m68k_set_int_ack_callback(callback);
-}
-
-const char *m68ec020_info(void *context, int regnum)
-{
-	static char buffer[32][47+1];
-	static int which = 0;
-	int sr;
-
-	which = (which+1) % 32;
-	buffer[which][0] = '\0';
-
-	switch( regnum )
-	{
-		case CPU_INFO_REG+M68K_MSP:  sprintf(buffer[which], "MSP:%08X", m68k_get_reg(context, M68K_REG_MSP)); break;
-		case CPU_INFO_REG+M68K_CACR: sprintf(buffer[which], "CCR:%08X", m68k_get_reg(context, M68K_REG_CACR)); break;
-		case CPU_INFO_REG+M68K_CAAR: sprintf(buffer[which], "CAR:%08X", m68k_get_reg(context, M68K_REG_CAAR)); break;
-		case CPU_INFO_REG+M68K_SFC: sprintf(buffer[which], "SFC:%X",   m68k_get_reg(context, M68K_REG_SFC)); break;
-		case CPU_INFO_REG+M68K_DFC: sprintf(buffer[which], "DFC:%X",   m68k_get_reg(context, M68K_REG_DFC)); break;
-		case CPU_INFO_REG+M68K_VBR: sprintf(buffer[which], "VBR:%08X", m68k_get_reg(context, M68K_REG_VBR)); break;
-		case CPU_INFO_REG+M68K_PC:	sprintf(buffer[which], "PC :%08X", m68k_get_reg(context, M68K_REG_PC)); break;
-		case CPU_INFO_REG+M68K_SR:  sprintf(buffer[which], "SR :%04X", m68k_get_reg(context, M68K_REG_SR)); break;
-		case CPU_INFO_REG+M68K_SP:  sprintf(buffer[which], "SP :%08X", m68k_get_reg(context, M68K_REG_SP)); break;
-		case CPU_INFO_REG+M68K_ISP: sprintf(buffer[which], "ISP:%08X", m68k_get_reg(context, M68K_REG_ISP)); break;
-		case CPU_INFO_REG+M68K_USP: sprintf(buffer[which], "USP:%08X", m68k_get_reg(context, M68K_REG_USP)); break;
-		case CPU_INFO_REG+M68K_D0:	sprintf(buffer[which], "D0 :%08X", m68k_get_reg(context, M68K_REG_D0)); break;
-		case CPU_INFO_REG+M68K_D1:	sprintf(buffer[which], "D1 :%08X", m68k_get_reg(context, M68K_REG_D1)); break;
-		case CPU_INFO_REG+M68K_D2:	sprintf(buffer[which], "D2 :%08X", m68k_get_reg(context, M68K_REG_D2)); break;
-		case CPU_INFO_REG+M68K_D3:	sprintf(buffer[which], "D3 :%08X", m68k_get_reg(context, M68K_REG_D3)); break;
-		case CPU_INFO_REG+M68K_D4:	sprintf(buffer[which], "D4 :%08X", m68k_get_reg(context, M68K_REG_D4)); break;
-		case CPU_INFO_REG+M68K_D5:	sprintf(buffer[which], "D5 :%08X", m68k_get_reg(context, M68K_REG_D5)); break;
-		case CPU_INFO_REG+M68K_D6:	sprintf(buffer[which], "D6 :%08X", m68k_get_reg(context, M68K_REG_D6)); break;
-		case CPU_INFO_REG+M68K_D7:	sprintf(buffer[which], "D7 :%08X", m68k_get_reg(context, M68K_REG_D7)); break;
-		case CPU_INFO_REG+M68K_A0:	sprintf(buffer[which], "A0 :%08X", m68k_get_reg(context, M68K_REG_A0)); break;
-		case CPU_INFO_REG+M68K_A1:	sprintf(buffer[which], "A1 :%08X", m68k_get_reg(context, M68K_REG_A1)); break;
-		case CPU_INFO_REG+M68K_A2:	sprintf(buffer[which], "A2 :%08X", m68k_get_reg(context, M68K_REG_A2)); break;
-		case CPU_INFO_REG+M68K_A3:	sprintf(buffer[which], "A3 :%08X", m68k_get_reg(context, M68K_REG_A3)); break;
-		case CPU_INFO_REG+M68K_A4:	sprintf(buffer[which], "A4 :%08X", m68k_get_reg(context, M68K_REG_A4)); break;
-		case CPU_INFO_REG+M68K_A5:	sprintf(buffer[which], "A5 :%08X", m68k_get_reg(context, M68K_REG_A5)); break;
-		case CPU_INFO_REG+M68K_A6:	sprintf(buffer[which], "A6 :%08X", m68k_get_reg(context, M68K_REG_A6)); break;
-		case CPU_INFO_REG+M68K_A7:	sprintf(buffer[which], "A7 :%08X", m68k_get_reg(context, M68K_REG_A7)); break;
-		case CPU_INFO_REG+M68K_PREF_ADDR:	sprintf(buffer[which], "PAR:%08X", m68k_get_reg(context, M68K_REG_PREF_ADDR)); break;
-		case CPU_INFO_REG+M68K_PREF_DATA:	sprintf(buffer[which], "PDA:%08X", m68k_get_reg(context, M68K_REG_PREF_DATA)); break;
-		case CPU_INFO_FLAGS:
-			sr = m68k_get_reg(context, M68K_REG_SR);
-			sprintf(buffer[which], "%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c",
-				sr & 0x8000 ? 'T':'.',
-				sr & 0x4000 ? 't':'.',
-				sr & 0x2000 ? 'S':'.',
-				sr & 0x1000 ? 'M':'.',
-				sr & 0x0800 ? '?':'.',
-				sr & 0x0400 ? 'I':'.',
-				sr & 0x0200 ? 'I':'.',
-				sr & 0x0100 ? 'I':'.',
-				sr & 0x0080 ? '?':'.',
-				sr & 0x0040 ? '?':'.',
-				sr & 0x0020 ? '?':'.',
-				sr & 0x0010 ? 'X':'.',
-				sr & 0x0008 ? 'N':'.',
-				sr & 0x0004 ? 'Z':'.',
-				sr & 0x0002 ? 'V':'.',
-				sr & 0x0001 ? 'C':'.');
-			break;
-		case CPU_INFO_NAME: return "68EC020";
-		case CPU_INFO_FAMILY: return "Motorola 68K";
-		case CPU_INFO_VERSION: return "3.2";
-		case CPU_INFO_FILE: return __FILE__;
-		case CPU_INFO_CREDITS: return "Copyright 1999-2000 Karl Stenerud. All rights reserved. (2.1 fixes HJB)";
-		case CPU_INFO_REG_LAYOUT: return (const char*)m68ec020_reg_layout;
-		case CPU_INFO_WIN_LAYOUT: return (const char*)m68ec020_win_layout;
-	}
-	return buffer[which];
-}
-
-unsigned m68ec020_dasm(char *buffer, unsigned pc)
+static offs_t m68ec020_dasm(char *buffer, offs_t pc)
 {
 	M68K_SET_PC_CALLBACK(pc);
 #ifdef MAME_DEBUG
@@ -1010,136 +537,45 @@ static UINT8 m68020_win_layout[] = {
 };
 
 
-void m68020_init(void)
+static void m68020_init(void)
 {
 	m68k_init();
+	m68k_set_encrypted_opcode_range(cpu_getactivecpu(), 0, 0);
 	m68k_set_cpu_type(M68K_CPU_TYPE_68020);
 	m68k_memory_intf = interface_a32_d32;
 	m68k_state_register("m68020");
 }
 
-void m68020_reset(void* param)
+static void m68020_reset(void* param)
 {
 	m68k_pulse_reset();
 }
 
-void m68020_exit(void)
+static void m68020_exit(void)
 {
 	/* nothing to do */
 }
 
-int m68020_execute(int cycles)
+static int m68020_execute(int cycles)
 {
 	return m68k_execute(cycles);
 }
 
-unsigned m68020_get_context(void *dst)
+static void m68020_get_context(void *dst)
 {
-	return m68k_get_context(dst);
+	m68k_get_context(dst);
 }
 
-void m68020_set_context(void *src)
+static void m68020_set_context(void *src)
 {
-	if (m68k_memory_intf.read8 != cpu_readmem32bedw)
+	if (m68k_memory_intf.read8 != program_read_byte_32be)
 		m68k_memory_intf = interface_a32_d32;
 	m68k_set_context(src);
 }
 
-unsigned m68020_get_reg(int regnum)
+static void m68020_set_irq_line(int irqline, int state)
 {
-	switch( regnum )
-	{
-		case M68K_MSP: return m68k_get_reg(NULL, M68K_REG_MSP); /* 68020+ */
-		case M68K_CACR:  return m68k_get_reg(NULL, M68K_REG_CACR); /* 68020+ */
-		case M68K_CAAR:  return m68k_get_reg(NULL, M68K_REG_CAAR); /* 68020+ */
-		case M68K_VBR: return m68k_get_reg(NULL, M68K_REG_VBR); /* 68010+ */
-		case M68K_SFC: return m68k_get_reg(NULL, M68K_REG_SFC); /* 68010" */
-		case M68K_DFC: return m68k_get_reg(NULL, M68K_REG_DFC); /* 68010+ */
-		case REG_PC:
-		case M68K_PC:  return m68k_get_reg(NULL, M68K_REG_PC);
-		case REG_SP:
-		case M68K_SP:  return m68k_get_reg(NULL, M68K_REG_SP);
-		case M68K_ISP: return m68k_get_reg(NULL, M68K_REG_ISP);
-		case M68K_USP: return m68k_get_reg(NULL, M68K_REG_USP);
-		case M68K_SR:  return m68k_get_reg(NULL, M68K_REG_SR);
-		case M68K_D0:  return m68k_get_reg(NULL, M68K_REG_D0);
-		case M68K_D1:  return m68k_get_reg(NULL, M68K_REG_D1);
-		case M68K_D2:  return m68k_get_reg(NULL, M68K_REG_D2);
-		case M68K_D3:  return m68k_get_reg(NULL, M68K_REG_D3);
-		case M68K_D4:  return m68k_get_reg(NULL, M68K_REG_D4);
-		case M68K_D5:  return m68k_get_reg(NULL, M68K_REG_D5);
-		case M68K_D6:  return m68k_get_reg(NULL, M68K_REG_D6);
-		case M68K_D7:  return m68k_get_reg(NULL, M68K_REG_D7);
-		case M68K_A0:  return m68k_get_reg(NULL, M68K_REG_A0);
-		case M68K_A1:  return m68k_get_reg(NULL, M68K_REG_A1);
-		case M68K_A2:  return m68k_get_reg(NULL, M68K_REG_A2);
-		case M68K_A3:  return m68k_get_reg(NULL, M68K_REG_A3);
-		case M68K_A4:  return m68k_get_reg(NULL, M68K_REG_A4);
-		case M68K_A5:  return m68k_get_reg(NULL, M68K_REG_A5);
-		case M68K_A6:  return m68k_get_reg(NULL, M68K_REG_A6);
-		case M68K_A7:  return m68k_get_reg(NULL, M68K_REG_A7);
-		case M68K_PREF_ADDR:  return m68k_get_reg(NULL, M68K_REG_PREF_ADDR);
-		case M68K_PREF_DATA:  return m68k_get_reg(NULL, M68K_REG_PREF_DATA);
-		case REG_PREVIOUSPC: return m68k_get_reg(NULL, M68K_REG_PPC);
-/* TODO: return contents of [SP + wordsize * (REG_SP_CONTENTS-regnum)] */
-		default:
-			if( regnum < REG_SP_CONTENTS )
-			{
-				unsigned offset = m68k_get_reg(NULL, M68K_REG_SP) + 4 * (REG_SP_CONTENTS - regnum);
-				if( offset < 0xfffffd )
-					return m68k_read_memory_32( offset );
-			}
-	}
-	return 0;
-}
-
-void m68020_set_reg(int regnum, unsigned val)
-{
-	switch( regnum )
-	{
-		case M68K_MSP:  m68k_set_reg(M68K_REG_MSP, val); break; /* 68020+ */
-		case M68K_CACR: m68k_set_reg(M68K_REG_CACR, val); break; /* 68020+ */
-		case M68K_CAAR: m68k_set_reg(M68K_REG_CAAR, val); break; /* 68020+ */
-		case M68K_VBR: m68k_set_reg(M68K_REG_VBR, val); break; /* 68010+ */
-		case M68K_SFC: m68k_set_reg(M68K_REG_SFC, val); break; /* 68010+ */
-		case M68K_DFC: m68k_set_reg(M68K_REG_DFC, val); break; /* 68010+ */
-		case REG_PC:
-		case M68K_PC:  m68k_set_reg(M68K_REG_PC, val); break;
-		case REG_SP:
-		case M68K_SP:  m68k_set_reg(M68K_REG_SP, val); break;
-		case M68K_ISP: m68k_set_reg(M68K_REG_ISP, val); break;
-		case M68K_USP: m68k_set_reg(M68K_REG_USP, val); break;
-		case M68K_SR:  m68k_set_reg(M68K_REG_SR, val); break;
-		case M68K_D0:  m68k_set_reg(M68K_REG_D0, val); break;
-		case M68K_D1:  m68k_set_reg(M68K_REG_D1, val); break;
-		case M68K_D2:  m68k_set_reg(M68K_REG_D2, val); break;
-		case M68K_D3:  m68k_set_reg(M68K_REG_D3, val); break;
-		case M68K_D4:  m68k_set_reg(M68K_REG_D4, val); break;
-		case M68K_D5:  m68k_set_reg(M68K_REG_D5, val); break;
-		case M68K_D6:  m68k_set_reg(M68K_REG_D6, val); break;
-		case M68K_D7:  m68k_set_reg(M68K_REG_D7, val); break;
-		case M68K_A0:  m68k_set_reg(M68K_REG_A0, val); break;
-		case M68K_A1:  m68k_set_reg(M68K_REG_A1, val); break;
-		case M68K_A2:  m68k_set_reg(M68K_REG_A2, val); break;
-		case M68K_A3:  m68k_set_reg(M68K_REG_A3, val); break;
-		case M68K_A4:  m68k_set_reg(M68K_REG_A4, val); break;
-		case M68K_A5:  m68k_set_reg(M68K_REG_A5, val); break;
-		case M68K_A6:  m68k_set_reg(M68K_REG_A6, val); break;
-		case M68K_A7:  m68k_set_reg(M68K_REG_A7, val); break;
-/* TODO: set contents of [SP + wordsize * (REG_SP_CONTENTS-regnum)] */
-		default:
-			if( regnum < REG_SP_CONTENTS )
-			{
-				unsigned offset = m68k_get_reg(NULL, M68K_REG_SP) + 4 * (REG_SP_CONTENTS - regnum);
-				if( offset < 0xfffffd )
-					m68k_write_memory_16( offset, val );
-			}
-	}
-}
-
-void m68020_set_irq_line(int irqline, int state)
-{
-	if (irqline == IRQ_LINE_NMI)
+	if (irqline == INPUT_LINE_NMI)
 		irqline = 7;
 	switch(state)
 	{
@@ -1155,54 +591,535 @@ void m68020_set_irq_line(int irqline, int state)
 	}
 }
 
-void m68020_set_irq_callback(int (*callback)(int irqline))
+static offs_t m68020_dasm(char *buffer, offs_t pc)
 {
-	m68k_set_int_ack_callback(callback);
+	M68K_SET_PC_CALLBACK(pc);
+#ifdef MAME_DEBUG
+	return m68k_disassemble(buffer, pc, M68K_CPU_TYPE_68020);
+#else
+	sprintf( buffer, "$%04X", m68k_read_immediate_16(pc) );
+	return 2;
+#endif
+}
+#endif /* HAS_M68020 */
+
+
+
+#if HAS_M68000
+/**************************************************************************
+ * Generic set_info
+ **************************************************************************/
+
+static void m68000_set_info(UINT32 state, union cpuinfo *info)
+{
+	if (state >= CPUINFO_INT_INPUT_STATE && state <= CPUINFO_INT_INPUT_STATE_LAST)
+	{
+		m68000_set_irq_line(state - CPUINFO_INT_INPUT_STATE, info->i);
+		return;
+	}
+	switch (state)
+	{
+		/* --- the following bits of info are set as 64-bit signed integers --- */
+		case CPUINFO_INT_PC:   m68k_set_reg(M68K_REG_PC, info->i&0x00ffffff); break;
+		case CPUINFO_INT_REGISTER + M68K_PC:  m68k_set_reg(M68K_REG_PC, info->i); break;
+		case CPUINFO_INT_SP:
+		case CPUINFO_INT_REGISTER + M68K_SP:  m68k_set_reg(M68K_REG_SP, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_ISP: m68k_set_reg(M68K_REG_ISP, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_USP: m68k_set_reg(M68K_REG_USP, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_SR:  m68k_set_reg(M68K_REG_SR, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_D0:  m68k_set_reg(M68K_REG_D0, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_D1:  m68k_set_reg(M68K_REG_D1, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_D2:  m68k_set_reg(M68K_REG_D2, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_D3:  m68k_set_reg(M68K_REG_D3, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_D4:  m68k_set_reg(M68K_REG_D4, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_D5:  m68k_set_reg(M68K_REG_D5, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_D6:  m68k_set_reg(M68K_REG_D6, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_D7:  m68k_set_reg(M68K_REG_D7, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_A0:  m68k_set_reg(M68K_REG_A0, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_A1:  m68k_set_reg(M68K_REG_A1, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_A2:  m68k_set_reg(M68K_REG_A2, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_A3:  m68k_set_reg(M68K_REG_A3, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_A4:  m68k_set_reg(M68K_REG_A4, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_A5:  m68k_set_reg(M68K_REG_A5, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_A6:  m68k_set_reg(M68K_REG_A6, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_A7:  m68k_set_reg(M68K_REG_A7, info->i); break;
+
+		/* --- the following bits of info are set as pointers to data or functions --- */
+		case CPUINFO_PTR_IRQ_CALLBACK:				m68k_set_int_ack_callback(info->irqcallback);	break;
+		case CPUINFO_PTR_M68K_RESET_CALLBACK:		m68k_set_reset_instr_callback(info->f);	break;
+	}
 }
 
-const char *m68020_info(void *context, int regnum)
+
+
+/**************************************************************************
+ * Generic get_info
+ **************************************************************************/
+
+void m68000_get_info(UINT32 state, union cpuinfo *info)
 {
-	static char buffer[32][47+1];
-	static int which = 0;
 	int sr;
 
-	which = (which+1) % 32;
-	buffer[which][0] = '\0';
-
-	switch( regnum )
+	switch (state)
 	{
-		case CPU_INFO_REG+M68K_MSP:  sprintf(buffer[which], "MSP:%08X", m68k_get_reg(context, M68K_REG_MSP)); break;
-		case CPU_INFO_REG+M68K_CACR: sprintf(buffer[which], "CCR:%08X", m68k_get_reg(context, M68K_REG_CACR)); break;
-		case CPU_INFO_REG+M68K_CAAR: sprintf(buffer[which], "CAR:%08X", m68k_get_reg(context, M68K_REG_CAAR)); break;
-		case CPU_INFO_REG+M68K_SFC: sprintf(buffer[which], "SFC:%X",   m68k_get_reg(context, M68K_REG_SFC)); break;
-		case CPU_INFO_REG+M68K_DFC: sprintf(buffer[which], "DFC:%X",   m68k_get_reg(context, M68K_REG_DFC)); break;
-		case CPU_INFO_REG+M68K_VBR: sprintf(buffer[which], "VBR:%08X", m68k_get_reg(context, M68K_REG_VBR)); break;
-		case CPU_INFO_REG+M68K_PC:	sprintf(buffer[which], "PC :%08X", m68k_get_reg(context, M68K_REG_PC)); break;
-		case CPU_INFO_REG+M68K_SR:  sprintf(buffer[which], "SR :%04X", m68k_get_reg(context, M68K_REG_SR)); break;
-		case CPU_INFO_REG+M68K_SP:  sprintf(buffer[which], "SP :%08X", m68k_get_reg(context, M68K_REG_SP)); break;
-		case CPU_INFO_REG+M68K_ISP: sprintf(buffer[which], "ISP:%08X", m68k_get_reg(context, M68K_REG_ISP)); break;
-		case CPU_INFO_REG+M68K_USP: sprintf(buffer[which], "USP:%08X", m68k_get_reg(context, M68K_REG_USP)); break;
-		case CPU_INFO_REG+M68K_D0:	sprintf(buffer[which], "D0 :%08X", m68k_get_reg(context, M68K_REG_D0)); break;
-		case CPU_INFO_REG+M68K_D1:	sprintf(buffer[which], "D1 :%08X", m68k_get_reg(context, M68K_REG_D1)); break;
-		case CPU_INFO_REG+M68K_D2:	sprintf(buffer[which], "D2 :%08X", m68k_get_reg(context, M68K_REG_D2)); break;
-		case CPU_INFO_REG+M68K_D3:	sprintf(buffer[which], "D3 :%08X", m68k_get_reg(context, M68K_REG_D3)); break;
-		case CPU_INFO_REG+M68K_D4:	sprintf(buffer[which], "D4 :%08X", m68k_get_reg(context, M68K_REG_D4)); break;
-		case CPU_INFO_REG+M68K_D5:	sprintf(buffer[which], "D5 :%08X", m68k_get_reg(context, M68K_REG_D5)); break;
-		case CPU_INFO_REG+M68K_D6:	sprintf(buffer[which], "D6 :%08X", m68k_get_reg(context, M68K_REG_D6)); break;
-		case CPU_INFO_REG+M68K_D7:	sprintf(buffer[which], "D7 :%08X", m68k_get_reg(context, M68K_REG_D7)); break;
-		case CPU_INFO_REG+M68K_A0:	sprintf(buffer[which], "A0 :%08X", m68k_get_reg(context, M68K_REG_A0)); break;
-		case CPU_INFO_REG+M68K_A1:	sprintf(buffer[which], "A1 :%08X", m68k_get_reg(context, M68K_REG_A1)); break;
-		case CPU_INFO_REG+M68K_A2:	sprintf(buffer[which], "A2 :%08X", m68k_get_reg(context, M68K_REG_A2)); break;
-		case CPU_INFO_REG+M68K_A3:	sprintf(buffer[which], "A3 :%08X", m68k_get_reg(context, M68K_REG_A3)); break;
-		case CPU_INFO_REG+M68K_A4:	sprintf(buffer[which], "A4 :%08X", m68k_get_reg(context, M68K_REG_A4)); break;
-		case CPU_INFO_REG+M68K_A5:	sprintf(buffer[which], "A5 :%08X", m68k_get_reg(context, M68K_REG_A5)); break;
-		case CPU_INFO_REG+M68K_A6:	sprintf(buffer[which], "A6 :%08X", m68k_get_reg(context, M68K_REG_A6)); break;
-		case CPU_INFO_REG+M68K_A7:	sprintf(buffer[which], "A7 :%08X", m68k_get_reg(context, M68K_REG_A7)); break;
-		case CPU_INFO_REG+M68K_PREF_ADDR:	sprintf(buffer[which], "PAR:%08X", m68k_get_reg(context, M68K_REG_PREF_ADDR)); break;
-		case CPU_INFO_REG+M68K_PREF_DATA:	sprintf(buffer[which], "PDA:%08X", m68k_get_reg(context, M68K_REG_PREF_DATA)); break;
-		case CPU_INFO_FLAGS:
-			sr = m68k_get_reg(context, M68K_REG_SR);
-			sprintf(buffer[which], "%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c",
+		/* --- the following bits of info are returned as 64-bit signed integers --- */
+		case CPUINFO_INT_CONTEXT_SIZE:					info->i = m68k_get_context(NULL);	break;
+		case CPUINFO_INT_INPUT_LINES:					info->i = 8;	break;
+		case CPUINFO_INT_DEFAULT_IRQ_VECTOR:			info->i = -1;	break;
+		case CPUINFO_INT_ENDIANNESS:					info->i = CPU_IS_BE;	break;
+		case CPUINFO_INT_CLOCK_DIVIDER:					info->i = 1;	break;
+		case CPUINFO_INT_MIN_INSTRUCTION_BYTES:			info->i = 2;	break;
+		case CPUINFO_INT_MAX_INSTRUCTION_BYTES:			info->i = 10;	break;
+		case CPUINFO_INT_MIN_CYCLES:					info->i = 4;	break;
+		case CPUINFO_INT_MAX_CYCLES:					info->i = 158;	break;
+
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 16;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 24;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_PROGRAM:	info->i = 0;	break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_IO:		info->i = 0;	break;
+
+		case CPUINFO_INT_PC:   info->i = m68k_get_reg(NULL, M68K_REG_PC)&0x00ffffff; break;
+		case CPUINFO_INT_REGISTER + M68K_PC:  info->i = m68k_get_reg(NULL, M68K_REG_PC); break;
+		case CPUINFO_INT_SP:
+		case CPUINFO_INT_REGISTER + M68K_SP:  info->i = m68k_get_reg(NULL, M68K_REG_SP); break;
+		case CPUINFO_INT_REGISTER + M68K_ISP: info->i = m68k_get_reg(NULL, M68K_REG_ISP); break;
+		case CPUINFO_INT_REGISTER + M68K_USP: info->i = m68k_get_reg(NULL, M68K_REG_USP); break;
+		case CPUINFO_INT_REGISTER + M68K_SR:  info->i = m68k_get_reg(NULL, M68K_REG_SR); break;
+		case CPUINFO_INT_REGISTER + M68K_D0:  info->i = m68k_get_reg(NULL, M68K_REG_D0); break;
+		case CPUINFO_INT_REGISTER + M68K_D1:  info->i = m68k_get_reg(NULL, M68K_REG_D1); break;
+		case CPUINFO_INT_REGISTER + M68K_D2:  info->i = m68k_get_reg(NULL, M68K_REG_D2); break;
+		case CPUINFO_INT_REGISTER + M68K_D3:  info->i = m68k_get_reg(NULL, M68K_REG_D3); break;
+		case CPUINFO_INT_REGISTER + M68K_D4:  info->i = m68k_get_reg(NULL, M68K_REG_D4); break;
+		case CPUINFO_INT_REGISTER + M68K_D5:  info->i = m68k_get_reg(NULL, M68K_REG_D5); break;
+		case CPUINFO_INT_REGISTER + M68K_D6:  info->i = m68k_get_reg(NULL, M68K_REG_D6); break;
+		case CPUINFO_INT_REGISTER + M68K_D7:  info->i = m68k_get_reg(NULL, M68K_REG_D7); break;
+		case CPUINFO_INT_REGISTER + M68K_A0:  info->i = m68k_get_reg(NULL, M68K_REG_A0); break;
+		case CPUINFO_INT_REGISTER + M68K_A1:  info->i = m68k_get_reg(NULL, M68K_REG_A1); break;
+		case CPUINFO_INT_REGISTER + M68K_A2:  info->i = m68k_get_reg(NULL, M68K_REG_A2); break;
+		case CPUINFO_INT_REGISTER + M68K_A3:  info->i = m68k_get_reg(NULL, M68K_REG_A3); break;
+		case CPUINFO_INT_REGISTER + M68K_A4:  info->i = m68k_get_reg(NULL, M68K_REG_A4); break;
+		case CPUINFO_INT_REGISTER + M68K_A5:  info->i = m68k_get_reg(NULL, M68K_REG_A5); break;
+		case CPUINFO_INT_REGISTER + M68K_A6:  info->i = m68k_get_reg(NULL, M68K_REG_A6); break;
+		case CPUINFO_INT_REGISTER + M68K_A7:  info->i = m68k_get_reg(NULL, M68K_REG_A7); break;
+		case CPUINFO_INT_REGISTER + M68K_PREF_ADDR:  info->i = m68k_get_reg(NULL, M68K_REG_PREF_ADDR); break;
+		case CPUINFO_INT_REGISTER + M68K_PREF_DATA:  info->i = m68k_get_reg(NULL, M68K_REG_PREF_DATA); break;
+		case CPUINFO_INT_PREVIOUSPC: info->i = m68k_get_reg(NULL, M68K_REG_PPC); break;
+
+		/* --- the following bits of info are returned as pointers to data or functions --- */
+		case CPUINFO_PTR_SET_INFO:						info->setinfo = m68000_set_info;	break;
+		case CPUINFO_PTR_GET_CONTEXT:					info->getcontext = m68000_get_context;	break;
+		case CPUINFO_PTR_SET_CONTEXT:					info->setcontext = m68000_set_context;	break;
+		case CPUINFO_PTR_INIT:							info->init = m68000_init;	break;
+		case CPUINFO_PTR_RESET:							info->reset = m68000_reset;	break;
+		case CPUINFO_PTR_EXIT:							info->exit = m68000_exit;	break;
+		case CPUINFO_PTR_EXECUTE:						info->execute = m68000_execute;	break;
+		case CPUINFO_PTR_BURN:							info->burn = NULL;	break;
+		case CPUINFO_PTR_DISASSEMBLE:					info->disassemble = m68000_dasm;	break;
+		case CPUINFO_PTR_INSTRUCTION_COUNTER:			info->icount = &m68k_ICount;	break;
+
+		/* --- the following bits of info are returned as NULL-terminated strings --- */
+		case CPUINFO_STR_REGISTER + M68K_PC:	sprintf(info->s = cpuintrf_temp_str(), "PC :%08X", m68k_get_reg(NULL, M68K_REG_PC)); break;
+		case CPUINFO_STR_REGISTER + M68K_SR:  sprintf(info->s = cpuintrf_temp_str(), "SR :%04X", m68k_get_reg(NULL, M68K_REG_SR)); break;
+		case CPUINFO_STR_REGISTER + M68K_SP:  sprintf(info->s = cpuintrf_temp_str(), "SP :%08X", m68k_get_reg(NULL, M68K_REG_SP)); break;
+		case CPUINFO_STR_REGISTER + M68K_ISP: sprintf(info->s = cpuintrf_temp_str(), "ISP:%08X", m68k_get_reg(NULL, M68K_REG_ISP)); break;
+		case CPUINFO_STR_REGISTER + M68K_USP: sprintf(info->s = cpuintrf_temp_str(), "USP:%08X", m68k_get_reg(NULL, M68K_REG_USP)); break;
+		case CPUINFO_STR_REGISTER + M68K_D0:	sprintf(info->s = cpuintrf_temp_str(), "D0 :%08X", m68k_get_reg(NULL, M68K_REG_D0)); break;
+		case CPUINFO_STR_REGISTER + M68K_D1:	sprintf(info->s = cpuintrf_temp_str(), "D1 :%08X", m68k_get_reg(NULL, M68K_REG_D1)); break;
+		case CPUINFO_STR_REGISTER + M68K_D2:	sprintf(info->s = cpuintrf_temp_str(), "D2 :%08X", m68k_get_reg(NULL, M68K_REG_D2)); break;
+		case CPUINFO_STR_REGISTER + M68K_D3:	sprintf(info->s = cpuintrf_temp_str(), "D3 :%08X", m68k_get_reg(NULL, M68K_REG_D3)); break;
+		case CPUINFO_STR_REGISTER + M68K_D4:	sprintf(info->s = cpuintrf_temp_str(), "D4 :%08X", m68k_get_reg(NULL, M68K_REG_D4)); break;
+		case CPUINFO_STR_REGISTER + M68K_D5:	sprintf(info->s = cpuintrf_temp_str(), "D5 :%08X", m68k_get_reg(NULL, M68K_REG_D5)); break;
+		case CPUINFO_STR_REGISTER + M68K_D6:	sprintf(info->s = cpuintrf_temp_str(), "D6 :%08X", m68k_get_reg(NULL, M68K_REG_D6)); break;
+		case CPUINFO_STR_REGISTER + M68K_D7:	sprintf(info->s = cpuintrf_temp_str(), "D7 :%08X", m68k_get_reg(NULL, M68K_REG_D7)); break;
+		case CPUINFO_STR_REGISTER + M68K_A0:	sprintf(info->s = cpuintrf_temp_str(), "A0 :%08X", m68k_get_reg(NULL, M68K_REG_A0)); break;
+		case CPUINFO_STR_REGISTER + M68K_A1:	sprintf(info->s = cpuintrf_temp_str(), "A1 :%08X", m68k_get_reg(NULL, M68K_REG_A1)); break;
+		case CPUINFO_STR_REGISTER + M68K_A2:	sprintf(info->s = cpuintrf_temp_str(), "A2 :%08X", m68k_get_reg(NULL, M68K_REG_A2)); break;
+		case CPUINFO_STR_REGISTER + M68K_A3:	sprintf(info->s = cpuintrf_temp_str(), "A3 :%08X", m68k_get_reg(NULL, M68K_REG_A3)); break;
+		case CPUINFO_STR_REGISTER + M68K_A4:	sprintf(info->s = cpuintrf_temp_str(), "A4 :%08X", m68k_get_reg(NULL, M68K_REG_A4)); break;
+		case CPUINFO_STR_REGISTER + M68K_A5:	sprintf(info->s = cpuintrf_temp_str(), "A5 :%08X", m68k_get_reg(NULL, M68K_REG_A5)); break;
+		case CPUINFO_STR_REGISTER + M68K_A6:	sprintf(info->s = cpuintrf_temp_str(), "A6 :%08X", m68k_get_reg(NULL, M68K_REG_A6)); break;
+		case CPUINFO_STR_REGISTER + M68K_A7:	sprintf(info->s = cpuintrf_temp_str(), "A7 :%08X", m68k_get_reg(NULL, M68K_REG_A7)); break;
+		case CPUINFO_STR_REGISTER + M68K_PREF_ADDR:	sprintf(info->s = cpuintrf_temp_str(), "PAR:%08X", m68k_get_reg(NULL, M68K_REG_PREF_ADDR)); break;
+		case CPUINFO_STR_REGISTER + M68K_PREF_DATA:	sprintf(info->s = cpuintrf_temp_str(), "PDA:%08X", m68k_get_reg(NULL, M68K_REG_PREF_DATA)); break;
+		case CPUINFO_STR_FLAGS:
+			sr = m68k_get_reg(NULL, M68K_REG_SR);
+			sprintf(info->s = cpuintrf_temp_str(), "%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c",
+				sr & 0x8000 ? 'T':'.',
+				sr & 0x4000 ? '?':'.',
+				sr & 0x2000 ? 'S':'.',
+				sr & 0x1000 ? '?':'.',
+				sr & 0x0800 ? '?':'.',
+				sr & 0x0400 ? 'I':'.',
+				sr & 0x0200 ? 'I':'.',
+				sr & 0x0100 ? 'I':'.',
+				sr & 0x0080 ? '?':'.',
+				sr & 0x0040 ? '?':'.',
+				sr & 0x0020 ? '?':'.',
+				sr & 0x0010 ? 'X':'.',
+				sr & 0x0008 ? 'N':'.',
+				sr & 0x0004 ? 'Z':'.',
+				sr & 0x0002 ? 'V':'.',
+				sr & 0x0001 ? 'C':'.');
+			break;
+		case CPUINFO_STR_NAME: strcpy(info->s = cpuintrf_temp_str(), "68000"); break;
+		case CPUINFO_STR_CORE_FAMILY: strcpy(info->s = cpuintrf_temp_str(), "Motorola 68K"); break;
+		case CPUINFO_STR_CORE_VERSION: strcpy(info->s = cpuintrf_temp_str(), "3.2"); break;
+		case CPUINFO_STR_CORE_FILE: strcpy(info->s = cpuintrf_temp_str(), __FILE__); break;
+		case CPUINFO_STR_CORE_CREDITS: strcpy(info->s = cpuintrf_temp_str(), "Copyright 1999-2000 Karl Stenerud. All rights reserved. (2.1 fixes HJB)"); break;
+		case CPUINFO_PTR_REGISTER_LAYOUT: info->p = (void *)m68000_reg_layout; break;
+		case CPUINFO_PTR_WINDOW_LAYOUT: info->p = (void *)m68000_win_layout; break;
+	
+	}
+}
+#endif
+#if HAS_M68010
+/**************************************************************************
+ * Generic set_info
+ **************************************************************************/
+
+static void m68010_set_info(UINT32 state, union cpuinfo *info)
+{
+	if (state >= CPUINFO_INT_INPUT_STATE && state <= CPUINFO_INT_INPUT_STATE_LAST)
+	{
+		m68010_set_irq_line(state - CPUINFO_INT_INPUT_STATE, info->i);
+		return;
+	}
+	switch (state)
+	{
+		/* --- the following bits of info are set as 64-bit signed integers --- */
+		case CPUINFO_INT_REGISTER + M68K_VBR: m68k_set_reg(M68K_REG_VBR, info->i); break; /* 68010+ */
+		case CPUINFO_INT_REGISTER + M68K_SFC: m68k_set_reg(M68K_REG_SFC, info->i); break; /* 68010+ */
+		case CPUINFO_INT_REGISTER + M68K_DFC: m68k_set_reg(M68K_REG_DFC, info->i); break; /* 68010+ */
+		case CPUINFO_INT_PC:   m68k_set_reg(M68K_REG_PC, info->i&0x00ffffff); break;
+		case CPUINFO_INT_REGISTER + M68K_PC:  m68k_set_reg(M68K_REG_PC, info->i); break;
+		case CPUINFO_INT_SP:
+		case CPUINFO_INT_REGISTER + M68K_SP:  m68k_set_reg(M68K_REG_SP, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_ISP: m68k_set_reg(M68K_REG_ISP, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_USP: m68k_set_reg(M68K_REG_USP, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_SR:  m68k_set_reg(M68K_REG_SR, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_D0:  m68k_set_reg(M68K_REG_D0, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_D1:  m68k_set_reg(M68K_REG_D1, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_D2:  m68k_set_reg(M68K_REG_D2, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_D3:  m68k_set_reg(M68K_REG_D3, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_D4:  m68k_set_reg(M68K_REG_D4, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_D5:  m68k_set_reg(M68K_REG_D5, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_D6:  m68k_set_reg(M68K_REG_D6, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_D7:  m68k_set_reg(M68K_REG_D7, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_A0:  m68k_set_reg(M68K_REG_A0, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_A1:  m68k_set_reg(M68K_REG_A1, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_A2:  m68k_set_reg(M68K_REG_A2, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_A3:  m68k_set_reg(M68K_REG_A3, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_A4:  m68k_set_reg(M68K_REG_A4, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_A5:  m68k_set_reg(M68K_REG_A5, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_A6:  m68k_set_reg(M68K_REG_A6, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_A7:  m68k_set_reg(M68K_REG_A7, info->i); break;
+
+		/* --- the following bits of info are set as pointers to data or functions --- */
+		case CPUINFO_PTR_IRQ_CALLBACK:				m68k_set_int_ack_callback(info->irqcallback);	break;
+		case CPUINFO_PTR_M68K_RESET_CALLBACK:		m68k_set_reset_instr_callback(info->f);	break;
+	}
+}
+
+
+
+/**************************************************************************
+ * Generic get_info
+ **************************************************************************/
+
+void m68010_get_info(UINT32 state, union cpuinfo *info)
+{
+	int sr;
+
+	switch (state)
+	{
+		/* --- the following bits of info are returned as 64-bit signed integers --- */
+		case CPUINFO_INT_CONTEXT_SIZE:					info->i = m68k_get_context(NULL);	break;
+		case CPUINFO_INT_INPUT_LINES:					info->i = 8;	break;
+		case CPUINFO_INT_DEFAULT_IRQ_VECTOR:			info->i = -1;	break;
+		case CPUINFO_INT_ENDIANNESS:					info->i = CPU_IS_BE;	break;
+		case CPUINFO_INT_CLOCK_DIVIDER:					info->i = 1;	break;
+		case CPUINFO_INT_MIN_INSTRUCTION_BYTES:			info->i = 2;	break;
+		case CPUINFO_INT_MAX_INSTRUCTION_BYTES:			info->i = 10;	break;
+		case CPUINFO_INT_MIN_CYCLES:					info->i = 4;	break;
+		case CPUINFO_INT_MAX_CYCLES:					info->i = 158;	break;
+
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 16;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 24;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_PROGRAM:	info->i = 0;	break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_IO:		info->i = 0;	break;
+
+		case CPUINFO_INT_REGISTER + M68K_VBR: info->i = m68k_get_reg(NULL, M68K_REG_VBR); break; /* 68010+ */
+		case CPUINFO_INT_REGISTER + M68K_SFC: info->i = m68k_get_reg(NULL, M68K_REG_SFC); break; /* 68010" */
+		case CPUINFO_INT_REGISTER + M68K_DFC: info->i = m68k_get_reg(NULL, M68K_REG_DFC); break; /* 68010+ */
+		case CPUINFO_INT_PC:   info->i = m68k_get_reg(NULL, M68K_REG_PC)&0x00ffffff; break;
+		case CPUINFO_INT_REGISTER + M68K_PC:  info->i = m68k_get_reg(NULL, M68K_REG_PC); break;
+		case CPUINFO_INT_SP:
+		case CPUINFO_INT_REGISTER + M68K_SP:  info->i = m68k_get_reg(NULL, M68K_REG_SP); break;
+		case CPUINFO_INT_REGISTER + M68K_ISP: info->i = m68k_get_reg(NULL, M68K_REG_ISP); break;
+		case CPUINFO_INT_REGISTER + M68K_USP: info->i = m68k_get_reg(NULL, M68K_REG_USP); break;
+		case CPUINFO_INT_REGISTER + M68K_SR:  info->i = m68k_get_reg(NULL, M68K_REG_SR); break;
+		case CPUINFO_INT_REGISTER + M68K_D0:  info->i = m68k_get_reg(NULL, M68K_REG_D0); break;
+		case CPUINFO_INT_REGISTER + M68K_D1:  info->i = m68k_get_reg(NULL, M68K_REG_D1); break;
+		case CPUINFO_INT_REGISTER + M68K_D2:  info->i = m68k_get_reg(NULL, M68K_REG_D2); break;
+		case CPUINFO_INT_REGISTER + M68K_D3:  info->i = m68k_get_reg(NULL, M68K_REG_D3); break;
+		case CPUINFO_INT_REGISTER + M68K_D4:  info->i = m68k_get_reg(NULL, M68K_REG_D4); break;
+		case CPUINFO_INT_REGISTER + M68K_D5:  info->i = m68k_get_reg(NULL, M68K_REG_D5); break;
+		case CPUINFO_INT_REGISTER + M68K_D6:  info->i = m68k_get_reg(NULL, M68K_REG_D6); break;
+		case CPUINFO_INT_REGISTER + M68K_D7:  info->i = m68k_get_reg(NULL, M68K_REG_D7); break;
+		case CPUINFO_INT_REGISTER + M68K_A0:  info->i = m68k_get_reg(NULL, M68K_REG_A0); break;
+		case CPUINFO_INT_REGISTER + M68K_A1:  info->i = m68k_get_reg(NULL, M68K_REG_A1); break;
+		case CPUINFO_INT_REGISTER + M68K_A2:  info->i = m68k_get_reg(NULL, M68K_REG_A2); break;
+		case CPUINFO_INT_REGISTER + M68K_A3:  info->i = m68k_get_reg(NULL, M68K_REG_A3); break;
+		case CPUINFO_INT_REGISTER + M68K_A4:  info->i = m68k_get_reg(NULL, M68K_REG_A4); break;
+		case CPUINFO_INT_REGISTER + M68K_A5:  info->i = m68k_get_reg(NULL, M68K_REG_A5); break;
+		case CPUINFO_INT_REGISTER + M68K_A6:  info->i = m68k_get_reg(NULL, M68K_REG_A6); break;
+		case CPUINFO_INT_REGISTER + M68K_A7:  info->i = m68k_get_reg(NULL, M68K_REG_A7); break;
+		case CPUINFO_INT_REGISTER + M68K_PREF_ADDR:  info->i = m68k_get_reg(NULL, M68K_REG_PREF_ADDR); break;
+		case CPUINFO_INT_REGISTER + M68K_PREF_DATA:  info->i = m68k_get_reg(NULL, M68K_REG_PREF_DATA); break;
+		case CPUINFO_INT_PREVIOUSPC: info->i = m68k_get_reg(NULL, M68K_REG_PPC); break;
+
+		/* --- the following bits of info are returned as pointers to data or functions --- */
+		case CPUINFO_PTR_SET_INFO:						info->setinfo = m68010_set_info;	break;
+		case CPUINFO_PTR_GET_CONTEXT:					info->getcontext = m68010_get_context;	break;
+		case CPUINFO_PTR_SET_CONTEXT:					info->setcontext = m68010_set_context;	break;
+		case CPUINFO_PTR_INIT:							info->init = m68010_init;	break;
+		case CPUINFO_PTR_RESET:							info->reset = m68010_reset;	break;
+		case CPUINFO_PTR_EXIT:							info->exit = m68010_exit;	break;
+		case CPUINFO_PTR_EXECUTE:						info->execute = m68010_execute;	break;
+		case CPUINFO_PTR_BURN:							info->burn = NULL;	break;
+		case CPUINFO_PTR_DISASSEMBLE:					info->disassemble = m68010_dasm;	break;
+		case CPUINFO_PTR_INSTRUCTION_COUNTER:			info->icount = &m68k_ICount;	break;
+
+		/* --- the following bits of info are returned as NULL-terminated strings --- */
+		case CPUINFO_STR_REGISTER + M68K_SFC: sprintf(info->s = cpuintrf_temp_str(), "SFC:%X",   m68k_get_reg(NULL, M68K_REG_SFC)); break;
+		case CPUINFO_STR_REGISTER + M68K_DFC: sprintf(info->s = cpuintrf_temp_str(), "DFC:%X",   m68k_get_reg(NULL, M68K_REG_DFC)); break;
+		case CPUINFO_STR_REGISTER + M68K_VBR: sprintf(info->s = cpuintrf_temp_str(), "VBR:%08X", m68k_get_reg(NULL, M68K_REG_VBR)); break;
+		case CPUINFO_STR_REGISTER + M68K_PC:	sprintf(info->s = cpuintrf_temp_str(), "PC :%08X", m68k_get_reg(NULL, M68K_REG_PC)); break;
+		case CPUINFO_STR_REGISTER + M68K_SR:  sprintf(info->s = cpuintrf_temp_str(), "SR :%04X", m68k_get_reg(NULL, M68K_REG_SR)); break;
+		case CPUINFO_STR_REGISTER + M68K_SP:  sprintf(info->s = cpuintrf_temp_str(), "SP :%08X", m68k_get_reg(NULL, M68K_REG_SP)); break;
+		case CPUINFO_STR_REGISTER + M68K_ISP: sprintf(info->s = cpuintrf_temp_str(), "ISP:%08X", m68k_get_reg(NULL, M68K_REG_ISP)); break;
+		case CPUINFO_STR_REGISTER + M68K_USP: sprintf(info->s = cpuintrf_temp_str(), "USP:%08X", m68k_get_reg(NULL, M68K_REG_USP)); break;
+		case CPUINFO_STR_REGISTER + M68K_D0:	sprintf(info->s = cpuintrf_temp_str(), "D0 :%08X", m68k_get_reg(NULL, M68K_REG_D0)); break;
+		case CPUINFO_STR_REGISTER + M68K_D1:	sprintf(info->s = cpuintrf_temp_str(), "D1 :%08X", m68k_get_reg(NULL, M68K_REG_D1)); break;
+		case CPUINFO_STR_REGISTER + M68K_D2:	sprintf(info->s = cpuintrf_temp_str(), "D2 :%08X", m68k_get_reg(NULL, M68K_REG_D2)); break;
+		case CPUINFO_STR_REGISTER + M68K_D3:	sprintf(info->s = cpuintrf_temp_str(), "D3 :%08X", m68k_get_reg(NULL, M68K_REG_D3)); break;
+		case CPUINFO_STR_REGISTER + M68K_D4:	sprintf(info->s = cpuintrf_temp_str(), "D4 :%08X", m68k_get_reg(NULL, M68K_REG_D4)); break;
+		case CPUINFO_STR_REGISTER + M68K_D5:	sprintf(info->s = cpuintrf_temp_str(), "D5 :%08X", m68k_get_reg(NULL, M68K_REG_D5)); break;
+		case CPUINFO_STR_REGISTER + M68K_D6:	sprintf(info->s = cpuintrf_temp_str(), "D6 :%08X", m68k_get_reg(NULL, M68K_REG_D6)); break;
+		case CPUINFO_STR_REGISTER + M68K_D7:	sprintf(info->s = cpuintrf_temp_str(), "D7 :%08X", m68k_get_reg(NULL, M68K_REG_D7)); break;
+		case CPUINFO_STR_REGISTER + M68K_A0:	sprintf(info->s = cpuintrf_temp_str(), "A0 :%08X", m68k_get_reg(NULL, M68K_REG_A0)); break;
+		case CPUINFO_STR_REGISTER + M68K_A1:	sprintf(info->s = cpuintrf_temp_str(), "A1 :%08X", m68k_get_reg(NULL, M68K_REG_A1)); break;
+		case CPUINFO_STR_REGISTER + M68K_A2:	sprintf(info->s = cpuintrf_temp_str(), "A2 :%08X", m68k_get_reg(NULL, M68K_REG_A2)); break;
+		case CPUINFO_STR_REGISTER + M68K_A3:	sprintf(info->s = cpuintrf_temp_str(), "A3 :%08X", m68k_get_reg(NULL, M68K_REG_A3)); break;
+		case CPUINFO_STR_REGISTER + M68K_A4:	sprintf(info->s = cpuintrf_temp_str(), "A4 :%08X", m68k_get_reg(NULL, M68K_REG_A4)); break;
+		case CPUINFO_STR_REGISTER + M68K_A5:	sprintf(info->s = cpuintrf_temp_str(), "A5 :%08X", m68k_get_reg(NULL, M68K_REG_A5)); break;
+		case CPUINFO_STR_REGISTER + M68K_A6:	sprintf(info->s = cpuintrf_temp_str(), "A6 :%08X", m68k_get_reg(NULL, M68K_REG_A6)); break;
+		case CPUINFO_STR_REGISTER + M68K_A7:	sprintf(info->s = cpuintrf_temp_str(), "A7 :%08X", m68k_get_reg(NULL, M68K_REG_A7)); break;
+		case CPUINFO_STR_REGISTER + M68K_PREF_ADDR:	sprintf(info->s = cpuintrf_temp_str(), "PAR:%08X", m68k_get_reg(NULL, M68K_REG_PREF_ADDR)); break;
+		case CPUINFO_STR_REGISTER + M68K_PREF_DATA:	sprintf(info->s = cpuintrf_temp_str(), "PDA:%08X", m68k_get_reg(NULL, M68K_REG_PREF_DATA)); break;
+		case CPUINFO_STR_FLAGS:
+			sr = m68k_get_reg(NULL, M68K_REG_SR);
+			sprintf(info->s = cpuintrf_temp_str(), "%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c",
+				sr & 0x8000 ? 'T':'.',
+				sr & 0x4000 ? '?':'.',
+				sr & 0x2000 ? 'S':'.',
+				sr & 0x1000 ? '?':'.',
+				sr & 0x0800 ? '?':'.',
+				sr & 0x0400 ? 'I':'.',
+				sr & 0x0200 ? 'I':'.',
+				sr & 0x0100 ? 'I':'.',
+				sr & 0x0080 ? '?':'.',
+				sr & 0x0040 ? '?':'.',
+				sr & 0x0020 ? '?':'.',
+				sr & 0x0010 ? 'X':'.',
+				sr & 0x0008 ? 'N':'.',
+				sr & 0x0004 ? 'Z':'.',
+				sr & 0x0002 ? 'V':'.',
+				sr & 0x0001 ? 'C':'.');
+			break;
+		case CPUINFO_STR_NAME: strcpy(info->s = cpuintrf_temp_str(), "68010"); break;
+		case CPUINFO_STR_CORE_FAMILY: strcpy(info->s = cpuintrf_temp_str(), "Motorola 68K"); break;
+		case CPUINFO_STR_CORE_VERSION: strcpy(info->s = cpuintrf_temp_str(), "3.2"); break;
+		case CPUINFO_STR_CORE_FILE: strcpy(info->s = cpuintrf_temp_str(), __FILE__); break;
+		case CPUINFO_STR_CORE_CREDITS: strcpy(info->s = cpuintrf_temp_str(), "Copyright 1999-2000 Karl Stenerud. All rights reserved. (2.1 fixes HJB)"); break;
+		case CPUINFO_PTR_REGISTER_LAYOUT: info->p = (void *)m68010_reg_layout; break;
+		case CPUINFO_PTR_WINDOW_LAYOUT: info->p = (void *)m68010_win_layout; break;
+	
+	}
+}
+#endif
+#if HAS_M68EC020
+/**************************************************************************
+ * Generic set_info
+ **************************************************************************/
+
+static void m68ec020_set_info(UINT32 state, union cpuinfo *info)
+{
+	if (state >= CPUINFO_INT_INPUT_STATE && state <= CPUINFO_INT_INPUT_STATE_LAST)
+	{
+		m68ec020_set_irq_line(state - CPUINFO_INT_INPUT_STATE, info->i);
+		return;
+	}
+	switch (state)
+	{
+		/* --- the following bits of info are set as 64-bit signed integers --- */
+		case CPUINFO_INT_REGISTER + M68K_MSP:  m68k_set_reg(M68K_REG_MSP, info->i); break; /* 68020+ */
+		case CPUINFO_INT_REGISTER + M68K_CACR: m68k_set_reg(M68K_REG_CACR, info->i); break; /* 68020+ */
+		case CPUINFO_INT_REGISTER + M68K_CAAR: m68k_set_reg(M68K_REG_CAAR, info->i); break; /* 68020+ */
+		case CPUINFO_INT_REGISTER + M68K_VBR: m68k_set_reg(M68K_REG_VBR, info->i); break; /* 68010+ */
+		case CPUINFO_INT_REGISTER + M68K_SFC: m68k_set_reg(M68K_REG_SFC, info->i); break; /* 68010+ */
+		case CPUINFO_INT_REGISTER + M68K_DFC: m68k_set_reg(M68K_REG_DFC, info->i); break; /* 68010+ */
+		case CPUINFO_INT_PC:   m68k_set_reg(M68K_REG_PC, info->i&0x00ffffff); break;
+		case CPUINFO_INT_REGISTER + M68K_PC:  m68k_set_reg(M68K_REG_PC, info->i); break;
+		case CPUINFO_INT_SP:
+		case CPUINFO_INT_REGISTER + M68K_SP:  m68k_set_reg(M68K_REG_SP, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_ISP: m68k_set_reg(M68K_REG_ISP, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_USP: m68k_set_reg(M68K_REG_USP, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_SR:  m68k_set_reg(M68K_REG_SR, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_D0:  m68k_set_reg(M68K_REG_D0, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_D1:  m68k_set_reg(M68K_REG_D1, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_D2:  m68k_set_reg(M68K_REG_D2, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_D3:  m68k_set_reg(M68K_REG_D3, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_D4:  m68k_set_reg(M68K_REG_D4, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_D5:  m68k_set_reg(M68K_REG_D5, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_D6:  m68k_set_reg(M68K_REG_D6, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_D7:  m68k_set_reg(M68K_REG_D7, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_A0:  m68k_set_reg(M68K_REG_A0, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_A1:  m68k_set_reg(M68K_REG_A1, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_A2:  m68k_set_reg(M68K_REG_A2, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_A3:  m68k_set_reg(M68K_REG_A3, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_A4:  m68k_set_reg(M68K_REG_A4, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_A5:  m68k_set_reg(M68K_REG_A5, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_A6:  m68k_set_reg(M68K_REG_A6, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_A7:  m68k_set_reg(M68K_REG_A7, info->i); break;
+
+		/* --- the following bits of info are set as pointers to data or functions --- */
+		case CPUINFO_PTR_IRQ_CALLBACK:				m68k_set_int_ack_callback(info->irqcallback);	break;
+		case CPUINFO_PTR_M68K_RESET_CALLBACK:		m68k_set_reset_instr_callback(info->f);	break;
+	}
+}
+
+
+
+/**************************************************************************
+ * Generic get_info
+ **************************************************************************/
+
+void m68ec020_get_info(UINT32 state, union cpuinfo *info)
+{
+	int sr;
+
+	switch (state)
+	{
+		/* --- the following bits of info are returned as 64-bit signed integers --- */
+		case CPUINFO_INT_CONTEXT_SIZE:					info->i = m68k_get_context(NULL);	break;
+		case CPUINFO_INT_INPUT_LINES:					info->i = 8;	break;
+		case CPUINFO_INT_DEFAULT_IRQ_VECTOR:			info->i = -1;	break;
+		case CPUINFO_INT_ENDIANNESS:					info->i = CPU_IS_BE;	break;
+		case CPUINFO_INT_CLOCK_DIVIDER:					info->i = 1;	break;
+		case CPUINFO_INT_MIN_INSTRUCTION_BYTES:			info->i = 4;	break;
+		case CPUINFO_INT_MAX_INSTRUCTION_BYTES:			info->i = 10;	break;
+		case CPUINFO_INT_MIN_CYCLES:					info->i = 2;	break;
+		case CPUINFO_INT_MAX_CYCLES:					info->i = 158;	break;
+
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 32;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 24;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_PROGRAM:	info->i = 0;	break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_IO:		info->i = 0;	break;
+
+		case CPUINFO_INT_REGISTER + M68K_MSP: info->i = m68k_get_reg(NULL, M68K_REG_MSP); break; /* 68020+ */
+		case CPUINFO_INT_REGISTER + M68K_CACR:  info->i = m68k_get_reg(NULL, M68K_REG_CACR); break; /* 68020+ */
+		case CPUINFO_INT_REGISTER + M68K_CAAR:  info->i = m68k_get_reg(NULL, M68K_REG_CAAR); break; /* 68020+ */
+		case CPUINFO_INT_REGISTER + M68K_VBR: info->i = m68k_get_reg(NULL, M68K_REG_VBR); break; /* 68010+ */
+		case CPUINFO_INT_REGISTER + M68K_SFC: info->i = m68k_get_reg(NULL, M68K_REG_SFC); break; /* 68010" */
+		case CPUINFO_INT_REGISTER + M68K_DFC: info->i = m68k_get_reg(NULL, M68K_REG_DFC); break; /* 68010+ */
+		case CPUINFO_INT_PC:   info->i = m68k_get_reg(NULL, M68K_REG_PC)&0x00ffffff; break;
+		case CPUINFO_INT_REGISTER + M68K_PC:  info->i = m68k_get_reg(NULL, M68K_REG_PC); break;
+		case CPUINFO_INT_SP:
+		case CPUINFO_INT_REGISTER + M68K_SP:  info->i = m68k_get_reg(NULL, M68K_REG_SP); break;
+		case CPUINFO_INT_REGISTER + M68K_ISP: info->i = m68k_get_reg(NULL, M68K_REG_ISP); break;
+		case CPUINFO_INT_REGISTER + M68K_USP: info->i = m68k_get_reg(NULL, M68K_REG_USP); break;
+		case CPUINFO_INT_REGISTER + M68K_SR:  info->i = m68k_get_reg(NULL, M68K_REG_SR); break;
+		case CPUINFO_INT_REGISTER + M68K_D0:  info->i = m68k_get_reg(NULL, M68K_REG_D0); break;
+		case CPUINFO_INT_REGISTER + M68K_D1:  info->i = m68k_get_reg(NULL, M68K_REG_D1); break;
+		case CPUINFO_INT_REGISTER + M68K_D2:  info->i = m68k_get_reg(NULL, M68K_REG_D2); break;
+		case CPUINFO_INT_REGISTER + M68K_D3:  info->i = m68k_get_reg(NULL, M68K_REG_D3); break;
+		case CPUINFO_INT_REGISTER + M68K_D4:  info->i = m68k_get_reg(NULL, M68K_REG_D4); break;
+		case CPUINFO_INT_REGISTER + M68K_D5:  info->i = m68k_get_reg(NULL, M68K_REG_D5); break;
+		case CPUINFO_INT_REGISTER + M68K_D6:  info->i = m68k_get_reg(NULL, M68K_REG_D6); break;
+		case CPUINFO_INT_REGISTER + M68K_D7:  info->i = m68k_get_reg(NULL, M68K_REG_D7); break;
+		case CPUINFO_INT_REGISTER + M68K_A0:  info->i = m68k_get_reg(NULL, M68K_REG_A0); break;
+		case CPUINFO_INT_REGISTER + M68K_A1:  info->i = m68k_get_reg(NULL, M68K_REG_A1); break;
+		case CPUINFO_INT_REGISTER + M68K_A2:  info->i = m68k_get_reg(NULL, M68K_REG_A2); break;
+		case CPUINFO_INT_REGISTER + M68K_A3:  info->i = m68k_get_reg(NULL, M68K_REG_A3); break;
+		case CPUINFO_INT_REGISTER + M68K_A4:  info->i = m68k_get_reg(NULL, M68K_REG_A4); break;
+		case CPUINFO_INT_REGISTER + M68K_A5:  info->i = m68k_get_reg(NULL, M68K_REG_A5); break;
+		case CPUINFO_INT_REGISTER + M68K_A6:  info->i = m68k_get_reg(NULL, M68K_REG_A6); break;
+		case CPUINFO_INT_REGISTER + M68K_A7:  info->i = m68k_get_reg(NULL, M68K_REG_A7); break;
+		case CPUINFO_INT_REGISTER + M68K_PREF_ADDR:  info->i = m68k_get_reg(NULL, M68K_REG_PREF_ADDR); break;
+		case CPUINFO_INT_REGISTER + M68K_PREF_DATA:  info->i = m68k_get_reg(NULL, M68K_REG_PREF_DATA); break;
+		case CPUINFO_INT_PREVIOUSPC: info->i = m68k_get_reg(NULL, M68K_REG_PPC); break;
+
+		/* --- the following bits of info are returned as pointers to data or functions --- */
+		case CPUINFO_PTR_SET_INFO:						info->setinfo = m68ec020_set_info;	break;
+		case CPUINFO_PTR_GET_CONTEXT:					info->getcontext = m68ec020_get_context;	break;
+		case CPUINFO_PTR_SET_CONTEXT:					info->setcontext = m68ec020_set_context;	break;
+		case CPUINFO_PTR_INIT:							info->init = m68ec020_init;	break;
+		case CPUINFO_PTR_RESET:							info->reset = m68ec020_reset;	break;
+		case CPUINFO_PTR_EXIT:							info->exit = m68ec020_exit;	break;
+		case CPUINFO_PTR_EXECUTE:						info->execute = m68ec020_execute;	break;
+		case CPUINFO_PTR_BURN:							info->burn = NULL;	break;
+		case CPUINFO_PTR_DISASSEMBLE:					info->disassemble = m68ec020_dasm;	break;
+		case CPUINFO_PTR_INSTRUCTION_COUNTER:			info->icount = &m68k_ICount;	break;
+
+		/* --- the following bits of info are returned as NULL-terminated strings --- */
+		case CPUINFO_STR_REGISTER + M68K_MSP:  sprintf(info->s = cpuintrf_temp_str(), "MSP:%08X", m68k_get_reg(NULL, M68K_REG_MSP)); break;
+		case CPUINFO_STR_REGISTER + M68K_CACR: sprintf(info->s = cpuintrf_temp_str(), "CCR:%08X", m68k_get_reg(NULL, M68K_REG_CACR)); break;
+		case CPUINFO_STR_REGISTER + M68K_CAAR: sprintf(info->s = cpuintrf_temp_str(), "CAR:%08X", m68k_get_reg(NULL, M68K_REG_CAAR)); break;
+		case CPUINFO_STR_REGISTER + M68K_SFC: sprintf(info->s = cpuintrf_temp_str(), "SFC:%X",   m68k_get_reg(NULL, M68K_REG_SFC)); break;
+		case CPUINFO_STR_REGISTER + M68K_DFC: sprintf(info->s = cpuintrf_temp_str(), "DFC:%X",   m68k_get_reg(NULL, M68K_REG_DFC)); break;
+		case CPUINFO_STR_REGISTER + M68K_VBR: sprintf(info->s = cpuintrf_temp_str(), "VBR:%08X", m68k_get_reg(NULL, M68K_REG_VBR)); break;
+		case CPUINFO_STR_REGISTER + M68K_PC:	sprintf(info->s = cpuintrf_temp_str(), "PC :%08X", m68k_get_reg(NULL, M68K_REG_PC)); break;
+		case CPUINFO_STR_REGISTER + M68K_SR:  sprintf(info->s = cpuintrf_temp_str(), "SR :%04X", m68k_get_reg(NULL, M68K_REG_SR)); break;
+		case CPUINFO_STR_REGISTER + M68K_SP:  sprintf(info->s = cpuintrf_temp_str(), "SP :%08X", m68k_get_reg(NULL, M68K_REG_SP)); break;
+		case CPUINFO_STR_REGISTER + M68K_ISP: sprintf(info->s = cpuintrf_temp_str(), "ISP:%08X", m68k_get_reg(NULL, M68K_REG_ISP)); break;
+		case CPUINFO_STR_REGISTER + M68K_USP: sprintf(info->s = cpuintrf_temp_str(), "USP:%08X", m68k_get_reg(NULL, M68K_REG_USP)); break;
+		case CPUINFO_STR_REGISTER + M68K_D0:	sprintf(info->s = cpuintrf_temp_str(), "D0 :%08X", m68k_get_reg(NULL, M68K_REG_D0)); break;
+		case CPUINFO_STR_REGISTER + M68K_D1:	sprintf(info->s = cpuintrf_temp_str(), "D1 :%08X", m68k_get_reg(NULL, M68K_REG_D1)); break;
+		case CPUINFO_STR_REGISTER + M68K_D2:	sprintf(info->s = cpuintrf_temp_str(), "D2 :%08X", m68k_get_reg(NULL, M68K_REG_D2)); break;
+		case CPUINFO_STR_REGISTER + M68K_D3:	sprintf(info->s = cpuintrf_temp_str(), "D3 :%08X", m68k_get_reg(NULL, M68K_REG_D3)); break;
+		case CPUINFO_STR_REGISTER + M68K_D4:	sprintf(info->s = cpuintrf_temp_str(), "D4 :%08X", m68k_get_reg(NULL, M68K_REG_D4)); break;
+		case CPUINFO_STR_REGISTER + M68K_D5:	sprintf(info->s = cpuintrf_temp_str(), "D5 :%08X", m68k_get_reg(NULL, M68K_REG_D5)); break;
+		case CPUINFO_STR_REGISTER + M68K_D6:	sprintf(info->s = cpuintrf_temp_str(), "D6 :%08X", m68k_get_reg(NULL, M68K_REG_D6)); break;
+		case CPUINFO_STR_REGISTER + M68K_D7:	sprintf(info->s = cpuintrf_temp_str(), "D7 :%08X", m68k_get_reg(NULL, M68K_REG_D7)); break;
+		case CPUINFO_STR_REGISTER + M68K_A0:	sprintf(info->s = cpuintrf_temp_str(), "A0 :%08X", m68k_get_reg(NULL, M68K_REG_A0)); break;
+		case CPUINFO_STR_REGISTER + M68K_A1:	sprintf(info->s = cpuintrf_temp_str(), "A1 :%08X", m68k_get_reg(NULL, M68K_REG_A1)); break;
+		case CPUINFO_STR_REGISTER + M68K_A2:	sprintf(info->s = cpuintrf_temp_str(), "A2 :%08X", m68k_get_reg(NULL, M68K_REG_A2)); break;
+		case CPUINFO_STR_REGISTER + M68K_A3:	sprintf(info->s = cpuintrf_temp_str(), "A3 :%08X", m68k_get_reg(NULL, M68K_REG_A3)); break;
+		case CPUINFO_STR_REGISTER + M68K_A4:	sprintf(info->s = cpuintrf_temp_str(), "A4 :%08X", m68k_get_reg(NULL, M68K_REG_A4)); break;
+		case CPUINFO_STR_REGISTER + M68K_A5:	sprintf(info->s = cpuintrf_temp_str(), "A5 :%08X", m68k_get_reg(NULL, M68K_REG_A5)); break;
+		case CPUINFO_STR_REGISTER + M68K_A6:	sprintf(info->s = cpuintrf_temp_str(), "A6 :%08X", m68k_get_reg(NULL, M68K_REG_A6)); break;
+		case CPUINFO_STR_REGISTER + M68K_A7:	sprintf(info->s = cpuintrf_temp_str(), "A7 :%08X", m68k_get_reg(NULL, M68K_REG_A7)); break;
+		case CPUINFO_STR_REGISTER + M68K_PREF_ADDR:	sprintf(info->s = cpuintrf_temp_str(), "PAR:%08X", m68k_get_reg(NULL, M68K_REG_PREF_ADDR)); break;
+		case CPUINFO_STR_REGISTER + M68K_PREF_DATA:	sprintf(info->s = cpuintrf_temp_str(), "PDA:%08X", m68k_get_reg(NULL, M68K_REG_PREF_DATA)); break;
+		case CPUINFO_STR_FLAGS:
+			sr = m68k_get_reg(NULL, M68K_REG_SR);
+			sprintf(info->s = cpuintrf_temp_str(), "%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c",
 				sr & 0x8000 ? 'T':'.',
 				sr & 0x4000 ? 't':'.',
 				sr & 0x2000 ? 'S':'.',
@@ -1220,27 +1137,204 @@ const char *m68020_info(void *context, int regnum)
 				sr & 0x0002 ? 'V':'.',
 				sr & 0x0001 ? 'C':'.');
 			break;
-		case CPU_INFO_NAME: return "68020";
-		case CPU_INFO_FAMILY: return "Motorola 68K";
-		case CPU_INFO_VERSION: return "3.2";
-		case CPU_INFO_FILE: return __FILE__;
-		case CPU_INFO_CREDITS: return "Copyright 1999-2000 Karl Stenerud. All rights reserved. (2.1 fixes HJB)";
-		case CPU_INFO_REG_LAYOUT: return (const char*)m68020_reg_layout;
-		case CPU_INFO_WIN_LAYOUT: return (const char*)m68020_win_layout;
+		case CPUINFO_STR_NAME: strcpy(info->s = cpuintrf_temp_str(), "68EC020"); break;
+		case CPUINFO_STR_CORE_FAMILY: strcpy(info->s = cpuintrf_temp_str(), "Motorola 68K"); break;
+		case CPUINFO_STR_CORE_VERSION: strcpy(info->s = cpuintrf_temp_str(), "3.2"); break;
+		case CPUINFO_STR_CORE_FILE: strcpy(info->s = cpuintrf_temp_str(), __FILE__); break;
+		case CPUINFO_STR_CORE_CREDITS: strcpy(info->s = cpuintrf_temp_str(), "Copyright 1999-2000 Karl Stenerud. All rights reserved. (2.1 fixes HJB)"); break;
+		case CPUINFO_PTR_REGISTER_LAYOUT: info->p = (void *)m68ec020_reg_layout; break;
+		case CPUINFO_PTR_WINDOW_LAYOUT: info->p = (void *)m68ec020_win_layout; break;
+	
 	}
-	return buffer[which];
 }
-
-unsigned m68020_dasm(char *buffer, unsigned pc)
-{
-	M68K_SET_PC_CALLBACK(pc);
-#ifdef MAME_DEBUG
-	return m68k_disassemble(buffer, pc, M68K_CPU_TYPE_68020);
-#else
-	sprintf( buffer, "$%04X", m68k_read_immediate_16(pc) );
-	return 2;
 #endif
-}
-#endif /* HAS_M68020 */
+#if HAS_M68020
+/**************************************************************************
+ * Generic set_info
+ **************************************************************************/
 
-#endif /* A68K2 */
+static void m68020_set_info(UINT32 state, union cpuinfo *info)
+{
+	if (state >= CPUINFO_INT_INPUT_STATE && state <= CPUINFO_INT_INPUT_STATE_LAST)
+	{
+		m68020_set_irq_line(state - CPUINFO_INT_INPUT_STATE, info->i);
+		return;
+	}
+	switch (state)
+	{
+		/* --- the following bits of info are set as 64-bit signed integers --- */
+		case CPUINFO_INT_REGISTER + M68K_MSP:  m68k_set_reg(M68K_REG_MSP, info->i); break; /* 68020+ */
+		case CPUINFO_INT_REGISTER + M68K_CACR: m68k_set_reg(M68K_REG_CACR, info->i); break; /* 68020+ */
+		case CPUINFO_INT_REGISTER + M68K_CAAR: m68k_set_reg(M68K_REG_CAAR, info->i); break; /* 68020+ */
+		case CPUINFO_INT_REGISTER + M68K_VBR: m68k_set_reg(M68K_REG_VBR, info->i); break; /* 68010+ */
+		case CPUINFO_INT_REGISTER + M68K_SFC: m68k_set_reg(M68K_REG_SFC, info->i); break; /* 68010+ */
+		case CPUINFO_INT_REGISTER + M68K_DFC: m68k_set_reg(M68K_REG_DFC, info->i); break; /* 68010+ */
+		case CPUINFO_INT_PC:
+		case CPUINFO_INT_REGISTER + M68K_PC:  m68k_set_reg(M68K_REG_PC, info->i); break;
+		case CPUINFO_INT_SP:
+		case CPUINFO_INT_REGISTER + M68K_SP:  m68k_set_reg(M68K_REG_SP, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_ISP: m68k_set_reg(M68K_REG_ISP, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_USP: m68k_set_reg(M68K_REG_USP, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_SR:  m68k_set_reg(M68K_REG_SR, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_D0:  m68k_set_reg(M68K_REG_D0, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_D1:  m68k_set_reg(M68K_REG_D1, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_D2:  m68k_set_reg(M68K_REG_D2, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_D3:  m68k_set_reg(M68K_REG_D3, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_D4:  m68k_set_reg(M68K_REG_D4, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_D5:  m68k_set_reg(M68K_REG_D5, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_D6:  m68k_set_reg(M68K_REG_D6, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_D7:  m68k_set_reg(M68K_REG_D7, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_A0:  m68k_set_reg(M68K_REG_A0, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_A1:  m68k_set_reg(M68K_REG_A1, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_A2:  m68k_set_reg(M68K_REG_A2, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_A3:  m68k_set_reg(M68K_REG_A3, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_A4:  m68k_set_reg(M68K_REG_A4, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_A5:  m68k_set_reg(M68K_REG_A5, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_A6:  m68k_set_reg(M68K_REG_A6, info->i); break;
+		case CPUINFO_INT_REGISTER + M68K_A7:  m68k_set_reg(M68K_REG_A7, info->i); break;
+
+		/* --- the following bits of info are set as pointers to data or functions --- */
+		case CPUINFO_PTR_IRQ_CALLBACK:				m68k_set_int_ack_callback(info->irqcallback);	break;
+		case CPUINFO_PTR_M68K_RESET_CALLBACK:		m68k_set_reset_instr_callback(info->f);	break;
+	}
+}
+
+
+
+/**************************************************************************
+ * Generic get_info
+ **************************************************************************/
+
+void m68020_get_info(UINT32 state, union cpuinfo *info)
+{
+	int sr;
+
+	switch (state)
+	{
+		/* --- the following bits of info are returned as 64-bit signed integers --- */
+		case CPUINFO_INT_CONTEXT_SIZE:					info->i = m68k_get_context(NULL);	break;
+		case CPUINFO_INT_INPUT_LINES:					info->i = 8;	break;
+		case CPUINFO_INT_DEFAULT_IRQ_VECTOR:			info->i = -1;	break;
+		case CPUINFO_INT_ENDIANNESS:					info->i = CPU_IS_BE;	break;
+		case CPUINFO_INT_CLOCK_DIVIDER:					info->i = 1;	break;
+		case CPUINFO_INT_MIN_INSTRUCTION_BYTES:			info->i = 4;	break;
+		case CPUINFO_INT_MAX_INSTRUCTION_BYTES:			info->i = 10;	break;
+		case CPUINFO_INT_MIN_CYCLES:					info->i = 4;	break;
+		case CPUINFO_INT_MAX_CYCLES:					info->i = 158;	break;
+
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 32;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 32;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_PROGRAM:	info->i = 0;	break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_IO:		info->i = 0;	break;
+
+		case CPUINFO_INT_REGISTER + M68K_MSP: info->i = m68k_get_reg(NULL, M68K_REG_MSP); break; /* 68020+ */
+		case CPUINFO_INT_REGISTER + M68K_CACR:  info->i = m68k_get_reg(NULL, M68K_REG_CACR); break; /* 68020+ */
+		case CPUINFO_INT_REGISTER + M68K_CAAR:  info->i = m68k_get_reg(NULL, M68K_REG_CAAR); break; /* 68020+ */
+		case CPUINFO_INT_REGISTER + M68K_VBR: info->i = m68k_get_reg(NULL, M68K_REG_VBR); break; /* 68010+ */
+		case CPUINFO_INT_REGISTER + M68K_SFC: info->i = m68k_get_reg(NULL, M68K_REG_SFC); break; /* 68010" */
+		case CPUINFO_INT_REGISTER + M68K_DFC: info->i = m68k_get_reg(NULL, M68K_REG_DFC); break; /* 68010+ */
+		case CPUINFO_INT_PC:
+		case CPUINFO_INT_REGISTER + M68K_PC:  info->i = m68k_get_reg(NULL, M68K_REG_PC); break;
+		case CPUINFO_INT_SP:
+		case CPUINFO_INT_REGISTER + M68K_SP:  info->i = m68k_get_reg(NULL, M68K_REG_SP); break;
+		case CPUINFO_INT_REGISTER + M68K_ISP: info->i = m68k_get_reg(NULL, M68K_REG_ISP); break;
+		case CPUINFO_INT_REGISTER + M68K_USP: info->i = m68k_get_reg(NULL, M68K_REG_USP); break;
+		case CPUINFO_INT_REGISTER + M68K_SR:  info->i = m68k_get_reg(NULL, M68K_REG_SR); break;
+		case CPUINFO_INT_REGISTER + M68K_D0:  info->i = m68k_get_reg(NULL, M68K_REG_D0); break;
+		case CPUINFO_INT_REGISTER + M68K_D1:  info->i = m68k_get_reg(NULL, M68K_REG_D1); break;
+		case CPUINFO_INT_REGISTER + M68K_D2:  info->i = m68k_get_reg(NULL, M68K_REG_D2); break;
+		case CPUINFO_INT_REGISTER + M68K_D3:  info->i = m68k_get_reg(NULL, M68K_REG_D3); break;
+		case CPUINFO_INT_REGISTER + M68K_D4:  info->i = m68k_get_reg(NULL, M68K_REG_D4); break;
+		case CPUINFO_INT_REGISTER + M68K_D5:  info->i = m68k_get_reg(NULL, M68K_REG_D5); break;
+		case CPUINFO_INT_REGISTER + M68K_D6:  info->i = m68k_get_reg(NULL, M68K_REG_D6); break;
+		case CPUINFO_INT_REGISTER + M68K_D7:  info->i = m68k_get_reg(NULL, M68K_REG_D7); break;
+		case CPUINFO_INT_REGISTER + M68K_A0:  info->i = m68k_get_reg(NULL, M68K_REG_A0); break;
+		case CPUINFO_INT_REGISTER + M68K_A1:  info->i = m68k_get_reg(NULL, M68K_REG_A1); break;
+		case CPUINFO_INT_REGISTER + M68K_A2:  info->i = m68k_get_reg(NULL, M68K_REG_A2); break;
+		case CPUINFO_INT_REGISTER + M68K_A3:  info->i = m68k_get_reg(NULL, M68K_REG_A3); break;
+		case CPUINFO_INT_REGISTER + M68K_A4:  info->i = m68k_get_reg(NULL, M68K_REG_A4); break;
+		case CPUINFO_INT_REGISTER + M68K_A5:  info->i = m68k_get_reg(NULL, M68K_REG_A5); break;
+		case CPUINFO_INT_REGISTER + M68K_A6:  info->i = m68k_get_reg(NULL, M68K_REG_A6); break;
+		case CPUINFO_INT_REGISTER + M68K_A7:  info->i = m68k_get_reg(NULL, M68K_REG_A7); break;
+		case CPUINFO_INT_REGISTER + M68K_PREF_ADDR:  info->i = m68k_get_reg(NULL, M68K_REG_PREF_ADDR); break;
+		case CPUINFO_INT_REGISTER + M68K_PREF_DATA:  info->i = m68k_get_reg(NULL, M68K_REG_PREF_DATA); break;
+		case CPUINFO_INT_PREVIOUSPC: info->i = m68k_get_reg(NULL, M68K_REG_PPC); break;
+
+		/* --- the following bits of info are returned as pointers to data or functions --- */
+		case CPUINFO_PTR_SET_INFO:						info->setinfo = m68020_set_info;	break;
+		case CPUINFO_PTR_GET_CONTEXT:					info->getcontext = m68020_get_context;	break;
+		case CPUINFO_PTR_SET_CONTEXT:					info->setcontext = m68020_set_context;	break;
+		case CPUINFO_PTR_INIT:							info->init = m68020_init;	break;
+		case CPUINFO_PTR_RESET:							info->reset = m68020_reset;	break;
+		case CPUINFO_PTR_EXIT:							info->exit = m68020_exit;	break;
+		case CPUINFO_PTR_EXECUTE:						info->execute = m68020_execute;	break;
+		case CPUINFO_PTR_BURN:							info->burn = NULL;	break;
+		case CPUINFO_PTR_DISASSEMBLE:					info->disassemble = m68020_dasm;	break;
+		case CPUINFO_PTR_INSTRUCTION_COUNTER:			info->icount = &m68k_ICount;	break;
+
+		/* --- the following bits of info are returned as NULL-terminated strings --- */
+		case CPUINFO_STR_REGISTER + M68K_MSP:  sprintf(info->s = cpuintrf_temp_str(), "MSP:%08X", m68k_get_reg(NULL, M68K_REG_MSP)); break;
+		case CPUINFO_STR_REGISTER + M68K_CACR: sprintf(info->s = cpuintrf_temp_str(), "CCR:%08X", m68k_get_reg(NULL, M68K_REG_CACR)); break;
+		case CPUINFO_STR_REGISTER + M68K_CAAR: sprintf(info->s = cpuintrf_temp_str(), "CAR:%08X", m68k_get_reg(NULL, M68K_REG_CAAR)); break;
+		case CPUINFO_STR_REGISTER + M68K_SFC: sprintf(info->s = cpuintrf_temp_str(), "SFC:%X",   m68k_get_reg(NULL, M68K_REG_SFC)); break;
+		case CPUINFO_STR_REGISTER + M68K_DFC: sprintf(info->s = cpuintrf_temp_str(), "DFC:%X",   m68k_get_reg(NULL, M68K_REG_DFC)); break;
+		case CPUINFO_STR_REGISTER + M68K_VBR: sprintf(info->s = cpuintrf_temp_str(), "VBR:%08X", m68k_get_reg(NULL, M68K_REG_VBR)); break;
+		case CPUINFO_STR_REGISTER + M68K_PC:	sprintf(info->s = cpuintrf_temp_str(), "PC :%08X", m68k_get_reg(NULL, M68K_REG_PC)); break;
+		case CPUINFO_STR_REGISTER + M68K_SR:  sprintf(info->s = cpuintrf_temp_str(), "SR :%04X", m68k_get_reg(NULL, M68K_REG_SR)); break;
+		case CPUINFO_STR_REGISTER + M68K_SP:  sprintf(info->s = cpuintrf_temp_str(), "SP :%08X", m68k_get_reg(NULL, M68K_REG_SP)); break;
+		case CPUINFO_STR_REGISTER + M68K_ISP: sprintf(info->s = cpuintrf_temp_str(), "ISP:%08X", m68k_get_reg(NULL, M68K_REG_ISP)); break;
+		case CPUINFO_STR_REGISTER + M68K_USP: sprintf(info->s = cpuintrf_temp_str(), "USP:%08X", m68k_get_reg(NULL, M68K_REG_USP)); break;
+		case CPUINFO_STR_REGISTER + M68K_D0:	sprintf(info->s = cpuintrf_temp_str(), "D0 :%08X", m68k_get_reg(NULL, M68K_REG_D0)); break;
+		case CPUINFO_STR_REGISTER + M68K_D1:	sprintf(info->s = cpuintrf_temp_str(), "D1 :%08X", m68k_get_reg(NULL, M68K_REG_D1)); break;
+		case CPUINFO_STR_REGISTER + M68K_D2:	sprintf(info->s = cpuintrf_temp_str(), "D2 :%08X", m68k_get_reg(NULL, M68K_REG_D2)); break;
+		case CPUINFO_STR_REGISTER + M68K_D3:	sprintf(info->s = cpuintrf_temp_str(), "D3 :%08X", m68k_get_reg(NULL, M68K_REG_D3)); break;
+		case CPUINFO_STR_REGISTER + M68K_D4:	sprintf(info->s = cpuintrf_temp_str(), "D4 :%08X", m68k_get_reg(NULL, M68K_REG_D4)); break;
+		case CPUINFO_STR_REGISTER + M68K_D5:	sprintf(info->s = cpuintrf_temp_str(), "D5 :%08X", m68k_get_reg(NULL, M68K_REG_D5)); break;
+		case CPUINFO_STR_REGISTER + M68K_D6:	sprintf(info->s = cpuintrf_temp_str(), "D6 :%08X", m68k_get_reg(NULL, M68K_REG_D6)); break;
+		case CPUINFO_STR_REGISTER + M68K_D7:	sprintf(info->s = cpuintrf_temp_str(), "D7 :%08X", m68k_get_reg(NULL, M68K_REG_D7)); break;
+		case CPUINFO_STR_REGISTER + M68K_A0:	sprintf(info->s = cpuintrf_temp_str(), "A0 :%08X", m68k_get_reg(NULL, M68K_REG_A0)); break;
+		case CPUINFO_STR_REGISTER + M68K_A1:	sprintf(info->s = cpuintrf_temp_str(), "A1 :%08X", m68k_get_reg(NULL, M68K_REG_A1)); break;
+		case CPUINFO_STR_REGISTER + M68K_A2:	sprintf(info->s = cpuintrf_temp_str(), "A2 :%08X", m68k_get_reg(NULL, M68K_REG_A2)); break;
+		case CPUINFO_STR_REGISTER + M68K_A3:	sprintf(info->s = cpuintrf_temp_str(), "A3 :%08X", m68k_get_reg(NULL, M68K_REG_A3)); break;
+		case CPUINFO_STR_REGISTER + M68K_A4:	sprintf(info->s = cpuintrf_temp_str(), "A4 :%08X", m68k_get_reg(NULL, M68K_REG_A4)); break;
+		case CPUINFO_STR_REGISTER + M68K_A5:	sprintf(info->s = cpuintrf_temp_str(), "A5 :%08X", m68k_get_reg(NULL, M68K_REG_A5)); break;
+		case CPUINFO_STR_REGISTER + M68K_A6:	sprintf(info->s = cpuintrf_temp_str(), "A6 :%08X", m68k_get_reg(NULL, M68K_REG_A6)); break;
+		case CPUINFO_STR_REGISTER + M68K_A7:	sprintf(info->s = cpuintrf_temp_str(), "A7 :%08X", m68k_get_reg(NULL, M68K_REG_A7)); break;
+		case CPUINFO_STR_REGISTER + M68K_PREF_ADDR:	sprintf(info->s = cpuintrf_temp_str(), "PAR:%08X", m68k_get_reg(NULL, M68K_REG_PREF_ADDR)); break;
+		case CPUINFO_STR_REGISTER + M68K_PREF_DATA:	sprintf(info->s = cpuintrf_temp_str(), "PDA:%08X", m68k_get_reg(NULL, M68K_REG_PREF_DATA)); break;
+		case CPUINFO_STR_FLAGS:
+			sr = m68k_get_reg(NULL, M68K_REG_SR);
+			sprintf(info->s = cpuintrf_temp_str(), "%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c",
+				sr & 0x8000 ? 'T':'.',
+				sr & 0x4000 ? 't':'.',
+				sr & 0x2000 ? 'S':'.',
+				sr & 0x1000 ? 'M':'.',
+				sr & 0x0800 ? '?':'.',
+				sr & 0x0400 ? 'I':'.',
+				sr & 0x0200 ? 'I':'.',
+				sr & 0x0100 ? 'I':'.',
+				sr & 0x0080 ? '?':'.',
+				sr & 0x0040 ? '?':'.',
+				sr & 0x0020 ? '?':'.',
+				sr & 0x0010 ? 'X':'.',
+				sr & 0x0008 ? 'N':'.',
+				sr & 0x0004 ? 'Z':'.',
+				sr & 0x0002 ? 'V':'.',
+				sr & 0x0001 ? 'C':'.');
+			break;
+		case CPUINFO_STR_NAME: strcpy(info->s = cpuintrf_temp_str(), "68020"); break;
+		case CPUINFO_STR_CORE_FAMILY: strcpy(info->s = cpuintrf_temp_str(), "Motorola 68K"); break;
+		case CPUINFO_STR_CORE_VERSION: strcpy(info->s = cpuintrf_temp_str(), "3.2"); break;
+		case CPUINFO_STR_CORE_FILE: strcpy(info->s = cpuintrf_temp_str(), __FILE__); break;
+		case CPUINFO_STR_CORE_CREDITS: strcpy(info->s = cpuintrf_temp_str(), "Copyright 1999-2000 Karl Stenerud. All rights reserved. (2.1 fixes HJB)"); break;
+		case CPUINFO_PTR_REGISTER_LAYOUT: info->p = (void *)m68020_reg_layout; break;
+		case CPUINFO_PTR_WINDOW_LAYOUT: info->p = (void *)m68020_win_layout; break;
+	
+	}
+}
+#endif

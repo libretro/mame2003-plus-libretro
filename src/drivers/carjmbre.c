@@ -42,68 +42,54 @@ Notes:
 
 #include "vidhrdw/generic.h"
 
-WRITE_HANDLER( carjmbre_flipscreen_w );
-WRITE_HANDLER( carjmbre_bgcolor_w );
-WRITE_HANDLER( carjmbre_videoram_w );
+WRITE8_HANDLER( carjmbre_flipscreen_w );
+WRITE8_HANDLER( carjmbre_bgcolor_w );
+WRITE8_HANDLER( carjmbre_videoram_w );
 
 PALETTE_INIT( carjmbre );
 VIDEO_START( carjmbre );
 VIDEO_UPDATE( carjmbre );
 
 
-static MEMORY_READ_START( carjmbre_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0x8800, 0x8800, MRA_NOP },			/*?? possibly watchdog*/
-	{ 0x9000, 0x97ff, videoram_r },
-	{ 0xa000, 0xa000, input_port_0_r },
-	{ 0xa800, 0xa800, input_port_1_r },
-	{ 0xb800, 0xb800, input_port_2_r },
-MEMORY_END
+static ADDRESS_MAP_START( carjmbre_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM
+	AM_RANGE(0x8800, 0x8800) AM_READ(MRA8_NOP)			/*?? possibly watchdog*/
+	AM_RANGE(0x8803, 0x8803) AM_WRITE(interrupt_enable_w)
+	AM_RANGE(0x8805, 0x8806) AM_WRITE(carjmbre_bgcolor_w)	/*guess*/
+	AM_RANGE(0x8807, 0x8807) AM_WRITE(carjmbre_flipscreen_w)
+	AM_RANGE(0x8fc1, 0x8fc1) AM_WRITE(MWA8_NOP)			/*overrun during initial screen clear*/
+	AM_RANGE(0x8fe1, 0x8fe1) AM_WRITE(MWA8_NOP)			/*overrun during initial screen clear*/
+	AM_RANGE(0x9000, 0x97ff) AM_READWRITE(videoram_r, carjmbre_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0x9800, 0x985f) AM_WRITE(spriteram_w) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x9880, 0x98df) AM_WRITE(MWA8_RAM)			/*spriteram mirror*/
+	AM_RANGE(0xa000, 0xa000) AM_READ(input_port_0_r)
+	AM_RANGE(0xa800, 0xa800) AM_READ(input_port_1_r)
+	AM_RANGE(0xb800, 0xb800) AM_READWRITE(input_port_2_r, soundlatch_w)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( carjmbre_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-	{ 0x8803, 0x8803, interrupt_enable_w },
-	{ 0x8805, 0x8806, carjmbre_bgcolor_w },	/*guess*/
-	{ 0x8807, 0x8807, carjmbre_flipscreen_w },
-	{ 0x8fc1, 0x8fc1, MWA_NOP },			/*overrun during initial screen clear*/
-	{ 0x8fe1, 0x8fe1, MWA_NOP },			/*overrun during initial screen clear*/
-	{ 0x9000, 0x97ff, carjmbre_videoram_w, &videoram },
-	{ 0x9800, 0x985f, spriteram_w, &spriteram, &spriteram_size },
-	{ 0x9880, 0x98df, MWA_RAM },			/*spriteram mirror*/
-	{ 0xb800, 0xb800, soundlatch_w },
-MEMORY_END
+static ADDRESS_MAP_START( carjmbre_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x1000, 0x10ff) AM_READ(MRA8_NOP)			/*look to be stray reads from 10/12/14/16/18xx*/
+	AM_RANGE(0x1200, 0x12ff) AM_READ(MRA8_NOP)
+	AM_RANGE(0x1400, 0x14ff) AM_READ(MRA8_NOP)
+	AM_RANGE(0x1600, 0x16ff) AM_READ(MRA8_NOP)
+	AM_RANGE(0x1800, 0x18ff) AM_READ(MRA8_NOP)
+	AM_RANGE(0x2000, 0x27ff) AM_RAM
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( carjmbre_sound_readmem )
-	{ 0x0000, 0x0fff, MRA_ROM },
-	{ 0x1000, 0x10ff, MRA_NOP },			/*look to be stray reads from 10/12/14/16/18xx*/
-	{ 0x1200, 0x12ff, MRA_NOP },
-	{ 0x1400, 0x14ff, MRA_NOP },
-	{ 0x1600, 0x16ff, MRA_NOP },
-	{ 0x1800, 0x18ff, MRA_NOP },
-	{ 0x2000, 0x27ff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( carjmbre_sound_writemem )
-	{ 0x0000, 0x0fff, MWA_ROM },
-	{ 0x2000, 0x27ff, MWA_RAM },
-MEMORY_END
-
-static PORT_READ_START( carjmbre_sound_readport )
-	{ 0x00, 0x00, soundlatch_r },
-	{ 0x24, 0x24, IORP_NOP },				/*??*/
-PORT_END
-
-static PORT_WRITE_START( carjmbre_sound_writeport )
-	{ 0x10, 0x10, IOWP_NOP },				/*?? written on init/0xff sound command reset*/
-	{ 0x20, 0x20, AY8910_control_port_0_w },
-	{ 0x21, 0x21, AY8910_write_port_0_w },
-	{ 0x22, 0x22, IOWP_NOP },				/*?? written before and after 0x21 with same value*/
-	{ 0x30, 0x30, AY8910_control_port_1_w },
-	{ 0x31, 0x31, AY8910_write_port_1_w },
-	{ 0x32, 0x32, IOWP_NOP },				/*?? written before and after 0x31 with same value*/
-PORT_END
+static ADDRESS_MAP_START( carjmbre_sound_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READ(soundlatch_r)
+	AM_RANGE(0x10, 0x10) AM_WRITE(MWA8_NOP)				/*?? written on init/0xff sound command reset*/
+	AM_RANGE(0x20, 0x20) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x21, 0x21) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x22, 0x22) AM_WRITE(MWA8_NOP)				/*?? written before and after 0x21 with same value*/
+	AM_RANGE(0x24, 0x24) AM_READ(MRA8_NOP)				/*??*/
+	AM_RANGE(0x30, 0x30) AM_WRITE(AY8910_control_port_1_w)
+	AM_RANGE(0x31, 0x31) AM_WRITE(AY8910_write_port_1_w)
+	AM_RANGE(0x32, 0x32) AM_WRITE(MWA8_NOP)				/*?? written before and after 0x31 with same value*/
+ADDRESS_MAP_END
 
 INPUT_PORTS_START( carjmbre )
 	PORT_START	/* IN0 */
@@ -195,13 +181,13 @@ static MACHINE_DRIVER_START( carjmbre )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80,18432000/6)
-	MDRV_CPU_MEMORY(carjmbre_readmem,carjmbre_writemem)
+	MDRV_CPU_PROGRAM_MAP(carjmbre_map, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,1)
 
 	MDRV_CPU_ADD(Z80, 1500000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(carjmbre_sound_readmem,carjmbre_sound_writemem)
-	MDRV_CPU_PORTS(carjmbre_sound_readport,carjmbre_sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(carjmbre_sound_map, 0)
+	MDRV_CPU_IO_MAP(carjmbre_sound_portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)

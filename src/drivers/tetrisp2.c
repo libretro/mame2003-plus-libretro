@@ -272,157 +272,106 @@ WRITE16_HANDLER( tetrisp2_coincounter_w )
 
 ***************************************************************************/
 
-static MEMORY_READ16_START( tetrisp2_readmem )
-	{ 0x000000, 0x0fffff, MRA16_ROM				},	/* ROM*/
-	{ 0x100000, 0x103fff, MRA16_RAM				},	/* Object RAM*/
-	{ 0x104000, 0x107fff, MRA16_RAM				},	/* Spare Object RAM*/
-	{ 0x108000, 0x10ffff, MRA16_RAM				},	/* Work RAM*/
-	{ 0x200000, 0x23ffff, tetrisp2_priority_r	},	/* Priority*/
-	{ 0x300000, 0x31ffff, MRA16_RAM				},	/* Palette*/
-	{ 0x400000, 0x403fff, MRA16_RAM				},	/* Foreground*/
-	{ 0x404000, 0x407fff, MRA16_RAM				},	/* Background*/
-	{ 0x408000, 0x409fff, MRA16_RAM				},	/* ???*/
-	{ 0x500000, 0x50ffff, MRA16_RAM				},	/* Line*/
-	{ 0x600000, 0x60ffff, MRA16_RAM				},	/* Rotation*/
-	{ 0x650000, 0x651fff, MRA16_RAM				},	/* Rotation (mirror)*/
-	{ 0x800002, 0x800003, tetrisp2_sound_r		},	/* Sound*/
-	{ 0x900000, 0x903fff, tetrisp2_nvram_r	    },	/* NVRAM*/
-	{ 0x904000, 0x907fff, tetrisp2_nvram_r	    },	/* NVRAM (mirror)*/
-	{ 0xbe0000, 0xbe0001, MRA16_NOP				},	/* INT-level1 dummy read*/
-	{ 0xbe0002, 0xbe0003, input_port_0_word_r	},	/* Inputs*/
-	{ 0xbe0004, 0xbe0005, tetrisp2_ip_1_word_r	},	/* Inputs & protection*/
-	{ 0xbe0008, 0xbe0009, input_port_2_word_r	},	/* Inputs*/
-	{ 0xbe000a, 0xbe000b, watchdog_reset16_r	},	/* Watchdog*/
-MEMORY_END
+static ADDRESS_MAP_START( tetrisp2_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* ROM*/
+	AM_RANGE(0x100000, 0x103fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)	/* Object RAM*/
+	AM_RANGE(0x104000, 0x107fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Spare Object RAM*/
+	AM_RANGE(0x108000, 0x10ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Work RAM*/
+	AM_RANGE(0x200000, 0x23ffff) AM_READWRITE(tetrisp2_priority_r, tetrisp2_priority_w) AM_BASE(&tetrisp2_priority)	/* Priority*/
+	AM_RANGE(0x300000, 0x31ffff) AM_READWRITE(MRA16_RAM, tetrisp2_palette_w) AM_BASE(&paletteram16)	/* Palette*/
+	AM_RANGE(0x400000, 0x403fff) AM_READWRITE(MRA16_RAM, tetrisp2_vram_fg_w) AM_BASE(&tetrisp2_vram_fg)	/* Foreground*/
+	AM_RANGE(0x404000, 0x407fff) AM_READWRITE(MRA16_RAM, tetrisp2_vram_bg_w) AM_BASE(&tetrisp2_vram_bg)	/* Background*/
+	AM_RANGE(0x408000, 0x409fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* ???*/
+	AM_RANGE(0x500000, 0x50ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Line*/
+	AM_RANGE(0x600000, 0x60ffff) AM_READWRITE(MRA16_RAM, tetrisp2_vram_rot_w) AM_BASE(&tetrisp2_vram_rot)	/* Rotation*/
+	AM_RANGE(0x650000, 0x651fff) AM_READWRITE(MRA16_RAM, tetrisp2_vram_rot_w)	/* Rotation (mirror)*/
+	AM_RANGE(0x800000, 0x800003) AM_WRITE(tetrisp2_sound_w)	/* Sound*/
+	AM_RANGE(0x800002, 0x800003) AM_READ(tetrisp2_sound_r)	/* Sound*/
+	AM_RANGE(0x900000, 0x903fff) AM_READWRITE(tetrisp2_nvram_r, tetrisp2_nvram_w) AM_BASE(&tetrisp2_nvram) AM_SIZE(&tetrisp2_nvram_size)	/* NVRAM*/
+	AM_RANGE(0x904000, 0x907fff) AM_READWRITE(tetrisp2_nvram_r, tetrisp2_nvram_w)	/* NVRAM (mirror)*/
+	AM_RANGE(0xb00000, 0xb00001) AM_WRITE(tetrisp2_coincounter_w)	/* Coin Counter*/
+	AM_RANGE(0xb20000, 0xb20001) AM_WRITE(MWA16_NOP)	/* ???*/
+	AM_RANGE(0xb40000, 0xb4000b) AM_WRITE(MWA16_RAM) AM_BASE(&tetrisp2_scroll_fg)	/* Foreground Scrolling*/
+	AM_RANGE(0xb40010, 0xb4001b) AM_WRITE(MWA16_RAM) AM_BASE(&tetrisp2_scroll_bg)	/* Background Scrolling*/
+	AM_RANGE(0xb4003e, 0xb4003f) AM_WRITE(MWA16_NOP)	/* scr_size*/
+	AM_RANGE(0xb60000, 0xb6002f) AM_WRITE(MWA16_RAM) AM_BASE(&tetrisp2_rotregs)	/* Rotation Registers*/
+	AM_RANGE(0xba0000, 0xba001f) AM_WRITE(tetrisp2_systemregs_w)	/* system param*/
+	AM_RANGE(0xba001a, 0xba001b) AM_WRITE(MWA16_NOP)	/* Lev 4 irq ack*/
+	AM_RANGE(0xba001e, 0xba001f) AM_WRITE(MWA16_NOP)	/* Lev 2 irq ack*/
+	AM_RANGE(0xbe0000, 0xbe0001) AM_READ(MRA16_NOP)	/* INT-level1 dummy read*/
+	AM_RANGE(0xbe0002, 0xbe0003) AM_READ(input_port_0_word_r)	/* Inputs*/
+	AM_RANGE(0xbe0004, 0xbe0005) AM_READ(tetrisp2_ip_1_word_r)	/* Inputs & protection*/
+	AM_RANGE(0xbe0008, 0xbe0009) AM_READ(input_port_2_word_r)	/* Inputs*/
+	AM_RANGE(0xbe000a, 0xbe000b) AM_READ(watchdog_reset16_r)	/* Watchdog*/
+ADDRESS_MAP_END
 
-static MEMORY_WRITE16_START( tetrisp2_writemem )
-	{ 0x000000, 0x0fffff, MWA16_ROM									},	/* ROM*/
-	{ 0x100000, 0x103fff, MWA16_RAM, &spriteram16, &spriteram_size	},	/* Object RAM*/
-	{ 0x104000, 0x107fff, MWA16_RAM									},	/* Spare Object RAM*/
-	{ 0x108000, 0x10ffff, MWA16_RAM									},	/* Work RAM*/
-	{ 0x200000, 0x23ffff, tetrisp2_priority_w, &tetrisp2_priority	},	/* Priority*/
-	{ 0x300000, 0x31ffff, tetrisp2_palette_w, &paletteram16			},	/* Palette*/
-	{ 0x400000, 0x403fff, tetrisp2_vram_fg_w, &tetrisp2_vram_fg		},	/* Foreground*/
-	{ 0x404000, 0x407fff, tetrisp2_vram_bg_w, &tetrisp2_vram_bg		},	/* Background*/
-	{ 0x408000, 0x409fff, MWA16_RAM									},	/* ???*/
-	{ 0x500000, 0x50ffff, MWA16_RAM									},	/* Line*/
-	{ 0x600000, 0x60ffff, tetrisp2_vram_rot_w, &tetrisp2_vram_rot	},	/* Rotation*/
-	{ 0x650000, 0x651fff, tetrisp2_vram_rot_w						},	/* Rotation (mirror)*/
-	{ 0x800000, 0x800003, tetrisp2_sound_w							},	/* Sound*/
-	{ 0x900000, 0x903fff, tetrisp2_nvram_w, &tetrisp2_nvram, &tetrisp2_nvram_size	},	/* NVRAM*/
-	{ 0x904000, 0x907fff, tetrisp2_nvram_w							},	/* NVRAM (mirror)*/
-	{ 0xb00000, 0xb00001, tetrisp2_coincounter_w					},	/* Coin Counter*/
-	{ 0xb20000, 0xb20001, MWA16_NOP									},	/* ???*/
-	{ 0xb40000, 0xb4000b, MWA16_RAM, &tetrisp2_scroll_fg			},	/* Foreground Scrolling*/
-	{ 0xb40010, 0xb4001b, MWA16_RAM, &tetrisp2_scroll_bg			},	/* Background Scrolling*/
-	{ 0xb4003e, 0xb4003f, MWA16_NOP									},	/* scr_size*/
-	{ 0xb60000, 0xb6002f, MWA16_RAM, &tetrisp2_rotregs				},	/* Rotation Registers*/
-	{ 0xba0000, 0xba001f, tetrisp2_systemregs_w						},	/* system param*/
-	{ 0xba001a, 0xba001b, MWA16_NOP									},	/* Lev 4 irq ack*/
-	{ 0xba001e, 0xba001f, MWA16_NOP									},	/* Lev 2 irq ack*/
-MEMORY_END
+static ADDRESS_MAP_START( rockn_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* ROM*/
+	AM_RANGE(0x100000, 0x103fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)	/* Object RAM*/
+	AM_RANGE(0x104000, 0x107fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Spare Object RAM*/
+	AM_RANGE(0x108000, 0x10ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Work RAM*/
+	AM_RANGE(0x200000, 0x23ffff) AM_READWRITE(tetrisp2_priority_r, rockn_priority_w) AM_BASE(&tetrisp2_priority)	/* Priority*/
+	AM_RANGE(0x300000, 0x31ffff) AM_READWRITE(MRA16_RAM, tetrisp2_palette_w) AM_BASE(&paletteram16)	/* Palette*/
+	AM_RANGE(0x400000, 0x403fff) AM_READWRITE(MRA16_RAM, tetrisp2_vram_fg_w) AM_BASE(&tetrisp2_vram_fg)	/* Foreground*/
+	AM_RANGE(0x404000, 0x407fff) AM_READWRITE(MRA16_RAM, tetrisp2_vram_bg_w) AM_BASE(&tetrisp2_vram_bg)	/* Background*/
+	AM_RANGE(0x408000, 0x409fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* ???*/
+	AM_RANGE(0x500000, 0x50ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Line*/
+	AM_RANGE(0x600000, 0x60ffff) AM_READWRITE(MRA16_RAM, tetrisp2_vram_rot_w) AM_BASE(&tetrisp2_vram_rot)	/* Rotation*/
+	AM_RANGE(0x900000, 0x903fff) AM_READWRITE(rockn_nvram_r, tetrisp2_nvram_w) AM_BASE(&tetrisp2_nvram) AM_SIZE(&tetrisp2_nvram_size)	/* NVRAM*/
+	AM_RANGE(0xa30000, 0xa30001) AM_READWRITE(rockn_soundvolume_r, rockn_soundvolume_w)	/* Sound Volume*/
+	AM_RANGE(0xa40000, 0xa40003) AM_WRITE(tetrisp2_sound_w)	/* Sound*/
+	AM_RANGE(0xa40002, 0xa40003) AM_READ(tetrisp2_sound_r)	/* Sound*/
+	AM_RANGE(0xa44000, 0xa44001) AM_READWRITE(rockn_adpcmbank_r, rockn_adpcmbank_w)	/* Sound Bank*/
+	AM_RANGE(0xa48000, 0xa48001) AM_WRITE(MWA16_NOP)	/* YMZ280 Reset*/
+	AM_RANGE(0xb00000, 0xb00001) AM_WRITE(tetrisp2_coincounter_w)	/* Coin Counter*/
+	AM_RANGE(0xb20000, 0xb20001) AM_WRITE(MWA16_NOP)	/* ???*/
+	AM_RANGE(0xb40000, 0xb4000b) AM_WRITE(MWA16_RAM) AM_BASE(&tetrisp2_scroll_fg)	/* Foreground Scrolling*/
+	AM_RANGE(0xb40010, 0xb4001b) AM_WRITE(MWA16_RAM) AM_BASE(&tetrisp2_scroll_bg)	/* Background Scrolling*/
+	AM_RANGE(0xb4003e, 0xb4003f) AM_WRITE(MWA16_NOP)	/* scr_size*/
+	AM_RANGE(0xb60000, 0xb6002f) AM_WRITE(MWA16_RAM) AM_BASE(&tetrisp2_rotregs)	/* Rotation Registers*/
+	AM_RANGE(0xba0000, 0xba001f) AM_WRITE(rockn_systemregs_w)	/* system param*/
+	AM_RANGE(0xba001a, 0xba001b) AM_WRITE(MWA16_NOP)	/* Lev 4 irq ack*/
+	AM_RANGE(0xba001e, 0xba001f) AM_WRITE(MWA16_NOP)	/* Lev 2 irq ack*/
+	AM_RANGE(0xbe0000, 0xbe0001) AM_READ(MRA16_NOP)	/* INT-level1 dummy read*/
+	AM_RANGE(0xbe0002, 0xbe0003) AM_READ(input_port_0_word_r)	/* Inputs*/
+	AM_RANGE(0xbe0004, 0xbe0005) AM_READ(input_port_1_word_r)	/* Inputs*/
+	AM_RANGE(0xbe0008, 0xbe0009) AM_READ(input_port_2_word_r)	/* Inputs*/
+	AM_RANGE(0xbe000a, 0xbe000b) AM_READ(watchdog_reset16_r)	/* Watchdog*/
+ADDRESS_MAP_END
 
-static MEMORY_READ16_START( rockn_readmem )
-	{ 0x000000, 0x0fffff, MRA16_ROM				},	/* ROM*/
-	{ 0x100000, 0x103fff, MRA16_RAM				},	/* Object RAM*/
-	{ 0x104000, 0x107fff, MRA16_RAM				},	/* Spare Object RAM*/
-	{ 0x108000, 0x10ffff, MRA16_RAM				},	/* Work RAM*/
-	{ 0x200000, 0x23ffff, tetrisp2_priority_r	},	/* Priority*/
-	{ 0x300000, 0x31ffff, MRA16_RAM				},	/* Palette*/
-	{ 0x400000, 0x403fff, MRA16_RAM				},	/* Foreground*/
-	{ 0x404000, 0x407fff, MRA16_RAM				},	/* Background*/
-	{ 0x408000, 0x409fff, MRA16_RAM				},	/* ???*/
-	{ 0x500000, 0x50ffff, MRA16_RAM				},	/* Line*/
-	{ 0x600000, 0x60ffff, MRA16_RAM				},	/* Rotation*/
-	{ 0x900000, 0x903fff, rockn_nvram_r		    },	/* NVRAM*/
-	{ 0xa30000, 0xa30001, rockn_soundvolume_r	},	/* Sound Volume*/
-	{ 0xa40002, 0xa40003, tetrisp2_sound_r		},	/* Sound*/
-	{ 0xa44000, 0xa44001, rockn_adpcmbank_r		},	/* Sound Bank*/
-	{ 0xbe0000, 0xbe0001, MRA16_NOP				},	/* INT-level1 dummy read*/
-	{ 0xbe0002, 0xbe0003, input_port_0_word_r	},	/* Inputs*/
-	{ 0xbe0004, 0xbe0005, input_port_1_word_r	},	/* Inputs*/
-	{ 0xbe0008, 0xbe0009, input_port_2_word_r	},	/* Inputs*/
-	{ 0xbe000a, 0xbe000b, watchdog_reset16_r	},	/* Watchdog*/
-MEMORY_END
-
-static MEMORY_WRITE16_START( rockn_writemem )
-	{ 0x000000, 0x0fffff, MWA16_ROM									},	/* ROM*/
-	{ 0x100000, 0x103fff, MWA16_RAM, &spriteram16, &spriteram_size	},	/* Object RAM*/
-	{ 0x104000, 0x107fff, MWA16_RAM									},	/* Spare Object RAM*/
-	{ 0x108000, 0x10ffff, MWA16_RAM									},	/* Work RAM*/
-	{ 0x200000, 0x23ffff, rockn_priority_w, &tetrisp2_priority	    },	/* Priority*/
-	{ 0x300000, 0x31ffff, tetrisp2_palette_w, &paletteram16			},	/* Palette*/
-	{ 0x400000, 0x403fff, tetrisp2_vram_fg_w, &tetrisp2_vram_fg		},	/* Foreground*/
-	{ 0x404000, 0x407fff, tetrisp2_vram_bg_w, &tetrisp2_vram_bg		},	/* Background*/
-	{ 0x408000, 0x409fff, MWA16_RAM									},	/* ???*/
-	{ 0x500000, 0x50ffff, MWA16_RAM									},	/* Line*/
-	{ 0x600000, 0x60ffff, tetrisp2_vram_rot_w, &tetrisp2_vram_rot	},	/* Rotation*/
-	{ 0x900000, 0x903fff, tetrisp2_nvram_w, &tetrisp2_nvram, &tetrisp2_nvram_size	},	/* NVRAM*/
-	{ 0xa30000, 0xa30001, rockn_soundvolume_w						},	/* Sound Volume*/
-	{ 0xa40000, 0xa40003, tetrisp2_sound_w							},	/* Sound*/
-	{ 0xa44000, 0xa44001, rockn_adpcmbank_w							},	/* Sound Bank*/
-	{ 0xa48000, 0xa48001, MWA16_NOP									},	/* YMZ280 Reset*/
-	{ 0xb00000, 0xb00001, tetrisp2_coincounter_w					},	/* Coin Counter*/
-	{ 0xb20000, 0xb20001, MWA16_NOP									},	/* ???*/
-	{ 0xb40000, 0xb4000b, MWA16_RAM, &tetrisp2_scroll_fg			},	/* Foreground Scrolling*/
-	{ 0xb40010, 0xb4001b, MWA16_RAM, &tetrisp2_scroll_bg			},	/* Background Scrolling*/
-	{ 0xb4003e, 0xb4003f, MWA16_NOP									},	/* scr_size*/
-	{ 0xb60000, 0xb6002f, MWA16_RAM, &tetrisp2_rotregs				},	/* Rotation Registers*/
-	{ 0xba0000, 0xba001f, rockn_systemregs_w						},	/* system param*/
-	{ 0xba001a, 0xba001b, MWA16_NOP									},	/* Lev 4 irq ack*/
-	{ 0xba001e, 0xba001f, MWA16_NOP									},	/* Lev 2 irq ack*/
-MEMORY_END
-
-static MEMORY_READ16_START( rockn2_readmem )
-    { 0x000000, 0x0fffff, MRA16_ROM				},	/* ROM*/
-	{ 0x100000, 0x103fff, MRA16_RAM				},	/* Object RAM*/
-	{ 0x104000, 0x107fff, MRA16_RAM				},	/* Spare Object RAM*/
-	{ 0x108000, 0x10ffff, MRA16_RAM				},	/* Work RAM*/
-	{ 0x200000, 0x23ffff, tetrisp2_priority_r	},	/* Priority*/
-	{ 0x300000, 0x31ffff, MRA16_RAM				},	/* Palette*/
-	{ 0x500000, 0x50ffff, MRA16_RAM				},	/* Line*/
-	{ 0x600000, 0x60ffff, MRA16_RAM				},	/* Rotation*/
-	{ 0x800000, 0x803fff, MRA16_RAM				},	/* Foreground*/
-	{ 0x804000, 0x807fff, MRA16_RAM				},	/* Background*/
-	{ 0x808000, 0x809fff, MRA16_RAM				},	/* ???*/
-	{ 0x900000, 0x903fff, rockn_nvram_r		},	/* NVRAM*/
-	{ 0xa30000, 0xa30001, rockn_soundvolume_r	},	/* Sound Volume*/
-	{ 0xa40002, 0xa40003, tetrisp2_sound_r		},	/* Sound*/
-	{ 0xa44000, 0xa44001, rockn_adpcmbank_r		},	/* Sound Bank*/
-	{ 0xbe0000, 0xbe0001, MRA16_NOP				},	/* INT-level1 dummy read*/
-	{ 0xbe0002, 0xbe0003, input_port_0_word_r	},	/* Inputs*/
-	{ 0xbe0004, 0xbe0005, input_port_1_word_r	},	/* Inputs*/
-	{ 0xbe0008, 0xbe0009, input_port_2_word_r	},	/* Inputs*/
-	{ 0xbe000a, 0xbe000b, watchdog_reset16_r	},	/* Watchdog*/
-MEMORY_END
-
-static MEMORY_WRITE16_START( rockn2_writemem )
-    { 0x000000, 0x0fffff, MWA16_ROM									},	/* ROM*/
-	{ 0x100000, 0x103fff, MWA16_RAM, &spriteram16, &spriteram_size	},	/* Object RAM*/
-	{ 0x104000, 0x107fff, MWA16_RAM									},	/* Spare Object RAM*/
-	{ 0x108000, 0x10ffff, MWA16_RAM									},	/* Work RAM*/
-	{ 0x200000, 0x23ffff, rockn_priority_w, &tetrisp2_priority	},	/* Priority*/
-	{ 0x300000, 0x31ffff, tetrisp2_palette_w, &paletteram16			},	/* Palette*/
-	{ 0x500000, 0x50ffff, MWA16_RAM									},	/* Line*/
-	{ 0x600000, 0x60ffff, tetrisp2_vram_rot_w, &tetrisp2_vram_rot	},	/* Rotation*/
-	{ 0x800000, 0x803fff, tetrisp2_vram_fg_w, &tetrisp2_vram_fg		},	/* Foreground*/
-	{ 0x804000, 0x807fff, tetrisp2_vram_bg_w, &tetrisp2_vram_bg		},	/* Background*/
-	{ 0x808000, 0x809fff, MWA16_RAM									},	/* ???*/
-	{ 0x900000, 0x903fff, tetrisp2_nvram_w, &tetrisp2_nvram, &tetrisp2_nvram_size	},	/* NVRAM*/
-	{ 0xa30000, 0xa30001, rockn_soundvolume_w						},	/* Sound Volume*/
-	{ 0xa40000, 0xa40003, tetrisp2_sound_w							},	/* Sound*/
-	{ 0xa44000, 0xa44001, rockn2_adpcmbank_w						},	/* Sound Bank*/
-	{ 0xa48000, 0xa48001, MWA16_NOP									},	/* YMZ280 Reset*/
-	{ 0xb00000, 0xb00001, tetrisp2_coincounter_w					},	/* Coin Counter*/
-	{ 0xb20000, 0xb20001, MWA16_NOP									},	/* ???*/
-	{ 0xb40000, 0xb4000b, MWA16_RAM, &tetrisp2_scroll_fg			},	/* Foreground Scrolling*/
-	{ 0xb40010, 0xb4001b, MWA16_RAM, &tetrisp2_scroll_bg			},	/* Background Scrolling*/
-	{ 0xb4003e, 0xb4003f, MWA16_NOP									},	/* scr_size*/
-	{ 0xb60000, 0xb6002f, MWA16_RAM, &tetrisp2_rotregs				},	/* Rotation Registers*/
-	{ 0xba0000, 0xba001f, rockn_systemregs_w						},	/* system param*/
-	{ 0xba001a, 0xba001b, MWA16_NOP									},	/* Lev 4 irq ack*/
-	{ 0xba001e, 0xba001f, MWA16_NOP									},	/* Lev 2 irq ack*/
-MEMORY_END
+static ADDRESS_MAP_START( rockn2_map, ADDRESS_SPACE_PROGRAM, 16 )
+    AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* ROM*/
+    AM_RANGE(0x100000, 0x103fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)	/* Object RAM*/
+    AM_RANGE(0x104000, 0x107fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Spare Object RAM*/
+    AM_RANGE(0x108000, 0x10ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Work RAM*/
+    AM_RANGE(0x200000, 0x23ffff) AM_READWRITE(tetrisp2_priority_r, rockn_priority_w) AM_BASE(&tetrisp2_priority)	/* Priority*/
+    AM_RANGE(0x300000, 0x31ffff) AM_READWRITE(MRA16_RAM, tetrisp2_palette_w) AM_BASE(&paletteram16)	/* Palette*/
+    AM_RANGE(0x500000, 0x50ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Line*/
+    AM_RANGE(0x600000, 0x60ffff) AM_READWRITE(MRA16_RAM, tetrisp2_vram_rot_w) AM_BASE(&tetrisp2_vram_rot)	/* Rotation*/
+    AM_RANGE(0x800000, 0x803fff) AM_READWRITE(MRA16_RAM, tetrisp2_vram_fg_w) AM_BASE(&tetrisp2_vram_fg)	/* Foreground*/
+    AM_RANGE(0x804000, 0x807fff) AM_READWRITE(MRA16_RAM, tetrisp2_vram_bg_w) AM_BASE(&tetrisp2_vram_bg)	/* Background*/
+    AM_RANGE(0x808000, 0x809fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* ???*/
+    AM_RANGE(0x900000, 0x903fff) AM_READWRITE(rockn_nvram_r, tetrisp2_nvram_w) AM_BASE(&tetrisp2_nvram) AM_SIZE(&tetrisp2_nvram_size)	/* NVRAM*/
+    AM_RANGE(0xa30000, 0xa30001) AM_READWRITE(rockn_soundvolume_r, rockn_soundvolume_w)	/* Sound Volume*/
+	AM_RANGE(0xa40000, 0xa40003) AM_WRITE(tetrisp2_sound_w)	/* Sound*/
+	AM_RANGE(0xa40002, 0xa40003) AM_READ(tetrisp2_sound_r)	/* Sound*/
+    AM_RANGE(0xa44000, 0xa44001) AM_READWRITE(rockn_adpcmbank_r, rockn2_adpcmbank_w)	/* Sound Bank*/
+	AM_RANGE(0xa48000, 0xa48001) AM_WRITE(MWA16_NOP)	/* YMZ280 Reset*/
+	AM_RANGE(0xb00000, 0xb00001) AM_WRITE(tetrisp2_coincounter_w)	/* Coin Counter*/
+	AM_RANGE(0xb20000, 0xb20001) AM_WRITE(MWA16_NOP)	/* ???*/
+	AM_RANGE(0xb40000, 0xb4000b) AM_WRITE(MWA16_RAM) AM_BASE(&tetrisp2_scroll_fg)	/* Foreground Scrolling*/
+	AM_RANGE(0xb40010, 0xb4001b) AM_WRITE(MWA16_RAM) AM_BASE(&tetrisp2_scroll_bg)	/* Background Scrolling*/
+	AM_RANGE(0xb4003e, 0xb4003f) AM_WRITE(MWA16_NOP)	/* scr_size*/
+	AM_RANGE(0xb60000, 0xb6002f) AM_WRITE(MWA16_RAM) AM_BASE(&tetrisp2_rotregs)	/* Rotation Registers*/
+	AM_RANGE(0xba0000, 0xba001f) AM_WRITE(rockn_systemregs_w)	/* system param*/
+	AM_RANGE(0xba001a, 0xba001b) AM_WRITE(MWA16_NOP)	/* Lev 4 irq ack*/
+	AM_RANGE(0xba001e, 0xba001f) AM_WRITE(MWA16_NOP)	/* Lev 2 irq ack*/
+	AM_RANGE(0xbe0000, 0xbe0001) AM_READ(MRA16_NOP)	/* INT-level1 dummy read*/
+	AM_RANGE(0xbe0002, 0xbe0003) AM_READ(input_port_0_word_r)	/* Inputs*/
+	AM_RANGE(0xbe0004, 0xbe0005) AM_READ(input_port_1_word_r)	/* Inputs*/
+	AM_RANGE(0xbe0008, 0xbe0009) AM_READ(input_port_2_word_r)	/* Inputs*/
+	AM_RANGE(0xbe000a, 0xbe000b) AM_READ(watchdog_reset16_r)	/* Watchdog*/
+ADDRESS_MAP_END
 
 /***************************************************************************
 
@@ -780,22 +729,22 @@ static struct YMZ280Binterface ymz280b_intf =
 
 void rockn_timer_level4_callback(int param)
 {
-	cpu_set_irq_line(0, 4, HOLD_LINE);
+	cpunum_set_input_line(0, 4, HOLD_LINE);
 }
 
 void rockn_timer_sub_level4_callback(int param)
 {
-        cpu_set_irq_line(1, 4, HOLD_LINE);
+        cpunum_set_input_line(1, 4, HOLD_LINE);
 }
 
 void rockn_timer_level1_callback(int param)
 {
-	cpu_set_irq_line(0, 1, HOLD_LINE);
+	cpunum_set_input_line(0, 1, HOLD_LINE);
 }
 
 void rockn_timer_sub_level1_callback(int param)
 {
-	cpu_set_irq_line(1, 1, HOLD_LINE);
+	cpunum_set_input_line(1, 1, HOLD_LINE);
 }
 
 DRIVER_INIT( rockn_timer )
@@ -827,7 +776,7 @@ static MACHINE_DRIVER_START( tetrisp2 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 12000000)
-	MDRV_CPU_MEMORY(tetrisp2_readmem,tetrisp2_writemem)
+	MDRV_CPU_PROGRAM_MAP(tetrisp2_map, 0)
 	MDRV_CPU_VBLANK_INT(irq2_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -854,7 +803,7 @@ static MACHINE_DRIVER_START( rockn )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 12000000)
-	MDRV_CPU_MEMORY(rockn_readmem,rockn_writemem)
+	MDRV_CPU_PROGRAM_MAP(rockn_map, 0)
 	MDRV_CPU_VBLANK_INT(irq2_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -881,7 +830,7 @@ static MACHINE_DRIVER_START( rockn2 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 12000000)
-    MDRV_CPU_MEMORY(rockn2_readmem,rockn2_writemem)
+    MDRV_CPU_PROGRAM_MAP(rockn2_map, 0)
 	MDRV_CPU_VBLANK_INT(irq2_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)

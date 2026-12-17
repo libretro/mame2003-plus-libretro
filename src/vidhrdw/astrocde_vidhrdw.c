@@ -132,13 +132,13 @@ static int InterruptFlag=0;
 
 static int GorfDelay;				/* Gorf */
 
-WRITE_HANDLER( astrocde_interrupt_vector_w )
+WRITE8_HANDLER( astrocde_interrupt_vector_w )
 {
 	interrupt_vector = data;
 }
 
 
-WRITE_HANDLER( astrocde_interrupt_enable_w )
+WRITE8_HANDLER( astrocde_interrupt_enable_w )
 {
 	InterruptFlag = data;
 
@@ -168,7 +168,7 @@ WRITE_HANDLER( astrocde_interrupt_enable_w )
 #endif
 }
 
-WRITE_HANDLER( astrocde_interrupt_w )
+WRITE8_HANDLER( astrocde_interrupt_w )
 {
 	/* A write to 0F triggers an interrupt at that scanline */
 
@@ -204,7 +204,7 @@ INTERRUPT_GEN( wow_interrupt )
 	/* Scanline interrupt enabled ? */
 
 	if (interrupt_enable && (InterruptFlag & 0x08) && (CurrentScan == NextScanInt))
-		cpu_set_irq_line_and_vector(0, 0, HOLD_LINE, interrupt_vector);
+		cpunum_set_input_line_and_vector(0, 0, HOLD_LINE, interrupt_vector);
 }
 
 /****************************************************************************
@@ -217,22 +217,22 @@ INTERRUPT_GEN( gorf_interrupt )
 
 	/* Gorf Special Bits */
 
-	cpu_set_irq_line(0,0,CLEAR_LINE);
+	cpunum_set_input_line(0,0,CLEAR_LINE);
 
 	if (interrupt_enable && (InterruptFlag & 0x10) && (CurrentScan==GorfDelay))
-		cpu_set_irq_line_and_vector(0, 0, HOLD_LINE, interrupt_vector & 0xf0);
+		cpunum_set_input_line_and_vector(0, 0, HOLD_LINE, interrupt_vector & 0xf0);
 	else if (interrupt_enable && (InterruptFlag & 0x08) && (CurrentScan == NextScanInt))
-		cpu_set_irq_line_and_vector(0, 0, HOLD_LINE, interrupt_vector);
+		cpunum_set_input_line_and_vector(0, 0, HOLD_LINE, interrupt_vector);
 }
 
 /* ======================================================================= */
 
-READ_HANDLER( wow_video_retrace_r )
+READ8_HANDLER( wow_video_retrace_r )
 {
 	return CurrentScan;
 }
 
-READ_HANDLER( wow_intercept_r )
+READ8_HANDLER( wow_intercept_r )
 {
 	int res;
 
@@ -245,7 +245,7 @@ READ_HANDLER( wow_intercept_r )
 
 /* Switches color registers at this zone - 40 zones (NOT USED) */
 
-WRITE_HANDLER( astrocde_colour_split_w )
+WRITE8_HANDLER( astrocde_colour_split_w )
 {
 	colorsplit[CurrentScan] = 2 * (data & 0x3f);
 
@@ -256,13 +256,13 @@ WRITE_HANDLER( astrocde_colour_split_w )
 /* This selects commercial (high res, arcade) or
                   consumer (low res, astrocade) mode */
 
-WRITE_HANDLER( astrocde_mode_w )
+WRITE8_HANDLER( astrocde_mode_w )
 {
 /*	astrocade_mode = data & 0x01;*/
 }
 
 
-WRITE_HANDLER( astrocde_vertical_blank_w )
+WRITE8_HANDLER( astrocde_vertical_blank_w )
 {
 	if (VerticalBlank != data)
 	{
@@ -271,7 +271,7 @@ WRITE_HANDLER( astrocde_vertical_blank_w )
 }
 
 
-WRITE_HANDLER( astrocde_colour_register_w )
+WRITE8_HANDLER( astrocde_colour_register_w )
 {
 	colors[CurrentScan][offset] = data;
 
@@ -282,7 +282,7 @@ WRITE_HANDLER( astrocde_colour_register_w )
 
 static int color_reg_num = 7;
 
-WRITE_HANDLER( astrocde_colour_block_w )
+WRITE8_HANDLER( astrocde_colour_block_w )
 {
 	astrocde_colour_register_w(color_reg_num,data);
 
@@ -290,7 +290,7 @@ WRITE_HANDLER( astrocde_colour_block_w )
 }
 
 
-WRITE_HANDLER( wow_videoram_w )
+WRITE8_HANDLER( wow_videoram_w )
 {
 	if ((offset < 0x4000) && (wow_videoram[offset] != data))
 	{
@@ -299,7 +299,7 @@ WRITE_HANDLER( wow_videoram_w )
 }
 
 
-WRITE_HANDLER( astrocde_magic_expand_color_w )
+WRITE8_HANDLER( astrocde_magic_expand_color_w )
 {
 #ifdef MAME_DEBUG
 /*	log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: magic_expand_color = %02x\n",activecpu_get_pc(),data);*/
@@ -309,7 +309,7 @@ WRITE_HANDLER( astrocde_magic_expand_color_w )
 }
 
 
-WRITE_HANDLER( astrocde_magic_control_w )
+WRITE8_HANDLER( astrocde_magic_control_w )
 {
 #ifdef MAME_DEBUG
 /*	log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: magic_control = %02x\n",activecpu_get_pc(),data);*/
@@ -387,7 +387,7 @@ static void copywithflip(int offset,int data)
 }
 
 
-WRITE_HANDLER( wow_magicram_w )
+WRITE8_HANDLER( wow_magicram_w )
 {
 	if (magic_control & 0x08)	/* expand mode */
 	{
@@ -424,7 +424,7 @@ static int pattern_dest;
 static int pattern_length;	/* row length */
 static int pattern_loops;	/* rows to copy - 1 */
 
-WRITE_HANDLER( astrocde_pattern_board_w )
+WRITE8_HANDLER( astrocde_pattern_board_w )
 {
 	unsigned char *RAM = memory_region(REGION_CPU1);
 
@@ -476,11 +476,11 @@ WRITE_HANDLER( astrocde_pattern_board_w )
 					if (pattern_mode & 0x01)			/* Direction */
 						RAM[pattern_src]=RAM[pattern_dest];
 					else
-						if (pattern_dest >= 0) cpu_writemem16(pattern_dest,RAM[pattern_src]);	/* ASG 971005 */
+						if (pattern_dest >= 0) program_write_byte_8(pattern_dest,RAM[pattern_src]);	/* ASG 971005 */
 				}
 				/* close out writes in case of shift... I think this is wrong */
 				else if (j == pattern_length)
-					if (pattern_dest >= 0) cpu_writemem16(pattern_dest,0);
+					if (pattern_dest >= 0) program_write_byte_8(pattern_dest,0);
 
 				if ((j & 1) || !(pattern_mode & 0x02))  /* Expand Mode - don't increment source on odd loops */
 					if (pattern_mode & 0x04) pattern_src++;		/* Constant mode - don't increment at all! */
@@ -613,7 +613,7 @@ static void init_star_field(void)
  *
  */
 
-READ_HANDLER( gorf_io_r )
+READ8_HANDLER( gorf_io_r )
 {
 	int data;
 
@@ -665,7 +665,7 @@ READ_HANDLER( gorf_io_r )
  *
  */
 
-READ_HANDLER( wow_io_r )
+READ8_HANDLER( wow_io_r )
 {
 	int data;
 

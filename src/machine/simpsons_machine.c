@@ -56,7 +56,7 @@ NVRAM_HANDLER( simpsons )
 	}
 }
 
-READ_HANDLER( simpsons_eeprom_r )
+READ8_HANDLER( simpsons_eeprom_r )
 {
 	int res;
 
@@ -74,7 +74,7 @@ READ_HANDLER( simpsons_eeprom_r )
 	return res;
 }
 
-WRITE_HANDLER( simpsons_eeprom_w )
+WRITE8_HANDLER( simpsons_eeprom_w )
 {
 	if ( data == 0xff )
 		return;
@@ -95,7 +95,7 @@ WRITE_HANDLER( simpsons_eeprom_w )
 
 ***************************************************************************/
 
-WRITE_HANDLER( simpsons_coin_counter_w )
+WRITE8_HANDLER( simpsons_coin_counter_w )
 {
 	/* bit 0,1 coin counters */
 	coin_counter_w(0,data & 0x01);
@@ -108,13 +108,13 @@ WRITE_HANDLER( simpsons_coin_counter_w )
 	K053246_set_OBJCHA_line((~data & 0x20) ? ASSERT_LINE : CLEAR_LINE);
 }
 
-READ_HANDLER( simpsons_sound_interrupt_r )
+READ8_HANDLER( simpsons_sound_interrupt_r )
 {
-	cpu_set_irq_line_and_vector( 1, 0, HOLD_LINE, 0xff );
+	cpunum_set_input_line_and_vector( 1, 0, HOLD_LINE, 0xff );
 	return 0x00;
 }
 
-READ_HANDLER( simpsons_sound_r )
+READ8_HANDLER( simpsons_sound_r )
 {
 	/* If the sound CPU is running, read the status, otherwise
 	   just make it pass the test */
@@ -134,7 +134,7 @@ READ_HANDLER( simpsons_sound_r )
 
 ***************************************************************************/
 
-READ_HANDLER( simpsons_speedup1_r )
+READ8_HANDLER( simpsons_speedup1_r )
 {
 	unsigned char *RAM = memory_region(REGION_CPU1);
 
@@ -163,7 +163,7 @@ READ_HANDLER( simpsons_speedup1_r )
 	return RAM[0x4942];
 }
 
-READ_HANDLER( simpsons_speedup2_r )
+READ8_HANDLER( simpsons_speedup2_r )
 {
 	int data = memory_region(REGION_CPU1)[0x4856];
 
@@ -181,34 +181,15 @@ READ_HANDLER( simpsons_speedup2_r )
 
 static void simpsons_rombank_set(void)
 {
-	unsigned char *RAM = memory_region(REGION_CPU1);
 	int lines = simpsons_rombank;
-	int offs = 0;
 
-	switch ( lines & 0xf0 )
+	if ( lines & 0xc0 )
 	{
-		case 0x00: /* simp_g02.rom */
-			offs = 0x10000 + ( ( lines & 0x0f ) * 0x2000 );
-		break;
-
-		case 0x10: /* simp_p01.rom */
-			offs = 0x30000 + ( ( lines & 0x0f ) * 0x2000 );
-		break;
-
-		case 0x20: /* simp_013.rom */
-			offs = 0x50000 + ( ( lines & 0x0f ) * 0x2000 );
-		break;
-
-		case 0x30: /* simp_012.rom ( lines goes from 0x00 to 0x0c ) */
-			offs = 0x70000 + ( ( lines & 0x0f ) * 0x2000 );
-		break;
-
-		default:
-			log_cb(RETRO_LOG_DEBUG, LOGPRE "PC = %04x : Unknown bank selected (%02x)\n", activecpu_get_pc(), lines );
-		break;
+		log_cb(RETRO_LOG_DEBUG, LOGPRE "PC = %04x : Unknown bank selected (%02x)\n", activecpu_get_pc(), lines );
+		memory_set_bank( 1, 0x40 );
 	}
-
-	cpu_setbank( 1, &RAM[offs] );
+	else
+		memory_set_bank( 1, lines );
 }
 
 static void simpsons_banking( int lines )
@@ -256,12 +237,15 @@ MACHINE_INIT( simpsons )
 
 	/* init the default banks */
 	simpsons_rombank = 0;
-	cpu_setbank( 1, &RAM[0x10000] );
+	memory_configure_bank( 1, 0, 0x40, &RAM[0x10000], 0x2000 );
+	memory_configure_bank( 1, 0x40, 1, RAM, 0 );
+	memory_set_bank( 1, 0 );
 
 	RAM = memory_region(REGION_CPU2);
 
 	simpsons_z80_bank = 2;
-	cpu_setbank( 2, &RAM[0x10000] );
+	memory_configure_bank( 2, 0, 8, &RAM[0x8000], 0x4000 );
+	memory_set_bank( 2, 2 );
 
 	simpsons_videobank = 0;
 	simpsons_video_banking( 0 );

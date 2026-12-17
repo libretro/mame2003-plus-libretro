@@ -9,6 +9,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 
@@ -71,6 +72,10 @@ VIDEO_START( gridlee )
 
 	/* reset the palette */
 	palettebank_vis = 0;
+
+	state_save_register_UINT8("gridlee", 0, "local_videoram", local_videoram, 256 * 256);
+	state_save_register_UINT8("gridlee", 0, "palettebank_vis", &palettebank_vis, 1);
+	state_save_register_UINT8("gridlee", 0, "cocktail_flip", &gridlee_cocktail_flip, 1);
 	return 0;
 }
 
@@ -82,7 +87,7 @@ VIDEO_START( gridlee )
  *
  *************************************/
 
-WRITE_HANDLER( gridlee_cocktail_flip_w )
+WRITE8_HANDLER( gridlee_cocktail_flip_w )
 {
 	if (gridlee_cocktail_flip != (data & 1))
 	{
@@ -99,7 +104,7 @@ WRITE_HANDLER( gridlee_cocktail_flip_w )
  *
  *************************************/
 
-WRITE_HANDLER( gridlee_videoram_w )
+WRITE8_HANDLER( gridlee_videoram_w )
 {
 	videoram[offset] = data;
 
@@ -116,7 +121,7 @@ WRITE_HANDLER( gridlee_videoram_w )
  *
  *************************************/
 
-WRITE_HANDLER( gridlee_palette_select_w )
+WRITE8_HANDLER( gridlee_palette_select_w )
 {
 	/* update the scanline palette */
 	if (palettebank_vis != (data & 0x3f))

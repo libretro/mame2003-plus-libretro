@@ -152,6 +152,7 @@
 */
 
 #include "driver.h"
+#include "state.h"
 #include "includes/segas32.h"
 
 
@@ -302,6 +303,14 @@ static void sprite_render_list(void);
  *
  *************************************/
 
+static void segas32_video_postload(void)
+{
+	struct cache_entry *entry;
+
+	for (entry = cache_head; entry != NULL; entry = entry->next)
+		entry->page = 0xff;
+}
+
 static int common_start(int multi32)
 {
 	int tmap;
@@ -358,6 +367,16 @@ static int common_start(int multi32)
 	system32_videoram[0x1ff00/2] = 0x8000;
 
 	memset(mixer_control, 0xff, sizeof(mixer_control[0][0]) * 0x80 );
+
+	state_save_register_UINT16("segas32vid", 0, "videoram", system32_videoram, 0x20000/2);
+	state_save_register_UINT32("segas32vid", 0, "spriteram_32bit", spriteram_32bit, 0x20000/4);
+	state_save_register_UINT16("segas32vid", 0, "mixer_control", &mixer_control[0][0], 2 * 0x40);
+	state_save_register_UINT16("segas32vid", 0, "displayenable", system32_displayenable, 2);
+	state_save_register_UINT16("segas32vid", 0, "tilebank_external", &system32_tilebank_external, 1);
+	state_save_register_UINT8("segas32vid", 0, "sprite_render_count", &sprite_render_count, 1);
+	state_save_register_UINT8("segas32vid", 0, "sprite_control_latched", sprite_control_latched, 8);
+	state_save_register_UINT8("segas32vid", 0, "sprite_control", sprite_control, 8);
+	state_save_register_func_postload(segas32_video_postload);
 
 	return 0;
 }
@@ -422,7 +441,7 @@ void system32_set_vblank(int state)
  *
  *************************************/
 
-static INLINE UINT16 xBBBBBGGGGGRRRRR_to_xBGRBBBBGGGGRRRR(UINT16 value)
+INLINE UINT16 xBBBBBGGGGGRRRRR_to_xBGRBBBBGGGGRRRR(UINT16 value)
 {
 	int r = (value >> 0) & 0x1f;
 	int g = (value >> 5) & 0x1f;
@@ -433,7 +452,7 @@ static INLINE UINT16 xBBBBBGGGGGRRRRR_to_xBGRBBBBGGGGRRRR(UINT16 value)
 }
 
 
-static INLINE UINT16 xBGRBBBBGGGGRRRR_to_xBBBBBGGGGGRRRRR(UINT16 value)
+INLINE UINT16 xBGRBBBBGGGGRRRR_to_xBBBBBGGGGGRRRRR(UINT16 value)
 {
 	int r = ((value >> 12) & 0x01) | ((value << 1) & 0x1e);
 	int g = ((value >> 13) & 0x01) | ((value >> 3) & 0x1e);
@@ -442,7 +461,7 @@ static INLINE UINT16 xBGRBBBBGGGGRRRR_to_xBBBBBGGGGGRRRRR(UINT16 value)
 }
 
 
-static INLINE void update_color(int offset, UINT16 data)
+INLINE void update_color(int offset, UINT16 data)
 {
 	/* note that since we use this RAM directly, we don't technically need */
 	/* to call palette_set_color() at all; however, it does give us that */
@@ -453,7 +472,7 @@ static INLINE void update_color(int offset, UINT16 data)
 }
 
 
-static INLINE UINT16 common_paletteram_r(int which, offs_t offset)
+INLINE UINT16 common_paletteram_r(int which, offs_t offset)
 {
 	bool convert;
 
@@ -1109,7 +1128,7 @@ static void compute_tilemap_flips(int bgnum, bool *flipx, bool *flipy)
  *
  *************************************/
 
-static INLINE void get_tilemaps(int bgnum, struct tilemap **tilemaps)
+INLINE void get_tilemaps(int bgnum, struct tilemap **tilemaps)
 {
 	int tilebank, page;
 
@@ -2239,7 +2258,7 @@ static void sprite_render_list(void)
  *
  *************************************/
 
-static INLINE UINT8 compute_color_offsets(int which, int layerbit, int layerflag)
+INLINE UINT8 compute_color_offsets(int which, int layerbit, int layerflag)
 {
 	int mode = ((mixer_control[which][0x3e/2] & 0x8000) >> 14) | (layerbit & 1);
 
@@ -2259,7 +2278,7 @@ static INLINE UINT8 compute_color_offsets(int which, int layerbit, int layerflag
 	}
 }
 
-static INLINE UINT16 compute_sprite_blend(UINT8 encoding)
+INLINE UINT16 compute_sprite_blend(UINT8 encoding)
 {
 	int value = encoding & 0xf;
 
@@ -2280,7 +2299,7 @@ static INLINE UINT16 compute_sprite_blend(UINT8 encoding)
 	}
 }
 
-static INLINE UINT16 *get_layer_scanline(int layer, int scanline)
+INLINE UINT16 *get_layer_scanline(int layer, int scanline)
 {
 	if (layer_data[layer].transparent[scanline])
 		return (layer == MIXER_LAYER_SPRITES) ? solid_ffff : solid_0000;

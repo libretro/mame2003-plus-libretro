@@ -159,17 +159,17 @@ extern void mc8123_decrypt_0066(void);
 /***************************************************************************/
 
 /* 7751 emulation */
-WRITE_HANDLER( sys16_7751_audio_8255_w );
- READ_HANDLER( sys16_7751_audio_8255_r );
- READ_HANDLER( sys16_7751_sh_rom_r );
- READ_HANDLER( sys16_7751_sh_t1_r );
- READ_HANDLER( sys16_7751_sh_command_r );
-WRITE_HANDLER( sys16_7751_sh_dac_w );
-WRITE_HANDLER( sys16_7751_sh_busy_w );
-WRITE_HANDLER( sys16_7751_sh_offset_a0_a3_w );
-WRITE_HANDLER( sys16_7751_sh_offset_a4_a7_w );
-WRITE_HANDLER( sys16_7751_sh_offset_a8_a11_w );
-WRITE_HANDLER( sys16_7751_sh_rom_select_w );
+WRITE8_HANDLER( sys16_7751_audio_8255_w );
+ READ8_HANDLER( sys16_7751_audio_8255_r );
+ READ8_HANDLER( sys16_7751_sh_rom_r );
+ READ8_HANDLER( sys16_7751_sh_t1_r );
+ READ8_HANDLER( sys16_7751_sh_command_r );
+WRITE8_HANDLER( sys16_7751_sh_dac_w );
+WRITE8_HANDLER( sys16_7751_sh_busy_w );
+WRITE8_HANDLER( sys16_7751_sh_offset_a0_a3_w );
+WRITE8_HANDLER( sys16_7751_sh_offset_a4_a7_w );
+WRITE8_HANDLER( sys16_7751_sh_offset_a8_a11_w );
+WRITE8_HANDLER( sys16_7751_sh_rom_select_w );
 
 /***************************************************************************/
 
@@ -196,7 +196,7 @@ static WRITE16_HANDLER( sys16_3d_coinctrl_w )
 static INTERRUPT_GEN( sys16_interrupt )
 {
 	if(sys16_custom_irq) sys16_custom_irq();
-	cpu_set_irq_line(0, 4, HOLD_LINE); /* Interrupt vector 4, used by VBlank */
+	cpunum_set_input_line(0, 4, HOLD_LINE); /* Interrupt vector 4, used by VBlank */
 }
 
 
@@ -231,10 +231,11 @@ static INTERRUPT_GEN( sys16_interrupt )
 	There seems to be more data in the high bits of the ROM bank control word which may be related.
 */
 
+void sys16_upd7759_bank_register_state(void);
 static int sample_buffer = 0;
 static int sample_select = 0;
 
-static WRITE_HANDLER( tturfbl_msm5205_data_w )
+static WRITE8_HANDLER( tturfbl_msm5205_data_w )
 {
 	sample_buffer = data;
 }
@@ -245,7 +246,7 @@ static void tturfbl_msm5205_callback(int data)
 	sample_buffer <<= 4;
 	sample_select ^= 1;
 	if(sample_select == 0)
-		cpu_set_nmi_line(1, PULSE_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_NMI, PULSE_LINE);
 }
 
 static struct MSM5205interface tturfbl_msm5205_interface =
@@ -260,16 +261,19 @@ static struct MSM5205interface tturfbl_msm5205_interface =
 
 UINT8 *tturfbl_soundbank_ptr = NULL;		/* Pointer to currently selected portion of ROM */
 
-static READ_HANDLER( tturfbl_soundbank_r )
+static READ8_HANDLER( tturfbl_soundbank_r )
 {
 	if(tturfbl_soundbank_ptr) return tturfbl_soundbank_ptr[offset & 0x3fff];
 	return 0x80;
 }
 
-static WRITE_HANDLER( tturfbl_soundbank_w )
+static int tturfbl_soundbank = -1;
+
+static WRITE8_HANDLER( tturfbl_soundbank_w )
 {
 	UINT8 *mem = memory_region(REGION_CPU2);
 
+	tturfbl_soundbank = data;
 	switch(data)
 	{
 		case 0:
@@ -297,118 +301,87 @@ static WRITE_HANDLER( tturfbl_soundbank_w )
 	}
 }
 
-static MEMORY_READ_START( tturfbl_sound_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, tturfbl_soundbank_r },
-	{ 0xe800, 0xe800, soundlatch_r },
-	{ 0xf800, 0xffff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( tturfbl_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READWRITE(tturfbl_soundbank_r, MWA8_NOP)	/* ROM bank */
+	AM_RANGE(0xe000, 0xe000) AM_WRITE(tturfbl_soundbank_w)
+	AM_RANGE(0xe800, 0xe800) AM_READ(soundlatch_r)
+	AM_RANGE(0xf000, 0xf000) AM_WRITE(tturfbl_msm5205_data_w)
+	AM_RANGE(0xf800, 0xffff) AM_RAM
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( tturfbl_sound_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0xbfff, MWA_NOP },/* ROM bank */
-	{ 0xe000, 0xe000, tturfbl_soundbank_w },
-	{ 0xf000, 0xf000, tturfbl_msm5205_data_w },
-	{ 0xf800, 0xffff, MWA_RAM },
-MEMORY_END
-
-static PORT_READ_START( tturfbl_sound_readport )
-	{ 0x01, 0x01, YM2151_status_port_0_r },
-	{ 0x80, 0x80, MRA_NOP },
-PORT_END
-
-static PORT_WRITE_START( tturfbl_sound_writeport )
-	{ 0x00, 0x00, YM2151_register_port_0_w },
-	{ 0x01, 0x01, YM2151_data_port_0_w },
-	{ 0x40, 0x40, MWA_NOP },
-	{ 0x80, 0x80, MWA_NOP },
-PORT_END
+static ADDRESS_MAP_START( tturfbl_sound_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0x01, 0x01) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0x40, 0x40) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0x80, 0x80) AM_NOP
+ADDRESS_MAP_END
 
 /*******************************************************************************/
 
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0xe800, 0xe800, soundlatch_r },
-	{ 0xf800, 0xffff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xe800, 0xe800) AM_READ(soundlatch_r)
+	AM_RANGE(0xf800, 0xffff) AM_RAM
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0xf800, 0xffff, MWA_RAM },
-MEMORY_END
-
-static PORT_READ_START( sound_readport )
-	{ 0x01, 0x01, YM2151_status_port_0_r },
-	{ 0xc0, 0xc0, soundlatch_r },
-PORT_END
-
-static PORT_WRITE_START( sound_writeport )
-	{ 0x00, 0x00, YM2151_register_port_0_w },
-	{ 0x01, 0x01, YM2151_data_port_0_w },
-PORT_END
+static ADDRESS_MAP_START( sound_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0x01, 0x01) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0xc0, 0xc0) AM_READ(soundlatch_r)
+ADDRESS_MAP_END
 
 /* 7751 Sound */
-static MEMORY_READ_START( sound_readmem_7751 )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0xe800, 0xe800, soundlatch_r },
-	{ 0xf800, 0xffff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map_7751, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xe800, 0xe800) AM_READ(soundlatch_r)
+	AM_RANGE(0xf800, 0xffff) AM_RAM
+ADDRESS_MAP_END
 
-static PORT_READ_START( sound_readport_7751 )
-	{ 0x01, 0x01, YM2151_status_port_0_r },
+static ADDRESS_MAP_START( sound_portmap_7751, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0x01, 0x01) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0x80, 0x80) AM_WRITE(sys16_7751_audio_8255_w)
 	/*{ 0x0e, 0x0e, sys16_7751_audio_8255_r }, */
-	{ 0xc0, 0xc0, soundlatch_r },
-PORT_END
+	AM_RANGE(0xc0, 0xc0) AM_READ(soundlatch_r)
+ADDRESS_MAP_END
 
-static PORT_WRITE_START( sound_writeport_7751 )
-	{ 0x00, 0x00, YM2151_register_port_0_w },
-	{ 0x01, 0x01, YM2151_data_port_0_w },
-	{ 0x80, 0x80, sys16_7751_audio_8255_w },
-PORT_END
+static ADDRESS_MAP_START( map_7751, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x03ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( readmem_7751 )
-	{ 0x0000, 0x03ff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem_7751 )
-	{ 0x0000, 0x03ff, MWA_ROM },
-MEMORY_END
-
-static PORT_READ_START( readport_7751 )
-	{ I8039_t1, I8039_t1, sys16_7751_sh_t1_r },
-	{ I8039_p2, I8039_p2, sys16_7751_sh_command_r },
-	{ I8039_bus, I8039_bus, sys16_7751_sh_rom_r },
-PORT_END
-
-static PORT_WRITE_START( writeport_7751 )
-	{ I8039_p1, I8039_p1, sys16_7751_sh_dac_w },
-	{ I8039_p2, I8039_p2, sys16_7751_sh_busy_w },
-	{ I8039_p4, I8039_p4, sys16_7751_sh_offset_a0_a3_w },
-	{ I8039_p5, I8039_p5, sys16_7751_sh_offset_a4_a7_w },
-	{ I8039_p6, I8039_p6, sys16_7751_sh_offset_a8_a11_w },
-	{ I8039_p7, I8039_p7, sys16_7751_sh_rom_select_w },
-PORT_END
+static ADDRESS_MAP_START( portmap_7751, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(I8039_t1, I8039_t1) AM_READ(sys16_7751_sh_t1_r)
+	AM_RANGE(I8039_p1, I8039_p1) AM_WRITE(sys16_7751_sh_dac_w)
+	AM_RANGE(I8039_p2, I8039_p2) AM_READWRITE(sys16_7751_sh_command_r, sys16_7751_sh_busy_w)
+	AM_RANGE(I8039_bus, I8039_bus) AM_READ(sys16_7751_sh_rom_r)
+	AM_RANGE(I8039_p4, I8039_p4) AM_WRITE(sys16_7751_sh_offset_a0_a3_w)
+	AM_RANGE(I8039_p5, I8039_p5) AM_WRITE(sys16_7751_sh_offset_a4_a7_w)
+	AM_RANGE(I8039_p6, I8039_p6) AM_WRITE(sys16_7751_sh_offset_a8_a11_w)
+	AM_RANGE(I8039_p7, I8039_p7) AM_WRITE(sys16_7751_sh_rom_select_w)
+ADDRESS_MAP_END
 
 /* 7759 */
-static MEMORY_READ_START( sound_readmem_7759 )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xdfff, MRA_BANK1 },
-	{ 0xe800, 0xe800, soundlatch_r },
-	{ 0xf800, 0xffff, MRA_RAM },
-MEMORY_END
 
-static MEMORY_WRITE_START( sound_writemem_7759 )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0xdfff, MWA_BANK1 },
-	{ 0xf800, 0xffff, MWA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map_7759, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0xdfff) AM_READWRITE(MRA8_BANK1, MWA8_BANK1)
+	AM_RANGE(0xe800, 0xe800) AM_READ(soundlatch_r)
+	AM_RANGE(0xf800, 0xffff) AM_RAM
+	AM_RANGE(0xe000, 0xf7ff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static PORT_WRITE_START( sound_writeport_7759 )
-	{ 0x00, 0x00, YM2151_register_port_0_w },
-	{ 0x01, 0x01, YM2151_data_port_0_w },
-	{ 0x40, 0x40, UPD7759_bank_w },
-	{ 0x80, 0x80, upd7759_0_port_w },
-PORT_END
+static ADDRESS_MAP_START( sound_portmap_7759, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0x01, 0x01) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0x40, 0x40) AM_WRITE(UPD7759_bank_w)
+	AM_RANGE(0x80, 0x80) AM_WRITE(upd7759_0_port_w)
+	AM_RANGE(0xc0, 0xc0) AM_READ(soundlatch_r)
+ADDRESS_MAP_END
 
 
 static WRITE16_HANDLER( sound_command_w ){
@@ -416,12 +389,12 @@ static WRITE16_HANDLER( sound_command_w ){
 		if( ost_support_enabled(OST_SUPPORT_SHINOBI) ) {
 			if(generate_ost_sound( data )) {
 				soundlatch_w( 0,data&0xff );
-				cpu_set_irq_line( 1, 0, HOLD_LINE );
+				cpunum_set_input_line( 1, 0, HOLD_LINE );
 			}
 		}
 		else {
 			soundlatch_w( 0,data&0xff );
-			cpu_set_irq_line( 1, 0, HOLD_LINE );
+			cpunum_set_input_line( 1, 0, HOLD_LINE );
 		}
 	}
 }
@@ -429,7 +402,7 @@ static WRITE16_HANDLER( sound_command_w ){
 static WRITE16_HANDLER( sound_command_nmi_w ){
 	if( ACCESSING_LSB ){
 		soundlatch_w( 0,data&0xff );
-		cpu_set_nmi_line(1, PULSE_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_NMI, PULSE_LINE);
 	}
 }
 
@@ -464,8 +437,8 @@ static MACHINE_DRIVER_START( system16 )
 
 	MDRV_CPU_ADD_TAG("sound", Z80, 4000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
-	MDRV_CPU_PORTS(sound_readport,sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
+	MDRV_CPU_IO_MAP(sound_portmap, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -496,8 +469,8 @@ static MACHINE_DRIVER_START( system16b )
 
 	MDRV_CPU_ADD_TAG("sound", Z80, 5000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
-	MDRV_CPU_PORTS(sound_readport,sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
+	MDRV_CPU_IO_MAP(sound_portmap, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -526,8 +499,8 @@ static MACHINE_DRIVER_START( system16_7759 )
 	MDRV_IMPORT_FROM(system16)
 
 	MDRV_CPU_MODIFY("sound")
-	MDRV_CPU_MEMORY(sound_readmem_7759,sound_writemem_7759)
-	MDRV_CPU_PORTS(sound_readport,sound_writeport_7759)
+	MDRV_CPU_PROGRAM_MAP(sound_map_7759, 0)
+	MDRV_CPU_IO_MAP(sound_portmap_7759, 0)
 
 	/* sound hardware */
 	MDRV_SOUND_ADD_TAG("7759", UPD7759, sys16_upd7759_interface)
@@ -539,8 +512,8 @@ static MACHINE_DRIVER_START( system16_7759b )
 	MDRV_IMPORT_FROM(system16b)
 
 	MDRV_CPU_MODIFY("sound")
-	MDRV_CPU_MEMORY(sound_readmem_7759,sound_writemem_7759)
-	MDRV_CPU_PORTS(sound_readport,sound_writeport_7759)
+	MDRV_CPU_PROGRAM_MAP(sound_map_7759, 0)
+	MDRV_CPU_IO_MAP(sound_portmap_7759, 0)
 
 	/* sound hardware */
 	MDRV_SOUND_ADD_TAG("7759", UPD7759, sys16b_upd7759_interface)
@@ -553,13 +526,13 @@ static MACHINE_DRIVER_START( system16_7751 )
 	MDRV_IMPORT_FROM(system16)
 
 	MDRV_CPU_MODIFY("sound")
-	MDRV_CPU_MEMORY(sound_readmem_7751,sound_writemem)
-	MDRV_CPU_PORTS(sound_readport_7751,sound_writeport_7751)
+	MDRV_CPU_PROGRAM_MAP(sound_map_7751, 0)
+	MDRV_CPU_IO_MAP(sound_portmap_7751, 0)
 
 	MDRV_CPU_ADD(N7751, 6000000/15)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(readmem_7751,writemem_7751)
-	MDRV_CPU_PORTS(readport_7751,writeport_7751)
+	MDRV_CPU_PROGRAM_MAP(map_7751, 0)
+	MDRV_CPU_IO_MAP(portmap_7751, 0)
 
 	/* sound hardware */
 	MDRV_SOUND_ADD(DAC, sys16_7751_dac_interface)
@@ -813,60 +786,42 @@ static READ16_HANDLER( alexkidd_skip_r ){
 	return sys16_workingram[0x3108/2];
 }
 
-static MEMORY_READ16_START( alexkidd_readmem )
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x400000, 0x40ffff, SYS16_MRA16_TILERAM },
-	{ 0x410000, 0x410fff, SYS16_MRA16_TEXTRAM },
-	{ 0x440000, 0x440fff, SYS16_MRA16_SPRITERAM },
-	{ 0x840000, 0x840fff, SYS16_MRA16_PALETTERAM },
-	{ 0xc40002, 0xc40005, MRA16_NOP },		/*?? */
-	{ 0xc41002, 0xc41003, input_port_0_word_r }, /* player1 */
-	{ 0xc41006, 0xc41007, input_port_1_word_r }, /* player2 */
-	{ 0xc41000, 0xc41001, input_port_2_word_r }, /* service */
-	{ 0xc42000, 0xc42001, input_port_3_word_r }, /* dip1 */
-	{ 0xc42002, 0xc42003, input_port_4_word_r }, /* dip2 */
-	{ 0xc60000, 0xc60001, MRA16_NOP },
-	{ 0xfff108, 0xfff109, alexkidd_skip_r },
-	{ 0xffc000, 0xffffff, SYS16_MRA16_WORKINGRAM },
-MEMORY_END
+static ADDRESS_MAP_START( alexkidd_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x400000, 0x40ffff) AM_READ(SYS16_MRA16_TILERAM)
+	AM_RANGE(0x410000, 0x410fff) AM_READWRITE(SYS16_MRA16_TEXTRAM, SYS16_MWA16_TEXTRAM) AM_BASE(&sys16_textram)
+	AM_RANGE(0x400000, 0x40ffff) AM_WRITE(SYS16_MWA16_TILERAM) AM_BASE(&sys16_tileram)
+	AM_RANGE(0x440000, 0x440fff) AM_READWRITE(SYS16_MRA16_SPRITERAM, SYS16_MWA16_SPRITERAM) AM_BASE(&sys16_spriteram)
+	AM_RANGE(0x840000, 0x840fff) AM_READWRITE(SYS16_MRA16_PALETTERAM, SYS16_MWA16_PALETTERAM) AM_BASE(&paletteram16)
+	AM_RANGE(0xc40000, 0xc40001) AM_WRITE(sound_command_nmi_w)
+	AM_RANGE(0xc40002, 0xc40005) AM_READWRITE(MRA16_NOP, MWA16_NOP)	/*?? */
+	AM_RANGE(0xc41002, 0xc41003) AM_READ(input_port_0_word_r) /* player1 */
+	AM_RANGE(0xc41006, 0xc41007) AM_READ(input_port_1_word_r) /* player2 */
+	AM_RANGE(0xc41000, 0xc41001) AM_READ(input_port_2_word_r) /* service */
+	AM_RANGE(0xc42000, 0xc42001) AM_READ(input_port_3_word_r) /* dip1 */
+	AM_RANGE(0xc42002, 0xc42003) AM_READ(input_port_4_word_r) /* dip2 */
+	AM_RANGE(0xc60000, 0xc60001) AM_READ(MRA16_NOP)
+	AM_RANGE(0xfff108, 0xfff109) AM_READ(alexkidd_skip_r)
+	AM_RANGE(0xffc000, 0xffffff) AM_READWRITE(SYS16_MRA16_WORKINGRAM, SYS16_MWA16_WORKINGRAM) AM_BASE(&sys16_workingram)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE16_START( alexkidd_writemem )
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x410000, 0x410fff, SYS16_MWA16_TEXTRAM, &sys16_textram },
-	{ 0x400000, 0x40ffff, SYS16_MWA16_TILERAM, &sys16_tileram },
-	{ 0x440000, 0x440fff, SYS16_MWA16_SPRITERAM, &sys16_spriteram },
-	{ 0x840000, 0x840fff, SYS16_MWA16_PALETTERAM, &paletteram16 },
-	{ 0xc40000, 0xc40001, sound_command_nmi_w },
-	{ 0xc40002, 0xc40005, MWA16_NOP },		/*?? */
-	{ 0xffc000, 0xffffff, SYS16_MWA16_WORKINGRAM, &sys16_workingram },
-MEMORY_END
-
-static MEMORY_READ16_START( afighter_readmem )
-	{ 0x000000, 0x05ffff, MRA16_ROM },
-	{ 0x400000, 0x40ffff, SYS16_MRA16_TILERAM },
-	{ 0x410000, 0x410fff, SYS16_MRA16_TEXTRAM },
-	{ 0x440000, 0x440fff, SYS16_MRA16_SPRITERAM },
-	{ 0x840000, 0x840fff, SYS16_MRA16_PALETTERAM },
-	{ 0xc40002, 0xc40005, MRA16_NOP },		/*?? */
-	{ 0xc41002, 0xc41003, input_port_0_word_r }, /* player1 */
-	{ 0xc41006, 0xc41007, input_port_1_word_r }, /* player2 */
-	{ 0xc41000, 0xc41001, input_port_2_word_r }, /* service */
-	{ 0xc42000, 0xc42001, input_port_3_word_r }, /* dip1 */
-	{ 0xc42002, 0xc42003, input_port_4_word_r }, /* dip2 */
-	{ 0xc60000, 0xc60001, MRA16_NOP },
-	{ 0xffc000, 0xffffff, SYS16_MRA16_WORKINGRAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( afighter_writemem )
-	{ 0x000000, 0x05ffff, MWA16_ROM },
-	{ 0x410000, 0x410fff, SYS16_MWA16_TEXTRAM, &sys16_textram },
-	{ 0x400000, 0x40ffff, SYS16_MWA16_TILERAM, &sys16_tileram },
-	{ 0x440000, 0x440fff, SYS16_MWA16_SPRITERAM, &sys16_spriteram },
-	{ 0x840000, 0x840fff, SYS16_MWA16_PALETTERAM, &paletteram16 },
-	{ 0xc40000, 0xc40001, sound_command_nmi_w },
-	{ 0xc40002, 0xc40005, MWA16_NOP },		/*?? */
-	{ 0xffc000, 0xffffff, SYS16_MWA16_WORKINGRAM, &sys16_workingram },
-MEMORY_END
+static ADDRESS_MAP_START( afighter_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x05ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x400000, 0x40ffff) AM_READ(SYS16_MRA16_TILERAM)
+	AM_RANGE(0x410000, 0x410fff) AM_READWRITE(SYS16_MRA16_TEXTRAM, SYS16_MWA16_TEXTRAM) AM_BASE(&sys16_textram)
+	AM_RANGE(0x400000, 0x40ffff) AM_WRITE(SYS16_MWA16_TILERAM) AM_BASE(&sys16_tileram)
+	AM_RANGE(0x440000, 0x440fff) AM_READWRITE(SYS16_MRA16_SPRITERAM, SYS16_MWA16_SPRITERAM) AM_BASE(&sys16_spriteram)
+	AM_RANGE(0x840000, 0x840fff) AM_READWRITE(SYS16_MRA16_PALETTERAM, SYS16_MWA16_PALETTERAM) AM_BASE(&paletteram16)
+	AM_RANGE(0xc40000, 0xc40001) AM_WRITE(sound_command_nmi_w)
+	AM_RANGE(0xc40002, 0xc40005) AM_READWRITE(MRA16_NOP, MWA16_NOP)	/*?? */
+	AM_RANGE(0xc41002, 0xc41003) AM_READ(input_port_0_word_r) /* player1 */
+	AM_RANGE(0xc41006, 0xc41007) AM_READ(input_port_1_word_r) /* player2 */
+	AM_RANGE(0xc41000, 0xc41001) AM_READ(input_port_2_word_r) /* service */
+	AM_RANGE(0xc42000, 0xc42001) AM_READ(input_port_3_word_r) /* dip1 */
+	AM_RANGE(0xc42002, 0xc42003) AM_READ(input_port_4_word_r) /* dip2 */
+	AM_RANGE(0xc60000, 0xc60001) AM_READ(MRA16_NOP)
+	AM_RANGE(0xffc000, 0xffffff) AM_READWRITE(SYS16_MRA16_WORKINGRAM, SYS16_MWA16_WORKINGRAM) AM_BASE(&sys16_workingram)
+ADDRESS_MAP_END
 
 /***************************************************************************/
 
@@ -976,7 +931,7 @@ static MACHINE_DRIVER_START( alexkidd )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(system16_7751)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(alexkidd_readmem,alexkidd_writemem)
+	MDRV_CPU_PROGRAM_MAP(alexkidd_map, 0)
 
 	MDRV_MACHINE_INIT(alexkidd)
 MACHINE_DRIVER_END
@@ -986,7 +941,7 @@ static MACHINE_DRIVER_START( afighter )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(system16)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(afighter_readmem,afighter_writemem)
+	MDRV_CPU_PROGRAM_MAP(afighter_map, 0)
 
 	MDRV_MACHINE_INIT(afighter)
 MACHINE_DRIVER_END
@@ -1122,31 +1077,22 @@ ROM_END
 
 /***************************************************************************/
 
-static MEMORY_READ16_START( aliensyn_readmem )
-	{ 0x000000, 0x02ffff, MRA16_ROM },
-	{ 0x400000, 0x40ffff, SYS16_MRA16_TILERAM },
-	{ 0x410000, 0x410fff, SYS16_MRA16_TEXTRAM },
-	{ 0x440000, 0x440fff, SYS16_MRA16_SPRITERAM },
-	{ 0x840000, 0x840fff, SYS16_MRA16_PALETTERAM },
-	{ 0xc41002, 0xc41003, input_port_0_word_r }, /* player1 */
-	{ 0xc41006, 0xc41007, input_port_1_word_r }, /* player2 */
-	{ 0xc41000, 0xc41001, input_port_2_word_r }, /* service */
-	{ 0xc42002, 0xc42003, input_port_3_word_r }, /* dip1 */
-	{ 0xc42000, 0xc42001, input_port_4_word_r }, /* dip2 */
-	{ 0xffc000, 0xffffff, SYS16_MRA16_WORKINGRAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( aliensyn_writemem )
-	{ 0x000000, 0x02ffff, MWA16_ROM },
-	{ 0x400000, 0x40ffff, SYS16_MWA16_TILERAM, &sys16_tileram },
-	{ 0x410000, 0x410fff, SYS16_MWA16_TEXTRAM, &sys16_textram },
-	{ 0x440000, 0x440fff, SYS16_MWA16_SPRITERAM, &sys16_spriteram },
-	{ 0x840000, 0x840fff, SYS16_MWA16_PALETTERAM, &paletteram16 },
-	{ 0xc00006, 0xc00007, sound_command_w },
-	{ 0xc00020, 0xc0003f, MWA16_NOP }, /* config regs */
-	{ 0xc40000, 0xc40001, sys16_coinctrl_w },
-	{ 0xffc000, 0xffffff, SYS16_MWA16_WORKINGRAM, &sys16_workingram },
-MEMORY_END
+static ADDRESS_MAP_START( aliensyn_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x02ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x400000, 0x40ffff) AM_READWRITE(SYS16_MRA16_TILERAM, SYS16_MWA16_TILERAM) AM_BASE(&sys16_tileram)
+	AM_RANGE(0x410000, 0x410fff) AM_READWRITE(SYS16_MRA16_TEXTRAM, SYS16_MWA16_TEXTRAM) AM_BASE(&sys16_textram)
+	AM_RANGE(0x440000, 0x440fff) AM_READWRITE(SYS16_MRA16_SPRITERAM, SYS16_MWA16_SPRITERAM) AM_BASE(&sys16_spriteram)
+	AM_RANGE(0x840000, 0x840fff) AM_READWRITE(SYS16_MRA16_PALETTERAM, SYS16_MWA16_PALETTERAM) AM_BASE(&paletteram16)
+	AM_RANGE(0xc00006, 0xc00007) AM_WRITE(sound_command_w)
+	AM_RANGE(0xc00020, 0xc0003f) AM_WRITE(MWA16_NOP) /* config regs */
+	AM_RANGE(0xc40000, 0xc40001) AM_WRITE(sys16_coinctrl_w)
+	AM_RANGE(0xc41002, 0xc41003) AM_READ(input_port_0_word_r) /* player1 */
+	AM_RANGE(0xc41006, 0xc41007) AM_READ(input_port_1_word_r) /* player2 */
+	AM_RANGE(0xc41000, 0xc41001) AM_READ(input_port_2_word_r) /* service */
+	AM_RANGE(0xc42002, 0xc42003) AM_READ(input_port_3_word_r) /* dip1 */
+	AM_RANGE(0xc42000, 0xc42001) AM_READ(input_port_4_word_r) /* dip2 */
+	AM_RANGE(0xffc000, 0xffffff) AM_READWRITE(SYS16_MRA16_WORKINGRAM, SYS16_MWA16_WORKINGRAM) AM_BASE(&sys16_workingram)
+ADDRESS_MAP_END
 
 /***************************************************************************/
 
@@ -1215,7 +1161,7 @@ static MACHINE_DRIVER_START( aliensyn )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(system16_7759b)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(aliensyn_readmem,aliensyn_writemem)
+	MDRV_CPU_PROGRAM_MAP(aliensyn_map, 0)
 
 	MDRV_MACHINE_INIT(aliensyn)
 MACHINE_DRIVER_END
@@ -1316,36 +1262,26 @@ static READ16_HANDLER( altbeast_io_r )
 	return 0xff;
 }
 
-static MEMORY_READ16_START( altbeast_readmem )
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x400000, 0x40ffff, SYS16_MRA16_TILERAM },
-	{ 0x410000, 0x410fff, SYS16_MRA16_TEXTRAM },
-	{ 0x440000, 0x440fff, SYS16_MRA16_SPRITERAM },
-	{ 0x840000, 0x840fff, SYS16_MRA16_PALETTERAM },
-	{ 0xc40000, 0xc40001, MRA16_NOP }, /* write-only register, game does bclr #6, $C40001 */
-	{ 0xc41002, 0xc41003, input_port_0_word_r }, /* player1 */
-	{ 0xc41006, 0xc41007, input_port_1_word_r }, /* player2 */
-	{ 0xc41004, 0xc41005, altbeast_io_r },
-	{ 0xc41000, 0xc41001, input_port_2_word_r }, /* service */
-	{ 0xc42002, 0xc42003, input_port_3_word_r }, /* dip1 */
-	{ 0xc42000, 0xc42001, input_port_4_word_r }, /* dip2 */
-	{ 0xfff01c, 0xfff01d, altbeast_skip_r },
-	{ 0xffc000, 0xffffff, SYS16_MRA16_WORKINGRAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( altbeast_writemem )
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x3f0000, 0x3fffff, sys16_tilebank_w },
-	{ 0x400000, 0x40ffff, SYS16_MWA16_TILERAM, &sys16_tileram },
-	{ 0x410000, 0x410fff, SYS16_MWA16_TEXTRAM, &sys16_textram },
-	{ 0x440000, 0x440fff, SYS16_MWA16_SPRITERAM, &sys16_spriteram },
-	{ 0x840000, 0x840fff, SYS16_MWA16_PALETTERAM, &paletteram16 },
-	{ 0xc40000, 0xc40001, sys16_coinctrl_w },
-	{ 0xc43000, 0xc43fff, MWA16_NOP },
-	{ 0xfe0006, 0xfe0007, sound_command_w },
-	{ 0xfe0020, 0xfe003f, MWA16_NOP }, /* config regs */
-	{ 0xffc000, 0xffffff, SYS16_MWA16_WORKINGRAM, &sys16_workingram },
-MEMORY_END
+static ADDRESS_MAP_START( altbeast_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x3f0000, 0x3fffff) AM_WRITE(sys16_tilebank_w)
+	AM_RANGE(0x400000, 0x40ffff) AM_READWRITE(SYS16_MRA16_TILERAM, SYS16_MWA16_TILERAM) AM_BASE(&sys16_tileram)
+	AM_RANGE(0x410000, 0x410fff) AM_READWRITE(SYS16_MRA16_TEXTRAM, SYS16_MWA16_TEXTRAM) AM_BASE(&sys16_textram)
+	AM_RANGE(0x440000, 0x440fff) AM_READWRITE(SYS16_MRA16_SPRITERAM, SYS16_MWA16_SPRITERAM) AM_BASE(&sys16_spriteram)
+	AM_RANGE(0x840000, 0x840fff) AM_READWRITE(SYS16_MRA16_PALETTERAM, SYS16_MWA16_PALETTERAM) AM_BASE(&paletteram16)
+	AM_RANGE(0xc40000, 0xc40001) AM_READWRITE(MRA16_NOP, sys16_coinctrl_w)	/* write-only register, game does bclr #6, $C40001 */
+	AM_RANGE(0xc41002, 0xc41003) AM_READ(input_port_0_word_r) /* player1 */
+	AM_RANGE(0xc41006, 0xc41007) AM_READ(input_port_1_word_r) /* player2 */
+	AM_RANGE(0xc41004, 0xc41005) AM_READ(altbeast_io_r)
+	AM_RANGE(0xc41000, 0xc41001) AM_READ(input_port_2_word_r) /* service */
+	AM_RANGE(0xc42002, 0xc42003) AM_READ(input_port_3_word_r) /* dip1 */
+	AM_RANGE(0xc42000, 0xc42001) AM_READ(input_port_4_word_r) /* dip2 */
+	AM_RANGE(0xc43000, 0xc43fff) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0xfe0006, 0xfe0007) AM_WRITE(sound_command_w)
+	AM_RANGE(0xfe0020, 0xfe003f) AM_WRITE(MWA16_NOP) /* config regs */
+	AM_RANGE(0xfff01c, 0xfff01d) AM_READ(altbeast_skip_r)
+	AM_RANGE(0xffc000, 0xffffff) AM_READWRITE(SYS16_MRA16_WORKINGRAM, SYS16_MWA16_WORKINGRAM) AM_BASE(&sys16_workingram)
+ADDRESS_MAP_END
 
 /***************************************************************************/
 
@@ -1412,7 +1348,7 @@ static MACHINE_DRIVER_START( altbeast )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(system16_7759b)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(altbeast_readmem,altbeast_writemem)
+	MDRV_CPU_PROGRAM_MAP(altbeast_map, 0)
 
 	MDRV_MACHINE_INIT(altbeast)
 MACHINE_DRIVER_END
@@ -1423,7 +1359,7 @@ static MACHINE_DRIVER_START( altbeas2 )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(system16_7759b)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(altbeast_readmem,altbeast_writemem)
+	MDRV_CPU_PROGRAM_MAP(altbeast_map, 0)
 
 	MDRV_MACHINE_INIT(altbeas2)
 MACHINE_DRIVER_END
@@ -1467,32 +1403,24 @@ static READ16_HANDLER( atomicp_skip_r ){
 #endif
 
 
-static MEMORY_READ16_START( atomicp_readmem )
-	{ 0x000000, 0x01ffff, MRA16_ROM },
-	{ 0x400000, 0x40ffff, SYS16_MRA16_TILERAM },
-	{ 0x410000, 0x410fff, SYS16_MRA16_TEXTRAM },
-	{ 0x440000, 0x440fff, SYS16_MRA16_SPRITERAM },
-	{ 0x840000, 0x840fff, SYS16_MRA16_PALETTERAM },
-	{ 0xc41000, 0xc41001, input_port_0_word_r }, /* player1 */
-	{ 0xc41002, 0xc41003, input_port_1_word_r }, /* player2 */
-	{ 0xc41004, 0xc41005, input_port_3_word_r }, /* dip1 */
-	{ 0xc41006, 0xc41007, input_port_4_word_r }, /* dip2 */
-	{ 0xffc000, 0xffffff, SYS16_MRA16_WORKINGRAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( atomicp_writemem )
-	{ 0x000000, 0x01ffff, MWA16_ROM },
-	{ 0x080000, 0x080003, MWA16_NOP }, /* looks like sound chip, but isn't YM2413 data */
-	{ 0x3f0000, 0x3fffff, sys16_tilebank_w },
-	{ 0x400000, 0x40ffff, SYS16_MWA16_TILERAM, &sys16_tileram },
-	{ 0x410000, 0x410fff, SYS16_MWA16_TEXTRAM, &sys16_textram },
-	{ 0x440000, 0x44ffff, SYS16_MWA16_SPRITERAM, &sys16_spriteram },
-	{ 0x840000, 0x840fff, SYS16_MWA16_PALETTERAM, &paletteram16 },
-	{ 0x123406, 0x123407, MWA16_NOP }, /* ? */
-	{ 0xc40000, 0xc40001, MWA16_NOP },/* ? */
-	{ 0xfe0020, 0xfe003f, MWA16_NOP }, /* config regs */
-	{ 0xffc000, 0xffffff, SYS16_MWA16_WORKINGRAM, &sys16_workingram },
-MEMORY_END
+static ADDRESS_MAP_START( atomicp_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x01ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x080000, 0x080003) AM_WRITE(MWA16_NOP) /* looks like sound chip, but isn't YM2413 data */
+	AM_RANGE(0x3f0000, 0x3fffff) AM_WRITE(sys16_tilebank_w)
+	AM_RANGE(0x400000, 0x40ffff) AM_READWRITE(SYS16_MRA16_TILERAM, SYS16_MWA16_TILERAM) AM_BASE(&sys16_tileram)
+	AM_RANGE(0x410000, 0x410fff) AM_READWRITE(SYS16_MRA16_TEXTRAM, SYS16_MWA16_TEXTRAM) AM_BASE(&sys16_textram)
+	AM_RANGE(0x440000, 0x440fff) AM_READ(SYS16_MRA16_SPRITERAM)
+	AM_RANGE(0x440000, 0x44ffff) AM_WRITE(SYS16_MWA16_SPRITERAM) AM_BASE(&sys16_spriteram)
+	AM_RANGE(0x840000, 0x840fff) AM_READWRITE(SYS16_MRA16_PALETTERAM, SYS16_MWA16_PALETTERAM) AM_BASE(&paletteram16)
+	AM_RANGE(0x123406, 0x123407) AM_WRITE(MWA16_NOP) /* ? */
+	AM_RANGE(0xc40000, 0xc40001) AM_WRITE(MWA16_NOP)/* ? */
+	AM_RANGE(0xc41000, 0xc41001) AM_READ(input_port_0_word_r) /* player1 */
+	AM_RANGE(0xc41002, 0xc41003) AM_READ(input_port_1_word_r) /* player2 */
+	AM_RANGE(0xc41004, 0xc41005) AM_READ(input_port_3_word_r) /* dip1 */
+	AM_RANGE(0xc41006, 0xc41007) AM_READ(input_port_4_word_r) /* dip2 */
+	AM_RANGE(0xfe0020, 0xfe003f) AM_WRITE(MWA16_NOP) /* config regs */
+	AM_RANGE(0xffc000, 0xffffff) AM_READWRITE(SYS16_MRA16_WORKINGRAM, SYS16_MWA16_WORKINGRAM) AM_BASE(&sys16_workingram)
+ADDRESS_MAP_END
 
 
 static WRITE16_HANDLER( snapper_sound_w )
@@ -1505,25 +1433,30 @@ static WRITE16_HANDLER( snapper_sound_w )
 		}
 }
 
-static MEMORY_WRITE16_START( snapper_writemem )
-	{ 0x000000, 0x01ffff, MWA16_ROM },
-	{ 0x080000, 0x080003, snapper_sound_w }, /* looks like sound chip, but isn't YM2413 data seems correct for Snapper */
-	{ 0x3f0000, 0x3fffff, sys16_tilebank_w },
-	{ 0x400000, 0x40ffff, SYS16_MWA16_TILERAM, &sys16_tileram },
-	{ 0x410000, 0x410fff, SYS16_MWA16_TEXTRAM, &sys16_textram },
-	{ 0x440000, 0x44ffff, SYS16_MWA16_SPRITERAM, &sys16_spriteram },
-	{ 0x840000, 0x840fff, SYS16_MWA16_PALETTERAM, &paletteram16 },
-	{ 0x123406, 0x123407, MWA16_NOP }, /* ? */
-	{ 0xc40000, 0xc40001, MWA16_NOP },/* ? */
-	{ 0xfe0020, 0xfe003f, MWA16_NOP }, /* config regs */
-	{ 0xffc000, 0xffffff, SYS16_MWA16_WORKINGRAM, &sys16_workingram },
-MEMORY_END
+static ADDRESS_MAP_START( snapper_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x01ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x080000, 0x080003) AM_WRITE(snapper_sound_w) /* looks like sound chip, but isn't YM2413 data seems correct for Snapper */
+	AM_RANGE(0x3f0000, 0x3fffff) AM_WRITE(sys16_tilebank_w)
+	AM_RANGE(0x400000, 0x40ffff) AM_READWRITE(SYS16_MRA16_TILERAM, SYS16_MWA16_TILERAM) AM_BASE(&sys16_tileram)
+	AM_RANGE(0x410000, 0x410fff) AM_READWRITE(SYS16_MRA16_TEXTRAM, SYS16_MWA16_TEXTRAM) AM_BASE(&sys16_textram)
+	AM_RANGE(0x440000, 0x440fff) AM_READ(SYS16_MRA16_SPRITERAM)
+	AM_RANGE(0x440000, 0x44ffff) AM_WRITE(SYS16_MWA16_SPRITERAM) AM_BASE(&sys16_spriteram)
+	AM_RANGE(0x840000, 0x840fff) AM_READWRITE(SYS16_MRA16_PALETTERAM, SYS16_MWA16_PALETTERAM) AM_BASE(&paletteram16)
+	AM_RANGE(0x123406, 0x123407) AM_WRITE(MWA16_NOP) /* ? */
+	AM_RANGE(0xc40000, 0xc40001) AM_WRITE(MWA16_NOP)/* ? */
+	AM_RANGE(0xc41000, 0xc41001) AM_READ(input_port_0_word_r) /* player1 */
+	AM_RANGE(0xc41002, 0xc41003) AM_READ(input_port_1_word_r) /* player2 */
+	AM_RANGE(0xc41004, 0xc41005) AM_READ(input_port_3_word_r) /* dip1 */
+	AM_RANGE(0xc41006, 0xc41007) AM_READ(input_port_4_word_r) /* dip2 */
+	AM_RANGE(0xfe0020, 0xfe003f) AM_WRITE(MWA16_NOP) /* config regs */
+	AM_RANGE(0xffc000, 0xffffff) AM_READWRITE(SYS16_MRA16_WORKINGRAM, SYS16_MWA16_WORKINGRAM) AM_BASE(&sys16_workingram)
+ADDRESS_MAP_END
 
 /***************************************************************************/
 
 static void snapper_sound_irq(int param)
 {
-	cpu_set_irq_line(0, 2, HOLD_LINE);
+	cpunum_set_input_line(0, 2, HOLD_LINE);
 }
 
 static MACHINE_INIT( atomicp ){
@@ -1686,8 +1619,8 @@ INPUT_PORTS_END
 static INTERRUPT_GEN( ap_interrupt )
 {
 	int intleft=cpu_getiloops();
-	if(intleft!=0) cpu_set_irq_line(0, 2, HOLD_LINE);
-	else cpu_set_irq_line(0, 4, HOLD_LINE);
+	if(intleft!=0) cpunum_set_input_line(0, 2, HOLD_LINE);
+	else cpunum_set_input_line(0, 4, HOLD_LINE);
 }
 
 
@@ -1696,7 +1629,7 @@ static MACHINE_DRIVER_START( atomicp )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(system16)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(atomicp_readmem,atomicp_writemem)
+	MDRV_CPU_PROGRAM_MAP(atomicp_map, 0)
 	MDRV_CPU_VBLANK_INT(ap_interrupt,2)
 
 	MDRV_CPU_REMOVE("sound")
@@ -1713,7 +1646,7 @@ static MACHINE_DRIVER_START( snapper)
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(system16)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(atomicp_readmem,snapper_writemem)
+	MDRV_CPU_PROGRAM_MAP(snapper_map, 0)
 
 	MDRV_CPU_REMOVE("sound")
 
@@ -1767,6 +1700,9 @@ ROM_START( bayrouta )
 	/* empty 0x40000-0x80000*/
 	ROM_LOAD16_BYTE( "epr12458.a8", 0x080000, 0x20000, CRC(e7c7476a) SHA1(7b724d76bdc1978ddf78489edfda14533905a360) )
 	ROM_LOAD16_BYTE( "epr12456.a6", 0x080001, 0x20000, CRC(25dc2eaf) SHA1(dda300840b9a90bcce7be16ff1904a7a0456c396) )
+
+	ROM_REGION( 0x2000, REGION_USER1, 0 ) /* FD1094 decryption key */
+	ROM_LOAD( "317-0116.key", 0x0000, 0x2000, CRC(8778ee49) SHA1(870923d8380199edfe91bbc407631d72c864de68) )
 
 	ROM_REGION( 0x30000, REGION_GFX1, ROMREGION_DISPOSE ) /* tiles */
 	ROM_LOAD( "opr12462.a14", 0x00000, 0x10000, CRC(a19943b5) SHA1(95cd95223ea76677227b807a7c4eff120e690d37) )
@@ -1846,32 +1782,23 @@ ROM_END
 
 /***************************************************************************/
 
-static MEMORY_READ16_START( bayroute_readmem )
-	{ 0x000000, 0x0bffff, MRA16_ROM },
-	{ 0x500000, 0x503fff, SYS16_MRA16_WORKINGRAM },
-	{ 0x600000, 0x600fff, SYS16_MRA16_SPRITERAM },
-	{ 0x700000, 0x70ffff, SYS16_MRA16_TILERAM },
-	{ 0x710000, 0x710fff, SYS16_MRA16_TEXTRAM },
-	{ 0x800000, 0x800fff, SYS16_MRA16_PALETTERAM },
-	{ 0x901002, 0x901003, input_port_0_word_r }, /* player1 */
-	{ 0x901006, 0x901007, input_port_1_word_r }, /* player2 */
-	{ 0x901000, 0x901001, input_port_2_word_r }, /* service */
-	{ 0x902002, 0x902003, input_port_3_word_r }, /* dip1 */
-	{ 0x902000, 0x902001, input_port_4_word_r }, /* dip2 */
-MEMORY_END
-
-static MEMORY_WRITE16_START( bayroute_writemem )
-	{ 0x000000, 0x0bffff, MWA16_ROM },
-	{ 0x100000, 0x100003, MWA16_NOP }, /* tilebank control? */
-	{ 0x500000, 0x503fff, SYS16_MWA16_WORKINGRAM, &sys16_workingram },
-	{ 0x600000, 0x600fff, SYS16_MWA16_SPRITERAM, &sys16_spriteram },
-	{ 0x700000, 0x70ffff, SYS16_MWA16_TILERAM, &sys16_tileram },
-	{ 0x710000, 0x710fff, SYS16_MWA16_TEXTRAM, &sys16_textram },
-	{ 0x800000, 0x800fff, SYS16_MWA16_PALETTERAM, &paletteram16 },
-	{ 0x900000, 0x900001, sys16_coinctrl_w },
-	{ 0xff0006, 0xff0007, sound_command_w },
-	{ 0xff0020, 0xff003f, MWA16_NOP },/* config regs */
-MEMORY_END
+static ADDRESS_MAP_START( bayroute_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x0bffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x100000, 0x100003) AM_WRITE(MWA16_NOP) /* tilebank control? */
+	AM_RANGE(0x500000, 0x503fff) AM_READWRITE(SYS16_MRA16_WORKINGRAM, SYS16_MWA16_WORKINGRAM) AM_BASE(&sys16_workingram)
+	AM_RANGE(0x600000, 0x600fff) AM_READWRITE(SYS16_MRA16_SPRITERAM, SYS16_MWA16_SPRITERAM) AM_BASE(&sys16_spriteram)
+	AM_RANGE(0x700000, 0x70ffff) AM_READWRITE(SYS16_MRA16_TILERAM, SYS16_MWA16_TILERAM) AM_BASE(&sys16_tileram)
+	AM_RANGE(0x710000, 0x710fff) AM_READWRITE(SYS16_MRA16_TEXTRAM, SYS16_MWA16_TEXTRAM) AM_BASE(&sys16_textram)
+	AM_RANGE(0x800000, 0x800fff) AM_READWRITE(SYS16_MRA16_PALETTERAM, SYS16_MWA16_PALETTERAM) AM_BASE(&paletteram16)
+	AM_RANGE(0x900000, 0x900001) AM_WRITE(sys16_coinctrl_w)
+	AM_RANGE(0x901002, 0x901003) AM_READ(input_port_0_word_r) /* player1 */
+	AM_RANGE(0x901006, 0x901007) AM_READ(input_port_1_word_r) /* player2 */
+	AM_RANGE(0x901000, 0x901001) AM_READ(input_port_2_word_r) /* service */
+	AM_RANGE(0x902002, 0x902003) AM_READ(input_port_3_word_r) /* dip1 */
+	AM_RANGE(0x902000, 0x902001) AM_READ(input_port_4_word_r) /* dip2 */
+	AM_RANGE(0xff0006, 0xff0007) AM_WRITE(sound_command_w)
+	AM_RANGE(0xff0020, 0xff003f) AM_WRITE(MWA16_NOP)/* config regs */
+ADDRESS_MAP_END
 
 /***************************************************************************/
 
@@ -1885,6 +1812,15 @@ static MACHINE_INIT( bayroute ){
 	sys16_obj_bank = bank;
 	sys16_update_proc = type0_sys16_textram;
 	sys16_spritesystem = sys16_sprite_shinobi;
+}
+
+static MACHINE_INIT( bayroute_fd1094 ){
+	machine_init_bayroute();
+	fd1094_machine_init();
+}
+
+static DRIVER_INIT( bayroute_fd1094 ){
+	fd1094_driver_init(0, REGION_USER1);
 }
 
 static DRIVER_INIT( bayrtbl1 ){
@@ -1934,10 +1870,15 @@ static MACHINE_DRIVER_START( bayroute )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(system16_7759b)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(bayroute_readmem,bayroute_writemem)
+	MDRV_CPU_PROGRAM_MAP(bayroute_map, 0)
 
 	MDRV_MACHINE_INIT(bayroute)
 /* notes sample missing from title screen same problem before update */
+MACHINE_DRIVER_END
+
+static MACHINE_DRIVER_START( bayroute_fd1094 )
+	MDRV_IMPORT_FROM(bayroute)
+	MDRV_MACHINE_INIT(bayroute_fd1094)
 MACHINE_DRIVER_END
 
 /***************************************************************************
@@ -2024,30 +1965,21 @@ ROM_END
 
 /***************************************************************************/
 
-static MEMORY_READ16_START( bodyslam_readmem )
-	{ 0x000000, 0x02ffff, MRA16_ROM },
-	{ 0x400000, 0x40ffff, SYS16_MRA16_TILERAM },
-	{ 0x410000, 0x410fff, SYS16_MRA16_TEXTRAM },
-	{ 0x440000, 0x440fff, SYS16_MRA16_SPRITERAM },
-	{ 0x840000, 0x840fff, SYS16_MRA16_PALETTERAM },
-	{ 0xc41002, 0xc41003, input_port_0_word_r }, /* player1 */
-	{ 0xc41006, 0xc41007, input_port_1_word_r }, /* player2 */
-	{ 0xc41000, 0xc41001, input_port_2_word_r }, /* service */
-	{ 0xc42000, 0xc42001, input_port_3_word_r }, /* dip1 */
-	{ 0xc42002, 0xc42003, input_port_4_word_r },/* dip2 */
-	{ 0xffc000, 0xffffff, SYS16_MRA16_WORKINGRAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( bodyslam_writemem )
-	{ 0x000000, 0x02ffff, MWA16_ROM },
-	{ 0x400000, 0x40ffff, SYS16_MWA16_TILERAM, &sys16_tileram },
-	{ 0x410000, 0x410fff, SYS16_MWA16_TEXTRAM, &sys16_textram },
-	{ 0x440000, 0x440fff, SYS16_MWA16_SPRITERAM, &sys16_spriteram },
-	{ 0x840000, 0x840fff, SYS16_MWA16_PALETTERAM, &paletteram16 },
-	{ 0xc40000, 0xc40001, sound_command_nmi_w },
-	{ 0xc40002, 0xc40003, sys16_3d_coinctrl_w },
-	{ 0xffc000, 0xffffff, SYS16_MWA16_WORKINGRAM, &sys16_workingram },
-MEMORY_END
+static ADDRESS_MAP_START( bodyslam_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x02ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x400000, 0x40ffff) AM_READWRITE(SYS16_MRA16_TILERAM, SYS16_MWA16_TILERAM) AM_BASE(&sys16_tileram)
+	AM_RANGE(0x410000, 0x410fff) AM_READWRITE(SYS16_MRA16_TEXTRAM, SYS16_MWA16_TEXTRAM) AM_BASE(&sys16_textram)
+	AM_RANGE(0x440000, 0x440fff) AM_READWRITE(SYS16_MRA16_SPRITERAM, SYS16_MWA16_SPRITERAM) AM_BASE(&sys16_spriteram)
+	AM_RANGE(0x840000, 0x840fff) AM_READWRITE(SYS16_MRA16_PALETTERAM, SYS16_MWA16_PALETTERAM) AM_BASE(&paletteram16)
+	AM_RANGE(0xc40000, 0xc40001) AM_WRITE(sound_command_nmi_w)
+	AM_RANGE(0xc40002, 0xc40003) AM_WRITE(sys16_3d_coinctrl_w)
+	AM_RANGE(0xc41002, 0xc41003) AM_READ(input_port_0_word_r) /* player1 */
+	AM_RANGE(0xc41006, 0xc41007) AM_READ(input_port_1_word_r) /* player2 */
+	AM_RANGE(0xc41000, 0xc41001) AM_READ(input_port_2_word_r) /* service */
+	AM_RANGE(0xc42000, 0xc42001) AM_READ(input_port_3_word_r) /* dip1 */
+	AM_RANGE(0xc42002, 0xc42003) AM_READ(input_port_4_word_r)/* dip2 */
+	AM_RANGE(0xffc000, 0xffffff) AM_READWRITE(SYS16_MRA16_WORKINGRAM, SYS16_MWA16_WORKINGRAM) AM_BASE(&sys16_workingram)
+ADDRESS_MAP_END
 
 /***************************************************************************/
 
@@ -2158,7 +2090,7 @@ static MACHINE_DRIVER_START( bodyslam )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(system16_7751)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(bodyslam_readmem,bodyslam_writemem)
+	MDRV_CPU_PROGRAM_MAP(bodyslam_map, 0)
 
 	MDRV_MACHINE_INIT(bodyslam)
 MACHINE_DRIVER_END
@@ -2200,34 +2132,25 @@ static READ16_HANDLER( dduxbl_skip_r ){
 	return sys16_workingram[0x36e0/2];
 }
 
-static MEMORY_READ16_START( dduxbl_readmem )
-	{ 0x000000, 0x0bffff, MRA16_ROM },
-	{ 0x400000, 0x40ffff, SYS16_MRA16_TILERAM },
-	{ 0x410000, 0x410fff, SYS16_MRA16_TEXTRAM },
-	{ 0x440000, 0x440fff, SYS16_MRA16_SPRITERAM },
-	{ 0x840000, 0x840fff, SYS16_MRA16_PALETTERAM },
-	{ 0xc41002, 0xc41003, input_port_0_word_r }, /* player1 */
-	{ 0xc41004, 0xc41005, input_port_1_word_r }, /* player2 */
-	{ 0xc41000, 0xc41001, input_port_2_word_r }, /* service */
-	{ 0xc42002, 0xc42003, input_port_3_word_r }, /* dip1 */
-	{ 0xc42000, 0xc42001, input_port_4_word_r }, /* dip2 */
-	{ 0xfff6e0, 0xfff6e1, dduxbl_skip_r },
-	{ 0xffc000, 0xffffff, SYS16_MRA16_WORKINGRAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( dduxbl_writemem )
-	{ 0x000000, 0x0bffff, MWA16_ROM },
-	{ 0x3f0000, 0x3fffff, sys16_tilebank_w },
-	{ 0x400000, 0x40ffff, SYS16_MWA16_TILERAM, &sys16_tileram },
-	{ 0x410000, 0x410fff, SYS16_MWA16_TEXTRAM, &sys16_textram },
-	{ 0x440000, 0x440fff, SYS16_MWA16_SPRITERAM, &sys16_spriteram },
-	{ 0x840000, 0x840fff, SYS16_MWA16_PALETTERAM, &paletteram16 },
-	{ 0xc40000, 0xc40001, sys16_coinctrl_w },
-	{ 0xc40006, 0xc40007, sound_command_w },
-	{ 0xc46000, 0xc4603f, SYS16_MWA16_EXTRAM2, &sys16_extraram2 },
-	{ 0xfe0020, 0xfe003f, MWA16_NOP }, /* config regs */
-	{ 0xffc000, 0xffffff, SYS16_MWA16_WORKINGRAM, &sys16_workingram },
-MEMORY_END
+static ADDRESS_MAP_START( dduxbl_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x0bffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x3f0000, 0x3fffff) AM_WRITE(sys16_tilebank_w)
+	AM_RANGE(0x400000, 0x40ffff) AM_READWRITE(SYS16_MRA16_TILERAM, SYS16_MWA16_TILERAM) AM_BASE(&sys16_tileram)
+	AM_RANGE(0x410000, 0x410fff) AM_READWRITE(SYS16_MRA16_TEXTRAM, SYS16_MWA16_TEXTRAM) AM_BASE(&sys16_textram)
+	AM_RANGE(0x440000, 0x440fff) AM_READWRITE(SYS16_MRA16_SPRITERAM, SYS16_MWA16_SPRITERAM) AM_BASE(&sys16_spriteram)
+	AM_RANGE(0x840000, 0x840fff) AM_READWRITE(SYS16_MRA16_PALETTERAM, SYS16_MWA16_PALETTERAM) AM_BASE(&paletteram16)
+	AM_RANGE(0xc40000, 0xc40001) AM_WRITE(sys16_coinctrl_w)
+	AM_RANGE(0xc40006, 0xc40007) AM_WRITE(sound_command_w)
+	AM_RANGE(0xc41002, 0xc41003) AM_READ(input_port_0_word_r) /* player1 */
+	AM_RANGE(0xc41004, 0xc41005) AM_READ(input_port_1_word_r) /* player2 */
+	AM_RANGE(0xc41000, 0xc41001) AM_READ(input_port_2_word_r) /* service */
+	AM_RANGE(0xc42002, 0xc42003) AM_READ(input_port_3_word_r) /* dip1 */
+	AM_RANGE(0xc42000, 0xc42001) AM_READ(input_port_4_word_r) /* dip2 */
+	AM_RANGE(0xc46000, 0xc4603f) AM_WRITE(SYS16_MWA16_EXTRAM2) AM_BASE(&sys16_extraram2)
+	AM_RANGE(0xfe0020, 0xfe003f) AM_WRITE(MWA16_NOP) /* config regs */
+	AM_RANGE(0xfff6e0, 0xfff6e1) AM_READ(dduxbl_skip_r)
+	AM_RANGE(0xffc000, 0xffffff) AM_READWRITE(SYS16_MRA16_WORKINGRAM, SYS16_MWA16_WORKINGRAM) AM_BASE(&sys16_workingram)
+ADDRESS_MAP_END
 
 /***************************************************************************/
 
@@ -2343,7 +2266,7 @@ static MACHINE_DRIVER_START( dduxbl )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(system16)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(dduxbl_readmem,dduxbl_writemem)
+	MDRV_CPU_PROGRAM_MAP(dduxbl_map, 0)
 
 	MDRV_MACHINE_INIT(dduxbl)
 MACHINE_DRIVER_END
@@ -2407,21 +2330,6 @@ static READ16_HANDLER( eswatbl_skip_r ){
 	return sys16_workingram[0x0454/2];
 }
 
-static MEMORY_READ16_START( eswat_readmem )
-	{ 0x000000, 0x07ffff, MRA16_ROM },
-	{ 0x400000, 0x40ffff, SYS16_MRA16_TILERAM },
-	{ 0x410000, 0x418fff, SYS16_MRA16_TEXTRAM },
-	{ 0x440000, 0x440fff, SYS16_MRA16_SPRITERAM },
-	{ 0x840000, 0x840fff, SYS16_MRA16_PALETTERAM },
-	{ 0xc41002, 0xc41003, input_port_0_word_r }, /* player1 */
-	{ 0xc41006, 0xc41007, input_port_1_word_r },/* player2 */
-	{ 0xc41000, 0xc41001, input_port_2_word_r }, /* service */
-	{ 0xc42002, 0xc42003, input_port_3_word_r }, /* dip1 */
-	{ 0xc42000, 0xc42001, input_port_4_word_r }, /* dip2 */
-	{ 0xffc454, 0xffc455, eswatbl_skip_r },
-	{ 0xffc000, 0xffffff, SYS16_MRA16_WORKINGRAM },
-MEMORY_END
-
 static int eswat_tilebank0;
 
 static WRITE16_HANDLER( eswat_tilebank0_w ){
@@ -2430,18 +2338,24 @@ static WRITE16_HANDLER( eswat_tilebank0_w ){
 	}
 }
 
-static MEMORY_WRITE16_START( eswat_writemem )
-	{ 0x000000, 0x07ffff, MWA16_ROM },
-	{ 0x3e2000, 0x3e2001, eswat_tilebank0_w },
-	{ 0x400000, 0x40ffff, SYS16_MWA16_TILERAM, &sys16_tileram },
-	{ 0x410000, 0x418fff, SYS16_MWA16_TEXTRAM, &sys16_textram },
-	{ 0x440000, 0x440fff, SYS16_MWA16_SPRITERAM, &sys16_spriteram },
-	{ 0x840000, 0x840fff, SYS16_MWA16_PALETTERAM, &paletteram16 },
-	{ 0xc42006, 0xc42007, sound_command_w },
-	{ 0xc40000, 0xc40001, sys16_coinctrl_w },
-	{ 0xc80000, 0xc80001, MWA16_NOP },
-	{ 0xffc000, 0xffffff, SYS16_MWA16_WORKINGRAM, &sys16_workingram },
-MEMORY_END
+static ADDRESS_MAP_START( eswat_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x3e2000, 0x3e2001) AM_WRITE(eswat_tilebank0_w)
+	AM_RANGE(0x400000, 0x40ffff) AM_READWRITE(SYS16_MRA16_TILERAM, SYS16_MWA16_TILERAM) AM_BASE(&sys16_tileram)
+	AM_RANGE(0x410000, 0x418fff) AM_READWRITE(SYS16_MRA16_TEXTRAM, SYS16_MWA16_TEXTRAM) AM_BASE(&sys16_textram)
+	AM_RANGE(0x440000, 0x440fff) AM_READWRITE(SYS16_MRA16_SPRITERAM, SYS16_MWA16_SPRITERAM) AM_BASE(&sys16_spriteram)
+	AM_RANGE(0x840000, 0x840fff) AM_READWRITE(SYS16_MRA16_PALETTERAM, SYS16_MWA16_PALETTERAM) AM_BASE(&paletteram16)
+	AM_RANGE(0xc41002, 0xc41003) AM_READ(input_port_0_word_r) /* player1 */
+	AM_RANGE(0xc41006, 0xc41007) AM_READ(input_port_1_word_r)/* player2 */
+	AM_RANGE(0xc41000, 0xc41001) AM_READ(input_port_2_word_r) /* service */
+	AM_RANGE(0xc42002, 0xc42003) AM_READ(input_port_3_word_r) /* dip1 */
+	AM_RANGE(0xc42000, 0xc42001) AM_READ(input_port_4_word_r) /* dip2 */
+	AM_RANGE(0xc42006, 0xc42007) AM_WRITE(sound_command_w)
+	AM_RANGE(0xc40000, 0xc40001) AM_WRITE(sys16_coinctrl_w)
+	AM_RANGE(0xc80000, 0xc80001) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0xffc454, 0xffc455) AM_READ(eswatbl_skip_r)
+	AM_RANGE(0xffc000, 0xffffff) AM_READWRITE(SYS16_MRA16_WORKINGRAM, SYS16_MWA16_WORKINGRAM) AM_BASE(&sys16_workingram)
+ADDRESS_MAP_END
 
 /***************************************************************************/
 
@@ -2518,7 +2432,7 @@ static MACHINE_DRIVER_START( eswat )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(system16_7759b)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(eswat_readmem,eswat_writemem)
+	MDRV_CPU_PROGRAM_MAP(eswat_map, 0)
 
 	MDRV_MACHINE_INIT(eswat)
 MACHINE_DRIVER_END
@@ -2585,60 +2499,41 @@ static READ16_HANDLER( fantzone_skip_r ){
 	return sys16_workingram[0x022a/2];
 }
 
-static MEMORY_READ16_START( fantzono_readmem )
-	{ 0x000000, 0x02ffff, MRA16_ROM },
-	{ 0x400000, 0x40ffff, SYS16_MRA16_TILERAM },
-	{ 0x410000, 0x410fff, SYS16_MRA16_TEXTRAM },
-	{ 0x440000, 0x440fff, SYS16_MRA16_SPRITERAM },
-	{ 0x840000, 0x840fff, SYS16_MRA16_PALETTERAM },
-	{ 0xc41002, 0xc41003, input_port_0_word_r }, /* player1 */
-	{ 0xc41006, 0xc41007, input_port_1_word_r },/* player2 */
-	{ 0xc41000, 0xc41001, input_port_2_word_r }, /* service */
-	{ 0xc42000, 0xc42001, input_port_3_word_r }, /* dip1 */
-	{ 0xc42002, 0xc42003, input_port_4_word_r }, /* dip2 */
-	{ 0xc40000, 0xc40003, SYS16_MRA16_EXTRAM2 },
-	{ 0xffc22a, 0xffc22b, fantzone_skip_r },
-	{ 0xffc000, 0xffffff, SYS16_MRA16_WORKINGRAM },
-MEMORY_END
+static ADDRESS_MAP_START( fantzono_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x02ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x400000, 0x40ffff) AM_READWRITE(SYS16_MRA16_TILERAM, SYS16_MWA16_TILERAM) AM_BASE(&sys16_tileram)
+	AM_RANGE(0x410000, 0x410fff) AM_READWRITE(SYS16_MRA16_TEXTRAM, SYS16_MWA16_TEXTRAM) AM_BASE(&sys16_textram)
+	AM_RANGE(0x440000, 0x440fff) AM_READWRITE(SYS16_MRA16_SPRITERAM, SYS16_MWA16_SPRITERAM) AM_BASE(&sys16_spriteram)
+	AM_RANGE(0x840000, 0x840fff) AM_READWRITE(SYS16_MRA16_PALETTERAM, SYS16_MWA16_PALETTERAM) AM_BASE(&paletteram16)
+	AM_RANGE(0xc40000, 0xc40001) AM_WRITE(sound_command_nmi_w)
+	AM_RANGE(0xc41002, 0xc41003) AM_READ(input_port_0_word_r) /* player1 */
+	AM_RANGE(0xc41006, 0xc41007) AM_READ(input_port_1_word_r)/* player2 */
+	AM_RANGE(0xc41000, 0xc41001) AM_READ(input_port_2_word_r) /* service */
+	AM_RANGE(0xc42000, 0xc42001) AM_READ(input_port_3_word_r) /* dip1 */
+	AM_RANGE(0xc42002, 0xc42003) AM_READ(input_port_4_word_r) /* dip2 */
+	AM_RANGE(0xc40000, 0xc40003) AM_READWRITE(SYS16_MRA16_EXTRAM2, SYS16_MWA16_EXTRAM2) AM_BASE(&sys16_extraram2)
+	AM_RANGE(0xc60000, 0xc60003) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0xffc22a, 0xffc22b) AM_READ(fantzone_skip_r)
+	AM_RANGE(0xffc000, 0xffffff) AM_READWRITE(SYS16_MRA16_WORKINGRAM, SYS16_MWA16_WORKINGRAM) AM_BASE(&sys16_workingram)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE16_START( fantzono_writemem )
-	{ 0x000000, 0x02ffff, MWA16_ROM },
-	{ 0x400000, 0x40ffff, SYS16_MWA16_TILERAM, &sys16_tileram },
-	{ 0x410000, 0x410fff, SYS16_MWA16_TEXTRAM, &sys16_textram },
-	{ 0x440000, 0x440fff, SYS16_MWA16_SPRITERAM, &sys16_spriteram },
-	{ 0x840000, 0x840fff, SYS16_MWA16_PALETTERAM, &paletteram16 },
-	{ 0xc40000, 0xc40001, sound_command_nmi_w },
-	{ 0xc40000, 0xc40003, SYS16_MWA16_EXTRAM2, &sys16_extraram2 },
-	{ 0xc60000, 0xc60003, MWA16_NOP },
-	{ 0xffc000, 0xffffff, SYS16_MWA16_WORKINGRAM, &sys16_workingram },
-MEMORY_END
-
-static MEMORY_READ16_START( fantzone_readmem )
-	{ 0x000000, 0x02ffff, MRA16_ROM },
-	{ 0x400000, 0x40ffff, SYS16_MRA16_TILERAM },
-	{ 0x410000, 0x410fff, SYS16_MRA16_TEXTRAM },
-	{ 0x440000, 0x440fff, SYS16_MRA16_SPRITERAM },
-	{ 0x840000, 0x840fff, SYS16_MRA16_PALETTERAM },
-	{ 0xc41002, 0xc41003, input_port_0_word_r }, /* player1 */
-	{ 0xc41006, 0xc41007, input_port_1_word_r }, /* player2 */
-	{ 0xc41000, 0xc41001, input_port_2_word_r }, /* service */
-	{ 0xc42000, 0xc42001, input_port_3_word_r }, /* dip1 */
-	{ 0xc42002, 0xc42003, input_port_4_word_r }, /* dip2 */
-	{ 0xffc22a, 0xffc22b, fantzone_skip_r },
-	{ 0xffc000, 0xffffff, SYS16_MRA16_WORKINGRAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( fantzone_writemem )
-	{ 0x000000, 0x02ffff, MWA16_ROM },
-	{ 0x400000, 0x40ffff, SYS16_MWA16_TILERAM, &sys16_tileram },
-	{ 0x410000, 0x410fff, SYS16_MWA16_TEXTRAM, &sys16_textram },
-	{ 0x440000, 0x440fff, SYS16_MWA16_SPRITERAM, &sys16_spriteram },
-	{ 0x840000, 0x840fff, SYS16_MWA16_PALETTERAM, &paletteram16 },
-	{ 0xc40000, 0xc40001, sound_command_nmi_w },
-	{ 0xc40002, 0xc40003, sys16_3d_coinctrl_w },
-	{ 0xc60000, 0xc60003, MWA16_NOP },
-	{ 0xffc000, 0xffffff, SYS16_MWA16_WORKINGRAM, &sys16_workingram },
-MEMORY_END
+static ADDRESS_MAP_START( fantzone_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x02ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x400000, 0x40ffff) AM_READWRITE(SYS16_MRA16_TILERAM, SYS16_MWA16_TILERAM) AM_BASE(&sys16_tileram)
+	AM_RANGE(0x410000, 0x410fff) AM_READWRITE(SYS16_MRA16_TEXTRAM, SYS16_MWA16_TEXTRAM) AM_BASE(&sys16_textram)
+	AM_RANGE(0x440000, 0x440fff) AM_READWRITE(SYS16_MRA16_SPRITERAM, SYS16_MWA16_SPRITERAM) AM_BASE(&sys16_spriteram)
+	AM_RANGE(0x840000, 0x840fff) AM_READWRITE(SYS16_MRA16_PALETTERAM, SYS16_MWA16_PALETTERAM) AM_BASE(&paletteram16)
+	AM_RANGE(0xc40000, 0xc40001) AM_WRITE(sound_command_nmi_w)
+	AM_RANGE(0xc40002, 0xc40003) AM_WRITE(sys16_3d_coinctrl_w)
+	AM_RANGE(0xc41002, 0xc41003) AM_READ(input_port_0_word_r) /* player1 */
+	AM_RANGE(0xc41006, 0xc41007) AM_READ(input_port_1_word_r) /* player2 */
+	AM_RANGE(0xc41000, 0xc41001) AM_READ(input_port_2_word_r) /* service */
+	AM_RANGE(0xc42000, 0xc42001) AM_READ(input_port_3_word_r) /* dip1 */
+	AM_RANGE(0xc42002, 0xc42003) AM_READ(input_port_4_word_r) /* dip2 */
+	AM_RANGE(0xc60000, 0xc60003) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0xffc22a, 0xffc22b) AM_READ(fantzone_skip_r)
+	AM_RANGE(0xffc000, 0xffffff) AM_READWRITE(SYS16_MRA16_WORKINGRAM, SYS16_MWA16_WORKINGRAM) AM_BASE(&sys16_workingram)
+ADDRESS_MAP_END
 
 /***************************************************************************/
 
@@ -2732,7 +2627,7 @@ static MACHINE_DRIVER_START( fantzono )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(system16)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(fantzono_readmem,fantzono_writemem)
+	MDRV_CPU_PROGRAM_MAP(fantzono_map, 0)
 
 	MDRV_MACHINE_INIT(fantzono)
 MACHINE_DRIVER_END
@@ -2743,7 +2638,7 @@ static MACHINE_DRIVER_START( fantzone )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(system16)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(fantzone_readmem,fantzone_writemem)
+	MDRV_CPU_PROGRAM_MAP(fantzone_map, 0)
 
 	MDRV_MACHINE_INIT(fantzone)
 MACHINE_DRIVER_END
@@ -2821,32 +2716,24 @@ static READ16_HANDLER( fp_io_service_dummy_r ){
 	return (data << 8) + data;
 }
 
-static MEMORY_READ16_START( fpoint_readmem )
-	{ 0x000000, 0x01ffff, MRA16_ROM },
-	{ 0x02002e, 0x020049, fp_io_service_dummy_r },
-	{ 0x601002, 0x601003, input_port_0_word_r }, /* player1 */
-	{ 0x601004, 0x601005, input_port_1_word_r }, /* player2 */
-	{ 0x601000, 0x601001, input_port_2_word_r }, /* service */
-	{ 0x600000, 0x600001, input_port_4_word_r }, /* dip2 */
-	{ 0x600002, 0x600003, input_port_3_word_r }, /* dip1 */
-	{ 0x400000, 0x40ffff, SYS16_MRA16_TILERAM },
-	{ 0x410000, 0x410fff, SYS16_MRA16_TEXTRAM },
-	{ 0x440000, 0x440fff, SYS16_MRA16_SPRITERAM },
-	{ 0x44302a, 0x44304d, fp_io_service_dummy_r },
-	{ 0x840000, 0x840fff, SYS16_MRA16_PALETTERAM },
-	{ 0xfe003e, 0xfe003f, fp_io_service_dummy_r },
-	{ 0xffc000, 0xffffff, SYS16_MRA16_WORKINGRAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( fpoint_writemem )
-	{ 0x000000, 0x01ffff, MWA16_ROM },
-	{ 0x600006, 0x600007, sound_command_w },
-	{ 0x410000, 0x410fff, SYS16_MWA16_TEXTRAM, &sys16_textram },
-	{ 0x400000, 0x40ffff, SYS16_MWA16_TILERAM, &sys16_tileram },
-	{ 0x440000, 0x440fff, SYS16_MWA16_SPRITERAM, &sys16_spriteram },
-	{ 0x840000, 0x840fff, SYS16_MWA16_PALETTERAM, &paletteram16 },
-	{ 0xffc000, 0xffffff, SYS16_MWA16_WORKINGRAM, &sys16_workingram },
-MEMORY_END
+static ADDRESS_MAP_START( fpoint_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x01ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x02002e, 0x020049) AM_READ(fp_io_service_dummy_r)
+	AM_RANGE(0x600006, 0x600007) AM_WRITE(sound_command_w)
+	AM_RANGE(0x601002, 0x601003) AM_READ(input_port_0_word_r) /* player1 */
+	AM_RANGE(0x601004, 0x601005) AM_READ(input_port_1_word_r) /* player2 */
+	AM_RANGE(0x601000, 0x601001) AM_READ(input_port_2_word_r) /* service */
+	AM_RANGE(0x600000, 0x600001) AM_READ(input_port_4_word_r) /* dip2 */
+	AM_RANGE(0x600002, 0x600003) AM_READ(input_port_3_word_r) /* dip1 */
+	AM_RANGE(0x400000, 0x40ffff) AM_READ(SYS16_MRA16_TILERAM)
+	AM_RANGE(0x410000, 0x410fff) AM_READWRITE(SYS16_MRA16_TEXTRAM, SYS16_MWA16_TEXTRAM) AM_BASE(&sys16_textram)
+	AM_RANGE(0x400000, 0x40ffff) AM_WRITE(SYS16_MWA16_TILERAM) AM_BASE(&sys16_tileram)
+	AM_RANGE(0x440000, 0x440fff) AM_READWRITE(SYS16_MRA16_SPRITERAM, SYS16_MWA16_SPRITERAM) AM_BASE(&sys16_spriteram)
+	AM_RANGE(0x44302a, 0x44304d) AM_READ(fp_io_service_dummy_r)
+	AM_RANGE(0x840000, 0x840fff) AM_READWRITE(SYS16_MRA16_PALETTERAM, SYS16_MWA16_PALETTERAM) AM_BASE(&paletteram16)
+	AM_RANGE(0xfe003e, 0xfe003f) AM_READ(fp_io_service_dummy_r)
+	AM_RANGE(0xffc000, 0xffffff) AM_READWRITE(SYS16_MRA16_WORKINGRAM, SYS16_MWA16_WORKINGRAM) AM_BASE(&sys16_workingram)
+ADDRESS_MAP_END
 
 /***************************************************************************/
 
@@ -2997,7 +2884,7 @@ static MACHINE_DRIVER_START( fpoint )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(system16)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(fpoint_readmem,fpoint_writemem)
+	MDRV_CPU_PROGRAM_MAP(fpoint_map, 0)
 
 	MDRV_MACHINE_INIT(fpoint)
 MACHINE_DRIVER_END
@@ -3006,21 +2893,21 @@ MACHINE_DRIVER_END
 	Flash Point (Datsu bootlegs = fpointbl, fpointbj)
 	Has sound latch at $E000 instead of I/O ports $C0-FF
 */
-static MEMORY_READ_START( fpointbl_sound_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0xe000, 0xe000, soundlatch_r },
-	{ 0xf800, 0xffff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( fpointbl_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xe000, 0xe000) AM_READ(soundlatch_r)
+	AM_RANGE(0xf800, 0xffff) AM_RAM
+ADDRESS_MAP_END
 
 static MACHINE_DRIVER_START( fpointbl )
 
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(system16)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(fpoint_readmem,fpoint_writemem)
+	MDRV_CPU_PROGRAM_MAP(fpoint_map, 0)
 
 	MDRV_CPU_MODIFY("sound")
-	MDRV_CPU_MEMORY(fpointbl_sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(fpointbl_sound_map, 0)
 
 	MDRV_MACHINE_INIT(fpoint)
 MACHINE_DRIVER_END
@@ -3137,29 +3024,11 @@ static READ16_HANDLER( ga_io_service_r ){
 	return (input_port_2_word_r(0,0) << 8) | (sys16_workingram[0x2c96/2] & 0x00ff);
 }
 
-static MEMORY_READ16_START( goldnaxe_readmem )
-	{ 0x000000, 0x0bffff, MRA16_ROM },
-	{ 0x100000, 0x10ffff, SYS16_MRA16_TILERAM },
-	{ 0x110000, 0x110fff, SYS16_MRA16_TEXTRAM },
-	{ 0x140000, 0x140fff, SYS16_MRA16_PALETTERAM },
-	{ 0x1f0000, 0x1f0003, SYS16_MRA16_EXTRAM },
-	{ 0x200000, 0x200fff, SYS16_MRA16_SPRITERAM },
-	{ 0xc41002, 0xc41003, input_port_0_word_r }, /* player1 */
-	{ 0xc41006, 0xc41007, input_port_1_word_r }, /* player2 */
-	{ 0xc41000, 0xc41001, input_port_2_word_r }, /* service */
-	{ 0xc42002, 0xc42003, input_port_3_word_r }, /* dip1 */
-	{ 0xc42000, 0xc42001, input_port_4_word_r },/* dip2 */
-	{ 0xffecd0, 0xffecd1, ga_io_players_r },
-	{ 0xffec96, 0xffec97, ga_io_service_r },
-	{ 0xffec1c, 0xffec1d, goldnaxe_skip_r },
-	{ 0xffc000, 0xffffff, SYS16_MRA16_WORKINGRAM },
-MEMORY_END
-
 static WRITE16_HANDLER( ga_sound_command_w ){
 	COMBINE_DATA( &sys16_workingram[(0xecfc-0xc000)/2] );
 	if( ACCESSING_MSB ){
 		soundlatch_w( 0,data>>8 );
-		cpu_set_irq_line( 1, 0, HOLD_LINE );
+		cpunum_set_input_line( 1, 0, HOLD_LINE );
 	}
 }
 
@@ -3171,21 +3040,28 @@ static WRITE16_HANDLER( goldnaxe_prot_w ){
 	COMBINE_DATA( &sys16_workingram[(0xec1c-0xc000)/2] );
 }
 
-static MEMORY_WRITE16_START( goldnaxe_writemem )
-	{ 0x000000, 0x0bffff, MWA16_ROM },
-	{ 0x100000, 0x10ffff, SYS16_MWA16_TILERAM, &sys16_tileram },
-	{ 0x110000, 0x110fff, SYS16_MWA16_TEXTRAM, &sys16_textram },
-	{ 0x140000, 0x140fff, SYS16_MWA16_PALETTERAM, &paletteram16 },
-	{ 0x1f0000, 0x1f0003, SYS16_MWA16_EXTRAM, &sys16_extraram },
-	{ 0x200000, 0x200fff, SYS16_MWA16_SPRITERAM, &sys16_spriteram },
-	{ 0xc40000, 0xc40001, sys16_coinctrl_w },
-	{ 0xc43000, 0xc43fff, MWA16_NOP }, /* ? */
+static ADDRESS_MAP_START( goldnaxe_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x0bffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x100000, 0x10ffff) AM_READWRITE(SYS16_MRA16_TILERAM, SYS16_MWA16_TILERAM) AM_BASE(&sys16_tileram)
+	AM_RANGE(0x110000, 0x110fff) AM_READWRITE(SYS16_MRA16_TEXTRAM, SYS16_MWA16_TEXTRAM) AM_BASE(&sys16_textram)
+	AM_RANGE(0x140000, 0x140fff) AM_READWRITE(SYS16_MRA16_PALETTERAM, SYS16_MWA16_PALETTERAM) AM_BASE(&paletteram16)
+	AM_RANGE(0x1f0000, 0x1f0003) AM_READWRITE(SYS16_MRA16_EXTRAM, SYS16_MWA16_EXTRAM) AM_BASE(&sys16_extraram)
+	AM_RANGE(0x200000, 0x200fff) AM_READWRITE(SYS16_MRA16_SPRITERAM, SYS16_MWA16_SPRITERAM) AM_BASE(&sys16_spriteram)
+	AM_RANGE(0xc40000, 0xc40001) AM_WRITE(sys16_coinctrl_w)
+	AM_RANGE(0xc41002, 0xc41003) AM_READ(input_port_0_word_r) /* player1 */
+	AM_RANGE(0xc41006, 0xc41007) AM_READ(input_port_1_word_r) /* player2 */
+	AM_RANGE(0xc41000, 0xc41001) AM_READ(input_port_2_word_r) /* service */
+	AM_RANGE(0xc42002, 0xc42003) AM_READ(input_port_3_word_r) /* dip1 */
+	AM_RANGE(0xc42000, 0xc42001) AM_READ(input_port_4_word_r)/* dip2 */
+	AM_RANGE(0xc43000, 0xc43fff) AM_WRITE(MWA16_NOP) /* ? */
+	AM_RANGE(0xffecd0, 0xffecd1) AM_READ(ga_io_players_r)
+	AM_RANGE(0xffec96, 0xffec97) AM_READ(ga_io_service_r)
 /*	{ 0xfe0006, 0xfe0007, MWA16_NOP }, I think this is the real sound out */
-	{ 0xffec1c, 0xffec1d, goldnaxe_prot_w },/* how does this really work? */
-	{ 0xffecfc, 0xffecfd, ga_sound_command_w },/* probably just a buffer */
-	{ 0xffc000, 0xffffff, SYS16_MWA16_WORKINGRAM, &sys16_workingram }, /* fails SCRATCH RAM test because of hacks */
+	AM_RANGE(0xffec1c, 0xffec1d) AM_READWRITE(goldnaxe_skip_r, goldnaxe_prot_w)	/* how does this really work? */
+	AM_RANGE(0xffecfc, 0xffecfd) AM_WRITE(ga_sound_command_w)/* probably just a buffer */
+	AM_RANGE(0xffc000, 0xffffff) AM_READWRITE(SYS16_MRA16_WORKINGRAM, SYS16_MWA16_WORKINGRAM) AM_BASE(&sys16_workingram)	/* fails SCRATCH RAM test because of hacks */
 /*	{ 0xfffc00, 0xffffff, MWA16_NOP },  0x400 bytes; battery backed up */
-MEMORY_END
+ADDRESS_MAP_END
 
 /***************************************************************************/
 
@@ -3258,7 +3134,7 @@ static MACHINE_DRIVER_START( goldnaxe )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(system16_7759b)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(goldnaxe_readmem,goldnaxe_writemem)
+	MDRV_CPU_PROGRAM_MAP(goldnaxe_map, 0)
 
 	MDRV_MACHINE_INIT(goldnaxe)
 MACHINE_DRIVER_END
@@ -3389,41 +3265,31 @@ static READ16_HANDLER( ga_hardware_multiplier_r )
 		return ga_hardware_multiplier_data[offset];
 }
 
-static MEMORY_READ16_START( goldnaxa_readmem )
-	{ 0x000000, 0x07ffff, MRA16_ROM },
-	{ 0x100000, 0x10ffff, SYS16_MRA16_TILERAM },
-	{ 0x110000, 0x110fff, SYS16_MRA16_TEXTRAM },
-	{ 0x140000, 0x140fff, SYS16_MRA16_PALETTERAM },
-	{ 0x1e0008, 0x1e0009, ga_hardware_collision_r },
-	{ 0x1f0000, 0x1f0007, ga_hardware_multiplier_r },
-	{ 0x1f1008, 0x1f1009, ga_hardware_collision_r },
-	{ 0x1f2000, 0x1f2003, SYS16_MRA16_EXTRAM },
-	{ 0x200000, 0x200fff, SYS16_MRA16_SPRITERAM },
-	{ 0xc41002, 0xc41003, input_port_0_word_r }, /* player1 */
-	{ 0xc41006, 0xc41007, input_port_1_word_r }, /* player2 */
-	{ 0xc41000, 0xc41001, input_port_2_word_r }, /* service */
-	{ 0xc42002, 0xc42003, input_port_3_word_r }, /* dip1 */
-	{ 0xc42000, 0xc42001, input_port_4_word_r }, /* dip2 */
-	{ 0xffecd0, 0xffecd1, ga_io_players_r },
-	{ 0xffec96, 0xffec97, ga_io_service_r },
-	{ 0xffec1c, 0xffec1d, goldnaxa_skip_r },
-	{ 0xffc000, 0xffffff, SYS16_MRA16_WORKINGRAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( goldnaxa_writemem )
-	{ 0x000000, 0x07ffff, MWA16_ROM },
-	{ 0x100000, 0x10ffff, SYS16_MWA16_TILERAM, &sys16_tileram },
-	{ 0x110000, 0x110fff, SYS16_MWA16_TEXTRAM, &sys16_textram },
-	{ 0x140000, 0x140fff, SYS16_MWA16_PALETTERAM, &paletteram16 },
-	{ 0x1e0000, 0x1e0009, ga_hardware_collision_w },
-	{ 0x1f0000, 0x1f0003, ga_hardware_multiplier_w },
-	{ 0x1f1000, 0x1f1009, ga_hardware_collision_w },
-	{ 0x1f2000, 0x1f2003, SYS16_MWA16_EXTRAM, &sys16_extraram },
-	{ 0x200000, 0x200fff, SYS16_MWA16_SPRITERAM, &sys16_spriteram },
-	{ 0xc40000, 0xc40001, sys16_coinctrl_w },
-	{ 0xffecfc, 0xffecfd, ga_sound_command_w },
-	{ 0xffc000, 0xffffff, SYS16_MWA16_WORKINGRAM, &sys16_workingram },
-MEMORY_END
+static ADDRESS_MAP_START( goldnaxa_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x100000, 0x10ffff) AM_READWRITE(SYS16_MRA16_TILERAM, SYS16_MWA16_TILERAM) AM_BASE(&sys16_tileram)
+	AM_RANGE(0x110000, 0x110fff) AM_READWRITE(SYS16_MRA16_TEXTRAM, SYS16_MWA16_TEXTRAM) AM_BASE(&sys16_textram)
+	AM_RANGE(0x140000, 0x140fff) AM_READWRITE(SYS16_MRA16_PALETTERAM, SYS16_MWA16_PALETTERAM) AM_BASE(&paletteram16)
+	AM_RANGE(0x1e0000, 0x1e0009) AM_WRITE(ga_hardware_collision_w)
+	AM_RANGE(0x1e0008, 0x1e0009) AM_READ(ga_hardware_collision_r)
+	AM_RANGE(0x1f0000, 0x1f0007) AM_READ(ga_hardware_multiplier_r)
+	AM_RANGE(0x1f0000, 0x1f0003) AM_WRITE(ga_hardware_multiplier_w)
+	AM_RANGE(0x1f1000, 0x1f1009) AM_WRITE(ga_hardware_collision_w)
+	AM_RANGE(0x1f1008, 0x1f1009) AM_READ(ga_hardware_collision_r)
+	AM_RANGE(0x1f2000, 0x1f2003) AM_READWRITE(SYS16_MRA16_EXTRAM, SYS16_MWA16_EXTRAM) AM_BASE(&sys16_extraram)
+	AM_RANGE(0x200000, 0x200fff) AM_READWRITE(SYS16_MRA16_SPRITERAM, SYS16_MWA16_SPRITERAM) AM_BASE(&sys16_spriteram)
+	AM_RANGE(0xc40000, 0xc40001) AM_WRITE(sys16_coinctrl_w)
+	AM_RANGE(0xc41002, 0xc41003) AM_READ(input_port_0_word_r) /* player1 */
+	AM_RANGE(0xc41006, 0xc41007) AM_READ(input_port_1_word_r) /* player2 */
+	AM_RANGE(0xc41000, 0xc41001) AM_READ(input_port_2_word_r) /* service */
+	AM_RANGE(0xc42002, 0xc42003) AM_READ(input_port_3_word_r) /* dip1 */
+	AM_RANGE(0xc42000, 0xc42001) AM_READ(input_port_4_word_r) /* dip2 */
+	AM_RANGE(0xffecd0, 0xffecd1) AM_READ(ga_io_players_r)
+	AM_RANGE(0xffec96, 0xffec97) AM_READ(ga_io_service_r)
+	AM_RANGE(0xffec1c, 0xffec1d) AM_READ(goldnaxa_skip_r)
+	AM_RANGE(0xffecfc, 0xffecfd) AM_WRITE(ga_sound_command_w)
+	AM_RANGE(0xffc000, 0xffffff) AM_READWRITE(SYS16_MRA16_WORKINGRAM, SYS16_MWA16_WORKINGRAM) AM_BASE(&sys16_workingram)
+ADDRESS_MAP_END
 
 /***************************************************************************/
 
@@ -3449,7 +3315,7 @@ static MACHINE_DRIVER_START( goldnaxa )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(system16_7759b)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(goldnaxa_readmem,goldnaxa_writemem)
+	MDRV_CPU_PROGRAM_MAP(goldnaxa_map, 0)
 
 	MDRV_MACHINE_INIT(goldnaxa)
 MACHINE_DRIVER_END
@@ -3475,7 +3341,7 @@ static void ga_mapper_w( offs_t offset, data16_t data, data16_t mem_mask )
 	ga_mapper_regs[reg] = data & 0xff;
 	if( reg == 3 ){
 		soundlatch_w( 0, data & 0xff );
-		cpu_set_irq_line( 1, 0, HOLD_LINE );
+		cpunum_set_input_line( 1, 0, HOLD_LINE );
 	}
 }
 
@@ -3512,40 +3378,31 @@ static WRITE16_HANDLER( ga_fd1094_sprite2_w )
 	ga_fd1094_sprite_w( offset + 0x1000 / 2, data, mem_mask );
 }
 
-static MEMORY_READ16_START( goldnaxa_fd1094_readmem )
-	{ 0x000000, 0x07ffff, MRA16_ROM },
-	{ 0x100000, 0x10ffff, SYS16_MRA16_TILERAM },
-	{ 0x110000, 0x110fff, SYS16_MRA16_TEXTRAM },
-	{ 0x140000, 0x140fff, SYS16_MRA16_PALETTERAM },
-	{ 0x1e0008, 0x1e0009, ga_hardware_collision_r },
-	{ 0x1f0000, 0x1f0007, ga_hardware_multiplier_r },
-	{ 0x1f1008, 0x1f1009, ga_hardware_collision_r },
-	{ 0x1f2000, 0x1f2003, SYS16_MRA16_EXTRAM },
-	{ 0x200000, 0x9fffff, ga_fd1094_sprite_r },
-	{ 0xc41002, 0xc41003, input_port_0_word_r }, /* player1 */
-	{ 0xc41006, 0xc41007, input_port_1_word_r }, /* player2 */
-	{ 0xc41000, 0xc41001, input_port_2_word_r }, /* service */
-	{ 0xc42002, 0xc42003, input_port_3_word_r }, /* dip1 */
-	{ 0xc42000, 0xc42001, input_port_4_word_r }, /* dip2 */
-	{ 0xffc000, 0xffffff, SYS16_MRA16_WORKINGRAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( goldnaxa_fd1094_writemem )
-	{ 0x000000, 0x07ffff, MWA16_ROM },
-	{ 0x100000, 0x10ffff, SYS16_MWA16_TILERAM, &sys16_tileram },
-	{ 0x110000, 0x110fff, SYS16_MWA16_TEXTRAM, &sys16_textram },
-	{ 0x140000, 0x140fff, SYS16_MWA16_PALETTERAM, &paletteram16 },
-	{ 0x1e0000, 0x1e0009, ga_hardware_collision_w },
-	{ 0x1f0000, 0x1f0003, ga_hardware_multiplier_w },
-	{ 0x1f1000, 0x1f1009, ga_hardware_collision_w },
-	{ 0x1f2000, 0x1f2003, SYS16_MWA16_EXTRAM, &sys16_extraram },
-	{ 0x200000, 0x200fff, ga_fd1094_sprite_w, &sys16_spriteram },
-	{ 0x201000, 0x9fffff, ga_fd1094_sprite2_w },
-	{ 0xc40000, 0xc40001, sys16_coinctrl_w },
-	{ 0xc43000, 0xc43fff, MWA16_NOP },
-	{ 0xfe0000, 0xfeffff, ga_fd1094_mapper_w },
-	{ 0xffc000, 0xffffff, SYS16_MWA16_WORKINGRAM, &sys16_workingram },
-MEMORY_END
+static ADDRESS_MAP_START( goldnaxa_fd1094_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x100000, 0x10ffff) AM_READWRITE(SYS16_MRA16_TILERAM, SYS16_MWA16_TILERAM) AM_BASE(&sys16_tileram)
+	AM_RANGE(0x110000, 0x110fff) AM_READWRITE(SYS16_MRA16_TEXTRAM, SYS16_MWA16_TEXTRAM) AM_BASE(&sys16_textram)
+	AM_RANGE(0x140000, 0x140fff) AM_READWRITE(SYS16_MRA16_PALETTERAM, SYS16_MWA16_PALETTERAM) AM_BASE(&paletteram16)
+	AM_RANGE(0x1e0000, 0x1e0009) AM_WRITE(ga_hardware_collision_w)
+	AM_RANGE(0x1e0008, 0x1e0009) AM_READ(ga_hardware_collision_r)
+	AM_RANGE(0x1f0000, 0x1f0007) AM_READ(ga_hardware_multiplier_r)
+	AM_RANGE(0x1f0000, 0x1f0003) AM_WRITE(ga_hardware_multiplier_w)
+	AM_RANGE(0x1f1000, 0x1f1009) AM_WRITE(ga_hardware_collision_w)
+	AM_RANGE(0x1f1008, 0x1f1009) AM_READ(ga_hardware_collision_r)
+	AM_RANGE(0x1f2000, 0x1f2003) AM_READWRITE(SYS16_MRA16_EXTRAM, SYS16_MWA16_EXTRAM) AM_BASE(&sys16_extraram)
+	AM_RANGE(0x200000, 0x9fffff) AM_READ(ga_fd1094_sprite_r)
+	AM_RANGE(0x200000, 0x200fff) AM_WRITE(ga_fd1094_sprite_w) AM_BASE(&sys16_spriteram)
+	AM_RANGE(0x201000, 0x9fffff) AM_WRITE(ga_fd1094_sprite2_w)
+	AM_RANGE(0xc40000, 0xc40001) AM_WRITE(sys16_coinctrl_w)
+	AM_RANGE(0xc41002, 0xc41003) AM_READ(input_port_0_word_r) /* player1 */
+	AM_RANGE(0xc41006, 0xc41007) AM_READ(input_port_1_word_r) /* player2 */
+	AM_RANGE(0xc41000, 0xc41001) AM_READ(input_port_2_word_r) /* service */
+	AM_RANGE(0xc42002, 0xc42003) AM_READ(input_port_3_word_r) /* dip1 */
+	AM_RANGE(0xc42000, 0xc42001) AM_READ(input_port_4_word_r) /* dip2 */
+	AM_RANGE(0xc43000, 0xc43fff) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0xfe0000, 0xfeffff) AM_WRITE(ga_fd1094_mapper_w)
+	AM_RANGE(0xffc000, 0xffffff) AM_READWRITE(SYS16_MRA16_WORKINGRAM, SYS16_MWA16_WORKINGRAM) AM_BASE(&sys16_workingram)
+ADDRESS_MAP_END
 
 static MACHINE_INIT( goldnaxa_fd1094 ){
 	static int bank[16] = {
@@ -3570,44 +3427,36 @@ static DRIVER_INIT( goldnaxa_fd1094 ){
 static MACHINE_DRIVER_START( goldnaxa_fd1094 )
 	MDRV_IMPORT_FROM(goldnaxa)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(goldnaxa_fd1094_readmem,goldnaxa_fd1094_writemem)
+	MDRV_CPU_PROGRAM_MAP(goldnaxa_fd1094_map, 0)
 	MDRV_MACHINE_INIT(goldnaxa_fd1094)
 MACHINE_DRIVER_END
 
 /* goldnaxj: the FD1094 set of the 171-5704 ROM board, the memory map of goldnaxe */
-static MEMORY_READ16_START( goldnaxe_fd1094_readmem )
-	{ 0x000000, 0x0bffff, MRA16_ROM },
-	{ 0x100000, 0x10ffff, SYS16_MRA16_TILERAM },
-	{ 0x110000, 0x110fff, SYS16_MRA16_TEXTRAM },
-	{ 0x140000, 0x140fff, SYS16_MRA16_PALETTERAM },
-	{ 0x1f0000, 0x1f0003, SYS16_MRA16_EXTRAM },
-	{ 0x200000, 0x9fffff, ga_fd1094_sprite_r },
-	{ 0xc41002, 0xc41003, input_port_0_word_r }, /* player1 */
-	{ 0xc41006, 0xc41007, input_port_1_word_r }, /* player2 */
-	{ 0xc41000, 0xc41001, input_port_2_word_r }, /* service */
-	{ 0xc42002, 0xc42003, input_port_3_word_r }, /* dip1 */
-	{ 0xc42000, 0xc42001, input_port_4_word_r }, /* dip2 */
-	{ 0xffc000, 0xffffff, SYS16_MRA16_WORKINGRAM },
-MEMORY_END
 
-static MEMORY_WRITE16_START( goldnaxe_fd1094_writemem )
-	{ 0x000000, 0x0bffff, MWA16_ROM },
-	{ 0x100000, 0x10ffff, SYS16_MWA16_TILERAM, &sys16_tileram },
-	{ 0x110000, 0x110fff, SYS16_MWA16_TEXTRAM, &sys16_textram },
-	{ 0x140000, 0x140fff, SYS16_MWA16_PALETTERAM, &paletteram16 },
-	{ 0x1f0000, 0x1f0003, SYS16_MWA16_EXTRAM, &sys16_extraram },
-	{ 0x200000, 0x200fff, ga_fd1094_sprite_w, &sys16_spriteram },
-	{ 0x201000, 0x9fffff, ga_fd1094_sprite2_w },
-	{ 0xc40000, 0xc40001, sys16_coinctrl_w },
-	{ 0xc43000, 0xc43fff, MWA16_NOP },
-	{ 0xfe0000, 0xfeffff, ga_fd1094_mapper_w },
-	{ 0xffc000, 0xffffff, SYS16_MWA16_WORKINGRAM, &sys16_workingram },
-MEMORY_END
+static ADDRESS_MAP_START( goldnaxe_fd1094_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x0bffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x100000, 0x10ffff) AM_READWRITE(SYS16_MRA16_TILERAM, SYS16_MWA16_TILERAM) AM_BASE(&sys16_tileram)
+	AM_RANGE(0x110000, 0x110fff) AM_READWRITE(SYS16_MRA16_TEXTRAM, SYS16_MWA16_TEXTRAM) AM_BASE(&sys16_textram)
+	AM_RANGE(0x140000, 0x140fff) AM_READWRITE(SYS16_MRA16_PALETTERAM, SYS16_MWA16_PALETTERAM) AM_BASE(&paletteram16)
+	AM_RANGE(0x1f0000, 0x1f0003) AM_READWRITE(SYS16_MRA16_EXTRAM, SYS16_MWA16_EXTRAM) AM_BASE(&sys16_extraram)
+	AM_RANGE(0x200000, 0x9fffff) AM_READ(ga_fd1094_sprite_r)
+	AM_RANGE(0x200000, 0x200fff) AM_WRITE(ga_fd1094_sprite_w) AM_BASE(&sys16_spriteram)
+	AM_RANGE(0x201000, 0x9fffff) AM_WRITE(ga_fd1094_sprite2_w)
+	AM_RANGE(0xc40000, 0xc40001) AM_WRITE(sys16_coinctrl_w)
+	AM_RANGE(0xc41002, 0xc41003) AM_READ(input_port_0_word_r) /* player1 */
+	AM_RANGE(0xc41006, 0xc41007) AM_READ(input_port_1_word_r) /* player2 */
+	AM_RANGE(0xc41000, 0xc41001) AM_READ(input_port_2_word_r) /* service */
+	AM_RANGE(0xc42002, 0xc42003) AM_READ(input_port_3_word_r) /* dip1 */
+	AM_RANGE(0xc42000, 0xc42001) AM_READ(input_port_4_word_r) /* dip2 */
+	AM_RANGE(0xc43000, 0xc43fff) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0xfe0000, 0xfeffff) AM_WRITE(ga_fd1094_mapper_w)
+	AM_RANGE(0xffc000, 0xffffff) AM_READWRITE(SYS16_MRA16_WORKINGRAM, SYS16_MWA16_WORKINGRAM) AM_BASE(&sys16_workingram)
+ADDRESS_MAP_END
 
 static MACHINE_DRIVER_START( goldnaxe_fd1094 )
 	MDRV_IMPORT_FROM(goldnaxe)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(goldnaxe_fd1094_readmem,goldnaxe_fd1094_writemem)
+	MDRV_CPU_PROGRAM_MAP(goldnaxe_fd1094_map, 0)
 	MDRV_MACHINE_INIT(goldnaxa_fd1094)
 MACHINE_DRIVER_END
 
@@ -3729,32 +3578,22 @@ static WRITE16_HANDLER( hwc_ctrl2_w ){
 	}
 }
 
-static MEMORY_READ16_START( hwchamp_readmem )
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x400000, 0x40ffff, SYS16_MRA16_TILERAM },
-	{ 0x410000, 0x410fff, SYS16_MRA16_TEXTRAM },
-	{ 0x440000, 0x440fff, SYS16_MRA16_SPRITERAM },
-	{ 0x840000, 0x840fff, SYS16_MRA16_PALETTERAM },
-	{ 0xc41000, 0xc41001, input_port_2_word_r }, /* service */
-	{ 0xc42002, 0xc42003, input_port_3_word_r }, /* dip1 */
-	{ 0xc42000, 0xc42001, input_port_4_word_r }, /* dip2 */
-	{ 0xc43020, 0xc43025, hwc_io_handles_r },
-	{ 0xffc000, 0xffffff, SYS16_MRA16_WORKINGRAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( hwchamp_writemem )
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x3f0000, 0x3fffff, sys16_tilebank_w },
-	{ 0x400000, 0x40ffff, SYS16_MWA16_TILERAM, &sys16_tileram },
-	{ 0x410000, 0x410fff, SYS16_MWA16_TEXTRAM, &sys16_textram },
-	{ 0x440000, 0x440fff, SYS16_MWA16_SPRITERAM, &sys16_spriteram },
-	{ 0x840000, 0x840fff, SYS16_MWA16_PALETTERAM, &paletteram16 },
-	{ 0xc40000, 0xc40001, hwc_ctrl1_w },
-	{ 0xc43020, 0xc43025, hwc_io_handles_w },
-	{ 0xc43034, 0xc43035, hwc_ctrl2_w },
-	{ 0xfe0006, 0xfe0007, sound_command_w },
-	{ 0xffc000, 0xffffff, SYS16_MWA16_WORKINGRAM, &sys16_workingram },
-MEMORY_END
+static ADDRESS_MAP_START( hwchamp_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x3f0000, 0x3fffff) AM_WRITE(sys16_tilebank_w)
+	AM_RANGE(0x400000, 0x40ffff) AM_READWRITE(SYS16_MRA16_TILERAM, SYS16_MWA16_TILERAM) AM_BASE(&sys16_tileram)
+	AM_RANGE(0x410000, 0x410fff) AM_READWRITE(SYS16_MRA16_TEXTRAM, SYS16_MWA16_TEXTRAM) AM_BASE(&sys16_textram)
+	AM_RANGE(0x440000, 0x440fff) AM_READWRITE(SYS16_MRA16_SPRITERAM, SYS16_MWA16_SPRITERAM) AM_BASE(&sys16_spriteram)
+	AM_RANGE(0x840000, 0x840fff) AM_READWRITE(SYS16_MRA16_PALETTERAM, SYS16_MWA16_PALETTERAM) AM_BASE(&paletteram16)
+	AM_RANGE(0xc40000, 0xc40001) AM_WRITE(hwc_ctrl1_w)
+	AM_RANGE(0xc41000, 0xc41001) AM_READ(input_port_2_word_r) /* service */
+	AM_RANGE(0xc42002, 0xc42003) AM_READ(input_port_3_word_r) /* dip1 */
+	AM_RANGE(0xc42000, 0xc42001) AM_READ(input_port_4_word_r) /* dip2 */
+	AM_RANGE(0xc43020, 0xc43025) AM_READWRITE(hwc_io_handles_r, hwc_io_handles_w)
+	AM_RANGE(0xc43034, 0xc43035) AM_WRITE(hwc_ctrl2_w)
+	AM_RANGE(0xfe0006, 0xfe0007) AM_WRITE(sound_command_w)
+	AM_RANGE(0xffc000, 0xffffff) AM_READWRITE(SYS16_MRA16_WORKINGRAM, SYS16_MWA16_WORKINGRAM) AM_BASE(&sys16_workingram)
+ADDRESS_MAP_END
 
 /***************************************************************************/
 
@@ -3816,7 +3655,7 @@ static MACHINE_DRIVER_START( hwchamp )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(system16_7759b)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(hwchamp_readmem,hwchamp_writemem)
+	MDRV_CPU_PROGRAM_MAP(hwchamp_map, 0)
 
 	MDRV_MACHINE_INIT(hwchamp)
 MACHINE_DRIVER_END
@@ -3921,33 +3760,23 @@ static READ16_HANDLER( mjl_io_bat_r )
 	return ret;
 }
 
-static MEMORY_READ16_START( mjleague_readmem )
-	{ 0x000000, 0x02ffff, MRA16_ROM },
-	{ 0x400000, 0x40ffff, SYS16_MRA16_TILERAM },
-	{ 0x410000, 0x410fff, SYS16_MRA16_TEXTRAM },
-	{ 0x440000, 0x440fff, SYS16_MRA16_SPRITERAM },
-	{ 0x840000, 0x840fff, SYS16_MRA16_PALETTERAM },
-	{ 0xc40002, 0xc40007, SYS16_MRA16_EXTRAM2 },
-	{ 0xc41000, 0xc41001, mjl_io_service_r },
-	{ 0xc41002, 0xc41003, mjl_io_player1_r },
-	{ 0xc41006, 0xc41007, mjl_io_player2_r },
-	{ 0xc41004, 0xc41005, mjl_io_bat_r },
-	{ 0xc42000, 0xc42001, input_port_3_word_r }, /* dip1 */
-	{ 0xc42002, 0xc42003, input_port_4_word_r }, /* dip2 */
-	{ 0xc60000, 0xc60001, MRA16_NOP }, /* What is this? Watchdog? */
-	{ 0xffc000, 0xffffff, SYS16_MRA16_WORKINGRAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( mjleague_writemem )
-	{ 0x000000, 0x02ffff, MWA16_ROM },
-	{ 0x400000, 0x40ffff, SYS16_MWA16_TILERAM, &sys16_tileram },
-	{ 0x410000, 0x410fff, SYS16_MWA16_TEXTRAM, &sys16_textram },
-	{ 0x440000, 0x440fff, SYS16_MWA16_SPRITERAM, &sys16_spriteram },
-	{ 0x840000, 0x840fff, SYS16_MWA16_PALETTERAM, &paletteram16 },
-	{ 0xc40000, 0xc40001, sound_command_nmi_w },
-	{ 0xc40002, 0xc40007, SYS16_MWA16_EXTRAM2, &sys16_extraram2 },
-	{ 0xffc000, 0xffffff, SYS16_MWA16_WORKINGRAM, &sys16_workingram },
-MEMORY_END
+static ADDRESS_MAP_START( mjleague_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x02ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x400000, 0x40ffff) AM_READWRITE(SYS16_MRA16_TILERAM, SYS16_MWA16_TILERAM) AM_BASE(&sys16_tileram)
+	AM_RANGE(0x410000, 0x410fff) AM_READWRITE(SYS16_MRA16_TEXTRAM, SYS16_MWA16_TEXTRAM) AM_BASE(&sys16_textram)
+	AM_RANGE(0x440000, 0x440fff) AM_READWRITE(SYS16_MRA16_SPRITERAM, SYS16_MWA16_SPRITERAM) AM_BASE(&sys16_spriteram)
+	AM_RANGE(0x840000, 0x840fff) AM_READWRITE(SYS16_MRA16_PALETTERAM, SYS16_MWA16_PALETTERAM) AM_BASE(&paletteram16)
+	AM_RANGE(0xc40000, 0xc40001) AM_WRITE(sound_command_nmi_w)
+	AM_RANGE(0xc40002, 0xc40007) AM_READWRITE(SYS16_MRA16_EXTRAM2, SYS16_MWA16_EXTRAM2) AM_BASE(&sys16_extraram2)
+	AM_RANGE(0xc41000, 0xc41001) AM_READ(mjl_io_service_r)
+	AM_RANGE(0xc41002, 0xc41003) AM_READ(mjl_io_player1_r)
+	AM_RANGE(0xc41006, 0xc41007) AM_READ(mjl_io_player2_r)
+	AM_RANGE(0xc41004, 0xc41005) AM_READ(mjl_io_bat_r)
+	AM_RANGE(0xc42000, 0xc42001) AM_READ(input_port_3_word_r) /* dip1 */
+	AM_RANGE(0xc42002, 0xc42003) AM_READ(input_port_4_word_r) /* dip2 */
+	AM_RANGE(0xc60000, 0xc60001) AM_READ(MRA16_NOP) /* What is this? Watchdog? */
+	AM_RANGE(0xffc000, 0xffffff) AM_READWRITE(SYS16_MRA16_WORKINGRAM, SYS16_MWA16_WORKINGRAM) AM_BASE(&sys16_workingram)
+ADDRESS_MAP_END
 
 /***************************************************************************/
 
@@ -4037,7 +3866,7 @@ static MACHINE_DRIVER_START( mjleague )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(system16_7751)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(mjleague_readmem,mjleague_writemem)
+	MDRV_CPU_PROGRAM_MAP(mjleague_map, 0)
 
 	MDRV_MACHINE_INIT(mjleague)
 MACHINE_DRIVER_END
@@ -4121,30 +3950,21 @@ ROM_END
 
 /***************************************************************************/
 
-static MEMORY_READ16_START( passsht_readmem )
-	{ 0x000000, 0x01ffff, MRA16_ROM },
-	{ 0x400000, 0x40ffff, SYS16_MRA16_TILERAM },
-	{ 0x410000, 0x410fff, SYS16_MRA16_TEXTRAM },
-	{ 0x440000, 0x440fff, SYS16_MRA16_SPRITERAM },
-	{ 0x840000, 0x840fff, SYS16_MRA16_PALETTERAM },
-	{ 0xc41002, 0xc41003, input_port_0_word_r }, /* player1 */
-	{ 0xc41004, 0xc41005, input_port_1_word_r }, /* player2 */
-	{ 0xc41000, 0xc41001, input_port_2_word_r }, /* service */
-	{ 0xc42002, 0xc42003, input_port_3_word_r }, /* dip1 */
-	{ 0xc42000, 0xc42001, input_port_4_word_r }, /* dip2 */
-	{ 0xffc000, 0xffffff, SYS16_MRA16_WORKINGRAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( passsht_writemem )
-	{ 0x000000, 0x01ffff, MWA16_ROM },
-	{ 0x400000, 0x40ffff, SYS16_MWA16_TILERAM, &sys16_tileram },
-	{ 0x410000, 0x410fff, SYS16_MWA16_TEXTRAM, &sys16_textram },
-	{ 0x440000, 0x440fff, SYS16_MWA16_SPRITERAM, &sys16_spriteram },
-	{ 0x840000, 0x840fff, SYS16_MWA16_PALETTERAM, &paletteram16 },
-	{ 0xc42006, 0xc42007, sound_command_w },
-	{ 0xc40000, 0xc40001, sys16_coinctrl_w },
-	{ 0xffc000, 0xffffff, SYS16_MWA16_WORKINGRAM, &sys16_workingram },
-MEMORY_END
+static ADDRESS_MAP_START( passsht_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x01ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x400000, 0x40ffff) AM_READWRITE(SYS16_MRA16_TILERAM, SYS16_MWA16_TILERAM) AM_BASE(&sys16_tileram)
+	AM_RANGE(0x410000, 0x410fff) AM_READWRITE(SYS16_MRA16_TEXTRAM, SYS16_MWA16_TEXTRAM) AM_BASE(&sys16_textram)
+	AM_RANGE(0x440000, 0x440fff) AM_READWRITE(SYS16_MRA16_SPRITERAM, SYS16_MWA16_SPRITERAM) AM_BASE(&sys16_spriteram)
+	AM_RANGE(0x840000, 0x840fff) AM_READWRITE(SYS16_MRA16_PALETTERAM, SYS16_MWA16_PALETTERAM) AM_BASE(&paletteram16)
+	AM_RANGE(0xc41002, 0xc41003) AM_READ(input_port_0_word_r) /* player1 */
+	AM_RANGE(0xc41004, 0xc41005) AM_READ(input_port_1_word_r) /* player2 */
+	AM_RANGE(0xc41000, 0xc41001) AM_READ(input_port_2_word_r) /* service */
+	AM_RANGE(0xc42002, 0xc42003) AM_READ(input_port_3_word_r) /* dip1 */
+	AM_RANGE(0xc42000, 0xc42001) AM_READ(input_port_4_word_r) /* dip2 */
+	AM_RANGE(0xc42006, 0xc42007) AM_WRITE(sound_command_w)
+	AM_RANGE(0xc40000, 0xc40001) AM_WRITE(sys16_coinctrl_w)
+	AM_RANGE(0xffc000, 0xffffff) AM_READWRITE(SYS16_MRA16_WORKINGRAM, SYS16_MWA16_WORKINGRAM) AM_BASE(&sys16_workingram)
+ADDRESS_MAP_END
 
 static int passht4b_io1_val;
 static int passht4b_io2_val;
@@ -4189,63 +4009,45 @@ static READ16_HANDLER( passht4b_io1_r ) {	return passht4b_io1_val;}
 static READ16_HANDLER( passht4b_io2_r ) {	return passht4b_io2_val;}
 static READ16_HANDLER( passht4b_io3_r ) {	return passht4b_io3_val;}
 
-static MEMORY_READ16_START( passht4b_readmem )
-	{ 0x000000, 0x01ffff, MRA16_ROM },
-	{ 0x400000, 0x40ffff, SYS16_MRA16_TILERAM },
-	{ 0x410000, 0x410fff, SYS16_MRA16_TEXTRAM },
-	{ 0x440000, 0x440fff, SYS16_MRA16_SPRITERAM },
-	{ 0x840000, 0x840fff, SYS16_MRA16_PALETTERAM },
-	{ 0xc41000, 0xc41001, passht4b_service_r },
-	{ 0xc41002, 0xc41003, passht4b_io1_r },
-	{ 0xc41004, 0xc41005, passht4b_io2_r },
-	{ 0xc41006, 0xc41007, passht4b_io3_r },
-	{ 0xc42002, 0xc42003, input_port_3_word_r }, /* dip1 */
-	{ 0xc42000, 0xc42001, input_port_4_word_r }, /* dip2 */
-	{ 0xc43000, 0xc43001, input_port_0_word_r },/* player1 test mode only */
-	{ 0xc43002, 0xc43003, input_port_1_word_r }, /* player2 */
-	{ 0xc43004, 0xc43005, input_port_5_word_r }, /* player3 */
-	{ 0xc43006, 0xc43007, input_port_6_word_r }, /* player4 */
-	{ 0xffc000, 0xffffff, SYS16_MRA16_WORKINGRAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( passht4b_writemem )
-	{ 0x000000, 0x01ffff, MWA16_ROM },
-	{ 0x400000, 0x40ffff, SYS16_MWA16_TILERAM, &sys16_tileram },
-	{ 0x410000, 0x410fff, SYS16_MWA16_TEXTRAM, &sys16_textram },
-	{ 0x440000, 0x440fff, SYS16_MWA16_SPRITERAM, &sys16_spriteram },
-	{ 0x840000, 0x840fff, SYS16_MWA16_PALETTERAM, &paletteram16 },
-	{ 0xc42006, 0xc42007, sound_command_w },
-	{ 0xc4600a, 0xc4600b, sys16_coinctrl_w },	/* coin counter doesn't work */
-	{ 0xffc000, 0xffffff, SYS16_MWA16_WORKINGRAM, &sys16_workingram },
-MEMORY_END
+static ADDRESS_MAP_START( passht4b_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x01ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x400000, 0x40ffff) AM_READWRITE(SYS16_MRA16_TILERAM, SYS16_MWA16_TILERAM) AM_BASE(&sys16_tileram)
+	AM_RANGE(0x410000, 0x410fff) AM_READWRITE(SYS16_MRA16_TEXTRAM, SYS16_MWA16_TEXTRAM) AM_BASE(&sys16_textram)
+	AM_RANGE(0x440000, 0x440fff) AM_READWRITE(SYS16_MRA16_SPRITERAM, SYS16_MWA16_SPRITERAM) AM_BASE(&sys16_spriteram)
+	AM_RANGE(0x840000, 0x840fff) AM_READWRITE(SYS16_MRA16_PALETTERAM, SYS16_MWA16_PALETTERAM) AM_BASE(&paletteram16)
+	AM_RANGE(0xc41000, 0xc41001) AM_READ(passht4b_service_r)
+	AM_RANGE(0xc41002, 0xc41003) AM_READ(passht4b_io1_r)
+	AM_RANGE(0xc41004, 0xc41005) AM_READ(passht4b_io2_r)
+	AM_RANGE(0xc41006, 0xc41007) AM_READ(passht4b_io3_r)
+	AM_RANGE(0xc42002, 0xc42003) AM_READ(input_port_3_word_r) /* dip1 */
+	AM_RANGE(0xc42000, 0xc42001) AM_READ(input_port_4_word_r) /* dip2 */
+	AM_RANGE(0xc42006, 0xc42007) AM_WRITE(sound_command_w)
+	AM_RANGE(0xc43000, 0xc43001) AM_READ(input_port_0_word_r)/* player1 test mode only */
+	AM_RANGE(0xc43002, 0xc43003) AM_READ(input_port_1_word_r) /* player2 */
+	AM_RANGE(0xc43004, 0xc43005) AM_READ(input_port_5_word_r) /* player3 */
+	AM_RANGE(0xc43006, 0xc43007) AM_READ(input_port_6_word_r) /* player4 */
+	AM_RANGE(0xc4600a, 0xc4600b) AM_WRITE(sys16_coinctrl_w)	/* coin counter doesn't work */
+	AM_RANGE(0xffc000, 0xffffff) AM_READWRITE(SYS16_MRA16_WORKINGRAM, SYS16_MWA16_WORKINGRAM) AM_BASE(&sys16_workingram)
+ADDRESS_MAP_END
 
 /* YM2203 no msm5205 hookup as yet */
-static MEMORY_READ_START(passht4b_readmem_sound )
-  { 0x0000, 0x7fff, MRA_ROM },
-	{ 0xe000, 0xe000, YM2203_status_port_0_r },
-	{ 0xe001, 0xe001, YM2203_read_port_0_r },
-	{ 0xe400, 0xe400, YM2203_status_port_1_r },
-	{ 0xe401, 0xe401, YM2203_read_port_1_r },
-	{ 0xe800, 0xe800, soundlatch_r },
-	{ 0xf800, 0xffff, MRA_RAM },
-MEMORY_END
 
-static MEMORY_WRITE_START(passht4b_writemem_sound )
-  { 0x0000, 0x7fff, MWA_ROM },
-	{ 0xe000, 0xe000, YM2203_control_port_0_w },
-	{ 0xe001, 0xe001, YM2203_write_port_0_w },
-	{ 0xe400, 0xe400, YM2203_control_port_1_w },
-	{ 0xe401, 0xe401, YM2203_write_port_1_w },
-	{ 0xf800, 0xffff, MWA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( passht4b_map_sound, ADDRESS_SPACE_PROGRAM, 8 )
+  AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+  AM_RANGE(0xe000, 0xe000) AM_READWRITE(YM2203_status_port_0_r, YM2203_control_port_0_w)
+  AM_RANGE(0xe001, 0xe001) AM_READWRITE(YM2203_read_port_0_r, YM2203_write_port_0_w)
+  AM_RANGE(0xe400, 0xe400) AM_READWRITE(YM2203_status_port_1_r, YM2203_control_port_1_w)
+  AM_RANGE(0xe401, 0xe401) AM_READWRITE(YM2203_read_port_1_r, YM2203_write_port_1_w)
+	AM_RANGE(0xe800, 0xe800) AM_READ(soundlatch_r)
+  AM_RANGE(0xf800, 0xffff) AM_RAM
+  AM_RANGE(0x8000, 0xdfff) AM_ROM
+  AM_RANGE(0xe402, 0xf7ff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static PORT_READ_START( passht4b_read_sound_port  )
+static ADDRESS_MAP_START( passht4b_rw_sound_port, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
 /*	ADDRESS_MAP_GLOBAL_MASK(0xff) */
-PORT_END
-
-static PORT_WRITE_START( passht4b_write_sound_port )
-/*	ADDRESS_MAP_GLOBAL_MASK(0xff) */
-PORT_END
+ADDRESS_MAP_END
 
 /***************************************************************************/
 
@@ -4433,7 +4235,7 @@ static MACHINE_DRIVER_START( passsht )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(system16_7759b)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(passsht_readmem,passsht_writemem)
+	MDRV_CPU_PROGRAM_MAP(passsht_map, 0)
 
 	MDRV_MACHINE_INIT(passsht)
 MACHINE_DRIVER_END
@@ -4454,12 +4256,12 @@ static MACHINE_DRIVER_START( passht4b )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(system16)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(passht4b_readmem,passht4b_writemem)
+	MDRV_CPU_PROGRAM_MAP(passht4b_map, 0)
 
 	MDRV_CPU_MODIFY("sound")
 	MDRV_CPU_PERIODIC_INT(nmi_line_pulse,  2300) /* music tempo */
-	MDRV_CPU_MEMORY(passht4b_readmem_sound,passht4b_writemem_sound)
-	MDRV_CPU_PORTS(passht4b_read_sound_port,passht4b_write_sound_port)
+	MDRV_CPU_PROGRAM_MAP(passht4b_map_sound, 0)
+	MDRV_CPU_IO_MAP(passht4b_rw_sound_port, 0)
 
 	MDRV_SOUND_REMOVE("2151")
 
@@ -4557,33 +4359,23 @@ static READ16_HANDLER( quartet_skip_r ){
 }
 #endif
 
-static MEMORY_READ16_START( quartet_readmem )
-	{ 0x000000, 0x02ffff, MRA16_ROM },
-	{ 0x400000, 0x40ffff, SYS16_MRA16_TILERAM },
-	{ 0x410000, 0x410fff, SYS16_MRA16_TEXTRAM },
-	{ 0x440000, 0x440fff, SYS16_MRA16_SPRITERAM },
-	{ 0x840000, 0x840fff, SYS16_MRA16_PALETTERAM },
-	{ 0xc40002, 0xc40003, sys16_coinctrl_r },
-	{ 0xc41000, 0xc41001, input_port_0_word_r },/* p1 */
-	{ 0xc41002, 0xc41003, input_port_1_word_r }, /* p2 */
-	{ 0xc41004, 0xc41005, input_port_2_word_r }, /* p3 */
-	{ 0xc41006, 0xc41007, input_port_3_word_r }, /* p4 */
-	{ 0xc42000, 0xc42001, input_port_3_word_r },/* dip1 */
-	{ 0xc42002, 0xc42003, input_port_5_word_r }, /* dip2 */
+static ADDRESS_MAP_START( quartet_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x02ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x400000, 0x40ffff) AM_READWRITE(SYS16_MRA16_TILERAM, SYS16_MWA16_TILERAM) AM_BASE(&sys16_tileram)
+	AM_RANGE(0x410000, 0x410fff) AM_READWRITE(SYS16_MRA16_TEXTRAM, SYS16_MWA16_TEXTRAM) AM_BASE(&sys16_textram)
+	AM_RANGE(0x440000, 0x440fff) AM_READWRITE(SYS16_MRA16_SPRITERAM, SYS16_MWA16_SPRITERAM) AM_BASE(&sys16_spriteram)
+	AM_RANGE(0x840000, 0x840fff) AM_READWRITE(SYS16_MRA16_PALETTERAM, SYS16_MWA16_PALETTERAM) AM_BASE(&paletteram16)
+	AM_RANGE(0xc40000, 0xc40001) AM_WRITE(sound_command_nmi_w)
+	AM_RANGE(0xc40002, 0xc40003) AM_READWRITE(sys16_coinctrl_r, sys16_3d_coinctrl_w)
+	AM_RANGE(0xc41000, 0xc41001) AM_READ(input_port_0_word_r)/* p1 */
+	AM_RANGE(0xc41002, 0xc41003) AM_READ(input_port_1_word_r) /* p2 */
+	AM_RANGE(0xc41004, 0xc41005) AM_READ(input_port_2_word_r) /* p3 */
+	AM_RANGE(0xc41006, 0xc41007) AM_READ(input_port_3_word_r) /* p4 */
+	AM_RANGE(0xc42000, 0xc42001) AM_READ(input_port_3_word_r)/* dip1 */
+	AM_RANGE(0xc42002, 0xc42003) AM_READ(input_port_5_word_r) /* dip2 */
 /*	{ 0xffc800, 0xffc801, quartet_skip_r }, */
-	{ 0xffc000, 0xffffff, SYS16_MRA16_WORKINGRAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( quartet_writemem )
-	{ 0x000000, 0x02ffff, MWA16_ROM },
-	{ 0x400000, 0x40ffff, SYS16_MWA16_TILERAM, &sys16_tileram },
-	{ 0x410000, 0x410fff, SYS16_MWA16_TEXTRAM, &sys16_textram },
-	{ 0x440000, 0x440fff, SYS16_MWA16_SPRITERAM, &sys16_spriteram },
-	{ 0x840000, 0x840fff, SYS16_MWA16_PALETTERAM, &paletteram16 },
-	{ 0xc40000, 0xc40001, sound_command_nmi_w },
-	{ 0xc40002, 0xc40003, sys16_3d_coinctrl_w },
-	{ 0xffc000, 0xffffff, SYS16_MWA16_WORKINGRAM, &sys16_workingram },
-MEMORY_END
+	AM_RANGE(0xffc000, 0xffffff) AM_READWRITE(SYS16_MRA16_WORKINGRAM, SYS16_MWA16_WORKINGRAM) AM_BASE(&sys16_workingram)
+ADDRESS_MAP_END
 
 /***************************************************************************/
 
@@ -4692,7 +4484,7 @@ static MACHINE_DRIVER_START( quartet )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(system16_7751)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(quartet_readmem,quartet_writemem)
+	MDRV_CPU_PROGRAM_MAP(quartet_map, 0)
 
 	MDRV_MACHINE_INIT(quartet)
 MACHINE_DRIVER_END
@@ -4782,32 +4574,22 @@ static READ16_HANDLER( quartet2_skip_r ){
 }
 #endif
 
-static MEMORY_READ16_START( quartet2_readmem )
-	{ 0x000000, 0x02ffff, MRA16_ROM },
-	{ 0x400000, 0x40ffff, SYS16_MRA16_TILERAM },
-	{ 0x410000, 0x410fff, SYS16_MRA16_TEXTRAM },
-	{ 0x440000, 0x440fff, SYS16_MRA16_SPRITERAM },
-	{ 0x840000, 0x840fff, SYS16_MRA16_PALETTERAM },
-	{ 0xc40002, 0xc40003, sys16_coinctrl_r },
-	{ 0xc41002, 0xc41003, input_port_0_word_r }, /* player1 */
-	{ 0xc41006, 0xc41007, input_port_1_word_r }, /* player2 */
-	{ 0xc41000, 0xc41001, input_port_2_word_r }, /* service */
-	{ 0xc42000, 0xc42001, input_port_3_word_r },/* dip1 */
-	{ 0xc42002, 0xc42003, input_port_4_word_r }, /* dip2 */
+static ADDRESS_MAP_START( quartet2_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x02ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x400000, 0x40ffff) AM_READWRITE(SYS16_MRA16_TILERAM, SYS16_MWA16_TILERAM) AM_BASE(&sys16_tileram)
+	AM_RANGE(0x410000, 0x410fff) AM_READWRITE(SYS16_MRA16_TEXTRAM, SYS16_MWA16_TEXTRAM) AM_BASE(&sys16_textram)
+	AM_RANGE(0x440000, 0x440fff) AM_READWRITE(SYS16_MRA16_SPRITERAM, SYS16_MWA16_SPRITERAM) AM_BASE(&sys16_spriteram)
+	AM_RANGE(0x840000, 0x840fff) AM_READWRITE(SYS16_MRA16_PALETTERAM, SYS16_MWA16_PALETTERAM) AM_BASE(&paletteram16)
+	AM_RANGE(0xc40000, 0xc40001) AM_WRITE(sound_command_nmi_w)
+	AM_RANGE(0xc40002, 0xc40003) AM_READWRITE(sys16_coinctrl_r, sys16_3d_coinctrl_w)
+	AM_RANGE(0xc41002, 0xc41003) AM_READ(input_port_0_word_r) /* player1 */
+	AM_RANGE(0xc41006, 0xc41007) AM_READ(input_port_1_word_r) /* player2 */
+	AM_RANGE(0xc41000, 0xc41001) AM_READ(input_port_2_word_r) /* service */
+	AM_RANGE(0xc42000, 0xc42001) AM_READ(input_port_3_word_r)/* dip1 */
+	AM_RANGE(0xc42002, 0xc42003) AM_READ(input_port_4_word_r) /* dip2 */
 /*	{ 0xffc800, 0xffc801, quartet2_skip_r }, */
-	{ 0xffc000, 0xffffff, SYS16_MRA16_WORKINGRAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( quartet2_writemem )
-	{ 0x000000, 0x02ffff, MWA16_ROM },
-	{ 0x400000, 0x40ffff, SYS16_MWA16_TILERAM, &sys16_tileram },
-	{ 0x410000, 0x410fff, SYS16_MWA16_TEXTRAM, &sys16_textram },
-	{ 0x440000, 0x440fff, SYS16_MWA16_SPRITERAM, &sys16_spriteram },
-	{ 0x840000, 0x840fff, SYS16_MWA16_PALETTERAM, &paletteram16 },
-	{ 0xc40000, 0xc40001, sound_command_nmi_w },
-	{ 0xc40002, 0xc40003, sys16_3d_coinctrl_w },
-	{ 0xffc000, 0xffffff, SYS16_MWA16_WORKINGRAM, &sys16_workingram },
-MEMORY_END
+	AM_RANGE(0xffc000, 0xffffff) AM_READWRITE(SYS16_MRA16_WORKINGRAM, SYS16_MWA16_WORKINGRAM) AM_BASE(&sys16_workingram)
+ADDRESS_MAP_END
 
 /***************************************************************************/
 
@@ -4861,7 +4643,7 @@ static MACHINE_DRIVER_START( quartet2 )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(system16_7751)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(quartet2_readmem,quartet2_writemem)
+	MDRV_CPU_PROGRAM_MAP(quartet2_map, 0)
 
 	MDRV_MACHINE_INIT(quartet2)
 MACHINE_DRIVER_END
@@ -4908,33 +4690,24 @@ static READ16_HANDLER( riotcity_skip_r ){
 	return sys16_workingram[0x2cde/2];
 }
 
-static MEMORY_READ16_START( riotcity_readmem )
-	{ 0x000000, 0x0bffff, MRA16_ROM },
-	{ 0xf40000, 0xf40fff, SYS16_MRA16_SPRITERAM },
-	{ 0xf60000, 0xf60fff, SYS16_MRA16_PALETTERAM },
-	{ 0xf81002, 0xf81003, input_port_0_word_r }, /* player1 */
-	{ 0xf81006, 0xf81007, input_port_1_word_r }, /* player2 */
-	{ 0xf81000, 0xf81001, input_port_2_word_r }, /* service */
-	{ 0xf82002, 0xf82003, input_port_3_word_r }, /* dip1 */
-	{ 0xf82000, 0xf82001, input_port_4_word_r }, /* dip2 */
-	{ 0xfa0000, 0xfaffff, SYS16_MRA16_TILERAM },
-	{ 0xfb0000, 0xfb0fff, SYS16_MRA16_TEXTRAM },
-	{ 0xffecde, 0xffecdf, riotcity_skip_r },
-	{ 0xffc000, 0xffffff, SYS16_MRA16_WORKINGRAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( riotcity_writemem )
-	{ 0x000000, 0x0bffff, MWA16_ROM },
-	{ 0xf00006, 0xf00007, sound_command_w },
-	{ 0xf00020, 0xf0003f, MWA16_NOP }, /* config regs */
-	{ 0xf20000, 0xf2ffff, sys16_tilebank_w },
-	{ 0xf40000, 0xf40fff, SYS16_MWA16_SPRITERAM, &sys16_spriteram },
-	{ 0xf60000, 0xf60fff, SYS16_MWA16_PALETTERAM, &paletteram16 },
-	{ 0xf80000, 0xf80001, sys16_coinctrl_w },
-	{ 0xfa0000, 0xfaffff, SYS16_MWA16_TILERAM, &sys16_tileram },
-	{ 0xfb0000, 0xfb0fff, SYS16_MWA16_TEXTRAM, &sys16_textram },
-	{ 0xffc000, 0xffffff, SYS16_MWA16_WORKINGRAM, &sys16_workingram },
-MEMORY_END
+static ADDRESS_MAP_START( riotcity_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x0bffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0xf00006, 0xf00007) AM_WRITE(sound_command_w)
+	AM_RANGE(0xf00020, 0xf0003f) AM_WRITE(MWA16_NOP) /* config regs */
+	AM_RANGE(0xf20000, 0xf2ffff) AM_WRITE(sys16_tilebank_w)
+	AM_RANGE(0xf40000, 0xf40fff) AM_READWRITE(SYS16_MRA16_SPRITERAM, SYS16_MWA16_SPRITERAM) AM_BASE(&sys16_spriteram)
+	AM_RANGE(0xf60000, 0xf60fff) AM_READWRITE(SYS16_MRA16_PALETTERAM, SYS16_MWA16_PALETTERAM) AM_BASE(&paletteram16)
+	AM_RANGE(0xf80000, 0xf80001) AM_WRITE(sys16_coinctrl_w)
+	AM_RANGE(0xf81002, 0xf81003) AM_READ(input_port_0_word_r) /* player1 */
+	AM_RANGE(0xf81006, 0xf81007) AM_READ(input_port_1_word_r) /* player2 */
+	AM_RANGE(0xf81000, 0xf81001) AM_READ(input_port_2_word_r) /* service */
+	AM_RANGE(0xf82002, 0xf82003) AM_READ(input_port_3_word_r) /* dip1 */
+	AM_RANGE(0xf82000, 0xf82001) AM_READ(input_port_4_word_r) /* dip2 */
+	AM_RANGE(0xfa0000, 0xfaffff) AM_READWRITE(SYS16_MRA16_TILERAM, SYS16_MWA16_TILERAM) AM_BASE(&sys16_tileram)
+	AM_RANGE(0xfb0000, 0xfb0fff) AM_READWRITE(SYS16_MRA16_TEXTRAM, SYS16_MWA16_TEXTRAM) AM_BASE(&sys16_textram)
+	AM_RANGE(0xffecde, 0xffecdf) AM_READ(riotcity_skip_r)
+	AM_RANGE(0xffc000, 0xffffff) AM_READWRITE(SYS16_MRA16_WORKINGRAM, SYS16_MWA16_WORKINGRAM) AM_BASE(&sys16_workingram)
+ADDRESS_MAP_END
 
 /***************************************************************************/
 
@@ -4992,7 +4765,7 @@ static MACHINE_DRIVER_START( riotcity )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(system16_7759b)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(riotcity_readmem,riotcity_writemem)
+	MDRV_CPU_PROGRAM_MAP(riotcity_map, 0)
 
 	MDRV_MACHINE_INIT(riotcity)
 MACHINE_DRIVER_END
@@ -5068,38 +4841,29 @@ static READ16_HANDLER( sdi_skip_r ){
 	return sys16_workingram[0x0400/2];
 }
 
-static MEMORY_READ16_START( sdi_readmem )
-	{ 0x000000, 0x02ffff, MRA16_ROM },
-	{ 0x400000, 0x40ffff, SYS16_MRA16_TILERAM },
-	{ 0x410000, 0x411fff, SYS16_MRA16_TEXTRAM },
-	{ 0x440000, 0x440fff, SYS16_MRA16_SPRITERAM },
-	{ 0x840000, 0x840fff, SYS16_MRA16_PALETTERAM },
-	{ 0xc41004, 0xc41005, input_port_0_word_r },/* player1 */
-	{ 0xc41002, 0xc41003, input_port_1_word_r }, /* player2 */
-	{ 0xc41000, 0xc41001, input_port_2_word_r }, /* service */
-	{ 0xc42000, 0xc42001, input_port_4_word_r }, /* dip2 */
-	{ 0xc42002, 0xc42003, input_port_3_word_r }, /* dip1 */
-	{ 0xc42004, 0xc42005, input_port_4_word_r }, /* dip2 */
-	{ 0xc43000, 0xc43001, io_p1mousex_r },
-	{ 0xc43004, 0xc43005, io_p1mousey_r },
-	{ 0xc43008, 0xc43009, io_p2mousex_r },
-	{ 0xc4300c, 0xc4300d, io_p2mousey_r },
+static ADDRESS_MAP_START( sdi_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x02ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x123406, 0x123407) AM_WRITE(sound_command_w)
+	AM_RANGE(0x400000, 0x40ffff) AM_READWRITE(SYS16_MRA16_TILERAM, SYS16_MWA16_TILERAM) AM_BASE(&sys16_tileram)
+	AM_RANGE(0x410000, 0x411fff) AM_READWRITE(SYS16_MRA16_TEXTRAM, SYS16_MWA16_TEXTRAM) AM_BASE(&sys16_textram)
+	AM_RANGE(0x440000, 0x440fff) AM_READWRITE(SYS16_MRA16_SPRITERAM, SYS16_MWA16_SPRITERAM) AM_BASE(&sys16_spriteram)
+	AM_RANGE(0x840000, 0x840fff) AM_READWRITE(SYS16_MRA16_PALETTERAM, SYS16_MWA16_PALETTERAM) AM_BASE(&paletteram16)
+	AM_RANGE(0xc40000, 0xc40001) AM_WRITE(sys16_coinctrl_w)
+	AM_RANGE(0xc41004, 0xc41005) AM_READ(input_port_0_word_r)/* player1 */
+	AM_RANGE(0xc41002, 0xc41003) AM_READ(input_port_1_word_r) /* player2 */
+	AM_RANGE(0xc41000, 0xc41001) AM_READ(input_port_2_word_r) /* service */
+	AM_RANGE(0xc42000, 0xc42001) AM_READ(input_port_4_word_r) /* dip2 */
+	AM_RANGE(0xc42002, 0xc42003) AM_READ(input_port_3_word_r) /* dip1 */
+	AM_RANGE(0xc42004, 0xc42005) AM_READ(input_port_4_word_r) /* dip2 */
+	AM_RANGE(0xc43000, 0xc43001) AM_READ(io_p1mousex_r)
+	AM_RANGE(0xc43004, 0xc43005) AM_READ(io_p1mousey_r)
+	AM_RANGE(0xc43008, 0xc43009) AM_READ(io_p2mousex_r)
+	AM_RANGE(0xc4300c, 0xc4300d) AM_READ(io_p2mousey_r)
 /*	{ 0xc42000, 0xc42001, MRA16_NOP }, /* What is this? */ 
-	{ 0xc60000, 0xc60001, MRA16_NOP }, /* What is this? */
-	{ 0xffc400, 0xffc401, sdi_skip_r },
-	{ 0xffc000, 0xffffff, SYS16_MRA16_WORKINGRAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( sdi_writemem )
-	{ 0x000000, 0x02ffff, MWA16_ROM },
-	{ 0x123406, 0x123407, sound_command_w },
-	{ 0x400000, 0x40ffff, SYS16_MWA16_TILERAM, &sys16_tileram },
-	{ 0x410000, 0x411fff, SYS16_MWA16_TEXTRAM, &sys16_textram },
-	{ 0x440000, 0x440fff, SYS16_MWA16_SPRITERAM, &sys16_spriteram },
-	{ 0x840000, 0x840fff, SYS16_MWA16_PALETTERAM, &paletteram16 },
-	{ 0xc40000, 0xc40001, sys16_coinctrl_w },
-	{ 0xffc000, 0xffffff, SYS16_MWA16_WORKINGRAM, &sys16_workingram },
-MEMORY_END
+	AM_RANGE(0xc60000, 0xc60001) AM_READ(MRA16_NOP) /* What is this? */
+	AM_RANGE(0xffc400, 0xffc401) AM_READ(sdi_skip_r)
+	AM_RANGE(0xffc000, 0xffffff) AM_READWRITE(SYS16_MRA16_WORKINGRAM, SYS16_MWA16_WORKINGRAM) AM_BASE(&sys16_workingram)
+ADDRESS_MAP_END
 
 /***************************************************************************/
 
@@ -5194,7 +4958,7 @@ static MACHINE_DRIVER_START( sdi )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(system16)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(sdi_readmem,sdi_writemem)
+	MDRV_CPU_PROGRAM_MAP(sdi_map, 0)
 
 	MDRV_MACHINE_INIT(sdi)
 MACHINE_DRIVER_END
@@ -5269,33 +5033,24 @@ static READ16_HANDLER( shinobi_skip_r ){
 	return sys16_workingram[0x301c/2];
 }
 
-static MEMORY_READ16_START( shinobi_readmem )
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x400000, 0x40ffff, SYS16_MRA16_TILERAM },
-	{ 0x410000, 0x410fff, SYS16_MRA16_TEXTRAM },
-	{ 0x440000, 0x440fff, SYS16_MRA16_SPRITERAM },
-	{ 0x840000, 0x840fff, SYS16_MRA16_PALETTERAM },
-	{ 0xc41002, 0xc41003, input_port_0_word_r }, /* player1 */
-	{ 0xc41006, 0xc41007, input_port_1_word_r }, /* player2 */
-	{ 0xc41000, 0xc41001, input_port_2_word_r }, /* service */
-	{ 0xc42002, 0xc42003, input_port_3_word_r },/* dip1 */
-	{ 0xc42000, 0xc42001, input_port_4_word_r }, /* dip2 */
-	{ 0xc43000, 0xc43001, MRA16_NOP },
-	{ 0xfff01c, 0xfff01d, shinobi_skip_r },
-	{ 0xffc000, 0xffffff, SYS16_MRA16_WORKINGRAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( shinobi_writemem )
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x400000, 0x40ffff, SYS16_MWA16_TILERAM, &sys16_tileram },
-	{ 0x410000, 0x410fff, SYS16_MWA16_TEXTRAM, &sys16_textram },
-	{ 0x440000, 0x440fff, SYS16_MWA16_SPRITERAM, &sys16_spriteram },
-	{ 0x840000, 0x840fff, SYS16_MWA16_PALETTERAM, &paletteram16 },
-	{ 0xc40000, 0xc40001, sys16_coinctrl_w },
-	{ 0xc43000, 0xc43fff, MWA16_NOP },
-	{ 0xfe0006, 0xfe0007, sound_command_w },
-	{ 0xffc000, 0xffffff, SYS16_MWA16_WORKINGRAM, &sys16_workingram },
-MEMORY_END
+static ADDRESS_MAP_START( shinobi_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x400000, 0x40ffff) AM_READWRITE(SYS16_MRA16_TILERAM, SYS16_MWA16_TILERAM) AM_BASE(&sys16_tileram)
+	AM_RANGE(0x410000, 0x410fff) AM_READWRITE(SYS16_MRA16_TEXTRAM, SYS16_MWA16_TEXTRAM) AM_BASE(&sys16_textram)
+	AM_RANGE(0x440000, 0x440fff) AM_READWRITE(SYS16_MRA16_SPRITERAM, SYS16_MWA16_SPRITERAM) AM_BASE(&sys16_spriteram)
+	AM_RANGE(0x840000, 0x840fff) AM_READWRITE(SYS16_MRA16_PALETTERAM, SYS16_MWA16_PALETTERAM) AM_BASE(&paletteram16)
+	AM_RANGE(0xc40000, 0xc40001) AM_WRITE(sys16_coinctrl_w)
+	AM_RANGE(0xc41002, 0xc41003) AM_READ(input_port_0_word_r) /* player1 */
+	AM_RANGE(0xc41006, 0xc41007) AM_READ(input_port_1_word_r) /* player2 */
+	AM_RANGE(0xc41000, 0xc41001) AM_READ(input_port_2_word_r) /* service */
+	AM_RANGE(0xc42002, 0xc42003) AM_READ(input_port_3_word_r)/* dip1 */
+	AM_RANGE(0xc42000, 0xc42001) AM_READ(input_port_4_word_r) /* dip2 */
+	AM_RANGE(0xc43000, 0xc43001) AM_READ(MRA16_NOP)
+	AM_RANGE(0xc43000, 0xc43fff) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0xfe0006, 0xfe0007) AM_WRITE(sound_command_w)
+	AM_RANGE(0xfff01c, 0xfff01d) AM_READ(shinobi_skip_r)
+	AM_RANGE(0xffc000, 0xffffff) AM_READWRITE(SYS16_MRA16_WORKINGRAM, SYS16_MWA16_WORKINGRAM) AM_BASE(&sys16_workingram)
+ADDRESS_MAP_END
 
 /***************************************************************************/
 
@@ -5351,7 +5106,7 @@ static MACHINE_DRIVER_START( shinobi )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(system16_7759b)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(shinobi_readmem,shinobi_writemem)
+	MDRV_CPU_PROGRAM_MAP(shinobi_map, 0)
 
 	MDRV_MACHINE_INIT(shinobi)
 
@@ -5436,30 +5191,21 @@ ROM_END
 
 /***************************************************************************/
 
-static MEMORY_READ16_START( shinobl_readmem )
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x400000, 0x40ffff, SYS16_MRA16_TILERAM },
-	{ 0x410000, 0x410fff, SYS16_MRA16_TEXTRAM },
-	{ 0x440000, 0x440fff, SYS16_MRA16_SPRITERAM },
-	{ 0x840000, 0x840fff, SYS16_MRA16_PALETTERAM },
-	{ 0xc41002, 0xc41003, input_port_0_word_r }, /* player1 */
-	{ 0xc41006, 0xc41007, input_port_1_word_r }, /* player2 */
-	{ 0xc41000, 0xc41001, input_port_2_word_r }, /* service */
-	{ 0xc42000, 0xc42001, input_port_3_word_r }, /* dip1 */
-	{ 0xc42002, 0xc42003, input_port_4_word_r }, /* dip2 */
-	{ 0xffc000, 0xffffff, SYS16_MRA16_WORKINGRAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( shinobl_writemem )
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x400000, 0x40ffff, SYS16_MWA16_TILERAM, &sys16_tileram },
-	{ 0x410000, 0x410fff, SYS16_MWA16_TEXTRAM, &sys16_textram },
-	{ 0x440000, 0x440fff, SYS16_MWA16_SPRITERAM, &sys16_spriteram },
-	{ 0x840000, 0x840fff, SYS16_MWA16_PALETTERAM, &paletteram16 },
-	{ 0xc40000, 0xc40001, sound_command_nmi_w },
-	{ 0xc40002, 0xc40003, sys16_3d_coinctrl_w },
-	{ 0xffc000, 0xffffff, SYS16_MWA16_WORKINGRAM, &sys16_workingram },
-MEMORY_END
+static ADDRESS_MAP_START( shinobl_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x400000, 0x40ffff) AM_READWRITE(SYS16_MRA16_TILERAM, SYS16_MWA16_TILERAM) AM_BASE(&sys16_tileram)
+	AM_RANGE(0x410000, 0x410fff) AM_READWRITE(SYS16_MRA16_TEXTRAM, SYS16_MWA16_TEXTRAM) AM_BASE(&sys16_textram)
+	AM_RANGE(0x440000, 0x440fff) AM_READWRITE(SYS16_MRA16_SPRITERAM, SYS16_MWA16_SPRITERAM) AM_BASE(&sys16_spriteram)
+	AM_RANGE(0x840000, 0x840fff) AM_READWRITE(SYS16_MRA16_PALETTERAM, SYS16_MWA16_PALETTERAM) AM_BASE(&paletteram16)
+	AM_RANGE(0xc40000, 0xc40001) AM_WRITE(sound_command_nmi_w)
+	AM_RANGE(0xc40002, 0xc40003) AM_WRITE(sys16_3d_coinctrl_w)
+	AM_RANGE(0xc41002, 0xc41003) AM_READ(input_port_0_word_r) /* player1 */
+	AM_RANGE(0xc41006, 0xc41007) AM_READ(input_port_1_word_r) /* player2 */
+	AM_RANGE(0xc41000, 0xc41001) AM_READ(input_port_2_word_r) /* service */
+	AM_RANGE(0xc42000, 0xc42001) AM_READ(input_port_3_word_r) /* dip1 */
+	AM_RANGE(0xc42002, 0xc42003) AM_READ(input_port_4_word_r) /* dip2 */
+	AM_RANGE(0xffc000, 0xffffff) AM_READWRITE(SYS16_MRA16_WORKINGRAM, SYS16_MWA16_WORKINGRAM) AM_BASE(&sys16_workingram)
+ADDRESS_MAP_END
 
 /***************************************************************************/
 
@@ -5487,37 +5233,28 @@ static MACHINE_DRIVER_START( shinobl )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(system16_7751)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(shinobl_readmem,shinobl_writemem)
+	MDRV_CPU_PROGRAM_MAP(shinobl_map, 0)
 
 	MDRV_MACHINE_INIT(shinobl)
 MACHINE_DRIVER_END
 
 /***************************************************************************/
 
-static MEMORY_READ16_START( sonicbom_readmem )
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x400000, 0x40ffff, SYS16_MRA16_TILERAM },
-	{ 0x410000, 0x410fff, SYS16_MRA16_TEXTRAM },
-	{ 0x440000, 0x440fff, SYS16_MRA16_SPRITERAM },
-	{ 0x840000, 0x840fff, SYS16_MRA16_PALETTERAM },
-	{ 0xc41002, 0xc41003, input_port_0_word_r }, /* player1 */
-	{ 0xc41006, 0xc41007, input_port_1_word_r }, /* player2 */
-	{ 0xc41000, 0xc41001, input_port_2_word_r }, /* service */
-	{ 0xc42002, 0xc42003, input_port_3_word_r }, /* dip1 */
-	{ 0xc42000, 0xc42001, input_port_4_word_r }, /* dip2 */
-	{ 0xffc000, 0xffffff, SYS16_MRA16_WORKINGRAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( sonicbom_writemem )
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x400000, 0x40ffff, SYS16_MWA16_TILERAM, &sys16_tileram },
-	{ 0x410000, 0x410fff, SYS16_MWA16_TEXTRAM, &sys16_textram },
-	{ 0x440000, 0x440fff, SYS16_MWA16_SPRITERAM, &sys16_spriteram },
-	{ 0x840000, 0x840fff, SYS16_MWA16_PALETTERAM, &paletteram16 },
-	{ 0x123406, 0x123407, sound_command_w }, /* sonicbom */
-	{ 0xfe0006, 0xfe0007, sound_command_w }, /* tetris */
-	{ 0xffc000, 0xffffff, SYS16_MWA16_WORKINGRAM, &sys16_workingram },
-MEMORY_END
+static ADDRESS_MAP_START( sonicbom_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x400000, 0x40ffff) AM_READWRITE(SYS16_MRA16_TILERAM, SYS16_MWA16_TILERAM) AM_BASE(&sys16_tileram)
+	AM_RANGE(0x410000, 0x410fff) AM_READWRITE(SYS16_MRA16_TEXTRAM, SYS16_MWA16_TEXTRAM) AM_BASE(&sys16_textram)
+	AM_RANGE(0x440000, 0x440fff) AM_READWRITE(SYS16_MRA16_SPRITERAM, SYS16_MWA16_SPRITERAM) AM_BASE(&sys16_spriteram)
+	AM_RANGE(0x840000, 0x840fff) AM_READWRITE(SYS16_MRA16_PALETTERAM, SYS16_MWA16_PALETTERAM) AM_BASE(&paletteram16)
+	AM_RANGE(0x123406, 0x123407) AM_WRITE(sound_command_w) /* sonicbom */
+	AM_RANGE(0xc41002, 0xc41003) AM_READ(input_port_0_word_r) /* player1 */
+	AM_RANGE(0xc41006, 0xc41007) AM_READ(input_port_1_word_r) /* player2 */
+	AM_RANGE(0xc41000, 0xc41001) AM_READ(input_port_2_word_r) /* service */
+	AM_RANGE(0xc42002, 0xc42003) AM_READ(input_port_3_word_r) /* dip1 */
+	AM_RANGE(0xc42000, 0xc42001) AM_READ(input_port_4_word_r) /* dip2 */
+	AM_RANGE(0xfe0006, 0xfe0007) AM_WRITE(sound_command_w) /* tetris */
+	AM_RANGE(0xffc000, 0xffffff) AM_READWRITE(SYS16_MRA16_WORKINGRAM, SYS16_MWA16_WORKINGRAM) AM_BASE(&sys16_workingram)
+ADDRESS_MAP_END
 
 
 static MACHINE_INIT( sonicbom )
@@ -5569,7 +5306,7 @@ static MACHINE_DRIVER_START( sonicbom )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(system16_7759b)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(sonicbom_readmem,sonicbom_writemem)
+	MDRV_CPU_PROGRAM_MAP(sonicbom_map, 0)
 
 	MDRV_MACHINE_INIT(sonicbom)
 MACHINE_DRIVER_END
@@ -5664,35 +5401,24 @@ ROM_END
 
 /***************************************************************************/
 
-static MEMORY_READ16_START( tetris_readmem )
-	{ 0x000000, 0x01ffff, MRA16_ROM },
-	{ 0x400000, 0x40ffff, SYS16_MRA16_TILERAM },
-	{ 0x410000, 0x410fff, SYS16_MRA16_TEXTRAM },
-	{ 0x418000, 0x41803f, SYS16_MRA16_EXTRAM2 },
-	{ 0x440000, 0x440fff, SYS16_MRA16_SPRITERAM },
-	{ 0x840000, 0x840fff, SYS16_MRA16_PALETTERAM },
-	{ 0xc41002, 0xc41003, input_port_0_word_r }, /* player1 */
-	{ 0xc41006, 0xc41007, input_port_1_word_r }, /* player2 */
-	{ 0xc41000, 0xc41001, input_port_2_word_r }, /* service */
-	{ 0xc42002, 0xc42003, input_port_3_word_r }, /* dip1 */
-	{ 0xc42000, 0xc42001, input_port_4_word_r }, /* dip2 */
-	{ 0xc80000, 0xc80001, MRA16_NOP },
-	{ 0xffc000, 0xffffff, SYS16_MRA16_WORKINGRAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( tetris_writemem )
-	{ 0x000000, 0x01ffff, MWA16_ROM },
-	{ 0x400000, 0x40ffff, SYS16_MWA16_TILERAM, &sys16_tileram },
-	{ 0x410000, 0x410fff, SYS16_MWA16_TEXTRAM, &sys16_textram },
-	{ 0x418000, 0x41803f, SYS16_MWA16_EXTRAM2, &sys16_extraram2 },
-	{ 0x440000, 0x440fff, SYS16_MWA16_SPRITERAM, &sys16_spriteram },
-	{ 0x840000, 0x840fff, SYS16_MWA16_PALETTERAM, &paletteram16 },
-	{ 0xc40000, 0xc40001, sys16_coinctrl_w },
-	{ 0xc42006, 0xc42007, sound_command_w },
-	{ 0xc43034, 0xc43035, MWA16_NOP },
-	{ 0xc80000, 0xc80001, MWA16_NOP },
-	{ 0xffc000, 0xffffff, SYS16_MWA16_WORKINGRAM, &sys16_workingram },
-MEMORY_END
+static ADDRESS_MAP_START( tetris_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x01ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x400000, 0x40ffff) AM_READWRITE(SYS16_MRA16_TILERAM, SYS16_MWA16_TILERAM) AM_BASE(&sys16_tileram)
+	AM_RANGE(0x410000, 0x410fff) AM_READWRITE(SYS16_MRA16_TEXTRAM, SYS16_MWA16_TEXTRAM) AM_BASE(&sys16_textram)
+	AM_RANGE(0x418000, 0x41803f) AM_READWRITE(SYS16_MRA16_EXTRAM2, SYS16_MWA16_EXTRAM2) AM_BASE(&sys16_extraram2)
+	AM_RANGE(0x440000, 0x440fff) AM_READWRITE(SYS16_MRA16_SPRITERAM, SYS16_MWA16_SPRITERAM) AM_BASE(&sys16_spriteram)
+	AM_RANGE(0x840000, 0x840fff) AM_READWRITE(SYS16_MRA16_PALETTERAM, SYS16_MWA16_PALETTERAM) AM_BASE(&paletteram16)
+	AM_RANGE(0xc40000, 0xc40001) AM_WRITE(sys16_coinctrl_w)
+	AM_RANGE(0xc41002, 0xc41003) AM_READ(input_port_0_word_r) /* player1 */
+	AM_RANGE(0xc41006, 0xc41007) AM_READ(input_port_1_word_r) /* player2 */
+	AM_RANGE(0xc41000, 0xc41001) AM_READ(input_port_2_word_r) /* service */
+	AM_RANGE(0xc42002, 0xc42003) AM_READ(input_port_3_word_r) /* dip1 */
+	AM_RANGE(0xc42000, 0xc42001) AM_READ(input_port_4_word_r) /* dip2 */
+	AM_RANGE(0xc42006, 0xc42007) AM_WRITE(sound_command_w)
+	AM_RANGE(0xc43034, 0xc43035) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0xc80000, 0xc80001) AM_READWRITE(MRA16_NOP, MWA16_NOP)
+	AM_RANGE(0xffc000, 0xffffff) AM_READWRITE(SYS16_MRA16_WORKINGRAM, SYS16_MWA16_WORKINGRAM) AM_BASE(&sys16_workingram)
+ADDRESS_MAP_END
 
 /***************************************************************************/
 
@@ -5754,7 +5480,7 @@ static MACHINE_DRIVER_START( tetris )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(system16)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(tetris_readmem,tetris_writemem)
+	MDRV_CPU_PROGRAM_MAP(tetris_map, 0)
 
 	MDRV_MACHINE_INIT(tetris)
 MACHINE_DRIVER_END
@@ -5797,33 +5523,24 @@ static READ16_HANDLER( timscanr_skip_r ){
 	return sys16_workingram[0x000c/2];
 }
 
-static MEMORY_READ16_START( timscanr_readmem )
-	{ 0x000000, 0x02ffff, MRA16_ROM },
-	{ 0x400000, 0x40ffff, SYS16_MRA16_TILERAM },
-	{ 0x410000, 0x410fff, SYS16_MRA16_TEXTRAM },
-	{ 0x440000, 0x440fff, SYS16_MRA16_SPRITERAM },
-	{ 0x840000, 0x840fff, SYS16_MRA16_PALETTERAM },
-	{ 0xc41002, 0xc41003, input_port_0_word_r }, /* player1 */
-	{ 0xc41006, 0xc41007, input_port_1_word_r },/* player2 */
-	{ 0xc41000, 0xc41001, input_port_2_word_r }, /* service */
-	{ 0xc42002, 0xc42003, input_port_3_word_r },/* dip1 */
-	{ 0xc42000, 0xc42001, input_port_4_word_r }, /* dip2 */
-	{ 0xc41004, 0xc41005, input_port_5_word_r }, /* dip3 */
-	{ 0xffc00c, 0xffc00d, timscanr_skip_r },
-	{ 0xffc000, 0xffffff, SYS16_MRA16_WORKINGRAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( timscanr_writemem )
-	{ 0x000000, 0x02ffff, MWA16_ROM },
-	{ 0x400000, 0x40ffff, SYS16_MWA16_TILERAM, &sys16_tileram },
-	{ 0x410000, 0x410fff, SYS16_MWA16_TEXTRAM, &sys16_textram },
-	{ 0x440000, 0x440fff, SYS16_MWA16_SPRITERAM, &sys16_spriteram },
-	{ 0x840000, 0x840fff, SYS16_MWA16_PALETTERAM, &paletteram16 },
-	{ 0xc40000, 0xc40001, sys16_coinctrl_w },
-	{ 0xfe0006, 0xfe0007, sound_command_w },
-	{ 0xfe0020, 0xfe003f, MWA16_NOP },
-	{ 0xffc000, 0xffffff, SYS16_MWA16_WORKINGRAM, &sys16_workingram },
-MEMORY_END
+static ADDRESS_MAP_START( timscanr_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x02ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x400000, 0x40ffff) AM_READWRITE(SYS16_MRA16_TILERAM, SYS16_MWA16_TILERAM) AM_BASE(&sys16_tileram)
+	AM_RANGE(0x410000, 0x410fff) AM_READWRITE(SYS16_MRA16_TEXTRAM, SYS16_MWA16_TEXTRAM) AM_BASE(&sys16_textram)
+	AM_RANGE(0x440000, 0x440fff) AM_READWRITE(SYS16_MRA16_SPRITERAM, SYS16_MWA16_SPRITERAM) AM_BASE(&sys16_spriteram)
+	AM_RANGE(0x840000, 0x840fff) AM_READWRITE(SYS16_MRA16_PALETTERAM, SYS16_MWA16_PALETTERAM) AM_BASE(&paletteram16)
+	AM_RANGE(0xc40000, 0xc40001) AM_WRITE(sys16_coinctrl_w)
+	AM_RANGE(0xc41002, 0xc41003) AM_READ(input_port_0_word_r) /* player1 */
+	AM_RANGE(0xc41006, 0xc41007) AM_READ(input_port_1_word_r)/* player2 */
+	AM_RANGE(0xc41000, 0xc41001) AM_READ(input_port_2_word_r) /* service */
+	AM_RANGE(0xc42002, 0xc42003) AM_READ(input_port_3_word_r)/* dip1 */
+	AM_RANGE(0xc42000, 0xc42001) AM_READ(input_port_4_word_r) /* dip2 */
+	AM_RANGE(0xc41004, 0xc41005) AM_READ(input_port_5_word_r) /* dip3 */
+	AM_RANGE(0xfe0006, 0xfe0007) AM_WRITE(sound_command_w)
+	AM_RANGE(0xfe0020, 0xfe003f) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0xffc00c, 0xffc00d) AM_READ(timscanr_skip_r)
+	AM_RANGE(0xffc000, 0xffffff) AM_READWRITE(SYS16_MRA16_WORKINGRAM, SYS16_MWA16_WORKINGRAM) AM_BASE(&sys16_workingram)
+ADDRESS_MAP_END
 
 /***************************************************************************/
 
@@ -5915,7 +5632,7 @@ static MACHINE_DRIVER_START( timscanr )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(system16_7759b)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(timscanr_readmem,timscanr_writemem)
+	MDRV_CPU_PROGRAM_MAP(timscanr_map, 0)
 
 	MDRV_MACHINE_INIT(timscanr)
 MACHINE_DRIVER_END
@@ -5951,34 +5668,25 @@ ROM_END
 
 /***************************************************************************/
 
-static MEMORY_READ16_START( toryumon_readmem )
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x400000, 0x40ffff, SYS16_MRA16_TILERAM },
-	{ 0x410000, 0x410fff, SYS16_MRA16_TEXTRAM },
-	{ 0x440000, 0x440fff, SYS16_MRA16_SPRITERAM },
-	{ 0x840000, 0x840fff, SYS16_MRA16_PALETTERAM },
-	{ 0xe41002, 0xe41003, input_port_0_word_r }, /* player1 */
-	{ 0xe41004, 0xe41005, MRA16_NOP },
-	{ 0xe41006, 0xe41007, input_port_1_word_r }, /* player2 */
-	{ 0xe41000, 0xe41001, input_port_2_word_r }, /* service */
-	{ 0xe42002, 0xe42003, input_port_3_word_r }, /* dip1 */
-	{ 0xe42000, 0xe42001, input_port_4_word_r }, /* dip2 */
-	{ 0xff0000, 0xffffff, SYS16_MRA16_WORKINGRAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( toryumon_writemem )
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x3e2000, 0x3e2003, sys16_tilebank_w },
-	{ 0x400000, 0x40ffff, SYS16_MWA16_TILERAM, &sys16_tileram },
-	{ 0x410000, 0x410fff, SYS16_MWA16_TEXTRAM, &sys16_textram },
-	{ 0x440000, 0x440fff, SYS16_MWA16_SPRITERAM, &sys16_spriteram },
-	{ 0x840000, 0x840fff, SYS16_MWA16_PALETTERAM, &paletteram16 },
-	{ 0xe40000, 0xe40001, sys16_coinctrl_w },
-	{ 0xe43000, 0xe43fff, MWA16_NOP },
-	{ 0xfe0006, 0xfe0007, sound_command_w },
-	{ 0xfe0020, 0xfe003f, MWA16_NOP }, /* config regs */
-	{ 0xff0000, 0xffffff, SYS16_MWA16_WORKINGRAM, &sys16_workingram },
-MEMORY_END
+static ADDRESS_MAP_START( toryumon_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x3e2000, 0x3e2003) AM_WRITE(sys16_tilebank_w)
+	AM_RANGE(0x400000, 0x40ffff) AM_READWRITE(SYS16_MRA16_TILERAM, SYS16_MWA16_TILERAM) AM_BASE(&sys16_tileram)
+	AM_RANGE(0x410000, 0x410fff) AM_READWRITE(SYS16_MRA16_TEXTRAM, SYS16_MWA16_TEXTRAM) AM_BASE(&sys16_textram)
+	AM_RANGE(0x440000, 0x440fff) AM_READWRITE(SYS16_MRA16_SPRITERAM, SYS16_MWA16_SPRITERAM) AM_BASE(&sys16_spriteram)
+	AM_RANGE(0x840000, 0x840fff) AM_READWRITE(SYS16_MRA16_PALETTERAM, SYS16_MWA16_PALETTERAM) AM_BASE(&paletteram16)
+	AM_RANGE(0xe40000, 0xe40001) AM_WRITE(sys16_coinctrl_w)
+	AM_RANGE(0xe41002, 0xe41003) AM_READ(input_port_0_word_r) /* player1 */
+	AM_RANGE(0xe41004, 0xe41005) AM_READ(MRA16_NOP)
+	AM_RANGE(0xe41006, 0xe41007) AM_READ(input_port_1_word_r) /* player2 */
+	AM_RANGE(0xe41000, 0xe41001) AM_READ(input_port_2_word_r) /* service */
+	AM_RANGE(0xe42002, 0xe42003) AM_READ(input_port_3_word_r) /* dip1 */
+	AM_RANGE(0xe42000, 0xe42001) AM_READ(input_port_4_word_r) /* dip2 */
+	AM_RANGE(0xe43000, 0xe43fff) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0xfe0006, 0xfe0007) AM_WRITE(sound_command_w)
+	AM_RANGE(0xfe0020, 0xfe003f) AM_WRITE(MWA16_NOP) /* config regs */
+	AM_RANGE(0xff0000, 0xffffff) AM_READWRITE(SYS16_MRA16_WORKINGRAM, SYS16_MWA16_WORKINGRAM) AM_BASE(&sys16_workingram)
+ADDRESS_MAP_END
 
 /***************************************************************************/
 
@@ -6028,7 +5736,7 @@ static MACHINE_DRIVER_START( toryumon )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(system16_7759b)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(toryumon_readmem,toryumon_writemem)
+	MDRV_CPU_PROGRAM_MAP(toryumon_map, 0)
 
 	MDRV_MACHINE_INIT(toryumon)
 MACHINE_DRIVER_END
@@ -6101,30 +5809,21 @@ static READ16_HANDLER( tt_io_player1_r ){ return input_port_0_r( offset ) << 8; 
 static READ16_HANDLER( tt_io_player2_r ){ return input_port_1_r( offset ) << 8; }
 static READ16_HANDLER( tt_io_service_r ){ return input_port_2_r( offset ) << 8; }
 
-static MEMORY_READ16_START( tturf_readmem )
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x2001e6, 0x2001e7, tt_io_service_r },
-	{ 0x2001e8, 0x2001e9, tt_io_player1_r },
-	{ 0x2001ea, 0x2001eb, tt_io_player2_r },
-	{ 0x200000, 0x203fff, SYS16_MRA16_EXTRAM },
-	{ 0x300000, 0x300fff, SYS16_MRA16_SPRITERAM },
-	{ 0x400000, 0x40ffff, SYS16_MRA16_TILERAM },
-	{ 0x410000, 0x410fff, SYS16_MRA16_TEXTRAM },
-	{ 0x500000, 0x500fff, SYS16_MRA16_PALETTERAM },
-	{ 0x602002, 0x602003, input_port_3_word_r }, /* dip1 */
-	{ 0x602000, 0x602001, input_port_4_word_r }, /* dip2 */
-MEMORY_END
-
-static MEMORY_WRITE16_START( tturf_writemem )
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x200000, 0x203fff, SYS16_MWA16_EXTRAM, &sys16_extraram },
-	{ 0x300000, 0x300fff, SYS16_MWA16_SPRITERAM, &sys16_spriteram },
-	{ 0x400000, 0x40ffff, SYS16_MWA16_TILERAM, &sys16_tileram },
-	{ 0x410000, 0x410fff, SYS16_MWA16_TEXTRAM, &sys16_textram },
-	{ 0x500000, 0x500fff, SYS16_MWA16_PALETTERAM, &paletteram16 },
-	{ 0x600000, 0x600001, sys16_coinctrl_w },
-	{ 0xff0020, 0xff003f, MWA16_NOP }, /* config regs */
-MEMORY_END
+static ADDRESS_MAP_START( tturf_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x2001e6, 0x2001e7) AM_READ(tt_io_service_r)
+	AM_RANGE(0x2001e8, 0x2001e9) AM_READ(tt_io_player1_r)
+	AM_RANGE(0x2001ea, 0x2001eb) AM_READ(tt_io_player2_r)
+	AM_RANGE(0x200000, 0x203fff) AM_READWRITE(SYS16_MRA16_EXTRAM, SYS16_MWA16_EXTRAM) AM_BASE(&sys16_extraram)
+	AM_RANGE(0x300000, 0x300fff) AM_READWRITE(SYS16_MRA16_SPRITERAM, SYS16_MWA16_SPRITERAM) AM_BASE(&sys16_spriteram)
+	AM_RANGE(0x400000, 0x40ffff) AM_READWRITE(SYS16_MRA16_TILERAM, SYS16_MWA16_TILERAM) AM_BASE(&sys16_tileram)
+	AM_RANGE(0x410000, 0x410fff) AM_READWRITE(SYS16_MRA16_TEXTRAM, SYS16_MWA16_TEXTRAM) AM_BASE(&sys16_textram)
+	AM_RANGE(0x500000, 0x500fff) AM_READWRITE(SYS16_MRA16_PALETTERAM, SYS16_MWA16_PALETTERAM) AM_BASE(&paletteram16)
+	AM_RANGE(0x600000, 0x600001) AM_WRITE(sys16_coinctrl_w)
+	AM_RANGE(0x602002, 0x602003) AM_READ(input_port_3_word_r) /* dip1 */
+	AM_RANGE(0x602000, 0x602001) AM_READ(input_port_4_word_r) /* dip2 */
+	AM_RANGE(0xff0020, 0xff003f) AM_WRITE(MWA16_NOP) /* config regs */
+ADDRESS_MAP_END
 
 /***************************************************************************/
 
@@ -6169,7 +5868,7 @@ static WRITE16_HANDLER( tturfu_mcu_sound_trigger_w )
 			code = (data >> 8) & 0xFF;
 
 		soundlatch_w(0, code);
-		cpu_set_irq_line(1, 0, HOLD_LINE);
+		cpunum_set_input_line(1, 0, HOLD_LINE);
 	}
 }
 static WRITE16_HANDLER( tturf_mcu_sound_trigger_w )
@@ -6186,7 +5885,7 @@ static WRITE16_HANDLER( tturf_mcu_sound_trigger_w )
 			code = (data >> 8) & 0xFF;
 
 		soundlatch_w(0, code);
-		cpu_set_irq_line(1, 0, HOLD_LINE);
+		cpunum_set_input_line(1, 0, HOLD_LINE);
 	}
 }
 
@@ -6197,7 +5896,7 @@ static MACHINE_INIT( tturf ){
 	sys16_sprite_draw = 1;
 	sys16_update_proc = type0_sys16_textram;
 
-	install_mem_write16_handler(0, 0x2001d6, 0x2001e5, tturf_mcu_sound_trigger_w );
+	memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x2001d6, 0x2001e5, 0, 0, tturf_mcu_sound_trigger_w );
 
 }
 
@@ -6211,7 +5910,7 @@ static MACHINE_INIT( tturfu ){
 	sys16_obj_bank = bank;
 	sys16_sprite_draw = 1;
 	sys16_update_proc = type0_sys16_textram;
-	install_mem_write16_handler(0, 0x2001d6, 0x2001e5, tturfu_mcu_sound_trigger_w );
+	memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x2001d6, 0x2001e5, 0, 0, tturfu_mcu_sound_trigger_w );
 }
 
 /***************************************************************************/
@@ -6253,7 +5952,7 @@ static MACHINE_DRIVER_START( tturf )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(system16_7759b)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(tturf_readmem,tturf_writemem)
+	MDRV_CPU_PROGRAM_MAP(tturf_map, 0)
 
 	MDRV_MACHINE_INIT(tturf)
 MACHINE_DRIVER_END
@@ -6297,39 +5996,28 @@ ROM_END
 
 /***************************************************************************/
 
-static MEMORY_READ16_START( tturfbl_readmem )
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x2001e6, 0x2001e7, tt_io_service_r },
-	{ 0x2001e8, 0x2001e9, tt_io_player1_r },
-	{ 0x2001ea, 0x2001eb, tt_io_player2_r },
-	{ 0x200000, 0x203fff, SYS16_MRA16_EXTRAM },
-	{ 0x300000, 0x300fff, SYS16_MRA16_SPRITERAM },
-	{ 0x400000, 0x40ffff, SYS16_MRA16_TILERAM },
-	{ 0x410000, 0x410fff, SYS16_MRA16_TEXTRAM },
-	{ 0x500000, 0x500fff, SYS16_MRA16_PALETTERAM },
-	{ 0x600002, 0x600003, input_port_3_word_r }, /* dip1 */
-	{ 0x600000, 0x600001, input_port_4_word_r }, /* dip2 */
-	{ 0x601002, 0x601003, input_port_0_word_r }, /* player1 */
-	{ 0x601004, 0x601005, input_port_1_word_r }, /* player2 */
-	{ 0x601000, 0x601001, input_port_2_word_r }, /* service */
-	{ 0x602002, 0x602003, input_port_3_word_r }, /* dip1 */
-	{ 0x602000, 0x602001, input_port_4_word_r }, /* dip2 */
-	{ 0xc46000, 0xc4601f, SYS16_MRA16_EXTRAM3 },
-MEMORY_END
-
-static MEMORY_WRITE16_START( tturfbl_writemem )
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x200000, 0x203fff, SYS16_MWA16_EXTRAM, &sys16_extraram },
-	{ 0x300000, 0x300fff, SYS16_MWA16_SPRITERAM, &sys16_spriteram },
-	{ 0x400000, 0x40ffff, SYS16_MWA16_TILERAM, &sys16_tileram },
-	{ 0x410000, 0x410fff, SYS16_MWA16_TEXTRAM, &sys16_textram },
-	{ 0x500000, 0x500fff, SYS16_MWA16_PALETTERAM, &paletteram16 },
-	{ 0x600000, 0x600001, sys16_coinctrl_w },
-	{ 0x600006, 0x600007, sound_command_w },
-	{ 0xc44000, 0xc44001, MWA16_NOP },
-	{ 0xc46000, 0xc4601f, SYS16_MWA16_EXTRAM3, &sys16_extraram3 },
-	{ 0xff0020, 0xff003f, MWA16_NOP }, /* config regs */
-MEMORY_END
+static ADDRESS_MAP_START( tturfbl_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x2001e6, 0x2001e7) AM_READ(tt_io_service_r)
+	AM_RANGE(0x2001e8, 0x2001e9) AM_READ(tt_io_player1_r)
+	AM_RANGE(0x2001ea, 0x2001eb) AM_READ(tt_io_player2_r)
+	AM_RANGE(0x200000, 0x203fff) AM_READWRITE(SYS16_MRA16_EXTRAM, SYS16_MWA16_EXTRAM) AM_BASE(&sys16_extraram)
+	AM_RANGE(0x300000, 0x300fff) AM_READWRITE(SYS16_MRA16_SPRITERAM, SYS16_MWA16_SPRITERAM) AM_BASE(&sys16_spriteram)
+	AM_RANGE(0x400000, 0x40ffff) AM_READWRITE(SYS16_MRA16_TILERAM, SYS16_MWA16_TILERAM) AM_BASE(&sys16_tileram)
+	AM_RANGE(0x410000, 0x410fff) AM_READWRITE(SYS16_MRA16_TEXTRAM, SYS16_MWA16_TEXTRAM) AM_BASE(&sys16_textram)
+	AM_RANGE(0x500000, 0x500fff) AM_READWRITE(SYS16_MRA16_PALETTERAM, SYS16_MWA16_PALETTERAM) AM_BASE(&paletteram16)
+	AM_RANGE(0x600002, 0x600003) AM_READ(input_port_3_word_r) /* dip1 */
+	AM_RANGE(0x600000, 0x600001) AM_READWRITE(input_port_4_word_r, sys16_coinctrl_w)	/* dip2 */
+	AM_RANGE(0x600006, 0x600007) AM_WRITE(sound_command_w)
+	AM_RANGE(0x601002, 0x601003) AM_READ(input_port_0_word_r) /* player1 */
+	AM_RANGE(0x601004, 0x601005) AM_READ(input_port_1_word_r) /* player2 */
+	AM_RANGE(0x601000, 0x601001) AM_READ(input_port_2_word_r) /* service */
+	AM_RANGE(0x602002, 0x602003) AM_READ(input_port_3_word_r) /* dip1 */
+	AM_RANGE(0x602000, 0x602001) AM_READ(input_port_4_word_r) /* dip2 */
+	AM_RANGE(0xc44000, 0xc44001) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0xc46000, 0xc4601f) AM_READWRITE(SYS16_MRA16_EXTRAM3, SYS16_MWA16_EXTRAM3) AM_BASE(&sys16_extraram3)
+	AM_RANGE(0xff0020, 0xff003f) AM_WRITE(MWA16_NOP) /* config regs */
+ADDRESS_MAP_END
 
 /***************************************************************************/
 
@@ -6392,12 +6080,12 @@ static MACHINE_DRIVER_START( tturfbl )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(system16_7759b)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(tturfbl_readmem,tturfbl_writemem)
+	MDRV_CPU_PROGRAM_MAP(tturfbl_map, 0)
 
 	MDRV_CPU_MODIFY("sound")
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(tturfbl_sound_readmem,tturfbl_sound_writemem)
-	MDRV_CPU_PORTS(tturfbl_sound_readport,tturfbl_sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(tturfbl_sound_map, 0)
+	MDRV_CPU_IO_MAP(tturfbl_sound_portmap, 0)
 
 	MDRV_SOUND_REMOVE("7759")
 	MDRV_SOUND_ADD_TAG("5205", MSM5205, tturfbl_msm5205_interface)
@@ -6459,35 +6147,26 @@ ROM_END
 
 /***************************************************************************/
 
-static MEMORY_READ16_START( wb3_readmem )
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x400000, 0x40ffff, SYS16_MRA16_TILERAM },
-	{ 0x410000, 0x410fff, SYS16_MRA16_TEXTRAM },
-	{ 0x440000, 0x440fff, SYS16_MRA16_SPRITERAM },
-	{ 0x840000, 0x840fff, SYS16_MRA16_PALETTERAM },
-	{ 0xc41002, 0xc41003, input_port_0_word_r }, /* player1 */
-	{ 0xc41006, 0xc41007, input_port_1_word_r }, /* player2 */
-	{ 0xc41000, 0xc41001, input_port_2_word_r }, /* service */
-	{ 0xc42002, 0xc42003, input_port_3_word_r }, /* dip1 */
-	{ 0xc42000, 0xc42001, input_port_4_word_r }, /* dip2 */
-	{ 0xffc000, 0xffffff, SYS16_MRA16_WORKINGRAM },
-MEMORY_END
-
 static WRITE16_HANDLER( wb3_sound_command_w ){
 	if( ACCESSING_MSB ) sound_command_w(offset,data>>8,0xff00);
 }
 
-static MEMORY_WRITE16_START( wb3_writemem )
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x3f0000, 0x3fffff, sys16_tilebank_w },
-	{ 0x400000, 0x40ffff, SYS16_MWA16_TILERAM, &sys16_tileram },
-	{ 0x410000, 0x410fff, SYS16_MWA16_TEXTRAM, &sys16_textram },
-	{ 0x440000, 0x440fff, SYS16_MWA16_SPRITERAM, &sys16_spriteram },
-	{ 0x840000, 0x840fff, SYS16_MWA16_PALETTERAM, &paletteram16 },
-	{ 0xc40000, 0xc40001, sys16_coinctrl_w },
-	{ 0xffc008, 0xffc009, wb3_sound_command_w },
-	{ 0xffc000, 0xffffff, SYS16_MWA16_WORKINGRAM, &sys16_workingram },
-MEMORY_END
+static ADDRESS_MAP_START( wb3_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x3f0000, 0x3fffff) AM_WRITE(sys16_tilebank_w)
+	AM_RANGE(0x400000, 0x40ffff) AM_READWRITE(SYS16_MRA16_TILERAM, SYS16_MWA16_TILERAM) AM_BASE(&sys16_tileram)
+	AM_RANGE(0x410000, 0x410fff) AM_READWRITE(SYS16_MRA16_TEXTRAM, SYS16_MWA16_TEXTRAM) AM_BASE(&sys16_textram)
+	AM_RANGE(0x440000, 0x440fff) AM_READWRITE(SYS16_MRA16_SPRITERAM, SYS16_MWA16_SPRITERAM) AM_BASE(&sys16_spriteram)
+	AM_RANGE(0x840000, 0x840fff) AM_READWRITE(SYS16_MRA16_PALETTERAM, SYS16_MWA16_PALETTERAM) AM_BASE(&paletteram16)
+	AM_RANGE(0xc40000, 0xc40001) AM_WRITE(sys16_coinctrl_w)
+	AM_RANGE(0xc41002, 0xc41003) AM_READ(input_port_0_word_r) /* player1 */
+	AM_RANGE(0xc41006, 0xc41007) AM_READ(input_port_1_word_r) /* player2 */
+	AM_RANGE(0xc41000, 0xc41001) AM_READ(input_port_2_word_r) /* service */
+	AM_RANGE(0xc42002, 0xc42003) AM_READ(input_port_3_word_r) /* dip1 */
+	AM_RANGE(0xc42000, 0xc42001) AM_READ(input_port_4_word_r) /* dip2 */
+	AM_RANGE(0xffc008, 0xffc009) AM_WRITE(wb3_sound_command_w)
+	AM_RANGE(0xffc000, 0xffffff) AM_READWRITE(SYS16_MRA16_WORKINGRAM, SYS16_MWA16_WORKINGRAM) AM_BASE(&sys16_workingram)
+ADDRESS_MAP_END
 
 /***************************************************************************/
 
@@ -6547,7 +6226,7 @@ static MACHINE_DRIVER_START( wb3 )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(system16)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(wb3_readmem,wb3_writemem)
+	MDRV_CPU_PROGRAM_MAP(wb3_map, 0)
 
 	MDRV_MACHINE_INIT(wb3)
 MACHINE_DRIVER_END
@@ -6582,34 +6261,24 @@ ROM_END
 
 /***************************************************************************/
 
-static MEMORY_READ16_START( wb3bl_readmem )
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x400000, 0x40ffff, SYS16_MRA16_TILERAM },
-	{ 0x410000, 0x410fff, SYS16_MRA16_TEXTRAM },
-	{ 0x440000, 0x440fff, SYS16_MRA16_SPRITERAM },
-	{ 0x840000, 0x840fff, SYS16_MRA16_PALETTERAM },
-	{ 0xc41002, 0xc41003, input_port_0_word_r }, /* player1 */
-	{ 0xc41004, 0xc41005, input_port_1_word_r }, /* player2 */
-	{ 0xc41000, 0xc41001, input_port_2_word_r }, /* service */
-	{ 0xc42002, 0xc42003, input_port_3_word_r }, /* dip1 */
-	{ 0xc42000, 0xc42001, input_port_4_word_r }, /* dip2 */
-	{ 0xc46000, 0xc4601f, SYS16_MRA16_EXTRAM3 },
-	{ 0xff0000, 0xffffff, SYS16_MRA16_WORKINGRAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( wb3bl_writemem )
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x3f0000, 0x3fffff, sys16_tilebank_w },
-	{ 0x400000, 0x40ffff, SYS16_MWA16_TILERAM, &sys16_tileram },
-	{ 0x410000, 0x410fff, SYS16_MWA16_TEXTRAM, &sys16_textram },
-	{ 0x440000, 0x440fff, SYS16_MWA16_SPRITERAM, &sys16_spriteram },
-	{ 0x840000, 0x840fff, SYS16_MWA16_PALETTERAM, &paletteram16 },
-	{ 0xc40000, 0xc40001, sys16_coinctrl_w },
-	{ 0xc42006, 0xc42007, sound_command_w },
-	{ 0xc44000, 0xc44001, MWA16_NOP },
-	{ 0xc46000, 0xc4601f, SYS16_MWA16_EXTRAM3, &sys16_extraram3 },
-	{ 0xff0000, 0xffffff, SYS16_MWA16_WORKINGRAM, &sys16_workingram },
-MEMORY_END
+static ADDRESS_MAP_START( wb3bl_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x3f0000, 0x3fffff) AM_WRITE(sys16_tilebank_w)
+	AM_RANGE(0x400000, 0x40ffff) AM_READWRITE(SYS16_MRA16_TILERAM, SYS16_MWA16_TILERAM) AM_BASE(&sys16_tileram)
+	AM_RANGE(0x410000, 0x410fff) AM_READWRITE(SYS16_MRA16_TEXTRAM, SYS16_MWA16_TEXTRAM) AM_BASE(&sys16_textram)
+	AM_RANGE(0x440000, 0x440fff) AM_READWRITE(SYS16_MRA16_SPRITERAM, SYS16_MWA16_SPRITERAM) AM_BASE(&sys16_spriteram)
+	AM_RANGE(0x840000, 0x840fff) AM_READWRITE(SYS16_MRA16_PALETTERAM, SYS16_MWA16_PALETTERAM) AM_BASE(&paletteram16)
+	AM_RANGE(0xc40000, 0xc40001) AM_WRITE(sys16_coinctrl_w)
+	AM_RANGE(0xc41002, 0xc41003) AM_READ(input_port_0_word_r) /* player1 */
+	AM_RANGE(0xc41004, 0xc41005) AM_READ(input_port_1_word_r) /* player2 */
+	AM_RANGE(0xc41000, 0xc41001) AM_READ(input_port_2_word_r) /* service */
+	AM_RANGE(0xc42002, 0xc42003) AM_READ(input_port_3_word_r) /* dip1 */
+	AM_RANGE(0xc42000, 0xc42001) AM_READ(input_port_4_word_r) /* dip2 */
+	AM_RANGE(0xc42006, 0xc42007) AM_WRITE(sound_command_w)
+	AM_RANGE(0xc44000, 0xc44001) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0xc46000, 0xc4601f) AM_READWRITE(SYS16_MRA16_EXTRAM3, SYS16_MWA16_EXTRAM3) AM_BASE(&sys16_extraram3)
+	AM_RANGE(0xff0000, 0xffffff) AM_READWRITE(SYS16_MRA16_WORKINGRAM, SYS16_MWA16_WORKINGRAM) AM_BASE(&sys16_workingram)
+ADDRESS_MAP_END
 
 /***************************************************************************/
 
@@ -6678,7 +6347,7 @@ static MACHINE_DRIVER_START( wb3bl )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(system16)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(wb3bl_readmem,wb3bl_writemem)
+	MDRV_CPU_PROGRAM_MAP(wb3bl_map, 0)
 
 	MDRV_MACHINE_INIT(wb3bl)
 MACHINE_DRIVER_END
@@ -6724,32 +6393,23 @@ static READ16_HANDLER( ww_io_service_r ){
 	return input_port_2_word_r(offset,0) | (sys16_workingram[0x2082/2] & 0xff00);
 }
 
-static MEMORY_READ16_START( wrestwar_readmem )
-	{ 0x000000, 0x0bffff, MRA16_ROM },
-	{ 0x100000, 0x10ffff, SYS16_MRA16_TILERAM },
-	{ 0x110000, 0x111fff, SYS16_MRA16_TEXTRAM },
-	{ 0x200000, 0x200fff, SYS16_MRA16_SPRITERAM },
-	{ 0x300000, 0x300fff, SYS16_MRA16_PALETTERAM },
-	{ 0xc41002, 0xc41003, input_port_0_word_r }, /* player1 */
-	{ 0xc41006, 0xc41007, input_port_1_word_r }, /* player2 */
-	{ 0xc42002, 0xc42003, input_port_3_word_r }, /* dip1 */
-	{ 0xc42000, 0xc42001, input_port_4_word_r }, /* dip2 */
-	{ 0xffe082, 0xffe083, ww_io_service_r },
-	{ 0xffc000, 0xffffff, SYS16_MRA16_WORKINGRAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( wrestwar_writemem )
-	{ 0x000000, 0x0bffff, MWA16_ROM },
-	{ 0x100000, 0x10ffff, SYS16_MWA16_TILERAM, &sys16_tileram },
-	{ 0x110000, 0x111fff, SYS16_MWA16_TEXTRAM, &sys16_textram },
-	{ 0x200000, 0x200fff, SYS16_MWA16_SPRITERAM, &sys16_spriteram },
-	{ 0x300000, 0x300fff, SYS16_MWA16_PALETTERAM, &paletteram16 },
-	{ 0x400000, 0x400003, sys16_tilebank_w },
-	{ 0xc40000, 0xc40001, sys16_coinctrl_w },
-	{ 0xc43034, 0xc43035, MWA16_NOP },
-	{ 0xffe08e, 0xffe08f, sound_command_w },
-	{ 0xffc000, 0xffffff, SYS16_MWA16_WORKINGRAM, &sys16_workingram },
-MEMORY_END
+static ADDRESS_MAP_START( wrestwar_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x0bffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x100000, 0x10ffff) AM_READWRITE(SYS16_MRA16_TILERAM, SYS16_MWA16_TILERAM) AM_BASE(&sys16_tileram)
+	AM_RANGE(0x110000, 0x111fff) AM_READWRITE(SYS16_MRA16_TEXTRAM, SYS16_MWA16_TEXTRAM) AM_BASE(&sys16_textram)
+	AM_RANGE(0x200000, 0x200fff) AM_READWRITE(SYS16_MRA16_SPRITERAM, SYS16_MWA16_SPRITERAM) AM_BASE(&sys16_spriteram)
+	AM_RANGE(0x300000, 0x300fff) AM_READWRITE(SYS16_MRA16_PALETTERAM, SYS16_MWA16_PALETTERAM) AM_BASE(&paletteram16)
+	AM_RANGE(0x400000, 0x400003) AM_WRITE(sys16_tilebank_w)
+	AM_RANGE(0xc40000, 0xc40001) AM_WRITE(sys16_coinctrl_w)
+	AM_RANGE(0xc41002, 0xc41003) AM_READ(input_port_0_word_r) /* player1 */
+	AM_RANGE(0xc41006, 0xc41007) AM_READ(input_port_1_word_r) /* player2 */
+	AM_RANGE(0xc42002, 0xc42003) AM_READ(input_port_3_word_r) /* dip1 */
+	AM_RANGE(0xc42000, 0xc42001) AM_READ(input_port_4_word_r) /* dip2 */
+	AM_RANGE(0xc43034, 0xc43035) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0xffe082, 0xffe083) AM_READ(ww_io_service_r)
+	AM_RANGE(0xffe08e, 0xffe08f) AM_WRITE(sound_command_w)
+	AM_RANGE(0xffc000, 0xffffff) AM_READWRITE(SYS16_MRA16_WORKINGRAM, SYS16_MWA16_WORKINGRAM) AM_BASE(&sys16_workingram)
+ADDRESS_MAP_END
 
 /***************************************************************************/
 
@@ -6810,7 +6470,7 @@ static MACHINE_DRIVER_START( wrestwar )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(system16_7759b)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(wrestwar_readmem,wrestwar_writemem)
+	MDRV_CPU_PROGRAM_MAP(wrestwar_map, 0)
 
 	MDRV_MACHINE_INIT(wrestwar)
 MACHINE_DRIVER_END
@@ -6822,15 +6482,10 @@ MACHINE_DRIVER_END
 /* Dummy drivers for games that don't have a working clone and are protected */
 /*****************************************************************************/
 
-static MEMORY_READ16_START( sys16_dummy_readmem )
-	{ 0x000000, 0x0fffff, MRA16_ROM },
-	{ 0xff0000, 0xffffff, SYS16_MRA16_WORKINGRAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( sys16_dummy_writemem )
-	{ 0x000000, 0x0fffff, MWA16_ROM },
-	{ 0xff0000, 0xffffff, SYS16_MWA16_WORKINGRAM, &sys16_workingram },
-MEMORY_END
+static ADDRESS_MAP_START( sys16_dummy_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0xff0000, 0xffffff) AM_READWRITE(SYS16_MRA16_WORKINGRAM, SYS16_MWA16_WORKINGRAM) AM_BASE(&sys16_workingram)
+ADDRESS_MAP_END
 
 static MACHINE_INIT( sys16_dummy ){
 }
@@ -6846,7 +6501,7 @@ static MACHINE_DRIVER_START( s16dummy )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(system16)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(sys16_dummy_readmem,sys16_dummy_writemem)
+	MDRV_CPU_PROGRAM_MAP(sys16_dummy_map, 0)
 
 	MDRV_MACHINE_INIT(sys16_dummy)
 MACHINE_DRIVER_END
@@ -7059,7 +6714,7 @@ GAME( 1988, altbeas2,  altbeast, altbeas2, altbeast, altbeas2, ROT0,   "Sega",  
 GAMEX(1988, jyuohki,   altbeast, altbeast, altbeast, 0,        ROT0,   "Sega",    "Jyuohki (Japan)",           GAME_NOT_WORKING )
 
 GAME( 1989, bayroute,  0,        bayroute, bayroute, 0,        ROT0,   "Sunsoft / Sega", "Bay Route (set 1)" )
-GAMEX(1989, bayrouta,  bayroute, bayroute, bayroute, 0,        ROT0,   "Sunsoft / Sega", "Bay Route (set 2)", GAME_NOT_WORKING )
+GAME( 1989, bayrouta,  bayroute, bayroute_fd1094, bayroute, bayroute_fd1094, ROT0, "Sunsoft / Sega", "Bay Route (set 2) (FD1094 317-0116)" )
 GAMEX(1989, bayrtbl1,  bayroute, bayroute, bayroute, bayrtbl1, ROT0,   "bootleg", "Bay Route (bootleg set 1)", GAME_NOT_WORKING )
 GAMEX(1989, bayrtbl2,  bayroute, bayroute, bayroute, bayrtbl1, ROT0,   "bootleg", "Bay Route (bootleg set 2)", GAME_NOT_WORKING )
 /* Bullet */
@@ -7102,3 +6757,20 @@ GAMEX(1988, wb3a,      wb3,      wb3,      wb3,      0,        ROT0,   "Sega / W
 GAME( 1988, wb3bl,     wb3,      wb3bl,    wb3,      wb3bl,    ROT0,   "bootleg", "Wonder Boy III - Monster Lair (bootleg)" )
 GAME( 1989, wrestwar,  0,        wrestwar, wrestwar, wrestwar, ROT270, "Sega",    "Wrestle War" )
 
+
+static void sys16_driver_postload(void)
+{
+	if (tturfbl_soundbank >= 0)
+		tturfbl_soundbank_w(0, tturfbl_soundbank);
+}
+
+void sys16_driver_register_state(void)
+{
+	tturfbl_soundbank = -1;
+	tturfbl_soundbank_ptr = NULL;
+	state_save_register_int("sys16", 0, "tturfbl_sample_buffer", &sample_buffer);
+	state_save_register_int("sys16", 0, "tturfbl_sample_select", &sample_select);
+	state_save_register_int("sys16", 0, "tturfbl_soundbank", &tturfbl_soundbank);
+	state_save_register_func_postload(sys16_driver_postload);
+	sys16_upd7759_bank_register_state();
+}

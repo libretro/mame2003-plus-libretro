@@ -115,7 +115,9 @@ static unsigned samples_this_frame;
 	resample phase and filter history, and the accumulators, kept with a
 	save. Without them a loaded game renders a few samples more or less in
 	its first frame, and every sound chip stays that far off the run it was
-	saved from. Non-streamed sample playback (data pointers) is not saved.
+	saved from. Non-streamed sample playback (data pointers) is saved by the
+	sound system that owns the data, through mixer_get_sample_state() and
+	mixer_restore_sample().
 ***************************************************************************/
 
 static int ss_channels;
@@ -126,6 +128,11 @@ static INT32 ss_from_frequency[MIXER_MAX_CHANNELS], ss_lowpass_frequency[MIXER_M
 static INT32 ss_volume[MIXER_MAX_CHANNELS][2];
 static UINT32 ss_prev_mac[MIXER_MAX_CHANNELS][2];
 static INT32 ss_xprev[MIXER_MAX_CHANNELS][2][FILTER_ORDER_MAX];
+static INT32 ss_play_flags[MIXER_MAX_CHANNELS];
+static UINT32 ss_play_offset[MIXER_MAX_CHANNELS], ss_play_length[MIXER_MAX_CHANNELS];
+#define SS_PLAY_PLAYING		1
+#define SS_PLAY_LOOPING		2
+#define SS_PLAY_PAUSED		4
 
 static void mixer_channel_resample_set(struct mixer_channel_data *channel, unsigned from_frequency, unsigned lowpass_frequency, int restart);
 
@@ -144,6 +151,15 @@ static void mixer_presave(void)
 		ss_lowpass_frequency[ch] = channel->lowpass_frequency;
 		ss_volume[ch][0] = channel->left_volume;
 		ss_volume[ch][1] = channel->right_volume;
+		ss_play_flags[ch] = 0;
+		ss_play_offset[ch] = ss_play_length[ch] = 0;
+		if (!channel->is_stream && channel->data_start)
+		{
+			ss_play_flags[ch] = (channel->is_playing ? SS_PLAY_PLAYING : 0) |
+					(channel->is_looping ? SS_PLAY_LOOPING : 0) | (channel->is_paused ? SS_PLAY_PAUSED : 0);
+			ss_play_offset[ch] = (UINT8 *)channel->data_current - (UINT8 *)channel->data_start;
+			ss_play_length[ch] = (UINT8 *)channel->data_end - (UINT8 *)channel->data_start;
+		}
 		for (side = 0; side < 2; side++)
 		{
 			filter_state *state = side ? channel->right : channel->left;
@@ -170,6 +186,22 @@ static void mixer_postload(void)
 		channel->left_volume = ss_volume[ch][0];
 		channel->right_volume = ss_volume[ch][1];
 		channel->is_reset_requested = 0;
+
+		if (!channel->is_stream)
+		{
+			if (!(ss_play_flags[ch] & SS_PLAY_PLAYING))
+				channel->is_playing = 0;
+			else if (channel->data_start &&
+					(UINT32)((UINT8 *)channel->data_end - (UINT8 *)channel->data_start) == ss_play_length[ch] &&
+					ss_play_offset[ch] <= ss_play_length[ch])
+			{
+				channel->data_current = (UINT8 *)channel->data_start + ss_play_offset[ch];
+				channel->is_playing = 1;
+				channel->is_looping = (ss_play_flags[ch] & SS_PLAY_LOOPING) ? 1 : 0;
+				channel->is_paused = (ss_play_flags[ch] & SS_PLAY_PAUSED) ? 1 : 0;
+			}
+		}
+
 		for (side = 0; side < 2; side++)
 		{
 			filter_state *state = side ? channel->right : channel->left;
@@ -203,6 +235,9 @@ void mixer_register_state(void)
 		state_save_register_INT32("mixer", ch, "volume", ss_volume[ch], 2);
 		state_save_register_UINT32("mixer", ch, "filter mac", ss_prev_mac[ch], 2);
 		state_save_register_INT32("mixer", ch, "filter history", &ss_xprev[ch][0][0], 2 * FILTER_ORDER_MAX);
+		state_save_register_INT32("mixer", ch, "play flags", &ss_play_flags[ch], 1);
+		state_save_register_UINT32("mixer", ch, "play offset", &ss_play_offset[ch], 1);
+		state_save_register_UINT32("mixer", ch, "play length", &ss_play_length[ch], 1);
 	}
 	state_save_register_func_presave(mixer_presave);
 	state_save_register_func_postload(mixer_postload);
@@ -1318,6 +1353,35 @@ int mixer_is_sample_playing(int ch)
 
 	mixer_update_channel(channel, sound_scalebufferpos(samples_this_frame));
 	return channel->is_playing;
+}
+
+
+void mixer_get_sample_state(int ch, int *playing, int *looping, int *paused, UINT32 *pos)
+{
+	struct mixer_channel_data *channel = &mixer_channel[ch];
+
+	*playing = channel->is_playing;
+	*looping = channel->is_looping;
+	*paused = channel->is_paused;
+	*pos = channel->is_playing ? (UINT32)((UINT8 *)channel->data_current - (UINT8 *)channel->data_start) : 0;
+}
+
+void mixer_restore_sample(int ch, void *data, int len, int is_16bit, UINT32 pos, int playing, int looping, int paused)
+{
+	struct mixer_channel_data *channel = &mixer_channel[ch];
+
+	if (channel->is_stream)
+		return;
+	channel->is_paused = paused;
+	channel->is_playing = 0;
+	if (!playing || !data || pos > (UINT32)len)
+		return;
+	channel->data_start = data;
+	channel->data_current = (UINT8 *)data + pos;
+	channel->data_end = (UINT8 *)data + len;
+	channel->is_looping = looping;
+	channel->is_16bit = is_16bit;
+	channel->is_playing = 1;
 }
 
 

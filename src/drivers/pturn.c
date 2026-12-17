@@ -75,6 +75,7 @@ ROMS: All ROM labels say only "PROM" and a number.
 
 */
 #include "driver.h"
+#include "state.h"
 #include "sound/ay8910.h"
 #include "vidhrdw/generic.h"
 
@@ -84,6 +85,7 @@ static int fgbank=0;
 static int bgpalette=0;
 static int fgpalette=0;
 static int bgcolor=0;
+static int bg_scrollx, bg_scrolly;
 
 
 static UINT8 tile_lookup[0x10]=
@@ -170,7 +172,7 @@ VIDEO_UPDATE(pturn)
 }
 
 
-static WRITE_HANDLER( pturn_videoram_w )
+static WRITE8_HANDLER( pturn_videoram_w )
 {
 	videoram[offset]=data;
 	tilemap_mark_tile_dirty(pturn_fgmap,offset);
@@ -178,64 +180,72 @@ static WRITE_HANDLER( pturn_videoram_w )
 
 static int nmi_main, nmi_sub;
 
-static WRITE_HANDLER( nmi_main_enable_w )
+static void pturn_postload(void)
+{
+	tilemap_set_scrolly(pturn_bgmap, 0, (bg_scrollx>>5)*32*8);
+	tilemap_set_scrollx(pturn_bgmap, 0, bg_scrolly);
+}
+
+static WRITE8_HANDLER( nmi_main_enable_w )
 {
 	nmi_main = data;
 }
 
-static WRITE_HANDLER( nmi_sub_enable_w )
+static WRITE8_HANDLER( nmi_sub_enable_w )
 {
 	nmi_sub = data;
 }
 
-static WRITE_HANDLER(sound_w)
+static WRITE8_HANDLER(sound_w)
 {
 	soundlatch_w(0,data);
 }
 
 
-static WRITE_HANDLER(bgcolor_w)
+static WRITE8_HANDLER(bgcolor_w)
 {
 	bgcolor=data;
 }
 
-static WRITE_HANDLER(bg_scrollx_w)
+static WRITE8_HANDLER(bg_scrollx_w)
 {
+	bg_scrollx = data;
 	tilemap_set_scrolly(pturn_bgmap, 0, (data>>5)*32*8);
 	bgpalette=data&0x1f;
 	tilemap_mark_all_tiles_dirty(pturn_bgmap);
 }
 
-static WRITE_HANDLER(fgpalette_w)
+static WRITE8_HANDLER(fgpalette_w)
 {
 	fgpalette=data&0x1f;
 	tilemap_mark_all_tiles_dirty(pturn_fgmap);
 }
 
-static WRITE_HANDLER(bg_scrolly_w)
+static WRITE8_HANDLER(bg_scrolly_w)
 {
+	bg_scrolly = data;
 	tilemap_set_scrollx(pturn_bgmap, 0, data);
 }
 
-static WRITE_HANDLER(fgbank_w)
+static WRITE8_HANDLER(fgbank_w)
 {
 	fgbank=data&1;
 	tilemap_mark_all_tiles_dirty(pturn_fgmap);
 }
 
-static WRITE_HANDLER(bgbank_w)
+static WRITE8_HANDLER(bgbank_w)
 {
 	bgbank=data&1;
 	tilemap_mark_all_tiles_dirty(pturn_bgmap);
 }
 
-static WRITE_HANDLER(flip_w)
+static WRITE8_HANDLER(flip_w)
 {
 	flip_screen_set(data);
 }
 
 
-static READ_HANDLER (pturn_custom_r)
+static READ8_HANDLER (pturn_custom_r)
 {
 	int addr = (int)offset + 0xc800;
 
@@ -261,60 +271,43 @@ static READ_HANDLER (pturn_custom_r)
 }
 
 
-static MEMORY_READ_START( main_readmem )
-    { 0x0000, 0x7fff, MRA_ROM },
-	{ 0xc000, 0xc7ff, MRA_RAM },
-	{ 0xc800, 0xcfff, pturn_custom_r },
-	{ 0xdfe0, 0xdfe0, MRA_NOP },
-	{ 0xf000, 0xf0ff, MRA_RAM },
-	{ 0xf800, 0xf800, input_port_0_r },
-	{ 0xf801, 0xf801, input_port_1_r },
-	{ 0xf802, 0xf802, input_port_2_r },
-	{ 0xf804, 0xf804, input_port_4_r }, /* DSW2 */
-    { 0xf805, 0xf805, input_port_3_r }, /* DSW1 */
-	{ 0xf806, 0xf806, MRA_NOP },/* Protection related, ((val&3)==2) -> jump to 0 */
-MEMORY_END
+static ADDRESS_MAP_START( main_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+    AM_RANGE(0xc000, 0xc7ff) AM_RAM
+    AM_RANGE(0xc800, 0xcfff) AM_READWRITE(pturn_custom_r, MWA8_NOP)
+    AM_RANGE(0xdfe0, 0xdfe0) AM_NOP
+	AM_RANGE(0xe000, 0xe3ff) AM_WRITE(pturn_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0xe400, 0xe400) AM_WRITE(fgpalette_w)
+	AM_RANGE(0xe800, 0xe800) AM_WRITE(sound_w)
+    AM_RANGE(0xf000, 0xf0ff) AM_RAM AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xf400, 0xf400) AM_WRITE(bg_scrollx_w)
+    AM_RANGE(0xf800, 0xf800) AM_READWRITE(input_port_0_r, MWA8_NOP)
+    AM_RANGE(0xf801, 0xf801) AM_READWRITE(input_port_1_r, bgcolor_w)
+	AM_RANGE(0xf802, 0xf802) AM_READ(input_port_2_r)
+	AM_RANGE(0xf803, 0xf803) AM_WRITE(bg_scrolly_w)
+	AM_RANGE(0xf804, 0xf804) AM_READ(input_port_4_r) /* DSW2 */
+    AM_RANGE(0xf805, 0xf805) AM_READ(input_port_3_r) /* DSW1 */
+	AM_RANGE(0xf806, 0xf806) AM_READ(MRA8_NOP)/* Protection related, ((val&3)==2) -> jump to 0 */
+	AM_RANGE(0xfc00, 0xfc00) AM_WRITE(flip_w)
+	AM_RANGE(0xfc01, 0xfc01) AM_WRITE(nmi_main_enable_w)
+	AM_RANGE(0xfc02, 0xfc02) AM_WRITE(MWA8_NOP)/* Unknown */
+	AM_RANGE(0xfc03, 0xfc03) AM_WRITE(MWA8_NOP)/* Unknown */
+	AM_RANGE(0xfc04, 0xfc04) AM_WRITE(bgbank_w)
+	AM_RANGE(0xfc05, 0xfc05) AM_WRITE(fgbank_w)
+	AM_RANGE(0xfc06, 0xfc06) AM_WRITE(MWA8_NOP)/* Unknown */
+	AM_RANGE(0xfc07, 0xfc07) AM_WRITE(MWA8_NOP)/* Unknown */
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( main_writemem )
-    { 0x0000, 0x7fff, MWA_ROM },
-	{ 0xc000, 0xc7ff, MWA_RAM },
-	{ 0xc800, 0xcfff, MWA_NOP },
-	{ 0xdfe0, 0xdfe0, MWA_NOP },
-	{ 0xe000, 0xe3ff, pturn_videoram_w, &videoram },
-	{ 0xe400, 0xe400, fgpalette_w },
-	{ 0xe800, 0xe800, sound_w },
-	{ 0xf000, 0xf0ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0xf400, 0xf400, bg_scrollx_w },
-	{ 0xf800, 0xf800, MWA_NOP },
-	{ 0xf801, 0xf801, bgcolor_w },
-	{ 0xf803, 0xf803, bg_scrolly_w },
-	{ 0xfc00, 0xfc00, flip_w },
-	{ 0xfc01, 0xfc01, nmi_main_enable_w },
-	{ 0xfc02, 0xfc02, MWA_NOP },/* Unknown */
-	{ 0xfc03, 0xfc03, MWA_NOP },/* Unknown */
-	{ 0xfc04, 0xfc04, bgbank_w },
-	{ 0xfc05, 0xfc05, fgbank_w },
-	{ 0xfc06, 0xfc06, MWA_NOP },/* Unknown */
-	{ 0xfc07, 0xfc07, MWA_NOP },/* Unknown */
-MEMORY_END
-
-static MEMORY_READ_START( sub_readmem )
-    { 0x0000, 0x0fff, MRA_ROM },
-	{ 0x2000, 0x23ff, MRA_RAM },
-	{ 0x3000, 0x3000, soundlatch_r },
-	{ 0x4000, 0x4000, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( sub_writemem )
-    { 0x0000, 0x0fff, MWA_ROM },
-	{ 0x2000, 0x23ff, MWA_RAM },
-	{ 0x3000, 0x3000, nmi_sub_enable_w },
-	{ 0x4000, 0x4000, MWA_RAM },
-	{ 0x5000, 0x5000, AY8910_control_port_0_w },
-	{ 0x5001, 0x5001, AY8910_write_port_0_w },
-	{ 0x6000, 0x6000, AY8910_control_port_1_w },
-	{ 0x6001, 0x6001, AY8910_write_port_1_w },
-MEMORY_END
+static ADDRESS_MAP_START( sub_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x0fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+    AM_RANGE(0x2000, 0x23ff) AM_RAM
+    AM_RANGE(0x3000, 0x3000) AM_READWRITE(soundlatch_r, nmi_sub_enable_w)
+    AM_RANGE(0x4000, 0x4000) AM_RAM
+	AM_RANGE(0x5000, 0x5000) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x5001, 0x5001) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x6000, 0x6000) AM_WRITE(AY8910_control_port_1_w)
+	AM_RANGE(0x6001, 0x6001) AM_WRITE(AY8910_write_port_1_w)
+ADDRESS_MAP_END
 
 
 static struct GfxLayout charlayout =
@@ -430,7 +423,7 @@ static INTERRUPT_GEN( pturn_sub_intgen )
 {
 	if(nmi_sub)
 	{
-		cpu_set_irq_line(1,IRQ_LINE_NMI,PULSE_LINE);
+		cpunum_set_input_line(1,INPUT_LINE_NMI,PULSE_LINE);
 	}
 }
 
@@ -438,13 +431,24 @@ static INTERRUPT_GEN( pturn_main_intgen )
 {
 	if (nmi_main)
 	{
-		cpu_set_irq_line(0,IRQ_LINE_NMI,PULSE_LINE);
+		cpunum_set_input_line(0,INPUT_LINE_NMI,PULSE_LINE);
 	}
 }
 
 static MACHINE_INIT( pturn )
 {
 	soundlatch_clear_w(0,0);
+
+	state_save_register_int("pturn", 0, "bgbank", &bgbank);
+	state_save_register_int("pturn", 0, "fgbank", &fgbank);
+	state_save_register_int("pturn", 0, "bgpalette", &bgpalette);
+	state_save_register_int("pturn", 0, "fgpalette", &fgpalette);
+	state_save_register_int("pturn", 0, "bgcolor", &bgcolor);
+	state_save_register_int("pturn", 0, "bg_scrollx", &bg_scrollx);
+	state_save_register_int("pturn", 0, "bg_scrolly", &bg_scrolly);
+	state_save_register_int("pturn", 0, "nmi_main", &nmi_main);
+	state_save_register_int("pturn", 0, "nmi_sub", &nmi_sub);
+	state_save_register_func_postload(pturn_postload);
 }
 
 static struct AY8910interface ay8910_interface =
@@ -461,13 +465,13 @@ static struct AY8910interface ay8910_interface =
 
 static MACHINE_DRIVER_START( pturn )
 	MDRV_CPU_ADD(Z80, 12000000/3)
-	MDRV_CPU_MEMORY(main_readmem, main_writemem)
+	MDRV_CPU_PROGRAM_MAP(main_map, 0)
 	MDRV_CPU_VBLANK_INT(pturn_main_intgen,1)
 	MDRV_MACHINE_INIT(pturn)
 
 	MDRV_CPU_ADD(Z80, 12000000/3)
 	/* audio CPU */
-	MDRV_CPU_MEMORY(sub_readmem, sub_writemem)
+	MDRV_CPU_PROGRAM_MAP(sub_map, 0)
 	MDRV_CPU_VBLANK_INT(pturn_sub_intgen,3)
 
 	MDRV_FRAMES_PER_SECOND(60)

@@ -7,6 +7,7 @@
 ******************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "nb1413m3.h"
 
@@ -22,6 +23,7 @@ static int hyhoo_dispflag;
 static int hyhoo_flipscreen;
 static int hyhoo_flipx, hyhoo_flipy;
 static int hyhoo_screen_refresh;
+static int hyhoo_flipscreen_old = -1;
 
 static struct mame_bitmap *hyhoo_tmpbitmap;
 static unsigned short *hyhoo_videoram;
@@ -58,7 +60,7 @@ PALETTE_INIT( hyhoo )
 	}
 }
 
-WRITE_HANDLER( hyhoo_palette_w )
+WRITE8_HANDLER( hyhoo_palette_w )
 {
 	hyhoo_palette[offset & 0x0f] = (data ^ 0xff);
 }
@@ -91,7 +93,6 @@ void hyhoo_sizey_w(int data)
 
 void hyhoo_gfxflag1_w(int data)
 {
-	static int hyhoo_flipscreen_old = -1;
 
 	hyhoo_gfxflag1 = data;
 
@@ -347,6 +348,35 @@ void hyhoo_gfxdraw(void)
 	nb1413m3_busyflag = (nb1413m3_busyctr > 10000) ? 0 : 1;
 }
 
+
+static void hyhoo_video_postload(void)
+{
+	hyhoo_screen_refresh = 1;
+}
+
+static void hyhoo_register_state(void)
+{
+	state_save_register_int("hyhoo", 0, "hyhoo_scrolly", &hyhoo_scrolly);
+	state_save_register_int("hyhoo", 0, "hyhoo_drawx", &hyhoo_drawx);
+	state_save_register_int("hyhoo", 0, "hyhoo_drawy", &hyhoo_drawy);
+	state_save_register_int("hyhoo", 0, "hyhoo_sizex", &hyhoo_sizex);
+	state_save_register_int("hyhoo", 0, "hyhoo_sizey", &hyhoo_sizey);
+	state_save_register_int("hyhoo", 0, "hyhoo_radrx", &hyhoo_radrx);
+	state_save_register_int("hyhoo", 0, "hyhoo_radry", &hyhoo_radry);
+	state_save_register_int("hyhoo", 0, "hyhoo_gfxrom", &hyhoo_gfxrom);
+	state_save_register_int("hyhoo", 0, "hyhoo_gfxflag1", &hyhoo_gfxflag1);
+	state_save_register_int("hyhoo", 0, "hyhoo_gfxflag2", &hyhoo_gfxflag2);
+	state_save_register_int("hyhoo", 0, "hyhoo_dispflag", &hyhoo_dispflag);
+	state_save_register_int("hyhoo", 0, "hyhoo_flipscreen", &hyhoo_flipscreen);
+	state_save_register_int("hyhoo", 0, "hyhoo_flipx", &hyhoo_flipx);
+	state_save_register_int("hyhoo", 0, "hyhoo_flipy", &hyhoo_flipy);
+	state_save_register_int("hyhoo", 0, "hyhoo_flipscreen_old", &hyhoo_flipscreen_old);
+	state_save_register_UINT16("hyhoo", 0, "hyhoo_videoram", hyhoo_videoram, Machine->drv->screen_width * Machine->drv->screen_height);
+	state_save_register_UINT16("hyhoo", 0, "hyhoo_videoworkram", hyhoo_videoworkram, Machine->drv->screen_width * Machine->drv->screen_height);
+	state_save_register_UINT8("hyhoo", 0, "hyhoo_palette", hyhoo_palette, 0x10);
+	state_save_register_func_postload(hyhoo_video_postload);
+}
+
 /******************************************************************************
 
 
@@ -358,6 +388,7 @@ VIDEO_START( hyhoo )
 	if ((hyhoo_videoworkram = auto_malloc(Machine->drv->screen_width * Machine->drv->screen_height * sizeof(short))) == 0) return 1;
 	if ((hyhoo_palette = auto_malloc(0x10 * sizeof(char))) == 0) return 1;
 	memset(hyhoo_videoram, 0x0000, (Machine->drv->screen_width * Machine->drv->screen_height * sizeof(short)));
+	hyhoo_register_state();
 	return 0;
 }
 

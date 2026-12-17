@@ -42,7 +42,7 @@ static INTERRUPT_GEN( mainevt_interrupt )
 
 static int nmi_enable;
 
-static WRITE_HANDLER( dv_nmienable_w )
+static WRITE8_HANDLER( dv_nmienable_w )
 {
 	nmi_enable = data;
 }
@@ -54,14 +54,10 @@ static INTERRUPT_GEN( dv_interrupt )
 }
 
 
-WRITE_HANDLER( mainevt_bankswitch_w )
+WRITE8_HANDLER( mainevt_bankswitch_w )
 {
-	unsigned char *RAM = memory_region(REGION_CPU1);
-	int bankaddress;
-
 	/* bit 0-1 ROM bank select */
-	bankaddress = 0x10000 + (data & 0x03) * 0x2000;
-	cpu_setbank(1,&RAM[bankaddress]);
+	memory_set_bank(1, data & 0x03);
 
 	/* TODO: bit 5 = select work RAM or palette? */
 /*	palette_selected = data & 0x20;*/
@@ -74,7 +70,7 @@ WRITE_HANDLER( mainevt_bankswitch_w )
 	/* other bits unused */
 }
 
-WRITE_HANDLER( mainevt_coin_w )
+WRITE8_HANDLER( mainevt_coin_w )
 {
 	coin_counter_w(0,data & 0x10);
 	coin_counter_w(1,data & 0x20);
@@ -84,12 +80,12 @@ WRITE_HANDLER( mainevt_coin_w )
 	set_led_status(3,data & 0x08);
 }
 
-WRITE_HANDLER( mainevt_sh_irqtrigger_w )
+WRITE8_HANDLER( mainevt_sh_irqtrigger_w )
 {
-	cpu_set_irq_line_and_vector(1,0,HOLD_LINE,0xff);
+	cpunum_set_input_line_and_vector(1,0,HOLD_LINE,0xff);
 }
 
-WRITE_HANDLER( mainevt_sh_irqcontrol_w )
+WRITE8_HANDLER( mainevt_sh_irqcontrol_w )
 {
 	upd7759_reset_w(0, data & 2);
 	upd7759_start_w(0, data & 1);
@@ -97,12 +93,12 @@ WRITE_HANDLER( mainevt_sh_irqcontrol_w )
 	interrupt_enable_w(0,data & 4);
 }
 
-WRITE_HANDLER( devstor_sh_irqcontrol_w )
+WRITE8_HANDLER( devstor_sh_irqcontrol_w )
 {
 interrupt_enable_w(0,data & 4);
 }
 
-WRITE_HANDLER( mainevt_sh_bankswitch_w )
+WRITE8_HANDLER( mainevt_sh_bankswitch_w )
 {
 	int bank_A,bank_B;
 
@@ -117,7 +113,7 @@ WRITE_HANDLER( mainevt_sh_bankswitch_w )
 	upd7759_set_bank_base(0, ((data >> 4) & 0x03) * 0x20000);
 }
 
-WRITE_HANDLER( dv_sh_bankswitch_w )
+WRITE8_HANDLER( dv_sh_bankswitch_w )
 {
 	int bank_A,bank_B;
 
@@ -130,100 +126,76 @@ WRITE_HANDLER( dv_sh_bankswitch_w )
 }
 
 
-static MEMORY_READ_START( readmem )
-	{ 0x1f94, 0x1f94, input_port_0_r }, /* Coins */
-	{ 0x1f95, 0x1f95, input_port_1_r }, /* Player 1 */
-	{ 0x1f96, 0x1f96, input_port_2_r }, /* Player 2 */
-	{ 0x1f97, 0x1f97, input_port_5_r }, /* Dip 1 */
-	{ 0x1f98, 0x1f98, input_port_7_r }, /* Dip 3 */
-	{ 0x1f99, 0x1f99, input_port_3_r }, /* Player 3 */
-	{ 0x1f9a, 0x1f9a, input_port_4_r }, /* Player 4 */
-	{ 0x1f9b, 0x1f9b, input_port_6_r }, /* Dip 2 */
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x1f80, 0x1f80) AM_WRITE(mainevt_bankswitch_w)
+	AM_RANGE(0x1f84, 0x1f84) AM_WRITE(soundlatch_w)				/* probably */
+	AM_RANGE(0x1f88, 0x1f88) AM_WRITE(mainevt_sh_irqtrigger_w)	/* probably */
+	AM_RANGE(0x1f8c, 0x1f8d) AM_WRITE(MWA8_NOP)	/* ??? */
+	AM_RANGE(0x1f90, 0x1f90) AM_WRITE(mainevt_coin_w)	/* coin counters + lamps */
+	AM_RANGE(0x1f94, 0x1f94) AM_READ(input_port_0_r) /* Coins */
+	AM_RANGE(0x1f95, 0x1f95) AM_READ(input_port_1_r) /* Player 1 */
+	AM_RANGE(0x1f96, 0x1f96) AM_READ(input_port_2_r) /* Player 2 */
+	AM_RANGE(0x1f97, 0x1f97) AM_READ(input_port_5_r) /* Dip 1 */
+	AM_RANGE(0x1f98, 0x1f98) AM_READ(input_port_7_r) /* Dip 3 */
+	AM_RANGE(0x1f99, 0x1f99) AM_READ(input_port_3_r) /* Player 3 */
+	AM_RANGE(0x1f9a, 0x1f9a) AM_READ(input_port_4_r) /* Player 4 */
+	AM_RANGE(0x1f9b, 0x1f9b) AM_READ(input_port_6_r) /* Dip 2 */
 
-	{ 0x0000, 0x3fff, K052109_051960_r },
-	{ 0x4000, 0x5fff, MRA_RAM },
-	{ 0x6000, 0x7fff, MRA_BANK1 },
-	{ 0x8000, 0xffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem )
-	{ 0x1f80, 0x1f80, mainevt_bankswitch_w },
-	{ 0x1f84, 0x1f84, soundlatch_w },				/* probably */
-	{ 0x1f88, 0x1f88, mainevt_sh_irqtrigger_w },	/* probably */
-	{ 0x1f8c, 0x1f8d, MWA_NOP },	/* ??? */
-	{ 0x1f90, 0x1f90, mainevt_coin_w },	/* coin counters + lamps */
-
-	{ 0x0000, 0x3fff, K052109_051960_w },
-	{ 0x4000, 0x5dff, MWA_RAM },
-	{ 0x5e00, 0x5fff, paletteram_xBBBBBGGGGGRRRRR_swap_w, &paletteram },
- 	{ 0x6000, 0xffff, MWA_ROM },
-MEMORY_END
+	AM_RANGE(0x0000, 0x3fff) AM_READWRITE(K052109_051960_r, K052109_051960_w)
+	AM_RANGE(0x4000, 0x5fff) AM_READ(MRA8_RAM)
+	AM_RANGE(0x4000, 0x5dff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x5e00, 0x5fff) AM_WRITE(paletteram_xBBBBBGGGGGRRRRR_swap_w) AM_BASE(&paletteram)
+	AM_RANGE(0x6000, 0x7fff) AM_READ(MRA8_BANK1)
+ 	AM_RANGE(0x6000, 0xffff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xffff) AM_READ(MRA8_ROM)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( dv_readmem )
-	{ 0x1f94, 0x1f94, input_port_0_r }, /* Coins */
-	{ 0x1f95, 0x1f95, input_port_1_r }, /* Player 1 */
-	{ 0x1f96, 0x1f96, input_port_2_r }, /* Player 2 */
-	{ 0x1f97, 0x1f97, input_port_5_r }, /* Dip 1 */
-	{ 0x1f98, 0x1f98, input_port_7_r }, /* Dip 3 */
-	{ 0x1f9b, 0x1f9b, input_port_6_r }, /* Dip 2 */
-	{ 0x1fa0, 0x1fbf, K051733_r },
+static ADDRESS_MAP_START( dv_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x1f80, 0x1f80) AM_WRITE(mainevt_bankswitch_w)
+	AM_RANGE(0x1f84, 0x1f84) AM_WRITE(soundlatch_w)				/* probably */
+	AM_RANGE(0x1f88, 0x1f88) AM_WRITE(mainevt_sh_irqtrigger_w)	/* probably */
+	AM_RANGE(0x1f90, 0x1f90) AM_WRITE(mainevt_coin_w)	/* coin counters + lamps */
+	AM_RANGE(0x1f94, 0x1f94) AM_READ(input_port_0_r) /* Coins */
+	AM_RANGE(0x1f95, 0x1f95) AM_READ(input_port_1_r) /* Player 1 */
+	AM_RANGE(0x1f96, 0x1f96) AM_READ(input_port_2_r) /* Player 2 */
+	AM_RANGE(0x1f97, 0x1f97) AM_READ(input_port_5_r) /* Dip 1 */
+	AM_RANGE(0x1f98, 0x1f98) AM_READ(input_port_7_r) /* Dip 3 */
+	AM_RANGE(0x1f9b, 0x1f9b) AM_READ(input_port_6_r) /* Dip 2 */
+	AM_RANGE(0x1fb2, 0x1fb2) AM_WRITE(dv_nmienable_w)
+	AM_RANGE(0x1fa0, 0x1fbf) AM_READWRITE(K051733_r, K051733_w)
 
-	{ 0x0000, 0x3fff, K052109_051960_r },
-	{ 0x4000, 0x5fff, MRA_RAM },
-	{ 0x6000, 0x7fff, MRA_BANK1 },
-	{ 0x8000, 0xffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( dv_writemem )
-	{ 0x1f80, 0x1f80, mainevt_bankswitch_w },
-	{ 0x1f84, 0x1f84, soundlatch_w },				/* probably */
-	{ 0x1f88, 0x1f88, mainevt_sh_irqtrigger_w },	/* probably */
-	{ 0x1f90, 0x1f90, mainevt_coin_w },	/* coin counters + lamps */
-	{ 0x1fb2, 0x1fb2, dv_nmienable_w },
-	{ 0x1fa0, 0x1fbf, K051733_w },
-
-	{ 0x0000, 0x3fff, K052109_051960_w },
-	{ 0x4000, 0x5dff, MWA_RAM },
-	{ 0x5e00, 0x5fff, paletteram_xBBBBBGGGGGRRRRR_swap_w, &paletteram },
-	{ 0x6000, 0xffff, MWA_ROM },
-MEMORY_END
+	AM_RANGE(0x0000, 0x3fff) AM_READWRITE(K052109_051960_r, K052109_051960_w)
+	AM_RANGE(0x4000, 0x5fff) AM_READ(MRA8_RAM)
+	AM_RANGE(0x4000, 0x5dff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x5e00, 0x5fff) AM_WRITE(paletteram_xBBBBBGGGGGRRRRR_swap_w) AM_BASE(&paletteram)
+	AM_RANGE(0x6000, 0x7fff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0x6000, 0xffff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xffff) AM_READ(MRA8_ROM)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x83ff, MRA_RAM },
-	{ 0xa000, 0xa000, soundlatch_r },
-	{ 0xb000, 0xb00d, K007232_read_port_0_r },
-	{ 0xd000, 0xd000, upd7759_0_busy_r },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x83ff) AM_RAM
+	AM_RANGE(0xa000, 0xa000) AM_READ(soundlatch_r)
+	AM_RANGE(0xb000, 0xb00d) AM_READWRITE(K007232_read_port_0_r, K007232_write_port_0_w)
+	AM_RANGE(0x9000, 0x9000) AM_WRITE(upd7759_0_port_w)
+	AM_RANGE(0xd000, 0xd000) AM_READ(upd7759_0_busy_r)
+	AM_RANGE(0xe000, 0xe000) AM_WRITE(mainevt_sh_irqcontrol_w)
+	AM_RANGE(0xf000, 0xf000) AM_WRITE(mainevt_sh_bankswitch_w)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x83ff, MWA_RAM },
-	{ 0xb000, 0xb00d, K007232_write_port_0_w },
-	{ 0x9000, 0x9000, upd7759_0_port_w },
-	{ 0xe000, 0xe000, mainevt_sh_irqcontrol_w },
-	{ 0xf000, 0xf000, mainevt_sh_bankswitch_w },
-MEMORY_END
-
-static MEMORY_READ_START( dv_sound_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x83ff, MRA_RAM },
-	{ 0xa000, 0xa000, soundlatch_r },
-	{ 0xb000, 0xb00d, K007232_read_port_0_r },
-	{ 0xc001, 0xc001, YM2151_status_port_0_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( dv_sound_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x83ff, MWA_RAM },
-	{ 0xb000, 0xb00d, K007232_write_port_0_w },
-	{ 0xc000, 0xc000, YM2151_register_port_0_w },
-	{ 0xc001, 0xc001, YM2151_data_port_0_w },
-	{ 0xe000, 0xe000, devstor_sh_irqcontrol_w },
-	{ 0xf000, 0xf000, dv_sh_bankswitch_w },
-MEMORY_END
+static ADDRESS_MAP_START( dv_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x83ff) AM_RAM
+	AM_RANGE(0xa000, 0xa000) AM_READ(soundlatch_r)
+	AM_RANGE(0xb000, 0xb00d) AM_READWRITE(K007232_read_port_0_r, K007232_write_port_0_w)
+	AM_RANGE(0xc000, 0xc000) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0xc001, 0xc001) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0xe000, 0xe000) AM_WRITE(devstor_sh_irqcontrol_w)
+	AM_RANGE(0xf000, 0xf000) AM_WRITE(dv_sh_bankswitch_w)
+ADDRESS_MAP_END
 
 
 
@@ -719,12 +691,12 @@ static MACHINE_DRIVER_START( mainevt )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(HD6309, 3000000)	/* ?? */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(mainevt_interrupt,1)
 
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 3.579545 MHz */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,8)	/* ??? */
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -749,12 +721,12 @@ static MACHINE_DRIVER_START( devstors )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(HD6309, 3000000)	/* ?? */
-	MDRV_CPU_MEMORY(dv_readmem,dv_writemem)
+	MDRV_CPU_PROGRAM_MAP(dv_map, 0)
 	MDRV_CPU_VBLANK_INT(dv_interrupt,1)
 
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 3.579545 MHz */
-	MDRV_CPU_MEMORY(dv_sound_readmem,dv_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(dv_sound_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,4)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -1009,6 +981,7 @@ ROM_END
 
 static DRIVER_INIT( mainevt )
 {
+	memory_configure_bank(1, 0, 4, memory_region(REGION_CPU1) + 0x10000, 0x2000);
 	konami_rom_deinterleave_2(REGION_GFX1);
 	konami_rom_deinterleave_2(REGION_GFX2);
 }

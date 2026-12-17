@@ -60,30 +60,30 @@ extern UINT8 *omegaf_bg0_scroll_y;
 extern UINT8 *omegaf_bg1_scroll_y;
 extern UINT8 *omegaf_bg2_scroll_y;
 
-extern WRITE_HANDLER( omegaf_bg0_bank_w );
-extern WRITE_HANDLER( omegaf_bg1_bank_w );
-extern WRITE_HANDLER( omegaf_bg2_bank_w );
-extern READ_HANDLER( omegaf_bg0_videoram_r );
-extern READ_HANDLER( omegaf_bg1_videoram_r );
-extern READ_HANDLER( omegaf_bg2_videoram_r );
-extern WRITE_HANDLER( omegaf_bg0_videoram_w );
-extern WRITE_HANDLER( omegaf_bg1_videoram_w );
-extern WRITE_HANDLER( omegaf_bg2_videoram_w );
-extern WRITE_HANDLER( robokid_bg0_videoram_w );
-extern WRITE_HANDLER( robokid_bg1_videoram_w );
-extern WRITE_HANDLER( robokid_bg2_videoram_w );
-extern WRITE_HANDLER( omegaf_bg0_scrollx_w );
-extern WRITE_HANDLER( omegaf_bg1_scrollx_w );
-extern WRITE_HANDLER( omegaf_bg2_scrollx_w );
-extern WRITE_HANDLER( omegaf_bg0_scrolly_w );
-extern WRITE_HANDLER( omegaf_bg1_scrolly_w );
-extern WRITE_HANDLER( omegaf_bg2_scrolly_w );
-extern WRITE_HANDLER( omegaf_fgvideoram_w );
-extern WRITE_HANDLER( omegaf_bg0_enabled_w );
-extern WRITE_HANDLER( omegaf_bg1_enabled_w );
-extern WRITE_HANDLER( omegaf_bg2_enabled_w );
-extern WRITE_HANDLER( omegaf_sprite_overdraw_w );
-extern WRITE_HANDLER( omegaf_flipscreen_w );
+extern WRITE8_HANDLER( omegaf_bg0_bank_w );
+extern WRITE8_HANDLER( omegaf_bg1_bank_w );
+extern WRITE8_HANDLER( omegaf_bg2_bank_w );
+extern READ8_HANDLER( omegaf_bg0_videoram_r );
+extern READ8_HANDLER( omegaf_bg1_videoram_r );
+extern READ8_HANDLER( omegaf_bg2_videoram_r );
+extern WRITE8_HANDLER( omegaf_bg0_videoram_w );
+extern WRITE8_HANDLER( omegaf_bg1_videoram_w );
+extern WRITE8_HANDLER( omegaf_bg2_videoram_w );
+extern WRITE8_HANDLER( robokid_bg0_videoram_w );
+extern WRITE8_HANDLER( robokid_bg1_videoram_w );
+extern WRITE8_HANDLER( robokid_bg2_videoram_w );
+extern WRITE8_HANDLER( omegaf_bg0_scrollx_w );
+extern WRITE8_HANDLER( omegaf_bg1_scrollx_w );
+extern WRITE8_HANDLER( omegaf_bg2_scrollx_w );
+extern WRITE8_HANDLER( omegaf_bg0_scrolly_w );
+extern WRITE8_HANDLER( omegaf_bg1_scrolly_w );
+extern WRITE8_HANDLER( omegaf_bg2_scrolly_w );
+extern WRITE8_HANDLER( omegaf_fgvideoram_w );
+extern WRITE8_HANDLER( omegaf_bg0_enabled_w );
+extern WRITE8_HANDLER( omegaf_bg1_enabled_w );
+extern WRITE8_HANDLER( omegaf_bg2_enabled_w );
+extern WRITE8_HANDLER( omegaf_sprite_overdraw_w );
+extern WRITE8_HANDLER( omegaf_flipscreen_w );
 
 extern VIDEO_START( omegaf );
 extern VIDEO_START( robokid );
@@ -132,7 +132,7 @@ static DRIVER_INIT( omegaf )
 
 static INTERRUPT_GEN( omegaf_interrupt )
 {
-	cpu_set_irq_line_and_vector(0, 0, HOLD_LINE, 0xd7);	/* RST 10h */
+	cpunum_set_input_line_and_vector(0, 0, HOLD_LINE, 0xd7);	/* RST 10h */
 }
 
 
@@ -357,21 +357,19 @@ INPUT_PORTS_END
   Memory handlers
 **************************************************************************/
 
-static WRITE_HANDLER( omegaf_bankselect_w )
+static WRITE8_HANDLER( omegaf_bankselect_w )
 {
-	UINT8 *RAM = memory_region(REGION_CPU1);
-	int bankaddress;
-
 	if ( (data & 0x0f) != omegaf_bank_latch )
 	{
 		omegaf_bank_latch = data & 0x0f;
-
-		if (omegaf_bank_latch < 2)
-			bankaddress = omegaf_bank_latch * 0x4000;
-		else
-			bankaddress = 0x10000 + ( (omegaf_bank_latch - 2) * 0x4000);
-		cpu_setbank( 1, &RAM[bankaddress] );	 /* Select 16 banks of 16k */
+		memory_set_bank(1, omegaf_bank_latch);
 	}
+}
+
+static MACHINE_INIT( omegaf )
+{
+	memory_configure_bank(1, 0, 2, memory_region(REGION_CPU1), 0x4000);
+	memory_configure_bank(1, 2, 14, memory_region(REGION_CPU1) + 0x10000, 0x4000);
 }
 
 
@@ -379,134 +377,91 @@ static WRITE_HANDLER( omegaf_bankselect_w )
   Memory maps
 **************************************************************************/
 
-static MEMORY_READ_START( omegaf_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xc000, 0xc000, input_port_2_r },			/* system input */
-	{ 0xc001, 0xc001, input_port_0_r },			/* player 1 input */
-	{ 0xc002, 0xc002, input_port_1_r },			/* player 2 input */
-	{ 0xc003, 0xc003, input_port_3_r },			/* DSW 1 input */
-	{ 0xc004, 0xc004, input_port_4_r },			/* DSW 2 input */
-	{ 0xc005, 0xc005, MRA_NOP },
-	{ 0xc006, 0xc006, MRA_NOP },
-	{ 0xc100, 0xc105, MRA_RAM },
-	{ 0xc200, 0xc205, MRA_RAM },
-	{ 0xc300, 0xc305, MRA_RAM },
-	{ 0xc400, 0xc7ff, omegaf_bg0_videoram_r },	/* BG0 video RAM */
-	{ 0xc800, 0xcbff, omegaf_bg1_videoram_r },	/* BG1 video RAM */
-	{ 0xcc00, 0xcfff, omegaf_bg2_videoram_r },	/* BG2 video RAM */
-	{ 0xd000, 0xd7ff, MRA_RAM },				/* FG RAM */
-	{ 0xd800, 0xdfff, paletteram_r },			/* palette RAM */
-	{ 0xe000, 0xf9ff, MRA_RAM },				/* RAM */
-	{ 0xfa00, 0xffff, MRA_RAM },				/* sprite RAM */
-MEMORY_END
+static ADDRESS_MAP_START( omegaf_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0xc000, 0xc000) AM_READWRITE(input_port_2_r, soundlatch_w)	/* system input */
+	AM_RANGE(0xc001, 0xc001) AM_READWRITE(input_port_0_r, omegaf_flipscreen_w)	/* player 1 input */
+	AM_RANGE(0xc002, 0xc002) AM_READWRITE(input_port_1_r, omegaf_bankselect_w)	/* player 2 input */
+	AM_RANGE(0xc003, 0xc003) AM_READWRITE(input_port_3_r, omegaf_sprite_overdraw_w)	/* DSW 1 input */
+	AM_RANGE(0xc004, 0xc004) AM_READWRITE(input_port_4_r, MWA8_NOP)	/* DSW 2 input */ /* input protection */
+	AM_RANGE(0xc005, 0xc005) AM_NOP	/* input protection */
+	AM_RANGE(0xc006, 0xc006) AM_NOP	/* input protection */
+	AM_RANGE(0xc100, 0xc105) AM_READ(MRA8_RAM)
+	AM_RANGE(0xc100, 0xc101) AM_WRITE(omegaf_bg0_scrollx_w) AM_BASE(&omegaf_bg0_scroll_x)
+	AM_RANGE(0xc102, 0xc103) AM_WRITE(omegaf_bg0_scrolly_w) AM_BASE(&omegaf_bg0_scroll_y)
+	AM_RANGE(0xc104, 0xc104) AM_WRITE(omegaf_bg0_enabled_w)				/* BG0 enabled */
+	AM_RANGE(0xc105, 0xc105) AM_WRITE(omegaf_bg0_bank_w)					/* BG0 bank select */
+	AM_RANGE(0xc200, 0xc205) AM_READ(MRA8_RAM)
+	AM_RANGE(0xc200, 0xc201) AM_WRITE(omegaf_bg1_scrollx_w) AM_BASE(&omegaf_bg1_scroll_x)
+	AM_RANGE(0xc202, 0xc203) AM_WRITE(omegaf_bg1_scrolly_w) AM_BASE(&omegaf_bg1_scroll_y)
+	AM_RANGE(0xc204, 0xc204) AM_WRITE(omegaf_bg1_enabled_w)				/* BG1 enabled */
+	AM_RANGE(0xc205, 0xc205) AM_WRITE(omegaf_bg1_bank_w)					/* BG1 bank select */
+	AM_RANGE(0xc300, 0xc305) AM_READ(MRA8_RAM)
+	AM_RANGE(0xc300, 0xc301) AM_WRITE(omegaf_bg2_scrollx_w) AM_BASE(&omegaf_bg2_scroll_x)
+	AM_RANGE(0xc302, 0xc303) AM_WRITE(omegaf_bg2_scrolly_w) AM_BASE(&omegaf_bg2_scroll_y)
+	AM_RANGE(0xc304, 0xc304) AM_WRITE(omegaf_bg2_enabled_w)				/* BG2 enabled */
+	AM_RANGE(0xc305, 0xc305) AM_WRITE(omegaf_bg2_bank_w)					/* BG2 bank select */
+	AM_RANGE(0xc400, 0xc7ff) AM_READWRITE(omegaf_bg0_videoram_r, omegaf_bg0_videoram_w)	/* BG0 video RAM */
+	AM_RANGE(0xc800, 0xcbff) AM_READWRITE(omegaf_bg1_videoram_r, omegaf_bg1_videoram_w)	/* BG1 video RAM */
+	AM_RANGE(0xcc00, 0xcfff) AM_READWRITE(omegaf_bg2_videoram_r, omegaf_bg2_videoram_w)	/* BG2 video RAM */
+	AM_RANGE(0xd000, 0xd7ff) AM_READWRITE(MRA8_RAM, omegaf_fgvideoram_w) AM_BASE(&omegaf_fg_videoram)	/* FG RAM */
+	AM_RANGE(0xd800, 0xdfff) AM_READWRITE(paletteram_r, paletteram_RRRRGGGGBBBBxxxx_swap_w) AM_BASE(&paletteram)	/* palette RAM */
+	AM_RANGE(0xe000, 0xf9ff) AM_RAM	/* RAM */
+	AM_RANGE(0xfa00, 0xffff) AM_RAM AM_BASE(&spriteram) AM_SIZE(&spriteram_size)	/* sprite RAM */
+	AM_RANGE(0xc106, 0xc1ff) AM_ROM
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( omegaf_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xc000, soundlatch_w },
-	{ 0xc001, 0xc001, omegaf_flipscreen_w },
-	{ 0xc002, 0xc002, omegaf_bankselect_w },
-	{ 0xc003, 0xc003, omegaf_sprite_overdraw_w },
-	{ 0xc004, 0xc004, MWA_NOP },							/* input protection */
-	{ 0xc005, 0xc005, MWA_NOP },							/* input protection */
-	{ 0xc006, 0xc006, MWA_NOP },							/* input protection */
-	{ 0xc100, 0xc101, omegaf_bg0_scrollx_w, &omegaf_bg0_scroll_x },
-	{ 0xc102, 0xc103, omegaf_bg0_scrolly_w, &omegaf_bg0_scroll_y },
-	{ 0xc104, 0xc104, omegaf_bg0_enabled_w },				/* BG0 enabled */
-	{ 0xc105, 0xc105, omegaf_bg0_bank_w },					/* BG0 bank select */
-	{ 0xc200, 0xc201, omegaf_bg1_scrollx_w, &omegaf_bg1_scroll_x },
-	{ 0xc202, 0xc203, omegaf_bg1_scrolly_w, &omegaf_bg1_scroll_y },
-	{ 0xc204, 0xc204, omegaf_bg1_enabled_w },				/* BG1 enabled */
-	{ 0xc205, 0xc205, omegaf_bg1_bank_w },					/* BG1 bank select */
-	{ 0xc300, 0xc301, omegaf_bg2_scrollx_w, &omegaf_bg2_scroll_x },
-	{ 0xc302, 0xc303, omegaf_bg2_scrolly_w, &omegaf_bg2_scroll_y },
-	{ 0xc304, 0xc304, omegaf_bg2_enabled_w },				/* BG2 enabled */
-	{ 0xc305, 0xc305, omegaf_bg2_bank_w },					/* BG2 bank select */
-	{ 0xc400, 0xc7ff, omegaf_bg0_videoram_w },				/* BG0 video RAM */
-	{ 0xc800, 0xcbff, omegaf_bg1_videoram_w },				/* BG1 video RAM */
-	{ 0xcc00, 0xcfff, omegaf_bg2_videoram_w },				/* BG2 video RAM */
-	{ 0xd000, 0xd7ff, omegaf_fgvideoram_w, &omegaf_fg_videoram },
-	{ 0xd800, 0xdfff, paletteram_RRRRGGGGBBBBxxxx_swap_w, &paletteram },
-	{ 0xe000, 0xf9ff, MWA_RAM },							/* RAM */
-	{ 0xfa00, 0xffff, MWA_RAM, &spriteram, &spriteram_size },
-MEMORY_END
+static ADDRESS_MAP_START( robokid_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0xc000, 0xc7ff) AM_READWRITE(paletteram_r, paletteram_RRRRGGGGBBBBxxxx_swap_w) AM_BASE(&paletteram)	/* paletrte RAM */
+	AM_RANGE(0xc800, 0xcfff) AM_READWRITE(MRA8_RAM, omegaf_fgvideoram_w) AM_BASE(&omegaf_fg_videoram)	/* FG RAM */
+	AM_RANGE(0xd000, 0xd3ff) AM_READWRITE(omegaf_bg2_videoram_r, robokid_bg2_videoram_w)	/* BG2 video RAM */
+	AM_RANGE(0xd400, 0xd7ff) AM_READWRITE(omegaf_bg1_videoram_r, robokid_bg1_videoram_w)	/* BG1 video RAM */
+	AM_RANGE(0xd800, 0xdbff) AM_READWRITE(omegaf_bg0_videoram_r, robokid_bg0_videoram_w)	/* BG0 video RAM */
+	AM_RANGE(0xdc00, 0xdc00) AM_READWRITE(input_port_2_r, soundlatch_w)	/* system input */
+	AM_RANGE(0xdc01, 0xdc01) AM_READWRITE(input_port_0_r, omegaf_flipscreen_w)	/* player 1 input */
+	AM_RANGE(0xdc02, 0xdc02) AM_READWRITE(input_port_1_r, omegaf_bankselect_w)	/* player 2 input */
+	AM_RANGE(0xdc03, 0xdc03) AM_READWRITE(input_port_3_r, omegaf_sprite_overdraw_w)	/* DSW 1 input */
+	AM_RANGE(0xdc04, 0xdc04) AM_READ(input_port_4_r)			/* DSW 2 input */
+	AM_RANGE(0xdd00, 0xdd05) AM_READ(MRA8_RAM)
+	AM_RANGE(0xdd00, 0xdd01) AM_WRITE(omegaf_bg0_scrollx_w) AM_BASE(&omegaf_bg0_scroll_x)
+	AM_RANGE(0xdd02, 0xdd03) AM_WRITE(omegaf_bg0_scrolly_w) AM_BASE(&omegaf_bg0_scroll_y)
+	AM_RANGE(0xdd04, 0xdd04) AM_WRITE(omegaf_bg0_enabled_w)				/* BG0 enabled */
+	AM_RANGE(0xdd05, 0xdd05) AM_WRITE(omegaf_bg0_bank_w)					/* BG0 bank select */
+	AM_RANGE(0xde00, 0xde05) AM_READ(MRA8_RAM)
+	AM_RANGE(0xde00, 0xde01) AM_WRITE(omegaf_bg1_scrollx_w) AM_BASE(&omegaf_bg1_scroll_x)
+	AM_RANGE(0xde02, 0xde03) AM_WRITE(omegaf_bg1_scrolly_w) AM_BASE(&omegaf_bg1_scroll_y)
+	AM_RANGE(0xde04, 0xde04) AM_WRITE(omegaf_bg1_enabled_w)				/* BG1 enabled */
+	AM_RANGE(0xde05, 0xde05) AM_WRITE(omegaf_bg1_bank_w)					/* BG1 bank select */
+	AM_RANGE(0xdf00, 0xdf05) AM_READ(MRA8_RAM)
+	AM_RANGE(0xdf00, 0xdf01) AM_WRITE(omegaf_bg2_scrollx_w) AM_BASE(&omegaf_bg2_scroll_x)
+	AM_RANGE(0xdf02, 0xdf03) AM_WRITE(omegaf_bg2_scrolly_w) AM_BASE(&omegaf_bg2_scroll_y)
+	AM_RANGE(0xdf04, 0xdf04) AM_WRITE(omegaf_bg2_enabled_w)				/* BG2 enabled */
+	AM_RANGE(0xdf05, 0xdf05) AM_WRITE(omegaf_bg2_bank_w)					/* BG2 bank select */
+	AM_RANGE(0xe000, 0xf9ff) AM_RAM	/* RAM */
+	AM_RANGE(0xfa00, 0xffff) AM_RAM AM_BASE(&spriteram) AM_SIZE(&spriteram_size)	/* sprite RAM */
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( robokid_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xc000, 0xc7ff, paletteram_r },			/* paletrte RAM */
-	{ 0xc800, 0xcfff, MRA_RAM },				/* FG RAM */
-	{ 0xd000, 0xd3ff, omegaf_bg2_videoram_r },
-	{ 0xd400, 0xd7ff, omegaf_bg1_videoram_r },
-	{ 0xd800, 0xdbff, omegaf_bg0_videoram_r },
-	{ 0xdc00, 0xdc00, input_port_2_r },			/* system input */
-	{ 0xdc01, 0xdc01, input_port_0_r },			/* player 1 input */
-	{ 0xdc02, 0xdc02, input_port_1_r },			/* player 2 input */
-	{ 0xdc03, 0xdc03, input_port_3_r },			/* DSW 1 input */
-	{ 0xdc04, 0xdc04, input_port_4_r },			/* DSW 2 input */
-	{ 0xdd00, 0xdd05, MRA_RAM },
-	{ 0xde00, 0xde05, MRA_RAM },
-	{ 0xdf00, 0xdf05, MRA_RAM },
-	{ 0xe000, 0xf9ff, MRA_RAM },				/* RAM */
-	{ 0xfa00, 0xffff, MRA_RAM },				/* sprite RAM */
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xc7ff) AM_RAM
+	AM_RANGE(0xe000, 0xe000) AM_READWRITE(soundlatch_r, MWA8_NOP)
+	AM_RANGE(0xeff5, 0xeff6) AM_WRITE(MWA8_NOP)	/* sample frequency ??? */
+	AM_RANGE(0xefee, 0xefee) AM_NOP	/* chip command ?? */
+	AM_RANGE(0xf000, 0xf000) AM_WRITE(MWA8_NOP)	/* ???*/
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( robokid_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xc7ff, paletteram_RRRRGGGGBBBBxxxx_swap_w, &paletteram },
-	{ 0xc800, 0xcfff, omegaf_fgvideoram_w, &omegaf_fg_videoram },
-	{ 0xd000, 0xd3ff, robokid_bg2_videoram_w },				/* BG2 video RAM */
-	{ 0xd400, 0xd7ff, robokid_bg1_videoram_w },				/* BG1 video RAM */
-	{ 0xd800, 0xdbff, robokid_bg0_videoram_w },				/* BG0 video RAM */
-	{ 0xdc00, 0xdc00, soundlatch_w },
-	{ 0xdc01, 0xdc01, omegaf_flipscreen_w },
-	{ 0xdc02, 0xdc02, omegaf_bankselect_w },
-	{ 0xdc03, 0xdc03, omegaf_sprite_overdraw_w },
-	{ 0xdd00, 0xdd01, omegaf_bg0_scrollx_w, &omegaf_bg0_scroll_x },
-	{ 0xdd02, 0xdd03, omegaf_bg0_scrolly_w, &omegaf_bg0_scroll_y },
-	{ 0xdd04, 0xdd04, omegaf_bg0_enabled_w },				/* BG0 enabled */
-	{ 0xdd05, 0xdd05, omegaf_bg0_bank_w },					/* BG0 bank select */
-	{ 0xde00, 0xde01, omegaf_bg1_scrollx_w, &omegaf_bg1_scroll_x },
-	{ 0xde02, 0xde03, omegaf_bg1_scrolly_w, &omegaf_bg1_scroll_y },
-	{ 0xde04, 0xde04, omegaf_bg1_enabled_w },				/* BG1 enabled */
-	{ 0xde05, 0xde05, omegaf_bg1_bank_w },					/* BG1 bank select */
-	{ 0xdf00, 0xdf01, omegaf_bg2_scrollx_w, &omegaf_bg2_scroll_x },
-	{ 0xdf02, 0xdf03, omegaf_bg2_scrolly_w, &omegaf_bg2_scroll_y },
-	{ 0xdf04, 0xdf04, omegaf_bg2_enabled_w },				/* BG2 enabled */
-	{ 0xdf05, 0xdf05, omegaf_bg2_bank_w },					/* BG2 bank select */
-	{ 0xe000, 0xf9ff, MWA_RAM },							/* RAM */
-	{ 0xfa00, 0xffff, MWA_RAM, &spriteram, &spriteram_size },
-MEMORY_END
-
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0xbfff, MRA_ROM },
-	{ 0xc000, 0xc7ff, MRA_RAM },
-	{ 0xe000, 0xe000, soundlatch_r },
-	{ 0xefee, 0xefee, MRA_NOP },
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xc7ff, MWA_RAM },
-	{ 0xe000, 0xe000, MWA_NOP },
-	{ 0xeff5, 0xeff6, MWA_NOP },	/* sample frequency ??? */
-	{ 0xefee, 0xefee, MWA_NOP },	/* chip command ?? */
-	{ 0xf000, 0xf000, MWA_NOP },	/* ???*/
-MEMORY_END
-
-static PORT_READ_START( sound_readport )
-	{ 0x0000, 0x0000, YM2203_status_port_0_r },
-	{ 0x0001, 0x0001, YM2203_read_port_0_r },
-	{ 0x0080, 0x0080, YM2203_status_port_1_r },
-	{ 0x0081, 0x0081, YM2203_read_port_1_r },
-PORT_END
-
-static PORT_WRITE_START( sound_writeport )
-	{ 0x0000, 0x0000, YM2203_control_port_0_w },
-	{ 0x0001, 0x0001, YM2203_write_port_0_w },
-	{ 0x0080, 0x0080, YM2203_control_port_1_w },
-	{ 0x0081, 0x0081, YM2203_write_port_1_w },
-PORT_END
+static ADDRESS_MAP_START( sound_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x0000, 0x0000) AM_READWRITE(YM2203_status_port_0_r, YM2203_control_port_0_w)
+	AM_RANGE(0x0001, 0x0001) AM_READWRITE(YM2203_read_port_0_r, YM2203_write_port_0_w)
+	AM_RANGE(0x0080, 0x0080) AM_READWRITE(YM2203_status_port_1_r, YM2203_control_port_1_w)
+	AM_RANGE(0x0081, 0x0081) AM_READWRITE(YM2203_read_port_1_r, YM2203_write_port_1_w)
+ADDRESS_MAP_END
 
 
 /**************************************************************************
@@ -639,15 +594,16 @@ static MACHINE_DRIVER_START( omegaf )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("main", Z80, 12000000/2)		/* 12000000/2 ??? */
-	MDRV_CPU_MEMORY(omegaf_readmem,omegaf_writemem)	/* very sensitive to these settings */
+	MDRV_CPU_PROGRAM_MAP(omegaf_map, 0)	/* very sensitive to these settings */
 	MDRV_CPU_VBLANK_INT(omegaf_interrupt,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)		/* 12000000/3 ??? */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
-	MDRV_CPU_PORTS(sound_readport,sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
+	MDRV_CPU_IO_MAP(sound_portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,2)
 
+	MDRV_MACHINE_INIT(omegaf)
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
 	MDRV_INTERLEAVE(10)					/* number of slices per frame */
@@ -671,7 +627,7 @@ static MACHINE_DRIVER_START( robokid )
 	MDRV_IMPORT_FROM(omegaf)
 
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(robokid_readmem,robokid_writemem)
+	MDRV_CPU_PROGRAM_MAP(robokid_map, 0)
 
 	MDRV_GFXDECODE(robokid_gfxdecodeinfo)
 	MDRV_VIDEO_START(robokid)

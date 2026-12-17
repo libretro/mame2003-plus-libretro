@@ -7,6 +7,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "cpu/m6809/m6809.h"
 #include "vidhrdw/generic.h"
 #include "balsente.h"
@@ -47,6 +48,8 @@ struct counter_state
 };
 
 static struct counter_state counter[3];
+
+static void set_rombanks(int ofs1, int ofs2);
 
 /* manually clocked counter 0 states */
 static UINT8 counter_control;
@@ -101,7 +104,7 @@ static UINT8 grudge_last_steering[3];
 
 static void irq_off(int param)
 {
-	cpu_set_irq_line(0, M6809_IRQ_LINE, CLEAR_LINE);
+	cpunum_set_input_line(0, M6809_IRQ_LINE, CLEAR_LINE);
 }
 
 
@@ -114,7 +117,7 @@ static void interrupt_timer(int param)
 		timer_set(cpu_getscanlinetime(param + 64), param + 64, interrupt_timer);
 
 	/* IRQ starts on scanline 0, 64, 128, etc. */
-	cpu_set_irq_line(0, M6809_IRQ_LINE, ASSERT_LINE);
+	cpunum_set_input_line(0, M6809_IRQ_LINE, ASSERT_LINE);
 
 	/* it will turn off on the next HBLANK */
 	timer_set(cpu_getscanlineperiod() * 0.9, 0, irq_off);
@@ -180,8 +183,48 @@ MACHINE_INIT( balsente )
 	memset(noise_position, 0, sizeof(noise_position));
 
 	/* point the banks to bank 0 */
-	cpu_setbank(1, &memory_region(REGION_CPU1)[0x10000]);
-	cpu_setbank(2, &memory_region(REGION_CPU1)[0x12000]);
+	memory_configure_bank(1, 0, (memory_region_length(REGION_CPU1) - 0x10000) / 0x6000, memory_region(REGION_CPU1) + 0x10000, 0x6000);
+	memory_configure_bank(2, 0, (memory_region_length(REGION_CPU1) - 0x10000) / 0x6000, memory_region(REGION_CPU1) + 0x12000, 0x6000);
+	set_rombanks(0, 0);
+
+	{
+		int i;
+		for (i = 0; i < 3; i++)
+		{
+			state_save_register_UINT8("balsente", i, "counter_timer_active", &counter[i].timer_active, 1);
+			state_save_register_INT32("balsente", i, "counter_initial", &counter[i].initial, 1);
+			state_save_register_INT32("balsente", i, "counter_count", &counter[i].count, 1);
+			state_save_register_UINT8("balsente", i, "counter_gate", &counter[i].gate, 1);
+			state_save_register_UINT8("balsente", i, "counter_out", &counter[i].out, 1);
+			state_save_register_UINT8("balsente", i, "counter_mode", &counter[i].mode, 1);
+			state_save_register_UINT8("balsente", i, "counter_readbyte", &counter[i].readbyte, 1);
+			state_save_register_UINT8("balsente", i, "counter_writebyte", &counter[i].writebyte, 1);
+		}
+	}
+	state_save_register_UINT8 ("balsente", 0, "counter_control", &counter_control, 1);
+	state_save_register_UINT8 ("balsente", 0, "counter_0_ff", &counter_0_ff, 1);
+	state_save_register_UINT8 ("balsente", 0, "counter_0_timer_active", &counter_0_timer_active, 1);
+	state_save_register_INT8  ("balsente", 0, "analog_input_data", analog_input_data, 4);
+	state_save_register_UINT8 ("balsente", 0, "adc_value", &adc_value, 1);
+	state_save_register_UINT16("balsente", 0, "dac_value", &dac_value, 1);
+	state_save_register_UINT8 ("balsente", 0, "dac_register", &dac_register, 1);
+	state_save_register_UINT8 ("balsente", 0, "chip_select", &chip_select, 1);
+	state_save_register_UINT8 ("balsente", 0, "m6850_status", &m6850_status, 1);
+	state_save_register_UINT8 ("balsente", 0, "m6850_control", &m6850_control, 1);
+	state_save_register_UINT8 ("balsente", 0, "m6850_input", &m6850_input, 1);
+	state_save_register_UINT8 ("balsente", 0, "m6850_output", &m6850_output, 1);
+	state_save_register_UINT8 ("balsente", 0, "m6850_data_ready", &m6850_data_ready, 1);
+	state_save_register_UINT8 ("balsente", 0, "m6850_sound_status", &m6850_sound_status, 1);
+	state_save_register_UINT8 ("balsente", 0, "m6850_sound_control", &m6850_sound_control, 1);
+	state_save_register_UINT8 ("balsente", 0, "m6850_sound_input", &m6850_sound_input, 1);
+	state_save_register_UINT8 ("balsente", 0, "m6850_sound_output", &m6850_sound_output, 1);
+	state_save_register_UINT32("balsente", 0, "noise_position", noise_position, 6);
+	state_save_register_UINT8 ("balsente", 0, "nstocker_bits", &nstocker_bits, 1);
+	state_save_register_UINT8 ("balsente", 0, "spiker_expand_color", &spiker_expand_color, 1);
+	state_save_register_UINT8 ("balsente", 0, "spiker_expand_bgcolor", &spiker_expand_bgcolor, 1);
+	state_save_register_UINT8 ("balsente", 0, "spiker_expand_bits", &spiker_expand_bits, 1);
+	state_save_register_UINT8 ("balsente", 0, "grudge_steering_result", &grudge_steering_result, 1);
+	state_save_register_UINT8 ("balsente", 0, "grudge_last_steering", grudge_last_steering, 3);
 
 	/* start a timer to generate interrupts */
 	timer_set(cpu_getscanlinetime(0), 0, interrupt_timer);
@@ -266,13 +309,13 @@ void balsente_noise_gen(int chip, int count, short *buffer)
  *
  *************************************/
 
-WRITE_HANDLER( balsente_random_reset_w )
+WRITE8_HANDLER( balsente_random_reset_w )
 {
 	/* reset random number generator */
 }
 
 
-READ_HANDLER( balsente_random_num_r )
+READ8_HANDLER( balsente_random_num_r )
 {
 	unsigned int cc;
 
@@ -292,17 +335,22 @@ READ_HANDLER( balsente_random_num_r )
  *
  *************************************/
 
-WRITE_HANDLER( balsente_rombank_select_w )
+static void set_rombanks(int ofs1, int ofs2)
+{
+	memory_set_bank(1, ofs1 / 0x6000);
+	memory_set_bank(2, ofs2 / 0x6000);
+}
+
+WRITE8_HANDLER( balsente_rombank_select_w )
 {
 	int bank_offset = 0x6000 * ((data >> 4) & 7);
 
 	/* the bank number comes from bits 4-6 */
-	cpu_setbank(1, &memory_region(REGION_CPU1)[0x10000 + bank_offset]);
-	cpu_setbank(2, &memory_region(REGION_CPU1)[0x12000 + bank_offset]);
+	set_rombanks(bank_offset, bank_offset);
 }
 
 
-WRITE_HANDLER( balsente_rombank2_select_w )
+WRITE8_HANDLER( balsente_rombank2_select_w )
 {
 	/* Night Stocker and Name that Tune only so far.... */
 	int bank = data & 7;
@@ -312,17 +360,11 @@ WRITE_HANDLER( balsente_rombank2_select_w )
 
 	/* when they set the AB bank, it appears as though the CD bank is reset */
 	if (data & 0x20)
-	{
-		cpu_setbank(1, &memory_region(REGION_CPU1)[0x10000 + 0x6000 * bank]);
-		cpu_setbank(2, &memory_region(REGION_CPU1)[0x12000 + 0x6000 * 6]);
-	}
+		set_rombanks(0x6000 * bank, 0x6000 * 6);
 
 	/* set both banks */
 	else
-	{
-		cpu_setbank(1, &memory_region(REGION_CPU1)[0x10000 + 0x6000 * bank]);
-		cpu_setbank(2, &memory_region(REGION_CPU1)[0x12000 + 0x6000 * bank]);
-	}
+		set_rombanks(0x6000 * bank, 0x6000 * bank);
 }
 
 
@@ -333,7 +375,7 @@ WRITE_HANDLER( balsente_rombank2_select_w )
  *
  *************************************/
 
-WRITE_HANDLER( balsente_misc_output_w )
+WRITE8_HANDLER( balsente_misc_output_w )
 {
 	offset = (offset / 4) % 8;
 	data >>= 7;
@@ -414,12 +456,12 @@ static void m6850_update_io(void)
 	/* apply the change */
 	if (new_state && !(m6850_status & 0x80))
 	{
-		cpu_set_irq_line(0, M6809_FIRQ_LINE, ASSERT_LINE);
+		cpunum_set_input_line(0, M6809_FIRQ_LINE, ASSERT_LINE);
 		m6850_status |= 0x80;
 	}
 	else if (!new_state && (m6850_status & 0x80))
 	{
-		cpu_set_irq_line(0, M6809_FIRQ_LINE, CLEAR_LINE);
+		cpunum_set_input_line(0, M6809_FIRQ_LINE, CLEAR_LINE);
 		m6850_status &= ~0x80;
 	}
 
@@ -432,12 +474,12 @@ static void m6850_update_io(void)
 	/* apply the change */
 	if (new_state && !(m6850_sound_status & 0x80))
 	{
-		cpu_set_nmi_line(1, ASSERT_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_NMI, ASSERT_LINE);
 		m6850_sound_status |= 0x80;
 	}
 	else if (!new_state && (m6850_sound_status & 0x80))
 	{
-		cpu_set_nmi_line(1, CLEAR_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_NMI, CLEAR_LINE);
 		m6850_sound_status &= ~0x80;
 	}
 }
@@ -450,7 +492,7 @@ static void m6850_update_io(void)
  *
  *************************************/
 
-READ_HANDLER( balsente_m6850_r )
+READ8_HANDLER( balsente_m6850_r )
 {
 	int result;
 
@@ -495,7 +537,7 @@ static void m6850_w_callback(int param)
 }
 
 
-WRITE_HANDLER( balsente_m6850_w )
+WRITE8_HANDLER( balsente_m6850_w )
 {
 	/* control register is at offset 0 */
 	if (offset == 0)
@@ -519,7 +561,7 @@ WRITE_HANDLER( balsente_m6850_w )
  *
  *************************************/
 
-READ_HANDLER( balsente_m6850_sound_r )
+READ8_HANDLER( balsente_m6850_sound_r )
 {
 	int result;
 
@@ -543,7 +585,7 @@ READ_HANDLER( balsente_m6850_sound_r )
 }
 
 
-WRITE_HANDLER( balsente_m6850_sound_w )
+WRITE8_HANDLER( balsente_m6850_sound_w )
 {
 	/* control register is at offset 0 */
 	if (offset == 0)
@@ -613,14 +655,14 @@ static void adc_finished(int which)
 }
 
 
-READ_HANDLER( balsente_adc_data_r )
+READ8_HANDLER( balsente_adc_data_r )
 {
 	/* just return the last value read */
 	return adc_value;
 }
 
 
-WRITE_HANDLER( balsente_adc_select_w )
+WRITE8_HANDLER( balsente_adc_select_w )
 {
 	/* set a timer to go off and read the value after 50us */
 	/* it's important that we do this for Mini Golf */
@@ -638,7 +680,7 @@ log_cb(RETRO_LOG_DEBUG, LOGPRE "adc_select %d\n", offset & 7);
  *
  *************************************/
 
-static INLINE void counter_start(int which)
+INLINE void counter_start(int which)
 {
 	/* don't start a timer for channel 0; it is clocked manually */
 	if (which != 0)
@@ -653,7 +695,7 @@ static INLINE void counter_start(int which)
 }
 
 
-static INLINE void counter_stop(int which)
+INLINE void counter_stop(int which)
 {
 	/* only stop the timer if it exists */
 	if (counter[which].timer_active)
@@ -662,7 +704,7 @@ static INLINE void counter_stop(int which)
 }
 
 
-static INLINE void counter_update_count(int which)
+INLINE void counter_update_count(int which)
 {
 	/* only update if the timer is running */
 	if (counter[which].timer_active)
@@ -720,7 +762,7 @@ static void counter_set_out(int which, int out)
 {
 	/* OUT on counter 2 is hooked to the /INT line on the Z80 */
 	if (which == 2)
-		cpu_set_irq_line(1, 0, out ? ASSERT_LINE : CLEAR_LINE);
+		cpunum_set_input_line(1, 0, out ? ASSERT_LINE : CLEAR_LINE);
 
 	/* OUT on counter 0 is hooked to the GATE line on counter 1 */
 	else if (which == 0)
@@ -755,7 +797,7 @@ static void counter_callback(int param)
  *
  *************************************/
 
-READ_HANDLER( balsente_counter_8253_r )
+READ8_HANDLER( balsente_counter_8253_r )
 {
 	int which;
 
@@ -789,7 +831,7 @@ READ_HANDLER( balsente_counter_8253_r )
 }
 
 
-WRITE_HANDLER( balsente_counter_8253_w )
+WRITE8_HANDLER( balsente_counter_8253_w )
 {
 	int which;
 
@@ -933,7 +975,7 @@ static void update_counter_0_timer(void)
  *
  *************************************/
 
-READ_HANDLER( balsente_counter_state_r )
+READ8_HANDLER( balsente_counter_state_r )
 {
 	/* bit D0 is the inverse of the flip-flop state */
 	int result = !counter_0_ff;
@@ -945,7 +987,7 @@ READ_HANDLER( balsente_counter_state_r )
 }
 
 
-WRITE_HANDLER( balsente_counter_control_w )
+WRITE8_HANDLER( balsente_counter_control_w )
 {
 	UINT8 diff_counter_control = counter_control ^ data;
 
@@ -997,7 +1039,7 @@ WRITE_HANDLER( balsente_counter_control_w )
  *
  *************************************/
 
-WRITE_HANDLER( balsente_chip_select_w )
+WRITE8_HANDLER( balsente_chip_select_w )
 {
 	static const UINT8 register_map[8] =
 	{
@@ -1057,7 +1099,7 @@ WRITE_HANDLER( balsente_chip_select_w )
 
 
 
-WRITE_HANDLER( balsente_dac_data_w )
+WRITE8_HANDLER( balsente_dac_data_w )
 {
 	/* LSB or MSB? */
 	if (offset & 1)
@@ -1075,7 +1117,7 @@ WRITE_HANDLER( balsente_dac_data_w )
 }
 
 
-WRITE_HANDLER( balsente_register_addr_w )
+WRITE8_HANDLER( balsente_register_addr_w )
 {
 	dac_register = data & 7;
 }
@@ -1088,13 +1130,13 @@ WRITE_HANDLER( balsente_register_addr_w )
  *
  *************************************/
 
-READ_HANDLER( nstocker_port2_r )
+READ8_HANDLER( nstocker_port2_r )
 {
 	return (readinputport(2) & 0xf0) | nstocker_bits;
 }
 
 
-WRITE_HANDLER( spiker_expand_w )
+WRITE8_HANDLER( spiker_expand_w )
 {
 	/* offset 0 is the bit pattern */
 	if (offset == 0)
@@ -1110,7 +1152,7 @@ WRITE_HANDLER( spiker_expand_w )
 }
 
 
-READ_HANDLER( spiker_expand_r )
+READ8_HANDLER( spiker_expand_r )
 {
 	UINT8 left, right;
 
@@ -1170,7 +1212,7 @@ static void update_grudge_steering(void)
 }
 
 
-READ_HANDLER( grudge_steering_r )
+READ8_HANDLER( grudge_steering_r )
 {
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "%04X:grudge_steering_r(@%d)\n", activecpu_get_pc(), cpu_getscanline());
 	grudge_steering_result |= 0x80;
@@ -1185,7 +1227,7 @@ READ_HANDLER( grudge_steering_r )
  *
  *************************************/
 
-READ_HANDLER( shrike_shared_6809_r )
+READ8_HANDLER( shrike_shared_6809_r )
 {
 	data16_t mem_mask = offset & 1 ? 0xff : 0xff00;
 
@@ -1199,7 +1241,7 @@ READ_HANDLER( shrike_shared_6809_r )
 }
 
 
-WRITE_HANDLER( shrike_shared_6809_w )
+WRITE8_HANDLER( shrike_shared_6809_w )
 {
     data16_t mem_mask = offset & 1 ? 0xff : 0xff00;
     shrike_shared[offset >> 1] = ( shrike_shared[offset >> 1] & ~mem_mask ) | ( data << ( ~mem_mask & 0x8 ) );

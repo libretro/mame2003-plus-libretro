@@ -17,7 +17,9 @@
 #include "info.h"
 #include "log.h"
 #include <libretro.h>
+#include "libretro_inline_begin.h"
 #include <string/stdstring.h>
+#include "libretro_inline_end.h"
 
 #define MAX_MESSAGE_LENGTH 2014
 
@@ -256,7 +258,7 @@ void generate_gameinfo(void);
 	ui_markdirty - mark a raw rectangle dirty
 -------------------------------------------------*/
 
-static INLINE void ui_markdirty(const struct rectangle *rect)
+INLINE void ui_markdirty(const struct rectangle *rect)
 {
 	artwork_mark_ui_dirty(rect->min_x, rect->min_y, rect->max_x, rect->max_y);
 	ui_dirty = 5;

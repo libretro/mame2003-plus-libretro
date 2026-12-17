@@ -39,13 +39,13 @@ WRITE16_HANDLER(tatsumi_sprite_control_w)
 
 /******************************************************************************/
 
-READ_HANDLER(roundup5_vram_r)
+READ8_HANDLER(roundup5_vram_r)
 {
 	offset+=((tatsumi_control_word&0x0c00)>>10) * 0x10000;
 	return roundup5_vram[offset];
 }
 
-WRITE_HANDLER(roundup5_vram_w)
+WRITE8_HANDLER(roundup5_vram_w)
 {
 	offset+=((tatsumi_control_word&0x0c00)>>10) * 0x18000;
 
@@ -61,7 +61,7 @@ WRITE_HANDLER(roundup5_vram_w)
 }
 
 
-WRITE_HANDLER(roundup5_palette_w)
+WRITE8_HANDLER(roundup5_palette_w)
 {
 /*	static int hack=0; */
 	int r,g,b,word;
@@ -95,7 +95,7 @@ bit 0:  3.9kOhm resistor
 
 	palette_set_color(offset/4,r,g,b);
 }
-WRITE_HANDLER(apache3_palette_w)
+WRITE8_HANDLER(apache3_palette_w)
 {
 /*	static int hack=0; */
 	int r,g,b,word;
@@ -131,7 +131,7 @@ bit 0:  3.9kOhm resistor
 }
 
 
-WRITE_HANDLER( roundup5_text_w )
+WRITE8_HANDLER( roundup5_text_w )
 {
 	videoram[offset]=data;
 	tilemap_mark_tile_dirty( tx_layer,offset/2);
@@ -167,7 +167,7 @@ WRITE16_HANDLER( cyclwarr_videoram1_w )
 	}
 }
 
-WRITE_HANDLER( roundup5_crt_w )
+WRITE8_HANDLER( roundup5_crt_w )
 {
 	if (offset==0)
 		roundupt_crt_selected_reg=data&0x3f;
@@ -269,7 +269,7 @@ VIDEO_START( bigfight )
 
 /********************************************************************/
 
-static INLINE void roundupt_drawgfxzoomrotate( struct mame_bitmap *dest_bmp,const struct GfxElement *gfx,
+INLINE void roundupt_drawgfxzoomrotate( struct mame_bitmap *dest_bmp,const struct GfxElement *gfx,
 		unsigned int code,unsigned int color,int flipx,int flipy,unsigned int ssx,unsigned int ssy,
 		const struct rectangle *clip, int scalex, int scaley, int rotate, int write_priority_only )
 {

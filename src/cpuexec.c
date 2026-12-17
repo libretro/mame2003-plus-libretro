@@ -130,7 +130,7 @@ enum
  *
  *************************************/
 
-struct cpuinfo
+struct cpuexec_instance
 {
 	int		suspend;				/* suspend reason mask (0 = not suspended) */
 	int		nextsuspend;			/* pending suspend reason mask */
@@ -162,7 +162,7 @@ struct cpuinfo
  *
  *************************************/
 
-static struct cpuinfo cpu[MAX_CPU];
+static struct cpuexec_instance cpu[MAX_CPU];
 
 /* The lasting suspend reasons of each CPU (held in reset, halted or
    disabled), kept for save states. Without them a loaded save state keeps
@@ -579,18 +579,18 @@ static void watchdog_reset(void)
 	watchdog_counter = 3 * Machine->drv->frames_per_second;
 }
 
-WRITE_HANDLER( watchdog_reset_w )
+WRITE8_HANDLER( watchdog_reset_w )
 {
 	watchdog_reset();
 }
 
-WRITE_HANDLER( watchdog_400_reset_w )
+WRITE8_HANDLER( watchdog_400_reset_w )
 {
 		watchdog_counter = 400;
 }
 
 
-READ_HANDLER( watchdog_reset_r )
+READ8_HANDLER( watchdog_reset_r )
 {
 	watchdog_reset();
 	return 0xff;
@@ -621,75 +621,6 @@ READ32_HANDLER( watchdog_reset32_r )
 	watchdog_reset();
 	return 0xffffffff;
 }
-
-
-
-#if 0
-#pragma mark -
-#pragma mark HALT/RESET
-#endif
-
-/*************************************
- *
- *	Handle reset line changes
- *
- *************************************/
-
-static void reset_callback(int param)
-{
-	int cpunum = param & 0xff;
-	int state = param >> 8;
-
-	/* if we're asserting the line, just halt the CPU */
-	if (state == ASSERT_LINE)
-	{
-		cpunum_suspend(cpunum, SUSPEND_REASON_RESET, 1);
-		return;
-	}
-
-	/* if we're clearing the line that was previously asserted, or if we're just */
-	/* pulsing the line, reset the CPU */
-	if ((state == CLEAR_LINE && (cpu[cpunum].suspend & SUSPEND_REASON_RESET)) || state == PULSE_LINE)
-		cpunum_reset(cpunum, Machine->drv->cpu[cpunum].reset_param, cpu_irq_callbacks[cpunum]);
-
-	/* if we're clearing the line, make sure the CPU is not halted */
-	cpunum_resume(cpunum, SUSPEND_REASON_RESET);
-}
-
-
-void cpunum_set_reset_line(int cpunum, int state)
-{
-	timer_set(TIME_NOW, (cpunum & 0xff) | (state << 8), reset_callback);
-}
-
-
-
-/*************************************
- *
- *	Handle halt line changes
- *
- *************************************/
-
-static void halt_callback(int param)
-{
-	int cpunum = param & 0xff;
-	int state = param >> 8;
-
-	/* if asserting, halt the CPU */
-	if (state == ASSERT_LINE)
-		cpunum_suspend(cpunum, SUSPEND_REASON_HALT, 1);
-
-	/* if clearing, unhalt the CPU */
-	else if (state == CLEAR_LINE)
-		cpunum_resume(cpunum, SUSPEND_REASON_HALT);
-}
-
-
-void cpunum_set_halt_line(int cpunum, int state)
-{
-	timer_set(TIME_NOW, (cpunum & 0xff) | (state << 8), halt_callback);
-}
-
 
 
 
@@ -942,6 +873,14 @@ double cpunum_get_clockscale(int cpunum)
 
 
 
+int cpunum_get_clock(int cpunum)
+{
+	VERIFY_CPUNUM(1, cpunum_get_clock);
+	return Machine->drv->cpu[cpunum].cpu_clock;
+}
+
+
+
 /*************************************
  *
  *	Recomputes a CPU's cycle times from
@@ -1093,13 +1032,13 @@ int cycles_left_to_run(void)
 
 UINT32 activecpu_gettotalcycles(void)
 {
-	VERIFY_EXECUTINGCPU(0, cpu_gettotalcycles);
+	VERIFY_EXECUTINGCPU(0, cpunum_gettotalcycles);
 	return cpu[activecpu].totalcycles + cycles_currently_ran();
 }
 
-UINT32 cpu_gettotalcycles(int cpunum)
+UINT32 cpunum_gettotalcycles(int cpunum)
 {
-	VERIFY_CPUNUM(0, cpu_gettotalcycles);
+	VERIFY_CPUNUM(0, cpunum_gettotalcycles);
 	if (cpunum == cpu_getexecutingcpu())
 		return cpu[cpunum].totalcycles + cycles_currently_ran();
 	else
@@ -1109,13 +1048,13 @@ UINT32 cpu_gettotalcycles(int cpunum)
 
 UINT64 activecpu_gettotalcycles64(void)
 {
-	VERIFY_EXECUTINGCPU(0, cpu_gettotalcycles);
+	VERIFY_EXECUTINGCPU(0, cpunum_gettotalcycles);
 	return cpu[activecpu].totalcycles + cycles_currently_ran();
 }
 
-UINT64 cpu_gettotalcycles64(int cpunum)
+UINT64 cpunum_gettotalcycles64(int cpunum)
 {
-	VERIFY_CPUNUM(0, cpu_gettotalcycles);
+	VERIFY_CPUNUM(0, cpunum_gettotalcycles);
 	if (cpunum == cpu_getexecutingcpu())
 		return cpu[cpunum].totalcycles + cycles_currently_ran();
 	else
@@ -1594,7 +1533,7 @@ static void cpu_vblankcallback(int param)
 				if (param != -1)
 				{
 					/* if the CPU has a VBLANK handler, call it */
-					if (Machine->drv->cpu[cpunum].vblank_interrupt && cpu_getstatus(cpunum))
+					if (Machine->drv->cpu[cpunum].vblank_interrupt && !cpunum_is_suspended(cpunum, SUSPEND_REASON_HALT | SUSPEND_REASON_RESET | SUSPEND_REASON_DISABLE))
 					{
 						cpuintrf_push_context(cpunum);
 						(*Machine->drv->cpu[cpunum].vblank_interrupt)();
@@ -1682,7 +1621,7 @@ static void cpu_updatecallback(int param)
 static void cpu_timedintcallback(int param)
 {
 	/* bail if there is no routine */
-	if (Machine->drv->cpu[param].timed_interrupt && cpu_getstatus(param))
+	if (Machine->drv->cpu[param].timed_interrupt && !cpunum_is_suspended(param, SUSPEND_REASON_HALT | SUSPEND_REASON_RESET | SUSPEND_REASON_DISABLE))
 	{
 		cpuintrf_push_context(param);
 		(*Machine->drv->cpu[param].timed_interrupt)();

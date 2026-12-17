@@ -89,6 +89,7 @@ Notes:
 */
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "cpu/m68000/m68k.h"
 #include "system24.h"
@@ -424,10 +425,10 @@ static void reset_reset(void)
 	int changed = resetcontrol ^ prev_resetcontrol;
 	if(changed & 2) {
 		if(resetcontrol & 2) {
-			cpu_set_halt_line(1, CLEAR_LINE);
-			cpu_set_reset_line(1, PULSE_LINE);
+			cpunum_set_input_line(1, INPUT_LINE_HALT, CLEAR_LINE);
+			cpunum_set_input_line(1, INPUT_LINE_RESET, PULSE_LINE);
 		} else
-			cpu_set_halt_line(1, ASSERT_LINE);
+			cpunum_set_input_line(1, INPUT_LINE_HALT, ASSERT_LINE);
 	}
 	if(changed & 4)
 		YM2151ResetChip(0);
@@ -595,9 +596,9 @@ static void irq_timer_cb(int param)
 {
 	irq_timer_pend0 = irq_timer_pend1 = 1;
 	if(irq_allow0 & (1 << IRQ_TIMER))
-		cpu_set_irq_line(0, IRQ_TIMER+1, ASSERT_LINE);
+		cpunum_set_input_line(0, IRQ_TIMER+1, ASSERT_LINE);
 	if(irq_allow1 & (1 << IRQ_TIMER))
-		cpu_set_irq_line(1, IRQ_TIMER+1, ASSERT_LINE);
+		cpunum_set_input_line(1, IRQ_TIMER+1, ASSERT_LINE);
 }
 
 static void irq_init(void)
@@ -640,13 +641,13 @@ static WRITE16_HANDLER(irq_w)
 		break;
 	case 2:
 		irq_allow0 = data;
-		cpu_set_irq_line(0, IRQ_TIMER+1, irq_timer_pend0 && (irq_allow0 & (1 << IRQ_TIMER)) ? ASSERT_LINE : CLEAR_LINE);
-		cpu_set_irq_line(0, IRQ_YM2151+1, irq_yms && (irq_allow0 & (1 << IRQ_YM2151)) ? ASSERT_LINE : CLEAR_LINE);
+		cpunum_set_input_line(0, IRQ_TIMER+1, irq_timer_pend0 && (irq_allow0 & (1 << IRQ_TIMER)) ? ASSERT_LINE : CLEAR_LINE);
+		cpunum_set_input_line(0, IRQ_YM2151+1, irq_yms && (irq_allow0 & (1 << IRQ_YM2151)) ? ASSERT_LINE : CLEAR_LINE);
 		break;
 	case 3:
 		irq_allow1 = data;
-		cpu_set_irq_line(1, IRQ_TIMER+1, irq_timer_pend1 && (irq_allow1 & (1 << IRQ_TIMER)) ? ASSERT_LINE : CLEAR_LINE);
-		cpu_set_irq_line(1, IRQ_YM2151+1, irq_yms && (irq_allow1 & (1 << IRQ_YM2151)) ? ASSERT_LINE : CLEAR_LINE);
+		cpunum_set_input_line(1, IRQ_TIMER+1, irq_timer_pend1 && (irq_allow1 & (1 << IRQ_TIMER)) ? ASSERT_LINE : CLEAR_LINE);
+		cpunum_set_input_line(1, IRQ_YM2151+1, irq_yms && (irq_allow1 & (1 << IRQ_YM2151)) ? ASSERT_LINE : CLEAR_LINE);
 		break;
 	}
 }
@@ -656,11 +657,11 @@ static READ16_HANDLER(irq_r)
 	switch(offset) {
 	case 2:
 		irq_timer_pend0 = 0;
-		cpu_set_irq_line(0, IRQ_TIMER+1, CLEAR_LINE);
+		cpunum_set_input_line(0, IRQ_TIMER+1, CLEAR_LINE);
 		break;
 	case 3:
 		irq_timer_pend1 = 0;
-		cpu_set_irq_line(1, IRQ_TIMER+1, CLEAR_LINE);
+		cpunum_set_input_line(1, IRQ_TIMER+1, CLEAR_LINE);
 		break;
 	}
 	return 0xffff;
@@ -672,10 +673,10 @@ static INTERRUPT_GEN(irq_vbl)
 	int mask = 1 << irq;
 
 	if(irq_allow0 & mask)
-		cpu_set_irq_line(0, 1+irq, HOLD_LINE);
+		cpunum_set_input_line(0, 1+irq, HOLD_LINE);
 
 	if(irq_allow1 & mask)
-		cpu_set_irq_line(1, 1+irq, HOLD_LINE);
+		cpunum_set_input_line(1, 1+irq, HOLD_LINE);
 
 	if(!cpu_getiloops()) {
 		/* Ensure one index pulse every 20 frames*/
@@ -690,131 +691,90 @@ static INTERRUPT_GEN(irq_vbl)
 static void irq_ym(int irq)
 {
 	irq_yms = irq;
-	cpu_set_irq_line(0, IRQ_YM2151+1, irq_yms && (irq_allow0 & (1 << IRQ_YM2151)) ? ASSERT_LINE : CLEAR_LINE);
-	cpu_set_irq_line(1, IRQ_YM2151+1, irq_yms && (irq_allow1 & (1 << IRQ_YM2151)) ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(0, IRQ_YM2151+1, irq_yms && (irq_allow0 & (1 << IRQ_YM2151)) ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1, IRQ_YM2151+1, irq_yms && (irq_allow1 & (1 << IRQ_YM2151)) ? ASSERT_LINE : CLEAR_LINE);
 }
 
 
 
-static MEMORY_READ16_START( system24_readmem )
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x040000, 0x07ffff, rom_r },
-	{ 0x080000, 0x0fffff, MRA16_RAM },
-	{ 0x100000, 0x13ffff, rom_r },
-	{ 0x140000, 0x17ffff, rom_r },
-	{ 0x200000, 0x20ffff, sys24_tile_r },
-	{ 0x280000, 0x29ffff, sys24_char_r },
-	{ 0x400000, 0x403fff, MRA16_RAM },
-	{ 0x404000, 0x40401f, sys24_mixer_r },
-	{ 0x600000, 0x63ffff, sys24_sprite_r },
-	{ 0x800000, 0x80007f, system24temp_sys16_io_r },
-	{ 0x800102, 0x800103, ym_status_r },
-	{ 0xa00000, 0xa00007, irq_r },
+static ADDRESS_MAP_START( system24_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x040000, 0x07ffff) AM_READ(rom_r)
+	AM_RANGE(0x080000, 0x0fffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&ramlo)
+	AM_RANGE(0x100000, 0x13ffff) AM_READ(rom_r)
+	AM_RANGE(0x140000, 0x17ffff) AM_READ(rom_r)
+	AM_RANGE(0x200000, 0x20ffff) AM_READWRITE(sys24_tile_r, sys24_tile_w)
+	AM_RANGE(0x220000, 0x220001) AM_WRITE(MWA16_NOP) /* Unknown, always 0*/
+	AM_RANGE(0x240000, 0x240001) AM_WRITE(MWA16_NOP) /* Horizontal synchronization register*/
+	AM_RANGE(0x260000, 0x260001) AM_WRITE(MWA16_NOP) /* Vertical synchronization register*/
+	AM_RANGE(0x270000, 0x270001) AM_WRITE(MWA16_NOP) /* Video synchronization switch*/
+	AM_RANGE(0x280000, 0x29ffff) AM_READWRITE(sys24_char_r, sys24_char_w)
+	AM_RANGE(0x400000, 0x403fff) AM_READWRITE(MRA16_RAM, system24temp_sys16_paletteram1_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x404000, 0x40401f) AM_READWRITE(sys24_mixer_r, sys24_mixer_w)
+	AM_RANGE(0x600000, 0x63ffff) AM_READWRITE(sys24_sprite_r, sys24_sprite_w)
+	AM_RANGE(0x800000, 0x80007f) AM_READWRITE(system24temp_sys16_io_r, system24temp_sys16_io_w)
+	AM_RANGE(0x800100, 0x800101) AM_WRITE(ym_register_w)
+	AM_RANGE(0x800102, 0x800103) AM_READWRITE(ym_status_r, ym_data_w)
+	AM_RANGE(0xa00000, 0xa00007) AM_READWRITE(irq_r, irq_w)
 
-	{ 0xb00000, 0xb00007, fdc_r },
-	{ 0xb00008, 0xb0000f, fdc_status_r },
+	AM_RANGE(0xb00000, 0xb00007) AM_READWRITE(fdc_r, fdc_w)
+	AM_RANGE(0xb00008, 0xb0000f) AM_READWRITE(fdc_status_r, fdc_ctrl_w)
 
-	{ 0xb80000, 0xbbffff, rombank_r },
-	{ 0xbc0000, 0xbc0001, curbank_r },
-	{ 0xbc0006, 0xbc0007, mlatch_r },
+	AM_RANGE(0xb80000, 0xbbffff) AM_READ(rombank_r)
 
-	{ 0xc00000, 0xc00011, hotrod3_ctrl_r },
+	AM_RANGE(0xbc0000, 0xbc0001) AM_READWRITE(curbank_r, curbank_w)
+	AM_RANGE(0xbc0006, 0xbc0007) AM_READWRITE(mlatch_r, mlatch_w)
 
-	{ 0xc80000, 0xcbffff, rombank_r },
-	{ 0xcc0000, 0xcc0001, curbank_r },
-	{ 0xcc0006, 0xcc0007, mlatch_r },
+	AM_RANGE(0xc00000, 0xc00011) AM_READ(hotrod3_ctrl_r)
 
-	{ 0xf00000, 0xf3ffff, ramprg_r },
-	{ 0xfc0000, 0xffffff, MRA16_RAM },
-MEMORY_END
+	AM_RANGE(0xc00010, 0xc00011) AM_WRITE(hotrod3_ctrl_w)
 
-static MEMORY_WRITE16_START( system24_writemem )
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x080000, 0x0fffff, MWA16_RAM, &ramlo },
-	{ 0x200000, 0x20ffff, sys24_tile_w },
-	{ 0x220000, 0x220001, MWA16_NOP }, /* Unknown, always 0*/
-	{ 0x240000, 0x240001, MWA16_NOP }, /* Horizontal synchronization register*/
-	{ 0x260000, 0x260001, MWA16_NOP }, /* Vertical synchronization register*/
-	{ 0x270000, 0x270001, MWA16_NOP }, /* Video synchronization switch*/
-	{ 0x280000, 0x29ffff, sys24_char_w },
-	{ 0x400000, 0x403fff, system24temp_sys16_paletteram1_w, &paletteram16 },
-	{ 0x404000, 0x40401f, sys24_mixer_w },
-	{ 0x600000, 0x63ffff, sys24_sprite_w },
-	{ 0x800000, 0x80007f, system24temp_sys16_io_w },
-	{ 0x800100, 0x800101, ym_register_w },
-	{ 0x800102, 0x800103, ym_data_w },
-	{ 0xa00000, 0xa00007, irq_w },
+	AM_RANGE(0xc80000, 0xcbffff) AM_READ(rombank_r)
 
-	{ 0xb00000, 0xb00007, fdc_w },
-	{ 0xb00008, 0xb0000f, fdc_ctrl_w },
+	AM_RANGE(0xcc0000, 0xcc0001) AM_READWRITE(curbank_r, curbank_w)
+	AM_RANGE(0xcc0006, 0xcc0007) AM_READWRITE(mlatch_r, mlatch_w)
 
-	{ 0xbc0000, 0xbc0001, curbank_w },
-	{ 0xbc0006, 0xbc0007, mlatch_w },
+AM_RANGE(0xd00300, 0xd00301) AM_WRITE(MWA16_NOP)
 
-	{ 0xc00010, 0xc00011, hotrod3_ctrl_w },
+	AM_RANGE(0xf00000, 0xf3ffff) AM_READWRITE(ramprg_r, ramprg_w)
+	AM_RANGE(0xfc0000, 0xffffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&ramhi)
+ADDRESS_MAP_END
 
-	{ 0xcc0000, 0xcc0001, curbank_w },
-	{ 0xcc0006, 0xcc0007, mlatch_w },
+static ADDRESS_MAP_START( system24_map2, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&ramprg)
+	AM_RANGE(0x040000, 0x07ffff) AM_READ(rom_r)
+	AM_RANGE(0x080000, 0x0fffff) AM_READWRITE(ramlo_r, ramlo_w)
+	AM_RANGE(0x100000, 0x13ffff) AM_READ(rom_r)
+	AM_RANGE(0x140000, 0x17ffff) AM_READ(rom_r)
+	AM_RANGE(0x200000, 0x20ffff) AM_READWRITE(sys24_tile_r, sys24_tile_w)
+	AM_RANGE(0x220000, 0x220001) AM_WRITE(MWA16_NOP) /* Unknown, always 0*/
+	AM_RANGE(0x240000, 0x240001) AM_WRITE(MWA16_NOP) /* Horizontal synchronization register*/
+	AM_RANGE(0x260000, 0x260001) AM_WRITE(MWA16_NOP) /* Vertical synchronization register*/
+	AM_RANGE(0x270000, 0x270001) AM_WRITE(MWA16_NOP) /* Video synchronization switch*/
+	AM_RANGE(0x280000, 0x29ffff) AM_READWRITE(sys24_char_r, sys24_char_w)
+	AM_RANGE(0x400000, 0x403fff) AM_READWRITE(paletteram16_word_r, system24temp_sys16_paletteram1_w)
+	AM_RANGE(0x404000, 0x40401f) AM_READWRITE(sys24_mixer_r, sys24_mixer_w)
+	AM_RANGE(0x600000, 0x63ffff) AM_READWRITE(sys24_sprite_r, sys24_sprite_w)
+	AM_RANGE(0x800000, 0x80007f) AM_READWRITE(system24temp_sys16_io_r, system24temp_sys16_io_w)
+	AM_RANGE(0x800100, 0x800101) AM_WRITE(ym_register_w)
+	AM_RANGE(0x800102, 0x800103) AM_READWRITE(ym_status_r, ym_data_w)
+	AM_RANGE(0xa00000, 0xa00007) AM_READWRITE(irq_r, irq_w)
 
-{ 0xd00300, 0xd00301, MWA16_NOP },
-	{ 0xf00000, 0xf3ffff, ramprg_w },
-	{ 0xfc0000, 0xffffff, MWA16_RAM, &ramhi },
-MEMORY_END
+	AM_RANGE(0xb80000, 0xbbffff) AM_READ(rombank_r)
+	AM_RANGE(0xbc0000, 0xbc0001) AM_READWRITE(curbank_r, curbank_w)
+	AM_RANGE(0xbc0006, 0xbc0007) AM_READWRITE(mlatch_r, mlatch_w)
 
-static MEMORY_READ16_START( system24_readmem2 )
-	{ 0x000000, 0x03ffff, MRA16_RAM },
-	{ 0x040000, 0x07ffff, rom_r },
-	{ 0x080000, 0x0fffff, ramlo_r },
-	{ 0x100000, 0x13ffff, rom_r },
-	{ 0x140000, 0x17ffff, rom_r },
-	{ 0x200000, 0x20ffff, sys24_tile_r },
-	{ 0x280000, 0x29ffff, sys24_char_r },
-	{ 0x400000, 0x403fff, paletteram16_word_r },
-	{ 0x404000, 0x40401f, sys24_mixer_r },
-	{ 0x600000, 0x63ffff, sys24_sprite_r },
-	{ 0x800000, 0x80007f, system24temp_sys16_io_r },
-	{ 0x800102, 0x800103, ym_status_r },
-	{ 0xa00000, 0xa00007, irq_r },
+	AM_RANGE(0xc00000, 0xc00011) AM_READ(hotrod3_ctrl_r)
+	AM_RANGE(0xc00010, 0xc00011) AM_WRITE(hotrod3_ctrl_w)
 
-	{ 0xb80000, 0xbbffff, rombank_r },
-	{ 0xbc0000, 0xbc0001, curbank_r },
-	{ 0xbc0006, 0xbc0007, mlatch_r },
+	AM_RANGE(0xc80000, 0xcbffff) AM_READ(rombank_r)
+	AM_RANGE(0xcc0000, 0xcc0001) AM_READWRITE(curbank_r, curbank_w)
+	AM_RANGE(0xcc0006, 0xcc0007) AM_READWRITE(mlatch_r, mlatch_w)
+AM_RANGE(0xd00300, 0xd00301) AM_WRITE(MWA16_NOP)
 
-	{ 0xc00000, 0xc00011, hotrod3_ctrl_r },
-
-	{ 0xc80000, 0xcbffff, rombank_r },
-	{ 0xcc0000, 0xcc0001, curbank_r },
-	{ 0xcc0006, 0xcc0007, mlatch_r },
-
-	{ 0xf00000, 0xf3ffff, ramprg_r },
-	{ 0xfc0000, 0xffffff, ramhi_r },
-MEMORY_END
-
-static MEMORY_WRITE16_START( system24_writemem2 )
-	{ 0x000000, 0x03ffff, MWA16_RAM, &ramprg },
-	{ 0x080000, 0x0fffff, ramlo_w },
-	{ 0x200000, 0x20ffff, sys24_tile_w },
-	{ 0x220000, 0x220001, MWA16_NOP }, /* Unknown, always 0*/
-	{ 0x240000, 0x240001, MWA16_NOP }, /* Horizontal synchronization register*/
-	{ 0x260000, 0x260001, MWA16_NOP }, /* Vertical synchronization register*/
-	{ 0x270000, 0x270001, MWA16_NOP }, /* Video synchronization switch*/
-	{ 0x280000, 0x29ffff, sys24_char_w },
-	{ 0x400000, 0x403fff, system24temp_sys16_paletteram1_w },
-	{ 0x404000, 0x40401f, sys24_mixer_w },
-	{ 0x600000, 0x63ffff, sys24_sprite_w },
-	{ 0x800000, 0x80007f, system24temp_sys16_io_w },
-	{ 0x800100, 0x800101, ym_register_w },
-	{ 0x800102, 0x800103, ym_data_w },
-	{ 0xa00000, 0xa00007, irq_w },
-	{ 0xbc0000, 0xbc0001, curbank_w },
-	{ 0xbc0006, 0xbc0007, mlatch_w },
-	{ 0xc00010, 0xc00011, hotrod3_ctrl_w },
-	{ 0xcc0000, 0xcc0001, curbank_w },
-	{ 0xcc0006, 0xcc0007, mlatch_w },
-{ 0xd00300, 0xd00301, MWA16_NOP },
-	{ 0xf00000, 0xf3ffff, ramprg_w },
-	{ 0xfc0000, 0xffffff, ramhi_w },
-MEMORY_END
+	AM_RANGE(0xf00000, 0xf3ffff) AM_READWRITE(ramprg_r, ramprg_w)
+	AM_RANGE(0xfc0000, 0xffffff) AM_READWRITE(ramhi_r, ramhi_w)
+ADDRESS_MAP_END
 
 static DRIVER_INIT(qgh)
 {
@@ -940,15 +900,61 @@ static NVRAM_HANDLER(system24)
 		mame_fread(file, memory_region(REGION_USER2), 2*track_size);
 }
 
+static int fdc_pt_offset;
+
+static void system24_presave(void)
+{
+	fdc_pt_offset = fdc_pt ? fdc_pt - memory_region(REGION_USER2) : -1;
+}
+
+static void system24_postload(void)
+{
+	fdc_pt = (fdc_pt_offset >= 0) ? memory_region(REGION_USER2) + fdc_pt_offset : NULL;
+	reset_bank();
+}
+
+static void system24_register_state(void)
+{
+	state_save_register_int("system24", 0, "fdc_status", &fdc_status);
+	state_save_register_int("system24", 0, "fdc_track", &fdc_track);
+	state_save_register_int("system24", 0, "fdc_sector", &fdc_sector);
+	state_save_register_int("system24", 0, "fdc_data", &fdc_data);
+	state_save_register_int("system24", 0, "fdc_phys_track", &fdc_phys_track);
+	state_save_register_int("system24", 0, "fdc_irq", &fdc_irq);
+	state_save_register_int("system24", 0, "fdc_drq", &fdc_drq);
+	state_save_register_int("system24", 0, "fdc_span", &fdc_span);
+	state_save_register_int("system24", 0, "fdc_index_count", &fdc_index_count);
+	state_save_register_int("system24", 0, "fdc_pt_offset", &fdc_pt_offset);
+	if (track_size)
+		state_save_register_UINT8("system24", 0, "disk", memory_region(REGION_USER2), 2*track_size);
+	state_save_register_int("system24", 0, "cur_input_line", &cur_input_line);
+	state_save_register_UINT8("system24", 0, "hotrod_ctrl_cur", &hotrod_ctrl_cur, 1);
+	state_save_register_UINT8("system24", 0, "resetcontrol", &resetcontrol, 1);
+	state_save_register_UINT8("system24", 0, "prev_resetcontrol", &prev_resetcontrol, 1);
+	state_save_register_UINT8("system24", 0, "curbank", &curbank, 1);
+	state_save_register_UINT8("system24", 0, "mlatch", &mlatch, 1);
+	state_save_register_UINT16("system24", 0, "irq_timera", &irq_timera, 1);
+	state_save_register_UINT8("system24", 0, "irq_timerb", &irq_timerb, 1);
+	state_save_register_UINT8("system24", 0, "irq_allow0", &irq_allow0, 1);
+	state_save_register_UINT8("system24", 0, "irq_allow1", &irq_allow1, 1);
+	state_save_register_int("system24", 0, "irq_timer_pend0", &irq_timer_pend0);
+	state_save_register_int("system24", 0, "irq_timer_pend1", &irq_timer_pend1);
+	state_save_register_int("system24", 0, "irq_yms", &irq_yms);
+	system24temp_sys16_io_register_state();
+	state_save_register_func_presave(system24_presave);
+	state_save_register_func_postload(system24_postload);
+}
+
 static MACHINE_INIT(system24)
 {
-	cpu_set_halt_line(1, ASSERT_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_HALT, ASSERT_LINE);
 	prev_resetcontrol = resetcontrol = 0x06;
 	fdc_init();
 	curbank = 0;
 	reset_bank();
 	irq_init();
 	mlatch = 0x00;
+	system24_register_state();
 }
 
 INPUT_PORTS_START( hotrod )
@@ -1500,11 +1506,11 @@ static struct DACinterface dac_interface =
 
 static MACHINE_DRIVER_START( system24 )
 	MDRV_CPU_ADD(M68000, 10000000)
-	MDRV_CPU_MEMORY(system24_readmem, system24_writemem)
+	MDRV_CPU_PROGRAM_MAP(system24_map, 0)
 	MDRV_CPU_VBLANK_INT(irq_vbl, 2)
 
 	MDRV_CPU_ADD(M68000, 10000000)
-	MDRV_CPU_MEMORY(system24_readmem2, system24_writemem2)
+	MDRV_CPU_PROGRAM_MAP(system24_map2, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(100)

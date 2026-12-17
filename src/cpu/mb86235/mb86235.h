@@ -31,18 +31,7 @@ struct mb86235_config
 
 extern int mb86235_icount;
 
-extern void mb86235_init(void);
-extern void mb86235_reset(void *param);
-extern void mb86235_exit(void);
-extern int mb86235_execute(int cycles);
-extern unsigned mb86235_get_context(void *dst);
-extern void mb86235_set_context(void *src);
-extern unsigned mb86235_get_reg(int regnum);
-extern void mb86235_set_reg(int regnum, unsigned val);
-extern void mb86235_set_irq_line(int irqline, int state);
-extern void mb86235_set_irq_callback(int (*callback)(int irqline));
-extern const char *mb86235_info(void *context, int regnum);
-extern unsigned mb86235_dasm(char *buffer, unsigned pc);
+void mb86235_get_info(UINT32 state, union cpuinfo *info);
 
 /* a FIFO read that cannot complete now: the instruction is repeated */
 extern void mb86235_stall(void);

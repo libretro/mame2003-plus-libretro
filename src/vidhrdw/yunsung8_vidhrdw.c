@@ -28,6 +28,7 @@ Note:	if MAME_DEBUG is defined, pressing Z with:
 ***************************************************************************/
 
 #include "vidhrdw/generic.h"
+#include "state.h"
 
 
 /* Variables that driver has access to: */
@@ -39,6 +40,7 @@ int yunsung8_layers_ctrl;
 
 static struct tilemap *tilemap_0, *tilemap_1;
 static int yunsung8_videobank;
+static int yunsung8_flip;
 
 
 /***************************************************************************
@@ -47,13 +49,13 @@ static int yunsung8_videobank;
 
 ***************************************************************************/
 
-WRITE_HANDLER( yunsung8_videobank_w )
+WRITE8_HANDLER( yunsung8_videobank_w )
 {
 	yunsung8_videobank = data;
 }
 
 
-READ_HANDLER( yunsung8_videoram_r )
+READ8_HANDLER( yunsung8_videoram_r )
 {
 	int bank;
 
@@ -68,7 +70,7 @@ READ_HANDLER( yunsung8_videoram_r )
 }
 
 
-WRITE_HANDLER( yunsung8_videoram_w )
+WRITE8_HANDLER( yunsung8_videoram_w )
 {
 	if (offset < 0x0800)		/* c000-c7ff	Banked Palette RAM*/
 	{
@@ -105,9 +107,16 @@ WRITE_HANDLER( yunsung8_videoram_w )
 }
 
 
-WRITE_HANDLER( yunsung8_flipscreen_w )
+WRITE8_HANDLER( yunsung8_flipscreen_w )
 {
+	yunsung8_flip = data & 1;
 	tilemap_set_flip(ALL_TILEMAPS, (data & 1) ? (TILEMAP_FLIPX|TILEMAP_FLIPY) : 0);
+}
+
+static void yunsung8_video_postload(void)
+{
+	tilemap_set_flip(ALL_TILEMAPS, yunsung8_flip ? (TILEMAP_FLIPX|TILEMAP_FLIPY) : 0);
+	tilemap_mark_all_tiles_dirty(ALL_TILEMAPS);
 }
 
 
@@ -179,6 +188,11 @@ VIDEO_START( yunsung8 )
 	if (tilemap_0 && tilemap_1)
 	{
 		tilemap_set_transparent_pen(tilemap_1,0);
+
+		state_save_register_int("yunsung8", 0, "videobank", &yunsung8_videobank);
+		state_save_register_int("yunsung8", 0, "layers_ctrl", &yunsung8_layers_ctrl);
+		state_save_register_int("yunsung8", 0, "flip", &yunsung8_flip);
+		state_save_register_func_postload(yunsung8_video_postload);
 		return 0;
 	}
 	else return 1;

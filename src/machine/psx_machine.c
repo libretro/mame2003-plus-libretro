@@ -13,7 +13,7 @@
 
 #define VERBOSE_LEVEL ( 0 )
 
-static INLINE void verboselog( int n_level, const char *s_fmt, ... )
+INLINE void verboselog( int n_level, const char *s_fmt, ... )
 {
 	if( VERBOSE_LEVEL >= n_level )
 	{
@@ -29,12 +29,12 @@ static INLINE void verboselog( int n_level, const char *s_fmt, ... )
 static UINT8 *m_p_n_ram;
 static size_t m_n_ramsize;
 
-static INLINE UINT8 psxreadbyte( UINT32 n_address )
+INLINE UINT8 psxreadbyte( UINT32 n_address )
 {
 	return m_p_n_ram[ BYTE_XOR_LE( n_address ) ];
 }
 
-static INLINE UINT16 psxreadword( UINT32 n_address )
+INLINE UINT16 psxreadword( UINT32 n_address )
 {
 	return *( (UINT16 *)&m_p_n_ram[ WORD_XOR_LE( n_address ) ] );
 }
@@ -49,12 +49,12 @@ static void psx_irq_update( void )
 	if( ( m_n_irqdata & m_n_irqmask ) != 0 )
 	{
 		verboselog( 2, "psx irq assert\n" );
-		cpu_set_irq_line( 0, 0, ASSERT_LINE );
+		cpunum_set_input_line( 0, 0, ASSERT_LINE );
 	}
 	else
 	{
 		verboselog( 2, "psx irq clear\n" );
-		cpu_set_irq_line( 0, 0, CLEAR_LINE );
+		cpunum_set_input_line( 0, 0, CLEAR_LINE );
 	}
 }
 
@@ -540,7 +540,7 @@ static double m_p_f_root_timeleft[ 3 ];
    whatever the CPU clock of the board (exactly two per cycle on System 11) */
 static UINT64 root_ticks( void )
 {
-	UINT64 n_cycles = cpu_gettotalcycles64( 0 );
+	UINT64 n_cycles = cpunum_gettotalcycles64( 0 );
 	UINT64 n_clock = Machine->drv->cpu[ 0 ].cpu_clock;
 
 	return ( n_cycles / n_clock ) * PSX_SYSCLK + ( ( n_cycles % n_clock ) * PSX_SYSCLK ) / n_clock;
@@ -665,6 +665,10 @@ static void root_postload( void )
 
 	for( n = 0; n < 3; n++ )
 	{
+		if( timer_state_loaded() )
+		{
+			continue;
+		}
 		m_p_n_root_count[ n ] = m_p_n_root_saved[ n ];
 		m_p_n_root_start[ n ] = root_ticks() - m_p_n_root_frac[ n ];
 		if( m_p_f_root_timeleft[ n ] >= 0 )
@@ -1024,12 +1028,12 @@ static void mdec_idct( INT32 *p_n_src, INT32 *p_n_dst )
 	}
 }
 
-static INLINE UINT16 mdec_unpack_run( UINT16 n_packed )
+INLINE UINT16 mdec_unpack_run( UINT16 n_packed )
 {
 	return n_packed >> 10;
 }
 
-static INLINE INT32 mdec_unpack_val( UINT16 n_packed )
+INLINE INT32 mdec_unpack_val( UINT16 n_packed )
 {
 	return ( ( (INT32)n_packed ) << 22 ) >> 22;
 }
@@ -1089,42 +1093,42 @@ static UINT32 mdec_unpack( UINT32 n_address )
 	return n_address;
 }
 
-static INLINE INT32 mdec_cr_to_r( INT32 n_cr )
+INLINE INT32 mdec_cr_to_r( INT32 n_cr )
 {
 	return ( 1435 * n_cr ) >> 10;
 }
 
-static INLINE INT32 mdec_cr_to_g( INT32 n_cr )
+INLINE INT32 mdec_cr_to_g( INT32 n_cr )
 {
 	return ( -731 * n_cr ) >> 10;
 }
 
-static INLINE INT32 mdec_cb_to_g( INT32 n_cb )
+INLINE INT32 mdec_cb_to_g( INT32 n_cb )
 {
 	return ( -351 * n_cb ) >> 10;
 }
 
-static INLINE INT32 mdec_cb_to_b( INT32 n_cb )
+INLINE INT32 mdec_cb_to_b( INT32 n_cb )
 {
 	return ( 1814 * n_cb ) >> 10;
 }
 
-static INLINE UINT16 mdec_clamp_r15( INT32 n_r )
+INLINE UINT16 mdec_clamp_r15( INT32 n_r )
 {
 	return m_p_n_mdec_r15[ n_r + 128 + 256 ];
 }
 
-static INLINE UINT16 mdec_clamp_g15( INT32 n_g )
+INLINE UINT16 mdec_clamp_g15( INT32 n_g )
 {
 	return m_p_n_mdec_g15[ n_g + 128 + 256 ];
 }
 
-static INLINE UINT16 mdec_clamp_b15( INT32 n_b )
+INLINE UINT16 mdec_clamp_b15( INT32 n_b )
 {
 	return m_p_n_mdec_b15[ n_b + 128 + 256 ];
 }
 
-static INLINE UINT32 mdec_makergb15( INT32 n_r, INT32 n_g, INT32 n_b, INT32 *p_n_y )
+INLINE UINT32 mdec_makergb15( INT32 n_r, INT32 n_g, INT32 n_b, INT32 *p_n_y )
 {
 	return mdec_clamp_r15( p_n_y[ BYTE_XOR_LE( 0 ) ] + n_r ) | mdec_clamp_g15( p_n_y[ BYTE_XOR_LE( 0 ) ] + n_g ) | mdec_clamp_b15( p_n_y[ BYTE_XOR_LE( 0 ) ] + n_b ) |
 		( mdec_clamp_r15( p_n_y[ BYTE_XOR_LE( 1 ) ] + n_r ) | mdec_clamp_g15( p_n_y[ BYTE_XOR_LE( 1 ) ] + n_g ) | mdec_clamp_b15( p_n_y[ BYTE_XOR_LE( 1 ) ] + n_b ) ) << 16;
@@ -1199,7 +1203,7 @@ static void mdec_yuv2_to_rgb15( void )
 }
 
 /* 24-bit output (from current MAME psxmdec): blocks are Cr, Cb, Y0-Y3 */
-static INLINE UINT16 mdec_clamp8( INT32 n )
+INLINE UINT16 mdec_clamp8( INT32 n )
 {
 	n += 128;
 	if( n < 0 ) return 0;
@@ -1207,7 +1211,7 @@ static INLINE UINT16 mdec_clamp8( INT32 n )
 	return n;
 }
 
-static INLINE void mdec_makergb24( UINT8 *p_n_out, UINT32 n_address, INT32 n_r, INT32 n_g, INT32 n_b, INT32 *p_n_y )
+INLINE void mdec_makergb24( UINT8 *p_n_out, UINT32 n_address, INT32 n_r, INT32 n_g, INT32 n_b, INT32 *p_n_y )
 {
 	*( (UINT16 *)&p_n_out[ WORD_XOR_LE( n_address + 0 ) ] ) = ( mdec_clamp8( p_n_y[ 0 ] + n_g ) << 8 ) | mdec_clamp8( p_n_y[ 0 ] + n_r );
 	*( (UINT16 *)&p_n_out[ WORD_XOR_LE( n_address + 2 ) ] ) = ( mdec_clamp8( p_n_y[ 1 ] + n_r ) << 8 ) | mdec_clamp8( p_n_y[ 0 ] + n_b );
@@ -1471,6 +1475,12 @@ static void psx_postload( void )
 {
 	int n;
 
+	if( timer_state_loaded() )
+	{
+		mdec_cos_precalc();
+		return;
+	}
+
 	psx_irq_update();
 
 	if( m_p_n_dma_lastscanline[ 4 ] == DMA_SPU_PENDING )
@@ -1559,6 +1569,7 @@ void psx_driver_init( void )
 	state_save_register_UINT16( "psx", 0, "m_p_n_root_saved", m_p_n_root_saved, 3 );
 	state_save_register_UINT32( "psx", 0, "m_p_n_root_frac", m_p_n_root_frac, 3 );
 	state_save_register_double( "psx", 0, "m_p_f_root_timeleft", m_p_f_root_timeleft, 3 );
+	state_save_register_UINT64( "psx", 0, "m_p_n_root_start", m_p_n_root_start, 3 );
 	state_save_register_func_presave( root_presave );
 	/* tag 0 post-loads run newest first, before the CPU cycle counts are
 	   restored: the counters restart from the cycle count under CPU 0's tag */

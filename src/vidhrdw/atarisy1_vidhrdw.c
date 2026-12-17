@@ -5,6 +5,7 @@
 ****************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "machine/atarigen.h"
 #include "atarisy1.h"
 
@@ -127,6 +128,11 @@ static void get_playfield_tile_info(int tile_index)
  *
  *************************************/
 
+static void atarisy1_video_postload(void)
+{
+	tilemap_mark_all_tiles_dirty(atarigen_playfield_tilemap);
+}
+
 VIDEO_START( atarisy1 )
 {
 	static const struct atarimo_desc modesc =
@@ -210,6 +216,11 @@ VIDEO_START( atarisy1 )
 	scanline_timer = timer_alloc(int3_callback);
 	int3off_timer = timer_alloc(int3off_callback);
 	yscroll_reset_timer = timer_alloc(reset_yscroll_callback);
+
+	state_save_register_UINT8("atarisy1_vid", 0, "playfield_tile_bank", &playfield_tile_bank, 1);
+	state_save_register_UINT16("atarisy1_vid", 0, "playfield_priority_pens", &playfield_priority_pens, 1);
+	state_save_register_int("atarisy1_vid", 0, "next_timer_scanline", &next_timer_scanline);
+	state_save_register_func_postload(atarisy1_video_postload);
 	return 0;
 }
 
@@ -234,7 +245,7 @@ WRITE16_HANDLER( atarisy1_bankselect_w )
 	/* sound CPU reset */
 	if (diff & 0x0080)
 	{
-		cpu_set_reset_line(1, (newselect & 0x0080) ? CLEAR_LINE : ASSERT_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_RESET, (newselect & 0x0080) ? CLEAR_LINE : ASSERT_LINE);
 		if (!(newselect & 0x0080)) atarigen_sound_reset();
 	}
 

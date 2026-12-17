@@ -89,6 +89,8 @@ WRITE16_HANDLER( thoop2_vram_w )
 
 ***************************************************************************/
 
+void thoop2_driver_register_state(void);
+
 VIDEO_START( thoop2 )
 {
 	int i;
@@ -109,6 +111,7 @@ VIDEO_START( thoop2 )
 		}
 	}
 
+	thoop2_driver_register_state();
 	return 0;
 }
 

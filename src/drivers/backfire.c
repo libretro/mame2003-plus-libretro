@@ -351,49 +351,29 @@ READ32_HANDLER( backfire_wheel2_r )
 #endif
 
 
-static MEMORY_READ32_START( backfire_readmem )
-    { 0x000000, 0x0fffff, MRA32_ROM },
-	{ 0x100000, 0x10001f, backfire_pf12_control_r },
-	{ 0x110000, 0x111fff, backfire_pf1_data_r },
-	{ 0x114000, 0x115fff, backfire_pf2_data_r },
-	{ 0x120000, 0x120fff, backfire_pf1_rowscroll_r },
-	{ 0x124000, 0x124fff, backfire_pf2_rowscroll_r },
-	{ 0x130000, 0x13001f, backfire_pf34_control_r },
-	{ 0x140000, 0x141fff, backfire_pf3_data_r },
-	{ 0x144000, 0x145fff, backfire_pf4_data_r },
-	{ 0x150000, 0x150fff, backfire_pf3_rowscroll_r },
-	{ 0x154000, 0x154fff, backfire_pf4_rowscroll_r },
-	{ 0x170000, 0x177fff, MRA32_RAM },/* main ram*/
-	{ 0x184000, 0x185fff, MRA32_RAM },
-	{ 0x18c000, 0x18dfff, MRA32_RAM },
-	{ 0x190000, 0x190003, backfire_eeprom_r },
-	{ 0x194000, 0x194003, backfire_control2_r },
-	{ 0x1a8000, 0x1a8003, MRA32_RAM },
-	{ 0x1ac000, 0x1ac003, MRA32_RAM },
-	{ 0x1c0000, 0x1c0007, deco156_snd_r },
-MEMORY_END
-
-static MEMORY_WRITE32_START( backfire_writemem )
-    { 0x000000, 0x0fffff, MWA32_ROM },
-	{ 0x100000, 0x10001f, backfire_pf12_control_w },
-	{ 0x110000, 0x111fff, backfire_pf1_data_w },
-	{ 0x114000, 0x115fff, backfire_pf2_data_w },
-	{ 0x120000, 0x120fff, backfire_pf1_rowscroll_w },
-	{ 0x124000, 0x124fff, backfire_pf2_rowscroll_w },
-	{ 0x130000, 0x13001f, backfire_pf34_control_w },
-	{ 0x140000, 0x141fff, backfire_pf3_data_w },
-	{ 0x144000, 0x145fff, backfire_pf4_data_w },
-	{ 0x150000, 0x150fff, backfire_pf3_rowscroll_w },
-	{ 0x154000, 0x154fff, backfire_pf4_rowscroll_w },
-	{ 0x160000, 0x161fff, backfire_nonbuffered_palette_w, &paletteram32 },
-	{ 0x170000, 0x177fff, MWA32_RAM, &backfire_mainram },/* main ram*/
-	{ 0x184000, 0x185fff, MWA32_RAM, &backfire_spriteram32_1 },
-	{ 0x18c000, 0x18dfff, MWA32_RAM, &backfire_spriteram32_2 },
-	{ 0x1a4000, 0x1a4003, backfire_eeprom_w },
-	{ 0x1a8000, 0x1a8003, MWA32_RAM, &backfire_left_priority },
-	{ 0x1ac000, 0x1ac003, MWA32_RAM, &backfire_right_priority },
-	{ 0x1c0000, 0x1c0007, deco156_snd_w },
-MEMORY_END
+static ADDRESS_MAP_START( backfire_map, ADDRESS_SPACE_PROGRAM, 32 )
+    AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA32_ROM, MWA32_ROM)
+    AM_RANGE(0x100000, 0x10001f) AM_READWRITE(backfire_pf12_control_r, backfire_pf12_control_w)
+    AM_RANGE(0x110000, 0x111fff) AM_READWRITE(backfire_pf1_data_r, backfire_pf1_data_w)
+    AM_RANGE(0x114000, 0x115fff) AM_READWRITE(backfire_pf2_data_r, backfire_pf2_data_w)
+    AM_RANGE(0x120000, 0x120fff) AM_READWRITE(backfire_pf1_rowscroll_r, backfire_pf1_rowscroll_w)
+    AM_RANGE(0x124000, 0x124fff) AM_READWRITE(backfire_pf2_rowscroll_r, backfire_pf2_rowscroll_w)
+    AM_RANGE(0x130000, 0x13001f) AM_READWRITE(backfire_pf34_control_r, backfire_pf34_control_w)
+    AM_RANGE(0x140000, 0x141fff) AM_READWRITE(backfire_pf3_data_r, backfire_pf3_data_w)
+    AM_RANGE(0x144000, 0x145fff) AM_READWRITE(backfire_pf4_data_r, backfire_pf4_data_w)
+    AM_RANGE(0x150000, 0x150fff) AM_READWRITE(backfire_pf3_rowscroll_r, backfire_pf3_rowscroll_w)
+    AM_RANGE(0x154000, 0x154fff) AM_READWRITE(backfire_pf4_rowscroll_r, backfire_pf4_rowscroll_w)
+	AM_RANGE(0x160000, 0x161fff) AM_WRITE(backfire_nonbuffered_palette_w) AM_BASE(&paletteram32)
+    AM_RANGE(0x170000, 0x177fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&backfire_mainram)	/* main ram*/
+    AM_RANGE(0x184000, 0x185fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&backfire_spriteram32_1)
+    AM_RANGE(0x18c000, 0x18dfff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&backfire_spriteram32_2)
+	AM_RANGE(0x190000, 0x190003) AM_READ(backfire_eeprom_r)
+	AM_RANGE(0x194000, 0x194003) AM_READ(backfire_control2_r)
+	AM_RANGE(0x1a4000, 0x1a4003) AM_WRITE(backfire_eeprom_w)
+    AM_RANGE(0x1a8000, 0x1a8003) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&backfire_left_priority)
+    AM_RANGE(0x1ac000, 0x1ac003) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&backfire_right_priority)
+    AM_RANGE(0x1c0000, 0x1c0007) AM_READWRITE(deco156_snd_r, deco156_snd_w)
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( backfire )
@@ -518,7 +498,7 @@ static struct YMZ280Binterface ymz280b_intf =
 
 static INTERRUPT_GEN( deco32_vbl_interrupt )
 {
-	cpu_set_irq_line(0, ARM_IRQ_LINE, HOLD_LINE);
+	cpunum_set_input_line(0, ARM_IRQ_LINE, HOLD_LINE);
 }
 
 
@@ -527,7 +507,7 @@ static MACHINE_DRIVER_START( backfire )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(ARM, 28000000/4) /* Unconfirmed */
-	MDRV_CPU_MEMORY(backfire_readmem,backfire_writemem)
+	MDRV_CPU_PROGRAM_MAP(backfire_map, 0)
 	MDRV_CPU_VBLANK_INT(deco32_vbl_interrupt,1)
 
 	MDRV_FRAMES_PER_SECOND(58)
@@ -681,7 +661,7 @@ static DRIVER_INIT( backfire )
 	deco156_decrypt();
 	cpunum_set_clockscale(0, 4.0f); /* core timings aren't accurate */
 	descramble_sound();
-	install_mem_read32_handler(0, 0x0170018, 0x017001b, backfire_speedup_r );
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x0170018, 0x017001b, 0, 0, backfire_speedup_r );
 }
 
 GAME( 1995, backfire, 0, backfire, backfire, backfire, ROT0, "Data East Corporation", "Backfire!" )

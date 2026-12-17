@@ -1,6 +1,7 @@
 /* Speed Spin Vidhrdw, see driver file for notes */
 
 #include "driver.h"
+#include "state.h"
 
 data8_t *speedspn_attram;
 
@@ -22,10 +23,16 @@ VIDEO_START(speedspn)
 {
 	speedspn_vidram = auto_malloc(0x1000 * 2);
 	speedspn_tilemap = tilemap_create(get_speedspn_tile_info,tilemap_scan_cols,TILEMAP_OPAQUE, 8, 8,64,32);
+	if (!speedspn_vidram || !speedspn_tilemap)
+		return 1;
+
+	state_save_register_UINT8("speedspn", 0, "vidram", speedspn_vidram, 0x1000 * 2);
+	state_save_register_UINT8("speedspn", 0, "display_disable", &speedspn_display_disable, 1);
+	state_save_register_int("speedspn", 0, "bank_vidram", &speedspn_bank_vidram);
 	return 0;
 }
 
-WRITE_HANDLER( speedspn_vidram_w )
+WRITE8_HANDLER( speedspn_vidram_w )
 {
 	speedspn_vidram[offset + speedspn_bank_vidram] = data;
 
@@ -33,26 +40,26 @@ WRITE_HANDLER( speedspn_vidram_w )
 		tilemap_mark_tile_dirty(speedspn_tilemap,offset/2);
 }
 
-WRITE_HANDLER( speedspn_attram_w )
+WRITE8_HANDLER( speedspn_attram_w )
 {
 	speedspn_attram[offset] = data;
 
 	tilemap_mark_tile_dirty(speedspn_tilemap,offset^0x400);
 }
 
-READ_HANDLER( speedspn_vidram_r )
+READ8_HANDLER( speedspn_vidram_r )
 {
 	return speedspn_vidram[offset + speedspn_bank_vidram];
 }
 
-WRITE_HANDLER(speedspn_banked_vidram_change)
+WRITE8_HANDLER(speedspn_banked_vidram_change)
 {
 /*	log_cb(RETRO_LOG_DEBUG, LOGPRE "VidRam Bank: %04x\n", data);*/
 	speedspn_bank_vidram = data & 1;
 	speedspn_bank_vidram *= 0x1000;
 }
 
-WRITE_HANDLER(speedspn_global_display_w)
+WRITE8_HANDLER(speedspn_global_display_w)
 {
 /*	log_cb(RETRO_LOG_DEBUG, LOGPRE "Global display: %u\n", data);*/
 	speedspn_display_disable = data & 1;

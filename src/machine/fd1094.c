@@ -21,7 +21,7 @@
       leaves it.
 
     Here the decrypted opcodes are cached per state (as in MAME) and the 68000
-    fetches them through its opcode base (OP_ROM), so data reads still see the
+    fetches them through its opcode base (opcode_base), so data reads still see the
     encrypted ROM. Only the ROM at address 0 is decrypted.
 
     Glue for MAME 0.78: hooks in the C 68000 core (Musashi) for CMPI.L and
@@ -387,10 +387,10 @@ static OPBASE_HANDLER( fd1094_setopbase )
 	for (w = 0; w < fd1094_numwindows; w++)
 		if (address >= fd1094_win_start[w] && address <= fd1094_win_end[w])
 		{
-			OP_RAM = (UINT8 *)fd1094_rom + fd1094_win_rgnoffs[w] - fd1094_win_start[w];
-			OP_ROM = (UINT8 *)fd1094_current + fd1094_win_rgnoffs[w] - fd1094_win_start[w];
-			OP_MEM_MIN = fd1094_win_start[w];
-			OP_MEM_MAX = fd1094_win_end[w];
+			opcode_arg_base = (UINT8 *)fd1094_rom + fd1094_win_rgnoffs[w] - fd1094_win_start[w];
+			opcode_base = (UINT8 *)fd1094_current + fd1094_win_rgnoffs[w] - fd1094_win_start[w];
+			opcode_memory_min = fd1094_win_start[w];
+			opcode_memory_max = fd1094_win_end[w];
 			opcode_entry = STATIC_ROM;
 			fd1094_curwin = w;
 			return ~0;
@@ -398,7 +398,7 @@ static OPBASE_HANDLER( fd1094_setopbase )
 
 	/* let the memory system find the base, with no offset for the opcodes */
 	fd1094_curwin = -1;
-	OP_ROM = OP_RAM;
+	opcode_base = opcode_arg_base;
 	return address;
 }
 
@@ -416,8 +416,8 @@ static void fd1094_refresh(void)
 	if (fd1094_curwin >= 0)
 	{
 		offs_t delta = fd1094_win_rgnoffs[fd1094_curwin] - fd1094_win_start[fd1094_curwin];
-		if (OP_RAM == (UINT8 *)fd1094_rom + delta)
-			OP_ROM = (UINT8 *)fd1094_current + delta;
+		if (opcode_arg_base == (UINT8 *)fd1094_rom + delta)
+			opcode_base = (UINT8 *)fd1094_current + delta;
 	}
 	cpuintrf_pop_context();
 }
@@ -529,9 +529,9 @@ void fd1094_machine_init(void)
 
 	/* the CPU is reset after this and fetches its vectors from the ROM */
 	cpuintrf_push_context(fd1094_cpunum);
-	OP_RAM = (UINT8 *)fd1094_rom;
-	OP_MEM_MIN = 0;
-	OP_MEM_MAX = fd1094_win_end[0];
+	opcode_arg_base = (UINT8 *)fd1094_rom;
+	opcode_memory_min = 0;
+	opcode_memory_max = fd1094_win_end[0];
 	opcode_entry = STATIC_ROM;
 	fd1094_curwin = 0;
 	cpuintrf_pop_context();

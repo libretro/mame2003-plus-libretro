@@ -105,6 +105,7 @@
 
 
 #include "driver.h"
+#include "state.h"
 #include "cpu/m6809/m6809.h"
 #include "vidhrdw/generic.h"
 #include <math.h>
@@ -146,9 +147,23 @@ WRITE16_HANDLER( rpunch_crtc_register_w );
 static void ym2151_irq_gen(int state)
 {
 	ym2151_irq = state;
-	cpu_set_irq_line(1, 0, (ym2151_irq | sound_busy) ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1, 0, (ym2151_irq | sound_busy) ? ASSERT_LINE : CLEAR_LINE);
 }
 
+
+static void rpunch_postload(void)
+{
+	memcpy(memory_region(REGION_SOUND1), memory_region(REGION_SOUND1) + 0x20000 * (upd_rom_bank + 1), 0x20000);
+}
+
+void rpunch_driver_register_state(void)
+{
+	state_save_register_UINT8("rpunch", 0, "sound_data", &sound_data, 1);
+	state_save_register_UINT8("rpunch", 0, "sound_busy", &sound_busy, 1);
+	state_save_register_UINT8("rpunch", 0, "ym2151_irq", &ym2151_irq, 1);
+	state_save_register_UINT8("rpunch", 0, "upd_rom_bank", &upd_rom_bank, 1);
+	state_save_register_func_postload(rpunch_postload);
+}
 
 MACHINE_INIT( rpunch )
 {
@@ -180,7 +195,7 @@ void sound_command_w_callback(int data)
 {
 	sound_busy = 1;
 	sound_data = data;
-	cpu_set_irq_line(1, 0, (ym2151_irq | sound_busy) ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1, 0, (ym2151_irq | sound_busy) ? ASSERT_LINE : CLEAR_LINE);
 }
 
 
@@ -191,10 +206,10 @@ static WRITE16_HANDLER( sound_command_w )
 }
 
 
-static READ_HANDLER( sound_command_r )
+static READ8_HANDLER( sound_command_r )
 {
 	sound_busy = 0;
-	cpu_set_irq_line(1, 0, (ym2151_irq | sound_busy) ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1, 0, (ym2151_irq | sound_busy) ? ASSERT_LINE : CLEAR_LINE);
 	return sound_data;
 }
 
@@ -212,7 +227,7 @@ static READ16_HANDLER( sound_busy_r )
  *
  *************************************/
 
-WRITE_HANDLER( upd_control_w )
+WRITE8_HANDLER( upd_control_w )
 {
 	if ((data & 1) != upd_rom_bank)
 	{
@@ -223,7 +238,7 @@ WRITE_HANDLER( upd_control_w )
 }
 
 
-WRITE_HANDLER( upd_data_w )
+WRITE8_HANDLER( upd_data_w )
 {
 	upd7759_port_w(0, data);
 	upd7759_start_w(0, 0);
@@ -238,35 +253,24 @@ WRITE_HANDLER( upd_data_w )
  *
  *************************************/
 
-static MEMORY_READ16_START( readmem )
-	MEMORY_ADDRESS_BITS(20)
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x040000, 0x04ffff, MRA16_RAM },
-	{ 0x060000, 0x060fff, MRA16_RAM },
-	{ 0x080000, 0x083fff, MRA16_RAM },
-	{ 0x0c0018, 0x0c001b, common_port_r },
-	{ 0x0c001c, 0x0c001d, input_port_3_word_r },
-	{ 0x0c001e, 0x0c001f, sound_busy_r },
-	{ 0x0a0000, 0x0a07ff, MRA16_RAM },
-	{ 0x0fc000, 0x0fffff, MRA16_RAM },
-MEMORY_END
-
-
-static MEMORY_WRITE16_START( writemem )
-	MEMORY_ADDRESS_BITS(20)
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x040000, 0x04ffff, rpunch_bitmap_w, &rpunch_bitmapram, &rpunch_bitmapram_size },
-	{ 0x060000, 0x060fff, MWA16_RAM, &spriteram16 },
-	{ 0x080000, 0x083fff, rpunch_videoram_w, &videoram16, &videoram_size },
-	{ 0x0a0000, 0x0a07ff, paletteram16_xRRRRRGGGGGBBBBB_word_w, &paletteram16 },
-	{ 0x0c0000, 0x0c0007, rpunch_scrollreg_w },
-	{ 0x0c0008, 0x0c0009, rpunch_crtc_data_w },
-	{ 0x0c000c, 0x0c000d, rpunch_videoreg_w },
-	{ 0x0c000e, 0x0c000f, sound_command_w },
-	{ 0x0c0010, 0x0c0013, rpunch_ins_w },
-	{ 0x0c0028, 0x0c0029, rpunch_crtc_register_w },
-	{ 0x0fc000, 0x0fffff, MWA16_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 16 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(20) )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x040000, 0x04ffff) AM_READWRITE(MRA16_RAM, rpunch_bitmap_w) AM_BASE(&rpunch_bitmapram) AM_SIZE(&rpunch_bitmapram_size)
+	AM_RANGE(0x060000, 0x060fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16)
+	AM_RANGE(0x080000, 0x083fff) AM_READWRITE(MRA16_RAM, rpunch_videoram_w) AM_BASE(&videoram16) AM_SIZE(&videoram_size)
+	AM_RANGE(0x0c0018, 0x0c001b) AM_READ(common_port_r)
+	AM_RANGE(0x0c001c, 0x0c001d) AM_READ(input_port_3_word_r)
+	AM_RANGE(0x0c001e, 0x0c001f) AM_READ(sound_busy_r)
+	AM_RANGE(0x0a0000, 0x0a07ff) AM_READWRITE(MRA16_RAM, paletteram16_xRRRRRGGGGGBBBBB_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x0c0000, 0x0c0007) AM_WRITE(rpunch_scrollreg_w)
+	AM_RANGE(0x0c0008, 0x0c0009) AM_WRITE(rpunch_crtc_data_w)
+	AM_RANGE(0x0c000c, 0x0c000d) AM_WRITE(rpunch_videoreg_w)
+	AM_RANGE(0x0c000e, 0x0c000f) AM_WRITE(sound_command_w)
+	AM_RANGE(0x0c0010, 0x0c0013) AM_WRITE(rpunch_ins_w)
+	AM_RANGE(0x0c0028, 0x0c0029) AM_WRITE(rpunch_crtc_register_w)
+	AM_RANGE(0x0fc000, 0x0fffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+ADDRESS_MAP_END
 
 
 
@@ -276,22 +280,16 @@ MEMORY_END
  *
  *************************************/
 
-static MEMORY_READ_START( readmem_sound )
-	{ 0x0000, 0xefff, MRA_ROM },
-	{ 0xf000, 0xf001, YM2151_status_port_0_r },
-	{ 0xf200, 0xf200, sound_command_r },
-	{ 0xf800, 0xffff, MRA_RAM },
-MEMORY_END
-
-
-static MEMORY_WRITE_START( writemem_sound )
-	{ 0x0000, 0xefff, MWA_ROM },
-	{ 0xf000, 0xf000, YM2151_register_port_0_w },
-	{ 0xf001, 0xf001, YM2151_data_port_0_w },
-	{ 0xf400, 0xf400, upd_control_w },
-	{ 0xf600, 0xf600, upd_data_w },
-	{ 0xf800, 0xffff, MWA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( map_sound, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xefff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xf000, 0xf001) AM_READ(YM2151_status_port_0_r)
+	AM_RANGE(0xf000, 0xf000) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0xf001, 0xf001) AM_WRITE(YM2151_data_port_0_w)
+	AM_RANGE(0xf200, 0xf200) AM_READ(sound_command_r)
+	AM_RANGE(0xf400, 0xf400) AM_WRITE(upd_control_w)
+	AM_RANGE(0xf600, 0xf600) AM_WRITE(upd_data_w)
+	AM_RANGE(0xf800, 0xffff) AM_RAM
+ADDRESS_MAP_END
 
 
 
@@ -626,10 +624,10 @@ static MACHINE_DRIVER_START( rpunch )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, MASTER_CLOCK/2)
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 
 	MDRV_CPU_ADD(Z80, MASTER_CLOCK/4)
-	MDRV_CPU_MEMORY(readmem_sound,writemem_sound)
+	MDRV_CPU_PROGRAM_MAP(map_sound, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)

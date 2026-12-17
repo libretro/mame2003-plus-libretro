@@ -1056,7 +1056,7 @@ static void jit_emit_branch(struct jit_ctx *ctx, UINT16 op, UINT16 slot, UINT32 
 	}
 }
 
-static INLINE UINT32 jit_table_index(UINT32 pc)
+INLINE UINT32 jit_table_index(UINT32 pc)
 {
 	return (pc >> 1) & (JIT_TABLE_SIZE - 1);
 }
@@ -1268,7 +1268,7 @@ static void jit_compile(struct jit_block *block, UINT32 pc)
 }
 
 /* the block at pc, or NULL */
-static INLINE struct jit_block *jit_lookup(UINT32 pc)
+INLINE struct jit_block *jit_lookup(UINT32 pc)
 {
 	struct jit_block *block = &jit_table[jit_table_index(pc)];
 
@@ -1285,7 +1285,7 @@ static INLINE struct jit_block *jit_lookup(UINT32 pc)
 }
 
 /* runs a block at the PC if there is one; returns 0 if the interpreter has to step */
-static INLINE int jit_run(void)
+INLINE int jit_run(void)
 {
 	struct jit_block *block;
 
@@ -1306,7 +1306,7 @@ static INLINE int jit_run(void)
 static const int jit_enabled = 0;
 static void jit_init(void) { }
 static void jit_exit(void) { }
-static INLINE int jit_run(void) { return 0; }
+INLINE int jit_run(void) { return 0; }
 
 #endif
 

@@ -95,7 +95,7 @@ static UINT8 wacko_mux_select;
  *
  *************************************/
 
-static READ_HANDLER( kroozr_dial_r )
+static READ8_HANDLER( kroozr_dial_r )
 {
 	int dial = readinputport(7);
 	int val = readinputport(1);
@@ -107,7 +107,7 @@ static READ_HANDLER( kroozr_dial_r )
 }
 
 
-static READ_HANDLER( kroozr_trakball_x_r )
+static READ8_HANDLER( kroozr_trakball_x_r )
 {
 	int val = readinputport(6);
 
@@ -119,7 +119,7 @@ static READ_HANDLER( kroozr_trakball_x_r )
 }
 
 
-static READ_HANDLER( kroozr_trakball_y_r )
+static READ8_HANDLER( kroozr_trakball_y_r )
 {
 	int val = readinputport(6);
 
@@ -138,13 +138,13 @@ static READ_HANDLER( kroozr_trakball_y_r )
  *
  *************************************/
 
-static WRITE_HANDLER( wacko_mux_select_w )
+static WRITE8_HANDLER( wacko_mux_select_w )
 {
 	wacko_mux_select = data & 1;
 }
 
 
-static READ_HANDLER( wacko_trackball_r )
+static READ8_HANDLER( wacko_trackball_r )
 {
 	if (!wacko_mux_select)
 		return readinputport(1 + offset);
@@ -160,7 +160,7 @@ static READ_HANDLER( wacko_trackball_r )
  *
  *************************************/
 
-static READ_HANDLER( twotigra_yoke1_r )
+static READ8_HANDLER( twotigra_yoke1_r )
 {
   int p1_yoke = readinputport(2);
   if (p1_yoke < 0x1b) return 0;
@@ -168,14 +168,14 @@ static READ_HANDLER( twotigra_yoke1_r )
 }
 
 
-static READ_HANDLER( twotigra_yoke2_r )
+static READ8_HANDLER( twotigra_yoke2_r )
 {
   int p1_yoke = readinputport(1);
   if (p1_yoke < 0x1b) return 0;
   return p1_yoke - 0x1b;
 }
 
-static WRITE_HANDLER( twotiger_sample_select_w )
+static WRITE8_HANDLER( twotiger_sample_select_w )
 {
   int i;
   for (i = 0; i < 2; i++)
@@ -188,7 +188,7 @@ static WRITE_HANDLER( twotiger_sample_select_w )
   }
 }
 
-static WRITE_HANDLER( journey_sample_select_w )
+static WRITE8_HANDLER( journey_sample_select_w )
 {
   /* if we're not playing the sample yet, start it */
   if (!sample_playing(0))
@@ -205,41 +205,28 @@ static WRITE_HANDLER( journey_sample_select_w )
  *
  *************************************/
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0xbfff, MRA_ROM },
-	{ 0xc000, 0xc7ff, MRA_RAM },
-	{ 0xf000, 0xf1ff, MRA_RAM },
-	{ 0xf800, 0xffff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xc7ff) AM_RAM AM_BASE(&generic_nvram) AM_SIZE(&generic_nvram_size)
+	AM_RANGE(0xf000, 0xf1ff) AM_RAM AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xf800, 0xffff) AM_READWRITE(MRA8_RAM, mcr2_videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)	/* also palette */
+ADDRESS_MAP_END
 
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xc7ff, MWA_RAM, &generic_nvram, &generic_nvram_size },
-	{ 0xf000, 0xf1ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0xf800, 0xffff, mcr2_videoram_w, &videoram, &videoram_size },	/* also palette */
-MEMORY_END
-
-
-static PORT_READ_START( readport )
-	{ 0x00, 0x00, input_port_0_r },
-	{ 0x01, 0x01, input_port_1_r },
-	{ 0x02, 0x02, input_port_2_r },
-	{ 0x03, 0x03, input_port_3_r },
-	{ 0x04, 0x04, input_port_4_r },
-	{ 0x07, 0x07, ssio_status_r },
-	{ 0x10, 0x10, input_port_0_r },
-	{ 0xf0, 0xf3, z80ctc_0_r },
-PORT_END
-
-
-static PORT_WRITE_START( writeport )
-	{ 0x00, 0x00, mcr_control_port_w },
-	{ 0x1c, 0x1f, ssio_data_w },
-	{ 0xe0, 0xe0, watchdog_reset_w },
-	{ 0xe8, 0xe8, MWA_NOP },
-	{ 0xf0, 0xf3, z80ctc_0_w },
-PORT_END
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READWRITE(input_port_0_r, mcr_control_port_w)
+	AM_RANGE(0x01, 0x01) AM_READ(input_port_1_r)
+	AM_RANGE(0x02, 0x02) AM_READ(input_port_2_r)
+	AM_RANGE(0x03, 0x03) AM_READ(input_port_3_r)
+	AM_RANGE(0x04, 0x04) AM_READ(input_port_4_r)
+	AM_RANGE(0x07, 0x07) AM_READ(ssio_status_r)
+	AM_RANGE(0x10, 0x10) AM_READ(input_port_0_r)
+	AM_RANGE(0x1c, 0x1f) AM_WRITE(ssio_data_w)
+	AM_RANGE(0xe0, 0xe0) AM_WRITE(watchdog_reset_w)
+	AM_RANGE(0xe8, 0xe8) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xf0, 0xf3) AM_READWRITE(z80ctc_0_r, z80ctc_0_w)
+ADDRESS_MAP_END
 
 
 
@@ -704,8 +691,8 @@ static MACHINE_DRIVER_START( mcr2 )
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("main", Z80, 2500000)
 	MDRV_CPU_CONFIG(mcr_daisy_chain)
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(mcr_interrupt,2)
 
 	MDRV_FRAMES_PER_SECOND(30)
@@ -1084,7 +1071,7 @@ ROM_END
 static DRIVER_INIT( mcr2 )
 {
 	MCR_CONFIGURE_SOUND(MCR_SSIO);
-	install_port_write_handler(0, 0x00, 0x00, mcr_control_port_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x00, 0x00, 0, 0, mcr_control_port_w);
 
 	mcr12_sprite_xoffs = 0;
 	mcr12_sprite_xoffs_flip = 0;
@@ -1094,7 +1081,7 @@ static DRIVER_INIT( mcr2 )
 static DRIVER_INIT( domino )
 {
 	MCR_CONFIGURE_SOUND(MCR_SSIO);
-	install_port_write_handler(0, 0x01, 0x01, mcr_control_port_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x01, 0x01, 0, 0, mcr_control_port_w);
 
 	mcr12_sprite_xoffs = 0;
 	mcr12_sprite_xoffs_flip = 0;
@@ -1104,8 +1091,8 @@ static DRIVER_INIT( domino )
 static DRIVER_INIT( wacko )
 {
 	MCR_CONFIGURE_SOUND(MCR_SSIO);
-	install_port_write_handler(0, 0x04, 0x04, wacko_mux_select_w);
-	install_port_read_handler(0, 0x01, 0x02, wacko_trackball_r);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x04, 0x04, 0, 0, wacko_mux_select_w);
+	memory_install_read8_handler(0, ADDRESS_SPACE_IO, 0x01, 0x02, 0, 0, wacko_trackball_r);
 
 	mcr12_sprite_xoffs = 0;
 	mcr12_sprite_xoffs_flip = 0;
@@ -1114,8 +1101,8 @@ static DRIVER_INIT( wacko )
 static DRIVER_INIT( journey )
 {
 	MCR_CONFIGURE_SOUND(MCR_SSIO);
-	install_port_write_handler(0, 0x00, 0x00, mcr_control_port_w);
-	install_port_write_handler(0, 0x04, 0x04, journey_sample_select_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x00, 0x00, 0, 0, mcr_control_port_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x04, 0x04, 0, 0, journey_sample_select_w);
 
 	mcr12_sprite_xoffs = 0;
 	mcr12_sprite_xoffs_flip = 0;
@@ -1124,9 +1111,9 @@ static DRIVER_INIT( journey )
 static DRIVER_INIT( kroozr )
 {
 	MCR_CONFIGURE_SOUND(MCR_SSIO);
-	install_port_read_handler(0, 0x01, 0x01, kroozr_dial_r);
-	install_port_read_handler(0, 0x02, 0x02, kroozr_trakball_x_r);
-	install_port_read_handler(0, 0x04, 0x04, kroozr_trakball_y_r);
+	memory_install_read8_handler(0, ADDRESS_SPACE_IO, 0x01, 0x01, 0, 0, kroozr_dial_r);
+	memory_install_read8_handler(0, ADDRESS_SPACE_IO, 0x02, 0x02, 0, 0, kroozr_trakball_x_r);
+	memory_install_read8_handler(0, ADDRESS_SPACE_IO, 0x04, 0x04, 0, 0, kroozr_trakball_y_r);
 
 	mcr12_sprite_xoffs = 0;
 	mcr12_sprite_xoffs_flip = 0;
@@ -1136,11 +1123,11 @@ static DRIVER_INIT( kroozr )
 static DRIVER_INIT( twotigra )
 {
 	MCR_CONFIGURE_SOUND(MCR_SSIO);
-	install_port_write_handler(0, 0x00, 0x00, mcr_control_port_w);
-	install_port_read_handler(0, 0x01, 0x01, twotigra_yoke2_r);
-	install_port_read_handler(0, 0x02, 0x02, twotigra_yoke1_r);
-	install_port_write_handler(0, 0x04, 0x04, twotiger_sample_select_w);
-	install_mem_write_handler(0, 0xf800, 0xffff, twotigra_videoram_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x00, 0x00, 0, 0, mcr_control_port_w);
+	memory_install_read8_handler(0, ADDRESS_SPACE_IO, 0x01, 0x01, 0, 0, twotigra_yoke2_r);
+	memory_install_read8_handler(0, ADDRESS_SPACE_IO, 0x02, 0x02, 0, 0, twotigra_yoke1_r);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x04, 0x04, 0, 0, twotiger_sample_select_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_PROGRAM, 0xf800, 0xffff, 0, 0, twotigra_videoram_w);
 
 	mcr12_sprite_xoffs = 0;
 	mcr12_sprite_xoffs_flip = 0;

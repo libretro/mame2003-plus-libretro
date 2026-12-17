@@ -18,13 +18,15 @@ author (Karl Stenerud) at karl@higashiyama-unet.ocn.ne.jp.
 
 #include "g65816ds.h"
 #include <stdio.h>
-#include <retro_inline.h>
 
 #ifdef SEC
 #undef SEC
 #endif
 
 #define ADDRESS_65816(A) ((A)&0xffffff)
+#ifndef INLINE
+#define INLINE static
+#endif
 
 
 typedef struct
@@ -74,7 +76,7 @@ static const char* g_opnames[] =
  "TYA", "TYX", "WAI", "WDM", "XBA", "XCE"
 };
 
-static opcode_struct g_opcodes[256] =
+static const opcode_struct g_opcodes[256] =
 {
 	{BRK, I, SIG }, {ORA, M, DXI }, {COP, I, SIG }, {ORA, M, S   },
 	{TSB, M, D   }, {ORA, M, D   }, {ASL, M, D   }, {ORA, M, DLI },
@@ -142,26 +144,28 @@ static opcode_struct g_opcodes[256] =
 	{JSR, I, AXI }, {SBC, M, AX  }, {INC, M, AX  }, {SBC, M, ALX }
 };
 
-static INLINE unsigned int read_8(unsigned int address)
+INLINE unsigned int read_8(unsigned int address)
 {
+	const data8_t *ptr;
 	address = ADDRESS_65816(address);
-	return g65816_read_8_disassembler(address);
+	ptr = (const data8_t *) memory_get_op_ptr(cpu_getactivecpu(), address);
+	return ptr ? *ptr : 0;
 }
 
-static INLINE unsigned int read_16(unsigned int address)
+INLINE unsigned int read_16(unsigned int address)
 {
 	unsigned int val = read_8(address);
 	return val | (read_8(address+1)<<8);
 }
 
-static INLINE unsigned int read_24(unsigned int address)
+INLINE unsigned int read_24(unsigned int address)
 {
 	unsigned int val = read_8(address);
 	val |= (read_8(address+1)<<8);
 	return val | (read_8(address+2)<<16);
 }
 
-static INLINE char* int_8_str(unsigned int val)
+INLINE char* int_8_str(unsigned int val)
 {
    static char str[20];
 
@@ -175,7 +179,7 @@ static INLINE char* int_8_str(unsigned int val)
    return str;
 }
 
-static INLINE char* int_16_str(unsigned int val)
+INLINE char* int_16_str(unsigned int val)
 {
    static char str[20];
 
@@ -190,14 +194,15 @@ static INLINE char* int_16_str(unsigned int val)
 }
 
 
-int g65816_disassemble(char* buff, unsigned int pc, unsigned int pb, int m_flag, int x_flag)
+unsigned g65816_disassemble(char* buff, unsigned int pc, unsigned int pb, int m_flag, int x_flag)
 {
 	unsigned int instruction;
-	opcode_struct* opcode;
+	const opcode_struct* opcode;
 	char* ptr;
 	int var;
 	int length = 1;
 	unsigned int address;
+	unsigned dasm_flags;
 
 	pb <<= 16;
 	address = pc | pb;
@@ -208,6 +213,24 @@ int g65816_disassemble(char* buff, unsigned int pc, unsigned int pb, int m_flag,
 	strcpy(buff, g_opnames[opcode->name]);
 	ptr = buff + strlen(buff);
 
+	switch(opcode->name)
+	{
+		case JSR:
+		case JSL:
+			dasm_flags = DASMFLAG_STEP_OVER;
+			break;
+
+		case RTI:
+		case RTL:
+		case RTS:
+			dasm_flags = DASMFLAG_STEP_OUT;
+			break;
+
+		default:
+			dasm_flags = 0;
+			break;
+	}
+
 	switch(opcode->ea)
 	{
 		case IMP :
@@ -216,7 +239,7 @@ int g65816_disassemble(char* buff, unsigned int pc, unsigned int pb, int m_flag,
 			sprintf(ptr, "A");
 			break;
 		case RELB:
-			var = read_8(address+1);
+			var = (INT8) read_8(address+1);
 			length++;
 			sprintf(ptr, " %06x (%s)", pb | ((pc + length + var)&0xffff), int_8_str(var));
 			break;
@@ -319,5 +342,5 @@ int g65816_disassemble(char* buff, unsigned int pc, unsigned int pb, int m_flag,
 			break;
 	}
 
-	return length;
+	return length | DASMFLAG_SUPPORTED | dasm_flags;
 }

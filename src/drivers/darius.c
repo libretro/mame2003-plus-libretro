@@ -171,7 +171,7 @@ void parse_control( void )	/* assumes Z80 sandwiched between 68Ks */
 	/* bit 0 enables cpu B */
 	/* however this fails when recovering from a save state
 	   if cpu B is disabled !! */
-	cpu_set_reset_line(2,(cpua_ctrl &0x1) ? CLEAR_LINE : ASSERT_LINE);
+	cpunum_set_input_line(2, INPUT_LINE_RESET, (cpua_ctrl &0x1) ? CLEAR_LINE : ASSERT_LINE);
 
 }
 
@@ -267,83 +267,55 @@ log_cb(RETRO_LOG_DEBUG, LOGPRE "CPU #0 PC %06x: warning - write unmapped ioc off
                      MEMORY STRUCTURES
 ***********************************************************/
 
-static MEMORY_READ16_START( darius_readmem )
-	{ 0x000000, 0x05ffff, MRA16_ROM },
-	{ 0x080000, 0x08ffff, MRA16_RAM },		/* main RAM */
-	{ 0xc00000, 0xc0001f, darius_ioc_r },	/* inputs, sound */
-	{ 0xd00000, 0xd0ffff, PC080SN_word_0_r },	/* tilemaps */
-	{ 0xd80000, 0xd80fff, paletteram16_r },	/* palette */
-	{ 0xe00100, 0xe00fff, MRA16_RAM },		/* sprite ram */
-	{ 0xe01000, 0xe02fff, sharedram_r },
-	{ 0xe08000, 0xe0ffff, darius_fg_layer_r },	/* front tilemap */
-	{ 0xe10000, 0xe10fff, MRA16_RAM },		/* ??? */
-MEMORY_END
+static ADDRESS_MAP_START( darius_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x05ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x080000, 0x08ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* main RAM */
+	AM_RANGE(0x0a0000, 0x0a0001) AM_WRITE(cpua_ctrl_w)
+	AM_RANGE(0x0b0000, 0x0b0001) AM_WRITE(darius_watchdog_w)
+	AM_RANGE(0xc00000, 0xc0001f) AM_READ(darius_ioc_r)	/* inputs, sound */
+	AM_RANGE(0xc00000, 0xc0007f) AM_WRITE(darius_ioc_w)	/* coin ctr & lockout, sound */
+	AM_RANGE(0xd00000, 0xd0ffff) AM_READWRITE(PC080SN_word_0_r, PC080SN_word_0_w)	/* tilemaps */
+	AM_RANGE(0xd20000, 0xd20003) AM_WRITE(PC080SN_yscroll_word_0_w)
+	AM_RANGE(0xd40000, 0xd40003) AM_WRITE(PC080SN_xscroll_word_0_w)
+	AM_RANGE(0xd50000, 0xd50003) AM_WRITE(PC080SN_ctrl_word_0_w)
+	AM_RANGE(0xd80000, 0xd80fff) AM_READWRITE(paletteram16_r, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)	/* palette */
+	AM_RANGE(0xe00100, 0xe00fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)	/* sprite ram */
+	AM_RANGE(0xe01000, 0xe02fff) AM_READWRITE(sharedram_r, sharedram_w) AM_BASE(&sharedram) AM_SIZE(&sharedram_size)
+	AM_RANGE(0xe08000, 0xe0ffff) AM_READWRITE(darius_fg_layer_r, darius_fg_layer_w) AM_BASE(&darius_fg_ram)	/* front tilemap */
+	AM_RANGE(0xe10000, 0xe10fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* ??? */
+ADDRESS_MAP_END
 
-static MEMORY_WRITE16_START( darius_writemem )
-	{ 0x000000, 0x05ffff, MWA16_ROM },
-	{ 0x080000, 0x08ffff, MWA16_RAM },
-	{ 0x0a0000, 0x0a0001, cpua_ctrl_w },
-	{ 0x0b0000, 0x0b0001, darius_watchdog_w },
-	{ 0xc00000, 0xc0007f, darius_ioc_w },	/* coin ctr & lockout, sound */
-	{ 0xd00000, 0xd0ffff, PC080SN_word_0_w },
-	{ 0xd20000, 0xd20003, PC080SN_yscroll_word_0_w },
-	{ 0xd40000, 0xd40003, PC080SN_xscroll_word_0_w },
-	{ 0xd50000, 0xd50003, PC080SN_ctrl_word_0_w },
-	{ 0xd80000, 0xd80fff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 },
-	{ 0xe00100, 0xe00fff, MWA16_RAM, &spriteram16, &spriteram_size },
-	{ 0xe01000, 0xe02fff, sharedram_w, &sharedram, &sharedram_size },
-	{ 0xe08000, 0xe0ffff, darius_fg_layer_w, &darius_fg_ram },
-	{ 0xe10000, 0xe10fff, MWA16_RAM },
-MEMORY_END
-
-static MEMORY_READ16_START( darius_cpub_readmem )
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x040000, 0x04ffff, MRA16_RAM },	/* local RAM */
-	{ 0xe01000, 0xe02fff, sharedram_r },
-MEMORY_END
-
-static MEMORY_WRITE16_START( darius_cpub_writemem )
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x040000, 0x04ffff, MWA16_RAM },
-	{ 0xc00000, 0xc0007f, darius_ioc_w },	/* only writes $c00050 (?) */
-	{ 0xd80000, 0xd80fff, paletteram16_xBBBBBGGGGGRRRRR_word_w },
-	{ 0xe00100, 0xe00fff, spriteram16_w },	/* some writes */
-	{ 0xe01000, 0Xe02fff, sharedram_w },
-	{ 0xe08000, 0xe0ffff, darius_fg_layer_w },	/* a few writes */
-MEMORY_END
+static ADDRESS_MAP_START( darius_cpub_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x040000, 0x04ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* local RAM */
+	AM_RANGE(0xc00000, 0xc0007f) AM_WRITE(darius_ioc_w)	/* only writes $c00050 (?) */
+	AM_RANGE(0xd80000, 0xd80fff) AM_WRITE(paletteram16_xBBBBBGGGGGRRRRR_word_w)
+	AM_RANGE(0xe00100, 0xe00fff) AM_WRITE(spriteram16_w)	/* some writes */
+	AM_RANGE(0xe01000, 0xe02fff) AM_READWRITE(sharedram_r, sharedram_w)
+	AM_RANGE(0xe08000, 0xe0ffff) AM_WRITE(darius_fg_layer_w)	/* a few writes */
+ADDRESS_MAP_END
 
 
 /*****************************************************
                         SOUND
 *****************************************************/
 
-static int banknum = -1;
 static int adpcm_command = 0;
 static int nmi_enable = 0;
 
-static void reset_sound_region(void)
+static WRITE8_HANDLER( sound_bankswitch_w )
 {
-	cpu_setbank( STATIC_BANK1, memory_region(REGION_CPU2) + (banknum * 0x8000) + 0x10000 );
-/*	cpu_setbank( 1, memory_region(REGION_CPU2) + (banknum * 0x8000) + 0x10000 );*/
-
+		memory_set_bank(STATIC_BANK1, data & 0x03);
 }
 
-static WRITE_HANDLER( sound_bankswitch_w )
-{
-		banknum = data &0x03;
-		reset_sound_region();
-/*		banknum = data;*/
-/*		reset_sound_region();*/
-}
-
-static WRITE_HANDLER( adpcm_command_w )
+static WRITE8_HANDLER( adpcm_command_w )
 {
 	adpcm_command = data;
 	/* log_cb(RETRO_LOG_DEBUG, LOGPRE "#ADPCM command write =%2x\n",data); */
 }
 
 #if 0
-static WRITE_HANDLER( display_value )
+static WRITE8_HANDLER( display_value )
 {
 	usrintf_showmessage("d800=%x",data);
 }
@@ -401,19 +373,19 @@ static void update_da( void )
 	mixer_set_stereo_volume( 8, left, right );
 }
 
-static WRITE_HANDLER( darius_fm0_pan )
+static WRITE8_HANDLER( darius_fm0_pan )
 {
 	darius_pan[0] = data&0xff;  /* data 0x00:right 0xff:left */
 	update_fm0();
 }
 
-static WRITE_HANDLER( darius_fm1_pan )
+static WRITE8_HANDLER( darius_fm1_pan )
 {
 	darius_pan[1] = data&0xff;
 	update_fm1();
 }
 
-static WRITE_HANDLER( darius_psg0_pan )
+static WRITE8_HANDLER( darius_psg0_pan )
 {
 	darius_pan[2] = data&0xff;
 	update_psg0( 0 );
@@ -421,7 +393,7 @@ static WRITE_HANDLER( darius_psg0_pan )
 	update_psg0( 2 );
 }
 
-static WRITE_HANDLER( darius_psg1_pan )
+static WRITE8_HANDLER( darius_psg1_pan )
 {
 	darius_pan[3] = data&0xff;
 	update_psg1( 0 );
@@ -429,7 +401,7 @@ static WRITE_HANDLER( darius_psg1_pan )
 	update_psg1( 2 );
 }
 
-static WRITE_HANDLER( darius_da_pan )
+static WRITE8_HANDLER( darius_da_pan )
 {
 	darius_pan[4] = data&0xff;
 	update_da();
@@ -437,7 +409,7 @@ static WRITE_HANDLER( darius_da_pan )
 
 /**** Mixer Control ****/
 
-static WRITE_HANDLER( darius_write_portA0 )
+static WRITE8_HANDLER( darius_write_portA0 )
 {
 	/* volume control FM #0 PSG #0 A*/
 	/*usrintf_showmessage(" pan %02x %02x %02x %02x %02x", darius_pan[0], darius_pan[1], darius_pan[2], darius_pan[3], darius_pan[4] );*/
@@ -448,7 +420,7 @@ static WRITE_HANDLER( darius_write_portA0 )
 	update_psg0( 0 );
 }
 
-static WRITE_HANDLER( darius_write_portA1 )
+static WRITE8_HANDLER( darius_write_portA1 )
 {
 	/* volume control FM #1 PSG #1 A*/
 	/*usrintf_showmessage(" pan %02x %02x %02x %02x %02x", darius_pan[0], darius_pan[1], darius_pan[2], darius_pan[3], darius_pan[4] );*/
@@ -458,7 +430,7 @@ static WRITE_HANDLER( darius_write_portA1 )
 	update_psg1( 0 );
 }
 
-static WRITE_HANDLER( darius_write_portB0 )
+static WRITE8_HANDLER( darius_write_portB0 )
 {
 	/* volume control PSG #0 B/C*/
 	/*usrintf_showmessage(" pan %02x %02x %02x %02x %02x", darius_pan[0], darius_pan[1], darius_pan[2], darius_pan[3], darius_pan[4] );*/
@@ -468,7 +440,7 @@ static WRITE_HANDLER( darius_write_portB0 )
 	update_psg0( 2 );
 }
 
-static WRITE_HANDLER( darius_write_portB1 )
+static WRITE8_HANDLER( darius_write_portB1 )
 {
 	/* volume control PSG #1 B/C*/
 	/*usrintf_showmessage(" pan %02x %02x %02x %02x %02x", darius_pan[0], darius_pan[1], darius_pan[2], darius_pan[3], darius_pan[4] );*/
@@ -483,52 +455,37 @@ static WRITE_HANDLER( darius_write_portB1 )
            Sound memory structures / ADPCM
 *****************************************************/
 
-static MEMORY_READ_START( darius_sound_readmem )
-	{ 0x0000, 0x7fff, MRA_BANK1 },
-	{ 0x8000, 0x8fff, MRA_RAM },
-	{ 0x9000, 0x9000, YM2203_status_port_0_r },
-	{ 0x9001, 0x9001, YM2203_read_port_0_r },
-	{ 0xa000, 0xa000, YM2203_status_port_1_r },
-	{ 0xa001, 0xa001, YM2203_read_port_1_r },
-	{ 0xb000, 0xb000, MRA_NOP },
-	{ 0xb001, 0xb001, taitosound_slave_comm_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( darius_sound_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x8fff, MWA_RAM },
-	{ 0x9000, 0x9000, YM2203_control_port_0_w },
-	{ 0x9001, 0x9001, YM2203_write_port_0_w },
-	{ 0xa000, 0xa000, YM2203_control_port_1_w },
-	{ 0xa001, 0xa001, YM2203_write_port_1_w },
-	{ 0xb000, 0xb000, taitosound_slave_port_w },
-	{ 0xb001, 0xb001, taitosound_slave_comm_w },
-	{ 0xc000, 0xc000, darius_fm0_pan },
-	{ 0xc400, 0xc400, darius_fm1_pan },
-	{ 0xc800, 0xc800, darius_psg0_pan },
-	{ 0xcc00, 0xcc00, darius_psg1_pan },
-	{ 0xd000, 0xd000, darius_da_pan },
-	{ 0xd400, 0xd400, adpcm_command_w },	/* ADPCM command for second Z80 to read from port 0x00 */
+static ADDRESS_MAP_START( darius_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_BANK1, MWA8_ROM)
+	AM_RANGE(0x8000, 0x8fff) AM_RAM
+	AM_RANGE(0x9000, 0x9000) AM_READWRITE(YM2203_status_port_0_r, YM2203_control_port_0_w)
+	AM_RANGE(0x9001, 0x9001) AM_READWRITE(YM2203_read_port_0_r, YM2203_write_port_0_w)
+	AM_RANGE(0xa000, 0xa000) AM_READWRITE(YM2203_status_port_1_r, YM2203_control_port_1_w)
+	AM_RANGE(0xa001, 0xa001) AM_READWRITE(YM2203_read_port_1_r, YM2203_write_port_1_w)
+	AM_RANGE(0xb000, 0xb000) AM_READWRITE(MRA8_NOP, taitosound_slave_port_w)
+	AM_RANGE(0xb001, 0xb001) AM_READWRITE(taitosound_slave_comm_r, taitosound_slave_comm_w)
+	AM_RANGE(0xc000, 0xc000) AM_WRITE(darius_fm0_pan)
+	AM_RANGE(0xc400, 0xc400) AM_WRITE(darius_fm1_pan)
+	AM_RANGE(0xc800, 0xc800) AM_WRITE(darius_psg0_pan)
+	AM_RANGE(0xcc00, 0xcc00) AM_WRITE(darius_psg1_pan)
+	AM_RANGE(0xd000, 0xd000) AM_WRITE(darius_da_pan)
+	AM_RANGE(0xd400, 0xd400) AM_WRITE(adpcm_command_w)	/* ADPCM command for second Z80 to read from port 0x00 */
 /*	{ 0xd800, 0xd800, display_value },	 // ??? /*/
-	{ 0xdc00, 0xdc00, sound_bankswitch_w },
-MEMORY_END
+	AM_RANGE(0xdc00, 0xdc00) AM_WRITE(sound_bankswitch_w)
+	AM_RANGE(0xd401, 0xdbff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( darius_sound2_readmem )
-	{ 0x0000, 0xffff, MRA_ROM },
+static ADDRESS_MAP_START( darius_sound2_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_NOP)	/* writes rom whenever interrupt occurs - as no stack */
 	/* yes, no RAM */
-MEMORY_END
-
-static MEMORY_WRITE_START( darius_sound2_writemem )
-	{ 0x0000, 0xffff, MWA_NOP },	/* writes rom whenever interrupt occurs - as no stack */
-	/* yes, no RAM */
-MEMORY_END
+ADDRESS_MAP_END
 
 
 static void darius_adpcm_int (int data)
 {
 	if (nmi_enable)
 	{
-		cpu_set_nmi_line(3, PULSE_LINE);
+		cpunum_set_input_line(3, INPUT_LINE_NMI, PULSE_LINE);
 	}
 }
 
@@ -541,51 +498,47 @@ static struct MSM5205interface msm5205_interface =
 	{ 50 }			/* volume */
 };
 
-static READ_HANDLER( adpcm_command_read )
+static READ8_HANDLER( adpcm_command_read )
 {
 	/* log_cb(RETRO_LOG_DEBUG, LOGPRE "read port 0: %02x  PC=%4x\n",adpcm_command, activecpu_get_pc() ); */
 	return adpcm_command;
 }
 
-static READ_HANDLER( readport2 )
+static READ8_HANDLER( readport2 )
 {
 	return 0;
 }
 
-static READ_HANDLER( readport3 )
+static READ8_HANDLER( readport3 )
 {
 	return 0;
 }
 
-static WRITE_HANDLER ( adpcm_nmi_disable )
+static WRITE8_HANDLER ( adpcm_nmi_disable )
 {
 	nmi_enable = 0;
 	/* log_cb(RETRO_LOG_DEBUG, LOGPRE "write port 0: NMI DISABLE  PC=%4x\n", data, activecpu_get_pc() ); */
 }
 
-static WRITE_HANDLER ( adpcm_nmi_enable )
+static WRITE8_HANDLER ( adpcm_nmi_enable )
 {
 	nmi_enable = 1;
 	/* log_cb(RETRO_LOG_DEBUG, LOGPRE "write port 1: NMI ENABLE   PC=%4x\n", activecpu_get_pc() ); */
 }
 
-static WRITE_HANDLER( adpcm_data_w )
+static WRITE8_HANDLER( adpcm_data_w )
 {
 	MSM5205_data_w (0,   data         );
 	MSM5205_reset_w(0, !(data & 0x20) );	/* my best guess, but it could be output enable as well */
 }
 
-static PORT_READ_START( darius_sound2_readport )
-	{ 0x00, 0x00, adpcm_command_read },
-	{ 0x02, 0x02, readport2 },	/* ??? */
-	{ 0x03, 0x03, readport3 },	/* ??? */
-PORT_END
-
-static PORT_WRITE_START( darius_sound2_writeport )
-	{ 0x00, 0x00, adpcm_nmi_disable },
-	{ 0x01, 0x01, adpcm_nmi_enable },
-	{ 0x02, 0x02, adpcm_data_w },
-PORT_END
+static ADDRESS_MAP_START( darius_sound2_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READWRITE(adpcm_command_read, adpcm_nmi_disable)
+	AM_RANGE(0x01, 0x01) AM_WRITE(adpcm_nmi_enable)
+	AM_RANGE(0x02, 0x02) AM_READWRITE(readport2, adpcm_data_w)	/* ??? */
+	AM_RANGE(0x03, 0x03) AM_READ(readport3)	/* ??? */
+ADDRESS_MAP_END
 
 
 /***********************************************************
@@ -817,7 +770,7 @@ static struct GfxDecodeInfo darius_gfxdecodeinfo[] =
 /* handler called by the YM2203 emulator when the internal timers cause an IRQ */
 static void irqhandler(int irq)	/* assumes Z80 sandwiched between 68Ks */
 {
-	cpu_set_irq_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
 }
 
 static struct YM2203interface ym2203_interface =
@@ -841,21 +794,21 @@ static MACHINE_DRIVER_START( darius )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000,16000000/2)	/* 8 MHz ? */
-	MDRV_CPU_MEMORY(darius_readmem,darius_writemem)
+	MDRV_CPU_PROGRAM_MAP(darius_map, 0)
 	MDRV_CPU_VBLANK_INT(irq4_line_hold,1)
 
 	MDRV_CPU_ADD(Z80,8000000/2)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 4 MHz ? */
-	MDRV_CPU_MEMORY(darius_sound_readmem,darius_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(darius_sound_map, 0)
 
 	MDRV_CPU_ADD(M68000,16000000/2)	/* 8 MHz ? */
-	MDRV_CPU_MEMORY(darius_cpub_readmem,darius_cpub_writemem)
+	MDRV_CPU_PROGRAM_MAP(darius_cpub_map, 0)
 	MDRV_CPU_VBLANK_INT(irq4_line_hold,1)
 
 	MDRV_CPU_ADD(Z80,8000000/2) /* 4 MHz ? */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* ADPCM player using MSM5205 */
-	MDRV_CPU_MEMORY(darius_sound2_readmem,darius_sound2_writemem)
-	MDRV_CPU_PORTS(darius_sound2_readport,darius_sound2_writeport)
+	MDRV_CPU_PROGRAM_MAP(darius_sound2_map, 0)
+	MDRV_CPU_IO_MAP(darius_sound2_portmap, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -1116,16 +1069,26 @@ static DRIVER_INIT( darius )
 
 	cpua_ctrl = 0xff;
 	state_save_register_UINT16("main1", 0, "control", &cpua_ctrl, 1);
-	state_save_register_func_postload(parse_control);
 
-	banknum = -1;
 	/* (there are other sound vars that may need saving too) */ /**/
-	state_save_register_int("sound1", 0, "sound region", &banknum);
+	memory_configure_bank(STATIC_BANK1, 0, (memory_region_length(REGION_CPU2) - 0x10000) / 0x8000, memory_region(REGION_CPU2) + 0x10000, 0x8000);
 	state_save_register_int("sound2", 0, "sound region", &adpcm_command);
 	state_save_register_int("sound3", 0, "sound region", &nmi_enable);
-	state_save_register_func_postload(reset_sound_region);
 }
 
+
+static void darius_mixer_postload(void)
+{
+	int i;
+	update_fm0();
+	update_fm1();
+	for (i = 0; i < 3; i++)
+	{
+		update_psg0(i);
+		update_psg1(i);
+	}
+	update_da();
+}
 
 MACHINE_INIT( darius )
 {
@@ -1151,6 +1114,10 @@ MACHINE_INIT( darius )
 		/*logerror( "calc %d = %d\n", i, (int)(100.0f / (float)pow(10.0f, (32.0f - (i * (32.0f / (float)(0xf)))) / 20.0f)) );*/
 		darius_def_vol[i] = (int)(100.0f / (float)pow(10.0f, (32.0f - (i * (32.0f / (float)(0xf)))) / 20.0f));
 	}
+
+	state_save_register_UINT8("darius", 0, "vol", darius_vol, DARIUS_VOL_MAX);
+	state_save_register_UINT8("darius", 0, "pan", darius_pan, DARIUS_PAN_MAX);
+	state_save_register_func_postload(darius_mixer_postload);
 }
 
 

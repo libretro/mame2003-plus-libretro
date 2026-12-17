@@ -121,7 +121,7 @@ static UINT8 h8_read8(h83xx_state *h8, UINT32 address)
 			return h8->iram[address - H8_IRAM_START];
 		return h8_register_read8(h8, address);
 	}
-	return cpu_readmem24bew(address);
+	return program_read_byte_16be(address);
 }
 
 static void h8_write8(h83xx_state *h8, UINT32 address, UINT8 data)
@@ -135,7 +135,7 @@ static void h8_write8(h83xx_state *h8, UINT32 address, UINT8 data)
 			h8_register_write8(h8, address, data);
 		return;
 	}
-	cpu_writemem24bew(address, data);
+	program_write_byte_16be(address, data);
 }
 
 static UINT16 h8_read16(h83xx_state *h8, UINT32 address)
@@ -143,7 +143,7 @@ static UINT16 h8_read16(h83xx_state *h8, UINT32 address)
 	address &= 0xfffffe;
 	if (address >= H8_IRAM_START)
 		return (h8_read8(h8, address) << 8) | h8_read8(h8, address + 1);
-	return cpu_readmem24bew_word(address);
+	return program_read_word_16be(address);
 }
 
 static void h8_write16(h83xx_state *h8, UINT32 address, UINT16 data)
@@ -155,7 +155,7 @@ static void h8_write16(h83xx_state *h8, UINT32 address, UINT16 data)
 		h8_write8(h8, address + 1, data & 0xff);
 		return;
 	}
-	cpu_writemem24bew_word(address, data);
+	program_write_word_16be(address, data);
 }
 
 static UINT16 h8_readop16(h83xx_state *h8, UINT32 address)
@@ -737,6 +737,9 @@ static void h8_onstateload(void)
 	/* flags only: a load must not take an interrupt */
 	h8_unpack_ccr(h8, h8->ccr);
 
+	if (timer_state_loaded())
+		return;
+
 	for (i = 0; i < 5; i++)
 	{
 		if (h8->save_left[i] >= 0)
@@ -754,7 +757,7 @@ static void h8_onstateload(void)
 	}
 }
 
-void h8_3002_init(void)
+static void h8_3002_init(void)
 {
 	h83xx_state *h8 = &h8state;
 	int cpu = cpu_getactivecpu();
@@ -780,11 +783,13 @@ void h8_3002_init(void)
 	state_save_register_UINT16("h8_3002", cpu, "tcnt_start", h8->tcnt_start, 5);
 	state_save_register_double("h8_3002", cpu, "timer_left",    h8->save_left, 5);
 	state_save_register_double("h8_3002", cpu, "timer_elapsed", h8->save_elapsed, 5);
+	state_save_register_double("h8_3002", cpu, "tcnt_offset",   h8->tcnt_offset, 5);
+	state_save_register_INT32 ("h8_3002", cpu, "timer_running", (INT32 *)h8->timer_running, 5);
 	state_save_register_func_presave(h8_onstatesave);
 	state_save_register_func_postload(h8_onstateload);
 }
 
-void h8_3002_reset(void *param)
+static void h8_3002_reset(void *param)
 {
 	h83xx_state *h8 = &h8state;
 	int i;
@@ -815,57 +820,22 @@ void h8_3002_reset(void *param)
 	}
 }
 
-void h8_3002_exit(void)
+static void h8_3002_exit(void)
 {
 	h8_idle_end = 0;
 }
 
 /* single instance (one H8/3002 per machine): the state lives in h8state,
    contexts are not swapped */
-unsigned h8_3002_get_context(void *dst)
-{
-	return 1;
-}
-
-void h8_3002_set_context(void *src)
+static void h8_3002_get_context(void *dst)
 {
 }
 
-unsigned h8_3002_get_reg(int regnum)
+static void h8_3002_set_context(void *src)
 {
-	h83xx_state *h8 = &h8state;
-
-	switch (regnum)
-	{
-		case REG_PC:
-		case H8_PC:   return h8->pc;
-		case REG_PREVIOUSPC: return h8->ppc;
-		case REG_SP:  return h8->regs[7];
-		case H8_CCR:  return h8_get_ccr(h8);
-		case H8_E0: case H8_E1: case H8_E2: case H8_E3:
-		case H8_E4: case H8_E5: case H8_E6: case H8_E7:
-			return h8->regs[regnum - H8_E0];
-	}
-	return 0;
 }
 
-void h8_3002_set_reg(int regnum, unsigned val)
-{
-	h83xx_state *h8 = &h8state;
-
-	switch (regnum)
-	{
-		case REG_PC:
-		case H8_PC:   h8->pc = val & 0xffffff; break;
-		case REG_SP:  h8->regs[7] = val; break;
-		case H8_CCR:  h8_set_ccr(h8, val); break;
-		case H8_E0: case H8_E1: case H8_E2: case H8_E3:
-		case H8_E4: case H8_E5: case H8_E6: case H8_E7:
-			h8->regs[regnum - H8_E0] = val; break;
-	}
-}
-
-void h8_3002_set_irq_line(int irqline, int state)
+static void h8_3002_set_irq_line(int irqline, int state)
 {
 	h83xx_state *h8 = &h8state;
 	int asserted = (state != CLEAR_LINE && state != INTERNAL_CLEAR_LINE);
@@ -881,50 +851,123 @@ void h8_3002_set_irq_line(int irqline, int state)
 	}
 }
 
-void h8_3002_set_irq_callback(int (*callback)(int irqline))
+static offs_t h8_3002_dasm(char *buffer, offs_t pc)
 {
-	h8state.irq_cb = callback;
+	sprintf(buffer, "$%04X", h8_read16(&h8state, pc));
+	return 2;
 }
 
-const char *h8_3002_info(void *context, int regnum)
+#if (HAS_H83002)
+/**************************************************************************
+ * Generic set_info
+ **************************************************************************/
+
+static void h8_3002_set_info(UINT32 state, union cpuinfo *info)
 {
-	static char buffer[16][47+1];
-	static int which = 0;
 	h83xx_state *h8 = &h8state;
 
-	which = (which+1) % 16;
-	buffer[which][0] = '\0';
-
-	switch (regnum)
+	if (state >= CPUINFO_INT_INPUT_STATE && state <= CPUINFO_INT_INPUT_STATE_LAST)
 	{
-		case CPU_INFO_REG+H8_PC:  sprintf(buffer[which], "PC  :%06X", h8->pc); break;
-		case CPU_INFO_REG+H8_CCR: sprintf(buffer[which], "CCR :%02X", h8_get_ccr(h8)); break;
-		case CPU_INFO_REG+H8_E0:  sprintf(buffer[which], "ER0 :%08X", h8->regs[0]); break;
-		case CPU_INFO_REG+H8_E1:  sprintf(buffer[which], "ER1 :%08X", h8->regs[1]); break;
-		case CPU_INFO_REG+H8_E2:  sprintf(buffer[which], "ER2 :%08X", h8->regs[2]); break;
-		case CPU_INFO_REG+H8_E3:  sprintf(buffer[which], "ER3 :%08X", h8->regs[3]); break;
-		case CPU_INFO_REG+H8_E4:  sprintf(buffer[which], "ER4 :%08X", h8->regs[4]); break;
-		case CPU_INFO_REG+H8_E5:  sprintf(buffer[which], "ER5 :%08X", h8->regs[5]); break;
-		case CPU_INFO_REG+H8_E6:  sprintf(buffer[which], "ER6 :%08X", h8->regs[6]); break;
-		case CPU_INFO_REG+H8_E7:  sprintf(buffer[which], " SP :%08X", h8->regs[7]); break;
-		case CPU_INFO_FLAGS:
-			sprintf(buffer[which], "%c%c%c%c%c%c%c%c",
+		h8_3002_set_irq_line(state - CPUINFO_INT_INPUT_STATE, info->i);
+		return;
+	}
+	switch (state)
+	{
+		/* --- the following bits of info are set as 64-bit signed integers --- */
+		case CPUINFO_INT_PC:
+		case CPUINFO_INT_REGISTER + H8_PC:   h8->pc = info->i & 0xffffff; break;
+		case CPUINFO_INT_SP:  h8->regs[7] = info->i; break;
+		case CPUINFO_INT_REGISTER + H8_CCR:  h8_set_ccr(h8, info->i); break;
+		case CPUINFO_INT_REGISTER + H8_E0: case CPUINFO_INT_REGISTER + H8_E1: case CPUINFO_INT_REGISTER + H8_E2: case CPUINFO_INT_REGISTER + H8_E3:
+		case CPUINFO_INT_REGISTER + H8_E4: case CPUINFO_INT_REGISTER + H8_E5: case CPUINFO_INT_REGISTER + H8_E6: case CPUINFO_INT_REGISTER + H8_E7:
+			h8->regs[state - (CPUINFO_INT_REGISTER + H8_E0)] = info->i; break;
+	
+
+		/* --- the following bits of info are set as pointers to data or functions --- */
+		case CPUINFO_PTR_IRQ_CALLBACK:					h8state.irq_cb = info->irqcallback;	break;
+	}
+}
+
+
+
+/**************************************************************************
+ * Generic get_info
+ **************************************************************************/
+
+void h8_3002_get_info(UINT32 state, union cpuinfo *info)
+{
+	h83xx_state *h8 = &h8state;
+
+	switch (state)
+	{
+		/* --- the following bits of info are returned as 64-bit signed integers --- */
+		case CPUINFO_INT_CONTEXT_SIZE:					info->i = 1;	break;
+		case CPUINFO_INT_INPUT_LINES:					info->i = 8;	break;
+		case CPUINFO_INT_DEFAULT_IRQ_VECTOR:			info->i = 0;	break;
+		case CPUINFO_INT_ENDIANNESS:					info->i = CPU_IS_BE;	break;
+		case CPUINFO_INT_CLOCK_DIVIDER:					info->i = 1;	break;
+		case CPUINFO_INT_MIN_INSTRUCTION_BYTES:			info->i = 2;	break;
+		case CPUINFO_INT_MAX_INSTRUCTION_BYTES:			info->i = 10;	break;
+		case CPUINFO_INT_MIN_CYCLES:					info->i = 1;	break;
+		case CPUINFO_INT_MAX_CYCLES:					info->i = 1;	break;
+
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 16;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 24;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_PROGRAM:	info->i = 0;	break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 8;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 16;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_IO:		info->i = 0;	break;
+
+		case CPUINFO_INT_PC:
+		case CPUINFO_INT_REGISTER + H8_PC:   info->i = h8->pc; break;
+		case CPUINFO_INT_PREVIOUSPC: info->i = h8->ppc; break;
+		case CPUINFO_INT_SP:  info->i = h8->regs[7]; break;
+		case CPUINFO_INT_REGISTER + H8_CCR:  info->i = h8_get_ccr(h8); break;
+		case CPUINFO_INT_REGISTER + H8_E0: case CPUINFO_INT_REGISTER + H8_E1: case CPUINFO_INT_REGISTER + H8_E2: case CPUINFO_INT_REGISTER + H8_E3:
+		case CPUINFO_INT_REGISTER + H8_E4: case CPUINFO_INT_REGISTER + H8_E5: case CPUINFO_INT_REGISTER + H8_E6: case CPUINFO_INT_REGISTER + H8_E7:
+			info->i = h8->regs[state - (CPUINFO_INT_REGISTER + H8_E0)]; break;
+	
+
+		/* --- the following bits of info are returned as pointers to data or functions --- */
+		case CPUINFO_PTR_SET_INFO:						info->setinfo = h8_3002_set_info;	break;
+		case CPUINFO_PTR_GET_CONTEXT:					info->getcontext = h8_3002_get_context;	break;
+		case CPUINFO_PTR_SET_CONTEXT:					info->setcontext = h8_3002_set_context;	break;
+		case CPUINFO_PTR_INIT:							info->init = h8_3002_init;	break;
+		case CPUINFO_PTR_RESET:							info->reset = h8_3002_reset;	break;
+		case CPUINFO_PTR_EXIT:							info->exit = h8_3002_exit;	break;
+		case CPUINFO_PTR_EXECUTE:						info->execute = h8_3002_execute;	break;
+		case CPUINFO_PTR_BURN:							info->burn = NULL;	break;
+		case CPUINFO_PTR_DISASSEMBLE:					info->disassemble = h8_3002_dasm;	break;
+		case CPUINFO_PTR_IRQ_CALLBACK:					info->irqcallback = h8state.irq_cb;	break;
+		case CPUINFO_PTR_INSTRUCTION_COUNTER:			info->icount = &h8_3002_ICount;	break;
+
+		/* --- the following bits of info are returned as NULL-terminated strings --- */
+		case CPUINFO_STR_REGISTER + H8_PC:  sprintf(info->s = cpuintrf_temp_str(), "PC  :%06X", h8->pc); break;
+		case CPUINFO_STR_REGISTER + H8_CCR: sprintf(info->s = cpuintrf_temp_str(), "CCR :%02X", h8_get_ccr(h8)); break;
+		case CPUINFO_STR_REGISTER + H8_E0:  sprintf(info->s = cpuintrf_temp_str(), "ER0 :%08X", h8->regs[0]); break;
+		case CPUINFO_STR_REGISTER + H8_E1:  sprintf(info->s = cpuintrf_temp_str(), "ER1 :%08X", h8->regs[1]); break;
+		case CPUINFO_STR_REGISTER + H8_E2:  sprintf(info->s = cpuintrf_temp_str(), "ER2 :%08X", h8->regs[2]); break;
+		case CPUINFO_STR_REGISTER + H8_E3:  sprintf(info->s = cpuintrf_temp_str(), "ER3 :%08X", h8->regs[3]); break;
+		case CPUINFO_STR_REGISTER + H8_E4:  sprintf(info->s = cpuintrf_temp_str(), "ER4 :%08X", h8->regs[4]); break;
+		case CPUINFO_STR_REGISTER + H8_E5:  sprintf(info->s = cpuintrf_temp_str(), "ER5 :%08X", h8->regs[5]); break;
+		case CPUINFO_STR_REGISTER + H8_E6:  sprintf(info->s = cpuintrf_temp_str(), "ER6 :%08X", h8->regs[6]); break;
+		case CPUINFO_STR_REGISTER + H8_E7:  sprintf(info->s = cpuintrf_temp_str(), " SP :%08X", h8->regs[7]); break;
+		case CPUINFO_STR_FLAGS:
+			sprintf(info->s = cpuintrf_temp_str(), "%c%c%c%c%c%c%c%c",
 				h8->h8iflag ? 'I':'i', h8->h8uiflag ? 'U':'u',
 				h8->h8hflag ? 'H':'h', h8->h8uflag ? 'U':'u',
 				h8->h8nflag ? 'N':'n', h8->h8zflag ? 'Z':'z',
 				h8->h8vflag ? 'V':'v', h8->h8cflag ? 'C':'c');
 			break;
-		case CPU_INFO_NAME: return "H8/3002";
-		case CPU_INFO_FAMILY: return "Hitachi H8/300";
-		case CPU_INFO_VERSION: return "1.0";
-		case CPU_INFO_FILE: return __FILE__;
-		case CPU_INFO_CREDITS: return "The_Author & DynaChicken (ZiNc), R. Belmont, Luca Elia, Tomasz Slanina";
+		case CPUINFO_STR_NAME: strcpy(info->s = cpuintrf_temp_str(), "H8/3002"); break;
+		case CPUINFO_STR_CORE_FAMILY: strcpy(info->s = cpuintrf_temp_str(), "Hitachi H8/300"); break;
+		case CPUINFO_STR_CORE_VERSION: strcpy(info->s = cpuintrf_temp_str(), "1.0"); break;
+		case CPUINFO_STR_CORE_FILE: strcpy(info->s = cpuintrf_temp_str(), __FILE__); break;
+		case CPUINFO_STR_CORE_CREDITS: strcpy(info->s = cpuintrf_temp_str(), "The_Author & DynaChicken (ZiNc), R. Belmont, Luca Elia, Tomasz Slanina"); break;
+	
 	}
-	return buffer[which];
 }
-
-unsigned h8_3002_dasm(char *buffer, unsigned pc)
-{
-	sprintf(buffer, "$%04X", h8_read16(&h8state, pc));
-	return 2;
-}
+#endif

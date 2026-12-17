@@ -221,6 +221,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "artwork.h"
 #include "vidhrdw/generic.h"
 #include "vidhrdw/lazercmd.h"
@@ -245,6 +246,15 @@ void lazercmd_marker_dirty(int marker);
  *
  *************************************************************/
 static int timer_count = 0;
+static int sense_state = 0;
+
+void lazercmd_driver_register_state(void)
+{
+	state_save_register_int("lazercmd", 0, "marker_x", &marker_x);
+	state_save_register_int("lazercmd", 0, "marker_y", &marker_y);
+	state_save_register_int("lazercmd", 0, "timer_count", &timer_count);
+	state_save_register_int("lazercmd", 0, "sense_state", &sense_state);
+}
 
 /*************************************************************
  * Interrupt for the cpu
@@ -253,12 +263,10 @@ static int timer_count = 0;
  *************************************************************/
 static INTERRUPT_GEN( lazercmd_timer )
 {
-	static int sense_state = 0;
-
 	if( ++timer_count >= 64*128 ) {
 		timer_count = 0;
 		sense_state ^= 1;
-		cpu_set_irq_line( 0, 1, (sense_state) ? ASSERT_LINE : CLEAR_LINE );
+		cpunum_set_input_line( 0, 1, (sense_state) ? ASSERT_LINE : CLEAR_LINE );
 	}
 }
 
@@ -275,31 +283,31 @@ static INTERRUPT_GEN( bbonk_timer )
  *************************************************************/
 
 /* triggered by WRTC,r opcode */
-static WRITE_HANDLER( lazercmd_ctrl_port_w )
+static WRITE8_HANDLER( lazercmd_ctrl_port_w )
 {
 }
 
 /* triggered by REDC,r opcode */
-static READ_HANDLER( lazercmd_ctrl_port_r )
+static READ8_HANDLER( lazercmd_ctrl_port_r )
 {
 	int data = 0;
 	return data;
 }
 
 /* triggered by WRTD,r opcode */
-static WRITE_HANDLER( lazercmd_data_port_w )
+static WRITE8_HANDLER( lazercmd_data_port_w )
 {
 }
 
 /* triggered by REDD,r opcode */
-static READ_HANDLER( lazercmd_data_port_r )
+static READ8_HANDLER( lazercmd_data_port_r )
 {
 	int data;
 	data = input_port_2_r(0) & 0x0f;
 	return data;
 }
 
-static WRITE_HANDLER( lazercmd_hardware_w )
+static WRITE8_HANDLER( lazercmd_hardware_w )
 {
 	static int DAC_data = 0;
 
@@ -329,7 +337,7 @@ static WRITE_HANDLER( lazercmd_hardware_w )
 	}
 }
 
-static WRITE_HANDLER( medlanes_hardware_w )
+static WRITE8_HANDLER( medlanes_hardware_w )
 {
 	static int DAC_data = 0;
 
@@ -362,7 +370,7 @@ static WRITE_HANDLER( medlanes_hardware_w )
 	}
 }
 
-static WRITE_HANDLER( bbonk_hardware_w )
+static WRITE8_HANDLER( bbonk_hardware_w )
 {
 	static int DAC_data = 0;
 
@@ -387,7 +395,7 @@ static WRITE_HANDLER( bbonk_hardware_w )
 	}
 }
 
-static READ_HANDLER( lazercmd_hardware_r )
+static READ8_HANDLER( lazercmd_hardware_r )
 {
 	int data = 0;
 
@@ -464,59 +472,35 @@ OVERLAY_END
 /* https://flyers.arcade-museum.com/?page=flyer&db=videodb&id=1746&image=1 */
 
 
-static MEMORY_WRITE_START( lazercmd_writemem )
-	{ 0x0000, 0x0bff, MWA_ROM },
-	{ 0x1c00, 0x1c1f, MWA_RAM },
-	{ 0x1c20, 0x1eff, videoram_w, &videoram, &videoram_size },
-	{ 0x1f00, 0x1f03, lazercmd_hardware_w },
-MEMORY_END
+static ADDRESS_MAP_START( lazercmd_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0bff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x1c00, 0x1c1f) AM_RAM
+	AM_RANGE(0x1c20, 0x1eff) AM_READWRITE(MRA8_RAM, videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0x1f00, 0x1f07) AM_READ(lazercmd_hardware_r)
+	AM_RANGE(0x1f00, 0x1f03) AM_WRITE(lazercmd_hardware_w)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( lazercmd_readmem )
-	{ 0x0000, 0x0bff, MRA_ROM },
-	{ 0x1c00, 0x1c1f, MRA_RAM },
-	{ 0x1c20, 0x1eff, MRA_RAM },
-	{ 0x1f00, 0x1f07, lazercmd_hardware_r },
-MEMORY_END
+static ADDRESS_MAP_START( medlanes_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0bff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x1000, 0x1800) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x1c00, 0x1c1f) AM_RAM
+	AM_RANGE(0x1c20, 0x1eff) AM_READWRITE(MRA8_RAM, videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0x1f00, 0x1f07) AM_READ(lazercmd_hardware_r)
+	AM_RANGE(0x1f00, 0x1f03) AM_WRITE(medlanes_hardware_w)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( medlanes_writemem )
-	{ 0x0000, 0x0bff, MWA_ROM },
-	{ 0x1000, 0x1800, MWA_ROM },
-	{ 0x1c00, 0x1c1f, MWA_RAM },
-	{ 0x1c20, 0x1eff, videoram_w, &videoram, &videoram_size },
-	{ 0x1f00, 0x1f03, medlanes_hardware_w },
-MEMORY_END
+static ADDRESS_MAP_START( bbonk_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0bff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x1c00, 0x1c1f) AM_RAM
+	AM_RANGE(0x1c20, 0x1eff) AM_READWRITE(MRA8_RAM, videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0x1f00, 0x1f07) AM_READ(lazercmd_hardware_r)
+	AM_RANGE(0x1f00, 0x1f03) AM_WRITE(bbonk_hardware_w)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( medlanes_readmem )
-	{ 0x0000, 0x0bff, MRA_ROM },
-	{ 0x1000, 0x1800, MRA_ROM },
-	{ 0x1c00, 0x1c1f, MRA_RAM },
-	{ 0x1c20, 0x1eff, MRA_RAM },
-	{ 0x1f00, 0x1f07, lazercmd_hardware_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( bbonk_writemem )
-	{ 0x0000, 0x0bff, MWA_ROM },
-	{ 0x1c00, 0x1c1f, MWA_RAM },
-	{ 0x1c20, 0x1eff, videoram_w, &videoram, &videoram_size },
-	{ 0x1f00, 0x1f03, bbonk_hardware_w },
-MEMORY_END
-
-static MEMORY_READ_START( bbonk_readmem )
-	{ 0x0000, 0x0bff, MRA_ROM },
-	{ 0x1c00, 0x1c1f, MRA_RAM },
-	{ 0x1c20, 0x1eff, MRA_RAM },
-	{ 0x1f00, 0x1f07, lazercmd_hardware_r },
-MEMORY_END
-
-static PORT_WRITE_START( lazercmd_writeport )
-	{ S2650_CTRL_PORT, S2650_CTRL_PORT, lazercmd_ctrl_port_w },
-	{ S2650_DATA_PORT, S2650_DATA_PORT, lazercmd_data_port_w },
-PORT_END
-
-static PORT_READ_START( lazercmd_readport )
-	{ S2650_CTRL_PORT, S2650_CTRL_PORT, lazercmd_ctrl_port_r },
-	{ S2650_DATA_PORT, S2650_DATA_PORT, lazercmd_data_port_r },
-PORT_END
+static ADDRESS_MAP_START( lazercmd_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(S2650_CTRL_PORT, S2650_CTRL_PORT) AM_READWRITE(lazercmd_ctrl_port_r, lazercmd_ctrl_port_w)
+	AM_RANGE(S2650_DATA_PORT, S2650_DATA_PORT) AM_READWRITE(lazercmd_data_port_r, lazercmd_data_port_w)
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( lazercmd )
@@ -698,8 +682,8 @@ static MACHINE_DRIVER_START( lazercmd )
 			but memory and IO access is only possible
 			within the line and frame blanking period
 			thus requiring an extra loading of approx 3-5 */
-	MDRV_CPU_MEMORY(lazercmd_readmem,lazercmd_writemem)
-	MDRV_CPU_PORTS(lazercmd_readport,lazercmd_writeport)
+	MDRV_CPU_PROGRAM_MAP(lazercmd_map, 0)
+	MDRV_CPU_IO_MAP(lazercmd_portmap, 0)
 	MDRV_CPU_VBLANK_INT(lazercmd_timer, 128) 	/* 7680 Hz */
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -731,8 +715,8 @@ static MACHINE_DRIVER_START( medlanes )
 			but memory and IO access is only possible
 			within the line and frame blanking period
 			thus requiring an extra loading of approx 3-5 */
-	MDRV_CPU_MEMORY(medlanes_readmem,medlanes_writemem)
-	MDRV_CPU_PORTS(lazercmd_readport,lazercmd_writeport)
+	MDRV_CPU_PROGRAM_MAP(medlanes_map, 0)
+	MDRV_CPU_IO_MAP(lazercmd_portmap, 0)
 	MDRV_CPU_VBLANK_INT(lazercmd_timer, 128) 	/* 7680 Hz */
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -764,8 +748,8 @@ static MACHINE_DRIVER_START( bbonk )
 			but memory and IO access is only possible
 			within the line and frame blanking period
 			thus requiring an extra loading of approx 3-5 */
-	MDRV_CPU_MEMORY(bbonk_readmem,bbonk_writemem)
-	MDRV_CPU_PORTS(lazercmd_readport,lazercmd_writeport)
+	MDRV_CPU_PROGRAM_MAP(bbonk_map, 0)
+	MDRV_CPU_IO_MAP(lazercmd_portmap, 0)
 	MDRV_CPU_VBLANK_INT(bbonk_timer, 128) 	/* 7680 Hz */
 
 	MDRV_FRAMES_PER_SECOND(60)

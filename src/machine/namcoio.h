@@ -32,18 +32,18 @@ void namco_06xx_init(int chipnum, int cpu,
 	int type1, const struct namcoio_interface *intf1,
 	int type2, const struct namcoio_interface *intf2,
 	int type3, const struct namcoio_interface *intf3);
-READ_HANDLER( namco_06xx_0_data_r );
-READ_HANDLER( namco_06xx_1_data_r );
-WRITE_HANDLER( namco_06xx_0_data_w );
-WRITE_HANDLER( namco_06xx_1_data_w );
-READ_HANDLER( namco_06xx_0_ctrl_r );
-READ_HANDLER( namco_06xx_1_ctrl_r );
-WRITE_HANDLER( namco_06xx_0_ctrl_w );
-WRITE_HANDLER( namco_06xx_1_ctrl_w );
+READ8_HANDLER( namco_06xx_0_data_r );
+READ8_HANDLER( namco_06xx_1_data_r );
+WRITE8_HANDLER( namco_06xx_0_data_w );
+WRITE8_HANDLER( namco_06xx_1_data_w );
+READ8_HANDLER( namco_06xx_0_ctrl_r );
+READ8_HANDLER( namco_06xx_1_ctrl_r );
+WRITE8_HANDLER( namco_06xx_0_ctrl_w );
+WRITE8_HANDLER( namco_06xx_1_ctrl_w );
 
 
-READ_HANDLER( namcoio_r );
-WRITE_HANDLER( namcoio_w );
+READ8_HANDLER( namcoio_r );
+WRITE8_HANDLER( namcoio_w );
 void namcoio_init(int chipnum, int type, const struct namcoio_interface *intf);
 void namcoio_set_reset_line(int chipnum, int state);
 void namcoio_set_irq_line(int chipnum, int state);

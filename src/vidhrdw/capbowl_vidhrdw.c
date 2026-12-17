@@ -20,7 +20,7 @@ unsigned char *capbowl_rowaddress;
 
 static void generate_interrupt(int state)
 {
-	cpu_set_irq_line(0, M6809_FIRQ_LINE, state);
+	cpunum_set_input_line(0, M6809_FIRQ_LINE, state);
 }
 
 static struct tms34061_interface tms34061intf =
@@ -56,7 +56,7 @@ VIDEO_START( capbowl )
  *
  *************************************/
 
-WRITE_HANDLER( capbowl_tms34061_w )
+WRITE8_HANDLER( capbowl_tms34061_w )
 {
 	int func = (offset >> 8) & 3;
 	int col = offset & 0xff;
@@ -71,7 +71,7 @@ WRITE_HANDLER( capbowl_tms34061_w )
 }
 
 
-READ_HANDLER( capbowl_tms34061_r )
+READ8_HANDLER( capbowl_tms34061_r )
 {
 	int func = (offset >> 8) & 3;
 	int col = offset & 0xff;

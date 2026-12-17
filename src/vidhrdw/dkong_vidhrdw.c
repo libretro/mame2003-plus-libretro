@@ -11,6 +11,7 @@
 #include "vidhrdw/generic.h"
 #include <math.h>
 #include "machine/random.h"
+#include "state.h"
 
 #define RADARSCP_BCK_COL_OFFSET			256
 #define RADARSCP_GRID_COL_OFFSET		(RADARSCP_BCK_COL_OFFSET + 256)
@@ -19,6 +20,7 @@
 /*use scanline timer for backfround */
 
 static int gfx_bank, palette_bank;
+static int sprite_bank;
 
 	/* radar scope */
 	UINT8           sig30Hz = 0;
@@ -55,7 +57,7 @@ static const UINT8 *color_codes;
 static struct mame_bitmap *bg_bits;
 static struct tilemap *bg_tilemap;
 
-WRITE_HANDLER( dkong_videoram_w )
+WRITE8_HANDLER( dkong_videoram_w )
 {
 	if (videoram[offset] != data)
 	{
@@ -401,10 +403,46 @@ static void get_bg_tile_info(int tile_index)
 	SET_TILE_INFO(0, code, color, 0)
 }
 
+WRITE8_HANDLER( dkong_spritebank_w )
+{
+	sprite_bank = data & 1;
+}
+
+static void dkong_register_state(int radarscp)
+{
+	state_save_register_int("dkong", 0, "sprite_bank", &sprite_bank);
+	state_save_register_int("dkong", 0, "gfx_bank", &gfx_bank);
+	state_save_register_int("dkong", 0, "palette_bank", &palette_bank);
+	if (!radarscp)
+		return;
+	state_save_register_UINT8("radarscp", 0, "sig30Hz", &sig30Hz, 1);
+	state_save_register_UINT8("radarscp", 0, "lfsr_5I", &lfsr_5I, 1);
+	state_save_register_UINT8("radarscp", 0, "grid_sig", &grid_sig, 1);
+	state_save_register_UINT8("radarscp", 0, "rflip_sig", &rflip_sig, 1);
+	state_save_register_UINT8("radarscp", 0, "star_ff", &star_ff, 1);
+	state_save_register_UINT8("radarscp", 0, "blue_level", &blue_level, 1);
+	state_save_register_UINT8("radarscp", 0, "grid_on", &grid_on, 1);
+	state_save_register_UINT16("radarscp", 0, "grid_col", &grid_col, 1);
+	state_save_register_UINT8("radarscp", 0, "snd02_enable", &snd02_enable, 1);
+	state_save_register_UINT8("radarscp", 0, "p02_b5_enable", &p02_b5_enable, 1);
+	state_save_register_double("radarscp", 0, "cv1", &cv1, 1);
+	state_save_register_double("radarscp", 0, "cv2", &cv2, 1);
+	state_save_register_double("radarscp", 0, "vg1", &vg1, 1);
+	state_save_register_double("radarscp", 0, "vg2", &vg2, 1);
+	state_save_register_double("radarscp", 0, "vg3", &vg3, 1);
+	state_save_register_double("radarscp", 0, "cv3", &cv3, 1);
+	state_save_register_double("radarscp", 0, "cv4", &cv4, 1);
+	state_save_register_double("radarscp", 0, "vc17", &vc17, 1);
+	state_save_register_int("radarscp", 0, "pixelcnt", &pixelcnt);
+	state_save_register_int("radarscp", 0, "counter", &counter);
+}
+
 VIDEO_START( dkong )
 {
 	gfx_bank = 0;
 	palette_bank = 0;
+	sprite_bank = 0;
+	dkong_register_state(0);
 
 	bg_tilemap = tilemap_create(get_bg_tile_info, tilemap_scan_rows,
 		TILEMAP_OPAQUE, 8, 8, 32, 32);
@@ -430,10 +468,11 @@ VIDEO_START( radarscp )
 
 	bg_bits = auto_bitmap_alloc_depth(Machine->drv->screen_width,Machine->drv->screen_height,16);
 
+	dkong_register_state(1);
 	return 0;
 }
 
-WRITE_HANDLER( dkongjr_gfxbank_w )
+WRITE8_HANDLER( dkongjr_gfxbank_w )
 {
 	if (gfx_bank != (data & 0x01))
 	{
@@ -442,7 +481,7 @@ WRITE_HANDLER( dkongjr_gfxbank_w )
 	}
 }
 
-WRITE_HANDLER( dkong3_gfxbank_w )
+WRITE8_HANDLER( dkong3_gfxbank_w )
 {
 	if (gfx_bank != (~data & 0x01))
 	{
@@ -451,7 +490,7 @@ WRITE_HANDLER( dkong3_gfxbank_w )
 	}
 }
 
-WRITE_HANDLER( dkong_palettebank_w )
+WRITE8_HANDLER( dkong_palettebank_w )
 {
 	int newbank;
 
@@ -469,17 +508,17 @@ WRITE_HANDLER( dkong_palettebank_w )
 	}
 }
 
-WRITE_HANDLER( radarscp_grid_enable_w )
+WRITE8_HANDLER( radarscp_grid_enable_w )
 {
 	grid_on = data & 0x01;
 }
 
-WRITE_HANDLER( radarscp_grid_color_w )
+WRITE8_HANDLER( radarscp_grid_color_w )
 {
 	grid_col = (data & 0x07) ^ 0x07;
 }
 
-WRITE_HANDLER( dkong_flipscreen_w )
+WRITE8_HANDLER( dkong_flipscreen_w )
 {
 	flip_screen_set(data & 0x01);
 }
@@ -493,9 +532,11 @@ WRITE_HANDLER( dkong_flipscreen_w )
 static void draw_sprites(struct mame_bitmap *bitmap, unsigned int mask_bank, unsigned int shift_bits)
 {
 	int offs;
+	int start = (spriteram_size > 0x200) ? (sprite_bank << 9) : 0;
+	int end = start + ((spriteram_size > 0x200) ? 0x200 : spriteram_size);
 
 	/* Draw the sprites. */
-	for (offs = 0;offs < spriteram_size;offs += 4)
+	for (offs = start;offs < end;offs += 4)
 	{
 		if (spriteram[offs])
 		{
@@ -569,7 +610,7 @@ static void draw_sprites(struct mame_bitmap *bitmap, unsigned int mask_bank, uns
  * TODO: This should be part of the vblank routine
  */
 
-static INLINE double CD4049(double x)
+INLINE double CD4049(double x)
 {
 	if (x>0)
 	 	return exp(-cd4049_a * pow(x,cd4049_b));

@@ -21,17 +21,18 @@ TODO:
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 
-extern WRITE_HANDLER( redclash_videoram_w );
-extern WRITE_HANDLER( redclash_gfxbank_w );
-extern WRITE_HANDLER( redclash_flipscreen_w );
+extern WRITE8_HANDLER( redclash_videoram_w );
+extern WRITE8_HANDLER( redclash_gfxbank_w );
+extern WRITE8_HANDLER( redclash_flipscreen_w );
 
-extern WRITE_HANDLER( redclash_star0_w );
-extern WRITE_HANDLER( redclash_star1_w );
-extern WRITE_HANDLER( redclash_star2_w );
-extern WRITE_HANDLER( redclash_star_reset_w );
+extern WRITE8_HANDLER( redclash_star0_w );
+extern WRITE8_HANDLER( redclash_star1_w );
+extern WRITE8_HANDLER( redclash_star2_w );
+extern WRITE8_HANDLER( redclash_star_reset_w );
 
 extern PALETTE_INIT( redclash );
 extern VIDEO_START( redclash );
@@ -46,20 +47,27 @@ extern VIDEO_EOF( redclash );
 INTERRUPT_GEN( redclash_interrupt )
 {
 	if (readinputport(4) & 1)	/* Left Coin */
-		cpu_set_irq_line(0,0,ASSERT_LINE);
+		cpunum_set_input_line(0,0,ASSERT_LINE);
 	else if (readinputport(4) & 2)	/* Right Coin */
-		cpu_set_nmi_line(0,PULSE_LINE);
+		cpunum_set_input_line(0, INPUT_LINE_NMI, PULSE_LINE);
 }
 
-static WRITE_HANDLER( irqack_w )
+static WRITE8_HANDLER( irqack_w )
 {
-	cpu_set_irq_line(0,0,CLEAR_LINE);
+	cpunum_set_input_line(0,0,CLEAR_LINE);
 }
 
 /* for samples.. */
 static INT32 asteroid_hit = 0;
 static INT32 address;
 static UINT8 data;
+
+void redclash_driver_register_state(void)
+{
+	state_save_register_INT32("redclash", 0, "asteroid_hit", &asteroid_hit, 1);
+	state_save_register_INT32("redclash", 0, "address", &address, 1);
+	state_save_register_UINT8("redclash", 0, "data", &data, 1);
+}
 
 
 static void zerohour_snd_play(INT32 bank, INT32 address, UINT8 data)
@@ -168,14 +176,14 @@ static struct Samplesinterface zerohour_samples_interface =
 };
 
 
-WRITE_HANDLER( zerohour_sound_output0_w )
+WRITE8_HANDLER( zerohour_sound_output0_w )
 {
 	UINT16 fix_address = 0x5000 + offset;
 	zerohour_snd_play(0, fix_address &7, data);
 /*	printf("zerohour_sound_output0_w PC:%04x: fix_Address:%04x offset:%04x data:%02x\n",activecpu_get_pc(),fix_address,offset,data); */
 }
 
-WRITE_HANDLER( zerohour_sound_output1_w )
+WRITE8_HANDLER( zerohour_sound_output1_w )
 {
 	UINT16 fix_address = 0x5801 + offset;
 	
@@ -184,57 +192,49 @@ WRITE_HANDLER( zerohour_sound_output1_w )
 }
 
 
-static MEMORY_READ_START( zero_readmem )
-	{ 0x0000, 0x2fff, MRA_ROM },
-	{ 0x3000, 0x37ff, MRA_RAM },
-	{ 0x4800, 0x4800, input_port_0_r }, /* IN0 */
-	{ 0x4801, 0x4801, input_port_1_r }, /* IN1 */
-	{ 0x4802, 0x4802, input_port_2_r }, /* DSW0 */
-	{ 0x4803, 0x4803, input_port_3_r }, /* DSW1 */
-	{ 0x4000, 0x43ff, MRA_RAM },  /* video RAM */
-MEMORY_END
+static ADDRESS_MAP_START( zero_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x2fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x3000, 0x37ff) AM_RAM
+	AM_RANGE(0x3800, 0x3bff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x4800, 0x4800) AM_READ(input_port_0_r) /* IN0 */
+	AM_RANGE(0x4801, 0x4801) AM_READ(input_port_1_r) /* IN1 */
+	AM_RANGE(0x4802, 0x4802) AM_READ(input_port_2_r) /* DSW0 */
+	AM_RANGE(0x4803, 0x4803) AM_READ(input_port_3_r) /* DSW1 */
+	AM_RANGE(0x4000, 0x43ff) AM_READWRITE(MRA8_RAM, redclash_videoram_w) AM_BASE(&videoram)	/* video RAM */
+	AM_RANGE(0x5000, 0x5007) AM_WRITE(zerohour_sound_output0_w)
+	AM_RANGE(0x5800, 0x5800) AM_WRITE(redclash_star0_w)
+	AM_RANGE(0x5801, 0x5804) AM_WRITE(zerohour_sound_output1_w)
+	AM_RANGE(0x5805, 0x5805) AM_WRITE(redclash_star1_w)
+	AM_RANGE(0x5806, 0x5806) AM_WRITE(redclash_star2_w)
+	AM_RANGE(0x5807, 0x5807) AM_WRITE(redclash_flipscreen_w)
+	AM_RANGE(0x7000, 0x7000) AM_WRITE(redclash_star_reset_w)
+	AM_RANGE(0x7800, 0x7800) AM_WRITE(irqack_w)
+	AM_RANGE(0x3c00, 0x3fff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( zero_writemem )
-	{ 0x0000, 0x2fff, MWA_ROM },
-	{ 0x3000, 0x37ff, MWA_RAM },
-	{ 0x3800, 0x3bff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0x4000, 0x43ff, redclash_videoram_w, &videoram },
-	{ 0x5000, 0x5007, zerohour_sound_output0_w },
-	{ 0x5800, 0x5800, redclash_star0_w },
-	{ 0x5801, 0x5804, zerohour_sound_output1_w },
-	{ 0x5805, 0x5805, redclash_star1_w },
-	{ 0x5806, 0x5806, redclash_star2_w },
-	{ 0x5807, 0x5807, redclash_flipscreen_w },
-	{ 0x7000, 0x7000, redclash_star_reset_w },
-	{ 0x7800, 0x7800, irqack_w },
-MEMORY_END
-
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x2fff, MRA_ROM },
-	{ 0x4800, 0x4800, input_port_0_r }, /* IN0 */
-	{ 0x4801, 0x4801, input_port_1_r }, /* IN1 */
-	{ 0x4802, 0x4802, input_port_2_r }, /* DSW0 */
-	{ 0x4803, 0x4803, input_port_3_r }, /* DSW1 */
-	{ 0x4000, 0x43ff, MRA_RAM },  /* video RAM */
-	{ 0x6000, 0x67ff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x2fff, MWA_ROM },
-/*	{ 0x3000, 0x3000, MWA_NOP },*/
-/*	{ 0x3800, 0x3800, MWA_NOP },*/
-	{ 0x4000, 0x43ff, redclash_videoram_w, &videoram },
-	{ 0x5000, 0x5007, MWA_NOP },	/* to sound board */
-	{ 0x5800, 0x5800, redclash_star0_w },
-	{ 0x5801, 0x5801, redclash_gfxbank_w },
-	{ 0x5805, 0x5805, redclash_star1_w },
-	{ 0x5806, 0x5806, redclash_star2_w },
-	{ 0x5807, 0x5807, redclash_flipscreen_w },
-	{ 0x6000, 0x67ff, MWA_RAM },
-	{ 0x6800, 0x6bff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0x7000, 0x7000, redclash_star_reset_w },
-	{ 0x7800, 0x7800, irqack_w },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x2fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x4800, 0x4800) AM_READ(input_port_0_r) /* IN0 */
+	AM_RANGE(0x4801, 0x4801) AM_READ(input_port_1_r) /* IN1 */
+	AM_RANGE(0x4802, 0x4802) AM_READ(input_port_2_r) /* DSW0 */
+	AM_RANGE(0x4803, 0x4803) AM_READ(input_port_3_r) /* DSW1 */
+/*	{ 0x3000, 0x3000, MWA8_NOP },*/
+/*	{ 0x3800, 0x3800, MWA8_NOP },*/
+	AM_RANGE(0x4000, 0x43ff) AM_READWRITE(MRA8_RAM, redclash_videoram_w) AM_BASE(&videoram)	/* video RAM */
+	AM_RANGE(0x5000, 0x5007) AM_WRITE(MWA8_NOP)	/* to sound board */
+	AM_RANGE(0x5800, 0x5800) AM_WRITE(redclash_star0_w)
+	AM_RANGE(0x5801, 0x5801) AM_WRITE(redclash_gfxbank_w)
+	AM_RANGE(0x5805, 0x5805) AM_WRITE(redclash_star1_w)
+	AM_RANGE(0x5806, 0x5806) AM_WRITE(redclash_star2_w)
+	AM_RANGE(0x5807, 0x5807) AM_WRITE(redclash_flipscreen_w)
+	AM_RANGE(0x6000, 0x67ff) AM_RAM
+	AM_RANGE(0x6800, 0x6bff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x7000, 0x7000) AM_WRITE(redclash_star_reset_w)
+	AM_RANGE(0x7800, 0x7800) AM_WRITE(irqack_w)
+	AM_RANGE(0x3000, 0x3fff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x5802, 0x5804) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x6c00, 0x6fff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
 
@@ -493,7 +493,7 @@ static MACHINE_DRIVER_START( zerohour )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 4000000)  /* 4 MHz */
-	MDRV_CPU_MEMORY(zero_readmem,zero_writemem)
+	MDRV_CPU_PROGRAM_MAP(zero_map, 0)
 	MDRV_CPU_VBLANK_INT(redclash_interrupt,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -521,7 +521,7 @@ static MACHINE_DRIVER_START( redclash )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 4000000)  /* 4 MHz */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(redclash_interrupt,1)
 
 	MDRV_FRAMES_PER_SECOND(60)

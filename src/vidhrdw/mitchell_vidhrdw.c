@@ -5,6 +5,7 @@
 ***************************************************************************/
 
 #include "vidhrdw/generic.h"
+#include "state.h"
 #include "palette.h"
 
 
@@ -46,6 +47,10 @@ static void get_tile_info(int tile_index)
 
 ***************************************************************************/
 
+static int video_bank;
+static int paletteram_bank;
+void mitchell_driver_register_state(void);
+
 VIDEO_START( pang )
 {
 	pang_objram=NULL;
@@ -75,6 +80,12 @@ VIDEO_START( pang )
 		return 1;
 	memset(paletteram, 0, 2*Machine->drv->total_colors);
 
+	state_save_register_UINT8("mitchell_vid", 0, "objram", pang_objram, pang_videoram_size);
+	state_save_register_UINT8("mitchell_vid", 0, "paletteram", paletteram, 2*Machine->drv->total_colors);
+	state_save_register_int("mitchell_vid", 0, "flipscreen", &flipscreen);
+	state_save_register_int("mitchell_vid", 0, "video_bank", &video_bank);
+	state_save_register_int("mitchell_vid", 0, "paletteram_bank", &paletteram_bank);
+	mitchell_driver_register_state();
 	return 0;
 }
 
@@ -90,21 +101,20 @@ VIDEO_START( pang )
   OBJ / CHAR RAM HANDLERS (BANK 0 = CHAR, BANK 1=OBJ)
 ***************************************************************************/
 
-static int video_bank;
 
-WRITE_HANDLER( pang_video_bank_w )
+WRITE8_HANDLER( pang_video_bank_w )
 {
 	/* Bank handler (sets base pointers for video write) (doesn't apply to mgakuen) */
 	video_bank = data;
 }
 
-WRITE_HANDLER( mstworld_video_bank_w )
+WRITE8_HANDLER( mstworld_video_bank_w )
 {
 	/* Monsters World seems to freak out if more bits are used.. */
 	video_bank = data&1;
 }
 
-WRITE_HANDLER( mgakuen_videoram_w )
+WRITE8_HANDLER( mgakuen_videoram_w )
 {
 	if (pang_videoram[offset] != data)
 	{
@@ -113,28 +123,28 @@ WRITE_HANDLER( mgakuen_videoram_w )
 	}
 }
 
-READ_HANDLER( mgakuen_videoram_r )
+READ8_HANDLER( mgakuen_videoram_r )
 {
 	return pang_videoram[offset];
 }
 
-WRITE_HANDLER( mgakuen_objram_w )
+WRITE8_HANDLER( mgakuen_objram_w )
 {
 	pang_objram[offset]=data;
 }
 
-READ_HANDLER( mgakuen_objram_r )
+READ8_HANDLER( mgakuen_objram_r )
 {
 	return pang_objram[offset];
 }
 
-WRITE_HANDLER( pang_videoram_w )
+WRITE8_HANDLER( pang_videoram_w )
 {
 	if (video_bank) mgakuen_objram_w(offset,data);
 	else mgakuen_videoram_w(offset,data);
 }
 
-READ_HANDLER( pang_videoram_r )
+READ8_HANDLER( pang_videoram_r )
 {
 	if (video_bank) return mgakuen_objram_r(offset);
 	else return mgakuen_videoram_r(offset);
@@ -144,7 +154,7 @@ READ_HANDLER( pang_videoram_r )
   COLOUR RAM
 ****************************************************************************/
 
-WRITE_HANDLER( pang_colorram_w )
+WRITE8_HANDLER( pang_colorram_w )
 {
 	if (pang_colorram[offset] != data)
 	{
@@ -153,7 +163,7 @@ WRITE_HANDLER( pang_colorram_w )
 	}
 }
 
-READ_HANDLER( pang_colorram_r )
+READ8_HANDLER( pang_colorram_r )
 {
 	return pang_colorram[offset];
 }
@@ -162,9 +172,8 @@ READ_HANDLER( pang_colorram_r )
   PALETTE HANDLERS (COLOURS: BANK 0 = 0x00-0x3f BANK 1=0x40-0xff)
 ****************************************************************************/
 
-static int paletteram_bank;
 
-WRITE_HANDLER( pang_gfxctrl_w )
+WRITE8_HANDLER( pang_gfxctrl_w )
 {
 log_cb(RETRO_LOG_DEBUG, LOGPRE "PC %04x: pang_gfxctrl_w %02x\n",activecpu_get_pc(),data);
 {
@@ -199,7 +208,7 @@ log_cb(RETRO_LOG_DEBUG, LOGPRE "PC %04x: pang_gfxctrl_w %02x\n",activecpu_get_pc
 	/* up marukin - you can see partially built up screens during attract mode. */
 }
 
-WRITE_HANDLER( mstworld_gfxctrl_w )
+WRITE8_HANDLER( mstworld_gfxctrl_w )
 {
 log_cb(RETRO_LOG_DEBUG, LOGPRE "PC %04x: pang_gfxctrl_w %02x\n",activecpu_get_pc(),data);
 {
@@ -235,24 +244,24 @@ log_cb(RETRO_LOG_DEBUG, LOGPRE "PC %04x: pang_gfxctrl_w %02x\n",activecpu_get_pc
 	/* up marukin - you can see partially built up screens during attract mode. */
 }
 
-WRITE_HANDLER( pang_paletteram_w )
+WRITE8_HANDLER( pang_paletteram_w )
 {
 	if (paletteram_bank) paletteram_xxxxRRRRGGGGBBBB_w(offset + 0x800,data);
 	else paletteram_xxxxRRRRGGGGBBBB_w(offset,data);
 }
 
-READ_HANDLER( pang_paletteram_r )
+READ8_HANDLER( pang_paletteram_r )
 {
 	if (paletteram_bank) return paletteram_r(offset + 0x800);
 	return paletteram_r(offset);
 }
 
-WRITE_HANDLER( mgakuen_paletteram_w )
+WRITE8_HANDLER( mgakuen_paletteram_w )
 {
 	paletteram_xxxxRRRRGGGGBBBB_w(offset,data);
 }
 
-READ_HANDLER( mgakuen_paletteram_r )
+READ8_HANDLER( mgakuen_paletteram_r )
 {
 	return paletteram_r(offset);
 }

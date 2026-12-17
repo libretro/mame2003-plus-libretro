@@ -1,6 +1,8 @@
 #include "libretro.h"
 #include "libretro_perf.h"
 #include "retro_inline.h"
+#undef INLINE
+#define INLINE static inline
 #include "mame2003.h"
 #include "palette.h"
 #include "fileio.h"
@@ -272,22 +274,22 @@ void osd_close_display(void)
    video_buffer = NULL;
 }
 
-static INLINE void pix_convert_pass8888(uint32_t *from, uint32_t *to)
+INLINE void pix_convert_pass8888(uint32_t *from, uint32_t *to)
 {
    *to = *from;
 }
 
-static INLINE void pix_convert_pass1555(uint16_t *from, uint16_t *to)
+INLINE void pix_convert_pass1555(uint16_t *from, uint16_t *to)
 {
    *to = *from;
 }
 
-static INLINE void pix_convert_passpal(uint16_t *from, uint32_t *to)
+INLINE void pix_convert_passpal(uint16_t *from, uint32_t *to)
 {
    *to = video_palette[*from];
 }
 
-static INLINE void pix_convert_palto565(uint16_t *from, uint16_t *to)
+INLINE void pix_convert_palto565(uint16_t *from, uint16_t *to)
 {
    const uint32_t color = video_palette[*from];
    *to = (color & 0x00F80000) >> 8 | /* red */

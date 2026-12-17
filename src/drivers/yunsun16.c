@@ -31,6 +31,7 @@ Year + Game         Board#
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 /* Variables defined in vidhrdw: */
@@ -56,6 +57,8 @@ VIDEO_UPDATE( yunsun16 );
 
 ***************************************************************************/
 
+static int yunsun16_sound_bank = -1;
+
 static WRITE16_HANDLER( yunsun16_sound_bank_w )
 {
 	/* To avoid crash if running the game without sound */
@@ -64,43 +67,49 @@ static WRITE16_HANDLER( yunsun16_sound_bank_w )
 		int bank = data & 3;
 		unsigned char *dst	= memory_region(REGION_SOUND1);
 		unsigned char *src	= dst + 0x80000 + 0x20000 * bank;
+		yunsun16_sound_bank = bank;
 		memcpy(dst + 0x20000, src, 0x20000);
 	}
 }
 
-static MEMORY_READ16_START( yunsun16_readmem )
-	{ 0x000000, 0x07ffff, MRA16_ROM					},	/* ROM*/
-	{ 0xff0000, 0xffffff, MRA16_RAM					},	/* RAM*/
-	{ 0x800000, 0x800001, input_port_0_word_r		},	/* P1 + P2*/
-	{ 0x800018, 0x800019, input_port_1_word_r		},	/* Coins*/
-	{ 0x80001a, 0x80001b, input_port_2_word_r		},	/* DSW1*/
-	{ 0x80001c, 0x80001d, input_port_3_word_r		},	/* DSW2*/
-	{ 0x800188, 0x800189, OKIM6295_status_0_lsb_r	},	/* Sound*/
-	{ 0x900000, 0x903fff, MRA16_RAM					},	/* Palette*/
-	{ 0x908000, 0x90bfff, MRA16_RAM					},	/* Layer 1*/
-	{ 0x90c000, 0x90ffff, MRA16_RAM					},	/* Layer 0*/
-	{ 0x910000, 0x910fff, MRA16_RAM					},	/* Sprites*/
-MEMORY_END
+static void yunsun16_postload(void)
+{
+	if ((Machine->sample_rate != 0) && yunsun16_sound_bank >= 0)
+	{
+		unsigned char *dst	= memory_region(REGION_SOUND1);
+		memcpy(dst + 0x20000, dst + 0x80000 + 0x20000 * yunsun16_sound_bank, 0x20000);
+	}
+}
 
-static MEMORY_WRITE16_START( yunsun16_writemem )
-	{ 0x000000, 0x07ffff, MWA16_ROM					},	/* ROM*/
-	{ 0xff0000, 0xffffff, MWA16_RAM					},	/* RAM*/
-	{ 0x800030, 0x800031, MWA16_NOP					},	/* ? (value: don't care)*/
-	{ 0x800100, 0x800101, MWA16_NOP					},	/* ? $9100*/
-	{ 0x800102, 0x800103, MWA16_NOP					},	/* ? $9080*/
-	{ 0x800104, 0x800105, MWA16_NOP					},	/* ? $90c0*/
-	{ 0x80010a, 0x80010b, MWA16_NOP					},	/* ? $9000*/
-	{ 0x80010c, 0x80010f, MWA16_RAM, &yunsun16_scroll_1	},	/* Scrolling*/
-	{ 0x800114, 0x800117, MWA16_RAM, &yunsun16_scroll_0	},	/**/
-	{ 0x800154, 0x800155, MWA16_RAM, &yunsun16_priority	},	/* Priority*/
-	{ 0x800180, 0x800181, yunsun16_sound_bank_w		},	/* Sound*/
-	{ 0x800188, 0x800189, OKIM6295_data_0_lsb_w		},	/**/
-	{ 0x8001fe, 0x8001ff, MWA16_NOP					},	/* ? 0 (during int)*/
-	{ 0x900000, 0x903fff, paletteram16_xRRRRRGGGGGBBBBB_word_w, &paletteram16	},	/* Palette*/
-	{ 0x908000, 0x90bfff, yunsun16_vram_1_w, &yunsun16_vram_1		},	/* Layer 1*/
-	{ 0x90c000, 0x90ffff, yunsun16_vram_0_w, &yunsun16_vram_0		},	/* Layer 0*/
-	{ 0x910000, 0x910fff, MWA16_RAM, &spriteram16, &spriteram_size	},	/* Sprites*/
-MEMORY_END
+void yunsun16_driver_register_state(void)
+{
+	state_save_register_int("yunsun16", 0, "sound_bank", &yunsun16_sound_bank);
+	state_save_register_func_postload(yunsun16_postload);
+}
+
+static ADDRESS_MAP_START( yunsun16_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* ROM*/
+	AM_RANGE(0xff0000, 0xffffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* RAM*/
+	AM_RANGE(0x800000, 0x800001) AM_READ(input_port_0_word_r)	/* P1 + P2*/
+	AM_RANGE(0x800018, 0x800019) AM_READ(input_port_1_word_r)	/* Coins*/
+	AM_RANGE(0x80001a, 0x80001b) AM_READ(input_port_2_word_r)	/* DSW1*/
+	AM_RANGE(0x80001c, 0x80001d) AM_READ(input_port_3_word_r)	/* DSW2*/
+	AM_RANGE(0x800030, 0x800031) AM_WRITE(MWA16_NOP)	/* ? (value: don't care)*/
+	AM_RANGE(0x800100, 0x800101) AM_WRITE(MWA16_NOP)	/* ? $9100*/
+	AM_RANGE(0x800102, 0x800103) AM_WRITE(MWA16_NOP)	/* ? $9080*/
+	AM_RANGE(0x800104, 0x800105) AM_WRITE(MWA16_NOP)	/* ? $90c0*/
+	AM_RANGE(0x80010a, 0x80010b) AM_WRITE(MWA16_NOP)	/* ? $9000*/
+	AM_RANGE(0x80010c, 0x80010f) AM_WRITE(MWA16_RAM) AM_BASE(&yunsun16_scroll_1)	/* Scrolling*/
+	AM_RANGE(0x800114, 0x800117) AM_WRITE(MWA16_RAM) AM_BASE(&yunsun16_scroll_0)	/**/
+	AM_RANGE(0x800154, 0x800155) AM_WRITE(MWA16_RAM) AM_BASE(&yunsun16_priority)	/* Priority*/
+	AM_RANGE(0x800180, 0x800181) AM_WRITE(yunsun16_sound_bank_w)	/* Sound*/
+	AM_RANGE(0x800188, 0x800189) AM_READWRITE(OKIM6295_status_0_lsb_r, OKIM6295_data_0_lsb_w)	/* Sound*/ /**/
+	AM_RANGE(0x8001fe, 0x8001ff) AM_WRITE(MWA16_NOP)	/* ? 0 (during int)*/
+	AM_RANGE(0x900000, 0x903fff) AM_READWRITE(MRA16_RAM, paletteram16_xRRRRRGGGGGBBBBB_word_w) AM_BASE(&paletteram16)	/* Palette*/
+	AM_RANGE(0x908000, 0x90bfff) AM_READWRITE(MRA16_RAM, yunsun16_vram_1_w) AM_BASE(&yunsun16_vram_1)	/* Layer 1*/
+	AM_RANGE(0x90c000, 0x90ffff) AM_READWRITE(MRA16_RAM, yunsun16_vram_0_w) AM_BASE(&yunsun16_vram_0)	/* Layer 0*/
+	AM_RANGE(0x910000, 0x910fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)	/* Sprites*/
+ADDRESS_MAP_END
 
 
 static WRITE16_HANDLER( magicbub_sound_command_w )
@@ -114,7 +123,7 @@ number 0 on each voice. That sample is 00000-00000.
 		if ((data&0xff)!=0x3a)
 		{
 		soundlatch_w(0,data & 0xff);
-		cpu_set_nmi_line(1,PULSE_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_NMI, PULSE_LINE);
 		}
 	}
 }
@@ -122,7 +131,7 @@ number 0 on each voice. That sample is 00000-00000.
 DRIVER_INIT( magicbub )
 {
 /*	remove_mem_write16_handler (0, 0x800180, 0x800181 );*/
-	install_mem_write16_handler(0, 0x800188, 0x800189, magicbub_sound_command_w);
+	memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x800188, 0x800189, 0, 0, magicbub_sound_command_w);
 }
 
 /***************************************************************************
@@ -133,27 +142,18 @@ DRIVER_INIT( magicbub )
 
 ***************************************************************************/
 
-static MEMORY_READ_START( yunsun16_sound_readmem )
-	{ 0x0000, 0xdfff, MRA_ROM		},	/* ROM*/
-	{ 0xe000, 0xe7ff, MRA_RAM		},	/* RAM*/
-MEMORY_END
+static ADDRESS_MAP_START( yunsun16_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xdfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* ROM*/
+	AM_RANGE(0xe000, 0xe7ff) AM_RAM	/* RAM*/
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( yunsun16_sound_writemem )
-	{ 0x0000, 0xdfff, MWA_ROM		},	/* ROM*/
-	{ 0xe000, 0xe7ff, MWA_RAM		},	/* RAM*/
-MEMORY_END
-
-static PORT_READ_START( yunsun16_sound_readport )
-	{ 0x10, 0x10, YM3812_status_port_0_r	},	/* YM3812*/
-	{ 0x18, 0x18, soundlatch_r				},	/* From Main CPU*/
-	{ 0x1c, 0x1c, OKIM6295_status_0_r		},	/* M6295*/
-PORT_END
-
-static PORT_WRITE_START( yunsun16_sound_writeport )
-	{ 0x10, 0x10, YM3812_control_port_0_w	},	/* YM3812*/
-	{ 0x11, 0x11, YM3812_write_port_0_w		},
-	{ 0x1c, 0x1c, OKIM6295_data_0_w			},	/* M6295*/
-PORT_END
+static ADDRESS_MAP_START( yunsun16_sound_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x10, 0x10) AM_READWRITE(YM3812_status_port_0_r, YM3812_control_port_0_w)	/* YM3812*/
+	AM_RANGE(0x11, 0x11) AM_WRITE(YM3812_write_port_0_w)
+	AM_RANGE(0x18, 0x18) AM_READ(soundlatch_r)	/* From Main CPU*/
+	AM_RANGE(0x1c, 0x1c) AM_READWRITE(OKIM6295_status_0_r, OKIM6295_data_0_w)	/* M6295*/
+ADDRESS_MAP_END
 
 
 /***************************************************************************
@@ -476,7 +476,7 @@ static struct GfxDecodeInfo yunsun16_gfxdecodeinfo[] =
 
 static void soundirq(int state)
 {
-	cpu_set_irq_line(1, 0, state);
+	cpunum_set_input_line(1, 0, state);
 }
 
 static struct YM3812interface magicbub_ym3812_intf =
@@ -499,13 +499,13 @@ static MACHINE_DRIVER_START( magicbub )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 16000000)
-	MDRV_CPU_MEMORY(yunsun16_readmem,yunsun16_writemem)
+	MDRV_CPU_PROGRAM_MAP(yunsun16_map, 0)
 	MDRV_CPU_VBLANK_INT(irq2_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 3000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* ? */
-	MDRV_CPU_MEMORY(yunsun16_sound_readmem,yunsun16_sound_writemem)
-	MDRV_CPU_PORTS(yunsun16_sound_readport,yunsun16_sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(yunsun16_sound_map, 0)
+	MDRV_CPU_IO_MAP(yunsun16_sound_portmap, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -543,7 +543,7 @@ static MACHINE_DRIVER_START( shocking )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 16000000)
-	MDRV_CPU_MEMORY(yunsun16_readmem,yunsun16_writemem)
+	MDRV_CPU_PROGRAM_MAP(yunsun16_map, 0)
 	MDRV_CPU_VBLANK_INT(irq2_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)

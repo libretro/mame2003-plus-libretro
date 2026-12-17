@@ -5,6 +5,7 @@
 
 ***************************************************************************/
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 static int video_attributes;
@@ -13,6 +14,13 @@ static int background_scroll;
 static int sprite_bank;
 
 unsigned char *gladiatr_scroll;
+
+static void gladiatr_video_postload(void)
+{
+	memset(dirtybuffer,1,64*32);
+}
+
+void gladiatr_driver_register_state(void);
 unsigned char *gladiator_text;
 
 
@@ -42,26 +50,26 @@ static void update_color(int offset)
 	palette_set_color(513,0xff,0xff,0xff);
 }
 
-WRITE_HANDLER( gladiatr_paletteram_rg_w )
+WRITE8_HANDLER( gladiatr_paletteram_rg_w )
 {
 	paletteram[offset] = data;
 	update_color(offset);
 }
 
-WRITE_HANDLER( gladiatr_paletteram_b_w )
+WRITE8_HANDLER( gladiatr_paletteram_b_w )
 {
 	paletteram_2[offset] = data;
 	update_color(offset);
 }
 
 
-WRITE_HANDLER( gladiatr_spritebank_w );
-WRITE_HANDLER( gladiatr_spritebank_w ){
+WRITE8_HANDLER( gladiatr_spritebank_w );
+WRITE8_HANDLER( gladiatr_spritebank_w ){
 	sprite_bank = (data)?4:2;
 }
 
-READ_HANDLER( gladiatr_video_registers_r );
-READ_HANDLER( gladiatr_video_registers_r ){
+READ8_HANDLER( gladiatr_video_registers_r );
+READ8_HANDLER( gladiatr_video_registers_r ){
 	switch( offset ){
 		case 0x080: return video_attributes;
 		case 0x100: return base_scroll;
@@ -70,8 +78,8 @@ READ_HANDLER( gladiatr_video_registers_r ){
 	return 0;
 }
 
-WRITE_HANDLER( gladiatr_video_registers_w );
-WRITE_HANDLER( gladiatr_video_registers_w ){
+WRITE8_HANDLER( gladiatr_video_registers_w );
+WRITE8_HANDLER( gladiatr_video_registers_w ){
 	switch( offset ){
 		case 0x000: break;
 		case 0x080: video_attributes = data; break;
@@ -93,6 +101,13 @@ VIDEO_START( gladiatr ){
 	if( !tmpbitmap )
 		return 1;
 	memset(dirtybuffer,1,64*32);
+
+	state_save_register_int("gladiatr", 0, "video_attributes", &video_attributes);
+	state_save_register_int("gladiatr", 0, "base_scroll", &base_scroll);
+	state_save_register_int("gladiatr", 0, "background_scroll", &background_scroll);
+	state_save_register_int("gladiatr", 0, "sprite_bank", &sprite_bank);
+	state_save_register_func_postload(gladiatr_video_postload);
+	gladiatr_driver_register_state();
 	return 0;
 }
 

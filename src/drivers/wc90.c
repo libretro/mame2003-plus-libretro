@@ -69,135 +69,108 @@ extern data8_t *wc90_scroll2ylo, *wc90_scroll2yhi;
 
 VIDEO_START( wc90 );
 VIDEO_START( wc90t );
-WRITE_HANDLER( wc90_fgvideoram_w );
-WRITE_HANDLER( wc90_bgvideoram_w );
-WRITE_HANDLER( wc90_txvideoram_w );
+WRITE8_HANDLER( wc90_fgvideoram_w );
+WRITE8_HANDLER( wc90_bgvideoram_w );
+WRITE8_HANDLER( wc90_txvideoram_w );
 VIDEO_UPDATE( wc90 );
 
 
 static data8_t *wc90_shared;
 
-static READ_HANDLER( wc90_shared_r )
+static READ8_HANDLER( wc90_shared_r )
 {
 	return wc90_shared[offset];
 }
 
-static WRITE_HANDLER( wc90_shared_w )
+static WRITE8_HANDLER( wc90_shared_w )
 {
 	wc90_shared[offset] = data;
 }
 
-static WRITE_HANDLER( wc90_bankswitch_w )
+static WRITE8_HANDLER( wc90_bankswitch_w )
 {
-	int bankaddress;
-	data8_t *RAM = memory_region(REGION_CPU1);
-
-
-	bankaddress = 0x10000 + ( ( data & 0xf8 ) << 8 );
-	cpu_setbank( 1,&RAM[bankaddress] );
+	memory_set_bank(1, data >> 3);
 }
 
-static WRITE_HANDLER( wc90_bankswitch1_w )
+static WRITE8_HANDLER( wc90_bankswitch1_w )
 {
-	int bankaddress;
-	data8_t *RAM = memory_region(REGION_CPU2);
-
-
-	bankaddress = 0x10000 + ( ( data & 0xf8 ) << 8 );
-	cpu_setbank( 2,&RAM[bankaddress] );
+	memory_set_bank(2, data >> 3);
 }
 
-static WRITE_HANDLER( wc90_sound_command_w )
+static MACHINE_INIT( wc90 )
+{
+	memory_configure_bank(1, 0, 32, memory_region(REGION_CPU1) + 0x10000, 0x800);
+	memory_configure_bank(2, 0, 32, memory_region(REGION_CPU2) + 0x10000, 0x800);
+}
+
+static WRITE8_HANDLER( wc90_sound_command_w )
 {
 	soundlatch_w(offset,data);
-	cpu_set_irq_line(2,IRQ_LINE_NMI,PULSE_LINE);
+	cpunum_set_input_line(2,INPUT_LINE_NMI,PULSE_LINE);
 }
 
 
 
-static MEMORY_READ_START( wc90_readmem1 )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x9fff, MRA_RAM }, /* Main RAM */
-	{ 0xa000, 0xafff, MRA_RAM }, /* fg video ram */
-	{ 0xb000, 0xbfff, MRA_RAM },
-	{ 0xc000, 0xcfff, MRA_RAM }, /* bg video ram */
-	{ 0xd000, 0xdfff, MRA_RAM },
-	{ 0xe000, 0xefff, MRA_RAM }, /* tx video ram */
-	{ 0xf000, 0xf7ff, MRA_BANK1 },
-	{ 0xf800, 0xfbff, wc90_shared_r },
-	{ 0xfc00, 0xfc00, input_port_0_r }, /* Stick 1 */
-	{ 0xfc02, 0xfc02, input_port_1_r }, /* Stick 2 */
-	{ 0xfc05, 0xfc05, input_port_4_r }, /* Start & Coin */
-	{ 0xfc06, 0xfc06, input_port_2_r }, /* DIP Switch A */
-	{ 0xfc07, 0xfc07, input_port_3_r }, /* DIP Switch B */
-MEMORY_END
+static ADDRESS_MAP_START( wc90_map1, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x9fff) AM_RAM	/* Main RAM */
+	AM_RANGE(0xa000, 0xafff) AM_READWRITE(MRA8_RAM, wc90_fgvideoram_w) AM_BASE(&wc90_fgvideoram)	/* fg video ram */
+	AM_RANGE(0xb000, 0xbfff) AM_RAM
+	AM_RANGE(0xc000, 0xcfff) AM_READWRITE(MRA8_RAM, wc90_bgvideoram_w) AM_BASE(&wc90_bgvideoram)	/* bg video ram */
+	AM_RANGE(0xd000, 0xdfff) AM_RAM
+	AM_RANGE(0xe000, 0xefff) AM_READWRITE(MRA8_RAM, wc90_txvideoram_w) AM_BASE(&wc90_txvideoram)	/* tx video ram */
+	AM_RANGE(0xf000, 0xf7ff) AM_READWRITE(MRA8_BANK1, MWA8_ROM)
+	AM_RANGE(0xf800, 0xfbff) AM_READWRITE(wc90_shared_r, wc90_shared_w) AM_BASE(&wc90_shared)
+	AM_RANGE(0xfc00, 0xfc00) AM_READ(input_port_0_r) /* Stick 1 */
+	AM_RANGE(0xfc02, 0xfc02) AM_READWRITE(input_port_1_r, MWA8_RAM) AM_BASE(&wc90_scroll0ylo)	/* Stick 2 */
+	AM_RANGE(0xfc03, 0xfc03) AM_WRITE(MWA8_RAM) AM_BASE(&wc90_scroll0yhi)
+	AM_RANGE(0xfc05, 0xfc05) AM_READ(input_port_4_r) /* Start & Coin */
+	AM_RANGE(0xfc06, 0xfc06) AM_READWRITE(input_port_2_r, MWA8_RAM) AM_BASE(&wc90_scroll0xlo)	/* DIP Switch A */
+	AM_RANGE(0xfc07, 0xfc07) AM_READWRITE(input_port_3_r, MWA8_RAM) AM_BASE(&wc90_scroll0xhi)	/* DIP Switch B */
+	AM_RANGE(0xfc22, 0xfc22) AM_WRITE(MWA8_RAM) AM_BASE(&wc90_scroll1ylo)
+	AM_RANGE(0xfc23, 0xfc23) AM_WRITE(MWA8_RAM) AM_BASE(&wc90_scroll1yhi)
+	AM_RANGE(0xfc26, 0xfc26) AM_WRITE(MWA8_RAM) AM_BASE(&wc90_scroll1xlo)
+	AM_RANGE(0xfc27, 0xfc27) AM_WRITE(MWA8_RAM) AM_BASE(&wc90_scroll1xhi)
+	AM_RANGE(0xfc42, 0xfc42) AM_WRITE(MWA8_RAM) AM_BASE(&wc90_scroll2ylo)
+	AM_RANGE(0xfc43, 0xfc43) AM_WRITE(MWA8_RAM) AM_BASE(&wc90_scroll2yhi)
+	AM_RANGE(0xfc46, 0xfc46) AM_WRITE(MWA8_RAM) AM_BASE(&wc90_scroll2xlo)
+	AM_RANGE(0xfc47, 0xfc47) AM_WRITE(MWA8_RAM) AM_BASE(&wc90_scroll2xhi)
+	AM_RANGE(0xfcc0, 0xfcc0) AM_WRITE(wc90_sound_command_w)
+	AM_RANGE(0xfcd0, 0xfcd0) AM_WRITE(watchdog_reset_w)
+	AM_RANGE(0xfce0, 0xfce0) AM_WRITE(wc90_bankswitch_w)
+	AM_RANGE(0xfc00, 0xfc01) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xfc04, 0xfc05) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xfc08, 0xfc21) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xfc24, 0xfc25) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xfc28, 0xfc41) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xfc44, 0xfc45) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xfc48, 0xfcbf) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( wc90_readmem2 )
-	{ 0x0000, 0xbfff, MRA_ROM },
-	{ 0xc000, 0xcfff, MRA_RAM },
-	{ 0xd000, 0xd7ff, MRA_RAM },
-	{ 0xd800, 0xdfff, MRA_RAM },
-	{ 0xe000, 0xe7ff, MRA_RAM },
-	{ 0xf000, 0xf7ff, MRA_BANK2 },
-	{ 0xf800, 0xfbff, wc90_shared_r },
-MEMORY_END
+static ADDRESS_MAP_START( wc90_map2, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xcfff) AM_RAM
+	AM_RANGE(0xd000, 0xd7ff) AM_RAM AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xd800, 0xdfff) AM_RAM
+	AM_RANGE(0xe000, 0xe7ff) AM_READWRITE(MRA8_RAM, paletteram_xxxxBBBBRRRRGGGG_swap_w) AM_BASE(&paletteram)
+	AM_RANGE(0xf000, 0xf7ff) AM_READWRITE(MRA8_BANK2, MWA8_ROM)
+	AM_RANGE(0xf800, 0xfbff) AM_READWRITE(wc90_shared_r, wc90_shared_w)
+	AM_RANGE(0xfc00, 0xfc00) AM_WRITE(wc90_bankswitch1_w)
+	AM_RANGE(0xfc01, 0xfc01) AM_WRITE(watchdog_reset_w)
+	AM_RANGE(0xfc02, 0xffff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( wc90_writemem1 )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x9fff, MWA_RAM },
-	{ 0xa000, 0xafff, wc90_fgvideoram_w, &wc90_fgvideoram },
-	{ 0xb000, 0xbfff, MWA_RAM },
-	{ 0xc000, 0xcfff, wc90_bgvideoram_w, &wc90_bgvideoram },
-	{ 0xd000, 0xdfff, MWA_RAM },
-	{ 0xe000, 0xefff, wc90_txvideoram_w, &wc90_txvideoram },
-	{ 0xf000, 0xf7ff, MWA_ROM },
-	{ 0xf800, 0xfbff, wc90_shared_w, &wc90_shared },
-	{ 0xfc02, 0xfc02, MWA_RAM, &wc90_scroll0ylo },
-	{ 0xfc03, 0xfc03, MWA_RAM, &wc90_scroll0yhi },
-	{ 0xfc06, 0xfc06, MWA_RAM, &wc90_scroll0xlo },
-	{ 0xfc07, 0xfc07, MWA_RAM, &wc90_scroll0xhi },
-	{ 0xfc22, 0xfc22, MWA_RAM, &wc90_scroll1ylo },
-	{ 0xfc23, 0xfc23, MWA_RAM, &wc90_scroll1yhi },
-	{ 0xfc26, 0xfc26, MWA_RAM, &wc90_scroll1xlo },
-	{ 0xfc27, 0xfc27, MWA_RAM, &wc90_scroll1xhi },
-	{ 0xfc42, 0xfc42, MWA_RAM, &wc90_scroll2ylo },
-	{ 0xfc43, 0xfc43, MWA_RAM, &wc90_scroll2yhi },
-	{ 0xfc46, 0xfc46, MWA_RAM, &wc90_scroll2xlo },
-	{ 0xfc47, 0xfc47, MWA_RAM, &wc90_scroll2xhi },
-	{ 0xfcc0, 0xfcc0, wc90_sound_command_w },
-	{ 0xfcd0, 0xfcd0, watchdog_reset_w },
-	{ 0xfce0, 0xfce0, wc90_bankswitch_w },
-MEMORY_END
-
-static MEMORY_WRITE_START( wc90_writemem2 )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xcfff, MWA_RAM },
-	{ 0xd000, 0xd7ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0xd800, 0xdfff, MWA_RAM },
-	{ 0xe000, 0xe7ff, paletteram_xxxxBBBBRRRRGGGG_swap_w, &paletteram },
-	{ 0xf000, 0xf7ff, MWA_ROM },
-	{ 0xf800, 0xfbff, wc90_shared_w },
-	{ 0xfc00, 0xfc00, wc90_bankswitch1_w },
-	{ 0xfc01, 0xfc01, watchdog_reset_w },
-MEMORY_END
-
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0xbfff, MRA_ROM },
-	{ 0xf000, 0xf7ff, MRA_RAM },
-	{ 0xf800, 0xf800, YM2608_status_port_0_A_r },
-	{ 0xf802, 0xf802, YM2608_status_port_0_B_r },
-	{ 0xfc00, 0xfc00, MRA_NOP }, /* ??? adpcm ??? */
-	{ 0xfc10, 0xfc10, soundlatch_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xf000, 0xf7ff, MWA_RAM },
-	{ 0xf800, 0xf800, YM2608_control_port_0_A_w },
-	{ 0xf801, 0xf801, YM2608_data_port_0_A_w },
-	{ 0xf802, 0xf802, YM2608_control_port_0_B_w },
-	{ 0xf803, 0xf803, YM2608_data_port_0_B_w },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xf000, 0xf7ff) AM_RAM
+	AM_RANGE(0xf800, 0xf800) AM_READWRITE(YM2608_status_port_0_A_r, YM2608_control_port_0_A_w)
+	AM_RANGE(0xf801, 0xf801) AM_WRITE(YM2608_data_port_0_A_w)
+	AM_RANGE(0xf802, 0xf802) AM_READWRITE(YM2608_status_port_0_B_r, YM2608_control_port_0_B_w)
+	AM_RANGE(0xf803, 0xf803) AM_WRITE(YM2608_data_port_0_B_w)
+	AM_RANGE(0xfc00, 0xfc00) AM_READ(MRA8_NOP) /* ??? adpcm ??? */
+	AM_RANGE(0xfc10, 0xfc10) AM_READ(soundlatch_r)
+	AM_RANGE(0xf804, 0xffff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
 
@@ -337,7 +310,7 @@ static struct GfxDecodeInfo gfxdecodeinfo[] =
 /* handler called by the 2608 emulator when the internal timers cause an IRQ */
 static void irqhandler(int irq)
 {
-	cpu_set_irq_line(2,0,irq ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(2,0,irq ? ASSERT_LINE : CLEAR_LINE);
 }
 
 static struct YM2608interface ym2608_interface =
@@ -358,17 +331,18 @@ static MACHINE_DRIVER_START( wc90 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 6000000)	/* 6.0 MHz ??? */
-	MDRV_CPU_MEMORY(wc90_readmem1,wc90_writemem1)
+	MDRV_CPU_PROGRAM_MAP(wc90_map1, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 6000000)	/* 6.0 MHz ??? */
-	MDRV_CPU_MEMORY(wc90_readmem2,wc90_writemem2)
+	MDRV_CPU_PROGRAM_MAP(wc90_map2, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 4 MHz ???? */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 								/* NMIs are triggered by the main CPU */
+	MDRV_MACHINE_INIT(wc90)
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
 

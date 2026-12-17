@@ -30,9 +30,9 @@ TODO:
 #define T5182_CLOCK (XTAL1/4)
 #define YM_CLOCK    (XTAL1/4)
 
-READ_HANDLER(darkmist_palette_r);
-WRITE_HANDLER(darkmist_palette_w);
-WRITE_HANDLER(darkmist_spritebank_w);
+READ8_HANDLER(darkmist_palette_r);
+WRITE8_HANDLER(darkmist_palette_w);
+WRITE8_HANDLER(darkmist_spritebank_w);
 VIDEO_START(darkmist);
 VIDEO_UPDATE(darkmist);
 PALETTE_INIT(darkmist);
@@ -43,10 +43,10 @@ unsigned char * darkmist_workram;
 int darkmist_hw;
 static int coin_stat=0;
 
-static WRITE_HANDLER(darkmist_hw_w)
+static WRITE8_HANDLER(darkmist_hw_w)
 {
   darkmist_hw=data;
-  cpu_setbank(1,&memory_region(REGION_CPU1)[0x010000+((data&0x80)?0x4000:0)]);
+  memory_set_bank(1, (data & 0x80) >> 7);
 }
 
 
@@ -80,38 +80,28 @@ static void darkmist_coin_hack(void)
 
 
 
-static MEMORY_READ_START( readmem )
-    { 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xc801, 0xc801, input_port_0_r },
-	{ 0xc802, 0xc802, input_port_1_r },
-	{ 0xc803, 0xc803, input_port_2_r },
-	{ 0xc806, 0xc806, input_port_3_r },
-	{ 0xc807, 0xc807, input_port_4_r },
-	{ 0xc808, 0xc808, input_port_5_r },
-	{ 0xd000, 0xd3ff, darkmist_palette_r },
-	{ 0xd400, 0xd41f, MRA_RAM },
-	{ 0xd600, 0xd67f, t5182shared_r },
-	{ 0xd681, 0xd681, t5182_sharedram_semaphore_snd_r },
-	{ 0xd800, 0xdfff, MRA_RAM },
-	{ 0xe000, 0xefff, MRA_RAM },
-	{ 0xf000, 0xffff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem )
-    { 0x0000, 0x7fff, MWA_ROM },
-	{ 0xc804, 0xc804, darkmist_hw_w },
-	{ 0xc805, 0xc805, darkmist_spritebank_w },
-	{ 0xd000, 0xd3ff, darkmist_palette_w, &paletteram },
-	{ 0xd400, 0xd41f, MWA_RAM, &darkmist_scroll },
-	{ 0xd600, 0xd67f, t5182shared_w },
-	{ 0xd680, 0xd680, t5182_sound_irq_w },
-	{ 0xd682, 0xd682, t5182_sharedram_semaphore_main_acquire_w },
-	{ 0xd683, 0xd683, t5182_sharedram_semaphore_main_release_w },
-	{ 0xd800, 0xdfff, MWA_RAM, &videoram },
-	{ 0xe000, 0xefff, MWA_RAM, &darkmist_workram },
-	{ 0xf000, 0xffff, MWA_RAM, &spriteram, &spriteram_size },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0xc801, 0xc801) AM_READ(input_port_0_r)
+	AM_RANGE(0xc802, 0xc802) AM_READ(input_port_1_r)
+	AM_RANGE(0xc803, 0xc803) AM_READ(input_port_2_r)
+	AM_RANGE(0xc804, 0xc804) AM_WRITE(darkmist_hw_w)
+	AM_RANGE(0xc805, 0xc805) AM_WRITE(darkmist_spritebank_w)
+	AM_RANGE(0xc806, 0xc806) AM_READ(input_port_3_r)
+	AM_RANGE(0xc807, 0xc807) AM_READ(input_port_4_r)
+	AM_RANGE(0xc808, 0xc808) AM_READ(input_port_5_r)
+    AM_RANGE(0xd000, 0xd3ff) AM_READWRITE(darkmist_palette_r, darkmist_palette_w) AM_BASE(&paletteram)
+    AM_RANGE(0xd400, 0xd41f) AM_RAM AM_BASE(&darkmist_scroll)
+    AM_RANGE(0xd600, 0xd67f) AM_READWRITE(t5182shared_r, t5182shared_w)
+	AM_RANGE(0xd680, 0xd680) AM_WRITE(t5182_sound_irq_w)
+	AM_RANGE(0xd681, 0xd681) AM_READ(t5182_sharedram_semaphore_snd_r)
+	AM_RANGE(0xd682, 0xd682) AM_WRITE(t5182_sharedram_semaphore_main_acquire_w)
+	AM_RANGE(0xd683, 0xd683) AM_WRITE(t5182_sharedram_semaphore_main_release_w)
+    AM_RANGE(0xd800, 0xdfff) AM_RAM AM_BASE(&videoram)
+    AM_RANGE(0xe000, 0xefff) AM_RAM AM_BASE(&darkmist_workram)
+    AM_RANGE(0xf000, 0xffff) AM_RAM AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( darkmist )
@@ -274,11 +264,11 @@ INTERRUPT_GEN( darkmist_interrupt )
 {
 	if(cpu_getiloops())
 	{
-	  cpu_set_irq_line_and_vector(0, 0, HOLD_LINE, 0x08);
+	  cpunum_set_input_line_and_vector(0, 0, HOLD_LINE, 0x08);
 	}
 	else
 	{
-      cpu_set_irq_line_and_vector(0, 0, HOLD_LINE, 0x10);
+      cpunum_set_input_line_and_vector(0, 0, HOLD_LINE, 0x10);
 	}
 
 	darkmist_coin_hack();
@@ -287,7 +277,7 @@ INTERRUPT_GEN( darkmist_interrupt )
 static MACHINE_DRIVER_START( darkmist )
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80,4000000)		 /* ? MHz */
-	MDRV_CPU_MEMORY(readmem, writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(darkmist_interrupt,2)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -486,7 +476,8 @@ static DRIVER_INIT(darkmist)
 
 
 	memory_set_opcode_base(0,decrypt);
-	cpu_setbank(1,&ROM[0x010000]);
+	memory_configure_bank(1, 0, 2, &ROM[0x010000], 0x4000);
+	memory_set_bank(1, 0);
 
 	/* adr line swaps */
 	ROM = memory_region(REGION_USER1);

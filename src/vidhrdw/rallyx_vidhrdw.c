@@ -7,6 +7,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 
@@ -154,6 +155,11 @@ PALETTE_INIT( locomotn )
   Start the video hardware emulation.
 
 ***************************************************************************/
+static void rallyx_video_postload(void)
+{
+	memset(dirtybuffer2,1,videoram_size);
+}
+
 VIDEO_START( rallyx )
 {
 	if (video_start_generic() != 0)
@@ -166,12 +172,13 @@ VIDEO_START( rallyx )
 	if ((tmpbitmap1 = auto_bitmap_alloc(32*8,32*8)) == 0)
 		return 1;
 
+	state_save_register_func_postload(rallyx_video_postload);
 	return 0;
 }
 
 
 
-WRITE_HANDLER( rallyx_videoram2_w )
+WRITE8_HANDLER( rallyx_videoram2_w )
 {
 	if (rallyx_videoram2[offset] != data)
 	{
@@ -182,7 +189,7 @@ WRITE_HANDLER( rallyx_videoram2_w )
 }
 
 
-WRITE_HANDLER( rallyx_colorram2_w )
+WRITE8_HANDLER( rallyx_colorram2_w )
 {
 	if (rallyx_colorram2[offset] != data)
 	{
@@ -194,7 +201,7 @@ WRITE_HANDLER( rallyx_colorram2_w )
 
 
 
-WRITE_HANDLER( rallyx_flipscreen_w )
+WRITE8_HANDLER( rallyx_flipscreen_w )
 {
 	if (flip_screen != (data & 1))
 	{

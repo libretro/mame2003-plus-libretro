@@ -61,6 +61,7 @@ To Do:
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "machine/eeprom.h"
 #include "machine/random.h"
@@ -1274,7 +1275,7 @@ static int calc3_decompress_table(int tabnum, UINT8* dstram, int dstoffset)
 
 						for (i=0;i<0x80;i++)
 						{
-							dat[i] = cpu_readmem24bew(calc3_eeprom_addr+0x200000+i);
+							dat[i] = program_read_byte_16be(calc3_eeprom_addr+0x200000+i);
 						}
 
 					}
@@ -1373,7 +1374,7 @@ static int calc3_decompress_table(int tabnum, UINT8* dstram, int dstoffset)
 					{
 						/*if (space)*/
 						{
-							cpu_writemem24bew(dstoffset+i, dat);
+							program_write_byte_16be(dstoffset+i, dat);
 						}
 
 						/* debug, used to output tables at the start*/
@@ -1447,7 +1448,7 @@ static int calc3_decompress_table(int tabnum, UINT8* dstram, int dstoffset)
 					{
 						/*if (space)*/
 						{
-							cpu_writemem24bew(dstoffset+i, dat);
+							program_write_byte_16be(dstoffset+i, dat);
 						}
 
 						/* debug, used to output tables at the start*/
@@ -1506,7 +1507,7 @@ void calc3_mcu_run(void)
 
 	if ( calc3_mcu_status != (1|2|4|8) )	return;
 
-	if (calc3_dsw_addr) cpu_writemem24bew(calc3_dsw_addr+0x200000, ( ~readinputport(4))&0xff); /* */ /* DSW // dsw actually updates in realtime - mcu reads+writes it every frame*/
+	if (calc3_dsw_addr) program_write_byte_16be(calc3_dsw_addr+0x200000, ( ~readinputport(4))&0xff); /* */ /* DSW // dsw actually updates in realtime - mcu reads+writes it every frame*/
 
 
 	mcu_command = kaneko16_mcu_ram[calc3_mcu_command_offset/2 + 0];
@@ -1543,7 +1544,7 @@ void calc3_mcu_run(void)
 
 				for (i=0;i<0x80;i++)
 				{
-					cpu_writemem24bew(calc3_eeprom_addr+0x200000+i, dat[i]);
+					program_write_byte_16be(calc3_eeprom_addr+0x200000+i, dat[i]);
 				}
 
 			}
@@ -1574,11 +1575,11 @@ void calc3_mcu_run(void)
 					{
 						int write=commandaddr;
 
-					    cpu_writemem24bew(write+0x200000, data_header[0]);
-						cpu_writemem24bew(write+0x200001, data_header[1]);
+					    program_write_byte_16be(write+0x200000, data_header[0]);
+						program_write_byte_16be(write+0x200001, data_header[1]);
 						write=commandaddr+(char)commandunk;
-						cpu_writemem24bew_word(write+0x200000, (calc3_writeaddress_current>>16)&0xffff);
-						cpu_writemem24bew_word(write+0x200002, (calc3_writeaddress_current&0xffff));
+						program_write_word_16be(write+0x200000, (calc3_writeaddress_current>>16)&0xffff);
+						program_write_word_16be(write+0x200002, (calc3_writeaddress_current&0xffff));
 
 						calc3_writeaddress_current += ((length+3)&(~1));
 					}
@@ -2207,6 +2208,20 @@ static struct {
 
 } shogwarr_hit;
 
+static void calc3_register_state(void)
+{
+	state_save_register_int("calc3", 0, "mcu_status", &calc3_mcu_status);
+	state_save_register_int("calc3", 0, "mcu_command_offset", &calc3_mcu_command_offset);
+	state_save_register_UINT16("calc3", 0, "dsw_addr", &calc3_dsw_addr, 1);
+	state_save_register_UINT16("calc3", 0, "eeprom_addr", &calc3_eeprom_addr, 1);
+	state_save_register_UINT16("calc3", 0, "poll_addr", &calc3_poll_addr, 1);
+	state_save_register_UINT16("calc3", 0, "checksumaddress", &cakc3_checkumaddress, 1);
+	state_save_register_UINT32("calc3", 0, "writeaddress", &calc3_writeaddress, 1);
+	state_save_register_UINT32("calc3", 0, "writeaddress_current", &calc3_writeaddress_current, 1);
+	state_save_register_INT32("shogwarr_hit", 0, "ints", (INT32 *)&shogwarr_hit.x1p, 36);
+	state_save_register_UINT16("shogwarr_hit", 0, "regs", &shogwarr_hit.mult_a, 4);
+}
+
 
 /*calculate simple intersection of two segments*/
 
@@ -2734,6 +2749,7 @@ static MACHINE_INIT( shogwarr )
 
 	calc3_mcu_init();
 	calc3_scantables();
+	calc3_register_state();
 }
 
 static MACHINE_INIT( brapboys )
@@ -2759,6 +2775,7 @@ static MACHINE_INIT( brapboys )
 
 	calc3_mcu_init();
 	calc3_scantables();
+	calc3_register_state();
 }
 
 
@@ -3026,9 +3043,9 @@ static UINT8 vblank_irq;
 static void update_irq_state(void)
 {
 	if (vblank_irq || sprite_irq || unknown_irq)
-		cpu_set_irq_line(0, 1, ASSERT_LINE);
+		cpunum_set_input_line(0, 1, ASSERT_LINE);
 	else
-		cpu_set_irq_line(0, 1, CLEAR_LINE);
+		cpunum_set_input_line(0, 1, CLEAR_LINE);
 }
 
 
@@ -3085,7 +3102,7 @@ WRITE16_HANDLER( kaneko16_soundlatch_w )
 	if (ACCESSING_MSB)
 	{
 		soundlatch_w(0, (data & 0xff00) >> 8 );
-		cpu_set_nmi_line(1,PULSE_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_NMI, PULSE_LINE);
 	}
 }
 
@@ -3132,12 +3149,12 @@ WRITE16_HANDLER( kaneko16_YM2149_1_w )
 
 ***************************************************************************/
 
-READ_HANDLER( kaneko16_eeprom_r )
+READ8_HANDLER( kaneko16_eeprom_r )
 {
 	return EEPROM_read_bit() & 1;
 }
 
-WRITE_HANDLER( kaneko16_eeprom_reset_w )
+WRITE8_HANDLER( kaneko16_eeprom_reset_w )
 {
 	/* reset line asserted: reset.*/
 	EEPROM_set_cs_line((data & 0x01) ? CLEAR_LINE : ASSERT_LINE );
@@ -3171,91 +3188,63 @@ WRITE16_HANDLER( kaneko16_eeprom_w )
 								The Berlin Wall
 ***************************************************************************/
 
-static MEMORY_READ16_START( berlwall_readmem )
-    { 0x000000, 0x03ffff, MRA16_ROM					},	/* ROM*/
-	{ 0x200000, 0x20ffff, MRA16_RAM					},	/* Work RAM*/
-	{ 0x30e000, 0x30ffff, MRA16_RAM					},	/* Sprites*/
-	{ 0x400000, 0x400fff, MRA16_RAM					},	/* Palette*/
+static ADDRESS_MAP_START( berlwall_map, ADDRESS_SPACE_PROGRAM, 16 )
+    AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* ROM*/
+    AM_RANGE(0x200000, 0x20ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Work RAM*/
+    AM_RANGE(0x30e000, 0x30ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)	/* Sprites*/
+    AM_RANGE(0x400000, 0x400fff) AM_READWRITE(MRA16_RAM, paletteram16_xGGGGGRRRRRBBBBB_word_w) AM_BASE(&paletteram16)	/* Palette*/
 /*	{ 0x480000, 0x480001, MRA16_RAM					},	*/ /* ?*/
-	{ 0x500000, 0x500001, kaneko16_bg15_reg_r		},	/* High Color Background*/
-	{ 0x580000, 0x580001, kaneko16_bg15_select_r	},
-	{ 0x600000, 0x60003f, MRA16_RAM					},	/* Sprites Regs*/
-	{ 0x680000, 0x680001, input_port_0_word_r		},	/* Inputs*/
-	{ 0x680002, 0x680003, input_port_1_word_r		},
-	{ 0x680004, 0x680005, input_port_2_word_r		},
-/*	{ 0x680006, 0x680007, input_port_3_word_r		},*/
-	{ 0x780000, 0x780001, watchdog_reset16_r		},	/* Watchdog*/
-	{ 0x800000, 0x80001f, kaneko16_YM2149_0_r		},	/* Sound*/
-	{ 0x800200, 0x80021f, kaneko16_YM2149_1_r		},
-	{ 0x800400, 0x800401, OKIM6295_status_0_lsb_r	},
-	{ 0xc00000, 0xc03fff, MRA16_RAM					},	/* Layers*/
-	{ 0xd00000, 0xd0001f, MRA16_RAM					},	/* Layers Regs*/
-MEMORY_END
-
-static MEMORY_WRITE16_START( berlwall_writemem )
-    { 0x000000, 0x03ffff, MWA16_ROM											},	/* ROM*/
-	{ 0x200000, 0x20ffff, MWA16_RAM											},	/* Work RAM*/
-	{ 0x30e000, 0x30ffff, MWA16_RAM, &spriteram16, &spriteram_size			},	/* Sprites*/
-	{ 0x400000, 0x400fff, paletteram16_xGGGGGRRRRRBBBBB_word_w, &paletteram16	},	/* Palette*/
 /*	{ 0x480000, 0x480001, MWA16_RAM											},	*/ /* ?*/
-	{ 0x500000, 0x500001, kaneko16_bg15_reg_w, &kaneko16_bg15_reg		},	/* High Color Background*/
-	{ 0x580000, 0x580001, kaneko16_bg15_select_w, &kaneko16_bg15_select	},
-	{ 0x600000, 0x60003f, kaneko16_sprites_regs_w, &kaneko16_sprites_regs	},	/* Sprites Regs*/
-	{ 0x700000, 0x700001, kaneko16_coin_lockout_w							},	/* Coin Lockout*/
-	{ 0x800000, 0x80001f, kaneko16_YM2149_0_w								},	/* Sound*/
-	{ 0x800200, 0x80021f, kaneko16_YM2149_1_w								},
-	{ 0x800400, 0x800401, OKIM6295_data_0_lsb_w								},
-	{ 0xc00000, 0xc00fff, kaneko16_vram_1_w, &kaneko16_vram_1				},	/* Layers*/
-	{ 0xc01000, 0xc01fff, kaneko16_vram_0_w, &kaneko16_vram_0				},	/**/
-	{ 0xc02000, 0xc02fff, MWA16_RAM, &kaneko16_vscroll_1,					},	/**/
-	{ 0xc03000, 0xc03fff, MWA16_RAM, &kaneko16_vscroll_0,					},	/**/
-	{ 0xd00000, 0xd0001f, kaneko16_layers_0_regs_w, &kaneko16_layers_0_regs	},	/* Layers Regs*/
-MEMORY_END
+    AM_RANGE(0x500000, 0x500001) AM_READWRITE(kaneko16_bg15_reg_r, kaneko16_bg15_reg_w) AM_BASE(&kaneko16_bg15_reg)	/* High Color Background*/
+    AM_RANGE(0x580000, 0x580001) AM_READWRITE(kaneko16_bg15_select_r, kaneko16_bg15_select_w) AM_BASE(&kaneko16_bg15_select)
+    AM_RANGE(0x600000, 0x60003f) AM_READWRITE(MRA16_RAM, kaneko16_sprites_regs_w) AM_BASE(&kaneko16_sprites_regs)	/* Sprites Regs*/
+	AM_RANGE(0x680000, 0x680001) AM_READ(input_port_0_word_r)	/* Inputs*/
+	AM_RANGE(0x680002, 0x680003) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x680004, 0x680005) AM_READ(input_port_2_word_r)
+	AM_RANGE(0x700000, 0x700001) AM_WRITE(kaneko16_coin_lockout_w)	/* Coin Lockout*/
+/*	{ 0x680006, 0x680007, input_port_3_word_r		},*/
+	AM_RANGE(0x780000, 0x780001) AM_READ(watchdog_reset16_r)	/* Watchdog*/
+    AM_RANGE(0x800000, 0x80001f) AM_READWRITE(kaneko16_YM2149_0_r, kaneko16_YM2149_0_w)	/* Sound*/
+    AM_RANGE(0x800200, 0x80021f) AM_READWRITE(kaneko16_YM2149_1_r, kaneko16_YM2149_1_w)
+    AM_RANGE(0x800400, 0x800401) AM_READWRITE(OKIM6295_status_0_lsb_r, OKIM6295_data_0_lsb_w)
+	AM_RANGE(0xc00000, 0xc03fff) AM_READ(MRA16_RAM)	/* Layers*/
+	AM_RANGE(0xc00000, 0xc00fff) AM_WRITE(kaneko16_vram_1_w) AM_BASE(&kaneko16_vram_1)	/* Layers*/
+	AM_RANGE(0xc01000, 0xc01fff) AM_WRITE(kaneko16_vram_0_w) AM_BASE(&kaneko16_vram_0)	/**/
+	AM_RANGE(0xc02000, 0xc02fff) AM_WRITE(MWA16_RAM) AM_BASE(&kaneko16_vscroll_1)	/**/
+	AM_RANGE(0xc03000, 0xc03fff) AM_WRITE(MWA16_RAM) AM_BASE(&kaneko16_vscroll_0)	/**/
+    AM_RANGE(0xd00000, 0xd0001f) AM_READWRITE(MRA16_RAM, kaneko16_layers_0_regs_w) AM_BASE(&kaneko16_layers_0_regs)	/* Layers Regs*/
+ADDRESS_MAP_END
 
 /***************************************************************************
 								Pack'n Bang Bang
 ***************************************************************************/
 
-static MEMORY_READ16_START( packbang_readmem )
-    { 0x000000, 0x03ffff, MRA16_ROM					},	/* ROM*/
-	{ 0x200000, 0x20ffff, MRA16_RAM					},	/* Work RAM*/
-	{ 0x30e000, 0x30ffff, MRA16_RAM					},	/* Sprites*/
-	{ 0x400000, 0x400fff, MRA16_RAM					},	/* Palette*/
+static ADDRESS_MAP_START( packbang_map, ADDRESS_SPACE_PROGRAM, 16 )
+    AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* ROM*/
+    AM_RANGE(0x200000, 0x20ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Work RAM*/
+    AM_RANGE(0x30e000, 0x30ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)	/* Sprites*/
+    AM_RANGE(0x400000, 0x400fff) AM_READWRITE(MRA16_RAM, paletteram16_xGGGGGRRRRRBBBBB_word_w) AM_BASE(&paletteram16)	/* Palette*/
 /*	{ 0x480000, 0x480001, MRA16_RAM					},	*/ /* ?*/
-	{ 0x500000, 0x500001, kaneko16_bg15_reg_r		},	/* High Color Background*/
-	{ 0x580000, 0x580001, kaneko16_bg15_select_r	},
-	{ 0x600000, 0x60003f, MRA16_RAM					},	/* Sprites Regs*/
-	{ 0x680000, 0x680001, input_port_0_word_r		},	/* Inputs*/
-	{ 0x680002, 0x680003, input_port_1_word_r		},
-	{ 0x680004, 0x680005, input_port_2_word_r		},
-/*	{ 0x680006, 0x680007, input_port_3_word_r		},*/
-	{ 0x780000, 0x780001, watchdog_reset16_r		},	/* Watchdog*/
-	{ 0x800000, 0x80001f, kaneko16_YM2149_0_r		},	/* Sound*/
-	{ 0x800200, 0x80021f, kaneko16_YM2149_1_r		},
-	{ 0x800400, 0x800401, OKIM6295_status_0_msb_r	},  /* packbang */
-	{ 0xc00000, 0xc03fff, MRA16_RAM					},	/* Layers*/
-	{ 0xd00000, 0xd0001f, MRA16_RAM					},	/* Layers Regs*/
-MEMORY_END
-
-static MEMORY_WRITE16_START( packbang_writemem )
-    { 0x000000, 0x03ffff, MWA16_ROM											},	/* ROM*/
-	{ 0x200000, 0x20ffff, MWA16_RAM											},	/* Work RAM*/
-	{ 0x30e000, 0x30ffff, MWA16_RAM, &spriteram16, &spriteram_size			},	/* Sprites*/
-	{ 0x400000, 0x400fff, paletteram16_xGGGGGRRRRRBBBBB_word_w, &paletteram16	},	/* Palette*/
 /*	{ 0x480000, 0x480001, MWA16_RAM											},	*/ /* ?*/
-	{ 0x500000, 0x500001, kaneko16_bg15_reg_w, &kaneko16_bg15_reg		},	/* High Color Background*/
-	{ 0x580000, 0x580001, kaneko16_bg15_select_w, &kaneko16_bg15_select	},
-	{ 0x600000, 0x60003f, kaneko16_sprites_regs_w, &kaneko16_sprites_regs	},	/* Sprites Regs*/
-	{ 0x700000, 0x700001, kaneko16_coin_lockout_w							},	/* Coin Lockout*/
-	{ 0x800000, 0x80001f, kaneko16_YM2149_0_w								},	/* Sound*/
-	{ 0x800200, 0x80021f, kaneko16_YM2149_1_w								},
-	{ 0x800400, 0x800401, OKIM6295_data_0_msb_w								},  /* packbang */
-	{ 0xc00000, 0xc00fff, kaneko16_vram_1_w, &kaneko16_vram_1				},	/* Layers*/
-	{ 0xc01000, 0xc01fff, kaneko16_vram_0_w, &kaneko16_vram_0				},	/**/
-	{ 0xc02000, 0xc02fff, MWA16_RAM, &kaneko16_vscroll_1,					},	/**/
-	{ 0xc03000, 0xc03fff, MWA16_RAM, &kaneko16_vscroll_0,					},	/**/
-	{ 0xd00000, 0xd0001f, kaneko16_layers_0_regs_w, &kaneko16_layers_0_regs	},	/* Layers Regs*/
-MEMORY_END
+    AM_RANGE(0x500000, 0x500001) AM_READWRITE(kaneko16_bg15_reg_r, kaneko16_bg15_reg_w) AM_BASE(&kaneko16_bg15_reg)	/* High Color Background*/
+    AM_RANGE(0x580000, 0x580001) AM_READWRITE(kaneko16_bg15_select_r, kaneko16_bg15_select_w) AM_BASE(&kaneko16_bg15_select)
+    AM_RANGE(0x600000, 0x60003f) AM_READWRITE(MRA16_RAM, kaneko16_sprites_regs_w) AM_BASE(&kaneko16_sprites_regs)	/* Sprites Regs*/
+	AM_RANGE(0x680000, 0x680001) AM_READ(input_port_0_word_r)	/* Inputs*/
+	AM_RANGE(0x680002, 0x680003) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x680004, 0x680005) AM_READ(input_port_2_word_r)
+	AM_RANGE(0x700000, 0x700001) AM_WRITE(kaneko16_coin_lockout_w)	/* Coin Lockout*/
+/*	{ 0x680006, 0x680007, input_port_3_word_r		},*/
+	AM_RANGE(0x780000, 0x780001) AM_READ(watchdog_reset16_r)	/* Watchdog*/
+    AM_RANGE(0x800000, 0x80001f) AM_READWRITE(kaneko16_YM2149_0_r, kaneko16_YM2149_0_w)	/* Sound*/
+    AM_RANGE(0x800200, 0x80021f) AM_READWRITE(kaneko16_YM2149_1_r, kaneko16_YM2149_1_w)
+    AM_RANGE(0x800400, 0x800401) AM_READWRITE(OKIM6295_status_0_msb_r, OKIM6295_data_0_msb_w)	/* packbang */
+	AM_RANGE(0xc00000, 0xc03fff) AM_READ(MRA16_RAM)	/* Layers*/
+	AM_RANGE(0xc00000, 0xc00fff) AM_WRITE(kaneko16_vram_1_w) AM_BASE(&kaneko16_vram_1)	/* Layers*/
+	AM_RANGE(0xc01000, 0xc01fff) AM_WRITE(kaneko16_vram_0_w) AM_BASE(&kaneko16_vram_0)	/**/
+	AM_RANGE(0xc02000, 0xc02fff) AM_WRITE(MWA16_RAM) AM_BASE(&kaneko16_vscroll_1)	/**/
+	AM_RANGE(0xc03000, 0xc03fff) AM_WRITE(MWA16_RAM) AM_BASE(&kaneko16_vscroll_0)	/**/
+    AM_RANGE(0xd00000, 0xd0001f) AM_READWRITE(MRA16_RAM, kaneko16_layers_0_regs_w) AM_BASE(&kaneko16_layers_0_regs)	/* Layers Regs*/
+ADDRESS_MAP_END
 
 
 /***************************************************************************
@@ -3274,126 +3263,93 @@ WRITE16_HANDLER( bakubrkr_oki_bank_sw )
 	}
 }
 
-static MEMORY_READ16_START( bakubrkr_readmem )
-    { 0x000000, 0x07ffff, MRA16_ROM					},	/* ROM*/
-	{ 0x100000, 0x10ffff, MRA16_RAM					},	/* Work RAM*/
-	{ 0x400000, 0x40001f, kaneko16_YM2149_0_r		},	/* Sound*/
-	{ 0x400200, 0x40021f, kaneko16_YM2149_1_r		},	/**/
-	{ 0x400400, 0x400401, OKIM6295_status_0_lsb_r	},	/**/
-	{ 0x500000, 0x503fff, MRA16_RAM					},	/* Layers 1*/
-	{ 0x580000, 0x583fff, MRA16_RAM					},	/* Layers 0*/
-	{ 0x600000, 0x601fff, MRA16_RAM					},	/* Sprites*/
-	{ 0x700000, 0x700fff, MRA16_RAM					},	/* Palette*/
-	{ 0x800000, 0x80001f, MRA16_RAM					},	/* Layers 0 Regs*/
-	{ 0x900000, 0x90001f, MRA16_RAM					},	/* Sprites Regs*/
-	{ 0xa80000, 0xa80001, watchdog_reset16_r		},	/* Watchdog*/
-	{ 0xb00000, 0xb0001f, MRA16_RAM					},	/* Layers 1 Regs*/
-	{ 0xe00000, 0xe00001, input_port_0_word_r		},	/* Inputs*/
-	{ 0xe00002, 0xe00003, input_port_1_word_r		},
-	{ 0xe00004, 0xe00005, input_port_2_word_r		},
-	{ 0xe00006, 0xe00007, input_port_3_word_r		},
-MEMORY_END
-
-static MEMORY_WRITE16_START( bakubrkr_writemem )
-    { 0x000000, 0x07ffff, MWA16_ROM											},	/* ROM*/
-	{ 0x100000, 0x10ffff, MWA16_RAM											},	/* Work RAM*/
-	{ 0x400000, 0x40001d, kaneko16_YM2149_0_w								},	/* Sound*/
-	{ 0x40001e, 0x40001f, bakubrkr_oki_bank_sw								},	/* OKI bank Switch*/
-	{ 0x400200, 0x40021f, kaneko16_YM2149_1_w								},	/**/
-	{ 0x400400, 0x400401, OKIM6295_data_0_lsb_w	                            },	/**/
-	{ 0x500000, 0x500fff, kaneko16_vram_1_w, &kaneko16_vram_1				},	/* Layers 0*/
-	{ 0x501000, 0x501fff, kaneko16_vram_0_w, &kaneko16_vram_0				},	/**/
-	{ 0x502000, 0x502fff, MWA16_RAM, &kaneko16_vscroll_1,					},	/**/
-	{ 0x503000, 0x503fff, MWA16_RAM, &kaneko16_vscroll_0,					},	/**/
-	{ 0x580000, 0x580fff, kaneko16_vram_3_w, &kaneko16_vram_3				},	/* Layers 1*/
-	{ 0x581000, 0x581fff, kaneko16_vram_2_w, &kaneko16_vram_2				},	/**/
-	{ 0x582000, 0x582fff, MWA16_RAM, &kaneko16_vscroll_3,					},	/**/
-	{ 0x583000, 0x583fff, MWA16_RAM, &kaneko16_vscroll_2,					},	/**/
-	{ 0x600000, 0x601fff, MWA16_RAM, &spriteram16, &spriteram_size			},	/* Sprites*/
-	{ 0x700000, 0x700fff, paletteram16_xGGGGGRRRRRBBBBB_word_w, &paletteram16	},	/* Palette*/
-	{ 0x900000, 0x90001f, kaneko16_sprites_regs_w, &kaneko16_sprites_regs	},	/* Sprites Regs*/
-	{ 0x800000, 0x80001f, kaneko16_layers_0_regs_w, &kaneko16_layers_0_regs	},	/* Layers 1 Regs*/
-	{ 0xb00000, 0xb0001f, kaneko16_layers_1_regs_w, &kaneko16_layers_1_regs	},	/* Layers 0 Regs*/
-	{ 0xd00000, 0xd00001, kaneko16_eeprom_w									},	/* EEPROM*/
-MEMORY_END
+static ADDRESS_MAP_START( bakubrkr_map, ADDRESS_SPACE_PROGRAM, 16 )
+    AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* ROM*/
+    AM_RANGE(0x100000, 0x10ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Work RAM*/
+	AM_RANGE(0x400000, 0x40001f) AM_READ(kaneko16_YM2149_0_r)	/* Sound*/
+	AM_RANGE(0x400000, 0x40001d) AM_WRITE(kaneko16_YM2149_0_w)	/* Sound*/
+	AM_RANGE(0x40001e, 0x40001f) AM_WRITE(bakubrkr_oki_bank_sw)	/* OKI bank Switch*/
+    AM_RANGE(0x400200, 0x40021f) AM_READWRITE(kaneko16_YM2149_1_r, kaneko16_YM2149_1_w)	/**/
+    AM_RANGE(0x400400, 0x400401) AM_READWRITE(OKIM6295_status_0_lsb_r, OKIM6295_data_0_lsb_w)	/**/
+	AM_RANGE(0x500000, 0x503fff) AM_READ(MRA16_RAM)	/* Layers 1*/
+	AM_RANGE(0x500000, 0x500fff) AM_WRITE(kaneko16_vram_1_w) AM_BASE(&kaneko16_vram_1)	/* Layers 0*/
+	AM_RANGE(0x501000, 0x501fff) AM_WRITE(kaneko16_vram_0_w) AM_BASE(&kaneko16_vram_0)	/**/
+	AM_RANGE(0x502000, 0x502fff) AM_WRITE(MWA16_RAM) AM_BASE(&kaneko16_vscroll_1)	/**/
+	AM_RANGE(0x503000, 0x503fff) AM_WRITE(MWA16_RAM) AM_BASE(&kaneko16_vscroll_0)	/**/
+	AM_RANGE(0x580000, 0x583fff) AM_READ(MRA16_RAM)	/* Layers 0*/
+	AM_RANGE(0x580000, 0x580fff) AM_WRITE(kaneko16_vram_3_w) AM_BASE(&kaneko16_vram_3)	/* Layers 1*/
+	AM_RANGE(0x581000, 0x581fff) AM_WRITE(kaneko16_vram_2_w) AM_BASE(&kaneko16_vram_2)	/**/
+	AM_RANGE(0x582000, 0x582fff) AM_WRITE(MWA16_RAM) AM_BASE(&kaneko16_vscroll_3)	/**/
+	AM_RANGE(0x583000, 0x583fff) AM_WRITE(MWA16_RAM) AM_BASE(&kaneko16_vscroll_2)	/**/
+    AM_RANGE(0x600000, 0x601fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)	/* Sprites*/
+    AM_RANGE(0x700000, 0x700fff) AM_READWRITE(MRA16_RAM, paletteram16_xGGGGGRRRRRBBBBB_word_w) AM_BASE(&paletteram16)	/* Palette*/
+	AM_RANGE(0x800000, 0x80001f) AM_READ(MRA16_RAM)	/* Layers 0 Regs*/
+    AM_RANGE(0x900000, 0x90001f) AM_READWRITE(MRA16_RAM, kaneko16_sprites_regs_w) AM_BASE(&kaneko16_sprites_regs)	/* Sprites Regs*/
+	AM_RANGE(0x800000, 0x80001f) AM_WRITE(kaneko16_layers_0_regs_w) AM_BASE(&kaneko16_layers_0_regs)	/* Layers 1 Regs*/
+	AM_RANGE(0xa80000, 0xa80001) AM_READ(watchdog_reset16_r)	/* Watchdog*/
+    AM_RANGE(0xb00000, 0xb0001f) AM_READWRITE(MRA16_RAM, kaneko16_layers_1_regs_w) AM_BASE(&kaneko16_layers_1_regs)	/* Layers 1 Regs*/ /* Layers 0 Regs*/
+	AM_RANGE(0xd00000, 0xd00001) AM_WRITE(kaneko16_eeprom_w)	/* EEPROM*/
+	AM_RANGE(0xe00000, 0xe00001) AM_READ(input_port_0_word_r)	/* Inputs*/
+	AM_RANGE(0xe00002, 0xe00003) AM_READ(input_port_1_word_r)
+	AM_RANGE(0xe00004, 0xe00005) AM_READ(input_port_2_word_r)
+	AM_RANGE(0xe00006, 0xe00007) AM_READ(input_port_3_word_r)
+ADDRESS_MAP_END
 
 /***************************************************************************
 									Blaze On
 ***************************************************************************/
 
-static MEMORY_READ16_START( blazeon_readmem )
-    { 0x000000, 0x07ffff, MRA16_ROM				},	/* ROM*/
-	{ 0x300000, 0x30ffff, MRA16_RAM				},	/* Work RAM*/
-	{ 0x500000, 0x500fff, MRA16_RAM				},	/* Palette*/
-	{ 0x600000, 0x603fff, MRA16_RAM				},	/* Layers 0*/
-	{ 0x700000, 0x700fff, MRA16_RAM				},	/* Sprites*/
-/**/{ 0x800000, 0x80001f, MRA16_RAM				},	/* Layers 0 Regs*/
-/**/{ 0x900000, 0x90001f, MRA16_RAM				},	/* Sprites Regs #1*/
-/**/{ 0x980000, 0x98001f, MRA16_RAM				},	/* Sprites Regs #2*/
-	{ 0xc00000, 0xc00001, input_port_0_word_r	},	/* Inputs*/
-	{ 0xc00002, 0xc00003, input_port_1_word_r	},
-	{ 0xc00004, 0xc00005, input_port_2_word_r	},
-	{ 0xc00006, 0xc00007, input_port_3_word_r	},
-	{ 0xe00000, 0xe00001, MRA16_NOP				},	/* IRQ Ack ?*/
-	{ 0xe40000, 0xe40001, MRA16_NOP				},	/* IRQ Ack ?*/
+static ADDRESS_MAP_START( blazeon_map, ADDRESS_SPACE_PROGRAM, 16 )
+    AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* ROM*/
+    AM_RANGE(0x300000, 0x30ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Work RAM*/
+    AM_RANGE(0x500000, 0x500fff) AM_READWRITE(MRA16_RAM, paletteram16_xGGGGGRRRRRBBBBB_word_w) AM_BASE(&paletteram16)	/* Palette*/
+	AM_RANGE(0x600000, 0x603fff) AM_READ(MRA16_RAM)	/* Layers 0*/
+	AM_RANGE(0x600000, 0x600fff) AM_WRITE(kaneko16_vram_1_w) AM_BASE(&kaneko16_vram_1)	/* Layers 0*/
+	AM_RANGE(0x601000, 0x601fff) AM_WRITE(kaneko16_vram_0_w) AM_BASE(&kaneko16_vram_0)	/**/
+	AM_RANGE(0x602000, 0x602fff) AM_WRITE(MWA16_RAM) AM_BASE(&kaneko16_vscroll_1)	/**/
+	AM_RANGE(0x603000, 0x603fff) AM_WRITE(MWA16_RAM) AM_BASE(&kaneko16_vscroll_0)	/**/
+    AM_RANGE(0x700000, 0x700fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)	/* Sprites*/
+    AM_RANGE(0x800000, 0x80001f) AM_READWRITE(MRA16_RAM, kaneko16_layers_0_regs_w) AM_BASE(&kaneko16_layers_0_regs)	/* Layers 0 Regs*/ /* Layers 1 Regs*/
+    AM_RANGE(0x900000, 0x90001f) AM_READWRITE(MRA16_RAM, kaneko16_sprites_regs_w) AM_BASE(&kaneko16_sprites_regs)	/* Sprites Regs #1*/
+    AM_RANGE(0x980000, 0x98001f) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Sprites Regs #2*/
+	AM_RANGE(0xc00000, 0xc00001) AM_READ(input_port_0_word_r)	/* Inputs*/
+	AM_RANGE(0xc00002, 0xc00003) AM_READ(input_port_1_word_r)
+	AM_RANGE(0xc00004, 0xc00005) AM_READ(input_port_2_word_r)
+	AM_RANGE(0xc00006, 0xc00007) AM_READ(input_port_3_word_r)
+	AM_RANGE(0xd00000, 0xd00001) AM_WRITE(kaneko16_coin_lockout_w)	/* Coin Lockout*/
+    AM_RANGE(0xe00000, 0xe00001) AM_READWRITE(MRA16_NOP, kaneko16_soundlatch_w)	/* IRQ Ack ?*/
+	AM_RANGE(0xe40000, 0xe40001) AM_READ(MRA16_NOP)	/* IRQ Ack ?*/
 /*	{ 0xe80000, 0xe80001, MRA16_NOP				},	*/ /* IRQ Ack ?*/
-	{ 0xec0000, 0xec0001, MRA16_NOP				},	/* Lev 4 IRQ Ack ?*/
-MEMORY_END
-
-static MEMORY_WRITE16_START( blazeon_writemem )
-    { 0x000000, 0x07ffff, MWA16_ROM		},	/* ROM*/
-	{ 0x300000, 0x30ffff, MWA16_RAM     },	/* Work RAM*/
-	{ 0x500000, 0x500fff, paletteram16_xGGGGGRRRRRBBBBB_word_w, &paletteram16	},	/* Palette*/
-	{ 0x600000, 0x600fff, kaneko16_vram_1_w, &kaneko16_vram_1				},	/* Layers 0*/
-	{ 0x601000, 0x601fff, kaneko16_vram_0_w, &kaneko16_vram_0				},	/**/
-	{ 0x602000, 0x602fff, MWA16_RAM, &kaneko16_vscroll_1,					},	/**/
-	{ 0x603000, 0x603fff, MWA16_RAM, &kaneko16_vscroll_0,					},	/**/
-	{ 0x700000, 0x700fff, MWA16_RAM, &spriteram16, &spriteram_size			},	/* Sprites*/
-	{ 0x800000, 0x80001f, kaneko16_layers_0_regs_w, &kaneko16_layers_0_regs	},	/* Layers 1 Regs*/
-	{ 0x900000, 0x90001f, kaneko16_sprites_regs_w, &kaneko16_sprites_regs	},	/* Sprites Regs #1*/
-	{ 0x980000, 0x98001f, MWA16_RAM											},	/* Sprites Regs #2*/
-	{ 0xd00000, 0xd00001, kaneko16_coin_lockout_w							},	/* Coin Lockout*/
-	{ 0xe00000, 0xe00001, kaneko16_soundlatch_w								},
-MEMORY_END
+	AM_RANGE(0xec0000, 0xec0001) AM_READ(MRA16_NOP)	/* Lev 4 IRQ Ack ?*/
+ADDRESS_MAP_END
 
 /***************************************************************************
 									Wing Force
 ***************************************************************************/
 
-static MEMORY_READ16_START( wingforc_readmem )
-    { 0x000000, 0x0fffff, MRA16_ROM				},	/* ROM*/
-	{ 0x300000, 0x30ffff, MRA16_RAM				},	/* Work RAM*/
-	{ 0x500000, 0x500fff, MRA16_RAM				},	/* Palette*/
-	{ 0x600000, 0x603fff, MRA16_RAM				},	/* Layers 0*/
-	{ 0x700000, 0x700fff, MRA16_RAM				},	/* Sprites*/
-/**/{ 0x800000, 0x80001f, MRA16_RAM				},	/* Layers 0 Regs*/
-/**/{ 0x900000, 0x90001f, MRA16_RAM				},	/* Sprites Regs #1*/
-/**/{ 0x980000, 0x98001f, MRA16_RAM				},	/* Sprites Regs #2*/
-	{ 0xc00000, 0xc00001, input_port_0_word_r	},	/* Inputs*/
-	{ 0xc00002, 0xc00003, input_port_1_word_r	},
-	{ 0xc00004, 0xc00005, input_port_2_word_r	},
-	{ 0xc00006, 0xc00007, input_port_3_word_r	},
-	{ 0xe00000, 0xe00001, MRA16_NOP				},	/* IRQ Ack ?*/
-	{ 0xe40000, 0xe40001, MRA16_NOP				},	/* IRQ Ack ?*/
+static ADDRESS_MAP_START( wingforc_map, ADDRESS_SPACE_PROGRAM, 16 )
+    AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* ROM*/
+    AM_RANGE(0x300000, 0x30ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Work RAM*/
+    AM_RANGE(0x500000, 0x500fff) AM_READWRITE(MRA16_RAM, paletteram16_xGGGGGRRRRRBBBBB_word_w) AM_BASE(&paletteram16)	/* Palette*/
+	AM_RANGE(0x600000, 0x603fff) AM_READ(MRA16_RAM)	/* Layers 0*/
+	AM_RANGE(0x600000, 0x600fff) AM_WRITE(kaneko16_vram_1_w) AM_BASE(&kaneko16_vram_1)	/* Layers 0*/
+	AM_RANGE(0x601000, 0x601fff) AM_WRITE(kaneko16_vram_0_w) AM_BASE(&kaneko16_vram_0)	/**/
+	AM_RANGE(0x602000, 0x602fff) AM_WRITE(MWA16_RAM) AM_BASE(&kaneko16_vscroll_1)	/**/
+	AM_RANGE(0x603000, 0x603fff) AM_WRITE(MWA16_RAM) AM_BASE(&kaneko16_vscroll_0)	/**/
+    AM_RANGE(0x700000, 0x700fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)	/* Sprites*/
+    AM_RANGE(0x800000, 0x80001f) AM_READWRITE(MRA16_RAM, kaneko16_layers_0_regs_w) AM_BASE(&kaneko16_layers_0_regs)	/* Layers 0 Regs*/ /* Layers 1 Regs*/
+    AM_RANGE(0x900000, 0x90001f) AM_READWRITE(MRA16_RAM, kaneko16_sprites_regs_w) AM_BASE(&kaneko16_sprites_regs)	/* Sprites Regs #1*/
+    AM_RANGE(0x980000, 0x98001f) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Sprites Regs #2*/
+	AM_RANGE(0xc00000, 0xc00001) AM_READ(input_port_0_word_r)	/* Inputs*/
+	AM_RANGE(0xc00002, 0xc00003) AM_READ(input_port_1_word_r)
+	AM_RANGE(0xc00004, 0xc00005) AM_READ(input_port_2_word_r)
+	AM_RANGE(0xc00006, 0xc00007) AM_READ(input_port_3_word_r)
+	AM_RANGE(0xd00000, 0xd00001) AM_WRITE(kaneko16_coin_lockout_w)	/* Coin Lockout*/
+    AM_RANGE(0xe00000, 0xe00001) AM_READWRITE(MRA16_NOP, kaneko16_soundlatch_w)	/* IRQ Ack ?*/
+	AM_RANGE(0xe40000, 0xe40001) AM_READ(MRA16_NOP)	/* IRQ Ack ?*/
 /*	{ 0xe80000, 0xe80001, MRA16_NOP				},	*/ /* IRQ Ack ?*/
-	{ 0xec0000, 0xec0001, MRA16_NOP				},	/* Lev 4 IRQ Ack ?*/
-MEMORY_END
-
-static MEMORY_WRITE16_START( wingforc_writemem )
-    { 0x000000, 0x0fffff, MWA16_ROM					 },	/* ROM*/
-	{ 0x300000, 0x30ffff, MWA16_RAM					 },	/* Work RAM*/
-	{ 0x500000, 0x500fff, paletteram16_xGGGGGRRRRRBBBBB_word_w, &paletteram16	},	/* Palette*/
-	{ 0x600000, 0x600fff, kaneko16_vram_1_w, &kaneko16_vram_1				},	/* Layers 0*/
-	{ 0x601000, 0x601fff, kaneko16_vram_0_w, &kaneko16_vram_0				},	/**/
-	{ 0x602000, 0x602fff, MWA16_RAM, &kaneko16_vscroll_1,					},	/**/
-	{ 0x603000, 0x603fff, MWA16_RAM, &kaneko16_vscroll_0,					},	/**/
-	{ 0x700000, 0x700fff, MWA16_RAM, &spriteram16, &spriteram_size			},	/* Sprites*/
-	{ 0x800000, 0x80001f, kaneko16_layers_0_regs_w, &kaneko16_layers_0_regs	},	/* Layers 1 Regs*/
-	{ 0x900000, 0x90001f, kaneko16_sprites_regs_w, &kaneko16_sprites_regs	},	/* Sprites Regs #1*/
-	{ 0x980000, 0x98001f, MWA16_RAM											},	/* Sprites Regs #2*/
-	{ 0xd00000, 0xd00001, kaneko16_coin_lockout_w							},	/* Coin Lockout*/
-	{ 0xe00000, 0xe00001, kaneko16_soundlatch_w								},
-MEMORY_END
+	AM_RANGE(0xec0000, 0xec0001) AM_READ(MRA16_NOP)	/* Lev 4 IRQ Ack ?*/
+ADDRESS_MAP_END
 
 
 /***************************************************************************
@@ -3452,60 +3408,46 @@ WRITE16_HANDLER( gtmr_oki_1_data_w )
 }
 
 
-static MEMORY_READ16_START( gtmr_readmem )
-    { 0x000000, 0x0ffffd, MRA16_ROM					},	/* ROM*/
-	{ 0x0ffffe, 0x0fffff, gtmr_wheel_r				},	/* Wheel Value*/
-	{ 0x100000, 0x10ffff, MRA16_RAM					},	/* Work RAM*/
-	{ 0x200000, 0x20ffff, MRA16_RAM					},	/* Shared With MCU*/
-	{ 0x300000, 0x30ffff, MRA16_RAM					},	/* Palette*/
-	{ 0x310000, 0x327fff, MRA16_RAM					},	/**/
-	{ 0x400000, 0x401fff, MRA16_RAM					},	/* Sprites*/
-	{ 0x500000, 0x503fff, MRA16_RAM					},	/* Layers 0*/
-	{ 0x580000, 0x583fff, MRA16_RAM					},	/* Layers 1*/
-	{ 0x600000, 0x60000f, MRA16_RAM					},	/* Layers 0 Regs*/
-	{ 0x680000, 0x68000f, MRA16_RAM					},	/* Layers 1 Regs*/
-	{ 0x700000, 0x70001f, kaneko16_sprites_regs_r	},	/* Sprites Regs*/
-	{ 0x800000, 0x800001, OKIM6295_status_0_lsb_r	},	/* Samples*/
-	{ 0x880000, 0x880001, OKIM6295_status_1_lsb_r	},
-	{ 0x900014, 0x900015, kaneko16_rnd_r			},	/* Random Number ?*/
-	{ 0xa00000, 0xa00001, watchdog_reset16_r		},	/* Watchdog*/
-	{ 0xb00000, 0xb00001, input_port_0_word_r		},	/* Inputs*/
-	{ 0xb00002, 0xb00003, input_port_1_word_r		},
-	{ 0xb00004, 0xb00005, input_port_2_word_r		},
-	{ 0xb00006, 0xb00007, input_port_3_word_r		},
-	{ 0xd00000, 0xd00001, MRA16_NOP					},	/* ? (bit 0)*/
-MEMORY_END
-
-static MEMORY_WRITE16_START( gtmr_writemem )
-    { 0x000000, 0x0fffff, MWA16_ROM					},	/* ROM*/
-	{ 0x100000, 0x10ffff, MWA16_RAM					},	/* Work RAM*/
-	{ 0x200000, 0x20ffff, MWA16_RAM, &mcu_ram		},	/* Shared With MCU*/
-	{ 0x2a0000, 0x2a0001, gtmr_mcu_com0_w			},	/* To MCU ?*/
-	{ 0x2b0000, 0x2b0001, gtmr_mcu_com1_w			},
-	{ 0x2c0000, 0x2c0001, gtmr_mcu_com2_w			},
-	{ 0x2d0000, 0x2d0001, gtmr_mcu_com3_w			},
-	{ 0x300000, 0x30ffff, paletteram16_xGGGGGRRRRRBBBBB_word_w, &paletteram16	},	/* Palette*/
-	{ 0x310000, 0x327fff, MWA16_RAM												},	/**/
-	{ 0x400000, 0x401fff, MWA16_RAM, &spriteram16, &spriteram_size			},	/* Sprites*/
-	{ 0x500000, 0x500fff, kaneko16_vram_1_w, &kaneko16_vram_1				},	/* Layers 0*/
-	{ 0x501000, 0x501fff, kaneko16_vram_0_w, &kaneko16_vram_0				},	/**/
-	{ 0x502000, 0x502fff, MWA16_RAM, &kaneko16_vscroll_1,					},	/**/
-	{ 0x503000, 0x503fff, MWA16_RAM, &kaneko16_vscroll_0,					},	/**/
-	{ 0x580000, 0x580fff, kaneko16_vram_3_w, &kaneko16_vram_3				},	/* Layers 1*/
-	{ 0x581000, 0x581fff, kaneko16_vram_2_w, &kaneko16_vram_2				},	/**/
-	{ 0x582000, 0x582fff, MWA16_RAM, &kaneko16_vscroll_3,					},	/**/
-	{ 0x583000, 0x583fff, MWA16_RAM, &kaneko16_vscroll_2,					},	/**/
-	{ 0x600000, 0x60000f, kaneko16_layers_0_regs_w, &kaneko16_layers_0_regs	},	/* Layers 0 Regs*/
-	{ 0x680000, 0x68000f, kaneko16_layers_1_regs_w, &kaneko16_layers_1_regs	},	/* Layers 1 Regs*/
-	{ 0x700000, 0x70001f, kaneko16_sprites_regs_w, &kaneko16_sprites_regs	},	/* Sprites Regs*/
-	{ 0x800000, 0x800001, gtmr_oki_0_data_w			},	/* Samples*/
-	{ 0x880000, 0x880001, gtmr_oki_1_data_w			},
-	{ 0xa00000, 0xa00001, watchdog_reset16_w		},	/* Watchdog*/
-	{ 0xb80000, 0xb80001, kaneko16_coin_lockout_w	},	/* Coin Lockout*/
+static ADDRESS_MAP_START( gtmr_map, ADDRESS_SPACE_PROGRAM, 16 )
+    AM_RANGE(0x000000, 0x0ffffd) AM_READ(MRA16_ROM)	/* ROM*/
+    AM_RANGE(0x000000, 0x0fffff) AM_WRITE(MWA16_ROM)	/* ROM*/
+	AM_RANGE(0x0ffffe, 0x0fffff) AM_READ(gtmr_wheel_r)	/* Wheel Value*/
+    AM_RANGE(0x100000, 0x10ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Work RAM*/
+    AM_RANGE(0x200000, 0x20ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&mcu_ram)	/* Shared With MCU*/
+	AM_RANGE(0x2a0000, 0x2a0001) AM_WRITE(gtmr_mcu_com0_w)	/* To MCU ?*/
+	AM_RANGE(0x2b0000, 0x2b0001) AM_WRITE(gtmr_mcu_com1_w)
+	AM_RANGE(0x2c0000, 0x2c0001) AM_WRITE(gtmr_mcu_com2_w)
+	AM_RANGE(0x2d0000, 0x2d0001) AM_WRITE(gtmr_mcu_com3_w)
+    AM_RANGE(0x300000, 0x30ffff) AM_READWRITE(MRA16_RAM, paletteram16_xGGGGGRRRRRBBBBB_word_w) AM_BASE(&paletteram16)	/* Palette*/
+    AM_RANGE(0x310000, 0x327fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/**/
+    AM_RANGE(0x400000, 0x401fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)	/* Sprites*/
+	AM_RANGE(0x500000, 0x503fff) AM_READ(MRA16_RAM)	/* Layers 0*/
+	AM_RANGE(0x500000, 0x500fff) AM_WRITE(kaneko16_vram_1_w) AM_BASE(&kaneko16_vram_1)	/* Layers 0*/
+	AM_RANGE(0x501000, 0x501fff) AM_WRITE(kaneko16_vram_0_w) AM_BASE(&kaneko16_vram_0)	/**/
+	AM_RANGE(0x502000, 0x502fff) AM_WRITE(MWA16_RAM) AM_BASE(&kaneko16_vscroll_1)	/**/
+	AM_RANGE(0x503000, 0x503fff) AM_WRITE(MWA16_RAM) AM_BASE(&kaneko16_vscroll_0)	/**/
+	AM_RANGE(0x580000, 0x583fff) AM_READ(MRA16_RAM)	/* Layers 1*/
+	AM_RANGE(0x580000, 0x580fff) AM_WRITE(kaneko16_vram_3_w) AM_BASE(&kaneko16_vram_3)	/* Layers 1*/
+	AM_RANGE(0x581000, 0x581fff) AM_WRITE(kaneko16_vram_2_w) AM_BASE(&kaneko16_vram_2)	/**/
+	AM_RANGE(0x582000, 0x582fff) AM_WRITE(MWA16_RAM) AM_BASE(&kaneko16_vscroll_3)	/**/
+	AM_RANGE(0x583000, 0x583fff) AM_WRITE(MWA16_RAM) AM_BASE(&kaneko16_vscroll_2)	/**/
+    AM_RANGE(0x600000, 0x60000f) AM_READWRITE(MRA16_RAM, kaneko16_layers_0_regs_w) AM_BASE(&kaneko16_layers_0_regs)	/* Layers 0 Regs*/
+    AM_RANGE(0x680000, 0x68000f) AM_READWRITE(MRA16_RAM, kaneko16_layers_1_regs_w) AM_BASE(&kaneko16_layers_1_regs)	/* Layers 1 Regs*/
+    AM_RANGE(0x700000, 0x70001f) AM_READWRITE(kaneko16_sprites_regs_r, kaneko16_sprites_regs_w) AM_BASE(&kaneko16_sprites_regs)	/* Sprites Regs*/
+    AM_RANGE(0x800000, 0x800001) AM_READWRITE(OKIM6295_status_0_lsb_r, gtmr_oki_0_data_w)	/* Samples*/
+    AM_RANGE(0x880000, 0x880001) AM_READWRITE(OKIM6295_status_1_lsb_r, gtmr_oki_1_data_w)
+	AM_RANGE(0x900014, 0x900015) AM_READ(kaneko16_rnd_r)	/* Random Number ?*/
+    AM_RANGE(0xa00000, 0xa00001) AM_READWRITE(watchdog_reset16_r, watchdog_reset16_w)	/* Watchdog*/
+	AM_RANGE(0xb00000, 0xb00001) AM_READ(input_port_0_word_r)	/* Inputs*/
+	AM_RANGE(0xb00002, 0xb00003) AM_READ(input_port_1_word_r)
+	AM_RANGE(0xb00004, 0xb00005) AM_READ(input_port_2_word_r)
+	AM_RANGE(0xb00006, 0xb00007) AM_READ(input_port_3_word_r)
+	AM_RANGE(0xb80000, 0xb80001) AM_WRITE(kaneko16_coin_lockout_w)	/* Coin Lockout*/
+	AM_RANGE(0xd00000, 0xd00001) AM_READ(MRA16_NOP)	/* ? (bit 0)*/
 /*	{ 0xc00000, 0xc00001, MWA16_NOP					},	*/ /* ?*/
-	{ 0xe00000, 0xe00001, gtmr_oki_0_bank_w			},	/* Samples Bankswitching*/
-	{ 0xe80000, 0xe80001, gtmr_oki_1_bank_w			},
-MEMORY_END
+	AM_RANGE(0xe00000, 0xe00001) AM_WRITE(gtmr_oki_0_bank_w)	/* Samples Bankswitching*/
+	AM_RANGE(0xe80000, 0xe80001) AM_WRITE(gtmr_oki_1_bank_w)
+ADDRESS_MAP_END
 
 
 /***************************************************************************
@@ -3538,75 +3480,81 @@ READ16_HANDLER( gtmr2_IN1_r )
 	return	(readinputport(1) & (readinputport(8) | ~0x7100));
 }
 
-static MEMORY_READ16_START( gtmr2_readmem )
-    { 0x000000, 0x0ffffd, MRA16_ROM					},	/* ROM*/
-	{ 0x0ffffe, 0x0fffff, gtmr2_wheel_r				},	/* Wheel Value*/
-	{ 0x100000, 0x10ffff, MRA16_RAM					},	/* Work RAM*/
-	{ 0x200000, 0x20ffff, MRA16_RAM					},	/* Shared With MCU*/
-	{ 0x300000, 0x30ffff, MRA16_RAM					},	/* Palette*/
-	{ 0x310000, 0x327fff, MRA16_RAM					},	/**/
-	{ 0x400000, 0x401fff, MRA16_RAM					},	/* Sprites*/
-	{ 0x500000, 0x503fff, MRA16_RAM					},	/* Layers 0*/
-	{ 0x580000, 0x583fff, MRA16_RAM					},	/* Layers 1*/
-	{ 0x600000, 0x60000f, MRA16_RAM					},	/* Layers 0 Regs*/
-	{ 0x680000, 0x68000f, MRA16_RAM					},	/* Layers 1 Regs*/
-	{ 0x700000, 0x70001f, kaneko16_sprites_regs_r	},	/* Sprites Regs*/
-	{ 0x800000, 0x800001, OKIM6295_status_0_lsb_r	},	/* Samples*/
-	{ 0x880000, 0x880001, OKIM6295_status_1_lsb_r	},
-	{ 0x900014, 0x900015, kaneko16_rnd_r			},	/* Random Number ?*/
-	{ 0xa00000, 0xa00001, watchdog_reset16_r		},	/* Watchdog*/
-	{ 0xb00000, 0xb00001, input_port_0_word_r		},	/* Inputs*/
+static ADDRESS_MAP_START( gtmr2_map, ADDRESS_SPACE_PROGRAM, 16 )
+    AM_RANGE(0x000000, 0x0ffffd) AM_READ(MRA16_ROM)	/* ROM*/
+    AM_RANGE(0x000000, 0x0fffff) AM_WRITE(MWA16_ROM)	/* ROM*/
+	AM_RANGE(0x0ffffe, 0x0fffff) AM_READ(gtmr2_wheel_r)	/* Wheel Value*/
+    AM_RANGE(0x100000, 0x10ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Work RAM*/
+    AM_RANGE(0x200000, 0x20ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&mcu_ram)	/* Shared With MCU*/
+	AM_RANGE(0x2a0000, 0x2a0001) AM_WRITE(gtmr_mcu_com0_w)	/* To MCU ?*/
+	AM_RANGE(0x2b0000, 0x2b0001) AM_WRITE(gtmr_mcu_com1_w)
+	AM_RANGE(0x2c0000, 0x2c0001) AM_WRITE(gtmr_mcu_com2_w)
+	AM_RANGE(0x2d0000, 0x2d0001) AM_WRITE(gtmr_mcu_com3_w)
+    AM_RANGE(0x300000, 0x30ffff) AM_READWRITE(MRA16_RAM, paletteram16_xGGGGGRRRRRBBBBB_word_w) AM_BASE(&paletteram16)	/* Palette*/
+    AM_RANGE(0x310000, 0x327fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/**/
+    AM_RANGE(0x400000, 0x401fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)	/* Sprites*/
+	AM_RANGE(0x500000, 0x503fff) AM_READ(MRA16_RAM)	/* Layers 0*/
+	AM_RANGE(0x500000, 0x500fff) AM_WRITE(kaneko16_vram_1_w) AM_BASE(&kaneko16_vram_1)	/* Layers 0*/
+	AM_RANGE(0x501000, 0x501fff) AM_WRITE(kaneko16_vram_0_w) AM_BASE(&kaneko16_vram_0)	/**/
+	AM_RANGE(0x502000, 0x502fff) AM_WRITE(MWA16_RAM) AM_BASE(&kaneko16_vscroll_1)	/**/
+	AM_RANGE(0x503000, 0x503fff) AM_WRITE(MWA16_RAM) AM_BASE(&kaneko16_vscroll_0)	/**/
+	AM_RANGE(0x580000, 0x583fff) AM_READ(MRA16_RAM)	/* Layers 1*/
+	AM_RANGE(0x580000, 0x580fff) AM_WRITE(kaneko16_vram_3_w) AM_BASE(&kaneko16_vram_3)	/* Layers 1*/
+	AM_RANGE(0x581000, 0x581fff) AM_WRITE(kaneko16_vram_2_w) AM_BASE(&kaneko16_vram_2)	/**/
+	AM_RANGE(0x582000, 0x582fff) AM_WRITE(MWA16_RAM) AM_BASE(&kaneko16_vscroll_3)	/**/
+	AM_RANGE(0x583000, 0x583fff) AM_WRITE(MWA16_RAM) AM_BASE(&kaneko16_vscroll_2)	/**/
+    AM_RANGE(0x600000, 0x60000f) AM_READWRITE(MRA16_RAM, kaneko16_layers_0_regs_w) AM_BASE(&kaneko16_layers_0_regs)	/* Layers 0 Regs*/
+    AM_RANGE(0x680000, 0x68000f) AM_READWRITE(MRA16_RAM, kaneko16_layers_1_regs_w) AM_BASE(&kaneko16_layers_1_regs)	/* Layers 1 Regs*/
+    AM_RANGE(0x700000, 0x70001f) AM_READWRITE(kaneko16_sprites_regs_r, kaneko16_sprites_regs_w) AM_BASE(&kaneko16_sprites_regs)	/* Sprites Regs*/
+    AM_RANGE(0x800000, 0x800001) AM_READWRITE(OKIM6295_status_0_lsb_r, gtmr_oki_0_data_w)	/* Samples*/
+    AM_RANGE(0x880000, 0x880001) AM_READWRITE(OKIM6295_status_1_lsb_r, gtmr_oki_1_data_w)
+	AM_RANGE(0x900014, 0x900015) AM_READ(kaneko16_rnd_r)	/* Random Number ?*/
+    AM_RANGE(0xa00000, 0xa00001) AM_READWRITE(watchdog_reset16_r, watchdog_reset16_w)	/* Watchdog*/
+	AM_RANGE(0xb00000, 0xb00001) AM_READ(input_port_0_word_r)	/* Inputs*/
 /*	{ 0xb00002, 0xb00003, input_port_1_word_r		},*/
-	{ 0xb00002, 0xb00003, gtmr2_IN1_r		},
-	{ 0xb00004, 0xb00005, input_port_2_word_r		},
-	{ 0xb00006, 0xb00007, input_port_3_word_r		},
-	{ 0xd00000, 0xd00001, MRA16_NOP					},	/* ? (bit 0)*/
-MEMORY_END
+	AM_RANGE(0xb00002, 0xb00003) AM_READ(gtmr2_IN1_r)
+	AM_RANGE(0xb00004, 0xb00005) AM_READ(input_port_2_word_r)
+	AM_RANGE(0xb00006, 0xb00007) AM_READ(input_port_3_word_r)
+	AM_RANGE(0xb80000, 0xb80001) AM_WRITE(kaneko16_coin_lockout_w)	/* Coin Lockout*/
+	AM_RANGE(0xd00000, 0xd00001) AM_READ(MRA16_NOP)	/* ? (bit 0)*/
+/*	{ 0xc00000, 0xc00001, MWA16_NOP					},	*/ /* ?*/
+	AM_RANGE(0xe00000, 0xe00001) AM_WRITE(gtmr_oki_0_bank_w)	/* Samples Bankswitching*/
+	AM_RANGE(0xe80000, 0xe80001) AM_WRITE(gtmr_oki_1_bank_w)
+ADDRESS_MAP_END
 
 /***************************************************************************
 								Magical Crystal
 ***************************************************************************/
 
-static MEMORY_READ16_START( mgcrystl_readmem )
-    { 0x000000, 0x07ffff, MRA16_ROM					},	/* ROM*/
-	{ 0x300000, 0x30ffff, MRA16_RAM					},	/* Work RAM*/
-	{ 0x400000, 0x40001f, kaneko16_YM2149_0_r		},	/* Sound*/
-	{ 0x400200, 0x40021f, kaneko16_YM2149_1_r		},
-	{ 0x400400, 0x400401, OKIM6295_status_0_lsb_r	},
-	{ 0x500000, 0x500fff, MRA16_RAM					},	/* Palette*/
-	{ 0x600000, 0x603fff, MRA16_RAM					},	/* Layers 0*/
-	{ 0x680000, 0x683fff, MRA16_RAM					},	/* Layers 1*/
-	{ 0x700000, 0x701fff, MRA16_RAM					},	/* Sprites*/
-	{ 0x800000, 0x80000f, MRA16_RAM					},	/* Layers 0 Regs*/
-	{ 0x900000, 0x90001f, MRA16_RAM					},	/* Sprites Regs*/
-	{ 0xb00000, 0xb0000f, MRA16_RAM					},	/* Layers 1 Regs*/
-	{ 0xa00000, 0xa00001, watchdog_reset16_r		},	/* Watchdog*/
-	{ 0xc00000, 0xc00001, input_port_0_word_r		},	/* Inputs*/
-	{ 0xc00002, 0xc00003, input_port_1_word_r		},	/**/
-	{ 0xc00004, 0xc00005, input_port_2_word_r		},	/**/
-MEMORY_END
-
-static MEMORY_WRITE16_START( mgcrystl_writemem )
-    { 0x000000, 0x07ffff, MWA16_ROM						},	/* ROM*/
-	{ 0x300000, 0x30ffff, MWA16_RAM						},	/* Work RAM*/
-	{ 0x400000, 0x40001f, kaneko16_YM2149_0_w			},	/* Sound*/
-	{ 0x400200, 0x40021f, kaneko16_YM2149_1_w			}, 
-	{ 0x400400, 0x400401, OKIM6295_data_0_lsb_w			},
-	{ 0x500000, 0x500fff, paletteram16_xGGGGGRRRRRBBBBB_word_w, &paletteram16	},	/* Palette*/
-	{ 0x600000, 0x600fff, kaneko16_vram_1_w, &kaneko16_vram_1				},	/* Layers 0*/
-	{ 0x601000, 0x601fff, kaneko16_vram_0_w, &kaneko16_vram_0				},	/**/
-	{ 0x602000, 0x602fff, MWA16_RAM, &kaneko16_vscroll_1,					},	/**/
-	{ 0x603000, 0x603fff, MWA16_RAM, &kaneko16_vscroll_0,					},	/**/
-	{ 0x680000, 0x680fff, kaneko16_vram_3_w, &kaneko16_vram_3				},	/* Layers 1*/
-	{ 0x681000, 0x681fff, kaneko16_vram_2_w, &kaneko16_vram_2				},	/**/
-	{ 0x682000, 0x682fff, MWA16_RAM, &kaneko16_vscroll_3,					},	/**/
-	{ 0x683000, 0x683fff, MWA16_RAM, &kaneko16_vscroll_2,					},	/**/
-	{ 0x700000, 0x701fff, MWA16_RAM, &spriteram16, &spriteram_size			},	/* Sprites*/
-	{ 0x800000, 0x80001f, kaneko16_layers_0_regs_w, &kaneko16_layers_0_regs	},	/* Layers 0 Regs*/
-	{ 0x900000, 0x90001f, kaneko16_sprites_regs_w, &kaneko16_sprites_regs	},	/* Sprites Regs*/
-	{ 0xb00000, 0xb0001f, kaneko16_layers_1_regs_w, &kaneko16_layers_1_regs	},	/* Layers 1 Regs*/
-	{ 0xd00000, 0xd00001, kaneko16_eeprom_w									},	/* EEPROM*/
-MEMORY_END
+static ADDRESS_MAP_START( mgcrystl_map, ADDRESS_SPACE_PROGRAM, 16 )
+    AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* ROM*/
+    AM_RANGE(0x300000, 0x30ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Work RAM*/
+    AM_RANGE(0x400000, 0x40001f) AM_READWRITE(kaneko16_YM2149_0_r, kaneko16_YM2149_0_w)	/* Sound*/
+    AM_RANGE(0x400200, 0x40021f) AM_READWRITE(kaneko16_YM2149_1_r, kaneko16_YM2149_1_w)
+    AM_RANGE(0x400400, 0x400401) AM_READWRITE(OKIM6295_status_0_lsb_r, OKIM6295_data_0_lsb_w)
+    AM_RANGE(0x500000, 0x500fff) AM_READWRITE(MRA16_RAM, paletteram16_xGGGGGRRRRRBBBBB_word_w) AM_BASE(&paletteram16)	/* Palette*/
+	AM_RANGE(0x600000, 0x603fff) AM_READ(MRA16_RAM)	/* Layers 0*/
+	AM_RANGE(0x600000, 0x600fff) AM_WRITE(kaneko16_vram_1_w) AM_BASE(&kaneko16_vram_1)	/* Layers 0*/
+	AM_RANGE(0x601000, 0x601fff) AM_WRITE(kaneko16_vram_0_w) AM_BASE(&kaneko16_vram_0)	/**/
+	AM_RANGE(0x602000, 0x602fff) AM_WRITE(MWA16_RAM) AM_BASE(&kaneko16_vscroll_1)	/**/
+	AM_RANGE(0x603000, 0x603fff) AM_WRITE(MWA16_RAM) AM_BASE(&kaneko16_vscroll_0)	/**/
+	AM_RANGE(0x680000, 0x683fff) AM_READ(MRA16_RAM)	/* Layers 1*/
+	AM_RANGE(0x680000, 0x680fff) AM_WRITE(kaneko16_vram_3_w) AM_BASE(&kaneko16_vram_3)	/* Layers 1*/
+	AM_RANGE(0x681000, 0x681fff) AM_WRITE(kaneko16_vram_2_w) AM_BASE(&kaneko16_vram_2)	/**/
+	AM_RANGE(0x682000, 0x682fff) AM_WRITE(MWA16_RAM) AM_BASE(&kaneko16_vscroll_3)	/**/
+	AM_RANGE(0x683000, 0x683fff) AM_WRITE(MWA16_RAM) AM_BASE(&kaneko16_vscroll_2)	/**/
+    AM_RANGE(0x700000, 0x701fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)	/* Sprites*/
+	AM_RANGE(0x800000, 0x80000f) AM_READ(MRA16_RAM)	/* Layers 0 Regs*/
+	AM_RANGE(0x800000, 0x80001f) AM_WRITE(kaneko16_layers_0_regs_w) AM_BASE(&kaneko16_layers_0_regs)	/* Layers 0 Regs*/
+    AM_RANGE(0x900000, 0x90001f) AM_READWRITE(MRA16_RAM, kaneko16_sprites_regs_w) AM_BASE(&kaneko16_sprites_regs)	/* Sprites Regs*/
+	AM_RANGE(0xb00000, 0xb0000f) AM_READ(MRA16_RAM)	/* Layers 1 Regs*/
+	AM_RANGE(0xa00000, 0xa00001) AM_READ(watchdog_reset16_r)	/* Watchdog*/
+	AM_RANGE(0xb00000, 0xb0001f) AM_WRITE(kaneko16_layers_1_regs_w) AM_BASE(&kaneko16_layers_1_regs)	/* Layers 1 Regs*/
+	AM_RANGE(0xc00000, 0xc00001) AM_READ(input_port_0_word_r)	/* Inputs*/
+	AM_RANGE(0xc00002, 0xc00003) AM_READ(input_port_1_word_r)	/**/
+	AM_RANGE(0xc00004, 0xc00005) AM_READ(input_port_2_word_r)	/**/
+	AM_RANGE(0xd00000, 0xd00001) AM_WRITE(kaneko16_eeprom_w)	/* EEPROM*/
+ADDRESS_MAP_END
 
 
 /***************************************************************************
@@ -3652,47 +3600,36 @@ static WRITE16_HANDLER( sandscrp_soundlatch_word_w )
 	{
 		latch1_full = 1;
 		soundlatch_w(0, data & 0xff);
-		cpu_set_nmi_line(1,PULSE_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_NMI, PULSE_LINE);
 		cpu_spinuntil_time(TIME_IN_USEC(400));	/* Allow the other cpu to reply*/
 	}
 }
 
-static MEMORY_READ16_START( sandscrp_readmem )
-    { 0x000000, 0x07ffff, MRA16_ROM						},	/* ROM*/
-	{ 0x700000, 0x70ffff, MRA16_RAM						},	/* RAM*/
-	{ 0x200000, 0x20001f, sandscrp_mcu_ram_r			},	/* Protection*/
-	{ 0x300000, 0x30000f, MRA16_RAM						},	/* Scroll*/
-	{ 0x400000, 0x401fff, MRA16_RAM						},	/* Layers*/
-	{ 0x402000, 0x403fff, MRA16_RAM						},	/**/
-	{ 0x500000, 0x501fff, MRA16_RAM						},	/* Sprites*/
-	{ 0x600000, 0x600fff, MRA16_RAM						},	/* Palette*/
-	{ 0xb00000, 0xb00001, input_port_0_word_r			},	/* Inputs*/
-	{ 0xb00002, 0xb00003, input_port_1_word_r			},	/**/
-	{ 0xb00004, 0xb00005, input_port_2_word_r			},	/**/
-	{ 0xb00006, 0xb00007, input_port_3_word_r			},	/**/
-	{ 0xec0000, 0xec0001, watchdog_reset16_r			},	/**/
-	{ 0x800000, 0x800001, sandscrp_irq_cause_r			},	/* IRQ Cause*/
-	{ 0xe00000, 0xe00001, sandscrp_soundlatch_word_r	},	/* From Sound CPU*/
-	{ 0xe40000, 0xe40001, sandscrp_latchstatus_word_r	},	/**/
-MEMORY_END
-
-
-static MEMORY_WRITE16_START( sandscrp_writemem )
-    { 0x000000, 0x07ffff, MWA16_ROM				                },	/* ROM*/
-	{ 0x200000, 0x20001f, sandscrp_mcu_ram_w, &mcu_ram			},	/* Protection*/
-	{ 0x700000, 0x70ffff, MWA16_RAM								},	/* RAM*/
-	{ 0x300000, 0x30000f, kaneko16_layers_0_regs_w, &kaneko16_layers_0_regs	},	/* Layers 0 Regs*/
-	{ 0x100000, 0x100001, sandscrp_irq_cause_w					},	/* IRQ Ack*/
-	{ 0x400000, 0x400fff, kaneko16_vram_1_w, &kaneko16_vram_1	},	/* Layers 0*/
-	{ 0x401000, 0x401fff, kaneko16_vram_0_w, &kaneko16_vram_0	},	/**/
-	{ 0x402000, 0x402fff, MWA16_RAM, &kaneko16_vscroll_1,		},	/**/
-	{ 0x403000, 0x403fff, MWA16_RAM, &kaneko16_vscroll_0		},	/**/
-	{ 0x500000, 0x501fff, MWA16_RAM, &spriteram16, &spriteram_size	},	/* Sprites*/
-	{ 0x600000, 0x600fff, paletteram16_xGGGGGRRRRRBBBBB_word_w, &paletteram16	},	/* Palette*/
-	{ 0xa00000, 0xa00001, sandscrp_coin_counter_w				},	/* Coin Counters (Lockout unused)*/
-	{ 0xe00000, 0xe00001, sandscrp_soundlatch_word_w			},	/* To Sound CPU*/
-	{ 0xe40000, 0xe40001, sandscrp_latchstatus_word_w			},	/**/
-MEMORY_END
+static ADDRESS_MAP_START( sandscrp_map, ADDRESS_SPACE_PROGRAM, 16 )
+    AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* ROM*/
+	AM_RANGE(0x700000, 0x70ffff) AM_READ(MRA16_RAM)	/* RAM*/
+    AM_RANGE(0x200000, 0x20001f) AM_READWRITE(sandscrp_mcu_ram_r, sandscrp_mcu_ram_w) AM_BASE(&mcu_ram)	/* Protection*/
+	AM_RANGE(0x700000, 0x70ffff) AM_WRITE(MWA16_RAM)	/* RAM*/
+    AM_RANGE(0x300000, 0x30000f) AM_READWRITE(MRA16_RAM, kaneko16_layers_0_regs_w) AM_BASE(&kaneko16_layers_0_regs)	/* Scroll*/ /* Layers 0 Regs*/
+	AM_RANGE(0x100000, 0x100001) AM_WRITE(sandscrp_irq_cause_w)	/* IRQ Ack*/
+	AM_RANGE(0x400000, 0x401fff) AM_READ(MRA16_RAM)	/* Layers*/
+	AM_RANGE(0x400000, 0x400fff) AM_WRITE(kaneko16_vram_1_w) AM_BASE(&kaneko16_vram_1)	/* Layers 0*/
+	AM_RANGE(0x401000, 0x401fff) AM_WRITE(kaneko16_vram_0_w) AM_BASE(&kaneko16_vram_0)	/**/
+	AM_RANGE(0x402000, 0x403fff) AM_READ(MRA16_RAM)	/**/
+	AM_RANGE(0x402000, 0x402fff) AM_WRITE(MWA16_RAM) AM_BASE(&kaneko16_vscroll_1)	/**/
+	AM_RANGE(0x403000, 0x403fff) AM_WRITE(MWA16_RAM) AM_BASE(&kaneko16_vscroll_0)	/**/
+    AM_RANGE(0x500000, 0x501fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)	/* Sprites*/
+    AM_RANGE(0x600000, 0x600fff) AM_READWRITE(MRA16_RAM, paletteram16_xGGGGGRRRRRBBBBB_word_w) AM_BASE(&paletteram16)	/* Palette*/
+	AM_RANGE(0xa00000, 0xa00001) AM_WRITE(sandscrp_coin_counter_w)	/* Coin Counters (Lockout unused)*/
+	AM_RANGE(0xb00000, 0xb00001) AM_READ(input_port_0_word_r)	/* Inputs*/
+	AM_RANGE(0xb00002, 0xb00003) AM_READ(input_port_1_word_r)	/**/
+	AM_RANGE(0xb00004, 0xb00005) AM_READ(input_port_2_word_r)	/**/
+	AM_RANGE(0xb00006, 0xb00007) AM_READ(input_port_3_word_r)	/**/
+	AM_RANGE(0xec0000, 0xec0001) AM_READ(watchdog_reset16_r)	/**/
+	AM_RANGE(0x800000, 0x800001) AM_READ(sandscrp_irq_cause_r)	/* IRQ Cause*/
+    AM_RANGE(0xe00000, 0xe00001) AM_READWRITE(sandscrp_soundlatch_word_r, sandscrp_soundlatch_word_w)	/* From Sound CPU*/ /* To Sound CPU*/
+    AM_RANGE(0xe40000, 0xe40001) AM_READWRITE(sandscrp_latchstatus_word_r, sandscrp_latchstatus_word_w)	/**/
+ADDRESS_MAP_END
 
 
 /***************************************************************************
@@ -3710,50 +3647,35 @@ WRITE16_HANDLER( shogwarr_oki_bank_w )
 }
 
 
-static MEMORY_READ16_START( shogwarr_readmem )
-        { 0x000000, 0x03ffff, MRA16_ROM	 }, /* ROM*/
-	{ 0x100000, 0x10ffff, MRA16_RAM	 },	/* Work RAM*/
-	{ 0x200000, 0x20ffff, MRA16_RAM  }, /* Shared With MCU*/
-	{ 0x380000, 0x380fff, MRA16_RAM  },	/* Palette*/
-	{ 0x400000, 0x400001, OKIM6295_status_0_lsb_r }, /* Sound*/
-	{ 0x480000, 0x480001, OKIM6295_status_1_lsb_r },
-	{ 0x580000, 0x581fff, MRA16_RAM },	/* Sprites*/
-	{ 0x600000, 0x603fff, MRA16_RAM },	/* Layers 0*/
-	{ 0x800000, 0x80000f, MRA16_RAM },	/* Layers 0 Regs*/
-	{ 0x900000, 0x90001f, MRA16_RAM },	/* Sprites Regs*/
-	{ 0xa00000, 0xa0007f, bloodwar_calc_r },
-	{ 0xa80000, 0xa80001, watchdog_reset16_r },	/* Watchdog*/
-	{ 0xb80000, 0xb80001, input_port_0_word_r },	/* Inputs*/
-	{ 0xb80002, 0xb80003, input_port_1_word_r },
-	{ 0xb80004, 0xb80005, input_port_2_word_r },
-	{ 0xb80006, 0xb80007, input_port_3_word_r },
-	{ 0xd00000, 0xd00001, MRA16_NOP			  },	/* ? (bit 0)*/
-MEMORY_END
-
-static MEMORY_WRITE16_START( shogwarr_writemem )
-        { 0x000000, 0x03ffff, MWA16_ROM	            },              /* ROM*/
-	{ 0x100000, 0x10ffff, MWA16_RAM, &kaneko16_mainram       },	/* Work RAM*/
-	{ 0x200000, 0x20ffff, calc3_mcu_ram_w, &kaneko16_mcu_ram },	/* Shared With MCU*/
-	{ 0x280000, 0x280001, calc3_mcu_com0_w      },
-	{ 0x290000, 0x290001, calc3_mcu_com1_w      },
-	{ 0x2b0000, 0x2b0001, calc3_mcu_com2_w      },
+static ADDRESS_MAP_START( shogwarr_map, ADDRESS_SPACE_PROGRAM, 16 )
+        AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* ROM*/
+        AM_RANGE(0x100000, 0x10ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&kaneko16_mainram)	/* Work RAM*/
+        AM_RANGE(0x200000, 0x20ffff) AM_READWRITE(MRA16_RAM, calc3_mcu_ram_w) AM_BASE(&kaneko16_mcu_ram)	/* Shared With MCU*/
+	AM_RANGE(0x280000, 0x280001) AM_WRITE(calc3_mcu_com0_w)
+	AM_RANGE(0x290000, 0x290001) AM_WRITE(calc3_mcu_com1_w)
+	AM_RANGE(0x2b0000, 0x2b0001) AM_WRITE(calc3_mcu_com2_w)
 	/*{ 0x2c0000, 0x2c0001, calc3_run }, */ /* guess, might be irqack*/
-	{ 0x2d0000, 0x2d0001, calc3_mcu_com3_w      },
-	{ 0x380000, 0x380fff, paletteram16_xGGGGGRRRRRBBBBB_word_w, &paletteram16 },  /* Palette*/
-	{ 0x400000, 0x400001, OKIM6295_data_0_lsb_w },                                /* Sound*/
-	{ 0x480000, 0x480001, OKIM6295_data_1_lsb_w },
-	{ 0x580000, 0x581fff, MWA16_RAM, &spriteram16, &spriteram_size  },			  /* Sprites*/
-	{ 0x600000, 0x600fff, kaneko16_vram_1_w, &kaneko16_vram_1 },	              /* Layers 0*/
-	{ 0x601000, 0x601fff, kaneko16_vram_0_w, &kaneko16_vram_0 },
-	{ 0x602000, 0x602fff, MWA16_RAM, &kaneko16_vscroll_1, },
-	{ 0x603000, 0x603fff, MWA16_RAM, &kaneko16_vscroll_0, },
-	{ 0x800000, 0x80000f, kaneko16_layers_0_regs_w, &kaneko16_layers_0_regs },	  /* Layers 0 Regs*/
-	{ 0x900000, 0x90001f, kaneko16_sprites_regs_w, &kaneko16_sprites_regs },	  /* Sprites Regs*/
-	{ 0xa00000, 0xa0007f, bloodwar_calc_w       },
-	{ 0xa80000, 0xa80001, watchdog_reset16_w    },	                              /* Watchdog*/
-	{ 0xd00000, 0xd00001, MWA16_NOP			    },				                  /* ? (bit 0)*/
-	{ 0xe00000, 0xe00001, shogwarr_oki_bank_w   },                                /* Samples Bankswitching*/
-MEMORY_END
+	AM_RANGE(0x2d0000, 0x2d0001) AM_WRITE(calc3_mcu_com3_w)
+        AM_RANGE(0x380000, 0x380fff) AM_READWRITE(MRA16_RAM, paletteram16_xGGGGGRRRRRBBBBB_word_w) AM_BASE(&paletteram16)	/* Palette*/
+        AM_RANGE(0x400000, 0x400001) AM_READWRITE(OKIM6295_status_0_lsb_r, OKIM6295_data_0_lsb_w)	/* Sound*/
+        AM_RANGE(0x480000, 0x480001) AM_READWRITE(OKIM6295_status_1_lsb_r, OKIM6295_data_1_lsb_w)
+        AM_RANGE(0x580000, 0x581fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)	/* Sprites*/
+	AM_RANGE(0x600000, 0x603fff) AM_READ(MRA16_RAM)	/* Layers 0*/
+	AM_RANGE(0x600000, 0x600fff) AM_WRITE(kaneko16_vram_1_w) AM_BASE(&kaneko16_vram_1)	              /* Layers 0*/
+	AM_RANGE(0x601000, 0x601fff) AM_WRITE(kaneko16_vram_0_w) AM_BASE(&kaneko16_vram_0)
+	AM_RANGE(0x602000, 0x602fff) AM_WRITE(MWA16_RAM) AM_BASE(&kaneko16_vscroll_1)
+	AM_RANGE(0x603000, 0x603fff) AM_WRITE(MWA16_RAM) AM_BASE(&kaneko16_vscroll_0)
+        AM_RANGE(0x800000, 0x80000f) AM_READWRITE(MRA16_RAM, kaneko16_layers_0_regs_w) AM_BASE(&kaneko16_layers_0_regs)	/* Layers 0 Regs*/
+        AM_RANGE(0x900000, 0x90001f) AM_READWRITE(MRA16_RAM, kaneko16_sprites_regs_w) AM_BASE(&kaneko16_sprites_regs)	/* Sprites Regs*/
+        AM_RANGE(0xa00000, 0xa0007f) AM_READWRITE(bloodwar_calc_r, bloodwar_calc_w)
+        AM_RANGE(0xa80000, 0xa80001) AM_READWRITE(watchdog_reset16_r, watchdog_reset16_w)	/* Watchdog*/
+	AM_RANGE(0xb80000, 0xb80001) AM_READ(input_port_0_word_r)	/* Inputs*/
+	AM_RANGE(0xb80002, 0xb80003) AM_READ(input_port_1_word_r)
+	AM_RANGE(0xb80004, 0xb80005) AM_READ(input_port_2_word_r)
+	AM_RANGE(0xb80006, 0xb80007) AM_READ(input_port_3_word_r)
+        AM_RANGE(0xd00000, 0xd00001) AM_READWRITE(MRA16_NOP, MWA16_NOP)	/* ? (bit 0)*/
+	AM_RANGE(0xe00000, 0xe00001) AM_WRITE(shogwarr_oki_bank_w)                                /* Samples Bankswitching*/
+ADDRESS_MAP_END
 
 
 static WRITE16_HANDLER( bonkadv_oki_0_bank_w )
@@ -3784,64 +3706,41 @@ static WRITE16_HANDLER( bloodwar_coin_lockout_w )
 }
 
 
-static MEMORY_READ16_START( bonkadv_readmem )
-    { 0x000000, 0x0fffff, MRA16_ROM	       },		/* ROM*/
-	{ 0x100000, 0x10ffff, MRA16_RAM		   },       /* Work RAM*/
-	{ 0x200000, 0x20ffff, MRA16_RAM        },    	/* Shared With MCU*/
-	{ 0x300000, 0x30ffff, MRA16_RAM        },   	/* Palette*/
-	{ 0x400000, 0x401fff, MRA16_RAM		   },	    /* Sprites*/
-	{ 0x500000, 0x500fff, MRA16_RAM        },    	/* Layers 0*/
-	{ 0x501000, 0x501fff, MRA16_RAM        },    	/**/
-	{ 0x502000, 0x502fff, MRA16_RAM		   },		/**/
-	{ 0x503000, 0x503fff, MRA16_RAM		   },		/**/
-	{ 0x580000, 0x580fff, MRA16_RAM        },	    /* Layers 1*/
-	{ 0x581000, 0x581fff, MRA16_RAM        },   	/**/
-	{ 0x582000, 0x582fff, MRA16_RAM		   },		/**/
-	{ 0x583000, 0x583fff, MRA16_RAM		   },		/**/
-	{ 0x600000, 0x60001f, MRA16_RAM        },	    /* Layers 0 Regs*/
-	{ 0x680000, 0x68001f, MRA16_RAM        },	    /* Layers 1 Regs*/
-	{ 0x700000, 0x70001f, MRA16_RAM        },	    /* Sprites Regs*/
-	{ 0x800000, 0x800001, OKIM6295_status_0_lsb_r  },   /* Sound*/
-	{ 0x880000, 0x880001, OKIM6295_status_1_lsb_r  },   /**/
-	{ 0x900000, 0x900015, galpanib_calc_r          },   /* Protection*/
-	{ 0xa00000, 0xa00001, watchdog_reset16_r       },	/* Watchdog*/
-	{ 0xb00000, 0xb00001, input_port_0_word_r	   },	/* Inputs*/
-    { 0xb00002, 0xb00003, input_port_1_word_r	   },   /**/
-	{ 0xb00004, 0xb00005, input_port_2_word_r	   },   /**/
-	{ 0xb00006, 0xb00007, input_port_3_word_r	   },   /**/
-	{ 0xd00000, 0xd00001, toybox_mcu_status_r      },
-MEMORY_END
-
-static MEMORY_WRITE16_START( bonkadv_writemem )
-    { 0x000000, 0x0fffff, MWA16_ROM	        },		 /* ROM*/
-	{ 0x100000, 0x10ffff, MWA16_RAM		    },       /* Work RAM*/
-	{ 0x200000, 0x20ffff, MWA16_RAM, &kaneko16_mcu_ram },	/* Shared With MCU*/
-	{ 0x2a0000, 0x2a0001, toybox_mcu_com0_w },	     /* To MCU ?*/
-	{ 0x2b0000, 0x2b0001, toybox_mcu_com1_w },       /**/
-	{ 0x2c0000, 0x2c0001, toybox_mcu_com2_w },       /**/
-	{ 0x2d0000, 0x2d0001, toybox_mcu_com3_w },       /**/
-	{ 0x300000, 0x30ffff, paletteram16_xGGGGGRRRRRBBBBB_word_w, &paletteram16 },	/* Palette*/
-	{ 0x400000, 0x401fff, MWA16_RAM, &spriteram16, &spriteram_size },				/* Sprites*/
-	{ 0x500000, 0x500fff, kaneko16_vram_1_w, &kaneko16_vram_1 },	/* Layers 0*/
-	{ 0x501000, 0x501fff, kaneko16_vram_0_w, &kaneko16_vram_0 },	/**/
-	{ 0x502000, 0x502fff, MWA16_RAM, &kaneko16_vscroll_1, },									/**/
-	{ 0x503000, 0x503fff, MWA16_RAM, &kaneko16_vscroll_0, },								/**/
-	{ 0x580000, 0x580fff, kaneko16_vram_3_w, &kaneko16_vram_3 },/* Layers 1*/
-	{ 0x581000, 0x581fff, kaneko16_vram_2_w, &kaneko16_vram_2 },	/**/
-	{ 0x582000, 0x582fff, MWA16_RAM, &kaneko16_vscroll_3, },								/**/
-	{ 0x583000, 0x583fff, MWA16_RAM, &kaneko16_vscroll_2, },								/**/
-	{ 0x600000, 0x60001f, kaneko16_layers_0_regs_w, &kaneko16_layers_0_regs },	/* Layers 0 Regs*/
-	{ 0x680000, 0x68001f, kaneko16_layers_1_regs_w, &kaneko16_layers_1_regs },	/* Layers 1 Regs*/
-	{ 0x700000, 0x70001f, kaneko16_sprites_regs_w, &kaneko16_sprites_regs },	/* Sprites Regs*/
-	{ 0x800000, 0x800001, OKIM6295_data_0_lsb_w }, /* Sound*/
-	{ 0x880000, 0x880001, OKIM6295_data_1_lsb_w },
-	{ 0x900000, 0x900015, galpanib_calc_w }, /* Protection*/
-	{ 0xa00000, 0xa00001, watchdog_reset16_w }, /* Watchdog*/
-	{ 0xb80000, 0xb80001, bloodwar_coin_lockout_w }, /* Coin Lockout*/
+static ADDRESS_MAP_START( bonkadv_map, ADDRESS_SPACE_PROGRAM, 16 )
+    AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* ROM*/
+    AM_RANGE(0x100000, 0x10ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Work RAM*/
+    AM_RANGE(0x200000, 0x20ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&kaneko16_mcu_ram)	/* Shared With MCU*/
+	AM_RANGE(0x2a0000, 0x2a0001) AM_WRITE(toybox_mcu_com0_w)	     /* To MCU ?*/
+	AM_RANGE(0x2b0000, 0x2b0001) AM_WRITE(toybox_mcu_com1_w)       /**/
+	AM_RANGE(0x2c0000, 0x2c0001) AM_WRITE(toybox_mcu_com2_w)       /**/
+	AM_RANGE(0x2d0000, 0x2d0001) AM_WRITE(toybox_mcu_com3_w)       /**/
+    AM_RANGE(0x300000, 0x30ffff) AM_READWRITE(MRA16_RAM, paletteram16_xGGGGGRRRRRBBBBB_word_w) AM_BASE(&paletteram16)	/* Palette*/
+    AM_RANGE(0x400000, 0x401fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)	/* Sprites*/
+    AM_RANGE(0x500000, 0x500fff) AM_READWRITE(MRA16_RAM, kaneko16_vram_1_w) AM_BASE(&kaneko16_vram_1)	/* Layers 0*/
+    AM_RANGE(0x501000, 0x501fff) AM_READWRITE(MRA16_RAM, kaneko16_vram_0_w) AM_BASE(&kaneko16_vram_0)	/**/
+    AM_RANGE(0x502000, 0x502fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&kaneko16_vscroll_1)	/**/
+    AM_RANGE(0x503000, 0x503fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&kaneko16_vscroll_0)	/**/
+    AM_RANGE(0x580000, 0x580fff) AM_READWRITE(MRA16_RAM, kaneko16_vram_3_w) AM_BASE(&kaneko16_vram_3)	/* Layers 1*/
+    AM_RANGE(0x581000, 0x581fff) AM_READWRITE(MRA16_RAM, kaneko16_vram_2_w) AM_BASE(&kaneko16_vram_2)	/**/
+    AM_RANGE(0x582000, 0x582fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&kaneko16_vscroll_3)	/**/
+    AM_RANGE(0x583000, 0x583fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&kaneko16_vscroll_2)	/**/
+    AM_RANGE(0x600000, 0x60001f) AM_READWRITE(MRA16_RAM, kaneko16_layers_0_regs_w) AM_BASE(&kaneko16_layers_0_regs)	/* Layers 0 Regs*/
+    AM_RANGE(0x680000, 0x68001f) AM_READWRITE(MRA16_RAM, kaneko16_layers_1_regs_w) AM_BASE(&kaneko16_layers_1_regs)	/* Layers 1 Regs*/
+    AM_RANGE(0x700000, 0x70001f) AM_READWRITE(MRA16_RAM, kaneko16_sprites_regs_w) AM_BASE(&kaneko16_sprites_regs)	/* Sprites Regs*/
+    AM_RANGE(0x800000, 0x800001) AM_READWRITE(OKIM6295_status_0_lsb_r, OKIM6295_data_0_lsb_w)	/* Sound*/
+    AM_RANGE(0x880000, 0x880001) AM_READWRITE(OKIM6295_status_1_lsb_r, OKIM6295_data_1_lsb_w)	/**/
+    AM_RANGE(0x900000, 0x900015) AM_READWRITE(galpanib_calc_r, galpanib_calc_w)	/* Protection*/
+    AM_RANGE(0xa00000, 0xa00001) AM_READWRITE(watchdog_reset16_r, watchdog_reset16_w)	/* Watchdog*/
+	AM_RANGE(0xb00000, 0xb00001) AM_READ(input_port_0_word_r)	/* Inputs*/
+    AM_RANGE(0xb00002, 0xb00003) AM_READ(input_port_1_word_r)   /**/
+	AM_RANGE(0xb00004, 0xb00005) AM_READ(input_port_2_word_r)   /**/
+	AM_RANGE(0xb00006, 0xb00007) AM_READ(input_port_3_word_r)   /**/
+	AM_RANGE(0xb80000, 0xb80001) AM_WRITE(bloodwar_coin_lockout_w) /* Coin Lockout*/
+	AM_RANGE(0xd00000, 0xd00001) AM_READ(toybox_mcu_status_r)
 /*	{ 0xc00000, 0xc00001, kaneko16_display_enable }, */ /* iq_132*/
-	{ 0xe00000, 0xe00001, bonkadv_oki_0_bank_w },  /* Sound*/
-	{ 0xe80000, 0xe80001, bonkadv_oki_1_bank_w },  /**/
-MEMORY_END
+	AM_RANGE(0xe00000, 0xe00001) AM_WRITE(bonkadv_oki_0_bank_w)  /* Sound*/
+	AM_RANGE(0xe80000, 0xe80001) AM_WRITE(bonkadv_oki_1_bank_w)  /**/
+ADDRESS_MAP_END
 
 /***************************************************************************
 								Blood Warrior
@@ -3866,64 +3765,41 @@ static WRITE16_HANDLER( bloodwar_oki_1_bank_w )
 }
 
 
-static MEMORY_READ16_START( bloodwar_readmem )
-    { 0x000000, 0x0fffff, MRA16_ROM       },		 /* ROM*/
-	{ 0x100000, 0x10ffff, MRA16_RAM       },		 /* Work RAM*/
-	{ 0x200000, 0x20ffff, MRA16_RAM       },	     /* Shared With MCU*/
-	{ 0x300000, 0x30ffff, MRA16_RAM       },	     /* Palette*/
-	{ 0x400000, 0x401fff, MRA16_RAM		  },	     /* Sprites*/
-	{ 0x500000, 0x500fff, MRA16_RAM       },	     /* Layers 0*/
-	{ 0x501000, 0x501fff, MRA16_RAM       },	     /**/
-	{ 0x502000, 0x502fff, MRA16_RAM		  },		 /**/
-	{ 0x503000, 0x503fff, MRA16_RAM		  },		 /**/
-	{ 0x580000, 0x580fff, MRA16_RAM       },	     /* Layers 1*/
-	{ 0x581000, 0x581fff, MRA16_RAM       },	     /**/
-	{ 0x582000, 0x582fff, MRA16_RAM		  },		 /**/
-	{ 0x583000, 0x583fff, MRA16_RAM		  },		 /**/
-	{ 0x600000, 0x60001f, MRA16_RAM       },	     /* Layers 0 Regs*/
-	{ 0x680000, 0x68001f, MRA16_RAM       },	     /* Layers 1 Regs*/
-	{ 0x700000, 0x70001f, MRA16_RAM       },	     /* Sprites Regs*/
-	{ 0x800000, 0x800001, OKIM6295_status_0_lsb_r }, /* Sound*/
-	{ 0x880000, 0x880001, OKIM6295_status_1_lsb_r }, /**/
-	{ 0x900000, 0x900039, bloodwar_calc_r         }, /* Protection*/
-	{ 0xa00000, 0xa00001, watchdog_reset16_r      }, /* Watchdog*/
-	{ 0xb00000, 0xb00001, input_port_0_word_r	  }, /* Inputs*/
-	{ 0xb00002, 0xb00003, input_port_1_word_r	  },
-	{ 0xb00004, 0xb00005, input_port_2_word_r	  },
-	{ 0xb00006, 0xb00007, input_port_3_word_r	  },
-	{ 0xd00000, 0xd00001, toybox_mcu_status_r     },
-MEMORY_END
-
-static MEMORY_WRITE16_START( bloodwar_writemem )
-    { 0x000000, 0x0fffff, MWA16_ROM		     },  /* ROM*/
-	{ 0x100000, 0x10ffff, MWA16_RAM		     },  /* Work RAM*/
-	{ 0x200000, 0x20ffff, MWA16_RAM, &kaneko16_mcu_ram },	/* Shared With MCU*/
-	{ 0x2a0000, 0x2a0001, toybox_mcu_com0_w },	/* To MCU ?*/
-	{ 0x2b0000, 0x2b0001, toybox_mcu_com1_w },
-	{ 0x2c0000, 0x2c0001, toybox_mcu_com2_w },
-	{ 0x2d0000, 0x2d0001, toybox_mcu_com3_w },
-	{ 0x300000, 0x30ffff, paletteram16_xGGGGGRRRRRBBBBB_word_w, &paletteram16 },	/* Palette*/
-	{ 0x400000, 0x401fff, MWA16_RAM, &spriteram16, &spriteram_size },				/* Sprites*/
-	{ 0x500000, 0x500fff, kaneko16_vram_1_w, &kaneko16_vram_1 },	/* Layers 0*/
-	{ 0x501000, 0x501fff, kaneko16_vram_0_w, &kaneko16_vram_0 },    /**/
-	{ 0x502000, 0x502fff, MWA16_RAM, &kaneko16_vscroll_1, },			/**/
-	{ 0x503000, 0x503fff, MWA16_RAM, &kaneko16_vscroll_0, },			/**/
-	{ 0x580000, 0x580fff, kaneko16_vram_3_w, &kaneko16_vram_3 },    /* Layers 1*/
-	{ 0x581000, 0x581fff, kaneko16_vram_2_w, &kaneko16_vram_2 },	/**/
-	{ 0x582000, 0x582fff, MWA16_RAM, &kaneko16_vscroll_3, },			/**/
-	{ 0x583000, 0x583fff, MWA16_RAM, &kaneko16_vscroll_2, },			/**/
-	{ 0x600000, 0x60001f, kaneko16_layers_0_regs_w, &kaneko16_layers_0_regs },	/* Layers 0 Regs*/
-	{ 0x680000, 0x68001f, kaneko16_layers_1_regs_w, &kaneko16_layers_1_regs },	/* Layers 1 Regs*/
-	{ 0x700000, 0x70001f, kaneko16_sprites_regs_w, &kaneko16_sprites_regs   },	/* Sprites Regs*/
-	{ 0x800000, 0x800001, OKIM6295_data_0_lsb_w   }, /* Sound*/
-	{ 0x880000, 0x880001, OKIM6295_data_1_lsb_w   }, /**/
-	{ 0x900000, 0x900039, bloodwar_calc_w         }, /* Protection*/
-	{ 0xa00000, 0xa00001, watchdog_reset16_w      }, /* Watchdog*/
-	{ 0xb80000, 0xb80001, bloodwar_coin_lockout_w }, /* Coin Lockout*/
+static ADDRESS_MAP_START( bloodwar_map, ADDRESS_SPACE_PROGRAM, 16 )
+    AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* ROM*/
+    AM_RANGE(0x100000, 0x10ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Work RAM*/
+    AM_RANGE(0x200000, 0x20ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&kaneko16_mcu_ram)	/* Shared With MCU*/
+	AM_RANGE(0x2a0000, 0x2a0001) AM_WRITE(toybox_mcu_com0_w)	/* To MCU ?*/
+	AM_RANGE(0x2b0000, 0x2b0001) AM_WRITE(toybox_mcu_com1_w)
+	AM_RANGE(0x2c0000, 0x2c0001) AM_WRITE(toybox_mcu_com2_w)
+	AM_RANGE(0x2d0000, 0x2d0001) AM_WRITE(toybox_mcu_com3_w)
+    AM_RANGE(0x300000, 0x30ffff) AM_READWRITE(MRA16_RAM, paletteram16_xGGGGGRRRRRBBBBB_word_w) AM_BASE(&paletteram16)	/* Palette*/
+    AM_RANGE(0x400000, 0x401fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)	/* Sprites*/
+    AM_RANGE(0x500000, 0x500fff) AM_READWRITE(MRA16_RAM, kaneko16_vram_1_w) AM_BASE(&kaneko16_vram_1)	/* Layers 0*/
+    AM_RANGE(0x501000, 0x501fff) AM_READWRITE(MRA16_RAM, kaneko16_vram_0_w) AM_BASE(&kaneko16_vram_0)	/**/
+    AM_RANGE(0x502000, 0x502fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&kaneko16_vscroll_1)	/**/
+    AM_RANGE(0x503000, 0x503fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&kaneko16_vscroll_0)	/**/
+    AM_RANGE(0x580000, 0x580fff) AM_READWRITE(MRA16_RAM, kaneko16_vram_3_w) AM_BASE(&kaneko16_vram_3)	/* Layers 1*/
+    AM_RANGE(0x581000, 0x581fff) AM_READWRITE(MRA16_RAM, kaneko16_vram_2_w) AM_BASE(&kaneko16_vram_2)	/**/
+    AM_RANGE(0x582000, 0x582fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&kaneko16_vscroll_3)	/**/
+    AM_RANGE(0x583000, 0x583fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&kaneko16_vscroll_2)	/**/
+    AM_RANGE(0x600000, 0x60001f) AM_READWRITE(MRA16_RAM, kaneko16_layers_0_regs_w) AM_BASE(&kaneko16_layers_0_regs)	/* Layers 0 Regs*/
+    AM_RANGE(0x680000, 0x68001f) AM_READWRITE(MRA16_RAM, kaneko16_layers_1_regs_w) AM_BASE(&kaneko16_layers_1_regs)	/* Layers 1 Regs*/
+    AM_RANGE(0x700000, 0x70001f) AM_READWRITE(MRA16_RAM, kaneko16_sprites_regs_w) AM_BASE(&kaneko16_sprites_regs)	/* Sprites Regs*/
+    AM_RANGE(0x800000, 0x800001) AM_READWRITE(OKIM6295_status_0_lsb_r, OKIM6295_data_0_lsb_w)	/* Sound*/
+    AM_RANGE(0x880000, 0x880001) AM_READWRITE(OKIM6295_status_1_lsb_r, OKIM6295_data_1_lsb_w)	/**/
+    AM_RANGE(0x900000, 0x900039) AM_READWRITE(bloodwar_calc_r, bloodwar_calc_w)	/* Protection*/
+    AM_RANGE(0xa00000, 0xa00001) AM_READWRITE(watchdog_reset16_r, watchdog_reset16_w)	/* Watchdog*/
+	AM_RANGE(0xb00000, 0xb00001) AM_READ(input_port_0_word_r) /* Inputs*/
+	AM_RANGE(0xb00002, 0xb00003) AM_READ(input_port_1_word_r)
+	AM_RANGE(0xb00004, 0xb00005) AM_READ(input_port_2_word_r)
+	AM_RANGE(0xb00006, 0xb00007) AM_READ(input_port_3_word_r)
+	AM_RANGE(0xb80000, 0xb80001) AM_WRITE(bloodwar_coin_lockout_w) /* Coin Lockout*/
+	AM_RANGE(0xd00000, 0xd00001) AM_READ(toybox_mcu_status_r)
 /*	{ 0xc00000, 0xc00001, kaneko16_display_enable }, */ /* iq_132*/
-	{ 0xe00000, 0xe00001, bloodwar_oki_0_bank_w   },
-	{ 0xe80000, 0xe80001, bloodwar_oki_1_bank_w   },
-MEMORY_END
+	AM_RANGE(0xe00000, 0xe00001) AM_WRITE(bloodwar_oki_0_bank_w)
+	AM_RANGE(0xe80000, 0xe80001) AM_WRITE(bloodwar_oki_1_bank_w)
+ADDRESS_MAP_END
 
 /***************************************************************************
 
@@ -3938,40 +3814,33 @@ MEMORY_END
 ***************************************************************************/
 
 #if 0
-static WRITE_HANDLER( blazeon_bankswitch_w )
+static WRITE8_HANDLER( blazeon_bankswitch_w )
 {
 	unsigned char *RAM = memory_region(REGION_CPU1);
 	int bank = data & 7;
-	cpu_setbank(15, &RAM[bank * 0x10000 + 0x1000]);
+	memory_set_bankptr(15, &RAM[bank * 0x10000 + 0x1000]);
 }
 #endif
 
 
-static MEMORY_READ_START( blazeon_sound_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM					},	/* ROM*/
-	{ 0xc000, 0xdfff, MRA_RAM					},	/* RAM*/
-MEMORY_END
+static ADDRESS_MAP_START( blazeon_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* ROM*/
+	AM_RANGE(0xc000, 0xdfff) AM_RAM	/* RAM*/
+	AM_RANGE(0xe000, 0xffff) AM_RAM
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( blazeon_sound_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM					},	/* ROM*/
-	{ 0xc000, 0xdfff, MWA_RAM					},	/* RAM*/
-MEMORY_END
-
-static PORT_READ_START( blazeon_sound_readport )
-	{ 0x03, 0x03, YM2151_status_port_0_r	},
-	{ 0x06, 0x06, soundlatch_r				},
-PORT_END
-
-static PORT_WRITE_START( blazeon_sound_writeport )
-	{ 0x02, 0x02, YM2151_register_port_0_w	},
-	{ 0x03, 0x03, YM2151_data_port_0_w		},
-PORT_END
+static ADDRESS_MAP_START( blazeon_sound_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x02, 0x02) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0x03, 0x03) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0x06, 0x06) AM_READ(soundlatch_r)
+ADDRESS_MAP_END
 
 /***************************************************************************
                                 Wing Force
 +***************************************************************************/
 
-WRITE_HANDLER(wingforc_oki_bank_w)
+WRITE8_HANDLER(wingforc_oki_bank_w)
 {
 	if (data <= 2)
 		OKIM6295_set_bank_base(0, 0x40000 * data );
@@ -3979,35 +3848,27 @@ WRITE_HANDLER(wingforc_oki_bank_w)
 		log_cb(RETRO_LOG_DEBUG, LOGPRE "%s: unknown OKI bank %02X\n", activecpu_get_pc(),data);
 }
 
-static MEMORY_READ_START( wingforc_sound_readmem )
-    { 0x0000, 0xbfff, MRA_ROM		},	/* ROM*/
-	{ 0xc000, 0xdfff, MRA_RAM		},	/* RAM*/
-MEMORY_END
+static ADDRESS_MAP_START( wingforc_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* ROM*/
+    AM_RANGE(0xc000, 0xdfff) AM_RAM	/* RAM*/
+    AM_RANGE(0xe000, 0xffff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( wingforc_sound_writemem )
-    { 0x0000, 0xbfff, MWA_ROM		},	/* ROM*/
-	{ 0xc000, 0xdfff, MWA_RAM		},	/* RAM*/
-MEMORY_END
-
-static PORT_READ_START( wingforc_sound_readport )
-    { 0x03, 0x03, YM2151_status_port_0_r	},
-	{ 0x0a, 0x0a, OKIM6295_status_0_r       },
-	{ 0x06, 0x06, soundlatch_r				},
-PORT_END
-
-static PORT_WRITE_START( wingforc_sound_writeport )
-    { 0x02, 0x02, YM2151_register_port_0_w	},
-	{ 0x03, 0x03, YM2151_data_port_0_w		},
-	{ 0x0a, 0x0a, OKIM6295_data_0_w			},
-	{ 0x0c, 0x0c, wingforc_oki_bank_w       },
-PORT_END
+static ADDRESS_MAP_START( wingforc_sound_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+    AM_RANGE(0x02, 0x02) AM_WRITE(YM2151_register_port_0_w)
+    AM_RANGE(0x03, 0x03) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+    AM_RANGE(0x0a, 0x0a) AM_READWRITE(OKIM6295_status_0_r, OKIM6295_data_0_w)
+	AM_RANGE(0x06, 0x06) AM_READ(soundlatch_r)
+	AM_RANGE(0x0c, 0x0c) AM_WRITE(wingforc_oki_bank_w)
+ADDRESS_MAP_END
 
 
 /***************************************************************************
 								Sand Scorpion
 ***************************************************************************/
 
-WRITE_HANDLER( sandscrp_bankswitch_w )
+WRITE8_HANDLER( sandscrp_bankswitch_w )
 {
 	unsigned char *RAM = memory_region(REGION_CPU1);
 	int bank = data & 0x07;
@@ -4017,53 +3878,43 @@ WRITE_HANDLER( sandscrp_bankswitch_w )
 	if (bank < 3)	RAM = &RAM[0x4000 * bank];
 	else			RAM = &RAM[0x4000 * (bank-3) + 0x10000];
 
-	cpu_setbank(1, RAM);
+	memory_set_bankptr(1, RAM);
 }
 
-static READ_HANDLER( sandscrp_latchstatus_r )
+static READ8_HANDLER( sandscrp_latchstatus_r )
 {
 	return	(latch2_full ? 0x80 : 0) |	/* swapped!?*/
 			(latch1_full ? 0x40 : 0) ;
 }
 
-static READ_HANDLER( sandscrp_soundlatch_r )
+static READ8_HANDLER( sandscrp_soundlatch_r )
 {
 	latch1_full = 0;
 	return soundlatch_r(0);
 }
 
-static WRITE_HANDLER( sandscrp_soundlatch_w )
+static WRITE8_HANDLER( sandscrp_soundlatch_w )
 {
 	latch2_full = 1;
 	soundlatch2_w(0,data);
 }
 
-static MEMORY_READ_START( sandscrp_sound_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM					},	/* ROM*/
-	{ 0x8000, 0xbfff, MRA_BANK1					},	/* Banked ROM*/
-	{ 0xc000, 0xdfff, MRA_RAM					},	/* RAM*/
-MEMORY_END
+static ADDRESS_MAP_START( sandscrp_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* ROM*/
+	AM_RANGE(0x8000, 0xbfff) AM_READWRITE(MRA8_BANK1, MWA8_ROM)	/* Banked ROM*/
+	AM_RANGE(0xc000, 0xdfff) AM_RAM	/* RAM*/
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( sandscrp_sound_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM					},	/* ROM*/
-	{ 0x8000, 0xbfff, MWA_ROM					},	/* Banked ROM*/
-	{ 0xc000, 0xdfff, MWA_RAM					},	/* RAM*/
-MEMORY_END
-
-static PORT_READ_START( sandscrp_sound_readport )
-	{ 0x02, 0x02, YM2203_status_port_0_r		},	/* YM2203*/
-	{ 0x03, 0x03, YM2203_read_port_0_r			},	/* PORTA/B read*/
-	{ 0x07, 0x07, sandscrp_soundlatch_r			},	/**/
-	{ 0x08, 0x08, sandscrp_latchstatus_r		},	/**/
-PORT_END
-
-static PORT_WRITE_START( sandscrp_sound_writeport )
-	{ 0x00, 0x00, sandscrp_bankswitch_w		},	/* ROM Bank*/
-	{ 0x02, 0x02, YM2203_control_port_0_w	},	/* YM2203*/
-	{ 0x03, 0x03, YM2203_write_port_0_w		},	/**/
-	{ 0x04, 0x04, OKIM6295_data_0_w			},	/* OKIM6295*/
-	{ 0x06, 0x06, sandscrp_soundlatch_w		},	/**/
-PORT_END
+static ADDRESS_MAP_START( sandscrp_sound_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_WRITE(sandscrp_bankswitch_w)	/* ROM Bank*/
+	AM_RANGE(0x02, 0x02) AM_READWRITE(YM2203_status_port_0_r, YM2203_control_port_0_w)	/* YM2203*/
+	AM_RANGE(0x03, 0x03) AM_READWRITE(YM2203_read_port_0_r, YM2203_write_port_0_w)	/* PORTA/B read*/ /**/
+	AM_RANGE(0x04, 0x04) AM_WRITE(OKIM6295_data_0_w)	/* OKIM6295*/
+	AM_RANGE(0x06, 0x06) AM_WRITE(sandscrp_soundlatch_w)	/**/
+	AM_RANGE(0x07, 0x07) AM_READ(sandscrp_soundlatch_r)	/**/
+	AM_RANGE(0x08, 0x08) AM_READ(sandscrp_latchstatus_r)	/**/
+ADDRESS_MAP_END
 
 
 /***************************************************************************
@@ -5296,9 +5147,9 @@ INTERRUPT_GEN( kaneko16_interrupt )
 {
 	switch ( cpu_getiloops() )
 	{
-		case 2:  cpu_set_irq_line(0, 3, HOLD_LINE);	break;
-		case 1:  cpu_set_irq_line(0, 4, HOLD_LINE); break;
-		case 0:  cpu_set_irq_line(0, 5, HOLD_LINE); break;
+		case 2:  cpunum_set_input_line(0, 3, HOLD_LINE);	break;
+		case 1:  cpunum_set_input_line(0, 4, HOLD_LINE); break;
+		case 0:  cpunum_set_input_line(0, 5, HOLD_LINE); break;
 	}
 }
 
@@ -5408,7 +5259,7 @@ static MACHINE_DRIVER_START( berlwall )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 12000000)	/* MC68000P12 */
-	MDRV_CPU_MEMORY(berlwall_readmem,berlwall_writemem)
+	MDRV_CPU_PROGRAM_MAP(berlwall_map, 0)
 	MDRV_CPU_VBLANK_INT(kaneko16_interrupt,KANEKO16_INTERRUPTS_NUM)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -5441,7 +5292,7 @@ static MACHINE_DRIVER_START( packbang )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 12000000)	/* MC68000P12 */
-	MDRV_CPU_MEMORY(packbang_readmem,packbang_writemem)
+	MDRV_CPU_PROGRAM_MAP(packbang_map, 0)
 	MDRV_CPU_VBLANK_INT(kaneko16_interrupt,KANEKO16_INTERRUPTS_NUM)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -5475,7 +5326,7 @@ static MACHINE_DRIVER_START( bakubrkr )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 12000000)	/* TMP68HC000-12 */
-	MDRV_CPU_MEMORY(bakubrkr_readmem,bakubrkr_writemem)
+	MDRV_CPU_PROGRAM_MAP(bakubrkr_map, 0)
 	MDRV_CPU_VBLANK_INT(kaneko16_interrupt,KANEKO16_INTERRUPTS_NUM)
 
 	MDRV_FRAMES_PER_SECOND(59)
@@ -5519,12 +5370,12 @@ static MACHINE_DRIVER_START( blazeon )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000,12000000)	/* TMP68HC000-12 */
-	MDRV_CPU_MEMORY(blazeon_readmem,blazeon_writemem)
+	MDRV_CPU_PROGRAM_MAP(blazeon_map, 0)
 	MDRV_CPU_VBLANK_INT(kaneko16_interrupt,KANEKO16_INTERRUPTS_NUM)
 
 	MDRV_CPU_ADD(Z80,4000000)	/* D780C-2 */
-	MDRV_CPU_MEMORY(blazeon_sound_readmem,blazeon_sound_writemem)
-	MDRV_CPU_PORTS(blazeon_sound_readport,blazeon_sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(blazeon_sound_map, 0)
+	MDRV_CPU_IO_MAP(blazeon_sound_portmap, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -5551,12 +5402,12 @@ static MACHINE_DRIVER_START( wingforc )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000,16000000)	/* TMP68HC000-16 */
-	MDRV_CPU_MEMORY(wingforc_readmem,wingforc_writemem)
+	MDRV_CPU_PROGRAM_MAP(wingforc_map, 0)
 	MDRV_CPU_VBLANK_INT(kaneko16_interrupt,KANEKO16_INTERRUPTS_NUM)
 
 	MDRV_CPU_ADD(Z80,4000000)	/* D780C-2 */
-	MDRV_CPU_MEMORY(wingforc_sound_readmem,wingforc_sound_writemem)
-	MDRV_CPU_PORTS(wingforc_sound_readport,wingforc_sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(wingforc_sound_map, 0)
+	MDRV_CPU_IO_MAP(wingforc_sound_portmap, 0)
 
 	MDRV_FRAMES_PER_SECOND(59.1854)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -5599,7 +5450,7 @@ static MACHINE_DRIVER_START( gtmr )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("gtmr", M68000, 16000000)	/* ? Most likely a 68000-HC16 */
-	MDRV_CPU_MEMORY(gtmr_readmem,gtmr_writemem)
+	MDRV_CPU_PROGRAM_MAP(gtmr_map, 0)
 	MDRV_CPU_VBLANK_INT(kaneko16_interrupt,KANEKO16_INTERRUPTS_NUM)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -5630,7 +5481,7 @@ static MACHINE_DRIVER_START( gtmr2 )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(gtmr)
 	MDRV_CPU_MODIFY("gtmr")
-	MDRV_CPU_MEMORY(gtmr2_readmem,gtmr_writemem)
+	MDRV_CPU_PROGRAM_MAP(gtmr2_map, 0)
 MACHINE_DRIVER_END
 
 /***************************************************************************
@@ -5641,7 +5492,7 @@ static MACHINE_DRIVER_START( mgcrystl )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 12000000)
-	MDRV_CPU_MEMORY(mgcrystl_readmem,mgcrystl_writemem)
+	MDRV_CPU_PROGRAM_MAP(mgcrystl_map, 0)
 	MDRV_CPU_VBLANK_INT(kaneko16_interrupt,KANEKO16_INTERRUPTS_NUM)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -5674,7 +5525,7 @@ MACHINE_DRIVER_END
 
 static void irq_handler(int irq)
 {
-	cpu_set_irq_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
 }
 
 static struct YM2203interface ym2203_intf_sandscrp =
@@ -5694,12 +5545,12 @@ static MACHINE_DRIVER_START( sandscrp )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000,12000000)	/* TMP68HC000N-12 */
-	MDRV_CPU_MEMORY(sandscrp_readmem,sandscrp_writemem)
+	MDRV_CPU_PROGRAM_MAP(sandscrp_map, 0)
 	MDRV_CPU_VBLANK_INT(sandscrp_interrupt,1)
 
 	MDRV_CPU_ADD(Z80,4000000)	/* Z8400AB1, Reads the DSWs: it can't be disabled */
-	MDRV_CPU_MEMORY(sandscrp_sound_readmem,sandscrp_sound_writemem)
-	MDRV_CPU_PORTS(sandscrp_sound_readport,sandscrp_sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(sandscrp_sound_map, 0)
+	MDRV_CPU_IO_MAP(sandscrp_sound_portmap, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)	/* eof callback*/
@@ -5745,9 +5596,9 @@ INTERRUPT_GEN( shogwarr_interrupt )
 {
 	switch ( cpu_getiloops() )
 	{
-		case 2:  cpu_set_irq_line(0, 2, HOLD_LINE); break;
-		case 1:  cpu_set_irq_line(0, 3, HOLD_LINE); break;
-		case 0:  cpu_set_irq_line(0, 4, HOLD_LINE); calc3_mcu_run();break;
+		case 2:  cpunum_set_input_line(0, 2, HOLD_LINE); break;
+		case 1:  cpunum_set_input_line(0, 3, HOLD_LINE); break;
+		case 0:  cpunum_set_input_line(0, 4, HOLD_LINE); calc3_mcu_run();break;
 	}
 }
 
@@ -5801,7 +5652,7 @@ static MACHINE_DRIVER_START( shogwarr )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 12000000)
-	MDRV_CPU_MEMORY(shogwarr_readmem,shogwarr_writemem)
+	MDRV_CPU_PROGRAM_MAP(shogwarr_map, 0)
 	MDRV_CPU_VBLANK_INT(shogwarr_interrupt,SHOGWARR_INTERRUPTS_NUM)
 
 	MDRV_FRAMES_PER_SECOND(59.1854)
@@ -5830,7 +5681,7 @@ static MACHINE_DRIVER_START( brapboys )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 12000000)
-	MDRV_CPU_MEMORY(shogwarr_readmem,shogwarr_writemem)
+	MDRV_CPU_PROGRAM_MAP(shogwarr_map, 0)
 	MDRV_CPU_VBLANK_INT(shogwarr_interrupt,SHOGWARR_INTERRUPTS_NUM)
 
 	MDRV_FRAMES_PER_SECOND(59.1854)
@@ -5864,7 +5715,7 @@ static MACHINE_DRIVER_START( bonkadv )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(gtmr)
 	MDRV_CPU_MODIFY("gtmr")
-	MDRV_CPU_MEMORY(bonkadv_readmem,bonkadv_writemem)
+	MDRV_CPU_PROGRAM_MAP(bonkadv_map, 0)
 	MDRV_CPU_VBLANK_INT(kaneko16_interrupt,KANEKO16_INTERRUPTS_NUM + 1 )
 	
 	MDRV_MACHINE_INIT( bonkadv )
@@ -5876,7 +5727,7 @@ static MACHINE_DRIVER_START( bloodwar )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(gtmr)
 	MDRV_CPU_MODIFY("gtmr")
-	MDRV_CPU_MEMORY(bloodwar_readmem,bloodwar_writemem)
+	MDRV_CPU_PROGRAM_MAP(bloodwar_map, 0)
 
 	MDRV_MACHINE_INIT( bloodwar )
 

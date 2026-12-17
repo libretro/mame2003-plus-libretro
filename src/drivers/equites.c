@@ -145,8 +145,8 @@ SNK/Eastern  1985 (ACT) Gekisoh          激走
 #define EQUITES_ADD_SOUNDBOARD7 \
 	MDRV_CPU_ADD(8085A, 5000000) \
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU) \
-	MDRV_CPU_MEMORY(equites_s_readmem, equites_s_writemem) \
-	MDRV_CPU_PORTS(0, equites_s_writeport) \
+	MDRV_CPU_PROGRAM_MAP(equites_s_map, 0) \
+	MDRV_CPU_IO_MAP(equites_s_portmap, 0) \
 	MDRV_CPU_PERIODIC_INT(nmi_line_pulse, 4000) \
 	MDRV_SOUND_ADD(MSM5232, equites_5232intf) \
 	MDRV_SOUND_ADD(AY8910, equites_8910intf) \
@@ -156,40 +156,35 @@ extern void equites_8404init(void);
 extern void equites_8404rule(unsigned pc, int offset, int data);
 
 extern READ16_HANDLER(equites_8404_r);
-extern WRITE_HANDLER(equites_5232_w);
-extern WRITE_HANDLER(equites_8910control_w);
-extern WRITE_HANDLER(equites_8910data_w);
-extern WRITE_HANDLER(equites_dac0_w);
-extern WRITE_HANDLER(equites_dac1_w);
+extern WRITE8_HANDLER(equites_5232_w);
+extern WRITE8_HANDLER(equites_8910control_w);
+extern WRITE8_HANDLER(equites_8910data_w);
+extern WRITE8_HANDLER(equites_dac0_w);
+extern WRITE8_HANDLER(equites_dac1_w);
 
 extern data16_t *equites_8404ram;
 extern struct MSM5232interface equites_5232intf;
 extern struct AY8910interface equites_8910intf;
 extern struct DACinterface equites_dacintf;
 
-static MEMORY_READ_START( equites_s_readmem )
-	{ 0x0000, 0xbfff, MRA_ROM }, /* sound program*/
-	{ 0xc000, 0xc000, soundlatch_r },
-	{ 0xe000, 0xe0ff, MRA_RAM }, /* stack and variables*/
-MEMORY_END
+static ADDRESS_MAP_START( equites_s_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* sound program*/
+	AM_RANGE(0xc000, 0xc000) AM_READ(soundlatch_r)
+	AM_RANGE(0xc080, 0xc08d) AM_WRITE(equites_5232_w)
+	AM_RANGE(0xc0a0, 0xc0a0) AM_WRITE(equites_8910data_w)
+	AM_RANGE(0xc0a1, 0xc0a1) AM_WRITE(equites_8910control_w)
+	AM_RANGE(0xc0b0, 0xc0b0) AM_WRITE(MWA8_NOP) /* INTR: sync with main melody*/
+	AM_RANGE(0xc0c0, 0xc0c0) AM_WRITE(MWA8_NOP) /* INTR: sync with specific beats*/
+	AM_RANGE(0xc0d0, 0xc0d0) AM_WRITE(equites_dac0_w)
+	AM_RANGE(0xc0e0, 0xc0e0) AM_WRITE(equites_dac1_w)
+	AM_RANGE(0xc0f8, 0xc0fe) AM_WRITE(MWA8_NOP) /* soundboard I/O, ignored*/
+	AM_RANGE(0xc0ff, 0xc0ff) AM_WRITE(soundlatch_clear_w)
+	AM_RANGE(0xe000, 0xe0ff) AM_RAM	/* stack and variables*/
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( equites_s_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM }, /* sound program*/
-	{ 0xc080, 0xc08d, equites_5232_w },
-	{ 0xc0a0, 0xc0a0, equites_8910data_w },
-	{ 0xc0a1, 0xc0a1, equites_8910control_w },
-	{ 0xc0b0, 0xc0b0, MWA_NOP }, /* INTR: sync with main melody*/
-	{ 0xc0c0, 0xc0c0, MWA_NOP }, /* INTR: sync with specific beats*/
-	{ 0xc0d0, 0xc0d0, equites_dac0_w },
-	{ 0xc0e0, 0xc0e0, equites_dac1_w },
-	{ 0xc0f8, 0xc0fe, MWA_NOP }, /* soundboard I/O, ignored*/
-	{ 0xc0ff, 0xc0ff, soundlatch_clear_w },
-	{ 0xe000, 0xe0ff, MWA_RAM }, /* stack and variables*/
-MEMORY_END
-
-static PORT_WRITE_START( equites_s_writeport )
-	{ 0x00e0, 0x00e5, MWA_NOP }, /* soundboard I/O, ignored*/
-PORT_END
+static ADDRESS_MAP_START( equites_s_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x00e0, 0x00e5) AM_WRITE(MWA8_NOP) /* soundboard I/O, ignored*/
+ADDRESS_MAP_END
 /* Common Hardware End*/
 
 /* Equites Hardware*/
@@ -244,18 +239,18 @@ int splndrbt_flip;
 static INTERRUPT_GEN( equites_interrupt )
 {
 	if (cpu_getiloops())
-		cpu_set_irq_line(0, 2, HOLD_LINE);
+		cpunum_set_input_line(0, 2, HOLD_LINE);
 	else
-		cpu_set_irq_line(0, 1, HOLD_LINE);
+		cpunum_set_input_line(0, 1, HOLD_LINE);
 }
 
 /* Splendor Blast Hareware*/
 static INTERRUPT_GEN( splndrbt_interrupt )
 {
 	if (cpu_getiloops())
-		cpu_set_irq_line(0, 2, HOLD_LINE);
+		cpunum_set_input_line(0, 2, HOLD_LINE);
 	else
-		cpu_set_irq_line(0, 1, HOLD_LINE);
+		cpunum_set_input_line(0, 1, HOLD_LINE);
 }
 
 /******************************************************************************/
@@ -315,71 +310,49 @@ static WRITE16_HANDLER(log16_w)
 /* Main CPU Memory Map*/
 
 /* Equites Hardware*/
-static MEMORY_READ16_START( equites_readmem )
-	{ 0x000000, 0x00ffff, MRA16_ROM }, /* main program*/
-	{ 0x040000, 0x040fff, MRA16_RAM }, /* work RAM*/
-	{ 0x080000, 0x080fff, MRA16_RAM }, /* char RAM*/
-	{ 0x0c0000, 0x0c0fff, MRA16_RAM }, /* scroll RAM*/
-	{ 0x100000, 0x100fff, equites_spriteram_r }, /* sprite RAM*/
-	{ 0x140000, 0x1407ff, equites_8404_r }, /* 8404 RAM*/
-	{ 0x180000, 0x180001, input_port_1_word_r }, /* MSB: DIP switches*/
-	{ 0x1c0000, 0x1c0001, equites_joyport_r }, /* joyport[2211] (shares the same addr with scrollreg)*/
-MEMORY_END
 
-static MEMORY_WRITE16_START( equites_writemem )
-	{ 0x000000, 0x00ffff, MWA16_NOP }, /* ROM area is written several times (dev system?)*/
-	{ 0x040000, 0x040fff, MWA16_RAM, &equites_workram },
-	{ 0x080000, 0x080fff, equites_charram_w, &videoram16 },
-	{ 0x0c0000, 0x0c0fff, MWA16_RAM, &spriteram16_2 },
-	{ 0x100000, 0x100fff, MWA16_RAM, &spriteram16, &spriteram_size },
-	{ 0x140000, 0x1407ff, MWA16_RAM, &equites_8404ram },
-	{ 0x180000, 0x180001, soundlatch_word_w }, /* LSB: sound latch*/
-	{ 0x184000, 0x184001, equites_flip0_w }, /* [MMLL] MM: normal screen, LL: use joystick 1 only*/
-	{ 0x188000, 0x188001, MWA16_NOP }, /* 8404 control port1*/
-	{ 0x18c000, 0x18c001, MWA16_NOP }, /* 8404 control port2*/
-	{ 0x1a4000, 0x1a4001, equites_flip1_w }, /* [MMLL] MM: flip screen, LL: use both joysticks*/
-	{ 0x1a8000, 0x1a8001, MWA16_NOP }, /* 8404 control port3*/
-	{ 0x1ac000, 0x1ac001, MWA16_NOP }, /* 8404 control port4*/
-	{ 0x1c0000, 0x1c0001, equites_scrollreg_w }, /* scroll register[XXYY]*/
-	{ 0x380000, 0x380001, equites_bgcolor_w }, /* bg color register[CC--]*/
-	{ 0x780000, 0x780001, MWA16_NOP }, /* watchdog*/
-MEMORY_END
+static ADDRESS_MAP_START( equites_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x00ffff) AM_READWRITE(MRA16_ROM, MWA16_NOP)	/* main program*/ /* ROM area is written several times (dev system?)*/
+	AM_RANGE(0x040000, 0x040fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&equites_workram)	/* work RAM*/
+	AM_RANGE(0x080000, 0x080fff) AM_READWRITE(MRA16_RAM, equites_charram_w) AM_BASE(&videoram16)	/* char RAM*/
+	AM_RANGE(0x0c0000, 0x0c0fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16_2)	/* scroll RAM*/
+	AM_RANGE(0x100000, 0x100fff) AM_READWRITE(equites_spriteram_r, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)	/* sprite RAM*/
+	AM_RANGE(0x140000, 0x1407ff) AM_READWRITE(equites_8404_r, MWA16_RAM) AM_BASE(&equites_8404ram)	/* 8404 RAM*/
+	AM_RANGE(0x180000, 0x180001) AM_READWRITE(input_port_1_word_r, soundlatch_word_w)	/* MSB: DIP switches*/ /* LSB: sound latch*/
+	AM_RANGE(0x184000, 0x184001) AM_WRITE(equites_flip0_w) /* [MMLL] MM: normal screen, LL: use joystick 1 only*/
+	AM_RANGE(0x188000, 0x188001) AM_WRITE(MWA16_NOP) /* 8404 control port1*/
+	AM_RANGE(0x18c000, 0x18c001) AM_WRITE(MWA16_NOP) /* 8404 control port2*/
+	AM_RANGE(0x1a4000, 0x1a4001) AM_WRITE(equites_flip1_w) /* [MMLL] MM: flip screen, LL: use both joysticks*/
+	AM_RANGE(0x1a8000, 0x1a8001) AM_WRITE(MWA16_NOP) /* 8404 control port3*/
+	AM_RANGE(0x1ac000, 0x1ac001) AM_WRITE(MWA16_NOP) /* 8404 control port4*/
+	AM_RANGE(0x1c0000, 0x1c0001) AM_READWRITE(equites_joyport_r, equites_scrollreg_w)	/* joyport[2211] (shares the same addr with scrollreg)*/ /* scroll register[XXYY]*/
+	AM_RANGE(0x380000, 0x380001) AM_WRITE(equites_bgcolor_w) /* bg color register[CC--]*/
+	AM_RANGE(0x780000, 0x780001) AM_WRITE(MWA16_NOP) /* watchdog*/
+ADDRESS_MAP_END
 
 /* Splendor Blast Hardware*/
-static MEMORY_READ16_START( splndrbt_readmem )
-	{ 0x000000, 0x00ffff, MRA16_ROM }, /* main program*/
-	{ 0x040000, 0x040fff, MRA16_RAM }, /* work RAM*/
-	{ 0x080000, 0x080001, input_port_0_word_r }, /* joyport [2211]*/
-	{ 0x0c0000, 0x0c0001, input_port_1_word_r }, /* MSB: DIP switches LSB: not used*/
-	{ 0x100000, 0x100001, MRA16_RAM }, /* no read*/
-	{ 0x1c0000, 0x1c0001, MRA16_RAM }, /* LSB: watchdog*/
-	{ 0x180000, 0x1807ff, equites_8404_r }, /* 8404 RAM*/
-	{ 0x200000, 0x200fff, MRA16_RAM }, /* char page 0*/
-	{ 0x201000, 0x201fff, splndrbt_bankedchar_r }, /* banked char page 1, 2*/
-	{ 0x400000, 0x400fff, MRA16_RAM }, /* scroll RAM 0,1*/
-	{ 0x600000, 0x6001ff, MRA16_RAM }, /* sprite RAM 0,1,2*/
-MEMORY_END
 
-static MEMORY_WRITE16_START( splndrbt_writemem )
-	{ 0x000000, 0x00ffff, MWA16_NOP },
-	{ 0x040000, 0x040fff, MWA16_RAM, &equites_workram }, /* work RAM*/
-	{ 0x0c0000, 0x0c0001, splndrbt_flip0_w }, /* [MMLL] MM: bg color register, LL: normal screen*/
-	{ 0x0c4000, 0x0c4001, MWA16_NOP }, /* 8404 control port1*/
-	{ 0x0c8000, 0x0c8001, MWA16_NOP }, /* 8404 control port2*/
-	{ 0x0cc000, 0x0cc001, splndrbt_selchar0_w }, /* select active char map*/
-	{ 0x0e0000, 0x0e0001, splndrbt_flip1_w }, /* [MMLL] MM: not used, LL: flip screen*/
-	{ 0x0e4000, 0x0e4001, MWA16_NOP }, /* 8404 control port3*/
-	{ 0x0e8000, 0x0e8001, MWA16_NOP }, /* 8404 control port4*/
-	{ 0x0ec000, 0x0ec001, splndrbt_selchar1_w }, /* select active char map*/
-	{ 0x100000, 0x100001, MWA16_RAM, &splndrbt_scrollx }, /* scrollx*/
-	{ 0x140000, 0x140001, soundlatch_word_w }, /* LSB: sound command*/
-	{ 0x1c0000, 0x1c0001, MWA16_RAM, &splndrbt_scrolly }, /* scrolly*/
-	{ 0x180000, 0x1807ff, MWA16_RAM, &equites_8404ram }, /* 8404 RAM*/
-	{ 0x200000, 0x200fff, splndrbt_charram_w, &videoram16, &videoram_size }, /* char RAM page 0*/
-	{ 0x201000, 0x201fff, splndrbt_bankedchar_w }, /* banked char RAM page 1,2*/
-	{ 0x400000, 0x400fff, splndrbt_scrollram_w, &spriteram16_2 }, /* scroll RAM 0,1*/
-	{ 0x600000, 0x6001ff, MWA16_RAM, &spriteram16, &spriteram_size }, /* sprite RAM 0,1,2*/
-MEMORY_END
+static ADDRESS_MAP_START( splndrbt_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x00ffff) AM_READWRITE(MRA16_ROM, MWA16_NOP)	/* main program*/
+	AM_RANGE(0x040000, 0x040fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&equites_workram)	/* work RAM*/
+	AM_RANGE(0x080000, 0x080001) AM_READ(input_port_0_word_r) /* joyport [2211]*/
+	AM_RANGE(0x0c0000, 0x0c0001) AM_READWRITE(input_port_1_word_r, splndrbt_flip0_w)	/* MSB: DIP switches LSB: not used*/ /* [MMLL] MM: bg color register, LL: normal screen*/
+	AM_RANGE(0x0c4000, 0x0c4001) AM_WRITE(MWA16_NOP) /* 8404 control port1*/
+	AM_RANGE(0x0c8000, 0x0c8001) AM_WRITE(MWA16_NOP) /* 8404 control port2*/
+	AM_RANGE(0x0cc000, 0x0cc001) AM_WRITE(splndrbt_selchar0_w) /* select active char map*/
+	AM_RANGE(0x0e0000, 0x0e0001) AM_WRITE(splndrbt_flip1_w) /* [MMLL] MM: not used, LL: flip screen*/
+	AM_RANGE(0x0e4000, 0x0e4001) AM_WRITE(MWA16_NOP) /* 8404 control port3*/
+	AM_RANGE(0x0e8000, 0x0e8001) AM_WRITE(MWA16_NOP) /* 8404 control port4*/
+	AM_RANGE(0x0ec000, 0x0ec001) AM_WRITE(splndrbt_selchar1_w) /* select active char map*/
+	AM_RANGE(0x100000, 0x100001) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&splndrbt_scrollx)	/* no read*/ /* scrollx*/
+	AM_RANGE(0x140000, 0x140001) AM_WRITE(soundlatch_word_w) /* LSB: sound command*/
+	AM_RANGE(0x1c0000, 0x1c0001) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&splndrbt_scrolly)	/* LSB: watchdog*/ /* scrolly*/
+	AM_RANGE(0x180000, 0x1807ff) AM_READWRITE(equites_8404_r, MWA16_RAM) AM_BASE(&equites_8404ram)	/* 8404 RAM*/
+	AM_RANGE(0x200000, 0x200fff) AM_READWRITE(MRA16_RAM, splndrbt_charram_w) AM_BASE(&videoram16) AM_SIZE(&videoram_size)	/* char page 0*/ /* char RAM page 0*/
+	AM_RANGE(0x201000, 0x201fff) AM_READWRITE(splndrbt_bankedchar_r, splndrbt_bankedchar_w)	/* banked char page 1, 2*/ /* banked char RAM page 1,2*/
+	AM_RANGE(0x400000, 0x400fff) AM_READWRITE(MRA16_RAM, splndrbt_scrollram_w) AM_BASE(&spriteram16_2)	/* scroll RAM 0,1*/
+	AM_RANGE(0x600000, 0x6001ff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)	/* sprite RAM 0,1,2*/
+ADDRESS_MAP_END
 
 /******************************************************************************/
 /* Common Port Map*/
@@ -705,7 +678,7 @@ static MACHINE_DRIVER_START( equites )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 12000000/2) /* OSC: 12Mhz*/
-	MDRV_CPU_MEMORY(equites_readmem, equites_writemem)
+	MDRV_CPU_PROGRAM_MAP(equites_map, 0)
 	MDRV_CPU_VBLANK_INT(equites_interrupt, 2)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -732,7 +705,7 @@ static MACHINE_DRIVER_START( splndrbt )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 12000000/2) /* OSC: 12Mhz*/
-	MDRV_CPU_MEMORY(splndrbt_readmem, splndrbt_writemem)
+	MDRV_CPU_PROGRAM_MAP(splndrbt_map, 0)
 	MDRV_CPU_VBLANK_INT(splndrbt_interrupt, 2)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -1243,7 +1216,7 @@ static DRIVER_INIT( hvoltage )
 	int i;
 
 #if HVOLTAGE_HACK
-	install_mem_read16_handler(0, 0x000038, 0x000039, hvoltage_debug_r);
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x000038, 0x000039, 0, 0, hvoltage_debug_r);
 #endif
 
 	equites_id = 0x8511;

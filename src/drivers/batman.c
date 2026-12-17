@@ -51,9 +51,9 @@ static void update_interrupts(void)
 		newstate |= 6;
 
 	if (newstate)
-		cpu_set_irq_line(0, newstate, ASSERT_LINE);
+		cpunum_set_input_line(0, newstate, ASSERT_LINE);
 	else
-		cpu_set_irq_line(0, 7, CLEAR_LINE);
+		cpunum_set_input_line(0, 7, CLEAR_LINE);
 }
 
 static void mm2_interupt_update(int freq)
@@ -104,9 +104,9 @@ static WRITE16_HANDLER( latch_w )
 
 	/* bit 4 is connected to the /RESET pin on the 6502 */
 	if (latch_data & 0x0010)
-		cpu_set_reset_line(1, CLEAR_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_RESET, CLEAR_LINE);
 	else
-		cpu_set_reset_line(1, ASSERT_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_RESET, ASSERT_LINE);
 
 	/* alpha bank is selected by the upper 4 bits */
 	if ((oldword ^ latch_data) & 0x7000)
@@ -125,9 +125,9 @@ static WRITE16_HANDLER( mm2_latch_w )
 
 	/* bit 4 is connected to the /RESET pin on the 6502 */
 	if (latch_data & 0x0010)
-		cpu_set_reset_line(1, CLEAR_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_RESET, CLEAR_LINE);
 	else
-		cpu_set_reset_line(1, ASSERT_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_RESET, ASSERT_LINE);
 
 }
 
@@ -137,77 +137,54 @@ static WRITE16_HANDLER( mm2_latch_w )
  *
  *************************************/
 
-static MEMORY_READ16_START( main_readmem )
-	{ 0x000000, 0x0bffff, MRA16_ROM },
-	{ 0x100000, 0x10ffff, MRA16_RAM },
-	{ 0x120000, 0x120fff, atarigen_eeprom_r },
-	{ 0x260000, 0x260001, input_port_0_word_r },
-	{ 0x260002, 0x260003, input_port_1_word_r },
-	{ 0x260010, 0x260011, special_port2_r },
-	{ 0x260030, 0x260031, atarigen_sound_r },
-	{ 0x3e0000, 0x3e0fff, MRA16_RAM },
-	{ 0x3effc0, 0x3effff, atarivc_r },
-	{ 0x3f0000, 0x3fffff, MRA16_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( main_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x0bffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x100000, 0x10ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x120000, 0x120fff) AM_READWRITE(atarigen_eeprom_r, atarigen_eeprom_w) AM_BASE(&atarigen_eeprom) AM_SIZE(&atarigen_eeprom_size)
+	AM_RANGE(0x260000, 0x260001) AM_READ(input_port_0_word_r)
+	AM_RANGE(0x260002, 0x260003) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x260010, 0x260011) AM_READ(special_port2_r)
+	AM_RANGE(0x260030, 0x260031) AM_READ(atarigen_sound_r)
+	AM_RANGE(0x260040, 0x260041) AM_WRITE(atarigen_sound_w)
+	AM_RANGE(0x260050, 0x260051) AM_WRITE(latch_w)
+	AM_RANGE(0x260060, 0x260061) AM_WRITE(atarigen_eeprom_enable_w)
+	AM_RANGE(0x2a0000, 0x2a0001) AM_WRITE(watchdog_reset16_w)
+	AM_RANGE(0x3e0000, 0x3e0fff) AM_READWRITE(MRA16_RAM, atarigen_666_paletteram_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x3effc0, 0x3effff) AM_READWRITE(atarivc_r, atarivc_w) AM_BASE(&atarivc_data)
+	AM_RANGE(0x3f0000, 0x3fffff) AM_READ(MRA16_RAM)
+	AM_RANGE(0x3f0000, 0x3f1fff) AM_WRITE(atarigen_playfield2_latched_msb_w) AM_BASE(&atarigen_playfield2)
+	AM_RANGE(0x3f2000, 0x3f3fff) AM_WRITE(atarigen_playfield_latched_lsb_w) AM_BASE(&atarigen_playfield)
+	AM_RANGE(0x3f4000, 0x3f5fff) AM_WRITE(atarigen_playfield_dual_upper_w) AM_BASE(&atarigen_playfield_upper)
+	AM_RANGE(0x3f6000, 0x3f7fff) AM_WRITE(atarimo_0_spriteram_w) AM_BASE(&atarimo_0_spriteram)
+	AM_RANGE(0x3f8000, 0x3f8fef) AM_WRITE(atarigen_alpha_w) AM_BASE(&atarigen_alpha)
+	AM_RANGE(0x3f8f00, 0x3f8f7f) AM_WRITE(MWA16_RAM) AM_BASE(&atarivc_eof_data)
+	AM_RANGE(0x3f8f80, 0x3f8fff) AM_WRITE(atarimo_0_slipram_w) AM_BASE(&atarimo_0_slipram)
+	AM_RANGE(0x3f9000, 0x3fffff) AM_WRITE(MWA16_RAM)
+ADDRESS_MAP_END
 
 
-static MEMORY_WRITE16_START( main_writemem )
-	{ 0x000000, 0x0bffff, MWA16_ROM },
-	{ 0x100000, 0x10ffff, MWA16_RAM },
-	{ 0x120000, 0x120fff, atarigen_eeprom_w, &atarigen_eeprom, &atarigen_eeprom_size },
-	{ 0x260040, 0x260041, atarigen_sound_w },
-	{ 0x260050, 0x260051, latch_w },
-	{ 0x260060, 0x260061, atarigen_eeprom_enable_w },
-	{ 0x2a0000, 0x2a0001, watchdog_reset16_w },
-	{ 0x3e0000, 0x3e0fff, atarigen_666_paletteram_w, &paletteram16 },
-	{ 0x3effc0, 0x3effff, atarivc_w, &atarivc_data },
-	{ 0x3f0000, 0x3f1fff, atarigen_playfield2_latched_msb_w, &atarigen_playfield2 },
-	{ 0x3f2000, 0x3f3fff, atarigen_playfield_latched_lsb_w, &atarigen_playfield },
-	{ 0x3f4000, 0x3f5fff, atarigen_playfield_dual_upper_w, &atarigen_playfield_upper },
-	{ 0x3f6000, 0x3f7fff, atarimo_0_spriteram_w, &atarimo_0_spriteram },
-	{ 0x3f8000, 0x3f8fef, atarigen_alpha_w, &atarigen_alpha },
-	{ 0x3f8f00, 0x3f8f7f, MWA16_RAM, &atarivc_eof_data },
-	{ 0x3f8f80, 0x3f8fff, atarimo_0_slipram_w, &atarimo_0_slipram },
-	{ 0x3f9000, 0x3fffff, MWA16_RAM },
-MEMORY_END
-
-
-static MEMORY_READ16_START( mm2_readmem )
-	{ 0x000000, 0x07ffff, MRA16_ROM },
-	{ 0x600000, 0x600001, /*600000*/ input_port_0_word_r },
-	{ 0x600002, 0x600003, /*600002*/ input_port_1_word_r },
-	{ 0x600010, 0x600011, /*600010*/ special_port2_r },
-	{ 0x600012, 0x600013, /*600012*/ input_port_3_word_r },
-	{ 0x600020, 0x600021, /*600020*/ input_port_4_word_r},
-	{ 0x600030, 0x600031, atarigen_sound_r },
-	{ 0x601000, 0x601fff, atarigen_eeprom_r },
-	{ 0x7c0000, 0x7c03ff, MRA16_RAM },
-	{ 0x7cffc0, 0x7cffff, atarivc_r },
-	{ 0x7d0000, 0x7d7fff, MRA16_RAM },
-	{ 0x7d8000, 0x7d9fff, MRA16_RAM },
-	{ 0x7da000, 0x7dbeff, MRA16_RAM },
-	{ 0x7dbf00, 0x7dbf7f, MRA16_RAM },
-	{ 0x7dbf80, 0x7dbfff, MRA16_RAM },
-	{ 0x7f8000, 0x7fbfff, MRA16_RAM },
-MEMORY_END
-
-
-static MEMORY_WRITE16_START( mm2_writemem )
-	{ 0x000000, 0x07ffff, MWA16_ROM },
-	{ 0x600040, 0x600041, atarigen_sound_w  },
-	{ 0x600050, 0x600051, mm2_latch_w },
-	{ 0x600060, 0x600061, atarigen_eeprom_enable_w },
-	{ 0x601000, 0x601fff, atarigen_eeprom_w, &atarigen_eeprom, &atarigen_eeprom_size },
-	{ 0x607000, 0x607000, MWA16_NOP },
-	{ 0x7c0000, 0x7c03ff, atarigen_expanded_666_paletteram_w, &paletteram16 },
-	{ 0x7cffc0, 0x7cffff, atarivc_w, &atarivc_data },
-	{ 0x7d0000, 0x7d7fff, MWA16_RAM },
-	{ 0x7d8000, 0x7d9fff, atarigen_playfield_latched_lsb_w, &atarigen_playfield },
-	{ 0x7da000, 0x7dbeff, atarimo_0_spriteram_w, &atarimo_0_spriteram },
-	{ 0x7dbf00, 0x7dbf7f, MWA16_RAM, &atarivc_eof_data },
-	{ 0x7dbf80, 0x7dbfff, atarimo_0_slipram_w, &atarimo_0_slipram },
-	{ 0x7f8000, 0x7fbfff, MWA16_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( mm2_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x600000, 0x600001) AM_READ(input_port_0_word_r) /*600000*/
+	AM_RANGE(0x600002, 0x600003) AM_READ(input_port_1_word_r) /*600002*/
+	AM_RANGE(0x600010, 0x600011) AM_READ(special_port2_r) /*600010*/
+	AM_RANGE(0x600012, 0x600013) AM_READ(input_port_3_word_r) /*600012*/
+	AM_RANGE(0x600020, 0x600021) AM_READ(input_port_4_word_r) /*600020*/
+	AM_RANGE(0x600030, 0x600031) AM_READ(atarigen_sound_r)
+	AM_RANGE(0x600040, 0x600041) AM_WRITE(atarigen_sound_w)
+	AM_RANGE(0x600050, 0x600051) AM_WRITE(mm2_latch_w)
+	AM_RANGE(0x600060, 0x600061) AM_WRITE(atarigen_eeprom_enable_w)
+	AM_RANGE(0x601000, 0x601fff) AM_READWRITE(atarigen_eeprom_r, atarigen_eeprom_w) AM_BASE(&atarigen_eeprom) AM_SIZE(&atarigen_eeprom_size)
+	AM_RANGE(0x607000, 0x607001) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0x7c0000, 0x7c03ff) AM_READWRITE(MRA16_RAM, atarigen_expanded_666_paletteram_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x7cffc0, 0x7cffff) AM_READWRITE(atarivc_r, atarivc_w) AM_BASE(&atarivc_data)
+	AM_RANGE(0x7d0000, 0x7d7fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x7d8000, 0x7d9fff) AM_READWRITE(MRA16_RAM, atarigen_playfield_latched_lsb_w) AM_BASE(&atarigen_playfield)
+	AM_RANGE(0x7da000, 0x7dbeff) AM_READWRITE(MRA16_RAM, atarimo_0_spriteram_w) AM_BASE(&atarimo_0_spriteram)
+	AM_RANGE(0x7dbf00, 0x7dbf7f) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&atarivc_eof_data)
+	AM_RANGE(0x7dbf80, 0x7dbfff) AM_READWRITE(MRA16_RAM, atarimo_0_slipram_w) AM_BASE(&atarimo_0_slipram)
+	AM_RANGE(0x7f8000, 0x7fbfff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+ADDRESS_MAP_END
 
 
 /*************************************
@@ -392,7 +369,7 @@ static MACHINE_DRIVER_START( batman )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, ATARI_CLOCK_14MHz)
-	MDRV_CPU_MEMORY(main_readmem,main_writemem)
+	MDRV_CPU_PROGRAM_MAP(main_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -420,7 +397,7 @@ static MACHINE_DRIVER_START( marblmd2 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, ATARI_CLOCK_14MHz)
-	MDRV_CPU_MEMORY(mm2_readmem,mm2_writemem)
+	MDRV_CPU_PROGRAM_MAP(mm2_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)

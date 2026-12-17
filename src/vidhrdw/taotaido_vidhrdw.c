@@ -9,6 +9,7 @@ zooming might be wrong (only used on title logo?)
 */
 
 #include "driver.h"
+#include "state.h"
 
 static data16_t taotaido_sprite_character_bank_select[8];
 static data16_t taotaido_video_bank_select[8];
@@ -194,6 +195,13 @@ UINT32 taotaido_tilemap_scan_rows( UINT32 col, UINT32 row, UINT32 num_cols, UINT
 	return row*0x40 + (col&0x3f) + ((col&0x40)<<6);
 }
 
+static void taotaido_video_postload(void)
+{
+	tilemap_mark_all_tiles_dirty(bg_tilemap);
+}
+
+void taotaido_driver_register_state(void);
+
 VIDEO_START(taotaido)
 {
 	bg_tilemap = tilemap_create(taotaido_bg_tile_info,taotaido_tilemap_scan_rows,TILEMAP_OPAQUE,     16,16,128,64);
@@ -203,6 +211,15 @@ VIDEO_START(taotaido)
 
 	taotaido_spriteram2_old = auto_malloc(0x10000);
 	taotaido_spriteram2_older = auto_malloc(0x10000);
+
+	state_save_register_UINT16("taotaido", 0, "sprite_character_bank_select", taotaido_sprite_character_bank_select, 8);
+	state_save_register_UINT16("taotaido", 0, "video_bank_select", taotaido_video_bank_select, 8);
+	state_save_register_UINT16("taotaido", 0, "spriteram_old", taotaido_spriteram_old, 0x2000/2);
+	state_save_register_UINT16("taotaido", 0, "spriteram_older", taotaido_spriteram_older, 0x2000/2);
+	state_save_register_UINT16("taotaido", 0, "spriteram2_old", taotaido_spriteram2_old, 0x10000/2);
+	state_save_register_UINT16("taotaido", 0, "spriteram2_older", taotaido_spriteram2_older, 0x10000/2);
+	state_save_register_func_postload(taotaido_video_postload);
+	taotaido_driver_register_state();
 
 	return 0;
 }

@@ -32,6 +32,9 @@ extern size_t spriteram_3_size;
 extern data8_t *dirtybuffer;
 extern data16_t *dirtybuffer16;
 extern data32_t *dirtybuffer32;
+
+void video_generic_dirty_postload(void);
+void video_generic_register_state(void);
 extern struct mame_bitmap *tmpbitmap;
 
 
@@ -41,20 +44,20 @@ void video_stop_generic(void);
 void video_stop_generic_bitmapped(void);
 VIDEO_UPDATE( generic_bitmapped );
 
-READ_HANDLER( videoram_r );
-READ_HANDLER( colorram_r );
-WRITE_HANDLER( videoram_w );
-WRITE_HANDLER( colorram_w );
-READ_HANDLER( spriteram_r );
-WRITE_HANDLER( spriteram_w );
+READ8_HANDLER( videoram_r );
+READ8_HANDLER( colorram_r );
+WRITE8_HANDLER( videoram_w );
+WRITE8_HANDLER( colorram_w );
+READ8_HANDLER( spriteram_r );
+WRITE8_HANDLER( spriteram_w );
 READ16_HANDLER( spriteram16_r );
 WRITE16_HANDLER( spriteram16_w );
-READ_HANDLER( spriteram_2_r );
-WRITE_HANDLER( spriteram_2_w );
-WRITE_HANDLER( buffer_spriteram_w );
+READ8_HANDLER( spriteram_2_r );
+WRITE8_HANDLER( spriteram_2_w );
+WRITE8_HANDLER( buffer_spriteram_w );
 WRITE16_HANDLER( buffer_spriteram16_w );
 WRITE32_HANDLER( buffer_spriteram32_w );
-WRITE_HANDLER( buffer_spriteram_2_w );
+WRITE8_HANDLER( buffer_spriteram_2_w );
 WRITE16_HANDLER( buffer_spriteram16_2_w );
 WRITE32_HANDLER( buffer_spriteram32_2_w );
 void buffer_spriteram(unsigned char *ptr,int length);

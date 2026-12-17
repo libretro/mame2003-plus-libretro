@@ -9,6 +9,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 
@@ -16,8 +17,13 @@
 UINT8 *iremm15_chargen;
 static int bottomline;
 
+void skychut_video_register_state(void)
+{
+	state_save_register_int("skychut", 0, "bottomline", &bottomline);
+}
 
-WRITE_HANDLER( skychut_colorram_w )
+
+WRITE8_HANDLER( skychut_colorram_w )
 {
 	if (colorram[offset] != data)
 	{
@@ -27,7 +33,7 @@ WRITE_HANDLER( skychut_colorram_w )
 	}
 }
 
-WRITE_HANDLER( skychut_ctrl_w )
+WRITE8_HANDLER( skychut_ctrl_w )
 {
 /*usrintf_showmessage("%02x",data);*/
 

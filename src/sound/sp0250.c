@@ -16,6 +16,7 @@
 
 #include <math.h>
 #include "driver.h"
+#include "state.h"
 #include "cpuintrf.h"
 
 enum { MAIN_CLOCK = 10000 };
@@ -174,6 +175,29 @@ int sp0250_sh_start( const struct MachineSound *msound )
 
 	sp0250.stream = stream_init("SP0250", intf->volume, MAIN_CLOCK, 0, sp0250_update);
 
+	{
+		int i;
+		const char *n = "sp0250";
+		state_save_register_INT16(n, 0, "amp", &sp0250.amp, 1);
+		state_save_register_UINT8(n, 0, "pitch", &sp0250.pitch, 1);
+		state_save_register_UINT8(n, 0, "repeat", &sp0250.repeat, 1);
+		state_save_register_UINT8(n, 0, "pcount", &sp0250.pcount, 1);
+		state_save_register_UINT8(n, 0, "rcount", &sp0250.rcount, 1);
+		state_save_register_UINT8(n, 0, "pcounto", &sp0250.pcounto, 1);
+		state_save_register_UINT8(n, 0, "rcounto", &sp0250.rcounto, 1);
+		state_save_register_UINT32(n, 0, "RNG", &sp0250.RNG, 1);
+		state_save_register_int(n, 0, "voiced", &sp0250.voiced);
+		state_save_register_UINT8(n, 0, "fifo", sp0250.fifo, 15);
+		state_save_register_int(n, 0, "fifo_pos", &sp0250.fifo_pos);
+		for (i = 0; i < 6; i++)
+		{
+			state_save_register_INT16(n, i, "filter_F", &sp0250.filter[i].F, 1);
+			state_save_register_INT16(n, i, "filter_B", &sp0250.filter[i].B, 1);
+			state_save_register_INT16(n, i, "filter_z1", &sp0250.filter[i].z1, 1);
+			state_save_register_INT16(n, i, "filter_z2", &sp0250.filter[i].z2, 1);
+		}
+	}
+
 	return 0;
 }
 
@@ -182,7 +206,7 @@ void sp0250_sh_stop( void )
 }
 
 
-WRITE_HANDLER( sp0250_w )
+WRITE8_HANDLER( sp0250_w )
 {
 	if(sp0250.fifo_pos != 15) {
 		sp0250.fifo[sp0250.fifo_pos++] = data;

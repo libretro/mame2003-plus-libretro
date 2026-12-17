@@ -66,6 +66,11 @@ static INT16 backgroundwave[32] =
 };
 
 static int channelnoise,channelshoot,channellfo;
+
+static INT32 ss_ch_playing[2], ss_ch_looping[2], ss_ch_paused[2];
+static UINT32 ss_ch_pos[2];
+static void galaxian_sound_presave(void);
+static void galaxian_sound_postload(void);
 static int tone_stream;
 
 static void lfo_timer_cb(int param);
@@ -103,14 +108,14 @@ static void tone_update(int ch, INT16 *buffer, int length)
 	}
 }
 
-WRITE_HANDLER( galaxian_pitch_w )
+WRITE8_HANDLER( galaxian_pitch_w )
 {
 	stream_update(tone_stream,0);
 
 	pitch = data;
 }
 
-WRITE_HANDLER( galaxian_vol_w )
+WRITE8_HANDLER( galaxian_vol_w )
 {
 	stream_update(tone_stream,0);
 
@@ -128,7 +133,7 @@ static void noise_timer_cb(int param)
 	}
 }
 
-WRITE_HANDLER( galaxian_noise_enable_w )
+WRITE8_HANDLER( galaxian_noise_enable_w )
 {
 #if SAMPLES
 	if (deathsampleloaded)
@@ -158,7 +163,7 @@ WRITE_HANDLER( galaxian_noise_enable_w )
 	}
 }
 
-WRITE_HANDLER( galaxian_shoot_enable_w )
+WRITE8_HANDLER( galaxian_shoot_enable_w )
 {
 	if( data & 1 && !(last_port2 & 1) )
 	{
@@ -497,11 +502,56 @@ static int galaxian_sh_start(const struct MachineSound *msound)
 	state_save_register_INT32("galaxian_sound", 0, "tone_counter",  (INT32 *)&tone_counter, 1);
 	state_save_register_INT32("galaxian_sound", 0, "tone_countdown",(INT32 *)&tone_countdown, 1);
 	state_save_register_INT32("galaxian_sound", 0, "lfobit",        (INT32 *)lfobit, 4);
+	state_save_register_INT32("galaxian_sound", 0, "ch_playing",    ss_ch_playing, 2);
+	state_save_register_INT32("galaxian_sound", 0, "ch_looping",    ss_ch_looping, 2);
+	state_save_register_INT32("galaxian_sound", 0, "ch_paused",     ss_ch_paused, 2);
+	state_save_register_UINT32("galaxian_sound", 0, "ch_pos",       ss_ch_pos, 2);
+	state_save_register_func_presave(galaxian_sound_presave);
+	state_save_register_func_postload(galaxian_sound_postload);
 
 	return 0;
 }
 
 
+
+static void galaxian_sound_presave(void)
+{
+	mixer_get_sample_state(channelshoot, &ss_ch_playing[0], &ss_ch_looping[0], &ss_ch_paused[0], &ss_ch_pos[0]);
+	mixer_get_sample_state(channelnoise, &ss_ch_playing[1], &ss_ch_looping[1], &ss_ch_paused[1], &ss_ch_pos[1]);
+}
+
+static void galaxian_sound_postload(void)
+{
+	void *data;
+	int len, is16;
+
+	if (Machine->sample_rate == 0)
+		return;
+
+	if (ss_ch_looping[0])
+		{ data = shootwave; len = SHOOT_LENGTH; is16 = 1; }
+#if SAMPLES
+	else if (shootsampleloaded)
+	{
+		data = Machine->samples->sample[0]->data;
+		len = Machine->samples->sample[0]->length;
+		is16 = Machine->samples->sample[0]->resolution != 8;
+	}
+#endif
+	else
+		{ data = shootwave; len = NEW_SHOOT ? shoot_length : SHOOT_LENGTH; is16 = 1; }
+	mixer_restore_sample(channelshoot, data, len, is16, ss_ch_pos[0], ss_ch_playing[0], ss_ch_looping[0], ss_ch_paused[0]);
+
+#if SAMPLES
+	if (deathsampleloaded && !ss_ch_looping[1])
+		mixer_restore_sample(channelnoise, Machine->samples->sample[1]->data, Machine->samples->sample[1]->length,
+				Machine->samples->sample[1]->resolution != 8,
+				ss_ch_pos[1], ss_ch_playing[1], ss_ch_looping[1], ss_ch_paused[1]);
+	else
+#endif
+		mixer_restore_sample(channelnoise, noisewave, NOISE_LENGTH, 1,
+				ss_ch_pos[1], ss_ch_playing[1], ss_ch_looping[1], ss_ch_paused[1]);
+}
 
 static void galaxian_sh_stop(void)
 {
@@ -512,7 +562,7 @@ static void galaxian_sh_stop(void)
 	mixer_stop_sample(channellfo+2);
 }
 
-WRITE_HANDLER( galaxian_background_enable_w )
+WRITE8_HANDLER( galaxian_background_enable_w )
 {
 	mixer_set_volume(channellfo+offset,(data & 1) ? 100 : 0);
 }
@@ -525,7 +575,7 @@ static void lfo_timer_cb(int param)
 		freq = MAXFREQ;
 }
 
-WRITE_HANDLER( galaxian_lfo_freq_w )
+WRITE8_HANDLER( galaxian_lfo_freq_w )
 {
 #if NEW_LFO
 

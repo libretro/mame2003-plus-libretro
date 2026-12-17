@@ -19,7 +19,7 @@ extern int colorbank;
 
 VIDEO_START( mjsister );
 VIDEO_UPDATE( mjsister );
-WRITE_HANDLER( mjsister_videoram_w );
+WRITE8_HANDLER( mjsister_videoram_w );
 
 static int mjsister_input_sel1;
 static int mjsister_input_sel2;
@@ -42,12 +42,12 @@ static void dac_callback(int param)
 		dac_busy = 0;
 }
 
-static WRITE_HANDLER( mjsister_dac_adr_s_w )
+static WRITE8_HANDLER( mjsister_dac_adr_s_w )
 {
 	dac_adr_s = data;
 }
 
-static WRITE_HANDLER( mjsister_dac_adr_e_w )
+static WRITE8_HANDLER( mjsister_dac_adr_e_w )
 {
 	dac_adr_e = data;
 	dac_adr = dac_adr_s << 8;
@@ -60,12 +60,12 @@ static WRITE_HANDLER( mjsister_dac_adr_e_w )
 
 static MACHINE_INIT( mjsister )
 {
+	memory_configure_bank(1, 0, 4, memory_region(REGION_CPU1) + 0x10000, 0x8000);
 	dac_busy = 0;
 }
 
-static WRITE_HANDLER( mjsister_banksel1_w )
+static WRITE8_HANDLER( mjsister_banksel1_w )
 {
-	data8_t *BANKROM = memory_region(REGION_CPU1);
 	int tmp = colorbank;
 
 	switch (data)
@@ -96,12 +96,11 @@ static WRITE_HANDLER( mjsister_banksel1_w )
 	if (tmp != colorbank)
 		mjsister_screen_redraw = 1;
 
-	cpu_setbank(1,&BANKROM[rombank0*0x10000+rombank1*0x8000]+0x10000);
+	memory_set_bank(1, rombank0 * 2 + rombank1);
 }
 
-static WRITE_HANDLER( mjsister_banksel2_w )
+static WRITE8_HANDLER( mjsister_banksel2_w )
 {
-	data8_t *BANKROM = memory_region(REGION_CPU1);
 
 	switch (data)
 	{
@@ -115,20 +114,20 @@ static WRITE_HANDLER( mjsister_banksel2_w )
 			log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x p31_w:%02x\n",activecpu_get_pc(),data);
 	}
 
-	cpu_setbank(1,&BANKROM[rombank0*0x10000+rombank1*0x8000]+0x10000);
+	memory_set_bank(1, rombank0 * 2 + rombank1);
 }
 
-static WRITE_HANDLER( mjsister_input_sel1_w )
+static WRITE8_HANDLER( mjsister_input_sel1_w )
 {
 	mjsister_input_sel1 = data;
 }
 
-static WRITE_HANDLER( mjsister_input_sel2_w )
+static WRITE8_HANDLER( mjsister_input_sel2_w )
 {
 	mjsister_input_sel2 = data;
 }
 
-static READ_HANDLER( mjsister_keys_r )
+static READ8_HANDLER( mjsister_keys_r )
 {
 	int p,i,ret = 0;
 
@@ -146,35 +145,27 @@ static READ_HANDLER( mjsister_keys_r )
 
 /****************************************************************************/
 
-static MEMORY_READ_START( mjsister_readmem )
-	{ 0x0000, 0x77ff, MRA_ROM },
-	{ 0x7800, 0x7fff, MRA_RAM },
-	{ 0x8000, 0xffff, MRA_BANK1 },
-MEMORY_END
+static ADDRESS_MAP_START( mjsister_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x77ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x7800, 0x7fff) AM_RAM
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_BANK1, mjsister_videoram_w)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( mjsister_writemem )
-	{ 0x0000, 0x77ff, MWA_ROM },
-	{ 0x7800, 0x7fff, MWA_RAM },
-	{ 0x8000, 0xffff, mjsister_videoram_w },
-MEMORY_END
-
-static PORT_READ_START( mjsister_readport )
-	{ 0x11, 0x11, AY8910_read_port_0_r },
-	{ 0x20, 0x20, mjsister_keys_r },
-	{ 0x21, 0x21, input_port_2_r },
-PORT_END
-
-static PORT_WRITE_START( mjsister_writeport )
-	{ 0x00, 0x01, IOWP_NOP }, /* HD46505? */
-	{ 0x10, 0x10, AY8910_control_port_0_w },
-	{ 0x12, 0x12, AY8910_write_port_0_w },
-	{ 0x30, 0x30, mjsister_banksel1_w },
-	{ 0x31, 0x31, mjsister_banksel2_w },
-	{ 0x32, 0x32, mjsister_input_sel1_w },
-	{ 0x33, 0x33, mjsister_input_sel2_w },
-	{ 0x34, 0x34, mjsister_dac_adr_s_w },
-	{ 0x35, 0x35, mjsister_dac_adr_e_w },
-PORT_END
+static ADDRESS_MAP_START( mjsister_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x01) AM_WRITE(MWA8_NOP) /* HD46505? */
+	AM_RANGE(0x10, 0x10) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x11, 0x11) AM_READ(AY8910_read_port_0_r)
+	AM_RANGE(0x12, 0x12) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x20, 0x20) AM_READ(mjsister_keys_r)
+	AM_RANGE(0x21, 0x21) AM_READ(input_port_2_r)
+	AM_RANGE(0x30, 0x30) AM_WRITE(mjsister_banksel1_w)
+	AM_RANGE(0x31, 0x31) AM_WRITE(mjsister_banksel2_w)
+	AM_RANGE(0x32, 0x32) AM_WRITE(mjsister_input_sel1_w)
+	AM_RANGE(0x33, 0x33) AM_WRITE(mjsister_input_sel2_w)
+	AM_RANGE(0x34, 0x34) AM_WRITE(mjsister_dac_adr_s_w)
+	AM_RANGE(0x35, 0x35) AM_WRITE(mjsister_dac_adr_e_w)
+ADDRESS_MAP_END
 
 /****************************************************************************/
 
@@ -313,8 +304,8 @@ static MACHINE_DRIVER_START( mjsister )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, MCLK/2) /* 6.000 MHz */
-	MDRV_CPU_MEMORY(mjsister_readmem,mjsister_writemem)
-	MDRV_CPU_PORTS(mjsister_readport,mjsister_writeport)
+	MDRV_CPU_PROGRAM_MAP(mjsister_map, 0)
+	MDRV_CPU_IO_MAP(mjsister_portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,2)
 
 	MDRV_FRAMES_PER_SECOND(60)

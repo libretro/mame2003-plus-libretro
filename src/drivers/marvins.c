@@ -25,6 +25,7 @@ AT08XX03:
 */
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "cpu/z80/z80.h"
 #include "snk.h"
@@ -38,17 +39,17 @@ AT08XX03:
 **
 ***************************************************************************/
 
-extern READ_HANDLER( marvins_background_ram_r );
-extern WRITE_HANDLER( marvins_background_ram_w );
+extern READ8_HANDLER( marvins_background_ram_r );
+extern WRITE8_HANDLER( marvins_background_ram_w );
 
-extern READ_HANDLER( marvins_foreground_ram_r );
-extern WRITE_HANDLER( marvins_foreground_ram_w );
+extern READ8_HANDLER( marvins_foreground_ram_r );
+extern WRITE8_HANDLER( marvins_foreground_ram_w );
 
-extern READ_HANDLER( marvins_text_ram_r );
-extern WRITE_HANDLER( marvins_text_ram_w );
+extern READ8_HANDLER( marvins_text_ram_r );
+extern WRITE8_HANDLER( marvins_text_ram_w );
 
-extern READ_HANDLER( marvins_spriteram_r );
-extern WRITE_HANDLER( marvins_spriteram_w );
+extern READ8_HANDLER( marvins_spriteram_r );
+extern WRITE8_HANDLER( marvins_spriteram_w );
 
 
 /***************************************************************************
@@ -61,7 +62,7 @@ extern VIDEO_START( marvins );
 extern VIDEO_UPDATE( marvins );
 extern VIDEO_UPDATE( madcrash );
 
-extern WRITE_HANDLER( marvins_palette_bank_w );
+extern WRITE8_HANDLER( marvins_palette_bank_w );
 
 
 /***************************************************************************
@@ -96,9 +97,14 @@ extern WRITE_HANDLER( marvins_palette_bank_w );
 **
 ***************************************************************************/
 
-extern WRITE_HANDLER( snkwave_w );
+extern WRITE8_HANDLER( snkwave_w );
 
 static int sound_cpu_busy;
+
+void marvins_driver_register_state(void)
+{
+	state_save_register_int("marvins", 0, "sound_cpu_busy", &sound_cpu_busy);
+}
 
 static struct namco_interface snkwave_interface =
 {
@@ -125,51 +131,47 @@ static void init_sound( int busy_bit )
 	sound_cpu_busy = 0;
 }
 
-static WRITE_HANDLER( sound_command_w )
+static WRITE8_HANDLER( sound_command_w )
 {
 	sound_cpu_busy = snk_sound_busy_bit;
 	soundlatch_w(0, data);
-	cpu_set_irq_line(2, 0, HOLD_LINE);
+	cpunum_set_input_line(2, 0, HOLD_LINE);
 }
 
-static READ_HANDLER( sound_command_r )
+static READ8_HANDLER( sound_command_r )
 {
 	sound_cpu_busy = 0;
 	return(soundlatch_r(0));
 }
 
-static READ_HANDLER( sound_nmi_ack_r )
+static READ8_HANDLER( sound_nmi_ack_r )
 {
-	cpu_set_nmi_line(2, CLEAR_LINE);
+	cpunum_set_input_line(2, INPUT_LINE_NMI, CLEAR_LINE);
 	return 0;
 }
 
 /* this input port has one of its bits mapped to sound CPU status */
-static READ_HANDLER( marvins_port_0_r )
+static READ8_HANDLER( marvins_port_0_r )
 {
 	return(input_port_0_r(0) | sound_cpu_busy);
 }
 
-static MEMORY_READ_START( readmem_sound )
-	{ 0x0000, 0x3fff, MRA_ROM },
-	{ 0x4000, 0x4000, sound_command_r },
-	{ 0xa000, 0xa000, sound_nmi_ack_r },
-	{ 0xe000, 0xe7ff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( map_sound, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM) AM_BASE(&namco_wavedata)	/* silly hack - this shouldn't be here */
+	AM_RANGE(0x4000, 0x4000) AM_READ(sound_command_r)
+	AM_RANGE(0x8000, 0x8000) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x8001, 0x8001) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x8002, 0x8007) AM_WRITE(snkwave_w)
+	AM_RANGE(0x8008, 0x8008) AM_WRITE(AY8910_control_port_1_w)
+	AM_RANGE(0x8009, 0x8009) AM_WRITE(AY8910_write_port_1_w)
+	AM_RANGE(0xa000, 0xa000) AM_READ(sound_nmi_ack_r)
+	AM_RANGE(0xe000, 0xe7ff) AM_RAM
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem_sound )
-	{ 0x0000, 0x3fff, MWA_ROM, &namco_wavedata },	/* silly hack - this shouldn't be here */
-	{ 0x8000, 0x8000, AY8910_control_port_0_w },
-	{ 0x8001, 0x8001, AY8910_write_port_0_w },
-	{ 0x8002, 0x8007, snkwave_w },
-	{ 0x8008, 0x8008, AY8910_control_port_1_w },
-	{ 0x8009, 0x8009, AY8910_write_port_1_w },
-	{ 0xe000, 0xe7ff, MWA_RAM },
-MEMORY_END
-
-static PORT_READ_START( readport_sound )
-	{ 0x0000, 0x0000, MRA_NOP },
-PORT_END
+static ADDRESS_MAP_START( sound_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x0000, 0x0000) AM_READ(MRA8_NOP)
+ADDRESS_MAP_END
 
 
 /***************************************************************************
@@ -183,90 +185,64 @@ PORT_END
 **
 ***************************************************************************/
 
-static MEMORY_READ_START( marvins_readmem_CPUA )
-	{ 0x0000, 0x5fff, MRA_ROM },
-	{ 0x8000, 0x8000, marvins_port_0_r },	/* coin input, start, sound CPU status */
-	{ 0x8100, 0x8100, input_port_1_r },		/* player #1 controls */
-	{ 0x8200, 0x8200, input_port_2_r },		/* player #2 controls */
-	{ 0x8400, 0x8400, input_port_3_r },		/* dipswitch#1 */
-	{ 0x8500, 0x8500, input_port_4_r },		/* dipswitch#2 */
-	{ 0x8700, 0x8700, snk_cpuB_nmi_trigger_r },
-	{ 0x8000, 0xffff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( marvins_map_CPUA, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x5fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x6000, 0x6000) AM_WRITE(marvins_palette_bank_w)
+	AM_RANGE(0x8000, 0x8000) AM_READ(marvins_port_0_r)	/* coin input, start, sound CPU status */
+	AM_RANGE(0x8100, 0x8100) AM_READ(input_port_1_r)		/* player #1 controls */
+	AM_RANGE(0x8200, 0x8200) AM_READ(input_port_2_r)		/* player #2 controls */
+	AM_RANGE(0x8300, 0x8300) AM_WRITE(sound_command_w)
+	AM_RANGE(0x8400, 0x8400) AM_READ(input_port_3_r)		/* dipswitch#1 */
+	AM_RANGE(0x8500, 0x8500) AM_READ(input_port_4_r)		/* dipswitch#2 */
+	AM_RANGE(0x8600, 0x8600) AM_WRITE(MWA8_RAM)	/* video attribute*/
+	AM_RANGE(0x8700, 0x8700) AM_READWRITE(snk_cpuB_nmi_trigger_r, snk_cpuA_nmi_ack_w)
+	AM_RANGE(0x8000, 0xffff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xc000, 0xcfff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram)
+	AM_RANGE(0xd000, 0xdfff) AM_WRITE(marvins_background_ram_w) AM_BASE(&spriteram_3)
+	AM_RANGE(0xe000, 0xefff) AM_WRITE(marvins_foreground_ram_w) AM_BASE(&spriteram_2)
+	AM_RANGE(0xf000, 0xffff) AM_WRITE(marvins_text_ram_w) AM_BASE(&videoram)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( marvins_writemem_CPUA )
-	{ 0x0000, 0x5fff, MWA_ROM },
-	{ 0x6000, 0x6000, marvins_palette_bank_w },
-	{ 0x8300, 0x8300, sound_command_w },
-	{ 0x8600, 0x8600, MWA_RAM },	/* video attribute*/
-	{ 0x8700, 0x8700, snk_cpuA_nmi_ack_w },
-	{ 0xc000, 0xcfff, MWA_RAM, &spriteram },
-	{ 0xd000, 0xdfff, marvins_background_ram_w, &spriteram_3 },
-	{ 0xe000, 0xefff, marvins_foreground_ram_w, &spriteram_2 },
-	{ 0xf000, 0xffff, marvins_text_ram_w, &videoram },
-MEMORY_END
-
-static MEMORY_READ_START( marvins_readmem_CPUB )
-	{ 0x0000, 0x5fff, MRA_ROM },
-	{ 0x8700, 0x8700, snk_cpuA_nmi_trigger_r },
-	{ 0xc000, 0xcfff, marvins_spriteram_r },
-	{ 0xd000, 0xdfff, marvins_background_ram_r },
-	{ 0xe000, 0xefff, marvins_foreground_ram_r },
-	{ 0xf000, 0xffff, marvins_text_ram_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( marvins_writemem_CPUB )
-	{ 0x0000, 0x5fff, MWA_ROM },
-	{ 0x8700, 0x8700, snk_cpuB_nmi_ack_w },
-	{ 0xc000, 0xcfff, marvins_spriteram_w },
-	{ 0xd000, 0xdfff, marvins_background_ram_w },
-	{ 0xe000, 0xefff, marvins_foreground_ram_w },
-	{ 0xf000, 0xffff, marvins_text_ram_w },
-MEMORY_END
+static ADDRESS_MAP_START( marvins_map_CPUB, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x5fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8700, 0x8700) AM_READWRITE(snk_cpuA_nmi_trigger_r, snk_cpuB_nmi_ack_w)
+	AM_RANGE(0xc000, 0xcfff) AM_READWRITE(marvins_spriteram_r, marvins_spriteram_w)
+	AM_RANGE(0xd000, 0xdfff) AM_READWRITE(marvins_background_ram_r, marvins_background_ram_w)
+	AM_RANGE(0xe000, 0xefff) AM_READWRITE(marvins_foreground_ram_r, marvins_foreground_ram_w)
+	AM_RANGE(0xf000, 0xffff) AM_READWRITE(marvins_text_ram_r, marvins_text_ram_w)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( madcrash_readmem_CPUA )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x8000, marvins_port_0_r },	/* coin input, start, sound CPU status */
-	{ 0x8100, 0x8100, input_port_1_r },		/* player #1 controls */
-	{ 0x8200, 0x8200, input_port_2_r },		/* player #2 controls */
-	{ 0x8400, 0x8400, input_port_3_r },		/* dipswitch#1 */
-	{ 0x8500, 0x8500, input_port_4_r },		/* dipswitch#2 */
-	{ 0x8700, 0x8700, snk_cpuB_nmi_trigger_r },
-	{ 0x8000, 0xffff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( madcrash_writemem_CPUA )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8300, 0x8300, sound_command_w },
-	{ 0x8600, 0x86ff, MWA_RAM },	/* video attribute*/
-	{ 0x8700, 0x8700, snk_cpuA_nmi_ack_w },
+static ADDRESS_MAP_START( madcrash_map_CPUA, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x8000) AM_READ(marvins_port_0_r)	/* coin input, start, sound CPU status */
+	AM_RANGE(0x8100, 0x8100) AM_READ(input_port_1_r)		/* player #1 controls */
+	AM_RANGE(0x8200, 0x8200) AM_READ(input_port_2_r)		/* player #2 controls */
+	AM_RANGE(0x8300, 0x8300) AM_WRITE(sound_command_w)
+	AM_RANGE(0x8400, 0x8400) AM_READ(input_port_3_r)		/* dipswitch#1 */
+	AM_RANGE(0x8500, 0x8500) AM_READ(input_port_4_r)		/* dipswitch#2 */
+	AM_RANGE(0x8600, 0x86ff) AM_WRITE(MWA8_RAM)	/* video attribute*/
+	AM_RANGE(0x8700, 0x8700) AM_READWRITE(snk_cpuB_nmi_trigger_r, snk_cpuA_nmi_ack_w)
+	AM_RANGE(0x8000, 0xffff) AM_READ(MRA8_RAM)
 /*	{ 0xc800, 0xc800, marvins_palette_bank_w },	*/ /* palette bank switch (c8f1 for Vanguard)*/
-	{ 0xc800, 0xc8ff, MWA_RAM },
-	{ 0xc000, 0xcfff, MWA_RAM, &spriteram },
-	{ 0xd000, 0xdfff, marvins_background_ram_w, &spriteram_3 },
-	{ 0xe000, 0xefff, marvins_foreground_ram_w, &spriteram_2 },
-	{ 0xf000, 0xffff, marvins_text_ram_w, &videoram },
-MEMORY_END
+	AM_RANGE(0xc800, 0xc8ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xc000, 0xcfff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram)
+	AM_RANGE(0xd000, 0xdfff) AM_WRITE(marvins_background_ram_w) AM_BASE(&spriteram_3)
+	AM_RANGE(0xe000, 0xefff) AM_WRITE(marvins_foreground_ram_w) AM_BASE(&spriteram_2)
+	AM_RANGE(0xf000, 0xffff) AM_WRITE(marvins_text_ram_w) AM_BASE(&videoram)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( madcrash_readmem_CPUB )
-	{ 0x0000, 0x9fff, MRA_ROM },
-	{ 0xc000, 0xcfff, marvins_foreground_ram_r },
-	{ 0xd000, 0xdfff, marvins_text_ram_r },
-	{ 0xe000, 0xefff, marvins_spriteram_r },
-	{ 0xf000, 0xffff, marvins_background_ram_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( madcrash_writemem_CPUB )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8700, 0x8700, snk_cpuB_nmi_ack_w },	/* Vangaurd II */
-	{ 0x8000, 0x9fff, MWA_ROM },			/* extra ROM for Mad Crasher */
-	{ 0xa000, 0xa000, snk_cpuB_nmi_ack_w },	/* Mad Crasher */
-	{ 0xc000, 0xcfff, marvins_foreground_ram_w },
-	{ 0xd000, 0xdfff, marvins_text_ram_w },
-	{ 0xe000, 0xefff, marvins_spriteram_w },
-	{ 0xf000, 0xffff, marvins_background_ram_w },
-MEMORY_END
+static ADDRESS_MAP_START( madcrash_map_CPUB, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x9fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0x7fff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8700, 0x8700) AM_WRITE(snk_cpuB_nmi_ack_w)	/* Vangaurd II */
+	AM_RANGE(0x8000, 0x9fff) AM_WRITE(MWA8_ROM)			/* extra ROM for Mad Crasher */
+	AM_RANGE(0xa000, 0xa000) AM_WRITE(snk_cpuB_nmi_ack_w)	/* Mad Crasher */
+	AM_RANGE(0xc000, 0xcfff) AM_READWRITE(marvins_foreground_ram_r, marvins_foreground_ram_w)
+	AM_RANGE(0xd000, 0xdfff) AM_READWRITE(marvins_text_ram_r, marvins_text_ram_w)
+	AM_RANGE(0xe000, 0xefff) AM_READWRITE(marvins_spriteram_r, marvins_spriteram_w)
+	AM_RANGE(0xf000, 0xffff) AM_READWRITE(marvins_background_ram_r, marvins_background_ram_w)
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( marvins )
@@ -566,17 +542,17 @@ static MACHINE_DRIVER_START( marvins )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 3360000)	/* 3.36 MHz */
-	MDRV_CPU_MEMORY(marvins_readmem_CPUA,marvins_writemem_CPUA)
+	MDRV_CPU_PROGRAM_MAP(marvins_map_CPUA, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 3360000)	/* 3.36 MHz */
-	MDRV_CPU_MEMORY(marvins_readmem_CPUB,marvins_writemem_CPUB)
+	MDRV_CPU_PROGRAM_MAP(marvins_map_CPUB, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)	/* 4.0 MHz */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(readmem_sound,writemem_sound)
-	MDRV_CPU_PORTS(readport_sound,0)
+	MDRV_CPU_PROGRAM_MAP(map_sound, 0)
+	MDRV_CPU_IO_MAP(sound_portmap,0)
 	MDRV_CPU_PERIODIC_INT(nmi_line_assert, 244)	/* schematics show a separate 244Hz timer*/
 
 	MDRV_FRAMES_PER_SECOND(60.606060)
@@ -603,17 +579,17 @@ static MACHINE_DRIVER_START( vangrd2 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("main", Z80, 3360000)	/* 3.36 MHz */
-	MDRV_CPU_MEMORY(madcrash_readmem_CPUA,madcrash_writemem_CPUA)
+	MDRV_CPU_PROGRAM_MAP(madcrash_map_CPUA, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD_TAG("sub", Z80, 3360000)	/* 3.36 MHz */
-	MDRV_CPU_MEMORY(madcrash_readmem_CPUB,madcrash_writemem_CPUB)
+	MDRV_CPU_PROGRAM_MAP(madcrash_map_CPUB, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)	/* 4.0 MHz */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(readmem_sound,writemem_sound)
-	MDRV_CPU_PORTS(readport_sound,0)
+	MDRV_CPU_PROGRAM_MAP(map_sound, 0)
+	MDRV_CPU_IO_MAP(sound_portmap,0)
 	MDRV_CPU_PERIODIC_INT(nmi_line_assert, 244)
 
 	MDRV_FRAMES_PER_SECOND(60.606060)

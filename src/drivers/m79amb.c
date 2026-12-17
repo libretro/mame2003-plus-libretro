@@ -17,11 +17,11 @@
  *
  */
 
-WRITE_HANDLER( ramtek_videoram_w );
+WRITE8_HANDLER( ramtek_videoram_w );
 
 INTERRUPT_GEN( invaders_interrupt );
 void ramtek_sh_update(void);
-WRITE_HANDLER( ramtek_mask_w );
+WRITE8_HANDLER( ramtek_mask_w );
 
 /*
  * since these functions aren't used anywhere else, i've made them
@@ -34,42 +34,36 @@ static const int ControllerTable[32] = {
     20 , 21 , 23 , 22 , 18 , 19 , 17 , 16
 };
 
-static READ_HANDLER( gray5bit_controller0_r )
+static READ8_HANDLER( gray5bit_controller0_r )
 {
     return (input_port_2_r(0) & 0xe0) | (~ControllerTable[input_port_2_r(0) & 0x1f] & 0x1f);
 }
 
-static READ_HANDLER( gray5bit_controller1_r )
+static READ8_HANDLER( gray5bit_controller1_r )
 {
     return (input_port_3_r(0) & 0xe0) | (~ControllerTable[input_port_3_r(0) & 0x1f] & 0x1f);
 }
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x1fff, MRA_ROM },
-	{ 0x4000, 0x63ff, MRA_RAM },
-	{ 0x8000, 0x8000, input_port_0_r},
-	{ 0x8002, 0x8002, input_port_1_r},
-	{ 0x8004, 0x8004, gray5bit_controller0_r},
-	{ 0x8005, 0x8005, gray5bit_controller1_r},
-	{ 0xC000, 0xC07f, MRA_RAM},			/* ?? */
-	{ 0xC200, 0xC27f, MRA_RAM},			/* ?? */
-MEMORY_END
-
-WRITE_HANDLER( sound_w )
+WRITE8_HANDLER( sound_w )
 {
 }
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x1fff, MWA_ROM },
-	{ 0x4000, 0x43ff, MWA_RAM },
-    { 0x4400, 0x5fff, ramtek_videoram_w, &videoram },
-    { 0x6000, 0x63ff, MWA_RAM },		/* ?? */
-	{ 0x8001, 0x8001, ramtek_mask_w},
-	{ 0x8000, 0x8000, sound_w },
-	{ 0x8002, 0x8003, sound_w },
-	{ 0xC000, 0xC07f, MWA_RAM},			/* ?? */
-	{ 0xC200, 0xC27f, MWA_RAM},			/* ?? */
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x4000, 0x63ff) AM_READ(MRA8_RAM)
+	AM_RANGE(0x4000, 0x43ff) AM_WRITE(MWA8_RAM)
+    AM_RANGE(0x4400, 0x5fff) AM_WRITE(ramtek_videoram_w) AM_BASE(&videoram)
+    AM_RANGE(0x6000, 0x63ff) AM_WRITE(MWA8_RAM)		/* ?? */
+	AM_RANGE(0x8001, 0x8001) AM_WRITE(ramtek_mask_w)
+	AM_RANGE(0x8000, 0x8000) AM_READWRITE(input_port_0_r, sound_w)
+	AM_RANGE(0x8002, 0x8002) AM_READ(input_port_1_r)
+	AM_RANGE(0x8002, 0x8003) AM_WRITE(sound_w)
+	AM_RANGE(0x8004, 0x8004) AM_READ(gray5bit_controller0_r)
+	AM_RANGE(0x8005, 0x8005) AM_READ(gray5bit_controller1_r)
+	AM_RANGE(0xC000, 0xC07f) AM_RAM	/* ?? */
+	AM_RANGE(0xC200, 0xC27f) AM_RAM	/* ?? */
+	AM_RANGE(0x2000, 0x3fff) AM_ROM
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( m79amb )
@@ -121,7 +115,7 @@ static PALETTE_INIT( m79amb )
 
 static INTERRUPT_GEN( M79_interrupt )
 {
-	cpu_set_irq_line_and_vector(0, 0, HOLD_LINE, 0xcf);  /* RST 08h */
+	cpunum_set_input_line_and_vector(0, 0, HOLD_LINE, 0xcf);  /* RST 08h */
 }
 
 static DRIVER_INIT( m79amb )
@@ -138,7 +132,7 @@ static MACHINE_DRIVER_START( m79amb )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(8080, 1996800)
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(M79_interrupt,1)
 
 	MDRV_FRAMES_PER_SECOND(60)

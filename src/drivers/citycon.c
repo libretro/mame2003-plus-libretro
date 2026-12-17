@@ -10,58 +10,47 @@
 extern data8_t *citycon_videoram;
 extern data8_t *citycon_scroll;
 extern data8_t *citycon_linecolor;
-WRITE_HANDLER( citycon_videoram_w );
-WRITE_HANDLER( citycon_linecolor_w );
-WRITE_HANDLER( citycon_background_w );
+WRITE8_HANDLER( citycon_videoram_w );
+WRITE8_HANDLER( citycon_linecolor_w );
+WRITE8_HANDLER( citycon_background_w );
 
 VIDEO_UPDATE( citycon );
 VIDEO_START( citycon );
 
 
-READ_HANDLER( citycon_in_r )
+READ8_HANDLER( citycon_in_r )
 {
 	return readinputport(flip_screen ? 1 : 0);
 }
 
 
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x1fff, MRA_RAM },
-	{ 0x3000, 0x3000, citycon_in_r },	/* player 1 & 2 inputs multiplexed */
-	{ 0x3001, 0x3001, input_port_2_r },
-	{ 0x3002, 0x3002, input_port_3_r },
-	{ 0x3007, 0x3007, watchdog_reset_r },	/* ? */
-	{ 0x4000, 0xffff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READ(MRA8_RAM)
+	AM_RANGE(0x0000, 0x0fff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x1000, 0x1fff) AM_WRITE(citycon_videoram_w) AM_BASE(&citycon_videoram)
+	AM_RANGE(0x2000, 0x20ff) AM_WRITE(citycon_linecolor_w) AM_BASE(&citycon_linecolor)
+	AM_RANGE(0x2800, 0x28ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x3000, 0x3000) AM_READWRITE(citycon_in_r, citycon_background_w)	/* player 1 & 2 inputs multiplexed */
+	AM_RANGE(0x3001, 0x3001) AM_READWRITE(input_port_2_r, soundlatch_w)
+	AM_RANGE(0x3002, 0x3002) AM_READWRITE(input_port_3_r, soundlatch2_w)
+	AM_RANGE(0x3004, 0x3005) AM_WRITE(MWA8_RAM) AM_BASE(&citycon_scroll)
+	AM_RANGE(0x3007, 0x3007) AM_READ(watchdog_reset_r)	/* ? */
+	AM_RANGE(0x3800, 0x3cff) AM_WRITE(paletteram_RRRRGGGGBBBBxxxx_swap_w) AM_BASE(&paletteram)
+	AM_RANGE(0x4000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x2900, 0x2fff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x0fff, MWA_RAM },
-	{ 0x1000, 0x1fff, citycon_videoram_w, &citycon_videoram },
-	{ 0x2000, 0x20ff, citycon_linecolor_w, &citycon_linecolor },
-	{ 0x2800, 0x28ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0x3000, 0x3000, citycon_background_w },
-	{ 0x3001, 0x3001, soundlatch_w },
-	{ 0x3002, 0x3002, soundlatch2_w },
-	{ 0x3004, 0x3005, MWA_RAM, &citycon_scroll },
-	{ 0x3800, 0x3cff, paletteram_RRRRGGGGBBBBxxxx_swap_w, &paletteram },
-	{ 0x4000, 0xffff, MWA_ROM },
-MEMORY_END
-
-static MEMORY_READ_START( readmem_sound )
-	{ 0x0000, 0x0fff, MRA_RAM },
+static ADDRESS_MAP_START( map_sound, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0fff) AM_RAM
+	AM_RANGE(0x4000, 0x4000) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x4001, 0x4001) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x6000, 0x6000) AM_WRITE(YM2203_control_port_0_w)
 /*	{ 0x4002, 0x4002, AY8910_read_port_0_r },	 // ?? /*/
-	{ 0x6001, 0x6001, YM2203_read_port_0_r },
-	{ 0x8000, 0xffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem_sound )
-	{ 0x0000, 0x0fff, MWA_RAM },
-	{ 0x4000, 0x4000, AY8910_control_port_0_w },
-	{ 0x4001, 0x4001, AY8910_write_port_0_w },
-	{ 0x6000, 0x6000, YM2203_control_port_0_w },
-	{ 0x6001, 0x6001, YM2203_write_port_0_w },
-	{ 0x8000, 0xffff, MWA_ROM },
-MEMORY_END
+	AM_RANGE(0x6001, 0x6001) AM_READWRITE(YM2203_read_port_0_r, YM2203_write_port_0_w)
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x1000, 0x6000) AM_ROM
+ADDRESS_MAP_END
 
 
 
@@ -225,12 +214,12 @@ static MACHINE_DRIVER_START( citycon )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6809, 2048000)        /* 2.048 MHz ??? */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(M6809, 640000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)        /* 0.640 MHz ??? */
-	MDRV_CPU_MEMORY(readmem_sound,writemem_sound)
+	MDRV_CPU_PROGRAM_MAP(map_sound, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)

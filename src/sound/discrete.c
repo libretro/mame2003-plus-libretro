@@ -35,6 +35,7 @@
 /************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "wavwrite.h"
 #include <stdio.h>
 #include <stdarg.h>
@@ -235,6 +236,66 @@ struct node_description *discrete_find_node(int node)
  *
  *************************************/
 
+static void **ss_context;
+
+static void discrete_presave(void)
+{
+	int nodenum;
+	for (nodenum = 0; nodenum < node_count; nodenum++)
+		if (node_list[nodenum].context)
+			memcpy(ss_context[nodenum], node_list[nodenum].context, node_list[nodenum].module.contextsize);
+}
+
+static void discrete_postload(void)
+{
+	int nodenum;
+	for (nodenum = 0; nodenum < node_count; nodenum++)
+	{
+		struct node_description *node = &node_list[nodenum];
+		if (!node->context)
+			continue;
+		if (node->module.type == DST_MIXER)
+		{
+			struct dst_mixer_context *context = node->context;
+			struct node_description *rnode[DISC_MIXER_MAX_INPS];
+			memcpy(rnode, context->rNode, sizeof(rnode));
+			memcpy(context, ss_context[nodenum], node->module.contextsize);
+			memcpy(context->rNode, rnode, sizeof(rnode));
+		}
+		else
+			memcpy(node->context, ss_context[nodenum], node->module.contextsize);
+	}
+}
+
+static void discrete_register_state(void)
+{
+	int nodenum;
+	ss_context = auto_malloc(node_count * sizeof(ss_context[0]));
+	if (!ss_context)
+		return;
+	for (nodenum = 0; nodenum < node_count; nodenum++)
+	{
+		struct node_description *node = &node_list[nodenum];
+		char name[32];
+		sprintf(name, "n%03d_output", nodenum);
+		state_save_register_double("discrete", 0, name, &node->output, 1);
+		sprintf(name, "n%03d_input", nodenum);
+		state_save_register_double("discrete", 0, name, node->input, DISCRETE_MAX_INPUTS);
+		ss_context[nodenum] = NULL;
+		if (node->context)
+		{
+			ss_context[nodenum] = auto_malloc(node->module.contextsize);
+			if (!ss_context[nodenum])
+				return;
+			memset(ss_context[nodenum], 0, node->module.contextsize);
+			sprintf(name, "n%03d_context", nodenum);
+			state_save_register_UINT8("discrete", 0, name, ss_context[nodenum], node->module.contextsize);
+		}
+	}
+	state_save_register_func_presave(discrete_presave);
+	state_save_register_func_postload(discrete_postload);
+}
+
 int discrete_sh_start(const struct MachineSound *msound)
 {
 	struct discrete_sound_block *intf = msound->sound_interface;
@@ -301,6 +362,8 @@ int discrete_sh_start(const struct MachineSound *msound)
 
 	/* reset the system, which in turn resets all the nodes and steps them forward one */
 	discrete_sh_reset();
+
+	discrete_register_state();
 	return 0;
 }
 

@@ -38,6 +38,7 @@
 /*****************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "tiaintf.h"
 #include "tiasound.h"
 
@@ -160,7 +161,7 @@ static int oversampling;				/* Added oversampling for sample_rate > clock_rate *
 /*                                                                           */
 /*****************************************************************************/
 
-WRITE_HANDLER( tia_sound_w )
+WRITE8_HANDLER( tia_sound_w )
 {
     UINT16 new_val = 0;
     UINT8 chan;
@@ -529,4 +530,15 @@ void tia_sound_init(int clock, int sample_rate, int gain)
         P5[chan] = 0;
         P9[chan] = 0;
     }
+
+	state_save_register_UINT8 ("tia", 0, "AUDC", AUDC, 2);
+	state_save_register_UINT8 ("tia", 0, "AUDF", AUDF, 2);
+	state_save_register_INT16 ("tia", 0, "AUDV", AUDV, 2);
+	state_save_register_INT16 ("tia", 0, "Outvol", Outvol, 2);
+	state_save_register_UINT8 ("tia", 0, "P4", P4, 2);
+	state_save_register_UINT8 ("tia", 0, "P5", P5, 2);
+	state_save_register_UINT16("tia", 0, "P9", P9, 2);
+	state_save_register_UINT8 ("tia", 0, "Div_n_cnt", Div_n_cnt, 2);
+	state_save_register_UINT8 ("tia", 0, "Div_n_max", Div_n_max, 2);
+	state_save_register_UINT16("tia", 0, "Samp_n_cnt", &Samp_n_cnt, 1);
 }

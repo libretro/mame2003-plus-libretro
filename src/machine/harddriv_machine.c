@@ -4,6 +4,8 @@
 
 ****************************************************************************/
 
+#include "driver.h"
+#include "state.h"
 #include "machine/atarigen.h"
 #include "cpu/tms34010/tms34010.h"
 #include "cpu/tms34010/34010ops.h"
@@ -117,7 +119,7 @@ static UINT32 adsp_eprom_base;
 static data16_t *sim_memory;
 static data16_t *som_memory;
 static UINT32 sim_memory_size;
-static data16_t *adsp_data_memory;
+data16_t *hdadsp_data_memory;
 static data32_t *adsp_pgm_memory;
 static data16_t *adsp_pgm_memory_word;
 
@@ -163,8 +165,6 @@ static void duart_callback(int param);
 
 MACHINE_INIT( harddriv )
 {
-	/* ensure invalid memory accesses return all 0xff's */
-	memory_set_unmap_value(0xffffffff);
 
 	/* generic reset */
 	atarigen_eeprom_reset();
@@ -173,23 +173,23 @@ MACHINE_INIT( harddriv )
 
 	/* set up the mirrored GSP banks */
 	if (hdcpu_gsp != -1)
-		cpu_setbank(1, hdgsp_vram);
+		memory_set_bankptr(1, hdgsp_vram);
 
 	/* set up the mirrored MSP banks */
 	if (hdcpu_msp != -1)
 	{
-		cpu_setbank(2, hdmsp_ram);
-		cpu_setbank(3, hdmsp_ram);
+		memory_set_bankptr(2, hdmsp_ram);
+		memory_set_bankptr(3, hdmsp_ram);
 	}
 
 	/* set up DSP32C ROM */
 	if (hdcpu_dsp32 != -1 && memory_region(REGION_USER4))
-		cpu_setbank(4, memory_region(REGION_USER4));
+		memory_set_bankptr(4, memory_region(REGION_USER4));
 
 	/* halt several of the DSPs to start */
-	if (hdcpu_adsp != -1) cpu_set_halt_line(hdcpu_adsp, ASSERT_LINE);
-	if (hdcpu_dsp32 != -1) cpu_set_halt_line(hdcpu_dsp32, ASSERT_LINE);
-	if (hdcpu_sounddsp != -1) cpu_set_halt_line(hdcpu_sounddsp, ASSERT_LINE);
+	if (hdcpu_adsp != -1) cpunum_set_input_line(hdcpu_adsp, INPUT_LINE_HALT, ASSERT_LINE);
+	if (hdcpu_dsp32 != -1) cpunum_set_input_line(hdcpu_dsp32, INPUT_LINE_HALT, ASSERT_LINE);
+	if (hdcpu_sounddsp != -1) cpunum_set_input_line(hdcpu_sounddsp, INPUT_LINE_HALT, ASSERT_LINE);
 
 	/* if we found a 6502, reset the JSA board */
 	if (hdcpu_jsa != -1)
@@ -199,8 +199,7 @@ MACHINE_INIT( harddriv )
 	sim_memory = (data16_t *)memory_region(REGION_USER1);
 	som_memory = (data16_t *)memory_region(REGION_USER2);
 	sim_memory_size = memory_region_length(REGION_USER1) / 2;
-	adsp_data_memory = (data16_t *)(memory_region(REGION_CPU1 + hdcpu_adsp) + ADSP2100_DATA_OFFSET);
-	adsp_pgm_memory = (data32_t *)(memory_region(REGION_CPU1 + hdcpu_adsp) + ADSP2100_PGM_OFFSET);
+	adsp_pgm_memory = (data32_t *)memory_region(REGION_CPU1 + hdcpu_adsp);
 	adsp_pgm_memory_word = (data16_t *)((UINT8 *)adsp_pgm_memory + 1);
 
 	last_gsp_shiftreg = 0;
@@ -220,6 +219,54 @@ MACHINE_INIT( harddriv )
 	adsp_halt = 1;
 	adsp_br = 0;
 	adsp_xflag = 0;
+
+	state_save_register_UINT8("harddriv", 0, "hd34010_host_access", &hd34010_host_access, 1);
+	state_save_register_UINT8("harddriv", 0, "hddsk_pio_access", &hddsk_pio_access, 1);
+	state_save_register_UINT8("harddriv", 0, "irq_state", &irq_state, 1);
+	state_save_register_UINT8("harddriv", 0, "gsp_irq_state", &gsp_irq_state, 1);
+	state_save_register_UINT8("harddriv", 0, "msp_irq_state", &msp_irq_state, 1);
+	state_save_register_UINT8("harddriv", 0, "adsp_irq_state", &adsp_irq_state, 1);
+	state_save_register_UINT8("harddriv", 0, "duart_irq_state", &duart_irq_state, 1);
+	state_save_register_UINT8("harddriv", 0, "duart_read_data", duart_read_data, 16);
+	state_save_register_UINT8("harddriv", 0, "duart_write_data", duart_write_data, 16);
+	state_save_register_UINT8("harddriv", 0, "duart_output_port", &duart_output_port, 1);
+	state_save_register_UINT8("harddriv", 0, "last_gsp_shiftreg", &last_gsp_shiftreg, 1);
+	state_save_register_UINT8("harddriv", 0, "m68k_zp1", &m68k_zp1, 1);
+	state_save_register_UINT8("harddriv", 0, "m68k_zp2", &m68k_zp2, 1);
+	state_save_register_UINT8("harddriv", 0, "m68k_adsp_buffer_bank", &m68k_adsp_buffer_bank, 1);
+	if (som_memory)
+		state_save_register_UINT16("harddriv", 0, "som_memory", som_memory, memory_region_length(REGION_USER2) / 2);
+	state_save_register_UINT8("harddriv", 0, "adsp_halt", &adsp_halt, 1);
+	state_save_register_UINT8("harddriv", 0, "adsp_br", &adsp_br, 1);
+	state_save_register_UINT8("harddriv", 0, "adsp_xflag", &adsp_xflag, 1);
+	state_save_register_UINT16("harddriv", 0, "adsp_sim_address", &adsp_sim_address, 1);
+	state_save_register_UINT16("harddriv", 0, "adsp_som_address", &adsp_som_address, 1);
+	state_save_register_UINT32("harddriv", 0, "adsp_eprom_base", &adsp_eprom_base, 1);
+	state_save_register_UINT8("harddriv", 0, "ds3_gcmd", &ds3_gcmd, 1);
+	state_save_register_UINT8("harddriv", 0, "ds3_gflag", &ds3_gflag, 1);
+	state_save_register_UINT8("harddriv", 0, "ds3_g68irqs", &ds3_g68irqs, 1);
+	state_save_register_UINT8("harddriv", 0, "ds3_gfirqs", &ds3_gfirqs, 1);
+	state_save_register_UINT8("harddriv", 0, "ds3_g68flag", &ds3_g68flag, 1);
+	state_save_register_UINT8("harddriv", 0, "ds3_send", &ds3_send, 1);
+	state_save_register_UINT8("harddriv", 0, "ds3_reset", &ds3_reset, 1);
+	state_save_register_UINT16("harddriv", 0, "ds3_gdata", &ds3_gdata, 1);
+	state_save_register_UINT16("harddriv", 0, "ds3_g68data", &ds3_g68data, 1);
+	state_save_register_UINT32("harddriv", 0, "ds3_sim_address", &ds3_sim_address, 1);
+	state_save_register_UINT16("harddriv", 0, "adc_control", &adc_control, 1);
+	state_save_register_UINT8("harddriv", 0, "adc8_select", &adc8_select, 1);
+	state_save_register_UINT8("harddriv", 0, "adc8_data", &adc8_data, 1);
+	state_save_register_UINT8("harddriv", 0, "adc12_select", &adc12_select, 1);
+	state_save_register_UINT8("harddriv", 0, "adc12_byte", &adc12_byte, 1);
+	state_save_register_UINT16("harddriv", 0, "adc12_data", &adc12_data, 1);
+	state_save_register_UINT16("harddriv", 0, "hdc68k_last_wheel", &hdc68k_last_wheel, 1);
+	state_save_register_UINT16("harddriv", 0, "hdc68k_last_port1", &hdc68k_last_port1, 1);
+	state_save_register_UINT8("harddriv", 0, "hdc68k_wheel_edge", &hdc68k_wheel_edge, 1);
+	state_save_register_UINT8("harddriv", 0, "hdc68k_shifter_state", &hdc68k_shifter_state, 1);
+	state_save_register_UINT8("harddriv", 0, "st68k_sloop_bank", &st68k_sloop_bank, 1);
+	state_save_register_UINT32("harddriv", 0, "st68k_last_alt_sloop_offset", &st68k_last_alt_sloop_offset, 1);
+	state_save_register_UINT32("harddriv", 0, "msp_sync_data", dataval, MAX_MSP_SYNC);
+	state_save_register_int("harddriv", 0, "next_msp_sync", &next_msp_sync);
+	asic65_register_state();
 }
 
 
@@ -248,9 +295,9 @@ static void hd68k_update_interrupts(void)
 		newstate = 6;
 
 	if (newstate)
-		cpu_set_irq_line(hdcpu_main, newstate, ASSERT_LINE);
+		cpunum_set_input_line(hdcpu_main, newstate, ASSERT_LINE);
 	else
-		cpu_set_irq_line(hdcpu_main, 7, CLEAR_LINE);
+		cpunum_set_input_line(hdcpu_main, 7, CLEAR_LINE);
 }
 
 
@@ -546,12 +593,12 @@ WRITE16_HANDLER( hd68k_nwr_w )
 		case 6:	/* /GSPRES */
 			log_cb(RETRO_LOG_DEBUG, LOGPRE "Write to /GSPRES(%d)\n", data);
 			if (hdcpu_gsp != -1)
-				cpu_set_reset_line(hdcpu_gsp, data ? CLEAR_LINE : ASSERT_LINE);
+				cpunum_set_input_line(hdcpu_gsp, INPUT_LINE_RESET, data ? CLEAR_LINE : ASSERT_LINE);
 			break;
 		case 7:	/* /MSPRES */
 			log_cb(RETRO_LOG_DEBUG, LOGPRE "Write to /MSPRES(%d)\n", data);
 			if (hdcpu_msp != -1)
-				cpu_set_reset_line(hdcpu_msp, data ? CLEAR_LINE : ASSERT_LINE);
+				cpunum_set_input_line(hdcpu_msp, INPUT_LINE_RESET, data ? CLEAR_LINE : ASSERT_LINE);
 			break;
 	}
 }
@@ -617,7 +664,7 @@ WRITE16_HANDLER( hd68k_zram_w )
 */
 
 
-static INLINE double duart_clock_period(void)
+INLINE double duart_clock_period(void)
 {
 	int mode = (duart_write_data[0x04] >> 4) & 7;
 	if (mode != 3)
@@ -784,7 +831,7 @@ static void stmsp_sync_update(int param)
 }
 
 
-static INLINE void stmsp_sync_w(int which, offs_t offset, data16_t data, data16_t mem_mask)
+INLINE void stmsp_sync_w(int which, offs_t offset, data16_t data, data16_t mem_mask)
 {
 	data16_t newdata = stmsp_sync[which][offset];
 	COMBINE_DATA(&newdata);
@@ -867,13 +914,13 @@ WRITE16_HANDLER( hd68k_adsp_program_w )
 
 READ16_HANDLER( hd68k_adsp_data_r )
 {
-	return adsp_data_memory[offset];
+	return hdadsp_data_memory[offset];
 }
 
 
 WRITE16_HANDLER( hd68k_adsp_data_w )
 {
-	COMBINE_DATA(&adsp_data_memory[offset]);
+	COMBINE_DATA(&hdadsp_data_memory[offset]);
 
 	/* any write to $1FFF is taken to be a trigger; synchronize the CPUs */
 	if (offset == 0x1fff)
@@ -991,10 +1038,10 @@ WRITE16_HANDLER( hd68k_adsp_control_w )
 			adsp_br = !val;
 			log_cb(RETRO_LOG_DEBUG, LOGPRE "ADSP /BR = %d\n", !adsp_br);
 			if (adsp_br || adsp_halt)
-				cpu_set_halt_line(hdcpu_adsp, ASSERT_LINE);
+				cpunum_set_input_line(hdcpu_adsp, INPUT_LINE_HALT, ASSERT_LINE);
 			else
 			{
-				cpu_set_halt_line(hdcpu_adsp, CLEAR_LINE);
+				cpunum_set_input_line(hdcpu_adsp, INPUT_LINE_HALT, CLEAR_LINE);
 				/* a yield in this case is not enough */
 				/* we would need to increase the interleaving otherwise */
 				/* note that this only affects the test mode */
@@ -1008,10 +1055,10 @@ WRITE16_HANDLER( hd68k_adsp_control_w )
 			adsp_halt = !val;
 			log_cb(RETRO_LOG_DEBUG, LOGPRE "ADSP /HALT = %d\n", !adsp_halt);
 			if (adsp_br || adsp_halt)
-				cpu_set_halt_line(hdcpu_adsp, ASSERT_LINE);
+				cpunum_set_input_line(hdcpu_adsp, INPUT_LINE_HALT, ASSERT_LINE);
 			else
 			{
-				cpu_set_halt_line(hdcpu_adsp, CLEAR_LINE);
+				cpunum_set_input_line(hdcpu_adsp, INPUT_LINE_HALT, CLEAR_LINE);
 				/* a yield in this case is not enough */
 				/* we would need to increase the interleaving otherwise */
 				/* note that this only affects the test mode */
@@ -1021,7 +1068,7 @@ WRITE16_HANDLER( hd68k_adsp_control_w )
 
 		case 7:
 			log_cb(RETRO_LOG_DEBUG, LOGPRE "ADSP reset = %d\n", val);
-			cpu_set_reset_line(hdcpu_adsp, val ? CLEAR_LINE : ASSERT_LINE);
+			cpunum_set_input_line(hdcpu_adsp, INPUT_LINE_RESET, val ? CLEAR_LINE : ASSERT_LINE);
 			cpu_yield();
 			break;
 
@@ -1137,9 +1184,9 @@ static void update_ds3_irq(void)
 {
 	/* update the IRQ2 signal to the ADSP2101 */
 	if (!(!ds3_g68flag && ds3_g68irqs) && !(ds3_gflag && ds3_gfirqs))
-		cpu_set_irq_line(hdcpu_adsp, ADSP2100_IRQ2, ASSERT_LINE);
+		cpunum_set_input_line(hdcpu_adsp, ADSP2100_IRQ2, ASSERT_LINE);
 	else
-		cpu_set_irq_line(hdcpu_adsp, ADSP2100_IRQ2, CLEAR_LINE);
+		cpunum_set_input_line(hdcpu_adsp, ADSP2100_IRQ2, CLEAR_LINE);
 }
 
 
@@ -1162,10 +1209,10 @@ WRITE16_HANDLER( hd68k_ds3_control_w )
 			/* the ADSP at the next instruction boundary */
 			adsp_br = !val;
 			if (adsp_br)
-				cpu_set_halt_line(hdcpu_adsp, ASSERT_LINE);
+				cpunum_set_input_line(hdcpu_adsp, INPUT_LINE_HALT, ASSERT_LINE);
 			else
 			{
-				cpu_set_halt_line(hdcpu_adsp, CLEAR_LINE);
+				cpunum_set_input_line(hdcpu_adsp, INPUT_LINE_HALT, CLEAR_LINE);
 				/* a yield in this case is not enough */
 				/* we would need to increase the interleaving otherwise */
 				/* note that this only affects the test mode */
@@ -1174,7 +1221,7 @@ WRITE16_HANDLER( hd68k_ds3_control_w )
 			break;
 
 		case 3:
-			cpu_set_reset_line(hdcpu_adsp, val ? CLEAR_LINE : ASSERT_LINE);
+			cpunum_set_input_line(hdcpu_adsp, INPUT_LINE_RESET, val ? CLEAR_LINE : ASSERT_LINE);
 			if (val && !ds3_reset)
 			{
 				ds3_gflag = 0;
@@ -1240,11 +1287,11 @@ READ16_HANDLER( hd68k_ds3_gdata_r )
 
 		log_cb(RETRO_LOG_DEBUG, LOGPRE "%06X:optimizing 68k transfer, %d words\n", activecpu_get_previouspc(), count68k);
 
-		while (count68k > 0 && adsp_data_memory[0x16e6] > 0)
+		while (count68k > 0 && hdadsp_data_memory[0x16e6] > 0)
 		{
-			cpu_writemem24bew_word(destaddr, ds3_gdata);
+			program_write_word_16be(destaddr, ds3_gdata);
 			{
-				adsp_data_memory[0x16e6]--;
+				hdadsp_data_memory[0x16e6]--;
 				ds3_gdata = adsp_pgm_memory[i6] >> 8;
 				i6 = (i6 & ~l6) | ((i6 + m7) & l6);
 			}
@@ -1339,7 +1386,7 @@ READ16_HANDLER( hdds3_special_r )
 WRITE16_HANDLER( hdds3_special_w )
 {
 	/* IMPORTANT! these data values also write through to the underlying RAM */
-	adsp_data_memory[offset] = data;
+	hdadsp_data_memory[offset] = data;
 
 	switch (offset & 7)
 	{
@@ -1463,11 +1510,11 @@ WRITE16_HANDLER( hd68k_dsk_control_w )
 	switch (offset & 7)
 	{
 		case 0:	/* DSPRESTN */
-			cpu_set_reset_line(hdcpu_dsp32, val ? CLEAR_LINE : ASSERT_LINE);
+			cpunum_set_input_line(hdcpu_dsp32, INPUT_LINE_RESET, val ? CLEAR_LINE : ASSERT_LINE);
 			break;
 
 		case 1:	/* DSPZN */
-			cpu_set_halt_line(hdcpu_dsp32, val ? CLEAR_LINE : ASSERT_LINE);
+			cpunum_set_input_line(hdcpu_dsp32, INPUT_LINE_HALT, val ? CLEAR_LINE : ASSERT_LINE);
 			break;
 
 		case 2:	/* ZW1 */
@@ -1923,7 +1970,7 @@ READ16_HANDLER( stmsp_speedup_r )
 
 READ16_HANDLER( hdadsp_speedup_r )
 {
-	int data = adsp_data_memory[0x1fff];
+	int data = hdadsp_data_memory[0x1fff];
 
 	if (data == 0xffff && activecpu_get_pc() <= 0x3b && cpu_getactivecpu() == hdcpu_adsp)
 	{

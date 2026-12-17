@@ -5,6 +5,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "includes/denjinmk.h"
 #include "vidhrdw/generic.h"
 
@@ -162,6 +163,13 @@ VIDEO_START( denjinmk )
 	tilemap_set_transparent_pen(midground_layer,15);
 	tilemap_set_transparent_pen(foreground_layer,15);
 	tilemap_set_transparent_pen(text_layer,7); /*?*/
+
+	state_save_register_UINT16("denjinmk", 0, "scrollram16", denjinmk_scrollram16, 0x60/2);
+	state_save_register_UINT16("denjinmk", 0, "layer_disable", &denjinmk_layer_disable, 1);
+	state_save_register_UINT16("denjinmk", 0, "back_gfx_bank", &back_gfx_bank, 1);
+	state_save_register_UINT16("denjinmk", 0, "fore_gfx_bank", &fore_gfx_bank, 1);
+	state_save_register_UINT16("denjinmk", 0, "mid_gfx_bank", &mid_gfx_bank, 1);
+	state_save_register_UINT8("denjinmk", 0, "pri_n", &grainbow_pri_n, 1);
 	
 	
 	return 0;

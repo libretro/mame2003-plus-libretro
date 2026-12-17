@@ -1561,7 +1561,7 @@ L_Skip:
    } /* not totally clipped */
 }
 
-static INLINE tilemap_draw_func pick_draw_func( struct mame_bitmap *dest )
+INLINE tilemap_draw_func pick_draw_func( struct mame_bitmap *dest )
 {
 	switch (dest ? dest->depth : Machine->scrbitmap->depth)
 	{

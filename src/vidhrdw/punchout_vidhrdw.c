@@ -7,6 +7,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 
@@ -226,6 +227,20 @@ DRIVER_INIT( armwrest )
   Start the video hardware emulation.
 
 ***************************************************************************/
+static void punchout_video_postload(void)
+{
+	memset(dirtybuffer2,1,punchout_videoram2_size);
+	memset(bs1dirtybuffer,1,punchout_bigsprite1ram_size);
+	memset(bs2dirtybuffer,1,punchout_bigsprite2ram_size);
+}
+
+static void punchout_video_register_state(void)
+{
+	state_save_register_int("punchout_vid", 0, "top_palette_bank", &top_palette_bank);
+	state_save_register_int("punchout_vid", 0, "bottom_palette_bank", &bottom_palette_bank);
+	state_save_register_func_postload(punchout_video_postload);
+}
+
 VIDEO_START( punchout )
 {
 	if ((dirtybuffer = auto_malloc(videoram_size)) == 0)
@@ -253,6 +268,7 @@ VIDEO_START( punchout )
 	if ((bs2tmpbitmap = auto_bitmap_alloc(BIGSPRITE_WIDTH,BIGSPRITE_HEIGHT)) == 0)
 		return 1;
 
+	punchout_video_register_state();
 	return 0;
 }
 
@@ -283,12 +299,13 @@ VIDEO_START( armwrest )
 	if ((bs2tmpbitmap = auto_bitmap_alloc(BIGSPRITE_WIDTH,BIGSPRITE_HEIGHT)) == 0)
 		return 1;
 
+	punchout_video_register_state();
 	return 0;
 }
 
 
 
-WRITE_HANDLER( punchout_videoram2_w )
+WRITE8_HANDLER( punchout_videoram2_w )
 {
 	if (punchout_videoram2[offset] != data)
 	{
@@ -298,7 +315,7 @@ WRITE_HANDLER( punchout_videoram2_w )
 	}
 }
 
-WRITE_HANDLER( punchout_bigsprite1ram_w )
+WRITE8_HANDLER( punchout_bigsprite1ram_w )
 {
 	if (punchout_bigsprite1ram[offset] != data)
 	{
@@ -308,7 +325,7 @@ WRITE_HANDLER( punchout_bigsprite1ram_w )
 	}
 }
 
-WRITE_HANDLER( punchout_bigsprite2ram_w )
+WRITE8_HANDLER( punchout_bigsprite2ram_w )
 {
 	if (punchout_bigsprite2ram[offset] != data)
 	{
@@ -320,7 +337,7 @@ WRITE_HANDLER( punchout_bigsprite2ram_w )
 
 
 
-WRITE_HANDLER( punchout_palettebank_w )
+WRITE8_HANDLER( punchout_palettebank_w )
 {
 	*punchout_palettebank = data;
 

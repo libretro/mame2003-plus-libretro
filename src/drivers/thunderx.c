@@ -30,12 +30,12 @@ extern int debug_key_pressed;
 static INTERRUPT_GEN( scontra_interrupt )
 {
 	if (K052109_is_IRQ_enabled())
-		cpu_set_irq_line(0, KONAMI_IRQ_LINE, HOLD_LINE);
+		cpunum_set_input_line(0, KONAMI_IRQ_LINE, HOLD_LINE);
 }
 
 static void thunderx_firq_callback(int x)
 {
-	cpu_set_irq_line(0, KONAMI_FIRQ_LINE, HOLD_LINE);
+	cpunum_set_input_line(0, KONAMI_FIRQ_LINE, HOLD_LINE);
 }
 
 
@@ -43,7 +43,7 @@ static int palette_selected;
 static int rambank,pmcbank;
 static unsigned char *ram,*pmcram;
 
-static READ_HANDLER( scontra_bankedram_r )
+static READ8_HANDLER( scontra_bankedram_r )
 {
 	if (palette_selected)
 		return paletteram_r(offset);
@@ -51,7 +51,7 @@ static READ_HANDLER( scontra_bankedram_r )
 		return ram[offset];
 }
 
-static WRITE_HANDLER( scontra_bankedram_w )
+static WRITE8_HANDLER( scontra_bankedram_w )
 {
 	if (palette_selected)
 		paletteram_xBBBBBGGGGGRRRRR_swap_w(offset,data);
@@ -59,7 +59,7 @@ static WRITE_HANDLER( scontra_bankedram_w )
 		ram[offset] = data;
 }
 
-static READ_HANDLER( thunderx_bankedram_r )
+static READ8_HANDLER( thunderx_bankedram_r )
 {
 	if (rambank & 0x01)
 		return ram[offset];
@@ -80,7 +80,7 @@ static READ_HANDLER( thunderx_bankedram_r )
 		return paletteram_r(offset);
 }
 
-static WRITE_HANDLER( thunderx_bankedram_w )
+static WRITE8_HANDLER( thunderx_bankedram_w )
 {
 	if (rambank & 0x01)
 		ram[offset] = data;
@@ -288,7 +288,7 @@ static void calculate_collisions( void )
 	run_collisions(X0,Y0,X1,Y1,CM,HM);
 }
 
-static WRITE_HANDLER( thunderx_1f98_w )
+static WRITE8_HANDLER( thunderx_1f98_w )
 {
 /* log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: 1f98_w %02x\n",activecpu_get_pc(),data);*/
 
@@ -310,16 +310,12 @@ static WRITE_HANDLER( thunderx_1f98_w )
 	unknown_enable = data;
 }
 
-WRITE_HANDLER( scontra_bankswitch_w )
+WRITE8_HANDLER( scontra_bankswitch_w )
 {
-	unsigned char *RAM = memory_region(REGION_CPU1);
-	int offs;
-
 /*logerror("%04x: bank switch %02x\n",activecpu_get_pc(),data);*/
 
 	/* bits 0-3 ROM bank */
-	offs = 0x10000 + (data & 0x0f)*0x2000;
-	cpu_setbank( 1, &RAM[offs] );
+	memory_set_bank( 1, data & 0x0f );
 
 	/* bit 4 select work RAM or palette RAM at 5800-5fff */
 	palette_selected = ~data & 0x10;
@@ -332,7 +328,7 @@ WRITE_HANDLER( scontra_bankswitch_w )
 	scontra_priority = data & 0x80;
 }
 
-static WRITE_HANDLER( thunderx_videobank_w )
+static WRITE8_HANDLER( thunderx_videobank_w )
 {
 /*logerror("%04x: select video ram bank %02x\n",activecpu_get_pc(),data);*/
 	/* 0x01 = work RAM at 4000-5fff */
@@ -348,12 +344,12 @@ static WRITE_HANDLER( thunderx_videobank_w )
 	scontra_priority = data & 0x08;
 }
 
-static WRITE_HANDLER( thunderx_sh_irqtrigger_w )
+static WRITE8_HANDLER( thunderx_sh_irqtrigger_w )
 {
-	cpu_set_irq_line_and_vector(1,0,HOLD_LINE,0xff);
+	cpunum_set_input_line_and_vector(1,0,HOLD_LINE,0xff);
 }
 
-static WRITE_HANDLER( scontra_snd_bankswitch_w )
+static WRITE8_HANDLER( scontra_snd_bankswitch_w )
 {
 	/* b3-b2: bank for chanel B */
 	/* b1-b0: bank for chanel A */
@@ -365,92 +361,65 @@ static WRITE_HANDLER( scontra_snd_bankswitch_w )
 
 /***************************************************************************/
 
-static MEMORY_READ_START( scontra_readmem )
-	{ 0x1f90, 0x1f90, input_port_0_r }, /* coin */
-	{ 0x1f91, 0x1f91, input_port_1_r }, /* p1 */
-	{ 0x1f92, 0x1f92, input_port_2_r }, /* p2 */
-	{ 0x1f93, 0x1f93, input_port_5_r }, /* Dip 3 */
-	{ 0x1f94, 0x1f94, input_port_3_r }, /* Dip 1 */
-	{ 0x1f95, 0x1f95, input_port_4_r }, /* Dip 2 */
+static ADDRESS_MAP_START( scontra_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x1f80, 0x1f80) AM_WRITE(scontra_bankswitch_w)	/* bankswitch control + coin counters */
+	AM_RANGE(0x1f84, 0x1f84) AM_WRITE(soundlatch_w)
+	AM_RANGE(0x1f88, 0x1f88) AM_WRITE(thunderx_sh_irqtrigger_w)		/* cause interrupt on audio CPU */
+	AM_RANGE(0x1f8c, 0x1f8c) AM_WRITE(watchdog_reset_w)
+	AM_RANGE(0x1f90, 0x1f90) AM_READ(input_port_0_r) /* coin */
+	AM_RANGE(0x1f91, 0x1f91) AM_READ(input_port_1_r) /* p1 */
+	AM_RANGE(0x1f92, 0x1f92) AM_READ(input_port_2_r) /* p2 */
+	AM_RANGE(0x1f93, 0x1f93) AM_READ(input_port_5_r) /* Dip 3 */
+	AM_RANGE(0x1f94, 0x1f94) AM_READ(input_port_3_r) /* Dip 1 */
+	AM_RANGE(0x1f95, 0x1f95) AM_READ(input_port_4_r) /* Dip 2 */
+	AM_RANGE(0x1f98, 0x1f98) AM_WRITE(thunderx_1f98_w)
 
-	{ 0x0000, 0x3fff, K052109_051960_r },
-	{ 0x4000, 0x57ff, MRA_RAM },
-	{ 0x5800, 0x5fff, scontra_bankedram_r },			/* palette + work RAM */
-	{ 0x6000, 0x7fff, MRA_BANK1 },
-	{ 0x8000, 0xffff, MRA_ROM },
-MEMORY_END
+	AM_RANGE(0x0000, 0x3fff) AM_READWRITE(K052109_051960_r, K052109_051960_w)	/* video RAM + sprite RAM */
+	AM_RANGE(0x4000, 0x57ff) AM_RAM
+	AM_RANGE(0x5800, 0x5fff) AM_READWRITE(scontra_bankedram_r, scontra_bankedram_w) AM_BASE(&ram)	/* palette + work RAM */
+	AM_RANGE(0x6000, 0x7fff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0x6000, 0xffff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xffff) AM_READ(MRA8_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( thunderx_readmem )
-	{ 0x1f90, 0x1f90, input_port_0_r }, /* coin */
-	{ 0x1f91, 0x1f91, input_port_1_r }, /* p1 */
-	{ 0x1f92, 0x1f92, input_port_2_r }, /* p2 */
-	{ 0x1f93, 0x1f93, input_port_5_r }, /* Dip 3 */
-	{ 0x1f94, 0x1f94, input_port_3_r }, /* Dip 1 */
-	{ 0x1f95, 0x1f95, input_port_4_r }, /* Dip 2 */
+static ADDRESS_MAP_START( thunderx_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x1f80, 0x1f80) AM_WRITE(thunderx_videobank_w)
+	AM_RANGE(0x1f84, 0x1f84) AM_WRITE(soundlatch_w)
+	AM_RANGE(0x1f88, 0x1f88) AM_WRITE(thunderx_sh_irqtrigger_w)		/* cause interrupt on audio CPU */
+	AM_RANGE(0x1f8c, 0x1f8c) AM_WRITE(watchdog_reset_w)
+	AM_RANGE(0x1f90, 0x1f90) AM_READ(input_port_0_r) /* coin */
+	AM_RANGE(0x1f91, 0x1f91) AM_READ(input_port_1_r) /* p1 */
+	AM_RANGE(0x1f92, 0x1f92) AM_READ(input_port_2_r) /* p2 */
+	AM_RANGE(0x1f93, 0x1f93) AM_READ(input_port_5_r) /* Dip 3 */
+	AM_RANGE(0x1f94, 0x1f94) AM_READ(input_port_3_r) /* Dip 1 */
+	AM_RANGE(0x1f95, 0x1f95) AM_READ(input_port_4_r) /* Dip 2 */
+	AM_RANGE(0x1f98, 0x1f98) AM_WRITE(thunderx_1f98_w)
 
-	{ 0x0000, 0x3fff, K052109_051960_r },
-	{ 0x4000, 0x57ff, MRA_RAM },
-	{ 0x5800, 0x5fff, thunderx_bankedram_r },			/* palette + work RAM + unknown RAM */
-	{ 0x6000, 0x7fff, MRA_BANK1 },
-	{ 0x8000, 0xffff, MRA_ROM },
-MEMORY_END
+	AM_RANGE(0x0000, 0x3fff) AM_READWRITE(K052109_051960_r, K052109_051960_w)
+	AM_RANGE(0x4000, 0x57ff) AM_RAM
+	AM_RANGE(0x5800, 0x5fff) AM_READWRITE(thunderx_bankedram_r, thunderx_bankedram_w) AM_BASE(&ram)	/* palette + work RAM + unknown RAM */
+	AM_RANGE(0x6000, 0x7fff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0x6000, 0xffff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xffff) AM_READ(MRA8_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( scontra_writemem )
-	{ 0x1f80, 0x1f80, scontra_bankswitch_w },	/* bankswitch control + coin counters */
-	{ 0x1f84, 0x1f84, soundlatch_w },
-	{ 0x1f88, 0x1f88, thunderx_sh_irqtrigger_w },		/* cause interrupt on audio CPU */
-	{ 0x1f8c, 0x1f8c, watchdog_reset_w },
-	{ 0x1f98, 0x1f98, thunderx_1f98_w },
+static ADDRESS_MAP_START( scontra_map_sound, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* ROM */
+	AM_RANGE(0x8000, 0x87ff) AM_RAM	/* RAM */
+	AM_RANGE(0xa000, 0xa000) AM_READ(soundlatch_r)			/* soundlatch_r */
+	AM_RANGE(0xb000, 0xb00d) AM_READWRITE(K007232_read_port_0_r, K007232_write_port_0_w)	/* 007232 registers */
+	AM_RANGE(0xc000, 0xc000) AM_WRITE(YM2151_register_port_0_w)	/* YM2151 */
+	AM_RANGE(0xc001, 0xc001) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)	/* YM2151 */
+	AM_RANGE(0xf000, 0xf000) AM_WRITE(scontra_snd_bankswitch_w)	/* 007232 bank select */
+ADDRESS_MAP_END
 
-	{ 0x0000, 0x3fff, K052109_051960_w },		/* video RAM + sprite RAM */
-	{ 0x4000, 0x57ff, MWA_RAM },
-	{ 0x5800, 0x5fff, scontra_bankedram_w, &ram },			/* palette + work RAM */
-	{ 0x6000, 0xffff, MWA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( thunderx_writemem )
-	{ 0x1f80, 0x1f80, thunderx_videobank_w },
-	{ 0x1f84, 0x1f84, soundlatch_w },
-	{ 0x1f88, 0x1f88, thunderx_sh_irqtrigger_w },		/* cause interrupt on audio CPU */
-	{ 0x1f8c, 0x1f8c, watchdog_reset_w },
-	{ 0x1f98, 0x1f98, thunderx_1f98_w },
-
-	{ 0x0000, 0x3fff, K052109_051960_w },
-	{ 0x4000, 0x57ff, MWA_RAM },
-	{ 0x5800, 0x5fff, thunderx_bankedram_w, &ram },			/* palette + work RAM + unknown RAM */
-	{ 0x6000, 0xffff, MWA_ROM },
-MEMORY_END
-
-static MEMORY_READ_START( scontra_readmem_sound )
-	{ 0x0000, 0x7fff, MRA_ROM },				/* ROM */
-	{ 0x8000, 0x87ff, MRA_RAM },				/* RAM */
-	{ 0xa000, 0xa000, soundlatch_r },			/* soundlatch_r */
-	{ 0xb000, 0xb00d, K007232_read_port_0_r },	/* 007232 registers */
-	{ 0xc001, 0xc001, YM2151_status_port_0_r },	/* YM2151 */
-MEMORY_END
-
-static MEMORY_WRITE_START( scontra_writemem_sound )
-	{ 0x0000, 0x7fff, MWA_ROM },					/* ROM */
-	{ 0x8000, 0x87ff, MWA_RAM },					/* RAM */
-	{ 0xb000, 0xb00d, K007232_write_port_0_w },		/* 007232 registers */
-	{ 0xc000, 0xc000, YM2151_register_port_0_w },	/* YM2151 */
-	{ 0xc001, 0xc001, YM2151_data_port_0_w },		/* YM2151 */
-	{ 0xf000, 0xf000, scontra_snd_bankswitch_w },	/* 007232 bank select */
-MEMORY_END
-
-static MEMORY_READ_START( thunderx_readmem_sound )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0xa000, 0xa000, soundlatch_r },
-	{ 0xc001, 0xc001, YM2151_status_port_0_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( thunderx_writemem_sound )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-	{ 0xc000, 0xc000, YM2151_register_port_0_w },
-	{ 0xc001, 0xc001, YM2151_data_port_0_w },
-MEMORY_END
+static ADDRESS_MAP_START( thunderx_map_sound, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM
+	AM_RANGE(0xa000, 0xa000) AM_READ(soundlatch_r)
+	AM_RANGE(0xc000, 0xc000) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0xc001, 0xc001) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+ADDRESS_MAP_END
 
 /***************************************************************************
 
@@ -703,12 +672,12 @@ static MACHINE_DRIVER_START( scontra )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(KONAMI, 3000000)	/* 052001 */
-	MDRV_CPU_MEMORY(scontra_readmem,scontra_writemem)
+	MDRV_CPU_PROGRAM_MAP(scontra_map, 0)
 	MDRV_CPU_VBLANK_INT(scontra_interrupt,1)
 
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)		/* ? */
-	MDRV_CPU_MEMORY(scontra_readmem_sound,scontra_writemem_sound)
+	MDRV_CPU_PROGRAM_MAP(scontra_map_sound, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -734,12 +703,12 @@ static MACHINE_DRIVER_START( thunderx )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(KONAMI, 3000000)		/* ? */
-	MDRV_CPU_MEMORY(thunderx_readmem,thunderx_writemem)
+	MDRV_CPU_PROGRAM_MAP(thunderx_map, 0)
 	MDRV_CPU_VBLANK_INT(scontra_interrupt,1)
 
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)		/* ? */
-	MDRV_CPU_MEMORY(thunderx_readmem_sound,thunderx_writemem_sound)
+	MDRV_CPU_PROGRAM_MAP(thunderx_map_sound, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -946,14 +915,9 @@ ROM_END
 
 static void thunderx_banking( int lines )
 {
-	unsigned char *RAM = memory_region(REGION_CPU1);
-	int offs;
-
 /*	log_cb(RETRO_LOG_DEBUG, LOGPRE "thunderx %04x: bank select %02x\n", activecpu_get_pc(), lines );*/
 
-	offs = 0x10000 + (((lines & 0x0f) ^ 0x08) * 0x2000);
-	if (offs >= 0x28000) offs -= 0x20000;
-	cpu_setbank( 1, &RAM[offs] );
+	memory_set_bank( 1, (lines & 0x0f) ^ 0x08 );
 }
 
 static MACHINE_INIT( scontra )
@@ -961,6 +925,7 @@ static MACHINE_INIT( scontra )
 	unsigned char *RAM = memory_region(REGION_CPU1);
 
 	paletteram = &RAM[0x30000];
+	memory_configure_bank( 1, 0, 16, &RAM[0x10000], 0x2000 );
 }
 
 static MACHINE_INIT( thunderx )
@@ -968,7 +933,9 @@ static MACHINE_INIT( thunderx )
 	unsigned char *RAM = memory_region(REGION_CPU1);
 
 	konami_cpu_setlines_callback = thunderx_banking;
-	cpu_setbank( 1, &RAM[0x10000] ); /* init the default bank */
+	memory_configure_bank( 1, 0, 12, &RAM[0x10000], 0x2000 );
+	memory_configure_bank( 1, 12, 4, &RAM[0x08000], 0x2000 );
+	memory_set_bank( 1, 0 ); /* init the default bank */
 
 	paletteram = &RAM[0x28000];
 	pmcram = &RAM[0x28800];

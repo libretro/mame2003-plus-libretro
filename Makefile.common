@@ -64,8 +64,7 @@ SOURCES_C += \
 	$(CORE_DIR)/timer.c \
 	$(CORE_DIR)/ui_text.c \
 	$(CORE_DIR)/usrintrf.c \
-	$(CORE_DIR)/window.c \
-	$(CORE_DIR)/x86drc.c
+	$(CORE_DIR)/window.c
 
 SOURCES_C += \
 	$(CORE_DIR)/machine/fd1089.c \
@@ -78,6 +77,7 @@ SOURCES_C += \
 	$(CORE_DIR)/machine/74153.c \
 	$(CORE_DIR)/machine/7474.c \
 	$(CORE_DIR)/machine/8255ppi.c \
+	$(CORE_DIR)/machine/8257dma.c \
 	$(CORE_DIR)/machine/eeprom.c \
 	$(CORE_DIR)/machine/idectrl.c \
 	$(CORE_DIR)/machine/intelfsh.c \
@@ -173,6 +173,7 @@ CPUS+=TMS9995@
 CPUS+=Z8000@
 CPUS+=TMS32010@
 CPUS+=TMS32025@
+CPUS+=TMS32026@
 CPUS+=NAMCOC71@
 CPUS+=TMS32031@
 CPUS+=I960@
@@ -211,6 +212,9 @@ CPUS+=PIC16C57@
 CPUS+=G65816@
 CPUS+=SPC700@
 CPUS+=E132XS@
+CPUS+=E116T@
+CPUS+=E132N@
+CPUS+=E132XT@
 
 # uncomment the following lines to include a sound core
 SOUNDS+=CUSTOM@
@@ -1652,12 +1656,7 @@ CPU=$(strip $(findstring M68000@,$(CPUS)))
 ifneq ($(CPU),)
 OBJDIRS += $(CORE_DIR)/cpu/m68000
 CPUDEFS += -DHAS_M68000=1
-ifdef X86_ASM_68000
-SOURCES_C += $(CORE_DIR)/cpu/m68000/asmintf.c $(CORE_DIR)/cpu/m68000/68000.c
-ASMDEFS += -DA68K0
-else
 HAS_M68KCOMMON=1
-endif
 else
 CPUDEFS += -DHAS_M68000=0
 endif
@@ -1666,13 +1665,7 @@ CPU=$(strip $(findstring M68010@,$(CPUS)))
 ifneq ($(CPU),)
 OBJDIRS += $(CORE_DIR)/cpu/m68000
 CPUDEFS += -DHAS_M68010=1
-ifdef X86_ASM_68000
-SOURCES_C += $(CORE_DIR)/cpu/m68000/asmintf.c $(CORE_DIR)/cpu/m68000/68000.c
-ASMDEFS += -DA68K0
-$(CORE_DIR)/cpu/m68000/68kem.c: $(CORE_DIR)/cpu/m68000/68kem.asm make68k.c
-else
 HAS_M68KCOMMON=1
-endif
 else
 CPUDEFS += -DHAS_M68010=0
 endif
@@ -1681,14 +1674,7 @@ CPU=$(strip $(findstring M68EC020@,$(CPUS)))
 ifneq ($(CPU),)
 OBJDIRS += $(CORE_DIR)/cpu/m68000
 CPUDEFS += -DHAS_M68EC020=1
-ifdef X86_ASM_68020
-ASMDEFS += -DA68K2
-SOURCES_C += $(CORE_DIR)/cpu/m68000/asmintf.c $(CORE_DIR)/cpu/m68000/68020.c
-ASMDEFS += -DA68KEM
-$(CORE_DIR)/cpu/m68000/68kem.c: $(CORE_DIR)/cpu/m68000/68kem.asm make68k.c
-else
 HAS_M68KCOMMON=1
-endif
 else
 CPUDEFS += -DHAS_M68EC020=0
 endif
@@ -1698,14 +1684,7 @@ CPU=$(strip $(findstring M68020@,$(CPUS)))
 ifneq ($(CPU),)
 OBJDIRS += $(CORE_DIR)/cpu/m68000
 CPUDEFS += -DHAS_M68020=1
-ifdef X86_ASM_68020
-ASMDEFS += -DA68K2
-SOURCES_C += $(CORE_DIR)/cpu/m68000/asmintf.c $(CORE_DIR)/cpu/m68000/68020.c
-ASMDEFS += -DA68KEM
-$(CORE_DIR)/cpu/m68000/68kem.c: $(CORE_DIR)/cpu/m68000/68kem.asm make68k.c
-else
 HAS_M68KCOMMON=1
-endif
 else
 CPUDEFS += -DHAS_M68020=0
 endif
@@ -1907,6 +1886,14 @@ SOURCES_C += $(CORE_DIR)/cpu/tms32025/32025dsm.c
 endif
 else
 CPUDEFS += -DHAS_TMS32025=0
+endif
+
+CPU=$(strip $(findstring TMS32026@,$(CPUS)))
+ifneq ($(CPU),)
+OBJDIRS += $(CORE_DIR)/cpu/tms32025
+CPUDEFS += -DHAS_TMS32026=1
+else
+CPUDEFS += -DHAS_TMS32026=0
 endif
 
 CPU=$(strip $(findstring MB86233@,$(CPUS)))
@@ -2118,11 +2105,7 @@ CPUDEFS += -DHAS_R5000=0
 endif
 
 ifeq ($(HAS_MIPS3),1)
-ifdef X86_MIPS3_DRC
-SOURCES_C += $(CORE_DIR)/cpu/mips/mips3drc.c
-else
 SOURCES_C += $(CORE_DIR)/cpu/mips/mips3.c
-endif
 ifeq ($(DEBUGGER),1)
 SOURCES_C += $(CORE_DIR)/cpu/mips/mips3dsm.c
 endif
@@ -2245,6 +2228,27 @@ CPUDEFS += -DHAS_E132XS=1 -DHAS_E116T=1 -DHAS_GMS30C2116=1 -DHAS_E132T=1 -DHAS_E
 SOURCES_C += $(CORE_DIR)/cpu/e132xs/e132xs.c
 else
 CPUDEFS += -DHAS_E132XS=0 -DHAS_E116T=0 -DHAS_GMS30C2116=0 -DHAS_E132T=0 -DHAS_E132XN=0 -DHAS_E132N=0 -DHAS_E132XT=0 -DHAS_E116XT=0 -DHAS_GMS30C2132=0 -DHAS_GMS30C2232=0
+endif
+
+CPU=$(strip $(findstring E116T@,$(CPUS)))
+ifneq ($(CPU),)
+CPUDEFS += -DHAS_E116T=1
+else
+CPUDEFS += -DHAS_E116T=0
+endif
+
+CPU=$(strip $(findstring E132N@,$(CPUS)))
+ifneq ($(CPU),)
+CPUDEFS += -DHAS_E132N=1
+else
+CPUDEFS += -DHAS_E132N=0
+endif
+
+CPU=$(strip $(findstring E132XT@,$(CPUS)))
+ifneq ($(CPU),)
+CPUDEFS += -DHAS_E132XT=1
+else
+CPUDEFS += -DHAS_E132XT=0
 endif
 
 SOUND=$(strip $(findstring CUSTOM@,$(SOUNDS)))

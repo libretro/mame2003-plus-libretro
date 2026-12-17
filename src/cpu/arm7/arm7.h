@@ -27,17 +27,6 @@
 
 extern int arm7_ICount;
 
-extern void arm7_init(void);
-extern void arm7_reset(void *param);
-extern void arm7_exit(void);
-extern int arm7_execute(int cycles);
-extern unsigned arm7_get_context(void *dst);
-extern void arm7_set_context(void *src);
-extern unsigned arm7_get_reg(int regnum);
-extern void arm7_set_reg(int regnum, unsigned val);
-extern void arm7_set_irq_line(int irqline, int state);
-extern void arm7_set_irq_callback(int (*callback)(int irqline));
-extern const char *arm7_info(void *context, int regnum);
-extern unsigned arm7_dasm(char *buffer, unsigned pc);
+void arm7_get_info(UINT32 state, union cpuinfo *info);
 
 #endif /* ARM7_H */

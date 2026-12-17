@@ -200,45 +200,45 @@ WRITE16_HANDLER( twincobr_exscroll_w )	/* Extra unused video layer */
 }
 
 /******************** Wardner interface to this hardware ********************/
-WRITE_HANDLER( wardner_txlayer_w )
+WRITE8_HANDLER( wardner_txlayer_w )
 {
 	int shift = 8 * (offset & 1);
 	twincobr_txoffs_w(offset / 2, data << shift, 0xff00 >> shift);
 }
-WRITE_HANDLER( wardner_bglayer_w )
+WRITE8_HANDLER( wardner_bglayer_w )
 {
 	int shift = 8 * (offset & 1);
 	twincobr_bgoffs_w(offset / 2, data << shift, 0xff00 >> shift);
 }
-WRITE_HANDLER( wardner_fglayer_w )
+WRITE8_HANDLER( wardner_fglayer_w )
 {
 	int shift = 8 * (offset & 1);
 	twincobr_fgoffs_w(offset / 2, data << shift, 0xff00 >> shift);
 }
 
-WRITE_HANDLER( wardner_txscroll_w )
+WRITE8_HANDLER( wardner_txscroll_w )
 {
 	int shift = 8 * (offset & 1);
 	twincobr_txscroll_w(offset / 2, data << shift, 0xff00 >> shift);
 }
-WRITE_HANDLER( wardner_bgscroll_w )
+WRITE8_HANDLER( wardner_bgscroll_w )
 {
 	int shift = 8 * (offset & 1);
 	twincobr_bgscroll_w(offset / 2, data << shift, 0xff00 >> shift);
 }
-WRITE_HANDLER( wardner_fgscroll_w )
+WRITE8_HANDLER( wardner_fgscroll_w )
 {
 	int shift = 8 * (offset & 1);
 	twincobr_fgscroll_w(offset / 2, data << shift, 0xff00 >> shift);
 }
 
-WRITE_HANDLER( wardner_exscroll_w )	/* Extra unused video layer */
+WRITE8_HANDLER( wardner_exscroll_w )	/* Extra unused video layer */
 {
 	if (offset == 0) log_cb(RETRO_LOG_DEBUG, LOGPRE "PC - write %04x to unknown video scroll Y register\n",data);
 	else log_cb(RETRO_LOG_DEBUG, LOGPRE "PC - write %04x to unknown video scroll X register\n",data);
 }
 
-READ_HANDLER( wardner_videoram_r )
+READ8_HANDLER( wardner_videoram_r )
 {
 	int shift = 8 * (offset & 1);
 	switch (offset/2) {
@@ -249,7 +249,7 @@ READ_HANDLER( wardner_videoram_r )
 	return 0;
 }
 
-WRITE_HANDLER( wardner_videoram_w )
+WRITE8_HANDLER( wardner_videoram_w )
 {
 	int shift = 8 * (offset & 1);
 	switch (offset/2) {

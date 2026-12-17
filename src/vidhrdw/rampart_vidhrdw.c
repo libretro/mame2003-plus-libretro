@@ -5,6 +5,7 @@
 ****************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "machine/atarigen.h"
 #include "vidhrdw/generic.h"
 #include "rampart.h"
@@ -136,6 +137,11 @@ VIDEO_UPDATE( rampart )
  *
  *************************************/
 
+static void rampart_bitmap_postload(void)
+{
+	memset(pfdirty, 1, sizeof(pfdirty[0]) * ydim);
+}
+
 int rampart_bitmap_init(int _xdim, int _ydim)
 {
 	/* set the dimensions */
@@ -152,6 +158,8 @@ int rampart_bitmap_init(int _xdim, int _ydim)
 	pfbitmap = auto_bitmap_alloc(xdim, ydim);
 	if (!pfbitmap)
 		return 0;
+
+	state_save_register_func_postload(rampart_bitmap_postload);
 	return 1;
 }
 

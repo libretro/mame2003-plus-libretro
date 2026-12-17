@@ -21,6 +21,7 @@ TODO:
 ******************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 
 /*** README INFO **************************************************************
 
@@ -55,113 +56,86 @@ TCH-SS9.u34     "     /               AB2Bh
 /* in vidhrdw */
 extern data8_t *speedspn_attram;
 
-WRITE_HANDLER( speedspn_vidram_w );
-WRITE_HANDLER( speedspn_attram_w );
-READ_HANDLER( speedspn_vidram_r );
+WRITE8_HANDLER( speedspn_vidram_w );
+WRITE8_HANDLER( speedspn_attram_w );
+READ8_HANDLER( speedspn_vidram_r );
 VIDEO_START(speedspn);
 VIDEO_UPDATE(speedspn);
-WRITE_HANDLER(speedspn_banked_vidram_change);
-WRITE_HANDLER(speedspn_global_display_w);
+WRITE8_HANDLER(speedspn_banked_vidram_change);
+WRITE8_HANDLER(speedspn_global_display_w);
 
-static READ_HANDLER(speedspn_irq_ack_r)
+static READ8_HANDLER(speedspn_irq_ack_r)
 {
 	/* I think this simply acknowledges the IRQ #0, it's read within the handler and the*/
 	/*  value is discarded*/
 	return 0;
 }
 
-static WRITE_HANDLER(speedspn_banked_rom_change)
+static WRITE8_HANDLER(speedspn_banked_rom_change)
 {
 	/* is this weird banking some form of protection? */
 
-	unsigned char *rom = memory_region(REGION_CPU1);
-	int addr;
-
-	switch (data)
+	if (data > 8)
 	{
-		case 0: addr = 0x28000; break;
-		case 1: addr = 0x14000; break;
-		case 2: addr = 0x1c000; break;
-		case 3: addr = 0x54000; break;
-		case 4: addr = 0x48000; break;
-		case 5: addr = 0x3c000; break;
-		case 6: addr = 0x18000; break;
-		case 7: addr = 0x4c000; break;
-		case 8: addr = 0x50000; break;
-		default:
-			usrintf_showmessage ("Unmapped Bank Write %02x", data);
-			addr = 0;
-			break;
+		usrintf_showmessage ("Unmapped Bank Write %02x", data);
+		data = 9;
 	}
+	memory_set_bank(1, data);
+}
 
-	cpu_setbank(1,&rom[addr + 0x8000]);
+static MACHINE_INIT( speedspn )
+{
+	static const int bank_offs[10] = { 0x28000, 0x14000, 0x1c000, 0x54000, 0x48000, 0x3c000, 0x18000, 0x4c000, 0x50000, 0 };
+	int i;
+
+	for (i = 0; i < 10; i++)
+		memory_configure_bank(1, i, 1, memory_region(REGION_CPU1) + bank_offs[i] + 0x8000, 0);
 }
 
 /*** SOUND RELATED ***********************************************************/
 
-static WRITE_HANDLER(speedspn_sound_w)
+static WRITE8_HANDLER(speedspn_sound_w)
 {
 	soundlatch_w(1,data);
-	cpu_set_irq_line(1,0,HOLD_LINE);
+	cpunum_set_input_line(1,0,HOLD_LINE);
 }
 
 /*** MEMORY MAPS *************************************************************/
 
 /* main cpu */
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0x8800, 0x8fff, MRA_RAM },
-	{ 0x9000, 0x9fff, speedspn_vidram_r }, /* banked? */
-	{ 0xa000, 0xa7ff, MRA_RAM },
-	{ 0xa800, 0xafff, MRA_RAM },
-	{ 0xb000, 0xbfff, MRA_RAM },
-	{ 0xc000, 0xffff, MRA_BANK1 }, /* banked ROM */
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_READWRITE(MRA8_RAM, paletteram_xxxxRRRRGGGGBBBB_w) AM_BASE(&paletteram)	/* RAM COLOUR */
+	AM_RANGE(0x8800, 0x8fff) AM_READWRITE(MRA8_RAM, speedspn_attram_w) AM_BASE(&speedspn_attram)
+	AM_RANGE(0x9000, 0x9fff) AM_READWRITE(speedspn_vidram_r, speedspn_vidram_w)	/* banked? */ /* RAM FIX / RAM OBJECTS (selected by bit 0 of port 17)*/
+	AM_RANGE(0xa000, 0xa7ff) AM_RAM
+	AM_RANGE(0xa800, 0xafff) AM_RAM
+	AM_RANGE(0xb000, 0xbfff) AM_RAM	/* RAM PROGRAM */
+	AM_RANGE(0xc000, 0xffff) AM_READWRITE(MRA8_BANK1, MWA8_ROM)	/* banked ROM */
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, paletteram_xxxxRRRRGGGGBBBB_w, &paletteram },	/* RAM COLOUR */
-	{ 0x8800, 0x8fff, speedspn_attram_w, &speedspn_attram },
-	{ 0x9000, 0x9fff, speedspn_vidram_w },	/* RAM FIX / RAM OBJECTS (selected by bit 0 of port 17)*/
-	{ 0xa000, 0xa7ff, MWA_RAM },
-	{ 0xa800, 0xafff, MWA_RAM },
-	{ 0xb000, 0xbfff, MWA_RAM },	/* RAM PROGRAM */
-	{ 0xc000, 0xffff, MWA_ROM },	/* banked ROM */
-MEMORY_END
-
-static PORT_WRITE_START( writeport )
-	{ 0x07, 0x07, speedspn_global_display_w },
-	{ 0x12, 0x12, speedspn_banked_rom_change },
-	{ 0x13, 0x13, speedspn_sound_w },
-	{ 0x17, 0x17, speedspn_banked_vidram_change },
-PORT_END
-
-static PORT_READ_START( readport )
-	{ 0x10, 0x10, input_port_0_r }, /* inputs*/
-	{ 0x11, 0x11, input_port_1_r }, /* inputs*/
-	{ 0x12, 0x12, input_port_2_r }, /* inputs*/
-	{ 0x13, 0x13, input_port_3_r },
-	{ 0x14, 0x14, input_port_4_r }, /* inputs*/
-	{ 0x16, 0x16, speedspn_irq_ack_r }, /* @@@ could be watchdog, value is discarded*/
-PORT_END
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x07, 0x07) AM_WRITE(speedspn_global_display_w)
+	AM_RANGE(0x10, 0x10) AM_READ(input_port_0_r) /* inputs*/
+	AM_RANGE(0x11, 0x11) AM_READ(input_port_1_r) /* inputs*/
+	AM_RANGE(0x12, 0x12) AM_READWRITE(input_port_2_r, speedspn_banked_rom_change)	/* inputs*/
+	AM_RANGE(0x13, 0x13) AM_READWRITE(input_port_3_r, speedspn_sound_w)
+	AM_RANGE(0x14, 0x14) AM_READ(input_port_4_r) /* inputs*/
+	AM_RANGE(0x16, 0x16) AM_READ(speedspn_irq_ack_r) /* @@@ could be watchdog, value is discarded*/
+	AM_RANGE(0x17, 0x17) AM_WRITE(speedspn_banked_vidram_change)
+ADDRESS_MAP_END
 
 /* sound cpu */
 
-static MEMORY_READ_START( readmem2 )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0x9800, 0x9800, OKIM6295_status_0_r },
-	{ 0xa000, 0xa000, soundlatch_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem2 )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-	{ 0x9000, 0x9000, MWA_NOP }, /* ??*/
-	{ 0x9800, 0x9800, OKIM6295_data_0_w },
-MEMORY_END
+static ADDRESS_MAP_START( map2, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM
+	AM_RANGE(0x9000, 0x9000) AM_WRITE(MWA8_NOP) /* ??*/
+	AM_RANGE(0x9800, 0x9800) AM_READWRITE(OKIM6295_status_0_r, OKIM6295_data_0_w)
+	AM_RANGE(0xa000, 0xa000) AM_READ(soundlatch_r)
+ADDRESS_MAP_END
 
 /*** INPUT PORT **************************************************************/
 
@@ -305,14 +279,15 @@ static MACHINE_DRIVER_START( speedspn )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80,6000000)		 /* 6 MHz */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport, writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_pulse,1)
 
 	MDRV_CPU_ADD(Z80,6000000)		 /* 6 MHz */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(readmem2,writemem2)
+	MDRV_CPU_PROGRAM_MAP(map2, 0)
 
+	MDRV_MACHINE_INIT(speedspn)
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
 

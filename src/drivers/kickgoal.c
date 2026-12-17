@@ -202,76 +202,49 @@ it doesn't seem able to read from fg/bg/spr/pal ram
 
 */
 
-static MEMORY_READ16_START( kickgoal_readmem )
-	{ 0x000000, 0x0fffff, MRA16_ROM },
-	{ 0x800000, 0x800001, input_port_0_word_r },
-	{ 0x800002, 0x800003, input_port_1_word_r },
-	{ 0x900006, 0x900007, kickgoal_eeprom_r },
-	{ 0xa00000, 0xa03fff, MRA16_RAM }, /* FG Layer */
-	{ 0xa04000, 0xa07fff, MRA16_RAM }, /* Higher BG Layer */
-	{ 0xa08000, 0xa0bfff, MRA16_RAM }, /* Lower BG Layer */
-    { 0xa0c000, 0xa0ffff, MRA16_RAM }, /* more tilemap? */
-	{ 0xc00000, 0xc007ff, MRA16_RAM }, /* Palette */
-	{ 0xff0000, 0xffffff, MRA16_RAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( kickgoal_writemem )
-	{ 0x000000, 0x0fffff, MWA16_ROM },
+static ADDRESS_MAP_START( kickgoal_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x800000, 0x800001) AM_READ(input_port_0_word_r)
+	AM_RANGE(0x800002, 0x800003) AM_READ(input_port_1_word_r)
 /*	{ 0x800004, 0x800005, soundlatch_word_w }, */
-	{ 0x800004, 0x800005, actionhw_snd_w },
-	{ 0x900000, 0x900005, kickgoal_eeprom_w },
-	{ 0xa00000, 0xa03fff, kickgoal_fgram_w,  &kickgoal_fgram  }, /* FG Layer */
-	{ 0xa04000, 0xa07fff, kickgoal_bgram_w,  &kickgoal_bgram  }, /* Higher BG Layer */
-	{ 0xa08000, 0xa0bfff, kickgoal_bg2ram_w, &kickgoal_bg2ram }, /* Lower BG Layer */
-    { 0xa0c000, 0xa0ffff, MWA16_RAM }, /* more tilemap? */
-	{ 0xa10000, 0xa1000f, MWA16_RAM, &kickgoal_scrram }, /* Scroll Registers */
-	{ 0xb00000, 0xb007ff, MWA16_RAM, &spriteram16, &spriteram_size  }, /* Sprites */
-	{ 0xc00000, 0xc007ff, paletteram16_xxxxBBBBGGGGRRRR_word_w, &paletteram16 }, /* Palette */
-	{ 0xff0000, 0xffffff, MWA16_RAM },
-MEMORY_END
+	AM_RANGE(0x800004, 0x800005) AM_WRITE(actionhw_snd_w)
+	AM_RANGE(0x900000, 0x900005) AM_WRITE(kickgoal_eeprom_w)
+	AM_RANGE(0x900006, 0x900007) AM_READ(kickgoal_eeprom_r)
+	AM_RANGE(0xa00000, 0xa03fff) AM_READWRITE(MRA16_RAM, kickgoal_fgram_w) AM_BASE(&kickgoal_fgram)	/* FG Layer */
+	AM_RANGE(0xa04000, 0xa07fff) AM_READWRITE(MRA16_RAM, kickgoal_bgram_w) AM_BASE(&kickgoal_bgram)	/* Higher BG Layer */
+	AM_RANGE(0xa08000, 0xa0bfff) AM_READWRITE(MRA16_RAM, kickgoal_bg2ram_w) AM_BASE(&kickgoal_bg2ram)	/* Lower BG Layer */
+	AM_RANGE(0xa0c000, 0xa0ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* more tilemap? */
+	AM_RANGE(0xa10000, 0xa1000f) AM_WRITE(MWA16_RAM) AM_BASE(&kickgoal_scrram) /* Scroll Registers */
+	AM_RANGE(0xb00000, 0xb007ff) AM_WRITE(MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size) /* Sprites */
+	AM_RANGE(0xc00000, 0xc007ff) AM_READWRITE(MRA16_RAM, paletteram16_xxxxBBBBGGGGRRRR_word_w) AM_BASE(&paletteram16)	/* Palette */
+	AM_RANGE(0xff0000, 0xffffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ16_START( topdrive_readmem )
-    { 0x000000, 0x0fffff, MRA16_ROM },
-	{ 0x800000, 0x800001, input_port_0_word_r },
-	{ 0x800002, 0x800003, input_port_1_word_r },
+static ADDRESS_MAP_START( topdrive_map, ADDRESS_SPACE_PROGRAM, 16 )
+    AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x800000, 0x800001) AM_READ(input_port_0_word_r)
+	AM_RANGE(0x800002, 0x800003) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x900000, 0x900005) AM_WRITE(kickgoal_eeprom_w)
 /*	{ 0x800006, 0x800007, }, /* accessed in service menu, wheel maybe? */
-	{ 0x900006, 0x900007, kickgoal_eeprom_r },
-	{ 0xa00000, 0xa03fff, MRA16_RAM }, /* FG Layer */
-	{ 0xa00400, 0xa01fff, MRA16_RAM },
-	{ 0xa02000, 0xa03fff, MRA16_RAM }, /* buffer for scroll regs? or layer configs? */
-	{ 0xa04000, 0xa043ff, MRA16_RAM }, /* Higher BG Layer */
-	{ 0xa04400, 0xa07fff, MRA16_RAM },
-	{ 0xa08000, 0xa083ff, MRA16_RAM }, /* Lower BG Layer */
-	{ 0xa08400, 0xa0bfff, MRA16_RAM },
-	{ 0xa0c000, 0xa0c3ff, MRA16_RAM }, /* seems to be a buffer for data that gets put at 0xa00000? */
-	{ 0xa0c400, 0xa0ffff, MRA16_RAM },
-	{ 0xc00000, 0xc007ff, MRA16_RAM }, /* Palette */ 
-	{ 0xe00003, 0xe00003, OKIM6295_status_0_msb_r }, /* msb for this game */
-	{ 0xf00000, 0xf2ffff, MRA16_RAM },
-	{ 0xff0000, 0xffffff, MRA16_RAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( topdrive_writemem )
-    { 0x000000, 0x0fffff, MWA16_ROM },
-	{ 0x900000, 0x900005, kickgoal_eeprom_w },
-	{ 0xa00000, 0xa03fff, topdrive_fgram_w, &topdrive_fgram }, /* FG Layer */
-	{ 0xa00400, 0xa01fff, MWA16_RAM },
-	{ 0xa02000, 0xa03fff, MWA16_RAM }, /* buffer for scroll regs? or layer configs? */
-	{ 0xa04000, 0xa043ff, topdrive_bgram_w, &topdrive_bgram }, /* Higher BG Layer */
-	{ 0xa04400, 0xa07fff, MWA16_RAM },
-	{ 0xa08000, 0xa083ff, topdrive_bg2ram_w, &topdrive_bg2ram }, /* Lower BG Layer */
-	{ 0xa08400, 0xa0bfff, MWA16_RAM },
-	{ 0xa0c000, 0xa0c3ff, MWA16_RAM }, /* seems to be a buffer for data that gets put at 0xa00000? */
-	{ 0xa0c400, 0xa0ffff, MWA16_RAM },
-	{ 0xa10000, 0xa1000f, MWA16_RAM, &topdrive_scrram }, /* Scroll Registers */
-	{ 0xb00000, 0xb007ff, MWA16_RAM, &spriteram16, &spriteram_size }, /* Sprites */
-	{ 0xc00000, 0xc007ff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 }, /* Palette */ 
-	{ 0xe00003, 0xe00003, OKIM6295_data_0_msb_w }, /* msb for this game */
-	{ 0xe00004, 0xe00005, topdrive_snd_w },
-	{ 0xf00000, 0xf2ffff, MWA16_RAM },
-	{ 0xff0000, 0xffffff, MWA16_RAM },
-MEMORY_END
+	AM_RANGE(0x900006, 0x900007) AM_READ(kickgoal_eeprom_r)
+    AM_RANGE(0xa00000, 0xa03fff) AM_READWRITE(MRA16_RAM, topdrive_fgram_w) AM_BASE(&topdrive_fgram)	/* FG Layer */
+    AM_RANGE(0xa00400, 0xa01fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+    AM_RANGE(0xa02000, 0xa03fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* buffer for scroll regs? or layer configs? */
+    AM_RANGE(0xa04000, 0xa043ff) AM_READWRITE(MRA16_RAM, topdrive_bgram_w) AM_BASE(&topdrive_bgram)	/* Higher BG Layer */
+    AM_RANGE(0xa04400, 0xa07fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+    AM_RANGE(0xa08000, 0xa083ff) AM_READWRITE(MRA16_RAM, topdrive_bg2ram_w) AM_BASE(&topdrive_bg2ram)	/* Lower BG Layer */
+    AM_RANGE(0xa08400, 0xa0bfff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+    AM_RANGE(0xa0c000, 0xa0c3ff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* seems to be a buffer for data that gets put at 0xa00000? */
+    AM_RANGE(0xa0c400, 0xa0ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0xa10000, 0xa1000f) AM_WRITE(MWA16_RAM) AM_BASE(&topdrive_scrram) /* Scroll Registers */
+	AM_RANGE(0xb00000, 0xb007ff) AM_WRITE(MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size) /* Sprites */
+    AM_RANGE(0xc00000, 0xc007ff) AM_READWRITE(MRA16_RAM, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)	/* Palette */
+    AM_RANGE(0xe00003, 0xe00003) AM_READWRITE(OKIM6295_status_0_msb_r, OKIM6295_data_0_msb_w)	/* msb for this game */
+	AM_RANGE(0xe00004, 0xe00005) AM_WRITE(topdrive_snd_w)
+    AM_RANGE(0xf00000, 0xf2ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+    AM_RANGE(0xff0000, 0xffffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+ADDRESS_MAP_END
 
 /* INPUT ports ***************************************************************/
 
@@ -479,7 +452,7 @@ static MACHINE_DRIVER_START( kickgoal )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 12000000)	/* 12 MHz */
-	MDRV_CPU_MEMORY(kickgoal_readmem,kickgoal_writemem)
+	MDRV_CPU_PROGRAM_MAP(kickgoal_map, 0)
 	MDRV_CPU_VBLANK_INT(irq6_line_hold,1)
 
 	/* pic16c57? */
@@ -507,7 +480,7 @@ static MACHINE_DRIVER_START( actionhw )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 12000000)	/* 12 MHz */
-	MDRV_CPU_MEMORY(kickgoal_readmem,kickgoal_writemem)
+	MDRV_CPU_PROGRAM_MAP(kickgoal_map, 0)
 	MDRV_CPU_VBLANK_INT(irq6_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -533,7 +506,7 @@ static MACHINE_DRIVER_START( topdrive )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 12000000)	/* 12 MHz */
-	MDRV_CPU_MEMORY(topdrive_readmem, topdrive_writemem)
+	MDRV_CPU_PROGRAM_MAP(topdrive_map, 0)
 	MDRV_CPU_VBLANK_INT(irq2_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(58.75)

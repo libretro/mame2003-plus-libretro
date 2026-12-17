@@ -50,30 +50,30 @@ write:
 extern unsigned char *blueprnt_scrollram;
 
 PALETTE_INIT( blueprnt );
-WRITE_HANDLER( blueprnt_flipscreen_w );
+WRITE8_HANDLER( blueprnt_flipscreen_w );
 VIDEO_UPDATE( blueprnt );
 
 
 
 static int dipsw;
 
-static WRITE_HANDLER( dipsw_w )
+static WRITE8_HANDLER( dipsw_w )
 {
 	dipsw = data;
 }
 
-static READ_HANDLER( blueprnt_sh_dipsw_r )
+static READ8_HANDLER( blueprnt_sh_dipsw_r )
 {
 	return dipsw;
 }
 
-static WRITE_HANDLER( blueprnt_sound_command_w )
+static WRITE8_HANDLER( blueprnt_sound_command_w )
 {
 	soundlatch_w(offset,data);
-	cpu_set_irq_line(1,IRQ_LINE_NMI,PULSE_LINE);
+	cpunum_set_input_line(1,INPUT_LINE_NMI,PULSE_LINE);
 }
 
-static WRITE_HANDLER( blueprnt_coin_w )
+static WRITE8_HANDLER( blueprnt_coin_w )
 {
 	static int lastval;
 
@@ -85,51 +85,40 @@ static WRITE_HANDLER( blueprnt_coin_w )
 
 
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x5fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0x9000, 0x93ff, MRA_RAM },
-	{ 0x9400, 0x97ff, videoram_r },	/* mirror address, I THINK */
-	{ 0xa000, 0xa01f, MRA_RAM },
-	{ 0xb000, 0xb0ff, MRA_RAM },
-	{ 0xc000, 0xc000, input_port_0_r },
-	{ 0xc001, 0xc001, input_port_1_r },
-	{ 0xc003, 0xc003, blueprnt_sh_dipsw_r },
-	{ 0xe000, 0xe000, watchdog_reset_r },
-	{ 0xf000, 0xf3ff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x5fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-	{ 0x9000, 0x93ff, videoram_w, &videoram, &videoram_size },
-	{ 0xa000, 0xa01f, MWA_RAM, &blueprnt_scrollram },
-	{ 0xb000, 0xb0ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0xc000, 0xc000, blueprnt_coin_w },
-	{ 0xd000, 0xd000, blueprnt_sound_command_w },
-	{ 0xe000, 0xe000, blueprnt_flipscreen_w },	/* + gfx bank */
-	{ 0xf000, 0xf3ff, colorram_w, &colorram },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x5fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM
+	AM_RANGE(0x9000, 0x93ff) AM_READWRITE(MRA8_RAM, videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0x9400, 0x97ff) AM_READ(videoram_r)	/* mirror address, I THINK */
+	AM_RANGE(0xa000, 0xa01f) AM_RAM AM_BASE(&blueprnt_scrollram)
+	AM_RANGE(0xb000, 0xb0ff) AM_RAM AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xc000, 0xc000) AM_READWRITE(input_port_0_r, blueprnt_coin_w)
+	AM_RANGE(0xc001, 0xc001) AM_READ(input_port_1_r)
+	AM_RANGE(0xc003, 0xc003) AM_READ(blueprnt_sh_dipsw_r)
+	AM_RANGE(0xd000, 0xd000) AM_WRITE(blueprnt_sound_command_w)
+	AM_RANGE(0xe000, 0xe000) AM_READWRITE(watchdog_reset_r, blueprnt_flipscreen_w)	/* + gfx bank */
+	AM_RANGE(0xf000, 0xf3ff) AM_READWRITE(MRA8_RAM, colorram_w) AM_BASE(&colorram)
+	AM_RANGE(0x6000, 0x7fff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x8800, 0x8fff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x9400, 0x9fff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xa020, 0xafff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xb100, 0xbfff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xc001, 0xcfff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
 
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x0fff, MRA_ROM },
-	{ 0x2000, 0x2fff, MRA_ROM },
-	{ 0x4000, 0x43ff, MRA_RAM },
-	{ 0x6002, 0x6002, AY8910_read_port_0_r },
-	{ 0x8002, 0x8002, AY8910_read_port_1_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0x0fff, MWA_ROM },
-	{ 0x2000, 0x2fff, MWA_ROM },
-	{ 0x4000, 0x43ff, MWA_RAM },
-	{ 0x6000, 0x6000, AY8910_control_port_0_w },
-	{ 0x6001, 0x6001, AY8910_write_port_0_w },
-	{ 0x8000, 0x8000, AY8910_control_port_1_w },
-	{ 0x8001, 0x8001, AY8910_write_port_1_w },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x2000, 0x2fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x4000, 0x43ff) AM_RAM
+	AM_RANGE(0x6000, 0x6000) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x6001, 0x6001) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x6002, 0x6002) AM_READ(AY8910_read_port_0_r)
+	AM_RANGE(0x8000, 0x8000) AM_WRITE(AY8910_control_port_1_w)
+	AM_RANGE(0x8001, 0x8001) AM_WRITE(AY8910_write_port_1_w)
+	AM_RANGE(0x8002, 0x8002) AM_READ(AY8910_read_port_1_r)
+ADDRESS_MAP_END
 
 
 
@@ -328,11 +317,11 @@ static MACHINE_DRIVER_START( blueprnt )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80,10000000/4)	/* 2.5 MHz (2H) */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80,10000000/4)	/* can't use CPU_AUDIO_CPU because this CPU reads the dip switches */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,4)	/* IRQs connected to 32V */
 											/* NMIs are caused by the main CPU */
 	MDRV_FRAMES_PER_SECOND(60)

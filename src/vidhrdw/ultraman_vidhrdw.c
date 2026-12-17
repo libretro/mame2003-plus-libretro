@@ -1,4 +1,5 @@
 #include "driver.h"
+#include "state.h"
 #include "tilemap.h"
 #include "vidhrdw/generic.h"
 #include "vidhrdw/konamiic.h"
@@ -10,6 +11,15 @@
 
 static int sprite_colorbase, zoom_colorbase[3];
 static int bank0,bank1,bank2;
+static int ultraman_gfxctrl;
+
+static void ultraman_video_postload(void)
+{
+	K051316_wraparound_enable(0,ultraman_gfxctrl & 0x01);
+	K051316_wraparound_enable(1,ultraman_gfxctrl & 0x04);
+	K051316_wraparound_enable(2,ultraman_gfxctrl & 0x10);
+	tilemap_mark_all_tiles_dirty(ALL_TILEMAPS);
+}
 
 
 /***************************************************************************
@@ -81,6 +91,12 @@ VIDEO_START( ultraman )
 	K051316_set_offset(1, 8, 0);
 	K051316_set_offset(2, 8, 0);
 
+	state_save_register_int("ultraman", 0, "bank0", &bank0);
+	state_save_register_int("ultraman", 0, "bank1", &bank1);
+	state_save_register_int("ultraman", 0, "bank2", &bank2);
+	state_save_register_int("ultraman", 0, "gfxctrl", &ultraman_gfxctrl);
+	state_save_register_func_postload(ultraman_video_postload);
+
 	return 0;
 }
 
@@ -104,6 +120,7 @@ WRITE16_HANDLER( ultraman_gfxctrl_w )
 			bit 5: msb of code for scr #3
 			bit 6: coin counter 1
 			bit 7: coin counter 2 */
+		ultraman_gfxctrl = data & 0xff;
 		K051316_wraparound_enable(0,data & 0x01);
 		if (bank0 != ((data & 0x02) >> 1))
 		{

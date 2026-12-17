@@ -138,7 +138,7 @@ VIDEO_START( supertnk )
 
 
 
-WRITE_HANDLER( supertnk_videoram_w )
+WRITE8_HANDLER( supertnk_videoram_w )
 {
 	int x, y, i, col, col0, col1, col2;
 
@@ -168,7 +168,7 @@ WRITE_HANDLER( supertnk_videoram_w )
 
 
 
-READ_HANDLER( supertnk_videoram_r )
+READ8_HANDLER( supertnk_videoram_r )
 {
 	if (supertnk_video_bitplane < 3)
 		return supertnk_videoram[0x2000 * supertnk_video_bitplane + offset];
@@ -184,17 +184,15 @@ VIDEO_UPDATE( supertnk )
 
 
 
-WRITE_HANDLER( supertnk_intack )
+WRITE8_HANDLER( supertnk_intack )
 {
-	cpu_set_irq_line(0, 0, CLEAR_LINE);
+	cpunum_set_input_line(0, 0, CLEAR_LINE);
 }
 
 
 
-WRITE_HANDLER( supertnk_bankswitch_w )
+WRITE8_HANDLER( supertnk_bankswitch_w )
 {
-	int bankaddress;
-	UINT8 *ROM = memory_region(REGION_CPU1);
 	switch (offset)
 	{
 		case 0:
@@ -206,13 +204,12 @@ WRITE_HANDLER( supertnk_bankswitch_w )
 			supertnk_rom_bank |= ((data & 0x01) << 1);
 			break;
 	}
-	bankaddress = 0x4000 + supertnk_rom_bank * 0x1000;
-	cpu_setbank(1,&ROM[bankaddress]);
+	memory_set_bank(1, supertnk_rom_bank);
 }
 
 
 
-WRITE_HANDLER( supertnk_set_video_bitplane )
+WRITE8_HANDLER( supertnk_set_video_bitplane )
 {
 	switch (offset)
 	{
@@ -232,40 +229,34 @@ WRITE_HANDLER( supertnk_set_video_bitplane )
 INTERRUPT_GEN( supertnk_interrupt )
 {
 	/* On a TMS9980, a 6 on the interrupt bus means a level 4 interrupt */
-	cpu_set_irq_line_and_vector(0, 0, ASSERT_LINE, 6);
+	cpunum_set_input_line_and_vector(0, 0, ASSERT_LINE, 6);
 }
 
 
 
-static MEMORY_READ_START( supertnk_readmem )
-	{ 0x0000, 0x07ff, MRA_ROM },			/* Fixed ROM */
-	{ 0x0800, 0x17ff, MRA_BANK1 },			/* Banked ROM */
-	{ 0x2000, 0x3fff, supertnk_videoram_r },	/* Video RAM */
-	{ 0x1efc, 0x1efc, input_port_0_r },		/* Input ports */
-	{ 0x1efd, 0x1efd, input_port_1_r },
-	{ 0x1efe, 0x1efe, input_port_2_r },		/* DIP switch ports */
-	{ 0x1eff, 0x1eff, input_port_3_r },
-MEMORY_END
+static ADDRESS_MAP_START( supertnk_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x07ff) AM_READ(MRA8_ROM)			/* Fixed ROM */
+	AM_RANGE(0x0000, 0x17ff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x0800, 0x17ff) AM_READ(MRA8_BANK1)			/* Banked ROM */
+	AM_RANGE(0x1800, 0x1bff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x2000, 0x3fff) AM_READ(supertnk_videoram_r)	/* Video RAM */
+	AM_RANGE(0x1efc, 0x1efc) AM_READ(input_port_0_r)		/* Input ports */
+	AM_RANGE(0x1efd, 0x1efd) AM_READ(input_port_1_r)
+	AM_RANGE(0x1efe, 0x1efe) AM_READWRITE(input_port_2_r, AY8910_control_port_0_w)	/* DIP switch ports */ /* Sound chip control port */
+	AM_RANGE(0x1eff, 0x1eff) AM_READWRITE(input_port_3_r, AY8910_write_port_0_w)	/* Sound chip data port */
+	AM_RANGE(0x2000, 0x3fff) AM_WRITE(supertnk_videoram_w)	/* Video RAM */
+	AM_RANGE(0x1800, 0x1efb) AM_ROM
+ADDRESS_MAP_END
 
 
 
-static MEMORY_WRITE_START( supertnk_writemem )
-	{ 0x0000, 0x17ff, MWA_ROM },
-	{ 0x1800, 0x1bff, MWA_RAM },
-	{ 0x1efe, 0x1efe, AY8910_control_port_0_w },	/* Sound chip control port */
-	{ 0x1eff, 0x1eff, AY8910_write_port_0_w },	/* Sound chip data port */
-	{ 0x2000, 0x3fff, supertnk_videoram_w },	/* Video RAM */
-MEMORY_END
-
-
-
-static PORT_WRITE_START( supertnk_writeport)
-	{ 0x000, 0x000, MWA_NOP },
-	{ 0x400, 0x401, supertnk_set_video_bitplane },
-	{ 0x402, 0x404, supertnk_bankswitch_w },
-	{ 0x406, 0x406, supertnk_intack },
-	{ 0x407, 0x407, watchdog_reset_w },
-PORT_END
+static ADDRESS_MAP_START( supertnk_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x000, 0x000) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0x400, 0x401) AM_WRITE(supertnk_set_video_bitplane)
+	AM_RANGE(0x402, 0x404) AM_WRITE(supertnk_bankswitch_w)
+	AM_RANGE(0x406, 0x406) AM_WRITE(supertnk_intack)
+	AM_RANGE(0x407, 0x407) AM_WRITE(watchdog_reset_w)
+ADDRESS_MAP_END
 
 
 
@@ -288,8 +279,8 @@ static MACHINE_DRIVER_START( supertnk )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(TMS9980, 2598750) /* ? to which frequency is the 20.79 Mhz crystal mapped down? */
-	MDRV_CPU_MEMORY(supertnk_readmem,supertnk_writemem)
-	MDRV_CPU_PORTS(0,supertnk_writeport)
+	MDRV_CPU_PROGRAM_MAP(supertnk_map, 0)
+	MDRV_CPU_IO_MAP(supertnk_portmap, 0)
 	MDRV_CPU_VBLANK_INT(supertnk_interrupt,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -430,6 +421,7 @@ DRIVER_INIT( supertnk ){
 	};
 
 	supertnk_rom_bank = 0;
+	memory_configure_bank(1, 0, 4, memory_region(REGION_CPU1) + 0x4000, 0x1000);
 	supertnk_video_bitplane = 0;
 }
 

@@ -1,10 +1,14 @@
 /* vidhrdw/namconb1.c */
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "namconb1.h"
 #include "namcoic.h"
 #include "namcos2.h"
+
+static void namconb1_video_statics_register(void);
+void namconb1_statics_register(void);
 
 
 /* tilemap_palette_bank is used to cache tilemap color, so that we can
@@ -17,7 +21,7 @@ static struct tilemap *background[6];
 /* nth_word32 is a general-purpose utility function, which allows us to
  * read from 32-bit aligned memory as if it were an array of 16 bit words.
  */
-static INLINE data16_t nth_word32( const data32_t *source, int which )
+INLINE data16_t nth_word32( const data32_t *source, int which )
 {
 	source += which/2;
 	if( which&1 )
@@ -33,7 +37,7 @@ static INLINE data16_t nth_word32( const data32_t *source, int which )
 /* nth_byte32 is a general-purpose utility function, which allows us to
  * read from 32-bit aligned memory as if it were an array of bytes.
  */
-static INLINE data8_t
+INLINE data8_t
 nth_byte32( const data32_t *pSource, int which )
 {
 		data32_t data = pSource[which/4];
@@ -46,7 +50,7 @@ nth_byte32( const data32_t *pSource, int which )
 		}
 } /* nth_byte32 */
 
-static INLINE void tilemapNB1_get_info(int tile_index,int tilemap_color,const data32_t *tilemap_videoram)
+INLINE void tilemapNB1_get_info(int tile_index,int tilemap_color,const data32_t *tilemap_videoram)
 {
 	data16_t tile = nth_word32( tilemap_videoram, tile_index );
 	SET_TILE_INFO(
@@ -129,6 +133,14 @@ static void namconb1_install_palette( void )
 	}
 }
 
+static int handle_mcu_toggle;
+static data16_t handle_mcu_credits;
+static int handle_mcu_old_coin_state;
+static int handle_mcu_old_p1;
+static int handle_mcu_old_p2;
+static int handle_mcu_old_p3;
+static int handle_mcu_old_p4;
+
 /**
  * MCU simulation.  It manages coinage, input ports, and presumably
  * communication with the sound CPU.
@@ -136,21 +148,14 @@ static void namconb1_install_palette( void )
 static void
 handle_mcu( void )
 {
-	static int toggle;
-	static data16_t credits;
-	static int old_coin_state;
-	static int old_p1;
-	static int old_p2;
-	static int old_p3;
-	static int old_p4;
 	int new_coin_state = readinputport(0)&0x3; /* coin1,2 */
 	unsigned dsw = readinputport(1)<<16;
 	unsigned p1 = readinputport(2);
 	unsigned p2 = readinputport(3);
 	unsigned p3;
 	unsigned p4;
-	toggle = !toggle;
-	if( toggle ) dsw &= ~(0x80<<16);
+	handle_mcu_toggle = !handle_mcu_toggle;
+	if( handle_mcu_toggle ) dsw &= ~(0x80<<16);
 	if( namcos2_gametype == NAMCONB2_MACH_BREAKERS )
 	{
 		p3 = readinputport(4);
@@ -162,27 +167,27 @@ handle_mcu( void )
 		p4 = 0;
 	}
 
-	p1 = (p1&(~old_p1))|(p1<<8);
-	p2 = (p2&(~old_p2))|(p2<<8);
-	p3 = (p3&(~old_p3))|(p3<<8);
-	p4 = (p4&(~old_p4))|(p4<<8);
+	p1 = (p1&(~handle_mcu_old_p1))|(p1<<8);
+	p2 = (p2&(~handle_mcu_old_p2))|(p2<<8);
+	p3 = (p3&(~handle_mcu_old_p3))|(p3<<8);
+	p4 = (p4&(~handle_mcu_old_p4))|(p4<<8);
 
-	old_p1 = p1;
-	old_p2 = p2;
-	old_p3 = p3;
-	old_p4 = p4;
+	handle_mcu_old_p1 = p1;
+	handle_mcu_old_p2 = p2;
+	handle_mcu_old_p3 = p3;
+	handle_mcu_old_p4 = p4;
 
 	namconb1_workram32[0x6000/4] = dsw|p1;
 	namconb1_workram32[0x6004/4] = (p2<<16)|p3;
 	namconb1_workram32[0x6008/4] = p4<<16;
 
-	if( new_coin_state && !old_coin_state )
+	if( new_coin_state && !handle_mcu_old_coin_state )
 	{
-		credits++;
+		handle_mcu_credits++;
 	}
-	old_coin_state = new_coin_state;
+	handle_mcu_old_coin_state = new_coin_state;
 	namconb1_workram32[0x601e/4] &= 0xffff0000;
-	namconb1_workram32[0x601e/4] |= credits;
+	namconb1_workram32[0x601e/4] |= handle_mcu_credits;
 } /* handle_mcu */
 
 static void
@@ -290,12 +295,15 @@ VIDEO_START( namconb1 )
 
 		tilemap_palette_bank[i] = -1;
 	}
+	state_save_register_INT32("namconb1_vid", 0, "tilemap_palette_bank", (INT32 *)tilemap_palette_bank, 6);
+	namconb1_video_statics_register();
+	namconb1_statics_register();
 	return 0; /* no error */
 }
 
 /****************************************************************************************************/
 
-static INLINE void
+INLINE void
 tilemapNB2_get_info(int tile_index,int which,const data32_t *tilemap_videoram)
 {
 	data16_t tile = nth_word32( tilemap_videoram, tile_index );
@@ -386,5 +394,20 @@ VIDEO_START( namconb2 )
 		if( background[i]==NULL ) return 1; /* error */
 	}
 
+	state_save_register_INT32("namconb1_vid", 0, "tilemap_palette_bank", (INT32 *)tilemap_palette_bank, 6);
+	namconb1_video_statics_register();
+	namconb1_statics_register();
 	return 0;
 } /* namconb2_vh_start */
+
+
+static void namconb1_video_statics_register(void)
+{
+	state_save_register_int("namconb1_vid", 0, "handle_mcu_toggle", &handle_mcu_toggle);
+	state_save_register_UINT16("namconb1_vid", 0, "handle_mcu_credits", &handle_mcu_credits, 1);
+	state_save_register_int("namconb1_vid", 0, "handle_mcu_old_coin_state", &handle_mcu_old_coin_state);
+	state_save_register_int("namconb1_vid", 0, "handle_mcu_old_p1", &handle_mcu_old_p1);
+	state_save_register_int("namconb1_vid", 0, "handle_mcu_old_p2", &handle_mcu_old_p2);
+	state_save_register_int("namconb1_vid", 0, "handle_mcu_old_p3", &handle_mcu_old_p3);
+	state_save_register_int("namconb1_vid", 0, "handle_mcu_old_p4", &handle_mcu_old_p4);
+}

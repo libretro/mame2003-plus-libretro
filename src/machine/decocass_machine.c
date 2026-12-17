@@ -88,62 +88,73 @@ static data8_t decocass_quadrature_decoder[4];
 static data8_t decocass_sound_ack;
 static void *decocass_sound_timer;
 
-WRITE_HANDLER( decocass_coin_counter_w )
+static int tape_last_byte;
+static data8_t type1_r_latch1;
+static UINT8 type1_alt_latch1;
+static data8_t type1_map2_latch2;
+static data8_t type1_map3_latch3;
+static data8_t type1_x54_latch1;
+static int i8041_p1_w_old;
+static int i8041_p1_r_old;
+static int i8041_p2_w_old;
+static int i8041_p2_r_old;
+
+WRITE8_HANDLER( decocass_coin_counter_w )
 {
 }
 
-WRITE_HANDLER( decocass_sound_command_w )
+WRITE8_HANDLER( decocass_sound_command_w )
 {
 	LOG(2,("CPU #%d sound command -> $%02x\n", cpu_getactivecpu(), data));
 	soundlatch_w(0,data);
 	decocass_sound_ack |= 0x80;
 	/* remove snd cpu data ack bit. i don't see it in the schems, but... */
 	decocass_sound_ack &= ~0x40;
-	cpu_set_irq_line(1, M6502_IRQ_LINE, ASSERT_LINE);
+	cpunum_set_input_line(1, M6502_IRQ_LINE, ASSERT_LINE);
 }
 
-READ_HANDLER( decocass_sound_data_r )
+READ8_HANDLER( decocass_sound_data_r )
 {
 	data8_t data = soundlatch2_r(0);
 	LOG(2,("CPU #%d sound data    <- $%02x\n", cpu_getactivecpu(), data));
 	return data;
 }
 
-READ_HANDLER( decocass_sound_ack_r )
+READ8_HANDLER( decocass_sound_ack_r )
 {
 	data8_t data = decocass_sound_ack;	/* D6+D7 */
 	LOG(2,("CPU #%d sound ack     <- $%02x\n", cpu_getactivecpu(), data));
 	return data;
 }
 
-WRITE_HANDLER( decocass_sound_data_w )
+WRITE8_HANDLER( decocass_sound_data_w )
 {
 	LOG(2,("CPU #%d sound data    -> $%02x\n", cpu_getactivecpu(), data));
 	soundlatch2_w(0, data);
 	decocass_sound_ack |= 0x40;
 }
 
-READ_HANDLER( decocass_sound_command_r )
+READ8_HANDLER( decocass_sound_command_r )
 {
 	data8_t data = soundlatch_r(0);
 	LOG(2,("CPU #%d sound command <- $%02x\n", cpu_getactivecpu(), data));
-	cpu_set_irq_line(1, M6502_IRQ_LINE, CLEAR_LINE);
+	cpunum_set_input_line(1, M6502_IRQ_LINE, CLEAR_LINE);
 	decocass_sound_ack &= ~0x80;
 	return data;
 }
 
 static void decocass_sound_nmi_pulse( int param )
 {
-	cpu_set_nmi_line(1, PULSE_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_NMI, PULSE_LINE);
 }
 
-WRITE_HANDLER( decocass_sound_nmi_enable_w )
+WRITE8_HANDLER( decocass_sound_nmi_enable_w )
 {
 	LOG(2,("CPU #%d sound NMI enb -> $%02x\n", cpu_getactivecpu(), data));
 	timer_adjust(decocass_sound_timer, TIME_IN_HZ(256 * 57 / 8 / 2), 0, TIME_IN_HZ(256 * 57 / 8 / 2));
 }
 
-READ_HANDLER( decocass_sound_nmi_enable_r )
+READ8_HANDLER( decocass_sound_nmi_enable_r )
 {
 	data8_t data = 0xff;
 	LOG(2,("CPU #%d sound NMI enb <- $%02x\n", cpu_getactivecpu(), data));
@@ -151,7 +162,7 @@ READ_HANDLER( decocass_sound_nmi_enable_r )
 	return data;
 }
 
-READ_HANDLER( decocass_sound_data_ack_reset_r )
+READ8_HANDLER( decocass_sound_data_ack_reset_r )
 {
 	data8_t data = 0xff;
 	LOG(2,("CPU #%d sound ack rst <- $%02x\n", cpu_getactivecpu(), data));
@@ -159,18 +170,18 @@ READ_HANDLER( decocass_sound_data_ack_reset_r )
 	return data;
 }
 
-WRITE_HANDLER( decocass_sound_data_ack_reset_w )
+WRITE8_HANDLER( decocass_sound_data_ack_reset_w )
 {
 	LOG(2,("CPU #%d sound ack rst -> $%02x\n", cpu_getactivecpu(), data));
 	decocass_sound_ack &= ~0x40;
 }
 
-WRITE_HANDLER( decocass_nmi_reset_w )
+WRITE8_HANDLER( decocass_nmi_reset_w )
 {
-	cpu_set_nmi_line( 0, CLEAR_LINE );
+	cpunum_set_input_line(0, INPUT_LINE_NMI, CLEAR_LINE);
 }
 
-WRITE_HANDLER( decocass_quadrature_decoder_reset_w )
+WRITE8_HANDLER( decocass_quadrature_decoder_reset_w )
 {
 	/* just latch the analog controls here */
 	decocass_quadrature_decoder[0] = input_port_3_r(0);
@@ -179,7 +190,7 @@ WRITE_HANDLER( decocass_quadrature_decoder_reset_w )
 	decocass_quadrature_decoder[3] = input_port_6_r(0);
 }
 
-WRITE_HANDLER( decocass_adc_w )
+WRITE8_HANDLER( decocass_adc_w )
 {
 }
 
@@ -193,7 +204,7 @@ WRITE_HANDLER( decocass_adc_w )
  * E6x6    ""
  * E6x7    a/d converter read
  */
-READ_HANDLER( decocass_input_r )
+READ8_HANDLER( decocass_input_r )
 {
 	data8_t data = 0xff;
 	switch (offset & 7)
@@ -267,20 +278,20 @@ READ_HANDLER( decocass_input_r )
 #define BIT6(x) (((x)>>6)&1)
 #define BIT7(x) (((x)>>7)&1)
 
-WRITE_HANDLER( decocass_reset_w )
+WRITE8_HANDLER( decocass_reset_w )
 {
 	LOG(1,("%9.7f 6502-PC: %04x decocass_reset_w(%02x): $%02x\n", timer_get_time(), activecpu_get_previouspc(), offset, data));
 	decocass_reset = data;
 
 	/* CPU #1 active hight reset */
-	cpu_set_reset_line( 1, data & 0x01 );
+	cpunum_set_input_line(1, INPUT_LINE_RESET, data & 0x01);
 
 	/* on reset also remove the sound timer */
 	if (data & 1)
 		timer_adjust(decocass_sound_timer, TIME_NEVER, 0, 0);
 
 	/* 8041 active low reset */
-	cpu_set_reset_line( 2, (data & 0x08) ^ 0x08 );
+	cpunum_set_input_line(2, INPUT_LINE_RESET, (data & 0x08) ^ 0x08);
 }
 
 #ifdef MAME_DEBUG
@@ -330,7 +341,6 @@ static void tape_crc16(UINT8 data)
 
 static void tape_update(void)
 {
-	static int last_byte;
 	double tape_time = tape_time0;
 	int offset, rclk, rdata, tape_bit, tape_byte, tape_block;
 
@@ -408,7 +418,7 @@ static void tape_update(void)
 		if (tape_byte < TAPE_LEADIN)
 		{
 			rdata = (0x00 >> tape_bit) & 1;
-			if (tape_byte != last_byte)
+			if (tape_byte != tape_last_byte)
 			{
 				LOG(5,("tape %5.4fs: LEADIN $00\n", tape_time));
 				set_led_status(2, 1);
@@ -418,7 +428,7 @@ static void tape_update(void)
 		if (tape_byte < TAPE_HEADER)
 		{
 			rdata = (0xaa >> tape_bit) & 1;
-			if (tape_byte != last_byte)
+			if (tape_byte != tape_last_byte)
 				LOG(5,("tape %5.4fs: HEADER $aa\n", tape_time));
 		}
 		else
@@ -426,41 +436,41 @@ static void tape_update(void)
 		{
 			data8_t *ptr = memory_region(REGION_USER2) + tape_block * 256 + tape_byte - TAPE_HEADER;
 			rdata = (*ptr >> tape_bit) & 1;
-			if (tape_byte != last_byte)
+			if (tape_byte != tape_last_byte)
 				LOG(4,("tape %5.4fs: DATA(%02x) $%02x\n", tape_time, tape_byte - TAPE_HEADER, *ptr));
 		}
 		else
 		if (tape_byte < TAPE_CRC16_MSB)
 		{
 			rdata = (tape_crc16_msb[tape_block] >> tape_bit) & 1;
-			if (tape_byte != last_byte)
+			if (tape_byte != tape_last_byte)
 				LOG(4,("tape %5.4fs: CRC16 MSB $%02x\n", tape_time, tape_crc16_msb[tape_block]));
 		}
 		else
 		if (tape_byte < TAPE_CRC16_LSB)
 		{
 			rdata = (tape_crc16_lsb[tape_block] >> tape_bit) & 1;
-			if (tape_byte != last_byte)
+			if (tape_byte != tape_last_byte)
 				LOG(4,("tape %5.4fs: CRC16 LSB $%02x\n", tape_time, tape_crc16_lsb[tape_block]));
 		}
 		else
 		if (tape_byte < TAPE_TRAILER)
 		{
 			rdata = (0xaa >> tape_bit) & 1;
-			if (tape_byte != last_byte)
+			if (tape_byte != tape_last_byte)
 				LOG(4,("tape %5.4fs: TRAILER $aa\n", tape_time));
 		}
 		else
 		if (tape_byte < TAPE_LEADOUT)
 		{
 			rdata = (0x00 >> tape_bit) & 1;
-			if (tape_byte != last_byte)
+			if (tape_byte != tape_last_byte)
 				LOG(4,("tape %5.4fs: LEADOUT $00\n", tape_time));
 		}
 		else
 		if (tape_byte < TAPE_LONGCLOCK)
 		{
-			if (tape_byte != last_byte)
+			if (tape_byte != tape_last_byte)
 			{
 				LOG(4,("tape %5.4fs: LONG CLOCK\n", tape_time));
 				set_led_status(2, 0);
@@ -468,7 +478,7 @@ static void tape_update(void)
 			rclk = 1;
 			rdata = 0;
 		}
-		last_byte = tape_byte;
+		tape_last_byte = tape_byte;
 	}
 	else
 	if (offset < tape_length - TAPE_LEADER - TAPE_GAP)
@@ -551,9 +561,8 @@ static void decocass_fno(offs_t offset, data8_t data)
  *
  ***************************************************************************/
 
-READ_HANDLER( decocass_type1_r )
+READ8_HANDLER( decocass_type1_r )
 {
-	static data8_t latch1;
 	data8_t data;
 
 	if (1 == (offset & 1))
@@ -593,7 +602,7 @@ READ_HANDLER( decocass_type1_r )
 				LOG(4,(" %02x%s", prom[promaddr], (promaddr % 8) == 7 ? "\n" : ""));
 			}
 			firsttime = 0;
-			latch1 = 0; 	 /* reset latch (??) */
+			type1_r_latch1 = 0; 	 /* reset latch (??) */
 		}
 
 		if (0 == (offset & E5XX_MASK))
@@ -613,16 +622,16 @@ READ_HANDLER( decocass_type1_r )
 		data =
 			(((prom[promaddr] >> 0) & 1)			   << MAP0(type1_outmap)) |
 			(((prom[promaddr] >> 1) & 1)			   << MAP1(type1_outmap)) |
-			((1 - ((latch1 >> MAP2(type1_inmap)) & 1)) << MAP2(type1_outmap)) |
+			((1 - ((type1_r_latch1 >> MAP2(type1_inmap)) & 1)) << MAP2(type1_outmap)) |
 			(((data >> MAP3(type1_inmap)) & 1)		   << MAP3(type1_outmap)) |
 			(((prom[promaddr] >> 2) & 1)			   << MAP4(type1_outmap)) |
 			(((prom[promaddr] >> 3) & 1)			   << MAP5(type1_outmap)) |
-			(((latch1 >> MAP6(type1_inmap)) & 1)	   << MAP6(type1_outmap)) |
+			(((type1_r_latch1 >> MAP6(type1_inmap)) & 1)	   << MAP6(type1_outmap)) |
 			(((prom[promaddr] >> 4) & 1)			   << MAP7(type1_outmap));
 
 		LOG(3,("%9.7f 6502-PC: %04x decocass_type1_r(%02x): $%02x <- (%s $%02x mangled with PROM[$%02x])\n", timer_get_time(), activecpu_get_previouspc(), offset, data, 0 == (offset & E5XX_MASK) ? "8041-DATA" : "open bus", save, promaddr));
 
-		latch1 = save;		/* latch the data for the next A0 == 0 read */
+		type1_r_latch1 = save;		/* latch the data for the next A0 == 0 read */
 	}
 	return data;
 }
@@ -635,9 +644,8 @@ READ_HANDLER( decocass_type1_r )
  *
  ***************************************************************************/
 
-READ_HANDLER( decocass_type1_alt_r )
+READ8_HANDLER( decocass_type1_alt_r )
 {
-	static UINT8 latch1;
 	UINT8 data;
 
 	if (1 == (offset & 1))
@@ -677,7 +685,7 @@ READ_HANDLER( decocass_type1_alt_r )
 				LOG(4,(" %02x%s", prom[promaddr], (promaddr % 8) == 7 ? "\n" : ""));
 			}
 			firsttime = 0;
-			latch1 = 0; 	 /* reset latch (??) */
+			type1_alt_latch1 = 0; 	 /* reset latch (??) */
 		}
 
 		if (0 == (offset & E5XX_MASK))
@@ -697,16 +705,16 @@ READ_HANDLER( decocass_type1_alt_r )
 		data =
 			(((prom[promaddr] >> 0) & 1)			   << MAP0(type1_outmap)) |
 			(((prom[promaddr] >> 1) & 1)			   << MAP1(type1_outmap)) |
-			((1 - ((latch1 >> MAP2(type1_inmap)) & 1)) << MAP2(type1_outmap)) |
+			((1 - ((type1_alt_latch1 >> MAP2(type1_inmap)) & 1)) << MAP2(type1_outmap)) |
 			(((data >> MAP3(type1_inmap)) & 1)		   << MAP3(type1_outmap)) |
 			(((prom[promaddr] >> 2) & 1)			   << MAP4(type1_outmap)) |
 			(((prom[promaddr] >> 3) & 1)			   << MAP5(type1_outmap)) |
 			(((prom[promaddr] >> 4) & 1)			   << MAP6(type1_outmap)) |
-			(((latch1 >> MAP7(type1_inmap)) & 1)	   << MAP7(type1_outmap));
+			(((type1_alt_latch1 >> MAP7(type1_inmap)) & 1)	   << MAP7(type1_outmap));
 
 		LOG(3,("%9.7f 6502-PC: %04x decocass_type1_r(%02x): $%02x <- (%s $%02x mangled with PROM[$%02x])\n", timer_get_time(), activecpu_get_previouspc(), offset, data, 0 == (offset & E5XX_MASK) ? "8041-DATA" : "open bus", save, promaddr));
 
-		latch1 = save;		/* latch the data for the next A0 == 0 read */
+		type1_alt_latch1 = save;		/* latch the data for the next A0 == 0 read */
 	}
 	return data;
 }
@@ -720,7 +728,7 @@ READ_HANDLER( decocass_type1_alt_r )
  * table by applying data to the dongle and logging the outputs.
  */
 
-READ_HANDLER( decocass_type1_map1_r )
+READ8_HANDLER( decocass_type1_map1_r )
 {
 	static data8_t map[] = {
 		0x01,0x34,0x03,0x36,0xa4,0x15,0xa6,0x17,
@@ -793,7 +801,7 @@ READ_HANDLER( decocass_type1_map1_r )
 	return data;
 }
 
-READ_HANDLER( decocass_type1_map2_r )
+READ8_HANDLER( decocass_type1_map2_r )
 {
 	static data8_t map[] = {
 /* 00 */0x06,0x1f,0x8f,0x0c,0x02,0x1b,0x8b,0x08,
@@ -829,7 +837,6 @@ READ_HANDLER( decocass_type1_map2_r )
 		0xe5,0xfe,0x6f,0xfd,0xe1,0xfa,0x6b,0xf9,
 		0xe4,0xfc,0x6d,0xf6,0xe0,0xf8,0x69,0xf2
 	};
-	static data8_t latch2;
 	data8_t save, addr, data;
 
 	/* read from tape:
@@ -870,16 +877,16 @@ READ_HANDLER( decocass_type1_map2_r )
 		else
 			save = 0xff;
 
-		addr = (save & ~0x44) | (latch2 & 0x44);
+		addr = (save & ~0x44) | (type1_map2_latch2 & 0x44);
 		data = map[addr];
 
-		LOG(3,("%9.7f 6502-PC: %04x decocass_type1_r(%02x): $%02x '%c' <- map[%02x = %02x^((%02x^%02x)&%02x)] (%s)\n", timer_get_time(), activecpu_get_previouspc(), offset, data, (data >= 32) ? data : '.', addr, save, latch2, save, 0x44, 0 == (offset & E5XX_MASK) ? "8041-DATA" : "open bus"));
-		latch2 = save;
+		LOG(3,("%9.7f 6502-PC: %04x decocass_type1_r(%02x): $%02x '%c' <- map[%02x = %02x^((%02x^%02x)&%02x)] (%s)\n", timer_get_time(), activecpu_get_previouspc(), offset, data, (data >= 32) ? data : '.', addr, save, type1_map2_latch2, save, 0x44, 0 == (offset & E5XX_MASK) ? "8041-DATA" : "open bus"));
+		type1_map2_latch2 = save;
 	}
 	return data;
 }
 
-READ_HANDLER( decocass_type1_map3_r )
+READ8_HANDLER( decocass_type1_map3_r )
 {
 	static data8_t map[] = {
 /* 00 */0x03,0x36,0x01,0x34,0xa6,0x17,0xa4,0x15,
@@ -915,7 +922,6 @@ READ_HANDLER( decocass_type1_map3_r )
 		0x77,0xe7,0x75,0xe5,0x62,0xd3,0x60,0xd1,
 		0x7f,0xef,0x7d,0xed,0x6a,0xdb,0x68,0xd9
 	};
-	static data8_t latch3;
 	data8_t save, addr, data;
 
 	/* read from tape:
@@ -957,11 +963,11 @@ READ_HANDLER( decocass_type1_map3_r )
 		else
 			save = 0xff;
 
-		addr = (save & ~0x42) | (latch3 & 0x42);
+		addr = (save & ~0x42) | (type1_map3_latch3 & 0x42);
 		data = map[addr];
 
-		LOG(3,("%9.7f 6502-PC: %04x decocass_type1_r(%02x): $%02x '%c' <- map[%02x = %02x^((%02x^%02x)&%02x)] (%s)\n", timer_get_time(), activecpu_get_previouspc(), offset, data, data >= 0x20 ? data : '.', addr, save, latch3, save, 0x42, 0 == (offset & E5XX_MASK) ? "8041-DATA" : "open bus"));
-		latch3 = save;
+		LOG(3,("%9.7f 6502-PC: %04x decocass_type1_r(%02x): $%02x '%c' <- map[%02x = %02x^((%02x^%02x)&%02x)] (%s)\n", timer_get_time(), activecpu_get_previouspc(), offset, data, data >= 0x20 ? data : '.', addr, save, type1_map3_latch3, save, 0x42, 0 == (offset & E5XX_MASK) ? "8041-DATA" : "open bus"));
+		type1_map3_latch3 = save;
 	}
 	return data;
 }
@@ -977,9 +983,8 @@ READ_HANDLER( decocass_type1_map3_r )
  *
  ***************************************************************************/
 
-READ_HANDLER(decocass_type1_latch_xab_pass_x54_r)
+READ8_HANDLER(decocass_type1_latch_xab_pass_x54_r)
 {
-	static data8_t latch1;
 	data8_t data;
 
 	if (1 == (offset & 1))
@@ -1011,7 +1016,7 @@ READ_HANDLER(decocass_type1_latch_xab_pass_x54_r)
 				LOG(3,(" %02x%s", prom[promaddr], (promaddr % 8) == 7 ? "\n" : ""));
 			}
 			firsttime = 0;
-			latch1 = 0;	 /* reset latch (??) */
+			type1_x54_latch1 = 0;	 /* reset latch (??) */
 		}
 
 		if (0 == (offset & E5XX_MASK))
@@ -1040,7 +1045,7 @@ READ_HANDLER(decocass_type1_latch_xab_pass_x54_r)
 			(((prom[promaddr] >> 4) & 1)			   << MAP7(type1_outmap));
 
 		LOG(3,("%10s 6502-PC: %04x decocass_type1_latch_27_pass_3_inv_2_r(%02x): $%02x\n", timer_get_time(), activecpu_get_previouspc(), offset, data));
-		latch1 = save;		/* latch the data for the next A0 == 0 read */
+		type1_x54_latch1 = save;		/* latch the data for the next A0 == 0 read */
 	}
 	return data;
 }
@@ -1054,7 +1059,7 @@ READ_HANDLER(decocass_type1_latch_xab_pass_x54_r)
  *	- Tornado
  *
  ***************************************************************************/
-READ_HANDLER( decocass_type2_r )
+READ8_HANDLER( decocass_type2_r )
 {
 	data8_t data;
 
@@ -1083,7 +1088,7 @@ READ_HANDLER( decocass_type2_r )
 	return data;
 }
 
-WRITE_HANDLER( decocass_type2_w )
+WRITE8_HANDLER( decocass_type2_w )
 {
 	if (1 == type2_xx_latch)
 	{
@@ -1134,7 +1139,7 @@ WRITE_HANDLER( decocass_type2_w )
  *	- Peter Pepper's Ice Cream Factory
  *
  ***************************************************************************/
-READ_HANDLER( decocass_type3_r )
+READ8_HANDLER( decocass_type3_r )
 {
 	data8_t data, save;
 
@@ -1363,7 +1368,7 @@ READ_HANDLER( decocass_type3_r )
 	return data;
 }
 
-WRITE_HANDLER( decocass_type3_w )
+WRITE8_HANDLER( decocass_type3_w )
 {
 	if (1 == (offset & 1))
 	{
@@ -1402,7 +1407,7 @@ WRITE_HANDLER( decocass_type3_w )
  *
  ***************************************************************************/
 
-READ_HANDLER( decocass_type4_r )
+READ8_HANDLER( decocass_type4_r )
 {
 	data8_t data;
 
@@ -1447,7 +1452,7 @@ READ_HANDLER( decocass_type4_r )
 	return data;
 }
 
-WRITE_HANDLER( decocass_type4_w )
+WRITE8_HANDLER( decocass_type4_w )
 {
 	if (1 == (offset & 1))
 	{
@@ -1485,7 +1490,7 @@ WRITE_HANDLER( decocass_type4_w )
  *
  ***************************************************************************/
 
-READ_HANDLER( decocass_type5_r )
+READ8_HANDLER( decocass_type5_r )
 {
 	data8_t data;
 
@@ -1527,7 +1532,7 @@ READ_HANDLER( decocass_type5_r )
 	return data;
 }
 
-WRITE_HANDLER( decocass_type5_w )
+WRITE8_HANDLER( decocass_type5_w )
 {
 	if (1 == (offset & 1))
 	{
@@ -1559,7 +1564,7 @@ WRITE_HANDLER( decocass_type5_w )
  *
  ***************************************************************************/
 
-READ_HANDLER( decocass_e5xx_r )
+READ8_HANDLER( decocass_e5xx_r )
 {
 	data8_t data;
 
@@ -1599,7 +1604,7 @@ READ_HANDLER( decocass_e5xx_r )
 	return data;
 }
 
-WRITE_HANDLER( decocass_e5xx_w )
+WRITE8_HANDLER( decocass_e5xx_w )
 {
 	if (decocass_dongle_w)
 	{
@@ -1634,11 +1639,8 @@ static void decocass_state_save_postload(void)
 
 	memory_set_opcode_base(0, mem + diff);
 
-	for (A = 0;A < 0x10000; A++)
-		decocass_w(A, mem[A]);
-	/* restart the timer if the tape was playing */
-	if (0 != tape_dir)
-		timer_adjust(tape_timer, TIME_NEVER, 0, 0);
+	for (A = 0; A < 0x6000; A++)
+		mem[A + diff] = (mem[A] & 0x9f) | ((mem[A] & 0x20) << 1) | ((mem[A] & 0x40) >> 1);
 }
 
 void decocass_init_common(void)
@@ -1733,6 +1735,17 @@ void decocass_init_common(void)
 	state_save_register_int 	("decocass", 0, "type4_ctrs", &type4_ctrs);
 	state_save_register_int 	("decocass", 0, "type4_latch", &type4_latch);
 	state_save_register_int 	("decocass", 0, "type5_latch", &type5_latch);
+	state_save_register_UINT8	("decocass", 0, "quadrature_decoder", decocass_quadrature_decoder, 4);
+	state_save_register_int 	("decocass", 0, "tape_last_byte", &tape_last_byte);
+	state_save_register_UINT8	("decocass", 0, "type1_r_latch1", &type1_r_latch1, 1);
+	state_save_register_UINT8	("decocass", 0, "type1_alt_latch1", &type1_alt_latch1, 1);
+	state_save_register_UINT8	("decocass", 0, "type1_map2_latch2", &type1_map2_latch2, 1);
+	state_save_register_UINT8	("decocass", 0, "type1_map3_latch3", &type1_map3_latch3, 1);
+	state_save_register_UINT8	("decocass", 0, "type1_x54_latch1", &type1_x54_latch1, 1);
+	state_save_register_int 	("decocass", 0, "i8041_p1_w_old", &i8041_p1_w_old);
+	state_save_register_int 	("decocass", 0, "i8041_p1_r_old", &i8041_p1_r_old);
+	state_save_register_int 	("decocass", 0, "i8041_p2_w_old", &i8041_p2_w_old);
+	state_save_register_int 	("decocass", 0, "i8041_p2_r_old", &i8041_p2_r_old);
 	state_save_register_UINT8	("decocass", 0, "decocass_sound_ack", &decocass_sound_ack, 1);
 }
 
@@ -2021,11 +2034,10 @@ static void tape_stop(void)
 }
 
 
-WRITE_HANDLER( i8041_p1_w )
+WRITE8_HANDLER( i8041_p1_w )
 {
-	static int i8041_p1_old;
 
-	if (data != i8041_p1_old)
+	if (data != i8041_p1_w_old)
 	{
 		LOG(4,("%9.7f 8041-PC: %03x i8041_p1_w: $%02x (%s%s%s%s%s%s%s%s)\n",
 			timer_get_time(),
@@ -2039,7 +2051,7 @@ WRITE_HANDLER( i8041_p1_w )
 			data & 0x20 ? "" : " FWD",
 			data & 0x40 ? "" : " WREN",
 			data & 0x80 ? "" : " REQ"));
-		i8041_p1_old = data;
+		i8041_p1_w_old = data;
 	}
 
 	/* change in REW signal ? */
@@ -2112,12 +2124,11 @@ WRITE_HANDLER( i8041_p1_w )
 	i8041_p1 = data;
 }
 
-READ_HANDLER( i8041_p1_r )
+READ8_HANDLER( i8041_p1_r )
 {
 	data8_t data = i8041_p1;
-	static int i8041_p1_old;
 
-	if (data != i8041_p1_old)
+	if (data != i8041_p1_r_old)
 	{
 		LOG(4,("%9.7f 8041-PC: %03x i8041_p1_r: $%02x (%s%s%s%s%s%s%s%s)\n",
 			timer_get_time(),
@@ -2131,16 +2142,15 @@ READ_HANDLER( i8041_p1_r )
 			data & 0x20 ? "" : " FWD",
 			data & 0x40 ? "" : " WREN",
 			data & 0x80 ? "" : " REQ"));
-		i8041_p1_old = data;
+		i8041_p1_r_old = data;
 	}
 	return data;
 }
 
-WRITE_HANDLER( i8041_p2_w )
+WRITE8_HANDLER( i8041_p2_w )
 {
-	static int i8041_p2_old;
 
-	if (data != i8041_p2_old)
+	if (data != i8041_p2_w_old)
 	{
 		LOG(4,("%9.7f 8041-PC: %03x i8041_p2_w: $%02x (%s%s%s%s%s%s%s%s)\n",
 			timer_get_time(),
@@ -2154,21 +2164,20 @@ WRITE_HANDLER( i8041_p2_w )
 			data & 0x20 ? " [BOT-EOT]" : "",
 			data & 0x40 ? " [RCLK]" : "",
 			data & 0x80 ? " [RDATA]" : ""));
-		i8041_p2_old = data;
+		i8041_p2_w_old = data;
 	}
 	i8041_p2 = data;
 }
 
-READ_HANDLER( i8041_p2_r )
+READ8_HANDLER( i8041_p2_r )
 {
 	data8_t data;
-	static int i8041_p2_old;
 
 	tape_update();
 
 	data = i8041_p2;
 
-	if (data != i8041_p2_old)
+	if (data != i8041_p2_r_old)
 	{
 		LOG(4,("%9.7f 8041-PC: %03x i8041_p2_r: $%02x (%s%s%s%s%s%s%s%s)\n",
 			timer_get_time(),
@@ -2182,7 +2191,7 @@ READ_HANDLER( i8041_p2_r )
 			data & 0x20 ? " [BOT-EOT]" : "",
 			data & 0x40 ? " [RCLK]" : "",
 			data & 0x80 ? " [RDATA]" : ""));
-		i8041_p2_old = data;
+		i8041_p2_r_old = data;
 	}
 	return data;
 }

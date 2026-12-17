@@ -42,22 +42,8 @@ enum {
 /* an ICount variable (mostly irrelevant) */
 extern int ccpu_icount;
 
-#define CCPU_DATA_OFFSET    0x0000
-#define CCPU_PGM_OFFSET     0x8000
-
 /* MAME interface functions */
-void ccpu_init(void);
-void ccpu_reset(void *param);
-void ccpu_exit(void);
-int ccpu_execute(int cycles);
-unsigned ccpu_get_context(void *dst);
-void ccpu_set_context(void *src);
-unsigned ccpu_get_reg(int regnum);
-void ccpu_set_reg(int regnum, unsigned val);
-void ccpu_set_irq_line(int irqline, int state);
-void ccpu_set_irq_callback(int (*callback)(int irqline));
-const char *ccpu_info(void *context, int regnum);
-unsigned ccpu_dasm(char *buffer, unsigned pc);
+void ccpu_get_info(UINT32 state, union cpuinfo *info);
 
 /* I/O routine */
 void ccpu_SetInputs(int inputs, int switches);

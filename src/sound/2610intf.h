@@ -18,10 +18,10 @@ struct YM2610interface
 	int num;	/* total number of 8910 in the machine */
 	int baseclock;
 	int volumeSSG[MAX_8910]; /* for SSG sound */
-	mem_read_handler portAread[MAX_8910];
-	mem_read_handler portBread[MAX_8910];
-	mem_write_handler portAwrite[MAX_8910];
-	mem_write_handler portBwrite[MAX_8910];
+	read8_handler portAread[MAX_8910];
+	read8_handler portBread[MAX_8910];
+	write8_handler portAwrite[MAX_8910];
+	write8_handler portBwrite[MAX_8910];
 	void ( *handler[MAX_8910] )( int irq );	/* IRQ handler for the YM2610 */
 	int pcmromb[MAX_2610];		/* Delta-T rom region */
 	int pcmroma[MAX_2610];		/* ADPCM   rom region */
@@ -47,37 +47,37 @@ void YM2610_timer_state_register(void);
 /************************************************/
 /* Chip 0 functions								*/
 /************************************************/
-READ_HANDLER( YM2610_status_port_0_A_r );
+READ8_HANDLER( YM2610_status_port_0_A_r );
 READ16_HANDLER( YM2610_status_port_0_A_lsb_r );
-READ_HANDLER( YM2610_status_port_0_B_r );
+READ8_HANDLER( YM2610_status_port_0_B_r );
 READ16_HANDLER( YM2610_status_port_0_B_lsb_r );
-READ_HANDLER( YM2610_read_port_0_r );
+READ8_HANDLER( YM2610_read_port_0_r );
 READ16_HANDLER( YM2610_read_port_0_lsb_r );
-WRITE_HANDLER( YM2610_control_port_0_A_w );
+WRITE8_HANDLER( YM2610_control_port_0_A_w );
 WRITE16_HANDLER( YM2610_control_port_0_A_lsb_w );
-WRITE_HANDLER( YM2610_control_port_0_B_w );
+WRITE8_HANDLER( YM2610_control_port_0_B_w );
 WRITE16_HANDLER( YM2610_control_port_0_B_lsb_w );
-WRITE_HANDLER( YM2610_data_port_0_A_w );
+WRITE8_HANDLER( YM2610_data_port_0_A_w );
 WRITE16_HANDLER( YM2610_data_port_0_A_lsb_w );
-WRITE_HANDLER( YM2610_data_port_0_B_w );
+WRITE8_HANDLER( YM2610_data_port_0_B_w );
 WRITE16_HANDLER( YM2610_data_port_0_B_lsb_w );
 
 /************************************************/
 /* Chip 1 functions								*/
 /************************************************/
-READ_HANDLER( YM2610_status_port_1_A_r );
+READ8_HANDLER( YM2610_status_port_1_A_r );
 READ16_HANDLER( YM2610_status_port_1_A_lsb_r );
-READ_HANDLER( YM2610_status_port_1_B_r );
+READ8_HANDLER( YM2610_status_port_1_B_r );
 READ16_HANDLER( YM2610_status_port_1_B_lsb_r );
-READ_HANDLER( YM2610_read_port_1_r );
+READ8_HANDLER( YM2610_read_port_1_r );
 READ16_HANDLER( YM2610_read_port_1_lsb_r );
-WRITE_HANDLER( YM2610_control_port_1_A_w );
+WRITE8_HANDLER( YM2610_control_port_1_A_w );
 WRITE16_HANDLER( YM2610_control_port_1_A_lsb_w );
-WRITE_HANDLER( YM2610_control_port_1_B_w );
+WRITE8_HANDLER( YM2610_control_port_1_B_w );
 WRITE16_HANDLER( YM2610_control_port_1_B_lsb_w );
-WRITE_HANDLER( YM2610_data_port_1_A_w );
+WRITE8_HANDLER( YM2610_data_port_1_A_w );
 WRITE16_HANDLER( YM2610_data_port_1_A_lsb_w );
-WRITE_HANDLER( YM2610_data_port_1_B_w );
+WRITE8_HANDLER( YM2610_data_port_1_B_w );
 WRITE16_HANDLER( YM2610_data_port_1_B_lsb_w );
 
 #endif

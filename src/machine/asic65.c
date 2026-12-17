@@ -5,6 +5,7 @@
  *************************************/
 
 #include "driver.h"
+#include "state.h"
 #include <math.h>
 
 
@@ -115,6 +116,18 @@ static const UINT8 command_map[3][MAX_COMMANDS] =
 void asic65_config(int asictype)
 {
 	asic65_type = asictype;
+}
+
+
+void asic65_register_state(void)
+{
+	state_save_register_int("asic65", 0, "command", &asic65_command);
+	state_save_register_UINT16("asic65", 0, "param", asic65_param, 32);
+	state_save_register_UINT16("asic65", 0, "yorigin", &asic65_yorigin, 1);
+	state_save_register_UINT8("asic65", 0, "param_index", &asic65_param_index, 1);
+	state_save_register_UINT8("asic65", 0, "result_index", &asic65_result_index, 1);
+	state_save_register_UINT8("asic65", 0, "reset_state", &asic65_reset_state, 1);
+	state_save_register_UINT8("asic65", 0, "last_bank", &asic65_last_bank, 1);
 }
 
 

@@ -20,26 +20,21 @@ data8_t* banked_videoram;
 
 
 
-static WRITE_HANDLER ( vidram_bank_w )
+static WRITE8_HANDLER ( vidram_bank_w )
 {
-	if ((data&1) == 0)
-		cpu_setbank(1,&banked_videoram[0x000000]);
-	else
-		cpu_setbank(1,&banked_videoram[0x001000]);
+	memory_set_bank(1, data & 1);
 }
 
-static WRITE_HANDLER ( bank2_w )
+static WRITE8_HANDLER ( bank2_w )
 {
-	unsigned char *rom = memory_region(REGION_CPU1);
-
-		cpu_setbank(2,&rom[0x10000+0x4000*(data&0x3f)]);
+		memory_set_bank(2, data & 0x3f);
 }
 
 static data8_t *funybubl_paletteram;
 
 
 /* wrong i guess */
-static WRITE_HANDLER ( funybubl_paldatawrite )
+static WRITE8_HANDLER ( funybubl_paldatawrite )
 {
 	int colchanged ;
 
@@ -61,73 +56,53 @@ static WRITE_HANDLER ( funybubl_paldatawrite )
 }
 
 
-static READ_HANDLER ( unk_port_r )
+static READ8_HANDLER ( unk_port_r )
 {
 	return 0xff;
 }
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK2 }, /* banked port 1?*/
-	{ 0xc400, 0xc7ff, MRA_RAM },
-	{ 0xc800, 0xcfff, MRA_RAM },
-	{ 0xd000, 0xdfff, MRA_BANK1 }, /* banked port 0?*/
-	{ 0xe000, 0xffff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READWRITE(MRA8_BANK2, MWA8_ROM)	/* banked port 1?*/
+	AM_RANGE(0xc400, 0xc7ff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xc400, 0xcfff) AM_WRITE(funybubl_paldatawrite) AM_BASE(&funybubl_paletteram) /* palette?*/
+	AM_RANGE(0xc800, 0xcfff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xd000, 0xdfff) AM_READWRITE(MRA8_BANK1, MWA8_BANK1)	/* banked port 0?*/
+	AM_RANGE(0xe000, 0xffff) AM_RAM
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0xbfff, MWA_ROM },
-	{ 0xc400, 0xcfff, funybubl_paldatawrite, &funybubl_paletteram }, /* palette?*/
-	{ 0xd000, 0xdfff, MWA_BANK1 }, /* banked port 0?*/
-	{ 0xe000, 0xffff, MWA_RAM },
-MEMORY_END
-
-static PORT_READ_START( readport )
-	{ 0x00, 0x00, input_port_0_r	},
-	{ 0x01, 0x01, input_port_1_r	},
-	{ 0x02, 0x02, input_port_2_r	},
-	{ 0x03, 0x03, input_port_3_r	},
-
-	{ 0x06, 0x06, input_port_4_r	},
-PORT_END
-
-WRITE_HANDLER( funybubl_soundcommand_w )
+WRITE8_HANDLER( funybubl_soundcommand_w )
 {
 	soundlatch_w(0,data);
-	cpu_set_irq_line(1,0, PULSE_LINE);
+	cpunum_set_input_line(1,0, PULSE_LINE);
 }
 
-WRITE_HANDLER( funybubl_oki_bank_sw )
+WRITE8_HANDLER( funybubl_oki_bank_sw )
 {
 	OKIM6295_set_bank_base(0, ((data & 1) * 0x40000));
 }
 
-static PORT_WRITE_START( writeport )
-	{ 0x00, 0x00, vidram_bank_w	},	/* vidram bank*/
-	{ 0x01, 0x01, bank2_w }, /* rom bank?*/
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READWRITE(input_port_0_r, vidram_bank_w)	/* vidram bank*/
+	AM_RANGE(0x01, 0x01) AM_READWRITE(input_port_1_r, bank2_w)	/* rom bank?*/
+	AM_RANGE(0x02, 0x02) AM_READ(input_port_2_r)
 
-	{ 0x03, 0x03, funybubl_soundcommand_w	},
+	AM_RANGE(0x03, 0x03) AM_READWRITE(input_port_3_r, funybubl_soundcommand_w)
 
-
-PORT_END
+	AM_RANGE(0x06, 0x06) AM_READ(input_port_4_r)
+ADDRESS_MAP_END
 
 /* sound cpu */
 
 
-static MEMORY_READ_START( soundreadmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM }, /* ram?*/
-	{ 0x9800, 0x9800, OKIM6295_status_0_r },
-	{ 0xa000, 0xa000, soundlatch_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( soundwritemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM }, /* ram?*/
-	{ 0x9000, 0x9000, funybubl_oki_bank_sw },
-	{ 0x9800, 0x9800, OKIM6295_data_0_w },
-MEMORY_END
+static ADDRESS_MAP_START( soundmap, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM	/* ram?*/
+	AM_RANGE(0x9000, 0x9000) AM_WRITE(funybubl_oki_bank_sw)
+	AM_RANGE(0x9800, 0x9800) AM_READWRITE(OKIM6295_status_0_r, OKIM6295_data_0_w)
+	AM_RANGE(0xa000, 0xa000) AM_READ(soundlatch_r)
+ADDRESS_MAP_END
 
 
 
@@ -241,7 +216,9 @@ DRIVER_INIT( funybubl )
 	/* we allocate the memory here so its easier to share between cpus */
 	banked_videoram = auto_malloc (0x2000);
 
-	cpu_setbank(1,&banked_videoram[0x000000]);
+	memory_configure_bank(1, 0, 2, banked_videoram, 0x1000);
+	memory_set_bank(1, 0);
+	memory_configure_bank(2, 0, (memory_region_length(REGION_CPU1) - 0x10000) / 0x4000, memory_region(REGION_CPU1) + 0x10000, 0x4000);
 
 }
 
@@ -322,13 +299,13 @@ VIDEO_UPDATE(funybubl)
 static MACHINE_DRIVER_START( funybubl )
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80,8000000)		 /* ? MHz */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80,8000000)		 /* ? MHz */
-	MDRV_CPU_MEMORY(soundreadmem,soundwritemem)
-/*	MDRV_CPU_PORTS(readport,writeport)*/
+	MDRV_CPU_PROGRAM_MAP(soundmap, 0)
+/*	MDRV_CPU_IO_MAP(portmap, 0)*/
 /*	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)*/
 
 	MDRV_FRAMES_PER_SECOND(60)

@@ -345,8 +345,8 @@ WRITE16_HANDLER( pipibibi_scroll_w );
 /********** Sound Stuff ***********************/
 data8_t m_cmdavailable;
 
-READ_HANDLER(tekipaki_soundlatch_r);
-READ_HANDLER(tekipaki_cmdavailable_r);
+READ8_HANDLER(tekipaki_soundlatch_r);
+READ8_HANDLER(tekipaki_cmdavailable_r);
 
 
 /***************************************************************************
@@ -358,7 +358,6 @@ READ_HANDLER(tekipaki_cmdavailable_r);
   Save states: the state of the driver which is not in the memory maps
 ***************************************************************************/
 
-static int toaplan2_z80_bank_address;	/* Battle Garegga, Batrider: bank 1 of the Z80, in its region */
 static int raizing_oki_bank[2][4];		/* Batrider, Battle Bakraid: base of each OKI bank */
 static int fixeighb_oki_bank;			/* FixEight bootleg: OKI bank copied at 0x30000 */
 
@@ -368,9 +367,6 @@ static void fixeighb_oki_set_bank(int bank);
 static void toaplan2_postload(void)
 {
 	int chip, channel;
-
-	if (toaplan2_z80_bank_address >= 0)
-		cpu_setbank(1, memory_region(REGION_CPU2) + toaplan2_z80_bank_address);
 
 	for (chip = 0; chip < 2; chip++)
 		for (channel = 0; channel < 4; channel++)
@@ -385,10 +381,10 @@ static void toaplan2_postload(void)
 /* maps keep their value of the previous game) */
 static int toaplan2_map_sets(void *base)
 {
-	const struct Memory_WriteAddress16 *mwa = (const struct Memory_WriteAddress16 *)Machine->drv->cpu[0].memory_write;
+	const struct address_map_t *mwa = memory_get_map(0, ADDRESS_SPACE_PROGRAM);
 
-	for ( ; mwa && !IS_MEMPORT_END(mwa); mwa++)
-		if (!IS_MEMPORT_MARKER(mwa) && (void *)mwa->base == base)
+	for ( ; mwa && !IS_AMENTRY_END(mwa); mwa++)
+		if (!IS_AMENTRY_EXTENDED(mwa) && (void *)mwa->base == base)
 			return 1;
 	return 0;
 }
@@ -403,7 +399,6 @@ static void toaplan2_state_register(void)
 	memset(toaplan2_shared_ram16, 0, 0x1000);
 	state_save_register_UINT16("toaplan2", 0, "shared_ram16", toaplan2_shared_ram16, 0x800);
 
-	toaplan2_z80_bank_address = -1;
 	fixeighb_oki_bank = -1;
 	for (chip = 0; chip < 2; chip++)
 		for (channel = 0; channel < 4; channel++)
@@ -420,7 +415,6 @@ static void toaplan2_state_register(void)
 	state_save_register_INT8("toaplan2", 0, "p2_paddle_h", &old_p2_paddle_h, 1);
 	state_save_register_INT8("toaplan2", 0, "p2_paddle_v", &old_p2_paddle_v, 1);
 	state_save_register_int("toaplan2", 0, "current_bank", &current_bank);
-	state_save_register_int("toaplan2", 0, "z80_bank_address", &toaplan2_z80_bank_address);
 	state_save_register_int("toaplan2", 0, "z80_busreq", &raizing_Z80_busreq);
 	state_save_register_UINT8("toaplan2", 0, "cpu_reply", raizing_cpu_reply, 2);
 	state_save_register_INT32("toaplan2", 0, "oki_bank", &raizing_oki_bank[0][0], 8);
@@ -482,7 +476,7 @@ static DRIVER_INIT( fixeighb )
 	data16_t *bgdata = (data16_t *)memory_region(REGION_CPU1);
 
 	toaplan2_state_register();
-	cpu_setbank(1, &bgdata[0x40000]); /* $80000 - $fffff */
+	memory_set_bankptr(1, &bgdata[0x40000]); /* $80000 - $fffff */
 }
 
 static DRIVER_INIT( pipibibi )
@@ -570,13 +564,11 @@ static DRIVER_INIT( pipibibi )
 
 static DRIVER_INIT( battleg )
 {
-	data8_t *Z80 = (data8_t *)memory_region(REGION_CPU2);
-
 	toaplan2_state_register();
 
 	/* Set Z80 bank switch */
-	cpu_setbank(1, &Z80[0x10000]);		/* Default bank is 2 */
-	toaplan2_z80_bank_address = 0x10000;
+	memory_configure_bank(1, 0, memory_region_length(REGION_CPU2) / 0x4000, memory_region(REGION_CPU2), 0x4000);
+	memory_set_bank(1, 4);		/* Default bank is 2 */
 
 	toaplan2_sub_cpu = CPU_2_Z80;
 }
@@ -613,7 +605,7 @@ static void toaplan2_irq(int irq_line)
 
 	if(current_scanline == 245)
 	{
-		cpu_set_irq_line(0, irq_line, HOLD_LINE);
+		cpunum_set_input_line(0, irq_line, HOLD_LINE);
 		vblank_irq = 1;
 	}
 
@@ -695,7 +687,7 @@ static READ16_HANDLER( gp9001_video_count_r )
 	return status;
 }
 
-static WRITE_HANDLER( toaplan2_coin_w )
+static WRITE8_HANDLER( toaplan2_coin_w )
 {
 	/* +----------------+------ Bits 7-5 not used ------+--------------+ */
 	/* | Coin Lockout 2 | Coin Lockout 1 | Coin Count 2 | Coin Count 1 | */
@@ -803,19 +795,19 @@ static WRITE16_HANDLER( v25_shared_ram_68k_w )
 }
 
 /* V25 side */
-static READ_HANDLER( v25_shared_ram_r )
+static READ8_HANDLER( v25_shared_ram_r )
 {
 	return v25_shared_ram[offset & 0x7fff];
 }
 
-static WRITE_HANDLER( v25_shared_ram_w )
+static WRITE8_HANDLER( v25_shared_ram_w )
 {
 	v25_shared_ram[offset & 0x7fff] = data;
 }
 
 static void v25_sound_reset_w(int data)
 {
-	cpu_set_reset_line(1, (data & v25_sound_reset_bit) ? CLEAR_LINE : ASSERT_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_RESET, (data & v25_sound_reset_bit) ? CLEAR_LINE : ASSERT_LINE);
 }
 
 /* coin control, and the reset line of the V25 */
@@ -831,18 +823,18 @@ static WRITE16_HANDLER( v25_coin_sound_reset_word_w )
 /* the RESET instruction of the 68000 resets the V25 */
 static void v25_68k_reset_instr(void)
 {
-	cpu_set_reset_line(1, PULSE_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_RESET, PULSE_LINE);
 }
 
 /* the DIP switches are read inverted by the V25 */
-static READ_HANDLER( v25_dswa_r ) { return ~readinputport(4) & 0xff; }
-static READ_HANDLER( v25_dswb_r ) { return ~readinputport(5) & 0xff; }
-static READ_HANDLER( v25_jmpr_r ) { return ~readinputport(6) & 0xff; }
+static READ8_HANDLER( v25_dswa_r ) { return ~readinputport(4) & 0xff; }
+static READ8_HANDLER( v25_dswb_r ) { return ~readinputport(5) & 0xff; }
+static READ8_HANDLER( v25_jmpr_r ) { return ~readinputport(6) & 0xff; }
 
 static MACHINE_INIT( v25 )
 {
 	machine_init_toaplan2();
-	cpu_set_m68k_reset(0, v25_68k_reset_instr);
+	cpunum_set_info_fct(0, CPUINFO_PTR_M68K_RESET_CALLBACK, (genf *)v25_68k_reset_instr);
 }
 
 static void v25_driver_init(int reset_bit, const UINT8 *table)
@@ -879,12 +871,12 @@ static DRIVER_INIT( vfive )
 /* FixEight: the V25 reads the inputs and the serial EEPROM holding the settings */
 static data8_t fixeight_eeprom_out;
 
-static READ_HANDLER( fixeight_v25_eeprom_r )
+static READ8_HANDLER( fixeight_v25_eeprom_r )
 {
 	return (EEPROM_read_bit() ? 0x80 : 0x00) | (fixeight_eeprom_out & 0x70);
 }
 
-static WRITE_HANDLER( fixeight_v25_eeprom_w )
+static WRITE8_HANDLER( fixeight_v25_eeprom_w )
 {
 	fixeight_eeprom_out = data;
 	EEPROM_write_bit((data & 0x40) ? 1 : 0);
@@ -928,84 +920,61 @@ static DRIVER_INIT( kbash )
 }
 
 /* the V25 memory maps */
-static MEMORY_READ_START( v25_readmem )
-	{ 0x00000, 0x00001, YM2151_status_port_0_r },
-	{ 0x00002, 0x00003, MRA_NOP },			/* unmapped */
-	{ 0x00004, 0x00004, OKIM6295_status_0_r },
-	{ 0x00005, 0x7ffff, MRA_NOP },			/* unmapped */
-	{ 0x80000, 0xfffff, v25_shared_ram_r },		/* 0x8000 bytes, mirrored */
-MEMORY_END
 
-static MEMORY_WRITE_START( v25_writemem )
-	{ 0x00000, 0x00000, YM2151_register_port_0_w },
-	{ 0x00001, 0x00001, YM2151_data_port_0_w },
-	{ 0x00002, 0x00003, MWA_NOP },			/* unmapped */
-	{ 0x00004, 0x00004, OKIM6295_data_0_w },
-	{ 0x00005, 0x7ffff, MWA_NOP },			/* unmapped */
-	{ 0x80000, 0xfffff, v25_shared_ram_w },
-MEMORY_END
+static ADDRESS_MAP_START( v25_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x00000, 0x00001) AM_READ(YM2151_status_port_0_r)
+	AM_RANGE(0x00000, 0x00000) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0x00001, 0x00001) AM_WRITE(YM2151_data_port_0_w)
+	AM_RANGE(0x00002, 0x00003) AM_NOP	/* unmapped */
+	AM_RANGE(0x00004, 0x00004) AM_READWRITE(OKIM6295_status_0_r, OKIM6295_data_0_w)
+	AM_RANGE(0x00005, 0x7ffff) AM_NOP	/* unmapped */
+	AM_RANGE(0x80000, 0xfffff) AM_READWRITE(v25_shared_ram_r, v25_shared_ram_w)	/* 0x8000 bytes, mirrored */
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( vfive_v25_readmem )
-	{ 0x00000, 0x00001, YM2151_status_port_0_r },
-	{ 0x00002, 0x7ffff, MRA_NOP },			/* unmapped */
-	{ 0x80000, 0xfffff, v25_shared_ram_r },
-MEMORY_END
+static ADDRESS_MAP_START( vfive_v25_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x00000, 0x00001) AM_READ(YM2151_status_port_0_r)
+	AM_RANGE(0x00000, 0x00000) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0x00001, 0x00001) AM_WRITE(YM2151_data_port_0_w)
+	AM_RANGE(0x00002, 0x7ffff) AM_NOP	/* unmapped */
+	AM_RANGE(0x80000, 0xfffff) AM_READWRITE(v25_shared_ram_r, v25_shared_ram_w)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( vfive_v25_writemem )
-	{ 0x00000, 0x00000, YM2151_register_port_0_w },
-	{ 0x00001, 0x00001, YM2151_data_port_0_w },
-	{ 0x00002, 0x7ffff, MWA_NOP },			/* unmapped */
-	{ 0x80000, 0xfffff, v25_shared_ram_w },
-MEMORY_END
+static READ8_HANDLER( fixeight_v25_in1_r ) { return readinputport(1) & 0xff; }
+static READ8_HANDLER( fixeight_v25_in2_r ) { return readinputport(2) & 0xff; }
+static READ8_HANDLER( fixeight_v25_in3_r ) { return readinputport(3) & 0xff; }
 
-static READ_HANDLER( fixeight_v25_in1_r ) { return readinputport(1) & 0xff; }
-static READ_HANDLER( fixeight_v25_in2_r ) { return readinputport(2) & 0xff; }
-static READ_HANDLER( fixeight_v25_in3_r ) { return readinputport(3) & 0xff; }
+static ADDRESS_MAP_START( fixeight_v25_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x00000, 0x00000) AM_READ(fixeight_v25_in1_r)
+	AM_RANGE(0x00000, 0x00009) AM_WRITE(MWA8_NOP)			/* unmapped */
+	AM_RANGE(0x00001, 0x00001) AM_READ(MRA8_NOP)			/* unmapped */
+	AM_RANGE(0x00002, 0x00002) AM_READ(fixeight_v25_in2_r)
+	AM_RANGE(0x00003, 0x00003) AM_READ(MRA8_NOP)			/* unmapped */
+	AM_RANGE(0x00004, 0x00004) AM_READ(fixeight_v25_in3_r)
+	AM_RANGE(0x00005, 0x00009) AM_READ(MRA8_NOP)			/* unmapped */
+	AM_RANGE(0x0000a, 0x0000b) AM_READ(YM2151_status_port_0_r)
+	AM_RANGE(0x0000a, 0x0000a) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0x0000b, 0x0000b) AM_WRITE(YM2151_data_port_0_w)
+	AM_RANGE(0x0000c, 0x0000c) AM_READWRITE(OKIM6295_status_0_r, OKIM6295_data_0_w)
+	AM_RANGE(0x0000d, 0x7ffff) AM_NOP	/* unmapped */
+	AM_RANGE(0x80000, 0xfffff) AM_READWRITE(v25_shared_ram_r, v25_shared_ram_w)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( fixeight_v25_readmem )
-	{ 0x00000, 0x00000, fixeight_v25_in1_r },
-	{ 0x00001, 0x00001, MRA_NOP },			/* unmapped */
-	{ 0x00002, 0x00002, fixeight_v25_in2_r },
-	{ 0x00003, 0x00003, MRA_NOP },			/* unmapped */
-	{ 0x00004, 0x00004, fixeight_v25_in3_r },
-	{ 0x00005, 0x00009, MRA_NOP },			/* unmapped */
-	{ 0x0000a, 0x0000b, YM2151_status_port_0_r },
-	{ 0x0000c, 0x0000c, OKIM6295_status_0_r },
-	{ 0x0000d, 0x7ffff, MRA_NOP },			/* unmapped */
-	{ 0x80000, 0xfffff, v25_shared_ram_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( fixeight_v25_writemem )
-	{ 0x00000, 0x00009, MWA_NOP },			/* unmapped */
-	{ 0x0000a, 0x0000a, YM2151_register_port_0_w },
-	{ 0x0000b, 0x0000b, YM2151_data_port_0_w },
-	{ 0x0000c, 0x0000c, OKIM6295_data_0_w },
-	{ 0x0000d, 0x7ffff, MWA_NOP },			/* unmapped */
-	{ 0x80000, 0xfffff, v25_shared_ram_w },
-MEMORY_END
-
-static READ_HANDLER( kbash_v25_rom_r )
+static READ8_HANDLER( kbash_v25_rom_r )
 {
 	return memory_region(REGION_CPU2)[offset & 0x7fff];
 }
 
-static MEMORY_READ_START( kbash_v25_readmem )
-	{ 0x00000, 0x007ff, v25_shared_ram_r },
-	{ 0x00800, 0x03fff, MRA_NOP },			/* unmapped */
-	{ 0x04000, 0x04001, YM2151_status_port_0_r },
-	{ 0x04002, 0x04002, OKIM6295_status_0_r },
-	{ 0x04003, 0x7ffff, MRA_NOP },			/* unmapped */
-	{ 0x80000, 0xfffff, kbash_v25_rom_r },		/* 0x8000 bytes, mirrored */
-MEMORY_END
-
-static MEMORY_WRITE_START( kbash_v25_writemem )
-	{ 0x00000, 0x007ff, v25_shared_ram_w },
-	{ 0x00800, 0x03fff, MWA_NOP },			/* unmapped */
-	{ 0x04000, 0x04000, YM2151_register_port_0_w },
-	{ 0x04001, 0x04001, YM2151_data_port_0_w },
-	{ 0x04002, 0x04002, OKIM6295_data_0_w },
-	{ 0x04003, 0xfffff, MWA_NOP },			/* unmapped */
-MEMORY_END
+static ADDRESS_MAP_START( kbash_v25_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x00000, 0x007ff) AM_READWRITE(v25_shared_ram_r, v25_shared_ram_w)
+	AM_RANGE(0x00800, 0x03fff) AM_NOP	/* unmapped */
+	AM_RANGE(0x04000, 0x04001) AM_READ(YM2151_status_port_0_r)
+	AM_RANGE(0x04000, 0x04000) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0x04001, 0x04001) AM_WRITE(YM2151_data_port_0_w)
+	AM_RANGE(0x04002, 0x04002) AM_READWRITE(OKIM6295_status_0_r, OKIM6295_data_0_w)
+	AM_RANGE(0x04003, 0x7ffff) AM_READ(MRA8_NOP)			/* unmapped */
+	AM_RANGE(0x04003, 0xfffff) AM_WRITE(MWA8_NOP)			/* unmapped */
+	AM_RANGE(0x80000, 0xfffff) AM_READ(kbash_v25_rom_r)		/* 0x8000 bytes, mirrored */
+ADDRESS_MAP_END
 
 
 static READ16_HANDLER( toaplan2_shared_r )
@@ -1063,7 +1032,7 @@ static READ16_HANDLER( ghox_p1_h_analog_r )
 	return value;
 }
 
-static READ_HANDLER( ghox_p1_v_analog_r )
+static READ8_HANDLER( ghox_p1_v_analog_r )
 {
 	INT8 new_value;
 
@@ -1089,7 +1058,7 @@ static READ16_HANDLER( ghox_p2_h_analog_r )
 	return value;
 }
 
-static READ_HANDLER( ghox_p2_v_analog_r )
+static READ8_HANDLER( ghox_p2_v_analog_r )
 {
 	INT8 new_value;
 
@@ -1114,7 +1083,7 @@ static READ16_HANDLER( shared_ram_r )
 	return toaplan2_shared_ram16[offset] & 0xff;
 }
 
-static READ_HANDLER( shared_ram8_r )
+static READ8_HANDLER( shared_ram8_r )
 {
 /*	The Dogyuun location test, with a Z80 sound CPU, have shared memory between
 	the 68000 and the Z80. The 68000 reads the status of the Z80
@@ -1146,7 +1115,7 @@ static WRITE16_HANDLER( shared_ram_w )
 	}
 }
 
-static WRITE_HANDLER( shared_ram8_w )
+static WRITE8_HANDLER( shared_ram8_w )
 {
 		toaplan2_shared_ram16[offset] = data;
 }
@@ -1204,18 +1173,18 @@ static READ16_HANDLER( battleg_commram_r )
 static WRITE16_HANDLER( battleg_commram_w )
 {
 	COMBINE_DATA(&battleg_commram16[offset]);
-	cpu_set_irq_line(1, 0, HOLD_LINE);
+	cpunum_set_input_line(1, 0, HOLD_LINE);
 	if (offset == 0) cpu_yield();	/* Command issued so switch control */
 }
 
-static READ_HANDLER( battleg_commram_check_r0 )
+static READ8_HANDLER( battleg_commram_check_r0 )
 {
 	data8_t *battleg_common_RAM = (data8_t *)battleg_commram16;
 
 	return battleg_common_RAM[BYTE_XOR_BE(offset * 2 + 1)];
 }
 
-static WRITE_HANDLER( battleg_commram_check_w0 )
+static WRITE8_HANDLER( battleg_commram_check_w0 )
 {
 	data8_t *battleg_common_RAM = (data8_t *)battleg_commram16;
 
@@ -1228,10 +1197,8 @@ static READ16_HANDLER( battleg_z80check_r )
 	return raizing_shared_ram[offset + 0x10] & 0xff;
 }
 
-static WRITE_HANDLER( battleg_bankswitch_w )
+static WRITE8_HANDLER( battleg_bankswitch_w )
 {
-	data8_t *RAM = (data8_t *)memory_region(REGION_CPU2);
-	int bankaddress;
 	int bank;
 
 	bank = (data & 0x0f) - 10;
@@ -1239,9 +1206,7 @@ static WRITE_HANDLER( battleg_bankswitch_w )
 	if (bank != current_bank)
 	{
 		current_bank = bank;
-		bankaddress = 0x10000 + 0x4000 * current_bank;
-		cpu_setbank(1, &RAM[bankaddress]);
-		toaplan2_z80_bank_address = bankaddress;
+		memory_set_bank(1, current_bank + 4);
 	}
 }
 
@@ -1264,34 +1229,32 @@ static void raizing_oki6295_set_bankbase( int chip, int channel, int base )
 }
 
 
-static WRITE_HANDLER( raizing_okim6295_bankselect_0 )
+static WRITE8_HANDLER( raizing_okim6295_bankselect_0 )
 {
 	raizing_oki6295_set_bankbase( 0, 0,  (data       & 0x0f) * 0x10000);
 	raizing_oki6295_set_bankbase( 0, 1, ((data >> 4) & 0x0f) * 0x10000);
 }
 
-static WRITE_HANDLER( raizing_okim6295_bankselect_1 )
+static WRITE8_HANDLER( raizing_okim6295_bankselect_1 )
 {
 	raizing_oki6295_set_bankbase( 0, 2,  (data       & 0x0f) * 0x10000);
 	raizing_oki6295_set_bankbase( 0, 3, ((data >> 4) & 0x0f) * 0x10000);
 }
 
-static WRITE_HANDLER( raizing_okim6295_bankselect_2 )
+static WRITE8_HANDLER( raizing_okim6295_bankselect_2 )
 {
 	raizing_oki6295_set_bankbase( 1, 0,  (data       & 0x0f) * 0x10000);
 	raizing_oki6295_set_bankbase( 1, 1, ((data >> 4) & 0x0f) * 0x10000);
 }
 
-static WRITE_HANDLER( raizing_okim6295_bankselect_3 )
+static WRITE8_HANDLER( raizing_okim6295_bankselect_3 )
 {
 	raizing_oki6295_set_bankbase( 1, 2,  (data       & 0x0f) * 0x10000);
 	raizing_oki6295_set_bankbase( 1, 3, ((data >> 4) & 0x0f) * 0x10000);
 }
 
-static WRITE_HANDLER( batrider_bankswitch_w )
+static WRITE8_HANDLER( batrider_bankswitch_w )
 {
-	data8_t *RAM = (data8_t *)memory_region(REGION_CPU2);
-	int bankaddress;
 	int bank;
 
 	bank = data & 0x0f;
@@ -1301,11 +1264,9 @@ static WRITE_HANDLER( batrider_bankswitch_w )
 		current_bank = bank;
 		log_cb(RETRO_LOG_DEBUG, LOGPRE "Z80 cpu set bank #%d\n", bank);
 		if (bank > 1)
-			bankaddress = 0x10000 + 0x4000 * (current_bank - 2);
+			memory_set_bank(1, current_bank + 2);
 		else
-			bankaddress = 0x4000 * current_bank;
-		cpu_setbank(1, &RAM[bankaddress]);
-		toaplan2_z80_bank_address = bankaddress;
+			memory_set_bank(1, current_bank);
 	}
 }
 
@@ -1461,48 +1422,48 @@ static WRITE16_HANDLER ( raizing_sndcomms_w )
 /*	log_cb(RETRO_LOG_DEBUG, LOGPRE "68K (PC:%06x) writing %04x to $50001%01x\n",activecpu_get_pc(),data,((offset*2)+4));*/
 	COMBINE_DATA(&raizing_cpu_comm16[offset]);
 
-	cpu_set_nmi_line(1, ASSERT_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_NMI, ASSERT_LINE);
 	cpu_yield();
 }
 
 /****** Battle Bakraid Z80 handlers ******/
-static READ_HANDLER ( raizing_command_r )
+static READ8_HANDLER ( raizing_command_r )
 {
 	data8_t *raizing_cpu_comm = (data8_t *)raizing_cpu_comm16;
 
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "Z80 (PC:%04x) reading %02x from $48\n",activecpu_get_pc(),raizing_cpu_comm[BYTE_XOR_BE(1)]);
 	return raizing_cpu_comm[BYTE_XOR_BE(1)];
 }
-static READ_HANDLER ( raizing_request_r )
+static READ8_HANDLER ( raizing_request_r )
 {
 	data8_t *raizing_cpu_comm = (data8_t *)raizing_cpu_comm16;
 
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "Z80 (PC:%04x) reading %02x from $4A\n",activecpu_get_pc(),raizing_cpu_comm[BYTE_XOR_BE(3)]);
 	return raizing_cpu_comm[BYTE_XOR_BE(3)];
 }
-static WRITE_HANDLER ( raizing_command_ack_w )
+static WRITE8_HANDLER ( raizing_command_ack_w )
 {
 /*	log_cb(RETRO_LOG_DEBUG, LOGPRE "Z80 (PC:%04x) writing %02x to $40\n",activecpu_get_pc(),data);*/
 	raizing_cpu_reply[0] = data;
 }
-static WRITE_HANDLER ( raizing_request_ack_w )
+static WRITE8_HANDLER ( raizing_request_ack_w )
 {
 /*	log_cb(RETRO_LOG_DEBUG, LOGPRE "Z80 (PC:%04x) writing %02x to $42\n",activecpu_get_pc(),data);*/
 	raizing_cpu_reply[1] = data;
 }
 
 
-static WRITE_HANDLER ( raizing_clear_nmi_w )
+static WRITE8_HANDLER ( raizing_clear_nmi_w )
 {
 /*	log_cb(RETRO_LOG_DEBUG, LOGPRE "Clear NMI on the Z80 (Z80 PC:%06x writing %04x)\n",activecpu_get_pc(),data);*/
-	cpu_set_nmi_line(1, CLEAR_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_NMI, CLEAR_LINE);
 	cpu_yield();
 }
 
 static WRITE16_HANDLER ( bbakraid_trigger_z80_irq )
 {
 /*	log_cb(RETRO_LOG_DEBUG, LOGPRE "Triggering IRQ on the Z80 (PC:%06x)\n",activecpu_get_pc());*/
-	cpu_set_irq_line(1, 0, HOLD_LINE);
+	cpunum_set_input_line(1, 0, HOLD_LINE);
 	cpu_yield();
 }
 
@@ -1514,95 +1475,67 @@ static void bbakraid_irqhandler (int state)
 
 static INTERRUPT_GEN( bbakraid_snd_interrupt )
 {
-	cpu_set_irq_line(1, 0, HOLD_LINE);
+	cpunum_set_input_line(1, 0, HOLD_LINE);
 }
 
 
-static MEMORY_READ16_START( tekipaki_readmem )
-	{ 0x000000, 0x01ffff, MRA16_ROM },
-	{ 0x020000, 0x03ffff, MRA16_ROM },				/* extra for Whoopee */
-	{ 0x080000, 0x082fff, MRA16_RAM },
-	{ 0x0c0000, 0x0c0fff, paletteram16_word_r },
-	{ 0x140004, 0x140007, toaplan2_0_videoram16_r },
-	{ 0x14000c, 0x14000d, toaplan2_inputport_0_word_r },	/* VBlank */
-	{ 0x180000, 0x180001, input_port_4_word_r },	/* Dip Switch A */
-	{ 0x180010, 0x180011, input_port_5_word_r },	/* Dip Switch B */
-	{ 0x180020, 0x180021, input_port_3_word_r },	/* Coin/System inputs */
-	{ 0x180030, 0x180031, c2map_port_6_r },			/* CPU 2 busy and Territory Jumper block */
-	{ 0x180050, 0x180051, input_port_1_word_r },	/* Player 1 controls */
-	{ 0x180060, 0x180061, input_port_2_word_r },	/* Player 2 controls */
-MEMORY_END
+static ADDRESS_MAP_START( tekipaki_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x01ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x020000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* extra for Whoopee */
+	AM_RANGE(0x080000, 0x082fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x0c0000, 0x0c0fff) AM_READWRITE(paletteram16_word_r, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x140000, 0x140001) AM_WRITE(toaplan2_0_voffs_w)
+	AM_RANGE(0x140004, 0x140007) AM_READWRITE(toaplan2_0_videoram16_r, toaplan2_0_videoram16_w)	/* Tile/Sprite VideoRAM */
+	AM_RANGE(0x140008, 0x140009) AM_WRITE(toaplan2_0_scroll_reg_select_w)
+	AM_RANGE(0x14000c, 0x14000d) AM_READWRITE(toaplan2_inputport_0_word_r, toaplan2_0_scroll_reg_data_w)	/* VBlank */
+	AM_RANGE(0x180000, 0x180001) AM_READ(input_port_4_word_r)	/* Dip Switch A */
+	AM_RANGE(0x180010, 0x180011) AM_READ(input_port_5_word_r)	/* Dip Switch B */
+	AM_RANGE(0x180020, 0x180021) AM_READ(input_port_3_word_r)	/* Coin/System inputs */
+	AM_RANGE(0x180030, 0x180031) AM_READ(c2map_port_6_r)			/* CPU 2 busy and Territory Jumper block */
+	AM_RANGE(0x180040, 0x180041) AM_WRITE(toaplan2_coin_word_w)	/* Coin count/lock */
+	AM_RANGE(0x180050, 0x180051) AM_READ(input_port_1_word_r)	/* Player 1 controls */
+	AM_RANGE(0x180060, 0x180061) AM_READ(input_port_2_word_r)	/* Player 2 controls */
+	AM_RANGE(0x180070, 0x180071) AM_WRITE(toaplan2_hd647180_cpu_w) /* MCU commands */
+ADDRESS_MAP_END
 
-static MEMORY_WRITE16_START( tekipaki_writemem )
-	{ 0x000000, 0x01ffff, MWA16_ROM },
-	{ 0x020000, 0x03ffff, MWA16_ROM },				/* extra for Whoopee */
-	{ 0x080000, 0x082fff, MWA16_RAM },
-	{ 0x0c0000, 0x0c0fff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 },
-	{ 0x140000, 0x140001, toaplan2_0_voffs_w },
-	{ 0x140004, 0x140007, toaplan2_0_videoram16_w },/* Tile/Sprite VideoRAM */
-	{ 0x140008, 0x140009, toaplan2_0_scroll_reg_select_w },
-	{ 0x14000c, 0x14000d, toaplan2_0_scroll_reg_data_w },
-	{ 0x180040, 0x180041, toaplan2_coin_word_w },	/* Coin count/lock */
-	{ 0x180070, 0x180071, toaplan2_hd647180_cpu_w }, /* MCU commands */
-MEMORY_END
+static ADDRESS_MAP_START( ghox_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x040000, 0x040001) AM_READ(ghox_p2_h_analog_r)		/* Paddle 2 */
+	AM_RANGE(0x080000, 0x083fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x0c0000, 0x0c0fff) AM_READWRITE(paletteram16_word_r, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x100000, 0x100001) AM_READ(ghox_p1_h_analog_r)		/* Paddle 1 */
+	AM_RANGE(0x140000, 0x140001) AM_WRITE(toaplan2_0_voffs_w)
+	AM_RANGE(0x140004, 0x140007) AM_READWRITE(toaplan2_0_videoram16_r, toaplan2_0_videoram16_w)	/* Tile/Sprite VideoRAM */
+	AM_RANGE(0x140008, 0x140009) AM_WRITE(toaplan2_0_scroll_reg_select_w)
+	AM_RANGE(0x14000c, 0x14000d) AM_READWRITE(toaplan2_inputport_0_word_r, toaplan2_0_scroll_reg_data_w)	/* VBlank */
+	AM_RANGE(0x180000, 0x180fff) AM_READWRITE(shared_ram_r, shared_ram_w)
+	AM_RANGE(0x181000, 0x181001) AM_WRITE(toaplan2_coin_word_w)
+	AM_RANGE(0x18100c, 0x18100d) AM_READ(input_port_6_word_r)	/* Territory Jumper block */
+ADDRESS_MAP_END
 
-static MEMORY_READ16_START( ghox_readmem )
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x040000, 0x040001, ghox_p2_h_analog_r },		/* Paddle 2 */
-	{ 0x080000, 0x083fff, MRA16_RAM },
-	{ 0x0c0000, 0x0c0fff, paletteram16_word_r },
-	{ 0x100000, 0x100001, ghox_p1_h_analog_r },		/* Paddle 1 */
-	{ 0x140004, 0x140007, toaplan2_0_videoram16_r },
-	{ 0x14000c, 0x14000d, toaplan2_inputport_0_word_r },	/* VBlank */
-	{ 0x180000, 0x180fff, shared_ram_r },
-	{ 0x18100c, 0x18100d, input_port_6_word_r },	/* Territory Jumper block */
-MEMORY_END
-
-static MEMORY_WRITE16_START( ghox_writemem )
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x080000, 0x083fff, MWA16_RAM },
-	{ 0x0c0000, 0x0c0fff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 },
-	{ 0x140000, 0x140001, toaplan2_0_voffs_w },
-	{ 0x140004, 0x140007, toaplan2_0_videoram16_w },/* Tile/Sprite VideoRAM */
-	{ 0x140008, 0x140009, toaplan2_0_scroll_reg_select_w },
-	{ 0x14000c, 0x14000d, toaplan2_0_scroll_reg_data_w },
-	{ 0x180000, 0x180fff, shared_ram_w },
-	{ 0x181000, 0x181001, toaplan2_coin_word_w },
-MEMORY_END
-
-static MEMORY_READ16_START( dogyuun_readmem )
-	{ 0x000000, 0x07ffff, MRA16_ROM },
-	{ 0x100000, 0x103fff, MRA16_RAM },
-	{ 0x200010, 0x200011, input_port_1_word_r },	/* Player 1 controls */
-	{ 0x200014, 0x200015, input_port_2_word_r },	/* Player 2 controls */
-	{ 0x200018, 0x200019, input_port_3_word_r },	/* Coin/System inputs */
-	{ 0x210000, 0x21ffff, v25_shared_ram_68k_r },	/* 8-bit RAM shared with the V25 */
+static ADDRESS_MAP_START( dogyuun_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x100000, 0x103fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x200010, 0x200011) AM_READ(input_port_1_word_r)	/* Player 1 controls */
+	AM_RANGE(0x200014, 0x200015) AM_READ(input_port_2_word_r)	/* Player 2 controls */
+	AM_RANGE(0x200018, 0x200019) AM_READ(input_port_3_word_r)	/* Coin/System inputs */
+	AM_RANGE(0x20001c, 0x20001d) AM_WRITE(v25_coin_sound_reset_word_w)	/* Coin count/lock, V25 reset line */
+	AM_RANGE(0x210000, 0x21ffff) AM_READWRITE(v25_shared_ram_68k_r, v25_shared_ram_68k_w)	/* 8-bit RAM shared with the V25 */
 	/***** The following in 0x30000x are for video controller 1 ******/
-	{ 0x300004, 0x300007, toaplan2_0_videoram16_r },/* tile layers */
-	{ 0x30000c, 0x30000d, toaplan2_inputport_0_word_r },	/* VBlank */
-	{ 0x400000, 0x400fff, paletteram16_word_r },
-	/***** The following in 0x50000x are for video controller 2 ******/
-	{ 0x500004, 0x500007, toaplan2_1_videoram16_r },/* tile layers 2 */
-	{ 0x700000, 0x700001, gp9001_video_count_r },			/* test bit 8 */
-MEMORY_END
-
-static MEMORY_WRITE16_START( dogyuun_writemem )
-	{ 0x000000, 0x07ffff, MWA16_ROM },
-	{ 0x100000, 0x103fff, MWA16_RAM },
-	{ 0x20001c, 0x20001d, v25_coin_sound_reset_word_w },	/* Coin count/lock, V25 reset line */
-	{ 0x210000, 0x21ffff, v25_shared_ram_68k_w },	/* 8-bit RAM shared with the V25 */
+	AM_RANGE(0x300000, 0x300001) AM_WRITE(toaplan2_0_voffs_w)		/* VideoRAM selector/offset */
 	/***** The following in 0x30000x are for video controller 1 ******/
-	{ 0x300000, 0x300001, toaplan2_0_voffs_w },		/* VideoRAM selector/offset */
-	{ 0x300004, 0x300007, toaplan2_0_videoram16_w },/* Tile/Sprite VideoRAM */
-	{ 0x300008, 0x300009, toaplan2_0_scroll_reg_select_w },
-	{ 0x30000c, 0x30000d, toaplan2_0_scroll_reg_data_w },
-	{ 0x400000, 0x400fff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 },
+	AM_RANGE(0x300004, 0x300007) AM_READWRITE(toaplan2_0_videoram16_r, toaplan2_0_videoram16_w)	/* tile layers */ /* Tile/Sprite VideoRAM */
+	AM_RANGE(0x300008, 0x300009) AM_WRITE(toaplan2_0_scroll_reg_select_w)
+	AM_RANGE(0x30000c, 0x30000d) AM_READWRITE(toaplan2_inputport_0_word_r, toaplan2_0_scroll_reg_data_w)	/* VBlank */
+	AM_RANGE(0x400000, 0x400fff) AM_READWRITE(paletteram16_word_r, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)
 	/***** The following in 0x50000x are for video controller 2 ******/
-	{ 0x500000, 0x500001, toaplan2_1_voffs_w },		/* VideoRAM selector/offset */
-	{ 0x500004, 0x500007, toaplan2_1_videoram16_w },/* Tile/Sprite VideoRAM */
-	{ 0x500008, 0x500009, toaplan2_1_scroll_reg_select_w },
-	{ 0x50000c, 0x50000d, toaplan2_1_scroll_reg_data_w },
-MEMORY_END
+	AM_RANGE(0x500000, 0x500001) AM_WRITE(toaplan2_1_voffs_w)		/* VideoRAM selector/offset */
+	/***** The following in 0x50000x are for video controller 2 ******/
+	AM_RANGE(0x500004, 0x500007) AM_READWRITE(toaplan2_1_videoram16_r, toaplan2_1_videoram16_w)	/* tile layers 2 */ /* Tile/Sprite VideoRAM */
+	AM_RANGE(0x500008, 0x500009) AM_WRITE(toaplan2_1_scroll_reg_select_w)
+	AM_RANGE(0x50000c, 0x50000d) AM_WRITE(toaplan2_1_scroll_reg_data_w)
+	AM_RANGE(0x700000, 0x700001) AM_READ(gp9001_video_count_r)			/* test bit 8 */
+ADDRESS_MAP_END
 
 /* the jumpers are in the high nibble of the port, where the V25 of the other sets reads them */
 static READ16_HANDLER( dogyuunto_jmpr_r )
@@ -1610,748 +1543,503 @@ static READ16_HANDLER( dogyuunto_jmpr_r )
 	return (readinputport(6) >> 4) & 0x0f;
 }
 
-static MEMORY_READ16_START( dogyuun_z80_readmem )
-    { 0x000000, 0x07ffff, MRA16_ROM },
-	{ 0x100000, 0x103fff, MRA16_RAM },
-	{ 0x218000, 0x218fff, shared_ram_r },
-	{ 0x21c020, 0x21c021, input_port_1_word_r },	/* Player 1 controls */
-	{ 0x21c024, 0x21c025, input_port_2_word_r },	/* Player 2 controls */
-	{ 0x21c028, 0x21c029, input_port_3_word_r },	/* Coin/System inputs */
-	{ 0x21c02c, 0x21c02d, input_port_4_word_r },	/* Dip Switch A */
-	{ 0x21c030, 0x21c031, input_port_5_word_r },	/* Dip Switch B */
-	{ 0x21f008, 0x21f009, dogyuunto_jmpr_r },		/* Territory Jumper block */ /* no change over the V25 set assumed to be the same */
+static ADDRESS_MAP_START( dogyuun_z80_map, ADDRESS_SPACE_PROGRAM, 16 )
+    AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+    AM_RANGE(0x100000, 0x103fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x21c01d, 0x21c01d) AM_WRITE(toaplan2_coin_word_w)
+    AM_RANGE(0x218000, 0x218fff) AM_READWRITE(shared_ram_r, shared_ram_w)
+	AM_RANGE(0x21c020, 0x21c021) AM_READ(input_port_1_word_r)	/* Player 1 controls */
+	AM_RANGE(0x21c024, 0x21c025) AM_READ(input_port_2_word_r)	/* Player 2 controls */
+	AM_RANGE(0x21c028, 0x21c029) AM_READ(input_port_3_word_r)	/* Coin/System inputs */
+	AM_RANGE(0x21c02c, 0x21c02d) AM_READ(input_port_4_word_r)	/* Dip Switch A */
+	AM_RANGE(0x21c030, 0x21c031) AM_READ(input_port_5_word_r)	/* Dip Switch B */
+	AM_RANGE(0x21f008, 0x21f009) AM_READ(dogyuunto_jmpr_r)		/* Territory Jumper block */ /* no change over the V25 set assumed to be the same */
 	/***** The following in 0x30000x are for video controller 1 ******/
-	{ 0x300004, 0x300007, toaplan2_0_videoram16_r },/* tile layers */
-	{ 0x30000c, 0x30000d, toaplan2_inputport_0_word_r },	/* VBlank */
-	{ 0x400000, 0x400fff, paletteram16_word_r },
-	/***** The following in 0x50000x are for video controller 2 ******/
-	{ 0x500004, 0x500007, toaplan2_1_videoram16_r },/* tile layers 2 */
-	{ 0x700000, 0x700001, video_count_r },			/* test bit 8 */
-MEMORY_END
-
-static MEMORY_WRITE16_START( dogyuun_z80_writemem )
-    { 0x000000, 0x07ffff, MWA16_ROM },
-	{ 0x100000, 0x103fff, MWA16_RAM },
-	{ 0x21c01d, 0x21c01d, toaplan2_coin_word_w },
-	{ 0x218000, 0x218fff, shared_ram_w },
+	AM_RANGE(0x300000, 0x300001) AM_WRITE(toaplan2_0_voffs_w)	/* VideoRAM selector/offset */
 	/***** The following in 0x30000x are for video controller 1 ******/
-	{ 0x300000, 0x300001, toaplan2_0_voffs_w },	/* VideoRAM selector/offset */
-	{ 0x300004, 0x300007, toaplan2_0_videoram16_w },/* Tile/Sprite VideoRAM */
-	{ 0x300008, 0x300009, toaplan2_0_scroll_reg_select_w },
-	{ 0x30000c, 0x30000d, toaplan2_0_scroll_reg_data_w },
-	{ 0x400000, 0x400fff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 },
+    AM_RANGE(0x300004, 0x300007) AM_READWRITE(toaplan2_0_videoram16_r, toaplan2_0_videoram16_w)	/* tile layers */ /* Tile/Sprite VideoRAM */
+	AM_RANGE(0x300008, 0x300009) AM_WRITE(toaplan2_0_scroll_reg_select_w)
+    AM_RANGE(0x30000c, 0x30000d) AM_READWRITE(toaplan2_inputport_0_word_r, toaplan2_0_scroll_reg_data_w)	/* VBlank */
+    AM_RANGE(0x400000, 0x400fff) AM_READWRITE(paletteram16_word_r, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)
 	/***** The following in 0x50000x are for video controller 2 ******/
-	{ 0x500000, 0x500001, toaplan2_1_voffs_w },	/* VideoRAM selector/offset */
-	{ 0x500004, 0x500007, toaplan2_1_videoram16_w },/* Tile/Sprite VideoRAM */
-	{ 0x500008, 0x500009, toaplan2_1_scroll_reg_select_w },
-	{ 0x50000c, 0x50000d, toaplan2_1_scroll_reg_data_w },
-MEMORY_END
+	AM_RANGE(0x500000, 0x500001) AM_WRITE(toaplan2_1_voffs_w)	/* VideoRAM selector/offset */
+	/***** The following in 0x50000x are for video controller 2 ******/
+    AM_RANGE(0x500004, 0x500007) AM_READWRITE(toaplan2_1_videoram16_r, toaplan2_1_videoram16_w)	/* tile layers 2 */ /* Tile/Sprite VideoRAM */
+	AM_RANGE(0x500008, 0x500009) AM_WRITE(toaplan2_1_scroll_reg_select_w)
+	AM_RANGE(0x50000c, 0x50000d) AM_WRITE(toaplan2_1_scroll_reg_data_w)
+	AM_RANGE(0x700000, 0x700001) AM_READ(video_count_r)			/* test bit 8 */
+ADDRESS_MAP_END
 
-static MEMORY_READ16_START( kbash_readmem )
-	{ 0x000000, 0x07ffff, MRA16_ROM },
-	{ 0x100000, 0x103fff, MRA16_RAM },
-	{ 0x200000, 0x200fff, v25_shared_ram_68k_r },	/* 8-bit RAM shared with the V25 */
-	{ 0x208010, 0x208011, input_port_1_word_r },	/* Player 1 controls */
-	{ 0x208014, 0x208015, input_port_2_word_r },	/* Player 2 controls */
-	{ 0x208018, 0x208019, input_port_3_word_r },	/* Coin/System inputs */
-	{ 0x300004, 0x300007, toaplan2_0_videoram16_r },/* tile layers */
-	{ 0x30000c, 0x30000d, toaplan2_inputport_0_word_r },	/* VBlank */
-	{ 0x400000, 0x400fff, paletteram16_word_r },
-	{ 0x700000, 0x700001, gp9001_video_count_r },			/* test bit 8 */
-MEMORY_END
+static ADDRESS_MAP_START( kbash_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x100000, 0x103fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x200000, 0x200fff) AM_READWRITE(v25_shared_ram_68k_r, v25_shared_ram_68k_w)	/* 8-bit RAM shared with the V25 */
+	AM_RANGE(0x208010, 0x208011) AM_READ(input_port_1_word_r)	/* Player 1 controls */
+	AM_RANGE(0x208014, 0x208015) AM_READ(input_port_2_word_r)	/* Player 2 controls */
+	AM_RANGE(0x208018, 0x208019) AM_READ(input_port_3_word_r)	/* Coin/System inputs */
+	AM_RANGE(0x20801c, 0x20801d) AM_WRITE(toaplan2_coin_word_w)
+	AM_RANGE(0x300000, 0x300001) AM_WRITE(toaplan2_0_voffs_w)
+	AM_RANGE(0x300004, 0x300007) AM_READWRITE(toaplan2_0_videoram16_r, toaplan2_0_videoram16_w)	/* tile layers */
+	AM_RANGE(0x300008, 0x300009) AM_WRITE(toaplan2_0_scroll_reg_select_w)
+	AM_RANGE(0x30000c, 0x30000d) AM_READWRITE(toaplan2_inputport_0_word_r, toaplan2_0_scroll_reg_data_w)	/* VBlank */
+	AM_RANGE(0x400000, 0x400fff) AM_READWRITE(paletteram16_word_r, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x700000, 0x700001) AM_READ(gp9001_video_count_r)			/* test bit 8 */
+ADDRESS_MAP_END
 
-static MEMORY_WRITE16_START( kbash_writemem )
-	{ 0x000000, 0x07ffff, MWA16_ROM },
-	{ 0x100000, 0x103fff, MWA16_RAM },
-	{ 0x200000, 0x200fff, v25_shared_ram_68k_w },	/* 8-bit RAM shared with the V25 */
-	{ 0x20801c, 0x20801d, toaplan2_coin_word_w },
-	{ 0x300000, 0x300001, toaplan2_0_voffs_w },
-	{ 0x300004, 0x300007, toaplan2_0_videoram16_w },
-	{ 0x300008, 0x300009, toaplan2_0_scroll_reg_select_w },
-	{ 0x30000c, 0x30000d, toaplan2_0_scroll_reg_data_w },
-	{ 0x400000, 0x400fff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 },
-MEMORY_END
+static ADDRESS_MAP_START( kbash2_map, ADDRESS_SPACE_PROGRAM, 16 )
+    AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+    AM_RANGE(0x100000, 0x10401f) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x200000, 0x200001) AM_READ(MRA16_NOP)
+	AM_RANGE(0x200000, 0x200003) AM_WRITE(MWA16_NOP)		/* sound number to play */
+	AM_RANGE(0x200004, 0x200005) AM_READ(input_port_4_word_r)	/* Dip Switch A */
+	AM_RANGE(0x200008, 0x200009) AM_READ(input_port_5_word_r)	/* Dip Switch B */
+	AM_RANGE(0x20000c, 0x20000d) AM_READ(input_port_6_word_r)	/* Territory Jumper block */
+	AM_RANGE(0x200010, 0x200011) AM_READ(input_port_1_word_r)	/* Player 1 controls */
+	AM_RANGE(0x200014, 0x200015) AM_READ(input_port_2_word_r)	/* Player 2 controls */
+	AM_RANGE(0x200018, 0x200019) AM_READ(input_port_3_word_r)	/* Coin/System inputs */
+    AM_RANGE(0x200020, 0x200021) AM_READWRITE(OKIM6295_status_1_lsb_r, OKIM6295_data_1_lsb_w)
+    AM_RANGE(0x200024, 0x200025) AM_READWRITE(OKIM6295_status_0_lsb_r, OKIM6295_data_0_lsb_w)
+	AM_RANGE(0x200028, 0x200029) AM_WRITE(oki_bankswitch_w)
+	AM_RANGE(0x20002c, 0x20002d) AM_READ(video_count_r)
+	AM_RANGE(0x300000, 0x300001) AM_WRITE(toaplan2_0_voffs_w)
+    AM_RANGE(0x300004, 0x300007) AM_READWRITE(toaplan2_0_videoram16_r, toaplan2_0_videoram16_w)	/* tile layers */
+	AM_RANGE(0x300008, 0x300009) AM_WRITE(toaplan2_0_scroll_reg_select_w)
+    AM_RANGE(0x30000c, 0x30000d) AM_READWRITE(toaplan2_inputport_0_word_r, toaplan2_0_scroll_reg_data_w)	/* VBlank */
+    AM_RANGE(0x400000, 0x400fff) AM_READWRITE(paletteram16_word_r, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x700000, 0x700001) AM_READ(video_count_r)			/* test bit 8 */
+ADDRESS_MAP_END
 
-static MEMORY_READ16_START( kbash2_readmem )
-    { 0x000000, 0x07ffff, MRA16_ROM },
-	{ 0x100000, 0x10401f, MRA16_RAM },
-	{ 0x200000, 0x200001, MRA16_NOP },
-	{ 0x200004, 0x200005, input_port_4_word_r },	/* Dip Switch A */
-	{ 0x200008, 0x200009, input_port_5_word_r },	/* Dip Switch B */
-	{ 0x20000c, 0x20000d, input_port_6_word_r },	/* Territory Jumper block */
-	{ 0x200010, 0x200011, input_port_1_word_r },	/* Player 1 controls */
-	{ 0x200014, 0x200015, input_port_2_word_r },	/* Player 2 controls */
-	{ 0x200018, 0x200019, input_port_3_word_r },	/* Coin/System inputs */
-	{ 0x200020, 0x200021, OKIM6295_status_1_lsb_r },
-	{ 0x200024, 0x200025, OKIM6295_status_0_lsb_r },
-	{ 0x20002c, 0x20002d, video_count_r },
-	{ 0x300004, 0x300007, toaplan2_0_videoram16_r },/* tile layers */
-	{ 0x30000c, 0x30000d, toaplan2_inputport_0_word_r },	/* VBlank */
-	{ 0x400000, 0x400fff, paletteram16_word_r },
-	{ 0x700000, 0x700001, video_count_r },			/* test bit 8 */
-MEMORY_END
+static ADDRESS_MAP_START( truxton2_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x100000, 0x10ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x200000, 0x200001) AM_WRITE(toaplan2_0_voffs_w)		/* VideoRAM selector/offset */
+	AM_RANGE(0x200004, 0x200007) AM_READWRITE(toaplan2_0_videoram16_r, toaplan2_0_videoram16_w)
+	AM_RANGE(0x200008, 0x200009) AM_WRITE(toaplan2_0_scroll_reg_select_w)
+	AM_RANGE(0x20000c, 0x20000d) AM_READWRITE(toaplan2_inputport_0_word_r, toaplan2_0_scroll_reg_data_w)	/* VBlank */
+	AM_RANGE(0x300000, 0x300fff) AM_READWRITE(paletteram16_word_r, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x400000, 0x401fff) AM_READWRITE(toaplan2_txvideoram16_r, toaplan2_txvideoram16_w) AM_BASE(&toaplan2_txvideoram16) AM_SIZE(&toaplan2_tx_vram_size)
+	AM_RANGE(0x402000, 0x4021ff) AM_READWRITE(toaplan2_txvideoram16_offs_r, toaplan2_txvideoram16_offs_w) AM_BASE(&toaplan2_txvideoram16_offs) AM_SIZE(&toaplan2_tx_offs_vram_size)
+	AM_RANGE(0x402200, 0x402fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x403000, 0x4031ff) AM_READWRITE(toaplan2_txscrollram16_r, toaplan2_txscrollram16_w) AM_BASE(&toaplan2_txscrollram16) AM_SIZE(&toaplan2_tx_scroll_vram_size)
+	AM_RANGE(0x403200, 0x403fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x500000, 0x50ffff) AM_READWRITE(toaplan2_tx_gfxram16_r, toaplan2_tx_gfxram16_w) AM_BASE(&toaplan2_tx_gfxram16)
+	AM_RANGE(0x600000, 0x600001) AM_READ(video_count_r)
+	AM_RANGE(0x700000, 0x700001) AM_READ(input_port_4_word_r)	/* Dip Switch A */
+	AM_RANGE(0x700002, 0x700003) AM_READ(input_port_5_word_r)	/* Dip Switch B */
+	AM_RANGE(0x700004, 0x700005) AM_READ(input_port_6_word_r)	/* Territory Jumper block */
+	AM_RANGE(0x700006, 0x700007) AM_READ(input_port_1_word_r)	/* Player 1 controls */
+	AM_RANGE(0x700008, 0x700009) AM_READ(input_port_2_word_r)	/* Player 2 controls */
+	AM_RANGE(0x70000a, 0x70000b) AM_READ(input_port_3_word_r)	/* Coin/System inputs */
+	AM_RANGE(0x700010, 0x700011) AM_READWRITE(OKIM6295_status_0_lsb_r, OKIM6295_data_0_lsb_w)
+	AM_RANGE(0x700014, 0x700015) AM_READWRITE(MRA16_NOP, YM2151_register_port_0_lsb_w)
+	AM_RANGE(0x700016, 0x700017) AM_READWRITE(YM2151_status_port_0_lsb_r, YM2151_data_port_0_lsb_w)
+	AM_RANGE(0x70001e, 0x70001f) AM_WRITE(toaplan2_coin_word_w)	/* Coin count/lock */
+ADDRESS_MAP_END
 
-static MEMORY_WRITE16_START( kbash2_writemem )
-    { 0x000000, 0x07ffff, MWA16_ROM },
-	{ 0x100000, 0x10401f, MWA16_RAM },
-	{ 0x200000, 0x200003, MWA16_NOP },		/* sound number to play */
-	{ 0x200020, 0x200021, OKIM6295_data_1_lsb_w },
-	{ 0x200024, 0x200025, OKIM6295_data_0_lsb_w },
-	{ 0x200028, 0x200029, oki_bankswitch_w },
-	{ 0x300000, 0x300001, toaplan2_0_voffs_w },
-	{ 0x300004, 0x300007, toaplan2_0_videoram16_w },
-	{ 0x300008, 0x300009, toaplan2_0_scroll_reg_select_w },
-	{ 0x30000c, 0x30000d, toaplan2_0_scroll_reg_data_w },
-	{ 0x400000, 0x400fff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 },
-MEMORY_END
+static ADDRESS_MAP_START( pipibibs_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x080000, 0x082fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x0c0000, 0x0c0fff) AM_READWRITE(paletteram16_word_r, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x140000, 0x140001) AM_WRITE(toaplan2_0_voffs_w)
+	AM_RANGE(0x140004, 0x140007) AM_READWRITE(toaplan2_0_videoram16_r, toaplan2_0_videoram16_w)	/* Tile/Sprite VideoRAM */
+	AM_RANGE(0x140008, 0x140009) AM_WRITE(toaplan2_0_scroll_reg_select_w)
+	AM_RANGE(0x14000c, 0x14000d) AM_READWRITE(toaplan2_inputport_0_word_r, toaplan2_0_scroll_reg_data_w)	/* VBlank */
+	AM_RANGE(0x190000, 0x190fff) AM_READWRITE(toaplan2_shared_r, toaplan2_shared_w)
+	AM_RANGE(0x19c01c, 0x19c01d) AM_WRITE(toaplan2_coin_word_w)	/* Coin count/lock */
+	AM_RANGE(0x19c020, 0x19c021) AM_READ(input_port_4_word_r)	/* Dip Switch A */
+	AM_RANGE(0x19c024, 0x19c025) AM_READ(input_port_5_word_r)	/* Dip Switch B */
+	AM_RANGE(0x19c028, 0x19c029) AM_READ(input_port_6_word_r)	/* Territory Jumper block */
+	AM_RANGE(0x19c02c, 0x19c02d) AM_READ(input_port_3_word_r)	/* Coin/System inputs */
+	AM_RANGE(0x19c030, 0x19c031) AM_READ(input_port_1_word_r)	/* Player 1 controls */
+	AM_RANGE(0x19c034, 0x19c035) AM_READ(input_port_2_word_r)	/* Player 2 controls */
+ADDRESS_MAP_END
 
-static MEMORY_READ16_START( truxton2_readmem )
-	{ 0x000000, 0x07ffff, MRA16_ROM },
-	{ 0x100000, 0x10ffff, MRA16_RAM },
-	{ 0x200004, 0x200007, toaplan2_0_videoram16_r },
-	{ 0x20000c, 0x20000d, toaplan2_inputport_0_word_r },	/* VBlank */
-	{ 0x300000, 0x300fff, paletteram16_word_r },
-	{ 0x400000, 0x401fff, toaplan2_txvideoram16_r },
-	{ 0x402000, 0x4021ff, toaplan2_txvideoram16_offs_r },
-	{ 0x402200, 0x402fff, MRA16_RAM },
-	{ 0x403000, 0x4031ff, toaplan2_txscrollram16_r },
-	{ 0x403200, 0x403fff, MRA16_RAM },
-	{ 0x500000, 0x50ffff, toaplan2_tx_gfxram16_r },
-	{ 0x600000, 0x600001, video_count_r },
-	{ 0x700000, 0x700001, input_port_4_word_r },	/* Dip Switch A */
-	{ 0x700002, 0x700003, input_port_5_word_r },	/* Dip Switch B */
-	{ 0x700004, 0x700005, input_port_6_word_r },	/* Territory Jumper block */
-	{ 0x700006, 0x700007, input_port_1_word_r },	/* Player 1 controls */
-	{ 0x700008, 0x700009, input_port_2_word_r },	/* Player 2 controls */
-	{ 0x70000a, 0x70000b, input_port_3_word_r },	/* Coin/System inputs */
-	{ 0x700010, 0x700011, OKIM6295_status_0_lsb_r },
-	{ 0x700014, 0x700015, MRA16_NOP },
-	{ 0x700016, 0x700017, YM2151_status_port_0_lsb_r },
-MEMORY_END
-
-static MEMORY_WRITE16_START( truxton2_writemem )
-	{ 0x000000, 0x07ffff, MWA16_ROM },
-	{ 0x100000, 0x10ffff, MWA16_RAM },
-	{ 0x200000, 0x200001, toaplan2_0_voffs_w },		/* VideoRAM selector/offset */
-	{ 0x200004, 0x200007, toaplan2_0_videoram16_w },
-	{ 0x200008, 0x200009, toaplan2_0_scroll_reg_select_w },
-	{ 0x20000c, 0x20000d, toaplan2_0_scroll_reg_data_w },
-	{ 0x300000, 0x300fff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 },
-	{ 0x400000, 0x401fff, toaplan2_txvideoram16_w, &toaplan2_txvideoram16, &toaplan2_tx_vram_size },
-	{ 0x402000, 0x4021ff, toaplan2_txvideoram16_offs_w, &toaplan2_txvideoram16_offs, &toaplan2_tx_offs_vram_size },
-	{ 0x402200, 0x402fff, MWA16_RAM },
-	{ 0x403000, 0x4031ff, toaplan2_txscrollram16_w, &toaplan2_txscrollram16, &toaplan2_tx_scroll_vram_size },
-	{ 0x403200, 0x403fff, MWA16_RAM },
-	{ 0x500000, 0x50ffff, toaplan2_tx_gfxram16_w, &toaplan2_tx_gfxram16 },
-	{ 0x700010, 0x700011, OKIM6295_data_0_lsb_w },
-	{ 0x700014, 0x700015, YM2151_register_port_0_lsb_w },
-	{ 0x700016, 0x700017, YM2151_data_port_0_lsb_w },
-	{ 0x70001e, 0x70001f, toaplan2_coin_word_w },	/* Coin count/lock */
-MEMORY_END
-
-static MEMORY_READ16_START( pipibibs_readmem )
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x080000, 0x082fff, MRA16_RAM },
-	{ 0x0c0000, 0x0c0fff, paletteram16_word_r },
-	{ 0x140004, 0x140007, toaplan2_0_videoram16_r },
-	{ 0x14000c, 0x14000d, toaplan2_inputport_0_word_r },	/* VBlank */
-	{ 0x190000, 0x190fff, toaplan2_shared_r },
-	{ 0x19c020, 0x19c021, input_port_4_word_r },	/* Dip Switch A */
-	{ 0x19c024, 0x19c025, input_port_5_word_r },	/* Dip Switch B */
-	{ 0x19c028, 0x19c029, input_port_6_word_r },	/* Territory Jumper block */
-	{ 0x19c02c, 0x19c02d, input_port_3_word_r },	/* Coin/System inputs */
-	{ 0x19c030, 0x19c031, input_port_1_word_r },	/* Player 1 controls */
-	{ 0x19c034, 0x19c035, input_port_2_word_r },	/* Player 2 controls */
-MEMORY_END
-
-static MEMORY_WRITE16_START( pipibibs_writemem )
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x080000, 0x082fff, MWA16_RAM },
-	{ 0x0c0000, 0x0c0fff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 },
-	{ 0x140000, 0x140001, toaplan2_0_voffs_w },
-	{ 0x140004, 0x140007, toaplan2_0_videoram16_w },/* Tile/Sprite VideoRAM */
-	{ 0x140008, 0x140009, toaplan2_0_scroll_reg_select_w },
-	{ 0x14000c, 0x14000d, toaplan2_0_scroll_reg_data_w },
-	{ 0x190000, 0x190fff, toaplan2_shared_w },
-	{ 0x19c01c, 0x19c01d, toaplan2_coin_word_w },	/* Coin count/lock */
-MEMORY_END
-
-static MEMORY_READ16_START( pipibibi_readmem )
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x080000, 0x082fff, MRA16_RAM },
-	{ 0x083000, 0x0837ff, pipibibi_spriteram16_r },
-	{ 0x083800, 0x087fff, MRA16_RAM },
-	{ 0x0c0000, 0x0c0fff, paletteram16_word_r },
-	{ 0x120000, 0x120fff, MRA16_RAM },
-	{ 0x180000, 0x182fff, pipibibi_videoram16_r },
-	{ 0x190002, 0x190003, pipibibi_z80_status_r },	/* Z80 ready ? */
-	{ 0x19c020, 0x19c021, input_port_4_word_r },	/* Dip Switch A */
-	{ 0x19c024, 0x19c025, input_port_5_word_r },	/* Dip Switch B */
-	{ 0x19c028, 0x19c029, input_port_6_word_r },	/* Territory Jumper block */
-	{ 0x19c02c, 0x19c02d, input_port_3_word_r },	/* Coin/System inputs */
-	{ 0x19c030, 0x19c031, input_port_1_word_r },	/* Player 1 controls */
-	{ 0x19c034, 0x19c035, input_port_2_word_r },	/* Player 2 controls */
-MEMORY_END
-
-static MEMORY_WRITE16_START( pipibibi_writemem )
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x080000, 0x082fff, MWA16_RAM },
-	{ 0x083000, 0x0837ff, pipibibi_spriteram16_w },	/* SpriteRAM */
-	{ 0x083800, 0x087fff, MWA16_RAM },				/* SpriteRAM (unused) */
-	{ 0x0c0000, 0x0c0fff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 },
-	{ 0x120000, 0x120fff, MWA16_RAM },				/* Copy of SpriteRAM ? */
+static ADDRESS_MAP_START( pipibibi_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x080000, 0x082fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x083000, 0x0837ff) AM_READWRITE(pipibibi_spriteram16_r, pipibibi_spriteram16_w)	/* SpriteRAM */
+	AM_RANGE(0x083800, 0x087fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* SpriteRAM (unused) */
+	AM_RANGE(0x0c0000, 0x0c0fff) AM_READWRITE(paletteram16_word_r, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x120000, 0x120fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Copy of SpriteRAM ? */
 /*	{ 0x13f000, 0x13f001, MWA16_NOP },*/				 /* ??? */
-	{ 0x180000, 0x182fff, pipibibi_videoram16_w },	/* TileRAM */
-	{ 0x188000, 0x18800f, pipibibi_scroll_w },
-	{ 0x190010, 0x190011, pipibibi_z80_task_w },	/* Z80 task to perform */
-	{ 0x19c01c, 0x19c01d, toaplan2_coin_word_w },	/* Coin count/lock */
-MEMORY_END
+	AM_RANGE(0x180000, 0x182fff) AM_READWRITE(pipibibi_videoram16_r, pipibibi_videoram16_w)	/* TileRAM */
+	AM_RANGE(0x188000, 0x18800f) AM_WRITE(pipibibi_scroll_w)
+	AM_RANGE(0x190002, 0x190003) AM_READ(pipibibi_z80_status_r)	/* Z80 ready ? */
+	AM_RANGE(0x190010, 0x190011) AM_WRITE(pipibibi_z80_task_w)	/* Z80 task to perform */
+	AM_RANGE(0x19c01c, 0x19c01d) AM_WRITE(toaplan2_coin_word_w)	/* Coin count/lock */
+	AM_RANGE(0x19c020, 0x19c021) AM_READ(input_port_4_word_r)	/* Dip Switch A */
+	AM_RANGE(0x19c024, 0x19c025) AM_READ(input_port_5_word_r)	/* Dip Switch B */
+	AM_RANGE(0x19c028, 0x19c029) AM_READ(input_port_6_word_r)	/* Territory Jumper block */
+	AM_RANGE(0x19c02c, 0x19c02d) AM_READ(input_port_3_word_r)	/* Coin/System inputs */
+	AM_RANGE(0x19c030, 0x19c031) AM_READ(input_port_1_word_r)	/* Player 1 controls */
+	AM_RANGE(0x19c034, 0x19c035) AM_READ(input_port_2_word_r)	/* Player 2 controls */
+ADDRESS_MAP_END
 
-static MEMORY_READ16_START( fixeight_readmem )
-	{ 0x000000, 0x07ffff, MRA16_ROM },
-	{ 0x100000, 0x103fff, MRA16_RAM },
-	{ 0x200000, 0x200001, input_port_1_word_r },	/* Player 1 controls */
-	{ 0x200004, 0x200005, input_port_2_word_r },	/* Player 2 controls */
-	{ 0x200008, 0x200009, input_port_3_word_r },	/* Player 3 controls */
-	{ 0x200010, 0x200011, input_port_4_word_r },	/* Coin/System inputs */
-	{ 0x280000, 0x28ffff, v25_shared_ram_68k_r },	/* 8-bit RAM shared with the V25 */
-	{ 0x300004, 0x300007, toaplan2_0_videoram16_r },
-	{ 0x30000c, 0x30000d, toaplan2_inputport_0_word_r },
-	{ 0x400000, 0x400fff, paletteram16_word_r },
-	{ 0x500000, 0x501fff, toaplan2_txvideoram16_r },
-	{ 0x502000, 0x5021ff, toaplan2_txvideoram16_offs_r },
-	{ 0x503000, 0x5031ff, toaplan2_txscrollram16_r },
-	{ 0x600000, 0x60ffff, toaplan2_tx_gfxram16_r },
-	{ 0x800000, 0x800001, gp9001_video_count_r },
-MEMORY_END
+static ADDRESS_MAP_START( fixeight_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x100000, 0x103fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x200000, 0x200001) AM_READ(input_port_1_word_r)	/* Player 1 controls */
+	AM_RANGE(0x200004, 0x200005) AM_READ(input_port_2_word_r)	/* Player 2 controls */
+	AM_RANGE(0x200008, 0x200009) AM_READ(input_port_3_word_r)	/* Player 3 controls */
+	AM_RANGE(0x200010, 0x200011) AM_READ(input_port_4_word_r)	/* Coin/System inputs */
+	AM_RANGE(0x20001c, 0x20001d) AM_WRITE(toaplan2_coin_word_w)	/* Coin count/lock */
+	AM_RANGE(0x280000, 0x28ffff) AM_READWRITE(v25_shared_ram_68k_r, v25_shared_ram_68k_w)	/* 8-bit RAM shared with the V25 */
+	AM_RANGE(0x300000, 0x300001) AM_WRITE(toaplan2_0_voffs_w)		/* VideoRAM selector/offset */
+	AM_RANGE(0x300004, 0x300007) AM_READWRITE(toaplan2_0_videoram16_r, toaplan2_0_videoram16_w)	/* Tile/Sprite VideoRAM */
+	AM_RANGE(0x300008, 0x300009) AM_WRITE(toaplan2_0_scroll_reg_select_w)
+	AM_RANGE(0x30000c, 0x30000d) AM_READWRITE(toaplan2_inputport_0_word_r, toaplan2_0_scroll_reg_data_w)
+	AM_RANGE(0x400000, 0x400fff) AM_READWRITE(paletteram16_word_r, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x500000, 0x501fff) AM_READWRITE(toaplan2_txvideoram16_r, toaplan2_txvideoram16_w) AM_BASE(&toaplan2_txvideoram16) AM_SIZE(&toaplan2_tx_vram_size)
+	AM_RANGE(0x502000, 0x5021ff) AM_READWRITE(toaplan2_txvideoram16_offs_r, toaplan2_txvideoram16_offs_w) AM_BASE(&toaplan2_txvideoram16_offs) AM_SIZE(&toaplan2_tx_offs_vram_size)
+	AM_RANGE(0x503000, 0x5031ff) AM_READWRITE(toaplan2_txscrollram16_r, toaplan2_txscrollram16_w) AM_BASE(&toaplan2_txscrollram16) AM_SIZE(&toaplan2_tx_scroll_vram_size)
+	AM_RANGE(0x600000, 0x60ffff) AM_READWRITE(toaplan2_tx_gfxram16_r, toaplan2_tx_gfxram16_w) AM_BASE(&toaplan2_tx_gfxram16)
+	AM_RANGE(0x700000, 0x700001) AM_WRITE(fixeight_sound_reset_w)	/* V25 reset line */
+	AM_RANGE(0x800000, 0x800001) AM_READ(gp9001_video_count_r)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE16_START( fixeight_writemem )
-	{ 0x000000, 0x07ffff, MWA16_ROM },
-	{ 0x100000, 0x103fff, MWA16_RAM },
-	{ 0x20001c, 0x20001d, toaplan2_coin_word_w },	/* Coin count/lock */
-	{ 0x280000, 0x28ffff, v25_shared_ram_68k_w },	/* 8-bit RAM shared with the V25 */
-	{ 0x300000, 0x300001, toaplan2_0_voffs_w },		/* VideoRAM selector/offset */
-	{ 0x300004, 0x300007, toaplan2_0_videoram16_w },/* Tile/Sprite VideoRAM */
-	{ 0x300008, 0x300009, toaplan2_0_scroll_reg_select_w },
-	{ 0x30000c, 0x30000d, toaplan2_0_scroll_reg_data_w },
-	{ 0x400000, 0x400fff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 },
-	{ 0x500000, 0x501fff, toaplan2_txvideoram16_w, &toaplan2_txvideoram16, &toaplan2_tx_vram_size },
-	{ 0x502000, 0x5021ff, toaplan2_txvideoram16_offs_w, &toaplan2_txvideoram16_offs, &toaplan2_tx_offs_vram_size },
-	{ 0x503000, 0x5031ff, toaplan2_txscrollram16_w, &toaplan2_txscrollram16, &toaplan2_tx_scroll_vram_size },
-	{ 0x600000, 0x60ffff, toaplan2_tx_gfxram16_w, &toaplan2_tx_gfxram16 },
-	{ 0x700000, 0x700001, fixeight_sound_reset_w },	/* V25 reset line */
-MEMORY_END
+static ADDRESS_MAP_START( fixeighb_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x100000, 0x10ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x200000, 0x200001) AM_READ(input_port_1_word_r)	/* Player 1 controls */
+	AM_RANGE(0x200004, 0x200005) AM_READ(input_port_2_word_r)	/* Player 2 controls */
+	AM_RANGE(0x200008, 0x200009) AM_READ(input_port_3_word_r)	/* Player 3 controls */
+	AM_RANGE(0x20000c, 0x20000d) AM_READ(input_port_6_word_r)
+	AM_RANGE(0x200010, 0x200011) AM_READ(input_port_4_word_r)	/* Coin/System inputs */
+	AM_RANGE(0x200014, 0x200015) AM_WRITE(fixeighb_oki_bankswitch_w) /* Sound banking. Code at $4084c, $5070 */
+	AM_RANGE(0x200018, 0x200019) AM_READWRITE(OKIM6295_status_0_lsb_r, OKIM6295_data_0_lsb_w)	/* ?? */
+	AM_RANGE(0x20001c, 0x20001d) AM_READ(input_port_5_word_r)
+	AM_RANGE(0x300000, 0x300001) AM_WRITE(toaplan2_0_voffs_w)	/* VideoRAM selector/offset */
+	AM_RANGE(0x300004, 0x300007) AM_READWRITE(toaplan2_0_videoram16_r, toaplan2_0_videoram16_w)	/* Tile/Sprite VideoRAM */
+	AM_RANGE(0x300008, 0x300009) AM_WRITE(toaplan2_0_scroll_reg_select_w)
+	AM_RANGE(0x30000c, 0x30000d) AM_READWRITE(toaplan2_inputport_0_word_r, toaplan2_0_scroll_reg_data_w)
+	AM_RANGE(0x400000, 0x400fff) AM_READWRITE(paletteram16_word_r, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x500000, 0x501fff) AM_READWRITE(toaplan2_txvideoram16_r, toaplan2_txvideoram16_w) AM_BASE(&toaplan2_txvideoram16) AM_SIZE(&toaplan2_tx_vram_size)
+	AM_RANGE(0x502000, 0x5021ff) AM_READWRITE(toaplan2_txvideoram16_offs_r, toaplan2_txvideoram16_offs_w) AM_BASE(&toaplan2_txvideoram16_offs) AM_SIZE(&toaplan2_tx_offs_vram_size)
+	AM_RANGE(0x503000, 0x5031ff) AM_READWRITE(toaplan2_txscrollram16_r, toaplan2_txscrollram16_w) AM_BASE(&toaplan2_txscrollram16) AM_SIZE(&toaplan2_tx_scroll_vram_size)
+	AM_RANGE(0x700000, 0x700001) AM_READ(video_count_r)
+	AM_RANGE(0x800000, 0x87ffff) AM_READ(MRA16_BANK1)
+ADDRESS_MAP_END
 
-static MEMORY_READ16_START( fixeighb_readmem )
-	{ 0x000000, 0x0fffff, MRA16_ROM },
-	{ 0x100000, 0x10ffff, MRA16_RAM },
-	{ 0x200000, 0x200001, input_port_1_word_r },	/* Player 1 controls */
-	{ 0x200004, 0x200005, input_port_2_word_r },	/* Player 2 controls */
-	{ 0x200008, 0x200009, input_port_3_word_r },	/* Player 3 controls */
-	{ 0x20000c, 0x20000d, input_port_6_word_r },
-	{ 0x200010, 0x200011, input_port_4_word_r },	/* Coin/System inputs */
-	{ 0x200018, 0x200019, OKIM6295_status_0_lsb_r },/* ?? */
-	{ 0x20001c, 0x20001d, input_port_5_word_r },
-	{ 0x300004, 0x300007, toaplan2_0_videoram16_r },/* Tile/Sprite VideoRAM */
-	{ 0x30000c, 0x30000d, toaplan2_inputport_0_word_r },
-	{ 0x400000, 0x400fff, paletteram16_word_r },
-	{ 0x500000, 0x501fff, toaplan2_txvideoram16_r },
-	{ 0x502000, 0x5021ff, toaplan2_txvideoram16_offs_r },
-	{ 0x503000, 0x5031ff, toaplan2_txscrollram16_r },
-	{ 0x700000, 0x700001, video_count_r },
-	{ 0x800000, 0x87ffff, MRA16_BANK1 },
-MEMORY_END
-
-static MEMORY_WRITE16_START( fixeighb_writemem )
-	{ 0x000000, 0x0fffff, MWA16_ROM },
-	{ 0x100000, 0x10ffff, MWA16_RAM },
-	{ 0x200014, 0x200015, fixeighb_oki_bankswitch_w }, /* Sound banking. Code at $4084c, $5070 */
-	{ 0x200018, 0x200019, OKIM6295_data_0_lsb_w }, /* ?? */
-	{ 0x300000, 0x300001, toaplan2_0_voffs_w },	/* VideoRAM selector/offset */
-	{ 0x300004, 0x300007, toaplan2_0_videoram16_w },/* Tile/Sprite VideoRAM */
-	{ 0x300008, 0x300009, toaplan2_0_scroll_reg_select_w },
-	{ 0x30000c, 0x30000d, toaplan2_0_scroll_reg_data_w },
-	{ 0x400000, 0x400fff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 },
-	{ 0x500000, 0x501fff, toaplan2_txvideoram16_w, &toaplan2_txvideoram16, &toaplan2_tx_vram_size },
-	{ 0x502000, 0x5021ff, toaplan2_txvideoram16_offs_w, &toaplan2_txvideoram16_offs, &toaplan2_tx_offs_vram_size },
-	{ 0x503000, 0x5031ff, toaplan2_txscrollram16_w, &toaplan2_txscrollram16, &toaplan2_tx_scroll_vram_size },
-MEMORY_END
-
-static MEMORY_READ16_START( vfive_readmem )
-	{ 0x000000, 0x07ffff, MRA16_ROM },
-	{ 0x100000, 0x103fff, MRA16_RAM },
-	{ 0x200010, 0x200011, input_port_1_word_r },	/* Player 1 controls */
-	{ 0x200014, 0x200015, input_port_2_word_r },	/* Player 2 controls */
-	{ 0x200018, 0x200019, input_port_3_word_r },	/* Coin/System inputs */
-	{ 0x210000, 0x21ffff, v25_shared_ram_68k_r },	/* 8-bit RAM shared with the V25 */
-	{ 0x300004, 0x300007, toaplan2_0_videoram16_r },
-	{ 0x30000c, 0x30000d, toaplan2_inputport_0_word_r },
-	{ 0x400000, 0x400fff, paletteram16_word_r },
-	{ 0x700000, 0x700001, gp9001_video_count_r },
-MEMORY_END
-
-static MEMORY_WRITE16_START( vfive_writemem )
-	{ 0x000000, 0x07ffff, MWA16_ROM },
-	{ 0x100000, 0x103fff, MWA16_RAM },
-	{ 0x20001c, 0x20001d, v25_coin_sound_reset_word_w },	/* Coin count/lock, V25 reset line */
-	{ 0x210000, 0x21ffff, v25_shared_ram_68k_w },	/* 8-bit RAM shared with the V25 */
-	{ 0x300000, 0x300001, toaplan2_0_voffs_w },		/* VideoRAM selector/offset */
-	{ 0x300004, 0x300007, toaplan2_0_videoram16_w },/* Tile/Sprite VideoRAM */
-	{ 0x300008, 0x300009, toaplan2_0_scroll_reg_select_w },
-	{ 0x30000c, 0x30000d, toaplan2_0_scroll_reg_data_w },
-	{ 0x400000, 0x400fff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 },
-MEMORY_END
+static ADDRESS_MAP_START( vfive_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x100000, 0x103fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x200010, 0x200011) AM_READ(input_port_1_word_r)	/* Player 1 controls */
+	AM_RANGE(0x200014, 0x200015) AM_READ(input_port_2_word_r)	/* Player 2 controls */
+	AM_RANGE(0x200018, 0x200019) AM_READ(input_port_3_word_r)	/* Coin/System inputs */
+	AM_RANGE(0x20001c, 0x20001d) AM_WRITE(v25_coin_sound_reset_word_w)	/* Coin count/lock, V25 reset line */
+	AM_RANGE(0x210000, 0x21ffff) AM_READWRITE(v25_shared_ram_68k_r, v25_shared_ram_68k_w)	/* 8-bit RAM shared with the V25 */
+	AM_RANGE(0x300000, 0x300001) AM_WRITE(toaplan2_0_voffs_w)		/* VideoRAM selector/offset */
+	AM_RANGE(0x300004, 0x300007) AM_READWRITE(toaplan2_0_videoram16_r, toaplan2_0_videoram16_w)	/* Tile/Sprite VideoRAM */
+	AM_RANGE(0x300008, 0x300009) AM_WRITE(toaplan2_0_scroll_reg_select_w)
+	AM_RANGE(0x30000c, 0x30000d) AM_READWRITE(toaplan2_inputport_0_word_r, toaplan2_0_scroll_reg_data_w)
+	AM_RANGE(0x400000, 0x400fff) AM_READWRITE(paletteram16_word_r, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x700000, 0x700001) AM_READ(gp9001_video_count_r)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ16_START( batsugun_readmem )
-	{ 0x000000, 0x07ffff, MRA16_ROM },
-	{ 0x100000, 0x10ffff, MRA16_RAM },
-	{ 0x200010, 0x200011, input_port_1_word_r },	/* Player 1 controls */
-	{ 0x200014, 0x200015, input_port_2_word_r },	/* Player 2 controls */
-	{ 0x200018, 0x200019, input_port_3_word_r },	/* Coin/System inputs */
-	{ 0x210000, 0x21ffff, v25_shared_ram_68k_r },	/* 8-bit RAM shared with the V25 */
+static ADDRESS_MAP_START( batsugun_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x100000, 0x10ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x200010, 0x200011) AM_READ(input_port_1_word_r)	/* Player 1 controls */
+	AM_RANGE(0x200014, 0x200015) AM_READ(input_port_2_word_r)	/* Player 2 controls */
+	AM_RANGE(0x200018, 0x200019) AM_READ(input_port_3_word_r)	/* Coin/System inputs */
+	AM_RANGE(0x20001c, 0x20001d) AM_WRITE(v25_coin_sound_reset_word_w)	/* Coin count/lock, V25 reset line */
+	AM_RANGE(0x210000, 0x21ffff) AM_READWRITE(v25_shared_ram_68k_r, v25_shared_ram_68k_w)	/* 8-bit RAM shared with the V25 */
 	/***** The following in 0x30000x are for video controller 1 ******/
-	{ 0x300004, 0x300007, toaplan2_0_videoram16_r },/* tile layers */
-	{ 0x30000c, 0x30000d, toaplan2_inputport_0_word_r },	/* VBlank */
-	{ 0x400000, 0x400fff, paletteram16_word_r },
-	/***** The following in 0x50000x are for video controller 2 ******/
-	{ 0x500004, 0x500007, toaplan2_1_videoram16_r },/* tile layers 2 */
-	{ 0x700000, 0x700001, gp9001_video_count_r },
-MEMORY_END
-
-static MEMORY_WRITE16_START( batsugun_writemem )
-	{ 0x000000, 0x07ffff, MWA16_ROM },
-	{ 0x100000, 0x10ffff, MWA16_RAM },
-	{ 0x20001c, 0x20001d, v25_coin_sound_reset_word_w },	/* Coin count/lock, V25 reset line */
-	{ 0x210000, 0x21ffff, v25_shared_ram_68k_w },	/* 8-bit RAM shared with the V25 */
+	AM_RANGE(0x300000, 0x300001) AM_WRITE(toaplan2_0_voffs_w)		/* VideoRAM selector/offset */
 	/***** The following in 0x30000x are for video controller 1 ******/
-	{ 0x300000, 0x300001, toaplan2_0_voffs_w },		/* VideoRAM selector/offset */
-	{ 0x300004, 0x300007, toaplan2_0_videoram16_w },/* Tile/Sprite VideoRAM */
-	{ 0x300008, 0x300009, toaplan2_0_scroll_reg_select_w },
-	{ 0x30000c, 0x30000d, toaplan2_0_scroll_reg_data_w },
-	{ 0x400000, 0x400fff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 },
+	AM_RANGE(0x300004, 0x300007) AM_READWRITE(toaplan2_0_videoram16_r, toaplan2_0_videoram16_w)	/* tile layers */ /* Tile/Sprite VideoRAM */
+	AM_RANGE(0x300008, 0x300009) AM_WRITE(toaplan2_0_scroll_reg_select_w)
+	AM_RANGE(0x30000c, 0x30000d) AM_READWRITE(toaplan2_inputport_0_word_r, toaplan2_0_scroll_reg_data_w)	/* VBlank */
+	AM_RANGE(0x400000, 0x400fff) AM_READWRITE(paletteram16_word_r, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)
 	/***** The following in 0x50000x are for video controller 2 ******/
-	{ 0x500000, 0x500001, toaplan2_1_voffs_w },		/* VideoRAM selector/offset */
-	{ 0x500004, 0x500007, toaplan2_1_videoram16_w },/* Tile/Sprite VideoRAM */
-	{ 0x500008, 0x500009, toaplan2_1_scroll_reg_select_w },
-	{ 0x50000c, 0x50000d, toaplan2_1_scroll_reg_data_w },
-MEMORY_END
+	AM_RANGE(0x500000, 0x500001) AM_WRITE(toaplan2_1_voffs_w)		/* VideoRAM selector/offset */
+	/***** The following in 0x50000x are for video controller 2 ******/
+	AM_RANGE(0x500004, 0x500007) AM_READWRITE(toaplan2_1_videoram16_r, toaplan2_1_videoram16_w)	/* tile layers 2 */ /* Tile/Sprite VideoRAM */
+	AM_RANGE(0x500008, 0x500009) AM_WRITE(toaplan2_1_scroll_reg_select_w)
+	AM_RANGE(0x50000c, 0x50000d) AM_WRITE(toaplan2_1_scroll_reg_data_w)
+	AM_RANGE(0x700000, 0x700001) AM_READ(gp9001_video_count_r)
+ADDRESS_MAP_END
 
-static MEMORY_READ16_START( snowbro2_readmem )
-	{ 0x000000, 0x07ffff, MRA16_ROM },
-	{ 0x100000, 0x10ffff, MRA16_RAM },
-	{ 0x300004, 0x300007, toaplan2_0_videoram16_r },/* tile layers */
-	{ 0x30000c, 0x30000d, toaplan2_inputport_0_word_r },	/* VBlank */
-	{ 0x400000, 0x400fff, paletteram16_word_r },
-	{ 0x500002, 0x500003, YM2151_status_port_0_lsb_r },
-	{ 0x600000, 0x600001, OKIM6295_status_0_lsb_r },
-	{ 0x700000, 0x700001, input_port_8_word_r },	/* Territory Jumper block */
-	{ 0x700004, 0x700005, input_port_6_word_r },	/* Dip Switch A */
-	{ 0x700008, 0x700009, input_port_7_word_r },	/* Dip Switch B */
-	{ 0x70000c, 0x70000d, input_port_1_word_r },	/* Player 1 controls */
-	{ 0x700010, 0x700011, input_port_2_word_r },	/* Player 2 controls */
-	{ 0x700014, 0x700015, input_port_3_word_r },	/* Player 3 controls */
-	{ 0x700018, 0x700019, input_port_4_word_r },	/* Player 4 controls */
-	{ 0x70001c, 0x70001d, input_port_5_word_r },	/* Coin/System inputs */
-MEMORY_END
+static ADDRESS_MAP_START( snowbro2_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x100000, 0x10ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x300000, 0x300001) AM_WRITE(toaplan2_0_voffs_w)		/* VideoRAM selector/offset */
+	AM_RANGE(0x300004, 0x300007) AM_READWRITE(toaplan2_0_videoram16_r, toaplan2_0_videoram16_w)	/* tile layers */ /* Tile/Sprite VideoRAM */
+	AM_RANGE(0x300008, 0x300009) AM_WRITE(toaplan2_0_scroll_reg_select_w)
+	AM_RANGE(0x30000c, 0x30000d) AM_READWRITE(toaplan2_inputport_0_word_r, toaplan2_0_scroll_reg_data_w)	/* VBlank */
+	AM_RANGE(0x400000, 0x400fff) AM_READWRITE(paletteram16_word_r, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x500000, 0x500001) AM_WRITE(YM2151_register_port_0_lsb_w)
+	AM_RANGE(0x500002, 0x500003) AM_READWRITE(YM2151_status_port_0_lsb_r, YM2151_data_port_0_lsb_w)
+	AM_RANGE(0x600000, 0x600001) AM_READWRITE(OKIM6295_status_0_lsb_r, OKIM6295_data_0_lsb_w)
+	AM_RANGE(0x700000, 0x700001) AM_READ(input_port_8_word_r)	/* Territory Jumper block */
+	AM_RANGE(0x700004, 0x700005) AM_READ(input_port_6_word_r)	/* Dip Switch A */
+	AM_RANGE(0x700008, 0x700009) AM_READ(input_port_7_word_r)	/* Dip Switch B */
+	AM_RANGE(0x70000c, 0x70000d) AM_READ(input_port_1_word_r)	/* Player 1 controls */
+	AM_RANGE(0x700010, 0x700011) AM_READ(input_port_2_word_r)	/* Player 2 controls */
+	AM_RANGE(0x700014, 0x700015) AM_READ(input_port_3_word_r)	/* Player 3 controls */
+	AM_RANGE(0x700018, 0x700019) AM_READ(input_port_4_word_r)	/* Player 4 controls */
+	AM_RANGE(0x70001c, 0x70001d) AM_READ(input_port_5_word_r)	/* Coin/System inputs */
+	AM_RANGE(0x700030, 0x700031) AM_WRITE(oki_bankswitch_w)		/* Sample bank switch */
+	AM_RANGE(0x700034, 0x700035) AM_WRITE(toaplan2_coin_word_w)	/* Coin count/lock */
+ADDRESS_MAP_END
 
-static MEMORY_WRITE16_START( snowbro2_writemem )
-	{ 0x000000, 0x07ffff, MWA16_ROM },
-	{ 0x100000, 0x10ffff, MWA16_RAM },
-	{ 0x300000, 0x300001, toaplan2_0_voffs_w },		/* VideoRAM selector/offset */
-	{ 0x300004, 0x300007, toaplan2_0_videoram16_w },/* Tile/Sprite VideoRAM */
-	{ 0x300008, 0x300009, toaplan2_0_scroll_reg_select_w },
-	{ 0x30000c, 0x30000d, toaplan2_0_scroll_reg_data_w },
-	{ 0x400000, 0x400fff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 },
-	{ 0x500000, 0x500001, YM2151_register_port_0_lsb_w },
-	{ 0x500002, 0x500003, YM2151_data_port_0_lsb_w },
-	{ 0x600000, 0x600001, OKIM6295_data_0_lsb_w },
-	{ 0x700030, 0x700031, oki_bankswitch_w },		/* Sample bank switch */
-	{ 0x700034, 0x700035, toaplan2_coin_word_w },	/* Coin count/lock */
-MEMORY_END
+static ADDRESS_MAP_START( mahoudai_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x100000, 0x10ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x218000, 0x21bfff) AM_READWRITE(raizing_shared_ram_r, raizing_shared_ram_w)
+	AM_RANGE(0x21c01c, 0x21c01d) AM_WRITE(toaplan2_coin_word_w)
+	AM_RANGE(0x21c020, 0x21c021) AM_READ(input_port_1_word_r)	/* Player 1 controls */
+	AM_RANGE(0x21c024, 0x21c025) AM_READ(input_port_2_word_r)	/* Player 2 controls */
+	AM_RANGE(0x21c028, 0x21c029) AM_READ(input_port_3_word_r)	/* Coin/System inputs */
+	AM_RANGE(0x21c02c, 0x21c02d) AM_READ(input_port_4_word_r)	/* Dip Switch A */
+	AM_RANGE(0x21c030, 0x21c031) AM_READ(input_port_5_word_r)	/* Dip Switch B */
+	AM_RANGE(0x21c034, 0x21c035) AM_READ(input_port_6_word_r)	/* Territory Jumper block */
+	AM_RANGE(0x21c03c, 0x21c03d) AM_READ(video_count_r)
+	AM_RANGE(0x300000, 0x300001) AM_WRITE(toaplan2_0_voffs_w)
+	AM_RANGE(0x300004, 0x300007) AM_READWRITE(toaplan2_0_videoram16_r, toaplan2_0_videoram16_w)	/* Tile/Sprite VideoRAM */
+	AM_RANGE(0x300008, 0x300009) AM_WRITE(toaplan2_0_scroll_reg_select_w)
+	AM_RANGE(0x30000c, 0x30000d) AM_READWRITE(toaplan2_inputport_0_word_r, toaplan2_0_scroll_reg_data_w)	/* VBlank */
+	AM_RANGE(0x400000, 0x400fff) AM_READWRITE(paletteram16_word_r, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x401000, 0x4017ff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Unused PaletteRAM */
+	AM_RANGE(0x500000, 0x501fff) AM_READWRITE(toaplan2_txvideoram16_r, toaplan2_txvideoram16_w) AM_BASE(&toaplan2_txvideoram16) AM_SIZE(&toaplan2_tx_vram_size)
+	AM_RANGE(0x502000, 0x5021ff) AM_READWRITE(toaplan2_txvideoram16_offs_r, toaplan2_txvideoram16_offs_w) AM_BASE(&toaplan2_txvideoram16_offs) AM_SIZE(&toaplan2_tx_offs_vram_size)
+	AM_RANGE(0x502200, 0x502fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x503000, 0x5031ff) AM_READWRITE(toaplan2_txscrollram16_r, toaplan2_txscrollram16_w) AM_BASE(&toaplan2_txscrollram16) AM_SIZE(&toaplan2_tx_scroll_vram_size)
+	AM_RANGE(0x503200, 0x503fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_READ16_START( mahoudai_readmem )
-	{ 0x000000, 0x07ffff, MRA16_ROM },
-	{ 0x100000, 0x10ffff, MRA16_RAM },
-	{ 0x218000, 0x21bfff, raizing_shared_ram_r },
-	{ 0x21c020, 0x21c021, input_port_1_word_r },	/* Player 1 controls */
-	{ 0x21c024, 0x21c025, input_port_2_word_r },	/* Player 2 controls */
-	{ 0x21c028, 0x21c029, input_port_3_word_r },	/* Coin/System inputs */
-	{ 0x21c02c, 0x21c02d, input_port_4_word_r },	/* Dip Switch A */
-	{ 0x21c030, 0x21c031, input_port_5_word_r },	/* Dip Switch B */
-	{ 0x21c034, 0x21c035, input_port_6_word_r },	/* Territory Jumper block */
-	{ 0x21c03c, 0x21c03d, video_count_r },
-	{ 0x300004, 0x300007, toaplan2_0_videoram16_r },/* Tile/Sprite VideoRAM */
-	{ 0x30000c, 0x30000d, toaplan2_inputport_0_word_r },	/* VBlank */
-	{ 0x400000, 0x400fff, paletteram16_word_r },
-	{ 0x401000, 0x4017ff, MRA16_RAM },				/* Unused PaletteRAM */
-	{ 0x500000, 0x501fff, toaplan2_txvideoram16_r },
-	{ 0x502000, 0x5021ff, toaplan2_txvideoram16_offs_r },
-	{ 0x502200, 0x502fff, MRA16_RAM },
-	{ 0x503000, 0x5031ff, toaplan2_txscrollram16_r },
-	{ 0x503200, 0x503fff, MRA16_RAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( mahoudai_writemem )
-	{ 0x000000, 0x07ffff, MWA16_ROM },
-	{ 0x100000, 0x10ffff, MWA16_RAM },
-	{ 0x218000, 0x21bfff, raizing_shared_ram_w },
-	{ 0x21c01c, 0x21c01d, toaplan2_coin_word_w },
-	{ 0x300000, 0x300001, toaplan2_0_voffs_w },
-	{ 0x300004, 0x300007, toaplan2_0_videoram16_w },
-	{ 0x300008, 0x300009, toaplan2_0_scroll_reg_select_w },
-	{ 0x30000c, 0x30000d, toaplan2_0_scroll_reg_data_w },
-	{ 0x400000, 0x400fff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 },
-	{ 0x401000, 0x4017ff, MWA16_RAM },
-	{ 0x500000, 0x501fff, toaplan2_txvideoram16_w, &toaplan2_txvideoram16, &toaplan2_tx_vram_size },
-	{ 0x502000, 0x5021ff, toaplan2_txvideoram16_offs_w, &toaplan2_txvideoram16_offs, &toaplan2_tx_offs_vram_size },
-	{ 0x502200, 0x502fff, MWA16_RAM },
-	{ 0x503000, 0x5031ff, toaplan2_txscrollram16_w, &toaplan2_txscrollram16, &toaplan2_tx_scroll_vram_size },
-	{ 0x503200, 0x503fff, MWA16_RAM },
-MEMORY_END
-
-static MEMORY_READ16_START( shippumd_readmem )
-	{ 0x000000, 0x0fffff, MRA16_ROM },
-	{ 0x100000, 0x10ffff, MRA16_RAM },
-	{ 0x218000, 0x21bfff, raizing_shared_ram_r },
-	{ 0x21c020, 0x21c021, input_port_1_word_r },	/* Player 1 controls */
-	{ 0x21c024, 0x21c025, input_port_2_word_r },	/* Player 2 controls */
-	{ 0x21c028, 0x21c029, input_port_3_word_r },	/* Coin/System inputs */
-	{ 0x21c02c, 0x21c02d, input_port_4_word_r },	/* Dip Switch A */
-	{ 0x21c030, 0x21c031, input_port_5_word_r },	/* Dip Switch B */
-	{ 0x21c034, 0x21c035, input_port_6_word_r },	/* Territory Jumper block */
-	{ 0x21c03c, 0x21c03d, video_count_r },
-	{ 0x300004, 0x300007, toaplan2_0_videoram16_r },/* Tile/Sprite VideoRAM */
-	{ 0x30000c, 0x30000d, toaplan2_inputport_0_word_r },	/* VBlank */
-	{ 0x400000, 0x400fff, paletteram16_word_r },
-	{ 0x401000, 0x4017ff, MRA16_RAM },				/* Unused PaletteRAM */
-	{ 0x500000, 0x501fff, toaplan2_txvideoram16_r },
-	{ 0x502000, 0x5021ff, toaplan2_txvideoram16_offs_r },
-	{ 0x502200, 0x502fff, MRA16_RAM },
-	{ 0x503000, 0x5031ff, toaplan2_txscrollram16_r },
-	{ 0x503200, 0x503fff, MRA16_RAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( shippumd_writemem )
-	{ 0x000000, 0x0fffff, MWA16_ROM },
-	{ 0x100000, 0x10ffff, MWA16_RAM },
-	{ 0x218000, 0x21bfff, raizing_shared_ram_w },
+static ADDRESS_MAP_START( shippumd_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x100000, 0x10ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x218000, 0x21bfff) AM_READWRITE(raizing_shared_ram_r, raizing_shared_ram_w)
 /*	{ 0x21c008, 0x21c009, MWA16_NOP },*/				 /* ??? */
-	{ 0x21c01c, 0x21c01d, toaplan2_coin_word_w },
-	{ 0x300000, 0x300001, toaplan2_0_voffs_w },
-	{ 0x300004, 0x300007, toaplan2_0_videoram16_w },
-	{ 0x300008, 0x300009, toaplan2_0_scroll_reg_select_w },
-	{ 0x30000c, 0x30000d, toaplan2_0_scroll_reg_data_w },
-	{ 0x400000, 0x400fff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 },
-	{ 0x401000, 0x4017ff, MWA16_RAM },
-	{ 0x500000, 0x501fff, toaplan2_txvideoram16_w, &toaplan2_txvideoram16, &toaplan2_tx_vram_size },
-	{ 0x502000, 0x5021ff, toaplan2_txvideoram16_offs_w, &toaplan2_txvideoram16_offs, &toaplan2_tx_offs_vram_size },
-	{ 0x502200, 0x502fff, MWA16_RAM },
-	{ 0x503000, 0x5031ff, toaplan2_txscrollram16_w, &toaplan2_txscrollram16, &toaplan2_tx_scroll_vram_size },
-	{ 0x503200, 0x503fff, MWA16_RAM },
-MEMORY_END
+	AM_RANGE(0x21c01c, 0x21c01d) AM_WRITE(toaplan2_coin_word_w)
+	AM_RANGE(0x21c020, 0x21c021) AM_READ(input_port_1_word_r)	/* Player 1 controls */
+	AM_RANGE(0x21c024, 0x21c025) AM_READ(input_port_2_word_r)	/* Player 2 controls */
+	AM_RANGE(0x21c028, 0x21c029) AM_READ(input_port_3_word_r)	/* Coin/System inputs */
+	AM_RANGE(0x21c02c, 0x21c02d) AM_READ(input_port_4_word_r)	/* Dip Switch A */
+	AM_RANGE(0x21c030, 0x21c031) AM_READ(input_port_5_word_r)	/* Dip Switch B */
+	AM_RANGE(0x21c034, 0x21c035) AM_READ(input_port_6_word_r)	/* Territory Jumper block */
+	AM_RANGE(0x21c03c, 0x21c03d) AM_READ(video_count_r)
+	AM_RANGE(0x300000, 0x300001) AM_WRITE(toaplan2_0_voffs_w)
+	AM_RANGE(0x300004, 0x300007) AM_READWRITE(toaplan2_0_videoram16_r, toaplan2_0_videoram16_w)	/* Tile/Sprite VideoRAM */
+	AM_RANGE(0x300008, 0x300009) AM_WRITE(toaplan2_0_scroll_reg_select_w)
+	AM_RANGE(0x30000c, 0x30000d) AM_READWRITE(toaplan2_inputport_0_word_r, toaplan2_0_scroll_reg_data_w)	/* VBlank */
+	AM_RANGE(0x400000, 0x400fff) AM_READWRITE(paletteram16_word_r, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x401000, 0x4017ff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Unused PaletteRAM */
+	AM_RANGE(0x500000, 0x501fff) AM_READWRITE(toaplan2_txvideoram16_r, toaplan2_txvideoram16_w) AM_BASE(&toaplan2_txvideoram16) AM_SIZE(&toaplan2_tx_vram_size)
+	AM_RANGE(0x502000, 0x5021ff) AM_READWRITE(toaplan2_txvideoram16_offs_r, toaplan2_txvideoram16_offs_w) AM_BASE(&toaplan2_txvideoram16_offs) AM_SIZE(&toaplan2_tx_offs_vram_size)
+	AM_RANGE(0x502200, 0x502fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x503000, 0x5031ff) AM_READWRITE(toaplan2_txscrollram16_r, toaplan2_txscrollram16_w) AM_BASE(&toaplan2_txscrollram16) AM_SIZE(&toaplan2_tx_scroll_vram_size)
+	AM_RANGE(0x503200, 0x503fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_READ16_START( battleg_readmem )
-	{ 0x000000, 0x0fffff, MRA16_ROM },
-	{ 0x100000, 0x10ffff, MRA16_RAM },
-	{ 0x218020, 0x218023, battleg_z80check_r },
-	{ 0x21c020, 0x21c021, input_port_1_word_r },	/* Player 1 controls */
-	{ 0x21c024, 0x21c025, input_port_2_word_r },	/* Player 2 controls */
-	{ 0x21c028, 0x21c029, input_port_3_word_r },	/* Coin/System inputs */
-	{ 0x21c02c, 0x21c02d, input_port_4_word_r },	/* Dip Switch A */
-	{ 0x21c030, 0x21c031, input_port_5_word_r },	/* Dip Switch B */
-	{ 0x21c034, 0x21c035, input_port_6_word_r },	/* Territory Jumper block */
-	{ 0x21c03c, 0x21c03d, video_count_r },
-	{ 0x300004, 0x300007, toaplan2_0_videoram16_r },/* Tile/Sprite VideoRAM */
-	{ 0x30000c, 0x30000d, toaplan2_inputport_0_word_r },	/* VBlank */
-	{ 0x400000, 0x400fff, paletteram16_word_r },
-	{ 0x500000, 0x501fff, toaplan2_txvideoram16_r },
-	{ 0x502000, 0x5021ff, toaplan2_txvideoram16_offs_r },
-	{ 0x502200, 0x502fff, MRA16_RAM },
-	{ 0x503000, 0x5031ff, toaplan2_txscrollram16_r },
-	{ 0x503200, 0x503fff, MRA16_RAM },
-	{ 0x600000, 0x600fff, battleg_commram_r },		/* CommRAM check */
-MEMORY_END
+static ADDRESS_MAP_START( battleg_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x100000, 0x10ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x218020, 0x218023) AM_READ(battleg_z80check_r)
+	AM_RANGE(0x21c01c, 0x21c01d) AM_WRITE(toaplan2_coin_word_w)
+	AM_RANGE(0x21c020, 0x21c021) AM_READ(input_port_1_word_r)	/* Player 1 controls */
+	AM_RANGE(0x21c024, 0x21c025) AM_READ(input_port_2_word_r)	/* Player 2 controls */
+	AM_RANGE(0x21c028, 0x21c029) AM_READ(input_port_3_word_r)	/* Coin/System inputs */
+	AM_RANGE(0x21c02c, 0x21c02d) AM_READ(input_port_4_word_r)	/* Dip Switch A */
+	AM_RANGE(0x21c030, 0x21c031) AM_READ(input_port_5_word_r)	/* Dip Switch B */
+	AM_RANGE(0x21c034, 0x21c035) AM_READ(input_port_6_word_r)	/* Territory Jumper block */
+	AM_RANGE(0x21c03c, 0x21c03d) AM_READ(video_count_r)
+	AM_RANGE(0x300000, 0x300001) AM_WRITE(toaplan2_0_voffs_w)
+	AM_RANGE(0x300004, 0x300007) AM_READWRITE(toaplan2_0_videoram16_r, toaplan2_0_videoram16_w)	/* Tile/Sprite VideoRAM */
+	AM_RANGE(0x300008, 0x300009) AM_WRITE(toaplan2_0_scroll_reg_select_w)
+	AM_RANGE(0x30000c, 0x30000d) AM_READWRITE(toaplan2_inputport_0_word_r, toaplan2_0_scroll_reg_data_w)	/* VBlank */
+	AM_RANGE(0x400000, 0x400fff) AM_READWRITE(paletteram16_word_r, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x500000, 0x501fff) AM_READWRITE(toaplan2_txvideoram16_r, toaplan2_txvideoram16_w) AM_BASE(&toaplan2_txvideoram16) AM_SIZE(&toaplan2_tx_vram_size)
+	AM_RANGE(0x502000, 0x5021ff) AM_READWRITE(toaplan2_txvideoram16_offs_r, toaplan2_txvideoram16_offs_w) AM_BASE(&toaplan2_txvideoram16_offs) AM_SIZE(&toaplan2_tx_offs_vram_size)
+	AM_RANGE(0x502200, 0x502fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x503000, 0x5031ff) AM_READWRITE(toaplan2_txscrollram16_r, toaplan2_txscrollram16_w) AM_BASE(&toaplan2_txscrollram16) AM_SIZE(&toaplan2_tx_scroll_vram_size)
+	AM_RANGE(0x503200, 0x503fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x600000, 0x600fff) AM_READWRITE(battleg_commram_r, battleg_commram_w) AM_BASE(&battleg_commram16)	/* CommRAM check */
+ADDRESS_MAP_END
 
-static MEMORY_WRITE16_START( battleg_writemem )
-	{ 0x000000, 0x0fffff, MWA16_ROM },
-	{ 0x100000, 0x10ffff, MWA16_RAM },
-	{ 0x21c01c, 0x21c01d, toaplan2_coin_word_w },
-	{ 0x300000, 0x300001, toaplan2_0_voffs_w },
-	{ 0x300004, 0x300007, toaplan2_0_videoram16_w },
-	{ 0x300008, 0x300009, toaplan2_0_scroll_reg_select_w },
-	{ 0x30000c, 0x30000d, toaplan2_0_scroll_reg_data_w },
-	{ 0x400000, 0x400fff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 },
-	{ 0x500000, 0x501fff, toaplan2_txvideoram16_w, &toaplan2_txvideoram16, &toaplan2_tx_vram_size },
-	{ 0x502000, 0x5021ff, toaplan2_txvideoram16_offs_w, &toaplan2_txvideoram16_offs, &toaplan2_tx_offs_vram_size },
-	{ 0x502200, 0x502fff, MWA16_RAM },
-	{ 0x503000, 0x5031ff, toaplan2_txscrollram16_w, &toaplan2_txscrollram16, &toaplan2_tx_scroll_vram_size },
-	{ 0x503200, 0x503fff, MWA16_RAM },
-	{ 0x600000, 0x600fff, battleg_commram_w, &battleg_commram16 },
-MEMORY_END
+static ADDRESS_MAP_START( batrider_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x1fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x200000, 0x201fff) AM_READWRITE(toaplan2_txvideoram16_r, toaplan2_txvideoram16_w) AM_BASE(&toaplan2_txvideoram16) AM_SIZE(&toaplan2_tx_vram_size)	/* Text VideoRAM */
+	AM_RANGE(0x202000, 0x202fff) AM_READWRITE(paletteram16_word_r, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16) AM_SIZE(&paletteram_size)
+	AM_RANGE(0x203000, 0x2031ff) AM_READWRITE(toaplan2_txvideoram16_offs_r, toaplan2_txvideoram16_offs_w) AM_BASE(&toaplan2_txvideoram16_offs) AM_SIZE(&toaplan2_tx_offs_vram_size)
+	AM_RANGE(0x203200, 0x2033ff) AM_READWRITE(toaplan2_txscrollram16_r, toaplan2_txscrollram16_w) AM_BASE(&toaplan2_txscrollram16) AM_SIZE(&toaplan2_tx_scroll_vram_size)
+	AM_RANGE(0x203400, 0x207fff) AM_READWRITE(raizing_tx_gfxram16_r, raizing_tx_gfxram16_w)	/* Main RAM actually */
+	AM_RANGE(0x208000, 0x20ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x300000, 0x37ffff) AM_READ(raizing_z80rom_r)
+	AM_RANGE(0x400000, 0x400001) AM_READWRITE(toaplan2_inputport_0_word_r, toaplan2_0_scroll_reg_data_w)	/* VBlank */
+	AM_RANGE(0x400004, 0x400005) AM_WRITE(toaplan2_0_scroll_reg_select_w)
+	AM_RANGE(0x400008, 0x40000b) AM_READWRITE(toaplan2_0_videoram16_r, toaplan2_0_videoram16_w)	/* Tile/Sprite VideoRAM */
+	AM_RANGE(0x40000c, 0x40000d) AM_WRITE(toaplan2_0_voffs_w)
+	AM_RANGE(0x500000, 0x500001) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x500002, 0x500003) AM_READ(input_port_2_word_r)
+	AM_RANGE(0x500004, 0x500005) AM_READ(input_port_3_word_r)
+	AM_RANGE(0x500006, 0x500007) AM_READ(video_count_r)
+	AM_RANGE(0x500008, 0x50000b) AM_READ(raizing_sndcomms_r)
+	AM_RANGE(0x50000c, 0x50000d) AM_READ(batrider_z80_busack_r)
+	AM_RANGE(0x500010, 0x500011) AM_WRITE(toaplan2_coin_word_w)
+	AM_RANGE(0x500020, 0x500023) AM_WRITE(raizing_sndcomms_w) AM_BASE(&raizing_cpu_comm16)
+	AM_RANGE(0x500060, 0x500061) AM_WRITE(batrider_z80_busreq_w)
+	AM_RANGE(0x500080, 0x500081) AM_WRITE(batrider_textdata_decode)
+	AM_RANGE(0x5000c0, 0x5000cf) AM_WRITE(batrider_objectbank_w)
+ADDRESS_MAP_END
 
-static MEMORY_READ16_START( batrider_readmem )
-	{ 0x000000, 0x1fffff, MRA16_ROM },
-	{ 0x200000, 0x201fff, toaplan2_txvideoram16_r },/* Text VideoRAM */
-	{ 0x202000, 0x202fff, paletteram16_word_r },
-	{ 0x203000, 0x2031ff, toaplan2_txvideoram16_offs_r },
-	{ 0x203200, 0x2033ff, toaplan2_txscrollram16_r },
-	{ 0x203400, 0x207fff, raizing_tx_gfxram16_r },	/* Main RAM actually */
-	{ 0x208000, 0x20ffff, MRA16_RAM },
-	{ 0x300000, 0x37ffff, raizing_z80rom_r },
-	{ 0x400000, 0x400001, toaplan2_inputport_0_word_r },	/* VBlank */
-	{ 0x400008, 0x40000b, toaplan2_0_videoram16_r },/* Tile/Sprite VideoRAM */
-	{ 0x500000, 0x500001, input_port_1_word_r },
-	{ 0x500002, 0x500003, input_port_2_word_r },
-	{ 0x500004, 0x500005, input_port_3_word_r },
-	{ 0x500006, 0x500007, video_count_r },
-	{ 0x500008, 0x50000b, raizing_sndcomms_r },
-	{ 0x50000c, 0x50000d, batrider_z80_busack_r },
-MEMORY_END
-
-static MEMORY_WRITE16_START( batrider_writemem )
-	{ 0x000000, 0x1fffff, MWA16_ROM },
-	{ 0x200000, 0x201fff, toaplan2_txvideoram16_w, &toaplan2_txvideoram16, &toaplan2_tx_vram_size },
-	{ 0x202000, 0x202fff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 , &paletteram_size },
-	{ 0x203000, 0x2031ff, toaplan2_txvideoram16_offs_w, &toaplan2_txvideoram16_offs, &toaplan2_tx_offs_vram_size },
-	{ 0x203200, 0x2033ff, toaplan2_txscrollram16_w, &toaplan2_txscrollram16, &toaplan2_tx_scroll_vram_size },
-	{ 0x203400, 0x207fff, raizing_tx_gfxram16_w },
-	{ 0x208000, 0x20ffff, MWA16_RAM },
-	{ 0x400000, 0x400001, toaplan2_0_scroll_reg_data_w },
-	{ 0x400004, 0x400005, toaplan2_0_scroll_reg_select_w },
-	{ 0x400008, 0x40000b, toaplan2_0_videoram16_w },
-	{ 0x40000c, 0x40000d, toaplan2_0_voffs_w },
-	{ 0x500010, 0x500011, toaplan2_coin_word_w },
-	{ 0x500020, 0x500023, raizing_sndcomms_w, &raizing_cpu_comm16 },
-	{ 0x500060, 0x500061, batrider_z80_busreq_w },
-	{ 0x500080, 0x500081, batrider_textdata_decode },
-	{ 0x5000c0, 0x5000cf, batrider_objectbank_w },
-MEMORY_END
-
-static MEMORY_READ16_START( bbakraid_readmem )
-	{ 0x000000, 0x1fffff, MRA16_ROM },
-	{ 0x200000, 0x201fff, toaplan2_txvideoram16_r },/* Text VideoRAM */
-	{ 0x202000, 0x202fff, paletteram16_word_r },
-	{ 0x203000, 0x2031ff, toaplan2_txvideoram16_offs_r },
-	{ 0x203200, 0x2033ff, toaplan2_txscrollram16_r },
-	{ 0x203400, 0x207fff, raizing_tx_gfxram16_r },	/* Main RAM actually */
-	{ 0x208000, 0x20ffff, MRA16_RAM },
-	{ 0x300000, 0x33ffff, raizing_z80rom_r },
-	{ 0x400000, 0x400001, toaplan2_inputport_0_word_r },	/* VBlank */
-	{ 0x400008, 0x40000b, toaplan2_0_videoram16_r },/* Tile/Sprite VideoRAM */
-	{ 0x500000, 0x500001, input_port_1_word_r },
-	{ 0x500002, 0x500003, input_port_2_word_r },
-	{ 0x500004, 0x500005, input_port_3_word_r },
-	{ 0x500006, 0x500007, video_count_r },
-	{ 0x500010, 0x500013, raizing_sndcomms_r },
-	{ 0x500018, 0x500019, bbakraid_nvram_r },
-MEMORY_END
-
-static MEMORY_WRITE16_START( bbakraid_writemem )
-	{ 0x000000, 0x1fffff, MWA16_ROM },
-	{ 0x200000, 0x201fff, toaplan2_txvideoram16_w, &toaplan2_txvideoram16, &toaplan2_tx_vram_size },
-	{ 0x202000, 0x202fff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 , &paletteram_size },
-	{ 0x203000, 0x2031ff, toaplan2_txvideoram16_offs_w, &toaplan2_txvideoram16_offs, &toaplan2_tx_offs_vram_size },
-	{ 0x203200, 0x2033ff, toaplan2_txscrollram16_w, &toaplan2_txscrollram16, &toaplan2_tx_scroll_vram_size },
-	{ 0x203400, 0x207fff, raizing_tx_gfxram16_w },
-	{ 0x208000, 0x20ffff, MWA16_RAM },
-	{ 0x400000, 0x400001, toaplan2_0_scroll_reg_data_w },
-	{ 0x400004, 0x400005, toaplan2_0_scroll_reg_select_w },
-	{ 0x400008, 0x40000b, toaplan2_0_videoram16_w },
-	{ 0x40000c, 0x40000d, toaplan2_0_voffs_w },
-	{ 0x500008, 0x500009, bbakraid_trigger_z80_irq },
-	{ 0x500010, 0x500011, toaplan2_coin_word_w },
-	{ 0x500014, 0x500017, raizing_sndcomms_w, &raizing_cpu_comm16 },
-	{ 0x50001e, 0x50001f, bbakraid_nvram_w },
-	{ 0x500080, 0x500081, batrider_textdata_decode },
-	{ 0x5000c0, 0x5000cf, batrider_objectbank_w },
-MEMORY_END
+static ADDRESS_MAP_START( bbakraid_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x1fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x200000, 0x201fff) AM_READWRITE(toaplan2_txvideoram16_r, toaplan2_txvideoram16_w) AM_BASE(&toaplan2_txvideoram16) AM_SIZE(&toaplan2_tx_vram_size)	/* Text VideoRAM */
+	AM_RANGE(0x202000, 0x202fff) AM_READWRITE(paletteram16_word_r, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16) AM_SIZE(&paletteram_size)
+	AM_RANGE(0x203000, 0x2031ff) AM_READWRITE(toaplan2_txvideoram16_offs_r, toaplan2_txvideoram16_offs_w) AM_BASE(&toaplan2_txvideoram16_offs) AM_SIZE(&toaplan2_tx_offs_vram_size)
+	AM_RANGE(0x203200, 0x2033ff) AM_READWRITE(toaplan2_txscrollram16_r, toaplan2_txscrollram16_w) AM_BASE(&toaplan2_txscrollram16) AM_SIZE(&toaplan2_tx_scroll_vram_size)
+	AM_RANGE(0x203400, 0x207fff) AM_READWRITE(raizing_tx_gfxram16_r, raizing_tx_gfxram16_w)	/* Main RAM actually */
+	AM_RANGE(0x208000, 0x20ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x300000, 0x33ffff) AM_READ(raizing_z80rom_r)
+	AM_RANGE(0x400000, 0x400001) AM_READWRITE(toaplan2_inputport_0_word_r, toaplan2_0_scroll_reg_data_w)	/* VBlank */
+	AM_RANGE(0x400004, 0x400005) AM_WRITE(toaplan2_0_scroll_reg_select_w)
+	AM_RANGE(0x400008, 0x40000b) AM_READWRITE(toaplan2_0_videoram16_r, toaplan2_0_videoram16_w)	/* Tile/Sprite VideoRAM */
+	AM_RANGE(0x40000c, 0x40000d) AM_WRITE(toaplan2_0_voffs_w)
+	AM_RANGE(0x500000, 0x500001) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x500002, 0x500003) AM_READ(input_port_2_word_r)
+	AM_RANGE(0x500004, 0x500005) AM_READ(input_port_3_word_r)
+	AM_RANGE(0x500006, 0x500007) AM_READ(video_count_r)
+	AM_RANGE(0x500008, 0x500009) AM_WRITE(bbakraid_trigger_z80_irq)
+	AM_RANGE(0x500010, 0x500013) AM_READ(raizing_sndcomms_r)
+	AM_RANGE(0x500010, 0x500011) AM_WRITE(toaplan2_coin_word_w)
+	AM_RANGE(0x500014, 0x500017) AM_WRITE(raizing_sndcomms_w) AM_BASE(&raizing_cpu_comm16)
+	AM_RANGE(0x500018, 0x500019) AM_READ(bbakraid_nvram_r)
+	AM_RANGE(0x50001e, 0x50001f) AM_WRITE(bbakraid_nvram_w)
+	AM_RANGE(0x500080, 0x500081) AM_WRITE(batrider_textdata_decode)
+	AM_RANGE(0x5000c0, 0x5000cf) AM_WRITE(batrider_objectbank_w)
+ADDRESS_MAP_END
 
 
 
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0xe000, 0xe000, YM3812_status_port_0_r },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM AM_BASE(&toaplan2_shared_ram)
+	AM_RANGE(0xe000, 0xe000) AM_READWRITE(YM3812_status_port_0_r, YM3812_control_port_0_w)
+	AM_RANGE(0xe001, 0xe001) AM_WRITE(YM3812_write_port_0_w)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM, &toaplan2_shared_ram },
-	{ 0xe000, 0xe000, YM3812_control_port_0_w },
-	{ 0xe001, 0xe001, YM3812_write_port_0_w },
-MEMORY_END
+static ADDRESS_MAP_START( raizing_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xdfff) AM_RAM AM_BASE(&raizing_shared_ram)
+	AM_RANGE(0xe000, 0xe000) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0xe001, 0xe001) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0xe004, 0xe004) AM_READWRITE(OKIM6295_status_0_r, OKIM6295_data_0_w)
+	AM_RANGE(0xe00e, 0xe00e) AM_WRITE(toaplan2_coin_w)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( raizing_sound_readmem )
-	{ 0x0000, 0xbfff, MRA_ROM },
-	{ 0xc000, 0xdfff, MRA_RAM },
-	{ 0xe001, 0xe001, YM2151_status_port_0_r },
-	{ 0xe004, 0xe004, OKIM6295_status_0_r },
-MEMORY_END
+static ADDRESS_MAP_START( battleg_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0xc000, 0xdfff) AM_RAM AM_BASE(&raizing_shared_ram)
+	AM_RANGE(0xe000, 0xe000) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0xe001, 0xe001) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0xe004, 0xe004) AM_READWRITE(OKIM6295_status_0_r, OKIM6295_data_0_w)
+	AM_RANGE(0xe006, 0xe006) AM_WRITE(raizing_okim6295_bankselect_0)
+	AM_RANGE(0xe008, 0xe008) AM_WRITE(raizing_okim6295_bankselect_1)
+	AM_RANGE(0xe00a, 0xe00a) AM_WRITE(battleg_bankswitch_w)
+	AM_RANGE(0xe00c, 0xe00c) AM_WRITE(battleg_commram_check_w0)
+	AM_RANGE(0xe01c, 0xe01d) AM_READ(battleg_commram_check_r0)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( raizing_sound_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xdfff, MWA_RAM, &raizing_shared_ram },
-	{ 0xe000, 0xe000, YM2151_register_port_0_w },
-	{ 0xe001, 0xe001, YM2151_data_port_0_w },
-	{ 0xe004, 0xe004, OKIM6295_data_0_w },
-	{ 0xe00e, 0xe00e, toaplan2_coin_w },
-MEMORY_END
+static ADDRESS_MAP_START( batrider_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0xc000, 0xdfff) AM_RAM
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( battleg_sound_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xc000, 0xdfff, MRA_RAM },
-	{ 0xe001, 0xe001, YM2151_status_port_0_r },
-	{ 0xe004, 0xe004, OKIM6295_status_0_r },
-	{ 0xe01c, 0xe01d, battleg_commram_check_r0 },
-MEMORY_END
+static ADDRESS_MAP_START( batrider_sound_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x40, 0x40) AM_WRITE(raizing_command_ack_w)		/* Tune control */
+	AM_RANGE(0x42, 0x42) AM_WRITE(raizing_request_ack_w)		/* Tune to play */
+	AM_RANGE(0x46, 0x46) AM_WRITE(raizing_clear_nmi_w)		/* Clear the NMI state */
+	AM_RANGE(0x48, 0x48) AM_READ(raizing_command_r)
+	AM_RANGE(0x4a, 0x4a) AM_READ(raizing_request_r)
+	AM_RANGE(0x80, 0x80) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0x81, 0x81) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0x82, 0x82) AM_READWRITE(OKIM6295_status_0_r, OKIM6295_data_0_w)
+	AM_RANGE(0x84, 0x84) AM_READWRITE(OKIM6295_status_1_r, OKIM6295_data_1_w)
+	AM_RANGE(0x88, 0x88) AM_WRITE(batrider_bankswitch_w)
+	AM_RANGE(0xc0, 0xc0) AM_WRITE(raizing_okim6295_bankselect_0)
+	AM_RANGE(0xc2, 0xc2) AM_WRITE(raizing_okim6295_bankselect_1)
+	AM_RANGE(0xc4, 0xc4) AM_WRITE(raizing_okim6295_bankselect_2)
+	AM_RANGE(0xc6, 0xc6) AM_WRITE(raizing_okim6295_bankselect_3)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( battleg_sound_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xdfff, MWA_RAM, &raizing_shared_ram },
-	{ 0xe000, 0xe000, YM2151_register_port_0_w },
-	{ 0xe001, 0xe001, YM2151_data_port_0_w },
-	{ 0xe004, 0xe004, OKIM6295_data_0_w },
-	{ 0xe006, 0xe006, raizing_okim6295_bankselect_0 },
-	{ 0xe008, 0xe008, raizing_okim6295_bankselect_1 },
-	{ 0xe00a, 0xe00a, battleg_bankswitch_w },
-	{ 0xe00c, 0xe00c, battleg_commram_check_w0 },
-MEMORY_END
+static ADDRESS_MAP_START( bbakraid_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)	/* Only 2FFFh valid code */
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0xc000, 0xffff) AM_RAM
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( batrider_sound_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xc000, 0xdfff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( bbakraid_sound_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x40, 0x40) AM_WRITE(raizing_command_ack_w)		/* Tune control */
+	AM_RANGE(0x42, 0x42) AM_WRITE(raizing_request_ack_w)		/* Tune to play */
+	AM_RANGE(0x46, 0x46) AM_WRITE(raizing_clear_nmi_w)		/* Clear the NMI state */
+	AM_RANGE(0x48, 0x48) AM_READ(raizing_command_r)
+	AM_RANGE(0x4a, 0x4a) AM_READ(raizing_request_r)
+	AM_RANGE(0x80, 0x80) AM_WRITE(YMZ280B_register_0_w)
+	AM_RANGE(0x81, 0x81) AM_READWRITE(YMZ280B_status_0_r, YMZ280B_data_0_w)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( batrider_sound_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xdfff, MWA_RAM },
-MEMORY_END
-
-static PORT_READ_START( batrider_sound_readport )
-	{ 0x48, 0x48, raizing_command_r },
-	{ 0x4a, 0x4a, raizing_request_r },
-	{ 0x81, 0x81, YM2151_status_port_0_r },
-	{ 0x82, 0x82, OKIM6295_status_0_r },
-	{ 0x84, 0x84, OKIM6295_status_1_r },
-PORT_END
-
-static PORT_WRITE_START( batrider_sound_writeport )
-	{ 0x40, 0x40, raizing_command_ack_w },		/* Tune control */
-	{ 0x42, 0x42, raizing_request_ack_w },		/* Tune to play */
-	{ 0x46, 0x46, raizing_clear_nmi_w },		/* Clear the NMI state */
-	{ 0x80, 0x80, YM2151_register_port_0_w },
-	{ 0x81, 0x81, YM2151_data_port_0_w },
-	{ 0x82, 0x82, OKIM6295_data_0_w },
-	{ 0x84, 0x84, OKIM6295_data_1_w },
-	{ 0x88, 0x88, batrider_bankswitch_w },
-	{ 0xc0, 0xc0, raizing_okim6295_bankselect_0 },
-	{ 0xc2, 0xc2, raizing_okim6295_bankselect_1 },
-	{ 0xc4, 0xc4, raizing_okim6295_bankselect_2 },
-	{ 0xc6, 0xc6, raizing_okim6295_bankselect_3 },
-PORT_END
-
-static MEMORY_READ_START( bbakraid_sound_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xc000, 0xffff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( bbakraid_sound_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },	/* Only 2FFFh valid code */
-	{ 0xc000, 0xffff, MWA_RAM },
-MEMORY_END
-
-static PORT_READ_START( bbakraid_sound_readport )
-	{ 0x48, 0x48, raizing_command_r },
-	{ 0x4a, 0x4a, raizing_request_r },
-	{ 0x81, 0x81, YMZ280B_status_0_r },
-PORT_END
-
-static PORT_WRITE_START( bbakraid_sound_writeport )
-	{ 0x40, 0x40, raizing_command_ack_w },		/* Tune control */
-	{ 0x42, 0x42, raizing_request_ack_w },		/* Tune to play */
-	{ 0x46, 0x46, raizing_clear_nmi_w },		/* Clear the NMI state */
-	{ 0x80, 0x80, YMZ280B_register_0_w },
-	{ 0x81, 0x81, YMZ280B_data_0_w },
-PORT_END
-
-READ_HANDLER(tekipaki_soundlatch_r)
+READ8_HANDLER(tekipaki_soundlatch_r)
 {
 	m_cmdavailable = 0;
 	return mcu_data;
 };
 
-READ_HANDLER(tekipaki_cmdavailable_r)
+READ8_HANDLER(tekipaki_cmdavailable_r)
 {
 	if (m_cmdavailable) return 0xff;
 	else return 0x00;
 };
 
 /* grant2258 we initilaze shared ram at init use auto_malloc to not malloc */
-static MEMORY_READ_START( ghox_hd647180_readmem )
-    { 0x00000, 0x03fff, MRA_ROM },  /* Internal 16k byte ROM */
-	{ 0x0fe00, 0x0ffff, MRA_RAM },  /* Internal 512 byte RAM */
-	{ 0x3fe00, 0x3ffff, MRA_RAM },   /* RAM (is this actually just internal RAM getting mapped badly?) */
-	{ 0x40000, 0x4f7ff, shared_ram8_r },
-	{ 0x80002, 0x80002, input_port_4_r },
-	{ 0x80004, 0x80004, input_port_5_r },
-	{ 0x80006, 0x80006, MRA_NOP }, /* nothing? */
-	{ 0x80008, 0x80008, ghox_p1_v_analog_r },
-	{ 0x8000a, 0x8000a, ghox_p2_v_analog_r },
-	{ 0x8000c, 0x8000e, input_port_3_r },
-	{ 0x8000e, 0x8000f, YM2151_status_port_0_r },
-MEMORY_END
 
 
-static MEMORY_WRITE_START( ghox_hd647180_writemem )
-    { 0x00000, 0x03fff, MWA_ROM },   /* Internal 16k byte ROM */
-	{ 0x0fe00, 0x0ffff, MWA_RAM },  /* Internal 512 byte RAM */
-	{ 0x3fe00, 0x3ffff, MWA_RAM },  /* RAM (is this actually just internal RAM getting mapped badly?) */
-	{ 0x40000, 0x4f7ff, shared_ram8_w,},
-	{ 0x8000e, 0x8000f, YM2151_word_0_w },
-MEMORY_END
+static ADDRESS_MAP_START( ghox_hd647180_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x00000, 0x03fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* Internal 16k byte ROM */
+    AM_RANGE(0x0fe00, 0x0ffff) AM_RAM	/* Internal 512 byte RAM */
+    AM_RANGE(0x3fe00, 0x3ffff) AM_RAM	/* RAM (is this actually just internal RAM getting mapped badly?) */
+    AM_RANGE(0x40000, 0x4f7ff) AM_READWRITE(shared_ram8_r, shared_ram8_w)
+	AM_RANGE(0x80002, 0x80002) AM_READ(input_port_4_r)
+	AM_RANGE(0x80004, 0x80004) AM_READ(input_port_5_r)
+	AM_RANGE(0x80006, 0x80006) AM_READ(MRA8_NOP) /* nothing? */
+	AM_RANGE(0x80008, 0x80008) AM_READ(ghox_p1_v_analog_r)
+	AM_RANGE(0x8000a, 0x8000a) AM_READ(ghox_p2_v_analog_r)
+	AM_RANGE(0x8000c, 0x8000e) AM_READ(input_port_3_r)
+    AM_RANGE(0x8000e, 0x8000f) AM_READWRITE(YM2151_status_port_0_r, YM2151_word_0_w)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( hd647180_readmem )
-	{ 0x00000, 0x03fff, MRA_ROM },
-	{ 0x0fe00, 0x0ffff, MRA_RAM },			/* Internal 512 bytes of RAM */
-MEMORY_END
+static ADDRESS_MAP_START( hd647180_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x00000, 0x03fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x0fe00, 0x0ffff) AM_RAM	/* Internal 512 bytes of RAM */
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( hd647180_writemem )
-	{ 0x00000, 0x03fff, MWA_ROM },
-	{ 0x0fe00, 0x0ffff, MWA_RAM },			/* Internal 512 bytes of RAM */
-MEMORY_END
-
-static PORT_READ_START( hd647180_port_readmem )
-	{ 0x60, 0x60, tekipaki_cmdavailable_r },
-	{ 0x82, 0x82, YM3812_status_port_0_r },
-	{ 0x83, 0x83, YM3812_status_port_0_r },
-	{ 0x84, 0x84, tekipaki_soundlatch_r },
-PORT_END
-
-static PORT_WRITE_START( hd647180_port_writemem )
-	{ 0x82, 0x82, YM3812_control_port_0_w },
-	{ 0x83, 0x83, YM3812_write_port_0_w },
-PORT_END
+static ADDRESS_MAP_START( hd647180_port_map, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x60, 0x60) AM_READ(tekipaki_cmdavailable_r)
+	AM_RANGE(0x82, 0x82) AM_READWRITE(YM3812_status_port_0_r, YM3812_control_port_0_w)
+	AM_RANGE(0x83, 0x83) AM_READWRITE(YM3812_status_port_0_r, YM3812_write_port_0_w)
+	AM_RANGE(0x84, 0x84) AM_READ(tekipaki_soundlatch_r)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( dogyuun_z80_sound_readmem )
-    { 0x0000, 0x7fff, MRA_ROM },
-	{ 0xc000, 0xc7ff, shared_ram8_r },
-	{ 0xe001, 0xe001, YM2151_status_port_0_r },
-	{ 0xe004, 0xe004, OKIM6295_status_0_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( dogyuun_z80_sound_writemem )
-    { 0x0000, 0x7fff, MWA_ROM },
-	{ 0xc000, 0xc7ff, shared_ram8_w },
-	{ 0xe000, 0xe000, YM2151_register_port_0_w },
-	{ 0xe001, 0xe001, YM2151_data_port_0_w },
-	{ 0xe004, 0xe004, OKIM6295_data_0_w },
-MEMORY_END
+static ADDRESS_MAP_START( dogyuun_z80_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+    AM_RANGE(0xc000, 0xc7ff) AM_READWRITE(shared_ram8_r, shared_ram8_w)
+	AM_RANGE(0xe000, 0xe000) AM_WRITE(YM2151_register_port_0_w)
+    AM_RANGE(0xe001, 0xe001) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+    AM_RANGE(0xe004, 0xe004) AM_READWRITE(OKIM6295_status_0_r, OKIM6295_data_0_w)
+ADDRESS_MAP_END
 
 
 
@@ -4426,7 +4114,7 @@ static struct GfxDecodeInfo fixeighb_gfxdecodeinfo[] =
 
 static void irqhandler(int linestate)
 {
-	cpu_set_irq_line(1,0,linestate);
+	cpunum_set_input_line(1,0,linestate);
 }
 
 static struct YM3812interface ym3812_interface =
@@ -4557,12 +4245,12 @@ static MACHINE_DRIVER_START( tekipaki )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 10000000)			/* 10MHz Oscillator */
-	MDRV_CPU_MEMORY(tekipaki_readmem,tekipaki_writemem)
+	MDRV_CPU_PROGRAM_MAP(tekipaki_map, 0)
 	MDRV_CPU_VBLANK_INT(toaplan2_vblank_irq4,262)
 
 	MDRV_CPU_ADD(Z180, 10000000)			/* HD647180 CPU actually */
-	MDRV_CPU_MEMORY(hd647180_readmem,hd647180_writemem)
-	MDRV_CPU_PORTS(hd647180_port_readmem,hd647180_port_writemem)
+	MDRV_CPU_PROGRAM_MAP(hd647180_map, 0)
+	MDRV_CPU_IO_MAP(hd647180_port_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -4590,11 +4278,11 @@ static MACHINE_DRIVER_START( ghox )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 10000000)			/* 10MHz Oscillator */
-	MDRV_CPU_MEMORY(ghox_readmem,ghox_writemem)
+	MDRV_CPU_PROGRAM_MAP(ghox_map, 0)
 	MDRV_CPU_VBLANK_INT(toaplan2_vblank_irq4,262)
 
 	MDRV_CPU_ADD(Z180, 10000000)			/* HD647180 CPU actually */
-	MDRV_CPU_MEMORY(ghox_hd647180_readmem,ghox_hd647180_writemem)
+	MDRV_CPU_PROGRAM_MAP(ghox_hd647180_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -4622,11 +4310,11 @@ static MACHINE_DRIVER_START( dogyuun )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 25000000/2)		/* 12.5MHz, 25MHz Oscillator */
-	MDRV_CPU_MEMORY(dogyuun_readmem,dogyuun_writemem)
+	MDRV_CPU_PROGRAM_MAP(dogyuun_map, 0)
 	MDRV_CPU_VBLANK_INT(toaplan2_vblank_irq4,262)
 
 	MDRV_CPU_ADD(V25, 25000000/2)			/* NEC V25 type Toaplan marked CPU (TS-002-MACH) */
-	MDRV_CPU_MEMORY(v25_readmem,v25_writemem)
+	MDRV_CPU_PROGRAM_MAP(v25_map, 0)
 
 	MDRV_FRAMES_PER_SECOND( (27000000.0 / 4) / (432 * 263) )
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -4654,11 +4342,11 @@ static MACHINE_DRIVER_START( dogyuunto )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 24000000/2)			/* 12MHz Oscillator */
-	MDRV_CPU_MEMORY(dogyuun_z80_readmem,dogyuun_z80_writemem)
+	MDRV_CPU_PROGRAM_MAP(dogyuun_z80_map, 0)
 	MDRV_CPU_VBLANK_INT(toaplan2_vblank_irq4,262)
 
 	MDRV_CPU_ADD(Z80, 27000000/8)			/* ??? 3.37MHz , 27MHz Oscillator */
-	MDRV_CPU_MEMORY(dogyuun_z80_sound_readmem,dogyuun_z80_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(dogyuun_z80_sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND( (27000000.0 / 4) / (432 * 263) )
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -4688,11 +4376,11 @@ static MACHINE_DRIVER_START( kbash )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 16000000)			/* 16MHz Oscillator */
-	MDRV_CPU_MEMORY(kbash_readmem,kbash_writemem)
+	MDRV_CPU_PROGRAM_MAP(kbash_map, 0)
 	MDRV_CPU_VBLANK_INT(toaplan2_vblank_irq4,262)
 
 	MDRV_CPU_ADD(V25, 16000000)				/* NEC V25 type Toaplan marked CPU (TS-004-Dash), with its ROM */
-	MDRV_CPU_MEMORY(kbash_v25_readmem,kbash_v25_writemem)
+	MDRV_CPU_PROGRAM_MAP(kbash_v25_map, 0)
 
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -4721,7 +4409,7 @@ static MACHINE_DRIVER_START( kbash2 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 16000000)			/* 16MHz Oscillator */
-	MDRV_CPU_MEMORY(kbash2_readmem,kbash2_writemem)
+	MDRV_CPU_PROGRAM_MAP(kbash2_map, 0)
 	MDRV_CPU_VBLANK_INT(toaplan2_vblank_irq4,262)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -4748,7 +4436,7 @@ static MACHINE_DRIVER_START( truxton2 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 16000000)			/* 16MHz Oscillator */
-	MDRV_CPU_MEMORY(truxton2_readmem,truxton2_writemem)
+	MDRV_CPU_PROGRAM_MAP(truxton2_map, 0)
 	MDRV_CPU_VBLANK_INT(toaplan2_vblank_irq2,262)
 
 	MDRV_FRAMES_PER_SECOND( (27000000.0 / 4) / (432 * 263) )
@@ -4778,11 +4466,11 @@ static MACHINE_DRIVER_START( pipibibs )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 10000000)			/* 10MHz Oscillator */
-	MDRV_CPU_MEMORY(pipibibs_readmem,pipibibs_writemem)
+	MDRV_CPU_PROGRAM_MAP(pipibibs_map, 0)
 	MDRV_CPU_VBLANK_INT(toaplan2_vblank_irq4,262)
 
 	MDRV_CPU_ADD(Z80,27000000/8)			/* ??? 3.37MHz , 27MHz Oscillator */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -4810,11 +4498,11 @@ static MACHINE_DRIVER_START( pipibibi )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 10000000)			/* 10MHz Oscillator */
-	MDRV_CPU_MEMORY(pipibibi_readmem,pipibibi_writemem)
+	MDRV_CPU_PROGRAM_MAP(pipibibi_map, 0)
 	MDRV_CPU_VBLANK_INT(toaplan2_vblank_irq4,262)
 
 	MDRV_CPU_ADD(Z80,27000000/8)			/* ??? 3.37MHz */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -4842,11 +4530,11 @@ static MACHINE_DRIVER_START( fixeight )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 16000000)			/* 16MHz Oscillator */
-	MDRV_CPU_MEMORY(fixeight_readmem,fixeight_writemem)
+	MDRV_CPU_PROGRAM_MAP(fixeight_map, 0)
 	MDRV_CPU_VBLANK_INT(toaplan2_vblank_irq4,262)
 
 	MDRV_CPU_ADD(V25, 16000000)				/* NEC V25 type Toaplan marked CPU (TS-001-Turbo) */
-	MDRV_CPU_MEMORY(fixeight_v25_readmem,fixeight_v25_writemem)
+	MDRV_CPU_PROGRAM_MAP(fixeight_v25_map, 0)
 
 
 	MDRV_FRAMES_PER_SECOND( (27000000.0 / 4) / (432 * 263) )
@@ -4875,7 +4563,7 @@ MACHINE_DRIVER_END
 static MACHINE_DRIVER_START( fixeighb )
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 10000000)			/* 10MHz Oscillator */
-    MDRV_CPU_MEMORY(fixeighb_readmem,fixeighb_writemem)
+    MDRV_CPU_PROGRAM_MAP(fixeighb_map, 0)
 	MDRV_CPU_VBLANK_INT(toaplan2_vblank_irq2,262)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -4903,11 +4591,11 @@ static MACHINE_DRIVER_START( vfive )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 20000000/2)		/* 10MHz, 20MHz Oscillator */
-	MDRV_CPU_MEMORY(vfive_readmem,vfive_writemem)
+	MDRV_CPU_PROGRAM_MAP(vfive_map, 0)
 	MDRV_CPU_VBLANK_INT(toaplan2_vblank_irq4,262)
 
 	MDRV_CPU_ADD(V25, 20000000/2)			/* NEC V25 type Toaplan marked CPU (TS-007-Spy) */
-	MDRV_CPU_MEMORY(vfive_v25_readmem,vfive_v25_writemem)
+	MDRV_CPU_PROGRAM_MAP(vfive_v25_map, 0)
 
 	MDRV_FRAMES_PER_SECOND( (27000000.0 / 4) / (432 * 263) )
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -4935,11 +4623,11 @@ static MACHINE_DRIVER_START( batsugun )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000,32000000/2)			/* 16MHz , 32MHz Oscillator */
-	MDRV_CPU_MEMORY(batsugun_readmem,batsugun_writemem)
+	MDRV_CPU_PROGRAM_MAP(batsugun_map, 0)
 	MDRV_CPU_VBLANK_INT(toaplan2_vblank_irq4,262)
 
 	MDRV_CPU_ADD(V25, 32000000/2)			/* NEC V25 type Toaplan marked CPU (TS-007-Spy) */
-	MDRV_CPU_MEMORY(v25_readmem,v25_writemem)
+	MDRV_CPU_PROGRAM_MAP(v25_map, 0)
 
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -4969,7 +4657,7 @@ static MACHINE_DRIVER_START( snowbro2 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 16000000)
-	MDRV_CPU_MEMORY(snowbro2_readmem,snowbro2_writemem)
+	MDRV_CPU_PROGRAM_MAP(snowbro2_map, 0)
 	MDRV_CPU_VBLANK_INT(toaplan2_vblank_irq4,262)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -4999,11 +4687,11 @@ static MACHINE_DRIVER_START( mahoudai )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000,32000000/2)			/* 16MHz , 32MHz Oscillator */
-	MDRV_CPU_MEMORY(mahoudai_readmem,mahoudai_writemem)
+	MDRV_CPU_PROGRAM_MAP(mahoudai_map, 0)
 	MDRV_CPU_VBLANK_INT(toaplan2_vblank_irq4,262)
 
 	MDRV_CPU_ADD(Z80,32000000/8)			/* 4MHz , 32MHz Oscillator */
-	MDRV_CPU_MEMORY(raizing_sound_readmem,raizing_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(raizing_sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -5033,11 +4721,11 @@ static MACHINE_DRIVER_START( shippumd )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000,32000000/2)			/* 16MHz , 32MHz Oscillator */
-	MDRV_CPU_MEMORY(shippumd_readmem,shippumd_writemem)
+	MDRV_CPU_PROGRAM_MAP(shippumd_map, 0)
 	MDRV_CPU_VBLANK_INT(toaplan2_vblank_irq4,262)
 
 	MDRV_CPU_ADD(Z80,32000000/8)			/* 4MHz , 32MHz Oscillator */
-	MDRV_CPU_MEMORY(raizing_sound_readmem,raizing_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(raizing_sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -5067,11 +4755,11 @@ static MACHINE_DRIVER_START( battleg )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000,32000000/2)			/* 16MHz , 32MHz Oscillator */
-	MDRV_CPU_MEMORY(battleg_readmem,battleg_writemem)
+	MDRV_CPU_PROGRAM_MAP(battleg_map, 0)
 	MDRV_CPU_VBLANK_INT(toaplan2_vblank_irq4,262)
 
 	MDRV_CPU_ADD(Z80,32000000/8)			/* 4MHz , 32MHz Oscillator */
-	MDRV_CPU_MEMORY(battleg_sound_readmem,battleg_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(battleg_sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -5101,12 +4789,12 @@ static MACHINE_DRIVER_START( batrider )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000,32000000/2)			/* 16MHz , 32MHz Oscillator */
-	MDRV_CPU_MEMORY(batrider_readmem,batrider_writemem)
+	MDRV_CPU_PROGRAM_MAP(batrider_map, 0)
 	MDRV_CPU_VBLANK_INT(toaplan2_vblank_irq2,262)
 
 	MDRV_CPU_ADD(Z80,32000000/8)			/* 4MHz , 32MHz Oscillator */
-	MDRV_CPU_MEMORY(batrider_sound_readmem,batrider_sound_writemem)
-	MDRV_CPU_PORTS(batrider_sound_readport,batrider_sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(batrider_sound_map, 0)
+	MDRV_CPU_IO_MAP(batrider_sound_portmap, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -5135,12 +4823,12 @@ static MACHINE_DRIVER_START( bbakraid )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000,32000000/2)
-	MDRV_CPU_MEMORY(bbakraid_readmem,bbakraid_writemem)
+	MDRV_CPU_PROGRAM_MAP(bbakraid_map, 0)
 	MDRV_CPU_VBLANK_INT(toaplan2_vblank_irq3,262)
 
 	MDRV_CPU_ADD(Z80,32000000/4)
-	MDRV_CPU_MEMORY(bbakraid_sound_readmem,bbakraid_sound_writemem)
-	MDRV_CPU_PORTS(bbakraid_sound_readport,bbakraid_sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(bbakraid_sound_map, 0)
+	MDRV_CPU_IO_MAP(bbakraid_sound_portmap, 0)
 	MDRV_CPU_PERIODIC_INT(bbakraid_snd_interrupt, 388)
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)

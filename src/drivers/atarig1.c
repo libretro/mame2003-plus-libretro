@@ -58,9 +58,9 @@ static void update_interrupts(void)
 		newstate = 2;
 
 	if (newstate)
-		cpu_set_irq_line(0, newstate, ASSERT_LINE);
+		cpunum_set_input_line(0, newstate, ASSERT_LINE);
 	else
-		cpu_set_irq_line(0, 7, CLEAR_LINE);
+		cpunum_set_input_line(0, 7, CLEAR_LINE);
 }
 
 
@@ -138,7 +138,7 @@ static READ16_HANDLER( a2d_data_r )
  *
  *************************************/
 
-static INLINE void update_bank(int bank)
+INLINE void update_bank(int bank)
 {
 	/* if the bank has changed, copy the memory; Pit Fighter needs this */
 	if (bank != bslapstic_bank)
@@ -185,7 +185,7 @@ static READ16_HANDLER( pitfighb_cheap_slapstic_r )
 static void pitfighb_cheap_slapstic_init(void)
 {
 	/* install a read handler */
-	bslapstic_base = install_mem_read16_handler(0, 0x038000, 0x03ffff, pitfighb_cheap_slapstic_r);
+	bslapstic_base = memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x038000, 0x03ffff, 0, 0, pitfighb_cheap_slapstic_r);
 
 	/* allocate memory for a copy of bank 0 */
 	bslapstic_bank0 = auto_malloc(0x2000);
@@ -204,37 +204,30 @@ static void pitfighb_cheap_slapstic_init(void)
  *
  *************************************/
 
-static MEMORY_READ16_START( main_readmem )
-	{ 0x000000, 0x07ffff, MRA16_ROM },
-	{ 0xfc0000, 0xfc0001, special_port0_r },
-	{ 0xfc8000, 0xfc8001, a2d_data_r },
-	{ 0xfd0000, 0xfd0001, atarigen_sound_upper_r },
-	{ 0xfd8000, 0xfdffff, atarigen_eeprom_r },
+static ADDRESS_MAP_START( main_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0xf80000, 0xf80001) AM_WRITE(watchdog_reset16_w)
+	AM_RANGE(0xf88000, 0xf8ffff) AM_WRITE(atarigen_eeprom_enable_w)
+	AM_RANGE(0xf90000, 0xf90001) AM_WRITE(atarigen_sound_upper_w)
+	AM_RANGE(0xf98000, 0xf98001) AM_WRITE(atarigen_sound_reset_w)
+	AM_RANGE(0xfa0000, 0xfa0001) AM_WRITE(mo_control_w)
+	AM_RANGE(0xfb0000, 0xfb0001) AM_WRITE(atarigen_video_int_ack_w)
+	AM_RANGE(0xfc0000, 0xfc0001) AM_READ(special_port0_r)
+	AM_RANGE(0xfc8000, 0xfc8001) AM_READ(a2d_data_r)
+	AM_RANGE(0xfc8000, 0xfc8007) AM_WRITE(a2d_select_w)
+	AM_RANGE(0xfd0000, 0xfd0001) AM_READ(atarigen_sound_upper_r)
+	AM_RANGE(0xfd8000, 0xfdffff) AM_READWRITE(atarigen_eeprom_r, atarigen_eeprom_w) AM_BASE(&atarigen_eeprom) AM_SIZE(&atarigen_eeprom_size)
 /*	{ 0xfe0000, 0xfe7fff, from_r },*/
-	{ 0xfe8000, 0xfe89ff, MRA16_RAM },
-	{ 0xff0000, 0xffffff, MRA16_RAM },
-MEMORY_END
-
-
-static MEMORY_WRITE16_START( main_writemem )
-	{ 0x000000, 0x07ffff, MWA16_ROM },
-	{ 0xf80000, 0xf80001, watchdog_reset16_w },
-	{ 0xf88000, 0xf8ffff, atarigen_eeprom_enable_w },
-	{ 0xf90000, 0xf90001, atarigen_sound_upper_w },
-	{ 0xf98000, 0xf98001, atarigen_sound_reset_w },
-	{ 0xfa0000, 0xfa0001, mo_control_w },
-	{ 0xfb0000, 0xfb0001, atarigen_video_int_ack_w },
-	{ 0xfc8000, 0xfc8007, a2d_select_w },
-	{ 0xfd8000, 0xfdffff, atarigen_eeprom_w, &atarigen_eeprom, &atarigen_eeprom_size },
-	{ 0xfe8000, 0xfe89ff, atarigen_666_paletteram_w, &paletteram16 },
-	{ 0xff0000, 0xff0fff, atarirle_0_spriteram_w, &atarirle_0_spriteram },
-	{ 0xff1000, 0xff1fff, MWA16_RAM },
-	{ 0xff2000, 0xff2001, mo_command_w, &mo_command },
-	{ 0xff2002, 0xff3fff, MWA16_RAM },
-	{ 0xff4000, 0xff5fff, atarigen_playfield_w, &atarigen_playfield },
-	{ 0xff6000, 0xff6fff, atarigen_alpha_w, &atarigen_alpha },
-	{ 0xff7000, 0xffffff, MWA16_RAM },
-MEMORY_END
+	AM_RANGE(0xfe8000, 0xfe89ff) AM_READWRITE(MRA16_RAM, atarigen_666_paletteram_w) AM_BASE(&paletteram16)
+	AM_RANGE(0xff0000, 0xffffff) AM_READ(MRA16_RAM)
+	AM_RANGE(0xff0000, 0xff0fff) AM_WRITE(atarirle_0_spriteram_w) AM_BASE(&atarirle_0_spriteram)
+	AM_RANGE(0xff1000, 0xff1fff) AM_WRITE(MWA16_RAM)
+	AM_RANGE(0xff2000, 0xff2001) AM_WRITE(mo_command_w) AM_BASE(&mo_command)
+	AM_RANGE(0xff2002, 0xff3fff) AM_WRITE(MWA16_RAM)
+	AM_RANGE(0xff4000, 0xff5fff) AM_WRITE(atarigen_playfield_w) AM_BASE(&atarigen_playfield)
+	AM_RANGE(0xff6000, 0xff6fff) AM_WRITE(atarigen_alpha_w) AM_BASE(&atarigen_alpha)
+	AM_RANGE(0xff7000, 0xffffff) AM_WRITE(MWA16_RAM)
+ADDRESS_MAP_END
 
 
 
@@ -417,7 +410,7 @@ static MACHINE_DRIVER_START( atarig1 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, ATARI_CLOCK_14MHz)
-	MDRV_CPU_MEMORY(main_readmem,main_writemem)
+	MDRV_CPU_PROGRAM_MAP(main_map, 0)
 	MDRV_CPU_VBLANK_INT(atarigen_video_int_gen,1)
 
 	MDRV_FRAMES_PER_SECOND(60)

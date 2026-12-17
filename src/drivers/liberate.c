@@ -15,6 +15,7 @@
 *******************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "cpu/m6502/m6502.h"
 
@@ -31,13 +32,18 @@ VIDEO_START( liberate );
 static int deco16_bank;
 static data8_t *scratchram;
 
-WRITE_HANDLER( deco16_io_w );
-WRITE_HANDLER( prosport_paletteram_w );
-WRITE_HANDLER( liberate_videoram_w );
+static MACHINE_INIT( liberate )
+{
+	state_save_register_int("liberate", 0, "deco16_bank", &deco16_bank);
+}
+
+WRITE8_HANDLER( deco16_io_w );
+WRITE8_HANDLER( prosport_paletteram_w );
+WRITE8_HANDLER( liberate_videoram_w );
 
 /***************************************************************************/
 
-static READ_HANDLER( deco16_bank_r )
+static READ8_HANDLER( deco16_bank_r )
 {
 	const data8_t *ROM = memory_region(REGION_USER1);
 
@@ -55,12 +61,12 @@ static READ_HANDLER( deco16_bank_r )
 	return 0;
 }
 
-static WRITE_HANDLER( deco16_bank_w )
+static WRITE8_HANDLER( deco16_bank_w )
 {
 	deco16_bank=data;
 }
 
-static READ_HANDLER( deco16_io_r )
+static READ8_HANDLER( deco16_io_r )
 {
 	const data8_t *ROM = memory_region(REGION_CPU1);
 
@@ -79,101 +85,72 @@ static READ_HANDLER( deco16_io_r )
 
 /***************************************************************************/
 
-static MEMORY_READ_START( prosport_readmem )
-	{ 0x0200, 0x021f, paletteram_r },
-	{ 0x0000, 0x0fff, MRA_RAM },
-	{ 0x1000, 0x2fff, MRA_RAM },
-	{ 0x8000, 0x800f, deco16_io_r },
-	{ 0x4000, 0xffff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( prosport_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0200, 0x021f) AM_READWRITE(paletteram_r, prosport_paletteram_w) AM_BASE(&paletteram)
+	AM_RANGE(0x0000, 0x0fff) AM_RAM
+	AM_RANGE(0x1000, 0x2fff) AM_READ(MRA8_RAM)
+	AM_RANGE(0x1200, 0x1fff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x3000, 0x37ff) AM_WRITE(liberate_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0x3800, 0x3fff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram)
+	AM_RANGE(0x8000, 0x800f) AM_READWRITE(deco16_io_r, deco16_io_w)
+	AM_RANGE(0x4000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x2000, 0x2fff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x3000, 0x3fff) AM_ROM
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( prosport_writemem )
-	{ 0x0200, 0x021f, prosport_paletteram_w, &paletteram },
-	{ 0x0000, 0x0fff, MWA_RAM },
-	{ 0x1200, 0x1fff, MWA_RAM },
-	{ 0x3000, 0x37ff, liberate_videoram_w, &videoram },
-	{ 0x3800, 0x3fff, MWA_RAM, &spriteram },
-	{ 0x8000, 0x800f, deco16_io_w },
-	{ 0x4000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( liberate_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0fff) AM_RAM
+	AM_RANGE(0x1000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* Mirror of main rom */
+	AM_RANGE(0x4000, 0x7fff) AM_READ(deco16_bank_r)
+	AM_RANGE(0x4000, 0x47ff) AM_WRITE(liberate_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0x4800, 0x4fff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram)
+	AM_RANGE(0x8000, 0x800f) AM_READ(deco16_io_r)
+	AM_RANGE(0x6200, 0x67ff) AM_RAM AM_BASE(&scratchram)
+	AM_RANGE(0x8000, 0x800f) AM_WRITE(deco16_io_w)
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( liberate_readmem )
-	{ 0x0000, 0x0fff, MRA_RAM },
-	{ 0x1000, 0x3fff, MRA_ROM }, /* Mirror of main rom */
-	{ 0x4000, 0x7fff, deco16_bank_r },
-	{ 0x8000, 0x800f, deco16_io_r },
-	{ 0x6200, 0x67ff, MRA_RAM },
-	{ 0x8000, 0xffff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( deco16_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x00, 0x00) AM_READWRITE(input_port_0_r, deco16_bank_w)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( liberate_writemem )
-	{ 0x0000, 0x0fff, MWA_RAM },
-	{ 0x1000, 0x3fff, MWA_ROM }, /* Mirror of main rom */
-	{ 0x4000, 0x47ff, liberate_videoram_w, &videoram },
-	{ 0x4800, 0x4fff, MWA_RAM, &spriteram },
-	{ 0x6200, 0x67ff, MWA_RAM, &scratchram },
-	{ 0x8000, 0x800f, deco16_io_w },
-	{ 0x8000, 0xffff, MWA_ROM },
-MEMORY_END
-
-static PORT_READ_START( deco16_readport )
-	{ 0x00, 0x00, input_port_0_r },
-PORT_END
-
-static PORT_WRITE_START( deco16_writeport )
-	{ 0x00, 0x00, deco16_bank_w },
-PORT_END
-
-static MEMORY_READ_START( liberatb_readmem )
-	{ 0x00fe, 0x00fe, input_port_0_r },
-	{ 0x0000, 0x0fff, MRA_RAM },
-	{ 0x1000, 0x3fff, MRA_ROM }, /* Mirror of main rom */
-	{ 0x4000, 0x7fff, deco16_bank_r },
-	{ 0xf000, 0xf00f, deco16_io_r },
-	{ 0x8000, 0xffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( liberatb_writemem )
-	{ 0x0000, 0x0fff, MWA_RAM },
-	{ 0x1000, 0x3fff, MWA_ROM }, /* Mirror of main rom */
-	{ 0x4000, 0x47ff, liberate_videoram_w, &videoram },
-	{ 0x4800, 0x4fff, MWA_RAM, &spriteram },
-	{ 0x6200, 0x67ff, MWA_RAM, &scratchram },
+static ADDRESS_MAP_START( liberatb_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x00fe, 0x00fe) AM_READ(input_port_0_r)
+	AM_RANGE(0x0000, 0x0fff) AM_RAM
+	AM_RANGE(0x1000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* Mirror of main rom */
+	AM_RANGE(0x4000, 0x7fff) AM_READ(deco16_bank_r)
+	AM_RANGE(0x4000, 0x47ff) AM_WRITE(liberate_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0x4800, 0x4fff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram)
+	AM_RANGE(0x6200, 0x67ff) AM_WRITE(MWA8_RAM) AM_BASE(&scratchram)
+	AM_RANGE(0xf000, 0xf00f) AM_READ(deco16_io_r)
 /*	{ 0xf000, 0xf00f, deco16_io_w },*/
-	{ 0x8000, 0xffff, MWA_ROM },
-MEMORY_END
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
 /***************************************************************************/
 
-static MEMORY_READ_START( prosoccr_sound_readmem )
-    { 0x0000, 0x01ff, MRA_RAM },
-	{ 0xa000, 0xa000, soundlatch_r },
-    { 0xe000, 0xffff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( prosoccr_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x01ff) AM_RAM
+	AM_RANGE(0x2000, 0x2000) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x4000, 0x4000) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x6000, 0x6000) AM_WRITE(AY8910_write_port_1_w)
+	AM_RANGE(0x8000, 0x8000) AM_WRITE(AY8910_control_port_1_w)
+	AM_RANGE(0xa000, 0xa000) AM_READ(soundlatch_r)
+    AM_RANGE(0xe000, 0xffff) AM_READWRITE(MRA8_RAM, MWA8_ROM)
+    AM_RANGE(0x8001, 0xdfff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( prosoccr_sound_writemem )
-    { 0x0000, 0x01ff, MWA_RAM },
-	{ 0x2000, 0x2000, AY8910_write_port_0_w },
-	{ 0x4000, 0x4000, AY8910_control_port_0_w },
-	{ 0x6000, 0x6000, AY8910_write_port_1_w },
-	{ 0x8000, 0x8000, AY8910_control_port_1_w },
-    { 0xe000, 0xffff, MWA_ROM },
-MEMORY_END
-
-static MEMORY_READ_START( sound_readmem )
-    { 0x0000, 0x01ff, MRA_RAM },
-	{ 0xb000, 0xb000, soundlatch_r },
-    { 0xc000, 0xffff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-    { 0x0000, 0x01ff, MWA_RAM },
-	{ 0x3000, 0x3000, AY8910_write_port_0_w },
-	{ 0x4000, 0x4000, AY8910_control_port_0_w },
-	{ 0x7000, 0x7000, AY8910_write_port_1_w },
-	{ 0x8000, 0x8000, AY8910_control_port_1_w },
-    { 0xc000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x01ff) AM_RAM
+	AM_RANGE(0x3000, 0x3000) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x4000, 0x4000) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x7000, 0x7000) AM_WRITE(AY8910_write_port_1_w)
+	AM_RANGE(0x8000, 0x8000) AM_WRITE(AY8910_control_port_1_w)
+	AM_RANGE(0xb000, 0xb000) AM_READ(soundlatch_r)
+    AM_RANGE(0xc000, 0xffff) AM_READWRITE(MRA8_RAM, MWA8_ROM)
+    AM_RANGE(0x0200, 0x2fff) AM_WRITE(MWA8_RAM)
+    AM_RANGE(0x8001, 0xbfff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 /***************************************************************************/
 
@@ -520,7 +497,7 @@ static INTERRUPT_GEN( deco16_interrupt )
 	static int latch=0;
 	int p=~readinputport(3);
 	if (p&0x43 && !latch) {
-		cpu_set_irq_line(0,DECO16_IRQ_LINE,ASSERT_LINE);
+		cpunum_set_input_line(0,DECO16_IRQ_LINE,ASSERT_LINE);
 		latch=1;
 	} else {
 		if (!(p&0x43))
@@ -543,12 +520,12 @@ static MACHINE_DRIVER_START( prosoccr )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(DECO16, 3000000)
-	MDRV_CPU_MEMORY(liberate_readmem,liberate_writemem)
-	MDRV_CPU_PORTS(deco16_readport,deco16_writeport)
+	MDRV_CPU_PROGRAM_MAP(liberate_map, 0)
+	MDRV_CPU_IO_MAP(deco16_portmap, 0)
 
 	MDRV_CPU_ADD(M6502, 1500000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(prosoccr_sound_readmem,prosoccr_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(prosoccr_sound_map, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,16)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -563,6 +540,7 @@ static MACHINE_DRIVER_START( prosoccr )
 	MDRV_PALETTE_LENGTH(33)
 	MDRV_PALETTE_INIT(liberate)
 
+	MDRV_MACHINE_INIT(liberate)
 	MDRV_VIDEO_START(prosoccr)
 	MDRV_VIDEO_UPDATE(prosoccr)
 
@@ -574,12 +552,12 @@ static MACHINE_DRIVER_START( prosport )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(DECO16, 2000000)
-	MDRV_CPU_MEMORY(prosport_readmem,prosport_writemem)
-	MDRV_CPU_PORTS(deco16_readport,deco16_writeport)
+	MDRV_CPU_PROGRAM_MAP(prosport_map, 0)
+	MDRV_CPU_IO_MAP(deco16_portmap, 0)
 
 	MDRV_CPU_ADD(M6502, 1500000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,16)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -593,6 +571,7 @@ static MACHINE_DRIVER_START( prosport )
 	MDRV_GFXDECODE(prosport_gfxdecodeinfo)
 	MDRV_PALETTE_LENGTH(256)
 
+	MDRV_MACHINE_INIT(liberate)
 	MDRV_VIDEO_START(boomrang)
 	MDRV_VIDEO_UPDATE(prosport)
 
@@ -604,13 +583,13 @@ static MACHINE_DRIVER_START( boomrang )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(DECO16, 2000000)
-	MDRV_CPU_MEMORY(liberate_readmem,liberate_writemem)
-	MDRV_CPU_PORTS(deco16_readport,deco16_writeport)
+	MDRV_CPU_PROGRAM_MAP(liberate_map, 0)
+	MDRV_CPU_IO_MAP(deco16_portmap, 0)
 	MDRV_CPU_VBLANK_INT(deco16_interrupt,1)
 
 	MDRV_CPU_ADD(M6502, 1500000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,16)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -625,6 +604,7 @@ static MACHINE_DRIVER_START( boomrang )
 	MDRV_PALETTE_LENGTH(33)
 	MDRV_PALETTE_INIT(liberate)
 
+	MDRV_MACHINE_INIT(liberate)
 	MDRV_VIDEO_START(boomrang)
 	MDRV_VIDEO_UPDATE(boomrang)
 
@@ -636,13 +616,13 @@ static MACHINE_DRIVER_START( liberate )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(DECO16, 2000000)
-	MDRV_CPU_MEMORY(liberate_readmem,liberate_writemem)
-	MDRV_CPU_PORTS(deco16_readport,deco16_writeport)
+	MDRV_CPU_PROGRAM_MAP(liberate_map, 0)
+	MDRV_CPU_IO_MAP(deco16_portmap, 0)
 	MDRV_CPU_VBLANK_INT(deco16_interrupt,1)
 
 	MDRV_CPU_ADD(M6502, 1500000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,16)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -657,6 +637,7 @@ static MACHINE_DRIVER_START( liberate )
 	MDRV_PALETTE_LENGTH(33)
 	MDRV_PALETTE_INIT(liberate)
 
+	MDRV_MACHINE_INIT(liberate)
 	MDRV_VIDEO_START(liberate)
 	MDRV_VIDEO_UPDATE(liberate)
 
@@ -668,13 +649,13 @@ static MACHINE_DRIVER_START( liberatb )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6502, 2000000)
-	MDRV_CPU_MEMORY(liberatb_readmem,liberatb_writemem)
-	MDRV_CPU_PORTS(deco16_readport,deco16_writeport)
+	MDRV_CPU_PROGRAM_MAP(liberatb_map, 0)
+	MDRV_CPU_IO_MAP(deco16_portmap, 0)
 	MDRV_CPU_VBLANK_INT(deco16_interrupt,1) /*todo*/
 
 	MDRV_CPU_ADD(M6502, 1500000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,16)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -689,6 +670,7 @@ static MACHINE_DRIVER_START( liberatb )
 	MDRV_PALETTE_LENGTH(33)
 	MDRV_PALETTE_INIT(liberate)
 
+	MDRV_MACHINE_INIT(liberate)
 	MDRV_VIDEO_START(liberate)
 	MDRV_VIDEO_UPDATE(liberate)
 

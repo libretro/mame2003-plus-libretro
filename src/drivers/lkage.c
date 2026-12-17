@@ -33,116 +33,97 @@ TODO:
 
 
 extern unsigned char *lkage_scroll, *lkage_vreg;
-WRITE_HANDLER( lkage_videoram_w );
+WRITE8_HANDLER( lkage_videoram_w );
 VIDEO_START( lkage );
 VIDEO_UPDATE( lkage );
 
-READ_HANDLER( lkage_68705_portA_r );
-WRITE_HANDLER( lkage_68705_portA_w );
-READ_HANDLER( lkage_68705_portB_r );
-WRITE_HANDLER( lkage_68705_portB_w );
-READ_HANDLER( lkage_68705_portC_r );
-WRITE_HANDLER( lkage_68705_portC_w );
-WRITE_HANDLER( lkage_68705_ddrA_w );
-WRITE_HANDLER( lkage_68705_ddrB_w );
-WRITE_HANDLER( lkage_68705_ddrC_w );
-WRITE_HANDLER( lkage_mcu_w );
-READ_HANDLER( lkage_mcu_r );
-READ_HANDLER( lkage_mcu_status_r );
+READ8_HANDLER( lkage_68705_portA_r );
+WRITE8_HANDLER( lkage_68705_portA_w );
+READ8_HANDLER( lkage_68705_portB_r );
+WRITE8_HANDLER( lkage_68705_portB_w );
+READ8_HANDLER( lkage_68705_portC_r );
+WRITE8_HANDLER( lkage_68705_portC_w );
+WRITE8_HANDLER( lkage_68705_ddrA_w );
+WRITE8_HANDLER( lkage_68705_ddrB_w );
+WRITE8_HANDLER( lkage_68705_ddrC_w );
+WRITE8_HANDLER( lkage_mcu_w );
+READ8_HANDLER( lkage_mcu_r );
+READ8_HANDLER( lkage_mcu_status_r );
 
 
 static int sound_nmi_enable,pending_nmi;
 
 static void nmi_callback(int param)
 {
-	if (sound_nmi_enable) cpu_set_irq_line(1,IRQ_LINE_NMI,PULSE_LINE);
+	if (sound_nmi_enable) cpunum_set_input_line(1,INPUT_LINE_NMI,PULSE_LINE);
 	else pending_nmi = 1;
 }
 
-static WRITE_HANDLER( lkage_sound_command_w )
+static WRITE8_HANDLER( lkage_sound_command_w )
 {
 	soundlatch_w(offset,data);
 	timer_set(TIME_NOW,data,nmi_callback);
 }
 
-static WRITE_HANDLER( lkage_sh_nmi_disable_w )
+static WRITE8_HANDLER( lkage_sh_nmi_disable_w )
 {
 	sound_nmi_enable = 0;
 }
 
-static WRITE_HANDLER( lkage_sh_nmi_enable_w )
+static WRITE8_HANDLER( lkage_sh_nmi_enable_w )
 {
 	sound_nmi_enable = 1;
 	if (pending_nmi)
 	{ /* probably wrong but commands may go lost otherwise */
-		cpu_set_irq_line(1,IRQ_LINE_NMI,PULSE_LINE);
+		cpunum_set_input_line(1,INPUT_LINE_NMI,PULSE_LINE);
 		pending_nmi = 0;
 	}
 }
 
-static MEMORY_READ_START( readmem )
-    { 0x0000, 0xdfff, MRA_ROM },
-	{ 0xe000, 0xe7ff, MRA_RAM },      /* work ram */
-	{ 0xe800, 0xefff, paletteram_r },
-	{ 0xf000, 0xf003, MRA_RAM },       /* video registers */
-	{ 0xf062, 0xf062, lkage_mcu_r },
-	{ 0xf080, 0xf080, input_port_0_r }, /* DSW1 */
-	{ 0xf081, 0xf081, input_port_1_r }, /* DSW2 (coinage) */
-	{ 0xf082, 0xf082, input_port_2_r }, /* DSW3 */
-	{ 0xf083, 0xf083, input_port_3_r }, /* start, insert coin, tilt */
-	{ 0xf084, 0xf084, input_port_4_r }, /* P1 controls */
-	{ 0xf086, 0xf086, input_port_5_r }, /* P2 controls */
-	{ 0xf087, 0xf087, lkage_mcu_status_r },
-	{ 0xf0a0, 0xf0a3, MRA_RAM }, /* unknown */
-	{ 0xf0c0, 0xf0c5, MRA_RAM },
-	{ 0xf100, 0xf15f, MRA_RAM },
-	{ 0xf400, 0xffff, MRA_RAM },  /* videoram */
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0xdfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+    AM_RANGE(0xe000, 0xe7ff) AM_RAM	/* work ram */
+    AM_RANGE(0xe800, 0xefff) AM_READWRITE(paletteram_r, paletteram_xxxxRRRRGGGGBBBB_w) AM_BASE(&paletteram)
+    AM_RANGE(0xf000, 0xf003) AM_RAM AM_BASE(&lkage_vreg)	/* video registers */
+	AM_RANGE(0xf060, 0xf060) AM_WRITE(lkage_sound_command_w)
+	AM_RANGE(0xf061, 0xf061) AM_WRITE(MWA8_NOP)
+    AM_RANGE(0xf062, 0xf062) AM_READWRITE(lkage_mcu_r, lkage_mcu_w)
+	AM_RANGE(0xf063, 0xf063) AM_WRITE(MWA8_NOP) /* pulsed; nmi on sound cpu? */
+	AM_RANGE(0xf080, 0xf080) AM_READ(input_port_0_r) /* DSW1 */
+	AM_RANGE(0xf081, 0xf081) AM_READ(input_port_1_r) /* DSW2 (coinage) */
+	AM_RANGE(0xf082, 0xf082) AM_READ(input_port_2_r) /* DSW3 */
+	AM_RANGE(0xf083, 0xf083) AM_READ(input_port_3_r) /* start, insert coin, tilt */
+	AM_RANGE(0xf084, 0xf084) AM_READ(input_port_4_r) /* P1 controls */
+	AM_RANGE(0xf086, 0xf086) AM_READ(input_port_5_r) /* P2 controls */
+	AM_RANGE(0xf087, 0xf087) AM_READ(lkage_mcu_status_r)
+    AM_RANGE(0xf0a0, 0xf0a3) AM_RAM	/* unknown */
+    AM_RANGE(0xf0c0, 0xf0c5) AM_RAM AM_BASE(&lkage_scroll)
+	AM_RANGE(0xf0e1, 0xf0e1) AM_WRITE(MWA8_NOP) /* pulsed */
+    AM_RANGE(0xf100, 0xf15f) AM_RAM AM_BASE(&spriteram)
+    AM_RANGE(0xf400, 0xffff) AM_READWRITE(MRA8_RAM, lkage_videoram_w) AM_BASE(&videoram)	/* videoram */
+    AM_RANGE(0xf004, 0xf061) AM_ROM
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem)
-    { 0x0000, 0xdfff, MWA_ROM },
-	{ 0xe000, 0xe7ff, MWA_RAM }, /* work ram */
-	{ 0xe800, 0xefff, paletteram_xxxxRRRRGGGGBBBB_w, &paletteram },
-	{ 0xf000, 0xf003, MWA_RAM, &lkage_vreg }, /* video registers */
-	{ 0xf060, 0xf060, lkage_sound_command_w },
-	{ 0xf061, 0xf061, MWA_NOP },
-	{ 0xf062, 0xf062, lkage_mcu_w },
-	{ 0xf063, 0xf063, MWA_NOP }, /* pulsed; nmi on sound cpu? */
-	{ 0xf0a0, 0xf0a3, MWA_RAM }, /* unknown */
-	{ 0xf0c0, 0xf0c5, MWA_RAM, &lkage_scroll },
-	{ 0xf0e1, 0xf0e1, MWA_NOP }, /* pulsed */
-	{ 0xf100, 0xf15f, MWA_RAM, &spriteram },
-	{ 0xf400, 0xffff, lkage_videoram_w, &videoram }, /* videoram */
-MEMORY_END
-
-static READ_HANDLER( port_fetch_r )
+static READ8_HANDLER( port_fetch_r )
 {
 	return memory_region(REGION_USER1)[offset];
 }
 
-static PORT_READ_START( readport )
-	{ 0x4000, 0x7fff, port_fetch_r },
-PORT_END
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x4000, 0x7fff) AM_READ(port_fetch_r)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( m68705_readmem )
-	{ 0x0000, 0x0000, lkage_68705_portA_r },
-	{ 0x0001, 0x0001, lkage_68705_portB_r },
-	{ 0x0002, 0x0002, lkage_68705_portC_r },
-	{ 0x0010, 0x007f, MRA_RAM },
-	{ 0x0080, 0x07ff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( m68705_writemem )
-	{ 0x0000, 0x0000, lkage_68705_portA_w },
-	{ 0x0001, 0x0001, lkage_68705_portB_w },
-	{ 0x0002, 0x0002, lkage_68705_portC_w },
-	{ 0x0004, 0x0004, lkage_68705_ddrA_w },
-	{ 0x0005, 0x0005, lkage_68705_ddrB_w },
-	{ 0x0006, 0x0006, lkage_68705_ddrC_w },
-	{ 0x0010, 0x007f, MWA_RAM },
-	{ 0x0080, 0x07ff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( m68705_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0000) AM_READWRITE(lkage_68705_portA_r, lkage_68705_portA_w)
+	AM_RANGE(0x0001, 0x0001) AM_READWRITE(lkage_68705_portB_r, lkage_68705_portB_w)
+	AM_RANGE(0x0002, 0x0002) AM_READWRITE(lkage_68705_portC_r, lkage_68705_portC_w)
+	AM_RANGE(0x0004, 0x0004) AM_WRITE(lkage_68705_ddrA_w)
+	AM_RANGE(0x0005, 0x0005) AM_WRITE(lkage_68705_ddrB_w)
+	AM_RANGE(0x0006, 0x0006) AM_WRITE(lkage_68705_ddrC_w)
+	AM_RANGE(0x0010, 0x007f) AM_RAM
+	AM_RANGE(0x0080, 0x07ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
 
 
@@ -150,28 +131,19 @@ MEMORY_END
 
 /* sound section is almost identical to Bubble Bobble, YM2203 instead of YM3526 */
 
-static MEMORY_READ_START( readmem_sound )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0x9000, 0x9000, YM2203_status_port_0_r },
-	{ 0xa000, 0xa000, YM2203_status_port_1_r },
-	{ 0xb000, 0xb000, soundlatch_r },
-	{ 0xb001, 0xb001, MRA_NOP },	/* ??? */
-	{ 0xe000, 0xefff, MRA_ROM },	/* space for diagnostic ROM? */
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem_sound )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-	{ 0x9000, 0x9000, YM2203_control_port_0_w },
-	{ 0x9001, 0x9001, YM2203_write_port_0_w },
-	{ 0xa000, 0xa000, YM2203_control_port_1_w },
-	{ 0xa001, 0xa001, YM2203_write_port_1_w },
-	{ 0xb000, 0xb000, MWA_NOP },	/* ??? */
-	{ 0xb001, 0xb001, lkage_sh_nmi_enable_w },
-	{ 0xb002, 0xb002, lkage_sh_nmi_disable_w },
-	{ 0xe000, 0xefff, MWA_ROM },	/* space for diagnostic ROM? */
-MEMORY_END
+static ADDRESS_MAP_START( map_sound, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM
+	AM_RANGE(0x9000, 0x9000) AM_READWRITE(YM2203_status_port_0_r, YM2203_control_port_0_w)
+	AM_RANGE(0x9001, 0x9001) AM_WRITE(YM2203_write_port_0_w)
+	AM_RANGE(0xa000, 0xa000) AM_READWRITE(YM2203_status_port_1_r, YM2203_control_port_1_w)
+	AM_RANGE(0xa001, 0xa001) AM_WRITE(YM2203_write_port_1_w)
+	AM_RANGE(0xb000, 0xb000) AM_READWRITE(soundlatch_r, MWA8_NOP)	/* ??? */
+	AM_RANGE(0xb001, 0xb001) AM_READWRITE(MRA8_NOP, lkage_sh_nmi_enable_w)	/* ??? */
+	AM_RANGE(0xb002, 0xb002) AM_WRITE(lkage_sh_nmi_disable_w)
+	AM_RANGE(0xe000, 0xefff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* space for diagnostic ROM? */
+	AM_RANGE(0xb003, 0xdfff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 /***************************************************************************/
 
@@ -330,7 +302,7 @@ static struct GfxDecodeInfo gfxdecodeinfo[] =
 
 static void irqhandler(int irq)
 {
-	cpu_set_irq_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
 }
 
 static struct YM2203interface ym2203_interface =
@@ -352,16 +324,16 @@ static MACHINE_DRIVER_START( lkage )
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80,6000000)
 	MDRV_CPU_FLAGS(CPU_16BIT_PORT)	/* ??? */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,0)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap,0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 6000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* ??? */
-	MDRV_CPU_MEMORY(readmem_sound,writemem_sound)
+	MDRV_CPU_PROGRAM_MAP(map_sound, 0)
 								/* IRQs are triggered by the YM2203 */
 	MDRV_CPU_ADD(M68705,4000000/2)	/* ??? */
-	MDRV_CPU_MEMORY(m68705_readmem,m68705_writemem)
+	MDRV_CPU_PROGRAM_MAP(m68705_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -386,13 +358,13 @@ static MACHINE_DRIVER_START( lkageb )
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80,6000000)
 	MDRV_CPU_FLAGS(CPU_16BIT_PORT)	/* ??? */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,0)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap,0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 6000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* ??? */
-	MDRV_CPU_MEMORY(readmem_sound,writemem_sound)
+	MDRV_CPU_PROGRAM_MAP(map_sound, 0)
 								/* IRQs are triggered by the YM2203 */
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -507,7 +479,7 @@ static unsigned char mcu_val;
 
 /*Note: This probably uses another MCU dump,which is undumped.*/
 
-static READ_HANDLER( fake_mcu_r )
+static READ8_HANDLER( fake_mcu_r )
 {
 	int result = 0;
 
@@ -542,12 +514,12 @@ static READ_HANDLER( fake_mcu_r )
 	return result;
 }
 
-static WRITE_HANDLER( fake_mcu_w )
+static WRITE8_HANDLER( fake_mcu_w )
 {
 	mcu_val = data;
 }
 
-static READ_HANDLER( fake_status_r )
+static READ8_HANDLER( fake_status_r )
 {
 	static int res = 3; /* cpu data/mcu ready status */
 	return res;
@@ -555,9 +527,9 @@ static READ_HANDLER( fake_status_r )
 
 DRIVER_INIT( lkageb )
 {
-	install_mem_read_handler (0,0xf062,0xf062,fake_mcu_r);
-	install_mem_read_handler (0,0xf087,0xf087,fake_status_r);
-	install_mem_write_handler(0,0xf062,0xf062,fake_mcu_w );
+	memory_install_read8_handler (0, ADDRESS_SPACE_PROGRAM,0xf062,0xf062, 0, 0,fake_mcu_r);
+	memory_install_read8_handler (0, ADDRESS_SPACE_PROGRAM,0xf087,0xf087, 0, 0,fake_status_r);
+	memory_install_write8_handler(0, ADDRESS_SPACE_PROGRAM,0xf062,0xf062, 0, 0,fake_mcu_w );
 }
 
 

@@ -86,23 +86,23 @@ VIDEO_START( rtype2 );
 VIDEO_START( majtitle );
 VIDEO_START( hharry );
 VIDEO_START( poundfor );
-READ_HANDLER( m72_palette1_r );
-READ_HANDLER( m72_palette2_r );
-WRITE_HANDLER( m72_palette1_w );
-WRITE_HANDLER( m72_palette2_w );
-READ_HANDLER( m72_videoram1_r );
-READ_HANDLER( m72_videoram2_r );
-WRITE_HANDLER( m72_videoram1_w );
-WRITE_HANDLER( m72_videoram2_w );
-WRITE_HANDLER( m72_irq_line_w );
-WRITE_HANDLER( m72_scrollx1_w );
-WRITE_HANDLER( m72_scrollx2_w );
-WRITE_HANDLER( m72_scrolly1_w );
-WRITE_HANDLER( m72_scrolly2_w );
-WRITE_HANDLER( m72_dmaon_w );
-WRITE_HANDLER( m72_port02_w );
-WRITE_HANDLER( rtype2_port02_w );
-WRITE_HANDLER( majtitle_gfx_ctrl_w );
+READ8_HANDLER( m72_palette1_r );
+READ8_HANDLER( m72_palette2_r );
+WRITE8_HANDLER( m72_palette1_w );
+WRITE8_HANDLER( m72_palette2_w );
+READ8_HANDLER( m72_videoram1_r );
+READ8_HANDLER( m72_videoram2_r );
+WRITE8_HANDLER( m72_videoram1_w );
+WRITE8_HANDLER( m72_videoram2_w );
+WRITE8_HANDLER( m72_irq_line_w );
+WRITE8_HANDLER( m72_scrollx1_w );
+WRITE8_HANDLER( m72_scrollx2_w );
+WRITE8_HANDLER( m72_scrolly1_w );
+WRITE8_HANDLER( m72_scrolly2_w );
+WRITE8_HANDLER( m72_dmaon_w );
+WRITE8_HANDLER( m72_port02_w );
+WRITE8_HANDLER( rtype2_port02_w );
+WRITE8_HANDLER( majtitle_gfx_ctrl_w );
 VIDEO_UPDATE( m72 );
 VIDEO_UPDATE( majtitle );
 VIDEO_EOF( m72 );
@@ -159,50 +159,50 @@ static INTERRUPT_GEN(fake_nmi)
 }
 
 
-static WRITE_HANDLER( bchopper_sample_trigger_w )
+static WRITE8_HANDLER( bchopper_sample_trigger_w )
 {
 	int a[6] = { 0x0000, 0x0010, 0x2510, 0x6510, 0x8510, 0x9310 };
 	if (data < 6) m72_set_sample_start(a[data]);
 }
 
-static WRITE_HANDLER( nspirit_sample_trigger_w )
+static WRITE8_HANDLER( nspirit_sample_trigger_w )
 {
 	int a[9] = { 0x0000, 0x0020, 0x2020, 0, 0x5720, 0, 0x7b60, 0x9b60, 0xc360 };
 	if (data < 9) m72_set_sample_start(a[data]);
 }
 
-static WRITE_HANDLER( imgfight_sample_trigger_w )
+static WRITE8_HANDLER( imgfight_sample_trigger_w )
 {
 	int a[7] = { 0x0000, 0x0020, 0x44e0, 0x98a0, 0xc820, 0xf7a0, 0x108c0 };
 	if (data < 7) m72_set_sample_start(a[data]);
 }
 
-static WRITE_HANDLER( loht_sample_trigger_w )
+static WRITE8_HANDLER( loht_sample_trigger_w )
 {
 	int a[7] = { 0x0000, 0x0020, 0, 0x2c40, 0x4320, 0x7120, 0xb200 };
 	if (data < 7) m72_set_sample_start(a[data]);
 }
 
-static WRITE_HANDLER( xmultipl_sample_trigger_w )
+static WRITE8_HANDLER( xmultipl_sample_trigger_w )
 {
 	int a[3] = { 0x0000, 0x0020, 0x1a40 };
 	if (data < 3) m72_set_sample_start(a[data]);
 }
 
-static WRITE_HANDLER( dbreed_sample_trigger_w )
+static WRITE8_HANDLER( dbreed_sample_trigger_w )
 {
 	int a[9] = { 0x00000, 0x00020, 0x02c40, 0x08160, 0x0c8c0, 0x0ffe0, 0x13000, 0x15820, 0x15f40 };
 	if (data < 9) m72_set_sample_start(a[data]);
 }
 
-static WRITE_HANDLER( airduel_sample_trigger_w )
+static WRITE8_HANDLER( airduel_sample_trigger_w )
 {
 	int a[16] = { 0x00000, 0x00020, 0x03ec0, 0x05640, 0x06dc0, 0x083a0, 0x0c000, 0x0eb60,
 				  0x112e0, 0x13dc0, 0x16520, 0x16d60, 0x18ae0, 0x1a5a0, 0x1bf00, 0x1c340 };
 	if (data < 16) m72_set_sample_start(a[data]);
 }
 
-static WRITE_HANDLER( dkgenm72_sample_trigger_w )
+static WRITE8_HANDLER( dkgenm72_sample_trigger_w )
 {
 	int a[28] = { 0x00000, 0x00020, 0x01800, 0x02da0, 0x03be0, 0x05ae0, 0x06100, 0x06de0,
 			      0x07260, 0x07a60, 0x08720, 0x0a5c0, 0x0c3c0, 0x0c7a0, 0x0e140, 0x0fb00,
@@ -212,7 +212,7 @@ static WRITE_HANDLER( dkgenm72_sample_trigger_w )
 	if (data < 28) m72_set_sample_start(a[data]);
 }
 
-static WRITE_HANDLER( gallop_sample_trigger_w )
+static WRITE8_HANDLER( gallop_sample_trigger_w )
 {
 	int a[31] = { 0x00000, 0x00020, 0x00040, 0x01360, 0x02580, 0x04f20, 0x06240, 0x076e0,
 			      0x08660, 0x092a0, 0x09ba0, 0x0a560, 0x0cee0, 0x0de20, 0x0e620, 0x0f1c0,
@@ -407,7 +407,7 @@ static unsigned char dkgenm72_crc[CRC_LEN] =  {	0xc8,0xb4,0xdc,0xf8, 0xd3,0xba,0
 
 unsigned char *protection_code,*protection_crc;
 
-static READ_HANDLER( protection_r )
+static READ8_HANDLER( protection_r )
 {
 	if (offset == 0xffb)
 		memcpy(protection_ram,protection_code,CODE_LEN);
@@ -415,7 +415,7 @@ static READ_HANDLER( protection_r )
 	return protection_ram[offset];
 }
 
-static WRITE_HANDLER( protection_w )
+static WRITE8_HANDLER( protection_w )
 {
 	protection_ram[offset] = data ^ 0xff;;
 
@@ -427,8 +427,8 @@ static void install_protection_handler(unsigned char *code,unsigned char *crc)
 {
 	protection_code = code;
 	protection_crc =  crc;
-	install_mem_read_handler (0,0xb0000,0xb0fff,protection_r);
-	install_mem_write_handler(0,0xb0000,0xb0fff,protection_w);
+	memory_install_read8_handler (0, ADDRESS_SPACE_PROGRAM,0xb0000,0xb0fff, 0, 0,protection_r);
+	memory_install_write8_handler(0, ADDRESS_SPACE_PROGRAM,0xb0000,0xb0fff, 0, 0,protection_w);
 	protection_ram = &memory_region(REGION_CPU1)[0xb0000];
 }
 
@@ -436,42 +436,42 @@ static DRIVER_INIT( bchopper )
 {
 	install_protection_handler(bchopper_code,bchopper_crc);
 
-	install_port_write_handler(0,0xc0,0xc0,bchopper_sample_trigger_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO,0xc0,0xc0, 0, 0,bchopper_sample_trigger_w);
 }
 
 static DRIVER_INIT( mrheli )
 {
 	install_protection_handler(bchopper_code,mrheli_crc);
 
-	install_port_write_handler(0,0xc0,0xc0,bchopper_sample_trigger_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO,0xc0,0xc0, 0, 0,bchopper_sample_trigger_w);
 }
 
 static DRIVER_INIT( nspirit )
 {
 	install_protection_handler(nspirit_code,nspirit_crc);
 
-	install_port_write_handler(0,0xc0,0xc0,nspirit_sample_trigger_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO,0xc0,0xc0, 0, 0,nspirit_sample_trigger_w);
 }
 
 static DRIVER_INIT( nspiritj )
 {
 	install_protection_handler(nspirit_code,nspiritj_crc);
 
-	install_port_write_handler(0,0xc0,0xc0,nspirit_sample_trigger_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO,0xc0,0xc0, 0, 0,nspirit_sample_trigger_w);
 }
 
 static DRIVER_INIT( imgfight )
 {
 	install_protection_handler(imgfight_code,imgfight_crc);
 
-	install_port_write_handler(0,0xc0,0xc0,imgfight_sample_trigger_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO,0xc0,0xc0, 0, 0,imgfight_sample_trigger_w);
 }
 
 static DRIVER_INIT( loht )
 {
 	install_protection_handler(loht_code,loht_crc);
 
-	install_port_write_handler(0,0xc0,0xc0,loht_sample_trigger_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO,0xc0,0xc0, 0, 0,loht_sample_trigger_w);
 
 	/* since we skip the startup tests, clear video RAM to prevent garbage on title screen */
 	memset(m72_videoram2,0,0x4000);
@@ -481,33 +481,33 @@ static DRIVER_INIT( xmultipl )
 {
 	install_protection_handler(xmultipl_code,xmultipl_crc);
 
-	install_port_write_handler(0,0xc0,0xc0,xmultipl_sample_trigger_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO,0xc0,0xc0, 0, 0,xmultipl_sample_trigger_w);
 }
 
 static DRIVER_INIT( dbreed )
 {
 	install_protection_handler(dbreed_code,dbreed_crc);
 
-	install_port_write_handler(0,0xc0,0xc0,dbreed_sample_trigger_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO,0xc0,0xc0, 0, 0,dbreed_sample_trigger_w);
 }
 
 static DRIVER_INIT( airduel )
 {
 	install_protection_handler(airduel_code,airduel_crc);
 
-	install_port_write_handler(0,0xc0,0xc0,airduel_sample_trigger_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO,0xc0,0xc0, 0, 0,airduel_sample_trigger_w);
 }
 
 static DRIVER_INIT( dkgenm72 )
 {
 	install_protection_handler(dkgenm72_code,dkgenm72_crc);
 
-	install_port_write_handler(0,0xc0,0xc0,dkgenm72_sample_trigger_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO,0xc0,0xc0, 0, 0,dkgenm72_sample_trigger_w);
 }
 
 static DRIVER_INIT( gallop )
 {
-	install_port_write_handler(0,0xc0,0xc0,gallop_sample_trigger_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO,0xc0,0xc0, 0, 0,gallop_sample_trigger_w);
 }
 
 
@@ -516,18 +516,18 @@ static DRIVER_INIT( gallop )
 static unsigned char *soundram;
 
 
-static READ_HANDLER( soundram_r )
+static READ8_HANDLER( soundram_r )
 {
 	return soundram[offset];
 }
 
-static WRITE_HANDLER( soundram_w )
+static WRITE8_HANDLER( soundram_w )
 {
 	soundram[offset] = data;
 }
 
 
-static READ_HANDLER( poundfor_trackball_r )
+static READ8_HANDLER( poundfor_trackball_r )
 {
 	static int prev[4],diff[4];
 
@@ -566,287 +566,268 @@ static READ_HANDLER( poundfor_trackball_r )
 }
 
 
-#define CPU1_MEMORY(NAME,ROMSIZE,WORKRAM) 						\
-static MEMORY_READ_START( NAME##_readmem )						\
-	{ 0x00000, ROMSIZE-1, MRA_ROM },							\
-	{ WORKRAM, WORKRAM+0x3fff, MRA_RAM },						\
-	{ 0xc0000, 0xc03ff, MRA_RAM },								\
-	{ 0xc8000, 0xc8bff, m72_palette1_r },						\
-	{ 0xcc000, 0xccbff, m72_palette2_r },						\
-	{ 0xd0000, 0xd3fff, m72_videoram1_r },						\
-	{ 0xd8000, 0xdbfff, m72_videoram2_r },						\
-	{ 0xe0000, 0xeffff, soundram_r },							\
-MEMORY_END														\
-																\
-static MEMORY_WRITE_START( NAME##_writemem )					\
-	{ 0x00000, ROMSIZE-1, MWA_ROM },							\
-	{ WORKRAM, WORKRAM+0x3fff, MWA_RAM },	/* work RAM */		\
-	{ 0xc0000, 0xc03ff, MWA_RAM, &spriteram, &spriteram_size },	\
-	{ 0xc8000, 0xc8bff, m72_palette1_w, &paletteram },			\
-	{ 0xcc000, 0xccbff, m72_palette2_w, &paletteram_2 },		\
-	{ 0xd0000, 0xd3fff, m72_videoram1_w, &m72_videoram1 },		\
-	{ 0xd8000, 0xdbfff, m72_videoram2_w, &m72_videoram2 },		\
-	{ 0xe0000, 0xeffff, soundram_w },							\
-MEMORY_END
+#define CPU1_MEMORY(NAME,ROMSIZE,WORKRAM)	\
+static ADDRESS_MAP_START( NAME##_map, ADDRESS_SPACE_PROGRAM, 8 )	\
+	AM_RANGE(0x00000, ROMSIZE-1) AM_READWRITE(MRA8_ROM, MWA8_ROM)	\
+	AM_RANGE(WORKRAM, WORKRAM+0x3fff) AM_RAM	/* work RAM */	\
+	AM_RANGE(0xc0000, 0xc03ff) AM_RAM AM_BASE(&spriteram) AM_SIZE(&spriteram_size)	\
+	AM_RANGE(0xc8000, 0xc8bff) AM_READWRITE(m72_palette1_r, m72_palette1_w) AM_BASE(&paletteram)	\
+	AM_RANGE(0xcc000, 0xccbff) AM_READWRITE(m72_palette2_r, m72_palette2_w) AM_BASE(&paletteram_2)	\
+	AM_RANGE(0xd0000, 0xd3fff) AM_READWRITE(m72_videoram1_r, m72_videoram1_w) AM_BASE(&m72_videoram1)	\
+	AM_RANGE(0xd8000, 0xdbfff) AM_READWRITE(m72_videoram2_r, m72_videoram2_w) AM_BASE(&m72_videoram2)	\
+	AM_RANGE(0xe0000, 0xeffff) AM_READWRITE(soundram_r, soundram_w)	\
+ADDRESS_MAP_END
 
 
 /*                     ROMSIZE  WORKRAM */
 CPU1_MEMORY( rtype,    0x40000, 0x40000 )
 CPU1_MEMORY( m72,      0x80000, 0xa0000 )
-CPU1_MEMORY( xmultipl, 0x80000, 0x80000 )
-CPU1_MEMORY( dbreed,   0x80000, 0x90000 )
+
+static ADDRESS_MAP_START( xmultipl_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x00000, 0x7ffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x80000, 0x83fff) AM_RAM	/* work RAM */
+	AM_RANGE(0xc0000, 0xc03ff) AM_RAM AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xc8000, 0xc8bff) AM_READWRITE(m72_palette1_r, m72_palette1_w) AM_BASE(&paletteram)
+	AM_RANGE(0xcc000, 0xccbff) AM_READWRITE(m72_palette2_r, m72_palette2_w) AM_BASE(&paletteram_2)
+	AM_RANGE(0xd0000, 0xd3fff) AM_READWRITE(m72_videoram1_r, m72_videoram1_w) AM_BASE(&m72_videoram1)
+	AM_RANGE(0xd8000, 0xdbfff) AM_READWRITE(m72_videoram2_r, m72_videoram2_w) AM_BASE(&m72_videoram2)
+	AM_RANGE(0xe0000, 0xeffff) AM_READWRITE(soundram_r, soundram_w)
+	AM_RANGE(0x84000, 0xaffff) AM_RAM
+ADDRESS_MAP_END
+
+static ADDRESS_MAP_START( dbreed_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x00000, 0x7ffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x90000, 0x93fff) AM_RAM	/* work RAM */
+	AM_RANGE(0xc0000, 0xc03ff) AM_RAM AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xc8000, 0xc8bff) AM_READWRITE(m72_palette1_r, m72_palette1_w) AM_BASE(&paletteram)
+	AM_RANGE(0xcc000, 0xccbff) AM_READWRITE(m72_palette2_r, m72_palette2_w) AM_BASE(&paletteram_2)
+	AM_RANGE(0xd0000, 0xd3fff) AM_READWRITE(m72_videoram1_r, m72_videoram1_w) AM_BASE(&m72_videoram1)
+	AM_RANGE(0xd8000, 0xdbfff) AM_READWRITE(m72_videoram2_r, m72_videoram2_w) AM_BASE(&m72_videoram2)
+	AM_RANGE(0xe0000, 0xeffff) AM_READWRITE(soundram_r, soundram_w)
+	AM_RANGE(0x80000, 0x8ffff) AM_RAM
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( rtype2_readmem )
-	{ 0x00000, 0x7ffff, MRA_ROM },
-	{ 0xc0000, 0xc03ff, MRA_RAM },
-	{ 0xc8000, 0xc8bff, m72_palette1_r },
-	{ 0xd0000, 0xd3fff, m72_videoram1_r },
-	{ 0xd4000, 0xd7fff, m72_videoram2_r },
-	{ 0xd8000, 0xd8bff, m72_palette2_r },
-	{ 0xe0000, 0xe3fff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( rtype2_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x00000, 0x7ffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xb0000, 0xb0001) AM_WRITE(m72_irq_line_w)
+	AM_RANGE(0xbc000, 0xbc001) AM_WRITE(m72_dmaon_w)
+	AM_RANGE(0xc0000, 0xc03ff) AM_RAM AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xc8000, 0xc8bff) AM_READWRITE(m72_palette1_r, m72_palette1_w) AM_BASE(&paletteram)
+	AM_RANGE(0xd0000, 0xd3fff) AM_READWRITE(m72_videoram1_r, m72_videoram1_w) AM_BASE(&m72_videoram1)
+	AM_RANGE(0xd4000, 0xd7fff) AM_READWRITE(m72_videoram2_r, m72_videoram2_w) AM_BASE(&m72_videoram2)
+	AM_RANGE(0xd8000, 0xd8bff) AM_READWRITE(m72_palette2_r, m72_palette2_w) AM_BASE(&paletteram_2)
+	AM_RANGE(0xe0000, 0xe3fff) AM_RAM	/* work RAM */
+	AM_RANGE(0xb0002, 0xbbfff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( rtype2_writemem )
-	{ 0x00000, 0x7ffff, MWA_ROM },
-	{ 0xb0000, 0xb0001, m72_irq_line_w },
-	{ 0xbc000, 0xbc001, m72_dmaon_w },
-	{ 0xc0000, 0xc03ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0xc8000, 0xc8bff, m72_palette1_w, &paletteram },
-	{ 0xd0000, 0xd3fff, m72_videoram1_w, &m72_videoram1 },
-	{ 0xd4000, 0xd7fff, m72_videoram2_w, &m72_videoram2 },
-	{ 0xd8000, 0xd8bff, m72_palette2_w, &paletteram_2 },
-	{ 0xe0000, 0xe3fff, MWA_RAM },	/* work RAM */
-MEMORY_END
+static ADDRESS_MAP_START( majtitle_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x00000, 0x7ffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xa0000, 0xa03ff) AM_RAM AM_BASE(&majtitle_rowscrollram)
+	AM_RANGE(0xa4000, 0xa4bff) AM_READWRITE(m72_palette2_r, m72_palette2_w) AM_BASE(&paletteram_2)
+	AM_RANGE(0xac000, 0xaffff) AM_READWRITE(m72_videoram1_r, m72_videoram1_w) AM_BASE(&m72_videoram1)
+	AM_RANGE(0xb0000, 0xbffff) AM_READWRITE(m72_videoram2_r, m72_videoram2_w) AM_BASE(&m72_videoram2)	/* larger than the other games */
+	AM_RANGE(0xc0000, 0xc03ff) AM_RAM AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xc8000, 0xc83ff) AM_RAM AM_BASE(&spriteram_2)
+	AM_RANGE(0xcc000, 0xccbff) AM_READWRITE(m72_palette1_r, m72_palette1_w) AM_BASE(&paletteram)
+	AM_RANGE(0xd0000, 0xd3fff) AM_RAM	/* work RAM */
+	AM_RANGE(0xe0000, 0xe0001) AM_WRITE(m72_irq_line_w)
+	AM_RANGE(0xe4000, 0xe4001) AM_WRITE(MWA8_RAM)	/* playfield enable? 1 during screen transitions, 0 otherwise */
+	AM_RANGE(0xec000, 0xec001) AM_WRITE(m72_dmaon_w)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( majtitle_readmem )
-	{ 0x00000, 0x7ffff, MRA_ROM },
-	{ 0xa0000, 0xa03ff, MRA_RAM },
-	{ 0xa4000, 0xa4bff, m72_palette2_r },
-	{ 0xac000, 0xaffff, m72_videoram1_r },
-	{ 0xb0000, 0xbffff, m72_videoram2_r },
-	{ 0xc0000, 0xc03ff, MRA_RAM },
-	{ 0xc8000, 0xc83ff, MRA_RAM },
-	{ 0xcc000, 0xccbff, m72_palette1_r },
-	{ 0xd0000, 0xd3fff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( hharry_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x00000, 0x7ffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xa0000, 0xa3fff) AM_RAM	/* work RAM */
+	AM_RANGE(0xb0ffe, 0xb0fff) AM_WRITE(MWA8_RAM)	/* leftover from protection?? */
+	AM_RANGE(0xc0000, 0xc03ff) AM_RAM AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xc8000, 0xc8bff) AM_READWRITE(m72_palette1_r, m72_palette1_w) AM_BASE(&paletteram)
+	AM_RANGE(0xcc000, 0xccbff) AM_READWRITE(m72_palette2_r, m72_palette2_w) AM_BASE(&paletteram_2)
+	AM_RANGE(0xd0000, 0xd3fff) AM_READWRITE(m72_videoram1_r, m72_videoram1_w) AM_BASE(&m72_videoram1)
+	AM_RANGE(0xd8000, 0xdbfff) AM_READWRITE(m72_videoram2_r, m72_videoram2_w) AM_BASE(&m72_videoram2)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( majtitle_writemem )
-	{ 0x00000, 0x7ffff, MWA_ROM },
-	{ 0xa0000, 0xa03ff, MWA_RAM, &majtitle_rowscrollram },
-	{ 0xa4000, 0xa4bff, m72_palette2_w, &paletteram_2 },
-	{ 0xac000, 0xaffff, m72_videoram1_w, &m72_videoram1 },
-	{ 0xb0000, 0xbffff, m72_videoram2_w, &m72_videoram2 },	/* larger than the other games */
-	{ 0xc0000, 0xc03ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0xc8000, 0xc83ff, MWA_RAM, &spriteram_2 },
-	{ 0xcc000, 0xccbff, m72_palette1_w, &paletteram },
-	{ 0xd0000, 0xd3fff, MWA_RAM },	/* work RAM */
-	{ 0xe0000, 0xe0001, m72_irq_line_w },
-	{ 0xe4000, 0xe4001, MWA_RAM },	/* playfield enable? 1 during screen transitions, 0 otherwise */
-	{ 0xec000, 0xec001, m72_dmaon_w },
-MEMORY_END
+static ADDRESS_MAP_START( hharryu_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x00000, 0x7ffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xa0000, 0xa0bff) AM_READWRITE(m72_palette1_r, m72_palette1_w) AM_BASE(&paletteram)
+	AM_RANGE(0xa8000, 0xa8bff) AM_READWRITE(m72_palette2_r, m72_palette2_w) AM_BASE(&paletteram_2)
+	AM_RANGE(0xb0000, 0xb0001) AM_WRITE(m72_irq_line_w)
+	AM_RANGE(0xbc000, 0xbc001) AM_WRITE(m72_dmaon_w)
+	AM_RANGE(0xb0ffe, 0xb0fff) AM_WRITE(MWA8_RAM)	/* leftover from protection?? */
+	AM_RANGE(0xc0000, 0xc03ff) AM_RAM AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xd0000, 0xd3fff) AM_READWRITE(m72_videoram1_r, m72_videoram1_w) AM_BASE(&m72_videoram1)
+	AM_RANGE(0xd4000, 0xd7fff) AM_READWRITE(m72_videoram2_r, m72_videoram2_w) AM_BASE(&m72_videoram2)
+	AM_RANGE(0xe0000, 0xe3fff) AM_RAM	/* work RAM */
+	AM_RANGE(0xb1000, 0xbbfff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( hharry_readmem )
-	{ 0x00000, 0x7ffff, MRA_ROM },
-	{ 0xa0000, 0xa3fff, MRA_RAM },
-	{ 0xc0000, 0xc03ff, MRA_RAM },
-	{ 0xc8000, 0xc8bff, m72_palette1_r },
-	{ 0xcc000, 0xccbff, m72_palette2_r },
-	{ 0xd0000, 0xd3fff, m72_videoram1_r },
-	{ 0xd8000, 0xdbfff, m72_videoram2_r },
-MEMORY_END
+static ADDRESS_MAP_START( kengo_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x00000, 0x7ffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xa0000, 0xa0bff) AM_READWRITE(m72_palette1_r, m72_palette1_w) AM_BASE(&paletteram)
+	AM_RANGE(0xa8000, 0xa8bff) AM_READWRITE(m72_palette2_r, m72_palette2_w) AM_BASE(&paletteram_2)
+	AM_RANGE(0xb0000, 0xb0001) AM_WRITE(m72_irq_line_w)
+AM_RANGE(0xb4000, 0xb4001) AM_WRITE(MWA8_NOP)	/* ??? */
+	AM_RANGE(0xbc000, 0xbc001) AM_WRITE(m72_dmaon_w)
+	AM_RANGE(0xc0000, 0xc03ff) AM_RAM AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x80000, 0x83fff) AM_READWRITE(m72_videoram1_r, m72_videoram1_w) AM_BASE(&m72_videoram1)
+	AM_RANGE(0x84000, 0x87fff) AM_READWRITE(m72_videoram2_r, m72_videoram2_w) AM_BASE(&m72_videoram2)
+	AM_RANGE(0xe0000, 0xe3fff) AM_RAM	/* work RAM */
+	AM_RANGE(0x88000, 0x9ffff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xe4000, 0xfffff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( hharry_writemem )
-	{ 0x00000, 0x7ffff, MWA_ROM },
-	{ 0xa0000, 0xa3fff, MWA_RAM },	/* work RAM */
-	{ 0xb0ffe, 0xb0fff, MWA_RAM },	/* leftover from protection?? */
-	{ 0xc0000, 0xc03ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0xc8000, 0xc8bff, m72_palette1_w, &paletteram },
-	{ 0xcc000, 0xccbff, m72_palette2_w, &paletteram_2 },
-	{ 0xd0000, 0xd3fff, m72_videoram1_w, &m72_videoram1 },
-	{ 0xd8000, 0xdbfff, m72_videoram2_w, &m72_videoram2 },
-MEMORY_END
-
-static MEMORY_READ_START( hharryu_readmem )
-	{ 0x00000, 0x7ffff, MRA_ROM },
-	{ 0xa0000, 0xa0bff, m72_palette1_r },
-	{ 0xa8000, 0xa8bff, m72_palette2_r },
-	{ 0xc0000, 0xc03ff, MRA_RAM },
-	{ 0xd0000, 0xd3fff, m72_videoram1_r },
-	{ 0xd4000, 0xd7fff, m72_videoram2_r },
-	{ 0xe0000, 0xe3fff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( hharryu_writemem )
-	{ 0x00000, 0x7ffff, MWA_ROM },
-	{ 0xa0000, 0xa0bff, m72_palette1_w, &paletteram },
-	{ 0xa8000, 0xa8bff, m72_palette2_w, &paletteram_2 },
-	{ 0xb0000, 0xb0001, m72_irq_line_w },
-	{ 0xbc000, 0xbc001, m72_dmaon_w },
-	{ 0xb0ffe, 0xb0fff, MWA_RAM },	/* leftover from protection?? */
-	{ 0xc0000, 0xc03ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0xd0000, 0xd3fff, m72_videoram1_w, &m72_videoram1 },
-	{ 0xd4000, 0xd7fff, m72_videoram2_w, &m72_videoram2 },
-	{ 0xe0000, 0xe3fff, MWA_RAM },	/* work RAM */
-MEMORY_END
-
-static MEMORY_READ_START( kengo_readmem )
-	{ 0x00000, 0x7ffff, MRA_ROM },
-	{ 0xa0000, 0xa0bff, m72_palette1_r },
-	{ 0xa8000, 0xa8bff, m72_palette2_r },
-	{ 0xc0000, 0xc03ff, MRA_RAM },
-	{ 0x80000, 0x83fff, m72_videoram1_r },
-	{ 0x84000, 0x87fff, m72_videoram2_r },
-	{ 0xe0000, 0xe3fff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( kengo_writemem )
-	{ 0x00000, 0x7ffff, MWA_ROM },
-	{ 0xa0000, 0xa0bff, m72_palette1_w, &paletteram },
-	{ 0xa8000, 0xa8bff, m72_palette2_w, &paletteram_2 },
-	{ 0xb0000, 0xb0001, m72_irq_line_w },
-{ 0xb4000, 0xb4001, MWA_NOP },	/* ??? */
-	{ 0xbc000, 0xbc001, m72_dmaon_w },
-	{ 0xc0000, 0xc03ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0x80000, 0x83fff, m72_videoram1_w, &m72_videoram1 },
-	{ 0x84000, 0x87fff, m72_videoram2_w, &m72_videoram2 },
-	{ 0xe0000, 0xe3fff, MWA_RAM },	/* work RAM */
-MEMORY_END
-
-static PORT_READ_START( readport )
-	{ 0x00, 0x00, input_port_0_r },
-	{ 0x01, 0x01, input_port_1_r },
-	{ 0x02, 0x02, input_port_2_r },
-	{ 0x03, 0x03, input_port_3_r },
-	{ 0x04, 0x04, input_port_4_r },
-	{ 0x05, 0x05, input_port_5_r },
-PORT_END
-
-static PORT_READ_START( poundfor_readport )
-	{ 0x02, 0x02, input_port_2_r },
-	{ 0x03, 0x03, input_port_3_r },
-	{ 0x04, 0x04, input_port_4_r },
-	{ 0x05, 0x05, input_port_5_r },
-	{ 0x08, 0x0f, poundfor_trackball_r },
-PORT_END
-
-
-static PORT_WRITE_START( writeport )
-	{ 0x00, 0x01, m72_sound_command_w },
-	{ 0x02, 0x03, m72_port02_w },	/* coin counters, reset sound cpu, other stuff? */
-	{ 0x04, 0x05, m72_dmaon_w },
-	{ 0x06, 0x07, m72_irq_line_w },
-	{ 0x40, 0x43, MWA_NOP }, /* Interrupt controller, only written to at bootup */
-	{ 0x80, 0x81, m72_scrolly1_w },
-	{ 0x82, 0x83, m72_scrollx1_w },
-	{ 0x84, 0x85, m72_scrolly2_w },
-	{ 0x86, 0x87, m72_scrollx2_w },
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x00, 0x00) AM_READ(input_port_0_r)
+	AM_RANGE(0x00, 0x01) AM_WRITE(m72_sound_command_w)
+	AM_RANGE(0x01, 0x01) AM_READ(input_port_1_r)
+	AM_RANGE(0x02, 0x02) AM_READ(input_port_2_r)
+	AM_RANGE(0x02, 0x03) AM_WRITE(m72_port02_w)	/* coin counters, reset sound cpu, other stuff? */
+	AM_RANGE(0x03, 0x03) AM_READ(input_port_3_r)
+	AM_RANGE(0x04, 0x04) AM_READ(input_port_4_r)
+	AM_RANGE(0x04, 0x05) AM_WRITE(m72_dmaon_w)
+	AM_RANGE(0x05, 0x05) AM_READ(input_port_5_r)
+	AM_RANGE(0x06, 0x07) AM_WRITE(m72_irq_line_w)
+	AM_RANGE(0x40, 0x43) AM_WRITE(MWA8_NOP) /* Interrupt controller, only written to at bootup */
+	AM_RANGE(0x80, 0x81) AM_WRITE(m72_scrolly1_w)
+	AM_RANGE(0x82, 0x83) AM_WRITE(m72_scrollx1_w)
+	AM_RANGE(0x84, 0x85) AM_WRITE(m72_scrolly2_w)
+	AM_RANGE(0x86, 0x87) AM_WRITE(m72_scrollx2_w)
 /*	{ 0xc0, 0xc0      trigger sample, filled by init_ function */
-PORT_END
+ADDRESS_MAP_END
 
-static PORT_WRITE_START( xmultipl_writeport )
-	{ 0x00, 0x01, m72_sound_command_w },
-	{ 0x02, 0x03, m72_port02_w },	/* coin counters, reset sound cpu, other stuff? */
-	{ 0x04, 0x05, m72_dmaon_w },
-	{ 0x06, 0x07, m72_irq_line_w },
-	{ 0x40, 0x43, MWA_NOP }, /* Interrupt controller, only written to at bootup */
-	{ 0x80, 0x81, m72_scrolly1_w },
-	{ 0x82, 0x83, m72_scrollx1_w },
-	{ 0x84, 0x85, m72_scrolly2_w },
-	{ 0x86, 0x87, m72_scrollx2_w },
+static ADDRESS_MAP_START( xmultipl_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x00, 0x00) AM_READ(input_port_0_r)
+	AM_RANGE(0x00, 0x01) AM_WRITE(m72_sound_command_w)
+	AM_RANGE(0x01, 0x01) AM_READ(input_port_1_r)
+	AM_RANGE(0x02, 0x02) AM_READ(input_port_2_r)
+	AM_RANGE(0x02, 0x03) AM_WRITE(m72_port02_w)	/* coin counters, reset sound cpu, other stuff? */
+	AM_RANGE(0x03, 0x03) AM_READ(input_port_3_r)
+	AM_RANGE(0x04, 0x04) AM_READ(input_port_4_r)
+	AM_RANGE(0x04, 0x05) AM_WRITE(m72_dmaon_w)
+	AM_RANGE(0x05, 0x05) AM_READ(input_port_5_r)
+	AM_RANGE(0x06, 0x07) AM_WRITE(m72_irq_line_w)
+	AM_RANGE(0x40, 0x43) AM_WRITE(MWA8_NOP) /* Interrupt controller, only written to at bootup */
+	AM_RANGE(0x80, 0x81) AM_WRITE(m72_scrolly1_w)
+	AM_RANGE(0x82, 0x83) AM_WRITE(m72_scrollx1_w)
+	AM_RANGE(0x84, 0x85) AM_WRITE(m72_scrolly2_w)
+	AM_RANGE(0x86, 0x87) AM_WRITE(m72_scrollx2_w)
 /*	{ 0xc0, 0xc0      trigger sample, filled by init_ function */
-PORT_END
+ADDRESS_MAP_END
 
-static PORT_WRITE_START( rtype2_writeport )
-	{ 0x00, 0x01, m72_sound_command_w },
-	{ 0x02, 0x03, rtype2_port02_w },
-	{ 0x40, 0x43, MWA_NOP }, /* Interrupt controller, only written to at bootup */
-	{ 0x80, 0x81, m72_scrolly1_w },
-	{ 0x82, 0x83, m72_scrollx1_w },
-	{ 0x84, 0x85, m72_scrolly2_w },
-	{ 0x86, 0x87, m72_scrollx2_w },
-PORT_END
+static ADDRESS_MAP_START( portmap_rtype2_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x00, 0x00) AM_READ(input_port_0_r)
+	AM_RANGE(0x00, 0x01) AM_WRITE(m72_sound_command_w)
+	AM_RANGE(0x01, 0x01) AM_READ(input_port_1_r)
+	AM_RANGE(0x02, 0x02) AM_READ(input_port_2_r)
+	AM_RANGE(0x02, 0x03) AM_WRITE(rtype2_port02_w)
+	AM_RANGE(0x03, 0x03) AM_READ(input_port_3_r)
+	AM_RANGE(0x04, 0x04) AM_READ(input_port_4_r)
+	AM_RANGE(0x05, 0x05) AM_READ(input_port_5_r)
+	AM_RANGE(0x40, 0x43) AM_WRITE(MWA8_NOP) /* Interrupt controller, only written to at bootup */
+	AM_RANGE(0x80, 0x81) AM_WRITE(m72_scrolly1_w)
+	AM_RANGE(0x82, 0x83) AM_WRITE(m72_scrollx1_w)
+	AM_RANGE(0x84, 0x85) AM_WRITE(m72_scrolly2_w)
+	AM_RANGE(0x86, 0x87) AM_WRITE(m72_scrollx2_w)
+ADDRESS_MAP_END
+static ADDRESS_MAP_START( poundfor_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x00, 0x01) AM_WRITE(m72_sound_command_w)
+	AM_RANGE(0x02, 0x02) AM_READ(input_port_2_r)
+	AM_RANGE(0x02, 0x03) AM_WRITE(rtype2_port02_w)
+	AM_RANGE(0x03, 0x03) AM_READ(input_port_3_r)
+	AM_RANGE(0x04, 0x04) AM_READ(input_port_4_r)
+	AM_RANGE(0x05, 0x05) AM_READ(input_port_5_r)
+	AM_RANGE(0x08, 0x0f) AM_READ(poundfor_trackball_r)
+	AM_RANGE(0x40, 0x43) AM_WRITE(MWA8_NOP) /* Interrupt controller, only written to at bootup */
+	AM_RANGE(0x80, 0x81) AM_WRITE(m72_scrolly1_w)
+	AM_RANGE(0x82, 0x83) AM_WRITE(m72_scrollx1_w)
+	AM_RANGE(0x84, 0x85) AM_WRITE(m72_scrolly2_w)
+	AM_RANGE(0x86, 0x87) AM_WRITE(m72_scrollx2_w)
+ADDRESS_MAP_END
 
-static PORT_WRITE_START( majtitle_writeport )
-	{ 0x00, 0x01, m72_sound_command_w },
-	{ 0x02, 0x03, rtype2_port02_w },
-	{ 0x40, 0x43, MWA_NOP }, /* Interrupt controller, only written to at bootup */
-	{ 0x80, 0x81, m72_scrolly1_w },
-	{ 0x82, 0x83, m72_scrollx1_w },
-	{ 0x84, 0x85, m72_scrolly2_w },
-	{ 0x86, 0x87, m72_scrollx2_w },
-	{ 0x8e, 0x8f, majtitle_gfx_ctrl_w },
-PORT_END
+static ADDRESS_MAP_START( majtitle_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x00, 0x00) AM_READ(input_port_0_r)
+	AM_RANGE(0x00, 0x01) AM_WRITE(m72_sound_command_w)
+	AM_RANGE(0x01, 0x01) AM_READ(input_port_1_r)
+	AM_RANGE(0x02, 0x02) AM_READ(input_port_2_r)
+	AM_RANGE(0x02, 0x03) AM_WRITE(rtype2_port02_w)
+	AM_RANGE(0x03, 0x03) AM_READ(input_port_3_r)
+	AM_RANGE(0x04, 0x04) AM_READ(input_port_4_r)
+	AM_RANGE(0x05, 0x05) AM_READ(input_port_5_r)
+	AM_RANGE(0x40, 0x43) AM_WRITE(MWA8_NOP) /* Interrupt controller, only written to at bootup */
+	AM_RANGE(0x80, 0x81) AM_WRITE(m72_scrolly1_w)
+	AM_RANGE(0x82, 0x83) AM_WRITE(m72_scrollx1_w)
+	AM_RANGE(0x84, 0x85) AM_WRITE(m72_scrolly2_w)
+	AM_RANGE(0x86, 0x87) AM_WRITE(m72_scrollx2_w)
+	AM_RANGE(0x8e, 0x8f) AM_WRITE(majtitle_gfx_ctrl_w)
+ADDRESS_MAP_END
 
-static PORT_WRITE_START( hharry_writeport )
-	{ 0x00, 0x01, m72_sound_command_w },
-	{ 0x02, 0x03, rtype2_port02_w },	/* coin counters, reset sound cpu, other stuff? */
-	{ 0x04, 0x05, m72_dmaon_w },
-	{ 0x06, 0x07, m72_irq_line_w },
-	{ 0x40, 0x43, MWA_NOP }, /* Interrupt controller, only written to at bootup */
-	{ 0x80, 0x81, m72_scrolly1_w },
-	{ 0x82, 0x83, m72_scrollx1_w },
-	{ 0x84, 0x85, m72_scrolly2_w },
-	{ 0x86, 0x87, m72_scrollx2_w },
-PORT_END
+static ADDRESS_MAP_START( hharry_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x00, 0x00) AM_READ(input_port_0_r)
+	AM_RANGE(0x00, 0x01) AM_WRITE(m72_sound_command_w)
+	AM_RANGE(0x01, 0x01) AM_READ(input_port_1_r)
+	AM_RANGE(0x02, 0x02) AM_READ(input_port_2_r)
+	AM_RANGE(0x02, 0x03) AM_WRITE(rtype2_port02_w)	/* coin counters, reset sound cpu, other stuff? */
+	AM_RANGE(0x03, 0x03) AM_READ(input_port_3_r)
+	AM_RANGE(0x04, 0x04) AM_READ(input_port_4_r)
+	AM_RANGE(0x04, 0x05) AM_WRITE(m72_dmaon_w)
+	AM_RANGE(0x05, 0x05) AM_READ(input_port_5_r)
+	AM_RANGE(0x06, 0x07) AM_WRITE(m72_irq_line_w)
+	AM_RANGE(0x40, 0x43) AM_WRITE(MWA8_NOP) /* Interrupt controller, only written to at bootup */
+	AM_RANGE(0x80, 0x81) AM_WRITE(m72_scrolly1_w)
+	AM_RANGE(0x82, 0x83) AM_WRITE(m72_scrollx1_w)
+	AM_RANGE(0x84, 0x85) AM_WRITE(m72_scrolly2_w)
+	AM_RANGE(0x86, 0x87) AM_WRITE(m72_scrollx2_w)
+ADDRESS_MAP_END
 
-static PORT_WRITE_START( kengo_writeport )
-	{ 0x00, 0x01, m72_sound_command_w },
-	{ 0x02, 0x03, rtype2_port02_w },
-	{ 0x80, 0x81, m72_scrolly1_w },
-	{ 0x82, 0x83, m72_scrollx1_w },
-	{ 0x84, 0x85, m72_scrolly2_w },
-	{ 0x86, 0x87, m72_scrollx2_w },
-/*{ 0x8c, 0x8f, MWA_NOP },	 // ??? /*/
-PORT_END
+static ADDRESS_MAP_START( kengo_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x00, 0x00) AM_READ(input_port_0_r)
+	AM_RANGE(0x00, 0x01) AM_WRITE(m72_sound_command_w)
+	AM_RANGE(0x01, 0x01) AM_READ(input_port_1_r)
+	AM_RANGE(0x02, 0x02) AM_READ(input_port_2_r)
+	AM_RANGE(0x02, 0x03) AM_WRITE(rtype2_port02_w)
+	AM_RANGE(0x03, 0x03) AM_READ(input_port_3_r)
+	AM_RANGE(0x04, 0x04) AM_READ(input_port_4_r)
+	AM_RANGE(0x05, 0x05) AM_READ(input_port_5_r)
+	AM_RANGE(0x80, 0x81) AM_WRITE(m72_scrolly1_w)
+	AM_RANGE(0x82, 0x83) AM_WRITE(m72_scrollx1_w)
+	AM_RANGE(0x84, 0x85) AM_WRITE(m72_scrolly2_w)
+	AM_RANGE(0x86, 0x87) AM_WRITE(m72_scrollx2_w)
+/*{ 0x8c, 0x8f, MWA8_NOP },	 // ??? /*/
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0xffff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xffff) AM_RAM AM_BASE(&soundram)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0xffff, MWA_RAM, &soundram },
-MEMORY_END
+static ADDRESS_MAP_START( sound_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0x01, 0x01) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0x02, 0x02) AM_READ(soundlatch_r)
+	AM_RANGE(0x06, 0x06) AM_WRITE(m72_sound_irq_ack_w)
+	AM_RANGE(0x82, 0x82) AM_WRITE(m72_sample_w)
+	AM_RANGE(0x84, 0x84) AM_READ(m72_sample_r)
+ADDRESS_MAP_END
 
-static PORT_READ_START( sound_readport )
-	{ 0x01, 0x01, YM2151_status_port_0_r },
-	{ 0x02, 0x02, soundlatch_r },
-	{ 0x84, 0x84, m72_sample_r },
-PORT_END
+static ADDRESS_MAP_START( rtype2_sound_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0x01, 0x01) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0x80, 0x80) AM_READ(soundlatch_r)
+	AM_RANGE(0x80, 0x81) AM_WRITE(rtype2_sample_addr_w)
+	AM_RANGE(0x82, 0x82) AM_WRITE(m72_sample_w)
+	AM_RANGE(0x83, 0x83) AM_WRITE(m72_sound_irq_ack_w)
+	AM_RANGE(0x84, 0x84) AM_READ(m72_sample_r)
+ADDRESS_MAP_END
 
-static PORT_WRITE_START( sound_writeport )
-	{ 0x00, 0x00, YM2151_register_port_0_w },
-	{ 0x01, 0x01, YM2151_data_port_0_w },
-	{ 0x06, 0x06, m72_sound_irq_ack_w },
-	{ 0x82, 0x82, m72_sample_w },
-PORT_END
-
-static PORT_READ_START( rtype2_sound_readport )
-	{ 0x01, 0x01, YM2151_status_port_0_r },
-	{ 0x80, 0x80, soundlatch_r },
-	{ 0x84, 0x84, m72_sample_r },
-PORT_END
-
-static PORT_WRITE_START( rtype2_sound_writeport )
-	{ 0x00, 0x00, YM2151_register_port_0_w },
-	{ 0x01, 0x01, YM2151_data_port_0_w },
-	{ 0x80, 0x81, rtype2_sample_addr_w },
-	{ 0x82, 0x82, m72_sample_w },
-	{ 0x83, 0x83, m72_sound_irq_ack_w },
-PORT_END
-
-static PORT_READ_START( poundfor_sound_readport )
-	{ 0x41, 0x41, YM2151_status_port_0_r },
-	{ 0x42, 0x42, soundlatch_r },
-PORT_END
-
-static PORT_WRITE_START( poundfor_sound_writeport )
-	{ 0x10, 0x13, poundfor_sample_addr_w },
-	{ 0x40, 0x40, YM2151_register_port_0_w },
-	{ 0x41, 0x41, YM2151_data_port_0_w },
-	{ 0x42, 0x42, m72_sound_irq_ack_w },
-PORT_END
+static ADDRESS_MAP_START( poundfor_sound_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x10, 0x13) AM_WRITE(poundfor_sample_addr_w)
+	AM_RANGE(0x40, 0x40) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0x41, 0x41) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0x42, 0x42) AM_READWRITE(soundlatch_r, m72_sound_irq_ack_w)
+ADDRESS_MAP_END
 
 
 
@@ -2008,14 +1989,14 @@ static MACHINE_DRIVER_START( rtype )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(V30,32000000/4)	/* 16 MHz external freq (8MHz internal) */
-	MDRV_CPU_MEMORY(rtype_readmem,rtype_writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(rtype_map,0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(m72_interrupt,256)
 
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 3.579545 MHz */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
-	MDRV_CPU_PORTS(sound_readport,sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
+	MDRV_CPU_IO_MAP(sound_portmap, 0)
 								/* IRQs are generated by main Z80 and YM2151 */
 	MDRV_FRAMES_PER_SECOND(55)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -2043,14 +2024,14 @@ static MACHINE_DRIVER_START( m72 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(V30,32000000/4)	/* 16 MHz external freq (8MHz internal) */
-	MDRV_CPU_MEMORY(m72_readmem,m72_writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(m72_map,0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(m72_interrupt,256)
 
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 3.579545 MHz */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
-	MDRV_CPU_PORTS(sound_readport,sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
+	MDRV_CPU_IO_MAP(sound_portmap, 0)
 	MDRV_CPU_VBLANK_INT(fake_nmi,128)	/* clocked by V1? (Vigilante) */
 								/* IRQs are generated by main Z80 and YM2151 */
 	MDRV_FRAMES_PER_SECOND(55)
@@ -2080,14 +2061,14 @@ static MACHINE_DRIVER_START( dkgenm72 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(V30,32000000/4)	/* 16 MHz external freq (8MHz internal) */
-	MDRV_CPU_MEMORY(m72_readmem,m72_writemem)
-	MDRV_CPU_PORTS(readport,xmultipl_writeport)
+	MDRV_CPU_PROGRAM_MAP(m72_map,0)
+	MDRV_CPU_IO_MAP(xmultipl_portmap, 0)
 	MDRV_CPU_VBLANK_INT(m72_interrupt,256)
 
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 3.579545 MHz */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
-	MDRV_CPU_PORTS(sound_readport,sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
+	MDRV_CPU_IO_MAP(sound_portmap, 0)
 	MDRV_CPU_VBLANK_INT(fake_nmi,128)	/* clocked by V1? (Vigilante) */
 								/* IRQs are generated by main Z80 and YM2151 */
 	MDRV_FRAMES_PER_SECOND(55)
@@ -2117,14 +2098,14 @@ static MACHINE_DRIVER_START( xmultipl )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(V30,32000000/4)	/* 16 MHz external freq (8MHz internal) */
-	MDRV_CPU_MEMORY(xmultipl_readmem,xmultipl_writemem)
-	MDRV_CPU_PORTS(readport,xmultipl_writeport)
+	MDRV_CPU_PROGRAM_MAP(xmultipl_map,0)
+	MDRV_CPU_IO_MAP(xmultipl_portmap, 0)
 	MDRV_CPU_VBLANK_INT(m72_interrupt,256)
 
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 3.579545 MHz */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
-	MDRV_CPU_PORTS(sound_readport,sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
+	MDRV_CPU_IO_MAP(sound_portmap, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,128)	/* clocked by V1? (Vigilante) */
 								/* IRQs are generated by main Z80 and YM2151 */
 	MDRV_FRAMES_PER_SECOND(55)
@@ -2154,14 +2135,14 @@ static MACHINE_DRIVER_START( dbreed )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(V30,32000000/4)	/* 16 MHz external freq (8MHz internal) */
-	MDRV_CPU_MEMORY(dbreed_readmem,dbreed_writemem)
-	MDRV_CPU_PORTS(readport,xmultipl_writeport)
+	MDRV_CPU_PROGRAM_MAP(dbreed_map,0)
+	MDRV_CPU_IO_MAP(xmultipl_portmap, 0)
 	MDRV_CPU_VBLANK_INT(m72_interrupt,256)
 
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 3.579545 MHz */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
-	MDRV_CPU_PORTS(sound_readport,sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
+	MDRV_CPU_IO_MAP(sound_portmap, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,128)	/* clocked by V1? (Vigilante) */
 								/* IRQs are generated by main Z80 and YM2151 */
 	MDRV_FRAMES_PER_SECOND(55)
@@ -2190,14 +2171,14 @@ static MACHINE_DRIVER_START( rtype2 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(V30,32000000/4)	/* 16 MHz external freq (8MHz internal) */
-	MDRV_CPU_MEMORY(rtype2_readmem,rtype2_writemem)
-	MDRV_CPU_PORTS(readport,rtype2_writeport)
+	MDRV_CPU_PROGRAM_MAP(rtype2_map, 0)
+	MDRV_CPU_IO_MAP(portmap_rtype2_portmap, 0)
 	MDRV_CPU_VBLANK_INT(m72_interrupt,256)
 
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 3.579545 MHz */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
-	MDRV_CPU_PORTS(rtype2_sound_readport,rtype2_sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
+	MDRV_CPU_IO_MAP(rtype2_sound_portmap, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,128)	/* clocked by V1? (Vigilante) */
 								/* IRQs are generated by main Z80 and YM2151 */
 	MDRV_FRAMES_PER_SECOND(55)
@@ -2226,14 +2207,14 @@ static MACHINE_DRIVER_START( majtitle )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(V30,32000000/4)	/* 16 MHz external freq (8MHz internal) */
-	MDRV_CPU_MEMORY(majtitle_readmem,majtitle_writemem)
-	MDRV_CPU_PORTS(readport,majtitle_writeport)
+	MDRV_CPU_PROGRAM_MAP(majtitle_map, 0)
+	MDRV_CPU_IO_MAP(majtitle_portmap, 0)
 	MDRV_CPU_VBLANK_INT(m72_interrupt,256)
 
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 3.579545 MHz */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
-	MDRV_CPU_PORTS(rtype2_sound_readport,rtype2_sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
+	MDRV_CPU_IO_MAP(rtype2_sound_portmap, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,128)	/* clocked by V1? (Vigilante) */
 								/* IRQs are generated by main Z80 and YM2151 */
 	MDRV_FRAMES_PER_SECOND(55)
@@ -2262,14 +2243,14 @@ static MACHINE_DRIVER_START( hharry )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(V30,32000000/4)	/* 16 MHz external freq (8MHz internal) */
-	MDRV_CPU_MEMORY(hharry_readmem,hharry_writemem)
-	MDRV_CPU_PORTS(readport,hharry_writeport)
+	MDRV_CPU_PROGRAM_MAP(hharry_map, 0)
+	MDRV_CPU_IO_MAP(hharry_portmap, 0)
 	MDRV_CPU_VBLANK_INT(m72_interrupt,256)
 
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 3.579545 MHz */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
-	MDRV_CPU_PORTS(rtype2_sound_readport,rtype2_sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
+	MDRV_CPU_IO_MAP(rtype2_sound_portmap, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,128)	/* clocked by V1? (Vigilante) */
 								/* IRQs are generated by main Z80 and YM2151 */
 	MDRV_FRAMES_PER_SECOND(55)
@@ -2299,14 +2280,14 @@ static MACHINE_DRIVER_START( hharryu )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(V30,32000000/4)	/* 16 MHz external freq (8MHz internal) */
-	MDRV_CPU_MEMORY(hharryu_readmem,hharryu_writemem)
-	MDRV_CPU_PORTS(readport,rtype2_writeport)
+	MDRV_CPU_PROGRAM_MAP(hharryu_map, 0)
+	MDRV_CPU_IO_MAP(portmap_rtype2_portmap, 0)
 	MDRV_CPU_VBLANK_INT(m72_interrupt,256)
 
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 3.579545 MHz */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
-	MDRV_CPU_PORTS(rtype2_sound_readport,rtype2_sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
+	MDRV_CPU_IO_MAP(rtype2_sound_portmap, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,128)	/* clocked by V1? (Vigilante) */
 								/* IRQs are generated by main Z80 and YM2151 */
 	MDRV_FRAMES_PER_SECOND(55)
@@ -2336,14 +2317,14 @@ static MACHINE_DRIVER_START( poundfor )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(V30,32000000/4)	/* 16 MHz external freq (8MHz internal) */
-	MDRV_CPU_MEMORY(rtype2_readmem,rtype2_writemem)
-	MDRV_CPU_PORTS(poundfor_readport,rtype2_writeport)
+	MDRV_CPU_PROGRAM_MAP(rtype2_map, 0)
+	MDRV_CPU_IO_MAP(poundfor_portmap, 0)
 	MDRV_CPU_VBLANK_INT(m72_interrupt,256)
 
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 3.579545 MHz */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
-	MDRV_CPU_PORTS(poundfor_sound_readport,poundfor_sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
+	MDRV_CPU_IO_MAP(poundfor_sound_portmap, 0)
 	MDRV_CPU_VBLANK_INT(fake_nmi,128)	/* clocked by V1? (Vigilante) */
 								/* IRQs are generated by main Z80 and YM2151 */
 	MDRV_FRAMES_PER_SECOND(55)
@@ -2371,14 +2352,14 @@ static MACHINE_DRIVER_START( kengo )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(V30,32000000/4)	/* 16 MHz external freq (8MHz internal) */
-	MDRV_CPU_MEMORY(kengo_readmem,kengo_writemem)
-	MDRV_CPU_PORTS(readport,kengo_writeport)
+	MDRV_CPU_PROGRAM_MAP(kengo_map, 0)
+	MDRV_CPU_IO_MAP(kengo_portmap, 0)
 	MDRV_CPU_VBLANK_INT(m72_interrupt,256)
 
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 3.579545 MHz */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
-	MDRV_CPU_PORTS(rtype2_sound_readport,rtype2_sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
+	MDRV_CPU_IO_MAP(rtype2_sound_portmap, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,128)	/* clocked by V1? (Vigilante) */
 								/* IRQs are generated by main Z80 and YM2151 */
 	MDRV_FRAMES_PER_SECOND(55)

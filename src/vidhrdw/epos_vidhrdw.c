@@ -62,7 +62,7 @@ PALETTE_INIT( epos )
 }
 
 /* Tristar 9000: the palette is in RAM, written through ports 0x00-0x0f */
-WRITE_HANDLER( epos_palette_w )
+WRITE8_HANDLER( epos_palette_w )
 {
 	epos_set_pal_color(offset, data);
 }
@@ -83,7 +83,7 @@ int epos_get_flipscreen(void)
 }
 
 
-WRITE_HANDLER( epos_videoram_w )
+WRITE8_HANDLER( epos_videoram_w )
 {
 	int x,y;
 
@@ -105,7 +105,7 @@ WRITE_HANDLER( epos_videoram_w )
 }
 
 
-WRITE_HANDLER( epos_port_1_w )
+WRITE8_HANDLER( epos_port_1_w )
 {
 	/* D0 - start light #1
 	   D1 - start light #2

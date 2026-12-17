@@ -266,51 +266,34 @@ GSTREAM_SCROLL_W(gstream_scrolly0_w, gstream_scrolly, 0)
 GSTREAM_SCROLL_W(gstream_scrolly1_w, gstream_scrolly, 1)
 GSTREAM_SCROLL_W(gstream_scrolly2_w, gstream_scrolly, 2)
 
-static MEMORY_READ32_START( gstream_readmem )
-	{ 0x00000000, 0x003fffff, MRA32_RAM },
-	{ 0x4e000000, 0x4e1fffff, MRA32_BANK2 },
-	{ 0x4f400000, 0x4f406fff, gstream_palette_r },
-	{ 0x80000000, 0x80003fff, gstream_vram_r },
-	{ 0xffc00000, 0xffc01fff, gstream_nvram_r },
-	{ 0xfff80000, 0xffffffff, MRA32_BANK1 },
-MEMORY_END
+static ADDRESS_MAP_START( gstream_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x00000000, 0x003fffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&gstream_workram)
+	AM_RANGE(0x4e000000, 0x4e1fffff) AM_READWRITE(MRA32_BANK2, MWA32_ROM)
+	AM_RANGE(0x4f000000, 0x4f000003) AM_WRITE(gstream_scrollx2_w)
+	AM_RANGE(0x4f200000, 0x4f200003) AM_WRITE(gstream_scrolly2_w)
+	AM_RANGE(0x4f400000, 0x4f406fff) AM_READWRITE(gstream_palette_r, gstream_palette_w)
+	AM_RANGE(0x4f800000, 0x4f800003) AM_WRITE(gstream_scrollx0_w)
+	AM_RANGE(0x4fa00000, 0x4fa00003) AM_WRITE(gstream_scrolly0_w)
+	AM_RANGE(0x4fc00000, 0x4fc00003) AM_WRITE(gstream_scrollx1_w)
+	AM_RANGE(0x4fe00000, 0x4fe00003) AM_WRITE(gstream_scrolly1_w)
+	AM_RANGE(0x80000000, 0x80003fff) AM_READWRITE(gstream_vram_r, gstream_vram_w)
+	AM_RANGE(0xffc00000, 0xffc01fff) AM_READWRITE(gstream_nvram_r, gstream_nvram_w)
+	AM_RANGE(0xfff80000, 0xffffffff) AM_READWRITE(MRA32_BANK1, MWA32_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE32_START( gstream_writemem )
-	{ 0x00000000, 0x003fffff, MWA32_RAM, &gstream_workram },
-	{ 0x4e000000, 0x4e1fffff, MWA32_ROM },
-	{ 0x4f000000, 0x4f000003, gstream_scrollx2_w },
-	{ 0x4f200000, 0x4f200003, gstream_scrolly2_w },
-	{ 0x4f400000, 0x4f406fff, gstream_palette_w },
-	{ 0x4f800000, 0x4f800003, gstream_scrollx0_w },
-	{ 0x4fa00000, 0x4fa00003, gstream_scrolly0_w },
-	{ 0x4fc00000, 0x4fc00003, gstream_scrollx1_w },
-	{ 0x4fe00000, 0x4fe00003, gstream_scrolly1_w },
-	{ 0x80000000, 0x80003fff, gstream_vram_w },
-	{ 0xffc00000, 0xffc01fff, gstream_nvram_w },
-	{ 0xfff80000, 0xffffffff, MWA32_ROM },
-MEMORY_END
-
-static MEMORY_READ32_START( x2222_readmem )
-	{ 0x00000000, 0x003fffff, MRA32_RAM },
-	{ 0x40000000, 0x403fffff, x2222_ram40_r },	/* ?? data gets copied here if present, but game runs without it?? */
-	{ 0x80000000, 0x80003fff, gstream_vram_r },
-	{ 0xffc00000, 0xffc01fff, gstream_nvram_r },	/* Backup RAM (maybe) */
-	{ 0xfff00000, 0xffffffff, MRA32_BANK1 },
-MEMORY_END
-
-static MEMORY_WRITE32_START( x2222_writemem )
-	{ 0x00000000, 0x003fffff, MWA32_RAM, &gstream_workram },
-	{ 0x40000000, 0x403fffff, x2222_ram40_w },
-	{ 0x4fa00000, 0x4fa00003, gstream_scrolly2_w },
-	{ 0x4fb00000, 0x4fb00003, gstream_scrollx2_w },
-	{ 0x4fc00000, 0x4fc00003, gstream_scrolly1_w },
-	{ 0x4fd00000, 0x4fd00003, gstream_scrollx1_w },
-	{ 0x4fe00000, 0x4fe00003, gstream_scrolly0_w },
-	{ 0x4ff00000, 0x4ff00003, gstream_scrollx0_w },
-	{ 0x80000000, 0x80003fff, gstream_vram_w },
-	{ 0xffc00000, 0xffc01fff, gstream_nvram_w },
-	{ 0xfff00000, 0xffffffff, MWA32_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( x2222_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x00000000, 0x003fffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&gstream_workram)
+	AM_RANGE(0x40000000, 0x403fffff) AM_READWRITE(x2222_ram40_r, x2222_ram40_w)	/* ?? data gets copied here if present, but game runs without it?? */
+	AM_RANGE(0x4fa00000, 0x4fa00003) AM_WRITE(gstream_scrolly2_w)
+	AM_RANGE(0x4fb00000, 0x4fb00003) AM_WRITE(gstream_scrollx2_w)
+	AM_RANGE(0x4fc00000, 0x4fc00003) AM_WRITE(gstream_scrolly1_w)
+	AM_RANGE(0x4fd00000, 0x4fd00003) AM_WRITE(gstream_scrollx1_w)
+	AM_RANGE(0x4fe00000, 0x4fe00003) AM_WRITE(gstream_scrolly0_w)
+	AM_RANGE(0x4ff00000, 0x4ff00003) AM_WRITE(gstream_scrollx0_w)
+	AM_RANGE(0x80000000, 0x80003fff) AM_READWRITE(gstream_vram_r, gstream_vram_w)
+	AM_RANGE(0xffc00000, 0xffc01fff) AM_READWRITE(gstream_nvram_r, gstream_nvram_w)	/* Backup RAM (maybe) */
+	AM_RANGE(0xfff00000, 0xffffffff) AM_READWRITE(MRA32_BANK1, MWA32_ROM)
+ADDRESS_MAP_END
 
 
 /***************************************************************************
@@ -362,20 +345,15 @@ static WRITE32_HANDLER( gstream_oki1_w )
 		OKIM6295_data_1_w(0, data & 0xff);
 }
 
-static PORT_READ32_START( gstream_readport )
-	{ 0x4000, 0x4003, gstream_in0_r },
-	{ 0x4010, 0x4013, gstream_in1_r },
-	{ 0x4020, 0x4023, gstream_in2_r },
-	{ 0x4050, 0x4053, gstream_oki0_r },
-	{ 0x4060, 0x4063, gstream_oki1_r },
-PORT_END
-
-static PORT_WRITE32_START( gstream_writeport )
-	{ 0x4030, 0x4033, gstream_oki_banking_w },
-	{ 0x4040, 0x4043, MWA32_NOP },	/* some clocking? */
-	{ 0x4050, 0x4053, gstream_oki0_w },
-	{ 0x4060, 0x4063, gstream_oki1_w },
-PORT_END
+static ADDRESS_MAP_START( gstream_portmap, ADDRESS_SPACE_IO, 32 )
+	AM_RANGE(0x4000, 0x4003) AM_READ(gstream_in0_r)
+	AM_RANGE(0x4010, 0x4013) AM_READ(gstream_in1_r)
+	AM_RANGE(0x4020, 0x4023) AM_READ(gstream_in2_r)
+	AM_RANGE(0x4030, 0x4033) AM_WRITE(gstream_oki_banking_w)
+	AM_RANGE(0x4040, 0x4043) AM_WRITE(MWA32_NOP)	/* some clocking? */
+	AM_RANGE(0x4050, 0x4053) AM_READWRITE(gstream_oki0_r, gstream_oki0_w)
+	AM_RANGE(0x4060, 0x4063) AM_READWRITE(gstream_oki1_r, gstream_oki1_w)
+ADDRESS_MAP_END
 
 static READ32_HANDLER( x2222_p1_r )  { return readinputport(0); }
 static READ32_HANDLER( x2222_p2_r )  { return readinputport(1); }
@@ -390,17 +368,14 @@ static READ32_HANDLER( x2222_in4_r )
 	return (readinputport(4) & 0x7f) | ((gstream_toggle & 1) ? 0x00 : 0x80);
 }
 
-static PORT_READ32_START( x2222_readport )
-	{ 0x4000, 0x4003, x2222_p1_r },
-	{ 0x4004, 0x4007, x2222_p2_r },
-	{ 0x4008, 0x400b, x2222_sys_r },
-	{ 0x4010, 0x4013, x2222_dsw_r },
-	{ 0x4034, 0x4037, x2222_in4_r },
-PORT_END
-
-static PORT_WRITE32_START( x2222_writeport )
-	{ 0x4028, 0x402b, MWA32_NOP },	/* sound */
-PORT_END
+static ADDRESS_MAP_START( x2222_portmap, ADDRESS_SPACE_IO, 32 )
+	AM_RANGE(0x4000, 0x4003) AM_READ(x2222_p1_r)
+	AM_RANGE(0x4004, 0x4007) AM_READ(x2222_p2_r)
+	AM_RANGE(0x4008, 0x400b) AM_READ(x2222_sys_r)
+	AM_RANGE(0x4010, 0x4013) AM_READ(x2222_dsw_r)
+	AM_RANGE(0x4028, 0x402b) AM_WRITE(MWA32_NOP)	/* sound */
+	AM_RANGE(0x4034, 0x4037) AM_READ(x2222_in4_r)
+ADDRESS_MAP_END
 
 
 /***************************************************************************
@@ -574,8 +549,8 @@ static struct OKIM6295interface gstream_okim6295_interface =
 
 static MACHINE_DRIVER_START( gstream )
 	MDRV_CPU_ADD_TAG("main", E132XT, 16000000*4)	/* 4x internal multiplier */
-	MDRV_CPU_MEMORY(gstream_readmem,gstream_writemem)
-	MDRV_CPU_PORTS(gstream_readport,gstream_writeport)
+	MDRV_CPU_PROGRAM_MAP(gstream_map, 0)
+	MDRV_CPU_IO_MAP(gstream_portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -600,8 +575,8 @@ MACHINE_DRIVER_END
 
 static MACHINE_DRIVER_START( x2222 )
 	MDRV_CPU_ADD_TAG("main", E132XT, 16000000*4)	/* 4x internal multiplier */
-	MDRV_CPU_MEMORY(x2222_readmem,x2222_writemem)
-	MDRV_CPU_PORTS(x2222_readport,x2222_writeport)
+	MDRV_CPU_PROGRAM_MAP(x2222_map, 0)
+	MDRV_CPU_IO_MAP(x2222_portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -796,8 +771,8 @@ static DRIVER_INIT( gstream )
 	int i;
 
 	gstream_is_x2222 = 0;
-	cpu_setbank(1, memory_region(REGION_USER1));
-	cpu_setbank(2, memory_region(REGION_USER2));
+	memory_set_bankptr(1, memory_region(REGION_USER1));
+	memory_set_bankptr(2, memory_region(REGION_USER2));
 
 	for (i = 0; i < 4; i++)
 	{
@@ -812,7 +787,7 @@ static DRIVER_INIT( gstream )
 
 	gstream_speedup_addr[0] = 0xd1ee0;
 	gstream_speedup_pc[0] = 0xc0001592;
-	install_mem_read32_handler(0, 0xd1ee0, 0xd1ee3, gstream_speedup0_r);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0xd1ee0, 0xd1ee3, 0, 0, gstream_speedup0_r);
 
 	gstream_xoffset = 2;
 	gstream_init_common();
@@ -848,7 +823,7 @@ static DRIVER_INIT( x2222 )
 	int i;
 
 	gstream_is_x2222 = 1;
-	cpu_setbank(1, memory_region(REGION_USER1));
+	memory_set_bankptr(1, memory_region(REGION_USER1));
 
 	gstream_gfx16[0] = auto_malloc(0x800000 * 2);
 	x2222_rearrange_sprite_data(memory_region(REGION_USER5), gstream_gfx16[0]);
@@ -871,8 +846,8 @@ static DRIVER_INIT( x2222 )
 	gstream_speedup_pc[0] = 0x22064;
 	gstream_speedup_addr[1] = 0x84e3c;	/* newer */
 	gstream_speedup_pc[1] = 0x23f44;
-	install_mem_read32_handler(0, 0x7ffac, 0x7ffaf, gstream_speedup0_r);
-	install_mem_read32_handler(0, 0x84e3c, 0x84e3f, gstream_speedup1_r);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x7ffac, 0x7ffaf, 0, 0, gstream_speedup0_r);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x84e3c, 0x84e3f, 0, 0, gstream_speedup1_r);
 
 	gstream_xoffset = 0;
 	gstream_init_common();

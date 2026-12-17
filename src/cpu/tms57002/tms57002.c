@@ -131,12 +131,12 @@ static void (*empty_callback)( int state );
 
 /* memory */
 
-static UINT8 data_read_byte( UINT32 adr )
+static UINT8 tms57002_dram_r( UINT32 adr )
 {
 	return adr < sizeof( tms_dram ) ? tms_dram[ adr ] : 0;
 }
 
-static void data_write_byte( UINT32 adr, UINT8 v )
+static void tms57002_dram_w( UINT32 adr, UINT8 v )
 {
 	if( adr < sizeof( tms_dram ) )
 		tms_dram[ adr ] = v;
@@ -368,7 +368,7 @@ static void xm_init( void )
 static void xm_step_read( void )
 {
 	UINT32 adr = xm_adr;
-	UINT8 v = data_read_byte(adr);
+	UINT8 v = tms57002_dram_r(adr);
 	int done, off;
 	if (st0 & ST0_WORD)
 	{
@@ -449,7 +449,7 @@ static void xm_step_write( void )
 			done = off == 8;
 		}
 	}
-	data_write_byte(adr, v);
+	tms57002_dram_w(adr, v);
 	if (done)
 	{
 		sti &= ~S_WRITE;

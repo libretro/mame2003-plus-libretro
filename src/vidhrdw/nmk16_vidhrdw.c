@@ -1,4 +1,5 @@
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 data16_t *nmk_bgvideoram,*nmk_fgvideoram,*nmk_txvideoram;
@@ -99,6 +100,26 @@ static void get_tile_info_0_8bit(int tile_index)
 
 ***************************************************************************/
 
+void nmk16_register_state(void);
+
+static void nmk16_video_postload(void)
+{
+	redraw_bitmap = 1;
+}
+
+static void nmk16_video_register_state(void)
+{
+	state_save_register_UINT16("nmk16_vid", 0, "tharrier_scroll", &tharrier_scroll, 1);
+	state_save_register_int("nmk16_vid", 0, "bgbank", &bgbank);
+	state_save_register_int("nmk16_vid", 0, "videoshift", &videoshift);
+	state_save_register_int("nmk16_vid", 0, "bioship_background_bank", &bioship_background_bank);
+	state_save_register_UINT8("nmk16_vid", 0, "bioship_scroll", bioship_scroll, 4);
+	if (spriteram_old) state_save_register_UINT16("nmk16_vid", 0, "spriteram_old", spriteram_old, 0x1000/2);
+	if (spriteram_old2) state_save_register_UINT16("nmk16_vid", 0, "spriteram_old2", spriteram_old2, 0x1000/2);
+	state_save_register_func_postload(nmk16_video_postload);
+	nmk16_register_state();
+}
+
 VIDEO_START( bioship )
 {
 	bg_tilemap = tilemap_create(macross_get_bg_tile_info,bg_scan,TILEMAP_TRANSPARENT,16,16,256,32);
@@ -120,6 +141,7 @@ VIDEO_START( bioship )
 
 	videoshift =  0;	/* 256x224 screen, no shift */
 
+	nmk16_video_register_state();
 	return 0;
 }
 
@@ -142,6 +164,7 @@ VIDEO_START( strahl )
 
 	videoshift =  0;	/* 256x224 screen, no shift */
 	background_bitmap = NULL;
+	nmk16_video_register_state();
 	return 0;
 }
 
@@ -163,6 +186,7 @@ VIDEO_START( macross )
 	videoshift =  0;	/* 256x224 screen, no shift */
 	background_bitmap = NULL;
 
+	nmk16_video_register_state();
 	return 0;
 }
 
@@ -186,6 +210,7 @@ VIDEO_START( gunnail )
 						/* from the other side of the tilemap (!) */
 	background_bitmap = NULL;
 
+	nmk16_video_register_state();
 	return 0;
 }
 
@@ -207,6 +232,7 @@ VIDEO_START( macross2 )
 	videoshift = 64;	/* 384x224 screen, leftmost 64 pixels have to be retrieved */
 						/* from the other side of the tilemap (!) */
 	background_bitmap = NULL;
+	nmk16_video_register_state();
 	return 0;
 }
 
@@ -228,6 +254,7 @@ VIDEO_START( tdragon2 )
 	videoshift = 64;	/* 384x224 screen, leftmost 64 pixels have to be retrieved */
 						/* from the other side of the tilemap (!) */
 	background_bitmap = NULL;
+	nmk16_video_register_state();
 	return 0;
 }
 
@@ -246,6 +273,7 @@ VIDEO_START( bjtwin )
 	videoshift = 64;	/* 384x224 screen, leftmost 64 pixels have to be retrieved */
 						/* from the other side of the tilemap (!) */
 	background_bitmap = NULL;
+	nmk16_video_register_state();
 	return 0;
 }
 

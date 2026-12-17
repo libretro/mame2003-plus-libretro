@@ -12,7 +12,9 @@
 #include "cpu/mips/psx.h"
 #endif
 #include <libretro.h>
+#include "libretro_inline_begin.h"
 #include <string/stdstring.h>
+#include "libretro_inline_end.h"
 
 int vector_resize_pending;
 
@@ -1586,7 +1588,7 @@ static void set_cpu_clock_scale_labels(void)
 void set_content_flags(void)
 {
   int i = 0;
-  const struct InputPortTiny *input = game_driver->input_ports;
+  const struct InputPortTiny *input = input_port_resolve(game_driver->input_ports);
 
 
   /************ DRIVERS WITH ALTERNATE SOUNDTRACKS ************/

@@ -69,7 +69,7 @@ static void plot_pixel_sbw(int x, int y, int col, int flip)
 	plot_pixel(tmpbitmap,x,y,Machine->pens[col]);
 }
 
-static WRITE_HANDLER( sbw_videoram_w )
+static WRITE8_HANDLER( sbw_videoram_w )
 {
 	int flip = flip_screen;
 	int x,y,i,v1,v2;
@@ -106,16 +106,16 @@ VIDEO_START(sbowling)
 	return 0;
 }
 
-static WRITE_HANDLER( pix_shift_w )
+static WRITE8_HANDLER( pix_shift_w )
 {
 	pix_sh = data;
 }
-static WRITE_HANDLER( pix_data_w )
+static WRITE8_HANDLER( pix_data_w )
 {
 	pix[0] = pix[1];
 	pix[1] = data;
 }
-static READ_HANDLER( pix_data_r )
+static READ8_HANDLER( pix_data_r )
 {
 	UINT32 p1, p0;
 	int res;
@@ -135,10 +135,10 @@ static INTERRUPT_GEN( sbw_interrupt )
 {
 	int vector = cpu_getvblank() ? 0xcf : 0xd7;	/* RST 08h/10h */
 
-	cpu_set_irq_line_and_vector(0, 0, HOLD_LINE, vector);
+	cpunum_set_input_line_and_vector(0, 0, HOLD_LINE, vector);
 }
 
-static WRITE_HANDLER (system_w)
+static WRITE8_HANDLER (system_w)
 {
 	int offs;
 	/*
@@ -156,7 +156,7 @@ static WRITE_HANDLER (system_w)
 	sbw_system = data;
 }
 
-static WRITE_HANDLER(graph_control_w)
+static WRITE8_HANDLER(graph_control_w)
 {
 	/*
 		76543210
@@ -172,7 +172,7 @@ static WRITE_HANDLER(graph_control_w)
 	tilemap_mark_all_tiles_dirty(sb_tilemap);
 }
 
-static READ_HANDLER (controls_r)
+static READ8_HANDLER (controls_r)
 {
 	if(sbw_system&2)
 		return input_port_2_r(0);
@@ -180,39 +180,23 @@ static READ_HANDLER (controls_r)
 		return input_port_3_r(0);
 }
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x2fff, MRA_RAM },
-	{ 0x8000, 0xbfff, MRA_RAM },
-	{ 0xf801, 0xf801, AY8910_read_port_0_r },
-	{ 0xfc00, 0xffff, MRA_RAM },		
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x2fff, MWA_ROM },
-	{ 0x8000, 0xbfff, sbw_videoram_w, &videoram, &videoram_size },
-	{ 0xf800, 0xf800, AY8910_control_port_0_w },
-	{ 0xf801, 0xf801, AY8910_write_port_0_w },
-	{ 0xfc00, 0xffff, MWA_RAM },	
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x2fff) AM_READWRITE(MRA8_RAM, MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READWRITE(MRA8_RAM, sbw_videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0xf800, 0xf800) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0xf801, 0xf801) AM_READWRITE(AY8910_read_port_0_r, AY8910_write_port_0_w)
+	AM_RANGE(0xfc00, 0xffff) AM_RAM
+ADDRESS_MAP_END
 
 
-static PORT_READ_START( readport )
-	{0x00,0x00, input_port_0_r },
-	{0x01,0x01, controls_r},
-	{0x02,0x02, pix_data_r },
-	{0x03,0x03, input_port_1_r },
-	{0x04,0x04, input_port_4_r},
-	{0x05,0x05, input_port_5_r},
-PORT_END
-
-static PORT_WRITE_START( writeport )
-	{ 0x00, 0x00, watchdog_reset_w },
-	{ 0x01, 0x01, pix_data_w },
-	{ 0x02, 0x02, pix_shift_w },
-	{ 0x03, 0x03, IOWP_NOP },
-	{ 0x04, 0x04, system_w },
-	{ 0x05, 0x05, graph_control_w },
-PORT_END
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x00, 0x00) AM_READWRITE(input_port_0_r, watchdog_reset_w)
+	AM_RANGE(0x01, 0x01) AM_READWRITE(controls_r, pix_data_w)
+	AM_RANGE(0x02, 0x02) AM_READWRITE(pix_data_r, pix_shift_w)
+	AM_RANGE(0x03, 0x03) AM_READWRITE(input_port_1_r, MWA8_NOP)
+	AM_RANGE(0x04, 0x04) AM_READWRITE(input_port_4_r, system_w)
+	AM_RANGE(0x05, 0x05) AM_READWRITE(input_port_5_r, graph_control_w)
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( sbowling )
@@ -377,8 +361,8 @@ static PALETTE_INIT( sbowling )
 static MACHINE_DRIVER_START( sbowling )
 
 	MDRV_CPU_ADD(8080, 19968000/10 )
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(sbw_interrupt, 2)
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)

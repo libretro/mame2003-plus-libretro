@@ -93,7 +93,7 @@ static double time_until_cursor(void)
 static void interrupt_callback(int param)
 {
 	/* all irq entries have same pointer, 0xff from bus pull-ups */
-	cpu_set_irq_line_and_vector(0, 0, HOLD_LINE, 0xff);
+	cpunum_set_input_line_and_vector(0, 0, HOLD_LINE, 0xff);
 	timer_adjust(interrupt_timer, time_until_cursor(), 0, 0);
 }
 
@@ -389,7 +389,7 @@ static void tx1_build_road_lut(void)
 	tx1_road_lut_valid = 1;
 }
 
-static INLINE void tx1_draw_road_pixel(UINT8 *dst, const UINT8 *line_lut,
+INLINE void tx1_draw_road_pixel(UINT8 *dst, const UINT8 *line_lut,
 									const UINT8 *apix, const UINT8 *bpix, UINT32 pixnuma, UINT32 pixnumb,
 									UINT32 bnk, UINT32 rorev, UINT32 eb, UINT32 r, UINT32 delr)
 {
@@ -2803,7 +2803,7 @@ WRITE16_HANDLER( buggyboy_gas_w )
 		}
 		case 0xe0:
 		{
-			cpu_set_irq_line(1, TX1_TEST_LINE, CLEAR_LINE);
+			cpunum_set_input_line(1, TX1_TEST_LINE, CLEAR_LINE);
 			tx1_vregs.flags = data;
 			break;
 		}

@@ -23,25 +23,7 @@ enum {
 
 extern int s2650_ICount;
 
-extern void s2650_init(void);
-extern void s2650_reset(void *param);
-extern void s2650_exit(void);
-extern int s2650_execute(int cycles);
-extern unsigned s2650_get_context(void *dst);
-extern void s2650_set_context(void *src);
-extern unsigned s2650_get_reg(int regnum);
-extern void s2650_set_reg(int regnum, unsigned val);
-extern void s2650_set_irq_line(int irqline, int state);
-extern void s2650_set_irq_callback(int (*callback)(int irqline));
-extern void s2650_state_save(void *file);
-extern void s2650_state_load(void *file);
-extern const char *s2650_info(void *context, int regnum);
-extern unsigned s2650_dasm(char *buffer, unsigned pc);
-
-extern void s2650_set_flag(int state);
-extern int s2650_get_flag(void);
-extern void s2650_set_sense(int state);
-extern int s2650_get_sense(void);
+void s2650_get_info(UINT32 state, union cpuinfo *info);
 
 #ifdef  MAME_DEBUG
 extern int Dasm2650(char *buff, int PC);

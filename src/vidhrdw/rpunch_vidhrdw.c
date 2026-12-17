@@ -7,6 +7,7 @@
 ****************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 
@@ -33,6 +34,7 @@ static data16_t videoflags;
 static UINT8 crtc_register;
 static void *crtc_timer;
 static UINT8 bins, gins;
+static data16_t rpunch_scroll[4];
 
 
 /*************************************
@@ -78,11 +80,21 @@ static void get_bg1_tile_info(int tile_index)
 
 static void crtc_interrupt_gen(int param)
 {
-	cpu_set_irq_line(0, 1, HOLD_LINE);
+	cpunum_set_input_line(0, 1, HOLD_LINE);
 	if (param != 0)
 		timer_adjust(crtc_timer, TIME_IN_HZ(Machine->drv->frames_per_second * param), 0, TIME_IN_HZ(Machine->drv->frames_per_second * param));
 }
 
+
+static void rpunch_video_postload(void)
+{
+	tilemap_set_scrolly(background[0], 0, rpunch_scroll[0] & 0x1ff);
+	tilemap_set_scrollx(background[0], 0, rpunch_scroll[1] & 0x1ff);
+	tilemap_set_scrolly(background[1], 0, rpunch_scroll[2] & 0x1ff);
+	tilemap_set_scrollx(background[1], 0, rpunch_scroll[3] & 0x1ff);
+}
+
+void rpunch_driver_register_state(void);
 
 VIDEO_START( rpunch )
 {
@@ -110,6 +122,16 @@ VIDEO_START( rpunch )
 
 	/* reset the timer */
 	crtc_timer = timer_alloc(crtc_interrupt_gen);
+
+	state_save_register_UINT32("rpunch", 0, "bitmapsum", rpunch_bitmapsum, BITMAP_HEIGHT);
+	state_save_register_UINT16("rpunch", 0, "videoflags", &videoflags, 1);
+	state_save_register_UINT8("rpunch", 0, "crtc_register", &crtc_register, 1);
+	state_save_register_UINT8("rpunch", 0, "bins", &bins, 1);
+	state_save_register_UINT8("rpunch", 0, "gins", &gins, 1);
+	state_save_register_UINT16("rpunch", 0, "scroll", rpunch_scroll, 4);
+	state_save_register_int("rpunch", 0, "sprite_palette", &rpunch_sprite_palette);
+	state_save_register_func_postload(rpunch_video_postload);
+	rpunch_driver_register_state();
 	return 0;
 }
 
@@ -178,6 +200,8 @@ WRITE16_HANDLER( rpunch_videoreg_w )
 WRITE16_HANDLER( rpunch_scrollreg_w )
 {
 	if (ACCESSING_LSB && ACCESSING_MSB)
+	{
+		rpunch_scroll[offset & 3] = data;
 		switch (offset)
 		{
 			case 0:
@@ -196,6 +220,7 @@ WRITE16_HANDLER( rpunch_scrollreg_w )
 				tilemap_set_scrollx(background[1], 0, data & 0x1ff);
 				break;
 		}
+	}
 }
 
 

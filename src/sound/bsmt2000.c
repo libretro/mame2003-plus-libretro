@@ -11,6 +11,7 @@
 #include <math.h>
 
 #include "driver.h"
+#include "state.h"
 
 
 
@@ -336,7 +337,7 @@ static void bsmt2000_update(int num, INT16 **buffer, int length)
 
 ***********************************************************************************************/
 
-static INLINE void init_voice(struct BSMT2000Voice *voice)
+INLINE void init_voice(struct BSMT2000Voice *voice)
 {
 	memset(&voice->reg, 0, sizeof(voice->reg));
 	voice->position = 0;
@@ -346,7 +347,7 @@ static INLINE void init_voice(struct BSMT2000Voice *voice)
 }
 
 
-static INLINE void init_all_voices(struct BSMT2000Chip *chip)
+INLINE void init_all_voices(struct BSMT2000Chip *chip)
  {
  	int i;
  
@@ -402,6 +403,26 @@ int BSMT2000_sh_start(const struct MachineSound *msound)
 
 		/* init the voices */
 		init_all_voices(&bsmt2000[i]);
+
+		{
+			struct BSMT2000Chip *chip = &bsmt2000[i];
+			int v;
+			state_save_register_INT32("bsmt2000", i, "output_pos", &chip->output_pos, 1);
+			state_save_register_INT32("bsmt2000", i, "last_lsample", &chip->last_lsample, 1);
+			state_save_register_INT32("bsmt2000", i, "last_rsample", &chip->last_rsample, 1);
+			state_save_register_INT32("bsmt2000", i, "curr_lsample", &chip->curr_lsample, 1);
+			state_save_register_INT32("bsmt2000", i, "curr_rsample", &chip->curr_rsample, 1);
+			for (v = 0; v <= chip->voices; v++)
+			{
+				struct BSMT2000Voice *voice = (v < chip->voices) ? &chip->voice[v] : &chip->compressed;
+				char n[32];
+				sprintf(n, "v%02d_reg", v);       state_save_register_UINT16("bsmt2000", i, n, voice->reg, REG_TOTAL);
+				sprintf(n, "v%02d_position", v);  state_save_register_UINT32("bsmt2000", i, n, &voice->position, 1);
+				sprintf(n, "v%02d_loop_start", v); state_save_register_UINT32("bsmt2000", i, n, &voice->loop_start_position, 1);
+				sprintf(n, "v%02d_loop_stop", v); state_save_register_UINT32("bsmt2000", i, n, &voice->loop_stop_position, 1);
+				sprintf(n, "v%02d_rate", v);      state_save_register_UINT32("bsmt2000", i, n, &voice->adjusted_rate, 1);
+			}
+		}
 	}
 
 	/* allocate memory */

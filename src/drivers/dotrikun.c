@@ -25,30 +25,22 @@ SOUND : (none)
 #include "cpu/z80/z80.h"
 
 
-WRITE_HANDLER( dotrikun_videoram_w );
+WRITE8_HANDLER( dotrikun_videoram_w );
 VIDEO_UPDATE( dotrikun );
 VIDEO_START( dotrikun );
 
-WRITE_HANDLER( dotrikun_color_w );
+WRITE8_HANDLER( dotrikun_color_w );
 
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x3fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_READWRITE(MRA8_RAM, dotrikun_videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x3fff, MWA_ROM },
-	{ 0x8000, 0x87ff, dotrikun_videoram_w, &videoram, &videoram_size },
-MEMORY_END
-
-static PORT_READ_START( readport )
-	{ 0x00, 0x00, input_port_0_r },
-PORT_END
-
-static PORT_WRITE_START( writeport )
-	{ 0x00, 0x00, dotrikun_color_w },
-PORT_END
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READWRITE(input_port_0_r, dotrikun_color_w)
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( dotrikun )
@@ -68,8 +60,8 @@ static MACHINE_DRIVER_START( dotrikun )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 4000000)		 /* 4 MHz */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)

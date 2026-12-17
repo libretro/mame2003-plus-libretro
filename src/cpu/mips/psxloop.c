@@ -369,7 +369,7 @@ static int loop_is_rng( UINT32 l, struct loop_rng *g )
  *************************************/
 
 /* whole passes of 'pass' cycles that fit, leaving between 1 and 'pass' cycles */
-static INLINE UINT32 loop_passes( UINT32 pass )
+INLINE UINT32 loop_passes( UINT32 pass )
 {
 	if( mips_ICount <= (int)pass )
 	{

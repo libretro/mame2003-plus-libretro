@@ -894,7 +894,7 @@ static unsigned short SCSP_r16(unsigned int addr)
    output to the ring buffer for the next slots' FM */
 static INT16 *RBUFDST;
 
-static INLINE INT32 SCSP_UpdateSlot(struct _SLOT *slot)
+INLINE INT32 SCSP_UpdateSlot(struct _SLOT *slot)
 {
 	INT32 sample=0;
 	int step=slot->step;
@@ -1168,7 +1168,7 @@ static void dma_scsp(void)
 	/* done */
 	ctl[0x16/2]&=~0x1000;
 	if(ctl[0x1e/2]&0x10)
-		cpu_set_irq_line(2,DecodeSCI(SCIDMA),HOLD_LINE);
+		cpunum_set_input_line(2,DecodeSCI(SCIDMA),HOLD_LINE);
 }
 
 int SCSP_IRQCB(int foo)

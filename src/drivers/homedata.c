@@ -217,6 +217,7 @@ Custom: GX61A01
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "cpu/m6809/m6809.h"
 #include "cpu/upd7810/upd7810.h"
@@ -229,15 +230,16 @@ Custom: GX61A01
 
 static int vblank;
 
+
 static INTERRUPT_GEN( homedata_irq )
 {
 	vblank = 1;
-	cpu_set_irq_line(0,M6809_FIRQ_LINE,HOLD_LINE);
+	cpunum_set_input_line(0,M6809_FIRQ_LINE,HOLD_LINE);
 }
 
 static INTERRUPT_GEN( upd7807_irq )
 {
-	cpu_set_irq_line(1,UPD7810_INTF1,HOLD_LINE);
+	cpunum_set_input_line(1,UPD7810_INTF1,HOLD_LINE);
 }
 
 
@@ -251,7 +253,7 @@ static INTERRUPT_GEN( upd7807_irq )
 
 static int keyb;
 
-static READ_HANDLER( mrokumei_keyboard_r )
+static READ8_HANDLER( mrokumei_keyboard_r )
 {
 	int res = 0x3f,i;
 
@@ -284,7 +286,7 @@ static READ_HANDLER( mrokumei_keyboard_r )
 	return res;
 }
 
-static WRITE_HANDLER( mrokumei_keyboard_select_w )
+static WRITE8_HANDLER( mrokumei_keyboard_select_w )
 {
 	keyb = data;
 }
@@ -293,7 +295,7 @@ static WRITE_HANDLER( mrokumei_keyboard_select_w )
 
 static int sndbank;
 
-static READ_HANDLER( mrokumei_sound_io_r )
+static READ8_HANDLER( mrokumei_sound_io_r )
 {
 	if (sndbank & 4)
 		return(soundlatch_r(0));
@@ -301,7 +303,7 @@ static READ_HANDLER( mrokumei_sound_io_r )
 		return memory_region(REGION_CPU2)[0x10000 + offset + (sndbank & 1) * 0x10000];
 }
 
-static WRITE_HANDLER( mrokumei_sound_bank_w )
+static WRITE8_HANDLER( mrokumei_sound_bank_w )
 {
 	/* bit 0 = ROM bank
 	   bit 2 = ROM or soundlatch
@@ -309,7 +311,7 @@ static WRITE_HANDLER( mrokumei_sound_bank_w )
 	sndbank = data;
 }
 
-static WRITE_HANDLER( mrokumei_sound_io_w )
+static WRITE8_HANDLER( mrokumei_sound_io_w )
 {
 	switch (offset & 0xff)
 	{
@@ -322,10 +324,10 @@ static WRITE_HANDLER( mrokumei_sound_io_w )
 	}
 }
 
-static WRITE_HANDLER( mrokumei_sound_cmd_w )
+static WRITE8_HANDLER( mrokumei_sound_cmd_w )
 {
 	soundlatch_w(offset,data);
-	cpu_set_irq_line(1,0,HOLD_LINE);
+	cpunum_set_input_line(1,0,HOLD_LINE);
 }
 
 
@@ -339,17 +341,17 @@ static WRITE_HANDLER( mrokumei_sound_cmd_w )
 
 static int upd7807_porta,upd7807_portc;
 
-static READ_HANDLER( reikaids_upd7807_porta_r )
+static READ8_HANDLER( reikaids_upd7807_porta_r )
 {
 	return upd7807_porta;
 }
 
-static WRITE_HANDLER( reikaids_upd7807_porta_w )
+static WRITE8_HANDLER( reikaids_upd7807_porta_w )
 {
 	upd7807_porta = data;
 }
 
-static WRITE_HANDLER( reikaids_upd7807_portc_w )
+static WRITE8_HANDLER( reikaids_upd7807_portc_w )
 {
 	/* port C layout:
 	   7 coin counter
@@ -364,7 +366,7 @@ static WRITE_HANDLER( reikaids_upd7807_portc_w )
 /*	log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: port C wr %02x (STATUS %d DATA %d)\n",activecpu_get_pc(),data,BIT(data,2),BIT(data,6));*/
 
 
-	cpu_setbank(2,memory_region(REGION_CPU2) + 0x10000 * (data & 0x03));
+	memory_set_bank(2, data & 0x03);
 
 	coin_counter_w(0,~data & 0x80);
 
@@ -387,14 +389,47 @@ static WRITE_HANDLER( reikaids_upd7807_portc_w )
 	upd7807_portc = data;
 }
 
+static int snd_command;
+static int to_cpu,from_cpu;
+
+static void homedata_register_state(void)
+{
+	const char *n = "homedata";
+	state_save_register_int(n, 0, "vblank", &vblank);
+	state_save_register_int(n, 0, "keyb", &keyb);
+	state_save_register_int(n, 0, "sndbank", &sndbank);
+	state_save_register_int(n, 0, "upd7807_porta", &upd7807_porta);
+	state_save_register_int(n, 0, "upd7807_portc", &upd7807_portc);
+	state_save_register_int(n, 0, "snd_command", &snd_command);
+	state_save_register_int(n, 0, "to_cpu", &to_cpu);
+	state_save_register_int(n, 0, "from_cpu", &from_cpu);
+}
+
+static MACHINE_INIT( homedata )
+{
+	homedata_register_state();
+}
+
+static void homedata_configure_banks(void)
+{
+	int len = memory_region_length(REGION_CPU1) - 0x10000+0x4000;
+
+	memory_configure_bank(1, 0, len / 0x4000 - 1, memory_region(REGION_CPU1) + 0x10000, 0x4000);
+	memory_configure_bank(1, len / 0x4000 - 1, 1, memory_region(REGION_CPU1) + 0xc000, 0);
+	memory_configure_bank(2, 0, memory_region_length(REGION_CPU2) / 0x10000, memory_region(REGION_CPU2), 0x10000);
+}
+
 static MACHINE_INIT( reikaids_upd7807 )
 {
+	homedata_configure_banks();
+	homedata_register_state();
+
 	/* on reset, ports are set as input (high impedance), therefore 0xff output */
 	reikaids_which=homedata_priority;
 	reikaids_upd7807_portc_w(0,0xff);
 }
 
-READ_HANDLER( reikaids_io_r )
+READ8_HANDLER( reikaids_io_r )
 {
 	int res = readinputport(2);	/* bit 4 = coin, bit 5 = service*/
 
@@ -412,13 +447,13 @@ READ_HANDLER( reikaids_io_r )
 
 static int snd_command;
 
-static READ_HANDLER( reikaids_snd_command_r )
+static READ8_HANDLER( reikaids_snd_command_r )
 {
 /*logerror("%04x: sndmcd_r (%02x)\n",activecpu_get_pc(),snd_command);*/
 	return snd_command;
 }
 
-static WRITE_HANDLER( reikaids_snd_command_w )
+static WRITE8_HANDLER( reikaids_snd_command_w )
 {
 	snd_command = data;
 /*logerror("%04x: coprocessor_command_w %02x\n",activecpu_get_pc(),data);*/
@@ -436,19 +471,19 @@ static WRITE_HANDLER( reikaids_snd_command_w )
 
 static int to_cpu,from_cpu;
 
-static WRITE_HANDLER( pteacher_snd_command_w )
+static WRITE8_HANDLER( pteacher_snd_command_w )
 {
 /*logerror("%04x: snd_command_w %02x\n",activecpu_get_pc(),data);*/
 	from_cpu = data;
 }
 
-static READ_HANDLER( pteacher_snd_r )
+static READ8_HANDLER( pteacher_snd_r )
 {
 /*logerror("%04x: pteacher_snd_r %02x\n",activecpu_get_pc(),to_cpu);*/
 	return to_cpu;
 }
 
-static READ_HANDLER( pteacher_io_r )
+static READ8_HANDLER( pteacher_io_r )
 {
 	/* bit 6: !vblank
 	 * bit 7: visible page
@@ -464,7 +499,7 @@ static READ_HANDLER( pteacher_io_r )
 	return res;
 }
 
-static READ_HANDLER( pteacher_keyboard_r )
+static READ8_HANDLER( pteacher_keyboard_r )
 {
 	int dips = readinputport(0);
 
@@ -486,7 +521,7 @@ static READ_HANDLER( pteacher_keyboard_r )
 	return 0xff;
 }
 
-static READ_HANDLER( pteacher_upd7807_porta_r )
+static READ8_HANDLER( pteacher_upd7807_porta_r )
 {
 	if (!BIT(upd7807_portc,6))
 		upd7807_porta = from_cpu;
@@ -496,18 +531,18 @@ log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: read PA with PC *not* clear\n",activecpu_g
 	return upd7807_porta;
 }
 
-static WRITE_HANDLER( pteacher_snd_answer_w )
+static WRITE8_HANDLER( pteacher_snd_answer_w )
 {
 	to_cpu = data;
 /*logerror("%04x: to_cpu = %02x\n",activecpu_get_pc(),to_cpu);*/
 }
 
-static WRITE_HANDLER( pteacher_upd7807_porta_w )
+static WRITE8_HANDLER( pteacher_upd7807_porta_w )
 {
 	upd7807_porta = data;
 }
 
-static WRITE_HANDLER( pteacher_upd7807_portc_w )
+static WRITE8_HANDLER( pteacher_upd7807_portc_w )
 {
 	/* port C layout:
 	   7 coin counter
@@ -522,7 +557,7 @@ static WRITE_HANDLER( pteacher_upd7807_portc_w )
 
 /*	log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: port C wr %02x\n",activecpu_get_pc(),data);*/
 
-	cpu_setbank(2,memory_region(REGION_CPU2) + 0x10000 * ((data & 0x0c) >> 2));
+	memory_set_bank(2, (data & 0x0c) >> 2);
 
 	coin_counter_w(0,~data & 0x80);
 
@@ -534,6 +569,9 @@ static WRITE_HANDLER( pteacher_upd7807_portc_w )
 
 static MACHINE_INIT( pteacher_upd7807 )
 {
+	homedata_configure_banks();
+	homedata_register_state();
+
 	/* on reset, ports are set as input (high impedance), therefore 0xff output */
 	pteacher_upd7807_portc_w(0,0xff);
 }
@@ -542,176 +580,121 @@ static MACHINE_INIT( pteacher_upd7807 )
 /********************************************************************************/
 
 
-static WRITE_HANDLER( bankswitch_w )
+static WRITE8_HANDLER( bankswitch_w )
 {
-	data8_t *rom = memory_region(REGION_CPU1);
 	int len = memory_region_length(REGION_CPU1) - 0x10000+0x4000;
-	int offs = (data * 0x4000) & (len-1);
 
-	/* last bank is fixed */
-	if (offs < len - 0x4000)
-	{
-		cpu_setbank(1, &rom[offs + 0x10000]);
-	}
-	else
-	{
-		cpu_setbank(1, &rom[0xc000]);
-	}
+	memory_set_bank(1, ((data * 0x4000) & (len-1)) / 0x4000);
 }
 
 
 /********************************************************************************/
 
 
-MEMORY_READ_START( mrokumei_readmem )
-	{ 0x0000, 0x3fff, MRA_RAM }, /* videoram */
-	{ 0x4000, 0x5fff, MRA_RAM },
-	{ 0x6000, 0x6fff, MRA_RAM }, /* work ram */
-	{ 0x7800, 0x7800, MRA_RAM }, /* only used to store the result of the ROM check */
-	{ 0x7801, 0x7802, mrokumei_keyboard_r },	/* also vblank and active page*/
-	{ 0x7803, 0x7803, input_port_2_r },	/* coin, service*/
-	{ 0x7804, 0x7804, input_port_0_r },	/* DSW1*/
-	{ 0x7805, 0x7805, input_port_1_r },	/* DSW2*/
-	{ 0x7ffe, 0x7ffe, MRA_NOP },	/* ??? read every vblank, value discarded*/
-	{ 0x8000, 0xffff, MRA_ROM },
-MEMORY_END
+ADDRESS_MAP_START( mrokumei_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_RAM, mrokumei_videoram_w) AM_BASE(&videoram)	/* videoram */
+	AM_RANGE(0x4000, 0x5fff) AM_RAM
+	AM_RANGE(0x6000, 0x6fff) AM_RAM	/* work ram */
+	AM_RANGE(0x7800, 0x7800) AM_RAM	/* only used to store the result of the ROM check */
+	AM_RANGE(0x7801, 0x7802) AM_READ(mrokumei_keyboard_r)	/* also vblank and active page*/
+	AM_RANGE(0x7803, 0x7803) AM_READ(input_port_2_r)	/* coin, service*/
+	AM_RANGE(0x7804, 0x7804) AM_READ(input_port_0_r)	/* DSW1*/
+	AM_RANGE(0x7805, 0x7805) AM_READ(input_port_1_r)	/* DSW2*/
+	AM_RANGE(0x7ff0, 0x7ffd) AM_WRITE(MWA8_RAM) AM_BASE(&homedata_vreg)
+	AM_RANGE(0x7ffe, 0x7ffe) AM_READ(MRA8_NOP)	/* ??? read every vblank, value discarded*/
+	AM_RANGE(0x8000, 0x8000) AM_WRITE(mrokumei_blitter_start_w)	/* in some games also ROM bank switch to access service ROM*/
+	AM_RANGE(0x8001, 0x8001) AM_WRITE(mrokumei_keyboard_select_w)
+	AM_RANGE(0x8002, 0x8002) AM_WRITE(mrokumei_sound_cmd_w)
+	AM_RANGE(0x8003, 0x8003) AM_WRITE(SN76496_0_w)
+	AM_RANGE(0x8006, 0x8006) AM_WRITE(homedata_blitter_param_w)
+	AM_RANGE(0x8007, 0x8007) AM_WRITE(mrokumei_blitter_bank_w)
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x7000, 0x77ff) AM_RAM
+ADDRESS_MAP_END
 
-MEMORY_WRITE_START( mrokumei_writemem )
-	{ 0x0000, 0x3fff, mrokumei_videoram_w, &videoram },
-	{ 0x4000, 0x5fff, MWA_RAM },
-	{ 0x6000, 0x6fff, MWA_RAM },
-	{ 0x7800, 0x7800, MWA_RAM }, /* only used to store the result of the ROM check */
-	{ 0x7ff0, 0x7ffd, MWA_RAM, &homedata_vreg },
-	{ 0x8000, 0x8000, mrokumei_blitter_start_w },	/* in some games also ROM bank switch to access service ROM*/
-	{ 0x8001, 0x8001, mrokumei_keyboard_select_w },
-	{ 0x8002, 0x8002, mrokumei_sound_cmd_w },
-	{ 0x8003, 0x8003, SN76496_0_w },
-	{ 0x8006, 0x8006, homedata_blitter_param_w },
-	{ 0x8007, 0x8007, mrokumei_blitter_bank_w },
-	{ 0x8000, 0xffff, MWA_ROM },
-MEMORY_END
+ADDRESS_MAP_START( mrokumei_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xfffc, 0xfffd) AM_WRITE(MWA8_NOP)	/* stack writes happen here, but there's no RAM */
+	AM_RANGE(0x8080, 0x8080) AM_WRITE(mrokumei_sound_bank_w)
+	AM_RANGE(0x8081, 0xfffb) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xfffe, 0xffff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-MEMORY_READ_START( mrokumei_sound_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-MEMORY_END
-
-MEMORY_WRITE_START( mrokumei_sound_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0xfffc, 0xfffd, MWA_NOP },	/* stack writes happen here, but there's no RAM */
-	{ 0x8080, 0x8080, mrokumei_sound_bank_w },
-MEMORY_END
-
-static PORT_READ_START( mrokumei_sound_readport )
-	{ 0x0000, 0xffff, mrokumei_sound_io_r },
-MEMORY_END
-
-static PORT_WRITE_START( mrokumei_sound_writeport )
-	{ 0x0000, 0xffff, mrokumei_sound_io_w },	/* read address is 16-bit, write address is only 8-bit */
-MEMORY_END
+static ADDRESS_MAP_START( mrokumei_sound_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x0000, 0xffff) AM_READWRITE(mrokumei_sound_io_r, mrokumei_sound_io_w)	/* read address is 16-bit, write address is only 8-bit */
+ADDRESS_MAP_END
 
 /********************************************************************************/
 
-MEMORY_READ_START( reikaids_readmem )
-	{ 0x0000, 0x3fff, MRA_RAM }, /* videoram */
-	{ 0x4000, 0x5fff, MRA_RAM },
-	{ 0x6000, 0x6fff, MRA_RAM }, /* work ram */
-	{ 0x7800, 0x7800, MRA_RAM },
-	{ 0x7801, 0x7801, input_port_0_r },
-	{ 0x7802, 0x7802, input_port_1_r },
-	{ 0x7803, 0x7803, reikaids_io_r },	/* coin, blitter, upd7807*/
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xc000, 0xffff, MRA_ROM },
-MEMORY_END
+ADDRESS_MAP_START( reikaids_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_RAM, reikaids_videoram_w) AM_BASE(&videoram)	/* videoram */
+	AM_RANGE(0x4000, 0x5fff) AM_RAM
+	AM_RANGE(0x6000, 0x6fff) AM_RAM	/* work ram */
+	AM_RANGE(0x7800, 0x7800) AM_RAM	/* behaves as normal RAM */
+	AM_RANGE(0x7801, 0x7801) AM_READ(input_port_0_r)
+	AM_RANGE(0x7802, 0x7802) AM_READ(input_port_1_r)
+	AM_RANGE(0x7803, 0x7803) AM_READ(reikaids_io_r)	/* coin, blitter, upd7807*/
+	AM_RANGE(0x7ff0, 0x7ffd) AM_WRITE(MWA8_RAM) AM_BASE(&homedata_vreg)
+	AM_RANGE(0x7ffe, 0x7ffe) AM_WRITE(reikaids_blitter_bank_w)
+	AM_RANGE(0x7fff, 0x7fff) AM_WRITE(reikaids_blitter_start_w)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0x8000, 0x8000) AM_WRITE(bankswitch_w)
+	AM_RANGE(0x8002, 0x8002) AM_WRITE(reikaids_snd_command_w)
+	AM_RANGE(0x8005, 0x8005) AM_WRITE(reikaids_gfx_bank_w)
+	AM_RANGE(0x8006, 0x8006) AM_WRITE(homedata_blitter_param_w)
+	AM_RANGE(0x8000, 0xffff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0xc000, 0xffff) AM_READ(MRA8_ROM)
+ADDRESS_MAP_END
 
-MEMORY_WRITE_START( reikaids_writemem )
-	{ 0x0000, 0x3fff, reikaids_videoram_w, &videoram },
-	{ 0x4000, 0x5fff, MWA_RAM },
-	{ 0x6000, 0x6fff, MWA_RAM },
-	{ 0x7800, 0x7800, MWA_RAM },	/* behaves as normal RAM */
-	{ 0x7ff0, 0x7ffd, MWA_RAM, &homedata_vreg },
-	{ 0x7ffe, 0x7ffe, reikaids_blitter_bank_w },
-	{ 0x7fff, 0x7fff, reikaids_blitter_start_w },
-	{ 0x8000, 0x8000, bankswitch_w },
-	{ 0x8002, 0x8002, reikaids_snd_command_w },
-	{ 0x8005, 0x8005, reikaids_gfx_bank_w },
-	{ 0x8006, 0x8006, homedata_blitter_param_w },
-	{ 0x8000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( reikaids_upd7807_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xfeff) AM_READWRITE(MRA8_BANK2, MWA8_ROM)	/* External ROM (Banked) */
+	AM_RANGE(0xff00, 0xffff) AM_RAM	/* Internal RAM */
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( reikaids_upd7807_readmem )
-	{ 0x0000, 0xfeff, MRA_BANK2 },	/* External ROM (Banked) */
-	{ 0xff00, 0xffff, MRA_RAM },	/* Internal RAM */
-MEMORY_END
-
-static MEMORY_WRITE_START( reikaids_upd7807_writemem )
-	{ 0x0000, 0xfeff, MWA_ROM },
-	{ 0xff00, 0xffff, MWA_RAM },
-MEMORY_END
-
-static PORT_READ_START( reikaids_upd7807_readport )
-	{ UPD7807_PORTA, UPD7807_PORTA, reikaids_upd7807_porta_r },
-	{ UPD7807_PORTT, UPD7807_PORTT, reikaids_snd_command_r },
-PORT_END
-
-static PORT_WRITE_START( reikaids_upd7807_writeport )
-	{ UPD7807_PORTA, UPD7807_PORTA, reikaids_upd7807_porta_w },
-	{ UPD7807_PORTB, UPD7807_PORTB, DAC_0_signed_data_w },
-	{ UPD7807_PORTC, UPD7807_PORTC, reikaids_upd7807_portc_w },
-PORT_END
+static ADDRESS_MAP_START( reikaids_upd7807_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(UPD7807_PORTA, UPD7807_PORTA) AM_READWRITE(reikaids_upd7807_porta_r, reikaids_upd7807_porta_w)
+	AM_RANGE(UPD7807_PORTT, UPD7807_PORTT) AM_READ(reikaids_snd_command_r)
+	AM_RANGE(UPD7807_PORTB, UPD7807_PORTB) AM_WRITE(DAC_0_signed_data_w)
+	AM_RANGE(UPD7807_PORTC, UPD7807_PORTC) AM_WRITE(reikaids_upd7807_portc_w)
+ADDRESS_MAP_END
 
 
 /**************************************************************************/
 
 
-MEMORY_READ_START( pteacher_readmem )
-	{ 0x0000, 0x3fff, MRA_RAM },
-	{ 0x4000, 0x5fff, MRA_RAM },
-	{ 0x6000, 0x6fff, MRA_RAM }, /* work ram */
-	{ 0x7800, 0x7800, MRA_RAM },
-	{ 0x7801, 0x7801, pteacher_io_r },	/* vblank, visible page*/
-	{ 0x7ff2, 0x7ff2, pteacher_snd_r },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xc000, 0xffff, MRA_ROM },
-MEMORY_END
+ADDRESS_MAP_START( pteacher_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_RAM, pteacher_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0x4000, 0x5fff) AM_READ(MRA8_RAM)
+	AM_RANGE(0x4000, 0x5eff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x5f00, 0x5fff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x6000, 0x6fff) AM_RAM	/* work ram */
+	AM_RANGE(0x7800, 0x7800) AM_RAM	/* behaves as normal RAM */
+	AM_RANGE(0x7801, 0x7801) AM_READ(pteacher_io_r)	/* vblank, visible page*/
+	AM_RANGE(0x7ff0, 0x7ffd) AM_WRITE(MWA8_RAM) AM_BASE(&homedata_vreg)
+	AM_RANGE(0x7ff2, 0x7ff2) AM_READ(pteacher_snd_r)
+	AM_RANGE(0x7fff, 0x7fff) AM_WRITE(pteacher_blitter_start_w)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0x8000, 0x8000) AM_WRITE(bankswitch_w)
+	AM_RANGE(0x8002, 0x8002) AM_WRITE(pteacher_snd_command_w)
+	AM_RANGE(0x8005, 0x8005) AM_WRITE(pteacher_blitter_bank_w)
+	AM_RANGE(0x8006, 0x8006) AM_WRITE(homedata_blitter_param_w)
+	AM_RANGE(0x8007, 0x8007) AM_WRITE(pteacher_gfx_bank_w)
+	AM_RANGE(0x8000, 0xffff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0xc000, 0xffff) AM_READ(MRA8_ROM)
+ADDRESS_MAP_END
 
-MEMORY_WRITE_START( pteacher_writemem )
-	{ 0x0000, 0x3fff, pteacher_videoram_w, &videoram },
-	{ 0x4000, 0x5eff, MWA_RAM },
-	{ 0x5f00, 0x5fff, MWA_RAM },
-	{ 0x6000, 0x6fff, MWA_RAM },
-	{ 0x7800, 0x7800, MWA_RAM },	/* behaves as normal RAM */
-	{ 0x7ff0, 0x7ffd, MWA_RAM, &homedata_vreg },
-	{ 0x7fff, 0x7fff, pteacher_blitter_start_w },
-	{ 0x8000, 0x8000, bankswitch_w },
-	{ 0x8002, 0x8002, pteacher_snd_command_w },
-	{ 0x8005, 0x8005, pteacher_blitter_bank_w },
-	{ 0x8006, 0x8006, homedata_blitter_param_w },
-	{ 0x8007, 0x8007, pteacher_gfx_bank_w },
-	{ 0x8000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( pteacher_upd7807_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0000) AM_WRITE(pteacher_snd_answer_w)
+	AM_RANGE(0x0000, 0xfeff) AM_READWRITE(MRA8_BANK2, MWA8_ROM)	/* External ROM (Banked) */
+	AM_RANGE(0xff00, 0xffff) AM_RAM	/* Internal RAM */
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( pteacher_upd7807_readmem )
-	{ 0x0000, 0xfeff, MRA_BANK2 },	/* External ROM (Banked) */
-	{ 0xff00, 0xffff, MRA_RAM },	/* Internal RAM */
-MEMORY_END
-
-static MEMORY_WRITE_START( pteacher_upd7807_writemem )
-	{ 0x0000, 0x0000, pteacher_snd_answer_w },
-	{ 0x0000, 0xfeff, MWA_ROM },
-	{ 0xff00, 0xffff, MWA_RAM },
-MEMORY_END
-
-static PORT_READ_START( pteacher_upd7807_readport )
-	{ UPD7807_PORTA, UPD7807_PORTA, pteacher_upd7807_porta_r },
-	{ UPD7807_PORTT, UPD7807_PORTT, pteacher_keyboard_r },
-	{ UPD7807_PORTC, UPD7807_PORTC, input_port_1_r },
-PORT_END
-
-static PORT_WRITE_START( pteacher_upd7807_writeport )
-	{ UPD7807_PORTA, UPD7807_PORTA, pteacher_upd7807_porta_w },
-	{ UPD7807_PORTB, UPD7807_PORTB, DAC_0_signed_data_w },
-	{ UPD7807_PORTC, UPD7807_PORTC, pteacher_upd7807_portc_w },
-PORT_END
+static ADDRESS_MAP_START( pteacher_upd7807_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(UPD7807_PORTA, UPD7807_PORTA) AM_READWRITE(pteacher_upd7807_porta_r, pteacher_upd7807_porta_w)
+	AM_RANGE(UPD7807_PORTT, UPD7807_PORTT) AM_READ(pteacher_keyboard_r)
+	AM_RANGE(UPD7807_PORTB, UPD7807_PORTB) AM_WRITE(DAC_0_signed_data_w)
+	AM_RANGE(UPD7807_PORTC, UPD7807_PORTC) AM_READWRITE(input_port_1_r, pteacher_upd7807_portc_w)
+ADDRESS_MAP_END
 
 
 /**************************************************************************/
@@ -1270,13 +1253,15 @@ static MACHINE_DRIVER_START( mrokumei )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6809, 16000000/4)	/* 4MHz ? */
-	MDRV_CPU_MEMORY(mrokumei_readmem,mrokumei_writemem)
+	MDRV_CPU_PROGRAM_MAP(mrokumei_map,0)
 	MDRV_CPU_VBLANK_INT(homedata_irq,1)	/* also triggered by the blitter */
 
 	MDRV_CPU_ADD(Z80, 16000000/4)	/* 4MHz ? */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU | CPU_16BIT_PORT)
-	MDRV_CPU_MEMORY(mrokumei_sound_readmem,mrokumei_sound_writemem)
-	MDRV_CPU_PORTS(mrokumei_sound_readport,mrokumei_sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(mrokumei_sound_map,0)
+	MDRV_CPU_IO_MAP(mrokumei_sound_portmap, 0)
+
+	MDRV_MACHINE_INIT(homedata)
 
 	MDRV_FRAMES_PER_SECOND(59)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -1334,13 +1319,13 @@ static MACHINE_DRIVER_START( reikaids )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6809, 16000000/4)	/* 4MHz ? */
-	MDRV_CPU_MEMORY(reikaids_readmem,reikaids_writemem)
+	MDRV_CPU_PROGRAM_MAP(reikaids_map,0)
 	MDRV_CPU_VBLANK_INT(homedata_irq,1)	/* also triggered by the blitter */
 
 	MDRV_CPU_ADD(UPD7807, 8000000)	/* ??? MHz (max speed for the 7807 is 12MHz) */
 	MDRV_CPU_CONFIG(cpu_config)
-	MDRV_CPU_MEMORY(reikaids_upd7807_readmem,reikaids_upd7807_writemem)
-	MDRV_CPU_PORTS(reikaids_upd7807_readport,reikaids_upd7807_writeport)
+	MDRV_CPU_PROGRAM_MAP(reikaids_upd7807_map, 0)
+	MDRV_CPU_IO_MAP(reikaids_upd7807_portmap, 0)
 	MDRV_CPU_VBLANK_INT(upd7807_irq,1)
 
 	MDRV_INTERLEAVE(500)	/* very high interleave required to sync for startup tests*/
@@ -1374,13 +1359,13 @@ static MACHINE_DRIVER_START( pteacher )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6809, 16000000/4)	/* 4MHz ? */
-	MDRV_CPU_MEMORY(pteacher_readmem,pteacher_writemem)
+	MDRV_CPU_PROGRAM_MAP(pteacher_map,0)
 	MDRV_CPU_VBLANK_INT(homedata_irq,1)	/* also triggered by the blitter */
 
 	MDRV_CPU_ADD_TAG("sound", UPD7807, 9000000)	/* 9MHz ? */
 	MDRV_CPU_CONFIG(cpu_config)
-	MDRV_CPU_MEMORY(pteacher_upd7807_readmem,pteacher_upd7807_writemem)
-	MDRV_CPU_PORTS(pteacher_upd7807_readport,pteacher_upd7807_writeport)
+	MDRV_CPU_PROGRAM_MAP(pteacher_upd7807_map, 0)
+	MDRV_CPU_IO_MAP(pteacher_upd7807_portmap, 0)
 	MDRV_CPU_VBLANK_INT(upd7807_irq,1)
 
 	MDRV_INTERLEAVE(100)	/* should be enough*/
@@ -1829,15 +1814,15 @@ static DRIVER_INIT( jogakuen )
 	/* it seems that Mahjong Jogakuen runs on the same board as the others,
 	   but with just these two addresses swapped. Instead of creating a new
 	   MachineDriver, I just fix them here. */
-	install_mem_write_handler(0, 0x8007, 0x8007, pteacher_blitter_bank_w);
-	install_mem_write_handler(0, 0x8005, 0x8005, pteacher_gfx_bank_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_PROGRAM, 0x8007, 0x8007, 0, 0, pteacher_blitter_bank_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_PROGRAM, 0x8005, 0x8005, 0, 0, pteacher_gfx_bank_w);
 }
 
 static DRIVER_INIT( mjikaga )
 {
 	/* Mahjong Ikagadesuka is different as well. */
-	install_mem_read_handler(0, 0x7802, 0x7802, pteacher_snd_r);
-	install_mem_write_handler(1, 0x0123, 0x0123, pteacher_snd_answer_w);
+	memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM, 0x7802, 0x7802, 0, 0, pteacher_snd_r);
+	memory_install_write8_handler(1, ADDRESS_SPACE_PROGRAM, 0x0123, 0x0123, 0, 0, pteacher_snd_answer_w);
 }
 
 static DRIVER_INIT( reikaids )

@@ -38,7 +38,7 @@
 #define I8051_CLOCK_DIVIDER		12
 
 /****************************************************************************
- *  Input lines (use with cpu_set_irq_line)
+ *  Input lines (use with cpunum_set_input_line)
  *  INT0/INT1 follow the TCON IT0/IT1 setting (edge or level);
  *  T0/T1 count 0->1 transitions when the timer is in counter mode,
  *  so drive them with PULSE_LINE.
@@ -76,41 +76,16 @@ enum
  ****************************************************************************/
 extern int i8051_ICount;
 
-extern void i8051_init(void);
-extern void i8051_reset(void *param);
-extern void i8051_exit(void);
-extern int i8051_execute(int cycles);
-extern unsigned i8051_get_context(void *dst);
-extern void i8051_set_context(void *src);
-extern unsigned i8051_get_reg(int regnum);
-extern void i8051_set_reg(int regnum, unsigned val);
-extern void i8051_set_irq_line(int irqline, int state);
-extern void i8051_set_irq_callback(int (*callback)(int irqline));
-extern const char *i8051_info(void *context, int regnum);
-extern unsigned i8051_dasm(char *buffer, unsigned pc);
+void i8051_get_info(UINT32 state, union cpuinfo *info);
 
 /* External data memory (MOVX). Called from MACHINE_INIT; cpunum is the MCU's
    CPU index. Unmapped reads return 0xff, unmapped writes are dropped. */
-extern void i8051_set_movx_handlers(int cpunum, read8_handler rd, write8_handler wr);
 
 /* Serial port hooks (optional). */
 extern void i8051_set_serial_tx_callback(int cpunum, void (*callback)(int data));
 extern void i8051_set_serial_rx_callback(int cpunum, int (*callback)(void));
 
-/* The 8052: 256 bytes of internal RAM, timer 2 and its interrupt */
-#define i8052_ICount i8051_ICount
-#define i8052_init i8051_init
-extern void i8052_reset(void *param);
-#define i8052_exit i8051_exit
-#define i8052_execute i8051_execute
-#define i8052_get_context i8051_get_context
-#define i8052_set_context i8051_set_context
-#define i8052_get_reg i8051_get_reg
-#define i8052_set_reg i8051_set_reg
-#define i8052_set_irq_line i8051_set_irq_line
-#define i8052_set_irq_callback i8051_set_irq_callback
-extern const char *i8052_info(void *context, int regnum);
-#define i8052_dasm i8051_dasm
+void i8052_get_info(UINT32 state, union cpuinfo *info);
 
 /* The 8751 is an 8051 with internal EPROM: the driver loads the dump in the
    MCU's CPU region exactly as for the 8051. */

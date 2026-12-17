@@ -7,6 +7,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "cpu/m6809/m6809.h"
 #include "cpu/m68000/m68000.h"
@@ -129,30 +130,30 @@ static int decrypt(int const param1, int const param2, int const enc_prev_word, 
 	return BITSWAP16(res, 2,6,0,11,14,12,7,10,5,4,8,3,9,1,13,15);
 }
 
+static int gaelco_lastpc, gaelco_lastoffset, gaelco_lastencword, gaelco_lastdecword;
+
 UINT16 gaelco_decrypt(int offset, int data, int param1, int param2)
 {
-	static int lastpc, lastoffset, lastencword, lastdecword;
-
 	int thispc = activecpu_get_pc();
 
 	/* check if 2nd half of 32 bit */
-	if(lastpc == thispc && offset == lastoffset + 1)
+	if(gaelco_lastpc == thispc && offset == gaelco_lastoffset + 1)
 	{
-		lastpc = 0;
-		data = decrypt(param1, param2, lastencword, lastdecword, data);
+		gaelco_lastpc = 0;
+		data = decrypt(param1, param2, gaelco_lastencword, gaelco_lastdecword, data);
 	}
 	else
 	{
 		/* code as 1st word */
 
-		lastpc = thispc;
-		lastoffset = offset;
-		lastencword = data;
+		gaelco_lastpc = thispc;
+		gaelco_lastoffset = offset;
+		gaelco_lastencword = data;
 
 		/* high word returned */
 		data = decrypt(param1, param2, 0, 0, data);
 
-		lastdecword = data;
+		gaelco_lastdecword = data;
 	}
 
 	return data;
@@ -196,25 +197,11 @@ VIDEO_START( bigkarnk );
 VIDEO_UPDATE( bigkarnk );
 
 
-static MEMORY_READ16_START( bigkarnk_readmem )
-	{ 0x000000, 0x07ffff, MRA16_ROM },			/* ROM */
-	{ 0x100000, 0x101fff, MRA16_RAM },			/* Video RAM */
-	{ 0x102000, 0x103fff, MRA16_RAM },			/* Screen RAM */
-	{ 0x200000, 0x2007ff, MRA16_RAM },			/* Palette */
-	{ 0x440000, 0x440fff, MRA16_RAM },			/* Sprite RAM */
-	{ 0x700000, 0x700001, input_port_0_word_r },/* DIPSW #1 */
-	{ 0x700002, 0x700003, input_port_1_word_r },/* DIPSW #2 */
-	{ 0x700004, 0x700005, input_port_2_word_r },/* INPUT #1 */
-	{ 0x700006, 0x700007, input_port_3_word_r },/* INPUT #2 */
-	{ 0x700008, 0x700009, input_port_4_word_r },/* Service + Test */
-	{ 0xff8000, 0xffffff, MRA16_RAM },			/* Work RAM */
-MEMORY_END
-
 WRITE16_HANDLER( bigkarnk_sound_command_w )
 {
 	if (ACCESSING_LSB){
 		soundlatch_w(0,data & 0xff);
-		cpu_set_irq_line(1,M6809_FIRQ_LINE,HOLD_LINE);
+		cpunum_set_input_line(1,M6809_FIRQ_LINE,HOLD_LINE);
 	}
 }
 
@@ -234,36 +221,36 @@ WRITE16_HANDLER( bigkarnk_coin_w )
 	}
 }
 
-static MEMORY_WRITE16_START( bigkarnk_writemem )
-	{ 0x000000, 0x07ffff, MWA16_ROM },								/* ROM */
-	{ 0x100000, 0x101fff, gaelco_vram_w, &gaelco_videoram },		/* Video RAM */
-	{ 0x102000, 0x103fff, MWA16_RAM },								/* Screen RAM */
-	{ 0x108000, 0x108007, MWA16_RAM, &gaelco_vregs },				/* Video Registers */
+static ADDRESS_MAP_START( bigkarnk_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* ROM */
+	AM_RANGE(0x100000, 0x101fff) AM_READWRITE(MRA16_RAM, gaelco_vram_w) AM_BASE(&gaelco_videoram)	/* Video RAM */
+	AM_RANGE(0x102000, 0x103fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Screen RAM */
+	AM_RANGE(0x108000, 0x108007) AM_WRITE(MWA16_RAM) AM_BASE(&gaelco_vregs)				/* Video Registers */
 /*	{ 0x10800c, 0x10800d, watchdog_reset_w },						 // INT 6 ACK/Watchdog timer /*/
-	{ 0x200000, 0x2007ff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 },/* Palette */
-	{ 0x440000, 0x440fff, MWA16_RAM, &gaelco_spriteram },			/* Sprite RAM */
-	{ 0x70000e, 0x70000f, bigkarnk_sound_command_w },				/* Triggers a FIRQ on the sound CPU */
-	{ 0x70000a, 0x70003b, bigkarnk_coin_w },						/* Coin Counters + Coin Lockout */
-	{ 0xff8000, 0xffffff, MWA16_RAM },								/* Work RAM */
-MEMORY_END
+	AM_RANGE(0x200000, 0x2007ff) AM_READWRITE(MRA16_RAM, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)	/* Palette */
+	AM_RANGE(0x440000, 0x440fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&gaelco_spriteram)	/* Sprite RAM */
+	AM_RANGE(0x700000, 0x700001) AM_READ(input_port_0_word_r)/* DIPSW #1 */
+	AM_RANGE(0x700002, 0x700003) AM_READ(input_port_1_word_r)/* DIPSW #2 */
+	AM_RANGE(0x700004, 0x700005) AM_READ(input_port_2_word_r)/* INPUT #1 */
+	AM_RANGE(0x700006, 0x700007) AM_READ(input_port_3_word_r)/* INPUT #2 */
+	AM_RANGE(0x700008, 0x700009) AM_READ(input_port_4_word_r)/* Service + Test */
+	AM_RANGE(0x70000e, 0x70000f) AM_WRITE(bigkarnk_sound_command_w)				/* Triggers a FIRQ on the sound CPU */
+	AM_RANGE(0x70000a, 0x70003b) AM_WRITE(bigkarnk_coin_w)						/* Coin Counters + Coin Lockout */
+	AM_RANGE(0xff8000, 0xffffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Work RAM */
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( bigkarnk_readmem_snd )
-	{ 0x0000, 0x07ff, MRA_RAM },				/* RAM */
-	{ 0x0800, 0x0801, OKIM6295_status_0_r },	/* OKI6295 */
-	{ 0x0a00, 0x0a00, YM3812_status_port_0_r },	/* YM3812 */
-	{ 0x0b00, 0x0b00, soundlatch_r },			/* Sound latch */
-	{ 0x0c00, 0xffff, MRA_ROM },				/* ROM */
-MEMORY_END
-
-static MEMORY_WRITE_START( bigkarnk_writemem_snd )
-	{ 0x0000, 0x07ff, MWA_RAM },				/* RAM */
-	{ 0x0800, 0x0800, OKIM6295_data_0_w },		/* OKI6295 */
-/*	{ 0x0900, 0x0900, MWA_NOP },				 // enable sound output? /*/
-	{ 0x0a00, 0x0a00, YM3812_control_port_0_w },/* YM3812 */
-	{ 0x0a01, 0x0a01, YM3812_write_port_0_w },	/* YM3812 */
-	{ 0x0c00, 0xffff, MWA_ROM },				/* ROM */
-MEMORY_END
+static ADDRESS_MAP_START( bigkarnk_map_snd, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x07ff) AM_RAM	/* RAM */
+	AM_RANGE(0x0800, 0x0801) AM_READ(OKIM6295_status_0_r)	/* OKI6295 */
+	AM_RANGE(0x0800, 0x0800) AM_WRITE(OKIM6295_data_0_w)		/* OKI6295 */
+/*	{ 0x0900, 0x0900, MWA8_NOP },				 // enable sound output? /*/
+	AM_RANGE(0x0a00, 0x0a00) AM_READWRITE(YM3812_status_port_0_r, YM3812_control_port_0_w)	/* YM3812 */
+	AM_RANGE(0x0a01, 0x0a01) AM_WRITE(YM3812_write_port_0_w)	/* YM3812 */
+	AM_RANGE(0x0b00, 0x0b00) AM_READ(soundlatch_r)			/* Sound latch */
+	AM_RANGE(0x0c00, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* ROM */
+	AM_RANGE(0x0801, 0x09ff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 INPUT_PORTS_START( bigkarnk )
 	PORT_START	/* DSW #1 */
@@ -371,12 +358,12 @@ static MACHINE_DRIVER_START( bigkarnk )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 10000000)	/* MC68000P10, 10 MHz */
-	MDRV_CPU_MEMORY(bigkarnk_readmem,bigkarnk_writemem)
+	MDRV_CPU_PROGRAM_MAP(bigkarnk_map, 0)
 	MDRV_CPU_VBLANK_INT(irq6_line_hold,1)
 
 	MDRV_CPU_ADD(M6809, 8867000/4)	/* 68B09, 2.21675 MHz? */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(bigkarnk_readmem_snd,bigkarnk_writemem_snd)
+	MDRV_CPU_PROGRAM_MAP(bigkarnk_map_snd, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -429,41 +416,52 @@ VIDEO_START( maniacsq );
 VIDEO_UPDATE( maniacsq );
 
 
-static MEMORY_READ16_START( maniacsq_readmem )
-	{ 0x000000, 0x0fffff, MRA16_ROM },			/* ROM */
-	{ 0x100000, 0x101fff, MRA16_RAM },			/* Video RAM */
-	{ 0x102000, 0x103fff, MRA16_RAM },			/* Screen RAM */
-	{ 0x200000, 0x2007ff, MRA16_RAM },			/* Palette */
-	{ 0x440000, 0x440fff, MRA16_RAM },			/* Sprite RAM */
-	{ 0x700000, 0x700001, input_port_0_word_r },/* DIPSW #2 */
-	{ 0x700002, 0x700003, input_port_1_word_r },/* DIPSW #1 */
-	{ 0x700004, 0x700005, input_port_2_word_r },/* INPUT #1 */
-	{ 0x700006, 0x700007, input_port_3_word_r },/* INPUT #2 */
-	{ 0x70000e, 0x70000f, OKIM6295_status_0_lsb_r },/* OKI6295 status register */
-	{ 0xff0000, 0xffffff, MRA16_RAM },			/* Work RAM */
-MEMORY_END
+static int gaelco_okibank = -1;
 
 static WRITE16_HANDLER( OKIM6295_bankswitch_w )
 {
 	unsigned char *RAM = memory_region(REGION_SOUND1);
 
 	if (ACCESSING_LSB){
+		gaelco_okibank = data & 0x0f;
 		memcpy(&RAM[0x30000], &RAM[0x40000 + (data & 0x0f)*0x10000], 0x10000);
 	}
 }
 
-static MEMORY_WRITE16_START( maniacsq_writemem )
-	{ 0x000000, 0x0fffff, MWA16_ROM },								/* ROM */
-	{ 0x100000, 0x101fff, gaelco_vram_w, &gaelco_videoram },		/* Video RAM */
-	{ 0x102000, 0x103fff, MWA16_RAM },						        /* Screen RAM */
-	{ 0x108000, 0x108007, MWA16_RAM, &gaelco_vregs },				/* Video Registers */
+static void gaelco_postload(void)
+{
+	unsigned char *RAM = memory_region(REGION_SOUND1);
+
+	if (gaelco_okibank >= 0)
+		memcpy(&RAM[0x30000], &RAM[0x40000 + gaelco_okibank*0x10000], 0x10000);
+}
+
+void gaelco_driver_register_state(void)
+{
+	state_save_register_int("gaelco", 0, "okibank", &gaelco_okibank);
+	state_save_register_int("gaelco", 0, "lastpc", &gaelco_lastpc);
+	state_save_register_int("gaelco", 0, "lastoffset", &gaelco_lastoffset);
+	state_save_register_int("gaelco", 0, "lastencword", &gaelco_lastencword);
+	state_save_register_int("gaelco", 0, "lastdecword", &gaelco_lastdecword);
+	state_save_register_func_postload(gaelco_postload);
+}
+
+static ADDRESS_MAP_START( maniacsq_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* ROM */
+	AM_RANGE(0x100000, 0x101fff) AM_READWRITE(MRA16_RAM, gaelco_vram_w) AM_BASE(&gaelco_videoram)	/* Video RAM */
+	AM_RANGE(0x102000, 0x103fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Screen RAM */
+	AM_RANGE(0x108000, 0x108007) AM_WRITE(MWA16_RAM) AM_BASE(&gaelco_vregs)				/* Video Registers */
 /*	{ 0x10800c, 0x10800d, watchdog_reset_w },						 // INT 6 ACK/Watchdog timer /*/
-	{ 0x200000, 0x2007ff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 },/* Palette */
-	{ 0x440000, 0x440fff, MWA16_RAM, &gaelco_spriteram },			/* Sprite RAM */
-	{ 0x70000c, 0x70000d, OKIM6295_bankswitch_w },					/* OKI6295 bankswitch */
-	{ 0x70000e, 0x70000f, OKIM6295_data_0_lsb_w },					/* OKI6295 data register */
-	{ 0xff0000, 0xffffff, MWA16_RAM },								/* Work RAM */
-MEMORY_END
+	AM_RANGE(0x200000, 0x2007ff) AM_READWRITE(MRA16_RAM, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)	/* Palette */
+	AM_RANGE(0x440000, 0x440fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&gaelco_spriteram)	/* Sprite RAM */
+	AM_RANGE(0x700000, 0x700001) AM_READ(input_port_0_word_r)/* DIPSW #2 */
+	AM_RANGE(0x700002, 0x700003) AM_READ(input_port_1_word_r)/* DIPSW #1 */
+	AM_RANGE(0x700004, 0x700005) AM_READ(input_port_2_word_r)/* INPUT #1 */
+	AM_RANGE(0x700006, 0x700007) AM_READ(input_port_3_word_r)/* INPUT #2 */
+	AM_RANGE(0x70000c, 0x70000d) AM_WRITE(OKIM6295_bankswitch_w)					/* OKI6295 bankswitch */
+	AM_RANGE(0x70000e, 0x70000f) AM_READWRITE(OKIM6295_status_0_lsb_r, OKIM6295_data_0_lsb_w)	/* OKI6295 status register */ /* OKI6295 data register */
+	AM_RANGE(0xff0000, 0xffffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Work RAM */
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( maniacsq )
@@ -631,52 +629,27 @@ static WRITE16_HANDLER(gaelco_encrypted_w)
 	COMBINE_DATA(&gaelco_screen[offset]);
 }
 
-static MEMORY_READ16_START( squash_readmem )
-    { 0x000000, 0x0fffff, MRA16_ROM },			        /* ROM */
-	{ 0x100000, 0x101fff, MRA16_RAM },			        /* Video RAM */
-    { 0x102000, 0x103fff, MRA16_RAM },			        /* Screen RAM */
-    { 0x200000, 0x2007ff, MRA16_RAM },			        /* Palette */
-	{ 0x440000, 0x440fff, MRA16_RAM },			        /* Sprite RAM */
-	{ 0x700000, 0x700001, input_port_0_word_r },        /* DIPSW #2 */
-	{ 0x700002, 0x700003, input_port_1_word_r },        /* DIPSW #1 */
-	{ 0x700004, 0x700005, input_port_2_word_r },        /* INPUT #1 */
-	{ 0x700006, 0x700007, input_port_3_word_r },        /* INPUT #2 */
-	{ 0x70000e, 0x70000f, OKIM6295_status_0_lsb_r },    /* OKI6295 status register */
-	{ 0xff0000, 0xffffff, MRA16_RAM },			        /* Work RAM */
-MEMORY_END
-
-
-static MEMORY_WRITE16_START( squash_writemem )
-    { 0x000000, 0x0fffff, MWA16_ROM },								     /* ROM */
-	{ 0x100000, 0x101fff, gaelco_vram_encrypted_w, &gaelco_videoram },	 /* Video RAM */
-	{ 0x102000, 0x103fff, gaelco_encrypted_w, &gaelco_screen },			 /* Screen RAM */
-	{ 0x108000, 0x108007, MWA16_RAM, &gaelco_vregs },			         /* Video Registers */
+static ADDRESS_MAP_START( squash_map, ADDRESS_SPACE_PROGRAM, 16 )
+    AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* ROM */
+    AM_RANGE(0x100000, 0x101fff) AM_READWRITE(MRA16_RAM, gaelco_vram_encrypted_w) AM_BASE(&gaelco_videoram)	/* Video RAM */
+    AM_RANGE(0x102000, 0x103fff) AM_READWRITE(MRA16_RAM, gaelco_encrypted_w) AM_BASE(&gaelco_screen)	/* Screen RAM */
+	AM_RANGE(0x108000, 0x108007) AM_WRITE(MWA16_RAM) AM_BASE(&gaelco_vregs)			         /* Video Registers */
 /*	{ 0x10800c, 0x10800d, watchdog_reset_w },					         // INT 6 ACK/Watchdog timer /*/
-    { 0x200000, 0x2007ff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 }, /* Palette */
-	{ 0x440000, 0x440fff, MWA16_RAM, &gaelco_spriteram },			     /* Sprite RAM */
-	{ 0x70000c, 0x70000d, OKIM6295_bankswitch_w },					     /* OKI6295 bankswitch */
-	{ 0x70000e, 0x70000f, OKIM6295_data_0_lsb_w },					     /* OKI6295 data register */
-	{ 0xff0000, 0xffffff, MWA16_RAM },								     /* Work RAM */
-MEMORY_END
+    AM_RANGE(0x200000, 0x2007ff) AM_READWRITE(MRA16_RAM, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)	/* Palette */
+    AM_RANGE(0x440000, 0x440fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&gaelco_spriteram)	/* Sprite RAM */
+	AM_RANGE(0x700000, 0x700001) AM_READ(input_port_0_word_r)        /* DIPSW #2 */
+	AM_RANGE(0x700002, 0x700003) AM_READ(input_port_1_word_r)        /* DIPSW #1 */
+	AM_RANGE(0x700004, 0x700005) AM_READ(input_port_2_word_r)        /* INPUT #1 */
+	AM_RANGE(0x700006, 0x700007) AM_READ(input_port_3_word_r)        /* INPUT #2 */
+	AM_RANGE(0x70000c, 0x70000d) AM_WRITE(OKIM6295_bankswitch_w)					     /* OKI6295 bankswitch */
+    AM_RANGE(0x70000e, 0x70000f) AM_READWRITE(OKIM6295_status_0_lsb_r, OKIM6295_data_0_lsb_w)	/* OKI6295 status register */ /* OKI6295 data register */
+    AM_RANGE(0xff0000, 0xffffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Work RAM */
+ADDRESS_MAP_END
 
 
 /*============================================================================
 					THUNDER HOOP
 ============================================================================*/
-
-static MEMORY_READ16_START( thoop_readmem )
-    { 0x000000, 0x0fffff, MRA16_ROM },			/* ROM */
-	{ 0x100000, 0x101fff, MRA16_RAM },			/* Video RAM */
-	{ 0x102000, 0x103fff, MRA16_RAM },			/* Screen RAM */
-	{ 0x200000, 0x2007ff, MRA16_RAM },			/* Palette */
-	{ 0x440000, 0x440fff, MRA16_RAM },		/* Sprite RAM */
-	{ 0x700000, 0x700001, input_port_0_word_r },/* DIPSW #2 */
-	{ 0x700002, 0x700003, input_port_1_word_r },/* DIPSW #1 */
-	{ 0x700004, 0x700005, input_port_2_word_r },/* INPUT #1 */
-	{ 0x700006, 0x700007, input_port_3_word_r },/* INPUT #2 */
-	{ 0x70000e, 0x70000f, OKIM6295_status_0_lsb_r },/* OKI6295 status register */
-	{ 0xff0000, 0xffffff, MRA16_RAM },		/* Work RAM */
-MEMORY_END
 
 static WRITE16_HANDLER( thoop_vram_encrypted_w )
 {
@@ -692,18 +665,22 @@ static WRITE16_HANDLER(thoop_encrypted_w)
 	COMBINE_DATA(&gaelco_screen[offset]);
 }
 
-static MEMORY_WRITE16_START( thoop_writemem )
-    { 0x000000, 0x0fffff, MWA16_ROM },							/* ROM */
-	{ 0x100000, 0x101fff, thoop_vram_encrypted_w, &gaelco_videoram },	/* Video RAM */
-	{ 0x102000, 0x103fff, thoop_encrypted_w, &gaelco_screen },								/* Screen RAM */
-	{ 0x108000, 0x108007, MWA16_RAM, &gaelco_vregs },		/* Video Registers */
+static ADDRESS_MAP_START( thoop_map, ADDRESS_SPACE_PROGRAM, 16 )
+    AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* ROM */
+    AM_RANGE(0x100000, 0x101fff) AM_READWRITE(MRA16_RAM, thoop_vram_encrypted_w) AM_BASE(&gaelco_videoram)	/* Video RAM */
+    AM_RANGE(0x102000, 0x103fff) AM_READWRITE(MRA16_RAM, thoop_encrypted_w) AM_BASE(&gaelco_screen)	/* Screen RAM */
+	AM_RANGE(0x108000, 0x108007) AM_WRITE(MWA16_RAM) AM_BASE(&gaelco_vregs)		/* Video Registers */
 /*	{ 0x10800c, 0x10800d, watchdog_reset_w },					 // INT 6 ACK/Watchdog timer /*/
-	{ 0x200000, 0x2007ff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 },/* Palette */
-	{ 0x440000, 0x440fff, MWA16_RAM, &gaelco_spriteram },		/* Sprite RAM */
-	{ 0x70000c, 0x70000d, OKIM6295_bankswitch_w },					/* OKI6295 bankswitch */
-    { 0x70000e, 0x70000f, OKIM6295_data_0_lsb_w },					/* OKI6295 data register */
-	{ 0xff0000, 0xffffff, MWA16_RAM },							/* Work RAM */
-MEMORY_END
+    AM_RANGE(0x200000, 0x2007ff) AM_READWRITE(MRA16_RAM, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)	/* Palette */
+    AM_RANGE(0x440000, 0x440fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&gaelco_spriteram)	/* Sprite RAM */
+	AM_RANGE(0x700000, 0x700001) AM_READ(input_port_0_word_r)/* DIPSW #2 */
+	AM_RANGE(0x700002, 0x700003) AM_READ(input_port_1_word_r)/* DIPSW #1 */
+	AM_RANGE(0x700004, 0x700005) AM_READ(input_port_2_word_r)/* INPUT #1 */
+	AM_RANGE(0x700006, 0x700007) AM_READ(input_port_3_word_r)/* INPUT #2 */
+	AM_RANGE(0x70000c, 0x70000d) AM_WRITE(OKIM6295_bankswitch_w)					/* OKI6295 bankswitch */
+    AM_RANGE(0x70000e, 0x70000f) AM_READWRITE(OKIM6295_status_0_lsb_r, OKIM6295_data_0_lsb_w)	/* OKI6295 status register */ /* OKI6295 data register */
+    AM_RANGE(0xff0000, 0xffffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Work RAM */
+ADDRESS_MAP_END
 
 INPUT_PORTS_START( squash )
 	PORT_START /* dip 0 */
@@ -883,7 +860,7 @@ static MACHINE_DRIVER_START( maniacsq )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000,24000000/2)			/* 12 MHz */
-	MDRV_CPU_MEMORY(maniacsq_readmem,maniacsq_writemem)
+	MDRV_CPU_PROGRAM_MAP(maniacsq_map, 0)
 	MDRV_CPU_VBLANK_INT(irq6_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -907,7 +884,7 @@ static MACHINE_DRIVER_START( squash )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 12000000)	/* MC68000P12, 12 MHz */
-	MDRV_CPU_MEMORY(squash_readmem,squash_writemem)
+	MDRV_CPU_PROGRAM_MAP(squash_map, 0)
 	MDRV_CPU_VBLANK_INT(irq6_line_hold,1)
 
   MDRV_FRAMES_PER_SECOND(57.42)
@@ -932,7 +909,7 @@ static MACHINE_DRIVER_START( thoop )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 12000000)	/* MC68000P12, 12 MHz */
-	MDRV_CPU_MEMORY(thoop_readmem,thoop_writemem)
+	MDRV_CPU_PROGRAM_MAP(thoop_map, 0)
 	MDRV_CPU_VBLANK_INT(irq6_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(57.42)

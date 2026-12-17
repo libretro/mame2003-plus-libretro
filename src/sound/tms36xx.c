@@ -1,4 +1,5 @@
 #include "driver.h"
+#include "state.h"
 
 #define VMIN	0x0000
 #define VMAX	0x7fff
@@ -527,6 +528,21 @@ int tms36xx_sh_start(const struct MachineSound *msound)
 			tms->decay[0], tms->decay[1], tms->decay[2],
 			tms->decay[3], tms->decay[4], tms->decay[5]);
     log_cb(RETRO_LOG_DEBUG, LOGPRE "%s speed         %d\n", name, tms->speed);
+
+		state_save_register_int("tms36xx", i, "octave", &tms->octave);
+		state_save_register_int("tms36xx", i, "tune_counter", &tms->tune_counter);
+		state_save_register_int("tms36xx", i, "note_counter", &tms->note_counter);
+		state_save_register_int("tms36xx", i, "voices", &tms->voices);
+		state_save_register_int("tms36xx", i, "shift", &tms->shift);
+		state_save_register_INT32("tms36xx", i, "vol", tms->vol, 12);
+		state_save_register_INT32("tms36xx", i, "vol_counter", tms->vol_counter, 12);
+		state_save_register_INT32("tms36xx", i, "counter", tms->counter, 12);
+		state_save_register_INT32("tms36xx", i, "frequency", tms->frequency, 12);
+		state_save_register_int("tms36xx", i, "output", &tms->output);
+		state_save_register_int("tms36xx", i, "enable", &tms->enable);
+		state_save_register_int("tms36xx", i, "tune_num", &tms->tune_num);
+		state_save_register_int("tms36xx", i, "tune_ofs", &tms->tune_ofs);
+		state_save_register_int("tms36xx", i, "tune_max", &tms->tune_max);
     }
     return 0;
 }

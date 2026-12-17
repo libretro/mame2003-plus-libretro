@@ -26,6 +26,7 @@ Note:	if MAME_DEBUG is defined, pressing Z with:
 ***************************************************************************/
 
 #include "vidhrdw/generic.h"
+#include "state.h"
 #include "paradise.h"
 
 /* Variables that driver has access to: */
@@ -37,19 +38,19 @@ int paradise_sprite_inc;
 
 static data8_t paradise_palbank, paradise_priority;
 
-WRITE_HANDLER( paradise_flipscreen_w )
+WRITE8_HANDLER( paradise_flipscreen_w )
 {
 	flip_screen_set(data ? 0 : 1);
 }
 
-WRITE_HANDLER( tgtball_flipscreen_w )
+WRITE8_HANDLER( tgtball_flipscreen_w )
 {
 	flip_screen_set(data ? 1 : 0);
 }
 
 
 /* 800 bytes for red, followed by 800 bytes for green & 800 bytes for blue */
-WRITE_HANDLER( paradise_palette_w )
+WRITE8_HANDLER( paradise_palette_w )
 {
 	paletteram[offset] = data;
 	offset %= 0x800;
@@ -72,7 +73,7 @@ WRITE_HANDLER( paradise_palette_w )
 static struct tilemap *tilemap_0,*tilemap_1,*tilemap_2;
 
 /* Background */
-WRITE_HANDLER( paradise_vram_0_w )
+WRITE8_HANDLER( paradise_vram_0_w )
 {
 	if (paradise_vram_0[offset] != data)
 	{
@@ -82,7 +83,7 @@ WRITE_HANDLER( paradise_vram_0_w )
 }
 
 /* 16 color tiles with paradise_palbank as color code */
-WRITE_HANDLER( paradise_palbank_w )
+WRITE8_HANDLER( paradise_palbank_w )
 {
 	int i;
 	int bank1 = (data & 0x0e) | 1;
@@ -107,7 +108,7 @@ static void get_tile_info_0( int tile_index )
 
 
 /* Midground */
-WRITE_HANDLER( paradise_vram_1_w )
+WRITE8_HANDLER( paradise_vram_1_w )
 {
 	if (paradise_vram_1[offset] != data)
 	{
@@ -124,7 +125,7 @@ static void get_tile_info_1( int tile_index )
 
 
 /* Foreground */
-WRITE_HANDLER( paradise_vram_2_w )
+WRITE8_HANDLER( paradise_vram_2_w )
 {
 	if (paradise_vram_2[offset] != data)
 	{
@@ -141,7 +142,7 @@ static void get_tile_info_2( int tile_index )
 
 /* 256 x 256 bitmap. 4 bits per pixel so every byte encodes 2 pixels */
 
-WRITE_HANDLER( paradise_pixmap_w )
+WRITE8_HANDLER( paradise_pixmap_w )
 {
 	int x,y;
 
@@ -160,6 +161,22 @@ WRITE_HANDLER( paradise_pixmap_w )
 							Vide Hardware Init
 
 ***************************************************************************/
+
+void paradise_driver_register_state(void);
+
+static void paradise_video_postload(void)
+{
+	int offset;
+	for (offset = 0; offset < 0x8000; offset++)
+	{
+		int x = (offset & 0x7f) << 1, y = offset >> 7;
+		plot_pixel(tmpbitmap, x+0,y, 0x80f - (videoram[offset] >> 4));
+		plot_pixel(tmpbitmap, x+1,y, 0x80f - (videoram[offset] & 0x0f));
+	}
+	tilemap_mark_all_tiles_dirty(tilemap_0);
+	tilemap_mark_all_tiles_dirty(tilemap_1);
+	tilemap_mark_all_tiles_dirty(tilemap_2);
+}
 
 VIDEO_START( paradise )
 {
@@ -182,10 +199,19 @@ VIDEO_START( paradise )
 
 	if (!tilemap_0 || !tilemap_1 || !tilemap_2 || !tmpbitmap || !paletteram || !videoram)
 		return 1;
+	memset(paletteram, 0, 0x1800);
+	memset(videoram, 0, 0x8000);
 
 	tilemap_set_transparent_pen(tilemap_0,0x0f);
 	tilemap_set_transparent_pen(tilemap_1,0xff);
 	tilemap_set_transparent_pen(tilemap_2,0xff);
+
+	state_save_register_UINT8("paradise_vid", 0, "paletteram", paletteram, 0x1800);
+	state_save_register_UINT8("paradise_vid", 0, "pixmap", videoram, 0x8000);
+	state_save_register_UINT8("paradise_vid", 0, "palbank", &paradise_palbank, 1);
+	state_save_register_UINT8("paradise_vid", 0, "priority", &paradise_priority, 1);
+	state_save_register_func_postload(paradise_video_postload);
+	paradise_driver_register_state();
 	return 0;
 }
 
@@ -197,7 +223,7 @@ VIDEO_START( paradise )
 ***************************************************************************/
 
 /* Sprites / Layers priority */
-WRITE_HANDLER( paradise_priority_w )
+WRITE8_HANDLER( paradise_priority_w )
 {
 	paradise_priority = data;
 }

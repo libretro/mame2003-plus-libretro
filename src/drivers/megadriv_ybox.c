@@ -155,30 +155,30 @@ static struct OKIM6295interface ybox_m6295_intf =
 
 /* the base map of the board (MAME's puckpkmn_base_map) */
 #define YBOX_READ_BASE \
-	{ 0x000000, 0x3fffff, MRA16_ROM },					/* Main 68k Program Roms */ \
-	{ 0x700010, 0x700011, input_port_0_word_r },		/* Input (P2) */ \
-	{ 0x700012, 0x700013, input_port_1_word_r },		/* Input (P1) */ \
-	{ 0x700014, 0x700015, input_port_2_word_r },		/* Input (?) */ \
-	{ 0x700016, 0x700017, input_port_3_word_r },		/* Input (DSW1) */ \
-	{ 0x700018, 0x700019, input_port_4_word_r },		/* Input (DSW2) */ \
-	{ 0x700022, 0x700023, OKIM6295_status_0_lsb_r },	/* M6295 */ \
-	{ 0xa00000, 0xa0ffff, genesis_68k_to_z80_r },		/* Z80 bus: RAM, YM3438 */ \
-	{ 0xa10000, 0xa1001f, ybox_io_r },					/* Mega Drive I/O (no pads) */ \
-	{ 0xa11000, 0xa11203, genesis_ctrl_r },				/* Z80 bus request / reset */ \
-	{ 0xc00000, 0xc0001f, segavdp_r },					/* VDP Access */ \
-	{ 0xe00000, 0xfeffff, ybox_ram_r },					/* Main Ram mirrors */ \
-	{ 0xff0000, 0xffffff, MRA16_RAM },					/* Main Ram */
+	AM_RANGE(0x000000, 0x3fffff) AM_READ(MRA16_ROM)					/* Main 68k Program Roms */ \
+	AM_RANGE(0x700010, 0x700011) AM_READ(input_port_0_word_r)		/* Input (P2) */ \
+	AM_RANGE(0x700012, 0x700013) AM_READ(input_port_1_word_r)		/* Input (P1) */ \
+	AM_RANGE(0x700014, 0x700015) AM_READ(input_port_2_word_r)		/* Input (?) */ \
+	AM_RANGE(0x700016, 0x700017) AM_READ(input_port_3_word_r)		/* Input (DSW1) */ \
+	AM_RANGE(0x700018, 0x700019) AM_READ(input_port_4_word_r)		/* Input (DSW2) */ \
+	AM_RANGE(0x700022, 0x700023) AM_READ(OKIM6295_status_0_lsb_r)	/* M6295 */ \
+	AM_RANGE(0xa00000, 0xa0ffff) AM_READ(genesis_68k_to_z80_r)		/* Z80 bus: RAM, YM3438 */ \
+	AM_RANGE(0xa10000, 0xa1001f) AM_READ(ybox_io_r)					/* Mega Drive I/O (no pads) */ \
+	AM_RANGE(0xa11000, 0xa11203) AM_READ(genesis_ctrl_r)				/* Z80 bus request / reset */ \
+	AM_RANGE(0xc00000, 0xc0001f) AM_READ(segavdp_r)					/* VDP Access */ \
+	AM_RANGE(0xe00000, 0xfeffff) AM_READ(ybox_ram_r)					/* Main Ram mirrors */ \
+	AM_RANGE(0xff0000, 0xffffff) AM_READ(MRA16_RAM)					/* Main Ram */
 
 #define YBOX_WRITE_BASE \
-	{ 0x000000, 0x3fffff, MWA16_ROM },					/* Main 68k Program Roms */ \
-	{ 0x700022, 0x700023, OKIM6295_data_0_lsb_w },		/* M6295 */ \
-	{ 0xa00000, 0xa0ffff, genesis_68k_to_z80_w },		/* Z80 bus: RAM, YM3438 */ \
-	{ 0xa10000, 0xa1001f, genesis_68000_io_w, &genesis_io_ram },	/* Mega Drive I/O */ \
-	{ 0xa11000, 0xa11203, genesis_ctrl_w },				/* Z80 bus request / reset */ \
-	{ 0xc00000, 0xc0000f, segavdp_w },					/* VDP Access */ \
-	{ 0xc00010, 0xc00017, sn76489_w },					/* SN76489 Access */ \
-	{ 0xe00000, 0xfeffff, ybox_ram_w },					/* Main Ram mirrors */ \
-	{ 0xff0000, 0xffffff, MWA16_RAM, &genesis_68k_ram },	/* Main Ram */
+	AM_RANGE(0x000000, 0x3fffff) AM_WRITE(MWA16_ROM)					/* Main 68k Program Roms */ \
+	AM_RANGE(0x700022, 0x700023) AM_WRITE(OKIM6295_data_0_lsb_w)		/* M6295 */ \
+	AM_RANGE(0xa00000, 0xa0ffff) AM_WRITE(genesis_68k_to_z80_w)		/* Z80 bus: RAM, YM3438 */ \
+	AM_RANGE(0xa10000, 0xa1001f) AM_WRITE(genesis_68000_io_w) AM_BASE(&genesis_io_ram)	/* Mega Drive I/O */ \
+	AM_RANGE(0xa11000, 0xa11203) AM_WRITE(genesis_ctrl_w)				/* Z80 bus request / reset */ \
+	AM_RANGE(0xc00000, 0xc0000f) AM_WRITE(segavdp_w)					/* VDP Access */ \
+	AM_RANGE(0xc00010, 0xc00017) AM_WRITE(sn76489_w)					/* SN76489 Access */ \
+	AM_RANGE(0xe00000, 0xfeffff) AM_WRITE(ybox_ram_w)					/* Main Ram mirrors */ \
+	AM_RANGE(0xff0000, 0xffffff) AM_WRITE(MWA16_RAM) AM_BASE(&genesis_68k_ram)	/* Main Ram */
 
 
 /******************************************************************************
@@ -193,35 +193,42 @@ static READ16_HANDLER( ybox_70001c_0e_r ) { return 0x000e; }
 /* the bootleg set: the unknown accesses of MAME's puckpkmnb_map (the Z80
    is held in reset, its RAM is not written) */
 #define PUCKPKMNB_READ \
-	{ 0xa10002, 0xa10005, MRA16_NOP },					/* ? alternative way of reading inputs ? */ \
-	{ 0xa11100, 0xa11101, MRA16_NOP },					/* ? */
+	AM_RANGE(0xa10002, 0xa10005) AM_READ(MRA16_NOP)					/* ? alternative way of reading inputs ? */ \
+	AM_RANGE(0xa11100, 0xa11101) AM_READ(MRA16_NOP)					/* ? */
 
-static MEMORY_READ16_START( puckpkmnb_readmem )
+static ADDRESS_MAP_START( puckpkmnb_map, ADDRESS_SPACE_PROGRAM, 16 )
 	PUCKPKMNB_READ
 	YBOX_READ_BASE
-MEMORY_END
-
-static MEMORY_WRITE16_START( puckpkmnb_writemem )
-	{ 0xa00000, 0xa00551, MWA16_NOP },					/* ? */
-	{ 0xa10002, 0xa10005, MWA16_NOP },					/* ? alternative way of reading inputs ? */
-	{ 0xa11100, 0xa11101, MWA16_NOP },					/* ? */
-	{ 0xa11200, 0xa11201, MWA16_NOP },					/* ? */
+	AM_RANGE(0xa00000, 0xa00551) AM_WRITE(MWA16_NOP)					/* ? */
+	AM_RANGE(0xa10002, 0xa10005) AM_WRITE(MWA16_NOP)					/* ? alternative way of reading inputs ? */
+	AM_RANGE(0xa11100, 0xa11101) AM_WRITE(MWA16_NOP)					/* ? */
+	AM_RANGE(0xa11200, 0xa11201) AM_WRITE(MWA16_NOP)					/* ? */
 	YBOX_WRITE_BASE
-MEMORY_END
+ADDRESS_MAP_END
 
-static MEMORY_READ16_START( puckpkmn_readmem )
-	{ 0x4b2476, 0x4b2477, puckpkmn_4b2476_r },
-	{ 0x70001c, 0x70001d, ybox_70001c_0e_r },
+static ADDRESS_MAP_START( puckpkmn_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x4b2476, 0x4b2477) AM_READ(puckpkmn_4b2476_r)
+	AM_RANGE(0x70001c, 0x70001d) AM_READ(ybox_70001c_0e_r)
 	PUCKPKMNB_READ
 	YBOX_READ_BASE
-MEMORY_END
+	AM_RANGE(0xa00000, 0xa00551) AM_WRITE(MWA16_NOP)					/* ? */
+	AM_RANGE(0xa10002, 0xa10005) AM_WRITE(MWA16_NOP)					/* ? alternative way of reading inputs ? */
+	AM_RANGE(0xa11100, 0xa11101) AM_WRITE(MWA16_NOP)					/* ? */
+	AM_RANGE(0xa11200, 0xa11201) AM_WRITE(MWA16_NOP)					/* ? */
+	YBOX_WRITE_BASE
+ADDRESS_MAP_END
 
-static MEMORY_READ16_START( jingling_readmem )
-	{ 0x4b2476, 0x4b2477, jingling_4b2476_r },
-	{ 0x70001c, 0x70001d, ybox_70001c_0e_r },
+static ADDRESS_MAP_START( jingling_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x4b2476, 0x4b2477) AM_READ(jingling_4b2476_r)
+	AM_RANGE(0x70001c, 0x70001d) AM_READ(ybox_70001c_0e_r)
 	PUCKPKMNB_READ
 	YBOX_READ_BASE
-MEMORY_END
+	AM_RANGE(0xa00000, 0xa00551) AM_WRITE(MWA16_NOP)					/* ? */
+	AM_RANGE(0xa10002, 0xa10005) AM_WRITE(MWA16_NOP)					/* ? alternative way of reading inputs ? */
+	AM_RANGE(0xa11100, 0xa11101) AM_WRITE(MWA16_NOP)					/* ? */
+	AM_RANGE(0xa11200, 0xa11201) AM_WRITE(MWA16_NOP)					/* ? */
+	YBOX_WRITE_BASE
+ADDRESS_MAP_END
 
 
 /******************************************************************************
@@ -253,15 +260,11 @@ static READ16_HANDLER( jzth_710000_r )
 	return ret;
 }
 
-static MEMORY_READ16_START( jzth_readmem )
-	{ 0x710000, 0x710001, jzth_710000_r },				/* protection */
+static ADDRESS_MAP_START( jzth_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x710000, 0x710001) AM_READWRITE(jzth_710000_r, jzth_710000_w)	/* protection */
 	YBOX_READ_BASE
-MEMORY_END
-
-static MEMORY_WRITE16_START( jzth_writemem )
-	{ 0x710000, 0x710001, jzth_710000_w },				/* protection */
 	YBOX_WRITE_BASE
-MEMORY_END
+ADDRESS_MAP_END
 
 
 /******************************************************************************
@@ -280,7 +283,7 @@ MEMORY_END
 	address XOR per value (the only one the game uses):
 		shuifeng 0xfc: 0x25000 -> 0x65000
 	While a value is latched the ROM is read through sj_rom_ovl_r and the
-	opcodes are fetched through sj_opbase (OP_ROM moved by the XOR, a 4K page
+	opcodes are fetched through sj_opbase (opcode_base moved by the XOR, a 4K page
 	at a time).
 
 ******************************************************************************/
@@ -330,9 +333,9 @@ static OPBASE_HANDLER( sj_opbase )
 
 	/* the ROM seen with the address lines changed, a 4K page at a time (the
 	   XOR value only changes bits above it); every branch comes back here */
-	OP_ROM = OP_RAM = rom + ((address ^ sj_rom_ovl_xor) & ~0xfff) - (address & ~0xfff);
-	OP_MEM_MIN = address & ~0xfff;
-	OP_MEM_MAX = address | 0xfff;
+	opcode_base = opcode_arg_base = rom + ((address ^ sj_rom_ovl_xor) & ~0xfff) - (address & ~0xfff);
+	opcode_memory_min = address & ~0xfff;
+	opcode_memory_max = address | 0xfff;
 	catch_nextBranch();
 	return ~0;
 }
@@ -340,9 +343,9 @@ static OPBASE_HANDLER( sj_opbase )
 static void sj_rom_ovl_select(void)
 {
 	if (sj_rom_ovl_xor)
-		install_mem_read16_handler(0, 0x000000, 0x3fffff, sj_rom_ovl_r);
+		memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x000000, 0x3fffff, 0, 0, sj_rom_ovl_r);
 	else
-		install_mem_read16_handler(0, 0x000000, 0x3fffff, MRA16_ROM);
+		memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x000000, 0x3fffff, 0, 0, MRA16_ROM);
 }
 
 static WRITE16_HANDLER( sj_rom_ovl_w )
@@ -371,19 +374,15 @@ static void sj_postload(void)
 	sj_rom_ovl_select();
 }
 
-static MEMORY_READ16_START( songjang_readmem )
-	{ 0x400000, 0x4fffff, sj_prot_r },					/* protection read back */
-	{ 0x70001c, 0x70001d, sj_70001c_r },
-	YBOX_READ_BASE										/* the ROM: see sj_rom_ovl_w */
-MEMORY_END
-
-static MEMORY_WRITE16_START( songjang_writemem )
-	{ 0x01c000, 0x01cfff, MWA16_NOP },					/* writes to the ROM area, buggy code? */
-	{ 0x400000, 0x4fffff, sj_prot_w },					/* protection read back */
-	{ 0x600000, 0x6fffff, sj_rom_ovl_w },				/* ROM address remapping */
-	{ 0x70001a, 0x70001d, MWA16_NOP },					/* written once at boot */
+static ADDRESS_MAP_START( songjang_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x01c000, 0x01cfff) AM_WRITE(MWA16_NOP)					/* writes to the ROM area, buggy code? */
+	AM_RANGE(0x400000, 0x4fffff) AM_READWRITE(sj_prot_r, sj_prot_w)	/* protection read back */
+	AM_RANGE(0x600000, 0x6fffff) AM_WRITE(sj_rom_ovl_w)				/* ROM address remapping */
+	AM_RANGE(0x70001a, 0x70001d) AM_WRITE(MWA16_NOP)					/* written once at boot */
 	YBOX_WRITE_BASE
-MEMORY_END
+	AM_RANGE(0x70001c, 0x70001d) AM_READ(sj_70001c_r)
+	YBOX_READ_BASE										/* the ROM: see sj_rom_ovl_w */
+ADDRESS_MAP_END
 
 
 /******************************************************************************
@@ -519,7 +518,7 @@ static MACHINE_DRIVER_START( puckpkmnb )
 	/* basic machine hardware: a Mega Drive */
 	MDRV_IMPORT_FROM( genesis )
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(puckpkmnb_readmem, puckpkmnb_writemem)
+	MDRV_CPU_PROGRAM_MAP(puckpkmnb_map, 0)
 	MDRV_MACHINE_INIT(ybox)
 
 	/* sound hardware */
@@ -529,25 +528,25 @@ MACHINE_DRIVER_END
 static MACHINE_DRIVER_START( puckpkmn )
 	MDRV_IMPORT_FROM( puckpkmnb )
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(puckpkmn_readmem, puckpkmnb_writemem)
+	MDRV_CPU_PROGRAM_MAP(puckpkmn_map, 0)
 MACHINE_DRIVER_END
 
 static MACHINE_DRIVER_START( jingling )
 	MDRV_IMPORT_FROM( puckpkmnb )
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(jingling_readmem, puckpkmnb_writemem)
+	MDRV_CPU_PROGRAM_MAP(jingling_map, 0)
 MACHINE_DRIVER_END
 
 static MACHINE_DRIVER_START( jzth )
 	MDRV_IMPORT_FROM( puckpkmnb )
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(jzth_readmem, jzth_writemem)
+	MDRV_CPU_PROGRAM_MAP(jzth_map, 0)
 MACHINE_DRIVER_END
 
 static MACHINE_DRIVER_START( songjang )
 	MDRV_IMPORT_FROM( puckpkmnb )
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(songjang_readmem, songjang_writemem)
+	MDRV_CPU_PROGRAM_MAP(songjang_map, 0)
 MACHINE_DRIVER_END
 
 

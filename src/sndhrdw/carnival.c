@@ -35,6 +35,9 @@
 /*****************************************************************************/
 
 #include "driver.h"
+#include "state.h"
+
+void carnival_sound_register_state(void);
 
 
 #define CPU_MUSIC_ID            1       /* music CPU id number */
@@ -110,9 +113,10 @@ static int port2State = 0;
 static int psgData = 0;
 
 
-WRITE_HANDLER( carnival_sh_port1_w )
+static int carnival_sh_port1_w_port1State = 0;
+
+WRITE8_HANDLER( carnival_sh_port1_w )
 {
-	static int port1State = 0;
 	int bitsChanged;
 	int bitsGoneHigh;
 	int bitsGoneLow;
@@ -129,11 +133,11 @@ WRITE_HANDLER( carnival_sh_port1_w )
 	/* bit 6: connector pin 30 - bonus #1 */
 	/* bit 7: connector pin 29 - bonus #2 */
 
-	bitsChanged  = port1State ^ data;
+	bitsChanged  = carnival_sh_port1_w_port1State ^ data;
 	bitsGoneHigh = bitsChanged & data;
 	bitsGoneLow  = bitsChanged & ~data;
 
-	port1State = data;
+	carnival_sh_port1_w_port1State = data;
 
 	if ( bitsGoneLow & OUT_PORT_1_RIFLE_SHOT )
 	{
@@ -189,7 +193,7 @@ WRITE_HANDLER( carnival_sh_port1_w )
 }
 
 
-WRITE_HANDLER( carnival_sh_port2_w )
+WRITE8_HANDLER( carnival_sh_port2_w )
 {
 	int bitsChanged;
 	int bitsGoneHigh;
@@ -225,35 +229,36 @@ WRITE_HANDLER( carnival_sh_port2_w )
 	if ( bitsGoneHigh & OUT_PORT_2_MUSIC_RESET )
 	{
 		/* reset output is no longer asserted active low */
-		cpu_set_reset_line( CPU_MUSIC_ID, PULSE_LINE );
+		cpunum_set_input_line(CPU_MUSIC_ID, INPUT_LINE_RESET, PULSE_LINE);
 	}
 }
 
 
-READ_HANDLER( carnival_music_port_t1_r )
+READ8_HANDLER( carnival_music_port_t1_r )
 {
 	/* note: 8039 T1 signal is inverted on music board */
 	return ( port2State & OUT_PORT_2_MUSIC_T1 ) ? 0 : 1;
 }
 
 
-WRITE_HANDLER( carnival_music_port_1_w )
+WRITE8_HANDLER( carnival_music_port_1_w )
 {
 	psgData = data;
 }
 
 
-WRITE_HANDLER( carnival_music_port_2_w )
+static int carnival_music_port_2_w_psgSelect = 0;
+
+WRITE8_HANDLER( carnival_music_port_2_w )
 {
-	static int psgSelect = 0;
 	int newSelect;
 
 	newSelect = data & ( MUSIC_PORT2_PSG_BDIR | MUSIC_PORT2_PSG_BC1 );
-	if ( psgSelect != newSelect )
+	if ( carnival_music_port_2_w_psgSelect != newSelect )
 	{
-		psgSelect = newSelect;
+		carnival_music_port_2_w_psgSelect = newSelect;
 
-		switch ( psgSelect )
+		switch ( carnival_music_port_2_w_psgSelect )
 		{
 		case PSG_BC_INACTIVE:
 			/* do nowt */
@@ -272,4 +277,13 @@ WRITE_HANDLER( carnival_music_port_2_w )
 			break;
 		}
 	}
+}
+
+
+void carnival_sound_register_state(void)
+{
+	state_save_register_int("carnival", 0, "carnival_sh_port1_w_port1State", &carnival_sh_port1_w_port1State);
+	state_save_register_int("carnival", 0, "carnival_music_port_2_w_psgSelect", &carnival_music_port_2_w_psgSelect);
+	state_save_register_int("carnival", 0, "port2State", &port2State);
+	state_save_register_int("carnival", 0, "psgData", &psgData);
 }

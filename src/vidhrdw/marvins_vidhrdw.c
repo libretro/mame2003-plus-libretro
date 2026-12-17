@@ -1,4 +1,5 @@
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "cpu/z80/z80.h"
 #include "snk.h"
@@ -26,7 +27,7 @@ static struct rectangle tilemap_clip;
 **
 ***************************************************************************/
 
-WRITE_HANDLER( marvins_palette_bank_w )
+WRITE8_HANDLER( marvins_palette_bank_w )
 {
 	bg_color = data>>4;
 	fg_color = data&0xf;
@@ -90,42 +91,42 @@ static void update_palette( int type )
 **
 ***************************************************************************/
 
-WRITE_HANDLER( marvins_spriteram_w )
+WRITE8_HANDLER( marvins_spriteram_w )
 {
 	spriteram[offset] = data;
 }
-READ_HANDLER( marvins_spriteram_r )
+READ8_HANDLER( marvins_spriteram_r )
 {
 	return spriteram[offset];
 }
 
-READ_HANDLER( marvins_foreground_ram_r )
+READ8_HANDLER( marvins_foreground_ram_r )
 {
 	return spriteram_2[offset];
 }
-WRITE_HANDLER( marvins_foreground_ram_w )
+WRITE8_HANDLER( marvins_foreground_ram_w )
 {
 	if (offset < 0x800 && spriteram_2[offset] != data) tilemap_mark_tile_dirty(fg_tilemap,offset);
 
 	spriteram_2[offset] = data;
 }
 
-READ_HANDLER( marvins_background_ram_r )
+READ8_HANDLER( marvins_background_ram_r )
 {
 	return spriteram_3[offset];
 }
-WRITE_HANDLER( marvins_background_ram_w )
+WRITE8_HANDLER( marvins_background_ram_w )
 {
 	if (offset < 0x800 && spriteram_3[offset] != data) tilemap_mark_tile_dirty(bg_tilemap,offset);
 
 	spriteram_3[offset] = data;
 }
 
-READ_HANDLER( marvins_text_ram_r )
+READ8_HANDLER( marvins_text_ram_r )
 {
 	return videoram[offset];
 }
-WRITE_HANDLER( marvins_text_ram_w )
+WRITE8_HANDLER( marvins_text_ram_w )
 {
 	if (offset < 0x400 && videoram[offset] != data) tilemap_mark_tile_dirty(tx_tilemap,offset);
 
@@ -171,6 +172,13 @@ static void get_tx_tilemap_info(int tile_index)
 **  Video Initialization
 **
 ***************************************************************************/
+
+static void marvins_video_postload(void)
+{
+	flipscreen = -1; old_bg_color = old_fg_color = -1;
+}
+
+void marvins_driver_register_state(void);
 
 VIDEO_START( marvins )
 {
@@ -242,6 +250,11 @@ VIDEO_START( marvins )
 
 		tilemap_set_scrolldx( tx_tilemap, 16, 16 );
 		tilemap_set_scrolldy( tx_tilemap, 0, 0 );
+
+		state_save_register_UINT8("marvins", 0, "bg_color", &bg_color, 1);
+		state_save_register_UINT8("marvins", 0, "fg_color", &fg_color, 1);
+		state_save_register_func_postload(marvins_video_postload);
+		marvins_driver_register_state();
 
 		return 0;
 	}

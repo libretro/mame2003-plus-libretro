@@ -23,31 +23,31 @@ PALETTE_INIT( sidepckt );
 VIDEO_START( sidepckt );
 VIDEO_UPDATE( sidepckt );
 
-WRITE_HANDLER( sidepckt_flipscreen_w );
-WRITE_HANDLER( sidepckt_videoram_w );
-WRITE_HANDLER( sidepckt_colorram_w );
+WRITE8_HANDLER( sidepckt_flipscreen_w );
+WRITE8_HANDLER( sidepckt_videoram_w );
+WRITE8_HANDLER( sidepckt_colorram_w );
 static int i8751_return;
 
 
-static WRITE_HANDLER( sound_cpu_command_w )
+static WRITE8_HANDLER( sound_cpu_command_w )
 {
     soundlatch_w(offset,data);
-    cpu_set_irq_line(1,IRQ_LINE_NMI,PULSE_LINE);
+    cpunum_set_input_line(1,INPUT_LINE_NMI,PULSE_LINE);
 }
 
-static READ_HANDLER( sidepckt_i8751_r )
+static READ8_HANDLER( sidepckt_i8751_r )
 {
 	return i8751_return;
 }
 
-static WRITE_HANDLER( sidepckt_i8751_w )
+static WRITE8_HANDLER( sidepckt_i8751_w )
 {
 	int table_1[]={5,3,2};
 	int table_2[]={0x8e,0x42,0xad,0x58,0xec,0x85,0xdd,0x4c,0xad,0x9f,0x00,0x4c,0x7e,0x42,0xa2,0xff};
 	int table_3[]={0xbd,0x73,0x80,0xbd,0x73,0xa7,0xbd,0x73,0xe0,0x7e,0x72,0x56,0xff,0xff,0xff,0xff};
 	static int current_ptr=0,current_table=0,in_math=0,math_param;
 
-	cpu_set_irq_line(0,M6809_FIRQ_LINE,HOLD_LINE); /* i8751 triggers FIRQ on main cpu */
+	cpunum_set_input_line(0,M6809_FIRQ_LINE,HOLD_LINE); /* i8751 triggers FIRQ on main cpu */
 
 	/* This function takes multiple parameters */
 	if (in_math==1) {
@@ -81,14 +81,14 @@ static WRITE_HANDLER( sidepckt_i8751_w )
 	}
 }
 
-static WRITE_HANDLER( sidepctj_i8751_w )
+static WRITE8_HANDLER( sidepctj_i8751_w )
 {
 	int table_1[]={5,3,0};
 	int table_2[]={0x8e,0x42,0xb2,0x58,0xec,0x85,0xdd,0x4c,0xad,0x9f,0x00,0x4c,0x7e,0x42,0xa7,0xff};
 	int table_3[]={0xbd,0x71,0xc8,0xbd,0x71,0xef,0xbd,0x72,0x28,0x7e,0x70,0x9e,0xff,0xff,0xff,0xff};
 	static int current_ptr=0,current_table=0,in_math,math_param;
 
-	cpu_set_irq_line(0,M6809_FIRQ_LINE,HOLD_LINE); /* i8751 triggers FIRQ on main cpu */
+	cpunum_set_input_line(0,M6809_FIRQ_LINE,HOLD_LINE); /* i8751 triggers FIRQ on main cpu */
 
 	/* This function takes multiple parameters */
 	if (in_math==1) {
@@ -124,55 +124,57 @@ static WRITE_HANDLER( sidepctj_i8751_w )
 
 /******************************************************************************/
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x0fff, MRA_RAM },
-	{ 0x1000, 0x17ff, videoram_r },
-	{ 0x1800, 0x1fff, colorram_r },
-	{ 0x2000, 0x20ff, MRA_RAM },
-	{ 0x3000, 0x3000, input_port_0_r },
-	{ 0x3001, 0x3001, input_port_1_r },
-	{ 0x3002, 0x3002, input_port_2_r },
-	{ 0x3003, 0x3003, input_port_3_r },
-	{ 0x3014, 0x3014, sidepckt_i8751_r },
-	{ 0x4000, 0xffff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0fff) AM_RAM
+	AM_RANGE(0x1000, 0x17ff) AM_READ(videoram_r)
+	AM_RANGE(0x1000, 0x13ff) AM_WRITE(sidepckt_videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0x1800, 0x1fff) AM_READ(colorram_r)
+	AM_RANGE(0x1800, 0x1bff) AM_WRITE(sidepckt_colorram_w) AM_BASE(&colorram)
+	AM_RANGE(0x2000, 0x20ff) AM_RAM AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x3000, 0x3000) AM_READ(input_port_0_r)
+	AM_RANGE(0x3001, 0x3001) AM_READ(input_port_1_r)
+	AM_RANGE(0x3002, 0x3002) AM_READ(input_port_2_r)
+	AM_RANGE(0x3003, 0x3003) AM_READ(input_port_3_r)
+	AM_RANGE(0x3004, 0x3004) AM_WRITE(sound_cpu_command_w)
+	AM_RANGE(0x300c, 0x300c) AM_WRITE(sidepckt_flipscreen_w)
+	AM_RANGE(0x3014, 0x3014) AM_READ(sidepckt_i8751_r)
+	AM_RANGE(0x3018, 0x3018) AM_WRITE(sidepckt_i8751_w)
+	AM_RANGE(0x4000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x1400, 0x17ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x1c00, 0x1fff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x2100, 0x3003) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x0fff, MWA_RAM },
-	{ 0x1000, 0x13ff, sidepckt_videoram_w, &videoram, &videoram_size },
-	{ 0x1800, 0x1bff, sidepckt_colorram_w, &colorram },
-	{ 0x2000, 0x20ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0x3004, 0x3004, sound_cpu_command_w },
-	{ 0x300c, 0x300c, sidepckt_flipscreen_w },
-	{ 0x3018, 0x3018, sidepckt_i8751_w },
-	{ 0x4000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( j_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0fff) AM_RAM
+	AM_RANGE(0x1000, 0x17ff) AM_READ(videoram_r)
+	AM_RANGE(0x1000, 0x13ff) AM_WRITE(sidepckt_videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0x1800, 0x1fff) AM_READ(colorram_r)
+	AM_RANGE(0x1800, 0x1bff) AM_WRITE(sidepckt_colorram_w) AM_BASE(&colorram)
+	AM_RANGE(0x2000, 0x20ff) AM_RAM AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x3000, 0x3000) AM_READ(input_port_0_r)
+	AM_RANGE(0x3001, 0x3001) AM_READ(input_port_1_r)
+	AM_RANGE(0x3002, 0x3002) AM_READ(input_port_2_r)
+	AM_RANGE(0x3003, 0x3003) AM_READ(input_port_3_r)
+	AM_RANGE(0x3004, 0x3004) AM_WRITE(sound_cpu_command_w)
+	AM_RANGE(0x300c, 0x300c) AM_WRITE(sidepckt_flipscreen_w)
+	AM_RANGE(0x3014, 0x3014) AM_READ(sidepckt_i8751_r)
+	AM_RANGE(0x3018, 0x3018) AM_WRITE(sidepctj_i8751_w)
+	AM_RANGE(0x4000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x1400, 0x17ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x1c00, 0x1fff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x2100, 0x3003) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( j_writemem )
-	{ 0x0000, 0x0fff, MWA_RAM },
-	{ 0x1000, 0x13ff, sidepckt_videoram_w, &videoram, &videoram_size },
-	{ 0x1800, 0x1bff, sidepckt_colorram_w, &colorram },
-	{ 0x2000, 0x20ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0x3004, 0x3004, sound_cpu_command_w },
-	{ 0x300c, 0x300c, sidepckt_flipscreen_w },
-	{ 0x3018, 0x3018, sidepctj_i8751_w },
-	{ 0x4000, 0xffff, MWA_ROM },
-MEMORY_END
-
-static MEMORY_READ_START( sound_readmem )
-    { 0x0000, 0x0fff, MRA_RAM },
-    { 0x3000, 0x3000, soundlatch_r },
-    { 0x8000, 0xffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-    { 0x0000, 0x0fff, MWA_RAM },
-    { 0x1000, 0x1000, YM2203_control_port_0_w },
-    { 0x1001, 0x1001, YM2203_write_port_0_w },
-    { 0x2000, 0x2000, YM3526_control_port_0_w },
-    { 0x2001, 0x2001, YM3526_write_port_0_w },
-    { 0x8000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x0fff) AM_RAM
+    AM_RANGE(0x1000, 0x1000) AM_WRITE(YM2203_control_port_0_w)
+    AM_RANGE(0x1001, 0x1001) AM_WRITE(YM2203_write_port_0_w)
+    AM_RANGE(0x2000, 0x2000) AM_WRITE(YM3526_control_port_0_w)
+    AM_RANGE(0x2001, 0x2001) AM_WRITE(YM3526_write_port_0_w)
+    AM_RANGE(0x3000, 0x3000) AM_READ(soundlatch_r)
+    AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
 /******************************************************************************/
 
@@ -280,7 +282,7 @@ static struct GfxDecodeInfo gfxdecodeinfo[] =
 /* handler called by the 3526 emulator when the internal timers cause an IRQ */
 static void irqhandler(int linestate)
 {
-	cpu_set_irq_line(1,0,linestate);
+	cpunum_set_input_line(1,0,linestate);
 }
 
 static struct YM2203interface ym2203_interface =
@@ -308,12 +310,12 @@ static MACHINE_DRIVER_START( sidepckt )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6809, 2000000)        /* 2 MHz */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,1)
 
 	MDRV_CPU_ADD(M6502, 1500000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)        /* 1.5 MHz */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 								/* NMIs are triggered by the main cpu */
 	MDRV_FRAMES_PER_SECOND(58)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)  /* VERIFY:  May be 55 or 56 */
@@ -339,12 +341,12 @@ static MACHINE_DRIVER_START( sidepctj )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6809, 2000000)        /* 2 MHz */
-	MDRV_CPU_MEMORY(readmem,j_writemem)
+	MDRV_CPU_PROGRAM_MAP(j_map, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,1)
 
 	MDRV_CPU_ADD(M6502, 1500000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)        /* 1.5 MHz */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 								/* NMIs are triggered by the main cpu */
 	MDRV_FRAMES_PER_SECOND(58)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)  /* VERIFY:  May be 55 or 56 */

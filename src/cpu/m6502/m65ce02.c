@@ -6,7 +6,7 @@
  *	 Copyright (c) 2000 Peter Trauner, all rights reserved
  *   documentation preliminary databook
  *	 documentation by michael steil mist@c64.org
- *	 available at ftp:/*ftp.funet.fi/pub/cbm/c65*/
+ *	 available at ftp://ftp.funet.fi/pub/cbm/c65
  *
  *	 - This source code is released as freeware for non-commercial purposes.
  *	 - You are free to use and redistribute this code in modified or
@@ -47,16 +47,14 @@
 #include "opsc02.h"
 #include "opsce02.h"
 
-#ifdef RUNTIME_LOADER
-struct cpu_interface
-m65ce02_interface=
-CPU0(M65CE02,  m65ce02,  1,  0,1.00,M65CE02_INT_NONE,  M65CE02_INT_IRQ,M65CE02_INT_NMI,8, 16,     0,16,LE,1, 3);
+#define VERBOSE 0
 
-extern void m65ce02_runtime_loader_init(void)
-{
-	cpuintf[CPU_M65CE02]=m65ce02_interface;
-}
+#if VERBOSE
+#define LOG(x)	logerror x
+#else
+#define LOG(x)
 #endif
+
 
 /* Layout of the registers in the debugger */
 static UINT8 m65ce02_reg_layout[] = {
@@ -126,7 +124,7 @@ void m65ce02_reset (void *param)
 	m65ce02.after_cli = 0;		/* pending IRQ and last insn cleared I */
 	m65ce02.irq_callback = NULL;
 
-	change_pc16(PCD);
+	change_pc(PCD);
 }
 
 void m65ce02_exit(void)
@@ -146,7 +144,7 @@ void m65ce02_set_context (void *src)
 	if( src )
 	{
 		m65ce02 = *(m65ce02_Regs*)src;
-		change_pc16(PCD);
+		change_pc(PCD);
 	}
 }
 
@@ -169,13 +167,6 @@ unsigned m65ce02_get_reg (int regnum)
 		case M65CE02_NMI_STATE: return m65ce02.nmi_state;
 		case M65CE02_IRQ_STATE: return m65ce02.irq_state;
 		case REG_PREVIOUSPC: return m65ce02.ppc.w.l;
-		default:
-			if( regnum <= REG_SP_CONTENTS )
-			{
-				unsigned offset = S + 2 * (REG_SP_CONTENTS - regnum);
-				if( offset < 0x1ff )
-					return RDMEM( offset ) | ( RDMEM( offset + 1 ) << 8 );
-			}
 	}
 	return 0;
 }
@@ -184,7 +175,7 @@ void m65ce02_set_reg (int regnum, unsigned val)
 {
 	switch( regnum )
 	{
-		case REG_PC: PCW = val; change_pc16(PCD); break;
+		case REG_PC: PCW = val; change_pc(PCD); break;
 		case M65CE02_PC: m65ce02.pc.w.l = val; break;
 		case REG_SP: S = val; break;
 		case M65CE02_S: m65ce02.sp.w.l = val; break;
@@ -196,22 +187,12 @@ void m65ce02_set_reg (int regnum, unsigned val)
 		case M65CE02_B: m65ce02.zp.b.h = val; break;
 		case M65CE02_EA: m65ce02.ea.w.l = val; break;
 		case M65CE02_ZP: m65ce02.zp.b.l = val; break;
-		case M65CE02_NMI_STATE: m65ce02_set_irq_line( IRQ_LINE_NMI, val ); break;
+		case M65CE02_NMI_STATE: m65ce02_set_irq_line( INPUT_LINE_NMI, val ); break;
 		case M65CE02_IRQ_STATE: m65ce02_set_irq_line( 0, val ); break;
-		default:
-			if( regnum <= REG_SP_CONTENTS )
-			{
-				unsigned offset = S + 2 * (REG_SP_CONTENTS - regnum);
-				if( offset < 0x1ff )
-				{
-					WRMEM( offset, val & 0xfff );
-					WRMEM( offset + 1, (val >> 8) & 0xff );
-				}
-			}
 	}
 }
 
-static INLINE void m65ce02_take_irq(void)
+INLINE void m65ce02_take_irq(void)
 {
 	if( !(P & F_I) )
 	{
@@ -223,10 +204,10 @@ static INLINE void m65ce02_take_irq(void)
 		P = (P & ~F_D) | F_I;		/* knock out D and set I flag */
 		PCL = RDMEM(EAD);
 		PCH = RDMEM(EAD+1);
-		log_cb(RETRO_LOG_DEBUG, LOGPRE "M65ce02#%d takes IRQ ($%04x)\n", cpu_getactivecpu(), PCD);
+		LOG(("M65ce02#%d takes IRQ ($%04x)\n", cpu_getactivecpu(), PCD));
 		/* call back the cpuintrf to let it clear the line */
 		if (m65ce02.irq_callback) (*m65ce02.irq_callback)(0);
-		change_pc16(PCD);
+		change_pc(PCD);
 	}
 	m65ce02.pending_irq = 0;
 }
@@ -235,7 +216,7 @@ int m65ce02_execute(int cycles)
 {
 	m65ce02_ICount = cycles;
 
-	change_pc16(PCD);
+	change_pc(PCD);
 
 	do
 	{
@@ -254,16 +235,16 @@ int m65ce02_execute(int cycles)
 		/* check if the I flag was just reset (interrupts enabled) */
 		if( m65ce02.after_cli )
 		{
-			log_cb(RETRO_LOG_DEBUG, LOGPRE "M65ce02#%d after_cli was >0", cpu_getactivecpu());
+			LOG(("M65ce02#%d after_cli was >0", cpu_getactivecpu()));
 			m65ce02.after_cli = 0;
 			if (m65ce02.irq_state != CLEAR_LINE)
 			{
-				log_cb(RETRO_LOG_DEBUG, LOGPRE ": irq line is asserted: set pending IRQ\n");
+				LOG((": irq line is asserted: set pending IRQ\n"));
 				m65ce02.pending_irq = 1;
 			}
 			else
 			{
-				log_cb(RETRO_LOG_DEBUG, LOGPRE ": irq line is clear\n");
+				LOG((": irq line is clear\n"));
 			}
 		}
 		else
@@ -277,13 +258,13 @@ int m65ce02_execute(int cycles)
 
 void m65ce02_set_irq_line(int irqline, int state)
 {
-	if (irqline == IRQ_LINE_NMI)
+	if (irqline == INPUT_LINE_NMI)
 	{
 		if (m65ce02.nmi_state == state) return;
 		m65ce02.nmi_state = state;
 		if( state != CLEAR_LINE )
 		{
-			log_cb(RETRO_LOG_DEBUG, LOGPRE "M65ce02#%d set_nmi_line(ASSERT)\n", cpu_getactivecpu());
+			LOG(("M65ce02#%d set_nmi_line(ASSERT)\n", cpu_getactivecpu()));
 			EAD = M65CE02_NMI_VEC;
 			m65ce02_ICount -= 7;
 			PUSH(PCH);
@@ -292,8 +273,8 @@ void m65ce02_set_irq_line(int irqline, int state)
 			P = (P & ~F_D) | F_I;		/* knock out D and set I flag */
 			PCL = RDMEM(EAD);
 			PCH = RDMEM(EAD+1);
-			log_cb(RETRO_LOG_DEBUG, LOGPRE "M65ce02#%d takes NMI ($%04x)\n", cpu_getactivecpu(), PCD);
-			change_pc16(PCD);
+			LOG(("M65ce02#%d takes NMI ($%04x)\n", cpu_getactivecpu(), PCD));
+			change_pc(PCD);
 		}
 	}
 	else
@@ -301,7 +282,7 @@ void m65ce02_set_irq_line(int irqline, int state)
 		m65ce02.irq_state = state;
 		if( state != CLEAR_LINE )
 		{
-			log_cb(RETRO_LOG_DEBUG, LOGPRE "M65ce02#%d set_irq_line(ASSERT)\n", cpu_getactivecpu());
+			LOG(("M65ce02#%d set_irq_line(ASSERT)\n", cpu_getactivecpu()));
 			m65ce02.pending_irq = 1;
 		}
 	}
@@ -410,3 +391,6 @@ unsigned int m65ce02_dasm(char *buffer, unsigned pc)
 	return 1;
 #endif
 }
+
+
+

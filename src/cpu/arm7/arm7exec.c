@@ -62,7 +62,7 @@
 	    {
 	    	raddr = arm7_tlb_translate(cpustate, raddr);
 	    }
-            insn = cpu_readmem32ledw_word(raddr);
+            insn = program_read_word_32le(raddr);
             ARM7_ICOUNT -= (3 - thumbCycles[insn >> 8]);
             switch ((insn & THUMB_INSN_TYPE) >> THUMB_INSN_TYPE_SHIFT)
             {
@@ -1172,7 +1172,7 @@
 	    {
 	    	pc = arm7_tlb_translate(cpustate, pc);
 	    }
-            insn = cpu_readmem32ledw_dword(pc);
+            insn = program_read_dword_32le(pc);
 
             /* process condition codes for this instruction */
             switch (insn >> INSN_COND_SHIFT)

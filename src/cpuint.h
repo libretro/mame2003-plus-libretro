@@ -43,6 +43,7 @@ enum
 int cpuint_init(void);
 
 void cpuint_reset_cpu(int cpunum);
+void cpuint_load_done(void);
 
 extern int (*cpu_irq_callbacks[])(int);
 
@@ -58,17 +59,11 @@ extern int (*cpu_irq_callbacks[])(int);
 void cpu_set_irq_callback(int cpunum, int (*callback)(int irqline));
 
 /* Set the vector to be returned during a CPU's interrupt acknowledge cycle */
-void cpu_irq_line_vector_w(int cpunum, int irqline, int vector);
+void cpunum_set_input_line_vector(int cpunum, int irqline, int vector);
 
-/* set the IRQ line state for a specific irq line of a CPU */
-/* normally use state HOLD_LINE, irqline 0 for first IRQ type of a cpu */
-void cpu_set_irq_line(int cpunum, int irqline, int state);
+void cpunum_set_input_line(int cpunum, int line, int state);
 
-/* set the IRQ line state and a vector for the IRQ */
-void cpu_set_irq_line_and_vector(int cpunum, int irqline, int state, int vector);
-
-/* macro for handling NMI lines */
-#define cpu_set_nmi_line(cpunum, state) cpu_set_irq_line(cpunum, IRQ_LINE_NMI, state)
+void cpunum_set_input_line_and_vector(int cpunum, int line, int state, int vector);
 
 
 
@@ -129,9 +124,9 @@ INTERRUPT_GEN( irq7_line_assert );
    go away in the future! */
 
 void cpu_interrupt_enable(int cpu,int enabled);
-WRITE_HANDLER( interrupt_enable_w );
-WRITE_HANDLER( interrupt_vector_w );
-READ_HANDLER( interrupt_enable_r );
+WRITE8_HANDLER( interrupt_enable_w );
+WRITE8_HANDLER( interrupt_vector_w );
+READ8_HANDLER( interrupt_enable_r );
 
 /* OBSOLETE OBSOLETE OBSOLETE OBSOLETE OBSOLETE OBSOLETE OBSOLETE OBSOLETE */
 /* OBSOLETE OBSOLETE OBSOLETE OBSOLETE OBSOLETE OBSOLETE OBSOLETE OBSOLETE */

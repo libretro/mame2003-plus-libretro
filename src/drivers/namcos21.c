@@ -221,12 +221,12 @@ static WRITE16_HANDLER( namcos2_68k_dualportram_word_w )
 	}
 }
 
-static READ_HANDLER( namcos2_dualportram_byte_r )
+static READ8_HANDLER( namcos2_dualportram_byte_r )
 {
 	return mpDualPortRAM[offset];
 }
 
-static WRITE_HANDLER( namcos2_dualportram_byte_w )
+static WRITE8_HANDLER( namcos2_dualportram_byte_w )
 {
 	mpDualPortRAM[offset] = data;
 }
@@ -302,134 +302,90 @@ static WRITE16_HANDLER( paletteram16_w )
 /* MASTER 68000 CPU Memory declarations 					 */
 /*************************************************************/
 
-static MEMORY_READ16_START( readmem_master_default )
-	{ 0x000000, 0x0fffff, MRA16_ROM },
-	{ 0x100000, 0x10ffff, MRA16_RAM },
-	{ 0x180000, 0x183fff, NAMCOS2_68K_EEPROM_R },
-	{ 0x1c0000, 0x1fffff, namcos2_68k_master_C148_r },
-	{ 0x200000, 0x20ffff, dspram16_r },
-	{ 0x440000, 0x440001, dsp_status_r },
-	{ 0x480000, 0x4807ff, MRA16_RAM },
-	{ 0x700000, 0x7141ff, namco_obj16_r },
-	{ 0x740000, 0x760001, MRA16_RAM }, /* palette */
-	{ 0x800000, 0x8fffff, data_r },
-	{ 0x900000, 0x90ffff, shareram1_r },
-	{ 0xa00000, 0xa00fff, namcos2_68k_dualportram_word_r },
-	{ 0xb00000, 0xb03fff, MRA16_RAM },
-	{ 0xd00000, 0xdfffff, data2_r },
-MEMORY_END
-
-static MEMORY_WRITE16_START( writemem_master_default )
-	{ 0x000000, 0x0fffff, MWA16_ROM },
-	{ 0x100000, 0x10ffff, MWA16_RAM },
-	{ 0x180000, 0x183fff, NAMCOS2_68K_EEPROM_W },
-	{ 0x1c0000, 0x1fffff, namcos2_68k_master_C148_w },
-	{ 0x200000, 0x20ffff, dspram16_w },
-	{ 0x400000, 0x400001, namcos21_polyattr0_w },
-	{ 0x440000, 0x440001, namcos21_polyattr1_w },
-	{ 0x480000, 0x4807ff, MWA16_RAM },
-	{ 0x700000, 0x7141ff, namco_obj16_w },
-	{ 0x720000, 0x72000f, namcos21_objattr_w },
-	{ 0x740000, 0x760001, MWA16_RAM, &paletteram16 },
-	{ 0x900000, 0x90ffff, shareram1_w, &mpSharedRAM1 },
-	{ 0xa00000, 0xa00fff, namcos2_68k_dualportram_word_w },
-	{ 0xb00000, 0xb03fff, MWA16_RAM, &mpSharedRAM2 },
-MEMORY_END
+static ADDRESS_MAP_START( map_master_default, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x100000, 0x10ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x180000, 0x183fff) AM_READWRITE(NAMCOS2_68K_EEPROM_R, namcos2_68k_eeprom_w) AM_BASE(&namcos2_eeprom) AM_SIZE(&namcos2_eeprom_size)
+	AM_RANGE(0x1c0000, 0x1fffff) AM_READWRITE(namcos2_68k_master_C148_r, namcos2_68k_master_C148_w)
+	AM_RANGE(0x200000, 0x20ffff) AM_READWRITE(dspram16_r, dspram16_w)
+	AM_RANGE(0x400000, 0x400001) AM_WRITE(namcos21_polyattr0_w)
+	AM_RANGE(0x440000, 0x440001) AM_READWRITE(dsp_status_r, namcos21_polyattr1_w)
+	AM_RANGE(0x480000, 0x4807ff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x700000, 0x7141ff) AM_READWRITE(namco_obj16_r, namco_obj16_w)
+	AM_RANGE(0x720000, 0x72000f) AM_WRITE(namcos21_objattr_w)
+	AM_RANGE(0x740000, 0x760001) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&paletteram16)	/* palette */
+	AM_RANGE(0x800000, 0x8fffff) AM_READ(data_r)
+	AM_RANGE(0x900000, 0x90ffff) AM_READWRITE(shareram1_r, shareram1_w) AM_BASE(&mpSharedRAM1)
+	AM_RANGE(0xa00000, 0xa00fff) AM_READWRITE(namcos2_68k_dualportram_word_r, namcos2_68k_dualportram_word_w)
+	AM_RANGE(0xb00000, 0xb03fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&mpSharedRAM2)
+	AM_RANGE(0xd00000, 0xdfffff) AM_READ(data2_r)
+ADDRESS_MAP_END
 
 /*************************************************************/
 /* SLAVE 68000 CPU Memory declarations						 */
 /*************************************************************/
 
-static MEMORY_READ16_START( readmem_slave_default )
-	{ 0x000000, 0x07ffff, MRA16_ROM },
-	{ 0x100000, 0x13ffff, MRA16_RAM },
-	{ 0x1c0000, 0x1fffff, namcos2_68k_slave_C148_r },
-	{ 0x200000, 0x20ffff, MRA16_RAM }, /* DSP RAM */
-	{ 0x700000, 0x7141ff, namco_obj16_r },
-	{ 0x740000, 0x760001, paletteram16_r },
-	{ 0x800000, 0x8fffff, data_r },
-	{ 0x900000, 0x90ffff, shareram1_r },
-	{ 0xa00000, 0xa00fff, namcos2_68k_dualportram_word_r },
-	{ 0xb00000, 0xb03fff, shareram2_r },
-	{ 0xd00000, 0xdfffff, data2_r },
-MEMORY_END
-
-static MEMORY_WRITE16_START( writemem_slave_default )
-	{ 0x000000, 0x07ffff, MWA16_ROM },
-	{ 0x100000, 0x13ffff, MWA16_RAM },
-	{ 0x1c0000, 0x1fffff, namcos2_68k_slave_C148_w },
-	{ 0x200000, 0x20ffff, MWA16_RAM, &namcos21_dspram16 },
-	{ 0x700000, 0x7141ff, namco_obj16_w },
-	{ 0x718000, 0x718001, MWA16_NOP },
-	{ 0x740000, 0x760001, paletteram16_w },
-	{ 0x900000, 0x90ffff, shareram1_w },
-	{ 0xa00000, 0xa00fff, namcos2_68k_dualportram_word_w },
-	{ 0xb00000, 0xb03fff, shareram2_w },
-MEMORY_END
+static ADDRESS_MAP_START( map_slave_default, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x100000, 0x13ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x1c0000, 0x1fffff) AM_READWRITE(namcos2_68k_slave_C148_r, namcos2_68k_slave_C148_w)
+	AM_RANGE(0x200000, 0x20ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&namcos21_dspram16)	/* DSP RAM */
+	AM_RANGE(0x700000, 0x7141ff) AM_READWRITE(namco_obj16_r, namco_obj16_w)
+	AM_RANGE(0x718000, 0x718001) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0x740000, 0x760001) AM_READWRITE(paletteram16_r, paletteram16_w)
+	AM_RANGE(0x800000, 0x8fffff) AM_READ(data_r)
+	AM_RANGE(0x900000, 0x90ffff) AM_READWRITE(shareram1_r, shareram1_w)
+	AM_RANGE(0xa00000, 0xa00fff) AM_READWRITE(namcos2_68k_dualportram_word_r, namcos2_68k_dualportram_word_w)
+	AM_RANGE(0xb00000, 0xb03fff) AM_READWRITE(shareram2_r, shareram2_w)
+	AM_RANGE(0xd00000, 0xdfffff) AM_READ(data2_r)
+ADDRESS_MAP_END
 
 /*************************************************************/
 /* SOUND 6809 CPU Memory declarations						 */
 /*************************************************************/
 
-static MEMORY_READ_START( readmem_sound )
-	{ 0x0000, 0x3fff, BANKED_SOUND_ROM_R }, /* banked */
-	{ 0x4000, 0x4001, YM2151_status_port_0_r },
-	{ 0x5000, 0x6fff, C140_r },
-	{ 0x7000, 0x77ff, namcos2_dualportram_byte_r },
-	{ 0x7800, 0x7fff, namcos2_dualportram_byte_r },	/* mirror */
-	{ 0x8000, 0x9fff, MRA_RAM },
-	{ 0xd000, 0xffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem_sound )
-	{ 0x0000, 0x3fff, MWA_ROM },
-	{ 0x4000, 0x4000, YM2151_register_port_0_w },
-	{ 0x4001, 0x4001, YM2151_data_port_0_w },
-	{ 0x5000, 0x6fff, C140_w },
-	{ 0x7000, 0x77ff, namcos2_dualportram_byte_w, &mpDualPortRAM },
-	{ 0x7800, 0x7fff, namcos2_dualportram_byte_w }, /* mirror */
-	{ 0x8000, 0x9fff, MWA_RAM },
-	{ 0xa000, 0xbfff, MWA_NOP }, /* amplifier enable on 1st write */
-	{ 0xc000, 0xc001, namcos2_sound_bankselect_w },
-	{ 0xd001, 0xd001, MWA_NOP }, /* watchdog */
-	{ 0xc000, 0xffff, MWA_NOP }, /* avoid debug log noise; games write frequently to 0xe000 */
-MEMORY_END
+static ADDRESS_MAP_START( map_sound, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x3fff) AM_READWRITE(BANKED_SOUND_ROM_R, MWA8_ROM)	/* banked */
+	AM_RANGE(0x4000, 0x4001) AM_READ(YM2151_status_port_0_r)
+	AM_RANGE(0x4000, 0x4000) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0x4001, 0x4001) AM_WRITE(YM2151_data_port_0_w)
+	AM_RANGE(0x5000, 0x6fff) AM_READWRITE(C140_r, C140_w)
+	AM_RANGE(0x7000, 0x77ff) AM_READWRITE(namcos2_dualportram_byte_r, namcos2_dualportram_byte_w) AM_BASE(&mpDualPortRAM)
+	AM_RANGE(0x7800, 0x7fff) AM_READWRITE(namcos2_dualportram_byte_r, namcos2_dualportram_byte_w)	/* mirror */
+	AM_RANGE(0x8000, 0x9fff) AM_RAM
+	AM_RANGE(0xa000, 0xbfff) AM_WRITE(MWA8_NOP) /* amplifier enable on 1st write */
+	AM_RANGE(0xc000, 0xc001) AM_WRITE(namcos2_sound_bankselect_w)
+	AM_RANGE(0xd000, 0xffff) AM_READ(MRA8_ROM)
+	AM_RANGE(0xd001, 0xd001) AM_WRITE(MWA8_NOP) /* watchdog */
+	AM_RANGE(0xc000, 0xffff) AM_WRITE(MWA8_NOP) /* avoid debug log noise; games write frequently to 0xe000 */
+ADDRESS_MAP_END
 
 /*************************************************************/
 /* I/O HD63705 MCU Memory declarations						 */
 /*************************************************************/
 
-static MEMORY_READ_START( readmem_mcu )
-	{ 0x0000, 0x0000, MRA_NOP },
-	{ 0x0001, 0x0001, input_port_0_r },			/* p1,p2 start */
-	{ 0x0002, 0x0002, input_port_1_r },			/* coins */
-	{ 0x0003, 0x0003, namcos2_mcu_port_d_r },
-	{ 0x0007, 0x0007, input_port_10_r },		/* fire buttons */
-	{ 0x0010, 0x0010, namcos2_mcu_analog_ctrl_r },
-	{ 0x0011, 0x0011, namcos2_mcu_analog_port_r },
-	{ 0x0008, 0x003f, MRA_RAM },
-	{ 0x0040, 0x01bf, MRA_RAM },
-	{ 0x01c0, 0x1fff, MRA_ROM },
-	{ 0x2000, 0x2000, input_port_11_r }, /* dipswitches */
-	{ 0x3000, 0x3000, input_port_12_r }, /* DIAL0 */
-	{ 0x3001, 0x3001, input_port_13_r }, /* DIAL1 */
-	{ 0x3002, 0x3002, input_port_14_r }, /* DIAL2 */
-	{ 0x3003, 0x3003, input_port_15_r }, /* DIAL3 */
-	{ 0x5000, 0x57ff, namcos2_dualportram_byte_r },
-	{ 0x6000, 0x6fff, MRA_NOP }, /* watchdog */
-	{ 0x8000, 0xffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem_mcu )
-	{ 0x0003, 0x0003, namcos2_mcu_port_d_w },
-	{ 0x0010, 0x0010, namcos2_mcu_analog_ctrl_w },
-	{ 0x0011, 0x0011, namcos2_mcu_analog_port_w },
-	{ 0x0000, 0x003f, MWA_RAM },
-	{ 0x0040, 0x01bf, MWA_RAM },
-	{ 0x01c0, 0x1fff, MWA_ROM },
-	{ 0x5000, 0x57ff, namcos2_dualportram_byte_w, &mpDualPortRAM },
-	{ 0x8000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( map_mcu, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0000) AM_READ(MRA8_NOP)
+	AM_RANGE(0x0001, 0x0001) AM_READ(input_port_0_r)			/* p1,p2 start */
+	AM_RANGE(0x0002, 0x0002) AM_READ(input_port_1_r)			/* coins */
+	AM_RANGE(0x0003, 0x0003) AM_READWRITE(namcos2_mcu_port_d_r, namcos2_mcu_port_d_w)
+	AM_RANGE(0x0007, 0x0007) AM_READ(input_port_10_r)		/* fire buttons */
+	AM_RANGE(0x0010, 0x0010) AM_READWRITE(namcos2_mcu_analog_ctrl_r, namcos2_mcu_analog_ctrl_w)
+	AM_RANGE(0x0011, 0x0011) AM_READWRITE(namcos2_mcu_analog_port_r, namcos2_mcu_analog_port_w)
+	AM_RANGE(0x0000, 0x003f) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x0008, 0x003f) AM_READ(MRA8_RAM)
+	AM_RANGE(0x0040, 0x01bf) AM_RAM
+	AM_RANGE(0x01c0, 0x1fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x2000, 0x2000) AM_READ(input_port_11_r) /* dipswitches */
+	AM_RANGE(0x3000, 0x3000) AM_READ(input_port_12_r) /* DIAL0 */
+	AM_RANGE(0x3001, 0x3001) AM_READ(input_port_13_r) /* DIAL1 */
+	AM_RANGE(0x3002, 0x3002) AM_READ(input_port_14_r) /* DIAL2 */
+	AM_RANGE(0x3003, 0x3003) AM_READ(input_port_15_r) /* DIAL3 */
+	AM_RANGE(0x5000, 0x57ff) AM_READWRITE(namcos2_dualportram_byte_r, namcos2_dualportram_byte_w) AM_BASE(&mpDualPortRAM)
+	AM_RANGE(0x6000, 0x6fff) AM_READ(MRA8_NOP) /* watchdog */
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x2000, 0x4fff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 static struct GfxLayout tile_layout =
 {
@@ -488,20 +444,20 @@ static MACHINE_DRIVER_START( s21base )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000,12288000) /* Master */
-	MDRV_CPU_MEMORY(readmem_master_default,writemem_master_default)
+	MDRV_CPU_PROGRAM_MAP(map_master_default, 0)
 	MDRV_CPU_VBLANK_INT(namcos2_68k_master_vblank,1)
 
 	MDRV_CPU_ADD(M68000,12288000) /* Slave */
-	MDRV_CPU_MEMORY(readmem_slave_default,writemem_slave_default)
+	MDRV_CPU_PROGRAM_MAP(map_slave_default, 0)
 	MDRV_CPU_VBLANK_INT(namcos2_68k_slave_vblank,1)
 
 	MDRV_CPU_ADD(M6809,3072000) /* Sound */
-	MDRV_CPU_MEMORY(readmem_sound,writemem_sound)
+	MDRV_CPU_PROGRAM_MAP(map_sound, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,2)
 	MDRV_CPU_PERIODIC_INT(irq1_line_hold,120)
 
 	MDRV_CPU_ADD(HD63705,2048000) /* IO */
-	MDRV_CPU_MEMORY(readmem_mcu,writemem_mcu)
+	MDRV_CPU_PROGRAM_MAP(map_mcu, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)

@@ -42,13 +42,15 @@ enum {
 	SS_UINT32,
 	SS_INT,
 	SS_DOUBLE,
-	SS_FLOAT
+	SS_FLOAT,
+	SS_INT64,
+	SS_UINT64
 };
 
 #ifdef VERBOSE
-static const char *ss_type[] =	{ "i8", "u8", "i16", "u16", "i32", "u32", "int", "dbl", "flt" };
+static const char *ss_type[] =	{ "i8", "u8", "i16", "u16", "i32", "u32", "int", "dbl", "flt", "i64", "u64" };
 #endif
-static int		   ss_size[] =	{	 1,    1,	  2,	 2, 	4,	   4,	  4,	 8,     4 };
+static int		   ss_size[] =	{	 1,    1,	  2,	 2, 	4,	   4,	  4,	 8,     4,     8,     8 };
 
 static void ss_c2(unsigned char *, unsigned);
 static void ss_c4(unsigned char *, unsigned);
@@ -210,9 +212,17 @@ static ss_module *ss_get_module(const char *name)
 
 static ss_entry *ss_register_entry(const char *module, int instance, const char *name, int type, void *data, unsigned size)
 {
-	ss_module *m = ss_get_module(module);
-	ss_entry **ep = &(m->instances[instance]);
-	ss_entry *e = *ep;
+	ss_module *m;
+	ss_entry **ep;
+	ss_entry *e;
+	if (instance < 0 || instance >= MAX_INSTANCES)
+	{
+		log_cb(RETRO_LOG_ERROR, LOGPRE "Save state registration %s instance %d is out of range (max %d), not saved: %s\n", module, instance, MAX_INSTANCES - 1, name);
+		return NULL;
+	}
+	m = ss_get_module(module);
+	ep = &(m->instances[instance]);
+	e = *ep;
 	while((e = *ep) != 0) {
 		int pos = strcmp(e->name, name);
 		if(!pos) {
@@ -267,6 +277,18 @@ void state_save_register_UINT32(const char *module, int instance,
 	ss_register_entry(module, instance, name, SS_UINT32, val, size);
 }
 
+void state_save_register_UINT64(const char *module, int instance,
+								const char *name, UINT64 *val, unsigned size)
+{
+	ss_register_entry(module, instance, name, SS_UINT64, val, size);
+}
+
+void state_save_register_INT64 (const char *module, int instance,
+								const char *name, INT64 *val, unsigned size)
+{
+	ss_register_entry(module, instance, name, SS_INT64, val, size);
+}
+
 void state_save_register_INT32 (const char *module, int instance,
 								const char *name, INT32 *val, unsigned size)
 {
@@ -289,6 +311,19 @@ void state_save_register_float(const char *module, int instance,
 							   const char *name, float *val, unsigned size)
 {
 	ss_register_entry(module, instance, name, SS_FLOAT, val, size);
+}
+
+void state_save_register_bitmap(const char *module, int instance,
+								const char *name, struct mame_bitmap *bitmap)
+{
+	unsigned count = (bitmap->height - 1) * bitmap->rowpixels + bitmap->width;
+
+	if (bitmap->depth == 8)
+		state_save_register_UINT8(module, instance, name, (UINT8 *)bitmap->base, count);
+	else if (bitmap->depth == 15 || bitmap->depth == 16)
+		state_save_register_UINT16(module, instance, name, (UINT16 *)bitmap->base, count);
+	else
+		state_save_register_UINT32(module, instance, name, (UINT32 *)bitmap->base, count);
 }
 
 
@@ -400,6 +435,7 @@ size_t state_get_dump_size(void)
 			for(e = m->instances[i]; e; e=e->next) {
 			    if(!e->data)
 			    {
+			        log_cb(RETRO_LOG_ERROR, LOGPRE "Save state entry %s.%d.%s has no data: save states are off\n", m->name, i, e->name);
 			        return 0;
 			    }
 				e->offset = ss_dump_size;

@@ -27,6 +27,7 @@ TODO: - background is misplaced in wbmlju
 static UINT8 *system1_ram;
 static UINT8 gun_trigger = 0;
 static UINT8 gun_output = 0;
+static void system1_register_state(void);
 
 static MACHINE_INIT( system1 )
 {
@@ -37,6 +38,7 @@ static MACHINE_INIT( system1 )
 /*	memory_region(REGION_CPU1)[0xefff] = 0x4b;*/
 
 	system1_define_background_memory(system1_BACKGROUND_MEMORY_SINGLE);
+	system1_register_state();
 }
 
 static MACHINE_INIT( wbml )
@@ -48,243 +50,258 @@ static MACHINE_INIT( wbml )
 /*	memory_region(REGION_CPU1)[0xefff] = 0x4b;*/
 
 	system1_define_background_memory(system1_BACKGROUND_MEMORY_BANKED);
+	system1_register_state();
 }
 
 /* Noboranka: there seems to be some protection? involving reads / writes to ports in the 2x region*/
 
 static int inport16_step,inport17_step,inport23_step;
 
-static READ_HANDLER( inport16_r )
+static READ8_HANDLER( inport16_r )
 {
 /*	log_cb(RETRO_LOG_DEBUG, LOGPRE "IN  $16 : pc = %04x - data = %02x\n",activecpu_get_pc(),inport16_step);*/
 	return(inport16_step);
 }
 
-static READ_HANDLER( inport1c_r )
+static READ8_HANDLER( inport1c_r )
 {
 /*	log_cb(RETRO_LOG_DEBUG, LOGPRE "IN  $1c : pc = %04x - data = 0x80\n",activecpu_get_pc());*/
 	return(0x80);	/* infinite loop (at 0x0fb3) until bit 7 is set*/
 }
 
-static READ_HANDLER( inport22_r )
+static READ8_HANDLER( inport22_r )
 {
 /*	log_cb(RETRO_LOG_DEBUG, LOGPRE "IN  $22 : pc = %04x - data = %02x\n",activecpu_get_pc(),inport17_step);*/
 	return(inport17_step);
 }
 
-static READ_HANDLER( inport23_r )
+static READ8_HANDLER( inport23_r )
 {
 /*	log_cb(RETRO_LOG_DEBUG, LOGPRE "IN  $23 : pc = %04x - step = %02x\n",activecpu_get_pc(),inport23_step);*/
 	return(inport23_step);
 }
 
-static WRITE_HANDLER( outport16_w )
+static WRITE8_HANDLER( outport16_w )
 {
 /*	log_cb(RETRO_LOG_DEBUG, LOGPRE "OUT $16 : pc = %04x - data = %02x\n",activecpu_get_pc(),data);*/
 	inport16_step = data;
 }
 
-static WRITE_HANDLER( outport17_w )
+static WRITE8_HANDLER( outport17_w )
 {
 /*	log_cb(RETRO_LOG_DEBUG, LOGPRE "OUT $17 : pc = %04x - data = %02x\n",activecpu_get_pc(),data);*/
 	inport17_step = data;
 }
 
-static WRITE_HANDLER( outport24_w )
+static WRITE8_HANDLER( outport24_w )
 {
 /*	log_cb(RETRO_LOG_DEBUG, LOGPRE "OUT $24 : pc = %04x - data = %02x\n",activecpu_get_pc(),data);*/
 	inport23_step = data;
 }
 
-WRITE_HANDLER( hvymetal_videomode_w )
+WRITE8_HANDLER( hvymetal_videomode_w )
 {
-	int bankaddress;
-	unsigned char *rom = memory_region(REGION_CPU1);
 
 	/* patch out the obnoxiously long startup RAM tests */
 /*	rom[0x4a55 + memory_region_length(REGION_CPU1) / 2] = 0xc3;*/
 /*	rom[0x4a56] = 0xb6;*/
 /*	rom[0x4a57] = 0x4a;*/
 
-	bankaddress = 0x10000 + (((data & 0x04)>>2) * 0x4000) + (((data & 0x40)>>5) * 0x4000);
-	cpu_setbank(1,&rom[bankaddress]);
+	memory_set_bank(1, ((data & 0x04) >> 2) + ((data & 0x40) >> 5));
 
 	system1_videomode_w(0, data);
 }
 
-WRITE_HANDLER( brain_videomode_w )
+WRITE8_HANDLER( brain_videomode_w )
 {
-	int bankaddress;
-	unsigned char *rom = memory_region(REGION_CPU1);
 
-	bankaddress = 0x10000 + (((data & 0x04)>>2) * 0x4000) + (((data & 0x40)>>5) * 0x4000);
-	cpu_setbank(1,&rom[bankaddress]);
+	memory_set_bank(1, ((data & 0x04) >> 2) + ((data & 0x40) >> 5));
 
 	system1_videomode_w(0, data);
 }
 
-WRITE_HANDLER( chplft_videomode_w )
+WRITE8_HANDLER( chplft_videomode_w )
 {
-	int bankaddress;
-	unsigned char *rom = memory_region(REGION_CPU1);
 
-	bankaddress = 0x10000 + (((data & 0x0c)>>2) * 0x4000);
-	cpu_setbank(1,&rom[bankaddress]);
+	memory_set_bank(1, (data & 0x0c) >> 2);
 
 	system1_videomode_w(0, data);
 }
 
 
-WRITE_HANDLER( system1_soundport_w )
+static void system1_register_state(void)
+{
+	if (memory_region_length(REGION_CPU1) >= 0x20000)
+		memory_configure_bank(1, 0, 4, memory_region(REGION_CPU1) + 0x10000, 0x4000);
+	state_save_register_UINT8("system1", 0, "gun_trigger", &gun_trigger, 1);
+	state_save_register_UINT8("system1", 0, "gun_output", &gun_output, 1);
+	state_save_register_int("system1", 0, "inport16_step", &inport16_step);
+	state_save_register_int("system1", 0, "inport17_step", &inport17_step);
+	state_save_register_int("system1", 0, "inport23_step", &inport23_step);
+}
+
+WRITE8_HANDLER( system1_soundport_w )
 {
 	soundlatch_w(0,data);
-	cpu_set_irq_line(1,IRQ_LINE_NMI,PULSE_LINE);
+	cpunum_set_input_line(1,INPUT_LINE_NMI,PULSE_LINE);
 	/* spin for a while to let the Z80 read the command (fixes hanging sound in Regulus) */
 	cpu_spinuntil_time(TIME_IN_USEC(50));
 }
 
 
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0xbfff, MRA_ROM },
-	{ 0xc000, 0xf3ff, MRA_RAM },
-	{ 0xf800, 0xfbff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xf3ff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xc000, 0xcfff) AM_WRITE(MWA8_RAMROM)
+	AM_RANGE(0xd000, 0xd1ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xd800, 0xddff) AM_WRITE(system1_paletteram_w) AM_BASE(&paletteram)
+	AM_RANGE(0xe000, 0xe7ff) AM_WRITE(system1_backgroundram_w) AM_BASE(&system1_backgroundram) AM_SIZE(&system1_backgroundram_size)
+	AM_RANGE(0xe800, 0xeeff) AM_WRITE(MWA8_RAM) AM_BASE(&system1_videoram) AM_SIZE(&system1_videoram_size)
+	AM_RANGE(0xefbd, 0xefbd) AM_WRITE(MWA8_RAM) AM_BASE(&system1_scroll_y)
+	AM_RANGE(0xeffc, 0xeffd) AM_WRITE(MWA8_RAM) AM_BASE(&system1_scroll_x)
+	AM_RANGE(0xf000, 0xf3ff) AM_WRITE(system1_background_collisionram_w) AM_BASE(&system1_background_collisionram)
+	AM_RANGE(0xf800, 0xfbff) AM_READWRITE(MRA8_RAM, system1_sprites_collisionram_w) AM_BASE(&system1_sprites_collisionram)
+	AM_RANGE(0xd200, 0xd7ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xde00, 0xdfff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xef00, 0xefbc) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xefbe, 0xeffb) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xeffe, 0xefff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xf400, 0xf7ff) AM_RAM
+	AM_RANGE(0xfc00, 0xffff) AM_RAM
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xcfff, MWA_RAMROM },
-	{ 0xd000, 0xd1ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0xd800, 0xddff, system1_paletteram_w, &paletteram },
-	{ 0xe000, 0xe7ff, system1_backgroundram_w, &system1_backgroundram, &system1_backgroundram_size },
-	{ 0xe800, 0xeeff, MWA_RAM, &system1_videoram, &system1_videoram_size },
-	{ 0xefbd, 0xefbd, MWA_RAM, &system1_scroll_y },
-	{ 0xeffc, 0xeffd, MWA_RAM, &system1_scroll_x },
-	{ 0xf000, 0xf3ff, system1_background_collisionram_w, &system1_background_collisionram },
-	{ 0xf800, 0xfbff, system1_sprites_collisionram_w, &system1_sprites_collisionram },
-MEMORY_END
+static ADDRESS_MAP_START( blockgal_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xf3ff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xc000, 0xcfff) AM_WRITE(MWA8_RAMROM)
+	AM_RANGE(0xd000, 0xd1ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xd800, 0xddff) AM_WRITE(system1_paletteram_w) AM_BASE(&paletteram)
+	AM_RANGE(0xe800, 0xeeff) AM_WRITE(system1_backgroundram_w) AM_BASE(&system1_backgroundram) AM_SIZE(&system1_backgroundram_size)
+	AM_RANGE(0xe000, 0xe6ff) AM_WRITE(MWA8_RAM) AM_BASE(&system1_videoram) AM_SIZE(&system1_videoram_size)
+	AM_RANGE(0xe7bd, 0xe7bd) AM_WRITE(MWA8_RAM) AM_BASE(&system1_scroll_y)	/* ???*/
+	AM_RANGE(0xe7c0, 0xe7c1) AM_WRITE(MWA8_RAM) AM_BASE(&system1_scroll_x)
+	AM_RANGE(0xf000, 0xf3ff) AM_WRITE(system1_background_collisionram_w) AM_BASE(&system1_background_collisionram)
+	AM_RANGE(0xf800, 0xfbff) AM_READWRITE(MRA8_RAM, system1_sprites_collisionram_w) AM_BASE(&system1_sprites_collisionram)
+	AM_RANGE(0xd200, 0xd7ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xde00, 0xdfff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xe700, 0xe7bc) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xe7be, 0xe7bf) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xe7c2, 0xe7ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xef00, 0xefff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xf400, 0xf7ff) AM_ROM
+	AM_RANGE(0xfc00, 0xffff) AM_RAM
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( blockgal_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xcfff, MWA_RAMROM },
-	{ 0xd000, 0xd1ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0xd800, 0xddff, system1_paletteram_w, &paletteram },
-	{ 0xe800, 0xeeff, system1_backgroundram_w, &system1_backgroundram, &system1_backgroundram_size },
-	{ 0xe000, 0xe6ff, MWA_RAM, &system1_videoram, &system1_videoram_size },
-	{ 0xe7bd, 0xe7bd, MWA_RAM, &system1_scroll_y },	/* ???*/
-	{ 0xe7c0, 0xe7c1, MWA_RAM, &system1_scroll_x },
-	{ 0xf000, 0xf3ff, system1_background_collisionram_w, &system1_background_collisionram },
-	{ 0xf800, 0xfbff, system1_sprites_collisionram_w, &system1_sprites_collisionram },
-MEMORY_END
+static ADDRESS_MAP_START( brain_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0xc000, 0xf3ff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xc000, 0xcfff) AM_WRITE(MWA8_RAMROM)
+	AM_RANGE(0xd000, 0xd1ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xd800, 0xddff) AM_WRITE(system1_paletteram_w) AM_BASE(&paletteram)
+	AM_RANGE(0xe000, 0xe7ff) AM_WRITE(system1_backgroundram_w) AM_BASE(&system1_backgroundram) AM_SIZE(&system1_backgroundram_size)
+	AM_RANGE(0xe800, 0xeeff) AM_WRITE(MWA8_RAM) AM_BASE(&system1_videoram) AM_SIZE(&system1_videoram_size)
+	AM_RANGE(0xefbd, 0xefbd) AM_WRITE(MWA8_RAM) AM_BASE(&system1_scroll_y)
+	AM_RANGE(0xeffc, 0xeffd) AM_WRITE(MWA8_RAM) AM_BASE(&system1_scroll_x)
+	AM_RANGE(0xf000, 0xf3ff) AM_WRITE(system1_background_collisionram_w) AM_BASE(&system1_background_collisionram)
+	AM_RANGE(0xf800, 0xfbff) AM_READWRITE(MRA8_RAM, system1_sprites_collisionram_w) AM_BASE(&system1_sprites_collisionram)
+	AM_RANGE(0xd200, 0xd7ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xde00, 0xdfff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xef00, 0xefbc) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xefbe, 0xeffb) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xeffe, 0xefff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xf400, 0xf7ff) AM_RAM
+	AM_RANGE(0xfc00, 0xffff) AM_RAM
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( brain_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xc000, 0xf3ff, MRA_RAM },
-	{ 0xf800, 0xfbff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( wbml_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0xc000, 0xdfff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xc000, 0xcfff) AM_WRITE(MWA8_RAMROM)
+	AM_RANGE(0xd000, 0xd1ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xd800, 0xddff) AM_WRITE(system1_paletteram_w) AM_BASE(&paletteram)
+	AM_RANGE(0xe000, 0xefff) AM_READWRITE(wbml_paged_videoram_r, wbml_paged_videoram_w)
+	AM_RANGE(0xf000, 0xf3ff) AM_WRITE(system1_background_collisionram_w) AM_BASE(&system1_background_collisionram)
+	AM_RANGE(0xf020, 0xf03f) AM_READ(MRA8_RAM)
+	AM_RANGE(0xf800, 0xfbff) AM_READWRITE(MRA8_RAM, system1_sprites_collisionram_w) AM_BASE(&system1_sprites_collisionram)
+	AM_RANGE(0xd200, 0xd7ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xde00, 0xdfff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xfc00, 0xffff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( wbml_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xc000, 0xdfff, MRA_RAM },
-	{ 0xe000, 0xefff, wbml_paged_videoram_r },
-	{ 0xf020, 0xf03f, MRA_RAM },
-	{ 0xf800, 0xfbff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( chplft_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0xc000, 0xf3ff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xc000, 0xcfff) AM_WRITE(MWA8_RAMROM) AM_BASE(&system1_ram)
+	AM_RANGE(0xd000, 0xd1ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xd800, 0xddff) AM_WRITE(system1_paletteram_w) AM_BASE(&paletteram)
+	AM_RANGE(0xe7c0, 0xe7ff) AM_WRITE(choplifter_scroll_x_w) AM_BASE(&system1_scrollx_ram)
+	AM_RANGE(0xe000, 0xe7ff) AM_WRITE(MWA8_RAM) AM_BASE(&system1_videoram) AM_SIZE(&system1_videoram_size)
+	AM_RANGE(0xe800, 0xeeff) AM_WRITE(system1_backgroundram_w) AM_BASE(&system1_backgroundram) AM_SIZE(&system1_backgroundram_size)
+	AM_RANGE(0xf000, 0xf3ff) AM_WRITE(system1_background_collisionram_w) AM_BASE(&system1_background_collisionram)
+	AM_RANGE(0xf800, 0xfbff) AM_READWRITE(MRA8_RAM, system1_sprites_collisionram_w) AM_BASE(&system1_sprites_collisionram)
+	AM_RANGE(0xd200, 0xd7ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xde00, 0xdfff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xef00, 0xefff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xf400, 0xf7ff) AM_RAM
+	AM_RANGE(0xfc00, 0xffff) AM_RAM
+ADDRESS_MAP_END
 
-
-static MEMORY_WRITE_START( wbml_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xcfff, MWA_RAMROM },
-	{ 0xd000, 0xd1ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0xd800, 0xddff, system1_paletteram_w, &paletteram },
-	{ 0xe000, 0xefff, wbml_paged_videoram_w },
-	{ 0xf000, 0xf3ff, system1_background_collisionram_w, &system1_background_collisionram },
-	{ 0xf800, 0xfbff, system1_sprites_collisionram_w, &system1_sprites_collisionram },
-MEMORY_END
-
-static MEMORY_WRITE_START( chplft_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xcfff, MWA_RAMROM, &system1_ram },
-	{ 0xd000, 0xd1ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0xd800, 0xddff, system1_paletteram_w, &paletteram },
-	{ 0xe7c0, 0xe7ff, choplifter_scroll_x_w, &system1_scrollx_ram },
-	{ 0xe000, 0xe7ff, MWA_RAM, &system1_videoram, &system1_videoram_size },
-	{ 0xe800, 0xeeff, system1_backgroundram_w, &system1_backgroundram, &system1_backgroundram_size },
-	{ 0xf000, 0xf3ff, system1_background_collisionram_w, &system1_background_collisionram },
-	{ 0xf800, 0xfbff, system1_sprites_collisionram_w, &system1_sprites_collisionram },
-MEMORY_END
-
-static MEMORY_READ_START( nobo_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xc000, 0xffff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( nobo_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xc3ff, system1_background_collisionram_w, &system1_background_collisionram },
-	{ 0xc800, 0xcbff, system1_sprites_collisionram_w, &system1_sprites_collisionram },
-	{ 0xd000, 0xd1ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0xd200, 0xd7ff, MWA_RAM },
-	{ 0xd800, 0xddff, system1_paletteram_w, &paletteram },
-	{ 0xde00, 0xdfff, MWA_RAM },
-	{ 0xe000, 0xe7ff, system1_backgroundram_w, &system1_backgroundram, &system1_backgroundram_size },
-	{ 0xe800, 0xeeff, MWA_RAM, &system1_videoram, &system1_videoram_size },
-	{ 0xefbd, 0xefbd, MWA_RAM, &system1_scroll_y },
-	{ 0xeffc, 0xeffd, MWA_RAM, &system1_scroll_x },
-	{ 0xf000, 0xffff, MWA_RAM },
+static ADDRESS_MAP_START( nobo_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0xc000, 0xffff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xc000, 0xc3ff) AM_WRITE(system1_background_collisionram_w) AM_BASE(&system1_background_collisionram)
+	AM_RANGE(0xc800, 0xcbff) AM_WRITE(system1_sprites_collisionram_w) AM_BASE(&system1_sprites_collisionram)
+	AM_RANGE(0xd000, 0xd1ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xd200, 0xd7ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xd800, 0xddff) AM_WRITE(system1_paletteram_w) AM_BASE(&paletteram)
+	AM_RANGE(0xde00, 0xdfff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xe000, 0xe7ff) AM_WRITE(system1_backgroundram_w) AM_BASE(&system1_backgroundram) AM_SIZE(&system1_backgroundram_size)
+	AM_RANGE(0xe800, 0xeeff) AM_WRITE(MWA8_RAM) AM_BASE(&system1_videoram) AM_SIZE(&system1_videoram_size)
+	AM_RANGE(0xefbd, 0xefbd) AM_WRITE(MWA8_RAM) AM_BASE(&system1_scroll_y)
+	AM_RANGE(0xeffc, 0xeffd) AM_WRITE(MWA8_RAM) AM_BASE(&system1_scroll_x)
+	AM_RANGE(0xf000, 0xffff) AM_WRITE(MWA8_RAM)
 
 	/* These addresses are written during P.O.S.T. but don't seem to be used after */
-	{ 0xc400, 0xc7ff, MWA_RAM },
-	{ 0xcc00, 0xcfff, MWA_RAM },
-	{ 0xd200, 0xd7ff, MWA_RAM },
-	{ 0xde00, 0xdfff, MWA_RAM },
-	{ 0xef00, 0xefbc, MWA_RAM },
-	{ 0xefbe, 0xeffb, MWA_RAM },
-	{ 0xeffe, 0xefff, MWA_RAM },
-MEMORY_END
+	AM_RANGE(0xc400, 0xc7ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xcc00, 0xcfff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xd200, 0xd7ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xde00, 0xdfff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xef00, 0xefbc) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xefbe, 0xeffb) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xeffe, 0xefff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static PORT_READ_START( readport )
-	{ 0x00, 0x00, input_port_0_r }, /* joy1 */
-	{ 0x04, 0x04, input_port_1_r }, /* joy2 */
-	{ 0x08, 0x08, input_port_2_r }, /* coin,start */
-	{ 0x0c, 0x0c, input_port_3_r }, /* DIP2 */
-	{ 0x0e, 0x0e, input_port_3_r }, /* DIP2 blckgalb reads it from here */
-	{ 0x0d, 0x0d, input_port_4_r }, /* DIP1 some games read it from here... */
-	{ 0x10, 0x10, input_port_4_r }, /* DIP1 ... and some others from here */
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READ(input_port_0_r) /* joy1 */
+	AM_RANGE(0x04, 0x04) AM_READ(input_port_1_r) /* joy2 */
+	AM_RANGE(0x08, 0x08) AM_READ(input_port_2_r) /* coin,start */
+	AM_RANGE(0x0c, 0x0c) AM_READ(input_port_3_r) /* DIP2 */
+	AM_RANGE(0x0e, 0x0e) AM_READ(input_port_3_r) /* DIP2 blckgalb reads it from here */
+	AM_RANGE(0x0d, 0x0d) AM_READ(input_port_4_r) /* DIP1 some games read it from here... */
+	AM_RANGE(0x10, 0x10) AM_READ(input_port_4_r) /* DIP1 ... and some others from here */
+	AM_RANGE(0x14, 0x14) AM_WRITE(system1_soundport_w)    /* sound commands */
 									/* but there are games which check BOTH! */
-	{ 0x15, 0x15, system1_videomode_r },
-	{ 0x19, 0x19, system1_videomode_r },    /* mirror address */
-PORT_END
+	AM_RANGE(0x15, 0x15) AM_READWRITE(system1_videomode_r, system1_videomode_w)	/* video control and (in some games) bank switching */
+	AM_RANGE(0x18, 0x18) AM_WRITE(system1_soundport_w)    /* mirror address */
+	AM_RANGE(0x19, 0x19) AM_READWRITE(system1_videomode_r, system1_videomode_w)	/* mirror address */
+ADDRESS_MAP_END
 
-static PORT_WRITE_START( writeport )
-	{ 0x14, 0x14, system1_soundport_w },    /* sound commands */
-	{ 0x15, 0x15, system1_videomode_w },    /* video control and (in some games) bank switching */
-	{ 0x18, 0x18, system1_soundport_w },    /* mirror address */
-	{ 0x19, 0x19, system1_videomode_w },    /* mirror address */
-PORT_END
-
-static PORT_READ_START( wbml_readport )
-	{ 0x00, 0x00, input_port_0_r }, /* joy1 */
-	{ 0x04, 0x04, input_port_1_r }, /* joy2 */
-	{ 0x08, 0x08, input_port_2_r }, /* coin,start */
-	{ 0x0c, 0x0c, input_port_3_r }, /* DIP2 */
-	{ 0x0d, 0x0d, input_port_4_r }, /* DIP1 some games read it from here... */
-	{ 0x10, 0x10, input_port_4_r }, /* DIP1 ... and some others from here */
-									/* but there are games which check BOTH! */
-	{ 0x15, 0x15, system1_videomode_r },
-	{ 0x16, 0x16, wbml_videoram_bank_latch_r },
-	{ 0x19, 0x19, system1_videomode_r },  /* mirror address */
-PORT_END
-
-static READ_HANDLER( gun_output_r )
+static READ8_HANDLER( gun_output_r )
 {
 	return gun_output;
 }
 
-static READ_HANDLER( gun_trigger_r )
+static READ8_HANDLER( gun_trigger_r )
 {
 	UINT8 newval = readinputport(5);
 
@@ -296,43 +313,20 @@ static READ_HANDLER( gun_trigger_r )
 	return ~(gun_trigger << 6);
 }
 
-static PORT_READ_START( sht_readport )
-/*	{ 0x00, 0x00, input_port_0_r }, joy1 */
-/*	{ 0x04, 0x04, input_port_1_r }, joy2 */
-	{ 0x08, 0x08, input_port_2_r }, /* coin,start */
-	{ 0x0c, 0x0c, input_port_3_r }, /* DIP2 */
-	{ 0x0d, 0x0d, input_port_4_r }, /* DIP1 some games read it from here... */
-	{ 0x10, 0x10, gun_output_r }, /* DIP1 ... and some others from here */
-									/* but there are games which check BOTH! - gun read here instead */
-
-	{ 0x12, 0x12, gun_trigger_r }, /* trigger is here.. */
-	{ 0x1c, 0x1c, input_port_6_r }, /* gunx */
-	{ 0x1d, 0x1d, input_port_7_r }, /* guny */
-	{ 0x18, 0x18, input_port_8_r }, /* 2 rotary switches */
-
-	{ 0x15, 0x15, system1_videomode_r },
-	{ 0x16, 0x16, wbml_videoram_bank_latch_r },
-	{ 0x19, 0x19, system1_videomode_r },  /* mirror address */
-PORT_END
-
-static PORT_READ_START( nobo_readport )
-	{ 0x00, 0x00, input_port_0_r },	/* Player 1 inputs */
-	{ 0x04, 0x04, input_port_1_r },	/* Player 2 inputs */
-	{ 0x08, 0x08, input_port_2_r },	/* System inputs */
-	{ 0x0c, 0x0c, input_port_3_r },	/* DSW1 */
-	{ 0x0d, 0x0d, input_port_4_r },	/* DSW0 */
-	{ 0x15, 0x15, system1_videomode_r },
-	{ 0x16, 0x16, inport16_r },			/* Used - check code at 0x05cb */
-	{ 0x1c, 0x1c, inport1c_r },			/* Shouldn't be called ! */
-	{ 0x22, 0x22, inport22_r },			/* Used - check code at 0xb253 */
-	{ 0x23, 0x23, inport23_r },			/* Used - check code at 0xb275 and 0xb283 */
-PORT_END
-
-static PORT_WRITE_START( wbml_writeport )
-	{ 0x14, 0x14, system1_soundport_w },    /* sound commands */
-	{ 0x15, 0x15, chplft_videomode_w },
-	{ 0x16, 0x16, wbml_videoram_bank_latch_w },
-PORT_END
+static ADDRESS_MAP_START( wbml_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READ(input_port_0_r) /* joy1 */
+	AM_RANGE(0x04, 0x04) AM_READ(input_port_1_r) /* joy2 */
+	AM_RANGE(0x08, 0x08) AM_READ(input_port_2_r) /* coin,start */
+	AM_RANGE(0x0c, 0x0c) AM_READ(input_port_3_r) /* DIP2 */
+	AM_RANGE(0x0d, 0x0d) AM_READ(input_port_4_r) /* DIP1 some games read it from here... */
+	AM_RANGE(0x10, 0x10) AM_READ(input_port_4_r) /* DIP1 ... and some others from here */
+	AM_RANGE(0x14, 0x14) AM_WRITE(system1_soundport_w)    /* sound commands */
+									/* but there are games which check BOTH! */
+	AM_RANGE(0x15, 0x15) AM_READWRITE(system1_videomode_r, chplft_videomode_w)
+	AM_RANGE(0x16, 0x16) AM_READWRITE(wbml_videoram_bank_latch_r, wbml_videoram_bank_latch_w)
+	AM_RANGE(0x19, 0x19) AM_READ(system1_videomode_r)  /* mirror address */
+ADDRESS_MAP_END
 
 /*************************************
  *
@@ -362,10 +356,10 @@ static void mcu_int_release(int gen)
 {
 	/* ignore a release overtaken by a newer falling edge */
 	if (gen == mcu_int_gen && (mcu_control & 0x01))
-		cpu_set_irq_line(0, 0, CLEAR_LINE);
+		cpunum_set_input_line(0, 0, CLEAR_LINE);
 }
 
-static WRITE_HANDLER( mcu_control_w )
+static WRITE8_HANDLER( mcu_control_w )
 {
 	UINT8 changed = mcu_control ^ data;
 
@@ -390,7 +384,7 @@ static WRITE_HANDLER( mcu_control_w )
 			/* falling edge: assert the Z80 /INT and cancel any pending release */
 			mcu_int_gen++;
 			mcu_int_assert_time = cpunum_get_localtime(MCU_CPUNUM);
-			cpu_set_irq_line(0, 0, ASSERT_LINE);
+			cpunum_set_input_line(0, 0, ASSERT_LINE);
 		}
 		else
 		{
@@ -405,17 +399,17 @@ static WRITE_HANDLER( mcu_control_w )
 			if (delay > 0)
 				timer_set(delay, ++mcu_int_gen, mcu_int_release);
 			else
-				cpu_set_irq_line(0, 0, CLEAR_LINE);
+				cpunum_set_input_line(0, 0, CLEAR_LINE);
 		}
 	}
 }
 
-static READ_HANDLER( mcu_port_r )
+static READ8_HANDLER( mcu_port_r )
 {
 	return 0xff;
 }
 
-static READ_HANDLER( mcu_movx_r )
+static READ8_HANDLER( mcu_data_r )
 {
 	data8_t result;
 
@@ -429,16 +423,16 @@ static READ_HANDLER( mcu_movx_r )
 
 		case 2:
 			cpuintrf_push_context(0);
-			result = cpu_readport16(offset & 0xff);
+			result = io_read_byte_8(offset & 0xff);
 			cpuintrf_pop_context();
 			return result;
 	}
 
-	log_cb(RETRO_LOG_DEBUG, LOGPRE "MCU movx read mode %02X offset %04X\n", mcu_control, offset);
+	log_cb(RETRO_LOG_DEBUG, LOGPRE "MCU data read mode %02X offset %04X\n", mcu_control, offset);
 	return 0xff;
 }
 
-static WRITE_HANDLER( mcu_movx_w )
+static WRITE8_HANDLER( mcu_data_w )
 {
 	switch ((mcu_control >> 3) & 3)
 	{
@@ -448,29 +442,29 @@ static WRITE_HANDLER( mcu_movx_w )
 
 		case 2:
 			cpuintrf_push_context(0);
-			cpu_writeport16(offset & 0xff, data);
+			io_write_byte_8(offset & 0xff, data);
 			cpuintrf_pop_context();
 			return;
 	}
 
-	log_cb(RETRO_LOG_DEBUG, LOGPRE "MCU movx write mode %02X offset %04X = %02X\n", mcu_control, offset, data);
+	log_cb(RETRO_LOG_DEBUG, LOGPRE "MCU data write mode %02X offset %04X = %02X\n", mcu_control, offset, data);
 }
 
 /* the bus controller INTACK pin clocks MCU T0 */
 static int mcu_t0_irq_ack(int irqline)
 {
-	cpu_set_irq_line(MCU_CPUNUM, I8051_T0_LINE, PULSE_LINE);
+	cpunum_set_input_line(MCU_CPUNUM, I8051_T0_LINE, PULSE_LINE);
 	return 0xff;
 }
 
 /* INT0 is driven by a PAL from the vertical count, close to VBLANK */
 static INTERRUPT_GEN( mcu_vblank_int )
 {
-	cpu_set_irq_line(MCU_CPUNUM, I8051_INT0_LINE, PULSE_LINE);
+	cpunum_set_input_line(MCU_CPUNUM, I8051_INT0_LINE, PULSE_LINE);
 }
 
 /* videomode bit 6 is connected to the 8751 INT1 (active low) */
-static WRITE_HANDLER( mcu_videomode_w )
+static WRITE8_HANDLER( mcu_videomode_w )
 {
 	UINT8 state = (data & 0x40) ? CLEAR_LINE : ASSERT_LINE;
 
@@ -479,7 +473,7 @@ static WRITE_HANDLER( mcu_videomode_w )
 	if (state != mcu_int1_state)
 	{
 		mcu_int1_state = state;
-		cpu_set_irq_line(MCU_CPUNUM, I8051_INT1_LINE, state);
+		cpunum_set_input_line(MCU_CPUNUM, I8051_INT1_LINE, state);
 	}
 }
 
@@ -489,7 +483,6 @@ static void mcu_machine_init(void)
 	mcu_int1_state = CLEAR_LINE;
 	mcu_int_gen = 0;
 	mcu_int_assert_time = 0;
-	i8051_set_movx_handlers(MCU_CPUNUM, mcu_movx_r, mcu_movx_w);
 	cpu_set_irq_callback(0, mcu_t0_irq_ack);
 }
 
@@ -511,28 +504,35 @@ static DRIVER_INIT( system1_mcu )
 	state_save_register_UINT8("system1_mcu", 0, "int1", &mcu_int1_state, 1);
 }
 
-static MEMORY_READ_START( mcu_readmem )
-	{ 0x0000, 0x0fff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( mcu_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( mcu_writemem )
-	{ 0x0000, 0x0fff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( mcu_data_map, ADDRESS_SPACE_DATA, 8 )
+	AM_RANGE(0x0000, 0xffff) AM_READWRITE(mcu_data_r, mcu_data_w)
+ADDRESS_MAP_END
 
-static PORT_READ_START( mcu_readport )
-	{ I8051_P0, I8051_P3, mcu_port_r },
-PORT_END
+static ADDRESS_MAP_START( mcu_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(I8051_P0, I8051_P3) AM_READ(mcu_port_r)
+	AM_RANGE(I8051_P1, I8051_P1) AM_WRITE(mcu_control_w)
+ADDRESS_MAP_END
 
-static PORT_WRITE_START( mcu_writeport )
-	{ I8051_P1, I8051_P1, mcu_control_w },
-PORT_END
+static ADDRESS_MAP_START( chplft_mcu_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READ(input_port_0_r) /* joy1 */
+	AM_RANGE(0x04, 0x04) AM_READ(input_port_1_r) /* joy2 */
+	AM_RANGE(0x08, 0x08) AM_READ(input_port_2_r) /* coin,start */
+	AM_RANGE(0x0c, 0x0c) AM_READ(input_port_3_r) /* DIP2 */
+	AM_RANGE(0x0d, 0x0d) AM_READ(input_port_4_r) /* DIP1 some games read it from here... */
+	AM_RANGE(0x10, 0x10) AM_READ(input_port_4_r) /* DIP1 ... and some others from here */
+	AM_RANGE(0x14, 0x14) AM_WRITE(system1_soundport_w)    /* sound commands */
+									/* but there are games which check BOTH! */
+	AM_RANGE(0x15, 0x15) AM_READWRITE(system1_videomode_r, mcu_videomode_w)
+	AM_RANGE(0x16, 0x16) AM_READ(wbml_videoram_bank_latch_r)
+	AM_RANGE(0x19, 0x19) AM_READ(system1_videomode_r)  /* mirror address */
+ADDRESS_MAP_END
 
-static PORT_WRITE_START( chplft_mcu_writeport )
-	{ 0x14, 0x14, system1_soundport_w },    /* sound commands */
-	{ 0x15, 0x15, mcu_videomode_w },
-PORT_END
-
-static WRITE_HANDLER( gun_output_w )
+static WRITE8_HANDLER( gun_output_w )
 {
 	/* bit 0 readies the gun? */
 	if (!BIT(data, 0))
@@ -544,65 +544,112 @@ static WRITE_HANDLER( gun_output_w )
 	gun_output = data;
 }
 
-static PORT_WRITE_START( sht_writeport )
-	{ 0x10, 0x10, gun_output_w },
-	{ 0x14, 0x14, system1_soundport_w },    /* sound commands */
-	{ 0x15, 0x15, mcu_videomode_w },
-	{ 0x16, 0x16, wbml_videoram_bank_latch_w },
-PORT_END
+static ADDRESS_MAP_START( sht_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+/*	{ 0x00, 0x00, input_port_0_r }, joy1 */
+/*	{ 0x04, 0x04, input_port_1_r }, joy2 */
+	AM_RANGE(0x08, 0x08) AM_READ(input_port_2_r) /* coin,start */
+	AM_RANGE(0x0c, 0x0c) AM_READ(input_port_3_r) /* DIP2 */
+	AM_RANGE(0x0d, 0x0d) AM_READ(input_port_4_r) /* DIP1 some games read it from here... */
+	AM_RANGE(0x10, 0x10) AM_READWRITE(gun_output_r, gun_output_w)	/* DIP1 ... and some others from here */
+									/* but there are games which check BOTH! - gun read here instead */
+
+	AM_RANGE(0x12, 0x12) AM_READ(gun_trigger_r) /* trigger is here.. */
+	AM_RANGE(0x14, 0x14) AM_WRITE(system1_soundport_w)    /* sound commands */
+	AM_RANGE(0x1c, 0x1c) AM_READ(input_port_6_r) /* gunx */
+	AM_RANGE(0x1d, 0x1d) AM_READ(input_port_7_r) /* guny */
+	AM_RANGE(0x18, 0x18) AM_READ(input_port_8_r) /* 2 rotary switches */
+
+	AM_RANGE(0x15, 0x15) AM_READWRITE(system1_videomode_r, mcu_videomode_w)
+	AM_RANGE(0x16, 0x16) AM_READWRITE(wbml_videoram_bank_latch_r, wbml_videoram_bank_latch_w)
+	AM_RANGE(0x19, 0x19) AM_READ(system1_videomode_r)  /* mirror address */
+ADDRESS_MAP_END
 
 
-static PORT_WRITE_START( hvymetal_writeport )
-	{ 0x18, 0x18, system1_soundport_w },    /* sound commands */
-	{ 0x19, 0x19, hvymetal_videomode_w },
-PORT_END
+static ADDRESS_MAP_START( hvymetal_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READ(input_port_0_r) /* joy1 */
+	AM_RANGE(0x04, 0x04) AM_READ(input_port_1_r) /* joy2 */
+	AM_RANGE(0x08, 0x08) AM_READ(input_port_2_r) /* coin,start */
+	AM_RANGE(0x0c, 0x0c) AM_READ(input_port_3_r) /* DIP2 */
+	AM_RANGE(0x0d, 0x0d) AM_READ(input_port_4_r) /* DIP1 some games read it from here... */
+	AM_RANGE(0x10, 0x10) AM_READ(input_port_4_r) /* DIP1 ... and some others from here */
+									/* but there are games which check BOTH! */
+	AM_RANGE(0x15, 0x15) AM_READ(system1_videomode_r)
+	AM_RANGE(0x16, 0x16) AM_READ(wbml_videoram_bank_latch_r)
+	AM_RANGE(0x18, 0x18) AM_WRITE(system1_soundport_w)    /* sound commands */
+	AM_RANGE(0x19, 0x19) AM_READWRITE(system1_videomode_r, hvymetal_videomode_w)	/* mirror address */
+ADDRESS_MAP_END
 
-static PORT_WRITE_START( brain_writeport )
-	{ 0x18, 0x18, system1_soundport_w },    /* sound commands */
-	{ 0x19, 0x19, brain_videomode_w },
-PORT_END
+static ADDRESS_MAP_START( brain_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READ(input_port_0_r) /* joy1 */
+	AM_RANGE(0x04, 0x04) AM_READ(input_port_1_r) /* joy2 */
+	AM_RANGE(0x08, 0x08) AM_READ(input_port_2_r) /* coin,start */
+	AM_RANGE(0x0c, 0x0c) AM_READ(input_port_3_r) /* DIP2 */
+	AM_RANGE(0x0e, 0x0e) AM_READ(input_port_3_r) /* DIP2 blckgalb reads it from here */
+	AM_RANGE(0x0d, 0x0d) AM_READ(input_port_4_r) /* DIP1 some games read it from here... */
+	AM_RANGE(0x10, 0x10) AM_READ(input_port_4_r) /* DIP1 ... and some others from here */
+									/* but there are games which check BOTH! */
+	AM_RANGE(0x15, 0x15) AM_READ(system1_videomode_r)
+	AM_RANGE(0x18, 0x18) AM_WRITE(system1_soundport_w)    /* sound commands */
+	AM_RANGE(0x19, 0x19) AM_READWRITE(system1_videomode_r, brain_videomode_w)	/* mirror address */
+ADDRESS_MAP_END
 
-static PORT_WRITE_START( chplft_writeport )
-	{ 0x14, 0x14, system1_soundport_w },    /* sound commands */
-	{ 0x15, 0x15, chplft_videomode_w },
-PORT_END
+static ADDRESS_MAP_START( chplft_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READ(input_port_0_r) /* joy1 */
+	AM_RANGE(0x04, 0x04) AM_READ(input_port_1_r) /* joy2 */
+	AM_RANGE(0x08, 0x08) AM_READ(input_port_2_r) /* coin,start */
+	AM_RANGE(0x0c, 0x0c) AM_READ(input_port_3_r) /* DIP2 */
+	AM_RANGE(0x0d, 0x0d) AM_READ(input_port_4_r) /* DIP1 some games read it from here... */
+	AM_RANGE(0x10, 0x10) AM_READ(input_port_4_r) /* DIP1 ... and some others from here */
+	AM_RANGE(0x14, 0x14) AM_WRITE(system1_soundport_w)    /* sound commands */
+									/* but there are games which check BOTH! */
+	AM_RANGE(0x15, 0x15) AM_READWRITE(system1_videomode_r, chplft_videomode_w)
+	AM_RANGE(0x16, 0x16) AM_READ(wbml_videoram_bank_latch_r)
+	AM_RANGE(0x19, 0x19) AM_READ(system1_videomode_r)  /* mirror address */
+ADDRESS_MAP_END
 
-static PORT_WRITE_START( nobo_writeport )
-	{ 0x14, 0x14, system1_soundport_w },	/* sound commands ? */
-	{ 0x15, 0x15, brain_videomode_w },	/* video control + bank switching */
-	{ 0x16, 0x16, outport16_w },			/* Used - check code at 0x05cb */
-	{ 0x17, 0x17, outport17_w },			/* Not handled in emul. of other SS1/2 games */
-	{ 0x24, 0x24, outport24_w },			/* Used - check code at 0xb24e and 0xb307 */
-PORT_END
+static ADDRESS_MAP_START( nobo_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READ(input_port_0_r)	/* Player 1 inputs */
+	AM_RANGE(0x04, 0x04) AM_READ(input_port_1_r)	/* Player 2 inputs */
+	AM_RANGE(0x08, 0x08) AM_READ(input_port_2_r)	/* System inputs */
+	AM_RANGE(0x0c, 0x0c) AM_READ(input_port_3_r)	/* DSW1 */
+	AM_RANGE(0x0d, 0x0d) AM_READ(input_port_4_r)	/* DSW0 */
+	AM_RANGE(0x14, 0x14) AM_WRITE(system1_soundport_w)	/* sound commands ? */
+	AM_RANGE(0x15, 0x15) AM_READWRITE(system1_videomode_r, brain_videomode_w)	/* video control + bank switching */
+	AM_RANGE(0x16, 0x16) AM_READWRITE(inport16_r, outport16_w)	/* Used - check code at 0x05cb */
+	AM_RANGE(0x17, 0x17) AM_WRITE(outport17_w)			/* Not handled in emul. of other SS1/2 games */
+	AM_RANGE(0x1c, 0x1c) AM_READ(inport1c_r)			/* Shouldn't be called ! */
+	AM_RANGE(0x22, 0x22) AM_READ(inport22_r)			/* Used - check code at 0xb253 */
+	AM_RANGE(0x23, 0x23) AM_READ(inport23_r)			/* Used - check code at 0xb275 and 0xb283 */
+	AM_RANGE(0x24, 0x24) AM_WRITE(outport24_w)			/* Used - check code at 0xb24e and 0xb307 */
+ADDRESS_MAP_END
 
 
 static unsigned char *work_ram;
 
-static READ_HANDLER( work_ram_r )
+static READ8_HANDLER( work_ram_r )
 {
 	return work_ram[offset];
 }
 
-static WRITE_HANDLER( work_ram_w )
+static WRITE8_HANDLER( work_ram_w )
 {
 	work_ram[offset] = data;
 }
 
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x87ff, work_ram_r },
-	{ 0x8800, 0x8fff, work_ram_r },
-	{ 0xe000, 0xe000, soundlatch_r },
-	{ 0xffff, 0xffff, soundlatch_r },   /* 4D warriors reads also from here - bug? */
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, work_ram_w, &work_ram },
-	{ 0x8800, 0x8fff, work_ram_w },
-	{ 0xa000, 0xa003, SN76496_0_w },    /* Choplifter writes to the four addresses */
-	{ 0xc000, 0xc003, SN76496_1_w },    /* in sequence */
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_READWRITE(work_ram_r, work_ram_w) AM_BASE(&work_ram)
+	AM_RANGE(0x8800, 0x8fff) AM_READWRITE(work_ram_r, work_ram_w)
+	AM_RANGE(0xa000, 0xa003) AM_WRITE(SN76496_0_w)    /* Choplifter writes to the four addresses */
+	AM_RANGE(0xc000, 0xc003) AM_WRITE(SN76496_1_w)    /* in sequence */
+	AM_RANGE(0xe000, 0xe000) AM_READ(soundlatch_r)
+	AM_RANGE(0xffff, 0xffff) AM_READ(soundlatch_r)   /* 4D warriors reads also from here - bug? */
+ADDRESS_MAP_END
 
 
 #define IN0_PORT \
@@ -2566,13 +2613,13 @@ static MACHINE_DRIVER_START( system1 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("main", Z80, 4000000)	/* My Hero has 2 OSCs 8 & 20 MHz (Cabbe Info) */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD_TAG("sound", Z80, 4000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,4)		 /* NMIs are caused by the main CPU */
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -2622,8 +2669,8 @@ static MACHINE_DRIVER_START( hvymetal )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM( system1 )
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(brain_readmem,writemem)
-	MDRV_CPU_PORTS(wbml_readport,hvymetal_writeport)
+	MDRV_CPU_PROGRAM_MAP(brain_map, 0)
+	MDRV_CPU_IO_MAP(hvymetal_portmap, 0)
 
 MACHINE_DRIVER_END
 
@@ -2633,8 +2680,8 @@ static MACHINE_DRIVER_START( chplft )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM( system1 )
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(brain_readmem,chplft_writemem)
-	MDRV_CPU_PORTS(wbml_readport,chplft_writeport)
+	MDRV_CPU_PROGRAM_MAP(chplft_map, 0)
+	MDRV_CPU_IO_MAP(chplft_portmap, 0)
 
 	/* video hardware */
 	MDRV_VIDEO_UPDATE(choplifter)
@@ -2649,8 +2696,9 @@ static MACHINE_DRIVER_START( system1_mcu )
 	MDRV_CPU_VBLANK_INT(NULL,0)
 
 	MDRV_CPU_ADD_TAG("mcu", I8751, 8000000/I8051_CLOCK_DIVIDER)
-	MDRV_CPU_MEMORY(mcu_readmem,mcu_writemem)
-	MDRV_CPU_PORTS(mcu_readport,mcu_writeport)
+	MDRV_CPU_PROGRAM_MAP(mcu_map, 0)
+	MDRV_CPU_DATA_MAP(mcu_data_map, 0)
+	MDRV_CPU_IO_MAP(mcu_portmap, 0)
 	MDRV_CPU_VBLANK_INT(mcu_vblank_int,1)
 
 	/* MAME uses a maximum quantum of the Z80 clock / 16 for these boards */
@@ -2663,7 +2711,7 @@ static MACHINE_DRIVER_START( chplft_mcu )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM( chplft )
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(wbml_readport,chplft_mcu_writeport)
+	MDRV_CPU_IO_MAP(chplft_mcu_portmap, 0)
 
 	MDRV_IMPORT_FROM( system1_mcu )
 	MDRV_MACHINE_INIT(chplft_mcu)
@@ -2675,8 +2723,8 @@ static MACHINE_DRIVER_START( shtngmst )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM( system1 )
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(brain_readmem,chplft_writemem)
-	MDRV_CPU_PORTS(sht_readport,sht_writeport)
+	MDRV_CPU_PROGRAM_MAP(chplft_map, 0)
+	MDRV_CPU_IO_MAP(sht_portmap, 0)
 
 	MDRV_IMPORT_FROM( system1_mcu )
 	MDRV_MACHINE_INIT(shtngmst) /* banked */
@@ -2693,8 +2741,8 @@ static MACHINE_DRIVER_START( brain )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM( system1 )
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(brain_readmem,writemem)
-	MDRV_CPU_PORTS(readport,brain_writeport)
+	MDRV_CPU_PROGRAM_MAP(brain_map, 0)
+	MDRV_CPU_IO_MAP(brain_portmap, 0)
 
 MACHINE_DRIVER_END
 
@@ -2704,8 +2752,8 @@ static MACHINE_DRIVER_START( wbml )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM( system1 )
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(wbml_readmem,wbml_writemem)
-	MDRV_CPU_PORTS(wbml_readport,wbml_writeport)
+	MDRV_CPU_PROGRAM_MAP(wbml_map, 0)
+	MDRV_CPU_IO_MAP(wbml_portmap, 0)
 
 	MDRV_MACHINE_INIT(wbml)
 
@@ -2719,8 +2767,8 @@ static MACHINE_DRIVER_START( noboranb )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM( system1 )
 	MDRV_CPU_REPLACE( "main", Z80, 8000000)    /* ? guess ? */
-	MDRV_CPU_MEMORY(nobo_readmem,nobo_writemem)
-	MDRV_CPU_PORTS(nobo_readport,nobo_writeport)
+	MDRV_CPU_PROGRAM_MAP(nobo_map, 0)
+	MDRV_CPU_IO_MAP(nobo_portmap, 0)
 
 	/* video hardware */
 	MDRV_VISIBLE_AREA(1*8, 31*8-1, 0*8, 28*8-1)
@@ -2732,7 +2780,7 @@ static MACHINE_DRIVER_START( blockgal )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM( system1 )
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(readmem,blockgal_writemem)
+	MDRV_CPU_PROGRAM_MAP(blockgal_map, 0)
 
 	/* video hardware */
 	MDRV_VIDEO_UPDATE(blockgal)

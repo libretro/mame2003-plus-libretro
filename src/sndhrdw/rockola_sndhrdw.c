@@ -11,12 +11,13 @@
 
 
 #include "driver.h"
+#include "state.h"
 
 #ifndef M_LN2
 #define M_LN2		0.69314718055994530942
 #endif
 
-extern WRITE_HANDLER( rockola_flipscreen_w );
+extern WRITE8_HANDLER( rockola_flipscreen_w );
 
 #define TONE_VOLUME	50
 #define CHANNELS	3
@@ -110,7 +111,7 @@ const char *fantasy_sample_names[] =
 };
 
 
-static INLINE void validate_tone_channel(int channel)
+INLINE void validate_tone_channel(int channel)
 {
 	if (!tone_channels[channel].mute)
 	{
@@ -366,6 +367,25 @@ int rockola_sh_start(const struct MachineSound *msound)
 
 	tone_stream = stream_init(sound_name(msound), TONE_VOLUME, SAMPLE_RATE, 0, rockola_tone_update);
 
+	{
+		int i;
+		for (i = 0; i < CHANNELS; i++)
+		{
+			state_save_register_int("rockola_tone", i, "mute", &tone_channels[i].mute);
+			state_save_register_int("rockola_tone", i, "offset", &tone_channels[i].offset);
+			state_save_register_int("rockola_tone", i, "base", &tone_channels[i].base);
+			state_save_register_int("rockola_tone", i, "mask", &tone_channels[i].mask);
+			state_save_register_INT32("rockola_tone", i, "sample_rate", &tone_channels[i].sample_rate, 1);
+			state_save_register_INT32("rockola_tone", i, "sample_step", &tone_channels[i].sample_step, 1);
+			state_save_register_INT32("rockola_tone", i, "sample_cur", &tone_channels[i].sample_cur, 1);
+			state_save_register_INT16("rockola_tone", i, "form", tone_channels[i].form, 16);
+		}
+		state_save_register_INT32("rockola_snd", 0, "tone_clock_expire", &tone_clock_expire, 1);
+		state_save_register_INT32("rockola_snd", 0, "tone_clock", &tone_clock, 1);
+		state_save_register_int("rockola_snd", 0, "Sound0StopOnRollover", &Sound0StopOnRollover);
+		state_save_register_UINT8("rockola_snd", 0, "LastPort1", &LastPort1, 1);
+	}
+
 	return 0;
 }
 
@@ -375,7 +395,7 @@ int rockola_music0_playing(void)
 }
 
 
-WRITE_HANDLER( sasuke_sound_w )
+WRITE8_HANDLER( sasuke_sound_w )
 {
 	switch (offset)
 	{
@@ -440,7 +460,7 @@ WRITE_HANDLER( sasuke_sound_w )
 	}
 }
 
-WRITE_HANDLER( satansat_sound_w )
+WRITE8_HANDLER( satansat_sound_w )
 {
 	switch (offset)
 	{
@@ -502,7 +522,7 @@ WRITE_HANDLER( satansat_sound_w )
 	}
 }
 
-WRITE_HANDLER( vanguard_sound_w )
+WRITE8_HANDLER( vanguard_sound_w )
 {
 	switch (offset)
 	{
@@ -598,7 +618,7 @@ WRITE_HANDLER( vanguard_sound_w )
 	}
 }
 
-WRITE_HANDLER( fantasy_sound_w )
+WRITE8_HANDLER( fantasy_sound_w )
 {
 	switch (offset)
 	{
@@ -887,7 +907,7 @@ static void rockola_speech_w(data8_t data, data16_t *table, int start)
   10 operations
 */
 
-WRITE_HANDLER( vanguard_speech_w )
+WRITE8_HANDLER( vanguard_speech_w )
 {
 	static data16_t vanguard_table[16] =
 	{
@@ -912,7 +932,7 @@ WRITE_HANDLER( vanguard_speech_w )
 	rockola_speech_w(data, vanguard_table, 2);
 }
 
-WRITE_HANDLER( fantasy_speech_w )
+WRITE8_HANDLER( fantasy_speech_w )
 {
 	static data16_t fantasy_table[16] =
 	{

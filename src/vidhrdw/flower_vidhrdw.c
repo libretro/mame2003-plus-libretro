@@ -145,6 +145,8 @@ static void get_text_tile_info(int tile_index)
 	SET_TILE_INFO(0, code, color>>2, 0)
 }
 
+void flower_driver_register_state(void);
+
 VIDEO_START(flower)
 {
 	flower_bg1_tilemap        = tilemap_create(get_bg1_tile_info, tilemap_scan_rows,TILEMAP_OPAQUE,     16,16,16,16);
@@ -162,6 +164,7 @@ VIDEO_START(flower)
 	tilemap_set_scrolly(flower_text_tilemap, 0, 16);
 	tilemap_set_scrolly(flower_text_right_tilemap, 0, 16);
 
+	flower_driver_register_state();
 	return 0;
 
 }
@@ -193,91 +196,91 @@ VIDEO_UPDATE( flower )
 	tilemap_draw(bitmap,&myclip,flower_text_right_tilemap,0,0);
 }
 
-READ_HANDLER( flower_ram_r )
+READ8_HANDLER( flower_ram_r )
 {
 	return flower_ram[offset];
 }
 
-WRITE_HANDLER( flower_ram_w )
+WRITE8_HANDLER( flower_ram_w )
 {
 	flower_ram[offset] = data;
 }
 
-READ_HANDLER( flower_spriteram_r )
+READ8_HANDLER( flower_spriteram_r )
 {
 	return spriteram[offset];
 }
 
-WRITE_HANDLER( flower_spriteram_w )
+WRITE8_HANDLER( flower_spriteram_w )
 {
 	spriteram[offset] = data;
 }
 
-READ_HANDLER( flower_textram_r )
+READ8_HANDLER( flower_textram_r )
 {
 	return flower_textram[offset];
 }
 
-WRITE_HANDLER( flower_textram_w )
+WRITE8_HANDLER( flower_textram_w )
 {
 	flower_textram[offset] = data;
 	tilemap_mark_tile_dirty(flower_text_tilemap, offset);
 	tilemap_mark_all_tiles_dirty(flower_text_right_tilemap);
 }
 
-READ_HANDLER( flower_ram2_r )
+READ8_HANDLER( flower_ram2_r )
 {
 	return flower_ram2[offset];
 }
 
-WRITE_HANDLER( flower_ram2_w )
+WRITE8_HANDLER( flower_ram2_w )
 {
 	flower_ram2[offset] = data;
 }
 
-READ_HANDLER( flower_bg0ram_r )
+READ8_HANDLER( flower_bg0ram_r )
 {
 	return flower_bg0ram[offset];
 }
 
-WRITE_HANDLER( flower_bg0ram_w )
+WRITE8_HANDLER( flower_bg0ram_w )
 {
 	flower_bg0ram[offset] = data;
 	tilemap_mark_tile_dirty(flower_bg0_tilemap, offset & 0x1ff);
 }
 
-READ_HANDLER( flower_bg0_scroll_r )
+READ8_HANDLER( flower_bg0_scroll_r )
 {
 	return flower_bg0_scroll[offset];
 }
 
-WRITE_HANDLER( flower_bg0_scroll_w )
+WRITE8_HANDLER( flower_bg0_scroll_w )
 {
 	flower_bg0_scroll[offset] = data;
 }
 
-READ_HANDLER( flower_bg1ram_r )
+READ8_HANDLER( flower_bg1ram_r )
 {
 	return flower_bg1ram[offset];
 }
 
-WRITE_HANDLER( flower_bg1ram_w )
+WRITE8_HANDLER( flower_bg1ram_w )
 {
 	flower_bg1ram[offset] = data;
 	tilemap_mark_tile_dirty(flower_bg1_tilemap, offset & 0x1ff);
 }
 
-READ_HANDLER( flower_bg1_scroll_r )
+READ8_HANDLER( flower_bg1_scroll_r )
 {
 	return flower_bg1_scroll[offset];
 }
 
-WRITE_HANDLER( flower_bg1_scroll_w )
+WRITE8_HANDLER( flower_bg1_scroll_w )
 {
 	flower_bg1_scroll[offset] = data;
 }
 
-WRITE_HANDLER( flower_flipscreen_w )
+WRITE8_HANDLER( flower_flipscreen_w )
 {
 	flip_screen_set(data);
 }

@@ -7,6 +7,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "tilemap.h"
 #include "vidhrdw/generic.h"
 
@@ -134,6 +135,8 @@ WRITE16_HANDLER( glass_vram_w )
 
 ***************************************************************************/
 
+void glass_driver_register_state(void);
+
 VIDEO_START( glass )
 {
 	pant[0] = tilemap_create(get_tile_info_glass_screen0,tilemap_scan_rows,TILEMAP_TRANSPARENT,16,16,32,32);
@@ -145,6 +148,12 @@ VIDEO_START( glass )
 
 	tilemap_set_transparent_pen(pant[0],0);
 	tilemap_set_transparent_pen(pant[1],0);
+
+	state_save_register_bitmap("glass", 0, "screen", screen);
+	state_save_register_INT32("glass", 0, "blitter_serial_buffer", (INT32 *)glass_blitter_serial_buffer, 5);
+	state_save_register_int("glass", 0, "current_command", &current_command);
+	state_save_register_int("glass", 0, "current_bit", &glass_current_bit);
+	glass_driver_register_state();
 
 	return 0;
 }

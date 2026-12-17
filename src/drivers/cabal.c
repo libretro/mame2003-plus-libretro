@@ -129,74 +129,51 @@ WRITE16_HANDLER( cabal_sound_irq_trigger_word_w )
 
 WRITE16_HANDLER( cabalbl_sound_irq_trigger_word_w )
 {
-	cpu_set_irq_line( 1, IRQ_LINE_NMI, PULSE_LINE );
+	cpunum_set_input_line( 1, INPUT_LINE_NMI, PULSE_LINE );
 }
 
 
-static MEMORY_READ16_START( readmem_cpu )
-	{ 0x00000, 0x3ffff, MRA16_ROM },
-	{ 0x40000, 0x437ff, MRA16_RAM },
-	{ 0x43800, 0x43fff, MRA16_RAM },
-	{ 0x44000, 0x4ffff, MRA16_RAM },
-	{ 0x60000, 0x607ff, MRA16_RAM },
-	{ 0x80000, 0x801ff, MRA16_RAM },
-	{ 0x80200, 0x803ff, MRA16_RAM },
-	{ 0xa0000, 0xa0001, input_port_0_word_r },
-	{ 0xa0008, 0xa000f, track_r },
-	{ 0xa0010, 0xa0011, input_port_1_word_r },
-	{ 0xe0000, 0xe07ff, MRA16_RAM },
-	{ 0xe8000, 0xe800d, seibu_main_word_r },
-MEMORY_END
+static ADDRESS_MAP_START( map_cpu, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x00000, 0x3ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x40000, 0x437ff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x43800, 0x43fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x44000, 0x4ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x60000, 0x607ff) AM_READWRITE(MRA16_RAM, cabal_text_videoram16_w) AM_BASE(&colorram16)
+	AM_RANGE(0x80000, 0x801ff) AM_READWRITE(MRA16_RAM, cabal_background_videoram16_w) AM_BASE(&videoram16) AM_SIZE(&videoram_size)
+	AM_RANGE(0x80200, 0x803ff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0xa0000, 0xa0001) AM_READ(input_port_0_word_r)
+	AM_RANGE(0xa0008, 0xa000f) AM_READ(track_r)
+	AM_RANGE(0xa0010, 0xa0011) AM_READ(input_port_1_word_r)
+	AM_RANGE(0xc0000, 0xc0001) AM_WRITE(track_reset_w)
+	AM_RANGE(0xc0040, 0xc0041) AM_WRITE(MWA16_NOP) /* ??? */
+	AM_RANGE(0xc0080, 0xc0081) AM_WRITE(cabal_flipscreen_w)
+	AM_RANGE(0xe0000, 0xe07ff) AM_READWRITE(MRA16_RAM, paletteram16_xxxxBBBBGGGGRRRR_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0xe8008, 0xe8009) AM_WRITE(cabal_sound_irq_trigger_word_w)	/* fix coin insertion*/
+	AM_RANGE(0xe8000, 0xe800d) AM_READWRITE(seibu_main_word_r, seibu_main_word_w)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE16_START( writemem_cpu )
-	{ 0x00000, 0x3ffff, MWA16_ROM },
-	{ 0x40000, 0x437ff, MWA16_RAM },
-	{ 0x43800, 0x43fff, MWA16_RAM, &spriteram16, &spriteram_size },
-	{ 0x44000, 0x4ffff, MWA16_RAM },
-	{ 0x60000, 0x607ff, cabal_text_videoram16_w, &colorram16 },
-	{ 0x80000, 0x801ff, cabal_background_videoram16_w, &videoram16, &videoram_size },
-	{ 0x80200, 0x803ff, MWA16_RAM },
-	{ 0xc0000, 0xc0001, track_reset_w },
-	{ 0xc0040, 0xc0041, MWA16_NOP }, /* ??? */
-	{ 0xc0080, 0xc0081, cabal_flipscreen_w },
-	{ 0xe0000, 0xe07ff, paletteram16_xxxxBBBBGGGGRRRR_word_w, &paletteram16 },
-	{ 0xe8008, 0xe8009, cabal_sound_irq_trigger_word_w },	/* fix coin insertion*/
-	{ 0xe8000, 0xe800d, seibu_main_word_w },
-MEMORY_END
-
-static MEMORY_READ16_START( cabalbl_readmem_cpu )
-	{ 0x00000, 0x3ffff, MRA16_ROM },
-	{ 0x40000, 0x437ff, MRA16_RAM },
-	{ 0x43800, 0x43fff, MRA16_RAM },
-	{ 0x44000, 0x4ffff, MRA16_RAM },
-	{ 0x60000, 0x607ff, MRA16_RAM },
-	{ 0x80000, 0x801ff, MRA16_RAM },
-	{ 0x80200, 0x803ff, MRA16_RAM },
-	{ 0xa0000, 0xa0001, input_port_0_word_r },
-	{ 0xa0008, 0xa0009, input_port_1_word_r },
-	{ 0xa0010, 0xa0011, input_port_2_word_r },
-	{ 0xe0000, 0xe07ff, MRA16_RAM },
-	{ 0xe8004, 0xe8005, soundlatch2_word_r },
-MEMORY_END
-
-static MEMORY_WRITE16_START( cabalbl_writemem_cpu )
-	{ 0x00000, 0x3ffff, MWA16_ROM },
-	{ 0x40000, 0x437ff, MWA16_RAM },
-	{ 0x43800, 0x43fff, MWA16_RAM, &spriteram16, &spriteram_size },
-	{ 0x44000, 0x4ffff, MWA16_RAM },
-	{ 0x60000, 0x607ff, cabal_text_videoram16_w, &colorram16 },
-	{ 0x80000, 0x801ff, cabal_background_videoram16_w, &videoram16, &videoram_size },
-	{ 0x80200, 0x803ff, MWA16_RAM },
-	{ 0xc0040, 0xc0041, MWA16_NOP }, /* ??? */
-	{ 0xc0080, 0xc0081, cabal_flipscreen_w },
-	{ 0xe0000, 0xe07ff, paletteram16_xxxxBBBBGGGGRRRR_word_w, &paletteram16 },
-	{ 0xe8000, 0xe8003, cabalbl_sndcmd_w },
-	{ 0xe8008, 0xe8009, cabalbl_sound_irq_trigger_word_w },
-MEMORY_END
+static ADDRESS_MAP_START( cabalbl_map_cpu, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x00000, 0x3ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x40000, 0x437ff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x43800, 0x43fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x44000, 0x4ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x60000, 0x607ff) AM_READWRITE(MRA16_RAM, cabal_text_videoram16_w) AM_BASE(&colorram16)
+	AM_RANGE(0x80000, 0x801ff) AM_READWRITE(MRA16_RAM, cabal_background_videoram16_w) AM_BASE(&videoram16) AM_SIZE(&videoram_size)
+	AM_RANGE(0x80200, 0x803ff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0xa0000, 0xa0001) AM_READ(input_port_0_word_r)
+	AM_RANGE(0xa0008, 0xa0009) AM_READ(input_port_1_word_r)
+	AM_RANGE(0xa0010, 0xa0011) AM_READ(input_port_2_word_r)
+	AM_RANGE(0xc0040, 0xc0041) AM_WRITE(MWA16_NOP) /* ??? */
+	AM_RANGE(0xc0080, 0xc0081) AM_WRITE(cabal_flipscreen_w)
+	AM_RANGE(0xe0000, 0xe07ff) AM_READWRITE(MRA16_RAM, paletteram16_xxxxBBBBGGGGRRRR_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0xe8000, 0xe8003) AM_WRITE(cabalbl_sndcmd_w)
+	AM_RANGE(0xe8004, 0xe8005) AM_READ(soundlatch2_word_r)
+	AM_RANGE(0xe8008, 0xe8009) AM_WRITE(cabalbl_sound_irq_trigger_word_w)
+ADDRESS_MAP_END
 
 /*********************************************************************/
 
-static READ_HANDLER( cabalbl_snd_r )
+static READ8_HANDLER( cabalbl_snd_r )
 {
 	switch(offset){
 		case 0x06: return input_port_3_r(0);
@@ -206,7 +183,7 @@ static READ_HANDLER( cabalbl_snd_r )
 	}
 }
 
-static WRITE_HANDLER( cabalbl_snd_w )
+static WRITE8_HANDLER( cabalbl_snd_w )
 {
 	switch( offset ){
 		case 0x00: cabalbl_play_adpcm( 0, data ); break;
@@ -214,63 +191,38 @@ static WRITE_HANDLER( cabalbl_snd_w )
      }
 }
 
-static MEMORY_READ_START( readmem_sound )
-	{ 0x0000, 0x1fff, MRA_ROM },
-	{ 0x2000, 0x27ff, MRA_RAM },
-	{ 0x4009, 0x4009, YM2151_status_port_0_r },
-	{ 0x4010, 0x4011, seibu_soundlatch_r },
-	{ 0x4012, 0x4012, seibu_main_data_pending_r },
-	{ 0x4013, 0x4013, input_port_2_r },
-	{ 0x8000, 0xffff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( map_sound, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x2000, 0x27ff) AM_RAM
+	AM_RANGE(0x4001, 0x4001) AM_WRITE(seibu_irq_clear_w)
+	AM_RANGE(0x4002, 0x4002) AM_WRITE(seibu_rst10_ack_w)
+	AM_RANGE(0x4003, 0x4003) AM_WRITE(seibu_rst18_ack_w)
+	AM_RANGE(0x4005, 0x4006) AM_WRITE(seibu_adpcm_adr_1_w)
+	AM_RANGE(0x401a, 0x401a) AM_WRITE(seibu_adpcm_ctl_1_w)
+	AM_RANGE(0x4008, 0x4008) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0x4009, 0x4009) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0x4010, 0x4011) AM_READ(seibu_soundlatch_r)
+	AM_RANGE(0x4012, 0x4012) AM_READ(seibu_main_data_pending_r)
+	AM_RANGE(0x4013, 0x4013) AM_READ(input_port_2_r)
+	AM_RANGE(0x4018, 0x4019) AM_WRITE(seibu_main_data_w)
+	AM_RANGE(0x401b, 0x401b) AM_WRITE(seibu_coin_w)
+	AM_RANGE(0x6005, 0x6006) AM_WRITE(seibu_adpcm_adr_2_w)
+	AM_RANGE(0x601a, 0x601a) AM_WRITE(seibu_adpcm_ctl_2_w)
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem_sound )
-	{ 0x0000, 0x1fff, MWA_ROM },
-	{ 0x2000, 0x27ff, MWA_RAM },
-	{ 0x4001, 0x4001, seibu_irq_clear_w },
-	{ 0x4002, 0x4002, seibu_rst10_ack_w },
-	{ 0x4003, 0x4003, seibu_rst18_ack_w },
-	{ 0x4005, 0x4006, seibu_adpcm_adr_1_w },
-	{ 0x401a, 0x401a, seibu_adpcm_ctl_1_w },
-	{ 0x4008, 0x4008, YM2151_register_port_0_w },
-	{ 0x4009, 0x4009, YM2151_data_port_0_w },
-	{ 0x4018, 0x4019, seibu_main_data_w },
-	{ 0x401b, 0x401b, seibu_coin_w },
-	{ 0x6005, 0x6006, seibu_adpcm_adr_2_w },
-	{ 0x601a, 0x601a, seibu_adpcm_ctl_2_w },
-	{ 0x8000, 0xffff, MWA_ROM },
-MEMORY_END
-
-static MEMORY_READ_START( cabalbl_readmem_sound )
-	{ 0x0000, 0x1fff, MRA_ROM },
-	{ 0x2000, 0x2fff, MRA_RAM },
-	{ 0x4000, 0x400d, cabalbl_snd_r },
-	{ 0x400f, 0x400f, YM2151_status_port_0_r },
-	{ 0x8000, 0xffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( cabalbl_writemem_sound )
-	{ 0x0000, 0x1fff, MWA_ROM },
-	{ 0x2000, 0x2fff, MWA_RAM },
-	{ 0x4000, 0x4002, cabalbl_snd_w },
-	{ 0x400c, 0x400c, soundlatch2_w },
-	{ 0x400e, 0x400e, YM2151_register_port_0_w },
-	{ 0x400f, 0x400f, YM2151_data_port_0_w },
-	{ 0x6000, 0x6000, MWA_NOP },  /*???*/
-	{ 0x8000, 0xffff, MWA_ROM },
-MEMORY_END
-
-/* ADPCM CPU (common) */
-
-#if 0
-static MEMORY_READ_START( cabalbl_readmem_adpcm )
-	{ 0x0000, 0xffff, MRA_ROM },
-MEMORY_END
-static MEMORY_WRITE_START( cabalbl_writemem_adpcm )
-	{ 0x0000, 0xffff, MWA_NOP },
-MEMORY_END
-#endif
-
+static ADDRESS_MAP_START( cabalbl_map_sound, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x2000, 0x2fff) AM_RAM
+	AM_RANGE(0x4000, 0x400d) AM_READ(cabalbl_snd_r)
+	AM_RANGE(0x4000, 0x4002) AM_WRITE(cabalbl_snd_w)
+	AM_RANGE(0x400c, 0x400c) AM_WRITE(soundlatch2_w)
+	AM_RANGE(0x400e, 0x400e) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0x400f, 0x400f) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0x6000, 0x6000) AM_WRITE(MWA8_NOP)  /*???*/
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x4003, 0x400b) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 /***************************************************************************/
 
@@ -622,7 +574,7 @@ static struct YM2151interface ym2151_interface =
 
 static void irqhandler(int irq)
 {
-	cpu_set_irq_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
 }
 
 static struct YM2151interface cabalbl_ym2151_interface =
@@ -639,12 +591,12 @@ static MACHINE_DRIVER_START( cabal )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 12000000) /* 12 MHz */
-	MDRV_CPU_MEMORY(readmem_cpu,writemem_cpu)
+	MDRV_CPU_PROGRAM_MAP(map_cpu, 0)
 	MDRV_CPU_VBLANK_INT(irq1_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 4 MHz */
-	MDRV_CPU_MEMORY(readmem_sound,writemem_sound)
+	MDRV_CPU_PROGRAM_MAP(map_sound, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -671,12 +623,12 @@ static MACHINE_DRIVER_START( cabalbl )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 12000000) /* 12 MHz */
-	MDRV_CPU_MEMORY(cabalbl_readmem_cpu,cabalbl_writemem_cpu)
+	MDRV_CPU_PROGRAM_MAP(cabalbl_map_cpu, 0)
 	MDRV_CPU_VBLANK_INT(irq1_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 4 MHz */
-	MDRV_CPU_MEMORY(cabalbl_readmem_sound,cabalbl_writemem_sound)
+	MDRV_CPU_PROGRAM_MAP(cabalbl_map_sound, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)

@@ -9,6 +9,7 @@ Quite similar to Appoooh
 *****************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 #define MCLK 18432000
@@ -17,11 +18,11 @@ PALETTE_INIT( drmicro );
 VIDEO_START( drmicro );
 VIDEO_UPDATE( drmicro );
 
-WRITE_HANDLER( drmicro_flipscreen_w );
-WRITE_HANDLER( drmicro_priority_w );
+WRITE8_HANDLER( drmicro_flipscreen_w );
+WRITE8_HANDLER( drmicro_priority_w );
 
-READ_HANDLER( drmicro_videoram_r );
-WRITE_HANDLER( drmicro_videoram_w );
+READ8_HANDLER( drmicro_videoram_r );
+WRITE8_HANDLER( drmicro_videoram_w );
 
 extern void drmicro_flip_w( int flip );
 
@@ -32,10 +33,10 @@ static int drmicro_nmi_enable;
 INTERRUPT_GEN( drmicro_interrupt )
 {
 	if (drmicro_nmi_enable)
-		 cpu_set_nmi_line(0, PULSE_LINE);
+		 cpunum_set_input_line(0, INPUT_LINE_NMI, PULSE_LINE);
 }
 
-static WRITE_HANDLER( nmi_enable_w )
+static WRITE8_HANDLER( nmi_enable_w )
 {	/* bit2,3 unknown*/
 	drmicro_nmi_enable = data & 1;
 	drmicro_flip_w(data & 2);
@@ -65,7 +66,13 @@ static void pcm_w(int irq)
 		MSM5205_reset_w(0, 1);
 }
 
-static WRITE_HANDLER( pcm_set_w )
+void drmicro_driver_register_state(void)
+{
+	state_save_register_int("drmicro", 0, "nmi_enable", &drmicro_nmi_enable);
+	state_save_register_int("drmicro", 0, "pcm_adr", &pcm_adr);
+}
+
+static WRITE8_HANDLER( pcm_set_w )
 {
 	pcm_adr = ((data & 0x3f) << 9);
 	pcm_w(0);
@@ -73,36 +80,22 @@ static WRITE_HANDLER( pcm_set_w )
 
 /****************************************************************************/
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0xbfff, MRA_ROM },
-	{ 0xc000, 0xdfff, MRA_RAM },
-	{ 0xe000, 0xefff, drmicro_videoram_r },
-	{ 0xf000, 0xffff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xdfff) AM_RAM
+	AM_RANGE(0xe000, 0xefff) AM_READWRITE(drmicro_videoram_r, drmicro_videoram_w)
+	AM_RANGE(0xf000, 0xffff) AM_RAM
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xdfff, MWA_RAM },
-	{ 0xe000, 0xefff, drmicro_videoram_w },
-	{ 0xf000, 0xffff, MWA_RAM },
-MEMORY_END
-
-static PORT_READ_START ( readport )
-	{ 0x00, 0x00, input_port_0_r },
-	{ 0x01, 0x01, input_port_1_r },
-	{ 0x03, 0x03, input_port_2_r },
-	{ 0x04, 0x04, input_port_3_r },
-	{ 0x05, 0x05, IORP_NOP }, /* unused?*/
-PORT_END
-
-static PORT_WRITE_START ( writeport )
-	{ 0x00, 0x00, SN76496_0_w },
-	{ 0x01, 0x01, SN76496_1_w },
-	{ 0x02, 0x02, SN76496_2_w },
-	{ 0x03, 0x03, pcm_set_w },
-	{ 0x04, 0x04, nmi_enable_w },
-	{ 0x05, 0x05, IOWP_NOP }, /* watchdog?*/
-PORT_END
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READWRITE(input_port_0_r, SN76496_0_w)
+	AM_RANGE(0x01, 0x01) AM_READWRITE(input_port_1_r, SN76496_1_w)
+	AM_RANGE(0x02, 0x02) AM_WRITE(SN76496_2_w)
+	AM_RANGE(0x03, 0x03) AM_READWRITE(input_port_2_r, pcm_set_w)
+	AM_RANGE(0x04, 0x04) AM_READWRITE(input_port_3_r, nmi_enable_w)
+	AM_RANGE(0x05, 0x05) AM_NOP	/* unused?*/ /* watchdog?*/
+ADDRESS_MAP_END
 
 /****************************************************************************/
 
@@ -240,8 +233,8 @@ static MACHINE_DRIVER_START( drmicro )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80,MCLK/6)	/* 3.072MHz? */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(drmicro_interrupt,1)
 
 	MDRV_FRAMES_PER_SECOND(60)

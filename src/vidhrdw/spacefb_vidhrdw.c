@@ -7,11 +7,18 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 
 static int video_control;
 static int colour_control;
+
+void spacefb_video_register_state(void)
+{
+	state_save_register_int("spacefb", 0, "video_control", &video_control);
+	state_save_register_int("spacefb", 0, "colour_control", &colour_control);
+}
 
 extern unsigned char spacefb_sound_latch;
 
@@ -72,7 +79,7 @@ PALETTE_INIT( spacefb )
 }
 
 
-WRITE_HANDLER( spacefb_video_control_w )
+WRITE8_HANDLER( spacefb_video_control_w )
 {
 	flip_screen_set(data & 0x01);
 
@@ -80,7 +87,7 @@ WRITE_HANDLER( spacefb_video_control_w )
 }
 
 
-WRITE_HANDLER( spacefb_port_2_w )
+WRITE8_HANDLER( spacefb_port_2_w )
 {
 log_cb(RETRO_LOG_DEBUG, LOGPRE "Port #2 = %02d\n",data);
        colour_control = data;

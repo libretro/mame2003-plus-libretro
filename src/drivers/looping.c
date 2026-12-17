@@ -59,9 +59,29 @@ L056-6    9A          "      "      VLI-8-4 7A         "
 */
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 static struct tilemap *tilemap;
+
+static int ss_flip_x, ss_flip_y;
+static int sound_sw[8];
+
+static void looping_video_presave(void)
+{
+	ss_flip_x = flip_screen_x;
+	ss_flip_y = flip_screen_y;
+}
+
+static void looping_video_postload(void)
+{
+	int col;
+	flip_screen_x_set(ss_flip_x);
+	flip_screen_y_set(ss_flip_y);
+	for (col = 0; col < 0x20; col++)
+		tilemap_set_scrolly(tilemap, col, colorram[col * 2]);
+	tilemap_mark_all_tiles_dirty(tilemap);
+}
 
 PALETTE_INIT( looping )
 {
@@ -101,17 +121,17 @@ static void get_tile_info( int offset )
 			0)
 }
 
-WRITE_HANDLER( looping_flip_screen_x_w )
+WRITE8_HANDLER( looping_flip_screen_x_w )
 {
 	flip_screen_x_set(~data & 0x01);
 }
 
-WRITE_HANDLER( looping_flip_screen_y_w )
+WRITE8_HANDLER( looping_flip_screen_y_w )
 {
 	flip_screen_y_set(~data & 0x01);
 }
 
-WRITE_HANDLER( looping_colorram_w )
+WRITE8_HANDLER( looping_colorram_w )
 {
 	int i,offs;
 	if( colorram[offset]!=data )
@@ -142,12 +162,17 @@ VIDEO_START( looping )
 	if( tilemap )
 	{
 		tilemap_set_scroll_cols( tilemap, 0x20 );
+		state_save_register_int("looping_vid", 0, "flip_x", &ss_flip_x);
+		state_save_register_int("looping_vid", 0, "flip_y", &ss_flip_y);
+		state_save_register_INT32("looping", 0, "sound_sw", sound_sw, 8);
+		state_save_register_func_presave(looping_video_presave);
+		state_save_register_func_postload(looping_video_postload);
 		return 0;
 	}
 	return -1;
 }
 
-WRITE_HANDLER( looping_videoram_w )
+WRITE8_HANDLER( looping_videoram_w )
 {
 	if( videoram[offset]!=data )
 	{
@@ -205,99 +230,92 @@ VIDEO_UPDATE( looping )
 	draw_sprites( bitmap,cliprect );
 }
 
-WRITE_HANDLER( looping_intack )
+WRITE8_HANDLER( looping_intack )
 {
 	if (data==0)
 	{
-		cpu_irq_line_vector_w(0, 0, 4);
-		cpu_set_irq_line(0, 0, CLEAR_LINE);
+		cpunum_set_input_line_vector(0, 0, 4);
+		cpunum_set_input_line(0, 0, CLEAR_LINE);
 	}
 }
 
 INTERRUPT_GEN( looping_interrupt )
 {
-	cpu_irq_line_vector_w(0, 0, 4);
-	cpu_set_irq_line(0, 0, ASSERT_LINE);
+	cpunum_set_input_line_vector(0, 0, 4);
+	cpunum_set_input_line(0, 0, ASSERT_LINE);
 }
 
 /****** sound *******/
 
-WRITE_HANDLER( looping_soundlatch_w )
+WRITE8_HANDLER( looping_soundlatch_w )
 {
 	soundlatch_w(offset, data);
-	cpu_irq_line_vector_w(1, 0, 4);
-	cpu_set_irq_line(1, 0, ASSERT_LINE);
+	cpunum_set_input_line_vector(1, 0, 4);
+	cpunum_set_input_line(1, 0, ASSERT_LINE);
 }
 
-WRITE_HANDLER( looping_souint_clr )
+WRITE8_HANDLER( looping_souint_clr )
 {
 	if (data==0)
 	{
-		cpu_irq_line_vector_w(1, 0, 4);
-		cpu_set_irq_line(1, 0, CLEAR_LINE);
+		cpunum_set_input_line_vector(1, 0, 4);
+		cpunum_set_input_line(1, 0, CLEAR_LINE);
 	}
 }
 
 void looping_spcint(int state)
 {
-	cpu_irq_line_vector_w(1, 0, 6);
-	cpu_set_irq_line(1, 0, state);
+	cpunum_set_input_line_vector(1, 0, 6);
+	cpunum_set_input_line(1, 0, state);
 }
 
-WRITE_HANDLER( looping_sound_sw )
+WRITE8_HANDLER( looping_sound_sw )
 {
 	/* this can be improved by adding the missing
 	   signals for decay etc. (see schematics) */
-	static int r[8];
-	r[offset]=data^1;
-	DAC_data_w(0, ((r[1]<<7) + (r[2]<<6))*r[6]);
+	sound_sw[offset]=data^1;
+	DAC_data_w(0, ((sound_sw[1]<<7) + (sound_sw[2]<<6))*sound_sw[6]);
 }
 
-static MEMORY_READ_START( looping_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-/*	{ 0x9000, 0x9fff, MRA_RAM }, videoram is write only? */
-	{ 0xe000, 0xefff, MRA_RAM },
-	{ 0xf800, 0xf800, input_port_0_r },	/* inp */
-	{ 0xf801, 0xf801, input_port_1_r },
-	{ 0xf802, 0xf802, input_port_2_r },	/* dsw */
-MEMORY_END
+static ADDRESS_MAP_START( looping_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x9000, 0x93ff) AM_WRITE(looping_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0x9800, 0x983f) AM_WRITE(looping_colorram_w) AM_BASE(&colorram)
+	AM_RANGE(0x9840, 0x987f) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram)
+/*	{ 0x9000, 0x9fff, MRA8_RAM }, videoram is write only? */
+	AM_RANGE(0xe000, 0xefff) AM_RAM
+	AM_RANGE(0xb006, 0xb006) AM_WRITE(looping_flip_screen_x_w)
+	AM_RANGE(0xb007, 0xb007) AM_WRITE(looping_flip_screen_y_w)
+	AM_RANGE(0xf800, 0xf800) AM_READ(input_port_0_r)	/* inp */
+	AM_RANGE(0xf801, 0xf801) AM_READWRITE(input_port_1_r, looping_soundlatch_w)
+	AM_RANGE(0xf802, 0xf802) AM_READ(input_port_2_r)	/* dsw */
+	AM_RANGE(0x8000, 0xdfff) AM_ROM
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( looping_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x9000, 0x93ff, looping_videoram_w, &videoram },
-	{ 0x9800, 0x983f, looping_colorram_w, &colorram },
-	{ 0x9840, 0x987f, MWA_RAM, &spriteram },
-	{ 0xe000, 0xefff, MWA_RAM },
-	{ 0xb006, 0xb006, looping_flip_screen_x_w },
-	{ 0xb007, 0xb007, looping_flip_screen_y_w },
-	{ 0xf801, 0xf801, looping_soundlatch_w },
-MEMORY_END
+static ADDRESS_MAP_START( looping_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x000, 0x000) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0x406, 0x406) AM_WRITE(looping_intack)
+	AM_RANGE(0x407, 0x407) AM_WRITE(watchdog_reset_w)
+ADDRESS_MAP_END
 
-static PORT_WRITE_START( looping_writeport)
-	{ 0x000, 0x000, MWA_NOP },
-	{ 0x406, 0x406, looping_intack },
-	{ 0x407, 0x407, watchdog_reset_w },
-PORT_END
+static ADDRESS_MAP_START( looping_io_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x37ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x3800, 0x3bff) AM_RAM
+	AM_RANGE(0x3c00, 0x3c00) AM_READWRITE(AY8910_read_port_0_r, AY8910_control_port_0_w)
+	AM_RANGE(0x3c02, 0x3c02) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x3e00, 0x3e00) AM_WRITE(tms5220_data_w)
+	AM_RANGE(0x3e02, 0x3e02) AM_READ(tms5220_status_r)
+	AM_RANGE(0x3c01, 0x3c01) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x3c01, 0x3e01) AM_ROM
+	AM_RANGE(0x3c03, 0x3dff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x3e01, 0xffff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x3e03, 0xffff) AM_ROM
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( looping_io_readmem )
-	{ 0x0000, 0x37ff, MRA_ROM },
-	{ 0x3800, 0x3bff, MRA_RAM },
-	{ 0x3c00, 0x3c00, AY8910_read_port_0_r },
-	{ 0x3e02, 0x3e02, tms5220_status_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( looping_io_writemem )
-	{ 0x0000, 0x37ff, MWA_ROM },
-	{ 0x3800, 0x3bff, MWA_RAM },
-	{ 0x3c00, 0x3c00, AY8910_control_port_0_w },
-	{ 0x3c02, 0x3c02, AY8910_write_port_0_w },
-	{ 0x3e00, 0x3e00, tms5220_data_w },
-MEMORY_END
-
-static PORT_WRITE_START( looping_io_writeport)
-	{ 0x000, 0x000, looping_souint_clr },
-	{ 0x001, 0x007, looping_sound_sw },
-PORT_END
+static ADDRESS_MAP_START( looping_io_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x000, 0x000) AM_WRITE(looping_souint_clr)
+	AM_RANGE(0x001, 0x007) AM_WRITE(looping_sound_sw)
+ADDRESS_MAP_END
 
 static struct GfxLayout tile_layout =
 {
@@ -362,13 +380,13 @@ static MACHINE_DRIVER_START( looping )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(TMS9995, 3000000) /* ? */
-	MDRV_CPU_MEMORY(looping_readmem,looping_writemem)
-	MDRV_CPU_PORTS(0,looping_writeport)
+	MDRV_CPU_PROGRAM_MAP(looping_map, 0)
+	MDRV_CPU_IO_MAP(looping_portmap, 0)
 	MDRV_CPU_VBLANK_INT(looping_interrupt,1)
 
 	MDRV_CPU_ADD(TMS9980, 2000000) /* ?*/
-	MDRV_CPU_MEMORY(looping_io_readmem,looping_io_writemem)
-	MDRV_CPU_PORTS(0,looping_io_writeport)
+	MDRV_CPU_PROGRAM_MAP(looping_io_map, 0)
+	MDRV_CPU_IO_MAP(looping_io_portmap, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(2500)

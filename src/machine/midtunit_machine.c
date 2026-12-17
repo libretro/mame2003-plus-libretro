@@ -34,7 +34,7 @@
 	midyunit_speedup_spin[0] = spin1; \
 	midyunit_speedup_spin[1] = offs1; \
 	midyunit_speedup_spin[2] = offs2; \
-	midyunit_speedup_base = install_mem_read16_handler(0, TOBYTE((addr) & ~0x1f), TOBYTE((addr) | 0x1f), midyunit_generic_speedup_1_16bit);
+	midyunit_speedup_base = memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, ((addr) & ~0x1f), ((addr) | 0x1f), 0, 0, midyunit_generic_speedup_1_16bit);
 
 #define INSTALL_SPEEDUP_3(addr, pc, spin1, spin2, spin3) \
 	midyunit_speedup_pc = (pc); \
@@ -42,7 +42,7 @@
 	midyunit_speedup_spin[0] = spin1; \
 	midyunit_speedup_spin[1] = spin2; \
 	midyunit_speedup_spin[2] = spin3; \
-	midyunit_speedup_base = install_mem_read16_handler(0, TOBYTE((addr) & ~0x1f), TOBYTE((addr) | 0x1f), midyunit_generic_speedup_3);
+	midyunit_speedup_base = memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, ((addr) & ~0x1f), ((addr) | 0x1f), 0, 0, midyunit_generic_speedup_3);
 
 
 /* CMOS-related variables */
@@ -506,12 +506,12 @@ static void init_mk_tunit_common(void)
 	init_tunit_generic(SOUND_ADPCM);
 
 	/* protection */
-	install_mem_read16_handler (0, TOBYTE(0x1b00000), TOBYTE(0x1b6ffff), mk_prot_r);
-	install_mem_write16_handler(0, TOBYTE(0x1b00000), TOBYTE(0x1b6ffff), mk_prot_w);
-	install_mem_read16_handler (0, TOBYTE(0x1f800000), TOBYTE(0x1fffffff), mk_mirror_r);
+	memory_install_read16_handler (0, ADDRESS_SPACE_PROGRAM, 0x1b00000, 0x1b6ffff, 0, 0, mk_prot_r);
+	memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x1b00000, 0x1b6ffff, 0, 0, mk_prot_w);
+	memory_install_read16_handler (0, ADDRESS_SPACE_PROGRAM, 0x1f800000, 0x1fffffff, 0, 0, mk_mirror_r);
 
 	/* sound chip protection (hidden RAM) */
-	install_mem_write_handler(1, 0xfb9c, 0xfbc6, MWA_RAM);
+	memory_install_write8_handler(1, ADDRESS_SPACE_PROGRAM, 0xfb9c, 0xfbc6, 0, 0, MWA8_RAM);
 }
 
 DRIVER_INIT( mk )
@@ -535,23 +535,23 @@ static void init_nbajam_common(int te_protection)
 	if (!te_protection)
 	{
 		nbajam_prot_table = nbajam_prot_values;
-		install_mem_read16_handler (0, TOBYTE(0x1b14020), TOBYTE(0x1b2503f), nbajam_prot_r);
-		install_mem_write16_handler(0, TOBYTE(0x1b14020), TOBYTE(0x1b2503f), nbajam_prot_w);
+		memory_install_read16_handler (0, ADDRESS_SPACE_PROGRAM, 0x1b14020, 0x1b2503f, 0, 0, nbajam_prot_r);
+		memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x1b14020, 0x1b2503f, 0, 0, nbajam_prot_w);
 	}
 	else
 	{
 		nbajam_prot_table = nbajamte_prot_values;
-		install_mem_read16_handler (0, TOBYTE(0x1b15f40), TOBYTE(0x1b37f5f), nbajam_prot_r);
-		install_mem_read16_handler (0, TOBYTE(0x1b95f40), TOBYTE(0x1bb7f5f), nbajam_prot_r);
-		install_mem_write16_handler(0, TOBYTE(0x1b15f40), TOBYTE(0x1b37f5f), nbajam_prot_w);
-		install_mem_write16_handler(0, TOBYTE(0x1b95f40), TOBYTE(0x1bb7f5f), nbajam_prot_w);
+		memory_install_read16_handler (0, ADDRESS_SPACE_PROGRAM, 0x1b15f40, 0x1b37f5f, 0, 0, nbajam_prot_r);
+		memory_install_read16_handler (0, ADDRESS_SPACE_PROGRAM, 0x1b95f40, 0x1bb7f5f, 0, 0, nbajam_prot_r);
+		memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x1b15f40, 0x1b37f5f, 0, 0, nbajam_prot_w);
+		memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x1b95f40, 0x1bb7f5f, 0, 0, nbajam_prot_w);
 	}
 
 	/* sound chip protection (hidden RAM) */
 	if (!te_protection)
-		install_mem_write_handler(1, 0xfbaa, 0xfbd4, MWA_RAM);
+		memory_install_write8_handler(1, ADDRESS_SPACE_PROGRAM, 0xfbaa, 0xfbd4, 0, 0, MWA8_RAM);
 	else
-		install_mem_write_handler(1, 0xfbec, 0xfc16, MWA_RAM);
+		memory_install_write8_handler(1, ADDRESS_SPACE_PROGRAM, 0xfbec, 0xfc16, 0, 0, MWA8_RAM);
 }
 
 DRIVER_INIT( nbajam )
@@ -578,21 +578,19 @@ DRIVER_INIT( jdreddp )
 	init_tunit_generic(SOUND_ADPCM_LARGE);
 
 	/* looks like the watchdog needs to be disabled */
-	install_mem_write16_handler(0, TOBYTE(0x01d81060), TOBYTE(0x01d8107f), MWA16_NOP);
+	memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x01d81060, 0x01d8107f, 0, 0, MWA16_NOP);
 
 	/* protection */
-	install_mem_read16_handler (0, TOBYTE(0x1b00000), TOBYTE(0x1bfffff), jdredd_prot_r);
-	install_mem_write16_handler(0, TOBYTE(0x1b00000), TOBYTE(0x1bfffff), jdredd_prot_w);
+	memory_install_read16_handler (0, ADDRESS_SPACE_PROGRAM, 0x1b00000, 0x1bfffff, 0, 0, jdredd_prot_r);
+	memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x1b00000, 0x1bfffff, 0, 0, jdredd_prot_w);
 
 	/* sound chip protection (hidden RAM) */
-	install_mem_write_handler(1, 0xfbcf, 0xfbf9, MWA_RAM);
+	memory_install_write8_handler(1, ADDRESS_SPACE_PROGRAM, 0xfbcf, 0xfbf9, 0, 0, MWA8_RAM);
 
-	/* make sure that unmapped memory returns $ffff (necessary to work around bug) */
-	memory_set_unmap_value(0xffffffff);
 
 #if ENABLE_ALL_JDREDD_LEVELS
 	/* how about the final levels? */
-	jdredd_hack = install_mem_read16_handler(0, TOBYTE(0xFFBA7FF0), TOBYTE(0xFFBA7FFf), jdredd_hack_r);
+	jdredd_hack = memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0xFFBA7FF0, 0xFFBA7FFf, 0, 0, jdredd_hack_r);
 #endif
 
 	/* no obvious speedups */
@@ -615,13 +613,13 @@ static void init_mk2_common(void)
 	midtunit_gfx_rom_large = 1;
 
 	/* protection */
-	install_mem_write16_handler(0, TOBYTE(0x00f20c60), TOBYTE(0x00f20c7f), mk2_prot_w);
-	install_mem_write16_handler(0, TOBYTE(0x00f42820), TOBYTE(0x00f4283f), mk2_prot_w);
-	install_mem_read16_handler (0, TOBYTE(0x01a190e0), TOBYTE(0x01a190ff), mk2_prot_r);
-	install_mem_read16_handler (0, TOBYTE(0x01a191c0), TOBYTE(0x01a191df), mk2_prot_shift_r);
-	install_mem_read16_handler (0, TOBYTE(0x01a3d0c0), TOBYTE(0x01a3d0ff), mk2_prot_r);
-	install_mem_read16_handler (0, TOBYTE(0x01d9d1e0), TOBYTE(0x01d9d1ff), mk2_prot_const_r);
-	install_mem_read16_handler (0, TOBYTE(0x01def920), TOBYTE(0x01def93f), mk2_prot_const_r);
+	memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x00f20c60, 0x00f20c7f, 0, 0, mk2_prot_w);
+	memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x00f42820, 0x00f4283f, 0, 0, mk2_prot_w);
+	memory_install_read16_handler (0, ADDRESS_SPACE_PROGRAM, 0x01a190e0, 0x01a190ff, 0, 0, mk2_prot_r);
+	memory_install_read16_handler (0, ADDRESS_SPACE_PROGRAM, 0x01a191c0, 0x01a191df, 0, 0, mk2_prot_shift_r);
+	memory_install_read16_handler (0, ADDRESS_SPACE_PROGRAM, 0x01a3d0c0, 0x01a3d0ff, 0, 0, mk2_prot_r);
+	memory_install_read16_handler (0, ADDRESS_SPACE_PROGRAM, 0x01d9d1e0, 0x01d9d1ff, 0, 0, mk2_prot_const_r);
+	memory_install_read16_handler (0, ADDRESS_SPACE_PROGRAM, 0x01def920, 0x01def93f, 0, 0, mk2_prot_const_r);
 }
 
 DRIVER_INIT( mk2 )

@@ -36,15 +36,15 @@ Notes:
 
 static int nmi_enable;
 
-WRITE_HANDLER( thedeep_nmi_w )
+WRITE8_HANDLER( thedeep_nmi_w )
 {
 	nmi_enable = data;
 }
 
-static WRITE_HANDLER( thedeep_sound_w )
+static WRITE8_HANDLER( thedeep_sound_w )
 {
 	soundlatch_w(0,data);
-	cpu_set_nmi_line(1, PULSE_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_NMI, PULSE_LINE);
 }
 
 static data8_t protection_command, protection_data;
@@ -53,7 +53,8 @@ static int rombank;
 
 static MACHINE_INIT( thedeep )
 {
-	cpu_setbank(1, memory_region(REGION_CPU1) + 0x10000 + 0 * 0x4000);
+	memory_configure_bank(1, 0, 4, memory_region(REGION_CPU1) + 0x10000, 0x4000);
+	memory_set_bank(1, 0);
 	thedeep_scroll[0] = 0;
 	thedeep_scroll[1] = 0;
 	thedeep_scroll[2] = 0;
@@ -64,7 +65,7 @@ static MACHINE_INIT( thedeep )
 	rombank = -1;
 }
 
-static WRITE_HANDLER( thedeep_protection_w )
+static WRITE8_HANDLER( thedeep_protection_w )
 {
 	protection_command = data;
 	switch (protection_command)
@@ -85,7 +86,7 @@ static WRITE_HANDLER( thedeep_protection_w )
 			int new_rombank = protection_command & 3;
 			if (rombank == new_rombank)	break;
 			rombank = new_rombank;
-			cpu_setbank(1, memory_region(REGION_CPU1) + 0x10000 + rombank * 0x4000);
+			memory_set_bank(1, rombank);
 			/* there's code which falls through from the fixed ROM to bank #1, I have to */
 			/* copy it there otherwise the CPU bank switching support will not catch it. */
 			memcpy(memory_region(REGION_CPU1) + 0x08000,memory_region(REGION_CPU1) + 0x10000 + rombank * 0x4000, 0x4000);
@@ -127,57 +128,45 @@ static WRITE_HANDLER( thedeep_protection_w )
 	}
 }
 
-static READ_HANDLER( thedeep_e004_r )
+static READ8_HANDLER( thedeep_e004_r )
 {
 	return protection_irq ? 1 : 0;
 }
 
-static READ_HANDLER( thedeep_protection_r )
+static READ8_HANDLER( thedeep_protection_r )
 {
 	protection_irq = 0;
 	return protection_data;
 }
 
-static WRITE_HANDLER( thedeep_e100_w )
+static WRITE8_HANDLER( thedeep_e100_w )
 {
 	if (data != 1)
 		log_cb(RETRO_LOG_DEBUG, LOGPRE "pc %04x: e100 = %02x\n", activecpu_get_pc(),data);
 }
 
-static MEMORY_READ_START( thedeep_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM				},	/* ROM*/
-	{ 0x8000, 0xbfff, MRA_BANK1				},	/* ROM (banked)*/
-	{ 0xc000, 0xcfff, MRA_RAM				},	/* RAM*/
-	{ 0xd000, 0xdfff, MRA_RAM				},	/* RAM (MCU data copied here)*/
-	{ 0xe000, 0xe000, thedeep_protection_r	},	/* From MCU*/
-	{ 0xe004, 0xe004, thedeep_e004_r		},	/* ?*/
-	{ 0xe008, 0xe008, input_port_0_r		},	/* P1 (Inputs)*/
-	{ 0xe009, 0xe009, input_port_1_r		},	/* P2*/
-	{ 0xe00a, 0xe00a, input_port_2_r		},	/* DSW1*/
-	{ 0xe00b, 0xe00b, input_port_3_r		},	/* DSW2*/
-	{ 0xe400, 0xe7ff, MRA_RAM				},	/* Sprites*/
-	{ 0xe800, 0xefff, MRA_RAM				},	/* Text Layer*/
-	{ 0xf000, 0xf7ff, MRA_RAM				},	/* Background Layer*/
-	{ 0xf800, 0xf83f, MRA_RAM				},	/* Column Scroll*/
-	{ 0xf840, 0xffff, MRA_RAM				},	/**/
-MEMORY_END
-
-static MEMORY_WRITE_START( thedeep_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM				},	/* ROM*/
-	{ 0x8000, 0xbfff, MWA_ROM				},	/* ROM (banked)*/
-	{ 0xc000, 0xcfff, MWA_RAM				},	/* RAM*/
-	{ 0xd000, 0xdfff, MWA_RAM				},	/* RAM (MCU data copied here)*/
-	{ 0xe000, 0xe000, thedeep_protection_w	},	/* To MCU*/
-	{ 0xe004, 0xe004, thedeep_nmi_w			},	/**/
-	{ 0xe00c, 0xe00c, thedeep_sound_w		},	/* To Sound CPU*/
-	{ 0xe100, 0xe100, thedeep_e100_w		},	/* ?*/
-	{ 0xe210, 0xe213, MWA_RAM, &thedeep_scroll				},	/* Scroll*/
-	{ 0xe400, 0xe7ff, MWA_RAM, &spriteram, &spriteram_size	},	/* Sprites*/
-	{ 0xe800, 0xefff, thedeep_vram_1_w, &thedeep_vram_1		},	/* Text Layer*/
-	{ 0xf000, 0xf7ff, thedeep_vram_0_w, &thedeep_vram_0		},	/* Background Layer*/
-	{ 0xf800, 0xf83f, MWA_RAM, &thedeep_scroll2				},	/* Column Scroll*/
-	{ 0xf840, 0xffff, MWA_RAM								},	/**/
-MEMORY_END
+static ADDRESS_MAP_START( thedeep_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* ROM*/
+	AM_RANGE(0x8000, 0xbfff) AM_READWRITE(MRA8_BANK1, MWA8_ROM)	/* ROM (banked)*/
+	AM_RANGE(0xc000, 0xcfff) AM_RAM	/* RAM*/
+	AM_RANGE(0xd000, 0xdfff) AM_RAM	/* RAM (MCU data copied here)*/
+	AM_RANGE(0xe000, 0xe000) AM_READWRITE(thedeep_protection_r, thedeep_protection_w)	/* From MCU*/ /* To MCU*/
+	AM_RANGE(0xe004, 0xe004) AM_READWRITE(thedeep_e004_r, thedeep_nmi_w)	/* ?*/ /**/
+	AM_RANGE(0xe008, 0xe008) AM_READ(input_port_0_r)	/* P1 (Inputs)*/
+	AM_RANGE(0xe009, 0xe009) AM_READ(input_port_1_r)	/* P2*/
+	AM_RANGE(0xe00a, 0xe00a) AM_READ(input_port_2_r)	/* DSW1*/
+	AM_RANGE(0xe00b, 0xe00b) AM_READ(input_port_3_r)	/* DSW2*/
+	AM_RANGE(0xe00c, 0xe00c) AM_WRITE(thedeep_sound_w)	/* To Sound CPU*/
+	AM_RANGE(0xe100, 0xe100) AM_WRITE(thedeep_e100_w)	/* ?*/
+	AM_RANGE(0xe210, 0xe213) AM_WRITE(MWA8_RAM) AM_BASE(&thedeep_scroll)	/* Scroll*/
+	AM_RANGE(0xe400, 0xe7ff) AM_RAM AM_BASE(&spriteram) AM_SIZE(&spriteram_size)	/* Sprites*/
+	AM_RANGE(0xe800, 0xefff) AM_READWRITE(MRA8_RAM, thedeep_vram_1_w) AM_BASE(&thedeep_vram_1)	/* Text Layer*/
+	AM_RANGE(0xf000, 0xf7ff) AM_READWRITE(MRA8_RAM, thedeep_vram_0_w) AM_BASE(&thedeep_vram_0)	/* Background Layer*/
+	AM_RANGE(0xf800, 0xf83f) AM_RAM AM_BASE(&thedeep_scroll2)	/* Column Scroll*/
+	AM_RANGE(0xf840, 0xffff) AM_RAM	/**/
+	AM_RANGE(0xe101, 0xe20f) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xe214, 0xe3ff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 /***************************************************************************
 
@@ -185,18 +174,13 @@ MEMORY_END
 
 ***************************************************************************/
 
-static MEMORY_READ_START( thedeep_sound_readmem )
-	{ 0x0000, 0x07ff, MRA_RAM					},	/* RAM*/
-	{ 0x3000, 0x3000, soundlatch_r				},	/* From Main CPU*/
-	{ 0x8000, 0xffff, MRA_ROM					},	/* ROM*/
-MEMORY_END
-
-static MEMORY_WRITE_START( thedeep_sound_writemem )
-	{ 0x0000, 0x07ff, MWA_RAM					},	/* RAM*/
-	{ 0x0800, 0x0800, YM2203_control_port_0_w	},	/* YM2203*/
-	{ 0x0801, 0x0801, YM2203_write_port_0_w		},	/**/
-	{ 0x8000, 0xffff, MWA_ROM					},	/* ROM*/
-MEMORY_END
+static ADDRESS_MAP_START( thedeep_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x07ff) AM_RAM	/* RAM*/
+	AM_RANGE(0x0800, 0x0800) AM_WRITE(YM2203_control_port_0_w)	/* YM2203*/
+	AM_RANGE(0x0801, 0x0801) AM_WRITE(YM2203_write_port_0_w)	/**/
+	AM_RANGE(0x3000, 0x3000) AM_READ(soundlatch_r)	/* From Main CPU*/
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* ROM*/
+ADDRESS_MAP_END
 
 
 /***************************************************************************
@@ -324,7 +308,7 @@ static struct GfxDecodeInfo thedeep_gfxdecodeinfo[] =
 
 static void irqhandler(int irq)
 {
-	cpu_set_irq_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
 }
 
 static struct YM2203interface thedeep_ym2203_intf =
@@ -355,14 +339,14 @@ static INTERRUPT_GEN( thedeep_interrupt )
 				protection_irq = 1;
 		}
 		if (protection_irq)
-			cpu_set_irq_line(0, 0, HOLD_LINE);
+			cpunum_set_input_line(0, 0, HOLD_LINE);
 	}
 	else
 	{
 		if (nmi_enable)
 		{
-			cpu_set_nmi_line(0, ASSERT_LINE);
-			cpu_set_nmi_line(0, CLEAR_LINE);
+			cpunum_set_input_line(0, INPUT_LINE_NMI, ASSERT_LINE);
+			cpunum_set_input_line(0, INPUT_LINE_NMI, CLEAR_LINE);
 		}
 	}
 }
@@ -371,11 +355,11 @@ static MACHINE_DRIVER_START( thedeep )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 6000000)		/* 6MHz */
-	MDRV_CPU_MEMORY(thedeep_readmem,thedeep_writemem)
+	MDRV_CPU_PROGRAM_MAP(thedeep_map, 0)
 	MDRV_CPU_VBLANK_INT(thedeep_interrupt,2)	/* IRQ by MCU, NMI by vblank (maskable) */
 
  	MDRV_CPU_ADD(M65C02, 2000000)	/* 2MHz */
-	MDRV_CPU_MEMORY(thedeep_sound_readmem,thedeep_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(thedeep_sound_map, 0)
 	/* IRQ by YM2203, NMI by when sound latch written by main cpu */
 
 	/* CPU3 is a i8751 */

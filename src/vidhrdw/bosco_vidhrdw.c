@@ -7,6 +7,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 
@@ -16,32 +17,34 @@
 static unsigned int stars_scrollx;
 static unsigned int stars_scrolly;
 static int bosco_starcontrol,bosco_starblink[2];
+static int bg_scrollx, bg_scrolly;
+static int ss_flip;
 
 static struct tilemap *bg_tilemap,*fg_tilemap;
 data8_t *bosco_radarattr;
 
 unsigned char *bosco_sharedram;
-READ_HANDLER( bosco_sharedram1_r );
-WRITE_HANDLER( bosco_sharedram1_w );
-READ_HANDLER( bosco_sharedram2_r );
-WRITE_HANDLER( bosco_sharedram2_w );
+READ8_HANDLER( bosco_sharedram1_r );
+WRITE8_HANDLER( bosco_sharedram1_w );
+READ8_HANDLER( bosco_sharedram2_r );
+WRITE8_HANDLER( bosco_sharedram2_w );
 
-READ_HANDLER( bosco_sharedram1_r )
+READ8_HANDLER( bosco_sharedram1_r )
 {
 	return bosco_sharedram[offset];
 }
 
-WRITE_HANDLER( bosco_sharedram1_w )
+WRITE8_HANDLER( bosco_sharedram1_w )
 {
 	bosco_sharedram[offset] = data;
 }
 
-READ_HANDLER( bosco_sharedram2_r )
+READ8_HANDLER( bosco_sharedram2_r )
 {
 	return bosco_radarattr[offset];
 }
 
-WRITE_HANDLER( bosco_sharedram2_w )
+WRITE8_HANDLER( bosco_sharedram2_w )
 {
 	bosco_radarattr[offset] = data;
 }
@@ -166,6 +169,19 @@ static void fg_get_tile_info(int tile_index)
 
 ***************************************************************************/
 
+static void bosco_video_presave(void)
+{
+	ss_flip = flip_screen;
+}
+
+static void bosco_video_postload(void)
+{
+	flip_screen_set(ss_flip);
+	tilemap_set_scrollx(bg_tilemap, 0, bg_scrollx);
+	tilemap_set_scrolly(bg_tilemap, 0, bg_scrolly);
+	tilemap_mark_all_tiles_dirty(ALL_TILEMAPS);
+}
+
 VIDEO_START( bosco )
 {
 	int generator;
@@ -179,6 +195,17 @@ VIDEO_START( bosco )
 		return 1;
 
 	tilemap_set_scrolldx(bg_tilemap,3,3);
+
+	bg_scrollx = bg_scrolly = 0;
+	state_save_register_UINT32("bosco_vid", 0, "stars_scrollx", &stars_scrollx, 1);
+	state_save_register_UINT32("bosco_vid", 0, "stars_scrolly", &stars_scrolly, 1);
+	state_save_register_int("bosco_vid", 0, "starcontrol", &bosco_starcontrol);
+	state_save_register_INT32("bosco_vid", 0, "starblink", bosco_starblink, 2);
+	state_save_register_int("bosco_vid", 0, "bg_scrollx", &bg_scrollx);
+	state_save_register_int("bosco_vid", 0, "bg_scrolly", &bg_scrolly);
+	state_save_register_int("bosco_vid", 0, "flip", &ss_flip);
+	state_save_register_func_presave(bosco_video_presave);
+	state_save_register_func_postload(bosco_video_postload);
 
 	spriteram_size = 0x0c;
 	spriteram = bosco_videoram + 0x03d4;
@@ -238,12 +265,12 @@ VIDEO_START( bosco )
 
 ***************************************************************************/
 
-READ_HANDLER( bosco_videoram_r )
+READ8_HANDLER( bosco_videoram_r )
 {
 	return bosco_videoram[offset];
 }
 
-WRITE_HANDLER( bosco_videoram_w )
+WRITE8_HANDLER( bosco_videoram_w )
 {
 	if (bosco_videoram[offset] != data)
 	{
@@ -255,27 +282,29 @@ WRITE_HANDLER( bosco_videoram_w )
 	}
 }
 
-WRITE_HANDLER( bosco_scrollx_w )
+WRITE8_HANDLER( bosco_scrollx_w )
 {
+	bg_scrollx = data;
 	tilemap_set_scrollx(bg_tilemap,0,data);
 }
 
-WRITE_HANDLER( bosco_scrolly_w )
+WRITE8_HANDLER( bosco_scrolly_w )
 {
+	bg_scrolly = data;
 	tilemap_set_scrolly(bg_tilemap,0,data);
 }
 
-WRITE_HANDLER( bosco_starcontrol_w )
+WRITE8_HANDLER( bosco_starcontrol_w )
 {
 	bosco_starcontrol = data;
 }
 
-WRITE_HANDLER( bosco_starblink_w )
+WRITE8_HANDLER( bosco_starblink_w )
 {
 	bosco_starblink[offset] = data & 1;
 }
 
-WRITE_HANDLER( bosco_starclr_w )
+WRITE8_HANDLER( bosco_starclr_w )
 {
 }
 

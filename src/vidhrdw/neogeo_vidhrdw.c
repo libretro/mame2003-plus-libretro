@@ -349,8 +349,10 @@ VIDEO_START( neogeo_mvs )
 	neogeo_vidram16 = NULL;
 
 	neogeo_palettebank[0] = auto_malloc(0x2000);
+	memset(neogeo_palettebank[0],0,0x2000);
 
 	neogeo_palettebank[1] = auto_malloc(0x2000);
+	memset(neogeo_palettebank[1],0,0x2000);
 
 	/* 0x20000 bytes even though only 0x10c00 is used */
 	neogeo_vidram16 = auto_malloc(0x20000);

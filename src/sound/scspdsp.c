@@ -52,14 +52,14 @@ struct _SCSPDSP
 };
 
 /* sign-extend the low "bits" bits of v */
-static INLINE INT32 SCSPDSP_sext( INT32 v, int bits )
+INLINE INT32 SCSPDSP_sext( INT32 v, int bits )
 {
 	UINT32 sign = (UINT32)1 << ( bits - 1 );
 	UINT32 mask = ( sign << 1 ) - 1;
 	return (INT32)( ( ( (UINT32)v & mask ) ^ sign ) - sign );
 }
 
-static INLINE INT32 SCSPDSP_clamp24( INT32 v )
+INLINE INT32 SCSPDSP_clamp24( INT32 v )
 {
 	if( v < -0x00800000 ) return -0x00800000;
 	if( v > 0x007fffff ) return 0x007fffff;

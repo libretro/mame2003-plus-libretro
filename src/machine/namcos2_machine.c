@@ -10,6 +10,7 @@ Namco System II
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "cpu/m6809/m6809.h"
 #include "cpu/m6805/m6805.h"
 #include "namcos2.h"
@@ -22,6 +23,10 @@ data16_t *namcos2_68k_slave_ram;
 int namcos2_gametype;
 
 static unsigned mFinalLapProtCount;
+static int sendval = 0;
+static int namcos2_mcu_analog_ctrl=0;
+static int namcos2_mcu_analog_data=0xaa;
+static int namcos2_mcu_analog_complete=0;
 
 READ16_HANDLER( namcos2_flap_prot_r )
 {
@@ -77,12 +82,13 @@ MACHINE_INIT( namcos2 ){
 	mFinalLapProtCount = 0;
 
 	/* Initialise the bank select in the sound CPU */
+	memory_configure_bank(CPU3_ROM1, 0, (memory_region_length(REGION_CPU3) - 0x10000) / 0x4000, memory_region(REGION_CPU3) + 0x10000, 0x4000);
 	namcos2_sound_bankselect_w(0,0); /* Page in bank 0 */
 
 	/* Place CPU2 & CPU3 into the reset condition */
-	cpu_set_reset_line(NAMCOS2_CPU3, ASSERT_LINE);
-	cpu_set_reset_line(NAMCOS2_CPU2, ASSERT_LINE);
-	cpu_set_reset_line(NAMCOS2_CPU4, ASSERT_LINE);
+	cpunum_set_input_line(NAMCOS2_CPU3, INPUT_LINE_RESET, ASSERT_LINE);
+	cpunum_set_input_line(NAMCOS2_CPU2, INPUT_LINE_RESET, ASSERT_LINE);
+	cpunum_set_input_line(NAMCOS2_CPU4, INPUT_LINE_RESET, ASSERT_LINE);
 
 	/* Initialise interrupt handlers */
 	for(loop=0;loop<20;loop++)
@@ -90,6 +96,15 @@ MACHINE_INIT( namcos2 ){
 		namcos2_68k_master_C148[loop]=0;
 		namcos2_68k_slave_C148[loop]=0;
 	}
+
+	state_save_register_UINT16("namcos2", 0, "master_C148", namcos2_68k_master_C148, 0x20);
+	state_save_register_UINT16("namcos2", 0, "slave_C148", namcos2_68k_slave_C148, 0x20);
+	state_save_register_UINT16("namcos2", 0, "serial_comms_ctrl", namcos2_68k_serial_comms_ctrl, 0x8);
+	state_save_register_UINT32("namcos2", 0, "finallap_prot_count", (UINT32 *)&mFinalLapProtCount, 1);
+	state_save_register_int("namcos2", 0, "sendval", &sendval);
+	state_save_register_int("namcos2", 0, "mcu_analog_ctrl", &namcos2_mcu_analog_ctrl);
+	state_save_register_int("namcos2", 0, "mcu_analog_data", &namcos2_mcu_analog_data);
+	state_save_register_int("namcos2", 0, "mcu_analog_complete", &namcos2_mcu_analog_complete);
 }
 
 /*************************************************************/
@@ -207,7 +222,6 @@ sws92g		1992	332			$014c
 suzuk8h2	1993
 sws93		1993	334			$014e
  *************************************************************/
-static int sendval = 0;
 READ16_HANDLER( namcos2_68k_key_r )
 {
 	switch (namcos2_gametype)
@@ -404,19 +418,19 @@ ReadC148( int cpu, offs_t offset )
 	switch( addr )
 	{
 	case 0x1d8000: /* ack EXIRQ */
-		cpu_set_irq_line(cpu, pC148Reg[NAMCOS2_C148_EXIRQ], CLEAR_LINE);
+		cpunum_set_input_line(cpu, pC148Reg[NAMCOS2_C148_EXIRQ], CLEAR_LINE);
 		break;
 
 	case 0x1da000: /* ack POSIRQ */
-		cpu_set_irq_line(cpu, pC148Reg[NAMCOS2_C148_POSIRQ], CLEAR_LINE);
+		cpunum_set_input_line(cpu, pC148Reg[NAMCOS2_C148_POSIRQ], CLEAR_LINE);
 		break;
 
 	case 0x1dc000: /* ack NAMCOS2_C148_SERIRQ */
-		cpu_set_irq_line(cpu, pC148Reg[NAMCOS2_C148_SERIRQ], CLEAR_LINE);
+		cpunum_set_input_line(cpu, pC148Reg[NAMCOS2_C148_SERIRQ], CLEAR_LINE);
 		break;
 
 	case 0x1de000: /* ack VBLANK */
-		cpu_set_irq_line(cpu, pC148Reg[NAMCOS2_C148_VBLANKIRQ], CLEAR_LINE);
+		cpunum_set_input_line(cpu, pC148Reg[NAMCOS2_C148_VBLANKIRQ], CLEAR_LINE);
 		break;
 
 	case 0x1e0000: /* EEPROM Status Register */
@@ -458,11 +472,11 @@ WriteC148( int cpu, offs_t offset, data16_t data )
 	case 0x1d4000: /* trigger master/slave interrupt */
 		if( cpu == CPU_MASTER )
 		{
-			cpu_set_irq_line(altCPU, namcos2_68k_slave_C148[NAMCOS2_C148_CPUIRQ], ASSERT_LINE);
+			cpunum_set_input_line(altCPU, namcos2_68k_slave_C148[NAMCOS2_C148_CPUIRQ], ASSERT_LINE);
 		}
 		else /* cpu == CPU_SLAVE */
 		{
-			cpu_set_irq_line(altCPU, namcos2_68k_master_C148[NAMCOS2_C148_CPUIRQ], ASSERT_LINE);
+			cpunum_set_input_line(altCPU, namcos2_68k_master_C148[NAMCOS2_C148_CPUIRQ], ASSERT_LINE);
 		}
 		break;
 
@@ -480,18 +494,18 @@ WriteC148( int cpu, offs_t offset, data16_t data )
 			if(data&0x01)
 			{
 				/* Resume execution */
-				cpu_set_reset_line (NAMCOS2_CPU3, CLEAR_LINE);
+				cpunum_set_input_line(NAMCOS2_CPU3, INPUT_LINE_RESET, CLEAR_LINE);
 				cpu_yield();
 			}
 			else
 			{
 				/* Suspend execution */
-				cpu_set_reset_line(NAMCOS2_CPU3, ASSERT_LINE);
+				cpunum_set_input_line(NAMCOS2_CPU3, INPUT_LINE_RESET, ASSERT_LINE);
 			}
 		}
 		else
 		{ /* HACK! */
-			cpu_set_irq_line(
+			cpunum_set_input_line(
 				CPU_SLAVE,
 				namcos2_68k_master_C148[NAMCOS2_C148_POSIRQ],
 				HOLD_LINE);
@@ -504,16 +518,16 @@ WriteC148( int cpu, offs_t offset, data16_t data )
 			if(data&0x01)
 			{
 				/* Resume execution */
-				cpu_set_reset_line(altCPU, CLEAR_LINE);
-				cpu_set_reset_line(NAMCOS2_CPU4, CLEAR_LINE);
+				cpunum_set_input_line(altCPU, INPUT_LINE_RESET, CLEAR_LINE);
+				cpunum_set_input_line(NAMCOS2_CPU4, INPUT_LINE_RESET, CLEAR_LINE);
 				/* Give the new CPU an immediate slice of the action */
 				cpu_yield();
 			}
 			else
 			{
 				/* Suspend execution */
-				cpu_set_reset_line(altCPU, ASSERT_LINE);
-				cpu_set_reset_line(NAMCOS2_CPU4, ASSERT_LINE);
+				cpunum_set_input_line(altCPU, INPUT_LINE_RESET, ASSERT_LINE);
+				cpunum_set_input_line(NAMCOS2_CPU4, INPUT_LINE_RESET, ASSERT_LINE);
 			}
 		}
 		break;
@@ -538,7 +552,7 @@ READ16_HANDLER( namcos2_68k_master_C148_r ){
 
 void namcos2_68k_master_posirq( int scanline ){
 	force_partial_update(scanline);
-	cpu_set_irq_line(CPU_MASTER , namcos2_68k_master_C148[NAMCOS2_C148_POSIRQ] , ASSERT_LINE);
+	cpunum_set_input_line(CPU_MASTER , namcos2_68k_master_C148[NAMCOS2_C148_POSIRQ] , ASSERT_LINE);
 }
 
 static int
@@ -582,7 +596,7 @@ INTERRUPT_GEN( namcos2_68k_master_vblank )
 		int scanline = GetPosIRQScanline();
 		timer_set( cpu_getscanlinetime(scanline), scanline, namcos2_68k_master_posirq );
 	}
-	cpu_set_irq_line( CPU_MASTER, namcos2_68k_master_C148[NAMCOS2_C148_VBLANKIRQ], HOLD_LINE);
+	cpunum_set_input_line( CPU_MASTER, namcos2_68k_master_C148[NAMCOS2_C148_VBLANKIRQ], HOLD_LINE);
 }
 
 WRITE16_HANDLER( namcos2_68k_slave_C148_w ){
@@ -597,7 +611,7 @@ READ16_HANDLER( namcos2_68k_slave_C148_r )
 void namcos2_68k_slave_posirq( int scanline )
 {
 	force_partial_update(scanline);
-	cpu_set_irq_line(CPU_SLAVE , namcos2_68k_slave_C148[NAMCOS2_C148_POSIRQ] , ASSERT_LINE);
+	cpunum_set_input_line(CPU_SLAVE , namcos2_68k_slave_C148[NAMCOS2_C148_POSIRQ] , ASSERT_LINE);
 }
 
 INTERRUPT_GEN( namcos2_68k_slave_vblank ){
@@ -606,19 +620,18 @@ INTERRUPT_GEN( namcos2_68k_slave_vblank ){
 		int scanline = GetPosIRQScanline();
 		timer_set( cpu_getscanlinetime(scanline), scanline, namcos2_68k_slave_posirq );
 	}
-	cpu_set_irq_line( CPU_SLAVE, namcos2_68k_slave_C148[NAMCOS2_C148_VBLANKIRQ], HOLD_LINE);
+	cpunum_set_input_line( CPU_SLAVE, namcos2_68k_slave_C148[NAMCOS2_C148_VBLANKIRQ], HOLD_LINE);
 }
 
 /**************************************************************/
 /*	Sound sub-system										  */
 /**************************************************************/
 
-WRITE_HANDLER( namcos2_sound_bankselect_w )
+WRITE8_HANDLER( namcos2_sound_bankselect_w )
 {
-	unsigned char *RAM=memory_region(REGION_CPU3);
 	unsigned long max = (memory_region_length(REGION_CPU3) - 0x10000) / 0x4000;
 	int bank = ( data >> 4 ) % max;	/* 991104.CAB */
-	cpu_setbank( CPU3_ROM1, &RAM[ 0x10000 + ( 0x4000 * bank ) ] );
+	memory_set_bank(CPU3_ROM1, bank);
 }
 
 
@@ -629,11 +642,8 @@ WRITE_HANDLER( namcos2_sound_bankselect_w )
 /*															  */
 /**************************************************************/
 
-static int namcos2_mcu_analog_ctrl=0;
-static int namcos2_mcu_analog_data=0xaa;
-static int namcos2_mcu_analog_complete=0;
 
-WRITE_HANDLER( namcos2_mcu_analog_ctrl_w )
+WRITE8_HANDLER( namcos2_mcu_analog_ctrl_w )
 {
 	namcos2_mcu_analog_ctrl=data&0xff;
 
@@ -683,12 +693,12 @@ WRITE_HANDLER( namcos2_mcu_analog_ctrl_w )
 		/* If the interrupt enable bit is set trigger an A/D IRQ */
 		if(data&0x20)
 		{
-			cpu_set_irq_line( CPU_MCU, HD63705_INT_ADCONV , PULSE_LINE);
+			cpunum_set_input_line( CPU_MCU, HD63705_INT_ADCONV , PULSE_LINE);
 		}
 	}
 }
 
-READ_HANDLER( namcos2_mcu_analog_ctrl_r )
+READ8_HANDLER( namcos2_mcu_analog_ctrl_r )
 {
 	int data=0;
 
@@ -702,22 +712,22 @@ READ_HANDLER( namcos2_mcu_analog_ctrl_r )
 	return data;
 }
 
-WRITE_HANDLER( namcos2_mcu_analog_port_w )
+WRITE8_HANDLER( namcos2_mcu_analog_port_w )
 {
 }
 
-READ_HANDLER( namcos2_mcu_analog_port_r )
+READ8_HANDLER( namcos2_mcu_analog_port_r )
 {
 	if(namcos2_mcu_analog_complete==1) namcos2_mcu_analog_complete=0;
 	return namcos2_mcu_analog_data;
 }
 
-WRITE_HANDLER( namcos2_mcu_port_d_w )
+WRITE8_HANDLER( namcos2_mcu_port_d_w )
 {
 	/* Undefined operation on write */
 }
 
-READ_HANDLER( namcos2_mcu_port_d_r )
+READ8_HANDLER( namcos2_mcu_port_d_r )
 {
 	/* Provides a digital version of the analog ports */
 	int threshold=0x7f;
@@ -737,7 +747,7 @@ READ_HANDLER( namcos2_mcu_port_d_r )
 	return data;
 }
 
-READ_HANDLER( namcos2_input_port_0_r )
+READ8_HANDLER( namcos2_input_port_0_r )
 {
 	int data=readinputport(0);
 
@@ -764,7 +774,7 @@ READ_HANDLER( namcos2_input_port_0_r )
 	return data;
 }
 
-READ_HANDLER( namcos2_input_port_10_r )
+READ8_HANDLER( namcos2_input_port_10_r )
 {
 	int data=readinputport(10);
 
@@ -790,7 +800,7 @@ READ_HANDLER( namcos2_input_port_10_r )
 	return data;
 }
 
-READ_HANDLER( namcos2_input_port_12_r )
+READ8_HANDLER( namcos2_input_port_12_r )
 {
 	int data=readinputport(12);
 

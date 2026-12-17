@@ -31,6 +31,7 @@
 
 #include <ctype.h>
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "namcond1.h"   /* only while debugging*/
 #include "vidhrdw/ygv608.h"
@@ -54,6 +55,11 @@ static void dump_block( char *name, unsigned char *block, int len );
 #endif
 
 /* interrupt generated every 1ms second */
+static int ygv608_timer = 0;
+
+static int r_p0_state = 0, r_p3_state = 0, r_pattern_name_base = 0;
+static int w_p0_state = 0, w_p3_state = 0, w_pattern_name_base = 0;
+
 INTERRUPT_GEN( ygv608_timed_interrupt )
 {
 /*
@@ -62,13 +68,11 @@ INTERRUPT_GEN( ygv608_timed_interrupt )
       this more generic - or move it into the machine driver
 */
 
-	static int timer = 0;
-
-	if( ++timer == 1000 )
-		timer = 0;
+	if( ++ygv608_timer == 1000 )
+		ygv608_timer = 0;
 
     /* once every 60Hz, set the vertical border interval start flag */
-	if( ( timer % (1000/60) ) == 0 )
+	if( ( ygv608_timer % (1000/60) ) == 0 )
     {
 		ygv608.ports.s.p6 |= p6_fv;;
 		if (ygv608.regs.s.r14 & r14_iev)
@@ -76,7 +80,7 @@ INTERRUPT_GEN( ygv608_timed_interrupt )
 	}
 
 	/* once every 60Hz, set the position detection flag (somewhere) */
-	else if( ( timer % (1000/60) ) == 7 )
+	else if( ( ygv608_timer % (1000/60) ) == 7 )
 	{
 		ygv608.ports.s.p6 |= p6_fp;
 		if (ygv608.regs.s.r14 & r14_iep)
@@ -438,6 +442,12 @@ static void get_tile_info_B_16( int offset )
 	}
 }
 
+static void ygv608_postload(void)
+{
+	ygv608.screen_resize = 1;
+	ygv608.tilemap_resize = 1;
+}
+
 VIDEO_START( ygv608 )
 {
 	memset( &ygv608, 0, sizeof(ygv608) );
@@ -446,6 +456,36 @@ VIDEO_START( ygv608 )
 	ygv608.screen_resize = 1;
 	ygv608.tilemap_resize = 1;
 	namcond1_gfxbank = 0;
+
+	state_save_register_UINT8("ygv608", 0, "ports", ygv608.ports.b, 8);
+	state_save_register_UINT8("ygv608", 0, "regs", ygv608.regs.b, 50);
+	state_save_register_UINT8("ygv608", 0, "pattern_name_table", ygv608.pattern_name_table, 4096);
+	state_save_register_UINT8("ygv608", 0, "sprite_attribute_table", ygv608.sprite_attribute_table.b, YGV608_SPRITE_ATTR_TABLE_SIZE);
+	state_save_register_UINT8("ygv608", 0, "scroll_data_table", &ygv608.scroll_data_table[0][0], 2*256);
+	state_save_register_UINT8("ygv608", 0, "colour_palette", &ygv608.colour_palette[0][0], 256*3);
+	state_save_register_UINT32("ygv608", 0, "bits16", &ygv608.bits16, 1);
+	state_save_register_UINT32("ygv608", 0, "page_x", &ygv608.page_x, 1);
+	state_save_register_UINT32("ygv608", 0, "page_y", &ygv608.page_y, 1);
+	state_save_register_UINT32("ygv608", 0, "pny_shift", &ygv608.pny_shift, 1);
+	state_save_register_UINT8("ygv608", 0, "na8_mask", &ygv608.na8_mask, 1);
+	state_save_register_int("ygv608", 0, "col_shift", &ygv608.col_shift);
+	state_save_register_UINT32("ygv608", 0, "ax", &ygv608.ax, 1);
+	state_save_register_UINT32("ygv608", 0, "dx", &ygv608.dx, 1);
+	state_save_register_UINT32("ygv608", 0, "dxy", &ygv608.dxy, 1);
+	state_save_register_UINT32("ygv608", 0, "ay", &ygv608.ay, 1);
+	state_save_register_UINT32("ygv608", 0, "dy", &ygv608.dy, 1);
+	state_save_register_UINT32("ygv608", 0, "dyx", &ygv608.dyx, 1);
+	state_save_register_UINT32("ygv608", 0, "base_addr", &ygv608.base_addr[0][0], 2*8);
+	state_save_register_UINT32("ygv608", 0, "base_y_shift", &ygv608.base_y_shift, 1);
+	state_save_register_int("ygv608", 0, "timer", &ygv608_timer);
+	state_save_register_int("ygv608", 0, "r_p0_state", &r_p0_state);
+	state_save_register_int("ygv608", 0, "r_p3_state", &r_p3_state);
+	state_save_register_int("ygv608", 0, "r_pattern_name_base", &r_pattern_name_base);
+	state_save_register_int("ygv608", 0, "w_p0_state", &w_p0_state);
+	state_save_register_int("ygv608", 0, "w_p3_state", &w_p3_state);
+	state_save_register_int("ygv608", 0, "w_pattern_name_base", &w_pattern_name_base);
+	state_save_register_int("ygv608", 0, "gfxbank", &namcond1_gfxbank);
+	state_save_register_func_postload(ygv608_postload);
 
 	return 0;
 }
@@ -902,9 +942,6 @@ static void SetPostShortcuts( int reg );
 
 READ16_HANDLER( ygv608_r )
 {
-	static int p0_state = 0;
-	static int p3_state = 0;
-	static int pattern_name_base = 0;  /* pattern name table base address */
 	int pn=0;
 	data16_t  data = 0;
 
@@ -915,20 +952,20 @@ READ16_HANDLER( ygv608_r )
 			UINT8 xTile = ygv608.regs.s.r1 & r1_pnx;
 			UINT8 yTile = ygv608.regs.s.r0 & r0_pny;
 
-			switch (p0_state)
+			switch (r_p0_state)
 			{
 				case 0:
 					/* Are we reading from plane B? */
 					if (!((ygv608.regs.s.r7 & r7_md) & MD_1PLANE) && (ygv608.regs.s.r0 & r0_b_a))
-						pattern_name_base = ((ygv608.page_y << ygv608.pny_shift) << ygv608.bits16);
+						r_pattern_name_base = ((ygv608.page_y << ygv608.pny_shift) << ygv608.bits16);
 
 					/* read character from ram */
-					pn = pattern_name_base + (((yTile << ygv608.pny_shift) + xTile) << ygv608.bits16);
+					pn = r_pattern_name_base + (((yTile << ygv608.pny_shift) + xTile) << ygv608.bits16);
 					break;
 
 				case 1:
 					/* read character from ram */
-					pn = pattern_name_base + (((yTile << ygv608.pny_shift) + xTile) << ygv608.bits16) + 1;
+					pn = r_pattern_name_base + (((yTile << ygv608.pny_shift) + xTile) << ygv608.bits16) + 1;
 					break;
 			}
 
@@ -936,23 +973,23 @@ READ16_HANDLER( ygv608_r )
 			{
 				logerror( "attempt (%d) to read pattern name %d\n"
 					"mode = %d, pgs = %d (%dx%d)\n"
-					"pattern_name_base = %d\n"
+					"r_pattern_name_base = %d\n"
 					"pnx = %d, pny = %d, pny_shift = %d, bits16 = %d\n",
-					p0_state,
+					r_p0_state,
 					pn, ygv608.regs.s.r7 & r7_md, ygv608.regs.s.r8 & r8_pgs,
 					ygv608.page_x, ygv608.page_y,
-					pattern_name_base,
+					r_pattern_name_base,
 					xTile, yTile, ygv608.pny_shift,
 					ygv608.bits16 );
 				pn = 0;
 			}
 			data = ygv608.pattern_name_table[pn];
 
-			p0_state++;
+			r_p0_state++;
 			if ((ygv608.regs.s.r7 & r7_md) == MD_2PLANE_8BIT )
-				p0_state++;
+				r_p0_state++;
 
-			if (p0_state == 2)
+			if (r_p0_state == 2)
 			{
 				if (ygv608.regs.s.r0 & r0_pnya)
 				{
@@ -988,8 +1025,8 @@ READ16_HANDLER( ygv608_r )
 					ygv608.regs.s.r1 &= ~r1_pnx;
 					ygv608.regs.s.r1 |= xTile;
 				}
-				p0_state = 0;
-				pattern_name_base = 0;
+				r_p0_state = 0;
+				r_pattern_name_base = 0;
 			}
 			return (data << 8);
 		}
@@ -1015,10 +1052,10 @@ READ16_HANDLER( ygv608_r )
 			break;
 
 		case 0x03: /* P#3 - color palette data port */
-			data = ygv608.colour_palette[ygv608.regs.s.cc][p3_state];
-			if( ++p3_state == 3 )
+			data = ygv608.colour_palette[ygv608.regs.s.cc][r_p3_state];
+			if( ++r_p3_state == 3 )
 			{
-				p3_state = 0;
+				r_p3_state = 0;
 				if( ygv608.regs.s.r2 & r2_cpar)
 					ygv608.regs.s.cc++;
 			}
@@ -1061,9 +1098,6 @@ READ16_HANDLER( ygv608_r )
 
 WRITE16_HANDLER( ygv608_w )
 {
-	static int p0_state = 0;
-	static int p3_state = 0;
-	static int pattern_name_base = 0;  /* pattern name table base address */
 	int pn=0;
 
 	data = ( data >> 8 ) & 0xff;
@@ -1075,20 +1109,20 @@ WRITE16_HANDLER( ygv608_w )
 			UINT8 xTile = ygv608.regs.s.r1 & r1_pnx;
 			UINT8 yTile = ygv608.regs.s.r0 & r0_pny;
 
-			switch (p0_state)
+			switch (w_p0_state)
 			{
 				case 0:
 					/* Are we reading from plane B? */
 					if (!((ygv608.regs.s.r7 & r7_md) & MD_1PLANE) && (ygv608.regs.s.r0 & r0_b_a))
-						pattern_name_base = ((ygv608.page_y << ygv608.pny_shift) << ygv608.bits16);
+						w_pattern_name_base = ((ygv608.page_y << ygv608.pny_shift) << ygv608.bits16);
 
 					/* read character from ram */
-					pn = pattern_name_base + (((yTile << ygv608.pny_shift) + xTile) << ygv608.bits16);
+					pn = w_pattern_name_base + (((yTile << ygv608.pny_shift) + xTile) << ygv608.bits16);
 					break;
 
 				case 1:
 					/* read character from ram */
-					pn = pattern_name_base + (((yTile << ygv608.pny_shift) + xTile) << ygv608.bits16) + 1;
+					pn = w_pattern_name_base + (((yTile << ygv608.pny_shift) + xTile) << ygv608.bits16) + 1;
 					break;
 			}
 
@@ -1096,23 +1130,23 @@ WRITE16_HANDLER( ygv608_w )
 			{
 				logerror( "attempt (%d) to read pattern name %d\n"
 					"mode = %d, pgs = %d (%dx%d)\n"
-					"pattern_name_base = %d\n"
+					"w_pattern_name_base = %d\n"
 					"pnx = %d, pny = %d, pny_shift = %d, bits16 = %d\n",
-					p0_state,
+					w_p0_state,
 					pn, ygv608.regs.s.r7 & r7_md, ygv608.regs.s.r8 & r8_pgs,
 					ygv608.page_x, ygv608.page_y,
-					pattern_name_base,
+					w_pattern_name_base,
 					xTile, yTile, ygv608.pny_shift,
 					ygv608.bits16 );
 				pn = 0;
 			}
 			ygv608.pattern_name_table[pn] = data;
 
-			p0_state++;
+			w_p0_state++;
 			if ((ygv608.regs.s.r7 & r7_md) == MD_2PLANE_8BIT )
-				p0_state++;
+				w_p0_state++;
 
-			if (p0_state == 2)
+			if (w_p0_state == 2)
 			{
 				if (ygv608.regs.s.r0 & r0_pnya)
 				{
@@ -1146,8 +1180,8 @@ WRITE16_HANDLER( ygv608_w )
 					ygv608.regs.s.r1 &= ~r1_pnx;
 					ygv608.regs.s.r1 |= xTile;
 				}
-				p0_state = 0;
-				pattern_name_base = 0;
+				w_p0_state = 0;
+				w_pattern_name_base = 0;
 			}
 		}
 		break;
@@ -1170,10 +1204,10 @@ WRITE16_HANDLER( ygv608_w )
 			break;
 
 		case 0x03: /* P#3 - colour palette data port */
-			ygv608.colour_palette[ygv608.regs.s.cc][p3_state] = data;
-			if (++p3_state == 3)
+			ygv608.colour_palette[ygv608.regs.s.cc][w_p3_state] = data;
+			if (++w_p3_state == 3)
 			{
-				p3_state = 0;
+				w_p3_state = 0;
 				palette_set_color(ygv608.regs.s.cc,
 			    	ygv608.colour_palette[ygv608.regs.s.cc][0] << 2,
 			    	ygv608.colour_palette[ygv608.regs.s.cc][1] << 2,

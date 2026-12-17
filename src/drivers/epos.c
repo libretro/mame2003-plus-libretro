@@ -43,17 +43,12 @@
  *
  *************************************/
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x77ff, MRA_ROM },
-	{ 0x7800, 0xffff, MRA_RAM },
-MEMORY_END
-
-
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x77ff, MWA_ROM },
-	{ 0x7800, 0x7fff, MWA_RAM },
-	{ 0x8000, 0xffff, epos_videoram_w, &videoram, &videoram_size },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x77ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x7800, 0xffff) AM_READ(MRA8_RAM)
+	AM_RANGE(0x7800, 0x7fff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x8000, 0xffff) AM_WRITE(epos_videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+ADDRESS_MAP_END
 
 
 /*************************************
@@ -62,20 +57,14 @@ MEMORY_END
  *
  *************************************/
 
-static PORT_READ_START( readport )
-	{ 0x00, 0x00, input_port_0_r },
-	{ 0x01, 0x01, input_port_1_r },
-	{ 0x02, 0x02, input_port_2_r },
-	{ 0x03, 0x03, input_port_3_r },
-PORT_END
-
-
-static PORT_WRITE_START( writeport )
-	{ 0x00, 0x00, watchdog_reset_w },
-	{ 0x01, 0x01, epos_port_1_w },
-	{ 0x02, 0x02, AY8910_write_port_0_w },
-	{ 0x06, 0x06, AY8910_control_port_0_w },
-PORT_END
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READWRITE(input_port_0_r, watchdog_reset_w)
+	AM_RANGE(0x01, 0x01) AM_READWRITE(input_port_1_r, epos_port_1_w)
+	AM_RANGE(0x02, 0x02) AM_READWRITE(input_port_2_r, AY8910_write_port_0_w)
+	AM_RANGE(0x03, 0x03) AM_READ(input_port_3_r)
+	AM_RANGE(0x06, 0x06) AM_WRITE(AY8910_control_port_0_w)
+ADDRESS_MAP_END
 
 
 /*************************************
@@ -316,8 +305,8 @@ static MACHINE_DRIVER_START( epos )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 11000000/4)	/* 2.75 MHz (see notes) */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -498,13 +487,11 @@ static int tristar9000_portc;	/* last value written to the PPI port C */
 
 static void tristar9000_set_banks(void)
 {
-	data8_t *rom = memory_region(REGION_CPU1);
-
-	cpu_setbank(1, &rom[0x10000 * tristar9000_counter]);
-	cpu_setbank(2, &rom[0x16000 + 0x1000 * tristar9000_rombank]);
+	memory_set_bank(1, tristar9000_counter);
+	memory_set_bank(2, tristar9000_rombank);
 }
 
-static WRITE_HANDLER( tristar9000_decrypt_rom_w )
+static WRITE8_HANDLER( tristar9000_decrypt_rom_w )
 {
 	if (offset & 0x04)
 		tristar9000_counter = (tristar9000_counter + 1) & 0x03;
@@ -514,7 +501,7 @@ static WRITE_HANDLER( tristar9000_decrypt_rom_w )
 	tristar9000_set_banks();
 }
 
-static READ_HANDLER( tristar9000_ppi_porta_r )
+static READ8_HANDLER( tristar9000_ppi_porta_r )
 {
 	data8_t data = 0xff;
 
@@ -531,7 +518,7 @@ static READ_HANDLER( tristar9000_ppi_porta_r )
    ROMs U01-U03 are checked with the same code in a loop.
    There's a separate ROM check for banked U04 at 30F3.
 */
-static WRITE_HANDLER( tristar9000_ppi_portc_w )
+static WRITE8_HANDLER( tristar9000_ppi_portc_w )
 {
 	tristar9000_portc = data;
 	tristar9000_rombank = data & 0x01;
@@ -539,12 +526,12 @@ static WRITE_HANDLER( tristar9000_ppi_portc_w )
 	tristar9000_set_banks();
 }
 
-static READ_HANDLER( tristar9000_ay_porta_r )
+static READ8_HANDLER( tristar9000_ay_porta_r )
 {
 	return tristar9000_ay_porta_mux ? 0xff : readinputport(0);
 }
 
-static WRITE_HANDLER( tristar9000_ay_portb_w )
+static WRITE8_HANDLER( tristar9000_ay_portb_w )
 {
 	/* bit 7: flip screen */
 	tristar9000_flip = (data >> 7) & 1;
@@ -565,31 +552,25 @@ static ppi8255_interface tristar9000_ppi8255_intf =
 	{ tristar9000_ppi_portc_w },	/* Port C write */
 };
 
-static MEMORY_READ_START( tristar9000_readmem )
-	{ 0x0000, 0x5fff, MRA_BANK1 },
-	{ 0x6000, 0x6fff, MRA_BANK2 },
-	{ 0x7000, 0xffff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( tristar9000_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x5fff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0x0000, 0x6fff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x6000, 0x6fff) AM_READ(MRA8_BANK2)
+	AM_RANGE(0x7000, 0xffff) AM_READ(MRA8_RAM)
+	AM_RANGE(0x7000, 0x7fff) AM_WRITE(MWA8_RAM) AM_BASE(&generic_nvram) AM_SIZE(&generic_nvram_size)
+	AM_RANGE(0x8000, 0xffff) AM_WRITE(epos_videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( tristar9000_writemem )
-	{ 0x0000, 0x6fff, MWA_ROM },
-	{ 0x7000, 0x7fff, MWA_RAM, &generic_nvram, &generic_nvram_size },
-	{ 0x8000, 0xffff, epos_videoram_w, &videoram, &videoram_size },
-MEMORY_END
-
-static PORT_READ_START( tristar9000_readport )
-	{ 0x10, 0x13, ppi8255_0_r },
-	{ 0x38, 0x38, AY8910_read_port_0_r },
-PORT_END
-
-static PORT_WRITE_START( tristar9000_writeport )
-	{ 0x00, 0x0f, epos_palette_w },
-	{ 0x10, 0x13, ppi8255_0_w },
-	{ 0x20, 0x24, tristar9000_decrypt_rom_w },
-	{ 0x34, 0x34, AY8910_write_port_0_w },
-	{ 0x3c, 0x3c, AY8910_control_port_0_w },
-	{ 0x40, 0x40, watchdog_reset_w },
-PORT_END
+static ADDRESS_MAP_START( tristar9000_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x0f) AM_WRITE(epos_palette_w)
+	AM_RANGE(0x10, 0x13) AM_READWRITE(ppi8255_0_r, ppi8255_0_w)
+	AM_RANGE(0x20, 0x24) AM_WRITE(tristar9000_decrypt_rom_w)
+	AM_RANGE(0x34, 0x34) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x38, 0x38) AM_READ(AY8910_read_port_0_r)
+	AM_RANGE(0x3c, 0x3c) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x40, 0x40) AM_WRITE(watchdog_reset_w)
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( dealer )
@@ -735,10 +716,7 @@ static MACHINE_INIT( tristar9000 )
 
 static void tristar9000_postload(void)
 {
-	/* the PPI is not in the save states: restore its port C latch (all the
-	   port C bits are outputs on this board), which also sets the banks */
 	ppi8255_w(0, 2, tristar9000_portc);
-	tristar9000_set_banks();
 	epos_set_flipscreen(tristar9000_flip);
 }
 
@@ -746,8 +724,8 @@ static MACHINE_DRIVER_START( tristar9000 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 22118400/8)	/* 2.7648 MHz (measured) */
-	MDRV_CPU_MEMORY(tristar9000_readmem,tristar9000_writemem)
-	MDRV_CPU_PORTS(tristar9000_readport,tristar9000_writeport)
+	MDRV_CPU_PROGRAM_MAP(tristar9000_map, 0)
+	MDRV_CPU_IO_MAP(tristar9000_portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -855,6 +833,9 @@ static DRIVER_INIT( tristar9000 )
 	   uses the region at that address, so its 2nd half can't stay there.
 	   Only 0x0000-0x5fff of the key 1-3 copies is used. */
 	memcpy(&rom[0x16000], &rom[0x6000], 0x2000);
+
+	memory_configure_bank(1, 0, 4, rom, 0x10000);
+	memory_configure_bank(2, 0, 2, &rom[0x16000], 0x1000);
 
 	state_save_register_int("tristar9000", 0, "counter",        &tristar9000_counter);
 	state_save_register_int("tristar9000", 0, "rombank",        &tristar9000_rombank);

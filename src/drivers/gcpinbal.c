@@ -45,7 +45,7 @@ static int start, end, bank;
 
 void gcpinbal_interrupt1(int x)
 {
-	cpu_set_irq_line(0,1,HOLD_LINE);
+	cpunum_set_input_line(0,1,HOLD_LINE);
 }
 
 void gcpinbal_interrupt3(int x)
@@ -53,7 +53,7 @@ void gcpinbal_interrupt3(int x)
 	/* IRQ3 is from the M6585*/
 	if (!ADPCM_playing(0))
 	{
-		cpu_set_irq_line(0,3,HOLD_LINE);
+		cpunum_set_input_line(0,3,HOLD_LINE);
 	}
 }
 
@@ -63,7 +63,7 @@ static INTERRUPT_GEN( gcpinbal_interrupt )
 
 	timer_set(TIME_IN_CYCLES(500,0),0, gcpinbal_interrupt1);
 	timer_set(TIME_IN_CYCLES(1000,0),0, gcpinbal_interrupt3);
-	cpu_set_irq_line(0, 4, HOLD_LINE);
+	cpunum_set_input_line(0, 4, HOLD_LINE);
 }
 
 
@@ -203,23 +203,14 @@ static WRITE16_HANDLER( ioc_w )
                      MEMORY STRUCTURES
 ***********************************************************/
 
-static MEMORY_READ16_START( gcpinbal_readmem )
-	{ 0x000000, 0x1fffff, MRA16_ROM },
-	{ 0xc00000, 0xc03fff, gcpinbal_tilemaps_word_r },
-	{ 0xc80000, 0xc80fff, MRA16_RAM },	/* sprite ram */
-	{ 0xd00000, 0xd00fff, paletteram16_word_r },
-	{ 0xd80000, 0xd800ff, ioc_r },
-	{ 0xff0000, 0xffffff, MRA16_RAM },	/* RAM */
-MEMORY_END
-
-static MEMORY_WRITE16_START( gcpinbal_writemem )
-	{ 0x000000, 0x1fffff, MWA16_ROM },
-	{ 0xc00000, 0xc03fff, gcpinbal_tilemaps_word_w,&gcpinbal_tilemapram },
-	{ 0xc80000, 0xc80fff, MWA16_RAM, &spriteram16, &spriteram_size },
-	{ 0xd00000, 0xd00fff, paletteram16_RRRRGGGGBBBBRGBx_word_w, &paletteram16 },
-	{ 0xd80000, 0xd800ff, ioc_w, &gcpinbal_ioc_ram },
-	{ 0xff0000, 0xffffff, MWA16_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( gcpinbal_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x1fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0xc00000, 0xc03fff) AM_READWRITE(gcpinbal_tilemaps_word_r, gcpinbal_tilemaps_word_w) AM_BASE(&gcpinbal_tilemapram)
+	AM_RANGE(0xc80000, 0xc80fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)	/* sprite ram */
+	AM_RANGE(0xd00000, 0xd00fff) AM_READWRITE(paletteram16_word_r, paletteram16_RRRRGGGGBBBBRGBx_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0xd80000, 0xd800ff) AM_READWRITE(ioc_r, ioc_w) AM_BASE(&gcpinbal_ioc_ram)
+	AM_RANGE(0xff0000, 0xffffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* RAM */
+ADDRESS_MAP_END
 
 
 
@@ -394,7 +385,7 @@ static MACHINE_DRIVER_START( gcpinbal )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("main", M68000, 32000000/2)	/* 16 MHz ? */
-	MDRV_CPU_MEMORY(gcpinbal_readmem,gcpinbal_writemem)
+	MDRV_CPU_PROGRAM_MAP(gcpinbal_map, 0)
 	MDRV_CPU_VBLANK_INT(gcpinbal_interrupt,1)
 
 	MDRV_FRAMES_PER_SECOND(60)

@@ -71,7 +71,6 @@ struct dcs_state
 	int		stream;
 	UINT8	auto_ack;
 
-	UINT8 * mem;
 	UINT16	size;
 	UINT16	incs;
 	void  * reg_timer;
@@ -192,85 +191,67 @@ static void dcs_speedup_common(void);
 ****************************************************************************/
 
 /* DCS readmem/writemem structures */
-MEMORY_READ16_START( dcs_readmem )
-	{ ADSP_DATA_ADDR_RANGE(0x0000, 0x1fff), MRA16_RAM },			/* ??? */
-	{ ADSP_DATA_ADDR_RANGE(0x2000, 0x2fff), dcs_rombank_data_r },	/* banked roms read */
-	{ ADSP_DATA_ADDR_RANGE(0x3400, 0x3403), input_latch_r },		/* soundlatch read */
-	{ ADSP_DATA_ADDR_RANGE(0x3800, 0x39ff), MRA16_RAM },			/* internal data ram */
-	{ ADSP_PGM_ADDR_RANGE (0x0000, 0x1fff), MRA16_RAM },			/* internal/external program ram */
-MEMORY_END
 
 
-MEMORY_WRITE16_START( dcs_writemem )
-	{ ADSP_DATA_ADDR_RANGE(0x0000, 0x1fff), MWA16_RAM },			/* ??? */
-	{ ADSP_DATA_ADDR_RANGE(0x3000, 0x3000), dcs_rombank_select_w },	/* bank selector */
-	{ ADSP_DATA_ADDR_RANGE(0x3400, 0x3403), output_latch_w },		/* soundlatch write */
-	{ ADSP_DATA_ADDR_RANGE(0x3800, 0x39ff), MWA16_RAM },			/* internal data ram */
-	{ ADSP_DATA_ADDR_RANGE(0x3fe0, 0x3fff), dcs_control_w },		/* adsp control regs */
-	{ ADSP_PGM_ADDR_RANGE (0x0000, 0x1fff), MWA16_RAM },			/* internal/external program ram */
-MEMORY_END
+ADDRESS_MAP_START( dcs_program_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x0000, 0x1fff) AM_RAM	/* internal/external program ram */
+ADDRESS_MAP_END
+
+ADDRESS_MAP_START( dcs_data_map, ADDRESS_SPACE_DATA, 16 )
+	AM_RANGE(0x0000, 0x1fff) AM_RAM	/* ??? */
+	AM_RANGE(0x2000, 0x2fff) AM_READ(dcs_rombank_data_r)	/* banked roms read */
+	AM_RANGE(0x3000, 0x3000) AM_WRITE(dcs_rombank_select_w)	/* bank selector */
+	AM_RANGE(0x3400, 0x3403) AM_READWRITE(input_latch_r, output_latch_w)	/* soundlatch read */ /* soundlatch write */
+	AM_RANGE(0x3800, 0x39ff) AM_RAM	/* internal data ram */
+	AM_RANGE(0x3fe0, 0x3fff) AM_WRITE(dcs_control_w)		/* adsp control regs */
+ADDRESS_MAP_END
 
 
 
 /* DCS with UART readmem/writemem structures */
-MEMORY_READ16_START( dcs_uart_readmem )
-	{ ADSP_DATA_ADDR_RANGE(0x0000, 0x1fff), MRA16_RAM },			/* ??? */
-	{ ADSP_DATA_ADDR_RANGE(0x2000, 0x2fff), dcs_rombank_data_r },	/* banked roms read */
-	{ ADSP_DATA_ADDR_RANGE(0x3400, 0x3402), MRA16_NOP },			/* UART (ignored) */
-	{ ADSP_DATA_ADDR_RANGE(0x3403, 0x3403), input_latch_r },		/* soundlatch read */
-	{ ADSP_DATA_ADDR_RANGE(0x3404, 0x3405), MRA16_NOP },			/* UART (ignored) */
-	{ ADSP_DATA_ADDR_RANGE(0x3800, 0x39ff), MRA16_RAM },			/* internal data ram */
-	{ ADSP_PGM_ADDR_RANGE (0x0000, 0x1fff), MRA16_RAM },			/* internal/external program ram */
-MEMORY_END
 
 
-MEMORY_WRITE16_START( dcs_uart_writemem )
-	{ ADSP_DATA_ADDR_RANGE(0x0000, 0x1fff), MWA16_RAM },			/* ??? */
-	{ ADSP_DATA_ADDR_RANGE(0x3000, 0x3000), dcs_rombank_select_w },	/* bank selector */
-	{ ADSP_DATA_ADDR_RANGE(0x3400, 0x3402), MWA16_NOP },			/* UART (ignored) */
-	{ ADSP_DATA_ADDR_RANGE(0x3403, 0x3403), output_latch_w },		/* soundlatch write */
-	{ ADSP_DATA_ADDR_RANGE(0x3404, 0x3405), MWA16_NOP },			/* UART (ignored) */
-	{ ADSP_DATA_ADDR_RANGE(0x3800, 0x39ff), MWA16_RAM },			/* internal data ram */
-	{ ADSP_DATA_ADDR_RANGE(0x3fe0, 0x3fff), dcs_control_w },		/* adsp control regs */
-	{ ADSP_PGM_ADDR_RANGE (0x0000, 0x1fff), MWA16_RAM },			/* internal/external program ram */
-MEMORY_END
+ADDRESS_MAP_START( dcs_uart_program_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x0000, 0x1fff) AM_RAM	/* internal/external program ram */
+ADDRESS_MAP_END
+
+ADDRESS_MAP_START( dcs_uart_data_map, ADDRESS_SPACE_DATA, 16 )
+	AM_RANGE(0x0000, 0x1fff) AM_RAM	/* ??? */
+	AM_RANGE(0x2000, 0x2fff) AM_READ(dcs_rombank_data_r)	/* banked roms read */
+	AM_RANGE(0x3000, 0x3000) AM_WRITE(dcs_rombank_select_w)	/* bank selector */
+	AM_RANGE(0x3400, 0x3402) AM_READWRITE(MRA16_NOP, MWA16_NOP)	/* UART (ignored) */
+	AM_RANGE(0x3403, 0x3403) AM_READWRITE(input_latch_r, output_latch_w)	/* soundlatch read */ /* soundlatch write */
+	AM_RANGE(0x3404, 0x3405) AM_READWRITE(MRA16_NOP, MWA16_NOP)	/* UART (ignored) */
+	AM_RANGE(0x3800, 0x39ff) AM_RAM	/* internal data ram */
+	AM_RANGE(0x3fe0, 0x3fff) AM_WRITE(dcs_control_w)		/* adsp control regs */
+ADDRESS_MAP_END
 
 
 
 /* DCS2-based readmem/writemem structures */
-MEMORY_READ16_START( dcs2_readmem )
-	{ ADSP_DATA_ADDR_RANGE(0x0000, 0x03ff), MRA16_BANK20 },			/* D/RAM */
-	{ ADSP_DATA_ADDR_RANGE(0x0400, 0x0400), input_latch_r },		/* input latch read */
-	{ ADSP_DATA_ADDR_RANGE(0x0402, 0x0402), output_control_r },		/* secondary soundlatch read */
-	{ ADSP_DATA_ADDR_RANGE(0x0403, 0x0403), latch_status_r },		/* latch status read */
-	{ ADSP_DATA_ADDR_RANGE(0x0404, 0x0407), fifo_input_r },			/* FIFO input read */
-	{ ADSP_DATA_ADDR_RANGE(0x0480, 0x0480), dcs_sram_bank_r },		/* S/RAM bank */
-	{ ADSP_DATA_ADDR_RANGE(0x0481, 0x0481), MRA16_NOP },			/* LED in bit $2000 */
-	{ ADSP_DATA_ADDR_RANGE(0x0482, 0x0482), dcs_dram_bank_r },		/* D/RAM bank */
-	{ ADSP_DATA_ADDR_RANGE(0x0483, 0x0483), dcs_sdrc_asic_ver_r },	/* SDRC version number */
-	{ ADSP_DATA_ADDR_RANGE(0x0800, 0x17ff), MRA16_RAM },			/* S/RAM */
-	{ ADSP_DATA_ADDR_RANGE(0x1800, 0x27ff), MRA16_BANK21 },			/* banked S/RAM */
-	{ ADSP_DATA_ADDR_RANGE(0x2800, 0x37ff), MRA16_RAM },			/* S/RAM */
-	{ ADSP_DATA_ADDR_RANGE(0x3800, 0x39ff), MRA16_RAM },			/* internal data ram */
-	{ ADSP_PGM_ADDR_RANGE (0x0000, 0x3fff), MRA16_RAM },			/* internal/external program ram */
-MEMORY_END
 
 
-MEMORY_WRITE16_START( dcs2_writemem )
-	{ ADSP_DATA_ADDR_RANGE(0x0000, 0x03ff), MWA16_BANK20 },			/* D/RAM */
-	{ ADSP_DATA_ADDR_RANGE(0x0400, 0x0400), input_latch_ack_w },	/* input latch ack */
-	{ ADSP_DATA_ADDR_RANGE(0x0401, 0x0401), output_latch_w },		/* soundlatch write */
-	{ ADSP_DATA_ADDR_RANGE(0x0402, 0x0402), output_control_w },		/* secondary soundlatch write */
-	{ ADSP_DATA_ADDR_RANGE(0x0480, 0x0480), dcs_sram_bank_w },		/* S/RAM bank */
-	{ ADSP_DATA_ADDR_RANGE(0x0481, 0x0481), MWA16_NOP },			/* LED in bit $2000 */
-	{ ADSP_DATA_ADDR_RANGE(0x0482, 0x0482), dcs_dram_bank_w },		/* D/RAM bank */
-	{ ADSP_DATA_ADDR_RANGE(0x0800, 0x17ff), MWA16_RAM },			/* S/RAM */
-	{ ADSP_DATA_ADDR_RANGE(0x1800, 0x27ff), MWA16_BANK21, &dcs_sram_bank0 },/* banked S/RAM */
-	{ ADSP_DATA_ADDR_RANGE(0x2800, 0x37ff), MWA16_RAM },			/* S/RAM */
-	{ ADSP_DATA_ADDR_RANGE(0x3800, 0x39ff), MWA16_RAM },			/* internal data ram */
-	{ ADSP_DATA_ADDR_RANGE(0x3fe0, 0x3fff), dcs_control_w },		/* adsp control regs */
-	{ ADSP_PGM_ADDR_RANGE (0x0000, 0x3fff), MWA16_RAM },			/* internal/external program ram */
-MEMORY_END
+ADDRESS_MAP_START( dcs2_program_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x0000, 0x3fff) AM_RAM	/* internal/external program ram */
+ADDRESS_MAP_END
+
+ADDRESS_MAP_START( dcs2_data_map, ADDRESS_SPACE_DATA, 16 )
+	AM_RANGE(0x0000, 0x03ff) AM_READWRITE(MRA16_BANK20, MWA16_BANK20)	/* D/RAM */
+	AM_RANGE(0x0400, 0x0400) AM_READWRITE(input_latch_r, input_latch_ack_w)	/* input latch read */ /* input latch ack */
+	AM_RANGE(0x0401, 0x0401) AM_WRITE(output_latch_w)		/* soundlatch write */
+	AM_RANGE(0x0402, 0x0402) AM_READWRITE(output_control_r, output_control_w)	/* secondary soundlatch read */ /* secondary soundlatch write */
+	AM_RANGE(0x0403, 0x0403) AM_READ(latch_status_r)		/* latch status read */
+	AM_RANGE(0x0404, 0x0407) AM_READ(fifo_input_r)			/* FIFO input read */
+	AM_RANGE(0x0480, 0x0480) AM_READWRITE(dcs_sram_bank_r, dcs_sram_bank_w)	/* S/RAM bank */
+	AM_RANGE(0x0481, 0x0481) AM_READWRITE(MRA16_NOP, MWA16_NOP)	/* LED in bit $2000 */
+	AM_RANGE(0x0482, 0x0482) AM_READWRITE(dcs_dram_bank_r, dcs_dram_bank_w)	/* D/RAM bank */
+	AM_RANGE(0x0483, 0x0483) AM_READ(dcs_sdrc_asic_ver_r)	/* SDRC version number */
+	AM_RANGE(0x0800, 0x17ff) AM_RAM	/* S/RAM */
+	AM_RANGE(0x1800, 0x27ff) AM_READWRITE(MRA16_BANK21, MWA16_BANK21) AM_BASE(&dcs_sram_bank0)	/* banked S/RAM */
+	AM_RANGE(0x2800, 0x37ff) AM_RAM	/* S/RAM */
+	AM_RANGE(0x3800, 0x39ff) AM_RAM	/* internal data ram */
+	AM_RANGE(0x3fe0, 0x3fff) AM_WRITE(dcs_control_w)		/* adsp control regs */
+ADDRESS_MAP_END
 
 
 
@@ -298,7 +279,8 @@ static struct CustomSound_interface dcs2_custom_interface =
 MACHINE_DRIVER_START( dcs_audio )
 	MDRV_CPU_ADD_TAG("dcs", ADSP2105, 10000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(dcs_readmem,dcs_writemem)
+	MDRV_CPU_PROGRAM_MAP(dcs_program_map,0)
+	MDRV_CPU_DATA_MAP(dcs_data_map,0)
 
 	MDRV_SOUND_ADD(CUSTOM, dcs_custom_interface)
 MACHINE_DRIVER_END
@@ -308,14 +290,16 @@ MACHINE_DRIVER_START( dcs_audio_uart )
 	MDRV_IMPORT_FROM(dcs_audio)
 
 	MDRV_CPU_MODIFY("dcs")
-	MDRV_CPU_MEMORY(dcs_uart_readmem,dcs_uart_writemem)
+	MDRV_CPU_PROGRAM_MAP(dcs_uart_program_map,0)
+	MDRV_CPU_DATA_MAP(dcs_uart_data_map,0)
 MACHINE_DRIVER_END
 
 
 MACHINE_DRIVER_START( dcs2_audio )
 	MDRV_CPU_ADD_TAG("dcs2", ADSP2115, 16000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(dcs2_readmem,dcs2_writemem)
+	MDRV_CPU_PROGRAM_MAP(dcs2_program_map,0)
+	MDRV_CPU_DATA_MAP(dcs2_data_map,0)
 
 	MDRV_SOUND_ATTRIBUTES(SOUND_SUPPORTS_STEREO)
 	MDRV_SOUND_ADD(CUSTOM, dcs2_custom_interface)
@@ -336,7 +320,7 @@ MACHINE_DRIVER_END
 static void dcs_boot(void)
 {
 	data8_t *src = (data8_t *)(memory_region(REGION_CPU1 + dcs_cpunum) + ADSP2100_SIZE);
-	data32_t *dst = (data32_t *)(memory_region(REGION_CPU1 + dcs_cpunum) + ADSP2100_PGM_OFFSET);
+	data32_t *dst = (data32_t *)memory_region(REGION_CPU1 + dcs_cpunum);
 	switch (Machine->drv->cpu[dcs_cpunum].cpu_type)
 	{
 		case CPU_ADSP2104:
@@ -357,7 +341,6 @@ static void dcs_reset(void)
 	int i;
 
 	/* initialize our state structure and install the transmit callback */
-	dcs.mem = 0;
 	dcs.size = 0;
 	dcs.incs = 0;
 	dcs.ireg = 0;
@@ -372,8 +355,8 @@ static void dcs_reset(void)
 	dcs.drambank = 0;
 	if (dcs_sram_bank0)
 	{
-		cpu_setbank(20, memory_region(REGION_CPU1 + dcs_cpunum) + ADSP2100_SIZE + 0x8000);
-		cpu_setbank(21, dcs_sram_bank0);
+		memory_set_bankptr(20, memory_region(REGION_CPU1 + dcs_cpunum) + ADSP2100_SIZE + 0x8000);
+		memory_set_bankptr(21, dcs_sram_bank0);
 	}
 
 	/* start with no sound output */
@@ -386,12 +369,12 @@ static void dcs_reset(void)
 	dcs.current_sample = 0;
 
 	/* initialize the ADSP Tx callback */
-	adsp2105_set_tx_callback(sound_tx_callback);
+	cpunum_set_info_fct(dcs_cpunum, CPUINFO_PTR_ADSP2100_TX_HANDLER, (genf *)sound_tx_callback);
 
 	/* clear all interrupts */
-	cpu_set_irq_line(dcs_cpunum, ADSP2105_IRQ0, CLEAR_LINE);
-	cpu_set_irq_line(dcs_cpunum, ADSP2105_IRQ1, CLEAR_LINE);
-	cpu_set_irq_line(dcs_cpunum, ADSP2105_IRQ2, CLEAR_LINE);
+	cpunum_set_input_line(dcs_cpunum, ADSP2105_IRQ0, CLEAR_LINE);
+	cpunum_set_input_line(dcs_cpunum, ADSP2105_IRQ1, CLEAR_LINE);
+	cpunum_set_input_line(dcs_cpunum, ADSP2105_IRQ2, CLEAR_LINE);
 
 	/* initialize the comm bits */
 	SET_INPUT_EMPTY();
@@ -431,16 +414,13 @@ static void dcs_cpu_postload(void)
 
 static void dcs_state_postload(void)
 {
-	/* the autobuffer source is always the DCS CPU region */
-	dcs.mem = dcs.enabled ? memory_region(REGION_CPU1 + dcs_cpunum) : 0;
-
 	/* restore the DCS2 banking */
 	if (dcs_sram_bank0)
 	{
-		cpu_setbank(21, (dcs.srambank & 0x1000) ? dcs_sram_bank1 : dcs_sram_bank0);
-		cpu_setbank(20, memory_region(REGION_CPU1 + dcs_cpunum) + ADSP2100_SIZE + 0x8000 + (dcs.drambank & 0x7ff) * 0x400*2);
+		memory_set_bankptr(21, (dcs.srambank & 0x1000) ? dcs_sram_bank1 : dcs_sram_bank0);
+		memory_set_bankptr(20, memory_region(REGION_CPU1 + dcs_cpunum) + ADSP2100_SIZE + 0x8000 + (dcs.drambank & 0x7ff) * 0x400*2);
 		if (((dcs.srambank >> 7) & 7) == dcs.drambank)
-			cpu_setbank(20, dcs_expanded_rom + ((dcs.srambank >> 7) & 7) * 0x400);
+			memory_set_bankptr(20, dcs_expanded_rom + ((dcs.srambank >> 7) & 7) * 0x400);
 	}
 
 	/* re-arm the autobuffer timer where it was */
@@ -502,10 +482,10 @@ void dcs_init(void)
 	/* install the speedup handler */
    if (activate_dcs_speedhack)
    {
-      dcs_speedup1 = install_mem_write16_handler(dcs_cpunum, ADSP_DATA_ADDR_RANGE(0x04f8, 0x04f8), dcs_speedup1_w);
-      dcs_speedup2 = install_mem_write16_handler(dcs_cpunum, ADSP_DATA_ADDR_RANGE(0x063d, 0x063d), dcs_speedup2_w);
-      dcs_speedup3 = install_mem_write16_handler(dcs_cpunum, ADSP_DATA_ADDR_RANGE(0x063a, 0x063a), dcs_speedup3_w);
-      dcs_speedup4 = install_mem_write16_handler(dcs_cpunum, ADSP_DATA_ADDR_RANGE(0x0641, 0x0641), dcs_speedup4_w);
+      dcs_speedup1 = memory_install_write16_handler(dcs_cpunum, ADDRESS_SPACE_DATA, 0x04f8, 0x04f8, 0, 0, dcs_speedup1_w);
+      dcs_speedup2 = memory_install_write16_handler(dcs_cpunum, ADDRESS_SPACE_DATA, 0x063d, 0x063d, 0, 0, dcs_speedup2_w);
+      dcs_speedup3 = memory_install_write16_handler(dcs_cpunum, ADDRESS_SPACE_DATA, 0x063a, 0x063a, 0, 0, dcs_speedup3_w);
+      dcs_speedup4 = memory_install_write16_handler(dcs_cpunum, ADDRESS_SPACE_DATA, 0x0641, 0x0641, 0, 0, dcs_speedup4_w);
    }
 
 	/* create the timer */
@@ -536,12 +516,13 @@ void dcs2_init(offs_t polling_offset)
 	/* find the DCS CPU */
 	dcs_cpunum = mame_find_cpu_index("dcs2");
 
-	/* borrow memory for the extra 8k */
-	dcs_sram_bank1 = (UINT16 *)(memory_region(REGION_CPU1 + dcs_cpunum) + 0x8000);
-	
-	/* borrow memory also for the expanded ROM data and expand it */
+	dcs_sram_bank1 = auto_malloc(0x1000 * sizeof(UINT16));
+	memset(dcs_sram_bank1, 0, 0x1000 * sizeof(UINT16));
+	state_save_register_UINT16("dcs", 0, "sram_bank1", dcs_sram_bank1, 0x1000);
+
+	/* memory for the expanded ROM data, and expand it */
 	romsrc = memory_region(REGION_CPU1 + dcs_cpunum) + ADSP2100_SIZE;
-	dcs_expanded_rom = (UINT16 *)(memory_region(REGION_CPU1 + dcs_cpunum) + 0xc000);
+	dcs_expanded_rom = auto_malloc(0x2000 * sizeof(UINT16));
 	for (page = 0; page < 8; page++)
 		for (i = 0; i < 0x400; i++)
 			dcs_expanded_rom[0x400 * page + i] = romsrc[BYTE_XOR_LE(0x1000 * page + i)];
@@ -549,10 +530,10 @@ void dcs2_init(offs_t polling_offset)
     /* install the speedup handler */
     if (activate_dcs_speedhack)
     {
-      dcs_speedup1 = install_mem_write16_handler(dcs_cpunum, ADSP_DATA_ADDR_RANGE(0x04f8, 0x04f8), dcs_speedup1_w);
-      dcs_speedup2 = install_mem_write16_handler(dcs_cpunum, ADSP_DATA_ADDR_RANGE(0x063d, 0x063d), dcs_speedup2_w);
-	    dcs_speedup3 = install_mem_write16_handler(dcs_cpunum, ADSP_DATA_ADDR_RANGE(0x063a, 0x063a), dcs_speedup3_w);
-      dcs_speedup4 = install_mem_write16_handler(dcs_cpunum, ADSP_DATA_ADDR_RANGE(0x0641, 0x0641), dcs_speedup4_w);
+      dcs_speedup1 = memory_install_write16_handler(dcs_cpunum, ADDRESS_SPACE_DATA, 0x04f8, 0x04f8, 0, 0, dcs_speedup1_w);
+      dcs_speedup2 = memory_install_write16_handler(dcs_cpunum, ADDRESS_SPACE_DATA, 0x063d, 0x063d, 0, 0, dcs_speedup2_w);
+	    dcs_speedup3 = memory_install_write16_handler(dcs_cpunum, ADDRESS_SPACE_DATA, 0x063a, 0x063a, 0, 0, dcs_speedup3_w);
+      dcs_speedup4 = memory_install_write16_handler(dcs_cpunum, ADDRESS_SPACE_DATA, 0x0641, 0x0641, 0, 0, dcs_speedup4_w);
     }
 	
 	/* create the timer */
@@ -568,7 +549,7 @@ void dcs2_init(offs_t polling_offset)
 	
 	/* install the speedup handler */
 	if (polling_offset)
-		dcs_polling_base = install_mem_read16_handler(dcs_cpunum, ADSP_DATA_ADDR_RANGE(polling_offset, polling_offset), dcs_polling_r);
+		dcs_polling_base = memory_install_read16_handler(dcs_cpunum, ADDRESS_SPACE_DATA, polling_offset, polling_offset, 0, 0, dcs_polling_r);
 
 	/* save state */
 	dcs_reg_timer_period = 0;
@@ -691,7 +672,7 @@ static READ16_HANDLER( dcs_rombank_data_fast_r )
 void dcs_fast_rombank_init(void)
 {
 	dcs_rombank_base = memory_region(REGION_CPU1 + dcs_cpunum) + ADSP2100_SIZE;
-	install_mem_read16_handler(dcs_cpunum, ADSP_DATA_ADDR_RANGE(0x2000, 0x2fff), dcs_rombank_data_fast_r);
+	memory_install_read16_handler(dcs_cpunum, ADDRESS_SPACE_DATA, 0x2000, 0x2fff, 0, 0, dcs_rombank_data_fast_r);
 }
 
 static READ16_HANDLER( dcs_rombank_data_r )
@@ -711,11 +692,11 @@ static READ16_HANDLER( dcs_rombank_data_r )
 static WRITE16_HANDLER( dcs_sram_bank_w )
 {
 	COMBINE_DATA(&dcs.srambank);
-	cpu_setbank(21, (dcs.srambank & 0x1000) ? dcs_sram_bank1 : dcs_sram_bank0);
+	memory_set_bankptr(21, (dcs.srambank & 0x1000) ? dcs_sram_bank1 : dcs_sram_bank0);
 
 	/* it appears that the Vegas games also access the boot ROM via this location */	
 	if (((dcs.srambank >> 7) & 7) == dcs.drambank)
-		cpu_setbank(20, dcs_expanded_rom + ((dcs.srambank >> 7) & 7) * 0x400);
+		memory_set_bankptr(20, dcs_expanded_rom + ((dcs.srambank >> 7) & 7) * 0x400);
 }
 
 
@@ -733,7 +714,7 @@ static READ16_HANDLER( dcs_sram_bank_r )
 static WRITE16_HANDLER( dcs_dram_bank_w )
 {
 	dcs.drambank = data;
-	cpu_setbank(20, memory_region(REGION_CPU1 + dcs_cpunum) + ADSP2100_SIZE + 0x8000 + (dcs.drambank & 0x7ff) * 0x400*2);
+	memory_set_bankptr(20, memory_region(REGION_CPU1 + dcs_cpunum) + ADSP2100_SIZE + 0x8000 + (dcs.drambank & 0x7ff) * 0x400*2);
 }
 
 
@@ -780,12 +761,12 @@ void dcs_reset_w(int state)
 
 		/* just run through the init code again */
 		dcs_reset();
-		cpu_set_reset_line(dcs_cpunum, ASSERT_LINE);
+		cpunum_set_input_line(dcs_cpunum, INPUT_LINE_RESET, ASSERT_LINE);
 	}
 	
 	/* going high resets and reactivates the CPU */
 	else
-		cpu_set_reset_line(dcs_cpunum, CLEAR_LINE);
+		cpunum_set_input_line(dcs_cpunum, INPUT_LINE_RESET, CLEAR_LINE);
 }
 
 
@@ -871,7 +852,7 @@ void dcs_data_w(int data)
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "%08X:dcs_data_w(%04X)\n", activecpu_get_pc(), data);
 
 	cpu_boost_interleave(TIME_IN_USEC(0.5), TIME_IN_USEC(5));
-	cpu_set_irq_line(dcs_cpunum, ADSP2105_IRQ2, ASSERT_LINE);
+	cpunum_set_input_line(dcs_cpunum, ADSP2105_IRQ2, ASSERT_LINE);
 
 	if (dcs.last_input_empty && dcs.input_empty_cb)
 		(*dcs.input_empty_cb)(dcs.last_input_empty = 0);
@@ -885,7 +866,7 @@ static WRITE16_HANDLER( input_latch_ack_w )
 	if (!dcs.last_input_empty && dcs.input_empty_cb)
 		(*dcs.input_empty_cb)(dcs.last_input_empty = 1);
 	SET_INPUT_EMPTY();
-	cpu_set_irq_line(dcs_cpunum, ADSP2105_IRQ2, CLEAR_LINE);
+	cpunum_set_input_line(dcs_cpunum, ADSP2105_IRQ2, CLEAR_LINE);
 }
 
 
@@ -1118,7 +1099,7 @@ static WRITE16_HANDLER( dcs_control_w )
 			if (data & 0x0200)
 			{
 				/* boot force */
-				cpu_set_reset_line(dcs_cpunum, PULSE_LINE);
+				cpunum_set_input_line(dcs_cpunum, INPUT_LINE_RESET, PULSE_LINE);
 				dcs_boot();
 				dcs.control_regs[SYSCONTROL_REG] &= ~0x0200;
 			}
@@ -1157,27 +1138,32 @@ static WRITE16_HANDLER( dcs_control_w )
 	DCS IRQ GENERATION CALLBACKS
 ****************************************************************************/
 
+static UINT16 dcs_data_word(int addr)
+{
+	UINT16 *p = (UINT16 *)memory_get_read_ptr(dcs_cpunum, ADDRESS_SPACE_DATA, (addr & 0x3fff) << 1);
+	return p ? *p : 0;
+}
+
 static void dcs_irq(int state)
 {
 	/* get the index register */
 	int reg = cpunum_get_reg(dcs_cpunum, ADSP2100_I0 + dcs.ireg);
 
-	/* translate into data memory bus address */
-	int source = ADSP2100_DATA_OFFSET + (reg << 1);
+	int source = reg;
 	int i;
 
 	/* copy the current data into the buffer */
 	if (!dcs.buffer2)
 	{
 		for (i = 0; i < dcs.size / 2; i += dcs.incs)
-			dcs.buffer[dcs.buffer_in++ & DCS_BUFFER_MASK] = ((UINT16 *)&dcs.mem[source])[i];
+			dcs.buffer[dcs.buffer_in++ & DCS_BUFFER_MASK] = dcs_data_word(source + i);
 	}
 	else
 	{
 		for (i = 0; i < dcs.size / 2; i += dcs.incs * 2)
 		{
-			dcs.buffer[dcs.buffer_in & DCS_BUFFER_MASK] = ((UINT16 *)&dcs.mem[source])[i];
-			dcs.buffer2[dcs.buffer_in & DCS_BUFFER_MASK] = ((UINT16 *)&dcs.mem[source])[i + dcs.incs];
+			dcs.buffer[dcs.buffer_in & DCS_BUFFER_MASK] = dcs_data_word(source + i);
+			dcs.buffer2[dcs.buffer_in & DCS_BUFFER_MASK] = dcs_data_word(source + i + dcs.incs);
 			dcs.buffer_in++;
 		}
 	}
@@ -1192,7 +1178,7 @@ static void dcs_irq(int state)
 		reg = dcs.ireg_base;
 
 		/* generate the (internal, thats why the pulse) irq */
-		cpu_set_irq_line(dcs_cpunum, ADSP2105_IRQ1, PULSE_LINE);
+		cpunum_set_input_line(dcs_cpunum, ADSP2105_IRQ1, PULSE_LINE);
 	}
 
 	/* store it */
@@ -1211,7 +1197,7 @@ static void sport0_irq(int state)
 	/* register; if we don't interlock it, we will eventually lose sound (see CarnEvil) */
 	/* so we skip the SPORT interrupt if we read with output_control within the last 5 cycles */
 	if ((cpunum_gettotalcycles(dcs_cpunum) - dcs.output_control_cycles) > 5)
-		cpu_set_irq_line(dcs_cpunum, ADSP2115_SPORT0_RX, PULSE_LINE);
+		cpunum_set_input_line(dcs_cpunum, ADSP2115_SPORT0_RX, PULSE_LINE);
 }
 
 
@@ -1253,9 +1239,6 @@ static void sound_tx_callback(int port, INT32 data)
 
 			/* save it as it is now */
 			dcs.ireg_base = source;
-
-			/* get the memory chunk to read the data from */
-			dcs.mem = memory_region(REGION_CPU1 + dcs_cpunum);
 
 			/* enable the dac playing */
 			dcs.enabled = 1;
@@ -1311,7 +1294,8 @@ static WRITE16_HANDLER( dcs_speedup1_w )
 	NBAMAXHT:trigger = $04F8 = 2, PC = $00FD, SKIPTO = $0128
 	RMPGWT:  trigger = $04F8 = 2, PC = $00FD, SKIPTO = $0128
 */
-	COMBINE_DATA(&dcs_speedup1[offset]);
+	if (dcs_speedup1)
+		COMBINE_DATA(&dcs_speedup1[offset]);
 	if (data == 2 && activecpu_get_pc() == 0xfd)
 		dcs_speedup_common();
 }
@@ -1324,7 +1308,8 @@ static WRITE16_HANDLER( dcs_speedup2_w )
 	REVX:    trigger = $063D = 2, PC = $00F6, SKIPTO = $0121
 	KINST:   trigger = $063D = 2, PC = $00F6, SKIPTO = $0121
 */
-	COMBINE_DATA(&dcs_speedup2[offset]);
+	if (dcs_speedup2)
+		COMBINE_DATA(&dcs_speedup2[offset]);
 	if (data == 2 && activecpu_get_pc() == 0xf6)
 		dcs_speedup_common();
 }
@@ -1335,7 +1320,8 @@ static WRITE16_HANDLER( dcs_speedup3_w )
 /*
 	CRUSNUSA: trigger = $063A = 2, PC = $00E1, SKIPTO = $010C
 */
-	COMBINE_DATA(&dcs_speedup3[offset]);
+	if (dcs_speedup3)
+		COMBINE_DATA(&dcs_speedup3[offset]);
 	if (data == 2 && activecpu_get_pc() == 0xe1)
 		dcs_speedup_common();
 }
@@ -1347,7 +1333,8 @@ static WRITE16_HANDLER( dcs_speedup4_w )
 	CRUSNWLD: trigger = $0641 = 2, PC = $00DA, SKIPTO = $0105
 	OFFROADC: trigger = $0641 = 2, PC = $00DA, SKIPTO = $0105
 */
-	COMBINE_DATA(&dcs_speedup4[offset]);
+	if (dcs_speedup4)
+		COMBINE_DATA(&dcs_speedup4[offset]);
 	if (data == 2 && activecpu_get_pc() == 0xda)
 		dcs_speedup_common();
 }
@@ -1403,18 +1390,22 @@ static void dcs_speedup_common(void)
 		0120: DM($063F) = SR0
 */
 
-	INT16 *source = (INT16 *)memory_region(REGION_CPU1 + dcs_cpunum);
+	INT16 *ram = (INT16 *)memory_get_read_ptr(dcs_cpunum, ADDRESS_SPACE_DATA, 0x0700 << 1);
+	INT16 *iram = (INT16 *)memory_get_read_ptr(dcs_cpunum, ADDRESS_SPACE_DATA, 0x3800 << 1);	/* internal data RAM */
 	int mem63d = 2;
 	int mem63e = 0x40;
 	int mem63f = mem63e >> 1;
 	int i, j, k;
 
+	if (!ram || !iram)
+		return;
+
 	for (i = 0; i < 6; i++)
 	{
-		INT16 *i4 = &source[0x780];
-		INT16 *i5 = &source[0x700];
-		INT16 *i0 = &source[0x3800];
-		INT16 *i1 = &source[0x3800 + mem63e];
+		INT16 *i4 = &ram[0x780 - 0x700];
+		INT16 *i5 = &ram[0x700 - 0x700];
+		INT16 *i0 = &iram[0];
+		INT16 *i1 = &iram[mem63e];
 		INT16 *i2 = i1;
 
 		for (j = 0; j < mem63d; j++)

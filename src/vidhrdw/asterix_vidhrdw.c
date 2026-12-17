@@ -1,4 +1,5 @@
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "vidhrdw/konamiic.h"
 
@@ -55,6 +56,10 @@ VIDEO_START( asterix )
 	K054157_vh_start(REGION_GFX1, 0, scrolld, NORMAL_PLANE_ORDER, asterix_tile_callback);
 	if (K053245_vh_start(0, REGION_GFX2,NORMAL_PLANE_ORDER, asterix_sprite_callback))
 		return 1;
+
+	spritebank = 0;
+	state_save_register_UINT16("asterix_vid", 0, "spritebank", &spritebank, 1);
+	state_save_register_func_postload(reset_spritebank);
 	return 0;
 }
 

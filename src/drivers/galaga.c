@@ -682,7 +682,7 @@ static INTERRUPT_GEN( galaga_cpu3_nmi )
 		nmi_line_pulse();
 }
 
-static READ_HANDLER( bosco_dsw_r )
+static READ8_HANDLER( bosco_dsw_r )
 {
 	int bit0,bit1;
 
@@ -692,18 +692,18 @@ static READ_HANDLER( bosco_dsw_r )
 	return bit0 | (bit1 << 1);
 }
 
-static WRITE_HANDLER( galaga_flip_screen_w )
+static WRITE8_HANDLER( galaga_flip_screen_w )
 {
 	flip_screen_set(data & 1);
 }
 
-static WRITE_HANDLER( bosco_flip_screen_w )
+static WRITE8_HANDLER( bosco_flip_screen_w )
 {
 	flip_screen_set(~data & 1);
 }
 
 
-static WRITE_HANDLER( bosco_latch_w )
+static WRITE8_HANDLER( bosco_latch_w )
 {
 	int bit = data & 1;
 
@@ -712,13 +712,13 @@ static WRITE_HANDLER( bosco_latch_w )
 		case 0x00:	/* IRQ1 */
 			cpu_interrupt_enable(0,bit);
 			if (!bit)
-				cpu_set_irq_line(0, 0, CLEAR_LINE);
+				cpunum_set_input_line(0, 0, CLEAR_LINE);
 			break;
 
 		case 0x01:	/* IRQ2 */
 			cpu_interrupt_enable(1,bit);
 			if (!bit)
-				cpu_set_irq_line(1, 0, CLEAR_LINE);
+				cpunum_set_input_line(1, 0, CLEAR_LINE);
 			break;
 
 		case 0x02:	/* NMION */
@@ -726,8 +726,8 @@ static WRITE_HANDLER( bosco_latch_w )
 			break;
 
 		case 0x03:	/* RESET */
-			cpu_set_reset_line(1,bit ? CLEAR_LINE : ASSERT_LINE);
-			cpu_set_reset_line(2,bit ? CLEAR_LINE : ASSERT_LINE);
+			cpunum_set_input_line(1, INPUT_LINE_RESET, bit ? CLEAR_LINE : ASSERT_LINE);
+			cpunum_set_input_line(2, INPUT_LINE_RESET, bit ? CLEAR_LINE : ASSERT_LINE);
 			break;
 
 		case 0x04:	/* n.c. */
@@ -741,22 +741,22 @@ static WRITE_HANDLER( bosco_latch_w )
 }
 
 
-static READ_HANDLER( in0_l )	{ return readinputport(0); }		/* fire and start buttons */
-static READ_HANDLER( in0_h )	{ return readinputport(0) >> 4; }	/* coins */
-static READ_HANDLER( in1_l )	{ return readinputport(1); }		/* P1 joystick */
-static READ_HANDLER( in1_h )	{ return readinputport(1) >> 4; }	/* P2 joystick */
-static READ_HANDLER( dipA_l )	{ return readinputport(2); }		/* dips A */
-static READ_HANDLER( dipA_h )	{ return readinputport(2) >> 4; }	/* dips A */
-static READ_HANDLER( dipB_l )	{ return readinputport(3); }		/* dips B */
-static READ_HANDLER( dipB_h )	{ return readinputport(3) >> 4; }	/* dips B */
-static WRITE_HANDLER( out_0 )
+static READ8_HANDLER( in0_l )	{ return readinputport(0); }		/* fire and start buttons */
+static READ8_HANDLER( in0_h )	{ return readinputport(0) >> 4; }	/* coins */
+static READ8_HANDLER( in1_l )	{ return readinputport(1); }		/* P1 joystick */
+static READ8_HANDLER( in1_h )	{ return readinputport(1) >> 4; }	/* P2 joystick */
+static READ8_HANDLER( dipA_l )	{ return readinputport(2); }		/* dips A */
+static READ8_HANDLER( dipA_h )	{ return readinputport(2) >> 4; }	/* dips A */
+static READ8_HANDLER( dipB_l )	{ return readinputport(3); }		/* dips B */
+static READ8_HANDLER( dipB_h )	{ return readinputport(3) >> 4; }	/* dips B */
+static WRITE8_HANDLER( out_0 )
 {
 	set_led_status(1,data & 1);
 	set_led_status(0,data & 2);
 	coin_counter_w(1,~data & 4);
 	coin_counter_w(0,~data & 8);
 }
-static WRITE_HANDLER( out_1 )
+static WRITE8_HANDLER( out_1 )
 {
 	coin_lockout_global_w(data & 1);
 }
@@ -851,174 +851,116 @@ static MACHINE_INIT( digdug )
 }
 
 /* the same memory map is used by all three CPUs; all RAM areas are shared */
-static MEMORY_READ_START( bosco_readmem )
-    { 0x0000, 0x3fff, MRA_ROM },			/* the only area different for each CPU */
-	{ 0x6800, 0x6807, bosco_dsw_r },
-	{ 0x7000, 0x70ff, namco_06xx_0_data_r },
-	{ 0x7100, 0x7100, namco_06xx_0_ctrl_r },
-	{ 0x7800, 0x7fff, bosco_sharedram1_r },
-	{ 0x8000, 0x8fff, bosco_videoram_r },	/* + sprite registers */
-	{ 0x9800, 0x980f, bosco_sharedram2_r },
-	{ 0x9000, 0x90ff, namco_06xx_1_data_r },
-	{ 0x9100, 0x9100, namco_06xx_1_ctrl_r },
-	{ 0x9800, 0x980f, MRA_RAM },
-MEMORY_END
 
 /* the same memory map is used by all three CPUs; all RAM areas are shared */
-static MEMORY_WRITE_START( bosco_writemem )
-    { 0x0000, 0x3fff, MWA_NOP },			/* the only area different for each CPU */
-	{ 0x6800, 0x681f, pengo_sound_w, &namco_soundregs },
-	{ 0x6820, 0x6827, bosco_latch_w },						/* misc latches */
-	{ 0x6830, 0x6830, watchdog_reset_w },
-	{ 0x7000, 0x70ff, namco_06xx_0_data_w },
-	{ 0x7100, 0x7100, namco_06xx_0_ctrl_w },
-	{ 0x7800, 0x7fff, bosco_sharedram1_w, &bosco_sharedram },
-	{ 0x8000, 0x8fff, bosco_videoram_w, &bosco_videoram },	/* + sprite registers */
-	{ 0x9000, 0x90ff, namco_06xx_1_data_w },
-	{ 0x9100, 0x9100, namco_06xx_1_ctrl_w },
-	{ 0x9800, 0x980f, bosco_sharedram2_w, &bosco_radarattr },
-	{ 0x9810, 0x9810, bosco_scrollx_w },
-	{ 0x9820, 0x9820, bosco_scrolly_w },
-	{ 0x9830, 0x9830, bosco_starcontrol_w },
-	{ 0x9840, 0x9840, bosco_starclr_w },
-	{ 0x9870, 0x9870, bosco_flip_screen_w },
-	{ 0x9874, 0x9875, bosco_starblink_w },
-MEMORY_END
+static ADDRESS_MAP_START( bosco_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_NOP)	/* the only area different for each CPU */
+	AM_RANGE(0x6800, 0x6807) AM_READ(bosco_dsw_r)
+	AM_RANGE(0x6800, 0x681f) AM_WRITE(pengo_sound_w) AM_BASE(&namco_soundregs)
+	AM_RANGE(0x6820, 0x6827) AM_WRITE(bosco_latch_w)						/* misc latches */
+	AM_RANGE(0x6830, 0x6830) AM_WRITE(watchdog_reset_w)
+    AM_RANGE(0x7000, 0x70ff) AM_READWRITE(namco_06xx_0_data_r, namco_06xx_0_data_w)
+    AM_RANGE(0x7100, 0x7100) AM_READWRITE(namco_06xx_0_ctrl_r, namco_06xx_0_ctrl_w)
+    AM_RANGE(0x7800, 0x7fff) AM_READWRITE(bosco_sharedram1_r, bosco_sharedram1_w) AM_BASE(&bosco_sharedram)
+    AM_RANGE(0x8000, 0x8fff) AM_READWRITE(bosco_videoram_r, bosco_videoram_w) AM_BASE(&bosco_videoram)	/* + sprite registers */
+	AM_RANGE(0x9800, 0x980f) AM_READ(bosco_sharedram2_r)
+    AM_RANGE(0x9000, 0x90ff) AM_READWRITE(namco_06xx_1_data_r, namco_06xx_1_data_w)
+    AM_RANGE(0x9100, 0x9100) AM_READWRITE(namco_06xx_1_ctrl_r, namco_06xx_1_ctrl_w)
+    AM_RANGE(0x9800, 0x980f) AM_READWRITE(MRA8_RAM, bosco_sharedram2_w) AM_BASE(&bosco_radarattr)
+	AM_RANGE(0x9810, 0x9810) AM_WRITE(bosco_scrollx_w)
+	AM_RANGE(0x9820, 0x9820) AM_WRITE(bosco_scrolly_w)
+	AM_RANGE(0x9830, 0x9830) AM_WRITE(bosco_starcontrol_w)
+	AM_RANGE(0x9840, 0x9840) AM_WRITE(bosco_starclr_w)
+	AM_RANGE(0x9870, 0x9870) AM_WRITE(bosco_flip_screen_w)
+	AM_RANGE(0x9874, 0x9875) AM_WRITE(bosco_starblink_w)
+    AM_RANGE(0x9876, 0xffff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( galaga_readmem )
-    { 0x0000, 0x3fff, MRA_ROM },			/* the only area different for each CPU */
-	{ 0x6800, 0x6807, bosco_dsw_r },
-	{ 0x7000, 0x70ff, namco_06xx_0_data_r },
-	{ 0x7100, 0x7100, namco_06xx_0_ctrl_r },
-	{ 0x8000, 0x87ff, galaga_videoram_r },
-	{ 0x8800, 0x8bff, galaga_sharedram1_r },
-	{ 0x9000, 0x93ff, galaga_sharedram2_r },
-	{ 0x9800, 0x9bff, galaga_sharedram3_r },
-MEMORY_END
+static ADDRESS_MAP_START( galaga_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_NOP)	/* the only area different for each CPU */
+	AM_RANGE(0x6800, 0x6807) AM_READ(bosco_dsw_r)
+	AM_RANGE(0x6800, 0x681f) AM_WRITE(pengo_sound_w) AM_BASE(&namco_soundregs)
+	AM_RANGE(0x6820, 0x6827) AM_WRITE(bosco_latch_w)						/* misc latches */
+	AM_RANGE(0x6830, 0x6830) AM_WRITE(watchdog_reset_w)
+    AM_RANGE(0x7000, 0x70ff) AM_READWRITE(namco_06xx_0_data_r, namco_06xx_0_data_w)
+    AM_RANGE(0x7100, 0x7100) AM_READWRITE(namco_06xx_0_ctrl_r, namco_06xx_0_ctrl_w)
+    AM_RANGE(0x8000, 0x87ff) AM_READWRITE(galaga_videoram_r, galaga_videoram_w) AM_BASE(&galaga_videoram)
+    AM_RANGE(0x8800, 0x8bff) AM_READWRITE(galaga_sharedram1_r, galaga_sharedram1_w) AM_BASE(&galaga_ram1)
+    AM_RANGE(0x9000, 0x93ff) AM_READWRITE(galaga_sharedram2_r, galaga_sharedram2_w) AM_BASE(&galaga_ram2)
+    AM_RANGE(0x9800, 0x9bff) AM_READWRITE(galaga_sharedram3_r, galaga_sharedram3_w) AM_BASE(&galaga_ram3)
+	AM_RANGE(0xa000, 0xa005) AM_WRITE(galaga_starcontrol_w)
+	AM_RANGE(0xa007, 0xa007) AM_WRITE(galaga_flip_screen_w)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( galaga_writemem )
-    { 0x0000, 0x3fff, MWA_NOP },			/* the only area different for each CPU */
-	{ 0x6800, 0x681f, pengo_sound_w, &namco_soundregs },
-	{ 0x6820, 0x6827, bosco_latch_w },						/* misc latches */
-	{ 0x6830, 0x6830, watchdog_reset_w },
-	{ 0x7000, 0x70ff, namco_06xx_0_data_w },
-	{ 0x7100, 0x7100, namco_06xx_0_ctrl_w },
-	{ 0x8000, 0x87ff, galaga_videoram_w, &galaga_videoram },
-    { 0x8800, 0x8bff, galaga_sharedram1_w, &galaga_ram1 },
-    { 0x9000, 0x93ff, galaga_sharedram2_w, &galaga_ram2 },
-    { 0x9800, 0x9bff, galaga_sharedram3_w, &galaga_ram3 },
-	{ 0xa000, 0xa005, galaga_starcontrol_w },
-	{ 0xa007, 0xa007, galaga_flip_screen_w },
-MEMORY_END
+static ADDRESS_MAP_START( xevious_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_NOP)	/* the only area different for each CPU */
+	AM_RANGE(0x6800, 0x6807) AM_READ(bosco_dsw_r)
+	AM_RANGE(0x6800, 0x681f) AM_WRITE(pengo_sound_w) AM_BASE(&namco_soundregs)
+	AM_RANGE(0x6820, 0x6827) AM_WRITE(bosco_latch_w)	/* misc latches */
+	AM_RANGE(0x6830, 0x6830) AM_WRITE(watchdog_reset_w)
+    AM_RANGE(0x7000, 0x70ff) AM_READWRITE(namco_06xx_0_data_r, namco_06xx_0_data_w)
+    AM_RANGE(0x7100, 0x7100) AM_READWRITE(namco_06xx_0_ctrl_r, namco_06xx_0_ctrl_w)
+    AM_RANGE(0x7800, 0x7fff) AM_READWRITE(xevious_sharedram0_r, xevious_sharedram0_w) AM_BASE(&xevious_sharedram)	/* work RAM */
+    AM_RANGE(0x8000, 0x87ff) AM_READWRITE(xevious_sharedram1_r, xevious_sharedram1_w) AM_BASE(&xevious_sr1)	/* work RAM + sprite registers */
+    AM_RANGE(0x9000, 0x97ff) AM_READWRITE(xevious_sharedram2_r, xevious_sharedram2_w) AM_BASE(&xevious_sr2)	/* work RAM + sprite registers */
+    AM_RANGE(0xa000, 0xa7ff) AM_READWRITE(xevious_sharedram3_r, xevious_sharedram3_w) AM_BASE(&xevious_sr3)	/* work RAM + sprite registers */
+    AM_RANGE(0xb000, 0xb7ff) AM_READWRITE(xevious_fg_colorram_r, xevious_fg_colorram_w) AM_BASE(&xevious_fg_colorram)
+    AM_RANGE(0xb800, 0xbfff) AM_READWRITE(xevious_bg_colorram_r, xevious_bg_colorram_w) AM_BASE(&xevious_bg_colorram)
+    AM_RANGE(0xc000, 0xc7ff) AM_READWRITE(xevious_fg_videoram_r, xevious_fg_videoram_w) AM_BASE(&xevious_fg_videoram)
+    AM_RANGE(0xc800, 0xcfff) AM_READWRITE(xevious_bg_videoram_r, xevious_bg_videoram_w) AM_BASE(&xevious_bg_videoram)
+	AM_RANGE(0xd000, 0xd07f) AM_WRITE(xevious_vh_latch_w)
+    AM_RANGE(0xf000, 0xffff) AM_READWRITE(xevious_bb_r, xevious_bs_w)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( xevious_readmem )
-    { 0x0000, 0x3fff, MRA_ROM },			/* the only area different for each CPU */
-	{ 0x6800, 0x6807, bosco_dsw_r },
-	{ 0x7000, 0x70ff, namco_06xx_0_data_r },
-	{ 0x7100, 0x7100, namco_06xx_0_ctrl_r },
-	{ 0x7800, 0x7fff, xevious_sharedram0_r },	/* work RAM */
-	{ 0x8000, 0x87ff, xevious_sharedram1_r },    /* work RAM + sprite registers */
-	{ 0x9000, 0x97ff, xevious_sharedram2_r },    /* work RAM + sprite registers */
-	{ 0xa000, 0xa7ff, xevious_sharedram3_r },	/* work RAM + sprite registers */
-	{ 0xb000, 0xb7ff, xevious_fg_colorram_r },
-	{ 0xb800, 0xbfff, xevious_bg_colorram_r },
-	{ 0xc000, 0xc7ff, xevious_fg_videoram_r },
-	{ 0xc800, 0xcfff, xevious_bg_videoram_r },
-	{ 0xf000, 0xffff, xevious_bb_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( xevious_writemem )
-    { 0x0000, 0x3fff, MWA_NOP },	/* the only area different for each CPU */
-	{ 0x6800, 0x681f, pengo_sound_w, &namco_soundregs },
-	{ 0x6820, 0x6827, bosco_latch_w },	/* misc latches */
-	{ 0x6830, 0x6830, watchdog_reset_w },
-	{ 0x7000, 0x70ff, namco_06xx_0_data_w },
-	{ 0x7100, 0x7100, namco_06xx_0_ctrl_w },
-	{ 0x7800, 0x7fff, xevious_sharedram0_w, &xevious_sharedram },				/* work RAM */
-	{ 0x8000, 0x87ff, xevious_sharedram1_w, &xevious_sr1 },	/* work RAM + sprite registers */
-	{ 0x9000, 0x97ff, xevious_sharedram2_w, &xevious_sr2 },	/* work RAM + sprite registers */
-	{ 0xa000, 0xa7ff, xevious_sharedram3_w, &xevious_sr3 },	/* work RAM + sprite registers */
-	{ 0xb000, 0xb7ff, xevious_fg_colorram_w, &xevious_fg_colorram },
-	{ 0xb800, 0xbfff, xevious_bg_colorram_w, &xevious_bg_colorram },
-	{ 0xc000, 0xc7ff, xevious_fg_videoram_w, &xevious_fg_videoram },
-	{ 0xc800, 0xcfff, xevious_bg_videoram_w, &xevious_bg_videoram },
-	{ 0xd000, 0xd07f, xevious_vh_latch_w },
-	{ 0xf000, 0xffff, xevious_bs_w },
-MEMORY_END
-
-static MEMORY_READ_START( digdug_readmem )
-    { 0x0000, 0x3fff, MRA_ROM },			/* the only area different for each CPU */
-	{ 0x7000, 0x70ff, namco_06xx_0_data_r },
-	{ 0x7100, 0x7100, namco_06xx_0_ctrl_r },
-	{ 0x8000, 0x83ff, digdug_videoram_r },	/* tilemap RAM (bottom half of RAM 0 */
-	{ 0x8400, 0x87ff, digdug_sharedram0_r },	/* work RAM (top half for RAM 0 */
-	{ 0x8800, 0x8bff, digdug_sharedram1_r },	/* work RAM + sprite registers */
-	{ 0x9000, 0x93ff, digdug_sharedram2_r },	/* work RAM + sprite registers */
-	{ 0x9800, 0x9bff, digdug_sharedram3_r },	/* work RAM + sprite registers */
-	{ 0xa000, 0xa007, MRA_NOP },		/* video latches (spurious reads when setting latch bits) */
-	{ 0xb800, 0xb83f, atari_vg_earom_r },	/* non volatile memory data */
-MEMORY_END
-
-static MEMORY_WRITE_START( digdug_writemem )
-    { 0x0000, 0x3fff, MWA_NOP },			/* the only area different for each CPU */
-	{ 0x6800, 0x681f, pengo_sound_w, &namco_soundregs },
-	{ 0x6820, 0x6827, bosco_latch_w },						/* misc latches */
-	{ 0x6830, 0x6830, watchdog_reset_w },
-	{ 0x7000, 0x70ff, namco_06xx_0_data_w },
-	{ 0x7100, 0x7100, namco_06xx_0_ctrl_w },
-	{ 0x8000, 0x83ff, digdug_videoram_w, &digdug_videoram },	/* tilemap RAM (bottom half of RAM 0 */
-	{ 0x8400, 0x87ff, digdug_sharedram0_w, &digdug_sharedram},					/* work RAM (top half for RAM 0 */
-	{ 0x8800, 0x8bff, digdug_sharedram1_w, &digdug_objram },	/* work RAM + sprite registers */
-	{ 0x9000, 0x93ff, digdug_sharedram2_w, &digdug_posram },	/* work RAM + sprite registers */
-	{ 0x9800, 0x9bff, digdug_sharedram3_w, &digdug_flpram },	/* work RAM + sprite registers */
-	{ 0xa000, 0xa007, digdug_PORT_w },		/* video latches (spurious reads when setting latch bits) */
-	{ 0xb800, 0xb83f, atari_vg_earom_w },	                    /* non volatile memory data */
-	{ 0xb840, 0xb840, atari_vg_earom_ctrl_w },					/* non volatile memory control */
-MEMORY_END
+static ADDRESS_MAP_START( digdug_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_NOP)	/* the only area different for each CPU */
+	AM_RANGE(0x6800, 0x681f) AM_WRITE(pengo_sound_w) AM_BASE(&namco_soundregs)
+	AM_RANGE(0x6820, 0x6827) AM_WRITE(bosco_latch_w)						/* misc latches */
+	AM_RANGE(0x6830, 0x6830) AM_WRITE(watchdog_reset_w)
+    AM_RANGE(0x7000, 0x70ff) AM_READWRITE(namco_06xx_0_data_r, namco_06xx_0_data_w)
+    AM_RANGE(0x7100, 0x7100) AM_READWRITE(namco_06xx_0_ctrl_r, namco_06xx_0_ctrl_w)
+    AM_RANGE(0x8000, 0x83ff) AM_READWRITE(digdug_videoram_r, digdug_videoram_w) AM_BASE(&digdug_videoram)	/* tilemap RAM (bottom half of RAM 0 */
+    AM_RANGE(0x8400, 0x87ff) AM_READWRITE(digdug_sharedram0_r, digdug_sharedram0_w) AM_BASE(&digdug_sharedram)	/* work RAM (top half for RAM 0 */
+    AM_RANGE(0x8800, 0x8bff) AM_READWRITE(digdug_sharedram1_r, digdug_sharedram1_w) AM_BASE(&digdug_objram)	/* work RAM + sprite registers */
+    AM_RANGE(0x9000, 0x93ff) AM_READWRITE(digdug_sharedram2_r, digdug_sharedram2_w) AM_BASE(&digdug_posram)	/* work RAM + sprite registers */
+    AM_RANGE(0x9800, 0x9bff) AM_READWRITE(digdug_sharedram3_r, digdug_sharedram3_w) AM_BASE(&digdug_flpram)	/* work RAM + sprite registers */
+    AM_RANGE(0xa000, 0xa007) AM_READWRITE(MRA8_NOP, digdug_PORT_w)	/* video latches (spurious reads when setting latch bits) */
+    AM_RANGE(0xb800, 0xb83f) AM_READWRITE(atari_vg_earom_r, atari_vg_earom_w)	/* non volatile memory data */
+	AM_RANGE(0xb840, 0xb840) AM_WRITE(atari_vg_earom_ctrl_w)					/* non volatile memory control */
+ADDRESS_MAP_END
 
 
 
 /* bootleg 4th CPU replacing the 5xXX chips */
-static MEMORY_READ_START( readmem4_galaga )
-    { 0x0000, 0x0fff, MRA_ROM },
-	{ 0x1000, 0x107f, MRA_RAM },
-MEMORY_END
 
-static MEMORY_WRITE_START( writemem4_galaga )
-    { 0x0000, 0x0fff, MWA_ROM },
-	{ 0x1000, 0x107f, MWA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( map4_galaga, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x0fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+    AM_RANGE(0x1000, 0x107f) AM_RAM
+    AM_RANGE(0x1080, 0xffff) AM_RAM
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( readmem4_battles )
-    { 0x0000, 0x0fff, MRA_ROM },
-	{ 0x4000, 0x4003, battles_input_port_r },
-	{ 0x6000, 0x6000, battles_customio3_r },
-	{ 0x7000, 0x7000, battles_customio_data3_r },
-	{ 0x8000, 0x80ff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem4_battles )
-    { 0x0000, 0x0fff, MWA_ROM },
-	{ 0x4001, 0x4001, battles_CPU4_coin_w },
-	{ 0x5000, 0x5000, battles_noise_sound_w },
-	{ 0x6000, 0x6000, battles_customio3_w },
-	{ 0x7000, 0x7000, battles_customio_data3_w },
-	{ 0x8000, 0x80ff, MWA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( map4_battles, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x0fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x4000, 0x4003) AM_READ(battles_input_port_r)
+	AM_RANGE(0x4001, 0x4001) AM_WRITE(battles_CPU4_coin_w)
+	AM_RANGE(0x5000, 0x5000) AM_WRITE(battles_noise_sound_w)
+    AM_RANGE(0x6000, 0x6000) AM_READWRITE(battles_customio3_r, battles_customio3_w)
+    AM_RANGE(0x7000, 0x7000) AM_READWRITE(battles_customio_data3_r, battles_customio_data3_w)
+    AM_RANGE(0x8000, 0x80ff) AM_RAM
+    AM_RANGE(0x1000, 0x4000) AM_WRITE(MWA8_RAM)
+    AM_RANGE(0x4002, 0x4fff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( readmem4_dzigzag )
-    { 0x0000, 0x0fff, MRA_ROM },
-	{ 0x1000, 0x107f, MRA_RAM },
-	{ 0x4000, 0x4007, MRA_RAM },	/* dip switches? bits 0 & 1 used */
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem4_dzigzag )
-    { 0x0000, 0x0fff, MWA_ROM },
-	{ 0x1000, 0x107f, MWA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( map4_dzigzag, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x0fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+    AM_RANGE(0x1000, 0x107f) AM_RAM
+	AM_RANGE(0x4000, 0x4007) AM_READ(MRA8_RAM)	/* dip switches? bits 0 & 1 used */
+    AM_RANGE(0x1080, 0x3fff) AM_ROM
+    AM_RANGE(0x1080, 0xffff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( bosco )
@@ -1909,15 +1851,15 @@ static MACHINE_DRIVER_START( bosco )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 18432000/6)	/* 3.072 MHz */
-	MDRV_CPU_MEMORY(bosco_readmem,bosco_writemem)
+	MDRV_CPU_PROGRAM_MAP(bosco_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_assert,1)
 
 	MDRV_CPU_ADD(Z80, 18432000/6)	/* 3.072 MHz */
-	MDRV_CPU_MEMORY(bosco_readmem,bosco_writemem)
+	MDRV_CPU_PROGRAM_MAP(bosco_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_assert,1)
 
 	MDRV_CPU_ADD(Z80, 18432000/6)	/* 3.072 MHz */
-	MDRV_CPU_MEMORY(bosco_readmem,bosco_writemem)
+	MDRV_CPU_PROGRAM_MAP(bosco_map, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,2)	/* 64V */
 
 	MDRV_FRAMES_PER_SECOND(60.606060)
@@ -1951,15 +1893,15 @@ static MACHINE_DRIVER_START( galaga )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 18432000/6)	/* 3.072 MHz */
-	MDRV_CPU_MEMORY(galaga_readmem,galaga_writemem)
+	MDRV_CPU_PROGRAM_MAP(galaga_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_assert,1)
 
 	MDRV_CPU_ADD(Z80, 18432000/6)	/* 3.072 MHz */
-	MDRV_CPU_MEMORY(galaga_readmem,galaga_writemem)
+	MDRV_CPU_PROGRAM_MAP(galaga_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_assert,1)
 
 	MDRV_CPU_ADD(Z80, 18432000/6)	/* 3.072 MHz */
-	MDRV_CPU_MEMORY(galaga_readmem,galaga_writemem)
+	MDRV_CPU_PROGRAM_MAP(galaga_map, 0)
 	MDRV_CPU_VBLANK_INT(galaga_cpu3_nmi,4)	/* 64V (see notes at the top of the driver) */
 
 	MDRV_FRAMES_PER_SECOND(60.606060)
@@ -1992,7 +1934,7 @@ static MACHINE_DRIVER_START( galagab )
 	MDRV_IMPORT_FROM(galaga)
 
 	MDRV_CPU_ADD(Z80, 18432000/6)	/* 3.072 MHz */
-	MDRV_CPU_MEMORY(readmem4_galaga,writemem4_galaga)
+	MDRV_CPU_PROGRAM_MAP(map4_galaga, 0)
 MACHINE_DRIVER_END
 
 
@@ -2000,15 +1942,15 @@ static MACHINE_DRIVER_START( xevious )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 18432000/6)	/* 3.072 MHz */
-	MDRV_CPU_MEMORY(xevious_readmem,xevious_writemem)
+	MDRV_CPU_PROGRAM_MAP(xevious_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_pulse,1)
 
 	MDRV_CPU_ADD(Z80, 18432000/6)	/* 3.072 MHz */
-	MDRV_CPU_MEMORY(xevious_readmem,xevious_writemem)
+	MDRV_CPU_PROGRAM_MAP(xevious_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_pulse,1)
 
 	MDRV_CPU_ADD(Z80, 18432000/6)	/* 3.072 MHz */
-	MDRV_CPU_MEMORY(xevious_readmem,xevious_writemem)
+	MDRV_CPU_PROGRAM_MAP(xevious_map, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,2)	/* 64V */
 
 	MDRV_FRAMES_PER_SECOND(60.606060)
@@ -2040,7 +1982,7 @@ static MACHINE_DRIVER_START( battles )
 	MDRV_IMPORT_FROM( xevious )
 
 	MDRV_CPU_ADD(Z80, 18432000/6)	/* 3.072 MHz */
-	MDRV_CPU_MEMORY(readmem4_battles,writemem4_battles)
+	MDRV_CPU_PROGRAM_MAP(map4_battles, 0)
 	MDRV_CPU_VBLANK_INT(battles_interrupt_4,1)
 
 	MDRV_MACHINE_INIT(battles)
@@ -2058,15 +2000,15 @@ static MACHINE_DRIVER_START( digdug )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 18432000/6)	/* 3.072 MHz */
-	MDRV_CPU_MEMORY(digdug_readmem,digdug_writemem)
+	MDRV_CPU_PROGRAM_MAP(digdug_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_assert,1)
 
 	MDRV_CPU_ADD(Z80, 18432000/6)	/* 3.072 MHz */
-	MDRV_CPU_MEMORY(digdug_readmem,digdug_writemem)
+	MDRV_CPU_PROGRAM_MAP(digdug_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_assert,1)
 
 	MDRV_CPU_ADD(Z80, 18432000/6)	/* 3.072 MHz */
-	MDRV_CPU_MEMORY(digdug_readmem,digdug_writemem)
+	MDRV_CPU_PROGRAM_MAP(digdug_map, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,2)	/* 64V */
 
 	MDRV_FRAMES_PER_SECOND(60.606060)
@@ -2098,7 +2040,7 @@ static MACHINE_DRIVER_START( dzigzag )
 	MDRV_IMPORT_FROM(digdug)
 
 	MDRV_CPU_ADD(Z80, 18432000/6)	/* 3.072 MHz */
-	MDRV_CPU_MEMORY(readmem4_dzigzag,writemem4_dzigzag)
+	MDRV_CPU_PROGRAM_MAP(map4_dzigzag, 0)
 MACHINE_DRIVER_END
 
 
@@ -3115,7 +3057,7 @@ static DRIVER_INIT (gatsbee)
 	init_galaga();
 
 	/* Gatsbee has a larger character ROM, we need a handler for banking */
-	install_mem_write_handler(0, 0x1000, 0x1000, gatsbee_bank_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_PROGRAM, 0x1000, 0x1000, 0, 0, gatsbee_bank_w);
 }
 
 
@@ -3157,10 +3099,10 @@ static DRIVER_INIT( xevios )
 static DRIVER_INIT( battles )
 {
 	/* replace the Namco I/O handlers with interface to the 4th CPU */
-	install_mem_read_handler (0, 0x7000, 0x700f, battles_customio_data0_r );
-	install_mem_read_handler (0, 0x7100, 0x7100, battles_customio0_r );
-	install_mem_write_handler(0, 0x7000, 0x700f, battles_customio_data0_w );
-	install_mem_write_handler(0, 0x7100, 0x7100, battles_customio0_w );
+	memory_install_read8_handler (0, ADDRESS_SPACE_PROGRAM, 0x7000, 0x700f, 0, 0, battles_customio_data0_r );
+	memory_install_read8_handler (0, ADDRESS_SPACE_PROGRAM, 0x7100, 0x7100, 0, 0, battles_customio0_r );
+	memory_install_write8_handler(0, ADDRESS_SPACE_PROGRAM, 0x7000, 0x700f, 0, 0, battles_customio_data0_w );
+	memory_install_write8_handler(0, ADDRESS_SPACE_PROGRAM, 0x7100, 0x7100, 0, 0, battles_customio0_w );
 
 	init_xevious();
 }

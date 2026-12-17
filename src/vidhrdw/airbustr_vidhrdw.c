@@ -84,7 +84,7 @@ VIDEO_START( airbustr )
 }
 
 
-WRITE_HANDLER( airbustr_fgram_w )
+WRITE8_HANDLER( airbustr_fgram_w )
 {
 	if (airbustr_fgram[offset] != data)
 	{
@@ -93,7 +93,7 @@ WRITE_HANDLER( airbustr_fgram_w )
 	}
 }
 
-WRITE_HANDLER( airbustr_bgram_w )
+WRITE8_HANDLER( airbustr_bgram_w )
 {
 	if (airbustr_bgram[offset] != data)
 	{
@@ -115,7 +115,7 @@ WRITE_HANDLER( airbustr_bgram_w )
 			Bg Y	Bg X	Fg Y	Fg X	<-Scroll High Bits (complemented!)
 */
 
-WRITE_HANDLER( airbustr_scrollregs_w )
+WRITE8_HANDLER( airbustr_scrollregs_w )
 {
 static int bg_scrollx, bg_scrolly, fg_scrollx, fg_scrolly, highbits;
 int xoffs, yoffs;

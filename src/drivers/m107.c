@@ -14,6 +14,7 @@
 *******************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "m92.h"
 #include "machine/irem_cpu.h"
@@ -29,33 +30,31 @@ extern int m107_raster_irq_position,m107_sprite_list;
 #define m107_IRQ_2 ((m107_irq_vectorbase+8)/4) /* Raster interrupt */
 #define m107_IRQ_3 ((m107_irq_vectorbase+12)/4) /* ??? */
 
-WRITE_HANDLER( m107_spritebuffer_w );
+WRITE8_HANDLER( m107_spritebuffer_w );
 void m107_vh_raster_partial_refresh(struct mame_bitmap *bitmap,int start_line,int end_line);
 void m107_screenrefresh(struct mame_bitmap *bitmap,const struct rectangle *clip);
 VIDEO_UPDATE( m107 );
 VIDEO_UPDATE( dsoccr );
 VIDEO_START( m107 );
-WRITE_HANDLER( m107_control_w );
-WRITE_HANDLER( m107_vram_w );
-READ_HANDLER( m107_vram_r );
+WRITE8_HANDLER( m107_control_w );
+WRITE8_HANDLER( m107_vram_w );
+READ8_HANDLER( m107_vram_r );
 
 /*****************************************************************************/
 
-static WRITE_HANDLER( bankswitch_w )
+static WRITE8_HANDLER( bankswitch_w )
 {
-	unsigned char *RAM = memory_region(REGION_CPU1);
-
 	if (offset==1) return; /* Unused top byte */
-	cpu_setbank(1,&RAM[0x100000 + ((data&0x7)*0x10000)]);
+	memory_set_bank(1, data & 0x7);
 }
 
-static READ_HANDLER( m107_port_4_r )
+static READ8_HANDLER( m107_port_4_r )
 {
 	if (m107_vblank) return readinputport(4) | 0;
 	return readinputport(4) | 0x80;
 }
 
-static WRITE_HANDLER( m107_coincounter_w )
+static WRITE8_HANDLER( m107_coincounter_w )
 {
 	if (offset==0) {
 		coin_counter_w(0,data & 0x01);
@@ -66,10 +65,10 @@ static WRITE_HANDLER( m107_coincounter_w )
 
 enum { VECTOR_INIT, YM2151_ASSERT, YM2151_CLEAR, V30_ASSERT, V30_CLEAR };
 
+static int irqvector;
+
 static void setvector_callback(int param)
 {
-	static int irqvector;
-
 	switch(param)
 	{
 		case VECTOR_INIT:	irqvector = 0;		break;
@@ -80,17 +79,17 @@ static void setvector_callback(int param)
 	}
 
 	if (irqvector & 0x2)		/* YM2151 has precedence */
-		cpu_irq_line_vector_w(1,0,0x18);
+		cpunum_set_input_line_vector(1,0,0x18);
 	else if (irqvector & 0x1)	/* V30 */
-		cpu_irq_line_vector_w(1,0,0x19);
+		cpunum_set_input_line_vector(1,0,0x19);
 
 	if (irqvector == 0)	/* no IRQs pending */
-		cpu_set_irq_line(1,0,CLEAR_LINE);
+		cpunum_set_input_line(1,0,CLEAR_LINE);
 	else	/* IRQ pending */
-		cpu_set_irq_line(1,0,ASSERT_LINE);
+		cpunum_set_input_line(1,0,ASSERT_LINE);
 }
 
-static WRITE_HANDLER( m92_soundlatch_w )
+static WRITE8_HANDLER( m92_soundlatch_w )
 {
 	if (offset==0)
 	{
@@ -102,12 +101,12 @@ static WRITE_HANDLER( m92_soundlatch_w )
 
 static int sound_status;
 
-static READ_HANDLER( m92_sound_status_r )
+static READ8_HANDLER( m92_sound_status_r )
 {
 	return sound_status;
 }
 
-static READ_HANDLER( m92_soundlatch_r )
+static READ8_HANDLER( m92_soundlatch_r )
 {
 	if (offset == 0)
 	{
@@ -118,7 +117,7 @@ static READ_HANDLER( m92_soundlatch_r )
 	else return 0xff;
 }
 
-static WRITE_HANDLER( m92_sound_irq_ack_w )
+static WRITE8_HANDLER( m92_sound_irq_ack_w )
 {
 	if (offset == 0)
 	{
@@ -126,88 +125,70 @@ static WRITE_HANDLER( m92_sound_irq_ack_w )
 	}
 }
 
-static WRITE_HANDLER( m92_sound_status_w )
+static WRITE8_HANDLER( m92_sound_status_w )
 {
    if (offset == 0)
    {
    sound_status = data;
-   cpu_set_irq_line_and_vector(0,0,HOLD_LINE,m107_IRQ_3);
+   cpunum_set_input_line_and_vector(0,0,HOLD_LINE,m107_IRQ_3);
    }
 }
 
-static WRITE_HANDLER( m107_sound_reset_w )
+static WRITE8_HANDLER( m107_sound_reset_w )
 {
-   cpu_set_reset_line(1, (data) ? CLEAR_LINE : ASSERT_LINE);
+   cpunum_set_input_line(1, INPUT_LINE_RESET, (data) ? CLEAR_LINE : ASSERT_LINE);
 }
 
 
 /*****************************************************************************/
 
-static MEMORY_READ_START( readmem )
-	{ 0x00000, 0x9ffff, MRA_ROM },
-	{ 0xa0000, 0xbffff, MRA_BANK1 },
-	{ 0xd0000, 0xdffff, m107_vram_r },
-	{ 0xe0000, 0xeffff, MRA_RAM },
-	{ 0xf8000, 0xf8fff, MRA_RAM },
-	{ 0xf9000, 0xf9fff, paletteram_r },
-	{ 0xffff0, 0xfffff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x00000, 0x9ffff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x00000, 0xbffff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0xa0000, 0xbffff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0xd0000, 0xdffff) AM_READWRITE(m107_vram_r, m107_vram_w) AM_BASE(&m107_vram_data)
+	AM_RANGE(0xe0000, 0xeffff) AM_RAM AM_BASE(&m107_ram)	/* System ram */
+	AM_RANGE(0xf8000, 0xf8fff) AM_RAM AM_BASE(&spriteram)
+	AM_RANGE(0xf9000, 0xf9fff) AM_READWRITE(paletteram_r, paletteram_xBBBBBGGGGGRRRRR_w) AM_BASE(&paletteram)
+	AM_RANGE(0xffff0, 0xfffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xf0000, 0xf7fff) AM_RAM
+	AM_RANGE(0xfa000, 0xfffef) AM_RAM
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x00000, 0xbffff, MWA_ROM },
-	{ 0xd0000, 0xdffff, m107_vram_w, &m107_vram_data },
-	{ 0xe0000, 0xeffff, MWA_RAM, &m107_ram }, /* System ram */
-	{ 0xf8000, 0xf8fff, MWA_RAM, &spriteram },
-	{ 0xf9000, 0xf9fff, paletteram_xBBBBBGGGGGRRRRR_w, &paletteram },
-	{ 0xffff0, 0xfffff, MWA_ROM },
-MEMORY_END
-
-static PORT_READ_START( readport )
-	{ 0x00, 0x00, input_port_0_r }, /* Player 1 */
-	{ 0x01, 0x01, input_port_1_r }, /* Player 2 */
-	{ 0x02, 0x02, m107_port_4_r },	/* Coins */
-	{ 0x03, 0x03, input_port_7_r }, /* Dip 3 */
-	{ 0x04, 0x04, input_port_6_r }, /* Dip 2 */
-	{ 0x05, 0x05, input_port_5_r }, /* Dip 1 */
-	{ 0x06, 0x06, input_port_2_r }, /* Player 3 */
-	{ 0x07, 0x07, input_port_3_r }, /* Player 4 */
-	{ 0x08, 0x09, m92_sound_status_r },	/* answer from sound CPU */
-	{ 0xc0, 0xc2, MRA_NOP }, /* Only wpksoc: ticket related? */
-PORT_END
-
-static PORT_WRITE_START( writeport )
-	{ 0x00, 0x01, m92_soundlatch_w },
-	{ 0x02, 0x03, m107_coincounter_w },
-	{ 0x04, 0x05, MWA_NOP }, /* ??? 0008 */
-	{ 0x06, 0x07, bankswitch_w },
-	{ 0x80, 0x9f, m107_control_w },
-	{ 0xa0, 0xaf, MWA_NOP }, /* Written with 0's in interrupt */
-	{ 0xb0, 0xb1, m107_spritebuffer_w },
-	{ 0xc0, 0xc1, m107_sound_reset_w },
-PORT_END
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x00, 0x00) AM_READ(input_port_0_r) /* Player 1 */
+	AM_RANGE(0x00, 0x01) AM_WRITE(m92_soundlatch_w)
+	AM_RANGE(0x01, 0x01) AM_READ(input_port_1_r) /* Player 2 */
+	AM_RANGE(0x02, 0x02) AM_READ(m107_port_4_r)	/* Coins */
+	AM_RANGE(0x02, 0x03) AM_WRITE(m107_coincounter_w)
+	AM_RANGE(0x03, 0x03) AM_READ(input_port_7_r) /* Dip 3 */
+	AM_RANGE(0x04, 0x04) AM_READ(input_port_6_r) /* Dip 2 */
+	AM_RANGE(0x04, 0x05) AM_WRITE(MWA8_NOP) /* ??? 0008 */
+	AM_RANGE(0x05, 0x05) AM_READ(input_port_5_r) /* Dip 1 */
+	AM_RANGE(0x06, 0x06) AM_READ(input_port_2_r) /* Player 3 */
+	AM_RANGE(0x06, 0x07) AM_WRITE(bankswitch_w)
+	AM_RANGE(0x07, 0x07) AM_READ(input_port_3_r) /* Player 4 */
+	AM_RANGE(0x08, 0x09) AM_READ(m92_sound_status_r)	/* answer from sound CPU */
+	AM_RANGE(0x80, 0x9f) AM_WRITE(m107_control_w)
+	AM_RANGE(0xa0, 0xaf) AM_WRITE(MWA8_NOP) /* Written with 0's in interrupt */
+	AM_RANGE(0xb0, 0xb1) AM_WRITE(m107_spritebuffer_w)
+	AM_RANGE(0xc0, 0xc2) AM_READ(MRA8_NOP) /* Only wpksoc: ticket related? */
+	AM_RANGE(0xc0, 0xc1) AM_WRITE(m107_sound_reset_w)
+ADDRESS_MAP_END
 
 /******************************************************************************/
 
-static MEMORY_READ_START( sound_readmem )
-	{ 0x00000, 0x1ffff, MRA_ROM },
-	{ 0xa0000, 0xa3fff, MRA_RAM },
-    { 0xa8000, 0xa803f, IremGA20_r },
-	{ 0xa8042, 0xa8043, YM2151_status_port_0_r },
-	{ 0xa8044, 0xa8045, m92_soundlatch_r },
-	{ 0xffff0, 0xfffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x00000, 0x1ffff, MWA_ROM },
-	{ 0x9ff00, 0x9ffff, MWA_NOP }, /* Irq controller? */
-	{ 0xa0000, 0xa3fff, MWA_RAM },
-	{ 0xa8000, 0xa803f, IremGA20_w },
-	{ 0xa8040, 0xa8041, YM2151_register_port_0_w },
-	{ 0xa8042, 0xa8043, YM2151_data_port_0_w },
-	{ 0xa8044, 0xa8045, m92_sound_irq_ack_w },
-	{ 0xa8046, 0xa8047, m92_sound_status_w },
-	{ 0xffff0, 0xfffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x00000, 0x1ffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x9ff00, 0x9ffff) AM_WRITE(MWA8_NOP) /* Irq controller? */
+	AM_RANGE(0xa0000, 0xa3fff) AM_RAM
+	AM_RANGE(0xa8000, 0xa803f) AM_READWRITE(IremGA20_r, IremGA20_w)
+	AM_RANGE(0xa8040, 0xa8041) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0xa8042, 0xa8043) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0xa8044, 0xa8045) AM_READWRITE(m92_soundlatch_r, m92_sound_irq_ack_w)
+	AM_RANGE(0xa8046, 0xa8047) AM_WRITE(m92_sound_status_w)
+	AM_RANGE(0xffff0, 0xfffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
 /******************************************************************************/
 
@@ -476,13 +457,13 @@ static INTERRUPT_GEN( m107_interrupt )
 {
 	m107_vblank=0;
 	m107_vh_raster_partial_refresh(Machine->scrbitmap,0,248);
-	cpu_set_irq_line_and_vector(0, 0, HOLD_LINE, m107_IRQ_0); /* VBL */
+	cpunum_set_input_line_and_vector(0, 0, HOLD_LINE, m107_IRQ_0); /* VBL */
 }
 
+static int last_line=0;
+
 static INTERRUPT_GEN( m107_raster_interrupt )
-{
-	static int last_line=0;
-	int line = 256 - cpu_getiloops();
+{	int line = 256 - cpu_getiloops();
 
 	if (keyboard_pressed_memory(KEYCODE_F1)) {
 		raster_enable ^= 1;
@@ -498,13 +479,13 @@ static INTERRUPT_GEN( m107_raster_interrupt )
 			m107_vh_raster_partial_refresh(Machine->scrbitmap,last_line,line);
 		last_line=line+1;
 
-		cpu_set_irq_line_and_vector(0, 0, HOLD_LINE, m107_IRQ_2);
+		cpunum_set_input_line_and_vector(0, 0, HOLD_LINE, m107_IRQ_2);
 	}
 
 	/* Kludge to get Fire Barrel running */
 /*	else if (line==118)*/
 /*	{*/
-/*		cpu_set_irq_line_and_vector(0, 0, HOLD_LINE, m107_IRQ_3);*/
+/*		cpunum_set_input_line_and_vector(0, 0, HOLD_LINE, m107_IRQ_3);*/
 /*	}*/
 
 	/* Redraw screen, then set vblank and trigger the VBL interrupt */
@@ -513,7 +494,7 @@ static INTERRUPT_GEN( m107_raster_interrupt )
 			m107_vh_raster_partial_refresh(Machine->scrbitmap,last_line,248);
 		last_line=0;
 		m107_vblank=1;
-		cpu_set_irq_line_and_vector(0, 0, HOLD_LINE, m107_IRQ_0);
+		cpunum_set_input_line_and_vector(0, 0, HOLD_LINE, m107_IRQ_0);
 	}
 
 	/* End of vblank */
@@ -525,13 +506,13 @@ static MACHINE_DRIVER_START( firebarr )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(V33, 28000000/2)	/* NEC V33, 28MHz clock */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(m107_raster_interrupt,256) /* 8 prelines, 240 visible lines, 8 for vblank? */
 
 	MDRV_CPU_ADD(V30, 14318000/2)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 14.318 MHz */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -557,13 +538,13 @@ static MACHINE_DRIVER_START( dsoccr94 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(V33, 20000000/2)	/* NEC V33, Could be 28MHz clock? */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(m107_interrupt,1)
 
 	MDRV_CPU_ADD(V30, 14318000/2)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 14.318 MHz */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -679,12 +660,22 @@ ROM_END
 
 /***************************************************************************/
 
+static void m107_register_state(void)
+{
+	state_save_register_int("m107", 0, "irqvector", &irqvector);
+	state_save_register_int("m107", 0, "sound_status", &sound_status);
+	state_save_register_int("m107", 0, "raster_enable", &raster_enable);
+	state_save_register_int("m107", 0, "last_line", &last_line);
+}
+
 static DRIVER_INIT( firebarr )
 {
 	unsigned char *RAM = memory_region(REGION_CPU1);
 
 	memcpy(RAM+0xffff0,RAM+0x7fff0,0x10); /* Start vector */
-	cpu_setbank(1,&RAM[0xa0000]); /* Initial bank */
+	memory_configure_bank(1, 0, 8, &RAM[0x100000], 0x10000);
+	memory_configure_bank(1, 8, 1, &RAM[0xa0000], 0);
+	memory_set_bank(1, 8); /* Initial bank */
 
 	RAM = memory_region(REGION_CPU2);
 	memcpy(RAM+0xffff0,RAM+0x1fff0,0x10); /* Sound cpu Start vector */
@@ -695,6 +686,8 @@ static DRIVER_INIT( firebarr )
 	m107_spritesystem = 1;
 
 	raster_enable=1;
+
+	m107_register_state();
 }
 
 static DRIVER_INIT( dsoccr94 )
@@ -702,7 +695,9 @@ static DRIVER_INIT( dsoccr94 )
 	unsigned char *RAM = memory_region(REGION_CPU1);
 
 	memcpy(RAM+0xffff0,RAM+0x7fff0,0x10); /* Start vector */
-	cpu_setbank(1,&RAM[0xa0000]); /* Initial bank */
+	memory_configure_bank(1, 0, 8, &RAM[0x100000], 0x10000);
+	memory_configure_bank(1, 8, 1, &RAM[0xa0000], 0);
+	memory_set_bank(1, 8); /* Initial bank */
 
 	RAM = memory_region(REGION_CPU2);
 	memcpy(RAM+0xffff0,RAM+0x1fff0,0x10); /* Sound cpu Start vector */
@@ -714,6 +709,8 @@ static DRIVER_INIT( dsoccr94 )
 
 	/* This game doesn't use raster IRQ's */
 	raster_enable=0;
+
+	m107_register_state();
 }
 
 static DRIVER_INIT( wpksoc )
@@ -721,7 +718,9 @@ static DRIVER_INIT( wpksoc )
 	unsigned char *RAM = memory_region(REGION_CPU1);
 
 	memcpy(RAM+0xffff0,RAM+0x7fff0,0x10); /* Start vector */
-	cpu_setbank(1,&RAM[0xa0000]); /* Initial bank */
+	memory_configure_bank(1, 0, 8, &RAM[0x100000], 0x10000);
+	memory_configure_bank(1, 8, 1, &RAM[0xa0000], 0);
+	memory_set_bank(1, 8); /* Initial bank */
 
 	RAM = memory_region(REGION_CPU2);
 	memcpy(RAM+0xffff0,RAM+0x1fff0,0x10); /* Sound cpu Start vector */
@@ -732,6 +731,8 @@ static DRIVER_INIT( wpksoc )
 	m107_spritesystem = 0;
 
 	raster_enable=0;
+
+	m107_register_state();
 }
 
 /***************************************************************************/

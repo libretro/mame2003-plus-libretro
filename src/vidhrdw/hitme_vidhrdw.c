@@ -52,7 +52,7 @@ static void get_hitme_tile_info(int tile_index)
 
 */
 
-WRITE_HANDLER( hitme_vidram_w )
+WRITE8_HANDLER( hitme_vidram_w )
 {
 	hitme_vidram[offset] = data;
 	tilemap_mark_tile_dirty(hitme_tilemap,offset);
@@ -60,10 +60,13 @@ WRITE_HANDLER( hitme_vidram_w )
 
 /* Video Start / Update */
 
+void hitme_driver_register_state(void);
+
 VIDEO_START (hitme)
 {
 	hitme_tilemap = tilemap_create(get_hitme_tile_info,tilemap_scan_rows,TILEMAP_OPAQUE,8,8,40, 19);
 
+	hitme_driver_register_state();
 	return 0;
 }
 
@@ -71,6 +74,7 @@ VIDEO_START (brickyrd)
 {
 	hitme_tilemap = tilemap_create(get_hitme_tile_info,tilemap_scan_rows,TILEMAP_OPAQUE,8,8,32, 24);
 
+	hitme_driver_register_state();
 	return 0;
 }
 

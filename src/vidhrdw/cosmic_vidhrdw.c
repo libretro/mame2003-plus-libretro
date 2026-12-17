@@ -7,6 +7,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 
@@ -18,7 +19,17 @@ static int magspot_pen_mask;
 
 
 
-WRITE_HANDLER( cosmic_color_register_w )
+void cosmic_driver_register_state(void);
+
+VIDEO_START( cosmic )
+{
+	state_save_register_INT32("cosmic_vid", 0, "color_registers", (INT32 *)color_registers, 3);
+	state_save_register_int("cosmic_vid", 0, "background_enable", &background_enable);
+	cosmic_driver_register_state();
+	return 0;
+}
+
+WRITE8_HANDLER( cosmic_color_register_w )
 {
 	color_registers[offset] = data ? 1 : 0;
 }
@@ -251,7 +262,7 @@ PALETTE_INIT( nomnlnd )
 }
 
 
-WRITE_HANDLER( cosmic_background_enable_w )
+WRITE8_HANDLER( cosmic_background_enable_w )
 {
 	background_enable = data;
 }

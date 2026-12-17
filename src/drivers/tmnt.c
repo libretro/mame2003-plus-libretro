@@ -64,12 +64,15 @@ Updates:
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "vidhrdw/konamiic.h"
 #include "machine/eeprom.h"
 #include "cpu/m68000/m68000.h"
 #include "cpu/z80/z80.h"
 #include "math.h"
+
+static void tmnt_driver_statics_register(void);
 
 WRITE16_HANDLER( tmnt_paletteram_word_w );
 WRITE16_HANDLER( tmnt_0a0000_w );
@@ -188,12 +191,12 @@ static INTERRUPT_GEN(cbj_interrupt)
 	switch (cpu_getiloops())
 	{
 		case 0:
-			cpu_set_irq_line(0, MC68000_IRQ_5, HOLD_LINE);
+			cpunum_set_input_line(0, MC68000_IRQ_5, HOLD_LINE);
 			break;
 
 		default:
 			if (cbj_snd_irqlatch)
-				cpu_set_irq_line(0, MC68000_IRQ_6, HOLD_LINE);
+				cpunum_set_input_line(0, MC68000_IRQ_6, HOLD_LINE);
 			break;
 	}
 }
@@ -248,7 +251,7 @@ static WRITE16_HANDLER( glfgreat_sound_w )
 		K053260_0_w(offset, (data >> 8) & 0xff);
 
 	if (offset)
-		cpu_set_irq_line_and_vector(1,0,HOLD_LINE,0xff);
+		cpunum_set_input_line_and_vector(1,0,HOLD_LINE,0xff);
 }
 
 static READ16_HANDLER( prmrsocr_sound_r )
@@ -277,14 +280,13 @@ static WRITE16_HANDLER( prmrsocr_sound_cmd_w )
 
 static WRITE16_HANDLER( prmrsocr_sound_irq_w )
 {
-	cpu_set_irq_line_and_vector(1,0,HOLD_LINE,0xff);
+	cpunum_set_input_line_and_vector(1,0,HOLD_LINE,0xff);
 }
 
-static WRITE_HANDLER( prmrsocr_s_bankswitch_w )
-{
-	data8_t *rom = memory_region(REGION_CPU2) + 0x10000;
 
-	cpu_setbank(1,rom + (data & 7) * 0x4000);
+static WRITE8_HANDLER( prmrsocr_s_bankswitch_w )
+{
+	memory_set_bank(1, data & 7);
 }
 
 
@@ -296,12 +298,12 @@ static READ16_HANDLER( tmnt2_sound_r )
 	else return offset ? 0x00 : 0x80;
 }
 
-READ_HANDLER( tmnt_sres_r )
+READ8_HANDLER( tmnt_sres_r )
 {
 	return tmnt_soundlatch;
 }
 
-WRITE_HANDLER( tmnt_sres_w )
+WRITE8_HANDLER( tmnt_sres_w )
 {
 	/* bit 1 resets the UPD7795C sound chip */
 	upd7759_reset_w(0, data & 2);
@@ -335,6 +337,7 @@ static int tmnt_decode_sample(const struct MachineSound *msound)
 	samples->sample[0]->length = 0x40000*2;
 	samples->sample[0]->smpfreq = 20000;	/* 20 kHz */
 	samples->sample[0]->resolution = 16;
+	samples->sample[0]->b_decoded = 1;
 	dest = (signed short *)samples->sample[0]->data;
 	samples->total = 1;
 
@@ -369,7 +372,7 @@ static int sound_nmi_enabled;
 
 static void sound_nmi_callback( int param )
 {
-	cpu_set_nmi_line( 1, ( sound_nmi_enabled ) ? CLEAR_LINE : ASSERT_LINE );
+	cpunum_set_input_line(1, INPUT_LINE_NMI, ( sound_nmi_enabled ) ? CLEAR_LINE : ASSERT_LINE);
 
 	sound_nmi_enabled = 0;
 }
@@ -377,13 +380,13 @@ static void sound_nmi_callback( int param )
 
 static void nmi_callback(int param)
 {
-	cpu_set_nmi_line(1,ASSERT_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_NMI, ASSERT_LINE);
 }
 
-static WRITE_HANDLER( sound_arm_nmi_w )
+static WRITE8_HANDLER( sound_arm_nmi_w )
 {
 /*	sound_nmi_enabled = 1;*/
-	cpu_set_nmi_line(1,CLEAR_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_NMI, CLEAR_LINE);
 	timer_set(TIME_IN_USEC(50),0,nmi_callback);	/* kludge until the K053260 is emulated correctly */
 }
 
@@ -404,8 +407,8 @@ static READ16_HANDLER( punkshot_kludge_r )
 /* protection simulation derived from a bootleg */
 static READ16_HANDLER( ssriders_protection_r )
 {
-    int data = cpu_readmem24bew_word(0x105a0a);
-    int cmd = cpu_readmem24bew_word(0x1058fc);
+    int data = program_read_word_16be(0x105a0a);
+    int cmd = program_read_word_16be(0x1058fc);
 
 	switch (cmd)
 	{
@@ -432,10 +435,10 @@ static READ16_HANDLER( ssriders_protection_r )
 
 		case 0x8abc:
 			/* collision table */
-			data = -cpu_readmem24bew_word(0x105818);
+			data = -program_read_word_16be(0x105818);
 			data = ((data / 8 - 4) & 0x1f) * 0x40;
 			/* 0x1040c8 is the x scroll buffer, avoids stutter on slopes + scrolling (and it's actually more logical as HW pov)*/
-			data += ((cpu_readmem24bew_word(0x105cb0) + cpu_readmem24bew_word(0x1040c8) - 6) / 8 + 12) & 0x3f;
+			data += ((program_read_word_16be(0x105cb0) + program_read_word_16be(0x1040c8) - 6) / 8 + 12) & 0x3f;
  			return data;
 
 		default:
@@ -459,7 +462,7 @@ static WRITE16_HANDLER( ssriders_protection_w )
 
 			for (i = 0;i < 128;i++)
 			{
-				if ((cpu_readmem24bew_word(0x180006 + 128*i) >> 8) == logical_pri)
+				if ((program_read_word_16be(0x180006 + 128*i) >> 8) == logical_pri)
 				{
 					K053245_word_w(8*i,hardware_pri,0xff00);
 					hardware_pri++;
@@ -509,10 +512,11 @@ static NVRAM_HANDLER( eeprom )
 	}
 }
 
+static int detatwin_coin_r_toggle;
+
 static READ16_HANDLER( detatwin_coin_r )
 {
 	int res;
-	static int toggle;
 
 	/* bit 3 is service button */
 	/* bit 6 is ??? VBLANK? OBJMPX? */
@@ -522,8 +526,8 @@ static READ16_HANDLER( detatwin_coin_r )
 		init_eeprom_count--;
 		res &= 0xf7;
 	}
-	toggle ^= 0x40;
-	return res ^ toggle;
+	detatwin_coin_r_toggle ^= 0x40;
+	return res ^ detatwin_coin_r_toggle;
 }
 
 static READ16_HANDLER( detatwin_eeprom_r )
@@ -536,10 +540,11 @@ static READ16_HANDLER( detatwin_eeprom_r )
 	return res;
 }
 
+static int ssriders_eeprom_r_toggle;
+
 static READ16_HANDLER( ssriders_eeprom_r )
 {
 	int res;
-	static int toggle;
 
 	/* bit 0 is EEPROM data */
 	/* bit 1 is EEPROM ready */
@@ -551,14 +556,15 @@ static READ16_HANDLER( ssriders_eeprom_r )
 		init_eeprom_count--;
 		res &= 0x7f;
 	}
-	toggle ^= 0x04;
-	return res ^ toggle;
+	ssriders_eeprom_r_toggle ^= 0x04;
+	return res ^ ssriders_eeprom_r_toggle;
 }
+
+static int ssridersbl_eeprom_r_toggle;
 
 static READ16_HANDLER( ssridersbl_eeprom_r )
 {
 	int res;
-	static int toggle;
 
 	/* bit 0 is EEPROM data */
 	/* bit 1 is EEPROM ready */
@@ -570,8 +576,8 @@ static READ16_HANDLER( ssridersbl_eeprom_r )
 		init_eeprom_count--;
 		res &= 0xf7;
 	}
-	toggle ^= 0x04;
-	return res ^ toggle;
+	ssridersbl_eeprom_r_toggle ^= 0x04;
+	return res ^ ssridersbl_eeprom_r_toggle;
 }
 
 static WRITE16_HANDLER( detatwin_eeprom_w )
@@ -632,23 +638,25 @@ static READ16_HANDLER( thndrx2_in0_r )
 	return res;
 }
 
+static int thndrx2_eeprom_r_toggle;
+
 static READ16_HANDLER( thndrx2_eeprom_r )
 {
 	int res;
-	static int toggle;
 
 	/* bit 0 is EEPROM data */
 	/* bit 1 is EEPROM ready */
 	/* bit 3 is VBLANK (???) */
 	/* bit 7 is service button */
 	res = (EEPROM_read_bit() << 8) | input_port_1_word_r(0,0);
-	toggle ^= 0x0800;
-	return (res ^ toggle);
+	thndrx2_eeprom_r_toggle ^= 0x0800;
+	return (res ^ thndrx2_eeprom_r_toggle);
 }
+
+static int thndrx2_eeprom_w_last;
 
 static WRITE16_HANDLER( thndrx2_eeprom_w )
 {
-	static int last;
 
 	if (ACCESSING_LSB)
 	{
@@ -660,9 +668,9 @@ static WRITE16_HANDLER( thndrx2_eeprom_w )
 		EEPROM_set_clock_line((data & 0x04) ? ASSERT_LINE : CLEAR_LINE);
 
 		/* bit 5 triggers IRQ on sound cpu */
-		if (last == 0 && (data & 0x20) != 0)
-			cpu_set_irq_line_and_vector(1,0,HOLD_LINE,0xff);
-		last = data & 0x20;
+		if (thndrx2_eeprom_w_last == 0 && (data & 0x20) != 0)
+			cpunum_set_input_line_and_vector(1,0,HOLD_LINE,0xff);
+		thndrx2_eeprom_w_last = data & 0x20;
 
 		/* bit 6 = enable char ROM reading through the video RAM */
 		K052109_set_RMRD_line((data & 0x40) ? ASSERT_LINE : CLEAR_LINE);
@@ -741,289 +749,185 @@ static WRITE16_HANDLER( cbj_nvbank_w )
 	cbj_nvram_bank = (data>>8);
 }
 
-static MEMORY_READ16_START( cuebrckj_readmem )
-	{ 0x000000, 0x01ffff, MRA16_ROM },
-	{ 0x040000, 0x043fff, MRA16_RAM },	/* main RAM */
-	{ 0x060000, 0x063fff, MRA16_RAM },	/* main RAM */
-	{ 0x080000, 0x080fff, MRA16_RAM },
-	{ 0x0a0000, 0x0a0001, input_port_0_word_r },
-	{ 0x0a0002, 0x0a0003, input_port_1_word_r },
-	{ 0x0a0004, 0x0a0005, input_port_2_word_r },
-	{ 0x0a0010, 0x0a0011, input_port_3_word_r },
-	{ 0x0a0012, 0x0a0013, input_port_4_word_r },
-	{ 0x0a0018, 0x0a0019, input_port_5_word_r },
-	{ 0x0b0000, 0x0b03ff, cbj_nv_r },
-	{ 0x0c0000, 0x0c0003, cbj_snd_r },
-	{ 0x100000, 0x107fff, K052109_word_noA12_r },
-	{ 0x140000, 0x140007, K051937_word_r },
-	{ 0x140400, 0x1407ff, K051960_word_r },
-MEMORY_END
-
-static MEMORY_WRITE16_START( cuebrckj_writemem )
-	{ 0x000000, 0x01ffff, MWA16_ROM },
-	{ 0x040000, 0x043fff, MWA16_RAM },	/* main RAM */
-	{ 0x060000, 0x063fff, MWA16_RAM },	/* main RAM */
-	{ 0x080000, 0x080fff, tmnt_paletteram_word_w, &paletteram16 },
-	{ 0x0a0000, 0x0a0001, tmnt_0a0000_w },
-	{ 0x0a0008, 0x0a0009, tmnt_sound_command_w },
-	{ 0x0a0010, 0x0a0011, watchdog_reset16_w },
-	{ 0x0b0000, 0x0b03ff, cbj_nv_w },
-	{ 0x0b0400, 0x0b0401, cbj_nvbank_w },
-	{ 0x0c0000, 0x0c0003, cbj_snd_w },
-	{ 0x100000, 0x107fff, K052109_word_noA12_w },
-	{ 0x140000, 0x140007, K051937_word_w },
-	{ 0x140400, 0x1407ff, K051960_word_w },
-MEMORY_END
+static ADDRESS_MAP_START( cuebrckj_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x01ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x040000, 0x043fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* main RAM */
+	AM_RANGE(0x060000, 0x063fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* main RAM */
+	AM_RANGE(0x080000, 0x080fff) AM_READWRITE(MRA16_RAM, tmnt_paletteram_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x0a0000, 0x0a0001) AM_READWRITE(input_port_0_word_r, tmnt_0a0000_w)
+	AM_RANGE(0x0a0002, 0x0a0003) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x0a0004, 0x0a0005) AM_READ(input_port_2_word_r)
+	AM_RANGE(0x0a0008, 0x0a0009) AM_WRITE(tmnt_sound_command_w)
+	AM_RANGE(0x0a0010, 0x0a0011) AM_READWRITE(input_port_3_word_r, watchdog_reset16_w)
+	AM_RANGE(0x0a0012, 0x0a0013) AM_READ(input_port_4_word_r)
+	AM_RANGE(0x0a0018, 0x0a0019) AM_READ(input_port_5_word_r)
+	AM_RANGE(0x0b0000, 0x0b03ff) AM_READWRITE(cbj_nv_r, cbj_nv_w)
+	AM_RANGE(0x0b0400, 0x0b0401) AM_WRITE(cbj_nvbank_w)
+	AM_RANGE(0x0c0000, 0x0c0003) AM_READWRITE(cbj_snd_r, cbj_snd_w)
+	AM_RANGE(0x100000, 0x107fff) AM_READWRITE(K052109_word_noA12_r, K052109_word_noA12_w)
+	AM_RANGE(0x140000, 0x140007) AM_READWRITE(K051937_word_r, K051937_word_w)
+	AM_RANGE(0x140400, 0x1407ff) AM_READWRITE(K051960_word_r, K051960_word_w)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ16_START( mia_readmem )
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x040000, 0x043fff, MRA16_RAM },	/* main RAM */
-	{ 0x060000, 0x063fff, MRA16_RAM },	/* main RAM */
-	{ 0x080000, 0x080fff, MRA16_RAM },
-	{ 0x0a0000, 0x0a0001, input_port_0_word_r },
-	{ 0x0a0002, 0x0a0003, input_port_1_word_r },
-	{ 0x0a0004, 0x0a0005, input_port_2_word_r },
-	{ 0x0a0010, 0x0a0011, input_port_3_word_r },
-	{ 0x0a0012, 0x0a0013, input_port_4_word_r },
-	{ 0x0a0018, 0x0a0019, input_port_5_word_r },
-	{ 0x100000, 0x107fff, K052109_word_noA12_r },
-	{ 0x140000, 0x140007, K051937_word_r },
-	{ 0x140400, 0x1407ff, K051960_word_r },
-MEMORY_END
-
-static MEMORY_WRITE16_START( mia_writemem )
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x040000, 0x043fff, MWA16_RAM },	/* main RAM */
-	{ 0x060000, 0x063fff, MWA16_RAM },	/* main RAM */
-	{ 0x080000, 0x080fff, tmnt_paletteram_word_w, &paletteram16 },
-	{ 0x0a0000, 0x0a0001, tmnt_0a0000_w },
-	{ 0x0a0008, 0x0a0009, tmnt_sound_command_w },
-	{ 0x0a0010, 0x0a0011, watchdog_reset16_w },
-	{ 0x100000, 0x107fff, K052109_word_noA12_w },
-	{ 0x140000, 0x140007, K051937_word_w },
-	{ 0x140400, 0x1407ff, K051960_word_w },
+static ADDRESS_MAP_START( mia_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x040000, 0x043fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* main RAM */
+	AM_RANGE(0x060000, 0x063fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* main RAM */
+	AM_RANGE(0x080000, 0x080fff) AM_READWRITE(MRA16_RAM, tmnt_paletteram_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x0a0000, 0x0a0001) AM_READWRITE(input_port_0_word_r, tmnt_0a0000_w)
+	AM_RANGE(0x0a0002, 0x0a0003) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x0a0004, 0x0a0005) AM_READ(input_port_2_word_r)
+	AM_RANGE(0x0a0008, 0x0a0009) AM_WRITE(tmnt_sound_command_w)
+	AM_RANGE(0x0a0010, 0x0a0011) AM_READWRITE(input_port_3_word_r, watchdog_reset16_w)
+	AM_RANGE(0x0a0012, 0x0a0013) AM_READ(input_port_4_word_r)
+	AM_RANGE(0x0a0018, 0x0a0019) AM_READ(input_port_5_word_r)
+	AM_RANGE(0x100000, 0x107fff) AM_READWRITE(K052109_word_noA12_r, K052109_word_noA12_w)
+	AM_RANGE(0x140000, 0x140007) AM_READWRITE(K051937_word_r, K051937_word_w)
+	AM_RANGE(0x140400, 0x1407ff) AM_READWRITE(K051960_word_r, K051960_word_w)
 /*	{ 0x10e800, 0x10e801, MWA16_NOP }, ???*/
 #if 0
-	{ 0x0c0000, 0x0c0001, tmnt_priority_w },
+	AM_RANGE(0x0c0000, 0x0c0001) AM_WRITE(tmnt_priority_w)
 #endif
-MEMORY_END
+ADDRESS_MAP_END
 
-static MEMORY_READ16_START( tmnt_readmem )
-	{ 0x000000, 0x05ffff, MRA16_ROM },
-	{ 0x060000, 0x063fff, MRA16_RAM },	/* main RAM */
-	{ 0x080000, 0x080fff, MRA16_RAM },
-	{ 0x0a0000, 0x0a0001, input_port_0_word_r },
-	{ 0x0a0002, 0x0a0003, input_port_1_word_r },
-	{ 0x0a0004, 0x0a0005, input_port_2_word_r },
-	{ 0x0a0006, 0x0a0007, input_port_3_word_r },
-	{ 0x0a0010, 0x0a0011, input_port_4_word_r },
-	{ 0x0a0012, 0x0a0013, input_port_5_word_r },
-	{ 0x0a0014, 0x0a0015, input_port_6_word_r },
-	{ 0x0a0018, 0x0a0019, input_port_7_word_r },
-	{ 0x100000, 0x107fff, K052109_word_noA12_r },
-	{ 0x140000, 0x140007, K051937_word_r },
-	{ 0x140400, 0x1407ff, K051960_word_r },
-MEMORY_END
-
-static MEMORY_WRITE16_START( tmnt_writemem )
-	{ 0x000000, 0x05ffff, MWA16_ROM },
-	{ 0x060000, 0x063fff, MWA16_RAM },	/* main RAM */
-	{ 0x080000, 0x080fff, tmnt_paletteram_word_w, &paletteram16 },
-	{ 0x0a0000, 0x0a0001, tmnt_0a0000_w },
-	{ 0x0a0008, 0x0a0009, tmnt_sound_command_w },
-	{ 0x0a0010, 0x0a0011, watchdog_reset16_w },
-	{ 0x0c0000, 0x0c0001, tmnt_priority_w },
-	{ 0x100000, 0x107fff, K052109_word_noA12_w },
+static ADDRESS_MAP_START( tmnt_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x05ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x060000, 0x063fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* main RAM */
+	AM_RANGE(0x080000, 0x080fff) AM_READWRITE(MRA16_RAM, tmnt_paletteram_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x0a0000, 0x0a0001) AM_READWRITE(input_port_0_word_r, tmnt_0a0000_w)
+	AM_RANGE(0x0a0002, 0x0a0003) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x0a0004, 0x0a0005) AM_READ(input_port_2_word_r)
+	AM_RANGE(0x0a0006, 0x0a0007) AM_READ(input_port_3_word_r)
+	AM_RANGE(0x0a0008, 0x0a0009) AM_WRITE(tmnt_sound_command_w)
+	AM_RANGE(0x0a0010, 0x0a0011) AM_READWRITE(input_port_4_word_r, watchdog_reset16_w)
+	AM_RANGE(0x0a0012, 0x0a0013) AM_READ(input_port_5_word_r)
+	AM_RANGE(0x0a0014, 0x0a0015) AM_READ(input_port_6_word_r)
+	AM_RANGE(0x0a0018, 0x0a0019) AM_READ(input_port_7_word_r)
+	AM_RANGE(0x0c0000, 0x0c0001) AM_WRITE(tmnt_priority_w)
+	AM_RANGE(0x100000, 0x107fff) AM_READWRITE(K052109_word_noA12_r, K052109_word_noA12_w)
 /*	{ 0x10e800, 0x10e801, MWA16_NOP }, ???*/
-	{ 0x140000, 0x140007, K051937_word_w },
-	{ 0x140400, 0x1407ff, K051960_word_w },
-MEMORY_END
+	AM_RANGE(0x140000, 0x140007) AM_READWRITE(K051937_word_r, K051937_word_w)
+	AM_RANGE(0x140400, 0x1407ff) AM_READWRITE(K051960_word_r, K051960_word_w)
+ADDRESS_MAP_END
 
-static MEMORY_READ16_START( punkshot_readmem )
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x080000, 0x083fff, MRA16_RAM },	/* main RAM */
-	{ 0x090000, 0x090fff, MRA16_RAM },
-	{ 0x0a0000, 0x0a0001, input_port_0_word_r },
-	{ 0x0a0002, 0x0a0003, input_port_1_word_r },
-	{ 0x0a0004, 0x0a0005, input_port_3_word_r },
-	{ 0x0a0006, 0x0a0007, input_port_2_word_r },
-	{ 0x0a0040, 0x0a0043, punkshot_sound_r },	/* K053260 */
-	{ 0x100000, 0x107fff, K052109_word_noA12_r },
-	{ 0x110000, 0x110007, K051937_word_r },
-	{ 0x110400, 0x1107ff, K051960_word_r },
-	{ 0xfffffc, 0xffffff, punkshot_kludge_r },
-MEMORY_END
+static ADDRESS_MAP_START( punkshot_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x080000, 0x083fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* main RAM */
+	AM_RANGE(0x090000, 0x090fff) AM_READWRITE(MRA16_RAM, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x0a0000, 0x0a0001) AM_READ(input_port_0_word_r)
+	AM_RANGE(0x0a0002, 0x0a0003) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x0a0004, 0x0a0005) AM_READ(input_port_3_word_r)
+	AM_RANGE(0x0a0006, 0x0a0007) AM_READ(input_port_2_word_r)
+	AM_RANGE(0x0a0020, 0x0a0021) AM_WRITE(punkshot_0a0020_w)
+	AM_RANGE(0x0a0040, 0x0a0043) AM_READ(punkshot_sound_r)	/* K053260 */
+	AM_RANGE(0x0a0040, 0x0a0041) AM_WRITE(K053260_0_lsb_w)
+	AM_RANGE(0x0a0060, 0x0a007f) AM_WRITE(K053251_lsb_w)
+	AM_RANGE(0x0a0080, 0x0a0081) AM_WRITE(watchdog_reset16_w)
+	AM_RANGE(0x100000, 0x107fff) AM_READWRITE(K052109_word_noA12_r, punkshot_K052109_word_noA12_w)
+	AM_RANGE(0x110000, 0x110007) AM_READWRITE(K051937_word_r, K051937_word_w)
+	AM_RANGE(0x110400, 0x1107ff) AM_READWRITE(K051960_word_r, K051960_word_w)
+	AM_RANGE(0xfffffc, 0xffffff) AM_READ(punkshot_kludge_r)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE16_START( punkshot_writemem )
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x080000, 0x083fff, MWA16_RAM },	/* main RAM */
-	{ 0x090000, 0x090fff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 },
-	{ 0x0a0020, 0x0a0021, punkshot_0a0020_w },
-	{ 0x0a0040, 0x0a0041, K053260_0_lsb_w },
-	{ 0x0a0060, 0x0a007f, K053251_lsb_w },
-	{ 0x0a0080, 0x0a0081, watchdog_reset16_w },
-	{ 0x100000, 0x107fff, punkshot_K052109_word_noA12_w },
-	{ 0x110000, 0x110007, K051937_word_w },
-	{ 0x110400, 0x1107ff, K051960_word_w },
-MEMORY_END
-
-static MEMORY_READ16_START( lgtnfght_readmem )
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x080000, 0x080fff, MRA16_RAM },
-	{ 0x090000, 0x093fff, MRA16_RAM },	/* main RAM */
-	{ 0x0a0000, 0x0a0001, input_port_0_word_r },
-	{ 0x0a0002, 0x0a0003, input_port_1_word_r },
-	{ 0x0a0004, 0x0a0005, input_port_2_word_r },
-	{ 0x0a0006, 0x0a0007, input_port_3_word_r },
-	{ 0x0a0008, 0x0a0009, input_port_4_word_r },
-	{ 0x0a0010, 0x0a0011, input_port_5_word_r },
-	{ 0x0a0020, 0x0a0023, punkshot_sound_r },	/* K053260 */
-	{ 0x0b0000, 0x0b3fff, K053245_scattered_word_r },
-	{ 0x0c0000, 0x0c001f, K053244_word_noA1_r },
-	{ 0x100000, 0x107fff, K052109_word_noA12_r },
-MEMORY_END
-
-static MEMORY_WRITE16_START( lgtnfght_writemem )
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x080000, 0x080fff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 },
-	{ 0x090000, 0x093fff, MWA16_RAM },	/* main RAM */
-	{ 0x0a0018, 0x0a0019, lgtnfght_0a0018_w },
-	{ 0x0a0020, 0x0a0021, K053260_0_lsb_w },
-	{ 0x0a0028, 0x0a0029, watchdog_reset16_w },
-	{ 0x0b0000, 0x0b3fff, K053245_scattered_word_w, &spriteram16 },
-	{ 0x0c0000, 0x0c001f, K053244_word_noA1_w },
-	{ 0x0e0000, 0x0e001f, K053251_lsb_w },
-	{ 0x100000, 0x107fff, K052109_word_noA12_w },
-MEMORY_END
+static ADDRESS_MAP_START( lgtnfght_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x080000, 0x080fff) AM_READWRITE(MRA16_RAM, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x090000, 0x093fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* main RAM */
+	AM_RANGE(0x0a0000, 0x0a0001) AM_READ(input_port_0_word_r)
+	AM_RANGE(0x0a0002, 0x0a0003) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x0a0004, 0x0a0005) AM_READ(input_port_2_word_r)
+	AM_RANGE(0x0a0006, 0x0a0007) AM_READ(input_port_3_word_r)
+	AM_RANGE(0x0a0008, 0x0a0009) AM_READ(input_port_4_word_r)
+	AM_RANGE(0x0a0010, 0x0a0011) AM_READ(input_port_5_word_r)
+	AM_RANGE(0x0a0018, 0x0a0019) AM_WRITE(lgtnfght_0a0018_w)
+	AM_RANGE(0x0a0020, 0x0a0023) AM_READ(punkshot_sound_r)	/* K053260 */
+	AM_RANGE(0x0a0020, 0x0a0021) AM_WRITE(K053260_0_lsb_w)
+	AM_RANGE(0x0a0028, 0x0a0029) AM_WRITE(watchdog_reset16_w)
+	AM_RANGE(0x0b0000, 0x0b3fff) AM_READWRITE(K053245_scattered_word_r, K053245_scattered_word_w) AM_BASE(&spriteram16)
+	AM_RANGE(0x0c0000, 0x0c001f) AM_READWRITE(K053244_word_noA1_r, K053244_word_noA1_w)
+	AM_RANGE(0x0e0000, 0x0e001f) AM_WRITE(K053251_lsb_w)
+	AM_RANGE(0x100000, 0x107fff) AM_READWRITE(K052109_word_noA12_r, K052109_word_noA12_w)
+ADDRESS_MAP_END
 
 
 static WRITE16_HANDLER( ssriders_soundkludge_w )
 {
 	/* I think this is more than just a trigger */
-	cpu_set_irq_line_and_vector(1,0,HOLD_LINE,0xff);
+	cpunum_set_input_line_and_vector(1,0,HOLD_LINE,0xff);
 }
 
-static MEMORY_READ16_START( detatwin_readmem )
-	{ 0x000000, 0x07ffff, MRA16_ROM },
-	{ 0x180000, 0x183fff, K052109_word_r },
-	{ 0x204000, 0x207fff, MRA16_RAM },	/* main RAM */
-	{ 0x300000, 0x303fff, K053245_scattered_word_r },
-	{ 0x400000, 0x400fff, MRA16_RAM },
-	{ 0x500000, 0x50003f, K054000_lsb_r },
-	{ 0x680000, 0x68001f, K053244_word_noA1_r },
-	{ 0x700000, 0x700001, input_port_0_word_r },
-	{ 0x700002, 0x700003, input_port_1_word_r },
-	{ 0x700004, 0x700005, detatwin_coin_r },
-	{ 0x700006, 0x700007, detatwin_eeprom_r },
-	{ 0x780600, 0x780603, detatwin_sound_r },	/* K053260 */
-MEMORY_END
+static ADDRESS_MAP_START( detatwin_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x180000, 0x183fff) AM_READWRITE(K052109_word_r, K052109_word_w)
+	AM_RANGE(0x204000, 0x207fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* main RAM */
+	AM_RANGE(0x300000, 0x303fff) AM_READWRITE(K053245_scattered_word_r, K053245_scattered_word_w) AM_BASE(&spriteram16)
+	AM_RANGE(0x400000, 0x400fff) AM_READ(MRA16_RAM)
+	AM_RANGE(0x500000, 0x50003f) AM_READWRITE(K054000_lsb_r, K054000_lsb_w)
+	AM_RANGE(0x400000, 0x400fff) AM_WRITE(paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x680000, 0x68001f) AM_READWRITE(K053244_word_noA1_r, K053244_word_noA1_w)
+	AM_RANGE(0x700000, 0x700001) AM_READ(input_port_0_word_r)
+	AM_RANGE(0x700002, 0x700003) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x700004, 0x700005) AM_READ(detatwin_coin_r)
+	AM_RANGE(0x700006, 0x700007) AM_READ(detatwin_eeprom_r)
+	AM_RANGE(0x700200, 0x700201) AM_WRITE(detatwin_eeprom_w)
+	AM_RANGE(0x700400, 0x700401) AM_WRITE(watchdog_reset16_w)
+	AM_RANGE(0x700300, 0x700301) AM_WRITE(detatwin_700300_w)
+	AM_RANGE(0x780600, 0x780603) AM_READ(detatwin_sound_r)	/* K053260 */
+	AM_RANGE(0x780600, 0x780601) AM_WRITE(K053260_0_lsb_w)
+	AM_RANGE(0x780604, 0x780605) AM_WRITE(ssriders_soundkludge_w)
+	AM_RANGE(0x780700, 0x78071f) AM_WRITE(K053251_lsb_w)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE16_START( detatwin_writemem )
-	{ 0x000000, 0x07ffff, MWA16_ROM },
-	{ 0x180000, 0x183fff, K052109_word_w },
-	{ 0x204000, 0x207fff, MWA16_RAM },	/* main RAM */
-	{ 0x300000, 0x303fff, K053245_scattered_word_w, &spriteram16 },
-	{ 0x500000, 0x50003f, K054000_lsb_w },
-	{ 0x400000, 0x400fff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 },
-	{ 0x680000, 0x68001f, K053244_word_noA1_w },
-	{ 0x700200, 0x700201, detatwin_eeprom_w },
-	{ 0x700400, 0x700401, watchdog_reset16_w },
-	{ 0x700300, 0x700301, detatwin_700300_w },
-	{ 0x780600, 0x780601, K053260_0_lsb_w },
-	{ 0x780604, 0x780605, ssriders_soundkludge_w },
-	{ 0x780700, 0x78071f, K053251_lsb_w },
-MEMORY_END
-
-static MEMORY_READ16_START( glfgreat_readmem )
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x100000, 0x103fff, MRA16_RAM },	/* main RAM */
-	{ 0x104000, 0x107fff, K053245_scattered_word_r },
-	{ 0x108000, 0x108fff, MRA16_RAM },
-	{ 0x10c000, 0x10cfff, MRA16_RAM },	/* 053936? */
-	{ 0x114000, 0x11401f, K053244_lsb_r },
-	{ 0x120000, 0x120001, input_port_0_word_r },
-	{ 0x120002, 0x120003, input_port_1_word_r },
-	{ 0x120004, 0x120005, input_port_3_word_r },
-	{ 0x120006, 0x120007, input_port_2_word_r },
-	{ 0x121000, 0x121001, glfgreat_ball_r },	/* returns the color of the center pixel of the roz layer */
-	{ 0x125000, 0x125003, glfgreat_sound_r },	/* K053260 */
-	{ 0x200000, 0x207fff, K052109_word_noA12_r },
-	{ 0x300000, 0x3fffff, glfgreat_rom_r },
-MEMORY_END
-
-static MEMORY_WRITE16_START( glfgreat_writemem )
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x100000, 0x103fff, MWA16_RAM },	/* main RAM */
-	{ 0x104000, 0x107fff, K053245_scattered_word_w, &spriteram16 },
-	{ 0x108000, 0x108fff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 },
-	{ 0x10c000, 0x10cfff, MWA16_RAM, &K053936_0_linectrl },
-	{ 0x110000, 0x11001f, K053244_word_noA1_w },	/* duplicate! */
-	{ 0x114000, 0x11401f, K053244_lsb_w },			/* duplicate! */
-	{ 0x118000, 0x11801f, MWA16_RAM, &K053936_0_ctrl },
-	{ 0x11c000, 0x11c01f, K053251_msb_w },
-	{ 0x122000, 0x122001, glfgreat_122000_w },
-	{ 0x124000, 0x124001, watchdog_reset16_w },
-	{ 0x125000, 0x125003, glfgreat_sound_w },	/* K053260 */
-	{ 0x200000, 0x207fff, K052109_word_noA12_w },
-MEMORY_END
+static ADDRESS_MAP_START( glfgreat_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x100000, 0x103fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* main RAM */
+	AM_RANGE(0x104000, 0x107fff) AM_READWRITE(K053245_scattered_word_r, K053245_scattered_word_w) AM_BASE(&spriteram16)
+	AM_RANGE(0x108000, 0x108fff) AM_READWRITE(MRA16_RAM, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x10c000, 0x10cfff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&K053936_0_linectrl)	/* 053936? */
+	AM_RANGE(0x110000, 0x11001f) AM_WRITE(K053244_word_noA1_w)	/* duplicate! */
+	AM_RANGE(0x114000, 0x11401f) AM_READWRITE(K053244_lsb_r, K053244_lsb_w)	/* duplicate! */
+	AM_RANGE(0x118000, 0x11801f) AM_WRITE(MWA16_RAM) AM_BASE(&K053936_0_ctrl)
+	AM_RANGE(0x11c000, 0x11c01f) AM_WRITE(K053251_msb_w)
+	AM_RANGE(0x120000, 0x120001) AM_READ(input_port_0_word_r)
+	AM_RANGE(0x120002, 0x120003) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x120004, 0x120005) AM_READ(input_port_3_word_r)
+	AM_RANGE(0x120006, 0x120007) AM_READ(input_port_2_word_r)
+	AM_RANGE(0x121000, 0x121001) AM_READ(glfgreat_ball_r)	/* returns the color of the center pixel of the roz layer */
+	AM_RANGE(0x122000, 0x122001) AM_WRITE(glfgreat_122000_w)
+	AM_RANGE(0x124000, 0x124001) AM_WRITE(watchdog_reset16_w)
+	AM_RANGE(0x125000, 0x125003) AM_READWRITE(glfgreat_sound_r, glfgreat_sound_w)	/* K053260 */
+	AM_RANGE(0x200000, 0x207fff) AM_READWRITE(K052109_word_noA12_r, K052109_word_noA12_w)
+	AM_RANGE(0x300000, 0x3fffff) AM_READ(glfgreat_rom_r)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ16_START( prmrsocr_readmem )
-	{ 0x000000, 0x07ffff, MRA16_ROM },
-	{ 0x100000, 0x103fff, MRA16_RAM },	/* main RAM */
-	{ 0x104000, 0x107fff, K053245_scattered_word_r },
-	{ 0x108000, 0x108fff, MRA16_RAM },
-	{ 0x10c000, 0x10cfff, MRA16_RAM },
-	{ 0x114000, 0x11401f, K053244_lsb_r },
-	{ 0x120000, 0x120001, prmrsocr_IN0_r },
-	{ 0x120002, 0x120003, prmrsocr_eeprom_r },
-	{ 0x121014, 0x121015, prmrsocr_sound_r },
-	{ 0x200000, 0x207fff, K052109_word_noA12_r },
-MEMORY_END
+static ADDRESS_MAP_START( prmrsocr_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x100000, 0x103fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* main RAM */
+	AM_RANGE(0x104000, 0x107fff) AM_READWRITE(K053245_scattered_word_r, K053245_scattered_word_w) AM_BASE(&spriteram16)
+	AM_RANGE(0x108000, 0x108fff) AM_READWRITE(MRA16_RAM, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x10c000, 0x10cfff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&K053936_0_linectrl)
+	AM_RANGE(0x110000, 0x11001f) AM_WRITE(K053244_word_noA1_w)	/* duplicate! */
+	AM_RANGE(0x114000, 0x11401f) AM_READWRITE(K053244_lsb_r, K053244_lsb_w)	/* duplicate! */
+	AM_RANGE(0x118000, 0x11801f) AM_WRITE(MWA16_RAM) AM_BASE(&K053936_0_ctrl)
+	AM_RANGE(0x11c000, 0x11c01f) AM_WRITE(K053251_msb_w)
+	AM_RANGE(0x120000, 0x120001) AM_READ(prmrsocr_IN0_r)
+	AM_RANGE(0x120002, 0x120003) AM_READ(prmrsocr_eeprom_r)
+	AM_RANGE(0x121014, 0x121015) AM_READ(prmrsocr_sound_r)
+	AM_RANGE(0x122000, 0x122001) AM_WRITE(prmrsocr_eeprom_w)	/* EEPROM + video control */
+	AM_RANGE(0x12100c, 0x12100f) AM_WRITE(prmrsocr_sound_cmd_w)
+	AM_RANGE(0x123000, 0x123001) AM_WRITE(prmrsocr_sound_irq_w)
+	AM_RANGE(0x200000, 0x207fff) AM_READWRITE(K052109_word_noA12_r, K052109_word_noA12_w)
+	AM_RANGE(0x280000, 0x280001) AM_WRITE(watchdog_reset16_w)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE16_START( prmrsocr_writemem )
-	{ 0x000000, 0x07ffff, MWA16_ROM },
-	{ 0x100000, 0x103fff, MWA16_RAM },	/* main RAM */
-	{ 0x104000, 0x107fff, K053245_scattered_word_w, &spriteram16 },
-	{ 0x108000, 0x108fff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 },
-	{ 0x10c000, 0x10cfff, MWA16_RAM, &K053936_0_linectrl },
-	{ 0x110000, 0x11001f, K053244_word_noA1_w },	/* duplicate! */
-	{ 0x114000, 0x11401f, K053244_lsb_w },			/* duplicate! */
-	{ 0x118000, 0x11801f, MWA16_RAM, &K053936_0_ctrl },
-	{ 0x11c000, 0x11c01f, K053251_msb_w },
-	{ 0x122000, 0x122001, prmrsocr_eeprom_w },	/* EEPROM + video control */
-	{ 0x12100c, 0x12100f, prmrsocr_sound_cmd_w },
-	{ 0x123000, 0x123001, prmrsocr_sound_irq_w },
-	{ 0x200000, 0x207fff, K052109_word_noA12_w },
-	{ 0x280000, 0x280001, watchdog_reset16_w },
-MEMORY_END
-
-
-static MEMORY_READ16_START( tmnt2_readmem ) /***/
-	{ 0x000000, 0x0fffff, MRA16_ROM },
-	{ 0x104000, 0x107fff, MRA16_RAM },	/* main RAM */
-	{ 0x140000, 0x140fff, MRA16_RAM },
-	{ 0x180000, 0x183fff, MRA16_RAM },	/* K053245_scattered_word_r*/
-	{ 0x1c0000, 0x1c0001, input_port_0_word_r },
-	{ 0x1c0002, 0x1c0003, input_port_1_word_r },
-	{ 0x1c0004, 0x1c0005, input_port_4_word_r },
-	{ 0x1c0006, 0x1c0007, input_port_5_word_r },
-	{ 0x1c0100, 0x1c0101, input_port_2_word_r },
-	{ 0x1c0102, 0x1c0103, ssriders_eeprom_r },
-	{ 0x1c0400, 0x1c0401, watchdog_reset16_r },
-	{ 0x1c0500, 0x1c057f, MRA16_RAM },	/* TMNT2 only (1J) unknown, mostly MCU blit offsets */
-/*	{ 0x1c0800, 0x1c0801, ssriders_protection_r },  protection device */
-	{ 0x5a0000, 0x5a001f, K053244_word_noA1_r },
-	{ 0x5c0600, 0x5c0603, tmnt2_sound_r },	/* K053260 */
-	{ 0x600000, 0x603fff, K052109_word_r },
-MEMORY_END
 
 static data16_t *tmnt2_1c0800,*sunset_104000;
 static data16_t *tmnt2_rom;
 
 #if 1 /***/
-static INLINE UINT32 tmnt2_get_word(UINT32 addr)
+INLINE UINT32 tmnt2_get_word(UINT32 addr)
 {
 	if (addr <= 0x07ffff/2) return(tmnt2_rom[addr]); else
 	if (addr >= 0x104000/2 && addr <= 0x107fff/2) return(sunset_104000[addr-0x104000/2]); else
@@ -1183,9 +1087,9 @@ WRITE16_HANDLER( tmnt2_1c0800_w )
 
 		CellVar >>= 1;
 
-		cpu_writemem24bew_word(dst+0x00, 0x8000 | ((src[1] & 0xfc00) >> 2));	/* size, flip xy */
-        cpu_writemem24bew_word(dst+0x04, src[0]);	/* code */
-        cpu_writemem24bew_word(dst+0x18, (src[1] & 0x3ff) ^		/* color, mirror, priority */
+		program_write_word_16be(dst+0x00, 0x8000 | ((src[1] & 0xfc00) >> 2));	/* size, flip xy */
+        program_write_word_16be(dst+0x04, src[0]);	/* code */
+        program_write_word_16be(dst+0x18, (src[1] & 0x3ff) ^		/* color, mirror, priority */
 				(sunset_104000[CellVar + 0x00] & 0x0060));
 
 		/* base color modifier */
@@ -1195,24 +1099,24 @@ WRITE16_HANDLER( tmnt2_1c0800_w )
 		/* Also, the bosses don't blink when they are about to die - don't know */
 		/* if this is correct or not. */
 /*		if (sunset_104000[CellVar + 0x15] & 0x001f)*/
-/*			cpu_writemem24bew_word(dst+0x18,(cpu_readmem24bew_word(dst+0x18) & 0xffe0) |*/
+/*			program_write_word_16be(dst+0x18,(program_read_word_16be(dst+0x18) & 0xffe0) |*/
 /*					(sunset_104000[CellVar + 0x15] & 0x001f));*/
 
 		x = src[2];
 		if (sunset_104000[CellVar + 0x00] & 0x4000)
 		{
 			/* flip x */
-			cpu_writemem24bew_word(dst+0x00,cpu_readmem24bew_word(dst+0x00) ^ 0x1000);
+			program_write_word_16be(dst+0x00,program_read_word_16be(dst+0x00) ^ 0x1000);
 			x = -x;
 		}
 		x += sunset_104000[CellVar + 0x06];
-		cpu_writemem24bew_word(dst+0x0c,x);
+		program_write_word_16be(dst+0x0c,x);
 		y = src[3];
 		y += sunset_104000[CellVar + 0x07];
 		/* don't do second offset for shadows */
 		if ((tmnt2_1c0800[0x08] & 0x00ff) != 0x01)
 			y += sunset_104000[CellVar + 0x08];
-		cpu_writemem24bew_word(dst+0x08,y);
+		program_write_word_16be(dst+0x08,y);
 #if 0
 log_cb(RETRO_LOG_DEBUG, LOGPRE "copy command %04x sprite %08x data %08x: %04x%04x %04x%04x  modifiers %08x:%04x%04x %04x%04x %04x%04x %04x%04x %04x%04x %04x%04x %04x%04x %04x%04x %04x%04x %04x%04x %04x%04x %04x%04x\n",
 	tmnt2_1c0800[0x05],
@@ -1250,266 +1154,188 @@ log_cb(RETRO_LOG_DEBUG, LOGPRE "copy command %04x sprite %08x data %08x: %04x%04
 }
 #endif
 
-static MEMORY_WRITE16_START( tmnt2_writemem ) /***/
-	{ 0x000000, 0x0fffff, MWA16_ROM, &tmnt2_rom },
-	{ 0x104000, 0x107fff, MWA16_RAM, &sunset_104000 },	/* main RAM */
-	{ 0x140000, 0x140fff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 },
-	{ 0x180000, 0x183fff, K053245_scattered_word_w, &spriteram16 },
-	{ 0x1c0200, 0x1c0201, ssriders_eeprom_w },	/* EEPROM and gfx control */
-	{ 0x1c0300, 0x1c0301, ssriders_1c0300_w },
-	{ 0x1c0400, 0x1c0401, watchdog_reset16_w },
-	{ 0x1c0500, 0x1c057f, MWA16_RAM },	/* unknown: TMNT2 only (1J), mostly MCU blit offsets */
-	{ 0x1c0800, 0x1c081f, tmnt2_1c0800_w, &tmnt2_1c0800 },	/* protection device */
-	{ 0x5a0000, 0x5a001f, K053244_word_noA1_w },
-	{ 0x5c0600, 0x5c0601, K053260_0_lsb_w },
-	{ 0x5c0604, 0x5c0605, ssriders_soundkludge_w },
-	{ 0x5c0700, 0x5c071f, K053251_lsb_w },
-	{ 0x600000, 0x603fff, K052109_word_w },
-MEMORY_END
+static ADDRESS_MAP_START( tmnt2_map, ADDRESS_SPACE_PROGRAM, 16 ) /***/
+	AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM) AM_BASE(&tmnt2_rom)
+	AM_RANGE(0x104000, 0x107fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&sunset_104000)	/* main RAM */
+	AM_RANGE(0x140000, 0x140fff) AM_READWRITE(MRA16_RAM, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x180000, 0x183fff) AM_READWRITE(MRA16_RAM, K053245_scattered_word_w) AM_BASE(&spriteram16)	/* K053245_scattered_word_r*/
+	AM_RANGE(0x1c0000, 0x1c0001) AM_READ(input_port_0_word_r)
+	AM_RANGE(0x1c0002, 0x1c0003) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x1c0004, 0x1c0005) AM_READ(input_port_4_word_r)
+	AM_RANGE(0x1c0006, 0x1c0007) AM_READ(input_port_5_word_r)
+	AM_RANGE(0x1c0100, 0x1c0101) AM_READ(input_port_2_word_r)
+	AM_RANGE(0x1c0102, 0x1c0103) AM_READ(ssriders_eeprom_r)
+	AM_RANGE(0x1c0200, 0x1c0201) AM_WRITE(ssriders_eeprom_w)	/* EEPROM and gfx control */
+	AM_RANGE(0x1c0300, 0x1c0301) AM_WRITE(ssriders_1c0300_w)
+	AM_RANGE(0x1c0400, 0x1c0401) AM_READWRITE(watchdog_reset16_r, watchdog_reset16_w)
+	AM_RANGE(0x1c0500, 0x1c057f) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* TMNT2 only (1J) unknown, mostly MCU blit offsets */ /* unknown: TMNT2 only (1J), mostly MCU blit offsets */
+	AM_RANGE(0x1c0800, 0x1c081f) AM_WRITE(tmnt2_1c0800_w) AM_BASE(&tmnt2_1c0800)	/* protection device */
+/*	{ 0x1c0800, 0x1c0801, ssriders_protection_r },  protection device */
+	AM_RANGE(0x5a0000, 0x5a001f) AM_READWRITE(K053244_word_noA1_r, K053244_word_noA1_w)
+	AM_RANGE(0x5c0600, 0x5c0603) AM_READ(tmnt2_sound_r)	/* K053260 */
+	AM_RANGE(0x5c0600, 0x5c0601) AM_WRITE(K053260_0_lsb_w)
+	AM_RANGE(0x5c0604, 0x5c0605) AM_WRITE(ssriders_soundkludge_w)
+	AM_RANGE(0x5c0700, 0x5c071f) AM_WRITE(K053251_lsb_w)
+	AM_RANGE(0x600000, 0x603fff) AM_READWRITE(K052109_word_r, K052109_word_w)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ16_START( ssriders_readmem )
-	{ 0x000000, 0x0bffff, MRA16_ROM },
-	{ 0x104000, 0x107fff, MRA16_RAM },	/* main RAM */
-	{ 0x140000, 0x140fff, MRA16_RAM },
-	{ 0x180000, 0x183fff, K053245_scattered_word_r },
-	{ 0x1c0000, 0x1c0001, input_port_0_word_r },
-	{ 0x1c0002, 0x1c0003, input_port_1_word_r },
-	{ 0x1c0004, 0x1c0005, input_port_4_word_r },
-	{ 0x1c0006, 0x1c0007, input_port_5_word_r },
-	{ 0x1c0100, 0x1c0101, input_port_2_word_r },
-	{ 0x1c0102, 0x1c0103, ssriders_eeprom_r },
-	{ 0x1c0400, 0x1c0401, watchdog_reset16_r },
-	{ 0x1c0500, 0x1c057f, MRA16_RAM },	/* TMNT2 only (1J) unknown */
-	{ 0x1c0800, 0x1c0801, ssriders_protection_r },	/* protection device */
-	{ 0x5a0000, 0x5a001f, K053244_word_noA1_r },
-	{ 0x5c0600, 0x5c0603, punkshot_sound_r },	/* K053260 */
-	{ 0x600000, 0x603fff, K052109_word_r },
-MEMORY_END
+static ADDRESS_MAP_START( ssriders_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x0bffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x104000, 0x107fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* main RAM */
+	AM_RANGE(0x140000, 0x140fff) AM_READWRITE(MRA16_RAM, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x180000, 0x183fff) AM_READWRITE(K053245_scattered_word_r, K053245_scattered_word_w) AM_BASE(&spriteram16)
+	AM_RANGE(0x1c0000, 0x1c0001) AM_READ(input_port_0_word_r)
+	AM_RANGE(0x1c0002, 0x1c0003) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x1c0004, 0x1c0005) AM_READ(input_port_4_word_r)
+	AM_RANGE(0x1c0006, 0x1c0007) AM_READ(input_port_5_word_r)
+	AM_RANGE(0x1c0100, 0x1c0101) AM_READ(input_port_2_word_r)
+	AM_RANGE(0x1c0102, 0x1c0103) AM_READ(ssriders_eeprom_r)
+	AM_RANGE(0x1c0200, 0x1c0201) AM_WRITE(ssriders_eeprom_w)	/* EEPROM and gfx control */
+	AM_RANGE(0x1c0300, 0x1c0301) AM_WRITE(ssriders_1c0300_w)
+	AM_RANGE(0x1c0400, 0x1c0401) AM_READWRITE(watchdog_reset16_r, watchdog_reset16_w)
+	AM_RANGE(0x1c0500, 0x1c057f) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* TMNT2 only (1J) unknown */
+	AM_RANGE(0x1c0800, 0x1c0801) AM_READ(ssriders_protection_r)	/* protection device */
+	AM_RANGE(0x1c0800, 0x1c0803) AM_WRITE(ssriders_protection_w)	/* protection device */
+	AM_RANGE(0x5a0000, 0x5a001f) AM_READWRITE(K053244_word_noA1_r, K053244_word_noA1_w)
+	AM_RANGE(0x5c0600, 0x5c0603) AM_READ(punkshot_sound_r)	/* K053260 */
+	AM_RANGE(0x5c0600, 0x5c0601) AM_WRITE(K053260_0_lsb_w)
+	AM_RANGE(0x5c0604, 0x5c0605) AM_WRITE(ssriders_soundkludge_w)
+	AM_RANGE(0x5c0700, 0x5c071f) AM_WRITE(K053251_lsb_w)
+	AM_RANGE(0x600000, 0x603fff) AM_READWRITE(K052109_word_r, K052109_word_w)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE16_START( ssriders_writemem )
-	{ 0x000000, 0x0bffff, MWA16_ROM },
-	{ 0x104000, 0x107fff, MWA16_RAM },	/* main RAM */
-	{ 0x140000, 0x140fff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 },
-	{ 0x180000, 0x183fff, K053245_scattered_word_w, &spriteram16 },
-	{ 0x1c0200, 0x1c0201, ssriders_eeprom_w },	/* EEPROM and gfx control */
-	{ 0x1c0300, 0x1c0301, ssriders_1c0300_w },
-	{ 0x1c0400, 0x1c0401, watchdog_reset16_w },
-	{ 0x1c0500, 0x1c057f, MWA16_RAM },	/* TMNT2 only (1J) unknown */
-	{ 0x1c0800, 0x1c0803, ssriders_protection_w },	/* protection device */
-	{ 0x5a0000, 0x5a001f, K053244_word_noA1_w },
-	{ 0x5c0600, 0x5c0601, K053260_0_lsb_w },
-	{ 0x5c0604, 0x5c0605, ssriders_soundkludge_w },
-	{ 0x5c0700, 0x5c071f, K053251_lsb_w },
-	{ 0x600000, 0x603fff, K052109_word_w },
-MEMORY_END
+static ADDRESS_MAP_START( ssridersbl_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x0bffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x104000, 0x107fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* main RAM */
+	AM_RANGE(0x14c000, 0x14cfff) AM_READWRITE(MRA16_RAM, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x14e700, 0x14e71f) AM_WRITE(K053251_lsb_w)
+	AM_RANGE(0x180000, 0x183fff) AM_READWRITE(K053245_scattered_word_r, K053245_scattered_word_w) AM_BASE(&spriteram16)
+	AM_RANGE(0x184000, 0x18ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x1c0300, 0x1c0301) AM_WRITE(ssriders_1c0300_w)
+	AM_RANGE(0x1c0400, 0x1c0401) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0x5a0000, 0x5a001f) AM_READWRITE(K053244_word_noA1_r, K053244_word_noA1_w)
+	AM_RANGE(0x600000, 0x603fff) AM_READWRITE(K052109_word_r, K052109_word_w)
+	AM_RANGE(0x604020, 0x60402f) AM_WRITE(MWA16_NOP)	/* written every frame */
+	AM_RANGE(0x604200, 0x604201) AM_WRITE(MWA16_NOP)	/* watchdog */
+	AM_RANGE(0x6119e2, 0x6119e3) AM_WRITE(MWA16_NOP)	/* written a lot in some test menus (PC=18204) */
+	AM_RANGE(0xc00000, 0xc00001) AM_READ(input_port_0_word_r)
+	AM_RANGE(0xc00002, 0xc00003) AM_READ(input_port_1_word_r)
+	AM_RANGE(0xc00004, 0xc00005) AM_READ(input_port_4_word_r)
+	AM_RANGE(0xc00006, 0xc00007) AM_READ(input_port_5_word_r)
+	AM_RANGE(0xc00200, 0xc00201) AM_WRITE(ssriders_eeprom_w)	/* EEPROM and gfx control */
+	AM_RANGE(0xc00404, 0xc00405) AM_READ(input_port_2_word_r)
+	AM_RANGE(0xc00406, 0xc00407) AM_READ(ssridersbl_eeprom_r)
+	AM_RANGE(0xc00600, 0xc00601) AM_READWRITE(OKIM6295_status_0_lsb_r, OKIM6295_data_0_lsb_w)
+	AM_RANGE(0x75d288, 0x75d289) AM_READ(MRA16_NOP)	/* read repeatedly in some test menus (PC=181f2)*/
+ADDRESS_MAP_END
 
-static MEMORY_READ16_START( ssridersbl_readmem )
-	{ 0x000000, 0x0bffff, MRA16_ROM },
-	{ 0x104000, 0x107fff, MRA16_RAM },	/* main RAM */
-	{ 0x14c000, 0x14cfff, MRA16_RAM },
-	{ 0x180000, 0x183fff, K053245_scattered_word_r },
-	{ 0x184000, 0x18ffff, MRA16_RAM },
-	{ 0x5a0000, 0x5a001f, K053244_word_noA1_r },
-	{ 0x600000, 0x603fff, K052109_word_r },
-	{ 0xc00000, 0xc00001, input_port_0_word_r },
-	{ 0xc00002, 0xc00003, input_port_1_word_r },
-	{ 0xc00004, 0xc00005, input_port_4_word_r },
-	{ 0xc00006, 0xc00007, input_port_5_word_r },
-	{ 0xc00404, 0xc00405, input_port_2_word_r },
-	{ 0xc00406, 0xc00407, ssridersbl_eeprom_r },
-	{ 0xc00600, 0xc00601, OKIM6295_status_0_lsb_r },
-	{ 0x75d288, 0x75d289, MRA16_NOP },	/* read repeatedly in some test menus (PC=181f2)*/
-MEMORY_END
-
-static MEMORY_WRITE16_START( ssridersbl_writemem )
-	{ 0x000000, 0x0bffff, MWA16_ROM },
-	{ 0x104000, 0x107fff, MWA16_RAM },	/* main RAM */
-	{ 0x14c000, 0x14cfff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 },
-	{ 0x14e700, 0x14e71f, K053251_lsb_w },
-	{ 0x180000, 0x183fff, K053245_scattered_word_w, &spriteram16 },
-	{ 0x184000, 0x18ffff, MWA16_RAM },
-	{ 0x1c0300, 0x1c0301, ssriders_1c0300_w },
-	{ 0x1c0400, 0x1c0401, MWA16_NOP },
-	{ 0x5a0000, 0x5a001f, K053244_word_noA1_w },
-	{ 0x600000, 0x603fff, K052109_word_w },
-	{ 0x604020, 0x60402f, MWA16_NOP },	/* written every frame */
-	{ 0x604200, 0x604201, MWA16_NOP },	/* watchdog */
-	{ 0x6119e2, 0x6119e3, MWA16_NOP },	/* written a lot in some test menus (PC=18204) */
-	{ 0xc00200, 0xc00201, ssriders_eeprom_w },	/* EEPROM and gfx control */
-	{ 0xc00600, 0xc00601, OKIM6295_data_0_lsb_w },
-MEMORY_END
-
-static MEMORY_READ16_START( thndrx2_readmem )
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x100000, 0x103fff, MRA16_RAM },	/* main RAM */
-	{ 0x200000, 0x200fff, MRA16_RAM },
-	{ 0x400000, 0x400003, punkshot_sound_r },	/* K053260 */
-	{ 0x500000, 0x50003f, K054000_lsb_r },
-	{ 0x500200, 0x500201, thndrx2_in0_r },
-	{ 0x500202, 0x500203, thndrx2_eeprom_r },
-	{ 0x600000, 0x607fff, K052109_word_noA12_r },
-	{ 0x700000, 0x700007, K051937_word_r },
-	{ 0x700400, 0x7007ff, K051960_word_r },
-MEMORY_END
-
-static MEMORY_WRITE16_START( thndrx2_writemem )
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x100000, 0x103fff, MWA16_RAM },	/* main RAM */
-	{ 0x200000, 0x200fff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 },
-	{ 0x300000, 0x30001f, K053251_lsb_w },
-	{ 0x400000, 0x400001, K053260_0_lsb_w },
-	{ 0x500000, 0x50003f, K054000_lsb_w },
-	{ 0x500100, 0x500101, thndrx2_eeprom_w },
-	{ 0x500300, 0x500301, MWA16_NOP },	/* watchdog reset? irq enable? */
-	{ 0x600000, 0x607fff, K052109_word_noA12_w },
-	{ 0x700000, 0x700007, K051937_word_w },
-	{ 0x700400, 0x7007ff, K051960_word_w },
-MEMORY_END
+static ADDRESS_MAP_START( thndrx2_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x100000, 0x103fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* main RAM */
+	AM_RANGE(0x200000, 0x200fff) AM_READWRITE(MRA16_RAM, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x300000, 0x30001f) AM_WRITE(K053251_lsb_w)
+	AM_RANGE(0x400000, 0x400003) AM_READ(punkshot_sound_r)	/* K053260 */
+	AM_RANGE(0x400000, 0x400001) AM_WRITE(K053260_0_lsb_w)
+	AM_RANGE(0x500000, 0x50003f) AM_READWRITE(K054000_lsb_r, K054000_lsb_w)
+	AM_RANGE(0x500100, 0x500101) AM_WRITE(thndrx2_eeprom_w)
+	AM_RANGE(0x500200, 0x500201) AM_READ(thndrx2_in0_r)
+	AM_RANGE(0x500202, 0x500203) AM_READ(thndrx2_eeprom_r)
+	AM_RANGE(0x500300, 0x500301) AM_WRITE(MWA16_NOP)	/* watchdog reset? irq enable? */
+	AM_RANGE(0x600000, 0x607fff) AM_READWRITE(K052109_word_noA12_r, K052109_word_noA12_w)
+	AM_RANGE(0x700000, 0x700007) AM_READWRITE(K051937_word_r, K051937_word_w)
+	AM_RANGE(0x700400, 0x7007ff) AM_READWRITE(K051960_word_r, K051960_word_w)
+ADDRESS_MAP_END
 
 
 
-static MEMORY_READ_START( mia_s_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0xa000, 0xa000, soundlatch_r },
-	{ 0xb000, 0xb00d, K007232_read_port_0_r },
-	{ 0xc001, 0xc001, YM2151_status_port_0_r },
-MEMORY_END
+static ADDRESS_MAP_START( mia_s_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM
+	AM_RANGE(0xa000, 0xa000) AM_READ(soundlatch_r)
+	AM_RANGE(0xb000, 0xb00d) AM_READWRITE(K007232_read_port_0_r, K007232_write_port_0_w)
+	AM_RANGE(0xc000, 0xc000) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0xc001, 0xc001) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0xc002, 0xffff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( mia_s_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-	{ 0xb000, 0xb00d, K007232_write_port_0_w },
-	{ 0xc000, 0xc000, YM2151_register_port_0_w },
-	{ 0xc001, 0xc001, YM2151_data_port_0_w },
-MEMORY_END
+static ADDRESS_MAP_START( tmnt_s_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM
+	AM_RANGE(0x9000, 0x9000) AM_READWRITE(tmnt_sres_r, tmnt_sres_w)	/* title music & UPD7759C reset */
+	AM_RANGE(0xa000, 0xa000) AM_READ(soundlatch_r)
+	AM_RANGE(0xb000, 0xb00d) AM_READWRITE(K007232_read_port_0_r, K007232_write_port_0_w)
+	AM_RANGE(0xc000, 0xc000) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0xc001, 0xc001) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0xd000, 0xd000) AM_WRITE(upd7759_0_port_w)
+	AM_RANGE(0xe000, 0xe000) AM_WRITE(upd7759_0_start_w)
+	AM_RANGE(0xf000, 0xf000) AM_READ(upd7759_0_busy_r)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( tmnt_s_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0x9000, 0x9000, tmnt_sres_r },	/* title music & UPD7759C reset */
-	{ 0xa000, 0xa000, soundlatch_r },
-	{ 0xb000, 0xb00d, K007232_read_port_0_r },
-	{ 0xc001, 0xc001, YM2151_status_port_0_r },
-	{ 0xf000, 0xf000, upd7759_0_busy_r },
-MEMORY_END
+static ADDRESS_MAP_START( punkshot_s_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xf000, 0xf7ff) AM_RAM
+	AM_RANGE(0xf800, 0xf800) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0xf801, 0xf801) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0xfa00, 0xfa00) AM_WRITE(sound_arm_nmi_w)
+	AM_RANGE(0xfc00, 0xfc2f) AM_READWRITE(K053260_0_r, K053260_0_w)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( tmnt_s_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-	{ 0x9000, 0x9000, tmnt_sres_w },	/* title music & UPD7759C reset */
-	{ 0xb000, 0xb00d, K007232_write_port_0_w  },
-	{ 0xc000, 0xc000, YM2151_register_port_0_w },
-	{ 0xc001, 0xc001, YM2151_data_port_0_w },
-	{ 0xd000, 0xd000, upd7759_0_port_w },
-	{ 0xe000, 0xe000, upd7759_0_start_w },
-MEMORY_END
+static ADDRESS_MAP_START( lgtnfght_s_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM
+	AM_RANGE(0xa000, 0xa000) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0xa001, 0xa001) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0xc000, 0xc02f) AM_READWRITE(K053260_0_r, K053260_0_w)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( punkshot_s_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0xf000, 0xf7ff, MRA_RAM },
-	{ 0xf801, 0xf801, YM2151_status_port_0_r },
-	{ 0xfc00, 0xfc2f, K053260_0_r },
-MEMORY_END
+static ADDRESS_MAP_START( glfgreat_s_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xf000, 0xf7ff) AM_RAM
+	AM_RANGE(0xf800, 0xf82f) AM_READWRITE(K053260_0_r, K053260_0_w)
+	AM_RANGE(0xfa00, 0xfa00) AM_WRITE(sound_arm_nmi_w)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( punkshot_s_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0xf000, 0xf7ff, MWA_RAM },
-	{ 0xf800, 0xf800, YM2151_register_port_0_w },
-	{ 0xf801, 0xf801, YM2151_data_port_0_w },
-	{ 0xfa00, 0xfa00, sound_arm_nmi_w },
-	{ 0xfc00, 0xfc2f, K053260_0_w },
-MEMORY_END
+static ADDRESS_MAP_START( ssriders_s_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xefff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xf000, 0xf7ff) AM_RAM
+	AM_RANGE(0xf800, 0xf800) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0xf801, 0xf801) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0xfa00, 0xfa2f) AM_READWRITE(K053260_0_r, K053260_0_w)
+	AM_RANGE(0xfc00, 0xfc00) AM_WRITE(sound_arm_nmi_w)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( lgtnfght_s_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0xa001, 0xa001, YM2151_status_port_0_r },
-	{ 0xc000, 0xc02f, K053260_0_r },
-MEMORY_END
+static ADDRESS_MAP_START( thndrx2_s_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xefff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xf000, 0xf7ff) AM_RAM
+	AM_RANGE(0xf800, 0xf800) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0xf801, 0xf801) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0xf811, 0xf811) AM_WRITE(YM2151_data_port_0_w)	/* mirror */
+	AM_RANGE(0xfa00, 0xfa00) AM_WRITE(sound_arm_nmi_w)
+	AM_RANGE(0xfc00, 0xfc2f) AM_READWRITE(K053260_0_r, K053260_0_w)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( lgtnfght_s_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-	{ 0xa000, 0xa000, YM2151_register_port_0_w },
-	{ 0xa001, 0xa001, YM2151_data_port_0_w },
-	{ 0xc000, 0xc02f, K053260_0_w },
-MEMORY_END
-
-static MEMORY_READ_START( glfgreat_s_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0xf000, 0xf7ff, MRA_RAM },
-	{ 0xf800, 0xf82f, K053260_0_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( glfgreat_s_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0xf000, 0xf7ff, MWA_RAM },
-	{ 0xf800, 0xf82f, K053260_0_w },
-	{ 0xfa00, 0xfa00, sound_arm_nmi_w },
-MEMORY_END
-
-static MEMORY_READ_START( ssriders_s_readmem )
-	{ 0x0000, 0xefff, MRA_ROM },
-	{ 0xf000, 0xf7ff, MRA_RAM },
-	{ 0xf801, 0xf801, YM2151_status_port_0_r },
-	{ 0xfa00, 0xfa2f, K053260_0_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( ssriders_s_writemem )
-	{ 0x0000, 0xefff, MWA_ROM },
-	{ 0xf000, 0xf7ff, MWA_RAM },
-	{ 0xf800, 0xf800, YM2151_register_port_0_w },
-	{ 0xf801, 0xf801, YM2151_data_port_0_w },
-	{ 0xfa00, 0xfa2f, K053260_0_w },
-	{ 0xfc00, 0xfc00, sound_arm_nmi_w },
-MEMORY_END
-
-static MEMORY_READ_START( thndrx2_s_readmem )
-	{ 0x0000, 0xefff, MRA_ROM },
-	{ 0xf000, 0xf7ff, MRA_RAM },
-	{ 0xf801, 0xf801, YM2151_status_port_0_r },
-	{ 0xfc00, 0xfc2f, K053260_0_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( thndrx2_s_writemem )
-	{ 0x0000, 0xefff, MWA_ROM },
-	{ 0xf000, 0xf7ff, MWA_RAM },
-	{ 0xf800, 0xf800, YM2151_register_port_0_w },
-	{ 0xf801, 0xf801, YM2151_data_port_0_w },
-	{ 0xf811, 0xf811, YM2151_data_port_0_w },	/* mirror */
-	{ 0xfa00, 0xfa00, sound_arm_nmi_w },
-	{ 0xfc00, 0xfc2f, K053260_0_w },
-MEMORY_END
-
-static READ_HANDLER( K054539_0_ctrl_r )
+static READ8_HANDLER( K054539_0_ctrl_r )
 {
 	return K054539_0_r(0x200+offset);
 }
-static WRITE_HANDLER( K054539_0_ctrl_w )
+static WRITE8_HANDLER( K054539_0_ctrl_w )
 {
 	K054539_0_w(0x200+offset,data);
 }
 
-static MEMORY_READ_START( prmrsocr_s_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xc000, 0xdfff, MRA_RAM },
-	{ 0xe000, 0xe0ff, K054539_0_r },
-	{ 0xe100, 0xe12f, K054539_0_ctrl_r },
-	{ 0xf002, 0xf002, soundlatch_r },
-	{ 0xf003, 0xf003, soundlatch2_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( prmrsocr_s_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xdfff, MWA_RAM },
-	{ 0xe000, 0xe0ff, K054539_0_w },
-	{ 0xe100, 0xe12f, K054539_0_ctrl_w },
-	{ 0xf000, 0xf000, soundlatch3_w },
-	{ 0xf800, 0xf800, prmrsocr_s_bankswitch_w },
-MEMORY_END
+static ADDRESS_MAP_START( prmrsocr_s_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0xc000, 0xdfff) AM_RAM
+	AM_RANGE(0xe000, 0xe0ff) AM_READWRITE(K054539_0_r, K054539_0_w)
+	AM_RANGE(0xe100, 0xe12f) AM_READWRITE(K054539_0_ctrl_r, K054539_0_ctrl_w)
+	AM_RANGE(0xf000, 0xf000) AM_WRITE(soundlatch3_w)
+	AM_RANGE(0xf002, 0xf002) AM_READ(soundlatch_r)
+	AM_RANGE(0xf003, 0xf003) AM_READ(soundlatch2_r)
+	AM_RANGE(0xf800, 0xf800) AM_WRITE(prmrsocr_s_bankswitch_w)
+ADDRESS_MAP_END
 
 
 
@@ -2504,7 +2330,7 @@ static MACHINE_DRIVER_START( cuebrckj )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 8000000)	/* 8 MHz */
-	MDRV_CPU_MEMORY(cuebrckj_readmem,cuebrckj_writemem)
+	MDRV_CPU_PROGRAM_MAP(cuebrckj_map, 0)
 	MDRV_CPU_VBLANK_INT(cbj_interrupt,10)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -2528,12 +2354,12 @@ static MACHINE_DRIVER_START( mia )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 8000000)	/* 8 MHz */
-	MDRV_CPU_MEMORY(mia_readmem,mia_writemem)
+	MDRV_CPU_PROGRAM_MAP(mia_map, 0)
 	MDRV_CPU_VBLANK_INT(irq5_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 3.579545 MHz */
-	MDRV_CPU_MEMORY(mia_s_readmem,mia_s_writemem)
+	MDRV_CPU_PROGRAM_MAP(mia_s_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -2557,12 +2383,12 @@ static MACHINE_DRIVER_START( tmnt )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 8000000)	/* 8 MHz */
-	MDRV_CPU_MEMORY(tmnt_readmem,tmnt_writemem)
+	MDRV_CPU_PROGRAM_MAP(tmnt_map, 0)
 	MDRV_CPU_VBLANK_INT(irq5_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 3.579545 MHz */
-	MDRV_CPU_MEMORY(tmnt_s_readmem,tmnt_s_writemem)
+	MDRV_CPU_PROGRAM_MAP(tmnt_s_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -2590,12 +2416,12 @@ static MACHINE_DRIVER_START( punkshot )
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 12000000)	/* CPU is 68000/12, but this doesn't necessarily mean it's */
 									/* running at 12MHz. TMNT uses 8MHz */
-	MDRV_CPU_MEMORY(punkshot_readmem,punkshot_writemem)
+	MDRV_CPU_PROGRAM_MAP(punkshot_map, 0)
 	MDRV_CPU_VBLANK_INT(punkshot_interrupt,1)
 
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 3.579545 MHz */
-	MDRV_CPU_MEMORY(punkshot_s_readmem,punkshot_s_writemem)
+	MDRV_CPU_PROGRAM_MAP(punkshot_s_map, 0)
 								/* NMIs are generated by the 053260 */
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -2619,12 +2445,12 @@ static MACHINE_DRIVER_START( lgtnfght )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 12000000)	/* 12 MHz */
-	MDRV_CPU_MEMORY(lgtnfght_readmem,lgtnfght_writemem)
+	MDRV_CPU_PROGRAM_MAP(lgtnfght_map, 0)
 	MDRV_CPU_VBLANK_INT(lgtnfght_interrupt,1)
 
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 3.579545 MHz */
-	MDRV_CPU_MEMORY(lgtnfght_s_readmem,lgtnfght_s_writemem)
+	MDRV_CPU_PROGRAM_MAP(lgtnfght_s_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -2649,12 +2475,12 @@ static MACHINE_DRIVER_START( detatwin )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 16000000)	/* 16 MHz */
-	MDRV_CPU_MEMORY(detatwin_readmem,detatwin_writemem)
+	MDRV_CPU_PROGRAM_MAP(detatwin_map, 0)
 	MDRV_CPU_VBLANK_INT(punkshot_interrupt,1)
 
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* ????? */
-	MDRV_CPU_MEMORY(ssriders_s_readmem,ssriders_s_writemem)
+	MDRV_CPU_PROGRAM_MAP(ssriders_s_map, 0)
 								/* NMIs are generated by the 053260 */
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -2701,12 +2527,12 @@ static MACHINE_DRIVER_START( glfgreat )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 12000000)	/* ? */
-	MDRV_CPU_MEMORY(glfgreat_readmem,glfgreat_writemem)
+	MDRV_CPU_PROGRAM_MAP(glfgreat_map, 0)
 	MDRV_CPU_VBLANK_INT(lgtnfght_interrupt,1)
 
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* ? */
-	MDRV_CPU_MEMORY(glfgreat_s_readmem,glfgreat_s_writemem)
+	MDRV_CPU_PROGRAM_MAP(glfgreat_s_map, 0)
 								/* NMIs are generated by the 053260 */
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -2729,7 +2555,7 @@ MACHINE_DRIVER_END
 
 static void sound_nmi(void)
 {
-	cpu_set_nmi_line(1, PULSE_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_NMI, PULSE_LINE);
 }
 
 static struct K054539interface k054539_interface =
@@ -2746,12 +2572,12 @@ static MACHINE_DRIVER_START( prmrsocr )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 12000000)	/* ? */
-	MDRV_CPU_MEMORY(prmrsocr_readmem,prmrsocr_writemem)
+	MDRV_CPU_PROGRAM_MAP(prmrsocr_map, 0)
 	MDRV_CPU_VBLANK_INT(lgtnfght_interrupt,1)
 
 	MDRV_CPU_ADD(Z80, 8000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* ? */
-	MDRV_CPU_MEMORY(prmrsocr_s_readmem,prmrsocr_s_writemem)
+	MDRV_CPU_PROGRAM_MAP(prmrsocr_s_map, 0)
 								/* NMIs are generated by the 054539 */
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -2778,7 +2604,7 @@ static MACHINE_DRIVER_START( tmnt2 ) /***/
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 16000000)	/* 16 MHz */
-	MDRV_CPU_MEMORY(tmnt2_readmem,tmnt2_writemem)
+	MDRV_CPU_PROGRAM_MAP(tmnt2_map, 0)
 	MDRV_CPU_VBLANK_INT(punkshot_interrupt,1)
 
 	MDRV_CPU_ADD(Z80, 8000000)
@@ -2787,7 +2613,7 @@ static MACHINE_DRIVER_START( tmnt2 ) /***/
 						/* without the wait, they cannot run on 8MHz.                    */
 						/* We are not emulating the wait state, so the ROM test ends at  */
 						/* 02 instead of 00. */
-	MDRV_CPU_MEMORY(ssriders_s_readmem,ssriders_s_writemem)
+	MDRV_CPU_PROGRAM_MAP(ssriders_s_map, 0)
 								/* NMIs are generated by the 053260 */
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -2814,12 +2640,12 @@ static MACHINE_DRIVER_START( ssriders )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 16000000)	/* 16 MHz */
-	MDRV_CPU_MEMORY(ssriders_readmem,ssriders_writemem)
+	MDRV_CPU_PROGRAM_MAP(ssriders_map, 0)
 	MDRV_CPU_VBLANK_INT(punkshot_interrupt,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* ????? makes the ROM test sync */
-	MDRV_CPU_MEMORY(ssriders_s_readmem,ssriders_s_writemem)
+	MDRV_CPU_PROGRAM_MAP(ssriders_s_map, 0)
 								/* NMIs are generated by the 053260 */
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -2846,7 +2672,7 @@ static MACHINE_DRIVER_START( ssridersbl )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 16000000)	/* 16 MHz */
-	MDRV_CPU_MEMORY(ssridersbl_readmem,ssridersbl_writemem)
+	MDRV_CPU_PROGRAM_MAP(ssridersbl_map, 0)
 	MDRV_CPU_VBLANK_INT(irq4_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -2872,12 +2698,12 @@ static MACHINE_DRIVER_START( thndrx2 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 12000000)	/* 12 MHz */
-	MDRV_CPU_MEMORY(thndrx2_readmem,thndrx2_writemem)
+	MDRV_CPU_PROGRAM_MAP(thndrx2_map, 0)
 	MDRV_CPU_VBLANK_INT(punkshot_interrupt,1)
 
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* ????? */
-	MDRV_CPU_MEMORY(thndrx2_s_readmem,thndrx2_s_writemem)
+	MDRV_CPU_PROGRAM_MAP(thndrx2_s_map, 0)
 								/* NMIs are generated by the 053260 */
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -4108,3 +3934,25 @@ GAME( 1991, thndrx2a, thndrx2,  thndrx2,  thndrx2,  gfx,      ROT0,  "Konami", "
 
 GAME( 1993, prmrsocr, 0,        prmrsocr, prmrsocr, glfgreat, ROT0,  "Konami", "Premier Soccer (Europe ver. EAB)" )
 GAME( 1993, prmrsocj, prmrsocr, prmrsocr, prmrsocr, glfgreat, ROT0,  "Konami", "Premier Soccer (Japan ver. JAB)" )
+
+
+static void tmnt_driver_statics_register(void)
+{
+	state_save_register_int("tmnt", 0, "detatwin_coin_r_toggle", &detatwin_coin_r_toggle);
+	state_save_register_int("tmnt", 0, "ssriders_eeprom_r_toggle", &ssriders_eeprom_r_toggle);
+	state_save_register_int("tmnt", 0, "ssridersbl_eeprom_r_toggle", &ssridersbl_eeprom_r_toggle);
+	state_save_register_int("tmnt", 0, "thndrx2_eeprom_r_toggle", &thndrx2_eeprom_r_toggle);
+	state_save_register_int("tmnt", 0, "thndrx2_eeprom_w_last", &thndrx2_eeprom_w_last);
+}
+
+
+void tmnt_driver_register_state(void)
+{
+	state_save_register_int("tmnt", 0, "soundlatch", &tmnt_soundlatch);
+	state_save_register_int("tmnt", 0, "cbj_snd_irqlatch", &cbj_snd_irqlatch);
+	state_save_register_int("tmnt", 0, "cbj_nvram_bank", &cbj_nvram_bank);
+	state_save_register_UINT16("tmnt", 0, "cbj_nvram", cbj_nvram, 0x400*0x20);
+	state_save_register_int("tmnt", 0, "init_eeprom_count", &init_eeprom_count);
+	memory_configure_bank(1, 0, (memory_region_length(REGION_CPU2) - 0x10000) / 0x4000, memory_region(REGION_CPU2) + 0x10000, 0x4000);
+	tmnt_driver_statics_register();
+}

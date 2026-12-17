@@ -94,7 +94,7 @@ static UINT8 sound_data;
  *
  *************************************/
 
-static WRITE_HANDLER( nmi_enable_w )
+static WRITE8_HANDLER( nmi_enable_w )
 {
 	nmi_enable = data;
 }
@@ -103,7 +103,7 @@ static WRITE_HANDLER( nmi_enable_w )
 static INTERRUPT_GEN( main_nmi_gen )
 {
 	if (nmi_enable)
-		cpu_set_irq_line(0, IRQ_LINE_NMI, PULSE_LINE);
+		cpunum_set_input_line(0, INPUT_LINE_NMI, PULSE_LINE);
 }
 
 
@@ -117,25 +117,25 @@ static INTERRUPT_GEN( main_nmi_gen )
 static void delayed_sound_w(int param)
 {
 	sound_data = param;
-	cpu_set_irq_line(1, 0, ASSERT_LINE);
+	cpunum_set_input_line(1, 0, ASSERT_LINE);
 }
 
 
-static WRITE_HANDLER( sound_data_w )
+static WRITE8_HANDLER( sound_data_w )
 {
 	timer_set(TIME_NOW, data, delayed_sound_w);
 }
 
 
-static READ_HANDLER( sound_data_r )
+static READ8_HANDLER( sound_data_r )
 {
 	return sound_data;
 }
 
 
-static WRITE_HANDLER( sound_irq_ack_w )
+static WRITE8_HANDLER( sound_irq_ack_w )
 {
-	cpu_set_irq_line(1, 0, CLEAR_LINE);
+	cpunum_set_input_line(1, 0, CLEAR_LINE);
 }
 
 
@@ -146,7 +146,7 @@ static WRITE_HANDLER( sound_irq_ack_w )
  *
  *************************************/
 
-static WRITE_HANDLER( coin_lock_w )
+static WRITE8_HANDLER( coin_lock_w )
 {
 	/* cleared when 9 credits are hit, but never reset! */
 /*	coin_lockout_global_w(~data & 1); */
@@ -160,43 +160,34 @@ static WRITE_HANDLER( coin_lock_w )
  *
  *************************************/
 
-static MEMORY_READ_START( main_readmem )
-    { 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0x8800, 0x8bff, MRA_RAM },
-	{ 0x9000, 0x97ff, MRA_RAM },
-	{ 0x9800, 0x983f, MRA_RAM },
-	{ 0x9840, 0x987f, MRA_RAM },
-	{ 0x9880, 0x9bff, MRA_RAM },
-	{ 0xa000, 0xa000, input_port_0_r },
-	{ 0xa800, 0xa800, input_port_1_r },
-	{ 0xb000, 0xb000, input_port_2_r },
-	{ 0xc000, 0xefff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( main_writemem )
-    { 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-	{ 0x8800, 0x8bff, suprridr_bgram_w, &suprridr_bgram },
-	{ 0x9000, 0x97ff, suprridr_fgram_w, &suprridr_fgram },
-	{ 0x9800, 0x983f, MWA_RAM },
-	{ 0x9840, 0x987f, MWA_RAM, &spriteram },
-	{ 0x9880, 0x9bff, MWA_RAM },
-	{ 0xb000, 0xb000, nmi_enable_w },
-	{ 0xb002, 0xb003, coin_lock_w },
-	{ 0xb006, 0xb006, suprridr_flipx_w },
-	{ 0xb007, 0xb007, suprridr_flipy_w },
-	{ 0xb800, 0xb800, sound_data_w },
-	{ 0xc801, 0xc801, suprridr_fgdisable_w },
-	{ 0xc802, 0xc802, suprridr_fgscrolly_w },
-	{ 0xc804, 0xc804, suprridr_bgscrolly_w },
-	{ 0xc000, 0xefff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( main_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+    AM_RANGE(0x8000, 0x87ff) AM_RAM
+    AM_RANGE(0x8800, 0x8bff) AM_READWRITE(MRA8_RAM, suprridr_bgram_w) AM_BASE(&suprridr_bgram)
+    AM_RANGE(0x9000, 0x97ff) AM_READWRITE(MRA8_RAM, suprridr_fgram_w) AM_BASE(&suprridr_fgram)
+    AM_RANGE(0x9800, 0x983f) AM_RAM
+    AM_RANGE(0x9840, 0x987f) AM_RAM AM_BASE(&spriteram)
+    AM_RANGE(0x9880, 0x9bff) AM_RAM
+	AM_RANGE(0xa000, 0xa000) AM_READ(input_port_0_r)
+	AM_RANGE(0xa800, 0xa800) AM_READ(input_port_1_r)
+    AM_RANGE(0xb000, 0xb000) AM_READWRITE(input_port_2_r, nmi_enable_w)
+	AM_RANGE(0xb002, 0xb003) AM_WRITE(coin_lock_w)
+	AM_RANGE(0xb006, 0xb006) AM_WRITE(suprridr_flipx_w)
+	AM_RANGE(0xb007, 0xb007) AM_WRITE(suprridr_flipy_w)
+	AM_RANGE(0xb800, 0xb800) AM_WRITE(sound_data_w)
+	AM_RANGE(0xc801, 0xc801) AM_WRITE(suprridr_fgdisable_w)
+	AM_RANGE(0xc802, 0xc802) AM_WRITE(suprridr_fgscrolly_w)
+	AM_RANGE(0xc804, 0xc804) AM_WRITE(suprridr_bgscrolly_w)
+    AM_RANGE(0xc000, 0xefff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+    AM_RANGE(0xb001, 0xb001) AM_WRITE(MWA8_RAM)
+    AM_RANGE(0xb004, 0xb005) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
-static PORT_READ_START( main_readport )
-    { 0x00, 0x00, watchdog_reset_r },
-PORT_END
+static ADDRESS_MAP_START( main_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+    AM_RANGE(0x00, 0x00) AM_READ(watchdog_reset_r)
+ADDRESS_MAP_END
 
 
 
@@ -206,29 +197,20 @@ PORT_END
  *
  *************************************/
 
-static MEMORY_READ_START( sound_readmem )
-    { 0x0000, 0x0fff, MRA_ROM },
-	{ 0x3800, 0x3bff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-    { 0x0000, 0x0fff, MWA_ROM },
-	{ 0x3800, 0x3bff, MWA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x0fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+    AM_RANGE(0x3800, 0x3bff) AM_RAM
+ADDRESS_MAP_END
 
 
-static PORT_READ_START( sound_readport )
-    { 0x8d, 0x8d, AY8910_read_port_0_r },
-	{ 0x8f, 0x8f, AY8910_read_port_1_r },
-PORT_END
-
-static PORT_WRITE_START( sound_writeport )
-    { 0x00, 0x00, sound_irq_ack_w },
-	{ 0x8c, 0x8c, AY8910_control_port_0_w },
-	{ 0x8d, 0x8d, AY8910_write_port_0_w },
-	{ 0x8e, 0x8e, AY8910_control_port_1_w },
-	{ 0x8f, 0x8f, AY8910_write_port_1_w },
-PORT_END
+static ADDRESS_MAP_START( sound_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+    AM_RANGE(0x00, 0x00) AM_WRITE(sound_irq_ack_w)
+	AM_RANGE(0x8c, 0x8c) AM_WRITE(AY8910_control_port_0_w)
+    AM_RANGE(0x8d, 0x8d) AM_READWRITE(AY8910_read_port_0_r, AY8910_write_port_0_w)
+	AM_RANGE(0x8e, 0x8e) AM_WRITE(AY8910_control_port_1_w)
+    AM_RANGE(0x8f, 0x8f) AM_READWRITE(AY8910_read_port_1_r, AY8910_write_port_1_w)
+ADDRESS_MAP_END
 
 
 
@@ -352,14 +334,14 @@ static MACHINE_DRIVER_START( suprridr )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 10000000/4)		/* just a guess */
-	MDRV_CPU_MEMORY(main_readmem, main_writemem)
-	MDRV_CPU_PORTS(main_readport,0)
+	MDRV_CPU_PROGRAM_MAP(main_map, 0)
+	MDRV_CPU_IO_MAP(main_portmap,0)
 	MDRV_CPU_VBLANK_INT(main_nmi_gen,1)
 	
 	MDRV_CPU_ADD(Z80, 10000000/4)		/* just a guess */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem, sound_writemem)
-	MDRV_CPU_PORTS(sound_readport, sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
+	MDRV_CPU_IO_MAP(sound_portmap, 0)
 	
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)

@@ -5,6 +5,7 @@
 *************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "cpu/m6502/m6502.h"
 #include "machine/6821pia.h"
 #include "sound/hc55516.h"
@@ -114,9 +115,9 @@ static double freq_to_step;
 
 static void exidy_irq(int state);
 
-WRITE_HANDLER(victory_sound_response_w);
-WRITE_HANDLER(victory_sound_irq_clear_w);
-WRITE_HANDLER(victory_main_ack_w);
+WRITE8_HANDLER(victory_sound_response_w);
+WRITE8_HANDLER(victory_sound_irq_clear_w);
+WRITE8_HANDLER(victory_main_ack_w);
 
 /* PIA 0 */
 static struct pia6821_interface pia_0_intf =
@@ -150,9 +151,9 @@ static struct pia6821_interface victory_pia_0_intf =
  *
  *************************************/
 
-static INLINE void update_irq_state(void)
+INLINE void update_irq_state(void)
 {
-	cpu_set_irq_line(1, M6502_IRQ_LINE, (pia_irq_state | riot_irq_state) ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1, M6502_IRQ_LINE, (pia_irq_state | riot_irq_state) ? ASSERT_LINE : CLEAR_LINE);
 }
 
 
@@ -170,7 +171,7 @@ static void exidy_irq(int state)
  *
  *************************************/
 
-static INLINE void sh6840_apply_clock(struct sh6840_timer_channel *t, int clocks)
+INLINE void sh6840_apply_clock(struct sh6840_timer_channel *t, int clocks)
 {
 	/* dual 8-bit case */
 	if (t->cr & 0x04)
@@ -225,7 +226,7 @@ static INLINE void sh6840_apply_clock(struct sh6840_timer_channel *t, int clocks
  *
  *************************************/
 
-static INLINE int sh6840_update_noise(int clocks)
+INLINE int sh6840_update_noise(int clocks)
 {
 	UINT8 history = sh6840_noise_history;
 	int noise_clocks = 0;
@@ -413,6 +414,38 @@ static int common_start(void)
 	if (Machine->sample_rate != 0)
 		freq_to_step = (double)(1 << 24) / (double)Machine->sample_rate;
 
+	state_save_register_UINT8("exidy_snd", 0, "pia_irq_state", &pia_irq_state, 1);
+	state_save_register_UINT8("exidy_snd", 0, "riot_irq_state", &riot_irq_state, 1);
+	state_save_register_UINT8("exidy_snd", 0, "riot_irq_flag", &riot_irq_flag, 1);
+	state_save_register_UINT8("exidy_snd", 0, "riot_timer_irq_enable", &riot_timer_irq_enable, 1);
+	state_save_register_UINT8("exidy_snd", 0, "riot_PA7_irq_enable", &riot_PA7_irq_enable, 1);
+	state_save_register_UINT8("exidy_snd", 0, "riot_porta_data", &riot_porta_data, 1);
+	state_save_register_UINT8("exidy_snd", 0, "riot_porta_ddr", &riot_porta_ddr, 1);
+	state_save_register_UINT8("exidy_snd", 0, "riot_portb_data", &riot_portb_data, 1);
+	state_save_register_UINT8("exidy_snd", 0, "riot_portb_ddr", &riot_portb_ddr, 1);
+	state_save_register_double("exidy_snd", 0, "riot_interval", &riot_interval, 1);
+	state_save_register_UINT8("exidy_snd", 0, "riot_state", &riot_state, 1);
+	for (i = 0; i < 3; i++)
+	{
+		state_save_register_UINT8("exidy_6840", i, "cr", &sh6840_timer[i].cr, 1);
+		state_save_register_UINT8("exidy_6840", i, "state", &sh6840_timer[i].state, 1);
+		state_save_register_UINT8("exidy_6840", i, "leftovers", &sh6840_timer[i].leftovers, 1);
+		state_save_register_UINT16("exidy_6840", i, "timer", &sh6840_timer[i].timer, 1);
+		state_save_register_UINT32("exidy_6840", i, "clocks", &sh6840_timer[i].clocks, 1);
+		state_save_register_UINT16("exidy_6840", i, "counter", &sh6840_timer[i].counter.w, 1);
+		state_save_register_UINT8("exidy_8253", i, "clstate", &sh8253_timer[i].clstate, 1);
+		state_save_register_UINT8("exidy_8253", i, "enable", &sh8253_timer[i].enable, 1);
+		state_save_register_UINT16("exidy_8253", i, "count", &sh8253_timer[i].count, 1);
+		state_save_register_UINT32("exidy_8253", i, "step", &sh8253_timer[i].step, 1);
+		state_save_register_UINT32("exidy_8253", i, "fraction", &sh8253_timer[i].fraction, 1);
+	}
+	state_save_register_INT16("exidy_snd", 0, "sh6840_volume", sh6840_volume, 3);
+	state_save_register_UINT8("exidy_snd", 0, "sh6840_MSB", &sh6840_MSB, 1);
+	state_save_register_UINT8("exidy_snd", 0, "sh6840_noise_state", &sh6840_noise_state, 1);
+	state_save_register_UINT8("exidy_snd", 0, "sh6840_noise_history", &sh6840_noise_history, 1);
+	state_save_register_UINT32("exidy_snd", 0, "sh6840_clock_count", &sh6840_clock_count, 1);
+	state_save_register_UINT8("exidy_snd", 0, "sfxctrl", &exidy_sfxctrl, 1);
+
 	return 0;
 }
 
@@ -473,7 +506,7 @@ static void riot_interrupt(int parm)
  *
  *************************************/
 
-WRITE_HANDLER( exidy_shriot_w )
+WRITE8_HANDLER( exidy_shriot_w )
 {
 	/* mask to the low 7 bits */
 	offset &= 0x7f;
@@ -485,7 +518,7 @@ WRITE_HANDLER( exidy_shriot_w )
 		{
 			case 0:	/* port A */
 				if (has_hc55516)
-					cpu_set_reset_line(2, (data & 0x10) ? CLEAR_LINE : ASSERT_LINE);
+					cpunum_set_input_line(2, INPUT_LINE_RESET, (data & 0x10) ? CLEAR_LINE : ASSERT_LINE);
 				riot_porta_data = (riot_porta_data & ~riot_porta_ddr) | (data & riot_porta_ddr);
 				break;
 
@@ -551,7 +584,7 @@ WRITE_HANDLER( exidy_shriot_w )
  *
  *************************************/
 
-READ_HANDLER( exidy_shriot_r )
+READ8_HANDLER( exidy_shriot_r )
 {
 	/* mask to the low 7 bits */
 	offset &= 0x7f;
@@ -623,7 +656,7 @@ READ_HANDLER( exidy_shriot_r )
  *
  *************************************/
 
-WRITE_HANDLER( exidy_sh8253_w )
+WRITE8_HANDLER( exidy_sh8253_w )
 {
 	int chan;
 
@@ -660,7 +693,7 @@ WRITE_HANDLER( exidy_sh8253_w )
 }
 
 
-READ_HANDLER( exidy_sh8253_r )
+READ8_HANDLER( exidy_sh8253_r )
 {
   log_cb(RETRO_LOG_DEBUG, LOGPRE "8253(R): %x\n",offset);
 	return 0;
@@ -674,14 +707,14 @@ READ_HANDLER( exidy_sh8253_r )
  *
  *************************************/
 
-READ_HANDLER( exidy_sh6840_r )
+READ8_HANDLER( exidy_sh6840_r )
 {
     log_cb(RETRO_LOG_DEBUG, LOGPRE "6840R %x\n",offset);
     return 0;
 }
 
 
-WRITE_HANDLER( exidy_sh6840_w )
+WRITE8_HANDLER( exidy_sh6840_w )
 {
 	/* force an update of the stream */
 	stream_update(exidy_stream, 0);
@@ -731,7 +764,7 @@ WRITE_HANDLER( exidy_sh6840_w )
  *
  *************************************/
 
-WRITE_HANDLER( exidy_sfxctrl_w )
+WRITE8_HANDLER( exidy_sfxctrl_w )
 {
 	stream_update(exidy_stream, 0);
 
@@ -758,7 +791,7 @@ WRITE_HANDLER( exidy_sfxctrl_w )
  *
  *************************************/
 
-WRITE_HANDLER( mtrap_voiceio_w )
+WRITE8_HANDLER( mtrap_voiceio_w )
 {
     if (!(offset & 0x10))
     {
@@ -770,7 +803,7 @@ WRITE_HANDLER( mtrap_voiceio_w )
 }
 
 
-READ_HANDLER( mtrap_voiceio_r )
+READ8_HANDLER( mtrap_voiceio_r )
 {
 	if (!(offset & 0x80))
 	{

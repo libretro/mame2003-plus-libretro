@@ -13,6 +13,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "cpu/i8x41/i8x41.h"
 
 extern unsigned char *tnzs_sharedram;
@@ -38,9 +39,11 @@ static int mcu_initializing,mcu_coinage_init,mcu_command,mcu_readcredits;
 static int mcu_reportcoin;
 static unsigned char mcu_coinage[4];
 static unsigned char mcu_coinsA,mcu_coinsB,mcu_credits;
+static int insertcoin;
+void tnzs_driver_register_state(void);
 
 
-static READ_HANDLER( mcu_tnzs_r )
+static READ8_HANDLER( mcu_tnzs_r )
 {
 	unsigned char data;
 
@@ -60,7 +63,7 @@ static READ_HANDLER( mcu_tnzs_r )
 	return data;
 }
 
-static WRITE_HANDLER( mcu_tnzs_w )
+static WRITE8_HANDLER( mcu_tnzs_w )
 {
 /*	log_cb(RETRO_LOG_DEBUG, LOGPRE "PC %04x: write %02x to mcu $c00%01x\n", activecpu_get_previouspc(), data, offset);*/
 
@@ -71,7 +74,7 @@ static WRITE_HANDLER( mcu_tnzs_w )
 }
 
 
-READ_HANDLER( tnzs_port1_r )
+READ8_HANDLER( tnzs_port1_r )
 {
 	int data = 0;
 
@@ -88,7 +91,7 @@ READ_HANDLER( tnzs_port1_r )
 	return data;
 }
 
-READ_HANDLER( tnzs_port2_r )
+READ8_HANDLER( tnzs_port2_r )
 {
 	int data = input_port_4_r(0);
 
@@ -97,7 +100,7 @@ READ_HANDLER( tnzs_port2_r )
 	return data;
 }
 
-WRITE_HANDLER( tnzs_port2_w )
+WRITE8_HANDLER( tnzs_port2_w )
 {
 /*	log_cb(RETRO_LOG_DEBUG, LOGPRE "I8742:%04x  Write %02x to port 2\n", activecpu_get_previouspc(), data); */
 
@@ -110,7 +113,7 @@ WRITE_HANDLER( tnzs_port2_w )
 }
 
 
-READ_HANDLER( arknoid2_sh_f000_r )
+READ8_HANDLER( arknoid2_sh_f000_r )
 {
 	int val;
 
@@ -145,7 +148,6 @@ static void mcu_reset(void)
 
 static void mcu_handle_coins(int coin)
 {
-	static int insertcoin;
 
 	/* The coin inputs and coin counters are managed by the i8742 mcu. */
 	/* Here we simulate it. */
@@ -213,7 +215,7 @@ static void mcu_handle_coins(int coin)
 }
 
 
-static READ_HANDLER( mcu_arknoid2_r )
+static READ8_HANDLER( mcu_arknoid2_r )
 {
 	const char *mcu_startup = "\x55\xaa\x5a";
 
@@ -275,11 +277,11 @@ static READ_HANDLER( mcu_arknoid2_r )
 	}
 }
 
-static WRITE_HANDLER( mcu_arknoid2_w )
+static WRITE8_HANDLER( mcu_arknoid2_w )
 {
 	if (offset == 0)
 	{
-/*		log_cb(RETRO_LOG_DEBUG, LOGPRE "PC %04x (re %04x): write %02x to mcu %04x\n", activecpu_get_pc(), cpu_geturnpc(), data, 0xc000 + offset);*/
+/*		log_cb(RETRO_LOG_DEBUG, LOGPRE "PC %04x: write %02x to mcu %04x\n", activecpu_get_pc(), data, 0xc000 + offset);*/
 		if (mcu_command == 0x41)
 		{
 			mcu_credits = (mcu_credits + data) & 0xff;
@@ -296,7 +298,7 @@ static WRITE_HANDLER( mcu_arknoid2_w )
 		0x80: release coin lockout (issued only in test mode)
 		during initialization, a sequence of 4 bytes sets coin/credit settings
 		*/
-/*		log_cb(RETRO_LOG_DEBUG, LOGPRE "PC %04x (re %04x): write %02x to mcu %04x\n", activecpu_get_pc(), cpu_geturnpc(), data, 0xc000 + offset);*/
+/*		log_cb(RETRO_LOG_DEBUG, LOGPRE "PC %04x: write %02x to mcu %04x\n", activecpu_get_pc(), data, 0xc000 + offset);*/
 
 		if (mcu_initializing)
 		{
@@ -318,11 +320,11 @@ static WRITE_HANDLER( mcu_arknoid2_w )
 }
 
 
-static READ_HANDLER( mcu_extrmatn_r )
+static READ8_HANDLER( mcu_extrmatn_r )
 {
 	const char *mcu_startup = "\x5a\xa5\x55";
 
-/*	log_cb(RETRO_LOG_DEBUG, LOGPRE "PC %04x (re %04x): read mcu %04x\n", activecpu_get_pc(), cpu_geturnpc(), 0xc000 + offset); */
+/*	log_cb(RETRO_LOG_DEBUG, LOGPRE "PC %04x: read mcu %04x\n", activecpu_get_pc(), 0xc000 + offset); */
 
 	if (offset == 0)
 	{
@@ -403,11 +405,11 @@ static READ_HANDLER( mcu_extrmatn_r )
 	}
 }
 
-static WRITE_HANDLER( mcu_extrmatn_w )
+static WRITE8_HANDLER( mcu_extrmatn_w )
 {
 	if (offset == 0)
 	{
-/*		log_cb(RETRO_LOG_DEBUG, LOGPRE "PC %04x (re %04x): write %02x to mcu %04x\n", activecpu_get_pc(), cpu_geturnpc(), data, 0xc000 + offset); */
+/*		log_cb(RETRO_LOG_DEBUG, LOGPRE "PC %04x: write %02x to mcu %04x\n", activecpu_get_pc(), data, 0xc000 + offset); */
 		if (mcu_command == 0x41)
 		{
 			mcu_credits = (mcu_credits + data) & 0xff;
@@ -429,7 +431,7 @@ static WRITE_HANDLER( mcu_extrmatn_w )
 		during initialization, a sequence of 4 bytes sets coin/credit settings
 		*/
 
-/*		log_cb(RETRO_LOG_DEBUG, LOGPRE "PC %04x (re %04x): write %02x to mcu %04x\n", activecpu_get_pc(), cpu_geturnpc(), data, 0xc000 + offset); */
+/*		log_cb(RETRO_LOG_DEBUG, LOGPRE "PC %04x: write %02x to mcu %04x\n", activecpu_get_pc(), data, 0xc000 + offset); */
 
 		if (mcu_initializing)
 		{
@@ -502,7 +504,7 @@ static void kludge_callback(int param)
 	tnzs_sharedram[0x0f10] = param;
 }
 
-static WRITE_HANDLER( tnzs_sync_kludge_w )
+static WRITE8_HANDLER( tnzs_sync_kludge_w )
 {
 	timer_set(TIME_NOW,data,kludge_callback);
 }
@@ -546,7 +548,7 @@ DRIVER_INIT( drtoppel )
 	memcpy(&RAM[0x08000],&RAM[0x18000],0x4000);
 
 	/* drtoppel writes to the palette RAM area even if it has PROMs! We have to patch it out. */
-	install_mem_write_handler(0, 0xf800, 0xfbff, MWA_NOP);
+	memory_install_write8_handler(0, ADDRESS_SPACE_PROGRAM, 0xf800, 0xfbff, 0, 0, MWA8_NOP);
 }
 
 DRIVER_INIT( chukatai )
@@ -564,7 +566,7 @@ DRIVER_INIT( tnzs )
 	memcpy(&RAM[0x08000],&RAM[0x2c000],0x4000);
 
 	/* we need to install a kludge to avoid problems with a bug in the original code */
-	install_mem_write_handler(0, 0xef10, 0xef10, tnzs_sync_kludge_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_PROGRAM, 0xef10, 0xef10, 0, 0, tnzs_sync_kludge_w);
 }
 
 DRIVER_INIT( tnzsb )
@@ -577,12 +579,13 @@ DRIVER_INIT( tnzsb )
 	memcpy(&RAM[0x08000],&RAM[0x2c000],0x4000);
 
 	/* we need to install a kludge to avoid problems with a bug in the original code */
-	install_mem_write_handler(0, 0xef10, 0xef10, tnzs_sync_kludge_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_PROGRAM, 0xef10, 0xef10, 0, 0, tnzs_sync_kludge_w);
 }
 
 DRIVER_INIT( kabukiz )
 {
 	mcu_type = MCU_NONE_KABUKIZ;
+	memory_configure_bank(3, 0, (memory_region_length(REGION_CPU3) - 0x10000) / 0x4000, memory_region(REGION_CPU3) + 0x10000, 0x4000);
 }
 
 DRIVER_INIT( insectx )
@@ -590,9 +593,9 @@ DRIVER_INIT( insectx )
 	mcu_type = MCU_NONE_INSECTX;
 
 	/* this game has no mcu, replace the handler with plain input port handlers */
-	install_mem_read_handler(1, 0xc000, 0xc000, input_port_2_r );
-	install_mem_read_handler(1, 0xc001, 0xc001, input_port_3_r );
-	install_mem_read_handler(1, 0xc002, 0xc002, input_port_4_r );
+	memory_install_read8_handler(1, ADDRESS_SPACE_PROGRAM, 0xc000, 0xc000, 0, 0, input_port_2_r );
+	memory_install_read8_handler(1, ADDRESS_SPACE_PROGRAM, 0xc001, 0xc001, 0, 0, input_port_3_r );
+	memory_install_read8_handler(1, ADDRESS_SPACE_PROGRAM, 0xc002, 0xc002, 0, 0, input_port_4_r );
 }
 
 DRIVER_INIT( kageki )
@@ -601,7 +604,7 @@ DRIVER_INIT( kageki )
 }
 
 
-READ_HANDLER( tnzs_mcu_r )
+READ8_HANDLER( tnzs_mcu_r )
 {
 	switch (mcu_type)
 	{
@@ -623,7 +626,7 @@ READ_HANDLER( tnzs_mcu_r )
 	}
 }
 
-WRITE_HANDLER( tnzs_mcu_w )
+WRITE8_HANDLER( tnzs_mcu_w )
 {
 	switch (mcu_type)
 	{
@@ -665,7 +668,25 @@ INTERRUPT_GEN( arknoid2_interrupt )
 			break;
 	}
 
-	cpu_set_irq_line(0, 0, HOLD_LINE);
+	cpunum_set_input_line(0, 0, HOLD_LINE);
+}
+
+static void tnzs_register_state(void)
+{
+	state_save_register_UINT8("tnzs", 0, "bank_ram", memory_region(REGION_CPU1) + 0x10000, 0x8000);
+	state_save_register_UINT8("tnzs", 0, "sharedram", tnzs_sharedram, 0x1000);
+	state_save_register_int("tnzs", 0, "input_select", &tnzs_input_select);
+	state_save_register_int("tnzs", 0, "mcu_initializing", &mcu_initializing);
+	state_save_register_int("tnzs", 0, "mcu_coinage_init", &mcu_coinage_init);
+	state_save_register_int("tnzs", 0, "mcu_command", &mcu_command);
+	state_save_register_int("tnzs", 0, "mcu_readcredits", &mcu_readcredits);
+	state_save_register_int("tnzs", 0, "mcu_reportcoin", &mcu_reportcoin);
+	state_save_register_UINT8("tnzs", 0, "mcu_coinage", mcu_coinage, 4);
+	state_save_register_UINT8("tnzs", 0, "mcu_coinsA", &mcu_coinsA, 1);
+	state_save_register_UINT8("tnzs", 0, "mcu_coinsB", &mcu_coinsB, 1);
+	state_save_register_UINT8("tnzs", 0, "mcu_credits", &mcu_credits, 1);
+	state_save_register_int("tnzs", 0, "insertcoin", &insertcoin);
+	tnzs_driver_register_state();
 }
 
 MACHINE_INIT( tnzs )
@@ -684,48 +705,41 @@ MACHINE_INIT( tnzs )
 	}
 
 	/* preset the banks */
-	{
-		unsigned char *RAM;
+	memory_configure_bank(1, 0, 8, memory_region(REGION_CPU1) + 0x10000, 0x4000);
+	memory_configure_bank(2, 0, 4, memory_region(REGION_CPU2) + 0x10000, 0x2000);
+	memory_set_bank(1, 2);
+	memory_set_bank(2, 0);
 
-		RAM = memory_region(REGION_CPU1);
-		cpu_setbank(1,&RAM[0x18000]);
-
-		RAM = memory_region(REGION_CPU2);
-		cpu_setbank(2,&RAM[0x10000]);
-	}
+	tnzs_register_state();
 }
 
 
-READ_HANDLER( tnzs_sharedram_r )
+READ8_HANDLER( tnzs_sharedram_r )
 {
 	return tnzs_sharedram[offset];
 }
 
-WRITE_HANDLER( tnzs_sharedram_w )
+WRITE8_HANDLER( tnzs_sharedram_w )
 {
 	tnzs_sharedram[offset] = data;
 }
 
-WRITE_HANDLER( tnzs_bankswitch_w )
+WRITE8_HANDLER( tnzs_bankswitch_w )
 {
-	unsigned char *RAM = memory_region(REGION_CPU1);
-
 /*	log_cb(RETRO_LOG_DEBUG, LOGPRE "PC %04x: writing %02x to bankswitch\n", activecpu_get_pc(),data); */
 
 	/* bit 4 resets the second CPU */
 	if (data & 0x10)
-		cpu_set_reset_line(1,CLEAR_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_RESET, CLEAR_LINE);
 	else
-		cpu_set_reset_line(1,ASSERT_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_RESET, ASSERT_LINE);
 
 	/* bits 0-2 select RAM/ROM bank */
-	cpu_setbank (1, &RAM[0x10000 + 0x4000 * (data & 0x07)]);
+	memory_set_bank(1, data & 0x07);
 }
 
-WRITE_HANDLER( tnzs_bankswitch1_w )
+WRITE8_HANDLER( tnzs_bankswitch1_w )
 {
-	unsigned char *RAM = memory_region(REGION_CPU2);
-
 /*	log_cb(RETRO_LOG_DEBUG, LOGPRE "PC %04x: writing %02x to bankswitch 1\n", activecpu_get_pc(),data); */
 
 	switch (mcu_type)
@@ -736,7 +750,7 @@ WRITE_HANDLER( tnzs_bankswitch1_w )
 				if (data & 0x04)
 				{
 					if (Machine->drv->cpu[2].cpu_type == CPU_I8X41)
-						cpu_set_reset_line(2,PULSE_LINE);
+						cpunum_set_input_line(2, INPUT_LINE_RESET, PULSE_LINE);
 				}
 				/* Coin count and lockout is handled by the i8742 */
 				break;
@@ -771,5 +785,5 @@ WRITE_HANDLER( tnzs_bankswitch1_w )
 	}
 
 	/* bits 0-1 select ROM bank */
-	cpu_setbank (2, &RAM[0x10000 + 0x2000 * (data & 3)]);
+	memory_set_bank(2, data & 3);
 }

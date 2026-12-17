@@ -1,4 +1,5 @@
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "vidhrdw/konamiic.h"
 
@@ -47,7 +48,7 @@ static void sprite_callback(int *code,int *color)
 }
 
 
-WRITE_HANDLER( rockrage_vreg_w ){
+WRITE8_HANDLER( rockrage_vreg_w ){
 	/* bits 4-7: unused */
 	/* bit 3: bit 4 of bank # (layer 0) */
 	/* bit 2: bit 1 of bank # (layer 0) */
@@ -65,6 +66,7 @@ WRITE_HANDLER( rockrage_vreg_w ){
 
 ***************************************************************************/
 
+
 VIDEO_START( rockrage )
 {
 	layer_colorbase[0] = 0x00;
@@ -78,6 +80,7 @@ VIDEO_START( rockrage )
 
 	K007420_set_banklimit(0x3ff); /* bladestl and battlnts may also need this*/
 
+	state_save_register_int("rockrage_vid", 0, "vreg", &rockrage_vreg);
 	return 0;
 }
 

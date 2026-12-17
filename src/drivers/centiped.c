@@ -294,7 +294,7 @@ static void generate_interrupt(int scanline)
 {
 	/* IRQ is clocked on the rising edge of 16V, equal to the previous 32V */
 	if (scanline & 16)
-		cpu_set_irq_line(0, 0, ((scanline - 1) & 32) ? ASSERT_LINE : CLEAR_LINE);
+		cpunum_set_input_line(0, 0, ((scanline - 1) & 32) ? ASSERT_LINE : CLEAR_LINE);
 
     /* do a partial update now to handle sprite multiplexing (Maze Invaders) */
     force_partial_update(scanline);
@@ -310,7 +310,7 @@ static void generate_interrupt(int scanline)
 static MACHINE_INIT( centiped )
 {
 	timer_set(cpu_getscanlinetime(0), 0, generate_interrupt);
-	cpu_set_irq_line(0, 0, CLEAR_LINE);
+	cpunum_set_input_line(0, 0, CLEAR_LINE);
 	dsw_select = 0;
 
 	/* kludge: clear RAM so that magworm can be reset cleanly */
@@ -318,9 +318,9 @@ static MACHINE_INIT( centiped )
 }
 
 
-static WRITE_HANDLER( irq_ack_w )
+static WRITE8_HANDLER( irq_ack_w )
 {
-	cpu_set_irq_line(0, 0, CLEAR_LINE);
+	cpunum_set_input_line(0, 0, CLEAR_LINE);
 }
 
 
@@ -349,7 +349,7 @@ static WRITE_HANDLER( irq_ack_w )
  * to prevent the counter from wrapping around between reads.
  */
 
-static INLINE int read_trackball(int idx, int switch_port)
+INLINE int read_trackball(int idx, int switch_port)
 {
 	int newpos;
 
@@ -374,42 +374,42 @@ static INLINE int read_trackball(int idx, int switch_port)
 }
 
 
-static READ_HANDLER( centiped_IN0_r )
+static READ8_HANDLER( centiped_IN0_r )
 {
 	return read_trackball(0, 0);
 }
 
 
-static READ_HANDLER( centiped_IN2_r )
+static READ8_HANDLER( centiped_IN2_r )
 {
 	return read_trackball(1, 2);
 }
 
 
-static READ_HANDLER( milliped_IN1_r )
+static READ8_HANDLER( milliped_IN1_r )
 {
 	return read_trackball(1, 1);
 }
 
 
-static WRITE_HANDLER( input_select_w )
+static WRITE8_HANDLER( input_select_w )
 {
 	dsw_select = (~data >> 7) & 1;
 }
 
 /* used P2 controls if 1, P1 controls if 0 */
-static WRITE_HANDLER( control_select_w )
+static WRITE8_HANDLER( control_select_w )
 {
 	control_select = (data >> 7) & 1;
 }
 
-static READ_HANDLER( mazeinv_input_r )
+static READ8_HANDLER( mazeinv_input_r )
 {
 	return readinputport(6 + control_select);
 }
 
 
-static WRITE_HANDLER( mazeinv_input_select_w )
+static WRITE8_HANDLER( mazeinv_input_select_w )
 {
 	control_select = offset & 3;
 }
@@ -421,19 +421,19 @@ static WRITE_HANDLER( mazeinv_input_select_w )
  *
  *************************************/
 
-static WRITE_HANDLER( led_w )
+static WRITE8_HANDLER( led_w )
 {
 	set_led_status(offset, ~data & 0x80);
 }
 
 
-static READ_HANDLER( centipdb_rand_r )
+static READ8_HANDLER( centipdb_rand_r )
 {
 	return mame_rand() % 0xff;
 }
 
 
-static WRITE_HANDLER( coin_count_w )
+static WRITE8_HANDLER( coin_count_w )
 {
 	coin_counter_w(offset, data);
 }
@@ -446,14 +446,14 @@ static WRITE_HANDLER( coin_count_w )
  *
  *************************************/
 
-static WRITE_HANDLER( centipdb_AY8910_w )
+static WRITE8_HANDLER( centipdb_AY8910_w )
 {
 	AY8910_control_port_0_w(0, offset);
 	AY8910_write_port_0_w(0, data);
 }
 
 
-static READ_HANDLER( centipdb_AY8910_r )
+static READ8_HANDLER( centipdb_AY8910_r )
 {
 	AY8910_control_port_0_w(0, offset);
 	return AY8910_read_port_0_r(0);
@@ -467,75 +467,61 @@ static READ_HANDLER( centipdb_AY8910_r )
  *
  *************************************/
 
-static MEMORY_READ_START( centiped_readmem )
-	MEMORY_ADDRESS_BITS(14)
-	{ 0x0000, 0x03ff, MRA_RAM },
-	{ 0x0400, 0x07ff, MRA_RAM },
-	{ 0x0800, 0x0800, input_port_4_r },	/* DSW1 */
-	{ 0x0801, 0x0801, input_port_5_r },	/* DSW2 */
-	{ 0x0c00, 0x0c00, centiped_IN0_r },	/* IN0 */
-	{ 0x0c01, 0x0c01, input_port_1_r },	/* IN1 */
-	{ 0x0c02, 0x0c02, centiped_IN2_r },	/* IN2 */
-	{ 0x0c03, 0x0c03, input_port_3_r },	/* IN3 */
-	{ 0x1000, 0x100f, pokey1_r },
-	{ 0x1700, 0x173f, atari_vg_earom_r },
-	{ 0x2000, 0x3fff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( centiped_map, ADDRESS_SPACE_PROGRAM, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(14) )
+	AM_RANGE(0x0000, 0x03ff) AM_RAM
+	AM_RANGE(0x0400, 0x07ff) AM_READ(MRA8_RAM)
+	AM_RANGE(0x0400, 0x07bf) AM_WRITE(centiped_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0x07c0, 0x07ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram)
+	AM_RANGE(0x0800, 0x0800) AM_READ(input_port_4_r)	/* DSW1 */
+	AM_RANGE(0x0801, 0x0801) AM_READ(input_port_5_r)	/* DSW2 */
+	AM_RANGE(0x0c00, 0x0c00) AM_READ(centiped_IN0_r)	/* IN0 */
+	AM_RANGE(0x0c01, 0x0c01) AM_READ(input_port_1_r)	/* IN1 */
+	AM_RANGE(0x0c02, 0x0c02) AM_READ(centiped_IN2_r)	/* IN2 */
+	AM_RANGE(0x0c03, 0x0c03) AM_READ(input_port_3_r)	/* IN3 */
+	AM_RANGE(0x1000, 0x100f) AM_READWRITE(pokey1_r, pokey1_w)
+	AM_RANGE(0x1400, 0x140f) AM_WRITE(centiped_paletteram_w) AM_BASE(&paletteram)
+	AM_RANGE(0x1600, 0x163f) AM_WRITE(atari_vg_earom_w)
+	AM_RANGE(0x1680, 0x1680) AM_WRITE(atari_vg_earom_ctrl_w)
+	AM_RANGE(0x1700, 0x173f) AM_READ(atari_vg_earom_r)
+	AM_RANGE(0x1800, 0x1800) AM_WRITE(irq_ack_w)
+	AM_RANGE(0x1c00, 0x1c02) AM_WRITE(coin_count_w)
+	AM_RANGE(0x1c03, 0x1c04) AM_WRITE(led_w)
+	AM_RANGE(0x1c07, 0x1c07) AM_WRITE(centiped_flip_screen_w)
+	AM_RANGE(0x2000, 0x2000) AM_WRITE(watchdog_reset_w)
+	AM_RANGE(0x2000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
 
-static MEMORY_WRITE_START( centiped_writemem )
-	MEMORY_ADDRESS_BITS(14)
-	{ 0x0000, 0x03ff, MWA_RAM },
-	{ 0x0400, 0x07bf, centiped_videoram_w, &videoram },
-	{ 0x07c0, 0x07ff, MWA_RAM, &spriteram },
-	{ 0x1000, 0x100f, pokey1_w },
-	{ 0x1400, 0x140f, centiped_paletteram_w, &paletteram },
-	{ 0x1600, 0x163f, atari_vg_earom_w },
-	{ 0x1680, 0x1680, atari_vg_earom_ctrl_w },
-	{ 0x1800, 0x1800, irq_ack_w },
-	{ 0x1c00, 0x1c02, coin_count_w },
-	{ 0x1c03, 0x1c04, led_w },
-	{ 0x1c07, 0x1c07, centiped_flip_screen_w },
-	{ 0x2000, 0x2000, watchdog_reset_w },
-	{ 0x2000, 0x3fff, MWA_ROM },
-MEMORY_END
-
-
-static MEMORY_READ_START( centipb2_readmem )
-	MEMORY_ADDRESS_BITS(15)
-	{ 0x0000, 0x03ff, MRA_RAM },
-	{ 0x0400, 0x07ff, MRA_RAM },
-	{ 0x0800, 0x0800, input_port_4_r },	/* DSW1 */
-	{ 0x0801, 0x0801, input_port_5_r },	/* DSW2 */
-	{ 0x0c00, 0x0c00, centiped_IN0_r },	/* IN0 */
-	{ 0x0c01, 0x0c01, input_port_1_r },	/* IN1 */
-	{ 0x0c02, 0x0c02, centiped_IN2_r },	/* IN2 */
-	{ 0x0c03, 0x0c03, input_port_3_r },	/* IN3 */
-	{ 0x1001, 0x1001, AY8910_read_port_0_r },
-	{ 0x1700, 0x173f, atari_vg_earom_r },
-	{ 0x2000, 0x3fff, MRA_ROM },
-	{ 0x6000, 0x67ff, MRA_ROM },
-MEMORY_END
-
-
-static MEMORY_WRITE_START( centipb2_writemem )
-	MEMORY_ADDRESS_BITS(15)
-	{ 0x0000, 0x03ff, MWA_RAM },
-	{ 0x0400, 0x07bf, centiped_videoram_w, &videoram },
-	{ 0x07c0, 0x07ff, MWA_RAM, &spriteram },
-	{ 0x1000, 0x1000, AY8910_write_port_0_w },
-	{ 0x1001, 0x1001, AY8910_control_port_0_w },
-	{ 0x1400, 0x140f, centiped_paletteram_w, &paletteram },
-	{ 0x1600, 0x163f, atari_vg_earom_w },
-	{ 0x1680, 0x1680, atari_vg_earom_ctrl_w },
-	{ 0x1800, 0x1800, irq_ack_w },
-	{ 0x1c00, 0x1c02, coin_count_w },
-	{ 0x1c03, 0x1c04, led_w },
-	{ 0x1c07, 0x1c07, centiped_flip_screen_w },
-	{ 0x2000, 0x2000, watchdog_reset_w },
-	{ 0x2000, 0x3fff, MWA_ROM },
-	{ 0x6000, 0x67ff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( centipb2_map, ADDRESS_SPACE_PROGRAM, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(15) )
+	AM_RANGE(0x0000, 0x03ff) AM_RAM
+	AM_RANGE(0x0400, 0x07ff) AM_READ(MRA8_RAM)
+	AM_RANGE(0x0400, 0x07bf) AM_WRITE(centiped_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0x07c0, 0x07ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram)
+	AM_RANGE(0x0800, 0x0800) AM_READ(input_port_4_r)	/* DSW1 */
+	AM_RANGE(0x0801, 0x0801) AM_READ(input_port_5_r)	/* DSW2 */
+	AM_RANGE(0x0c00, 0x0c00) AM_READ(centiped_IN0_r)	/* IN0 */
+	AM_RANGE(0x0c01, 0x0c01) AM_READ(input_port_1_r)	/* IN1 */
+	AM_RANGE(0x0c02, 0x0c02) AM_READ(centiped_IN2_r)	/* IN2 */
+	AM_RANGE(0x0c03, 0x0c03) AM_READ(input_port_3_r)	/* IN3 */
+	AM_RANGE(0x1000, 0x1000) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x1001, 0x1001) AM_READWRITE(AY8910_read_port_0_r, AY8910_control_port_0_w)
+	AM_RANGE(0x1400, 0x140f) AM_WRITE(centiped_paletteram_w) AM_BASE(&paletteram)
+	AM_RANGE(0x1600, 0x163f) AM_WRITE(atari_vg_earom_w)
+	AM_RANGE(0x1680, 0x1680) AM_WRITE(atari_vg_earom_ctrl_w)
+	AM_RANGE(0x1700, 0x173f) AM_READ(atari_vg_earom_r)
+	AM_RANGE(0x1800, 0x1800) AM_WRITE(irq_ack_w)
+	AM_RANGE(0x1c00, 0x1c02) AM_WRITE(coin_count_w)
+	AM_RANGE(0x1c03, 0x1c04) AM_WRITE(led_w)
+	AM_RANGE(0x1c07, 0x1c07) AM_WRITE(centiped_flip_screen_w)
+	AM_RANGE(0x2000, 0x2000) AM_WRITE(watchdog_reset_w)
+	AM_RANGE(0x2000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x6000, 0x67ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x1002, 0x13ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x1002, 0x16ff) AM_ROM
+	AM_RANGE(0x6800, 0x7fff) AM_ROM
+ADDRESS_MAP_END
 
 
 
@@ -545,41 +531,31 @@ MEMORY_END
  *
  *************************************/
 
-static MEMORY_READ_START( mazeinv_readmem )
-	MEMORY_ADDRESS_BITS(15)
-	{ 0x0000, 0x03ff, MRA_RAM },
-	{ 0x0400, 0x040f, pokey1_r },
-	{ 0x0800, 0x080f, pokey2_r },
-	{ 0x1000, 0x13bf, MRA_RAM },
-	{ 0x13c0, 0x13ff, MRA_RAM },
-	{ 0x2000, 0x2000, input_port_0_r },
-	{ 0x2001, 0x2001, input_port_1_r },
-	{ 0x2010, 0x2010, input_port_2_r },
-	{ 0x2011, 0x2011, input_port_3_r },
-	{ 0x2020, 0x2020, mazeinv_input_r },
-	{ 0x2030, 0x2030, atari_vg_earom_r },
-	{ 0x3000, 0x7fff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( mazeinv_writemem )
-	MEMORY_ADDRESS_BITS(15)
-	{ 0x0000, 0x03ff, MWA_RAM },
-	{ 0x0400, 0x040f, pokey1_w },
-	{ 0x0800, 0x080f, pokey2_w },
-	{ 0x1000, 0x13bf, centiped_videoram_w, &videoram },
-	{ 0x13c0, 0x13ff, MWA_RAM, &spriteram },
-	{ 0x2480, 0x249f, mazeinv_paletteram_w, &paletteram },
-	{ 0x2500, 0x2502, coin_count_w },
-	{ 0x2503, 0x2504, led_w },
-	{ 0x2505, 0x2505, input_select_w },
-    { 0x2506, 0x2506, centiped_flip_screen_w },
-	{ 0x2580, 0x2583, mazeinv_input_select_w },
-	{ 0x2600, 0x2600, irq_ack_w },
-	{ 0x2680, 0x2680, watchdog_reset_w },
-	{ 0x2700, 0x2700, atari_vg_earom_ctrl_w },
-	{ 0x2780, 0x27bf, atari_vg_earom_w },
-	{ 0x3000, 0x7fff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( mazeinv_map, ADDRESS_SPACE_PROGRAM, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(15) )
+	AM_RANGE(0x0000, 0x03ff) AM_RAM
+	AM_RANGE(0x0400, 0x040f) AM_READWRITE(pokey1_r, pokey1_w)
+	AM_RANGE(0x0800, 0x080f) AM_READWRITE(pokey2_r, pokey2_w)
+	AM_RANGE(0x1000, 0x13bf) AM_READWRITE(MRA8_RAM, centiped_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0x13c0, 0x13ff) AM_RAM AM_BASE(&spriteram)
+	AM_RANGE(0x2000, 0x2000) AM_READ(input_port_0_r)
+	AM_RANGE(0x2001, 0x2001) AM_READ(input_port_1_r)
+	AM_RANGE(0x2010, 0x2010) AM_READ(input_port_2_r)
+	AM_RANGE(0x2011, 0x2011) AM_READ(input_port_3_r)
+	AM_RANGE(0x2020, 0x2020) AM_READ(mazeinv_input_r)
+	AM_RANGE(0x2030, 0x2030) AM_READ(atari_vg_earom_r)
+	AM_RANGE(0x2480, 0x249f) AM_WRITE(mazeinv_paletteram_w) AM_BASE(&paletteram)
+	AM_RANGE(0x2500, 0x2502) AM_WRITE(coin_count_w)
+	AM_RANGE(0x2503, 0x2504) AM_WRITE(led_w)
+	AM_RANGE(0x2505, 0x2505) AM_WRITE(input_select_w)
+    AM_RANGE(0x2506, 0x2506) AM_WRITE(centiped_flip_screen_w)
+	AM_RANGE(0x2580, 0x2583) AM_WRITE(mazeinv_input_select_w)
+	AM_RANGE(0x2600, 0x2600) AM_WRITE(irq_ack_w)
+	AM_RANGE(0x2680, 0x2680) AM_WRITE(watchdog_reset_w)
+	AM_RANGE(0x2700, 0x2700) AM_WRITE(atari_vg_earom_ctrl_w)
+	AM_RANGE(0x2780, 0x27bf) AM_WRITE(atari_vg_earom_w)
+	AM_RANGE(0x3000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
 /*************************************
  *
@@ -587,39 +563,30 @@ MEMORY_END
  *
  *************************************/
 
-static MEMORY_READ_START( milliped_readmem )
-	MEMORY_ADDRESS_BITS(15)
-	{ 0x0000, 0x03ff, MRA_RAM },
-	{ 0x0400, 0x040f, pokey1_r },
-	{ 0x0800, 0x080f, pokey2_r },
-	{ 0x1000, 0x13ff, MRA_RAM },
-	{ 0x2000, 0x2000, centiped_IN0_r },
-	{ 0x2001, 0x2001, milliped_IN1_r },
-	{ 0x2010, 0x2010, input_port_2_r },
-	{ 0x2011, 0x2011, input_port_3_r },
-	{ 0x2030, 0x2030, atari_vg_earom_r },
-	{ 0x4000, 0x7fff, MRA_ROM },
-MEMORY_END
-
-
-static MEMORY_WRITE_START( milliped_writemem )
-	MEMORY_ADDRESS_BITS(15)
-	{ 0x0000, 0x03ff, MWA_RAM },
-	{ 0x0400, 0x040f, pokey1_w },
-	{ 0x0800, 0x080f, pokey2_w },
-	{ 0x1000, 0x13ff, centiped_videoram_w, &videoram },
-	{ 0x13c0, 0x13ff, MWA_RAM, &spriteram },
-	{ 0x2480, 0x249f, milliped_paletteram_w, &paletteram },
-	{ 0x2500, 0x2502, coin_count_w },
-	{ 0x2503, 0x2504, led_w },
-	{ 0x2505, 0x2505, input_select_w },
-/*	{ 0x2506, 0x2507, MWA_NOP },  // ? /*/
-	{ 0x2600, 0x2600, irq_ack_w },
-	{ 0x2680, 0x2680, watchdog_reset_w },
-	{ 0x2700, 0x2700, atari_vg_earom_ctrl_w },
-	{ 0x2780, 0x27bf, atari_vg_earom_w },
-	{ 0x4000, 0x7fff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( milliped_map, ADDRESS_SPACE_PROGRAM, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(15) )
+	AM_RANGE(0x0000, 0x03ff) AM_RAM
+	AM_RANGE(0x0400, 0x040f) AM_READWRITE(pokey1_r, pokey1_w)
+	AM_RANGE(0x0800, 0x080f) AM_READWRITE(pokey2_r, pokey2_w)
+	AM_RANGE(0x1000, 0x13ff) AM_READWRITE(MRA8_RAM, centiped_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0x13c0, 0x13ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram)
+	AM_RANGE(0x2000, 0x2000) AM_READ(centiped_IN0_r)
+	AM_RANGE(0x2001, 0x2001) AM_READ(milliped_IN1_r)
+	AM_RANGE(0x2010, 0x2010) AM_READ(input_port_2_r)
+	AM_RANGE(0x2011, 0x2011) AM_READ(input_port_3_r)
+	AM_RANGE(0x2030, 0x2030) AM_READ(atari_vg_earom_r)
+	AM_RANGE(0x2480, 0x249f) AM_WRITE(milliped_paletteram_w) AM_BASE(&paletteram)
+	AM_RANGE(0x2500, 0x2502) AM_WRITE(coin_count_w)
+	AM_RANGE(0x2503, 0x2504) AM_WRITE(led_w)
+	AM_RANGE(0x2505, 0x2505) AM_WRITE(input_select_w)
+/*	{ 0x2506, 0x2507, MWA8_NOP },  // ? /*/
+	AM_RANGE(0x2600, 0x2600) AM_WRITE(irq_ack_w)
+	AM_RANGE(0x2680, 0x2680) AM_WRITE(watchdog_reset_w)
+	AM_RANGE(0x2700, 0x2700) AM_WRITE(atari_vg_earom_ctrl_w)
+	AM_RANGE(0x2780, 0x27bf) AM_WRITE(atari_vg_earom_w)
+	AM_RANGE(0x4000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x2506, 0x25ff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
 
@@ -629,29 +596,25 @@ MEMORY_END
  *
  *************************************/
 
-static MEMORY_READ_START( warlords_readmem )
-	MEMORY_ADDRESS_BITS(15)
-	{ 0x0000, 0x07ff, MRA_RAM },
-	{ 0x0800, 0x0800, input_port_2_r }, /* DSW1 */
-	{ 0x0801, 0x0801, input_port_3_r }, /* DSW2 */
-	{ 0x0c00, 0x0c00, input_port_0_r }, /* IN0 */
-	{ 0x0c01, 0x0c01, input_port_1_r }, /* IN1 */
-	{ 0x1000, 0x100f, pokey1_r },
-	{ 0x5000, 0x7fff, MRA_ROM },
-MEMORY_END
-
-
-static MEMORY_WRITE_START( warlords_writemem )
-	MEMORY_ADDRESS_BITS(15)
-	{ 0x0000, 0x03ff, MWA_RAM },
-	{ 0x0400, 0x07bf, centiped_videoram_w, &videoram },
-	{ 0x07c0, 0x07ff, MWA_RAM, &spriteram },
-	{ 0x1000, 0x100f, pokey1_w },
-	{ 0x1800, 0x1800, irq_ack_w },
-	{ 0x1c00, 0x1c02, coin_count_w },
-	{ 0x1c03, 0x1c06, led_w },
-	{ 0x4000, 0x4000, watchdog_reset_w },
-MEMORY_END
+static ADDRESS_MAP_START( warlords_map, ADDRESS_SPACE_PROGRAM, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(15) )
+	AM_RANGE(0x0000, 0x07ff) AM_READ(MRA8_RAM)
+	AM_RANGE(0x0000, 0x03ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x0400, 0x07bf) AM_WRITE(centiped_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0x07c0, 0x07ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram)
+	AM_RANGE(0x0800, 0x0800) AM_READ(input_port_2_r) /* DSW1 */
+	AM_RANGE(0x0801, 0x0801) AM_READ(input_port_3_r) /* DSW2 */
+	AM_RANGE(0x0c00, 0x0c00) AM_READ(input_port_0_r) /* IN0 */
+	AM_RANGE(0x0c01, 0x0c01) AM_READ(input_port_1_r) /* IN1 */
+	AM_RANGE(0x1000, 0x100f) AM_READWRITE(pokey1_r, pokey1_w)
+	AM_RANGE(0x1800, 0x1800) AM_WRITE(irq_ack_w)
+	AM_RANGE(0x1c00, 0x1c02) AM_WRITE(coin_count_w)
+	AM_RANGE(0x1c03, 0x1c06) AM_WRITE(led_w)
+	AM_RANGE(0x4000, 0x4000) AM_WRITE(watchdog_reset_w)
+	AM_RANGE(0x5000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x1010, 0x17ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x1c07, 0x3fff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
 
@@ -1398,7 +1361,7 @@ static MACHINE_DRIVER_START( centiped )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("main", M6502, 12096000/8)	/* 1.512 MHz (slows down to 0.75MHz while accessing playfield RAM) */
-	MDRV_CPU_MEMORY(centiped_readmem,centiped_writemem)
+	MDRV_CPU_PROGRAM_MAP(centiped_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(1460)
@@ -1438,7 +1401,7 @@ static MACHINE_DRIVER_START( centipb2 )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(centiped)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(centipb2_readmem,centipb2_writemem)
+	MDRV_CPU_PROGRAM_MAP(centipb2_map, 0)
 
 	/* sound hardware */
 	MDRV_SOUND_REPLACE("pokey", AY8910, centipb2_ay8910_interface)
@@ -1460,7 +1423,7 @@ static MACHINE_DRIVER_START( milliped )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(centiped)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(milliped_readmem,milliped_writemem)
+	MDRV_CPU_PROGRAM_MAP(milliped_map, 0)
 
 	/* video hardware */
 	MDRV_GFXDECODE(milliped_gfxdecodeinfo)
@@ -1479,7 +1442,7 @@ static MACHINE_DRIVER_START( mazeinv )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(milliped)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(mazeinv_readmem,mazeinv_writemem)
+	MDRV_CPU_PROGRAM_MAP(mazeinv_map, 0)
 	MDRV_VIDEO_UPDATE(centiped)
 MACHINE_DRIVER_END
 
@@ -1489,7 +1452,7 @@ static MACHINE_DRIVER_START( warlords )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(centiped)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(warlords_readmem,warlords_writemem)
+	MDRV_CPU_PROGRAM_MAP(warlords_map, 0)
 
 	/* video hardware */
 	MDRV_GFXDECODE(warlords_gfxdecodeinfo)
@@ -1663,17 +1626,17 @@ ROM_END
 
 static DRIVER_INIT( centipdb )
 {
-	install_mem_write_handler(0, 0x1000, 0x100f, centipdb_AY8910_w);
-	install_mem_read_handler(0, 0x1000, 0x100f, centipdb_AY8910_r);
-	install_mem_read_handler(0, 0x1780, 0x1780, centipdb_rand_r);
+	memory_install_write8_handler(0, ADDRESS_SPACE_PROGRAM, 0x1000, 0x100f, 0, 0, centipdb_AY8910_w);
+	memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM, 0x1000, 0x100f, 0, 0, centipdb_AY8910_r);
+	memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM, 0x1780, 0x1780, 0, 0, centipdb_rand_r);
 }
 
 
 static DRIVER_INIT( magworm )
 {
-	install_mem_write_handler(0, 0x1001, 0x1001, AY8910_control_port_0_w);
-	install_mem_write_handler(0, 0x1003, 0x1003, AY8910_write_port_0_w);
-	install_mem_read_handler(0, 0x1003, 0x1003, AY8910_read_port_0_r);
+	memory_install_write8_handler(0, ADDRESS_SPACE_PROGRAM, 0x1001, 0x1001, 0, 0, AY8910_control_port_0_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_PROGRAM, 0x1003, 0x1003, 0, 0, AY8910_write_port_0_w);
+	memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM, 0x1003, 0x1003, 0, 0, AY8910_read_port_0_r);
 }
 
 

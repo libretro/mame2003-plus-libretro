@@ -727,41 +727,23 @@ static READ32_HANDLER( cv1k_speedup_r )
 }
 
 
-static MEMORY_READ32_START( cv1k_readmem )
-	{ 0x00000000, 0x003fffff, MRA32_ROM },
-	{ 0x0c000000, 0x0c7fffff, MRA32_RAM },
-	{ 0x10000000, 0x10000007, flash_io_r },
-	{ 0x10400000, 0x10400007, MRA32_NOP },
-	{ 0x10c00000, 0x10c00007, serial_rtc_eeprom_r },
-	{ 0x18000000, 0x18000057, cv1k_blitter_r },
-MEMORY_END
+static ADDRESS_MAP_START( cv1k_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x00000000, 0x003fffff) AM_READWRITE(MRA32_ROM, MWA32_NOP)
+	AM_RANGE(0x0c000000, 0x0c7fffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&cv1k_ram)
+	AM_RANGE(0x10000000, 0x10000007) AM_READWRITE(flash_io_r, flash_io_w)
+	AM_RANGE(0x10400000, 0x10400007) AM_READWRITE(MRA32_NOP, sound_w)
+	AM_RANGE(0x10c00000, 0x10c00007) AM_READWRITE(serial_rtc_eeprom_r, serial_rtc_eeprom_w)
+	AM_RANGE(0x18000000, 0x18000057) AM_READWRITE(cv1k_blitter_r, cv1k_blitter_w)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE32_START( cv1k_writemem )
-	{ 0x00000000, 0x003fffff, MWA32_NOP },
-	{ 0x0c000000, 0x0c7fffff, MWA32_RAM, &cv1k_ram },
-	{ 0x10000000, 0x10000007, flash_io_w },
-	{ 0x10400000, 0x10400007, sound_w },
-	{ 0x10c00000, 0x10c00007, serial_rtc_eeprom_w },
-	{ 0x18000000, 0x18000057, cv1k_blitter_w },
-MEMORY_END
-
-static MEMORY_READ32_START( cv1k_d_readmem )
-	{ 0x00000000, 0x003fffff, MRA32_ROM },
-	{ 0x0c000000, 0x0cffffff, MRA32_RAM },
-	{ 0x10000000, 0x10000007, flash_io_r },
-	{ 0x10400000, 0x10400007, MRA32_NOP },
-	{ 0x10c00000, 0x10c00007, serial_rtc_eeprom_r },
-	{ 0x18000000, 0x18000057, cv1k_blitter_r },
-MEMORY_END
-
-static MEMORY_WRITE32_START( cv1k_d_writemem )
-	{ 0x00000000, 0x003fffff, MWA32_NOP },
-	{ 0x0c000000, 0x0cffffff, MWA32_RAM, &cv1k_ram },
-	{ 0x10000000, 0x10000007, flash_io_w },
-	{ 0x10400000, 0x10400007, sound_w },
-	{ 0x10c00000, 0x10c00007, serial_rtc_eeprom_w },
-	{ 0x18000000, 0x18000057, cv1k_blitter_w },
-MEMORY_END
+static ADDRESS_MAP_START( cv1k_d_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x00000000, 0x003fffff) AM_READWRITE(MRA32_ROM, MWA32_NOP)
+	AM_RANGE(0x0c000000, 0x0cffffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&cv1k_ram)
+	AM_RANGE(0x10000000, 0x10000007) AM_READWRITE(flash_io_r, flash_io_w)
+	AM_RANGE(0x10400000, 0x10400007) AM_READWRITE(MRA32_NOP, sound_w)
+	AM_RANGE(0x10c00000, 0x10c00007) AM_READWRITE(serial_rtc_eeprom_r, serial_rtc_eeprom_w)
+	AM_RANGE(0x18000000, 0x18000057) AM_READWRITE(cv1k_blitter_r, cv1k_blitter_w)
+ADDRESS_MAP_END
 
 
 /***************************************************************************
@@ -988,7 +970,7 @@ static void cv1k_save_state(void)
 static MACHINE_DRIVER_START( cv1k )
 	MDRV_CPU_ADD_TAG("main", SH3, 102400000)
 	MDRV_CPU_CONFIG(cv1k_sh3_config)
-	MDRV_CPU_MEMORY(cv1k_readmem, cv1k_writemem)
+	MDRV_CPU_PROGRAM_MAP(cv1k_map, 0)
 	MDRV_CPU_VBLANK_INT(irq2_line_hold, 1)
 
 	/* 6.4 MHz pixel clock, 407 x 262 total: 60.0184 Hz */
@@ -1013,7 +995,7 @@ MACHINE_DRIVER_END
 static MACHINE_DRIVER_START( cv1k_d )
 	MDRV_IMPORT_FROM(cv1k)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(cv1k_d_readmem, cv1k_d_writemem)
+	MDRV_CPU_PROGRAM_MAP(cv1k_d_map, 0)
 MACHINE_DRIVER_END
 
 
@@ -1432,7 +1414,7 @@ static void install_speedups(UINT32 idleramoff, UINT32 idlepc, int is_typed)
 	cv1k_idlepc = idlepc;
 	cv1k_ram_size = ram_end + 1;
 
-	install_mem_read32_handler(0, 0x0c000000 + idleramoff, 0x0c000000 + idleramoff + 7, cv1k_speedup_r);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x0c000000 + idleramoff, 0x0c000000 + idleramoff + 7, 0, 0, cv1k_speedup_r);
 
 	sh3_set_fastram(0x00000000, 0x003fffff, 1, (data32_t *)memory_region(REGION_CPU1));
 	sh3_set_fastram(0x0c000000, 0x0c000000 + idleramoff - 1, 0, cv1k_ram);

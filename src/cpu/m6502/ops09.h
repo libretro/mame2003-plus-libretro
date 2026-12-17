@@ -4,7 +4,7 @@
  *
  *	 Copyright (c) 2000 Peter Trauner, all rights reserved.
  *   documentation by michael steil mist@c64.org
- *   available at ftp:/*ftp.funet.fi/pub/cbm/c65*/
+ *   available at ftp://ftp.funet.fi/pub/cbm/c65
  *
  *	 - This source code is released as freeware for non-commercial purposes.
  *	 - You are free to use and redistribute this code in modified or
@@ -34,7 +34,7 @@
 #define IB		m6509.ind_bank.d
 
 #undef CHANGE_PC
-#define CHANGE_PC change_pc20(PCD|PB)
+#define CHANGE_PC change_pc(PCD|PB)
 
 /***************************************************************
  *  RDOP    read an opcode
@@ -52,13 +52,13 @@
  *  RDMEM   read memory
  ***************************************************************/
 #undef RDMEM
-#define RDMEM(addr) cpu_readmem20(addr)
+#define RDMEM(addr) program_read_byte_8(addr)
 
 /***************************************************************
  *  WRMEM   write memory
  ***************************************************************/
 #undef WRMEM
-#define WRMEM(addr,data) cpu_writemem20(addr,data)
+#define WRMEM(addr,data) program_write_byte_8(addr,data)
 
 /***************************************************************
  * push a register onto the stack
@@ -212,3 +212,6 @@
 #define KIL 													\
 	PCW--;														\
 	logerror("M6509 KILL opcode %05x: %02x\n", PCD, cpu_readop(PCD))
+
+
+

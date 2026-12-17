@@ -37,7 +37,7 @@ static void destroyr_dial_callback(int dial)
 
 	if (destroyr_potmask[dial])
 	{
-		cpu_set_nmi_line(0, PULSE_LINE);
+		cpunum_set_input_line(0, INPUT_LINE_NMI, PULSE_LINE);
 	}
 }
 
@@ -59,13 +59,13 @@ static MACHINE_INIT( destroyr )
 }
 
 
-WRITE_HANDLER( destroyr_ram_w )
+WRITE8_HANDLER( destroyr_ram_w )
 {
 	destroyr_zero_page[offset & 0xff] = data;
 }
 
 
-WRITE_HANDLER( destroyr_misc_w )
+WRITE8_HANDLER( destroyr_misc_w )
 {
 	/* bits 0 to 2 connect to the sound circuits */
 
@@ -81,7 +81,7 @@ WRITE_HANDLER( destroyr_misc_w )
 }
 
 
-WRITE_HANDLER( destroyr_cursor_load_w )
+WRITE8_HANDLER( destroyr_cursor_load_w )
 {
 	destroyr_cursor = data;
 
@@ -89,13 +89,13 @@ WRITE_HANDLER( destroyr_cursor_load_w )
 }
 
 
-WRITE_HANDLER( destroyr_interrupt_ack_w )
+WRITE8_HANDLER( destroyr_interrupt_ack_w )
 {
-	cpu_set_irq_line(0, 0, CLEAR_LINE);
+	cpunum_set_input_line(0, 0, CLEAR_LINE);
 }
 
 
-WRITE_HANDLER( destroyr_output_w )
+WRITE8_HANDLER( destroyr_output_w )
 {
 	offset &= 15;
 
@@ -135,13 +135,13 @@ WRITE_HANDLER( destroyr_output_w )
 }
 
 
-READ_HANDLER( destroyr_ram_r )
+READ8_HANDLER( destroyr_ram_r )
 {
 	return destroyr_zero_page[offset & 0xff];
 }
 
 
-READ_HANDLER( destroyr_input_r )
+READ8_HANDLER( destroyr_input_r )
 {
 	offset &= 15;
 
@@ -168,36 +168,27 @@ READ_HANDLER( destroyr_input_r )
 }
 
 
-READ_HANDLER( destroyr_scanline_r )
+READ8_HANDLER( destroyr_scanline_r )
 {
 	return cpu_getscanline();
 }
 
 
-static MEMORY_READ_START( destroyr_readmem )
-	{ 0x0000, 0x00ff, MRA_RAM },
-	{ 0x0100, 0x0fff, destroyr_ram_r },
-	{ 0x1000, 0x1fff, destroyr_input_r },
-	{ 0x2000, 0x2fff, input_port_2_r },
-	{ 0x6000, 0x6fff, destroyr_scanline_r },
-	{ 0x7000, 0x77ff, MRA_NOP }, /* missing translation ROMs */
-	{ 0x7800, 0x7fff, MRA_ROM }, /* program */
-	{ 0xf800, 0xffff, MRA_ROM }, /* program mirror */
-MEMORY_END
-
-static MEMORY_WRITE_START( destroyr_writemem )
-	{ 0x0000, 0x00ff, MWA_RAM, &destroyr_zero_page },
-	{ 0x0100, 0x0fff, destroyr_ram_w },
-	{ 0x1000, 0x1fff, destroyr_output_w },
-	{ 0x3000, 0x30ff, MWA_RAM, &destroyr_alpha_num_ram },
-	{ 0x4000, 0x401f, MWA_RAM, &destroyr_major_obj_ram },
-	{ 0x5000, 0x5000, destroyr_cursor_load_w },
-	{ 0x5001, 0x5001, destroyr_interrupt_ack_w },
-	{ 0x5002, 0x5007, MWA_RAM, &destroyr_minor_obj_ram },
-	{ 0x7000, 0x77ff, MWA_NOP }, /* missing translation ROMs */
-	{ 0x7800, 0x7fff, MWA_ROM }, /* program */
-	{ 0xf800, 0xffff, MWA_ROM }, /* program mirror */
-MEMORY_END
+static ADDRESS_MAP_START( destroyr_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x00ff) AM_RAM AM_BASE(&destroyr_zero_page)
+	AM_RANGE(0x0100, 0x0fff) AM_READWRITE(destroyr_ram_r, destroyr_ram_w)
+	AM_RANGE(0x1000, 0x1fff) AM_READWRITE(destroyr_input_r, destroyr_output_w)
+	AM_RANGE(0x2000, 0x2fff) AM_READ(input_port_2_r)
+	AM_RANGE(0x3000, 0x30ff) AM_WRITE(MWA8_RAM) AM_BASE(&destroyr_alpha_num_ram)
+	AM_RANGE(0x4000, 0x401f) AM_WRITE(MWA8_RAM) AM_BASE(&destroyr_major_obj_ram)
+	AM_RANGE(0x5000, 0x5000) AM_WRITE(destroyr_cursor_load_w)
+	AM_RANGE(0x5001, 0x5001) AM_WRITE(destroyr_interrupt_ack_w)
+	AM_RANGE(0x5002, 0x5007) AM_WRITE(MWA8_RAM) AM_BASE(&destroyr_minor_obj_ram)
+	AM_RANGE(0x6000, 0x6fff) AM_READ(destroyr_scanline_r)
+	AM_RANGE(0x7000, 0x77ff) AM_NOP	/* missing translation ROMs */
+	AM_RANGE(0x7800, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* program */
+	AM_RANGE(0xf800, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* program mirror */
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( destroyr )
@@ -356,7 +347,7 @@ static MACHINE_DRIVER_START( destroyr )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6800, 12096000 / 16)
-	MDRV_CPU_MEMORY(destroyr_readmem, destroyr_writemem)
+	MDRV_CPU_PROGRAM_MAP(destroyr_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_assert, 4)
 
 	MDRV_FRAMES_PER_SECOND(60)

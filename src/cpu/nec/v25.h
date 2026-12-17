@@ -13,7 +13,7 @@
 #include "memory.h"
 #include "osd_cpu.h"
 
-/* input lines, besides 0 (INT) and IRQ_LINE_NMI */
+/* input lines, besides 0 (INT) and INPUT_LINE_NMI */
 #define V25_INPUT_LINE_INTP0	10
 #define V25_INPUT_LINE_INTP1	11
 #define V25_INPUT_LINE_INTP2	12
@@ -27,18 +27,7 @@ enum
 
 extern int v25_ICount;
 
-extern void v25_init(void);
-extern void v25_reset(void *param);
-extern void v25_exit(void);
-extern int v25_execute(int cycles);
-extern unsigned v25_get_context(void *dst);
-extern void v25_set_context(void *src);
-extern unsigned v25_get_reg(int regnum);
-extern void v25_set_reg(int regnum, unsigned val);
-extern void v25_set_irq_line(int irqline, int state);
-extern void v25_set_irq_callback(int (*callback)(int irqline));
-extern const char *v25_info(void *context, int regnum);
-extern unsigned v25_dasm(char *buffer, unsigned pc);
+void v25_get_info(UINT32 state, union cpuinfo *info);
 
 /* Configuration, from DRIVER_INIT (before the CPU is reset).
    The opcodes are decrypted with the table when the CPU is in secure

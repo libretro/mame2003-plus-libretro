@@ -37,6 +37,7 @@ roms are 23C160 except for code and OKI 27C4001
 */
 
 #include "driver.h"
+#include "state.h"
 
 int vmetal_es8712_start;
 int vmetal_es8712_end;
@@ -320,60 +321,44 @@ static INTERRUPT_GEN( vmetal_interrupt )
 }
 
 
-static MEMORY_READ16_START( varia_readmem )
-    { 0x000000, 0x0fffff, MRA16_RAM },
-	{ 0x100000, 0x11ffff, MRA16_RAM },
-	{ 0x120000, 0x13ffff, MRA16_RAM },
-	{ 0x140000, 0x15ffff, MRA16_RAM },
-	{ 0x160000, 0x16ffff, varia_crom_read },
-	{ 0x170000, 0x171fff, MRA16_RAM },
-	{ 0x172000, 0x173fff, MRA16_RAM }, 
-	{ 0x174000, 0x174fff, MRA16_RAM },
-	{ 0x175000, 0x177fff, MRA16_RAM },
-	{ 0x178000, 0x1787ff, MRA16_RAM },
-	{ 0x178800, 0x17ffff, MRA16_RAM },
-	{ 0x200000, 0x200001, input_port_0_word_r },
-	{ 0x200002, 0x200003, input_port_1_word_r },
+static ADDRESS_MAP_START( varia_map, ADDRESS_SPACE_PROGRAM, 16 )
+    AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+    AM_RANGE(0x100000, 0x11ffff) AM_READWRITE(MRA16_RAM, vmetal_texttileram_w) AM_BASE(&vmetal_texttileram)
+    AM_RANGE(0x120000, 0x13ffff) AM_READWRITE(MRA16_RAM, vmetal_mid1tileram_w) AM_BASE(&vmetal_mid1tileram)
+    AM_RANGE(0x140000, 0x15ffff) AM_READWRITE(MRA16_RAM, vmetal_mid2tileram_w) AM_BASE(&vmetal_mid2tileram)
+	AM_RANGE(0x160000, 0x16ffff) AM_READ(varia_crom_read)
+    AM_RANGE(0x170000, 0x171fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+    AM_RANGE(0x172000, 0x173fff) AM_READWRITE(MRA16_RAM, paletteram16_GGGGGRRRRRBBBBBx_word_w) AM_BASE(&paletteram16)
+    AM_RANGE(0x174000, 0x174fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&varia_spriteram16)
+    AM_RANGE(0x175000, 0x177fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+    AM_RANGE(0x178000, 0x1787ff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&vmetal_tlookup)
+    AM_RANGE(0x178800, 0x17ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&vmetal_videoregs)
+    AM_RANGE(0x200000, 0x200001) AM_READWRITE(input_port_0_word_r, MWA16_NOP)
+	AM_RANGE(0x200002, 0x200003) AM_READ(input_port_1_word_r)
 
 	/* i have no idea whats meant to be going on here .. it seems to read one bit of the dips from some of them, protection ??? */
-	{ 0x30fffe, 0x30ffff, varia_random }, 
-	{ 0x317ffe, 0x317fff, varia_random }, 
-	{ 0x31bffe, 0x31bfff, varia_random }, 
-	{ 0x31dffe, 0x31dfff, varia_random }, 
-	{ 0x31effe, 0x31efff, varia_random }, 
-	{ 0x31f7fe, 0x31f7ff, varia_random }, 
-	{ 0x31fbfe, 0x31fbff, varia_random }, 
-	{ 0x31fdfe, 0x31fdff, varia_random }, 
-	{ 0x31fefe, 0x31feff, varia_dips_bit8_r }, 
-	{ 0x31ff7e, 0x31ff7f, varia_dips_bit7_r }, 
-	{ 0x31ffbe, 0x31ffbf, varia_dips_bit6_r },
-	{ 0x31ffde, 0x31ffdf, varia_dips_bit5_r },
-	{ 0x31ffee, 0x31ffef, varia_dips_bit4_r }, 
-	{ 0x31fff6, 0x31fff7, varia_dips_bit3_r },
-	{ 0x31fffa, 0x31fffb, varia_dips_bit2_r },
-	{ 0x31fffc, 0x31fffd, varia_dips_bit1_r },
-	{ 0x31fffe, 0x31ffff, varia_random },
-	{ 0x400000, 0x400001, OKIM6295_status_0_lsb_r },
-	{ 0xff0000, 0xffffff, MRA16_RAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( varia_writemem )
-    { 0x000000, 0x0fffff, MWA16_RAM },
-	{ 0x100000, 0x11ffff, vmetal_texttileram_w, &vmetal_texttileram },
-	{ 0x120000, 0x13ffff, vmetal_mid1tileram_w, &vmetal_mid1tileram },
-	{ 0x140000, 0x15ffff, vmetal_mid2tileram_w, &vmetal_mid2tileram },
-	{ 0x170000, 0x171fff, MWA16_RAM },
-	{ 0x172000, 0x173fff, paletteram16_GGGGGRRRRRBBBBBx_word_w, &paletteram16 },
-	{ 0x174000, 0x174fff, MWA16_RAM, &varia_spriteram16 },
-	{ 0x175000, 0x177fff, MWA16_RAM },
-	{ 0x178000, 0x1787ff, MWA16_RAM, &vmetal_tlookup },
-	{ 0x178800, 0x17ffff, MWA16_RAM, &vmetal_videoregs },
-	{ 0x200000, 0x200001, MWA16_NOP },
-	{ 0x400000, 0x400001, OKIM6295_data_0_lsb_w  },
-	{ 0x400002, 0x400003, OKIM6295_data_0_lsb_w },
-	{ 0x500000, 0x50000d, vmetal_es8712_w, &vmetal_es8712 },
-	{ 0xff0000, 0xffffff, MWA16_RAM },
-MEMORY_END
+	AM_RANGE(0x30fffe, 0x30ffff) AM_READ(varia_random) 
+	AM_RANGE(0x317ffe, 0x317fff) AM_READ(varia_random) 
+	AM_RANGE(0x31bffe, 0x31bfff) AM_READ(varia_random) 
+	AM_RANGE(0x31dffe, 0x31dfff) AM_READ(varia_random) 
+	AM_RANGE(0x31effe, 0x31efff) AM_READ(varia_random) 
+	AM_RANGE(0x31f7fe, 0x31f7ff) AM_READ(varia_random) 
+	AM_RANGE(0x31fbfe, 0x31fbff) AM_READ(varia_random) 
+	AM_RANGE(0x31fdfe, 0x31fdff) AM_READ(varia_random) 
+	AM_RANGE(0x31fefe, 0x31feff) AM_READ(varia_dips_bit8_r) 
+	AM_RANGE(0x31ff7e, 0x31ff7f) AM_READ(varia_dips_bit7_r) 
+	AM_RANGE(0x31ffbe, 0x31ffbf) AM_READ(varia_dips_bit6_r)
+	AM_RANGE(0x31ffde, 0x31ffdf) AM_READ(varia_dips_bit5_r)
+	AM_RANGE(0x31ffee, 0x31ffef) AM_READ(varia_dips_bit4_r) 
+	AM_RANGE(0x31fff6, 0x31fff7) AM_READ(varia_dips_bit3_r)
+	AM_RANGE(0x31fffa, 0x31fffb) AM_READ(varia_dips_bit2_r)
+	AM_RANGE(0x31fffc, 0x31fffd) AM_READ(varia_dips_bit1_r)
+	AM_RANGE(0x31fffe, 0x31ffff) AM_READ(varia_random)
+    AM_RANGE(0x400000, 0x400001) AM_READWRITE(OKIM6295_status_0_lsb_r, OKIM6295_data_0_lsb_w)
+	AM_RANGE(0x400002, 0x400003) AM_WRITE(OKIM6295_data_0_lsb_w)
+	AM_RANGE(0x500000, 0x50000d) AM_WRITE(vmetal_es8712_w) AM_BASE(&vmetal_es8712)
+    AM_RANGE(0xff0000, 0xffffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+ADDRESS_MAP_END
 
 INPUT_PORTS_START( varia )
 	PORT_START	/* DSW */
@@ -528,6 +513,11 @@ static void get_vmetal_mid2tilemap_tile_info(int tile_index)
 	SET_TILE_INFO(0, tile, color, TILE_FLIPYX(0x0));
 }
 
+static void vmetal_postload(void)
+{
+	tilemap_mark_all_tiles_dirty(ALL_TILEMAPS);
+}
+
 VIDEO_START(varia)
 {
 	vmetal_texttilemap = tilemap_create(get_vmetal_texttilemap_tile_info,tilemap_scan_rows,TILEMAP_TRANSPARENT,      8, 8, 256,256);
@@ -536,6 +526,11 @@ VIDEO_START(varia)
 	tilemap_set_transparent_pen(vmetal_texttilemap,15);
 	tilemap_set_transparent_pen(vmetal_mid1tilemap,15);
 	tilemap_set_transparent_pen(vmetal_mid2tilemap,15);
+
+	state_save_register_UINT16("vmetal", 0, "es8712", vmetal_es8712, 7);
+	state_save_register_int("vmetal", 0, "es8712_start", &vmetal_es8712_start);
+	state_save_register_int("vmetal", 0, "es8712_end", &vmetal_es8712_end);
+	state_save_register_func_postload(vmetal_postload);
 
 	return 0;
 }
@@ -562,7 +557,7 @@ VIDEO_EOF(varia)
 
 static MACHINE_DRIVER_START( varia )
 	MDRV_CPU_ADD(M68000, 16000000)
-	MDRV_CPU_MEMORY(varia_readmem, varia_writemem)
+	MDRV_CPU_PROGRAM_MAP(varia_map, 0)
 	MDRV_CPU_VBLANK_INT(irq1_line_hold,1)
 	MDRV_CPU_PERIODIC_INT(vmetal_interrupt, 240)
 

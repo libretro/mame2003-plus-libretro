@@ -7,6 +7,7 @@ enable / disable tilemap bits might be wrong
 */
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 
@@ -19,6 +20,7 @@ data8_t *angelkds_txvideoram, *angelkds_bgbotvideoram, *angelkds_bgtopvideoram;
 */
 
 static int angelkds_txbank;
+static int angelkds_bgtopscroll, angelkds_bgbotscroll;
 
 
 static void get_tx_tile_info(int tile_index)
@@ -30,7 +32,7 @@ static void get_tx_tile_info(int tile_index)
 	SET_TILE_INFO(0,tileno,0,0)
 }
 
-WRITE_HANDLER( angelkds_txvideoram_w )
+WRITE8_HANDLER( angelkds_txvideoram_w )
 {
 	if (angelkds_txvideoram[offset] != data)
 	{
@@ -39,7 +41,7 @@ WRITE_HANDLER( angelkds_txvideoram_w )
 	}
 }
 
-WRITE_HANDLER( angelkds_txbank_write )
+WRITE8_HANDLER( angelkds_txbank_write )
 {
 
 if (angelkds_txbank != data)
@@ -67,7 +69,7 @@ static void get_bgtop_tile_info(int tile_index)
 	SET_TILE_INFO(1,tileno,0,0)
 }
 
-WRITE_HANDLER( angelkds_bgtopvideoram_w )
+WRITE8_HANDLER( angelkds_bgtopvideoram_w )
 {
 	if (angelkds_bgtopvideoram[offset] != data)
 	{
@@ -76,7 +78,7 @@ WRITE_HANDLER( angelkds_bgtopvideoram_w )
 	}
 }
 
-WRITE_HANDLER( angelkds_bgtopbank_write )
+WRITE8_HANDLER( angelkds_bgtopbank_write )
 {
 
 if (angelkds_bgtopbank != data)
@@ -87,8 +89,9 @@ if (angelkds_bgtopbank != data)
 
 }
 
-WRITE_HANDLER( angelkds_bgtopscroll_write )
+WRITE8_HANDLER( angelkds_bgtopscroll_write )
 {
+	angelkds_bgtopscroll = data;
 	tilemap_set_scrollx(bgtop_tilemap, 0, data );
 }
 
@@ -108,7 +111,7 @@ static void get_bgbot_tile_info(int tile_index)
 	SET_TILE_INFO(2,tileno,1,0)
 }
 
-WRITE_HANDLER( angelkds_bgbotvideoram_w )
+WRITE8_HANDLER( angelkds_bgbotvideoram_w )
 {
 	if (angelkds_bgbotvideoram[offset] != data)
 	{
@@ -118,7 +121,7 @@ WRITE_HANDLER( angelkds_bgbotvideoram_w )
 }
 
 
-WRITE_HANDLER( angelkds_bgbotbank_write )
+WRITE8_HANDLER( angelkds_bgbotbank_write )
 {
 
 if (angelkds_bgbotbank != data)
@@ -129,14 +132,15 @@ if (angelkds_bgbotbank != data)
 
 }
 
-WRITE_HANDLER( angelkds_bgbotscroll_write )
+WRITE8_HANDLER( angelkds_bgbotscroll_write )
 {
+	angelkds_bgbotscroll = data;
 	tilemap_set_scrollx(bgbot_tilemap, 0, data );
 }
 
 UINT8 angelkds_layer_ctrl;
 
-WRITE_HANDLER( angelkds_layer_ctrl_write )
+WRITE8_HANDLER( angelkds_layer_ctrl_write )
 {
 	angelkds_layer_ctrl = data;
 }
@@ -255,7 +259,7 @@ static void draw_sprites( struct mame_bitmap *bitmap, const struct rectangle *cl
 
 */
 
-WRITE_HANDLER( angelkds_paletteram_w )
+WRITE8_HANDLER( angelkds_paletteram_w )
 {
 	int no, r,g,b;
 
@@ -277,6 +281,14 @@ WRITE_HANDLER( angelkds_paletteram_w )
 
 */
 
+static void angelkds_postload(void)
+{
+	tilemap_set_scrollx(bgtop_tilemap, 0, angelkds_bgtopscroll);
+	tilemap_set_scrollx(bgbot_tilemap, 0, angelkds_bgbotscroll);
+}
+
+void angelkds_driver_register_state(void);
+
 VIDEO_START( angelkds )
 {
 
@@ -288,6 +300,15 @@ VIDEO_START( angelkds )
 
 	bgtop_tilemap = tilemap_create(get_bgtop_tile_info,tilemap_scan_rows,TILEMAP_TRANSPARENT, 8, 8,32,32);
 	tilemap_set_transparent_pen(bgtop_tilemap,15);
+
+	state_save_register_int("angelkds", 0, "txbank", &angelkds_txbank);
+	state_save_register_int("angelkds", 0, "bgtopbank", &angelkds_bgtopbank);
+	state_save_register_int("angelkds", 0, "bgbotbank", &angelkds_bgbotbank);
+	state_save_register_int("angelkds", 0, "bgtopscroll", &angelkds_bgtopscroll);
+	state_save_register_int("angelkds", 0, "bgbotscroll", &angelkds_bgbotscroll);
+	state_save_register_UINT8("angelkds", 0, "layer_ctrl", &angelkds_layer_ctrl, 1);
+	state_save_register_func_postload(angelkds_postload);
+	angelkds_driver_register_state();
 
 	return 0;
 }

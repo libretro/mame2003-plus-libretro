@@ -453,15 +453,15 @@ VIDEO_START( superpac );
 VIDEO_START( mappy );
 VIDEO_UPDATE( superpac );
 VIDEO_UPDATE( mappy );
-READ_HANDLER( superpac_videoram_r );
-WRITE_HANDLER( superpac_videoram_w );
-READ_HANDLER( mappy_videoram_r );
-WRITE_HANDLER( mappy_videoram_w );
-READ_HANDLER( mappy_spriteram_r );
-WRITE_HANDLER( mappy_spriteram_w );
-WRITE_HANDLER( mappy_scroll_w );
-READ_HANDLER( superpac_flipscreen_r );
-WRITE_HANDLER( superpac_flipscreen_w );
+READ8_HANDLER( superpac_videoram_r );
+WRITE8_HANDLER( superpac_videoram_w );
+READ8_HANDLER( mappy_videoram_r );
+WRITE8_HANDLER( mappy_videoram_w );
+READ8_HANDLER( mappy_spriteram_r );
+WRITE8_HANDLER( mappy_spriteram_w );
+WRITE8_HANDLER( mappy_scroll_w );
+READ8_HANDLER( superpac_flipscreen_r );
+WRITE8_HANDLER( superpac_flipscreen_w );
 
 
 
@@ -472,21 +472,21 @@ WRITE_HANDLER( superpac_flipscreen_w );
 ***************************************************************************/
 
 static int mux;
-static READ_HANDLER( in0_l )	{ return readinputport(0); }		/* P1 joystick */
-static READ_HANDLER( in0_h )	{ return readinputport(0) >> 4; }	/* P2 joystick */
-static READ_HANDLER( in1_l )	{ return readinputport(1); }		/* fire and start buttons */
-static READ_HANDLER( in1_h )	{ return readinputport(1) >> 4; }	/* coins */
-static READ_HANDLER( in2 )		{ return readinputport(2); }		/* test, cocktail, optional buttons */
-static READ_HANDLER( dipA_l )	{ return readinputport(3); }		/* dips A */
-static READ_HANDLER( dipA_h )	{ return readinputport(3) >> 4; }	/* dips A */
-static READ_HANDLER( dipB_mux )	{ return readinputport(4) >> (4*mux); }	/* dips B */
-static READ_HANDLER( dipB_muxi )	/* dips B */
+static READ8_HANDLER( in0_l )	{ return readinputportbytag("IN0"); }		/* P1 joystick */
+static READ8_HANDLER( in0_h )	{ return readinputportbytag("IN0") >> 4; }	/* P2 joystick */
+static READ8_HANDLER( in1_l )	{ return readinputportbytag("IN1"); }		/* fire and start buttons */
+static READ8_HANDLER( in1_h )	{ return readinputportbytag("IN1") >> 4; }	/* coins */
+static READ8_HANDLER( in2 )		{ return readinputportbytag("DSW0"); }		/* test, cocktail, optional buttons */
+static READ8_HANDLER( dipA_l )	{ return readinputportbytag("DSW1"); }		/* dips A */
+static READ8_HANDLER( dipA_h )	{ return readinputportbytag("DSW1") >> 4; }	/* dips A */
+static READ8_HANDLER( dipB_mux )	{ return readinputportbytag("DSW2") >> (4*mux); }	/* dips B */
+static READ8_HANDLER( dipB_muxi )	/* dips B */
 {
 	/* bits are interleaved in Phozon */
 	return BITSWAP8(readinputport(4),6,4,2,0,7,5,3,1) >> (4*mux);
 }
-static WRITE_HANDLER( out_mux )	{ mux = data & 1; }
-static WRITE_HANDLER( out_lamps )
+static WRITE8_HANDLER( out_mux )	{ mux = data & 1; }
+static WRITE8_HANDLER( out_lamps )
 {
 	set_led_status(0,data & 1);
 	set_led_status(1,data & 2);
@@ -556,12 +556,12 @@ static DRIVER_INIT( 58_56 )
 /***************************************************************************/
 
 
-static READ_HANDLER( mappy_snd_sharedram_r )
+static READ8_HANDLER( mappy_snd_sharedram_r )
 {
 	return namco_soundregs[offset];
 }
 
-static WRITE_HANDLER( mappy_snd_sharedram_w )
+static WRITE8_HANDLER( mappy_snd_sharedram_w )
 {
 	if (offset < 0x40)
 		namco_15xx_w(offset,data);
@@ -569,7 +569,7 @@ static WRITE_HANDLER( mappy_snd_sharedram_w )
 		namco_soundregs[offset] = data;
 }
 
-static WRITE_HANDLER( superpac_latch_w )
+static WRITE8_HANDLER( superpac_latch_w )
 {
 	int bit = offset & 1;
 
@@ -578,13 +578,13 @@ static WRITE_HANDLER( superpac_latch_w )
 		case 0x00:	/* INT ON 2 */
 			cpu_interrupt_enable(1,bit);
 			if (!bit)
-				cpu_set_irq_line(1, 0, CLEAR_LINE);
+				cpunum_set_input_line(1, 0, CLEAR_LINE);
 			break;
 
 		case 0x02:	/* INT ON */
 			cpu_interrupt_enable(0,bit);
 			if (!bit)
-				cpu_set_irq_line(0, 0, CLEAR_LINE);
+				cpunum_set_input_line(0, 0, CLEAR_LINE);
 			break;
 
 		case 0x04:	/* n.c. */
@@ -600,7 +600,7 @@ static WRITE_HANDLER( superpac_latch_w )
 			break;
 
 		case 0x0a:	/* SUB RESET */
-			cpu_set_reset_line(1, bit ? CLEAR_LINE : ASSERT_LINE);
+			cpunum_set_input_line(1, INPUT_LINE_RESET, bit ? CLEAR_LINE : ASSERT_LINE);
 			break;
 
 		case 0x0c:	/* n.c. */
@@ -611,7 +611,7 @@ static WRITE_HANDLER( superpac_latch_w )
 	}
 }
 
-static WRITE_HANDLER( phozon_latch_w )
+static WRITE8_HANDLER( phozon_latch_w )
 {
 	int bit = offset & 1;
 
@@ -620,19 +620,19 @@ static WRITE_HANDLER( phozon_latch_w )
 		case 0x00:
 			cpu_interrupt_enable(1,bit);
 			if (!bit)
-				cpu_set_irq_line(1, 0, CLEAR_LINE);
+				cpunum_set_input_line(1, 0, CLEAR_LINE);
 			break;
 
 		case 0x02:
 			cpu_interrupt_enable(0,bit);
 			if (!bit)
-				cpu_set_irq_line(0, 0, CLEAR_LINE);
+				cpunum_set_input_line(0, 0, CLEAR_LINE);
 			break;
 
 		case 0x04:
 			cpu_interrupt_enable(2,bit);
 			if (!bit)
-				cpu_set_irq_line(2, 0, CLEAR_LINE);
+				cpunum_set_input_line(2, 0, CLEAR_LINE);
 			break;
 
 		case 0x06:
@@ -645,11 +645,11 @@ static WRITE_HANDLER( phozon_latch_w )
 			break;
 
 		case 0x0a:
-			cpu_set_reset_line(1, bit ? CLEAR_LINE : ASSERT_LINE);
+			cpunum_set_input_line(1, INPUT_LINE_RESET, bit ? CLEAR_LINE : ASSERT_LINE);
 			break;
 
 		case 0x0c:
-			cpu_set_reset_line(2, bit ? CLEAR_LINE : ASSERT_LINE);
+			cpunum_set_input_line(2, INPUT_LINE_RESET, bit ? CLEAR_LINE : ASSERT_LINE);
 			break;
 
 		case 0x0e:
@@ -657,7 +657,7 @@ static WRITE_HANDLER( phozon_latch_w )
 	}
 }
 
-static WRITE_HANDLER( mappy_latch_w )
+static WRITE8_HANDLER( mappy_latch_w )
 {
 	int bit = offset & 1;
 
@@ -666,13 +666,13 @@ static WRITE_HANDLER( mappy_latch_w )
 		case 0x00:	/* INT ON 2 */
 			cpu_interrupt_enable(1,bit);
 			if (!bit)
-				cpu_set_irq_line(1, 0, CLEAR_LINE);
+				cpunum_set_input_line(1, 0, CLEAR_LINE);
 			break;
 
 		case 0x02:	/* INT ON */
 			cpu_interrupt_enable(0,bit);
 			if (!bit)
-				cpu_set_irq_line(0, 0, CLEAR_LINE);
+				cpunum_set_input_line(0, 0, CLEAR_LINE);
 			break;
 
 		case 0x04:	/* FLIP */
@@ -689,7 +689,7 @@ static WRITE_HANDLER( mappy_latch_w )
 			break;
 
 		case 0x0a:	/* SUB RESET */
-			cpu_set_reset_line(1, bit ? CLEAR_LINE : ASSERT_LINE);
+			cpunum_set_input_line(1, INPUT_LINE_RESET, bit ? CLEAR_LINE : ASSERT_LINE);
 			break;
 
 		case 0x0c:	/* n.c. */
@@ -730,7 +730,7 @@ static MACHINE_INIT( mappy )
 static INTERRUPT_GEN( mappy_interrupt_1 )
 {
 	irq0_line_assert();	/* this also checks if irq is enabled - IMPORTANT! */
-						/* so don't replace with cpu_set_irq_line(0, 0, ASSERT_LINE); */
+						/* so don't replace with cpunum_set_input_line(0, 0, ASSERT_LINE); */
 
 	namcoio_set_irq_line(0,PULSE_LINE);
 	namcoio_set_irq_line(1,PULSE_LINE);
@@ -738,123 +738,76 @@ static INTERRUPT_GEN( mappy_interrupt_1 )
 
 
 
-static MEMORY_READ_START( readmem_superpac_cpu1 )
-    { 0x0000, 0x07ff, superpac_videoram_r },	/* video RAM */
-	{ 0x0800, 0x1fff, mappy_spriteram_r },		/* work RAM with embedded sprite RAM */
-	{ 0x2000, 0x2000, superpac_flipscreen_r },
-	{ 0x4000, 0x43ff, mappy_snd_sharedram_r },	/* shared RAM with the sound CPU */
-	{ 0x4800, 0x4bff, namcoio_r },				/* custom I/O chips interface */
-	{ 0xa000, 0xffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem_superpac_cpu1 )
-    { 0x0000, 0x07ff, superpac_videoram_w, &mappy_videoram },	/* video RAM */
-	{ 0x0800, 0x1fff, mappy_spriteram_w, &mappy_spriteram },	/* work RAM with embedded sprite RAM */
-	{ 0x2000, 0x2000, superpac_flipscreen_w },
-	{ 0x4000, 0x43ff, mappy_snd_sharedram_w },					/* shared RAM with the sound CPU */
-	{ 0x4800, 0x4bff, namcoio_w },								/* custom I/O chips interface */
-	{ 0x5000, 0x500f, superpac_latch_w },					/* various control bits */
-	{ 0x8000, 0x8000, watchdog_reset_w },
-	{ 0xa000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( map_superpac_cpu1, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x07ff) AM_READWRITE(superpac_videoram_r, superpac_videoram_w) AM_BASE(&mappy_videoram)	/* video RAM */
+    AM_RANGE(0x0800, 0x1fff) AM_READWRITE(mappy_spriteram_r, mappy_spriteram_w) AM_BASE(&mappy_spriteram)	/* work RAM with embedded sprite RAM */
+    AM_RANGE(0x2000, 0x2000) AM_READWRITE(superpac_flipscreen_r, superpac_flipscreen_w)
+    AM_RANGE(0x4000, 0x43ff) AM_READWRITE(mappy_snd_sharedram_r, mappy_snd_sharedram_w)	/* shared RAM with the sound CPU */
+    AM_RANGE(0x4800, 0x4bff) AM_READWRITE(namcoio_r, namcoio_w)	/* custom I/O chips interface */
+	AM_RANGE(0x5000, 0x500f) AM_WRITE(superpac_latch_w)					/* various control bits */
+	AM_RANGE(0x8000, 0x8000) AM_WRITE(watchdog_reset_w)
+    AM_RANGE(0xa000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( readmem_phozon_cpu1 )
-    { 0x0000, 0x07ff, superpac_videoram_r },	/* video RAM */
-	{ 0x0800, 0x1fff, mappy_spriteram_r },		/* work RAM with embedded sprite RAM */
-	{ 0x4000, 0x43ff, mappy_snd_sharedram_r },	/* shared RAM with CPU #2 */
-	{ 0x4800, 0x4bff, namcoio_r },				/* custom I/O chips interface */
-	{ 0x8000, 0xffff, MRA_ROM },				/* ROM */
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem_phozon_cpu1 )
-    { 0x0000, 0x07ff, superpac_videoram_w, &mappy_videoram },	/* video RAM */
-	{ 0x0800, 0x1fff, mappy_spriteram_w, &mappy_spriteram },	/* shared RAM with CPU #2/sprite RAM*/
-	{ 0x4000, 0x43ff, mappy_snd_sharedram_w },	/* shared RAM with CPU #2 */
-	{ 0x4800, 0x4bff, namcoio_w },				/* custom I/O chips interface */
-	{ 0x5000, 0x500f, phozon_latch_w },		/* various control bits */
-	{ 0x7000, 0x7000, watchdog_reset_w },	 	/* watchdog reset */
-	{ 0x8000, 0xffff, MWA_ROM },				/* ROM */
-MEMORY_END
+static ADDRESS_MAP_START( map_phozon_cpu1, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x07ff) AM_READWRITE(superpac_videoram_r, superpac_videoram_w) AM_BASE(&mappy_videoram)	/* video RAM */
+    AM_RANGE(0x0800, 0x1fff) AM_READWRITE(mappy_spriteram_r, mappy_spriteram_w) AM_BASE(&mappy_spriteram)	/* work RAM with embedded sprite RAM */ /* shared RAM with CPU #2/sprite RAM*/
+    AM_RANGE(0x4000, 0x43ff) AM_READWRITE(mappy_snd_sharedram_r, mappy_snd_sharedram_w)	/* shared RAM with CPU #2 */
+    AM_RANGE(0x4800, 0x4bff) AM_READWRITE(namcoio_r, namcoio_w)	/* custom I/O chips interface */
+	AM_RANGE(0x5000, 0x500f) AM_WRITE(phozon_latch_w)		/* various control bits */
+	AM_RANGE(0x7000, 0x7000) AM_WRITE(watchdog_reset_w)	 	/* watchdog reset */
+    AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* ROM */
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( readmem_mappy_cpu1 )
-    { 0x0000, 0x0fff, mappy_videoram_r },	/* video RAM */
-	{ 0x1000, 0x27ff, mappy_spriteram_r },		/* work RAM with embedded sprite RAM */
-	{ 0x4000, 0x43ff, mappy_snd_sharedram_r },	/* shared RAM with the sound CPU */
-	{ 0x4800, 0x4bff, namcoio_r },				/* custom I/O chips interface */
-	{ 0x8000, 0x8000, MRA_ROM },			/* watchdog reset */
-	{ 0x8000, 0xffff, MRA_ROM },				/* ROM code (only a000-ffff in Mappy) */
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem_mappy_cpu1 )
-    { 0x0000, 0x0fff, mappy_videoram_w, &mappy_videoram },		/* video RAM */
-	{ 0x1000, 0x27ff, mappy_spriteram_w, &mappy_spriteram },	/* work RAM with embedded sprite RAM */
-	{ 0x3800, 0x3fff, mappy_scroll_w },						/* scroll */
-	{ 0x4000, 0x43ff, mappy_snd_sharedram_w },					/* shared RAM with the sound CPU */
-	{ 0x4800, 0x4bff, namcoio_w },								/* custom I/O chips interface */
-	{ 0x5000, 0x500f, mappy_latch_w },							/* various control bits */
-	{ 0x8000, 0x8000, MWA_NOP },							/* watchdog reset */
-	{ 0x8000, 0xffff, MWA_ROM },							/* ROM code (only a000-ffff in Mappy) */
-MEMORY_END
+static ADDRESS_MAP_START( map_mappy_cpu1, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x0fff) AM_READWRITE(mappy_videoram_r, mappy_videoram_w) AM_BASE(&mappy_videoram)	/* video RAM */
+    AM_RANGE(0x1000, 0x27ff) AM_READWRITE(mappy_spriteram_r, mappy_spriteram_w) AM_BASE(&mappy_spriteram)	/* work RAM with embedded sprite RAM */
+	AM_RANGE(0x3800, 0x3fff) AM_WRITE(mappy_scroll_w)						/* scroll */
+    AM_RANGE(0x4000, 0x43ff) AM_READWRITE(mappy_snd_sharedram_r, mappy_snd_sharedram_w)	/* shared RAM with the sound CPU */
+    AM_RANGE(0x4800, 0x4bff) AM_READWRITE(namcoio_r, namcoio_w)	/* custom I/O chips interface */
+	AM_RANGE(0x5000, 0x500f) AM_WRITE(mappy_latch_w)							/* various control bits */
+    AM_RANGE(0x8000, 0x8000) AM_READWRITE(MRA8_ROM, MWA8_NOP)	/* watchdog reset */
+    AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* ROM code (only a000-ffff in Mappy) */
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( readmem_superpac_cpu2 )
-    { 0x0000, 0x03ff, mappy_snd_sharedram_r },					/* shared RAM with the main CPU */
-	{ 0xe000, 0xffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem_superpac_cpu2 )
-    { 0x0000, 0x03ff, mappy_snd_sharedram_w, &namco_soundregs }, /* shared RAM with the main CPU (also sound registers) */
-	{ 0x2000, 0x200f, superpac_latch_w },                       /* various control bits */
-	{ 0xe000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( map_superpac_cpu2, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x03ff) AM_READWRITE(mappy_snd_sharedram_r, mappy_snd_sharedram_w) AM_BASE(&namco_soundregs)	/* shared RAM with the main CPU */ /* shared RAM with the main CPU (also sound registers) */
+	AM_RANGE(0x2000, 0x200f) AM_WRITE(superpac_latch_w)                       /* various control bits */
+    AM_RANGE(0xe000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+    AM_RANGE(0x0400, 0x1fff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( readmem_phozon_cpu2 )
-    { 0x0000, 0x03ff, mappy_snd_sharedram_r },	/* shared RAM with CPU #1 */
-	{ 0xe000, 0xffff, MRA_ROM },				/* ROM */
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem_phozon_cpu2 )
-    { 0x0000, 0x03ff, mappy_snd_sharedram_w, &namco_soundregs },	/* shared RAM with the main CPU + sound registers */
-	{ 0xe000, 0xffff, MWA_ROM },								/* ROM */
-MEMORY_END
+static ADDRESS_MAP_START( map_phozon_cpu2, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x03ff) AM_READWRITE(mappy_snd_sharedram_r, mappy_snd_sharedram_w) AM_BASE(&namco_soundregs)	/* shared RAM with CPU #1 */ /* shared RAM with the main CPU + sound registers */
+    AM_RANGE(0xe000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* ROM */
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( readmem_mappy_cpu2 )
-    { 0x0000, 0x03ff, mappy_snd_sharedram_r },	/* shared RAM with the main CPU */
-	{ 0xe000, 0xffff, MRA_ROM },			/* ROM code */
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem_mappy_cpu2 )
-    { 0x0000, 0x03ff, mappy_snd_sharedram_w, &namco_soundregs },	/* shared RAM with the main CPU (also sound registers) */
-	{ 0x2000, 0x200f, mappy_latch_w },								/* various control bits */
-	{ 0xe000, 0xffff, MWA_ROM },								/* ROM code */
-MEMORY_END
+static ADDRESS_MAP_START( map_mappy_cpu2, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x03ff) AM_READWRITE(mappy_snd_sharedram_r, mappy_snd_sharedram_w) AM_BASE(&namco_soundregs)	/* shared RAM with the main CPU */ /* shared RAM with the main CPU (also sound registers) */
+	AM_RANGE(0x2000, 0x200f) AM_WRITE(mappy_latch_w)								/* various control bits */
+    AM_RANGE(0xe000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* ROM code */
+ADDRESS_MAP_END
 
 
 /* extra CPU only present in Phozon */
-static MEMORY_READ_START( readmem_phozon_cpu3 )
-    { 0x0000, 0x07ff, superpac_videoram_r },	/* video RAM */
-	{ 0x0800, 0x1fff, mappy_spriteram_r },		/* shared RAM with CPU #1/sprite RAM*/
-	{ 0x4000, 0x43ff, mappy_snd_sharedram_r },	/* shared RAM with CPU #2 */
-	{ 0xa000, 0xa7ff, MRA_RAM },			/* RAM */
-	{ 0xe000, 0xffff, MRA_ROM },			/* ROM */
-MEMORY_END
 
-static MEMORY_WRITE_START( writemem_phozon_cpu3 )
-    { 0x0000, 0x07ff, superpac_videoram_w },/* video RAM */
-	{ 0x0800, 0x1fff, mappy_spriteram_w },		/* shared RAM with CPU #1/sprite RAM*/
-	{ 0x4000, 0x43ff, mappy_snd_sharedram_w }, /* shared RAM with CPU #2 */
-	{ 0xa000, 0xa7ff, MWA_RAM },			/* RAM */
-	{ 0xe000, 0xffff, MWA_ROM },			/* ROM */
-MEMORY_END
+static ADDRESS_MAP_START( map_phozon_cpu3, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x07ff) AM_READWRITE(superpac_videoram_r, superpac_videoram_w)	/* video RAM */
+    AM_RANGE(0x0800, 0x1fff) AM_READWRITE(mappy_spriteram_r, mappy_spriteram_w)	/* shared RAM with CPU #1/sprite RAM*/
+    AM_RANGE(0x4000, 0x43ff) AM_READWRITE(mappy_snd_sharedram_r, mappy_snd_sharedram_w)	/* shared RAM with CPU #2 */
+    AM_RANGE(0xa000, 0xa7ff) AM_RAM	/* RAM */
+    AM_RANGE(0xe000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* ROM */
+ADDRESS_MAP_END
 
 
 
 INPUT_PORTS_START( superpac )
-	PORT_START	/* 56XX #0 pins 22-29 */
+	PORT_START_TAG("IN0")	/* 56XX #0 pins 22-29 */
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_JOYSTICK_UP    | IPF_4WAY )
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_JOYSTICK_RIGHT | IPF_4WAY )
 	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_JOYSTICK_DOWN  | IPF_4WAY )
@@ -864,7 +817,7 @@ INPUT_PORTS_START( superpac )
 	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_JOYSTICK_DOWN  | IPF_4WAY | IPF_COCKTAIL )
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_JOYSTICK_LEFT  | IPF_4WAY | IPF_COCKTAIL )
 
-	PORT_START	/* 56XX #0 pins 30-33 and 38-41 */
+	PORT_START_TAG("IN1")	/* 56XX #0 pins 30-33 and 38-41 */
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_BUTTON1 )
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_BUTTON1 | IPF_COCKTAIL )
 	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_START1 )
@@ -874,7 +827,7 @@ INPUT_PORTS_START( superpac )
 	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_UNUSED )
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_SERVICE1 )
 
-	PORT_START	/* 56XX #1 pins 30-33 */
+	PORT_START_TAG("DSW0")	/* 56XX #1 pins 30-33 */
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_UNUSED )
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_UNUSED )
 	PORT_DIPNAME( 0x04, 0x04, DEF_STR( Cabinet ) )
@@ -882,7 +835,7 @@ INPUT_PORTS_START( superpac )
 	PORT_DIPSETTING(    0x00, DEF_STR( Cocktail ) )
 	PORT_SERVICE( 0x08, IP_ACTIVE_LOW )
 
-	PORT_START	/* 56XX #1 pins 22-29 */
+	PORT_START_TAG("DSW1")	/* 56XX #1 pins 22-29 */
 	PORT_DIPNAME( 0x0f, 0x0f, DEF_STR( Difficulty ) )
 	PORT_DIPSETTING(    0x0f, "Rank 0-Normal" )
 	PORT_DIPSETTING(    0x0e, "Rank 1-Easiest" )
@@ -912,7 +865,7 @@ INPUT_PORTS_START( superpac )
 	PORT_DIPSETTING(    0x80, DEF_STR( Off ) )
 	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
 
-	PORT_START	/* 56XX #1 pins 38-41 multiplexed */
+	PORT_START_TAG("DSW2")	/* 56XX #1 pins 38-41 multiplexed */
 	PORT_DIPNAME( 0x07, 0x07, DEF_STR( Coin_A ) )
 	PORT_DIPSETTING(    0x00, DEF_STR( 3C_1C ) )
 	PORT_DIPSETTING(    0x02, DEF_STR( 2C_1C ) )
@@ -950,7 +903,7 @@ INPUT_PORTS_END
 
 
 INPUT_PORTS_START( pacnpal )
-	PORT_START	/* 56XX #0 pins 22-29 */
+	PORT_START_TAG("IN0")	/* 56XX #0 pins 22-29 */
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_JOYSTICK_UP    | IPF_4WAY )
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_JOYSTICK_RIGHT | IPF_4WAY )
 	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_JOYSTICK_DOWN  | IPF_4WAY )
@@ -960,7 +913,7 @@ INPUT_PORTS_START( pacnpal )
 	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_JOYSTICK_DOWN  | IPF_4WAY | IPF_COCKTAIL )
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_JOYSTICK_LEFT  | IPF_4WAY | IPF_COCKTAIL )
 
-	PORT_START	/* 56XX #0 pins 30-33 and 38-41 */
+	PORT_START_TAG("IN1")	/* 56XX #0 pins 30-33 and 38-41 */
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_BUTTON1 )
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_BUTTON1 | IPF_COCKTAIL )
 	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_START1 )
@@ -970,7 +923,7 @@ INPUT_PORTS_START( pacnpal )
 	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_UNUSED )
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_SERVICE1 )
 
-	PORT_START	/* 56XX #1 pins 30-33 */
+	PORT_START_TAG("DSW0")	/* 56XX #1 pins 30-33 */
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_UNUSED )
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_UNUSED )
 	PORT_DIPNAME( 0x04, 0x04, DEF_STR( Cabinet ) )
@@ -978,7 +931,7 @@ INPUT_PORTS_START( pacnpal )
 	PORT_DIPSETTING(    0x00, DEF_STR( Cocktail ) )
 	PORT_SERVICE( 0x08, IP_ACTIVE_LOW )
 
-	PORT_START	/* ???? #1 pins ??-?? */
+	PORT_START_TAG("DSW1")	/* ???? #1 pins ??-?? */
 	PORT_DIPNAME( 0x07, 0x07, DEF_STR( Coin_A ) )
 	PORT_DIPSETTING(    0x00, DEF_STR( 3C_1C ) )
 	PORT_DIPSETTING(    0x02, DEF_STR( 2C_1C ) )
@@ -1013,7 +966,7 @@ INPUT_PORTS_START( pacnpal )
 	PORT_DIPSETTING(    0x40, "3" )
 	PORT_DIPSETTING(    0x00, "5" )
 
-	PORT_START	/* ???? #1 pins ??-?? */
+	PORT_START_TAG("DSW2")	/* ???? #1 pins ??-?? */
 	PORT_DIPNAME( 0x03, 0x03, DEF_STR( Coin_B ) )
 	PORT_DIPSETTING(    0x01, DEF_STR( 2C_1C ) )
 	PORT_DIPSETTING(    0x03, DEF_STR( 1C_1C ) )
@@ -1040,7 +993,7 @@ INPUT_PORTS_END
 
 
 INPUT_PORTS_START( grobda )
-	PORT_START	/* 58XX #0 pins 22-29 */
+	PORT_START_TAG("IN0")	/* 58XX #0 pins 22-29 */
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_JOYSTICK_UP    | IPF_8WAY )
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_JOYSTICK_RIGHT | IPF_8WAY )
 	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_JOYSTICK_DOWN  | IPF_8WAY )
@@ -1050,7 +1003,7 @@ INPUT_PORTS_START( grobda )
 	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_JOYSTICK_DOWN  | IPF_8WAY | IPF_COCKTAIL )
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_JOYSTICK_LEFT  | IPF_8WAY | IPF_COCKTAIL )
 
-	PORT_START	/* 58XX #0 pins 30-33 and 38-41 */
+	PORT_START_TAG("IN1")	/* 58XX #0 pins 30-33 and 38-41 */
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_BUTTON1 )
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_BUTTON1 | IPF_COCKTAIL )
 	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_START1 )
@@ -1060,7 +1013,7 @@ INPUT_PORTS_START( grobda )
 	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_UNUSED )
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_SERVICE1 )
 
-	PORT_START	/* 56XX #1 pins 30-33 */
+	PORT_START_TAG("DSW0")	/* 56XX #1 pins 30-33 */
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_BUTTON2 )
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_BUTTON2 | IPF_COCKTAIL )
 	PORT_DIPNAME( 0x04, 0x04, DEF_STR( Cabinet ) )
@@ -1068,7 +1021,7 @@ INPUT_PORTS_START( grobda )
 	PORT_DIPSETTING(    0x00, DEF_STR( Cocktail ) )
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_SERVICE )	/* service mode again */
 
-	PORT_START	/* 56XX #1 pins 22-29 */
+	PORT_START_TAG("DSW1")	/* 56XX #1 pins 22-29 */
 	PORT_SERVICE( 0x01, IP_ACTIVE_LOW )
 	PORT_DIPNAME( 0x0e, 0x08, DEF_STR( Coin_A ) )
 	PORT_DIPSETTING(    0x00, DEF_STR( 4C_1C ) )
@@ -1092,7 +1045,7 @@ INPUT_PORTS_START( grobda )
 	PORT_DIPSETTING(    0x80, DEF_STR( Off ) )
 	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
 
-	PORT_START	/* 56XX #1 pins 38-41 multiplexed */
+	PORT_START_TAG("DSW2")	/* 56XX #1 pins 38-41 multiplexed */
 	PORT_DIPNAME( 0x03, 0x03, DEF_STR( Lives ) )
 	PORT_DIPSETTING(    0x02, "1" )
 	PORT_DIPSETTING(    0x01, "2" )
@@ -1118,7 +1071,7 @@ INPUT_PORTS_END
 
 
 INPUT_PORTS_START( phozon )
-	PORT_START	/* 58XX #0 pins 22-29 */
+	PORT_START_TAG("IN0")	/* 58XX #0 pins 22-29 */
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_JOYSTICK_UP    | IPF_8WAY )
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_JOYSTICK_RIGHT | IPF_8WAY )
 	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_JOYSTICK_DOWN  | IPF_8WAY )
@@ -1128,7 +1081,7 @@ INPUT_PORTS_START( phozon )
 	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_JOYSTICK_DOWN  | IPF_8WAY | IPF_COCKTAIL )
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_JOYSTICK_LEFT  | IPF_8WAY | IPF_COCKTAIL )
 
-	PORT_START	/* 58XX #0 pins 30-33 and 38-41 */
+	PORT_START_TAG("IN1")	/* 58XX #0 pins 30-33 and 38-41 */
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_BUTTON1 )
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_BUTTON1 | IPF_COCKTAIL )
 	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_START1 )
@@ -1138,7 +1091,7 @@ INPUT_PORTS_START( phozon )
 	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_UNUSED )
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_SERVICE1 )
 
-	PORT_START	/* 56XX #1 pins 30-33 */
+	PORT_START_TAG("DSW0")	/* 56XX #1 pins 30-33 */
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_UNUSED )
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_UNUSED )
 	PORT_DIPNAME( 0x04, 0x04, DEF_STR( Cabinet ) )
@@ -1146,7 +1099,7 @@ INPUT_PORTS_START( phozon )
 	PORT_DIPSETTING(    0x00, DEF_STR( Cocktail ) )
 	PORT_SERVICE( 0x08, IP_ACTIVE_LOW )
 
-	PORT_START	/* 56XX #1 pins 22-29 */
+	PORT_START_TAG("DSW1")	/* 56XX #1 pins 22-29 */
 	PORT_DIPNAME( 0x01, 0x01, DEF_STR( Unknown ) )
 	PORT_DIPSETTING(    0x01, DEF_STR( Off ) )
 	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
@@ -1173,7 +1126,7 @@ INPUT_PORTS_START( phozon )
 	PORT_DIPSETTING(    0x00, DEF_STR( 2C_3C ) )
 	PORT_DIPSETTING(    0x80, DEF_STR( 1C_2C ) )
 
-	PORT_START	/* 56XX #1 pins 38-41 multiplexed */
+	PORT_START_TAG("DSW2")	/* 56XX #1 pins 38-41 multiplexed */
 	PORT_DIPNAME( 0x03, 0x03, DEF_STR( Lives ) )
 	PORT_DIPSETTING(    0x02, "1" )
 	PORT_DIPSETTING(    0x03, "3" )
@@ -1211,7 +1164,7 @@ INPUT_PORTS_END
 
 
 INPUT_PORTS_START( mappy )
-	PORT_START	/* 58XX #0 pins 22-29 */
+	PORT_START_TAG("IN0")	/* 58XX #0 pins 22-29 */
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_UNUSED )
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_JOYSTICK_RIGHT | IPF_2WAY )
 	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_UNUSED )
@@ -1221,7 +1174,7 @@ INPUT_PORTS_START( mappy )
 	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_UNUSED )
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_JOYSTICK_LEFT  | IPF_2WAY | IPF_COCKTAIL )
 
-	PORT_START	/* 58XX #0 pins 30-33 and 38-41 */
+	PORT_START_TAG("IN1")	/* 58XX #0 pins 30-33 and 38-41 */
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_BUTTON1 )
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_BUTTON1 | IPF_COCKTAIL )
 	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_START1 )
@@ -1231,7 +1184,7 @@ INPUT_PORTS_START( mappy )
 	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_UNUSED )
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_SERVICE1 )
 
-	PORT_START	/* 58XX #1 pins 30-33 */
+	PORT_START_TAG("DSW0")	/* 58XX #1 pins 30-33 */
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_UNUSED )
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_UNUSED )
 	PORT_DIPNAME( 0x04, 0x04, DEF_STR( Cabinet ) )
@@ -1239,7 +1192,7 @@ INPUT_PORTS_START( mappy )
 	PORT_DIPSETTING(    0x00, DEF_STR( Cocktail ) )
 	PORT_SERVICE( 0x08, IP_ACTIVE_LOW )
 
-	PORT_START	/* 58XX #1 pins 22-29 */
+	PORT_START_TAG("DSW1")	/* 58XX #1 pins 22-29 */
 /* According to the manual, 0x04, 0x08 and 0x10 should always be off, but... */
 	PORT_DIPNAME( 0x07, 0x07, DEF_STR( Difficulty )  )
 	PORT_DIPSETTING(    0x07, "Rank A" )
@@ -1265,7 +1218,7 @@ INPUT_PORTS_START( mappy )
 	PORT_DIPSETTING(    0x80, DEF_STR( Off ) )
 	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
 
-	PORT_START	/* 58XX #1 pins 38-41 multiplexed */
+	PORT_START_TAG("DSW2")	/* 58XX #1 pins 38-41 multiplexed */
 	PORT_DIPNAME( 0x07, 0x07, DEF_STR( Coin_A ) )
 	PORT_DIPSETTING(    0x01, DEF_STR( 3C_1C ) )
 	PORT_DIPSETTING(    0x03, DEF_STR( 2C_1C ) )
@@ -1304,7 +1257,7 @@ INPUT_PORTS_END
 
 
 INPUT_PORTS_START( todruaga )
-	PORT_START	/* 58XX #0 pins 22-29 */
+	PORT_START_TAG("IN0")	/* 58XX #0 pins 22-29 */
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_JOYSTICK_UP    | IPF_4WAY )
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_JOYSTICK_RIGHT | IPF_4WAY )
 	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_JOYSTICK_DOWN  | IPF_4WAY )
@@ -1314,7 +1267,7 @@ INPUT_PORTS_START( todruaga )
 	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_JOYSTICK_DOWN  | IPF_4WAY | IPF_COCKTAIL )
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_JOYSTICK_LEFT  | IPF_4WAY | IPF_COCKTAIL )
 
-	PORT_START	/* 58XX #0 pins 30-33 and 38-41 */
+	PORT_START_TAG("IN1")	/* 58XX #0 pins 30-33 and 38-41 */
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_BUTTON1 )
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_BUTTON1 | IPF_COCKTAIL )
 	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_START1 )
@@ -1324,7 +1277,7 @@ INPUT_PORTS_START( todruaga )
 	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_UNUSED )
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_SERVICE1 )
 
-	PORT_START	/* 56XX #1 pins 30-33 */
+	PORT_START_TAG("DSW0")	/* 56XX #1 pins 30-33 */
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_UNUSED )
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_UNUSED )
 	PORT_DIPNAME( 0x04, 0x04, DEF_STR( Cabinet ) )
@@ -1332,7 +1285,7 @@ INPUT_PORTS_START( todruaga )
 	PORT_DIPSETTING(    0x00, DEF_STR( Cocktail ) )
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_SERVICE )	/* service mode again */
 
-	PORT_START	/* 56XX #1 pins 22-29 */
+	PORT_START_TAG("DSW1")	/* 56XX #1 pins 22-29 */
 	PORT_DIPNAME( 0x03, 0x03, DEF_STR( Lives ) )
 	PORT_DIPSETTING(    0x01, "1" )
 	PORT_DIPSETTING(    0x02, "2" )
@@ -1353,7 +1306,7 @@ INPUT_PORTS_START( todruaga )
 	PORT_DIPSETTING(    0xc0, DEF_STR( 1C_1C ) )
 	PORT_DIPSETTING(    0x40, DEF_STR( 1C_2C ) )
 
-	PORT_START	/* 56XX #1 pins 38-41 multiplexed */
+	PORT_START_TAG("DSW2")	/* 56XX #1 pins 38-41 multiplexed */
 	PORT_DIPNAME( 0x01, 0x01, DEF_STR( Unused ) )
 	PORT_DIPSETTING(    0x01, DEF_STR( Off ) )
 	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
@@ -1382,7 +1335,7 @@ INPUT_PORTS_END
 
 
 INPUT_PORTS_START( digdug2 )
-	PORT_START	/* 58XX #0 pins 22-29 */
+	PORT_START_TAG("IN0")	/* 58XX #0 pins 22-29 */
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_JOYSTICK_UP    | IPF_4WAY )
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_JOYSTICK_RIGHT | IPF_4WAY )
 	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_JOYSTICK_DOWN  | IPF_4WAY )
@@ -1392,7 +1345,7 @@ INPUT_PORTS_START( digdug2 )
 	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_JOYSTICK_DOWN  | IPF_4WAY | IPF_COCKTAIL )
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_JOYSTICK_LEFT  | IPF_4WAY | IPF_COCKTAIL )
 
-	PORT_START	/* 58XX #0 pins 30-33 and 38-41 */
+	PORT_START_TAG("IN1")	/* 58XX #0 pins 30-33 and 38-41 */
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_BUTTON1 )
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_BUTTON1 | IPF_COCKTAIL )
 	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_START1 )
@@ -1402,7 +1355,7 @@ INPUT_PORTS_START( digdug2 )
 	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_UNUSED )
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_SERVICE1 )
 
-	PORT_START	/* 56XX #1 pins 30-33 */
+	PORT_START_TAG("DSW0")	/* 56XX #1 pins 30-33 */
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_BUTTON2 )
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_BUTTON2 | IPF_COCKTAIL )
 	PORT_DIPNAME( 0x04, 0x04, DEF_STR( Cabinet ) )
@@ -1410,7 +1363,7 @@ INPUT_PORTS_START( digdug2 )
 	PORT_DIPSETTING(    0x00, DEF_STR( Cocktail ) )
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_SERVICE )	/* service mode again */
 
-	PORT_START	/* 56XX #1 pins 22-29 */
+	PORT_START_TAG("DSW1")	/* 56XX #1 pins 22-29 */
 	PORT_SERVICE( 0x01, IP_ACTIVE_LOW )
 	PORT_DIPNAME( 0x02, 0x02, DEF_STR( Lives ) )
 	PORT_DIPSETTING(    0x02, "3" )
@@ -1432,7 +1385,7 @@ INPUT_PORTS_START( digdug2 )
 	PORT_DIPSETTING(    0x80, DEF_STR( Off ) )
 	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
 
-	PORT_START	/* 56XX #1 pins 38-41 multiplexed */
+	PORT_START_TAG("DSW2")	/* 56XX #1 pins 38-41 multiplexed */
 	PORT_DIPNAME( 0x01, 0x01, DEF_STR( Unused ) )
 	PORT_DIPSETTING(    0x01, DEF_STR( Off ) )
 	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
@@ -1461,7 +1414,7 @@ INPUT_PORTS_END
 
 
 INPUT_PORTS_START( motos )
-	PORT_START	/* 56XX #0 pins 22-29 */
+	PORT_START_TAG("IN0")	/* 56XX #0 pins 22-29 */
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_JOYSTICK_UP    | IPF_8WAY )
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_JOYSTICK_RIGHT | IPF_8WAY )
 	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_JOYSTICK_DOWN  | IPF_8WAY )
@@ -1471,7 +1424,7 @@ INPUT_PORTS_START( motos )
 	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_JOYSTICK_DOWN  | IPF_8WAY | IPF_COCKTAIL )
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_JOYSTICK_LEFT  | IPF_8WAY | IPF_COCKTAIL )
 
-	PORT_START	/* 56XX #0 pins 30-33 and 38-41 */
+	PORT_START_TAG("IN1")	/* 56XX #0 pins 30-33 and 38-41 */
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_BUTTON1 )
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_BUTTON1 | IPF_COCKTAIL )
 	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_START1 )
@@ -1481,7 +1434,7 @@ INPUT_PORTS_START( motos )
 	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_UNUSED )
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_SERVICE1 )
 
-	PORT_START	/* 56XX #1 pins 30-33 */
+	PORT_START_TAG("DSW0")	/* 56XX #1 pins 30-33 */
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_BUTTON2 )
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_BUTTON2 | IPF_COCKTAIL )
 	PORT_DIPNAME( 0x04, 0x04, DEF_STR( Cabinet ) )
@@ -1489,7 +1442,7 @@ INPUT_PORTS_START( motos )
 	PORT_DIPSETTING(    0x00, DEF_STR( Cocktail ) )
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_SERVICE )	/* service mode again */
 
-	PORT_START	/* 56XX #1 pins 22-29 */
+	PORT_START_TAG("DSW1")	/* 56XX #1 pins 22-29 */
 	PORT_SERVICE( 0x01, IP_ACTIVE_LOW )
 	PORT_DIPNAME( 0x06, 0x06, DEF_STR( Coinage ) )
 	PORT_DIPSETTING(    0x00, DEF_STR( 3C_1C ) )
@@ -1511,7 +1464,7 @@ INPUT_PORTS_START( motos )
 	PORT_DIPSETTING(    0x00, DEF_STR( Off ) )
 	PORT_DIPSETTING(    0x80, DEF_STR( On ) )
 
-	PORT_START	/* 56XX #1 pins 38-41 multiplexed */
+	PORT_START_TAG("DSW2")	/* 56XX #1 pins 38-41 multiplexed */
 	PORT_DIPNAME( 0x01, 0x01, DEF_STR( Unused ) )
 	PORT_DIPSETTING(    0x01, DEF_STR( Off ) )
 	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
@@ -1640,11 +1593,11 @@ static MACHINE_DRIVER_START( superpac )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6809, 18432000/12)	/* 1.536 MHz */
-	MDRV_CPU_MEMORY(readmem_superpac_cpu1,writemem_superpac_cpu1)
+	MDRV_CPU_PROGRAM_MAP(map_superpac_cpu1, 0)
 	MDRV_CPU_VBLANK_INT(mappy_interrupt_1,1)	/* also update the custom I/O chips */
 
 	MDRV_CPU_ADD(M6809, 18432000/12)	/* 1.536 MHz */
-	MDRV_CPU_MEMORY(readmem_superpac_cpu2,writemem_superpac_cpu2)
+	MDRV_CPU_PROGRAM_MAP(map_superpac_cpu2, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_assert,1)
 
 	MDRV_FRAMES_PER_SECOND(60.606060)
@@ -1683,15 +1636,15 @@ static MACHINE_DRIVER_START( phozon )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6809,	1536000)	/* MAIN CPU */
-	MDRV_CPU_MEMORY(readmem_phozon_cpu1,writemem_phozon_cpu1)
+	MDRV_CPU_PROGRAM_MAP(map_phozon_cpu1, 0)
 	MDRV_CPU_VBLANK_INT(mappy_interrupt_1,1)	/* also update the custom I/O chips */
 
 	MDRV_CPU_ADD(M6809,	1536000)	/* SOUND CPU */
-	MDRV_CPU_MEMORY(readmem_phozon_cpu2,writemem_phozon_cpu2)
+	MDRV_CPU_PROGRAM_MAP(map_phozon_cpu2, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_assert,1)
 
 	MDRV_CPU_ADD(M6809,	1536000)	/* SUB CPU */
-	MDRV_CPU_MEMORY(readmem_phozon_cpu3,writemem_phozon_cpu3)
+	MDRV_CPU_PROGRAM_MAP(map_phozon_cpu3, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_assert,1)
 
 	MDRV_FRAMES_PER_SECOND(60.606060)
@@ -1721,11 +1674,11 @@ static MACHINE_DRIVER_START( mappy )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6809, 18432000/12)	/* 1.536 MHz */
-	MDRV_CPU_MEMORY(readmem_mappy_cpu1,writemem_mappy_cpu1)
+	MDRV_CPU_PROGRAM_MAP(map_mappy_cpu1, 0)
 	MDRV_CPU_VBLANK_INT(mappy_interrupt_1,1)	/* also update the custom I/O chips */
 
 	MDRV_CPU_ADD(M6809, 18432000/12)	/* 1.536 MHz */
-	MDRV_CPU_MEMORY(readmem_mappy_cpu2,writemem_mappy_cpu2)
+	MDRV_CPU_PROGRAM_MAP(map_mappy_cpu2, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_assert,1)
 
 	MDRV_FRAMES_PER_SECOND(60.606060)
@@ -2164,7 +2117,7 @@ ROM_END
 
 
 
-static WRITE_HANDLER( grobda_DAC_w )
+static WRITE8_HANDLER( grobda_DAC_w )
 {
 	DAC_data_w(0, (data << 4) | data);
 }
@@ -2179,7 +2132,7 @@ static DRIVER_INIT( grobda )
 	   However, removing the 15XX from the board causes sound to disappear completely, so
 	   the DAC might be built-in after all.
 	  */
-	install_mem_write_handler(1, 0x0002, 0x0002, grobda_DAC_w );
+	memory_install_write8_handler(1, ADDRESS_SPACE_PROGRAM, 0x0002, 0x0002, 0, 0, grobda_DAC_w );
 
 	init_58_56();
 }

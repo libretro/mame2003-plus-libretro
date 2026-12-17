@@ -45,7 +45,7 @@ extern VIDEO_UPDATE( ctribe );
 
 /* Read/Write Handlers */
 
-static WRITE_HANDLER( oki_bankswitch_w )
+static WRITE8_HANDLER( oki_bankswitch_w )
 {
 	OKIM6295_set_bank_base(0, (data & 1) * 0x40000);
 }
@@ -64,7 +64,7 @@ static WRITE16_HANDLER( ddragon3_io16_w )
 
 		case 1: /* soundlatch_w */
 		soundlatch_w(1,reg[1]&0xff);
-		cpu_set_irq_line( 1, IRQ_LINE_NMI, PULSE_LINE );
+		cpunum_set_input_line( 1, INPUT_LINE_NMI, PULSE_LINE );
 		break;
 
 		case 2:
@@ -90,113 +90,70 @@ static WRITE16_HANDLER( ddragon3_io16_w )
 
 /* Memory Maps */
 
-static MEMORY_READ16_START( readmem )
-	{ 0x000000, 0x07ffff, MRA16_ROM },
-	{ 0x080000, 0x080fff, MRA16_RAM },	/* Foreground (32x32 Tiles - 4 by per tile) */
-	{ 0x082000, 0x0827ff, MRA16_RAM },	/* Background (32x32 Tiles - 2 by per tile) */
-	{ 0x100000, 0x100001, input_port_0_word_r },
-	{ 0x100002, 0x100003, input_port_1_word_r },
-	{ 0x100004, 0x100005, input_port_2_word_r },
-	{ 0x100006, 0x100007, input_port_3_word_r },
-	{ 0x140000, 0x1405ff, MRA16_RAM },	/* Palette RAM */
-	{ 0x180000, 0x180fff, MRA16_RAM },
-	{ 0x1c0000, 0x1c3fff, MRA16_RAM },	/* working RAM */
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x080000, 0x080fff) AM_READWRITE(MRA16_RAM, ddragon3_fg_videoram16_w) AM_BASE(&ddragon3_fg_videoram16)	/* Foreground (32x32 Tiles - 4 by per tile) */
+	AM_RANGE(0x082000, 0x0827ff) AM_READWRITE(MRA16_RAM, ddragon3_bg_videoram16_w) AM_BASE(&ddragon3_bg_videoram16)	/* Background (32x32 Tiles - 2 by per tile) */
+	AM_RANGE(0x0c0000, 0x0c000f) AM_WRITE(ddragon3_scroll16_w)
+	AM_RANGE(0x100000, 0x100001) AM_READ(input_port_0_word_r)
+	AM_RANGE(0x100000, 0x10000f) AM_WRITE(ddragon3_io16_w)
+	AM_RANGE(0x100002, 0x100003) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x100004, 0x100005) AM_READ(input_port_2_word_r)
+	AM_RANGE(0x100006, 0x100007) AM_READ(input_port_3_word_r)
+	AM_RANGE(0x140000, 0x1405ff) AM_READWRITE(MRA16_RAM, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)	/* Palette RAM */
+	AM_RANGE(0x180000, 0x180fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16)	/* Sprites (16 bytes per sprite) */
+	AM_RANGE(0x1c0000, 0x1c3fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* working RAM */
+ADDRESS_MAP_END
 
-static MEMORY_WRITE16_START( writemem )
-	{ 0x000000, 0x07ffff, MWA16_ROM },
-	{ 0x080000, 0x080fff, ddragon3_fg_videoram16_w, &ddragon3_fg_videoram16 },
-	{ 0x082000, 0x0827ff, ddragon3_bg_videoram16_w, &ddragon3_bg_videoram16 },
-	{ 0x0c0000, 0x0c000f, ddragon3_scroll16_w },
-	{ 0x100000, 0x10000f, ddragon3_io16_w },
-	{ 0x140000, 0x1405ff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 },
-	{ 0x180000, 0x180fff, MWA16_RAM, &spriteram16 }, /* Sprites (16 bytes per sprite) */
-	{ 0x1c0000, 0x1c3fff, MWA16_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( dd3b_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x080000, 0x080fff) AM_READWRITE(MRA16_RAM, ddragon3_fg_videoram16_w) AM_BASE(&ddragon3_fg_videoram16)	/* Foreground (32x32 Tiles - 4 by per tile) */
+	AM_RANGE(0x081000, 0x081fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16)	/* Sprites (16 bytes per sprite) */
+	AM_RANGE(0x082000, 0x0827ff) AM_READWRITE(MRA16_RAM, ddragon3_bg_videoram16_w) AM_BASE(&ddragon3_bg_videoram16)	/* Background (32x32 Tiles - 2 by per tile) */
+	AM_RANGE(0x0c0000, 0x0c000f) AM_WRITE(ddragon3_scroll16_w)
+	AM_RANGE(0x100000, 0x1005ff) AM_READWRITE(MRA16_RAM, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)	/* Palette RAM */
+	AM_RANGE(0x140000, 0x14000f) AM_WRITE(ddragon3_io16_w)
+	AM_RANGE(0x180000, 0x180001) AM_READ(input_port_0_word_r)
+	AM_RANGE(0x180002, 0x180003) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x180004, 0x180005) AM_READ(input_port_2_word_r)
+	AM_RANGE(0x180006, 0x180007) AM_READ(input_port_3_word_r)
+	AM_RANGE(0x1c0000, 0x1c3fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* working RAM */
+ADDRESS_MAP_END
 
-static MEMORY_READ16_START( dd3b_readmem )
-	{ 0x000000, 0x07ffff, MRA16_ROM },
-	{ 0x080000, 0x080fff, MRA16_RAM },	/* Foreground (32x32 Tiles - 4 by per tile) */
-	{ 0x081000, 0x081fff, MRA16_RAM },
-	{ 0x082000, 0x0827ff, MRA16_RAM },	/* Background (32x32 Tiles - 2 by per tile) */
-	{ 0x100000, 0x1005ff, MRA16_RAM },	/* Palette RAM */
-	{ 0x180000, 0x180001, input_port_0_word_r },
-	{ 0x180002, 0x180003, input_port_1_word_r },
-	{ 0x180004, 0x180005, input_port_2_word_r },
-	{ 0x180006, 0x180007, input_port_3_word_r },
-	{ 0x1c0000, 0x1c3fff, MRA16_RAM },	/* working RAM */
-MEMORY_END
+static ADDRESS_MAP_START( ctribe_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x080000, 0x080fff) AM_READWRITE(MRA16_RAM, ddragon3_fg_videoram16_w) AM_BASE(&ddragon3_fg_videoram16)	/* Foreground (32x32 Tiles - 4 by per tile) */
+	AM_RANGE(0x081000, 0x081fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16)	/* Sprites (16 bytes per sprite) */
+	AM_RANGE(0x082000, 0x0827ff) AM_READWRITE(MRA16_RAM, ddragon3_bg_videoram16_w) AM_BASE(&ddragon3_bg_videoram16)	/* Background (32x32 Tiles - 2 by per tile) */
+	AM_RANGE(0x082800, 0x082fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x0c0000, 0x0c000f) AM_READWRITE(ddragon3_scroll16_r, ddragon3_scroll16_w)
+	AM_RANGE(0x100000, 0x1005ff) AM_READWRITE(MRA16_RAM, paletteram16_xxxxBBBBGGGGRRRR_word_w) AM_BASE(&paletteram16)	/* Palette RAM */
+	AM_RANGE(0x140000, 0x14000f) AM_WRITE(ddragon3_io16_w)
+	AM_RANGE(0x180000, 0x180001) AM_READ(input_port_0_word_r)
+	AM_RANGE(0x180002, 0x180003) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x180004, 0x180005) AM_READ(input_port_2_word_r)
+	AM_RANGE(0x180006, 0x180007) AM_READ(input_port_3_word_r)
+	AM_RANGE(0x1c0000, 0x1c3fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* working RAM */
+ADDRESS_MAP_END
 
-static MEMORY_WRITE16_START( dd3b_writemem )
-	{ 0x000000, 0x07ffff, MWA16_ROM },
-	{ 0x080000, 0x080fff, ddragon3_fg_videoram16_w, &ddragon3_fg_videoram16 },
-	{ 0x081000, 0x081fff, MWA16_RAM, &spriteram16 }, /* Sprites (16 bytes per sprite) */
-	{ 0x082000, 0x0827ff, ddragon3_bg_videoram16_w, &ddragon3_bg_videoram16 },
-	{ 0x0c0000, 0x0c000f, ddragon3_scroll16_w },
-	{ 0x100000, 0x1005ff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 },
-	{ 0x140000, 0x14000f, ddragon3_io16_w },
-	{ 0x1c0000, 0x1c3fff, MWA16_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( map_sound, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xc7ff) AM_RAM
+	AM_RANGE(0xc800, 0xc800) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0xc801, 0xc801) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0xd800, 0xd800) AM_READWRITE(OKIM6295_status_0_r, OKIM6295_data_0_w)
+	AM_RANGE(0xe000, 0xe000) AM_READ(soundlatch_r)
+	AM_RANGE(0xe800, 0xe800) AM_WRITE(oki_bankswitch_w)
+ADDRESS_MAP_END
 
-static MEMORY_READ16_START( ctribe_readmem )
-	{ 0x000000, 0x07ffff, MRA16_ROM },
-	{ 0x080000, 0x080fff, MRA16_RAM },	/* Foreground (32x32 Tiles - 4 by per tile) */
-	{ 0x081000, 0x081fff, MRA16_RAM },
-	{ 0x082000, 0x0827ff, MRA16_RAM },	/* Background (32x32 Tiles - 2 by per tile) */
-	{ 0x082800, 0x082fff, MRA16_RAM },
-	{ 0x0c0000, 0x0c000f, ddragon3_scroll16_r },
-	{ 0x100000, 0x1005ff, MRA16_RAM },	/* Palette RAM */
-	{ 0x180000, 0x180001, input_port_0_word_r },
-	{ 0x180002, 0x180003, input_port_1_word_r },
-	{ 0x180004, 0x180005, input_port_2_word_r },
-	{ 0x180006, 0x180007, input_port_3_word_r },
-	{ 0x1c0000, 0x1c3fff, MRA16_RAM },	/* working RAM */
-MEMORY_END
-
-static MEMORY_WRITE16_START( ctribe_writemem )
-	{ 0x000000, 0x07ffff, MWA16_ROM },
-	{ 0x080000, 0x080fff, ddragon3_fg_videoram16_w, &ddragon3_fg_videoram16 },
-	{ 0x081000, 0x081fff, MWA16_RAM, &spriteram16 }, /* Sprites (16 bytes per sprite) */
-	{ 0x082000, 0x0827ff, ddragon3_bg_videoram16_w, &ddragon3_bg_videoram16 },
-	{ 0x082800, 0x082fff, MWA16_RAM },
-	{ 0x0c0000, 0x0c000f, ddragon3_scroll16_w },
-	{ 0x100000, 0x1005ff, paletteram16_xxxxBBBBGGGGRRRR_word_w, &paletteram16 },
-	{ 0x140000, 0x14000f, ddragon3_io16_w },
-	{ 0x1c0000, 0x1c3fff, MWA16_RAM },
-MEMORY_END
-
-static MEMORY_READ_START( readmem_sound )
-	{ 0x0000, 0xbfff, MRA_ROM },
-	{ 0xc000, 0xc7ff, MRA_RAM },
-	{ 0xc801, 0xc801, YM2151_status_port_0_r },
-	{ 0xd800, 0xd800, OKIM6295_status_0_r },
-	{ 0xe000, 0xe000, soundlatch_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem_sound )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xc7ff, MWA_RAM },
-	{ 0xc800, 0xc800, YM2151_register_port_0_w },
-	{ 0xc801, 0xc801, YM2151_data_port_0_w },
-	{ 0xd800, 0xd800, OKIM6295_data_0_w },
-	{ 0xe800, 0xe800, oki_bankswitch_w },
-MEMORY_END
-
-static MEMORY_READ_START( ctribe_readmem_sound )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0x8801, 0x8801, YM2151_status_port_0_r },
-	{ 0x9800, 0x9800, OKIM6295_status_0_r },
-	{ 0xa000, 0xa000, soundlatch_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( ctribe_writemem_sound )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-	{ 0x8800, 0x8800, YM2151_register_port_0_w },
-	{ 0x8801, 0x8801, YM2151_data_port_0_w },
-	{ 0x9800, 0x9800, OKIM6295_data_0_w },
-MEMORY_END
+static ADDRESS_MAP_START( ctribe_map_sound, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM
+	AM_RANGE(0x8800, 0x8800) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0x8801, 0x8801) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0x9800, 0x9800) AM_READWRITE(OKIM6295_status_0_r, OKIM6295_data_0_w)
+	AM_RANGE(0xa000, 0xa000) AM_READ(soundlatch_r)
+ADDRESS_MAP_END
 
 /* Input Ports */
 
@@ -481,7 +438,7 @@ static struct GfxDecodeInfo gfxdecodeinfo[] =
 
 static void dd3_ymirq_handler(int irq)
 {
-	cpu_set_irq_line( 1, 0 , irq ? ASSERT_LINE : CLEAR_LINE );
+	cpunum_set_input_line( 1, 0 , irq ? ASSERT_LINE : CLEAR_LINE );
 }
 
 static struct YM2151interface ym2151_interface =
@@ -504,10 +461,10 @@ static struct OKIM6295interface okim6295_interface =
 
 static INTERRUPT_GEN( ddragon3_cpu_interrupt ) { /* 6:0x177e - 5:0x176a */
 	if( cpu_getiloops() == 0 ){
-		cpu_set_irq_line(0, 6, HOLD_LINE);  /* VBlank */
+		cpunum_set_input_line(0, 6, HOLD_LINE);  /* VBlank */
 	}
 	else {
-		cpu_set_irq_line(0, 5, HOLD_LINE); /* Input Ports */
+		cpunum_set_input_line(0, 5, HOLD_LINE); /* Input Ports */
 	}
 }
 
@@ -516,12 +473,12 @@ static INTERRUPT_GEN( ddragon3_cpu_interrupt ) { /* 6:0x177e - 5:0x176a */
 static MACHINE_DRIVER_START( ddragon3 )
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("main", M68000, 12000000) /* Guess*/
-	MDRV_CPU_MEMORY(readmem, writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(ddragon3_cpu_interrupt, 2)
 
 	MDRV_CPU_ADD_TAG("audio", Z80, 3579545) /* Guess*/
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(readmem_sound, writemem_sound)
+	MDRV_CPU_PROGRAM_MAP(map_sound, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -546,18 +503,18 @@ static MACHINE_DRIVER_START( ddrago3b )
 	MDRV_IMPORT_FROM(ddragon3)
 
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(dd3b_readmem, dd3b_writemem)
+	MDRV_CPU_PROGRAM_MAP(dd3b_map, 0)
 MACHINE_DRIVER_END
 
 static MACHINE_DRIVER_START( ctribe )
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 12000000) /* Guess */
-	MDRV_CPU_MEMORY(ctribe_readmem,ctribe_writemem)
+	MDRV_CPU_PROGRAM_MAP(ctribe_map, 0)
 	MDRV_CPU_VBLANK_INT(ddragon3_cpu_interrupt,2)
 
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* Guess */
-	MDRV_CPU_MEMORY(ctribe_readmem_sound,ctribe_writemem_sound)
+	MDRV_CPU_PROGRAM_MAP(ctribe_map_sound, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)

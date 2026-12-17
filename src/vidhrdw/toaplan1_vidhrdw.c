@@ -215,8 +215,35 @@ static int toaplan1_tile_buffers_alloc(void)
 
 
 
+static void toaplan1_video_register_state(void)
+{
+	state_save_register_UINT16("toaplan1_vid", 0, "tileram", toaplan1_tileram16, TOAPLAN1_TILEVRAM_SIZE * 4 / 2);
+	state_save_register_UINT16("toaplan1_vid", 0, "paletteram", paletteram16, (toaplan1_colorram1_size + toaplan1_colorram2_size) / 2);
+	if (toaplan1_spritesizeram16)
+	{
+		state_save_register_UINT16("toaplan1_vid", 0, "spriteram", spriteram16, TOAPLAN1_SPRITERAM_SIZE / 2);
+		state_save_register_UINT16("toaplan1_vid", 0, "buffered_spriteram", buffered_spriteram16, TOAPLAN1_SPRITERAM_SIZE / 2);
+		state_save_register_UINT16("toaplan1_vid", 0, "spritesizeram", toaplan1_spritesizeram16, TOAPLAN1_SPRITESIZERAM_SIZE / 2);
+		state_save_register_UINT16("toaplan1_vid", 0, "buffered_spritesizeram", toaplan1_buffered_spritesizeram16, TOAPLAN1_SPRITESIZERAM_SIZE / 2);
+	}
+	state_save_register_int("toaplan1_vid", 0, "bcu_flipscreen", &bcu_flipscreen);
+	state_save_register_int("toaplan1_vid", 0, "fcu_flipscreen", &fcu_flipscreen);
+	state_save_register_UINT32("toaplan1_vid", 0, "tileram_offs", &tileram_offs, 1);
+	state_save_register_UINT32("toaplan1_vid", 0, "spriteram_offs", &spriteram_offs, 1);
+	state_save_register_UINT32("toaplan1_vid", 0, "scrollregs", scrollregs, 8);
+	state_save_register_INT32("toaplan1_vid", 0, "layer_scrollx", (INT32 *)layer_scrollx, 4);
+	state_save_register_INT32("toaplan1_vid", 0, "layer_scrolly", (INT32 *)layer_scrolly, 4);
+	state_save_register_INT32("toaplan1_vid", 0, "layer_offsetx", (INT32 *)layer_offsetx, 4);
+	state_save_register_INT32("toaplan1_vid", 0, "layer_offsety", (INT32 *)layer_offsety, 4);
+	state_save_register_int("toaplan1_vid", 0, "flip_y_offs", &flip_y_offs);
+	state_save_register_int("toaplan1_vid", 0, "tiles_offsetx", &tiles_offsetx);
+	state_save_register_int("toaplan1_vid", 0, "tiles_offsety", &tiles_offsety);
+	state_save_register_int("toaplan1_vid", 0, "reset", &toaplan1_reset);
+}
+
 VIDEO_START( rallybik )
 {
+	toaplan1_spritesizeram16 = NULL;
 
 	if( toaplan1_tile_buffers_alloc() ){
 		return 1;
@@ -235,6 +262,7 @@ VIDEO_START( rallybik )
 	bcu_flipscreen = 0;
 	toaplan1_reset = 0;
 
+	toaplan1_video_register_state();
 	return 0;
 
 }
@@ -283,6 +311,7 @@ VIDEO_START( toaplan1 )
 	fcu_flipscreen = 0;
 	toaplan1_reset = 1;
 
+	toaplan1_video_register_state();
 	return 0;
 }
 
@@ -1612,5 +1641,5 @@ VIDEO_EOF( samesame )
 {
 	memcpy(buffered_spriteram16, spriteram16, TOAPLAN1_SPRITERAM_SIZE);
 	memcpy(toaplan1_buffered_spritesizeram16, toaplan1_spritesizeram16, TOAPLAN1_SPRITESIZERAM_SIZE);
-	cpu_set_irq_line(0, MC68000_IRQ_2, HOLD_LINE);	/* Frame done */
+	cpunum_set_input_line(0, MC68000_IRQ_2, HOLD_LINE);	/* Frame done */
 }

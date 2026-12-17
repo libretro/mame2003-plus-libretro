@@ -160,7 +160,7 @@ static READ32_HANDLER( ps4_eeprom_r )
 
 static INTERRUPT_GEN(psikyosh_interrupt)
 {
-	cpu_set_irq_line(0, 4, HOLD_LINE);
+	cpunum_set_input_line(0, 4, HOLD_LINE);
 }
 
 static READ32_HANDLER(hotgmck_io32_r) /* used by hotgmck/hgkairak */
@@ -281,7 +281,7 @@ static WRITE32_HANDLER( ps4_vidregs_w )
 		if (!(mem_mask & 0x000000ff) || !(mem_mask & 0x0000ff00))	/* Bank*/
 		{
 			unsigned char *ROM = memory_region(REGION_GFX1);
-			cpu_setbank(2,&ROM[0x2000 * (psikyo4_vidregs[offset]&0xfff)]); /* Bank comes from vidregs */
+			memory_set_bankptr(2,&ROM[0x2000 * (psikyo4_vidregs[offset]&0xfff)]); /* Bank comes from vidregs */
 		}
 	}
 #endif
@@ -346,47 +346,38 @@ static WRITE32_HANDLER( psh_ymf_pcm_w )
 	}
 }
 
-static MEMORY_READ32_START( ps4_readmem )
-	{ 0x00000000, 0x000fffff, MRA32_ROM },	/* program ROM (1 meg)*/
-	{ 0x02000000, 0x021fffff, MRA32_BANK1 }, /* data ROM*/
-	{ 0x03000000, 0x030037ff, MRA32_RAM },
-	{ 0x03003fe0, 0x03003fe3, ps4_eeprom_r },
-	{ 0x03003fe4, 0x03003fe7, MRA32_NOP }, /* also writes to this address - might be vblank?*/
+static ADDRESS_MAP_START( ps4_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x00000000, 0x000fffff) AM_READWRITE(MRA32_ROM, MWA32_ROM)	/* program ROM (1 meg)*/
+	AM_RANGE(0x02000000, 0x021fffff) AM_READ(MRA32_BANK1) /* data ROM*/
+	AM_RANGE(0x03000000, 0x030037ff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&spriteram32) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x03003fe0, 0x03003fe3) AM_READWRITE(ps4_eeprom_r, ps4_eeprom_w)
+	AM_RANGE(0x03003fe4, 0x03003fe7) AM_READ(MRA32_NOP) /* also writes to this address - might be vblank?*/
+/*	{ 0x03003fe4, 0x03003fe7, MWA32_NOP }, */ /* might be vblank?*/
+	AM_RANGE(0x03003fe4, 0x03003fef) AM_WRITE(ps4_vidregs_w) AM_BASE(&psikyo4_vidregs) /* vid regs?*/
+	AM_RANGE(0x03003ff0, 0x03003ff3) AM_WRITE(ps4_screen1_brt_w) /* screen 1 brightness*/
+	AM_RANGE(0x03003ff4, 0x03003ff7) AM_WRITE(ps4_bgpen_1_dword_w) AM_BASE(&bgpen_1) /* screen 1 clear colour*/
+	AM_RANGE(0x03003ff8, 0x03003ffb) AM_WRITE(ps4_screen2_brt_w) /* screen 2 brightness*/
+	AM_RANGE(0x03003ffc, 0x03003fff) AM_WRITE(ps4_bgpen_2_dword_w) AM_BASE(&bgpen_2) /* screen 2 clear colour*/
 /*	{ 0x03003fe8, 0x03003fef, MRA32_RAM }, */ /* vid regs?*/
-	{ 0x03004000, 0x03005fff, MRA32_RAM },
-	{ 0x05000000, 0x05000003, psh_ymf_fm_r }, /* read YMF status*/
-	{ 0x05800000, 0x05800007, ps4_io32_r }, /* Screen 1+2's Controls*/
-	{ 0x06000000, 0x060fffff, MRA32_RAM },	/* main RAM (1 meg)*/
+	AM_RANGE(0x03004000, 0x03005fff) AM_READWRITE(MRA32_RAM, ps4_paletteram32_RRRRRRRRGGGGGGGGBBBBBBBBxxxxxxxx_dword_w) AM_BASE(&paletteram32)	/* palette*/
+	AM_RANGE(0x05000000, 0x05000003) AM_READWRITE(psh_ymf_fm_r, psh_ymf_fm_w)	/* read YMF status*/ /* first 2 OPL4 register banks*/
+	AM_RANGE(0x05000004, 0x05000007) AM_WRITE(psh_ymf_pcm_w) /* third OPL4 register bank*/
+	AM_RANGE(0x05800000, 0x05800007) AM_READ(ps4_io32_r) /* Screen 1+2's Controls*/
+	AM_RANGE(0x05800008, 0x0580000b) AM_WRITE(MWA32_RAM) AM_BASE(&ps4_io_select) /* Used by Mahjong games to choose input (also maps normal loderndf inputs to offsets)*/
+	AM_RANGE(0x06000000, 0x060fffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&ps4_ram)	/* main RAM (1 meg)*/ /* work RAM*/
 
 #if ROMTEST
-	{ 0x05000004, 0x05000007, ps4_sample_r }, /* data for rom tests (Used to verify Sample rom)*/
-	{ 0x03006000, 0x03007fff, MRA32_BANK2 }, /* data for rom tests (gfx), data is controlled by vidreg*/
+	AM_RANGE(0x05000004, 0x05000007) AM_READ(ps4_sample_r) /* data for rom tests (Used to verify Sample rom)*/
+	AM_RANGE(0x03006000, 0x03007fff) AM_READ(MRA32_BANK2) /* data for rom tests (gfx), data is controlled by vidreg*/
 #endif
-MEMORY_END
-
-static MEMORY_WRITE32_START( ps4_writemem )
-	{ 0x00000000, 0x000fffff, MWA32_ROM },	/* program ROM (1 meg)*/
-	{ 0x03000000, 0x030037ff, MWA32_RAM, &spriteram32, &spriteram_size },
-	{ 0x03003fe0, 0x03003fe3, ps4_eeprom_w },
-/*	{ 0x03003fe4, 0x03003fe7, MWA32_NOP }, */ /* might be vblank?*/
-	{ 0x03003fe4, 0x03003fef, ps4_vidregs_w, &psikyo4_vidregs }, /* vid regs?*/
-	{ 0x03003ff0, 0x03003ff3, ps4_screen1_brt_w }, /* screen 1 brightness*/
-	{ 0x03003ff4, 0x03003ff7, ps4_bgpen_1_dword_w, &bgpen_1 }, /* screen 1 clear colour*/
-	{ 0x03003ff8, 0x03003ffb, ps4_screen2_brt_w }, /* screen 2 brightness*/
-	{ 0x03003ffc, 0x03003fff, ps4_bgpen_2_dword_w, &bgpen_2 }, /* screen 2 clear colour*/
-	{ 0x03004000, 0x03005fff, ps4_paletteram32_RRRRRRRRGGGGGGGGBBBBBBBBxxxxxxxx_dword_w, &paletteram32 }, /* palette*/
-	{ 0x05000000, 0x05000003, psh_ymf_fm_w }, /* first 2 OPL4 register banks*/
-	{ 0x05000004, 0x05000007, psh_ymf_pcm_w }, /* third OPL4 register bank*/
-	{ 0x05800008, 0x0580000b, MWA32_RAM, &ps4_io_select }, /* Used by Mahjong games to choose input (also maps normal loderndf inputs to offsets)*/
-	{ 0x06000000, 0x060fffff, MWA32_RAM, &ps4_ram },	/* work RAM*/
-MEMORY_END
+ADDRESS_MAP_END
 
 static void irqhandler(int linestate)
 {
 	if (linestate)
-		cpu_set_irq_line(0, 12, ASSERT_LINE);
+		cpunum_set_input_line(0, 12, ASSERT_LINE);
 	else
-		cpu_set_irq_line(0, 12, CLEAR_LINE);
+		cpunum_set_input_line(0, 12, CLEAR_LINE);
 }
 
 static struct YMF278B_interface ymf278b_interface =
@@ -401,7 +392,7 @@ static struct YMF278B_interface ymf278b_interface =
 static MACHINE_DRIVER_START( ps4big )
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("main", SH2, MASTER_CLOCK/2)
-	MDRV_CPU_MEMORY(ps4_readmem,ps4_writemem)
+	MDRV_CPU_PROGRAM_MAP(ps4_map, 0)
 	MDRV_CPU_VBLANK_INT(psikyosh_interrupt,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -905,23 +896,23 @@ PC  :000029F8: BT      $000029EC
 static DRIVER_INIT( hotgmck )
 {
 	unsigned char *RAM = memory_region(REGION_CPU1);
-	cpu_setbank(1,&RAM[0x100000]);
-	install_mem_read32_handler (0, 0x5800000, 0x5800007, hotgmck_io32_r ); /* Different Inputs*/
+	memory_set_bankptr(1,&RAM[0x100000]);
+	memory_install_read32_handler (0, ADDRESS_SPACE_PROGRAM, 0x5800000, 0x5800007, 0, 0, hotgmck_io32_r ); /* Different Inputs*/
 }
 
 static DRIVER_INIT( loderndf )
 {
-	install_mem_read32_handler(0, 0x6000020, 0x6000023, loderndf_speedup_r );
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x6000020, 0x6000023, 0, 0, loderndf_speedup_r );
 }
 
 static DRIVER_INIT( loderdfa )
 {
-	install_mem_read32_handler(0, 0x6000020, 0x6000023, loderdfa_speedup_r );
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x6000020, 0x6000023, 0, 0, loderdfa_speedup_r );
 }
 
 static DRIVER_INIT( hotdebut )
 {
-	install_mem_read32_handler(0, 0x600001c, 0x600001f, hotdebut_speedup_r );
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x600001c, 0x600001f, 0, 0, hotdebut_speedup_r );
 }
 
 

@@ -190,16 +190,16 @@ extern UINT8 *segae_vdp_regs[];		/* pointer to vdp's registers */
 
 /*-- Prototypes --*/
 
-static WRITE_HANDLER (segae_mem_8000_w);
+static WRITE8_HANDLER (segae_mem_8000_w);
 
-static WRITE_HANDLER (segae_port_f7_w);
-static READ_HANDLER (segae_port_7e_7f_r);
+static WRITE8_HANDLER (segae_port_f7_w);
+static READ8_HANDLER (segae_port_7e_7f_r);
 
-static READ_HANDLER (segae_port_ba_bb_r);
-static READ_HANDLER (segae_port_be_bf_r);
+static READ8_HANDLER (segae_port_ba_bb_r);
+static READ8_HANDLER (segae_port_be_bf_r);
 
-static WRITE_HANDLER (segae_port_ba_bb_w);
-static WRITE_HANDLER (segae_port_be_bf_w);
+static WRITE8_HANDLER (segae_port_ba_bb_w);
+static WRITE8_HANDLER (segae_port_be_bf_w);
 
 /*- in (vidhrdw/segasyse.c) -*/
 
@@ -226,47 +226,37 @@ void segae_latch_hscroll(void);
 
 /*-- Memory --*/
 
-static MEMORY_READ_START( segae_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },				/* Fixed ROM */
-	{ 0x8000, 0xbfff, MRA_BANK1 },				/* Banked ROM */
-	{ 0xc000, 0xffff, MRA_RAM },				/* Main RAM */
-MEMORY_END
-
 /* the MC-8123 games read the fixed ROM through a bank: the memory system maps
    ROM reads to the same lookup entry as RAM, so without it the opbase handler
    would not be called when the CPU jumps between ROM and code in main RAM */
-static MEMORY_READ_START( segae_mc8123_readmem )
-	{ 0x0000, 0x7fff, MRA_BANK2 },				/* Fixed ROM */
-	{ 0x8000, 0xbfff, MRA_BANK1 },				/* Banked ROM */
-	{ 0xc000, 0xffff, MRA_RAM },				/* Main RAM */
-MEMORY_END
 
-static MEMORY_WRITE_START( segae_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },				/* Fixed ROM */
-	{ 0x8000, 0xbfff, segae_mem_8000_w },		/* Banked VRAM */
-	{ 0xc000, 0xffff, MWA_RAM },				/* Main RAM */
-MEMORY_END
+static ADDRESS_MAP_START( segae_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* Fixed ROM */
+	AM_RANGE(0x8000, 0xbfff) AM_READWRITE(MRA8_BANK1, segae_mem_8000_w)	/* Banked ROM */ /* Banked VRAM */
+	AM_RANGE(0xc000, 0xffff) AM_RAM	/* Main RAM */
+ADDRESS_MAP_END
+static ADDRESS_MAP_START( segae_mc8123_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_BANK2, MWA8_ROM)	/* Fixed ROM */
+	AM_RANGE(0x8000, 0xbfff) AM_READWRITE(MRA8_BANK1, segae_mem_8000_w)	/* Banked ROM */ /* Banked VRAM */
+	AM_RANGE(0xc000, 0xffff) AM_RAM	/* Main RAM */
+ADDRESS_MAP_END
 
 /*-- Ports --*/
 
-static PORT_READ_START( segae_readport )
-	{ 0x7e, 0x7f, segae_port_7e_7f_r },			/* Vertical / Horizontal Beam Position Read */
-	{ 0xba, 0xbb, segae_port_ba_bb_r },			/* Back Layer VDP */
-	{ 0xbe, 0xbf, segae_port_be_bf_r },			/* Front Layer VDP */
-	{ 0xe0, 0xe0, input_port_2_r }, /* Coins + Starts */
-  { 0xe1, 0xe1, input_port_3_r }, /* 1P Controls */
-	{ 0xe2, 0xe2, input_port_4_r }, /* 2P Controls */
-	{ 0xf2, 0xf2, input_port_0_r }, /* DSW0 */
-	{ 0xf3, 0xf3, input_port_1_r }, /* DSW1 */
-PORT_END
-
-static PORT_WRITE_START( segae_writeport )
-	{ 0x7b, 0x7b, SN76496_0_w }, /* Not sure which chip each is on */
-	{ 0x7f, 0x7f, SN76496_1_w }, /* Not sure which chip each is on */
-	{ 0xba, 0xbb, segae_port_ba_bb_w },			/* Back Layer VDP */
-	{ 0xbe, 0xbf, segae_port_be_bf_w },			/* Front Layer VDP */
-	{ 0xf7, 0xf7, segae_port_f7_w },			/* Banking Control */
-PORT_END
+static ADDRESS_MAP_START( segae_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x7b, 0x7b) AM_WRITE(SN76496_0_w) /* Not sure which chip each is on */
+	AM_RANGE(0x7e, 0x7f) AM_READ(segae_port_7e_7f_r)			/* Vertical / Horizontal Beam Position Read */
+	AM_RANGE(0x7f, 0x7f) AM_WRITE(SN76496_1_w) /* Not sure which chip each is on */
+	AM_RANGE(0xba, 0xbb) AM_READWRITE(segae_port_ba_bb_r, segae_port_ba_bb_w)	/* Back Layer VDP */
+	AM_RANGE(0xbe, 0xbf) AM_READWRITE(segae_port_be_bf_r, segae_port_be_bf_w)	/* Front Layer VDP */
+	AM_RANGE(0xe0, 0xe0) AM_READ(input_port_2_r) /* Coins + Starts */
+  AM_RANGE(0xe1, 0xe1) AM_READ(input_port_3_r) /* 1P Controls */
+	AM_RANGE(0xe2, 0xe2) AM_READ(input_port_4_r) /* 2P Controls */
+	AM_RANGE(0xf2, 0xf2) AM_READ(input_port_0_r) /* DSW0 */
+	AM_RANGE(0xf3, 0xf3) AM_READ(input_port_1_r) /* DSW1 */
+	AM_RANGE(0xf7, 0xf7) AM_WRITE(segae_port_f7_w)			/* Banking Control */
+ADDRESS_MAP_END
 
 /*******************************************************************************
  Read / Write Handlers
@@ -283,7 +273,7 @@ PORT_END
 
 /*-- Memory -- */
 
-static WRITE_HANDLER (segae_mem_8000_w)
+static WRITE8_HANDLER (segae_mem_8000_w)
 {
 	/* write the data the non-selected VRAM bank of the opposite number VDP chip stored in segae_8000bank */
 	segae_vdp_vram [1-segae_8000bank][offset + (0x4000-(segae_vdp_vrambank[1-segae_8000bank] * 0x4000))] = data;
@@ -292,7 +282,7 @@ static WRITE_HANDLER (segae_mem_8000_w)
 /*-- Ports --*/
 
 /***************************************
- WRITE_HANDLER (segae_port_f7_w)
+ WRITE8_HANDLER (segae_port_f7_w)
 ****************************************
  writes here control the banking of
  ROM and RAM
@@ -324,7 +314,7 @@ void segae_bankswitch (void)
 {
 	data8_t *RAM = memory_region(REGION_CPU1);
 
-	cpu_setbank( 1, &RAM[ 0x10000 + ( rombank * 0x4000 ) ] );
+	memory_set_bankptr( 1, &RAM[ 0x10000 + ( rombank * 0x4000 ) ] );
 }
 
 /*******************************************************************************
@@ -350,32 +340,32 @@ static OPBASE_HANDLER( segae_mc8123_opbase )
 	if (address < 0x8000)
 	{
 		/* fixed ROM */
-		OP_RAM = rom;
-		OP_ROM = segae_decrypted;
-		OP_MEM_MIN = 0x0000;
-		OP_MEM_MAX = 0x7fff;
+		opcode_arg_base = rom;
+		opcode_base = segae_decrypted;
+		opcode_memory_min = 0x0000;
+		opcode_memory_max = 0x7fff;
 	}
 	else if (address < 0xc000)
 	{
 		/* banked ROM */
 		offs_t base = 0x10000 + rombank * 0x4000 - 0x8000;
 
-		OP_RAM = rom + base;
-		OP_ROM = (segae_banked_encrypted ? segae_decrypted : rom) + base;
-		OP_MEM_MIN = 0x8000;
-		OP_MEM_MAX = 0xbfff;
+		opcode_arg_base = rom + base;
+		opcode_base = (segae_banked_encrypted ? segae_decrypted : rom) + base;
+		opcode_memory_min = 0x8000;
+		opcode_memory_max = 0xbfff;
 	}
 	else
 	{
 		/* main RAM, not encrypted */
-		OP_RAM = OP_ROM = rom;
-		OP_MEM_MIN = 0xc000;
-		OP_MEM_MAX = 0xffff;
+		opcode_arg_base = opcode_base = rom;
+		opcode_memory_min = 0xc000;
+		opcode_memory_max = 0xffff;
 	}
 
 	/* the core only calls us again when the PC moves to a region with a
 	   different first level lookup entry */
-	opcode_entry = readmem_lookup[LEVEL1_INDEX(address & 0xffff, 16, 0)];
+	opcode_entry = address_space[ADDRESS_SPACE_PROGRAM].readlookup[LEVEL1_INDEX((address & 0xffff) & address_space[ADDRESS_SPACE_PROGRAM].addrmask)];
 	return ~0;
 }
 
@@ -394,7 +384,7 @@ static MACHINE_INIT( segae );
 static MACHINE_INIT( segae_mc8123 )
 {
 	machine_init_segae();
-	cpu_setbank(2, memory_region(REGION_CPU1));
+	memory_set_bankptr(2, memory_region(REGION_CPU1));
 	memory_set_opbase_handler(0, segae_mc8123_opbase);
 
 	/* make the CPU reset go through the opbase handler */
@@ -404,7 +394,7 @@ static MACHINE_INIT( segae_mc8123 )
 }
 
 
-static WRITE_HANDLER (segae_port_f7_w)
+static WRITE8_HANDLER (segae_port_f7_w)
 {
 	segae_vdp_vrambank[0] = (data & 0x80) >> 7; /* Back  Layer VDP (0) VRAM Bank */
 	segae_vdp_vrambank[1] = (data & 0x40) >> 6; /* Front Layer VDP (1) VRAM Bank */
@@ -416,7 +406,7 @@ static WRITE_HANDLER (segae_port_f7_w)
 
 /*- Beam Position -*/
 
-static READ_HANDLER (segae_port_7e_7f_r)
+static READ8_HANDLER (segae_port_7e_7f_r)
 {
 	UINT8 temp = 0;
 	UINT16 sline;
@@ -449,7 +439,7 @@ static UINT8 segae_vdp_status_r(int chip)
 	segae_vdp_hint[chip] = 0;
 	segae_vdp_cmdpart[chip] = 0;
 	if (chip == 1)
-		cpu_set_irq_line(0, 0, CLEAR_LINE);
+		cpunum_set_input_line(0, 0, CLEAR_LINE);
 	return result;
 }
 
@@ -470,13 +460,13 @@ void segae_vdp_irq_reg_written(int reg)
 	if ((reg == 0 && segae_vdp_hint[1]) || (reg == 1 && (segae_vdp_status[1] & 0x80)))
 	{
 		if ((reg == 0 && !(segae_vdp_regs[1][0] & 0x10)) || (reg == 1 && !(segae_vdp_regs[1][1] & 0x20)))
-			cpu_set_irq_line(0, 0, CLEAR_LINE);
+			cpunum_set_input_line(0, 0, CLEAR_LINE);
 		else
-			cpu_set_irq_line(0, 0, ASSERT_LINE);
+			cpunum_set_input_line(0, 0, ASSERT_LINE);
 	}
 }
 
-static READ_HANDLER (segae_port_ba_bb_r)
+static READ8_HANDLER (segae_port_ba_bb_r)
 {
 	/* These Addresses access the Back Layer VDP (0) */
 	UINT8 temp = 0;
@@ -491,7 +481,7 @@ static READ_HANDLER (segae_port_ba_bb_r)
 	return temp;
 }
 
-static READ_HANDLER (segae_port_be_bf_r)
+static READ8_HANDLER (segae_port_be_bf_r)
 {
 	/* These Addresses access the Front Layer VDP (1) */
 	UINT8 temp = 0;
@@ -506,7 +496,7 @@ static READ_HANDLER (segae_port_be_bf_r)
 	return temp;
 }
 
-static WRITE_HANDLER (segae_port_ba_bb_w)
+static WRITE8_HANDLER (segae_port_ba_bb_w)
 {
 	/* These Addresses access the Back Layer VDP (0) */
 	switch (offset)
@@ -518,7 +508,7 @@ static WRITE_HANDLER (segae_port_ba_bb_w)
 	}
 }
 
-static WRITE_HANDLER (segae_port_be_bf_w)
+static WRITE8_HANDLER (segae_port_be_bf_w)
 {
 	/* These Addresses access the Front Layer VDP (1) */
 	switch (offset)
@@ -532,7 +522,7 @@ static WRITE_HANDLER (segae_port_be_bf_w)
 
 /*- Hang On Jr. Specific -*/
 
-static READ_HANDLER (segae_hangonjr_port_f8_r)
+static READ8_HANDLER (segae_hangonjr_port_f8_r)
 {
 	UINT8 temp;
 
@@ -547,7 +537,7 @@ static READ_HANDLER (segae_hangonjr_port_f8_r)
 	return temp;
 }
 
-static WRITE_HANDLER (segae_hangonjr_port_fa_w)
+static WRITE8_HANDLER (segae_hangonjr_port_fa_w)
 {
 	/* Seems to write the same pattern again and again bits ---- xx-x used */
 	port_fa_last = data;
@@ -557,7 +547,7 @@ static WRITE_HANDLER (segae_hangonjr_port_fa_w)
 
 static int port_to_read,last1,last2,diff1,diff2;
 
-static READ_HANDLER (segae_ridleofp_port_f8_r)
+static READ8_HANDLER (segae_ridleofp_port_f8_r)
 {
 	switch (port_to_read)
 	{
@@ -569,7 +559,7 @@ static READ_HANDLER (segae_ridleofp_port_f8_r)
 	}
 }
 
-static WRITE_HANDLER (segae_ridleofp_port_fa_w)
+static WRITE8_HANDLER (segae_ridleofp_port_fa_w)
 {
 	/* 0x10 is written before reading the dial (hold counters?) */
 	/* 0x03 is written after reading the dial (reset counters?) */
@@ -1154,7 +1144,7 @@ INPUT_PORTS_END
 				segae_vdp_linecount[chip] = segae_vdp_regs[chip][10];
 				segae_vdp_hint[chip] = 1;
 				if (chip == 1 && (segae_vdp_regs[1][0] & 0x10))
-					cpu_set_irq_line(0, 0, ASSERT_LINE);
+					cpunum_set_input_line(0, 0, ASSERT_LINE);
 			}
 			else
 				segae_vdp_linecount[chip]--;
@@ -1167,7 +1157,7 @@ INPUT_PORTS_END
 		{
 			segae_vdp_status[chip] |= 0x80;
 			if (chip == 1 && (segae_vdp_regs[1][1] & 0x20))
-				cpu_set_irq_line(0, 0, ASSERT_LINE);
+				cpunum_set_input_line(0, 0, ASSERT_LINE);
 		}
 	}
 }
@@ -1195,8 +1185,8 @@ static MACHINE_DRIVER_START( segae )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("main",Z80,10738600/2) /* correct for hangonjr, and astroflash/transformer at least  */
-	MDRV_CPU_MEMORY(segae_readmem,segae_writemem)
-	MDRV_CPU_PORTS(segae_readport,segae_writeport)
+	MDRV_CPU_PROGRAM_MAP(segae_map, 0)
+	MDRV_CPU_IO_MAP(segae_portmap, 0)
 	MDRV_CPU_VBLANK_INT(segae_interrupt,262*SEGAE_SLICES)
 	MDRV_MACHINE_INIT(segae)
 
@@ -1219,7 +1209,7 @@ MACHINE_DRIVER_END
 static MACHINE_DRIVER_START( segae_mc8123 )
 	MDRV_IMPORT_FROM( segae )
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(segae_mc8123_readmem,segae_writemem)
+	MDRV_CPU_PROGRAM_MAP(segae_mc8123_map, 0)
 	MDRV_MACHINE_INIT( segae_mc8123 )
 MACHINE_DRIVER_END
 
@@ -1227,8 +1217,8 @@ static MACHINE_DRIVER_START( megrescu )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80,10738600/2) /* correct for hangonjr, and astroflash/transformer at least  */
-	MDRV_CPU_MEMORY(segae_readmem,segae_writemem)
-	MDRV_CPU_PORTS(segae_readport,segae_writeport)
+	MDRV_CPU_PROGRAM_MAP(segae_map, 0)
+	MDRV_CPU_IO_MAP(segae_portmap, 0)
 	MDRV_CPU_VBLANK_INT(segae_interrupt,262*SEGAE_SLICES)
 	MDRV_MACHINE_INIT(segae)
 
@@ -1273,8 +1263,8 @@ static DRIVER_INIT( segasyse )
 
 static DRIVER_INIT( hangonjr )
 {
-	install_port_read_handler (0, 0xf8, 0xf8, segae_hangonjr_port_f8_r);
-	install_port_write_handler(0, 0xfa, 0xfa, segae_hangonjr_port_fa_w);
+	memory_install_read8_handler (0, ADDRESS_SPACE_IO, 0xf8, 0xf8, 0, 0, segae_hangonjr_port_f8_r);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0xfa, 0xfa, 0, 0, segae_hangonjr_port_fa_w);
 
 	state_save_register_UINT8 ( "SEGASYSE-HOJ", 0, "port_fa_last",			&port_fa_last, 1);
 
@@ -1283,8 +1273,8 @@ static DRIVER_INIT( hangonjr )
 
 static DRIVER_INIT( ridleofp )
 {
-	install_port_read_handler (0, 0xf8, 0xf8, segae_ridleofp_port_f8_r);
-	install_port_write_handler(0, 0xfa, 0xfa, segae_ridleofp_port_fa_w);
+	memory_install_read8_handler (0, ADDRESS_SPACE_IO, 0xf8, 0xf8, 0, 0, segae_ridleofp_port_f8_r);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0xfa, 0xfa, 0, 0, segae_ridleofp_port_fa_w);
 
 	state_save_register_int   ( "SEGASYSE-ROP", 0, "port_to_read",			&port_to_read);
 	state_save_register_int   ( "SEGASYSE-ROP", 0, "last1",				&last1);

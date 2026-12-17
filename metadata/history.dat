@@ -50155,7 +50155,7 @@ Donn Nauert holds the official record for this game with 4,525,800 points on Mar
 $end
 
 
-$info=ddungeon,
+$info=ddungeon,ddungeone,
 $bio
 
 Dangerous Dungeons (c) 1992 East Coast Coin Company.
@@ -59004,7 +59004,7 @@ Buttons : 4
 $end
 
 
-$info=ddragon,ddragonb,ddragonu,ddragonw,
+$info=ddragon,ddragona,ddragonu,ddragonua,ddragonub,ddragonj,ddragonja,ddragonbl2,ddragonbl,ddragonbla,
 $bio
 
 Double Dragon (c) 08/1987 Technos.
@@ -59587,7 +59587,7 @@ LCD handheld game (1991) released by Tiger Electronics.
 $end
 
 
-$info=ddragon2,ddragn2u,
+$info=ddragon2,ddragon2u,ddragon2j,ddragon2bl,
 $bio
 
 Double Dragon II - The Revenge (c) 1988 Technos.
@@ -236131,7 +236131,7 @@ Level 5 - Press A(x4), Up, Down, Left, Right(x2), Left, Down, Up, Start.
 $end
 
 
-$info=stoffy,
+$info=stoffy,stoffyu,
 $bio
 
 Super Toffy (c) 1994 Midas.
@@ -249018,7 +249018,7 @@ Producers : Mr. Oba, Bon
 $end
 
 
-$info=toffy,
+$info=toffy,toffya,
 $bio
 
 Toffy (c) 1993 Midas.

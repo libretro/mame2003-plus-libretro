@@ -61,15 +61,15 @@
 INTERRUPT_GEN( battlex_interrupt )
 {
 	battlex_in0_b4 = 1;
-	cpu_set_irq_line(0, 0, ASSERT_LINE);
+	cpunum_set_input_line(0, 0, ASSERT_LINE);
 }
 
-READ_HANDLER( battlex_in0_b4_r )
+READ8_HANDLER( battlex_in0_b4_r )
 {
 	uint32_t ret = battlex_in0_b4;
 	if (battlex_in0_b4)
 	{
-		cpu_set_irq_line(0, 0, CLEAR_LINE);
+		cpunum_set_input_line(0, 0, CLEAR_LINE);
 		battlex_in0_b4 = 0;
 	}
 
@@ -78,51 +78,45 @@ READ_HANDLER( battlex_in0_b4_r )
 
 /*** MEMORY & PORT READ / WRITE **********************************************/
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x5fff, MRA_ROM },
-	{ 0x8000, 0x8fff, MRA_RAM }, /* not read? */
-	{ 0x9000, 0x91ff, MRA_RAM }, /* not read? */
-	{ 0xa000, 0xa3ff, MRA_RAM },
-	{ 0xe000, 0xe03f, MRA_RAM }, /* not read? */
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x5fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x8fff) AM_READWRITE(MRA8_RAM, battlex_videoram_w) AM_BASE(&videoram)	/* not read? */
+	AM_RANGE(0x9000, 0x91ff) AM_RAM AM_BASE(&spriteram)	/* not read? */
+	AM_RANGE(0xa000, 0xa3ff) AM_RAM	/* main */
+	AM_RANGE(0xe000, 0xe03f) AM_READWRITE(MRA8_RAM, battlex_palette_w)	/* not read? */
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x5fff, MWA_ROM },
-	{ 0x8000, 0x8fff, battlex_videoram_w, &videoram },
-	{ 0x9000, 0x91ff, MWA_RAM, &spriteram },
-	{ 0xa000, 0xa3ff, MWA_RAM }, /* main */
-	{ 0xe000, 0xe03f, battlex_palette_w },
-MEMORY_END
-
-static PORT_READ_START( readport )
-	{ 0x00, 0x00, input_port_0_r },
-	{ 0x01, 0x01, input_port_1_r },
-	{ 0x02, 0x02, input_port_2_r },
-	{ 0x03, 0x03, input_port_3_r },
-MEMORY_END
-
-
-static PORT_WRITE_START( writeport )
-	{ 0x10, 0x10, battlex_flipscreen_w },
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READ(input_port_0_r)
+	AM_RANGE(0x01, 0x01) AM_READ(input_port_1_r)
+	AM_RANGE(0x02, 0x02) AM_READ(input_port_2_r)
+	AM_RANGE(0x03, 0x03) AM_READ(input_port_3_r)
+	AM_RANGE(0x10, 0x10) AM_WRITE(battlex_flipscreen_w)
 	/* verify all of these */
-	{ 0x22, 0x22, AY8910_write_port_0_w },
-	{ 0x23, 0x23, AY8910_control_port_0_w },
-	{ 0x30, 0x30, battlex_scroll_starfield_w },
-	{ 0x32, 0x32, battlex_scroll_x_lsb_w },
-	{ 0x33, 0x33, battlex_scroll_x_msb_w },
-MEMORY_END
+	AM_RANGE(0x22, 0x22) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x23, 0x23) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x30, 0x30) AM_WRITE(battlex_scroll_starfield_w)
+	AM_RANGE(0x32, 0x32) AM_WRITE(battlex_scroll_x_lsb_w)
+	AM_RANGE(0x33, 0x33) AM_WRITE(battlex_scroll_x_msb_w)
+ADDRESS_MAP_END
 
-static PORT_WRITE_START( dodgeman_writeport )
-	{ 0x10, 0x10, battlex_flipscreen_w },
+static ADDRESS_MAP_START( dodgeman_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READ(input_port_0_r)
+	AM_RANGE(0x01, 0x01) AM_READ(input_port_1_r)
+	AM_RANGE(0x02, 0x02) AM_READ(input_port_2_r)
+	AM_RANGE(0x03, 0x03) AM_READ(input_port_3_r)
+	AM_RANGE(0x10, 0x10) AM_WRITE(battlex_flipscreen_w)
 	/* verify all of these */
-	{ 0x22, 0x22, AY8910_write_port_0_w },
-	{ 0x23, 0x23, AY8910_control_port_0_w },
-	{ 0x26, 0x26, AY8910_write_port_1_w },
-	{ 0x27, 0x27, AY8910_control_port_1_w },
-	{ 0x30, 0x30, battlex_scroll_starfield_w },
-	{ 0x32, 0x32, battlex_scroll_x_lsb_w },
-	{ 0x33, 0x33, battlex_scroll_x_msb_w },
-MEMORY_END
+	AM_RANGE(0x22, 0x22) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x23, 0x23) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x26, 0x26) AM_WRITE(AY8910_write_port_1_w)
+	AM_RANGE(0x27, 0x27) AM_WRITE(AY8910_control_port_1_w)
+	AM_RANGE(0x30, 0x30) AM_WRITE(battlex_scroll_starfield_w)
+	AM_RANGE(0x32, 0x32) AM_WRITE(battlex_scroll_x_lsb_w)
+	AM_RANGE(0x33, 0x33) AM_WRITE(battlex_scroll_x_msb_w)
+ADDRESS_MAP_END
 
 /*** INPUT PORTS *************************************************************/
 
@@ -335,8 +329,8 @@ static MACHINE_DRIVER_START( battlex )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80,10000000/4 )	/* ? */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_pulse,8) /* controls game speed? */
 	MDRV_MACHINE_INIT(battlex)
 
@@ -361,8 +355,8 @@ static MACHINE_DRIVER_START( dodgeman )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80,10000000/4 )	/* ? */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,dodgeman_writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(dodgeman_portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_pulse,8) /* controls game speed? */
 	MDRV_MACHINE_INIT(battlex)
 

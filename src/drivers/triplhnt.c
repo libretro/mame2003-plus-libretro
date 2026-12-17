@@ -27,7 +27,7 @@ void triplhnt_hit_callback(int code)
 {
 	triplhnt_hit_code = code;
 
-	cpu_set_irq_line(0, 0, HOLD_LINE);
+	cpunum_set_input_line(0, 0, HOLD_LINE);
 }
 
 
@@ -87,25 +87,25 @@ static void triplhnt_update_misc(int offset)
 }
 
 
-WRITE_HANDLER( triplhnt_misc_w )
+WRITE8_HANDLER( triplhnt_misc_w )
 {
 	triplhnt_update_misc(offset);
 }
 
 
-WRITE_HANDLER( triplhnt_zeropage_w )
+WRITE8_HANDLER( triplhnt_zeropage_w )
 {
 	memory_region(REGION_CPU1)[offset & 0xff] = data;
 }
 
 
-READ_HANDLER( triplhnt_zeropage_r )
+READ8_HANDLER( triplhnt_zeropage_r )
 {
 	return memory_region(REGION_CPU1)[offset & 0xff];
 }
 
 
-READ_HANDLER( triplhnt_cmos_r )
+READ8_HANDLER( triplhnt_cmos_r )
 {
 	triplhnt_cmos_latch = offset;
 
@@ -113,7 +113,7 @@ READ_HANDLER( triplhnt_cmos_r )
 }
 
 
-READ_HANDLER( triplhnt_input_port_4_r )
+READ8_HANDLER( triplhnt_input_port_4_r )
 {
 	watchdog_reset_w(0, 0);
 
@@ -121,7 +121,7 @@ READ_HANDLER( triplhnt_input_port_4_r )
 }
 
 
-READ_HANDLER( triplhnt_misc_r )
+READ8_HANDLER( triplhnt_misc_r )
 {
 	triplhnt_update_misc(offset);
 
@@ -129,7 +129,7 @@ READ_HANDLER( triplhnt_misc_r )
 }
 
 
-READ_HANDLER( triplhnt_da_latch_r )
+READ8_HANDLER( triplhnt_da_latch_r )
 {
 	int cross_x = readinputport(8);
 	int cross_y = readinputport(9);
@@ -142,35 +142,28 @@ READ_HANDLER( triplhnt_da_latch_r )
 }
 
 
-static MEMORY_READ_START( triplhnt_readmem )
-	{ 0x0000, 0x00ff, MRA_RAM },
-	{ 0x0100, 0x03ff, triplhnt_zeropage_r },
-	{ 0x0c00, 0x0c00, input_port_0_r },
-	{ 0x0c08, 0x0c08, input_port_1_r },
-	{ 0x0c09, 0x0c09, input_port_2_r },
-	{ 0x0c0a, 0x0c0a, input_port_3_r },
-	{ 0x0c0b, 0x0c0b, triplhnt_input_port_4_r },
-	{ 0x0c10, 0x0c1f, triplhnt_da_latch_r },
-	{ 0x0c20, 0x0c2f, triplhnt_cmos_r },
-	{ 0x0c30, 0x0c3f, triplhnt_misc_r },
-	{ 0x0c40, 0x0c40, input_port_5_r },
-	{ 0x0c48, 0x0c48, input_port_6_r },
-	{ 0x7000, 0x7fff, MRA_ROM }, /* program */
-	{ 0xf800, 0xffff, MRA_ROM }, /* program mirror */
-MEMORY_END
-
-static MEMORY_WRITE_START( triplhnt_writemem )
-	{ 0x0000, 0x00ff, MWA_RAM },
-	{ 0x0100, 0x03ff, triplhnt_zeropage_w },
-	{ 0x0400, 0x04ff, MWA_RAM, &triplhnt_playfield_ram },
-	{ 0x0800, 0x080f, MWA_RAM, &triplhnt_vpos_ram },
-	{ 0x0810, 0x081f, MWA_RAM, &triplhnt_hpos_ram },
-	{ 0x0820, 0x082f, MWA_RAM, &triplhnt_orga_ram },
-	{ 0x0830, 0x083f, MWA_RAM, &triplhnt_code_ram },
-	{ 0x0c30, 0x0c3f, triplhnt_misc_w },
-	{ 0x7000, 0x7fff, MWA_ROM }, /* program */
-	{ 0xf800, 0xffff, MWA_ROM }, /* program mirror */
-MEMORY_END
+static ADDRESS_MAP_START( triplhnt_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x00ff) AM_RAM
+	AM_RANGE(0x0100, 0x03ff) AM_READWRITE(triplhnt_zeropage_r, triplhnt_zeropage_w)
+	AM_RANGE(0x0400, 0x04ff) AM_WRITE(MWA8_RAM) AM_BASE(&triplhnt_playfield_ram)
+	AM_RANGE(0x0800, 0x080f) AM_WRITE(MWA8_RAM) AM_BASE(&triplhnt_vpos_ram)
+	AM_RANGE(0x0810, 0x081f) AM_WRITE(MWA8_RAM) AM_BASE(&triplhnt_hpos_ram)
+	AM_RANGE(0x0820, 0x082f) AM_WRITE(MWA8_RAM) AM_BASE(&triplhnt_orga_ram)
+	AM_RANGE(0x0830, 0x083f) AM_WRITE(MWA8_RAM) AM_BASE(&triplhnt_code_ram)
+	AM_RANGE(0x0c00, 0x0c00) AM_READ(input_port_0_r)
+	AM_RANGE(0x0c08, 0x0c08) AM_READ(input_port_1_r)
+	AM_RANGE(0x0c09, 0x0c09) AM_READ(input_port_2_r)
+	AM_RANGE(0x0c0a, 0x0c0a) AM_READ(input_port_3_r)
+	AM_RANGE(0x0c0b, 0x0c0b) AM_READ(triplhnt_input_port_4_r)
+	AM_RANGE(0x0c10, 0x0c1f) AM_READ(triplhnt_da_latch_r)
+	AM_RANGE(0x0c20, 0x0c2f) AM_READ(triplhnt_cmos_r)
+	AM_RANGE(0x0c30, 0x0c3f) AM_READWRITE(triplhnt_misc_r, triplhnt_misc_w)
+	AM_RANGE(0x0c40, 0x0c40) AM_READ(input_port_5_r)
+	AM_RANGE(0x0c48, 0x0c48) AM_READ(input_port_6_r)
+	AM_RANGE(0x7000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* program */
+	AM_RANGE(0xf800, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* program mirror */
+	AM_RANGE(0x0c49, 0x6fff) AM_ROM
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( triplhnt )
@@ -325,7 +318,7 @@ static MACHINE_DRIVER_START( triplhnt )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6800, 800000)
-	MDRV_CPU_MEMORY(triplhnt_readmem, triplhnt_writemem)
+	MDRV_CPU_PROGRAM_MAP(triplhnt_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold, 1)
 
 	MDRV_FRAMES_PER_SECOND(60)

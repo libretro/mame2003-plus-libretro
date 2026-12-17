@@ -224,12 +224,12 @@ The first sprite data is located at fa0b,then fa1b and so on.
 #include "driver.h"
 #include "vidhrdw/generic.h"
 
-extern WRITE_HANDLER( ninjakd2_bgvideoram_w );
-extern WRITE_HANDLER( ninjakd2_fgvideoram_w );
-extern WRITE_HANDLER( ninjakd2_scrollx_w );
-extern WRITE_HANDLER( ninjakd2_scrolly_w );
-extern WRITE_HANDLER( ninjakd2_sprite_overdraw_w );
-extern WRITE_HANDLER( ninjakd2_background_enable_w );
+extern WRITE8_HANDLER( ninjakd2_bgvideoram_w );
+extern WRITE8_HANDLER( ninjakd2_fgvideoram_w );
+extern WRITE8_HANDLER( ninjakd2_scrollx_w );
+extern WRITE8_HANDLER( ninjakd2_scrolly_w );
+extern WRITE8_HANDLER( ninjakd2_sprite_overdraw_w );
+extern WRITE8_HANDLER( ninjakd2_background_enable_w );
 extern VIDEO_START( ninjakd2 );
 extern VIDEO_UPDATE( ninjakd2 );
 extern UINT8 *ninjakd2_bg_videoram, *ninjakd2_fg_videoram;
@@ -260,6 +260,7 @@ int ninjakd2_init_samples(const struct MachineSound *msound)
 		samples->sample[i]->length = sample_info[i][1];
 		samples->sample[i]->smpfreq = 16000;	/* 16 kHz */
 		samples->sample[i]->resolution = 8;
+		samples->sample[i]->b_decoded = 1;
 		for (n=0; n<sample_info[i][1]; n++)
 			samples->sample[i]->data[n] = source[sample_info[i][0]+n] ^ 0x80;
 	}
@@ -272,29 +273,24 @@ int ninjakd2_init_samples(const struct MachineSound *msound)
 
 INTERRUPT_GEN( ninjakd2_interrupt )
 {
-	cpu_set_irq_line_and_vector(0, 0, HOLD_LINE, 0xd7);	/* RST 10h */
+	cpunum_set_input_line_and_vector(0, 0, HOLD_LINE, 0xd7);	/* RST 10h */
 }
 
-READ_HANDLER( ninjakd2_bankselect_r )
+READ8_HANDLER( ninjakd2_bankselect_r )
 {
 	return ninjakd2_bank_latch;
 }
 
-WRITE_HANDLER( ninjakd2_bankselect_w )
+WRITE8_HANDLER( ninjakd2_bankselect_w )
 {
-	unsigned char *ROM = memory_region(REGION_CPU1);
-	int bankaddress;
-
 	if (data != ninjakd2_bank_latch)
 	{
 		ninjakd2_bank_latch = data;
-
-		bankaddress = 0x10000 + ((data & 0x7) * 0x4000);
-		cpu_setbank(1,&ROM[bankaddress]);	 /* Select 8 banks of 16k */
+		memory_set_bank(1, data & 0x7);
 	}
 }
 
-WRITE_HANDLER( ninjakd2_pcm_play_w )
+WRITE8_HANDLER( ninjakd2_pcm_play_w )
 {
 	int i;
 	int sample_no[9] = { 0x00,0x0A,0x27,0x3E,0x53,0x5E,0x68,0x76,0xF0 };
@@ -308,67 +304,46 @@ WRITE_HANDLER( ninjakd2_pcm_play_w )
 		sample_start(0,i,0);
 }
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xc000, 0xc000, input_port_2_r },
-	{ 0xc001, 0xc001, input_port_0_r },
-	{ 0xc002, 0xc002, input_port_1_r },
-	{ 0xc003, 0xc003, input_port_3_r },
-	{ 0xc004, 0xc004, input_port_4_r },
-	{ 0xc201, 0xc201, MRA_NOP },		/* unknown but used */
-	{ 0xc202, 0xc202, MRA_RAM },
-	{ 0xc203, 0xc203, MRA_RAM },
-	{ 0xc208, 0xc209, MRA_RAM },
-	{ 0xc20a, 0xc20b, MRA_RAM },
-	{ 0xc20c, 0xc20c, MRA_RAM },
-	{ 0xc800, 0xcdff, MRA_RAM },
-	{ 0xd000, 0xd7ff, MRA_RAM },
-	{ 0xd800, 0xdfff, MRA_RAM },
-	{ 0xe000, 0xf9ff, MRA_RAM },
-	{ 0xfa00, 0xffff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_BANK1)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0xc000, 0xc000) AM_READ(input_port_2_r)
+	AM_RANGE(0xc001, 0xc001) AM_READ(input_port_0_r)
+	AM_RANGE(0xc002, 0xc002) AM_READ(input_port_1_r)
+	AM_RANGE(0xc003, 0xc003) AM_READ(input_port_3_r)
+	AM_RANGE(0xc004, 0xc004) AM_READ(input_port_4_r)
+	AM_RANGE(0xc200, 0xc200) AM_WRITE(soundlatch_w)
+	AM_RANGE(0xc201, 0xc201) AM_NOP	/* unknown but used */
+	AM_RANGE(0xc202, 0xc202) AM_READWRITE(MRA8_RAM, ninjakd2_bankselect_w)
+	AM_RANGE(0xc203, 0xc203) AM_READWRITE(MRA8_RAM, ninjakd2_sprite_overdraw_w)
+	AM_RANGE(0xc208, 0xc209) AM_READWRITE(MRA8_RAM, ninjakd2_scrollx_w)
+	AM_RANGE(0xc20a, 0xc20b) AM_READWRITE(MRA8_RAM, ninjakd2_scrolly_w)
+	AM_RANGE(0xc20c, 0xc20c) AM_READWRITE(MRA8_RAM, ninjakd2_background_enable_w)
+	AM_RANGE(0xc800, 0xcdff) AM_READWRITE(MRA8_RAM, paletteram_RRRRGGGGBBBBxxxx_swap_w) AM_BASE(&paletteram)
+	AM_RANGE(0xd000, 0xd7ff) AM_READWRITE(MRA8_RAM, ninjakd2_fgvideoram_w) AM_BASE(&ninjakd2_fg_videoram)
+	AM_RANGE(0xd800, 0xdfff) AM_READWRITE(MRA8_RAM, ninjakd2_bgvideoram_w) AM_BASE(&ninjakd2_bg_videoram)
+	AM_RANGE(0xe000, 0xf9ff) AM_RAM
+	AM_RANGE(0xfa00, 0xffff) AM_RAM AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+ADDRESS_MAP_END
 
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0xbfff, MWA_BANK1 },
-	{ 0xc200, 0xc200, soundlatch_w },
-	{ 0xc201, 0xc201, MWA_NOP },		/* unknown but used */
-	{ 0xc202, 0xc202, ninjakd2_bankselect_w },
-	{ 0xc203, 0xc203, ninjakd2_sprite_overdraw_w },
-	{ 0xc208, 0xc209, ninjakd2_scrollx_w },
-	{ 0xc20a, 0xc20b, ninjakd2_scrolly_w },
-	{ 0xc20c, 0xc20c, ninjakd2_background_enable_w },
-	{ 0xc800, 0xcdff, paletteram_RRRRGGGGBBBBxxxx_swap_w, &paletteram },
-	{ 0xd000, 0xd7ff, ninjakd2_fgvideoram_w, &ninjakd2_fg_videoram },
-	{ 0xd800, 0xdfff, ninjakd2_bgvideoram_w, &ninjakd2_bg_videoram },
-	{ 0xe000, 0xf9ff, MWA_RAM },
-	{ 0xfa00, 0xffff, MWA_RAM, &spriteram, &spriteram_size },
-MEMORY_END
+static ADDRESS_MAP_START( snd_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xc7ff) AM_RAM
+	AM_RANGE(0xe000, 0xe000) AM_READ(soundlatch_r)
+	AM_RANGE(0xf000, 0xf000) AM_WRITE(ninjakd2_pcm_play_w)	/* PCM SAMPLE OFFSET*256 */
+	AM_RANGE(0xeff5, 0xeff6) AM_WRITE(MWA8_NOP)			/* SAMPLE FREQUENCY ??? */
+	AM_RANGE(0xefee, 0xefee) AM_NOP	/* CHIP COMMAND ?? */
+ADDRESS_MAP_END
 
-
-static MEMORY_READ_START( snd_readmem )
-	{ 0x0000, 0xbfff, MRA_ROM },
-	{ 0xc000, 0xc7ff, MRA_RAM },
-	{ 0xe000, 0xe000, soundlatch_r },
-	{ 0xefee, 0xefee, MRA_NOP },
-MEMORY_END
-
-
-static MEMORY_WRITE_START( snd_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xc7ff, MWA_RAM },
-	{ 0xf000, 0xf000, ninjakd2_pcm_play_w },	/* PCM SAMPLE OFFSET*256 */
-	{ 0xeff5, 0xeff6, MWA_NOP },			/* SAMPLE FREQUENCY ??? */
-	{ 0xefee, 0xefee, MWA_NOP },			/* CHIP COMMAND ?? */
-MEMORY_END
-
-static PORT_WRITE_START( snd_writeport )
-	{ 0x0000, 0x0000, YM2203_control_port_0_w },
-	{ 0x0001, 0x0001, YM2203_write_port_0_w },
-	{ 0x0080, 0x0080, YM2203_control_port_1_w },
-	{ 0x0081, 0x0081, YM2203_write_port_1_w },
-PORT_END
+static ADDRESS_MAP_START( snd_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x0000, 0x0000) AM_WRITE(YM2203_control_port_0_w)
+	AM_RANGE(0x0001, 0x0001) AM_WRITE(YM2203_write_port_0_w)
+	AM_RANGE(0x0080, 0x0080) AM_WRITE(YM2203_control_port_1_w)
+	AM_RANGE(0x0081, 0x0081) AM_WRITE(YM2203_write_port_1_w)
+ADDRESS_MAP_END
 
 
 
@@ -502,7 +477,7 @@ static struct CustomSound_interface custom_interface =
 /* handler called by the 2203 emulator when the internal timers cause an IRQ */
 static void irqhandler(int irq)
 {
-	cpu_set_irq_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
 }
 
 static struct YM2203interface ym2203_interface =
@@ -518,18 +493,24 @@ static struct YM2203interface ym2203_interface =
 };
 
 
+static MACHINE_INIT( ninjakd2 )
+{
+	memory_configure_bank(1, 0, 8, memory_region(REGION_CPU1) + 0x10000, 0x4000);
+}
+
 static MACHINE_DRIVER_START( ninjakd2 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 12000000/2)		/* 12000000/2 ??? */
-	MDRV_CPU_MEMORY(readmem,writemem)	/* very sensitive to these settings */
+	MDRV_CPU_PROGRAM_MAP(map, 0)	/* very sensitive to these settings */
 	MDRV_CPU_VBLANK_INT(ninjakd2_interrupt,1)
 
 	MDRV_CPU_ADD(Z80, 5000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)		/* 5mhz crystal ??? */
-	MDRV_CPU_MEMORY(snd_readmem,snd_writemem)
-	MDRV_CPU_PORTS(0,snd_writeport)
+	MDRV_CPU_PROGRAM_MAP(snd_map, 0)
+	MDRV_CPU_IO_MAP(snd_portmap, 0)
 
+	MDRV_MACHINE_INIT(ninjakd2)
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(10000)
 

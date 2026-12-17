@@ -44,10 +44,10 @@ unsigned char *spdbuggy_bgram, *spdbuggy_fgram;
 unsigned char *spdbuggy_ram, *spdbuggy_ram2;
 
 /* Functions defined in vidhrdw */
-WRITE_HANDLER( spdbuggy_bgram_w );
-WRITE_HANDLER( spdbuggy_fgram_w );
+WRITE8_HANDLER( spdbuggy_bgram_w );
+WRITE8_HANDLER( spdbuggy_fgram_w );
 
-WRITE_HANDLER( spdbuggy_scrollregs_w );
+WRITE8_HANDLER( spdbuggy_scrollregs_w );
 
 VIDEO_START( spdbuggy );
 VIDEO_UPDATE( spdbuggy );
@@ -62,8 +62,8 @@ VIDEO_UPDATE( spdbuggy );
 
 ***************************************************************************/
 #if 0
-static READ_HANDLER ( sharedram_r )	{ return sharedram[offset]; }
-static WRITE_HANDLER( sharedram_w )	{ sharedram[offset] = data; }
+static READ8_HANDLER ( sharedram_r )	{ return sharedram[offset]; }
+static WRITE8_HANDLER( sharedram_w )	{ sharedram[offset] = data; }
 #endif
 
 /*
@@ -89,7 +89,7 @@ static WRITE_HANDLER( sharedram_w )	{ sharedram[offset] = data; }
 	a400		shared with sub 1800
 
 */
-READ_HANDLER( spdbuggy_ram_r )
+READ8_HANDLER( spdbuggy_ram_r )
 {
 	switch (offset)
 	{
@@ -103,29 +103,22 @@ READ_HANDLER( spdbuggy_ram_r )
 }
 
 /* f002 read : watchdog reset*/
-static MEMORY_READ_START ( spdbuggy_readmem )
-	{ 0x00000, 0x023ff, MRA_RAM },
 
-	{ 0x08000, 0x08fff, MRA_RAM },
-	{ 0x0a000, 0x0afff, MRA_RAM },	/* shared?*/
-	{ 0x18000, 0x18fff, MRA_RAM },
+static ADDRESS_MAP_START( spdbuggy_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x00000, 0x023ff) AM_RAM
 
-	{ 0x10000, 0x17fff, MRA_ROM },
-	{ 0x20000, 0x2ffff, MRA_ROM },
-	{ 0xf0000, 0xfffff, MRA_ROM },
-MEMORY_END
+	AM_RANGE(0x08000, 0x08fff) AM_READWRITE(MRA8_RAM, spdbuggy_fgram_w) AM_BASE(&spdbuggy_fgram)	/* fg*/
+	AM_RANGE(0x0a000, 0x0afff) AM_READ(MRA8_RAM)	/* shared?*/
+	AM_RANGE(0x18000, 0x18fff) AM_READWRITE(MRA8_RAM, spdbuggy_bgram_w) AM_BASE(&spdbuggy_bgram)	/* bg*/
+	AM_RANGE(0x0a000, 0x0afff) AM_WRITE(MWA8_RAM)	/* shared?*/
 
-static MEMORY_WRITE_START ( spdbuggy_writemem )
-	{ 0x00000, 0x023ff, MWA_RAM },
-
-	{ 0x08000, 0x08fff, spdbuggy_fgram_w, &spdbuggy_fgram	},	/* fg*/
-	{ 0x18000, 0x18fff, spdbuggy_bgram_w, &spdbuggy_bgram	},	/* bg*/
-	{ 0x0a000, 0x0afff, MWA_RAM },	/* shared?*/
-
-	{ 0x10000, 0x17fff, MWA_ROM },
-	{ 0x20000, 0x2ffff, MWA_ROM },
-	{ 0xf0000, 0xfffff, MWA_ROM },
-MEMORY_END
+	AM_RANGE(0x10000, 0x17fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x20000, 0x2ffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xf0000, 0xfffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x2400, 0x7fff) AM_RAM
+	AM_RANGE(0x9000, 0x9fff) AM_ROM
+	AM_RANGE(0xb000, 0xffff) AM_RAM
+ADDRESS_MAP_END
 
 
 
@@ -141,7 +134,7 @@ MEMORY_END
 ***************************************************************************/
 
 
-READ_HANDLER( spdbuggy_ram2_r )
+READ8_HANDLER( spdbuggy_ram2_r )
 {
 	switch (offset)
 	{
@@ -159,15 +152,11 @@ READ_HANDLER( spdbuggy_ram2_r )
 }
 
 
-static MEMORY_READ_START ( spdbuggy_readmem2 )
-	{ 0x0000, 0x7fff, spdbuggy_ram2_r },
-	{ 0x8000, 0xffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START ( spdbuggy_writemem2 )
-	{ 0x0000, 0x7fff, MWA_RAM, &spdbuggy_ram2 },
-	{ 0x8000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( spdbuggy_map2, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(spdbuggy_ram2_r, MWA8_RAM) AM_BASE(&spdbuggy_ram2)
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x10000, 0xfffff) AM_ROM
+ADDRESS_MAP_END
 
 
 
@@ -373,10 +362,10 @@ static MACHINE_DRIVER_START( spdbuggy )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(V20, 4000000)	/* ?? */
-	MDRV_CPU_MEMORY(spdbuggy_readmem,spdbuggy_writemem)
+	MDRV_CPU_PROGRAM_MAP(spdbuggy_map, 0)
 
 	MDRV_CPU_ADD(V20, 4000000)	/* ?? */
-	MDRV_CPU_MEMORY(spdbuggy_readmem2,spdbuggy_writemem2)
+	MDRV_CPU_PROGRAM_MAP(spdbuggy_map2, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -572,7 +561,7 @@ static void spdbuggy_get_bg_tile_info( int tile_index )
 	SET_TILE_INFO(BG_GFX, code & 0x0fff, code >> 12, 0 );	/* $3000 tiles!*/
 }
 
-WRITE_HANDLER( spdbuggy_bgram_w )
+WRITE8_HANDLER( spdbuggy_bgram_w )
 {
 	if (data != spdbuggy_bgram[offset])
 	{
@@ -597,7 +586,7 @@ static void spdbuggy_get_fg_tile_info( int tile_index )
 	SET_TILE_INFO(FG_GFX, code & 0x07ff, code >> 12, 0 );
 }
 
-WRITE_HANDLER( spdbuggy_fgram_w )
+WRITE8_HANDLER( spdbuggy_fgram_w )
 {
 	if (data != spdbuggy_fgram[offset])
 	{

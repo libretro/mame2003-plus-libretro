@@ -57,36 +57,37 @@ J1100072A
 #include <math.h>
 #include "driver.h"
 #include "vidhrdw/generic.h"
+#include "state.h"
 
 VIDEO_START( bigevglf );
 VIDEO_UPDATE( bigevglf );
 
-READ_HANDLER( bigevglf_vidram_r );
-WRITE_HANDLER( bigevglf_vidram_w );
-WRITE_HANDLER( bigevglf_vidram_addr_w );
+READ8_HANDLER( bigevglf_vidram_r );
+WRITE8_HANDLER( bigevglf_vidram_w );
+WRITE8_HANDLER( bigevglf_vidram_addr_w );
 
-READ_HANDLER( bigevglf_68705_portA_r );
-WRITE_HANDLER( bigevglf_68705_portA_w );
-READ_HANDLER( bigevglf_68705_portB_r );
-WRITE_HANDLER( bigevglf_68705_portB_w );
-READ_HANDLER( bigevglf_68705_portC_r );
-WRITE_HANDLER( bigevglf_68705_portC_w );
-WRITE_HANDLER( bigevglf_68705_ddrA_w );
-WRITE_HANDLER( bigevglf_68705_ddrB_w );
-WRITE_HANDLER( bigevglf_68705_ddrC_w );
+READ8_HANDLER( bigevglf_68705_portA_r );
+WRITE8_HANDLER( bigevglf_68705_portA_w );
+READ8_HANDLER( bigevglf_68705_portB_r );
+WRITE8_HANDLER( bigevglf_68705_portB_w );
+READ8_HANDLER( bigevglf_68705_portC_r );
+WRITE8_HANDLER( bigevglf_68705_portC_w );
+WRITE8_HANDLER( bigevglf_68705_ddrA_w );
+WRITE8_HANDLER( bigevglf_68705_ddrB_w );
+WRITE8_HANDLER( bigevglf_68705_ddrC_w );
 
-WRITE_HANDLER( bigevglf_mcu_w );
-WRITE_HANDLER( bigevglf_mcu_set_w );
-READ_HANDLER( bigevglf_mcu_r );
-READ_HANDLER( bigevglf_mcu_status_r );
+WRITE8_HANDLER( bigevglf_mcu_w );
+WRITE8_HANDLER( bigevglf_mcu_set_w );
+READ8_HANDLER( bigevglf_mcu_r );
+READ8_HANDLER( bigevglf_mcu_status_r );
+void bigevglf_mcu_register_state(void);
 
-WRITE_HANDLER( beg_gfxcontrol_w );
-WRITE_HANDLER( beg_palette_w );
+WRITE8_HANDLER( beg_gfxcontrol_w );
+WRITE8_HANDLER( beg_palette_w );
 
 extern UINT8 *beg_spriteram1;
 extern UINT8 *beg_spriteram2;
 
-static UINT32 beg_bank=0;
 UINT8 *beg_sharedram;
 
 static int sound_nmi_enable=0,pending_nmi=0;
@@ -94,14 +95,12 @@ static UINT8 for_sound = 0;
 static UINT8 from_sound = 0;
 static UINT8 sound_state = 0;
 
-static WRITE_HANDLER( beg_banking_w )
+static WRITE8_HANDLER( beg_banking_w )
 {
-	beg_bank = data;
-
 /* d0-d3 connect to A11-A14 of the ROMs (via ls273 latch)
    d4-d7 select one of ROMs (via ls273(above) and then ls154)
 */
-	cpu_setbank(1, memory_region(REGION_CPU1) + 0x10000 + 0x800*(beg_bank&0xff)); /* empty sockets for IC37-IC44 ROMS */
+	memory_set_bank(1, data & 0xff); /* empty sockets for IC37-IC44 ROMS */
 }
 
 static void from_sound_latch_callback(int param)
@@ -109,19 +108,19 @@ static void from_sound_latch_callback(int param)
 	from_sound = param&0xff;
 	sound_state |= 2;
 }
-static WRITE_HANDLER(beg_fromsound_w)	/* write to D800 sets bit 1 in status */
+static WRITE8_HANDLER(beg_fromsound_w)	/* write to D800 sets bit 1 in status */
 {
 	timer_set(TIME_NOW, (activecpu_get_pc()<<16)|data, from_sound_latch_callback);
 }
 
-static READ_HANDLER(beg_fromsound_r)
+static READ8_HANDLER(beg_fromsound_r)
 {
 	/* set a timer to force synchronization after the read */
 	timer_set(TIME_NOW, 0, NULL);
 	return from_sound;
 }
 
-static READ_HANDLER(beg_soundstate_r)
+static READ8_HANDLER(beg_soundstate_r)
 {
 	UINT8 ret = sound_state;
 	/* set a timer to force synchronization after the read */
@@ -130,7 +129,7 @@ static READ_HANDLER(beg_soundstate_r)
 	return ret;
 }
 
-static READ_HANDLER(soundstate_r)
+static READ8_HANDLER(soundstate_r)
 {
 	/* set a timer to force synchronization after the read */
 	timer_set(TIME_NOW, 0, NULL);
@@ -139,33 +138,33 @@ static READ_HANDLER(soundstate_r)
 
 static void nmi_callback(int param)
 {
-	if (sound_nmi_enable) cpu_set_irq_line(2,IRQ_LINE_NMI,PULSE_LINE);
+	if (sound_nmi_enable) cpunum_set_input_line(2,INPUT_LINE_NMI,PULSE_LINE);
 	else pending_nmi = 1;
 	sound_state &= ~1;
 }
-static WRITE_HANDLER( sound_command_w )	/* write to port 20 clears bit 0 in status */
+static WRITE8_HANDLER( sound_command_w )	/* write to port 20 clears bit 0 in status */
 {
 	for_sound = data;
 	timer_set(TIME_NOW,data,nmi_callback);
 }
 
-static READ_HANDLER( sound_command_r )	/* read from D800 sets bit 0 in status */
+static READ8_HANDLER( sound_command_r )	/* read from D800 sets bit 0 in status */
 {
 	sound_state |= 1;
 	return for_sound;
 }
 
-static WRITE_HANDLER( nmi_disable_w )
+static WRITE8_HANDLER( nmi_disable_w )
 {
 	sound_nmi_enable = 0;
 }
 
-static WRITE_HANDLER( nmi_enable_w )
+static WRITE8_HANDLER( nmi_enable_w )
 {
 	sound_nmi_enable = 1;
 	if (pending_nmi)
 	{
-		cpu_set_irq_line(2,IRQ_LINE_NMI,PULSE_LINE);
+		cpunum_set_input_line(2,INPUT_LINE_NMI,PULSE_LINE);
 		pending_nmi = 0;
 	}
 }
@@ -180,24 +179,24 @@ static void deferred_ls74_w( int param )
 }
 
 /* do this on a timer to let the CPUs synchronize */
-static WRITE_HANDLER (beg13A_clr_w)
+static WRITE8_HANDLER (beg13A_clr_w)
 {
 	timer_set(TIME_NOW, (0<<8) | 0, deferred_ls74_w);
 }
-static WRITE_HANDLER (beg13B_clr_w)
+static WRITE8_HANDLER (beg13B_clr_w)
 {
 	timer_set(TIME_NOW, (1<<8) | 0, deferred_ls74_w);
 }
-static WRITE_HANDLER (beg13A_set_w)
+static WRITE8_HANDLER (beg13A_set_w)
 {
 	timer_set(TIME_NOW, (0<<8) | 1, deferred_ls74_w);
 }
-static WRITE_HANDLER (beg13B_set_w)
+static WRITE8_HANDLER (beg13B_set_w)
 {
 	timer_set(TIME_NOW, (1<<8) | 1, deferred_ls74_w);
 }
 
-static READ_HANDLER( beg_status_r )
+static READ8_HANDLER( beg_status_r )
 {
 /* d0 = Q of 74ls74 IC13(partA)
    d1 = Q of 74ls74 IC13(partB)
@@ -214,11 +213,11 @@ static READ_HANDLER( beg_status_r )
 }
 
 
-static READ_HANDLER(  beg_sharedram_r )
+static READ8_HANDLER(  beg_sharedram_r )
 {
 	return beg_sharedram[offset];
 }
-static WRITE_HANDLER( beg_sharedram_w )
+static WRITE8_HANDLER( beg_sharedram_w )
 {
 	beg_sharedram[offset] = data;
 }
@@ -290,70 +289,44 @@ INPUT_PORTS_END
 
 /*****************************************************************************/
 /* Main CPU */
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0xbfff, MRA_ROM },
-	{ 0xc000, 0xcfff, MRA_RAM },
-	{ 0xd000, 0xd7ff, MRA_BANK1 },
-	{ 0xd800, 0xdbff, beg_sharedram_r }, /* only half of the RAM is accessible, line a10 of IC73 (6116) is GNDed */
-	{ 0xf000, 0xf0ff, bigevglf_vidram_r }, /* 41464 (64kB * 8 chips), addressed using ports 1 and 5 */
-	{ 0xf840, 0xf8ff, MRA_RAM },
-MEMORY_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xcfff, MWA_RAM },
-	{ 0xd000, 0xd7ff, MWA_ROM },
-	{ 0xd800, 0xdbff, beg_sharedram_w, &beg_sharedram },
-	{ 0xe000, 0xe7ff, beg_palette_w, &paletteram },
-	{ 0xe800, 0xefff, MWA_RAM, &beg_spriteram1 }, /* sprite 'templates' */
-	{ 0xf000, 0xf0ff, bigevglf_vidram_w },
-	{ 0xf840, 0xf8ff, MWA_RAM,&beg_spriteram2 },  /* spriteram (x,y,offset in spriteram1,palette) */
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xcfff) AM_RAM
+	AM_RANGE(0xd000, 0xd7ff) AM_READWRITE(MRA8_BANK1, MWA8_ROM)
+	AM_RANGE(0xd800, 0xdbff) AM_READWRITE(beg_sharedram_r, beg_sharedram_w) AM_BASE(&beg_sharedram)	/* only half of the RAM is accessible, line a10 of IC73 (6116) is GNDed */
+	AM_RANGE(0xe000, 0xe7ff) AM_WRITE(beg_palette_w) AM_BASE(&paletteram)
+	AM_RANGE(0xe800, 0xefff) AM_WRITE(MWA8_RAM) AM_BASE(&beg_spriteram1) /* sprite 'templates' */
+	AM_RANGE(0xf000, 0xf0ff) AM_READWRITE(bigevglf_vidram_r, bigevglf_vidram_w)	/* 41464 (64kB * 8 chips), addressed using ports 1 and 5 */
+	AM_RANGE(0xf840, 0xf8ff) AM_RAM AM_BASE(&beg_spriteram2)	/* spriteram (x,y,offset in spriteram1,palette) */
+ADDRESS_MAP_END
 
-static PORT_WRITE_START( bigevglf_writeport )
-	{ 0x00, 0x00, IOWP_NOP }, 	/* video ram enable ???*/
-	{ 0x01, 0x01, beg_gfxcontrol_w },  /* plane select */
-	{ 0x02, 0x02, beg_banking_w },
-	{ 0x03, 0x03, beg13A_set_w },
-	{ 0x04, 0x04, beg13B_clr_w },
-	{ 0x05, 0x05, bigevglf_vidram_addr_w },	/* video banking (256 banks) for f000-f0ff area */
-PORT_END
-
-static PORT_READ_START( bigevglf_readport )
-	{ 0x06,0x06, beg_status_r },
-PORT_END
+static ADDRESS_MAP_START( bigevglf_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_WRITE(MWA8_NOP) 	/* video ram enable ???*/
+	AM_RANGE(0x01, 0x01) AM_WRITE(beg_gfxcontrol_w)  /* plane select */
+	AM_RANGE(0x02, 0x02) AM_WRITE(beg_banking_w)
+	AM_RANGE(0x03, 0x03) AM_WRITE(beg13A_set_w)
+	AM_RANGE(0x04, 0x04) AM_WRITE(beg13B_clr_w)
+	AM_RANGE(0x05, 0x05) AM_WRITE(bigevglf_vidram_addr_w)	/* video banking (256 banks) for f000-f0ff area */
+	AM_RANGE(0x06, 0x06) AM_READ(beg_status_r)
+ADDRESS_MAP_END
 
 
 /*********************************************************************************/
 /* Sub CPU */
 
-static MEMORY_READ_START( readmem_sub )
-	{ 0x0000, 0x3fff, MRA_ROM },
-	{ 0x4000, 0x47ff, MRA_RAM },
-	{ 0x8000, 0x83ff, beg_sharedram_r }, /* shared with main CPU */
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem_sub )
-	{ 0x0000, 0x3fff, MWA_ROM },
-	{ 0x4000, 0x47ff, MWA_RAM },
-	{ 0x8000, 0x83ff, beg_sharedram_w }, /* shared with main CPU */
-MEMORY_END
+static ADDRESS_MAP_START( map_sub, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x4000, 0x47ff) AM_RAM
+	AM_RANGE(0x8000, 0x83ff) AM_READWRITE(beg_sharedram_r, beg_sharedram_w)	/* shared with main CPU */
+ADDRESS_MAP_END
 
 
-static PORT_WRITE_START( bigevglf_sub_writeport )
-	{ 0x08, 0x08, IOWP_NOP }, /*coinlockout_w ???? watchdog ???? */
-	{ 0x0c, 0x0c, bigevglf_mcu_w },
-	{ 0x0e, 0x0e, IOWP_NOP }, /* 0-enable MCU, 1-keep reset line ASSERTED; D0 goes to the input of ls74 and the /Q of this ls74 goes to reset line on 68705 */
-	{ 0x10, 0x17, beg13A_clr_w },
-	{ 0x18, 0x1f, beg13B_set_w },
-	{ 0x20, 0x20, sound_command_w },
-PORT_END
+static int bit5=0;
 
-
-
-static READ_HANDLER( sub_cpu_mcu_coin_port_r )
+static READ8_HANDLER( sub_cpu_mcu_coin_port_r )
 {
-	static int bit5=0;
 	/*
 			bit 0 and bit 1 = coin inputs
 			bit 3 and bit 4 = MCU status
@@ -364,34 +337,33 @@ static READ_HANDLER( sub_cpu_mcu_coin_port_r )
 	return bigevglf_mcu_status_r(0) | (readinputport(1) & 3) | bit5; /* bit 0 and bit 1 - coin inputs */
 }
 
-static PORT_READ_START( bigevglf_sub_readport )
-	{ 0x00, 0x00, input_port_0_r },
-	{ 0x01, 0x01, IORP_NOP },
-	{ 0x02, 0x02, input_port_4_r },
-	{ 0x03, 0x03, input_port_5_r },
-	{ 0x04, 0x04, sub_cpu_mcu_coin_port_r },
-	{ 0x05, 0x05, input_port_2_r },
-	{ 0x06, 0x06, input_port_3_r },
-	{ 0x07, 0x07, IORP_NOP },
-	{ 0x0b, 0x0b, bigevglf_mcu_r },
-	{ 0x20, 0x20, beg_fromsound_r },
-	{ 0x21, 0x21, beg_soundstate_r },
-PORT_END
+static ADDRESS_MAP_START( bigevglf_sub_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READ(input_port_0_r)
+	AM_RANGE(0x01, 0x01) AM_READ(MRA8_NOP)
+	AM_RANGE(0x02, 0x02) AM_READ(input_port_4_r)
+	AM_RANGE(0x03, 0x03) AM_READ(input_port_5_r)
+	AM_RANGE(0x04, 0x04) AM_READ(sub_cpu_mcu_coin_port_r)
+	AM_RANGE(0x05, 0x05) AM_READ(input_port_2_r)
+	AM_RANGE(0x06, 0x06) AM_READ(input_port_3_r)
+	AM_RANGE(0x07, 0x07) AM_READ(MRA8_NOP)
+	AM_RANGE(0x08, 0x08) AM_WRITE(MWA8_NOP) /*coinlockout_w ???? watchdog ???? */
+	AM_RANGE(0x0b, 0x0b) AM_READ(bigevglf_mcu_r)
+	AM_RANGE(0x0c, 0x0c) AM_WRITE(bigevglf_mcu_w)
+	AM_RANGE(0x0e, 0x0e) AM_WRITE(MWA8_NOP) /* 0-enable MCU, 1-keep reset line ASSERTED; D0 goes to the input of ls74 and the /Q of this ls74 goes to reset line on 68705 */
+	AM_RANGE(0x10, 0x17) AM_WRITE(beg13A_clr_w)
+	AM_RANGE(0x18, 0x1f) AM_WRITE(beg13B_set_w)
+	AM_RANGE(0x20, 0x20) AM_READWRITE(beg_fromsound_r, sound_command_w)
+	AM_RANGE(0x21, 0x21) AM_READ(beg_soundstate_r)
+ADDRESS_MAP_END
 
 
 /*********************************************************************************/
 /* Sound CPU */
 
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0xbfff, MRA_ROM },
-	{ 0xc000, 0xc7ff, MRA_RAM },
-	{ 0xda00, 0xda00, soundstate_r },
-	{ 0xd800, 0xd800, sound_command_r },	/* read from D800 sets bit 0 in status */
-	{ 0xde00, 0xde00, MRA_NOP },
-	{ 0xe000, 0xefff, MRA_NOP },	/* space for diagnostics ROM */
-MEMORY_END
-
 static int vol_ctrl[16];
+
+static void bigevglf_register_state(void);
 
 static MACHINE_INIT( ta7630 )
 {
@@ -418,6 +390,8 @@ static MACHINE_INIT( ta7630 )
 
 	beg13_ls74[0] = 0;
 	beg13_ls74[1] = 0;
+
+	bigevglf_register_state();
 }
 
 static UINT8 snd_ctrl0=0;
@@ -425,7 +399,35 @@ static UINT8 snd_ctrl1=0;
 static UINT8 snd_ctrl2=0;
 static UINT8 snd_ctrl3=0;
 
-static WRITE_HANDLER( sound_control_0_w )
+static void bigevglf_postload(void)
+{
+	int i;
+
+	mixer_set_volume(3, vol_ctrl[(snd_ctrl0>>4) & 15]);
+	mixer_set_volume(4, vol_ctrl[(snd_ctrl1>>4) & 15]);
+	for (i=0; i<3; i++)
+		mixer_set_volume(i, vol_ctrl[(snd_ctrl2>>4) & 15]);
+}
+
+static void bigevglf_register_state(void)
+{
+	memory_configure_bank(1, 0, 0x100, memory_region(REGION_CPU1) + 0x10000, 0x800);
+	state_save_register_int("bigevglf", 0, "sound_nmi_enable", &sound_nmi_enable);
+	state_save_register_int("bigevglf", 0, "pending_nmi", &pending_nmi);
+	state_save_register_UINT8("bigevglf", 0, "for_sound", &for_sound, 1);
+	state_save_register_UINT8("bigevglf", 0, "from_sound", &from_sound, 1);
+	state_save_register_UINT8("bigevglf", 0, "sound_state", &sound_state, 1);
+	state_save_register_UINT8("bigevglf", 0, "beg13_ls74", beg13_ls74, 2);
+	state_save_register_int("bigevglf", 0, "bit5", &bit5);
+	state_save_register_UINT8("bigevglf", 0, "snd_ctrl0", &snd_ctrl0, 1);
+	state_save_register_UINT8("bigevglf", 0, "snd_ctrl1", &snd_ctrl1, 1);
+	state_save_register_UINT8("bigevglf", 0, "snd_ctrl2", &snd_ctrl2, 1);
+	state_save_register_UINT8("bigevglf", 0, "snd_ctrl3", &snd_ctrl3, 1);
+	state_save_register_func_postload(bigevglf_postload);
+	bigevglf_mcu_register_state();
+}
+
+static WRITE8_HANDLER( sound_control_0_w )
 {
 	snd_ctrl0 = data & 0xff;
 /*	usrintf_showmessage("SND0 0=%02x 1=%02x 2=%02x 3=%02x", snd_ctrl0, snd_ctrl1, snd_ctrl2, snd_ctrl3); */
@@ -434,14 +436,14 @@ static WRITE_HANDLER( sound_control_0_w )
 	mixer_set_volume (3, vol_ctrl[ (snd_ctrl0>>4) & 15 ]);	/* group1 from msm5232 */
 
 }
-static WRITE_HANDLER( sound_control_1_w )
+static WRITE8_HANDLER( sound_control_1_w )
 {
 	snd_ctrl1 = data & 0xff;
 /*	usrintf_showmessage("SND1 0=%02x 1=%02x 2=%02x 3=%02x", snd_ctrl0, snd_ctrl1, snd_ctrl2, snd_ctrl3); */
 	mixer_set_volume (4, vol_ctrl[ (snd_ctrl1>>4) & 15 ]);	/* group2 from msm5232 */
 }
 
-static WRITE_HANDLER( sound_control_2_w )
+static WRITE8_HANDLER( sound_control_2_w )
 {
 	int i;
 
@@ -452,48 +454,42 @@ static WRITE_HANDLER( sound_control_2_w )
 		mixer_set_volume (i, vol_ctrl[ (snd_ctrl2>>4) & 15 ]);	/* ym2149f all */
 }
 
-static WRITE_HANDLER( sound_control_3_w ) /* unknown */
+static WRITE8_HANDLER( sound_control_3_w ) /* unknown */
 {
 	snd_ctrl3 = data & 0xff;
 /*	usrintf_showmessage("SND3 0=%02x 1=%02x 2=%02x 3=%02x", snd_ctrl0, snd_ctrl1, snd_ctrl2, snd_ctrl3); */
 }
 
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xc7ff, MWA_RAM },
-	{ 0xc800, 0xc800, AY8910_control_port_0_w },
-	{ 0xc801, 0xc801, AY8910_write_port_0_w },
-	{ 0xca00, 0xca0d, MSM5232_0_w },
-	{ 0xcc00, 0xcc00, sound_control_0_w },
-	{ 0xce00, 0xce00, sound_control_1_w },
-	{ 0xd800, 0xd800, beg_fromsound_w },	/* write to D800 sets bit 1 in status */
-	{ 0xda00, 0xda00, nmi_enable_w },
-	{ 0xdc00, 0xdc00, nmi_disable_w },
-	{ 0xde00, 0xde00, DAC_0_signed_data_w },		/* signed 8-bit DAC */
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xc7ff) AM_RAM
+	AM_RANGE(0xc800, 0xc800) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0xc801, 0xc801) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0xca00, 0xca0d) AM_WRITE(MSM5232_0_w)
+	AM_RANGE(0xcc00, 0xcc00) AM_WRITE(sound_control_0_w)
+	AM_RANGE(0xce00, 0xce00) AM_WRITE(sound_control_1_w)
+	AM_RANGE(0xda00, 0xda00) AM_READ(soundstate_r)
+	AM_RANGE(0xd800, 0xd800) AM_READWRITE(sound_command_r, beg_fromsound_w)	/* read from D800 sets bit 0 in status */ /* write to D800 sets bit 1 in status */
+	AM_RANGE(0xda00, 0xda00) AM_WRITE(nmi_enable_w)
+	AM_RANGE(0xdc00, 0xdc00) AM_WRITE(nmi_disable_w)
+	AM_RANGE(0xde00, 0xde00) AM_READWRITE(MRA8_NOP, DAC_0_signed_data_w)	/* signed 8-bit DAC */
+	AM_RANGE(0xe000, 0xefff) AM_READ(MRA8_NOP)	/* space for diagnostics ROM */
+ADDRESS_MAP_END
 
 
 /*********************************************************************************/
 /* MCU */
 
-static MEMORY_READ_START( m68705_readmem )
-	{ 0x0000, 0x0000, bigevglf_68705_portA_r },
-	{ 0x0001, 0x0001, bigevglf_68705_portB_r },
-	{ 0x0002, 0x0002, bigevglf_68705_portC_r },
-	{ 0x0010, 0x007f, MRA_RAM },
-	{ 0x0080, 0x07ff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( m68705_writemem )
-	{ 0x0000, 0x0000, bigevglf_68705_portA_w },
-	{ 0x0001, 0x0001, bigevglf_68705_portB_w },
-	{ 0x0002, 0x0002, bigevglf_68705_portC_w },
-	{ 0x0004, 0x0004, bigevglf_68705_ddrA_w },
-	{ 0x0005, 0x0005, bigevglf_68705_ddrB_w },
-	{ 0x0006, 0x0006, bigevglf_68705_ddrC_w },
-	{ 0x0010, 0x007f, MWA_RAM },
-	{ 0x0080, 0x07ff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( m68705_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0000) AM_READWRITE(bigevglf_68705_portA_r, bigevglf_68705_portA_w)
+	AM_RANGE(0x0001, 0x0001) AM_READWRITE(bigevglf_68705_portB_r, bigevglf_68705_portB_w)
+	AM_RANGE(0x0002, 0x0002) AM_READWRITE(bigevglf_68705_portC_r, bigevglf_68705_portC_w)
+	AM_RANGE(0x0004, 0x0004) AM_WRITE(bigevglf_68705_ddrA_w)
+	AM_RANGE(0x0005, 0x0005) AM_WRITE(bigevglf_68705_ddrB_w)
+	AM_RANGE(0x0006, 0x0006) AM_WRITE(bigevglf_68705_ddrC_w)
+	AM_RANGE(0x0010, 0x007f) AM_RAM
+	AM_RANGE(0x0080, 0x07ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
 
 static struct GfxLayout gfxlayout =
@@ -542,24 +538,24 @@ static struct DACinterface dac_interface =
 static MACHINE_DRIVER_START( bigevglf )
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80,10000000/2)		/* 5 MHz ? */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(bigevglf_readport,bigevglf_writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(bigevglf_portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)	/* vblank */
 
 	MDRV_CPU_ADD(Z80,10000000/2)		/* 5 MHz ? */
-	MDRV_CPU_MEMORY(readmem_sub,writemem_sub)
-	MDRV_CPU_PORTS(bigevglf_sub_readport,bigevglf_sub_writeport)
+	MDRV_CPU_PROGRAM_MAP(map_sub, 0)
+	MDRV_CPU_IO_MAP(bigevglf_sub_portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)	/* vblank */
 
 	MDRV_CPU_ADD(Z80,8000000/2)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)		/* 4 MHz ? */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,2)	/* IRQ generated by ???;
 		2 irqs/frame give good music tempo but also SOUND ERROR in test mode,
 		4 irqs/frame give SOUND OK in test mode but music seems to be running too fast */
 
 	MDRV_CPU_ADD(M68705,2000000)	/* ??? */
-	MDRV_CPU_MEMORY(m68705_readmem,m68705_writemem)
+	MDRV_CPU_PROGRAM_MAP(m68705_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)

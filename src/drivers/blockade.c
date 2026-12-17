@@ -35,7 +35,7 @@ Notes:  Support is complete with the exception of the square wave generator
 
 /* #define BLOCKADE_LOG 1 */
 
-extern WRITE_HANDLER( blockade_videoram_w );
+extern WRITE8_HANDLER( blockade_videoram_w );
 
 extern VIDEO_START( blockade );
 extern VIDEO_UPDATE( blockade );
@@ -108,16 +108,16 @@ DRIVER_INIT( comotion )
 
 INTERRUPT_GEN( blockade_interrupt )
 {
-	timer_suspendcpu(0, 0, SUSPEND_ANY_REASON);
+	cpunum_resume(0, SUSPEND_ANY_REASON);
 
 	if ((input_port_0_r(0) & 0x80) == 0)
 	{
 		just_been_reset = 1;
-		cpu_set_reset_line(0,PULSE_LINE);
+		cpunum_set_input_line(0, INPUT_LINE_RESET, PULSE_LINE);
 	}
 }
 
-READ_HANDLER( blockade_input_port_0_r )
+READ8_HANDLER( blockade_input_port_0_r )
 {
     /* coin latch is bit 7 */
 
@@ -125,7 +125,7 @@ READ_HANDLER( blockade_input_port_0_r )
     return (coin_latch<<7) | (temp);
 }
 
-WRITE_HANDLER( blockade_coin_latch_w )
+WRITE8_HANDLER( blockade_coin_latch_w )
 {
     if (data & 0x80)
     {
@@ -157,7 +157,7 @@ WRITE_HANDLER( blockade_coin_latch_w )
     return;
 }
 
-WRITE_HANDLER( blockade_sound_freq_w )
+WRITE8_HANDLER( blockade_sound_freq_w )
 {
 #ifdef BLOCKADE_LOG
     log_cb(RETRO_LOG_DEBUG, LOGPRE "Sound Freq Write: %d\n",data);
@@ -165,7 +165,7 @@ WRITE_HANDLER( blockade_sound_freq_w )
     return;
 }
 
-WRITE_HANDLER( blockade_env_on_w )
+WRITE8_HANDLER( blockade_env_on_w )
 {
 #ifdef BLOCKADE_LOG
     log_cb(RETRO_LOG_DEBUG, LOGPRE "Boom Start\n");
@@ -174,7 +174,7 @@ WRITE_HANDLER( blockade_env_on_w )
     return;
 }
 
-WRITE_HANDLER( blockade_env_off_w )
+WRITE8_HANDLER( blockade_env_off_w )
 {
 #ifdef BLOCKADE_LOG
     log_cb(RETRO_LOG_DEBUG, LOGPRE "Boom End\n");
@@ -182,32 +182,19 @@ WRITE_HANDLER( blockade_env_off_w )
     return;
 }
 
-static MEMORY_READ_START( readmem )
-    { 0x0000, 0x07ff, MRA_ROM },
-    { 0x4000, 0x47ff, MRA_ROM },  /* same image */
-    { 0xe000, 0xe3ff, MRA_RAM },
-    { 0xff00, 0xffff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x07ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+    AM_RANGE(0x4000, 0x47ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* same image */
+    AM_RANGE(0xe000, 0xe3ff) AM_READWRITE(MRA8_RAM, blockade_videoram_w) AM_BASE(&videoram)
+    AM_RANGE(0xff00, 0xffff) AM_RAM
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-    { 0x0000, 0x07ff, MWA_ROM },
-    { 0x4000, 0x47ff, MWA_ROM },  /* same image */
-    { 0xe000, 0xe3ff, blockade_videoram_w, &videoram },
-    { 0xff00, 0xffff, MWA_RAM },
-MEMORY_END
-
-static PORT_READ_START( readport )
-    { 0x01, 0x01, blockade_input_port_0_r },
-    { 0x02, 0x02, input_port_1_r },
-    { 0x04, 0x04, input_port_2_r },
-PORT_END
-
-static PORT_WRITE_START( writeport )
-    { 0x01, 0x01, blockade_coin_latch_w },
-    { 0x02, 0x02, blockade_sound_freq_w },
-    { 0x04, 0x04, blockade_env_on_w },
-    { 0x08, 0x08, blockade_env_off_w },
-PORT_END
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+    AM_RANGE(0x01, 0x01) AM_READWRITE(blockade_input_port_0_r, blockade_coin_latch_w)
+    AM_RANGE(0x02, 0x02) AM_READWRITE(input_port_1_r, blockade_sound_freq_w)
+    AM_RANGE(0x04, 0x04) AM_READWRITE(input_port_2_r, blockade_env_on_w)
+    AM_RANGE(0x08, 0x08) AM_WRITE(blockade_env_off_w)
+ADDRESS_MAP_END
 
 /* These are not dip switches, they are mapped to */
 /* connectors on the board.  Different games had  */
@@ -463,8 +450,8 @@ static MACHINE_DRIVER_START( blockade )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(8080, 2079000)
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(blockade_interrupt,1)
 
 	MDRV_FRAMES_PER_SECOND(60)

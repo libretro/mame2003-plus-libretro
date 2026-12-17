@@ -93,6 +93,7 @@
 
 
 #include "driver.h"
+#include "state.h"
 #include "machine/atarigen.h"
 #include "badlands.h"
 
@@ -108,6 +109,7 @@ static UINT8 pedal_value[2];
 
 static UINT8 *bank_base;
 static UINT8 *bank_source_data;
+static int sound_bank;
 
 
 
@@ -127,9 +129,9 @@ static void update_interrupts(void)
 		newstate = 2;
 
 	if (newstate)
-		cpu_set_irq_line(0, newstate, ASSERT_LINE);
+		cpunum_set_input_line(0, newstate, ASSERT_LINE);
 	else
-		cpu_set_irq_line(0, 7, CLEAR_LINE);
+		cpunum_set_input_line(0, 7, CLEAR_LINE);
 }
 
 
@@ -153,6 +155,20 @@ static MACHINE_INIT( badlands )
 
 	atarigen_sound_io_reset(1);
 	memcpy(bank_base, &bank_source_data[0x0000], 0x1000);
+	sound_bank = 0;
+}
+
+
+static void badlands_postload(void)
+{
+	memcpy(bank_base, &bank_source_data[0x1000 * sound_bank], 0x1000);
+}
+
+static void badlands_register_state(void)
+{
+	state_save_register_UINT8("badlands", 0, "pedal_value", pedal_value, 2);
+	state_save_register_int("badlands", 0, "sound_bank", &sound_bank);
+	state_save_register_func_postload(badlands_postload);
 }
 
 
@@ -214,7 +230,7 @@ static READ16_HANDLER( pedal_1_r )
  *
  *************************************/
 
-static READ_HANDLER( audio_io_r )
+static READ8_HANDLER( audio_io_r )
 {
 	int result = 0xff;
 
@@ -262,7 +278,7 @@ static READ_HANDLER( audio_io_r )
 }
 
 
-static WRITE_HANDLER( audio_io_w )
+static WRITE8_HANDLER( audio_io_w )
 {
 	switch (offset & 0x206)
 	{
@@ -296,7 +312,8 @@ static WRITE_HANDLER( audio_io_w )
 			*/
 
 			/* update the bank */
-			memcpy(bank_base, &bank_source_data[0x1000 * ((data >> 6) & 3)], 0x1000);
+			sound_bank = (data >> 6) & 3;
+			memcpy(bank_base, &bank_source_data[0x1000 * sound_bank], 0x1000);
 			break;
 	}
 }
@@ -309,35 +326,27 @@ static WRITE_HANDLER( audio_io_w )
  *
  *************************************/
 
-static MEMORY_READ16_START( main_readmem )
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0xfc0000, 0xfc1fff, sound_busy_r },
-	{ 0xfd0000, 0xfd1fff, atarigen_eeprom_r },
-	{ 0xfe4000, 0xfe5fff, input_port_0_word_r },
-	{ 0xfe6000, 0xfe6001, input_port_1_word_r },
-	{ 0xfe6002, 0xfe6003, input_port_2_word_r },
-	{ 0xfe6004, 0xfe6005, pedal_0_r },
-	{ 0xfe6006, 0xfe6007, pedal_1_r },
-	{ 0xfea000, 0xfebfff, atarigen_sound_upper_r },
-	{ 0xffc000, 0xffc3ff, MRA16_RAM },
-	{ 0xffe000, 0xffffff, MRA16_RAM },
-MEMORY_END
-
-
-static MEMORY_WRITE16_START( main_writemem )
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0xfc0000, 0xfc1fff, atarigen_sound_reset_w },
-	{ 0xfd0000, 0xfd1fff, atarigen_eeprom_w, &atarigen_eeprom, &atarigen_eeprom_size },
-	{ 0xfe0000, 0xfe1fff, watchdog_reset16_w },
-	{ 0xfe2000, 0xfe3fff, atarigen_video_int_ack_w },
-	{ 0xfe8000, 0xfe9fff, atarigen_sound_upper_w },
-	{ 0xfec000, 0xfedfff, badlands_pf_bank_w },
-	{ 0xfee000, 0xfeffff, atarigen_eeprom_enable_w },
-	{ 0xffc000, 0xffc3ff, atarigen_expanded_666_paletteram_w, &paletteram16 },
-	{ 0xffe000, 0xffefff, atarigen_playfield_w, &atarigen_playfield },
-	{ 0xfff000, 0xfff1ff, atarimo_0_spriteram_expanded_w, &atarimo_0_spriteram },
-	{ 0xfff200, 0xffffff, MWA16_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( main_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0xfc0000, 0xfc1fff) AM_READWRITE(sound_busy_r, atarigen_sound_reset_w)
+	AM_RANGE(0xfd0000, 0xfd1fff) AM_READWRITE(atarigen_eeprom_r, atarigen_eeprom_w) AM_BASE(&atarigen_eeprom) AM_SIZE(&atarigen_eeprom_size)
+	AM_RANGE(0xfe0000, 0xfe1fff) AM_WRITE(watchdog_reset16_w)
+	AM_RANGE(0xfe2000, 0xfe3fff) AM_WRITE(atarigen_video_int_ack_w)
+	AM_RANGE(0xfe4000, 0xfe5fff) AM_READ(input_port_0_word_r)
+	AM_RANGE(0xfe6000, 0xfe6001) AM_READ(input_port_1_word_r)
+	AM_RANGE(0xfe6002, 0xfe6003) AM_READ(input_port_2_word_r)
+	AM_RANGE(0xfe6004, 0xfe6005) AM_READ(pedal_0_r)
+	AM_RANGE(0xfe6006, 0xfe6007) AM_READ(pedal_1_r)
+	AM_RANGE(0xfe8000, 0xfe9fff) AM_WRITE(atarigen_sound_upper_w)
+	AM_RANGE(0xfea000, 0xfebfff) AM_READ(atarigen_sound_upper_r)
+	AM_RANGE(0xfec000, 0xfedfff) AM_WRITE(badlands_pf_bank_w)
+	AM_RANGE(0xfee000, 0xfeffff) AM_WRITE(atarigen_eeprom_enable_w)
+	AM_RANGE(0xffc000, 0xffc3ff) AM_READWRITE(MRA16_RAM, atarigen_expanded_666_paletteram_w) AM_BASE(&paletteram16)
+	AM_RANGE(0xffe000, 0xffffff) AM_READ(MRA16_RAM)
+	AM_RANGE(0xffe000, 0xffefff) AM_WRITE(atarigen_playfield_w) AM_BASE(&atarigen_playfield)
+	AM_RANGE(0xfff000, 0xfff1ff) AM_WRITE(atarimo_0_spriteram_expanded_w) AM_BASE(&atarimo_0_spriteram)
+	AM_RANGE(0xfff200, 0xffffff) AM_WRITE(MWA16_RAM)
+ADDRESS_MAP_END
 
 
 
@@ -347,21 +356,14 @@ MEMORY_END
  *
  *************************************/
 
-static MEMORY_READ_START( audio_readmem )
-	{ 0x0000, 0x1fff, MRA_RAM },
-	{ 0x2000, 0x2001, YM2151_status_port_0_r },
-	{ 0x2800, 0x2bff, audio_io_r },
-	{ 0x3000, 0xffff, MRA_ROM },
-MEMORY_END
-
-
-static MEMORY_WRITE_START( audio_writemem )
-	{ 0x0000, 0x1fff, MWA_RAM },
-	{ 0x2000, 0x2000, YM2151_register_port_0_w },
-	{ 0x2001, 0x2001, YM2151_data_port_0_w },
-	{ 0x2800, 0x2bff, audio_io_w },
-	{ 0x3000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( audio_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_RAM
+	AM_RANGE(0x2000, 0x2001) AM_READ(YM2151_status_port_0_r)
+	AM_RANGE(0x2000, 0x2000) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0x2001, 0x2001) AM_WRITE(YM2151_data_port_0_w)
+	AM_RANGE(0x2800, 0x2bff) AM_READWRITE(audio_io_r, audio_io_w)
+	AM_RANGE(0x3000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
 
 
@@ -473,11 +475,11 @@ static MACHINE_DRIVER_START( badlands )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, ATARI_CLOCK_14MHz/2)
-	MDRV_CPU_MEMORY(main_readmem,main_writemem)
+	MDRV_CPU_PROGRAM_MAP(main_map, 0)
 	MDRV_CPU_VBLANK_INT(vblank_int,1)
 
 	MDRV_CPU_ADD(M6502, ATARI_CLOCK_14MHz/8)
-	MDRV_CPU_MEMORY(audio_readmem,audio_writemem)
+	MDRV_CPU_PROGRAM_MAP(audio_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -548,6 +550,7 @@ static DRIVER_INIT( badlands )
 	/* initialize the audio system */
 	bank_base = &memory_region(REGION_CPU2)[0x03000];
 	bank_source_data = &memory_region(REGION_CPU2)[0x10000];
+	badlands_register_state();
 }
 
 

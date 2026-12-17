@@ -50,14 +50,14 @@ extern UINT8 *exzisus_objectram1;
 extern size_t  exzisus_objectram_size0;
 extern size_t  exzisus_objectram_size1;
 
-READ_HANDLER ( exzisus_videoram_0_r );
-READ_HANDLER ( exzisus_videoram_1_r );
-READ_HANDLER ( exzisus_objectram_0_r );
-READ_HANDLER ( exzisus_objectram_1_r );
-WRITE_HANDLER( exzisus_videoram_0_w );
-WRITE_HANDLER( exzisus_videoram_1_w );
-WRITE_HANDLER( exzisus_objectram_0_w );
-WRITE_HANDLER( exzisus_objectram_1_w );
+READ8_HANDLER ( exzisus_videoram_0_r );
+READ8_HANDLER ( exzisus_videoram_1_r );
+READ8_HANDLER ( exzisus_objectram_0_r );
+READ8_HANDLER ( exzisus_objectram_1_r );
+WRITE8_HANDLER( exzisus_videoram_0_w );
+WRITE8_HANDLER( exzisus_videoram_1_w );
+WRITE8_HANDLER( exzisus_objectram_0_w );
+WRITE8_HANDLER( exzisus_objectram_1_w );
 
 VIDEO_UPDATE( exzisus );
 
@@ -68,39 +68,31 @@ VIDEO_UPDATE( exzisus );
 
 ***************************************************************************/
 
-static WRITE_HANDLER( exzisus_cpua_bankswitch_w )
+static WRITE8_HANDLER( exzisus_cpua_bankswitch_w )
 {
-	UINT8 *RAM = memory_region(REGION_CPU1);
-
 	if ( (data & 0x0f) != exzisus_cpua_bank )
 	{
 		exzisus_cpua_bank = data & 0x0f;
 		if (exzisus_cpua_bank >= 2)
-		{
-			cpu_setbank( 1, &RAM[ 0x10000 + ( (exzisus_cpua_bank - 2) * 0x4000 ) ] );
-		}
+			memory_set_bank(1, exzisus_cpua_bank - 2);
 	}
 
 	flip_screen_set(data & 0x40);
 }
 
-static WRITE_HANDLER( exzisus_cpub_bankswitch_w )
+static WRITE8_HANDLER( exzisus_cpub_bankswitch_w )
 {
-	UINT8 *RAM = memory_region(REGION_CPU4);
-
 	if ( (data & 0x0f) != exzisus_cpub_bank )
 	{
 		exzisus_cpub_bank = data & 0x0f;
 		if (exzisus_cpub_bank >= 2)
-		{
-			cpu_setbank( 2, &RAM[ 0x10000 + ( (exzisus_cpub_bank - 2) * 0x4000 ) ] );
-		}
+			memory_set_bank(2, exzisus_cpub_bank - 2);
 	}
 
 	flip_screen_set(data & 0x40);
 }
 
-static WRITE_HANDLER( exzisus_coincounter_w )
+static WRITE8_HANDLER( exzisus_coincounter_w )
 {
 	coin_lockout_w(0,~data & 0x01);
 	coin_lockout_w(1,~data & 0x02);
@@ -108,22 +100,22 @@ static WRITE_HANDLER( exzisus_coincounter_w )
 	coin_counter_w(1,data & 0x08);
 }
 
-static READ_HANDLER( exzisus_sharedram_ac_r )
+static READ8_HANDLER( exzisus_sharedram_ac_r )
 {
 	return exzisus_sharedram_ac[offset];
 }
 
-static READ_HANDLER( exzisus_sharedram_bc_r )
+static READ8_HANDLER( exzisus_sharedram_bc_r )
 {
 	return exzisus_sharedram_bc[offset];
 }
 
-static WRITE_HANDLER( exzisus_sharedram_ac_w )
+static WRITE8_HANDLER( exzisus_sharedram_ac_w )
 {
 	exzisus_sharedram_ac[offset] = data;
 }
 
-static WRITE_HANDLER( exzisus_sharedram_bc_w )
+static WRITE8_HANDLER( exzisus_sharedram_bc_w )
 {
 	exzisus_sharedram_bc[offset] = data;
 }
@@ -139,6 +131,9 @@ static DRIVER_INIT( exzisus )
 {
 	UINT8 *RAM = memory_region(REGION_CPU4);
 
+	memory_configure_bank(1, 0, (memory_region_length(REGION_CPU1) - 0x10000) / 0x4000, memory_region(REGION_CPU1) + 0x10000, 0x4000);
+	memory_configure_bank(2, 0, (memory_region_length(REGION_CPU4) - 0x10000) / 0x4000, memory_region(REGION_CPU4) + 0x10000, 0x4000);
+
 	/* Fix ROM 1 error */
 	RAM[0x6829] = 0x18;
 
@@ -148,7 +143,7 @@ static DRIVER_INIT( exzisus )
 
 static void irqhandler(int irq)
 {
-	cpu_set_irq_line(1, 0, irq ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1, 0, irq ? ASSERT_LINE : CLEAR_LINE);
 }
 
 static struct YM2151interface ym2151_interface =
@@ -159,86 +154,50 @@ static struct YM2151interface ym2151_interface =
 	{ irqhandler },
 };
 
-static MEMORY_READ_START( cpua_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xc000, 0xc5ff, exzisus_objectram_0_r },
-	{ 0xc600, 0xdfff, exzisus_videoram_0_r },
-	{ 0xe000, 0xefff, MRA_RAM },
-	{ 0xf000, 0xf000, MRA_NOP },
-	{ 0xf001, 0xf001, taitosound_comm_r },
-	{ 0xf400, 0xf400, input_port_0_r },
-	{ 0xf401, 0xf401, input_port_1_r },
-	{ 0xf402, 0xf402, input_port_2_r },
-	{ 0xf404, 0xf404, input_port_3_r },
-	{ 0xf405, 0xf405, input_port_4_r },
-	{ 0xf800, 0xffff, exzisus_sharedram_ac_r },
-MEMORY_END
+static ADDRESS_MAP_START( cpua_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0xc000, 0xc5ff) AM_READWRITE(exzisus_objectram_0_r, exzisus_objectram_0_w) AM_BASE(&exzisus_objectram0) AM_SIZE(&exzisus_objectram_size0)
+	AM_RANGE(0xc600, 0xdfff) AM_READWRITE(exzisus_videoram_0_r, exzisus_videoram_0_w) AM_BASE(&exzisus_videoram0)
+	AM_RANGE(0xe000, 0xefff) AM_RAM
+	AM_RANGE(0xf000, 0xf000) AM_READWRITE(MRA8_NOP, taitosound_port_w)
+	AM_RANGE(0xf001, 0xf001) AM_READWRITE(taitosound_comm_r, taitosound_comm_w)
+	AM_RANGE(0xf400, 0xf400) AM_READWRITE(input_port_0_r, exzisus_cpua_bankswitch_w)
+	AM_RANGE(0xf401, 0xf401) AM_READ(input_port_1_r)
+	AM_RANGE(0xf402, 0xf402) AM_READWRITE(input_port_2_r, exzisus_coincounter_w)
+	AM_RANGE(0xf404, 0xf404) AM_READWRITE(input_port_3_r, MWA8_NOP)	/* ??*/
+	AM_RANGE(0xf405, 0xf405) AM_READ(input_port_4_r)
+	AM_RANGE(0xf800, 0xffff) AM_READWRITE(exzisus_sharedram_ac_r, exzisus_sharedram_ac_w)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( cpua_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xc5ff, exzisus_objectram_0_w, &exzisus_objectram0, &exzisus_objectram_size0 },
-	{ 0xc600, 0xdfff, exzisus_videoram_0_w, &exzisus_videoram0 },
-	{ 0xe000, 0xefff, MWA_RAM },
-	{ 0xf000, 0xf000, taitosound_port_w },
-	{ 0xf001, 0xf001, taitosound_comm_w },
-	{ 0xf400, 0xf400, exzisus_cpua_bankswitch_w },
-	{ 0xf402, 0xf402, exzisus_coincounter_w },
-	{ 0xf404, 0xf404, MWA_NOP }, /* ??*/
-	{ 0xf800, 0xffff, exzisus_sharedram_ac_w },
-MEMORY_END
+static ADDRESS_MAP_START( cpub_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x85ff) AM_READWRITE(exzisus_objectram_1_r, exzisus_objectram_1_w)
+	AM_RANGE(0x8600, 0x9fff) AM_READWRITE(exzisus_videoram_1_r, exzisus_videoram_1_w)
+	AM_RANGE(0xa000, 0xafff) AM_READWRITE(exzisus_sharedram_bc_r, exzisus_sharedram_bc_w)
+	AM_RANGE(0xb000, 0xbfff) AM_RAM
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( cpub_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x85ff, exzisus_objectram_1_r },
-	{ 0x8600, 0x9fff, exzisus_videoram_1_r },
-	{ 0xa000, 0xafff, exzisus_sharedram_bc_r },
-	{ 0xb000, 0xbfff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( cpuc_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK2)
+	AM_RANGE(0xc000, 0xc5ff) AM_READWRITE(exzisus_objectram_1_r, exzisus_objectram_1_w) AM_BASE(&exzisus_objectram1) AM_SIZE(&exzisus_objectram_size1)
+	AM_RANGE(0xc600, 0xdfff) AM_READWRITE(exzisus_videoram_1_r, exzisus_videoram_1_w) AM_BASE(&exzisus_videoram1)
+	AM_RANGE(0xe000, 0xefff) AM_READWRITE(exzisus_sharedram_bc_r, exzisus_sharedram_bc_w) AM_BASE(&exzisus_sharedram_bc)
+	AM_RANGE(0xf400, 0xf400) AM_WRITE(exzisus_cpub_bankswitch_w)
+	AM_RANGE(0xf800, 0xffff) AM_READWRITE(exzisus_sharedram_ac_r, exzisus_sharedram_ac_w) AM_BASE(&exzisus_sharedram_ac)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( cpub_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x85ff, exzisus_objectram_1_w },
-	{ 0x8600, 0x9fff, exzisus_videoram_1_w },
-	{ 0xa000, 0xafff, exzisus_sharedram_bc_w },
-	{ 0xb000, 0xbfff, MWA_RAM },
-MEMORY_END
-
-static MEMORY_READ_START( cpuc_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK2 },
-	{ 0xc000, 0xc5ff, exzisus_objectram_1_r },
-	{ 0xc600, 0xdfff, exzisus_videoram_1_r },
-	{ 0xe000, 0xefff, exzisus_sharedram_bc_r },
-	{ 0xf800, 0xffff, exzisus_sharedram_ac_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( cpuc_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xc5ff, exzisus_objectram_1_w, &exzisus_objectram1, &exzisus_objectram_size1 },
-	{ 0xc600, 0xdfff, exzisus_videoram_1_w, &exzisus_videoram1 },
-	{ 0xe000, 0xefff, exzisus_sharedram_bc_w, &exzisus_sharedram_bc },
-	{ 0xf400, 0xf400, exzisus_cpub_bankswitch_w },
-	{ 0xf800, 0xffff, exzisus_sharedram_ac_w, &exzisus_sharedram_ac },
-MEMORY_END
-
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x8fff, MRA_RAM },
-	{ 0x9000, 0x9000, MRA_NOP },
-	{ 0x9001, 0x9001, YM2151_status_port_0_r },
-	{ 0xa000, 0xa000, MRA_NOP },
-	{ 0xa001, 0xa001, taitosound_slave_comm_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x8fff, MWA_RAM },
-	{ 0x9000, 0x9000, YM2151_register_port_0_w },
-	{ 0x9001, 0x9001, YM2151_data_port_0_w },
-	{ 0xa000, 0xa000, taitosound_slave_port_w },
-	{ 0xa001, 0xa001, taitosound_slave_comm_w },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x8fff) AM_RAM
+	AM_RANGE(0x9000, 0x9000) AM_READWRITE(MRA8_NOP, YM2151_register_port_0_w)
+	AM_RANGE(0x9001, 0x9001) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0xa000, 0xa000) AM_READWRITE(MRA8_NOP, taitosound_slave_port_w)
+	AM_RANGE(0xa001, 0xa001) AM_READWRITE(taitosound_slave_comm_r, taitosound_slave_comm_w)
+ADDRESS_MAP_END
 
 
 /***************************************************************************
@@ -356,18 +315,18 @@ static MACHINE_DRIVER_START( exzisus )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 6000000)			/* 6 MHz ??? */
-	MDRV_CPU_MEMORY(cpua_readmem,cpua_writemem)
+	MDRV_CPU_PROGRAM_MAP(cpua_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)			/* 4 MHz ??? */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 
 	MDRV_CPU_ADD(Z80, 6000000)			/* 6 MHz ??? */
-	MDRV_CPU_MEMORY(cpub_readmem,cpub_writemem)
+	MDRV_CPU_PROGRAM_MAP(cpub_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 6000000)			/* 6 MHz ??? */
-	MDRV_CPU_MEMORY(cpuc_readmem,cpuc_writemem)
+	MDRV_CPU_PROGRAM_MAP(cpuc_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)

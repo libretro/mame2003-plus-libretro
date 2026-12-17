@@ -49,7 +49,7 @@ static void zoom_tms_empty( int empty )
 	if( empty != zoom_tms_line )
 	{
 		zoom_tms_line = empty;
-		cpu_set_irq_line( ZOOM_CPU, MN10200_IRQ1, empty ? CLEAR_LINE : ASSERT_LINE );
+		cpunum_set_input_line( ZOOM_CPU, MN10200_IRQ1, empty ? CLEAR_LINE : ASSERT_LINE );
 	}
 }
 
@@ -160,14 +160,6 @@ static WRITE16_HANDLER( zoom_shared16_w )
 		zoom_shared[ offset * 2 + 1 ] = data >> 8;
 }
 
-MEMORY_READ16_START( taitozoom_mn_readmem )
-	{ 0x080000, 0x0fffff, MRA16_ROM },
-	{ 0x400000, 0x41ffff, zoom_ram_r },
-	{ 0x800000, 0x8007ff, zoom_zsg2_r },
-	{ 0xc00000, 0xc00001, zoom_tms_r },
-	{ 0xe00000, 0xe000ff, zoom_shared16_r },
-MEMORY_END
-
 /* G-NET: the samples in the flashes */
 static UINT32 (*zoom_flash_samples_r)( UINT32 offset );
 
@@ -176,13 +168,13 @@ void taitozoom_set_flash( UINT32 (*samples_r)( UINT32 offset ) )
 	zoom_flash_samples_r = samples_r;
 }
 
-MEMORY_WRITE16_START( taitozoom_mn_writemem )
-	{ 0x080000, 0x0fffff, MWA16_ROM },
-	{ 0x400000, 0x41ffff, zoom_ram_w },
-	{ 0x800000, 0x8007ff, zoom_zsg2_w },
-	{ 0xc00000, 0xc00001, zoom_tms_w },
-	{ 0xe00000, 0xe000ff, zoom_shared16_w },
-MEMORY_END
+ADDRESS_MAP_START( taitozoom_mn_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x080000, 0x0fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x400000, 0x41ffff) AM_READWRITE(zoom_ram_r, zoom_ram_w)
+	AM_RANGE(0x800000, 0x8007ff) AM_READWRITE(zoom_zsg2_r, zoom_zsg2_w)
+	AM_RANGE(0xc00000, 0xc00001) AM_READWRITE(zoom_tms_r, zoom_tms_w)
+	AM_RANGE(0xe00000, 0xe000ff) AM_READWRITE(zoom_shared16_r, zoom_shared16_w)
+ADDRESS_MAP_END
 
 /* main CPU side */
 
@@ -208,8 +200,8 @@ WRITE32_HANDLER( taitozoom_reg_w )
 
 WRITE32_HANDLER( taitozoom_sound_irq_w )
 {
-	cpu_set_irq_line( ZOOM_CPU, MN10200_IRQ0, ASSERT_LINE );
-	cpu_set_irq_line( ZOOM_CPU, MN10200_IRQ0, CLEAR_LINE );
+	cpunum_set_input_line( ZOOM_CPU, MN10200_IRQ0, ASSERT_LINE );
+	cpunum_set_input_line( ZOOM_CPU, MN10200_IRQ0, CLEAR_LINE );
 }
 
 READ32_HANDLER( taitozoom_sound_irq_r )

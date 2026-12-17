@@ -7,6 +7,7 @@
  *
  ****************************************************************************/
 #include "driver.h"
+#include "state.h"
 
 #define VMIN	0
 #define VMAX	32767
@@ -53,24 +54,25 @@ static int opamp_resistor;
 /*****************************************************************************
  * Tone #1 is a fixed 8 kHz signal divided by 1 to 15.
  *****************************************************************************/
-static INLINE int tone1(int samplerate)
+static int tone1_counter, tone1_divisor, tone1_output;
+
+INLINE int tone1(int samplerate)
 {
-	static int counter, divisor, output;
 
 	if( (sound_latch_a & 15) != 15 )
 	{
-		counter -= TONE1_CLOCK;
-		while( counter <= 0 )
+		tone1_counter -= TONE1_CLOCK;
+		while( tone1_counter <= 0 )
 		{
-			counter += samplerate;
-			if( ++divisor == 16 )
+			tone1_counter += samplerate;
+			if( ++tone1_divisor == 16 )
 			{
-				divisor = sound_latch_a & 15;
-				output ^= 1;
+				tone1_divisor = sound_latch_a & 15;
+				tone1_output ^= 1;
 			}
 		}
 	}
-	return output ? VMAX : -VMAX;
+	return tone1_output ? VMAX : -VMAX;
 }
 
 /*****************************************************************************
@@ -78,45 +80,47 @@ static INLINE int tone1(int samplerate)
  * It's labelled IC96 in Pop Flamer, 4D(??) in Naughty Boy.
  * C68 controls the frequencies of tones #2 and #3 (V/C inputs)
  *****************************************************************************/
-static INLINE int update_pb4(int samplerate)
+static int update_pb4_counter, update_pb4_level;
+
+INLINE int update_pb4(int samplerate)
 {
-	static int counter, level;
 
 	/* bit 4 of latch B: charge 10uF (C28/C68) through 10k (R19/R25) */
 	if( sound_latch_b & 0x10 )
 	{
-		if( level < VMAX )
+		if( update_pb4_level < VMAX )
 		{
-			counter -= (int)((VMAX - level) / pb4_charge_time);
-			if( counter <= 0 )
+			update_pb4_counter -= (int)((VMAX - update_pb4_level) / pb4_charge_time);
+			if( update_pb4_counter <= 0 )
 			{
-				int n = (-counter / samplerate) + 1;
-				counter += n * samplerate;
-				if( (level += n) > VMAX )
-					level = VMAX;
+				int n = (-update_pb4_counter / samplerate) + 1;
+				update_pb4_counter += n * samplerate;
+				if( (update_pb4_level += n) > VMAX )
+					update_pb4_level = VMAX;
 			}
 		}
 	}
 	else
 	{
-		if( level > VMIN )
+		if( update_pb4_level > VMIN )
 		{
-			counter -= (int)((level - VMIN) / pb4_discharge_time);
-			if( counter <= 0 )
+			update_pb4_counter -= (int)((update_pb4_level - VMIN) / pb4_discharge_time);
+			if( update_pb4_counter <= 0 )
 			{
-				int n = (-counter / samplerate) + 1;
-				counter += n * samplerate;
-				if( (level -= n) < VMIN)
-					level = VMIN;
+				int n = (-update_pb4_counter / samplerate) + 1;
+				update_pb4_counter += n * samplerate;
+				if( (update_pb4_level -= n) < VMIN)
+					update_pb4_level = VMIN;
 			}
 		}
 	}
-	return level;
+	return update_pb4_level;
 }
 
-static INLINE int tone23(int samplerate)
+static int tone23_counter2, tone23_output2, tone23_counter3, tone23_output3;
+
+INLINE int tone23(int samplerate)
 {
-	static int counter2, output2, counter3, output3;
 	int level = VMAX - update_pb4(samplerate);
 	int sum = 0;
 
@@ -127,25 +131,25 @@ static INLINE int tone23(int samplerate)
     /* modulate timers from the upper 556 with the voltage on Cxx on PB4. */
 	if( level < VMAX )
 	{
-		counter2 -= tone2_max_freq * level / 32768;
-		if( counter2 <= 0 )
+		tone23_counter2 -= tone2_max_freq * level / 32768;
+		if( tone23_counter2 <= 0 )
 		{
-			int n = (-counter2 / samplerate) + 1;
-			counter2 += n * samplerate;
-			output2 = (output2 + n) & 1;
+			int n = (-tone23_counter2 / samplerate) + 1;
+			tone23_counter2 += n * samplerate;
+			tone23_output2 = (tone23_output2 + n) & 1;
 		}
 
-		counter3 -= tone3_max_freq*1/3 + tone3_max_freq*2/3 * level / 33768;
-		if( counter3 <= 0 )
+		tone23_counter3 -= tone3_max_freq*1/3 + tone3_max_freq*2/3 * level / 33768;
+		if( tone23_counter3 <= 0 )
 		{
-			int n = (-counter2 / samplerate) + 1;
-			counter3 += samplerate;
-			output3 = (output3 + n) & 1;
+			int n = (-tone23_counter2 / samplerate) + 1;
+			tone23_counter3 += samplerate;
+			tone23_output3 = (tone23_output3 + n) & 1;
 		}
 	}
 
-	sum += (output2) ? VMAX : -VMAX;
-	sum += (output3) ? VMAX : -VMAX;
+	sum += (tone23_output2) ? VMAX : -VMAX;
+	sum += (tone23_output3) ? VMAX : -VMAX;
 
 	return sum / 2;
 }
@@ -157,125 +161,128 @@ static INLINE int tone23(int samplerate)
  * The tone signal gates two signals (bits 5 of latches A and C), but
  * these are also swept between two levels (C52 and C53 in Pop Flamer).
  *****************************************************************************/
-static INLINE int update_c_pc4(int samplerate)
-{
-	#define PC4_MIN (int)(VMAX * 7 / 50)
+#define PC4_MIN (int)(VMAX * 7 / 50)
+static int update_c_pc4_counter, update_c_pc4_level = PC4_MIN;
 
-	static int counter, level = PC4_MIN;
+INLINE int update_c_pc4(int samplerate)
+{
 
 	/* bit 4 of latch C: (part of videoreg_w) hi? */
 	if (sound_latch_c & 0x10)
 	{
-		if (level < VMAX)
+		if (update_c_pc4_level < VMAX)
 		{
-			counter -= (int)((VMAX - level) / pc4_charge_time);
-			if( counter <= 0 )
+			update_c_pc4_counter -= (int)((VMAX - update_c_pc4_level) / pc4_charge_time);
+			if( update_c_pc4_counter <= 0 )
 			{
-				int n = (-counter / samplerate) + 1;
-				counter += n * samplerate;
-				if( (level += n) > VMAX )
-					level = VMAX;
+				int n = (-update_c_pc4_counter / samplerate) + 1;
+				update_c_pc4_counter += n * samplerate;
+				if( (update_c_pc4_level += n) > VMAX )
+					update_c_pc4_level = VMAX;
 			}
 		}
 	}
 	else
 	{
-		if (level > PC4_MIN)
+		if (update_c_pc4_level > PC4_MIN)
 		{
-			counter -= (int)((level - PC4_MIN) / pc4_discharge_time);
-			if( counter <= 0 )
+			update_c_pc4_counter -= (int)((update_c_pc4_level - PC4_MIN) / pc4_discharge_time);
+			if( update_c_pc4_counter <= 0 )
 			{
-				int n = (-counter / samplerate) + 1;
-				counter += n * samplerate;
-				if( (level -= n) < PC4_MIN )
-					level = PC4_MIN;
+				int n = (-update_c_pc4_counter / samplerate) + 1;
+				update_c_pc4_counter += n * samplerate;
+				if( (update_c_pc4_level -= n) < PC4_MIN )
+					update_c_pc4_level = PC4_MIN;
 			}
 		}
 	}
-	return level;
+	return update_c_pc4_level;
 }
 
-static INLINE int update_c_pc5(int samplerate)
+static int update_c_pc5_counter, update_c_pc5_level;
+
+INLINE int update_c_pc5(int samplerate)
 {
-	static int counter, level;
 
 	/* bit 5 of latch C: charge or discharge C52 */
 	if (sound_latch_c & 0x20)
 	{
-		if (level < VMAX)
+		if (update_c_pc5_level < VMAX)
 		{
-			counter -= (int)((VMAX - level) / pc5_charge_time);
-			if( counter <= 0 )
+			update_c_pc5_counter -= (int)((VMAX - update_c_pc5_level) / pc5_charge_time);
+			if( update_c_pc5_counter <= 0 )
 			{
-				int n = (-counter / samplerate) + 1;
-				counter += n * samplerate;
-				if( (level += n) > VMAX )
-					level = VMAX;
+				int n = (-update_c_pc5_counter / samplerate) + 1;
+				update_c_pc5_counter += n * samplerate;
+				if( (update_c_pc5_level += n) > VMAX )
+					update_c_pc5_level = VMAX;
 			}
 		}
 	}
 	else
 	{
-		if (level > VMIN)
+		if (update_c_pc5_level > VMIN)
 		{
-			counter -= (int)((level - VMIN) / pc5_discharge_time);
-			if( counter <= 0 )
+			update_c_pc5_counter -= (int)((update_c_pc5_level - VMIN) / pc5_discharge_time);
+			if( update_c_pc5_counter <= 0 )
 			{
-				int n = (-counter / samplerate) + 1;
-				counter += samplerate;
-				if( (level -= n) < VMIN )
-					level = VMIN;
+				int n = (-update_c_pc5_counter / samplerate) + 1;
+				update_c_pc5_counter += samplerate;
+				if( (update_c_pc5_level -= n) < VMIN )
+					update_c_pc5_level = VMIN;
 			}
 		}
 	}
-	return level;
+	return update_c_pc5_level;
 }
 
-static INLINE int update_c_pa5(int samplerate)
+static int update_c_pa5_counter, update_c_pa5_level;
+
+INLINE int update_c_pa5(int samplerate)
 {
-	static int counter, level;
 
 	/* bit 5 of latch A: charge or discharge C63 */
 	if (sound_latch_a & 0x20)
 	{
-		if (level < VMAX)
+		if (update_c_pa5_level < VMAX)
 		{
-			counter -= (int)((VMAX - level) / pa5_charge_time);
-			if( counter <= 0 )
+			update_c_pa5_counter -= (int)((VMAX - update_c_pa5_level) / pa5_charge_time);
+			if( update_c_pa5_counter <= 0 )
 			{
-				int n = (-counter / samplerate) + 1;
-				counter += n * samplerate;
-				if( (level += n) > VMAX )
-					level = VMAX;
+				int n = (-update_c_pa5_counter / samplerate) + 1;
+				update_c_pa5_counter += n * samplerate;
+				if( (update_c_pa5_level += n) > VMAX )
+					update_c_pa5_level = VMAX;
 			}
 		}
 	}
 	else
 	{
-		if (level > VMIN)
+		if (update_c_pa5_level > VMIN)
 		{
-			counter -= (int)((level - VMIN) / pa5_discharge_time);
-			if( counter <= 0 )
+			update_c_pa5_counter -= (int)((update_c_pa5_level - VMIN) / pa5_discharge_time);
+			if( update_c_pa5_counter <= 0 )
 			{
-				int n = (-counter / samplerate) + 1;
-				counter += samplerate;
-				if( (level -= n) < VMIN )
-					level = VMIN;
+				int n = (-update_c_pa5_counter / samplerate) + 1;
+				update_c_pa5_counter += samplerate;
+				if( (update_c_pa5_level -= n) < VMIN )
+					update_c_pa5_level = VMIN;
 			}
 		}
 	}
-	return level;
+	return update_c_pa5_level;
 }
 
-static INLINE int tone4(int samplerate)
+static int tone4_counter, tone4_output;
+
+INLINE int tone4(int samplerate)
 {
-	static int counter, output;
 	int level = update_c_pc4(samplerate);
 	int vpc5 = update_c_pc5(samplerate);
 	int vpa5 = update_c_pa5(samplerate);
 	int sum;
 
-	/* Two resistors divide the output voltage of the op-amp between
+	/* Two resistors divide the tone4_output voltage of the op-amp between
 	 * polybit = 0: 0V and level: x * opamp_resistor / (opamp_resistor + polybit_resistor)
 	 * polybit = 1: level and 5V: x * polybit_resistor / (opamp_resistor + polybit_resistor)
 	 */
@@ -284,19 +291,19 @@ static INLINE int tone4(int samplerate)
 	else
 		level = level * polybit_resistor / (opamp_resistor + polybit_resistor);
 
-	counter -= tone4_max_freq * level / 32768;
-	if( counter <= 0 )
+	tone4_counter -= tone4_max_freq * level / 32768;
+	if( tone4_counter <= 0 )
 	{
-		int n = (-counter / samplerate) + 1;
-		counter += n * samplerate;
-		output = (output + n) & 1;
+		int n = (-tone4_counter / samplerate) + 1;
+		tone4_counter += n * samplerate;
+		tone4_output = (tone4_output + n) & 1;
 	}
 
 	/* mix the two signals */
 	sum = vpc5 * pa5_resistor / (pa5_resistor + pc5_resistor) +
 		  vpa5 * pc5_resistor / (pa5_resistor + pc5_resistor);
 
-	return (output) ? sum : -sum;
+	return (tone4_output) ? sum : -sum;
 }
 
 /*****************************************************************************
@@ -305,66 +312,68 @@ static INLINE int tone4(int samplerate)
  * bit 4 of latch A. The output of the first shift register can be zapped(?)
  * by some control line (IC87 in Pop Flamer: not yet implemented)
  *****************************************************************************/
-static INLINE int update_c_pa6(int samplerate)
+static int update_c_pa6_counter, update_c_pa6_level;
+
+INLINE int update_c_pa6(int samplerate)
 {
-	static int counter, level;
 
 	/* bit 6 of latch A: charge or discharge C63 */
 	if (sound_latch_a & 0x40)
 	{
-		if (level < VMAX)
+		if (update_c_pa6_level < VMAX)
 		{
-			counter -= (int)((VMAX - level) / pa6_charge_time);
-			if( counter <= 0 )
+			update_c_pa6_counter -= (int)((VMAX - update_c_pa6_level) / pa6_charge_time);
+			if( update_c_pa6_counter <= 0 )
 			{
-				int n = (-counter / samplerate) + 1;
-				counter += n * samplerate;
-				if( (level += n) > VMAX )
-					level = VMAX;
+				int n = (-update_c_pa6_counter / samplerate) + 1;
+				update_c_pa6_counter += n * samplerate;
+				if( (update_c_pa6_level += n) > VMAX )
+					update_c_pa6_level = VMAX;
 			}
 		}
 	}
 	else
 	{
 		/* only discharge of poly bit is active */
-		if (polybit && level > VMIN)
+		if (polybit && update_c_pa6_level > VMIN)
 		{
 			/* discharge 10uF through 10k -> 0.1s */
-			counter -= (int)((level - VMIN) / 0.1);
-			if( counter <= 0 )
+			update_c_pa6_counter -= (int)((update_c_pa6_level - VMIN) / 0.1);
+			if( update_c_pa6_counter <= 0 )
 			{
-				int n = (-counter / samplerate) + 1;
-				counter += n * samplerate;
-				if( (level -= n) < VMIN )
-					level = VMIN;
+				int n = (-update_c_pa6_counter / samplerate) + 1;
+				update_c_pa6_counter += n * samplerate;
+				if( (update_c_pa6_level -= n) < VMIN )
+					update_c_pa6_level = VMIN;
 			}
 		}
 	}
-	return level;
+	return update_c_pa6_level;
 }
 
 
-static INLINE int noise(int samplerate)
+static int noise_counter, noise_polyoffs;
+
+INLINE int noise(int samplerate)
 {
-	static int counter, polyoffs;
 	int c_pa6_level = update_c_pa6(samplerate);
 	int sum = 0;
 
 	/*
-	 * bit 4 of latch A: noise counter rate modulation?
+	 * bit 4 of latch A: noise noise_counter rate modulation?
 	 * CV2 input of lower 556 is connected via 2k resistor
 	 */
 	if ( sound_latch_a & 0x10 )
-		counter -= noise_freq * 2 / 3; /* ????? */
+		noise_counter -= noise_freq * 2 / 3; /* ????? */
 	else
-		counter -= noise_freq * 1 / 3; /* ????? */
+		noise_counter -= noise_freq * 1 / 3; /* ????? */
 
-	if( counter <= 0 )
+	if( noise_counter <= 0 )
 	{
-		int n = (-counter / samplerate) + 1;
-		counter += n * samplerate;
-		polyoffs = (polyoffs + n) & 0x3ffff;
-		polybit = (poly18[polyoffs>>5] >> (polyoffs & 31)) & 1;
+		int n = (-noise_counter / samplerate) + 1;
+		noise_counter += n * samplerate;
+		noise_polyoffs = (noise_polyoffs + n) & 0x3ffff;
+		polybit = (poly18[noise_polyoffs>>5] >> (noise_polyoffs & 31)) & 1;
 	}
 
 	/* The polynome output bit is used to gate bits 6 + 7 of
@@ -404,7 +413,7 @@ static void pleiads_sound_update(int param, INT16 *buffer, int length)
 	}
 }
 
-WRITE_HANDLER( pleiads_sound_control_a_w )
+WRITE8_HANDLER( pleiads_sound_control_a_w )
 {
 	if (data == sound_latch_a)
 		return;
@@ -415,7 +424,7 @@ WRITE_HANDLER( pleiads_sound_control_a_w )
 	sound_latch_a = data;
 }
 
-WRITE_HANDLER( pleiads_sound_control_b_w )
+WRITE8_HANDLER( pleiads_sound_control_b_w )
 {
 	/*
 	 * pitch selects one of 4 possible clock inputs
@@ -440,7 +449,7 @@ WRITE_HANDLER( pleiads_sound_control_b_w )
 }
 
 /* two bits (4 + 5) from the videoreg_w latch go here */
-WRITE_HANDLER( pleiads_sound_control_c_w )
+WRITE8_HANDLER( pleiads_sound_control_c_w )
 {
 	if (data == sound_latch_c)
 		return;
@@ -478,6 +487,32 @@ static int common_sh_start(const struct MachineSound *msound, const char *name)
 	channel = stream_init(name, 40, Machine->sample_rate, 0, pleiads_sound_update);
 	if( channel == -1 )
 		return 1;
+
+	state_save_register_int("pleiads_snd", 0, "sound_latch_a", &sound_latch_a);
+	state_save_register_int("pleiads_snd", 0, "sound_latch_b", &sound_latch_b);
+	state_save_register_int("pleiads_snd", 0, "sound_latch_c", &sound_latch_c);
+	state_save_register_int("pleiads_snd", 0, "polybit", &polybit);
+	state_save_register_int("pleiads_snd", 0, "tone1_counter", &tone1_counter);
+	state_save_register_int("pleiads_snd", 0, "tone1_divisor", &tone1_divisor);
+	state_save_register_int("pleiads_snd", 0, "tone1_output", &tone1_output);
+	state_save_register_int("pleiads_snd", 0, "update_pb4_counter", &update_pb4_counter);
+	state_save_register_int("pleiads_snd", 0, "update_pb4_level", &update_pb4_level);
+	state_save_register_int("pleiads_snd", 0, "tone23_counter2", &tone23_counter2);
+	state_save_register_int("pleiads_snd", 0, "tone23_output2", &tone23_output2);
+	state_save_register_int("pleiads_snd", 0, "tone23_counter3", &tone23_counter3);
+	state_save_register_int("pleiads_snd", 0, "tone23_output3", &tone23_output3);
+	state_save_register_int("pleiads_snd", 0, "update_c_pc4_counter", &update_c_pc4_counter);
+	state_save_register_int("pleiads_snd", 0, "update_c_pc4_level", &update_c_pc4_level);
+	state_save_register_int("pleiads_snd", 0, "update_c_pc5_counter", &update_c_pc5_counter);
+	state_save_register_int("pleiads_snd", 0, "update_c_pc5_level", &update_c_pc5_level);
+	state_save_register_int("pleiads_snd", 0, "update_c_pa5_counter", &update_c_pa5_counter);
+	state_save_register_int("pleiads_snd", 0, "update_c_pa5_level", &update_c_pa5_level);
+	state_save_register_int("pleiads_snd", 0, "tone4_counter", &tone4_counter);
+	state_save_register_int("pleiads_snd", 0, "tone4_output", &tone4_output);
+	state_save_register_int("pleiads_snd", 0, "update_c_pa6_counter", &update_c_pa6_counter);
+	state_save_register_int("pleiads_snd", 0, "update_c_pa6_level", &update_c_pa6_level);
+	state_save_register_int("pleiads_snd", 0, "noise_counter", &noise_counter);
+	state_save_register_int("pleiads_snd", 0, "noise_polyoffs", &noise_polyoffs);
 
 	return 0;
 }

@@ -176,6 +176,7 @@ Stephh's notes (based on the games M68000 code and some tests) :
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 #define BBUSTERS_HACK	0
@@ -240,7 +241,7 @@ static READ16_HANDLER( sound_status_r )
 	return sound_status;
 }
 
-static WRITE_HANDLER( sound_status_w )
+static WRITE8_HANDLER( sound_status_w )
 {
 	sound_status = data;
 }
@@ -250,7 +251,7 @@ static WRITE16_HANDLER( sound_cpu_w )
 	if (ACCESSING_LSB)
 	{
 		soundlatch_w(0,data&0xff);
-	    cpu_set_irq_line(1,IRQ_LINE_NMI,PULSE_LINE);
+	    cpunum_set_input_line(1,INPUT_LINE_NMI,PULSE_LINE);
 	}
  }
 
@@ -273,7 +274,7 @@ static WRITE16_HANDLER( gun_select_w )
 {
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "%08x: gun r\n",activecpu_get_pc());
 
-	cpu_set_irq_line(0, 2, HOLD_LINE);
+	cpunum_set_input_line(0, 2, HOLD_LINE);
 
 	gun_select=5 + (data&0xff);
 }
@@ -303,120 +304,78 @@ static READ16_HANDLER( mechatt_gun_r )
 
 /*******************************************************************************/
 
-static MEMORY_READ16_START( bbuster_readmem )
-	{ 0x000000, 0x07ffff, MRA16_ROM },
-	{ 0x080000, 0x08ffff, MRA16_RAM },
-	{ 0x090000, 0x090fff, MRA16_RAM },
-	{ 0x0a0000, 0x0a0fff, MRA16_RAM },
-	{ 0x0a1000, 0x0a7fff, MRA16_RAM },	/* service mode */
-	{ 0x0a8000, 0x0a8fff, MRA16_RAM },
-	{ 0x0a9000, 0x0affff, MRA16_RAM },	/* service mode */
-	{ 0x0b0000, 0x0b1fff, MRA16_RAM },
-	{ 0x0b2000, 0x0b3fff, MRA16_RAM },
-	{ 0x0b4000, 0x0b5fff, MRA16_RAM }, 	/* service mode */
-	{ 0x0d0000, 0x0d0fff, MRA16_RAM },
-	{ 0x0e0000, 0x0e0001, input_port_2_word_r }, /* Coins */
-	{ 0x0e0002, 0x0e0003, input_port_0_word_r }, /* Player 1 & 2 */
-	{ 0x0e0004, 0x0e0005, input_port_1_word_r }, /* Player 3 */
-	{ 0x0e0008, 0x0e0009, input_port_3_word_r }, /* Dip 1 */
-	{ 0x0e000a, 0x0e000b, input_port_4_word_r }, /* Dip 2 */
-	{ 0x0e0018, 0x0e0019, sound_status_r },
-	{ 0x0e8000, 0x0e8001, kludge_r },
-	{ 0x0e8002, 0x0e8003, control_3_r },
-	{ 0x0f8000, 0x0f80ff, eprom_r },  /* Eeprom */
-MEMORY_END
-
-
-static MEMORY_WRITE16_START( bbuster_writemem )
-	{ 0x000000, 0x07ffff, MWA16_ROM },
-	{ 0x080000, 0x08ffff, MWA16_RAM, &bbuster_ram },
-	{ 0x090000, 0x090fff, bbuster_video_w, &videoram16 },
-	{ 0x0a0000, 0x0a0fff, MWA16_RAM, &spriteram16, &spriteram_size },
-	{ 0x0a1000, 0x0a7fff, MWA16_RAM },	/* service mode */
-	{ 0x0a8000, 0x0a8fff, MWA16_RAM, &spriteram16_2, &spriteram_2_size },
-	{ 0x0a9000, 0x0affff, MWA16_RAM },	/* service mode */
-	{ 0x0b0000, 0x0b1fff, bbuster_pf1_w, &bbuster_pf1_data },
-	{ 0x0b2000, 0x0b3fff, bbuster_pf2_w, &bbuster_pf2_data },
-	{ 0x0b4000, 0x0b5fff, MWA16_RAM },	/* service mode */
-	{ 0x0b8000, 0x0b8003, MWA16_RAM, &bbuster_pf1_scroll_data },
-	{ 0x0b8008, 0x0b800b, MWA16_RAM, &bbuster_pf2_scroll_data },
-	{ 0x0d0000, 0x0d0fff, paletteram16_RRRRGGGGBBBBxxxx_word_w, &paletteram16 },
-	{ 0x0e8000, 0x0e8001, gun_select_w },
-	{ 0x0f0008, 0x0f0009, MWA16_NOP },
-	{ 0x0f0018, 0x0f0019, sound_cpu_w },
-	{ 0x0f8000, 0x0f80ff, MWA16_RAM, &eprom_data },  /* Eeprom */
-MEMORY_END
+static ADDRESS_MAP_START( bbuster_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x080000, 0x08ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&bbuster_ram)
+	AM_RANGE(0x090000, 0x090fff) AM_READWRITE(MRA16_RAM, bbuster_video_w) AM_BASE(&videoram16)
+	AM_RANGE(0x0a0000, 0x0a0fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x0a1000, 0x0a7fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* service mode */
+	AM_RANGE(0x0a8000, 0x0a8fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16_2) AM_SIZE(&spriteram_2_size)
+	AM_RANGE(0x0a9000, 0x0affff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* service mode */
+	AM_RANGE(0x0b0000, 0x0b1fff) AM_READWRITE(MRA16_RAM, bbuster_pf1_w) AM_BASE(&bbuster_pf1_data)
+	AM_RANGE(0x0b2000, 0x0b3fff) AM_READWRITE(MRA16_RAM, bbuster_pf2_w) AM_BASE(&bbuster_pf2_data)
+	AM_RANGE(0x0b4000, 0x0b5fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* service mode */
+	AM_RANGE(0x0b8000, 0x0b8003) AM_WRITE(MWA16_RAM) AM_BASE(&bbuster_pf1_scroll_data)
+	AM_RANGE(0x0b8008, 0x0b800b) AM_WRITE(MWA16_RAM) AM_BASE(&bbuster_pf2_scroll_data)
+	AM_RANGE(0x0d0000, 0x0d0fff) AM_READWRITE(MRA16_RAM, paletteram16_RRRRGGGGBBBBxxxx_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x0e0000, 0x0e0001) AM_READ(input_port_2_word_r) /* Coins */
+	AM_RANGE(0x0e0002, 0x0e0003) AM_READ(input_port_0_word_r) /* Player 1 & 2 */
+	AM_RANGE(0x0e0004, 0x0e0005) AM_READ(input_port_1_word_r) /* Player 3 */
+	AM_RANGE(0x0e0008, 0x0e0009) AM_READ(input_port_3_word_r) /* Dip 1 */
+	AM_RANGE(0x0e000a, 0x0e000b) AM_READ(input_port_4_word_r) /* Dip 2 */
+	AM_RANGE(0x0e0018, 0x0e0019) AM_READ(sound_status_r)
+	AM_RANGE(0x0e8000, 0x0e8001) AM_READWRITE(kludge_r, gun_select_w)
+	AM_RANGE(0x0e8002, 0x0e8003) AM_READ(control_3_r)
+	AM_RANGE(0x0f0008, 0x0f0009) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0x0f0018, 0x0f0019) AM_WRITE(sound_cpu_w)
+	AM_RANGE(0x0f8000, 0x0f80ff) AM_READWRITE(eprom_r, MWA16_RAM) AM_BASE(&eprom_data)	/* Eeprom */
+ADDRESS_MAP_END
 
 /*******************************************************************************/
 
-static MEMORY_READ16_START( mechatt_readmem )
-	{ 0x000000, 0x06ffff, MRA16_ROM },
-	{ 0x070000, 0x07ffff, MRA16_RAM },
-	{ 0x090000, 0x090fff, MRA16_RAM },
-	{ 0x0a0000, 0x0a0fff, MRA16_RAM },
-	{ 0x0b0000, 0x0b3fff, MRA16_RAM },
-	{ 0x0c0000, 0x0c3fff, MRA16_RAM },
-	{ 0x0d0000, 0x0d07ff, MRA16_RAM },
-	{ 0x0e0000, 0x0e0001, input_port_0_word_r },
-	{ 0x0e0002, 0x0e0003, input_port_1_word_r },
-	{ 0x0e0004, 0x0e0007, mechatt_gun_r },
-	{ 0x0e8000, 0x0e8001, sound_status_r },
-MEMORY_END
-
-static MEMORY_WRITE16_START( mechatt_writemem )
-	{ 0x000000, 0x06ffff, MWA16_ROM },
-	{ 0x070000, 0x07ffff, MWA16_RAM, &bbuster_ram },
-	{ 0x090000, 0x090fff, bbuster_video_w, &videoram16 },
-	{ 0x0a0000, 0x0a0fff, MWA16_RAM, &spriteram16, &spriteram_size },
-	{ 0x0a1000, 0x0a7fff, MWA16_NOP },
-	{ 0x0b0000, 0x0b3fff, bbuster_pf1_w, &bbuster_pf1_data },
-	{ 0x0b8000, 0x0b8003, MWA16_RAM, &bbuster_pf1_scroll_data },
-	{ 0x0c0000, 0x0c3fff, bbuster_pf2_w, &bbuster_pf2_data },
-	{ 0x0c8000, 0x0c8003, MWA16_RAM, &bbuster_pf2_scroll_data },
-	{ 0x0d0000, 0x0d07ff, paletteram16_RRRRGGGGBBBBxxxx_word_w, &paletteram16 },
-	{ 0x0e4002, 0x0e4003, MWA16_NOP },  /* Gun force feedback? */
-	{ 0x0e8000, 0x0e8001, sound_cpu_w },
-MEMORY_END
+static ADDRESS_MAP_START( mechatt_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x06ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x070000, 0x07ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&bbuster_ram)
+	AM_RANGE(0x090000, 0x090fff) AM_READWRITE(MRA16_RAM, bbuster_video_w) AM_BASE(&videoram16)
+	AM_RANGE(0x0a0000, 0x0a0fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x0a1000, 0x0a7fff) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0x0b0000, 0x0b3fff) AM_READWRITE(MRA16_RAM, bbuster_pf1_w) AM_BASE(&bbuster_pf1_data)
+	AM_RANGE(0x0b8000, 0x0b8003) AM_WRITE(MWA16_RAM) AM_BASE(&bbuster_pf1_scroll_data)
+	AM_RANGE(0x0c0000, 0x0c3fff) AM_READWRITE(MRA16_RAM, bbuster_pf2_w) AM_BASE(&bbuster_pf2_data)
+	AM_RANGE(0x0c8000, 0x0c8003) AM_WRITE(MWA16_RAM) AM_BASE(&bbuster_pf2_scroll_data)
+	AM_RANGE(0x0d0000, 0x0d07ff) AM_READWRITE(MRA16_RAM, paletteram16_RRRRGGGGBBBBxxxx_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x0e0000, 0x0e0001) AM_READ(input_port_0_word_r)
+	AM_RANGE(0x0e0002, 0x0e0003) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x0e0004, 0x0e0007) AM_READ(mechatt_gun_r)
+	AM_RANGE(0x0e4002, 0x0e4003) AM_WRITE(MWA16_NOP)  /* Gun force feedback? */
+	AM_RANGE(0x0e8000, 0x0e8001) AM_READWRITE(sound_status_r, sound_cpu_w)
+ADDRESS_MAP_END
 
 /******************************************************************************/
 
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0xefff, MRA_ROM },
-	{ 0xf000, 0xf7ff, MRA_RAM },
-	{ 0xf800, 0xf800, soundlatch_r },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xefff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xf000, 0xf7ff) AM_RAM
+	AM_RANGE(0xf800, 0xf800) AM_READWRITE(soundlatch_r, sound_status_w)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0xefff, MWA_ROM },
-	{ 0xf000, 0xf7ff, MWA_RAM },
-	{ 0xf800, 0xf800, sound_status_w },
-MEMORY_END
+static ADDRESS_MAP_START( sound_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READWRITE(YM2610_status_port_0_A_r, YM2610_control_port_0_A_w)
+	AM_RANGE(0x01, 0x01) AM_WRITE(YM2610_data_port_0_A_w)
+	AM_RANGE(0x02, 0x02) AM_READWRITE(YM2610_status_port_0_B_r, YM2610_control_port_0_B_w)
+	AM_RANGE(0x03, 0x03) AM_WRITE(YM2610_data_port_0_B_w)
+	AM_RANGE(0xc0, 0xc1) AM_WRITE(MWA8_NOP) /* -> Main CPU */
+ADDRESS_MAP_END
 
-static PORT_READ_START( sound_readport )
-	{ 0x00, 0x00, YM2610_status_port_0_A_r },
-	{ 0x02, 0x02, YM2610_status_port_0_B_r },
-PORT_END
-
-static PORT_WRITE_START( sound_writeport )
-	{ 0x00, 0x00, YM2610_control_port_0_A_w },
-	{ 0x01, 0x01, YM2610_data_port_0_A_w },
-	{ 0x02, 0x02, YM2610_control_port_0_B_w },
-	{ 0x03, 0x03, YM2610_data_port_0_B_w },
-	{ 0xc0, 0xc1, MWA_NOP }, /* -> Main CPU */
-PORT_END
-
-static PORT_READ_START( sounda_readport )
-	{ 0x00, 0x00, YM2608_status_port_0_A_r },
-	{ 0x02, 0x02, YM2608_status_port_0_B_r },
-PORT_END
-
-static PORT_WRITE_START( sounda_writeport )
-	{ 0x00, 0x00, YM2608_control_port_0_A_w },
-	{ 0x01, 0x01, YM2608_data_port_0_A_w },
-	{ 0x02, 0x02, YM2608_control_port_0_B_w },
-	{ 0x03, 0x03, YM2608_data_port_0_B_w },
-	{ 0xc0, 0xc1, MWA_NOP }, /* -> Main CPU */
-PORT_END
+static ADDRESS_MAP_START( sounda_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READWRITE(YM2608_status_port_0_A_r, YM2608_control_port_0_A_w)
+	AM_RANGE(0x01, 0x01) AM_WRITE(YM2608_data_port_0_A_w)
+	AM_RANGE(0x02, 0x02) AM_READWRITE(YM2608_status_port_0_B_r, YM2608_control_port_0_B_w)
+	AM_RANGE(0x03, 0x03) AM_WRITE(YM2608_data_port_0_B_w)
+	AM_RANGE(0xc0, 0xc1) AM_WRITE(MWA8_NOP) /* -> Main CPU */
+ADDRESS_MAP_END
 
 /******************************************************************************/
 
@@ -673,7 +632,7 @@ static struct GfxDecodeInfo gfxdecodeinfo_mechatt[] =
 
 static void sound_irq( int irq )
 {
-	cpu_set_irq_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
 }
 
 static struct YM2608interface ym2608_interface =
@@ -758,13 +717,13 @@ static MACHINE_DRIVER_START( bbusters )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 12000000)
-	MDRV_CPU_MEMORY(bbuster_readmem,bbuster_writemem)
+	MDRV_CPU_PROGRAM_MAP(bbuster_map, 0)
 	MDRV_CPU_VBLANK_INT(irq6_line_hold,1)
 
 	MDRV_CPU_ADD(Z80,4000000) /* Accurate */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
-	MDRV_CPU_PORTS(sound_readport,sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
+	MDRV_CPU_IO_MAP(sound_portmap, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 
@@ -794,13 +753,13 @@ static MACHINE_DRIVER_START( mechatt )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 12000000)
-	MDRV_CPU_MEMORY(mechatt_readmem,mechatt_writemem)
+	MDRV_CPU_PROGRAM_MAP(mechatt_map, 0)
 	MDRV_CPU_VBLANK_INT(irq4_line_hold,1)
 
 	MDRV_CPU_ADD(Z80,4000000) /* Accurate */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
-	MDRV_CPU_PORTS(sounda_readport,sounda_writeport)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
+	MDRV_CPU_IO_MAP(sounda_portmap, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 
@@ -922,8 +881,15 @@ static void bbusters_patch_code(UINT16 offset)
 }
 #endif
 
+static void bbusters_register_state(void)
+{
+	state_save_register_int("bbusters", 0, "sound_status", &sound_status);
+	state_save_register_int("bbusters", 0, "gun_select", &gun_select);
+}
+
 DRIVER_INIT( bbusters )
 {
+	bbusters_register_state();
 	#if BBUSTERS_HACK
 	bbusters_patch_code(0x00234c);
 	#endif
@@ -931,6 +897,7 @@ DRIVER_INIT( bbusters )
 
 DRIVER_INIT( mechatt )
 {
+	bbusters_register_state();
 	#if MECHATT_HACK
 	bbusters_patch_code(0x003306);
 	#endif

@@ -22,6 +22,7 @@
  *****************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "mamedbg.h"
 #include "z8000.h"
 #include "z8000cpu.h"
@@ -172,55 +173,55 @@ static UINT64   *pRQ[16] = {
     &Z.regs.Q[ 2],&Z.regs.Q[ 2],&Z.regs.Q[ 2],&Z.regs.Q[ 2],
     &Z.regs.Q[ 3],&Z.regs.Q[ 3],&Z.regs.Q[ 3],&Z.regs.Q[ 3]};
 
-static INLINE UINT16 RDOP(void)
+INLINE UINT16 RDOP(void)
 {
 	UINT16 res = cpu_readop16(PC);
     PC += 2;
     return res;
 }
 
-static INLINE UINT8 RDMEM_B(UINT16 addr)
+INLINE UINT8 RDMEM_B(UINT16 addr)
 {
-	return cpu_readmem16bew(addr);
+	return program_read_byte_16be(addr);
 }
 
-static INLINE UINT16 RDMEM_W(UINT16 addr)
+INLINE UINT16 RDMEM_W(UINT16 addr)
 {
 	addr &= ~1;
-	return cpu_readmem16bew_word(addr);
+	return program_read_word_16be(addr);
 }
 
-static INLINE UINT32 RDMEM_L(UINT16 addr)
+INLINE UINT32 RDMEM_L(UINT16 addr)
 {
 	UINT32 result;
 	addr &= ~1;
-	result = cpu_readmem16bew_word(addr) << 16;
-	return result + cpu_readmem16bew_word(addr + 2);
+	result = program_read_word_16be(addr) << 16;
+	return result + program_read_word_16be(addr + 2);
 }
 
-static INLINE void WRMEM_B(UINT16 addr, UINT8 value)
+INLINE void WRMEM_B(UINT16 addr, UINT8 value)
 {
-	cpu_writemem16bew(addr, value);
+	program_write_byte_16be(addr, value);
 }
 
-static INLINE void WRMEM_W(UINT16 addr, UINT16 value)
-{
-	addr &= ~1;
-	cpu_writemem16bew_word(addr, value);
-}
-
-static INLINE void WRMEM_L(UINT16 addr, UINT32 value)
+INLINE void WRMEM_W(UINT16 addr, UINT16 value)
 {
 	addr &= ~1;
-	cpu_writemem16bew_word(addr, value >> 16);
-	cpu_writemem16bew_word((UINT16)(addr + 2), value & 0xffff);
+	program_write_word_16be(addr, value);
 }
 
-static INLINE UINT8 RDPORT_B(int mode, UINT16 addr)
+INLINE void WRMEM_L(UINT16 addr, UINT32 value)
+{
+	addr &= ~1;
+	program_write_word_16be(addr, value >> 16);
+	program_write_word_16be((UINT16)(addr + 2), value & 0xffff);
+}
+
+INLINE UINT8 RDPORT_B(int mode, UINT16 addr)
 {
 	if( mode == 0 )
 	{
-		return cpu_readport16(addr);
+		return io_read_byte_8(addr);
 	}
 	else
 	{
@@ -229,12 +230,12 @@ static INLINE UINT8 RDPORT_B(int mode, UINT16 addr)
 	}
 }
 
-static INLINE UINT16 RDPORT_W(int mode, UINT16 addr)
+INLINE UINT16 RDPORT_W(int mode, UINT16 addr)
 {
 	if( mode == 0 )
 	{
-		return cpu_readport16((UINT16)(addr)) +
-			  (cpu_readport16((UINT16)(addr+1)) << 8);
+		return io_read_byte_8((UINT16)(addr)) +
+			  (io_read_byte_8((UINT16)(addr+1)) << 8);
 	}
 	else
 	{
@@ -243,14 +244,14 @@ static INLINE UINT16 RDPORT_W(int mode, UINT16 addr)
 	}
 }
 
-static INLINE UINT32 RDPORT_L(int mode, UINT16 addr)
+INLINE UINT32 RDPORT_L(int mode, UINT16 addr)
 {
 	if( mode == 0 )
 	{
-		return	cpu_readport16((UINT16)(addr)) +
-			   (cpu_readport16((UINT16)(addr+1)) <<  8) +
-			   (cpu_readport16((UINT16)(addr+2)) << 16) +
-			   (cpu_readport16((UINT16)(addr+3)) << 24);
+		return	io_read_byte_8((UINT16)(addr)) +
+			   (io_read_byte_8((UINT16)(addr+1)) <<  8) +
+			   (io_read_byte_8((UINT16)(addr+2)) << 16) +
+			   (io_read_byte_8((UINT16)(addr+3)) << 24);
 	}
 	else
 	{
@@ -259,11 +260,11 @@ static INLINE UINT32 RDPORT_L(int mode, UINT16 addr)
 	}
 }
 
-static INLINE void WRPORT_B(int mode, UINT16 addr, UINT8 value)
+INLINE void WRPORT_B(int mode, UINT16 addr, UINT8 value)
 {
 	if( mode == 0 )
 	{
-        cpu_writeport16(addr,value);
+        io_write_byte_8(addr,value);
 	}
 	else
 	{
@@ -271,12 +272,12 @@ static INLINE void WRPORT_B(int mode, UINT16 addr, UINT8 value)
     }
 }
 
-static INLINE void WRPORT_W(int mode, UINT16 addr, UINT16 value)
+INLINE void WRPORT_W(int mode, UINT16 addr, UINT16 value)
 {
 	if( mode == 0 )
 	{
-		cpu_writeport16((UINT16)(addr),value & 0xff);
-		cpu_writeport16((UINT16)(addr+1),(value >> 8) & 0xff);
+		io_write_byte_8((UINT16)(addr),value & 0xff);
+		io_write_byte_8((UINT16)(addr+1),(value >> 8) & 0xff);
 	}
 	else
 	{
@@ -284,14 +285,14 @@ static INLINE void WRPORT_W(int mode, UINT16 addr, UINT16 value)
     }
 }
 
-static INLINE void WRPORT_L(int mode, UINT16 addr, UINT32 value)
+INLINE void WRPORT_L(int mode, UINT16 addr, UINT32 value)
 {
 	if( mode == 0 )
 	{
-		cpu_writeport16((UINT16)(addr),value & 0xff);
-		cpu_writeport16((UINT16)(addr+1),(value >> 8) & 0xff);
-		cpu_writeport16((UINT16)(addr+2),(value >> 16) & 0xff);
-		cpu_writeport16((UINT16)(addr+3),(value >> 24) & 0xff);
+		io_write_byte_8((UINT16)(addr),value & 0xff);
+		io_write_byte_8((UINT16)(addr+1),(value >> 8) & 0xff);
+		io_write_byte_8((UINT16)(addr+2),(value >> 16) & 0xff);
+		io_write_byte_8((UINT16)(addr+3),(value >> 24) & 0xff);
 	}
 	else
 	{
@@ -302,7 +303,7 @@ static INLINE void WRPORT_L(int mode, UINT16 addr, UINT32 value)
 #include "z8000ops.c"
 #include "z8000tbl.c"
 
-static INLINE void set_irq(int type)
+INLINE void set_irq(int type)
 {
     switch ((type >> 8) & 255)
     {
@@ -344,7 +345,7 @@ static INLINE void set_irq(int type)
 }
 
 
-static INLINE void Interrupt(void)
+INLINE void Interrupt(void)
 {
     UINT16 fcw = FCW;
 
@@ -442,20 +443,20 @@ static INLINE void Interrupt(void)
 }
 
 
-void z8000_reset(void *param)
+static void z8000_reset(void *param)
 {
 	memset(&Z, 0, sizeof(z8000_Regs));
 	FCW = RDMEM_W( 2 ); /* get reset FCW */
 	PC	= RDMEM_W( 4 ); /* get reset PC  */
-	change_pc16bew(PC);
+	change_pc(PC);
 }
 
-void z8000_exit(void)
+static void z8000_exit(void)
 {
 	z8000_deinit();
 }
 
-int z8000_execute(int cycles)
+static int z8000_execute(int cycles)
 {
     z8000_ICount = cycles;
 
@@ -492,113 +493,24 @@ int z8000_execute(int cycles)
 
 }
 
-unsigned z8000_get_context(void *dst)
+static void z8000_get_context(void *dst)
 {
 	if( dst )
 		*(z8000_Regs*)dst = Z;
-    return sizeof(z8000_Regs);
 }
 
-void z8000_set_context(void *src)
+static void z8000_set_context(void *src)
 {
 	if( src )
 	{
 		Z = *(z8000_Regs*)src;
-		change_pc16bew(PC);
+		change_pc(PC);
 	}
 }
 
-unsigned z8000_get_reg(int regnum)
+static void z8000_set_irq_line(int irqline, int state)
 {
-	switch( regnum )
-	{
-		case REG_PC:
-		case Z8000_PC: return PC;
-		case REG_SP:
-        case Z8000_NSP: return NSP;
-        case Z8000_FCW: return FCW;
-		case Z8000_PSAP: return PSAP;
-		case Z8000_REFRESH: return REFRESH;
-		case Z8000_IRQ_REQ: return IRQ_REQ;
-		case Z8000_IRQ_SRV: return IRQ_SRV;
-		case Z8000_IRQ_VEC: return IRQ_VEC;
-		case Z8000_R0: return RW( 0);
-		case Z8000_R1: return RW( 1);
-		case Z8000_R2: return RW( 2);
-		case Z8000_R3: return RW( 3);
-		case Z8000_R4: return RW( 4);
-		case Z8000_R5: return RW( 5);
-		case Z8000_R6: return RW( 6);
-		case Z8000_R7: return RW( 7);
-		case Z8000_R8: return RW( 8);
-		case Z8000_R9: return RW( 9);
-		case Z8000_R10: return RW(10);
-		case Z8000_R11: return RW(11);
-		case Z8000_R12: return RW(12);
-		case Z8000_R13: return RW(13);
-		case Z8000_R14: return RW(14);
-		case Z8000_R15: return RW(15);
-		case Z8000_NMI_STATE: return Z.nmi_state;
-		case Z8000_NVI_STATE: return Z.irq_state[0];
-		case Z8000_VI_STATE: return Z.irq_state[1];
-		case REG_PREVIOUSPC: return PPC;
-		default:
-			if( regnum <= REG_SP_CONTENTS )
-			{
-				unsigned offset = NSP + 2 * (REG_SP_CONTENTS - regnum);
-				if( offset < 0xffff )
-					return RDMEM_W( offset );
-			}
-	}
-    return 0;
-}
-
-void z8000_set_reg(int regnum, unsigned val)
-{
-	switch( regnum )
-	{
-		case REG_PC: PC = val; change_pc16bew(PC); break;
-		case Z8000_PC: PC = val; break;
-		case REG_SP:
-		case Z8000_NSP: NSP = val; break;
-		case Z8000_FCW: FCW = val; break;
-		case Z8000_PSAP: PSAP = val; break;
-		case Z8000_REFRESH: REFRESH = val; break;
-		case Z8000_IRQ_REQ: IRQ_REQ = val; break;
-		case Z8000_IRQ_SRV: IRQ_SRV = val; break;
-		case Z8000_IRQ_VEC: IRQ_VEC = val; break;
-		case Z8000_R0: RW( 0) = val; break;
-		case Z8000_R1: RW( 1) = val; break;
-		case Z8000_R2: RW( 2) = val; break;
-		case Z8000_R3: RW( 3) = val; break;
-		case Z8000_R4: RW( 4) = val; break;
-		case Z8000_R5: RW( 5) = val; break;
-		case Z8000_R6: RW( 6) = val; break;
-		case Z8000_R7: RW( 7) = val; break;
-		case Z8000_R8: RW( 8) = val; break;
-		case Z8000_R9: RW( 9) = val; break;
-		case Z8000_R10: RW(10) = val; break;
-		case Z8000_R11: RW(11) = val; break;
-		case Z8000_R12: RW(12) = val; break;
-		case Z8000_R13: RW(13) = val; break;
-		case Z8000_R14: RW(14) = val; break;
-		case Z8000_R15: RW(15) = val; break;
-		case Z8000_NMI_STATE: Z.nmi_state = val; break;
-		case Z8000_NVI_STATE: Z.irq_state[0] = val; break;
-		case Z8000_VI_STATE: Z.irq_state[1] = val; break;
-		default:
-			if( regnum < REG_SP_CONTENTS )
-			{
-				unsigned offset = NSP + 2 * (REG_SP_CONTENTS - regnum);
-				if( offset < 0xffff )
-					WRMEM_W( offset, val & 0xffff );
-			}
-    }
-}
-
-void z8000_set_irq_line(int irqline, int state)
-{
-	if (irqline == IRQ_LINE_NMI)
+	if (irqline == INPUT_LINE_NMI)
 	{
 		if (Z.nmi_state == state)
 			return;
@@ -645,93 +557,7 @@ void z8000_set_irq_line(int irqline, int state)
 	}
 }
 
-void z8000_set_irq_callback(int (*callback)(int irqline))
-{
-	Z.irq_callback = callback;
-}
-
-/****************************************************************************
- * Return a formatted string for a register
- ****************************************************************************/
-const char *z8000_info(void *context, int regnum)
-{
-	static char buffer[32][47+1];
-	static int which = 0;
-	z8000_Regs *r = (z8000_Regs *)context;
-
-	which = (which+1) % 32;
-    buffer[which][0] = '\0';
-	if( !context )
-		r = &Z;
-
-    switch( regnum )
-	{
-		case CPU_INFO_NAME: return "Z8002";
-		case CPU_INFO_FAMILY: return "Zilog Z8000";
-		case CPU_INFO_VERSION: return "1.1";
-		case CPU_INFO_FILE: return __FILE__;
-		case CPU_INFO_CREDITS: return "Copyright (C) 1998,1999 Juergen Buchmueller, all rights reserved.";
-
-		case CPU_INFO_REG_LAYOUT: return (const char*)z8000_reg_layout;
-		case CPU_INFO_WIN_LAYOUT: return (const char*)z8000_win_layout;
-
-        case CPU_INFO_FLAGS:
-			sprintf(buffer[which], "%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c",
-				r->fcw & 0x8000 ? 's':'.',
-				r->fcw & 0x4000 ? 'n':'.',
-				r->fcw & 0x2000 ? 'e':'.',
-				r->fcw & 0x1000 ? '2':'.',
-				r->fcw & 0x0800 ? '1':'.',
-				r->fcw & 0x0400 ? '?':'.',
-				r->fcw & 0x0200 ? '?':'.',
-				r->fcw & 0x0100 ? '?':'.',
-				r->fcw & 0x0080 ? 'C':'.',
-				r->fcw & 0x0040 ? 'Z':'.',
-				r->fcw & 0x0020 ? 'S':'.',
-				r->fcw & 0x0010 ? 'V':'.',
-				r->fcw & 0x0008 ? 'D':'.',
-				r->fcw & 0x0004 ? 'H':'.',
-				r->fcw & 0x0002 ? '?':'.',
-				r->fcw & 0x0001 ? '?':'.');
-            break;
-		case CPU_INFO_REG+Z8000_PC: sprintf(buffer[which], "PC :%04X", r->pc); break;
-		case CPU_INFO_REG+Z8000_NSP: sprintf(buffer[which], "SP :%04X", r->nsp); break;
-		case CPU_INFO_REG+Z8000_FCW: sprintf(buffer[which], "FCW:%04X", r->fcw); break;
-		case CPU_INFO_REG+Z8000_PSAP: sprintf(buffer[which], "NSP:%04X", r->psap); break;
-		case CPU_INFO_REG+Z8000_REFRESH: sprintf(buffer[which], "REFR:%04X", r->refresh); break;
-		case CPU_INFO_REG+Z8000_IRQ_REQ: sprintf(buffer[which], "IRQR:%04X", r->irq_req); break;
-		case CPU_INFO_REG+Z8000_IRQ_SRV: sprintf(buffer[which], "IRQS:%04X", r->irq_srv); break;
-		case CPU_INFO_REG+Z8000_IRQ_VEC: sprintf(buffer[which], "IRQV:%04X", r->irq_vec); break;
-#ifdef	MSB_FIRST
-#define REG_XOR 0
-#else
-#define REG_XOR 3
-#endif
-		case CPU_INFO_REG+Z8000_R0: sprintf(buffer[which], "R0 :%04X", r->regs.W[ 0^REG_XOR]); break;
-		case CPU_INFO_REG+Z8000_R1: sprintf(buffer[which], "R1 :%04X", r->regs.W[ 1^REG_XOR]); break;
-		case CPU_INFO_REG+Z8000_R2: sprintf(buffer[which], "R2 :%04X", r->regs.W[ 2^REG_XOR]); break;
-		case CPU_INFO_REG+Z8000_R3: sprintf(buffer[which], "R3 :%04X", r->regs.W[ 3^REG_XOR]); break;
-		case CPU_INFO_REG+Z8000_R4: sprintf(buffer[which], "R4 :%04X", r->regs.W[ 4^REG_XOR]); break;
-		case CPU_INFO_REG+Z8000_R5: sprintf(buffer[which], "R5 :%04X", r->regs.W[ 5^REG_XOR]); break;
-		case CPU_INFO_REG+Z8000_R6: sprintf(buffer[which], "R6 :%04X", r->regs.W[ 6^REG_XOR]); break;
-		case CPU_INFO_REG+Z8000_R7: sprintf(buffer[which], "R7 :%04X", r->regs.W[ 7^REG_XOR]); break;
-		case CPU_INFO_REG+Z8000_R8: sprintf(buffer[which], "R8 :%04X", r->regs.W[ 8^REG_XOR]); break;
-		case CPU_INFO_REG+Z8000_R9: sprintf(buffer[which], "R9 :%04X", r->regs.W[ 9^REG_XOR]); break;
-		case CPU_INFO_REG+Z8000_R10: sprintf(buffer[which], "R10:%04X", r->regs.W[10^REG_XOR]); break;
-		case CPU_INFO_REG+Z8000_R11: sprintf(buffer[which], "R11:%04X", r->regs.W[11^REG_XOR]); break;
-		case CPU_INFO_REG+Z8000_R12: sprintf(buffer[which], "R12:%04X", r->regs.W[12^REG_XOR]); break;
-		case CPU_INFO_REG+Z8000_R13: sprintf(buffer[which], "R13:%04X", r->regs.W[13^REG_XOR]); break;
-		case CPU_INFO_REG+Z8000_R14: sprintf(buffer[which], "R14:%04X", r->regs.W[14^REG_XOR]); break;
-		case CPU_INFO_REG+Z8000_R15: sprintf(buffer[which], "R15:%04X", r->regs.W[15^REG_XOR]); break;
-		case CPU_INFO_REG+Z8000_NMI_STATE: sprintf(buffer[which], "NMI:%X", r->nmi_state); break;
-		case CPU_INFO_REG+Z8000_NVI_STATE: sprintf(buffer[which], "NVI:%X", r->irq_state[0]); break;
-		case CPU_INFO_REG+Z8000_VI_STATE: sprintf(buffer[which], "VI :%X", r->irq_state[1]); break;
-    }
-	return buffer[which];
-}
-
-
-unsigned z8000_dasm(char *buffer, unsigned pc)
+static offs_t z8000_dasm(char *buffer, offs_t pc)
 {
 #ifdef MAME_DEBUG
     return DasmZ8000(buffer,pc);
@@ -740,3 +566,194 @@ unsigned z8000_dasm(char *buffer, unsigned pc)
 	return 2;
 #endif
 }
+
+#if (HAS_Z8000)
+/**************************************************************************
+ * Generic set_info
+ **************************************************************************/
+
+static void z8000_set_info(UINT32 state, union cpuinfo *info)
+{
+	if (state >= CPUINFO_INT_INPUT_STATE && state <= CPUINFO_INT_INPUT_STATE_LAST)
+	{
+		z8000_set_irq_line(state - CPUINFO_INT_INPUT_STATE, info->i);
+		return;
+	}
+	switch (state)
+	{
+		/* --- the following bits of info are set as 64-bit signed integers --- */
+		case CPUINFO_INT_PC: PC = info->i; change_pc(PC); break;
+		case CPUINFO_INT_REGISTER + Z8000_PC: PC = info->i; break;
+		case CPUINFO_INT_SP:
+		case CPUINFO_INT_REGISTER + Z8000_NSP: NSP = info->i; break;
+		case CPUINFO_INT_REGISTER + Z8000_FCW: FCW = info->i; break;
+		case CPUINFO_INT_REGISTER + Z8000_PSAP: PSAP = info->i; break;
+		case CPUINFO_INT_REGISTER + Z8000_REFRESH: REFRESH = info->i; break;
+		case CPUINFO_INT_REGISTER + Z8000_IRQ_REQ: IRQ_REQ = info->i; break;
+		case CPUINFO_INT_REGISTER + Z8000_IRQ_SRV: IRQ_SRV = info->i; break;
+		case CPUINFO_INT_REGISTER + Z8000_IRQ_VEC: IRQ_VEC = info->i; break;
+		case CPUINFO_INT_REGISTER + Z8000_R0: RW( 0) = info->i; break;
+		case CPUINFO_INT_REGISTER + Z8000_R1: RW( 1) = info->i; break;
+		case CPUINFO_INT_REGISTER + Z8000_R2: RW( 2) = info->i; break;
+		case CPUINFO_INT_REGISTER + Z8000_R3: RW( 3) = info->i; break;
+		case CPUINFO_INT_REGISTER + Z8000_R4: RW( 4) = info->i; break;
+		case CPUINFO_INT_REGISTER + Z8000_R5: RW( 5) = info->i; break;
+		case CPUINFO_INT_REGISTER + Z8000_R6: RW( 6) = info->i; break;
+		case CPUINFO_INT_REGISTER + Z8000_R7: RW( 7) = info->i; break;
+		case CPUINFO_INT_REGISTER + Z8000_R8: RW( 8) = info->i; break;
+		case CPUINFO_INT_REGISTER + Z8000_R9: RW( 9) = info->i; break;
+		case CPUINFO_INT_REGISTER + Z8000_R10: RW(10) = info->i; break;
+		case CPUINFO_INT_REGISTER + Z8000_R11: RW(11) = info->i; break;
+		case CPUINFO_INT_REGISTER + Z8000_R12: RW(12) = info->i; break;
+		case CPUINFO_INT_REGISTER + Z8000_R13: RW(13) = info->i; break;
+		case CPUINFO_INT_REGISTER + Z8000_R14: RW(14) = info->i; break;
+		case CPUINFO_INT_REGISTER + Z8000_R15: RW(15) = info->i; break;
+		case CPUINFO_INT_REGISTER + Z8000_NMI_STATE: Z.nmi_state = info->i; break;
+		case CPUINFO_INT_REGISTER + Z8000_NVI_STATE: Z.irq_state[0] = info->i; break;
+		case CPUINFO_INT_REGISTER + Z8000_VI_STATE: Z.irq_state[1] = info->i; break;
+
+		/* --- the following bits of info are set as pointers to data or functions --- */
+		case CPUINFO_PTR_IRQ_CALLBACK:					Z.irq_callback = info->irqcallback;	break;
+	}
+}
+
+
+
+/**************************************************************************
+ * Generic get_info
+ **************************************************************************/
+
+void z8000_get_info(UINT32 state, union cpuinfo *info)
+{
+	switch (state)
+	{
+		/* --- the following bits of info are returned as 64-bit signed integers --- */
+		case CPUINFO_INT_CONTEXT_SIZE:					info->i = sizeof(z8000_Regs);	break;
+		case CPUINFO_INT_INPUT_LINES:					info->i = 2;	break;
+		case CPUINFO_INT_DEFAULT_IRQ_VECTOR:			info->i = 0;	break;
+		case CPUINFO_INT_ENDIANNESS:					info->i = CPU_IS_BE;	break;
+		case CPUINFO_INT_CLOCK_DIVIDER:					info->i = 1;	break;
+		case CPUINFO_INT_MIN_INSTRUCTION_BYTES:			info->i = 2;	break;
+		case CPUINFO_INT_MAX_INSTRUCTION_BYTES:			info->i = 6;	break;
+		case CPUINFO_INT_MIN_CYCLES:					info->i = 1;	break;
+		case CPUINFO_INT_MAX_CYCLES:					info->i = 16;	break;
+
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 16;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 16;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_PROGRAM:	info->i = 0;	break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 8;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 16;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_IO:		info->i = 0;	break;
+
+		case CPUINFO_INT_PC:
+		case CPUINFO_INT_REGISTER + Z8000_PC: info->i = PC; break;
+		case CPUINFO_INT_SP:
+        case CPUINFO_INT_REGISTER + Z8000_NSP: info->i = NSP; break;
+        case CPUINFO_INT_REGISTER + Z8000_FCW: info->i = FCW; break;
+		case CPUINFO_INT_REGISTER + Z8000_PSAP: info->i = PSAP; break;
+		case CPUINFO_INT_REGISTER + Z8000_REFRESH: info->i = REFRESH; break;
+		case CPUINFO_INT_REGISTER + Z8000_IRQ_REQ: info->i = IRQ_REQ; break;
+		case CPUINFO_INT_REGISTER + Z8000_IRQ_SRV: info->i = IRQ_SRV; break;
+		case CPUINFO_INT_REGISTER + Z8000_IRQ_VEC: info->i = IRQ_VEC; break;
+		case CPUINFO_INT_REGISTER + Z8000_R0: info->i = RW( 0); break;
+		case CPUINFO_INT_REGISTER + Z8000_R1: info->i = RW( 1); break;
+		case CPUINFO_INT_REGISTER + Z8000_R2: info->i = RW( 2); break;
+		case CPUINFO_INT_REGISTER + Z8000_R3: info->i = RW( 3); break;
+		case CPUINFO_INT_REGISTER + Z8000_R4: info->i = RW( 4); break;
+		case CPUINFO_INT_REGISTER + Z8000_R5: info->i = RW( 5); break;
+		case CPUINFO_INT_REGISTER + Z8000_R6: info->i = RW( 6); break;
+		case CPUINFO_INT_REGISTER + Z8000_R7: info->i = RW( 7); break;
+		case CPUINFO_INT_REGISTER + Z8000_R8: info->i = RW( 8); break;
+		case CPUINFO_INT_REGISTER + Z8000_R9: info->i = RW( 9); break;
+		case CPUINFO_INT_REGISTER + Z8000_R10: info->i = RW(10); break;
+		case CPUINFO_INT_REGISTER + Z8000_R11: info->i = RW(11); break;
+		case CPUINFO_INT_REGISTER + Z8000_R12: info->i = RW(12); break;
+		case CPUINFO_INT_REGISTER + Z8000_R13: info->i = RW(13); break;
+		case CPUINFO_INT_REGISTER + Z8000_R14: info->i = RW(14); break;
+		case CPUINFO_INT_REGISTER + Z8000_R15: info->i = RW(15); break;
+		case CPUINFO_INT_REGISTER + Z8000_NMI_STATE: info->i = Z.nmi_state; break;
+		case CPUINFO_INT_REGISTER + Z8000_NVI_STATE: info->i = Z.irq_state[0]; break;
+		case CPUINFO_INT_REGISTER + Z8000_VI_STATE: info->i = Z.irq_state[1]; break;
+		case CPUINFO_INT_PREVIOUSPC: info->i = PPC; break;
+
+		/* --- the following bits of info are returned as pointers to data or functions --- */
+		case CPUINFO_PTR_SET_INFO:						info->setinfo = z8000_set_info;	break;
+		case CPUINFO_PTR_GET_CONTEXT:					info->getcontext = z8000_get_context;	break;
+		case CPUINFO_PTR_SET_CONTEXT:					info->setcontext = z8000_set_context;	break;
+		case CPUINFO_PTR_INIT:							info->init = z8000_init;	break;
+		case CPUINFO_PTR_RESET:							info->reset = z8000_reset;	break;
+		case CPUINFO_PTR_EXIT:							info->exit = z8000_exit;	break;
+		case CPUINFO_PTR_EXECUTE:						info->execute = z8000_execute;	break;
+		case CPUINFO_PTR_BURN:							info->burn = NULL;	break;
+		case CPUINFO_PTR_DISASSEMBLE:					info->disassemble = z8000_dasm;	break;
+		case CPUINFO_PTR_IRQ_CALLBACK:					info->irqcallback = Z.irq_callback;	break;
+		case CPUINFO_PTR_INSTRUCTION_COUNTER:			info->icount = &z8000_ICount;	break;
+
+		/* --- the following bits of info are returned as NULL-terminated strings --- */
+		case CPUINFO_STR_NAME: strcpy(info->s = cpuintrf_temp_str(), "Z8002"); break;
+		case CPUINFO_STR_CORE_FAMILY: strcpy(info->s = cpuintrf_temp_str(), "Zilog Z8000"); break;
+		case CPUINFO_STR_CORE_VERSION: strcpy(info->s = cpuintrf_temp_str(), "1.1"); break;
+		case CPUINFO_STR_CORE_FILE: strcpy(info->s = cpuintrf_temp_str(), __FILE__); break;
+		case CPUINFO_STR_CORE_CREDITS: strcpy(info->s = cpuintrf_temp_str(), "Copyright (C) 1998,1999 Juergen Buchmueller, all rights reserved."); break;
+
+		case CPUINFO_PTR_REGISTER_LAYOUT: info->p = (void *)z8000_reg_layout; break;
+		case CPUINFO_PTR_WINDOW_LAYOUT: info->p = (void *)z8000_win_layout; break;
+
+        case CPUINFO_STR_FLAGS:
+			sprintf(info->s = cpuintrf_temp_str(), "%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c",
+				Z.fcw & 0x8000 ? 's':'.',
+				Z.fcw & 0x4000 ? 'n':'.',
+				Z.fcw & 0x2000 ? 'e':'.',
+				Z.fcw & 0x1000 ? '2':'.',
+				Z.fcw & 0x0800 ? '1':'.',
+				Z.fcw & 0x0400 ? '?':'.',
+				Z.fcw & 0x0200 ? '?':'.',
+				Z.fcw & 0x0100 ? '?':'.',
+				Z.fcw & 0x0080 ? 'C':'.',
+				Z.fcw & 0x0040 ? 'Z':'.',
+				Z.fcw & 0x0020 ? 'S':'.',
+				Z.fcw & 0x0010 ? 'V':'.',
+				Z.fcw & 0x0008 ? 'D':'.',
+				Z.fcw & 0x0004 ? 'H':'.',
+				Z.fcw & 0x0002 ? '?':'.',
+				Z.fcw & 0x0001 ? '?':'.');
+            break;
+		case CPUINFO_STR_REGISTER + Z8000_PC: sprintf(info->s = cpuintrf_temp_str(), "PC :%04X", Z.pc); break;
+		case CPUINFO_STR_REGISTER + Z8000_NSP: sprintf(info->s = cpuintrf_temp_str(), "SP :%04X", Z.nsp); break;
+		case CPUINFO_STR_REGISTER + Z8000_FCW: sprintf(info->s = cpuintrf_temp_str(), "FCW:%04X", Z.fcw); break;
+		case CPUINFO_STR_REGISTER + Z8000_PSAP: sprintf(info->s = cpuintrf_temp_str(), "NSP:%04X", Z.psap); break;
+		case CPUINFO_STR_REGISTER + Z8000_REFRESH: sprintf(info->s = cpuintrf_temp_str(), "REFR:%04X", Z.refresh); break;
+		case CPUINFO_STR_REGISTER + Z8000_IRQ_REQ: sprintf(info->s = cpuintrf_temp_str(), "IRQR:%04X", Z.irq_req); break;
+		case CPUINFO_STR_REGISTER + Z8000_IRQ_SRV: sprintf(info->s = cpuintrf_temp_str(), "IRQS:%04X", Z.irq_srv); break;
+		case CPUINFO_STR_REGISTER + Z8000_IRQ_VEC: sprintf(info->s = cpuintrf_temp_str(), "IRQV:%04X", Z.irq_vec); break;
+#ifdef	MSB_FIRST
+#define REG_XOR 0
+#else
+#define REG_XOR 3
+#endif
+		case CPUINFO_STR_REGISTER + Z8000_R0: sprintf(info->s = cpuintrf_temp_str(), "R0 :%04X", Z.regs.W[ 0^REG_XOR]); break;
+		case CPUINFO_STR_REGISTER + Z8000_R1: sprintf(info->s = cpuintrf_temp_str(), "R1 :%04X", Z.regs.W[ 1^REG_XOR]); break;
+		case CPUINFO_STR_REGISTER + Z8000_R2: sprintf(info->s = cpuintrf_temp_str(), "R2 :%04X", Z.regs.W[ 2^REG_XOR]); break;
+		case CPUINFO_STR_REGISTER + Z8000_R3: sprintf(info->s = cpuintrf_temp_str(), "R3 :%04X", Z.regs.W[ 3^REG_XOR]); break;
+		case CPUINFO_STR_REGISTER + Z8000_R4: sprintf(info->s = cpuintrf_temp_str(), "R4 :%04X", Z.regs.W[ 4^REG_XOR]); break;
+		case CPUINFO_STR_REGISTER + Z8000_R5: sprintf(info->s = cpuintrf_temp_str(), "R5 :%04X", Z.regs.W[ 5^REG_XOR]); break;
+		case CPUINFO_STR_REGISTER + Z8000_R6: sprintf(info->s = cpuintrf_temp_str(), "R6 :%04X", Z.regs.W[ 6^REG_XOR]); break;
+		case CPUINFO_STR_REGISTER + Z8000_R7: sprintf(info->s = cpuintrf_temp_str(), "R7 :%04X", Z.regs.W[ 7^REG_XOR]); break;
+		case CPUINFO_STR_REGISTER + Z8000_R8: sprintf(info->s = cpuintrf_temp_str(), "R8 :%04X", Z.regs.W[ 8^REG_XOR]); break;
+		case CPUINFO_STR_REGISTER + Z8000_R9: sprintf(info->s = cpuintrf_temp_str(), "R9 :%04X", Z.regs.W[ 9^REG_XOR]); break;
+		case CPUINFO_STR_REGISTER + Z8000_R10: sprintf(info->s = cpuintrf_temp_str(), "R10:%04X", Z.regs.W[10^REG_XOR]); break;
+		case CPUINFO_STR_REGISTER + Z8000_R11: sprintf(info->s = cpuintrf_temp_str(), "R11:%04X", Z.regs.W[11^REG_XOR]); break;
+		case CPUINFO_STR_REGISTER + Z8000_R12: sprintf(info->s = cpuintrf_temp_str(), "R12:%04X", Z.regs.W[12^REG_XOR]); break;
+		case CPUINFO_STR_REGISTER + Z8000_R13: sprintf(info->s = cpuintrf_temp_str(), "R13:%04X", Z.regs.W[13^REG_XOR]); break;
+		case CPUINFO_STR_REGISTER + Z8000_R14: sprintf(info->s = cpuintrf_temp_str(), "R14:%04X", Z.regs.W[14^REG_XOR]); break;
+		case CPUINFO_STR_REGISTER + Z8000_R15: sprintf(info->s = cpuintrf_temp_str(), "R15:%04X", Z.regs.W[15^REG_XOR]); break;
+		case CPUINFO_STR_REGISTER + Z8000_NMI_STATE: sprintf(info->s = cpuintrf_temp_str(), "NMI:%X", Z.nmi_state); break;
+		case CPUINFO_STR_REGISTER + Z8000_NVI_STATE: sprintf(info->s = cpuintrf_temp_str(), "NVI:%X", Z.irq_state[0]); break;
+		case CPUINFO_STR_REGISTER + Z8000_VI_STATE: sprintf(info->s = cpuintrf_temp_str(), "VI :%X", Z.irq_state[1]); break;
+    
+	}
+}
+#endif

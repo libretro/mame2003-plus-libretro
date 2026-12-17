@@ -233,49 +233,49 @@ VIDEO_START( mpatrol )
 
 
 
-WRITE_HANDLER( mpatrol_scroll_w )
+WRITE8_HANDLER( mpatrol_scroll_w )
 {
 	scrollreg[offset] = data;
 }
 
 
 
-WRITE_HANDLER( mpatrol_bg1xpos_w )
+WRITE8_HANDLER( mpatrol_bg1xpos_w )
 {
 	bg1xpos = data;
 }
 
 
 
-WRITE_HANDLER( mpatrol_bg1ypos_w )
+WRITE8_HANDLER( mpatrol_bg1ypos_w )
 {
 	bg1ypos = data;
 }
 
 
 
-WRITE_HANDLER( mpatrol_bg2xpos_w )
+WRITE8_HANDLER( mpatrol_bg2xpos_w )
 {
 	bg2xpos = data;
 }
 
 
 
-WRITE_HANDLER( mpatrol_bg2ypos_w )
+WRITE8_HANDLER( mpatrol_bg2ypos_w )
 {
 	bg2ypos = data;
 }
 
 
 
-WRITE_HANDLER( mpatrol_bgcontrol_w )
+WRITE8_HANDLER( mpatrol_bgcontrol_w )
 {
 	bgcontrol = data;
 }
 
 
 
-WRITE_HANDLER( mpatrol_flipscreen_w )
+WRITE8_HANDLER( mpatrol_flipscreen_w )
 {
 	/* screen flip is handled both by software and hardware */
 	data ^= ~readinputport(4) & 1;
@@ -286,7 +286,7 @@ WRITE_HANDLER( mpatrol_flipscreen_w )
 }
 
 
-READ_HANDLER( mpatrol_input_port_3_r )
+READ8_HANDLER( mpatrol_input_port_3_r )
 {
 	int ret = input_port_3_r(0);
 

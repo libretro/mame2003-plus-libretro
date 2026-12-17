@@ -97,7 +97,7 @@ PALETTE_INIT( wilytowr )
 	}
 }
 
-static WRITE_HANDLER( wilytowr_videoram_w )
+static WRITE8_HANDLER( wilytowr_videoram_w )
 {
 	if (videoram[offset] != data)
 	{
@@ -106,7 +106,7 @@ static WRITE_HANDLER( wilytowr_videoram_w )
 	}
 }
 
-static WRITE_HANDLER( wilytowr_colorram_w )
+static WRITE8_HANDLER( wilytowr_colorram_w )
 {
 	if (colorram[offset] != data)
 	{
@@ -115,7 +115,7 @@ static WRITE_HANDLER( wilytowr_colorram_w )
 	}
 }
 
-static WRITE_HANDLER( wilytowr_videoram2_w )
+static WRITE8_HANDLER( wilytowr_videoram2_w )
 {
 	if (wilytowr_videoram2[offset] != data)
 	{
@@ -124,7 +124,7 @@ static WRITE_HANDLER( wilytowr_videoram2_w )
 	}
 }
 
-static WRITE_HANDLER( wilytwr_palbank_w )
+static WRITE8_HANDLER( wilytwr_palbank_w )
 {
 	if (pal_bank != (data & 0x01))
 	{
@@ -133,7 +133,7 @@ static WRITE_HANDLER( wilytwr_palbank_w )
 	}
 }
 
-WRITE_HANDLER( wilytwr_flipscreen_w )
+WRITE8_HANDLER( wilytwr_flipscreen_w )
 {
 	if (flip_screen != (~data & 0x01))
 	{
@@ -232,20 +232,20 @@ VIDEO_UPDATE( wilytowr )
 }
 
 
-static WRITE_HANDLER( coin_w )
+static WRITE8_HANDLER( coin_w )
 {
 	coin_counter_w(offset, data & 0x01);
 }
 
 
-static WRITE_HANDLER( snd_irq_w )
+static WRITE8_HANDLER( snd_irq_w )
 {
-	cpu_set_irq_line(1, 0, ASSERT_LINE);
+	cpunum_set_input_line(1, 0, ASSERT_LINE);
 	timer_set(TIME_NOW, 0, NULL); /* correct i think */
 }
 
 
-static WRITE_HANDLER( snddata_w )
+static WRITE8_HANDLER( snddata_w )
 {
 	if ((p2 & 0xf0) == 0xe0)
 		AY8910_control_port_0_w(0,offset);
@@ -259,26 +259,26 @@ static WRITE_HANDLER( snddata_w )
 		sound_status=offset;
 }
 
-static WRITE_HANDLER( p1_w )
+static WRITE8_HANDLER( p1_w )
 {
 	p1 = data;
 }
 
-static WRITE_HANDLER( p2_w )
+static WRITE8_HANDLER( p2_w )
 {
 	p2 = data;
 	if((p2&0xf0)==0x50)
 	{
-		cpu_set_irq_line(1, 0, CLEAR_LINE);
+		cpunum_set_input_line(1, 0, CLEAR_LINE);
 	}
 }
 
-static READ_HANDLER( snd_status_r )
+static READ8_HANDLER( snd_status_r )
 {
 	return sound_status;
 }
 
-static READ_HANDLER( irq_r )
+static READ8_HANDLER( irq_r )
 {
 	if (sound_irq)
 	{
@@ -288,7 +288,7 @@ static READ_HANDLER( irq_r )
 	return 0;
 }
 
-static READ_HANDLER( snddata_r )
+static READ8_HANDLER( snddata_r )
 {
 	switch(p2&0xf0)
 	{
@@ -298,52 +298,38 @@ static READ_HANDLER( snddata_r )
 	return 0xff;
 }
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0xbfff, MRA_ROM },
-	{ 0xd000, 0xdfff, MRA_RAM },
-	{ 0xe000, 0xefff, MRA_RAM },
-	{ 0xf800, 0xf800, input_port_0_r },
-	{ 0xf801, 0xf801, input_port_1_r },
-	{ 0xf802, 0xf802, input_port_2_r },
-	{ 0xf806, 0xf806, input_port_3_r },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xd000, 0xdfff) AM_RAM
+	AM_RANGE(0xe000, 0xefff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xe000, 0xe1ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xe200, 0xe2ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xe300, 0xe3ff) AM_WRITE(MWA8_RAM) AM_BASE(&wilytowr_scrollram)
+	AM_RANGE(0xe400, 0xe7ff) AM_WRITE(wilytowr_videoram2_w) AM_BASE(&wilytowr_videoram2)
+	AM_RANGE(0xe800, 0xebff) AM_WRITE(wilytowr_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0xec00, 0xefff) AM_WRITE(wilytowr_colorram_w) AM_BASE(&colorram)
+	AM_RANGE(0xf000, 0xf000) AM_WRITE(interrupt_enable_w)	/* NMI enable */
+	AM_RANGE(0xf002, 0xf002) AM_WRITE(wilytwr_flipscreen_w)
+	AM_RANGE(0xf003, 0xf003) AM_WRITE(wilytwr_palbank_w)
+	AM_RANGE(0xf006, 0xf007) AM_WRITE(coin_w)
+	AM_RANGE(0xf800, 0xf800) AM_READWRITE(input_port_0_r, soundlatch_w)
+	AM_RANGE(0xf801, 0xf801) AM_READWRITE(input_port_1_r, MWA8_NOP)	/*  continues game when in stop mode (cleared by NMI handler) */
+	AM_RANGE(0xf802, 0xf802) AM_READ(input_port_2_r)
+	AM_RANGE(0xf803, 0xf803) AM_WRITE(snd_irq_w)
+	AM_RANGE(0xf806, 0xf806) AM_READ(input_port_3_r)
+	AM_RANGE(0xf004, 0xf005) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xd000, 0xdfff, MWA_RAM },
-	{ 0xe000, 0xe1ff, MWA_RAM },
-	{ 0xe200, 0xe2ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0xe300, 0xe3ff, MWA_RAM, &wilytowr_scrollram },
-	{ 0xe400, 0xe7ff, wilytowr_videoram2_w, &wilytowr_videoram2 },
-	{ 0xe800, 0xebff, wilytowr_videoram_w, &videoram },
-	{ 0xec00, 0xefff, wilytowr_colorram_w, &colorram },
-	{ 0xf000, 0xf000, interrupt_enable_w },	/* NMI enable */
-	{ 0xf002, 0xf002, wilytwr_flipscreen_w },
-	{ 0xf003, 0xf003, wilytwr_palbank_w },
-	{ 0xf006, 0xf007, coin_w },
-	{ 0xf800, 0xf800, soundlatch_w },
-	{ 0xf801, 0xf801, MWA_NOP },	/*  continues game when in stop mode (cleared by NMI handler) */
-	{ 0xf803, 0xf803, snd_irq_w },
-MEMORY_END
+static ADDRESS_MAP_START( i8039_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( i8039_readmem )
-	{ 0x0000, 0x0fff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( i8039_writemem )
-	{ 0x0000, 0x0fff, MWA_ROM },
-MEMORY_END
-
-static PORT_READ_START( i8039_readport )
-    { 0x00, 0xff, snddata_r },
-	{ I8039_t1, I8039_t1, irq_r },
-PORT_END
-
-static PORT_WRITE_START( i8039_writeport )
-	{ 0x00, 0xff, snddata_w },
-	{ I8039_p1, I8039_p1, p1_w },
-	{ I8039_p2, I8039_p2, p2_w },
-PORT_END
+static ADDRESS_MAP_START( i8039_portmap, ADDRESS_SPACE_IO, 8 )
+    AM_RANGE(0x00, 0xff) AM_READWRITE(snddata_r, snddata_w)
+	AM_RANGE(I8039_t1, I8039_t1) AM_READ(irq_r)
+	AM_RANGE(I8039_p1, I8039_p1) AM_WRITE(p1_w)
+	AM_RANGE(I8039_p2, I8039_p2) AM_WRITE(p2_w)
+ADDRESS_MAP_END
 
 
 
@@ -499,13 +485,13 @@ static MACHINE_DRIVER_START( wilytowr )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80,12000000/4)	/* 3 MHz */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,1)
 
 	MDRV_CPU_ADD(I8039,12000000/4)	/* ????? */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(i8039_readmem,i8039_writemem)
-	MDRV_CPU_PORTS(i8039_readport,i8039_writeport)
+	MDRV_CPU_PROGRAM_MAP(i8039_map, 0)
+	MDRV_CPU_IO_MAP(i8039_portmap, 0)
   MDRV_CPU_PERIODIC_INT(snd_irq, 60)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -531,13 +517,13 @@ static MACHINE_DRIVER_START( atomboy )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80,12000000/4)	/* 3 MHz */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,1)
 
 	MDRV_CPU_ADD(I8039,12000000/4)	/* ????? */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(i8039_readmem,i8039_writemem)
-	MDRV_CPU_PORTS(i8039_readport,i8039_writeport)
+	MDRV_CPU_PROGRAM_MAP(i8039_map, 0)
+	MDRV_CPU_IO_MAP(i8039_portmap, 0)
 	MDRV_CPU_PERIODIC_INT(snd_irq, 60/2)
 
 	MDRV_FRAMES_PER_SECOND(60)

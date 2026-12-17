@@ -1,5 +1,6 @@
 
 #include "driver.h"
+#include "state.h"
 #include "gstriker.h"
 
 /* imports from driver file */
@@ -497,6 +498,16 @@ VIDEO_UPDATE(gstriker)
 #endif
 }
 
+static void gstriker_video_postload(void)
+{
+	int i;
+	for (i = 0; i < 8; i++)
+		MB60553_reg_written(0, i);
+	tilemap_mark_all_tiles_dirty(MB60553[0].tmap);
+}
+
+void gstriker_driver_register_state(void);
+
 VIDEO_START(gstriker)
 {
 	/* Palette bases are hardcoded, but should be probably extracted from the mixer registers*/
@@ -517,6 +528,13 @@ VIDEO_START(gstriker)
 	CG10103_init(1);
 	CG10103_set_gfx_region(0, 2);
 	CG10103_set_pal_base(0, 0x10);
+
+	state_save_register_UINT16("gstriker", 0, "MB60553_regs", MB60553[0].regs, 8);
+	state_save_register_UINT8("gstriker", 0, "MB60553_bank", MB60553[0].bank, 8);
+	state_save_register_UINT16("gstriker", 0, "MB60553_vram", MB60553[0].vram, 0x2000/2);
+	state_save_register_UINT16("gstriker", 0, "videoram3", gs_videoram3, 0x2000/2);
+	state_save_register_func_postload(gstriker_video_postload);
+	gstriker_driver_register_state();
 
 	return 0;
 }

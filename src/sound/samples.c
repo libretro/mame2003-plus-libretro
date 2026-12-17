@@ -1,10 +1,46 @@
 #include "driver.h"
+#include "state.h"
 
 void readsample(struct GameSample *SampleInfo, int channel, struct GameSamples *SamplesData, int load);
 
 static int firstchannel,numchannels;
 int leftSampleNum;
 int rightSampleNum;
+
+static INT32 ss_samplenum[MIXER_MAX_CHANNELS];
+static INT32 ss_playing[MIXER_MAX_CHANNELS], ss_looping[MIXER_MAX_CHANNELS], ss_paused[MIXER_MAX_CHANNELS];
+static UINT32 ss_pos[MIXER_MAX_CHANNELS];
+
+static void samples_presave(void)
+{
+	int ch;
+	for (ch = 0; ch < numchannels; ch++)
+		mixer_get_sample_state(firstchannel + ch, &ss_playing[ch], &ss_looping[ch], &ss_paused[ch], &ss_pos[ch]);
+}
+
+static void samples_postload(void)
+{
+	int ch;
+	if (Machine->sample_rate == 0)
+		return;
+	for (ch = 0; ch < numchannels; ch++)
+	{
+		struct GameSample *sample = NULL;
+		int n = ss_samplenum[ch];
+		if (ss_playing[ch] && Machine->samples && n >= 0 && n < Machine->samples->total)
+			sample = Machine->samples->sample[n];
+		if (sample && sample->b_decoded == 0)
+		{
+			readsample(sample, n, Machine->samples, 1);
+			sample = Machine->samples->sample[n];
+		}
+		if (sample)
+			mixer_restore_sample(firstchannel + ch, sample->data, sample->length, sample->resolution != 8,
+					ss_pos[ch], 1, ss_looping[ch], ss_paused[ch]);
+		else
+			mixer_restore_sample(firstchannel + ch, NULL, 0, 0, 0, 0, 0, ss_paused[ch]);
+	}
+}
 
 /* Start one of the samples loaded from disk. Note: channel must be in the range */
 /* 0 .. Samplesinterface->channels-1. It is NOT the discrete channel to pass to */
@@ -42,6 +78,7 @@ void sample_start(int channel,int samplenum,int loop)
 				rightSampleNum = samplenum;
 		}
 
+		ss_samplenum[channel] = samplenum;
 		if (Machine->samples->sample[samplenum]->resolution == 8 )
 		{
 			log_cb(RETRO_LOG_DEBUG, LOGPRE"play 8 bit sample %d, channel %d\n",samplenum,channel);
@@ -176,6 +213,21 @@ int samples_sh_start(const struct MachineSound *msound)
 		sprintf(buf,"Sample #%d",i);
 		mixer_set_name(firstchannel + i,buf);
 	}
+
+	state_save_register_int("samples", 0, "left_num", &leftSampleNum);
+	state_save_register_int("samples", 0, "right_num", &rightSampleNum);
+	for (i = 0;i < numchannels;i++)
+	{
+		char name[32];
+		ss_samplenum[i] = -1;
+		sprintf(name, "c%02d_num", i);     state_save_register_INT32("samples", 0, name, &ss_samplenum[i], 1);
+		sprintf(name, "c%02d_playing", i); state_save_register_INT32("samples", 0, name, &ss_playing[i], 1);
+		sprintf(name, "c%02d_looping", i); state_save_register_INT32("samples", 0, name, &ss_looping[i], 1);
+		sprintf(name, "c%02d_paused", i);  state_save_register_INT32("samples", 0, name, &ss_paused[i], 1);
+		sprintf(name, "c%02d_pos", i);     state_save_register_UINT32("samples", 0, name, &ss_pos[i], 1);
+	}
+	state_save_register_func_presave(samples_presave);
+	state_save_register_func_postload(samples_postload);
 	return 0;
 }
 

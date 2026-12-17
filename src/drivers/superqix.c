@@ -107,6 +107,7 @@ DSW2 stored @ $f237
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 
@@ -115,15 +116,15 @@ extern data8_t *superqix_bitmapram,*superqix_bitmapram2;
 extern int pbillian_show_power;
 
 
-WRITE_HANDLER( superqix_videoram_w );
-WRITE_HANDLER( superqix_bitmapram_w );
-WRITE_HANDLER( superqix_bitmapram2_w );
-READ_HANDLER( superqix_bitmapram_r );
-READ_HANDLER( superqix_bitmapram2_r );
+WRITE8_HANDLER( superqix_videoram_w );
+WRITE8_HANDLER( superqix_bitmapram_w );
+WRITE8_HANDLER( superqix_bitmapram2_w );
+READ8_HANDLER( superqix_bitmapram_r );
+READ8_HANDLER( superqix_bitmapram2_r );
 
 
-WRITE_HANDLER( pbillian_0410_w );
-WRITE_HANDLER( superqix_0410_w );
+WRITE8_HANDLER( pbillian_0410_w );
+WRITE8_HANDLER( superqix_0410_w );
 
 VIDEO_START( pbillian );
 VIDEO_UPDATE( pbillian );
@@ -150,7 +151,7 @@ int pbillian_sh_start(const struct MachineSound *msound)
 	return 0;
 }
 
-static WRITE_HANDLER( pbillian_sample_trigger_w )
+static WRITE8_HANDLER( pbillian_sample_trigger_w )
 {
 	int start,end;
 
@@ -166,14 +167,15 @@ static WRITE_HANDLER( pbillian_sample_trigger_w )
 
 static data8_t port1, port3, port3_latch, from_mcu, from_z80, portb;
 static int from_mcu_pending, from_z80_pending, invert_coin_lockout;
+static int curr_player;
 
 
-static READ_HANDLER( sqix_in0_r )
+static READ8_HANDLER( sqix_in0_r )
 {
 	return BITSWAP8(readinputport(0), 0,1,2,3,4,5,6,7);
 }
 
-WRITE_HANDLER( sqix_flipscreen_w )
+WRITE8_HANDLER( sqix_flipscreen_w )
 {
 	flip_screen_set(~data & 1);
 }
@@ -191,11 +193,12 @@ WRITE_HANDLER( sqix_flipscreen_w )
  * connected to the 68705 which acts as a counter.
  */
 
+static int oldpos[2];
+static int sign[2];
+
 int read_dial(int player)
 {
 	int newpos;
-	static int oldpos[2];
-	static int sign[2];
 
 	/* get the new position and adjust the result */
 	newpos = readinputport(3 + player);
@@ -218,7 +221,7 @@ static void delayed_z80_mcu_w(int data)
 log_cb(RETRO_LOG_DEBUG, LOGPRE "Z80 sends command %02x\n",data);
 	from_z80 = data;
 	from_mcu_pending = 0;
-	cpu_set_irq_line(1, 0, HOLD_LINE);
+	cpunum_set_input_line(1, 0, HOLD_LINE);
 	cpu_boost_interleave(0, TIME_IN_USEC(200));
 }
 
@@ -249,23 +252,42 @@ log_cb(RETRO_LOG_DEBUG, LOGPRE "68705 sends answer %02x\n",data);
 
 static UINT8 portA_in, portB_out, portC;
 
-READ_HANDLER( hotsmash_68705_portA_r )
+void superqix_driver_register_state(void)
+{
+	state_save_register_UINT8("superqix", 0, "port1", &port1, 1);
+	state_save_register_UINT8("superqix", 0, "port3", &port3, 1);
+	state_save_register_UINT8("superqix", 0, "port3_latch", &port3_latch, 1);
+	state_save_register_UINT8("superqix", 0, "from_mcu", &from_mcu, 1);
+	state_save_register_UINT8("superqix", 0, "from_z80", &from_z80, 1);
+	state_save_register_UINT8("superqix", 0, "portb", &portb, 1);
+	state_save_register_int("superqix", 0, "from_mcu_pending", &from_mcu_pending);
+	state_save_register_int("superqix", 0, "from_z80_pending", &from_z80_pending);
+	state_save_register_int("superqix", 0, "invert_coin_lockout", &invert_coin_lockout);
+	state_save_register_INT32("superqix", 0, "oldpos", (INT32 *)oldpos, 2);
+	state_save_register_INT32("superqix", 0, "sign", (INT32 *)sign, 2);
+	state_save_register_UINT8("superqix", 0, "portA_in", &portA_in, 1);
+	state_save_register_UINT8("superqix", 0, "portB_out", &portB_out, 1);
+	state_save_register_UINT8("superqix", 0, "portC", &portC, 1);
+	state_save_register_int("superqix", 0, "curr_player", &curr_player);
+}
+
+READ8_HANDLER( hotsmash_68705_portA_r )
 {
 /* log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: 68705 reads port A = %02x\n",activecpu_get_pc(),portA_in); */
 	return portA_in;
 }
 
-WRITE_HANDLER( hotsmash_68705_portB_w )
+WRITE8_HANDLER( hotsmash_68705_portB_w )
 {
 	portB_out = data;
 }
 
-READ_HANDLER( hotsmash_68705_portC_r )
+READ8_HANDLER( hotsmash_68705_portC_r )
 {
 	return portC;
 }
 
-WRITE_HANDLER( hotsmash_68705_portC_w )
+WRITE8_HANDLER( hotsmash_68705_portC_w )
 {
 	portC = data;
 
@@ -307,19 +329,19 @@ log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: z80 reads command %02x\n",activecpu_get_pc
 	}
 }
 
-static WRITE_HANDLER( hotsmash_z80_mcu_w )
+static WRITE8_HANDLER( hotsmash_z80_mcu_w )
 {
 	timer_set(TIME_NOW, data, delayed_z80_mcu_w);
 }
 
-static READ_HANDLER(hotsmash_from_mcu_r)
+static READ8_HANDLER(hotsmash_from_mcu_r)
 {
 log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: z80 reads answer %02x\n",activecpu_get_pc(),from_mcu);
 	from_mcu_pending = 0;
 	return from_mcu;
 }
 
-static READ_HANDLER(hotsmash_ay_port_a_r)
+static READ8_HANDLER(hotsmash_ay_port_a_r)
 {
 /* log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: ay_port_a_r and mcu_pending is %d\n",activecpu_get_pc(),from_mcu_pending); */
 	return readinputport(2) | ((from_mcu_pending^1) << 7);
@@ -331,15 +353,13 @@ pbillian MCU simulation
 
 **************************************************************************/
 
-static WRITE_HANDLER( pbillian_z80_mcu_w )
+static WRITE8_HANDLER( pbillian_z80_mcu_w )
 {
 	from_z80 = data;
 }
 
-static READ_HANDLER(pbillian_from_mcu_r)
+static READ8_HANDLER(pbillian_from_mcu_r)
 {
-	static int curr_player;
-
 	switch (from_z80)
 	{
 		case 0x01: return readinputport(4 + 2 * curr_player);
@@ -354,7 +374,7 @@ static READ_HANDLER(pbillian_from_mcu_r)
 	return 0;
 }
 
-static READ_HANDLER(pbillian_ay_port_a_r)
+static READ8_HANDLER(pbillian_ay_port_a_r)
 {
 /*  log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: ay_port_a_r\n",activecpu_get_pc()); */
 	 /* bits 76------  MCU status bits */
@@ -362,95 +382,66 @@ static READ_HANDLER(pbillian_ay_port_a_r)
 }
 
 
-static MEMORY_READ_START( readmem )
-    { 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xe000, 0xe0ff, MRA_RAM },
-	{ 0xe100, 0xe7ff, MRA_RAM },
-	{ 0xe800, 0xefff, MRA_RAM },
-	{ 0xf000, 0xffff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem )
-    { 0x0000, 0x7fff, MWA_ROM },
-/*	{ 0x8000, 0xbfff, MWA_BANK1 }, */
-	{ 0xe000, 0xe0ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0xe100, 0xe7ff, MWA_RAM },
-	{ 0xe800, 0xefff, superqix_videoram_w, &superqix_videoram },
-	{ 0xf000, 0xffff, MWA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+/*	{ 0x8000, 0xbfff, MWA8_BANK1 }, */
+    AM_RANGE(0xe000, 0xe0ff) AM_RAM AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+    AM_RANGE(0xe100, 0xe7ff) AM_RAM
+    AM_RANGE(0xe800, 0xefff) AM_READWRITE(MRA8_RAM, superqix_videoram_w) AM_BASE(&superqix_videoram)
+    AM_RANGE(0xf000, 0xffff) AM_RAM
+ADDRESS_MAP_END
 
 
-static PORT_READ_START( pbillian_readport )
-    { 0x0000, 0x01ff, paletteram_r },
-	{ 0x0401, 0x0401, AY8910_read_port_0_r },
-	{ 0x0408, 0x0408, pbillian_from_mcu_r },
-	{ 0x0418, 0x0418, MRA_NOP },  
-	{ 0x041b, 0x041b, MRA_NOP },  /* input related? but probably not used */
-PORT_END
+static ADDRESS_MAP_START( pbillian_portmap, ADDRESS_SPACE_IO, 8 )
+    AM_RANGE(0x0000, 0x01ff) AM_READWRITE(paletteram_r, paletteram_BBGGRRII_w)
+	AM_RANGE(0x0401, 0x0401) AM_READ(AY8910_read_port_0_r)
+	AM_RANGE(0x0402, 0x0402) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x0403, 0x0403) AM_WRITE(AY8910_control_port_0_w)
+    AM_RANGE(0x0408, 0x0408) AM_READWRITE(pbillian_from_mcu_r, pbillian_z80_mcu_w)
+	AM_RANGE(0x0410, 0x0410) AM_WRITE(pbillian_0410_w)
+	AM_RANGE(0x0418, 0x0418) AM_READ(MRA8_NOP)  
+	AM_RANGE(0x0419, 0x0419) AM_WRITE(MWA8_NOP)  /*? watchdog ? */
+	AM_RANGE(0x041a, 0x041a) AM_WRITE(pbillian_sample_trigger_w)
+	AM_RANGE(0x041b, 0x041b) AM_READ(MRA8_NOP)  /* input related? but probably not used */
+ADDRESS_MAP_END
 
-static PORT_WRITE_START( pbillian_writeport )
-    { 0x0000, 0x01ff, paletteram_BBGGRRII_w },
-	{ 0x0402, 0x0402, AY8910_write_port_0_w },
-	{ 0x0403, 0x0403, AY8910_control_port_0_w },
-	{ 0x0408, 0x0408, pbillian_z80_mcu_w },
-	{ 0x0410, 0x0410, pbillian_0410_w },
-	{ 0x0419, 0x0419, MWA_NOP },  /*? watchdog ? */
-	{ 0x041a, 0x041a, pbillian_sample_trigger_w },
-PORT_END
+static ADDRESS_MAP_START( hotsmash_portmap, ADDRESS_SPACE_IO, 8 )
+    AM_RANGE(0x0000, 0x01ff) AM_READWRITE(paletteram_r, paletteram_BBGGRRII_w)
+	AM_RANGE(0x0401, 0x0401) AM_READ(AY8910_read_port_0_r)
+	AM_RANGE(0x0402, 0x0402) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x0403, 0x0403) AM_WRITE(AY8910_control_port_0_w)
+    AM_RANGE(0x0408, 0x0408) AM_READWRITE(hotsmash_from_mcu_r, hotsmash_z80_mcu_w)
+	AM_RANGE(0x0410, 0x0410) AM_WRITE(pbillian_0410_w)
+	AM_RANGE(0x0418, 0x0418) AM_READ(MRA8_NOP)
+	AM_RANGE(0x0419, 0x0419) AM_WRITE(MWA8_NOP) /*? watchdog ? */
+	AM_RANGE(0x041a, 0x041a) AM_WRITE(pbillian_sample_trigger_w)
+	AM_RANGE(0x041b, 0x041b) AM_READ(MRA8_NOP)  /* input related? but probably not used */
+ADDRESS_MAP_END
 
-static PORT_READ_START( hotsmash_readport )
-    { 0x0000, 0x01ff, paletteram_r },
-	{ 0x0401, 0x0401, AY8910_read_port_0_r },
-	{ 0x0408, 0x0408, hotsmash_from_mcu_r },
-	{ 0x0418, 0x0418, MRA_NOP },
-	{ 0x041b, 0x041b, MRA_NOP },  /* input related? but probably not used */
-PORT_END
+static ADDRESS_MAP_START( sqix_portmap, ADDRESS_SPACE_IO, 8 )
+    AM_RANGE(0x0000, 0x00ff) AM_READWRITE(paletteram_r, paletteram_BBGGRRII_w)
+	AM_RANGE(0x0401, 0x0401) AM_READ(AY8910_read_port_0_r)
+	AM_RANGE(0x0402, 0x0402) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x0403, 0x0403) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x0405, 0x0405) AM_READ(AY8910_read_port_1_r)
+	AM_RANGE(0x0406, 0x0406) AM_WRITE(AY8910_write_port_1_w)
+	AM_RANGE(0x0407, 0x0407) AM_WRITE(AY8910_control_port_1_w)
+	AM_RANGE(0x0408, 0x0408) AM_WRITE(sqix_flipscreen_w)
+	AM_RANGE(0x0410, 0x0410) AM_WRITE(superqix_0410_w)	/* ROM bank, NMI enable, tile bank */
+	AM_RANGE(0x0418, 0x0418) AM_READ(input_port_2_r)
+    AM_RANGE(0x0800, 0x77ff) AM_READWRITE(superqix_bitmapram_r, superqix_bitmapram_w)
+    AM_RANGE(0x8800, 0xf7ff) AM_READWRITE(superqix_bitmapram2_r, superqix_bitmapram2_w)
+ADDRESS_MAP_END
 
-static PORT_WRITE_START( hotsmash_writeport )
-    { 0x0000, 0x01ff, paletteram_BBGGRRII_w },
-	{ 0x0402, 0x0402, AY8910_write_port_0_w },
-	{ 0x0403, 0x0403, AY8910_control_port_0_w },
-	{ 0x0408, 0x0408, hotsmash_z80_mcu_w },
-	{ 0x0410, 0x0410, pbillian_0410_w },
-	{ 0x0419, 0x0419, MWA_NOP }, /*? watchdog ? */
-	{ 0x041a, 0x041a, pbillian_sample_trigger_w },
-PORT_END
-
-static PORT_READ_START( sqix_readport )
-    { 0x0000, 0x00ff, paletteram_r },
-	{ 0x0401, 0x0401, AY8910_read_port_0_r },
-	{ 0x0405, 0x0405, AY8910_read_port_1_r },
-	{ 0x0418, 0x0418, input_port_2_r },
-	{ 0x0800, 0x77ff, superqix_bitmapram_r },
-	{ 0x8800, 0xf7ff, superqix_bitmapram2_r },
-PORT_END
-
-static PORT_WRITE_START( sqix_writeport )
-    { 0x0000, 0x00ff, paletteram_BBGGRRII_w },
-	{ 0x0402, 0x0402, AY8910_write_port_0_w },
-	{ 0x0403, 0x0403, AY8910_control_port_0_w },
-	{ 0x0406, 0x0406, AY8910_write_port_1_w },
-	{ 0x0407, 0x0407, AY8910_control_port_1_w },
-	{ 0x0408, 0x0408, sqix_flipscreen_w },
-	{ 0x0410, 0x0410, superqix_0410_w },	/* ROM bank, NMI enable, tile bank */
-	{ 0x0800, 0x77ff, superqix_bitmapram_w}, 
-	{ 0x8800, 0xf7ff, superqix_bitmapram2_w },
-PORT_END
-
-static MEMORY_READ_START( m68705_readmem )
-    { 0x0000, 0x0000, hotsmash_68705_portA_r },
-	{ 0x0002, 0x0002, hotsmash_68705_portC_r },
-	{ 0x0010, 0x007f, MRA_RAM },
-	{ 0x0080, 0x07ff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( m68705_writemem )
-    { 0x0001, 0x0001, hotsmash_68705_portB_w },
-	{ 0x0002, 0x0002, hotsmash_68705_portC_w },
-	{ 0x0010, 0x007f, MWA_RAM },
-	{ 0x0080, 0x07ff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( m68705_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x0000) AM_READ(hotsmash_68705_portA_r)
+    AM_RANGE(0x0001, 0x0001) AM_WRITE(hotsmash_68705_portB_w)
+    AM_RANGE(0x0002, 0x0002) AM_READWRITE(hotsmash_68705_portC_r, hotsmash_68705_portC_w)
+    AM_RANGE(0x0010, 0x007f) AM_RAM
+    AM_RANGE(0x0080, 0x07ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+    AM_RANGE(0x0003, 0x000f) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 INPUT_PORTS_START( pbillian )
 	PORT_START
@@ -791,8 +782,8 @@ INTERRUPT_GEN( sqix_interrupt )
 
 static MACHINE_DRIVER_START( pbillian )
 	MDRV_CPU_ADD(Z80,12000000/2)		 /* 6 MHz */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(pbillian_readport,pbillian_writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(pbillian_portmap, 0)
 	MDRV_CPU_FLAGS(CPU_16BIT_PORT)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,1)
 
@@ -815,13 +806,13 @@ MACHINE_DRIVER_END
 
 static MACHINE_DRIVER_START( hotsmash )
 	MDRV_CPU_ADD(Z80,12000000/2)		 /* 6 MHz */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(hotsmash_readport,hotsmash_writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(hotsmash_portmap, 0)
 	MDRV_CPU_FLAGS(CPU_16BIT_PORT) /* needed for this game.?? */
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,1)
 
 	MDRV_CPU_ADD(M68705, 4000000/2) /* ???? */
-	MDRV_CPU_MEMORY(m68705_readmem,m68705_writemem)
+	MDRV_CPU_PROGRAM_MAP(m68705_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -845,8 +836,8 @@ static MACHINE_DRIVER_START( sqix )
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 12000000/2)	/* 6 MHz */
 	MDRV_CPU_FLAGS(CPU_16BIT_PORT)
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(sqix_readport,sqix_writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(sqix_portmap, 0)
 	MDRV_CPU_VBLANK_INT(sqix_interrupt,6)	/* ??? */
 
 	MDRV_FRAMES_PER_SECOND(60)

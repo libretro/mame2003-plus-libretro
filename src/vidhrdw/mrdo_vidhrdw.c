@@ -7,12 +7,22 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 
 unsigned char *mrdo_bgvideoram,*mrdo_fgvideoram;
 static struct tilemap *bg_tilemap,*fg_tilemap;
 static int flipscreen;
+static UINT8 mrdo_scrollx, mrdo_scrolly;
+
+static void mrdo_video_postload(void)
+{
+	tilemap_set_flip(ALL_TILEMAPS,flipscreen ? (TILEMAP_FLIPY | TILEMAP_FLIPX) : 0);
+	tilemap_set_scrollx(bg_tilemap,0,mrdo_scrollx);
+	if (flipscreen) tilemap_set_scrolly(bg_tilemap,0,((256-mrdo_scrolly) & 0xff));
+	else tilemap_set_scrolly(bg_tilemap,0,mrdo_scrolly);
+}
 
 
 
@@ -167,6 +177,10 @@ VIDEO_START( mrdo )
 	tilemap_set_transparent_pen(bg_tilemap,0);
 	tilemap_set_transparent_pen(fg_tilemap,0);
 
+	state_save_register_int("mrdo_vid", 0, "flipscreen", &flipscreen);
+	state_save_register_UINT8("mrdo_vid", 0, "scrollx", &mrdo_scrollx, 1);
+	state_save_register_UINT8("mrdo_vid", 0, "scrolly", &mrdo_scrolly, 1);
+	state_save_register_func_postload(mrdo_video_postload);
 	return 0;
 }
 
@@ -178,7 +192,7 @@ VIDEO_START( mrdo )
 
 ***************************************************************************/
 
-WRITE_HANDLER( mrdo_bgvideoram_w )
+WRITE8_HANDLER( mrdo_bgvideoram_w )
 {
 	if (mrdo_bgvideoram[offset] != data)
 	{
@@ -187,7 +201,7 @@ WRITE_HANDLER( mrdo_bgvideoram_w )
 	}
 }
 
-WRITE_HANDLER( mrdo_fgvideoram_w )
+WRITE8_HANDLER( mrdo_fgvideoram_w )
 {
 	if (mrdo_fgvideoram[offset] != data)
 	{
@@ -197,21 +211,23 @@ WRITE_HANDLER( mrdo_fgvideoram_w )
 }
 
 
-WRITE_HANDLER( mrdo_scrollx_w )
+WRITE8_HANDLER( mrdo_scrollx_w )
 {
+	mrdo_scrollx = data;
 	tilemap_set_scrollx(bg_tilemap,0,data);
 }
 
-WRITE_HANDLER( mrdo_scrolly_w )
+WRITE8_HANDLER( mrdo_scrolly_w )
 {
 	/* This is NOT affected by flipscreen (so stop it happening) */
+	mrdo_scrolly = data;
 
 	if (flipscreen) tilemap_set_scrolly(bg_tilemap,0,((256-data) & 0xff));
 	else tilemap_set_scrolly(bg_tilemap,0,data);
 }
 
 
-WRITE_HANDLER( mrdo_flipscreen_w )
+WRITE8_HANDLER( mrdo_flipscreen_w )
 {
 	/* bits 1-3 control the playfield priority, but they are not used by */
 	/* Mr. Do! so we don't emulate them */

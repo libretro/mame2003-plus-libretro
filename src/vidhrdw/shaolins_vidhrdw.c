@@ -7,6 +7,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 extern UINT8 shaolins_nmi_enable;
@@ -94,7 +95,7 @@ PALETTE_INIT( shaolins )
 	}
 }
 
-WRITE_HANDLER( shaolins_videoram_w )
+WRITE8_HANDLER( shaolins_videoram_w )
 {
 	if (videoram[offset] != data)
 	{
@@ -103,7 +104,7 @@ WRITE_HANDLER( shaolins_videoram_w )
 	}
 }
 
-WRITE_HANDLER( shaolins_colorram_w )
+WRITE8_HANDLER( shaolins_colorram_w )
 {
 	if (colorram[offset] != data)
 	{
@@ -112,7 +113,7 @@ WRITE_HANDLER( shaolins_colorram_w )
 	}
 }
 
-WRITE_HANDLER( shaolins_palettebank_w )
+WRITE8_HANDLER( shaolins_palettebank_w )
 {
 	if (palettebank != (data & 0x07))
 	{
@@ -121,7 +122,7 @@ WRITE_HANDLER( shaolins_palettebank_w )
 	}
 }
 
-WRITE_HANDLER( shaolins_scroll_w )
+WRITE8_HANDLER( shaolins_scroll_w )
 {
 	int col;
 
@@ -131,7 +132,7 @@ WRITE_HANDLER( shaolins_scroll_w )
 	}
 }
 
-WRITE_HANDLER( shaolins_nmi_w )
+WRITE8_HANDLER( shaolins_nmi_w )
 {
 	shaolins_nmi_enable = data;
 
@@ -161,6 +162,9 @@ VIDEO_START( shaolins )
 		return 1;
 
 	tilemap_set_scroll_cols(bg_tilemap, 32);
+
+	state_save_register_int("shaolins", 0, "palettebank", &palettebank);
+	state_save_register_UINT8("shaolins", 0, "nmi_enable", &shaolins_nmi_enable, 1);
 
 	return 0;
 }

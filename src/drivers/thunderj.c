@@ -45,14 +45,14 @@ static void update_interrupts(void)
 		newstate |= 6;
 
 	if (newstate)
-		cpu_set_irq_line(0, newstate, ASSERT_LINE);
+		cpunum_set_input_line(0, newstate, ASSERT_LINE);
 	else
-		cpu_set_irq_line(0, 7, CLEAR_LINE);
+		cpunum_set_input_line(0, 7, CLEAR_LINE);
 
 	if (newstate2)
-		cpu_set_irq_line(1, newstate2, ASSERT_LINE);
+		cpunum_set_input_line(1, newstate2, ASSERT_LINE);
 	else
-		cpu_set_irq_line(1, 7, CLEAR_LINE);
+		cpunum_set_input_line(1, 7, CLEAR_LINE);
 }
 
 
@@ -65,7 +65,7 @@ static MACHINE_INIT( thunderj )
 	
 	rom_base[0] = (data16_t *)memory_region(REGION_CPU1);
 	rom_base[1] = (data16_t *)memory_region(REGION_CPU2);
-	cpu_setbank(1, shared_ram);
+	memory_set_bankptr(1, shared_ram);
 }
 
 
@@ -95,9 +95,9 @@ static WRITE16_HANDLER( latch_w )
 	{
 		/* 0 means hold CPU 2's reset low */
 		if (data & 1)
-			cpu_set_reset_line(1, CLEAR_LINE);
+			cpunum_set_input_line(1, INPUT_LINE_RESET, CLEAR_LINE);
 		else
-			cpu_set_reset_line(1, ASSERT_LINE);
+			cpunum_set_input_line(1, INPUT_LINE_RESET, ASSERT_LINE);
 
 		/* bits 2-5 are the alpha bank */
 		if (thunderj_alpha_tile_bank != ((data >> 2) & 7))
@@ -176,7 +176,7 @@ READ16_HANDLER( thunderj_video_control_r )
 
 	/* Use these lines to detect when things go south:
 
-	if (cpu_readmem24bew_word(0x163482) > 0xfff)
+	if (program_read_word_16be(0x163482) > 0xfff)
 		log_cb(RETRO_LOG_DEBUG, LOGPRE "You're screwed!");*/
 
 	return atarivc_r(offset,0);
@@ -190,40 +190,31 @@ READ16_HANDLER( thunderj_video_control_r )
  *
  *************************************/
 
-static MEMORY_READ16_START( main_readmem )
-	{ 0x000000, 0x09ffff, MRA16_ROM },
-	{ 0x0e0000, 0x0e0fff, atarigen_eeprom_r },
-	{ 0x160000, 0x16ffff, shared_ram_r },
-	{ 0x260000, 0x26000f, input_port_0_word_r },
-	{ 0x260010, 0x260011, input_port_1_word_r },
-	{ 0x260012, 0x260013, special_port2_r },
-	{ 0x260030, 0x260031, atarigen_sound_r },
-	{ 0x3e0000, 0x3e0fff, MRA16_RAM },
-	{ 0x3effc0, 0x3effff, thunderj_video_control_r },
-	{ 0x3f0000, 0x3fffff, MRA16_RAM },
-MEMORY_END
-
-
-static MEMORY_WRITE16_START( main_writemem )
-	{ 0x000000, 0x09ffff, MWA16_ROM },
-	{ 0x0e0000, 0x0e0fff, atarigen_eeprom_w, &atarigen_eeprom, &atarigen_eeprom_size },
-	{ 0x160000, 0x16ffff, MWA16_BANK1, &shared_ram },
-	{ 0x1f0000, 0x1fffff, atarigen_eeprom_enable_w },
-	{ 0x2e0000, 0x2e0001, watchdog_reset16_w },
-	{ 0x360010, 0x360011, latch_w },
-	{ 0x360020, 0x360021, atarigen_sound_reset_w },
-	{ 0x360030, 0x360031, atarigen_sound_w },
-	{ 0x3e0000, 0x3e0fff, atarigen_666_paletteram_w, &paletteram16 },
-	{ 0x3effc0, 0x3effff, atarivc_w, &atarivc_data },
-	{ 0x3f0000, 0x3f1fff, atarigen_playfield2_latched_msb_w, &atarigen_playfield2 },
-	{ 0x3f2000, 0x3f3fff, atarigen_playfield_latched_lsb_w, &atarigen_playfield },
-	{ 0x3f4000, 0x3f5fff, atarigen_playfield_dual_upper_w, &atarigen_playfield_upper },
-	{ 0x3f6000, 0x3f7fff, atarimo_0_spriteram_w, &atarimo_0_spriteram },
-	{ 0x3f8000, 0x3f8eff, atarigen_alpha_w, &atarigen_alpha },
-	{ 0x3f8f00, 0x3f8f7f, MWA16_RAM, &atarivc_eof_data },
-	{ 0x3f8f80, 0x3f8fff, atarimo_0_slipram_w, &atarimo_0_slipram },
-	{ 0x3f9000, 0x3fffff, MWA16_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( main_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x09ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x0e0000, 0x0e0fff) AM_READWRITE(atarigen_eeprom_r, atarigen_eeprom_w) AM_BASE(&atarigen_eeprom) AM_SIZE(&atarigen_eeprom_size)
+	AM_RANGE(0x160000, 0x16ffff) AM_READWRITE(shared_ram_r, MWA16_BANK1) AM_BASE(&shared_ram)
+	AM_RANGE(0x1f0000, 0x1fffff) AM_WRITE(atarigen_eeprom_enable_w)
+	AM_RANGE(0x260000, 0x26000f) AM_READ(input_port_0_word_r)
+	AM_RANGE(0x260010, 0x260011) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x260012, 0x260013) AM_READ(special_port2_r)
+	AM_RANGE(0x260030, 0x260031) AM_READ(atarigen_sound_r)
+	AM_RANGE(0x2e0000, 0x2e0001) AM_WRITE(watchdog_reset16_w)
+	AM_RANGE(0x360010, 0x360011) AM_WRITE(latch_w)
+	AM_RANGE(0x360020, 0x360021) AM_WRITE(atarigen_sound_reset_w)
+	AM_RANGE(0x360030, 0x360031) AM_WRITE(atarigen_sound_w)
+	AM_RANGE(0x3e0000, 0x3e0fff) AM_READWRITE(MRA16_RAM, atarigen_666_paletteram_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x3effc0, 0x3effff) AM_READWRITE(thunderj_video_control_r, atarivc_w) AM_BASE(&atarivc_data)
+	AM_RANGE(0x3f0000, 0x3fffff) AM_READ(MRA16_RAM)
+	AM_RANGE(0x3f0000, 0x3f1fff) AM_WRITE(atarigen_playfield2_latched_msb_w) AM_BASE(&atarigen_playfield2)
+	AM_RANGE(0x3f2000, 0x3f3fff) AM_WRITE(atarigen_playfield_latched_lsb_w) AM_BASE(&atarigen_playfield)
+	AM_RANGE(0x3f4000, 0x3f5fff) AM_WRITE(atarigen_playfield_dual_upper_w) AM_BASE(&atarigen_playfield_upper)
+	AM_RANGE(0x3f6000, 0x3f7fff) AM_WRITE(atarimo_0_spriteram_w) AM_BASE(&atarimo_0_spriteram)
+	AM_RANGE(0x3f8000, 0x3f8eff) AM_WRITE(atarigen_alpha_w) AM_BASE(&atarigen_alpha)
+	AM_RANGE(0x3f8f00, 0x3f8f7f) AM_WRITE(MWA16_RAM) AM_BASE(&atarivc_eof_data)
+	AM_RANGE(0x3f8f80, 0x3f8fff) AM_WRITE(atarimo_0_slipram_w) AM_BASE(&atarimo_0_slipram)
+	AM_RANGE(0x3f9000, 0x3fffff) AM_WRITE(MWA16_RAM)
+ADDRESS_MAP_END
 
 
 
@@ -233,26 +224,19 @@ MEMORY_END
  *
  *************************************/
 
-static MEMORY_READ16_START( extra_readmem )
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x060000, 0x07ffff, MRA16_ROM },
-	{ 0x160000, 0x16ffff, shared_ram_r },
-	{ 0x260000, 0x26000f, input_port_0_word_r },
-	{ 0x260010, 0x260011, input_port_1_word_r },
-	{ 0x260012, 0x260013, special_port2_r },
-	{ 0x260030, 0x260031, atarigen_sound_r },
-MEMORY_END
-
-
-static MEMORY_WRITE16_START( extra_writemem )
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x060000, 0x07ffff, MWA16_ROM },
-	{ 0x160000, 0x16ffff, MWA16_BANK1 },
-	{ 0x360000, 0x360001, atarigen_video_int_ack_w },
-	{ 0x360010, 0x360011, latch_w },
-	{ 0x360020, 0x360021, atarigen_sound_reset_w },
-	{ 0x360030, 0x360031, atarigen_sound_w },
-MEMORY_END
+static ADDRESS_MAP_START( extra_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x060000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x160000, 0x16ffff) AM_READWRITE(shared_ram_r, MWA16_BANK1)
+	AM_RANGE(0x260000, 0x26000f) AM_READ(input_port_0_word_r)
+	AM_RANGE(0x260010, 0x260011) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x260012, 0x260013) AM_READ(special_port2_r)
+	AM_RANGE(0x260030, 0x260031) AM_READ(atarigen_sound_r)
+	AM_RANGE(0x360000, 0x360001) AM_WRITE(atarigen_video_int_ack_w)
+	AM_RANGE(0x360010, 0x360011) AM_WRITE(latch_w)
+	AM_RANGE(0x360020, 0x360021) AM_WRITE(atarigen_sound_reset_w)
+	AM_RANGE(0x360030, 0x360031) AM_WRITE(atarigen_sound_w)
+ADDRESS_MAP_END
 
 
 
@@ -348,10 +332,10 @@ static MACHINE_DRIVER_START( thunderj )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, ATARI_CLOCK_14MHz/2)
-	MDRV_CPU_MEMORY(main_readmem,main_writemem)
+	MDRV_CPU_PROGRAM_MAP(main_map, 0)
 	
 	MDRV_CPU_ADD(M68000, ATARI_CLOCK_14MHz/2)
-	MDRV_CPU_MEMORY(extra_readmem,extra_writemem)
+	MDRV_CPU_PROGRAM_MAP(extra_map, 0)
 	
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)

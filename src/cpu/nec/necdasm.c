@@ -68,11 +68,11 @@ Any comments/updates/bug reports to:
 
 /* Little endian uint read */
 #define	le_uint8(ptr) (*(UINT8*)ptr)
-static INLINE UINT16 le_uint16(const void* ptr) {
+INLINE UINT16 le_uint16(const void* ptr) {
 	const UINT8* ptr8 = (const UINT8*)ptr;
 	return (UINT16)ptr8[0] | (UINT16)ptr8[1] << 8;
 }
-static INLINE UINT32 le_uint32(const void* ptr) {
+INLINE UINT32 le_uint32(const void* ptr) {
 	const UINT8* ptr8 = (const UINT8*)ptr;
 	return (UINT32)ptr8[0] | (UINT32)ptr8[1] << 8 |	(UINT32)ptr8[2] << 16 | (UINT32)ptr8[3] << 24;
 }
@@ -371,9 +371,9 @@ static UINT8 getopcode(void)
 	UINT8 res;
 
 	int pc_masked = (instruction_offset++)&0xfffff;
-	change_pc20(pc_masked);
-	res = OP_ROM[pc_masked];
-	change_pc20(nec_get_reg(REG_PC));
+	change_pc(pc_masked);
+	res = opcode_base[pc_masked];
+	change_pc(nec_get_reg(REG_PC));
 	return res;
 }
 
@@ -381,9 +381,9 @@ static UINT8 getbyte(void) {
 	UINT8 res;
 
 	int pc_masked = (instruction_offset++)&0xfffff;
-	change_pc20(pc_masked);
-	res = OP_RAM[pc_masked];
-	change_pc20(nec_get_reg(REG_PC));
+	change_pc(pc_masked);
+	res = opcode_arg_base[pc_masked];
+	change_pc(nec_get_reg(REG_PC));
 	return res;
 }
 

@@ -701,7 +701,7 @@ static void uart_sink_put( UINT8 data )
 	{
 		m1_rx_data = data;
 		m1_rx_full = 1;
-		cpu_set_irq_line( M1SND_CPU, 2, ASSERT_LINE );
+		cpunum_set_input_line( M1SND_CPU, 2, ASSERT_LINE );
 	}
 	if( model2_sound_board == MODEL2_SND_SCSP )
 	{
@@ -776,7 +776,7 @@ READ16_HANDLER( model2_m1snd_uart_r )
 		if( m1_rx_full )
 		{
 			m1_rx_full = 0;
-			cpu_set_irq_line( M1SND_CPU, 2, CLEAR_LINE );
+			cpunum_set_input_line( M1SND_CPU, 2, CLEAR_LINE );
 		}
 		return data;
 	}

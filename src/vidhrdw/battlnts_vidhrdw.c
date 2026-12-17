@@ -1,4 +1,5 @@
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "vidhrdw/konamiic.h"
 
@@ -31,7 +32,7 @@ static void sprite_callback(int *code,int *color)
 	*color = 0;
 }
 
-WRITE_HANDLER( battlnts_spritebank_w )
+WRITE8_HANDLER( battlnts_spritebank_w )
 {
 	spritebank = 1024 * (data & 1);
 }
@@ -42,6 +43,7 @@ WRITE_HANDLER( battlnts_spritebank_w )
 
 ***************************************************************************/
 
+
 VIDEO_START( battlnts )
 {
 	layer_colorbase[0] = 0;
@@ -49,6 +51,9 @@ VIDEO_START( battlnts )
 
 	if (K007342_vh_start(0,tile_callback))
 		return 1;
+
+	state_save_register_int("battlnts_vid", 0, "spritebank", &spritebank);
+	state_save_register_INT32("battlnts_vid", 0, "layer_colorbase", (INT32 *)layer_colorbase, 2);
 
 	if (K007420_vh_start(1,sprite_callback))
 		return 1;

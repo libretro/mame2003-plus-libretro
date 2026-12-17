@@ -1,4 +1,5 @@
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 
@@ -6,6 +7,15 @@ data16_t *gotcha_fgvideoram,*gotcha_bgvideoram;
 
 static struct tilemap *fg_tilemap,*bg_tilemap;
 static int banksel,gfxbank[4];
+static data16_t gotcha_scroll[4];
+
+static void gotcha_postload(void)
+{
+	tilemap_set_scrollx(fg_tilemap,0,gotcha_scroll[0]);
+	tilemap_set_scrolly(fg_tilemap,0,gotcha_scroll[1]);
+	tilemap_set_scrollx(bg_tilemap,0,gotcha_scroll[2]);
+	tilemap_set_scrolly(bg_tilemap,0,gotcha_scroll[3]);
+}
 
 
 /***************************************************************************
@@ -19,7 +29,7 @@ UINT32 gotcha_tilemap_scan(UINT32 col,UINT32 row,UINT32 num_cols,UINT32 num_rows
 	return (col & 0x1f) | (row << 5) | ((col & 0x20) << 5);
 }
 
-static INLINE void get_tile_info(int tile_index,data16_t *vram,int color_offs)
+INLINE void get_tile_info(int tile_index,data16_t *vram,int color_offs)
 {
 	data16_t data = vram[tile_index];
 	int code = (data & 0x3ff) | (gfxbank[(data & 0x0c00) >> 10] << 10);
@@ -50,6 +60,11 @@ VIDEO_START( gotcha )
 
 	tilemap_set_scrolldx(fg_tilemap,-1,0);
 	tilemap_set_scrolldx(bg_tilemap,-5,0);
+
+	state_save_register_int("gotcha", 0, "banksel", &banksel);
+	state_save_register_INT32("gotcha", 0, "gfxbank", (INT32 *)gfxbank, 4);
+	state_save_register_UINT16("gotcha", 0, "scroll", gotcha_scroll, 4);
+	state_save_register_func_postload(gotcha_postload);
 
 	return 0;
 }
@@ -91,15 +106,14 @@ WRITE16_HANDLER( gotcha_gfxbank_w )
 
 WRITE16_HANDLER( gotcha_scroll_w )
 {
-	static data16_t scroll[4];
-	COMBINE_DATA(&scroll[offset]);
+	COMBINE_DATA(&gotcha_scroll[offset]);
 
 	switch (offset)
 	{
-		case 0: tilemap_set_scrollx(fg_tilemap,0,scroll[0]); break;
-		case 1: tilemap_set_scrolly(fg_tilemap,0,scroll[1]); break;
-		case 2: tilemap_set_scrollx(bg_tilemap,0,scroll[2]); break;
-		case 3: tilemap_set_scrolly(bg_tilemap,0,scroll[3]); break;
+		case 0: tilemap_set_scrollx(fg_tilemap,0,gotcha_scroll[0]); break;
+		case 1: tilemap_set_scrolly(fg_tilemap,0,gotcha_scroll[1]); break;
+		case 2: tilemap_set_scrollx(bg_tilemap,0,gotcha_scroll[2]); break;
+		case 3: tilemap_set_scrolly(bg_tilemap,0,gotcha_scroll[3]); break;
 	}
 }
 

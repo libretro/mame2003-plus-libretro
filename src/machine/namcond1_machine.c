@@ -10,6 +10,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "cpu/m6809/m6809.h"
 #include "namcond1.h"
 
@@ -19,6 +20,9 @@ static UINT8 namcond1_h8_irq5_enabled;
 static UINT8 coin_state;
 static UINT8 coin_count[4];
 int namcond1_gfxbank;
+static UINT8 plyr1 = 0, plyr2 = 0;
+
+extern data16_t *namcond1_shared_ram;
 
 MACHINE_INIT( namcond1 )
 {
@@ -45,6 +49,13 @@ MACHINE_INIT( namcond1 )
     coin_state = 0;
     coin_count[0] = coin_count[1] =
     coin_count[2] = coin_count[3] = 0;
+
+    state_save_register_UINT16("namcond1", 0, "shared_ram", namcond1_shared_ram, 0x10000/2);
+    state_save_register_UINT8("namcond1", 0, "h8_irq5_enabled", &namcond1_h8_irq5_enabled, 1);
+    state_save_register_UINT8("namcond1", 0, "coin_state", &coin_state, 1);
+    state_save_register_UINT8("namcond1", 0, "coin_count", coin_count, 4);
+    state_save_register_UINT8("namcond1", 0, "plyr1", &plyr1, 1);
+    state_save_register_UINT8("namcond1", 0, "plyr2", &plyr2, 1);
 }
 
 /* instance of the shared ram pointer*/
@@ -52,7 +63,6 @@ data16_t *namcond1_shared_ram;
 
 READ16_HANDLER( namcond1_shared_ram_r )
 {
-    static UINT8 plyr1 = 0, plyr2 = 0;
 
     data16_t data;
 	UINT8 poll_coins;

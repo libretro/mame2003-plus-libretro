@@ -6,6 +6,7 @@
 
 ***************************************************************************/
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 static int tilebank=0;
 
@@ -17,12 +18,12 @@ UINT8 *ladyfrog_scrlram;
 UINT8 *ladyfrog_spriteram;
 extern UINT8 *ladyfrog_sharedram;
 
-WRITE_HANDLER(ladyfrog_spriteram_w)
+WRITE8_HANDLER(ladyfrog_spriteram_w)
 {
 	ladyfrog_spriteram[offset]=data;
 }
 
-READ_HANDLER(ladyfrog_spriteram_r)
+READ8_HANDLER(ladyfrog_spriteram_r)
 {
 	return ladyfrog_spriteram[offset];
 }
@@ -39,18 +40,18 @@ static void get_tile_info(int tile_index)
 			)
 }
 
-WRITE_HANDLER( ladyfrog_videoram_w )
+WRITE8_HANDLER( ladyfrog_videoram_w )
 {
 	videoram[offset] = data;
 	tilemap_mark_tile_dirty(tilemap,offset>>1);
 }
 
-READ_HANDLER( ladyfrog_videoram_r )
+READ8_HANDLER( ladyfrog_videoram_r )
 {
 	return videoram[offset];
 }
 
-WRITE_HANDLER( ladyfrog_palette_w )
+WRITE8_HANDLER( ladyfrog_palette_w )
 {
 	if (offset & 0x100)
 		paletteram_xxxxBBBBGGGGRRRR_split2_w((offset & 0xff) + (palette_bank << 8),data);
@@ -58,7 +59,7 @@ WRITE_HANDLER( ladyfrog_palette_w )
 		paletteram_xxxxBBBBGGGGRRRR_split1_w((offset & 0xff) + (palette_bank << 8),data);
 }
 
-READ_HANDLER( ladyfrog_palette_r )
+READ8_HANDLER( ladyfrog_palette_r )
 {
 	if (offset & 0x100)
 		return paletteram_2[ (offset & 0xff) + (palette_bank << 8) ];
@@ -66,30 +67,30 @@ READ_HANDLER( ladyfrog_palette_r )
 		return paletteram  [ (offset & 0xff) + (palette_bank << 8) ];
 }
 
-WRITE_HANDLER( ladyfrog_gfxctrl_w )
+WRITE8_HANDLER( ladyfrog_gfxctrl_w )
 {
 	palette_bank = (data & 0x20) >> 5;
 
 }
 
-WRITE_HANDLER( ladyfrog_gfxctrl2_w )
+WRITE8_HANDLER( ladyfrog_gfxctrl2_w )
 {
 	tilebank=((data & 0x18) >> 3)^3;
 	tilemap_mark_all_tiles_dirty( tilemap );
 }
 
 
-READ_HANDLER( ladyfrog_gfxctrl_r )
+READ8_HANDLER( ladyfrog_gfxctrl_r )
 {
 		return 	gfxctrl;
 }
 
-READ_HANDLER( ladyfrog_scrlram_r )
+READ8_HANDLER( ladyfrog_scrlram_r )
 {
 	return ladyfrog_scrlram[offset];
 }
 
-WRITE_HANDLER( ladyfrog_scrlram_w )
+WRITE8_HANDLER( ladyfrog_scrlram_w )
 {
 	ladyfrog_scrlram[offset] = data;
 	tilemap_set_scrolly(tilemap, offset, data );
@@ -132,6 +133,15 @@ void ladyfrog_draw_sprites(struct mame_bitmap *bitmap, const struct rectangle *c
 
 }
 
+static void ladyfrog_postload(void)
+{
+	int offs;
+	for (offs = 0; offs < 32; offs++)
+		tilemap_set_scrolly(tilemap, offs, ladyfrog_scrlram[offs]);
+}
+
+void ladyfrog_driver_register_state(void);
+
 VIDEO_START( ladyfrog )
 {
   ladyfrog_spriteram = auto_malloc (160);
@@ -141,6 +151,15 @@ VIDEO_START( ladyfrog )
   paletteram_2 = auto_malloc(0x200);
   tilemap_set_scroll_cols(tilemap,32);
   tilemap_set_scrolldy( tilemap,   15, 15 );
+
+  state_save_register_UINT8("ladyfrog", 0, "spriteram", ladyfrog_spriteram, 160);
+  state_save_register_UINT8("ladyfrog", 0, "paletteram", paletteram, 0x200);
+  state_save_register_UINT8("ladyfrog", 0, "paletteram_2", paletteram_2, 0x200);
+  state_save_register_int("ladyfrog", 0, "tilebank", &tilebank);
+  state_save_register_int("ladyfrog", 0, "palette_bank", &palette_bank);
+  state_save_register_int("ladyfrog", 0, "gfxctrl", &gfxctrl);
+  state_save_register_func_postload(ladyfrog_postload);
+  ladyfrog_driver_register_state();
   return 0;
 
 }

@@ -141,6 +141,8 @@ Changes:
 #include "cpu/s2650/s2650.h"
 #include "cpu/m6502/m6502.h"
 #include "machine/eeprom.h"
+#include "machine/8257dma.h"
+#include "state.h"
 
 /*************************************
  *
@@ -148,7 +150,6 @@ Changes:
  *
  *************************************/
 
-static int banks = 99;
 
 static struct EEPROM_interface braze_eeprom_intf =
 {
@@ -173,31 +174,18 @@ NVRAM_HANDLER( braze )
 	}
 }
 
-static READ_HANDLER( braze_eeprom_r )
+static READ8_HANDLER( braze_eeprom_r )
 {
 	return EEPROM_read_bit();
 }
 
-static WRITE_HANDLER( braze_a15_w )
+static WRITE8_HANDLER( braze_a15_w )
 {
-      
-		banks = data & 1;
-		//printf("banks:%d\n",banks);
-
-		if(banks)
-		{
-			cpu_setbank(1, memory_region(REGION_USER1) + 0x18000);
-			cpu_setbank(2, memory_region(REGION_USER1) + 0x18000);
-		}
-		else
-		{
-			cpu_setbank(1, memory_region(REGION_USER1) + 0x10000);
-			cpu_setbank(2, memory_region(REGION_USER1) + 0x10000);
-		}
-	
+	memory_set_bank(1, data & 1);
+	memory_set_bank(2, data & 1);
 }
 
-static WRITE_HANDLER( braze_eeprom_w )
+static WRITE8_HANDLER( braze_eeprom_w )
 {
 	EEPROM_write_bit(data & 0x01);
 	EEPROM_set_cs_line(data & 0x04 ? CLEAR_LINE : ASSERT_LINE);
@@ -231,24 +219,24 @@ static int t[2] = { 1,1 };
 #define ACTIVELOW_PORT_BIT(P,A,D)   ((P & (~(1 << A))) | ((D ^ 1) << A))
 
 
-WRITE_HANDLER( dkong_sh_sound3_w )     { p[2] = ACTIVELOW_PORT_BIT(p[2],5,data); }
-WRITE_HANDLER( dkong_sh_sound4_w )    { t[1] = ~data & 1; }
-WRITE_HANDLER( dkong_sh_sound5_w )    { t[0] = ~data & 1; }
-WRITE_HANDLER( dkong_sh_tuneselect_w ) { soundlatch_w(offset,data ^ 0x0f); }
+WRITE8_HANDLER( dkong_sh_sound3_w )     { p[2] = ACTIVELOW_PORT_BIT(p[2],5,data); }
+WRITE8_HANDLER( dkong_sh_sound4_w )    { t[1] = ~data & 1; }
+WRITE8_HANDLER( dkong_sh_sound5_w )    { t[0] = ~data & 1; }
+WRITE8_HANDLER( dkong_sh_tuneselect_w ) { soundlatch_w(offset,data ^ 0x0f); }
 
-WRITE_HANDLER( dkongjr_sh_test6_w )      { p[2] = ACTIVELOW_PORT_BIT(p[2],6,data); }
-WRITE_HANDLER( dkongjr_sh_test5_w )      { p[2] = ACTIVELOW_PORT_BIT(p[2],5,data); }
-WRITE_HANDLER( dkongjr_sh_test4_w )      { p[2] = ACTIVELOW_PORT_BIT(p[2],4,data); }
-WRITE_HANDLER( dkongjr_sh_tuneselect_w ) { soundlatch_w(offset,data); }
+WRITE8_HANDLER( dkongjr_sh_test6_w )      { p[2] = ACTIVELOW_PORT_BIT(p[2],6,data); }
+WRITE8_HANDLER( dkongjr_sh_test5_w )      { p[2] = ACTIVELOW_PORT_BIT(p[2],5,data); }
+WRITE8_HANDLER( dkongjr_sh_test4_w )      { p[2] = ACTIVELOW_PORT_BIT(p[2],4,data); }
+WRITE8_HANDLER( dkongjr_sh_tuneselect_w ) { soundlatch_w(offset,data); }
 
-READ_HANDLER( hunchbks_mirror_r );
-WRITE_HANDLER( hunchbks_mirror_w );
+READ8_HANDLER( hunchbks_mirror_r );
+WRITE8_HANDLER( hunchbks_mirror_w );
 
-static READ_HANDLER( dkong_sh_p1_r )   { return p[1]; }
-static READ_HANDLER( dkong_sh_p2_r )   { return p[2]; }
-static READ_HANDLER( dkong_sh_t0_r )   { return t[0]; }
-static READ_HANDLER( dkong_sh_t1_r )   { return t[1]; }
-static READ_HANDLER( dkong_sh_tune_r )
+static READ8_HANDLER( dkong_sh_p1_r )   { return p[1]; }
+static READ8_HANDLER( dkong_sh_p2_r )   { return p[2]; }
+static READ8_HANDLER( dkong_sh_t0_r )   { return t[0]; }
+static READ8_HANDLER( dkong_sh_t1_r )   { return t[1]; }
+static READ8_HANDLER( dkong_sh_tune_r )
 {
 	UINT8 *SND = memory_region(REGION_CPU2);
 	if (page & 0x40)
@@ -262,8 +250,8 @@ static READ_HANDLER( dkong_sh_tune_r )
 }
 
 MACHINE_INIT( strtheat );
-READ_HANDLER( strtheat_decrypt_rom );
-/*WRITE_HANDLER( strtheat_writeport );*/
+READ8_HANDLER( strtheat_decrypt_rom );
+/*WRITE8_HANDLER( strtheat_writeport );*/
 
 
 #include <math.h>
@@ -273,7 +261,7 @@ static int decay;
 
 #define TSTEP 0.001
 
-static WRITE_HANDLER( dkong_sh_p1_w )
+static WRITE8_HANDLER( dkong_sh_p1_w )
 {
 	envelope=exp(-tt);
 	DAC_data_w(0,(int)(data*envelope));
@@ -281,7 +269,7 @@ static WRITE_HANDLER( dkong_sh_p1_w )
 	else tt=0;
 }
 
-static WRITE_HANDLER( dkong_sh_p2_w )
+static WRITE8_HANDLER( dkong_sh_p2_w )
 {
 	/*   If P2.Bit7 -> is apparently an external signal decay or other output control
 	 *   If P2.Bit6 -> activates the external compressed sample ROM
@@ -296,259 +284,249 @@ static WRITE_HANDLER( dkong_sh_p2_w )
 }
 
 
-static READ_HANDLER( dkong_in2_r )
+static READ8_HANDLER( dkong_in2_r )
 {
 	return input_port_2_r(offset) | (mcustatus << 6);
 }
 
 
-static READ_HANDLER( dkremix_in2_r )
-{
-	if (offset==0 && cpu_getcurrentframe()==4)
-	{
-		return 0x80;
-	}
+static UINT8 dma_latch;
 
-	return input_port_2_r(offset) | (mcustatus << 6);
+static READ8_HANDLER( dkong_dma_mem_r )   { return program_read_byte_8(offset); }
+static WRITE8_HANDLER( dkong_dma_mem_w )  { program_write_byte_8(offset, data); }
+static READ8_HANDLER( p8257_ctl_r )       { return dma_latch; }
+static WRITE8_HANDLER( p8257_ctl_w )      { dma_latch = data; }
+
+static WRITE8_HANDLER( dkong_p8257_drq_w )
+{
+	dma8257_drq_w(0, 0, data & 1);
+	dma8257_drq_w(0, 1, data & 1);
+	dma8257_update(0);
 }
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x5fff, MRA_ROM },	/* DK: 0000-3fff */
-	{ 0x6000, 0x6fff, MRA_RAM },	/* including sprites RAM */
-	{ 0x7400, 0x77ff, MRA_RAM },	/* video RAM */
-	{ 0x7c00, 0x7c00, input_port_0_r },	/* IN0 */
-	{ 0x7c80, 0x7c80, input_port_1_r },	/* IN1 */
-	{ 0x7d00, 0x7d00, dkong_in2_r },	/* IN2/DSW2 */
-	{ 0x7d80, 0x7d80, input_port_3_r },	/* DSW1 */
-	{ 0x8000, 0x9fff, MRA_ROM },	/* DK3 and bootleg DKjr only */
-	{ 0xb000, 0xbfff, MRA_ROM },	/* Pest Place only */
-	{ 0xd000, 0xdfff, MRA_ROM },	/* DK3 bootleg only */
-MEMORY_END
+static struct dma8257_interface dkong_dma8257_interface =
+{
+	0, 3072000,
+	dkong_dma_mem_r, dkong_dma_mem_w,
+	{ 0, p8257_ctl_r, 0, 0 },
+	{ p8257_ctl_w, 0, 0, 0 },
+	0,
+	1
+};
 
-static MEMORY_READ_START( dkong2_readmem )
-	{ 0x0000, 0x5fff, MRA_BANK1 },	/* DK: 0000-3fff */
-	{ 0x6000, 0x6fff, MRA_RAM },	/* including sprites RAM */
-	{ 0x7400, 0x77ff, MRA_RAM },	/* video RAM */
-	{ 0x7c00, 0x7c00, input_port_0_r },	/* IN0 */
-	{ 0x7c80, 0x7c80, input_port_1_r },	/* IN1 */
-	{ 0x7d00, 0x7d00, dkong_in2_r },	/* IN2/DSW2 */
-	{ 0x7d80, 0x7d80, input_port_3_r },	/* DSW1 */
-	{ 0x8000, 0xffff, MRA_BANK2 },	/* DK3 and bootleg DKjr only */
-	{ 0xc800, 0xc800, braze_eeprom_r },
-MEMORY_END
+static void dkong_dma_init(void)
+{
+	dma_latch = 0;
+	state_save_register_UINT8("dkong", 0, "dma_latch", &dma_latch, 1);
+	dma8257_init(0, &dkong_dma8257_interface);
+}
 
-static MEMORY_READ_START( dkremix_readmem )
-	{ 0x0000, 0x5fff, MRA_BANK1 },	/* DK: 0000-3fff */
-	{ 0x6000, 0x6fff, MRA_RAM },	/* including sprites RAM */
-	{ 0x7400, 0x77ff, MRA_RAM },	/* video RAM */
-	{ 0x7c00, 0x7c00, input_port_0_r },	/* IN0 */
-	{ 0x7c80, 0x7c80, input_port_1_r },	/* IN1 */
-	{ 0x7d00, 0x7d00, dkremix_in2_r },	/* IN2/DSW2 */
-	{ 0x7d80, 0x7d80, input_port_3_r },	/* DSW1 */
-	{ 0x8000, 0xffff, MRA_BANK2 },	/* DK3 and bootleg DKjr only */
-	{ 0xc800, 0xc800, braze_eeprom_r },
-MEMORY_END
+static MACHINE_INIT( dkong )
+{
+	dkong_dma_init();
+}
 
-static MEMORY_READ_START( dkong3_readmem )
-	{ 0x0000, 0x5fff, MRA_ROM },	/* DK: 0000-3fff */
-	{ 0x6000, 0x6fff, MRA_RAM },	/* including sprites RAM */
-	{ 0x7400, 0x77ff, MRA_RAM },	/* video RAM */
-	{ 0x7c00, 0x7c00, input_port_0_r },	/* IN0 */
-	{ 0x7c80, 0x7c80, input_port_1_r },	/* IN1 */
-	{ 0x7d00, 0x7d00, input_port_2_r },	/* IN2/DSW2 */
-	{ 0x7d80, 0x7d80, input_port_3_r },	/* DSW1 */
-	{ 0x8000, 0x9fff, MRA_ROM },	/* DK3 and bootleg DKjr only */
-MEMORY_END
+static MACHINE_INIT( strtheat_dk )
+{
+	machine_init_strtheat();
+	dkong_dma_init();
+}
 
+static ADDRESS_MAP_START( radarscp_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x5fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* DK: 0000-3fff */
+	AM_RANGE(0x6000, 0x6fff) AM_READ(MRA8_RAM)	/* including sprites RAM */
+	AM_RANGE(0x6000, 0x68ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x6900, 0x6a7f) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x6a80, 0x6fcf) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x7000, 0x73ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x7400, 0x77ff) AM_READWRITE(MRA8_RAM, dkong_videoram_w) AM_BASE(&videoram)	/* video RAM */
+	AM_RANGE(0x7800, 0x780f) AM_READWRITE(dma8257_0_r, dma8257_0_w)	/* P8257 control registers */
+	AM_RANGE(0x7c00, 0x7c00) AM_READWRITE(input_port_0_r, dkong_sh_tuneselect_w)	/* IN0 */
+	AM_RANGE(0x7c80, 0x7c80) AM_READWRITE(input_port_1_r, radarscp_grid_color_w)	/* IN1 */
+	AM_RANGE(0x7d00, 0x7d00) AM_READ(dkong_in2_r)	/* IN2/DSW2 */
+	AM_RANGE(0x7d00, 0x7d02) AM_WRITE(dkong_sh1_w)	/* walk/jump/boom sample trigger */
+	AM_RANGE(0x7d03, 0x7d03) AM_WRITE(dkong_sh_sound3_w)
+	AM_RANGE(0x7d04, 0x7d04) AM_WRITE(dkong_sh_sound4_w)
+	AM_RANGE(0x7d05, 0x7d05) AM_WRITE(dkong_sh_sound5_w)
+	AM_RANGE(0x7d80, 0x7d80) AM_READWRITE(input_port_3_r, dkong_sh_w)	/* DSW1 */
+	AM_RANGE(0x7d81, 0x7d81) AM_WRITE(radarscp_grid_enable_w)
+	AM_RANGE(0x7d82, 0x7d82) AM_WRITE(dkong_flipscreen_w)
+	AM_RANGE(0x7d83, 0x7d83) AM_WRITE(dkong_spritebank_w)
+	AM_RANGE(0x7d84, 0x7d84) AM_WRITE(interrupt_enable_w)
+	AM_RANGE(0x7d85, 0x7d85) AM_WRITE(dkong_p8257_drq_w)
+	AM_RANGE(0x7d86, 0x7d87) AM_WRITE(dkong_palettebank_w)
+	AM_RANGE(0x8000, 0x9fff) AM_READ(MRA8_ROM)	/* DK3 and bootleg DKjr only */
+	AM_RANGE(0xb000, 0xbfff) AM_READ(MRA8_ROM)	/* Pest Place only */
+	AM_RANGE(0xd000, 0xdfff) AM_READ(MRA8_ROM)	/* DK3 bootleg only */
+	AM_RANGE(0x7d06, 0x7d7f) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( radarscp_writemem )
-	{ 0x0000, 0x5fff, MWA_ROM },
-	{ 0x6000, 0x68ff, MWA_RAM },
-	{ 0x6900, 0x6a7f, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0x6a80, 0x6fcf, MWA_RAM },
-	{ 0x7000, 0x73ff, MWA_RAM },    /* ???? */
-	{ 0x7400, 0x77ff, dkong_videoram_w, &videoram },
-	{ 0x7800, 0x780f, MWA_NOP },	/* ???? */
-	{ 0x7c00, 0x7c00, dkong_sh_tuneselect_w },
-	{ 0x7c80, 0x7c80, radarscp_grid_color_w },
-	{ 0x7d00, 0x7d02, dkong_sh1_w },	/* walk/jump/boom sample trigger */
-	{ 0x7d03, 0x7d03, dkong_sh_sound3_w },
-	{ 0x7d04, 0x7d04, dkong_sh_sound4_w },
-	{ 0x7d05, 0x7d05, dkong_sh_sound5_w },
-	{ 0x7d80, 0x7d80, dkong_sh_w },
-	{ 0x7d81, 0x7d81, radarscp_grid_enable_w },
-	{ 0x7d82, 0x7d82, dkong_flipscreen_w },
-	{ 0x7d83, 0x7d83, MWA_RAM },
-	{ 0x7d84, 0x7d84, interrupt_enable_w },
-	{ 0x7d85, 0x7d85, MWA_NOP },
-	{ 0x7d86, 0x7d87, dkong_palettebank_w },
-MEMORY_END
-
-static MEMORY_WRITE_START( dkong_writemem )
-	{ 0x0000, 0x5fff, MWA_ROM },
-	{ 0x6000, 0x68ff, MWA_RAM },
-	{ 0x6900, 0x6a7f, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0x6a80, 0x6fff, MWA_RAM },
-	{ 0x7000, 0x73ff, MWA_RAM },    /* ???? */
-	{ 0x7400, 0x77ff, dkong_videoram_w, &videoram },
-	{ 0x7800, 0x7803, MWA_RAM },	/* ???? */
-	{ 0x7808, 0x7808, MWA_RAM },	/* ???? */
-	{ 0x7c00, 0x7c00, dkong_sh_tuneselect_w },
+static ADDRESS_MAP_START( dkong_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x5fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* DK: 0000-3fff */
+	AM_RANGE(0x6000, 0x6fff) AM_READ(MRA8_RAM)	/* including sprites RAM */
+	AM_RANGE(0x6000, 0x68ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x6900, 0x6a7f) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x6a80, 0x6fff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x7000, 0x73ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x7400, 0x77ff) AM_READWRITE(MRA8_RAM, dkong_videoram_w) AM_BASE(&videoram)	/* video RAM */
+	AM_RANGE(0x7800, 0x780f) AM_READWRITE(dma8257_0_r, dma8257_0_w)	/* P8257 control registers */
+	AM_RANGE(0x7c00, 0x7c00) AM_READWRITE(input_port_0_r, dkong_sh_tuneselect_w)	/* IN0 */
+	AM_RANGE(0x7c80, 0x7c80) AM_READ(input_port_1_r)	/* IN1 */
+	AM_RANGE(0x7d00, 0x7d00) AM_READ(dkong_in2_r)	/* IN2/DSW2 */
 /*	{ 0x7c80, 0x7c80,  },*/
-	{ 0x7d00, 0x7d02, dkong_sh1_w },	/* walk/jump/boom sample trigger */
-	{ 0x7d03, 0x7d03, dkong_sh_sound3_w },
-	{ 0x7d04, 0x7d04, dkong_sh_sound4_w },
-	{ 0x7d05, 0x7d05, dkong_sh_sound5_w },
-	{ 0x7d80, 0x7d80, dkong_sh_w },
-	{ 0x7d81, 0x7d81, MWA_RAM },	/* ???? */
-	{ 0x7d82, 0x7d82, dkong_flipscreen_w },
-	{ 0x7d83, 0x7d83, MWA_RAM },
-	{ 0x7d84, 0x7d84, interrupt_enable_w },
-	{ 0x7d85, 0x7d85, MWA_RAM },
-	{ 0x7d86, 0x7d87, dkong_palettebank_w },
-MEMORY_END
+	AM_RANGE(0x7d00, 0x7d02) AM_WRITE(dkong_sh1_w)	/* walk/jump/boom sample trigger */
+	AM_RANGE(0x7d03, 0x7d03) AM_WRITE(dkong_sh_sound3_w)
+	AM_RANGE(0x7d04, 0x7d04) AM_WRITE(dkong_sh_sound4_w)
+	AM_RANGE(0x7d05, 0x7d05) AM_WRITE(dkong_sh_sound5_w)
+	AM_RANGE(0x7d80, 0x7d80) AM_READWRITE(input_port_3_r, dkong_sh_w)	/* DSW1 */
+	AM_RANGE(0x7d81, 0x7d81) AM_WRITE(MWA8_RAM)	/* ???? */
+	AM_RANGE(0x7d82, 0x7d82) AM_WRITE(dkong_flipscreen_w)
+	AM_RANGE(0x7d83, 0x7d83) AM_WRITE(dkong_spritebank_w)
+	AM_RANGE(0x7d84, 0x7d84) AM_WRITE(interrupt_enable_w)
+	AM_RANGE(0x7d85, 0x7d85) AM_WRITE(dkong_p8257_drq_w)
+	AM_RANGE(0x7d86, 0x7d87) AM_WRITE(dkong_palettebank_w)
+	AM_RANGE(0x8000, 0x9fff) AM_READ(MRA8_ROM)	/* DK3 and bootleg DKjr only */
+	AM_RANGE(0xb000, 0xbfff) AM_READ(MRA8_ROM)	/* Pest Place only */
+	AM_RANGE(0xd000, 0xdfff) AM_READ(MRA8_ROM)	/* DK3 bootleg only */
+	AM_RANGE(0x7000, 0x73ff) AM_ROM
+	AM_RANGE(0x7810, 0x7bff) AM_RAM
+	AM_RANGE(0x7c01, 0x7c7f) AM_ROM
+	AM_RANGE(0x7c01, 0x7cff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x7c81, 0x7cff) AM_ROM
+	AM_RANGE(0x7d01, 0x7d7f) AM_ROM
+	AM_RANGE(0x7d06, 0x7d7f) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x7d81, 0x7fff) AM_ROM
+	AM_RANGE(0x7d88, 0xffff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xa000, 0xafff) AM_ROM
+	AM_RANGE(0xc000, 0xcfff) AM_ROM
+	AM_RANGE(0xe000, 0xffff) AM_ROM
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( dkong2_writemem )
-	{ 0x0000, 0x5fff, MWA_ROM },
-	{ 0x6000, 0x68ff, MWA_RAM },
-	{ 0x6900, 0x6a7f, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0x6a80, 0x6fff, MWA_RAM },
-	{ 0x7000, 0x73ff, MWA_RAM },    /* ???? */
-	{ 0x7400, 0x77ff, dkong_videoram_w, &videoram },
-	{ 0x7800, 0x7803, MWA_RAM },	/* ???? */
-	{ 0x7808, 0x7808, MWA_RAM },	/* ???? */
-	{ 0x7c00, 0x7c00, dkong_sh_tuneselect_w },
+static ADDRESS_MAP_START( dkong2_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x5fff) AM_READWRITE(MRA8_BANK1, MWA8_ROM)	/* DK: 0000-3fff */
+	AM_RANGE(0x6000, 0x6fff) AM_READ(MRA8_RAM)	/* including sprites RAM */
+	AM_RANGE(0x6000, 0x68ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x6900, 0x6a7f) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x6a80, 0x6fff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x7000, 0x73ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x7400, 0x77ff) AM_READWRITE(MRA8_RAM, dkong_videoram_w) AM_BASE(&videoram)	/* video RAM */
+	AM_RANGE(0x7800, 0x780f) AM_READWRITE(dma8257_0_r, dma8257_0_w)	/* P8257 control registers */
+	AM_RANGE(0x7c00, 0x7c00) AM_READWRITE(input_port_0_r, dkong_sh_tuneselect_w)	/* IN0 */
+	AM_RANGE(0x7c80, 0x7c80) AM_READ(input_port_1_r)	/* IN1 */
+	AM_RANGE(0x7d00, 0x7d00) AM_READ(dkong_in2_r)	/* IN2/DSW2 */
 /*	{ 0x7c80, 0x7c80,  },*/
-	{ 0x7d00, 0x7d02, dkong_sh1_w },	/* walk/jump/boom sample trigger */
-	{ 0x7d03, 0x7d03, dkong_sh_sound3_w },
-	{ 0x7d04, 0x7d04, dkong_sh_sound4_w },
-	{ 0x7d05, 0x7d05, dkong_sh_sound5_w },
-	{ 0x7d80, 0x7d80, dkong_sh_w },
-	{ 0x7d81, 0x7d81, MWA_RAM },	/* ???? */
-	{ 0x7d82, 0x7d82, dkong_flipscreen_w },
-	{ 0x7d83, 0x7d83, MWA_RAM },
-	{ 0x7d84, 0x7d84, interrupt_enable_w },
-	{ 0x7d85, 0x7d85, MWA_RAM },
-	{ 0x7d86, 0x7d87, dkong_palettebank_w },
-	{ 0xe000, 0xe000, braze_a15_w },
-	{ 0xc800, 0xc800, braze_eeprom_w },
-MEMORY_END
+	AM_RANGE(0x7d00, 0x7d02) AM_WRITE(dkong_sh1_w)	/* walk/jump/boom sample trigger */
+	AM_RANGE(0x7d03, 0x7d03) AM_WRITE(dkong_sh_sound3_w)
+	AM_RANGE(0x7d04, 0x7d04) AM_WRITE(dkong_sh_sound4_w)
+	AM_RANGE(0x7d05, 0x7d05) AM_WRITE(dkong_sh_sound5_w)
+	AM_RANGE(0x7d80, 0x7d80) AM_READWRITE(input_port_3_r, dkong_sh_w)	/* DSW1 */
+	AM_RANGE(0x7d81, 0x7d81) AM_WRITE(MWA8_RAM)	/* ???? */
+	AM_RANGE(0x7d82, 0x7d82) AM_WRITE(dkong_flipscreen_w)
+	AM_RANGE(0x7d83, 0x7d83) AM_WRITE(dkong_spritebank_w)
+	AM_RANGE(0x7d84, 0x7d84) AM_WRITE(interrupt_enable_w)
+	AM_RANGE(0x7d85, 0x7d85) AM_WRITE(dkong_p8257_drq_w)
+	AM_RANGE(0x7d86, 0x7d87) AM_WRITE(dkong_palettebank_w)
+	AM_RANGE(0x8000, 0xffff) AM_READ(MRA8_BANK2)	/* DK3 and bootleg DKjr only */
+	AM_RANGE(0xe000, 0xe000) AM_WRITE(braze_a15_w)
+	AM_RANGE(0xc800, 0xc800) AM_READWRITE(braze_eeprom_r, braze_eeprom_w)
+	AM_RANGE(0x7000, 0x73ff) AM_ROM
+	AM_RANGE(0x7810, 0x7bff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x7d06, 0x7d7f) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( hunchbkd_readmem )
-	{ 0x0000, 0x0fff, MRA_ROM },
-	{ 0x1400, 0x1400, input_port_0_r },		/* IN0 */
-	{ 0x1480, 0x1480, input_port_1_r },		/* IN1 */
-	{ 0x1500, 0x1500, input_port_2_r },		/* IN2/DSW2 */
+static ADDRESS_MAP_START( hunchbkd_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x1400, 0x1400) AM_READWRITE(input_port_0_r, dkong_sh_tuneselect_w)	/* IN0 */
+	AM_RANGE(0x1480, 0x1480) AM_READWRITE(input_port_1_r, dkongjr_gfxbank_w)	/* IN1 */
+	AM_RANGE(0x1500, 0x1500) AM_READ(input_port_2_r)		/* IN2/DSW2 */
 /*	{ 0x1507, 0x1507, herbiedk_iack_r },  	  Clear Int */
-	{ 0x1580, 0x1580, input_port_3_r },		/* DSW1 */
-	{ 0x1600, 0x1bff, MRA_RAM },			/* video RAM */
-	{ 0x1c00, 0x1fff, MRA_RAM },
-	{ 0x2000, 0x2fff, MRA_ROM },
-	{ 0x3000, 0x3fff, hunchbks_mirror_r },
-	{ 0x4000, 0x4fff, MRA_ROM },
-	{ 0x5000, 0x5fff, hunchbks_mirror_r },
-	{ 0x6000, 0x6fff, MRA_ROM },
-	{ 0x7000, 0x7fff, hunchbks_mirror_r },
-MEMORY_END
+	AM_RANGE(0x1580, 0x1580) AM_READWRITE(input_port_3_r, dkong_sh_w)	/* DSW1 */
+	AM_RANGE(0x1582, 0x1582) AM_WRITE(dkong_flipscreen_w)
+	AM_RANGE(0x1584, 0x1584) AM_WRITE(MWA8_RAM)			/* Possibly still interupt enable */
+	AM_RANGE(0x1585, 0x1585) AM_WRITE(MWA8_RAM)			/* written a lot - every int */
+	AM_RANGE(0x1586, 0x1587) AM_WRITE(dkong_palettebank_w)
+	AM_RANGE(0x1600, 0x1bff) AM_READ(MRA8_RAM)			/* video RAM */
+	AM_RANGE(0x1600, 0x17ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x1800, 0x1bff) AM_WRITE(dkong_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0x1c00, 0x1fff) AM_RAM
+	AM_RANGE(0x2000, 0x2fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x3000, 0x3fff) AM_READWRITE(hunchbks_mirror_r, hunchbks_mirror_w)
+	AM_RANGE(0x4000, 0x4fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x5000, 0x5fff) AM_READWRITE(hunchbks_mirror_r, hunchbks_mirror_w)
+	AM_RANGE(0x6000, 0x6fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x7000, 0x7fff) AM_READWRITE(hunchbks_mirror_r, hunchbks_mirror_w)
+	AM_RANGE(0x1000, 0x13ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x1401, 0x147f) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x1481, 0x157f) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x1501, 0x157f) AM_ROM
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( hunchbkd_writemem )
-	{ 0x0000, 0x0fff, MWA_ROM },
-	{ 0x1400, 0x1400, dkong_sh_tuneselect_w },
-	{ 0x1480, 0x1480, dkongjr_gfxbank_w },
-	{ 0x1580, 0x1580, dkong_sh_w },
-	{ 0x1582, 0x1582, dkong_flipscreen_w },
-	{ 0x1584, 0x1584, MWA_RAM },			/* Possibly still interupt enable */
-	{ 0x1585, 0x1585, MWA_RAM },			/* written a lot - every int */
-	{ 0x1586, 0x1587, dkong_palettebank_w },
-	{ 0x1600, 0x17ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0x1800, 0x1bff, dkong_videoram_w, &videoram },
-	{ 0x1C00, 0x1fff, MWA_RAM },
-	{ 0x2000, 0x2fff, MWA_ROM },
-	{ 0x3000, 0x3fff, hunchbks_mirror_w },
-	{ 0x4000, 0x4fff, MWA_ROM },
-	{ 0x5000, 0x5fff, hunchbks_mirror_w },
-	{ 0x6000, 0x6fff, MWA_ROM },
-	{ 0x7000, 0x7fff, hunchbks_mirror_w },
-MEMORY_END
-
-static MEMORY_READ_START( strtheat_readmem )
-	{ 0x0000, 0x3fff, MRA_BANK1 },	/* DK: 0000-3fff */
-	{ 0x6000, 0x6fff, MRA_RAM },	/* including sprites RAM */
-	{ 0x7400, 0x77ff, MRA_RAM },	/* video RAM */
-	{ 0x7c00, 0x7c00, input_port_0_r },	/* IN0 */
-	{ 0x7c80, 0x7c80, input_port_1_r },	/* IN1 */
-	{ 0x7d00, 0x7d00, dkong_in2_r },	/* IN2/DSW2 */
-	{ 0x7d80, 0x7d80, input_port_3_r },	/* DSW1 */
-	{ 0x8000, 0x9fff, MRA_ROM },	/* DK3 and bootleg DKjr only */
-MEMORY_END
-
-static MEMORY_WRITE_START( strtheat_writemem )
-	{ 0x0000, 0x5fff, MWA_ROM },
-	{ 0x6000, 0x61ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0x6200, 0x6a7f, MWA_RAM },
-	{ 0x6a80, 0x6fff, MWA_RAM },
-	{ 0x7000, 0x73ff, MWA_RAM },    /* ???? */
-	{ 0x7400, 0x77ff, dkong_videoram_w, &videoram  },
-	{ 0x7800, 0x7803, MWA_RAM },	/* ???? */
-	{ 0x7808, 0x7808, MWA_RAM },	/* ???? */
-	{ 0x7c00, 0x7c00, dkong_sh_tuneselect_w },
+static ADDRESS_MAP_START( strtheat_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x3fff) AM_READ(MRA8_BANK1)	/* DK: 0000-3fff */
+	AM_RANGE(0x0000, 0x5fff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x6000, 0x6fff) AM_READ(MRA8_RAM)	/* including sprites RAM */
+	AM_RANGE(0x6000, 0x61ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x6200, 0x6a7f) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x6a80, 0x6fff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x7000, 0x73ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x7400, 0x77ff) AM_READWRITE(MRA8_RAM, dkong_videoram_w) AM_BASE(&videoram)	/* video RAM */
+	AM_RANGE(0x7800, 0x780f) AM_READWRITE(dma8257_0_r, dma8257_0_w)	/* P8257 control registers */
+	AM_RANGE(0x7c00, 0x7c00) AM_READWRITE(input_port_0_r, dkong_sh_tuneselect_w)	/* IN0 */
+	AM_RANGE(0x7c80, 0x7c80) AM_READ(input_port_1_r)	/* IN1 */
+	AM_RANGE(0x7d00, 0x7d00) AM_READ(dkong_in2_r)	/* IN2/DSW2 */
 /*	{ 0x7c80, 0x7c80,  },*/
-	{ 0x7d00, 0x7d02, dkong_sh1_w },	/* walk/jump/boom sample trigger */
-	{ 0x7d03, 0x7d03, dkong_sh_sound3_w },
-	{ 0x7d04, 0x7d04, dkong_sh_sound4_w },
-	{ 0x7d05, 0x7d05, dkong_sh_sound5_w },
-	{ 0x7d80, 0x7d80, dkong_sh_w },
-	{ 0x7d81, 0x7d81, MWA_RAM },	/* ???? */
-	{ 0x7d82, 0x7d82, dkong_flipscreen_w },
-	{ 0x7d83, 0x7d83, MWA_RAM },
-	{ 0x7d84, 0x7d84, interrupt_enable_w },
-	{ 0x7d85, 0x7d85, MWA_RAM },
-	{ 0x7d86, 0x7d87, dkong_palettebank_w },
-MEMORY_END
+	AM_RANGE(0x7d00, 0x7d02) AM_WRITE(dkong_sh1_w)	/* walk/jump/boom sample trigger */
+	AM_RANGE(0x7d03, 0x7d03) AM_WRITE(dkong_sh_sound3_w)
+	AM_RANGE(0x7d04, 0x7d04) AM_WRITE(dkong_sh_sound4_w)
+	AM_RANGE(0x7d05, 0x7d05) AM_WRITE(dkong_sh_sound5_w)
+	AM_RANGE(0x7d80, 0x7d80) AM_READWRITE(input_port_3_r, dkong_sh_w)	/* DSW1 */
+	AM_RANGE(0x7d81, 0x7d81) AM_WRITE(MWA8_RAM)	/* ???? */
+	AM_RANGE(0x7d82, 0x7d82) AM_WRITE(dkong_flipscreen_w)
+	AM_RANGE(0x7d83, 0x7d83) AM_WRITE(dkong_spritebank_w)
+	AM_RANGE(0x7d84, 0x7d84) AM_WRITE(interrupt_enable_w)
+	AM_RANGE(0x7d85, 0x7d85) AM_WRITE(dkong_p8257_drq_w)
+	AM_RANGE(0x7d86, 0x7d87) AM_WRITE(dkong_palettebank_w)
+	AM_RANGE(0x8000, 0x9fff) AM_READ(MRA8_ROM)	/* DK3 and bootleg DKjr only */
+	AM_RANGE(0x7d06, 0x7d7f) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( jammin_readmem )
-	{ 0x0000, 0x3fff, MRA_ROM },	/* DK: 0000-3fff */
-	{ 0x4000, 0x4001, YM2151_status_port_0_r },
-	{ 0x5000, 0x50ff, MRA_RAM }, // might be open bus for 'random' reads based on source?
-	{ 0x6000, 0x6fff, MRA_RAM },	/* including sprites RAM */
-	{ 0x7400, 0x77ff, MRA_RAM },	/* video RAM */
-	{ 0x7c00, 0x7c00, input_port_0_r },	/* IN0 */
-	{ 0x7c80, 0x7c80, input_port_1_r },	/* IN1 */
-	{ 0x7d07, 0x7d07, input_port_2_r },	/* IN2/DSW2 */
-	{ 0x7d80, 0x7d80, input_port_3_r },	/* DSW1 */
-	{ 0x8000, 0x9fff, MRA_ROM },	/* DK3 and bootleg DKjr only */
-	{ 0xb000, 0xbfff, MRA_ROM },	/* Pest Place only */
-	{ 0xd000, 0xdfff, MRA_ROM },	/* DK3 bootleg only */
-	{ 0x8000, 0xbfff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( jammin_writemem )
-	{ 0x0000, 0x3fff, MWA_ROM },
-  { 0x4000, 0x4000, YM2151_register_port_0_w },
-	{ 0x4001, 0x4001, YM2151_data_port_0_w },
-	{ 0x6000, 0x68ff, MWA_RAM },
-	{ 0x6900, 0x6a7f, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0x6a80, 0x6fff, MWA_RAM },
-	{ 0x7000, 0x73ff, MWA_RAM },    /* ???? */
-	{ 0x7400, 0x77ff, dkong_videoram_w, &videoram },
-	{ 0x7800, 0x7803, MWA_RAM },	/* ???? */
-	{ 0x7808, 0x7808, MWA_RAM },	/* ???? */
-	{ 0x7d82, 0x7d82, dkong_flipscreen_w },
-	{ 0x7d83, 0x7d83, MWA_RAM },
-	{ 0x7d84, 0x7d84, interrupt_enable_w },
-	{ 0x7d85, 0x7d85, MWA_RAM },
-	{ 0x7d86, 0x7d87, dkong_palettebank_w },
-	{ 0x8000, 0xbfff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( jammin_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* DK: 0000-3fff */
+	AM_RANGE(0x4000, 0x4001) AM_READ(YM2151_status_port_0_r)
+  AM_RANGE(0x4000, 0x4000) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0x4001, 0x4001) AM_WRITE(YM2151_data_port_0_w)
+	AM_RANGE(0x5000, 0x50ff) AM_READ(MRA8_RAM) /* might be open bus for 'random' reads based on source? */
+	AM_RANGE(0x6000, 0x6fff) AM_READ(MRA8_RAM)	/* including sprites RAM */
+	AM_RANGE(0x6000, 0x68ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x6900, 0x6a7f) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x6a80, 0x6fff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x7000, 0x73ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x7400, 0x77ff) AM_READWRITE(MRA8_RAM, dkong_videoram_w) AM_BASE(&videoram)	/* video RAM */
+	AM_RANGE(0x7800, 0x780f) AM_READWRITE(dma8257_0_r, dma8257_0_w)	/* P8257 control registers */
+	AM_RANGE(0x7c00, 0x7c00) AM_READ(input_port_0_r)	/* IN0 */
+	AM_RANGE(0x7c80, 0x7c80) AM_READ(input_port_1_r)	/* IN1 */
+	AM_RANGE(0x7d07, 0x7d07) AM_READ(input_port_2_r)	/* IN2/DSW2 */
+	AM_RANGE(0x7d80, 0x7d80) AM_READ(input_port_3_r)	/* DSW1 */
+	AM_RANGE(0x7d82, 0x7d82) AM_WRITE(dkong_flipscreen_w)
+	AM_RANGE(0x7d83, 0x7d83) AM_WRITE(dkong_spritebank_w)
+	AM_RANGE(0x7d84, 0x7d84) AM_WRITE(interrupt_enable_w)
+	AM_RANGE(0x7d85, 0x7d85) AM_WRITE(dkong_p8257_drq_w)
+	AM_RANGE(0x7d86, 0x7d87) AM_WRITE(dkong_palettebank_w)
+	AM_RANGE(0x8000, 0x9fff) AM_READ(MRA8_ROM)	/* DK3 and bootleg DKjr only */
+	AM_RANGE(0xb000, 0xbfff) AM_READ(MRA8_ROM)	/* Pest Place only */
+	AM_RANGE(0xd000, 0xdfff) AM_READ(MRA8_ROM)	/* DK3 bootleg only */
+	AM_RANGE(0x8000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x4002, 0x5fff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 int hunchloopback;
 
-WRITE_HANDLER( hunchbkd_data_w )
+WRITE8_HANDLER( hunchbkd_data_w )
 {
 	hunchloopback=data;
 }
 
-READ_HANDLER( hunchbkd_port0_r )
+READ8_HANDLER( hunchbkd_port0_r )
 {
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "port 0 : pc = %4x\n",activecpu_get_pc());
 
@@ -561,12 +539,12 @@ READ_HANDLER( hunchbkd_port0_r )
     return 0;
 }
 
-READ_HANDLER( hunchbkd_port1_r )
+READ8_HANDLER( hunchbkd_port1_r )
 {
 	return hunchloopback;
 }
 
-READ_HANDLER( herbiedk_port1_r )
+READ8_HANDLER( herbiedk_port1_r )
 {
 	switch (activecpu_get_pc())
 	{
@@ -577,7 +555,7 @@ READ_HANDLER( herbiedk_port1_r )
     return 1;
 }
 
-READ_HANDLER( spclforc_port0_r )
+READ8_HANDLER( spclforc_port0_r )
 {
 	switch (activecpu_get_pc())
 	{
@@ -589,7 +567,7 @@ READ_HANDLER( spclforc_port0_r )
     return 0;
 }
 
-READ_HANDLER( eightact_port1_r )
+READ8_HANDLER( eightact_port1_r )
 {
 	switch (activecpu_get_pc())
 	{
@@ -600,7 +578,7 @@ READ_HANDLER( eightact_port1_r )
     return 1;
 }
 
-READ_HANDLER( shootgal_port0_r )
+READ8_HANDLER( shootgal_port0_r )
 {
 	switch (activecpu_get_pc())
 	{
@@ -611,191 +589,184 @@ READ_HANDLER( shootgal_port0_r )
     return 0;
 }
 
-static PORT_WRITE_START( hunchbkd_writeport )
-	{ S2650_DATA_PORT, S2650_DATA_PORT, hunchbkd_data_w },
-PORT_END
+static ADDRESS_MAP_START( hunchbkd_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(S2650_DATA_PORT, S2650_DATA_PORT) AM_WRITE(hunchbkd_data_w)
+	AM_RANGE(0x00, 0x00) AM_READ(hunchbkd_port0_r)
+	AM_RANGE(0x01, 0x01) AM_READ(hunchbkd_port1_r)
+	AM_RANGE(S2650_SENSE_PORT, S2650_SENSE_PORT) AM_READ(input_port_4_r)
+ADDRESS_MAP_END
 
-static PORT_WRITE_START( spclforc_writeport )
-  { S2650_DATA_PORT, S2650_DATA_PORT, SN76496_0_w },
-PORT_END
+static ADDRESS_MAP_START( herbiedk_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(S2650_DATA_PORT, S2650_DATA_PORT) AM_WRITE(hunchbkd_data_w)
+	AM_RANGE(0x01, 0x01) AM_READ(herbiedk_port1_r)
+	AM_RANGE(S2650_SENSE_PORT, S2650_SENSE_PORT) AM_READ(input_port_4_r)
+ADDRESS_MAP_END
 
-static PORT_READ_START( hunchbkd_readport )
-	{ 0x00, 0x00, hunchbkd_port0_r },
-	{ 0x01, 0x01, hunchbkd_port1_r },
-	{ S2650_SENSE_PORT, S2650_SENSE_PORT, input_port_4_r },
-PORT_END
+static ADDRESS_MAP_START( spclforc_portmap, ADDRESS_SPACE_IO, 8 )
+  AM_RANGE(S2650_DATA_PORT, S2650_DATA_PORT) AM_WRITE(SN76496_0_w)
+	AM_RANGE(0x00, 0x00) AM_READ(spclforc_port0_r)
+	AM_RANGE(S2650_SENSE_PORT, S2650_SENSE_PORT) AM_READ(input_port_4_r)
+ADDRESS_MAP_END
 
-static PORT_READ_START( herbiedk_readport )
-	{ 0x01, 0x01, herbiedk_port1_r },
-	{ S2650_SENSE_PORT, S2650_SENSE_PORT, input_port_4_r },
-PORT_END
+static ADDRESS_MAP_START( eightact_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(S2650_DATA_PORT, S2650_DATA_PORT) AM_WRITE(hunchbkd_data_w)
+	AM_RANGE(0x01, 0x01) AM_READ(eightact_port1_r)
+	AM_RANGE(S2650_SENSE_PORT, S2650_SENSE_PORT) AM_READ(input_port_4_r)
+ADDRESS_MAP_END
 
-static PORT_READ_START( spclforc_readport )
-	{ 0x00, 0x00, spclforc_port0_r },
-	{ S2650_SENSE_PORT, S2650_SENSE_PORT, input_port_4_r },
-PORT_END
+static ADDRESS_MAP_START( shootgal_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(S2650_DATA_PORT, S2650_DATA_PORT) AM_WRITE(hunchbkd_data_w)
+	AM_RANGE(0x00, 0x00) AM_READ(shootgal_port0_r)
+	AM_RANGE(S2650_SENSE_PORT, S2650_SENSE_PORT) AM_READ(input_port_4_r)
+ADDRESS_MAP_END
 
-static PORT_READ_START( eightact_readport )
-	{ 0x01, 0x01, eightact_port1_r },
-	{ S2650_SENSE_PORT, S2650_SENSE_PORT, input_port_4_r },
-PORT_END
+static ADDRESS_MAP_START( map_sound, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
-static PORT_READ_START( shootgal_readport )
-	{ 0x00, 0x00, shootgal_port0_r },
-	{ S2650_SENSE_PORT, S2650_SENSE_PORT, input_port_4_r },
-PORT_END
+static ADDRESS_MAP_START( portmap_sound, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x00, 0xff) AM_READ(dkong_sh_tune_r)
+	AM_RANGE(I8039_p1, I8039_p1) AM_READWRITE(dkong_sh_p1_r, dkong_sh_p1_w)
+	AM_RANGE(I8039_p2, I8039_p2) AM_READWRITE(dkong_sh_p2_r, dkong_sh_p2_w)
+	AM_RANGE(I8039_t0, I8039_t0) AM_READ(dkong_sh_t0_r)
+	AM_RANGE(I8039_t1, I8039_t1) AM_READ(dkong_sh_t1_r)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( readmem_sound )
-	{ 0x0000, 0x0fff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( portmap_hunchbkd_sound, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(I8039_bus, I8039_bus) AM_READ(soundlatch_r)
+	AM_RANGE(I8039_p1, I8039_p1) AM_READWRITE(dkong_sh_p1_r, dkong_sh_p1_w)
+	AM_RANGE(I8039_p2, I8039_p2) AM_READWRITE(dkong_sh_p2_r, dkong_sh_p2_w)
+	AM_RANGE(I8039_t0, I8039_t0) AM_READ(dkong_sh_t0_r)
+	AM_RANGE(I8039_t1, I8039_t1) AM_READ(dkong_sh_t1_r)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem_sound )
-	{ 0x0000, 0x0fff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( strtheat_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0xff) AM_READ(strtheat_decrypt_rom) 	/* Switch protection logic */
+ADDRESS_MAP_END
 
-static PORT_READ_START( readport_sound )
-	{ 0x00,     0xff,     dkong_sh_tune_r },
-	{ I8039_p1, I8039_p1, dkong_sh_p1_r },
-	{ I8039_p2, I8039_p2, dkong_sh_p2_r },
-	{ I8039_t0, I8039_t0, dkong_sh_t0_r },
-	{ I8039_t1, I8039_t1, dkong_sh_t1_r },
-PORT_END
+static ADDRESS_MAP_START( dkongjr_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x5fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* DK: 0000-3fff */
+	AM_RANGE(0x6000, 0x6fff) AM_READ(MRA8_RAM)	/* including sprites RAM */
+	AM_RANGE(0x6000, 0x68ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x6900, 0x6a7f) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x6a80, 0x6fff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x7000, 0x73ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x7400, 0x77ff) AM_READWRITE(MRA8_RAM, dkong_videoram_w) AM_BASE(&videoram)	/* video RAM */
+	AM_RANGE(0x7800, 0x780f) AM_READWRITE(dma8257_0_r, dma8257_0_w)	/* P8257 control registers */
+	AM_RANGE(0x7c00, 0x7c00) AM_READWRITE(input_port_0_r, dkongjr_sh_tuneselect_w)	/* IN0 */
+	AM_RANGE(0x7c80, 0x7c80) AM_READWRITE(input_port_1_r, dkongjr_gfxbank_w)	/* IN1 */
+	AM_RANGE(0x7c81, 0x7c81) AM_WRITE(dkongjr_sh_test6_w)
+	AM_RANGE(0x7d00, 0x7d00) AM_READWRITE(dkong_in2_r, dkongjr_sh_climb_w)	/* IN2/DSW2 */ /* HC - climb sound */
+	AM_RANGE(0x7d01, 0x7d01) AM_WRITE(dkongjr_sh_jump_w) /* HC - jump */
+	AM_RANGE(0x7d02, 0x7d02) AM_WRITE(dkongjr_sh_land_w) /* HC - climb sound */
+	AM_RANGE(0x7d03, 0x7d03) AM_WRITE(dkongjr_sh_roar_w)
+	AM_RANGE(0x7d04, 0x7d04) AM_WRITE(dkong_sh_sound4_w)
+	AM_RANGE(0x7d05, 0x7d05) AM_WRITE(dkong_sh_sound5_w)
+	AM_RANGE(0x7d06, 0x7d06) AM_WRITE(dkongjr_sh_snapjaw_w)
+	AM_RANGE(0x7d07, 0x7d07) AM_WRITE(dkongjr_sh_walk_w)	/* controls pitch of the walk/climb? */
+	AM_RANGE(0x7d80, 0x7d80) AM_READWRITE(input_port_3_r, dkongjr_sh_death_w)	/* DSW1 */
+	AM_RANGE(0x7d81, 0x7d81) AM_WRITE(dkongjr_sh_drop_w)   /* active when Junior is falling */
+	AM_RANGE(0x7d82, 0x7d82) AM_WRITE(dkong_flipscreen_w)
+	AM_RANGE(0x7d83, 0x7d83) AM_WRITE(dkong_spritebank_w)
+	AM_RANGE(0x7d84, 0x7d84) AM_WRITE(interrupt_enable_w)
+	AM_RANGE(0x7d85, 0x7d85) AM_WRITE(dkong_p8257_drq_w)
+	AM_RANGE(0x7d86, 0x7d87) AM_WRITE(dkong_palettebank_w)
+	AM_RANGE(0x8000, 0x9fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* DK3 and bootleg DKjr only */ /* bootleg DKjr only */
+	AM_RANGE(0xb000, 0xbfff) AM_READ(MRA8_ROM)	/* Pest Place only */
+	AM_RANGE(0xd000, 0xdfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* DK3 bootleg only */
+	AM_RANGE(0xa000, 0xcfff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xe000, 0xffff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static PORT_WRITE_START( writeport_sound )
-	{ I8039_p1, I8039_p1, dkong_sh_p1_w },
-	{ I8039_p2, I8039_p2, dkong_sh_p2_w },
-PORT_END
-
-static PORT_READ_START( readport_hunchbkd_sound )
-	{ I8039_bus,I8039_bus,soundlatch_r },
-	{ I8039_p1, I8039_p1, dkong_sh_p1_r },
-	{ I8039_p2, I8039_p2, dkong_sh_p2_r },
-	{ I8039_t0, I8039_t0, dkong_sh_t0_r },
-	{ I8039_t1, I8039_t1, dkong_sh_t1_r },
-PORT_END
-
-static PORT_READ_START( strtheat_readport )
-	{ 0x00, 0xff, strtheat_decrypt_rom }, 	/* Switch protection logic */
-PORT_END
-
-static MEMORY_WRITE_START( dkongjr_writemem )
-	{ 0x0000, 0x5fff, MWA_ROM },
-	{ 0x6000, 0x68ff, MWA_RAM },
-	{ 0x6900, 0x6a7f, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0x6a80, 0x6fff, MWA_RAM },
-	{ 0x7400, 0x77ff, dkong_videoram_w, &videoram },
-	{ 0x7800, 0x7803, MWA_RAM },	/* ???? */
-	{ 0x7808, 0x7808, MWA_RAM },	/* ???? */
-	{ 0x7c00, 0x7c00, dkongjr_sh_tuneselect_w },
-	{ 0x7c80, 0x7c80, dkongjr_gfxbank_w },
-	{ 0x7c81, 0x7c81, dkongjr_sh_test6_w },
-	{ 0x7d00, 0x7d00, dkongjr_sh_climb_w }, /* HC - climb sound */
-	{ 0x7d01, 0x7d01, dkongjr_sh_jump_w }, /* HC - jump */
-	{ 0x7d02, 0x7d02, dkongjr_sh_land_w }, /* HC - climb sound */
-	{ 0x7d03, 0x7d03, dkongjr_sh_roar_w },
-	{ 0x7d04, 0x7d04, dkong_sh_sound4_w },
-	{ 0x7d05, 0x7d05, dkong_sh_sound5_w },
-	{ 0x7d06, 0x7d06, dkongjr_sh_snapjaw_w },
-	{ 0x7d07, 0x7d07, dkongjr_sh_walk_w },	/* controls pitch of the walk/climb? */
-	{ 0x7d80, 0x7d80, dkongjr_sh_death_w },
-	{ 0x7d81, 0x7d81, dkongjr_sh_drop_w },   /* active when Junior is falling */
-	{ 0x7d82, 0x7d82, dkong_flipscreen_w },
-	{ 0x7d84, 0x7d84, interrupt_enable_w },
-	{ 0x7d85, 0x7d85, MWA_RAM },
-	{ 0x7d86, 0x7d87, dkong_palettebank_w },
-	{ 0x8000, 0x9fff, MWA_ROM },	/* bootleg DKjr only */
-	{ 0xd000, 0xdfff, MWA_ROM },	/* DK3 bootleg only */
-MEMORY_END
-
-static MEMORY_WRITE_START( pestplce_writemem )
-	{ 0x0000, 0x5fff, MWA_ROM },
-	{ 0x6000, 0x68ff, MWA_RAM },
-	{ 0x6900, 0x6a7f, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0x6a80, 0x6fff, MWA_RAM },
-	{ 0x7400, 0x77ff, dkong_videoram_w, &videoram },
-	{ 0x7800, 0x7803, MWA_RAM },	/* ???? */
-	{ 0x7808, 0x7808, MWA_RAM },	/* ???? */
-	{ 0x7c00, 0x7c00, dkongjr_sh_tuneselect_w },
-	{ 0x7c80, 0x7c80, dkongjr_gfxbank_w },
-	{ 0x7c81, 0x7c81, dkongjr_sh_test6_w },
-	{ 0x7d00, 0x7d00, MWA_RAM }, /* walk */
-	{ 0x7d01, 0x7d01, MWA_RAM }, /* jump */
-	{ 0x7d02, 0x7d02, MWA_RAM },
-	{ 0x7d03, 0x7d03, MWA_RAM },
-	{ 0x7d04, 0x7d04, dkong_sh_sound4_w },
-	{ 0x7d05, 0x7d05, dkong_sh_sound5_w },
-	{ 0x7d06, 0x7d06, MWA_RAM },
-	{ 0x7d80, 0x7d80, MWA_RAM },
-	{ 0x7d82, 0x7d82, MWA_RAM },
-	{ 0x7d84, 0x7d84, interrupt_enable_w },
-	{ 0x7d85, 0x7d85, MWA_RAM },
-	{ 0x7d86, 0x7d87, dkong_palettebank_w },
-	{ 0xb000, 0xbfff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( pestplce_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x5fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* DK: 0000-3fff */
+	AM_RANGE(0x6000, 0x6fff) AM_READ(MRA8_RAM)	/* including sprites RAM */
+	AM_RANGE(0x6000, 0x68ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x6900, 0x6a7f) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x6a80, 0x6fff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x7000, 0x73ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x7400, 0x77ff) AM_READWRITE(MRA8_RAM, dkong_videoram_w) AM_BASE(&videoram)	/* video RAM */
+	AM_RANGE(0x7800, 0x780f) AM_READWRITE(dma8257_0_r, dma8257_0_w)	/* P8257 control registers */
+	AM_RANGE(0x7c00, 0x7c00) AM_READWRITE(input_port_0_r, dkongjr_sh_tuneselect_w)	/* IN0 */
+	AM_RANGE(0x7c80, 0x7c80) AM_READWRITE(input_port_1_r, dkongjr_gfxbank_w)	/* IN1 */
+	AM_RANGE(0x7c81, 0x7c81) AM_WRITE(dkongjr_sh_test6_w)
+	AM_RANGE(0x7d00, 0x7d00) AM_READWRITE(dkong_in2_r, MWA8_RAM)	/* IN2/DSW2 */ /* walk */
+	AM_RANGE(0x7d01, 0x7d01) AM_WRITE(MWA8_RAM) /* jump */
+	AM_RANGE(0x7d02, 0x7d02) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x7d03, 0x7d03) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x7d04, 0x7d04) AM_WRITE(dkong_sh_sound4_w)
+	AM_RANGE(0x7d05, 0x7d05) AM_WRITE(dkong_sh_sound5_w)
+	AM_RANGE(0x7d06, 0x7d06) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x7d80, 0x7d80) AM_READWRITE(input_port_3_r, MWA8_RAM)	/* DSW1 */
+	AM_RANGE(0x7d82, 0x7d82) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x7d83, 0x7d83) AM_WRITE(dkong_spritebank_w)
+	AM_RANGE(0x7d84, 0x7d84) AM_WRITE(interrupt_enable_w)
+	AM_RANGE(0x7d85, 0x7d85) AM_WRITE(dkong_p8257_drq_w)
+	AM_RANGE(0x7d86, 0x7d87) AM_WRITE(dkong_palettebank_w)
+	AM_RANGE(0x8000, 0x9fff) AM_READ(MRA8_ROM)	/* DK3 and bootleg DKjr only */
+	AM_RANGE(0xb000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* Pest Place only */
+	AM_RANGE(0xd000, 0xdfff) AM_READ(MRA8_ROM)	/* DK3 bootleg only */
+	AM_RANGE(0x7d88, 0xafff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xc000, 0xffff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
-WRITE_HANDLER( dkong3_2a03_reset_w )
+WRITE8_HANDLER( dkong3_2a03_reset_w )
 {
 	if (data & 1)
 	{
-		cpu_set_reset_line(1,CLEAR_LINE);
-		cpu_set_reset_line(2,CLEAR_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_RESET, CLEAR_LINE);
+		cpunum_set_input_line(2, INPUT_LINE_RESET, CLEAR_LINE);
 	}
 	else
 	{
-		cpu_set_reset_line(1,ASSERT_LINE);
-		cpu_set_reset_line(2,ASSERT_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_RESET, ASSERT_LINE);
+		cpunum_set_input_line(2, INPUT_LINE_RESET, ASSERT_LINE);
 	}
 }
 
-static MEMORY_WRITE_START( dkong3_writemem )
-	{ 0x0000, 0x5fff, MWA_ROM },
-	{ 0x6000, 0x68ff, MWA_RAM },
-	{ 0x6900, 0x6a7f, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0x6a80, 0x6fff, MWA_RAM },
-	{ 0x7400, 0x77ff, dkong_videoram_w, &videoram },
-	{ 0x7c00, 0x7c00, soundlatch_w },
-	{ 0x7c80, 0x7c80, soundlatch2_w },
-	{ 0x7d00, 0x7d00, soundlatch3_w },
-	{ 0x7d80, 0x7d80, dkong3_2a03_reset_w },
-	{ 0x7e81, 0x7e81, dkong3_gfxbank_w },
-	{ 0x7e82, 0x7e82, dkong_flipscreen_w },
-	{ 0x7e84, 0x7e84, interrupt_enable_w },
-	{ 0x7e85, 0x7e85, MWA_NOP },	/* ??? */
-	{ 0x7e86, 0x7e87, dkong_palettebank_w },
-	{ 0x8000, 0x9fff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( dkong3_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x5fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* DK: 0000-3fff */
+	AM_RANGE(0x6000, 0x6fff) AM_READ(MRA8_RAM)	/* including sprites RAM */
+	AM_RANGE(0x6000, 0x68ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x6900, 0x6a7f) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x6a80, 0x6fff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x7400, 0x77ff) AM_READWRITE(MRA8_RAM, dkong_videoram_w) AM_BASE(&videoram)	/* video RAM */
+	AM_RANGE(0x7c00, 0x7c00) AM_READWRITE(input_port_0_r, soundlatch_w)	/* IN0 */
+	AM_RANGE(0x7c80, 0x7c80) AM_READWRITE(input_port_1_r, soundlatch2_w)	/* IN1 */
+	AM_RANGE(0x7d00, 0x7d00) AM_READWRITE(input_port_2_r, soundlatch3_w)	/* IN2/DSW2 */
+	AM_RANGE(0x7d80, 0x7d80) AM_READWRITE(input_port_3_r, dkong3_2a03_reset_w)	/* DSW1 */
+	AM_RANGE(0x7e81, 0x7e81) AM_WRITE(dkong3_gfxbank_w)
+	AM_RANGE(0x7e82, 0x7e82) AM_WRITE(dkong_flipscreen_w)
+	AM_RANGE(0x7e84, 0x7e84) AM_WRITE(interrupt_enable_w)
+	AM_RANGE(0x7e85, 0x7e85) AM_WRITE(MWA8_NOP)	/* ??? */
+	AM_RANGE(0x7e86, 0x7e87) AM_WRITE(dkong_palettebank_w)
+	AM_RANGE(0x8000, 0x9fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* DK3 and bootleg DKjr only */
+	AM_RANGE(0x7000, 0x73ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x7d81, 0x7e80) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xa000, 0xffff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static PORT_WRITE_START( dkong3_writeport )
-	{ 0x00, 0x00, IOWP_NOP },	/* ??? */
-PORT_END
+static ADDRESS_MAP_START( dkong3_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_WRITE(MWA8_NOP)	/* ??? */
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( dkong3_sound1_readmem )
-	{ 0x0000, 0x01ff, MRA_RAM },
-	{ 0x4016, 0x4016, soundlatch_r },
-	{ 0x4017, 0x4017, soundlatch2_r },
-	{ 0x4000, 0x4017, NESPSG_0_r },
-	{ 0xe000, 0xffff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( dkong3_sound1_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x01ff) AM_RAM
+	AM_RANGE(0x4016, 0x4016) AM_READ(soundlatch_r)
+	AM_RANGE(0x4017, 0x4017) AM_READ(soundlatch2_r)
+	AM_RANGE(0x4000, 0x4017) AM_READWRITE(NESPSG_0_r, NESPSG_0_w)
+	AM_RANGE(0xe000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( dkong3_sound1_writemem )
-	{ 0x0000, 0x01ff, MWA_RAM },
-	{ 0x4000, 0x4017, NESPSG_0_w },
-	{ 0xe000, 0xffff, MWA_ROM },
-MEMORY_END
-
-static MEMORY_READ_START( dkong3_sound2_readmem )
-	{ 0x0000, 0x01ff, MRA_RAM },
-	{ 0x4016, 0x4016, soundlatch3_r },
-	{ 0x4000, 0x4017, NESPSG_1_r },
-	{ 0xe000, 0xffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( dkong3_sound2_writemem )
-	{ 0x0000, 0x01ff, MWA_RAM },
-	{ 0x4000, 0x4017, NESPSG_1_w },
-	{ 0xe000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( dkong3_sound2_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x01ff) AM_RAM
+	AM_RANGE(0x4016, 0x4016) AM_READ(soundlatch3_r)
+	AM_RANGE(0x4000, 0x4017) AM_READWRITE(NESPSG_1_r, NESPSG_1_w)
+	AM_RANGE(0xe000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
 
 
@@ -1753,14 +1724,15 @@ static MACHINE_DRIVER_START( radarscp )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 3072000)	/* 3.072 MHz (?) */
-	MDRV_CPU_MEMORY(readmem,radarscp_writemem)
+	MDRV_CPU_PROGRAM_MAP(radarscp_map, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,1)
 
 	MDRV_CPU_ADD(I8035,6000000/15)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 6MHz crystal */
-	MDRV_CPU_MEMORY(readmem_sound,writemem_sound)
-	MDRV_CPU_PORTS(readport_sound,writeport_sound)
+	MDRV_CPU_PROGRAM_MAP(map_sound, 0)
+	MDRV_CPU_IO_MAP(portmap_sound, 0)
 
+	MDRV_MACHINE_INIT(dkong)
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
 
@@ -1785,14 +1757,15 @@ static MACHINE_DRIVER_START( dkong )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 3072000)	/* 3.072 MHz (?) */
-	MDRV_CPU_MEMORY(readmem,dkong_writemem)
+	MDRV_CPU_PROGRAM_MAP(dkong_map, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,1)
 
 	MDRV_CPU_ADD(I8035,6000000/15)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 6MHz crystal */
-	MDRV_CPU_MEMORY(readmem_sound,writemem_sound)
-	MDRV_CPU_PORTS(readport_sound,writeport_sound)
+	MDRV_CPU_PROGRAM_MAP(map_sound, 0)
+	MDRV_CPU_IO_MAP(portmap_sound, 0)
 
+	MDRV_MACHINE_INIT(dkong)
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
 
@@ -1818,50 +1791,17 @@ static MACHINE_DRIVER_START( braze )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 3072000)	/* 3.072 MHz (?) */
-	MDRV_CPU_MEMORY(dkong2_readmem,dkong2_writemem)
+	MDRV_CPU_PROGRAM_MAP(dkong2_map, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,1)
 
 	MDRV_CPU_ADD(I8035,6000000/15)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 6MHz crystal */
-	MDRV_CPU_MEMORY(readmem_sound,writemem_sound)
-	MDRV_CPU_PORTS(readport_sound,writeport_sound)
+	MDRV_CPU_PROGRAM_MAP(map_sound, 0)
+	MDRV_CPU_IO_MAP(portmap_sound, 0)
 
 	MDRV_NVRAM_HANDLER(braze)
 
-	MDRV_FRAMES_PER_SECOND(60)
-	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
-
-	/* video hardware */
-	MDRV_VIDEO_ATTRIBUTES(VIDEO_TYPE_RASTER)
-	MDRV_SCREEN_SIZE(OLD_HTOTAL, OLD_VTOTAL)
-	MDRV_VISIBLE_AREA(OLD_HBEND, OLD_HBSTART-1, OLD_VBEND, OLD_VBSTART -1)
-	MDRV_GFXDECODE(gfxdecodeinfo)
-	MDRV_PALETTE_LENGTH(DK2B_PALETTE_LENGTH)
-	MDRV_COLORTABLE_LENGTH(DK2B_PALETTE_LENGTH)
-
-	MDRV_PALETTE_INIT(dkong)
-	MDRV_VIDEO_START(dkong)
-	MDRV_VIDEO_UPDATE(dkong)
-
-	/* sound hardware */
-	MDRV_SOUND_ADD(DAC, dkong_dac_interface)
-	MDRV_SOUND_ADD(SAMPLES, dkong_samples_interface)
-MACHINE_DRIVER_END
-
-static MACHINE_DRIVER_START( dkremix )
-
-	/* basic machine hardware */
-	MDRV_CPU_ADD(Z80, 3072000)	/* 3.072 MHz (?) */
-	MDRV_CPU_MEMORY(dkremix_readmem,dkong2_writemem)
-	MDRV_CPU_VBLANK_INT(nmi_line_pulse,1)
-
-	MDRV_CPU_ADD(I8035,6000000/15)
-	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 6MHz crystal */
-	MDRV_CPU_MEMORY(readmem_sound,writemem_sound)
-	MDRV_CPU_PORTS(readport_sound,writeport_sound)
-
-	MDRV_NVRAM_HANDLER(braze)
-
+	MDRV_MACHINE_INIT(dkong)
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
 
@@ -1884,21 +1824,21 @@ MACHINE_DRIVER_END
 
 static INTERRUPT_GEN( hunchbkd_interrupt )
 {
-	cpu_set_irq_line_and_vector(0, 0, HOLD_LINE, 0x03);
+	cpunum_set_input_line_and_vector(0, 0, HOLD_LINE, 0x03);
 }
 
 static MACHINE_DRIVER_START( hunchbkd )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("main", S2650, 3072000/2/3)	/* ??? */
-	MDRV_CPU_MEMORY(hunchbkd_readmem,hunchbkd_writemem)
-	MDRV_CPU_PORTS(hunchbkd_readport,hunchbkd_writeport)
+	MDRV_CPU_PROGRAM_MAP(hunchbkd_map, 0)
+	MDRV_CPU_IO_MAP(hunchbkd_portmap, 0)
 	MDRV_CPU_VBLANK_INT(hunchbkd_interrupt,1)
 
 	MDRV_CPU_ADD_TAG("sound", I8035,6000000/15)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 6MHz crystal */
-	MDRV_CPU_MEMORY(readmem_sound,writemem_sound)
-	MDRV_CPU_PORTS(readport_hunchbkd_sound,writeport_sound)
+	MDRV_CPU_PROGRAM_MAP(map_sound, 0)
+	MDRV_CPU_IO_MAP(portmap_hunchbkd_sound, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -1924,7 +1864,7 @@ static MACHINE_DRIVER_START( herbiedk )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(hunchbkd)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(herbiedk_readport,hunchbkd_writeport)
+	MDRV_CPU_IO_MAP(herbiedk_portmap, 0)
 
 	MDRV_VBLANK_DURATION(1000)
 MACHINE_DRIVER_END
@@ -1941,7 +1881,7 @@ static MACHINE_DRIVER_START( spclforc )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(hunchbkd)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(spclforc_readport,spclforc_writeport)
+	MDRV_CPU_IO_MAP(spclforc_portmap, 0)
 
 	MDRV_CPU_REMOVE("sound")
 
@@ -1957,7 +1897,7 @@ static MACHINE_DRIVER_START( eightact )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(hunchbkd)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(eightact_readport,hunchbkd_writeport)
+	MDRV_CPU_IO_MAP(eightact_portmap, 0)
 MACHINE_DRIVER_END
 
 static MACHINE_DRIVER_START( shootgal )
@@ -1965,21 +1905,22 @@ static MACHINE_DRIVER_START( shootgal )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(hunchbkd)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(shootgal_readport,hunchbkd_writeport)
+	MDRV_CPU_IO_MAP(shootgal_portmap, 0)
 MACHINE_DRIVER_END
 
 static MACHINE_DRIVER_START( dkongjr )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 3072000)	/* 3.072 MHz (?) */
-	MDRV_CPU_MEMORY(readmem,dkongjr_writemem)
+	MDRV_CPU_PROGRAM_MAP(dkongjr_map, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,1)
 
 	MDRV_CPU_ADD(I8035,6000000/15)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 6MHz crystal */
-	MDRV_CPU_MEMORY(readmem_sound,writemem_sound)
-	MDRV_CPU_PORTS(readport_sound,writeport_sound)
+	MDRV_CPU_PROGRAM_MAP(map_sound, 0)
+	MDRV_CPU_IO_MAP(portmap_sound, 0)
 
+	MDRV_MACHINE_INIT(dkong)
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
 
@@ -2014,14 +1955,15 @@ static MACHINE_DRIVER_START( pestplce )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 3072000)	/* 3.072 MHz (?) */
-	MDRV_CPU_MEMORY(readmem,pestplce_writemem)
+	MDRV_CPU_PROGRAM_MAP(pestplce_map, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,1)
 
 	MDRV_CPU_ADD(I8035,6000000/15)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 6MHz crystal */
-	MDRV_CPU_MEMORY(readmem_sound,writemem_sound)
-	MDRV_CPU_PORTS(readport_sound,writeport_sound)
+	MDRV_CPU_PROGRAM_MAP(map_sound, 0)
+	MDRV_CPU_IO_MAP(portmap_sound, 0)
 
+	MDRV_MACHINE_INIT(dkong)
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
 
@@ -2047,18 +1989,18 @@ static MACHINE_DRIVER_START( strtheat )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 3072000)	/* 3.072 MHz (?) */
-	MDRV_CPU_MEMORY(strtheat_readmem,strtheat_writemem)
-	MDRV_CPU_PORTS(strtheat_readport,0)
+	MDRV_CPU_PROGRAM_MAP(strtheat_map, 0)
+	MDRV_CPU_IO_MAP(strtheat_portmap,0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,1)
 
 	MDRV_CPU_ADD(I8035,6000000/15)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 6MHz crystal */
-	MDRV_CPU_MEMORY(readmem_sound,writemem_sound)
-	MDRV_CPU_PORTS(readport_sound,writeport_sound)
+	MDRV_CPU_PROGRAM_MAP(map_sound, 0)
+	MDRV_CPU_IO_MAP(portmap_sound, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
-	MDRV_MACHINE_INIT(strtheat)
+	MDRV_MACHINE_INIT(strtheat_dk)
 
 	/* video hardware */
 	MDRV_VIDEO_ATTRIBUTES(VIDEO_TYPE_RASTER)
@@ -2089,18 +2031,18 @@ static MACHINE_DRIVER_START( dkong3 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80,8000000/2)	/* 4 MHz */
-	MDRV_CPU_MEMORY(dkong3_readmem,dkong3_writemem)
-	MDRV_CPU_PORTS(0,dkong3_writeport)
+	MDRV_CPU_PROGRAM_MAP(dkong3_map, 0)
+	MDRV_CPU_IO_MAP(dkong3_portmap, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,1)
 
 	MDRV_CPU_ADD(N2A03,N2A03_DEFAULTCLOCK)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(dkong3_sound1_readmem,dkong3_sound1_writemem)
+	MDRV_CPU_PROGRAM_MAP(dkong3_sound1_map, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,1)
 
 	MDRV_CPU_ADD(N2A03,N2A03_DEFAULTCLOCK)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(dkong3_sound2_readmem,dkong3_sound2_writemem)
+	MDRV_CPU_PROGRAM_MAP(dkong3_sound2_map, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -2126,9 +2068,10 @@ static MACHINE_DRIVER_START( jammin )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 3072000)	/* 3.072 MHz (?) */
-	MDRV_CPU_MEMORY(jammin_readmem,jammin_writemem)
+	MDRV_CPU_PROGRAM_MAP(jammin_map, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,1)
 
+	MDRV_MACHINE_INIT(dkong)
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
 
@@ -3248,15 +3191,19 @@ static DRIVER_INIT( radarscp )
 
 static DRIVER_INIT( dkongx )
 {
-	braze_decrypt_rom(memory_region(REGION_USER1) + 0x10000);
+	UINT8 *decrypted = memory_region(REGION_USER1) + 0x10000;
 
-	cpu_setbank(1, memory_region(REGION_USER1) + 0x10000);
-	cpu_setbank(2, memory_region(REGION_USER1) + 0x10000);
+	braze_decrypt_rom(decrypted);
+
+	memory_configure_bank(1, 0, 2, decrypted, 0x8000);
+	memory_configure_bank(2, 0, 2, decrypted, 0x8000);
+	memory_set_bank(1, 0);
+	memory_set_bank(2, 0);
 
 	
-	install_mem_write_handler(0, 0xe000, 0xe000,  braze_a15_w);
-	install_mem_write_handler(0, 0xc800, 0xc800,  braze_eeprom_w);
-	install_mem_read_handler(0,  0xc800, 0xc800,  braze_eeprom_r);
+	memory_install_write8_handler(0, ADDRESS_SPACE_PROGRAM, 0xe000, 0xe000, 0, 0,  braze_a15_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_PROGRAM, 0xc800, 0xc800, 0, 0,  braze_eeprom_w);
+	memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM,  0xc800, 0xc800, 0, 0,  braze_eeprom_r);
 }
 
 GAMEX(1980, radarscp,  0,        radarscp, dkong,    radarscp, ROT270, "Nintendo", "Radar Scope (TRS02, rev. D)", GAME_IMPERFECT_SOUND )
@@ -3307,5 +3254,5 @@ GAME( 1985, jammin,    0,        jammin,   jammin,   0,        ROT270, "Atari Ga
 
 /* Braze Technologies bootleg hardware */
 GAME (2008, dkongx,    dkong,    braze,    dkongx,   dkongx,   ROT270, "bootleg",  "Donkey Kong II - Jumpman Returns (Hack V1.2)" )
-GAME (2015, dkremix,   dkong,    dkremix,  dkongx,   dkongx,   ROT270, "bootleg",  "Donkey Kong Remix" )
+GAME (2015, dkremix,   dkong,    braze,    dkongx,   dkongx,   ROT270, "bootleg",  "Donkey Kong Remix" )
 GAME( 2017, dkchrmx,   dkong,    braze,    dkongx,   dkongx,   ROT270, "John Kowalski", "Donkey Kong Christmas Remix" )

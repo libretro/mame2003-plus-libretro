@@ -4,7 +4,7 @@
 
 static struct tilemap *bg_tilemap;
 
-WRITE_HANDLER( battlex_palette_w )
+WRITE8_HANDLER( battlex_palette_w )
 {
 	int palette_num = offset / 8;
 	int color_num = offset & 7;
@@ -15,27 +15,27 @@ WRITE_HANDLER( battlex_palette_w )
 	palette_set_color(64+palette_num*16+color_num+8, pal2bit((data >> 0)&1), pal2bit((data >> 2)&1), pal2bit( (data >> 1) &1));
 }
 
-WRITE_HANDLER( battlex_scroll_x_lsb_w )
+WRITE8_HANDLER( battlex_scroll_x_lsb_w )
 {
 	battlex_scroll_lsb = data;
 }
 
-WRITE_HANDLER( battlex_scroll_x_msb_w )
+WRITE8_HANDLER( battlex_scroll_x_msb_w )
 {
 	battlex_scroll_msb = data;
 }
 
-WRITE_HANDLER( battlex_scroll_starfield_w )
+WRITE8_HANDLER( battlex_scroll_starfield_w )
 {
 }
 
-WRITE_HANDLER( battlex_videoram_w )
+WRITE8_HANDLER( battlex_videoram_w )
 {
 	videoram[offset] = data;
 	tilemap_mark_tile_dirty(bg_tilemap, offset / 2);
 }
 
-WRITE_HANDLER( battlex_flipscreen_w )
+WRITE8_HANDLER( battlex_flipscreen_w )
 {
 	battlex_starfield_enabled = data & 0x10;
 

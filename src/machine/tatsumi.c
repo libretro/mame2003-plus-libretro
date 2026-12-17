@@ -27,14 +27,14 @@ void tatsumi_reset(void)
 
 /******************************************************************************/
 
-READ_HANDLER( apache3_bank_r )
+READ8_HANDLER( apache3_bank_r )
 {
 	if (offset)
 		return tatsumi_control_word>>8;
 	return tatsumi_control_word&0xff;
 }
 
-WRITE_HANDLER( apache3_bank_w )
+WRITE8_HANDLER( apache3_bank_w )
 {
 	/*
 		0x8000  - Set when accessing palette ram (not implemented, perhaps blank screen?)
@@ -50,43 +50,43 @@ WRITE_HANDLER( apache3_bank_w )
 	if (tatsumi_control_word&0x7f00)
 	{
 		log_cb(RETRO_LOG_DEBUG, LOGPRE "Unknown control Word: %04x\n",tatsumi_control_word);
-		cpu_set_halt_line(3, CLEAR_LINE); /* ? */
+		cpunum_set_input_line(3, INPUT_LINE_HALT, CLEAR_LINE); /* ? */
 	}
 	if ((tatsumi_control_word&0x8)==0 && !(tatsumi_last_control&0x8))
-		cpu_set_irq_line(1, 4, ASSERT_LINE);
+		cpunum_set_input_line(1, 4, ASSERT_LINE);
 
 	if (tatsumi_control_word&0x10)
-		cpu_set_halt_line(1, ASSERT_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_HALT, ASSERT_LINE);
 	else
-		cpu_set_halt_line(1, CLEAR_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_HALT, CLEAR_LINE);
 
 	if (tatsumi_control_word&0x80)
-		cpu_set_halt_line(2, ASSERT_LINE);
+		cpunum_set_input_line(2, INPUT_LINE_HALT, ASSERT_LINE);
 	else
-		cpu_set_halt_line(2, CLEAR_LINE);
+		cpunum_set_input_line(2, INPUT_LINE_HALT, CLEAR_LINE);
 
 	tatsumi_last_control=tatsumi_control_word;
 }
 
 WRITE16_HANDLER( apache3_irq_ack_w )
 {
-	cpu_set_irq_line(1, 4, CLEAR_LINE);
+	cpunum_set_input_line(1, 4, CLEAR_LINE);
 
 	if ((data&2) && (tatsumi_last_irq&2)==0)
 	{
-		cpu_set_halt_line(3, ASSERT_LINE);
+		cpunum_set_input_line(3, INPUT_LINE_HALT, ASSERT_LINE);
 	}
 
 	if ((tatsumi_last_irq&2) && (data&2)==0)
 	{
-		cpu_set_halt_line(3, CLEAR_LINE);
-		cpu_set_irq_line_and_vector(3, 0, PULSE_LINE, 0xc7 | 0x10);
+		cpunum_set_input_line(3, INPUT_LINE_HALT, CLEAR_LINE);
+		cpunum_set_input_line_and_vector(3, 0, PULSE_LINE, 0xc7 | 0x10);
 	}
 
 	tatsumi_last_irq=data;
 }
 
-READ_HANDLER( apache3_v30_v20_r )
+READ8_HANDLER( apache3_v30_v20_r )
 {
 	const data8_t* rom=(data8_t*)memory_region(REGION_CPU3);
 
@@ -103,7 +103,7 @@ READ_HANDLER( apache3_v30_v20_r )
 	return rom[offset/2];
 }
 
-WRITE_HANDLER( apache3_v30_v20_w )
+WRITE8_HANDLER( apache3_v30_v20_w )
 {
 	data8_t* ram=(data8_t*)memory_region(REGION_CPU3);
 	
@@ -127,14 +127,14 @@ WRITE16_HANDLER(apache3_z80_w)
 	apache3_z80_ram[offset]=data&0xff;
 }
 
-READ_HANDLER( apache3_adc_r )
+READ8_HANDLER( apache3_adc_r )
 {
 	if (apache3_adc==0)
 		return readinputport(1);
 	return readinputport(2);
 }
 
-WRITE_HANDLER( apache3_adc_w )
+WRITE8_HANDLER( apache3_adc_w )
 {
 	apache3_adc=offset;
 }
@@ -151,7 +151,7 @@ WRITE16_HANDLER( apache3_a0000_w )
 
 /******************************************************************************/
 
-READ_HANDLER( roundup_v30_z80_r )
+READ8_HANDLER( roundup_v30_z80_r )
 {
 	const data8_t* rom=(data8_t*)memory_region(REGION_CPU3);
 
@@ -162,7 +162,7 @@ READ_HANDLER( roundup_v30_z80_r )
 	return rom[offset/2];
 }
 
-WRITE_HANDLER( roundup_v30_z80_w )
+WRITE8_HANDLER( roundup_v30_z80_w )
 {
 	data8_t* ram=(data8_t*)memory_region(REGION_CPU3);
 	
@@ -177,20 +177,20 @@ WRITE_HANDLER( roundup_v30_z80_w )
 }
 
 
-WRITE_HANDLER( roundup5_control_w )
+WRITE8_HANDLER( roundup5_control_w )
 {
 	if (offset==1) tatsumi_control_word=(tatsumi_control_word&0xff)|(data<<8);
 	else tatsumi_control_word=(tatsumi_control_word&0xff00)|(data&0xff);
 		
 	if (tatsumi_control_word&0x10)
-		cpu_set_halt_line(1, ASSERT_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_HALT, ASSERT_LINE);
 	else
-		cpu_set_halt_line(1, CLEAR_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_HALT, CLEAR_LINE);
 
 	if (tatsumi_control_word&0x4)
-		cpu_set_halt_line(2, ASSERT_LINE);
+		cpunum_set_input_line(2, INPUT_LINE_HALT, ASSERT_LINE);
 	else
-		cpu_set_halt_line(2, CLEAR_LINE);
+		cpunum_set_input_line(2, INPUT_LINE_HALT, CLEAR_LINE);
 
 /*	if (offset==1 && (tatsumi_control_w&0xfeff)!=(last_bank&0xfeff)) */
 /*		logerror("%08x:  Changed bank to %04x (%d)\n",activecpu_get_pc(),tatsumi_control_w,offset); */
@@ -216,11 +216,11 @@ WRITE_HANDLER( roundup5_control_w )
 	*/
 
 	if ((tatsumi_control_word&0x8)==0 && !(tatsumi_last_control&0x8))
-		cpu_set_irq_line(1, 4, ASSERT_LINE);
+		cpunum_set_input_line(1, 4, ASSERT_LINE);
 /*	if (tatsumi_control_w&0x200) */
-/*		cpu_set_reset_line(1, CLEAR_LINE); */
+/*		cpunum_set_input_line(1, INPUT_LINE_RESET, CLEAR_LINE); */
 /*	else */
-/*		cpu_set_reset_line(1, ASSERT_LINE); */
+/*		cpunum_set_input_line(1, INPUT_LINE_RESET, ASSERT_LINE); */
 
 /*	if ((tatsumi_control_w&0x200) && (last_bank&0x200)==0) */
 /*		logerror("68k irq\n"); */
@@ -228,7 +228,7 @@ WRITE_HANDLER( roundup5_control_w )
 /*		logerror("68k reset\n"); */
 
 	if (tatsumi_control_word==0x3a00) {
-/*		cpu_set_reset_line(1, CLEAR_LINE); */
+/*		cpunum_set_input_line(1, INPUT_LINE_RESET, CLEAR_LINE); */
 	/*	logerror("68k on\n"); */
 
 	}
@@ -249,7 +249,7 @@ WRITE16_HANDLER( roundup5_e0000_w )
 	*/
 
 	COMBINE_DATA(&roundup5_e0000_ram[offset]);
-	cpu_set_irq_line(1, 4, CLEAR_LINE); /* guess, probably wrong */
+	cpunum_set_input_line(1, 4, CLEAR_LINE); /* guess, probably wrong */
 
 /*	logerror("d_68k_e0000_w %06x %04x\n",activecpu_get_pc(),data); */
 }
@@ -280,18 +280,18 @@ WRITE16_HANDLER(cyclwarr_control_w)
 
 	if ((tatsumi_control_word&4)==4 && (tatsumi_last_control&4)==0) {
 /*		logerror("68k 2 halt\n"); */
-		cpu_set_halt_line(1, ASSERT_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_HALT, ASSERT_LINE);
 	} 
 
 	if ((tatsumi_control_word&4)==0 && (tatsumi_last_control&4)==4) {
 /*		logerror("68k 2 irq go\n"); */
-		cpu_set_halt_line(1, CLEAR_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_HALT, CLEAR_LINE);
 	}
 
 
 	/* hack */
 	if (activecpu_get_pc()==0x2c3c34) {
-/*		cpu_set_reset_line(1, CLEAR_LINE); */
+/*		cpunum_set_input_line(1, INPUT_LINE_RESET, CLEAR_LINE); */
 	/*	logerror("hack 68k2 on\n"); */
 	}
 
@@ -300,7 +300,7 @@ WRITE16_HANDLER(cyclwarr_control_w)
 
 /******************************************************************************/
 
-READ_HANDLER( tatsumi_v30_68000_r )
+READ8_HANDLER( tatsumi_v30_68000_r )
 {
 	const data16_t* rom=(data16_t*)memory_region(REGION_CPU2);
 
@@ -332,7 +332,7 @@ READ_HANDLER( tatsumi_v30_68000_r )
 	return (rom[offset/2]>>8)&0xff;
 }
 
-WRITE_HANDLER( tatsumi_v30_68000_w ) 
+WRITE8_HANDLER( tatsumi_v30_68000_w ) 
 { 
 	data16_t d=tatsumi_68k_ram[offset/2];
 	if ((offset&1)==0) d=(d&0xff00)|data;
@@ -348,7 +348,7 @@ WRITE_HANDLER( tatsumi_v30_68000_w )
 
 /* Todo:  Current YM2151 doesn't seem to raise the busy flag quickly enough for the */
 /* self-test in Tatsumi games.  Needs fixed, but hack it here for now. */
-READ_HANDLER(tatsumi_hack_ym2151_r)
+READ8_HANDLER(tatsumi_hack_ym2151_r)
 {
 	int r=YM2151_status_port_0_r(0);
 
@@ -361,7 +361,7 @@ READ_HANDLER(tatsumi_hack_ym2151_r)
 
 /* Todo:  Tatsumi self-test fails if OKI doesn't respond (when sound off). */
 /* Mame really should emulate the OKI status reads even with Mame sound off. */
-READ_HANDLER(tatsumi_hack_oki_r)
+READ8_HANDLER(tatsumi_hack_oki_r)
 {
 	int r=OKIM6295_status_0_r(0);
 

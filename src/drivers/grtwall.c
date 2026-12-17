@@ -13,17 +13,12 @@ VIDEO_UPDATE(grtwall)
 {
 
 }
-static MEMORY_READ16_START( grtwall_readmem )
-	{ 0x000000, 0x07ffff, MRA16_ROM },
-	{ 0x100000, 0x103fff, MRA16_RAM },
 
-MEMORY_END
+static ADDRESS_MAP_START( grtwall_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x100000, 0x103fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
 
-static MEMORY_WRITE16_START( grtwall_writemem )
-	{ 0x000000, 0x07ffff, MWA16_ROM },
-	{ 0x100000, 0x103fff, MWA16_RAM },
-
-MEMORY_END
+ADDRESS_MAP_END
 
 
 static struct GfxLayout grtwall_charlayout =
@@ -69,7 +64,7 @@ INPUT_PORTS_END
 
 static MACHINE_DRIVER_START( grtwall )
 	MDRV_CPU_ADD(M68000, 12000000)
-	MDRV_CPU_MEMORY(grtwall_readmem,grtwall_writemem)
+	MDRV_CPU_PROGRAM_MAP(grtwall_map, 0)
 /*	MDRV_CPU_VBLANK_INT(irq6_line_hold,1)*/
 
 	MDRV_FRAMES_PER_SECOND(60)

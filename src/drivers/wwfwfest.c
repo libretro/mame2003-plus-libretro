@@ -49,7 +49,7 @@ static WRITE16_HANDLER( wwfwfest_paletteram16_xxxxBBBBGGGGRRRR_word_w );
 static WRITE16_HANDLER( wwfwfest_1410_write ); /* priority write */
 static WRITE16_HANDLER( wwfwfest_scroll_write ); /* scrolling write */
 static READ16_HANDLER( wwfwfest_inputs_read );
-static WRITE_HANDLER( oki_bankswitch_w );
+static WRITE8_HANDLER( oki_bankswitch_w );
 static WRITE16_HANDLER ( wwfwfest_soundwrite );
 
 static WRITE16_HANDLER( wwfwfest_flipscreen_w )
@@ -65,49 +65,32 @@ static WRITE16_HANDLER( wwfwfest_flipscreen_w )
  still some unknown writes however, sound cpu memory map is the same as dd3
 *******************************************************************************/
 
-static MEMORY_READ16_START( readmem )
-	{ 0x000000, 0x07ffff, MRA16_ROM },	/* Rom */
-	{ 0x0c0000, 0x0c1fff, MRA16_RAM },	/* FG0 Ram */
-	{ 0x0c2000, 0x0c3fff, MRA16_RAM },	/* SPR Ram */
-	{ 0x080000, 0x080fff, MRA16_RAM },	/* BG0 Ram */
-	{ 0x082000, 0x082fff, MRA16_RAM },	/* BG1 Ram */
-	{ 0x140020, 0x140027, wwfwfest_inputs_read },	/* Inputs */
-	{ 0x180000, 0x18ffff, wwfwfest_paletteram16_xxxxBBBBGGGGRRRR_word_r },	/* BG0 Ram */
-	{ 0x1c0000, 0x1c3fff, MRA16_RAM },	/* Work Ram */
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* Rom */
+	AM_RANGE(0x0c0000, 0x0c1fff) AM_READWRITE(MRA16_RAM, wwfwfest_fg0_videoram_w) AM_BASE(&wwfwfest_fg0_videoram)	/* FG0 Ram */ /* FG0 Ram - 4 bytes per tile */
+	AM_RANGE(0x0c2000, 0x0c3fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)	/* SPR Ram */
+	AM_RANGE(0x080000, 0x080fff) AM_READWRITE(MRA16_RAM, wwfwfest_bg0_videoram_w) AM_BASE(&wwfwfest_bg0_videoram)	/* BG0 Ram */ /* BG0 Ram - 4 bytes per tile */
+	AM_RANGE(0x082000, 0x082fff) AM_READWRITE(MRA16_RAM, wwfwfest_bg1_videoram_w) AM_BASE(&wwfwfest_bg1_videoram)	/* BG1 Ram */ /* BG1 Ram - 2 bytes per tile */
+	AM_RANGE(0x100000, 0x100007) AM_WRITE(wwfwfest_scroll_write)
+	AM_RANGE(0x10000a, 0x10000b) AM_WRITE(wwfwfest_flipscreen_w)
+	AM_RANGE(0x140000, 0x140001) AM_WRITE(MWA16_NOP) /* Irq 3 ack */
+	AM_RANGE(0x140002, 0x140003) AM_WRITE(MWA16_NOP) /* Irq 2 ack */
+	AM_RANGE(0x14000C, 0x14000D) AM_WRITE(wwfwfest_soundwrite)
+	AM_RANGE(0x140010, 0x140011) AM_WRITE(wwfwfest_1410_write)
+	AM_RANGE(0x140020, 0x140027) AM_READ(wwfwfest_inputs_read)	/* Inputs */
+	AM_RANGE(0x180000, 0x18ffff) AM_READWRITE(wwfwfest_paletteram16_xxxxBBBBGGGGRRRR_word_r, wwfwfest_paletteram16_xxxxBBBBGGGGRRRR_word_w) AM_BASE(&paletteram16)	/* BG0 Ram */
+	AM_RANGE(0x1c0000, 0x1c3fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Work Ram */
+ADDRESS_MAP_END
 
-static MEMORY_WRITE16_START( writemem )
-	{ 0x000000, 0x07ffff, MWA16_ROM },	/* Rom */
-	{ 0x0c0000, 0x0c1fff, wwfwfest_fg0_videoram_w, &wwfwfest_fg0_videoram },	/* FG0 Ram - 4 bytes per tile */
-	{ 0x0c2000, 0x0c3fff, MWA16_RAM, &spriteram16, &spriteram_size },	/* SPR Ram */
-	{ 0x080000, 0x080fff, wwfwfest_bg0_videoram_w, &wwfwfest_bg0_videoram },	/* BG0 Ram - 4 bytes per tile */
-	{ 0x082000, 0x082fff, wwfwfest_bg1_videoram_w, &wwfwfest_bg1_videoram },	/* BG1 Ram - 2 bytes per tile */
-	{ 0x100000, 0x100007, wwfwfest_scroll_write },
-	{ 0x10000a, 0x10000b, wwfwfest_flipscreen_w },
-	{ 0x140000, 0x140001, MWA16_NOP }, /* Irq 3 ack */
-	{ 0x140002, 0x140003, MWA16_NOP }, /* Irq 2 ack */
-	{ 0x14000C, 0x14000D, wwfwfest_soundwrite },
-	{ 0x140010, 0x140011, wwfwfest_1410_write },
-	{ 0x180000, 0x18ffff, wwfwfest_paletteram16_xxxxBBBBGGGGRRRR_word_w, &paletteram16 },
-	{ 0x1c0000, 0x1c3fff, MWA16_RAM },	/* Work Ram */
-MEMORY_END
-
-static MEMORY_READ_START( readmem_sound )
-	{ 0x0000, 0xbfff, MRA_ROM },
-	{ 0xc000, 0xc7ff, MRA_RAM },
-	{ 0xc801, 0xc801, YM2151_status_port_0_r },
-	{ 0xd800, 0xd800, OKIM6295_status_0_r },
-	{ 0xe000, 0xe000, soundlatch_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem_sound )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xc7ff, MWA_RAM },
-	{ 0xc800, 0xc800, YM2151_register_port_0_w },
-	{ 0xc801, 0xc801, YM2151_data_port_0_w },
-	{ 0xd800, 0xd800, OKIM6295_data_0_w },
-	{ 0xe800, 0xe800, oki_bankswitch_w },
-MEMORY_END
+static ADDRESS_MAP_START( map_sound, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xc7ff) AM_RAM
+	AM_RANGE(0xc800, 0xc800) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0xc801, 0xc801) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0xd800, 0xd800) AM_READWRITE(OKIM6295_status_0_r, OKIM6295_data_0_w)
+	AM_RANGE(0xe000, 0xe000) AM_READ(soundlatch_r)
+	AM_RANGE(0xe800, 0xe800) AM_WRITE(oki_bankswitch_w)
+ADDRESS_MAP_END
 
 /*******************************************************************************
  Read / Write Handlers
@@ -190,7 +173,7 @@ static READ16_HANDLER( wwfwfest_inputs_read )
 
 /*- Sound Related (from dd3) -*/
 
-static WRITE_HANDLER( oki_bankswitch_w )
+static WRITE8_HANDLER( oki_bankswitch_w )
 {
 	OKIM6295_set_bank_base(0, (data & 1) * 0x40000);
 }
@@ -198,7 +181,7 @@ static WRITE_HANDLER( oki_bankswitch_w )
 static WRITE16_HANDLER ( wwfwfest_soundwrite )
 {
 	soundlatch_w(1,data & 0xff);
-	cpu_set_irq_line( 1, IRQ_LINE_NMI, PULSE_LINE );
+	cpunum_set_input_line( 1, INPUT_LINE_NMI, PULSE_LINE );
 }
 
 /*******************************************************************************
@@ -373,9 +356,9 @@ static struct GfxDecodeInfo gfxdecodeinfo[] =
 
 static INTERRUPT_GEN( wwfwfest_interrupt ) {
 	if( cpu_getiloops() == 0 )
-		cpu_set_irq_line(0, 3, HOLD_LINE);
+		cpunum_set_input_line(0, 3, HOLD_LINE);
 	else
-		cpu_set_irq_line(0, 2, HOLD_LINE);
+		cpunum_set_input_line(0, 2, HOLD_LINE);
 }
 
 /*******************************************************************************
@@ -386,7 +369,7 @@ static INTERRUPT_GEN( wwfwfest_interrupt ) {
 
 static void dd3_ymirq_handler(int irq)
 {
-	cpu_set_irq_line( 1, 0 , irq ? ASSERT_LINE : CLEAR_LINE );
+	cpunum_set_input_line( 1, 0 , irq ? ASSERT_LINE : CLEAR_LINE );
 }
 
 static struct YM2151interface ym2151_interface =
@@ -418,12 +401,12 @@ static MACHINE_DRIVER_START( wwfwfest )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 12000000)	/* 24 crystal, 12 rated chip */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(wwfwfest_interrupt,2)
 
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(readmem_sound,writemem_sound)
+	MDRV_CPU_PROGRAM_MAP(map_sound, 0)
 
 	MDRV_FRAMES_PER_SECOND(57.444853)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)

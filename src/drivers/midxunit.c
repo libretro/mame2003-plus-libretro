@@ -30,42 +30,26 @@
  *
  *************************************/
 
-static MEMORY_READ16_START( readmem )
-	{ TOBYTE(0x00000000), TOBYTE(0x003fffff), midtunit_vram_data_r },
-	{ TOBYTE(0x00800000), TOBYTE(0x00bfffff), midtunit_vram_color_r },
-	{ TOBYTE(0x20000000), TOBYTE(0x20ffffff), MRA16_RAM },
-	{ TOBYTE(0x60400000), TOBYTE(0x6040001f), midxunit_status_r },
-	{ TOBYTE(0x60c00000), TOBYTE(0x60c0007f), midxunit_io_r },
-	{ TOBYTE(0x60c000e0), TOBYTE(0x60c000ff), midwunit_security_r },
-	{ TOBYTE(0x80800000), TOBYTE(0x8080001f), midxunit_analog_r },
-	{ TOBYTE(0x80c00000), TOBYTE(0x80c000ff), midxunit_uart_r },
-	{ TOBYTE(0xa0440000), TOBYTE(0xa047ffff), midwunit_cmos_r },
-	{ TOBYTE(0xa0800000), TOBYTE(0xa08fffff), midxunit_paletteram_r },
-	{ TOBYTE(0xc0000000), TOBYTE(0xc00003ff), tms34020_io_register_r },
-	{ TOBYTE(0xc0c00000), TOBYTE(0xc0c000ff), midtunit_dma_r },
-	{ TOBYTE(0xf8000000), TOBYTE(0xfeffffff), midwunit_gfxrom_r },
-	{ TOBYTE(0xff000000), TOBYTE(0xffffffff), MRA16_RAM },
-MEMORY_END
-
-
-static MEMORY_WRITE16_START( writemem )
-	{ TOBYTE(0x00000000), TOBYTE(0x003fffff), midtunit_vram_data_w },
-	{ TOBYTE(0x00800000), TOBYTE(0x00bfffff), midtunit_vram_color_w },
-	{ TOBYTE(0x20000000), TOBYTE(0x20ffffff), MWA16_RAM, &midyunit_scratch_ram },
-	{ TOBYTE(0x40800000), TOBYTE(0x4fffffff), midxunit_unknown_w },
-	{ TOBYTE(0x60400000), TOBYTE(0x6040001f), midxunit_security_clock_w },
-	{ TOBYTE(0x60c00080), TOBYTE(0x60c000df), midxunit_io_w },
-	{ TOBYTE(0x60c000e0), TOBYTE(0x60c000ff), midxunit_security_w },
-	{ TOBYTE(0x80800000), TOBYTE(0x8080001f), midxunit_analog_select_w },
-	{ TOBYTE(0x80c00000), TOBYTE(0x80c000ff), midxunit_uart_w },
-	{ TOBYTE(0xa0440000), TOBYTE(0xa047ffff), midxunit_cmos_w, (data16_t **)&generic_nvram, &generic_nvram_size },
-	{ TOBYTE(0xa0800000), TOBYTE(0xa08fffff), midxunit_paletteram_w, &paletteram16 },
-	{ TOBYTE(0xc0000000), TOBYTE(0xc00003ff), tms34020_io_register_w },
-	{ TOBYTE(0xc0800000), TOBYTE(0xc08000ff), midtunit_dma_w },
-	{ TOBYTE(0xc0c00000), TOBYTE(0xc0c000ff), midtunit_dma_w },
-	{ TOBYTE(0xf8000000), TOBYTE(0xfbffffff), MWA16_ROM, (data16_t **)&midwunit_decode_memory },
-	{ TOBYTE(0xff000000), TOBYTE(0xffffffff), MWA16_ROM, &midyunit_code_rom },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x00000000, 0x003fffff) AM_READWRITE(midtunit_vram_data_r, midtunit_vram_data_w)
+	AM_RANGE(0x00800000, 0x00bfffff) AM_READWRITE(midtunit_vram_color_r, midtunit_vram_color_w)
+	AM_RANGE(0x20000000, 0x20ffffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&midyunit_scratch_ram)
+	AM_RANGE(0x40800000, 0x4fffffff) AM_WRITE(midxunit_unknown_w)
+	AM_RANGE(0x60400000, 0x6040001f) AM_READWRITE(midxunit_status_r, midxunit_security_clock_w)
+	AM_RANGE(0x60c00000, 0x60c0007f) AM_READ(midxunit_io_r)
+	AM_RANGE(0x60c00080, 0x60c000df) AM_WRITE(midxunit_io_w)
+	AM_RANGE(0x60c000e0, 0x60c000ff) AM_READWRITE(midwunit_security_r, midxunit_security_w)
+	AM_RANGE(0x80800000, 0x8080001f) AM_READWRITE(midxunit_analog_r, midxunit_analog_select_w)
+	AM_RANGE(0x80c00000, 0x80c000ff) AM_READWRITE(midxunit_uart_r, midxunit_uart_w)
+	AM_RANGE(0xa0440000, 0xa047ffff) AM_READWRITE(midwunit_cmos_r, midxunit_cmos_w) AM_BASE((data16_t **)&generic_nvram) AM_SIZE(&generic_nvram_size)
+	AM_RANGE(0xa0800000, 0xa08fffff) AM_READWRITE(midxunit_paletteram_r, midxunit_paletteram_w) AM_BASE(&paletteram16)
+	AM_RANGE(0xc0000000, 0xc00003ff) AM_READWRITE(tms34020_io_register_r, tms34020_io_register_w)
+	AM_RANGE(0xc0800000, 0xc08000ff) AM_WRITE(midtunit_dma_w)
+	AM_RANGE(0xc0c00000, 0xc0c000ff) AM_READWRITE(midtunit_dma_r, midtunit_dma_w)
+	AM_RANGE(0xf8000000, 0xfeffffff) AM_READ(midwunit_gfxrom_r)
+	AM_RANGE(0xf8000000, 0xfbffffff) AM_WRITE(MWA16_ROM) AM_BASE((data16_t **)&midwunit_decode_memory)
+	AM_RANGE(0xff000000, 0xffffffff) AM_READWRITE(MRA16_RAM, MWA16_ROM) AM_BASE(&midyunit_code_rom)
+ADDRESS_MAP_END
 
 
 
@@ -217,7 +201,7 @@ static MACHINE_DRIVER_START( midxunit )
 	/* basic machine hardware */
 	MDRV_CPU_ADD(TMS34020, 40000000/TMS34020_CLOCK_DIVIDER)
 	MDRV_CPU_CONFIG(cpu_config)
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 
 	MDRV_FRAMES_PER_SECOND(MKLA5_FPS)
 	MDRV_VBLANK_DURATION((1000000 * (288 - 254)) / (MKLA5_FPS * 288))

@@ -174,6 +174,7 @@ NEP-16
 */
 
 #include "driver.h"
+#include "state.h"
 #include "machine/random.h"
 #include "vidhrdw/generic.h"
 #include <time.h>
@@ -453,16 +454,56 @@ READ32_HANDLER( skns_hit_r )
 
 static void interrupt_callback(int param)
 {
-	cpu_set_irq_line(0,param,HOLD_LINE);
+	cpunum_set_input_line(0,param,HOLD_LINE);
+}
+
+static int spc_changed, v3_changed, palette_updated;
+static UINT32 timer_0_temp[4];
+
+static void skns_postload(void)
+{
+	data8_t *btiles = memory_region(REGION_GFX3);
+	int offset, i;
+
+	for (offset = 0; offset < 0x40000/4; offset++)
+	{
+		data32_t data = skns_v3t_ram[offset];
+		btiles[offset*4+0] = (data & 0xff000000) >> 24;
+		btiles[offset*4+1] = (data & 0x00ff0000) >> 16;
+		btiles[offset*4+2] = (data & 0x0000ff00) >> 8;
+		btiles[offset*4+3] = (data & 0x000000ff) >> 0;
+	}
+	for (i = 0; i < 0x4000; i++) skns_v3t_dirty[i] = 1;
+	for (i = 0; i < 0x8000; i++) skns_v3t_4bppdirty[i] = 1;
+	skns_v3t_somedirty = skns_v3t_4bpp_somedirty = 1;
+	palette_updated = spc_changed = v3_changed = 1;
+}
+
+static void skns_register_state(void)
+{
+	state_save_register_UINT32("skns", 0, "tilemapA_ram", skns_tilemapA_ram, 0x4000/4);
+	state_save_register_UINT32("skns", 0, "tilemapB_ram", skns_tilemapB_ram, 0x4000/4);
+	state_save_register_UINT8("skns", 0, "bright_spc_b", &bright_spc_b, 1);
+	state_save_register_UINT8("skns", 0, "bright_spc_g", &bright_spc_g, 1);
+	state_save_register_UINT8("skns", 0, "bright_spc_r", &bright_spc_r, 1);
+	state_save_register_UINT8("skns", 0, "bright_v3_b", &bright_v3_b, 1);
+	state_save_register_UINT8("skns", 0, "bright_v3_g", &bright_v3_g, 1);
+	state_save_register_UINT8("skns", 0, "bright_v3_r", &bright_v3_r, 1);
+	state_save_register_int("skns", 0, "use_spc_bright", &use_spc_bright);
+	state_save_register_int("skns", 0, "use_v3_bright", &use_v3_bright);
+	state_save_register_UINT32("skns", 0, "timer_0_temp", timer_0_temp, 4);
+	state_save_register_func_postload(skns_postload);
 }
 
 static MACHINE_INIT(skns)
 {
+	skns_register_state();
+
 	timer_pulse(TIME_IN_MSEC(2), 15, interrupt_callback);
 	timer_pulse(TIME_IN_MSEC(8), 11, interrupt_callback);
 	timer_pulse(TIME_IN_CYCLES(0,1824), 9, interrupt_callback);
 
-	cpu_setbank(1,memory_region(REGION_USER1));
+	memory_set_bankptr(1,memory_region(REGION_USER1));
 }
 
 
@@ -478,7 +519,7 @@ static INTERRUPT_GEN(skns_interrupt)
 			interrupt = 1; /* SPC*/
 			break;
 	}
-	cpu_set_irq_line(0,interrupt,HOLD_LINE);
+	cpunum_set_input_line(0,interrupt,HOLD_LINE);
 }
 
 INPUT_PORTS_START( skns )
@@ -657,8 +698,6 @@ static READ32_HANDLER( nova_input_port_dip_r )
 	return readinputport(4)<<24 | readinputport(5)<<16 | readinputport(6)<<8 | readinputport(7);
 }
 
-static UINT32 timer_0_temp[4];
-
 static WRITE32_HANDLER( msm6242_w )
 {
 	COMBINE_DATA(&timer_0_temp[offset]);
@@ -695,21 +734,21 @@ static WRITE32_HANDLER( skns_io_w )
 		if(((mem_mask & 0x0000ff00) == 0))
 		{ /* Interrupt Clear, do we need these? */
 /*			if(data&0x01)
-				cpu_set_irq_line(0,1,CLEAR_LINE);
+				cpunum_set_input_line(0,1,CLEAR_LINE);
 			if(data&0x02)
-				cpu_set_irq_line(0,3,CLEAR_LINE);
+				cpunum_set_input_line(0,3,CLEAR_LINE);
 			if(data&0x04)
-				cpu_set_irq_line(0,5,CLEAR_LINE);
+				cpunum_set_input_line(0,5,CLEAR_LINE);
 			if(data&0x08)
-				cpu_set_irq_line(0,7,CLEAR_LINE);
+				cpunum_set_input_line(0,7,CLEAR_LINE);
 			if(data&0x10)
-				cpu_set_irq_line(0,9,CLEAR_LINE);
+				cpunum_set_input_line(0,9,CLEAR_LINE);
 			if(data&0x20)
-				cpu_set_irq_line(0,0xb,CLEAR_LINE);
+				cpunum_set_input_line(0,0xb,CLEAR_LINE);
 			if(data&0x40)
-				cpu_set_irq_line(0,0xd,CLEAR_LINE);
+				cpunum_set_input_line(0,0xd,CLEAR_LINE);
 			if(data&0x80)
-				cpu_set_irq_line(0,0xf,CLEAR_LINE);*/
+				cpunum_set_input_line(0,0xf,CLEAR_LINE);*/
 
 			/* idle skip for vblokbrk/sarukani, i can't find a better place to put it :-( but i think it works ok unless its making the game too fast */
 			if (activecpu_get_pc()==0x04013B44)
@@ -812,7 +851,6 @@ static void palette_set_rgb_brightness (int offset, UINT8 brightness_r, UINT8 br
 }
 
 /* This ignores the alpha values atm.*/
-static int spc_changed=0, v3_changed=0, palette_updated=0;
 
 static WRITE32_HANDLER ( skns_pal_regs_w )
 {
@@ -961,51 +999,34 @@ static WRITE32_HANDLER( skns_ymz280_w )
 		YMZ280B_data_0_w(offset,(data >> 16) & 0xff);
 }
 
-static MEMORY_READ32_START( skns_readmem )
-	{ 0x00000000, 0x0007ffff, MRA32_ROM       }, /* BIOS ROM */
-	{ 0x00400000, 0x00400003, nova_input_port_0_r } ,
-	{ 0x00400004, 0x00400007, nova_input_port_dip_r } ,
-	{ 0x00400008, 0x0040000b, MRA32_RAM } ,
+static ADDRESS_MAP_START( skns_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x00000000, 0x0007ffff) AM_READWRITE(MRA32_ROM, MWA32_ROM)	/* BIOS ROM */
+	AM_RANGE(0x00400000, 0x00400003) AM_READ(nova_input_port_0_r)
+	AM_RANGE(0x00400000, 0x0040000f) AM_WRITE(skns_io_w) /* I/O Write */
+	AM_RANGE(0x00400004, 0x00400007) AM_READ(nova_input_port_dip_r)
+	AM_RANGE(0x00400008, 0x0040000b) AM_READ(MRA32_RAM)
 	/* In between is write only */
-	{ 0x0040000c, 0x0040000f, nova_input_port_3_r } ,
-	{ 0x00800000, 0x00801fff, MRA32_RAM       }, /* 'backup' RAM */
+	AM_RANGE(0x0040000c, 0x0040000f) AM_READ(nova_input_port_3_r)
+	AM_RANGE(0x00800000, 0x00801fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE((data32_t **)&generic_nvram) AM_SIZE(&generic_nvram_size)	/* 'backup' RAM */
+	AM_RANGE(0x00c00000, 0x00c00003) AM_WRITE(skns_ymz280_w) /* ymz280_w (sound) */
 /*	{ 0x00c00000, 0x00c00003, skns_ymz280_r   },  // ymz280 (sound) /*/
-	{ 0x01000000, 0x0100000f, msm6242_r       } ,
-	{ 0x02000000, 0x02003fff, MRA32_RAM       }, /* 'spc' RAM */
-	{ 0x02100000, 0x0210003f, MRA32_RAM       }, /* 'spc' */
-	{ 0x02400000, 0x0240007f, MRA32_RAM       }, /* 'v3' */
-    { 0x02500000, 0x02507fff, MRA32_RAM       }, /* 'v3tbl' RAM */
-    { 0x02600000, 0x02607fff, MRA32_RAM       }, /* 'v3slc' RAM */
-	{ 0x02a00000, 0x02a0001f, MRA32_RAM       }, /* skns_pal_regs */
-    { 0x02a40000, 0x02a5ffff, MRA32_RAM       }, /* 'palette' RAM */
-	{ 0x02f00000, 0x02f000ff, skns_hit_r      }, /* hit */
-	{ 0x04000000, 0x041fffff, MRA32_BANK1     }, /* GAME ROM */
-	{ 0x04800000, 0x0483ffff, MRA32_RAM       }, /* 'v3t' RAM */
-	{ 0x06000000, 0x060fffff, MRA32_RAM       }, /* 'main' RAM */
-	{ 0xc0000000, 0xc0000fff, MRA32_RAM       }, /* 'cache' RAM */
-MEMORY_END
-
-static MEMORY_WRITE32_START( skns_writemem )
-	{ 0x00000000, 0x0007ffff, MWA32_ROM }, /* BIOS ROM */
-	{ 0x00400000, 0x0040000f, skns_io_w }, /* I/O Write */
-	{ 0x00800000, 0x00801fff, MWA32_RAM, (data32_t **)&generic_nvram, &generic_nvram_size }, /* 'backup' RAM */
-	{ 0x00c00000, 0x00c00003, skns_ymz280_w }, /* ymz280_w (sound) */
-	{ 0x01000000, 0x0100000f, msm6242_w } ,
-	{ 0x01800000, 0x01800003, skns_hit2_w },
-	{ 0x02000000, 0x02003fff, MWA32_RAM, &spriteram32, &spriteram_size }, /* sprite ram */
-	{ 0x02100000, 0x0210003f, MWA32_RAM, &skns_spc_regs  }, /* sprite registers */
-	{ 0x02400000, 0x0240007f, skns_v3_regs_w, &skns_v3_regs }, /* tilemap registers */
-	{ 0x02500000, 0x02503fff, skns_tilemapA_w, &skns_tilemapA_ram }, /* tilemap A */
-	{ 0x02504000, 0x02507fff, skns_tilemapB_w, &skns_tilemapB_ram }, /* tilemap B */
-	{ 0x02600000, 0x02607fff, MWA32_RAM, &skns_v3slc_ram }, /* tilemap linescroll */
-	{ 0x02a00000, 0x02a0001f, skns_pal_regs_w, &skns_pal_regs },
-	{ 0x02a40000, 0x02a5ffff, skns_palette_ram_w, &skns_palette_ram },
-	{ 0x02f00000, 0x02f000ff, skns_hit_w },
-	{ 0x04000000, 0x041fffff, MWA32_ROM }, /* GAME ROM */
-	{ 0x04800000, 0x0483ffff, skns_v3t_w, &skns_v3t_ram }, /* tilemap b ram based tiles */
-	{ 0x06000000, 0x060fffff, MWA32_RAM, &skns_main_ram },
-	{ 0xc0000000, 0xc0000fff, MWA32_RAM, &skns_cache_ram }, /* 'cache' RAM */
-MEMORY_END
+	AM_RANGE(0x01000000, 0x0100000f) AM_READWRITE(msm6242_r, msm6242_w)
+	AM_RANGE(0x01800000, 0x01800003) AM_WRITE(skns_hit2_w)
+	AM_RANGE(0x02000000, 0x02003fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&spriteram32) AM_SIZE(&spriteram_size)	/* 'spc' RAM */ /* sprite ram */
+	AM_RANGE(0x02100000, 0x0210003f) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&skns_spc_regs)	/* 'spc' */ /* sprite registers */
+	AM_RANGE(0x02400000, 0x0240007f) AM_READWRITE(MRA32_RAM, skns_v3_regs_w) AM_BASE(&skns_v3_regs)	/* 'v3' */ /* tilemap registers */
+    AM_RANGE(0x02500000, 0x02507fff) AM_READ(MRA32_RAM) /* 'v3tbl' RAM */
+	AM_RANGE(0x02500000, 0x02503fff) AM_WRITE(skns_tilemapA_w) AM_BASE(&skns_tilemapA_ram) /* tilemap A */
+	AM_RANGE(0x02504000, 0x02507fff) AM_WRITE(skns_tilemapB_w) AM_BASE(&skns_tilemapB_ram) /* tilemap B */
+	AM_RANGE(0x02600000, 0x02607fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&skns_v3slc_ram)	/* 'v3slc' RAM */ /* tilemap linescroll */
+	AM_RANGE(0x02a00000, 0x02a0001f) AM_READWRITE(MRA32_RAM, skns_pal_regs_w) AM_BASE(&skns_pal_regs)	/* skns_pal_regs */
+	AM_RANGE(0x02a40000, 0x02a5ffff) AM_READWRITE(MRA32_RAM, skns_palette_ram_w) AM_BASE(&skns_palette_ram)	/* 'palette' RAM */
+	AM_RANGE(0x02f00000, 0x02f000ff) AM_READWRITE(skns_hit_r, skns_hit_w)	/* hit */
+	AM_RANGE(0x04000000, 0x041fffff) AM_READWRITE(MRA32_BANK1, MWA32_ROM)	/* GAME ROM */
+	AM_RANGE(0x04800000, 0x0483ffff) AM_READWRITE(MRA32_RAM, skns_v3t_w) AM_BASE(&skns_v3t_ram)	/* 'v3t' RAM */ /* tilemap b ram based tiles */
+	AM_RANGE(0x06000000, 0x060fffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&skns_main_ram)	/* 'main' RAM */
+	AM_RANGE(0xc0000000, 0xc0000fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&skns_cache_ram)	/* 'cache' RAM */
+ADDRESS_MAP_END
 
 /***** GFX DECODE *****/
 
@@ -1058,7 +1079,7 @@ static struct YMZ280Binterface ymz280b_intf =
 
 static MACHINE_DRIVER_START(skns)
 	MDRV_CPU_ADD(SH2,28638000)
-	MDRV_CPU_MEMORY(skns_readmem,skns_writemem)
+	MDRV_CPU_PROGRAM_MAP(skns_map, 0)
 	MDRV_CPU_VBLANK_INT(skns_interrupt,2)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -1087,7 +1108,7 @@ MACHINE_DRIVER_END
 static READ32_HANDLER( bios_skip_r )
 {
 #if BIOS_SKIP
-	if (activecpu_get_pc()==0x6fa) cpu_writemem32bedw(0x06000029,1);
+	if (activecpu_get_pc()==0x6fa) program_write_byte_32be(0x06000029,1);
 #endif
 	return skns_main_ram[0x00028/4];
 }
@@ -1197,24 +1218,24 @@ static READ32_HANDLER( sengekij_speedup_r ) /* 60006ee  600308e*/
 	return skns_main_ram[0xb7380/4];
 }
 
-static DRIVER_INIT( skns )     { install_mem_read32_handler(0, 0x6000028, 0x600002b, bios_skip_r );  }
+static DRIVER_INIT( skns )     { memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x6000028, 0x600002b, 0, 0, bios_skip_r );  }
 static DRIVER_INIT( galpani4 ) { skns_sprite_kludge(-5,-1); init_skns();  } /* Idle Loop caught by sh-2 core*/
 static DRIVER_INIT( galpanis ) { skns_sprite_kludge(-5,-1); init_skns();  } /* Idle Loop caught by sh-2 core*/
 static DRIVER_INIT( galpandx ) { skns_sprite_kludge(-5,-1); init_skns();  } /* Idle Loop caught by sh-2 core*/
-static DRIVER_INIT( cyvern )   { skns_sprite_kludge(+0,+2); init_skns(); install_mem_read32_handler(0, 0x604d3c8, 0x604d3cb, cyvern_speedup_r );   }
-static DRIVER_INIT( galpans2 ) { skns_sprite_kludge(-1,-1); init_skns(); install_mem_read32_handler(0, 0x60fb6bc, 0x60fb6bf, galpans2_speedup_r );  }
-static DRIVER_INIT( gutsn )    { skns_sprite_kludge(+0,+0); init_skns(); install_mem_read32_handler(0, 0x600c780, 0x600c783, gutsn_speedup_r );  }
-static DRIVER_INIT( panicstr ) { skns_sprite_kludge(-1,-1); init_skns(); install_mem_read32_handler(0, 0x60f19e4, 0x60f19e7, panicstr_speedup_r );  }
-static DRIVER_INIT( senknow )  { skns_sprite_kludge(+1,+1); init_skns(); install_mem_read32_handler(0, 0x60000dc, 0x60000df, senknow_speedup_r );  }
-static DRIVER_INIT( puzzloop ) { skns_sprite_kludge(-9,-1); init_skns(); install_mem_read32_handler(0, 0x6081d38, 0x6081d3b, puzzloop_speedup_r ); }
-static DRIVER_INIT( puzloopj ) { skns_sprite_kludge(-9,-1); init_skns(); install_mem_read32_handler(0, 0x6086714, 0x6086717, puzloopj_speedup_r ); }
-static DRIVER_INIT( puzloopu ) { skns_sprite_kludge(-9,-1); init_skns(); install_mem_read32_handler(0, 0x6085cec, 0x6085cef, puzloopu_speedup_r ); }
-static DRIVER_INIT( jjparads ) { skns_sprite_kludge(+5,+1); init_skns(); install_mem_read32_handler(0, 0x6000994, 0x6000997, jjparads_speedup_r );  }
-static DRIVER_INIT( jjparad2 ) { skns_sprite_kludge(+5,+1); init_skns(); install_mem_read32_handler(0, 0x6000984, 0x6000987, jjparad2_speedup_r );  }
-static DRIVER_INIT( ryouran )  { skns_sprite_kludge(+5,+1); init_skns(); install_mem_read32_handler(0, 0x6000a14, 0x6000a17, ryouran_speedup_r );  }
-static DRIVER_INIT( teljan )   { skns_sprite_kludge(+5,+1); init_skns(); install_mem_read32_handler(0, 0x6002fb4, 0x6002fb7, teljan_speedup_r );  }
-static DRIVER_INIT( sengekis ) { skns_sprite_kludge(-192,-272); init_skns(); install_mem_read32_handler(0, 0x60b74bc, 0x60b74bf, sengekis_speedup_r ); }
-static DRIVER_INIT( sengekij ) { skns_sprite_kludge(-192,-272); init_skns(); install_mem_read32_handler(0, 0x60b7380, 0x60b7383, sengekij_speedup_r ); }
+static DRIVER_INIT( cyvern )   { skns_sprite_kludge(+0,+2); init_skns(); memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x604d3c8, 0x604d3cb, 0, 0, cyvern_speedup_r );   }
+static DRIVER_INIT( galpans2 ) { skns_sprite_kludge(-1,-1); init_skns(); memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x60fb6bc, 0x60fb6bf, 0, 0, galpans2_speedup_r );  }
+static DRIVER_INIT( gutsn )    { skns_sprite_kludge(+0,+0); init_skns(); memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x600c780, 0x600c783, 0, 0, gutsn_speedup_r );  }
+static DRIVER_INIT( panicstr ) { skns_sprite_kludge(-1,-1); init_skns(); memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x60f19e4, 0x60f19e7, 0, 0, panicstr_speedup_r );  }
+static DRIVER_INIT( senknow )  { skns_sprite_kludge(+1,+1); init_skns(); memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x60000dc, 0x60000df, 0, 0, senknow_speedup_r );  }
+static DRIVER_INIT( puzzloop ) { skns_sprite_kludge(-9,-1); init_skns(); memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x6081d38, 0x6081d3b, 0, 0, puzzloop_speedup_r ); }
+static DRIVER_INIT( puzloopj ) { skns_sprite_kludge(-9,-1); init_skns(); memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x6086714, 0x6086717, 0, 0, puzloopj_speedup_r ); }
+static DRIVER_INIT( puzloopu ) { skns_sprite_kludge(-9,-1); init_skns(); memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x6085cec, 0x6085cef, 0, 0, puzloopu_speedup_r ); }
+static DRIVER_INIT( jjparads ) { skns_sprite_kludge(+5,+1); init_skns(); memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x6000994, 0x6000997, 0, 0, jjparads_speedup_r );  }
+static DRIVER_INIT( jjparad2 ) { skns_sprite_kludge(+5,+1); init_skns(); memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x6000984, 0x6000987, 0, 0, jjparad2_speedup_r );  }
+static DRIVER_INIT( ryouran )  { skns_sprite_kludge(+5,+1); init_skns(); memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x6000a14, 0x6000a17, 0, 0, ryouran_speedup_r );  }
+static DRIVER_INIT( teljan )   { skns_sprite_kludge(+5,+1); init_skns(); memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x6002fb4, 0x6002fb7, 0, 0, teljan_speedup_r );  }
+static DRIVER_INIT( sengekis ) { skns_sprite_kludge(-192,-272); init_skns(); memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x60b74bc, 0x60b74bf, 0, 0, sengekis_speedup_r ); }
+static DRIVER_INIT( sengekij ) { skns_sprite_kludge(-192,-272); init_skns(); memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x60b7380, 0x60b7383, 0, 0, sengekij_speedup_r ); }
 static DRIVER_INIT( sarukani ) { skns_sprite_kludge(-1,-1); init_skns();  } /* Speedup is in skns_io_w()*/
 
 

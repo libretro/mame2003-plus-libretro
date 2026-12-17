@@ -11,6 +11,7 @@
 
 
 #include "driver.h"
+#include "state.h"
 #include "machine/8255ppi.h"
 
 
@@ -18,12 +19,12 @@ static int num;
 
 typedef struct
 {
-	mem_read_handler portAread;
-	mem_read_handler portBread;
-	mem_read_handler portCread;
-	mem_write_handler portAwrite;
-	mem_write_handler portBwrite;
-	mem_write_handler portCwrite;
+	read8_handler portAread;
+	read8_handler portBread;
+	read8_handler portCread;
+	write8_handler portAwrite;
+	write8_handler portBwrite;
+	write8_handler portCwrite;
 	int groupA_mode;
 	int groupB_mode;
 	int in_mask[3];	/* input mask */
@@ -52,6 +53,12 @@ void ppi8255_init( ppi8255_interface *intfce )
 		chips[i].portCwrite = intfce->portCwrite[i];
 
 		set_mode(i, 0x1b, 0);	/* Mode 0, all ports set to input */
+
+		state_save_register_INT32("ppi8255", i, "groupA_mode", (INT32 *)&chips[i].groupA_mode, 1);
+		state_save_register_INT32("ppi8255", i, "groupB_mode", (INT32 *)&chips[i].groupB_mode, 1);
+		state_save_register_INT32("ppi8255", i, "in_mask", (INT32 *)chips[i].in_mask, 3);
+		state_save_register_INT32("ppi8255", i, "out_mask", (INT32 *)chips[i].out_mask, 3);
+		state_save_register_INT32("ppi8255", i, "latch", (INT32 *)chips[i].latch, 3);
 	}
 }
 
@@ -207,33 +214,33 @@ void ppi8255_w(int which, int offset, int data)
 }
 
 
-void ppi8255_set_portAread(int which, mem_read_handler portAread)
+void ppi8255_set_portAread(int which, read8_handler portAread)
 {
 	chips[which].portAread = portAread;
 }
 
-void ppi8255_set_portBread(int which, mem_read_handler portBread)
+void ppi8255_set_portBread(int which, read8_handler portBread)
 {
 	chips[which].portBread = portBread;
 }
 
-void ppi8255_set_portCread(int which, mem_read_handler portCread)
+void ppi8255_set_portCread(int which, read8_handler portCread)
 {
 	chips[which].portCread = portCread;
 }
 
 
-void ppi8255_set_portAwrite(int which, mem_write_handler portAwrite)
+void ppi8255_set_portAwrite(int which, write8_handler portAwrite)
 {
 	chips[which].portAwrite = portAwrite;
 }
 
-void ppi8255_set_portBwrite(int which, mem_write_handler portBwrite)
+void ppi8255_set_portBwrite(int which, write8_handler portBwrite)
 {
 	chips[which].portBwrite = portBwrite;
 }
 
-void ppi8255_set_portCwrite(int which, mem_write_handler portCwrite)
+void ppi8255_set_portCwrite(int which, write8_handler portCwrite)
 {
 	chips[which].portCwrite = portCwrite;
 }
@@ -306,19 +313,19 @@ static void set_mode(int which, int data, int call_handlers)
 
 
 /* Helpers */
-READ_HANDLER( ppi8255_0_r ) { return ppi8255_r( 0, offset ); }
-READ_HANDLER( ppi8255_1_r ) { return ppi8255_r( 1, offset ); }
-READ_HANDLER( ppi8255_2_r ) { return ppi8255_r( 2, offset ); }
-READ_HANDLER( ppi8255_3_r ) { return ppi8255_r( 3, offset ); }
-READ_HANDLER( ppi8255_4_r ) { return ppi8255_r( 4, offset ); }
-READ_HANDLER( ppi8255_5_r ) { return ppi8255_r( 5, offset ); }
-READ_HANDLER( ppi8255_6_r ) { return ppi8255_r( 6, offset ); }
-READ_HANDLER( ppi8255_7_r ) { return ppi8255_r( 7, offset ); }
-WRITE_HANDLER( ppi8255_0_w ) { ppi8255_w( 0, offset, data ); }
-WRITE_HANDLER( ppi8255_1_w ) { ppi8255_w( 1, offset, data ); }
-WRITE_HANDLER( ppi8255_2_w ) { ppi8255_w( 2, offset, data ); }
-WRITE_HANDLER( ppi8255_3_w ) { ppi8255_w( 3, offset, data ); }
-WRITE_HANDLER( ppi8255_4_w ) { ppi8255_w( 4, offset, data ); }
-WRITE_HANDLER( ppi8255_5_w ) { ppi8255_w( 5, offset, data ); }
-WRITE_HANDLER( ppi8255_6_w ) { ppi8255_w( 6, offset, data ); }
-WRITE_HANDLER( ppi8255_7_w ) { ppi8255_w( 7, offset, data ); }
+READ8_HANDLER( ppi8255_0_r ) { return ppi8255_r( 0, offset ); }
+READ8_HANDLER( ppi8255_1_r ) { return ppi8255_r( 1, offset ); }
+READ8_HANDLER( ppi8255_2_r ) { return ppi8255_r( 2, offset ); }
+READ8_HANDLER( ppi8255_3_r ) { return ppi8255_r( 3, offset ); }
+READ8_HANDLER( ppi8255_4_r ) { return ppi8255_r( 4, offset ); }
+READ8_HANDLER( ppi8255_5_r ) { return ppi8255_r( 5, offset ); }
+READ8_HANDLER( ppi8255_6_r ) { return ppi8255_r( 6, offset ); }
+READ8_HANDLER( ppi8255_7_r ) { return ppi8255_r( 7, offset ); }
+WRITE8_HANDLER( ppi8255_0_w ) { ppi8255_w( 0, offset, data ); }
+WRITE8_HANDLER( ppi8255_1_w ) { ppi8255_w( 1, offset, data ); }
+WRITE8_HANDLER( ppi8255_2_w ) { ppi8255_w( 2, offset, data ); }
+WRITE8_HANDLER( ppi8255_3_w ) { ppi8255_w( 3, offset, data ); }
+WRITE8_HANDLER( ppi8255_4_w ) { ppi8255_w( 4, offset, data ); }
+WRITE8_HANDLER( ppi8255_5_w ) { ppi8255_w( 5, offset, data ); }
+WRITE8_HANDLER( ppi8255_6_w ) { ppi8255_w( 6, offset, data ); }
+WRITE8_HANDLER( ppi8255_7_w ) { ppi8255_w( 7, offset, data ); }

@@ -14,10 +14,11 @@
 #define CRTC6845_C
 
 #include "driver.h"
+#include "state.h"
 #include "crtc6845.h"
 
 
-READ_HANDLER( crtc6845_register_r )
+READ8_HANDLER( crtc6845_register_r )
 {
 	int retval=0;
 
@@ -84,13 +85,13 @@ READ_HANDLER( crtc6845_register_r )
 }
 
 
-WRITE_HANDLER( crtc6845_address_w )
+WRITE8_HANDLER( crtc6845_address_w )
 {
 	crtc6845_address_latch=data&0x1f;
 }
 
 
-WRITE_HANDLER( crtc6845_register_w )
+WRITE8_HANDLER( crtc6845_register_w )
 {
 
 log_cb(RETRO_LOG_DEBUG, LOGPRE "CRT #0 PC %04x: WRITE reg 0x%02x data 0x%02x\n",activecpu_get_pc(),crtc6845_address_latch,data);
@@ -161,4 +162,26 @@ log_cb(RETRO_LOG_DEBUG, LOGPRE "CRT #0 PC %04x: WRITE reg 0x%02x data 0x%02x\n",
 		default:
 			break;
 	}
+}
+
+
+void crtc6845_register_state(void)
+{
+	state_save_register_int("crtc6845", 0, "address_latch", &crtc6845_address_latch);
+	state_save_register_int("crtc6845", 0, "horiz_total", &crtc6845_horiz_total);
+	state_save_register_int("crtc6845", 0, "horiz_disp", &crtc6845_horiz_disp);
+	state_save_register_int("crtc6845", 0, "horiz_sync_pos", &crtc6845_horiz_sync_pos);
+	state_save_register_int("crtc6845", 0, "sync_width", &crtc6845_sync_width);
+	state_save_register_int("crtc6845", 0, "vert_total", &crtc6845_vert_total);
+	state_save_register_int("crtc6845", 0, "vert_total_adj", &crtc6845_vert_total_adj);
+	state_save_register_int("crtc6845", 0, "vert_disp", &crtc6845_vert_disp);
+	state_save_register_int("crtc6845", 0, "vert_sync_pos", &crtc6845_vert_sync_pos);
+	state_save_register_int("crtc6845", 0, "intl_skew", &crtc6845_intl_skew);
+	state_save_register_int("crtc6845", 0, "max_ras_addr", &crtc6845_max_ras_addr);
+	state_save_register_int("crtc6845", 0, "cursor_start_ras", &crtc6845_cursor_start_ras);
+	state_save_register_int("crtc6845", 0, "cursor_end_ras", &crtc6845_cursor_end_ras);
+	state_save_register_int("crtc6845", 0, "start_addr", &crtc6845_start_addr);
+	state_save_register_int("crtc6845", 0, "cursor", &crtc6845_cursor);
+	state_save_register_int("crtc6845", 0, "light_pen", &crtc6845_light_pen);
+	state_save_register_int("crtc6845", 0, "page_flip", &crtc6845_page_flip);
 }

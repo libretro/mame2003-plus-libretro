@@ -7,6 +7,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 /* Use the Zero Hour star generator board */
@@ -223,7 +224,7 @@ PALETTE_INIT( mrsdyna )
 	colortable[32 + 64 + 1] = 64;
 }
 
-WRITE_HANDLER( ladybug_videoram_w )
+WRITE8_HANDLER( ladybug_videoram_w )
 {
 	if (videoram[offset] != data)
 	{
@@ -232,7 +233,7 @@ WRITE_HANDLER( ladybug_videoram_w )
 	}
 }
 
-WRITE_HANDLER( ladybug_colorram_w )
+WRITE8_HANDLER( ladybug_colorram_w )
 {
 	if (colorram[offset] != data)
 	{
@@ -242,7 +243,7 @@ WRITE_HANDLER( ladybug_colorram_w )
 	}
 }
 
-WRITE_HANDLER( ladybug_flipscreen_w )
+WRITE8_HANDLER( ladybug_flipscreen_w )
 {
 	if (flip_screen != (data & 0x01))
 	{
@@ -257,31 +258,31 @@ WRITE_HANDLER( ladybug_flipscreen_w )
 /* Sound comm between CPU's */
 static UINT8 sraider_sound_low;
 
-READ_HANDLER( sraider_sound_low_r )
+READ8_HANDLER( sraider_sound_low_r )
 {
 	return sraider_sound_low;
 }
 
 static UINT8 sraider_sound_high;
 
-READ_HANDLER( sraider_sound_high_r )
+READ8_HANDLER( sraider_sound_high_r )
 {
 	return sraider_sound_high;
 }
 
-WRITE_HANDLER( sraider_sound_low_w )
+WRITE8_HANDLER( sraider_sound_low_w )
 {
 	sraider_sound_low = data;
 }
 
-WRITE_HANDLER( sraider_sound_high_w )
+WRITE8_HANDLER( sraider_sound_high_w )
 {
 	sraider_sound_high = data;
 }
 
 /* Protection? */
 
-READ_HANDLER( sraider_8005_r )
+READ8_HANDLER( sraider_8005_r )
 {
 	/* This must return X011111X or cpu #1 will hang */
 	/* see code at rst $10 */
@@ -293,7 +294,7 @@ READ_HANDLER( sraider_8005_r )
 static UINT8 sraider_wierd_value[8];
 static UINT8 sraider_0x30, sraider_0x38;
 
-WRITE_HANDLER( sraider_misc_w )
+WRITE8_HANDLER( sraider_misc_w )
 {
 	switch(offset)
 	{
@@ -325,21 +326,27 @@ WRITE_HANDLER( sraider_misc_w )
 /*////////////////////////////////////////////////// */
 
 static UINT8 gridline[256];
+static int sraider_grid_dirtied = 0;
 
-WRITE_HANDLER( sraider_grid_data_w )
+static void sraider_video_postload(void)
 {
-	static int x = 0;
+	tilemap_mark_all_tiles_dirty(ALL_TILEMAPS);
+}
 
-	if (x == 0)
+void redclash_stars_register_state(void);
+
+WRITE8_HANDLER( sraider_grid_data_w )
+{
+	if (sraider_grid_dirtied == 0)
 	{
 		tilemap_mark_all_tiles_dirty(grid_tilemap);
-		x = 1;
+		sraider_grid_dirtied = 1;
 	}
 	gridline[offset] = data;
 
 }
 
-WRITE_HANDLER( sraider_io_w )
+WRITE8_HANDLER( sraider_io_w )
 {
 	/* bit7 = flip */
 	/* bit6 = grid red */
@@ -370,7 +377,7 @@ WRITE_HANDLER( sraider_io_w )
 	redclash_set_stars_speed((data&0x07) - 1);
 }
 
-WRITE_HANDLER( mrsdyna_io_w )
+WRITE8_HANDLER( mrsdyna_io_w )
 {
 	/* bit7 = flip */
 	/* bit6 = grid red */
@@ -444,6 +451,16 @@ VIDEO_START( sraider )
 
 	tilemap_set_transparent_pen(grid_tilemap, 0);
 	tilemap_set_transparent_pen(bg_tilemap, 0);
+
+	state_save_register_UINT8("sraider", 0, "sound_low", &sraider_sound_low, 1);
+	state_save_register_UINT8("sraider", 0, "sound_high", &sraider_sound_high, 1);
+	state_save_register_UINT8("sraider", 0, "wierd_value", sraider_wierd_value, 8);
+	state_save_register_UINT8("sraider", 0, "0x30", &sraider_0x30, 1);
+	state_save_register_UINT8("sraider", 0, "0x38", &sraider_0x38, 1);
+	state_save_register_UINT8("sraider", 0, "gridline", gridline, 256);
+	state_save_register_int("sraider", 0, "grid_dirtied", &sraider_grid_dirtied);
+	state_save_register_func_postload(sraider_video_postload);
+	redclash_stars_register_state();
 
 	return 0;
 }

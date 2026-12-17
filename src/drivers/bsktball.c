@@ -26,21 +26,21 @@
 
 extern UINT8 *bsktball_motion;
 
-extern WRITE_HANDLER( bsktball_videoram_w );
+extern WRITE8_HANDLER( bsktball_videoram_w );
 
 extern VIDEO_START( bsktball );
 extern VIDEO_UPDATE( bsktball );
 
-extern WRITE_HANDLER( bsktball_nmion_w );
+extern WRITE8_HANDLER( bsktball_nmion_w );
 extern INTERRUPT_GEN( bsktball_interrupt );
-extern WRITE_HANDLER( bsktball_ld1_w );
-extern WRITE_HANDLER( bsktball_ld2_w );
-extern READ_HANDLER( bsktball_in0_r );
-extern WRITE_HANDLER( bsktball_led1_w );
-extern WRITE_HANDLER( bsktball_led2_w );
-extern WRITE_HANDLER( bsktball_bounce_w );
-extern WRITE_HANDLER( bsktball_note_w );
-extern WRITE_HANDLER( bsktball_noise_reset_w );
+extern WRITE8_HANDLER( bsktball_ld1_w );
+extern WRITE8_HANDLER( bsktball_ld2_w );
+extern READ8_HANDLER( bsktball_in0_r );
+extern WRITE8_HANDLER( bsktball_led1_w );
+extern WRITE8_HANDLER( bsktball_led2_w );
+extern WRITE8_HANDLER( bsktball_bounce_w );
+extern WRITE8_HANDLER( bsktball_note_w );
+extern WRITE8_HANDLER( bsktball_noise_reset_w );
 
 /*************************************
  *
@@ -153,33 +153,27 @@ static PALETTE_INIT( bsktball )
  *
  *************************************/
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x01ff, MRA_RAM }, /* Zero Page RAM */
-	{ 0x0800, 0x0800, bsktball_in0_r },
-	{ 0x0802, 0x0802, input_port_5_r },
-	{ 0x0803, 0x0803, input_port_6_r },
-	{ 0x1800, 0x1cff, MRA_RAM }, /* video ram */
-	{ 0x2000, 0x3fff, MRA_ROM }, /* PROGRAM */
-	{ 0xfff0, 0xffff, MRA_ROM }, /* PROM8 for 6502 vectors */
-MEMORY_END
-
-
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x01ff, MWA_RAM }, /* WRAM */
-	{ 0x1000, 0x1000, MWA_NOP }, /* Timer Reset */
-	{ 0x1010, 0x1010, bsktball_bounce_w }, /* Crowd Amp / Bounce */
-	{ 0x1022, 0x1023, MWA_NOP }, /* Coin Counter */
-	{ 0x1024, 0x1025, bsktball_led1_w }, /* LED 1 */
-	{ 0x1026, 0x1027, bsktball_led2_w }, /* LED 2 */
-	{ 0x1028, 0x1029, bsktball_ld1_w }, /* LD 1 */
-	{ 0x102a, 0x102b, bsktball_ld2_w }, /* LD 2 */
-	{ 0x102c, 0x102d, bsktball_noise_reset_w }, /* Noise Reset */
-	{ 0x102e, 0x102f, bsktball_nmion_w }, /* NMI On */
-	{ 0x1030, 0x1030, bsktball_note_w }, /* Music Ckt Note Dvsr */
-	{ 0x1800, 0x1bbf, bsktball_videoram_w, &videoram }, /* DISPLAY */
-	{ 0x1bc0, 0x1bff, MWA_RAM, &bsktball_motion },
-	{ 0x2000, 0x3fff, MWA_ROM }, /* PROM1-PROM8 */
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x01ff) AM_RAM	/* Zero Page RAM */ /* WRAM */
+	AM_RANGE(0x0800, 0x0800) AM_READ(bsktball_in0_r)
+	AM_RANGE(0x0802, 0x0802) AM_READ(input_port_5_r)
+	AM_RANGE(0x0803, 0x0803) AM_READ(input_port_6_r)
+	AM_RANGE(0x1000, 0x1000) AM_WRITE(MWA8_NOP) /* Timer Reset */
+	AM_RANGE(0x1010, 0x1010) AM_WRITE(bsktball_bounce_w) /* Crowd Amp / Bounce */
+	AM_RANGE(0x1022, 0x1023) AM_WRITE(MWA8_NOP) /* Coin Counter */
+	AM_RANGE(0x1024, 0x1025) AM_WRITE(bsktball_led1_w) /* LED 1 */
+	AM_RANGE(0x1026, 0x1027) AM_WRITE(bsktball_led2_w) /* LED 2 */
+	AM_RANGE(0x1028, 0x1029) AM_WRITE(bsktball_ld1_w) /* LD 1 */
+	AM_RANGE(0x102a, 0x102b) AM_WRITE(bsktball_ld2_w) /* LD 2 */
+	AM_RANGE(0x102c, 0x102d) AM_WRITE(bsktball_noise_reset_w) /* Noise Reset */
+	AM_RANGE(0x102e, 0x102f) AM_WRITE(bsktball_nmion_w) /* NMI On */
+	AM_RANGE(0x1030, 0x1030) AM_WRITE(bsktball_note_w) /* Music Ckt Note Dvsr */
+	AM_RANGE(0x1800, 0x1cff) AM_READ(MRA8_RAM) /* video ram */
+	AM_RANGE(0x1800, 0x1bbf) AM_WRITE(bsktball_videoram_w) AM_BASE(&videoram) /* DISPLAY */
+	AM_RANGE(0x1bc0, 0x1bff) AM_WRITE(MWA8_RAM) AM_BASE(&bsktball_motion)
+	AM_RANGE(0x2000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* PROGRAM */ /* PROM1-PROM8 */
+	AM_RANGE(0xfff0, 0xffff) AM_READ(MRA8_ROM) /* PROM8 for 6502 vectors */
+ADDRESS_MAP_END
 
 
 
@@ -383,7 +377,7 @@ static MACHINE_DRIVER_START( bsktball )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6502,750000)
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(bsktball_interrupt,8)
 
 	MDRV_FRAMES_PER_SECOND(60)

@@ -79,6 +79,7 @@ emulated now. ;)
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "cpu/z80/z80.h"
 
@@ -86,11 +87,11 @@ emulated now. ;)
 extern unsigned char *polyplay_characterram;
 PALETTE_INIT( polyplay );
 VIDEO_UPDATE( polyplay );
-READ_HANDLER( polyplay_characterram_r );
-WRITE_HANDLER( polyplay_characterram_w );
+READ8_HANDLER( polyplay_characterram_r );
+WRITE8_HANDLER( polyplay_characterram_w );
 
 /* I/O Port handling */
-static READ_HANDLER( polyplay_random_read );
+static READ8_HANDLER( polyplay_random_read );
 
 /* sound handling */
 void set_channel1(int active);
@@ -110,8 +111,8 @@ void polyplay_sh_update(void);
 /* timer handling */
 static void timer_callback(int param);
 static void* polyplay_timer;
-static WRITE_HANDLER( polyplay_start_timer2 );
-static WRITE_HANDLER( polyplay_sound_channel );
+static WRITE8_HANDLER( polyplay_start_timer2 );
+static WRITE8_HANDLER( polyplay_sound_channel );
 
 
 /* Polyplay Sound Interface */
@@ -122,6 +123,9 @@ static struct CustomSound_interface custom_interface =
 	polyplay_sh_update
 };
 
+
+static int polyplay_coin_last;
+void polyplay_video_register_state(void);
 
 static MACHINE_INIT( polyplay )
 {
@@ -136,65 +140,63 @@ static MACHINE_INIT( polyplay )
 	play_channel2(0);
 
 	polyplay_timer = timer_alloc(timer_callback);
+
+	state_save_register_int("polyplay", 0, "prescale1", &prescale1);
+	state_save_register_int("polyplay", 0, "prescale2", &prescale2);
+	state_save_register_int("polyplay", 0, "channel1_active", &channel1_active);
+	state_save_register_int("polyplay", 0, "channel1_const", &channel1_const);
+	state_save_register_int("polyplay", 0, "channel2_active", &channel2_active);
+	state_save_register_int("polyplay", 0, "channel2_const", &channel2_const);
+	state_save_register_int("polyplay", 0, "coin_last", &polyplay_coin_last);
+	polyplay_video_register_state();
 }
 
 
 static INTERRUPT_GEN( periodic_interrupt )
 {
-	cpu_set_irq_line_and_vector(0, 0, HOLD_LINE, 0x4e);
+	cpunum_set_input_line_and_vector(0, 0, HOLD_LINE, 0x4e);
 }
 
 
 static INTERRUPT_GEN( coin_interrupt )
 {
-	static int last = 0;
-
 	if (readinputport(0) & 0x80)
 	{
-		last = 0;
+		polyplay_coin_last = 0;
 	}
 	else
 	{
-		if (last == 0)    /* coin inserted */
+		if (polyplay_coin_last == 0)    /* coin inserted */
 		{
-			cpu_set_irq_line_and_vector(0, 0, HOLD_LINE, 0x50);
+			cpunum_set_input_line_and_vector(0, 0, HOLD_LINE, 0x50);
 		}
 
-		last = 1;
+		polyplay_coin_last = 1;
 	}
 }
 
 
 /* memory mapping */
-static MEMORY_READ_START( polyplay_readmem )
-	{ 0x0000, 0x0bff, MRA_ROM },
-	{ 0x0c00, 0x0fff, MRA_RAM },
-	{ 0x1000, 0x8fff, MRA_ROM },
-	{ 0xe800, 0xebff, MRA_ROM },
-	{ 0xec00, 0xf7ff, polyplay_characterram_r },
-	{ 0xf800, 0xffff, videoram_r },
-MEMORY_END
 
-static MEMORY_WRITE_START( polyplay_writemem )
-	{ 0x0000, 0x0bff, MWA_ROM },
-	{ 0x0c00, 0x0fff, MWA_RAM },
-	{ 0x1000, 0x8fff, MWA_ROM },
-	{ 0xe800, 0xebff, MWA_ROM },
-	{ 0xec00, 0xf7ff, polyplay_characterram_w, &polyplay_characterram },
-	{ 0xf800, 0xffff, videoram_w, &videoram, &videoram_size },
-MEMORY_END
+static ADDRESS_MAP_START( polyplay_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0bff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x0c00, 0x0fff) AM_RAM
+	AM_RANGE(0x1000, 0x8fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xe800, 0xebff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xec00, 0xf7ff) AM_READWRITE(polyplay_characterram_r, polyplay_characterram_w) AM_BASE(&polyplay_characterram)
+	AM_RANGE(0xf800, 0xffff) AM_READWRITE(videoram_r, videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+ADDRESS_MAP_END
 
 
 /* port mapping */
-static PORT_READ_START( readport_polyplay )
-	{ 0x84, 0x84, input_port_0_r },
-	{ 0x83, 0x83, polyplay_random_read },
-PORT_END
 
-static PORT_WRITE_START( writeport_polyplay )
-	{ 0x80, 0x81, polyplay_sound_channel },
-	{ 0x82, 0x82, polyplay_start_timer2 },
-PORT_END
+static ADDRESS_MAP_START( portmap_polyplay, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x80, 0x81) AM_WRITE(polyplay_sound_channel)
+	AM_RANGE(0x82, 0x82) AM_WRITE(polyplay_start_timer2)
+	AM_RANGE(0x84, 0x84) AM_READ(input_port_0_r)
+	AM_RANGE(0x83, 0x83) AM_READ(polyplay_random_read)
+ADDRESS_MAP_END
 
 INPUT_PORTS_START( polyplay )
 	PORT_START	/* IN0 */
@@ -209,7 +211,7 @@ INPUT_PORTS_START( polyplay )
 INPUT_PORTS_END
 
 
-static WRITE_HANDLER( polyplay_sound_channel )
+static WRITE8_HANDLER( polyplay_sound_channel )
 {
 	switch(offset) {
 	case 0x00:
@@ -257,7 +259,7 @@ static WRITE_HANDLER( polyplay_sound_channel )
 	}
 }
 
-static WRITE_HANDLER( polyplay_start_timer2 )
+static WRITE8_HANDLER( polyplay_start_timer2 )
 {
 	if (data == 0x03)
 		timer_adjust(polyplay_timer, TIME_NEVER, 0, 0);
@@ -266,7 +268,7 @@ static WRITE_HANDLER( polyplay_start_timer2 )
 		timer_adjust(polyplay_timer, TIME_IN_HZ(40), 0, TIME_IN_HZ(40));
 }
 
-static READ_HANDLER( polyplay_random_read )
+static READ8_HANDLER( polyplay_random_read )
 {
 	return mame_rand_int() & 0xff;
 }
@@ -308,8 +310,8 @@ static MACHINE_DRIVER_START( polyplay )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 9830400/4)
-	MDRV_CPU_MEMORY(polyplay_readmem,polyplay_writemem)
-	MDRV_CPU_PORTS(readport_polyplay,writeport_polyplay)
+	MDRV_CPU_PROGRAM_MAP(polyplay_map, 0)
+	MDRV_CPU_IO_MAP(portmap_polyplay, 0)
 	MDRV_CPU_PERIODIC_INT(periodic_interrupt,75)
 	MDRV_CPU_VBLANK_INT(coin_interrupt,1)
 
@@ -377,7 +379,7 @@ ROM_END
 
 static void timer_callback(int param)
 {
-	cpu_set_irq_line_and_vector(0, 0, HOLD_LINE, 0x4c);
+	cpunum_set_input_line_and_vector(0, 0, HOLD_LINE, 0x4c);
 }
 
 /* game driver */

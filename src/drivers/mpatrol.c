@@ -42,24 +42,24 @@ c0        background control?
 
 
 
-WRITE_HANDLER( mpatrol_scroll_w );
-WRITE_HANDLER( mpatrol_bg1xpos_w );
-WRITE_HANDLER( mpatrol_bg1ypos_w );
-WRITE_HANDLER( mpatrol_bg2xpos_w );
-WRITE_HANDLER( mpatrol_bg2ypos_w );
-WRITE_HANDLER( mpatrol_bgcontrol_w );
-WRITE_HANDLER( mpatrol_flipscreen_w );
+WRITE8_HANDLER( mpatrol_scroll_w );
+WRITE8_HANDLER( mpatrol_bg1xpos_w );
+WRITE8_HANDLER( mpatrol_bg1ypos_w );
+WRITE8_HANDLER( mpatrol_bg2xpos_w );
+WRITE8_HANDLER( mpatrol_bg2ypos_w );
+WRITE8_HANDLER( mpatrol_bgcontrol_w );
+WRITE8_HANDLER( mpatrol_flipscreen_w );
 VIDEO_START( mpatrol );
 PALETTE_INIT( mpatrol );
 VIDEO_UPDATE( mpatrol );
 
-READ_HANDLER( mpatrol_input_port_3_r );
+READ8_HANDLER( mpatrol_input_port_3_r );
 
 
 
 /* this looks like some kind of protection. The game does strange things */
 /* if a read from this address doesn't return the value it expects. */
-READ_HANDLER( mpatrol_protection_r )
+READ8_HANDLER( mpatrol_protection_r )
 {
 /*logerror("%04x: read protection\n",activecpu_get_pc());*/
 	return activecpu_get_reg(Z80_DE) & 0xff;
@@ -67,39 +67,34 @@ READ_HANDLER( mpatrol_protection_r )
 
 
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x3fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0x8800, 0x8800, mpatrol_protection_r },
-	{ 0xd000, 0xd000, input_port_0_r },          /* IN0 */
-	{ 0xd001, 0xd001, input_port_1_r },          /* IN1 */
-	{ 0xd002, 0xd002, input_port_2_r },          /* IN2 */
-	{ 0xd003, 0xd003, mpatrol_input_port_3_r },  /* DSW1 */
-	{ 0xd004, 0xd004, input_port_4_r },          /* DSW2 */
-	{ 0xe000, 0xe7ff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x83ff, videoram_w, &videoram, &videoram_size },
-	{ 0x8400, 0x87ff, colorram_w, &colorram },
-	{ 0xc820, 0xc87f, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0xc8a0, 0xc8ff, MWA_RAM, &spriteram_2 },
-	{ 0xd000, 0xd000, irem_sound_cmd_w },
-	{ 0xd001, 0xd001, mpatrol_flipscreen_w },	/* + coin counters */
-	{ 0xe000, 0xe7ff, MWA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x3fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0x7fff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_READ(MRA8_RAM)
+	AM_RANGE(0x8000, 0x83ff) AM_WRITE(videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0x8400, 0x87ff) AM_WRITE(colorram_w) AM_BASE(&colorram)
+	AM_RANGE(0x8800, 0x8800) AM_READ(mpatrol_protection_r)
+	AM_RANGE(0xc820, 0xc87f) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xc8a0, 0xc8ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram_2)
+	AM_RANGE(0xd000, 0xd000) AM_READWRITE(input_port_0_r, irem_sound_cmd_w)	/* IN0 */
+	AM_RANGE(0xd001, 0xd001) AM_READWRITE(input_port_1_r, mpatrol_flipscreen_w)	/* IN1 */ /* + coin counters */
+	AM_RANGE(0xd002, 0xd002) AM_READ(input_port_2_r)          /* IN2 */
+	AM_RANGE(0xd003, 0xd003) AM_READ(mpatrol_input_port_3_r)  /* DSW1 */
+	AM_RANGE(0xd004, 0xd004) AM_READ(input_port_4_r)          /* DSW2 */
+	AM_RANGE(0xe000, 0xe7ff) AM_RAM
+ADDRESS_MAP_END
 
 
 
-static PORT_WRITE_START( writeport )
-	{ 0x10, 0x1f, mpatrol_scroll_w },
-	{ 0x40, 0x40, mpatrol_bg1xpos_w },
-	{ 0x60, 0x60, mpatrol_bg1ypos_w },
-	{ 0x80, 0x80, mpatrol_bg2xpos_w },
-	{ 0xa0, 0xa0, mpatrol_bg2ypos_w },
-	{ 0xc0, 0xc0, mpatrol_bgcontrol_w },
-PORT_END
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x10, 0x1f) AM_WRITE(mpatrol_scroll_w)
+	AM_RANGE(0x40, 0x40) AM_WRITE(mpatrol_bg1xpos_w)
+	AM_RANGE(0x60, 0x60) AM_WRITE(mpatrol_bg1ypos_w)
+	AM_RANGE(0x80, 0x80) AM_WRITE(mpatrol_bg2xpos_w)
+	AM_RANGE(0xa0, 0xa0) AM_WRITE(mpatrol_bg2ypos_w)
+	AM_RANGE(0xc0, 0xc0) AM_WRITE(mpatrol_bgcontrol_w)
+ADDRESS_MAP_END
 
 
 
@@ -362,8 +357,8 @@ static MACHINE_DRIVER_START( mpatrol )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 3072000)        /* 3.072 MHz ? */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(0,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(57)

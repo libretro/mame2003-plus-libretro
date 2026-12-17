@@ -31,8 +31,7 @@
  *
  *  MODIFIED for mame2003-plus (backport of MAME 0.139 src/emu/cpu/mcs51/mcs51.c):
  *   - MAME 0.78 cpu_interface (get/set_context, get/set_reg, info, dasm)
- *   - internal RAM and SFRs live in the CPU context (no DATA address space)
- *   - MOVX goes through per-CPU driver handlers (i8051_set_movx_handlers)
+ *   - internal RAM and SFRs live in the CPU context
  *   - parallel ports P0-P3 are ports 0-3 of the CPU's port space
  *   - DS5002FP and 80C52 variants removed; C89 comments and declarations
  *
@@ -199,23 +198,9 @@ static mcs51_state_t i8051;
 int i8051_ICount;
 
 /* per-CPU external hooks, not part of the (copied) context */
-static read8_handler  movx_read_handler[MAX_CPU];
-static write8_handler movx_write_handler[MAX_CPU];
 static void (*serial_tx_callback[MAX_CPU])(int data);
 static int  (*serial_rx_callback[MAX_CPU])(void);
 
-static INLINE UINT8 datamem_read(offs_t a)
-{
-	read8_handler h = movx_read_handler[cpu_getactivecpu()];
-	return h ? (UINT8)h(a & 0xffff) : 0xff;
-}
-
-static INLINE void datamem_write(offs_t a, UINT8 v)
-{
-	write8_handler h = movx_write_handler[cpu_getactivecpu()];
-	if (h)
-		h(a & 0xffff, v);
-}
 /***************************************************************************
     MACROS
 ***************************************************************************/
@@ -225,11 +210,11 @@ static INLINE void datamem_write(offs_t a, UINT8 v)
 #define ROP_ARG(pc)		cpu_readop_arg(pc)
 
 /* Read a byte from External Code Memory (Usually Program Rom(s) Space) */
-#define CODEMEM_R(a)	(UINT8)cpu_readmem16((a) & 0xffff)
+#define CODEMEM_R(a)	(UINT8)program_read_byte_8((a) & 0xffff)
 
 /* Read/Write a byte from/to External Data Memory (Usually RAM or other I/O) */
-#define DATAMEM_R(a)	datamem_read(a)
-#define DATAMEM_W(a,v)	datamem_write(a,v)
+#define DATAMEM_R(a)	data_read_byte_8((a) & 0xffff)
+#define DATAMEM_W(a,v)	data_write_byte_8((a) & 0xffff, v)
 
 /* Read/Write a byte from/to the Internal RAM */
 
@@ -238,8 +223,8 @@ static INLINE void datamem_write(offs_t a, UINT8 v)
 
 /* Read/Write a byte from/to the Internal RAM indirectly */
 /* (called from indirect addressing)                     */
-static INLINE UINT8 iram_iread(mcs51_state_t *mcs51_state, offs_t a) { return (a <= (offs_t)mcs51_state->ram_mask) ? mcs51_state->internal_ram[a] : 0xff; }
-static INLINE void iram_iwrite(mcs51_state_t *mcs51_state, offs_t a, UINT8 d) { if (a <= (offs_t)mcs51_state->ram_mask) mcs51_state->internal_ram[a] = d; }
+INLINE UINT8 iram_iread(mcs51_state_t *mcs51_state, offs_t a) { return (a <= (offs_t)mcs51_state->ram_mask) ? mcs51_state->internal_ram[a] : 0xff; }
+INLINE void iram_iwrite(mcs51_state_t *mcs51_state, offs_t a, UINT8 d) { if (a <= (offs_t)mcs51_state->ram_mask) mcs51_state->internal_ram[a] = d; }
 
 #define IRAM_IR(a)		iram_iread(mcs51_state, a)
 #define IRAM_IW(a, d)	iram_iwrite(mcs51_state, a, d)
@@ -253,8 +238,8 @@ static INLINE void iram_iwrite(mcs51_state_t *mcs51_state, offs_t a, UINT8 d) { 
 #define BIT_W(a,v)		bit_address_w(mcs51_state, a, v)
 
 /* Input/Output a byte from given I/O port */
-#define IN(port)		((UINT8)cpu_readport16(port))
-#define OUT(port,value) cpu_writeport16(port,value)
+#define IN(port)		((UINT8)io_read_byte_8(port))
+#define OUT(port,value) io_write_byte_8(port,value)
 
 
 /***************************************************************************
@@ -551,13 +536,13 @@ static INLINE void iram_iwrite(mcs51_state_t *mcs51_state, offs_t a, UINT8 d) { 
 ***************************************************************************/
 
 static void check_irqs(mcs51_state_t *mcs51_state);
-static INLINE void serial_transmit(mcs51_state_t *mcs51_state, UINT8 data);
+INLINE void serial_transmit(mcs51_state_t *mcs51_state, UINT8 data);
 
 /***************************************************************************
     INLINE FUNCTIONS
 ***************************************************************************/
 
-static INLINE void clear_current_irq(mcs51_state_t *mcs51_state)
+INLINE void clear_current_irq(mcs51_state_t *mcs51_state)
 {
 	if (mcs51_state->cur_irq_prio >= 0)
 		mcs51_state->irq_active &= ~(1 << mcs51_state->cur_irq_prio);
@@ -572,9 +557,9 @@ static INLINE void clear_current_irq(mcs51_state_t *mcs51_state)
 	LOG(("New: %d %02x\n", mcs51_state->cur_irq_prio, mcs51_state->irq_active));
 }
 
-static INLINE UINT8 r_acc(mcs51_state_t *mcs51_state) { return SFR_A(ADDR_ACC); }
+INLINE UINT8 r_acc(mcs51_state_t *mcs51_state) { return SFR_A(ADDR_ACC); }
 
-static INLINE UINT8 r_psw(mcs51_state_t *mcs51_state) { return SFR_A(ADDR_PSW); }
+INLINE UINT8 r_psw(mcs51_state_t *mcs51_state) { return SFR_A(ADDR_PSW); }
 
 
 
@@ -609,7 +594,7 @@ static INLINE UINT8 r_psw(mcs51_state_t *mcs51_state) { return SFR_A(ADDR_PSW); 
     0x0000-0xffff -> data memory (the bus used to access it does not matter)
 */
 
-static INLINE offs_t external_ram_iaddr(mcs51_state_t *mcs51_state, offs_t offset, offs_t mem_mask)
+INLINE offs_t external_ram_iaddr(mcs51_state_t *mcs51_state, offs_t offset, offs_t mem_mask)
 {
 	if (mem_mask == 0x00ff)
 		return (offset & mem_mask) | (P2 << 8);
@@ -618,12 +603,12 @@ static INLINE offs_t external_ram_iaddr(mcs51_state_t *mcs51_state, offs_t offse
 
 /* Internal ram read/write */
 
-static INLINE UINT8 iram_read(mcs51_state_t *mcs51_state, size_t offset)
+INLINE UINT8 iram_read(mcs51_state_t *mcs51_state, size_t offset)
 {
 	return (((offset) < 0x80) ? mcs51_state->internal_ram[offset] : mcs51_state->sfr_read(mcs51_state, offset));
 }
 
-static INLINE void iram_write(mcs51_state_t *mcs51_state, size_t offset, UINT8 data)
+INLINE void iram_write(mcs51_state_t *mcs51_state, size_t offset, UINT8 data)
 {
 	if ((offset) < 0x80)
 		mcs51_state->internal_ram[offset] = data;
@@ -632,7 +617,7 @@ static INLINE void iram_write(mcs51_state_t *mcs51_state, size_t offset, UINT8 d
 }
 
 /*Push the current PC to the stack*/
-static INLINE void push_pc(mcs51_state_t *mcs51_state)
+INLINE void push_pc(mcs51_state_t *mcs51_state)
 {
 	UINT8 tmpSP = SP+1;						/*Grab and Increment Stack Pointer */
 	IRAM_IW(tmpSP, (PC & 0xff));				/*Store low byte of PC to Internal Ram (Use IRAM_IW to store stack above 128 bytes) */
@@ -642,7 +627,7 @@ static INLINE void push_pc(mcs51_state_t *mcs51_state)
 }
 
 /*Pop the current PC off the stack and into the pc*/
-static INLINE void pop_pc(mcs51_state_t *mcs51_state)
+INLINE void pop_pc(mcs51_state_t *mcs51_state)
 {
 	UINT8 tmpSP = SP;							/*Grab Stack Pointer */
 	PC = (IRAM_IR(tmpSP--) & 0xff) << 8;		/*Store hi byte to PC (must use IRAM_IR to access stack pointing above 128 bytes) */
@@ -651,7 +636,7 @@ static INLINE void pop_pc(mcs51_state_t *mcs51_state)
 }
 
 /*Set the PSW Parity Flag */
-static INLINE void set_parity(mcs51_state_t *mcs51_state)
+INLINE void set_parity(mcs51_state_t *mcs51_state)
 {
 	/*This flag will be set when the accumulator contains an odd # of bits set.. */
 	UINT8 p = 0;
@@ -666,7 +651,7 @@ static INLINE void set_parity(mcs51_state_t *mcs51_state)
 	SET_P(p & 1);
 }
 
-static INLINE UINT8 bit_address_r(mcs51_state_t *mcs51_state, UINT8 offset)
+INLINE UINT8 bit_address_r(mcs51_state_t *mcs51_state, UINT8 offset)
 {
 	UINT8	word;
 	UINT8	mask;
@@ -693,7 +678,7 @@ static INLINE UINT8 bit_address_r(mcs51_state_t *mcs51_state, UINT8 offset)
 }
 
 
-static INLINE void bit_address_w(mcs51_state_t *mcs51_state, UINT8 offset, UINT8 bit)
+INLINE void bit_address_w(mcs51_state_t *mcs51_state, UINT8 offset, UINT8 bit)
 {
 	int	word;
 	UINT8	mask;
@@ -725,7 +710,7 @@ static INLINE void bit_address_w(mcs51_state_t *mcs51_state, UINT8 offset, UINT8
 	}
 }
 
-static INLINE void do_add_flags(mcs51_state_t *mcs51_state, UINT8 a, UINT8 data, UINT8 c)
+INLINE void do_add_flags(mcs51_state_t *mcs51_state, UINT8 a, UINT8 data, UINT8 c)
 {
 	UINT16 result = a+data+c;
 	INT16 result1 = (INT8)a+(INT8)data+c;
@@ -736,7 +721,7 @@ static INLINE void do_add_flags(mcs51_state_t *mcs51_state, UINT8 a, UINT8 data,
 	SET_OV(result1 < -128 || result1 > 127);
 }
 
-static INLINE void do_sub_flags(mcs51_state_t *mcs51_state, UINT8 a, UINT8 data, UINT8 c)
+INLINE void do_sub_flags(mcs51_state_t *mcs51_state, UINT8 a, UINT8 data, UINT8 c)
 {
 	UINT16 result = a-(data+c);
 	INT16 result1 = (INT8)a-(INT8)(data+c);
@@ -747,7 +732,7 @@ static INLINE void do_sub_flags(mcs51_state_t *mcs51_state, UINT8 a, UINT8 data,
 	SET_OV((result1 < -128 || result1 > 127));
 }
 
-static INLINE void transmit_receive(mcs51_state_t *mcs51_state, int source)
+INLINE void transmit_receive(mcs51_state_t *mcs51_state, int source)
 {
 	int mode = (GET_SM0<<1) | GET_SM1;
 
@@ -820,7 +805,7 @@ static INLINE void transmit_receive(mcs51_state_t *mcs51_state, int source)
 }
 
 
-static INLINE void update_timer_t0(mcs51_state_t *mcs51_state, int cycles)
+INLINE void update_timer_t0(mcs51_state_t *mcs51_state, int cycles)
 {
 	int mode = (GET_M0_1<<1) | GET_M0_0;
 	UINT32 count = 0;
@@ -906,7 +891,7 @@ switching it into or out of Mode 3 or it can be assigned as a baud rate generato
  * overflow flag
  */
 
-static INLINE void update_timer_t1(mcs51_state_t *mcs51_state, int cycles)
+INLINE void update_timer_t1(mcs51_state_t *mcs51_state, int cycles)
 {
 	UINT8 mode = (GET_M1_1<<1) | GET_M1_0;
 	UINT8 mode_0 = (GET_M0_1<<1) | GET_M0_0;
@@ -1014,7 +999,7 @@ static INLINE void update_timer_t1(mcs51_state_t *mcs51_state, int cycles)
 	}
 }
 
-static INLINE void update_timer_t2(mcs51_state_t *mcs51_state, int cycles)
+INLINE void update_timer_t2(mcs51_state_t *mcs51_state, int cycles)
 {
 	/* Update Timer 2 */
 	if(GET_TR2) {
@@ -1067,7 +1052,7 @@ static INLINE void update_timer_t2(mcs51_state_t *mcs51_state, int cycles)
 	}
 }
 
-static INLINE void update_timers(mcs51_state_t *mcs51_state, int cycles)
+INLINE void update_timers(mcs51_state_t *mcs51_state, int cycles)
 {
 	/* Update Timer 0 */
 	update_timer_t0(mcs51_state, cycles);
@@ -1082,7 +1067,7 @@ static INLINE void update_timers(mcs51_state_t *mcs51_state, int cycles)
 /*Set up to transmit data out of serial port */
 /*NOTE: Enable Serial Port Interrupt bit is NOT required to send/receive data! */
 
-static INLINE void serial_transmit(mcs51_state_t *mcs51_state, UINT8 data)
+INLINE void serial_transmit(mcs51_state_t *mcs51_state, UINT8 data)
 {
 	int mode = (GET_SM0<<1) | GET_SM1;
 
@@ -1106,7 +1091,7 @@ static INLINE void serial_transmit(mcs51_state_t *mcs51_state, UINT8 data)
 	}
 }
 
-static INLINE void serial_receive(mcs51_state_t *mcs51_state)
+INLINE void serial_receive(mcs51_state_t *mcs51_state)
 {
 	int mode = (GET_SM0<<1) | GET_SM1;
 
@@ -1131,14 +1116,14 @@ static INLINE void serial_receive(mcs51_state_t *mcs51_state)
 }
 
 /* Check and update status of serial port */
-static INLINE void	update_serial(mcs51_state_t *mcs51_state, int cycles)
+INLINE void	update_serial(mcs51_state_t *mcs51_state, int cycles)
 {
 	while (--cycles>=0)
 		transmit_receive(mcs51_state, 0);
 }
 
 /* Check and update status of serial port */
-static INLINE void	update_irq_prio(mcs51_state_t *mcs51_state, UINT8 ipl, UINT8 iph)
+INLINE void	update_irq_prio(mcs51_state_t *mcs51_state, UINT8 ipl, UINT8 iph)
 {
 	int i;
 	for (i=0; i<8; i++)
@@ -1148,7 +1133,7 @@ static INLINE void	update_irq_prio(mcs51_state_t *mcs51_state, UINT8 ipl, UINT8 
     OPCODES
 ***************************************************************************/
 
-#define OPHANDLER( _name ) static INLINE void _name (mcs51_state_t *mcs51_state, UINT8 r)
+#define OPHANDLER( _name ) INLINE void _name (mcs51_state_t *mcs51_state, UINT8 r)
 
 #include "i8051ops.c"
 
@@ -1630,7 +1615,7 @@ static void check_irqs(mcs51_state_t *mcs51_state)
 	}
 }
 
-static INLINE void burn_cycles(mcs51_state_t *mcs51_state, int cycles)
+INLINE void burn_cycles(mcs51_state_t *mcs51_state, int cycles)
 {
 	/* Update Timer (if any timers are running) */
 	update_timers(mcs51_state, cycles);
@@ -1844,7 +1829,7 @@ static UINT8 i8052_sfr_read(mcs51_state_t *mcs51_state, size_t offset)
     MAME 0.78 CPU INTERFACE
 ***************************************************************************/
 
-int i8051_execute(int cycles)
+static int i8051_execute(int cycles)
 {
 	mcs51_state_t *mcs51_state = &i8051;
 	UINT8 op;
@@ -1906,7 +1891,7 @@ int i8051_execute(int cycles)
 	return cycles - i8051_ICount;
 }
 
-void i8051_init(void)
+static void i8051_init(void)
 {
 	int cpu = cpu_getactivecpu();
 
@@ -1934,7 +1919,9 @@ void i8051_init(void)
 }
 
 /* Reset registers to the initial values */
-void i8052_reset(void *param)
+static void i8051_reset(void *param);
+
+static void i8052_reset(void *param)
 {
 	mcs51_state_t *mcs51_state = &i8051;
 	i8051_reset(param);
@@ -1946,7 +1933,7 @@ void i8052_reset(void *param)
 	mcs51_state->sfr_write = i8052_sfr_write;
 }
 
-void i8051_reset(void *param)
+static void i8051_reset(void *param)
 {
 	mcs51_state_t *mcs51_state = &i8051;
 	int (*save_irqcallback)(int) = mcs51_state->irq_callback;
@@ -1996,100 +1983,27 @@ void i8051_reset(void *param)
 	SET_P0(0xff);
 }
 
-void i8051_exit(void)
+static void i8051_exit(void)
 {
 	/* nothing to do */
 }
 
-unsigned i8051_get_context(void *dst)
+static void i8051_get_context(void *dst)
 {
 	if (dst)
 		memcpy(dst, &i8051, sizeof(i8051));
-	return sizeof(i8051);
 }
 
-void i8051_set_context(void *src)
+static void i8051_set_context(void *src)
 {
 	if (src)
 		memcpy(&i8051, src, sizeof(i8051));
 }
 
-unsigned i8051_get_reg(int regnum)
-{
-	mcs51_state_t *mcs51_state = &i8051;
-
-	switch (regnum)
-	{
-		case REG_PREVIOUSPC:	return PPC;
-		case REG_PC:
-		case I8051_PC:		return PC;
-		case REG_SP:
-		case I8051_SP:		return SP;
-		case I8051_PSW:		return PSW;
-		case I8051_ACC:		return ACC;
-		case I8051_B:		return B;
-		case I8051_DPH:		return DPH;
-		case I8051_DPL:		return DPL;
-		case I8051_IE:		return IE;
-		case I8051_R0:		return R_REG(0);
-		case I8051_R1:		return R_REG(1);
-		case I8051_R2:		return R_REG(2);
-		case I8051_R3:		return R_REG(3);
-		case I8051_R4:		return R_REG(4);
-		case I8051_R5:		return R_REG(5);
-		case I8051_R6:		return R_REG(6);
-		case I8051_R7:		return R_REG(7);
-		case I8051_RB:		return (PSW & 0x18) >> 3;
-	}
-	return 0;
-}
-
-void i8051_set_reg(int regnum, unsigned val)
-{
-	mcs51_state_t *mcs51_state = &i8051;
-
-	switch (regnum)
-	{
-		case REG_PC:
-		case I8051_PC:		PC = val & 0xffff;			break;
-		case REG_SP:
-		case I8051_SP:		SP = val & 0xff;			break;
-		case I8051_PSW:		SET_PSW(val & 0xff);		break;
-		case I8051_ACC:		SET_ACC(val & 0xff);		break;
-		case I8051_B:		B = val & 0xff;				break;
-		case I8051_DPH:		DPH = val & 0xff;			break;
-		case I8051_DPL:		DPL = val & 0xff;			break;
-		case I8051_IE:		IE = val & 0xff;			break;
-		case I8051_R0:		SET_REG(0, val & 0xff);		break;
-		case I8051_R1:		SET_REG(1, val & 0xff);		break;
-		case I8051_R2:		SET_REG(2, val & 0xff);		break;
-		case I8051_R3:		SET_REG(3, val & 0xff);		break;
-		case I8051_R4:		SET_REG(4, val & 0xff);		break;
-		case I8051_R5:		SET_REG(5, val & 0xff);		break;
-		case I8051_R6:		SET_REG(6, val & 0xff);		break;
-		case I8051_R7:		SET_REG(7, val & 0xff);		break;
-		case I8051_RB:		SET_RS(val & 3);			break;
-	}
-}
-
-void i8051_set_irq_line(int irqline, int state)
+static void i8051_set_irq_line(int irqline, int state)
 {
 	if (irqline >= 0 && irqline < I8051_INPUT_LINES)
 		mcs51_set_irq_line(&i8051, irqline, state);
-}
-
-void i8051_set_irq_callback(int (*callback)(int irqline))
-{
-	i8051.irq_callback = callback;
-}
-
-void i8051_set_movx_handlers(int cpunum, read8_handler rd, write8_handler wr)
-{
-	if (cpunum >= 0 && cpunum < MAX_CPU)
-	{
-		movx_read_handler[cpunum] = rd;
-		movx_write_handler[cpunum] = wr;
-	}
 }
 
 void i8051_set_serial_tx_callback(int cpunum, void (*callback)(int data))
@@ -2117,38 +2031,145 @@ static const UINT8 i8051_win_layout[] = {
 	 0,23,80, 1,	/* command line window (bottom rows) */
 };
 
-const char *i8051_info(void *context, int regnum)
+static offs_t i8051_dasm(char *buffer, offs_t pc)
 {
-	static char buffer[8][15+1];
-	static int which = 0;
-	mcs51_state_t *r = context ? (mcs51_state_t *)context : &i8051;
-	UINT8 psw = r->sfr_ram[ADDR_PSW];
+	sprintf(buffer, "$%02X", cpu_readop(pc));
+	return 1;
+}
+
+#if (HAS_I8051)
+/**************************************************************************
+ * Generic set_info
+ **************************************************************************/
+
+static void i8051_set_info(UINT32 state, union cpuinfo *info)
+{
+	mcs51_state_t *mcs51_state = &i8051;
+
+	if (state >= CPUINFO_INT_INPUT_STATE && state <= CPUINFO_INT_INPUT_STATE_LAST)
+	{
+		i8051_set_irq_line(state - CPUINFO_INT_INPUT_STATE, info->i);
+		return;
+	}
+	switch (state)
+	{
+		/* --- the following bits of info are set as 64-bit signed integers --- */
+		case CPUINFO_INT_PC:
+		case CPUINFO_INT_REGISTER + I8051_PC:		PC = info->i & 0xffff;			break;
+		case CPUINFO_INT_SP:
+		case CPUINFO_INT_REGISTER + I8051_SP:		SP = info->i & 0xff;			break;
+		case CPUINFO_INT_REGISTER + I8051_PSW:		SET_PSW(info->i & 0xff);		break;
+		case CPUINFO_INT_REGISTER + I8051_ACC:		SET_ACC(info->i & 0xff);		break;
+		case CPUINFO_INT_REGISTER + I8051_B:		B = info->i & 0xff;				break;
+		case CPUINFO_INT_REGISTER + I8051_DPH:		DPH = info->i & 0xff;			break;
+		case CPUINFO_INT_REGISTER + I8051_DPL:		DPL = info->i & 0xff;			break;
+		case CPUINFO_INT_REGISTER + I8051_IE:		IE = info->i & 0xff;			break;
+		case CPUINFO_INT_REGISTER + I8051_R0:		SET_REG(0, info->i & 0xff);		break;
+		case CPUINFO_INT_REGISTER + I8051_R1:		SET_REG(1, info->i & 0xff);		break;
+		case CPUINFO_INT_REGISTER + I8051_R2:		SET_REG(2, info->i & 0xff);		break;
+		case CPUINFO_INT_REGISTER + I8051_R3:		SET_REG(3, info->i & 0xff);		break;
+		case CPUINFO_INT_REGISTER + I8051_R4:		SET_REG(4, info->i & 0xff);		break;
+		case CPUINFO_INT_REGISTER + I8051_R5:		SET_REG(5, info->i & 0xff);		break;
+		case CPUINFO_INT_REGISTER + I8051_R6:		SET_REG(6, info->i & 0xff);		break;
+		case CPUINFO_INT_REGISTER + I8051_R7:		SET_REG(7, info->i & 0xff);		break;
+		case CPUINFO_INT_REGISTER + I8051_RB:		SET_RS(info->i & 3);			break;
+	
+
+		/* --- the following bits of info are set as pointers to data or functions --- */
+		case CPUINFO_PTR_IRQ_CALLBACK:					i8051.irq_callback = info->irqcallback;	break;
+	}
+}
+
+
+
+/**************************************************************************
+ * Generic get_info
+ **************************************************************************/
+
+void i8051_get_info(UINT32 state, union cpuinfo *info)
+{
+	mcs51_state_t *mcs51_state = &i8051;
+	UINT8 psw = i8051.sfr_ram[ADDR_PSW];
 	int bank = psw & 0x18;
 
-	which = (which + 1) % 8;
-	buffer[which][0] = '\0';
-
-	switch (regnum)
+	switch (state)
 	{
-		case CPU_INFO_REG+I8051_PC:		sprintf(buffer[which], "PC:%04X", r->pc); break;
-		case CPU_INFO_REG+I8051_SP:		sprintf(buffer[which], "SP:%02X", r->sfr_ram[ADDR_SP]); break;
-		case CPU_INFO_REG+I8051_PSW:	sprintf(buffer[which], "PSW:%02X", psw); break;
-		case CPU_INFO_REG+I8051_ACC:	sprintf(buffer[which], "A:%02X", r->sfr_ram[ADDR_ACC]); break;
-		case CPU_INFO_REG+I8051_B:		sprintf(buffer[which], "B:%02X", r->sfr_ram[ADDR_B]); break;
-		case CPU_INFO_REG+I8051_DPH:	sprintf(buffer[which], "DPH:%02X", r->sfr_ram[ADDR_DPH]); break;
-		case CPU_INFO_REG+I8051_DPL:	sprintf(buffer[which], "DPL:%02X", r->sfr_ram[ADDR_DPL]); break;
-		case CPU_INFO_REG+I8051_IE:		sprintf(buffer[which], "IE:%02X", r->sfr_ram[ADDR_IE]); break;
-		case CPU_INFO_REG+I8051_R0:		sprintf(buffer[which], "R0:%02X", r->internal_ram[bank + 0]); break;
-		case CPU_INFO_REG+I8051_R1:		sprintf(buffer[which], "R1:%02X", r->internal_ram[bank + 1]); break;
-		case CPU_INFO_REG+I8051_R2:		sprintf(buffer[which], "R2:%02X", r->internal_ram[bank + 2]); break;
-		case CPU_INFO_REG+I8051_R3:		sprintf(buffer[which], "R3:%02X", r->internal_ram[bank + 3]); break;
-		case CPU_INFO_REG+I8051_R4:		sprintf(buffer[which], "R4:%02X", r->internal_ram[bank + 4]); break;
-		case CPU_INFO_REG+I8051_R5:		sprintf(buffer[which], "R5:%02X", r->internal_ram[bank + 5]); break;
-		case CPU_INFO_REG+I8051_R6:		sprintf(buffer[which], "R6:%02X", r->internal_ram[bank + 6]); break;
-		case CPU_INFO_REG+I8051_R7:		sprintf(buffer[which], "R7:%02X", r->internal_ram[bank + 7]); break;
-		case CPU_INFO_REG+I8051_RB:		sprintf(buffer[which], "RB:%02X", bank >> 3); break;
-		case CPU_INFO_FLAGS:
-			sprintf(buffer[which], "%c%c%c%c%c%c%c%c",
+		/* --- the following bits of info are returned as 64-bit signed integers --- */
+		case CPUINFO_INT_CONTEXT_SIZE:					info->i = sizeof(i8051);	break;
+		case CPUINFO_INT_INPUT_LINES:					info->i = 5;	break;
+		case CPUINFO_INT_DEFAULT_IRQ_VECTOR:			info->i = 0;	break;
+		case CPUINFO_INT_ENDIANNESS:					info->i = CPU_IS_LE;	break;
+		case CPUINFO_INT_CLOCK_DIVIDER:					info->i = 1;	break;
+		case CPUINFO_INT_MIN_INSTRUCTION_BYTES:			info->i = 1;	break;
+		case CPUINFO_INT_MAX_INSTRUCTION_BYTES:			info->i = 3;	break;
+		case CPUINFO_INT_MIN_CYCLES:					info->i = 1;	break;
+		case CPUINFO_INT_MAX_CYCLES:					info->i = 20;	break;
+
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 8;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 16;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_PROGRAM:	info->i = 0;	break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_DATA:	info->i = 8;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_DATA:	info->i = 16;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 8;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 16;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_IO:		info->i = 0;	break;
+
+		case CPUINFO_INT_PREVIOUSPC:	info->i = PPC; break;
+		case CPUINFO_INT_PC:
+		case CPUINFO_INT_REGISTER + I8051_PC:		info->i = PC; break;
+		case CPUINFO_INT_SP:
+		case CPUINFO_INT_REGISTER + I8051_SP:		info->i = SP; break;
+		case CPUINFO_INT_REGISTER + I8051_PSW:		info->i = PSW; break;
+		case CPUINFO_INT_REGISTER + I8051_ACC:		info->i = ACC; break;
+		case CPUINFO_INT_REGISTER + I8051_B:		info->i = B; break;
+		case CPUINFO_INT_REGISTER + I8051_DPH:		info->i = DPH; break;
+		case CPUINFO_INT_REGISTER + I8051_DPL:		info->i = DPL; break;
+		case CPUINFO_INT_REGISTER + I8051_IE:		info->i = IE; break;
+		case CPUINFO_INT_REGISTER + I8051_R0:		info->i = R_REG(0); break;
+		case CPUINFO_INT_REGISTER + I8051_R1:		info->i = R_REG(1); break;
+		case CPUINFO_INT_REGISTER + I8051_R2:		info->i = R_REG(2); break;
+		case CPUINFO_INT_REGISTER + I8051_R3:		info->i = R_REG(3); break;
+		case CPUINFO_INT_REGISTER + I8051_R4:		info->i = R_REG(4); break;
+		case CPUINFO_INT_REGISTER + I8051_R5:		info->i = R_REG(5); break;
+		case CPUINFO_INT_REGISTER + I8051_R6:		info->i = R_REG(6); break;
+		case CPUINFO_INT_REGISTER + I8051_R7:		info->i = R_REG(7); break;
+		case CPUINFO_INT_REGISTER + I8051_RB:		info->i = (PSW & 0x18) >> 3; break;
+	
+
+		/* --- the following bits of info are returned as pointers to data or functions --- */
+		case CPUINFO_PTR_SET_INFO:						info->setinfo = i8051_set_info;	break;
+		case CPUINFO_PTR_GET_CONTEXT:					info->getcontext = i8051_get_context;	break;
+		case CPUINFO_PTR_SET_CONTEXT:					info->setcontext = i8051_set_context;	break;
+		case CPUINFO_PTR_INIT:							info->init = i8051_init;	break;
+		case CPUINFO_PTR_RESET:							info->reset = i8051_reset;	break;
+		case CPUINFO_PTR_EXIT:							info->exit = i8051_exit;	break;
+		case CPUINFO_PTR_EXECUTE:						info->execute = i8051_execute;	break;
+		case CPUINFO_PTR_BURN:							info->burn = NULL;	break;
+		case CPUINFO_PTR_DISASSEMBLE:					info->disassemble = i8051_dasm;	break;
+		case CPUINFO_PTR_IRQ_CALLBACK:					info->irqcallback = i8051.irq_callback;	break;
+		case CPUINFO_PTR_INSTRUCTION_COUNTER:			info->icount = &i8051_ICount;	break;
+
+		/* --- the following bits of info are returned as NULL-terminated strings --- */
+		case CPUINFO_STR_REGISTER + I8051_PC:		sprintf(info->s = cpuintrf_temp_str(), "PC:%04X", i8051.pc); break;
+		case CPUINFO_STR_REGISTER + I8051_SP:		sprintf(info->s = cpuintrf_temp_str(), "SP:%02X", i8051.sfr_ram[ADDR_SP]); break;
+		case CPUINFO_STR_REGISTER + I8051_PSW:	sprintf(info->s = cpuintrf_temp_str(), "PSW:%02X", psw); break;
+		case CPUINFO_STR_REGISTER + I8051_ACC:	sprintf(info->s = cpuintrf_temp_str(), "A:%02X", i8051.sfr_ram[ADDR_ACC]); break;
+		case CPUINFO_STR_REGISTER + I8051_B:		sprintf(info->s = cpuintrf_temp_str(), "B:%02X", i8051.sfr_ram[ADDR_B]); break;
+		case CPUINFO_STR_REGISTER + I8051_DPH:	sprintf(info->s = cpuintrf_temp_str(), "DPH:%02X", i8051.sfr_ram[ADDR_DPH]); break;
+		case CPUINFO_STR_REGISTER + I8051_DPL:	sprintf(info->s = cpuintrf_temp_str(), "DPL:%02X", i8051.sfr_ram[ADDR_DPL]); break;
+		case CPUINFO_STR_REGISTER + I8051_IE:		sprintf(info->s = cpuintrf_temp_str(), "IE:%02X", i8051.sfr_ram[ADDR_IE]); break;
+		case CPUINFO_STR_REGISTER + I8051_R0:		sprintf(info->s = cpuintrf_temp_str(), "R0:%02X", i8051.internal_ram[bank + 0]); break;
+		case CPUINFO_STR_REGISTER + I8051_R1:		sprintf(info->s = cpuintrf_temp_str(), "R1:%02X", i8051.internal_ram[bank + 1]); break;
+		case CPUINFO_STR_REGISTER + I8051_R2:		sprintf(info->s = cpuintrf_temp_str(), "R2:%02X", i8051.internal_ram[bank + 2]); break;
+		case CPUINFO_STR_REGISTER + I8051_R3:		sprintf(info->s = cpuintrf_temp_str(), "R3:%02X", i8051.internal_ram[bank + 3]); break;
+		case CPUINFO_STR_REGISTER + I8051_R4:		sprintf(info->s = cpuintrf_temp_str(), "R4:%02X", i8051.internal_ram[bank + 4]); break;
+		case CPUINFO_STR_REGISTER + I8051_R5:		sprintf(info->s = cpuintrf_temp_str(), "R5:%02X", i8051.internal_ram[bank + 5]); break;
+		case CPUINFO_STR_REGISTER + I8051_R6:		sprintf(info->s = cpuintrf_temp_str(), "R6:%02X", i8051.internal_ram[bank + 6]); break;
+		case CPUINFO_STR_REGISTER + I8051_R7:		sprintf(info->s = cpuintrf_temp_str(), "R7:%02X", i8051.internal_ram[bank + 7]); break;
+		case CPUINFO_STR_REGISTER + I8051_RB:		sprintf(info->s = cpuintrf_temp_str(), "RB:%02X", bank >> 3); break;
+		case CPUINFO_STR_FLAGS:
+			sprintf(info->s = cpuintrf_temp_str(), "%c%c%c%c%c%c%c%c",
 				psw & 0x80 ? 'C':'.',
 				psw & 0x40 ? 'A':'.',
 				psw & 0x20 ? 'F':'.',
@@ -2158,26 +2179,26 @@ const char *i8051_info(void *context, int regnum)
 				psw & 0x02 ? '?':'.',
 				psw & 0x01 ? 'P':'.');
 			break;
-		case CPU_INFO_NAME: return "I8051";
-		case CPU_INFO_FAMILY: return "MCS-51";
-		case CPU_INFO_VERSION: return "1.0 (MAME 0.139 mcs51)";
-		case CPU_INFO_FILE: return __FILE__;
-		case CPU_INFO_CREDITS: return "Copyright Steve Ellenoff; 2008 rewrite by Couriersud";
-		case CPU_INFO_REG_LAYOUT: return (const char *)i8051_reg_layout;
-		case CPU_INFO_WIN_LAYOUT: return (const char *)i8051_win_layout;
+		case CPUINFO_STR_NAME: strcpy(info->s = cpuintrf_temp_str(), "I8051"); break;
+		case CPUINFO_STR_CORE_FAMILY: strcpy(info->s = cpuintrf_temp_str(), "MCS-51"); break;
+		case CPUINFO_STR_CORE_VERSION: strcpy(info->s = cpuintrf_temp_str(), "1.0 (MAME 0.139 mcs51)"); break;
+		case CPUINFO_STR_CORE_FILE: strcpy(info->s = cpuintrf_temp_str(), __FILE__); break;
+		case CPUINFO_STR_CORE_CREDITS: strcpy(info->s = cpuintrf_temp_str(), "Copyright Steve Ellenoff; 2008 rewrite by Couriersud"); break;
+		case CPUINFO_PTR_REGISTER_LAYOUT: info->p = (void *)i8051_reg_layout; break;
+		case CPUINFO_PTR_WINDOW_LAYOUT: info->p = (void *)i8051_win_layout; break;
+	
 	}
-	return buffer[which];
 }
+#endif
 
-unsigned i8051_dasm(char *buffer, unsigned pc)
+#if (HAS_I8052)
+void i8052_get_info(UINT32 state, union cpuinfo *info)
 {
-	sprintf(buffer, "$%02X", cpu_readop(pc));
-	return 1;
+	switch (state)
+	{
+		case CPUINFO_PTR_RESET:							info->reset = i8052_reset;	break;
+		case CPUINFO_STR_NAME: strcpy(info->s = cpuintrf_temp_str(), "I8052"); break;
+		default:										i8051_get_info(state, info);	break;
+	}
 }
-
-const char *i8052_info(void *context, int regnum)
-{
-	if (regnum == CPU_INFO_NAME)
-		return "I8052";
-	return i8051_info(context, regnum);
-}
+#endif

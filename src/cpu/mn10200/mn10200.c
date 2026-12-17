@@ -150,38 +150,38 @@ static UINT8 io_control_r(offs_t offset);
 /* memory: the on-chip peripherals at 0xfc00-0xffff, the rest on the bus */
 #define IS_IO(a)	( ( (a) & 0xfffc00 ) == 0x00fc00 )
 
-static INLINE UINT8 read_mem8(UINT32 address)
+INLINE UINT8 read_mem8(UINT32 address)
 {
 	address &= 0xffffff;
 	if( IS_IO( address ) )
 		return io_control_r( address - 0xfc00 );
-	return cpu_readmem24lew( address );
+	return program_read_byte_16le( address );
 }
 
-static INLINE UINT16 read_mem16(UINT32 address)
+INLINE UINT16 read_mem16(UINT32 address)
 {
 	address &= 0xfffffe;
 	if( IS_IO( address ) )
 		return io_control_r( address - 0xfc00 ) | ( io_control_r( address - 0xfc00 + 1 ) << 8 );
-	return cpu_readmem24lew_word( address );
+	return program_read_word_16le( address );
 }
 
-static INLINE UINT32 read_mem24(UINT32 address)
+INLINE UINT32 read_mem24(UINT32 address)
 {
 	address &= 0xfffffe;
 	return read_mem16( address ) | ( read_mem8( address + 2 ) << 16 );
 }
 
-static INLINE void write_mem8(UINT32 address, UINT8 data)
+INLINE void write_mem8(UINT32 address, UINT8 data)
 {
 	address &= 0xffffff;
 	if( IS_IO( address ) )
 		io_control_w( address - 0xfc00, data );
 	else
-		cpu_writemem24lew( address, data );
+		program_write_byte_16le( address, data );
 }
 
-static INLINE void write_mem16(UINT32 address, UINT16 data)
+INLINE void write_mem16(UINT32 address, UINT16 data)
 {
 	address &= 0xfffffe;
 	if( IS_IO( address ) )
@@ -190,10 +190,10 @@ static INLINE void write_mem16(UINT32 address, UINT16 data)
 		io_control_w( address - 0xfc00 + 1, data >> 8 );
 	}
 	else
-		cpu_writemem24lew_word( address, data );
+		program_write_word_16le( address, data );
 }
 
-static INLINE void write_mem24(UINT32 address, UINT32 data)
+INLINE void write_mem24(UINT32 address, UINT32 data)
 {
 	address &= 0xfffffe;
 	write_mem16( address, data );
@@ -201,22 +201,22 @@ static INLINE void write_mem24(UINT32 address, UINT32 data)
 }
 
 /* instruction arguments: byte reads, any alignment */
-static INLINE UINT8 read_arg8(UINT32 address)
+INLINE UINT8 read_arg8(UINT32 address)
 {
 	return read_mem8( address );
 }
 
-static INLINE UINT16 read_arg16(UINT32 address)
+INLINE UINT16 read_arg16(UINT32 address)
 {
 	return read_mem8( address ) | ( read_mem8( address + 1 ) << 8 );
 }
 
-static INLINE UINT32 read_arg24(UINT32 address)
+INLINE UINT32 read_arg24(UINT32 address)
 {
 	return read_mem8( address ) | ( read_mem8( address + 1 ) << 8 ) | ( read_mem8( address + 2 ) << 16 );
 }
 
-static INLINE void change_pc(UINT32 pc)
+INLINE void mn10200_change_pc(UINT32 pc)
 {
 	mn.pc = pc & 0xffffff;
 }
@@ -233,7 +233,7 @@ static void take_irq(int level, int group)
 	write_mem24(mn.a[3] - 4, mn.pc);
 	write_mem16(mn.a[3] - 6, mn.psw);
 	mn.a[3] -= 6;
-	change_pc(0x80008);
+	mn10200_change_pc(0x80008);
 	mn.psw = (mn.psw & 0xf0ff) | (level << 8);
 	mn.iagr = group;
 }
@@ -282,7 +282,7 @@ static void check_ext_irq(void)
 	mn.possible_irq = 1;
 }
 
-void mn10200_set_irq_line(int irqnum, int state)
+static void mn10200_set_irq_line(int irqnum, int state)
 {
 	/* take an external IRQ */
 	int pin = state ? 0 : 1;
@@ -518,7 +518,7 @@ static void do_jsr(UINT32 to, UINT32 ret)
 {
 	mn.a[3] -= 4;
 	write_mem24(mn.a[3], ret);
-	change_pc(to);
+	mn10200_change_pc(to);
 }
 
 static void do_branch(int condition)
@@ -526,7 +526,7 @@ static void do_branch(int condition)
 	if (condition)
 	{
 		mn10200_ICount -= 1;
-		change_pc(mn.pc + (INT8)read_arg8(mn.pc));
+		mn10200_change_pc(mn.pc + (INT8)read_arg8(mn.pc));
 	}
 }
 
@@ -770,7 +770,7 @@ static void execute_run(void)
 		case 0xeb:
 			mn10200_ICount -= 5;
 			mn.psw = read_mem16(mn.a[3]);
-			change_pc(read_mem24(mn.a[3] + 2));
+			mn10200_change_pc(read_mem24(mn.a[3] + 2));
 			mn.a[3] += 6;
 			mn.possible_irq = 1;
 			break;
@@ -794,7 +794,7 @@ static void execute_run(void)
 		/* jmp label16 */
 		case 0xfc:
 			mn10200_ICount -= 1;
-			change_pc(mn.pc + 2 + (INT16)read_arg16(mn.pc));
+			mn10200_change_pc(mn.pc + 2 + (INT16)read_arg16(mn.pc));
 			break;
 
 		/* jsr label16 */
@@ -806,7 +806,7 @@ static void execute_run(void)
 		/* rts */
 		case 0xfe:
 			mn10200_ICount -= 4;
-			change_pc(read_mem24(mn.a[3]));
+			mn10200_change_pc(read_mem24(mn.a[3]));
 			mn.a[3] += 4;
 			break;
 
@@ -828,7 +828,7 @@ static void execute_run(void)
 		/* jmp (an) */
 		case 0x00: case 0x04: case 0x08: case 0x0c:
 			mn10200_ICount -= 1;
-			change_pc(mn.a[op>>2&3]);
+			mn10200_change_pc(mn.a[op>>2&3]);
 			break;
 
 		/* jsr (an) */
@@ -1351,7 +1351,7 @@ static void execute_run(void)
 		/* jmp label24 */
 		case 0xe0:
 			mn10200_ICount -= 1;
-			change_pc(mn.pc + read_arg24(mn.pc));
+			mn10200_change_pc(mn.pc + read_arg24(mn.pc));
 			break;
 
 		/* jsr label24 */
@@ -2225,6 +2225,10 @@ static void mn10200_presave(void)
 static void mn10200_postload(void)
 {
 	int tmr;
+
+	if( timer_state_loaded() )
+		return;
+
 	for( tmr = 0; tmr < MN10200_NUM_TIMERS_8BIT; tmr++ )
 	{
 		timer_asleep[ tmr ] = 0;
@@ -2235,7 +2239,7 @@ static void mn10200_postload(void)
 	}
 }
 
-void mn10200_init(void)
+static void mn10200_init(void)
 {
 	int cpu = cpu_getactivecpu();
 	int tmr;
@@ -2269,6 +2273,9 @@ void mn10200_init(void)
 	state_save_register_UINT8( "mn10200", cpu, "prescalers", (UINT8 *)mn.prescaler, sizeof( mn.prescaler ) );
 	state_save_register_UINT8( "mn10200", cpu, "timer_on", timer_on, MN10200_NUM_TIMERS_8BIT );
 	state_save_register_double( "mn10200", cpu, "timer_left", timer_left, MN10200_NUM_TIMERS_8BIT );
+	state_save_register_UINT8( "mn10200", cpu, "timer_asleep", timer_asleep, MN10200_NUM_TIMERS_8BIT );
+	state_save_register_double( "mn10200", cpu, "timer_t0", timer_t0, MN10200_NUM_TIMERS_8BIT );
+	state_save_register_double( "mn10200", cpu, "timer_period", timer_period, MN10200_NUM_TIMERS_8BIT );
 	state_save_register_UINT8( "mn10200", cpu, "pplul", &mn.pplul, 1 );
 	state_save_register_UINT8( "mn10200", cpu, "ppluh", &mn.ppluh, 1 );
 	state_save_register_UINT8( "mn10200", cpu, "p3md", &mn.p3md, 1 );
@@ -2279,11 +2286,11 @@ void mn10200_init(void)
 	state_save_register_func_postload( mn10200_postload );
 }
 
-void mn10200_reset(void *param)
+static void mn10200_reset(void *param)
 {
 	int i, address;
 
-	change_pc( 0x80000 );
+	mn10200_change_pc( 0x80000 );
 	mn.psw = 0;
 
 	/* note: officially, these registers are reset to 'undefined' */
@@ -2305,114 +2312,153 @@ void mn10200_reset(void *param)
 	mn.possible_irq = 0;
 }
 
-void mn10200_exit(void)
+static void mn10200_exit(void)
 {
 }
 
-int mn10200_execute(int cycles)
+static int mn10200_execute(int cycles)
 {
 	mn10200_ICount = cycles;
 	execute_run();
 	return cycles - mn10200_ICount;
 }
 
-unsigned mn10200_get_context(void *dst)
+static void mn10200_get_context(void *dst)
 {
 	if( dst )
 		*(mn10200_state *)dst = mn;
-	return sizeof( mn10200_state );
 }
 
-void mn10200_set_context(void *src)
+static void mn10200_set_context(void *src)
 {
 	if( src )
 		mn = *(mn10200_state *)src;
 }
 
-unsigned mn10200_get_reg(int regnum)
-{
-	switch( regnum )
-	{
-		case REG_PC: case MN10200_PC: return mn.pc;
-		case REG_SP: case MN10200_A3: return mn.a[ 3 ];
-		case MN10200_PSW: return mn.psw;
-		case MN10200_MDR: return mn.mdr;
-		case MN10200_D0: return mn.d[ 0 ];
-		case MN10200_D1: return mn.d[ 1 ];
-		case MN10200_D2: return mn.d[ 2 ];
-		case MN10200_D3: return mn.d[ 3 ];
-		case MN10200_A0: return mn.a[ 0 ];
-		case MN10200_A1: return mn.a[ 1 ];
-		case MN10200_A2: return mn.a[ 2 ];
-		case MN10200_NMICR: return mn.nmicr;
-		case MN10200_IAGR: return mn.iagr;
-		case REG_PREVIOUSPC: return mn.pc;
-	}
-	return 0;
-}
-
-void mn10200_set_reg(int regnum, unsigned val)
-{
-	switch( regnum )
-	{
-		case REG_PC: case MN10200_PC: change_pc( val ); break;
-		case REG_SP: case MN10200_A3: mn.a[ 3 ] = val & 0xffffff; break;
-		case MN10200_PSW: mn.psw = val; break;
-		case MN10200_MDR: mn.mdr = val; break;
-		case MN10200_D0: mn.d[ 0 ] = val; break;
-		case MN10200_D1: mn.d[ 1 ] = val; break;
-		case MN10200_D2: mn.d[ 2 ] = val; break;
-		case MN10200_D3: mn.d[ 3 ] = val; break;
-		case MN10200_A0: mn.a[ 0 ] = val; break;
-		case MN10200_A1: mn.a[ 1 ] = val; break;
-		case MN10200_A2: mn.a[ 2 ] = val; break;
-	}
-}
-
-void mn10200_set_irq_callback(int (*callback)(int irqline))
-{
-}
-
-const char *mn10200_info(void *context, int regnum)
-{
-	static char buffer[ 16 ][ 47 + 1 ];
-	static int which = 0;
-	mn10200_state *r = context ? (mn10200_state *)context : &mn;
-
-	which = ( which + 1 ) % 16;
-	buffer[ which ][ 0 ] = '\0';
-
-	switch( regnum )
-	{
-		case CPU_INFO_REG+MN10200_PC: sprintf( buffer[ which ], "PC :%06X", r->pc ); break;
-		case CPU_INFO_REG+MN10200_PSW: sprintf( buffer[ which ], "PSW:%04X", r->psw ); break;
-		case CPU_INFO_REG+MN10200_MDR: sprintf( buffer[ which ], "MDR:%04X", r->mdr ); break;
-		case CPU_INFO_REG+MN10200_D0: sprintf( buffer[ which ], "D0 :%06X", r->d[ 0 ] & 0xffffff ); break;
-		case CPU_INFO_REG+MN10200_D1: sprintf( buffer[ which ], "D1 :%06X", r->d[ 1 ] & 0xffffff ); break;
-		case CPU_INFO_REG+MN10200_D2: sprintf( buffer[ which ], "D2 :%06X", r->d[ 2 ] & 0xffffff ); break;
-		case CPU_INFO_REG+MN10200_D3: sprintf( buffer[ which ], "D3 :%06X", r->d[ 3 ] & 0xffffff ); break;
-		case CPU_INFO_REG+MN10200_A0: sprintf( buffer[ which ], "A0 :%06X", r->a[ 0 ] & 0xffffff ); break;
-		case CPU_INFO_REG+MN10200_A1: sprintf( buffer[ which ], "A1 :%06X", r->a[ 1 ] & 0xffffff ); break;
-		case CPU_INFO_REG+MN10200_A2: sprintf( buffer[ which ], "A2 :%06X", r->a[ 2 ] & 0xffffff ); break;
-		case CPU_INFO_REG+MN10200_A3: sprintf( buffer[ which ], "A3 :%06X", r->a[ 3 ] & 0xffffff ); break;
-		case CPU_INFO_FLAGS:
-			sprintf( buffer[ which ], "%c%c%c%c%c%c%c%c",
-				r->psw & FLAG_VX ? 'V' : '-', r->psw & FLAG_CX ? 'C' : '-',
-				r->psw & FLAG_NX ? 'N' : '-', r->psw & FLAG_ZX ? 'Z' : '-',
-				r->psw & FLAG_VF ? 'v' : '-', r->psw & FLAG_CF ? 'c' : '-',
-				r->psw & FLAG_NF ? 'n' : '-', r->psw & FLAG_ZF ? 'z' : '-' );
-			break;
-		case CPU_INFO_NAME: return "MN10200";
-		case CPU_INFO_FAMILY: return "Panasonic MN10200";
-		case CPU_INFO_VERSION: return "1.0";
-		case CPU_INFO_FILE: return __FILE__;
-		case CPU_INFO_CREDITS: return "Olivier Galibert, R. Belmont, hap";
-	}
-	return buffer[ which ];
-}
-
-unsigned mn10200_dasm(char *buffer, unsigned pc)
+static offs_t mn10200_dasm(char *buffer, offs_t pc)
 {
 	sprintf( buffer, "$%02X", read_mem8( pc ) );
 	return 1;
 }
+
+#if (HAS_MN10200)
+/**************************************************************************
+ * Generic set_info
+ **************************************************************************/
+
+static void mn10200_set_info(UINT32 state, union cpuinfo *info)
+{
+	if (state >= CPUINFO_INT_INPUT_STATE && state <= CPUINFO_INT_INPUT_STATE_LAST)
+	{
+		mn10200_set_irq_line(state - CPUINFO_INT_INPUT_STATE, info->i);
+		return;
+	}
+	switch (state)
+	{
+		/* --- the following bits of info are set as 64-bit signed integers --- */
+		case CPUINFO_INT_PC: case CPUINFO_INT_REGISTER + MN10200_PC: mn10200_change_pc( info->i ); break;
+		case CPUINFO_INT_SP: case CPUINFO_INT_REGISTER + MN10200_A3: mn.a[ 3 ] = info->i & 0xffffff; break;
+		case CPUINFO_INT_REGISTER + MN10200_PSW: mn.psw = info->i; break;
+		case CPUINFO_INT_REGISTER + MN10200_MDR: mn.mdr = info->i; break;
+		case CPUINFO_INT_REGISTER + MN10200_D0: mn.d[ 0 ] = info->i; break;
+		case CPUINFO_INT_REGISTER + MN10200_D1: mn.d[ 1 ] = info->i; break;
+		case CPUINFO_INT_REGISTER + MN10200_D2: mn.d[ 2 ] = info->i; break;
+		case CPUINFO_INT_REGISTER + MN10200_D3: mn.d[ 3 ] = info->i; break;
+		case CPUINFO_INT_REGISTER + MN10200_A0: mn.a[ 0 ] = info->i; break;
+		case CPUINFO_INT_REGISTER + MN10200_A1: mn.a[ 1 ] = info->i; break;
+		case CPUINFO_INT_REGISTER + MN10200_A2: mn.a[ 2 ] = info->i; break;
+	
+
+		/* --- the following bits of info are set as pointers to data or functions --- */
+
+	}
+}
+
+
+
+/**************************************************************************
+ * Generic get_info
+ **************************************************************************/
+
+void mn10200_get_info(UINT32 state, union cpuinfo *info)
+{
+	switch (state)
+	{
+		/* --- the following bits of info are returned as 64-bit signed integers --- */
+		case CPUINFO_INT_CONTEXT_SIZE:					info->i = sizeof( mn10200_state );	break;
+		case CPUINFO_INT_INPUT_LINES:					info->i = 4;	break;
+		case CPUINFO_INT_DEFAULT_IRQ_VECTOR:			info->i = 0;	break;
+		case CPUINFO_INT_ENDIANNESS:					info->i = CPU_IS_LE;	break;
+		case CPUINFO_INT_CLOCK_DIVIDER:					info->i = 1;	break;
+		case CPUINFO_INT_MIN_INSTRUCTION_BYTES:			info->i = 1;	break;
+		case CPUINFO_INT_MAX_INSTRUCTION_BYTES:			info->i = 6;	break;
+		case CPUINFO_INT_MIN_CYCLES:					info->i = 1;	break;
+		case CPUINFO_INT_MAX_CYCLES:					info->i = 1;	break;
+
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 16;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 24;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_PROGRAM:	info->i = 0;	break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_IO:		info->i = 0;	break;
+
+		case CPUINFO_INT_PC: case CPUINFO_INT_REGISTER + MN10200_PC: info->i = mn.pc; break;
+		case CPUINFO_INT_SP: case CPUINFO_INT_REGISTER + MN10200_A3: info->i = mn.a[ 3 ]; break;
+		case CPUINFO_INT_REGISTER + MN10200_PSW: info->i = mn.psw; break;
+		case CPUINFO_INT_REGISTER + MN10200_MDR: info->i = mn.mdr; break;
+		case CPUINFO_INT_REGISTER + MN10200_D0: info->i = mn.d[ 0 ]; break;
+		case CPUINFO_INT_REGISTER + MN10200_D1: info->i = mn.d[ 1 ]; break;
+		case CPUINFO_INT_REGISTER + MN10200_D2: info->i = mn.d[ 2 ]; break;
+		case CPUINFO_INT_REGISTER + MN10200_D3: info->i = mn.d[ 3 ]; break;
+		case CPUINFO_INT_REGISTER + MN10200_A0: info->i = mn.a[ 0 ]; break;
+		case CPUINFO_INT_REGISTER + MN10200_A1: info->i = mn.a[ 1 ]; break;
+		case CPUINFO_INT_REGISTER + MN10200_A2: info->i = mn.a[ 2 ]; break;
+		case CPUINFO_INT_REGISTER + MN10200_NMICR: info->i = mn.nmicr; break;
+		case CPUINFO_INT_REGISTER + MN10200_IAGR: info->i = mn.iagr; break;
+		case CPUINFO_INT_PREVIOUSPC: info->i = mn.pc; break;
+	
+
+		/* --- the following bits of info are returned as pointers to data or functions --- */
+		case CPUINFO_PTR_SET_INFO:						info->setinfo = mn10200_set_info;	break;
+		case CPUINFO_PTR_GET_CONTEXT:					info->getcontext = mn10200_get_context;	break;
+		case CPUINFO_PTR_SET_CONTEXT:					info->setcontext = mn10200_set_context;	break;
+		case CPUINFO_PTR_INIT:							info->init = mn10200_init;	break;
+		case CPUINFO_PTR_RESET:							info->reset = mn10200_reset;	break;
+		case CPUINFO_PTR_EXIT:							info->exit = mn10200_exit;	break;
+		case CPUINFO_PTR_EXECUTE:						info->execute = mn10200_execute;	break;
+		case CPUINFO_PTR_BURN:							info->burn = NULL;	break;
+		case CPUINFO_PTR_DISASSEMBLE:					info->disassemble = mn10200_dasm;	break;
+
+		case CPUINFO_PTR_INSTRUCTION_COUNTER:			info->icount = &mn10200_ICount;	break;
+
+		/* --- the following bits of info are returned as NULL-terminated strings --- */
+		case CPUINFO_STR_REGISTER + MN10200_PC: sprintf( info->s = cpuintrf_temp_str(), "PC :%06X", mn.pc ); break;
+		case CPUINFO_STR_REGISTER + MN10200_PSW: sprintf( info->s = cpuintrf_temp_str(), "PSW:%04X", mn.psw ); break;
+		case CPUINFO_STR_REGISTER + MN10200_MDR: sprintf( info->s = cpuintrf_temp_str(), "MDR:%04X", mn.mdr ); break;
+		case CPUINFO_STR_REGISTER + MN10200_D0: sprintf( info->s = cpuintrf_temp_str(), "D0 :%06X", mn.d[ 0 ] & 0xffffff ); break;
+		case CPUINFO_STR_REGISTER + MN10200_D1: sprintf( info->s = cpuintrf_temp_str(), "D1 :%06X", mn.d[ 1 ] & 0xffffff ); break;
+		case CPUINFO_STR_REGISTER + MN10200_D2: sprintf( info->s = cpuintrf_temp_str(), "D2 :%06X", mn.d[ 2 ] & 0xffffff ); break;
+		case CPUINFO_STR_REGISTER + MN10200_D3: sprintf( info->s = cpuintrf_temp_str(), "D3 :%06X", mn.d[ 3 ] & 0xffffff ); break;
+		case CPUINFO_STR_REGISTER + MN10200_A0: sprintf( info->s = cpuintrf_temp_str(), "A0 :%06X", mn.a[ 0 ] & 0xffffff ); break;
+		case CPUINFO_STR_REGISTER + MN10200_A1: sprintf( info->s = cpuintrf_temp_str(), "A1 :%06X", mn.a[ 1 ] & 0xffffff ); break;
+		case CPUINFO_STR_REGISTER + MN10200_A2: sprintf( info->s = cpuintrf_temp_str(), "A2 :%06X", mn.a[ 2 ] & 0xffffff ); break;
+		case CPUINFO_STR_REGISTER + MN10200_A3: sprintf( info->s = cpuintrf_temp_str(), "A3 :%06X", mn.a[ 3 ] & 0xffffff ); break;
+		case CPUINFO_STR_FLAGS:
+			sprintf( info->s = cpuintrf_temp_str(), "%c%c%c%c%c%c%c%c",
+				mn.psw & FLAG_VX ? 'V' : '-', mn.psw & FLAG_CX ? 'C' : '-',
+				mn.psw & FLAG_NX ? 'N' : '-', mn.psw & FLAG_ZX ? 'Z' : '-',
+				mn.psw & FLAG_VF ? 'v' : '-', mn.psw & FLAG_CF ? 'c' : '-',
+				mn.psw & FLAG_NF ? 'n' : '-', mn.psw & FLAG_ZF ? 'z' : '-' );
+			break;
+		case CPUINFO_STR_NAME: strcpy(info->s = cpuintrf_temp_str(), "MN10200"); break;
+		case CPUINFO_STR_CORE_FAMILY: strcpy(info->s = cpuintrf_temp_str(), "Panasonic MN10200"); break;
+		case CPUINFO_STR_CORE_VERSION: strcpy(info->s = cpuintrf_temp_str(), "1.0"); break;
+		case CPUINFO_STR_CORE_FILE: strcpy(info->s = cpuintrf_temp_str(), __FILE__); break;
+		case CPUINFO_STR_CORE_CREDITS: strcpy(info->s = cpuintrf_temp_str(), "Olivier Galibert, R. Belmont, hap"); break;
+	
+	}
+}
+#endif

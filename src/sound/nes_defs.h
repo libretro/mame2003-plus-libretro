@@ -127,8 +127,8 @@ typedef struct noise_s
 typedef struct dpcm_s
 {
    uint8 regs[4];
-   uint32 address;
-   uint32 length;
+   UINT32 address;
+   UINT32 length;
    int bits_left;
    float phaseacc;
    float output_vol;

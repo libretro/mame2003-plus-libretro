@@ -5,6 +5,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "cpu/mips/r3000.h"
 #include "policetr.h"
 
@@ -51,6 +52,18 @@ VIDEO_START( policetr )
 	dstbitmap = auto_malloc(DSTBITMAP_WIDTH * DSTBITMAP_HEIGHT);
 	if (!dstbitmap)
 		return 1;
+	memset(dstbitmap, 0, DSTBITMAP_WIDTH * DSTBITMAP_HEIGHT);
+
+	state_save_register_UINT8("policetr_vid", 0, "dstbitmap", dstbitmap, DSTBITMAP_WIDTH * DSTBITMAP_HEIGHT);
+	state_save_register_UINT32("policetr_vid", 0, "palette_offset", &palette_offset, 1);
+	state_save_register_UINT8("policetr_vid", 0, "palette_index", &palette_index, 1);
+	state_save_register_UINT8("policetr_vid", 0, "palette_data", palette_data, 3);
+	state_save_register_INT32("policetr_vid", 0, "render_clip", (INT32 *)&render_clip, sizeof(render_clip) / sizeof(INT32));
+	state_save_register_UINT16("policetr_vid", 0, "src_xoffs", &src_xoffs, 1);
+	state_save_register_UINT16("policetr_vid", 0, "src_yoffs", &src_yoffs, 1);
+	state_save_register_UINT16("policetr_vid", 0, "dst_xoffs", &dst_xoffs, 1);
+	state_save_register_UINT16("policetr_vid", 0, "dst_yoffs", &dst_yoffs, 1);
+	state_save_register_UINT8("policetr_vid", 0, "video_latch", &video_latch, 1);
 
 	return 0;
 }
@@ -243,12 +256,12 @@ WRITE32_HANDLER( policetr_video_w )
 
 				/* latch 0x50 clears IRQ4 */
 				case 0x50:
-					cpu_set_irq_line(0, R3000_IRQ4, CLEAR_LINE);
+					cpunum_set_input_line(0, R3000_IRQ4, CLEAR_LINE);
 					break;
 
 				/* latch 0x60 clears IRQ5 */
 				case 0x60:
-					cpu_set_irq_line(0, R3000_IRQ5, CLEAR_LINE);
+					cpunum_set_input_line(0, R3000_IRQ5, CLEAR_LINE);
 					break;
 
 				/* log anything else */

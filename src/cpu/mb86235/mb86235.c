@@ -69,8 +69,6 @@ int mb86235_icount;
 #define FCLR( f )	( m.st &= ~( f ) )
 #define BIT64( x, n )	( (int)( ( ( x ) >> ( n ) ) & 1 ) )
 
-static INLINE float u2f( UINT32 v ) { union { float f; UINT32 u; } x; x.u = v; return x.f; }
-static INLINE UINT32 f2u( float v ) { union { float f; UINT32 u; } x; x.f = v; return x.u; }
 
 static void fatal_op( const char *what, UINT32 v )
 {
@@ -1284,7 +1282,7 @@ static void execute_op( UINT64 op )
     CPU interface
 ***************************************************************************/
 
-int mb86235_execute( int cycles )
+static int mb86235_execute( int cycles )
 {
 	mb86235_icount = cycles;
 
@@ -1323,7 +1321,7 @@ void mb86235_stall( void )
 	m.has_stalled = 1;
 }
 
-void mb86235_init( void )
+static void mb86235_init( void )
 {
 	int cpu = cpu_getactivecpu();
 
@@ -1358,7 +1356,7 @@ void mb86235_init( void )
 }
 
 /* as MAME: only the program counter and the delay slot are reset */
-void mb86235_reset( void *param )
+static void mb86235_reset( void *param )
 {
 	if( param )
 		m.cfg = (struct mb86235_config *)param;
@@ -1369,77 +1367,116 @@ void mb86235_reset( void *param )
 	m.has_stalled = 0;
 }
 
-void mb86235_exit( void )
+static void mb86235_exit( void )
 {
 }
 
-unsigned mb86235_get_context( void *dst )
+static void mb86235_get_context( void *dst )
 {
 	if( dst )
 		*(mb86235_regs *)dst = m;
-	return sizeof( mb86235_regs );
 }
 
-void mb86235_set_context( void *src )
+static void mb86235_set_context( void *src )
 {
 	if( src )
 		m = *(mb86235_regs *)src;
 }
 
-unsigned mb86235_get_reg( int regnum )
-{
-	switch( regnum )
-	{
-	case REG_PC:			return m.pc;
-	case REG_PREVIOUSPC:	return m.ppc;
-	case REG_SP:			return m.sp;
-	}
-	return 0;
-}
-
-void mb86235_set_reg( int regnum, unsigned val )
-{
-	switch( regnum )
-	{
-	case REG_PC:	m.pc = val & 0xfff; break;
-	case REG_SP:	m.sp = val & 0x3ff; break;
-	}
-}
-
-void mb86235_set_irq_line( int irqline, int state )
+static void mb86235_set_irq_line( int irqline, int state )
 {
 	/* interrupts are not used (as current MAME) */
 }
 
-void mb86235_set_irq_callback( int (*callback)(int irqline) )
-{
-}
-
-const char *mb86235_info( void *context, int regnum )
-{
-	static char buffer[ 8 ][ 47 + 1 ];
-	static int which = 0;
-	mb86235_regs *r = context ? (mb86235_regs *)context : &m;
-
-	which = ( which + 1 ) % 8;
-	buffer[ which ][ 0 ] = '\0';
-
-	switch( regnum )
-	{
-	case CPU_INFO_REG + 1:	sprintf( buffer[ which ], "PC:%03X", r->pc ); break;
-	case CPU_INFO_FLAGS:	sprintf( buffer[ which ], "%08X", r->st ); break;
-	case CPU_INFO_NAME:		return "MB86235";
-	case CPU_INFO_FAMILY:	return "Fujitsu TGPx4";
-	case CPU_INFO_VERSION:	return "1.0";
-	case CPU_INFO_FILE:		return __FILE__;
-	case CPU_INFO_CREDITS:	return "Angelo Salese, ElSemi, Ville Linde, Matthew Daniels (current MAME)";
-	}
-	return buffer[ which ];
-}
-
-unsigned mb86235_dasm( char *buffer, unsigned pc )
+static offs_t mb86235_dasm(char *buffer, offs_t pc)
 {
 	UINT64 op = m.cfg ? m.cfg->prog_r( pc & 0xfff ) : 0;
 	sprintf( buffer, "$%08x%08x", (UINT32)( op >> 32 ), (UINT32)op );
 	return 1;
 }
+
+#if (HAS_MB86235)
+/**************************************************************************
+ * Generic set_info
+ **************************************************************************/
+
+static void mb86235_set_info(UINT32 state, union cpuinfo *info)
+{
+	if (state >= CPUINFO_INT_INPUT_STATE && state <= CPUINFO_INT_INPUT_STATE_LAST)
+	{
+		mb86235_set_irq_line(state - CPUINFO_INT_INPUT_STATE, info->i);
+		return;
+	}
+	switch (state)
+	{
+		/* --- the following bits of info are set as 64-bit signed integers --- */
+	case CPUINFO_INT_PC:	m.pc = info->i & 0xfff; break;
+	case CPUINFO_INT_SP:	m.sp = info->i & 0x3ff; break;
+	
+
+		/* --- the following bits of info are set as pointers to data or functions --- */
+
+	}
+}
+
+
+
+/**************************************************************************
+ * Generic get_info
+ **************************************************************************/
+
+void mb86235_get_info(UINT32 state, union cpuinfo *info)
+{
+	switch (state)
+	{
+		/* --- the following bits of info are returned as 64-bit signed integers --- */
+		case CPUINFO_INT_CONTEXT_SIZE:					info->i = sizeof( mb86235_regs );	break;
+		case CPUINFO_INT_INPUT_LINES:					info->i = 0;	break;
+		case CPUINFO_INT_DEFAULT_IRQ_VECTOR:			info->i = 0;	break;
+		case CPUINFO_INT_ENDIANNESS:					info->i = CPU_IS_LE;	break;
+		case CPUINFO_INT_CLOCK_DIVIDER:					info->i = 1;	break;
+		case CPUINFO_INT_MIN_INSTRUCTION_BYTES:			info->i = 8;	break;
+		case CPUINFO_INT_MAX_INSTRUCTION_BYTES:			info->i = 8;	break;
+		case CPUINFO_INT_MIN_CYCLES:					info->i = 1;	break;
+		case CPUINFO_INT_MAX_CYCLES:					info->i = 1;	break;
+
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 32;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 32;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_PROGRAM:	info->i = 0;	break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_IO:		info->i = 0;	break;
+
+	case CPUINFO_INT_PC:			info->i = m.pc; break;
+	case CPUINFO_INT_PREVIOUSPC:	info->i = m.ppc; break;
+	case CPUINFO_INT_SP:			info->i = m.sp; break;
+	
+
+		/* --- the following bits of info are returned as pointers to data or functions --- */
+		case CPUINFO_PTR_SET_INFO:						info->setinfo = mb86235_set_info;	break;
+		case CPUINFO_PTR_GET_CONTEXT:					info->getcontext = mb86235_get_context;	break;
+		case CPUINFO_PTR_SET_CONTEXT:					info->setcontext = mb86235_set_context;	break;
+		case CPUINFO_PTR_INIT:							info->init = mb86235_init;	break;
+		case CPUINFO_PTR_RESET:							info->reset = mb86235_reset;	break;
+		case CPUINFO_PTR_EXIT:							info->exit = mb86235_exit;	break;
+		case CPUINFO_PTR_EXECUTE:						info->execute = mb86235_execute;	break;
+		case CPUINFO_PTR_BURN:							info->burn = NULL;	break;
+		case CPUINFO_PTR_DISASSEMBLE:					info->disassemble = mb86235_dasm;	break;
+
+		case CPUINFO_PTR_INSTRUCTION_COUNTER:			info->icount = &mb86235_icount;	break;
+
+		/* --- the following bits of info are returned as NULL-terminated strings --- */
+	case CPUINFO_STR_REGISTER + 1:	sprintf( info->s = cpuintrf_temp_str(), "PC:%03X", m.pc ); break;
+	case CPUINFO_STR_FLAGS:	sprintf( info->s = cpuintrf_temp_str(), "%08X", m.st ); break;
+	case CPUINFO_STR_NAME:		strcpy(info->s = cpuintrf_temp_str(), "MB86235"); break;
+	case CPUINFO_STR_CORE_FAMILY:	strcpy(info->s = cpuintrf_temp_str(), "Fujitsu TGPx4"); break;
+	case CPUINFO_STR_CORE_VERSION:	strcpy(info->s = cpuintrf_temp_str(), "1.0"); break;
+	case CPUINFO_STR_CORE_FILE:		strcpy(info->s = cpuintrf_temp_str(), __FILE__); break;
+	case CPUINFO_STR_CORE_CREDITS:	strcpy(info->s = cpuintrf_temp_str(), "Angelo Salese, ElSemi, Ville Linde, Matthew Daniels (current MAME)"); break;
+	
+	}
+}
+#endif

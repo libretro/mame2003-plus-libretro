@@ -37,6 +37,7 @@
 ************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "avgdvg.h"
 #include "vector.h"
 #include "log.h"
@@ -109,7 +110,7 @@ static rgb_t sparkle_callback(void);
  *
  *************************************/
 
-static INLINE int twos_comp_val(int num, int bits)
+INLINE int twos_comp_val(int num, int bits)
 {
 	return (INT32)(num << (32 - bits)) >> (32 - bits);
 }
@@ -122,7 +123,7 @@ static INLINE int twos_comp_val(int num, int bits)
  *
  *************************************/
 
-static INLINE UINT16 vector_word(UINT16 offset)
+INLINE UINT16 vector_word(UINT16 offset)
 {
 	UINT8 *base;
 
@@ -147,7 +148,7 @@ static INLINE UINT16 vector_word(UINT16 offset)
  *
  *************************************/
 
-static INLINE int vector_timer(int deltax, int deltay)
+INLINE int vector_timer(int deltax, int deltay)
 {
 	deltax = abs(deltax);
 	deltay = abs(deltay);
@@ -158,7 +159,7 @@ static INLINE int vector_timer(int deltax, int deltay)
 }
 
 
-static INLINE int dvg_vector_timer(int scale)
+INLINE int dvg_vector_timer(int scale)
 {
 	return scale;
 }
@@ -171,7 +172,7 @@ static INLINE int dvg_vector_timer(int scale)
  *
  *************************************/
 
-static INLINE int effective_z(int z, int statz)
+INLINE int effective_z(int z, int statz)
 {
 	/* Star Wars blends Z and an 8-bit STATZ */
 	/* STATZ of 128 should give highest intensity */
@@ -877,7 +878,7 @@ static void avgdvg_clr_busy(int dummy)
 }
 
 
-WRITE_HANDLER( avgdvg_go_w )
+WRITE8_HANDLER( avgdvg_go_w )
 {
 	int total_length;
 
@@ -926,7 +927,7 @@ WRITE16_HANDLER( avgdvg_go_word_w )
  *
  ************************************/
 
-WRITE_HANDLER( avgdvg_reset_w )
+WRITE8_HANDLER( avgdvg_reset_w )
 {
 	avgdvg_clr_busy(0);
 }
@@ -944,6 +945,19 @@ WRITE16_HANDLER( avgdvg_reset_word_w )
  *	Vector generator init
  *
  ************************************/
+
+static INT32 vectorbank1_offset;
+
+static void avgdvg_presave(void)
+{
+	vectorbank1_offset = vectorbank[1] - memory_region(REGION_CPU1);
+}
+
+static void avgdvg_postload(void)
+{
+	if (vector_engine == USE_AVG_MHAVOC || vector_engine == USE_AVG_ALPHAONE)
+		vectorbank[1] = memory_region(REGION_CPU1) + vectorbank1_offset;
+}
 
 int avgdvg_init(int vector_type)
 {
@@ -986,6 +1000,12 @@ int avgdvg_init(int vector_type)
 
 	/* clear the busy state */
 	busy = 0;
+
+	state_save_register_UINT8("avgdvg", 0, "busy", &busy, 1);
+	state_save_register_UINT32("avgdvg", 0, "colorram", (UINT32 *)colorram, 32);
+	state_save_register_INT32("avgdvg", 0, "vectorbank1", &vectorbank1_offset, 1);
+	state_save_register_func_presave(avgdvg_presave);
+	state_save_register_func_postload(avgdvg_postload);
 
 	/* compute the min/max values */
 	xmin = Machine->visible_area.min_x;
@@ -1106,7 +1126,7 @@ PALETTE_INIT( avg_multi )
  *
  ************************************/
 
-WRITE_HANDLER( tempest_colorram_w )
+WRITE8_HANDLER( tempest_colorram_w )
 {
 	int bit3 = (~data >> 3) & 1;
 	int bit2 = (~data >> 2) & 1;
@@ -1120,7 +1140,7 @@ WRITE_HANDLER( tempest_colorram_w )
 }
 
 
-WRITE_HANDLER( mhavoc_colorram_w )
+WRITE8_HANDLER( mhavoc_colorram_w )
 {
 	int bit3 = (~data >> 3) & 1;
 	int bit2 = (~data >> 2) & 1;

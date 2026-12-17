@@ -20,7 +20,7 @@ data8_t *gaplus_customio_3;
 *																					*
 ************************************************************************************/
 
-WRITE_HANDLER( gaplus_customio_3_w )
+WRITE8_HANDLER( gaplus_customio_3_w )
 {
 	if ((offset == 0x09) && (data >= 0x0f))
 		sample_start(0,0,0);
@@ -28,7 +28,7 @@ WRITE_HANDLER( gaplus_customio_3_w )
 }
 
 
-READ_HANDLER( gaplus_customio_3_r )
+READ8_HANDLER( gaplus_customio_3_r )
 {
     int mode;
 

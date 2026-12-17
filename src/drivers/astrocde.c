@@ -72,27 +72,27 @@ extern const char *wow_sample_names[];
 extern const char *gorf_sample_names[];
 
 PALETTE_INIT( astrocde );
-READ_HANDLER( wow_intercept_r );
-WRITE_HANDLER( wow_videoram_w );
-WRITE_HANDLER( astrocde_magic_expand_color_w );
-WRITE_HANDLER( astrocde_magic_control_w );
-WRITE_HANDLER( wow_magicram_w );
-WRITE_HANDLER( astrocde_pattern_board_w );
+READ8_HANDLER( wow_intercept_r );
+WRITE8_HANDLER( wow_videoram_w );
+WRITE8_HANDLER( astrocde_magic_expand_color_w );
+WRITE8_HANDLER( astrocde_magic_control_w );
+WRITE8_HANDLER( wow_magicram_w );
+WRITE8_HANDLER( astrocde_pattern_board_w );
 VIDEO_UPDATE( astrocde );
-READ_HANDLER( wow_video_retrace_r );
+READ8_HANDLER( wow_video_retrace_r );
 
-WRITE_HANDLER( astrocde_interrupt_vector_w );
-WRITE_HANDLER( astrocde_interrupt_enable_w );
-WRITE_HANDLER( astrocde_interrupt_w );
+WRITE8_HANDLER( astrocde_interrupt_vector_w );
+WRITE8_HANDLER( astrocde_interrupt_enable_w );
+WRITE8_HANDLER( astrocde_interrupt_w );
 INTERRUPT_GEN( wow_interrupt );
 
-READ_HANDLER( seawolf2_controller1_r );
-READ_HANDLER( seawolf2_controller2_r );
+READ8_HANDLER( seawolf2_controller1_r );
+READ8_HANDLER( seawolf2_controller2_r );
 VIDEO_UPDATE( seawolf2 );
 
 INTERRUPT_GEN( gorf_interrupt );
-READ_HANDLER( gorf_timer_r );
-READ_HANDLER( gorf_io_r );
+READ8_HANDLER( gorf_timer_r );
+READ8_HANDLER( gorf_io_r );
 
 VIDEO_START( astrocde );
 VIDEO_START( astrocde_stars );
@@ -100,24 +100,24 @@ VIDEO_START( astrocde_stars );
 int  wow_sh_start(const struct MachineSound *msound);
 void wow_sh_update(void);
 
-READ_HANDLER( wow_speech_r );
-READ_HANDLER( wow_port_2_r );
-READ_HANDLER( wow_io_r );
+READ8_HANDLER( wow_speech_r );
+READ8_HANDLER( wow_port_2_r );
+READ8_HANDLER( wow_io_r );
 
 int  gorf_sh_start(const struct MachineSound *msound);
 void gorf_sh_update(void);
-READ_HANDLER( gorf_speech_r );
-READ_HANDLER( gorf_port_2_r );
-WRITE_HANDLER( gorf_sound_control_a_w );
+READ8_HANDLER( gorf_speech_r );
+READ8_HANDLER( gorf_port_2_r );
+WRITE8_HANDLER( gorf_sound_control_a_w );
 
-WRITE_HANDLER( astrocde_mode_w );
-WRITE_HANDLER( astrocde_vertical_blank_w );
-WRITE_HANDLER( astrocde_colour_register_w );
-WRITE_HANDLER( astrocde_colour_split_w );
-WRITE_HANDLER( astrocde_colour_block_w );
+WRITE8_HANDLER( astrocde_mode_w );
+WRITE8_HANDLER( astrocde_vertical_blank_w );
+WRITE8_HANDLER( astrocde_colour_register_w );
+WRITE8_HANDLER( astrocde_colour_split_w );
+WRITE8_HANDLER( astrocde_colour_block_w );
 
-WRITE_HANDLER( ebases_trackball_select_w );
-READ_HANDLER( ebases_trackball_r );
+WRITE8_HANDLER( ebases_trackball_select_w );
+READ8_HANDLER( ebases_trackball_r );
 
 static UINT8 port_1_last;
 static UINT8 port_2_last;
@@ -127,7 +127,7 @@ static MACHINE_INIT( seawolf2 )
 	port_1_last = port_2_last = 0xff;
 }
 
-static WRITE_HANDLER( seawolf2_sound_1_w )  /* Port 40 */
+static WRITE8_HANDLER( seawolf2_sound_1_w )  /* Port 40 */
 {
 	UINT8 rising_bits = data & ~port_1_last;
 	port_1_last = data;
@@ -141,7 +141,7 @@ static WRITE_HANDLER( seawolf2_sound_1_w )  /* Port 40 */
 }
 
 
-static WRITE_HANDLER( seawolf2_sound_2_w )  /* Port 41 */
+static WRITE8_HANDLER( seawolf2_sound_2_w )  /* Port 41 */
 {
 	UINT8 rising_bits = data & ~port_2_last;
 	port_2_last = data;
@@ -170,7 +170,7 @@ static WRITE_HANDLER( seawolf2_sound_2_w )  /* Port 41 */
 	coin_counter_w(0, data & 0x40);    /* Coin Counter */
 }
 
-static WRITE_HANDLER( seawolf2_lamps_w )
+static WRITE8_HANDLER( seawolf2_lamps_w )
 {
 	/* 0x42 = player 2 (left), 0x43 = player 1 (right) */
 	/* --x----- explosion */
@@ -185,101 +185,78 @@ static WRITE_HANDLER( seawolf2_lamps_w )
 }
 
 
-static MEMORY_READ_START( seawolf2_readmem )
-	{ 0x0000, 0x1fff, MRA_ROM },
-	{ 0x4000, 0x7fff, MRA_RAM },
-	{ 0xc000, 0xc3ff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( seawolf2_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0x3fff) AM_WRITE(wow_magicram_w)
+	AM_RANGE(0x4000, 0x7fff) AM_READWRITE(MRA8_RAM, wow_videoram_w) AM_BASE(&wow_videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0xc000, 0xc3ff) AM_RAM
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( seawolf2_writemem )
-	{ 0x0000, 0x3fff, wow_magicram_w },
-	{ 0x4000, 0x7fff, wow_videoram_w, &wow_videoram, &videoram_size },
-	{ 0xc000, 0xc3ff, MWA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_ROM, wow_magicram_w)
+	AM_RANGE(0x4000, 0x7fff) AM_READWRITE(MRA8_RAM, wow_videoram_w) AM_BASE(&wow_videoram) AM_SIZE(&videoram_size)	/* ASG */
+	AM_RANGE(0x8000, 0xcfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xd000, 0xdfff) AM_RAM
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x3fff, MRA_ROM },
-	{ 0x4000, 0x7fff, MRA_RAM },
-	{ 0x8000, 0xcfff, MRA_ROM },
-	{ 0xd000, 0xdfff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( robby_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_ROM, wow_magicram_w)
+	AM_RANGE(0x4000, 0x7fff) AM_READWRITE(MRA8_RAM, wow_videoram_w) AM_BASE(&wow_videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0x8000, 0xdfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xe000, 0xffff) AM_RAM
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x3fff, wow_magicram_w },
-	{ 0x4000, 0x7fff, wow_videoram_w, &wow_videoram, &videoram_size },	/* ASG */
-	{ 0x8000, 0xcfff, MWA_ROM },
-	{ 0xd000, 0xdfff, MWA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( profpac_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_ROM, wow_magicram_w)
+	AM_RANGE(0x4000, 0x7fff) AM_WRITE(wow_videoram_w) AM_BASE(&wow_videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0x8000, 0xdfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xe000, 0xffff) AM_RAM
+	AM_RANGE(0x4000, 0x7fff) AM_ROM
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( robby_readmem )
-	{ 0x0000, 0x3fff, MRA_ROM },
-	{ 0x4000, 0x7fff, MRA_RAM },
-	{ 0x8000, 0xdfff, MRA_ROM },
-	{ 0xe000, 0xffff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( seawolf2_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x07) AM_WRITE(astrocde_colour_register_w)
+	AM_RANGE(0x08, 0x08) AM_READWRITE(wow_intercept_r, astrocde_mode_w)
+	AM_RANGE(0x09, 0x09) AM_WRITE(astrocde_colour_split_w)
+	AM_RANGE(0x0a, 0x0a) AM_WRITE(astrocde_vertical_blank_w)
+	AM_RANGE(0x0b, 0x0b) AM_WRITE(astrocde_colour_block_w)
+	AM_RANGE(0x0c, 0x0c) AM_WRITE(astrocde_magic_control_w)
+	AM_RANGE(0x0d, 0x0d) AM_WRITE(astrocde_interrupt_vector_w)
+	AM_RANGE(0x0e, 0x0e) AM_READWRITE(wow_video_retrace_r, astrocde_interrupt_enable_w)
+	AM_RANGE(0x0f, 0x0f) AM_WRITE(astrocde_interrupt_w)
+	AM_RANGE(0x10, 0x10) AM_READ(input_port_0_r)
+	AM_RANGE(0x11, 0x11) AM_READ(input_port_1_r)
+  	AM_RANGE(0x12, 0x12) AM_READ(input_port_2_r)
+	AM_RANGE(0x13, 0x13) AM_READ(input_port_3_r)
+	AM_RANGE(0x19, 0x19) AM_WRITE(astrocde_magic_expand_color_w)
+	AM_RANGE(0x40, 0x40) AM_WRITE(seawolf2_sound_1_w) /* analog sound */
+	AM_RANGE(0x41, 0x41) AM_WRITE(seawolf2_sound_2_w) /* analog sound */
+	AM_RANGE(0x42, 0x43) AM_WRITE(seawolf2_lamps_w)	/* cabinet lamps */
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( robby_writemem )
-	{ 0x0000, 0x3fff, wow_magicram_w },
-	{ 0x4000, 0x7fff, wow_videoram_w, &wow_videoram, &videoram_size },
-	{ 0x8000, 0xdfff, MWA_ROM },
-	{ 0xe000, 0xffff, MWA_RAM },
-MEMORY_END
-
-static MEMORY_READ_START( profpac_readmem )
-	{ 0x0000, 0x3fff, MRA_ROM },
-	{ 0x8000, 0xdfff, MRA_ROM },
-	{ 0xe000, 0xffff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( profpac_writemem )
-	{ 0x0000, 0x3fff, wow_magicram_w },
-	{ 0x4000, 0x7fff, wow_videoram_w, &wow_videoram, &videoram_size },
-	{ 0x8000, 0xdfff, MWA_ROM },
-	{ 0xe000, 0xffff, MWA_RAM },
-MEMORY_END
-
-static PORT_READ_START( readport )
-	{ 0x08, 0x08, wow_intercept_r },
-	{ 0x0e, 0x0e, wow_video_retrace_r },
-	{ 0x10, 0x10, input_port_0_r },
-	{ 0x11, 0x11, input_port_1_r },
-  	{ 0x12, 0x12, input_port_2_r },
-	{ 0x13, 0x13, input_port_3_r },
-PORT_END
-
-static PORT_WRITE_START( seawolf2_writeport )
-	{ 0x00, 0x07, astrocde_colour_register_w },
-	{ 0x08, 0x08, astrocde_mode_w },
-	{ 0x09, 0x09, astrocde_colour_split_w },
-	{ 0x0a, 0x0a, astrocde_vertical_blank_w },
-	{ 0x0b, 0x0b, astrocde_colour_block_w },
-	{ 0x0c, 0x0c, astrocde_magic_control_w },
-	{ 0x0d, 0x0d, astrocde_interrupt_vector_w },
-	{ 0x0e, 0x0e, astrocde_interrupt_enable_w },
-	{ 0x0f, 0x0f, astrocde_interrupt_w },
-	{ 0x19, 0x19, astrocde_magic_expand_color_w },
-	{ 0x40, 0x40, seawolf2_sound_1_w }, /* analog sound */
-	{ 0x41, 0x41, seawolf2_sound_2_w }, /* analog sound */
-	{ 0x42, 0x43, seawolf2_lamps_w },	/* cabinet lamps */
-PORT_END
-
-static PORT_WRITE_START( writeport )
-	{ 0x00, 0x07, astrocde_colour_register_w },
-	{ 0x08, 0x08, astrocde_mode_w },
-	{ 0x09, 0x09, astrocde_colour_split_w },
-	{ 0x0a, 0x0a, astrocde_vertical_blank_w },
-	{ 0x0b, 0x0b, astrocde_colour_block_w },
-	{ 0x0c, 0x0c, astrocde_magic_control_w },
-	{ 0x0d, 0x0d, astrocde_interrupt_vector_w },
-	{ 0x0e, 0x0e, astrocde_interrupt_enable_w },
-	{ 0x0f, 0x0f, astrocde_interrupt_w },
-	{ 0x10, 0x18, astrocade_sound1_w },
-	{ 0x19, 0x19, astrocde_magic_expand_color_w },
-	{ 0x50, 0x58, astrocade_sound2_w },
-	{ 0x5b, 0x5b, MWA_NOP }, /* speech board ? Wow always sets this to a5*/
-	{ 0x78, 0x7e, astrocde_pattern_board_w },
-/*	{ 0xf8, 0xff, MWA_NOP }, */ /* Gorf uses these */
-PORT_END
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x07) AM_WRITE(astrocde_colour_register_w)
+	AM_RANGE(0x08, 0x08) AM_READWRITE(wow_intercept_r, astrocde_mode_w)
+	AM_RANGE(0x09, 0x09) AM_WRITE(astrocde_colour_split_w)
+	AM_RANGE(0x0a, 0x0a) AM_WRITE(astrocde_vertical_blank_w)
+	AM_RANGE(0x0b, 0x0b) AM_WRITE(astrocde_colour_block_w)
+	AM_RANGE(0x0c, 0x0c) AM_WRITE(astrocde_magic_control_w)
+	AM_RANGE(0x0d, 0x0d) AM_WRITE(astrocde_interrupt_vector_w)
+	AM_RANGE(0x0e, 0x0e) AM_READWRITE(wow_video_retrace_r, astrocde_interrupt_enable_w)
+	AM_RANGE(0x0f, 0x0f) AM_WRITE(astrocde_interrupt_w)
+	AM_RANGE(0x10, 0x10) AM_READ(input_port_0_r)
+	AM_RANGE(0x10, 0x18) AM_WRITE(astrocade_sound1_w)
+	AM_RANGE(0x11, 0x11) AM_READ(input_port_1_r)
+  	AM_RANGE(0x12, 0x12) AM_READ(input_port_2_r)
+	AM_RANGE(0x13, 0x13) AM_READ(input_port_3_r)
+	AM_RANGE(0x19, 0x19) AM_WRITE(astrocde_magic_expand_color_w)
+	AM_RANGE(0x50, 0x58) AM_WRITE(astrocade_sound2_w)
+	AM_RANGE(0x5b, 0x5b) AM_WRITE(MWA8_NOP) /* speech board ? Wow always sets this to a5*/
+	AM_RANGE(0x78, 0x7e) AM_WRITE(astrocde_pattern_board_w)
+/*	{ 0xf8, 0xff, MWA8_NOP }, */ /* Gorf uses these */
+ADDRESS_MAP_END
 
 
 
@@ -693,8 +670,8 @@ static MACHINE_DRIVER_START( seawolf2 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 1789773)	/* 1.789 MHz */
-	MDRV_CPU_MEMORY(seawolf2_readmem,seawolf2_writemem)
-	MDRV_CPU_PORTS(readport,seawolf2_writeport)
+	MDRV_CPU_PROGRAM_MAP(seawolf2_map, 0)
+	MDRV_CPU_IO_MAP(seawolf2_portmap, 0)
 	MDRV_CPU_VBLANK_INT(wow_interrupt,256)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -719,8 +696,8 @@ static MACHINE_DRIVER_START( spacezap )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 1789773)	/* 1.789 MHz */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(wow_interrupt,256)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -744,8 +721,8 @@ static MACHINE_DRIVER_START( ebases )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 1789773)	/* 1.789 MHz */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(wow_interrupt,256)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -769,8 +746,8 @@ static MACHINE_DRIVER_START( wow )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 1789773)	/* 1.789 MHz */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(wow_interrupt,256)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -796,8 +773,8 @@ static MACHINE_DRIVER_START( gorf )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 1789773)	/* 1.789 MHz */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(gorf_interrupt,256)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -826,8 +803,8 @@ static MACHINE_DRIVER_START( robby )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 1789773)	/* 1.789 MHz */
-	MDRV_CPU_MEMORY(robby_readmem,robby_writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(robby_map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(wow_interrupt,256)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -851,8 +828,8 @@ static MACHINE_DRIVER_START( profpac )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 1789773)	/* 1.789 MHz */
-	MDRV_CPU_MEMORY(profpac_readmem,profpac_writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(profpac_map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(wow_interrupt,256)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -984,27 +961,27 @@ static DRIVER_INIT( seawolf2 )
 	state_save_register_UINT8("seawolf2", 0, "port_1_last", &port_1_last, 1);
 	state_save_register_UINT8("seawolf2", 0, "port_2_last", &port_2_last, 1);
 
-	install_port_read_handler(0, 0x10, 0x10, seawolf2_controller2_r);
-	install_port_read_handler(0, 0x11, 0x11, seawolf2_controller1_r);
+	memory_install_read8_handler(0, ADDRESS_SPACE_IO, 0x10, 0x10, 0, 0, seawolf2_controller2_r);
+	memory_install_read8_handler(0, ADDRESS_SPACE_IO, 0x11, 0x11, 0, 0, seawolf2_controller1_r);
 }
 static DRIVER_INIT( ebases )
 {
-	install_port_read_handler (0, 0x13, 0x13, ebases_trackball_r);
-	install_port_write_handler(0, 0x28, 0x28, ebases_trackball_select_w);
+	memory_install_read8_handler (0, ADDRESS_SPACE_IO, 0x13, 0x13, 0, 0, ebases_trackball_r);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x28, 0x28, 0, 0, ebases_trackball_select_w);
 }
 static DRIVER_INIT( wow )
 {
-	install_port_read_handler(0, 0x12, 0x12, wow_port_2_r);
-	install_port_read_handler(0, 0x15, 0x15, wow_io_r);
-	install_port_read_handler(0, 0x17, 0x17, wow_speech_r);
+	memory_install_read8_handler(0, ADDRESS_SPACE_IO, 0x12, 0x12, 0, 0, wow_port_2_r);
+	memory_install_read8_handler(0, ADDRESS_SPACE_IO, 0x15, 0x15, 0, 0, wow_io_r);
+	memory_install_read8_handler(0, ADDRESS_SPACE_IO, 0x17, 0x17, 0, 0, wow_speech_r);
 }
 static DRIVER_INIT( gorf )
 {
-	install_mem_read_handler (0, 0xd0a5, 0xd0a5, gorf_timer_r);
+	memory_install_read8_handler (0, ADDRESS_SPACE_PROGRAM, 0xd0a5, 0xd0a5, 0, 0, gorf_timer_r);
 
-	install_port_read_handler(0, 0x12, 0x12, gorf_port_2_r);
-	install_port_read_handler(0, 0x15, 0x16, gorf_io_r);
-	install_port_read_handler(0, 0x17, 0x17, gorf_speech_r);
+	memory_install_read8_handler(0, ADDRESS_SPACE_IO, 0x12, 0x12, 0, 0, gorf_port_2_r);
+	memory_install_read8_handler(0, ADDRESS_SPACE_IO, 0x15, 0x16, 0, 0, gorf_io_r);
+	memory_install_read8_handler(0, ADDRESS_SPACE_IO, 0x17, 0x17, 0, 0, gorf_speech_r);
 }
 
 

@@ -115,6 +115,7 @@ BG0 palette intensity ( $C47F, $C4FF )
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "tilemap.h"
 #include "vidhrdw/generic.h"
 
@@ -292,6 +293,41 @@ static void butasan_get_bg1_tile_info(int tile_index)
   Initialize and destroy video hardware emulation
 ***************************************************************************/
 
+WRITE8_HANDLER( argus_flipscreen_w );
+void argus_driver_register_state(void);
+
+static void argus_reapply_flip(void)
+{
+	int flip = argus_flipscreen;
+	argus_flipscreen = !flip;
+	argus_flipscreen_w(0, flip << 7);
+}
+
+static void argus_postload(void)
+{
+	argus_reapply_flip();
+	tilemap_set_enable(bg1_tilemap, argus_bg_status & 1);
+}
+
+static void butasan_postload(void)
+{
+	argus_reapply_flip();
+	tilemap_set_enable(bg0_tilemap, argus_bg_status & 1);
+	tilemap_set_enable(bg1_tilemap, butasan_bg1_status & 0x01);
+}
+
+static void argus_register_state(void)
+{
+	state_save_register_UINT8("argus", 0, "bg_status", &argus_bg_status, 1);
+	state_save_register_UINT8("argus", 0, "butasan_bg1_status", &butasan_bg1_status, 1);
+	state_save_register_UINT8("argus", 0, "bg_purple", &argus_bg_purple, 1);
+	state_save_register_UINT8("argus", 0, "flipscreen", &argus_flipscreen, 1);
+	state_save_register_int("argus", 0, "palette_intensity", &argus_palette_intensity);
+	state_save_register_int("argus", 0, "lowbitscroll", &lowbitscroll);
+	state_save_register_int("argus", 0, "prvscrollx", &prvscrollx);
+	argus_driver_register_state();
+}
+
 VIDEO_START( argus )
 {
 	lowbitscroll = 0;
@@ -315,6 +351,10 @@ VIDEO_START( argus )
 	tilemap_set_transparent_pen( bg1_tilemap, 15 );
 	tilemap_set_transparent_pen( tx_tilemap,  15 );
 
+	state_save_register_UINT8("argus", 0, "dummy_bg0ram", argus_dummy_bg0ram, 0x800);
+	argus_register_state();
+	state_save_register_func_postload(argus_postload);
+
 	return 0;
 }
 
@@ -329,6 +369,8 @@ VIDEO_START( valtric )
 
 	tilemap_set_transparent_pen( bg1_tilemap, 15 );
 	tilemap_set_transparent_pen( tx_tilemap,  15 );
+	argus_register_state();
+	state_save_register_func_postload(argus_postload);
 	return 0;
 }
 
@@ -364,6 +406,13 @@ VIDEO_START( butasan )
 	memset( butasan_bg0backram, 0x00, BUTASAN_BG0BACK_RAMSIZE );
 
 	tilemap_set_transparent_pen( tx_tilemap,  15 );
+
+	state_save_register_UINT8("argus", 0, "butasan_txram", butasan_txram, BUTASAN_TEXT_RAMSIZE);
+	state_save_register_UINT8("argus", 0, "butasan_bg0ram", butasan_bg0ram, BUTASAN_BG0_RAMSIZE);
+	state_save_register_UINT8("argus", 0, "butasan_txbackram", butasan_txbackram, BUTASAN_TXBACK_RAMSIZE);
+	state_save_register_UINT8("argus", 0, "butasan_bg0backram", butasan_bg0backram, BUTASAN_BG0BACK_RAMSIZE);
+	argus_register_state();
+	state_save_register_func_postload(butasan_postload);
 
 	return 0;
 }
@@ -450,12 +499,12 @@ static void argus_change_bg_palette(int color, int data)
   Memory handler
 ***************************************************************************/
 
-READ_HANDLER( argus_txram_r )
+READ8_HANDLER( argus_txram_r )
 {
 	return argus_txram[ offset ];
 }
 
-WRITE_HANDLER( argus_txram_w )
+WRITE8_HANDLER( argus_txram_w )
 {
 	if (argus_txram[ offset ] != data)
 	{
@@ -464,12 +513,12 @@ WRITE_HANDLER( argus_txram_w )
 	}
 }
 
-READ_HANDLER( butasan_txram_r )
+READ8_HANDLER( butasan_txram_r )
 {
 	return butasan_txram[ offset ];
 }
 
-WRITE_HANDLER( butasan_txram_w )
+WRITE8_HANDLER( butasan_txram_w )
 {
 	if (butasan_txram[ offset ] != data)
 	{
@@ -478,12 +527,12 @@ WRITE_HANDLER( butasan_txram_w )
 	}
 }
 
-READ_HANDLER( argus_bg1ram_r )
+READ8_HANDLER( argus_bg1ram_r )
 {
 	return argus_bg1ram[ offset ];
 }
 
-WRITE_HANDLER( argus_bg1ram_w )
+WRITE8_HANDLER( argus_bg1ram_w )
 {
 	if (argus_bg1ram[ offset ] != data)
 	{
@@ -492,12 +541,12 @@ WRITE_HANDLER( argus_bg1ram_w )
 	}
 }
 
-READ_HANDLER( butasan_bg0ram_r )
+READ8_HANDLER( butasan_bg0ram_r )
 {
 	return butasan_bg0ram[ offset ];
 }
 
-WRITE_HANDLER( butasan_bg0ram_w )
+WRITE8_HANDLER( butasan_bg0ram_w )
 {
 	if (butasan_bg0ram[ offset ] != data)
 	{
@@ -512,12 +561,12 @@ WRITE_HANDLER( butasan_bg0ram_w )
 	}
 }
 
-READ_HANDLER( butasan_bg1ram_r )
+READ8_HANDLER( butasan_bg1ram_r )
 {
 	return butasan_bg1ram[ offset ];
 }
 
-WRITE_HANDLER( butasan_bg1ram_w )
+WRITE8_HANDLER( butasan_bg1ram_w )
 {
 	if (butasan_bg1ram[ offset ] != data)
 	{
@@ -532,7 +581,7 @@ WRITE_HANDLER( butasan_bg1ram_w )
 	}
 }
 
-WRITE_HANDLER ( argus_bg0_scrollx_w )
+WRITE8_HANDLER ( argus_bg0_scrollx_w )
 {
 	if (argus_bg0_scrollx[ offset ] != data)
 	{
@@ -540,7 +589,7 @@ WRITE_HANDLER ( argus_bg0_scrollx_w )
 	}
 }
 
-WRITE_HANDLER( argus_bg0_scrolly_w )
+WRITE8_HANDLER( argus_bg0_scrolly_w )
 {
 	if (argus_bg0_scrolly[ offset ] != data)
 	{
@@ -554,7 +603,7 @@ WRITE_HANDLER( argus_bg0_scrolly_w )
 	}
 }
 
-WRITE_HANDLER( butasan_bg0_scrollx_w )
+WRITE8_HANDLER( butasan_bg0_scrollx_w )
 {
 	if (argus_bg0_scrollx[ offset ] != data)
 	{
@@ -568,7 +617,7 @@ WRITE_HANDLER( butasan_bg0_scrollx_w )
 	}
 }
 
-WRITE_HANDLER( argus_bg1_scrollx_w )
+WRITE8_HANDLER( argus_bg1_scrollx_w )
 {
 	if (argus_bg1_scrollx[ offset ] != data)
 	{
@@ -582,7 +631,7 @@ WRITE_HANDLER( argus_bg1_scrollx_w )
 	}
 }
 
-WRITE_HANDLER( argus_bg1_scrolly_w )
+WRITE8_HANDLER( argus_bg1_scrolly_w )
 {
 	if (argus_bg1_scrolly[ offset ] != data)
 	{
@@ -596,7 +645,7 @@ WRITE_HANDLER( argus_bg1_scrolly_w )
 	}
 }
 
-WRITE_HANDLER( argus_bg_status_w )
+WRITE8_HANDLER( argus_bg_status_w )
 {
 	if (argus_bg_status != data)
 	{
@@ -619,7 +668,7 @@ WRITE_HANDLER( argus_bg_status_w )
 	}
 }
 
-WRITE_HANDLER( valtric_bg_status_w )
+WRITE8_HANDLER( valtric_bg_status_w )
 {
 	if (argus_bg_status != data)
 	{
@@ -642,7 +691,7 @@ WRITE_HANDLER( valtric_bg_status_w )
 	}
 }
 
-WRITE_HANDLER( butasan_bg0_status_w )
+WRITE8_HANDLER( butasan_bg0_status_w )
 {
 	if (argus_bg_status != data)
 	{
@@ -653,7 +702,7 @@ WRITE_HANDLER( butasan_bg0_status_w )
 	}
 }
 
-WRITE_HANDLER( argus_flipscreen_w )
+WRITE8_HANDLER( argus_flipscreen_w )
 {
 	if (argus_flipscreen != (data >> 7))
 	{
@@ -698,12 +747,12 @@ WRITE_HANDLER( argus_flipscreen_w )
 	}
 }
 
-READ_HANDLER( argus_paletteram_r )
+READ8_HANDLER( argus_paletteram_r )
 {
 	return argus_paletteram[ offset ];
 }
 
-WRITE_HANDLER( argus_paletteram_w )
+WRITE8_HANDLER( argus_paletteram_w )
 {
 	int offs;
 
@@ -764,7 +813,7 @@ WRITE_HANDLER( argus_paletteram_w )
 	}
 }
 
-WRITE_HANDLER( valtric_paletteram_w )
+WRITE8_HANDLER( valtric_paletteram_w )
 {
 	int offs;
 
@@ -802,7 +851,7 @@ WRITE_HANDLER( valtric_paletteram_w )
 	}
 }
 
-WRITE_HANDLER( butasan_paletteram_w )
+WRITE8_HANDLER( butasan_paletteram_w )
 {
 	argus_paletteram[ offset ] = data;
 
@@ -836,12 +885,12 @@ WRITE_HANDLER( butasan_paletteram_w )
 	}
 }
 
-READ_HANDLER( butasan_txbackram_r )
+READ8_HANDLER( butasan_txbackram_r )
 {
 	return butasan_txbackram[ offset ];
 }
 
-WRITE_HANDLER( butasan_txbackram_w )
+WRITE8_HANDLER( butasan_txbackram_w )
 {
 	if (butasan_txbackram[ offset ] != data)
 	{
@@ -849,12 +898,12 @@ WRITE_HANDLER( butasan_txbackram_w )
 	}
 }
 
-READ_HANDLER( butasan_bg0backram_r )
+READ8_HANDLER( butasan_bg0backram_r )
 {
 	return butasan_bg0backram[ offset ];
 }
 
-WRITE_HANDLER( butasan_bg0backram_w )
+WRITE8_HANDLER( butasan_bg0backram_w )
 {
 	if (butasan_bg0backram[ offset ] != data)
 	{
@@ -862,7 +911,7 @@ WRITE_HANDLER( butasan_bg0backram_w )
 	}
 }
 
-WRITE_HANDLER( butasan_bg1_status_w )
+WRITE8_HANDLER( butasan_bg1_status_w )
 {
 	if (butasan_bg1_status != data)
 	{

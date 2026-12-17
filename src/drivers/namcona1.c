@@ -74,6 +74,7 @@ Notes:
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "namcona1.h"
 #include "sound/namcona.h"
@@ -84,6 +85,8 @@ static data8_t mCoinCount[4];
 static data8_t mCoinState;
 static data16_t *mcu_ram;
 static int mEnableInterrupts;
+static unsigned char key_keyseq;
+static data16_t key_count;
 
 /*************************************************************************/
 
@@ -577,15 +580,13 @@ static WRITE16_HANDLER( mcu_command_w )
  */
 static READ16_HANDLER( custom_key_r )
 {
-	static unsigned char keyseq;
-	static data16_t count;
 	int old_count;
 
-	old_count = count;
+	old_count = key_count;
 	do
 	{
-		count = mame_rand();
-	} while( old_count == count );
+		key_count = mame_rand();
+	} while( old_count == key_count );
 
 	switch( namcona1_gametype )
 	{
@@ -595,7 +596,7 @@ static READ16_HANDLER( custom_key_r )
 
 	case NAMCO_FA:
 		if( offset==2 ) return 0x015d;
-		if( offset==4 ) return count;
+		if( offset==4 ) return key_count;
 		break;
 
 	case NAMCO_EXBANIA:
@@ -604,27 +605,27 @@ static READ16_HANDLER( custom_key_r )
 
 	case NAMCO_CGANGPZL:
 		if( offset==1 ) return 0x0164;
-		if( offset==2 ) return count;
+		if( offset==2 ) return key_count;
 		break;
 
 	case NAMCO_SWCOURT:
 		if( offset==1 ) return 0x0165;
-		if( offset==2 ) return count;
+		if( offset==2 ) return key_count;
 		break;
 
 	case NAMCO_EMERALDA:
 		if( offset==1 ) return 0x0166;
-		if( offset==2 ) return count;
+		if( offset==2 ) return key_count;
 		break;
 
 	case NAMCO_NUMANATH:
 		if( offset==1 ) return 0x0167;
-		if( offset==2 ) return count;
+		if( offset==2 ) return key_count;
 		break;
 
 	case NAMCO_KNCKHEAD:
 		if( offset==1 ) return 0x0168;
-		if( offset==2 ) return count;
+		if( offset==2 ) return key_count;
 		break;
 
 	case NAMCO_QUIZTOU:
@@ -633,7 +634,7 @@ static READ16_HANDLER( custom_key_r )
 
 	case NAMCO_TINKLPIT:
 		if( offset==7 ) return 0x016f;
-		if( offset==4 ) keyseq = 0;
+		if( offset==4 ) key_keyseq = 0;
 		if( offset==3 )
 		{
 			const data16_t data[] =
@@ -643,13 +644,13 @@ static READ16_HANDLER( custom_key_r )
 				0x9b8e,0x924f,0xc643,0x6471,0x6db0,0x19bc,0xba8e,0xb34b,
 				0xe745,0x4576,0x0cb7,0x789b,0xdb29,0xc2ec,0x16e2,0xb491
 			};
-			return data[(keyseq++)&0x1f];
+			return data[(key_keyseq++)&0x1f];
 		}
 		break;
 
 	case NAMCO_XDAY2:
 		if( offset==2 ) return 0x018a;
-		if( offset==3 ) return count;
+		if( offset==3 ) return key_count;
 		break;
 
 	default:
@@ -923,47 +924,30 @@ static READ16_HANDLER( bogus_r )
 	return 0;
 }
 
-static MEMORY_READ16_START( namcona1_readmem )
-	{ 0x000000, 0x000fff, namcona1_mcu_r },
-	{ 0x001000, 0x07ffff, MRA16_RAM },		/* work RAM */
-	{ 0x080000, 0x3fffff, bogus_r },
-	{ 0x400000, 0xbfffff, MRA16_BANK2 },	/* data */
-	{ 0xc00000, 0xdfffff, MRA16_BANK1 },	/* code */
-	{ 0xe00000, 0xe00fff, namcona1_nvram_r },
-	{ 0xe40000, 0xe4000f, custom_key_r },
-	{ 0xe40010, 0xeffeff, bogus_r },
-	{ 0xefff00, 0xefffff, namcona1_vreg_r },
-	{ 0xf00000, 0xf01fff, namcona1_paletteram_r },
-	{ 0xf02000, 0xf3ffff, bogus_r },
-	{ 0xf40000, 0xf7ffff, namcona1_gfxram_r },
-	{ 0xf80000, 0xfeffff, bogus_r },
-	{ 0xff0000, 0xff7fff, namcona1_videoram_r },
-	{ 0xff8000, 0xffdfff, MRA16_RAM },		/* spare videoram */
-	{ 0xffe000, 0xffefff, MRA16_RAM },		/* scroll registers */
-	{ 0xfff000, 0xffffff, MRA16_RAM },		/* spriteram */
-MEMORY_END
-
-static MEMORY_WRITE16_START( namcona1_writemem )
-	{ 0x000000, 0x000fff, namcona1_mcu_w, &mcu_ram },
-	{ 0x001000, 0x07ffff, MWA16_RAM, &namcona1_workram },
-	{ 0x080000, 0x3f8007, bogus_w },
-	{ 0x3f8008, 0x3f8009, mcu_command_w },
-	{ 0x3f800a, 0x3fffff, bogus_w },
-	{ 0x400000, 0xdfffff, MWA16_ROM }, /* data + code */
-	{ 0xe00000, 0xe00fff, namcona1_nvram_w },
-	{ 0xe01000, 0xe3ffff, bogus_w },
-	{ 0xe40000, 0xe4000f, custom_key_w },
-	{ 0xe40010, 0xeffeff, bogus_w },
-	{ 0xefff00, 0xefffff, namcona1_vreg_w, &namcona1_vreg },
-	{ 0xf00000, 0xf01fff, namcona1_paletteram_w, &paletteram16 },
-	{ 0xf02000, 0xf3ffff, bogus_w },
-	{ 0xf40000, 0xf7ffff, namcona1_gfxram_w },
-	{ 0xf80000, 0xfeffff, bogus_w },
-	{ 0xff0000, 0xff7fff, namcona1_videoram_w, &videoram16 },
-	{ 0xff8000, 0xffdfff, MWA16_RAM, &namcona1_sparevram },
-	{ 0xffe000, 0xffefff, MWA16_RAM, &namcona1_scroll },
-	{ 0xfff000, 0xffffff, MWA16_RAM, &spriteram16 },
-MEMORY_END
+static ADDRESS_MAP_START( namcona1_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x000fff) AM_READWRITE(namcona1_mcu_r, namcona1_mcu_w) AM_BASE(&mcu_ram)
+	AM_RANGE(0x001000, 0x07ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&namcona1_workram)	/* work RAM */
+	AM_RANGE(0x080000, 0x3fffff) AM_READ(bogus_r)
+	AM_RANGE(0x080000, 0x3f8007) AM_WRITE(bogus_w)
+	AM_RANGE(0x3f8008, 0x3f8009) AM_WRITE(mcu_command_w)
+	AM_RANGE(0x3f800a, 0x3fffff) AM_WRITE(bogus_w)
+	AM_RANGE(0x400000, 0xbfffff) AM_READ(MRA16_BANK2)	/* data */
+	AM_RANGE(0x400000, 0xdfffff) AM_WRITE(MWA16_ROM) /* data + code */
+	AM_RANGE(0xc00000, 0xdfffff) AM_READ(MRA16_BANK1)	/* code */
+	AM_RANGE(0xe00000, 0xe00fff) AM_READWRITE(namcona1_nvram_r, namcona1_nvram_w)
+	AM_RANGE(0xe01000, 0xe3ffff) AM_WRITE(bogus_w)
+	AM_RANGE(0xe40000, 0xe4000f) AM_READWRITE(custom_key_r, custom_key_w)
+	AM_RANGE(0xe40010, 0xeffeff) AM_READWRITE(bogus_r, bogus_w)
+	AM_RANGE(0xefff00, 0xefffff) AM_READWRITE(namcona1_vreg_r, namcona1_vreg_w) AM_BASE(&namcona1_vreg)
+	AM_RANGE(0xf00000, 0xf01fff) AM_READWRITE(namcona1_paletteram_r, namcona1_paletteram_w) AM_BASE(&paletteram16)
+	AM_RANGE(0xf02000, 0xf3ffff) AM_READWRITE(bogus_r, bogus_w)
+	AM_RANGE(0xf40000, 0xf7ffff) AM_READWRITE(namcona1_gfxram_r, namcona1_gfxram_w)
+	AM_RANGE(0xf80000, 0xfeffff) AM_READWRITE(bogus_r, bogus_w)
+	AM_RANGE(0xff0000, 0xff7fff) AM_READWRITE(namcona1_videoram_r, namcona1_videoram_w) AM_BASE(&videoram16)
+	AM_RANGE(0xff8000, 0xffdfff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&namcona1_sparevram)	/* spare videoram */
+	AM_RANGE(0xffe000, 0xffefff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&namcona1_scroll)	/* scroll registers */
+	AM_RANGE(0xfff000, 0xffffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16)	/* spriteram */
+ADDRESS_MAP_END
 
 INTERRUPT_GEN( namcona1_interrupt )
 {
@@ -976,7 +960,7 @@ INTERRUPT_GEN( namcona1_interrupt )
 	{
 		if( (namcona1_vreg[0x1a/2]&(1<<level))==0 )
 		{
-			cpu_set_irq_line(0, level+1, HOLD_LINE);
+			cpunum_set_input_line(0, level+1, HOLD_LINE);
 		}
 	}
 }
@@ -992,7 +976,7 @@ static struct NAMCONAinterface NAMCONA_interface =
 static MACHINE_DRIVER_START( namcona1 )
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 50113000/4)
-	MDRV_CPU_MEMORY(namcona1_readmem,namcona1_writemem)
+	MDRV_CPU_PROGRAM_MAP(namcona1_map, 0)
 	MDRV_CPU_VBLANK_INT(namcona1_interrupt,5)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -1036,12 +1020,19 @@ init_namcona1( void )
 	mpBank0 = &pMem[0x80000/2];
 	mpBank1 = mpBank0 +  0x200000/2;
 
-	cpu_setbank( 1, mpBank0 ); /* code */
-	cpu_setbank( 2, mpBank1 ); /* data */
+	memory_set_bankptr( 1, mpBank0 ); /* code */
+	memory_set_bankptr( 2, mpBank1 ); /* data */
 
 	mCoinCount[0] = mCoinCount[1] = mCoinCount[2] = mCoinCount[3] = 0;
 	mCoinState = 0;
 	mEnableInterrupts = 0;
+
+	state_save_register_UINT8("namcona1", 0, "coin_count", mCoinCount, 4);
+	state_save_register_UINT8("namcona1", 0, "coin_state", &mCoinState, 1);
+	state_save_register_int("namcona1", 0, "enable_interrupts", &mEnableInterrupts);
+	state_save_register_UINT8("namcona1", 0, "key_keyseq", &key_keyseq, 1);
+	state_save_register_UINT16("namcona1", 0, "key_count", &key_count, 1);
+	state_save_register_UINT8("namcona1", 0, "nvmem", namcona1_nvmem, NA1_NVRAM_SIZE);
 }
 
 DRIVER_INIT( bkrtmaq ){		init_namcona1(); namcona1_gametype = NAMCO_BKRTMAQ; }

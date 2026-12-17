@@ -23,17 +23,6 @@ extern int i386_ICount;
 #define I386_FASTMEM_WRITE		4
 void i386_set_fastmem(UINT32 start, UINT32 end, UINT8 *base, int flags);
 
-void i386_init(void);
-void i386_reset(void *param);
-void i386_exit(void);
-int i386_execute(int cycles);
-unsigned i386_get_context(void *dst);
-void i386_set_context(void *src);
-unsigned i386_get_reg(int regnum);
-void i386_set_reg(int regnum, unsigned val);
-void i386_set_irq_line(int irqline, int state);
-void i386_set_irq_callback(int (*callback)(int irqline));
-const char *i386_info(void *context, int regnum);
-unsigned i386_dasm(char *buffer, unsigned pc);
+void i386_get_info(UINT32 state, union cpuinfo *info);
 
 #endif

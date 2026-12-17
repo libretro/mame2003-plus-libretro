@@ -7,6 +7,7 @@
 ##########################################################################*/
 
 #include "driver.h"
+#include "state.h"
 #include "atarimo.h"
 #include "tilemap.h"
 
@@ -156,7 +157,7 @@ static int mo_render_object(struct atarimo_data *mo, const struct atarimo_entry 
 
 
 /*##########################################################################
-static INLINE FUNCTIONS
+INLINE FUNCTIONS
 ##########################################################################*/
 
 /*---------------------------------------------------------------
@@ -165,7 +166,7 @@ static INLINE FUNCTIONS
 	two.
 ---------------------------------------------------------------*/
 
-static INLINE int compute_log(int value)
+INLINE int compute_log(int value)
 {
 	int log = 0;
 
@@ -185,7 +186,7 @@ static INLINE int compute_log(int value)
 	next greatest power (e.g., 4 returns 8).
 ---------------------------------------------------------------*/
 
-static INLINE int round_to_powerof2(int value)
+INLINE int round_to_powerof2(int value)
 {
 	int log = 0;
 
@@ -202,7 +203,7 @@ static INLINE int round_to_powerof2(int value)
 	shift, and adjusted mask. Returns 0 if invalid.
 ---------------------------------------------------------------*/
 
-static INLINE int convert_mask(const struct atarimo_entry *input, struct atarimo_mask *result)
+INLINE int convert_mask(const struct atarimo_entry *input, struct atarimo_mask *result)
 {
 	int i, temp;
 
@@ -242,7 +243,7 @@ static INLINE int convert_mask(const struct atarimo_entry *input, struct atarimo
 	gives us full control over colors.
 ---------------------------------------------------------------*/
 
-static INLINE void init_gfxelement(struct atarimo_data *mo, int idx)
+INLINE void init_gfxelement(struct atarimo_data *mo, int idx)
 {
 	mo->gfxelement[idx] = *Machine->gfx[idx];
 	mo->gfxgranularity[idx] = mo->gfxelement[idx].color_granularity;
@@ -273,6 +274,13 @@ static void force_update(int scanline)
 	description. Allocates all memory necessary and generates
 	the attribute lookup table.
 ---------------------------------------------------------------*/
+
+static void atarimo_postload(void)
+{
+	int map;
+	for (map = 0; map < ATARIMO_MAX; map++)
+		atarimo[map].last_link = -1;
+}
 
 int atarimo_init(int map, const struct atarimo_desc *desc)
 {
@@ -357,6 +365,12 @@ int atarimo_init(int map, const struct atarimo_desc *desc)
 
 	/* clear it to zero */
 	memset(mo->spriteram, 0, sizeof(mo->spriteram[0]) * mo->spriteramsize);
+
+	state_save_register_UINT16("atarimo", map, "spriteram", &mo->spriteram[0].data[0], 4 * mo->spriteramsize);
+	state_save_register_int("atarimo", map, "bank", &mo->bank);
+	state_save_register_int("atarimo", map, "xscroll", &mo->xscroll);
+	state_save_register_int("atarimo", map, "yscroll", &mo->yscroll);
+	state_save_register_func_postload(atarimo_postload);
 
 	/* allocate the code lookup */
 	mo->codelookup = auto_malloc(sizeof(mo->codelookup[0]) * round_to_powerof2(mo->codemask.mask));
@@ -493,12 +507,28 @@ static void update_active_list(struct atarimo_data *mo, int link)
 	X and Y position.
 ---------------------------------------------------------------*/
 
-static INLINE UINT8 *get_dirty_base(struct atarimo_data *mo, int x, int y)
+INLINE UINT8 *get_dirty_base(struct atarimo_data *mo, int x, int y)
 {
 	UINT8 *result = mo->dirtygrid;
 	result += ((y >> mo->tileyshift) + 1) * mo->dirtywidth;
 	result += (x >> mo->tilexshift) + 1;
 	return result;
+}
+
+
+INLINE void mark_dirty(struct atarimo_data *mo, int x, int y)
+{
+	int gx = (x >> mo->tilexshift) + 1;
+	int gy = (y >> mo->tileyshift) + 1;
+	UINT8 *base;
+
+	if (gx < 0 || gy < 0 || gx > mo->dirtywidth - 2 || gy > mo->dirtyheight - 2)
+		return;
+	base = mo->dirtygrid + gy * mo->dirtywidth + gx;
+	base[0] = 1;
+	base[1] = 1;
+	base[mo->dirtywidth] = 1;
+	base[mo->dirtywidth + 1] = 1;
 }
 
 
@@ -715,7 +745,6 @@ static int mo_render_object(struct atarimo_data *mo, const struct atarimo_entry 
 	int height = EXTRACT_DATA(entry, mo->heightmask) + 1;
 	int priority = EXTRACT_DATA(entry, mo->prioritymask);
 	int xadv, yadv, rendered = 0;
-	UINT8 *dirtybase;
 
 #ifdef TEMPDEBUG
 int temp = EXTRACT_DATA(entry, mo->codemask);
@@ -816,11 +845,7 @@ if ((temp & 0xff00) == 0xc800)
 				rendered = 1;
 
 				/* mark the grid dirty */
-				dirtybase = get_dirty_base(mo, sx, sy);
-				dirtybase[0] = 1;
-				dirtybase[1] = 1;
-				dirtybase[mo->dirtywidth] = 1;
-				dirtybase[mo->dirtywidth + 1] = 1;
+				mark_dirty(mo, sx, sy);
 			}
 		}
 	}
@@ -841,7 +866,6 @@ if ((temp & 0xff00) == 0xc800)
 				break;
 
 			/* loop over the height */
-			dirtybase = get_dirty_base(mo, sx, ypos);
 			for (y = 0, sy = ypos; y < height; y++, sy += yadv, code++)
 			{
 				/* clip the X coordinate */
@@ -853,11 +877,7 @@ if ((temp & 0xff00) == 0xc800)
 				rendered = 1;
 
 				/* mark the grid dirty */
-				dirtybase = get_dirty_base(mo, sx, sy);
-				dirtybase[0] = 1;
-				dirtybase[1] = 1;
-				dirtybase[mo->dirtywidth] = 1;
-				dirtybase[mo->dirtywidth + 1] = 1;
+				mark_dirty(mo, sx, sy);
 			}
 		}
 	}

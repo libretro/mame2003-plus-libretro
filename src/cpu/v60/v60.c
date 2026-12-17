@@ -300,25 +300,7 @@ UINT32 v60_update_psw_for_exception(int is_interrupt, int target_level)
 #define GETINTVECT(nint)	MemRead32((SBR & ~0xfff) + (nint)*4)
 #define EXCEPTION_CODE_AND_SIZE(code, size)	(((code) << 16) | (size))
 
-static float u2f(UINT32 v)
-{
-	union {
-		float ff;
-		UINT32 vv;
-	} u;
-	u.vv = v;
-	return u.ff;
-}
 
-static UINT32 f2u(float f)
-{
-	union {
-		float ff;
-		UINT32 vv;
-	} u;
-	u.ff = f;
-	return u.vv;
-}
 
 
 /* Addressing mode decoding functions*/
@@ -374,7 +356,7 @@ static void base_init(const char *type)
 	state_save_register_UINT8 (type, cpu, "f.z",      &_Z, 1);
 }
 
-void v60_init(void)
+static void v60_init(void)
 {
 	base_init("v60");
 	/* Set PIR (Processor ID) for NEC v60. LSB is reserved to NEC,*/
@@ -383,7 +365,7 @@ void v60_init(void)
 	v60.info = v60_i;
 }
 
-void v70_init(void)
+static void v70_init(void)
 {
 	base_init("v70");
 	/* Set PIR (Processor ID) for NEC v70. LSB is reserved to NEC,*/
@@ -392,7 +374,7 @@ void v70_init(void)
 	v60.info = v70_i;
 }
 
-void v60_reset(void *param)
+static void v60_reset(void *param)
 {
 	PSW		= 0x10000000;
 	PC		= v60.info.start_pc;
@@ -409,7 +391,7 @@ void v60_reset(void *param)
 	_Z	= 0;
 }
 
-void v60_exit(void)
+static void v60_exit(void)
 {
 	v60_set_idle_loops(NULL, 0);
 }
@@ -455,9 +437,9 @@ static void v60_try_irq(void)
 		v60.irq_line = CLEAR_LINE;
 }
 
-void v60_set_irq_line(int irqline, int state)
+static void v60_set_irq_line(int irqline, int state)
 {
-	if(irqline == IRQ_LINE_NMI) {
+	if(irqline == INPUT_LINE_NMI) {
 		switch(state) {
 		case ASSERT_LINE:
 			if(v60.nmi_line == CLEAR_LINE) {
@@ -478,11 +460,6 @@ void v60_set_irq_line(int irqline, int state)
 		v60.irq_line = state;
 		v60_try_irq();
 	}
-}
-
-void v60_set_irq_callback(int (*irq_cb)(int irqline))
-{
-	v60.irq_cb = irq_cb;
 }
 
 /* Actual cycles/instruction is unknown*/
@@ -550,7 +527,7 @@ static void v60_idle_fast_forward(void)
 	}
 }
 
-int v60_execute(int cycles)
+static int v60_execute(int cycles)
 {
 	v60_ICount = cycles;
 	v60_idle_armed = 0;
@@ -570,14 +547,13 @@ int v60_execute(int cycles)
 	return cycles - v60_ICount;
 }
 
-unsigned v60_get_context(void *dst)
+static void v60_get_context(void *dst)
 {
 	if(dst)
 		*(struct v60info *)dst = v60;
-	return sizeof(struct v60info);
 }
 
-void v60_set_context(void *src)
+static void v60_set_context(void *src)
 {
 	if(src)
 	{
@@ -621,95 +597,145 @@ static UINT8 v60_win_layout[] = {
 };
 
 
-unsigned v60_get_reg(int regnum)
-{
-	switch(regnum) {
-	case REG_PC:
-		return PC;
-	case REG_PREVIOUSPC:
-		return PPC;
-	case REG_SP:
-		return SP;
-	case V60_TCB:
-		return TCB;
-	}
-	if(regnum >= 1 && regnum < V60_REGMAX)
-		return v60.reg[regnum - 1];
-	return 0;
-}
-
-void v60_set_reg(int regnum, unsigned val)
-{
-	switch(regnum) {
-	case REG_PC:
-		PC = val;
-		ChangePC(PC);
-		return;
-	case REG_SP:
-		SP = val;
-		return;
-	case V60_TCB:
-		TCB = val;
-		return;
-	}
-	if(regnum >= 1 && regnum < V60_REGMAX)
-		v60.reg[regnum - 1] = val;
-}
-
-const char *v60_info(void *context, int regnum)
-{
-	struct v60info *r = context ? context : &v60;
-	static char buffer[32][47+1];
-	static int which = 0;
-
-	switch(regnum) {
-	case CPU_INFO_NAME:
-		return "V60";
-	case CPU_INFO_FAMILY:
-		return "NEC V60";
-	case CPU_INFO_VERSION:
-		return "1.0";
-	case CPU_INFO_CREDITS:
-		return "Farfetch'd and R.Belmont";
-	case CPU_INFO_REG_LAYOUT:
-		return (const char *)v60_reg_layout;
-	case CPU_INFO_WIN_LAYOUT:
-		return (const char *)v60_win_layout;
-	}
-
-	which = (which+1) % 32;
-	buffer[which][0] = '\0';
-
-	if(regnum > CPU_INFO_REG && regnum < CPU_INFO_REG + V60_REGMAX) {
-		int reg = regnum - CPU_INFO_REG - 1;
-		sprintf(buffer[which], "%s:%08X", v60_reg_names[reg], reg == V60_TCB ? r->tcb : r->reg[reg]);
-	}
-
-	return buffer[which];
-}
-
-const char *v70_info(void *context, int regnum)
-{
-	switch(regnum) {
-	case CPU_INFO_NAME:
-		return "V70";
-	case CPU_INFO_FAMILY:
-		return "NEC V70";
-	default:
-		return v60_info(context, regnum);
-	}
-}
-
 #ifndef MAME_DEBUG
-unsigned v60_dasm(char *buffer,  unsigned pc)
+offs_t v60_dasm(char *buffer, offs_t pc)
 {
-	sprintf(buffer, "$%02X", cpu_readmem24lew(pc));
+	sprintf(buffer, "$%02X", program_read_byte_16le(pc));
 	return 1;
 }
 
-unsigned v70_dasm(char *buffer,  unsigned pc)
+offs_t v70_dasm(char *buffer, offs_t pc)
 {
-	sprintf(buffer, "$%02X", cpu_readmem32ledw(pc));
+	sprintf(buffer, "$%02X", program_read_byte_32le(pc));
 	return 1;
+}
+#endif
+
+/**************************************************************************
+ * Generic set_info
+ **************************************************************************/
+
+static void v60_set_info(UINT32 state, union cpuinfo *info)
+{
+	if (state >= CPUINFO_INT_INPUT_STATE && state <= CPUINFO_INT_INPUT_STATE_LAST)
+	{
+		v60_set_irq_line(state - CPUINFO_INT_INPUT_STATE, info->i);
+		return;
+	}
+	switch (state)
+	{
+		/* --- the following bits of info are set as 64-bit signed integers --- */
+		case CPUINFO_INT_PC:							PC = info->i; ChangePC(PC);				return;
+		case CPUINFO_INT_SP:							SP = info->i;							return;
+		case CPUINFO_INT_REGISTER + V60_TCB:			TCB = info->i;							return;
+
+		/* --- the following bits of info are set as pointers to data or functions --- */
+		case CPUINFO_PTR_IRQ_CALLBACK:					v60.irq_cb = info->irqcallback;			return;
+	}
+	if (state >= CPUINFO_INT_REGISTER + 1 && state < CPUINFO_INT_REGISTER + V60_REGMAX)
+		v60.reg[state - CPUINFO_INT_REGISTER - 1] = info->i;
+}
+
+
+
+/**************************************************************************
+ * Generic get_info
+ **************************************************************************/
+
+void v60_get_info(UINT32 state, union cpuinfo *info)
+{
+	switch (state)
+	{
+		/* --- the following bits of info are returned as 64-bit signed integers --- */
+		case CPUINFO_INT_CONTEXT_SIZE:					info->i = sizeof(v60);					break;
+		case CPUINFO_INT_INPUT_LINES:					info->i = 1;							break;
+		case CPUINFO_INT_DEFAULT_IRQ_VECTOR:			info->i = 0;							break;
+		case CPUINFO_INT_ENDIANNESS:					info->i = CPU_IS_LE;					break;
+		case CPUINFO_INT_CLOCK_DIVIDER:					info->i = 1;							break;
+		case CPUINFO_INT_MIN_INSTRUCTION_BYTES:			info->i = 1;							break;
+		case CPUINFO_INT_MAX_INSTRUCTION_BYTES:			info->i = 22;							break;
+		case CPUINFO_INT_MIN_CYCLES:					info->i = 1;							break;
+		case CPUINFO_INT_MAX_CYCLES:					info->i = 1;							break;
+
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 16;					break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_PROGRAM: info->i = 24;					break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_PROGRAM: info->i = 0;					break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_DATA:	info->i = 0;					break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_DATA: 	info->i = 0;					break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_DATA: 	info->i = 0;					break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 16;					break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_IO: 		info->i = 24;					break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_IO: 		info->i = 0;					break;
+
+		case CPUINFO_INT_INPUT_STATE + 0:				info->i = v60.irq_line;					break;
+		case CPUINFO_INT_INPUT_STATE + INPUT_LINE_NMI:	info->i = v60.nmi_line;					break;
+
+		case CPUINFO_INT_PREVIOUSPC:					info->i = PPC;							break;
+		case CPUINFO_INT_PC:							info->i = PC;							break;
+		case CPUINFO_INT_SP:							info->i = SP;							break;
+		case CPUINFO_INT_REGISTER + V60_TCB:			info->i = TCB;							break;
+
+		/* --- the following bits of info are returned as pointers to data or functions --- */
+		case CPUINFO_PTR_SET_INFO:						info->setinfo = v60_set_info;			break;
+		case CPUINFO_PTR_GET_CONTEXT:					info->getcontext = v60_get_context;		break;
+		case CPUINFO_PTR_SET_CONTEXT:					info->setcontext = v60_set_context;		break;
+		case CPUINFO_PTR_INIT:							info->init = v60_init;					break;
+		case CPUINFO_PTR_RESET:							info->reset = v60_reset;				break;
+		case CPUINFO_PTR_EXIT:							info->exit = v60_exit;					break;
+		case CPUINFO_PTR_EXECUTE:						info->execute = v60_execute;			break;
+		case CPUINFO_PTR_BURN:							info->burn = NULL;						break;
+		case CPUINFO_PTR_DISASSEMBLE:					info->disassemble = v60_dasm;			break;
+		case CPUINFO_PTR_IRQ_CALLBACK:					info->irqcallback = v60.irq_cb;			break;
+		case CPUINFO_PTR_INSTRUCTION_COUNTER:			info->icount = &v60_ICount;				break;
+		case CPUINFO_PTR_REGISTER_LAYOUT:				info->p = v60_reg_layout;				break;
+		case CPUINFO_PTR_WINDOW_LAYOUT:					info->p = v60_win_layout;				break;
+
+		/* --- the following bits of info are returned as NULL-terminated strings --- */
+		case CPUINFO_STR_NAME:							strcpy(info->s = cpuintrf_temp_str(), "V60"); break;
+		case CPUINFO_STR_CORE_FAMILY:					strcpy(info->s = cpuintrf_temp_str(), "NEC V60"); break;
+		case CPUINFO_STR_CORE_VERSION:					strcpy(info->s = cpuintrf_temp_str(), "1.0"); break;
+		case CPUINFO_STR_CORE_FILE:						strcpy(info->s = cpuintrf_temp_str(), __FILE__); break;
+		case CPUINFO_STR_CORE_CREDITS:					strcpy(info->s = cpuintrf_temp_str(), "Farfetch'd and R.Belmont"); break;
+		case CPUINFO_STR_FLAGS:							strcpy(info->s = cpuintrf_temp_str(), " "); break;
+
+		default:
+			if (state >= CPUINFO_INT_REGISTER + 1 && state < CPUINFO_INT_REGISTER + V60_REGMAX)
+				info->i = v60.reg[state - CPUINFO_INT_REGISTER - 1];
+			else if (state > CPUINFO_STR_REGISTER && state < CPUINFO_STR_REGISTER + V60_REGMAX)
+			{
+				int reg = state - CPUINFO_STR_REGISTER - 1;
+				sprintf(info->s = cpuintrf_temp_str(), "%s:%08X", v60_reg_names[reg], reg == V60_TCB ? v60.tcb : v60.reg[reg]);
+			}
+			break;
+	}
+}
+
+
+#if (HAS_V70)
+/**************************************************************************
+ * CPU-specific get_info
+ **************************************************************************/
+
+void v70_get_info(UINT32 state, union cpuinfo *info)
+{
+	switch (state)
+	{
+		/* --- the following bits of info are returned as 64-bit signed integers --- */
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 32;					break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_PROGRAM: info->i = 32;					break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 32;					break;
+
+		/* --- the following bits of info are returned as pointers to data or functions --- */
+		case CPUINFO_PTR_INIT:							info->init = v70_init;					break;
+		case CPUINFO_PTR_DISASSEMBLE:					info->disassemble = v70_dasm;			break;
+
+		/* --- the following bits of info are returned as NULL-terminated strings --- */
+		case CPUINFO_STR_NAME:							strcpy(info->s = cpuintrf_temp_str(), "V70"); break;
+		case CPUINFO_STR_CORE_FAMILY:					strcpy(info->s = cpuintrf_temp_str(), "NEC V70"); break;
+
+		default:
+			v60_get_info(state, info);
+			break;
+	}
 }
 #endif

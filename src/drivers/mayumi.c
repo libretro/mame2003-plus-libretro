@@ -8,14 +8,15 @@ Kikiippatsu Mayumi-chan (c) 1988 Victory L.L.C.
 
 #include "driver.h"
 #include "vidhrdw/generic.h"
+#include "state.h"
 
 #define MCLK 10000000
 
 VIDEO_START( mayumi );
 VIDEO_UPDATE( mayumi );
 
-WRITE_HANDLER( mayumi_videoram_w );
-READ_HANDLER( mayumi_videoram_r );
+WRITE8_HANDLER( mayumi_videoram_w );
+READ8_HANDLER( mayumi_videoram_r );
 
 static int int_enable;
 static int input_sel;
@@ -25,14 +26,12 @@ static int input_sel;
 static INTERRUPT_GEN( mayumi_interrupt )
 {
 	if (int_enable)
-		 cpu_set_irq_line(0, 0, HOLD_LINE);
+		 cpunum_set_input_line(0, 0, HOLD_LINE);
 }
 
-static WRITE_HANDLER( bank_sel_w )
+static WRITE8_HANDLER( bank_sel_w )
 {
-	data8_t *BANKROM = memory_region(REGION_CPU1);
-	int bank = ((data & 0x80)) >> 7 | ((data & 0x40) >> 5);
-	cpu_setbank(1, &BANKROM[0x10000+bank*0x4000]);
+	memory_set_bank(1, ((data & 0x80)) >> 7 | ((data & 0x40) >> 5));
 
 	int_enable = data & 1;
 
@@ -41,15 +40,19 @@ static WRITE_HANDLER( bank_sel_w )
 
 static MACHINE_INIT( mayumi )
 {
+	memory_configure_bank(1, 0, 4, memory_region(REGION_CPU1) + 0x10000, 0x4000);
 	bank_sel_w(0,0);
+
+	state_save_register_int("mayumi", 0, "int_enable", &int_enable);
+	state_save_register_int("mayumi", 0, "input_sel", &input_sel);
 }
 
-static WRITE_HANDLER( input_sel_w )
+static WRITE8_HANDLER( input_sel_w )
 {
 	input_sel = data;
 }
 
-static READ_HANDLER( key_matrix_r )
+static READ8_HANDLER( key_matrix_r )
 {
 	int p,i,ret;
 
@@ -68,32 +71,24 @@ static READ_HANDLER( key_matrix_r )
 
 /****************************************************************************/
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xc000, 0xdfff, MRA_RAM },
-	{ 0xe000, 0xf7ff, mayumi_videoram_r },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0xc000, 0xdfff) AM_RAM AM_BASE(&generic_nvram) AM_SIZE(&generic_nvram_size)
+	AM_RANGE(0xe000, 0xf7ff) AM_READWRITE(mayumi_videoram_r, mayumi_videoram_w)
+	AM_RANGE(0xf800, 0xffff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xdfff, MWA_RAM, &generic_nvram, &generic_nvram_size },
-	{ 0xe000, 0xf7ff, mayumi_videoram_w },
-MEMORY_END
-
-static PORT_READ_START( readport )
-	{ 0x30, 0x30, input_port_12_r },
-	{ 0xc1, 0xc2, key_matrix_r },	/* 0xc0-c3 8255ppi*/
-	{ 0xd1, 0xd1, YM2203_read_port_0_r },
-PORT_END
-
-static PORT_WRITE_START( writeport )
-	{ 0x30, 0x30, bank_sel_w },
-	{ 0xc0, 0xc0, input_sel_w },
-	{ 0xc3, 0xc3, IOWP_NOP },		/* 0xc0-c3 8255ppi*/
-	{ 0xd0, 0xd0, YM2203_control_port_0_w },
-	{ 0xd1, 0xd1, YM2203_write_port_0_w },
-PORT_END
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x30, 0x30) AM_READWRITE(input_port_12_r, bank_sel_w)
+	AM_RANGE(0xc0, 0xc0) AM_WRITE(input_sel_w)
+	AM_RANGE(0xc1, 0xc2) AM_READ(key_matrix_r)	/* 0xc0-c3 8255ppi*/
+	AM_RANGE(0xc3, 0xc3) AM_WRITE(MWA8_NOP)		/* 0xc0-c3 8255ppi*/
+	AM_RANGE(0xd0, 0xd0) AM_WRITE(YM2203_control_port_0_w)
+	AM_RANGE(0xd1, 0xd1) AM_READWRITE(YM2203_read_port_0_r, YM2203_write_port_0_w)
+ADDRESS_MAP_END
 
 /****************************************************************************/
 
@@ -276,8 +271,8 @@ static MACHINE_DRIVER_START( mayumi )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, MCLK/2) /* 5.000 MHz ? */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(mayumi_interrupt,1)
 
 	MDRV_FRAMES_PER_SECOND(60)

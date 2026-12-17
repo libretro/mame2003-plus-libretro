@@ -23,7 +23,7 @@ static int fg_tilebank;
 static int rowscroll_enable;
 
 
-static WRITE_HANDLER( output_w )
+static WRITE8_HANDLER( output_w )
 {
 	/* bit 6-5: coin lockouts, bit 4: tilemap ROM banking, bit 3-2: z80 ROM banking, bit 1: rowscroll enable */
 	coin_lockout_w(1, (data >> 6) & 1);
@@ -34,39 +34,29 @@ static WRITE_HANDLER( output_w )
 }
 
 
-static MEMORY_READ_START( main_readmem )
-  { 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xc000, 0xcfff, MRA_RAM },
-	{ 0xd000, 0xd1ff, MRA_RAM },
-	{ 0xd200, 0xd3ff, MRA_RAM },
-	{ 0xd400, 0xd47f, t5182shared_r },
-	{ 0xd600, 0xd600, input_port_0_r },
-	{ 0xd601, 0xd601, input_port_1_r },
-	{ 0xd602, 0xd602, input_port_2_r },
-	{ 0xd603, 0xd603, input_port_3_r },
-	{ 0xd604, 0xd604, input_port_4_r },
-  { 0xd711, 0xd711, t5182_sharedram_semaphore_snd_r },
-	{ 0xd800, 0xdfff, MRA_RAM },
-	{ 0xe000, 0xefff, MRA_RAM },
-	{ 0xf000, 0xffff, MRA_BANK2 },	/* work RAM: runs code, see the driver init */
-MEMORY_END
-
-static MEMORY_WRITE_START( main_writemem )
-  { 0x0000, 0x7fff, MWA_ROM },
-	{ 0xc000, 0xcfff, MWA_RAM, &vram },
-	{ 0xd000, 0xd1ff, paletteram_xxxxBBBBGGGGRRRR_split1_w, &paletteram },
-	{ 0xd200, 0xd3ff, paletteram_xxxxBBBBGGGGRRRR_split2_w, &paletteram_2 },
-	{ 0xd400, 0xd47f, t5182shared_w },
-	{ 0xd600, 0xd61f, MWA_RAM, &vregs },
-	{ 0xd700, 0xd700, output_w },
-	{ 0xd710, 0xd710, t5182_sound_irq_w },
-	{ 0xd712, 0xd712, t5182_sharedram_semaphore_main_release_w },
-	{ 0xd713, 0xd713, t5182_sharedram_semaphore_main_acquire_w },
-	{ 0xd800, 0xdfff, MWA_RAM },
-	{ 0xe000, 0xefff, MWA_RAM },
-	{ 0xf000, 0xffff, MWA_BANK2, &workram },
-MEMORY_END
+static ADDRESS_MAP_START( main_map, ADDRESS_SPACE_PROGRAM, 8 )
+  AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+  AM_RANGE(0xc000, 0xcfff) AM_RAM AM_BASE(&vram)
+  AM_RANGE(0xd000, 0xd1ff) AM_READWRITE(MRA8_RAM, paletteram_xxxxBBBBGGGGRRRR_split1_w) AM_BASE(&paletteram)
+  AM_RANGE(0xd200, 0xd3ff) AM_READWRITE(MRA8_RAM, paletteram_xxxxBBBBGGGGRRRR_split2_w) AM_BASE(&paletteram_2)
+  AM_RANGE(0xd400, 0xd47f) AM_READWRITE(t5182shared_r, t5182shared_w)
+	AM_RANGE(0xd600, 0xd600) AM_READ(input_port_0_r)
+	AM_RANGE(0xd600, 0xd61f) AM_WRITE(MWA8_RAM) AM_BASE(&vregs)
+	AM_RANGE(0xd601, 0xd601) AM_READ(input_port_1_r)
+	AM_RANGE(0xd602, 0xd602) AM_READ(input_port_2_r)
+	AM_RANGE(0xd603, 0xd603) AM_READ(input_port_3_r)
+	AM_RANGE(0xd604, 0xd604) AM_READ(input_port_4_r)
+	AM_RANGE(0xd700, 0xd700) AM_WRITE(output_w)
+	AM_RANGE(0xd710, 0xd710) AM_WRITE(t5182_sound_irq_w)
+  AM_RANGE(0xd711, 0xd711) AM_READ(t5182_sharedram_semaphore_snd_r)
+	AM_RANGE(0xd712, 0xd712) AM_WRITE(t5182_sharedram_semaphore_main_release_w)
+	AM_RANGE(0xd713, 0xd713) AM_WRITE(t5182_sharedram_semaphore_main_acquire_w)
+  AM_RANGE(0xd800, 0xdfff) AM_RAM
+  AM_RANGE(0xe000, 0xefff) AM_RAM
+  AM_RANGE(0xf000, 0xffff) AM_READWRITE(MRA8_BANK2, MWA8_BANK2) AM_BASE(&workram)	/* work RAM: runs code, see the driver init */
+	AM_RANGE(0x8000, 0xbfff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( metlfrzr )
@@ -165,11 +155,17 @@ INPUT_PORTS_END
 
 /* the T5182 port map, with the coins: the T5182 counts them and tells */
 /* the main CPU through the shared RAM (A1xx: coin inserted in slot xx) */
-static PORT_READ_START( metlfrzr_t5182_readport )
-	{ 0x01, 0x01, YM2151_status_port_0_r },
-	{ 0x20, 0x20, t5182_sharedram_semaphore_main_r },
-	{ 0x30, 0x30, input_port_5_r },
-PORT_END
+static ADDRESS_MAP_START( metlfrzr_t5182_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+    AM_RANGE(0x00, 0x00) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0x01, 0x01) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0x10, 0x10) AM_WRITE(t5182_sharedram_semaphore_snd_acquire_w)
+	AM_RANGE(0x11, 0x11) AM_WRITE(t5182_sharedram_semaphore_snd_release_w)
+	AM_RANGE(0x12, 0x12) AM_WRITE(t5182_ym2151_irq_ack_w)
+	AM_RANGE(0x13, 0x13) AM_WRITE(t5182_cpu_irq_ack_w)
+	AM_RANGE(0x20, 0x20) AM_READ(t5182_sharedram_semaphore_main_r)
+	AM_RANGE(0x30, 0x30) AM_READ(input_port_5_r)
+ADDRESS_MAP_END
 
 
 static struct GfxLayout tile_layout =
@@ -275,14 +271,14 @@ static MACHINE_INIT( metlfrzr )
 static INTERRUPT_GEN( metlfrzr_interrupt )
 {
 	if (cpu_getiloops())
-		cpu_set_irq_line_and_vector(0, 0, HOLD_LINE, 0xd7); /* RST 10h, vblank-out */
+		cpunum_set_input_line_and_vector(0, 0, HOLD_LINE, 0xd7); /* RST 10h, vblank-out */
 	else
-		cpu_set_irq_line_and_vector(0, 0, HOLD_LINE, 0xcf); /* RST 08h */
+		cpunum_set_input_line_and_vector(0, 0, HOLD_LINE, 0xcf); /* RST 08h */
 }
 
 static MACHINE_DRIVER_START( metlfrzr )
 	MDRV_CPU_ADD(Z80, 12000000 / 2)
-	MDRV_CPU_MEMORY(main_readmem, main_writemem)
+	MDRV_CPU_PROGRAM_MAP(main_map, 0)
 	MDRV_CPU_VBLANK_INT(metlfrzr_interrupt, 2)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -303,7 +299,7 @@ static MACHINE_DRIVER_START( metlfrzr )
 	/* sound hardware */
 	MDRV_IMPORT_FROM(t5182_audio)
 	MDRV_CPU_MODIFY(CPUTAG_T5182)
-	MDRV_CPU_PORTS(metlfrzr_t5182_readport, t5182_writeport)
+	MDRV_CPU_IO_MAP(metlfrzr_t5182_portmap, 0)
 MACHINE_DRIVER_END
 
 

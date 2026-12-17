@@ -10,6 +10,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 data16_t *vaportra_pf1_data,*vaportra_pf2_data,*vaportra_pf3_data,*vaportra_pf4_data;
@@ -28,7 +29,7 @@ static UINT32 vaportra_scan(UINT32 col,UINT32 row,UINT32 num_cols,UINT32 num_row
 	return (col & 0x1f) + ((row & 0x1f) << 5) + ((col & 0x20) << 5) + ((row & 0x20) << 6);
 }
 
-static INLINE void get_bg_tile_info(int tile_index,int gfx_bank,data16_t *gfx_base)
+INLINE void get_bg_tile_info(int tile_index,int gfx_bank,data16_t *gfx_base)
 {
 	int data = gfx_base[tile_index];
 
@@ -39,9 +40,9 @@ static INLINE void get_bg_tile_info(int tile_index,int gfx_bank,data16_t *gfx_ba
 			0)
 }
 
-static INLINE void get_bg2_tile_info(int tile_index) { get_bg_tile_info(tile_index,1,vaportra_pf2_data); }
-static INLINE void get_bg3_tile_info(int tile_index) { get_bg_tile_info(tile_index,2,vaportra_pf3_data); }
-static INLINE void get_bg4_tile_info(int tile_index) { get_bg_tile_info(tile_index,3,vaportra_pf4_data); }
+INLINE void get_bg2_tile_info(int tile_index) { get_bg_tile_info(tile_index,1,vaportra_pf2_data); }
+INLINE void get_bg3_tile_info(int tile_index) { get_bg_tile_info(tile_index,2,vaportra_pf3_data); }
+INLINE void get_bg4_tile_info(int tile_index) { get_bg_tile_info(tile_index,3,vaportra_pf4_data); }
 
 
 /* 8x8 top layer */
@@ -61,6 +62,14 @@ static void get_fg_tile_info(int tile_index)
 
 /******************************************************************************/
 
+static void vaportra_video_postload(void)
+{
+	tilemap_mark_all_tiles_dirty(pf1_tilemap);
+	tilemap_mark_all_tiles_dirty(pf2_tilemap);
+	tilemap_mark_all_tiles_dirty(pf3_tilemap);
+	tilemap_mark_all_tiles_dirty(pf4_tilemap);
+}
+
 VIDEO_START( vaportra )
 {
 	pf1_tilemap = tilemap_create(get_fg_tile_info, tilemap_scan_rows,TILEMAP_TRANSPARENT, 8, 8,64,64);
@@ -75,6 +84,16 @@ VIDEO_START( vaportra )
 	tilemap_set_transparent_pen(pf2_tilemap,0);
 	tilemap_set_transparent_pen(pf3_tilemap,0);
 	tilemap_set_transparent_pen(pf4_tilemap,0);
+
+	state_save_register_UINT16("vaportra_vid", 0, "pf1_data", vaportra_pf1_data, 0x1000);
+	state_save_register_UINT16("vaportra_vid", 0, "pf2_data", vaportra_pf2_data, 0x1000);
+	state_save_register_UINT16("vaportra_vid", 0, "pf3_data", vaportra_pf3_data, 0x1000);
+	state_save_register_UINT16("vaportra_vid", 0, "pf4_data", vaportra_pf4_data, 0x1000);
+	state_save_register_UINT16("vaportra_vid", 0, "control_0", vaportra_control_0, 8);
+	state_save_register_UINT16("vaportra_vid", 0, "control_1", vaportra_control_1, 8);
+	state_save_register_UINT16("vaportra_vid", 0, "control_2", vaportra_control_2, 2);
+	state_save_register_UINT16("vaportra_vid", 0, "buffered_spriteram", buffered_spriteram16, 0x400);
+	state_save_register_func_postload(vaportra_video_postload);
 
 	return 0;
 }

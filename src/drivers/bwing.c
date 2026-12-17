@@ -23,6 +23,7 @@ Known issues:
 /* Directives*/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "cpu/m6809/m6809.h"
 #include "cpu/m6502/m6502.h"
@@ -37,12 +38,12 @@ Known issues:
 
 extern struct GfxLayout bwing_tilelayout;
 
-extern WRITE_HANDLER( bwing_paletteram_w );
-extern WRITE_HANDLER( bwing_videoram_w );
-extern WRITE_HANDLER( bwing_spriteram_w );
-extern WRITE_HANDLER( bwing_scrollreg_w );
-extern WRITE_HANDLER( bwing_scrollram_w );
-extern READ_HANDLER( bwing_scrollram_r );
+extern WRITE8_HANDLER( bwing_paletteram_w );
+extern WRITE8_HANDLER( bwing_videoram_w );
+extern WRITE8_HANDLER( bwing_spriteram_w );
+extern WRITE8_HANDLER( bwing_scrollreg_w );
+extern WRITE8_HANDLER( bwing_scrollram_w );
+extern READ8_HANDLER( bwing_scrollram_r );
 extern VIDEO_START( bwing );
 extern VIDEO_UPDATE( bwing );
 
@@ -58,9 +59,10 @@ static int bwp3_nmimask, bwp3_u8F_d, ffcount, ffhead, fftail;
 /******************************************************************************/
 /* Interrupt Handlers*/
 
+static int coin = 0;
+
 INTERRUPT_GEN ( bwp1_interrupt )
 {
-	static int coin = 0;
 	data8_t latch_data;
 
 	switch (cpu_getiloops())
@@ -72,36 +74,36 @@ INTERRUPT_GEN ( bwp1_interrupt )
 				latch_data = sound_fifo[fftail];
 				fftail = (fftail + 1) & (MAX_SOUNDS - 1);
 				soundlatch_w(0, latch_data);
-				cpu_set_irq_line(2, DECO16_IRQ_LINE, HOLD_LINE); /* SNDREQ*/
+				cpunum_set_input_line(2, DECO16_IRQ_LINE, HOLD_LINE); /* SNDREQ*/
 			}
 		break;
 
 		case 1:
 			if (~readinputport(4) & 0x03)
-				{ if (!coin) { coin = 1; cpu_set_nmi_line(0, ASSERT_LINE); } }
+				{ if (!coin) { coin = 1; cpunum_set_input_line(0, INPUT_LINE_NMI, ASSERT_LINE); } }
 			else
 				coin = 0;
 		break;
 
 		case 2:
-			if (readinputport(5)) cpu_set_irq_line(0, M6809_FIRQ_LINE, ASSERT_LINE);
+			if (readinputport(5)) cpunum_set_input_line(0, M6809_FIRQ_LINE, ASSERT_LINE);
 		break;
 	}
 }
 
 
-INTERRUPT_GEN ( bwp3_interrupt ) { if (!bwp3_nmimask) cpu_set_nmi_line(2, ASSERT_LINE); }
+INTERRUPT_GEN ( bwp3_interrupt ) { if (!bwp3_nmimask) cpunum_set_input_line(2, INPUT_LINE_NMI, ASSERT_LINE); }
 
 /******************************************************************************/
 /* Memory and I/O Handlers*/
 
-static WRITE_HANDLER( bwp12_sharedram1_w ) { bwp1_sharedram1[offset] = bwp2_sharedram1[offset] = data; }
-static WRITE_HANDLER( bwp3_u8F_w ) { bwp3_u8F_d = data; } /* prepares custom chip for various operations*/
-static WRITE_HANDLER( bwp3_nmiack_w ) { cpu_set_nmi_line(2, CLEAR_LINE); }
-static WRITE_HANDLER( bwp3_nmimask_w ) { bwp3_nmimask = data & 0x80; }
+static WRITE8_HANDLER( bwp12_sharedram1_w ) { bwp1_sharedram1[offset] = bwp2_sharedram1[offset] = data; }
+static WRITE8_HANDLER( bwp3_u8F_w ) { bwp3_u8F_d = data; } /* prepares custom chip for various operations*/
+static WRITE8_HANDLER( bwp3_nmiack_w ) { cpunum_set_input_line(2, INPUT_LINE_NMI, CLEAR_LINE); }
+static WRITE8_HANDLER( bwp3_nmimask_w ) { bwp3_nmimask = data & 0x80; }
 
 
-static READ_HANDLER( bwp1_io_r )
+static READ8_HANDLER( bwp1_io_r )
 {
 	if (offset == 0) return(readinputport(0));
 	if (offset == 1) return(readinputport(1));
@@ -113,21 +115,21 @@ static READ_HANDLER( bwp1_io_r )
 }
 
 
-static WRITE_HANDLER( bwp1_ctrl_w )
+static WRITE8_HANDLER( bwp1_ctrl_w )
 {
 	switch (offset)
 	{
 		/* MSSTB*/
-		case 0: cpu_set_irq_line(1, M6809_IRQ_LINE, ASSERT_LINE); break;
+		case 0: cpunum_set_input_line(1, M6809_IRQ_LINE, ASSERT_LINE); break;
 
 		/* IRQACK*/
-		case 1: cpu_set_irq_line(0, M6809_IRQ_LINE, CLEAR_LINE); break;
+		case 1: cpunum_set_input_line(0, M6809_IRQ_LINE, CLEAR_LINE); break;
 
 		/* FIRQACK*/
-		case 2: cpu_set_irq_line(0, M6809_FIRQ_LINE, CLEAR_LINE); break;
+		case 2: cpunum_set_input_line(0, M6809_FIRQ_LINE, CLEAR_LINE); break;
 
 		/* NMIACK*/
-		case 3: cpu_set_nmi_line(0, CLEAR_LINE); break;
+		case 3: cpunum_set_input_line(0, INPUT_LINE_NMI, CLEAR_LINE); break;
 
 		/* SWAP(bank-swaps sprite RAM between 1800 & 1900; ignored bc. they're treated as a single chunk.)*/
 		case 4: break;
@@ -135,7 +137,7 @@ static WRITE_HANDLER( bwp1_ctrl_w )
 		/* SNDREQ*/
 		case 5:
 			if (data == 0x80) /* protection trick to screw CPU1 & 3*/
-				cpu_set_nmi_line(1, ASSERT_LINE); /* SNMI*/
+				cpunum_set_input_line(1, INPUT_LINE_NMI, ASSERT_LINE); /* SNMI*/
 			else
 			if (ffcount < MAX_SOUNDS)
 			{
@@ -158,17 +160,17 @@ static WRITE_HANDLER( bwp1_ctrl_w )
 }
 
 
-static WRITE_HANDLER( bwp2_ctrl_w )
+static WRITE8_HANDLER( bwp2_ctrl_w )
 {
 	switch (offset)
 	{
-		case 0: cpu_set_irq_line(0, M6809_IRQ_LINE, ASSERT_LINE); break; /* SMSTB*/
+		case 0: cpunum_set_input_line(0, M6809_IRQ_LINE, ASSERT_LINE); break; /* SMSTB*/
 
-		case 1: cpu_set_irq_line(1, M6809_FIRQ_LINE, CLEAR_LINE); break;
+		case 1: cpunum_set_input_line(1, M6809_FIRQ_LINE, CLEAR_LINE); break;
 
-		case 2: cpu_set_irq_line(1, M6809_IRQ_LINE, CLEAR_LINE); break;
+		case 2: cpunum_set_input_line(1, M6809_IRQ_LINE, CLEAR_LINE); break;
 
-		case 3: cpu_set_nmi_line(1, CLEAR_LINE); break;
+		case 3: cpunum_set_input_line(1, INPUT_LINE_NMI, CLEAR_LINE); break;
 	}
 
 	#if BW_DEBUG
@@ -180,67 +182,52 @@ static WRITE_HANDLER( bwp2_ctrl_w )
 /* CPU Memory Maps*/
 
 /* Main CPU*/
-static MEMORY_READ_START( bwp1_readmem )
-	{ 0x1b00, 0x1b07, bwp1_io_r },
-	{ 0x0000, 0x1fff, MRA_RAM },
-	{ 0x2000, 0x3fff, bwing_scrollram_r },
-	{ 0x4000, 0xffff, MRA_ROM },
-MEMORY_END
 
-static MEMORY_WRITE_START( bwp1_writemem )
-	{ 0x0000, 0x07ff, bwp12_sharedram1_w, &bwp1_sharedram1 },
-	{ 0x0800, 0x0fff, MWA_RAM },
-	{ 0x1000, 0x13ff, bwing_videoram_w, &videoram },
-	{ 0x1800, 0x19ff, bwing_spriteram_w, &buffered_spriteram },
-	{ 0x1a00, 0x1aff, bwing_paletteram_w, &paletteram },
-	{ 0x1b00, 0x1b07, bwing_scrollreg_w },
-	{ 0x1c00, 0x1c07, bwp1_ctrl_w },
-	{ 0x2000, 0x3fff, bwing_scrollram_w },
-	{ 0x1000, 0x1fff, MWA_RAM }, /* falls through*/
-	{ 0x4000, 0xffff, MWA_NOP }, /* "B-Wings US" writes to 9631-9632(debug?)*/
-MEMORY_END
+static ADDRESS_MAP_START( bwp1_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x07ff) AM_WRITE(bwp12_sharedram1_w) AM_BASE(&bwp1_sharedram1)
+	AM_RANGE(0x0800, 0x0fff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x1000, 0x13ff) AM_WRITE(bwing_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0x1800, 0x19ff) AM_WRITE(bwing_spriteram_w) AM_BASE(&buffered_spriteram)
+	AM_RANGE(0x1a00, 0x1aff) AM_WRITE(bwing_paletteram_w) AM_BASE(&paletteram)
+	AM_RANGE(0x1b00, 0x1b07) AM_READWRITE(bwp1_io_r, bwing_scrollreg_w)
+	AM_RANGE(0x0000, 0x1fff) AM_READ(MRA8_RAM)
+	AM_RANGE(0x1c00, 0x1c07) AM_WRITE(bwp1_ctrl_w)
+	AM_RANGE(0x2000, 0x3fff) AM_READWRITE(bwing_scrollram_r, bwing_scrollram_w)
+	AM_RANGE(0x1000, 0x1fff) AM_WRITE(MWA8_RAM) /* falls through*/
+	AM_RANGE(0x4000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_NOP)	/* "B-Wings US" writes to 9631-9632(debug?)*/
+ADDRESS_MAP_END
 
 
 /* Sub CPU*/
-static MEMORY_READ_START( bwp2_readmem )
-	{ 0x0000, 0x0fff, MRA_RAM },
-	{ 0xa000, 0xffff, MRA_ROM },
-MEMORY_END
 
-static MEMORY_WRITE_START( bwp2_writemem )
-	{ 0x0000, 0x07ff, bwp12_sharedram1_w, &bwp2_sharedram1 },
-	{ 0x0800, 0x0fff, MWA_RAM },
-	{ 0x1800, 0x1803, bwp2_ctrl_w },
-	{ 0xa000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( bwp2_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0fff) AM_READ(MRA8_RAM)
+	AM_RANGE(0x0000, 0x07ff) AM_WRITE(bwp12_sharedram1_w) AM_BASE(&bwp2_sharedram1)
+	AM_RANGE(0x0800, 0x0fff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x1800, 0x1803) AM_WRITE(bwp2_ctrl_w)
+	AM_RANGE(0xa000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x1000, 0x9fff) AM_ROM
+ADDRESS_MAP_END
 
 
 /* Sound CPU*/
-static MEMORY_READ_START( bwp3_readmem )
-	{ 0x0000, 0x01ff, MRA_RAM },
-	{ 0xa000, 0xa000, soundlatch_r },
-	{ 0xe000, 0xffff, MRA_ROM },
-MEMORY_END
 
-static MEMORY_WRITE_START( bwp3_writemem )
-	{ 0x0000, 0x01ff, MWA_RAM },
-	{ 0x0200, 0x0200, DAC_0_signed_data_w },
-	{ 0x1000, 0x1000, bwp3_nmiack_w },
-	{ 0x2000, 0x2000, AY8910_write_port_0_w },
-	{ 0x4000, 0x4000, AY8910_control_port_0_w },
-	{ 0x6000, 0x6000, AY8910_write_port_1_w },
-	{ 0x8000, 0x8000, AY8910_control_port_1_w },
-	{ 0xd000, 0xd000, bwp3_nmimask_w },
-	{ 0xe000, 0xffff, MWA_ROM, &bwp3_rombase, &bwp3_romsize },
-MEMORY_END
+static ADDRESS_MAP_START( bwp3_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x01ff) AM_RAM
+	AM_RANGE(0x0200, 0x0200) AM_WRITE(DAC_0_signed_data_w)
+	AM_RANGE(0x1000, 0x1000) AM_WRITE(bwp3_nmiack_w)
+	AM_RANGE(0x2000, 0x2000) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x4000, 0x4000) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x6000, 0x6000) AM_WRITE(AY8910_write_port_1_w)
+	AM_RANGE(0x8000, 0x8000) AM_WRITE(AY8910_control_port_1_w)
+	AM_RANGE(0xa000, 0xa000) AM_READ(soundlatch_r)
+	AM_RANGE(0xd000, 0xd000) AM_WRITE(bwp3_nmimask_w)
+	AM_RANGE(0xe000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM) AM_BASE(&bwp3_rombase) AM_SIZE(&bwp3_romsize)
+ADDRESS_MAP_END
 
-static PORT_READ_START( bwp3_readport )
-	{ 0x00, 0x00, input_port_6_r },
-PORT_END
-
-static PORT_WRITE_START( bwp3_writeport )
-	{ 0x00, 0x00, bwp3_u8F_w },
-PORT_END
+static ADDRESS_MAP_START( bwp3_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x00, 0x00) AM_READWRITE(input_port_6_r, bwp3_u8F_w)
+ADDRESS_MAP_END
 
 /******************************************************************************/
 /* I/O Port Maps*/
@@ -412,17 +399,17 @@ static MACHINE_DRIVER_START( bwing )
 
 	/* basic machine hardware*/
 	MDRV_CPU_ADD(M6809, 2000000)
-	MDRV_CPU_MEMORY(bwp1_readmem, bwp1_writemem)
+	MDRV_CPU_PROGRAM_MAP(bwp1_map, 0)
 	MDRV_CPU_VBLANK_INT(bwp1_interrupt, 3)
 
 	MDRV_CPU_ADD(M6809, 2000000)
-	MDRV_CPU_MEMORY(bwp2_readmem, bwp2_writemem)
+	MDRV_CPU_PROGRAM_MAP(bwp2_map, 0)
 /*	MDRV_CPU_VBLANK_INT(irq1_line_assert, 1) */ /* vblank triggers FIRQ on CPU2 by design (unused)*/
 
 	MDRV_CPU_ADD(DECO16, 2000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(bwp3_readmem, bwp3_writemem)
-	MDRV_CPU_PORTS(bwp3_readport, bwp3_writeport)
+	MDRV_CPU_PROGRAM_MAP(bwp3_map, 0)
+	MDRV_CPU_IO_MAP(bwp3_portmap, 0)
 	MDRV_CPU_PERIODIC_INT(bwp3_interrupt, 1000)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -628,6 +615,14 @@ static DRIVER_INIT( bwing )
 	bwp123_membase[2] = memory_region(REGION_CPU3);
 
 	fix_bwp3();
+
+	state_save_register_UINT8("bwing", 0, "sound_fifo", sound_fifo, MAX_SOUNDS);
+	state_save_register_int("bwing", 0, "bwp3_nmimask", &bwp3_nmimask);
+	state_save_register_int("bwing", 0, "bwp3_u8F_d", &bwp3_u8F_d);
+	state_save_register_int("bwing", 0, "ffcount", &ffcount);
+	state_save_register_int("bwing", 0, "ffhead", &ffhead);
+	state_save_register_int("bwing", 0, "fftail", &fftail);
+	state_save_register_int("bwing", 0, "coin", &coin);
 }
 
 /******************************************************************************/

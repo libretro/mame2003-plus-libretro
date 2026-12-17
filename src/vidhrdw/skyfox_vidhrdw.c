@@ -35,6 +35,7 @@
 
 ***************************************************************************/
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 /* Variables only used here: */
@@ -54,12 +55,19 @@ int skyfox_bg_pos, skyfox_bg_ctrl;
 
 ***************************************************************************/
 
-READ_HANDLER( skyfox_vregs_r )	/* for debug*/
+void skyfox_video_register_state(void)
+{
+	state_save_register_UINT8("skyfox", 0, "vreg", vreg, 8);
+	state_save_register_int("skyfox", 0, "bg_pos", &skyfox_bg_pos);
+	state_save_register_int("skyfox", 0, "bg_ctrl", &skyfox_bg_ctrl);
+}
+
+READ8_HANDLER( skyfox_vregs_r )	/* for debug*/
 {
 	return vreg[offset];
 }
 
-WRITE_HANDLER( skyfox_vregs_w )
+WRITE8_HANDLER( skyfox_vregs_w )
 {
 	vreg[offset] = data;
 

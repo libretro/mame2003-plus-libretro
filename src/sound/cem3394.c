@@ -12,6 +12,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include <math.h>
 
 
@@ -350,6 +351,22 @@ int cem3394_sh_start(const struct MachineSound *msound)
 		chip_list[i].external = intf->external[i];
 		chip_list[i].vco_zero_freq = intf->vco_zero_freq[i];
 		chip_list[i].filter_zero_freq = intf->filter_zero_freq[i];
+
+		{
+			sound_chip *c = &chip_list[i];
+			state_save_register_double("cem3394", i, "values", c->values, 8);
+			state_save_register_UINT8 ("cem3394", i, "wave_select", &c->wave_select, 1);
+			state_save_register_UINT32("cem3394", i, "volume", &c->volume, 1);
+			state_save_register_UINT32("cem3394", i, "mixer_internal", &c->mixer_internal, 1);
+			state_save_register_UINT32("cem3394", i, "mixer_external", &c->mixer_external, 1);
+			state_save_register_UINT32("cem3394", i, "position", &c->position, 1);
+			state_save_register_UINT32("cem3394", i, "step", &c->step, 1);
+			state_save_register_UINT32("cem3394", i, "filter_position", &c->filter_position, 1);
+			state_save_register_UINT32("cem3394", i, "filter_step", &c->filter_step, 1);
+			state_save_register_UINT32("cem3394", i, "modulation_depth", &c->modulation_depth, 1);
+			state_save_register_INT16 ("cem3394", i, "last_ext", &c->last_ext, 1);
+			state_save_register_UINT32("cem3394", i, "pulse_width", &c->pulse_width, 1);
+		}
 	}
 
 	/* allocate memory for a mixer buffer and external buffer (1 second should do it!) */
@@ -370,7 +387,7 @@ void cem3394_sh_stop(void)
 }
 
 
-static INLINE double compute_db(double voltage)
+INLINE double compute_db(double voltage)
 {
 	/* assumes 0.0 == full off, 4.0 == full on, with linear taper, as described in the datasheet */
 
@@ -396,7 +413,7 @@ static INLINE double compute_db(double voltage)
 }
 
 
-static INLINE UINT32 compute_db_volume(double voltage)
+INLINE UINT32 compute_db_volume(double voltage)
 {
 	double temp;
 

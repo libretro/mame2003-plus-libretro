@@ -59,17 +59,6 @@ void c71_set_idle_loop(int cpunum, int slot, UINT16 pc_start, UINT16 pc_end);
 
 extern int c71_icount;
 
-void c71_init(void);
-void c71_reset(void *param);
-void c71_exit(void);
-int c71_execute(int cycles);
-unsigned c71_get_context(void *dst);
-void c71_set_context(void *src);
-unsigned c71_get_reg(int regnum);
-void c71_set_reg(int regnum, unsigned val);
-void c71_set_irq_line(int irqline, int state);
-void c71_set_irq_callback(int (*callback)(int irqline));
-const char *c71_info(void *context, int regnum);
-unsigned c71_dasm(char *buffer, unsigned pc);
+void c71_get_info(UINT32 state, union cpuinfo *info);
 
 #endif

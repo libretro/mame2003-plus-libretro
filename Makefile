@@ -65,9 +65,6 @@ ifeq ($(system_platform), win)
 endif
 
 
-X86_ASM_68000 = # don't use x86 Assembler 68000 engine by default; set to 1 to enable
-X86_ASM_68020 = # don't use x86 Assembler 68020 engine by default; set to 1 to enable
-X86_MIPS3_DRC = # don't use x86 DRC MIPS3 engine by default;       set to 1 to enable
 
 ifeq ($(ARCH),)
 	# no architecture value passed make; try to determine host platform
@@ -83,9 +80,6 @@ ifeq ($(ARCH),)
 	endif
 endif
 
-ifeq ($(ARCH), x86)
-	X86_MIPS3_DRC = 1
-endif
 
 
 ifeq (,$(findstring msvc,$(platform)))

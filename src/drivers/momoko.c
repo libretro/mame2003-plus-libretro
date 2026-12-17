@@ -24,91 +24,76 @@ extern data8_t *momoko_bg_scrolly;
 
 VIDEO_UPDATE( momoko );
 
-WRITE_HANDLER( momoko_fg_scrollx_w );
-WRITE_HANDLER( momoko_fg_scrolly_w );
-WRITE_HANDLER( momoko_text_scrolly_w );
-WRITE_HANDLER( momoko_text_mode_w );
-WRITE_HANDLER( momoko_bg_scrollx_w );
-WRITE_HANDLER( momoko_bg_scrolly_w );
-WRITE_HANDLER( momoko_flipscreen_w );
-WRITE_HANDLER( momoko_fg_select_w);
-WRITE_HANDLER( momoko_bg_select_w);
-WRITE_HANDLER( momoko_bg_priority_w);
+WRITE8_HANDLER( momoko_fg_scrollx_w );
+WRITE8_HANDLER( momoko_fg_scrolly_w );
+WRITE8_HANDLER( momoko_text_scrolly_w );
+WRITE8_HANDLER( momoko_text_mode_w );
+WRITE8_HANDLER( momoko_bg_scrollx_w );
+WRITE8_HANDLER( momoko_bg_scrolly_w );
+WRITE8_HANDLER( momoko_flipscreen_w );
+WRITE8_HANDLER( momoko_fg_select_w);
+WRITE8_HANDLER( momoko_bg_select_w);
+WRITE8_HANDLER( momoko_bg_priority_w);
 
-WRITE_HANDLER( momoko_bg_read_bank_w )
+WRITE8_HANDLER( momoko_bg_read_bank_w )
 {
-	data8_t *BG_MAP = memory_region(REGION_USER1);
-	int bank_address = (data & 0x1f) * 0x1000;
-	cpu_setbank(1, &BG_MAP[bank_address]);
+	memory_set_bank(1, data & 0x1f);
+}
+
+static MACHINE_INIT( momoko )
+{
+	memory_configure_bank(1, 0, 32, memory_region(REGION_USER1), 0x1000);
 }
 
 /****************************************************************************/
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0xbfff, MRA_ROM },
-	{ 0xc000, 0xcfff, MRA_RAM },
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xcfff) AM_RAM
 
-	{ 0xd064, 0xd0ff, MRA_RAM }, /* sprite ram */
+	AM_RANGE(0xd064, 0xd0ff) AM_RAM AM_BASE(&spriteram) AM_SIZE(&spriteram_size)	/* sprite ram */
 
-	{ 0xd400, 0xd400, input_port_0_r },
-	{ 0xd402, 0xd402, input_port_1_r },
-	{ 0xd406, 0xd406, input_port_2_r },
-	{ 0xd407, 0xd407, input_port_3_r },
+	AM_RANGE(0xd400, 0xd400) AM_READWRITE(input_port_0_r, MWA8_NOP)	/* interrupt ack? */
+	AM_RANGE(0xd402, 0xd402) AM_READWRITE(input_port_1_r, momoko_flipscreen_w)
+	AM_RANGE(0xd404, 0xd404) AM_WRITE(watchdog_reset_w)
+	AM_RANGE(0xd406, 0xd406) AM_READWRITE(input_port_2_r, soundlatch_w)
+	AM_RANGE(0xd407, 0xd407) AM_READ(input_port_3_r)
 
-	{ 0xd800, 0xdbff, paletteram_r },
-	{ 0xe000, 0xe3ff, MRA_RAM }, /* text */
+	AM_RANGE(0xd800, 0xdbff) AM_READWRITE(paletteram_r, paletteram_xxxxRRRRGGGGBBBB_swap_w) AM_BASE(&paletteram)
 
-	{ 0xf000, 0xffff, MRA_BANK1 },
-MEMORY_END
+	AM_RANGE(0xdc00, 0xdc00) AM_WRITE(momoko_fg_scrolly_w)
+	AM_RANGE(0xdc01, 0xdc01) AM_WRITE(momoko_fg_scrollx_w)
+	AM_RANGE(0xdc02, 0xdc02) AM_WRITE(momoko_fg_select_w)
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xcfff, MWA_RAM },
+	AM_RANGE(0xe000, 0xe3ff) AM_READWRITE(MRA8_RAM, videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)	/* text */
 
-	{ 0xd064, 0xd0ff, MWA_RAM, &spriteram, &spriteram_size },
+	AM_RANGE(0xe800, 0xe800) AM_WRITE(momoko_text_scrolly_w)
+	AM_RANGE(0xe801, 0xe801) AM_WRITE(momoko_text_mode_w)
 
-	{ 0xd400, 0xd400, MWA_NOP }, /* interrupt ack? */
-	{ 0xd402, 0xd402, momoko_flipscreen_w },
-	{ 0xd404, 0xd404, watchdog_reset_w },
-	{ 0xd406, 0xd406, soundlatch_w },
+	AM_RANGE(0xf000, 0xffff) AM_READ(MRA8_BANK1)
 
-	{ 0xd800, 0xdbff, paletteram_xxxxRRRRGGGGBBBB_swap_w, &paletteram },
+	AM_RANGE(0xf000, 0xf001) AM_WRITE(momoko_bg_scrolly_w) AM_BASE(&momoko_bg_scrolly)
+	AM_RANGE(0xf002, 0xf003) AM_WRITE(momoko_bg_scrollx_w) AM_BASE(&momoko_bg_scrollx)
+	AM_RANGE(0xf004, 0xf004) AM_WRITE(momoko_bg_read_bank_w)
+	AM_RANGE(0xf006, 0xf006) AM_WRITE(momoko_bg_select_w)
+	AM_RANGE(0xf007, 0xf007) AM_WRITE(momoko_bg_priority_w)
+	AM_RANGE(0xd000, 0xd063) AM_RAM
+	AM_RANGE(0xd100, 0xd3ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xe400, 0xe7ff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-	{ 0xdc00, 0xdc00, momoko_fg_scrolly_w },
-	{ 0xdc01, 0xdc01, momoko_fg_scrollx_w },
-	{ 0xdc02, 0xdc02, momoko_fg_select_w },
-
-	{ 0xe000, 0xe3ff, videoram_w, &videoram, &videoram_size },
-
-	{ 0xe800, 0xe800, momoko_text_scrolly_w },
-	{ 0xe801, 0xe801, momoko_text_mode_w },
-
-	{ 0xf000, 0xf001, momoko_bg_scrolly_w, &momoko_bg_scrolly },
-	{ 0xf002, 0xf003, momoko_bg_scrollx_w, &momoko_bg_scrollx },
-	{ 0xf004, 0xf004, momoko_bg_read_bank_w },
-	{ 0xf006, 0xf006, momoko_bg_select_w },
-	{ 0xf007, 0xf007, momoko_bg_priority_w },
-MEMORY_END
-
-static MEMORY_READ_START( readmem_sound )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0xa000, 0xa000, YM2203_status_port_0_r },
-	{ 0xa001, 0xa001, YM2203_read_port_0_r },
-	{ 0xc000, 0xc000, YM2203_status_port_1_r },
-	{ 0xc001, 0xc001, YM2203_read_port_1_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem_sound )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-	{ 0x9000, 0x9000, MWA_NOP }, /* unknown */
-	{ 0xa000, 0xa000, YM2203_control_port_0_w },
-	{ 0xa001, 0xa001, YM2203_write_port_0_w },
-	{ 0xb000, 0xb000, MWA_NOP }, /* unknown */
-	{ 0xc000, 0xc000, YM2203_control_port_1_w },
-	{ 0xc001, 0xc001, YM2203_write_port_1_w },
-MEMORY_END
+static ADDRESS_MAP_START( map_sound, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM
+	AM_RANGE(0x9000, 0x9000) AM_WRITE(MWA8_NOP) /* unknown */
+	AM_RANGE(0xa000, 0xa000) AM_READWRITE(YM2203_status_port_0_r, YM2203_control_port_0_w)
+	AM_RANGE(0xa001, 0xa001) AM_READWRITE(YM2203_read_port_0_r, YM2203_write_port_0_w)
+	AM_RANGE(0xb000, 0xb000) AM_WRITE(MWA8_NOP) /* unknown */
+	AM_RANGE(0xc000, 0xc000) AM_READWRITE(YM2203_status_port_1_r, YM2203_control_port_1_w)
+	AM_RANGE(0xc001, 0xc001) AM_READWRITE(YM2203_read_port_1_r, YM2203_write_port_1_w)
+	AM_RANGE(0x9001, 0x9fff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xb001, 0xbfff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 /****************************************************************************/
 
@@ -260,13 +245,14 @@ static MACHINE_DRIVER_START( momoko )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 5000000)	/* 5.0MHz */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 2500000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 2.5MHz */
-	MDRV_CPU_MEMORY(readmem_sound,writemem_sound)
+	MDRV_CPU_PROGRAM_MAP(map_sound, 0)
 
+	MDRV_MACHINE_INIT(momoko)
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
 

@@ -171,13 +171,13 @@ VIDEO_UPDATE( calorie )
 	}
 }
 
-static WRITE_HANDLER( calorie_fg_w )
+static WRITE8_HANDLER( calorie_fg_w )
 {
 	calorie_fg[offset] = data;
 	tilemap_mark_tile_dirty(fg_tilemap,offset & 0x3ff);
 }
 
-static WRITE_HANDLER( calorie_bg_w )
+static WRITE8_HANDLER( calorie_bg_w )
 {
 	if((calorie_bg & ~0x10) != (data & ~0x10))
 	{
@@ -187,74 +187,54 @@ static WRITE_HANDLER( calorie_bg_w )
 	calorie_bg = data;
 }
 
-static WRITE_HANDLER( calorie_flipscreen_w )
+static WRITE8_HANDLER( calorie_flipscreen_w )
 {
 	flip_screen_set(data & 1);
 }
 
-static READ_HANDLER( calorie_soundlatch_r )
+static READ8_HANDLER( calorie_soundlatch_r )
 {
 	data8_t latch = soundlatch_r(0);
 	soundlatch_clear_w(0,0);
 	return latch;
 }
 
-static WRITE_HANDLER( bogus_w )
+static WRITE8_HANDLER( bogus_w )
 {
 	usrintf_showmessage("written to 3rd sound chip: data = %02X port = %02X", data, offset);
 }
 
-static MEMORY_READ_START( calorie_readmem )
-    { 0x0000, 0xbfff, MRA_ROM },
-	{ 0xc000, 0xcfff, MRA_RAM },
-	{ 0xd000, 0xd7ff, MRA_RAM },
-	{ 0xd800, 0xdbff, MRA_RAM },
-	{ 0xdc00, 0xdcff, MRA_RAM },
-	{ 0xf000, 0xf000, input_port_0_r },
-	{ 0xf001, 0xf001, input_port_1_r },
-	{ 0xf002, 0xf002, input_port_2_r },
-	{ 0xf004, 0xf004, input_port_3_r },
-	{ 0xf005, 0xf005, input_port_4_r },
-MEMORY_END
+static ADDRESS_MAP_START( calorie_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+    AM_RANGE(0xc000, 0xcfff) AM_RAM
+    AM_RANGE(0xd000, 0xd7ff) AM_READWRITE(MRA8_RAM, calorie_fg_w) AM_BASE(&calorie_fg)
+    AM_RANGE(0xd800, 0xdbff) AM_RAM AM_BASE(&calorie_sprites)
+    AM_RANGE(0xdc00, 0xdcff) AM_READWRITE(MRA8_RAM, paletteram_xxxxBBBBGGGGRRRR_w) AM_BASE(&paletteram)
+	AM_RANGE(0xde00, 0xde00) AM_WRITE(calorie_bg_w)
+	AM_RANGE(0xf000, 0xf000) AM_READ(input_port_0_r)
+	AM_RANGE(0xf001, 0xf001) AM_READ(input_port_1_r)
+	AM_RANGE(0xf002, 0xf002) AM_READ(input_port_2_r)
+    AM_RANGE(0xf004, 0xf004) AM_READWRITE(input_port_3_r, calorie_flipscreen_w)
+	AM_RANGE(0xf005, 0xf005) AM_READ(input_port_4_r)
+	AM_RANGE(0xf800, 0xf800) AM_WRITE(soundlatch_w)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( calorie_writemem )
-    { 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xcfff, MWA_RAM },
-    { 0xd000, 0xd7ff, calorie_fg_w, &calorie_fg },
-	{ 0xd800, 0xdbff, MWA_RAM, &calorie_sprites },
-	{ 0xdc00, 0xdcff, paletteram_xxxxBBBBGGGGRRRR_w, &paletteram },
-	{ 0xde00, 0xde00, calorie_bg_w },
-	{ 0xf004, 0xf004, calorie_flipscreen_w },
-	{ 0xf800, 0xf800, soundlatch_w },
-MEMORY_END
+static ADDRESS_MAP_START( calorie_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+    AM_RANGE(0x8000, 0x87ff) AM_RAM
+	AM_RANGE(0xc000, 0xc000) AM_READ(calorie_soundlatch_r)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( calorie_sound_readmem )
-    { 0x0000, 0x3fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0xc000, 0xc000, calorie_soundlatch_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( calorie_sound_writemem )
-    { 0x0000, 0x3fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-MEMORY_END
-
-static PORT_READ_START( calorie_sound_ports_readmem )
-PORT_ADDRESS_BITS(8)
-    { 0x01, 0x01, AY8910_read_port_0_r },
-	{ 0x11, 0x11, AY8910_read_port_1_r },
+static ADDRESS_MAP_START( calorie_sound_ports_map, ADDRESS_SPACE_IO, 8 )
+ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+    AM_RANGE(0x00, 0x00) AM_WRITE(AY8910_control_port_0_w)
+    AM_RANGE(0x01, 0x01) AM_READWRITE(AY8910_read_port_0_r, AY8910_write_port_0_w)
+	AM_RANGE(0x10, 0x10) AM_WRITE(AY8910_control_port_1_w)
+    AM_RANGE(0x11, 0x11) AM_READWRITE(AY8910_read_port_1_r, AY8910_write_port_1_w)
 	/* 3rd ? */
-PORT_END
-
-static PORT_WRITE_START( calorie_sound_ports_writemem )
-PORT_ADDRESS_BITS(8)
-    { 0x00, 0x00, AY8910_control_port_0_w },
-	{ 0x01, 0x01, AY8910_write_port_0_w },
-	{ 0x10, 0x10, AY8910_control_port_1_w },
-	{ 0x11, 0x11, AY8910_write_port_1_w },
+	AM_RANGE(0x00, 0xff) AM_WRITE(bogus_w)
 	/* 3rd ? */
-	{ 0x00, 0xff, bogus_w },
-PORT_END
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( calorie )
@@ -411,12 +391,12 @@ static struct GfxDecodeInfo gfxdecodeinfo[] =
 static MACHINE_DRIVER_START( calorie )
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80,4000000)		 /* 4 MHz */
-	MDRV_CPU_MEMORY(calorie_readmem,calorie_writemem)
+	MDRV_CPU_PROGRAM_MAP(calorie_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_pulse,1)
 
 	MDRV_CPU_ADD(Z80,3000000)		 /* 3 MHz */
-	MDRV_CPU_MEMORY(calorie_sound_readmem,calorie_sound_writemem)
-	MDRV_CPU_PORTS(calorie_sound_ports_readmem,calorie_sound_ports_writemem)
+	MDRV_CPU_PROGRAM_MAP(calorie_sound_map, 0)
+	MDRV_CPU_IO_MAP(calorie_sound_ports_map, 0)
 	MDRV_CPU_PERIODIC_INT(irq0_line_pulse,64)
 
 	MDRV_FRAMES_PER_SECOND(60)

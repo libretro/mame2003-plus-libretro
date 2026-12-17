@@ -5,6 +5,7 @@
 /*************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "artwork.h"
 #include "vidhrdw/generic.h"
 #include "vidhrdw/lazercmd.h"
@@ -79,6 +80,8 @@ static void plot_pattern(struct mame_bitmap *bitmap, int x, int y)
 }
 
 
+void lazercmd_driver_register_state(void);
+
 VIDEO_START( lazercmd )
 {
 	if( video_start_generic() )
@@ -86,6 +89,9 @@ VIDEO_START( lazercmd )
 
 	/* is overlay enabled? */
 	artwork_show(OVERLAY_TAG, (input_port_2_r(0) & 0x80) >> 7);
+
+	state_save_register_int("lazercmd", 0, "video_inverted", &video_inverted);
+	lazercmd_driver_register_state();
 
 	return 0;
 }

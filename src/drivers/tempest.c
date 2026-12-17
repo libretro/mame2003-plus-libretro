@@ -204,7 +204,7 @@ static int tempest_buttons_r()
 										TEMPEST_BUTTONS_P1_PORT : TEMPEST_BUTTONS_P2_PORT);
 }
 
-static READ_HANDLER( tempest_IN0_r )
+static READ8_HANDLER( tempest_IN0_r )
 {
 	int res = readinputport(0);
 
@@ -219,7 +219,7 @@ static READ_HANDLER( tempest_IN0_r )
 }
 
 
-static READ_HANDLER( input_port_1_bit_r )
+static READ8_HANDLER( input_port_1_bit_r )
 {
 	if (offset < 4)
 		return (tempest_knob_r() & (1 << offset)) ? 0 : 228;
@@ -228,7 +228,7 @@ static READ_HANDLER( input_port_1_bit_r )
 }
 
 
-static READ_HANDLER( input_port_2_bit_r )
+static READ8_HANDLER( input_port_2_bit_r )
 {
 	if (offset == 3 || offset == 4)
 		return (tempest_buttons_r() & (1 << offset)) ? 0 : 228;
@@ -244,7 +244,7 @@ static READ_HANDLER( input_port_2_bit_r )
  *
  *************************************/
 
-static WRITE_HANDLER( tempest_led_w )
+static WRITE8_HANDLER( tempest_led_w )
 {
 	set_led_status(0, ~data & 0x02);
 	set_led_status(1, ~data & 0x01);
@@ -253,7 +253,7 @@ static WRITE_HANDLER( tempest_led_w )
 }
 
 
-static WRITE_HANDLER( tempest_coin_w )
+static WRITE8_HANDLER( tempest_coin_w )
 {
 	coin_counter_w(0, (data & 0x01));
 	coin_counter_w(1, (data & 0x02));
@@ -270,41 +270,30 @@ static WRITE_HANDLER( tempest_coin_w )
  *
  *************************************/
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x07ff, MRA_RAM },
-	{ 0x0c00, 0x0c00, tempest_IN0_r },	/* IN0 */
-	{ 0x0d00, 0x0d00, input_port_3_r },	/* DSW1 */
-	{ 0x0e00, 0x0e00, input_port_4_r },	/* DSW2 */
-	{ 0x2000, 0x2fff, MRA_RAM },
-	{ 0x3000, 0x3fff, MRA_ROM },
-	{ 0x6040, 0x6040, mb_status_r },
-	{ 0x6050, 0x6050, atari_vg_earom_r },
-	{ 0x6060, 0x6060, mb_lo_r },
-	{ 0x6070, 0x6070, mb_hi_r },
-	{ 0x60c0, 0x60cf, pokey1_r },
-	{ 0x60d0, 0x60df, pokey2_r },
-	{ 0x9000, 0xdfff, MRA_ROM },
-	{ 0xf000, 0xffff, MRA_ROM },	/* for the reset / interrupt vectors */
-MEMORY_END
-
-
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x07ff, MWA_RAM },
-	{ 0x0800, 0x080f, tempest_colorram_w },
-	{ 0x2000, 0x2fff, MWA_RAM, &vectorram, &vectorram_size },
-	{ 0x3000, 0x3fff, MWA_ROM },
-	{ 0x4000, 0x4000, tempest_coin_w },
-	{ 0x4800, 0x4800, avgdvg_go_w },
-	{ 0x5000, 0x5000, watchdog_reset_w },
-	{ 0x5800, 0x5800, avgdvg_reset_w },
-	{ 0x6000, 0x603f, atari_vg_earom_w },
-	{ 0x6040, 0x6040, atari_vg_earom_ctrl_w },
-	{ 0x6080, 0x609f, mb_go_w },
-	{ 0x60c0, 0x60cf, pokey1_w },
-	{ 0x60d0, 0x60df, pokey2_w },
-	{ 0x60e0, 0x60e0, tempest_led_w },
-	{ 0x9000, 0xdfff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x07ff) AM_RAM
+	AM_RANGE(0x0800, 0x080f) AM_WRITE(tempest_colorram_w)
+	AM_RANGE(0x0c00, 0x0c00) AM_READ(tempest_IN0_r)	/* IN0 */
+	AM_RANGE(0x0d00, 0x0d00) AM_READ(input_port_3_r)	/* DSW1 */
+	AM_RANGE(0x0e00, 0x0e00) AM_READ(input_port_4_r)	/* DSW2 */
+	AM_RANGE(0x2000, 0x2fff) AM_RAM AM_BASE(&vectorram) AM_SIZE(&vectorram_size)
+	AM_RANGE(0x3000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x4000, 0x4000) AM_WRITE(tempest_coin_w)
+	AM_RANGE(0x4800, 0x4800) AM_WRITE(avgdvg_go_w)
+	AM_RANGE(0x5000, 0x5000) AM_WRITE(watchdog_reset_w)
+	AM_RANGE(0x5800, 0x5800) AM_WRITE(avgdvg_reset_w)
+	AM_RANGE(0x6000, 0x603f) AM_WRITE(atari_vg_earom_w)
+	AM_RANGE(0x6040, 0x6040) AM_READWRITE(mb_status_r, atari_vg_earom_ctrl_w)
+	AM_RANGE(0x6050, 0x6050) AM_READ(atari_vg_earom_r)
+	AM_RANGE(0x6060, 0x6060) AM_READ(mb_lo_r)
+	AM_RANGE(0x6070, 0x6070) AM_READ(mb_hi_r)
+	AM_RANGE(0x6080, 0x609f) AM_WRITE(mb_go_w)
+	AM_RANGE(0x60c0, 0x60cf) AM_READWRITE(pokey1_r, pokey1_w)
+	AM_RANGE(0x60d0, 0x60df) AM_READWRITE(pokey2_r, pokey2_w)
+	AM_RANGE(0x60e0, 0x60e0) AM_WRITE(tempest_led_w)
+	AM_RANGE(0x9000, 0xdfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xf000, 0xffff) AM_READ(MRA8_ROM)	/* for the reset / interrupt vectors */
+ADDRESS_MAP_END
 
 
 
@@ -466,7 +455,7 @@ static MACHINE_DRIVER_START( tempest )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6502, 12096000/8)			/* 1.512 MHz */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,4)	/* 4.1ms */
 
 	MDRV_FRAMES_PER_SECOND(60)

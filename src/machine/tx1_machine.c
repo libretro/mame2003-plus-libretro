@@ -33,7 +33,7 @@ struct tx1_sn74s516_t tx1_sn74s516;
 #define SET_ZW_Z(v)			( tx1_sn74s516.ZW32 = (INT32)(((UINT32)tx1_sn74s516.ZW32 & 0x0000ffff) | ((UINT32)(UINT16)(v) << 16)) )
 #define SET_ZW_W(v)			( tx1_sn74s516.ZW32 = (INT32)(((UINT32)tx1_sn74s516.ZW32 & 0xffff0000) | (UINT16)(v)) )
 
-static INLINE UINT8 reverse_nibble(UINT8 nibble)
+INLINE UINT8 reverse_nibble(UINT8 nibble)
 {
 	return	(nibble & 1) << 3 |
 			(nibble & 2) << 1 |
@@ -376,7 +376,7 @@ enum
 
 #define TX1_SET_INS0_BIT	do { if (!(ins & 0x4) && tx1_math.i0ff) ins |= tx1_math.i0ff; } while(0)
 
-static INLINE UINT16 get_datarom_addr(void)
+INLINE UINT16 get_datarom_addr(void)
 {
 	UINT16 addr = ((tx1_math.inslatch & 0x1c00) << 1) | (tx1_math.ppshift & 0xff);
 
@@ -389,7 +389,7 @@ static INLINE UINT16 get_datarom_addr(void)
 }
 
 /* O4 of the latch selection PAL */
-static INLINE int tx1_o4(int dsel)
+INLINE int tx1_o4(int dsel)
 {
 	int tfad = (tx1_math.inslatch & 0x1c00) << 1;
 	int sd   = tx1_math.ppshift;
@@ -813,7 +813,7 @@ enum
 
 #define BB_SET_INS0_BIT	do { if (!(ins & 0x4) && tx1_math.i0ff) ins |= tx1_math.i0ff;} while(0)
 
-static INLINE UINT16 get_bb_datarom_addr(void)
+INLINE UINT16 get_bb_datarom_addr(void)
 {
 	UINT16 addr = ((tx1_math.inslatch & 0x1c00) << 1) | (tx1_math.ppshift & 0xff);
 
@@ -1146,7 +1146,7 @@ READ16_HANDLER( buggyboy_spcs_ram_r )
 MACHINE_INIT( tx1 )
 {
 	/* TODO: This is connected to the /BUSACK line of the Z80 */
-	cpu_set_irq_line(0, TX1_TEST_LINE, ASSERT_LINE);
+	cpunum_set_input_line(0, TX1_TEST_LINE, ASSERT_LINE);
 
 	memset(&tx1_math, 0, sizeof(tx1_math));
 

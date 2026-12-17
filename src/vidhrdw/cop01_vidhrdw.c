@@ -7,6 +7,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 
@@ -110,6 +111,8 @@ static void get_fg_tile_info(int tile_index)
 
 ***************************************************************************/
 
+void cop01_driver_register_state(void);
+
 VIDEO_START( cop01 )
 {
 	bg_tilemap = tilemap_create(get_bg_tile_info,tilemap_scan_rows,TILEMAP_SPLIT,      8,8,64,32);
@@ -124,6 +127,9 @@ VIDEO_START( cop01 )
 	tilemap_set_transmask(bg_tilemap,0,0xffff,0x0000); /* split type 0 is totally transparent in front half */
 	tilemap_set_transmask(bg_tilemap,1,0x0fff,0xf000); /* split type 1 has pens 0-11 transparent in front half */
 
+	state_save_register_UINT8("cop01", 0, "vreg", mightguy_vreg, 4);
+	cop01_driver_register_state();
+
 	return 0;
 }
 
@@ -135,7 +141,7 @@ VIDEO_START( cop01 )
 
 ***************************************************************************/
 
-WRITE_HANDLER( cop01_background_w )
+WRITE8_HANDLER( cop01_background_w )
 {
 	if (cop01_bgvideoram[offset] != data)
 	{
@@ -144,7 +150,7 @@ WRITE_HANDLER( cop01_background_w )
 	}
 }
 
-WRITE_HANDLER( cop01_foreground_w )
+WRITE8_HANDLER( cop01_foreground_w )
 {
 	if (cop01_fgvideoram[offset] != data)
 	{
@@ -153,7 +159,7 @@ WRITE_HANDLER( cop01_foreground_w )
 	}
 }
 
-WRITE_HANDLER( cop01_vreg_w )
+WRITE8_HANDLER( cop01_vreg_w )
 {
 	/*	0x40: --xx---- sprite bank, coin counters, flip screen
 	 *	      -----x-- flip screen

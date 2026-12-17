@@ -221,7 +221,7 @@ UINT8 rb_input_select;
 static INTERRUPT_GEN( bzone_interrupt )
 {
 	if (readinputport(0) & 0x10)
-		cpu_set_irq_line(0, IRQ_LINE_NMI, PULSE_LINE);
+		cpunum_set_input_line(0, INPUT_LINE_NMI, PULSE_LINE);
 }
 
 
@@ -232,7 +232,7 @@ static INTERRUPT_GEN( bzone_interrupt )
  *
  *************************************/
 
-READ_HANDLER( bzone_IN0_r )
+READ8_HANDLER( bzone_IN0_r )
 {
 	int res;
 
@@ -259,7 +259,7 @@ static UINT8 one_joy_trans[] =
 	0x09,0x08,0x04,0x00,0x00,0x00,0x00,0x00
 };
 
-static READ_HANDLER( bzone_IN3_r )
+static READ8_HANDLER( bzone_IN3_r )
 {
 	int res,res1;
 
@@ -272,7 +272,7 @@ static READ_HANDLER( bzone_IN3_r )
 }
 
 
-static WRITE_HANDLER( bzone_coin_counter_w )
+static WRITE8_HANDLER( bzone_coin_counter_w )
 {
 	coin_counter_w(offset,data);
 }
@@ -285,7 +285,7 @@ static WRITE_HANDLER( bzone_coin_counter_w )
  *
  *************************************/
 
-static READ_HANDLER( redbaron_joy_r )
+static READ8_HANDLER( redbaron_joy_r )
 {
 	return readinputport(rb_input_select ? 5 : 6);
 }
@@ -311,71 +311,61 @@ OVERLAY_END
  *
  *************************************/
 
-static MEMORY_READ_START( bzone_readmem )
-	{ 0x0000, 0x03ff, MRA_RAM },
-	{ 0x0800, 0x0800, bzone_IN0_r },    /* IN0 */
-	{ 0x0a00, 0x0a00, input_port_1_r },	/* DSW1 */
-	{ 0x0c00, 0x0c00, input_port_2_r },	/* DSW2 */
-	{ 0x1800, 0x1800, mb_status_r },
-	{ 0x1810, 0x1810, mb_lo_r },
-	{ 0x1818, 0x1818, mb_hi_r },
-	{ 0x1820, 0x182f, pokey1_r },
-	{ 0x2000, 0x2fff, MRA_RAM },
-	{ 0x3000, 0x3fff, MRA_ROM },
-	{ 0x4000, 0x7fff, MRA_ROM },
-	{ 0xf800, 0xffff, MRA_ROM },        /* for the reset / interrupt vectors */
-MEMORY_END
+static ADDRESS_MAP_START( bzone_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x03ff) AM_RAM
+	AM_RANGE(0x0800, 0x0800) AM_READ(bzone_IN0_r)    /* IN0 */
+	AM_RANGE(0x0a00, 0x0a00) AM_READ(input_port_1_r)	/* DSW1 */
+	AM_RANGE(0x0c00, 0x0c00) AM_READ(input_port_2_r)	/* DSW2 */
+	AM_RANGE(0x1000, 0x1000) AM_WRITE(bzone_coin_counter_w)
+	AM_RANGE(0x1200, 0x1200) AM_WRITE(avgdvg_go_w)
+	AM_RANGE(0x1400, 0x1400) AM_WRITE(watchdog_reset_w)
+	AM_RANGE(0x1600, 0x1600) AM_WRITE(avgdvg_reset_w)
+	AM_RANGE(0x1800, 0x1800) AM_READ(mb_status_r)
+	AM_RANGE(0x1810, 0x1810) AM_READ(mb_lo_r)
+	AM_RANGE(0x1818, 0x1818) AM_READ(mb_hi_r)
+	AM_RANGE(0x1820, 0x182f) AM_READWRITE(pokey1_r, pokey1_w)
+	AM_RANGE(0x1840, 0x1840) AM_WRITE(bzone_sounds_w)
+	AM_RANGE(0x1860, 0x187f) AM_WRITE(mb_go_w)
+	AM_RANGE(0x2000, 0x2fff) AM_RAM AM_BASE(&vectorram) AM_SIZE(&vectorram_size)
+	AM_RANGE(0x3000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x4000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xf800, 0xffff) AM_READ(MRA8_ROM)        /* for the reset / interrupt vectors */
+	AM_RANGE(0x0400, 0x07ff) AM_ROM
+	AM_RANGE(0x0801, 0x09ff) AM_ROM
+	AM_RANGE(0x0a01, 0x0bff) AM_ROM
+	AM_RANGE(0x0c01, 0x17ff) AM_ROM
+	AM_RANGE(0x1601, 0x181f) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x1830, 0x1fff) AM_ROM
+	AM_RANGE(0x1841, 0x185f) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x8000, 0xf7ff) AM_ROM
+ADDRESS_MAP_END
 
 
-static MEMORY_WRITE_START( bzone_writemem )
-	{ 0x0000, 0x03ff, MWA_RAM },
-	{ 0x1000, 0x1000, bzone_coin_counter_w },
-	{ 0x1200, 0x1200, avgdvg_go_w },
-	{ 0x1400, 0x1400, watchdog_reset_w },
-	{ 0x1600, 0x1600, avgdvg_reset_w },
-	{ 0x1820, 0x182f, pokey1_w },
-	{ 0x1840, 0x1840, bzone_sounds_w },
-	{ 0x1860, 0x187f, mb_go_w },
-	{ 0x2000, 0x2fff, MWA_RAM, &vectorram, &vectorram_size },
-	{ 0x3000, 0x3fff, MWA_ROM },
-	{ 0x4000, 0x7fff, MWA_ROM },
-MEMORY_END
-
-
-static MEMORY_READ_START( redbaron_readmem )
-	{ 0x0000, 0x03ff, MRA_RAM },
-	{ 0x0800, 0x0800, bzone_IN0_r },    /* IN0 */
-	{ 0x0a00, 0x0a00, input_port_1_r },	/* DSW1 */
-	{ 0x0c00, 0x0c00, input_port_2_r },	/* DSW2 */
-	{ 0x1800, 0x1800, mb_status_r },
-	{ 0x1802, 0x1802, input_port_4_r },	/* IN4 */
-	{ 0x1804, 0x1804, mb_lo_r },
-	{ 0x1806, 0x1806, mb_hi_r },
-	{ 0x1810, 0x181f, pokey1_r },
-	{ 0x1820, 0x185f, atari_vg_earom_r },
-	{ 0x2000, 0x2fff, MRA_RAM },
-	{ 0x3000, 0x3fff, MRA_ROM },
-	{ 0x5000, 0x7fff, MRA_ROM },
-	{ 0xf800, 0xffff, MRA_ROM },        /* for the reset / interrupt vectors */
-MEMORY_END
-
-
-static MEMORY_WRITE_START( redbaron_writemem )
-	{ 0x0000, 0x03ff, MWA_RAM },
-	{ 0x1000, 0x1000, MWA_NOP },			/* coin out */
-	{ 0x1200, 0x1200, avgdvg_go_w },
-	{ 0x1400, 0x1400, watchdog_reset_w },
-	{ 0x1600, 0x1600, avgdvg_reset_w },
-	{ 0x1808, 0x1808, redbaron_sounds_w },	/* and select joystick pot also */
-	{ 0x180a, 0x180a, MWA_NOP },			/* sound reset, yet todo */
-	{ 0x180c, 0x180c, atari_vg_earom_ctrl_w },
-	{ 0x1810, 0x181f, pokey1_w },
-	{ 0x1820, 0x185f, atari_vg_earom_w },
-	{ 0x1860, 0x187f, mb_go_w },
-	{ 0x2000, 0x2fff, MWA_RAM, &vectorram, &vectorram_size },
-	{ 0x3000, 0x3fff, MWA_ROM },
-	{ 0x5000, 0x7fff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( redbaron_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x03ff) AM_RAM
+	AM_RANGE(0x0800, 0x0800) AM_READ(bzone_IN0_r)    /* IN0 */
+	AM_RANGE(0x0a00, 0x0a00) AM_READ(input_port_1_r)	/* DSW1 */
+	AM_RANGE(0x0c00, 0x0c00) AM_READ(input_port_2_r)	/* DSW2 */
+	AM_RANGE(0x1000, 0x1000) AM_WRITE(MWA8_NOP)			/* coin out */
+	AM_RANGE(0x1200, 0x1200) AM_WRITE(avgdvg_go_w)
+	AM_RANGE(0x1400, 0x1400) AM_WRITE(watchdog_reset_w)
+	AM_RANGE(0x1600, 0x1600) AM_WRITE(avgdvg_reset_w)
+	AM_RANGE(0x1800, 0x1800) AM_READ(mb_status_r)
+	AM_RANGE(0x1802, 0x1802) AM_READ(input_port_4_r)	/* IN4 */
+	AM_RANGE(0x1804, 0x1804) AM_READ(mb_lo_r)
+	AM_RANGE(0x1806, 0x1806) AM_READ(mb_hi_r)
+	AM_RANGE(0x1808, 0x1808) AM_WRITE(redbaron_sounds_w)	/* and select joystick pot also */
+	AM_RANGE(0x180a, 0x180a) AM_WRITE(MWA8_NOP)			/* sound reset, yet todo */
+	AM_RANGE(0x180c, 0x180c) AM_WRITE(atari_vg_earom_ctrl_w)
+	AM_RANGE(0x1810, 0x181f) AM_READWRITE(pokey1_r, pokey1_w)
+	AM_RANGE(0x1820, 0x185f) AM_READWRITE(atari_vg_earom_r, atari_vg_earom_w)
+	AM_RANGE(0x1860, 0x187f) AM_WRITE(mb_go_w)
+	AM_RANGE(0x2000, 0x2fff) AM_RAM AM_BASE(&vectorram) AM_SIZE(&vectorram_size)
+	AM_RANGE(0x3000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x5000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xf800, 0xffff) AM_READ(MRA8_ROM)        /* for the reset / interrupt vectors */
+	AM_RANGE(0x4000, 0x4fff) AM_ROM
+ADDRESS_MAP_END
 
 
 
@@ -712,7 +702,7 @@ static MACHINE_DRIVER_START( bzone )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("main", M6502, 1500000)
-	MDRV_CPU_MEMORY(bzone_readmem,bzone_writemem)
+	MDRV_CPU_PROGRAM_MAP(bzone_map, 0)
 	MDRV_CPU_VBLANK_INT(bzone_interrupt,6) /* 4.1ms */
 
 	MDRV_FRAMES_PER_SECOND(40)
@@ -748,7 +738,7 @@ static MACHINE_DRIVER_START( redbaron )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(bzone)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(redbaron_readmem,redbaron_writemem)
+	MDRV_CPU_PROGRAM_MAP(redbaron_map, 0)
 	MDRV_CPU_VBLANK_INT(bzone_interrupt,4) /* 5.4ms */
 
 	MDRV_FRAMES_PER_SECOND(45)
@@ -860,13 +850,13 @@ ROM_END
 
 static UINT8 analog_data;
 
-static READ_HANDLER( analog_data_r )
+static READ8_HANDLER( analog_data_r )
 {
 	return analog_data;
 }
 
 
-static WRITE_HANDLER( analog_select_w )
+static WRITE8_HANDLER( analog_select_w )
 {
 	if (offset <= 2)
 		analog_data = readinputport(6 + offset);
@@ -881,13 +871,13 @@ static DRIVER_INIT( bzone )
 
 static DRIVER_INIT( bradley )
 {
-	install_mem_read_handler(0, 0x400, 0x7ff, MRA_RAM);
-	install_mem_write_handler(0, 0x400, 0x7ff, MWA_RAM);
+	memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM, 0x400, 0x7ff, 0, 0, MRA8_RAM);
+	memory_install_write8_handler(0, ADDRESS_SPACE_PROGRAM, 0x400, 0x7ff, 0, 0, MWA8_RAM);
 
-	install_mem_read_handler(0, 0x1808, 0x1808, input_port_4_r);
-	install_mem_read_handler(0, 0x1809, 0x1809, input_port_5_r);
-	install_mem_read_handler(0, 0x180a, 0x180a, analog_data_r);
-	install_mem_write_handler(0, 0x1848, 0x1850, analog_select_w);
+	memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM, 0x1808, 0x1808, 0, 0, input_port_4_r);
+	memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM, 0x1809, 0x1809, 0, 0, input_port_5_r);
+	memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM, 0x180a, 0x180a, 0, 0, analog_data_r);
+	memory_install_write8_handler(0, ADDRESS_SPACE_PROGRAM, 0x1848, 0x1850, 0, 0, analog_select_w);
 }
 
 
