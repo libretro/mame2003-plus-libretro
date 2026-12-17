@@ -900,9 +900,8 @@ static void print_resource_info(RFILE* out, const struct GameDriver* game)
 
 
 /* Print the MAME database in XML format, as the DAT 'mode' */
-static void print_xml_dat(const char *filename, int mode)
+static RFILE *xml_dat_begin(const char *filename, int mode)
 {
-    int driver_index = 0;
     RFILE *xml_dat = osd_fopen(FILETYPE_XML_DAT, 1, filename, RETRO_VFS_FILE_ACCESS_WRITE);
 
     if (xml_dat != NULL)
@@ -910,7 +909,7 @@ static void print_xml_dat(const char *filename, int mode)
 	    log_cb(RETRO_LOG_INFO, LOGPRE "Generating %s\n", filename);
     } else {
       log_cb(RETRO_LOG_WARN, LOGPRE "Unable to open %s for writing.\n", filename);
-      return;
+      return NULL;
     }
 
 	xml_dat_mode = mode;
@@ -993,9 +992,11 @@ static void print_xml_dat(const char *filename, int mode)
 		"<" XML_ROOT ">\n"
 	);
 
-	/* print games */
-	for(driver_index = 0;drivers[driver_index];++driver_index)
-		print_game_info(xml_dat, drivers[driver_index]);
+	return xml_dat;
+}
+
+static void xml_dat_end(RFILE *xml_dat)
+{
 #ifndef SPLIT_CORE
 	/* print the resources (only if linked) */
 	PRINT_RESOURCE(neogeo);
@@ -1031,10 +1032,74 @@ static void print_xml_dat(const char *filename, int mode)
 	xml_dat_mode = XML_DAT_FULL;
 }
 
+static void print_xml_dat(const char *filename, int mode)
+{
+	int driver_index;
+	RFILE *xml_dat = xml_dat_begin(filename, mode);
+
+	if (!xml_dat)
+		return;
+	for (driver_index = 0; drivers[driver_index]; ++driver_index)
+		print_game_info(xml_dat, drivers[driver_index]);
+	xml_dat_end(xml_dat);
+}
+
+static const char *xml_step_names[] = { APPNAME"-roms.xml", APPNAME"-chds.xml" };
+static const int xml_step_modes[] = { XML_DAT_ROMS, XML_DAT_CHDS };
+static RFILE *xml_step_file;
+static int xml_step_dat;
+static int xml_step_driver;
+static int xml_step_failed;
+
 /* Split chds no need for full*/
 void print_mame_xml()
 {
 //	print_xml_dat(APPNAME-full".xml", XML_DAT_FULL);
-	print_xml_dat(APPNAME"-roms.xml", XML_DAT_ROMS);
-	print_xml_dat(APPNAME"-chds.xml", XML_DAT_CHDS);
+	print_xml_dat(xml_step_names[0], xml_step_modes[0]);
+	print_xml_dat(xml_step_names[1], xml_step_modes[1]);
+}
+
+int print_mame_xml_step(int games, int *percent)
+{
+	int total, done;
+
+	if (xml_step_dat == 0 && xml_step_driver == 0 && !xml_step_file)
+		xml_step_failed = 0;
+
+	while (games > 0 && xml_step_dat < 2)
+	{
+		if (!xml_step_file)
+		{
+			xml_step_file = xml_dat_begin(xml_step_names[xml_step_dat], xml_step_modes[xml_step_dat]);
+			xml_step_driver = 0;
+			if (!xml_step_file)
+			{
+				xml_step_failed = 1;
+				xml_step_dat++;
+				continue;
+			}
+		}
+		if (drivers[xml_step_driver])
+		{
+			print_game_info(xml_step_file, drivers[xml_step_driver++]);
+			games--;
+			continue;
+		}
+		xml_dat_end(xml_step_file);
+		xml_step_file = NULL;
+		xml_step_dat++;
+	}
+
+	for (total = 0; drivers[total]; total++)
+		;
+	done = xml_step_dat * total + (xml_step_dat < 2 ? xml_step_driver : 0);
+	if (percent)
+		*percent = total ? done * 50 / total : 100;
+
+	if (xml_step_dat < 2)
+		return 1;
+
+	xml_step_dat = 0;
+	xml_step_driver = 0;
+	return xml_step_failed ? -1 : 0;
 }

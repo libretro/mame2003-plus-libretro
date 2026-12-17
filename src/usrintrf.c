@@ -26,6 +26,9 @@
 static char message_buffer[MAX_MESSAGE_LENGTH];
 static char messagetext[MAX_MESSAGE_LENGTH];
 static int  messagecounter;
+
+#define XML_DAT_GAMES_PER_FRAME 100
+
 static bool generate_DAT;           /* allows us to display a UI message before and while the DAT is generated */
 
 
@@ -3195,12 +3198,6 @@ static int setup_menu(struct mame_bitmap *bitmap, int selected)
 	int sel,res=-1;
 	static int menu_lastselected = 0;
 
-  if(generate_DAT)
-  {
-    print_mame_xml();
-    generate_DAT = false;
-  }
-
 	if (selected == -1)
 		sel = menu_lastselected;
 	else sel = selected - 1;
@@ -3361,9 +3358,31 @@ void CLIB_DECL usrintf_showmessage_secs(int seconds, const char *text,...)
 	messagecounter = seconds * Machine->drv->frames_per_second;
 }
 
+static void generate_xml_dat_step(void)
+{
+	static char dat_message[64];
+	int percent = 0;
+	int result = print_mame_xml_step(XML_DAT_GAMES_PER_FRAME, &percent);
+
+	if (result > 0)
+	{
+		sprintf(dat_message, "Generating XML DAT: %d%%", percent);
+		frontend_message_cb(dat_message, 60);
+		return;
+	}
+	generate_DAT = false;
+	if (result == 0)
+		frontend_message_cb("XML DAT written: " APPNAME "-roms.xml, " APPNAME "-chds.xml", 300);
+	else
+		frontend_message_cb("XML DAT: unable to write the files", 300);
+}
+
 int handle_user_interface(struct mame_bitmap *bitmap)
 {
 	DoCheat(bitmap);	/* This must be called once a frame */
+
+	if (generate_DAT)
+		generate_xml_dat_step();
 
 	if (setup_selected == 0)
   {
