@@ -37,6 +37,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Bare Knuckle III (bootleg of Megadrive version)
 * Baryon: Future Assault
 * Beastie Feastie (Epos Tristar 9000) - Romset `beastf`; the Pac-Man conversion is now `beastfp`, as in current MAME
+* Bestri (Korea) - Romset `bestri`
 * Big Fight - Big Trouble In The Atlantic Ocean
 * Bio-Hazard Battle (scrambled bootleg of Mega Drive version) - Romset `biohzdmb`
 * Bomb Kick
@@ -53,6 +54,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Cabal (World, Joystick version)
 * Calorie Kun vs Moguranian
 * Candy Candy
+* Carket Ball
 * Center Court
 * Chain Reaction
 * Charlie Ninja
@@ -77,6 +79,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Cycle Warriors
 * Daikaiju no Gyakushu
 * Danger Express (prototype)
+* Date Quiz Go Go (Korea) - Romset `dquizgo`
 * Date Quiz Go Go Episode 2
 * Deathsmiles - Romset `deathsml`
 * Deathsmiles MegaBlack Label - Romset `dsmbl`
@@ -142,6 +145,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Head On Channel (Japan, Prototype)
 * Heavy Smash
 * Heavy Unit
+* Heuk Sun Baek Sa (Korea)
 * Hidden Catch 2 (pcb ver 3.03) (Kor/Eng) (AT89c52 protected)
 * Hidden Catch 2000 (AT89c52 protected)
 * Hidden Catch 3 (ver 1.00 / pcb ver 3.05)
@@ -181,6 +185,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Mad Alien
 * Mad Ball V2.0 * Mature * - Romset `madballn`
 * Magic Purple
+* Magicball Fighting (Korea)
 * Mahjong Senpu
 * Manhattan (Deco Cassette)
 * Marble Madness II (prototype)
@@ -189,6 +194,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Maze Invaders 
 * Megumi Rescue
 * Metal Freezer
+* Metal Saver
 * Metal Slug 4
 * Metal Slug 5
 * Mighty Pang (All Sets)
@@ -207,6 +213,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Ms. Pacman Twin
 * Mrs. Dynamite
 * Muchi Muchi Pork! - Romset `mmpork`
+* MuHanSeungBu (SemiCom Baseball) (Korea) - Romset `semibase`
 * Multi Champ Deluxe * Mature *
 * Mushihime-Sama (all sets) - Romsets `mushisam`, `mushisama`, `mushisamb`
 * Mushihime-Sama Futari Black Label (all sets) - Romsets `futaribl`, `futariblj`
@@ -222,6 +229,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Osman
 * Oozumou - The Grand Sumo (Deco Cassette)
 * Pack'n Bang Bang
+* Pang Pang
 * Parallel Turn
 * Party Time: Gonta the Diver II / Ganbare! Gonta!! 2 * Mature *
 * Pasha Pasha 2
@@ -231,6 +239,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Photo Y2K 2
 * Pink Sweets: Ibara Sorekara (all sets) - Romsets `pinkswts`, `pinkswtsa`, `pinkswtsb`, `pinkswtsx`
 * Pirate Treasure
+* Pitapat Puzzle
 * Planet Probe
 * Pochi & Nyaa
 * Pocket Gal Deluxe * Mature *
@@ -366,6 +375,8 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Wing Shooting Championship
 * Wivern Wings
 * Wiz Warz
+* Wonder League '96 (Korea)
+* Wonder League Star - Sok-Magicball Fighting (Korea) - Romset `wlstar`
 * Wonderboy In Monsterland (English Virtual Console Version)
 * Woodpecker
 * World Cup Volley 95
@@ -378,7 +389,9 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 
 ## New Clones
 
+* Bestri (Korea, set 2) - Romset `bestria`
 * Bonze Adventure (World), (World, prototype, newer) and (World, prototype, older), Jigoku Meguri (Japan) - Romsets `bonzeadvo`, `bonzeadvp`, `bonzeadvp2`, `jigkmgria`; the US set is now `bonzeadvu`, as in current MAME
+* Cookie & Bibi (set 2) - Romset `cookbiba`
 * Cool Minigame Collection (Italy)
 * Fortress 2 Blue Arcade (Korea) (ver 1.00 / pcb ver 3.05)
 * Gongtit Jiucoi Iron Fortress (Hong Kong)
@@ -390,6 +403,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * New Cross Pang (set 2)
 * Operation Wolf (World, rev 2, set 1), (World, rev 2, set 2), (Japan, rev 2) and (Japan, SC) - Romsets `opwolf`, `opwolfa`, `opwolfj`, `opwolfjsc`; the old `opwolf` (US) is now `opwolfu`, as in current MAME
 * Penfan Girls - Step1. Mild Mind (set 2)
+* Pitapat Puzzle (set 2) - Romset `pitapata`
 * Puzzle Bang Bang (Korea, version 2.9 / 990108) and (Korea, version 2.8 / 990106)
 * Super Bubble 2003 (Asia, Ver 1.0)
 * Superman (US) and (Japan) - Romsets `supermanu`, `supermanj`
@@ -702,6 +716,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * GunNail
 * Hacha Mecha Fighter
 * Invader's Revenge
+* Jump Kids
 * Koutetsu Yousai Strahl
 * Knights Of Valour / Sangoku Senki
 * Knights of Valour Plus / Sangoku Senki Plus
@@ -941,6 +956,7 @@ Notes on this option:
 
 
 ## Misc Changes
+* `crospang.c` brought up to current MAME (tile banking, the sprite generator of the Tumble Pop bootlegs, save states) for Heuk Sun Baek Sa, Bestri and Pitapat Puzzle; `tumblep.c`: the SemiCom games of current MAME, with the dumped 87C52/AT89C52 protection MCU run on the 8052 core for Wonder League Star, Wonder League '96 and Date Quiz Go Go, and Pang Pang with the simulated PIC sound of current MAME. SemiCom boards on this hardware as in current MAME: Z80 and YM2151 at 3.75 MHz (15 MHz / 4), sprites one pixel to the right, longer vertical blank (fixes the joystick colour in the Cookie & Bibi how to play screen); Choky! Choky! and SD Fighters background offsets and SD Fighters 64x64 text layer as in current MAME; Hatch Catch, Choky! Choky! and Jump Kids moved to the romsets of current MAME: the first two run their dumped protection MCU in place of `protdata.bin`, Jump Kids has the good dumps of its Z80 and sprite ROMs, sound and sprites; Hatch Catch DIP switches from current MAME; scroll registers and tile bank added to the save states [MAMEDev, vanni and claude]
 * Hyperstone CPU core: the MAME 0.145 core (as current MAME), with the E1-16T, GMS30C2116, E1-32T, E1-32N, E1-32XN, E1-32XT and E1-32XS variants; taken delayed branches take 2 cycles, as in current MAME
 * `vamphalf.c` rewritten from current MAME: the SemiCom, F2 System, Omega System, Sun, Unico and Taff System Hyperstone games (YM2151/OKI and QS1000 boards); Raccoon World is now `raccoon`, in `eolith.c`, as in current MAME
 * QS1000 wavetable sound (`sndhrdw/qs1000.c`, from current MAME) and an I8052 variant of the 8051 CPU core (256 bytes of internal RAM, timer 2); 8051 core fixes: timer 1 auto-reload overflows, serial receiver, SMOD divider as in current MAME
