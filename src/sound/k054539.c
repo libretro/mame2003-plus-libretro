@@ -501,7 +501,8 @@ static void K054539_init_chip(int chip, const struct MachineSound *msound)
 	K054539_chips.chip[chip].stream = stream_init_multi(2, bufp, vol, Machine->sample_rate, chip, K054539_update);
 
 	state_save_register_UINT8("K054539", chip, "registers", K054539_chips.chip[chip].regs, 0x230);
-	state_save_register_UINT8("K054539", chip, "ram",       K054539_chips.chip[chip].ram,  0x4000);
+	state_save_register_UINT8("K054539", chip, "ram",       K054539_chips.chip[chip].ram,  0x4000*2+48000/55*2+0x4000);
+	state_save_register_UINT8("K054539", chip, "posreg_latch", &K054539_posreg_latch[chip][0][0], 8*3);
 	state_save_register_int  ("K054539", chip, "cur_ptr",  &K054539_chips.chip[chip].cur_ptr);
 	/* where each channel plays and the echo buffer's position: without them
 	   every sound restarts from where the chip stood when the save was loaded */
@@ -729,22 +730,22 @@ void K054539_sh_stop(void)
 	K054539_flags = K054539_RESET_FLAGS;
 }
 
-WRITE_HANDLER( K054539_0_w )
+WRITE8_HANDLER( K054539_0_w )
 {
 	K054539_w(0, offset, data);
 }
 
-READ_HANDLER( K054539_0_r )
+READ8_HANDLER( K054539_0_r )
 {
 	return K054539_r(0, offset);
 }
 
-WRITE_HANDLER( K054539_1_w )
+WRITE8_HANDLER( K054539_1_w )
 {
 	K054539_w(1, offset, data);
 }
 
-READ_HANDLER( K054539_1_r )
+READ8_HANDLER( K054539_1_r )
 {
 	return K054539_r(1, offset);
 }

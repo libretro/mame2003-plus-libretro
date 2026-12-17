@@ -19,26 +19,27 @@ Notes:
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "cpu/z80/z80.h"
 
 /* in machine/mexico86.c */
 extern unsigned char *mexico86_protection_ram;
 extern unsigned char *kicknrun_sharedram;
-WRITE_HANDLER( kicknrun_f008_w );
-WRITE_HANDLER( mexico86_f008_w );
+WRITE8_HANDLER( kicknrun_f008_w );
+WRITE8_HANDLER( mexico86_f008_w );
 INTERRUPT_GEN( kicknrun_interrupt );
 INTERRUPT_GEN( mexico86_m68705_interrupt );
-READ_HANDLER( mexico86_68705_portA_r );
-WRITE_HANDLER( mexico86_68705_portA_w );
-WRITE_HANDLER( mexico86_68705_ddrA_w );
-READ_HANDLER( mexico86_68705_portB_r );
-WRITE_HANDLER( mexico86_68705_portB_w );
-WRITE_HANDLER( mexico86_68705_ddrB_w );
+READ8_HANDLER( mexico86_68705_portA_r );
+WRITE8_HANDLER( mexico86_68705_portA_w );
+WRITE8_HANDLER( mexico86_68705_ddrA_w );
+READ8_HANDLER( mexico86_68705_portB_r );
+WRITE8_HANDLER( mexico86_68705_portB_w );
+WRITE8_HANDLER( mexico86_68705_ddrB_w );
 
 /* in vidhrdw/mexico86.c */
 extern unsigned char *mexico86_videoram,*mexico86_objectram;
 extern size_t mexico86_objectram_size;
-WRITE_HANDLER( mexico86_bankswitch_w );
+WRITE8_HANDLER( mexico86_bankswitch_w );
 VIDEO_UPDATE( mexico86 );
 VIDEO_UPDATE( kikikai );
 
@@ -48,57 +49,57 @@ static int port1_in, port2_in, port3_in, port4_in;
 static int port1_out, port2_out, port3_out, port4_out;
 
 extern unsigned char *kicknrun_sharedram;
-extern READ_HANDLER( kicknrun_sharedram_r );
-extern WRITE_HANDLER( kicknrun_sharedram_w );
+extern READ8_HANDLER( kicknrun_sharedram_r );
+extern WRITE8_HANDLER( kicknrun_sharedram_w );
 
 
-READ_HANDLER( kicknrun_mcu_ddr1_r )
+READ8_HANDLER( kicknrun_mcu_ddr1_r )
 {
 	return ddr1;
 }
 
-WRITE_HANDLER( kicknrun_mcu_ddr1_w )
+WRITE8_HANDLER( kicknrun_mcu_ddr1_w )
 {
 	ddr1 = data;
 }
 
-READ_HANDLER( kicknrun_mcu_ddr2_r )
+READ8_HANDLER( kicknrun_mcu_ddr2_r )
 {
 	return ddr2;
 }
 
-WRITE_HANDLER( kicknrun_mcu_ddr2_w )
+WRITE8_HANDLER( kicknrun_mcu_ddr2_w )
 {
 	ddr2 = data;
 }
 
-READ_HANDLER( kicknrun_mcu_ddr3_r )
+READ8_HANDLER( kicknrun_mcu_ddr3_r )
 {
 	return ddr3;
 }
 
-WRITE_HANDLER( kicknrun_mcu_ddr3_w )
+WRITE8_HANDLER( kicknrun_mcu_ddr3_w )
 {
 	ddr3 = data;
 }
 
-READ_HANDLER( kicknrun_mcu_ddr4_r )
+READ8_HANDLER( kicknrun_mcu_ddr4_r )
 {
 	return ddr4;
 }
 
-WRITE_HANDLER( kicknrun_mcu_ddr4_w )
+WRITE8_HANDLER( kicknrun_mcu_ddr4_w )
 {
 	ddr4 = data;
 }
 
-READ_HANDLER( kicknrun_mcu_port1_r )
+READ8_HANDLER( kicknrun_mcu_port1_r )
 {
 	port1_in = readinputport(0);
 	return (port1_out & ddr1) | (port1_in & ~ddr1);
 }
 
-WRITE_HANDLER( kicknrun_mcu_port1_w )
+WRITE8_HANDLER( kicknrun_mcu_port1_w )
 {
 	/* bit 0, 1: coin counters (?) */
 	if (data & 0x01 && ~port1_out & 0x01) {
@@ -118,12 +119,12 @@ WRITE_HANDLER( kicknrun_mcu_port1_w )
 	port1_out = data;
 }
 
-READ_HANDLER( kicknrun_mcu_port2_r )
+READ8_HANDLER( kicknrun_mcu_port2_r )
 {
 	return (port2_out & ddr2) | (port2_in & ~ddr2);
 }
 
-WRITE_HANDLER( kicknrun_mcu_port2_w )
+WRITE8_HANDLER( kicknrun_mcu_port2_w )
 {
 	/* bit 2: clock
 	   latch on high->low transition
@@ -150,29 +151,29 @@ WRITE_HANDLER( kicknrun_mcu_port2_w )
 	port2_out = data;
 }
 
-READ_HANDLER( kicknrun_mcu_port3_r )
+READ8_HANDLER( kicknrun_mcu_port3_r )
 {
 	return (port3_out & ddr3) | (port3_in & ~ddr3);
 }
 
-WRITE_HANDLER( kicknrun_mcu_port3_w )
+WRITE8_HANDLER( kicknrun_mcu_port3_w )
 {
 	port3_out = data;
 }
 
-READ_HANDLER( kicknrun_mcu_port4_r )
+READ8_HANDLER( kicknrun_mcu_port4_r )
 {
 	return (port4_out & ddr4) | (port4_in & ~ddr4);
 }
 
-WRITE_HANDLER( kicknrun_mcu_port4_w )
+WRITE8_HANDLER( kicknrun_mcu_port4_w )
 {
 	port4_out = data;
 }
 
 
 /*AT*/
-static READ_HANDLER( kiki_2203_r )
+static READ8_HANDLER( kiki_2203_r )
 {
 	return(YM2203Read(0,0) & 0x7f);
 }
@@ -180,126 +181,114 @@ static READ_HANDLER( kiki_2203_r )
 
 static unsigned char *shared;
 
-static READ_HANDLER( shared_r )
+void mexico86_video_register_state(void);
+void mexico86_mcu_register_state(void);
+
+static MACHINE_INIT( mexico86 )
+{
+	const char *n = "mexico86";
+	state_save_register_int(n, 0, "ddr1", &ddr1);
+	state_save_register_int(n, 0, "ddr2", &ddr2);
+	state_save_register_int(n, 0, "ddr3", &ddr3);
+	state_save_register_int(n, 0, "ddr4", &ddr4);
+	state_save_register_int(n, 0, "port1_in", &port1_in);
+	state_save_register_int(n, 0, "port2_in", &port2_in);
+	state_save_register_int(n, 0, "port3_in", &port3_in);
+	state_save_register_int(n, 0, "port4_in", &port4_in);
+	state_save_register_int(n, 0, "port1_out", &port1_out);
+	state_save_register_int(n, 0, "port2_out", &port2_out);
+	state_save_register_int(n, 0, "port3_out", &port3_out);
+	state_save_register_int(n, 0, "port4_out", &port4_out);
+	mexico86_video_register_state();
+	mexico86_mcu_register_state();
+}
+
+static READ8_HANDLER( shared_r )
 {
 	return shared[offset];
 }
 
-static WRITE_HANDLER( shared_w )
+static WRITE8_HANDLER( shared_w )
 {
 	shared[offset] = data;
 }
 
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },  /* banked roms */
-	{ 0xc000, 0xe7ff, shared_r },   /* shared with sound cpu */
-	{ 0xe800, 0xe8ff, MRA_RAM },    /* protection ram */
-	{ 0xe900, 0xefff, MRA_RAM },
-	{ 0xf010, 0xf010, input_port_5_r },
-	{ 0xf800, 0xffff, MRA_RAM },    /* communication ram - to connect 4 players's subboard */
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)  /* banked roms */
+	AM_RANGE(0xc000, 0xe7ff) AM_READWRITE(shared_r, shared_w) AM_BASE(&shared)	/* shared with sound cpu */
+	/*{ 0xc000, 0xcfff, MWA8_RAM, &mexico86_videoram },*/
+	AM_RANGE(0xc000, 0xd4ff) AM_WRITE(MWA8_RAM) AM_BASE(&mexico86_videoram) /*AT: corrected size*/
+	AM_RANGE(0xd500, 0xd7ff) AM_WRITE(MWA8_RAM) AM_BASE(&mexico86_objectram) AM_SIZE(&mexico86_objectram_size)
+	AM_RANGE(0xe800, 0xe8ff) AM_RAM AM_BASE(&mexico86_protection_ram)	/* protection ram */ /* shared with mcu */
+	AM_RANGE(0xe900, 0xefff) AM_RAM
+	AM_RANGE(0xf000, 0xf000) AM_WRITE(mexico86_bankswitch_w)  /* program and gfx ROM banks */
+	AM_RANGE(0xf008, 0xf008) AM_WRITE(mexico86_f008_w)    /* cpu reset lines + other unknown stuff */
+	AM_RANGE(0xf010, 0xf010) AM_READ(input_port_5_r)
+	AM_RANGE(0xf018, 0xf018) AM_WRITE(MWA8_NOP)    /* watchdog_reset_w }, */
+	AM_RANGE(0xf800, 0xffff) AM_RAM	/* communication ram - to connect 4 players's subboard */ /* communication ram */
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xe7ff, shared_w, &shared },  /* shared with sound cpu */
-	/*{ 0xc000, 0xcfff, MWA_RAM, &mexico86_videoram },*/
-	{ 0xc000, 0xd4ff, MWA_RAM, &mexico86_videoram }, /*AT: corrected size*/
-	{ 0xd500, 0xd7ff, MWA_RAM, &mexico86_objectram, &mexico86_objectram_size },
-	{ 0xe800, 0xe8ff, MWA_RAM, &mexico86_protection_ram },  /* shared with mcu */
-	{ 0xe900, 0xefff, MWA_RAM },
-	{ 0xf000, 0xf000, mexico86_bankswitch_w },  /* program and gfx ROM banks */
-	{ 0xf008, 0xf008, mexico86_f008_w },    /* cpu reset lines + other unknown stuff */
-	{ 0xf018, 0xf018, MWA_NOP },    /* watchdog_reset_w }, */
-	{ 0xf800, 0xffff, MWA_RAM },    /* communication ram */
-MEMORY_END
+static ADDRESS_MAP_START( kicknrun_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)  /* banked roms */
+	AM_RANGE(0xc000, 0xe7ff) AM_READWRITE(shared_r, shared_w) AM_BASE(&shared)	/* shared with sound cpu */
+	/* { 0xc000, 0xcfff, MWA8_RAM, &mexico86_videoram }, */
+	AM_RANGE(0xc000, 0xd4ff) AM_WRITE(MWA8_RAM) AM_BASE(&mexico86_videoram) /* AT: corrected size */
+	AM_RANGE(0xd500, 0xd7ff) AM_WRITE(MWA8_RAM) AM_BASE(&mexico86_objectram) AM_SIZE(&mexico86_objectram_size)
+	AM_RANGE(0xe800, 0xe8ff) AM_READWRITE(kicknrun_sharedram_r, kicknrun_sharedram_w) AM_BASE(&kicknrun_sharedram)	/* shared with mcu */
+	AM_RANGE(0xe900, 0xefff) AM_RAM
+	AM_RANGE(0xf000, 0xf000) AM_WRITE(mexico86_bankswitch_w)  /* program and gfx ROM banks */
+	AM_RANGE(0xf008, 0xf008) AM_WRITE(kicknrun_f008_w)    /* cpu reset lines + other unknown stuff */
+	AM_RANGE(0xf010, 0xf010) AM_READ(input_port_5_r)
+	AM_RANGE(0xf018, 0xf018) AM_WRITE(MWA8_NOP)    /* watchdog_reset_w }, */
+	AM_RANGE(0xf800, 0xffff) AM_RAM	/* communication ram - to connect 4 players's subboard */ /* communication ram */
+	AM_RANGE(0xf000, 0xf00f) AM_ROM
+	AM_RANGE(0xf001, 0xf007) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xf009, 0xf017) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xf011, 0xf7ff) AM_ROM
+	AM_RANGE(0xf019, 0xf7ff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( kicknrun_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },  /* banked roms */
-	{ 0xc000, 0xe7ff, shared_r },   /* shared with sound cpu */
-	{ 0xe800, 0xe8ff, kicknrun_sharedram_r },    /* shared with mcu */
-	{ 0xe900, 0xefff, MRA_RAM },
-	{ 0xf010, 0xf010, input_port_5_r },
-	{ 0xf800, 0xffff, MRA_RAM },    /* communication ram - to connect 4 players's subboard */
-MEMORY_END
-
-static MEMORY_WRITE_START( kicknrun_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xe7ff, shared_w, &shared },  /* shared with sound cpu */
-	/* { 0xc000, 0xcfff, MWA_RAM, &mexico86_videoram }, */
-	{ 0xc000, 0xd4ff, MWA_RAM, &mexico86_videoram }, /* AT: corrected size */
-	{ 0xd500, 0xd7ff, MWA_RAM, &mexico86_objectram, &mexico86_objectram_size },
-	{ 0xe800, 0xe8ff, kicknrun_sharedram_w, &kicknrun_sharedram },  /* shared with mcu */
-	{ 0xe900, 0xefff, MWA_RAM },
-	{ 0xf000, 0xf000, mexico86_bankswitch_w },  /* program and gfx ROM banks */
-	{ 0xf008, 0xf008, kicknrun_f008_w },    /* cpu reset lines + other unknown stuff */
-	{ 0xf018, 0xf018, MWA_NOP },    /* watchdog_reset_w }, */
-	{ 0xf800, 0xffff, MWA_RAM },    /* communication ram */
-MEMORY_END
-
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xa7ff, shared_r },
-	{ 0xa800, 0xbfff, MRA_RAM },
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0xa7ff) AM_READWRITE(shared_r, shared_w)
+	AM_RANGE(0xa800, 0xbfff) AM_RAM
 	/*{ 0xc000, 0xc000, YM2203_status_port_0_r },*/
-	{ 0xc000, 0xc000, kiki_2203_r }, /*AT*/
-	{ 0xc001, 0xc001, YM2203_read_port_0_r },
-MEMORY_END
+	AM_RANGE(0xc000, 0xc000) AM_READWRITE(kiki_2203_r, YM2203_control_port_0_w)	/*AT*/
+	AM_RANGE(0xc001, 0xc001) AM_READWRITE(YM2203_read_port_0_r, YM2203_write_port_0_w)
+	AM_RANGE(0xc002, 0xffff) AM_RAM
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0xa7ff, shared_w },
-	{ 0xa800, 0xbfff, MWA_RAM },
-	{ 0xc000, 0xc000, YM2203_control_port_0_w },
-	{ 0xc001, 0xc001, YM2203_write_port_0_w },
-MEMORY_END
-
-static MEMORY_READ_START( m68705_readmem )
-	{ 0x0000, 0x0000, mexico86_68705_portA_r },
-	{ 0x0001, 0x0001, mexico86_68705_portB_r },
-	{ 0x0002, 0x0002, input_port_0_r }, /* COIN */
-	{ 0x0010, 0x007f, MRA_RAM },
-	{ 0x0080, 0x07ff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( m68705_writemem )
-	{ 0x0000, 0x0000, mexico86_68705_portA_w },
-	{ 0x0001, 0x0001, mexico86_68705_portB_w },
-	{ 0x0004, 0x0004, mexico86_68705_ddrA_w },
-	{ 0x0005, 0x0005, mexico86_68705_ddrB_w },
-	{ 0x000a, 0x000a, MWA_NOP },    /* looks like a bug in the code, writes to */
+static ADDRESS_MAP_START( m68705_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0000) AM_READWRITE(mexico86_68705_portA_r, mexico86_68705_portA_w)
+	AM_RANGE(0x0001, 0x0001) AM_READWRITE(mexico86_68705_portB_r, mexico86_68705_portB_w)
+	AM_RANGE(0x0002, 0x0002) AM_READ(input_port_0_r) /* COIN */
+	AM_RANGE(0x0004, 0x0004) AM_WRITE(mexico86_68705_ddrA_w)
+	AM_RANGE(0x0005, 0x0005) AM_WRITE(mexico86_68705_ddrB_w)
+	AM_RANGE(0x000a, 0x000a) AM_WRITE(MWA8_NOP)    /* looks like a bug in the code, writes to */
 									/* 0x0a (=10dec) instead of 0x10 */
-	{ 0x0010, 0x007f, MWA_RAM },
-	{ 0x0080, 0x07ff, MWA_ROM },
-MEMORY_END
+	AM_RANGE(0x0010, 0x007f) AM_RAM
+	AM_RANGE(0x0080, 0x07ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x0006, 0x0009) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( m6801_readmem )
-    { 0x0000, 0x0000, kicknrun_mcu_ddr1_r },
-	{ 0x0001, 0x0001, kicknrun_mcu_ddr2_r },
-	{ 0x0002, 0x0002, kicknrun_mcu_port1_r },
-	{ 0x0003, 0x0003, kicknrun_mcu_port2_r },
-	{ 0x0004, 0x0004, kicknrun_mcu_ddr3_r },
-	{ 0x0005, 0x0005, kicknrun_mcu_ddr4_r },
-	{ 0x0006, 0x0006, kicknrun_mcu_port3_r },
-	{ 0x0007, 0x0007, kicknrun_mcu_port4_r },
-	{ 0x0040, 0x00ff, MRA_RAM },
-	{ 0xf000, 0xffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( m6801_writemem )
-    { 0x0000, 0x0000, kicknrun_mcu_ddr1_w },
-	{ 0x0001, 0x0001, kicknrun_mcu_ddr2_w },
-	{ 0x0002, 0x0002, kicknrun_mcu_port1_w },
-	{ 0x0003, 0x0003, kicknrun_mcu_port2_w },
-	{ 0x0004, 0x0004, kicknrun_mcu_ddr3_w },
-	{ 0x0005, 0x0005, kicknrun_mcu_ddr4_w },
-	{ 0x0006, 0x0006, kicknrun_mcu_port3_w },
-	{ 0x0007, 0x0007, kicknrun_mcu_port4_w },
-	{ 0x0040, 0x00ff, MWA_RAM },
-	{ 0xf000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( m6801_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x0000) AM_READWRITE(kicknrun_mcu_ddr1_r, kicknrun_mcu_ddr1_w)
+    AM_RANGE(0x0001, 0x0001) AM_READWRITE(kicknrun_mcu_ddr2_r, kicknrun_mcu_ddr2_w)
+    AM_RANGE(0x0002, 0x0002) AM_READWRITE(kicknrun_mcu_port1_r, kicknrun_mcu_port1_w)
+    AM_RANGE(0x0003, 0x0003) AM_READWRITE(kicknrun_mcu_port2_r, kicknrun_mcu_port2_w)
+    AM_RANGE(0x0004, 0x0004) AM_READWRITE(kicknrun_mcu_ddr3_r, kicknrun_mcu_ddr3_w)
+    AM_RANGE(0x0005, 0x0005) AM_READWRITE(kicknrun_mcu_ddr4_r, kicknrun_mcu_ddr4_w)
+    AM_RANGE(0x0006, 0x0006) AM_READWRITE(kicknrun_mcu_port3_r, kicknrun_mcu_port3_w)
+    AM_RANGE(0x0007, 0x0007) AM_READWRITE(kicknrun_mcu_port4_r, kicknrun_mcu_port4_w)
+    AM_RANGE(0x0040, 0x00ff) AM_RAM
+    AM_RANGE(0xf000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+    AM_RANGE(0x0008, 0x003f) AM_RAM
+ADDRESS_MAP_END
 
 INPUT_PORTS_START( kicknrun )
 	PORT_START      /* IN0 */
@@ -627,19 +616,20 @@ static MACHINE_DRIVER_START( kicknrun )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 6000000)      /* 6 MHz??? */
-	MDRV_CPU_MEMORY(kicknrun_readmem,kicknrun_writemem)
+	MDRV_CPU_PROGRAM_MAP(kicknrun_map, 0)
 	MDRV_CPU_VBLANK_INT(kicknrun_interrupt, 1) /* IRQs triggered by the MCU */
 
 	MDRV_CPU_ADD(Z80, 6000000)      /* 6 MHz??? */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(M6801,4000000/2)	/* xtal is 4MHz, I think it's divided by 2 internally */
-	MDRV_CPU_MEMORY(m6801_readmem,m6801_writemem)
+	MDRV_CPU_PROGRAM_MAP(m6801_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_pulse,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)  /* frames per second, vblank duration */
+	MDRV_MACHINE_INIT(mexico86)
 	MDRV_INTERLEAVE(100)    /* 100 CPU slices per frame - an high value to ensure proper */
 							/* synchronization of the CPUs */
 
@@ -670,18 +660,19 @@ static MACHINE_DRIVER_START( mexico86 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 6000000)      /* 6 MHz??? */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 
 	MDRV_CPU_ADD(Z80, 6000000)      /* 6 MHz??? */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(M68705, 4000000/2) /* xtal is 4MHz (????) I think it's divided by 2 internally */
-	MDRV_CPU_MEMORY(m68705_readmem,m68705_writemem)
+	MDRV_CPU_PROGRAM_MAP(m68705_map, 0)
 	MDRV_CPU_VBLANK_INT(mexico86_m68705_interrupt,2)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)  /* frames per second, vblank duration */
+	MDRV_MACHINE_INIT(mexico86)
 	MDRV_INTERLEAVE(100)    /* 100 CPU slices per frame - an high value to ensure proper */
 							/* synchronization of the CPUs */
 

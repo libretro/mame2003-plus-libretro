@@ -50,13 +50,14 @@ write:
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 
-extern WRITE_HANDLER( crbaloon_videoram_w );
-extern WRITE_HANDLER( crbaloon_colorram_w );
-extern WRITE_HANDLER( crbaloon_spritectrl_w );
-extern WRITE_HANDLER( crbaloon_flipscreen_w );
+extern WRITE8_HANDLER( crbaloon_videoram_w );
+extern WRITE8_HANDLER( crbaloon_colorram_w );
+extern WRITE8_HANDLER( crbaloon_spritectrl_w );
+extern WRITE8_HANDLER( crbaloon_flipscreen_w );
 
 extern PALETTE_INIT( crbaloon );
 extern VIDEO_START( crbaloon );
@@ -80,7 +81,7 @@ static MACHINE_INIT( crbaloon )
     SN76477_enable_w(0, 0);
 }
 
-WRITE_HANDLER( crbaloon_06_w )
+WRITE8_HANDLER( crbaloon_06_w )
 {
 	val06 = data;
 
@@ -126,19 +127,19 @@ WRITE_HANDLER( crbaloon_06_w )
 	}
 }
 
-WRITE_HANDLER( crbaloon_08_w )
+WRITE8_HANDLER( crbaloon_08_w )
 {
 	val08 = data;
 
 	crbaloon_flipscreen_w(offset,data & 1);
 }
 
-WRITE_HANDLER( crbaloon_0a_w )
+WRITE8_HANDLER( crbaloon_0a_w )
 {
 	val0a = data;
 }
 
-READ_HANDLER( crbaloon_IN2_r )
+READ8_HANDLER( crbaloon_IN2_r )
 {
 	extern int crbaloon_collision;
 
@@ -160,7 +161,7 @@ log_cb(RETRO_LOG_DEBUG, LOGPRE "PC %04x: %02x low\n",activecpu_get_pc(),offset);
 	}
 }
 
-READ_HANDLER( crbaloon_IN3_r )
+READ8_HANDLER( crbaloon_IN3_r )
 {
 	if (val08 & 0x02)
 		/* enable coin & start input? Wild guess!!! */
@@ -180,7 +181,7 @@ log_cb(RETRO_LOG_DEBUG, LOGPRE "PC %04x: 03 low\n",activecpu_get_pc());
 }
 
 
-READ_HANDLER( crbaloon_IN_r )
+READ8_HANDLER( crbaloon_IN_r )
 {
 	switch (offset & 0x03)
 	{
@@ -200,7 +201,7 @@ READ_HANDLER( crbaloon_IN_r )
 	return 0;
 }
 
-WRITE_HANDLER( crbaloon_tone_w )
+WRITE8_HANDLER( crbaloon_tone_w )
 {
 	crbaloon_tone_step = 0;
 	if (data && data != 0xff)
@@ -210,31 +211,23 @@ WRITE_HANDLER( crbaloon_tone_w )
 	}
 }
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x2fff, MRA_ROM },
-	{ 0x4000, 0x43ff, MRA_RAM },
-	{ 0x4800, 0x4bff, MRA_RAM },
-	{ 0x5000, 0x53ff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x2fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x4000, 0x43ff) AM_RAM
+	AM_RANGE(0x4800, 0x4bff) AM_READWRITE(MRA8_RAM, crbaloon_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0x5000, 0x53ff) AM_READWRITE(MRA8_RAM, crbaloon_colorram_w) AM_BASE(&colorram)
+	AM_RANGE(0x5400, 0xffff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x2fff, MWA_ROM },
-	{ 0x4000, 0x43ff, MWA_RAM },
-	{ 0x4800, 0x4bff, crbaloon_videoram_w, &videoram },
-	{ 0x5000, 0x53ff, crbaloon_colorram_w, &colorram },
-MEMORY_END
-
-static PORT_READ_START( readport )
-	{ 0x00, 0x0f, crbaloon_IN_r },
-PORT_END
-
-static PORT_WRITE_START( writeport )
-	{ 0x02, 0x04, crbaloon_spritectrl_w },
-	{ 0x05, 0x05, crbaloon_tone_w },
-	{ 0x06, 0x06, crbaloon_06_w },
-	{ 0x08, 0x08, crbaloon_08_w },
-	{ 0x0a, 0x0a, crbaloon_0a_w },
-PORT_END
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x0f) AM_READ(crbaloon_IN_r)
+	AM_RANGE(0x02, 0x04) AM_WRITE(crbaloon_spritectrl_w)
+	AM_RANGE(0x05, 0x05) AM_WRITE(crbaloon_tone_w)
+	AM_RANGE(0x06, 0x06) AM_WRITE(crbaloon_06_w)
+	AM_RANGE(0x08, 0x08) AM_WRITE(crbaloon_08_w)
+	AM_RANGE(0x0a, 0x0a) AM_WRITE(crbaloon_0a_w)
+ADDRESS_MAP_END
 
 
 
@@ -380,6 +373,12 @@ static int crbaloon_sh_start(const struct MachineSound *msound)
 	crbaloon_tone_step = 0;
 	crbaloon_tone_pos = 0;
 	crbaloon_tone_stream = stream_init(sound_name(msound), 10, Machine->sample_rate, 0, crbaloon_tone_update);
+
+	state_save_register_UINT32("crbaloon", 0, "tone_step", &crbaloon_tone_step, 1);
+	state_save_register_UINT32("crbaloon", 0, "tone_pos", &crbaloon_tone_pos, 1);
+	state_save_register_int("crbaloon", 0, "val06", &val06);
+	state_save_register_int("crbaloon", 0, "val08", &val08);
+	state_save_register_int("crbaloon", 0, "val0a", &val0a);
 	return 0;
 }
 struct CustomSound_interface crbaloon_custom_interface =
@@ -393,8 +392,8 @@ static MACHINE_DRIVER_START( crbaloon )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 3072000)	/* 3.072 MHz ????? */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)

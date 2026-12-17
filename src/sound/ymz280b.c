@@ -91,7 +91,7 @@ static int diff_lookup[16];
 
 
 
-static INLINE void update_irq_state(struct YMZ280BChip *chip)
+INLINE void update_irq_state(struct YMZ280BChip *chip)
 {
 	int irq_bits = chip->status_register & chip->irq_mask;
 
@@ -117,7 +117,7 @@ else log_cb(RETRO_LOG_DEBUG, LOGPRE "ymz280 irq_callback = 0");
 }
 
 
-static INLINE void update_step(struct YMZ280BChip *chip, struct YMZ280BVoice *voice)
+INLINE void update_step(struct YMZ280BChip *chip, struct YMZ280BVoice *voice)
 {
 	double frequency;
 
@@ -137,7 +137,7 @@ static INLINE void update_step(struct YMZ280BChip *chip, struct YMZ280BVoice *vo
 }
 
 
-static INLINE void update_volumes(struct YMZ280BVoice *voice)
+INLINE void update_volumes(struct YMZ280BVoice *voice)
 {
 	if (voice->pan == 8)
 	{
@@ -875,12 +875,12 @@ static int compute_status(struct YMZ280BChip *chip)
 
 ***********************************************************************************************/
 
-READ_HANDLER( YMZ280B_status_0_r )
+READ8_HANDLER( YMZ280B_status_0_r )
 {
 	return compute_status(&ymz280b[0]);
 }
 
-READ_HANDLER( YMZ280B_status_1_r )
+READ8_HANDLER( YMZ280B_status_1_r )
 {
 	return compute_status(&ymz280b[1]);
 }
@@ -911,12 +911,12 @@ READ16_HANDLER( YMZ280B_status_1_msb_r )
 
 ***********************************************************************************************/
 
-WRITE_HANDLER( YMZ280B_register_0_w )
+WRITE8_HANDLER( YMZ280B_register_0_w )
 {
 	ymz280b[0].current_register = data;
 }
 
-WRITE_HANDLER( YMZ280B_register_1_w )
+WRITE8_HANDLER( YMZ280B_register_1_w )
 {
 	ymz280b[1].current_register = data;
 }
@@ -947,12 +947,12 @@ WRITE16_HANDLER( YMZ280B_register_1_msb_w )
 
 ***********************************************************************************************/
 
-WRITE_HANDLER( YMZ280B_data_0_w )
+WRITE8_HANDLER( YMZ280B_data_0_w )
 {
 	write_to_register(&ymz280b[0], data);
 }
 
-WRITE_HANDLER( YMZ280B_data_1_w )
+WRITE8_HANDLER( YMZ280B_data_1_w )
 {
 	write_to_register(&ymz280b[1], data);
 }

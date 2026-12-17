@@ -73,6 +73,7 @@ static void get_tile_info_B(int tile_index)
 
 VIDEO_START( flkatck )
 {
+	K007121_register_state();
 	k007121_tilemap[0] = tilemap_create(get_tile_info_A,tilemap_scan_rows,TILEMAP_OPAQUE,8,8,32,32);
 	k007121_tilemap[1] = tilemap_create(get_tile_info_B,tilemap_scan_rows,TILEMAP_OPAQUE,8,8,32,32);
 
@@ -96,7 +97,7 @@ VIDEO_START( flkatck )
 
 ***************************************************************************/
 
-WRITE_HANDLER( flkatck_vram_w )
+WRITE8_HANDLER( flkatck_vram_w )
 {
 		if (vram[offset] != data)
 		{
@@ -108,7 +109,7 @@ WRITE_HANDLER( flkatck_vram_w )
 		}
 }
 
-WRITE_HANDLER( flkatck_k007121_regs_w )
+WRITE8_HANDLER( flkatck_k007121_regs_w )
 {
 	switch (offset)
 	{

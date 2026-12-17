@@ -25,19 +25,19 @@ static int strvmstr_control = 0;
 static UINT8 *bg_videoram, *fg_videoram;
 static struct tilemap *bg_tilemap, *fg_tilemap;
 
-static WRITE_HANDLER( strvmstr_fg_w )
+static WRITE8_HANDLER( strvmstr_fg_w )
 {
 	fg_videoram[offset] = data;
 	tilemap_mark_tile_dirty(fg_tilemap,offset);
 }
 
-static WRITE_HANDLER( strvmstr_bg_w )
+static WRITE8_HANDLER( strvmstr_bg_w )
 {
 	bg_videoram[offset] = data;
 	tilemap_mark_tile_dirty(bg_tilemap,offset);
 }
 
-static WRITE_HANDLER( strvmstr_control_w )
+static WRITE8_HANDLER( strvmstr_control_w )
 {
 
 /*
@@ -61,13 +61,13 @@ bits:
 	}
 }
 
-static WRITE_HANDLER( a000_w )
+static WRITE8_HANDLER( a000_w )
 {
 	/* ? */
 }
 
 
-static READ_HANDLER( strvmstr_question_r )
+static READ8_HANDLER( strvmstr_question_r )
 {
 	data8_t *Question = memory_region(REGION_USER1);
 	return Question[offset + 0x10000 * ((strvmstr_control >> 3) & 3)];
@@ -75,17 +75,17 @@ static READ_HANDLER( strvmstr_question_r )
 
 static int b800_prev,b000_val,b000_ret;
 
-static WRITE_HANDLER( b000_w )
+static WRITE8_HANDLER( b000_w )
 {
 	b000_val = data;
 }
 
-static READ_HANDLER( b000_r )
+static READ8_HANDLER( b000_r )
 {
 	return b000_ret;
 }
 
-static WRITE_HANDLER( b800_w )
+static WRITE8_HANDLER( b800_w )
 {
 	switch(data)
 	{
@@ -111,30 +111,22 @@ static WRITE_HANDLER( b800_w )
 	b800_prev = data;
 }
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0xb000, 0xb000, b000_r },
-	{ 0xc000, 0xc7ff, MRA_RAM },
-	{ 0xe000, 0xe7ff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM AM_BASE(&generic_nvram) AM_SIZE(&generic_nvram_size)
+	AM_RANGE(0x9000, 0x9000) AM_WRITE(strvmstr_control_w)
+	AM_RANGE(0x9800, 0x9800) AM_WRITE(MWA8_NOP) /*always 0*/
+	AM_RANGE(0xa000, 0xa000) AM_WRITE(a000_w) /*bit 8 and 7 always actived? bit 6 actived in message edit (c0, e0, df)*/
+	AM_RANGE(0xb000, 0xb000) AM_READWRITE(b000_r, b000_w)
+	AM_RANGE(0xb800, 0xb800) AM_WRITE(b800_w) /*80, 83, 84, 86, 98, 94, 81, e0, a0*/
+	AM_RANGE(0xb801, 0xb801) AM_WRITE(MWA8_NOP) /*always 0*/
+	AM_RANGE(0xc000, 0xc7ff) AM_READWRITE(MRA8_RAM, strvmstr_fg_w) AM_BASE(&fg_videoram)
+	AM_RANGE(0xe000, 0xe7ff) AM_READWRITE(MRA8_RAM, strvmstr_bg_w) AM_BASE(&bg_videoram)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM, &generic_nvram, &generic_nvram_size },
-	{ 0x9000, 0x9000, strvmstr_control_w },
-	{ 0x9800, 0x9800, MWA_NOP }, /*always 0*/
-	{ 0xa000, 0xa000, a000_w }, /*bit 8 and 7 always actived? bit 6 actived in message edit (c0, e0, df)*/
-	{ 0xb000, 0xb000, b000_w },
-	{ 0xb800, 0xb800, b800_w }, /*80, 83, 84, 86, 98, 94, 81, e0, a0*/
-	{ 0xb801, 0xb801, MWA_NOP }, /*always 0*/
-	{ 0xc000, 0xc7ff, strvmstr_fg_w, &fg_videoram },
-	{ 0xe000, 0xe7ff, strvmstr_bg_w, &bg_videoram },	
-MEMORY_END
-
-static PORT_READ_START( readport )
-	{ 0x0000, 0xffff, strvmstr_question_r },
-PORT_END
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x0000, 0xffff) AM_READ(strvmstr_question_r)
+ADDRESS_MAP_END
 
 INPUT_PORTS_START( strvmstr )
 	PORT_START
@@ -255,11 +247,11 @@ static INTERRUPT_GEN( strvmstr_interrupt )
 {
 	if( readinputport(2) & 0x01 )
 	{
-		cpu_set_irq_line(0, IRQ_LINE_NMI, PULSE_LINE);
+		cpunum_set_input_line(0, INPUT_LINE_NMI, PULSE_LINE);
 	}
 	else
 	{
-		cpu_set_irq_line(0, 0, PULSE_LINE);
+		cpunum_set_input_line(0, 0, PULSE_LINE);
 	}
 }
 
@@ -269,8 +261,8 @@ static INTERRUPT_GEN( strvmstr_interrupt )
 static MACHINE_DRIVER_START( strvmstr )
 	MDRV_CPU_ADD(Z80,CLOCK) /*should be ok, it gives the 300 interrupts expected*/
 	MDRV_CPU_FLAGS(CPU_16BIT_PORT)
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,0)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap,0)
 	MDRV_CPU_VBLANK_INT(strvmstr_interrupt,1)
 
 	MDRV_FRAMES_PER_SECOND(60)

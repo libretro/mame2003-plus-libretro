@@ -39,35 +39,33 @@ VIDEO_UPDATE( daikaiju );
 
 /* in machine/lsasquad.c */
 extern int lsasquad_invertcoin;
-WRITE_HANDLER( lsasquad_sh_nmi_disable_w );
-WRITE_HANDLER( lsasquad_sh_nmi_enable_w );
-WRITE_HANDLER( lsasquad_sound_command_w );
-READ_HANDLER( lsasquad_sh_sound_command_r );
-WRITE_HANDLER( lsasquad_sh_result_w );
-READ_HANDLER( lsasquad_sound_result_r );
-READ_HANDLER( lsasquad_sound_status_r );
+WRITE8_HANDLER( lsasquad_sh_nmi_disable_w );
+WRITE8_HANDLER( lsasquad_sh_nmi_enable_w );
+WRITE8_HANDLER( lsasquad_sound_command_w );
+READ8_HANDLER( lsasquad_sh_sound_command_r );
+WRITE8_HANDLER( lsasquad_sh_result_w );
+READ8_HANDLER( lsasquad_sound_result_r );
+READ8_HANDLER( lsasquad_sound_status_r );
 
-READ_HANDLER( lsasquad_68705_portA_r );
-WRITE_HANDLER( lsasquad_68705_portA_w );
-WRITE_HANDLER( lsasquad_68705_ddrA_w );
-READ_HANDLER( lsasquad_68705_portB_r );
-WRITE_HANDLER( lsasquad_68705_portB_w );
-WRITE_HANDLER( lsasquad_68705_ddrB_w );
-WRITE_HANDLER( lsasquad_mcu_w );
-READ_HANDLER( lsasquad_mcu_r );
-READ_HANDLER( lsasquad_mcu_status_r );
+READ8_HANDLER( lsasquad_68705_portA_r );
+WRITE8_HANDLER( lsasquad_68705_portA_w );
+WRITE8_HANDLER( lsasquad_68705_ddrA_w );
+READ8_HANDLER( lsasquad_68705_portB_r );
+WRITE8_HANDLER( lsasquad_68705_portB_w );
+WRITE8_HANDLER( lsasquad_68705_ddrB_w );
+WRITE8_HANDLER( lsasquad_mcu_w );
+READ8_HANDLER( lsasquad_mcu_r );
+READ8_HANDLER( lsasquad_mcu_status_r );
 
-READ_HANDLER( daikaiju_sound_status_r );
-READ_HANDLER( daikaiju_sh_sound_command_r );
-READ_HANDLER( daikaiju_mcu_status_r );
+READ8_HANDLER( daikaiju_sound_status_r );
+READ8_HANDLER( daikaiju_sh_sound_command_r );
+READ8_HANDLER( daikaiju_mcu_status_r );
 
 
-WRITE_HANDLER( lsasquad_bankswitch_w )
+WRITE8_HANDLER( lsasquad_bankswitch_w )
 {
-	unsigned char *ROM = memory_region(REGION_CPU1);
-
 	/* bits 0-2 select ROM bank */
-	cpu_setbank(1,&ROM[0x10000 + 0x2000 * (data & 7)]);
+	memory_set_bank(1, data & 7);
 
 	/* bit 3 is zeroed on startup, maybe reset sound CPU */
 
@@ -79,127 +77,90 @@ WRITE_HANDLER( lsasquad_bankswitch_w )
 
 
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x9fff, MRA_BANK1 },
-	{ 0xa000, 0xe5ff, MRA_RAM },
-	{ 0xe800, 0xe800, input_port_0_r },	/* DSWA */
-	{ 0xe801, 0xe801, input_port_1_r },	/* DSWB */
-	{ 0xe802, 0xe802, input_port_2_r },	/* DSWC */
-	{ 0xe803, 0xe803, lsasquad_mcu_status_r },	/* COIN + 68705 status */
-	{ 0xe804, 0xe804, input_port_4_r },	/* IN0 */
-	{ 0xe805, 0xe805, input_port_5_r },	/* IN1 */
-	{ 0xe806, 0xe806, input_port_6_r },	/* START */
-	{ 0xe807, 0xe807, input_port_7_r },	/* SERVICE/TILT */
-	{ 0xec00, 0xec00, lsasquad_sound_result_r },
-	{ 0xec01, 0xec01, lsasquad_sound_status_r },
-	{ 0xee00, 0xee00, lsasquad_mcu_r },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0x9fff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0x9fff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0xa000, 0xe5ff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xa000, 0xbfff) AM_WRITE(MWA8_RAM)	/* SRAM */
+	AM_RANGE(0xc000, 0xdfff) AM_WRITE(MWA8_RAM) AM_BASE(&videoram) AM_SIZE(&videoram_size)	/* SCREEN RAM */
+	AM_RANGE(0xe000, 0xe3ff) AM_WRITE(MWA8_RAM) AM_BASE(&lsasquad_scrollram)	/* SCROLL RAM */
+	AM_RANGE(0xe400, 0xe5ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)	/* OBJECT RAM */
+	AM_RANGE(0xe800, 0xe800) AM_READ(input_port_0_r)	/* DSWA */
+	AM_RANGE(0xe801, 0xe801) AM_READ(input_port_1_r)	/* DSWB */
+	AM_RANGE(0xe802, 0xe802) AM_READ(input_port_2_r)	/* DSWC */
+	AM_RANGE(0xe803, 0xe803) AM_READ(lsasquad_mcu_status_r)	/* COIN + 68705 status */
+	AM_RANGE(0xe804, 0xe804) AM_READ(input_port_4_r)	/* IN0 */
+	AM_RANGE(0xe805, 0xe805) AM_READ(input_port_5_r)	/* IN1 */
+	AM_RANGE(0xe806, 0xe806) AM_READ(input_port_6_r)	/* START */
+	AM_RANGE(0xe807, 0xe807) AM_READ(input_port_7_r)	/* SERVICE/TILT */
+	AM_RANGE(0xea00, 0xea00) AM_WRITE(lsasquad_bankswitch_w)
+	AM_RANGE(0xec00, 0xec00) AM_READWRITE(lsasquad_sound_result_r, lsasquad_sound_command_w)
+	AM_RANGE(0xec01, 0xec01) AM_READ(lsasquad_sound_status_r)
+	AM_RANGE(0xee00, 0xee00) AM_READWRITE(lsasquad_mcu_r, lsasquad_mcu_w)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x9fff, MWA_ROM },
-	{ 0xa000, 0xbfff, MWA_RAM },	/* SRAM */
-	{ 0xc000, 0xdfff, MWA_RAM, &videoram, &videoram_size },	/* SCREEN RAM */
-	{ 0xe000, 0xe3ff, MWA_RAM, &lsasquad_scrollram },	/* SCROLL RAM */
-	{ 0xe400, 0xe5ff, MWA_RAM, &spriteram, &spriteram_size },	/* OBJECT RAM */
-	{ 0xea00, 0xea00, lsasquad_bankswitch_w },
-	{ 0xec00, 0xec00, lsasquad_sound_command_w },
-	{ 0xee00, 0xee00, lsasquad_mcu_w },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM
+	AM_RANGE(0xa000, 0xa000) AM_READWRITE(YM2203_status_port_0_r, YM2203_control_port_0_w)
+	AM_RANGE(0xa001, 0xa001) AM_READWRITE(YM2203_read_port_0_r, YM2203_write_port_0_w)
+	AM_RANGE(0xc000, 0xc000) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0xc001, 0xc001) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0xd000, 0xd000) AM_READWRITE(lsasquad_sh_sound_command_r, lsasquad_sh_result_w)
+	AM_RANGE(0xd400, 0xd400) AM_WRITE(lsasquad_sh_nmi_disable_w)
+	AM_RANGE(0xd800, 0xd800) AM_READWRITE(lsasquad_sound_status_r, lsasquad_sh_nmi_enable_w)
+	AM_RANGE(0xe000, 0xefff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* space for diagnostic ROM? */
+	AM_RANGE(0xd801, 0xdfff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0xa000, 0xa000, YM2203_status_port_0_r },
-	{ 0xa001, 0xa001, YM2203_read_port_0_r },
-	{ 0xd000, 0xd000, lsasquad_sh_sound_command_r },
-	{ 0xd800, 0xd800, lsasquad_sound_status_r },
-	{ 0xe000, 0xefff, MRA_ROM },	/* space for diagnostic ROM? */
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-	{ 0xa000, 0xa000, YM2203_control_port_0_w },
-	{ 0xa001, 0xa001, YM2203_write_port_0_w },
-	{ 0xc000, 0xc000, AY8910_control_port_0_w },
-	{ 0xc001, 0xc001, AY8910_write_port_0_w },
-	{ 0xd000, 0xd000, lsasquad_sh_result_w },
-	{ 0xd400, 0xd400, lsasquad_sh_nmi_disable_w },
-	{ 0xd800, 0xd800, lsasquad_sh_nmi_enable_w },
-	{ 0xe000, 0xefff, MWA_ROM },	/* space for diagnostic ROM? */
-MEMORY_END
-
-static MEMORY_READ_START( m68705_readmem )
-	{ 0x0000, 0x0000, lsasquad_68705_portA_r },
-	{ 0x0001, 0x0001, lsasquad_68705_portB_r },
-	{ 0x0002, 0x0002, lsasquad_mcu_status_r },
-	{ 0x0010, 0x007f, MRA_RAM },
-	{ 0x0080, 0x07ff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( m68705_writemem )
-	{ 0x0000, 0x0000, lsasquad_68705_portA_w },
-	{ 0x0001, 0x0001, lsasquad_68705_portB_w },
-	{ 0x0004, 0x0004, lsasquad_68705_ddrA_w },
-	{ 0x0005, 0x0005, lsasquad_68705_ddrB_w },
-	{ 0x0010, 0x007f, MWA_RAM },
-	{ 0x0080, 0x07ff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( m68705_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0000) AM_READWRITE(lsasquad_68705_portA_r, lsasquad_68705_portA_w)
+	AM_RANGE(0x0001, 0x0001) AM_READWRITE(lsasquad_68705_portB_r, lsasquad_68705_portB_w)
+	AM_RANGE(0x0002, 0x0002) AM_READ(lsasquad_mcu_status_r)
+	AM_RANGE(0x0004, 0x0004) AM_WRITE(lsasquad_68705_ddrA_w)
+	AM_RANGE(0x0005, 0x0005) AM_WRITE(lsasquad_68705_ddrB_w)
+	AM_RANGE(0x0010, 0x007f) AM_RAM
+	AM_RANGE(0x0080, 0x07ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x0003, 0x000f) AM_ROM
+	AM_RANGE(0x0006, 0x000f) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 /* DAIKAIJU */
 
-static MEMORY_READ_START( daikaiju_readmem )
-    { 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x9fff, MRA_BANK1 },
-	{ 0xa000, 0xbfff, MRA_RAM },	/* SRAM */
-	{ 0xc000, 0xdfff, MRA_RAM },	/* SCREEN RAM */
-	{ 0xe000, 0xe3ff, MRA_RAM },	/* SCROLL RAM */
-	{ 0xe400, 0xe7ff, MRA_RAM },	/* OBJECT RAM */
-	{ 0xe800, 0xe800, input_port_0_r },	/* DSWA */
-	{ 0xe801, 0xe801, input_port_1_r },	/* DSWB */
-	{ 0xe803, 0xe803, daikaiju_mcu_status_r },	/* COIN + 68705 status */
-	{ 0xe804, 0xe804, input_port_4_r },	/* IN0 */
-	{ 0xe805, 0xe805, input_port_5_r },	/* IN1 */
-	{ 0xe806, 0xe806, input_port_6_r },	/* START */
-	{ 0xe807, 0xe807, input_port_7_r },	/* SERVICE/TILT */
-	{ 0xec01, 0xec01, lsasquad_sound_status_r },
-	{ 0xee00, 0xee00, lsasquad_mcu_r },
-MEMORY_END
+static ADDRESS_MAP_START( daikaiju_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x9fff) AM_READ(MRA8_BANK1)
+    AM_RANGE(0xa000, 0xbfff) AM_RAM	/* SRAM */
+    AM_RANGE(0xc000, 0xdfff) AM_RAM AM_BASE(&videoram) AM_SIZE(&videoram_size)	/* SCREEN RAM */
+    AM_RANGE(0xe000, 0xe3ff) AM_RAM AM_BASE(&lsasquad_scrollram)	/* SCROLL RAM */
+    AM_RANGE(0xe400, 0xe7ff) AM_RAM AM_BASE(&spriteram) AM_SIZE(&spriteram_size)	/* OBJECT RAM */
+	AM_RANGE(0xe800, 0xe800) AM_READ(input_port_0_r)	/* DSWA */
+	AM_RANGE(0xe801, 0xe801) AM_READ(input_port_1_r)	/* DSWB */
+	AM_RANGE(0xe803, 0xe803) AM_READ(daikaiju_mcu_status_r)	/* COIN + 68705 status */
+	AM_RANGE(0xe804, 0xe804) AM_READ(input_port_4_r)	/* IN0 */
+	AM_RANGE(0xe805, 0xe805) AM_READ(input_port_5_r)	/* IN1 */
+	AM_RANGE(0xe806, 0xe806) AM_READ(input_port_6_r)	/* START */
+	AM_RANGE(0xe807, 0xe807) AM_READ(input_port_7_r)	/* SERVICE/TILT */
+	AM_RANGE(0xea00, 0xea00) AM_WRITE(lsasquad_bankswitch_w)
+	AM_RANGE(0xec00, 0xec00) AM_WRITE(lsasquad_sound_command_w)
+	AM_RANGE(0xec01, 0xec01) AM_READ(lsasquad_sound_status_r)
+    AM_RANGE(0xee00, 0xee00) AM_READWRITE(lsasquad_mcu_r, lsasquad_mcu_w)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( daikaiju_writemem )
-    { 0x0000, 0x7fff, MWA_ROM },
-	{ 0xa000, 0xbfff, MWA_RAM },	/* SRAM */
-	{ 0xc000, 0xdfff, MWA_RAM, &videoram, &videoram_size },	/* SCREEN RAM */
-	{ 0xe000, 0xe3ff, MWA_RAM, &lsasquad_scrollram },	/* SCROLL RAM */
-	{ 0xe400, 0xe7ff, MWA_RAM, &spriteram, &spriteram_size },	/* OBJECT RAM */
-	{ 0xea00, 0xea00, lsasquad_bankswitch_w },
-	{ 0xec00, 0xec00, lsasquad_sound_command_w },
-	{ 0xee00, 0xee00, lsasquad_mcu_w },
-MEMORY_END
-
-static MEMORY_READ_START( daikaiju_sound_readmem )
-    { 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0xa000, 0xa000, YM2203_status_port_0_r },
-	{ 0xa001, 0xa001, YM2203_read_port_0_r },
-	{ 0xd000, 0xd000, daikaiju_sh_sound_command_r },
-	{ 0xd800, 0xd800, daikaiju_sound_status_r },
-	{ 0xe000, 0xefff, MRA_ROM },	/* space for diagnostic ROM? */
-MEMORY_END
-
-static MEMORY_WRITE_START( daikaiju_sound_writemem )
-    { 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-	{ 0xa000, 0xa000, YM2203_control_port_0_w },
-	{ 0xa001, 0xa001, YM2203_write_port_0_w },
-	{ 0xc000, 0xc000, AY8910_control_port_0_w },
-	{ 0xc001, 0xc001, AY8910_write_port_0_w },
-	{ 0xd400, 0xd400, MWA_NOP },
-	{ 0xd800, 0xd800, MWA_NOP },
-	{ 0xdc00, 0xdc00, MWA_NOP },
-	{ 0xe000, 0xefff, MWA_ROM },	/* space for diagnostic ROM? */
-MEMORY_END
+static ADDRESS_MAP_START( daikaiju_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+    AM_RANGE(0x8000, 0x87ff) AM_RAM
+    AM_RANGE(0xa000, 0xa000) AM_READWRITE(YM2203_status_port_0_r, YM2203_control_port_0_w)
+    AM_RANGE(0xa001, 0xa001) AM_READWRITE(YM2203_read_port_0_r, YM2203_write_port_0_w)
+	AM_RANGE(0xc000, 0xc000) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0xc001, 0xc001) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0xd000, 0xd000) AM_READ(daikaiju_sh_sound_command_r)
+	AM_RANGE(0xd400, 0xd400) AM_WRITE(MWA8_NOP)
+    AM_RANGE(0xd800, 0xd800) AM_READWRITE(daikaiju_sound_status_r, MWA8_NOP)
+	AM_RANGE(0xdc00, 0xdc00) AM_WRITE(MWA8_NOP)
+    AM_RANGE(0xe000, 0xefff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* space for diagnostic ROM? */
+ADDRESS_MAP_END
 
 
 
@@ -468,10 +429,10 @@ static struct GfxDecodeInfo gfxdecodeinfo[] =
 
 static void irqhandler(int irq)
 {
-	cpu_set_irq_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
 }
 
-static WRITE_HANDLER( unk )
+static WRITE8_HANDLER( unk )
 {
 
 }
@@ -506,15 +467,15 @@ static MACHINE_DRIVER_START( lsasquad )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 6000000)	/* 6 MHz? */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 4 MHz? */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 								/* IRQs are triggered by the YM2203 */
 	MDRV_CPU_ADD(M68705,4000000/2)	/* ? */
-	MDRV_CPU_MEMORY(m68705_readmem,m68705_writemem)
+	MDRV_CPU_PROGRAM_MAP(m68705_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -541,16 +502,16 @@ static MACHINE_DRIVER_START( daikaiju )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 6000000)
-	MDRV_CPU_MEMORY(daikaiju_readmem, daikaiju_writemem)
+	MDRV_CPU_PROGRAM_MAP(daikaiju_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 3000000)
 	/* audio CPU */
-	MDRV_CPU_MEMORY(daikaiju_sound_readmem, daikaiju_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(daikaiju_sound_map, 0)
 	/* IRQs are triggered by the YM2203 */
 	
 	MDRV_CPU_ADD(M68705,4000000/2)	/* ? */
-	MDRV_CPU_MEMORY(m68705_readmem,m68705_writemem)
+	MDRV_CPU_PROGRAM_MAP(m68705_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -686,6 +647,7 @@ static void init_common(void)
 	   $8000 into rom bank #0 and then continues into the bank so
 	   copy this bank as the CPU bank switching won't catch it */
 	memcpy(&ROM[0x08000], &ROM[0x10000], 0x2000);
+	memory_configure_bank(1, 0, 8, &ROM[0x10000], 0x2000);
 }
 
 /* coin inputs are inverted in storming */

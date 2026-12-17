@@ -37,6 +37,8 @@ static unsigned char palbank[2];
 static int palette_bank;
 
 
+void wiz_driver_register_state(void);
+
 VIDEO_START( wiz )
 {
 	if (video_start_generic())
@@ -47,6 +49,8 @@ VIDEO_START( wiz )
 	state_save_register_int  ("wiz", 0, "flipx",       &flipx);
 	state_save_register_int  ("wiz", 0, "flipy",       &flipy);
 	state_save_register_int  ("wiz", 0, "bgpen",       &bgpen);
+	state_save_register_int  ("wiz", 0, "palette_bank", &palette_bank);
+	wiz_driver_register_state();
 
 	return 0;
 }
@@ -96,7 +100,7 @@ PALETTE_INIT( wiz )
 	}
 }
 
-WRITE_HANDLER( wiz_attributes_w )
+WRITE8_HANDLER( wiz_attributes_w )
 {
 	if ((offset & 1) && wiz_attributesram[offset] != data)
 	{
@@ -112,7 +116,7 @@ WRITE_HANDLER( wiz_attributes_w )
 	wiz_attributesram[offset] = data;
 }
 
-WRITE_HANDLER( wiz_palettebank_w )
+WRITE8_HANDLER( wiz_palettebank_w )
 {
 	if (palbank[offset] != (data & 1))
 	{
@@ -123,12 +127,12 @@ WRITE_HANDLER( wiz_palettebank_w )
 	}
 }
 
-WRITE_HANDLER( wiz_bgcolor_w )
+WRITE8_HANDLER( wiz_bgcolor_w )
 {
 	bgpen = data;
 }
 
-WRITE_HANDLER( wiz_char_bank_select_w )
+WRITE8_HANDLER( wiz_char_bank_select_w )
 {
 	if (char_bank[offset] != (data & 1))
 	{
@@ -137,7 +141,7 @@ WRITE_HANDLER( wiz_char_bank_select_w )
 	}
 }
 
-WRITE_HANDLER( wiz_flipx_w )
+WRITE8_HANDLER( wiz_flipx_w )
 {
     if (flipx != data)
     {
@@ -148,7 +152,7 @@ WRITE_HANDLER( wiz_flipx_w )
 }
 
 
-WRITE_HANDLER( wiz_flipy_w )
+WRITE8_HANDLER( wiz_flipy_w )
 {
     if (flipy != data)
     {

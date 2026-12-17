@@ -9,6 +9,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "machine/tmp68301.h"
 
 data16_t *tmp68301_regs;
@@ -46,7 +47,7 @@ void tmp68301_timer_callback(int i)
 		tmp68301_irq_vector[level]	=	IVNR & 0x00e0;
 		tmp68301_irq_vector[level]	+=	4+i;
 
-		cpu_set_irq_line(0,level,HOLD_LINE);
+		cpunum_set_input_line(0,level,HOLD_LINE);
 	}
 
 	if (TCR & 0x0080)	/* N/1*/
@@ -117,6 +118,9 @@ MACHINE_INIT( tmp68301 )
 		tmp68301_IE[i] = 0;
 
 	cpu_set_irq_callback(0, tmp68301_irq_callback);
+
+	state_save_register_UINT8("tmp68301", 0, "IE", tmp68301_IE, 3);
+	state_save_register_INT32("tmp68301", 0, "irq_vector", (INT32 *)tmp68301_irq_vector, 8);
 }
 
 /* Update the IRQ state based on all possible causes */
@@ -146,7 +150,7 @@ static void update_irq_state(void)
 
 			tmp68301_IE[i] = 0;		/* Interrupts are edge triggerred*/
 
-			cpu_set_irq_line(0,level,HOLD_LINE);
+			cpunum_set_input_line(0,level,HOLD_LINE);
 		}
 	}
 }

@@ -19,6 +19,7 @@
 **************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "cpu/tms32031/tms32031.h"
 #include "cpu/adsp2100/adsp2100.h"
 #include "sndhrdw/dcs.h"
@@ -56,16 +57,34 @@ static data32_t *midvplus_misc;
  *
  *************************************/
 
+static UINT16 bit_index;
+static int xf1_lastval;
+
+static void midvunit_register_state(void)
+{
+	state_save_register_UINT8("midvunit", 0, "cmos_protected", &cmos_protected, 1);
+	state_save_register_UINT16("midvunit", 0, "control_data", &control_data, 1);
+	state_save_register_UINT8("midvunit", 0, "adc_data", &adc_data, 1);
+	state_save_register_UINT8("midvunit", 0, "adc_shift", &adc_shift, 1);
+	state_save_register_UINT16("midvunit", 0, "last_port0", &last_port0, 1);
+	state_save_register_UINT8("midvunit", 0, "shifter_state", &shifter_state, 1);
+	state_save_register_double("midvunit", 0, "timer_rate", &timer_rate, 1);
+	state_save_register_UINT16("midvunit", 0, "bit_index", &bit_index, 1);
+	state_save_register_int("midvunit", 0, "xf1_lastval", &xf1_lastval);
+}
+
 static MACHINE_INIT( midvunit )
 {
 	dcs_reset_w(0);
 	dcs_reset_w(1);
 
-	cpu_setbank(1, memory_region(REGION_USER1));
+	memory_set_bankptr(1, memory_region(REGION_USER1));
 	memcpy(ram_base, memory_region(REGION_USER1), 0x20000*4);
 
 	timer[0] = timer_alloc(NULL);
 	timer[1] = timer_alloc(NULL);
+
+	midvunit_register_state();
 }
 
 
@@ -81,6 +100,8 @@ static MACHINE_INIT( midvplus )
 	timer[1] = timer_alloc(NULL);
 
 	ide_controller_reset(0);
+
+	midvunit_register_state();
 }
 
 
@@ -144,7 +165,7 @@ READ32_HANDLER( midvunit_adc_r )
 
 static void adc_ready(int param)
 {
-	cpu_set_irq_line(0, 3, ASSERT_LINE);
+	cpunum_set_input_line(0, 3, ASSERT_LINE);
 }
 
 
@@ -341,7 +362,6 @@ static WRITE32_HANDLER( crusnwld_serial_data_w )
  *************************************/
 
 /* values from offset 3, 6, and 10 must add up to 0x904752a2 */
-static UINT16 bit_index;
 static UINT32 bit_data[0x10] =
 {
 	0x3017c636,0x3017c636,0x3017c636,0x3017c636,
@@ -461,13 +481,13 @@ static WRITE32_HANDLER( midvplus_misc_w )
 
 static void midvplus_xf1_w(UINT8 val)
 {
-	static int lastval;
+	int lastval = xf1_lastval;
 /*	log_cb(RETRO_LOG_DEBUG, LOGPRE "xf1_w = %d\n", val);*/
 
 	if (lastval && !val)
 		memcpy(ram_base, fastram_base, 0x20000*4);
 
-	lastval = val;
+	xf1_lastval = val;
 }
 
 
@@ -478,97 +498,62 @@ static void midvplus_xf1_w(UINT8 val)
  *
  *************************************/
 
-#define ADDR_RANGE(s,e) ((s)*4), ((e)*4+3)
 
-static MEMORY_READ32_START( vunit_readmem )
-	{ ADDR_RANGE(0x000000, 0x01ffff), MRA32_RAM },
-	{ ADDR_RANGE(0x400000, 0x41ffff), MRA32_RAM },
-	{ ADDR_RANGE(0x808000, 0x80807f), tms32031_control_r },
-	{ ADDR_RANGE(0x809800, 0x809fff), MRA32_RAM },
-	{ ADDR_RANGE(0x900000, 0x97ffff), midvunit_videoram_r },
-	{ ADDR_RANGE(0x980000, 0x980000), midvunit_dma_queue_entries_r },
-	{ ADDR_RANGE(0x980020, 0x980020), midvunit_scanline_r },
-	{ ADDR_RANGE(0x980040, 0x980040), midvunit_page_control_r },
-	{ ADDR_RANGE(0x980080, 0x980080), MRA32_NOP },
-	{ ADDR_RANGE(0x980082, 0x980083), midvunit_dma_trigger_r },
-	{ ADDR_RANGE(0x990000, 0x990000), MRA32_NOP },	/* link PAL (low 4 bits must == 4)*/
-	{ ADDR_RANGE(0x991030, 0x991030), port1_r },
+static ADDRESS_MAP_START( vunit_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x000000, 0x01ffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&ram_base)
+	AM_RANGE(0x400000, 0x41ffff) AM_READWRITE(MRA32_RAM, MWA32_RAM)
+	AM_RANGE(0x600000, 0x600000) AM_WRITE(midvunit_dma_queue_w)
+	AM_RANGE(0x808000, 0x80807f) AM_READWRITE(tms32031_control_r, tms32031_control_w) AM_BASE(&tms32031_control)
+	AM_RANGE(0x809800, 0x809fff) AM_READWRITE(MRA32_RAM, MWA32_RAM)
+	AM_RANGE(0x900000, 0x97ffff) AM_READWRITE(midvunit_videoram_r, midvunit_videoram_w) AM_BASE((data32_t **)&midvunit_videoram)
+	AM_RANGE(0x980000, 0x980000) AM_READ(midvunit_dma_queue_entries_r)
+	AM_RANGE(0x980020, 0x980020) AM_READ(midvunit_scanline_r)
+	AM_RANGE(0x980020, 0x98002b) AM_WRITE(midvunit_video_control_w)
+	AM_RANGE(0x980040, 0x980040) AM_READWRITE(midvunit_page_control_r, midvunit_page_control_w)
+	AM_RANGE(0x980080, 0x980080) AM_READWRITE(MRA32_NOP, MWA32_NOP)
+	AM_RANGE(0x980082, 0x980083) AM_READ(midvunit_dma_trigger_r)
+	AM_RANGE(0x990000, 0x990000) AM_READ(MRA32_NOP)	/* link PAL (low 4 bits must == 4)*/
+	AM_RANGE(0x991030, 0x991030) AM_READ(port1_r)
 /*	{ ADDR_RANGE(0x991050, 0x991050), MRA32_RAM },	*/ /* seems to be another port*/
-	{ ADDR_RANGE(0x991060, 0x991060), port0_r },
-	{ ADDR_RANGE(0x992000, 0x992000), port2_r },
-	{ ADDR_RANGE(0x993000, 0x993000), midvunit_adc_r },
-	{ ADDR_RANGE(0x997000, 0x997000), MRA32_NOP },	/* communications*/
-	{ ADDR_RANGE(0x9c0000, 0x9c1fff), midvunit_cmos_r },
-	{ ADDR_RANGE(0x9e0000, 0x9e7fff), MRA32_RAM },
-	{ ADDR_RANGE(0xa00000, 0xbfffff), midvunit_textureram_r },
-	{ ADDR_RANGE(0xc00000, 0xffffff), MRA32_BANK1 },
-MEMORY_END
-
-
-static MEMORY_WRITE32_START( vunit_writemem )
-	{ ADDR_RANGE(0x000000, 0x01ffff), MWA32_RAM, &ram_base },
-	{ ADDR_RANGE(0x400000, 0x41ffff), MWA32_RAM },
-	{ ADDR_RANGE(0x600000, 0x600000), midvunit_dma_queue_w },
-	{ ADDR_RANGE(0x808000, 0x80807f), tms32031_control_w, &tms32031_control },
-	{ ADDR_RANGE(0x809800, 0x809fff), MWA32_RAM },
-	{ ADDR_RANGE(0x900000, 0x97ffff), midvunit_videoram_w, (data32_t **)&midvunit_videoram },
-	{ ADDR_RANGE(0x980020, 0x98002b), midvunit_video_control_w },
-	{ ADDR_RANGE(0x980040, 0x980040), midvunit_page_control_w },
-	{ ADDR_RANGE(0x980080, 0x980080), MWA32_NOP },
-	{ ADDR_RANGE(0x993000, 0x993000), midvunit_adc_w },
-	{ ADDR_RANGE(0x994000, 0x994000), midvunit_control_w },
-	{ ADDR_RANGE(0x995000, 0x995000), MWA32_NOP },	/* force feedback?*/
-	{ ADDR_RANGE(0x995020, 0x995020), midvunit_cmos_protect_w },
-	{ ADDR_RANGE(0x997000, 0x997000), MWA32_NOP },	/* link communications*/
-	{ ADDR_RANGE(0x9a0000, 0x9a0000), midvunit_sound_w },
-	{ ADDR_RANGE(0x9c0000, 0x9c1fff), midvunit_cmos_w, (data32_t **)&generic_nvram, &generic_nvram_size },
-	{ ADDR_RANGE(0x9e0000, 0x9e7fff), midvunit_paletteram_w, &paletteram32 },
-	{ ADDR_RANGE(0xa00000, 0xbfffff), midvunit_textureram_w, &midvunit_textureram },
-	{ ADDR_RANGE(0xc00000, 0xffffff), MWA32_ROM },
-MEMORY_END
+	AM_RANGE(0x991060, 0x991060) AM_READ(port0_r)
+	AM_RANGE(0x992000, 0x992000) AM_READ(port2_r)
+	AM_RANGE(0x993000, 0x993000) AM_READWRITE(midvunit_adc_r, midvunit_adc_w)
+	AM_RANGE(0x994000, 0x994000) AM_WRITE(midvunit_control_w)
+	AM_RANGE(0x995000, 0x995000) AM_WRITE(MWA32_NOP)	/* force feedback?*/
+	AM_RANGE(0x995020, 0x995020) AM_WRITE(midvunit_cmos_protect_w)
+	AM_RANGE(0x997000, 0x997000) AM_READWRITE(MRA32_NOP, MWA32_NOP)	/* communications*/ /* link communications*/
+	AM_RANGE(0x9a0000, 0x9a0000) AM_WRITE(midvunit_sound_w)
+	AM_RANGE(0x9c0000, 0x9c1fff) AM_READWRITE(midvunit_cmos_r, midvunit_cmos_w) AM_BASE((data32_t **)&generic_nvram) AM_SIZE(&generic_nvram_size)
+	AM_RANGE(0x9e0000, 0x9e7fff) AM_READWRITE(MRA32_RAM, midvunit_paletteram_w) AM_BASE(&paletteram32)
+	AM_RANGE(0xa00000, 0xbfffff) AM_READWRITE(midvunit_textureram_r, midvunit_textureram_w) AM_BASE(&midvunit_textureram)
+	AM_RANGE(0xc00000, 0xffffff) AM_READWRITE(MRA32_BANK1, MWA32_ROM)
+ADDRESS_MAP_END
 
 
 static struct tms32031_config midvplus_config = { 0, NULL, midvplus_xf1_w };
 
-static MEMORY_READ32_START( midvplus_readmem )
-	{ ADDR_RANGE(0x000000, 0x01ffff), MRA32_RAM },
-	{ ADDR_RANGE(0x400000, 0x41ffff), MRA32_RAM },
-	{ ADDR_RANGE(0x808000, 0x80807f), tms32031_control_r },
-	{ ADDR_RANGE(0x809800, 0x809fff), MRA32_RAM },
-	{ ADDR_RANGE(0x900000, 0x97ffff), midvunit_videoram_r },
-	{ ADDR_RANGE(0x980000, 0x980000), midvunit_dma_queue_entries_r },
-	{ ADDR_RANGE(0x980020, 0x980020), midvunit_scanline_r },
-	{ ADDR_RANGE(0x980040, 0x980040), midvunit_page_control_r },
-	{ ADDR_RANGE(0x980080, 0x980080), MRA32_NOP },
-	{ ADDR_RANGE(0x980082, 0x980083), midvunit_dma_trigger_r },
-	{ ADDR_RANGE(0x990000, 0x99000f), midway_ioasic_r },
-	{ ADDR_RANGE(0x9a0000, 0x9a0007), midway_ide_asic_r },
-	{ ADDR_RANGE(0x9c0000, 0x9c7fff), MRA32_RAM },
-	{ ADDR_RANGE(0x9d0000, 0x9d000f), midvplus_misc_r },
-	{ ADDR_RANGE(0xa00000, 0xbfffff), midvunit_textureram_r },
-	{ ADDR_RANGE(0xc00000, 0xcfffff), MRA32_RAM },
-MEMORY_END
-
-
-static MEMORY_WRITE32_START( midvplus_writemem )
-	{ ADDR_RANGE(0x000000, 0x01ffff), MWA32_RAM, &ram_base },
-	{ ADDR_RANGE(0x400000, 0x41ffff), MWA32_RAM, &fastram_base },
-	{ ADDR_RANGE(0x600000, 0x600000), midvunit_dma_queue_w },
-	{ ADDR_RANGE(0x808000, 0x80807f), tms32031_control_w, &tms32031_control },
-	{ ADDR_RANGE(0x809800, 0x809fff), MWA32_RAM },
-	{ ADDR_RANGE(0x900000, 0x97ffff), midvunit_videoram_w, (data32_t **)&midvunit_videoram },
-	{ ADDR_RANGE(0x980020, 0x98002b), midvunit_video_control_w },
-	{ ADDR_RANGE(0x980040, 0x980040), midvunit_page_control_w },
-	{ ADDR_RANGE(0x980080, 0x980080), MWA32_NOP },
-	{ ADDR_RANGE(0x990000, 0x99000f), midway_ioasic_w },
-	{ ADDR_RANGE(0x994000, 0x994000), midvunit_control_w },
-	{ ADDR_RANGE(0x995020, 0x995020), midvunit_cmos_protect_w },
-	{ ADDR_RANGE(0x9a0000, 0x9a0007), midway_ide_asic_w },
-	{ ADDR_RANGE(0x9c0000, 0x9c7fff), midvunit_paletteram_w, &paletteram32 },
-	{ ADDR_RANGE(0x9d0000, 0x9d000f), midvplus_misc_w, &midvplus_misc },
-	{ ADDR_RANGE(0xa00000, 0xbfffff), midvunit_textureram_w, &midvunit_textureram },
-	{ ADDR_RANGE(0xc00000, 0xcfffff), MWA32_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( midvplus_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x000000, 0x01ffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&ram_base)
+	AM_RANGE(0x400000, 0x41ffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&fastram_base)
+	AM_RANGE(0x600000, 0x600000) AM_WRITE(midvunit_dma_queue_w)
+	AM_RANGE(0x808000, 0x80807f) AM_READWRITE(tms32031_control_r, tms32031_control_w) AM_BASE(&tms32031_control)
+	AM_RANGE(0x809800, 0x809fff) AM_READWRITE(MRA32_RAM, MWA32_RAM)
+	AM_RANGE(0x900000, 0x97ffff) AM_READWRITE(midvunit_videoram_r, midvunit_videoram_w) AM_BASE((data32_t **)&midvunit_videoram)
+	AM_RANGE(0x980000, 0x980000) AM_READ(midvunit_dma_queue_entries_r)
+	AM_RANGE(0x980020, 0x980020) AM_READ(midvunit_scanline_r)
+	AM_RANGE(0x980020, 0x98002b) AM_WRITE(midvunit_video_control_w)
+	AM_RANGE(0x980040, 0x980040) AM_READWRITE(midvunit_page_control_r, midvunit_page_control_w)
+	AM_RANGE(0x980080, 0x980080) AM_READWRITE(MRA32_NOP, MWA32_NOP)
+	AM_RANGE(0x980082, 0x980083) AM_READ(midvunit_dma_trigger_r)
+	AM_RANGE(0x990000, 0x99000f) AM_READWRITE(midway_ioasic_r, midway_ioasic_w)
+	AM_RANGE(0x994000, 0x994000) AM_WRITE(midvunit_control_w)
+	AM_RANGE(0x995020, 0x995020) AM_WRITE(midvunit_cmos_protect_w)
+	AM_RANGE(0x9a0000, 0x9a0007) AM_READWRITE(midway_ide_asic_r, midway_ide_asic_w)
+	AM_RANGE(0x9c0000, 0x9c7fff) AM_READWRITE(MRA32_RAM, midvunit_paletteram_w) AM_BASE(&paletteram32)
+	AM_RANGE(0x9d0000, 0x9d000f) AM_READWRITE(midvplus_misc_r, midvplus_misc_w) AM_BASE(&midvplus_misc)
+	AM_RANGE(0xa00000, 0xbfffff) AM_READWRITE(midvunit_textureram_r, midvunit_textureram_w) AM_BASE(&midvunit_textureram)
+	AM_RANGE(0xc00000, 0xcfffff) AM_READWRITE(MRA32_RAM, MWA32_RAM)
+ADDRESS_MAP_END
 
 
 
@@ -1034,7 +1019,7 @@ MACHINE_DRIVER_START( midvcommon )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("main", TMS32031, 50000000)
-	MDRV_CPU_MEMORY(vunit_readmem,vunit_writemem)
+	MDRV_CPU_PROGRAM_MAP(vunit_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(57)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -1067,7 +1052,7 @@ MACHINE_DRIVER_START( midvplus )
 	/* basic machine hardware */
 	MDRV_CPU_MODIFY("main")
 	MDRV_CPU_CONFIG(midvplus_config)
-	MDRV_CPU_MEMORY(midvplus_readmem,midvplus_writemem)
+	MDRV_CPU_PROGRAM_MAP(midvplus_map, 0)
 
 	MDRV_MACHINE_INIT(midvplus)
 	MDRV_NVRAM_HANDLER(midway_serial_pic2)
@@ -1362,7 +1347,7 @@ static void init_crusnusa_common(offs_t speedup)
 	adc_shift = 24;
 
 	/* speedups */
-	generic_speedup = install_mem_read32_handler(0, ADDR_RANGE(speedup, speedup + 1), generic_speedup_r);
+	generic_speedup = memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, speedup, speedup + 1, 0, 0, generic_speedup_r);
 }
 static DRIVER_INIT( crusnusa ) { init_crusnusa_common(0xc93e); }
 static DRIVER_INIT( crusnu40 ) { init_crusnusa_common(0xc957); }
@@ -1375,21 +1360,21 @@ static void init_crusnwld_common(offs_t speedup)
 	adc_shift = 16;
 
 	/* control register is different */
-	install_mem_write32_handler(0, ADDR_RANGE(0x994000, 0x994000), crusnwld_control_w);
+	memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0x994000, 0x994000, 0, 0, crusnwld_control_w);
 
 	/* valid values are 450 or 460 */
 	midway_serial_pic_init(450);
-	install_mem_read32_handler(0, ADDR_RANGE(0x991030, 0x991030), offroadc_serial_status_r);
-	install_mem_read32_handler(0, ADDR_RANGE(0x996000, 0x996000), offroadc_serial_data_r);
-	install_mem_write32_handler(0, ADDR_RANGE(0x996000, 0x996000), offroadc_serial_data_w);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x991030, 0x991030, 0, 0, offroadc_serial_status_r);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x996000, 0x996000, 0, 0, offroadc_serial_data_r);
+	memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0x996000, 0x996000, 0, 0, offroadc_serial_data_w);
 
 	/* install strange protection device */
-	install_mem_read32_handler(0, ADDR_RANGE(0x9d0000, 0x9d1fff), bit_data_r);
-	install_mem_write32_handler(0, ADDR_RANGE(0x9d0000, 0x9d0000), bit_reset_w);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x9d0000, 0x9d1fff, 0, 0, bit_data_r);
+	memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0x9d0000, 0x9d0000, 0, 0, bit_reset_w);
 
 	/* speedups */
 	if (speedup)
-		generic_speedup = install_mem_read32_handler(0, ADDR_RANGE(speedup, speedup + 1), generic_speedup_r);
+		generic_speedup = memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, speedup, speedup + 1, 0, 0, generic_speedup_r);
 }
 static DRIVER_INIT( crusnwld ) { init_crusnwld_common(0xd4c0); }
 static DRIVER_INIT( crusnw20 ) { init_crusnwld_common(0xd49c); }
@@ -1402,16 +1387,16 @@ static DRIVER_INIT( offroadc )
 	adc_shift = 16;
 
 	/* control register is different */
-	install_mem_write32_handler(0, ADDR_RANGE(0x994000, 0x994000), crusnwld_control_w);
+	memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0x994000, 0x994000, 0, 0, crusnwld_control_w);
 
 	/* valid values are 230 or 234 */
 	midway_serial_pic2_init(230, 94);
-	install_mem_read32_handler(0, ADDR_RANGE(0x991030, 0x991030), offroadc_serial_status_r);
-	install_mem_read32_handler(0, ADDR_RANGE(0x996000, 0x996000), offroadc_serial_data_r);
-	install_mem_write32_handler(0, ADDR_RANGE(0x996000, 0x996000), offroadc_serial_data_w);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x991030, 0x991030, 0, 0, offroadc_serial_status_r);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x996000, 0x996000, 0, 0, offroadc_serial_data_r);
+	memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0x996000, 0x996000, 0, 0, offroadc_serial_data_w);
 
 	/* speedups */
-	generic_speedup = install_mem_read32_handler(0, ADDR_RANGE(0x195aa, 0x195aa), generic_speedup_r);
+	generic_speedup = memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x195aa, 0x195aa, 0, 0, generic_speedup_r);
 }
 
 
@@ -1442,7 +1427,7 @@ static DRIVER_INIT( wargods )
 	midway_serial_pic2_set_default_nvram(default_nvram);
 
 	/* speedups */
-	generic_speedup = install_mem_read32_handler(0, ADDR_RANGE(0x2f4c, 0x2f4c), generic_speedup_r);
+	generic_speedup = memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x2f4c, 0x2f4c, 0, 0, generic_speedup_r);
 }
 
 

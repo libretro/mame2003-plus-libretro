@@ -1,4 +1,5 @@
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 
@@ -12,11 +13,24 @@ static int ra_flipy = 0;
 static int ra_flipx = 0;
 static int ra_spritebank =0 ;
 
+void rollrace_video_register_state(void)
+{
+	state_save_register_INT32("rollrace", 0, "charbank", (INT32 *)ra_charbank, 2);
+	state_save_register_int("rollrace", 0, "bkgpage", &ra_bkgpage);
+	state_save_register_int("rollrace", 0, "bkgflip", &ra_bkgflip);
+	state_save_register_int("rollrace", 0, "chrbank", &ra_chrbank);
+	state_save_register_int("rollrace", 0, "bkgpen", &ra_bkgpen);
+	state_save_register_int("rollrace", 0, "bkgcol", &ra_bkgcol);
+	state_save_register_int("rollrace", 0, "flipy", &ra_flipy);
+	state_save_register_int("rollrace", 0, "flipx", &ra_flipx);
+	state_save_register_int("rollrace", 0, "spritebank", &ra_spritebank);
+}
+
 #define	RA_FGCHAR_BASE 	0
 #define RA_BGCHAR_BASE 	4
 #define RA_SP_BASE	5
 
-WRITE_HANDLER( rollrace_charbank_w)
+WRITE8_HANDLER( rollrace_charbank_w)
 {
 
 	ra_charbank[offset&1] = data;
@@ -24,17 +38,17 @@ WRITE_HANDLER( rollrace_charbank_w)
 }
 
 
-WRITE_HANDLER( rollrace_bkgpen_w)
+WRITE8_HANDLER( rollrace_bkgpen_w)
 {
 	ra_bkgpen = data;
 }
 
-WRITE_HANDLER(rollrace_spritebank_w)
+WRITE8_HANDLER(rollrace_spritebank_w)
 {
 	ra_spritebank = data;
 }
 
-WRITE_HANDLER(rollrace_backgroundpage_w)
+WRITE8_HANDLER(rollrace_backgroundpage_w)
 {
 
 	ra_bkgpage = data & 0x1f;
@@ -43,17 +57,17 @@ WRITE_HANDLER(rollrace_backgroundpage_w)
 	/* 0x80 flip vertical */
 }
 
-WRITE_HANDLER( rollrace_backgroundcolor_w )
+WRITE8_HANDLER( rollrace_backgroundcolor_w )
 {
 	ra_bkgcol = data;
 }
 
-WRITE_HANDLER( rollrace_flipy_w )
+WRITE8_HANDLER( rollrace_flipy_w )
 {
 	ra_flipy = data & 0x01;
 }
 
-WRITE_HANDLER( rollrace_flipx_w )
+WRITE8_HANDLER( rollrace_flipx_w )
 {
 	ra_flipx = data & 0x01;
 }

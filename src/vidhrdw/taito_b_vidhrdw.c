@@ -1,4 +1,5 @@
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 data16_t *taitob_scroll;
@@ -176,6 +177,44 @@ static void get_tx_tile_info(int tile_index)
 }
 
 
+void taitob_driver_register_state(void);
+
+static void taitob_video_postload(void)
+{
+	tilemap_set_flip(ALL_TILEMAPS, (video_control & 0x10) ? (TILEMAP_FLIPX | TILEMAP_FLIPY) : 0 );
+
+	if (pixel_bitmap)
+	{
+		int offset;
+		for (offset = 0; offset < 0x80000/2; offset++)
+		{
+			int sy = offset >> 9;
+			int sx = offset & 0x1ff;
+			pen_t pen = Machine->pens[b_fg_color_base * 16 + (taitob_pixelram[offset] & 0xff)];
+			if (sy >= 512)
+				break;
+			plot_pixel(pixel_bitmap, 2*sx,   sy, pen);
+			plot_pixel(pixel_bitmap, 2*sx+1, sy, pen);
+		}
+	}
+}
+
+static void taitob_video_register_state(void)
+{
+	state_save_register_INT32("taitob_vid", 0, "bg_rambank", (INT32 *)bg_rambank, 2);
+	state_save_register_INT32("taitob_vid", 0, "fg_rambank", (INT32 *)fg_rambank, 2);
+	state_save_register_int("taitob_vid", 0, "tx_rambank", &tx_rambank);
+	state_save_register_UINT16("taitob_vid", 0, "pixel_scroll", pixel_scroll, 2);
+	state_save_register_int("taitob_vid", 0, "pixel_init", &pixel_init);
+	state_save_register_int("taitob_vid", 0, "framebuffer_page", &framebuffer_page);
+	state_save_register_UINT8("taitob_vid", 0, "video_control", &video_control, 1);
+	state_save_register_UINT16("taitob_vid", 0, "TC0180VCU_ctrl", TC0180VCU_ctrl, 0x10);
+	state_save_register_bitmap("taitob_vid", 0, "framebuffer0", framebuffer[0]);
+	state_save_register_bitmap("taitob_vid", 0, "framebuffer1", framebuffer[1]);
+	state_save_register_func_postload(taitob_video_postload);
+	taitob_driver_register_state();
+}
+
 static VIDEO_START( taitob_core )
 {
 	framebuffer[0] = auto_bitmap_alloc(512,256);
@@ -196,6 +235,7 @@ static VIDEO_START( taitob_core )
 	tilemap_set_scrolldx(fg_tilemap,0,24*8);
 	tilemap_set_scrolldx(tx_tilemap,0,24*8);
 
+	taitob_video_register_state();
 	return 0;
 }
 

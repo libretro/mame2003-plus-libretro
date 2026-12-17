@@ -56,16 +56,16 @@ Sound :
 VIDEO_START( 4enraya );
 VIDEO_UPDATE( 4enraya );
 
-WRITE_HANDLER( fenraya_videoram_w );
+WRITE8_HANDLER( fenraya_videoram_w );
 
 static int soundlatch;
 
-static WRITE_HANDLER( sound_data_w )
+static WRITE8_HANDLER( sound_data_w )
 {
 	soundlatch = data;
 }
 
-static WRITE_HANDLER( sound_control_w )
+static WRITE8_HANDLER( sound_control_w )
 {
 	static int last;
 	if ((last & 0x04) == 0x04 && (data & 0x4) == 0x00)
@@ -78,28 +78,21 @@ static WRITE_HANDLER( sound_control_w )
 	last=data;
 }
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0xbfff, MRA_ROM },
-	{ 0xc000, 0xcfff, MRA_RAM },
-	{ 0xd000, 0xffff, MRA_NOP },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xcfff) AM_RAM
+	AM_RANGE(0xd000, 0xffff) AM_READ(MRA8_NOP)
+	AM_RANGE(0xd000, 0xdfff) AM_WRITE(fenraya_videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xcfff, MWA_RAM },
-	{ 0xd000, 0xdfff, fenraya_videoram_w, &videoram, &videoram_size },
-MEMORY_END
-
-static PORT_READ_START( readport )
-	{ 0x00, 0x00, input_port_0_r },
-	{ 0x01, 0x01, input_port_1_r },
-	{ 0x02, 0x02, input_port_2_r },
-PORT_END
-
-static PORT_WRITE_START( writeport )
-	{ 0x23, 0x23, sound_data_w },
-	{ 0x33, 0x33, sound_control_w },
-PORT_END
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READ(input_port_0_r)
+	AM_RANGE(0x01, 0x01) AM_READ(input_port_1_r)
+	AM_RANGE(0x02, 0x02) AM_READ(input_port_2_r)
+	AM_RANGE(0x23, 0x23) AM_WRITE(sound_data_w)
+	AM_RANGE(0x33, 0x33) AM_WRITE(sound_control_w)
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( 4enraya )
@@ -182,8 +175,8 @@ static MACHINE_DRIVER_START( 4enraya )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80,8000000/2)
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,4)
 
 	MDRV_FRAMES_PER_SECOND(60)

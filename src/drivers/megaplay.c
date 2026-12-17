@@ -74,7 +74,7 @@ static INTERRUPT_GEN( megaplay_bios_irq )
 			hintpending = 1;
 
 			if  ((segae_vdp_regs[0][0] & 0x10)) {
-				cpu_set_irq_line(2, 0, HOLD_LINE);
+				cpunum_set_input_line(2, 0, HOLD_LINE);
 				return;
 			}
 
@@ -87,7 +87,7 @@ static INTERRUPT_GEN( megaplay_bios_irq )
 		hintcount = segae_vdp_regs[0][10];
 
 		if ( (sline<0xe0) && (vintpending) ) {
-			cpu_set_irq_line(2, 0, HOLD_LINE);
+			cpunum_set_input_line(2, 0, HOLD_LINE);
 		}
 	}
 
@@ -301,12 +301,12 @@ READ16_HANDLER ( megaplay_genesis_io_r )
 }
 
 
-static READ_HANDLER( megaplay_bios_banksel_r )
+static READ8_HANDLER( megaplay_bios_banksel_r )
 {
 	return bios_bank;
 }
 
-static WRITE_HANDLER( megaplay_bios_banksel_w )
+static WRITE8_HANDLER( megaplay_bios_banksel_w )
 {
 /*	Multi-slot note:
 	Bits 0 and 1 appear to determine the selected game slot.
@@ -318,12 +318,12 @@ static WRITE_HANDLER( megaplay_bios_banksel_w )
 /*	log_cb(RETRO_LOG_DEBUG, LOGPRE "BIOS: ROM bank %i selected [0x%02x]\n",bios_bank >> 6, data); */
 }
 
-static READ_HANDLER( megaplay_bios_gamesel_r )
+static READ8_HANDLER( megaplay_bios_gamesel_r )
 {
 	return bios_6403;
 }
 
-static WRITE_HANDLER( megaplay_bios_gamesel_w )
+static WRITE8_HANDLER( megaplay_bios_gamesel_w )
 {
 	bios_6403 = data;
 
@@ -331,7 +331,7 @@ static WRITE_HANDLER( megaplay_bios_gamesel_w )
 	bios_mode = data & 0x10;
 }
 
-static READ_HANDLER( bank_r )
+static READ8_HANDLER( bank_r )
 {
 	data8_t* bank = memory_region(REGION_CPU3);
 	data8_t* game = memory_region(REGION_CPU1);
@@ -367,7 +367,7 @@ static READ_HANDLER( bank_r )
 	}
 }
 
-static WRITE_HANDLER ( bank_w )
+static WRITE8_HANDLER ( bank_w )
 {
 	if(game_banksel == 0x142) /* Genesis I/O*/
 		genesis_io_w((offset/2) & 0x1f, data, 0xffff);
@@ -381,42 +381,42 @@ static WRITE_HANDLER ( bank_w )
 }
 
 
-static READ_HANDLER( megaplay_bios_6402_r )
+static READ8_HANDLER( megaplay_bios_6402_r )
 {
 	return genesis_io_ram[3];/* & 0xfe; */
 /*	return bios_6402; & 0xfe;*/
 }
 
-static WRITE_HANDLER( megaplay_bios_6402_w )
+static WRITE8_HANDLER( megaplay_bios_6402_w )
 {
 	genesis_io_ram[3] = (genesis_io_ram[3] & 0x07) | ((data & 0x70) >> 1);
 /*	bios_6402 = (data >> 4) & 0x07; */
 /*	log_cb(RETRO_LOG_DEBUG, LOGPRE "BIOS: 0x6402 write: 0x%02x\n",data); */
 }
 
-static READ_HANDLER( megaplay_bios_6404_r )
+static READ8_HANDLER( megaplay_bios_6404_r )
 {
 /*	log_cb(RETRO_LOG_DEBUG, LOGPRE "BIOS: 0x6404 read: returned 0x%02x\n",bios_6404 | (bios_6403 & 0x10) >> 4); */
 	return (bios_6404 & 0xfe) | ((bios_6403 & 0x10) >> 4);
 /*	return bios_6404 | (bios_6403 & 0x10) >> 4; */
 }
 
-static WRITE_HANDLER( megaplay_bios_6404_w )
+static WRITE8_HANDLER( megaplay_bios_6404_w )
 {
 	if(((bios_6404 & 0x0c) == 0x00) && ((data & 0x0c) == 0x0c))
-		cpu_set_reset_line(0, PULSE_LINE);
+		cpunum_set_input_line(0, INPUT_LINE_RESET, PULSE_LINE);
 	bios_6404 = data;
 
 /*	log_cb(RETRO_LOG_DEBUG, LOGPRE "BIOS: 0x6404 write: 0x%02x\n",data); */
 }
 
-static READ_HANDLER( megaplay_bios_6204_r )
+static READ8_HANDLER( megaplay_bios_6204_r )
 {
 	return (genesis_io_ram[3]);
 /*	return (bios_width & 0xf8) + (bios_6204 & 0x07); */
 }
 
-static WRITE_HANDLER( megaplay_bios_width_w )
+static WRITE8_HANDLER( megaplay_bios_width_w )
 {
 	bios_width = data;
 	genesis_io_ram[3] = (genesis_io_ram[3] & 0x07) | ((data & 0xf8));
@@ -424,7 +424,7 @@ static WRITE_HANDLER( megaplay_bios_width_w )
 /*	log_cb(RETRO_LOG_DEBUG, LOGPRE "BIOS: 0x6204 - Width write: %02x\n",data); */
 }
 
-static READ_HANDLER( megaplay_bios_6600_r )
+static READ8_HANDLER( megaplay_bios_6600_r )
 {
 /*	Multi-slot note:
 	0x6600 appears to be used to check for extra slots being used.
@@ -435,13 +435,13 @@ static READ_HANDLER( megaplay_bios_6600_r )
 	return bios_6600;/* & 0xfe; */
 }
 
-static WRITE_HANDLER( megaplay_bios_6600_w )
+static WRITE8_HANDLER( megaplay_bios_6600_w )
 {
 	bios_6600 = data;
 /*	log_cb(RETRO_LOG_DEBUG, LOGPRE "BIOS: 0x6600 write: 0x%02x\n",data); */
 }
 
-static WRITE_HANDLER( megaplay_game_w )
+static WRITE8_HANDLER( megaplay_game_w )
 {
 	if(readpos == 1)
 		game_banksel = 0;
@@ -461,86 +461,57 @@ static WRITE_HANDLER( megaplay_game_w )
 	Memory maps
 ******************************************************************************/
 
-static MEMORY_READ16_START( megaplay_genesis_readmem )
-	{ 0x000000, 0x3fffff, MRA16_ROM },					/* Cartridge Program Rom */
-	{ 0xa10000, 0xa1001f, megaplay_genesis_io_r },				/* Genesis Input */
-	{ 0xa11000, 0xa11203, genesis_ctrl_r },
-	{ 0xa00000, 0xa0ffff, megaplay_68k_to_z80_r },
-	{ 0xc00000, 0xc0001f, segavdp_r },				/* VDP Access */
-	{ 0xfe0000, 0xfeffff, MRA16_BANK3 },				/* Main Ram */
-	{ 0xff0000, 0xffffff, MRA16_RAM },					/* Main Ram */
-MEMORY_END
+static ADDRESS_MAP_START( megaplay_genesis_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x3fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* Cartridge Program Rom */
+	AM_RANGE(0xa10000, 0xa1001f) AM_READWRITE(megaplay_genesis_io_r, genesis_io_w) AM_BASE(&genesis_io_ram)	/* Genesis Input */
+	AM_RANGE(0xa11000, 0xa11203) AM_READWRITE(genesis_ctrl_r, genesis_ctrl_w)
+	AM_RANGE(0xa00000, 0xa0ffff) AM_READWRITE(megaplay_68k_to_z80_r, megaplay_68k_to_z80_w) AM_BASE(&ic36_ram)	/* ok.?? */
+	AM_RANGE(0xc00000, 0xc0001f) AM_READ(segavdp_r)				/* VDP Access */
+	AM_RANGE(0xc00000, 0xc0000f) AM_WRITE(segavdp_w)				/* VDP Access */
+	AM_RANGE(0xc00010, 0xc00017) AM_WRITE(sn76489_w)					/* SN76489 Access */
+	AM_RANGE(0xfe0000, 0xfeffff) AM_READWRITE(MRA16_BANK3, MWA16_BANK3)	/* Main Ram */
+	AM_RANGE(0xff0000, 0xffffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&genesis_68k_ram)	/* Main Ram */
+ADDRESS_MAP_END
 
-static MEMORY_WRITE16_START( megaplay_genesis_writemem )
-	{ 0x000000, 0x3fffff, MWA16_ROM },					/* Cartridge Program Rom */
-	{ 0xa10000, 0xa1001f, genesis_io_w, &genesis_io_ram },				/* Genesis Input */
-	{ 0xa11000, 0xa11203, genesis_ctrl_w },
-	{ 0xa00000, 0xa0ffff, megaplay_68k_to_z80_w, &ic36_ram }, /* ok.?? */
-	{ 0xc00000, 0xc0000f, segavdp_w },				/* VDP Access */
-	{ 0xc00010, 0xc00017, sn76489_w },					/* SN76489 Access */
-	{ 0xfe0000, 0xfeffff, MWA16_BANK3 },				/* Main Ram */
-	{ 0xff0000, 0xffffff, MWA16_RAM, &genesis_68k_ram },/* Main Ram */
-MEMORY_END
-
-static MEMORY_READ_START( megaplay_z80_readmem )
-	{ 0x0000, 0x1fff, MRA_BANK1 },
- 	{ 0x2000, 0x3fff, MRA_BANK2 },
-	{ 0x4000, 0x7fff, genesis_z80_r },
-	{ 0x8000, 0xffff, genesis_z80_bank_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( megaplay_z80_writemem )
-	{ 0x0000, 0x1fff, MWA_BANK1, &genesis_z80_ram },
- 	{ 0x2000, 0x3fff, MWA_BANK2 },
-	{ 0x4000, 0x7fff, genesis_z80_w },
+static ADDRESS_MAP_START( megaplay_z80_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_BANK1, MWA8_BANK1) AM_BASE(&genesis_z80_ram)
+	AM_RANGE(0x2000, 0x3fff) AM_READWRITE(MRA8_BANK2, MWA8_BANK2)
+	AM_RANGE(0x4000, 0x7fff) AM_READWRITE(genesis_z80_r, genesis_z80_w)
+	AM_RANGE(0x8000, 0xffff) AM_READ(genesis_z80_bank_r)
  /*	{ 0x8000, 0xffff, genesis_z80_bank_w }, */
-MEMORY_END
+	AM_RANGE(0x8000, 0xffff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START(megaplay_bios_readmem)
- 	{ 0x0000, 0x3fff, MRA_ROM },
-	{ 0x4000, 0x4fff, MRA_RAM },
-	{ 0x5000, 0x5fff, MRA_RAM },
-	{ 0x6200, 0x6200, input_port_7_r },
-	{ 0x6201, 0x6201, input_port_8_r },
-	{ 0x6400, 0x6400, input_port_5_r },
-	{ 0x6401, 0x6401, input_port_6_r },
-	{ 0x6204, 0x6204, megaplay_bios_6204_r },
-	{ 0x6203, 0x6203, megaplay_bios_banksel_r },
-	{ 0x6402, 0x6402, megaplay_bios_6402_r },
-	{ 0x6403, 0x6403, megaplay_bios_gamesel_r },
-	{ 0x6404, 0x6404, megaplay_bios_6404_r },
-	{ 0x6600, 0x6600, megaplay_bios_6600_r },
-	{ 0x6800, 0x77ff, MRA_RAM },
-	{ 0x8000, 0xffff, bank_r },
-MEMORY_END
+static ADDRESS_MAP_START( megaplay_bios_map, ADDRESS_SPACE_PROGRAM, 8 )
+ 	AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ 	AM_RANGE(0x4000, 0x4fff) AM_RAM
+ 	AM_RANGE(0x5000, 0x5fff) AM_RAM
+	AM_RANGE(0x6000, 0x6000) AM_WRITE(megaplay_game_w)
+	AM_RANGE(0x6200, 0x6200) AM_READ(input_port_7_r)
+	AM_RANGE(0x6201, 0x6201) AM_READ(input_port_8_r)
+	AM_RANGE(0x6400, 0x6400) AM_READ(input_port_5_r)
+	AM_RANGE(0x6401, 0x6401) AM_READ(input_port_6_r)
+	AM_RANGE(0x6204, 0x6204) AM_READ(megaplay_bios_6204_r)
+ 	AM_RANGE(0x6203, 0x6203) AM_READWRITE(megaplay_bios_banksel_r, megaplay_bios_banksel_w)
+	AM_RANGE(0x6204, 0x6204) AM_WRITE(megaplay_bios_width_w)
+ 	AM_RANGE(0x6402, 0x6402) AM_READWRITE(megaplay_bios_6402_r, megaplay_bios_6402_w)
+ 	AM_RANGE(0x6403, 0x6403) AM_READWRITE(megaplay_bios_gamesel_r, megaplay_bios_gamesel_w)
+ 	AM_RANGE(0x6404, 0x6404) AM_READWRITE(megaplay_bios_6404_r, megaplay_bios_6404_w)
+ 	AM_RANGE(0x6600, 0x6600) AM_READWRITE(megaplay_bios_6600_r, megaplay_bios_6600_w)
+	AM_RANGE(0x6001, 0x67ff) AM_WRITE(MWA8_RAM)
+ 	AM_RANGE(0x6800, 0x77ff) AM_RAM AM_BASE(&ic3_ram)
+ 	AM_RANGE(0x8000, 0xffff) AM_READWRITE(bank_r, bank_w)
+ 	AM_RANGE(0x6202, 0x6202) AM_ROM
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START(megaplay_bios_writemem)
-	{ 0x0000, 0x3fff, MWA_ROM },
-	{ 0x4000, 0x4fff, MWA_RAM },
-	{ 0x5000, 0x5fff, MWA_RAM },
-	{ 0x6000, 0x6000, megaplay_game_w },
-	{ 0x6203, 0x6203, megaplay_bios_banksel_w },
-	{ 0x6204, 0x6204, megaplay_bios_width_w },
-	{ 0x6402, 0x6402, megaplay_bios_6402_w },
-	{ 0x6403, 0x6403, megaplay_bios_gamesel_w },
-	{ 0x6404, 0x6404, megaplay_bios_6404_w },
-	{ 0x6600, 0x6600, megaplay_bios_6600_w },
-	{ 0x6001, 0x67ff, MWA_RAM },
-	{ 0x6800, 0x77ff, MWA_RAM, &ic3_ram },
-	{ 0x8000, 0xffff, bank_w },
-MEMORY_END
-
-static PORT_READ_START( megaplay_bios_readport )
+static ADDRESS_MAP_START( megaplay_bios_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+/*	{ 0x3f, 0x3f, megatech_bios_port_ctrl_w },*/
+	AM_RANGE(0x7f, 0x7f) AM_WRITE(SN76496_1_w)	/* SN76489 */
 /*	{ 0xdc, 0xdc, megatech_bios_port_dc_r },  */ /* player inputs*/
 /*	{ 0xdd, 0xdd, megatech_bios_port_dd_r },  */ /* other player 2 inputs*/
-	{ 0xbe, 0xbf, megatech_bios_port_be_bf_r },			/* VDP */
-PORT_END
-
-static PORT_WRITE_START( megaplay_bios_writeport )
-/*	{ 0x3f, 0x3f, megatech_bios_port_ctrl_w },*/
-	{ 0x7f, 0x7f, SN76496_1_w },	/* SN76489 */
-	{ 0xbe, 0xbf, megatech_bios_port_be_bf_w },			/* VDP */
-PORT_END
+	AM_RANGE(0xbe, 0xbf) AM_READWRITE(megatech_bios_port_be_bf_r, megatech_bios_port_be_bf_w)	/* VDP */
+ADDRESS_MAP_END
 
 /******************************************************************************
 	Machine init
@@ -551,9 +522,9 @@ static MACHINE_INIT( megaplay )
 /*	unsigned char* ram = memory_region(REGION_CPU3); */
 
 	/* mirroring of ram etc. */
-	cpu_setbank(1, &genesis_z80_ram[0]);
-	cpu_setbank(2, &ic36_ram[0]);
-	cpu_setbank(3, &genesis_68k_ram[0]);
+	memory_set_bankptr(1, &genesis_z80_ram[0]);
+	memory_set_bankptr(2, &ic36_ram[0]);
+	memory_set_bankptr(3, &genesis_68k_ram[0]);
 
 	machine_init_genesis();
 	genesis_enable_iack();
@@ -912,11 +883,11 @@ static MACHINE_DRIVER_START( megaplay )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("main", M68000, 53693100 / 7)
-	MDRV_CPU_MEMORY(megaplay_genesis_readmem, megaplay_genesis_writemem)
+	MDRV_CPU_PROGRAM_MAP(megaplay_genesis_map, 0)
 	MDRV_CPU_VBLANK_INT(genesis_vblank_interrupt,1)
 
 	MDRV_CPU_ADD_TAG("sound", Z80, 53693100 / 15)
-	MDRV_CPU_MEMORY(megaplay_z80_readmem, megaplay_z80_writemem)
+	MDRV_CPU_PROGRAM_MAP(megaplay_z80_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold, 1) /* from vdp at scanline 0xe0 */
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -941,8 +912,8 @@ static MACHINE_DRIVER_START( megaplay )
 	MDRV_MACHINE_INIT(megaplay)
 
 	MDRV_CPU_ADD_TAG("megaplay_bios", Z80, 53693100 / 15) /* ?? */
-	MDRV_CPU_MEMORY(megaplay_bios_readmem, megaplay_bios_writemem)
-	MDRV_CPU_PORTS(megaplay_bios_readport,megaplay_bios_writeport)
+	MDRV_CPU_PROGRAM_MAP(megaplay_bios_map, 0)
+	MDRV_CPU_IO_MAP(megaplay_bios_portmap, 0)
 	MDRV_SOUND_ADD(SN76496, megatech_sn76489_intf)
 	MDRV_CPU_VBLANK_INT(megaplay_bios_irq, 262)
 MACHINE_DRIVER_END

@@ -90,24 +90,20 @@ extern unsigned char *tutankhm_scrollx;
 
 static int i8039_status;
 
-WRITE_HANDLER( tutankhm_videoram_w );
-WRITE_HANDLER( junofrst_blitter_w );
+WRITE8_HANDLER( tutankhm_videoram_w );
+WRITE8_HANDLER( junofrst_blitter_w );
 VIDEO_UPDATE( tutankhm );
 
 
-WRITE_HANDLER( tutankhm_sh_irqtrigger_w );
+WRITE8_HANDLER( tutankhm_sh_irqtrigger_w );
 
 
-WRITE_HANDLER( junofrst_bankselect_w )
+WRITE8_HANDLER( junofrst_bankselect_w )
 {
-	int bankaddress;
-	unsigned char *RAM = memory_region(REGION_CPU1);
-
-	bankaddress = 0x10000 + (data & 0x0f) * 0x1000;
-	cpu_setbank(1,&RAM[bankaddress]);
+	memory_set_bank(1, data & 0x0f);
 }
 
-static READ_HANDLER( junofrst_portA_r )
+static READ8_HANDLER( junofrst_portA_r )
 {
 	int timer;
 
@@ -123,7 +119,7 @@ static READ_HANDLER( junofrst_portA_r )
 	return (timer << 4) | i8039_status;
 }
 
-static WRITE_HANDLER( junofrst_portB_w )
+static WRITE8_HANDLER( junofrst_portB_w )
 {
 	int i;
 
@@ -141,7 +137,7 @@ static WRITE_HANDLER( junofrst_portB_w )
 	}
 }
 
-WRITE_HANDLER( junofrst_sh_irqtrigger_w )
+WRITE8_HANDLER( junofrst_sh_irqtrigger_w )
 {
 	static int last;
 
@@ -149,98 +145,81 @@ WRITE_HANDLER( junofrst_sh_irqtrigger_w )
 	if (last == 0 && data == 1)
 	{
 		/* setting bit 0 low then high triggers IRQ on the sound CPU */
-		cpu_set_irq_line_and_vector(1,0,HOLD_LINE,0xff);
+		cpunum_set_input_line_and_vector(1,0,HOLD_LINE,0xff);
 	}
 
 	last = data;
 }
 
-WRITE_HANDLER( junofrst_i8039_irq_w )
+WRITE8_HANDLER( junofrst_i8039_irq_w )
 {
-	cpu_set_irq_line(2, 0, ASSERT_LINE);
+	cpunum_set_input_line(2, 0, ASSERT_LINE);
 }
 
-static WRITE_HANDLER( i8039_irqen_and_status_w )
+static WRITE8_HANDLER( i8039_irqen_and_status_w )
 {
 	if ((data & 0x80) == 0)
-		cpu_set_irq_line(2, 0, CLEAR_LINE);
+		cpunum_set_input_line(2, 0, CLEAR_LINE);
 	i8039_status = (data & 0x70) >> 4;
 }
 
-static WRITE_HANDLER( flip_screen_w )
+static WRITE8_HANDLER( flip_screen_w )
 {
 	flip_screen_set(data);
 }
 
-static WRITE_HANDLER( junofrst_coin_counter_w )
+static WRITE8_HANDLER( junofrst_coin_counter_w )
 {
 	coin_counter_w(offset,data);
 }
 
 
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x7fff, MRA_RAM },
-	{ 0x8010, 0x8010, input_port_0_r },	/* DSW2 (inverted bits) */
-	{ 0x801c, 0x801c, watchdog_reset_r },
-	{ 0x8020, 0x8020, input_port_1_r },	/* IN0 I/O: Coin slots, service, 1P/2P buttons */
-	{ 0x8024, 0x8024, input_port_2_r },	/* IN1: Player 1 I/O */
-	{ 0x8028, 0x8028, input_port_3_r },	/* IN2: Player 2 I/O */
-	{ 0x802c, 0x802c, input_port_4_r },	/* DSW1 (inverted bits) */
-	{ 0x8100, 0x8fff, MRA_RAM },
-	{ 0x9000, 0x9fff, MRA_BANK1 },
-	{ 0xa000, 0xffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x7fff, tutankhm_videoram_w, &videoram, &videoram_size },
-	{ 0x8000, 0x800f, paletteram_BBGGGRRR_w, &paletteram },
-	{ 0x8030, 0x8030, interrupt_enable_w },
-	{ 0x8031, 0x8032, junofrst_coin_counter_w },
-	{ 0x8033, 0x8033, MWA_RAM, &tutankhm_scrollx },              /* video x pan hardware reg - Not USED in Juno*/
-	{ 0x8034, 0x8035, flip_screen_w },
-	{ 0x8040, 0x8040, junofrst_sh_irqtrigger_w },
-	{ 0x8050, 0x8050, soundlatch_w },
-	{ 0x8060, 0x8060, junofrst_bankselect_w },
-	{ 0x8070, 0x8073, junofrst_blitter_w },
-	{ 0x8100, 0x8fff, MWA_RAM },
-	{ 0x9000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_RAM, tutankhm_videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0x8000, 0x800f) AM_WRITE(paletteram_BBGGGRRR_w) AM_BASE(&paletteram)
+	AM_RANGE(0x8010, 0x8010) AM_READ(input_port_0_r)	/* DSW2 (inverted bits) */
+	AM_RANGE(0x801c, 0x801c) AM_READ(watchdog_reset_r)
+	AM_RANGE(0x8020, 0x8020) AM_READ(input_port_1_r)	/* IN0 I/O: Coin slots, service, 1P/2P buttons */
+	AM_RANGE(0x8024, 0x8024) AM_READ(input_port_2_r)	/* IN1: Player 1 I/O */
+	AM_RANGE(0x8028, 0x8028) AM_READ(input_port_3_r)	/* IN2: Player 2 I/O */
+	AM_RANGE(0x802c, 0x802c) AM_READ(input_port_4_r)	/* DSW1 (inverted bits) */
+	AM_RANGE(0x8030, 0x8030) AM_WRITE(interrupt_enable_w)
+	AM_RANGE(0x8031, 0x8032) AM_WRITE(junofrst_coin_counter_w)
+	AM_RANGE(0x8033, 0x8033) AM_WRITE(MWA8_RAM) AM_BASE(&tutankhm_scrollx)              /* video x pan hardware reg - Not USED in Juno*/
+	AM_RANGE(0x8034, 0x8035) AM_WRITE(flip_screen_w)
+	AM_RANGE(0x8040, 0x8040) AM_WRITE(junofrst_sh_irqtrigger_w)
+	AM_RANGE(0x8050, 0x8050) AM_WRITE(soundlatch_w)
+	AM_RANGE(0x8060, 0x8060) AM_WRITE(junofrst_bankselect_w)
+	AM_RANGE(0x8070, 0x8073) AM_WRITE(junofrst_blitter_w)
+	AM_RANGE(0x8100, 0x8fff) AM_RAM
+	AM_RANGE(0x9000, 0x9fff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0x9000, 0xffff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0xa000, 0xffff) AM_READ(MRA8_ROM)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x0fff, MRA_ROM },
-	{ 0x2000, 0x23ff, MRA_RAM },
-	{ 0x3000, 0x3000, soundlatch_r },
-	{ 0x4001, 0x4001, AY8910_read_port_0_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0x0fff, MWA_ROM },
-	{ 0x2000, 0x23ff, MWA_RAM },
-	{ 0x4000, 0x4000, AY8910_control_port_0_w },
-	{ 0x4002, 0x4002, AY8910_write_port_0_w },
-	{ 0x5000, 0x5000, soundlatch2_w },
-	{ 0x6000, 0x6000, junofrst_i8039_irq_w },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x2000, 0x23ff) AM_RAM
+	AM_RANGE(0x3000, 0x3000) AM_READ(soundlatch_r)
+	AM_RANGE(0x4000, 0x4000) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x4001, 0x4001) AM_READ(AY8910_read_port_0_r)
+	AM_RANGE(0x4002, 0x4002) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x5000, 0x5000) AM_WRITE(soundlatch2_w)
+	AM_RANGE(0x6000, 0x6000) AM_WRITE(junofrst_i8039_irq_w)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( i8039_readmem )
-	{ 0x0000, 0x0fff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( i8039_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( i8039_writemem )
-	{ 0x0000, 0x0fff, MWA_ROM },
-MEMORY_END
-
-static PORT_READ_START( i8039_readport )
-	{ 0x00, 0xff, soundlatch2_r },
-PORT_END
-
-static PORT_WRITE_START( i8039_writeport )
-	{ I8039_p1, I8039_p1, DAC_0_data_w },
-	{ I8039_p2, I8039_p2, i8039_irqen_and_status_w },
-PORT_END
+static ADDRESS_MAP_START( i8039_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(I8039_p1, I8039_p1) AM_WRITE(DAC_0_data_w)
+	AM_RANGE(I8039_p2, I8039_p2) AM_WRITE(i8039_irqen_and_status_w)
+	AM_RANGE(0x00, 0xff) AM_READ(soundlatch2_r)
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( junofrst )
@@ -361,17 +340,17 @@ static MACHINE_DRIVER_START( junofrst )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6809, 1500000)			/* 1.5 MHz ??? */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80,14318000/8)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 1.78975 MHz */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 
 	MDRV_CPU_ADD(I8039,8000000/I8039_CLOCK_DIVIDER)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 8MHz crystal */
-	MDRV_CPU_MEMORY(i8039_readmem,i8039_writemem)
-	MDRV_CPU_PORTS(i8039_readport,i8039_writeport)
+	MDRV_CPU_PROGRAM_MAP(i8039_map, 0)
+	MDRV_CPU_IO_MAP(i8039_portmap, 0)
 
 	MDRV_FRAMES_PER_SECOND(30)
 	MDRV_VBLANK_DURATION(DEFAULT_30HZ_VBLANK_DURATION)
@@ -445,6 +424,7 @@ ROM_END
 
 static DRIVER_INIT( junofrst )
 {
+	memory_configure_bank(1, 0, 16, memory_region(REGION_CPU1) + 0x10000, 0x1000);
 	konami1_decode();
 }
 

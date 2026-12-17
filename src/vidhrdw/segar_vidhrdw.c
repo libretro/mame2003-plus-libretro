@@ -5,6 +5,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "segar.h"
 
@@ -90,14 +91,14 @@ The two bit planes are separated in memory.  If either bit plane changes,
 mark the character as modified.
 ***************************************************************************/
 
-WRITE_HANDLER( segar_characterram_w )
+WRITE8_HANDLER( segar_characterram_w )
 {
 	sv.dirtychar[offset / 8] = 1;
 
 	segar_characterram[offset] = data;
 }
 
-WRITE_HANDLER( segar_characterram2_w )
+WRITE8_HANDLER( segar_characterram2_w )
 {
 	sv.dirtychar[offset / 8] = 1;
 
@@ -113,7 +114,7 @@ D3 = ??? (looks to be unused on the schems)
 D4-D7 = unused?
 ***************************************************************************/
 
-WRITE_HANDLER( segar_video_port_w )
+WRITE8_HANDLER( segar_video_port_w )
 {
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "VPort = %02X\n",data);
 
@@ -136,7 +137,7 @@ WRITE_HANDLER( segar_video_port_w )
 If a color changes, refresh the entire screen because it's possible that the
 color change affected the transparency (switched either to or from black)
 ***************************************************************************/
-WRITE_HANDLER( segar_colortable_w )
+WRITE8_HANDLER( segar_colortable_w )
 {
 	static unsigned char red[] = {0x00, 0x24, 0x49, 0x6D, 0x92, 0xB6, 0xDB, 0xFF };
 	static unsigned char grn[] = {0x00, 0x24, 0x49, 0x6D, 0x92, 0xB6, 0xDB, 0xFF };
@@ -175,7 +176,7 @@ WRITE_HANDLER( segar_colortable_w )
 	}
 }
 
-WRITE_HANDLER( segar_bcolortable_w )
+WRITE8_HANDLER( segar_bcolortable_w )
 {
 	static unsigned char red[] = {0x00, 0x24, 0x49, 0x6D, 0x92, 0xB6, 0xDB, 0xFF };
 	static unsigned char grn[] = {0x00, 0x24, 0x49, 0x6D, 0x92, 0xB6, 0xDB, 0xFF };
@@ -206,6 +207,29 @@ WRITE_HANDLER( segar_bcolortable_w )
 
 ***************************************************************************/
 
+void segar_sound_register_state(void);
+
+static UINT8 segar_ss_dirtybuffer[0x400];
+
+static void segar_video_presave(void)
+{
+	memcpy(segar_ss_dirtybuffer, dirtybuffer, videoram_size);
+}
+
+static void segar_video_postload(void)
+{
+	int c;
+
+	memcpy(dirtybuffer, segar_ss_dirtybuffer, videoram_size);
+	get_vh_global_attribute_changed();
+
+	for (c = 0; c < 256; c++)
+		if (sv.dirtychar[c] == 0)
+			decodechar(Machine->gfx[0], c, segar_characterram, Machine->drv->gfxdecodeinfo[0].gfxlayout);
+
+	sv.brefresh = 1;
+}
+
 VIDEO_START( segar )
 {
 	if (video_start_generic()!=0)
@@ -213,6 +237,28 @@ VIDEO_START( segar )
 
 	/* Init our vid struct, everything defaults to 0*/
 	memset(&sv, 0, sizeof(SEGAR_VID_STRUCT));
+
+	state_save_register_UINT8("segar_vid", 0, "colorRAM", sv.colorRAM, 0x40);
+	state_save_register_UINT8("segar_vid", 0, "bcolorRAM", sv.bcolorRAM, 0x40);
+	state_save_register_UINT8("segar_vid", 0, "color_write_enable", &sv.color_write_enable, 1);
+	state_save_register_UINT8("segar_vid", 0, "flip", &sv.flip, 1);
+	state_save_register_UINT8("segar_vid", 0, "bflip", &sv.bflip, 1);
+	state_save_register_UINT8("segar_vid", 0, "background_enable", &sv.background_enable, 1);
+	state_save_register_UINT32("segar_vid", 0, "back_scene", &sv.back_scene, 1);
+	state_save_register_UINT32("segar_vid", 0, "back_charset", &sv.back_charset, 1);
+	state_save_register_UINT32("segar_vid", 0, "bcolor_offset", &sv.bcolor_offset, 1);
+	state_save_register_UINT8("segar_vid", 0, "backfill", &sv.backfill, 1);
+	state_save_register_UINT8("segar_vid", 0, "fill_background", &sv.fill_background, 1);
+	state_save_register_UINT32("segar_vid", 0, "backshift", &sv.backshift, 1);
+	state_save_register_UINT32("segar_vid", 0, "char_colortable", Machine->gfx[0]->colortable, 0x40);
+	state_save_register_UINT8("segar_vid", 0, "dirtychar", sv.dirtychar, 256);
+	state_save_register_UINT8("segar_vid", 0, "refresh", &sv.refresh, 1);
+	state_save_register_UINT8("segar_vid", 0, "char_refresh", &sv.char_refresh, 1);
+	state_save_register_UINT8("segar_vid", 0, "dirtybuffer", segar_ss_dirtybuffer, 0x400);
+	state_save_register_bitmap("segar_vid", 0, "tmpbitmap", tmpbitmap);
+	state_save_register_func_presave(segar_video_presave);
+	state_save_register_func_postload(segar_video_postload);
+	segar_sound_register_state();
 
 	return 0;
 }
@@ -327,7 +373,7 @@ and temp_charset are analogous to control lines used to select the background.
 If the background changed, refresh the screen.
 ***************************************************************************/
 
-WRITE_HANDLER( spaceod_back_port_w )
+WRITE8_HANDLER( spaceod_back_port_w )
 {
 	unsigned int temp_scene, temp_charset;
 
@@ -363,7 +409,7 @@ by the program writing more often to this port.  Oddly enough, the value
 sent to this port also seems to indicate the speed, but the value itself
 is never checked.
 ***************************************************************************/
-WRITE_HANDLER( spaceod_backshift_w )
+WRITE8_HANDLER( spaceod_backshift_w )
 {
 	sv.backshift= (sv.backshift + 1) % 0x400;
 	sv.background_enable=1;
@@ -376,7 +422,7 @@ really important for the Black Hole level, since the only way the program
 can line up the background's Black Hole with knowing when to spin the ship
 is to force the background to restart every time you die.
 ***************************************************************************/
-WRITE_HANDLER( spaceod_backshift_clear_w )
+WRITE8_HANDLER( spaceod_backshift_clear_w )
 {
 	sv.backshift=0;
 	sv.background_enable=1;
@@ -386,7 +432,7 @@ WRITE_HANDLER( spaceod_backshift_clear_w )
 /***************************************************************************
 Space Odyssey also lets you fill the background with a specific color.
 ***************************************************************************/
-WRITE_HANDLER( spaceod_backfill_w )
+WRITE8_HANDLER( spaceod_backfill_w )
 {
 	sv.backfill=data + 0x40 + 1;
 	sv.fill_background=1;
@@ -394,7 +440,7 @@ WRITE_HANDLER( spaceod_backfill_w )
 
 /***************************************************************************
 ***************************************************************************/
-WRITE_HANDLER( spaceod_nobackfill_w )
+WRITE8_HANDLER( spaceod_nobackfill_w )
 {
 	sv.backfill=0;
 	sv.fill_background=0;
@@ -533,7 +579,7 @@ and tempoffset are analogous to control lines used to bank switch the
 background ROMs.  If the background changed, refresh the screen.
 ***************************************************************************/
 
-WRITE_HANDLER( monsterb_back_port_w )
+WRITE8_HANDLER( monsterb_back_port_w )
 {
 	unsigned int temp_scene, temp_charset;
 
@@ -630,7 +676,7 @@ VIDEO_UPDATE( monsterb )
 This port seems to control the background colors for Pig Newton.
 ***************************************************************************/
 
-WRITE_HANDLER( pignewt_back_color_w )
+WRITE8_HANDLER( pignewt_back_color_w )
 {
 	if (offset == 0)
 	{
@@ -651,7 +697,7 @@ are analogous to registers used to control bank-switching of the background
 If the background changed, refresh the screen.
 ***************************************************************************/
 
-WRITE_HANDLER( pignewt_back_ports_w )
+WRITE8_HANDLER( pignewt_back_ports_w )
 {
 	unsigned int tempscene;
 
@@ -709,7 +755,7 @@ WRITE_HANDLER( pignewt_back_ports_w )
 Controls the background image
 ***************************************************************************/
 
-WRITE_HANDLER( sindbadm_back_port_w )
+WRITE8_HANDLER( sindbadm_back_port_w )
 {
 	unsigned int tempscene;
 

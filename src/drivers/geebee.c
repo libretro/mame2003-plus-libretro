@@ -71,10 +71,10 @@
 #include "vidhrdw/generic.h"
 
 /* from machine/geebee.c */
-READ_HANDLER( geebee_in_r );
-READ_HANDLER( navalone_in_r );
-WRITE_HANDLER( geebee_out6_w );
-WRITE_HANDLER( geebee_out7_w );
+READ8_HANDLER( geebee_in_r );
+READ8_HANDLER( navalone_in_r );
+WRITE8_HANDLER( geebee_out6_w );
+WRITE8_HANDLER( geebee_out7_w );
 
 /* from vidhrdw/geebee.c */
 extern PALETTE_INIT( geebee );
@@ -88,7 +88,7 @@ extern VIDEO_START( sos );
 extern VIDEO_UPDATE( geebee );
 
 /* from sndhrdw/geebee.c */
-WRITE_HANDLER( geebee_sound_w );
+WRITE8_HANDLER( geebee_sound_w );
 extern int geebee_sh_start(const struct MachineSound *msound);
 extern void geebee_sh_stop(void);
 extern void geebee_sh_update(void);
@@ -409,44 +409,39 @@ OVERLAY_END
  *
  *******************************************************/
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x1fff, MRA_ROM },	/* GeeBee uses only the first 4K */
-	{ 0x2000, 0x23ff, MRA_RAM },
-	{ 0x3000, 0x37ff, MRA_ROM },	/* GeeBee uses only the first 1K */
-	{ 0x4000, 0x40ff, MRA_RAM },
-	{ 0x5000, 0x5fff, geebee_in_r },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* GeeBee uses only the first 4K */
+	AM_RANGE(0x2000, 0x23ff) AM_READWRITE(MRA8_RAM, videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0x2400, 0x27ff) AM_WRITE(videoram_w) /* mirror used in kaitei */
+	AM_RANGE(0x3000, 0x37ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* GeeBee uses only the first 1K */
+	AM_RANGE(0x4000, 0x40ff) AM_RAM
+	AM_RANGE(0x5000, 0x5fff) AM_READ(geebee_in_r)
+	AM_RANGE(0x6000, 0x6fff) AM_WRITE(geebee_out6_w)
+	AM_RANGE(0x7000, 0x7fff) AM_WRITE(geebee_out7_w)
+ADDRESS_MAP_END
+static ADDRESS_MAP_START( map_navalone, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x2000, 0x23ff) AM_READWRITE(MRA8_RAM, videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0x2400, 0x27ff) AM_WRITE(videoram_w) /* mirror used in kaitei */
+	AM_RANGE(0x3000, 0x37ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x4000, 0x40ff) AM_RAM
+	AM_RANGE(0x5000, 0x5fff) AM_READ(navalone_in_r)
+	AM_RANGE(0x6000, 0x6fff) AM_WRITE(geebee_out6_w)
+	AM_RANGE(0x7000, 0x7fff) AM_WRITE(geebee_out7_w)
+	AM_RANGE(0x2400, 0x2fff) AM_ROM
+	AM_RANGE(0x4100, 0x5fff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( readmem_navalone )
-	{ 0x0000, 0x1fff, MRA_ROM },
-	{ 0x2000, 0x23ff, MRA_RAM },
-	{ 0x3000, 0x37ff, MRA_ROM },
-	{ 0x4000, 0x40ff, MRA_RAM },
-	{ 0x5000, 0x5fff, navalone_in_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x1fff, MWA_ROM },
-	{ 0x2000, 0x23ff, videoram_w, &videoram, &videoram_size },
-	{ 0x2400, 0x27ff, videoram_w }, /* mirror used in kaitei */
-	{ 0x3000, 0x37ff, MWA_ROM },
-    { 0x4000, 0x40ff, MWA_RAM },
-	{ 0x6000, 0x6fff, geebee_out6_w },
-	{ 0x7000, 0x7fff, geebee_out7_w },
-MEMORY_END
-
-static PORT_READ_START( readport )
-	{ 0x50, 0x5f, geebee_in_r },
-PORT_END
-
-static PORT_READ_START( readport_navalone )
-	{ 0x50, 0x5f, navalone_in_r },
-PORT_END
-
-static PORT_WRITE_START( writeport )
-	{ 0x60, 0x6f, geebee_out6_w },
-	{ 0x70, 0x7f, geebee_out7_w },
-PORT_END
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x50, 0x5f) AM_READ(geebee_in_r)
+	AM_RANGE(0x60, 0x6f) AM_WRITE(geebee_out6_w)
+	AM_RANGE(0x70, 0x7f) AM_WRITE(geebee_out7_w)
+ADDRESS_MAP_END
+static ADDRESS_MAP_START( portmap_navalone, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x50, 0x5f) AM_READ(navalone_in_r)
+	AM_RANGE(0x60, 0x6f) AM_WRITE(geebee_out6_w)
+	AM_RANGE(0x70, 0x7f) AM_WRITE(geebee_out7_w)
+ADDRESS_MAP_END
 
 INPUT_PORTS_START( geebee )
 	PORT_START		/* IN0 SW0 */
@@ -749,8 +744,8 @@ static MACHINE_DRIVER_START( geebee )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(8080,18432000/9) 		/* 18.432 MHz / 9 */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_pulse,1)	/* one interrupt per frame */
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -777,8 +772,8 @@ static MACHINE_DRIVER_START( navalone )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(8080,18432000/9) 		/* 18.432 MHz / 9 */
-	MDRV_CPU_MEMORY(readmem_navalone,writemem)
-	MDRV_CPU_PORTS(readport_navalone,writeport)
+	MDRV_CPU_PROGRAM_MAP(map_navalone, 0)
+	MDRV_CPU_IO_MAP(portmap_navalone, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_pulse,1)	/* one interrupt per frame */
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -805,8 +800,8 @@ static MACHINE_DRIVER_START( kaitei )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(8080,18432000/9) 		/* 18.432 MHz / 9 */
-	MDRV_CPU_MEMORY(readmem_navalone,writemem)
-	MDRV_CPU_PORTS(readport_navalone,writeport)
+	MDRV_CPU_PROGRAM_MAP(map_navalone, 0)
+	MDRV_CPU_IO_MAP(portmap_navalone, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)	/* one interrupt per frame */
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -833,8 +828,8 @@ static MACHINE_DRIVER_START( kaitein )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(8080,18432000/9) 		/* 18.432 MHz / 9 */
-	MDRV_CPU_MEMORY(readmem_navalone,writemem)
-	MDRV_CPU_PORTS(readport_navalone,writeport)
+	MDRV_CPU_PROGRAM_MAP(map_navalone, 0)
+	MDRV_CPU_IO_MAP(portmap_navalone, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)	/* one interrupt per frame */
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -861,8 +856,8 @@ static MACHINE_DRIVER_START( sos )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(8080,18432000/9) 		/* 18.432 MHz / 9 */
-	MDRV_CPU_MEMORY(readmem_navalone,writemem)
-	MDRV_CPU_PORTS(readport_navalone,writeport)
+	MDRV_CPU_PROGRAM_MAP(map_navalone, 0)
+	MDRV_CPU_IO_MAP(portmap_navalone, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_pulse,1)	/* one interrupt per frame */
 
 	MDRV_FRAMES_PER_SECOND(60)

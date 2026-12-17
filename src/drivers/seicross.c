@@ -47,8 +47,8 @@ This info came from http://www.ne.jp/asahi/cc-sakura/akkun/old/fryski.html
 
 extern UINT8 *seicross_row_scroll;
 
-extern WRITE_HANDLER( seicross_videoram_w );
-extern WRITE_HANDLER( seicross_colorram_w );
+extern WRITE8_HANDLER( seicross_videoram_w );
+extern WRITE8_HANDLER( seicross_colorram_w );
 
 extern PALETTE_INIT( seicross );
 extern VIDEO_START( seicross );
@@ -80,19 +80,19 @@ static NVRAM_HANDLER( seicross )
 static MACHINE_INIT( friskyt )
 {
 	/* start with the protection mcu halted */
-	cpu_set_halt_line(1, ASSERT_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_HALT, ASSERT_LINE);
 }
 
 
 
 static int portb;
 
-static READ_HANDLER( friskyt_portB_r )
+static READ8_HANDLER( friskyt_portB_r )
 {
 	return (portb & 0x9f) | (readinputport(6) & 0x60);
 }
 
-static WRITE_HANDLER( friskyt_portB_w )
+static WRITE8_HANDLER( friskyt_portB_w )
 {
 /*logerror("PC %04x: 8910 port B = %02x\n",activecpu_get_pc(),data);*/
 	/* bit 0 is IRQ enable */
@@ -104,8 +104,8 @@ static WRITE_HANDLER( friskyt_portB_w )
 	if (((portb & 4) == 0) && (data & 4))
 	{
 		/* reset and start the protection mcu */
-		cpu_set_reset_line(1, PULSE_LINE);
-		cpu_set_halt_line(1, CLEAR_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_RESET, PULSE_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_HALT, CLEAR_LINE);
 	}
 
 	/* other bits unknown */
@@ -115,82 +115,64 @@ static WRITE_HANDLER( friskyt_portB_w )
 
 static UINT8 *sharedram;
 
-static READ_HANDLER( sharedram_r )
+static READ8_HANDLER( sharedram_r )
 {
 	return sharedram[offset];
 }
 
-static WRITE_HANDLER( sharedram_w )
+static WRITE8_HANDLER( sharedram_w )
 {
 	sharedram[offset] = data;
 }
 
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x77ff, MRA_ROM },
-	{ 0x7800, 0x7fff, sharedram_r },
-	{ 0x8820, 0x887f, MRA_RAM },
-	{ 0x9000, 0x93ff, MRA_RAM },	/* video RAM */
-	{ 0x9800, 0x981f, MRA_RAM },
-	{ 0x9c00, 0x9fff, MRA_RAM },	/* color RAM */
-	{ 0xa000, 0xa000, input_port_0_r },	/* IN0 */
-	{ 0xa800, 0xa800, input_port_1_r },	/* IN1 */
-	{ 0xb000, 0xb000, input_port_2_r },	/* test */
-	{ 0xb800, 0xb800, watchdog_reset_r },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x77ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x7800, 0x7fff) AM_READWRITE(sharedram_r, sharedram_w) AM_BASE(&sharedram)
+	AM_RANGE(0x8820, 0x887f) AM_RAM AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x9000, 0x93ff) AM_READWRITE(MRA8_RAM, seicross_videoram_w) AM_BASE(&videoram)	/* video RAM */
+	AM_RANGE(0x9800, 0x981f) AM_RAM AM_BASE(&seicross_row_scroll)
+	AM_RANGE(0x9880, 0x989f) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram_2) AM_SIZE(&spriteram_2_size)
+	AM_RANGE(0x9c00, 0x9fff) AM_READWRITE(MRA8_RAM, seicross_colorram_w) AM_BASE(&colorram)	/* color RAM */
+	AM_RANGE(0xa000, 0xa000) AM_READ(input_port_0_r)	/* IN0 */
+	AM_RANGE(0xa800, 0xa800) AM_READ(input_port_1_r)	/* IN1 */
+	AM_RANGE(0xb000, 0xb000) AM_READ(input_port_2_r)	/* test */
+	AM_RANGE(0xb800, 0xb800) AM_READ(watchdog_reset_r)
+	AM_RANGE(0x9820, 0x987f) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x77ff, MWA_ROM },
-	{ 0x7800, 0x7fff, sharedram_w, &sharedram },
-	{ 0x8820, 0x887f, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0x9000, 0x93ff, seicross_videoram_w, &videoram },
-	{ 0x9800, 0x981f, MWA_RAM, &seicross_row_scroll },
-	{ 0x9880, 0x989f, MWA_RAM, &spriteram_2, &spriteram_2_size },
-	{ 0x9c00, 0x9fff, seicross_colorram_w, &colorram },
-MEMORY_END
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x01, 0x01) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x04, 0x04) AM_READ(AY8910_read_port_0_r)
+	AM_RANGE(0x08, 0x08) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x09, 0x09) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x0c, 0x0c) AM_READ(AY8910_read_port_0_r)
+ADDRESS_MAP_END
 
-static PORT_READ_START( readport )
-	{ 0x04, 0x04, AY8910_read_port_0_r },
-	{ 0x0c, 0x0c, AY8910_read_port_0_r },
-PORT_END
+static ADDRESS_MAP_START( mcu_nvram_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x007f) AM_RAM
+	AM_RANGE(0x1000, 0x10ff) AM_RAM AM_BASE(&nvram) AM_SIZE(&nvram_size)
+	AM_RANGE(0x2000, 0x2000) AM_WRITE(DAC_0_data_w)
+	AM_RANGE(0x8000, 0xf7ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xf800, 0xffff) AM_READWRITE(sharedram_r, sharedram_w)
+	AM_RANGE(0x1100, 0x7fff) AM_ROM
+ADDRESS_MAP_END
 
-static PORT_WRITE_START( writeport )
-	{ 0x00, 0x00, AY8910_control_port_0_w },
-	{ 0x01, 0x01, AY8910_write_port_0_w },
-	{ 0x08, 0x08, AY8910_control_port_0_w },
-	{ 0x09, 0x09, AY8910_write_port_0_w },
-PORT_END
-
-static MEMORY_READ_START( mcu_nvram_readmem )
-	{ 0x0000, 0x007f, MRA_RAM },
-	{ 0x1000, 0x10ff, MRA_RAM },
-	{ 0x8000, 0xf7ff, MRA_ROM },
-	{ 0xf800, 0xffff, sharedram_r },
-MEMORY_END
-
-static MEMORY_READ_START( mcu_no_nvram_readmem )
-	{ 0x0000, 0x007f, MRA_RAM },
-	{ 0x1003, 0x1003, input_port_3_r },	/* DSW1 */
-	{ 0x1005, 0x1005, input_port_4_r },	/* DSW2 */
-	{ 0x1006, 0x1006, input_port_5_r },	/* DSW3 */
-	{ 0x8000, 0xf7ff, MRA_ROM },
-	{ 0xf800, 0xffff, sharedram_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( mcu_nvram_writemem )
-	{ 0x0000, 0x007f, MWA_RAM },
-	{ 0x1000, 0x10ff, MWA_RAM, &nvram, &nvram_size },
-	{ 0x2000, 0x2000, DAC_0_data_w },
-	{ 0x8000, 0xf7ff, MWA_ROM },
-	{ 0xf800, 0xffff, sharedram_w },
-MEMORY_END
-
-static MEMORY_WRITE_START( mcu_no_nvram_writemem )
-	{ 0x0000, 0x007f, MWA_RAM },
-	{ 0x2000, 0x2000, DAC_0_data_w },
-	{ 0x8000, 0xf7ff, MWA_ROM },
-	{ 0xf800, 0xffff, sharedram_w },
-MEMORY_END
+static ADDRESS_MAP_START( mcu_no_nvram_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x007f) AM_RAM
+	AM_RANGE(0x1003, 0x1003) AM_READ(input_port_3_r)	/* DSW1 */
+	AM_RANGE(0x1005, 0x1005) AM_READ(input_port_4_r)	/* DSW2 */
+	AM_RANGE(0x1006, 0x1006) AM_READ(input_port_5_r)	/* DSW3 */
+	AM_RANGE(0x2000, 0x2000) AM_WRITE(DAC_0_data_w)
+	AM_RANGE(0x8000, 0xf7ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xf800, 0xffff) AM_READWRITE(sharedram_r, sharedram_w)
+	AM_RANGE(0x0080, 0x1002) AM_ROM
+	AM_RANGE(0x0080, 0x1fff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x1004, 0x1004) AM_ROM
+	AM_RANGE(0x1007, 0x7fff) AM_ROM
+ADDRESS_MAP_END
 
 
 
@@ -442,12 +424,12 @@ static MACHINE_DRIVER_START( nvram )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 3072000)	/* 3.072 MHz? */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD_TAG("mcu", NSC8105, 6000000/4)	/* ??? */
-	MDRV_CPU_MEMORY(mcu_nvram_readmem,mcu_nvram_writemem)
+	MDRV_CPU_PROGRAM_MAP(mcu_nvram_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)	/* frames per second, vblank duration */
@@ -478,7 +460,7 @@ static MACHINE_DRIVER_START( no_nvram )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(nvram)
 	MDRV_CPU_MODIFY("mcu")
-	MDRV_CPU_MEMORY(mcu_no_nvram_readmem,mcu_no_nvram_writemem)
+	MDRV_CPU_PROGRAM_MAP(mcu_no_nvram_map, 0)
 
 	MDRV_NVRAM_HANDLER(NULL)
 MACHINE_DRIVER_END

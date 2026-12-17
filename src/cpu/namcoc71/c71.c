@@ -269,7 +269,7 @@ static void dwrite_slow(offs_t a, data16_t d)
 #define DREAD(a)	c71_dread((a) & 0xffff)
 #define DWRITE(a,d)	c71_dwrite((a) & 0xffff, (d))
 
-static INLINE data16_t c71_dread(offs_t a)
+INLINE data16_t c71_dread(offs_t a)
 {
 	const data16_t *p = R.bus->drd[a >> 8];
 	if (p)
@@ -277,7 +277,7 @@ static INLINE data16_t c71_dread(offs_t a)
 	return dread_slow(a);
 }
 
-static INLINE void c71_dwrite(offs_t a, data16_t d)
+INLINE void c71_dwrite(offs_t a, data16_t d)
 {
 	data16_t *p = R.bus->dwr[a >> 8];
 	if (p)
@@ -286,7 +286,7 @@ static INLINE void c71_dwrite(offs_t a, data16_t d)
 		dwrite_slow(a, d);
 }
 
-static INLINE data16_t PREAD(offs_t a)
+INLINE data16_t PREAD(offs_t a)
 {
 	const data16_t *p;
 	a &= 0xffff;
@@ -294,7 +294,7 @@ static INLINE data16_t PREAD(offs_t a)
 	return p ? p[a & 0xff] : 0;
 }
 
-static INLINE void PWRITE(offs_t a, data16_t d)
+INLINE void PWRITE(offs_t a, data16_t d)
 {
 	data16_t *p;
 	a &= 0xffff;
@@ -303,13 +303,13 @@ static INLINE void PWRITE(offs_t a, data16_t d)
 		p[a & 0xff] = d;
 }
 
-static INLINE data16_t IOREAD(int port)
+INLINE data16_t IOREAD(int port)
 {
 	c71_read_fn f = R.bus->ioread[port];
 	return f ? f(port) : 0;
 }
 
-static INLINE void IOWRITE(int port, data16_t d)
+INLINE void IOWRITE(int port, data16_t d)
 {
 	c71_write_fn f = R.bus->iowrite[port];
 	if (f)
@@ -353,17 +353,17 @@ static INLINE void IOWRITE(int port, data16_t d)
 #define ALU_H	((UINT16)(R.ALU >> 16))
 #define OLD_H	((UINT16)(R.oldacc >> 16))
 
-static INLINE void MODIFY_DP(int data)
+INLINE void MODIFY_DP(int data)
 {
 	R.STR0 = (R.STR0 & ~DP_REG) | (data & DP_REG) | 0x0400;
 }
 
-static INLINE void MODIFY_PM(int data)
+INLINE void MODIFY_PM(int data)
 {
 	R.STR1 = (R.STR1 & ~PM_REG) | (data & PM_REG) | FIXED_STR1;
 }
 
-static INLINE void MODIFY_ARP(int data)
+INLINE void MODIFY_ARP(int data)
 {
 	R.STR1 = (R.STR1 & ~ARB_REG) | (R.STR0 & ARP_REG) | FIXED_STR1;
 	R.STR0 = (R.STR0 & ~ARP_REG) | ((data << 13) & ARP_REG) | 0x0400;
@@ -385,7 +385,7 @@ static UINT16 reverse_carry_add(UINT16 arg0, UINT16 arg1)
 	return result;
 }
 
-static INLINE void MODIFY_AR_ARP_NOLOAD(void)
+INLINE void MODIFY_AR_ARP_NOLOAD(void)
 {
 	UINT16 *ar = &R.AR[ARP];
 	switch (OP_L & 0x70)
@@ -401,7 +401,7 @@ static INLINE void MODIFY_AR_ARP_NOLOAD(void)
 	}
 }
 
-static INLINE void MODIFY_AR_ARP(void)
+INLINE void MODIFY_AR_ARP(void)
 {
 	MODIFY_AR_ARP_NOLOAD();
 	if (OP_L & 8)
@@ -414,7 +414,7 @@ static INLINE void MODIFY_AR_ARP(void)
 #define CALCULATE_SUB_CARRY() \
 	do { if (R.oldacc < R.ACC) CLR1(C_FLAG); else SET1(C_FLAG); } while (0)
 
-static INLINE void CALCULATE_ADD_OVERFLOW(INT32 addval)
+INLINE void CALCULATE_ADD_OVERFLOW(INT32 addval)
 {
 	if ((INT32)((R.ACC ^ addval) & (R.oldacc ^ R.ACC)) < 0)
 	{
@@ -424,7 +424,7 @@ static INLINE void CALCULATE_ADD_OVERFLOW(INT32 addval)
 	}
 }
 
-static INLINE void CALCULATE_SUB_OVERFLOW(INT32 subval)
+INLINE void CALCULATE_SUB_OVERFLOW(INT32 subval)
 {
 	if ((INT32)((R.oldacc ^ subval) & (R.oldacc ^ R.ACC)) < 0)
 	{
@@ -434,7 +434,7 @@ static INLINE void CALCULATE_SUB_OVERFLOW(INT32 subval)
 	}
 }
 
-static INLINE UINT16 POP_STACK(void)
+INLINE UINT16 POP_STACK(void)
 {
 	UINT16 data = R.STACK[STACK_LIMIT];
 	int i;
@@ -443,7 +443,7 @@ static INLINE UINT16 POP_STACK(void)
 	return data;
 }
 
-static INLINE void PUSH_STACK(UINT16 data)
+INLINE void PUSH_STACK(UINT16 data)
 {
 	int i;
 	for (i = 0; i < STACK_LIMIT; i++)
@@ -451,7 +451,7 @@ static INLINE void PUSH_STACK(UINT16 data)
 	R.STACK[STACK_LIMIT] = data;
 }
 
-static INLINE void SHIFT_Preg_TO_ALU(void)
+INLINE void SHIFT_Preg_TO_ALU(void)
 {
 	switch (PM)
 	{
@@ -462,7 +462,7 @@ static INLINE void SHIFT_Preg_TO_ALU(void)
 	}
 }
 
-static INLINE void GETDATA(int shift, int signext)
+INLINE void GETDATA(int shift, int signext)
 {
 	if (OP_L & 0x80)
 		R.memaccess = IND;
@@ -480,7 +480,7 @@ static INLINE void GETDATA(int shift, int signext)
 }
 
 /* LST/LST1: the ARP is not loaded by the indirect field */
-static INLINE void GETDATA_NOARP(void)
+INLINE void GETDATA_NOARP(void)
 {
 	if (OP_L & 0x80)
 		R.memaccess = IND;
@@ -494,7 +494,7 @@ static INLINE void GETDATA_NOARP(void)
 		MODIFY_AR_ARP_NOLOAD();
 }
 
-static INLINE void PUTDATA(UINT16 data)
+INLINE void PUTDATA(UINT16 data)
 {
 	R.external_mem_access = (R.memaccess >= 0x800);
 	if (OP_L & 0x80)
@@ -506,7 +506,7 @@ static INLINE void PUTDATA(UINT16 data)
 		DWRITE(DMA, data);
 }
 
-static INLINE void PUTDATA_SST(UINT16 data)
+INLINE void PUTDATA_SST(UINT16 data)
 {
 	if (OP_L & 0x80)
 		R.memaccess = IND;
@@ -1319,7 +1319,7 @@ static void process_timer(int clocks)
 }
 
 /* one opcode in repeat mode: 0xCExx or the main table (as MAME) */
-static INLINE void exec_repeated(void)
+INLINE void exec_repeated(void)
 {
 	if (OP_H == 0xce)
 		op_ce();
@@ -1337,7 +1337,7 @@ static int in_idle_loop(UINT16 pc)
 	return 0;
 }
 
-int c71_execute(int cycles)
+static int c71_execute(int cycles)
 {
 	c71_icount = cycles;
 
@@ -1413,7 +1413,7 @@ int c71_execute(int cycles)
     Interface
 ***************************************************************************/
 
-void c71_init(void)
+static void c71_init(void)
 {
 	int cpu = cpu_getactivecpu();
 	c71_bus *b = bus_for(cpu);
@@ -1453,7 +1453,7 @@ void c71_init(void)
 	state_save_register_UINT16("c71", cpu, "b2", b->b2, 32);
 }
 
-void c71_reset(void *param)
+static void c71_reset(void *param)
 {
 	/* B0 back in data space */
 	if (R.STR1 & CNF0_REG)
@@ -1476,18 +1476,17 @@ void c71_reset(void *param)
 	R.init_load_addr = 1;
 }
 
-void c71_exit(void)
+static void c71_exit(void)
 {
 }
 
-unsigned c71_get_context(void *dst)
+static void c71_get_context(void *dst)
 {
 	if (dst)
 		*(c71_regs *)dst = R;
-	return sizeof(c71_regs);
 }
 
-void c71_set_context(void *src)
+static void c71_set_context(void *src)
 {
 	if (src)
 	{
@@ -1498,153 +1497,189 @@ void c71_set_context(void *src)
 	}
 }
 
-unsigned c71_get_reg(int regnum)
-{
-	switch (regnum)
-	{
-		case REG_PC:
-		case C71_PC:   return R.PC;
-		case REG_SP:
-		case C71_STK7: return R.STACK[7];
-		case C71_STK6: return R.STACK[6];
-		case C71_STK5: return R.STACK[5];
-		case C71_STK4: return R.STACK[4];
-		case C71_STK3: return R.STACK[3];
-		case C71_STK2: return R.STACK[2];
-		case C71_STK1: return R.STACK[1];
-		case C71_STK0: return R.STACK[0];
-		case C71_PFC:  return R.PFC;
-		case C71_STR0: return R.STR0;
-		case C71_STR1: return R.STR1;
-		case C71_IFR:  return R.IFR;
-		case C71_RPTC: return R.RPTC;
-		case C71_ACC:  return R.ACC;
-		case C71_PREG: return R.Preg;
-		case C71_TREG: return R.Treg;
-		case C71_AR0: case C71_AR1: case C71_AR2: case C71_AR3:
-		case C71_AR4: case C71_AR5: case C71_AR6: case C71_AR7:
-			return R.AR[regnum - C71_AR0];
-		case C71_DRR:  return R.drr;
-		case C71_DXR:  return R.dxr;
-		case C71_TIM:  return R.tim;
-		case C71_PRD:  return R.prd;
-		case C71_IMR:  return R.imr;
-		case C71_GREG: return R.greg;
-		case REG_PREVIOUSPC: return R.PREVPC;
-	}
-	return 0;
-}
-
-void c71_set_reg(int regnum, unsigned val)
-{
-	switch (regnum)
-	{
-		case REG_PC:
-		case C71_PC:   R.PC = val; break;
-		case REG_SP:
-		case C71_STK7: R.STACK[7] = val; break;
-		case C71_STK6: R.STACK[6] = val; break;
-		case C71_STK5: R.STACK[5] = val; break;
-		case C71_STK4: R.STACK[4] = val; break;
-		case C71_STK3: R.STACK[3] = val; break;
-		case C71_STK2: R.STACK[2] = val; break;
-		case C71_STK1: R.STACK[1] = val; break;
-		case C71_STK0: R.STACK[0] = val; break;
-		case C71_PFC:  R.PFC = val; break;
-		case C71_STR0: R.STR0 = val; break;
-		case C71_STR1: R.STR1 = val; break;
-		case C71_IFR:  R.IFR = val; break;
-		case C71_RPTC: R.RPTC = val; break;
-		case C71_ACC:  R.ACC = val; break;
-		case C71_PREG: R.Preg = val; break;
-		case C71_TREG: R.Treg = val; break;
-		case C71_AR0: case C71_AR1: case C71_AR2: case C71_AR3:
-		case C71_AR4: case C71_AR5: case C71_AR6: case C71_AR7:
-			R.AR[regnum - C71_AR0] = val; break;
-		case C71_DRR:  R.drr = val; break;
-		case C71_DXR:  R.dxr = val; break;
-		case C71_TIM:  R.tim = val; break;
-		case C71_PRD:  R.prd = val; break;
-		case C71_IMR:  R.imr = val; break;
-		case C71_GREG: R.greg = val; break;
-	}
-}
-
-void c71_set_irq_line(int irqline, int state)
+static void c71_set_irq_line(int irqline, int state)
 {
 	/* pending interrupts cannot be cleared */
 	if (state != CLEAR_LINE && irqline >= 0 && irqline < 6)
 		R.IFR |= (1 << irqline);
 }
 
-void c71_set_irq_callback(int (*callback)(int irqline))
-{
-	R.irq_callback = callback;
-}
-
-const char *c71_info(void *context, int regnum)
-{
-	static char buffer[16][47+1];
-	static int which = 0;
-	c71_regs *r = context;
-
-	which = (which + 1) % 16;
-	buffer[which][0] = '\0';
-	if (!context)
-		r = &R;
-
-	switch (regnum)
-	{
-		case CPU_INFO_REG+C71_PC:   sprintf(buffer[which], "PC:%04X", r->PC); break;
-		case CPU_INFO_REG+C71_STR0: sprintf(buffer[which], "STR0:%04X", r->STR0); break;
-		case CPU_INFO_REG+C71_STR1: sprintf(buffer[which], "STR1:%04X", r->STR1); break;
-		case CPU_INFO_REG+C71_IFR:  sprintf(buffer[which], "IFR:%04X", r->IFR); break;
-		case CPU_INFO_REG+C71_RPTC: sprintf(buffer[which], "RPTC:%02X", r->RPTC); break;
-		case CPU_INFO_REG+C71_ACC:  sprintf(buffer[which], "ACC:%08X", r->ACC); break;
-		case CPU_INFO_REG+C71_PREG: sprintf(buffer[which], "P:%08X", r->Preg); break;
-		case CPU_INFO_REG+C71_TREG: sprintf(buffer[which], "T:%04X", r->Treg); break;
-		case CPU_INFO_REG+C71_AR0: case CPU_INFO_REG+C71_AR1: case CPU_INFO_REG+C71_AR2: case CPU_INFO_REG+C71_AR3:
-		case CPU_INFO_REG+C71_AR4: case CPU_INFO_REG+C71_AR5: case CPU_INFO_REG+C71_AR6: case CPU_INFO_REG+C71_AR7:
-			sprintf(buffer[which], "AR%d:%04X", regnum - CPU_INFO_REG - C71_AR0, r->AR[regnum - CPU_INFO_REG - C71_AR0]);
-			break;
-		case CPU_INFO_REG+C71_STK0: case CPU_INFO_REG+C71_STK1: case CPU_INFO_REG+C71_STK2: case CPU_INFO_REG+C71_STK3:
-		case CPU_INFO_REG+C71_STK4: case CPU_INFO_REG+C71_STK5: case CPU_INFO_REG+C71_STK6: case CPU_INFO_REG+C71_STK7:
-			sprintf(buffer[which], "STK%d:%04X", regnum - CPU_INFO_REG - C71_STK0, r->STACK[regnum - CPU_INFO_REG - C71_STK0]);
-			break;
-		case CPU_INFO_REG+C71_DRR:  sprintf(buffer[which], "DRR:%04X", r->drr); break;
-		case CPU_INFO_REG+C71_DXR:  sprintf(buffer[which], "DXR:%04X", r->dxr); break;
-		case CPU_INFO_REG+C71_TIM:  sprintf(buffer[which], "TIM:%04X", r->tim); break;
-		case CPU_INFO_REG+C71_PRD:  sprintf(buffer[which], "PRD:%04X", r->prd); break;
-		case CPU_INFO_REG+C71_IMR:  sprintf(buffer[which], "IMR:%04X", r->imr); break;
-		case CPU_INFO_REG+C71_GREG: sprintf(buffer[which], "GREG:%04X", r->greg); break;
-		case CPU_INFO_FLAGS:
-			sprintf(buffer[which], "arp%d%c%c%cdp%03x arb%d%c%c%c%cpm%d",
-				(r->STR0 & 0xe000) >> 13,
-				r->STR0 & 0x1000 ? 'O':'.',
-				r->STR0 & 0x0800 ? 'M':'.',
-				r->STR0 & 0x0200 ? 'I':'.',
-				(r->STR0 & 0x01ff),
-				(r->STR1 & 0xe000) >> 13,
-				r->STR1 & 0x1000 ? 'P':'D',
-				r->STR1 & 0x0800 ? 'T':'.',
-				r->STR1 & 0x0400 ? 'S':'.',
-				r->STR1 & 0x0200 ? 'C':'.',
-				(r->STR1 & 0x0003));
-			break;
-		case CPU_INFO_NAME: return "C71";
-		case CPU_INFO_FAMILY: return "Namco C71 (TMS320C25)";
-		case CPU_INFO_VERSION: return "1.0";
-		case CPU_INFO_FILE: return __FILE__;
-		case CPU_INFO_CREDITS: return "Based on the MAME TMS320C2x core (Tony La Porta, Quench and others)";
-		case CPU_INFO_REG_LAYOUT: return (const char *)c71_reg_layout;
-		case CPU_INFO_WIN_LAYOUT: return (const char *)c71_win_layout;
-		default: return "";
-	}
-	return buffer[which];
-}
-
-unsigned c71_dasm(char *buffer, unsigned pc)
+static offs_t c71_dasm(char *buffer, offs_t pc)
 {
 	sprintf(buffer, "$%04X", PREAD(pc));
 	return 1;
 }
+
+#if (HAS_NAMCOC71)
+/**************************************************************************
+ * Generic set_info
+ **************************************************************************/
+
+static void c71_set_info(UINT32 state, union cpuinfo *info)
+{
+	if (state >= CPUINFO_INT_INPUT_STATE && state <= CPUINFO_INT_INPUT_STATE_LAST)
+	{
+		c71_set_irq_line(state - CPUINFO_INT_INPUT_STATE, info->i);
+		return;
+	}
+	switch (state)
+	{
+		/* --- the following bits of info are set as 64-bit signed integers --- */
+		case CPUINFO_INT_PC:
+		case CPUINFO_INT_REGISTER + C71_PC:   R.PC = info->i; break;
+		case CPUINFO_INT_SP:
+		case CPUINFO_INT_REGISTER + C71_STK7: R.STACK[7] = info->i; break;
+		case CPUINFO_INT_REGISTER + C71_STK6: R.STACK[6] = info->i; break;
+		case CPUINFO_INT_REGISTER + C71_STK5: R.STACK[5] = info->i; break;
+		case CPUINFO_INT_REGISTER + C71_STK4: R.STACK[4] = info->i; break;
+		case CPUINFO_INT_REGISTER + C71_STK3: R.STACK[3] = info->i; break;
+		case CPUINFO_INT_REGISTER + C71_STK2: R.STACK[2] = info->i; break;
+		case CPUINFO_INT_REGISTER + C71_STK1: R.STACK[1] = info->i; break;
+		case CPUINFO_INT_REGISTER + C71_STK0: R.STACK[0] = info->i; break;
+		case CPUINFO_INT_REGISTER + C71_PFC:  R.PFC = info->i; break;
+		case CPUINFO_INT_REGISTER + C71_STR0: R.STR0 = info->i; break;
+		case CPUINFO_INT_REGISTER + C71_STR1: R.STR1 = info->i; break;
+		case CPUINFO_INT_REGISTER + C71_IFR:  R.IFR = info->i; break;
+		case CPUINFO_INT_REGISTER + C71_RPTC: R.RPTC = info->i; break;
+		case CPUINFO_INT_REGISTER + C71_ACC:  R.ACC = info->i; break;
+		case CPUINFO_INT_REGISTER + C71_PREG: R.Preg = info->i; break;
+		case CPUINFO_INT_REGISTER + C71_TREG: R.Treg = info->i; break;
+		case CPUINFO_INT_REGISTER + C71_AR0: case CPUINFO_INT_REGISTER + C71_AR1: case CPUINFO_INT_REGISTER + C71_AR2: case CPUINFO_INT_REGISTER + C71_AR3:
+		case CPUINFO_INT_REGISTER + C71_AR4: case CPUINFO_INT_REGISTER + C71_AR5: case CPUINFO_INT_REGISTER + C71_AR6: case CPUINFO_INT_REGISTER + C71_AR7:
+			R.AR[state - (CPUINFO_INT_REGISTER + C71_AR0)] = info->i; break;
+		case CPUINFO_INT_REGISTER + C71_DRR:  R.drr = info->i; break;
+		case CPUINFO_INT_REGISTER + C71_DXR:  R.dxr = info->i; break;
+		case CPUINFO_INT_REGISTER + C71_TIM:  R.tim = info->i; break;
+		case CPUINFO_INT_REGISTER + C71_PRD:  R.prd = info->i; break;
+		case CPUINFO_INT_REGISTER + C71_IMR:  R.imr = info->i; break;
+		case CPUINFO_INT_REGISTER + C71_GREG: R.greg = info->i; break;
+	
+
+		/* --- the following bits of info are set as pointers to data or functions --- */
+		case CPUINFO_PTR_IRQ_CALLBACK:					R.irq_callback = info->irqcallback;	break;
+	}
+}
+
+
+
+/**************************************************************************
+ * Generic get_info
+ **************************************************************************/
+
+void c71_get_info(UINT32 state, union cpuinfo *info)
+{
+	switch (state)
+	{
+		/* --- the following bits of info are returned as 64-bit signed integers --- */
+		case CPUINFO_INT_CONTEXT_SIZE:					info->i = sizeof(c71_regs);	break;
+		case CPUINFO_INT_INPUT_LINES:					info->i = 6;	break;
+		case CPUINFO_INT_DEFAULT_IRQ_VECTOR:			info->i = 0;	break;
+		case CPUINFO_INT_ENDIANNESS:					info->i = CPU_IS_BE;	break;
+		case CPUINFO_INT_CLOCK_DIVIDER:					info->i = 1;	break;
+		case CPUINFO_INT_MIN_INSTRUCTION_BYTES:			info->i = 2;	break;
+		case CPUINFO_INT_MAX_INSTRUCTION_BYTES:			info->i = 4;	break;
+		case CPUINFO_INT_MIN_CYCLES:					info->i = 1;	break;
+		case CPUINFO_INT_MAX_CYCLES:					info->i = 1;	break;
+
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 16;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 16;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_PROGRAM:	info->i = -1;	break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_IO:		info->i = 0;	break;
+
+		case CPUINFO_INT_PC:
+		case CPUINFO_INT_REGISTER + C71_PC:   info->i = R.PC; break;
+		case CPUINFO_INT_SP:
+		case CPUINFO_INT_REGISTER + C71_STK7: info->i = R.STACK[7]; break;
+		case CPUINFO_INT_REGISTER + C71_STK6: info->i = R.STACK[6]; break;
+		case CPUINFO_INT_REGISTER + C71_STK5: info->i = R.STACK[5]; break;
+		case CPUINFO_INT_REGISTER + C71_STK4: info->i = R.STACK[4]; break;
+		case CPUINFO_INT_REGISTER + C71_STK3: info->i = R.STACK[3]; break;
+		case CPUINFO_INT_REGISTER + C71_STK2: info->i = R.STACK[2]; break;
+		case CPUINFO_INT_REGISTER + C71_STK1: info->i = R.STACK[1]; break;
+		case CPUINFO_INT_REGISTER + C71_STK0: info->i = R.STACK[0]; break;
+		case CPUINFO_INT_REGISTER + C71_PFC:  info->i = R.PFC; break;
+		case CPUINFO_INT_REGISTER + C71_STR0: info->i = R.STR0; break;
+		case CPUINFO_INT_REGISTER + C71_STR1: info->i = R.STR1; break;
+		case CPUINFO_INT_REGISTER + C71_IFR:  info->i = R.IFR; break;
+		case CPUINFO_INT_REGISTER + C71_RPTC: info->i = R.RPTC; break;
+		case CPUINFO_INT_REGISTER + C71_ACC:  info->i = R.ACC; break;
+		case CPUINFO_INT_REGISTER + C71_PREG: info->i = R.Preg; break;
+		case CPUINFO_INT_REGISTER + C71_TREG: info->i = R.Treg; break;
+		case CPUINFO_INT_REGISTER + C71_AR0: case CPUINFO_INT_REGISTER + C71_AR1: case CPUINFO_INT_REGISTER + C71_AR2: case CPUINFO_INT_REGISTER + C71_AR3:
+		case CPUINFO_INT_REGISTER + C71_AR4: case CPUINFO_INT_REGISTER + C71_AR5: case CPUINFO_INT_REGISTER + C71_AR6: case CPUINFO_INT_REGISTER + C71_AR7:
+			info->i = R.AR[state - (CPUINFO_INT_REGISTER + C71_AR0)]; break;
+		case CPUINFO_INT_REGISTER + C71_DRR:  info->i = R.drr; break;
+		case CPUINFO_INT_REGISTER + C71_DXR:  info->i = R.dxr; break;
+		case CPUINFO_INT_REGISTER + C71_TIM:  info->i = R.tim; break;
+		case CPUINFO_INT_REGISTER + C71_PRD:  info->i = R.prd; break;
+		case CPUINFO_INT_REGISTER + C71_IMR:  info->i = R.imr; break;
+		case CPUINFO_INT_REGISTER + C71_GREG: info->i = R.greg; break;
+		case CPUINFO_INT_PREVIOUSPC: info->i = R.PREVPC; break;
+	
+
+		/* --- the following bits of info are returned as pointers to data or functions --- */
+		case CPUINFO_PTR_SET_INFO:						info->setinfo = c71_set_info;	break;
+		case CPUINFO_PTR_GET_CONTEXT:					info->getcontext = c71_get_context;	break;
+		case CPUINFO_PTR_SET_CONTEXT:					info->setcontext = c71_set_context;	break;
+		case CPUINFO_PTR_INIT:							info->init = c71_init;	break;
+		case CPUINFO_PTR_RESET:							info->reset = c71_reset;	break;
+		case CPUINFO_PTR_EXIT:							info->exit = c71_exit;	break;
+		case CPUINFO_PTR_EXECUTE:						info->execute = c71_execute;	break;
+		case CPUINFO_PTR_BURN:							info->burn = NULL;	break;
+		case CPUINFO_PTR_DISASSEMBLE:					info->disassemble = c71_dasm;	break;
+		case CPUINFO_PTR_IRQ_CALLBACK:					info->irqcallback = R.irq_callback;	break;
+		case CPUINFO_PTR_INSTRUCTION_COUNTER:			info->icount = &c71_icount;	break;
+
+		/* --- the following bits of info are returned as NULL-terminated strings --- */
+		case CPUINFO_STR_REGISTER + C71_PC:   sprintf(info->s = cpuintrf_temp_str(), "PC:%04X", R.PC); break;
+		case CPUINFO_STR_REGISTER + C71_STR0: sprintf(info->s = cpuintrf_temp_str(), "STR0:%04X", R.STR0); break;
+		case CPUINFO_STR_REGISTER + C71_STR1: sprintf(info->s = cpuintrf_temp_str(), "STR1:%04X", R.STR1); break;
+		case CPUINFO_STR_REGISTER + C71_IFR:  sprintf(info->s = cpuintrf_temp_str(), "IFR:%04X", R.IFR); break;
+		case CPUINFO_STR_REGISTER + C71_RPTC: sprintf(info->s = cpuintrf_temp_str(), "RPTC:%02X", R.RPTC); break;
+		case CPUINFO_STR_REGISTER + C71_ACC:  sprintf(info->s = cpuintrf_temp_str(), "ACC:%08X", R.ACC); break;
+		case CPUINFO_STR_REGISTER + C71_PREG: sprintf(info->s = cpuintrf_temp_str(), "P:%08X", R.Preg); break;
+		case CPUINFO_STR_REGISTER + C71_TREG: sprintf(info->s = cpuintrf_temp_str(), "T:%04X", R.Treg); break;
+		case CPUINFO_STR_REGISTER + C71_AR0: case CPUINFO_STR_REGISTER + C71_AR1: case CPUINFO_STR_REGISTER + C71_AR2: case CPUINFO_STR_REGISTER + C71_AR3:
+		case CPUINFO_STR_REGISTER + C71_AR4: case CPUINFO_STR_REGISTER + C71_AR5: case CPUINFO_STR_REGISTER + C71_AR6: case CPUINFO_STR_REGISTER + C71_AR7:
+			sprintf(info->s = cpuintrf_temp_str(), "AR%d:%04X", state - (CPUINFO_STR_REGISTER + C71_AR0), R.AR[state - (CPUINFO_STR_REGISTER + C71_AR0)]);
+			break;
+		case CPUINFO_STR_REGISTER + C71_STK0: case CPUINFO_STR_REGISTER + C71_STK1: case CPUINFO_STR_REGISTER + C71_STK2: case CPUINFO_STR_REGISTER + C71_STK3:
+		case CPUINFO_STR_REGISTER + C71_STK4: case CPUINFO_STR_REGISTER + C71_STK5: case CPUINFO_STR_REGISTER + C71_STK6: case CPUINFO_STR_REGISTER + C71_STK7:
+			sprintf(info->s = cpuintrf_temp_str(), "STK%d:%04X", state - (CPUINFO_STR_REGISTER + C71_STK0), R.STACK[state - (CPUINFO_STR_REGISTER + C71_STK0)]);
+			break;
+		case CPUINFO_STR_REGISTER + C71_DRR:  sprintf(info->s = cpuintrf_temp_str(), "DRR:%04X", R.drr); break;
+		case CPUINFO_STR_REGISTER + C71_DXR:  sprintf(info->s = cpuintrf_temp_str(), "DXR:%04X", R.dxr); break;
+		case CPUINFO_STR_REGISTER + C71_TIM:  sprintf(info->s = cpuintrf_temp_str(), "TIM:%04X", R.tim); break;
+		case CPUINFO_STR_REGISTER + C71_PRD:  sprintf(info->s = cpuintrf_temp_str(), "PRD:%04X", R.prd); break;
+		case CPUINFO_STR_REGISTER + C71_IMR:  sprintf(info->s = cpuintrf_temp_str(), "IMR:%04X", R.imr); break;
+		case CPUINFO_STR_REGISTER + C71_GREG: sprintf(info->s = cpuintrf_temp_str(), "GREG:%04X", R.greg); break;
+		case CPUINFO_STR_FLAGS:
+			sprintf(info->s = cpuintrf_temp_str(), "arp%d%c%c%cdp%03x arb%d%c%c%c%cpm%d",
+				(R.STR0 & 0xe000) >> 13,
+				R.STR0 & 0x1000 ? 'O':'.',
+				R.STR0 & 0x0800 ? 'M':'.',
+				R.STR0 & 0x0200 ? 'I':'.',
+				(R.STR0 & 0x01ff),
+				(R.STR1 & 0xe000) >> 13,
+				R.STR1 & 0x1000 ? 'P':'D',
+				R.STR1 & 0x0800 ? 'T':'.',
+				R.STR1 & 0x0400 ? 'S':'.',
+				R.STR1 & 0x0200 ? 'C':'.',
+				(R.STR1 & 0x0003));
+			break;
+		case CPUINFO_STR_NAME: strcpy(info->s = cpuintrf_temp_str(), "C71"); break;
+		case CPUINFO_STR_CORE_FAMILY: strcpy(info->s = cpuintrf_temp_str(), "Namco C71 (TMS320C25)"); break;
+		case CPUINFO_STR_CORE_VERSION: strcpy(info->s = cpuintrf_temp_str(), "1.0"); break;
+		case CPUINFO_STR_CORE_FILE: strcpy(info->s = cpuintrf_temp_str(), __FILE__); break;
+		case CPUINFO_STR_CORE_CREDITS: strcpy(info->s = cpuintrf_temp_str(), "Based on the MAME TMS320C2x core (Tony La Porta, Quench and others)"); break;
+		case CPUINFO_PTR_REGISTER_LAYOUT: info->p = (void *)c71_reg_layout; break;
+		case CPUINFO_PTR_WINDOW_LAYOUT: info->p = (void *)c71_win_layout; break;
+	
+	}
+}
+#endif

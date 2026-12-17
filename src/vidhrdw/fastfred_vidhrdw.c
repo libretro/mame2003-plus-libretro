@@ -7,6 +7,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "fastfred.h"
 
 extern UINT8 galaxian_stars_on;
@@ -36,6 +37,7 @@ static data16_t charbank;
 static data8_t colorbank;
 static int flip_screen_x;
 static int flip_screen_y;
+static int fastfred_hardware_type_is_imago;
 int fastfred_hardware_type;
 static const UINT8 *fastfred_color_prom;
 static struct tilemap *bg_tilemap, *fg_tilemap, *web_tilemap;
@@ -128,6 +130,26 @@ static void get_tile_info(int tile_index)
  *
  *************************************/
 
+static void fastfred_video_postload(void)
+{
+	int i;
+
+	tilemap_mark_all_tiles_dirty(ALL_TILEMAPS);
+	tilemap_set_flip(bg_tilemap, (flip_screen_x ? TILEMAP_FLIPX : 0) | (flip_screen_y ? TILEMAP_FLIPY : 0));
+	if (!fastfred_hardware_type_is_imago)
+		for (i = 0; i < 32; i++)
+			tilemap_set_scrolly(bg_tilemap, i, fastfred_attributesram[i * 2]);
+}
+
+static void fastfred_video_register_state(void)
+{
+	state_save_register_UINT16("fastfred_vid", 0, "charbank", &charbank, 1);
+	state_save_register_UINT8("fastfred_vid", 0, "colorbank", &colorbank, 1);
+	state_save_register_int("fastfred_vid", 0, "flip_screen_x", &flip_screen_x);
+	state_save_register_int("fastfred_vid", 0, "flip_screen_y", &flip_screen_y);
+	state_save_register_func_postload(fastfred_video_postload);
+}
+
 VIDEO_START( fastfred )
 {
 	bg_tilemap = tilemap_create(get_tile_info,tilemap_scan_rows,TILEMAP_OPAQUE,8,8,32,32);
@@ -137,6 +159,8 @@ VIDEO_START( fastfred )
 
 	tilemap_set_scroll_cols(bg_tilemap, 32);
 
+	fastfred_hardware_type_is_imago = 0;
+	fastfred_video_register_state();
 	return 0;
 }
 
@@ -147,7 +171,7 @@ VIDEO_START( fastfred )
  *
  *************************************/
 
-WRITE_HANDLER( fastfred_videoram_w )
+WRITE8_HANDLER( fastfred_videoram_w )
 {
 	if (fastfred_videoram[offset] != data)
 	{
@@ -158,7 +182,7 @@ WRITE_HANDLER( fastfred_videoram_w )
 }
 
 
-WRITE_HANDLER( fastfred_attributes_w )
+WRITE8_HANDLER( fastfred_attributes_w )
 {
 	if (fastfred_attributesram[offset] != data)
 	{
@@ -181,7 +205,7 @@ WRITE_HANDLER( fastfred_attributes_w )
 }
 
 
-WRITE_HANDLER( fastfred_charbank1_w )
+WRITE8_HANDLER( fastfred_charbank1_w )
 {
 	data16_t new_data = (charbank & 0x0200) | ((data & 0x01) << 8);
 
@@ -193,7 +217,7 @@ WRITE_HANDLER( fastfred_charbank1_w )
 	}
 }
 
-WRITE_HANDLER( fastfred_charbank2_w )
+WRITE8_HANDLER( fastfred_charbank2_w )
 {
 	data16_t new_data = (charbank & 0x0100) | ((data & 0x01) << 9);
 
@@ -206,7 +230,7 @@ WRITE_HANDLER( fastfred_charbank2_w )
 }
 
 
-WRITE_HANDLER( fastfred_colorbank1_w )
+WRITE8_HANDLER( fastfred_colorbank1_w )
 {
 	data8_t new_data = (colorbank & 0x10) | ((data & 0x01) << 3);
 
@@ -218,7 +242,7 @@ WRITE_HANDLER( fastfred_colorbank1_w )
 	}
 }
 
-WRITE_HANDLER( fastfred_colorbank2_w )
+WRITE8_HANDLER( fastfred_colorbank2_w )
 {
 	data8_t new_data = (colorbank & 0x08) | ((data & 0x01) << 4);
 
@@ -231,13 +255,13 @@ WRITE_HANDLER( fastfred_colorbank2_w )
 }
 
 
-WRITE_HANDLER( fastfred_background_color_w )
+WRITE8_HANDLER( fastfred_background_color_w )
 {
 	set_color(0, data);
 }
 
 
-WRITE_HANDLER( fastfred_flip_screen_x_w )
+WRITE8_HANDLER( fastfred_flip_screen_x_w )
 {
 	if (flip_screen_x != (data & 0x01))
 	{
@@ -247,7 +271,7 @@ WRITE_HANDLER( fastfred_flip_screen_x_w )
 	}
 }
 
-WRITE_HANDLER( fastfred_flip_screen_y_w )
+WRITE8_HANDLER( fastfred_flip_screen_y_w )
 {
 	if (flip_screen_y != (data & 0x01))
 	{
@@ -358,7 +382,7 @@ static void imago_get_tile_info_web(int tile_index)
 	SET_TILE_INFO(3, tile_index & 0x1ff, 0, 0);
 }
 
-WRITE_HANDLER( imago_fg_videoram_w )
+WRITE8_HANDLER( imago_fg_videoram_w )
 {
 	if( imago_fg_videoram[offset] != data)
 	{
@@ -367,7 +391,7 @@ WRITE_HANDLER( imago_fg_videoram_w )
 	}
 }
 
-WRITE_HANDLER( imago_charbank_w )
+WRITE8_HANDLER( imago_charbank_w )
 {
 	if( charbank != data )
 	{
@@ -396,6 +420,8 @@ VIDEO_START( imago )
 	palette_set_color(256+64+0, 0x50, 0x00, 0x00);
 	palette_set_color(256+64+1, 0x00, 0x00, 0x00);
 
+	fastfred_hardware_type_is_imago = 1;
+	fastfred_video_register_state();
 	return 0;
 }
 

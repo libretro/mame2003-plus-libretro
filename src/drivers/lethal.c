@@ -180,7 +180,7 @@ maybe some priority issues / sprite placement issues..
 
 VIDEO_START(lethalen);
 VIDEO_UPDATE(lethalen);
-WRITE_HANDLER(le_palette_control);
+WRITE8_HANDLER(le_palette_control);
 
 static int init_eeprom_count;
 static int cur_control2;
@@ -226,12 +226,12 @@ static NVRAM_HANDLER( lethalen )
 	}
 }
 
-static READ_HANDLER( control2_r )
+static READ8_HANDLER( control2_r )
 {
 	return 0x02 | EEPROM_read_bit() | (input_port_1_r(0) & 0xf0);
 }
 
-static WRITE_HANDLER( control2_w )
+static WRITE8_HANDLER( control2_w )
 {
 	/* bit 0 is data */
 	/* bit 1 is cs (active low) */
@@ -250,37 +250,35 @@ static WRITE_HANDLER( control2_w )
 
 static INTERRUPT_GEN(lethalen_interrupt)
 {
-	if (K056832_is_IRQ_enabled(0)) cpu_set_irq_line(0, HD6309_IRQ_LINE, HOLD_LINE);
+	if (K056832_is_IRQ_enabled(0)) cpunum_set_input_line(0, HD6309_IRQ_LINE, HOLD_LINE);
 }
 
-static WRITE_HANDLER( sound_cmd_w )
+static WRITE8_HANDLER( sound_cmd_w )
 {
 	soundlatch_w(0, data);
 }
 
-static WRITE_HANDLER( sound_irq_w )
+static WRITE8_HANDLER( sound_irq_w )
 {
-	cpu_set_irq_line(1, 0, HOLD_LINE);
+	cpunum_set_input_line(1, 0, HOLD_LINE);
 }
 
-static READ_HANDLER( sound_status_r )
+static READ8_HANDLER( sound_status_r )
 {
 	return 0xf;
 }
 
 static void sound_nmi(void)
 {
-	cpu_set_irq_line(1, IRQ_LINE_NMI, PULSE_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_NMI, PULSE_LINE);
 }
 
-static WRITE_HANDLER( le_bankswitch_w )
+static WRITE8_HANDLER( le_bankswitch_w )
 {
-	data8_t *prgrom = (data8_t *)memory_region(REGION_CPU1)+0x10000;
-
-	cpu_setbank(1, &prgrom[data * 0x2000]);
+	memory_set_bank(1, data);
 }
 
-static READ_HANDLER( le_4800_r )
+static READ8_HANDLER( le_4800_r )
 {
 	if (cur_control2 & 0x10)	/* RAM enable */
 	{
@@ -366,7 +364,7 @@ static READ_HANDLER( le_4800_r )
 	return 0;
 }
 
-static WRITE_HANDLER( le_4800_w )
+static WRITE8_HANDLER( le_4800_w )
 {
 	if (cur_control2 & 0x10)	/* RAM enable */
 	{
@@ -462,12 +460,12 @@ static WRITE_HANDLER( le_4800_w )
 }
 
 /* use one more palette entry for the BG color */
-static WRITE_HANDLER(le_bgcolor_w)
+static WRITE8_HANDLER(le_bgcolor_w)
 {
 	paletteram_xBBBBBGGGGGRRRRR_swap_w(0x3800+offset, data);
 }
 
-static READ_HANDLER(guns_r)
+static READ8_HANDLER(guns_r)
 {
 	switch (offset)
 	{
@@ -490,7 +488,7 @@ static READ_HANDLER(guns_r)
 	return 0;
 }
 
-static READ_HANDLER(gunsaux_r)
+static READ8_HANDLER(gunsaux_r)
 {
 	int res = 0;
 
@@ -500,49 +498,37 @@ static READ_HANDLER(gunsaux_r)
 	return res;
 }
 
-static MEMORY_READ_START( le_readmem )
-    { 0x0000, 0x1fff, MRA_BANK1 },
-	{ 0x2000, 0x3fff, MRA_RAM	},			/* work RAM */
-	{ 0x4080, 0x4080, MRA_NOP	},	        /* watchdog */
-	{ 0x4090, 0x4090, MRA_NOP   },
-	{ 0x40a0, 0x40a0, MRA_NOP   },
-	{ 0x40d4, 0x40d7, guns_r    },
-	{ 0x40d8, 0x40d8, control2_r },
-	{ 0x40d9, 0x40d9, input_port_0_r },
-	{ 0x40db, 0x40db, gunsaux_r   },		/* top X bit of guns */
-	{ 0x4800, 0x7fff, le_4800_r   },        /* bankswitched: RAM and registers */
-	{ 0x8000, 0xffff, MRA_BANK2   },
-MEMORY_END
-
-static MEMORY_WRITE_START( le_writemem )
-    { 0x0000, 0x1fff, MWA_ROM },
-	{ 0x2000, 0x3fff, MWA_RAM },			/* work RAM */
-	{ 0x4000, 0x403f, K056832_w },
-	{ 0x4040, 0x404f, K056832_b_w },
-	{ 0x40c4, 0x40c4, control2_w },
-	{ 0x40c8, 0x40d0, le_palette_control },	/* PCU1-PCU3 on the schematics */
-	{ 0x40dc, 0x40dc, le_bankswitch_w },
-	{ 0x47fe, 0x47ff, le_bgcolor_w },	/* BG color */
-	{ 0x4800, 0x7fff, le_4800_w, &paletteram }, /* bankswitched: RAM and registers */
-	{ 0x8000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( le_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_BANK1, MWA8_ROM)
+    AM_RANGE(0x2000, 0x3fff) AM_RAM	/* work RAM */
+	AM_RANGE(0x4000, 0x403f) AM_WRITE(K056832_w)
+	AM_RANGE(0x4040, 0x404f) AM_WRITE(K056832_b_w)
+	AM_RANGE(0x4080, 0x4080) AM_READ(MRA8_NOP)	        /* watchdog */
+	AM_RANGE(0x4090, 0x4090) AM_READ(MRA8_NOP)
+	AM_RANGE(0x40a0, 0x40a0) AM_READ(MRA8_NOP)
+	AM_RANGE(0x40c4, 0x40c4) AM_WRITE(control2_w)
+	AM_RANGE(0x40c8, 0x40d0) AM_WRITE(le_palette_control)	/* PCU1-PCU3 on the schematics */
+	AM_RANGE(0x40d4, 0x40d7) AM_READ(guns_r)
+	AM_RANGE(0x40d8, 0x40d8) AM_READ(control2_r)
+	AM_RANGE(0x40d9, 0x40d9) AM_READ(input_port_0_r)
+	AM_RANGE(0x40db, 0x40db) AM_READ(gunsaux_r)		/* top X bit of guns */
+	AM_RANGE(0x40dc, 0x40dc) AM_WRITE(le_bankswitch_w)
+	AM_RANGE(0x47fe, 0x47ff) AM_WRITE(le_bgcolor_w)	/* BG color */
+    AM_RANGE(0x4800, 0x7fff) AM_READWRITE(le_4800_r, le_4800_w) AM_BASE(&paletteram)	/* bankswitched: RAM and registers */
+    AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_BANK2, MWA8_ROM)
+    AM_RANGE(0x4050, 0x40c3) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 /* sound */
 
-static MEMORY_READ_START( le_sound_readmem )
-    { 0x0000, 0xefff, MRA_ROM },
-	{ 0xf000, 0xf7ff, MRA_RAM },
-	{ 0xf800, 0xfa2f, K054539_0_r },
-	{ 0xfc02, 0xfc02, soundlatch_r },
-	{ 0xfc03, 0xfc03, MRA_NOP },
-MEMORY_END
-
-static MEMORY_WRITE_START( le_sound_writemem )
-    { 0x0000, 0xefff, MWA_ROM },
-	{ 0xf000, 0xf7ff, MWA_RAM },
-	{ 0xf800, 0xfa2f, K054539_0_w },
-	{ 0xfc00, 0xfc00, soundlatch2_w },
-MEMORY_END
+static ADDRESS_MAP_START( le_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0xefff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+    AM_RANGE(0xf000, 0xf7ff) AM_RAM
+    AM_RANGE(0xf800, 0xfa2f) AM_READWRITE(K054539_0_r, K054539_0_w)
+	AM_RANGE(0xfc00, 0xfc00) AM_WRITE(soundlatch2_w)
+	AM_RANGE(0xfc02, 0xfc02) AM_READ(soundlatch_r)
+	AM_RANGE(0xfc03, 0xfc03) AM_READ(MRA8_NOP)
+ADDRESS_MAP_END
 
 
 
@@ -610,8 +596,9 @@ static MACHINE_INIT( lethalen )
 {
 	data8_t *prgrom = (data8_t *)memory_region(REGION_CPU1);
 
-	cpu_setbank(1, &prgrom[0x10000]);
-	cpu_setbank(2, &prgrom[0x48000]);
+	memory_configure_bank(1, 0, 0x20, &prgrom[0x10000], 0x2000);
+	memory_set_bank(1, 0);
+	memory_set_bankptr(2, &prgrom[0x48000]);
 }
 
 static struct GfxLayout lethal_6bpp =
@@ -637,12 +624,12 @@ static struct GfxDecodeInfo gfxdecodeinfo[] =
 static MACHINE_DRIVER_START( lethalen )
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("main", HD6309, 12000000)
-	MDRV_CPU_MEMORY(le_readmem, le_writemem)
+	MDRV_CPU_PROGRAM_MAP(le_map, 0)
 	MDRV_CPU_VBLANK_INT(lethalen_interrupt, 1)
 
 	MDRV_CPU_ADD_TAG("sound", Z80, 6000000)
 	/* audio CPU */
-	MDRV_CPU_MEMORY(le_sound_readmem, le_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(le_sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(59.62)
     MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)

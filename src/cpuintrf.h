@@ -238,6 +238,9 @@ enum
 #if (HAS_TMS32025)
 	CPU_TMS32025,
 #endif
+#if (HAS_TMS32026)
+	CPU_TMS32026,
+#endif
 #if (HAS_NAMCOC71)
 	CPU_NAMCOC71,
 #endif
@@ -408,11 +411,7 @@ enum
 
 	/* internal flags (not for use by drivers!) */
 	INTERNAL_CLEAR_LINE = 100 + CLEAR_LINE,
-	INTERNAL_ASSERT_LINE = 100 + ASSERT_LINE,
-
-	/* interrupt parameters */
-	MAX_IRQ_LINES =	16,			/* maximum number of IRQ lines per CPU */
-	IRQ_LINE_NMI = 127			/* IRQ line for NMIs */
+	INTERNAL_ASSERT_LINE = 100 + ASSERT_LINE
 };
 
 
@@ -426,28 +425,7 @@ enum
 /* get_reg/set_reg constants */
 enum
 {
-	MAX_REGS = 128,				/* maximum number of register of any CPU */
-
-	/* This value is passed to activecpu_get_reg to retrieve the previous
-	 * program counter value, ie. before a CPU emulation started
-	 * to fetch opcodes and arguments for the current instrution. */
-	REG_PREVIOUSPC = -1,
-
-	/* This value is passed to activecpu_get_reg to retrieve the current
-	 * program counter value. */
-	REG_PC = -2,
-
-	/* This value is passed to activecpu_get_reg to retrieve the current
-	 * stack pointer value. */
-	REG_SP = -3,
-
-	/* This value is passed to activecpu_get_reg/activecpu_set_reg, instead of one of
-	 * the names from the enum a CPU core defines for it's registers,
-	 * to get or set the contents of the memory pointed to by a stack pointer.
-	 * You can specify the n'th element on the stack by (REG_SP_CONTENTS-n),
-	 * ie. lower negative values. The actual element size (UINT16 or UINT32)
-	 * depends on the CPU core. */
-	REG_SP_CONTENTS = -4
+	MAX_REGS = 128				/* maximum number of register of any CPU */
 };
 
 
@@ -459,21 +437,129 @@ enum
 };
 
 
-/* Values passed to the cpu_info function of a core to retrieve information */
+
+
+typedef void genf(void);
+
 enum
 {
-	CPU_INFO_REG,
-	CPU_INFO_FLAGS = MAX_REGS,
-	CPU_INFO_NAME,
-	CPU_INFO_FAMILY,
-	CPU_INFO_VERSION,
-	CPU_INFO_FILE,
-	CPU_INFO_CREDITS,
-	CPU_INFO_REG_LAYOUT,
-	CPU_INFO_WIN_LAYOUT
+	MAX_INPUT_LINES = 32+3,
+	INPUT_LINE_IRQ0 = 0,
+	INPUT_LINE_IRQ1 = 1,
+	INPUT_LINE_IRQ2 = 2,
+	INPUT_LINE_IRQ3 = 3,
+	INPUT_LINE_IRQ4 = 4,
+	INPUT_LINE_IRQ5 = 5,
+	INPUT_LINE_IRQ6 = 6,
+	INPUT_LINE_IRQ7 = 7,
+	INPUT_LINE_IRQ8 = 8,
+	INPUT_LINE_IRQ9 = 9,
+	INPUT_LINE_NMI = MAX_INPUT_LINES - 3,
+	INPUT_LINE_RESET = MAX_INPUT_LINES - 2,
+	INPUT_LINE_HALT = MAX_INPUT_LINES - 1,
+
+	MAX_OUTPUT_LINES = 32
+};
+
+enum
+{
+	CPUINFO_INT_FIRST = 0x00000,
+
+	CPUINFO_INT_CONTEXT_SIZE = CPUINFO_INT_FIRST,		/* R/O: size of CPU context in bytes */
+	CPUINFO_INT_INPUT_LINES,							/* R/O: number of input lines */
+	CPUINFO_INT_OUTPUT_LINES,							/* R/O: number of output lines */
+	CPUINFO_INT_DEFAULT_IRQ_VECTOR,						/* R/O: default IRQ vector */
+	CPUINFO_INT_ENDIANNESS,								/* R/O: either CPU_IS_BE or CPU_IS_LE */
+	CPUINFO_INT_CLOCK_DIVIDER,							/* R/O: internal clock divider */
+	CPUINFO_INT_MIN_INSTRUCTION_BYTES,					/* R/O: minimum bytes per instruction */
+	CPUINFO_INT_MAX_INSTRUCTION_BYTES,					/* R/O: maximum bytes per instruction */
+	CPUINFO_INT_MIN_CYCLES,								/* R/O: minimum cycles for a single instruction */
+	CPUINFO_INT_MAX_CYCLES,								/* R/O: maximum cycles for a single instruction */
+
+	CPUINFO_INT_DATABUS_WIDTH,							/* R/O: data bus size for each address space (8,16,32,64) */
+	CPUINFO_INT_DATABUS_WIDTH_LAST = CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACES - 1,
+	CPUINFO_INT_ADDRBUS_WIDTH,							/* R/O: address bus size for each address space (12-32) */
+	CPUINFO_INT_ADDRBUS_WIDTH_LAST = CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACES - 1,
+	CPUINFO_INT_ADDRBUS_SHIFT,							/* R/O: shift applied to addresses each address space (+3 means >>3, -1 means <<1) */
+	CPUINFO_INT_ADDRBUS_SHIFT_LAST = CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACES - 1,
+
+	CPUINFO_INT_SP,										/* R/W: the current stack pointer value */
+	CPUINFO_INT_PC,										/* R/W: the current PC value */
+	CPUINFO_INT_PREVIOUSPC,								/* R/W: the previous PC value */
+	CPUINFO_INT_INPUT_STATE,							/* R/W: states for each input line */
+	CPUINFO_INT_INPUT_STATE_LAST = CPUINFO_INT_INPUT_STATE + MAX_INPUT_LINES - 1,
+	CPUINFO_INT_OUTPUT_STATE,							/* R/W: states for each output line */
+	CPUINFO_INT_OUTPUT_STATE_LAST = CPUINFO_INT_OUTPUT_STATE + MAX_OUTPUT_LINES - 1,
+	CPUINFO_INT_REGISTER,								/* R/W: values of up to MAX_REGs registers */
+	CPUINFO_INT_REGISTER_LAST = CPUINFO_INT_REGISTER + MAX_REGS - 1,
+
+	CPUINFO_INT_CPU_SPECIFIC = 0x08000,					/* R/W: CPU-specific values start here */
+
+	CPUINFO_PTR_FIRST = 0x10000,
+
+	CPUINFO_PTR_SET_INFO = CPUINFO_PTR_FIRST,
+	CPUINFO_PTR_GET_CONTEXT,							/* R/O: void (*get_context)(void *buffer) */
+	CPUINFO_PTR_SET_CONTEXT,							/* R/O: void (*set_context)(void *buffer) */
+	CPUINFO_PTR_INIT,									/* R/O: void (*init)(void) */
+	CPUINFO_PTR_RESET,									/* R/O: void (*reset)(void *param) */
+	CPUINFO_PTR_EXIT,									/* R/O: void (*exit)(void) */
+	CPUINFO_PTR_EXECUTE,								/* R/O: int (*execute)(int cycles) */
+	CPUINFO_PTR_BURN,									/* R/O: void (*burn)(int cycles) */
+	CPUINFO_PTR_DISASSEMBLE,							/* R/O: offs_t (*disassemble)(char *buffer, offs_t pc) */
+	CPUINFO_PTR_IRQ_CALLBACK,							/* R/W: int (*irqcallback)(int state) */
+	CPUINFO_PTR_INSTRUCTION_COUNTER,					/* R/O: int *icount */
+	CPUINFO_PTR_INTERNAL_MEMORY_MAP,					/* R/O: construct_map_t map */
+	CPUINFO_PTR_INTERNAL_MEMORY_MAP_LAST = CPUINFO_PTR_INTERNAL_MEMORY_MAP + ADDRESS_SPACES - 1,
+	CPUINFO_PTR_DEBUG_REGISTER_LIST,					/* R/O: int *list: list of registers for NEW_DEBUGGER */
+	CPUINFO_PTR_REGISTER_LAYOUT,
+	CPUINFO_PTR_WINDOW_LAYOUT,
+
+	CPUINFO_PTR_CPU_SPECIFIC = 0x18000,					/* R/W: CPU-specific values start here */
+
+	CPUINFO_STR_FIRST = 0x20000,
+
+	CPUINFO_STR_NAME = CPUINFO_STR_FIRST,				/* R/O: name of the CPU */
+	CPUINFO_STR_CORE_FAMILY,							/* R/O: family of the CPU */
+	CPUINFO_STR_CORE_VERSION,							/* R/O: version of the CPU core */
+	CPUINFO_STR_CORE_FILE,								/* R/O: file containing the CPU core */
+	CPUINFO_STR_CORE_CREDITS,							/* R/O: credits for the CPU core */
+	CPUINFO_STR_FLAGS,									/* R/O: string representation of the main flags value */
+	CPUINFO_STR_REGISTER,								/* R/O: string representation of up to MAX_REGs registers */
+	CPUINFO_STR_REGISTER_LAST = CPUINFO_STR_REGISTER + MAX_REGS - 1,
+
+	CPUINFO_STR_CPU_SPECIFIC = 0x28000					/* R/W: CPU-specific values start here */
 };
 
 
+enum
+{
+	REG_PREVIOUSPC = CPUINFO_INT_PREVIOUSPC - CPUINFO_INT_REGISTER,
+	REG_PC = CPUINFO_INT_PC - CPUINFO_INT_REGISTER,
+	REG_SP = CPUINFO_INT_SP - CPUINFO_INT_REGISTER
+};
+
+union cpuinfo
+{
+	INT64	i;											/* generic integers */
+	void *	p;											/* generic pointers */
+	genf *  f;											/* generic function pointers */
+	char *	s;											/* generic strings */
+
+	void	(*setinfo)(UINT32 state, union cpuinfo *info);/* CPUINFO_PTR_SET_INFO */
+	void	(*getcontext)(void *context);				/* CPUINFO_PTR_GET_CONTEXT */
+	void	(*setcontext)(void *context);				/* CPUINFO_PTR_SET_CONTEXT */
+	void	(*init)(void);								/* CPUINFO_PTR_INIT */
+	void	(*reset)(void *param);						/* CPUINFO_PTR_RESET */
+	void	(*exit)(void);								/* CPUINFO_PTR_EXIT */
+	int		(*execute)(int cycles);						/* CPUINFO_PTR_EXECUTE */
+	void	(*burn)(int cycles);						/* CPUINFO_PTR_BURN */
+	offs_t	(*disassemble)(char *buffer, offs_t pc);	/* CPUINFO_PTR_DISASSEMBLE */
+	int		(*irqcallback)(int state);					/* CPUINFO_PTR_IRQ_CALLBACK */
+	int *	icount;										/* CPUINFO_PTR_INSTRUCTION_COUNTER */
+	construct_map_t internal_map;						/* CPUINFO_PTR_INTERNAL_MEMORY_MAP */
+};
+
+typedef void (*cpu_info_func)(UINT32 state, union cpuinfo *info);
 
 /*************************************
  *
@@ -483,45 +569,36 @@ enum
 
 struct cpu_interface
 {
-	/* index (used to make sure we mach the enum above */
 	unsigned	cpu_num;
 
-	/* table of core functions */
+	/* table of core functions (MAME 0.95) */
+	cpu_info_func get_info;
+	cpu_info_func set_info;
+	void		(*get_context)(void *buffer);
+	void		(*set_context)(void *buffer);
 	void		(*init)(void);
 	void		(*reset)(void *param);
 	void		(*exit)(void);
 	int			(*execute)(int cycles);
 	void		(*burn)(int cycles);
-	unsigned	(*get_context)(void *reg);
-	void		(*set_context)(void *reg);
-	const void *(*get_cycle_table)(int which);
-	void		(*set_cycle_table)(int which, void *new_table);
-	unsigned	(*get_reg)(int regnum);
-	void		(*set_reg)(int regnum, unsigned val);
-	void		(*set_irq_line)(int irqline, int linestate);
-	void		(*set_irq_callback)(int(*callback)(int irqline));
-	const char *(*cpu_info)(void *context,int regnum);
-	unsigned	(*cpu_dasm)(char *buffer,unsigned pc);
+	offs_t		(*disassemble)(char *buffer, offs_t pc);
 
-	/* IRQ and clock information */
+	size_t		context_size;
+	int			address_shift;
+	int *		icount;
+
 	unsigned	num_irqs;
 	int			default_vector;
-	int *		icount;
 	double		overclock;
-
-	/* memory information */
 	int			databus_width;
-	mem_read_handler memory_read;
-	mem_write_handler memory_write;
-	mem_read_handler internal_read;
-	mem_write_handler internal_write;
-	offs_t		pgm_memory_base;
-	void		(*set_op_base)(offs_t pc);
-	int			address_shift;
 	unsigned	address_bits;
 	unsigned	endianess;
 	unsigned	align_unit;
 	unsigned	max_inst_len;
+
+	int			space_dbits[ADDRESS_SPACES];
+	int			space_abits[ADDRESS_SPACES];
+	int			space_shift[ADDRESS_SPACES];
 };
 
 
@@ -567,14 +644,8 @@ int activecpu_get_icount(void);
 /* ensure banking is reset properly */
 void activecpu_reset_banking(void);
 
-/* set the IRQ line on a CPU -- drivers use cpu_set_irq_line() */
-void activecpu_set_irq_line(int irqline, int state);
+void activecpu_set_input_line(int irqline, int state);
 
-/* return a pointer to the active cycle count table for the active CPU */
-const void *activecpu_get_cycle_table(int which);
-
-/* set a pointer to the active cycle count table for the active CPU */
-void activecpu_set_cycle_tbl(int which, void *new_table);
 
 /* return the value of a register on the active CPU */
 unsigned activecpu_get_reg(int regnum);
@@ -674,11 +745,6 @@ void cpunum_write_bytes(int cpunum, offs_t address, const UINT8 *data, UINT32 co
 void *cpunum_get_context_ptr(int cpunum);
 void *cpunum_get_context_buffer(int cpunum);
 
-/* return a pointer to the active cycle count table for a given CPU */
-const void *cpunum_get_cycle_table(int cpunum, int which);
-
-/* set a pointer to the active cycle count table for a given CPU */
-void cpunum_set_cycle_tbl(int cpunum, int which, void *new_table);
 
 /* return the value of a register on a given CPU */
 unsigned cpunum_get_reg(int cpunum, int regnum);
@@ -773,7 +839,49 @@ int cputype_address_shift(int cputype);
 unsigned cputype_endianess(int cputype);
 
 /* return the width of the data bus on a given CPU type */
-unsigned cputype_databus_width(int cputype);
+unsigned cputype_databus_width(int cputype, int space);
+
+INT64 cputype_get_info_int(int cputype, UINT32 state);
+#define cputype_input_lines(cputype)			cputype_get_info_int(cputype, CPUINFO_INT_INPUT_LINES)
+void *cputype_get_info_ptr(int cputype, UINT32 state);
+genf *cputype_get_info_fct(int cputype, UINT32 state);
+const char *cputype_get_info_string(int cputype, UINT32 state);
+unsigned cputype_addrbus_width(int cputype, int space);
+int cputype_addrbus_shift(int cputype, int space);
+#define cputype_endianness(cputype)				cputype_get_info_int(cputype, CPUINFO_INT_ENDIANNESS)
+#define cputype_context_size(cputype)			cputype_get_info_int(cputype, CPUINFO_INT_CONTEXT_SIZE)
+#define cputype_input_lines(cputype)			cputype_get_info_int(cputype, CPUINFO_INT_INPUT_LINES)
+#define cputype_min_instruction_bytes(cputype)	cputype_get_info_int(cputype, CPUINFO_INT_MIN_INSTRUCTION_BYTES)
+#define cputype_max_instruction_bytes(cputype)	cputype_get_info_int(cputype, CPUINFO_INT_MAX_INSTRUCTION_BYTES)
+#define cputype_min_cycles(cputype)				cputype_get_info_int(cputype, CPUINFO_INT_MIN_CYCLES)
+#define cputype_max_cycles(cputype)				cputype_get_info_int(cputype, CPUINFO_INT_MAX_CYCLES)
+
+INT64 activecpu_get_info_int(UINT32 state);
+void *activecpu_get_info_ptr(UINT32 state);
+genf *activecpu_get_info_fct(UINT32 state);
+const char *activecpu_get_info_string(UINT32 state);
+void activecpu_set_info_int(UINT32 state, INT64 data);
+void activecpu_set_info_ptr(UINT32 state, void *data);
+void activecpu_set_info_fct(UINT32 state, genf *data);
+void activecpu_set_opbase(unsigned val);
+char *cpuintrf_temp_str(void);
+
+#define DASMFLAG_SUPPORTED		0x80000000	/* are disassembly flags supported? */
+#define DASMFLAG_STEP_OUT		0x40000000	/* this instruction should be the end of a step out sequence */
+#define DASMFLAG_STEP_OVER		0x20000000	/* this instruction should be stepped over by setting a breakpoint afterwards */
+#define DASMFLAG_OVERINSTMASK	0x18000000	/* number of extra instructions to skip when stepping over */
+#define DASMFLAG_OVERINSTSHIFT	27			/* bits to shift after masking to get the value */
+#define DASMFLAG_LENGTHMASK 	0x0000ffff	/* the low 16-bits contain the actual length */
+#define DASMFLAG_STEP_OVER_EXTRA(x)			((x) << DASMFLAG_OVERINSTSHIFT)
+
+INT64 cpunum_get_info_int(int cpunum, UINT32 state);
+#define cpunum_input_lines(cpunum)				cpunum_get_info_int(cpunum, CPUINFO_INT_INPUT_LINES)
+void *cpunum_get_info_ptr(int cpunum, UINT32 state);
+genf *cpunum_get_info_fct(int cpunum, UINT32 state);
+const char *cpunum_get_info_string(int cpunum, UINT32 state);
+void cpunum_set_info_int(int cpunum, UINT32 state, INT64 data);
+void cpunum_set_info_ptr(int cpunum, UINT32 state, void *data);
+void cpunum_set_info_fct(int cpunum, UINT32 state, genf *data);
 
 /* return the required alignment of data accesses on a given CPU type */
 unsigned cputype_align_unit(int cputype);
@@ -813,8 +921,6 @@ const char *cputype_win_layout(int cputype);
 /* dump the states of all CPUs */
 void cpu_dump_states(void);
 
-/* set a callback function for reset on the 68k */
-void cpu_set_m68k_reset(int cpunum, void (*resetfn)(void));
 
 
 
@@ -836,8 +942,6 @@ void cpu_set_m68k_reset(int cpunum, void (*resetfn)(void));
 #define		cpunum_set_pc(cpu, val)		cpunum_set_reg(cpu, REG_PC, val)
 #define		cpunum_set_sp(cpu, val)		cpunum_set_reg(cpu, REG_SP, val)
 
-/* this is kind of gross - is it necessary */
-#define 	cpu_geturnpc() 				activecpu_get_reg(REG_SP_CONTENTS)
 
 
 
@@ -848,15 +952,11 @@ void cpu_set_m68k_reset(int cpunum, void (*resetfn)(void));
  *************************************/
 
 /* return a pointer to the interface struct for a given CPU type */
-static INLINE const struct cpu_interface *cputype_get_interface(int cputype)
-{
-	extern const struct cpu_interface cpuintrf[];
-	return &cpuintrf[cputype];
-}
+const struct cpu_interface *cputype_get_interface(int cputype);
 
 
 /* return a the index of the active CPU */
-static INLINE int cpu_getactivecpu(void)
+INLINE int cpu_getactivecpu(void)
 {
 	extern int activecpu;
 	return activecpu;
@@ -864,7 +964,7 @@ static INLINE int cpu_getactivecpu(void)
 
 
 /* return a the index of the executing CPU */
-static INLINE int cpu_getexecutingcpu(void)
+INLINE int cpu_getexecutingcpu(void)
 {
 	extern int executingcpu;
 	return executingcpu;
@@ -872,7 +972,7 @@ static INLINE int cpu_getexecutingcpu(void)
 
 
 /* return a the total number of registered CPUs */
-static INLINE int cpu_gettotalcpu(void)
+INLINE int cpu_gettotalcpu(void)
 {
 	extern int totalcpu;
 	return totalcpu;

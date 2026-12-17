@@ -62,7 +62,7 @@
   each region is always 64K. If any RAM or other I/O has to be mirrored,
   it likely fills out the entire 64K range.
 
-  The control register (marked as MWA_NOP in the driver) pulls one of the
+  The control register (marked as MWA8_NOP in the driver) pulls one of the
   DE156 pins high for a brief moment and low again. Perhaps it triggers an
   interrupt or reset? It doesn't seem to be connected to anything else, at
   least on my board.
@@ -88,6 +88,7 @@ Are the OKI M6295 clocks from Heavy Smash are correct at least for the Mitchell 
 
 */
 #include "driver.h"
+#include "state.h"
 #include "decocrpt.h"
 #include "cpu/arm/arm.h"
 #include "machine/eeprom.h"
@@ -95,6 +96,8 @@ Are the OKI M6295 clocks from Heavy Smash are correct at least for the Mitchell 
 #include "vidhrdw/generic.h"
 #include "bootstrap.h"
 #include "inptport.h"
+
+static void simpl156_statics_register(void);
 
 static UINT32 *simpl156_systemram;
 static const UINT8 *simpl156_default_eeprom = NULL;
@@ -209,6 +212,14 @@ VIDEO_START( simpl156 )
 	deco16_set_tilemap_bank_callback(0, simpl156_bank_callback);
 	deco16_set_tilemap_bank_callback(1, simpl156_bank_callback);
 
+	state_save_register_UINT16("simpl156", 0, "pf1_data", deco16_pf1_data, 0x2000/2);
+	state_save_register_UINT16("simpl156", 0, "pf2_data", deco16_pf2_data, 0x2000/2);
+	state_save_register_UINT16("simpl156", 0, "pf1_rowscroll", deco16_pf1_rowscroll, 0x800/2);
+	state_save_register_UINT16("simpl156", 0, "pf2_rowscroll", deco16_pf2_rowscroll, 0x800/2);
+	state_save_register_UINT16("simpl156", 0, "pf12_control", deco16_pf12_control, 0x10/2);
+	state_save_register_UINT16("simpl156", 0, "paletteram", paletteram16, 0x1000/2);
+	simpl156_statics_register();
+
 	return 0;
 }
 
@@ -242,19 +253,20 @@ INPUT_PORTS_START( simpl156 )
 INPUT_PORTS_END
 
 
+static UINT32 simpl156_inputs_read_vblank_fake;
+
 static READ32_HANDLER( simpl156_inputs_read )
 {
 	/* use a fake vblank switch otherwise the games will crap out...*/
 
 	UINT32 returndata;
-	static UINT32 vblank_fake;
 
-	vblank_fake ^= 0xf0;
+	simpl156_inputs_read_vblank_fake ^= 0xf0;
 
 	returndata = readinputport(0) | 0xffff0000;
 	returndata |= (EEPROM_read_bit() << 8);
 	returndata &= ~0xf0;
-	returndata |= vblank_fake;
+	returndata |= simpl156_inputs_read_vblank_fake;
 
 	return returndata;
 }
@@ -430,226 +442,124 @@ WRITE32_HANDLER( simpl156_6295_1_w )
 	}
 }
 
-static MEMORY_READ32_START( joemacr_readmem )
-    { 0x000000, 0x07ffff, MRA32_ROM },
-	{ 0x100000, 0x107fff, simpl156_mainram_r }, /* main ram*/
-	{ 0x110000, 0x111fff, simpl156_spriteram_r },
-	{ 0x120000, 0x120fff, simpl156_palette_r },
-	{ 0x130000, 0x130003, simpl156_system_r }, /* eeprom*/
-	{ 0x140000, 0x14001f, simpl156_pf12_control_r },
-	{ 0x150000, 0x151fff, simpl156_pf1_data_r },
-	{ 0x152000, 0x153fff, simpl156_pf1_data_r },
-	{ 0x154000, 0x155fff, simpl156_pf2_data_r },
-	{ 0x160000, 0x161fff, simpl156_pf1_rowscroll_r },
-	{ 0x164000, 0x165fff, simpl156_pf2_rowscroll_r },
-	{ 0x180000, 0x180003, simpl156_6295_0_r },
-	{ 0x1c0000, 0x1c0003, simpl156_6295_1_r },
-	{ 0x200000, 0x200003, simpl156_inputs_read },
-	{ 0x201000, 0x201fff, MRA32_RAM },  /* work ram (32-bit)*/
-MEMORY_END
+static ADDRESS_MAP_START( joemacr_map, ADDRESS_SPACE_PROGRAM, 32 )
+    AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA32_ROM, MWA32_ROM)
+    AM_RANGE(0x100000, 0x107fff) AM_READWRITE(simpl156_mainram_r, simpl156_mainram_w) AM_BASE(&simpl156_mainram)	/* main ram*/
+    AM_RANGE(0x110000, 0x111fff) AM_READWRITE(simpl156_spriteram_r, simpl156_spriteram_w) AM_BASE(&spriteram32) AM_SIZE(&spriteram_size)
+    AM_RANGE(0x120000, 0x120fff) AM_READWRITE(simpl156_palette_r, simpl156_palette_w)
+    AM_RANGE(0x130000, 0x130003) AM_READWRITE(simpl156_system_r, simpl156_eeprom_w)	/* eeprom*/
+    AM_RANGE(0x140000, 0x14001f) AM_READWRITE(simpl156_pf12_control_r, simpl156_pf12_control_w)
+    AM_RANGE(0x150000, 0x151fff) AM_READWRITE(simpl156_pf1_data_r, simpl156_pf1_data_w)
+    AM_RANGE(0x152000, 0x153fff) AM_READWRITE(simpl156_pf1_data_r, simpl156_pf1_data_w)
+    AM_RANGE(0x154000, 0x155fff) AM_READWRITE(simpl156_pf2_data_r, simpl156_pf2_data_w)
+    AM_RANGE(0x160000, 0x161fff) AM_READWRITE(simpl156_pf1_rowscroll_r, simpl156_pf1_rowscroll_w)
+	AM_RANGE(0x164000, 0x165fff) AM_READ(simpl156_pf2_rowscroll_r)
+	AM_RANGE(0x164000, 0x164fff) AM_WRITE(simpl156_pf2_rowscroll_w)
+	AM_RANGE(0x170000, 0x170003) AM_WRITE(MWA32_NOP) /* ?*/
+    AM_RANGE(0x180000, 0x180003) AM_READWRITE(simpl156_6295_0_r, simpl156_6295_0_w)
+    AM_RANGE(0x1c0000, 0x1c0003) AM_READWRITE(simpl156_6295_1_r, simpl156_6295_1_w)
+	AM_RANGE(0x200000, 0x200003) AM_READ(simpl156_inputs_read)
+    AM_RANGE(0x201000, 0x201fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&simpl156_systemram)	/* work ram (32-bit)*/
+ADDRESS_MAP_END
 
-static MEMORY_WRITE32_START( joemacr_writemem )
-    { 0x000000, 0x07ffff, MWA32_ROM },
-	{ 0x100000, 0x107fff, simpl156_mainram_w, &simpl156_mainram },/* main ram*/
-	{ 0x110000, 0x111fff, simpl156_spriteram_w, &spriteram32, &spriteram_size },
-	{ 0x120000, 0x120fff, simpl156_palette_w },
-	{ 0x130000, 0x130003, simpl156_eeprom_w },
-	{ 0x140000, 0x14001f, simpl156_pf12_control_w },
-	{ 0x150000, 0x151fff, simpl156_pf1_data_w },
-	{ 0x152000, 0x153fff, simpl156_pf1_data_w },
-	{ 0x154000, 0x155fff, simpl156_pf2_data_w },
-	{ 0x160000, 0x161fff, simpl156_pf1_rowscroll_w },
-	{ 0x164000, 0x164fff, simpl156_pf2_rowscroll_w },
-	{ 0x170000, 0x170003, MWA32_NOP }, /* ?*/
-	{ 0x180000, 0x180003, simpl156_6295_0_w },
-	{ 0x1c0000, 0x1c0003, simpl156_6295_1_w },
-	{ 0x201000, 0x201fff, MWA32_RAM, &simpl156_systemram }, /* work ram (32-bit)*/
-MEMORY_END
-
-static MEMORY_READ32_START( mitchell156_readmem )
-    { 0x000000, 0x07ffff, MRA32_ROM },
-	{ 0x100000, 0x100003, simpl156_6295_0_r },
-	{ 0x140000, 0x140003, simpl156_6295_1_r },
-	{ 0x180000, 0x187fff, simpl156_mainram_r }, /* main ram*/
-	{ 0x190000, 0x191fff, simpl156_spriteram_r },
-	{ 0x1a0000, 0x1a0fff, simpl156_palette_r },
-	{ 0x1b0000, 0x1b0003, simpl156_system_r },
-	{ 0x1c0000, 0x1c001f, simpl156_pf12_control_r },
-	{ 0x1d0000, 0x1d1fff, simpl156_pf1_data_r },
-	{ 0x1d2000, 0x1d3fff, simpl156_pf1_data_r },
-	{ 0x1d4000, 0x1d5fff, simpl156_pf2_data_r },
-	{ 0x1e0000, 0x1e1fff, simpl156_pf1_rowscroll_r },
-	{ 0x1e4000, 0x1e5fff, simpl156_pf2_rowscroll_r },
-	{ 0x200000, 0x200003, simpl156_inputs_read },
-	{ 0x201000, 0x201fff, MRA32_RAM }, /* work ram (32-bit)*/
-  { 0x202000, 0x202fff, MRA32_RAM }, /* work ram (32-bit) mirror needed for Osman */
-MEMORY_END
-
-static MEMORY_WRITE32_START( mitchell156_writemem )
-    { 0x000000, 0x07ffff, MWA32_ROM },
-	{ 0x100000, 0x100003, simpl156_6295_0_w },
-	{ 0x140000, 0x140003, simpl156_6295_1_w },
-	{ 0x180000, 0x187fff, simpl156_mainram_w, &simpl156_mainram }, /* main ram*/
-	{ 0x190000, 0x191fff, simpl156_spriteram_w, &spriteram32, &spriteram_size },
-	{ 0x1a0000, 0x1a0fff, simpl156_palette_w },
-	{ 0x1b0000, 0x1b0003, simpl156_eeprom_w },
-	{ 0x1c0000, 0x1c001f, simpl156_pf12_control_w },
-	{ 0x1d0000, 0x1d1fff, simpl156_pf1_data_w },
-	{ 0x1d2000, 0x1d3fff, simpl156_pf1_data_w },
-	{ 0x1d4000, 0x1d5fff, simpl156_pf2_data_w },
-	{ 0x1e0000, 0x1e1fff, simpl156_pf1_rowscroll_w },
-	{ 0x1e4000, 0x1e5fff, simpl156_pf2_rowscroll_w },
-	{ 0x1f0000, 0x1f0003, MWA32_NOP }, /* ?*/
-	{ 0x201000, 0x201fff, MWA32_RAM, &simpl156_systemram }, /* work ram (32-bit)*/
-  { 0x202000, 0x202fff, MWA32_RAM, &simpl156_systemram }, /* work ram (32-bit) mirror needed for Osman */
-MEMORY_END
+static ADDRESS_MAP_START( mitchell156_map, ADDRESS_SPACE_PROGRAM, 32 )
+    AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA32_ROM, MWA32_ROM)
+    AM_RANGE(0x100000, 0x100003) AM_READWRITE(simpl156_6295_0_r, simpl156_6295_0_w)
+    AM_RANGE(0x140000, 0x140003) AM_READWRITE(simpl156_6295_1_r, simpl156_6295_1_w)
+    AM_RANGE(0x180000, 0x187fff) AM_READWRITE(simpl156_mainram_r, simpl156_mainram_w) AM_BASE(&simpl156_mainram)	/* main ram*/
+    AM_RANGE(0x190000, 0x191fff) AM_READWRITE(simpl156_spriteram_r, simpl156_spriteram_w) AM_BASE(&spriteram32) AM_SIZE(&spriteram_size)
+    AM_RANGE(0x1a0000, 0x1a0fff) AM_READWRITE(simpl156_palette_r, simpl156_palette_w)
+    AM_RANGE(0x1b0000, 0x1b0003) AM_READWRITE(simpl156_system_r, simpl156_eeprom_w)
+    AM_RANGE(0x1c0000, 0x1c001f) AM_READWRITE(simpl156_pf12_control_r, simpl156_pf12_control_w)
+    AM_RANGE(0x1d0000, 0x1d1fff) AM_READWRITE(simpl156_pf1_data_r, simpl156_pf1_data_w)
+    AM_RANGE(0x1d2000, 0x1d3fff) AM_READWRITE(simpl156_pf1_data_r, simpl156_pf1_data_w)
+    AM_RANGE(0x1d4000, 0x1d5fff) AM_READWRITE(simpl156_pf2_data_r, simpl156_pf2_data_w)
+    AM_RANGE(0x1e0000, 0x1e1fff) AM_READWRITE(simpl156_pf1_rowscroll_r, simpl156_pf1_rowscroll_w)
+    AM_RANGE(0x1e4000, 0x1e5fff) AM_READWRITE(simpl156_pf2_rowscroll_r, simpl156_pf2_rowscroll_w)
+	AM_RANGE(0x1f0000, 0x1f0003) AM_WRITE(MWA32_NOP) /* ?*/
+	AM_RANGE(0x200000, 0x200003) AM_READ(simpl156_inputs_read)
+    AM_RANGE(0x201000, 0x201fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&simpl156_systemram)	/* work ram (32-bit)*/
+    AM_RANGE(0x202000, 0x202fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&simpl156_systemram)	/* work ram (32-bit) mirror needed for Osman */
+ADDRESS_MAP_END
 
 
-static MEMORY_READ32_START( chainrec_readmem )
-    { 0x000000, 0x07ffff, MRA32_ROM },
-	{ 0x200000, 0x200003, simpl156_inputs_read },
-	{ 0x201000, 0x201fff, MRA32_RAM },  /* work ram (32-bit)*/
-	{ 0x3c0000, 0x3c0003, simpl156_6295_1_r },
-	{ 0x400000, 0x407fff, simpl156_mainram_r }, /* main ram*/
-	{ 0x410000, 0x411fff, simpl156_spriteram_r },
-	{ 0x420000, 0x420fff, simpl156_palette_r },
-	{ 0x430000, 0x430003, simpl156_system_r },
-	{ 0x440000, 0x44001f, simpl156_pf12_control_r },
-	{ 0x450000, 0x451fff, simpl156_pf1_data_r },
-	{ 0x452000, 0x453fff, simpl156_pf1_data_r },
-	{ 0x454000, 0x455fff, simpl156_pf2_data_r },
-	{ 0x460000, 0x461fff, simpl156_pf1_rowscroll_r },
-	{ 0x464000, 0x465fff, simpl156_pf2_rowscroll_r },
-	{ 0x480000, 0x480003, simpl156_6295_0_r },
-MEMORY_END
-
-static MEMORY_WRITE32_START( chainrec_writemem )
-    { 0x000000, 0x07ffff, MWA32_ROM },
-	{ 0x201000, 0x201fff, MWA32_RAM, &simpl156_systemram },/* work ram (32-bit)*/
-	{ 0x3c0000, 0x3c0003, simpl156_6295_1_w },
-	{ 0x400000, 0x407fff, simpl156_mainram_w, &simpl156_mainram }, /* main ram*/
-	{ 0x410000, 0x411fff, simpl156_spriteram_w, &spriteram32, &spriteram_size },
-	{ 0x420000, 0x420fff, simpl156_palette_w },
-	{ 0x430000, 0x430003, simpl156_eeprom_w },
-	{ 0x440000, 0x44001f, simpl156_pf12_control_w },
-	{ 0x450000, 0x451fff, simpl156_pf1_data_w },
-	{ 0x452000, 0x453fff, simpl156_pf1_data_w },
-	{ 0x454000, 0x455fff, simpl156_pf2_data_w },
-	{ 0x460000, 0x461fff, simpl156_pf1_rowscroll_w },
-	{ 0x464000, 0x465fff, simpl156_pf2_rowscroll_w },
-	{ 0x470000, 0x470003, MWA32_NOP }, /* ?*/
-	{ 0x480000, 0x480003, simpl156_6295_0_w },
-MEMORY_END
+static ADDRESS_MAP_START( chainrec_map, ADDRESS_SPACE_PROGRAM, 32 )
+    AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA32_ROM, MWA32_ROM)
+	AM_RANGE(0x200000, 0x200003) AM_READ(simpl156_inputs_read)
+    AM_RANGE(0x201000, 0x201fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&simpl156_systemram)	/* work ram (32-bit)*/
+    AM_RANGE(0x3c0000, 0x3c0003) AM_READWRITE(simpl156_6295_1_r, simpl156_6295_1_w)
+    AM_RANGE(0x400000, 0x407fff) AM_READWRITE(simpl156_mainram_r, simpl156_mainram_w) AM_BASE(&simpl156_mainram)	/* main ram*/
+    AM_RANGE(0x410000, 0x411fff) AM_READWRITE(simpl156_spriteram_r, simpl156_spriteram_w) AM_BASE(&spriteram32) AM_SIZE(&spriteram_size)
+    AM_RANGE(0x420000, 0x420fff) AM_READWRITE(simpl156_palette_r, simpl156_palette_w)
+    AM_RANGE(0x430000, 0x430003) AM_READWRITE(simpl156_system_r, simpl156_eeprom_w)
+    AM_RANGE(0x440000, 0x44001f) AM_READWRITE(simpl156_pf12_control_r, simpl156_pf12_control_w)
+    AM_RANGE(0x450000, 0x451fff) AM_READWRITE(simpl156_pf1_data_r, simpl156_pf1_data_w)
+    AM_RANGE(0x452000, 0x453fff) AM_READWRITE(simpl156_pf1_data_r, simpl156_pf1_data_w)
+    AM_RANGE(0x454000, 0x455fff) AM_READWRITE(simpl156_pf2_data_r, simpl156_pf2_data_w)
+    AM_RANGE(0x460000, 0x461fff) AM_READWRITE(simpl156_pf1_rowscroll_r, simpl156_pf1_rowscroll_w)
+    AM_RANGE(0x464000, 0x465fff) AM_READWRITE(simpl156_pf2_rowscroll_r, simpl156_pf2_rowscroll_w)
+	AM_RANGE(0x470000, 0x470003) AM_WRITE(MWA32_NOP) /* ?*/
+    AM_RANGE(0x480000, 0x480003) AM_READWRITE(simpl156_6295_0_r, simpl156_6295_0_w)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ32_START( magdrop_readmem )
-    { 0x000000, 0x07ffff, MRA32_ROM },
-	{ 0x200000, 0x200003, simpl156_inputs_read },
-	{ 0x201000, 0x201fff, MRA32_RAM },  /* work ram (32-bit)*/
-	{ 0x340000, 0x340003, simpl156_6295_1_r },
-	{ 0x380000, 0x387fff, simpl156_mainram_r }, /* main ram*/
-	{ 0x390000, 0x391fff, simpl156_spriteram_r },
-	{ 0x3a0000, 0x3a0fff, simpl156_palette_r },
-	{ 0x3b0000, 0x3b0003, simpl156_system_r },
-	{ 0x3c0000, 0x3c001f, simpl156_pf12_control_r },
-	{ 0x3d0000, 0x3d1fff, simpl156_pf1_data_r },
-	{ 0x3d2000, 0x3d3fff, simpl156_pf1_data_r },
-	{ 0x3d4000, 0x3d5fff, simpl156_pf2_data_r },
-	{ 0x3e0000, 0x3e1fff, simpl156_pf1_rowscroll_r },
-	{ 0x3e4000, 0x3e5fff, simpl156_pf2_rowscroll_r },
-	{ 0x400000, 0x400003, simpl156_6295_0_r },
-MEMORY_END
-
-static MEMORY_WRITE32_START( magdrop_writemem )
-    { 0x000000, 0x07ffff, MWA32_ROM },
-	{ 0x201000, 0x201fff, MWA32_RAM, &simpl156_systemram }, /* work ram (32-bit)*/
-	{ 0x340000, 0x340003, simpl156_6295_1_w },
-	{ 0x380000, 0x387fff, simpl156_mainram_w, &simpl156_mainram },/* main ram*/
-	{ 0x390000, 0x391fff, simpl156_spriteram_w, &spriteram32, &spriteram_size },
-	{ 0x3a0000, 0x3a0fff, simpl156_palette_w },
-	{ 0x3b0000, 0x3b0003, simpl156_eeprom_w },
-	{ 0x3c0000, 0x3c001f, simpl156_pf12_control_w },
-	{ 0x3d0000, 0x3d1fff, simpl156_pf1_data_w },
-	{ 0x3d2000, 0x3d3fff, simpl156_pf1_data_w },
-	{ 0x3d4000, 0x3d5fff, simpl156_pf2_data_w },
-	{ 0x3e0000, 0x3e1fff, simpl156_pf1_rowscroll_w },
-	{ 0x3e4000, 0x3e5fff, simpl156_pf2_rowscroll_w },
-	{ 0x3f0000, 0x3f0003, MWA32_NOP }, /* ?*/
-	{ 0x400000, 0x400003, simpl156_6295_0_w },
-MEMORY_END
+static ADDRESS_MAP_START( magdrop_map, ADDRESS_SPACE_PROGRAM, 32 )
+    AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA32_ROM, MWA32_ROM)
+	AM_RANGE(0x200000, 0x200003) AM_READ(simpl156_inputs_read)
+    AM_RANGE(0x201000, 0x201fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&simpl156_systemram)	/* work ram (32-bit)*/
+    AM_RANGE(0x340000, 0x340003) AM_READWRITE(simpl156_6295_1_r, simpl156_6295_1_w)
+    AM_RANGE(0x380000, 0x387fff) AM_READWRITE(simpl156_mainram_r, simpl156_mainram_w) AM_BASE(&simpl156_mainram)	/* main ram*/
+    AM_RANGE(0x390000, 0x391fff) AM_READWRITE(simpl156_spriteram_r, simpl156_spriteram_w) AM_BASE(&spriteram32) AM_SIZE(&spriteram_size)
+    AM_RANGE(0x3a0000, 0x3a0fff) AM_READWRITE(simpl156_palette_r, simpl156_palette_w)
+    AM_RANGE(0x3b0000, 0x3b0003) AM_READWRITE(simpl156_system_r, simpl156_eeprom_w)
+    AM_RANGE(0x3c0000, 0x3c001f) AM_READWRITE(simpl156_pf12_control_r, simpl156_pf12_control_w)
+    AM_RANGE(0x3d0000, 0x3d1fff) AM_READWRITE(simpl156_pf1_data_r, simpl156_pf1_data_w)
+    AM_RANGE(0x3d2000, 0x3d3fff) AM_READWRITE(simpl156_pf1_data_r, simpl156_pf1_data_w)
+    AM_RANGE(0x3d4000, 0x3d5fff) AM_READWRITE(simpl156_pf2_data_r, simpl156_pf2_data_w)
+    AM_RANGE(0x3e0000, 0x3e1fff) AM_READWRITE(simpl156_pf1_rowscroll_r, simpl156_pf1_rowscroll_w)
+    AM_RANGE(0x3e4000, 0x3e5fff) AM_READWRITE(simpl156_pf2_rowscroll_r, simpl156_pf2_rowscroll_w)
+	AM_RANGE(0x3f0000, 0x3f0003) AM_WRITE(MWA32_NOP) /* ?*/
+    AM_RANGE(0x400000, 0x400003) AM_READWRITE(simpl156_6295_0_r, simpl156_6295_0_w)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ32_START( magdropp_readmem )
-    { 0x000000, 0x07ffff, MRA32_ROM },
-	{ 0x200000, 0x200003, simpl156_inputs_read },
-	{ 0x201000, 0x201fff, MRA32_RAM }, /* work ram (32-bit)*/
-	{ 0x4c0000, 0x4c0003, simpl156_6295_1_r },
-	{ 0x680000, 0x687fff, simpl156_mainram_r }, /* main ram*/
-	{ 0x690000, 0x691fff, simpl156_spriteram_r },
-	{ 0x6a0000, 0x6a0fff, simpl156_palette_r },
-	{ 0x6b0000, 0x6b0003, simpl156_system_r },
-	{ 0x6c0000, 0x6c001f, simpl156_pf12_control_r },
-	{ 0x6d0000, 0x6d1fff, simpl156_pf1_data_r },
-	{ 0x6d2000, 0x6d3fff, simpl156_pf1_data_r },
-	{ 0x6d4000, 0x6d5fff, simpl156_pf2_data_r },
-	{ 0x6e0000, 0x6e1fff, simpl156_pf1_rowscroll_r },
-	{ 0x6e4000, 0x6e5fff, simpl156_pf2_rowscroll_r },
-	{ 0x780000, 0x780003, simpl156_6295_0_r },
-MEMORY_END
+static ADDRESS_MAP_START( magdropp_map, ADDRESS_SPACE_PROGRAM, 32 )
+    AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA32_ROM, MWA32_ROM)
+	AM_RANGE(0x200000, 0x200003) AM_READ(simpl156_inputs_read)
+    AM_RANGE(0x201000, 0x201fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&simpl156_systemram)	/* work ram (32-bit)*/
+    AM_RANGE(0x4c0000, 0x4c0003) AM_READWRITE(simpl156_6295_1_r, simpl156_6295_1_w)
+    AM_RANGE(0x680000, 0x687fff) AM_READWRITE(simpl156_mainram_r, simpl156_mainram_w) AM_BASE(&simpl156_mainram)	/* main ram*/
+    AM_RANGE(0x690000, 0x691fff) AM_READWRITE(simpl156_spriteram_r, simpl156_spriteram_w) AM_BASE(&spriteram32) AM_SIZE(&spriteram_size)
+    AM_RANGE(0x6a0000, 0x6a0fff) AM_READWRITE(simpl156_palette_r, simpl156_palette_w)
+    AM_RANGE(0x6b0000, 0x6b0003) AM_READWRITE(simpl156_system_r, simpl156_eeprom_w)
+    AM_RANGE(0x6c0000, 0x6c001f) AM_READWRITE(simpl156_pf12_control_r, simpl156_pf12_control_w)
+    AM_RANGE(0x6d0000, 0x6d1fff) AM_READWRITE(simpl156_pf1_data_r, simpl156_pf1_data_w)
+    AM_RANGE(0x6d2000, 0x6d3fff) AM_READWRITE(simpl156_pf1_data_r, simpl156_pf1_data_w)
+    AM_RANGE(0x6d4000, 0x6d5fff) AM_READWRITE(simpl156_pf2_data_r, simpl156_pf2_data_w)
+    AM_RANGE(0x6e0000, 0x6e1fff) AM_READWRITE(simpl156_pf1_rowscroll_r, simpl156_pf1_rowscroll_w)
+    AM_RANGE(0x6e4000, 0x6e5fff) AM_READWRITE(simpl156_pf2_rowscroll_r, simpl156_pf2_rowscroll_w)
+	AM_RANGE(0x6f0000, 0x6f0003) AM_WRITE(MWA32_NOP) /* ?*/
+    AM_RANGE(0x780000, 0x780003) AM_READWRITE(simpl156_6295_0_r, simpl156_6295_0_w)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE32_START( magdropp_writemem )
-    { 0x000000, 0x07ffff, MWA32_ROM },
-	{ 0x201000, 0x201fff, MWA32_RAM, &simpl156_systemram }, /* work ram (32-bit)*/
-	{ 0x4c0000, 0x4c0003, simpl156_6295_1_w },
-	{ 0x680000, 0x687fff, simpl156_mainram_w, &simpl156_mainram }, /* main ram*/
-	{ 0x690000, 0x691fff, simpl156_spriteram_w, &spriteram32, &spriteram_size },
-	{ 0x6a0000, 0x6a0fff, simpl156_palette_w },
-	{ 0x6b0000, 0x6b0003, simpl156_eeprom_w },
-	{ 0x6c0000, 0x6c001f, simpl156_pf12_control_w },
-	{ 0x6d0000, 0x6d1fff, simpl156_pf1_data_w },
-	{ 0x6d2000, 0x6d3fff, simpl156_pf1_data_w },
-	{ 0x6d4000, 0x6d5fff, simpl156_pf2_data_w },
-	{ 0x6e0000, 0x6e1fff, simpl156_pf1_rowscroll_w },
-	{ 0x6e4000, 0x6e5fff, simpl156_pf2_rowscroll_w },
-	{ 0x6f0000, 0x6f0003, MWA32_NOP }, /* ?*/
-	{ 0x780000, 0x780003, simpl156_6295_0_w },
-MEMORY_END
-
-static MEMORY_READ32_START( prtytime_readmem )
-    { 0x000000, 0x07ffff, MRA32_ROM },
-	{ 0x100000, 0x100003, simpl156_6295_0_r },
-	{ 0x140000, 0x140003, simpl156_6295_1_r },
-	{ 0x180000, 0x187fff, simpl156_mainram_r }, /* main ram */
-	{ 0x190000, 0x191fff, simpl156_spriteram_r },
-	{ 0x1a0000, 0x1a0fff, simpl156_palette_r },
-	{ 0x1b0000, 0x1b0003, simpl156_system_r },
-	{ 0x1c0000, 0x1c001f, simpl156_pf12_control_r },
-	{ 0x1d0000, 0x1d1fff, simpl156_pf1_data_r },
-	{ 0x1d2000, 0x1d3fff, simpl156_pf1_data_r },
-	{ 0x1d4000, 0x1d5fff, simpl156_pf2_data_r },
-	{ 0x1e0000, 0x1e1fff, simpl156_pf1_rowscroll_r },
-	{ 0x1e4000, 0x1e5fff, simpl156_pf2_rowscroll_r },
-	{ 0x200000, 0x200003, prtytime_inputs_read },
-	{ 0x201000, 0x201fff, MRA32_RAM }, /* work ram (32-bit) */
-MEMORY_END
-
-static MEMORY_WRITE32_START( prtytime_writemem )
-    { 0x000000, 0x07ffff, MWA32_ROM },
-	{ 0x100000, 0x100003, simpl156_6295_0_w },
-	{ 0x140000, 0x140003, simpl156_6295_1_w },
-	{ 0x180000, 0x187fff, simpl156_mainram_w, &simpl156_mainram }, /* main ram */
-	{ 0x190000, 0x191fff, simpl156_spriteram_w, &spriteram32, &spriteram_size },
-	{ 0x1a0000, 0x1a0fff, simpl156_palette_w },
-	{ 0x1b0000, 0x1b0003, simpl156_eeprom_w },
-	{ 0x1c0000, 0x1c001f, simpl156_pf12_control_w },
-	{ 0x1d0000, 0x1d1fff, simpl156_pf1_data_w },
-	{ 0x1d2000, 0x1d3fff, simpl156_pf1_data_w },
-	{ 0x1d4000, 0x1d5fff, simpl156_pf2_data_w },
-	{ 0x1e0000, 0x1e1fff, simpl156_pf1_rowscroll_w },
-	{ 0x1e4000, 0x1e5fff, simpl156_pf2_rowscroll_w },
-	{ 0x1f0000, 0x1f0003, MWA32_NOP }, /* ? */
-	{ 0x201000, 0x201fff, MWA32_RAM, &simpl156_systemram }, /* work ram (32-bit) */
-MEMORY_END
+static ADDRESS_MAP_START( prtytime_map, ADDRESS_SPACE_PROGRAM, 32 )
+    AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA32_ROM, MWA32_ROM)
+    AM_RANGE(0x100000, 0x100003) AM_READWRITE(simpl156_6295_0_r, simpl156_6295_0_w)
+    AM_RANGE(0x140000, 0x140003) AM_READWRITE(simpl156_6295_1_r, simpl156_6295_1_w)
+    AM_RANGE(0x180000, 0x187fff) AM_READWRITE(simpl156_mainram_r, simpl156_mainram_w) AM_BASE(&simpl156_mainram)	/* main ram */
+    AM_RANGE(0x190000, 0x191fff) AM_READWRITE(simpl156_spriteram_r, simpl156_spriteram_w) AM_BASE(&spriteram32) AM_SIZE(&spriteram_size)
+    AM_RANGE(0x1a0000, 0x1a0fff) AM_READWRITE(simpl156_palette_r, simpl156_palette_w)
+    AM_RANGE(0x1b0000, 0x1b0003) AM_READWRITE(simpl156_system_r, simpl156_eeprom_w)
+    AM_RANGE(0x1c0000, 0x1c001f) AM_READWRITE(simpl156_pf12_control_r, simpl156_pf12_control_w)
+    AM_RANGE(0x1d0000, 0x1d1fff) AM_READWRITE(simpl156_pf1_data_r, simpl156_pf1_data_w)
+    AM_RANGE(0x1d2000, 0x1d3fff) AM_READWRITE(simpl156_pf1_data_r, simpl156_pf1_data_w)
+    AM_RANGE(0x1d4000, 0x1d5fff) AM_READWRITE(simpl156_pf2_data_r, simpl156_pf2_data_w)
+    AM_RANGE(0x1e0000, 0x1e1fff) AM_READWRITE(simpl156_pf1_rowscroll_r, simpl156_pf1_rowscroll_w)
+    AM_RANGE(0x1e4000, 0x1e5fff) AM_READWRITE(simpl156_pf2_rowscroll_r, simpl156_pf2_rowscroll_w)
+	AM_RANGE(0x1f0000, 0x1f0003) AM_WRITE(MWA32_NOP) /* ? */
+	AM_RANGE(0x200000, 0x200003) AM_READ(prtytime_inputs_read)
+    AM_RANGE(0x201000, 0x201fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&simpl156_systemram)	/* work ram (32-bit) */
+ADDRESS_MAP_END
 
 static struct GfxLayout tile_8x8_layout =
 {
@@ -734,7 +644,7 @@ static NVRAM_HANDLER( prtytime )
 
 static INTERRUPT_GEN( simpl156_vbl_interrupt )
 {
-	cpu_set_irq_line(0, ARM_IRQ_LINE, HOLD_LINE);
+	cpunum_set_input_line(0, ARM_IRQ_LINE, HOLD_LINE);
 }
 
 static struct OKIM6295interface adpcm_6295_interface =
@@ -757,7 +667,7 @@ static MACHINE_DRIVER_START( mitchell156 )
 	/* basic machine hardware */
 
 	MDRV_CPU_ADD(ARM, 28000000 /* /4 */)	/*DE156*/ /* 7.000 MHz */ /* measured at 7.. seems to need 28? */
-	MDRV_CPU_MEMORY(mitchell156_readmem,mitchell156_writemem)
+	MDRV_CPU_PROGRAM_MAP(mitchell156_map, 0)
 	MDRV_CPU_VBLANK_INT(simpl156_vbl_interrupt,1)
 
 	MDRV_NVRAM_HANDLER(simpl156) /* 93C45*/
@@ -784,7 +694,7 @@ static MACHINE_DRIVER_START( joemacr )
 	/* basic machine hardware */
 
 	MDRV_CPU_ADD(ARM, 28000000 /* /4 */)	/*DE156*/ /* 7.000 MHz */ /* measured at 7.. seems to need 28? */
-	MDRV_CPU_MEMORY(joemacr_readmem,joemacr_writemem)
+	MDRV_CPU_PROGRAM_MAP(joemacr_map, 0)
 	MDRV_CPU_VBLANK_INT(simpl156_vbl_interrupt,1)
 
 	MDRV_NVRAM_HANDLER(simpl156) /* 93C45*/
@@ -811,7 +721,7 @@ static MACHINE_DRIVER_START( chainrec )
 	/* basic machine hardware */
 
 	MDRV_CPU_ADD(ARM, 28000000 /* /4 */)	/*DE156*/ /* 7.000 MHz */ /* measured at 7.. seems to need 28? */
-	MDRV_CPU_MEMORY(chainrec_readmem,chainrec_writemem)
+	MDRV_CPU_PROGRAM_MAP(chainrec_map, 0)
 	MDRV_CPU_VBLANK_INT(simpl156_vbl_interrupt,1)
 
 	MDRV_NVRAM_HANDLER(simpl156) /* 93C45*/
@@ -838,7 +748,7 @@ static MACHINE_DRIVER_START( magdrop )
 	/* basic machine hardware */
 
 	MDRV_CPU_ADD(ARM, 28000000 /* /4 */)	/*DE156*/ /* 7.000 MHz */ /* measured at 7.. seems to need 28? */
-	MDRV_CPU_MEMORY(magdrop_readmem,magdrop_writemem)
+	MDRV_CPU_PROGRAM_MAP(magdrop_map, 0)
 	MDRV_CPU_VBLANK_INT(simpl156_vbl_interrupt,1)
 
 	MDRV_NVRAM_HANDLER(simpl156) /* 93C45*/
@@ -865,7 +775,7 @@ static MACHINE_DRIVER_START( magdropp )
 	/* basic machine hardware */
 
 	MDRV_CPU_ADD(ARM, 28000000 /* /4 */)	/*DE156*/ /* 7.000 MHz */ /* measured at 7.. seems to need 28? */
-	MDRV_CPU_MEMORY(magdropp_readmem,magdropp_writemem)
+	MDRV_CPU_PROGRAM_MAP(magdropp_map, 0)
 	MDRV_CPU_VBLANK_INT(simpl156_vbl_interrupt,1)
 
 	MDRV_NVRAM_HANDLER(simpl156) /* 93C45*/
@@ -892,7 +802,7 @@ static MACHINE_DRIVER_START( prtytime )
 	/* basic machine hardware */
 
 	MDRV_CPU_ADD(ARM, 28000000 /* /4 */)	/*DE156*/ /* 7.000 MHz */ /* measured at 7.. seems to need 28? */
-	MDRV_CPU_MEMORY(prtytime_readmem,prtytime_writemem)
+	MDRV_CPU_PROGRAM_MAP(prtytime_map, 0)
 	MDRV_CPU_VBLANK_INT(simpl156_vbl_interrupt,1)
 
 	MDRV_NVRAM_HANDLER(prtytime) /* 93C45 */
@@ -1523,7 +1433,7 @@ static READ32_HANDLER( joemacr_speedup_r )
 
 static DRIVER_INIT (joemacr)
 {
-	install_mem_read32_handler(0, 0x0201018, 0x020101b, joemacr_speedup_r );
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x0201018, 0x020101b, 0, 0, joemacr_speedup_r );
 	simpl156_common_init();
 }
 
@@ -1535,7 +1445,7 @@ static READ32_HANDLER( chainrec_speedup_r )
 
 static DRIVER_INIT (chainrec)
 {
-	install_mem_read32_handler(0, 0x0201018, 0x020101b, chainrec_speedup_r );
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x0201018, 0x020101b, 0, 0, chainrec_speedup_r );
 	simpl156_common_init();
 	simpl156_default_eeprom = chainrec_eeprom;
 }
@@ -1548,14 +1458,14 @@ static READ32_HANDLER( prtytime_speedup_r )
 
 static DRIVER_INIT (prtytime)
 {
-	install_mem_read32_handler(0, 0x0201ae0, 0x0201ae3, prtytime_speedup_r );
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x0201ae0, 0x0201ae3, 0, 0, prtytime_speedup_r );
 	simpl156_common_init();
 	simpl156_default_eeprom = prtytime_eeprom;
 }
 
 static DRIVER_INIT (gangonta)
 {
-	install_mem_read32_handler(0, 0x0201ae0, 0x0201ae3, prtytime_speedup_r );
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x0201ae0, 0x0201ae3, 0, 0, prtytime_speedup_r );
 	simpl156_common_init();
 	simpl156_default_eeprom = gangonta_eeprom;
 }
@@ -1568,7 +1478,7 @@ static READ32_HANDLER( charlien_speedup_r )
 
 static DRIVER_INIT (charlien)
 {
-	install_mem_read32_handler(0, 0x0201010, 0x0201013, charlien_speedup_r );
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x0201010, 0x0201013, 0, 0, charlien_speedup_r );
 
 	simpl156_default_eeprom = osman_eeprom;
 
@@ -1583,7 +1493,7 @@ static READ32_HANDLER( osman_speedup_r )
 
 static DRIVER_INIT (osman)
 {
-	install_mem_read32_handler(0, 0x0201010, 0x0201013, osman_speedup_r );
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x0201010, 0x0201013, 0, 0, osman_speedup_r );
 
 	simpl156_default_eeprom = osman_eeprom;
 
@@ -1592,7 +1502,7 @@ static DRIVER_INIT (osman)
 
 static DRIVER_INIT (candance)
 {
-    install_mem_read32_handler(0, 0x0201010, 0x0201013, osman_speedup_r );
+    memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x0201010, 0x0201013, 0, 0, osman_speedup_r );
 
 	simpl156_default_eeprom = candance_eeprom;
 
@@ -1612,3 +1522,9 @@ GAME( 1996, osman,    0,        mitchell156, simpl156, osman,    ROT0,  "Mitchel
 GAME( 1996, candance, osman,    mitchell156, simpl156, candance, ROT0,  "Mitchell", "Cannon Dancer (Japan)" )
 GAME( 1995, prtytime, 0,        prtytime,    simpl156, prtytime, ROT90, "Mitchell", "Party Time: Gonta the Diver II / Ganbare! Gonta!! 2 (World Release)") /* language in service mode */
 GAME( 1995, gangonta, prtytime, prtytime,    simpl156, gangonta, ROT90, "Mitchell", "Ganbare! Gonta!! 2 / Party Time: Gonta the Diver II (Japan Release)") /* language in service mode */
+
+
+static void simpl156_statics_register(void)
+{
+	state_save_register_UINT32("simpl156", 0, "simpl156_inputs_read_vblank_fake", &simpl156_inputs_read_vblank_fake, 1);
+}

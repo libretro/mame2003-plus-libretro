@@ -5,6 +5,7 @@
 *******************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 static unsigned char *dirty_f;
@@ -12,6 +13,26 @@ static struct mame_bitmap *bitmap_f;
 data16_t karnov_scroll[2], *karnov_pf_data;
 static struct tilemap *fix_tilemap;
 static int flipscreen;
+static int karnov_last_flip;
+
+static void karnov_video_postload(void)
+{
+	tilemap_set_flip(ALL_TILEMAPS,flipscreen ? (TILEMAP_FLIPY | TILEMAP_FLIPX) : 0);
+}
+
+void karnov_driver_register_state(void);
+
+static void karnov_video_register_state(void)
+{
+	state_save_register_int("karnov", 0, "flipscreen", &flipscreen);
+	state_save_register_int("karnov", 0, "last_flip", &karnov_last_flip);
+	state_save_register_UINT16("karnov", 0, "scroll", karnov_scroll, 2);
+	state_save_register_UINT16("karnov", 0, "pf_data", karnov_pf_data, 0x1000/2);
+	state_save_register_UINT8("karnov", 0, "dirty_f", dirty_f, 0x800);
+	state_save_register_bitmap("karnov", 0, "bitmap_f", bitmap_f);
+	state_save_register_func_postload(karnov_video_postload);
+	karnov_driver_register_state();
+}
 
 /***************************************************************************
 
@@ -71,11 +92,10 @@ PALETTE_INIT( karnov )
 
 void karnov_flipscreen_w(int data)
 {
-	static int last_flip;
 	flipscreen=data;
-	if (flipscreen!=last_flip)
+	if (flipscreen!=karnov_last_flip)
 		memset(dirty_f,1,0x800);
-	last_flip=flipscreen;
+	karnov_last_flip=flipscreen;
 	tilemap_set_flip(ALL_TILEMAPS,flipscreen ? (TILEMAP_FLIPY | TILEMAP_FLIPX) : 0);
 }
 
@@ -248,6 +268,8 @@ VIDEO_START( karnov )
 	if (!fix_tilemap) return 1;
 	tilemap_set_transparent_pen(fix_tilemap,0);
 
+	karnov_video_register_state();
+
 	return 0;
 }
 
@@ -266,6 +288,8 @@ VIDEO_START( wndrplnt )
 
 	if (!fix_tilemap) return 1;
 	tilemap_set_transparent_pen(fix_tilemap,0);
+
+	karnov_video_register_state();
 
 	return 0;
 }

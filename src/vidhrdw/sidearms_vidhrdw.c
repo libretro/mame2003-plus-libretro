@@ -7,6 +7,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 extern int sidearms_gameid;
@@ -20,7 +21,7 @@ static unsigned int hflop_74a_n, hcount_191, vcount_191, latch_374;
 
 static struct tilemap *bg_tilemap, *fg_tilemap;
 
-WRITE_HANDLER( sidearms_videoram_w )
+WRITE8_HANDLER( sidearms_videoram_w )
 {
 	if (videoram[offset] != data)
 	{
@@ -29,7 +30,7 @@ WRITE_HANDLER( sidearms_videoram_w )
 	}
 }
 
-WRITE_HANDLER( sidearms_colorram_w )
+WRITE8_HANDLER( sidearms_colorram_w )
 {
 	if (colorram[offset] != data)
 	{
@@ -38,7 +39,7 @@ WRITE_HANDLER( sidearms_colorram_w )
 	}
 }
 
-WRITE_HANDLER( sidearms_c804_w )
+WRITE8_HANDLER( sidearms_c804_w )
 {
 	/* bits 0 and 1 are coin counters */
 	coin_counter_w(0, data & 0x01);
@@ -82,13 +83,13 @@ WRITE_HANDLER( sidearms_c804_w )
 	}
 }
 
-WRITE_HANDLER( sidearms_gfxctrl_w )
+WRITE8_HANDLER( sidearms_gfxctrl_w )
 {
 	objon = data & 0x01;
 	bgon = data & 0x02;
 }
 
-WRITE_HANDLER( sidearms_star_scrollx_w )
+WRITE8_HANDLER( sidearms_star_scrollx_w )
 {
 	unsigned int last_state = hcount_191;
 
@@ -100,14 +101,14 @@ WRITE_HANDLER( sidearms_star_scrollx_w )
 		hflop_74a_n ^= 1;
 }
 
-WRITE_HANDLER( sidearms_star_scrolly_w )
+WRITE8_HANDLER( sidearms_star_scrolly_w )
 {
 	vcount_191++;
 	vcount_191 &= 0xff;
 }
 
 
-static INLINE void get_sidearms_bg_tile_info(int offs)
+INLINE void get_sidearms_bg_tile_info(int offs)
 {
 	int code, attr, color, flags;
 
@@ -120,7 +121,7 @@ static INLINE void get_sidearms_bg_tile_info(int offs)
 	SET_TILE_INFO(1, code, color, flags)
 }
 
-static INLINE void get_philko_bg_tile_info(int offs)
+INLINE void get_philko_bg_tile_info(int offs)
 {
 	int code, attr, color, flags;
 
@@ -133,7 +134,7 @@ static INLINE void get_philko_bg_tile_info(int offs)
 	SET_TILE_INFO(1, code, color, flags)
 }
 
-static INLINE void get_fg_tile_info(int tile_index)
+INLINE void get_fg_tile_info(int tile_index)
 {
 	int attr = colorram[tile_index];
 	int code = videoram[tile_index] + (attr<<2 & 0x300);
@@ -142,7 +143,7 @@ static INLINE void get_fg_tile_info(int tile_index)
 	SET_TILE_INFO(0, code, color, 0)
 }
 
-static INLINE UINT32 sidearms_tilemap_scan( UINT32 col, UINT32 row, UINT32 num_cols, UINT32 num_rows )
+INLINE UINT32 sidearms_tilemap_scan( UINT32 col, UINT32 row, UINT32 num_cols, UINT32 num_rows )
 {
 	/* logical (col,row) -> memory offset */
 	int offset = ((row << 7) + col) << 1;
@@ -150,6 +151,8 @@ static INLINE UINT32 sidearms_tilemap_scan( UINT32 col, UINT32 row, UINT32 num_c
 	/* swap bits 1-7 and 8-10 of the address to compensate for the funny layout of the ROM data */
 	return ((offset & 0xf801) | ((offset & 0x0700) >> 7) | ((offset & 0x00fe) << 3)) & 0x7fff;
 }
+
+void sidearms_driver_register_state(void);
 
 VIDEO_START( sidearms )
 {
@@ -182,6 +185,17 @@ VIDEO_START( sidearms )
 	latch_374 = vcount_191 = hcount_191 = 0;
 
 	flipon = charon = staron = objon = bgon = 0;
+
+	state_save_register_int("sidearms_vid", 0, "bgon", &bgon);
+	state_save_register_int("sidearms_vid", 0, "objon", &objon);
+	state_save_register_int("sidearms_vid", 0, "staron", &staron);
+	state_save_register_int("sidearms_vid", 0, "charon", &charon);
+	state_save_register_int("sidearms_vid", 0, "flipon", &flipon);
+	state_save_register_UINT32("sidearms_vid", 0, "hflop_74a_n", &hflop_74a_n, 1);
+	state_save_register_UINT32("sidearms_vid", 0, "hcount_191", &hcount_191, 1);
+	state_save_register_UINT32("sidearms_vid", 0, "vcount_191", &vcount_191, 1);
+	state_save_register_UINT32("sidearms_vid", 0, "latch_374", &latch_374, 1);
+	sidearms_driver_register_state();
 
 	return 0;
 }

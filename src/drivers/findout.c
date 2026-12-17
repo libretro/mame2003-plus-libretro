@@ -7,11 +7,13 @@ driver by Nicola Salmoria
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "machine/8255ppi.h"
 
 static UINT8 drawctrl[3];
 static UINT8 color[8];
+static int signature_answer,signature_pos;
 
 
 VIDEO_UPDATE( findout )
@@ -19,7 +21,7 @@ VIDEO_UPDATE( findout )
 	copybitmap(bitmap,tmpbitmap,0,0,0,0,cliprect,TRANSPARENCY_NONE,0);
 }
 
-static WRITE_HANDLER( findout_drawctrl_w )
+static WRITE8_HANDLER( findout_drawctrl_w )
 {
 	drawctrl[offset] = data;
 	if (offset == 2)
@@ -30,7 +32,7 @@ static WRITE_HANDLER( findout_drawctrl_w )
 	}
 }
 
-static WRITE_HANDLER( findout_bitmap_w )
+static WRITE8_HANDLER( findout_bitmap_w )
 {
 	int sx,sy;
 	int mask;
@@ -60,13 +62,13 @@ PALETTE_INIT( findout )
 	}
 }
 
-static READ_HANDLER( portC_r )
+static READ8_HANDLER( portC_r )
 {
 	return 4;
 /*	return (rand()&2);*/
 }
 
-static WRITE_HANDLER( lamps_w )
+static WRITE8_HANDLER( lamps_w )
 {
 	set_led_status(0,data & 0x01);
 	set_led_status(1,data & 0x02);
@@ -75,7 +77,7 @@ static WRITE_HANDLER( lamps_w )
 	set_led_status(4,data & 0x10);
 }
 
-static WRITE_HANDLER( sound_w )
+static WRITE8_HANDLER( sound_w )
 {
 	/* bit 3 used but unknown */
 
@@ -103,10 +105,18 @@ static ppi8255_interface ppi8255_intf =
 MACHINE_INIT( findout )
 {
 	ppi8255_init(&ppi8255_intf);
+
+	memory_configure_bank(1, 0, 1, memory_region(REGION_CPU1) + 0x8000, 0);
+	memory_configure_bank(1, 1, 5, memory_region(REGION_CPU1) + 0x10000, 0x8000);
+
+	state_save_register_UINT8("findout", 0, "drawctrl", drawctrl, 3);
+	state_save_register_UINT8("findout", 0, "color", color, 8);
+	state_save_register_int("findout", 0, "signature_answer", &signature_answer);
+	state_save_register_int("findout", 0, "signature_pos", &signature_pos);
 }
 
 
-static READ_HANDLER( catchall )
+static READ8_HANDLER( catchall )
 {
 	int pc = activecpu_get_pc();
 
@@ -116,41 +126,40 @@ static READ_HANDLER( catchall )
 	return 0xff;
 }
 
-static WRITE_HANDLER( banksel_main_w )
+static WRITE8_HANDLER( banksel_main_w )
 {
-	cpu_setbank(1,memory_region(REGION_CPU1) + 0x8000);
+	memory_set_bank(1, 0);
 }
-static WRITE_HANDLER( banksel_1_w )
+static WRITE8_HANDLER( banksel_1_w )
 {
-	cpu_setbank(1,memory_region(REGION_CPU1) + 0x10000);
+	memory_set_bank(1, 1);
 }
-static WRITE_HANDLER( banksel_2_w )
+static WRITE8_HANDLER( banksel_2_w )
 {
-	cpu_setbank(1,memory_region(REGION_CPU1) + 0x18000);
+	memory_set_bank(1, 2);
 }
-static WRITE_HANDLER( banksel_3_w )
+static WRITE8_HANDLER( banksel_3_w )
 {
-	cpu_setbank(1,memory_region(REGION_CPU1) + 0x20000);
+	memory_set_bank(1, 3);
 }
-static WRITE_HANDLER( banksel_4_w )
+static WRITE8_HANDLER( banksel_4_w )
 {
-	cpu_setbank(1,memory_region(REGION_CPU1) + 0x28000);
+	memory_set_bank(1, 4);
 }
-static WRITE_HANDLER( banksel_5_w )
+static WRITE8_HANDLER( banksel_5_w )
 {
-	cpu_setbank(1,memory_region(REGION_CPU1) + 0x30000);
+	memory_set_bank(1, 5);
 }
 
 
 /* This signature is used to validate the question ROMs. Simple protection check? */
-static int signature_answer,signature_pos;
 
-static READ_HANDLER( signature_r )
+static READ8_HANDLER( signature_r )
 {
 	return signature_answer;
 }
 
-static WRITE_HANDLER( signature_w )
+static WRITE8_HANDLER( signature_w )
 {
 	if (data == 0) signature_pos = 0;
 	else
@@ -165,35 +174,26 @@ static WRITE_HANDLER( signature_w )
 
 
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x3fff, MRA_ROM },
-	{ 0x4000, 0x47ff, MRA_RAM },
-	{ 0x4800, 0x4803, ppi8255_0_r },
-	{ 0x5000, 0x5003, ppi8255_1_r },
-	{ 0x6400, 0x6400, signature_r },
-	{ 0x7800, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xffff, MRA_BANK1 },
-	{ 0x0000, 0xffff, catchall },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x3fff, MWA_ROM },
-	{ 0x4000, 0x47ff, MWA_RAM, &generic_nvram, &generic_nvram_size },
-	{ 0x4800, 0x4803, ppi8255_0_w },
-	{ 0x5000, 0x5003, ppi8255_1_w },
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x4000, 0x47ff) AM_RAM AM_BASE(&generic_nvram) AM_SIZE(&generic_nvram_size)
+	AM_RANGE(0x4800, 0x4803) AM_READWRITE(ppi8255_0_r, ppi8255_0_w)
+	AM_RANGE(0x5000, 0x5003) AM_READWRITE(ppi8255_1_r, ppi8255_1_w)
 	/* banked ROMs are enabled by low 6 bits of the address */
-	{ 0x603e, 0x603e, banksel_1_w },
-	{ 0x603d, 0x603d, banksel_2_w },
-	{ 0x603b, 0x603b, banksel_3_w },
-	{ 0x6037, 0x6037, banksel_4_w },
-	{ 0x602f, 0x602f, banksel_5_w },
-	{ 0x601f, 0x601f, banksel_main_w },
-	{ 0x6200, 0x6200, signature_w },
-	{ 0x7800, 0x7fff, MWA_ROM },	/* space for diagnostic ROM? */
-	{ 0x8000, 0x8002, findout_drawctrl_w },
-	{ 0xc000, 0xffff, findout_bitmap_w },
-	{ 0x8000, 0xffff, MWA_ROM },	/* overlapped by the above */
-MEMORY_END
+	AM_RANGE(0x603e, 0x603e) AM_WRITE(banksel_1_w)
+	AM_RANGE(0x603d, 0x603d) AM_WRITE(banksel_2_w)
+	AM_RANGE(0x603b, 0x603b) AM_WRITE(banksel_3_w)
+	AM_RANGE(0x6037, 0x6037) AM_WRITE(banksel_4_w)
+	AM_RANGE(0x602f, 0x602f) AM_WRITE(banksel_5_w)
+	AM_RANGE(0x601f, 0x601f) AM_WRITE(banksel_main_w)
+	AM_RANGE(0x6200, 0x6200) AM_WRITE(signature_w)
+	AM_RANGE(0x6400, 0x6400) AM_READ(signature_r)
+	AM_RANGE(0x7800, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* space for diagnostic ROM? */
+	AM_RANGE(0x8000, 0x8002) AM_WRITE(findout_drawctrl_w)
+	AM_RANGE(0xc000, 0xffff) AM_WRITE(findout_bitmap_w)
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_BANK1, MWA8_ROM)	/* overlapped by the above */
+	AM_RANGE(0x0000, 0xffff) AM_READ(catchall)
+ADDRESS_MAP_END
 
 
 
@@ -259,7 +259,7 @@ static MACHINE_DRIVER_START( findout )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80,4000000)	/* 4 MHz ?????? (affects sound pitch) */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,1)
 
 	MDRV_FRAMES_PER_SECOND(60)

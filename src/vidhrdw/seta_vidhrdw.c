@@ -136,6 +136,7 @@ Note:   if MAME_DEBUG is defined, pressing Z with:
 ***************************************************************************/
 
 #include "vidhrdw/generic.h"
+#include "state.h"
 #include "seta.h"
 
 /* Variables only used here */
@@ -218,6 +219,46 @@ static struct x_offset *global_offsets;
 
 
 
+static void seta_samples_copy(int new_bank)
+{
+	unsigned char *rom = memory_region(REGION_SOUND1);
+	int samples_len = memory_region_length(REGION_SOUND1);
+	int addr;
+
+	if (samples_len == 0x240000)	/* blandia, eightfrc */
+	{
+		addr = 0x40000 * new_bank;
+		if (new_bank >= 3)	addr += 0x40000;
+
+		if ( (samples_len > 0x100000) && ((addr+0x40000) <= samples_len) )
+			memcpy(&rom[0xc0000],&rom[addr],0x40000);
+		else
+			log_cb(RETRO_LOG_DEBUG, LOGPRE "Invalid samples bank %02X !\n", new_bank);
+	}
+	else if (samples_len == 0x480000)	/* zombraid */
+	{
+		/* bank 1 is never explicitly selected, 0 is used in its place */
+		if (new_bank == 0) new_bank = 1;
+		addr = 0x80000 * new_bank;
+		if (new_bank > 0) addr += 0x80000;
+
+		memcpy(&rom[0x80000],&rom[addr],0x80000);
+	}
+}
+
+static void seta_samples_postload(void)
+{
+	if (seta_samples_bank >= 0)
+		seta_samples_copy(seta_samples_bank);
+}
+
+static void seta_samples_register_state(void)
+{
+	seta_samples_bank = -1;	/* set the samples bank to an out of range value at start-up*/
+	state_save_register_int("seta", 0, "samples_bank", &seta_samples_bank);
+	state_save_register_func_postload(seta_samples_postload);
+}
+
 WRITE16_HANDLER( seta_vregs_w )
 {
 	COMBINE_DATA(&seta_vregs[offset]);
@@ -260,31 +301,8 @@ WRITE16_HANDLER( seta_vregs_w )
 
 				if (new_bank != seta_samples_bank)
 				{
-					unsigned char *rom = memory_region(REGION_SOUND1);
-					int samples_len = memory_region_length(REGION_SOUND1);
-					int addr;
-
 					seta_samples_bank = new_bank;
-
-					if (samples_len == 0x240000)	/* blandia, eightfrc */
-					{
-						addr = 0x40000 * new_bank;
-						if (new_bank >= 3)	addr += 0x40000;
-
-						if ( (samples_len > 0x100000) && ((addr+0x40000) <= samples_len) )
-							memcpy(&rom[0xc0000],&rom[addr],0x40000);
-						else
-							log_cb(RETRO_LOG_DEBUG, LOGPRE "PC %06X - Invalid samples bank %02X !\n", activecpu_get_pc(), new_bank);
-					}
-					else if (samples_len == 0x480000)	/* zombraid */
-					{
-						/* bank 1 is never explicitly selected, 0 is used in its place */
-						if (new_bank == 0) new_bank = 1;
-						addr = 0x80000 * new_bank;
-						if (new_bank > 0) addr += 0x80000;
-
-						memcpy(&rom[0x80000],&rom[addr],0x80000);
-					}
+					seta_samples_copy(new_bank);
 				}
 
 			}
@@ -328,7 +346,7 @@ Offset + 0x4:
 
 ***************************************************************************/
 
-static INLINE void twineagl_tile_info( int tile_index, data16_t *vram )
+INLINE void twineagl_tile_info( int tile_index, data16_t *vram )
 {
 	data16_t code =	vram[ tile_index ];
 	data16_t attr =	vram[ tile_index + 0x800 ];
@@ -341,7 +359,7 @@ static void twineagl_get_tile_info_0( int tile_index ) { twineagl_tile_info( til
 static void twineagl_get_tile_info_1( int tile_index ) { twineagl_tile_info( tile_index, seta_vram_0 + 0x1000 ); }
 
 
-static INLINE void get_tile_info( int tile_index, int layer, data16_t *vram )
+INLINE void get_tile_info( int tile_index, int layer, data16_t *vram )
 {
 	data16_t code =	vram[ tile_index ];
 	data16_t attr =	vram[ tile_index + 0x800 ];
@@ -433,7 +451,7 @@ VIDEO_START( seta_2_layers )
 		tilemap_set_transparent_pen(tilemap_3,0);
 
 		find_offsets();
-		seta_samples_bank = -1;	/* set the samples bank to an out of range value at start-up*/
+		seta_samples_register_state();
 
 		return 0;
 	}
@@ -467,7 +485,7 @@ VIDEO_START( seta_1_layer )
 		tilemap_set_transparent_pen(tilemap_1,0);
 
 		find_offsets();
-		seta_samples_bank = -1;	/* set the samples bank to an out of range value at start-up*/
+		seta_samples_register_state();
 
 		return 0;
 	}
@@ -499,7 +517,7 @@ VIDEO_START( twineagl_1_layer )
 		tilemap_set_transparent_pen(tilemap_1,0);
 
 		find_offsets();
-		seta_samples_bank = -1;	/* set the samples bank to an out of range value at start-up*/
+		seta_samples_register_state();
 
 		return 0;
 	}
@@ -515,7 +533,7 @@ VIDEO_START( seta_no_layers )
 	tilemap_2 = 0;
 	tilemap_3 = 0;
 	find_offsets();
-	seta_samples_bank = -1;	/* set the samples bank to an out of range value at start-up*/
+	seta_samples_register_state();
 	return 0;
 }
 

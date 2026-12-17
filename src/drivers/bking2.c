@@ -25,40 +25,40 @@ VIDEO_START( bking2 );
 VIDEO_UPDATE( bking2 );
 VIDEO_EOF( bking2 );
 
-WRITE_HANDLER( bking2_xld1_w );
-WRITE_HANDLER( bking2_yld1_w );
-WRITE_HANDLER( bking2_xld2_w );
-WRITE_HANDLER( bking2_yld2_w );
-WRITE_HANDLER( bking2_xld3_w );
-WRITE_HANDLER( bking2_yld3_w );
-WRITE_HANDLER( bking2_msk_w );
-WRITE_HANDLER( bking2_cont1_w );
-WRITE_HANDLER( bking2_cont2_w );
-WRITE_HANDLER( bking2_cont3_w );
-WRITE_HANDLER( bking2_hitclr_w );
-WRITE_HANDLER( bking2_playfield_w );
+WRITE8_HANDLER( bking2_xld1_w );
+WRITE8_HANDLER( bking2_yld1_w );
+WRITE8_HANDLER( bking2_xld2_w );
+WRITE8_HANDLER( bking2_yld2_w );
+WRITE8_HANDLER( bking2_xld3_w );
+WRITE8_HANDLER( bking2_yld3_w );
+WRITE8_HANDLER( bking2_msk_w );
+WRITE8_HANDLER( bking2_cont1_w );
+WRITE8_HANDLER( bking2_cont2_w );
+WRITE8_HANDLER( bking2_cont3_w );
+WRITE8_HANDLER( bking2_hitclr_w );
+WRITE8_HANDLER( bking2_playfield_w );
 
-READ_HANDLER( bking2_input_port_5_r );
-READ_HANDLER( bking2_input_port_6_r );
-READ_HANDLER( bking2_pos_r );
+READ8_HANDLER( bking2_input_port_5_r );
+READ8_HANDLER( bking2_input_port_6_r );
+READ8_HANDLER( bking2_pos_r );
 
 UINT8* bking2_playfield_ram;
 
 
 static int sndnmi_enable = 1;
 
-static READ_HANDLER( bking2_sndnmi_disable_r )
+static READ8_HANDLER( bking2_sndnmi_disable_r )
 {
 	sndnmi_enable = 0;
 	return 0;
 }
 
-static WRITE_HANDLER( bking2_sndnmi_enable_w )
+static WRITE8_HANDLER( bking2_sndnmi_enable_w )
 {
 	sndnmi_enable = 1;
 }
 
-static WRITE_HANDLER( bking2_soundlatch_w )
+static WRITE8_HANDLER( bking2_soundlatch_w )
 {
 	int i,code;
 
@@ -67,29 +67,29 @@ static WRITE_HANDLER( bking2_soundlatch_w )
 		if (data & (1 << i)) code |= 0x80 >> i;
 
 	soundlatch_w(offset,code);
-	if (sndnmi_enable) cpu_set_irq_line(1, IRQ_LINE_NMI, PULSE_LINE);
+	if (sndnmi_enable) cpunum_set_input_line(1, INPUT_LINE_NMI, PULSE_LINE);
 }
 
 
 static int bk3_l, bk3_h;
 
-static WRITE_HANDLER( bk3_l_w)
+static WRITE8_HANDLER( bk3_l_w)
 {
 	bk3_l = data;
 }
 
-static WRITE_HANDLER( bk3_h_w)
+static WRITE8_HANDLER( bk3_h_w)
 {
 	bk3_h = data;
 }
 
-static READ_HANDLER( bk3_r )
+static READ8_HANDLER( bk3_r )
 {
 	unsigned char *rom = memory_region(REGION_USER2);
 	return rom[bk3_h*256+bk3_l];
 }
 
-static WRITE_HANDLER( unk_w )
+static WRITE8_HANDLER( unk_w )
 {
 /*
 	0 = finished reading extra rom
@@ -97,7 +97,7 @@ static WRITE_HANDLER( unk_w )
 */
 }
 
-static READ_HANDLER( mcu_status_r )
+static READ8_HANDLER( mcu_status_r )
 {
 	static int res = 3;
 
@@ -116,7 +116,7 @@ Todo:
 */
 static unsigned char mcu_val;
 
-static WRITE_HANDLER( mcu_data_w )
+static WRITE8_HANDLER( mcu_data_w )
 {
 #ifdef MAME_DEBUG
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "mcu_data_w = %x\n",data);
@@ -130,7 +130,7 @@ static WRITE_HANDLER( mcu_data_w )
 		mcu_val = 0x5e;
 }
 
-static READ_HANDLER( mcu_data_r )
+static READ8_HANDLER( mcu_data_r )
 {
 /*	usrintf_showmessage("MCU-r1 PC = %04x %02x",activecpu_get_pc(),mcu_val);*/
 	switch(mcu_val)
@@ -141,85 +141,57 @@ static READ_HANDLER( mcu_data_r )
 	}
 }
 
-static READ_HANDLER( mcu_data_r2 )
+static READ8_HANDLER( mcu_data_r2 )
 {
 /*	usrintf_showmessage("MCU-r2 PC = %04x %02x",activecpu_get_pc(),mcu_val);*/
 	return 0x31; /*no "bad rom.", no "bad ext."*/
 }
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x83ff, MRA_RAM },
-	{ 0x9000, 0x97ff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x83ff) AM_RAM
+	AM_RANGE(0x9000, 0x97ff) AM_READWRITE(MRA8_RAM, bking2_playfield_w) AM_BASE(&bking2_playfield_ram)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x83ff, MWA_RAM },
-	{ 0x9000, 0x97ff, bking2_playfield_w, &bking2_playfield_ram },
-MEMORY_END
-
-static PORT_READ_START( readport )
-	{ 0x00, 0x00, input_port_0_r },
-	{ 0x01, 0x01, input_port_1_r },
-	{ 0x02, 0x02, input_port_2_r },
-	{ 0x03, 0x03, input_port_3_r },
-	{ 0x04, 0x04, input_port_4_r },
-	{ 0x05, 0x05, bking2_input_port_5_r },
-	{ 0x06, 0x06, bking2_input_port_6_r },
-	{ 0x07, 0x1f, bking2_pos_r },
-
-	{ 0x2f, 0x2f, mcu_data_r },
-	{ 0x4f, 0x4f, mcu_status_r },
-	{ 0x60, 0x60, bk3_r },
-	{ 0x6f, 0x6f, mcu_data_r2 },
-PORT_END
-
-static PORT_WRITE_START( writeport )
-	{ 0x00, 0x00, bking2_xld1_w },
-	{ 0x01, 0x01, bking2_yld1_w },
-	{ 0x02, 0x02, bking2_xld2_w },
-	{ 0x03, 0x03, bking2_yld2_w },
-	{ 0x04, 0x04, bking2_xld3_w },
-	{ 0x05, 0x05, bking2_yld3_w },
-	{ 0x06, 0x06, bking2_msk_w },
-	{ 0x07, 0x07, watchdog_reset_w },
-	{ 0x08, 0x08, bking2_cont1_w },
-	{ 0x09, 0x09, bking2_cont2_w },
-	{ 0x0a, 0x0a, bking2_cont3_w },
-	{ 0x0b, 0x0b, bking2_soundlatch_w },
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READWRITE(input_port_0_r, bking2_xld1_w)
+	AM_RANGE(0x01, 0x01) AM_READWRITE(input_port_1_r, bking2_yld1_w)
+	AM_RANGE(0x02, 0x02) AM_READWRITE(input_port_2_r, bking2_xld2_w)
+	AM_RANGE(0x03, 0x03) AM_READWRITE(input_port_3_r, bking2_yld2_w)
+	AM_RANGE(0x04, 0x04) AM_READWRITE(input_port_4_r, bking2_xld3_w)
+	AM_RANGE(0x05, 0x05) AM_READWRITE(bking2_input_port_5_r, bking2_yld3_w)
+	AM_RANGE(0x06, 0x06) AM_READWRITE(bking2_input_port_6_r, bking2_msk_w)
+	AM_RANGE(0x07, 0x1f) AM_READ(bking2_pos_r)
+	AM_RANGE(0x07, 0x07) AM_WRITE(watchdog_reset_w)
+	AM_RANGE(0x08, 0x08) AM_WRITE(bking2_cont1_w)
+	AM_RANGE(0x09, 0x09) AM_WRITE(bking2_cont2_w)
+	AM_RANGE(0x0a, 0x0a) AM_WRITE(bking2_cont3_w)
+	AM_RANGE(0x0b, 0x0b) AM_WRITE(bking2_soundlatch_w)
 /*	{ 0x0c, 0x0c, bking2_eport2_w },   this is not shown to be connected anywhere*/
-	{ 0x0d, 0x0d, bking2_hitclr_w },
+	AM_RANGE(0x0d, 0x0d) AM_WRITE(bking2_hitclr_w)
 
-	{ 0x2f, 0x2f, mcu_data_w },
-	{ 0x4f, 0x4f, unk_w },
-	{ 0x6f, 0x6f, bk3_h_w },
-	{ 0x8f, 0x8f, bk3_l_w },
-PORT_END
+	AM_RANGE(0x2f, 0x2f) AM_READWRITE(mcu_data_r, mcu_data_w)
+	AM_RANGE(0x4f, 0x4f) AM_READWRITE(mcu_status_r, unk_w)
+	AM_RANGE(0x60, 0x60) AM_READ(bk3_r)
+	AM_RANGE(0x6f, 0x6f) AM_READWRITE(mcu_data_r2, bk3_h_w)
+	AM_RANGE(0x8f, 0x8f) AM_WRITE(bk3_l_w)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x1fff, MRA_ROM },
-	{ 0x2000, 0x2fff, MRA_ROM }, /*only bking3*/
-	{ 0x4000, 0x43ff, MRA_RAM },
-	{ 0x4401, 0x4401, AY8910_read_port_0_r },
-	{ 0x4403, 0x4403, AY8910_read_port_1_r },
-	{ 0x4800, 0x4800, soundlatch_r },
-	{ 0x4802, 0x4802, bking2_sndnmi_disable_r },
-	{ 0xe000, 0xefff, MRA_ROM },   /* space for some other ROM???
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x2000, 0x2fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/*only bking3*/
+	AM_RANGE(0x4000, 0x43ff) AM_RAM
+	AM_RANGE(0x4400, 0x4400) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x4401, 0x4401) AM_READWRITE(AY8910_read_port_0_r, AY8910_write_port_0_w)
+	AM_RANGE(0x4402, 0x4402) AM_WRITE(AY8910_control_port_1_w)
+	AM_RANGE(0x4403, 0x4403) AM_READWRITE(AY8910_read_port_1_r, AY8910_write_port_1_w)
+	AM_RANGE(0x4800, 0x4800) AM_READ(soundlatch_r)
+	AM_RANGE(0x4802, 0x4802) AM_READWRITE(bking2_sndnmi_disable_r, bking2_sndnmi_enable_w)
+	AM_RANGE(0xe000, 0xefff) AM_READ(MRA8_ROM)   /* space for some other ROM???
 									  It's checked if there is valid code there
 									  [Probably diagnostic ROM like other early Taito games -AS]*/
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0x1fff, MWA_ROM },
-	{ 0x2000, 0x2fff, MWA_ROM }, /*only bking3*/
-	{ 0x4000, 0x43ff, MWA_RAM },
-	{ 0x4400, 0x4400, AY8910_control_port_0_w },
-	{ 0x4401, 0x4401, AY8910_write_port_0_w },
-	{ 0x4402, 0x4402, AY8910_control_port_1_w },
-	{ 0x4403, 0x4403, AY8910_write_port_1_w },
-	{ 0x4802, 0x4802, bking2_sndnmi_enable_w },
-MEMORY_END
+ADDRESS_MAP_END
 
 INPUT_PORTS_START( bking )
 	PORT_START  /* IN0 */
@@ -500,7 +472,7 @@ static struct GfxDecodeInfo gfxdecodeinfo[] =
 };
 
 
-static WRITE_HANDLER( portb_w )
+static WRITE8_HANDLER( portb_w )
 {
 	/* don't know what this is... could be a filter */
 	if (data != 0x00) log_cb(RETRO_LOG_DEBUG, LOGPRE "portB = %02x\n",data);
@@ -527,13 +499,13 @@ static MACHINE_DRIVER_START( bking2 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 4000000)	/* 4 MHz */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 3000000)	/* 3 MHz */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 			/* interrupts (from Jungle King hardware, might be wrong): */
 			/* - no interrupts synced with vblank */
 			/* - NMI triggered by the main CPU */

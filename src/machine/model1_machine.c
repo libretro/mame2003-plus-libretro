@@ -70,19 +70,7 @@ int model1_tgp_cpu = -1;	/* CPU number of the MB86233, -1 without it */
  *  float <-> bits
  *************************************/
 
-static INLINE UINT32 f2u( float f )
-{
-	union { float f; UINT32 u; } v;
-	v.f = f;
-	return v.u;
-}
 
-static INLINE float u2f( UINT32 u )
-{
-	union { float f; UINT32 u; } v;
-	v.u = u;
-	return v.f;
-}
 
 
 /*************************************
@@ -168,7 +156,7 @@ static UINT32 fifo_pop( struct m1_fifo *f, int *ok )
 	return v;
 }
 
-static INLINE UINT32 fifo_peek( struct m1_fifo *f, int n )
+INLINE UINT32 fifo_peek( struct m1_fifo *f, int n )
 {
 	return f->data[ ( f->head + n ) % FIFO_ALLOC ];
 }

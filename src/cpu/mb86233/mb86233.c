@@ -91,10 +91,8 @@ int mb86233_icount;
 #define m_icount		mb86233_icount
 #define mb_cfg			mb.cfg
 
-static INLINE float u2f( UINT32 v ) { union { float f; UINT32 u; } x; x.u = v; return x.f; }
 /* roundf() in C89: half away from zero, exact for float inputs */
 static double mb86233_round( double x ) { double a = fabs( x ), f = floor( a ); if( a - f >= 0.5 ) f += 1.0; return x < 0.0 ? -f : f; }
-static INLINE UINT32 f2u( float v ) { union { float f; UINT32 u; } x; x.f = v; return x.u; }
 
 #define mb_log logerror
 
@@ -594,7 +592,7 @@ static void write_mem_io_1(UINT32 r, UINT32 v)
 	ea_post_1(r);
 }
 
-int mb86233_execute(int cycles)
+static int mb86233_execute(int cycles)
 {
 	UINT32 opcode, r1, r2, alu, op, ea, ea1, ea2, v, v1, v2, sub2, cond, subtype, data;
 	int invert, cond_passed;
@@ -1123,7 +1121,7 @@ void mb86233_gpio_w( int pin, int state )
 	mb.gpio[ pin & 3 ] = state;
 }
 
-void mb86233_init( void )
+static void mb86233_init( void )
 {
 	int cpu = cpu_getactivecpu();
 
@@ -1164,7 +1162,7 @@ void mb86233_init( void )
 	state_save_register_int( "mb86233", cpu, "stall", &mb.stall );
 }
 
-void mb86233_reset( void *param )
+static void mb86233_reset( void *param )
 {
 	struct mb86233_config *cfg = param ? (struct mb86233_config *)param : mb.cfg;
 	int gpio[ 4 ];
@@ -1182,76 +1180,113 @@ void mb86233_reset( void *param )
 	m_m = 1;
 }
 
-void mb86233_exit( void )
+static void mb86233_exit( void )
 {
 }
 
-unsigned mb86233_get_context( void *dst )
+static void mb86233_get_context( void *dst )
 {
 	if( dst )
 		*(mb86233_regs *)dst = mb;
-	return sizeof( mb86233_regs );
 }
 
-void mb86233_set_context( void *src )
+static void mb86233_set_context( void *src )
 {
 	if( src )
 		mb = *(mb86233_regs *)src;
 }
 
-unsigned mb86233_get_reg( int regnum )
-{
-	switch( regnum )
-	{
-	case REG_PC:			return m_pc;
-	case REG_PREVIOUSPC:	return m_ppc;
-	case REG_SP:			return m_sp;
-	}
-	return 0;
-}
-
-void mb86233_set_reg( int regnum, unsigned val )
-{
-	switch( regnum )
-	{
-	case REG_PC:	m_pc = val; break;
-	case REG_SP:	m_sp = val; break;
-	}
-}
-
-void mb86233_set_irq_line( int irqline, int state )
+static void mb86233_set_irq_line( int irqline, int state )
 {
 	/* interrupts are not used (as current MAME) */
 }
 
-void mb86233_set_irq_callback( int (*callback)(int irqline) )
-{
-}
-
-const char *mb86233_info( void *context, int regnum )
-{
-	static char buffer[ 8 ][ 47 + 1 ];
-	static int which = 0;
-	mb86233_regs *r = context ? (mb86233_regs *)context : &mb;
-
-	which = ( which + 1 ) % 8;
-	buffer[ which ][ 0 ] = '\0';
-
-	switch( regnum )
-	{
-	case CPU_INFO_REG + 1:	sprintf( buffer[ which ], "PC:%04X", r->pc ); break;
-	case CPU_INFO_FLAGS:	sprintf( buffer[ which ], "%08X", r->st ); break;
-	case CPU_INFO_NAME:		return "MB86233";
-	case CPU_INFO_FAMILY:	return "Fujitsu TGP";
-	case CPU_INFO_VERSION:	return "1.0";
-	case CPU_INFO_FILE:		return __FILE__;
-	case CPU_INFO_CREDITS:	return "Olivier Galibert (current MAME)";
-	}
-	return buffer[ which ];
-}
-
-unsigned mb86233_dasm( char *buffer, unsigned pc )
+static offs_t mb86233_dasm(char *buffer, offs_t pc)
 {
 	sprintf( buffer, "$%08x", mb.cfg ? mb.cfg->prog_r( pc ) : 0 );
 	return 1;
 }
+
+#if (HAS_MB86233)
+/**************************************************************************
+ * Generic set_info
+ **************************************************************************/
+
+static void mb86233_set_info(UINT32 state, union cpuinfo *info)
+{
+	if (state >= CPUINFO_INT_INPUT_STATE && state <= CPUINFO_INT_INPUT_STATE_LAST)
+	{
+		mb86233_set_irq_line(state - CPUINFO_INT_INPUT_STATE, info->i);
+		return;
+	}
+	switch (state)
+	{
+		/* --- the following bits of info are set as 64-bit signed integers --- */
+	case CPUINFO_INT_PC:	m_pc = info->i; break;
+	case CPUINFO_INT_SP:	m_sp = info->i; break;
+	
+
+		/* --- the following bits of info are set as pointers to data or functions --- */
+	}
+}
+
+
+
+/**************************************************************************
+ * Generic get_info
+ **************************************************************************/
+
+void mb86233_get_info(UINT32 state, union cpuinfo *info)
+{
+	switch (state)
+	{
+		/* --- the following bits of info are returned as 64-bit signed integers --- */
+		case CPUINFO_INT_CONTEXT_SIZE:					info->i = sizeof( mb86233_regs );	break;
+		case CPUINFO_INT_INPUT_LINES:					info->i = 0;	break;
+		case CPUINFO_INT_DEFAULT_IRQ_VECTOR:			info->i = 0;	break;
+		case CPUINFO_INT_ENDIANNESS:					info->i = CPU_IS_LE;	break;
+		case CPUINFO_INT_CLOCK_DIVIDER:					info->i = 1;	break;
+		case CPUINFO_INT_MIN_INSTRUCTION_BYTES:			info->i = 4;	break;
+		case CPUINFO_INT_MAX_INSTRUCTION_BYTES:			info->i = 4;	break;
+		case CPUINFO_INT_MIN_CYCLES:					info->i = 1;	break;
+		case CPUINFO_INT_MAX_CYCLES:					info->i = 2;	break;
+
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 32;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 32;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_PROGRAM:	info->i = 0;	break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_IO:		info->i = 0;	break;
+
+	case CPUINFO_INT_PC:			info->i = m_pc; break;
+	case CPUINFO_INT_PREVIOUSPC:	info->i = m_ppc; break;
+	case CPUINFO_INT_SP:			info->i = m_sp; break;
+	
+
+		/* --- the following bits of info are returned as pointers to data or functions --- */
+		case CPUINFO_PTR_SET_INFO:						info->setinfo = mb86233_set_info;	break;
+		case CPUINFO_PTR_GET_CONTEXT:					info->getcontext = mb86233_get_context;	break;
+		case CPUINFO_PTR_SET_CONTEXT:					info->setcontext = mb86233_set_context;	break;
+		case CPUINFO_PTR_INIT:							info->init = mb86233_init;	break;
+		case CPUINFO_PTR_RESET:							info->reset = mb86233_reset;	break;
+		case CPUINFO_PTR_EXIT:							info->exit = mb86233_exit;	break;
+		case CPUINFO_PTR_EXECUTE:						info->execute = mb86233_execute;	break;
+		case CPUINFO_PTR_BURN:							info->burn = NULL;	break;
+		case CPUINFO_PTR_DISASSEMBLE:					info->disassemble = mb86233_dasm;	break;
+		case CPUINFO_PTR_INSTRUCTION_COUNTER:			info->icount = &mb86233_icount;	break;
+
+		/* --- the following bits of info are returned as NULL-terminated strings --- */
+	case CPUINFO_STR_REGISTER + 1:	sprintf( info->s = cpuintrf_temp_str(), "PC:%04X", mb.pc ); break;
+	case CPUINFO_STR_FLAGS:	sprintf( info->s = cpuintrf_temp_str(), "%08X", mb.st ); break;
+	case CPUINFO_STR_NAME:		strcpy(info->s = cpuintrf_temp_str(), "MB86233"); break;
+	case CPUINFO_STR_CORE_FAMILY:	strcpy(info->s = cpuintrf_temp_str(), "Fujitsu TGP"); break;
+	case CPUINFO_STR_CORE_VERSION:	strcpy(info->s = cpuintrf_temp_str(), "1.0"); break;
+	case CPUINFO_STR_CORE_FILE:		strcpy(info->s = cpuintrf_temp_str(), __FILE__); break;
+	case CPUINFO_STR_CORE_CREDITS:	strcpy(info->s = cpuintrf_temp_str(), "Olivier Galibert (current MAME)"); break;
+	
+	}
+}
+#endif

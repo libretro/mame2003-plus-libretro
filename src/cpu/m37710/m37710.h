@@ -22,7 +22,7 @@ driver through m37710_set_io_handlers().  Single instance only.
 /* =============================== DEFINES ================================ */
 /* ======================================================================== */
 /*
-   Input lines - used with cpu_set_irq_line() and the like.
+   Input lines - used with cpunum_set_input_line() and the like.
    WARNING: these are in the same order as the vector table for simplicity.
    Do not alter this order!
 */
@@ -121,32 +121,8 @@ void m37710_set_idle_loop(UINT32 pc, int count);
 
 extern int m37710_ICount;				/* cycle count */
 
-void m37710_init(void);
-void m37710_reset(void *param);
-void m37710_exit(void);
-int m37710_execute(int cycles);
-unsigned m37710_get_context(void *dst);
-void m37710_set_context(void *src);
-unsigned m37710_get_reg(int regnum);
-void m37710_set_reg(int regnum, unsigned val);
-void m37710_set_irq_line(int irqline, int state);
-void m37710_set_irq_callback(int (*callback)(int irqline));
-const char *m37710_info(void *context, int regnum);
-unsigned m37710_dasm(char *buffer, unsigned pc);
+void m37702_get_info(UINT32 state, union cpuinfo *info);
 
-#define m37702_ICount           m37710_ICount
-#define m37702_init             m37710_init
-#define m37702_reset            m37710_reset
-#define m37702_exit             m37710_exit
-#define m37702_execute          m37710_execute
-#define m37702_get_context      m37710_get_context
-#define m37702_set_context      m37710_set_context
-#define m37702_get_reg          m37710_get_reg
-#define m37702_set_reg          m37710_set_reg
-#define m37702_set_irq_line     m37710_set_irq_line
-#define m37702_set_irq_callback m37710_set_irq_callback
-#define m37702_info             m37710_info
-#define m37702_dasm             m37710_dasm
 
 /* memory access, including the on-chip resources */
 UINT8 m37710_mem_read8(UINT32 address);

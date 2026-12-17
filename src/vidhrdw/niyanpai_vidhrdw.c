@@ -7,6 +7,7 @@
 ******************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 
@@ -123,10 +124,10 @@ void niyanpai_radr_w(int vram, int offset, int data)
 	}
 }
 
+static int niyanpai_flipscreen_old[VRAM_MAX] = { -1, -1, -1 };
+
 void niyanpai_gfxflag_w(int vram, int offset, int data)
 {
-	static int niyanpai_flipscreen_old[VRAM_MAX] = { -1, -1, -1 };
-
 	niyanpai_gfxflag[vram] = data;
 
 	niyanpai_flipx[vram] = (data & 0x01) ? 1 : 0;
@@ -459,6 +460,11 @@ READ16_HANDLER( niyanpai_gfxrom_2_r ) { return niyanpai_gfxrom_r(2, offset); }
 
 
 ******************************************************************************/
+static void niyanpai_video_postload(void)
+{
+	niyanpai_screen_refresh = 1;
+}
+
 VIDEO_START( niyanpai )
 {
 	if ((niyanpai_tmpbitmap0 = auto_bitmap_alloc(Machine->drv->screen_width, Machine->drv->screen_height)) == 0) return 1;
@@ -474,6 +480,40 @@ VIDEO_START( niyanpai )
 	memset(niyanpai_videoram0, 0x0000, (Machine->drv->screen_width * Machine->drv->screen_height * sizeof(short)));
 	memset(niyanpai_videoram1, 0x0000, (Machine->drv->screen_width * Machine->drv->screen_height * sizeof(short)));
 	memset(niyanpai_videoram2, 0x0000, (Machine->drv->screen_width * Machine->drv->screen_height * sizeof(short)));
+
+	{
+		int pixels = Machine->drv->screen_width * Machine->drv->screen_height;
+		const char *n = "niyanpai_vid";
+		state_save_register_INT32(n, 0, "scrollx", (INT32 *)niyanpai_scrollx, VRAM_MAX);
+		state_save_register_INT32(n, 0, "scrolly", (INT32 *)niyanpai_scrolly, VRAM_MAX);
+		state_save_register_INT32(n, 0, "drawx", (INT32 *)niyanpai_drawx, VRAM_MAX);
+		state_save_register_INT32(n, 0, "drawy", (INT32 *)niyanpai_drawy, VRAM_MAX);
+		state_save_register_INT32(n, 0, "sizex", (INT32 *)niyanpai_sizex, VRAM_MAX);
+		state_save_register_INT32(n, 0, "sizey", (INT32 *)niyanpai_sizey, VRAM_MAX);
+		state_save_register_INT32(n, 0, "radr", (INT32 *)niyanpai_radr, VRAM_MAX);
+		state_save_register_INT32(n, 0, "gfxflag", (INT32 *)niyanpai_gfxflag, VRAM_MAX);
+		state_save_register_INT32(n, 0, "dispflag", (INT32 *)niyanpai_dispflag, VRAM_MAX);
+		state_save_register_INT32(n, 0, "flipscreen", (INT32 *)niyanpai_flipscreen, VRAM_MAX);
+		state_save_register_INT32(n, 0, "flipscreen_old", (INT32 *)niyanpai_flipscreen_old, VRAM_MAX);
+		state_save_register_INT32(n, 0, "highcolor", (INT32 *)niyanpai_highcolor, VRAM_MAX);
+		state_save_register_INT32(n, 0, "transparency", (INT32 *)niyanpai_transparency, VRAM_MAX);
+		state_save_register_INT32(n, 0, "flipx", (INT32 *)niyanpai_flipx, VRAM_MAX);
+		state_save_register_INT32(n, 0, "flipy", (INT32 *)niyanpai_flipy, VRAM_MAX);
+		state_save_register_INT32(n, 0, "paltblnum", (INT32 *)niyanpai_paltblnum, VRAM_MAX);
+		state_save_register_UINT8(n, 0, "scrollx_tmp", &niyanpai_scrollx_tmp[0][0], VRAM_MAX * 2);
+		state_save_register_UINT8(n, 0, "scrolly_tmp", &niyanpai_scrolly_tmp[0][0], VRAM_MAX * 2);
+		state_save_register_UINT8(n, 0, "drawx_tmp", &niyanpai_drawx_tmp[0][0], VRAM_MAX * 2);
+		state_save_register_UINT8(n, 0, "drawy_tmp", &niyanpai_drawy_tmp[0][0], VRAM_MAX * 2);
+		state_save_register_UINT8(n, 0, "radr_tmp", &niyanpai_radr_tmp[0][0], VRAM_MAX * 3);
+		state_save_register_UINT16(n, 0, "videoram0", niyanpai_videoram0, pixels);
+		state_save_register_UINT16(n, 0, "videoram1", niyanpai_videoram1, pixels);
+		state_save_register_UINT16(n, 0, "videoram2", niyanpai_videoram2, pixels);
+		state_save_register_UINT16(n, 0, "palette", niyanpai_palette, 0x480);
+		state_save_register_UINT8(n, 0, "paltbl0", niyanpai_paltbl0, 0x1000);
+		state_save_register_UINT8(n, 0, "paltbl1", niyanpai_paltbl1, 0x1000);
+		state_save_register_UINT8(n, 0, "paltbl2", niyanpai_paltbl2, 0x1000);
+		state_save_register_func_postload(niyanpai_video_postload);
+	}
 	return 0;
 }
 

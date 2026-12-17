@@ -33,24 +33,24 @@ static int cchip_cpu;
  *	MCU side
  *************************************/
 
-static READ_HANDLER( cchip_mem_r )
+static READ8_HANDLER( cchip_mem_r )
 {
 	return cchip_sram[(cchip_bank << 10) | (offset & 0x3ff)];
 }
 
-static WRITE_HANDLER( cchip_mem_w )
+static WRITE8_HANDLER( cchip_mem_w )
 {
 	cchip_sram[(cchip_bank << 10) | (offset & 0x3ff)] = data;
 }
 
-static READ_HANDLER( cchip_asic_r )
+static READ8_HANDLER( cchip_asic_r )
 {
 	if (offset < 0x200)		/* 0x400-0x5ff: the ASIC RAM */
 		return cchip_asic_ram[offset & 3];
 	return 0x00;			/* 0x600-0x7ff: the bank register, write only */
 }
 
-static WRITE_HANDLER( cchip_asic_w )
+static WRITE8_HANDLER( cchip_asic_w )
 {
 	if (offset == 0x200)
 		cchip_bank = data & 7;
@@ -58,21 +58,13 @@ static WRITE_HANDLER( cchip_asic_w )
 		cchip_asic_ram[offset & 3] = data;
 }
 
-MEMORY_READ_START( taitocchip_readmem )
-	{ 0x0000, 0x0fff, MRA_ROM },		/* internal ROM */
-	{ 0x1000, 0x13ff, cchip_mem_r },
-	{ 0x1400, 0x17ff, cchip_asic_r },
-	{ 0x2000, 0x3fff, MRA_ROM },		/* EPROM */
-	{ 0xff00, 0xffff, MRA_RAM },		/* internal RAM */
-MEMORY_END
-
-MEMORY_WRITE_START( taitocchip_writemem )
-	{ 0x0000, 0x0fff, MWA_ROM },
-	{ 0x1000, 0x13ff, cchip_mem_w },
-	{ 0x1400, 0x17ff, cchip_asic_w },
-	{ 0x2000, 0x3fff, MWA_ROM },
-	{ 0xff00, 0xffff, MWA_RAM },
-MEMORY_END
+ADDRESS_MAP_START( taitocchip_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* internal ROM */
+	AM_RANGE(0x1000, 0x13ff) AM_READWRITE(cchip_mem_r, cchip_mem_w)
+	AM_RANGE(0x1400, 0x17ff) AM_READWRITE(cchip_asic_r, cchip_asic_w)
+	AM_RANGE(0x2000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* EPROM */
+	AM_RANGE(0xff00, 0xffff) AM_RAM	/* internal RAM */
+ADDRESS_MAP_END
 
 
 /*************************************
@@ -117,8 +109,8 @@ WRITE16_HANDLER( taitocchip_asic68_w )
 void taitocchip_ext_interrupt(void)
 {
 	/* INTF1 is latched by the uPD7810 core on the assert */
-	cpu_set_irq_line(cchip_cpu, UPD7810_INTF1, ASSERT_LINE);
-	cpu_set_irq_line(cchip_cpu, UPD7810_INTF1, CLEAR_LINE);
+	cpunum_set_input_line(cchip_cpu, UPD7810_INTF1, ASSERT_LINE);
+	cpunum_set_input_line(cchip_cpu, UPD7810_INTF1, CLEAR_LINE);
 }
 
 void taitocchip_init(int mcu_cpu)
@@ -147,7 +139,7 @@ static UPD7810_CONFIG taitocchip_config =
 static MACHINE_DRIVER_START( cchip )
 	MDRV_CPU_ADD(UPD7810, 12000000)
 	MDRV_CPU_CONFIG(taitocchip_config)
-	MDRV_CPU_MEMORY(taitocchip_readmem,taitocchip_writemem)
+	MDRV_CPU_PROGRAM_MAP(taitocchip_map,0)
 	MDRV_FRAMES_PER_SECOND(60)
 MACHINE_DRIVER_END
 

@@ -32,14 +32,14 @@ static data8_t *pmcram;
 static INTERRUPT_GEN( spy_interrupt )
 {
 	if (K052109_is_IRQ_enabled())
-		cpu_set_irq_line(0, 0, HOLD_LINE);
+		cpunum_set_input_line(0, 0, HOLD_LINE);
 }
 
 
 static int rambank,pmcbank;
 static unsigned char *ram;
 
-static READ_HANDLER( spy_bankedram1_r )
+static READ8_HANDLER( spy_bankedram1_r )
 {
 	if (rambank & 1)
 	{
@@ -62,7 +62,7 @@ static READ_HANDLER( spy_bankedram1_r )
 		return ram[offset];
 }
 
-static WRITE_HANDLER( spy_bankedram1_w )
+static WRITE8_HANDLER( spy_bankedram1_w )
 {
 	if (rambank & 1)
 	{
@@ -150,18 +150,14 @@ this is the data written to internal ram on startup:
 3f: 5f 7e 00 ce 08
 */
 
-static WRITE_HANDLER( bankswitch_w )
+static WRITE8_HANDLER( bankswitch_w )
 {
-	unsigned char *rom = memory_region(REGION_CPU1);
-	int offs;
-
 	/* bit 0 = RAM bank? */
 if ((data & 1) == 0) usrintf_showmessage("bankswitch RAM bank 0");
 
 	/* bit 1-4 = ROM bank */
-	if (data & 0x10) offs = 0x20000 + (data & 0x06) * 0x1000;
-	else offs = 0x10000 + (data & 0x0e) * 0x1000;
-	cpu_setbank(1,&rom[offs]);
+	if (data & 0x10) memory_set_bank(1, 8 + ((data & 0x06) >> 1));
+	else memory_set_bank(1, (data & 0x0e) >> 1);
 }
 
 /*AT*/
@@ -244,7 +240,7 @@ void spy_collision(void)
 }
 /*ZT*/
 
-static WRITE_HANDLER( spy_3f90_w )
+static WRITE8_HANDLER( spy_3f90_w )
 {
 	extern int spy_video_enable;
 	static int old;
@@ -322,19 +318,19 @@ for (i = 0;i < 0xfe;i++)
 */
 		spy_collision();
 /*ZT*/
-		cpu_set_irq_line(0,M6809_FIRQ_LINE,HOLD_LINE);
+		cpunum_set_input_line(0,M6809_FIRQ_LINE,HOLD_LINE);
 	}
 
 	old = data;
 }
 
 
-static WRITE_HANDLER( spy_sh_irqtrigger_w )
+static WRITE8_HANDLER( spy_sh_irqtrigger_w )
 {
-	cpu_set_irq_line_and_vector(1,0,HOLD_LINE,0xff);
+	cpunum_set_input_line_and_vector(1,0,HOLD_LINE,0xff);
 }
 
-static WRITE_HANDLER( sound_bank_w )
+static WRITE8_HANDLER( sound_bank_w )
 {
 	int bank_A,bank_B;
 
@@ -348,50 +344,34 @@ static WRITE_HANDLER( sound_bank_w )
 
 
 
-static MEMORY_READ_START( spy_readmem )
-	{ 0x0000, 0x07ff, spy_bankedram1_r },
-	{ 0x0800, 0x1aff, MRA_RAM },
-	{ 0x3fd0, 0x3fd0, input_port_4_r },
-	{ 0x3fd1, 0x3fd1, input_port_0_r },
-	{ 0x3fd2, 0x3fd2, input_port_1_r },
-	{ 0x3fd3, 0x3fd3, input_port_2_r },
-	{ 0x3fe0, 0x3fe0, input_port_3_r },
-	{ 0x2000, 0x5fff, K052109_051960_r },
-	{ 0x6000, 0x7fff, MRA_BANK1 },
-	{ 0x8000, 0xffff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( spy_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x07ff) AM_READWRITE(spy_bankedram1_r, spy_bankedram1_w) AM_BASE(&ram)
+	AM_RANGE(0x0800, 0x1aff) AM_RAM
+	AM_RANGE(0x3f80, 0x3f80) AM_WRITE(bankswitch_w)
+	AM_RANGE(0x3f90, 0x3f90) AM_WRITE(spy_3f90_w)
+	AM_RANGE(0x3fa0, 0x3fa0) AM_WRITE(watchdog_reset_w)
+	AM_RANGE(0x3fb0, 0x3fb0) AM_WRITE(soundlatch_w)
+	AM_RANGE(0x3fc0, 0x3fc0) AM_WRITE(spy_sh_irqtrigger_w)
+	AM_RANGE(0x3fd0, 0x3fd0) AM_READ(input_port_4_r)
+	AM_RANGE(0x3fd1, 0x3fd1) AM_READ(input_port_0_r)
+	AM_RANGE(0x3fd2, 0x3fd2) AM_READ(input_port_1_r)
+	AM_RANGE(0x3fd3, 0x3fd3) AM_READ(input_port_2_r)
+	AM_RANGE(0x3fe0, 0x3fe0) AM_READ(input_port_3_r)
+	AM_RANGE(0x2000, 0x5fff) AM_READWRITE(K052109_051960_r, K052109_051960_w)
+	AM_RANGE(0x6000, 0x7fff) AM_READWRITE(MRA8_BANK1, MWA8_ROM)
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( spy_writemem )
-	{ 0x0000, 0x07ff, spy_bankedram1_w, &ram },
-	{ 0x0800, 0x1aff, MWA_RAM },
-	{ 0x3f80, 0x3f80, bankswitch_w },
-	{ 0x3f90, 0x3f90, spy_3f90_w },
-	{ 0x3fa0, 0x3fa0, watchdog_reset_w },
-	{ 0x3fb0, 0x3fb0, soundlatch_w },
-	{ 0x3fc0, 0x3fc0, spy_sh_irqtrigger_w },
-	{ 0x2000, 0x5fff, K052109_051960_w },
-	{ 0x6000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0xffff, MWA_ROM },
-MEMORY_END
-
-static MEMORY_READ_START( spy_sound_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0xa000, 0xa00d, K007232_read_port_0_r },
-	{ 0xb000, 0xb00d, K007232_read_port_1_r },
-	{ 0xc000, 0xc000, YM3812_status_port_0_r },
-	{ 0xd000, 0xd000, soundlatch_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( spy_sound_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-	{ 0x9000, 0x9000, sound_bank_w },
-	{ 0xa000, 0xa00d, K007232_write_port_0_w },
-	{ 0xb000, 0xb00d, K007232_write_port_1_w },
-	{ 0xc000, 0xc000, YM3812_control_port_0_w },
-	{ 0xc001, 0xc001, YM3812_write_port_0_w },
-MEMORY_END
+static ADDRESS_MAP_START( spy_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM
+	AM_RANGE(0x9000, 0x9000) AM_WRITE(sound_bank_w)
+	AM_RANGE(0xa000, 0xa00d) AM_READWRITE(K007232_read_port_0_r, K007232_write_port_0_w)
+	AM_RANGE(0xb000, 0xb00d) AM_READWRITE(K007232_read_port_1_r, K007232_write_port_1_w)
+	AM_RANGE(0xc000, 0xc000) AM_READWRITE(YM3812_status_port_0_r, YM3812_control_port_0_w)
+	AM_RANGE(0xc001, 0xc001) AM_WRITE(YM3812_write_port_0_w)
+	AM_RANGE(0xd000, 0xd000) AM_READ(soundlatch_r)
+ADDRESS_MAP_END
 
 
 
@@ -519,7 +499,7 @@ static struct K007232_interface k007232_interface =
 
 static void irqhandler(int linestate)
 {
-	cpu_set_nmi_line(1,linestate);
+	cpunum_set_input_line(1, INPUT_LINE_NMI, linestate);
 }
 
 static struct YM3812interface ym3812_interface =
@@ -536,12 +516,12 @@ static MACHINE_DRIVER_START( spy )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6809, 3000000) /* ? */
-	MDRV_CPU_MEMORY(spy_readmem,spy_writemem)
+	MDRV_CPU_PROGRAM_MAP(spy_map, 0)
 	MDRV_CPU_VBLANK_INT(spy_interrupt,1)
 
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(spy_sound_readmem,spy_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(spy_sound_map, 0)
 								/* nmi by the sound chip */
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -631,6 +611,7 @@ static void gfx_untangle(void)
 
 static DRIVER_INIT( spy )
 {
+	memory_configure_bank(1, 0, 12, memory_region(REGION_CPU1) + 0x10000, 0x2000);
 	paletteram = &memory_region(REGION_CPU1)[0x28000];
 	pmcram =     &memory_region(REGION_CPU1)[0x28800];
 	gfx_untangle();

@@ -24,13 +24,13 @@ VIDEO_UPDATE( bottom9 );
 static INTERRUPT_GEN( bottom9_interrupt )
 {
 	if (K052109_is_IRQ_enabled())
-		cpu_set_irq_line(0, 0, HOLD_LINE);
+		cpunum_set_input_line(0, 0, HOLD_LINE);
 }
 
 
 static int zoomreadroms,K052109_selected;
 
-static READ_HANDLER( bottom9_bankedram1_r )
+static READ8_HANDLER( bottom9_bankedram1_r )
 {
 	if (K052109_selected)
 		return K052109_051960_r(offset);
@@ -43,39 +43,35 @@ static READ_HANDLER( bottom9_bankedram1_r )
 	}
 }
 
-static WRITE_HANDLER( bottom9_bankedram1_w )
+static WRITE8_HANDLER( bottom9_bankedram1_w )
 {
 	if (K052109_selected) K052109_051960_w(offset,data);
 	else K051316_0_w(offset,data);
 }
 
-static READ_HANDLER( bottom9_bankedram2_r )
+static READ8_HANDLER( bottom9_bankedram2_r )
 {
 	if (K052109_selected) return K052109_051960_r(offset + 0x2000);
 	else return paletteram_r(offset);
 }
 
-static WRITE_HANDLER( bottom9_bankedram2_w )
+static WRITE8_HANDLER( bottom9_bankedram2_w )
 {
 	if (K052109_selected) K052109_051960_w(offset + 0x2000,data);
 	else paletteram_xBBBBBGGGGGRRRRR_swap_w(offset,data);
 }
 
-static WRITE_HANDLER( bankswitch_w )
+static WRITE8_HANDLER( bankswitch_w )
 {
-	unsigned char *RAM = memory_region(REGION_CPU1);
-	int offs;
-
 	/* bit 0 = RAM bank */
 if ((data & 1) == 0) usrintf_showmessage("bankswitch RAM bank 0");
 
 	/* bit 1-4 = ROM bank */
-	if (data & 0x10) offs = 0x20000 + (data & 0x06) * 0x1000;
-	else offs = 0x10000 + (data & 0x0e) * 0x1000;
-	cpu_setbank(1,&RAM[offs]);
+	if (data & 0x10) memory_set_bank(1, 8 + ((data & 0x06) >> 1));
+	else memory_set_bank(1, (data & 0x0e) >> 1);
 }
 
-static WRITE_HANDLER( bottom9_1f90_w )
+static WRITE8_HANDLER( bottom9_1f90_w )
 {
 	/* bits 0/1 = coin counters */
 	coin_counter_w(0,data & 0x01);
@@ -94,9 +90,9 @@ static WRITE_HANDLER( bottom9_1f90_w )
 	K052109_selected = data & 0x20;
 }
 
-static WRITE_HANDLER( bottom9_sh_irqtrigger_w )
+static WRITE8_HANDLER( bottom9_sh_irqtrigger_w )
 {
-	cpu_set_irq_line_and_vector(1,0,HOLD_LINE,0xff);
+	cpunum_set_input_line_and_vector(1,0,HOLD_LINE,0xff);
 }
 
 static int nmienable;
@@ -104,15 +100,15 @@ static int nmienable;
 static INTERRUPT_GEN( bottom9_sound_interrupt )
 {
 	if (nmienable)
-		cpu_set_irq_line(1, IRQ_LINE_NMI, PULSE_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_NMI, PULSE_LINE);
 }
 
-static WRITE_HANDLER( nmi_enable_w )
+static WRITE8_HANDLER( nmi_enable_w )
 {
 	nmienable = data;
 }
 
-static WRITE_HANDLER( sound_bank_w )
+static WRITE8_HANDLER( sound_bank_w )
 {
 	int bank_A,bank_B;
 
@@ -126,51 +122,35 @@ static WRITE_HANDLER( sound_bank_w )
 
 
 
-static MEMORY_READ_START( bottom9_readmem )
-	{ 0x0000, 0x07ff, bottom9_bankedram1_r },
-	{ 0x1fd0, 0x1fd0, input_port_4_r },
-	{ 0x1fd1, 0x1fd1, input_port_0_r },
-	{ 0x1fd2, 0x1fd2, input_port_1_r },
-	{ 0x1fd3, 0x1fd3, input_port_2_r },
-	{ 0x1fe0, 0x1fe0, input_port_3_r },
-	{ 0x2000, 0x27ff, bottom9_bankedram2_r },
-	{ 0x0000, 0x3fff, K052109_051960_r },
-	{ 0x4000, 0x5fff, MRA_RAM },
-	{ 0x6000, 0x7fff, MRA_BANK1 },
-	{ 0x8000, 0xffff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( bottom9_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x07ff) AM_READWRITE(bottom9_bankedram1_r, bottom9_bankedram1_w)
+	AM_RANGE(0x1f80, 0x1f80) AM_WRITE(bankswitch_w)
+	AM_RANGE(0x1f90, 0x1f90) AM_WRITE(bottom9_1f90_w)
+	AM_RANGE(0x1fa0, 0x1fa0) AM_WRITE(watchdog_reset_w)
+	AM_RANGE(0x1fb0, 0x1fb0) AM_WRITE(soundlatch_w)
+	AM_RANGE(0x1fc0, 0x1fc0) AM_WRITE(bottom9_sh_irqtrigger_w)
+	AM_RANGE(0x1fd0, 0x1fd0) AM_READ(input_port_4_r)
+	AM_RANGE(0x1fd1, 0x1fd1) AM_READ(input_port_0_r)
+	AM_RANGE(0x1fd2, 0x1fd2) AM_READ(input_port_1_r)
+	AM_RANGE(0x1fd3, 0x1fd3) AM_READ(input_port_2_r)
+	AM_RANGE(0x1fe0, 0x1fe0) AM_READ(input_port_3_r)
+	AM_RANGE(0x1ff0, 0x1fff) AM_WRITE(K051316_ctrl_0_w)
+	AM_RANGE(0x2000, 0x27ff) AM_READWRITE(bottom9_bankedram2_r, bottom9_bankedram2_w) AM_BASE(&paletteram)
+	AM_RANGE(0x0000, 0x3fff) AM_READWRITE(K052109_051960_r, K052109_051960_w)
+	AM_RANGE(0x4000, 0x5fff) AM_RAM
+	AM_RANGE(0x6000, 0x7fff) AM_READWRITE(MRA8_BANK1, MWA8_ROM)
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( bottom9_writemem )
-	{ 0x0000, 0x07ff, bottom9_bankedram1_w },
-	{ 0x1f80, 0x1f80, bankswitch_w },
-	{ 0x1f90, 0x1f90, bottom9_1f90_w },
-	{ 0x1fa0, 0x1fa0, watchdog_reset_w },
-	{ 0x1fb0, 0x1fb0, soundlatch_w },
-	{ 0x1fc0, 0x1fc0, bottom9_sh_irqtrigger_w },
-	{ 0x1ff0, 0x1fff, K051316_ctrl_0_w },
-	{ 0x2000, 0x27ff, bottom9_bankedram2_w, &paletteram },
-	{ 0x0000, 0x3fff, K052109_051960_w },
-	{ 0x4000, 0x5fff, MWA_RAM },
-	{ 0x6000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0xffff, MWA_ROM },
-MEMORY_END
-
-static MEMORY_READ_START( bottom9_sound_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0xa000, 0xa00d, K007232_read_port_0_r },
-	{ 0xb000, 0xb00d, K007232_read_port_1_r },
-	{ 0xd000, 0xd000, soundlatch_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( bottom9_sound_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-	{ 0x9000, 0x9000, sound_bank_w },
-	{ 0xa000, 0xa00d, K007232_write_port_0_w },
-	{ 0xb000, 0xb00d, K007232_write_port_1_w },
-	{ 0xf000, 0xf000, nmi_enable_w },
-MEMORY_END
+static ADDRESS_MAP_START( bottom9_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM
+	AM_RANGE(0x9000, 0x9000) AM_WRITE(sound_bank_w)
+	AM_RANGE(0xa000, 0xa00d) AM_READWRITE(K007232_read_port_0_r, K007232_write_port_0_w)
+	AM_RANGE(0xb000, 0xb00d) AM_READWRITE(K007232_read_port_1_r, K007232_write_port_1_w)
+	AM_RANGE(0xd000, 0xd000) AM_READ(soundlatch_r)
+	AM_RANGE(0xf000, 0xf000) AM_WRITE(nmi_enable_w)
+ADDRESS_MAP_END
 
 
 
@@ -399,12 +379,12 @@ static MACHINE_DRIVER_START( bottom9 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6809, 2000000) /* ? */
-	MDRV_CPU_MEMORY(bottom9_readmem,bottom9_writemem)
+	MDRV_CPU_PROGRAM_MAP(bottom9_map, 0)
 	MDRV_CPU_VBLANK_INT(bottom9_interrupt,1)
 
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(bottom9_sound_readmem,bottom9_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(bottom9_sound_map, 0)
 	MDRV_CPU_VBLANK_INT(bottom9_sound_interrupt,8)	/* irq is triggered by the main CPU */
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -605,6 +585,7 @@ ROM_END
 
 static DRIVER_INIT( bottom9 )
 {
+	memory_configure_bank(1, 0, 12, memory_region(REGION_CPU1) + 0x10000, 0x2000);
 	konami_rom_deinterleave_2(REGION_GFX1);
 	konami_rom_deinterleave_2(REGION_GFX2);
 }

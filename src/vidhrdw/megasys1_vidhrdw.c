@@ -192,6 +192,7 @@ actual code sent to the hardware.
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "megasys1.h"
 #include "vidhrdw/generic.h"
 
@@ -250,6 +251,57 @@ extern struct GameDriver driver_lomakai;
 extern struct GameDriver driver_soldamj;
 
 
+void megasys1_driver_register_state(void);
+void megasys1_scroll_0_flag_w(int data);
+void megasys1_scroll_1_flag_w(int data);
+void megasys1_scroll_2_flag_w(int data);
+
+static INT32 megasys1_tmap_live[3];
+
+static void megasys1_video_presave(void)
+{
+	int i;
+	for (i = 0; i < 3; i++)
+		megasys1_tmap_live[i] = (megasys1_tmap[i] != 0);
+}
+
+static void megasys1_video_postload(void)
+{
+	int i;
+	for (i = 0; i < 3; i++)
+	{
+		int flag = megasys1_scroll_flag[i];
+		if (!megasys1_tmap_live[i])
+			continue;
+		megasys1_scroll_flag[i] = ~flag;
+		switch (i)
+		{
+			case 0: megasys1_scroll_0_flag_w(flag); break;
+			case 1: megasys1_scroll_1_flag_w(flag); break;
+			case 2: megasys1_scroll_2_flag_w(flag); break;
+		}
+	}
+}
+
+static void megasys1_video_register_state(void)
+{
+	state_save_register_INT32("megasys1_vid", 0, "scroll_flag", (INT32 *)megasys1_scroll_flag, 3);
+	state_save_register_INT32("megasys1_vid", 0, "scrollx", (INT32 *)megasys1_scrollx, 3);
+	state_save_register_INT32("megasys1_vid", 0, "scrolly", (INT32 *)megasys1_scrolly, 3);
+	state_save_register_INT32("megasys1_vid", 0, "tmap_live", megasys1_tmap_live, 3);
+	state_save_register_int("megasys1_vid", 0, "active_layers", &megasys1_active_layers);
+	state_save_register_int("megasys1_vid", 0, "sprite_bank", &megasys1_sprite_bank);
+	state_save_register_int("megasys1_vid", 0, "screen_flag", &megasys1_screen_flag);
+	state_save_register_int("megasys1_vid", 0, "sprite_flag", &megasys1_sprite_flag);
+	state_save_register_UINT16("megasys1_vid", 0, "buffer_objectram", megasys1_buffer_objectram, 0x1000);
+	state_save_register_UINT16("megasys1_vid", 0, "buffer_spriteram", megasys1_buffer_spriteram16, 0x1000);
+	state_save_register_UINT16("megasys1_vid", 0, "buffer2_objectram", megasys1_buffer2_objectram, 0x1000);
+	state_save_register_UINT16("megasys1_vid", 0, "buffer2_spriteram", megasys1_buffer2_spriteram16, 0x1000);
+	state_save_register_func_presave(megasys1_video_presave);
+	state_save_register_func_postload(megasys1_video_postload);
+	megasys1_driver_register_state();
+}
+
 VIDEO_START( megasys1 )
 {
 	int i;
@@ -303,6 +355,7 @@ VIDEO_START( megasys1 )
 		Machine->gamedrv->clone_of	==	&driver_lomakai )
 		hardware_type_z = 1;
 
+	megasys1_video_register_state();
  	return 0;
 }
 
@@ -468,13 +521,13 @@ WRITE16_HANDLER( megasys1_vregs_A_w )
 
 		case 0x300/2   :	megasys1_screen_flag = new_data;
 							if (new_data & 0x10)
-								cpu_set_reset_line(1,ASSERT_LINE);
+								cpunum_set_input_line(1, INPUT_LINE_RESET, ASSERT_LINE);
 							else
-								cpu_set_reset_line(1,CLEAR_LINE);
+								cpunum_set_input_line(1, INPUT_LINE_RESET, CLEAR_LINE);
 							break;
 
 		case 0x308/2   :	soundlatch_word_w(0,new_data,0);
-							cpu_set_irq_line(1,4,HOLD_LINE);
+							cpunum_set_input_line(1,4,HOLD_LINE);
 							break;
 
 		default		 :	SHOW_WRITE_ERROR("vreg %04X <- %04X",offset*2,data);
@@ -519,14 +572,14 @@ WRITE16_HANDLER( megasys1_vregs_C_w )
 
 		case 0x2308/2   :	megasys1_screen_flag = new_data;
 							if (new_data & 0x10)
-								cpu_set_reset_line(1,ASSERT_LINE);
+								cpunum_set_input_line(1, INPUT_LINE_RESET, ASSERT_LINE);
 							else
-								cpu_set_reset_line(1,CLEAR_LINE);
+								cpunum_set_input_line(1, INPUT_LINE_RESET, CLEAR_LINE);
 							break;
 
 		case 0x8000/2   :	/* Cybattler reads sound latch on irq 2 */
 							soundlatch_word_w(0,new_data,0);
-							cpu_set_irq_line(1,2,HOLD_LINE);
+							cpunum_set_input_line(1,2,HOLD_LINE);
 							break;
 
 		default:		SHOW_WRITE_ERROR("vreg %04X <- %04X",offset*2,data);

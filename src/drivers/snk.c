@@ -233,26 +233,26 @@ int directionb = 0;
 int directionset = 0;
 
 /* see IRQ notes in drivers\marvins.c*/
-static void irq_trigger_callback(int cpu) { cpu_set_irq_line(cpu, 0, HOLD_LINE); }
+static void irq_trigger_callback(int cpu) { cpunum_set_input_line(cpu, 0, HOLD_LINE); }
 
 INTERRUPT_GEN( snk_irq_AB )
 {
-	cpu_set_irq_line(0, 0, HOLD_LINE);
+	cpunum_set_input_line(0, 0, HOLD_LINE);
 	timer_set(TIME_IN_USEC(snk_irq_delay), 1, irq_trigger_callback);
 }
 
 INTERRUPT_GEN( snk_irq_BA )
 {
-	cpu_set_irq_line(1, 0, HOLD_LINE);
+	cpunum_set_input_line(1, 0, HOLD_LINE);
 	timer_set(TIME_IN_USEC(snk_irq_delay), 0, irq_trigger_callback);
 }
 
 /* NMI handshakes between CPUs are determined to be much simpler*/
-READ_HANDLER ( snk_cpuA_nmi_trigger_r ) { cpu_set_nmi_line(0, ASSERT_LINE); return 0; }
-WRITE_HANDLER( snk_cpuA_nmi_ack_w ) { cpu_set_nmi_line(0, CLEAR_LINE); }
+READ8_HANDLER ( snk_cpuA_nmi_trigger_r ) { cpunum_set_input_line(0, INPUT_LINE_NMI, ASSERT_LINE); return 0; }
+WRITE8_HANDLER( snk_cpuA_nmi_ack_w ) { cpunum_set_input_line(0, INPUT_LINE_NMI, CLEAR_LINE); }
 
-READ_HANDLER ( snk_cpuB_nmi_trigger_r ) { cpu_set_nmi_line(1, ASSERT_LINE); return 0; }
-WRITE_HANDLER( snk_cpuB_nmi_ack_w ) { cpu_set_nmi_line(1, CLEAR_LINE); }
+READ8_HANDLER ( snk_cpuB_nmi_trigger_r ) { cpunum_set_input_line(1, INPUT_LINE_NMI, ASSERT_LINE); return 0; }
+WRITE8_HANDLER( snk_cpuB_nmi_ack_w ) { cpunum_set_input_line(1, INPUT_LINE_NMI, CLEAR_LINE); }
 
 /*********************************************************************/
 
@@ -290,12 +290,20 @@ static int hard_flags;
 */
 static int snk_sound_register;
 
+static int old_joydir[2];
+static int old_dial_select[2];
+static int dial_select[2];
+
 /* the sound handshake register is part of the save state (the sound CPU
    went another way after loading a state in a new instance) */
 static MACHINE_INIT( snk )
 {
 	snk_sound_register = 0;
 	state_save_register_int("snk", 0, "sound_register", &snk_sound_register);
+	state_save_register_UINT8("snk", 0, "io_ram", io_ram, 0x1000);
+	state_save_register_INT32("snk", 0, "old_joydir", old_joydir, 2);
+	state_save_register_INT32("snk", 0, "old_dial_select", old_dial_select, 2);
+	state_save_register_INT32("snk", 0, "dial_select", dial_select, 2);
 }
 
 /*********************************************************************/
@@ -388,9 +396,6 @@ static int snk_rot12( int which ){
 	};
 	int value = readinputport(which+1);
 	int joydir = value>>4;
-	static int old_joydir[2];
-	static int old_dial_select[2];
-	static int dial_select[2];
 
 	/* added to compensate for Guerilla War bug fix noted above.
 	** When dial_select is used to point to invalid 0xf0 (when set to 6),
@@ -473,11 +478,11 @@ static int snk_input_port_r( int which ){
 
 /*********************************************************************/
 
-static WRITE_HANDLER( snk_sound_register_w ){
+static WRITE8_HANDLER( snk_sound_register_w ){
 	snk_sound_register &= (data>>4);
 }
 
-static READ_HANDLER( snk_sound_register_r ){
+static READ8_HANDLER( snk_sound_register_r ){
 	return snk_sound_register;/* | 0x2;  // hack; lets chopper1 play music /*/
 }
 
@@ -518,7 +523,7 @@ static struct YM3812interface ym3812_interface = {
 	{ snk_sound_callback0_w } /* ? */
 };
 
-static WRITE_HANDLER( snk_soundlatch_w ){
+static WRITE8_HANDLER( snk_soundlatch_w ){
 	snk_sound_register |= 0x08 | 0x04;
 
 	if( ost_support_enabled(OST_SUPPORT_IKARI) ) {
@@ -528,7 +533,7 @@ static WRITE_HANDLER( snk_soundlatch_w ){
 		soundlatch_w( offset, data );
 }
 
-static READ_HANDLER( snk_soundlatch_clear_r ){ /* TNK3 */
+static READ8_HANDLER( snk_soundlatch_clear_r ){ /* TNK3 */
 	soundlatch_w( 0, 0 );
 	snk_sound_register = 0;
 	return 0x00;
@@ -536,111 +541,75 @@ static READ_HANDLER( snk_soundlatch_clear_r ){ /* TNK3 */
 
 /*********************************************************************/
 
-static MEMORY_READ_START( YM3526_readmem_sound )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0xa000, 0xa000, soundlatch_r },
-	{ 0xc000, 0xc000, snk_soundlatch_clear_r },
-	{ 0xe000, 0xe000, YM3526_status_port_0_r },
-MEMORY_END
+static ADDRESS_MAP_START( YM3526_map_sound, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM
+	AM_RANGE(0xa000, 0xa000) AM_READ(soundlatch_r)
+	AM_RANGE(0xc000, 0xc000) AM_READ(snk_soundlatch_clear_r)
+	AM_RANGE(0xe000, 0xe000) AM_READWRITE(YM3526_status_port_0_r, YM3526_control_port_0_w)
+	AM_RANGE(0xe001, 0xe001) AM_WRITE(YM3526_write_port_0_w)
+	AM_RANGE(0xe001, 0xffff) AM_ROM
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( YM3526_writemem_sound )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-	{ 0xe000, 0xe000, YM3526_control_port_0_w },
-	{ 0xe001, 0xe001, YM3526_write_port_0_w },
-MEMORY_END
+static ADDRESS_MAP_START( YM3526_YM3526_map_sound, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xcfff) AM_RAM
+	AM_RANGE(0xe000, 0xe000) AM_READ(soundlatch_r)
+	AM_RANGE(0xe800, 0xe800) AM_READWRITE(YM3526_status_port_0_r, YM3526_control_port_0_w)
+	AM_RANGE(0xec00, 0xec00) AM_WRITE(YM3526_write_port_0_w)
+	AM_RANGE(0xf000, 0xf000) AM_READWRITE(YM3526_status_port_1_r, YM3526_control_port_1_w)
+	AM_RANGE(0xf400, 0xf400) AM_WRITE(YM3526_write_port_1_w)
+	AM_RANGE(0xf800, 0xf800) AM_READWRITE(snk_sound_register_r, snk_sound_register_w)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( YM3526_YM3526_readmem_sound )
-	{ 0x0000, 0xbfff, MRA_ROM },
-	{ 0xc000, 0xcfff, MRA_RAM },
-	{ 0xe000, 0xe000, soundlatch_r },
-	{ 0xe800, 0xe800, YM3526_status_port_0_r },
-	{ 0xf000, 0xf000, YM3526_status_port_1_r },
-	{ 0xf800, 0xf800, snk_sound_register_r },
-MEMORY_END
+static ADDRESS_MAP_START( YM3526_Y8950_map_sound, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xcfff) AM_RAM
+	AM_RANGE(0xe000, 0xe000) AM_READ(soundlatch_r)
+	AM_RANGE(0xe800, 0xe800) AM_READWRITE(YM3526_status_port_0_r, YM3526_control_port_0_w)
+	AM_RANGE(0xec00, 0xec00) AM_WRITE(YM3526_write_port_0_w)
+	AM_RANGE(0xf000, 0xf000) AM_READWRITE(Y8950_status_port_0_r, Y8950_control_port_0_w)
+	AM_RANGE(0xf400, 0xf400) AM_WRITE(Y8950_write_port_0_w)
+	AM_RANGE(0xf800, 0xf800) AM_READWRITE(snk_sound_register_r, snk_sound_register_w)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( YM3526_YM3526_writemem_sound )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xcfff, MWA_RAM },
-	{ 0xe800, 0xe800, YM3526_control_port_0_w },
-	{ 0xec00, 0xec00, YM3526_write_port_0_w },
-	{ 0xf000, 0xf000, YM3526_control_port_1_w },
-	{ 0xf400, 0xf400, YM3526_write_port_1_w },
-	{ 0xf800, 0xf800, snk_sound_register_w },
-MEMORY_END
+static ADDRESS_MAP_START( YM3812_Y8950_map_sound, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xcfff) AM_RAM
+	AM_RANGE(0xe000, 0xe000) AM_READ(soundlatch_r)
+	AM_RANGE(0xe800, 0xe800) AM_READWRITE(YM3812_status_port_0_r, YM3812_control_port_0_w)
+	AM_RANGE(0xec00, 0xec00) AM_WRITE(YM3812_write_port_0_w)
+	AM_RANGE(0xf000, 0xf000) AM_READWRITE(Y8950_status_port_0_r, Y8950_control_port_0_w)
+	AM_RANGE(0xf400, 0xf400) AM_WRITE(Y8950_write_port_0_w)
+	AM_RANGE(0xf800, 0xf800) AM_READWRITE(snk_sound_register_r, snk_sound_register_w)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( YM3526_Y8950_readmem_sound )
-	{ 0x0000, 0xbfff, MRA_ROM },
-	{ 0xc000, 0xcfff, MRA_RAM },
-	{ 0xe000, 0xe000, soundlatch_r },
-	{ 0xe800, 0xe800, YM3526_status_port_0_r },
-	{ 0xf000, 0xf000, Y8950_status_port_0_r },
-	{ 0xf800, 0xf800, snk_sound_register_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( YM3526_Y8950_writemem_sound )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xcfff, MWA_RAM },
-	{ 0xe800, 0xe800, YM3526_control_port_0_w },
-	{ 0xec00, 0xec00, YM3526_write_port_0_w },
-	{ 0xf000, 0xf000, Y8950_control_port_0_w },
-	{ 0xf400, 0xf400, Y8950_write_port_0_w },
-	{ 0xf800, 0xf800, snk_sound_register_w },
-MEMORY_END
-
-static MEMORY_READ_START( YM3812_Y8950_readmem_sound )
-	{ 0x0000, 0xbfff, MRA_ROM },
-	{ 0xc000, 0xcfff, MRA_RAM },
-	{ 0xe000, 0xe000, soundlatch_r },
-	{ 0xe800, 0xe800, YM3812_status_port_0_r },
-	{ 0xf000, 0xf000, Y8950_status_port_0_r },
-	{ 0xf800, 0xf800, snk_sound_register_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( YM3812_Y8950_writemem_sound )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xcfff, MWA_RAM },
-	{ 0xe800, 0xe800, YM3812_control_port_0_w },
-	{ 0xec00, 0xec00, YM3812_write_port_0_w },
-	{ 0xf000, 0xf000, Y8950_control_port_0_w },
-	{ 0xf400, 0xf400, Y8950_write_port_0_w },
-	{ 0xf800, 0xf800, snk_sound_register_w },
-MEMORY_END
-
-static MEMORY_READ_START( Y8950_readmem_sound )
-	{ 0x0000, 0xbfff, MRA_ROM },
-	{ 0xc000, 0xcfff, MRA_RAM },
-	{ 0xe000, 0xe000, soundlatch_r },
-	{ 0xf000, 0xf000, Y8950_status_port_0_r },
-	{ 0xf800, 0xf800, snk_sound_register_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( Y8950_writemem_sound )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xcfff, MWA_RAM },
-	{ 0xf000, 0xf000, Y8950_control_port_0_w },
-	{ 0xf400, 0xf400, Y8950_write_port_0_w },
-	{ 0xf800, 0xf800, snk_sound_register_w },
-MEMORY_END
+static ADDRESS_MAP_START( Y8950_map_sound, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xcfff) AM_RAM
+	AM_RANGE(0xe000, 0xe000) AM_READ(soundlatch_r)
+	AM_RANGE(0xf000, 0xf000) AM_READWRITE(Y8950_status_port_0_r, Y8950_control_port_0_w)
+	AM_RANGE(0xf400, 0xf400) AM_WRITE(Y8950_write_port_0_w)
+	AM_RANGE(0xf800, 0xf800) AM_READWRITE(snk_sound_register_r, snk_sound_register_w)
+ADDRESS_MAP_END
 
 /**********************  Tnk3, Athena, Fighting Golf ********************/
 
-static READ_HANDLER( shared_ram_r ){
+static READ8_HANDLER( shared_ram_r ){
 	return shared_ram[offset];
 }
-static WRITE_HANDLER( shared_ram_w ){
+static WRITE8_HANDLER( shared_ram_w ){
 	shared_ram[offset] = data;
 }
 
-static READ_HANDLER( shared_ram2_r ){
+static READ8_HANDLER( shared_ram2_r ){
 	return shared_ram2[offset];
 }
-static WRITE_HANDLER( shared_ram2_w ){
+static WRITE8_HANDLER( shared_ram2_w ){
 	shared_ram2[offset] = data;
 }
 
-static READ_HANDLER( cpuA_io_r ){
+static READ8_HANDLER( cpuA_io_r ){
 	switch( offset ){
 		case 0x000: return snk_input_port_r( 0 );	/* coin input, player start*/
 		case 0x100: return snk_input_port_r( 1 );	/* joy1*/
@@ -670,7 +639,7 @@ static READ_HANDLER( cpuA_io_r ){
 	return io_ram[offset];
 }
 
-static WRITE_HANDLER( cpuA_io_w ){
+static WRITE8_HANDLER( cpuA_io_w ){
 	switch( offset ){
 		case 0x000:
 		break;
@@ -690,7 +659,7 @@ static WRITE_HANDLER( cpuA_io_w ){
 	}
 }
 
-static READ_HANDLER( cpuB_io_r ){
+static READ8_HANDLER( cpuB_io_r ){
 	switch( offset ){
 		case 0x000:
 		case 0x700: return(snk_cpuA_nmi_trigger_r(0));
@@ -707,7 +676,7 @@ static READ_HANDLER( cpuB_io_r ){
 	return io_ram[offset];
 }
 
-static WRITE_HANDLER( cpuB_io_w )
+static WRITE8_HANDLER( cpuB_io_w )
 {
 	io_ram[offset] = data;
 
@@ -716,58 +685,35 @@ static WRITE_HANDLER( cpuB_io_w )
 
 /**********************  Tnk3, Athena, Fighting Golf ********************/
 
-static MEMORY_READ_START( tnk3_readmem_cpuA )
-	{ 0x0000, 0xbfff, MRA_ROM },
-	{ 0xc000, 0xcfff, cpuA_io_r },
-	{ 0xd000, 0xf7ff, MRA_RAM },
-	{ 0xf800, 0xffff, MRA_RAM },
-MEMORY_END
-static MEMORY_WRITE_START( tnk3_writemem_cpuA )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xcfff, cpuA_io_w, &io_ram },
-	{ 0xd000, 0xf7ff, MWA_RAM, &shared_ram2 },
-	{ 0xf800, 0xffff, MWA_RAM, &shared_ram },
-MEMORY_END
+static ADDRESS_MAP_START( tnk3_map_cpuA, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xcfff) AM_READWRITE(cpuA_io_r, cpuA_io_w) AM_BASE(&io_ram)
+	AM_RANGE(0xd000, 0xf7ff) AM_RAM AM_BASE(&shared_ram2)
+	AM_RANGE(0xf800, 0xffff) AM_RAM AM_BASE(&shared_ram)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( tnk3_readmem_cpuB )
-	{ 0x0000, 0xbfff, MRA_ROM },
-	{ 0xc000, 0xc7ff, cpuB_io_r },
-	{ 0xc800, 0xefff, shared_ram2_r },
-	{ 0xf000, 0xf7ff, MRA_RAM },
-	{ 0xf800, 0xffff, shared_ram_r },
-MEMORY_END
-static MEMORY_WRITE_START( tnk3_writemem_cpuB )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xc7ff, cpuB_io_w },
-	{ 0xc800, 0xefff, shared_ram2_w },
-	{ 0xf000, 0xf7ff, MWA_RAM },
-	{ 0xf800, 0xffff, shared_ram_w },
-MEMORY_END
+static ADDRESS_MAP_START( tnk3_map_cpuB, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xc7ff) AM_READWRITE(cpuB_io_r, cpuB_io_w)
+	AM_RANGE(0xc800, 0xefff) AM_READWRITE(shared_ram2_r, shared_ram2_w)
+	AM_RANGE(0xf000, 0xf7ff) AM_RAM
+	AM_RANGE(0xf800, 0xffff) AM_READWRITE(shared_ram_r, shared_ram_w)
+ADDRESS_MAP_END
 
 
 /* Chopper I, T.D.Fever, Psycho S., Bermuda T. */
 
-static MEMORY_READ_START( readmem_cpuA )
-	{ 0x0000, 0xbfff, MRA_ROM },
-	{ 0xc000, 0xcfff, cpuA_io_r },
-	{ 0xd000, 0xffff, MRA_RAM },
-MEMORY_END
-static MEMORY_WRITE_START( writemem_cpuA )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xcfff, cpuA_io_w, &io_ram },
-	{ 0xd000, 0xffff, MWA_RAM, &shared_ram },
-MEMORY_END
+static ADDRESS_MAP_START( map_cpuA, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xcfff) AM_READWRITE(cpuA_io_r, cpuA_io_w) AM_BASE(&io_ram)
+	AM_RANGE(0xd000, 0xffff) AM_RAM AM_BASE(&shared_ram)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( readmem_cpuB )
-	{ 0x0000, 0xbfff, MRA_ROM },
-	{ 0xc000, 0xcfff, cpuB_io_r },
-	{ 0xd000, 0xffff, shared_ram_r },
-MEMORY_END
-static MEMORY_WRITE_START( writemem_cpuB )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xcfff, cpuB_io_w },
-	{ 0xd000, 0xffff, shared_ram_w },
-MEMORY_END
+static ADDRESS_MAP_START( map_cpuB, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xcfff) AM_READWRITE(cpuB_io_r, cpuB_io_w)
+	AM_RANGE(0xd000, 0xffff) AM_READWRITE(shared_ram_r, shared_ram_w)
+ADDRESS_MAP_END
 
 /*********************************************************************/
 
@@ -1042,16 +988,16 @@ static MACHINE_DRIVER_START( tnk3 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 4000000)
-	MDRV_CPU_MEMORY(tnk3_readmem_cpuA,tnk3_writemem_cpuA)
+	MDRV_CPU_PROGRAM_MAP(tnk3_map_cpuA, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)
-	MDRV_CPU_MEMORY(tnk3_readmem_cpuB,tnk3_writemem_cpuB)
+	MDRV_CPU_PROGRAM_MAP(tnk3_map_cpuB, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(YM3526_readmem_sound,YM3526_writemem_sound)
+	MDRV_CPU_PROGRAM_MAP(YM3526_map_sound, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,2)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -1079,16 +1025,16 @@ static MACHINE_DRIVER_START( athena )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 4000000)
-	MDRV_CPU_MEMORY(tnk3_readmem_cpuA,tnk3_writemem_cpuA)
+	MDRV_CPU_PROGRAM_MAP(tnk3_map_cpuA, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)
-	MDRV_CPU_MEMORY(tnk3_readmem_cpuB,tnk3_writemem_cpuB)
+	MDRV_CPU_PROGRAM_MAP(tnk3_map_cpuB, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(YM3526_YM3526_readmem_sound,YM3526_YM3526_writemem_sound)
+	MDRV_CPU_PROGRAM_MAP(YM3526_YM3526_map_sound, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,2)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -1116,16 +1062,16 @@ static MACHINE_DRIVER_START( ikari )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 4000000)
-	MDRV_CPU_MEMORY(readmem_cpuA,writemem_cpuA)
+	MDRV_CPU_PROGRAM_MAP(map_cpuA, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)
-	MDRV_CPU_MEMORY(readmem_cpuB,writemem_cpuB)
+	MDRV_CPU_PROGRAM_MAP(map_cpuB, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(YM3526_YM3526_readmem_sound,YM3526_YM3526_writemem_sound)
+	MDRV_CPU_PROGRAM_MAP(YM3526_YM3526_map_sound, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -1155,16 +1101,16 @@ static MACHINE_DRIVER_START( victroad )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 4000000)
-	MDRV_CPU_MEMORY(readmem_cpuA,writemem_cpuA)
+	MDRV_CPU_PROGRAM_MAP(map_cpuA, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)
-	MDRV_CPU_MEMORY(readmem_cpuB,writemem_cpuB)
+	MDRV_CPU_PROGRAM_MAP(map_cpuB, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(YM3526_Y8950_readmem_sound,YM3526_Y8950_writemem_sound)
+	MDRV_CPU_PROGRAM_MAP(YM3526_Y8950_map_sound, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -1193,16 +1139,16 @@ static MACHINE_DRIVER_START( gwar )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 4000000)
-	MDRV_CPU_MEMORY(readmem_cpuA,writemem_cpuA)
+	MDRV_CPU_PROGRAM_MAP(map_cpuA, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)
-	MDRV_CPU_MEMORY(readmem_cpuB,writemem_cpuB)
+	MDRV_CPU_PROGRAM_MAP(map_cpuB, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(YM3526_Y8950_readmem_sound,YM3526_Y8950_writemem_sound)
+	MDRV_CPU_PROGRAM_MAP(YM3526_Y8950_map_sound, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -1231,17 +1177,17 @@ static MACHINE_DRIVER_START( bermudat )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 4000000)
-	MDRV_CPU_MEMORY(readmem_cpuA,writemem_cpuA)
+	MDRV_CPU_PROGRAM_MAP(map_cpuA, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	/* 5MHz gives CPUB higher priority or ROM test will fail if the first NMI is triggered too early by CPUA*/
 	MDRV_CPU_ADD(Z80, 5000000)
-	MDRV_CPU_MEMORY(readmem_cpuB,writemem_cpuB)
+	MDRV_CPU_PROGRAM_MAP(map_cpuB, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(YM3526_Y8950_readmem_sound,YM3526_Y8950_writemem_sound)
+	MDRV_CPU_PROGRAM_MAP(YM3526_Y8950_map_sound, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -1270,16 +1216,16 @@ static MACHINE_DRIVER_START( psychos )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 4000000)
-	MDRV_CPU_MEMORY(readmem_cpuA,writemem_cpuA)
+	MDRV_CPU_PROGRAM_MAP(map_cpuA, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)
-	MDRV_CPU_MEMORY(readmem_cpuB,writemem_cpuB)
+	MDRV_CPU_PROGRAM_MAP(map_cpuB, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(YM3526_Y8950_readmem_sound,YM3526_Y8950_writemem_sound)
+	MDRV_CPU_PROGRAM_MAP(YM3526_Y8950_map_sound, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,2)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -1308,16 +1254,16 @@ static MACHINE_DRIVER_START( chopper1 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 4000000)
-	MDRV_CPU_MEMORY(readmem_cpuA,writemem_cpuA)
+	MDRV_CPU_PROGRAM_MAP(map_cpuA, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)
-	MDRV_CPU_MEMORY(readmem_cpuB,writemem_cpuB)
+	MDRV_CPU_PROGRAM_MAP(map_cpuB, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(YM3812_Y8950_readmem_sound,YM3812_Y8950_writemem_sound)
+	MDRV_CPU_PROGRAM_MAP(YM3812_Y8950_map_sound, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -1346,16 +1292,16 @@ static MACHINE_DRIVER_START( tdfever )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 4000000)
-	MDRV_CPU_MEMORY(readmem_cpuA,writemem_cpuA)
+	MDRV_CPU_PROGRAM_MAP(map_cpuA, 0)
 	MDRV_CPU_VBLANK_INT(snk_irq_AB,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)
-	MDRV_CPU_MEMORY(readmem_cpuB,writemem_cpuB)
+	MDRV_CPU_PROGRAM_MAP(map_cpuB, 0)
 /*	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)*/
 
 	MDRV_CPU_ADD(Z80, 4000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(YM3526_Y8950_readmem_sound,YM3526_Y8950_writemem_sound)
+	MDRV_CPU_PROGRAM_MAP(YM3526_Y8950_map_sound, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -1384,16 +1330,16 @@ static MACHINE_DRIVER_START( tdfever2 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 4000000)
-	MDRV_CPU_MEMORY(readmem_cpuA,writemem_cpuA)
+	MDRV_CPU_PROGRAM_MAP(map_cpuA, 0)
 	MDRV_CPU_VBLANK_INT(snk_irq_AB,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)
-	MDRV_CPU_MEMORY(readmem_cpuB,writemem_cpuB)
+	MDRV_CPU_PROGRAM_MAP(map_cpuB, 0)
 /*	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)*/
 
 	MDRV_CPU_ADD(Z80, 4000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(YM3526_Y8950_readmem_sound,YM3526_Y8950_writemem_sound)
+	MDRV_CPU_PROGRAM_MAP(YM3526_Y8950_map_sound, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -1422,16 +1368,16 @@ static MACHINE_DRIVER_START( ftsoccer )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 4000000)
-	MDRV_CPU_MEMORY(readmem_cpuA,writemem_cpuA)
+	MDRV_CPU_PROGRAM_MAP(map_cpuA, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)
-	MDRV_CPU_MEMORY(readmem_cpuB,writemem_cpuB)
+	MDRV_CPU_PROGRAM_MAP(map_cpuB, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(Y8950_readmem_sound,Y8950_writemem_sound)
+	MDRV_CPU_PROGRAM_MAP(Y8950_map_sound, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)

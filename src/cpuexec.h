@@ -42,10 +42,7 @@ struct MachineCPU
 	int			cpu_type;					/* index for the CPU type */
 	int			cpu_flags;					/* flags; see #defines below */
 	int			cpu_clock;					/* in Hertz */
-	const void *memory_read;				/* struct Memory_ReadAddress */
-	const void *memory_write;				/* struct Memory_WriteAddress */
-	const void *port_read;
-	const void *port_write;
+	construct_map_t construct_map[ADDRESS_SPACES][2]; /* 2 memory maps per address space */
 	void 		(*vblank_interrupt)(void);	/* for interrupts tied to VBLANK */
 	int 		vblank_interrupts_per_frame;/* usually 1 */
 	void 		(*timed_interrupt)(void);	/* for interrupts not tied to VBLANK */
@@ -104,9 +101,9 @@ extern void (*pause_action)(void);
  *************************************/
 
 /* 8-bit watchdog read/write handlers */
-WRITE_HANDLER( watchdog_reset_w );
-WRITE_HANDLER( watchdog_400_reset_w );
-READ_HANDLER( watchdog_reset_r );
+WRITE8_HANDLER( watchdog_reset_w );
+WRITE8_HANDLER( watchdog_400_reset_w );
+READ8_HANDLER( watchdog_reset_r );
 
 /* 16-bit watchdog read/write handlers */
 WRITE16_HANDLER( watchdog_reset16_w );
@@ -115,24 +112,6 @@ READ16_HANDLER( watchdog_reset16_r );
 /* 32-bit watchdog read/write handlers */
 WRITE32_HANDLER( watchdog_reset32_w );
 READ32_HANDLER( watchdog_reset32_r );
-
-
-
-/*************************************
- *
- *	CPU halt/reset lines
- *
- *************************************/
-
-/* Set the logical state (ASSERT_LINE/CLEAR_LINE) of the RESET line on a CPU */
-void cpunum_set_reset_line(int cpunum, int state);
-
-/* Set the logical state (ASSERT_LINE/CLEAR_LINE) of the HALT line on a CPU */
-void cpunum_set_halt_line(int cpunum, int state);
-
-/* Backwards compatibility */
-#define cpu_set_reset_line 		cpunum_set_reset_line
-#define cpu_set_halt_line 		cpunum_set_halt_line
 
 
 
@@ -173,6 +152,8 @@ void activecpu_abort_timeslice(void);
 /* Returns the current local time for a CPU, relative to the current timeslice */
 double cpunum_get_localtime(int cpunum);
 
+int cpunum_get_clock(int cpunum);
+
 /* Returns the current scaling factor for a CPU's clock speed */
 double cpunum_get_clockscale(int cpunum);
 
@@ -187,13 +168,6 @@ void cpunum_set_overclock(int cpunum, double overclock);
 
 /* Temporarily boosts the interleave factor */
 void cpu_boost_interleave(double timeslice_time, double boost_duration);
-
-/* Backwards compatibility */
-#define timer_suspendcpu(cpunum, suspend, reason)	do { if (suspend) cpunum_suspend(cpunum, reason, 1); else cpunum_resume(cpunum, reason); } while (0)
-#define timer_holdcpu(cpunum, suspend, reason)		do { if (suspend) cpunum_suspend(cpunum, reason, 0); else cpunum_resume(cpunum, reason); } while (0)
-#define cpu_getstatus(cpunum)						(!cpunum_is_suspended(cpunum, SUSPEND_REASON_HALT | SUSPEND_REASON_RESET | SUSPEND_REASON_DISABLE))
-#define timer_get_overclock(cpunum)					cpunum_get_overclock(cpunum)
-#define timer_set_overclock(cpunum, overclock)		cpunum_set_overclock(cpunum, overclock)
 
 
 
@@ -226,9 +200,6 @@ void activecpu_eat_cycles(int cycles);
 /* Scales a given value by the ratio of fcount / fperiod */
 int cpu_scalebyfcount(int value);
 
-/* Backwards compatibility */
-#define cpu_gettotalcycles cpunum_gettotalcycles
-#define cpu_gettotalcycles64 cpunum_gettotalcycles64
 
 
 

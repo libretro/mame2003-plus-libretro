@@ -30,6 +30,7 @@ background:	0x4000 bytes of ROM:	76543210	tile code low bits
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 static unsigned char scrollx[2], scrolly[2];
@@ -46,6 +47,25 @@ static struct tilemap *bg_tilemap, *tx_tilemap;
 
 static const unsigned char *spritepalettebank;
 static int ninjemak_dispdisable;
+static int galivan_scroll_up;
+
+static void galivan_postload(void)
+{
+	tilemap_set_flip (bg_tilemap, flipscreen ? TILEMAP_FLIPX|TILEMAP_FLIPY : 0);
+	tilemap_set_flip (tx_tilemap, flipscreen ? TILEMAP_FLIPX|TILEMAP_FLIPY : 0);
+}
+
+static void galivan_register_state(void)
+{
+	memory_configure_bank(1, 0, 4, memory_region(REGION_CPU1) + 0x10000, 0x2000);
+	state_save_register_UINT8("galivan", 0, "scrollx", scrollx, 2);
+	state_save_register_UINT8("galivan", 0, "scrolly", scrolly, 2);
+	state_save_register_int("galivan", 0, "flipscreen", &flipscreen);
+	state_save_register_int("galivan", 0, "layers", &layers);
+	state_save_register_int("galivan", 0, "ninjemak_dispdisable", &ninjemak_dispdisable);
+	state_save_register_int("galivan", 0, "scroll_up", &galivan_scroll_up);
+	state_save_register_func_postload(galivan_postload);
+}
 
 
 
@@ -201,6 +221,7 @@ VIDEO_START( galivan )
 
 	tilemap_set_transparent_pen(tx_tilemap,15);
 
+	galivan_register_state();
 	return 0;
 }
 
@@ -214,6 +235,7 @@ VIDEO_START( ninjemak )
 
 	tilemap_set_transparent_pen(tx_tilemap,15);
 
+	galivan_register_state();
 	return 0;
 }
 
@@ -225,7 +247,7 @@ VIDEO_START( ninjemak )
 
 ***************************************************************************/
 
-WRITE_HANDLER( galivan_videoram_w )
+WRITE8_HANDLER( galivan_videoram_w )
 {
 	if (videoram[offset] != data)
 	{
@@ -234,7 +256,7 @@ WRITE_HANDLER( galivan_videoram_w )
 	}
 }
 
-WRITE_HANDLER( galivan_colorram_w )
+WRITE8_HANDLER( galivan_colorram_w )
 {
 	if (colorram[offset] != data)
 	{
@@ -244,7 +266,7 @@ WRITE_HANDLER( galivan_colorram_w )
 }
 
 /* Written through port 40 */
-WRITE_HANDLER( galivan_gfxbank_w )
+WRITE8_HANDLER( galivan_gfxbank_w )
 {
 	/* bits 0 and 1 coin counters */
 	coin_counter_w(0,data & 1);
@@ -257,16 +279,13 @@ WRITE_HANDLER( galivan_gfxbank_w )
 
 	/* bit 7 selects one of two ROM banks for c000-dfff */
 	{
-		int bank = (data & 0x80) >> 7;
-		unsigned char *RAM = memory_region(REGION_CPU1);
-
-		cpu_setbank(1,&RAM[0x10000 + 0x2000 * bank]);
+		memory_set_bank(1, (data & 0x80) >> 7);
 	}
 
 /*	log_cb(RETRO_LOG_DEBUG, LOGPRE "Address: %04X - port 40 = %02x\n",activecpu_get_pc(),data); */
 }
 
-WRITE_HANDLER( ninjemak_gfxbank_w )
+WRITE8_HANDLER( ninjemak_gfxbank_w )
 {
 	/* bits 0 and 1 coin counters */
 	coin_counter_w(0,data & 1);
@@ -303,10 +322,7 @@ log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: write %02x to port 80\n",activecpu_get_pc(
 
 	/* bit 6, 7 ROM bank select */
 	{
-		int bank = (data & 0xc0) >> 6;
-		unsigned char *RAM = memory_region(REGION_CPU1);
-
-		cpu_setbank(1,&RAM[0x10000 + 0x2000 * bank]);
+		memory_set_bank(1, (data & 0xc0) >> 6);
 	}
 
 #if 0
@@ -326,33 +342,32 @@ log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: write %02x to port 80\n",activecpu_get_pc(
 
 
 /* Written through port 41-42 */
-WRITE_HANDLER( galivan_scrollx_w )
+WRITE8_HANDLER( galivan_scrollx_w )
 {
-	static int up = 0;
 	if (offset == 1) {
 		if (data & 0x80)
-			up = 1;
-		else if (up) {
+			galivan_scroll_up = 1;
+		else if (galivan_scroll_up) {
 			layers = data & 0x60;
-			up = 0;
+			galivan_scroll_up = 0;
 		}
 	}
 	scrollx[offset] = data;
 }
 
 /* Written through port 43-44 */
-WRITE_HANDLER( galivan_scrolly_w )
+WRITE8_HANDLER( galivan_scrolly_w )
 {
 	scrolly[offset] = data;
 }
 
 
-WRITE_HANDLER( ninjemak_scrollx_w )
+WRITE8_HANDLER( ninjemak_scrollx_w )
 {
 	scrollx[offset] = data;
 }
 
-WRITE_HANDLER( ninjemak_scrolly_w )
+WRITE8_HANDLER( ninjemak_scrolly_w )
 {
 	scrolly[offset] = data;
 }

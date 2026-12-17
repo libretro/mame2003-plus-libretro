@@ -24,6 +24,7 @@ static int flipscreen;
 extern UINT16* jumppop_control;
 static UINT16 bcstory_tilebank;
 extern UINT16* suprtrio_control;
+void tumblep_driver_register_state(void);
 
 /******************************************************************************/
 
@@ -323,10 +324,17 @@ WRITE16_HANDLER( tumblep_control_0_w )
 /******************************************************************************/
 
 /* the scroll registers and the tile bank are not in a memory region */
+static void tumblep_video_postload(void)
+{
+	tilemap_mark_all_tiles_dirty(ALL_TILEMAPS);
+}
+
 static void tumblep_register_state(void)
 {
 	state_save_register_UINT16("tumblep", 0, "control_0", tumblep_control_0, 8);
 	state_save_register_UINT16("tumblep", 0, "tilebank", &bcstory_tilebank, 1);
+	state_save_register_func_postload(tumblep_video_postload);
+	tumblep_driver_register_state();
 }
 
 static UINT32 tumblep_scan(UINT32 col,UINT32 row,UINT32 num_cols,UINT32 num_rows)
@@ -335,7 +343,7 @@ static UINT32 tumblep_scan(UINT32 col,UINT32 row,UINT32 num_cols,UINT32 num_rows
 	return (col & 0x1f) + ((row & 0x1f) << 5) + ((col & 0x20) << 5);
 }
 
-static INLINE void get_bg_tile_info(int tile_index,int gfx_bank,UINT16 *gfx_base)
+INLINE void get_bg_tile_info(int tile_index,int gfx_bank,UINT16 *gfx_base)
 {
 	int data = gfx_base[tile_index];
 
@@ -360,7 +368,7 @@ static void get_fg_tile_info(int tile_index)
 			0)
 }
 
-static INLINE void get_fncywld_bg_tile_info(int tile_index,int gfx_bank,UINT16 *gfx_base)
+INLINE void get_fncywld_bg_tile_info(int tile_index,int gfx_bank,UINT16 *gfx_base)
 {
 	int data = gfx_base[tile_index*2];
 	int attr = gfx_base[tile_index*2+1];
@@ -559,6 +567,7 @@ VIDEO_START( jumppop )
 	tilemap_set_flip(pf2_alt_tilemap, TILEMAP_FLIPX);
 	bcstory_tilebank = 0;
 
+	tumblep_register_state();
 	return 0;
 }
 
@@ -853,5 +862,6 @@ VIDEO_START( suprtrio )
 	tilemap_set_transparent_pen(pf1_alt_tilemap,0);
 	bcstory_tilebank = 0;
 
+	tumblep_register_state();
 	return 0;
 }

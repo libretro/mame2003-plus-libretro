@@ -37,6 +37,7 @@ Note:	if MAME_DEBUG is defined, pressing Z with:
 
 **************************************************************************/
 #include "vidhrdw/generic.h"
+#include "state.h"
 
 /* Variables that driver has access to: */
 data16_t *powerins_vram_0, *powerins_vctrl_0;
@@ -222,6 +223,7 @@ VIDEO_START( powerins )
 		tilemap_set_scroll_cols(tilemap_1,1);
 		tilemap_set_transparent_pen(tilemap_1,15);
 
+		state_save_register_int("powerins", 0, "tile_bank", &tile_bank);
 		return 0;
 	}
 	else return 1;

@@ -7,6 +7,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "machine/eeprom.h"
 #include "cpu/z80/z80.h"
@@ -77,6 +78,47 @@ static UINT8 *extra_tram;
 
 static UINT8 eeprom_data[128*2];
 
+static int slave_bankaddress;
+static int leland_is_ataxx;
+void ataxx_bankswitch(void);
+
+static void leland_postload(void)
+{
+	if (leland_is_ataxx)
+		ataxx_bankswitch();
+	else
+		(*leland_update_master_bank)();
+	if (slave_bankaddress)
+		memory_set_bankptr(3, &slave_base[slave_bankaddress]);
+}
+
+static void leland_register_state(void)
+{
+	state_save_register_UINT8("leland", 0, "dac_control", &leland_dac_control, 1);
+	state_save_register_UINT8("leland", 0, "gfx_control", &leland_gfx_control, 1);
+	state_save_register_UINT8("leland", 0, "wcol_enable", &wcol_enable, 1);
+	state_save_register_int("leland", 0, "dangerz_x", &dangerz_x);
+	state_save_register_int("leland", 0, "dangerz_y", &dangerz_y);
+	state_save_register_UINT8("leland", 0, "analog_result", &analog_result, 1);
+	state_save_register_UINT8("leland", 0, "dial_last_input", dial_last_input, 4);
+	state_save_register_UINT8("leland", 0, "dial_last_result", dial_last_result, 4);
+	state_save_register_UINT8("leland", 0, "keycard_shift", &keycard_shift, 1);
+	state_save_register_UINT8("leland", 0, "keycard_bit", &keycard_bit, 1);
+	state_save_register_UINT8("leland", 0, "keycard_state", &keycard_state, 1);
+	state_save_register_UINT8("leland", 0, "keycard_clock", &keycard_clock, 1);
+	state_save_register_UINT8("leland", 0, "keycard_command", keycard_command, 3);
+	state_save_register_UINT8("leland", 0, "top_board_bank", &top_board_bank, 1);
+	state_save_register_UINT8("leland", 0, "sound_port_bank", &sound_port_bank, 1);
+	state_save_register_UINT8("leland", 0, "alternate_bank", &alternate_bank, 1);
+	state_save_register_UINT8("leland", 0, "master_bank", &master_bank, 1);
+	state_save_register_UINT32("leland", 0, "xrom1_addr", &xrom1_addr, 1);
+	state_save_register_UINT32("leland", 0, "xrom2_addr", &xrom2_addr, 1);
+	state_save_register_UINT8("leland", 0, "battery_ram_enable", &battery_ram_enable, 1);
+	state_save_register_int("leland", 0, "slave_bankaddress", &slave_bankaddress);
+	state_save_register_UINT8("leland", 0, "battery_ram", memory_region(REGION_USER2), memory_region_length(REGION_USER2));
+	state_save_register_func_postload(leland_postload);
+}
+
 
 /* Internal routines */
 static void leland_interrupt_callback(int scanline);
@@ -126,7 +168,7 @@ static int dial_compute_value(int new_val, int indx)
  *
  *************************************/
 
-READ_HANDLER( cerberus_dial_1_r )
+READ8_HANDLER( cerberus_dial_1_r )
 {
 	int original = readinputport(0);
 	int modified = dial_compute_value(readinputport(4), 0);
@@ -134,7 +176,7 @@ READ_HANDLER( cerberus_dial_1_r )
 }
 
 
-READ_HANDLER( cerberus_dial_2_r )
+READ8_HANDLER( cerberus_dial_2_r )
 {
 	int original = readinputport(2);
 	int modified = dial_compute_value(readinputport(5), 1);
@@ -151,7 +193,7 @@ READ_HANDLER( cerberus_dial_2_r )
 
 UINT8 *alleymas_kludge_mem;
 
-WRITE_HANDLER( alleymas_joystick_kludge )
+WRITE8_HANDLER( alleymas_joystick_kludge )
 {
 	/* catch the case where they clear this memory location at PC $1827 and change */
 	/* the value written to be a 1 */
@@ -203,21 +245,21 @@ static void update_dangerz_xy(void)
 }
 
 
-READ_HANDLER( dangerz_input_y_r )
+READ8_HANDLER( dangerz_input_y_r )
 {
 	update_dangerz_xy();
 	return dangerz_y & 0xff;
 }
 
 
-READ_HANDLER( dangerz_input_x_r )
+READ8_HANDLER( dangerz_input_x_r )
 {
 	update_dangerz_xy();
 	return dangerz_x & 0xff;
 }
 
 
-READ_HANDLER( dangerz_input_upper_r )
+READ8_HANDLER( dangerz_input_upper_r )
 {
 	update_dangerz_xy();
 	return ((dangerz_y >> 2) & 0xc0) | ((dangerz_x >> 8) & 0x03);
@@ -233,27 +275,27 @@ READ_HANDLER( dangerz_input_upper_r )
 
 static const UINT8 redline_pedal_value[8] = { 0xf0, 0xe0, 0xc0, 0xd0, 0x90, 0xb0, 0x30, 0x70 };
 
-READ_HANDLER( redline_pedal_1_r )
+READ8_HANDLER( redline_pedal_1_r )
 {
 	int pedal = readinputport(0);
 	return redline_pedal_value[pedal >> 5] | 0x0f;
 }
 
 
-READ_HANDLER( redline_pedal_2_r )
+READ8_HANDLER( redline_pedal_2_r )
 {
 	int pedal = readinputport(2);
 	return redline_pedal_value[pedal >> 5] | 0x0f;
 }
 
 
-READ_HANDLER( redline_wheel_1_r )
+READ8_HANDLER( redline_wheel_1_r )
 {
 	return dial_compute_value(readinputport(4), 0);
 }
 
 
-READ_HANDLER( redline_wheel_2_r )
+READ8_HANDLER( redline_wheel_2_r )
 {
 	return dial_compute_value(readinputport(5), 1);
 }
@@ -266,19 +308,19 @@ READ_HANDLER( redline_wheel_2_r )
  *
  *************************************/
 
-READ_HANDLER( offroad_wheel_1_r )
+READ8_HANDLER( offroad_wheel_1_r )
 {
 	return dial_compute_value(readinputport(7), 0);
 }
 
 
-READ_HANDLER( offroad_wheel_2_r )
+READ8_HANDLER( offroad_wheel_2_r )
 {
 	return dial_compute_value(readinputport(8), 1);
 }
 
 
-READ_HANDLER( offroad_wheel_3_r )
+READ8_HANDLER( offroad_wheel_3_r )
 {
 	return dial_compute_value(readinputport(9), 2);
 }
@@ -291,7 +333,7 @@ READ_HANDLER( offroad_wheel_3_r )
  *
  *************************************/
 
-READ_HANDLER( ataxx_trackball_r )
+READ8_HANDLER( ataxx_trackball_r )
 {
 	return dial_compute_value(readinputport(3 + offset), offset);
 }
@@ -304,13 +346,13 @@ READ_HANDLER( ataxx_trackball_r )
  *
  *************************************/
 
-READ_HANDLER( indyheat_wheel_r )
+READ8_HANDLER( indyheat_wheel_r )
 {
 	return dial_compute_value(readinputport(3 + offset), offset);
 }
 
 
-READ_HANDLER( indyheat_analog_r )
+READ8_HANDLER( indyheat_analog_r )
 {
 	switch (offset)
 	{
@@ -331,7 +373,7 @@ READ_HANDLER( indyheat_analog_r )
 }
 
 
-WRITE_HANDLER( indyheat_analog_w )
+WRITE8_HANDLER( indyheat_analog_w )
 {
 	switch (offset)
 	{
@@ -393,11 +435,14 @@ MACHINE_INIT( leland )
 	slave_length = memory_region_length(REGION_CPU2);
 	slave_base = memory_region(REGION_CPU2);
 	if (slave_length > 0x10000)
-		cpu_setbank(3, &slave_base[0x10000]);
+		memory_set_bankptr(3, &slave_base[0x10000]);
 
 	/* if we have an I86 CPU, reset it */
 	if (Machine->drv->cpu[2].cpu_type == CPU_I186)
 		leland_i186_sound_init();
+
+	leland_is_ataxx = 0;
+	leland_register_state();
 }
 
 
@@ -435,10 +480,13 @@ MACHINE_INIT( ataxx )
 	slave_length = memory_region_length(REGION_CPU2);
 	slave_base = memory_region(REGION_CPU2);
 	if (slave_length > 0x10000)
-		cpu_setbank(3, &slave_base[0x10000]);
+		memory_set_bankptr(3, &slave_base[0x10000]);
 
 	/* reset the I186 */
 	leland_i186_sound_init();
+
+	leland_is_ataxx = 1;
+	leland_register_state();
 }
 
 
@@ -456,7 +504,7 @@ static void leland_interrupt_callback(int scanline)
 
 	/* interrupts generated on the VA10 line, which is every */
 	/* 16 scanlines starting with scanline #8 */
-	cpu_set_irq_line(0, 0, HOLD_LINE);
+	cpunum_set_input_line(0, 0, HOLD_LINE);
 
 	/* set a timer for the next one */
 	scanline += 16;
@@ -472,7 +520,7 @@ static void ataxx_interrupt_callback(int scanline)
 	leland_last_scanline_int = scanline;
 
 	/* interrupts generated according to the interrupt control register */
-	cpu_set_irq_line(0, 0, HOLD_LINE);
+	cpunum_set_input_line(0, 0, HOLD_LINE);
 
 	/* set a timer for the next one */
 	timer_adjust(master_int_timer, cpu_getscanlinetime(scanline), scanline, 0);
@@ -483,7 +531,7 @@ INTERRUPT_GEN( leland_master_interrupt )
 {
 	/* check for coins here */
 	if ((readinputport(1) & 0x0e) != 0x0e)
-		cpu_set_irq_line(0, IRQ_LINE_NMI, ASSERT_LINE);
+		cpunum_set_input_line(0, INPUT_LINE_NMI, ASSERT_LINE);
 }
 
 
@@ -494,7 +542,7 @@ INTERRUPT_GEN( leland_master_interrupt )
  *
  *************************************/
 
-WRITE_HANDLER( leland_master_alt_bankswitch_w )
+WRITE8_HANDLER( leland_master_alt_bankswitch_w )
 {
 	/* update any bankswitching */
 	if (LOG_BANKSWITCHING_M)
@@ -523,10 +571,10 @@ void mayhem_bankswitch(void)
 	battery_ram_enable = ((sound_port_bank & 0x24) == 0);
 
 	address = (!(sound_port_bank & 0x04)) ? &master_base[0x10000] : &master_base[0x1c000];
-	cpu_setbank(1, address);
+	memory_set_bankptr(1, address);
 
 	address = battery_ram_enable ? battery_ram : &address[0x8000];
-	cpu_setbank(2, address);
+	memory_set_bankptr(2, address);
 }
 
 
@@ -538,10 +586,10 @@ void dangerz_bankswitch(void)
 	battery_ram_enable = ((top_board_bank & 0x80) != 0);
 
 	address = (!(alternate_bank & 1)) ? &master_base[0x02000] : &master_base[0x12000];
-	cpu_setbank(1, address);
+	memory_set_bankptr(1, address);
 
 	address = battery_ram_enable ? battery_ram : &address[0x8000];
-	cpu_setbank(2, address);
+	memory_set_bankptr(2, address);
 }
 
 
@@ -556,10 +604,10 @@ void basebal2_bankswitch(void)
 		address = (!(sound_port_bank & 0x04)) ? &master_base[0x10000] : &master_base[0x1c000];
 	else
 		address = (!(top_board_bank & 0x40)) ? &master_base[0x28000] : &master_base[0x30000];
-	cpu_setbank(1, address);
+	memory_set_bankptr(1, address);
 
 	address = battery_ram_enable ? battery_ram : &address[0x8000];
-	cpu_setbank(2, address);
+	memory_set_bankptr(2, address);
 }
 
 
@@ -572,10 +620,10 @@ void redline_bankswitch(void)
 	battery_ram_enable = ((alternate_bank & 3) == 1);
 
 	address = &master_base[bank_list[alternate_bank & 3]];
-	cpu_setbank(1, address);
+	memory_set_bankptr(1, address);
 
 	address = battery_ram_enable ? battery_ram : &master_base[0xa000];
-	cpu_setbank(2, address);
+	memory_set_bankptr(2, address);
 }
 
 
@@ -593,10 +641,10 @@ void viper_bankswitch(void)
 		log_cb(RETRO_LOG_DEBUG, LOGPRE "%04X:Master bank %02X out of range!\n", activecpu_get_previouspc(), alternate_bank & 3);
 		address = &master_base[bank_list[0]];
 	}
-	cpu_setbank(1, address);
+	memory_set_bankptr(1, address);
 
 	address = battery_ram_enable ? battery_ram : &master_base[0xa000];
-	cpu_setbank(2, address);
+	memory_set_bankptr(2, address);
 }
 
 
@@ -614,10 +662,10 @@ void offroad_bankswitch(void)
 		log_cb(RETRO_LOG_DEBUG, LOGPRE "%04X:Master bank %02X out of range!\n", activecpu_get_previouspc(), alternate_bank & 7);
 		address = &master_base[bank_list[0]];
 	}
-	cpu_setbank(1, address);
+	memory_set_bankptr(1, address);
 
 	address = battery_ram_enable ? battery_ram : &master_base[0xa000];
-	cpu_setbank(2, address);
+	memory_set_bankptr(2, address);
 }
 
 
@@ -639,7 +687,7 @@ void ataxx_bankswitch(void)
 		log_cb(RETRO_LOG_DEBUG, LOGPRE "%04X:Master bank %02X out of range!\n", activecpu_get_previouspc(), master_bank & 15);
 		address = &master_base[bank_list[0]];
 	}
-	cpu_setbank(1, address);
+	memory_set_bankptr(1, address);
 
 	if (battery_ram_enable)
 		address = battery_ram;
@@ -647,7 +695,7 @@ void ataxx_bankswitch(void)
 		address = &ataxx_qram[(master_bank & 0xc0) << 8];
 	else
 		address = &master_base[0xa000];
-	cpu_setbank(2, address);
+	memory_set_bankptr(2, address);
 
 	wcol_enable = ((master_bank & 0x30) == 0x30);
 }
@@ -831,7 +879,7 @@ void ataxx_init_eeprom(UINT8 default_val, const UINT16 *data, UINT8 serial_offse
  *
  *************************************/
 
-READ_HANDLER( ataxx_eeprom_r )
+READ8_HANDLER( ataxx_eeprom_r )
 {
 	int port = readinputport(2);
 	if (LOG_EEPROM) log_cb(RETRO_LOG_DEBUG, LOGPRE "%04X:EE read\n", activecpu_get_previouspc());
@@ -839,7 +887,7 @@ READ_HANDLER( ataxx_eeprom_r )
 }
 
 
-WRITE_HANDLER( ataxx_eeprom_w )
+WRITE8_HANDLER( ataxx_eeprom_w )
 {
 	if (LOG_EEPROM) logerror("%04X:EE write %d%d%d\n", activecpu_get_previouspc(),
 			(data >> 6) & 1, (data >> 5) & 1, (data >> 4) & 1);
@@ -856,7 +904,7 @@ WRITE_HANDLER( ataxx_eeprom_w )
  *
  *************************************/
 
-WRITE_HANDLER( leland_battery_ram_w )
+WRITE8_HANDLER( leland_battery_ram_w )
 {
 	if (battery_ram_enable)
 	{
@@ -868,7 +916,7 @@ WRITE_HANDLER( leland_battery_ram_w )
 }
 
 
-WRITE_HANDLER( ataxx_battery_ram_w )
+WRITE8_HANDLER( ataxx_battery_ram_w )
 {
 	if (battery_ram_enable)
 	{
@@ -1068,7 +1116,7 @@ static void keycard_w(int data)
  *
  *************************************/
 
-READ_HANDLER( leland_master_analog_key_r )
+READ8_HANDLER( leland_master_analog_key_r )
 {
 	int result = 0;
 
@@ -1095,7 +1143,7 @@ READ_HANDLER( leland_master_analog_key_r )
 
 
 
-WRITE_HANDLER( leland_master_analog_key_w )
+WRITE8_HANDLER( leland_master_analog_key_w )
 {
 	switch (offset)
 	{
@@ -1127,7 +1175,7 @@ WRITE_HANDLER( leland_master_analog_key_w )
  *
  *************************************/
 
-READ_HANDLER( leland_master_input_r )
+READ8_HANDLER( leland_master_input_r )
 {
 	int result = 0xff;
 
@@ -1145,7 +1193,7 @@ READ_HANDLER( leland_master_input_r )
 
 		case 0x02:	/* /GIN2 */
 		case 0x12:
-			cpu_set_nmi_line(0, CLEAR_LINE);
+			cpunum_set_input_line(0, INPUT_LINE_NMI, CLEAR_LINE);
 			break;
 
 		case 0x03:	/* /IGID */
@@ -1171,15 +1219,15 @@ READ_HANDLER( leland_master_input_r )
 }
 
 
-WRITE_HANDLER( leland_master_output_w )
+WRITE8_HANDLER( leland_master_output_w )
 {
 	switch (offset)
 	{
 		case 0x09:	/* /MCONT */
-			cpu_set_reset_line(1,    (data & 0x01) ? CLEAR_LINE : ASSERT_LINE);
+			cpunum_set_input_line(1, INPUT_LINE_RESET,    (data & 0x01) ? CLEAR_LINE : ASSERT_LINE);
 			wcol_enable = (data & 0x02);
-			cpu_set_nmi_line  (1,    (data & 0x04) ? CLEAR_LINE : ASSERT_LINE);
-			cpu_set_irq_line  (1, 0, (data & 0x08) ? CLEAR_LINE : ASSERT_LINE);
+			cpunum_set_input_line(1, INPUT_LINE_NMI,    (data & 0x04) ? CLEAR_LINE : ASSERT_LINE);
+			cpunum_set_input_line  (1, 0, (data & 0x08) ? CLEAR_LINE : ASSERT_LINE);
 
 			if (LOG_EEPROM) logerror("%04X:EE write %d%d%d\n", activecpu_get_previouspc(),
 					(data >> 6) & 1, (data >> 5) & 1, (data >> 4) & 1);
@@ -1210,7 +1258,7 @@ WRITE_HANDLER( leland_master_output_w )
 }
 
 
-READ_HANDLER( ataxx_master_input_r )
+READ8_HANDLER( ataxx_master_input_r )
 {
 	int result = 0xff;
 
@@ -1234,7 +1282,7 @@ READ_HANDLER( ataxx_master_input_r )
 }
 
 
-WRITE_HANDLER( ataxx_master_output_w )
+WRITE8_HANDLER( ataxx_master_output_w )
 {
 	switch (offset)
 	{
@@ -1254,9 +1302,9 @@ WRITE_HANDLER( ataxx_master_output_w )
 			break;
 
 		case 0x05:	/* /SLV0 */
-			cpu_set_irq_line  (1, 0, (data & 0x01) ? CLEAR_LINE : ASSERT_LINE);
-			cpu_set_nmi_line  (1,    (data & 0x04) ? CLEAR_LINE : ASSERT_LINE);
-			cpu_set_reset_line(1,    (data & 0x10) ? CLEAR_LINE : ASSERT_LINE);
+			cpunum_set_input_line  (1, 0, (data & 0x01) ? CLEAR_LINE : ASSERT_LINE);
+			cpunum_set_input_line(1, INPUT_LINE_NMI,    (data & 0x04) ? CLEAR_LINE : ASSERT_LINE);
+			cpunum_set_input_line(1, INPUT_LINE_RESET,    (data & 0x10) ? CLEAR_LINE : ASSERT_LINE);
 			break;
 
 		case 0x08:	/*  */
@@ -1277,14 +1325,14 @@ WRITE_HANDLER( ataxx_master_output_w )
  *
  *************************************/
 
-WRITE_HANDLER( leland_gated_paletteram_w )
+WRITE8_HANDLER( leland_gated_paletteram_w )
 {
 	if (wcol_enable)
 		paletteram_BBGGGRRR_w(offset, data);
 }
 
 
-READ_HANDLER( leland_gated_paletteram_r )
+READ8_HANDLER( leland_gated_paletteram_r )
 {
 	if (wcol_enable)
 		return paletteram_r(offset);
@@ -1292,7 +1340,7 @@ READ_HANDLER( leland_gated_paletteram_r )
 }
 
 
-WRITE_HANDLER( ataxx_paletteram_and_misc_w )
+WRITE8_HANDLER( ataxx_paletteram_and_misc_w )
 {
 	if (wcol_enable)
 		paletteram_xxxxRRRRGGGGBBBB_w(offset, data);
@@ -1323,7 +1371,7 @@ WRITE_HANDLER( ataxx_paletteram_and_misc_w )
 }
 
 
-READ_HANDLER( ataxx_paletteram_and_misc_r )
+READ8_HANDLER( ataxx_paletteram_and_misc_r )
 {
 	if (wcol_enable)
 		return paletteram_r(offset);
@@ -1351,13 +1399,13 @@ READ_HANDLER( ataxx_paletteram_and_misc_r )
  *
  *************************************/
 
-READ_HANDLER( leland_sound_port_r )
+READ8_HANDLER( leland_sound_port_r )
 {
     return leland_gfx_control;
 }
 
 
-WRITE_HANDLER( leland_sound_port_w )
+WRITE8_HANDLER( leland_sound_port_w )
 {
 	int gfx_banks = Machine->gfx[0]->total_elements / 0x400;
 	int gfx_bank_mask = (gfx_banks - 1) << 4;
@@ -1387,7 +1435,7 @@ WRITE_HANDLER( leland_sound_port_w )
  *
  *************************************/
 
-WRITE_HANDLER( leland_slave_small_banksw_w )
+WRITE8_HANDLER( leland_slave_small_banksw_w )
 {
 	int bankaddress = 0x10000 + 0xc000 * (data & 1);
 
@@ -1396,13 +1444,14 @@ WRITE_HANDLER( leland_slave_small_banksw_w )
 		log_cb(RETRO_LOG_DEBUG, LOGPRE "%04X:Slave bank %02X out of range!", activecpu_get_previouspc(), data & 1);
 		bankaddress = 0x10000;
 	}
-	cpu_setbank(3, &slave_base[bankaddress]);
+	memory_set_bankptr(3, &slave_base[bankaddress]);
+	slave_bankaddress = bankaddress;
 
 	if (LOG_BANKSWITCHING_S) log_cb(RETRO_LOG_DEBUG, LOGPRE "%04X:Slave bank = %02X (%05X)\n", activecpu_get_previouspc(), data & 1, bankaddress);
 }
 
 
-WRITE_HANDLER( leland_slave_large_banksw_w )
+WRITE8_HANDLER( leland_slave_large_banksw_w )
 {
 	int bankaddress = 0x10000 + 0x8000 * (data & 15);
 
@@ -1411,13 +1460,14 @@ WRITE_HANDLER( leland_slave_large_banksw_w )
 		log_cb(RETRO_LOG_DEBUG, LOGPRE "%04X:Slave bank %02X out of range!", activecpu_get_previouspc(), data & 15);
 		bankaddress = 0x10000;
 	}
-	cpu_setbank(3, &slave_base[bankaddress]);
+	memory_set_bankptr(3, &slave_base[bankaddress]);
+	slave_bankaddress = bankaddress;
 
 	if (LOG_BANKSWITCHING_S) log_cb(RETRO_LOG_DEBUG, LOGPRE "%04X:Slave bank = %02X (%05X)\n", activecpu_get_previouspc(), data & 15, bankaddress);
 }
 
 
-WRITE_HANDLER( ataxx_slave_banksw_w )
+WRITE8_HANDLER( ataxx_slave_banksw_w )
 {
 	int bankaddress, bank = data & 15;
 
@@ -1435,7 +1485,8 @@ WRITE_HANDLER( ataxx_slave_banksw_w )
 		log_cb(RETRO_LOG_DEBUG, LOGPRE "%04X:Slave bank %02X out of range!", activecpu_get_previouspc(), data & 0x3f);
 		bankaddress = 0x2000;
 	}
-	cpu_setbank(3, &slave_base[bankaddress]);
+	memory_set_bankptr(3, &slave_base[bankaddress]);
+	slave_bankaddress = bankaddress;
 
 	if (LOG_BANKSWITCHING_S) log_cb(RETRO_LOG_DEBUG, LOGPRE "%04X:Slave bank = %02X (%05X)\n", activecpu_get_previouspc(), data, bankaddress);
 }
@@ -1448,7 +1499,7 @@ WRITE_HANDLER( ataxx_slave_banksw_w )
  *
  *************************************/
 
-READ_HANDLER( leland_raster_r )
+READ8_HANDLER( leland_raster_r )
 {
 	int scanline = cpu_getscanline();
 	return (scanline < 255) ? scanline : 255;

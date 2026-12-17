@@ -441,13 +441,22 @@ void YM_DELTAT_ADPCM_Reset(YM_DELTAT *DELTAT,int pan,int emulation_mode)
 void YM_DELTAT_postload(YM_DELTAT *DELTAT,UINT8 *regs)
 {
 	int r;
+	UINT8 pcm_bsy = DELTAT->PCM_BSY, memread = DELTAT->memread, cpu_data = DELTAT->CPU_data;
+	UINT32 now_addr = DELTAT->now_addr;
 
 	/* to keep adpcml */
 	DELTAT->volume = 0;
 	/* update */
 	for(r=1;r<16;r++)
-		YM_DELTAT_ADPCM_Write(DELTAT,r,regs[r]);
+		if (r == 8)
+			DELTAT->reg[8] = regs[8];
+		else
+			YM_DELTAT_ADPCM_Write(DELTAT,r,regs[r]);
 	DELTAT->reg[0] = regs[0];
+	DELTAT->PCM_BSY = pcm_bsy;
+	DELTAT->memread = memread;
+	DELTAT->CPU_data = cpu_data;
+	DELTAT->now_addr = now_addr;
 	/* current rom data */
 	if (DELTAT->memory)
 		DELTAT->now_data = *(DELTAT->memory + (DELTAT->now_addr>>1) );
@@ -463,6 +472,9 @@ void YM_DELTAT_savestate(const char *statename,int num,YM_DELTAT *DELTAT)
 	state_save_register_INT32 (statename, num, "DeltaT.prev_acc" , &DELTAT->prev_acc , 1);
 	state_save_register_INT32 (statename, num, "DeltaT.adpcmd"   , &DELTAT->adpcmd   , 1);
 	state_save_register_INT32 (statename, num, "DeltaT.adpcml"   , &DELTAT->adpcml   , 1);
+	state_save_register_UINT8 (statename, num, "DeltaT.PCM_BSY"  , &DELTAT->PCM_BSY  , 1);
+	state_save_register_UINT8 (statename, num, "DeltaT.memread"  , &DELTAT->memread  , 1);
+	state_save_register_UINT8 (statename, num, "DeltaT.CPU_data" , &DELTAT->CPU_data , 1);
 #endif
 }
 
@@ -473,7 +485,7 @@ void YM_DELTAT_savestate(const char *statename,int num,YM_DELTAT *DELTAT)
 	else if ( val < min ) val = min;	\
 }
 
-static INLINE void YM_DELTAT_synthesis_from_external_memory(YM_DELTAT *DELTAT)
+INLINE void YM_DELTAT_synthesis_from_external_memory(YM_DELTAT *DELTAT)
 {
 	UINT32 step;
 	int data;
@@ -555,7 +567,7 @@ static INLINE void YM_DELTAT_synthesis_from_external_memory(YM_DELTAT *DELTAT)
 
 
 
-static INLINE void YM_DELTAT_synthesis_from_CPU_memory(YM_DELTAT *DELTAT)
+INLINE void YM_DELTAT_synthesis_from_CPU_memory(YM_DELTAT *DELTAT)
 {
 	UINT32 step;
 	int data;

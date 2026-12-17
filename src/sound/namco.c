@@ -66,6 +66,7 @@ static sound_channel *last_channel;
 static int wave_size;
 static int num_voices;
 static int sound_enable;
+static int snkwave_freq0 = 0xff;
 static int stream;
 static int namco_clock;
 static int sample_rate;
@@ -147,7 +148,7 @@ static int build_decoded_waveform(int region)
 
 
 /* generate sound by oversampling */
-static INLINE UINT32 namco_update_one(INT16 *buffer, int length, const INT16 *wave, UINT32 counter, UINT32 freq)
+INLINE UINT32 namco_update_one(INT16 *buffer, int length, const INT16 *wave, UINT32 counter, UINT32 freq)
 {
 	while (length-- > 0)
 	{
@@ -168,9 +169,29 @@ static INLINE UINT32 namco_update_one(INT16 *buffer, int length, const INT16 *wa
 
 
 /* generate sound to the mix buffer in mono */
+static int waveform_reload;
+
+static void namco_postload(void)
+{
+	waveform_reload = 1;
+}
+
+static void namco_reload_waveforms(void)
+{
+	int offset;
+
+	waveform_reload = 0;
+	if (namco_wavedata)
+		for (offset = 0; offset < 256; offset++)
+			update_namco_waveform(offset, namco_wavedata[offset]);
+}
+
 static void namco_update_mono(int ch, INT16 *buffer, int length)
 {
 	sound_channel *voice;
+
+	if (waveform_reload)
+		namco_reload_waveforms();
 
 	/* zap the contents of the buffer */
 	memset(buffer, 0, length * sizeof(INT16));
@@ -241,6 +262,9 @@ static void namco_update_mono(int ch, INT16 *buffer, int length)
 static void namco_update_stereo(int ch, INT16 **buffer, int length)
 {
 	sound_channel *voice;
+
+	if (waveform_reload)
+		namco_reload_waveforms();
 
 	/* zap the contents of the buffers */
 	memset(buffer[0], 0, length * sizeof(INT16));
@@ -414,6 +438,9 @@ int namco_sh_start(const struct MachineSound *msound)
 		state_save_register_UINT32("namco", v, "noise_counter", &voice->noise_counter, 1);
 		state_save_register_int("namco", v, "waveform_select", &voice->waveform_select);
 	}
+	state_save_register_int("namco", 0, "snkwave_freq0", &snkwave_freq0);
+	waveform_reload = 0;
+	state_save_register_func_postload(namco_postload);
 
 	return 0;
 }
@@ -442,12 +469,12 @@ void namco_sh_stop(void)
 	0x1f:		ch 2	volume
 */
 
-WRITE_HANDLER( pengo_sound_enable_w )
+WRITE8_HANDLER( pengo_sound_enable_w )
 {
 	sound_enable = data;
 }
 
-WRITE_HANDLER( pengo_sound_w )
+WRITE8_HANDLER( pengo_sound_w )
 {
 	sound_channel *voice;
 	int ch;
@@ -542,7 +569,7 @@ void polepos_sound_enable(int enable)
 	sound_enable = enable;
 }
 
-WRITE_HANDLER( polepos_sound_w )
+WRITE8_HANDLER( polepos_sound_w )
 {
 	sound_channel *voice;
 	int ch;
@@ -619,7 +646,7 @@ void mappy_sound_enable(int enable)
 	sound_enable = enable;
 }
 
-WRITE_HANDLER( namco_15xx_w )
+WRITE8_HANDLER( namco_15xx_w )
 {
 	sound_channel *voice;
 	int ch;
@@ -683,7 +710,7 @@ WRITE_HANDLER( namco_15xx_w )
 	0x3c		ch 0	noise sw
 */
 
-WRITE_HANDLER( namcos1_sound_w )
+WRITE8_HANDLER( namcos1_sound_w )
 {
 	sound_channel *voice;
 	int ch;
@@ -738,12 +765,12 @@ WRITE_HANDLER( namcos1_sound_w )
 	}
 }
 
-READ_HANDLER( namcos1_sound_r )
+READ8_HANDLER( namcos1_sound_r )
 {
 	return namco_soundregs[offset];
 }
 
-WRITE_HANDLER( namcos1_wavedata_w )
+WRITE8_HANDLER( namcos1_wavedata_w )
 {
 	if (namco_wavedata[offset] != data)
 	{
@@ -757,7 +784,7 @@ WRITE_HANDLER( namcos1_wavedata_w )
 	}
 }
 
-READ_HANDLER( namcos1_wavedata_r )
+READ8_HANDLER( namcos1_wavedata_r )
 {
 	return namco_wavedata[offset];
 }
@@ -765,22 +792,21 @@ READ_HANDLER( namcos1_wavedata_r )
 
 /********************************************************************************/
 
-WRITE_HANDLER( snkwave_w )
+WRITE8_HANDLER( snkwave_w )
 {
-	static int freq0 = 0xff;
 	sound_channel *voice = channel_list;
-	if( offset==0 ) freq0 = data;
+	if( offset==0 ) snkwave_freq0 = data;
 	if( offset==1 )
 	{
 		stream_update(stream, 0);
-		if( data==0xff || freq0==0 )
+		if( data==0xff || snkwave_freq0==0 )
 		{
 			voice->volume[0] = 0x0;
 		}
 		else
 		{
 			voice->volume[0] = 0x8;
-			voice->frequency = (data<<16)/freq0;
+			voice->frequency = (data<<16)/snkwave_freq0;
 		}
 	}
 }

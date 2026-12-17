@@ -9,6 +9,7 @@
 #include <stdio.h>
 
 #include "driver.h"
+#include "state.h"
 #include "sndhrdw/mcr.h"
 #include "sndhrdw/williams.h"
 #include "cpu/m6800/m6800.h"
@@ -72,6 +73,27 @@ extern struct pia6821_interface squawkntalk_pia1_intf;
  *	Generic MCR sound initialization
  *
  *************************************/
+
+static void ssio_update_volumes(void);
+
+static void mcr_sound_postload(void)
+{
+	if (mcr_sound_config & MCR_SSIO)
+		ssio_update_volumes();
+}
+
+static void mcr_sound_register_state(void)
+{
+	state_save_register_UINT16("mcr_snd", 0, "dacval", &dacval, 1);
+	state_save_register_UINT8("mcr_snd", 0, "ssio_data", ssio_data, 4);
+	state_save_register_UINT8("mcr_snd", 0, "ssio_status", &ssio_status, 1);
+	state_save_register_UINT8("mcr_snd", 0, "ssio_duty_cycle", &ssio_duty_cycle[0][0], 2 * 3);
+	state_save_register_UINT8("mcr_snd", 0, "turbocs_status", &turbocs_status, 1);
+	state_save_register_UINT8("mcr_snd", 0, "soundsgood_status", &soundsgood_status, 1);
+	state_save_register_UINT8("mcr_snd", 0, "squawkntalk_tms_command", &squawkntalk_tms_command, 1);
+	state_save_register_UINT8("mcr_snd", 0, "squawkntalk_tms_strobes", &squawkntalk_tms_strobes, 1);
+	state_save_register_func_postload(mcr_sound_postload);
+}
 
 void mcr_sound_init(void)
 {
@@ -138,6 +160,8 @@ void mcr_sound_init(void)
 
 	/* reset any PIAs */
 	pia_reset();
+
+	mcr_sound_register_state();
 }
 
 
@@ -151,12 +175,12 @@ void mcr_sound_init(void)
  *************************************/
 
 /********* internal interfaces ***********/
-static WRITE_HANDLER( ssio_status_w )
+static WRITE8_HANDLER( ssio_status_w )
 {
 	ssio_status = data;
 }
 
-static READ_HANDLER( ssio_data_r )
+static READ8_HANDLER( ssio_data_r )
 {
 	return ssio_data[offset];
 }
@@ -174,27 +198,27 @@ static void ssio_update_volumes(void)
 			AY8910_set_volume(chip, chan, (ssio_duty_cycle[chip][chan] ^ 15) * 100 / 15);
 }
 
-static WRITE_HANDLER( ssio_porta0_w )
+static WRITE8_HANDLER( ssio_porta0_w )
 {
 	ssio_duty_cycle[0][0] = data & 15;
 	ssio_duty_cycle[0][1] = data >> 4;
 	ssio_update_volumes();
 }
 
-static WRITE_HANDLER( ssio_portb0_w )
+static WRITE8_HANDLER( ssio_portb0_w )
 {
 	ssio_duty_cycle[0][2] = data & 15;
 	ssio_update_volumes();
 }
 
-static WRITE_HANDLER( ssio_porta1_w )
+static WRITE8_HANDLER( ssio_porta1_w )
 {
 	ssio_duty_cycle[1][0] = data & 15;
 	ssio_duty_cycle[1][1] = data >> 4;
 	ssio_update_volumes();
 }
 
-static WRITE_HANDLER( ssio_portb1_w )
+static WRITE8_HANDLER( ssio_portb1_w )
 {
 	ssio_duty_cycle[1][2] = data & 15;
 	mixer_sound_enable_global_w(!(data & 0x80));
@@ -202,12 +226,12 @@ static WRITE_HANDLER( ssio_portb1_w )
 }
 
 /********* external interfaces ***********/
-WRITE_HANDLER( ssio_data_w )
+WRITE8_HANDLER( ssio_data_w )
 {
 	timer_set(TIME_NOW, (offset << 8) | (data & 0xff), ssio_delayed_data_w);
 }
 
-READ_HANDLER( ssio_status_r )
+READ8_HANDLER( ssio_status_r )
 {
 	return ssio_status;
 }
@@ -219,7 +243,7 @@ void ssio_reset_w(int state)
 	{
 		int i;
 
-		cpu_set_reset_line(ssio_sound_cpu, ASSERT_LINE);
+		cpunum_set_input_line(ssio_sound_cpu, INPUT_LINE_RESET, ASSERT_LINE);
 
 		/* latches also get reset */
 		for (i = 0; i < 4; i++)
@@ -228,7 +252,7 @@ void ssio_reset_w(int state)
 	}
 	/* going low resets and reactivates the CPU */
 	else
-		cpu_set_reset_line(ssio_sound_cpu, CLEAR_LINE);
+		cpunum_set_input_line(ssio_sound_cpu, INPUT_LINE_RESET, CLEAR_LINE);
 }
 
 
@@ -246,33 +270,30 @@ struct AY8910interface ssio_ay8910_interface =
 
 
 /********* memory interfaces ***********/
-MEMORY_READ_START( ssio_readmem )
-	{ 0x0000, 0x3fff, MRA_ROM },
-	{ 0x8000, 0x83ff, MRA_RAM },
-	{ 0x9000, 0x9003, ssio_data_r },
-	{ 0xa001, 0xa001, AY8910_read_port_0_r },
-	{ 0xb001, 0xb001, AY8910_read_port_1_r },
-	{ 0xe000, 0xe000, MRA_NOP },
-	{ 0xf000, 0xf000, input_port_5_r },
-MEMORY_END
 
-MEMORY_WRITE_START( ssio_writemem )
-	{ 0x0000, 0x3fff, MWA_ROM },
-	{ 0x8000, 0x83ff, MWA_RAM },
-	{ 0xa000, 0xa000, AY8910_control_port_0_w },
-	{ 0xa002, 0xa002, AY8910_write_port_0_w },
-	{ 0xb000, 0xb000, AY8910_control_port_1_w },
-	{ 0xb002, 0xb002, AY8910_write_port_1_w },
-	{ 0xc000, 0xc000, ssio_status_w },
-	{ 0xe000, 0xe000, MWA_NOP },
-MEMORY_END
+ADDRESS_MAP_START( ssio_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x83ff) AM_RAM
+	AM_RANGE(0x9000, 0x9003) AM_READ(ssio_data_r)
+	AM_RANGE(0xa000, 0xa000) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0xa001, 0xa001) AM_READ(AY8910_read_port_0_r)
+	AM_RANGE(0xa002, 0xa002) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0xb000, 0xb000) AM_WRITE(AY8910_control_port_1_w)
+	AM_RANGE(0xb001, 0xb001) AM_READ(AY8910_read_port_1_r)
+	AM_RANGE(0xb002, 0xb002) AM_WRITE(AY8910_write_port_1_w)
+	AM_RANGE(0xc000, 0xc000) AM_WRITE(ssio_status_w)
+	AM_RANGE(0xe000, 0xe000) AM_NOP
+	AM_RANGE(0xf000, 0xf000) AM_READ(input_port_5_r)
+	AM_RANGE(0x8400, 0x9fff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x9004, 0xa000) AM_ROM
+ADDRESS_MAP_END
 
 
 /********* machine driver ***********/
 MACHINE_DRIVER_START(mcr_ssio)
 	MDRV_CPU_ADD_TAG("ssio", Z80, 2000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(ssio_readmem,ssio_writemem)
+	MDRV_CPU_PROGRAM_MAP(ssio_map,0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,26)
 	
 	MDRV_SOUND_ATTRIBUTES(SOUND_SUPPORTS_STEREO)
@@ -290,13 +311,13 @@ MACHINE_DRIVER_END
  *************************************/
 
 /********* internal interfaces ***********/
-static WRITE_HANDLER( csdeluxe_porta_w )
+static WRITE8_HANDLER( csdeluxe_porta_w )
 {
 	dacval = (dacval & ~0x3fc) | (data << 2);
 	DAC_signed_data_16_w(csdeluxe_dac_index, dacval << 6);
 }
 
-static WRITE_HANDLER( csdeluxe_portb_w )
+static WRITE8_HANDLER( csdeluxe_portb_w )
 {
 	dacval = (dacval & ~0x003) | (data >> 6);
 	DAC_signed_data_16_w(csdeluxe_dac_index, dacval << 6);
@@ -304,7 +325,7 @@ static WRITE_HANDLER( csdeluxe_portb_w )
 
 static void csdeluxe_irq(int state)
 {
-  	cpu_set_irq_line(csdeluxe_sound_cpu, 4, state ? ASSERT_LINE : CLEAR_LINE);
+  	cpunum_set_input_line(csdeluxe_sound_cpu, 4, state ? ASSERT_LINE : CLEAR_LINE);
 }
 
 static void csdeluxe_delayed_data_w(int param)
@@ -315,14 +336,14 @@ static void csdeluxe_delayed_data_w(int param)
 
 
 /********* external interfaces ***********/
-WRITE_HANDLER( csdeluxe_data_w )
+WRITE8_HANDLER( csdeluxe_data_w )
 {
 	timer_set(TIME_NOW, data, csdeluxe_delayed_data_w);
 }
 
 void csdeluxe_reset_w(int state)
 {
-	cpu_set_reset_line(csdeluxe_sound_cpu, state ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(csdeluxe_sound_cpu, INPUT_LINE_RESET, state ? ASSERT_LINE : CLEAR_LINE);
 }
 
 
@@ -341,17 +362,12 @@ struct DACinterface mcr_dual_dac_interface =
 
 
 /********* memory interfaces ***********/
-MEMORY_READ16_START( csdeluxe_readmem )
-	{ 0x000000, 0x007fff, MRA16_ROM },
-	{ 0x018000, 0x018007, pia_0_msb_r },
-	{ 0x01c000, 0x01cfff, MRA16_RAM },
-MEMORY_END
 
-MEMORY_WRITE16_START( csdeluxe_writemem )
-	{ 0x000000, 0x007fff, MWA16_ROM },
-	{ 0x018000, 0x018007, pia_0_msb_w },
-	{ 0x01c000, 0x01cfff, MWA16_RAM },
-MEMORY_END
+ADDRESS_MAP_START( csdeluxe_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x007fff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x018000, 0x018007) AM_READWRITE(pia_0_msb_r, pia_0_msb_w)
+	AM_RANGE(0x01c000, 0x01cfff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+ADDRESS_MAP_END
 
 
 /********* PIA interfaces ***********/
@@ -367,7 +383,7 @@ struct pia6821_interface csdeluxe_pia_intf =
 MACHINE_DRIVER_START(chip_squeak_deluxe)
 	MDRV_CPU_ADD_TAG("csd", M68000, 15000000/2)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(csdeluxe_readmem,csdeluxe_writemem)
+	MDRV_CPU_PROGRAM_MAP(csdeluxe_map,0)
 	
 	MDRV_SOUND_ADD_TAG("csd", DAC, mcr_dac_interface)
 MACHINE_DRIVER_END
@@ -383,13 +399,13 @@ MACHINE_DRIVER_END
  *************************************/
 
 /********* internal interfaces ***********/
-static WRITE_HANDLER( soundsgood_porta_w )
+static WRITE8_HANDLER( soundsgood_porta_w )
 {
 	dacval = (dacval & ~0x3fc) | (data << 2);
 	DAC_signed_data_16_w(soundsgood_dac_index, dacval << 6);
 }
 
-static WRITE_HANDLER( soundsgood_portb_w )
+static WRITE8_HANDLER( soundsgood_portb_w )
 {
 	dacval = (dacval & ~0x003) | (data >> 6);
 	DAC_signed_data_16_w(soundsgood_dac_index, dacval << 6);
@@ -398,7 +414,7 @@ static WRITE_HANDLER( soundsgood_portb_w )
 
 static void soundsgood_irq(int state)
 {
-  	cpu_set_irq_line(soundsgood_sound_cpu, 4, state ? ASSERT_LINE : CLEAR_LINE);
+  	cpunum_set_input_line(soundsgood_sound_cpu, 4, state ? ASSERT_LINE : CLEAR_LINE);
 }
 
 static void soundsgood_delayed_data_w(int param)
@@ -409,19 +425,19 @@ static void soundsgood_delayed_data_w(int param)
 
 
 /********* external interfaces ***********/
-WRITE_HANDLER( soundsgood_data_w )
+WRITE8_HANDLER( soundsgood_data_w )
 {
 	timer_set(TIME_NOW, data, soundsgood_delayed_data_w);
 }
 
-READ_HANDLER( soundsgood_status_r )
+READ8_HANDLER( soundsgood_status_r )
 {
 	return soundsgood_status;
 }
 
 void soundsgood_reset_w(int state)
 {
-	cpu_set_reset_line(soundsgood_sound_cpu, state ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(soundsgood_sound_cpu, INPUT_LINE_RESET, state ? ASSERT_LINE : CLEAR_LINE);
 }
 
 
@@ -434,17 +450,12 @@ struct DACinterface turbocs_plus_soundsgood_dac_interface =
 
 
 /********* memory interfaces ***********/
-MEMORY_READ16_START( soundsgood_readmem )
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x060000, 0x060007, pia_1_msb_r },
-	{ 0x070000, 0x070fff, MRA16_RAM },
-MEMORY_END
 
-MEMORY_WRITE16_START( soundsgood_writemem )
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x060000, 0x060007, pia_1_msb_w },
-	{ 0x070000, 0x070fff, MWA16_RAM },
-MEMORY_END
+ADDRESS_MAP_START( soundsgood_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x060000, 0x060007) AM_READWRITE(pia_1_msb_r, pia_1_msb_w)
+	AM_RANGE(0x070000, 0x070fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+ADDRESS_MAP_END
 
 
 /********* PIA interfaces ***********/
@@ -463,7 +474,7 @@ struct pia6821_interface soundsgood_pia_intf =
 MACHINE_DRIVER_START(sounds_good)
 	MDRV_CPU_ADD_TAG("sg", M68000, 16000000/2)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(soundsgood_readmem,soundsgood_writemem)
+	MDRV_CPU_PROGRAM_MAP(soundsgood_map,0)
 	
 	MDRV_SOUND_ADD_TAG("sg", DAC, mcr_dac_interface)
 MACHINE_DRIVER_END
@@ -479,13 +490,13 @@ MACHINE_DRIVER_END
  *************************************/
 
 /********* internal interfaces ***********/
-static WRITE_HANDLER( turbocs_porta_w )
+static WRITE8_HANDLER( turbocs_porta_w )
 {
 	dacval = (dacval & ~0x3fc) | (data << 2);
 	DAC_signed_data_16_w(turbocs_dac_index, dacval << 6);
 }
 
-static WRITE_HANDLER( turbocs_portb_w )
+static WRITE8_HANDLER( turbocs_portb_w )
 {
 	dacval = (dacval & ~0x003) | (data >> 6);
 	DAC_signed_data_16_w(turbocs_dac_index, dacval << 6);
@@ -494,7 +505,7 @@ static WRITE_HANDLER( turbocs_portb_w )
 
 static void turbocs_irq(int state)
 {
-	cpu_set_irq_line(turbocs_sound_cpu, M6809_IRQ_LINE, state ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(turbocs_sound_cpu, M6809_IRQ_LINE, state ? ASSERT_LINE : CLEAR_LINE);
 }
 
 static void turbocs_delayed_data_w(int param)
@@ -505,36 +516,30 @@ static void turbocs_delayed_data_w(int param)
 
 
 /********* external interfaces ***********/
-WRITE_HANDLER( turbocs_data_w )
+WRITE8_HANDLER( turbocs_data_w )
 {
 	timer_set(TIME_NOW, data, turbocs_delayed_data_w);
 }
 
-READ_HANDLER( turbocs_status_r )
+READ8_HANDLER( turbocs_status_r )
 {
 	return turbocs_status;
 }
 
 void turbocs_reset_w(int state)
 {
-	cpu_set_reset_line(turbocs_sound_cpu, state ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(turbocs_sound_cpu, INPUT_LINE_RESET, state ? ASSERT_LINE : CLEAR_LINE);
 }
 
 
 /********* memory interfaces ***********/
-MEMORY_READ_START( turbocs_readmem )
-	{ 0x0000, 0x07ff, MRA_RAM },
-	{ 0x4000, 0x4003, pia_0_r },	/* Max RPM accesses the PIA here */
-	{ 0x6000, 0x6003, pia_0_r },
-	{ 0x8000, 0xffff, MRA_ROM },
-MEMORY_END
 
-MEMORY_WRITE_START( turbocs_writemem )
-	{ 0x0000, 0x07ff, MWA_RAM },
-	{ 0x4000, 0x4003, pia_0_w },	/* Max RPM accesses the PIA here */
-	{ 0x6000, 0x6003, pia_0_w },
-	{ 0x8000, 0xffff, MWA_ROM },
-MEMORY_END
+ADDRESS_MAP_START( turbocs_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x07ff) AM_RAM
+	AM_RANGE(0x4000, 0x4003) AM_READWRITE(pia_0_r, pia_0_w)	/* Max RPM accesses the PIA here */
+	AM_RANGE(0x6000, 0x6003) AM_READWRITE(pia_0_r, pia_0_w)
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
 
 /********* PIA interfaces ***********/
@@ -550,7 +555,7 @@ struct pia6821_interface turbocs_pia_intf =
 MACHINE_DRIVER_START(turbo_chip_squeak)
 	MDRV_CPU_ADD_TAG("tcs", M6809, 9000000/4)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(turbocs_readmem,turbocs_writemem)
+	MDRV_CPU_PROGRAM_MAP(turbocs_map,0)
 	
 	MDRV_SOUND_ADD_TAG("tcs", DAC, mcr_dac_interface)
 MACHINE_DRIVER_END
@@ -575,17 +580,17 @@ MACHINE_DRIVER_END
  *************************************/
 
 /********* internal interfaces ***********/
-static WRITE_HANDLER( squawkntalk_porta1_w )
+static WRITE8_HANDLER( squawkntalk_porta1_w )
 {
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "Write to AY-8912\n");
 }
 
-static WRITE_HANDLER( squawkntalk_porta2_w )
+static WRITE8_HANDLER( squawkntalk_porta2_w )
 {
 	squawkntalk_tms_command = data;
 }
 
-static WRITE_HANDLER( squawkntalk_portb2_w )
+static WRITE8_HANDLER( squawkntalk_portb2_w )
 {
 	/* bits 0-1 select read/write strobes on the TMS5220 */
 	data &= 0x03;
@@ -616,7 +621,7 @@ static WRITE_HANDLER( squawkntalk_portb2_w )
 
 static void squawkntalk_irq(int state)
 {
-	cpu_set_irq_line(squawkntalk_sound_cpu, M6808_IRQ_LINE, state ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(squawkntalk_sound_cpu, M6808_IRQ_LINE, state ? ASSERT_LINE : CLEAR_LINE);
 }
 
 static void squawkntalk_delayed_data_w(int param)
@@ -627,14 +632,14 @@ static void squawkntalk_delayed_data_w(int param)
 
 
 /********* external interfaces ***********/
-WRITE_HANDLER( squawkntalk_data_w )
+WRITE8_HANDLER( squawkntalk_data_w )
 {
 	timer_set(TIME_NOW, data, squawkntalk_delayed_data_w);
 }
 
 void squawkntalk_reset_w(int state)
 {
-	cpu_set_reset_line(squawkntalk_sound_cpu, state ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(squawkntalk_sound_cpu, INPUT_LINE_RESET, state ? ASSERT_LINE : CLEAR_LINE);
 }
 
 
@@ -648,19 +653,13 @@ struct TMS5220interface squawkntalk_tms5220_interface =
 
 
 /********* memory interfaces ***********/
-MEMORY_READ_START( squawkntalk_readmem )
-	{ 0x0000, 0x007f, MRA_RAM },
-	{ 0x0080, 0x0083, pia_0_r },
-	{ 0x0090, 0x0093, pia_1_r },
-	{ 0xd000, 0xffff, MRA_ROM },
-MEMORY_END
 
-MEMORY_WRITE_START( squawkntalk_writemem )
-	{ 0x0000, 0x007f, MWA_RAM },
-	{ 0x0080, 0x0083, pia_0_w },
-	{ 0x0090, 0x0093, pia_1_w },
-	{ 0xd000, 0xffff, MWA_ROM },
-MEMORY_END
+ADDRESS_MAP_START( squawkntalk_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x007f) AM_RAM
+	AM_RANGE(0x0080, 0x0083) AM_READWRITE(pia_0_r, pia_0_w)
+	AM_RANGE(0x0090, 0x0093) AM_READWRITE(pia_1_r, pia_1_w)
+	AM_RANGE(0xd000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
 
 /********* PIA interfaces ***********/
@@ -683,7 +682,7 @@ struct pia6821_interface squawkntalk_pia1_intf =
 MACHINE_DRIVER_START(squawk_n_talk)
 	MDRV_CPU_ADD_TAG("snt", M6802, 3580000/4)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(squawkntalk_readmem,squawkntalk_writemem)
+	MDRV_CPU_PROGRAM_MAP(squawkntalk_map,0)
 	
 	MDRV_SOUND_ADD_TAG("snt", TMS5220, squawkntalk_tms5220_interface)
 MACHINE_DRIVER_END

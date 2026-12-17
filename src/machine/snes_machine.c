@@ -11,6 +11,7 @@
 #define __MACHINE_SNES_C
 
 #include "driver.h"
+#include "state.h"
 #include "includes/snes.h"
 #include "cpu/g65816/g65816.h"
 
@@ -29,6 +30,8 @@ static INT16 vram_fg_offset;	/* Fullgraphic offset */
 UINT8  spc_port_in[4];	/* Port for sending data to the SPC700 */
 UINT8  spc_port_out[4];	/* Port for receiving data from the SPC700 */
 static UINT8 snes_hdma_chnl;	/* channels enabled for HDMA */
+static UINT8 read_ophct = 0;
+static UINT8 read_opvct = 0;
 static struct
 {
 	UINT8  mode;		/* ROM memory mode */
@@ -75,9 +78,34 @@ static void snes_init_ram(void)
 }
 
 
+static void snes_postload(void)
+{
+	snes_ppu.update_windows = 1;
+	snes_ppu.update_palette = 1;
+	snes_ppu.update_offsets = 1;
+}
+
 MACHINE_INIT( snes )
 {
 	snes_init_ram();
+
+	state_save_register_UINT8("snes", 0, "vram", snes_vram, SNES_VRAM_SIZE);
+	state_save_register_UINT16("snes", 0, "cgram", snes_cgram, SNES_CGRAM_SIZE / 2);
+	state_save_register_UINT16("snes", 0, "oam", snes_oam, SNES_OAM_SIZE / 2);
+	state_save_register_UINT8("snes", 0, "ppu", (UINT8 *)&snes_ppu, sizeof(snes_ppu));
+	state_save_register_UINT16("snes", 0, "cgram_address", &cgram_address, 1);
+	state_save_register_UINT8("snes", 0, "vram_read_offset", &vram_read_offset, 1);
+	state_save_register_UINT16("snes", 0, "vram_fg_count", &vram_fg_count, 1);
+	state_save_register_UINT16("snes", 0, "vram_fg_incr", &vram_fg_incr, 1);
+	state_save_register_UINT16("snes", 0, "vram_fg_cntr", &vram_fg_cntr, 1);
+	state_save_register_INT16("snes", 0, "vram_fg_offset", &vram_fg_offset, 1);
+	state_save_register_UINT8("snes", 0, "spc_port_in", spc_port_in, 4);
+	state_save_register_UINT8("snes", 0, "spc_port_out", spc_port_out, 4);
+	state_save_register_UINT8("snes", 0, "hdma_chnl", &snes_hdma_chnl, 1);
+	state_save_register_UINT8("snes", 0, "joypad", (UINT8 *)joypad, sizeof(joypad));
+	state_save_register_UINT8("snes", 0, "read_ophct", &read_ophct, 1);
+	state_save_register_UINT8("snes", 0, "read_opvct", &read_opvct, 1);
+	state_save_register_func_postload(snes_postload);
 
 	/* Set STAT78 to NTSC or PAL */
 	if( Machine->drv->frames_per_second == 60 )
@@ -89,7 +117,7 @@ MACHINE_INIT( snes )
 
 /* Handle reading of Mode 20 SRAM */
 /* 0x700000 - 0x77ffff */
-READ_HANDLER( snes_r_sram )
+READ8_HANDLER( snes_r_sram )
 {
 	UINT8 value = 0xff;
 
@@ -102,12 +130,12 @@ READ_HANDLER( snes_r_sram )
 }
 
 /* 0x000000 - 0x2fffff */
-READ_HANDLER( snes_r_bank1 )
+READ8_HANDLER( snes_r_bank1 )
 {
 	UINT16 address = offset & 0xffff;
 
 	if( address <= 0x1fff )								/* Mirror of Low RAM */
-		return cpu_readmem24( 0x7e0000 + address );
+		return program_read_byte_8( 0x7e0000 + address );
 	else if( address >= 0x2000 && address <= 0x5fff )	/* I/O */
 		return snes_r_io( address );
 	else if( address >= 0x6000 && address <= 0x7fff )	/* Reserved */
@@ -124,12 +152,12 @@ READ_HANDLER( snes_r_bank1 )
 }
 
 /* 0x300000 - 0x3fffff */
-READ_HANDLER( snes_r_bank2 )
+READ8_HANDLER( snes_r_bank2 )
 {
 	UINT16 address = offset & 0xffff;
 
 	if( address <= 0x1fff )								/* Mirror of Low RAM */
-		return cpu_readmem24( 0x7e0000 + address );
+		return program_read_byte_8( 0x7e0000 + address );
 	else if( address >= 0x2000 && address <= 0x5fff )	/* I/O */
 		return snes_r_io( address );
 	else if( address >= 0x6000 && address <= 0x7fff )
@@ -151,7 +179,7 @@ READ_HANDLER( snes_r_bank2 )
 }
 
 /* 0x400000 - 0x5fffff */
-READ_HANDLER( snes_r_bank3 )
+READ8_HANDLER( snes_r_bank3 )
 {
 	UINT16 address = offset & 0xffff;
 
@@ -171,19 +199,19 @@ READ_HANDLER( snes_r_bank3 )
 }
 
 /* 0x800000 - 0xffffff */
-READ_HANDLER( snes_r_bank4 )
+READ8_HANDLER( snes_r_bank4 )
 {
 	if( cart.mode == SNES_MODE_20 )
 	{
 		if( offset <= 0x5fffff )
-			return cpu_readmem24( offset );
+			return program_read_byte_8( offset );
 		else
 			return 0xff;
 	}
 	else	/* MODE_21 */
 	{
 		if( offset <= 0x3fffff )
-			return cpu_readmem24( offset );
+			return program_read_byte_8( offset );
 		else
 			return snes_ram[offset + 0x800000];
 	}
@@ -192,12 +220,12 @@ READ_HANDLER( snes_r_bank4 )
 }
 
 /* 0x000000 - 0x2fffff */
-WRITE_HANDLER( snes_w_bank1 )
+WRITE8_HANDLER( snes_w_bank1 )
 {
 	UINT16 address = offset & 0xffff;
 
 	if( address <= 0x1fff )								/* Mirror of Low RAM */
-		cpu_writemem24( 0x7e0000 + address, data );
+		program_write_byte_8( 0x7e0000 + address, data );
 	else if( address >= 0x2000 && address <= 0x5fff )	/* I/O */
 		snes_w_io( address, data );
 	else if( address >= 0x6000 && address <= 0x7fff )	/* Reserved */
@@ -207,12 +235,12 @@ WRITE_HANDLER( snes_w_bank1 )
 }
 
 /* 0x300000 - 0x3fffff */
-WRITE_HANDLER( snes_w_bank2 )
+WRITE8_HANDLER( snes_w_bank2 )
 {
 	UINT16 address = offset & 0xffff;
 
 	if( address <= 0x1fff )								/* Mirror of Low RAM */
-		cpu_writemem24( 0x7e0000 + address, data );
+		program_write_byte_8( 0x7e0000 + address, data );
 	else if( address >= 0x2000 && address <= 0x5fff )	/* I/O */
 		snes_w_io( address, data );
 	else if( address >= 0x6000 && address <= 0x7fff )
@@ -227,7 +255,7 @@ WRITE_HANDLER( snes_w_bank2 )
 }
 
 /* 0x800000 - 0xffffff */
-WRITE_HANDLER( snes_w_bank4 )
+WRITE8_HANDLER( snes_w_bank4 )
 {
 	if( cart.mode == SNES_MODE_20 )
 	{
@@ -253,7 +281,7 @@ WRITE_HANDLER( snes_w_bank4 )
  * mid  - This is the middle byte of a 24 bit value
  * high - This is the high byte of a 16 or 24 bit value
  */
-READ_HANDLER( snes_r_io )
+READ8_HANDLER( snes_r_io )
 {
 	UINT8 value = 0;
 
@@ -398,7 +426,6 @@ READ_HANDLER( snes_r_io )
 		case OPHCT:		/* Horizontal counter data by ext/soft latch */
 			{
 				/* FIXME: need to handle STAT78 reset */
-				static UINT8 read_ophct = 0;
 				if( read_ophct )
 				{
 					value = (snes_ppu.beam.latch_horz >> 8) & 0x1;
@@ -414,7 +441,6 @@ READ_HANDLER( snes_r_io )
 		case OPVCT:		/* Vertical counter data by ext/soft latch */
 			{
 				/* FIXME: need to handle STAT78 reset */
-				static UINT8 read_opvct = 0;
 				if( read_opvct )
 				{
 					value = (snes_ppu.beam.latch_vert >> 8) & 0x1;
@@ -444,7 +470,7 @@ READ_HANDLER( snes_r_io )
 			{
 				UINT32 addr = ((snes_ram[WMADDH] & 0x1) << 16) | (snes_ram[WMADDM] << 8) | snes_ram[WMADDL];
 
-				value = cpu_readmem24(0x7e0000 + addr++);
+				value = program_read_byte_8(0x7e0000 + addr++);
 				snes_ram[WMADDH] = (addr >> 16) & 0x1;
 				snes_ram[WMADDM] = (addr >> 8) & 0xff;
 				snes_ram[WMADDL] = addr & 0xff;
@@ -560,7 +586,7 @@ READ_HANDLER( snes_r_io )
  * mid  - This is the middle byte of a 24 bit value
  * high - This is the high byte of a 16 or 24 bit value
  */
-WRITE_HANDLER( snes_w_io )
+WRITE8_HANDLER( snes_w_io )
 {
 	/* offset is from 0x000000 */
 	switch( offset )
@@ -928,7 +954,7 @@ WRITE_HANDLER( snes_w_io )
 			{
 				UINT32 addr = ((snes_ram[WMADDH] & 0x1) << 16) | (snes_ram[WMADDM] << 8) | snes_ram[WMADDL];
 
-				cpu_writemem24( 0x7e0000 + addr++, data );
+				program_write_byte_8( 0x7e0000 + addr++, data );
 				snes_ram[WMADDH] = (addr >> 16) & 0x1;
 				snes_ram[WMADDM] = (addr >> 8) & 0xff;
 				snes_ram[WMADDL] = addr & 0xff;
@@ -1151,7 +1177,7 @@ INTERRUPT_GEN(snes_scanline_interrupt)
 		snes_ram[RDNMI] |= 0x80;		/* Set NMI occured bit */
 		if( snes_ram[NMITIMEN] & 0x80 )	/* NMI only signaled if this bit set */
 		{
-			cpu_set_irq_line( 0, G65816_LINE_NMI, HOLD_LINE );
+			cpunum_set_input_line( 0, G65816_LINE_NMI, HOLD_LINE );
 		}
 	}
 
@@ -1186,7 +1212,7 @@ INTERRUPT_GEN(snes_scanline_interrupt)
 		if( snes_ppu.beam.current_vert == (((snes_ram[VTIMEH] << 8) | snes_ram[VTIMEL]) & 0x1ff) )
 		{
 			snes_ram[TIMEUP] = 0x80;	/* Indicate that irq occured */
-			cpu_set_irq_line( 0, G65816_LINE_IRQ, HOLD_LINE );
+			cpunum_set_input_line( 0, G65816_LINE_IRQ, HOLD_LINE );
 		}
 	}
 	/* Horizontal IRQ timer */
@@ -1196,7 +1222,7 @@ INTERRUPT_GEN(snes_scanline_interrupt)
 		if( (((snes_ram[HTIMEH] << 8) | snes_ram[HTIMEL]) & 0x1ff) )
 		{
 			snes_ram[TIMEUP] = 0x80;
-			cpu_set_irq_line( 0, G65816_LINE_IRQ, HOLD_LINE );
+			cpunum_set_input_line( 0, G65816_LINE_IRQ, HOLD_LINE );
 		}
 	} */
 
@@ -1204,11 +1230,11 @@ INTERRUPT_GEN(snes_scanline_interrupt)
 	snes_ppu.beam.current_vert = (snes_ppu.beam.current_vert + 1) % (snes_ram[STAT78] == SNES_NTSC ? SNES_MAX_LINES_NTSC : SNES_MAX_LINES_PAL);
 	if( snes_ppu.beam.current_vert == 0 )
 	{	/* VBlank is over, time for a new frame */
-		cpu_writemem24( OAMADDL, snes_ppu.oam.address_low ); /* Reset oam address */
-		cpu_writemem24( OAMADDH, snes_ppu.oam.address_high );
+		program_write_byte_8( OAMADDL, snes_ppu.oam.address_low ); /* Reset oam address */
+		program_write_byte_8( OAMADDH, snes_ppu.oam.address_high );
 		snes_ram[HVBJOY] &= 0x7f;		/* Clear vblank bit */
 		snes_ram[RDNMI]  &= 0x7f;		/* Clear nmi occured bit */
-		cpu_set_irq_line( 0, G65816_LINE_NMI, CLEAR_LINE );
+		cpunum_set_input_line( 0, G65816_LINE_NMI, CLEAR_LINE );
 	}
 }
 
@@ -1247,7 +1273,7 @@ void snes_hdma()
 				abus = (snes_ram[SNES_DMA_BASE + dma + 4] << 16) + (snes_ram[SNES_DMA_BASE + dma + 9] << 8) + snes_ram[SNES_DMA_BASE + dma + 8];
 
 				/* Get the number of lines */
-				snes_ram[SNES_DMA_BASE + dma + 0xa] = cpu_readmem24(abus);
+				snes_ram[SNES_DMA_BASE + dma + 0xa] = program_read_byte_8(abus);
 				if( !snes_ram[SNES_DMA_BASE + dma + 0xa] )
 				{
 					/* No more lines so clear HDMA */
@@ -1259,8 +1285,8 @@ void snes_hdma()
 				snes_ram[SNES_DMA_BASE + dma + 9] = (abus >> 8) & 0xff;
 				if( snes_ram[SNES_DMA_BASE + dma] & 0x40 )
 				{
-					snes_ram[SNES_DMA_BASE + dma + 5] = cpu_readmem24(abus++);
-					snes_ram[SNES_DMA_BASE + dma + 6] = cpu_readmem24(abus++);
+					snes_ram[SNES_DMA_BASE + dma + 5] = program_read_byte_8(abus++);
+					snes_ram[SNES_DMA_BASE + dma + 6] = program_read_byte_8(abus++);
 					snes_ram[SNES_DMA_BASE + dma + 8] = abus & 0xff;
 					snes_ram[SNES_DMA_BASE + dma + 9] = (abus >> 8) & 0xff;
 				}
@@ -1283,31 +1309,31 @@ void snes_hdma()
 			{
 				case 0:		/* 1 address */
 				{
-					cpu_writemem24( bbus, cpu_readmem24(abus++));
+					program_write_byte_8( bbus, program_read_byte_8(abus++));
 				} break;
 				case 1:		/* 2 addresses (l,h) */
 				{
-					cpu_writemem24( bbus, cpu_readmem24(abus++));
-					cpu_writemem24( bbus + 1, cpu_readmem24(abus++));
+					program_write_byte_8( bbus, program_read_byte_8(abus++));
+					program_write_byte_8( bbus + 1, program_read_byte_8(abus++));
 				} break;
 				case 2:		/* Write twice (l,l) */
 				{
-					cpu_writemem24( bbus, cpu_readmem24(abus++));
-					cpu_writemem24( bbus, cpu_readmem24(abus++));
+					program_write_byte_8( bbus, program_read_byte_8(abus++));
+					program_write_byte_8( bbus, program_read_byte_8(abus++));
 				} break;
 				case 3:		/* 2 addresses/Write twice (l,l,h,h) */
 				{
-					cpu_writemem24( bbus, cpu_readmem24(abus++));
-					cpu_writemem24( bbus, cpu_readmem24(abus++));
-					cpu_writemem24( bbus + 1, cpu_readmem24(abus++));
-					cpu_writemem24( bbus + 1, cpu_readmem24(abus++));
+					program_write_byte_8( bbus, program_read_byte_8(abus++));
+					program_write_byte_8( bbus, program_read_byte_8(abus++));
+					program_write_byte_8( bbus + 1, program_read_byte_8(abus++));
+					program_write_byte_8( bbus + 1, program_read_byte_8(abus++));
 				} break;
 				case 4:		/* 4 addresses (l,h,l,h) */
 				{
-					cpu_writemem24( bbus, cpu_readmem24(abus++));
-					cpu_writemem24( bbus + 1, cpu_readmem24(abus++));
-					cpu_writemem24( bbus + 2, cpu_readmem24(abus++));
-					cpu_writemem24( bbus + 3, cpu_readmem24(abus++));
+					program_write_byte_8( bbus, program_read_byte_8(abus++));
+					program_write_byte_8( bbus + 1, program_read_byte_8(abus++));
+					program_write_byte_8( bbus + 2, program_read_byte_8(abus++));
+					program_write_byte_8( bbus + 3, program_read_byte_8(abus++));
 				} break;
 				default:
 #ifdef MAME_DEBUG
@@ -1394,9 +1420,9 @@ void snes_gdma( UINT8 channels )
 					while( length-- )
 					{
 						if( snes_ram[SNES_DMA_BASE + dma] & 0x80 )	/* PPU->CPU */
-							cpu_writemem24( abus, cpu_readmem24(bbus) );
+							program_write_byte_8( abus, program_read_byte_8(bbus) );
 						else									/* CPU->PPU */
-							cpu_writemem24( bbus, cpu_readmem24(abus) );
+							program_write_byte_8( bbus, program_read_byte_8(abus) );
 						abus += increment;
 					}
 				} break;
@@ -1405,16 +1431,16 @@ void snes_gdma( UINT8 channels )
 					while( length-- )
 					{
 						if( snes_ram[SNES_DMA_BASE + dma] & 0x80 )	/* PPU->CPU */
-							cpu_writemem24( abus, cpu_readmem24(bbus) );
+							program_write_byte_8( abus, program_read_byte_8(bbus) );
 						else									/* CPU->PPU */
-							cpu_writemem24( bbus, cpu_readmem24(abus) );
+							program_write_byte_8( bbus, program_read_byte_8(abus) );
 						abus += increment;
 						if( !(length--) )
 							break;
 						if( snes_ram[SNES_DMA_BASE + dma] & 0x80 )	/* PPU->CPU */
-							cpu_writemem24( abus, cpu_readmem24(bbus + 1) );
+							program_write_byte_8( abus, program_read_byte_8(bbus + 1) );
 						else									/* CPU->PPU */
-							cpu_writemem24( bbus + 1, cpu_readmem24(abus) );
+							program_write_byte_8( bbus + 1, program_read_byte_8(abus) );
 						abus += increment;
 					}
 				} break;
@@ -1423,30 +1449,30 @@ void snes_gdma( UINT8 channels )
 					while( length-- )
 					{
 						if( snes_ram[SNES_DMA_BASE + dma] & 0x80 )	/* PPU->CPU */
-							cpu_writemem24( abus, cpu_readmem24(bbus) );
+							program_write_byte_8( abus, program_read_byte_8(bbus) );
 						else									/* CPU->PPU */
-							cpu_writemem24( bbus, cpu_readmem24(abus) );
+							program_write_byte_8( bbus, program_read_byte_8(abus) );
 						abus += increment;
 						if( !(length--) )
 							break;
 						if( snes_ram[SNES_DMA_BASE + dma] & 0x80 )	/* PPU->CPU */
-							cpu_writemem24( abus, cpu_readmem24(bbus) );
+							program_write_byte_8( abus, program_read_byte_8(bbus) );
 						else									/* CPU->PPU */
-							cpu_writemem24( bbus, cpu_readmem24(abus) );
+							program_write_byte_8( bbus, program_read_byte_8(abus) );
 						abus += increment;
 						if( !(length--) )
 							break;
 						if( snes_ram[SNES_DMA_BASE + dma] & 0x80 )	/* PPU->CPU */
-							cpu_writemem24( abus, cpu_readmem24(bbus + 1) );
+							program_write_byte_8( abus, program_read_byte_8(bbus + 1) );
 						else									/* CPU->PPU */
-							cpu_writemem24( bbus + 1, cpu_readmem24(abus) );
+							program_write_byte_8( bbus + 1, program_read_byte_8(abus) );
 						abus += increment;
 						if( !(length--) )
 							break;
 						if( snes_ram[SNES_DMA_BASE + dma] & 0x80 )	/* PPU->CPU */
-							cpu_writemem24( abus, cpu_readmem24(bbus + 1) );
+							program_write_byte_8( abus, program_read_byte_8(bbus + 1) );
 						else									/* CPU->PPU */
-							cpu_writemem24( bbus + 1, cpu_readmem24(abus) );
+							program_write_byte_8( bbus + 1, program_read_byte_8(abus) );
 						abus += increment;
 					}
 				} break;
@@ -1455,30 +1481,30 @@ void snes_gdma( UINT8 channels )
 					while( length-- )
 					{
 						if( snes_ram[SNES_DMA_BASE + dma] & 0x80 )	/* PPU->CPU */
-							cpu_writemem24( abus, cpu_readmem24(bbus) );
+							program_write_byte_8( abus, program_read_byte_8(bbus) );
 						else									/* CPU->PPU */
-							cpu_writemem24( bbus, cpu_readmem24(abus) );
+							program_write_byte_8( bbus, program_read_byte_8(abus) );
 						abus += increment;
 						if( !(length--) )
 							break;
 						if( snes_ram[SNES_DMA_BASE + dma] & 0x80 )	/* PPU->CPU */
-							cpu_writemem24( abus, cpu_readmem24(bbus + 1) );
+							program_write_byte_8( abus, program_read_byte_8(bbus + 1) );
 						else									/* CPU->PPU */
-							cpu_writemem24( bbus + 1, cpu_readmem24(abus) );
+							program_write_byte_8( bbus + 1, program_read_byte_8(abus) );
 						abus += increment;
 						if( !(length--) )
 							break;
 						if( snes_ram[SNES_DMA_BASE + dma] & 0x80 )	/* PPU->CPU */
-							cpu_writemem24( abus, cpu_readmem24(bbus + 2) );
+							program_write_byte_8( abus, program_read_byte_8(bbus + 2) );
 						else									/* CPU->PPU */
-							cpu_writemem24( bbus + 2, cpu_readmem24(abus) );
+							program_write_byte_8( bbus + 2, program_read_byte_8(abus) );
 						abus += increment;
 						if( !(length--) )
 							break;
 						if( snes_ram[SNES_DMA_BASE + dma] & 0x80 )	/* PPU->CPU */
-							cpu_writemem24( abus, cpu_readmem24(bbus + 3) );
+							program_write_byte_8( abus, program_read_byte_8(bbus + 3) );
 						else									/* CPU->PPU */
-							cpu_writemem24( bbus + 3, cpu_readmem24(abus) );
+							program_write_byte_8( bbus + 3, program_read_byte_8(abus) );
 						abus += increment;
 					}
 				} break;

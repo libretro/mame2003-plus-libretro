@@ -5,6 +5,7 @@
 *************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "exidy.h"
 
@@ -151,6 +152,13 @@ PALETTE_INIT( exidy )
  *
  *************************************/
 
+void exidy_driver_register_state(void);
+
+static void exidy_video_postload(void)
+{
+	memset(chardirty, 1, sizeof(chardirty));
+}
+
 VIDEO_START( exidy )
 {
     if (video_start_generic())
@@ -168,6 +176,12 @@ VIDEO_START( exidy )
     if (!motion_object_2_clip)
         return 1;
 
+	state_save_register_UINT8("exidy_vid", 0, "collision_mask", &exidy_collision_mask, 1);
+	state_save_register_UINT8("exidy_vid", 0, "collision_invert", &exidy_collision_invert, 1);
+	state_save_register_UINT8("exidy_vid", 0, "update_complete", &update_complete, 1);
+	state_save_register_UINT8("exidy_vid", 0, "int_condition", &int_condition, 1);
+	state_save_register_func_postload(exidy_video_postload);
+	exidy_driver_register_state();
     return 0;
 }
 
@@ -179,7 +193,7 @@ VIDEO_START( exidy )
  *
  *************************************/
 
-static INLINE void latch_condition(int collision)
+INLINE void latch_condition(int collision)
 {
 	collision ^= exidy_collision_invert;
 	int_condition = (input_port_2_r(0) & ~0x1c) | (collision & exidy_collision_mask);
@@ -193,7 +207,7 @@ INTERRUPT_GEN( exidy_vblank_interrupt )
 	int_condition &= ~0x80;
 
 	/* set the IRQ line */
-	cpu_set_irq_line(0, 0, ASSERT_LINE);
+	cpunum_set_input_line(0, 0, ASSERT_LINE);
 }
 
 
@@ -204,14 +218,14 @@ INTERRUPT_GEN( teetert_vblank_interrupt )
 	exidy_vblank_interrupt();
 	
 	/* plus a pulse on the NMI line */
-	cpu_set_irq_line(0, IRQ_LINE_NMI, PULSE_LINE);
+	cpunum_set_input_line(0, INPUT_LINE_NMI, PULSE_LINE);
 }
 
 
-READ_HANDLER( exidy_interrupt_r )
+READ8_HANDLER( exidy_interrupt_r )
 {
 	/* clear any interrupts */
-	cpu_set_irq_line(0, 0, CLEAR_LINE);
+	cpunum_set_input_line(0, 0, CLEAR_LINE);
 
 	/* return the latched condition */
 	return int_condition;
@@ -225,7 +239,7 @@ READ_HANDLER( exidy_interrupt_r )
  *
  *************************************/
 
-WRITE_HANDLER( exidy_characterram_w )
+WRITE8_HANDLER( exidy_characterram_w )
 {
 	if (exidy_characterram[offset] != data)
 	{
@@ -242,7 +256,7 @@ WRITE_HANDLER( exidy_characterram_w )
  *
  *************************************/
 
-WRITE_HANDLER( exidy_color_w )
+WRITE8_HANDLER( exidy_color_w )
 {
 	int i;
 
@@ -320,7 +334,7 @@ static void collision_irq_callback(int param)
 	latch_condition(param);
 
 	/* set the IRQ line */
-	cpu_set_irq_line(0, 0, ASSERT_LINE);
+	cpunum_set_input_line(0, 0, ASSERT_LINE);
 }
 
 
@@ -343,12 +357,12 @@ static void collision_irq_callback(int param)
 
 ***************************************************************************/
 
-static INLINE int sprite_1_enabled(void)
+INLINE int sprite_1_enabled(void)
 {
 	return (!(*exidy_sprite_enable & 0x80) || (*exidy_sprite_enable & 0x10));
 }
 
-static INLINE int sprite_2_enabled(void)
+INLINE int sprite_2_enabled(void)
 {
 	return (!(*exidy_sprite_enable & 0x40));
 }

@@ -29,35 +29,35 @@ VIDEO_UPDATE( battlera );
 VIDEO_START( battlera );
 INTERRUPT_GEN( battlera_interrupt );
 
-READ_HANDLER( HuC6270_register_r );
-WRITE_HANDLER( HuC6270_register_w );
-READ_HANDLER( HuC6270_data_r );
-WRITE_HANDLER( HuC6270_data_w );
-WRITE_HANDLER( battlera_palette_w );
+READ8_HANDLER( HuC6270_register_r );
+WRITE8_HANDLER( HuC6270_register_w );
+READ8_HANDLER( HuC6270_data_r );
+WRITE8_HANDLER( HuC6270_data_w );
+WRITE8_HANDLER( battlera_palette_w );
 
-READ_HANDLER( HuC6270_debug_r );
-WRITE_HANDLER( HuC6270_debug_w );
+READ8_HANDLER( HuC6270_debug_r );
+WRITE8_HANDLER( HuC6270_debug_w );
 
 static int control_port_select;
 
 /******************************************************************************/
 
-static WRITE_HANDLER( battlera_sound_w )
+static WRITE8_HANDLER( battlera_sound_w )
 {
 	if (offset==0) {
 		soundlatch_w(0,data);
-		cpu_set_irq_line(1, 0, HOLD_LINE);
+		cpunum_set_input_line(1, 0, HOLD_LINE);
 	}
 }
 
 /******************************************************************************/
 
-static WRITE_HANDLER( control_data_w )
+static WRITE8_HANDLER( control_data_w )
 {
 	control_port_select=data;
 }
 
-static READ_HANDLER( control_data_r )
+static READ8_HANDLER( control_data_r )
 {
 	switch (control_port_select) {
 		case 0xfe: return readinputport(0); /* Player 1 */
@@ -72,34 +72,26 @@ static READ_HANDLER( control_data_r )
 
 /******************************************************************************/
 
-static MEMORY_READ_START( battlera_readmem )
-	{ 0x000000, 0x0fffff, MRA_ROM },
-	{ 0x100000, 0x10ffff, HuC6270_debug_r }, /* Cheat to view vram data */
-	{ 0x1f0000, 0x1f1fff, MRA_BANK8 },
-	{ 0x1fe000, 0x1fe001, HuC6270_register_r },
-	{ 0x1ff000, 0x1ff001, control_data_r },
-MEMORY_END
+static ADDRESS_MAP_START( battlera_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x100000, 0x10ffff) AM_READWRITE(HuC6270_debug_r, HuC6270_debug_w)	/* Cheat to view vram data */ /* Cheat to edit vram data */
+	AM_RANGE(0x1e0800, 0x1e0801) AM_WRITE(battlera_sound_w)
+	AM_RANGE(0x1e1000, 0x1e13ff) AM_WRITE(battlera_palette_w) AM_BASE(&paletteram)
+	AM_RANGE(0x1f0000, 0x1f1fff) AM_READWRITE(MRA8_BANK8, MWA8_BANK8)	/* Main ram */
+	AM_RANGE(0x1fe000, 0x1fe001) AM_READWRITE(HuC6270_register_r, HuC6270_register_w)
+	AM_RANGE(0x1fe002, 0x1fe003) AM_WRITE(HuC6270_data_w)
+	AM_RANGE(0x1ff000, 0x1ff001) AM_READWRITE(control_data_r, control_data_w)
+	AM_RANGE(0x1ff402, 0x1ff403) AM_WRITE(H6280_irq_status_w)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( battlera_writemem )
-	{ 0x000000, 0x0fffff, MWA_ROM },
-	{ 0x100000, 0x10ffff, HuC6270_debug_w }, /* Cheat to edit vram data */
-	{ 0x1e0800, 0x1e0801, battlera_sound_w },
-	{ 0x1e1000, 0x1e13ff, battlera_palette_w, &paletteram },
-	{ 0x1f0000, 0x1f1fff, MWA_BANK8 }, /* Main ram */
-	{ 0x1fe000, 0x1fe001, HuC6270_register_w },
-	{ 0x1fe002, 0x1fe003, HuC6270_data_w },
-	{ 0x1ff000, 0x1ff001, control_data_w },
-	{ 0x1ff402, 0x1ff403, H6280_irq_status_w },
-MEMORY_END
-
-static PORT_WRITE_START( battlera_portwrite )
-	{ 0x00, 0x01, HuC6270_register_w },
-	{ 0x02, 0x03, HuC6270_data_w },
-PORT_END
+static ADDRESS_MAP_START( battlera_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x00, 0x01) AM_WRITE(HuC6270_register_w)
+	AM_RANGE(0x02, 0x03) AM_WRITE(HuC6270_data_w)
+ADDRESS_MAP_END
 
 /******************************************************************************/
 
-static WRITE_HANDLER( YM2203_w )
+static WRITE8_HANDLER( YM2203_w )
 {
 	switch (offset) {
 	case 0: YM2203_control_port_0_w(0,data); break;
@@ -117,34 +109,28 @@ static void battlera_adpcm_int(int data)
 
 	toggle = 1 - toggle;
 	if (toggle)
-		cpu_set_irq_line(1, 1, HOLD_LINE);
+		cpunum_set_input_line(1, 1, HOLD_LINE);
 }
 
-static WRITE_HANDLER( battlera_adpcm_data_w )
+static WRITE8_HANDLER( battlera_adpcm_data_w )
 {
 	msm5205next=data;
 }
 
-static WRITE_HANDLER( battlera_adpcm_reset_w )
+static WRITE8_HANDLER( battlera_adpcm_reset_w )
 {
 	MSM5205_reset_w(0,0);
 }
 
-static MEMORY_READ_START( sound_readmem )
-	{ 0x000000, 0x00ffff, MRA_ROM },
-	{ 0x1f0000, 0x1f1fff, MRA_BANK7 }, /* Main ram */
-	{ 0x1ff000, 0x1ff001, soundlatch_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
- 	{ 0x000000, 0x00ffff, MWA_ROM },
-	{ 0x040000, 0x040001, YM2203_w },
-	{ 0x080000, 0x080001, battlera_adpcm_data_w },
-	{ 0x1fe800, 0x1fe80f, C6280_0_w },
-	{ 0x1f0000, 0x1f1fff, MWA_BANK7 }, /* Main ram */
-	{ 0x1ff000, 0x1ff001, battlera_adpcm_reset_w },
-	{ 0x1ff402, 0x1ff403, H6280_irq_status_w },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x000000, 0x00ffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x040000, 0x040001) AM_WRITE(YM2203_w)
+	AM_RANGE(0x080000, 0x080001) AM_WRITE(battlera_adpcm_data_w)
+	AM_RANGE(0x1fe800, 0x1fe80f) AM_WRITE(C6280_0_w)
+	AM_RANGE(0x1f0000, 0x1f1fff) AM_READWRITE(MRA8_BANK7, MWA8_BANK7)	/* Main ram */
+	AM_RANGE(0x1ff000, 0x1ff001) AM_READWRITE(soundlatch_r, battlera_adpcm_reset_w)
+	AM_RANGE(0x1ff402, 0x1ff403) AM_WRITE(H6280_irq_status_w)
+ADDRESS_MAP_END
 
 /******************************************************************************/
 
@@ -294,13 +280,13 @@ static MACHINE_DRIVER_START( battlera )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(H6280,21477200/3)
-	MDRV_CPU_MEMORY(battlera_readmem,battlera_writemem)
-	MDRV_CPU_PORTS(0,battlera_portwrite)
+	MDRV_CPU_PROGRAM_MAP(battlera_map, 0)
+	MDRV_CPU_IO_MAP(battlera_portmap, 0)
 	MDRV_CPU_VBLANK_INT(battlera_interrupt,256) /* 8 prelines, 232 lines, 16 vblank? */
 
 	MDRV_CPU_ADD(H6280,21477200/3)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)

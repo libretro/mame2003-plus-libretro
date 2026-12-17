@@ -78,6 +78,7 @@
 
 
 #include "driver.h"
+#include "state.h"
 #include "cpu/m6809/m6809.h"
 #include "vidhrdw/generic.h"
 #include "gridlee.h"
@@ -110,7 +111,7 @@ static void poly17_init(void);
 
 static void irq_off(int param)
 {
-	cpu_set_irq_line(0, M6809_IRQ_LINE, CLEAR_LINE);
+	cpunum_set_input_line(0, M6809_IRQ_LINE, CLEAR_LINE);
 }
 
 
@@ -123,7 +124,7 @@ static void irq_timer(int param)
 		timer_set(cpu_getscanlinetime(param + 64), param + 64, irq_timer);
 
 	/* IRQ starts on scanline 0, 64, 128, etc. */
-	cpu_set_irq_line(0, M6809_IRQ_LINE, ASSERT_LINE);
+	cpunum_set_input_line(0, M6809_IRQ_LINE, ASSERT_LINE);
 
 	/* it will turn off on the next HBLANK */
 	timer_set(cpu_getscanlineperiod() * 0.9, 0, irq_off);
@@ -132,7 +133,7 @@ static void irq_timer(int param)
 
 static void firq_off(int param)
 {
-	cpu_set_irq_line(0, M6809_FIRQ_LINE, CLEAR_LINE);
+	cpunum_set_input_line(0, M6809_FIRQ_LINE, CLEAR_LINE);
 }
 
 
@@ -142,7 +143,7 @@ static void firq_timer(int param)
 	timer_set(cpu_getscanlinetime(FIRQ_SCANLINE), 0, firq_timer);
 
 	/* IRQ starts on scanline FIRQ_SCANLINE? */
-	cpu_set_irq_line(0, M6809_FIRQ_LINE, ASSERT_LINE);
+	cpunum_set_input_line(0, M6809_FIRQ_LINE, ASSERT_LINE);
 
 	/* it will turn off on the next HBLANK */
 	timer_set(cpu_getscanlineperiod() * 0.9, 0, firq_off);
@@ -157,6 +158,9 @@ static MACHINE_INIT( gridlee )
 
 	/* create the polynomial tables */
 	poly17_init();
+
+	state_save_register_UINT8("gridlee", 0, "last_analog_input", last_analog_input, 2);
+	state_save_register_UINT8("gridlee", 0, "last_analog_output", last_analog_output, 2);
 }
 
 
@@ -167,7 +171,7 @@ static MACHINE_INIT( gridlee )
  *
  *************************************/
 
-static READ_HANDLER( analog_port_r )
+static READ8_HANDLER( analog_port_r )
 {
 	int delta, sign, magnitude;
 	UINT8 newval;
@@ -249,7 +253,7 @@ static void poly17_init(void)
  *
  *************************************/
 
-static READ_HANDLER( random_num_r )
+static READ8_HANDLER( random_num_r )
 {
 	unsigned int cc;
 
@@ -269,21 +273,21 @@ static READ_HANDLER( random_num_r )
  *
  *************************************/
 
-static WRITE_HANDLER( led_0_w )
+static WRITE8_HANDLER( led_0_w )
 {
 	set_led_status(0, data & 1);
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "LED 0 %s\n", (data & 1) ? "on" : "off");
 }
 
 
-static WRITE_HANDLER( led_1_w )
+static WRITE8_HANDLER( led_1_w )
 {
 	set_led_status(1, data & 1);
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "LED 1 %s\n", (data & 1) ? "on" : "off");
 }
 
 
-static WRITE_HANDLER( gridlee_coin_counter_w )
+static WRITE8_HANDLER( gridlee_coin_counter_w )
 {
 	coin_counter_w(0, data & 1);
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "coin counter %s\n", (data & 1) ? "on" : "off");
@@ -298,34 +302,31 @@ static WRITE_HANDLER( gridlee_coin_counter_w )
  *************************************/
 
 /* CPU 1 read addresses */
-static MEMORY_READ_START( readmem_cpu1 )
-	{ 0x0000, 0x7fff, MRA_RAM },
-	{ 0x9500, 0x9501, analog_port_r },
-	{ 0x9502, 0x9502, input_port_4_r },
-	{ 0x9503, 0x9503, input_port_5_r },
-	{ 0x9600, 0x9600, input_port_6_r },
-	{ 0x9700, 0x9700, input_port_7_r },
-	{ 0x9820, 0x9820, random_num_r },
-	{ 0x9c00, 0x9cff, MRA_RAM },
-	{ 0xa000, 0xffff, MRA_ROM },
-MEMORY_END
 
 
-static MEMORY_WRITE_START( writemem_cpu1 )
-	{ 0x0000, 0x07ff, MWA_RAM, &spriteram },
-	{ 0x0800, 0x7fff, gridlee_videoram_w, &videoram, &videoram_size },
-	{ 0x9000, 0x9000, led_0_w },
-	{ 0x9010, 0x9010, led_1_w },
-	{ 0x9020, 0x9020, gridlee_coin_counter_w },
+static ADDRESS_MAP_START( map_cpu1, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_RAM)
+	AM_RANGE(0x0000, 0x07ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram)
+	AM_RANGE(0x0800, 0x7fff) AM_WRITE(gridlee_videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0x9000, 0x9000) AM_WRITE(led_0_w)
+	AM_RANGE(0x9010, 0x9010) AM_WRITE(led_1_w)
+	AM_RANGE(0x9020, 0x9020) AM_WRITE(gridlee_coin_counter_w)
 /*	{ 0x9060, 0x9060, unknown - only written to at startup */
-	{ 0x9070, 0x9070, gridlee_cocktail_flip_w },
-	{ 0x9200, 0x9200, gridlee_palette_select_w },
-	{ 0x9380, 0x9380, watchdog_reset_w },
-	{ 0x9700, 0x9700, MWA_NOP },
-	{ 0x9828, 0x993f, gridlee_sound_w },
-	{ 0x9c00, 0x9cff, MWA_RAM, &generic_nvram, &generic_nvram_size },
-	{ 0xa000, 0xffff, MWA_ROM },
-MEMORY_END
+	AM_RANGE(0x9070, 0x9070) AM_WRITE(gridlee_cocktail_flip_w)
+	AM_RANGE(0x9200, 0x9200) AM_WRITE(gridlee_palette_select_w)
+	AM_RANGE(0x9380, 0x9380) AM_WRITE(watchdog_reset_w)
+	AM_RANGE(0x9500, 0x9501) AM_READ(analog_port_r)
+	AM_RANGE(0x9502, 0x9502) AM_READ(input_port_4_r)
+	AM_RANGE(0x9503, 0x9503) AM_READ(input_port_5_r)
+	AM_RANGE(0x9600, 0x9600) AM_READ(input_port_6_r)
+	AM_RANGE(0x9700, 0x9700) AM_READWRITE(input_port_7_r, MWA8_NOP)
+	AM_RANGE(0x9820, 0x9820) AM_READ(random_num_r)
+	AM_RANGE(0x9828, 0x993f) AM_WRITE(gridlee_sound_w)
+	AM_RANGE(0x9c00, 0x9cff) AM_RAM AM_BASE(&generic_nvram) AM_SIZE(&generic_nvram_size)
+	AM_RANGE(0xa000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x8fff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x9021, 0x906f) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
 
@@ -436,7 +437,7 @@ static MACHINE_DRIVER_START( gridlee )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6809, 5000000/4)
-	MDRV_CPU_MEMORY(readmem_cpu1,writemem_cpu1)
+	MDRV_CPU_PROGRAM_MAP(map_cpu1, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)

@@ -7,6 +7,7 @@
 
 #include <math.h>
 #include "driver.h"
+#include "state.h"
 #include "cpuintrf.h"
 #include "cpu/z80/z80.h"
 #include "sound/ics2115.h"
@@ -97,8 +98,8 @@ static int caller_get_pc(void)
 #if 0
 	if(pc == 0x14b || pc == 0x26e || pc == 0x284 || pc == 0x28d ||
 	   pc == 0x290 || pc == 0x299 || pc == 0x2a2 || pc == 0x2b3) {
-		int sp = z80_get_reg(Z80_SP);
-		pc = cpu_readmem16(sp)|(cpu_readmem16((UINT16)(sp+1)) << 8);
+		int sp = activecpu_get_reg(Z80_SP);
+		pc = program_read_byte_8(sp)|(program_read_byte_8((UINT16)(sp+1)) << 8);
 	}
 #endif
 
@@ -536,6 +537,44 @@ int ics2115_sh_start( const struct MachineSound *msound )
 		ics2115.ulaw[i] = v;
 	}
 
+	for (i = 0; i < 32; i++) {
+		const char *n = "ics2115";
+		char s[32];
+#define V_SAVE(type, field) sprintf(s, "v%02d_" #field, i); state_save_register_##type(n, 0, s, &ics2115.voice[i].field, 1)
+		V_SAVE(INT16, left);
+		V_SAVE(UINT16, add);
+		V_SAVE(UINT16, fc);
+		V_SAVE(UINT16, addrh);
+		V_SAVE(UINT16, addrl);
+		V_SAVE(UINT16, strth);
+		V_SAVE(UINT16, endh);
+		V_SAVE(UINT16, volacc);
+		V_SAVE(UINT16, incr);
+		V_SAVE(UINT16, tout);
+		V_SAVE(UINT8, strtl);
+		V_SAVE(UINT8, endl);
+		V_SAVE(UINT8, saddr);
+		V_SAVE(UINT8, pan);
+		V_SAVE(UINT8, conf);
+		V_SAVE(UINT8, ctl);
+		V_SAVE(UINT8, vstart);
+		V_SAVE(UINT8, vend);
+		V_SAVE(UINT8, vctl);
+		V_SAVE(UINT8, state);
+#undef V_SAVE
+	}
+	for (i = 0; i < 2; i++) {
+		state_save_register_UINT8 ("ics2115", i, "timer_scale", &ics2115.timer[i].scale, 1);
+		state_save_register_UINT8 ("ics2115", i, "timer_preset", &ics2115.timer[i].preset, 1);
+		state_save_register_double("ics2115", i, "timer_period", &ics2115.timer[i].period, 1);
+	}
+	state_save_register_UINT8("ics2115", 0, "reg", &ics2115.reg, 1);
+	state_save_register_UINT8("ics2115", 0, "osc", &ics2115.osc, 1);
+	state_save_register_UINT8("ics2115", 0, "irq_en", &ics2115.irq_en, 1);
+	state_save_register_UINT8("ics2115", 0, "irq_pend", &ics2115.irq_pend, 1);
+	state_save_register_int  ("ics2115", 0, "irq_on", &ics2115.irq_on);
+	state_save_register_UINT32("ics2115", 0, "ramp", ramp, 32);
+
 	return 0;
 }
 
@@ -543,7 +582,7 @@ void ics2115_sh_stop( void )
 {
 }
 
-READ_HANDLER( ics2115_r )
+READ8_HANDLER( ics2115_r )
 {
 	switch(offset) {
 	case 0: {
@@ -573,7 +612,7 @@ READ_HANDLER( ics2115_r )
 	}
 }
 
-WRITE_HANDLER( ics2115_w )
+WRITE8_HANDLER( ics2115_w )
 {
 	switch(offset) {
 	case 1:

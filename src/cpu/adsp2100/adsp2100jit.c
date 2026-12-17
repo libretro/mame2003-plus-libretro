@@ -60,26 +60,25 @@ static void adsp_jit_scan_loops(void)
 }
 
 /*
-	Data memory through direct pointers: the words the memory map gives as
-	RAM of this CPU (its region), so handlers (latches, control registers,
-	the banked ROM, speedups installed over RAM) are still called. Built
-	once the CPU runs, as the map is complete then.
+	Data memory through direct pointers: the words the data map gives as
+	plain RAM (memory_get_fixed_ptr), so handlers (latches, control
+	registers, the banked ROM, speedups installed over RAM) and the banks a
+	driver switches are still called. Built once the CPU runs, as the map
+	is complete then.
 */
 static int adsp_dm_built;
 
 static void adsp_jit_build_dm(void)
 {
 	int cpunum = cpu_getactivecpu();
-	UINT8 *base = memory_region(REGION_CPU1 + cpunum);
-	size_t len = memory_region_length(REGION_CPU1 + cpunum);
 	UINT32 a;
 
 	for (a = 0; a < 0x4000; a++)
 	{
-		UINT8 *r = (UINT8 *)memory_get_read_ptr(cpunum, ADSP2100_DATA_OFFSET + (a << 1));
-		UINT8 *w = (UINT8 *)memory_get_write_ptr(cpunum, ADSP2100_DATA_OFFSET + (a << 1));
-		adsp_dm_rptr[a] = (r && base && r >= base && r + 2 <= base + len && !((size_t)r & 1)) ? (UINT16 *)r : NULL;
-		adsp_dm_wptr[a] = (w && base && w >= base && w + 2 <= base + len && !((size_t)w & 1)) ? (UINT16 *)w : NULL;
+		UINT8 *r = (UINT8 *)memory_get_fixed_ptr(cpunum, ADDRESS_SPACE_DATA, a << 1, 0);
+		UINT8 *w = (UINT8 *)memory_get_fixed_ptr(cpunum, ADDRESS_SPACE_DATA, a << 1, 1);
+		adsp_dm_rptr[a] = (r && !((size_t)r & 1)) ? (UINT16 *)r : NULL;
+		adsp_dm_wptr[a] = (w && !((size_t)w & 1)) ? (UINT16 *)w : NULL;
 	}
 	adsp_dm_built = 1;
 }
@@ -110,7 +109,7 @@ static void adsp_jit_free_all(void)
 
 /* drops every translation, and finds the loop ends again in program
    memory: only while the ADSP is the active CPU (its program memory is
-   reached through OP_ROM) */
+   reached through opcode_base) */
 static void adsp_jit_flush(void)
 {
 	if (!adsp_jit_code)
@@ -1111,7 +1110,7 @@ static void adsp_jit_run(void)
 	} while (adsp2100_icount > 0);
 }
 
-/* at exit there is no active CPU, and OP_ROM no longer points to the
+/* at exit there is no active CPU, and opcode_base no longer points to the
    program memory of the ADSP: the translations are freed without
    scanning it again */
 static void adsp_jit_exit(void)

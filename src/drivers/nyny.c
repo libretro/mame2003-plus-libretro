@@ -34,6 +34,7 @@ fedcba98
 ****/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "machine/6821pia.h"
 #include "vidhrdw/crtc6845.h"
@@ -51,17 +52,18 @@ unsigned char *nyny_colourram ;
 static unsigned char pia1_ca1 = 0 ;
 static unsigned char dac_volume = 0 ;
 static unsigned char dac_enable = 0 ;
+static unsigned char snd_w = 0;
 
-READ_HANDLER( nyny_videoram0_r );
-WRITE_HANDLER( nyny_videoram0_w );
-READ_HANDLER( nyny_videoram1_r );
-WRITE_HANDLER( nyny_videoram1_w );
+READ8_HANDLER( nyny_videoram0_r );
+WRITE8_HANDLER( nyny_videoram0_w );
+READ8_HANDLER( nyny_videoram1_r );
+WRITE8_HANDLER( nyny_videoram1_w );
 
-READ_HANDLER( nyny_colourram0_r );
-WRITE_HANDLER( nyny_colourram0_w );
-READ_HANDLER( nyny_colourram1_r );
-WRITE_HANDLER( nyny_colourram1_w );
-WRITE_HANDLER( nyny_flipscreen_w ) ;
+READ8_HANDLER( nyny_colourram0_r );
+WRITE8_HANDLER( nyny_colourram0_w );
+READ8_HANDLER( nyny_colourram1_r );
+WRITE8_HANDLER( nyny_colourram1_w );
+WRITE8_HANDLER( nyny_flipscreen_w ) ;
 
 
 
@@ -75,7 +77,7 @@ INTERRUPT_GEN( nyny_interrupt )
 	pia_0_ca1_w(0,input_port_5_r(0)&0x01);
 	pia_0_ca2_w(0,input_port_6_r(0)&0x01);
 
-	cpu_set_irq_line(0, 0, HOLD_LINE);
+	cpunum_set_input_line(0, 0, HOLD_LINE);
 }
 
 /***************************************************************************
@@ -84,29 +86,29 @@ INTERRUPT_GEN( nyny_interrupt )
 
 void cpu0_irq(int state)
 {
-	cpu_set_irq_line(0,M6809_IRQ_LINE,state ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(0,M6809_IRQ_LINE,state ? ASSERT_LINE : CLEAR_LINE);
 }
 
 
-static READ_HANDLER( pia1_ca1_r )
+static READ8_HANDLER( pia1_ca1_r )
 {
 	return pia1_ca1;
 }
 
 
-static WRITE_HANDLER( pia1_porta_w )
+static WRITE8_HANDLER( pia1_porta_w )
 {
 	/* bits 0-7 control a timer (low 8 bits) - is this for a starfield? */
 }
 
-static WRITE_HANDLER( pia1_portb_w )
+static WRITE8_HANDLER( pia1_portb_w )
 {
 	/* bits 0-3 control a timer (high 4 bits) - is this for a starfield? */
 	/* bit 4 enables the starfield? */
 
 	/* bits 5-7 go to the music board */
 	soundlatch2_w(0,(data & 0x60) >> 5);
-	cpu_set_irq_line(2,M6802_IRQ_LINE,(data & 0x80) ? CLEAR_LINE : ASSERT_LINE);
+	cpunum_set_input_line(2,M6802_IRQ_LINE,(data & 0x80) ? CLEAR_LINE : ASSERT_LINE);
 }
 
 static struct pia6821_interface pia0_intf =
@@ -129,18 +131,23 @@ MACHINE_INIT( nyny )
 	pia_config(0, PIA_STANDARD_ORDERING, &pia0_intf);
 	pia_config(1, PIA_ALTERNATE_ORDERING, &pia1_intf);
 	pia_reset();
+
+	state_save_register_UINT8("nyny", 0, "pia1_ca1", &pia1_ca1, 1);
+	state_save_register_UINT8("nyny", 0, "dac_volume", &dac_volume, 1);
+	state_save_register_UINT8("nyny", 0, "dac_enable", &dac_enable, 1);
+	state_save_register_UINT8("nyny", 0, "snd_w", &snd_w, 1);
 }
 
 
 
-WRITE_HANDLER( ay8910_porta_w )
+WRITE8_HANDLER( ay8910_porta_w )
 {
 	/* dac sounds like crap most likely bad implementation */
 	dac_volume = data ;
 	DAC_1_data_w( 0, dac_enable * dac_volume ) ;
 }
 
-WRITE_HANDLER( ay8910_portb_w )
+WRITE8_HANDLER( ay8910_portb_w )
 {
 	int v = (data & 7) << 5 ;
 	DAC_0_data_w( 0, v ) ;
@@ -149,93 +156,61 @@ WRITE_HANDLER( ay8910_portb_w )
 	DAC_1_data_w( 0, dac_enable * dac_volume ) ;
 }
 
-WRITE_HANDLER( shared_w_irq )
+WRITE8_HANDLER( shared_w_irq )
 {
 	soundlatch_w(0,data);
-	cpu_set_irq_line(1,M6802_IRQ_LINE,HOLD_LINE);
+	cpunum_set_input_line(1,M6802_IRQ_LINE,HOLD_LINE);
 }
 
 
-static unsigned char snd_w = 0;
-
-READ_HANDLER( snd_answer_r )
+READ8_HANDLER( snd_answer_r )
 {
 	return snd_w;
 }
 
-WRITE_HANDLER( snd_answer_w )
+WRITE8_HANDLER( snd_answer_w )
 {
 	snd_w = data;
 }
 
 
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x1fff, nyny_videoram0_r }, /* WE1 8k*/
-	{ 0x2000, 0x3fff, nyny_colourram0_r }, /* WE3*/
-	{ 0x4000, 0x5fff, nyny_videoram1_r }, /* WE2*/
-	{ 0x6000, 0x7fff, nyny_colourram1_r }, /* WE4*/
-	{ 0x8000, 0x9fff, MRA_RAM }, /* WE1 8k*/
-	{ 0xa000, 0xa007, MRA_RAM }, /* SRAM*/
-	{ 0xa204, 0xa207, pia_0_r },
-	{ 0xa208, 0xa20b, pia_1_r },
-	{ 0xa300, 0xa300, snd_answer_r },
-	{ 0xa800, 0xbfff, MRA_ROM },
-	{ 0xc000, 0xdfff, MRA_RAM }, /* WE2*/
-	{ 0xe000, 0xffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x1fff, nyny_videoram0_w }, /* WE1*/
-	{ 0x2000, 0x3fff, nyny_colourram0_w }, /* WE3*/
-	{ 0x4000, 0x5fff, nyny_videoram1_w }, /* WE2*/
-	{ 0x6000, 0x7fff, nyny_colourram1_w }, /* WE4*/
-	{ 0x8000, 0x9fff, MWA_RAM }, /* WE1*/
-	{ 0xa000, 0xa007, MWA_RAM, &generic_nvram, &generic_nvram_size }, /* SRAM (coin counter, shown when holding F2)*/
-	{ 0xa204, 0xa207, pia_0_w },
-	{ 0xa208, 0xa20b, pia_1_w },
-	{ 0xa300, 0xa300, shared_w_irq },
-	{ 0xa100, 0xa100, crtc6845_address_w },
-	{ 0xa101, 0xa101, crtc6845_register_w },
-	{ 0xa800, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xdfff, MWA_RAM }, /* WE2*/
-	{ 0xe000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(nyny_videoram0_r, nyny_videoram0_w)	/* WE1 8k*/ /* WE1*/
+	AM_RANGE(0x2000, 0x3fff) AM_READWRITE(nyny_colourram0_r, nyny_colourram0_w)	/* WE3*/
+	AM_RANGE(0x4000, 0x5fff) AM_READWRITE(nyny_videoram1_r, nyny_videoram1_w)	/* WE2*/
+	AM_RANGE(0x6000, 0x7fff) AM_READWRITE(nyny_colourram1_r, nyny_colourram1_w)	/* WE4*/
+	AM_RANGE(0x8000, 0x9fff) AM_RAM	/* WE1 8k*/ /* WE1*/
+	AM_RANGE(0xa000, 0xa007) AM_RAM AM_BASE(&generic_nvram) AM_SIZE(&generic_nvram_size)	/* SRAM*/ /* SRAM (coin counter, shown when holding F2)*/
+	AM_RANGE(0xa204, 0xa207) AM_READWRITE(pia_0_r, pia_0_w)
+	AM_RANGE(0xa208, 0xa20b) AM_READWRITE(pia_1_r, pia_1_w)
+	AM_RANGE(0xa300, 0xa300) AM_READWRITE(snd_answer_r, shared_w_irq)
+	AM_RANGE(0xa100, 0xa100) AM_WRITE(crtc6845_address_w)
+	AM_RANGE(0xa101, 0xa101) AM_WRITE(crtc6845_register_w)
+	AM_RANGE(0xa800, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xdfff) AM_RAM	/* WE2*/
+	AM_RANGE(0xe000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x007f, MRA_RAM },
-	{ 0x9001, 0x9001, soundlatch_r },
-	{ 0xa000, 0xa001, input_port_4_r },
-	{ 0xb000, 0xb000, AY8910_read_port_0_r },
-	{ 0xb002, 0xb002, AY8910_read_port_1_r },
-	{ 0xd000, 0xffff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x007f) AM_RAM
+	AM_RANGE(0x9001, 0x9001) AM_READWRITE(soundlatch_r, snd_answer_w)
+	AM_RANGE(0xa000, 0xa001) AM_READ(input_port_4_r)
+	AM_RANGE(0xb000, 0xb000) AM_READWRITE(AY8910_read_port_0_r, AY8910_write_port_0_w)
+	AM_RANGE(0xb001, 0xb001) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0xb002, 0xb002) AM_READWRITE(AY8910_read_port_1_r, AY8910_write_port_1_w)
+	AM_RANGE(0xb003, 0xb003) AM_WRITE(AY8910_control_port_1_w)
+	AM_RANGE(0xd000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0x007f, MWA_RAM },
-	{ 0x9001, 0x9001, snd_answer_w },
-	{ 0xb000, 0xb000, AY8910_write_port_0_w },
-	{ 0xb001, 0xb001, AY8910_control_port_0_w },
-	{ 0xb002, 0xb002, AY8910_write_port_1_w },
-	{ 0xb003, 0xb003, AY8910_control_port_1_w },
-	{ 0xd000, 0xffff, MWA_ROM },
-MEMORY_END
-
-static MEMORY_READ_START( sound2_readmem )
-	{ 0x0000, 0x007f, MRA_RAM },
-	{ 0x9000, 0x9000, soundlatch2_r },
-	{ 0xa000, 0xa000, AY8910_read_port_2_r },
-	{ 0xf800, 0xffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( sound2_writemem )
-	{ 0x0000, 0x007f, MWA_RAM },
-	{ 0xa000, 0xa000, AY8910_write_port_2_w },
-	{ 0xa001, 0xa001, AY8910_control_port_2_w },
-	{ 0xf800, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( sound2_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x007f) AM_RAM
+	AM_RANGE(0x9000, 0x9000) AM_READ(soundlatch2_r)
+	AM_RANGE(0xa000, 0xa000) AM_READWRITE(AY8910_read_port_2_r, AY8910_write_port_2_w)
+	AM_RANGE(0xa001, 0xa001) AM_WRITE(AY8910_control_port_2_w)
+	AM_RANGE(0xf800, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
 
 
@@ -342,14 +317,14 @@ static MACHINE_DRIVER_START( nyny )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6809, 1400000)	/* 1.40 MHz */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(nyny_interrupt,2) /* game doesn't use video based irqs it's polling based */
 
 	MDRV_CPU_ADD(M6802,4000000/4)	/* 1 MHz */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 
 	MDRV_CPU_ADD(M6802,4000000/4)	/* 1 MHz */
-	MDRV_CPU_MEMORY(sound2_readmem,sound2_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound2_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(50)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)

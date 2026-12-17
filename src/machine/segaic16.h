@@ -21,6 +21,8 @@ WRITE16_HANDLER( segaic16_divide_0_w );
 WRITE16_HANDLER( segaic16_divide_1_w );
 WRITE16_HANDLER( segaic16_divide_2_w );
 
+void segaic16_chips_register_state(void);
+
 /* compare/timer chip */
 void segaic16_compare_timer_init(int which, void (*sound_write_callback)(data8_t), void (*timer_ack_callback)(void));
 int segaic16_compare_timer_clock(int which);

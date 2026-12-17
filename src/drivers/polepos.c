@@ -223,8 +223,8 @@ Notes:
 /* from sndhrdw */
 int polepos_sh_start(const struct MachineSound *msound);
 void polepos_sh_stop(void);
-WRITE_HANDLER( polepos_engine_sound_lsb_w );
-WRITE_HANDLER( polepos_engine_sound_msb_w );
+WRITE8_HANDLER( polepos_engine_sound_lsb_w );
+WRITE8_HANDLER( polepos_engine_sound_msb_w );
 
 /* from vidhrdw */
 extern data16_t *polepos_view16_memory;
@@ -240,20 +240,20 @@ WRITE16_HANDLER( polepos_view16_w );
 WRITE16_HANDLER( polepos_road16_w );
 WRITE16_HANDLER( polepos_alpha16_w );
 WRITE16_HANDLER( polepos_sprite16_w );
-WRITE_HANDLER( polepos_view_w );
-WRITE_HANDLER( polepos_road_w );
-WRITE_HANDLER( polepos_alpha_w );
-WRITE_HANDLER( polepos_sprite_w );
-WRITE_HANDLER( polepos_chacl_w );
+WRITE8_HANDLER( polepos_view_w );
+WRITE8_HANDLER( polepos_road_w );
+WRITE8_HANDLER( polepos_alpha_w );
+WRITE8_HANDLER( polepos_sprite_w );
+WRITE8_HANDLER( polepos_chacl_w );
 
 READ16_HANDLER( polepos_view16_r );
 READ16_HANDLER( polepos_road16_r );
 READ16_HANDLER( polepos_alpha16_r );
 READ16_HANDLER( polepos_sprite16_r );
-READ_HANDLER( polepos_view_r );
-READ_HANDLER( polepos_road_r );
-READ_HANDLER( polepos_alpha_r );
-READ_HANDLER( polepos_sprite_r );
+READ8_HANDLER( polepos_view_r );
+READ8_HANDLER( polepos_road_r );
+READ8_HANDLER( polepos_alpha_r );
+READ8_HANDLER( polepos_sprite_r );
 WRITE16_HANDLER( polepos_view16_hscroll_w );
 WRITE16_HANDLER( polepos_road16_vscroll_w );
 
@@ -293,12 +293,12 @@ static int adc_input;
 static int auto_start_mask;
 
 
-static READ_HANDLER( polepos_adc_r )
+static READ8_HANDLER( polepos_adc_r )
 {
 	return readinputport(3 + adc_input);
 }
 
-static READ_HANDLER( polepos_ready_r )
+static READ8_HANDLER( polepos_ready_r )
 {
 	int ret = 0xff;
 
@@ -311,7 +311,7 @@ static READ_HANDLER( polepos_ready_r )
 }
 
 
-static WRITE_HANDLER( polepos_latch_w )
+static WRITE8_HANDLER( polepos_latch_w )
 {
 	int bit = data & 1;
 
@@ -320,7 +320,7 @@ static WRITE_HANDLER( polepos_latch_w )
 		case 0x00:	/* IRQON */
 			cpu_interrupt_enable(0,bit);
 			if (!bit)
-				cpu_set_irq_line(0, 0, CLEAR_LINE);
+				cpunum_set_input_line(0, 0, CLEAR_LINE);
 			break;
 
 		case 0x01:	/* IOSEL */
@@ -341,11 +341,11 @@ static WRITE_HANDLER( polepos_latch_w )
 			break;
 
 		case 0x04:	/* RESB */
-			cpu_set_reset_line(1,bit ? CLEAR_LINE : ASSERT_LINE);
+			cpunum_set_input_line(1, INPUT_LINE_RESET, bit ? CLEAR_LINE : ASSERT_LINE);
 			break;
 
 		case 0x05:	/* RESA */
-			cpu_set_reset_line(2,bit ? CLEAR_LINE : ASSERT_LINE);
+			cpunum_set_input_line(2, INPUT_LINE_RESET, bit ? CLEAR_LINE : ASSERT_LINE);
 			break;
 
 		case 0x06:	/* SB0 */
@@ -366,19 +366,19 @@ static WRITE16_HANDLER( polepos_z8002_nvi_enable_w )
 
 	cpu_interrupt_enable(which,data);
 	if (!data)
-		cpu_set_irq_line(which, 0, CLEAR_LINE);
+		cpunum_set_input_line(which, 0, CLEAR_LINE);
 }
 
 
-static READ_HANDLER( in0_l )	{ return readinputport(0) & auto_start_mask; }	/* fire and start buttons */
-static READ_HANDLER( in0_h )	{ return readinputport(0) >> 4; }	/* coins */
-static READ_HANDLER( dipA_l )	{ return readinputport(1); }		/* dips A */
-static READ_HANDLER( dipA_h )	{ return readinputport(1) >> 4; }	/* dips A */
-static READ_HANDLER( dipB_l )	{ return readinputport(2); }		/* dips B */
-static READ_HANDLER( dipB_h )	{ return readinputport(2) >> 4; }	/* dips B */
-static READ_HANDLER( in1_l )	{ return readinputport(5); }		/* wheel */
-static READ_HANDLER( in1_h )	{ return readinputport(5) >> 4; }	/* wheel */
-static WRITE_HANDLER( out_0 )
+static READ8_HANDLER( in0_l )	{ return readinputport(0) & auto_start_mask; }	/* fire and start buttons */
+static READ8_HANDLER( in0_h )	{ return readinputport(0) >> 4; }	/* coins */
+static READ8_HANDLER( dipA_l )	{ return readinputport(1); }		/* dips A */
+static READ8_HANDLER( dipA_h )	{ return readinputport(1) >> 4; }	/* dips A */
+static READ8_HANDLER( dipB_l )	{ return readinputport(2); }		/* dips B */
+static READ8_HANDLER( dipB_h )	{ return readinputport(2) >> 4; }	/* dips B */
+static READ8_HANDLER( in1_l )	{ return readinputport(5); }		/* wheel */
+static READ8_HANDLER( in1_h )	{ return readinputport(5) >> 4; }	/* wheel */
+static WRITE8_HANDLER( out_0 )
 {
 /* no start lamps in pole position */
 /*	set_led_status(1,data & 1); */
@@ -386,7 +386,7 @@ static WRITE_HANDLER( out_0 )
 	coin_counter_w(1,~data & 4);
 	coin_counter_w(0,~data & 8);
 }
-static WRITE_HANDLER( out_1 )
+static WRITE8_HANDLER( out_1 )
 {
 	coin_lockout_global_w(data & 1);
 }
@@ -419,8 +419,8 @@ static MACHINE_INIT( polepos )
 		NAMCOIO_54XX, NULL);
 
 	/* set the interrupt vectors (this shouldn't be needed) */
-	cpu_irq_line_vector_w(1, 0, Z8000_NVI);
-	cpu_irq_line_vector_w(2, 0, Z8000_NVI);
+	cpunum_set_input_line_vector(1, 0, Z8000_NVI);
+	cpunum_set_input_line_vector(2, 0, Z8000_NVI);
 }
 
 
@@ -429,65 +429,46 @@ static MACHINE_INIT( polepos )
  * CPU memory structures
  *********************************************************************/
 
-static MEMORY_READ_START( z80_readmem )
-    { 0x0000, 0x2fff, MRA_ROM },
-	{ 0x3000, 0x37ff, MRA_RAM },	                    /* Battery Backup */
-	{ 0x4000, 0x47ff, polepos_sprite_r },				/* Motion Object */
-	{ 0x4800, 0x4bff, polepos_road_r }, 				/* Road Memory */
-	{ 0x4c00, 0x4fff, polepos_alpha_r },				/* Alphanumeric (char ram) */
-    { 0x5000, 0x57ff, polepos_view_r }, 				/* Background Memory */
-	{ 0x8000, 0x83ff, MRA_RAM },						/* Sound Memory */
-	{ 0x9000, 0x90ff, namco_06xx_0_data_r },
-	{ 0x9100, 0x9100, namco_06xx_0_ctrl_r },
-	{ 0xa000, 0xa000, polepos_ready_r },				/* READY */
-MEMORY_END
+static ADDRESS_MAP_START( z80_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x2fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+    AM_RANGE(0x3000, 0x37ff) AM_RAM AM_BASE(&generic_nvram) AM_SIZE(&generic_nvram_size)	/* Battery Backup */
+    AM_RANGE(0x4000, 0x47ff) AM_READWRITE(polepos_sprite_r, polepos_sprite_w)	/* Motion Object */
+    AM_RANGE(0x4800, 0x4bff) AM_READWRITE(polepos_road_r, polepos_road_w)	/* Road Memory */
+    AM_RANGE(0x4c00, 0x4fff) AM_READWRITE(polepos_alpha_r, polepos_alpha_w)	/* Alphanumeric (char ram) */
+    AM_RANGE(0x5000, 0x57ff) AM_READWRITE(polepos_view_r, polepos_view_w)	/* Background Memory */
+	AM_RANGE(0x8000, 0x83ff) AM_READ(MRA8_RAM)						/* Sound Memory */
+	AM_RANGE(0x8000, 0x83bf) AM_WRITE(MWA8_RAM)						/* Sound Memory */
+	AM_RANGE(0x83c0, 0x83ff) AM_WRITE(polepos_sound_w) AM_BASE(&polepos_soundregs) /* Sound data */
+    AM_RANGE(0x9000, 0x90ff) AM_READWRITE(namco_06xx_0_data_r, namco_06xx_0_data_w)
+    AM_RANGE(0x9100, 0x9100) AM_READWRITE(namco_06xx_0_ctrl_r, namco_06xx_0_ctrl_w)
+	AM_RANGE(0xa000, 0xa000) AM_READ(polepos_ready_r)				/* READY */
+	AM_RANGE(0xa000, 0xa007) AM_WRITE(polepos_latch_w)				/* misc latches */
+	AM_RANGE(0xa100, 0xa100) AM_WRITE(watchdog_reset_w)				/* Watchdog */
+	AM_RANGE(0xa200, 0xa200) AM_WRITE(polepos_engine_sound_lsb_w) 	/* Car Sound ( Lower Nibble ) */
+	AM_RANGE(0xa300, 0xa300) AM_WRITE(polepos_engine_sound_msb_w)	/* Car Sound ( Upper Nibble ) */
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( z80_writemem )
-    { 0x0000, 0x2fff, MWA_ROM },
-	{ 0x3000, 0x37ff, MWA_RAM, &generic_nvram, &generic_nvram_size },	/* Battery Backup */
-	{ 0x4000, 0x47ff, polepos_sprite_w },				/* Motion Object */
-	{ 0x4800, 0x4bff, polepos_road_w },				/* Road Memory */
-	{ 0x4c00, 0x4fff, polepos_alpha_w },				/* Alphanumeric (char ram) */
-	{ 0x5000, 0x57ff, polepos_view_w },				/* Background Memory */
-	{ 0x8000, 0x83bf, MWA_RAM },						/* Sound Memory */
-	{ 0x83c0, 0x83ff, polepos_sound_w, &polepos_soundregs }, /* Sound data */
-	{ 0x9000, 0x90ff, namco_06xx_0_data_w },
-	{ 0x9100, 0x9100, namco_06xx_0_ctrl_w },
-	{ 0xa000, 0xa007, polepos_latch_w },				/* misc latches */
-	{ 0xa100, 0xa100, watchdog_reset_w },				/* Watchdog */
-	{ 0xa200, 0xa200, polepos_engine_sound_lsb_w }, 	/* Car Sound ( Lower Nibble ) */
-	{ 0xa300, 0xa300, polepos_engine_sound_msb_w },	/* Car Sound ( Upper Nibble ) */
-MEMORY_END
-
-static PORT_READ_START( z80_readport )
-    { 0x00, 0x00, polepos_adc_r },
-PORT_END
-
-static PORT_WRITE_START( z80_writeport )
-    { 0x00, 0x00, MWA_NOP },
-PORT_END
+static ADDRESS_MAP_START( z80_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+    AM_RANGE(0x00, 0x00) AM_READWRITE(polepos_adc_r, MWA8_NOP)
+ADDRESS_MAP_END
 
 
 /* the same memory map is used by both Z8002 CPUs; all RAM areas are shared */
-static MEMORY_READ16_START( z8002_readmem )
-    { 0x0000, 0x7fff, MRA16_ROM },
-	{ 0x8000, 0x8fff, polepos_sprite16_r },	/* Motion Object */
-	{ 0x9000, 0x97ff, polepos_road16_r },		/* Road Memory */
-	{ 0x9800, 0x9fff, polepos_alpha16_r }, 	/* Alphanumeric (char ram) */
-	{ 0xa000, 0xafff, polepos_view16_r },		/* Background memory */
-MEMORY_END
 
 /* the same memory map is used by both Z8002 CPUs; all RAM areas are shared */
-static MEMORY_WRITE16_START( z8002_writemem )
-        { 0x6000, 0x6003, polepos_z8002_nvi_enable_w },	/* NVI enable - *NOT* shared by the two CPUs */
-        { 0x0000, 0x7fff, MWA16_ROM },
-	{ 0x8000, 0x8fff, polepos_sprite16_w, &polepos_sprite16_memory },	/* Motion Object */
-	{ 0x9000, 0x97ff, polepos_road16_w, &polepos_road16_memory },	/* Road Memory */
-	{ 0x9800, 0x9fff, polepos_alpha16_w, &polepos_alpha16_memory },	/* Alphanumeric (char ram) */
-	{ 0xa000, 0xafff, polepos_view16_w, &polepos_view16_memory },	/* Background memory */
-	{ 0xc000, 0xc001, polepos_view16_hscroll_w },					/* Background horz scroll position */
-	{ 0xc100, 0xc101, polepos_road16_vscroll_w },						/* Road vertical position */
-MEMORY_END
+static ADDRESS_MAP_START( z8002_map, ADDRESS_SPACE_PROGRAM, 16 )
+        AM_RANGE(0x6000, 0x6003) AM_WRITE(polepos_z8002_nvi_enable_w)	/* NVI enable - *NOT* shared by the two CPUs */
+    AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+    AM_RANGE(0x8000, 0x8fff) AM_READWRITE(polepos_sprite16_r, polepos_sprite16_w) AM_BASE(&polepos_sprite16_memory)	/* Motion Object */
+    AM_RANGE(0x9000, 0x97ff) AM_READWRITE(polepos_road16_r, polepos_road16_w) AM_BASE(&polepos_road16_memory)	/* Road Memory */
+    AM_RANGE(0x9800, 0x9fff) AM_READWRITE(polepos_alpha16_r, polepos_alpha16_w) AM_BASE(&polepos_alpha16_memory)	/* Alphanumeric (char ram) */
+    AM_RANGE(0xa000, 0xafff) AM_READWRITE(polepos_view16_r, polepos_view16_w) AM_BASE(&polepos_view16_memory)	/* Background memory */
+	AM_RANGE(0xc000, 0xc001) AM_WRITE(polepos_view16_hscroll_w)					/* Background horz scroll position */
+	AM_RANGE(0xc100, 0xc101) AM_WRITE(polepos_road16_vscroll_w)						/* Road vertical position */
+        AM_RANGE(0xb000, 0xbfff) AM_WRITE(MWA16_RAM)
+        AM_RANGE(0xc102, 0xffff) AM_WRITE(MWA16_RAM)
+ADDRESS_MAP_END
 
 
 
@@ -835,16 +816,16 @@ static MACHINE_DRIVER_START( polepos )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 24576000/8)	/* 3.072 MHz */
-	MDRV_CPU_MEMORY(z80_readmem,z80_writemem)
-	MDRV_CPU_PORTS(z80_readport,z80_writeport)
+	MDRV_CPU_PROGRAM_MAP(z80_map, 0)
+	MDRV_CPU_IO_MAP(z80_portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_assert,2)	/* 64V */
 
 	MDRV_CPU_ADD(Z8000, 24576000/8)	/* 3.072 MHz */
-	MDRV_CPU_MEMORY(z8002_readmem,z8002_writemem)
+	MDRV_CPU_PROGRAM_MAP(z8002_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_assert,1)
 
 	MDRV_CPU_ADD(Z8000, 24576000/8)	/* 3.072 MHz */
-	MDRV_CPU_MEMORY(z8002_readmem,z8002_writemem)
+	MDRV_CPU_PROGRAM_MAP(z8002_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_assert,1)
 
 	MDRV_FRAMES_PER_SECOND(60.606060)
@@ -2324,7 +2305,7 @@ ROM_END
 static DRIVER_INIT( polepos2 )
 {
 	/* note that the bootleg version doesn't need this custom IC; it has a hacked ROM in its place */
-	install_mem_read16_handler(1, 0x4000, 0x5fff, polepos2_ic25_r);
+	memory_install_read16_handler(1, ADDRESS_SPACE_PROGRAM, 0x4000, 0x5fff, 0, 0, polepos2_ic25_r);
 }
 
 

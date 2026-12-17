@@ -41,6 +41,7 @@ a small kid and even with a dog! And remember, Winners don't use Drugs ;)
 */
 
 #include "driver.h"
+#include "state.h"
 
 
 #define oki_time_base 0x08
@@ -49,6 +50,14 @@ static int sslam_sound;
 static int sslam_melody;
 static int sslam_melody_loop;
 static int sslam_snd_bank;
+
+void sslam_driver_register_state(void)
+{
+	state_save_register_int("sslam", 0, "sound", &sslam_sound);
+	state_save_register_int("sslam", 0, "melody", &sslam_melody);
+	state_save_register_int("sslam", 0, "melody_loop", &sslam_melody_loop);
+	state_save_register_int("sslam", 0, "snd_bank", &sslam_snd_bank);
+}
 data16_t *sslam_bg_tileram, *sslam_tx_tileram, *sslam_md_tileram;
 data16_t *sslam_spriteram, *sslam_regs;
 
@@ -334,40 +343,28 @@ static INTERRUPT_GEN( sslam_interrupt )
 
 /* these will need verifying .. the game writes all over the place ... */
 
-static MEMORY_READ16_START( sslam_readmem )
-    { 0x000400, 0x07ffff, MRA16_RAM },
-	{ 0x100000, 0x103fff, MRA16_RAM },
-	{ 0x104000, 0x107fff, MRA16_RAM },
-	{ 0x108000, 0x10ffff, MRA16_RAM },
-	{ 0x110000, 0x11000b, MRA16_RAM },
-	{ 0x280000, 0x280fff, MRA16_RAM },
-	{ 0x201000, 0x220fff, MRA16_RAM },
-	{ 0x300010, 0x300011, input_port_0_word_r },
-	{ 0x300012, 0x300013, input_port_1_word_r },
-	{ 0x300014, 0x300015, input_port_2_word_r },
-	{ 0x300016, 0x300017, input_port_3_word_r },
-	{ 0x300018, 0x300019, input_port_4_word_r },
-	{ 0x30001a, 0x30001b, input_port_5_word_r },
-	{ 0x30001c, 0x30001d, input_port_6_word_r },
-	{ 0xf00000, 0xffffff, MRA16_RAM	}, /* Main RAM */
-	{ 0x000000, 0xffffff, MRA16_ROM }, /* I don't honestly know where the rom is mirrored .. so all unmapped reads / writes go to rom */
-MEMORY_END
-
-static MEMORY_WRITE16_START( sslam_writemem )
-    { 0x000400, 0x07ffff, MWA16_RAM },
-	{ 0x100000, 0x103fff, sslam_bg_tileram_w, &sslam_bg_tileram },
-	{ 0x104000, 0x107fff, sslam_md_tileram_w, &sslam_md_tileram },
-	{ 0x108000, 0x10ffff, sslam_tx_tileram_w, &sslam_tx_tileram },
-	{ 0x110000, 0x11000b, MWA16_RAM, &sslam_regs },
-	{ 0x11000c, 0x11000d, MWA16_NOP },
-	{ 0x200000, 0x200001, MWA16_NOP },
-	{ 0x280000, 0x280fff, bigtwin_paletteram_w, &paletteram16 },
-	{ 0x201000, 0x220fff, MWA16_RAM, &sslam_spriteram}, /* probably not all of it .. */
-	{ 0x304000, 0x304001, MWA16_NOP },
-	{ 0x30001e, 0x30001f, sslam_snd_w },
-	{ 0xf00000, 0xffffff, MWA16_RAM	}, /* Main RAM */
-	{ 0x000000, 0xffffff, MWA16_ROM }, /* I don't honestly know where the rom is mirrored .. so all unmapped reads / writes go to rom */
-MEMORY_END
+static ADDRESS_MAP_START( sslam_map, ADDRESS_SPACE_PROGRAM, 16 )
+    AM_RANGE(0x000400, 0x07ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+    AM_RANGE(0x100000, 0x103fff) AM_READWRITE(MRA16_RAM, sslam_bg_tileram_w) AM_BASE(&sslam_bg_tileram)
+    AM_RANGE(0x104000, 0x107fff) AM_READWRITE(MRA16_RAM, sslam_md_tileram_w) AM_BASE(&sslam_md_tileram)
+    AM_RANGE(0x108000, 0x10ffff) AM_READWRITE(MRA16_RAM, sslam_tx_tileram_w) AM_BASE(&sslam_tx_tileram)
+    AM_RANGE(0x110000, 0x11000b) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&sslam_regs)
+	AM_RANGE(0x11000c, 0x11000d) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0x200000, 0x200001) AM_WRITE(MWA16_NOP)
+    AM_RANGE(0x280000, 0x280fff) AM_READWRITE(MRA16_RAM, bigtwin_paletteram_w) AM_BASE(&paletteram16)
+    AM_RANGE(0x201000, 0x220fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&sslam_spriteram)	/* probably not all of it .. */
+	AM_RANGE(0x300010, 0x300011) AM_READ(input_port_0_word_r)
+	AM_RANGE(0x300012, 0x300013) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x300014, 0x300015) AM_READ(input_port_2_word_r)
+	AM_RANGE(0x300016, 0x300017) AM_READ(input_port_3_word_r)
+	AM_RANGE(0x300018, 0x300019) AM_READ(input_port_4_word_r)
+	AM_RANGE(0x30001a, 0x30001b) AM_READ(input_port_5_word_r)
+	AM_RANGE(0x30001c, 0x30001d) AM_READ(input_port_6_word_r)
+	AM_RANGE(0x304000, 0x304001) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0x30001e, 0x30001f) AM_WRITE(sslam_snd_w)
+    AM_RANGE(0xf00000, 0xffffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Main RAM */
+    AM_RANGE(0x000000, 0xffffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* I don't honestly know where the rom is mirrored .. so all unmapped reads / writes go to rom */
+ADDRESS_MAP_END
 
 /* Input Ports */
 
@@ -522,7 +519,7 @@ static MACHINE_DRIVER_START( sslam )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 12000000)	/* 12 MHz */
-	MDRV_CPU_MEMORY(sslam_readmem, sslam_writemem)
+	MDRV_CPU_PROGRAM_MAP(sslam_map, 0)
 	MDRV_CPU_VBLANK_INT(irq2_line_hold,1)
 	MDRV_CPU_PERIODIC_INT(sslam_interrupt, 240)
 

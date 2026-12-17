@@ -120,7 +120,7 @@ void IremGA20_update( int param, INT16 **buffer, int length )
 }
 /*ZT*/
 
-WRITE_HANDLER( IremGA20_w )
+WRITE8_HANDLER( IremGA20_w )
 {
 	int channel;
 
@@ -168,7 +168,7 @@ WRITE_HANDLER( IremGA20_w )
 	}
 }
 
-READ_HANDLER( IremGA20_r )
+READ8_HANDLER( IremGA20_r )
 {
 	int channel;
 
@@ -249,7 +249,8 @@ int IremGA20_sh_start(const struct MachineSound *msound)
 			0, IremGA20_update );
 
 	state_save_register_UINT8("sound", 0, "IremGA20_channel", (UINT8*) IremGA20_channel, sizeof(IremGA20_channel));
-	state_save_register_UINT8("sound", 0, "IremGA20_chip",    (UINT8*) &IremGA20_chip,   sizeof(IremGA20_chip));
+	state_save_register_INT32("sound", 0, "IremGA20_mode", &IremGA20_chip.mode, 1);
+	state_save_register_INT32("sound", 0, "IremGA20_regs", IremGA20_chip.regs, 0x40);
 
 	return 0;
 }

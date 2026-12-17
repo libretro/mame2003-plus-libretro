@@ -104,7 +104,7 @@ void LFO_Init(void)
 	}
 }
 
-static INLINE signed int PLFO_Step(struct _LFO *LFO)
+INLINE signed int PLFO_Step(struct _LFO *LFO)
 {
 	int p;
     LFO->phase+=LFO->phase_step;    
@@ -116,7 +116,7 @@ static INLINE signed int PLFO_Step(struct _LFO *LFO)
 	return p<<(SHIFT-LFO_SHIFT);
 }
 
-static INLINE signed int ALFO_Step(struct _LFO *LFO)
+INLINE signed int ALFO_Step(struct _LFO *LFO)
 {
 	int p;
     LFO->phase+=LFO->phase_step;    

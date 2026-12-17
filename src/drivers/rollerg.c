@@ -23,7 +23,7 @@ VIDEO_UPDATE( rollerg );
 
 static int readzoomroms;
 
-static WRITE_HANDLER( rollerg_0010_w )
+static WRITE8_HANDLER( rollerg_0010_w )
 {
 log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: write %02x to 0010\n",activecpu_get_pc(),data);
 
@@ -40,13 +40,13 @@ log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: write %02x to 0010\n",activecpu_get_pc(),d
 	/* other bits unknown */
 }
 
-static READ_HANDLER( rollerg_K051316_r )
+static READ8_HANDLER( rollerg_K051316_r )
 {
 	if (readzoomroms) return K051316_rom_0_r(offset);
 	else return K051316_0_r(offset);
 }
 
-static READ_HANDLER( rollerg_sound_r )
+static READ8_HANDLER( rollerg_sound_r )
 {
 	/* If the sound CPU is running, read the status, otherwise
 	   just make it pass the test */
@@ -54,75 +54,59 @@ static READ_HANDLER( rollerg_sound_r )
 	else return 0x00;
 }
 
-static WRITE_HANDLER( soundirq_w )
+static WRITE8_HANDLER( soundirq_w )
 {
-	cpu_set_irq_line_and_vector(1,0,HOLD_LINE,0xff);
+	cpunum_set_input_line_and_vector(1,0,HOLD_LINE,0xff);
 }
 
 static void nmi_callback(int param)
 {
-	cpu_set_nmi_line(1,ASSERT_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_NMI, ASSERT_LINE);
 }
 
-static WRITE_HANDLER( sound_arm_nmi_w )
+static WRITE8_HANDLER( sound_arm_nmi_w )
 {
-	cpu_set_nmi_line(1,CLEAR_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_NMI, CLEAR_LINE);
 	timer_set(TIME_IN_USEC(50),0,nmi_callback);	/* kludge until the K053260 is emulated correctly */
 }
 
-static READ_HANDLER( pip_r )
+static READ8_HANDLER( pip_r )
 {
 	return 0x7f;
 }
 
-static MEMORY_READ_START( readmem )
-	{ 0x0020, 0x0020, watchdog_reset_r },
-	{ 0x0030, 0x0031, rollerg_sound_r },	/* K053260 */
-	{ 0x0050, 0x0050, input_port_0_r },
-	{ 0x0051, 0x0051, input_port_1_r },
-	{ 0x0052, 0x0052, input_port_4_r },
-	{ 0x0053, 0x0053, input_port_2_r },
-	{ 0x0060, 0x0060, input_port_3_r },
-	{ 0x0061, 0x0061, pip_r },				/* ????? */
-	{ 0x0300, 0x030f, K053244_r },
-	{ 0x0800, 0x0fff, rollerg_K051316_r },
-	{ 0x1000, 0x17ff, K053245_r },
-	{ 0x1800, 0x1fff, paletteram_r },
-	{ 0x2000, 0x3aff, MRA_RAM },
-	{ 0x4000, 0x7fff, MRA_BANK1 },
-	{ 0x8000, 0xffff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0010, 0x0010) AM_WRITE(rollerg_0010_w)
+	AM_RANGE(0x0020, 0x0020) AM_READWRITE(watchdog_reset_r, watchdog_reset_w)
+	AM_RANGE(0x0030, 0x0031) AM_READWRITE(rollerg_sound_r, K053260_0_w)	/* K053260 */
+	AM_RANGE(0x0040, 0x0040) AM_WRITE(soundirq_w)
+	AM_RANGE(0x0050, 0x0050) AM_READ(input_port_0_r)
+	AM_RANGE(0x0051, 0x0051) AM_READ(input_port_1_r)
+	AM_RANGE(0x0052, 0x0052) AM_READ(input_port_4_r)
+	AM_RANGE(0x0053, 0x0053) AM_READ(input_port_2_r)
+	AM_RANGE(0x0060, 0x0060) AM_READ(input_port_3_r)
+	AM_RANGE(0x0061, 0x0061) AM_READ(pip_r)				/* ????? */
+	AM_RANGE(0x0100, 0x010f) AM_WRITE(MWA8_NOP)	/* 053252? */
+	AM_RANGE(0x0200, 0x020f) AM_WRITE(K051316_ctrl_0_w)
+	AM_RANGE(0x0300, 0x030f) AM_READWRITE(K053244_r, K053244_w)
+	AM_RANGE(0x0800, 0x0fff) AM_READWRITE(rollerg_K051316_r, K051316_0_w)
+	AM_RANGE(0x1000, 0x17ff) AM_READWRITE(K053245_r, K053245_w)
+	AM_RANGE(0x1800, 0x1fff) AM_READWRITE(paletteram_r, paletteram_xBBBBBGGGGGRRRRR_swap_w) AM_BASE(&paletteram)
+	AM_RANGE(0x2000, 0x3aff) AM_RAM
+	AM_RANGE(0x4000, 0x7fff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0x4000, 0xffff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xffff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0x000f) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0010, 0x0010, rollerg_0010_w },
-	{ 0x0020, 0x0020, watchdog_reset_w },
-	{ 0x0030, 0x0031, K053260_0_w },
-	{ 0x0040, 0x0040, soundirq_w },
-	{ 0x0100, 0x010f, MWA_NOP },	/* 053252? */
-	{ 0x0200, 0x020f, K051316_ctrl_0_w },
-	{ 0x0300, 0x030f, K053244_w },
-	{ 0x0800, 0x0fff, K051316_0_w },
-	{ 0x1000, 0x17ff, K053245_w },
-	{ 0x1800, 0x1fff, paletteram_xBBBBBGGGGGRRRRR_swap_w, &paletteram },
-	{ 0x2000, 0x3aff, MWA_RAM },
-	{ 0x4000, 0xffff, MWA_ROM },
-MEMORY_END
-
-static MEMORY_READ_START( readmem_sound )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0xa000, 0xa02f, K053260_0_r },
-	{ 0xc000, 0xc000, YM3812_status_port_0_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem_sound )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-	{ 0xa000, 0xa02f, K053260_0_w },
-	{ 0xc000, 0xc000, YM3812_control_port_0_w },
-	{ 0xc001, 0xc001, YM3812_write_port_0_w },
-	{ 0xfc00, 0xfc00, sound_arm_nmi_w },
-MEMORY_END
+static ADDRESS_MAP_START( map_sound, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM
+	AM_RANGE(0xa000, 0xa02f) AM_READWRITE(K053260_0_r, K053260_0_w)
+	AM_RANGE(0xc000, 0xc000) AM_READWRITE(YM3812_status_port_0_r, YM3812_control_port_0_w)
+	AM_RANGE(0xc001, 0xc001) AM_WRITE(YM3812_write_port_0_w)
+	AM_RANGE(0xfc00, 0xfc00) AM_WRITE(sound_arm_nmi_w)
+ADDRESS_MAP_END
 
 
 /***************************************************************************
@@ -257,12 +241,12 @@ static MACHINE_DRIVER_START( rollerg )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(KONAMI, 3000000)		/* ? */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(readmem_sound,writemem_sound)
+	MDRV_CPU_PROGRAM_MAP(map_sound, 0)
 								/* NMIs are generated by the 053260 */
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -340,18 +324,14 @@ ROM_END
 
 static void rollerg_banking( int lines )
 {
-	unsigned char *RAM = memory_region(REGION_CPU1);
-	int offs = 0;
-
-
-	offs = 0x10000 + ((lines & 0x07) * 0x4000);
-	if (offs >= 0x28000) offs -= 0x20000;
-	cpu_setbank(1,&RAM[offs]);
+	memory_set_bank(1, lines & 0x07);
 }
 
 static MACHINE_INIT( rollerg )
 {
 	konami_cpu_setlines_callback = rollerg_banking;
+	memory_configure_bank(1, 0, 6, memory_region(REGION_CPU1) + 0x10000, 0x4000);
+	memory_configure_bank(1, 6, 2, memory_region(REGION_CPU1) + 0x08000, 0x4000);
 
 	readzoomroms = 0;
 }

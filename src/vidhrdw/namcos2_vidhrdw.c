@@ -1,6 +1,7 @@
 /* video hardware for Namco System II */
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "namcos2.h"
 #include "namcoic.h"
@@ -43,7 +44,7 @@ WRITE16_HANDLER( namcos2_gfx_ctrl_w )
 
 /**************************************************************************/
 
-static INLINE void get_tile_info(int tile_index,data16_t *vram)
+INLINE void get_tile_info(int tile_index,data16_t *vram)
 {
 	int tile;
 	tile = vram[tile_index];
@@ -72,6 +73,31 @@ static void get_tile_info2(int tile_index) { get_tile_info(tile_index,videoram16
 static void get_tile_info3(int tile_index) { get_tile_info(tile_index,videoram16+0x3000); }
 static void get_tile_info4(int tile_index) { get_tile_info(tile_index,videoram16+0x4008); }
 static void get_tile_info5(int tile_index) { get_tile_info(tile_index,videoram16+0x4408); }
+
+static void namcos2_video_postload(void)
+{
+	static const int scroll_reg[8] = { 0x02/2, 0x06/2, 0x0a/2, 0x0e/2, 0x12/2, 0x16/2, 0x1a/2, 0x1e/2 };
+	int attrs = (namcos2_68k_vram_ctrl[0x02/2] & 0x8000) ? (TILEMAP_FLIPX|TILEMAP_FLIPY) : 0;
+	int i;
+
+	for (i = 0; i <= 5; i++)
+	{
+		tilemap_set_flip(tilemap[i], attrs);
+		tilemap_mark_all_tiles_dirty(tilemap[i]);
+	}
+	for (i = 0; i < 8; i++)
+	{
+		int value = namcos2_68k_vram_ctrl[scroll_reg[i]] & 0x1ff;
+		if (namcos2_68k_vram_ctrl[0x02/2] & 0x8000)
+			value = -value;
+		if (i & 1)
+			tilemap_set_scrolly(tilemap[i / 2], 0, value);
+		else
+			tilemap_set_scrollx(tilemap[i / 2], 0, value);
+	}
+	if (tilemap_roz)
+		tilemap_mark_all_tiles_dirty(tilemap_roz);
+}
 
 static int
 CreateTilemaps( void )
@@ -102,6 +128,11 @@ CreateTilemaps( void )
 		tilemap_set_scrolldx( tilemap[i], -dx, -(-288-dx) );
 		tilemap_set_scrolldy( tilemap[i], -24, -(-224-24) );
 	}
+
+	state_save_register_UINT16("namcos2_vid", 0, "vram_ctrl", namcos2_68k_vram_ctrl, 0x20);
+	state_save_register_UINT16("namcos2_vid", 0, "roz_ctrl", namcos2_68k_roz_ctrl, 0x8);
+	state_save_register_UINT16("namcos2_vid", 0, "gfx_ctrl", &namcos2_gfx_ctrl, 1);
+	state_save_register_func_postload(namcos2_video_postload);
 
 	return 0;
 }

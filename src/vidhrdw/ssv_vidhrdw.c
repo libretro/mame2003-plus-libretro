@@ -136,6 +136,7 @@ Note: press Z to show some info on each sprite (debug builds only)
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "seta.h"
 
@@ -190,10 +191,13 @@ void ssv_drawgfx(	struct mame_bitmap *bitmap, const struct GfxElement *gfx,
 }
 
 
+static void ssv_video_register_state(int gfxram_bytes);
+
 VIDEO_START( ssv )
 {
 	Machine->gfx[0]->color_granularity = 64; /* 256 colour sprites with palette selectable on 64 colour boundaries */
 
+	ssv_video_register_state(0);
 	return 0;
 }
 
@@ -208,10 +212,12 @@ VIDEO_START( eaglshot )
 	if ( !eaglshot_gfxram || !eaglshot_dirty_tile )
 		return 1;
 
+	ssv_video_register_state(16 * 0x40000);
 	return 0;
 }
 
 static struct tilemap *gdfs_tmap;
+static int gfxram_size;
 
 static void get_tile_info_0(int tile_index)
 {
@@ -244,6 +250,7 @@ VIDEO_START( gdfs )
 
 	tilemap_set_transparent_pen(gdfs_tmap, 0);
 
+	ssv_video_register_state(4 * 0x100000);
 	return 0;
 }
 
@@ -1564,5 +1571,33 @@ VIDEO_UPDATE( ssv )
 		ssv_draw_layer2(bitmap,1);
 		ssv_draw_sprites2(bitmap);
 		ssv_draw_layer2(bitmap,3);
+	}
+}
+
+
+static void ssv_video_postload(void)
+{
+	if (gfxram_size)
+	{
+		eaglshot_dirty = 1;
+		memset(eaglshot_dirty_tile, 1, gfxram_size / (16*8));
+	}
+	if (gdfs_tmap)
+		tilemap_mark_all_tiles_dirty(gdfs_tmap);
+}
+
+static void ssv_video_register_state(int gfxram_bytes)
+{
+	if (!gfxram_bytes)
+	{
+		gfxram_size = 0;
+		gdfs_tmap = NULL;
+		state_save_register_int("ssvvid", 0, "enable_video", &enable_video);
+		state_save_register_func_postload(ssv_video_postload);
+	}
+	else
+	{
+		gfxram_size = gfxram_bytes;
+		state_save_register_UINT16("ssvvid", 0, "gfxram", eaglshot_gfxram, gfxram_bytes / 2);
 	}
 }

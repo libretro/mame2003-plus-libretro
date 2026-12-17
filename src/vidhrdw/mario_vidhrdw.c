@@ -7,6 +7,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "res_net.h"
 #include "vidhrdw/generic.h"
 
@@ -80,7 +81,7 @@ PALETTE_INIT( mario )
 	palette_normalize_range(256, 511, 0, 255);
 }
 
-WRITE_HANDLER( mario_videoram_w )
+WRITE8_HANDLER( mario_videoram_w )
 {
 	if (videoram[offset] != data)
 	{
@@ -89,7 +90,7 @@ WRITE_HANDLER( mario_videoram_w )
 	}
 }
 
-WRITE_HANDLER( mario_gfxbank_w )
+WRITE8_HANDLER( mario_gfxbank_w )
 {
 	if (gfx_bank != (data & 0x01))
 	{
@@ -98,7 +99,7 @@ WRITE_HANDLER( mario_gfxbank_w )
 	}
 }
 
-WRITE_HANDLER( mario_palettebank_w )
+WRITE8_HANDLER( mario_palettebank_w )
 {
 	if (palette_bank != (data & 0x01))
 	{
@@ -107,7 +108,7 @@ WRITE_HANDLER( mario_palettebank_w )
 	}
 }
 
-WRITE_HANDLER( mario_scroll_w )
+WRITE8_HANDLER( mario_scroll_w )
 {
 	tilemap_set_scrolly(bg_tilemap, 0, data + 17);
 }
@@ -123,6 +124,11 @@ static void get_bg_tile_info(int tile_index)
 	SET_TILE_INFO(0, code, color, 0)
 }
 
+static void mario_video_postload(void)
+{
+	tilemap_mark_all_tiles_dirty(bg_tilemap);
+}
+
 VIDEO_START( mario )
 {
 
@@ -132,6 +138,9 @@ VIDEO_START( mario )
 	if ( !bg_tilemap )
 		return 1;
 
+	state_save_register_int("mario_vid", 0, "gfx_bank", &gfx_bank);
+	state_save_register_int("mario_vid", 0, "palette_bank", &palette_bank);
+	state_save_register_func_postload(mario_video_postload);
 	return 0;
 }
 

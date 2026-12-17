@@ -14,14 +14,14 @@
 
 #define IS_IRAM(a)	(((a) & 0xe0000000) == 0xc0000000)
 
-static INLINE UINT8 hs_read_byte(hyperstone_state *cpustate, UINT32 addr)
+INLINE UINT8 hs_read_byte(hyperstone_state *cpustate, UINT32 addr)
 {
 	if (IS_IRAM(addr))
 		return hyperstone_iram[addr & cpustate->iram_mask];
-	return cpustate->bus16 ? cpu_readmem32bew(addr) : cpu_readmem32bedw(addr);
+	return cpustate->bus16 ? program_read_byte_16be(addr) : program_read_byte_32be(addr);
 }
 
-static INLINE UINT16 hs_read_word(hyperstone_state *cpustate, UINT32 addr)
+INLINE UINT16 hs_read_word(hyperstone_state *cpustate, UINT32 addr)
 {
 	addr &= ~1;
 	if (IS_IRAM(addr))
@@ -29,10 +29,10 @@ static INLINE UINT16 hs_read_word(hyperstone_state *cpustate, UINT32 addr)
 		UINT8 *p = &hyperstone_iram[addr & cpustate->iram_mask];
 		return (p[0] << 8) | p[1];
 	}
-	return cpustate->bus16 ? cpu_readmem32bew_word(addr) : cpu_readmem32bedw_word(addr);
+	return cpustate->bus16 ? program_read_word_16be(addr) : program_read_word_32be(addr);
 }
 
-static INLINE UINT32 hs_read_dword(hyperstone_state *cpustate, UINT32 addr)
+INLINE UINT32 hs_read_dword(hyperstone_state *cpustate, UINT32 addr)
 {
 	addr &= ~3;
 	if (IS_IRAM(addr))
@@ -41,21 +41,21 @@ static INLINE UINT32 hs_read_dword(hyperstone_state *cpustate, UINT32 addr)
 		return (p[0] << 24) | (p[1] << 16) | (p[2] << 8) | p[3];
 	}
 	if (cpustate->bus16)
-		return (cpu_readmem32bew_word(addr) << 16) | cpu_readmem32bew_word(addr + 2);
-	return cpu_readmem32bedw_dword(addr);
+		return (program_read_word_16be(addr) << 16) | program_read_word_16be(addr + 2);
+	return program_read_dword_32be(addr);
 }
 
-static INLINE void hs_write_byte(hyperstone_state *cpustate, UINT32 addr, UINT8 data)
+INLINE void hs_write_byte(hyperstone_state *cpustate, UINT32 addr, UINT8 data)
 {
 	if (IS_IRAM(addr))
 		hyperstone_iram[addr & cpustate->iram_mask] = data;
 	else if (cpustate->bus16)
-		cpu_writemem32bew(addr, data);
+		program_write_byte_16be(addr, data);
 	else
-		cpu_writemem32bedw(addr, data);
+		program_write_byte_32be(addr, data);
 }
 
-static INLINE void hs_write_word(hyperstone_state *cpustate, UINT32 addr, UINT16 data)
+INLINE void hs_write_word(hyperstone_state *cpustate, UINT32 addr, UINT16 data)
 {
 	addr &= ~1;
 	if (IS_IRAM(addr))
@@ -65,12 +65,12 @@ static INLINE void hs_write_word(hyperstone_state *cpustate, UINT32 addr, UINT16
 		p[1] = data;
 	}
 	else if (cpustate->bus16)
-		cpu_writemem32bew_word(addr, data);
+		program_write_word_16be(addr, data);
 	else
-		cpu_writemem32bedw_word(addr, data);
+		program_write_word_32be(addr, data);
 }
 
-static INLINE void hs_write_dword(hyperstone_state *cpustate, UINT32 addr, UINT32 data)
+INLINE void hs_write_dword(hyperstone_state *cpustate, UINT32 addr, UINT32 data)
 {
 	addr &= ~3;
 	if (IS_IRAM(addr))
@@ -83,31 +83,31 @@ static INLINE void hs_write_dword(hyperstone_state *cpustate, UINT32 addr, UINT3
 	}
 	else if (cpustate->bus16)
 	{
-		cpu_writemem32bew_word(addr, data >> 16);
-		cpu_writemem32bew_word(addr + 2, data);
+		program_write_word_16be(addr, data >> 16);
+		program_write_word_16be(addr + 2, data);
 	}
 	else
-		cpu_writemem32bedw_dword(addr, data);
+		program_write_dword_32be(addr, data);
 }
 
-static INLINE UINT32 hs_io_read(hyperstone_state *cpustate, UINT32 addr)
+INLINE UINT32 hs_io_read(hyperstone_state *cpustate, UINT32 addr)
 {
 	UINT32 port = (addr >> 11) & 0x7ffc;
 	if (cpustate->bus16)
-		return (cpu_readport16bew_word(port) << 16) | cpu_readport16bew_word(port + 2);
-	return cpu_readport16bedw_dword(port);
+		return (io_read_word_16be(port) << 16) | io_read_word_16be(port + 2);
+	return io_read_dword_32be(port);
 }
 
-static INLINE void hs_io_write(hyperstone_state *cpustate, UINT32 addr, UINT32 data)
+INLINE void hs_io_write(hyperstone_state *cpustate, UINT32 addr, UINT32 data)
 {
 	UINT32 port = (addr >> 11) & 0x7ffc;
 	if (cpustate->bus16)
 	{
-		cpu_writeport16bew_word(port, data >> 16);
-		cpu_writeport16bew_word(port + 2, data);
+		io_write_word_16be(port, data >> 16);
+		io_write_word_16be(port + 2, data);
 	}
 	else
-		cpu_writeport16bedw_dword(port, data);
+		io_write_dword_32be(port, data);
 }
 
 /* opcodes: through the opcode base of the memory system (ROM and RAM), the IRAM directly.
@@ -119,22 +119,22 @@ static UINT16 hs_read_op_slow(hyperstone_state *cpustate, UINT32 addr)
 	/* PC can jump anywhere (calls, returns, traps, MOV to PC), and the
 	   core's partial opcode-range check only catches addresses above the
 	   current range: check both ends here */
-	if (addr < OP_MEM_MIN || addr > OP_MEM_MAX)
-		activecpu_set_op_base(addr);
-	if (mem_amask == 0xffffffff && OP_MEM_MAX >= OP_MEM_MIN)
+	if (addr < opcode_memory_min || addr > opcode_memory_max)
+		memory_set_opbase(addr);
+	if (opcode_mask == 0xffffffff && opcode_memory_max >= opcode_memory_min)
 	{
-		cpustate->op_lo = OP_MEM_MIN;
-		cpustate->op_span = OP_MEM_MAX - OP_MEM_MIN;
-		cpustate->op_key = OP_ROM;
+		cpustate->op_lo = opcode_memory_min;
+		cpustate->op_span = opcode_memory_max - opcode_memory_min;
+		cpustate->op_key = opcode_base;
 	}
 	else
 		cpustate->op_key = NULL;
 	return cpu_readop16_unsafe(addr ^ cpustate->opcodexor);
 }
 
-static INLINE UINT16 hs_read_op(hyperstone_state *cpustate, UINT32 addr)
+INLINE UINT16 hs_read_op(hyperstone_state *cpustate, UINT32 addr)
 {
-	UINT8 *rom = OP_ROM;
+	UINT8 *rom = opcode_base;
 	if ((UINT32)(addr - cpustate->op_lo) <= cpustate->op_span && rom == cpustate->op_key)
 		return *(data16_t *)(void *)&rom[addr ^ cpustate->opcodexor];
 	if (IS_IRAM(addr))

@@ -1,7 +1,7 @@
  /**************************************************************************\
  *				   Texas Instruments TMS32010 DSP Emulator					*
  *																			*
- *					Copyright (C) 1999-2002+ Tony La Porta					*
+ *					Copyright (C) 1999-2004+ Tony La Porta					*
  *		You are not allowed to distribute this software commercially.		*
  *						Written for the MAME project.						*
  *																			*
@@ -41,7 +41,10 @@
  *	ASG (24-Sep-2002) Ver 1.20												*
  *	 - Fixed overflow handling												*
  *	 - Simplified logic in a few locations									*
- *	 - Added macros for specifying address and port ranges					*
+ *	TLP (22-Feb-2004) Ver 1.21												*
+ *	 - Overflow for ADDH only affects upper 16bits (was modifying 32 bits)	*
+ *	 - Internal Data Memory map is assigned here now						*
+ *	 - Cycle counts for invalid opcodes 7F1E and 7F1F are now 0				*
  *																			*
  \**************************************************************************/
 
@@ -50,9 +53,6 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
-
-#include <retro_inline.h>
-
 #include "driver.h"
 #include "cpuintrf.h"
 #include "mamedbg.h"
@@ -60,7 +60,17 @@
 #include "tms32010.h"
 
 
-#define CLK 4	/* 1 cycle equals 4 clock ticks */
+/* 1 cycle equals 4 clock ticks */
+#if 0
+#define CLK  TMS32010_CLOCK_DIVIDER
+#else
+#define CLK  1		/* Moved the clock timing back into the driver */
+#endif
+
+
+#ifndef INLINE
+#define INLINE static inline
+#endif
 
 
 #define M_RDROM(A)		TMS32010_ROM_RDMEM(A)
@@ -72,7 +82,6 @@
 #define P_IN(A)			TMS32010_In(A)
 #define P_OUT(A,V)		TMS32010_Out(A,V)
 #define BIO_IN			TMS32010_BIO_In
-#define ADDR_MASK		TMS32010_ADDR_MASK
 
 
 static UINT8 tms32010_reg_layout[] = {
@@ -113,7 +122,8 @@ typedef struct			/* Page 3-6 shows all registers */
 static tms32010_Regs R;
 static PAIR oldacc;
 static UINT16 memaccess;
-int    tms32010_icount;
+static int tms32010_icount;
+static int addr_mask;
 typedef void (*opcode_fn) (void);
 
 
@@ -143,11 +153,11 @@ typedef void (*opcode_fn) (void);
  *	Shortcuts
  ************************************************************************/
 
-static INLINE void CLR(UINT16 flag) { R.STR &= ~flag; R.STR |= 0x1efe; }
-static INLINE void SET(UINT16 flag) { R.STR |=  flag; R.STR |= 0x1efe; }
+INLINE void CLR(UINT16 flag) { R.STR &= ~flag; R.STR |= 0x1efe; }
+INLINE void SET(UINT16 flag) { R.STR |=  flag; R.STR |= 0x1efe; }
 
 
-static INLINE void CALCULATE_ADD_OVERFLOW(INT32 addval)
+INLINE void CALCULATE_ADD_OVERFLOW(INT32 addval)
 {
 	if ((INT32)(~(oldacc.d ^ addval) & (oldacc.d ^ R.ACC.d)) < 0) {
 		SET(OV_FLAG);
@@ -155,7 +165,7 @@ static INLINE void CALCULATE_ADD_OVERFLOW(INT32 addval)
 			R.ACC.d = ((INT32)oldacc.d < 0) ? 0x80000000 : 0x7fffffff;
 	}
 }
-static INLINE void CALCULATE_SUB_OVERFLOW(INT32 subval)
+INLINE void CALCULATE_SUB_OVERFLOW(INT32 subval)
 {
 	if ((INT32)((oldacc.d ^ subval) & (oldacc.d ^ R.ACC.d)) < 0) {
 		SET(OV_FLAG);
@@ -164,30 +174,30 @@ static INLINE void CALCULATE_SUB_OVERFLOW(INT32 subval)
 	}
 }
 
-static INLINE UINT16 POP_STACK(void)
+INLINE UINT16 POP_STACK(void)
 {
 	UINT16 data = R.STACK[3];
 	R.STACK[3] = R.STACK[2];
 	R.STACK[2] = R.STACK[1];
 	R.STACK[1] = R.STACK[0];
-	return (data & ADDR_MASK);
+	return (data & addr_mask);
 }
-static INLINE void PUSH_STACK(UINT16 data)
+INLINE void PUSH_STACK(UINT16 data)
 {
 	R.STACK[0] = R.STACK[1];
 	R.STACK[1] = R.STACK[2];
 	R.STACK[2] = R.STACK[3];
-	R.STACK[3] = (data & ADDR_MASK);
+	R.STACK[3] = (data & addr_mask);
 }
 
-static INLINE void GET_MEM_ADDR(UINT16 DMA)
+INLINE void GET_MEM_ADDR(UINT16 DMA)
 {
 	if (R.opcode.b.l & 0x80)
 		memaccess = IND;
 	else
 		memaccess = DMA;
 }
-static INLINE void UPDATE_AR(void)
+INLINE void UPDATE_AR(void)
 {
 	if (R.opcode.b.l & 0x30) {
 		UINT16 tmpAR = R.AR[ARP];
@@ -196,7 +206,7 @@ static INLINE void UPDATE_AR(void)
 		R.AR[ARP] = (R.AR[ARP] & 0xfe00) | (tmpAR & 0x01ff);
 	}
 }
-static INLINE void UPDATE_ARP(void)
+INLINE void UPDATE_ARP(void)
 {
 	if (~R.opcode.b.l & 0x08) {
 		if (R.opcode.b.l & 0x01) SET(ARP_REG);
@@ -205,7 +215,7 @@ static INLINE void UPDATE_ARP(void)
 }
 
 
-static INLINE void getdata(UINT8 shift,UINT8 signext)
+INLINE void getdata(UINT8 shift,UINT8 signext)
 {
 	GET_MEM_ADDR(DMA_DP);
 	R.ALU.d = (UINT16)M_RDRAM(memaccess);
@@ -217,7 +227,7 @@ static INLINE void getdata(UINT8 shift,UINT8 signext)
 	}
 }
 
-static INLINE void putdata(UINT16 data)
+INLINE void putdata(UINT16 data)
 {
 	GET_MEM_ADDR(DMA_DP);
 	if (R.opcode.b.l & 0x80) {
@@ -226,7 +236,7 @@ static INLINE void putdata(UINT16 data)
 	}
 	M_WRTRAM(memaccess,data);
 }
-static INLINE void putdata_sar(UINT8 data)
+INLINE void putdata_sar(UINT8 data)
 {
 	GET_MEM_ADDR(DMA_DP);
 	if (R.opcode.b.l & 0x80) {
@@ -235,7 +245,7 @@ static INLINE void putdata_sar(UINT8 data)
 	}
 	M_WRTRAM(memaccess,R.AR[data]);
 }
-static INLINE void putdata_sst(UINT16 data)
+INLINE void putdata_sst(UINT16 data)
 {
 	GET_MEM_ADDR(DMA_DP1);		/* Page 1 only */
 	if (R.opcode.b.l & 0x80) {
@@ -258,7 +268,7 @@ static void other_7F_opcodes(void)  { }
 
 static void illegal(void)
 {
-		log_cb(RETRO_LOG_DEBUG, LOGPRE "TMS32010:  PC=%04x,  Illegal opcode = %04x\n", (R.PC-1), R.opcode.w.l);
+		logerror("TMS32010:  PC=%04x,  Illegal opcode = %04x\n", (R.PC-1), R.opcode.w.l);
 }
 
 static void abst(void)
@@ -280,358 +290,362 @@ static void addh(void)		{ getdata(0,0); R.ACC.d += (R.ALU.d << 16); }
 
 static void add_sh(void)
 {
-		oldacc.d = R.ACC.d;
-		getdata((R.opcode.b.h & 0xf),1);
-		R.ACC.d += R.ALU.d;
-		CALCULATE_ADD_OVERFLOW(R.ALU.d);
+	oldacc.d = R.ACC.d;
+	getdata((R.opcode.b.h & 0xf),1);
+	R.ACC.d += R.ALU.d;
+	CALCULATE_ADD_OVERFLOW(R.ALU.d);
 }
 static void addh(void)
 {
-		oldacc.d = R.ACC.d;
-		getdata(16,0);
-		R.ACC.d += R.ALU.d;
-		CALCULATE_ADD_OVERFLOW(R.ALU.d);
+	oldacc.d = R.ACC.d;
+	getdata(0,0);
+	R.ACC.w.h += R.ALU.w.l;
+	if ((INT16)(~(oldacc.w.h ^ R.ALU.w.h) & (oldacc.w.h ^ R.ACC.w.h)) < 0) {
+		SET(OV_FLAG);
+		if (OVM)
+			R.ACC.w.h = ((INT16)oldacc.w.h < 0) ? 0x8000 : 0x7fff;
+	}
 }
 static void adds(void)
 {
-		oldacc.d = R.ACC.d;
-		getdata(0,0);
-		R.ACC.d += R.ALU.d;
-		CALCULATE_ADD_OVERFLOW(R.ALU.d);
+	oldacc.d = R.ACC.d;
+	getdata(0,0);
+	R.ACC.d += R.ALU.d;
+	CALCULATE_ADD_OVERFLOW(R.ALU.d);
 }
 static void and(void)
 {
-		getdata(0,0);
-		R.ACC.d &= R.ALU.d;
+	getdata(0,0);
+	R.ACC.d &= R.ALU.d;
 }
 static void apac(void)
 {
-		oldacc.d = R.ACC.d;
-		R.ACC.d += R.Preg.d;
-		CALCULATE_ADD_OVERFLOW(R.Preg.d);
+	oldacc.d = R.ACC.d;
+	R.ACC.d += R.Preg.d;
+	CALCULATE_ADD_OVERFLOW(R.Preg.d);
 }
 static void br(void)
 {
-		R.PC = M_RDOP_ARG(R.PC);
+	R.PC = M_RDOP_ARG(R.PC);
 }
 static void banz(void)
 {
-		if (R.AR[ARP] & 0x01ff)
-			R.PC = M_RDOP_ARG(R.PC);
-		else
-			R.PC++ ;
-		R.ALU.w.l = R.AR[ARP];
-		R.ALU.w.l-- ;
-		R.AR[ARP] = (R.AR[ARP] & 0xfe00) | (R.ALU.w.l & 0x01ff);
+	if (R.AR[ARP] & 0x01ff)
+		R.PC = M_RDOP_ARG(R.PC);
+	else
+		R.PC++ ;
+	R.ALU.w.l = R.AR[ARP];
+	R.ALU.w.l-- ;
+	R.AR[ARP] = (R.AR[ARP] & 0xfe00) | (R.ALU.w.l & 0x01ff);
 }
 static void bgez(void)
 {
-		if ( (INT32)(R.ACC.d) >= 0 )
-			R.PC = M_RDOP_ARG(R.PC);
-		else
-			R.PC++ ;
+	if ( (INT32)(R.ACC.d) >= 0 )
+		R.PC = M_RDOP_ARG(R.PC);
+	else
+		R.PC++ ;
 }
 static void bgz(void)
 {
-		if ( (INT32)(R.ACC.d) > 0 )
-			R.PC = M_RDOP_ARG(R.PC);
-		else
-			R.PC++ ;
+	if ( (INT32)(R.ACC.d) > 0 )
+		R.PC = M_RDOP_ARG(R.PC);
+	else
+		R.PC++ ;
 }
 static void bioz(void)
 {
-		if (BIO_IN != CLEAR_LINE)
-			R.PC = M_RDOP_ARG(R.PC);
-		else
-			R.PC++ ;
+	if (BIO_IN != CLEAR_LINE)
+		R.PC = M_RDOP_ARG(R.PC);
+	else
+		R.PC++ ;
 }
 static void blez(void)
 {
-		if ( (INT32)(R.ACC.d) <= 0 )
-			R.PC = M_RDOP_ARG(R.PC);
-		else
-			R.PC++ ;
+	if ( (INT32)(R.ACC.d) <= 0 )
+		R.PC = M_RDOP_ARG(R.PC);
+	else
+		R.PC++ ;
 }
 static void blz(void)
 {
-		if ( (INT32)(R.ACC.d) <  0 )
-			R.PC = M_RDOP_ARG(R.PC);
-		else
-			R.PC++ ;
+	if ( (INT32)(R.ACC.d) <  0 )
+		R.PC = M_RDOP_ARG(R.PC);
+	else
+		R.PC++ ;
 }
 static void bnz(void)
 {
-		if (R.ACC.d != 0)
-			R.PC = M_RDOP_ARG(R.PC);
-		else
-			R.PC++ ;
+	if (R.ACC.d != 0)
+		R.PC = M_RDOP_ARG(R.PC);
+	else
+		R.PC++ ;
 }
 static void bv(void)
 {
-		if (OV) {
-			R.PC = M_RDOP_ARG(R.PC);
-			CLR(OV_FLAG);
-		}
-		else
-			R.PC++ ;
+	if (OV) {
+		R.PC = M_RDOP_ARG(R.PC);
+		CLR(OV_FLAG);
+	}
+	else
+		R.PC++ ;
 }
 static void bz(void)
 {
-		if (R.ACC.d == 0)
-			R.PC = M_RDOP_ARG(R.PC);
-		else
-			R.PC++ ;
+	if (R.ACC.d == 0)
+		R.PC = M_RDOP_ARG(R.PC);
+	else
+		R.PC++ ;
 }
 static void cala(void)
 {
-		PUSH_STACK(R.PC);
-		R.PC = R.ACC.w.l & ADDR_MASK;
+	PUSH_STACK(R.PC);
+	R.PC = R.ACC.w.l & addr_mask;
 }
 static void call(void)
 {
-		R.PC++ ;
-		PUSH_STACK(R.PC);
-		R.PC = M_RDOP_ARG((R.PC - 1)) & ADDR_MASK;
+	R.PC++ ;
+	PUSH_STACK(R.PC);
+	R.PC = M_RDOP_ARG((R.PC - 1)) & addr_mask;
 }
 static void dint(void)
 {
-		SET(INTM_FLAG);
+	SET(INTM_FLAG);
 }
 static void dmov(void)
 {
-		getdata(0,0);
-		M_WRTRAM((memaccess + 1),R.ALU.w.l);
+	getdata(0,0);
+	M_WRTRAM((memaccess + 1),R.ALU.w.l);
 }
 static void eint(void)
 {
-		CLR(INTM_FLAG);
+	CLR(INTM_FLAG);
 }
 static void in_p(void)
 {
-		R.ALU.w.l = P_IN( (R.opcode.b.h & 7) );
-		putdata(R.ALU.w.l);
+	R.ALU.w.l = P_IN( (R.opcode.b.h & 7) );
+	putdata(R.ALU.w.l);
 }
 static void lac_sh(void)
 {
-		getdata((R.opcode.b.h & 0x0f),1);
-		R.ACC.d = R.ALU.d;
+	getdata((R.opcode.b.h & 0x0f),1);
+	R.ACC.d = R.ALU.d;
 }
 static void lack(void)
 {
-		R.ACC.d = R.opcode.b.l;
+	R.ACC.d = R.opcode.b.l;
 }
 static void lar_ar0(void)
 {
-		getdata(0,0);
-		R.AR[0] = R.ALU.w.l;
+	getdata(0,0);
+	R.AR[0] = R.ALU.w.l;
 }
 static void lar_ar1(void)
 {
-		getdata(0,0);
-		R.AR[1] = R.ALU.w.l;
+	getdata(0,0);
+	R.AR[1] = R.ALU.w.l;
 }
 static void lark_ar0(void)
 {
-		R.AR[0] = R.opcode.b.l;
+	R.AR[0] = R.opcode.b.l;
 }
 static void lark_ar1(void)
 {
-		R.AR[1] = R.opcode.b.l;
+	R.AR[1] = R.opcode.b.l;
 }
 static void larp_mar(void)
 {
-		if (R.opcode.b.l & 0x80) {
-			UPDATE_AR();
-			UPDATE_ARP();
-		}
+	if (R.opcode.b.l & 0x80) {
+		UPDATE_AR();
+		UPDATE_ARP();
+	}
 }
 static void ldp(void)
 {
-		getdata(0,0);
-		if (R.ALU.d & 1)
-			SET(DP_REG);
-		else
-			CLR(DP_REG);
+	getdata(0,0);
+	if (R.ALU.d & 1)
+		SET(DP_REG);
+	else
+		CLR(DP_REG);
 }
 static void ldpk(void)
 {
-		if (R.opcode.b.l & 1)
-			SET(DP_REG);
-		else
-			CLR(DP_REG);
+	if (R.opcode.b.l & 1)
+		SET(DP_REG);
+	else
+		CLR(DP_REG);
 }
 static void lst(void)
 {
-		R.opcode.b.l |= 0x08; /* Next arp not supported here, so mask it */
-		getdata(0,0);
-		R.ALU.w.l &= (~INTM_FLAG);	/* Must not affect INTM */
-		R.STR &= INTM_FLAG;
-		R.STR |= R.ALU.w.l;
-		R.STR |= 0x1efe;
+	R.opcode.b.l |= 0x08; /* Next arp not supported here, so mask it */
+	getdata(0,0);
+	R.ALU.w.l &= (~INTM_FLAG);	/* Must not affect INTM */
+	R.STR &= INTM_FLAG;
+	R.STR |= R.ALU.w.l;
+	R.STR |= 0x1efe;
 }
 static void lt(void)
 {
-		getdata(0,0);
-		R.Treg = R.ALU.w.l;
+	getdata(0,0);
+	R.Treg = R.ALU.w.l;
 }
 static void lta(void)
 {
-		oldacc.d = R.ACC.d;
-		getdata(0,0);
-		R.Treg = R.ALU.w.l;
-		R.ACC.d += R.Preg.d;
-		CALCULATE_ADD_OVERFLOW(R.Preg.d);
+	oldacc.d = R.ACC.d;
+	getdata(0,0);
+	R.Treg = R.ALU.w.l;
+	R.ACC.d += R.Preg.d;
+	CALCULATE_ADD_OVERFLOW(R.Preg.d);
 }
 static void ltd(void)
 {
-		oldacc.d = R.ACC.d;
-		getdata(0,0);
-		R.Treg = R.ALU.w.l;
-		M_WRTRAM((memaccess + 1),R.ALU.w.l);
-		R.ACC.d += R.Preg.d;
-		CALCULATE_ADD_OVERFLOW(R.Preg.d);
+	oldacc.d = R.ACC.d;
+	getdata(0,0);
+	R.Treg = R.ALU.w.l;
+	M_WRTRAM((memaccess + 1),R.ALU.w.l);
+	R.ACC.d += R.Preg.d;
+	CALCULATE_ADD_OVERFLOW(R.Preg.d);
 }
 static void mpy(void)
 {
-		getdata(0,0);
-		R.Preg.d = (INT16)R.ALU.w.l * (INT16)R.Treg;
-		if (R.Preg.d == 0x40000000) R.Preg.d = 0xc0000000;
+	getdata(0,0);
+	R.Preg.d = (INT16)R.ALU.w.l * (INT16)R.Treg;
+	if (R.Preg.d == 0x40000000) R.Preg.d = 0xc0000000;
 }
 static void mpyk(void)
 {
-		R.Preg.d = (INT16)R.Treg * ((INT16)(R.opcode.w.l << 3) >> 3);
+	R.Preg.d = (INT16)R.Treg * ((INT16)(R.opcode.w.l << 3) >> 3);
 }
 static void nop(void)
 {
-		/* Nothing to do */
+	/* Nothing to do */
 }
 static void or(void)
 {
-		getdata(0,0);
-		R.ACC.w.l |= R.ALU.w.l;
+	getdata(0,0);
+	R.ACC.w.l |= R.ALU.w.l;
 }
 static void out_p(void)
 {
-		getdata(0,0);
-		P_OUT( (R.opcode.b.h & 7), R.ALU.w.l );
+	getdata(0,0);
+	P_OUT( (R.opcode.b.h & 7), R.ALU.w.l );
 }
 static void pac(void)
 {
-		R.ACC.d = R.Preg.d;
+	R.ACC.d = R.Preg.d;
 }
 static void pop(void)
 {
-		R.ACC.w.l = POP_STACK();
-		R.ACC.w.h = 0x0000;
+	R.ACC.w.l = POP_STACK();
+	R.ACC.w.h = 0x0000;
 }
 static void push(void)
 {
-		PUSH_STACK(R.ACC.w.l);
+	PUSH_STACK(R.ACC.w.l);
 }
 static void ret(void)
 {
-		R.PC = POP_STACK();
+	R.PC = POP_STACK();
 }
 static void rovm(void)
 {
-		CLR(OVM_FLAG);
+	CLR(OVM_FLAG);
 }
 static void sach_sh(void)
 {
-		R.ALU.d = (R.ACC.d << (R.opcode.b.h & 7));
-		putdata(R.ALU.w.h);
+	R.ALU.d = (R.ACC.d << (R.opcode.b.h & 7));
+	putdata(R.ALU.w.h);
 }
 static void sacl(void)
 {
-		putdata(R.ACC.w.l);
+	putdata(R.ACC.w.l);
 }
 static void sar_ar0(void)
 {
-		putdata_sar(0);
+	putdata_sar(0);
 }
 static void sar_ar1(void)
 {
-		putdata_sar(1);
+	putdata_sar(1);
 }
 static void sovm(void)
 {
-		SET(OVM_FLAG);
+	SET(OVM_FLAG);
 }
 static void spac(void)
 {
-		oldacc.d = R.ACC.d;
-		R.ACC.d -= R.Preg.d;
-		CALCULATE_SUB_OVERFLOW(R.Preg.d);
+	oldacc.d = R.ACC.d;
+	R.ACC.d -= R.Preg.d;
+	CALCULATE_SUB_OVERFLOW(R.Preg.d);
 }
 static void sst(void)
 {
-		putdata_sst(R.STR);
+	putdata_sst(R.STR);
 }
 static void sub_sh(void)
 {
-		oldacc.d = R.ACC.d;
-		getdata((R.opcode.b.h & 0x0f),1);
-		R.ACC.d -= R.ALU.d;
-		CALCULATE_SUB_OVERFLOW(R.ALU.d);
+	oldacc.d = R.ACC.d;
+	getdata((R.opcode.b.h & 0x0f),1);
+	R.ACC.d -= R.ALU.d;
+	CALCULATE_SUB_OVERFLOW(R.ALU.d);
 }
 static void subc(void)
 {
-		oldacc.d = R.ACC.d;
-		getdata(15,0);
-		R.ALU.d -= R.ALU.d;
-		if ((INT32)((oldacc.d ^ R.ALU.d) & (oldacc.d ^ R.ACC.d)) < 0)
-			SET(OV_FLAG);
-		if ( (INT32)(R.ALU.d) >= 0 )
-			R.ACC.d = ((R.ALU.d << 1) + 1);
-		else
-			R.ACC.d = (R.ACC.d << 1);
+	oldacc.d = R.ACC.d;
+	getdata(15,0);
+	R.ALU.d -= R.ALU.d;
+	if ((INT32)((oldacc.d ^ R.ALU.d) & (oldacc.d ^ R.ACC.d)) < 0)
+		SET(OV_FLAG);
+	if ( (INT32)(R.ALU.d) >= 0 )
+		R.ACC.d = ((R.ALU.d << 1) + 1);
+	else
+		R.ACC.d = (R.ACC.d << 1);
 }
 static void subh(void)
 {
-		oldacc.d = R.ACC.d;
-		getdata(16,0);
-		R.ACC.d -= R.ALU.d;
-		CALCULATE_SUB_OVERFLOW(R.ALU.d);
+	oldacc.d = R.ACC.d;
+	getdata(16,0);
+	R.ACC.d -= R.ALU.d;
+	CALCULATE_SUB_OVERFLOW(R.ALU.d);
 }
 static void subs(void)
 {
-		oldacc.d = R.ACC.d;
-		getdata(0,0);
-		R.ACC.d -= R.ALU.d;
-		CALCULATE_SUB_OVERFLOW(R.ALU.d);
+	oldacc.d = R.ACC.d;
+	getdata(0,0);
+	R.ACC.d -= R.ALU.d;
+	CALCULATE_SUB_OVERFLOW(R.ALU.d);
 }
 static void tblr(void)
 {
-		R.ALU.d = M_RDROM((R.ACC.w.l & ADDR_MASK));
-		putdata(R.ALU.w.l);
-		R.STACK[0] = R.STACK[1];
+	R.ALU.d = M_RDROM((R.ACC.w.l & addr_mask));
+	putdata(R.ALU.w.l);
+	R.STACK[0] = R.STACK[1];
 }
 static void tblw(void)
 {
-		getdata(0,0);
-		M_WRTROM(((R.ACC.w.l & ADDR_MASK)),R.ALU.w.l);
-		R.STACK[0] = R.STACK[1];
+	getdata(0,0);
+	M_WRTROM(((R.ACC.w.l & addr_mask)),R.ALU.w.l);
+	R.STACK[0] = R.STACK[1];
 }
 static void xor(void)
 {
-		getdata(0,0);
-		R.ACC.w.l ^= R.ALU.w.l;
+	getdata(0,0);
+	R.ACC.w.l ^= R.ALU.w.l;
 }
 static void zac(void)
 {
-		R.ACC.d = 0;
+	R.ACC.d = 0;
 }
 static void zalh(void)
 {
-		getdata(0,0);
-		R.ACC.w.h = R.ALU.w.l;
-		R.ACC.w.l = 0x0000;
+	getdata(0,0);
+	R.ACC.w.h = R.ALU.w.l;
+	R.ACC.w.l = 0x0000;
 }
 static void zals(void)
 {
-		getdata(0,0);
-		R.ACC.w.l = R.ALU.w.l;
-		R.ACC.w.h = 0x0000;
+	getdata(0,0);
+	R.ACC.w.l = R.ALU.w.l;
+	R.ACC.w.h = 0x0000;
 }
 
 
@@ -662,7 +676,7 @@ static unsigned cycles_main[256]=
 static unsigned cycles_7F_other[32]=
 {
 /*80*/	1*CLK, 1*CLK, 1*CLK, 0*CLK, 0*CLK, 0*CLK, 0*CLK, 0*CLK, 1*CLK, 1*CLK, 1*CLK, 1*CLK, 2*CLK, 2*CLK, 1*CLK, 1*CLK,
-/*90*/	1*CLK, 0*CLK, 0*CLK, 0*CLK, 0*CLK, 0*CLK, 0*CLK, 0*CLK, 0*CLK, 0*CLK, 0*CLK, 0*CLK, 2*CLK, 2*CLK, 1*CLK, 1*CLK
+/*90*/	1*CLK, 0*CLK, 0*CLK, 0*CLK, 0*CLK, 0*CLK, 0*CLK, 0*CLK, 0*CLK, 0*CLK, 0*CLK, 0*CLK, 2*CLK, 2*CLK, 0*CLK, 0*CLK
 };
 
 
@@ -719,7 +733,7 @@ static opcode_fn opcode_7F_other[32]=
 /****************************************************************************
  *	Inits CPU emulation
  ****************************************************************************/
-void tms32010_init (void)
+static void tms32010_init (void)
 {
 	int cpu = cpu_getactivecpu();
 
@@ -743,19 +757,23 @@ void tms32010_init (void)
 /****************************************************************************
  *	Reset registers to their initial values
  ****************************************************************************/
-void tms32010_reset (void *param)
+static void tms32010_reset (void *param)
 {
 	R.PC    = 0;
 	R.STR   = 0xfefe;
 	R.ACC.d = 0;
 	R.INTF  = TMS32010_INT_NONE;
+	addr_mask = 0x0fff;	/* TMS32010 can only address 0x0fff */
+						/* however other TMS3201x devices	*/
+						/* can address up to 0xffff (incase */
+						/* their support is ever added).	*/
 }
 
 
 /****************************************************************************
  *	Shut down CPU emulation
  ****************************************************************************/
-void tms32010_exit (void)
+static void tms32010_exit (void)
 {
 	/* nothing to do ? */
 }
@@ -768,12 +786,12 @@ static int Ext_IRQ(void)
 {
 	if (INTM == 0)
 	{
-		log_cb(RETRO_LOG_DEBUG, LOGPRE "TMS32010:  EXT INTERRUPT\n");
+		logerror("TMS32010:  EXT INTERRUPT\n");
 		R.INTF = TMS32010_INT_NONE;
 		SET(INTM_FLAG);
 		PUSH_STACK(R.PC);
 		R.PC = 0x0002;
-		return (3*CLK);  /* 3 cycles used due to PUSH and DINT operation ? */
+		return (3*CLK);	/* 3 cycles used due to PUSH and DINT operation ? */
 	}
 	return (0*CLK);
 }
@@ -783,7 +801,7 @@ static int Ext_IRQ(void)
 /****************************************************************************
  *	Execute IPeriod. Return 0 if emulation should be stopped
  ****************************************************************************/
-int tms32010_execute(int cycles)
+static int tms32010_execute(int cycles)
 {
 	tms32010_icount = cycles;
 
@@ -818,17 +836,16 @@ int tms32010_execute(int cycles)
 /****************************************************************************
  *	Get all registers in given buffer
  ****************************************************************************/
-unsigned tms32010_get_context (void *dst)
+static void tms32010_get_context (void *dst)
 {
 	if( dst )
 		*(tms32010_Regs*)dst = R;
-	return sizeof(tms32010_Regs);
 }
 
 /****************************************************************************
  *	Set all registers to given values
  ****************************************************************************/
-void tms32010_set_context (void *src)
+static void tms32010_set_context (void *src)
 {
 	if (src)
 		R = *(tms32010_Regs*)src;
@@ -836,139 +853,16 @@ void tms32010_set_context (void *src)
 
 
 /****************************************************************************
- *	Return a specific register
- ****************************************************************************/
-unsigned tms32010_get_reg(int regnum)
-{
-	switch (regnum)
-	{
-		case REG_PC:
-		case TMS32010_PC: return R.PC;
-		/* This is actually not a stack pointer, but the stack contents */
-		case REG_SP:
-		case TMS32010_STK3: return R.STACK[3];
-		case TMS32010_ACC:  return R.ACC.d;
-		case TMS32010_STR:  return R.STR;
-		case TMS32010_PREG: return R.Preg.d;
-		case TMS32010_TREG: return R.Treg;
-		case TMS32010_AR0:  return R.AR[0];
-		case TMS32010_AR1:  return R.AR[1];
-		case REG_PREVIOUSPC: return R.PREVPC;
-		default:
-			if (regnum <= REG_SP_CONTENTS)
-			{
-				unsigned offset = (REG_SP_CONTENTS - regnum);
-				if (offset < 4)
-					return R.STACK[offset];
-			}
-	}
-	return 0;
-}
-
-
-/****************************************************************************
- *	Set a specific register
- ****************************************************************************/
-void tms32010_set_reg(int regnum, unsigned val)
-{
-	switch (regnum)
-	{
-		case REG_PC:
-		case TMS32010_PC: R.PC = val; break;
-		/* This is actually not a stack pointer, but the stack contents */
-		/* Stack is a 4 level First In Last Out stack */
-		case REG_SP:
-		case TMS32010_STK3: R.STACK[3] = val; break;
-		case TMS32010_STR:  R.STR    = val; break;
-		case TMS32010_ACC:  R.ACC.d  = val; break;
-		case TMS32010_PREG: R.Preg.d = val; break;
-		case TMS32010_TREG: R.Treg   = val; break;
-		case TMS32010_AR0:  R.AR[0]  = val; break;
-		case TMS32010_AR1:  R.AR[1]  = val; break;
-		default:
-			if (regnum <= REG_SP_CONTENTS)
-			{
-				unsigned offset = (REG_SP_CONTENTS - regnum);
-				if (offset < 4)
-					R.STACK[offset] = val;
-			}
-	}
-}
-
-
-/****************************************************************************
  *	Set IRQ line state
  ****************************************************************************/
-void tms32010_set_irq_line(int irqline, int state)
+static void set_irq_line(int irqline, int state)
 {
 	/* Pending Interrupts cannot be cleared! */
 	if (state == ASSERT_LINE) R.INTF |=  TMS32010_INT_PENDING;
 }
 
-void tms32010_set_irq_callback(int (*callback)(int irqline))
-{
-	/* There are no IRQ Acknowledge Pins on this device */
-}
 
-/****************************************************************************
- *	Return a formatted string for a register
- ****************************************************************************/
-const char *tms32010_info(void *context, int regnum)
-{
-	static char buffer[16][47+1];
-	static int which = 0;
-	tms32010_Regs *r = context;
-
-	which = (which+1) % 16;
-	buffer[which][0] = '\0';
-	if (!context)
-		r = &R;
-
-	switch (regnum)
-	{
-		case CPU_INFO_REG+TMS32010_PC:   sprintf(buffer[which], "PC:%04X",   r->PC); break;
-		case CPU_INFO_REG+TMS32010_SP:   sprintf(buffer[which], "SP:%X", 0); /* fake stack pointer */ break;
-		case CPU_INFO_REG+TMS32010_STR:  sprintf(buffer[which], "STR:%04X",  r->STR); break;
-		case CPU_INFO_REG+TMS32010_ACC:  sprintf(buffer[which], "ACC:%08X",  r->ACC.d); break;
-		case CPU_INFO_REG+TMS32010_PREG: sprintf(buffer[which], "P:%08X",    r->Preg.d); break;
-		case CPU_INFO_REG+TMS32010_TREG: sprintf(buffer[which], "T:%04X",    r->Treg); break;
-		case CPU_INFO_REG+TMS32010_AR0:  sprintf(buffer[which], "AR0:%04X",  r->AR[0]); break;
-		case CPU_INFO_REG+TMS32010_AR1:  sprintf(buffer[which], "AR1:%04X",  r->AR[1]); break;
-		case CPU_INFO_REG+TMS32010_STK0: sprintf(buffer[which], "STK0:%04X", r->STACK[0]); break;
-		case CPU_INFO_REG+TMS32010_STK1: sprintf(buffer[which], "STK1:%04X", r->STACK[1]); break;
-		case CPU_INFO_REG+TMS32010_STK2: sprintf(buffer[which], "STK2:%04X", r->STACK[2]); break;
-		case CPU_INFO_REG+TMS32010_STK3: sprintf(buffer[which], "STK3:%04X", r->STACK[3]); break;
-		case CPU_INFO_FLAGS:
-			sprintf(buffer[which], "%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c",
-				r->STR & 0x8000 ? 'O':'.',
-				r->STR & 0x4000 ? 'M':'.',
-				r->STR & 0x2000 ? 'I':'.',
-				r->STR & 0x1000 ? '.':'?',
-				r->STR & 0x0800 ? 'a':'?',
-				r->STR & 0x0400 ? 'r':'?',
-				r->STR & 0x0200 ? 'p':'?',
-				r->STR & 0x0100 ? '1':'0',
-				r->STR & 0x0080 ? '.':'?',
-				r->STR & 0x0040 ? '.':'?',
-				r->STR & 0x0020 ? '.':'?',
-				r->STR & 0x0010 ? '.':'?',
-				r->STR & 0x0008 ? '.':'?',
-				r->STR & 0x0004 ? 'd':'?',
-				r->STR & 0x0002 ? 'p':'?',
-				r->STR & 0x0001 ? '1':'0');
-			break;
-		case CPU_INFO_NAME: return "TMS32010";
-		case CPU_INFO_FAMILY: return "Texas Instruments TMS32010";
-		case CPU_INFO_VERSION: return "1.20";
-		case CPU_INFO_FILE: return __FILE__;
-		case CPU_INFO_CREDITS: return "Copyright (C)1999-2002+ by Tony La Porta";
-		case CPU_INFO_REG_LAYOUT: return (const char*)tms32010_reg_layout;
-		case CPU_INFO_WIN_LAYOUT: return (const char*)tms32010_win_layout;
-	}
-	return buffer[which];
-}
-
-unsigned tms32010_dasm(char *buffer, unsigned pc)
+static offs_t tms32010_dasm(char *buffer, offs_t pc)
 {
 #ifdef MAME_DEBUG
 	return Dasm32010( buffer, pc );
@@ -976,4 +870,149 @@ unsigned tms32010_dasm(char *buffer, unsigned pc)
 	sprintf( buffer, "$%04X", TMS32010_RDOP(pc) );
 	return 2;
 #endif
+}
+
+
+/****************************************************************************
+ *	Internal Memory Map
+ ****************************************************************************/
+
+static ADDRESS_MAP_START( tms32010_ram, ADDRESS_SPACE_DATA, 16 )
+	AM_RANGE(0x00, 0x7f) AM_RAM		/* Page 0 */
+	AM_RANGE(0x80, 0x8f) AM_RAM		/* Page 1 */
+ADDRESS_MAP_END
+
+
+/**************************************************************************
+ *	Generic set_info
+ **************************************************************************/
+
+static void tms32010_set_info(UINT32 state, union cpuinfo *info)
+{
+	switch (state)
+	{
+		/* --- the following bits of info are set as 64-bit signed integers --- */
+		case CPUINFO_INT_INPUT_STATE + 0:				set_irq_line(0, info->i);				break;
+
+		case CPUINFO_INT_PC:
+		case CPUINFO_INT_REGISTER + TMS32010_PC:		R.PC = info->i;							break;
+		/* This is actually not a stack pointer, but the stack contents */
+		/* Stack is a 4 level First In Last Out stack */
+		case CPUINFO_INT_SP:
+		case CPUINFO_INT_REGISTER + TMS32010_STK3:		R.STACK[3] = info->i;					break;
+		case CPUINFO_INT_REGISTER + TMS32010_STR:		R.STR    = info->i;						break;
+		case CPUINFO_INT_REGISTER + TMS32010_ACC:		R.ACC.d  = info->i;						break;
+		case CPUINFO_INT_REGISTER + TMS32010_PREG:		R.Preg.d = info->i;						break;
+		case CPUINFO_INT_REGISTER + TMS32010_TREG:		R.Treg   = info->i;						break;
+		case CPUINFO_INT_REGISTER + TMS32010_AR0:		R.AR[0]  = info->i;						break;
+		case CPUINFO_INT_REGISTER + TMS32010_AR1:		R.AR[1]  = info->i;						break;
+
+		/* --- the following bits of info are set as pointers to data or functions --- */
+		case CPUINFO_PTR_IRQ_CALLBACK:					/* not supported */						break;
+	}
+}
+
+
+
+/**************************************************************************
+ *	Generic get_info
+ **************************************************************************/
+
+void tms32010_get_info(UINT32 state, union cpuinfo *info)
+{
+	switch (state)
+	{
+		/* --- the following bits of info are returned as 64-bit signed integers --- */
+		case CPUINFO_INT_CONTEXT_SIZE:					info->i = sizeof(R);					break;
+		case CPUINFO_INT_INPUT_LINES:					info->i = 1;							break;
+		case CPUINFO_INT_DEFAULT_IRQ_VECTOR:			info->i = 0;							break;
+		case CPUINFO_INT_ENDIANNESS:					info->i = CPU_IS_BE;					break;
+		case CPUINFO_INT_CLOCK_DIVIDER:					info->i = TMS32010_CLOCK_DIVIDER;		break;
+		case CPUINFO_INT_MIN_INSTRUCTION_BYTES:			info->i = 2;							break;
+		case CPUINFO_INT_MAX_INSTRUCTION_BYTES:			info->i = 4;							break;
+		case CPUINFO_INT_MIN_CYCLES:					info->i = 1*CLK;						break;
+		case CPUINFO_INT_MAX_CYCLES:					info->i = 3*CLK;						break;
+
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 16;					break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_PROGRAM: info->i = 12;					break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_PROGRAM: info->i = -1;					break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_DATA:	info->i = 16;					break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_DATA: 	info->i = 8;					break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_DATA: 	info->i = -1;					break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 16;					break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_IO: 		info->i = 5;					break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_IO: 		info->i = -1;					break;
+
+		case CPUINFO_INT_INPUT_STATE + 0:				info->i = (R.INTF & TMS32010_INT_PENDING) ? ASSERT_LINE : CLEAR_LINE;	break;
+
+		case CPUINFO_INT_PREVIOUSPC:					info->i = R.PREVPC;						break;
+
+		case CPUINFO_INT_PC:
+		case CPUINFO_INT_REGISTER + TMS32010_PC:		info->i = R.PC;							break;
+		/* This is actually not a stack pointer, but the stack contents */
+		case CPUINFO_INT_SP:
+		case CPUINFO_INT_REGISTER + TMS32010_STK3:		info->i = R.STACK[3];					break;
+		case CPUINFO_INT_REGISTER + TMS32010_ACC: 		info->i = R.ACC.d;						break;
+		case CPUINFO_INT_REGISTER + TMS32010_STR: 		info->i = R.STR;						break;
+		case CPUINFO_INT_REGISTER + TMS32010_PREG:		info->i = R.Preg.d;						break;
+		case CPUINFO_INT_REGISTER + TMS32010_TREG:		info->i = R.Treg;						break;
+		case CPUINFO_INT_REGISTER + TMS32010_AR0: 		info->i = R.AR[0];						break;
+		case CPUINFO_INT_REGISTER + TMS32010_AR1: 		info->i = R.AR[1];						break;
+
+		/* --- the following bits of info are returned as pointers to data or functions --- */
+		case CPUINFO_PTR_SET_INFO:						info->setinfo = tms32010_set_info;		break;
+		case CPUINFO_PTR_GET_CONTEXT:					info->getcontext = tms32010_get_context; break;
+		case CPUINFO_PTR_SET_CONTEXT:					info->setcontext = tms32010_set_context; break;
+		case CPUINFO_PTR_INIT:							info->init = tms32010_init;				break;
+		case CPUINFO_PTR_RESET:							info->reset = tms32010_reset;			break;
+		case CPUINFO_PTR_EXIT:							info->exit = tms32010_exit;				break;
+		case CPUINFO_PTR_EXECUTE:						info->execute = tms32010_execute;		break;
+		case CPUINFO_PTR_BURN:							info->burn = NULL;						break;
+		case CPUINFO_PTR_DISASSEMBLE:					info->disassemble = tms32010_dasm;		break;
+		case CPUINFO_PTR_IRQ_CALLBACK:					/* not supported */						break;
+		case CPUINFO_PTR_INSTRUCTION_COUNTER:			info->icount = &tms32010_icount;		break;
+		case CPUINFO_PTR_REGISTER_LAYOUT:				info->p = tms32010_reg_layout;			break;
+		case CPUINFO_PTR_WINDOW_LAYOUT:					info->p = tms32010_win_layout;			break;
+		case CPUINFO_PTR_INTERNAL_MEMORY_MAP + ADDRESS_SPACE_DATA:	info->internal_map = construct_map_tms32010_ram; break;
+
+		/* --- the following bits of info are returned as NULL-terminated strings --- */
+		case CPUINFO_STR_NAME:							strcpy(info->s = cpuintrf_temp_str(), "TMS32010"); break;
+		case CPUINFO_STR_CORE_FAMILY:					strcpy(info->s = cpuintrf_temp_str(), "Texas Instruments TMS32010"); break;
+		case CPUINFO_STR_CORE_VERSION:					strcpy(info->s = cpuintrf_temp_str(), "1.21"); break;
+		case CPUINFO_STR_CORE_FILE:						strcpy(info->s = cpuintrf_temp_str(), __FILE__); break;
+		case CPUINFO_STR_CORE_CREDITS:					strcpy(info->s = cpuintrf_temp_str(), "Copyright (C)1999-2004+ by Tony La Porta"); break;
+
+		case CPUINFO_STR_FLAGS:
+			sprintf(info->s = cpuintrf_temp_str(), "%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c",
+				R.STR & 0x8000 ? 'O':'.',
+				R.STR & 0x4000 ? 'M':'.',
+				R.STR & 0x2000 ? 'I':'.',
+				R.STR & 0x1000 ? '.':'?',
+				R.STR & 0x0800 ? 'a':'?',
+				R.STR & 0x0400 ? 'r':'?',
+				R.STR & 0x0200 ? 'p':'?',
+				R.STR & 0x0100 ? '1':'0',
+				R.STR & 0x0080 ? '.':'?',
+				R.STR & 0x0040 ? '.':'?',
+				R.STR & 0x0020 ? '.':'?',
+				R.STR & 0x0010 ? '.':'?',
+				R.STR & 0x0008 ? '.':'?',
+				R.STR & 0x0004 ? 'd':'?',
+				R.STR & 0x0002 ? 'p':'?',
+				R.STR & 0x0001 ? '1':'0');
+			break;
+
+		case CPUINFO_STR_REGISTER + +TMS32010_PC:   	sprintf(info->s = cpuintrf_temp_str(), "PC:%04X",   R.PC); break;
+		case CPUINFO_STR_REGISTER + +TMS32010_SP:   	sprintf(info->s = cpuintrf_temp_str(), "SP:%X", 0); /* fake stack pointer */ break;
+		case CPUINFO_STR_REGISTER + +TMS32010_STR:  	sprintf(info->s = cpuintrf_temp_str(), "STR:%04X",  R.STR); break;
+		case CPUINFO_STR_REGISTER + +TMS32010_ACC:  	sprintf(info->s = cpuintrf_temp_str(), "ACC:%08X",  R.ACC.d); break;
+		case CPUINFO_STR_REGISTER + +TMS32010_PREG: 	sprintf(info->s = cpuintrf_temp_str(), "P:%08X",    R.Preg.d); break;
+		case CPUINFO_STR_REGISTER + +TMS32010_TREG: 	sprintf(info->s = cpuintrf_temp_str(), "T:%04X",    R.Treg); break;
+		case CPUINFO_STR_REGISTER + +TMS32010_AR0:  	sprintf(info->s = cpuintrf_temp_str(), "AR0:%04X",  R.AR[0]); break;
+		case CPUINFO_STR_REGISTER + +TMS32010_AR1:  	sprintf(info->s = cpuintrf_temp_str(), "AR1:%04X",  R.AR[1]); break;
+		case CPUINFO_STR_REGISTER + +TMS32010_STK0: 	sprintf(info->s = cpuintrf_temp_str(), "STK0:%04X", R.STACK[0]); break;
+		case CPUINFO_STR_REGISTER + +TMS32010_STK1: 	sprintf(info->s = cpuintrf_temp_str(), "STK1:%04X", R.STACK[1]); break;
+		case CPUINFO_STR_REGISTER + +TMS32010_STK2: 	sprintf(info->s = cpuintrf_temp_str(), "STK2:%04X", R.STACK[2]); break;
+		case CPUINFO_STR_REGISTER + +TMS32010_STK3: 	sprintf(info->s = cpuintrf_temp_str(), "STK3:%04X", R.STACK[3]); break;
+	}
 }

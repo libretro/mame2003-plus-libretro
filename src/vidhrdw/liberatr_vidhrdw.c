@@ -14,6 +14,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "liberatr.h"
 
@@ -75,7 +76,7 @@ static UINT8 *liberatr_videoram;
 static Liberator_Planet *liberatr_planet_segs[2];
 
 
-static INLINE void bitmap_common_w(UINT8 x, UINT8 y, int data)
+INLINE void bitmap_common_w(UINT8 x, UINT8 y, int data)
 {
 	int pen;
 
@@ -85,12 +86,12 @@ static INLINE void bitmap_common_w(UINT8 x, UINT8 y, int data)
 	plot_pixel(tmpbitmap, x, y, pen);
 }
 
-WRITE_HANDLER( liberatr_bitmap_xy_w )
+WRITE8_HANDLER( liberatr_bitmap_xy_w )
 {
 	bitmap_common_w(*liberatr_x, *liberatr_y, data);
 }
 
-WRITE_HANDLER( liberatr_bitmap_w )
+WRITE8_HANDLER( liberatr_bitmap_w )
 {
 	UINT8 x = (offset & 0x3f) << 2;
 	UINT8 y = (offset >> 6);
@@ -104,13 +105,13 @@ WRITE_HANDLER( liberatr_bitmap_w )
 }
 
 
-READ_HANDLER( liberatr_bitmap_xy_r )
+READ8_HANDLER( liberatr_bitmap_xy_r )
 {
 	return liberatr_videoram[((*liberatr_y)<<8) | (*liberatr_x)];
 }
 
 
-WRITE_HANDLER( liberatr_colorram_w )
+WRITE8_HANDLER( liberatr_colorram_w )
 {
 	UINT8 r,g,b;
 
@@ -325,6 +326,9 @@ VIDEO_START( liberatr )
 	/* for each planet in the planet ROMs */
 	if (liberatr_init_planet(0) || liberatr_init_planet(1))
 		return 1;
+
+	state_save_register_UINT8("liberatr", 0, "videoram", liberatr_videoram, Machine->drv->screen_width * Machine->drv->screen_height);
+	state_save_register_bitmap("liberatr", 0, "tmpbitmap", tmpbitmap);
 
 	return 0;
 }

@@ -7,6 +7,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 static int star_speed;
@@ -90,7 +91,7 @@ PALETTE_INIT( redclash )
 	}
 }
 
-WRITE_HANDLER( redclash_videoram_w )
+WRITE8_HANDLER( redclash_videoram_w )
 {
 	if (videoram[offset] != data)
 	{
@@ -99,7 +100,7 @@ WRITE_HANDLER( redclash_videoram_w )
 	}
 }
 
-WRITE_HANDLER( redclash_gfxbank_w )
+WRITE8_HANDLER( redclash_gfxbank_w )
 {
 	if (gfxbank != (data & 0x01))
 	{
@@ -108,7 +109,7 @@ WRITE_HANDLER( redclash_gfxbank_w )
 	}
 }
 
-WRITE_HANDLER( redclash_flipscreen_w )
+WRITE8_HANDLER( redclash_flipscreen_w )
 {
 	flip_screen_set(data & 0x01);
 }
@@ -127,23 +128,23 @@ star_speed:
 6 = backwards medium
 7 = backwards fast
 */
-WRITE_HANDLER( redclash_star0_w )
+WRITE8_HANDLER( redclash_star0_w )
 {
 	star_speed = (star_speed & ~1) | ((data & 1) << 0);
 	redclash_set_stars_speed(star_speed);
 }
 
-WRITE_HANDLER( redclash_star1_w )
+WRITE8_HANDLER( redclash_star1_w )
 {
 	star_speed = (star_speed & ~2) | ((data & 1) << 1);
 	redclash_set_stars_speed(star_speed);
 }
-WRITE_HANDLER( redclash_star2_w )
+WRITE8_HANDLER( redclash_star2_w )
 {
 	star_speed = (star_speed & ~4) | ((data & 1) << 2);
 	redclash_set_stars_speed(star_speed);
 }
-WRITE_HANDLER( redclash_star_reset_w )
+WRITE8_HANDLER( redclash_star_reset_w )
 {
 	redclash_set_stars_enable(1);
 }
@@ -160,6 +161,8 @@ static void get_fg_tile_info(int tile_index)
 	SET_TILE_INFO(0, code, color, 0)
 }
 
+void redclash_video_register_state(void);
+
 VIDEO_START( redclash )
 {
 	fg_tilemap = tilemap_create(get_fg_tile_info, tilemap_scan_rows, 
@@ -170,6 +173,7 @@ VIDEO_START( redclash )
 
 	tilemap_set_transparent_pen(fg_tilemap, 0);
 
+	redclash_video_register_state();
 	return 0;
 }
 
@@ -322,17 +326,18 @@ void redclash_set_stars_enable( UINT8 on )
 /* This sets up which starfield to draw and the offset, */
 /* To be called from VIDEO_EOF() */
 
+static UINT8 stars_count = 0;
+
 void redclash_update_stars_state(void)
 {
-	static UINT8 count = 0;
 
 	if (stars_enable == 0)
 		return;
 
-	count++;
-	count%=2;
+	stars_count++;
+	stars_count%=2;
 
-	if (count == 0)
+	if (stars_count == 0)
 	{
 		stars_offset += ((stars_speed*2) - 0x09);
 		stars_offset %= 256*256;
@@ -432,4 +437,30 @@ VIDEO_UPDATE( redclash )
 	redclash_draw_bullets(bitmap);
 	redclash_draw_sprites(bitmap);
 	tilemap_draw(bitmap, &Machine->visible_area, fg_tilemap, 0, 0);
+}
+
+
+void redclash_driver_register_state(void);
+
+static void redclash_video_postload(void)
+{
+	tilemap_mark_all_tiles_dirty(fg_tilemap);
+}
+
+void redclash_stars_register_state(void)
+{
+	state_save_register_UINT8("redclash_vid", 0, "stars_enable", &stars_enable, 1);
+	state_save_register_UINT8("redclash_vid", 0, "stars_speed", &stars_speed, 1);
+	state_save_register_UINT32("redclash_vid", 0, "stars_state", &stars_state, 1);
+	state_save_register_UINT16("redclash_vid", 0, "stars_offset", &stars_offset, 1);
+	state_save_register_UINT8("redclash_vid", 0, "stars_count", &stars_count, 1);
+}
+
+void redclash_video_register_state(void)
+{
+	state_save_register_int("redclash_vid", 0, "star_speed", &star_speed);
+	state_save_register_int("redclash_vid", 0, "gfxbank", &gfxbank);
+	redclash_stars_register_state();
+	state_save_register_func_postload(redclash_video_postload);
+	redclash_driver_register_state();
 }

@@ -8,16 +8,20 @@
 /* ======================================================================== */
 /* ================================ INCLUDES ============================== */
 /* ======================================================================== */
-#include <stdio.h>
+
 #include <limits.h>
-
-#include <retro_inline.h>
-
 #include "g65816.h"
+#include <stdio.h>
+
 
 /* ======================================================================== */
 /* ================================ GENERAL =============================== */
 /* ======================================================================== */
+
+/* Fallback on static if we don't have inline */
+#ifndef INLINE
+#define INLINE static
+#endif
 
 /* This should be set to the default size of your processor (min 16 bit) */
 #undef uint
@@ -34,7 +38,7 @@
 #define MAKE_INT_8(A) (int8)((A)&0xff)
 #else
 #define int8   int
-static INLINE int MAKE_INT_8(int A) {return (A & 0x80) ? A | ~0xff : A & 0xff;}
+INLINE int MAKE_INT_8(int A) {return (A & 0x80) ? A | ~0xff : A & 0xff;}
 #endif /* UCHAR_MAX == 0xff */
 
 #define MAKE_UINT_8(A) ((A)&0xff)
@@ -83,6 +87,7 @@ typedef struct
 	uint ir;			/* Instruction Register */
 	uint irq_delay;		/* delay 1 instruction before checking irq */
 	int (*int_ack)(int); /* Interrupt Acknowledge */
+	read8_handler read_vector;	/* Read vector override */
 	uint stopped;		/* Sets how the CPU is stopped */
 	void (**opcodes)(void);
 	uint (*get_reg)(int regnum);
@@ -125,6 +130,7 @@ extern int (*g65816i_execute[])(int cycles);
 #define LINE_NMI		g65816i_cpu.line_nmi	/* Status of the NMI line */
 #define REGISTER_IR		g65816i_cpu.ir		/* Instruction Register */
 #define INT_ACK			g65816i_cpu.int_ack	/* Interrupt Acknowledge function pointer */
+#define READ_VECTOR		g65816i_cpu.read_vector	/* Vector reading override */
 #define CLOCKS			g65816_ICount		/* Clock cycles remaining */
 #define IRQ_DELAY		g65816i_cpu.irq_delay /* Delay 1 instruction before checking IRQ */
 #define CPU_STOPPED 	g65816i_cpu.stopped	/* Stopped status of the CPU */
@@ -147,7 +153,7 @@ extern int (*g65816i_execute[])(int cycles);
 #define EXECUTION_MODE_M1X1	3
 #define EXECUTION_MODE_E	4
 
-static INLINE void g65816i_set_execution_mode(uint mode)
+INLINE void g65816i_set_execution_mode(uint mode)
 {
 	FTABLE_OPCODES = g65816i_opcodes[mode];
 	FTABLE_GET_REG = g65816i_get_reg[mode];

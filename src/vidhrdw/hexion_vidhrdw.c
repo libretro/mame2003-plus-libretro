@@ -1,9 +1,15 @@
 #include "driver.h"
+#include "state.h"
 
 
 static data8_t *vram[2],*unkram;
 static int bankctrl,rambank,pmcbank,gfxrom_select;
 static struct tilemap *tilemap[2];
+static void hexion_postload(void)
+{
+	tilemap_mark_all_tiles_dirty(tilemap[0]);
+	tilemap_mark_all_tiles_dirty(tilemap[1]);
+}
 
 
 
@@ -13,7 +19,7 @@ static struct tilemap *tilemap[2];
 
 ***************************************************************************/
 
-static INLINE void get_tile_info(int tile_index,data8_t *ram)
+INLINE void get_tile_info(int tile_index,data8_t *ram)
 {
 	tile_index *= 4;
 	SET_TILE_INFO(
@@ -57,6 +63,13 @@ VIDEO_START( hexion )
 	vram[1] = vram[0] + 0x2000;
 	unkram = vram[1] + 0x2000;
 
+	memory_configure_bank(1, 0, 16, memory_region(REGION_CPU1) + 0x10000, 0x2000);
+	state_save_register_int("hexion", 0, "bankctrl", &bankctrl);
+	state_save_register_int("hexion", 0, "rambank", &rambank);
+	state_save_register_int("hexion", 0, "pmcbank", &pmcbank);
+	state_save_register_int("hexion", 0, "gfxrom_select", &gfxrom_select);
+	state_save_register_func_postload(hexion_postload);
+
 	return 0;
 }
 
@@ -68,12 +81,10 @@ VIDEO_START( hexion )
 
 ***************************************************************************/
 
-WRITE_HANDLER( hexion_bankswitch_w )
+WRITE8_HANDLER( hexion_bankswitch_w )
 {
-	unsigned char *rom = memory_region(REGION_CPU1) + 0x10000;
-
 	/* bits 0-3 select ROM bank */
-	cpu_setbank(1,rom + 0x2000 * (data & 0x0f));
+	memory_set_bank(1, data & 0x0f);
 
 	/* does bit 6 trigger the 052591? */
 	if (data & 0x40)
@@ -92,7 +103,7 @@ if (data & 0x30)
 /*logerror("%04x: bankswitch_w %02x\n",activecpu_get_pc(),data);*/
 }
 
-READ_HANDLER( hexion_bankedram_r )
+READ8_HANDLER( hexion_bankedram_r )
 {
 	if (gfxrom_select && offset < 0x1000)
 	{
@@ -113,7 +124,7 @@ READ_HANDLER( hexion_bankedram_r )
 	}
 }
 
-WRITE_HANDLER( hexion_bankedram_w )
+WRITE8_HANDLER( hexion_bankedram_w )
 {
 	if (bankctrl == 3 && offset == 0 && (data & 0xfe) == 0)
 	{
@@ -148,13 +159,13 @@ WRITE_HANDLER( hexion_bankedram_w )
 log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: bankedram_w offset %04x, data %02x, bankctrl = %02x\n",activecpu_get_pc(),offset,data,bankctrl);
 }
 
-WRITE_HANDLER( hexion_bankctrl_w )
+WRITE8_HANDLER( hexion_bankctrl_w )
 {
 /*logerror("%04x: bankctrl_w %02x\n",activecpu_get_pc(),data);*/
 	bankctrl = data;
 }
 
-WRITE_HANDLER( hexion_gfxrom_select_w )
+WRITE8_HANDLER( hexion_gfxrom_select_w )
 {
 /*logerror("%04x: gfxrom_select_w %02x\n",activecpu_get_pc(),data);*/
 	gfxrom_select = data;

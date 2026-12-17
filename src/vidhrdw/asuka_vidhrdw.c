@@ -7,6 +7,8 @@
 
 /**********************************************************/
 
+void asuka_driver_register_state(void);
+
 int asuka_core_video_start(int x_offs,int buffering)
 {
 	if (PC090OJ_vh_start(0,0,8,buffering))	/* gfxset, x offset, y offset, buffering */
@@ -18,6 +20,7 @@ int asuka_core_video_start(int x_offs,int buffering)
 	if (TC0110PCR_vh_start())
 		return 1;
 
+	asuka_driver_register_state();
 	return 0;
 }
 

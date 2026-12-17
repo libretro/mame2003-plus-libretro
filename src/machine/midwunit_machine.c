@@ -24,7 +24,7 @@
 	midyunit_speedup_spin[0] = spin1; \
 	midyunit_speedup_spin[1] = offs1; \
 	midyunit_speedup_spin[2] = offs2; \
-	midyunit_speedup_base = install_mem_read16_handler(0, TOBYTE((addr) & ~0x1f), TOBYTE((addr) | 0x1f), midyunit_generic_speedup_1_16bit);
+	midyunit_speedup_base = memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, ((addr) & ~0x1f), ((addr) | 0x1f), 0, 0, midyunit_generic_speedup_1_16bit);
 
 #define INSTALL_SPEEDUP_3(addr, pc, spin1, spin2, spin3) \
 	midyunit_speedup_pc = (pc); \
@@ -32,12 +32,12 @@
 	midyunit_speedup_spin[0] = spin1; \
 	midyunit_speedup_spin[1] = spin2; \
 	midyunit_speedup_spin[2] = spin3; \
-	midyunit_speedup_base = install_mem_read16_handler(0, TOBYTE((addr) & ~0x1f), TOBYTE((addr) | 0x1f), midyunit_generic_speedup_3);
+	midyunit_speedup_base = memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, ((addr) & ~0x1f), ((addr) | 0x1f), 0, 0, midyunit_generic_speedup_3);
 
 #define INSTALL_SPEEDUP_1_ADDRESS( addr, pc ) \
 	midyunit_speedup_pc = (pc); \
 	midyunit_speedup_offset = ((addr) & 0x10) >> 4; \
-	midyunit_speedup_base = install_mem_read16_handler(0, TOBYTE((addr) & ~0x1f), TOBYTE((addr) | 0x1f), midwunit_generic_speedup_1_address);
+	midyunit_speedup_base = memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, ((addr) & ~0x1f), ((addr) | 0x1f), 0, 0, midwunit_generic_speedup_1_address);
 
 
 /* code-related variables */
@@ -260,7 +260,7 @@ void midxunit_dcs_output_full(int state)
 {
 	/* only signal if not in loopback state */
 	if (uart[1] != 0x66)
-		cpu_set_irq_line(1, 1, state ? ASSERT_LINE : CLEAR_LINE);
+		cpunum_set_input_line(1, 1, state ? ASSERT_LINE : CLEAR_LINE);
 }
 
 
@@ -486,21 +486,21 @@ DRIVER_INIT( umk3 )
 {
 	init_mk3_common();
 	INSTALL_SPEEDUP_3(0x106a0e0, 0xff9696a0, 0x105dc10, 0x105dc30, 0x105dc50);
-	umk3_palette = install_mem_write16_handler(0, TOBYTE(0x0106a060), TOBYTE(0x0106a09f), umk3_palette_hack_w);
+	umk3_palette = memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x0106a060, 0x0106a09f, 0, 0, umk3_palette_hack_w);
 }
 
 DRIVER_INIT( umk3r11 )
 {
 	init_mk3_common();
 	INSTALL_SPEEDUP_3(0x106a0e0, 0xff969680, 0x105dc10, 0x105dc30, 0x105dc50);
-	umk3_palette = install_mem_write16_handler(0, TOBYTE(0x0106a060), TOBYTE(0x0106a09f), umk3_palette_hack_w);
+	umk3_palette = memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x0106a060, 0x0106a09f, 0, 0, umk3_palette_hack_w);
 }
 
 DRIVER_INIT( umk3p )
 {
 	init_mk3_common();
 	INSTALL_SPEEDUP_3(0x106a0e0, 0xff9696a0, 0x105dc10, 0x105dc30, 0x105dc50);
-	umk3_palette = install_mem_write16_handler(0, TOBYTE(0x0106a060), TOBYTE(0x0106a09f), umk3_palette_hack_w);
+	umk3_palette = memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x0106a060, 0x0106a09f, 0, 0, umk3_palette_hack_w);
 }
 
 /********************** 2 On 2 Open Ice Challenge **********************/
@@ -601,7 +601,7 @@ DRIVER_INIT( wwfmania )
 	init_wunit_generic();
 
 	/* enable I/O shuffling */
-	install_mem_write16_handler(0, TOBYTE(0x01800000), TOBYTE(0x0180000f), wwfmania_io_0_w);
+	memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x01800000, 0x0180000f, 0, 0, wwfmania_io_0_w);
 
 	/* serial prefixes 430, 528 */
 	midway_serial_pic_init(528);

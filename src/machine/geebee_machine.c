@@ -11,10 +11,11 @@
  ****************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 /* from sndhrdw/geebee.c */
-WRITE_HANDLER( geebee_sound_w );
+WRITE8_HANDLER( geebee_sound_w );
 
 /* globals */
 int geebee_ball_h;
@@ -23,12 +24,21 @@ int geebee_bgw;
 int geebee_ball_on;
 int geebee_inv;
 
+void geebee_machine_register_state(void)
+{
+	state_save_register_int("geebee", 0, "ball_h", &geebee_ball_h);
+	state_save_register_int("geebee", 0, "ball_v", &geebee_ball_v);
+	state_save_register_int("geebee", 0, "bgw", &geebee_bgw);
+	state_save_register_int("geebee", 0, "ball_on", &geebee_ball_on);
+	state_save_register_int("geebee", 0, "inv", &geebee_inv);
+}
+
 #ifdef MAME_DEBUG
 extern char geebee_msg[32+1];
 extern int geebee_cnt;
 #endif
 
-READ_HANDLER( geebee_in_r )
+READ8_HANDLER( geebee_in_r )
 {
 	int data = readinputport(offset & 3);
 	if ((offset & 3) == 2)	/* combine with Bonus Life settings ? */
@@ -42,7 +52,7 @@ READ_HANDLER( geebee_in_r )
 	return data;
 }
 
-READ_HANDLER( navalone_in_r )
+READ8_HANDLER( navalone_in_r )
 {
     int data = readinputport(offset & 3);
 	if ((offset & 3) == 3)
@@ -56,7 +66,7 @@ READ_HANDLER( navalone_in_r )
     return data;
 }
 
-WRITE_HANDLER( geebee_out6_w )
+WRITE8_HANDLER( geebee_out6_w )
 {
     switch (offset & 3)
     {
@@ -82,7 +92,7 @@ WRITE_HANDLER( geebee_out6_w )
     }
 }
 
-WRITE_HANDLER( geebee_out7_w )
+WRITE8_HANDLER( geebee_out7_w )
 {
 	switch (offset & 7)
 	{

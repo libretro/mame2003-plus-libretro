@@ -1,4 +1,5 @@
 #include "driver.h"
+#include "state.h"
 
 
 /* macro to convert 4-bit unsigned samples to 8-bit signed samples */
@@ -9,6 +10,9 @@
 
 static signed char *samplebuf;	/* buffer to decode samples at run time */
 static int channel;
+static int sample_num,sample_freq,sample_volume;
+static int decoded_start, decoded_volume;
+static void cclimber_sound_postload(void);
 
 
 
@@ -25,17 +29,26 @@ static int cclimber_sh_start(const struct MachineSound *msound)
 			return 1;
 	}
 
+	decoded_start = -1;
+	decoded_volume = 0;
+	state_save_register_int("cclimber_snd", 0, "sample_num", &sample_num);
+	state_save_register_int("cclimber_snd", 0, "sample_freq", &sample_freq);
+	state_save_register_int("cclimber_snd", 0, "sample_volume", &sample_volume);
+	state_save_register_int("cclimber_snd", 0, "decoded_start", &decoded_start);
+	state_save_register_int("cclimber_snd", 0, "decoded_volume", &decoded_volume);
+	state_save_register_func_postload(cclimber_sound_postload);
+
 	return 0;
 }
 
 
-static void cclimber_play_sample(int start,int freq,int volume)
+static int cclimber_decode_sample(int start,int volume)
 {
 	int len;
 	const UINT8 *rom = memory_region(REGION_SOUND1);
 
-
-	if (!rom) return;
+	decoded_start = start;
+	decoded_volume = volume;
 
 	/* decode the rom samples */
 	len = 0;
@@ -51,30 +64,42 @@ static void cclimber_play_sample(int start,int freq,int volume)
 
 		len++;
 	}
+	return len;
+}
 
+static void cclimber_sound_postload(void)
+{
+	if (samplebuf && decoded_start >= 0)
+		cclimber_decode_sample(decoded_start, decoded_volume);
+}
+
+static void cclimber_play_sample(int start,int freq,int volume)
+{
+	int len;
+
+	if (!memory_region(REGION_SOUND1)) return;
+
+	len = cclimber_decode_sample(start, volume);
 	mixer_play_sample(channel,samplebuf,2 * len,freq,0);
 }
 
-
-static int sample_num,sample_freq,sample_volume;
-
-static WRITE_HANDLER( cclimber_sample_select_w )
+static WRITE8_HANDLER( cclimber_sample_select_w )
 {
 	sample_num = data;
 }
 
-WRITE_HANDLER( cclimber_sample_rate_w )
+WRITE8_HANDLER( cclimber_sample_rate_w )
 {
 	/* calculate the sampling frequency */
 	sample_freq = SND_CLOCK / 4 / (256 - data);
 }
 
-WRITE_HANDLER( cclimber_sample_volume_w )
+WRITE8_HANDLER( cclimber_sample_volume_w )
 {
 	sample_volume = data & 0x1f;	/* range 0-31 */
 }
 
-WRITE_HANDLER( cclimber_sample_trigger_w )
+WRITE8_HANDLER( cclimber_sample_trigger_w )
 {
 	if (data == 0 || Machine->sample_rate == 0)
 		return;

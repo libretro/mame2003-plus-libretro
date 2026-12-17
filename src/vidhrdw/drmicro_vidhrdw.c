@@ -8,6 +8,7 @@ Video hardware
 *******************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 static int flipscreen;
@@ -24,7 +25,7 @@ void drmicro_flip_w( int flip )
 	flip_screen_set(flip);
 }
 
-WRITE_HANDLER( drmicro_videoram_w )
+WRITE8_HANDLER( drmicro_videoram_w )
 {
 	drmicro_videoram[offset] = data;
 
@@ -34,7 +35,7 @@ WRITE_HANDLER( drmicro_videoram_w )
 		tilemap_mark_tile_dirty(drmicro_bg1,(offset & 0x3ff));
 }
 
-READ_HANDLER( drmicro_videoram_r )
+READ8_HANDLER( drmicro_videoram_r )
 {
 	return drmicro_videoram[offset];
 }
@@ -100,6 +101,8 @@ PALETTE_INIT( drmicro )
 		colortable[i] = color_prom[i] & 0x0f;
 }
 
+void drmicro_driver_register_state(void);
+
 VIDEO_START( drmicro)
 {
 	drmicro_videoram = auto_malloc(0x1000);
@@ -111,6 +114,10 @@ VIDEO_START( drmicro)
 		return 1;
 
 	tilemap_set_transparent_pen(drmicro_bg2,0);
+
+	state_save_register_UINT8("drmicro", 0, "videoram", drmicro_videoram, 0x1000);
+	state_save_register_int("drmicro", 0, "flipscreen", &flipscreen);
+	drmicro_driver_register_state();
 
 	return 0;
 }

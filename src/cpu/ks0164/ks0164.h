@@ -26,21 +26,11 @@ enum
 
 extern int ks0164_ICount;
 
-void ks0164_init(void);
-void ks0164_reset(void *param);
-void ks0164_exit(void);
-int ks0164_execute(int cycles);
-unsigned ks0164_get_context(void *dst);
-void ks0164_set_context(void *src);
-unsigned ks0164_get_reg(int regnum);
-void ks0164_set_reg(int regnum, unsigned val);
-void ks0164_set_irq_line(int irqline, int state);
-void ks0164_set_irq_callback(int (*callback)(int irqline));
+union cpuinfo;
+void ks0164_get_info(UINT32 state, union cpuinfo *info);
 
 /* optional: read the words fetched through the PC in [start, end] (even
    addresses) with this function instead of the memory handlers */
 void ks0164_set_fetch(UINT32 start, UINT32 end, UINT16 (*fetch)(UINT32 address));
-const char *ks0164_info(void *context, int regnum);
-unsigned ks0164_dasm(char *buffer, unsigned pc);
 
 #endif

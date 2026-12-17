@@ -33,8 +33,8 @@
 #include "memory.h"
 #include "tms32010.h"
 #include "mamedbg.h"
-#define READOP16(A)  (cpu_readop16((A)     | TMS32010_PGM_OFFSET))
-#define READARG16(A) (cpu_readop_arg16((A) | TMS32010_PGM_OFFSET))
+#define READOP16(A)  (cpu_readop16(A))
+#define READARG16(A) (cpu_readop_arg16(A))
 #else								/* Compile interface for standalone */
 extern unsigned char *Buffer;
 #ifdef MSB_FIRST
@@ -290,7 +290,7 @@ unsigned Dasm32010(char *str, unsigned pc)
 
 	while (bit >= 0)
 	{
-		log_cb(RETRO_LOG_DEBUG, LOGPRE "{%c/%d}",*cp,bit);
+		/* printf("{%c/%d}",*cp,bit); */
 		switch(*cp)
 		{
 			case 'a': a <<=1; a |= ((code & (1<<bit)) ? 1 : 0); bit--; break;
@@ -305,7 +305,7 @@ unsigned Dasm32010(char *str, unsigned pc)
 			case 'w': w <<=1; w |= ((code & (1<<bit)) ? 1 : 0); bit--; break;
 			case ' ': break;
 			case '1': case '0':  bit--; break;
-			case '\0': log_cb(RETRO_LOG_DEBUG, LOGPRE "premature end of parse string, opcode %x, bit = %d\n",code,bit); exit(1);
+			case '\0': printf("premature end of parse string, opcode %x, bit = %d\n",code,bit); exit(1);
 		}
 		cp++;
 	}
@@ -331,7 +331,7 @@ unsigned Dasm32010(char *str, unsigned pc)
 				case 'S': sprintf(num,",%d",s); break;
 				case 'W': sprintf(num,"%04Xh",w); break;
 				default:
-					log_cb(RETRO_LOG_DEBUG, LOGPRE "illegal escape character in format '%s'\n",Op[op].fmt);
+					printf("illegal escape character in format '%s'\n",Op[op].fmt);
 					exit(1);
 			}
 			q = num; while (*q) *str++ = *q++;

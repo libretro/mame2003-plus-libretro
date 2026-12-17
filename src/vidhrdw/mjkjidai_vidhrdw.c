@@ -48,7 +48,7 @@ VIDEO_START( mjkjidai )
 
 ***************************************************************************/
 
-WRITE_HANDLER( mjkjidai_videoram_w )
+WRITE8_HANDLER( mjkjidai_videoram_w )
 {
 	if (mjkjidai_videoram[offset] != data)
 	{
@@ -57,10 +57,8 @@ WRITE_HANDLER( mjkjidai_videoram_w )
 	}
 }
 
-WRITE_HANDLER( mjkjidai_ctrl_w )
+WRITE8_HANDLER( mjkjidai_ctrl_w )
 {
-	data8_t *rom = memory_region(REGION_CPU1);
-
 /*	log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: port c0 = %02x\n",activecpu_get_pc(),data);*/
 
 	/* bit 0 = NMI enable */
@@ -76,15 +74,8 @@ WRITE_HANDLER( mjkjidai_ctrl_w )
 	coin_counter_w(0,data & 0x20);
 
 	/* bits 6-7 select ROM bank */
-	if (data & 0xc0)
-	{
-		cpu_setbank(1,rom + 0x10000-0x4000 + ((data & 0xc0) << 8));
-	}
-	else
-	{
-		/* there is code flowing from 7fff to this bank so they have to be contiguous in memory */
-		cpu_setbank(1,rom + 0x08000);
-	}
+	/* there is code flowing from 7fff to this bank so they have to be contiguous in memory */
+	memory_set_bank(1, (data & 0xc0) >> 6);
 }
 
 

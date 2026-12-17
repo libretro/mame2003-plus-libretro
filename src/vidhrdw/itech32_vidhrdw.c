@@ -6,6 +6,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "cpu/m68000/m68000.h"
 #include "itech32.h"
@@ -165,12 +166,12 @@ static void scanline_interrupt(int param);
 
 #define ADJUSTED_HEIGHT(x) ((((x) >> 1) & 0x100) | ((x) & 0xff))
 
-static INLINE offs_t compute_safe_address(int x, int y)
+INLINE offs_t compute_safe_address(int x, int y)
 {
 	return ((y & vram_ymask) * 512) + (x & vram_xmask);
 }
 
-static INLINE void disable_clipping(void)
+INLINE void disable_clipping(void)
 {
 	clip_save = clip_rect;
 
@@ -181,7 +182,7 @@ static INLINE void disable_clipping(void)
 	scaled_clip_rect.max_x = scaled_clip_rect.max_y = 0xfff << 8;
 }
 
-static INLINE void enable_clipping(void)
+INLINE void enable_clipping(void)
 {
 	clip_rect = clip_save;
 
@@ -198,6 +199,9 @@ static INLINE void enable_clipping(void)
  *	Video start
  *
  *************************************/
+
+static int timekill_intensity = -1;
+static void itech32_video_postload(void);
 
 VIDEO_START( itech32 )
 {
@@ -238,6 +242,21 @@ VIDEO_START( itech32 )
 	enable_latch[1] = (itech32_planes > 1) ? 1 : 0;
 
 	is_drivedge = 0;
+
+	state_save_register_UINT16("itech32", 0, "videoram", videoram16, VRAM_WIDTH * (itech32_vram_height + 16) * 2);
+	state_save_register_UINT16("itech32", 0, "video", itech32_video, 0x80/2);
+	state_save_register_UINT16("itech32", 0, "xfer_xcount", &xfer_xcount, 1);
+	state_save_register_UINT16("itech32", 0, "xfer_ycount", &xfer_ycount, 1);
+	state_save_register_UINT16("itech32", 0, "xfer_xcur", &xfer_xcur, 1);
+	state_save_register_UINT16("itech32", 0, "xfer_ycur", &xfer_ycur, 1);
+	state_save_register_INT32("itech32", 0, "clip_rect", (INT32 *)&clip_rect, 4);
+	state_save_register_INT32("itech32", 0, "scaled_clip_rect", (INT32 *)&scaled_clip_rect, 4);
+	state_save_register_INT32("itech32", 0, "clip_save", (INT32 *)&clip_save, 4);
+	state_save_register_UINT32("itech32", 0, "grom_bank", &grom_bank, 1);
+	state_save_register_UINT16("itech32", 0, "color_latch", color_latch, 2);
+	state_save_register_UINT8("itech32", 0, "enable_latch", enable_latch, 2);
+	state_save_register_int("itech32", 0, "intensity", &timekill_intensity);
+	state_save_register_func_postload(itech32_video_postload);
 	return 0;
 }
 
@@ -267,12 +286,23 @@ WRITE16_HANDLER( timekill_colorbc_w )
 }
 
 
+static void itech32_video_postload(void)
+{
+	if (timekill_intensity >= 0)
+	{
+		int i;
+		for (i = 0; i < 8192; i++)
+			palette_set_brightness(i, (double)timekill_intensity / (double)0x60);
+	}
+}
+
 WRITE16_HANDLER( timekill_intensity_w )
 {
 	if (ACCESSING_LSB)
 	{
 		double intensity = (double)(data & 0xff) / (double)0x60;
 		int i;
+		timekill_intensity = data & 0xff;
 		for (i = 0; i < 8192; i++)
 			palette_set_brightness(i, intensity);
 	}
@@ -1003,7 +1033,7 @@ do {												\
  *
  *************************************/
 
-static INLINE void draw_rle_fast(UINT16 *base, UINT16 color)
+INLINE void draw_rle_fast(UINT16 *base, UINT16 color)
 {
 	UINT8 *src = &grom_base[(grom_bank | ((VIDEO_TRANSFER_ADDRHI & 0xff) << 16) | VIDEO_TRANSFER_ADDRLO) % grom_size];
 	int transparent_pen = (VIDEO_TRANSFER_FLAGS & XFERFLAG_TRANSPARENT) ? 0xff : -1;
@@ -1080,7 +1110,7 @@ static INLINE void draw_rle_fast(UINT16 *base, UINT16 color)
 }
 
 
-static INLINE void draw_rle_fast_xflip(UINT16 *base, UINT16 color)
+INLINE void draw_rle_fast_xflip(UINT16 *base, UINT16 color)
 {
 	UINT8 *src = &grom_base[(grom_bank | ((VIDEO_TRANSFER_ADDRHI & 0xff) << 16) | VIDEO_TRANSFER_ADDRLO) % grom_size];
 	int transparent_pen = (VIDEO_TRANSFER_FLAGS & XFERFLAG_TRANSPARENT) ? 0xff : -1;
@@ -1164,7 +1194,7 @@ static INLINE void draw_rle_fast_xflip(UINT16 *base, UINT16 color)
  *
  *************************************/
 
-static INLINE void draw_rle_slow(UINT16 *base, UINT16 color)
+INLINE void draw_rle_slow(UINT16 *base, UINT16 color)
 {
 	UINT8 *src = &grom_base[(grom_bank | ((VIDEO_TRANSFER_ADDRHI & 0xff) << 16) | VIDEO_TRANSFER_ADDRLO) % grom_size];
 	int transparent_pen = (VIDEO_TRANSFER_FLAGS & XFERFLAG_TRANSPARENT) ? 0xff : -1;

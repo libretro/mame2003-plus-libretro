@@ -389,7 +389,7 @@ static UINT8 *cycle_table_pm[X86_NUM_CPUS];
 
 #define CYCLES_NUM(x)	(i386_ICount -= (x))
 
-static INLINE void CYCLES(i386_state *cpustate,int x)
+INLINE void CYCLES(i386_state *cpustate,int x)
 {
 	if (PROTECTED_MODE)
 	{
@@ -401,7 +401,7 @@ static INLINE void CYCLES(i386_state *cpustate,int x)
 	}
 }
 
-static INLINE void CYCLES_RM(i386_state *cpustate,int modrm, int r, int m)
+INLINE void CYCLES_RM(i386_state *cpustate,int modrm, int r, int m)
 {
 	if (modrm >= 0xc0)
 	{
@@ -573,7 +573,7 @@ static UINT8 *i386_fast_lookup(i386_state *cpustate, UINT32 address, UINT32 len,
 	return NULL;
 }
 
-void i386_init(void)
+static void i386_init(void)
 {
 	int i, j;
 	static const int regs8[8] = {AL,CL,DL,BL,AH,CH,DH,BH};
@@ -660,7 +660,7 @@ void i386_init(void)
 	state_save_register_func_postload(i386_postload);
 }
 
-void i386_reset(void *param)
+static void i386_reset(void *param)
 {
 	i386_state *cpustate = &I;
 	int (*save_irqcallback)(int);
@@ -698,11 +698,11 @@ void i386_reset(void *param)
 	CHANGE_PC(cpustate,cpustate->eip);
 }
 
-void i386_exit(void)
+static void i386_exit(void)
 {
 }
 
-int i386_execute(int cycles)
+static int i386_execute(int cycles)
 {
 	i386_state *cpustate = &I;
 
@@ -734,74 +734,19 @@ int i386_execute(int cycles)
 	return cycles - i386_ICount;
 }
 
-unsigned i386_get_context(void *dst)
+static void i386_get_context(void *dst)
 {
 	if (dst)
 		*(i386_state *)dst = I;
-	return sizeof(i386_state);
 }
 
-void i386_set_context(void *src)
+static void i386_set_context(void *src)
 {
 	if (src)
 		I = *(i386_state *)src;
 }
 
-unsigned i386_get_reg(int regnum)
-{
-	i386_state *cpustate = &I;
-
-	switch (regnum)
-	{
-	case REG_PC:			return cpustate->pc;
-	case REG_PREVIOUSPC:	return cpustate->sreg[CS].base + cpustate->prev_eip;
-	case REG_SP:			return cpustate->sreg[SS].base + REG32(ESP);
-	case I386_EIP:			return cpustate->eip;
-	case I386_EAX:			return REG32(EAX);
-	case I386_EBX:			return REG32(EBX);
-	case I386_ECX:			return REG32(ECX);
-	case I386_EDX:			return REG32(EDX);
-	case I386_ESI:			return REG32(ESI);
-	case I386_EDI:			return REG32(EDI);
-	case I386_EBP:			return REG32(EBP);
-	case I386_ESP:			return REG32(ESP);
-	case I386_EFLAGS:		return get_flags(cpustate);
-	case I386_CS:			return cpustate->sreg[CS].selector;
-	case I386_SS:			return cpustate->sreg[SS].selector;
-	case I386_DS:			return cpustate->sreg[DS].selector;
-	case I386_ES:			return cpustate->sreg[ES].selector;
-	case I386_FS:			return cpustate->sreg[FS].selector;
-	case I386_GS:			return cpustate->sreg[GS].selector;
-	case I386_CR0:			return cpustate->cr[0];
-	}
-	return 0;
-}
-
-void i386_set_reg(int regnum, unsigned val)
-{
-	i386_state *cpustate = &I;
-
-	switch (regnum)
-	{
-	case REG_PC:
-		cpustate->eip = val - cpustate->sreg[CS].base;
-		CHANGE_PC(cpustate,cpustate->eip);
-		break;
-	case REG_SP:			REG32(ESP) = val - cpustate->sreg[SS].base; break;
-	case I386_EIP:			cpustate->eip = val; CHANGE_PC(cpustate,cpustate->eip); break;
-	case I386_EAX:			REG32(EAX) = val; break;
-	case I386_EBX:			REG32(EBX) = val; break;
-	case I386_ECX:			REG32(ECX) = val; break;
-	case I386_EDX:			REG32(EDX) = val; break;
-	case I386_ESI:			REG32(ESI) = val; break;
-	case I386_EDI:			REG32(EDI) = val; break;
-	case I386_EBP:			REG32(EBP) = val; break;
-	case I386_ESP:			REG32(ESP) = val; break;
-	case I386_EFLAGS:		set_flags(cpustate, val); break;
-	}
-}
-
-void i386_set_irq_line(int irqline, int state)
+static void i386_set_irq_line(int irqline, int state)
 {
 	i386_state *cpustate = &I;
 
@@ -810,7 +755,7 @@ void i386_set_irq_line(int irqline, int state)
 		cpustate->halted = 0;
 	}
 
-	if ( irqline == IRQ_LINE_NMI )
+	if ( irqline == INPUT_LINE_NMI )
 	{
 		/* NMI (I do not think that this is 100% right) */
 		if ( state )
@@ -826,43 +771,136 @@ void i386_set_irq_line(int irqline, int state)
 	}
 }
 
-void i386_set_irq_callback(int (*callback)(int irqline))
+static offs_t i386_dasm(char *buffer, offs_t pc)
 {
-	I.irq_callback = callback;
-}
-
-const char *i386_info(void *context, int regnum)
-{
-	static char buffer[16][47+1];
-	static int which = 0;
-	i386_state *r = context ? (i386_state *)context : &I;
-
-	which = (which + 1) % 16;
-	buffer[which][0] = '\0';
-
-	switch( regnum )
-	{
-	case CPU_INFO_REG+I386_EIP:	sprintf(buffer[which], "EIP:%08X", r->eip); break;
-	case CPU_INFO_REG+I386_EAX:	sprintf(buffer[which], "EAX:%08X", r->reg.d[EAX]); break;
-	case CPU_INFO_REG+I386_EBX:	sprintf(buffer[which], "EBX:%08X", r->reg.d[EBX]); break;
-	case CPU_INFO_REG+I386_ECX:	sprintf(buffer[which], "ECX:%08X", r->reg.d[ECX]); break;
-	case CPU_INFO_REG+I386_EDX:	sprintf(buffer[which], "EDX:%08X", r->reg.d[EDX]); break;
-	case CPU_INFO_REG+I386_ESI:	sprintf(buffer[which], "ESI:%08X", r->reg.d[ESI]); break;
-	case CPU_INFO_REG+I386_EDI:	sprintf(buffer[which], "EDI:%08X", r->reg.d[EDI]); break;
-	case CPU_INFO_REG+I386_EBP:	sprintf(buffer[which], "EBP:%08X", r->reg.d[EBP]); break;
-	case CPU_INFO_REG+I386_ESP:	sprintf(buffer[which], "ESP:%08X", r->reg.d[ESP]); break;
-	case CPU_INFO_FLAGS:		sprintf(buffer[which], "%08X", r->eflags); break;
-	case CPU_INFO_NAME:			return "I386";
-	case CPU_INFO_FAMILY:		return "Intel 386";
-	case CPU_INFO_VERSION:		return "1.0";
-	case CPU_INFO_FILE:			return __FILE__;
-	case CPU_INFO_CREDITS:		return "Copyright Ville Linde";
-	}
-	return buffer[which];
-}
-
-unsigned i386_dasm(char *buffer, unsigned pc)
-{
-	sprintf(buffer, "$%02X", cpu_readmem32ledw(pc));
+	sprintf(buffer, "$%02X", program_read_byte_32le(pc));
 	return 1;
 }
+
+#if (HAS_I386)
+/**************************************************************************
+ * Generic set_info
+ **************************************************************************/
+
+static void i386_set_info(UINT32 state, union cpuinfo *info)
+{
+	i386_state *cpustate = &I;
+
+	if (state >= CPUINFO_INT_INPUT_STATE && state <= CPUINFO_INT_INPUT_STATE_LAST)
+	{
+		i386_set_irq_line(state - CPUINFO_INT_INPUT_STATE, info->i);
+		return;
+	}
+	switch (state)
+	{
+		/* --- the following bits of info are set as 64-bit signed integers --- */
+	case CPUINFO_INT_PC:
+		cpustate->eip = info->i - cpustate->sreg[CS].base;
+		CHANGE_PC(cpustate,cpustate->eip);
+		break;
+	case CPUINFO_INT_SP:			REG32(ESP) = info->i - cpustate->sreg[SS].base; break;
+	case CPUINFO_INT_REGISTER + I386_EIP:			cpustate->eip = info->i; CHANGE_PC(cpustate,cpustate->eip); break;
+	case CPUINFO_INT_REGISTER + I386_EAX:			REG32(EAX) = info->i; break;
+	case CPUINFO_INT_REGISTER + I386_EBX:			REG32(EBX) = info->i; break;
+	case CPUINFO_INT_REGISTER + I386_ECX:			REG32(ECX) = info->i; break;
+	case CPUINFO_INT_REGISTER + I386_EDX:			REG32(EDX) = info->i; break;
+	case CPUINFO_INT_REGISTER + I386_ESI:			REG32(ESI) = info->i; break;
+	case CPUINFO_INT_REGISTER + I386_EDI:			REG32(EDI) = info->i; break;
+	case CPUINFO_INT_REGISTER + I386_EBP:			REG32(EBP) = info->i; break;
+	case CPUINFO_INT_REGISTER + I386_ESP:			REG32(ESP) = info->i; break;
+	case CPUINFO_INT_REGISTER + I386_EFLAGS:		set_flags(cpustate, info->i); break;
+	
+
+		/* --- the following bits of info are set as pointers to data or functions --- */
+		case CPUINFO_PTR_IRQ_CALLBACK:					I.irq_callback = info->irqcallback;	break;
+	}
+}
+
+
+
+/**************************************************************************
+ * Generic get_info
+ **************************************************************************/
+
+void i386_get_info(UINT32 state, union cpuinfo *info)
+{
+	i386_state *cpustate = &I;
+
+	switch (state)
+	{
+		/* --- the following bits of info are returned as 64-bit signed integers --- */
+		case CPUINFO_INT_CONTEXT_SIZE:					info->i = sizeof(i386_state);	break;
+		case CPUINFO_INT_INPUT_LINES:					info->i = 1;	break;
+		case CPUINFO_INT_DEFAULT_IRQ_VECTOR:			info->i = 0;	break;
+		case CPUINFO_INT_ENDIANNESS:					info->i = CPU_IS_LE;	break;
+		case CPUINFO_INT_CLOCK_DIVIDER:					info->i = 1;	break;
+		case CPUINFO_INT_MIN_INSTRUCTION_BYTES:			info->i = 1;	break;
+		case CPUINFO_INT_MAX_INSTRUCTION_BYTES:			info->i = 15;	break;
+		case CPUINFO_INT_MIN_CYCLES:					info->i = 1;	break;
+		case CPUINFO_INT_MAX_CYCLES:					info->i = 40;	break;
+
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 32;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 32;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_PROGRAM:	info->i = 0;	break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 32;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 32;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_IO:		info->i = 0;	break;
+
+	case CPUINFO_INT_PC:			info->i = cpustate->pc; break;
+	case CPUINFO_INT_PREVIOUSPC:	info->i = cpustate->sreg[CS].base + cpustate->prev_eip; break;
+	case CPUINFO_INT_SP:			info->i = cpustate->sreg[SS].base + REG32(ESP); break;
+	case CPUINFO_INT_REGISTER + I386_EIP:			info->i = cpustate->eip; break;
+	case CPUINFO_INT_REGISTER + I386_EAX:			info->i = REG32(EAX); break;
+	case CPUINFO_INT_REGISTER + I386_EBX:			info->i = REG32(EBX); break;
+	case CPUINFO_INT_REGISTER + I386_ECX:			info->i = REG32(ECX); break;
+	case CPUINFO_INT_REGISTER + I386_EDX:			info->i = REG32(EDX); break;
+	case CPUINFO_INT_REGISTER + I386_ESI:			info->i = REG32(ESI); break;
+	case CPUINFO_INT_REGISTER + I386_EDI:			info->i = REG32(EDI); break;
+	case CPUINFO_INT_REGISTER + I386_EBP:			info->i = REG32(EBP); break;
+	case CPUINFO_INT_REGISTER + I386_ESP:			info->i = REG32(ESP); break;
+	case CPUINFO_INT_REGISTER + I386_EFLAGS:		info->i = get_flags(cpustate); break;
+	case CPUINFO_INT_REGISTER + I386_CS:			info->i = cpustate->sreg[CS].selector; break;
+	case CPUINFO_INT_REGISTER + I386_SS:			info->i = cpustate->sreg[SS].selector; break;
+	case CPUINFO_INT_REGISTER + I386_DS:			info->i = cpustate->sreg[DS].selector; break;
+	case CPUINFO_INT_REGISTER + I386_ES:			info->i = cpustate->sreg[ES].selector; break;
+	case CPUINFO_INT_REGISTER + I386_FS:			info->i = cpustate->sreg[FS].selector; break;
+	case CPUINFO_INT_REGISTER + I386_GS:			info->i = cpustate->sreg[GS].selector; break;
+	case CPUINFO_INT_REGISTER + I386_CR0:			info->i = cpustate->cr[0]; break;
+	
+
+		/* --- the following bits of info are returned as pointers to data or functions --- */
+		case CPUINFO_PTR_SET_INFO:						info->setinfo = i386_set_info;	break;
+		case CPUINFO_PTR_GET_CONTEXT:					info->getcontext = i386_get_context;	break;
+		case CPUINFO_PTR_SET_CONTEXT:					info->setcontext = i386_set_context;	break;
+		case CPUINFO_PTR_INIT:							info->init = i386_init;	break;
+		case CPUINFO_PTR_RESET:							info->reset = i386_reset;	break;
+		case CPUINFO_PTR_EXIT:							info->exit = i386_exit;	break;
+		case CPUINFO_PTR_EXECUTE:						info->execute = i386_execute;	break;
+		case CPUINFO_PTR_BURN:							info->burn = NULL;	break;
+		case CPUINFO_PTR_DISASSEMBLE:					info->disassemble = i386_dasm;	break;
+		case CPUINFO_PTR_IRQ_CALLBACK:					info->irqcallback = I.irq_callback;	break;
+		case CPUINFO_PTR_INSTRUCTION_COUNTER:			info->icount = &i386_ICount;	break;
+
+		/* --- the following bits of info are returned as NULL-terminated strings --- */
+	case CPUINFO_STR_REGISTER + I386_EIP:	sprintf(info->s = cpuintrf_temp_str(), "EIP:%08X", I.eip); break;
+	case CPUINFO_STR_REGISTER + I386_EAX:	sprintf(info->s = cpuintrf_temp_str(), "EAX:%08X", I.reg.d[EAX]); break;
+	case CPUINFO_STR_REGISTER + I386_EBX:	sprintf(info->s = cpuintrf_temp_str(), "EBX:%08X", I.reg.d[EBX]); break;
+	case CPUINFO_STR_REGISTER + I386_ECX:	sprintf(info->s = cpuintrf_temp_str(), "ECX:%08X", I.reg.d[ECX]); break;
+	case CPUINFO_STR_REGISTER + I386_EDX:	sprintf(info->s = cpuintrf_temp_str(), "EDX:%08X", I.reg.d[EDX]); break;
+	case CPUINFO_STR_REGISTER + I386_ESI:	sprintf(info->s = cpuintrf_temp_str(), "ESI:%08X", I.reg.d[ESI]); break;
+	case CPUINFO_STR_REGISTER + I386_EDI:	sprintf(info->s = cpuintrf_temp_str(), "EDI:%08X", I.reg.d[EDI]); break;
+	case CPUINFO_STR_REGISTER + I386_EBP:	sprintf(info->s = cpuintrf_temp_str(), "EBP:%08X", I.reg.d[EBP]); break;
+	case CPUINFO_STR_REGISTER + I386_ESP:	sprintf(info->s = cpuintrf_temp_str(), "ESP:%08X", I.reg.d[ESP]); break;
+	case CPUINFO_STR_FLAGS:		sprintf(info->s = cpuintrf_temp_str(), "%08X", I.eflags); break;
+	case CPUINFO_STR_NAME:			strcpy(info->s = cpuintrf_temp_str(), "I386"); break;
+	case CPUINFO_STR_CORE_FAMILY:		strcpy(info->s = cpuintrf_temp_str(), "Intel 386"); break;
+	case CPUINFO_STR_CORE_VERSION:		strcpy(info->s = cpuintrf_temp_str(), "1.0"); break;
+	case CPUINFO_STR_CORE_FILE:			strcpy(info->s = cpuintrf_temp_str(), __FILE__); break;
+	case CPUINFO_STR_CORE_CREDITS:		strcpy(info->s = cpuintrf_temp_str(), "Copyright Ville Linde"); break;
+	
+	}
+}
+#endif

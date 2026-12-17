@@ -20,6 +20,7 @@ a symmetrical visible area).
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "vidhrdw/konamiic.h"
 #include "cpu/m68000/m68000.h"
@@ -79,15 +80,19 @@ static WRITE16_HANDLER( K051960_halfword_w )
 static int irqAen,irqBmask;
 
 
+static data16_t *sharedram;
+
 static MACHINE_INIT( gradius3 )
 {
 	/* start with cpu B halted */
-	cpu_set_reset_line(1,ASSERT_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_RESET, ASSERT_LINE);
 	irqAen = 0;
 	irqBmask = 0;
-}
 
-static data16_t *sharedram;
+	state_save_register_UINT16("gradius3", 0, "sharedram", sharedram, 0x4000/2);
+	state_save_register_int("gradius3", 0, "irqAen", &irqAen);
+	state_save_register_int("gradius3", 0, "irqBmask", &irqBmask);
+}
 
 static READ16_HANDLER( sharedram_r )
 {
@@ -113,7 +118,7 @@ static WRITE16_HANDLER( cpuA_ctrl_w )
 		gradius3_priority = data & 0x04;
 
 		/* bit 3 enables cpu B */
-		cpu_set_reset_line(1,(data & 0x08) ? CLEAR_LINE : ASSERT_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_RESET, (data & 0x08) ? CLEAR_LINE : ASSERT_LINE);
 
 		/* bit 5 enables irq */
 		irqAen = data & 0x20;
@@ -132,7 +137,7 @@ static WRITE16_HANDLER( cpuB_irqenable_w )
 static INTERRUPT_GEN( cpuA_interrupt )
 {
 	if (irqAen)
-		cpu_set_irq_line(0, 2, HOLD_LINE);
+		cpunum_set_input_line(0, 2, HOLD_LINE);
 }
 
 static INTERRUPT_GEN( cpuB_interrupt )
@@ -140,12 +145,12 @@ static INTERRUPT_GEN( cpuB_interrupt )
 	if (cpu_getiloops() & 1)	/* ??? */
 	{
 		if (irqBmask & 2)
-			cpu_set_irq_line(1, 2, HOLD_LINE);
+			cpunum_set_input_line(1, 2, HOLD_LINE);
 	}
 	else
 	{
 		if (irqBmask & 1)
-			cpu_set_irq_line(1, 1, HOLD_LINE);
+			cpunum_set_input_line(1, 1, HOLD_LINE);
 	}
 }
 
@@ -154,7 +159,7 @@ static WRITE16_HANDLER( cpuB_irqtrigger_w )
 	if (irqBmask & 4)
 	{
 log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x trigger cpu B irq 4 %02x\n",activecpu_get_pc(),data);
-		cpu_set_irq_line(1,4,HOLD_LINE);
+		cpunum_set_input_line(1,4,HOLD_LINE);
 	}
 	else
 log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x MISSED cpu B irq 4 %02x\n",activecpu_get_pc(),data);
@@ -168,10 +173,10 @@ static WRITE16_HANDLER( sound_command_w )
 
 static WRITE16_HANDLER( sound_irq_w )
 {
-	cpu_set_irq_line_and_vector(2,0,HOLD_LINE,0xff);
+	cpunum_set_input_line_and_vector(2,0,HOLD_LINE,0xff);
 }
 
-static WRITE_HANDLER( sound_bank_w )
+static WRITE8_HANDLER( sound_bank_w )
 {
 	int bank_A, bank_B;
 
@@ -183,75 +188,49 @@ static WRITE_HANDLER( sound_bank_w )
 
 
 
-static MEMORY_READ16_START( gradius3_readmem )
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x040000, 0x043fff, MRA16_RAM },
-	{ 0x080000, 0x080fff, MRA16_RAM },
-	{ 0x0c8000, 0x0c8001, input_port_0_word_r },
-	{ 0x0c8002, 0x0c8003, input_port_1_word_r },
-	{ 0x0c8004, 0x0c8005, input_port_2_word_r },
-	{ 0x0c8006, 0x0c8007, input_port_5_word_r },
-	{ 0x0d0000, 0x0d0001, input_port_3_word_r },
-	{ 0x0d0002, 0x0d0003, input_port_4_word_r },
-	{ 0x100000, 0x103fff, sharedram_r },
-	{ 0x14c000, 0x153fff, K052109_halfword_r },
-	{ 0x180000, 0x19ffff, gradius3_gfxram_r },
-MEMORY_END
-
-static MEMORY_WRITE16_START( gradius3_writemem )
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x040000, 0x043fff, MWA16_RAM },
-	{ 0x080000, 0x080fff, paletteram16_xRRRRRGGGGGBBBBB_word_w, &paletteram16 },
-	{ 0x0c0000, 0x0c0001, cpuA_ctrl_w },	/* halt cpu B, irq enable, priority, coin counters, other? */
-	{ 0x0d8000, 0x0d8001, cpuB_irqtrigger_w },
-	{ 0x0e0000, 0x0e0001, watchdog_reset16_w },
-	{ 0x0e8000, 0x0e8001, sound_command_w },
-	{ 0x0f0000, 0x0f0001, sound_irq_w },
-	{ 0x100000, 0x103fff, sharedram_w, &sharedram },
-	{ 0x14c000, 0x153fff, K052109_halfword_w },
-	{ 0x180000, 0x19ffff, gradius3_gfxram_w, &gradius3_gfxram },
-MEMORY_END
+static ADDRESS_MAP_START( gradius3_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x040000, 0x043fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x080000, 0x080fff) AM_READWRITE(MRA16_RAM, paletteram16_xRRRRRGGGGGBBBBB_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x0c0000, 0x0c0001) AM_WRITE(cpuA_ctrl_w)	/* halt cpu B, irq enable, priority, coin counters, other? */
+	AM_RANGE(0x0c8000, 0x0c8001) AM_READ(input_port_0_word_r)
+	AM_RANGE(0x0c8002, 0x0c8003) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x0c8004, 0x0c8005) AM_READ(input_port_2_word_r)
+	AM_RANGE(0x0c8006, 0x0c8007) AM_READ(input_port_5_word_r)
+	AM_RANGE(0x0d0000, 0x0d0001) AM_READ(input_port_3_word_r)
+	AM_RANGE(0x0d0002, 0x0d0003) AM_READ(input_port_4_word_r)
+	AM_RANGE(0x0d8000, 0x0d8001) AM_WRITE(cpuB_irqtrigger_w)
+	AM_RANGE(0x0e0000, 0x0e0001) AM_WRITE(watchdog_reset16_w)
+	AM_RANGE(0x0e8000, 0x0e8001) AM_WRITE(sound_command_w)
+	AM_RANGE(0x0f0000, 0x0f0001) AM_WRITE(sound_irq_w)
+	AM_RANGE(0x100000, 0x103fff) AM_READWRITE(sharedram_r, sharedram_w) AM_BASE(&sharedram)
+	AM_RANGE(0x14c000, 0x153fff) AM_READWRITE(K052109_halfword_r, K052109_halfword_w)
+	AM_RANGE(0x180000, 0x19ffff) AM_READWRITE(gradius3_gfxram_r, gradius3_gfxram_w) AM_BASE(&gradius3_gfxram)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ16_START( gradius3_readmem2 )
-	{ 0x000000, 0x0fffff, MRA16_ROM },
-	{ 0x100000, 0x103fff, MRA16_RAM },
-	{ 0x200000, 0x203fff, sharedram_r },
-	{ 0x24c000, 0x253fff, K052109_halfword_r },
-	{ 0x280000, 0x29ffff, gradius3_gfxram_r },
-	{ 0x2c0000, 0x2c000f, K051937_halfword_r },
-	{ 0x2c0800, 0x2c0fff, K051960_halfword_r },
-	{ 0x400000, 0x5fffff, gradius3_gfxrom_r },		/* gfx ROMs are mapped here, and copied to RAM */
-MEMORY_END
-
-static MEMORY_WRITE16_START( gradius3_writemem2 )
-	{ 0x000000, 0x0fffff, MWA16_ROM },
-	{ 0x100000, 0x103fff, MWA16_RAM },
-	{ 0x140000, 0x140001, cpuB_irqenable_w },
-	{ 0x200000, 0x203fff, sharedram_w },
-	{ 0x24c000, 0x253fff, K052109_halfword_w },
-	{ 0x280000, 0x29ffff, gradius3_gfxram_w },
-	{ 0x2c0000, 0x2c000f, K051937_halfword_w },
-	{ 0x2c0800, 0x2c0fff, K051960_halfword_w },
-MEMORY_END
+static ADDRESS_MAP_START( gradius3_map2, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x100000, 0x103fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x140000, 0x140001) AM_WRITE(cpuB_irqenable_w)
+	AM_RANGE(0x200000, 0x203fff) AM_READWRITE(sharedram_r, sharedram_w)
+	AM_RANGE(0x24c000, 0x253fff) AM_READWRITE(K052109_halfword_r, K052109_halfword_w)
+	AM_RANGE(0x280000, 0x29ffff) AM_READWRITE(gradius3_gfxram_r, gradius3_gfxram_w)
+	AM_RANGE(0x2c0000, 0x2c000f) AM_READWRITE(K051937_halfword_r, K051937_halfword_w)
+	AM_RANGE(0x2c0800, 0x2c0fff) AM_READWRITE(K051960_halfword_r, K051960_halfword_w)
+	AM_RANGE(0x400000, 0x5fffff) AM_READ(gradius3_gfxrom_r)		/* gfx ROMs are mapped here, and copied to RAM */
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( gradius3_s_readmem )
-	{ 0x0000, 0xefff, MRA_ROM },
-	{ 0xf010, 0xf010, soundlatch_r },
-	{ 0xf020, 0xf02d, K007232_read_port_0_r },
-	{ 0xf031, 0xf031, YM2151_status_port_0_r },
-	{ 0xf800, 0xffff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( gradius3_s_writemem )
-	{ 0x0000, 0xefff, MWA_ROM },
-	{ 0xf000, 0xf000, sound_bank_w },				/* 007232 bankswitch */
-	{ 0xf020, 0xf02d, K007232_write_port_0_w },
-	{ 0xf030, 0xf030, YM2151_register_port_0_w },
-	{ 0xf031, 0xf031, YM2151_data_port_0_w },
-	{ 0xf800, 0xffff, MWA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( gradius3_s_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xefff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xf000, 0xf000) AM_WRITE(sound_bank_w)				/* 007232 bankswitch */
+	AM_RANGE(0xf010, 0xf010) AM_READ(soundlatch_r)
+	AM_RANGE(0xf020, 0xf02d) AM_READWRITE(K007232_read_port_0_r, K007232_write_port_0_w)
+	AM_RANGE(0xf030, 0xf030) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0xf031, 0xf031) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0xf800, 0xffff) AM_RAM
+ADDRESS_MAP_END
 
 
 
@@ -390,17 +369,17 @@ static MACHINE_DRIVER_START( gradius3 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 10000000)	/* 10 MHz */
-	MDRV_CPU_MEMORY(gradius3_readmem,gradius3_writemem)
+	MDRV_CPU_PROGRAM_MAP(gradius3_map, 0)
 	MDRV_CPU_VBLANK_INT(cpuA_interrupt,1)
 
 	MDRV_CPU_ADD(M68000, 10000000)	/* 10 MHz */
-	MDRV_CPU_MEMORY(gradius3_readmem2,gradius3_writemem2)
+	MDRV_CPU_PROGRAM_MAP(gradius3_map2, 0)
 	MDRV_CPU_VBLANK_INT(cpuB_interrupt,2)	/* has three interrupt vectors, 1 2 and 4 */
 								/* 4 is triggered by cpu A, the others are unknown but */
 								/* required for the game to run. */
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 3.579545 MHz */
-	MDRV_CPU_MEMORY(gradius3_s_readmem,gradius3_s_writemem)
+	MDRV_CPU_PROGRAM_MAP(gradius3_s_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)

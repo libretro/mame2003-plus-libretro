@@ -5,6 +5,7 @@
 ************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 
 data16_t *quizpani_bg_videoram, *quizpani_txt_videoram;
 data16_t *quizpani_scrollreg;
@@ -71,6 +72,8 @@ WRITE16_HANDLER( quizpani_tilesbank_w )
 	}
 }
 
+void quizpani_driver_register_state(void);
+
 VIDEO_START( quizpani )
 {
 	bg_tilemap  = tilemap_create(bg_tile_info, bg_scan,TILEMAP_OPAQUE,16,16,256,32);
@@ -80,6 +83,9 @@ VIDEO_START( quizpani )
 	if( !bg_tilemap || !txt_tilemap )
 		return 1;
 
+	state_save_register_int("quizpani", 0, "bgbank", &quizpani_bgbank);
+	state_save_register_int("quizpani", 0, "txtbank", &quizpani_txtbank);
+	quizpani_driver_register_state();
 	return 0;
 }
 

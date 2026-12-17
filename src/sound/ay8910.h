@@ -9,10 +9,10 @@ struct AY8910interface
 	int num;	/* total number of 8910 in the machine */
 	int baseclock;
 	int mixing_level[MAX_8910];
-	mem_read_handler portAread[MAX_8910];
-	mem_read_handler portBread[MAX_8910];
-	mem_write_handler portAwrite[MAX_8910];
-	mem_write_handler portBwrite[MAX_8910];
+	read8_handler portAread[MAX_8910];
+	read8_handler portBread[MAX_8910];
+	write8_handler portAwrite[MAX_8910];
+	write8_handler portBwrite[MAX_8910];
 	void (*handler[MAX_8910])(int irq);	/* IRQ handler for the YM2203 */
 };
 
@@ -26,11 +26,11 @@ void AY8910Write(int chip,int a,int data);
 int AY8910Read(int chip);
 
 
-READ_HANDLER( AY8910_read_port_0_r );
-READ_HANDLER( AY8910_read_port_1_r );
-READ_HANDLER( AY8910_read_port_2_r );
-READ_HANDLER( AY8910_read_port_3_r );
-READ_HANDLER( AY8910_read_port_4_r );
+READ8_HANDLER( AY8910_read_port_0_r );
+READ8_HANDLER( AY8910_read_port_1_r );
+READ8_HANDLER( AY8910_read_port_2_r );
+READ8_HANDLER( AY8910_read_port_3_r );
+READ8_HANDLER( AY8910_read_port_4_r );
 READ16_HANDLER( AY8910_read_port_0_lsb_r );
 READ16_HANDLER( AY8910_read_port_1_lsb_r );
 READ16_HANDLER( AY8910_read_port_2_lsb_r );
@@ -42,11 +42,11 @@ READ16_HANDLER( AY8910_read_port_2_msb_r );
 READ16_HANDLER( AY8910_read_port_3_msb_r );
 READ16_HANDLER( AY8910_read_port_4_msb_r );
 
-WRITE_HANDLER( AY8910_control_port_0_w );
-WRITE_HANDLER( AY8910_control_port_1_w );
-WRITE_HANDLER( AY8910_control_port_2_w );
-WRITE_HANDLER( AY8910_control_port_3_w );
-WRITE_HANDLER( AY8910_control_port_4_w );
+WRITE8_HANDLER( AY8910_control_port_0_w );
+WRITE8_HANDLER( AY8910_control_port_1_w );
+WRITE8_HANDLER( AY8910_control_port_2_w );
+WRITE8_HANDLER( AY8910_control_port_3_w );
+WRITE8_HANDLER( AY8910_control_port_4_w );
 WRITE16_HANDLER( AY8910_control_port_0_lsb_w );
 WRITE16_HANDLER( AY8910_control_port_1_lsb_w );
 WRITE16_HANDLER( AY8910_control_port_2_lsb_w );
@@ -58,11 +58,11 @@ WRITE16_HANDLER( AY8910_control_port_2_msb_w );
 WRITE16_HANDLER( AY8910_control_port_3_msb_w );
 WRITE16_HANDLER( AY8910_control_port_4_msb_w );
 
-WRITE_HANDLER( AY8910_write_port_0_w );
-WRITE_HANDLER( AY8910_write_port_1_w );
-WRITE_HANDLER( AY8910_write_port_2_w );
-WRITE_HANDLER( AY8910_write_port_3_w );
-WRITE_HANDLER( AY8910_write_port_4_w );
+WRITE8_HANDLER( AY8910_write_port_0_w );
+WRITE8_HANDLER( AY8910_write_port_1_w );
+WRITE8_HANDLER( AY8910_write_port_2_w );
+WRITE8_HANDLER( AY8910_write_port_3_w );
+WRITE8_HANDLER( AY8910_write_port_4_w );
 WRITE16_HANDLER( AY8910_write_port_0_lsb_w );
 WRITE16_HANDLER( AY8910_write_port_1_lsb_w );
 WRITE16_HANDLER( AY8910_write_port_2_lsb_w );
@@ -87,5 +87,7 @@ extern int ay8910_index_ym;
 
 void AY8910_sh_stop_ym(void);
 void AY8910_ym_ext_state_register(int ym_chips);
+
+extern int AY8910_restoring;
 int AY8910_sh_start_ym(const struct MachineSound *msound);
 #endif

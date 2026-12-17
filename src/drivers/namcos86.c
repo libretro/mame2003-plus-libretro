@@ -31,17 +31,17 @@ extern unsigned char *rthunder_videoram1, *rthunder_videoram2, *spriteram, *dirt
 PALETTE_INIT( namcos86 );
 VIDEO_START( namcos86 );
 VIDEO_UPDATE( namcos86 );
-READ_HANDLER( rthunder_videoram1_r );
-WRITE_HANDLER( rthunder_videoram1_w );
-READ_HANDLER( rthunder_videoram2_r );
-WRITE_HANDLER( rthunder_videoram2_w );
-WRITE_HANDLER( rthunder_scroll0_w );
-WRITE_HANDLER( rthunder_scroll1_w );
-WRITE_HANDLER( rthunder_scroll2_w );
-WRITE_HANDLER( rthunder_scroll3_w );
-WRITE_HANDLER( rthunder_backcolor_w );
-WRITE_HANDLER( rthunder_tilebank_select_0_w );
-WRITE_HANDLER( rthunder_tilebank_select_1_w );
+READ8_HANDLER( rthunder_videoram1_r );
+WRITE8_HANDLER( rthunder_videoram1_w );
+READ8_HANDLER( rthunder_videoram2_r );
+WRITE8_HANDLER( rthunder_videoram2_w );
+WRITE8_HANDLER( rthunder_scroll0_w );
+WRITE8_HANDLER( rthunder_scroll1_w );
+WRITE8_HANDLER( rthunder_scroll2_w );
+WRITE8_HANDLER( rthunder_scroll3_w );
+WRITE8_HANDLER( rthunder_backcolor_w );
+WRITE8_HANDLER( rthunder_tilebank_select_0_w );
+WRITE8_HANDLER( rthunder_tilebank_select_1_w );
 
 
 
@@ -155,6 +155,7 @@ static int rt_decode_sample(const struct MachineSound *msound)
 		samples->sample[n]->length = size;
 		samples->sample[n]->smpfreq = 6000;	/* 6 kHz */
 		samples->sample[n]->resolution = 8;	/* 8 bit */
+		samples->sample[n]->b_decoded = 1;
 
 		/* unpack sample */
 		dest = (unsigned char *)samples->sample[n]->data;
@@ -190,12 +191,12 @@ static void namco_voice_play( int offset, int data, int ch ) {
 		sample_start( ch, voice[ch], 0 );
 }
 
-static WRITE_HANDLER( namco_voice0_play_w ) {
+static WRITE8_HANDLER( namco_voice0_play_w ) {
 
 	namco_voice_play(offset, data, 0);
 }
 
-static WRITE_HANDLER( namco_voice1_play_w ) {
+static WRITE8_HANDLER( namco_voice1_play_w ) {
 
 	namco_voice_play(offset, data, 1);
 }
@@ -273,12 +274,12 @@ static void namco_voice_select( int offset, int data, int ch ) {
 	voice[ch] = data - 1;
 }
 
-static WRITE_HANDLER( namco_voice0_select_w ) {
+static WRITE8_HANDLER( namco_voice0_select_w ) {
 
 	namco_voice_select(offset, data, 0);
 }
 
-static WRITE_HANDLER( namco_voice1_select_w ) {
+static WRITE8_HANDLER( namco_voice1_select_w ) {
 
 	namco_voice_select(offset, data, 1);
 }
@@ -286,49 +287,43 @@ static WRITE_HANDLER( namco_voice1_select_w ) {
 
 /* shared memory area with the mcu */
 static unsigned char *shared1;
-static READ_HANDLER( shared1_r ) { return shared1[offset]; }
-static WRITE_HANDLER( shared1_w ) { shared1[offset] = data; }
+static READ8_HANDLER( shared1_r ) { return shared1[offset]; }
+static WRITE8_HANDLER( shared1_w ) { shared1[offset] = data; }
 
 
 
-static WRITE_HANDLER( spriteram_w )
+static WRITE8_HANDLER( spriteram_w )
 {
 	spriteram[offset] = data;
 }
-static READ_HANDLER( spriteram_r )
+static READ8_HANDLER( spriteram_r )
 {
 	return spriteram[offset];
 }
 
-static WRITE_HANDLER( bankswitch1_w )
+static WRITE8_HANDLER( bankswitch1_w )
 {
-	unsigned char *base = memory_region(REGION_CPU1) + 0x10000;
-
 	/* if the ROM expansion module is available, don't do anything. This avoids conflict */
 	/* with bankswitch1_ext_w() in wndrmomo */
 	if (memory_region(REGION_USER1)) return;
 
-	cpu_setbank(1,base + ((data & 0x03) * 0x2000));
+	memory_set_bank(1, data & 0x03);
 }
 
-static WRITE_HANDLER( bankswitch1_ext_w )
+static WRITE8_HANDLER( bankswitch1_ext_w )
 {
-	unsigned char *base = memory_region(REGION_USER1);
+	if (memory_region(REGION_USER1) == 0) return;
 
-	if (base == 0) return;
-
-	cpu_setbank(1,base + ((data & 0x1f) * 0x2000));
+	memory_set_bank(1, 4 + (data & 0x1f));
 }
 
-static WRITE_HANDLER( bankswitch2_w )
+static WRITE8_HANDLER( bankswitch2_w )
 {
-	unsigned char *base = memory_region(REGION_CPU2) + 0x10000;
-
-	cpu_setbank(2,base + ((data & 0x03) * 0x2000));
+	memory_set_bank(2, data & 0x03);
 }
 
 /* Stubs to pass the correct Dip Switch setup to the MCU */
-static READ_HANDLER( dsw0_r )
+static READ8_HANDLER( dsw0_r )
 {
 	int rhi, rlo;
 
@@ -345,7 +340,7 @@ static READ_HANDLER( dsw0_r )
 	return ~( rhi | rlo ) & 0xff; /* Active Low */
 }
 
-static READ_HANDLER( dsw1_r )
+static READ8_HANDLER( dsw1_r )
 {
 	int rhi, rlo;
 
@@ -364,12 +359,12 @@ static READ_HANDLER( dsw1_r )
 
 static int int_enabled[2];
 
-static WRITE_HANDLER( int_ack1_w )
+static WRITE8_HANDLER( int_ack1_w )
 {
 	int_enabled[0] = 1;
 }
 
-static WRITE_HANDLER( int_ack2_w )
+static WRITE8_HANDLER( int_ack2_w )
 {
 	int_enabled[1] = 1;
 }
@@ -379,7 +374,7 @@ static INTERRUPT_GEN( namco86_interrupt1 )
 	if (int_enabled[0])
 	{
 		int_enabled[0] = 0;
-		cpu_set_irq_line(0, 0, HOLD_LINE);
+		cpunum_set_input_line(0, 0, HOLD_LINE);
 	}
 }
 
@@ -388,18 +383,18 @@ static INTERRUPT_GEN( namco86_interrupt2 )
 	if (int_enabled[1])
 	{
 		int_enabled[1] = 0;
-		cpu_set_irq_line(1, 0, HOLD_LINE);
+		cpunum_set_input_line(1, 0, HOLD_LINE);
 	}
 }
 
-static WRITE_HANDLER( namcos86_coin_w )
+static WRITE8_HANDLER( namcos86_coin_w )
 {
 	coin_lockout_global_w(data & 1);
 	coin_counter_w(0,~data & 2);
 	coin_counter_w(1,~data & 4);
 }
 
-static WRITE_HANDLER( namcos86_led_w )
+static WRITE8_HANDLER( namcos86_led_w )
 {
 	set_led_status(0,data & 0x08);
 	set_led_status(1,data & 0x10);
@@ -408,122 +403,103 @@ static WRITE_HANDLER( namcos86_led_w )
 
 /*******************************************************************/
 
-static MEMORY_READ_START( readmem1 )
-	{ 0x0000, 0x1fff, rthunder_videoram1_r },
-	{ 0x2000, 0x3fff, rthunder_videoram2_r },
-	{ 0x4000, 0x40ff, namcos1_wavedata_r }, /* PSG device, shared RAM */
-	{ 0x4100, 0x413f, namcos1_sound_r }, /* PSG device, shared RAM */
-	{ 0x4000, 0x43ff, shared1_r },
-	{ 0x4400, 0x5fff, spriteram_r },
-	{ 0x6000, 0x7fff, MRA_BANK1 },
-	{ 0x8000, 0xffff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( map1, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(rthunder_videoram1_r, rthunder_videoram1_w) AM_BASE(&rthunder_videoram1)
+	AM_RANGE(0x2000, 0x3fff) AM_READWRITE(rthunder_videoram2_r, rthunder_videoram2_w) AM_BASE(&rthunder_videoram2)
 
-static MEMORY_WRITE_START( writemem1 )
-	{ 0x0000, 0x1fff, rthunder_videoram1_w, &rthunder_videoram1 },
-	{ 0x2000, 0x3fff, rthunder_videoram2_w, &rthunder_videoram2 },
+	AM_RANGE(0x4000, 0x40ff) AM_READWRITE(namcos1_wavedata_r, namcos1_wavedata_w) AM_BASE(&namco_wavedata)	/* PSG device, shared RAM */
+	AM_RANGE(0x4100, 0x413f) AM_READWRITE(namcos1_sound_r, namcos1_sound_w) AM_BASE(&namco_soundregs)	/* PSG device, shared RAM */
+	AM_RANGE(0x4000, 0x43ff) AM_READWRITE(shared1_r, shared1_w) AM_BASE(&shared1)
 
-	{ 0x4000, 0x40ff, namcos1_wavedata_w, &namco_wavedata }, /* PSG device, shared RAM */
-	{ 0x4100, 0x413f, namcos1_sound_w, &namco_soundregs }, /* PSG device, shared RAM */
-	{ 0x4000, 0x43ff, shared1_w, &shared1 },
+	AM_RANGE(0x4400, 0x5fff) AM_READWRITE(spriteram_r, spriteram_w) AM_BASE(&spriteram)
+	AM_RANGE(0x6000, 0x7fff) AM_READ(MRA8_BANK1)
 
-	{ 0x4400, 0x5fff, spriteram_w, &spriteram },
+	AM_RANGE(0x6000, 0x6000) AM_WRITE(namco_voice0_play_w)
+	AM_RANGE(0x6200, 0x6200) AM_WRITE(namco_voice0_select_w)
+	AM_RANGE(0x6400, 0x6400) AM_WRITE(namco_voice1_play_w)
+	AM_RANGE(0x6600, 0x6600) AM_WRITE(namco_voice1_select_w)
+	AM_RANGE(0x6800, 0x6800) AM_WRITE(bankswitch1_ext_w)
+/*	{ 0x6c00, 0x6c00, MWA8_NOP },  // ??? /*/
+/*	{ 0x6e00, 0x6e00, MWA8_NOP },  // ??? /*/
 
-	{ 0x6000, 0x6000, namco_voice0_play_w },
-	{ 0x6200, 0x6200, namco_voice0_select_w },
-	{ 0x6400, 0x6400, namco_voice1_play_w },
-	{ 0x6600, 0x6600, namco_voice1_select_w },
-	{ 0x6800, 0x6800, bankswitch1_ext_w },
-/*	{ 0x6c00, 0x6c00, MWA_NOP },  // ??? /*/
-/*	{ 0x6e00, 0x6e00, MWA_NOP },  // ??? /*/
+	AM_RANGE(0x8000, 0x8000) AM_WRITE(watchdog_reset_w)
+	AM_RANGE(0x8400, 0x8400) AM_WRITE(int_ack1_w) /* IRQ acknowledge */
+	AM_RANGE(0x8800, 0x8800) AM_WRITE(rthunder_tilebank_select_0_w)
+	AM_RANGE(0x8c00, 0x8c00) AM_WRITE(rthunder_tilebank_select_1_w)
 
-	{ 0x8000, 0x8000, watchdog_reset_w },
-	{ 0x8400, 0x8400, int_ack1_w }, /* IRQ acknowledge */
-	{ 0x8800, 0x8800, rthunder_tilebank_select_0_w },
-	{ 0x8c00, 0x8c00, rthunder_tilebank_select_1_w },
+	AM_RANGE(0x9000, 0x9002) AM_WRITE(rthunder_scroll0_w)	/* scroll + priority */
+	AM_RANGE(0x9003, 0x9003) AM_WRITE(bankswitch1_w)
+	AM_RANGE(0x9004, 0x9006) AM_WRITE(rthunder_scroll1_w)	/* scroll + priority */
 
-	{ 0x9000, 0x9002, rthunder_scroll0_w },	/* scroll + priority */
-	{ 0x9003, 0x9003, bankswitch1_w },
-	{ 0x9004, 0x9006, rthunder_scroll1_w },	/* scroll + priority */
-
-	{ 0x9400, 0x9402, rthunder_scroll2_w },	/* scroll + priority */
+	AM_RANGE(0x9400, 0x9402) AM_WRITE(rthunder_scroll2_w)	/* scroll + priority */
 /*	{ 0x9403, 0x9403 } sub CPU rom bank select would be here*/
-	{ 0x9404, 0x9406, rthunder_scroll3_w },	/* scroll + priority */
+	AM_RANGE(0x9404, 0x9406) AM_WRITE(rthunder_scroll3_w)	/* scroll + priority */
 
-	{ 0xa000, 0xa000, rthunder_backcolor_w },
+	AM_RANGE(0xa000, 0xa000) AM_WRITE(rthunder_backcolor_w)
 
-	{ 0x8000, 0xffff, MWA_ROM },
-MEMORY_END
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x6801, 0x7fff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
 #define CPU2_MEMORY(NAME,ADDR_SPRITE,ADDR_VIDEO1,ADDR_VIDEO2,ADDR_ROM,ADDR_BANK,ADDR_WDOG,ADDR_INT)	\
-static MEMORY_READ_START( NAME##_readmem2 )											\
-	{ ADDR_SPRITE+0x0000, ADDR_SPRITE+0x03ff, MRA_RAM },							\
-	{ ADDR_SPRITE+0x0400, ADDR_SPRITE+0x1fff, spriteram_r },						\
-	{ ADDR_VIDEO1+0x0000, ADDR_VIDEO1+0x1fff, rthunder_videoram1_r },				\
-	{ ADDR_VIDEO2+0x0000, ADDR_VIDEO2+0x1fff, rthunder_videoram2_r },				\
-	{ ADDR_ROM+0x0000, ADDR_ROM+0x1fff, MRA_BANK2 },								\
-	{ 0x8000, 0xffff, MRA_ROM },													\
-MEMORY_END																			\
-																					\
-static MEMORY_WRITE_START( NAME##_writemem2 )										\
-	{ ADDR_SPRITE+0x0000, ADDR_SPRITE+0x03ff, MWA_RAM },							\
-	{ ADDR_SPRITE+0x0400, ADDR_SPRITE+0x1fff, spriteram_w },						\
-	{ ADDR_VIDEO1+0x0000, ADDR_VIDEO1+0x1fff, rthunder_videoram1_w },				\
-	{ ADDR_VIDEO2+0x0000, ADDR_VIDEO2+0x1fff, rthunder_videoram2_w },				\
+static ADDRESS_MAP_START( NAME##_map2, ADDRESS_SPACE_PROGRAM, 8 )	\
+	AM_RANGE(ADDR_SPRITE+0x0000, ADDR_SPRITE+0x03ff) AM_RAM	\
+	AM_RANGE(ADDR_SPRITE+0x0400, ADDR_SPRITE+0x1fff) AM_READWRITE(spriteram_r, spriteram_w)	\
+	AM_RANGE(ADDR_VIDEO1+0x0000, ADDR_VIDEO1+0x1fff) AM_READWRITE(rthunder_videoram1_r, rthunder_videoram1_w)	\
+	AM_RANGE(ADDR_VIDEO2+0x0000, ADDR_VIDEO2+0x1fff) AM_READWRITE(rthunder_videoram2_r, rthunder_videoram2_w)	\
 /*	{ ADDR_BANK+0x00, ADDR_BANK+0x02 } layer 2 scroll registers would be here */	\
-	{ ADDR_BANK+0x03, ADDR_BANK+0x03, bankswitch2_w },								\
+	AM_RANGE(ADDR_BANK+0x03, ADDR_BANK+0x03) AM_WRITE(bankswitch2_w)	\
 /*	{ ADDR_BANK+0x04, ADDR_BANK+0x06 } layer 3 scroll registers would be here */	\
-	{ ADDR_WDOG, ADDR_WDOG, watchdog_reset_w },										\
-	{ ADDR_INT, ADDR_INT, int_ack2_w },	/* IRQ acknowledge */						\
-	{ ADDR_ROM+0x0000, ADDR_ROM+0x1fff, MWA_ROM },									\
-	{ 0x8000, 0xffff, MWA_ROM },													\
-MEMORY_END
+	AM_RANGE(ADDR_WDOG, ADDR_WDOG) AM_WRITE(watchdog_reset_w)	\
+	AM_RANGE(ADDR_INT, ADDR_INT) AM_WRITE(int_ack2_w)	/* IRQ acknowledge */	\
+	AM_RANGE(ADDR_ROM+0x0000, ADDR_ROM+0x1fff) AM_READWRITE(MRA8_BANK2, MWA8_ROM)	\
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	\
+ADDRESS_MAP_END
 
 #define UNUSED 0x4000
 /*                     SPRITE  VIDEO1  VIDEO2  ROM     BANK    WDOG    IRQACK */
 CPU2_MEMORY( hopmappy, UNUSED, UNUSED, UNUSED, UNUSED, UNUSED, 0x9000, UNUSED )
 CPU2_MEMORY( skykiddx, UNUSED, UNUSED, UNUSED, UNUSED, UNUSED, 0x9000, 0x9400 )
-CPU2_MEMORY( roishtar, 0x0000, 0x6000, 0x4000, UNUSED, UNUSED, 0xa000, 0xb000 )
+static ADDRESS_MAP_START( roishtar_map2, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x03ff) AM_RAM
+	AM_RANGE(0x0400, 0x1fff) AM_READWRITE(spriteram_r, spriteram_w)
+	AM_RANGE(0x6000, 0x7fff) AM_READWRITE(rthunder_videoram1_r, rthunder_videoram1_w)
+	AM_RANGE(0x4000, 0x5fff) AM_READWRITE(rthunder_videoram2_r, rthunder_videoram2_w)
+	AM_RANGE(0x4003, 0x4003) AM_WRITE(bankswitch2_w)
+	AM_RANGE(0xa000, 0xa000) AM_WRITE(watchdog_reset_w)
+	AM_RANGE(0xb000, 0xb000) AM_WRITE(int_ack2_w)	/* IRQ acknowledge */
+	AM_RANGE(0x4000, 0x5fff) AM_READWRITE(MRA8_BANK2, MWA8_ROM)
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x2000, 0x3fff) AM_ROM
+ADDRESS_MAP_END
 CPU2_MEMORY( genpeitd, 0x4000, 0x0000, 0x2000, UNUSED, UNUSED, 0xb000, 0x8800 )
 CPU2_MEMORY( rthunder, 0x0000, 0x2000, 0x4000, 0x6000, 0xd800, 0x8000, 0x8800 )
 CPU2_MEMORY( wndrmomo, 0x2000, 0x4000, 0x6000, UNUSED, UNUSED, 0xc000, 0xc800 )
 #undef UNUSED
 
 
-#define MCU_MEMORY(NAME,ADDR_LOWROM,ADDR_INPUT,ADDR_UNK1,ADDR_UNK2)			\
-static MEMORY_READ_START( NAME##_mcu_readmem )								\
-	{ 0x0000, 0x001f, hd63701_internal_registers_r },						\
-	{ 0x0080, 0x00ff, MRA_RAM },											\
-	{ 0x1000, 0x10ff, namcos1_wavedata_r }, /* PSG device, shared RAM */	\
-	{ 0x1100, 0x113f, namcos1_sound_r }, /* PSG device, shared RAM */		\
-	{ 0x1000, 0x13ff, shared1_r },											\
-	{ 0x1400, 0x1fff, MRA_RAM },											\
-	{ ADDR_INPUT+0x00, ADDR_INPUT+0x01, YM2151_status_port_0_r },			\
-	{ ADDR_INPUT+0x20, ADDR_INPUT+0x20, input_port_0_r },					\
-	{ ADDR_INPUT+0x21, ADDR_INPUT+0x21, input_port_1_r },					\
-	{ ADDR_INPUT+0x30, ADDR_INPUT+0x30, dsw0_r },							\
-	{ ADDR_INPUT+0x31, ADDR_INPUT+0x31, dsw1_r },							\
-	{ ADDR_LOWROM, ADDR_LOWROM+0x3fff, MRA_ROM },							\
-	{ 0x8000, 0xbfff, MRA_ROM },											\
-	{ 0xf000, 0xffff, MRA_ROM },											\
-MEMORY_END																	\
-																			\
-static MEMORY_WRITE_START( NAME##_mcu_writemem )							\
-	{ 0x0000, 0x001f, hd63701_internal_registers_w },						\
-	{ 0x0080, 0x00ff, MWA_RAM },											\
-	{ 0x1000, 0x10ff, namcos1_wavedata_w }, /* PSG device, shared RAM */	\
-	{ 0x1100, 0x113f, namcos1_sound_w }, /* PSG device, shared RAM */		\
-	{ 0x1000, 0x13ff, shared1_w },											\
-	{ 0x1400, 0x1fff, MWA_RAM },											\
-	{ ADDR_INPUT+0x00, ADDR_INPUT+0x00, YM2151_register_port_0_w },			\
-	{ ADDR_INPUT+0x01, ADDR_INPUT+0x01, YM2151_data_port_0_w },				\
-	{ ADDR_UNK1, ADDR_UNK1, MWA_NOP }, /* ??? written (not always) at end of interrupt */	\
-	{ ADDR_UNK2, ADDR_UNK2, MWA_NOP }, /* ??? written (not always) at end of interrupt */	\
-	{ ADDR_LOWROM, ADDR_LOWROM+0x3fff, MWA_ROM },							\
-	{ 0x8000, 0xbfff, MWA_ROM },											\
-	{ 0xf000, 0xffff, MWA_ROM },											\
-MEMORY_END
+#define MCU_MEMORY(NAME,ADDR_LOWROM,ADDR_INPUT,ADDR_UNK1,ADDR_UNK2)	\
+static ADDRESS_MAP_START( NAME##_mcu_map, ADDRESS_SPACE_PROGRAM, 8 )	\
+	AM_RANGE(0x0000, 0x001f) AM_READWRITE(hd63701_internal_registers_r, hd63701_internal_registers_w)	\
+	AM_RANGE(0x0080, 0x00ff) AM_RAM	\
+	AM_RANGE(0x1000, 0x10ff) AM_READWRITE(namcos1_wavedata_r, namcos1_wavedata_w)	/* PSG device, shared RAM */	\
+	AM_RANGE(0x1100, 0x113f) AM_READWRITE(namcos1_sound_r, namcos1_sound_w)	/* PSG device, shared RAM */	\
+	AM_RANGE(0x1000, 0x13ff) AM_READWRITE(shared1_r, shared1_w)	\
+	AM_RANGE(0x1400, 0x1fff) AM_RAM	\
+	AM_RANGE(ADDR_INPUT+0x00, ADDR_INPUT+0x01) AM_READ(YM2151_status_port_0_r)	\
+	AM_RANGE(ADDR_INPUT+0x20, ADDR_INPUT+0x20) AM_READ(input_port_0_r)	\
+	AM_RANGE(ADDR_INPUT+0x21, ADDR_INPUT+0x21) AM_READ(input_port_1_r)	\
+	AM_RANGE(ADDR_INPUT+0x30, ADDR_INPUT+0x30) AM_READ(dsw0_r)	\
+	AM_RANGE(ADDR_INPUT+0x31, ADDR_INPUT+0x31) AM_READ(dsw1_r)	\
+	AM_RANGE(ADDR_INPUT+0x00, ADDR_INPUT+0x00) AM_WRITE(YM2151_register_port_0_w)	\
+	AM_RANGE(ADDR_INPUT+0x01, ADDR_INPUT+0x01) AM_WRITE(YM2151_data_port_0_w)	\
+	AM_RANGE(ADDR_UNK1, ADDR_UNK1) AM_WRITE(MWA8_NOP) /* ??? written (not always) at end of interrupt */	\
+	AM_RANGE(ADDR_UNK2, ADDR_UNK2) AM_WRITE(MWA8_NOP) /* ??? written (not always) at end of interrupt */	\
+	AM_RANGE(ADDR_LOWROM, ADDR_LOWROM+0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	\
+	AM_RANGE(0x8000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	\
+	AM_RANGE(0xf000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	\
+ADDRESS_MAP_END
 
 #define UNUSED 0x4000
 /*                    LOWROM   INPUT    UNK1    UNK2 */
@@ -536,20 +512,15 @@ MCU_MEMORY( wndrmomo, 0x4000, 0x3800, 0xc000, 0xc800 )
 #undef UNUSED
 
 
-static READ_HANDLER( readFF )
+static READ8_HANDLER( readFF )
 {
 	return 0xff;
 }
 
-static PORT_READ_START( mcu_readport )
-	{ HD63701_PORT1, HD63701_PORT1, input_port_4_r },
-	{ HD63701_PORT2, HD63701_PORT2, readFF },	/* leds won't work otherwise */
-PORT_END
-
-static PORT_WRITE_START( mcu_writeport )
-	{ HD63701_PORT1, HD63701_PORT1, namcos86_coin_w },
-	{ HD63701_PORT2, HD63701_PORT2, namcos86_led_w },
-PORT_END
+static ADDRESS_MAP_START( mcu_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(HD63701_PORT1, HD63701_PORT1) AM_READWRITE(input_port_4_r, namcos86_coin_w)
+	AM_RANGE(HD63701_PORT2, HD63701_PORT2) AM_READWRITE(readFF, namcos86_led_w)	/* leds won't work otherwise */
+ADDRESS_MAP_END
 
 
 /*******************************************************************/
@@ -1197,9 +1168,11 @@ static struct CustomSound_interface custom_interface =
 
 static MACHINE_INIT( namco86 )
 {
-	unsigned char *base = memory_region(REGION_CPU1) + 0x10000;
-
-	cpu_setbank(1,base);
+	memory_configure_bank(1, 0, 4, memory_region(REGION_CPU1) + 0x10000, 0x2000);
+	if (memory_region(REGION_USER1))
+		memory_configure_bank(1, 4, 0x20, memory_region(REGION_USER1), 0x2000);
+	memory_configure_bank(2, 0, 4, memory_region(REGION_CPU2) + 0x10000, 0x2000);
+	memory_set_bank(1, 0);
 
 	int_enabled[0] = int_enabled[1] = 1;
 }
@@ -1209,16 +1182,16 @@ static MACHINE_DRIVER_START( hopmappy )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("cpu1", M6809, 6000000/4)	/*49152000/32, rthunder doesn't work with this */
-	MDRV_CPU_MEMORY(readmem1,writemem1)
+	MDRV_CPU_PROGRAM_MAP(map1, 0)
 	MDRV_CPU_VBLANK_INT(namco86_interrupt1,1)
 
 	MDRV_CPU_ADD_TAG("cpu2", M6809, 49152000/32)
-	MDRV_CPU_MEMORY(hopmappy_readmem2,hopmappy_writemem2)
+	MDRV_CPU_PROGRAM_MAP(hopmappy_map2,0)
 	MDRV_CPU_VBLANK_INT(namco86_interrupt2,1)
 
 	MDRV_CPU_ADD_TAG("mcu", HD63701, 49152000/32)	/* or compatible 6808 with extra instructions */
-	MDRV_CPU_MEMORY(hopmappy_mcu_readmem,hopmappy_mcu_writemem)
-	MDRV_CPU_PORTS(mcu_readport,mcu_writeport)
+	MDRV_CPU_PROGRAM_MAP(hopmappy_mcu_map,0)
+	MDRV_CPU_IO_MAP(mcu_portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)	/* ??? */
 
 	MDRV_FRAMES_PER_SECOND(60.606060)
@@ -1252,10 +1225,10 @@ static MACHINE_DRIVER_START( skykiddx )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(hopmappy)
 	MDRV_CPU_MODIFY("cpu2")
-	MDRV_CPU_MEMORY(skykiddx_readmem2,skykiddx_writemem2)
+	MDRV_CPU_PROGRAM_MAP(skykiddx_map2,0)
 
 	MDRV_CPU_MODIFY("mcu")
-	MDRV_CPU_MEMORY(skykiddx_mcu_readmem,skykiddx_mcu_writemem)
+	MDRV_CPU_PROGRAM_MAP(skykiddx_mcu_map,0)
 MACHINE_DRIVER_END
 
 
@@ -1264,10 +1237,10 @@ static MACHINE_DRIVER_START( roishtar )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(hopmappy)
 	MDRV_CPU_MODIFY("cpu2")
-	MDRV_CPU_MEMORY(roishtar_readmem2,roishtar_writemem2)
+	MDRV_CPU_PROGRAM_MAP(roishtar_map2,0)
 
 	MDRV_CPU_MODIFY("mcu")
-	MDRV_CPU_MEMORY(roishtar_mcu_readmem,roishtar_mcu_writemem)
+	MDRV_CPU_PROGRAM_MAP(roishtar_mcu_map,0)
 MACHINE_DRIVER_END
 
 
@@ -1276,10 +1249,10 @@ static MACHINE_DRIVER_START( genpeitd )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(hopmappy)
 	MDRV_CPU_MODIFY("cpu2")
-	MDRV_CPU_MEMORY(genpeitd_readmem2,genpeitd_writemem2)
+	MDRV_CPU_PROGRAM_MAP(genpeitd_map2,0)
 
 	MDRV_CPU_MODIFY("mcu")
-	MDRV_CPU_MEMORY(genpeitd_mcu_readmem,genpeitd_mcu_writemem)
+	MDRV_CPU_PROGRAM_MAP(genpeitd_mcu_map,0)
 
 	/* video hardware */
 	MDRV_GFXDECODE(gfxdecodeinfo_1024)
@@ -1291,10 +1264,10 @@ static MACHINE_DRIVER_START( rthunder )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(hopmappy)
 	MDRV_CPU_MODIFY("cpu2")
-	MDRV_CPU_MEMORY(rthunder_readmem2,rthunder_writemem2)
+	MDRV_CPU_PROGRAM_MAP(rthunder_map2,0)
 
 	MDRV_CPU_MODIFY("mcu")
-	MDRV_CPU_MEMORY(rthunder_mcu_readmem,rthunder_mcu_writemem)
+	MDRV_CPU_PROGRAM_MAP(rthunder_mcu_map,0)
 
 	/* video hardware */
 	MDRV_GFXDECODE(gfxdecodeinfo_512)
@@ -1306,10 +1279,10 @@ static MACHINE_DRIVER_START( wndrmomo )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(hopmappy)
 	MDRV_CPU_MODIFY("cpu2")
-	MDRV_CPU_MEMORY(wndrmomo_readmem2,wndrmomo_writemem2)
+	MDRV_CPU_PROGRAM_MAP(wndrmomo_map2,0)
 
 	MDRV_CPU_MODIFY("mcu")
-	MDRV_CPU_MEMORY(wndrmomo_mcu_readmem,wndrmomo_mcu_writemem)
+	MDRV_CPU_PROGRAM_MAP(wndrmomo_mcu_map,0)
 
 	/* video hardware */
 	MDRV_GFXDECODE(gfxdecodeinfo_512)
@@ -1748,7 +1721,7 @@ static DRIVER_INIT( namco86 )
 
 
 
-WRITE_HANDLER( roishtar_semaphore_w )
+WRITE8_HANDLER( roishtar_semaphore_w )
 {
     rthunder_videoram1_w(0x7e24-0x6000+offset,data);
 
@@ -1759,7 +1732,7 @@ WRITE_HANDLER( roishtar_semaphore_w )
 static DRIVER_INIT( roishtar )
 {
 	/* install hook to avoid hang at game over */
-    install_mem_write_handler(1, 0x7e24, 0x7e24, roishtar_semaphore_w);
+    memory_install_write8_handler(1, ADDRESS_SPACE_PROGRAM, 0x7e24, 0x7e24, 0, 0, roishtar_semaphore_w);
 
 	init_namco86();
 }

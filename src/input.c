@@ -65,7 +65,7 @@ int code_init(void)
 }
 
 /* Find the osd record of an oscode */
-static INLINE const struct KeyboardInfo* internal_oscode_find_keyboard(unsigned oscode)
+INLINE const struct KeyboardInfo* internal_oscode_find_keyboard(unsigned oscode)
 {
 	const struct KeyboardInfo *keyinfo;
 	keyinfo = osd_get_key_list();
@@ -78,7 +78,7 @@ static INLINE const struct KeyboardInfo* internal_oscode_find_keyboard(unsigned 
 	return 0;
 }
 
-static INLINE const struct JoystickInfo* internal_oscode_find_joystick(unsigned oscode)
+INLINE const struct JoystickInfo* internal_oscode_find_joystick(unsigned oscode)
 {
 	const struct JoystickInfo *joyinfo;
 	joyinfo = osd_get_joy_list();
@@ -148,7 +148,7 @@ static int internal_oscode_add(unsigned oscode, unsigned type)
 }
 
 /* Find the osd record of a standard code */
-static INLINE const struct KeyboardInfo* internal_code_find_keyboard(InputCode code)
+INLINE const struct KeyboardInfo* internal_code_find_keyboard(InputCode code)
 {
 	const struct KeyboardInfo *keyinfo;
 	keyinfo = osd_get_key_list();
@@ -174,7 +174,7 @@ static INLINE const struct KeyboardInfo* internal_code_find_keyboard(InputCode c
 	return 0;
 }
 
-static INLINE const struct JoystickInfo* internal_code_find_joystick(InputCode code)
+INLINE const struct JoystickInfo* internal_code_find_joystick(InputCode code)
 {
 	const struct JoystickInfo *joyinfo;
 	joyinfo = osd_get_joy_list();

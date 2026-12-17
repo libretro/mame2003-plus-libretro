@@ -47,59 +47,53 @@ Known issues:
 #include "vidhrdw/generic.h"
 
 
-extern WRITE_HANDLER( funkybee_videoram_w );
-extern WRITE_HANDLER( funkybee_colorram_w );
-extern WRITE_HANDLER( funkybee_gfx_bank_w );
-extern WRITE_HANDLER( funkybee_scroll_w );
-extern WRITE_HANDLER( funkybee_flipscreen_w );
+extern WRITE8_HANDLER( funkybee_videoram_w );
+extern WRITE8_HANDLER( funkybee_colorram_w );
+extern WRITE8_HANDLER( funkybee_gfx_bank_w );
+extern WRITE8_HANDLER( funkybee_scroll_w );
+extern WRITE8_HANDLER( funkybee_flipscreen_w );
 
 extern PALETTE_INIT( funkybee );
 extern VIDEO_START( funkybee );
 extern VIDEO_UPDATE( funkybee );
 
 
-static READ_HANDLER( funkybee_input_port_0_r )
+static READ8_HANDLER( funkybee_input_port_0_r )
 {
 	watchdog_reset_r(0);
 	return input_port_0_r(offset);
 }
 
-static WRITE_HANDLER( funkybee_coin_counter_w )
+static WRITE8_HANDLER( funkybee_coin_counter_w )
 {
 	coin_counter_w(offset,data);
 }
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x4fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0xa000, 0xdfff, MRA_RAM },
-	{ 0xf000, 0xf000, MRA_NOP },	/* IRQ Ack */
-	{ 0xf800, 0xf800, funkybee_input_port_0_r },
-	{ 0xf801, 0xf801, input_port_1_r },
-	{ 0xf802, 0xf802, input_port_2_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x4fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-	{ 0xa000, 0xbfff, funkybee_videoram_w, &videoram },
-	{ 0xc000, 0xdfff, funkybee_colorram_w, &colorram },
-	{ 0xe000, 0xe000, funkybee_scroll_w },
-	{ 0xe800, 0xe800, funkybee_flipscreen_w },
-	{ 0xe802, 0xe803, funkybee_coin_counter_w },
-	{ 0xe805, 0xe805, funkybee_gfx_bank_w },
-	{ 0xf800, 0xf800, watchdog_reset_w },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x4fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM
+	AM_RANGE(0xa000, 0xdfff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xa000, 0xbfff) AM_WRITE(funkybee_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0xc000, 0xdfff) AM_WRITE(funkybee_colorram_w) AM_BASE(&colorram)
+	AM_RANGE(0xe000, 0xe000) AM_WRITE(funkybee_scroll_w)
+	AM_RANGE(0xe800, 0xe800) AM_WRITE(funkybee_flipscreen_w)
+	AM_RANGE(0xe802, 0xe803) AM_WRITE(funkybee_coin_counter_w)
+	AM_RANGE(0xe805, 0xe805) AM_WRITE(funkybee_gfx_bank_w)
+	AM_RANGE(0xf000, 0xf000) AM_READ(MRA8_NOP)	/* IRQ Ack */
+	AM_RANGE(0xf800, 0xf800) AM_READWRITE(funkybee_input_port_0_r, watchdog_reset_w)
+	AM_RANGE(0xf801, 0xf801) AM_READ(input_port_1_r)
+	AM_RANGE(0xf802, 0xf802) AM_READ(input_port_2_r)
+	AM_RANGE(0xe804, 0xe804) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xe806, 0xf7ff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
-static PORT_READ_START( readport )
-	{ 0x02, 0x02, AY8910_read_port_0_r },
-PORT_END
-
-static PORT_WRITE_START( writeport )
-	{ 0x00, 0x00, AY8910_control_port_0_w },
-	{ 0x01, 0x01, AY8910_write_port_0_w },
-PORT_END
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x01, 0x01) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x02, 0x02) AM_READ(AY8910_read_port_0_r)
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( funkybee )
@@ -254,8 +248,8 @@ static MACHINE_DRIVER_START( funkybee )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 3072000)	/* 3.072 MHz */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)

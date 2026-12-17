@@ -17,10 +17,10 @@ extern UINT8 *exedexes_bg_scroll;
 extern UINT8 *exedexes_nbg_yscroll;
 extern UINT8 *exedexes_nbg_xscroll;
 
-extern WRITE_HANDLER( exedexes_videoram_w );
-extern WRITE_HANDLER( exedexes_colorram_w );
-extern WRITE_HANDLER( exedexes_c804_w );
-extern WRITE_HANDLER( exedexes_gfxctrl_w );
+extern WRITE8_HANDLER( exedexes_videoram_w );
+extern WRITE8_HANDLER( exedexes_colorram_w );
+extern WRITE8_HANDLER( exedexes_c804_w );
+extern WRITE8_HANDLER( exedexes_gfxctrl_w );
 
 extern PALETTE_INIT( exedexes );
 extern VIDEO_START( exedexes );
@@ -32,56 +32,47 @@ extern VIDEO_EOF( exedexes );
 static INTERRUPT_GEN( exedexes_interrupt )
 {
 	if (cpu_getiloops() != 0)
-		cpu_set_irq_line_and_vector(0, 0, HOLD_LINE, 0xcf);	/* RST 08h */
+		cpunum_set_input_line_and_vector(0, 0, HOLD_LINE, 0xcf);	/* RST 08h */
 	else
-		cpu_set_irq_line_and_vector(0, 0, HOLD_LINE, 0xd7);	/* RST 10h - vblank */
+		cpunum_set_input_line_and_vector(0, 0, HOLD_LINE, 0xd7);	/* RST 10h - vblank */
 }
 
 
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0xbfff, MRA_ROM },
-	{ 0xc000, 0xc000, input_port_0_r },
-	{ 0xc001, 0xc001, input_port_1_r },
-	{ 0xc002, 0xc002, input_port_2_r },
-	{ 0xc003, 0xc003, input_port_3_r },
-	{ 0xc004, 0xc004, input_port_4_r },
-	{ 0xd000, 0xd7ff, MRA_RAM },
-	{ 0xe000, 0xefff, MRA_RAM }, /* Work RAM */
-	{ 0xf000, 0xffff, MRA_RAM }, /* Sprite RAM */
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc800, 0xc800, soundlatch_w },
-	{ 0xc804, 0xc804, exedexes_c804_w },	/* coin counters + text layer enable */
-	{ 0xc806, 0xc806, MWA_NOP }, /* Watchdog ?? */
-	{ 0xd000, 0xd3ff, exedexes_videoram_w, &videoram },
-	{ 0xd400, 0xd7ff, exedexes_colorram_w, &colorram },
-	{ 0xd800, 0xd801, MWA_RAM, &exedexes_nbg_yscroll },
-	{ 0xd802, 0xd803, MWA_RAM, &exedexes_nbg_xscroll },
-	{ 0xd804, 0xd805, MWA_RAM, &exedexes_bg_scroll },
-	{ 0xd807, 0xd807, exedexes_gfxctrl_w },	/* layer enables */
-	{ 0xe000, 0xefff, MWA_RAM },
-	{ 0xf000, 0xffff, MWA_RAM, &spriteram, &spriteram_size },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xc000) AM_READ(input_port_0_r)
+	AM_RANGE(0xc001, 0xc001) AM_READ(input_port_1_r)
+	AM_RANGE(0xc002, 0xc002) AM_READ(input_port_2_r)
+	AM_RANGE(0xc003, 0xc003) AM_READ(input_port_3_r)
+	AM_RANGE(0xc004, 0xc004) AM_READ(input_port_4_r)
+	AM_RANGE(0xc800, 0xc800) AM_WRITE(soundlatch_w)
+	AM_RANGE(0xc804, 0xc804) AM_WRITE(exedexes_c804_w)	/* coin counters + text layer enable */
+	AM_RANGE(0xc806, 0xc806) AM_WRITE(MWA8_NOP) /* Watchdog ?? */
+	AM_RANGE(0xd000, 0xd7ff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xd000, 0xd3ff) AM_WRITE(exedexes_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0xd400, 0xd7ff) AM_WRITE(exedexes_colorram_w) AM_BASE(&colorram)
+	AM_RANGE(0xd800, 0xd801) AM_WRITE(MWA8_RAM) AM_BASE(&exedexes_nbg_yscroll)
+	AM_RANGE(0xd802, 0xd803) AM_WRITE(MWA8_RAM) AM_BASE(&exedexes_nbg_xscroll)
+	AM_RANGE(0xd804, 0xd805) AM_WRITE(MWA8_RAM) AM_BASE(&exedexes_bg_scroll)
+	AM_RANGE(0xd807, 0xd807) AM_WRITE(exedexes_gfxctrl_w)	/* layer enables */
+	AM_RANGE(0xe000, 0xefff) AM_RAM	/* Work RAM */
+	AM_RANGE(0xf000, 0xffff) AM_RAM AM_BASE(&spriteram) AM_SIZE(&spriteram_size)	/* Sprite RAM */
+	AM_RANGE(0xd806, 0xd806) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xd808, 0xdfff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
 
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x3fff, MRA_ROM },
-	{ 0x4000, 0x47ff, MRA_RAM },
-	{ 0x6000, 0x6000, soundlatch_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0x3fff, MWA_ROM },
-	{ 0x4000, 0x47ff, MWA_RAM },
-	{ 0x8000, 0x8000, AY8910_control_port_0_w },
-	{ 0x8001, 0x8001, AY8910_write_port_0_w },
-	{ 0x8002, 0x8002, SN76496_0_w },
-	{ 0x8003, 0x8003, SN76496_1_w },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x4000, 0x47ff) AM_RAM
+	AM_RANGE(0x6000, 0x6000) AM_READ(soundlatch_r)
+	AM_RANGE(0x8000, 0x8000) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x8001, 0x8001) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x8002, 0x8002) AM_WRITE(SN76496_0_w)
+	AM_RANGE(0x8003, 0x8003) AM_WRITE(SN76496_1_w)
+ADDRESS_MAP_END
 
 
 
@@ -244,12 +235,12 @@ static MACHINE_DRIVER_START( exedexes )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 4000000)	/* 4 MHz (?) */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(exedexes_interrupt,2)
 
 	MDRV_CPU_ADD(Z80, 3000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 3 MHz ??? */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,4)
 
 	MDRV_FRAMES_PER_SECOND(60)

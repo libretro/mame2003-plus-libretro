@@ -40,52 +40,31 @@ VIDEO_START( volfied );
 				MEMORY STRUCTURES
 ***********************************************************/
 
-static MEMORY_READ16_START( volfied_readmem )
-	{ 0x000000, 0x03ffff, MRA16_ROM },    /* program */
-	{ 0x080000, 0x0fffff, MRA16_ROM },    /* tiles   */
-	{ 0x100000, 0x103fff, MRA16_RAM },    /* main    */
-	{ 0x200000, 0x203fff, PC090OJ_word_0_r },
-	{ 0x400000, 0x47ffff, volfied_video_ram_r },
-	{ 0x500000, 0x503fff, paletteram16_word_r },
-	{ 0xd00000, 0xd00001, volfied_video_ctrl_r },
-	{ 0xe00002, 0xe00003, taitosound_comm16_lsb_r },
-	{ 0xf00000, 0xf007ff, taitocchip_mem68_r },		/* C-Chip RAM window */
-	{ 0xf00800, 0xf00fff, taitocchip_asic68_r },	/* C-Chip ASIC */
-MEMORY_END
+static ADDRESS_MAP_START( volfied_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* program */
+	AM_RANGE(0x080000, 0x0fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* tiles   */
+	AM_RANGE(0x100000, 0x103fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* main    */
+	AM_RANGE(0x200000, 0x203fff) AM_READWRITE(PC090OJ_word_0_r, PC090OJ_word_0_w)
+	AM_RANGE(0x400000, 0x47ffff) AM_READWRITE(volfied_video_ram_r, volfied_video_ram_w)
+	AM_RANGE(0x500000, 0x503fff) AM_READWRITE(paletteram16_word_r, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x600000, 0x600001) AM_WRITE(volfied_video_mask_w)
+	AM_RANGE(0x700000, 0x700001) AM_WRITE(volfied_sprite_ctrl_w)
+	AM_RANGE(0xd00000, 0xd00001) AM_READWRITE(volfied_video_ctrl_r, volfied_video_ctrl_w)
+	AM_RANGE(0xe00000, 0xe00001) AM_WRITE(taitosound_port16_lsb_w)
+	AM_RANGE(0xe00002, 0xe00003) AM_READWRITE(taitosound_comm16_lsb_r, taitosound_comm16_lsb_w)
+	AM_RANGE(0xf00000, 0xf007ff) AM_READWRITE(taitocchip_mem68_r, taitocchip_mem68_w)	/* C-Chip RAM window */
+	AM_RANGE(0xf00800, 0xf00fff) AM_READWRITE(taitocchip_asic68_r, taitocchip_asic68_w)	/* C-Chip ASIC */
+ADDRESS_MAP_END
 
-static MEMORY_WRITE16_START( volfied_writemem )
-	{ 0x000000, 0x03ffff, MWA16_ROM },    /* program */
-	{ 0x080000, 0x0fffff, MWA16_ROM },    /* tiles   */
-	{ 0x100000, 0x103fff, MWA16_RAM },    /* main    */
-	{ 0x200000, 0x203fff, PC090OJ_word_0_w },
-	{ 0x400000, 0x47ffff, volfied_video_ram_w },
-	{ 0x500000, 0x503fff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 },
-	{ 0x600000, 0x600001, volfied_video_mask_w },
-	{ 0x700000, 0x700001, volfied_sprite_ctrl_w },
-	{ 0xd00000, 0xd00001, volfied_video_ctrl_w },
-	{ 0xe00000, 0xe00001, taitosound_port16_lsb_w },
-	{ 0xe00002, 0xe00003, taitosound_comm16_lsb_w },
-	{ 0xf00000, 0xf007ff, taitocchip_mem68_w },
-	{ 0xf00800, 0xf00fff, taitocchip_asic68_w },
-MEMORY_END
-
-static MEMORY_READ_START( z80_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0x8801, 0x8801, taitosound_slave_comm_r },
-	{ 0x9000, 0x9000, YM2203_status_port_0_r },
-	{ 0x9001, 0x9001, YM2203_read_port_0_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( z80_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-	{ 0x8800, 0x8800, taitosound_slave_port_w },
-	{ 0x8801, 0x8801, taitosound_slave_comm_w },
-	{ 0x9000, 0x9000, YM2203_control_port_0_w },
-	{ 0x9001, 0x9001, YM2203_write_port_0_w },
-	{ 0x9800, 0x9800, MWA_NOP },    /* ? */
-MEMORY_END
+static ADDRESS_MAP_START( z80_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM
+	AM_RANGE(0x8800, 0x8800) AM_WRITE(taitosound_slave_port_w)
+	AM_RANGE(0x8801, 0x8801) AM_READWRITE(taitosound_slave_comm_r, taitosound_slave_comm_w)
+	AM_RANGE(0x9000, 0x9000) AM_READWRITE(YM2203_status_port_0_r, YM2203_control_port_0_w)
+	AM_RANGE(0x9001, 0x9001) AM_READWRITE(YM2203_read_port_0_r, YM2203_write_port_0_w)
+	AM_RANGE(0x9800, 0x9800) AM_WRITE(MWA8_NOP)    /* ? */
+ADDRESS_MAP_END
 
 
 /***********************************************************
@@ -314,7 +293,7 @@ static struct GfxDecodeInfo gfxdecodeinfo[] =
 
 static void irqhandler(int irq)
 {
-	cpu_set_irq_line(1, 0, irq ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1, 0, irq ? ASSERT_LINE : CLEAR_LINE);
 }
 
 static struct YM2203interface ym2203_interface =
@@ -339,7 +318,7 @@ static struct YM2203interface ym2203_interface =
 ***********************************************************/
 
 /* port B out: coin lockouts and counters */
-static WRITE_HANDLER( volfied_counters_w )
+static WRITE8_HANDLER( volfied_counters_w )
 {
 	coin_lockout_w(1, data & 0x80);
 	coin_lockout_w(0, data & 0x40);
@@ -348,23 +327,18 @@ static WRITE_HANDLER( volfied_counters_w )
 }
 
 /* AN0-AN7: the bits of the 0xf0000d inputs (0xff when set) */
-static READ_HANDLER( volfied_an_r )
+static READ8_HANDLER( volfied_an_r )
 {
 	return (readinputport(5) & (1 << offset)) ? 0xff : 0x00;
 }
 
-static PORT_READ_START( volfied_cchip_readport )
-	{ UPD7810_PORTA, UPD7810_PORTA, input_port_2_r },	/* 0xf00007 */
-	{ UPD7810_PORTB, UPD7810_PORTB, input_port_3_r },	/* 0xf00009 */
-	{ UPD7810_PORTC, UPD7810_PORTC, input_port_4_r },	/* 0xf0000b */
-	{ UPD7810_AN0,   UPD7810_AN7,   volfied_an_r },		/* 0xf0000d */
-PORT_END
-
-static PORT_WRITE_START( volfied_cchip_writeport )
-	{ UPD7810_PORTA, UPD7810_PORTA, MWA_NOP },	/* not connected */
-	{ UPD7810_PORTB, UPD7810_PORTB, volfied_counters_w },
-	{ UPD7810_PORTC, UPD7810_PORTF, MWA_NOP },	/* not connected */
-PORT_END
+static ADDRESS_MAP_START( volfied_cchip_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(UPD7810_PORTA, UPD7810_PORTA) AM_READWRITE(input_port_2_r, MWA8_NOP)	/* 0xf00007 */ /* not connected */
+	AM_RANGE(UPD7810_PORTB, UPD7810_PORTB) AM_READWRITE(input_port_3_r, volfied_counters_w)	/* 0xf00009 */
+	AM_RANGE(UPD7810_PORTC, UPD7810_PORTC) AM_READ(input_port_4_r)	/* 0xf0000b */
+	AM_RANGE(UPD7810_AN0, UPD7810_AN7) AM_READ(volfied_an_r)		/* 0xf0000d */
+	AM_RANGE(UPD7810_PORTC, UPD7810_PORTF) AM_WRITE(MWA8_NOP)	/* not connected */
+ADDRESS_MAP_END
 
 static UPD7810_CONFIG volfied_cchip_config =
 {
@@ -376,7 +350,7 @@ static UPD7810_CONFIG volfied_cchip_config =
 /* VBLANK: IRQ4 on the 68000, and the external interrupt of the C-Chip */
 static INTERRUPT_GEN( volfied_interrupt )
 {
-	cpu_set_irq_line(0, 4, HOLD_LINE);
+	cpunum_set_input_line(0, 4, HOLD_LINE);
 	taitocchip_ext_interrupt();
 }
 
@@ -389,16 +363,16 @@ static MACHINE_DRIVER_START( volfied )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 8000000)   /* 8MHz? */
-	MDRV_CPU_MEMORY(volfied_readmem,volfied_writemem)
+	MDRV_CPU_PROGRAM_MAP(volfied_map, 0)
 	MDRV_CPU_VBLANK_INT(volfied_interrupt,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)   /* sound CPU, required to run the game */
-	MDRV_CPU_MEMORY(z80_readmem,z80_writemem)
+	MDRV_CPU_PROGRAM_MAP(z80_map, 0)
 
 	MDRV_CPU_ADD(UPD7810, 20000000/2)	/* C-Chip, 20 MHz OSC next to it */
 	MDRV_CPU_CONFIG(volfied_cchip_config)
-	MDRV_CPU_MEMORY(taitocchip_readmem,taitocchip_writemem)
-	MDRV_CPU_PORTS(volfied_cchip_readport,volfied_cchip_writeport)
+	MDRV_CPU_PROGRAM_MAP(taitocchip_map,0)
+	MDRV_CPU_IO_MAP(volfied_cchip_portmap, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)

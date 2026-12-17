@@ -33,27 +33,28 @@ CHIP #  POSITION   TYPE
 */
 
 #include "vidhrdw/generic.h"
+#include "state.h"
 
 extern data8_t *flower_ram, *flower_textram, *spriteram, *flower_ram2, *flower_bg0ram, *flower_bg1ram, *flower_bg0_scroll, *flower_bg1_scroll;
 
-READ_HANDLER( flower_ram_r );
-READ_HANDLER( flower_textram_r );
-READ_HANDLER( flower_spriteram_r );
-READ_HANDLER( flower_ram2_r );
-READ_HANDLER( flower_bg0ram_r );
-READ_HANDLER( flower_bg0_scroll_r );
-READ_HANDLER( flower_bg1ram_r );
-READ_HANDLER( flower_bg1_scroll_r );
+READ8_HANDLER( flower_ram_r );
+READ8_HANDLER( flower_textram_r );
+READ8_HANDLER( flower_spriteram_r );
+READ8_HANDLER( flower_ram2_r );
+READ8_HANDLER( flower_bg0ram_r );
+READ8_HANDLER( flower_bg0_scroll_r );
+READ8_HANDLER( flower_bg1ram_r );
+READ8_HANDLER( flower_bg1_scroll_r );
 
-WRITE_HANDLER( flower_ram_w );
-WRITE_HANDLER( flower_textram_w );
-WRITE_HANDLER( flower_spriteram_w );
-WRITE_HANDLER( flower_ram2_w );
-WRITE_HANDLER( flower_bg0ram_w );
-WRITE_HANDLER( flower_bg0_scroll_w );
-WRITE_HANDLER( flower_bg1ram_w );
-WRITE_HANDLER( flower_bg1_scroll_w );
-WRITE_HANDLER( flower_flipscreen_w );
+WRITE8_HANDLER( flower_ram_w );
+WRITE8_HANDLER( flower_textram_w );
+WRITE8_HANDLER( flower_spriteram_w );
+WRITE8_HANDLER( flower_ram2_w );
+WRITE8_HANDLER( flower_bg0ram_w );
+WRITE8_HANDLER( flower_bg0_scroll_w );
+WRITE8_HANDLER( flower_bg1ram_w );
+WRITE8_HANDLER( flower_bg1_scroll_w );
+WRITE8_HANDLER( flower_flipscreen_w );
 
 VIDEO_UPDATE( flower );
 VIDEO_START( flower );
@@ -62,91 +63,80 @@ PALETTE_INIT( flower );
 extern data8_t *flower_soundregs1,*flower_soundregs2;
 int flower_sh_start(const struct MachineSound *msound);
 void flower_sh_stop(void);
-WRITE_HANDLER( flower_sound1_w );
-WRITE_HANDLER( flower_sound2_w );
+WRITE8_HANDLER( flower_sound1_w );
+WRITE8_HANDLER( flower_sound2_w );
 
 
-static WRITE_HANDLER( flower_irq_ack )
+static WRITE8_HANDLER( flower_irq_ack )
 {
-	cpu_set_irq_line(0, 0, CLEAR_LINE);
+	cpunum_set_input_line(0, 0, CLEAR_LINE);
 }
 
 static int sn_irq_enable,sn_nmi_enable;
 
-static WRITE_HANDLER( sn_irq_enable_w )
+void flower_driver_register_state(void)
+{
+	state_save_register_int("flower", 0, "sn_irq_enable", &sn_irq_enable);
+	state_save_register_int("flower", 0, "sn_nmi_enable", &sn_nmi_enable);
+}
+
+static WRITE8_HANDLER( sn_irq_enable_w )
 {
 	sn_irq_enable = data & 1;
 
-	cpu_set_irq_line(2, 0, CLEAR_LINE);
+	cpunum_set_input_line(2, 0, CLEAR_LINE);
 }
 
 static INTERRUPT_GEN( sn_irq )
 {
 	if (sn_irq_enable)
-		cpu_set_irq_line(2, 0, ASSERT_LINE);
+		cpunum_set_input_line(2, 0, ASSERT_LINE);
 }
 
-static WRITE_HANDLER( sn_nmi_enable_w )
+static WRITE8_HANDLER( sn_nmi_enable_w )
 {
 	sn_nmi_enable = data & 1;
 }
 
-static WRITE_HANDLER( sound_command_w )
+static WRITE8_HANDLER( sound_command_w )
 {
 	soundlatch_w(0,data);
 	if (sn_nmi_enable)
-		cpu_set_nmi_line(2, PULSE_LINE);
+		cpunum_set_input_line(2, INPUT_LINE_NMI, PULSE_LINE);
 }
 
-static MEMORY_READ_START( flower_cpu1_2_readmem )
-    { 0x0000, 0x7fff, MRA_ROM },
-	{ 0xa100, 0xa100, input_port_2_r },
-	{ 0xa101, 0xa101, input_port_3_r },
-	{ 0xa102, 0xa102, input_port_0_r },
-	{ 0xa103, 0xa103, input_port_1_r },
-	{ 0xc000, 0xddff, flower_ram_r },
-	{ 0xde00, 0xdfff, flower_spriteram_r },
-	{ 0xe000, 0xe7ff, flower_textram_r },
-	{ 0xe000, 0xefff, flower_ram2_r },
-	{ 0xf000, 0xf1ff, flower_bg0ram_r },
-	{ 0xf200, 0xf200, flower_bg0_scroll_r },
-	{ 0xf800, 0xf9ff, flower_bg1ram_r },
-	{ 0xfa00, 0xfa00, flower_bg1_scroll_r },
-MEMORY_END
+static ADDRESS_MAP_START( flower_cpu1_2_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xa000, 0xa000) AM_WRITE(MWA8_NOP)	/* watchdog? */
+	AM_RANGE(0xa001, 0xa001) AM_WRITE(flower_flipscreen_w)
+	AM_RANGE(0xa002, 0xa002) AM_WRITE(flower_irq_ack)	/* irq ack / enable, maybe? */
+	AM_RANGE(0xa003, 0xa003) AM_WRITE(MWA8_NOP)	/* irq enable */
+	AM_RANGE(0xa005, 0xa005) AM_WRITE(MWA8_NOP)    /* nmi enable (routine is empty) */
+	AM_RANGE(0xa004, 0xa004) AM_WRITE(MWA8_NOP)    /* nmi enable (routine is empty) */
+	AM_RANGE(0xa100, 0xa100) AM_READ(input_port_2_r)
+	AM_RANGE(0xa101, 0xa101) AM_READ(input_port_3_r)
+	AM_RANGE(0xa102, 0xa102) AM_READ(input_port_0_r)
+	AM_RANGE(0xa103, 0xa103) AM_READ(input_port_1_r)
+	AM_RANGE(0xa400, 0xa400) AM_WRITE(sound_command_w)
+    AM_RANGE(0xc000, 0xddff) AM_READWRITE(flower_ram_r, flower_ram_w) AM_BASE(&flower_ram)
+    AM_RANGE(0xde00, 0xdfff) AM_READWRITE(flower_spriteram_r, flower_spriteram_w) AM_BASE(&spriteram)
+    AM_RANGE(0xe000, 0xe7ff) AM_READWRITE(flower_textram_r, flower_textram_w) AM_BASE(&flower_textram)
+    AM_RANGE(0xe000, 0xefff) AM_READWRITE(flower_ram2_r, flower_ram2_w) AM_BASE(&flower_ram2)
+    AM_RANGE(0xf000, 0xf1ff) AM_READWRITE(flower_bg0ram_r, flower_bg0ram_w) AM_BASE(&flower_bg0ram)
+    AM_RANGE(0xf200, 0xf200) AM_READWRITE(flower_bg0_scroll_r, flower_bg0_scroll_w) AM_BASE(&flower_bg0_scroll)
+    AM_RANGE(0xf800, 0xf9ff) AM_READWRITE(flower_bg1ram_r, flower_bg1ram_w) AM_BASE(&flower_bg1ram)
+    AM_RANGE(0xfa00, 0xfa00) AM_READWRITE(flower_bg1_scroll_r, flower_bg1_scroll_w) AM_BASE(&flower_bg1_scroll)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( flower_cpu1_2_writemem )
-    { 0x0000, 0x7fff, MWA_ROM },
-	{ 0xa000, 0xa000, MWA_NOP },	/* watchdog? */
-	{ 0xa001, 0xa001, flower_flipscreen_w },
-	{ 0xa002, 0xa002, flower_irq_ack },	/* irq ack / enable, maybe? */
-	{ 0xa003, 0xa003, MWA_NOP },	/* irq enable */
-	{ 0xa005, 0xa005, MWA_NOP },    /* nmi enable (routine is empty) */
-	{ 0xa004, 0xa004, MWA_NOP },    /* nmi enable (routine is empty) */
-	{ 0xa400, 0xa400, sound_command_w },
-	{ 0xc000, 0xddff, flower_ram_w, &flower_ram },
-	{ 0xde00, 0xdfff, flower_spriteram_w, &spriteram },
-	{ 0xe000, 0xe7ff, flower_textram_w, &flower_textram },
-	{ 0xe000, 0xefff, flower_ram2_w, &flower_ram2 },
-	{ 0xf000, 0xf1ff, flower_bg0ram_w, &flower_bg0ram },
-	{ 0xf200, 0xf200, flower_bg0_scroll_w, &flower_bg0_scroll },
-	{ 0xf800, 0xf9ff, flower_bg1ram_w, &flower_bg1ram },
-	{ 0xfa00, 0xfa00, flower_bg1_scroll_w, &flower_bg1_scroll },
-MEMORY_END
-
-static MEMORY_READ_START( flower_sound_cpu_readmem )
-    { 0x0000, 0x3fff, MRA_ROM },
-	{ 0x6000, 0x6000, soundlatch_r },
-	{ 0xc000, 0xc7ff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( flower_sound_cpu_writemem )
-    { 0x0000, 0x3fff, MWA_ROM },
-	{ 0x4000, 0x4000, sn_irq_enable_w },
-	{ 0x4001, 0x4001, sn_nmi_enable_w },
-	{ 0x8000, 0x803f, flower_sound1_w, &flower_soundregs1 },
-	{ 0xa000, 0xa03f, flower_sound2_w, &flower_soundregs2 },
-	{ 0xc000, 0xc7ff, MWA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( flower_sound_cpu_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x4000, 0x4000) AM_WRITE(sn_irq_enable_w)
+	AM_RANGE(0x4001, 0x4001) AM_WRITE(sn_nmi_enable_w)
+	AM_RANGE(0x6000, 0x6000) AM_READ(soundlatch_r)
+	AM_RANGE(0x8000, 0x803f) AM_WRITE(flower_sound1_w) AM_BASE(&flower_soundregs1)
+	AM_RANGE(0xa000, 0xa03f) AM_WRITE(flower_sound2_w) AM_BASE(&flower_soundregs2)
+    AM_RANGE(0xc000, 0xc7ff) AM_RAM
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( flower )
@@ -248,7 +238,7 @@ static struct GfxDecodeInfo flower_gfxdecodeinfo[] =
 
 static INTERRUPT_GEN( flower_cpu0_interrupt )
 {
-	cpu_set_irq_line(0, 0, ASSERT_LINE);
+	cpunum_set_input_line(0, 0, ASSERT_LINE);
 }
 
 static struct CustomSound_interface custom_interface =
@@ -262,17 +252,17 @@ static MACHINE_DRIVER_START( flower )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80,8000000)
-    MDRV_CPU_MEMORY(flower_cpu1_2_readmem,flower_cpu1_2_writemem)
+    MDRV_CPU_PROGRAM_MAP(flower_cpu1_2_map, 0)
 /*	MDRV_CPU_VBLANK_INT_HACK(flower_cpu0_interrupt,10) */
     MDRV_CPU_VBLANK_INT(flower_cpu0_interrupt,1) /* nmis stuff up the writes to shared ram */
   
 	MDRV_CPU_ADD(Z80,8000000)
-    MDRV_CPU_MEMORY(flower_cpu1_2_readmem,flower_cpu1_2_writemem)
+    MDRV_CPU_PROGRAM_MAP(flower_cpu1_2_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 /*	MDRV_CPU_VBLANK_INT(nmi_line_pulse,1) */
 
 	MDRV_CPU_ADD(Z80,8000000)
-	MDRV_CPU_MEMORY(flower_sound_cpu_readmem,flower_sound_cpu_writemem)
+	MDRV_CPU_PROGRAM_MAP(flower_sound_cpu_map, 0)
 	MDRV_CPU_PERIODIC_INT(sn_irq,90)	/* periodic interrupt, don't know about the frequency */
 
 	MDRV_FRAMES_PER_SECOND(60)

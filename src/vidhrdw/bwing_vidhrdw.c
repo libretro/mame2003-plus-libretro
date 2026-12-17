@@ -9,6 +9,7 @@ drivers by Acho A. Tang
 /* Directives*/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 #define BW_DEBUG 0
@@ -62,11 +63,11 @@ struct GfxLayout bwing_tilelayout =
 };
 
 
-WRITE_HANDLER( bwing_spriteram_w ) { buffered_spriteram[offset] = data; }
-WRITE_HANDLER( bwing_videoram_w )  { videoram[offset] = data; tilemap_mark_tile_dirty(charmap, offset); }
+WRITE8_HANDLER( bwing_spriteram_w ) { buffered_spriteram[offset] = data; }
+WRITE8_HANDLER( bwing_videoram_w )  { videoram[offset] = data; tilemap_mark_tile_dirty(charmap, offset); }
 
 
-READ_HANDLER ( bwing_scrollram_r )
+READ8_HANDLER ( bwing_scrollram_r )
 {
 	if (!srbank) offset = srxlat[offset];
 
@@ -74,7 +75,7 @@ READ_HANDLER ( bwing_scrollram_r )
 }
 
 
-WRITE_HANDLER( bwing_scrollram_w )
+WRITE8_HANDLER( bwing_scrollram_w )
 {
 	if (!srbank)
 	{
@@ -87,9 +88,10 @@ WRITE_HANDLER( bwing_scrollram_w )
 }
 
 
-WRITE_HANDLER( bwing_scrollreg_w )
+static unsigned bp_ready=0;
+
+WRITE8_HANDLER( bwing_scrollreg_w )
 {
-	static unsigned bp_ready=0;
 	unsigned i;
 	data8_t *src;
 
@@ -129,7 +131,7 @@ WRITE_HANDLER( bwing_scrollreg_w )
 }
 
 
-WRITE_HANDLER( bwing_paletteram_w )
+WRITE8_HANDLER( bwing_paletteram_w )
 {
 	const float rgb[4][3]={{0.85,0.95,1.00},{0.90,1.00,1.00},{0.80,1.00,1.00},{0.75,0.90,1.10}};
 	int r, g, b, i;
@@ -170,28 +172,33 @@ WRITE_HANDLER( bwing_paletteram_w )
 	tile_info.pal_data = &GFX->colortable[(COLOR) << 3]; \
 	tile_info.pen_usage = GFX->pen_usage[(CODE)]; }
 
-static INLINE void get_fgtileinfo(int i)
+INLINE void get_fgtileinfo(int i)
 {
 	unsigned code = fgdata[i];
 	BW_SET_TILE_INFO(fgfx, code & (BW_NTILES-1), code >> 7)
 }
 
-static INLINE void get_bgtileinfo(int i)
+INLINE void get_bgtileinfo(int i)
 {
 	unsigned code = bgdata[i];
 	BW_SET_TILE_INFO(bgfx, code & (BW_NTILES-1), code >> 7)
 }
 
-static INLINE void get_charinfo(int i)
+INLINE void get_charinfo(int i)
 {
 	SET_TILE_INFO(0, videoram[i], 0, 0)
 }
 
-static INLINE UINT32 bwing_scan_cols(UINT32 col, UINT32 row, UINT32 nc, UINT32 nr)
+INLINE UINT32 bwing_scan_cols(UINT32 col, UINT32 row, UINT32 nc, UINT32 nr)
 {
 	return((col<<6) + row);
 }
 
+
+static void bwing_video_postload(void)
+{
+	tilemap_mark_all_tiles_dirty(ALL_TILEMAPS);
+}
 
 VIDEO_START( bwing )
 {
@@ -224,6 +231,21 @@ VIDEO_START( bwing )
 		dwptr[0] = 0;
 		for(i=1; i<BW_NTILES; i++) dwptr[i] = -1;
 	}
+
+	state_save_register_UINT8("bwing", 0, "scrollram", fgdata, 0x8000);
+	state_save_register_UINT8("bwing", 0, "fg_gfxdata", fgfx->gfxdata, fgfx->char_modulo * fgfx->total_elements);
+	state_save_register_UINT8("bwing", 0, "bg_gfxdata", bgfx->gfxdata, bgfx->char_modulo * bgfx->total_elements);
+	if (fgfx->pen_usage)
+		state_save_register_UINT32("bwing", 0, "fg_pen_usage", fgfx->pen_usage, fgfx->total_elements);
+	if (bgfx->pen_usage)
+		state_save_register_UINT32("bwing", 0, "bg_pen_usage", bgfx->pen_usage, bgfx->total_elements);
+	state_save_register_UINT32("bwing", 0, "sreg", (UINT32 *)sreg, 8);
+	state_save_register_UINT32("bwing", 0, "palatch", (UINT32 *)&palatch, 1);
+	state_save_register_UINT32("bwing", 0, "srbank", (UINT32 *)&srbank, 1);
+	state_save_register_UINT32("bwing", 0, "mapmask", (UINT32 *)&mapmask, 1);
+	state_save_register_UINT32("bwing", 0, "mapflip", (UINT32 *)&mapflip, 1);
+	state_save_register_UINT32("bwing", 0, "bp_ready", (UINT32 *)&bp_ready, 1);
+	state_save_register_func_postload(bwing_video_postload);
 
 	return(0);
 }

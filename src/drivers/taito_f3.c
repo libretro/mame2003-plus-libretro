@@ -172,18 +172,17 @@ static WRITE32_HANDLER( f3_control_w )
 
 static WRITE32_HANDLER( f3_sound_reset_0_w )
 {
-	cpu_set_reset_line(1, CLEAR_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_RESET, CLEAR_LINE);
 }
 
 static WRITE32_HANDLER( f3_sound_reset_1_w )
 {
-	cpu_set_reset_line(1, ASSERT_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_RESET, ASSERT_LINE);
 }
 
 static WRITE32_HANDLER( f3_sound_bankswitch_w )
 {
 	if (f3_game==KIRAMEKI) {
-		data16_t *rom = (data16_t *)memory_region(REGION_CPU2);
 		unsigned int idx;
 
 		idx = (offset << 1) & 0x1e;
@@ -195,7 +194,7 @@ static WRITE32_HANDLER( f3_sound_bankswitch_w )
 
 		/* Banks are 0x20000 bytes each, divide by two to get data16
 		pointer rather than byte pointer */
-		cpu_setbank(2, &rom[(idx*0x20000)/2 + 0x80000]);
+		memory_set_bank(2, idx);
 
 	} else {
 		log_cb(RETRO_LOG_DEBUG, LOGPRE "Sound bankswitch in unsupported game\n");
@@ -204,88 +203,57 @@ static WRITE32_HANDLER( f3_sound_bankswitch_w )
 
 /******************************************************************************/
 
-static MEMORY_READ32_START( f3_readmem )
-	{ 0x000000, 0x1fffff, MRA32_ROM },
-  	{ 0x400000, 0x43ffff, MRA32_RAM },
-	{ 0x440000, 0x447fff, MRA32_RAM }, /* Palette ram */
-	{ 0x4a0000, 0x4a0017, f3_control_r },
-	{ 0x600000, 0x60ffff, MRA32_RAM }, /* Object data */
-	{ 0x610000, 0x61bfff, MRA32_RAM }, /* Playfield data */
-	{ 0x61c000, 0x61dfff, MRA32_RAM }, /* Text layer */
-	{ 0x61e000, 0x61ffff, MRA32_RAM }, /* Vram */
-	{ 0x620000, 0x62ffff, MRA32_RAM }, /* Line ram */
-	{ 0x630000, 0x63ffff, MRA32_RAM }, /* Pivot ram */
-	{ 0xc00000, 0xc007ff, MRA32_RAM }, /* Sound CPU shared ram */
-MEMORY_END
-
-static MEMORY_WRITE32_START( f3_writemem )
-	{ 0x000000, 0x1fffff, MWA32_ROM },
-	{ 0x300000, 0x30007f, f3_sound_bankswitch_w },
-	{ 0x400000, 0x43ffff, MWA32_RAM, &f3_ram },
-	{ 0x440000, 0x447fff, f3_palette_24bit_w, &paletteram32 },
-	{ 0x4a0000, 0x4a001f, f3_control_w },
-	{ 0x600000, 0x60ffff, MWA32_RAM, &spriteram32, &spriteram_size },
-	{ 0x610000, 0x61bfff, f3_pf_data_w, &f3_pf_data },
-	{ 0x61c000, 0x61dfff, f3_videoram_w, &videoram32 },
-	{ 0x61e000, 0x61ffff, f3_vram_w, &f3_vram },
-	{ 0x620000, 0x62ffff, f3_lineram_w, &f3_line_ram },
-	{ 0x630000, 0x63ffff, f3_pivot_w, &f3_pivot_ram },
-	{ 0x660000, 0x66000f, f3_control_0_w },
-	{ 0x660010, 0x66001f, f3_control_1_w },
-	{ 0xc00000, 0xc007ff, MWA32_RAM, &f3_shared_ram },
-	{ 0xc80000, 0xc80003, f3_sound_reset_0_w },
-	{ 0xc80100, 0xc80103, f3_sound_reset_1_w },
-MEMORY_END
+static ADDRESS_MAP_START( f3_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x000000, 0x1fffff) AM_READWRITE(MRA32_ROM, MWA32_ROM)
+	AM_RANGE(0x300000, 0x30007f) AM_WRITE(f3_sound_bankswitch_w)
+	AM_RANGE(0x400000, 0x43ffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&f3_ram)
+	AM_RANGE(0x440000, 0x447fff) AM_READWRITE(MRA32_RAM, f3_palette_24bit_w) AM_BASE(&paletteram32)	/* Palette ram */
+	AM_RANGE(0x4a0000, 0x4a0017) AM_READ(f3_control_r)
+	AM_RANGE(0x4a0000, 0x4a001f) AM_WRITE(f3_control_w)
+	AM_RANGE(0x600000, 0x60ffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&spriteram32) AM_SIZE(&spriteram_size)	/* Object data */
+	AM_RANGE(0x610000, 0x61bfff) AM_READWRITE(MRA32_RAM, f3_pf_data_w) AM_BASE(&f3_pf_data)	/* Playfield data */
+	AM_RANGE(0x61c000, 0x61dfff) AM_READWRITE(MRA32_RAM, f3_videoram_w) AM_BASE(&videoram32)	/* Text layer */
+	AM_RANGE(0x61e000, 0x61ffff) AM_READWRITE(MRA32_RAM, f3_vram_w) AM_BASE(&f3_vram)	/* Vram */
+	AM_RANGE(0x620000, 0x62ffff) AM_READWRITE(MRA32_RAM, f3_lineram_w) AM_BASE(&f3_line_ram)	/* Line ram */
+	AM_RANGE(0x630000, 0x63ffff) AM_READWRITE(MRA32_RAM, f3_pivot_w) AM_BASE(&f3_pivot_ram)	/* Pivot ram */
+	AM_RANGE(0x660000, 0x66000f) AM_WRITE(f3_control_0_w)
+	AM_RANGE(0x660010, 0x66001f) AM_WRITE(f3_control_1_w)
+	AM_RANGE(0xc00000, 0xc007ff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&f3_shared_ram)	/* Sound CPU shared ram */
+	AM_RANGE(0xc80000, 0xc80003) AM_WRITE(f3_sound_reset_0_w)
+	AM_RANGE(0xc80100, 0xc80103) AM_WRITE(f3_sound_reset_1_w)
+ADDRESS_MAP_END
 
 /******************************************************************************/
 
-static MEMORY_READ16_START( sound_readmem )
-	{ 0x000000, 0x03ffff, MRA16_RAM },
-	{ 0x140000, 0x140fff, f3_68000_share_r },
-	{ 0x200000, 0x20001f, ES5505_data_0_r },
-	{ 0x260000, 0x2601ff, es5510_dsp_r },
-	{ 0x280000, 0x28001f, f3_68681_r },
-	{ 0xc00000, 0xc1ffff, MRA16_BANK1 },
-	{ 0xc20000, 0xc3ffff, MRA16_BANK2 },
-	{ 0xc40000, 0xc7ffff, MRA16_BANK3 },
-	{ 0xff8000, 0xffffff, MRA16_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x140000, 0x140fff) AM_READWRITE(f3_68000_share_r, f3_68000_share_w)
+	AM_RANGE(0x200000, 0x20001f) AM_READWRITE(ES5505_data_0_r, ES5505_data_0_w)
+	AM_RANGE(0x260000, 0x2601ff) AM_READWRITE(es5510_dsp_r, es5510_dsp_w)
+	AM_RANGE(0x280000, 0x28001f) AM_READWRITE(f3_68681_r, f3_68681_w)
+	AM_RANGE(0x300000, 0x30003f) AM_WRITE(f3_es5505_bank_w)
+	AM_RANGE(0x340000, 0x340003) AM_WRITE(f3_volume_w) /* 8 channel volume control */
+	AM_RANGE(0xc00000, 0xc1ffff) AM_READ(MRA16_BANK1)
+	AM_RANGE(0xc00000, 0xc7ffff) AM_WRITE(MWA16_ROM)
+	AM_RANGE(0xc20000, 0xc3ffff) AM_READ(MRA16_BANK2)
+	AM_RANGE(0xc40000, 0xc7ffff) AM_READ(MRA16_BANK3)
+	AM_RANGE(0xff8000, 0xffffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE16_START( sound_writemem )
-	{ 0x000000, 0x03ffff, MWA16_RAM },
-	{ 0x140000, 0x140fff, f3_68000_share_w },
-	{ 0x200000, 0x20001f, ES5505_data_0_w },
-	{ 0x260000, 0x2601ff, es5510_dsp_w },
-	{ 0x280000, 0x28001f, f3_68681_w },
-	{ 0x300000, 0x30003f, f3_es5505_bank_w },
-	{ 0x340000, 0x340003, f3_volume_w }, /* 8 channel volume control */
-	{ 0xc00000, 0xc7ffff, MWA16_ROM },
-	{ 0xff8000, 0xffffff, MWA16_RAM },
-MEMORY_END
-
-static MEMORY_READ16_START( ridingf_sound_readmem )
-	{ 0x000000, 0x03ffff, MRA16_RAM },
-	{ 0x140000, 0x140fff, f3_68000_share_r },
-	{ 0x200000, 0x20001f, ES5505_data_0_r },
-	{ 0x260000, 0x2601ff, ridingf_dsp_r },
-	{ 0x280000, 0x28001f, f3_68681_r },
-	{ 0xc00000, 0xc1ffff, MRA16_BANK1 },
-	{ 0xc20000, 0xc3ffff, MRA16_BANK2 },
-	{ 0xc40000, 0xc7ffff, MRA16_BANK3 },
-	{ 0xff8000, 0xffffff, MRA16_RAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( ridingf_sound_writemem )
-	{ 0x000000, 0x03ffff, MWA16_RAM },
-	{ 0x140000, 0x140fff, f3_68000_share_w },
-	{ 0x200000, 0x20001f, ES5505_data_0_w },
-	{ 0x260000, 0x2601ff, ridingf_dsp_w },
-	{ 0x280000, 0x28001f, f3_68681_w },
-	{ 0x300000, 0x30003f, f3_es5505_bank_w },
-	{ 0x340000, 0x340003, f3_volume_w }, /* 8 channel volume control */
-	{ 0xc00000, 0xc7ffff, MWA16_ROM },
-	{ 0xff8000, 0xffffff, MWA16_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( ridingf_sound_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x140000, 0x140fff) AM_READWRITE(f3_68000_share_r, f3_68000_share_w)
+	AM_RANGE(0x200000, 0x20001f) AM_READWRITE(ES5505_data_0_r, ES5505_data_0_w)
+	AM_RANGE(0x260000, 0x2601ff) AM_READWRITE(ridingf_dsp_r, ridingf_dsp_w)
+	AM_RANGE(0x280000, 0x28001f) AM_READWRITE(f3_68681_r, f3_68681_w)
+	AM_RANGE(0x300000, 0x30003f) AM_WRITE(f3_es5505_bank_w)
+	AM_RANGE(0x340000, 0x340003) AM_WRITE(f3_volume_w) /* 8 channel volume control */
+	AM_RANGE(0xc00000, 0xc1ffff) AM_READ(MRA16_BANK1)
+	AM_RANGE(0xc00000, 0xc7ffff) AM_WRITE(MWA16_ROM)
+	AM_RANGE(0xc20000, 0xc3ffff) AM_READ(MRA16_BANK2)
+	AM_RANGE(0xc40000, 0xc7ffff) AM_READ(MRA16_BANK3)
+	AM_RANGE(0xff8000, 0xffffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+ADDRESS_MAP_END
 
 /******************************************************************************/
 
@@ -491,24 +459,25 @@ static struct GfxDecodeInfo gfxdecodeinfo[] =
 
 static INTERRUPT_GEN( f3_interrupt )
 {
-	if (cpu_getiloops()) cpu_set_irq_line(0, 3, HOLD_LINE);
-	else cpu_set_irq_line(0, 2, HOLD_LINE);
+	if (cpu_getiloops()) cpunum_set_input_line(0, 3, HOLD_LINE);
+	else cpunum_set_input_line(0, 2, HOLD_LINE);
 }
 
 static MACHINE_INIT( f3 )
 {
 	/* Sound cpu program loads to 0xc00000 so we use a bank */
 	data16_t *RAM = (data16_t *)memory_region(REGION_CPU2);
-	cpu_setbank(1,&RAM[0x80000]);
-	cpu_setbank(2,&RAM[0x90000]);
-	cpu_setbank(3,&RAM[0xa0000]);
+	memory_set_bankptr(1,&RAM[0x80000]);
+	memory_configure_bank(2, 0, 24, &RAM[0x80000], 0x20000);
+	memory_set_bank(2, 1);
+	memory_set_bankptr(3,&RAM[0xa0000]);
 
 	RAM[0]=RAM[0x80000]; /* Stack and Reset vectors */
 	RAM[1]=RAM[0x80001];
 	RAM[2]=RAM[0x80002];
 	RAM[3]=RAM[0x80003];
 
-	cpu_set_reset_line(1, ASSERT_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_RESET, ASSERT_LINE);
 	f3_68681_reset();
 }
 
@@ -525,12 +494,12 @@ static MACHINE_DRIVER_START( f3 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68EC020, 16000000)
-	MDRV_CPU_MEMORY(f3_readmem,f3_writemem)
+	MDRV_CPU_PROGRAM_MAP(f3_map, 0)
 	MDRV_CPU_VBLANK_INT(f3_interrupt,2)
 
 	MDRV_CPU_ADD(M68000, 16000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(624) /* 58.97 Hz, 624us vblank time */
@@ -579,12 +548,12 @@ static MACHINE_DRIVER_START( ringrage )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68EC020, 16000000)
-	MDRV_CPU_MEMORY(f3_readmem,f3_writemem)
+	MDRV_CPU_PROGRAM_MAP(f3_map, 0)
 	MDRV_CPU_VBLANK_INT(f3_interrupt,2)
 
 	MDRV_CPU_ADD(M68000, 16000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(ridingf_sound_readmem,ridingf_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(ridingf_sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(624) /* 58.97 Hz, 624us vblank time */
@@ -613,12 +582,12 @@ static MACHINE_DRIVER_START( ridingf )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68EC020, 16000000)
-	MDRV_CPU_MEMORY(f3_readmem,f3_writemem)
+	MDRV_CPU_PROGRAM_MAP(f3_map, 0)
 	MDRV_CPU_VBLANK_INT(f3_interrupt,2)
 
 	MDRV_CPU_ADD(M68000, 16000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(ridingf_sound_readmem,ridingf_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(ridingf_sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(624) /* 58.97 Hz, 624us vblank time */
@@ -3212,7 +3181,7 @@ static DRIVER_INIT( ringrage )
 
 static DRIVER_INIT( arabianm )
 {
-	install_mem_read32_handler(0, 0x408124, 0x408127, irq_speedup_r_arabianm );
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x408124, 0x408127, 0, 0, irq_speedup_r_arabianm );
 	f3_game=ARABIANM;
 	tile_decode(1);
 }
@@ -3225,28 +3194,28 @@ static DRIVER_INIT( ridingf )
 
 static DRIVER_INIT( gseeker )
 {
-	install_mem_read32_handler(0, 0x40ad94, 0x40ad97, irq_speedup_r_gseeker );
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x40ad94, 0x40ad97, 0, 0, irq_speedup_r_gseeker );
 	f3_game=GSEEKER;
 	tile_decode(0);
 }
 
 static DRIVER_INIT( gunlock )
 {
-	install_mem_read32_handler(0, 0x400004, 0x400007, irq_speedup_r_gunlock );
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x400004, 0x400007, 0, 0, irq_speedup_r_gunlock );
 	f3_game=GUNLOCK;
 	tile_decode(1);
 }
 
 static DRIVER_INIT( elvactr )
 {
-	install_mem_read32_handler(0, 0x4007a0, 0x4007a3, irq_speedup_r_eaction2 );
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x4007a0, 0x4007a3, 0, 0, irq_speedup_r_eaction2 );
 	f3_game=EACTION2;
 	tile_decode(1);
 }
 
 static DRIVER_INIT( cupfinal )
 {
-	install_mem_read32_handler(0, 0x408114, 0x408117, irq_speedup_r_cupfinal );
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x408114, 0x408117, 0, 0, irq_speedup_r_cupfinal );
 	f3_game=SCFINALS;
 	tile_decode(1);
 }
@@ -3267,35 +3236,35 @@ static DRIVER_INIT( scfinals )
 	/* Rom checksum error */
 	RAM[0xdd0/4]=0x4e750000;
 
-	install_mem_read32_handler(0, 0x408114, 0x408117, irq_speedup_r_scfinals );
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x408114, 0x408117, 0, 0, irq_speedup_r_scfinals );
 	f3_game=SCFINALS;
 	tile_decode(1);
 }
 
 static DRIVER_INIT( lightbr )
 {
-	install_mem_read32_handler(0, 0x400130, 0x400133, irq_speedup_r_lightbr );
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x400130, 0x400133, 0, 0, irq_speedup_r_lightbr );
 	f3_game=LIGHTBR;
 	tile_decode(1);
 }
 
 static DRIVER_INIT( kaiserkn )
 {
-	install_mem_read32_handler(0, 0x408110, 0x408113, irq_speedup_r_kaiserkn );
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x408110, 0x408113, 0, 0, irq_speedup_r_kaiserkn );
 	f3_game=KAISERKN;
 	tile_decode(1);
 }
 
 static DRIVER_INIT( dariusg )
 {
-	install_mem_read32_handler(0, 0x406ba8, 0x406bab, irq_speedup_r_dariusg );
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x406ba8, 0x406bab, 0, 0, irq_speedup_r_dariusg );
 	f3_game=DARIUSG;
 	tile_decode(0);
 }
 
 static DRIVER_INIT( spcinvdj )
 {
-	install_mem_read32_handler(0, 0x400230, 0x400233, irq_speedup_r_spcinvdj );
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x400230, 0x400233, 0, 0, irq_speedup_r_spcinvdj );
 	f3_game=SPCINVDX;
 	tile_decode(0);
 }
@@ -3308,56 +3277,56 @@ static DRIVER_INIT( qtheater )
 
 static DRIVER_INIT( spcinv95 )
 {
-	install_mem_read32_handler(0, 0x408114, 0x408117, irq_speedup_r_spcinv95 );
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x408114, 0x408117, 0, 0, irq_speedup_r_spcinv95 );
 	f3_game=SPCINV95;
 	tile_decode(1);
 }
 
 static DRIVER_INIT( gekirido )
 {
-	install_mem_read32_handler(0, 0x406bb0, 0x406bb3, irq_speedup_r_gekirido );
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x406bb0, 0x406bb3, 0, 0, irq_speedup_r_gekirido );
 	f3_game=GEKIRIDO;
 	tile_decode(1);
 }
 
 static DRIVER_INIT( ktiger2 )
 {
-	install_mem_read32_handler(0, 0x400570, 0x400573, irq_speedup_r_ktiger2 );
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x400570, 0x400573, 0, 0, irq_speedup_r_ktiger2 );
 	f3_game=KTIGER2;
 	tile_decode(0);
 }
 
 static DRIVER_INIT( bubsymph )
 {
-	install_mem_read32_handler(0, 0x400134, 0x400137, irq_speedup_r_bubsymph );
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x400134, 0x400137, 0, 0, irq_speedup_r_bubsymph );
 	f3_game=BUBSYMPH;
 	tile_decode(1);
 }
 
 static DRIVER_INIT( bubblem )
 {
-	install_mem_read32_handler(0, 0x400134, 0x400137, irq_speedup_r_bubblem );
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x400134, 0x400137, 0, 0, irq_speedup_r_bubblem );
 	f3_game=BUBBLEM;
 	tile_decode(1);
 }
 
 static DRIVER_INIT( cleopatr )
 {
-	install_mem_read32_handler(0, 0x408114, 0x408117, irq_speedup_r_cleopatr );
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x408114, 0x408117, 0, 0, irq_speedup_r_cleopatr );
 	f3_game=CLEOPATR;
 	tile_decode(0);
 }
 
 static DRIVER_INIT( popnpop )
 {
-	install_mem_read32_handler(0, 0x401cf8, 0x401cfb, irq_speedup_r_popnpop );
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x401cf8, 0x401cfb, 0, 0, irq_speedup_r_popnpop );
 	f3_game=POPNPOP;
 	tile_decode(0);
 }
 
 static DRIVER_INIT( landmakr )
 {
-	install_mem_read32_handler(0, 0x400824, 0x400827, irq_speedup_r_landmakr );
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x400824, 0x400827, 0, 0, irq_speedup_r_landmakr );
 	f3_game=LANDMAKR;
 	tile_decode(0);
 }
@@ -3373,21 +3342,21 @@ static DRIVER_INIT( landmkrp )
 	RAM[0x1ffff8/4]=0xffffffff; /* From 0xffffff03 */
 	RAM[0x1ffffc/4]=0xffff0003; /* From 0xffff00ff */
 
-	install_mem_read32_handler(0, 0x400824, 0x400827, irq_speedup_r_landmakr );
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x400824, 0x400827, 0, 0, irq_speedup_r_landmakr );
 	f3_game=LANDMAKR;
 	tile_decode(0);
 }
 
 static DRIVER_INIT( pbobble3 )
 {
-	install_mem_read32_handler(0, 0x405af4, 0x405af7, irq_speedup_r_pbobble3 );
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x405af4, 0x405af7, 0, 0, irq_speedup_r_pbobble3 );
 	f3_game=PBOBBLE3;
 	tile_decode(0);
 }
 
 static DRIVER_INIT( pbobble4 )
 {
-	install_mem_read32_handler(0, 0x4058f4, 0x4058f7, irq_speedup_r_pbobble4 );
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x4058f4, 0x4058f7, 0, 0, irq_speedup_r_pbobble4 );
 	f3_game=PBOBBLE4;
 	tile_decode(0);
 }
@@ -3400,49 +3369,49 @@ static DRIVER_INIT( quizhuhu )
 
 static DRIVER_INIT( pbobble2 )
 {
-	install_mem_read32_handler(0, 0x404a50, 0x404a53, irq_speedup_r_pbobble2 );
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x404a50, 0x404a53, 0, 0, irq_speedup_r_pbobble2 );
 	f3_game=PBOBBLE2;
 	tile_decode(0);
 }
 
 static DRIVER_INIT( pbobbl2x )
 {
-	install_mem_read32_handler(0, 0x405c58, 0x405c5b, irq_speedup_r_pbobbl2x );
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x405c58, 0x405c5b, 0, 0, irq_speedup_r_pbobbl2x );
 	f3_game=PBOBBLE2;
 	tile_decode(0);
 }
 
 static DRIVER_INIT( hthero95 )
 {
-	install_mem_read32_handler(0, 0x408114, 0x408117, irq_speedup_r_pwrgoal );
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x408114, 0x408117, 0, 0, irq_speedup_r_pwrgoal );
 	f3_game=HTHERO95;
 	tile_decode(0);
 }
 
 static DRIVER_INIT( kirameki )
 {
-	install_mem_read32_handler(0, 0x400414, 0x400417, irq_speedup_r_kirameki );
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x400414, 0x400417, 0, 0, irq_speedup_r_kirameki );
 	f3_game=KIRAMEKI;
 	tile_decode(0);
 }
 
 static DRIVER_INIT( puchicar )
 {
-	install_mem_read32_handler(0, 0x4024d8, 0x4024db, irq_speedup_r_puchicar );
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x4024d8, 0x4024db, 0, 0, irq_speedup_r_puchicar );
 	f3_game=PUCHICAR;
 	tile_decode(0);
 }
 
 static DRIVER_INIT( twinqix )
 {
-	install_mem_read32_handler(0, 0x400134, 0x400137, irq_speedup_r_twinqix );
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x400134, 0x400137, 0, 0, irq_speedup_r_twinqix );
 	f3_game=TWINQIX;
 	tile_decode(0);
 }
 
 static DRIVER_INIT( arkretrn )
 {
-	install_mem_read32_handler(0, 0x402154, 0x402157, irq_speedup_r_arkretrn );
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x402154, 0x402157, 0, 0, irq_speedup_r_arkretrn );
 	f3_game=ARKRETRN;
 	tile_decode(0);
 }

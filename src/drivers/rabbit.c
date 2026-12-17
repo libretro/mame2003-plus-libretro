@@ -72,7 +72,7 @@ data32_t *rabbit_spriteram;
 static struct tilemap *rabbit_tilemap[4];
 
 /* call with tilesize = 0 for 8x8 or 1 for 16x16 */
-static INLINE void get_rabbit_tilemap_info(int whichtilemap, int tilesize, int tile_index)
+INLINE void get_rabbit_tilemap_info(int whichtilemap, int tilesize, int tile_index)
 {
 	int tileno,colour,flipxy, cmask, depth;
 	int bank;
@@ -464,23 +464,6 @@ READ32_HANDLER( randomrabbits )
 	return mame_rand();
 }
 
-static MEMORY_READ32_START( rabbit_readmem )
-    { 0x000000, 0x1fffff, MRA32_ROM },
-	{ 0x200000, 0x200003, rabbit_input_r },
-	{ 0x400010, 0x400013, randomrabbits }, /* gfx chip status? */
-	{ 0x400980, 0x400983, randomrabbits }, /* sound chip status? */
-	{ 0x400984, 0x400987, randomrabbits }, /* sound chip status? */
-	{ 0x440000, 0x47ffff, MRA32_BANK1 }, /* roms read from here during testing */
-	/* tilemaps */
-	{ 0x480000, 0x483fff, rabbit_tilemap0_r },
-	{ 0x484000, 0x487fff, rabbit_tilemap1_r },
-	{ 0x488000, 0x48bfff, rabbit_tilemap2_r },
-	{ 0x48c000, 0x48ffff, rabbit_tilemap3_r },
-    { 0x494000, 0x49ffff, MRA32_RAM },
-	{ 0x4a0000, 0x4affff, MRA32_RAM }, /* palette */
-	{ 0xff0000, 0xffffff, MRA32_RAM },
-MEMORY_END
-
 /* rom bank is used when testing roms, not currently hooked up */
 WRITE32_HANDLER ( rabbit_rombank_w )
 {
@@ -490,7 +473,7 @@ WRITE32_HANDLER ( rabbit_rombank_w )
 	bank = data & 0x3ff;
 
 /*	cpu_setbank(1,&dataroms[0x40000*(bank&0x3ff)]); */
-	cpu_setbank(1,&dataroms[0]);
+	memory_set_bankptr(1,&dataroms[0]);
 }
 
 /*
@@ -573,7 +556,7 @@ static WRITE32_HANDLER( rabbit_audio_w )
 
 void rabbit_blit_done(int param)
 {
-	cpu_set_irq_line(0, rabbit_bltirqlevel, HOLD_LINE);
+	cpunum_set_input_line(0, rabbit_bltirqlevel, HOLD_LINE);
 }
 
 void rabbit_do_blit(void)
@@ -700,53 +683,43 @@ WRITE32_HANDLER( rabbit_eeprom_write )
 }
 }
 
-static MEMORY_WRITE32_START( rabbit_writemem )
-    { 0x000000, 0x000003, MWA32_NOP }, /* bug in code / emulation? */
-	{ 0x000010, 0x000013, MWA32_NOP },
-	{ 0x000024, 0x000027, MWA32_NOP }, 
-	{ 0x00719C, 0x00719F, MWA32_NOP }, 
-	{ 0x000000, 0x1fffff, MWA32_ROM },
-    { 0x200000, 0x200003, rabbit_eeprom_write },
+static ADDRESS_MAP_START( rabbit_map, ADDRESS_SPACE_PROGRAM, 32 )
+    AM_RANGE(0x000000, 0x000003) AM_WRITE(MWA32_NOP) /* bug in code / emulation? */
+	AM_RANGE(0x000010, 0x000013) AM_WRITE(MWA32_NOP)
+	AM_RANGE(0x000024, 0x000027) AM_WRITE(MWA32_NOP) 
+	AM_RANGE(0x00719C, 0x00719F) AM_WRITE(MWA32_NOP) 
+    AM_RANGE(0x000000, 0x1fffff) AM_READWRITE(MRA32_ROM, MWA32_ROM)
+    AM_RANGE(0x200000, 0x200003) AM_READWRITE(rabbit_input_r, rabbit_eeprom_write)
 	/* this lot are probably gfxchip/blitter etc. related */
-	{ 0x400010, 0x400013, MWA32_RAM, &rabbit_viewregs0 },
-	{ 0x400100, 0x400117, MWA32_RAM, &rabbit_tilemap_regs[0] }, /* tilemap regs1 */
-	{ 0x400120, 0x400137, MWA32_RAM, &rabbit_tilemap_regs[1] }, /* tilemap regs2 */
-	{ 0x400140, 0x400157, MWA32_RAM, &rabbit_tilemap_regs[2] }, /* tilemap regs3 */
-	{ 0x400160, 0x400177, MWA32_RAM, &rabbit_tilemap_regs[3] }, /* tilemap regs4 */
-	{ 0x400200, 0x40021b, MWA32_RAM, &rabbit_spriteregs }, /* sprregs? */
-	{ 0x400300, 0x400303, rabbit_rombank_w }, /* used during rom testing, rombank/area select + something else? */
-	{ 0x400400, 0x400413, MWA32_RAM, &rabbit_viewregs6 }, /* some global controls? (brightness etc.?) */
-	{ 0x400500, 0x400503, MWA32_RAM, &rabbit_viewregs7 },
-	{ 0x400700, 0x40070f, rabbit_blitter_w, &rabbit_blitterregs },
-	{ 0x400800, 0x40080f, MWA32_RAM, &rabbit_viewregs9 }, /* never changes? */
-	{ 0x400900, 0x40098f, rabbit_audio_w },
+    AM_RANGE(0x400010, 0x400013) AM_READWRITE(randomrabbits, MWA32_RAM) AM_BASE(&rabbit_viewregs0)	/* gfx chip status? */
+	AM_RANGE(0x400100, 0x400117) AM_WRITE(MWA32_RAM) AM_BASE(&rabbit_tilemap_regs[0]) /* tilemap regs1 */
+	AM_RANGE(0x400120, 0x400137) AM_WRITE(MWA32_RAM) AM_BASE(&rabbit_tilemap_regs[1]) /* tilemap regs2 */
+	AM_RANGE(0x400140, 0x400157) AM_WRITE(MWA32_RAM) AM_BASE(&rabbit_tilemap_regs[2]) /* tilemap regs3 */
+	AM_RANGE(0x400160, 0x400177) AM_WRITE(MWA32_RAM) AM_BASE(&rabbit_tilemap_regs[3]) /* tilemap regs4 */
+	AM_RANGE(0x400200, 0x40021b) AM_WRITE(MWA32_RAM) AM_BASE(&rabbit_spriteregs) /* sprregs? */
+	AM_RANGE(0x400300, 0x400303) AM_WRITE(rabbit_rombank_w) /* used during rom testing, rombank/area select + something else? */
+	AM_RANGE(0x400400, 0x400413) AM_WRITE(MWA32_RAM) AM_BASE(&rabbit_viewregs6) /* some global controls? (brightness etc.?) */
+	AM_RANGE(0x400500, 0x400503) AM_WRITE(MWA32_RAM) AM_BASE(&rabbit_viewregs7)
+	AM_RANGE(0x400700, 0x40070f) AM_WRITE(rabbit_blitter_w) AM_BASE(&rabbit_blitterregs)
+	AM_RANGE(0x400800, 0x40080f) AM_WRITE(MWA32_RAM) AM_BASE(&rabbit_viewregs9) /* never changes? */
+	AM_RANGE(0x400900, 0x40098f) AM_WRITE(rabbit_audio_w)
+	AM_RANGE(0x400980, 0x400983) AM_READ(randomrabbits) /* sound chip status? */
+	AM_RANGE(0x400984, 0x400987) AM_READ(randomrabbits) /* sound chip status? */
+	AM_RANGE(0x440000, 0x47ffff) AM_READ(MRA32_BANK1) /* roms read from here during testing */
 	/* hmm */
-	{ 0x479700, 0x479713, MWA32_RAM, &rabbit_viewregs10 },
+	AM_RANGE(0x479700, 0x479713) AM_WRITE(MWA32_RAM) AM_BASE(&rabbit_viewregs10)
 	/* tilemaps */
-	{ 0x480000, 0x483fff, rabbit_tilemap0_w },
-	{ 0x484000, 0x487fff, rabbit_tilemap1_w },
-	{ 0x488000, 0x48bfff, rabbit_tilemap2_w },
-    { 0x48c000, 0x48ffff, rabbit_tilemap3_w },
-	{ 0x494000, 0x497fff, MWA32_RAM, &rabbit_spriteram }, /* sprites? */
-	{ 0x4a0000, 0x4affff, rabbit_paletteram_dword_w, &paletteram32 },
-	{ 0xff0000, 0xffffff, MWA32_RAM },
-MEMORY_END
+    AM_RANGE(0x480000, 0x483fff) AM_READWRITE(rabbit_tilemap0_r, rabbit_tilemap0_w)
+    AM_RANGE(0x484000, 0x487fff) AM_READWRITE(rabbit_tilemap1_r, rabbit_tilemap1_w)
+    AM_RANGE(0x488000, 0x48bfff) AM_READWRITE(rabbit_tilemap2_r, rabbit_tilemap2_w)
+    AM_RANGE(0x48c000, 0x48ffff) AM_READWRITE(rabbit_tilemap3_r, rabbit_tilemap3_w)
+    AM_RANGE(0x494000, 0x49ffff) AM_READ(MRA32_RAM)
+	AM_RANGE(0x494000, 0x497fff) AM_WRITE(MWA32_RAM) AM_BASE(&rabbit_spriteram) /* sprites? */
+    AM_RANGE(0x4a0000, 0x4affff) AM_READWRITE(MRA32_RAM, rabbit_paletteram_dword_w) AM_BASE(&paletteram32)	/* palette */
+    AM_RANGE(0xff0000, 0xffffff) AM_READWRITE(MRA32_RAM, MWA32_RAM)
+ADDRESS_MAP_END
 
 /* tmmjprd has a different memory map? */
-
-static MEMORY_READ32_START( tmmjprd_readmem )
-    { 0x000000, 0x1fffff, MRA32_ROM },
-	{ 0x200010, 0x200013, randomrabbits }, /* gfx chip status? */
-	{ 0x200980, 0x200983, randomrabbits }, /* sound chip status? */
-	{ 0x200984, 0x200987, randomrabbits }, /* sound chip status? */
-	{ 0x280000, 0x283fff, rabbit_tilemap0_r },
-	{ 0x284000, 0x287fff, rabbit_tilemap1_r },
-	{ 0x288000, 0x28bfff, rabbit_tilemap2_r },
-	{ 0x28c000, 0x28ffff, rabbit_tilemap3_r },
-	{ 0x290000, 0x29ffff, MRA32_RAM },
-	{ 0x400000, 0x400003, tmmjprd_input_r },
-	{ 0xf00000, 0xffffff, MRA32_RAM },
-MEMORY_END
 
 static WRITE32_HANDLER( tmmjprd_paletteram_dword_w )
 {
@@ -761,23 +734,27 @@ static WRITE32_HANDLER( tmmjprd_paletteram_dword_w )
 }
 
 
-static MEMORY_WRITE32_START( tmmjprd_writemem )
-    { 0x000000, 0x1fffff, MWA32_ROM },
-	{ 0x200100, 0x200117, MWA32_RAM, &rabbit_tilemap_regs[0] }, /* tilemap regs1 */
-	{ 0x200120, 0x200137, MWA32_RAM, &rabbit_tilemap_regs[1] }, /* tilemap regs2 */
-	{ 0x200140, 0x200157, MWA32_RAM, &rabbit_tilemap_regs[2] }, /* tilemap regs3 */
-	{ 0x200160, 0x200177, MWA32_RAM, &rabbit_tilemap_regs[3] }, /* tilemap regs4 */
-	{ 0x200200, 0x20021b, MWA32_RAM, &rabbit_spriteregs }, /* sprregs? */
-	{ 0x280000, 0x283fff, rabbit_tilemap0_w },
-	{ 0x284000, 0x287fff, rabbit_tilemap1_w },
-	{ 0x288000, 0x28bfff, rabbit_tilemap2_w },
-	{ 0x28c000, 0x28ffff, rabbit_tilemap3_w },
+static ADDRESS_MAP_START( tmmjprd_map, ADDRESS_SPACE_PROGRAM, 32 )
+    AM_RANGE(0x000000, 0x1fffff) AM_READWRITE(MRA32_ROM, MWA32_ROM)
+	AM_RANGE(0x200010, 0x200013) AM_READ(randomrabbits) /* gfx chip status? */
+	AM_RANGE(0x200100, 0x200117) AM_WRITE(MWA32_RAM) AM_BASE(&rabbit_tilemap_regs[0]) /* tilemap regs1 */
+	AM_RANGE(0x200120, 0x200137) AM_WRITE(MWA32_RAM) AM_BASE(&rabbit_tilemap_regs[1]) /* tilemap regs2 */
+	AM_RANGE(0x200140, 0x200157) AM_WRITE(MWA32_RAM) AM_BASE(&rabbit_tilemap_regs[2]) /* tilemap regs3 */
+	AM_RANGE(0x200160, 0x200177) AM_WRITE(MWA32_RAM) AM_BASE(&rabbit_tilemap_regs[3]) /* tilemap regs4 */
+	AM_RANGE(0x200200, 0x20021b) AM_WRITE(MWA32_RAM) AM_BASE(&rabbit_spriteregs) /* sprregs? */
+	AM_RANGE(0x200980, 0x200983) AM_READ(randomrabbits) /* sound chip status? */
+	AM_RANGE(0x200984, 0x200987) AM_READ(randomrabbits) /* sound chip status? */
+    AM_RANGE(0x280000, 0x283fff) AM_READWRITE(rabbit_tilemap0_r, rabbit_tilemap0_w)
+    AM_RANGE(0x284000, 0x287fff) AM_READWRITE(rabbit_tilemap1_r, rabbit_tilemap1_w)
+    AM_RANGE(0x288000, 0x28bfff) AM_READWRITE(rabbit_tilemap2_r, rabbit_tilemap2_w)
+    AM_RANGE(0x28c000, 0x28ffff) AM_READWRITE(rabbit_tilemap3_r, rabbit_tilemap3_w)
+	AM_RANGE(0x290000, 0x29ffff) AM_READ(MRA32_RAM)
 	/* ?? is palette ram shared with sprites in this case or just a different map */
-	{ 0x290000, 0x29bfff, MWA32_RAM, &rabbit_spriteram },
-	{ 0x29c000, 0x29ffff, tmmjprd_paletteram_dword_w, &paletteram32 },
-	{ 0x400000, 0x400003, rabbit_eeprom_write },
-	{ 0xf00000, 0xffffff, MWA32_RAM },
-MEMORY_END
+	AM_RANGE(0x290000, 0x29bfff) AM_WRITE(MWA32_RAM) AM_BASE(&rabbit_spriteram)
+	AM_RANGE(0x29c000, 0x29ffff) AM_WRITE(tmmjprd_paletteram_dword_w) AM_BASE(&paletteram32)
+    AM_RANGE(0x400000, 0x400003) AM_READWRITE(tmmjprd_input_r, rabbit_eeprom_write)
+    AM_RANGE(0xf00000, 0xffffff) AM_READWRITE(MRA32_RAM, MWA32_RAM)
+ADDRESS_MAP_END
 
 INPUT_PORTS_START( rabbit )
 	PORT_START	/* 16bit */
@@ -1018,12 +995,12 @@ static INTERRUPT_GEN( rabbit_interrupts )
 		return;
 	}
 
-	cpu_set_irq_line(0, intlevel, HOLD_LINE);
+	cpunum_set_input_line(0, intlevel, HOLD_LINE);
 }
 
 static MACHINE_DRIVER_START( rabbit )
 	MDRV_CPU_ADD_TAG("main",M68EC020,24000000) /* 24 MHz */
-	MDRV_CPU_MEMORY(rabbit_readmem,rabbit_writemem)
+	MDRV_CPU_PROGRAM_MAP(rabbit_map, 0)
 	MDRV_CPU_VBLANK_INT(rabbit_interrupts,262)
 	/* (rabbit) */
 /*	lev 1 : 0x64 : 0000 027c -
@@ -1131,13 +1108,13 @@ static INTERRUPT_GEN( tmmjprd_interrupt )
 	else
 		intlevel = 3;
 
-	cpu_set_irq_line(0, intlevel, HOLD_LINE);
+	cpunum_set_input_line(0, intlevel, HOLD_LINE);
 }
 
 static MACHINE_DRIVER_START( tmmjprd )
 	MDRV_IMPORT_FROM(rabbit)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(tmmjprd_readmem,tmmjprd_writemem)
+	MDRV_CPU_PROGRAM_MAP(tmmjprd_map, 0)
 	MDRV_CPU_VBLANK_INT(tmmjprd_interrupt,2)
 
 	MDRV_VIDEO_START(tmmjprd)

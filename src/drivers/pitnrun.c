@@ -64,34 +64,35 @@ K1000233A
 */
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
-WRITE_HANDLER (pitnrun_68705_portA_w);
-WRITE_HANDLER (pitnrun_68705_portB_w);
+WRITE8_HANDLER (pitnrun_68705_portA_w);
+WRITE8_HANDLER (pitnrun_68705_portB_w);
 
-READ_HANDLER (pitnrun_68705_portA_r);
-READ_HANDLER (pitnrun_68705_portB_r);
-READ_HANDLER (pitnrun_68705_portC_r);
+READ8_HANDLER (pitnrun_68705_portA_r);
+READ8_HANDLER (pitnrun_68705_portB_r);
+READ8_HANDLER (pitnrun_68705_portC_r);
 
 MACHINE_INIT( pitnrun );
 
-READ_HANDLER( pitnrun_mcu_data_r );
-READ_HANDLER( pitnrun_mcu_status_r );
-WRITE_HANDLER( pitnrun_mcu_data_w );
+READ8_HANDLER( pitnrun_mcu_data_r );
+READ8_HANDLER( pitnrun_mcu_status_r );
+WRITE8_HANDLER( pitnrun_mcu_data_w );
 
 extern UINT8* videoram2;
 
-WRITE_HANDLER( pitnrun_videoram_w );
-WRITE_HANDLER( pitnrun_videoram2_w );
-WRITE_HANDLER(pitnrun_ha_w);
-WRITE_HANDLER(pitnrun_h_heed_w);
-WRITE_HANDLER(pitnrun_v_heed_w);
-WRITE_HANDLER(pitnrun_color_select_w);
-WRITE_HANDLER( pitnrun_char_bank_select );
-WRITE_HANDLER( pitnrun_scroll_w );
-WRITE_HANDLER( pitnrun_scroll_y_w );
-READ_HANDLER( pitnrun_videoram_r );
-READ_HANDLER( pitnrun_videoram2_r );
+WRITE8_HANDLER( pitnrun_videoram_w );
+WRITE8_HANDLER( pitnrun_videoram2_w );
+WRITE8_HANDLER(pitnrun_ha_w);
+WRITE8_HANDLER(pitnrun_h_heed_w);
+WRITE8_HANDLER(pitnrun_v_heed_w);
+WRITE8_HANDLER(pitnrun_color_select_w);
+WRITE8_HANDLER( pitnrun_char_bank_select );
+WRITE8_HANDLER( pitnrun_scroll_w );
+WRITE8_HANDLER( pitnrun_scroll_y_w );
+READ8_HANDLER( pitnrun_videoram_r );
+READ8_HANDLER( pitnrun_videoram2_r );
 
 PALETTE_INIT(pitnrun);
 VIDEO_START(pitnrun);
@@ -99,105 +100,86 @@ VIDEO_UPDATE(pitnrun);
 
 static int pitnrun_nmi;
 
-static INTERRUPT_GEN( pitnrun_nmi_source )
+void pitnrun_driver_register_state(void)
 {
-	 if(pitnrun_nmi) cpu_set_irq_line(0,IRQ_LINE_NMI, PULSE_LINE)	;
+	state_save_register_int("pitnrun", 0, "nmi", &pitnrun_nmi);
 }
 
-static WRITE_HANDLER( nmi_enable_w )
+static INTERRUPT_GEN( pitnrun_nmi_source )
+{
+	 if(pitnrun_nmi) cpunum_set_input_line(0,INPUT_LINE_NMI, PULSE_LINE)	;
+}
+
+static WRITE8_HANDLER( nmi_enable_w )
 {
         pitnrun_nmi=data&1;
 }
 
-static WRITE_HANDLER(pitnrun_hflip_w)
+static WRITE8_HANDLER(pitnrun_hflip_w)
 {
 	flip_screen_x_set(data);
 }
 
-static WRITE_HANDLER(pitnrun_vflip_w)
+static WRITE8_HANDLER(pitnrun_vflip_w)
 {
 	flip_screen_y_set(data);
 }
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM},
-	{ 0x8800, 0x8fff, pitnrun_videoram_r},
-	{ 0x9000, 0x9fff, pitnrun_videoram2_r },
-	{ 0xa000, 0xa0ff, spriteram_r },
-	{ 0xa800, 0xa800, input_port_0_r },
-	{ 0xb000, 0xb000, input_port_1_r },
-	{ 0xb800, 0xb800, input_port_2_r },
-	{ 0xd800, 0xd800, pitnrun_mcu_status_r},
-	{ 0xd000, 0xd000, pitnrun_mcu_data_r },
-	{ 0xf000, 0xf000, watchdog_reset_r},
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM
+	AM_RANGE(0x8800, 0x8fff) AM_READWRITE(pitnrun_videoram_r, pitnrun_videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0x9000, 0x9fff) AM_READWRITE(pitnrun_videoram2_r, pitnrun_videoram2_w) AM_BASE(&videoram2)
+	AM_RANGE(0xa000, 0xa0ff) AM_READWRITE(spriteram_r, spriteram_w) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xa800, 0xa800) AM_READ(input_port_0_r)
+	AM_RANGE(0xa800, 0xa807) AM_WRITE(MWA8_NOP) /* Analog Sound */
+	AM_RANGE(0xb000, 0xb000) AM_READWRITE(input_port_1_r, nmi_enable_w)
+	AM_RANGE(0xb001, 0xb001) AM_WRITE(pitnrun_color_select_w)
+	AM_RANGE(0xb004, 0xb004) AM_WRITE(MWA8_NOP)/* COLOR SEL 2 - not used ?*/
+	AM_RANGE(0xb005, 0xb005) AM_WRITE(pitnrun_char_bank_select)
+	AM_RANGE(0xb006, 0xb006) AM_WRITE(pitnrun_hflip_w)
+	AM_RANGE(0xb007, 0xb007) AM_WRITE(pitnrun_vflip_w)
+	AM_RANGE(0xb800, 0xb800) AM_READWRITE(input_port_2_r, soundlatch_w)
+	AM_RANGE(0xc800, 0xc801) AM_WRITE(pitnrun_scroll_w)
+	AM_RANGE(0xc802, 0xc802) AM_WRITE(pitnrun_scroll_y_w)
+	AM_RANGE(0xc804, 0xc804) AM_WRITE(pitnrun_mcu_data_w)
+	AM_RANGE(0xc805, 0xc805) AM_WRITE(pitnrun_h_heed_w)
+ 	AM_RANGE(0xc806, 0xc806) AM_WRITE(pitnrun_v_heed_w)
+	AM_RANGE(0xc807, 0xc807) AM_WRITE(pitnrun_ha_w)
+	AM_RANGE(0xd800, 0xd800) AM_READ(pitnrun_mcu_status_r)
+	AM_RANGE(0xd000, 0xd000) AM_READ(pitnrun_mcu_data_r)
+	AM_RANGE(0xf000, 0xf000) AM_READ(watchdog_reset_r)
+	AM_RANGE(0xb002, 0xb003) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xc803, 0xc803) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-	{ 0x8800, 0x8fff, pitnrun_videoram_w, &videoram ,&videoram_size },
-	{ 0x9000, 0x9fff, pitnrun_videoram2_w, &videoram2 },
-	{ 0xa000, 0xa0ff, spriteram_w, &spriteram, &spriteram_size },
-	{ 0xa800, 0xa807, MWA_NOP }, /* Analog Sound */
-	{ 0xb000, 0xb000, nmi_enable_w },
-	{ 0xb001, 0xb001, pitnrun_color_select_w },
-	{ 0xb004, 0xb004, MWA_NOP },/* COLOR SEL 2 - not used ?*/
-	{ 0xb005, 0xb005, pitnrun_char_bank_select},
-	{ 0xb006, 0xb006, pitnrun_hflip_w},
-	{ 0xb007, 0xb007, pitnrun_vflip_w},
-	{ 0xb800, 0xb800, soundlatch_w },
-	{ 0xc800, 0xc801, pitnrun_scroll_w },
-	{ 0xc802, 0xc802, pitnrun_scroll_y_w },
-	{ 0xc804, 0xc804, pitnrun_mcu_data_w },
-	{ 0xc805, 0xc805, pitnrun_h_heed_w },
- 	{ 0xc806, 0xc806, pitnrun_v_heed_w },
-	{ 0xc807, 0xc807, pitnrun_ha_w },
-MEMORY_END
-
-static PORT_WRITE_START( sound_writeport )
-	{ 0x00, 0x00, soundlatch_clear_w },
-	{ 0x8c, 0x8c, AY8910_control_port_1_w },
-	{ 0x8d, 0x8d, AY8910_write_port_1_w   },
-	{ 0x8e, 0x8e, AY8910_control_port_0_w },
-	{ 0x8f, 0x8f, AY8910_write_port_0_w   },
-	{ 0x90, 0x96, MWA_NOP },
-	{ 0x97, 0x97, MWA_NOP },
-	{ 0x98, 0x98, MWA_NOP },
-PORT_END
-
-static PORT_READ_START( sound_readport )
-	{ 0x8f, 0x8f, AY8910_read_port_0_r },
-PORT_END
+static ADDRESS_MAP_START( sound_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_WRITE(soundlatch_clear_w)
+	AM_RANGE(0x8c, 0x8c) AM_WRITE(AY8910_control_port_1_w)
+	AM_RANGE(0x8d, 0x8d) AM_WRITE(AY8910_write_port_1_w)
+	AM_RANGE(0x8e, 0x8e) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x8f, 0x8f) AM_READWRITE(AY8910_read_port_0_r, AY8910_write_port_0_w)
+	AM_RANGE(0x90, 0x96) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0x97, 0x97) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0x98, 0x98) AM_WRITE(MWA8_NOP)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x2fff, MRA_ROM },
-	{ 0x3800, 0x3bff, MRA_RAM },
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x2fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x3800, 0x3bff) AM_RAM
 
-MEMORY_END
+ADDRESS_MAP_END
 
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0x2fff, MWA_ROM },
-	{ 0x3800, 0x3bff, MWA_RAM },
-MEMORY_END
-
-static MEMORY_READ_START( mcu_readmem )
-	{ 0x0000, 0x0000, pitnrun_68705_portA_r },
-	{ 0x0001, 0x0001, pitnrun_68705_portB_r },
-	{ 0x0002, 0x0002, pitnrun_68705_portC_r },
-	{ 0x0003, 0x007f, MRA_RAM },
-	{ 0x0080, 0x07ff, MRA_ROM },
-MEMORY_END
-
-
-static MEMORY_WRITE_START( mcu_writemem )
-	{ 0x0000, 0x0000, pitnrun_68705_portA_w },
-	{ 0x0001, 0x0001, pitnrun_68705_portB_w },
-	{ 0x0003, 0x007f, MWA_RAM },
-	{ 0x0080, 0x07ff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( mcu_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0000) AM_READWRITE(pitnrun_68705_portA_r, pitnrun_68705_portA_w)
+	AM_RANGE(0x0001, 0x0001) AM_READWRITE(pitnrun_68705_portB_r, pitnrun_68705_portB_w)
+	AM_RANGE(0x0002, 0x0002) AM_READ(pitnrun_68705_portC_r)
+	AM_RANGE(0x0003, 0x007f) AM_RAM
+	AM_RANGE(0x0080, 0x07ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x0002, 0x0002) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 INPUT_PORTS_START( pitnrun )
 	PORT_START      /* IN0 */
@@ -337,7 +319,7 @@ static struct GfxDecodeInfo gfxdecodeinfo[] =
 
 static MACHINE_DRIVER_START( pitnrun )
 	MDRV_CPU_ADD(Z80,8000000/2)		 /* ? MHz */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(pitnrun_nmi_source,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -346,12 +328,12 @@ static MACHINE_DRIVER_START( pitnrun )
 	MDRV_CPU_ADD(Z80, 10000000/4)     /* 2.5 MHz */
 
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
-	MDRV_CPU_PORTS(sound_readport,sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
+	MDRV_CPU_IO_MAP(sound_portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(M68705,2000000)
-	MDRV_CPU_MEMORY(mcu_readmem,mcu_writemem)
+	MDRV_CPU_PROGRAM_MAP(mcu_map, 0)
 
 	MDRV_MACHINE_INIT(pitnrun)
 

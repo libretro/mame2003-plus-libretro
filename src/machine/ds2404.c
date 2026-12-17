@@ -180,19 +180,19 @@ static void ds2404_writemem( UINT8 value )
 		ds2404_rtc[ ds2404_address - 0x202 ] = value;
 }
 
-WRITE_HANDLER( ds2404_1w_reset_w )
+WRITE8_HANDLER( ds2404_1w_reset_w )
 {
 	ds2404_state[ 0 ] = DS2404_IDLE;
 	ds2404_state_ptr = 0;
 }
 
-WRITE_HANDLER( ds2404_3w_reset_w )
+WRITE8_HANDLER( ds2404_3w_reset_w )
 {
 	ds2404_state[ 0 ] = DS2404_COMMAND;
 	ds2404_state_ptr = 0;
 }
 
-READ_HANDLER( ds2404_data_r )
+READ8_HANDLER( ds2404_data_r )
 {
 	UINT8 value = 0;
 
@@ -213,7 +213,7 @@ READ_HANDLER( ds2404_data_r )
 	return value;
 }
 
-WRITE_HANDLER( ds2404_data_w )
+WRITE8_HANDLER( ds2404_data_w )
 {
 	int i;
 
@@ -280,7 +280,7 @@ WRITE_HANDLER( ds2404_data_w )
 	}
 }
 
-WRITE_HANDLER( ds2404_clk_w )
+WRITE8_HANDLER( ds2404_clk_w )
 {
 	if( ds2404_state[ ds2404_state_ptr ] == DS2404_READ_MEMORY )
 		ds2404_address++;

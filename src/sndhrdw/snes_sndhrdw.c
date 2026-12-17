@@ -11,6 +11,7 @@
 
 ***************************************************************************/
 #include "driver.h"
+#include "state.h"
 #include "includes/snes.h"
 
 #define IPLROM_SIZE 64
@@ -64,6 +65,7 @@ UINT8 spc_usefakeapu = 0;				/* Fake the APU behaviour. */
 static UINT8 spc_showrom = 1;			/* Is the IPL ROM visible or not */
 static UINT8 spc_iplrom[IPLROM_SIZE];	/* Storage for the IPL rom */
 UINT8 fakeapu_port[4] = { 0xaa, 0xbb, 0x00, 0x00 };
+static UINT8 fakeapu_portcount[2] = {0,0};
 
 static void snes_spc_timer( int t )
 {
@@ -84,6 +86,10 @@ int snes_sh_start( const struct MachineSound *driver )
 	UINT8 ii;
 	const char *names[2] = { "SNES", "SNES" };
 	const int volume[2] = { MIXER( 50, MIXER_PAN_LEFT ), MIXER( 50, MIXER_PAN_RIGHT ) };
+
+	state_save_register_UINT8("snes_apu", 0, "fakeapu_port", fakeapu_port, 4);
+	state_save_register_UINT8("snes_apu", 0, "fakeapu_portcount", fakeapu_portcount, 2);
+	state_save_register_UINT8("snes_apu", 0, "spc_showrom", &spc_showrom, 1);
 
 	/* If sound is disabled then we'd better use the SPC skipper */
 	if( Machine->sample_rate == 0 )
@@ -158,13 +164,13 @@ static void snes_dsp_decode_sample( UINT8 chnl )
 	/* FIXME: Need to fill this in! */
 	}
 
-READ_HANDLER( snes_dsp_io_r )
+READ8_HANDLER( snes_dsp_io_r )
 {
 	/* FIXME: Need to fill this in! */
 	return 0xff;
 }
 
-WRITE_HANDLER( snes_dsp_io_w )
+WRITE8_HANDLER( snes_dsp_io_w )
 {
 	switch( offset )
 	{
@@ -368,7 +374,7 @@ WRITE_HANDLER( snes_dsp_io_w )
 /***************************
  *     I/O for SPC700      *
  ***************************/
-READ_HANDLER( spc_io_r )
+READ8_HANDLER( spc_io_r )
 {
 	switch( offset )	/* Offset is from 0x00f0 */
 	{
@@ -397,7 +403,7 @@ READ_HANDLER( spc_io_r )
 	return 0xff;
 }
 
-WRITE_HANDLER( spc_io_w )
+WRITE8_HANDLER( spc_io_w )
 {
 	switch( offset )	/* Offset is from 0x00f0 */
 	{
@@ -457,7 +463,7 @@ WRITE_HANDLER( spc_io_w )
 			spc_ram[0xf0 + offset] = data;
 }
 
-READ_HANDLER( spc_bank_r )
+READ8_HANDLER( spc_bank_r )
 {
 	if( spc_showrom )
 	{
@@ -469,7 +475,7 @@ READ_HANDLER( spc_bank_r )
 	}
 }
 
-WRITE_HANDLER( spc_bank_w )
+WRITE8_HANDLER( spc_bank_w )
 {
 	spc_ram[0xffc0 + offset] = data;
 }
@@ -480,7 +486,7 @@ WRITE_HANDLER( spc_bank_w )
  * When sound is disabled the SPC700 is stopped so we need to      *
  * simulate the behaviour of the ROM in the SPC700 as best we can. *
  *******************************************************************/
-WRITE_HANDLER( fakespc_port_w )
+WRITE8_HANDLER( fakespc_port_w )
 {
 	if( offset == 0 )
 	{
@@ -491,14 +497,13 @@ WRITE_HANDLER( fakespc_port_w )
 	fakeapu_port[offset] = data;
 }
 
-READ_HANDLER( fakespc_port_r )
+READ8_HANDLER( fakespc_port_r )
 {
 /*  G65816_PC=1, G65816_S, G65816_P, G65816_A, G65816_X, G65816_Y,
  *  G65816_PB, G65816_DB, G65816_D, G65816_E,
  *  G65816_NMI_STATE, G65816_IRQ_STATE
  */
 
-	static UINT8 portcount[2] = {0,0};
 	UINT8 retVal = 0;
 
 	switch( offset )
@@ -506,7 +511,7 @@ READ_HANDLER( fakespc_port_r )
 		case 0:
 		case 1:
 		{
-			switch( portcount[0] )
+			switch( fakeapu_portcount[0] )
 			{
 				case 0:
 					retVal = fakeapu_port[offset];
@@ -540,15 +545,15 @@ READ_HANDLER( fakespc_port_r )
 					retVal = mame_rand_int() & 0xFF;
 					break;
 			}
-			portcount[0]++;
-			if( portcount[0] > 10 )
-				portcount[0] = 0;
+			fakeapu_portcount[0]++;
+			if( fakeapu_portcount[0] > 10 )
+				fakeapu_portcount[0] = 0;
 			return retVal;
 		} break;
 		case 2:
 		case 3:
 		{
-			switch( portcount[1] )
+			switch( fakeapu_portcount[1] )
 			{
 				case 0:
 					retVal = fakeapu_port[offset];
@@ -576,9 +581,9 @@ READ_HANDLER( fakespc_port_r )
 					retVal = mame_rand_int() & 0xFF;
 					break;
 			}
-			portcount[1]++;
-			if( portcount[1] > 8 )
-				portcount[1] = 0;
+			fakeapu_portcount[1]++;
+			if( fakeapu_portcount[1] > 8 )
+				fakeapu_portcount[1] = 0;
 			return retVal;
 		} break;
 	}

@@ -69,6 +69,7 @@ Tons of thanks to the guy who posted these, whoever he is...
 
 
 #include "memory.h"
+#include "state.h"
 #include "mamedbg.h"
 #include "tms9900.h"
 #include <math.h>
@@ -76,146 +77,50 @@ Tons of thanks to the guy who posted these, whoever he is...
 
 #if (TMS99XX_MODEL == TMS9900_ID)
 
-	#define TMS99XX_ICOUNT tms9900_ICount
-	#define TMS99XX_INIT tms9900_init
-	#define TMS99XX_RESET tms9900_reset
-	#define TMS99XX_EXIT tms9900_exit
-	#define TMS99XX_EXECUTE tms9900_execute
-	#define TMS99XX_GET_CONTEXT tms9900_get_context
-	#define TMS99XX_SET_CONTEXT tms9900_set_context
-	#define TMS99XX_GET_REG tms9900_get_reg
-	#define TMS99XX_SET_REG tms9900_set_reg
-	#define TMS99XX_SET_IRQ_CALLBACK tms9900_set_irq_callback
-	#define TMS99XX_INFO tms9900_info
-	#define TMS99XX_DASM tms9900_dasm
-
+	#define TMS99XX_GET_INFO tms9900_get_info
 	#define TMS99XX_CPU_NAME "TMS9900"
 
 #elif (TMS99XX_MODEL == TMS9940_ID)
 
-	#define TMS99XX_ICOUNT tms9940_ICount
-	#define TMS99XX_INIT tms9940_init
-	#define TMS99XX_RESET tms9940_reset
-	#define TMS99XX_EXIT tms9940_exit
-	#define TMS99XX_EXECUTE tms9940_execute
-	#define TMS99XX_GET_CONTEXT tms9940_get_context
-	#define TMS99XX_SET_CONTEXT tms9940_set_context
-	#define TMS99XX_GET_REG tms9940_get_reg
-	#define TMS99XX_SET_REG tms9940_set_reg
-	#define TMS99XX_SET_IRQ_CALLBACK tms9940_set_irq_callback
-	#define TMS99XX_INFO tms9940_info
-	#define TMS99XX_DASM tms9940_dasm
-
+	#define TMS99XX_GET_INFO tms9940_get_info
 	#define TMS99XX_CPU_NAME "TMS9940"
 
 	#error "tms9940 is not yet supported"
 
 #elif (TMS99XX_MODEL == TMS9980_ID)
 
-	#define TMS99XX_ICOUNT tms9980a_ICount
-	#define TMS99XX_INIT tms9980a_init
-	#define TMS99XX_RESET tms9980a_reset
-	#define TMS99XX_EXIT tms9980a_exit
-	#define TMS99XX_EXECUTE tms9980a_execute
-	#define TMS99XX_GET_CONTEXT tms9980a_get_context
-	#define TMS99XX_SET_CONTEXT tms9980a_set_context
-	#define TMS99XX_GET_REG tms9980a_get_reg
-	#define TMS99XX_SET_REG tms9980a_set_reg
-	#define TMS99XX_SET_IRQ_CALLBACK tms9980a_set_irq_callback
-	#define TMS99XX_INFO tms9980a_info
-	#define TMS99XX_DASM tms9980a_dasm
-
+	#define TMS99XX_GET_INFO tms9980a_get_info
 	#define TMS99XX_CPU_NAME "TMS9980A/TMS9981"
 
 #elif (TMS99XX_MODEL == TMS9985_ID)
 
-	#define TMS99XX_ICOUNT tms9985_ICount
-	#define TMS99XX_INIT tms9985_init
-	#define TMS99XX_RESET tms9985_reset
-	#define TMS99XX_EXIT tms9985_exit
-	#define TMS99XX_EXECUTE tms9985_execute
-	#define TMS99XX_GET_CONTEXT tms9985_get_context
-	#define TMS99XX_SET_CONTEXT tms9985_set_context
-	#define TMS99XX_GET_REG tms9985_get_reg
-	#define TMS99XX_SET_REG tms9985_set_reg
-	#define TMS99XX_SET_IRQ_CALLBACK tms9985_set_irq_callback
-	#define TMS99XX_INFO tms9985_info
-	#define TMS99XX_DASM tms9985_dasm
-
+	#define TMS99XX_GET_INFO tms9985_get_info
 	#define TMS99XX_CPU_NAME "TMS9985"
 
 	#error "tms9985 is not yet supported"
 
 #elif (TMS99XX_MODEL == TMS9989_ID)
 
-	#define TMS99XX_ICOUNT tms9989_ICount
-	#define TMS99XX_INIT tms9989_init
-	#define TMS99XX_RESET tms9989_reset
-	#define TMS99XX_EXIT tms9989_exit
-	#define TMS99XX_EXECUTE tms9989_execute
-	#define TMS99XX_GET_CONTEXT tms9989_get_context
-	#define TMS99XX_SET_CONTEXT tms9989_set_context
-	#define TMS99XX_GET_REG tms9989_get_reg
-	#define TMS99XX_SET_REG tms9989_set_reg
-	#define TMS99XX_SET_IRQ_CALLBACK tms9989_set_irq_callback
-	#define TMS99XX_INFO tms9989_info
-	#define TMS99XX_DASM tms9989_dasm
-
+	#define TMS99XX_GET_INFO tms9989_get_info
 	#define TMS99XX_CPU_NAME "TMS9989"
 
 	#error "tms9989 is not yet supported"
 
 #elif (TMS99XX_MODEL == TMS9995_ID)
 
-	#define TMS99XX_ICOUNT tms9995_ICount
-	#define TMS99XX_INIT tms9995_init
-	#define TMS99XX_RESET tms9995_reset
-	#define TMS99XX_EXIT tms9995_exit
-	#define TMS99XX_EXECUTE tms9995_execute
-	#define TMS99XX_GET_CONTEXT tms9995_get_context
-	#define TMS99XX_SET_CONTEXT tms9995_set_context
-	#define TMS99XX_GET_REG tms9995_get_reg
-	#define TMS99XX_SET_REG tms9995_set_reg
-	#define TMS99XX_SET_IRQ_CALLBACK tms9995_set_irq_callback
-	#define TMS99XX_INFO tms9995_info
-	#define TMS99XX_DASM tms9995_dasm
-
+	#define TMS99XX_GET_INFO tms9995_get_info
 	#define TMS99XX_CPU_NAME "TMS9995"
 
 #elif (TMS99XX_MODEL == TMS99105A_ID)
 
-	#define TMS99XX_ICOUNT tms99105a_ICount
-	#define TMS99XX_INIT tms99105a_init
-	#define TMS99XX_RESET tms99105a_reset
-	#define TMS99XX_EXIT tms99105a_exit
-	#define TMS99XX_EXECUTE tms99105a_execute
-	#define TMS99XX_GET_CONTEXT tms99105a_get_context
-	#define TMS99XX_SET_CONTEXT tms99105a_set_context
-	#define TMS99XX_GET_REG tms99105a_get_reg
-	#define TMS99XX_SET_REG tms99105a_set_reg
-	#define TMS99XX_SET_IRQ_CALLBACK tms99105a_set_irq_callback
-	#define TMS99XX_INFO tms99105a_info
-	#define TMS99XX_DASM tms99105a_dasm
-
+	#define TMS99XX_GET_INFO tms99105a_get_info
 	#define TMS99XX_CPU_NAME "TMS99105A"
 
 	#error "tms99105a is not yet supported"
 
 #elif (TMS99XX_MODEL == TMS99110A_ID)
 
-	#define TMS99XX_ICOUNT tms99110a_ICount
-	#define TMS99XX_INIT tms99110a_init
-	#define TMS99XX_RESET tms99110a_reset
-	#define TMS99XX_EXIT tms99110a_exit
-	#define TMS99XX_EXECUTE tms99110a_execute
-	#define TMS99XX_GET_CONTEXT tms99110a_get_context
-	#define TMS99XX_SET_CONTEXT tms99110a_set_context
-	#define TMS99XX_GET_REG tms99110a_get_reg
-	#define TMS99XX_SET_REG tms99110a_set_reg
-	#define TMS99XX_SET_IRQ_CALLBACK tms99110a_set_irq_callback
-	#define TMS99XX_INFO tms99110a_info
-	#define TMS99XX_DASM tms99110a_dasm
-
+	#define TMS99XX_GET_INFO tms99110a_get_info
 	#define TMS99XX_CPU_NAME "TMS99110A"
 
 	#error "tms99110a is not yet supported"
@@ -223,7 +128,7 @@ Tons of thanks to the guy who posted these, whoever he is...
 #endif
 
 
-static INLINE void execute(UINT16 opcode);
+INLINE void execute(UINT16 opcode);
 
 static void external_instruction_notify(int ext_op_ID);
 static UINT16 fetch(void);
@@ -258,7 +163,7 @@ static UINT8 tms9900_win_layout[] = {
 	 0,23,80, 1,	/* command line window (bottom rows) */
 };
 
-int TMS99XX_ICOUNT = 0;
+static int TMS99XX_ICOUNT = 0;
 
 
 /* tms9900 ST register bits. */
@@ -425,11 +330,11 @@ static void reset_decrementer(void);
 	remember this when writing memory handlers.*/
 	/*This does not apply to tms9995 and tms99xxx, but does apply to tms9980 (see below).*/
 
-	#define readword(addr)        cpu_readmem16bew_word(addr)
-	#define writeword(addr,data)  cpu_writemem16bew_word((addr), (data))
+	#define readword(addr)        program_read_word_16be(addr)
+	#define writeword(addr,data)  program_write_word_16be((addr), (data))
 
-	#define readbyte(addr)        cpu_readmem16bew(addr)
-	#define writebyte(addr,data)  cpu_writemem16bew((addr),(data))
+	#define readbyte(addr)        program_read_byte_16be(addr)
+	#define writebyte(addr,data)  program_write_byte_16be((addr),(data))
 
 #elif (TMS99XX_MODEL == TMS9980_ID)
 	/*8-bit data bus, 14-bit address*/
@@ -438,15 +343,15 @@ static void reset_decrementer(void);
 	there would be some implementation problems in some driver sooner or later.*/
 
 	/*Macros instead of true 14-bit handlers.  You may want to change this*/
-	#define cpu_readmem14(addr) cpu_readmem16((addr) & 0x3fff)
-	#define cpu_writemem14(addr, data) cpu_writemem16((addr) & 0x3fff, data)
+	#define program_read_byte_8(addr) program_read_byte_8((addr) & 0x3fff)
+	#define program_write_byte_8(addr, data) program_write_byte_8((addr) & 0x3fff, data)
 
-	#define readword(addr)        ( TMS99XX_ICOUNT -= 2, (cpu_readmem14(addr) << 8) + cpu_readmem14((addr)+1) )
-	#define writeword(addr,data)  { TMS99XX_ICOUNT -= 2; cpu_writemem14((addr), (data) >> 8); cpu_writemem14((addr) + 1, (data) & 0xff); }
+	#define readword(addr)        ( TMS99XX_ICOUNT -= 2, (program_read_byte_8(addr) << 8) + program_read_byte_8((addr)+1) )
+	#define writeword(addr,data)  { TMS99XX_ICOUNT -= 2; program_write_byte_8((addr), (data) >> 8); program_write_byte_8((addr) + 1, (data) & 0xff); }
 
 #if 0
-	#define readbyte(addr)        (TMS99XX_ICOUNT -= 2, cpu_readmem14(addr))
-	#define writebyte(addr,data)  { TMS99XX_ICOUNT -= 2; cpu_writemem14((addr),(data)); }
+	#define readbyte(addr)        (TMS99XX_ICOUNT -= 2, program_read_byte_8(addr))
+	#define writebyte(addr,data)  { TMS99XX_ICOUNT -= 2; program_write_byte_8((addr),(data)); }
 #else
 	/*This is how it really works*/
 	/*Note that every writebyte must match a readbyte (which is the case on a real-world tms9980)*/
@@ -457,13 +362,13 @@ static void reset_decrementer(void);
 		TMS99XX_ICOUNT -= 2;
 		if (addr & 1)
 		{
-			extra_byte = cpu_readmem14(addr-1);
-			return cpu_readmem14(addr);
+			extra_byte = program_read_byte_8(addr-1);
+			return program_read_byte_8(addr);
 		}
 		else
 		{
-			int val = cpu_readmem14(addr);
-			extra_byte = cpu_readmem14(addr+1);
+			int val = program_read_byte_8(addr);
+			extra_byte = program_read_byte_8(addr+1);
 			return val;
 		}
 	}
@@ -472,17 +377,17 @@ static void reset_decrementer(void);
 		TMS99XX_ICOUNT -= 2;
 		if (addr & 1)
 		{
-			extra_byte = cpu_readmem14(addr-1);
+			extra_byte = program_read_byte_8(addr-1);
 
-			cpu_writemem14(addr-1, extra_byte);
-			cpu_writemem14(addr, data);
+			program_write_byte_8(addr-1, extra_byte);
+			program_write_byte_8(addr, data);
 		}
 		else
 		{
-			extra_byte = cpu_readmem14(addr+1);
+			extra_byte = program_read_byte_8(addr+1);
 
-			cpu_writemem14(addr, data);
-			cpu_writemem14(addr+1, extra_byte);
+			program_write_byte_8(addr, data);
+			program_write_byte_8(addr+1, extra_byte);
 		}
 	}
 #endif
@@ -496,7 +401,7 @@ static void reset_decrementer(void);
 		if (addr < 0xf000)
 		{
 			TMS99XX_ICOUNT -= I.memory_wait_states_word;
-			return (cpu_readmem16(addr) << 8) + cpu_readmem16(addr + 1);
+			return (program_read_byte_8(addr) << 8) + program_read_byte_8(addr + 1);
 		}
 		else if (addr < 0xf0fc)
 		{
@@ -505,7 +410,7 @@ static void reset_decrementer(void);
 		else if (addr < 0xfffa)
 		{
 			TMS99XX_ICOUNT -= I.memory_wait_states_word;
-			return (cpu_readmem16(addr) << 8) + cpu_readmem16(addr + 1);
+			return (program_read_byte_8(addr) << 8) + program_read_byte_8(addr + 1);
 		}
 		else if (addr < 0xfffc)
 		{
@@ -531,8 +436,8 @@ static void reset_decrementer(void);
 		if (addr < 0xf000)
 		{
 			TMS99XX_ICOUNT -= I.memory_wait_states_word;
-			cpu_writemem16(addr, data >> 8);
-			cpu_writemem16(addr + 1, data & 0xff);
+			program_write_byte_8(addr, data >> 8);
+			program_write_byte_8(addr + 1, data & 0xff);
 		}
 		else if (addr < 0xf0fc)
 		{
@@ -541,8 +446,8 @@ static void reset_decrementer(void);
 		else if (addr < 0xfffa)
 		{
 			TMS99XX_ICOUNT -= I.memory_wait_states_word;
-			cpu_writemem16(addr, data >> 8);
-			cpu_writemem16(addr + 1, data & 0xff);
+			program_write_byte_8(addr, data >> 8);
+			program_write_byte_8(addr + 1, data & 0xff);
 		}
 		else if (addr < 0xfffc)
 		{
@@ -561,7 +466,7 @@ static void reset_decrementer(void);
 		if (addr < 0xf000)
 		{
 			TMS99XX_ICOUNT -= I.memory_wait_states_byte;
-			return cpu_readmem16(addr);
+			return program_read_byte_8(addr);
 		}
 		else if (addr < 0xf0fc)
 		{
@@ -570,7 +475,7 @@ static void reset_decrementer(void);
 		else if (addr < 0xfffa)
 		{
 			TMS99XX_ICOUNT -= I.memory_wait_states_byte;
-			return cpu_readmem16(addr);;
+			return program_read_byte_8(addr);;
 		}
 		else if (addr < 0xfffc)
 		{
@@ -603,7 +508,7 @@ static void reset_decrementer(void);
 		if (addr < 0xf000)
 		{
 			TMS99XX_ICOUNT -= I.memory_wait_states_byte;
-			cpu_writemem16(addr, data);
+			program_write_byte_8(addr, data);
 		}
 		else if (addr < 0xf0fc)
 		{
@@ -612,7 +517,7 @@ static void reset_decrementer(void);
 		else if (addr < 0xfffa)
 		{
 			TMS99XX_ICOUNT -= I.memory_wait_states_byte;
-			cpu_writemem16(addr, data);
+			program_write_byte_8(addr, data);
 		}
 		else if (addr < 0xfffc)
 		{
@@ -673,15 +578,47 @@ static void set_flag1(int val);
 /*
 	TMS9900 hard reset
 */
-void TMS99XX_INIT(void)
+static void TMS99XX_INIT(void)
 {
+	int cpu = cpu_getactivecpu();
+	const char *n = TMS99XX_CPU_NAME;
+
 #if (TMS99XX_MODEL == TMS9995_ID)
 	void decrementer_callback(int ignored);
 	I.timer = timer_alloc(decrementer_callback);
 #endif
+
+	state_save_register_UINT16(n, cpu, "WP", &I.WP, 1);
+	state_save_register_UINT16(n, cpu, "PC", &I.PC, 1);
+	state_save_register_UINT16(n, cpu, "STATUS", &I.STATUS, 1);
+	state_save_register_UINT16(n, cpu, "IR", &I.IR, 1);
+	state_save_register_int(n, cpu, "interrupt_pending", &I.interrupt_pending);
+	state_save_register_int(n, cpu, "load_state", &I.load_state);
+	state_save_register_int(n, cpu, "irq_level", &I.irq_level);
+#if ((TMS99XX_MODEL == TMS9900_ID) || (TMS99XX_MODEL == TMS9980_ID))
+	state_save_register_int(n, cpu, "irq_state", &I.irq_state);
+#elif (TMS99XX_MODEL == TMS9995_ID)
+	state_save_register_int(n, cpu, "int_state", &I.int_state);
+	state_save_register_int(n, cpu, "int_latch", &I.int_latch);
+#endif
+	state_save_register_int(n, cpu, "IDLE", &I.IDLE);
+#if (TMS99XX_MODEL == TMS9985_ID) || (TMS99XX_MODEL == TMS9995_ID)
+	state_save_register_UINT8(n, cpu, "RAM", I.RAM, 256);
+#endif
+#if (TMS99XX_MODEL == TMS9995_ID)
+	state_save_register_int(n, cpu, "decrementer_enabled", &I.decrementer_enabled);
+	state_save_register_UINT16(n, cpu, "decrementer_interval", &I.decrementer_interval, 1);
+	state_save_register_UINT16(n, cpu, "decrementer_count", &I.decrementer_count, 1);
+	state_save_register_UINT16(n, cpu, "flag", &I.flag, 1);
+	state_save_register_int(n, cpu, "MID_flag", &I.MID_flag);
+	state_save_register_int(n, cpu, "memory_wait_states_byte", &I.memory_wait_states_byte);
+	state_save_register_int(n, cpu, "memory_wait_states_word", &I.memory_wait_states_word);
+#endif
+	state_save_register_UINT8(n, cpu, "lastparity", &lastparity, 1);
+	state_save_register_int(n, cpu, "disable_interrupt_recognition", &disable_interrupt_recognition);
 }
 
-void TMS99XX_RESET(void *param)
+static void TMS99XX_RESET(void *param)
 {
 	contextswitch(0x0000);
 
@@ -720,12 +657,12 @@ void TMS99XX_RESET(void *param)
 	CYCLES(26, 14);
 }
 
-void TMS99XX_EXIT(void)
+static void TMS99XX_EXIT(void)
 {
 	/* nothing to do ? */
 }
 
-int TMS99XX_EXECUTE(int cycles)
+static int TMS99XX_EXECUTE(int cycles)
 {
 	TMS99XX_ICOUNT = cycles;
 
@@ -891,17 +828,15 @@ int TMS99XX_EXECUTE(int cycles)
 	return cycles - TMS99XX_ICOUNT;
 }
 
-unsigned TMS99XX_GET_CONTEXT(void *dst)
+static void TMS99XX_GET_CONTEXT(void *dst)
 {
 	setstat();
 
 	if( dst )
 		*(tms99xx_Regs*)dst = I;
-
-	return sizeof(tms99xx_Regs);
 }
 
-void TMS99XX_SET_CONTEXT(void *src)
+static void TMS99XX_SET_CONTEXT(void *src)
 {
 	if( src )
 	{
@@ -923,73 +858,11 @@ void TMS99XX_SET_CONTEXT(void *src)
 	}
 }
 
-unsigned TMS99XX_GET_REG(int regnum)
-{
-	switch( regnum )
-	{
-		case REG_PC:
-		case TMS9900_PC: return I.PC;
-		case TMS9900_IR: return I.IR;
-		case REG_SP:
-		case TMS9900_WP: return I.WP;
-		case TMS9900_STATUS: return I.STATUS;
-#ifdef MAME_DEBUG
-		case TMS9900_R0: return I.FR[0];
-		case TMS9900_R1: return I.FR[1];
-		case TMS9900_R2: return I.FR[2];
-		case TMS9900_R3: return I.FR[3];
-		case TMS9900_R4: return I.FR[4];
-		case TMS9900_R5: return I.FR[5];
-		case TMS9900_R6: return I.FR[6];
-		case TMS9900_R7: return I.FR[7];
-		case TMS9900_R8: return I.FR[8];
-		case TMS9900_R9: return I.FR[9];
-		case TMS9900_R10: return I.FR[10];
-		case TMS9900_R11: return I.FR[11];
-		case TMS9900_R12: return I.FR[12];
-		case TMS9900_R13: return I.FR[13];
-		case TMS9900_R14: return I.FR[14];
-		case TMS9900_R15: return I.FR[15];
-#endif
-	}
-	return 0;
-}
-
-void TMS99XX_SET_REG(int regnum, unsigned val)
-{
-	switch( regnum )
-	{
-		case REG_PC:
-		case TMS9900_PC: I.PC = val; break;
-		case TMS9900_IR: I.IR = val; break;
-		case REG_SP:
-		case TMS9900_WP: I.WP = val; break;
-		case TMS9900_STATUS: I.STATUS = val; break;
-#ifdef MAME_DEBUG
-		case TMS9900_R0: I.FR[0]= val; break;
-		case TMS9900_R1: I.FR[1]= val; break;
-		case TMS9900_R2: I.FR[2]= val; break;
-		case TMS9900_R3: I.FR[3]= val; break;
-		case TMS9900_R4: I.FR[4]= val; break;
-		case TMS9900_R5: I.FR[5]= val; break;
-		case TMS9900_R6: I.FR[6]= val; break;
-		case TMS9900_R7: I.FR[7]= val; break;
-		case TMS9900_R8: I.FR[8]= val; break;
-		case TMS9900_R9: I.FR[9]= val; break;
-		case TMS9900_R10: I.FR[10]= val; break;
-		case TMS9900_R11: I.FR[11]= val; break;
-		case TMS9900_R12: I.FR[12]= val; break;
-		case TMS9900_R13: I.FR[13]= val; break;
-		case TMS9900_R14: I.FR[14]= val; break;
-		case TMS9900_R15: I.FR[15]= val; break;
-#endif
-	}
-}
 
 #if (TMS99XX_MODEL == TMS9900_ID)
 
 /*
-void tms9900_set_irq_line(IRQ_LINE_NMI, int state) : change the state of the LOAD* line
+void tms9900_set_irq_line(INPUT_LINE_NMI, int state) : change the state of the LOAD* line
 
 	state == 0 -> LOAD* goes high (inactive)
 	state != 0 -> LOAD* goes low (active)
@@ -1012,9 +885,9 @@ void tms9900_set_irq_line(int irqline, int state) : sets the state of the interr
 */
 /*
 	R Nabet 991020, revised 991218 :
-	In short : interrupt code should call "cpu_set_irq_line(0, 0, ASSERT_LINE);" to set an
+	In short : interrupt code should call "cpunum_set_input_line(0, 0, ASSERT_LINE);" to set an
 	interrupt request (level-triggered interrupts).  Also, there MUST be a call to
-	"cpu_set_irq_line(0, 0, CLEAR_LINE);" in the machine code, when the interrupt line is released by
+	"cpunum_set_input_line(0, 0, CLEAR_LINE);" in the machine code, when the interrupt line is released by
 	the hardware (generally in response to an action performed by the interrupt routines).
 	On tms9995 (9989 ?), you can use PULSE_LINE, too, since the processor latches the line...
 
@@ -1026,7 +899,7 @@ void tms9900_set_irq_line(int irqline, int state) : sets the state of the interr
 
 	Note that cpu_generate_interrupt uses HOLD_LINE, so your driver interrupt code
 	should always use the new style, i.e. return "ignore_interrupt()" and call
-	"cpu_set_irq_line(0, 0, ASSERT_LINE);" explicitely.
+	"cpunum_set_input_line(0, 0, ASSERT_LINE);" explicitely.
 
 	Last, many TMS9900-based hardware use a TMS9901 interrupt-handling chip.  If anybody wants
 	to emulate some hardware which uses it, note that I am writing some emulation in the TI99/4(A)
@@ -1039,7 +912,7 @@ void tms9900_set_irq_line(int irqline, int state) : sets the state of the interr
  * R Nabet 990830 : My mistake, I rewrote all these once again ; I think it is now correct.
  * A driver using the TMS9900 should do :
  *		cpu_0_irq_line_vector_w(0, level);
- *		cpu_set_irq_line(0,0,ASSERT_LINE);
+ *		cpunum_set_input_line(0,0,ASSERT_LINE);
  *
  * R Nabet 991108 : revised once again, with advice from Juergen Buchmueller, after a discussion
  * with Nicola...
@@ -1057,9 +930,9 @@ void tms9900_set_irq_line(int irqline, int state) : sets the state of the interr
  *
  * Note that this does not apply to tms9995.
 */
-void tms9900_set_irq_line(int irqline, int state)
+static void set_irq_line(int irqline, int state)
 {
-	if (irqline == IRQ_LINE_NMI)
+	if (irqline == INPUT_LINE_NMI)
 	{
 		I.load_state = state;   /* save new state */
 
@@ -1088,12 +961,22 @@ void tms9900_set_irq_line(int irqline, int state)
 	}
 }
 
+static int get_irq_line(int irqline)
+{
+	switch (irqline)
+	{
+		case INPUT_LINE_NMI:return I.load_state;
+		case 0:				return I.irq_state;
+	}
+	return CLEAR_LINE;
+}
+
 #elif (TMS99XX_MODEL == TMS9980_ID)
 /*
 	interrupt system similar to tms9900, but only 3 interrupt pins (IC0-IC2)
 */
 
-void tms9980a_set_irq_line(int irqline, int state)
+static void set_irq_line(int irqline, int state)
 {
 	if (state == CLEAR_LINE)
 	{
@@ -1121,7 +1004,7 @@ void tms9980a_set_irq_line(int irqline, int state)
 			I.load_state = 0;
 			I.irq_state = 0;
 			I.irq_level = 16;
-			tms9980a_reset(NULL);
+			TMS99XX_RESET(NULL);
 			break;
 		case 2:
 			I.load_state = 1;
@@ -1143,6 +1026,15 @@ void tms9980a_set_irq_line(int irqline, int state)
 	}
 
 	field_interrupt();  /* interrupt state is likely to have changed */
+}
+
+static int get_irq_line(int irqline)
+{
+	switch (irqline)
+	{
+		case 0:				return I.irq_state ? ASSERT_LINE : CLEAR_LINE;
+	}
+	return CLEAR_LINE;
 }
 
 #elif (TMS99XX_MODEL == TMS9995_ID)
@@ -1192,9 +1084,9 @@ static void reset_decrementer(void)
 	(level-triggered interrupts).  Edge-triggered interrupts are way simpler, but if multiple devices
 	share the same line, they must use level-triggered interrupts.
 */
-void tms9995_set_irq_line(int irqline, int state)
+static void set_irq_line(int irqline, int state)
 {
-	if (irqline == IRQ_LINE_NMI)
+	if (irqline == INPUT_LINE_NMI)
 	{
 		I.load_state = state;   /* save new state */
 
@@ -1238,16 +1130,22 @@ void tms9995_set_irq_line(int irqline, int state)
 	}
 }
 
+static int get_irq_line(int irqline)
+{
+	switch (irqline)
+	{
+		case INPUT_LINE_NMI:return I.load_state;
+		case 0:				return (I.int_state & 0x2) ? ASSERT_LINE : CLEAR_LINE;
+		case 1:				return (I.int_state & 0x10) ? ASSERT_LINE : CLEAR_LINE;
+	}
+	return CLEAR_LINE;
+}
+
 #else
 
 #error "interrupt system not implemented"
 
 #endif
-
-void TMS99XX_SET_IRQ_CALLBACK(int (*callback)(int irqline))
-{
-	I.irq_callback = callback;
-}
 
 /*
  * field_interrupt
@@ -1308,76 +1206,8 @@ static void field_interrupt(void)
 
 #endif
 
-/****************************************************************************
- * Return a formatted string for a register
- ****************************************************************************/
-const char *TMS99XX_INFO(void *context, int regnum)
-{
-	static char buffer[32][47+1];
-	static int which = 0;
-	tms99xx_Regs *r = context;
 
-	which = (which+1) % 32;
-	buffer[which][0] = '\0';
-
-	if( !context )
-		r = &I;
-
-	switch( regnum )
-	{
-		case CPU_INFO_REG+TMS9900_PC: sprintf(buffer[which], "PC :%04X",  r->PC); break;
-		case CPU_INFO_REG+TMS9900_IR: sprintf(buffer[which], "IR :%04X",  r->IR); break;
-		case CPU_INFO_REG+TMS9900_WP: sprintf(buffer[which], "WP :%04X",  r->WP); break;
-		case CPU_INFO_REG+TMS9900_STATUS: sprintf(buffer[which], "ST :%04X",  r->STATUS); break;
-#ifdef MAME_DEBUG
-		case CPU_INFO_REG+TMS9900_R0: sprintf(buffer[which], "R0 :%04X",  r->FR[0]); break;
-		case CPU_INFO_REG+TMS9900_R1: sprintf(buffer[which], "R1 :%04X",  r->FR[1]); break;
-		case CPU_INFO_REG+TMS9900_R2: sprintf(buffer[which], "R2 :%04X",  r->FR[2]); break;
-		case CPU_INFO_REG+TMS9900_R3: sprintf(buffer[which], "R3 :%04X",  r->FR[3]); break;
-		case CPU_INFO_REG+TMS9900_R4: sprintf(buffer[which], "R4 :%04X",  r->FR[4]); break;
-		case CPU_INFO_REG+TMS9900_R5: sprintf(buffer[which], "R5 :%04X",  r->FR[5]); break;
-		case CPU_INFO_REG+TMS9900_R6: sprintf(buffer[which], "R6 :%04X",  r->FR[6]); break;
-		case CPU_INFO_REG+TMS9900_R7: sprintf(buffer[which], "R7 :%04X",  r->FR[7]); break;
-		case CPU_INFO_REG+TMS9900_R8: sprintf(buffer[which], "R8 :%04X",  r->FR[8]); break;
-		case CPU_INFO_REG+TMS9900_R9: sprintf(buffer[which], "R9 :%04X",  r->FR[9]); break;
-		case CPU_INFO_REG+TMS9900_R10: sprintf(buffer[which], "R10:%04X",  r->FR[10]); break;
-		case CPU_INFO_REG+TMS9900_R11: sprintf(buffer[which], "R11:%04X",  r->FR[11]); break;
-		case CPU_INFO_REG+TMS9900_R12: sprintf(buffer[which], "R12:%04X",  r->FR[12]); break;
-		case CPU_INFO_REG+TMS9900_R13: sprintf(buffer[which], "R13:%04X",  r->FR[13]); break;
-		case CPU_INFO_REG+TMS9900_R14: sprintf(buffer[which], "R14:%04X",  r->FR[14]); break;
-		case CPU_INFO_REG+TMS9900_R15: sprintf(buffer[which], "R15:%04X",  r->FR[15]); break;
-#endif
-		case CPU_INFO_FLAGS:
-			sprintf(buffer[which], "%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c",
-				r->WP & 0x8000 ? 'L':'.',
-				r->WP & 0x4000 ? 'A':'.',
-				r->WP & 0x2000 ? 'E':'.',
-				r->WP & 0x1000 ? 'C':'.',
-				r->WP & 0x0800 ? 'V':'.',
-				r->WP & 0x0400 ? 'P':'.',
-				r->WP & 0x0200 ? 'X':'.',
-				r->WP & 0x0100 ? '?':'.',
-				r->WP & 0x0080 ? '?':'.',
-				r->WP & 0x0040 ? '?':'.',
-				r->WP & 0x0020 ? '?':'.',
-				r->WP & 0x0010 ? '?':'.',
-				r->WP & 0x0008 ? 'I':'.',
-				r->WP & 0x0004 ? 'I':'.',
-				r->WP & 0x0002 ? 'I':'.',
-				r->WP & 0x0001 ? 'I':'.');
-			break;
-		case CPU_INFO_NAME: return TMS99XX_CPU_NAME;
-		case CPU_INFO_FAMILY: return "Texas Instruments 9900";
-		case CPU_INFO_VERSION: return "2.0";
-		case CPU_INFO_FILE: return __FILE__;
-		case CPU_INFO_CREDITS: return "C TMS9900 emulator by Edward Swartz, initially converted for Mame by M.Coates, updated by R. Nabet";
-		case CPU_INFO_REG_LAYOUT: return (const char*)tms9900_reg_layout;
-		case CPU_INFO_WIN_LAYOUT: return (const char*)tms9900_win_layout;
-	}
-	return buffer[which];
-}
-
-unsigned TMS99XX_DASM(char *buffer, unsigned pc)
+static offs_t TMS99XX_DASM(char *buffer, offs_t pc)
 {
 
 #ifdef MAME_DEBUG
@@ -1417,9 +1247,9 @@ static void set_flag1(int val)
 #endif
 
 #if (TMS99XX_MODEL == TMS9900_ID)
-#define WRITEPORT(Port, data) cpu_writeport16bew_word((Port)<<1, (data))
+#define WRITEPORT(Port, data) io_write_word_16be((Port)<<1, (data))
 #else
-#define WRITEPORT(Port, data) cpu_writeport16(Port, data)
+#define WRITEPORT(Port, data) io_write_byte_8(Port, data)
 #endif
 
 
@@ -1496,9 +1326,9 @@ static void external_instruction_notify(int ext_op_ID)
 #if (TMS99XX_MODEL == TMS9900_ID)
 	WRITEPORT(ext_op_ID << 12, 0); /* or is it 1 ??? */
 #elif (TMS99XX_MODEL == TMS9980_ID)
-	cpu_writeport16((ext_op_ID & 3) << 11, (ext_op_ID & 4) ? 1 : 0);
+	io_write_byte_8((ext_op_ID & 3) << 11, (ext_op_ID & 4) ? 1 : 0);
 #elif (TMS99XX_MODEL == TMS9995_ID)
-	cpu_writeport16(ext_op_ID << 15, 0); /* or is it 1 ??? */
+	io_write_byte_8(ext_op_ID << 15, 0); /* or is it 1 ??? */
 #else
 	#warning "I don't know how your processor handle external opcodes (maybe you don't need them, though)."
 #endif
@@ -1541,9 +1371,9 @@ static void external_instruction_notify(int ext_op_ID)
 	This seems to be impossible to emulate efficiently.
 */
 #if (TMS99XX_MODEL == TMS9900_ID)
-#define READPORT(Port) cpu_readport16bew_word((Port)<<1)
+#define READPORT(Port) io_read_word_16be((Port)<<1)
 #elif (TMS99XX_MODEL != TMS9995_ID)
-#define READPORT(Port) cpu_readport16(Port)
+#define READPORT(Port) io_read_byte_8(Port)
 #else
 /* on tms9995, we have to handle internal CRU port */
 int READPORT(int Port)
@@ -1557,12 +1387,12 @@ int READPORT(int Port)
 	else if (Port == 0x1FD)
 		/* MID flag, and extrernal devices */
 		if (I.MID_flag)
-			return cpu_readport16(Port) | 0x10;
+			return io_read_byte_8(Port) | 0x10;
 		else
-			return cpu_readport16(Port) & ~ 0x10;
+			return io_read_byte_8(Port) & ~ 0x10;
 	else
 		/* extrernal devices */
-		return cpu_readport16(Port);
+		return io_read_byte_8(Port);
 }
 #endif
 
@@ -3279,7 +3109,7 @@ static void h4000b(UINT16 opcode)
 }
 
 
-static INLINE void execute(UINT16 opcode)
+INLINE void execute(UINT16 opcode)
 {
 #if (TMS99XX_MODEL <= TMS9985_ID)
 
@@ -3492,4 +3322,185 @@ static INLINE void execute(UINT16 opcode)
 	(* jumptable[opcode >> 6])(opcode);
 
 #endif
+}
+
+
+/**************************************************************************
+ * Generic set_info
+ **************************************************************************/
+
+static void TMS99XX_SET_INFO(UINT32 state, union cpuinfo *info)
+{
+	switch (state)
+	{
+		/* --- the following bits of info are set as 64-bit signed integers --- */
+		case CPUINFO_INT_INPUT_STATE + INPUT_LINE_NMI:	set_irq_line(INPUT_LINE_NMI, info->i);	break;
+		case CPUINFO_INT_INPUT_STATE + 0:				set_irq_line(0, info->i);				break;
+		case CPUINFO_INT_INPUT_STATE + 1:				set_irq_line(1, info->i);				break;
+		case CPUINFO_INT_INPUT_STATE + 2:				set_irq_line(2, info->i);				break;
+
+		case CPUINFO_INT_PC:
+		case CPUINFO_INT_REGISTER + TMS9900_PC:			I.PC = info->i;							break;
+		case CPUINFO_INT_REGISTER + TMS9900_IR:			I.IR = info->i;							break;
+		case CPUINFO_INT_SP:
+		case CPUINFO_INT_REGISTER + TMS9900_WP:			I.WP = info->i;							break;
+		case CPUINFO_INT_REGISTER + TMS9900_STATUS:		I.STATUS = info->i;						break;
+#ifdef MAME_DEBUG
+		case CPUINFO_INT_REGISTER + TMS9900_R0:			I.FR[0]= info->i;						break;
+		case CPUINFO_INT_REGISTER + TMS9900_R1:			I.FR[1]= info->i;						break;
+		case CPUINFO_INT_REGISTER + TMS9900_R2:			I.FR[2]= info->i;						break;
+		case CPUINFO_INT_REGISTER + TMS9900_R3:			I.FR[3]= info->i;						break;
+		case CPUINFO_INT_REGISTER + TMS9900_R4:			I.FR[4]= info->i;						break;
+		case CPUINFO_INT_REGISTER + TMS9900_R5:			I.FR[5]= info->i;						break;
+		case CPUINFO_INT_REGISTER + TMS9900_R6:			I.FR[6]= info->i;						break;
+		case CPUINFO_INT_REGISTER + TMS9900_R7:			I.FR[7]= info->i;						break;
+		case CPUINFO_INT_REGISTER + TMS9900_R8:			I.FR[8]= info->i;						break;
+		case CPUINFO_INT_REGISTER + TMS9900_R9:			I.FR[9]= info->i;						break;
+		case CPUINFO_INT_REGISTER + TMS9900_R10:		I.FR[10]= info->i;						break;
+		case CPUINFO_INT_REGISTER + TMS9900_R11:		I.FR[11]= info->i;						break;
+		case CPUINFO_INT_REGISTER + TMS9900_R12:		I.FR[12]= info->i;						break;
+		case CPUINFO_INT_REGISTER + TMS9900_R13:		I.FR[13]= info->i;						break;
+		case CPUINFO_INT_REGISTER + TMS9900_R14:		I.FR[14]= info->i;						break;
+		case CPUINFO_INT_REGISTER + TMS9900_R15:		I.FR[15]= info->i;						break;
+#endif		
+		/* --- the following bits of info are set as pointers to data or functions --- */
+		case CPUINFO_PTR_IRQ_CALLBACK:					I.irq_callback = info->irqcallback;		break;
+	}
+}
+
+
+
+/**************************************************************************
+ * Generic get_info
+ **************************************************************************/
+
+void TMS99XX_GET_INFO(UINT32 state, union cpuinfo *info)
+{
+	switch (state)
+	{
+		/* --- the following bits of info are returned as 64-bit signed integers --- */
+		case CPUINFO_INT_CONTEXT_SIZE:					info->i = sizeof(I);					break;
+		case CPUINFO_INT_INPUT_LINES:					info->i = 3;							break;
+		case CPUINFO_INT_DEFAULT_IRQ_VECTOR:			info->i = 0;							break;
+		case CPUINFO_INT_ENDIANNESS:					info->i = CPU_IS_BE;					break;
+		case CPUINFO_INT_CLOCK_DIVIDER:					info->i = 1;							break;
+		case CPUINFO_INT_MIN_INSTRUCTION_BYTES:			info->i = 2;							break;
+		case CPUINFO_INT_MAX_INSTRUCTION_BYTES:			info->i = 6;							break;
+		case CPUINFO_INT_MIN_CYCLES:					info->i = 1;							break;
+		case CPUINFO_INT_MAX_CYCLES:					info->i = 10;							break;
+		
+#if (TMS99XX_MODEL == TMS9900_ID)
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 16;					break;
+#else
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 8;					break;
+#endif
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_PROGRAM: info->i = 16;					break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_PROGRAM: info->i = 0;					break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_DATA:	info->i = 0;					break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_DATA: 	info->i = 0;					break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_DATA: 	info->i = 0;					break;
+#if (TMS99XX_MODEL == TMS9900_ID)
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 16;					break;
+#else
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 8;					break;
+#endif
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_IO: 		info->i = 16;					break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_IO: 		info->i = 0;					break;
+
+		case CPUINFO_INT_INPUT_STATE + INPUT_LINE_NMI:	info->i = get_irq_line(INPUT_LINE_NMI);	break;
+		case CPUINFO_INT_INPUT_STATE + 0:				info->i = get_irq_line(0);				break;
+		case CPUINFO_INT_INPUT_STATE + 1:				info->i = get_irq_line(1);				break;
+		case CPUINFO_INT_INPUT_STATE + 2:				info->i = get_irq_line(2);				break;
+
+		case CPUINFO_INT_PREVIOUSPC:					/* not implemented */					break;
+
+		case CPUINFO_INT_PC:
+		case CPUINFO_INT_REGISTER + TMS9900_PC:			info->i = I.PC;							break;
+		case CPUINFO_INT_REGISTER + TMS9900_IR:			info->i = I.IR;							break;
+		case CPUINFO_INT_SP:
+		case CPUINFO_INT_REGISTER + TMS9900_WP:			info->i = I.WP;							break;
+		case CPUINFO_INT_REGISTER + TMS9900_STATUS:		info->i = I.STATUS;						break;
+#ifdef MAME_DEBUG
+		case CPUINFO_INT_REGISTER + TMS9900_R0:			info->i = I.FR[0];						break;
+		case CPUINFO_INT_REGISTER + TMS9900_R1:			info->i = I.FR[1];						break;
+		case CPUINFO_INT_REGISTER + TMS9900_R2:			info->i = I.FR[2];						break;
+		case CPUINFO_INT_REGISTER + TMS9900_R3:			info->i = I.FR[3];						break;
+		case CPUINFO_INT_REGISTER + TMS9900_R4:			info->i = I.FR[4];						break;
+		case CPUINFO_INT_REGISTER + TMS9900_R5:			info->i = I.FR[5];						break;
+		case CPUINFO_INT_REGISTER + TMS9900_R6:			info->i = I.FR[6];						break;
+		case CPUINFO_INT_REGISTER + TMS9900_R7:			info->i = I.FR[7];						break;
+		case CPUINFO_INT_REGISTER + TMS9900_R8:			info->i = I.FR[8];						break;
+		case CPUINFO_INT_REGISTER + TMS9900_R9:			info->i = I.FR[9];						break;
+		case CPUINFO_INT_REGISTER + TMS9900_R10:		info->i = I.FR[10];						break;
+		case CPUINFO_INT_REGISTER + TMS9900_R11:		info->i = I.FR[11];						break;
+		case CPUINFO_INT_REGISTER + TMS9900_R12:		info->i = I.FR[12];						break;
+		case CPUINFO_INT_REGISTER + TMS9900_R13:		info->i = I.FR[13];						break;
+		case CPUINFO_INT_REGISTER + TMS9900_R14:		info->i = I.FR[14];						break;
+		case CPUINFO_INT_REGISTER + TMS9900_R15:		info->i = I.FR[15];						break;
+#endif
+		/* --- the following bits of info are returned as pointers to data or functions --- */
+		case CPUINFO_PTR_SET_INFO:						info->setinfo = TMS99XX_SET_INFO;		break;
+		case CPUINFO_PTR_GET_CONTEXT:					info->getcontext = TMS99XX_GET_CONTEXT;	break;
+		case CPUINFO_PTR_SET_CONTEXT:					info->setcontext = TMS99XX_SET_CONTEXT;	break;
+		case CPUINFO_PTR_INIT:							info->init = TMS99XX_INIT;				break;
+		case CPUINFO_PTR_RESET:							info->reset = TMS99XX_RESET;			break;
+		case CPUINFO_PTR_EXIT:							info->exit = TMS99XX_EXIT;				break;
+		case CPUINFO_PTR_EXECUTE:						info->execute = TMS99XX_EXECUTE;		break;
+		case CPUINFO_PTR_BURN:							info->burn = NULL;						break;
+		case CPUINFO_PTR_DISASSEMBLE:					info->disassemble = TMS99XX_DASM;		break;
+		case CPUINFO_PTR_IRQ_CALLBACK:					info->irqcallback = I.irq_callback;		break;
+		case CPUINFO_PTR_INSTRUCTION_COUNTER:			info->icount = &TMS99XX_ICOUNT;			break;
+		case CPUINFO_PTR_REGISTER_LAYOUT:				info->p = tms9900_reg_layout;			break;
+		case CPUINFO_PTR_WINDOW_LAYOUT:					info->p = tms9900_win_layout;			break;
+
+		/* --- the following bits of info are returned as NULL-terminated strings --- */
+		case CPUINFO_STR_NAME:							strcpy(info->s = cpuintrf_temp_str(), TMS99XX_CPU_NAME); break;
+		case CPUINFO_STR_CORE_FAMILY:					strcpy(info->s = cpuintrf_temp_str(), "Texas Instruments 9900"); break;
+		case CPUINFO_STR_CORE_VERSION:					strcpy(info->s = cpuintrf_temp_str(), "2.0"); break;
+		case CPUINFO_STR_CORE_FILE:						strcpy(info->s = cpuintrf_temp_str(), __FILE__); break;
+		case CPUINFO_STR_CORE_CREDITS:					strcpy(info->s = cpuintrf_temp_str(), "C TMS9900 emulator by Edward Swartz, initially converted for Mame by M.Coates, updated by R. Nabet"); break;
+
+		case CPUINFO_STR_FLAGS:
+			sprintf(info->s = cpuintrf_temp_str(), "%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c",
+				I.WP & 0x8000 ? 'L':'.',
+				I.WP & 0x4000 ? 'A':'.',
+				I.WP & 0x2000 ? 'E':'.',
+				I.WP & 0x1000 ? 'C':'.',
+				I.WP & 0x0800 ? 'V':'.',
+				I.WP & 0x0400 ? 'P':'.',
+				I.WP & 0x0200 ? 'X':'.',
+				I.WP & 0x0100 ? '?':'.',
+				I.WP & 0x0080 ? '?':'.',
+				I.WP & 0x0040 ? '?':'.',
+				I.WP & 0x0020 ? '?':'.',
+				I.WP & 0x0010 ? '?':'.',
+				I.WP & 0x0008 ? 'I':'.',
+				I.WP & 0x0004 ? 'I':'.',
+				I.WP & 0x0002 ? 'I':'.',
+				I.WP & 0x0001 ? 'I':'.');
+			break;
+
+		case CPUINFO_STR_REGISTER + TMS9900_PC:			sprintf(info->s = cpuintrf_temp_str(), "PC :%04X",  I.PC); break;
+		case CPUINFO_STR_REGISTER + TMS9900_IR:			sprintf(info->s = cpuintrf_temp_str(), "IR :%04X",  I.IR); break;
+		case CPUINFO_STR_REGISTER + TMS9900_WP:			sprintf(info->s = cpuintrf_temp_str(), "WP :%04X",  I.WP); break;
+		case CPUINFO_STR_REGISTER + TMS9900_STATUS:		sprintf(info->s = cpuintrf_temp_str(), "ST :%04X",  I.STATUS); break;
+#ifdef MAME_DEBUG
+		case CPUINFO_STR_REGISTER + TMS9900_R0:			sprintf(info->s = cpuintrf_temp_str(), "R0 :%04X",  I.FR[0]); break;
+		case CPUINFO_STR_REGISTER + TMS9900_R1:			sprintf(info->s = cpuintrf_temp_str(), "R1 :%04X",  I.FR[1]); break;
+		case CPUINFO_STR_REGISTER + TMS9900_R2:			sprintf(info->s = cpuintrf_temp_str(), "R2 :%04X",  I.FR[2]); break;
+		case CPUINFO_STR_REGISTER + TMS9900_R3:			sprintf(info->s = cpuintrf_temp_str(), "R3 :%04X",  I.FR[3]); break;
+		case CPUINFO_STR_REGISTER + TMS9900_R4:			sprintf(info->s = cpuintrf_temp_str(), "R4 :%04X",  I.FR[4]); break;
+		case CPUINFO_STR_REGISTER + TMS9900_R5:			sprintf(info->s = cpuintrf_temp_str(), "R5 :%04X",  I.FR[5]); break;
+		case CPUINFO_STR_REGISTER + TMS9900_R6:			sprintf(info->s = cpuintrf_temp_str(), "R6 :%04X",  I.FR[6]); break;
+		case CPUINFO_STR_REGISTER + TMS9900_R7:			sprintf(info->s = cpuintrf_temp_str(), "R7 :%04X",  I.FR[7]); break;
+		case CPUINFO_STR_REGISTER + TMS9900_R8:			sprintf(info->s = cpuintrf_temp_str(), "R8 :%04X",  I.FR[8]); break;
+		case CPUINFO_STR_REGISTER + TMS9900_R9:			sprintf(info->s = cpuintrf_temp_str(), "R9 :%04X",  I.FR[9]); break;
+		case CPUINFO_STR_REGISTER + TMS9900_R10:		sprintf(info->s = cpuintrf_temp_str(), "R10:%04X",  I.FR[10]); break;
+		case CPUINFO_STR_REGISTER + TMS9900_R11:		sprintf(info->s = cpuintrf_temp_str(), "R11:%04X",  I.FR[11]); break;
+		case CPUINFO_STR_REGISTER + TMS9900_R12:		sprintf(info->s = cpuintrf_temp_str(), "R12:%04X",  I.FR[12]); break;
+		case CPUINFO_STR_REGISTER + TMS9900_R13:		sprintf(info->s = cpuintrf_temp_str(), "R13:%04X",  I.FR[13]); break;
+		case CPUINFO_STR_REGISTER + TMS9900_R14:		sprintf(info->s = cpuintrf_temp_str(), "R14:%04X",  I.FR[14]); break;
+		case CPUINFO_STR_REGISTER + TMS9900_R15:		sprintf(info->s = cpuintrf_temp_str(), "R15:%04X",  I.FR[15]); break;
+#endif
+	}
 }

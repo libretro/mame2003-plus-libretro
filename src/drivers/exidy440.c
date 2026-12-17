@@ -215,6 +215,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "exidy440.h"
 
@@ -273,12 +274,12 @@ static void handle_coins(void)
 	if (((coins ^ last_coins) & 0x01) && (coins & 0x01) == 0)
 	{
 		coin_state &= ~0x01;
-		cpu_set_irq_line(0, 0, ASSERT_LINE);
+		cpunum_set_input_line(0, 0, ASSERT_LINE);
 	}
 	if (((coins ^ last_coins) & 0x02) && (coins & 0x02) == 0)
 	{
 		coin_state &= ~0x02;
-		cpu_set_irq_line(0, 0, ASSERT_LINE);
+		cpunum_set_input_line(0, 0, ASSERT_LINE);
 	}
 	last_coins = coins;
 }
@@ -295,10 +296,18 @@ static INTERRUPT_GEN( main_interrupt )
 MACHINE_INIT( exidy440 )
 {
 	exidy440_bank = 0;
-	cpu_setbank(1, &memory_region(REGION_CPU1)[0x10000]);
+	memory_configure_bank(1, 0, 16, memory_region(REGION_CPU1) + 0x10000, 0x4000);
+	memory_set_bank(1, 0);
 
 	last_coins = input_port_3_r(0) & 3;
 	coin_state = 3;
+
+	state_save_register_UINT8("exidy440", 0, "bank", &exidy440_bank, 1);
+	state_save_register_UINT8("exidy440", 0, "copy_protection_read", &copy_protection_read, 1);
+	state_save_register_UINT8("exidy440", 0, "coin_state", &coin_state, 1);
+	state_save_register_UINT8("exidy440", 0, "last_coins", &last_coins, 1);
+	state_save_register_UINT8("exidy440", 0, "showdown_bank_triggered", &showdown_bank_triggered, 1);
+	state_save_register_UINT8("exidy440", 0, "eerom", &memory_region(REGION_CPU1)[0x10000 + 15 * 0x4000 + 0x2000], 0x2000);
 }
 
 
@@ -309,7 +318,7 @@ MACHINE_INIT( exidy440 )
  *
  *************************************/
 
-static READ_HANDLER( input_r )
+static READ8_HANDLER( input_r )
 {
 	int result = input_port_0_r(offset);
 
@@ -335,7 +344,7 @@ static READ_HANDLER( input_r )
  *
  *************************************/
 
-static WRITE_HANDLER( bankram_w )
+static WRITE8_HANDLER( bankram_w )
 {
 	/* EEROM lives in the upper 8k of bank 15 */
 	if (exidy440_bank == 15 && offset >= 0x2000)
@@ -355,7 +364,7 @@ static WRITE_HANDLER( bankram_w )
  *
  *************************************/
 
-static READ_HANDLER( io1_r )
+static READ8_HANDLER( io1_r )
 {
 	int result = 0xff;
 
@@ -374,7 +383,7 @@ static READ_HANDLER( io1_r )
 				result ^= 0x08;
 
 			/* I/O1 accesses clear the CIRQ flip/flop */
-			cpu_set_irq_line(0, 0, CLEAR_LINE);
+			cpunum_set_input_line(0, 0, CLEAR_LINE);
 			break;
 
 		case 0x40:										/* clear coin counters I/O2 */
@@ -431,11 +440,11 @@ static void delayed_sound_command_w(int param)
 	exidy440_sound_command_ack = 0;
 
 	/* cause an FIRQ on the sound CPU */
-	cpu_set_irq_line(1, 1, ASSERT_LINE);
+	cpunum_set_input_line(1, 1, ASSERT_LINE);
 }
 
 
-static WRITE_HANDLER( io1_w )
+static WRITE8_HANDLER( io1_w )
 {
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "W I/O1[%02X]=%02X\n", offset, data);
 
@@ -449,7 +458,7 @@ static WRITE_HANDLER( io1_w )
 		case 0x20:										/* coin bits I/O1 */
 
 			/* accesses here clear the CIRQ flip/flop */
-			cpu_set_irq_line(0, 0, CLEAR_LINE);
+			cpunum_set_input_line(0, 0, CLEAR_LINE);
 			break;
 
 		case 0x40:										/* clear coin counters I/O2 */
@@ -481,7 +490,7 @@ static WRITE_HANDLER( io1_w )
  *
  *************************************/
 
-READ_HANDLER( showdown_pld_trigger_r )
+READ8_HANDLER( showdown_pld_trigger_r )
 {
 	/* bank 0 is where the PLD lives - a read here will set the trigger */
 	if (exidy440_bank == 0)
@@ -492,7 +501,7 @@ READ_HANDLER( showdown_pld_trigger_r )
 }
 
 
-READ_HANDLER( showdown_pld_select1_r )
+READ8_HANDLER( showdown_pld_select1_r )
 {
 	/* bank 0 is where the PLD lives - a read here after a trigger will set bank "1" */
 	if (exidy440_bank == 0 && showdown_bank_triggered)
@@ -514,7 +523,7 @@ READ_HANDLER( showdown_pld_select1_r )
 }
 
 
-READ_HANDLER( showdown_pld_select2_r )
+READ8_HANDLER( showdown_pld_select2_r )
 {
 	/* bank 0 is where the PLD lives - a read here after a trigger will set bank "2" */
 	if (exidy440_bank == 0 && showdown_bank_triggered)
@@ -543,37 +552,22 @@ READ_HANDLER( showdown_pld_select2_r )
  *
  *************************************/
 
-static MEMORY_READ_START( readmem_cpu1 )
-	{ 0x0000, 0x1fff, MRA_RAM },
-	{ 0x2000, 0x209f, MRA_RAM },
-	{ 0x20a0, 0x29ff, MRA_RAM },
-	{ 0x2a00, 0x2aff, exidy440_videoram_r },
-	{ 0x2b00, 0x2b00, exidy440_vertical_pos_r },
-	{ 0x2b01, 0x2b01, exidy440_horizontal_pos_r },
-	{ 0x2b02, 0x2b02, MRA_RAM },
-	{ 0x2b03, 0x2b03, input_r },
-	{ 0x2c00, 0x2dff, exidy440_paletteram_r },
-	{ 0x2e00, 0x2eff, io1_r },
-	{ 0x3000, 0x3fff, MRA_RAM },
-	{ 0x4000, 0x7fff, MRA_BANK1 },
-	{ 0x8000, 0xffff, MRA_ROM },
-MEMORY_END
-
-
-static MEMORY_WRITE_START( writemem_cpu1 )
-	{ 0x0000, 0x1fff, MWA_RAM, &exidy440_imageram },
-	{ 0x2000, 0x209f, exidy440_spriteram_w, &spriteram },
-	{ 0x20a0, 0x29ff, MWA_RAM },
-	{ 0x2a00, 0x2aff, exidy440_videoram_w },
-	{ 0x2b01, 0x2b01, exidy440_interrupt_clear_w },
-	{ 0x2b02, 0x2b02, MWA_RAM, &exidy440_scanline },
-	{ 0x2b03, 0x2b03, exidy440_control_w },
-	{ 0x2c00, 0x2dff, exidy440_paletteram_w },
-	{ 0x2e00, 0x2eff, io1_w },
-	{ 0x3000, 0x3fff, MWA_RAM },
-	{ 0x4000, 0x7fff, bankram_w },
-	{ 0x8000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( map_cpu1, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_RAM AM_BASE(&exidy440_imageram)
+	AM_RANGE(0x2000, 0x209f) AM_READWRITE(MRA8_RAM, exidy440_spriteram_w) AM_BASE(&spriteram)
+	AM_RANGE(0x20a0, 0x29ff) AM_RAM
+	AM_RANGE(0x2a00, 0x2aff) AM_READWRITE(exidy440_videoram_r, exidy440_videoram_w)
+	AM_RANGE(0x2b00, 0x2b00) AM_READ(exidy440_vertical_pos_r)
+	AM_RANGE(0x2b01, 0x2b01) AM_READWRITE(exidy440_horizontal_pos_r, exidy440_interrupt_clear_w)
+	AM_RANGE(0x2b02, 0x2b02) AM_RAM AM_BASE(&exidy440_scanline)
+	AM_RANGE(0x2b03, 0x2b03) AM_READWRITE(input_r, exidy440_control_w)
+	AM_RANGE(0x2c00, 0x2dff) AM_READWRITE(exidy440_paletteram_r, exidy440_paletteram_w)
+	AM_RANGE(0x2e00, 0x2eff) AM_READWRITE(io1_r, io1_w)
+	AM_RANGE(0x3000, 0x3fff) AM_RAM
+	AM_RANGE(0x4000, 0x7fff) AM_READWRITE(MRA8_BANK1, bankram_w)
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x2b04, 0x2bff) AM_ROM
+ADDRESS_MAP_END
 
 
 
@@ -583,24 +577,16 @@ MEMORY_END
  *
  *************************************/
 
-static MEMORY_READ_START( readmem_cpu2 )
-	{ 0x8000, 0x8016, exidy440_m6844_r },
-	{ 0x8400, 0x8407, MRA_RAM },
-	{ 0x8800, 0x8800, exidy440_sound_command_r },
-	{ 0x9800, 0x9800, MRA_NOP },
-	{ 0xa000, 0xbfff, MRA_RAM },
-	{ 0xe000, 0xffff, MRA_ROM },
-MEMORY_END
-
-
-static MEMORY_WRITE_START( writemem_cpu2 )
-	{ 0x8000, 0x8016, exidy440_m6844_w, &exidy440_m6844_data },
-	{ 0x8400, 0x8407, exidy440_sound_volume_w, &exidy440_sound_volume },
-	{ 0x9400, 0x9403, MWA_RAM, &exidy440_sound_banks },
-	{ 0x9800, 0x9800, exidy440_sound_interrupt_clear_w },
-	{ 0xa000, 0xbfff, MWA_RAM },
-	{ 0xe000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( map_cpu2, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x8000, 0x8016) AM_READWRITE(exidy440_m6844_r, exidy440_m6844_w) AM_BASE(&exidy440_m6844_data)
+	AM_RANGE(0x8400, 0x8407) AM_READWRITE(MRA8_RAM, exidy440_sound_volume_w) AM_BASE(&exidy440_sound_volume)
+	AM_RANGE(0x8800, 0x8800) AM_READ(exidy440_sound_command_r)
+	AM_RANGE(0x9400, 0x9403) AM_WRITE(MWA8_RAM) AM_BASE(&exidy440_sound_banks)
+	AM_RANGE(0x9800, 0x9800) AM_READWRITE(MRA8_NOP, exidy440_sound_interrupt_clear_w)
+	AM_RANGE(0xa000, 0xbfff) AM_RAM
+	AM_RANGE(0xe000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8408, 0x93ff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
 
@@ -1090,12 +1076,12 @@ static MACHINE_DRIVER_START( exidy440 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6809,12979200/8)
-	MDRV_CPU_MEMORY(readmem_cpu1,writemem_cpu1)
+	MDRV_CPU_PROGRAM_MAP(map_cpu1, 0)
 	MDRV_CPU_VBLANK_INT(main_interrupt,1)
 
 	MDRV_CPU_ADD(M6809,12979200/4/4)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(readmem_cpu2,writemem_cpu2)
+	MDRV_CPU_PROGRAM_MAP(map_cpu2, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_assert,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -1764,9 +1750,9 @@ static DRIVER_INIT( showdown )
 
 	/* set up the fake PLD */
 	showdown_bank_triggered = 0;
-	install_mem_read_handler(0, 0x4055, 0x4055, showdown_pld_trigger_r);
-	install_mem_read_handler(0, 0x40ed, 0x40ed, showdown_pld_select1_r);
-	install_mem_read_handler(0, 0x5243, 0x5243, showdown_pld_select2_r);
+	memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM, 0x4055, 0x4055, 0, 0, showdown_pld_trigger_r);
+	memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM, 0x40ed, 0x40ed, 0, 0, showdown_pld_select1_r);
+	memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM, 0x5243, 0x5243, 0, 0, showdown_pld_select2_r);
 
 	/* ensure that we're triggered to bank "1" to start */
 	exidy440_bank = 0;

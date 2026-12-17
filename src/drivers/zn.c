@@ -165,34 +165,33 @@ static UINT8 qsound_bank;
 
 static void qsound_bank_update( void )
 {
-	cpu_setbank( 10, memory_region( REGION_CPU2 ) + 0x10000 + ( qsound_bank * 0x4000 ) );
+	memory_set_bank( 10, qsound_bank );
 }
 
-static WRITE_HANDLER( qsound_bankswitch_w )
+static WRITE8_HANDLER( qsound_bankswitch_w )
 {
 	qsound_bank = data & 0x0f;
 	qsound_bank_update();
 }
 
-static MEMORY_READ_START( qsound_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK10 },	/* banked (contains music data) */
-	{ 0xd007, 0xd007, qsound_status_r },
-	{ 0xf000, 0xffff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( qsound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK10)	/* banked (contains music data) */
+	AM_RANGE(0xd000, 0xd000) AM_WRITE(qsound_data_h_w)
+	AM_RANGE(0xd001, 0xd001) AM_WRITE(qsound_data_l_w)
+	AM_RANGE(0xd002, 0xd002) AM_WRITE(qsound_cmd_w)
+	AM_RANGE(0xd003, 0xd003) AM_WRITE(qsound_bankswitch_w)
+	AM_RANGE(0xd007, 0xd007) AM_READ(qsound_status_r)
+	AM_RANGE(0xf000, 0xffff) AM_RAM
+	AM_RANGE(0xc000, 0xcfff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xd004, 0xefff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( qsound_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xd000, 0xd000, qsound_data_h_w },
-	{ 0xd001, 0xd001, qsound_data_l_w },
-	{ 0xd002, 0xd002, qsound_cmd_w },
-	{ 0xd003, 0xd003, qsound_bankswitch_w },
-	{ 0xf000, 0xffff, MWA_RAM },
-MEMORY_END
-
-static PORT_READ_START( qsound_readport )
-	{ 0x00, 0x00, soundlatch_r },
-PORT_END
+static ADDRESS_MAP_START( qsound_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READ(soundlatch_r)
+ADDRESS_MAP_END
 
 /***************************************************************************
 
@@ -863,69 +862,69 @@ static NVRAM_HANDLER( zn )
    by the start of the first range that uses it, so every mirror of the RAM
    and of the BIOS has a bank of its own */
 #define ZN_MAIN_READ \
-	{ 0x00000000, 0x003fffff, MRA32_RAM },    /* ram */ \
-	{ 0x00400000, 0x007fffff, MRA32_BANK4 },  /* ram mirror */ \
-	{ 0x1f800000, 0x1f8003ff, MRA32_BANK3 },  /* scratchpad */ \
-	{ 0x1f801000, 0x1f80100f, MRA32_RAM }, \
-	{ 0x1f801010, 0x1f801013, MRA32_NOP }, \
-	{ 0x1f801014, 0x1f801017, psx_spu_delay_r }, \
-	{ 0x1f801018, 0x1f80102f, MRA32_NOP }, \
-	{ 0x1f801040, 0x1f80104f, zn_sio_r }, \
-	{ 0x1f801050, 0x1f80105f, MRA32_NOP }, \
-	{ 0x1f801060, 0x1f80106f, MRA32_RAM }, \
-	{ 0x1f801070, 0x1f801077, psx_irq_r }, \
-	{ 0x1f801080, 0x1f8010ff, psx_dma_r }, \
-	{ 0x1f801100, 0x1f80113f, psx_counter_r }, \
-	{ 0x1f801810, 0x1f801817, psx_gpu_r }, \
-	{ 0x1f801820, 0x1f801827, psx_mdec_r }, \
-	{ 0x1f801c00, 0x1f801dff, psx_spu_r }, \
-	{ 0x1f802020, 0x1f802033, MRA32_RAM }, \
-	{ 0x1fa00000, 0x1fa003ff, zn_inputs_r }, \
-	{ 0x1fa10000, 0x1fa101ff, zn_inputs2_r }, \
-	{ 0x1fa10200, 0x1fa10203, boardconfig_r }, \
-	{ 0x1fa10300, 0x1fa10303, znsecsel_r }, \
-	{ 0x1fa30000, 0x1fa30003, MRA32_NOP }, \
-	{ 0x1fa40000, 0x1fa40003, MRA32_NOP }, \
-	{ 0x1fa60000, 0x1fa60003, MRA32_NOP }, \
-	{ 0x1faf0000, 0x1faf07ff, zn_eeprom_r }, \
-	{ 0x1fb20000, 0x1fb20007, zn_unknown_r }, \
-	{ 0x1fc00000, 0x1fc7ffff, MRA32_BANK11 }, /* bios */ \
-	{ 0x80000000, 0x803fffff, MRA32_BANK5 },  /* ram mirror */ \
-	{ 0x80400000, 0x807fffff, MRA32_BANK8 }, \
-	{ 0x9fc00000, 0x9fc7ffff, MRA32_BANK12 }, /* bios mirror */ \
-	{ 0xa0000000, 0xa03fffff, MRA32_BANK9 },  /* ram mirror */ \
-	{ 0xbfc00000, 0xbfc7ffff, MRA32_BANK7 },  /* bios mirror */
+	AM_RANGE(0x00000000, 0x003fffff) AM_READ(MRA32_RAM)    /* ram */ \
+	AM_RANGE(0x00400000, 0x007fffff) AM_READ(MRA32_BANK4)  /* ram mirror */ \
+	AM_RANGE(0x1f800000, 0x1f8003ff) AM_READ(MRA32_BANK3)  /* scratchpad */ \
+	AM_RANGE(0x1f801000, 0x1f80100f) AM_READ(MRA32_RAM) \
+	AM_RANGE(0x1f801010, 0x1f801013) AM_READ(MRA32_NOP) \
+	AM_RANGE(0x1f801014, 0x1f801017) AM_READ(psx_spu_delay_r) \
+	AM_RANGE(0x1f801018, 0x1f80102f) AM_READ(MRA32_NOP) \
+	AM_RANGE(0x1f801040, 0x1f80104f) AM_READ(zn_sio_r) \
+	AM_RANGE(0x1f801050, 0x1f80105f) AM_READ(MRA32_NOP) \
+	AM_RANGE(0x1f801060, 0x1f80106f) AM_READ(MRA32_RAM) \
+	AM_RANGE(0x1f801070, 0x1f801077) AM_READ(psx_irq_r) \
+	AM_RANGE(0x1f801080, 0x1f8010ff) AM_READ(psx_dma_r) \
+	AM_RANGE(0x1f801100, 0x1f80113f) AM_READ(psx_counter_r) \
+	AM_RANGE(0x1f801810, 0x1f801817) AM_READ(psx_gpu_r) \
+	AM_RANGE(0x1f801820, 0x1f801827) AM_READ(psx_mdec_r) \
+	AM_RANGE(0x1f801c00, 0x1f801dff) AM_READ(psx_spu_r) \
+	AM_RANGE(0x1f802020, 0x1f802033) AM_READ(MRA32_RAM) \
+	AM_RANGE(0x1fa00000, 0x1fa003ff) AM_READ(zn_inputs_r) \
+	AM_RANGE(0x1fa10000, 0x1fa101ff) AM_READ(zn_inputs2_r) \
+	AM_RANGE(0x1fa10200, 0x1fa10203) AM_READ(boardconfig_r) \
+	AM_RANGE(0x1fa10300, 0x1fa10303) AM_READ(znsecsel_r) \
+	AM_RANGE(0x1fa30000, 0x1fa30003) AM_READ(MRA32_NOP) \
+	AM_RANGE(0x1fa40000, 0x1fa40003) AM_READ(MRA32_NOP) \
+	AM_RANGE(0x1fa60000, 0x1fa60003) AM_READ(MRA32_NOP) \
+	AM_RANGE(0x1faf0000, 0x1faf07ff) AM_READ(zn_eeprom_r) \
+	AM_RANGE(0x1fb20000, 0x1fb20007) AM_READ(zn_unknown_r) \
+	AM_RANGE(0x1fc00000, 0x1fc7ffff) AM_READ(MRA32_BANK11) /* bios */ \
+	AM_RANGE(0x80000000, 0x803fffff) AM_READ(MRA32_BANK5)  /* ram mirror */ \
+	AM_RANGE(0x80400000, 0x807fffff) AM_READ(MRA32_BANK8) \
+	AM_RANGE(0x9fc00000, 0x9fc7ffff) AM_READ(MRA32_BANK12) /* bios mirror */ \
+	AM_RANGE(0xa0000000, 0xa03fffff) AM_READ(MRA32_BANK9)  /* ram mirror */ \
+	AM_RANGE(0xbfc00000, 0xbfc7ffff) AM_READ(MRA32_BANK7)  /* bios mirror */
 
 #define ZN_MAIN_WRITE \
-	{ 0x00000000, 0x003fffff, MWA32_RAM }, \
-	{ 0x00400000, 0x007fffff, MWA32_BANK4 }, \
-	{ 0x1f800000, 0x1f8003ff, MWA32_BANK3 }, \
-	{ 0x1f801000, 0x1f80100f, MWA32_RAM }, \
-	{ 0x1f801010, 0x1f801013, MWA32_NOP }, \
-	{ 0x1f801014, 0x1f801017, psx_spu_delay_w }, \
-	{ 0x1f801018, 0x1f80102f, MWA32_NOP }, \
-	{ 0x1f801040, 0x1f80104f, zn_sio_w }, \
-	{ 0x1f801050, 0x1f80105f, MWA32_NOP }, \
-	{ 0x1f801060, 0x1f80106f, MWA32_RAM }, \
-	{ 0x1f801070, 0x1f801077, psx_irq_w }, \
-	{ 0x1f801080, 0x1f8010ff, psx_dma_w }, \
-	{ 0x1f801100, 0x1f80113f, psx_counter_w }, \
-	{ 0x1f801810, 0x1f801817, psx_gpu_w }, \
-	{ 0x1f801820, 0x1f801827, psx_mdec_w }, \
-	{ 0x1f801c00, 0x1f801dff, psx_spu_w }, \
-	{ 0x1f802020, 0x1f802033, MWA32_RAM }, \
-	{ 0x1f802040, 0x1f802043, MWA32_NOP }, \
-	{ 0x1fa10300, 0x1fa10303, znsecsel_w }, \
-	{ 0x1fa20000, 0x1fa20003, zn_coin_w }, \
-	{ 0x1fa30000, 0x1fa30003, MWA32_NOP }, \
-	{ 0x1faf0000, 0x1faf07ff, zn_eeprom_w }, \
-	{ 0x1fc00000, 0x1fc7ffff, MWA32_ROM }, \
-	{ 0x80000000, 0x803fffff, MWA32_BANK5 }, \
-	{ 0x80400000, 0x807fffff, MWA32_BANK8 }, \
-	{ 0x9fc00000, 0x9fc7ffff, MWA32_ROM }, \
-	{ 0xa0000000, 0xa03fffff, MWA32_BANK9 }, \
-	{ 0xbfc00000, 0xbfc7ffff, MWA32_ROM }, \
-	{ 0xfffe0130, 0xfffe0133, MWA32_NOP },
+	AM_RANGE(0x00000000, 0x003fffff) AM_WRITE(MWA32_RAM) \
+	AM_RANGE(0x00400000, 0x007fffff) AM_WRITE(MWA32_BANK4) \
+	AM_RANGE(0x1f800000, 0x1f8003ff) AM_WRITE(MWA32_BANK3) \
+	AM_RANGE(0x1f801000, 0x1f80100f) AM_WRITE(MWA32_RAM) \
+	AM_RANGE(0x1f801010, 0x1f801013) AM_WRITE(MWA32_NOP) \
+	AM_RANGE(0x1f801014, 0x1f801017) AM_WRITE(psx_spu_delay_w) \
+	AM_RANGE(0x1f801018, 0x1f80102f) AM_WRITE(MWA32_NOP) \
+	AM_RANGE(0x1f801040, 0x1f80104f) AM_WRITE(zn_sio_w) \
+	AM_RANGE(0x1f801050, 0x1f80105f) AM_WRITE(MWA32_NOP) \
+	AM_RANGE(0x1f801060, 0x1f80106f) AM_WRITE(MWA32_RAM) \
+	AM_RANGE(0x1f801070, 0x1f801077) AM_WRITE(psx_irq_w) \
+	AM_RANGE(0x1f801080, 0x1f8010ff) AM_WRITE(psx_dma_w) \
+	AM_RANGE(0x1f801100, 0x1f80113f) AM_WRITE(psx_counter_w) \
+	AM_RANGE(0x1f801810, 0x1f801817) AM_WRITE(psx_gpu_w) \
+	AM_RANGE(0x1f801820, 0x1f801827) AM_WRITE(psx_mdec_w) \
+	AM_RANGE(0x1f801c00, 0x1f801dff) AM_WRITE(psx_spu_w) \
+	AM_RANGE(0x1f802020, 0x1f802033) AM_WRITE(MWA32_RAM) \
+	AM_RANGE(0x1f802040, 0x1f802043) AM_WRITE(MWA32_NOP) \
+	AM_RANGE(0x1fa10300, 0x1fa10303) AM_WRITE(znsecsel_w) \
+	AM_RANGE(0x1fa20000, 0x1fa20003) AM_WRITE(zn_coin_w) \
+	AM_RANGE(0x1fa30000, 0x1fa30003) AM_WRITE(MWA32_NOP) \
+	AM_RANGE(0x1faf0000, 0x1faf07ff) AM_WRITE(zn_eeprom_w) \
+	AM_RANGE(0x1fc00000, 0x1fc7ffff) AM_WRITE(MWA32_ROM) \
+	AM_RANGE(0x80000000, 0x803fffff) AM_WRITE(MWA32_BANK5) \
+	AM_RANGE(0x80400000, 0x807fffff) AM_WRITE(MWA32_BANK8) \
+	AM_RANGE(0x9fc00000, 0x9fc7ffff) AM_WRITE(MWA32_ROM) \
+	AM_RANGE(0xa0000000, 0xa03fffff) AM_WRITE(MWA32_BANK9) \
+	AM_RANGE(0xbfc00000, 0xbfc7ffff) AM_WRITE(MWA32_ROM) \
+	AM_RANGE(0xfffe0130, 0xfffe0133) AM_WRITE(MWA32_NOP)
 
 static data32_t *zn_scratchpad;
 
@@ -964,14 +963,14 @@ static void zn_board_init( void )
 {
 	zn_bank_secsel = 0;
 	zn_znmcu = 0;
-	cpu_setbank( 3, zn_scratchpad );
-	cpu_setbank( 4, memory_region( REGION_CPU1 ) );
-	cpu_setbank( 5, memory_region( REGION_CPU1 ) );
-	cpu_setbank( 8, memory_region( REGION_CPU1 ) );
-	cpu_setbank( 9, memory_region( REGION_CPU1 ) );
-	cpu_setbank( 7, memory_region( REGION_USER3 ) );
-	cpu_setbank( 11, memory_region( REGION_USER3 ) );
-	cpu_setbank( 12, memory_region( REGION_USER3 ) );
+	memory_set_bankptr( 3, zn_scratchpad );
+	memory_set_bankptr( 4, memory_region( REGION_CPU1 ) );
+	memory_set_bankptr( 5, memory_region( REGION_CPU1 ) );
+	memory_set_bankptr( 8, memory_region( REGION_CPU1 ) );
+	memory_set_bankptr( 9, memory_region( REGION_CPU1 ) );
+	memory_set_bankptr( 7, memory_region( REGION_USER3 ) );
+	memory_set_bankptr( 11, memory_region( REGION_USER3 ) );
+	memory_set_bankptr( 12, memory_region( REGION_USER3 ) );
 
 	znsec_init( 0, NULL );
 	znsec_init( 1, NULL );
@@ -1041,12 +1040,10 @@ static UINT32 capcom_bank;
 static void capcom_bank_update( void )
 {
 	UINT32 n_len = memory_region_length( REGION_USER1 );
-	UINT32 n_offs = 0x400000 + capcom_bank * 0x400000;
 	if( n_len <= 0x400000 )
-		n_offs = 0;
-	else if( n_offs + 0x400000 > n_len )
-		n_offs = 0x400000 + ( n_offs - 0x400000 ) % ( n_len - 0x400000 );
-	cpu_setbank( 2, memory_region( REGION_USER1 ) + n_offs );
+		memory_set_bank( 2, 0 );
+	else
+		memory_set_bank( 2, capcom_bank % ( ( n_len - 0x400000 ) / 0x400000 ) );
 }
 
 static WRITE32_HANDLER( capcom_bank_w )
@@ -1067,25 +1064,21 @@ static READ32_HANDLER( capcom_kickharness_r )
 static WRITE32_HANDLER( capcom_qsound_w )
 {
 	soundlatch_w( 0, data & 0xff );
-	cpu_set_irq_line( 1, IRQ_LINE_NMI, PULSE_LINE );
+	cpunum_set_input_line( 1, INPUT_LINE_NMI, PULSE_LINE );
 }
 
-static MEMORY_READ32_START( capcom_zn_readmem )
+static ADDRESS_MAP_START( capcom_zn_map, ADDRESS_SPACE_PROGRAM, 32 )
 	ZN_MAIN_READ
-	{ 0x1f000000, 0x1f3fffff, MRA32_BANK1 },  /* fixed game rom */
-	{ 0x1f400000, 0x1f7fffff, MRA32_BANK2 },  /* banked game rom */
-	{ 0x1fb40010, 0x1fb40013, capcom_kickharness_r },
-	{ 0x1fb40020, 0x1fb40023, capcom_kickharness_r },
-	{ 0x1fb80000, 0x1fbfffff, MRA32_BANK6 },  /* country rom */
-MEMORY_END
-
-static MEMORY_WRITE32_START( capcom_zn_writemem )
 	ZN_MAIN_WRITE
-	{ 0x1f000000, 0x1f7fffff, MWA32_ROM },
-	{ 0x1fb00000, 0x1fb00003, capcom_bank_w },
-	{ 0x1fb60000, 0x1fb60003, capcom_qsound_w },
-	{ 0x1fb80000, 0x1fbfffff, MWA32_ROM },
-MEMORY_END
+	AM_RANGE(0x1f000000, 0x1f3fffff) AM_READ(MRA32_BANK1)  /* fixed game rom */
+	AM_RANGE(0x1f000000, 0x1f7fffff) AM_WRITE(MWA32_ROM)
+	AM_RANGE(0x1f400000, 0x1f7fffff) AM_READ(MRA32_BANK2)  /* banked game rom */
+	AM_RANGE(0x1fb00000, 0x1fb00003) AM_WRITE(capcom_bank_w)
+	AM_RANGE(0x1fb40010, 0x1fb40013) AM_READ(capcom_kickharness_r)
+	AM_RANGE(0x1fb40020, 0x1fb40023) AM_READ(capcom_kickharness_r)
+	AM_RANGE(0x1fb60000, 0x1fb60003) AM_WRITE(capcom_qsound_w)
+	AM_RANGE(0x1fb80000, 0x1fbfffff) AM_READWRITE(MRA32_BANK6, MWA32_ROM)	/* country rom */
+ADDRESS_MAP_END
 
 /* the 250Hz interrupt of the Z80 (measured on CPS2): one of every 6
    slots of 1/1500s, so that its phase is a counter in the save state */
@@ -1096,7 +1089,7 @@ static INTERRUPT_GEN( capcom_qsound_interrupt )
 	if( ++capcom_qsound_slot >= 6 )
 	{
 		capcom_qsound_slot = 0;
-		cpu_set_irq_line( 1, 0, HOLD_LINE );
+		cpunum_set_input_line( 1, 0, HOLD_LINE );
 	}
 }
 
@@ -1115,8 +1108,13 @@ static DRIVER_INIT( capcom_zn )
 	zn_coin_tecmo = 0;
 	zn_eeprom_default = 0;
 
-	cpu_setbank( 1, memory_region( REGION_USER1 ) );
-	cpu_setbank( 6, memory_region( REGION_USER2 ) );
+	memory_set_bankptr( 1, memory_region( REGION_USER1 ) );
+	memory_set_bankptr( 6, memory_region( REGION_USER2 ) );
+	if( memory_region_length( REGION_USER1 ) <= 0x400000 )
+		memory_configure_bank( 2, 0, 1, memory_region( REGION_USER1 ), 0 );
+	else
+		memory_configure_bank( 2, 0, ( memory_region_length( REGION_USER1 ) - 0x400000 ) / 0x400000, memory_region( REGION_USER1 ) + 0x400000, 0x400000 );
+	memory_configure_bank( 10, 0, 16, memory_region( REGION_CPU2 ) + 0x10000, 0x4000 );
 
 	zn_board_init();
 	znsec_init( 0, memory_region( REGION_USER4 ) );	/* CP01 / CP10 */
@@ -1155,13 +1153,13 @@ static struct QSound_interface capcom_qsound_interface =
 /* ZN-1, 1MB VRAM (COH-1000C) */
 static MACHINE_DRIVER_START( coh1000c )
 	MDRV_CPU_ADD_TAG( "main", PSXCPU, 33868800 / 2 )	/* CXD8530CQ, 67.7376MHz XTAL; as System 11 */
-	MDRV_CPU_MEMORY( capcom_zn_readmem, capcom_zn_writemem )
+	MDRV_CPU_PROGRAM_MAP( capcom_zn_map, 0)
 	MDRV_CPU_VBLANK_INT( psx_vblank, 1 )
 
 	MDRV_CPU_ADD( Z80, 8000000 )	/* 8MHz ?? */
 	MDRV_CPU_FLAGS( CPU_AUDIO_CPU )
-	MDRV_CPU_MEMORY( qsound_readmem, qsound_writemem )
-	MDRV_CPU_PORTS( qsound_readport, 0 )
+	MDRV_CPU_PROGRAM_MAP( qsound_map, 0)
+	MDRV_CPU_IO_MAP( qsound_portmap, 0 )
 	MDRV_CPU_VBLANK_INT( capcom_qsound_interrupt, 25 )	/* 1500Hz slots, 250Hz */
 
 	MDRV_FRAMES_PER_SECOND( 60 )
@@ -1220,7 +1218,7 @@ static DRIVER_INIT( coh3002c )
 static DRIVER_INIT( glpracr )
 {
 	init_coh1000c();
-	timer_suspendcpu( 1, 1, SUSPEND_REASON_DISABLE );
+	cpunum_suspend(1, SUSPEND_REASON_DISABLE, 1);
 }
 
 /***************************************************************************
@@ -1249,7 +1247,15 @@ static void tecmo_bank_update( void )
 		n_banks = 1;
 	if( n_bank >= n_banks )
 		n_bank %= n_banks;
-	cpu_setbank( 1, memory_region( REGION_USER1 ) + n_bank * 0x800000 );
+	memory_set_bank( 1, n_bank );
+}
+
+static void tecmo_bank_configure( void )
+{
+	UINT32 n_banks = memory_region_length( REGION_USER1 ) / 0x800000;
+	if( n_banks == 0 )
+		n_banks = 1;
+	memory_configure_bank( 1, 0, n_banks, memory_region( REGION_USER1 ), 0x800000 );
 }
 
 static WRITE32_HANDLER( tecmo_bank_w )	/* byte at 0x1fb00006 */
@@ -1261,16 +1267,12 @@ static WRITE32_HANDLER( tecmo_bank_w )	/* byte at 0x1fb00006 */
 	}
 }
 
-static MEMORY_READ32_START( tecmo_zn_readmem )
+static ADDRESS_MAP_START( tecmo_zn_map, ADDRESS_SPACE_PROGRAM, 32 )
 	ZN_MAIN_READ
-	{ 0x1f000000, 0x1f7fffff, MRA32_BANK1 },  /* banked game rom */
-MEMORY_END
-
-static MEMORY_WRITE32_START( tecmo_zn_writemem )
 	ZN_MAIN_WRITE
-	{ 0x1f000000, 0x1f7fffff, MWA32_ROM },
-	{ 0x1fb00004, 0x1fb00007, tecmo_bank_w },
-MEMORY_END
+	AM_RANGE(0x1f000000, 0x1f7fffff) AM_READWRITE(MRA32_BANK1, MWA32_ROM)	/* banked game rom */
+	AM_RANGE(0x1fb00004, 0x1fb00007) AM_WRITE(tecmo_bank_w)
+ADDRESS_MAP_END
 
 /* Cool Boarders Arcade Jam sound board */
 
@@ -1318,62 +1320,47 @@ static WRITE32_HANDLER( cbaj_sound_main_w )
 		cbaj_fifo_write( 0, data & 0xff );
 }
 
-static MEMORY_READ32_START( cbaj_readmem )
+static ADDRESS_MAP_START( cbaj_map, ADDRESS_SPACE_PROGRAM, 32 )
 	ZN_MAIN_READ
-	{ 0x1f000000, 0x1f7fffff, MRA32_BANK1 },  /* banked game rom */
-	{ 0x1fb00000, 0x1fb00003, cbaj_sound_main_r },
-MEMORY_END
-
-static MEMORY_WRITE32_START( cbaj_writemem )
 	ZN_MAIN_WRITE
-	{ 0x1f000000, 0x1f7fffff, MWA32_ROM },
-	{ 0x1fb00000, 0x1fb00003, cbaj_sound_main_w },
-	{ 0x1fb00004, 0x1fb00007, tecmo_bank_w },
-MEMORY_END
+	AM_RANGE(0x1f000000, 0x1f7fffff) AM_READWRITE(MRA32_BANK1, MWA32_ROM)	/* banked game rom */
+	AM_RANGE(0x1fb00000, 0x1fb00003) AM_READWRITE(cbaj_sound_main_r, cbaj_sound_main_w)
+	AM_RANGE(0x1fb00004, 0x1fb00007) AM_WRITE(tecmo_bank_w)
+ADDRESS_MAP_END
 
-static READ_HANDLER( cbaj_z80_fifo_r )
+static READ8_HANDLER( cbaj_z80_fifo_r )
 {
 	return cbaj_fifo_read( 0 );
 }
 
-static WRITE_HANDLER( cbaj_z80_fifo_w )
+static WRITE8_HANDLER( cbaj_z80_fifo_w )
 {
 	cbaj_fifo_write( 1, data );
 }
 
-static READ_HANDLER( cbaj_z80_status_r )
+static READ8_HANDLER( cbaj_z80_status_r )
 {
 	/* d1: data from the main CPU */
 	return cbaj_fifo[ 0 ].count != 0 ? 0x02 : 0x00;
 }
 
-static READ_HANDLER( cbaj_ymz280b_ext_r )
+static READ8_HANDLER( cbaj_ymz280b_ext_r )
 {
 	return 0xff;
 }
 
-static MEMORY_READ_START( cbaj_z80_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xffff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( cbaj_z80_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0xffff) AM_RAM
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( cbaj_z80_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0xffff, MWA_RAM },
-MEMORY_END
-
-static PORT_READ_START( cbaj_z80_readport )
-	{ 0x84, 0x84, cbaj_ymz280b_ext_r },
-	{ 0x85, 0x85, YMZ280B_status_0_r },
-	{ 0x90, 0x90, cbaj_z80_fifo_r },
-	{ 0x91, 0x91, cbaj_z80_status_r },
-PORT_END
-
-static PORT_WRITE_START( cbaj_z80_writeport )
-	{ 0x84, 0x84, YMZ280B_register_0_w },
-	{ 0x85, 0x85, YMZ280B_data_0_w },
-	{ 0x90, 0x90, cbaj_z80_fifo_w },
-PORT_END
+static ADDRESS_MAP_START( cbaj_z80_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x84, 0x84) AM_READWRITE(cbaj_ymz280b_ext_r, YMZ280B_register_0_w)
+	AM_RANGE(0x85, 0x85) AM_READWRITE(YMZ280B_status_0_r, YMZ280B_data_0_w)
+	AM_RANGE(0x90, 0x90) AM_READWRITE(cbaj_z80_fifo_r, cbaj_z80_fifo_w)
+	AM_RANGE(0x91, 0x91) AM_READ(cbaj_z80_status_r)
+ADDRESS_MAP_END
 
 static struct YMZ280Binterface cbaj_ymz280b_interface =
 {
@@ -1420,6 +1407,7 @@ static DRIVER_INIT( coh1002m )
 static MACHINE_INIT( tecmo_zn )
 {
 	tecmo_bank = 0;
+	tecmo_bank_configure();
 	tecmo_bank_update();
 	memset( cbaj_fifo, 0, sizeof( cbaj_fifo ) );
 	zn_board_reset();
@@ -1428,7 +1416,7 @@ static MACHINE_INIT( tecmo_zn )
 /* ZN-1, 2MB VRAM (COH-1002M) */
 static MACHINE_DRIVER_START( coh1002m )
 	MDRV_CPU_ADD_TAG( "main", PSXCPU, 33868800 / 2 )	/* CXD8530CQ, 67.7376MHz XTAL; as System 11 */
-	MDRV_CPU_MEMORY( tecmo_zn_readmem, tecmo_zn_writemem )
+	MDRV_CPU_PROGRAM_MAP( tecmo_zn_map, 0)
 	MDRV_CPU_VBLANK_INT( psx_vblank, 1 )
 
 	MDRV_FRAMES_PER_SECOND( 60 )
@@ -1454,12 +1442,12 @@ MACHINE_DRIVER_END
 static MACHINE_DRIVER_START( cbaj )
 	MDRV_IMPORT_FROM( coh1002m )
 	MDRV_CPU_MODIFY( "main" )
-	MDRV_CPU_MEMORY( cbaj_readmem, cbaj_writemem )
+	MDRV_CPU_PROGRAM_MAP( cbaj_map, 0)
 
 	MDRV_CPU_ADD( Z80, 32000000 / 8 )
 	MDRV_CPU_FLAGS( CPU_AUDIO_CPU )
-	MDRV_CPU_MEMORY( cbaj_z80_readmem, cbaj_z80_writemem )
-	MDRV_CPU_PORTS( cbaj_z80_readport, cbaj_z80_writeport )
+	MDRV_CPU_PROGRAM_MAP( cbaj_z80_map, 0)
+	MDRV_CPU_IO_MAP( cbaj_z80_portmap, 0)
 
 	MDRV_INTERLEAVE( 100 )	/* 6000Hz in MAME */
 
@@ -1503,18 +1491,13 @@ static WRITE32_HANDLER( taito_fx1a_tc0140syt_w )
 		taitosound_comm_w( 0, ( data >> 16 ) & 0xff );
 }
 
-static MEMORY_READ32_START( taito_fx1a_readmem )
+static ADDRESS_MAP_START( taito_fx1a_map, ADDRESS_SPACE_PROGRAM, 32 )
 	ZN_MAIN_READ
-	{ 0x1f000000, 0x1f7fffff, MRA32_BANK1 },  /* banked game rom */
-	{ 0x1fb80000, 0x1fb80003, taito_fx1a_tc0140syt_r },
-MEMORY_END
-
-static MEMORY_WRITE32_START( taito_fx1a_writemem )
 	ZN_MAIN_WRITE
-	{ 0x1f000000, 0x1f7fffff, MWA32_ROM },
-	{ 0x1fb40000, 0x1fb40003, taito_fx1_bank_w },
-	{ 0x1fb80000, 0x1fb80003, taito_fx1a_tc0140syt_w },
-MEMORY_END
+	AM_RANGE(0x1f000000, 0x1f7fffff) AM_READWRITE(MRA32_BANK1, MWA32_ROM)	/* banked game rom */
+	AM_RANGE(0x1fb40000, 0x1fb40003) AM_WRITE(taito_fx1_bank_w)
+	AM_RANGE(0x1fb80000, 0x1fb80003) AM_READWRITE(taito_fx1a_tc0140syt_r, taito_fx1a_tc0140syt_w)
+ADDRESS_MAP_END
 
 /* the Z80 program is at 0x10000 in REGION_CPU2 (its first 16KB copied to
    0x0000 at init): 16KB fixed, then 8 banks of 16KB at 0x4000 */
@@ -1522,45 +1505,35 @@ static UINT8 taito_fx1a_soundbank;
 
 static void taito_fx1a_soundbank_update( void )
 {
-	cpu_setbank( 10, memory_region( REGION_CPU2 ) + 0x10000 + ( taito_fx1a_soundbank & 7 ) * 0x4000 );
+	memory_set_bank( 10, taito_fx1a_soundbank & 7 );
 }
 
-static WRITE_HANDLER( taito_fx1a_soundbank_w )
+static WRITE8_HANDLER( taito_fx1a_soundbank_w )
 {
 	taito_fx1a_soundbank = data & 7;
 	taito_fx1a_soundbank_update();
 }
 
-static MEMORY_READ_START( taito_fx1a_sound_readmem )
-	{ 0x0000, 0x3fff, MRA_ROM },
-	{ 0x4000, 0x7fff, MRA_BANK10 },
-	{ 0xc000, 0xdfff, MRA_RAM },
-	{ 0xe000, 0xe000, YM2610_status_port_0_A_r },
-	{ 0xe001, 0xe001, YM2610_read_port_0_r },
-	{ 0xe002, 0xe002, YM2610_status_port_0_B_r },
-	{ 0xe200, 0xe200, MRA_NOP },
-	{ 0xe201, 0xe201, taitosound_slave_comm_r },
-	{ 0xee00, 0xee00, MRA_NOP },
-MEMORY_END
-
-static MEMORY_WRITE_START( taito_fx1a_sound_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0xc000, 0xdfff, MWA_RAM },
-	{ 0xe000, 0xe000, YM2610_control_port_0_A_w },
-	{ 0xe001, 0xe001, YM2610_data_port_0_A_w },
-	{ 0xe002, 0xe002, YM2610_control_port_0_B_w },
-	{ 0xe003, 0xe003, YM2610_data_port_0_B_w },
-	{ 0xe200, 0xe200, taitosound_slave_port_w },
-	{ 0xe201, 0xe201, taitosound_slave_comm_w },
-	{ 0xe400, 0xe403, MWA_NOP },	/* pan */
-	{ 0xee00, 0xee00, MWA_NOP },	/* ? */
-	{ 0xf000, 0xf000, MWA_NOP },	/* ? */
-	{ 0xf200, 0xf200, taito_fx1a_soundbank_w },
-MEMORY_END
+static ADDRESS_MAP_START( taito_fx1a_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x3fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0x7fff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x4000, 0x7fff) AM_READ(MRA8_BANK10)
+	AM_RANGE(0xc000, 0xdfff) AM_RAM
+	AM_RANGE(0xe000, 0xe000) AM_READWRITE(YM2610_status_port_0_A_r, YM2610_control_port_0_A_w)
+	AM_RANGE(0xe001, 0xe001) AM_READWRITE(YM2610_read_port_0_r, YM2610_data_port_0_A_w)
+	AM_RANGE(0xe002, 0xe002) AM_READWRITE(YM2610_status_port_0_B_r, YM2610_control_port_0_B_w)
+	AM_RANGE(0xe003, 0xe003) AM_WRITE(YM2610_data_port_0_B_w)
+	AM_RANGE(0xe200, 0xe200) AM_READWRITE(MRA8_NOP, taitosound_slave_port_w)
+	AM_RANGE(0xe201, 0xe201) AM_READWRITE(taitosound_slave_comm_r, taitosound_slave_comm_w)
+	AM_RANGE(0xe400, 0xe403) AM_WRITE(MWA8_NOP)	/* pan */
+	AM_RANGE(0xee00, 0xee00) AM_NOP	/* ? */
+	AM_RANGE(0xf000, 0xf000) AM_WRITE(MWA8_NOP)	/* ? */
+	AM_RANGE(0xf200, 0xf200) AM_WRITE(taito_fx1a_soundbank_w)
+ADDRESS_MAP_END
 
 static void taito_fx1a_ym_irq( int irq )
 {
-	cpu_set_irq_line( 1, 0, irq ? ASSERT_LINE : CLEAR_LINE );
+	cpunum_set_input_line( 1, 0, irq ? ASSERT_LINE : CLEAR_LINE );
 }
 
 static struct YM2610interface taito_fx1a_ym2610b_interface =
@@ -1601,6 +1574,7 @@ static DRIVER_INIT( coh1000ta )
 
 	/* the fixed 16KB of the Z80 program */
 	memcpy( memory_region( REGION_CPU2 ), memory_region( REGION_CPU2 ) + 0x10000, 0x4000 );
+	memory_configure_bank( 10, 0, 8, memory_region( REGION_CPU2 ) + 0x10000, 0x4000 );
 
 	state_save_register_UINT32( "zn", 0, "taito_bank", &tecmo_bank, 1 );
 	state_save_register_UINT8( "zn", 0, "taito_soundbank", &taito_fx1a_soundbank, 1 );
@@ -1613,6 +1587,7 @@ static DRIVER_INIT( coh1000ta )
 static MACHINE_INIT( taito_fx1a )
 {
 	tecmo_bank = 0;
+	tecmo_bank_configure();
 	tecmo_bank_update();
 	taito_fx1a_soundbank = 1;
 	taito_fx1a_soundbank_update();
@@ -1623,12 +1598,12 @@ static MACHINE_INIT( taito_fx1a )
 /* ZN-1, 1MB VRAM (COH-1000T), FX-1A sound */
 static MACHINE_DRIVER_START( coh1000ta )
 	MDRV_CPU_ADD_TAG( "main", PSXCPU, 33868800 / 2 )	/* CXD8530CQ, 67.7376MHz XTAL; as System 11 */
-	MDRV_CPU_MEMORY( taito_fx1a_readmem, taito_fx1a_writemem )
+	MDRV_CPU_PROGRAM_MAP( taito_fx1a_map, 0)
 	MDRV_CPU_VBLANK_INT( psx_vblank, 1 )
 
 	MDRV_CPU_ADD( Z80, 16000000 / 4 )
 	MDRV_CPU_FLAGS( CPU_AUDIO_CPU )
-	MDRV_CPU_MEMORY( taito_fx1a_sound_readmem, taito_fx1a_sound_writemem )
+	MDRV_CPU_PROGRAM_MAP( taito_fx1a_sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND( 60 )
 	MDRV_VBLANK_DURATION( 0 )
@@ -1686,23 +1661,17 @@ static struct PSXSPUinterface taito_fx1b_spu_interface =
 	30
 };
 
-static MEMORY_READ32_START( taito_fx1b_readmem )
+static ADDRESS_MAP_START( taito_fx1b_map, ADDRESS_SPACE_PROGRAM, 32 )
 	ZN_MAIN_READ
-	{ 0x1f000000, 0x1f7fffff, MRA32_BANK1 },  /* banked game rom */
-	{ 0x1fb00000, 0x1fb003ff, taito_fx1b_fram_r },
-	{ 0x1fbc0000, 0x1fbc0003, taitozoom_sound_irq_r },
-	{ 0x1fbe0000, 0x1fbe01ff, taitozoom_shared_r },
-MEMORY_END
-
-static MEMORY_WRITE32_START( taito_fx1b_writemem )
 	ZN_MAIN_WRITE
-	{ 0x1f000000, 0x1f7fffff, MWA32_ROM },
-	{ 0x1fb00000, 0x1fb003ff, taito_fx1b_fram_w },
-	{ 0x1fb40000, 0x1fb40003, taito_fx1_bank_w },
-	{ 0x1fb80000, 0x1fb80003, taitozoom_reg_w },
-	{ 0x1fba0000, 0x1fba0003, taitozoom_sound_irq_w },
-	{ 0x1fbe0000, 0x1fbe01ff, taitozoom_shared_w },
-MEMORY_END
+	AM_RANGE(0x1f000000, 0x1f7fffff) AM_READWRITE(MRA32_BANK1, MWA32_ROM)	/* banked game rom */
+	AM_RANGE(0x1fb00000, 0x1fb003ff) AM_READWRITE(taito_fx1b_fram_r, taito_fx1b_fram_w)
+	AM_RANGE(0x1fb40000, 0x1fb40003) AM_WRITE(taito_fx1_bank_w)
+	AM_RANGE(0x1fb80000, 0x1fb80003) AM_WRITE(taitozoom_reg_w)
+	AM_RANGE(0x1fba0000, 0x1fba0003) AM_WRITE(taitozoom_sound_irq_w)
+	AM_RANGE(0x1fbc0000, 0x1fbc0003) AM_READ(taitozoom_sound_irq_r)
+	AM_RANGE(0x1fbe0000, 0x1fbe01ff) AM_READWRITE(taitozoom_shared_r, taitozoom_shared_w)
+ADDRESS_MAP_END
 
 static NVRAM_HANDLER( taito_fx1b )
 {
@@ -1755,6 +1724,7 @@ static DRIVER_INIT( coh1002tb )
 static MACHINE_INIT( taito_fx1b )
 {
 	tecmo_bank = 0;
+	tecmo_bank_configure();
 	tecmo_bank_update();
 	taitozoom_reset();
 	zn_board_reset();
@@ -1763,12 +1733,12 @@ static MACHINE_INIT( taito_fx1b )
 /* ZN-1, 1MB VRAM (COH-1000T), FX-1B (Taito Zoom) sound */
 static MACHINE_DRIVER_START( coh1000tb )
 	MDRV_CPU_ADD_TAG( "main", PSXCPU, 33868800 / 2 )	/* CXD8530CQ, 67.7376MHz XTAL; as System 11 */
-	MDRV_CPU_MEMORY( taito_fx1b_readmem, taito_fx1b_writemem )
+	MDRV_CPU_PROGRAM_MAP( taito_fx1b_map, 0)
 	MDRV_CPU_VBLANK_INT( psx_vblank, 1 )
 
 	MDRV_CPU_ADD( MN10200, 25000000 / 2 / 2 )	/* MN1020012A, 12.5MHz, internal / 2 */
 	MDRV_CPU_FLAGS( CPU_AUDIO_CPU )
-	MDRV_CPU_MEMORY( taitozoom_mn_readmem, taitozoom_mn_writemem )
+	MDRV_CPU_PROGRAM_MAP( taitozoom_mn_map, 0 )
 
 	MDRV_FRAMES_PER_SECOND( 60 )
 	MDRV_VBLANK_DURATION( 0 )
@@ -1996,7 +1966,7 @@ static void gnet_zoom_reset_line( int state )
 	if( state != gnet_zoom_reset )
 	{
 		gnet_zoom_reset = state;
-		cpunum_set_reset_line( 1, state ? ASSERT_LINE : CLEAR_LINE );
+		cpunum_set_input_line(1, INPUT_LINE_RESET, state ? ASSERT_LINE : CLEAR_LINE);
 	}
 }
 
@@ -2104,33 +2074,23 @@ static READ32_HANDLER( gnet_zn2_spu_hack_r )
 	return gnet_zn2_spu_hack;
 }
 
-static MEMORY_READ32_START( taitogn_readmem )
-	{ 0x1f000000, 0x1f7fffff, gnet_flashbank_r },
-	{ 0x1fa60000, 0x1fa60003, gnet_zn2_spu_hack_r },
-	{ 0x1f801020, 0x1f801023, MRA32_RAM },	/* COM_DELAY: the BIOS reads it back */
-	{ 0x1fa10100, 0x1fa10103, gnet_p4_r },
-	{ 0x1fa30000, 0x1fa30003, gnet_control3_r },
-	{ 0x1fb00000, 0x1fb0ffff, gnet_rf5c296_io_r },
-	{ 0x1fb40000, 0x1fb40003, gnet_control_r },
-	{ 0x1fb70000, 0x1fb70003, gnet_1fb70000_r },
-	{ 0x1fbc0000, 0x1fbc0003, taitozoom_sound_irq_r },
-	{ 0x1fbe0000, 0x1fbe01ff, taitozoom_shared_r },
+static ADDRESS_MAP_START( taitogn_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x1f000000, 0x1f7fffff) AM_READWRITE(gnet_flashbank_r, gnet_flashbank_w)
+	AM_RANGE(0x1fa60000, 0x1fa60003) AM_READ(gnet_zn2_spu_hack_r)
+	AM_RANGE(0x1f801020, 0x1f801023) AM_READWRITE(MRA32_RAM, MWA32_RAM)	/* COM_DELAY: the BIOS reads it back */
+	AM_RANGE(0x1fa10100, 0x1fa10103) AM_READ(gnet_p4_r)
+	AM_RANGE(0x1fa30000, 0x1fa30003) AM_READWRITE(gnet_control3_r, gnet_control3_w)
+	AM_RANGE(0x1fb00000, 0x1fb0ffff) AM_READWRITE(gnet_rf5c296_io_r, gnet_rf5c296_io_w)
+	AM_RANGE(0x1fb40000, 0x1fb40003) AM_READWRITE(gnet_control_r, gnet_control_w)
+	AM_RANGE(0x1fb60000, 0x1fb60003) AM_WRITE(gnet_control2_w)
+	AM_RANGE(0x1fb70000, 0x1fb70003) AM_READWRITE(gnet_1fb70000_r, MWA32_NOP)	/* 0 or 1 all the time */
+	AM_RANGE(0x1fb80000, 0x1fb80003) AM_WRITE(taitozoom_reg_w)
+	AM_RANGE(0x1fba0000, 0x1fba0003) AM_WRITE(taitozoom_sound_irq_w)
+	AM_RANGE(0x1fbc0000, 0x1fbc0003) AM_READ(taitozoom_sound_irq_r)
+	AM_RANGE(0x1fbe0000, 0x1fbe01ff) AM_READWRITE(taitozoom_shared_r, taitozoom_shared_w)
 	ZN_MAIN_READ
-MEMORY_END
-
-static MEMORY_WRITE32_START( taitogn_writemem )
-	{ 0x1f000000, 0x1f7fffff, gnet_flashbank_w },
-	{ 0x1f801020, 0x1f801023, MWA32_RAM },
-	{ 0x1fa30000, 0x1fa30003, gnet_control3_w },
-	{ 0x1fb00000, 0x1fb0ffff, gnet_rf5c296_io_w },
-	{ 0x1fb40000, 0x1fb40003, gnet_control_w },
-	{ 0x1fb60000, 0x1fb60003, gnet_control2_w },
-	{ 0x1fb70000, 0x1fb70003, MWA32_NOP },	/* 0 or 1 all the time */
-	{ 0x1fb80000, 0x1fb80003, taitozoom_reg_w },
-	{ 0x1fba0000, 0x1fba0003, taitozoom_sound_irq_w },
-	{ 0x1fbe0000, 0x1fbe01ff, taitozoom_shared_w },
 	ZN_MAIN_WRITE
-MEMORY_END
+ADDRESS_MAP_END
 
 /* the flashes as MAME starts them: U30 from the ROM, the others erased */
 static void gnet_flash_default( void )
@@ -2255,7 +2215,7 @@ static MACHINE_INIT( taitogn )
 	taitozoom_reset();
 	/* the sound CPU is held in reset: no valid program at start */
 	gnet_zoom_reset = 1;
-	cpunum_set_reset_line( 1, ASSERT_LINE );
+	cpunum_set_input_line(1, INPUT_LINE_RESET, ASSERT_LINE);
 	ataflash_reset();
 	znmcu_reset();
 	zn_board_reset();
@@ -2266,12 +2226,12 @@ static MACHINE_INIT( taitogn )
 /* ZN-2, Taito G-NET */
 static MACHINE_DRIVER_START( coh3002t )
 	MDRV_CPU_ADD_TAG( "main", PSXCPU, 100000000 / 4 )	/* CXD8661R, 100MHz XTAL; as COH-3002C */
-	MDRV_CPU_MEMORY( taitogn_readmem, taitogn_writemem )
+	MDRV_CPU_PROGRAM_MAP( taitogn_map, 0)
 	MDRV_CPU_VBLANK_INT( psx_vblank, 1 )
 
 	MDRV_CPU_ADD( MN10200, 25000000 / 2 / 2 )	/* MN1020012A, 12.5MHz, internal / 2 */
 	MDRV_CPU_FLAGS( CPU_AUDIO_CPU )
-	MDRV_CPU_MEMORY( taitozoom_mn_readmem, taitozoom_mn_writemem )
+	MDRV_CPU_PROGRAM_MAP( taitozoom_mn_map, 0 )
 
 	MDRV_FRAMES_PER_SECOND( 60 )
 	MDRV_VBLANK_DURATION( 0 )
@@ -2323,20 +2283,16 @@ static WRITE32_HANDLER( raizing_soundlatch_w )	/* byte at 0x1fb00000 */
 static WRITE32_HANDLER( raizing_sound_irq_w )	/* byte at 0x1fb00004 */
 {
 	if( ACCESSING_LSB32 )
-		cpu_set_irq_line( 1, 2, HOLD_LINE );
+		cpunum_set_input_line( 1, 2, HOLD_LINE );
 }
 
-static MEMORY_READ32_START( raizing_zn_readmem )
+static ADDRESS_MAP_START( raizing_zn_map, ADDRESS_SPACE_PROGRAM, 32 )
 	ZN_MAIN_READ
-	{ 0x1f000000, 0x1f7fffff, MRA32_BANK1 },  /* banked game rom */
-MEMORY_END
-
-static MEMORY_WRITE32_START( raizing_zn_writemem )
 	ZN_MAIN_WRITE
-	{ 0x1f000000, 0x1f7fffff, MWA32_ROM },
-	{ 0x1fb00000, 0x1fb00003, raizing_soundlatch_w },
-	{ 0x1fb00004, 0x1fb00007, raizing_sound_irq_w },
-MEMORY_END
+	AM_RANGE(0x1f000000, 0x1f7fffff) AM_READWRITE(MRA32_BANK1, MWA32_ROM)	/* banked game rom */
+	AM_RANGE(0x1fb00000, 0x1fb00003) AM_WRITE(raizing_soundlatch_w)
+	AM_RANGE(0x1fb00004, 0x1fb00007) AM_WRITE(raizing_sound_irq_w)
+ADDRESS_MAP_END
 
 /* the YMF271 on the low byte of each word */
 static READ16_HANDLER( raizing_ymf271_r )
@@ -2355,19 +2311,13 @@ static READ16_HANDLER( raizing_soundlatch_r )
 	return soundlatch_r( 0 );
 }
 
-static MEMORY_READ16_START( raizing_sound_readmem )
-	{ 0x000000, 0x07ffff, MRA16_ROM },
-	{ 0x080000, 0x0fffff, MRA16_RAM },
-	{ 0x100000, 0x10001f, raizing_ymf271_r },
-	{ 0x180008, 0x180009, raizing_soundlatch_r },
-MEMORY_END
-
-static MEMORY_WRITE16_START( raizing_sound_writemem )
-	{ 0x000000, 0x07ffff, MWA16_NOP },
-	{ 0x080000, 0x0fffff, MWA16_RAM },
-	{ 0x100000, 0x10001f, raizing_ymf271_w },
-	{ 0x100020, 0xffffff, MWA16_NOP },
-MEMORY_END
+static ADDRESS_MAP_START( raizing_sound_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_NOP)
+	AM_RANGE(0x080000, 0x0fffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x100000, 0x10001f) AM_READWRITE(raizing_ymf271_r, raizing_ymf271_w)
+	AM_RANGE(0x100020, 0xffffff) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0x180008, 0x180009) AM_READ(raizing_soundlatch_r)
+ADDRESS_MAP_END
 
 static struct YMF271interface raizing_ymf271_interface =
 {
@@ -2413,6 +2363,7 @@ static DRIVER_INIT( coh1002e )
 static MACHINE_INIT( raizing_zn )
 {
 	tecmo_bank = 0;
+	tecmo_bank_configure();
 	tecmo_bank_update();
 	zn_board_reset();
 }
@@ -2420,12 +2371,12 @@ static MACHINE_INIT( raizing_zn )
 /* ZN-1, 2MB VRAM (COH-1002E), 68000 + YMF271 sound */
 static MACHINE_DRIVER_START( coh1002e )
 	MDRV_CPU_ADD_TAG( "main", PSXCPU, 33868800 / 2 )	/* CXD8530CQ, 67.7376MHz XTAL; as System 11 */
-	MDRV_CPU_MEMORY( raizing_zn_readmem, raizing_zn_writemem )
+	MDRV_CPU_PROGRAM_MAP( raizing_zn_map, 0)
 	MDRV_CPU_VBLANK_INT( psx_vblank, 1 )
 
 	MDRV_CPU_ADD_TAG( "raizing_sound", M68000, 12000000 )
 	MDRV_CPU_FLAGS( CPU_AUDIO_CPU )
-	MDRV_CPU_MEMORY( raizing_sound_readmem, raizing_sound_writemem )
+	MDRV_CPU_PROGRAM_MAP( raizing_sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND( 60 )
 	MDRV_VBLANK_DURATION( 0 )
@@ -2453,16 +2404,17 @@ MACHINE_DRIVER_END
    without its sound board. The bootleg sound board (an AT89C4051 with an
    OKI M6295) has an undumped internal ROM, so the commands sent to it at
    0x1fb00000 go nowhere and the game has no sound, as in MAME. */
-static MEMORY_WRITE32_START( beastrzrb_writemem )
+static ADDRESS_MAP_START( beastrzrb_map, ADDRESS_SPACE_PROGRAM, 32 )
+	ZN_MAIN_READ
 	ZN_MAIN_WRITE
-	{ 0x1f000000, 0x1f7fffff, MWA32_ROM },
-	{ 0x1fb00000, 0x1fb00007, MWA32_NOP },
-MEMORY_END
+	AM_RANGE(0x1f000000, 0x1f7fffff) AM_READWRITE(MRA32_BANK1, MWA32_ROM)	/* banked game rom */
+	AM_RANGE(0x1fb00000, 0x1fb00007) AM_WRITE(MWA32_NOP)
+ADDRESS_MAP_END
 
 static MACHINE_DRIVER_START( beastrzrb )
 	MDRV_IMPORT_FROM( coh1002e )
 	MDRV_CPU_MODIFY( "main" )
-	MDRV_CPU_MEMORY( raizing_zn_readmem, beastrzrb_writemem )
+	MDRV_CPU_PROGRAM_MAP( beastrzrb_map, 0)
 	MDRV_CPU_REMOVE( "raizing_sound" )
 	MDRV_SOUND_REMOVE( "raizing_ymf" )
 MACHINE_DRIVER_END
@@ -2549,28 +2501,19 @@ static void atari_dma_write( UINT32 n_address, INT32 n_size )
 {
 }
 
-static MEMORY_READ32_START( atari_zn_readmem )
-	{ 0x00000000, 0x007fffff, MRA32_RAM },    /* ram, 8MB */
-	{ 0x80000000, 0x807fffff, MRA32_BANK5 },  /* ram mirror */
-	{ 0xa0000000, 0xa07fffff, MRA32_BANK9 },  /* ram mirror */
-	{ 0x1f000000, 0x1f1fffff, MRA32_BANK1 },  /* game rom */
-	{ 0x1f7e4000, 0x1f7e4fff, ide_controller32_0_r },
-	{ 0x1f7e8000, 0x1f7e8003, atari_irqctrl_r },
-	{ 0x1f7f4000, 0x1f7f4fff, atari_ide32_r },
+static ADDRESS_MAP_START( atari_zn_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x00000000, 0x007fffff) AM_READWRITE(MRA32_RAM, MWA32_RAM)	/* ram, 8MB */
+	AM_RANGE(0x80000000, 0x807fffff) AM_READWRITE(MRA32_BANK5, MWA32_BANK5)	/* ram mirror */
+	AM_RANGE(0xa0000000, 0xa07fffff) AM_READWRITE(MRA32_BANK9, MWA32_BANK9)	/* ram mirror */
+	AM_RANGE(0x1f000000, 0x1f1fffff) AM_READ(MRA32_BANK1)  /* game rom */
+	AM_RANGE(0x1f000000, 0x1f000003) AM_WRITE(MWA32_NOP)    /* watchdog (DS1232) */
+	AM_RANGE(0x1f000004, 0x1f1fffff) AM_WRITE(MWA32_ROM)
+	AM_RANGE(0x1f7e4000, 0x1f7e4fff) AM_READWRITE(ide_controller32_0_r, ide_controller32_0_w)
+	AM_RANGE(0x1f7e8000, 0x1f7e8003) AM_READWRITE(atari_irqctrl_r, atari_irqctrl_w)
+	AM_RANGE(0x1f7f4000, 0x1f7f4fff) AM_READWRITE(atari_ide32_r, MWA32_NOP)
 	ZN_MAIN_READ
-MEMORY_END
-
-static MEMORY_WRITE32_START( atari_zn_writemem )
-	{ 0x00000000, 0x007fffff, MWA32_RAM },
-	{ 0x80000000, 0x807fffff, MWA32_BANK5 },
-	{ 0xa0000000, 0xa07fffff, MWA32_BANK9 },
-	{ 0x1f000000, 0x1f000003, MWA32_NOP },    /* watchdog (DS1232) */
-	{ 0x1f000004, 0x1f1fffff, MWA32_ROM },
-	{ 0x1f7e4000, 0x1f7e4fff, ide_controller32_0_w },
-	{ 0x1f7e8000, 0x1f7e8003, atari_irqctrl_w },
-	{ 0x1f7f4000, 0x1f7f4fff, MWA32_NOP },
 	ZN_MAIN_WRITE
-MEMORY_END
+ADDRESS_MAP_END
 
 static DRIVER_INIT( coh1000w )
 {
@@ -2584,7 +2527,7 @@ static DRIVER_INIT( coh1000w )
 	zn_eeprom_default = REGION_USER6;	/* factory settings */
 
 	zn_board_init();
-	cpu_setbank( 1, memory_region( REGION_USER1 ) );
+	memory_set_bankptr( 1, memory_region( REGION_USER1 ) );
 	znsec_init( 0, memory_region( REGION_USER4 ) );	/* TW01 */
 	znsec_init( 1, memory_region( REGION_USER5 ) );	/* TW02 */
 
@@ -2610,7 +2553,7 @@ static MACHINE_INIT( atari_zn )
 /* ZN-1, 2MB VRAM, 8MB RAM (COH-1000W), SPU sound */
 static MACHINE_DRIVER_START( coh1000w )
 	MDRV_CPU_ADD_TAG( "main", PSXCPU, 33868800 / 2 )	/* CXD8530CQ, 67.7376MHz XTAL; as System 11 */
-	MDRV_CPU_MEMORY( atari_zn_readmem, atari_zn_writemem )
+	MDRV_CPU_PROGRAM_MAP( atari_zn_map, 0)
 	MDRV_CPU_VBLANK_INT( psx_vblank, 1 )
 
 	MDRV_FRAMES_PER_SECOND( 60 )
@@ -2703,21 +2646,15 @@ static WRITE32_HANDLER( acclaim_ide_cs0_w ) { acclaim_ide_write( 0x1f0, offset, 
 static READ32_HANDLER( acclaim_ide_cs1_r ) { return acclaim_ide_read( 0x3f0, offset, mem_mask ); }
 static WRITE32_HANDLER( acclaim_ide_cs1_w ) { acclaim_ide_write( 0x3f0, offset, data, mem_mask ); }
 
-static MEMORY_READ32_START( jdredd_readmem )
+static ADDRESS_MAP_START( jdredd_map, ADDRESS_SPACE_PROGRAM, 32 )
 	ZN_MAIN_READ
-	{ 0x1f000000, 0x1f1fffff, MRA32_BANK1 },  /* game rom */
-	{ 0x1fbfff80, 0x1fbfff8f, acclaim_ide_cs1_r },
-	{ 0x1fbfff90, 0x1fbfff9f, acclaim_ide_cs0_r },
-MEMORY_END
-
-static MEMORY_WRITE32_START( jdredd_writemem )
 	ZN_MAIN_WRITE
-	{ 0x1f000000, 0x1f1fffff, MWA32_ROM },
-	{ 0x1fbfff00, 0x1fbfff03, MWA32_NOP },    /* bank (no effect) */
-	{ 0x1fbfff10, 0x1fbfff13, MWA32_NOP },
-	{ 0x1fbfff80, 0x1fbfff8f, acclaim_ide_cs1_w },
-	{ 0x1fbfff90, 0x1fbfff9f, acclaim_ide_cs0_w },
-MEMORY_END
+	AM_RANGE(0x1f000000, 0x1f1fffff) AM_READWRITE(MRA32_BANK1, MWA32_ROM)	/* game rom */
+	AM_RANGE(0x1fbfff00, 0x1fbfff03) AM_WRITE(MWA32_NOP)    /* bank (no effect) */
+	AM_RANGE(0x1fbfff10, 0x1fbfff13) AM_WRITE(MWA32_NOP)
+	AM_RANGE(0x1fbfff80, 0x1fbfff8f) AM_READWRITE(acclaim_ide_cs1_r, acclaim_ide_cs1_w)
+	AM_RANGE(0x1fbfff90, 0x1fbfff9f) AM_READWRITE(acclaim_ide_cs0_r, acclaim_ide_cs0_w)
+ADDRESS_MAP_END
 
 /* at each vblank: the other gun, and its coordinates to the GPU when it
    points at the screen */
@@ -2770,7 +2707,7 @@ static DRIVER_INIT( jdredd )
 	zn_eeprom_default = 0;
 
 	zn_board_init();
-	cpu_setbank( 1, memory_region( REGION_USER1 ) );
+	memory_set_bankptr( 1, memory_region( REGION_USER1 ) );
 	znsec_init( 0, memory_region( REGION_USER4 ) );	/* AC01 */
 	znsec_init( 1, memory_region( REGION_USER5 ) );	/* AC02 */
 
@@ -2792,7 +2729,7 @@ static MACHINE_INIT( jdredd )
 /* ZN-1, 2MB VRAM (COH-1000A), hard disk, SPU sound */
 static MACHINE_DRIVER_START( jdredd )
 	MDRV_CPU_ADD_TAG( "main", PSXCPU, 33868800 / 2 )	/* CXD8530CQ, 67.7376MHz XTAL; as System 11 */
-	MDRV_CPU_MEMORY( jdredd_readmem, jdredd_writemem )
+	MDRV_CPU_PROGRAM_MAP( jdredd_map, 0)
 	MDRV_CPU_VBLANK_INT( jdredd_vblank, 1 )
 
 	MDRV_FRAMES_PER_SECOND( 60 )
@@ -2844,7 +2781,7 @@ static UINT8 nbajamex_bankmap;			/* 0: backup RAM at 0x1f200000, 1: ROM bank 1 t
 static void nbajamex_update_banks( void )
 {
 	UINT32 n_bank0 = ( ( nbajamex_rombank[ 0 ] >> 4 ) & 1 ) | ( ( nbajamex_rombank[ 0 ] & 7 ) << 1 );
-	cpu_setbank( 1, memory_region( REGION_USER1 ) + n_bank0 * 0x200000 );
+	memory_set_bank( 1, n_bank0 );
 }
 
 static READ32_HANDLER( nbajamex_rom1_r )
@@ -2907,23 +2844,18 @@ static WRITE32_HANDLER( nbajamex_sound_80_w )
 		acclaim_rax_data_w( data & 0xffff );
 }
 
-static MEMORY_READ32_START( nbajamex_readmem )
+static ADDRESS_MAP_START( nbajamex_map, ADDRESS_SPACE_PROGRAM, 32 )
 	ZN_MAIN_READ
-	{ 0x1f000000, 0x1f1fffff, MRA32_BANK1 },  /* game rom, bank 0 */
-	{ 0x1f200000, 0x1f7fffff, nbajamex_rom1_r },
-	{ 0x1fbfff08, 0x1fbfff0b, nbajamex_sound_08_r },
-	{ 0x1fbfff80, 0x1fbfff83, nbajamex_sound_80_r },
-MEMORY_END
-
-static MEMORY_WRITE32_START( nbajamex_writemem )
 	ZN_MAIN_WRITE
-	{ 0x1f000000, 0x1f1fffff, MWA32_ROM },
-	{ 0x1f200000, 0x1f207fff, nbajamex_backup_w },
-	{ 0x1f208000, 0x1f7fffff, MWA32_NOP },
-	{ 0x1fbfff00, 0x1fbfff03, nbajamex_bank_w },
-	{ 0x1fbfff10, 0x1fbfff13, MWA32_NOP },
-	{ 0x1fbfff80, 0x1fbfff83, nbajamex_sound_80_w },
-MEMORY_END
+	AM_RANGE(0x1f000000, 0x1f1fffff) AM_READWRITE(MRA32_BANK1, MWA32_ROM)	/* game rom, bank 0 */
+	AM_RANGE(0x1f200000, 0x1f7fffff) AM_READ(nbajamex_rom1_r)
+	AM_RANGE(0x1f200000, 0x1f207fff) AM_WRITE(nbajamex_backup_w)
+	AM_RANGE(0x1f208000, 0x1f7fffff) AM_WRITE(MWA32_NOP)
+	AM_RANGE(0x1fbfff00, 0x1fbfff03) AM_WRITE(nbajamex_bank_w)
+	AM_RANGE(0x1fbfff08, 0x1fbfff0b) AM_READ(nbajamex_sound_08_r)
+	AM_RANGE(0x1fbfff10, 0x1fbfff13) AM_WRITE(MWA32_NOP)
+	AM_RANGE(0x1fbfff80, 0x1fbfff83) AM_READWRITE(nbajamex_sound_80_r, nbajamex_sound_80_w)
+ADDRESS_MAP_END
 
 static NVRAM_HANDLER( nbajamex )
 {
@@ -2959,6 +2891,7 @@ static DRIVER_INIT( nbajamex )
 	znsec_init( 1, memory_region( REGION_USER5 ) );	/* AC02 */
 
 	acclaim_rax_init( mame_find_cpu_index( "rax" ), REGION_SOUND1 );
+	memory_configure_bank( 1, 0, memory_region_length( REGION_USER1 ) / 0x200000, memory_region( REGION_USER1 ), 0x200000 );
 
 	state_save_register_UINT8( "zn", 0, "nbajamex_sram", nbajamex_sram, 0x8000 );
 	state_save_register_UINT32( "zn", 0, "nbajamex_rombank", nbajamex_rombank, 2 );
@@ -2979,12 +2912,13 @@ static MACHINE_INIT( nbajamex )
 /* ZN-1, 2MB VRAM (COH-1000A), SPU and the RAX sound board */
 static MACHINE_DRIVER_START( nbajamex )
 	MDRV_CPU_ADD_TAG( "main", PSXCPU, 33868800 / 2 )	/* CXD8530CQ, 67.7376MHz XTAL; as System 11 */
-	MDRV_CPU_MEMORY( nbajamex_readmem, nbajamex_writemem )
+	MDRV_CPU_PROGRAM_MAP( nbajamex_map, 0)
 	MDRV_CPU_VBLANK_INT( psx_vblank, 1 )
 
 	MDRV_CPU_ADD_TAG( "rax", ADSP2181, RAX_CLOCK )
 	MDRV_CPU_FLAGS( CPU_AUDIO_CPU )
-	MDRV_CPU_MEMORY( acclaim_rax_readmem, acclaim_rax_writemem )
+	MDRV_CPU_PROGRAM_MAP( acclaim_rax_program_map, 0 )
+	MDRV_CPU_DATA_MAP( acclaim_rax_data_map, 0 )
 
 	MDRV_FRAMES_PER_SECOND( 60 )
 	MDRV_VBLANK_DURATION( 0 )
@@ -3024,7 +2958,7 @@ static UINT32 visco_bank;
 static void visco_bank_update( void )
 {
 	UINT32 n_banks = memory_region_length( REGION_USER2 ) / 0x100000;
-	cpu_setbank( 13, memory_region( REGION_USER2 ) + ( visco_bank % n_banks ) * 0x100000 );
+	memory_set_bank( 13, visco_bank % n_banks );
 }
 
 static WRITE32_HANDLER( visco_bank_w )	/* byte at 0x1fb00000 */
@@ -3036,17 +2970,13 @@ static WRITE32_HANDLER( visco_bank_w )	/* byte at 0x1fb00000 */
 	}
 }
 
-static MEMORY_READ32_START( visco_zn_readmem )
+static ADDRESS_MAP_START( visco_zn_map, ADDRESS_SPACE_PROGRAM, 32 )
 	ZN_MAIN_READ
-	{ 0x1f000000, 0x1f27ffff, MRA32_BANK1 },  /* fixed game rom */
-	{ 0x1fb00000, 0x1fbfffff, MRA32_BANK13 }, /* banked game rom */
-MEMORY_END
-
-static MEMORY_WRITE32_START( visco_zn_writemem )
 	ZN_MAIN_WRITE
-	{ 0x1f000000, 0x1f27ffff, MWA32_ROM },
-	{ 0x1fb00000, 0x1fb00003, visco_bank_w },
-MEMORY_END
+	AM_RANGE(0x1f000000, 0x1f27ffff) AM_READWRITE(MRA32_BANK1, MWA32_ROM)	/* fixed game rom */
+	AM_RANGE(0x1fb00000, 0x1fbfffff) AM_READ(MRA32_BANK13) /* banked game rom */
+	AM_RANGE(0x1fb00000, 0x1fb00003) AM_WRITE(visco_bank_w)
+ADDRESS_MAP_END
 
 static void visco_postload( void )
 {
@@ -3065,7 +2995,8 @@ static DRIVER_INIT( coh1002v )
 	zn_eeprom_default = 0;
 
 	zn_board_init();
-	cpu_setbank( 1, memory_region( REGION_USER1 ) );
+	memory_set_bankptr( 1, memory_region( REGION_USER1 ) );
+	memory_configure_bank( 13, 0, memory_region_length( REGION_USER2 ) / 0x100000, memory_region( REGION_USER2 ), 0x100000 );
 	znsec_init( 0, memory_region( REGION_USER4 ) );	/* KN01 */
 	znsec_init( 1, memory_region( REGION_USER5 ) );	/* KN02 */
 
@@ -3084,7 +3015,7 @@ static MACHINE_INIT( visco_zn )
 /* ZN-1, 2MB VRAM (COH-1002V), SPU sound */
 static MACHINE_DRIVER_START( coh1002v )
 	MDRV_CPU_ADD_TAG( "main", PSXCPU, 33868800 / 2 )	/* CXD8530CQ, 67.7376MHz XTAL; as System 11 */
-	MDRV_CPU_MEMORY( visco_zn_readmem, visco_zn_writemem )
+	MDRV_CPU_PROGRAM_MAP( visco_zn_map, 0)
 	MDRV_CPU_VBLANK_INT( psx_vblank, 1 )
 
 	MDRV_FRAMES_PER_SECOND( 60 )
@@ -3126,7 +3057,7 @@ static UINT8 atlus_latch_pending;
 
 static void atlus_latch_irq_update( void )
 {
-	cpu_set_irq_line( 1, 3, atlus_latch_pending ? ASSERT_LINE : CLEAR_LINE );
+	cpunum_set_input_line( 1, 3, atlus_latch_pending ? ASSERT_LINE : CLEAR_LINE );
 }
 
 static void atlus_latch_callback( int param )
@@ -3152,16 +3083,12 @@ static WRITE32_HANDLER( atlus_zn_w )	/* latch at 0x1fb00000, bank at 0x1fb00002 
 	}
 }
 
-static MEMORY_READ32_START( atlus_zn_readmem )
+static ADDRESS_MAP_START( atlus_zn_map, ADDRESS_SPACE_PROGRAM, 32 )
 	ZN_MAIN_READ
-	{ 0x1f000000, 0x1f7fffff, MRA32_BANK1 },  /* banked game rom */
-MEMORY_END
-
-static MEMORY_WRITE32_START( atlus_zn_writemem )
 	ZN_MAIN_WRITE
-	{ 0x1f000000, 0x1f7fffff, MWA32_ROM },
-	{ 0x1fb00000, 0x1fb00003, atlus_zn_w },
-MEMORY_END
+	AM_RANGE(0x1f000000, 0x1f7fffff) AM_READWRITE(MRA32_BANK1, MWA32_ROM)	/* banked game rom */
+	AM_RANGE(0x1fb00000, 0x1fb00003) AM_WRITE(atlus_zn_w)
+ADDRESS_MAP_END
 
 static READ16_HANDLER( atlus_latch_r )
 {
@@ -3187,23 +3114,16 @@ static WRITE16_HANDLER( atlus_ymz280b_w )
 	}
 }
 
-static MEMORY_READ16_START( atlus_sound_readmem )
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x100000, 0x100001, atlus_latch_r },
-	{ 0x200000, 0x200003, atlus_ymz280b_r },
-	{ 0x700000, 0x70ffff, MRA16_RAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( atlus_sound_writemem )
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x100000, 0x100001, MWA16_NOP },	/* irq ack maybe */
-	{ 0x200000, 0x200003, atlus_ymz280b_w },
-	{ 0x700000, 0x70ffff, MWA16_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( atlus_sound_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x100000, 0x100001) AM_READWRITE(atlus_latch_r, MWA16_NOP)	/* irq ack maybe */
+	AM_RANGE(0x200000, 0x200003) AM_READWRITE(atlus_ymz280b_r, atlus_ymz280b_w)
+	AM_RANGE(0x700000, 0x70ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+ADDRESS_MAP_END
 
 static void atlus_ymz280b_irq( int state )
 {
-	cpu_set_irq_line( 1, 2, state ? ASSERT_LINE : CLEAR_LINE );
+	cpunum_set_input_line( 1, 2, state ? ASSERT_LINE : CLEAR_LINE );
 }
 
 static struct YMZ280Binterface atlus_ymz280b_interface =
@@ -3252,6 +3172,7 @@ static DRIVER_INIT( coh1001l )
 static MACHINE_INIT( atlus_zn )
 {
 	tecmo_bank = 0;
+	tecmo_bank_configure();
 	tecmo_bank_update();
 	atlus_latch = 0;
 	atlus_latch_pending = 0;
@@ -3261,12 +3182,12 @@ static MACHINE_INIT( atlus_zn )
 /* ZN-1, 2MB VRAM (COH-1001L), 68000 + YMZ280B sound */
 static MACHINE_DRIVER_START( coh1001l )
 	MDRV_CPU_ADD_TAG( "main", PSXCPU, 33868800 / 2 )	/* CXD8530CQ, 67.7376MHz XTAL; as System 11 */
-	MDRV_CPU_MEMORY( atlus_zn_readmem, atlus_zn_writemem )
+	MDRV_CPU_PROGRAM_MAP( atlus_zn_map, 0)
 	MDRV_CPU_VBLANK_INT( psx_vblank, 1 )
 
 	MDRV_CPU_ADD( M68000, 10000000 )
 	MDRV_CPU_FLAGS( CPU_AUDIO_CPU )
-	MDRV_CPU_MEMORY( atlus_sound_readmem, atlus_sound_writemem )
+	MDRV_CPU_PROGRAM_MAP( atlus_sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND( 60 )
 	MDRV_VBLANK_DURATION( 0 )

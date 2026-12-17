@@ -535,10 +535,25 @@ static Z8000_init table[] = {
 {0, 	0,	   0,	0,	0,0,									 0},
 };
 
-void z8000_init(void)
+static void z8000_init(void)
 {
     int i;
 	Z8000_init *init;
+	int cpu = cpu_getactivecpu();
+
+	state_save_register_UINT16("z8000", cpu, "op", Z.op, 4);
+	state_save_register_UINT16("z8000", cpu, "ppc", &Z.ppc, 1);
+	state_save_register_UINT16("z8000", cpu, "pc", &Z.pc, 1);
+	state_save_register_UINT16("z8000", cpu, "psap", &Z.psap, 1);
+	state_save_register_UINT16("z8000", cpu, "fcw", &Z.fcw, 1);
+	state_save_register_UINT16("z8000", cpu, "refresh", &Z.refresh, 1);
+	state_save_register_UINT16("z8000", cpu, "nsp", &Z.nsp, 1);
+	state_save_register_UINT16("z8000", cpu, "irq_req", &Z.irq_req, 1);
+	state_save_register_UINT16("z8000", cpu, "irq_srv", &Z.irq_srv, 1);
+	state_save_register_UINT16("z8000", cpu, "irq_vec", &Z.irq_vec, 1);
+	state_save_register_UINT16("z8000", cpu, "regs", Z.regs.W, 16);
+	state_save_register_int("z8000", cpu, "nmi_state", &Z.nmi_state);
+	state_save_register_INT32("z8000", cpu, "irq_state", Z.irq_state, 2);
 
 	/* already initialized? */
 	if( z8000_exec )

@@ -98,7 +98,7 @@ static struct
 } c352;
 
 /* 24-bit address, mirrored on a power of two; nothing past the region */
-static INLINE UINT8 c352_read_byte(UINT32 address)
+INLINE UINT8 c352_read_byte(UINT32 address)
 {
 	address &= c352.rom_mask;
 	if (address >= c352.rom_length)
@@ -164,14 +164,14 @@ static void c352_fetch_sample(c352_voice_t *v)
 	}
 }
 
-static INLINE void c352_ramp_volume(c352_voice_t *v, int ch, UINT8 val)
+INLINE void c352_ramp_volume(c352_voice_t *v, int ch, UINT8 val)
 {
 	INT16 vol_delta = v->curr_vol[ch] - val;
 	if (vol_delta != 0)
 		v->curr_vol[ch] += (vol_delta > 0) ? -1 : 1;
 }
 
-static INLINE INT16 c352_clamp(int val)
+INLINE INT16 c352_clamp(int val)
 {
 	if (val > 32767) return 32767;
 	if (val < -32768) return -32768;

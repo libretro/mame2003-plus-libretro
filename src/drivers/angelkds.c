@@ -125,29 +125,30 @@ Dumped by Chackn
 
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "cpu/z80/z80.h"
 #include "machine/segacrpt.h"
 
-static READ_HANDLER( angelkds_main_sound_r );
-static WRITE_HANDLER( angelkds_main_sound_w );
-static READ_HANDLER( angelkds_sub_sound_r );
-static WRITE_HANDLER( angelkds_sub_sound_w );
+static READ8_HANDLER( angelkds_main_sound_r );
+static WRITE8_HANDLER( angelkds_main_sound_w );
+static READ8_HANDLER( angelkds_sub_sound_r );
+static WRITE8_HANDLER( angelkds_sub_sound_w );
 
 extern data8_t *angelkds_txvideoram, *angelkds_bgtopvideoram, *angelkds_bgbotvideoram;
 
-WRITE_HANDLER( angelkds_bgtopvideoram_w );
-WRITE_HANDLER( angelkds_bgbotvideoram_w );
-WRITE_HANDLER( angelkds_txvideoram_w );
+WRITE8_HANDLER( angelkds_bgtopvideoram_w );
+WRITE8_HANDLER( angelkds_bgbotvideoram_w );
+WRITE8_HANDLER( angelkds_txvideoram_w );
 
-WRITE_HANDLER( angelkds_bgtopbank_write );
-WRITE_HANDLER( angelkds_bgtopscroll_write );
-WRITE_HANDLER( angelkds_bgbotbank_write );
-WRITE_HANDLER( angelkds_bgbotscroll_write );
-WRITE_HANDLER( angelkds_txbank_write );
+WRITE8_HANDLER( angelkds_bgtopbank_write );
+WRITE8_HANDLER( angelkds_bgtopscroll_write );
+WRITE8_HANDLER( angelkds_bgbotbank_write );
+WRITE8_HANDLER( angelkds_bgbotscroll_write );
+WRITE8_HANDLER( angelkds_txbank_write );
 
-WRITE_HANDLER( angelkds_paletteram_w );
-WRITE_HANDLER( angelkds_layer_ctrl_write );
+WRITE8_HANDLER( angelkds_paletteram_w );
+WRITE8_HANDLER( angelkds_layer_ctrl_write );
 
 VIDEO_START( angelkds );
 VIDEO_UPDATE( angelkds );
@@ -156,13 +157,14 @@ VIDEO_UPDATE( angelkds );
 
 */
 
-static WRITE_HANDLER ( angelkds_cpu_bank_write )
+static WRITE8_HANDLER ( angelkds_cpu_bank_write )
 {
-	int bankaddress;
-	unsigned char *RAM = memory_region(REGION_USER1);
+	memory_set_bank(1, data & 0x0f);
+}
 
-	bankaddress = data & 0x0f;
-	cpu_setbank(1,&RAM[bankaddress*0x4000]);
+static MACHINE_INIT( angelkds )
+{
+	memory_configure_bank(1, 0, memory_region_length(REGION_USER1) / 0x4000, memory_region(REGION_USER1), 0x4000);
 }
 
 
@@ -176,7 +178,7 @@ these make the game a bit easier for testing purposes
 
 #if FAKEINPUTS
 
-static READ_HANDLER( angelkds_input_r )
+static READ8_HANDLER( angelkds_input_r )
 {
 	int fake = readinputport(6+offset);
 
@@ -185,7 +187,7 @@ static READ_HANDLER( angelkds_input_r )
 
 #else
 
-static READ_HANDLER( angelkds_input_r )
+static READ8_HANDLER( angelkds_input_r )
 {
 	return readinputport(4+offset);
 }
@@ -210,74 +212,57 @@ contain a level.
 
 */
 
-static MEMORY_READ_START( readmem_main )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xc000, 0xdfff, MRA_RAM },
-	{ 0xe000, 0xefff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( map_main, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0xc000, 0xdfff) AM_RAM
+	AM_RANGE(0xe000, 0xefff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xe000, 0xe3ff) AM_WRITE(angelkds_bgtopvideoram_w) AM_BASE(&angelkds_bgtopvideoram) /* Top Half of Screen */
+	AM_RANGE(0xe400, 0xe7ff) AM_WRITE(angelkds_bgbotvideoram_w) AM_BASE(&angelkds_bgbotvideoram) /* Bottom Half of Screen */
+	AM_RANGE(0xe800, 0xebff) AM_WRITE(angelkds_txvideoram_w) AM_BASE(&angelkds_txvideoram)
+	AM_RANGE(0xec00, 0xecff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram)
+	AM_RANGE(0xed00, 0xeeff) AM_WRITE(angelkds_paletteram_w) AM_BASE(&paletteram)
+	AM_RANGE(0xf000, 0xf000) AM_WRITE(angelkds_bgtopbank_write)
+	AM_RANGE(0xf001, 0xf001) AM_WRITE(angelkds_bgtopscroll_write)
+	AM_RANGE(0xf002, 0xf002) AM_WRITE(angelkds_bgbotbank_write)
+	AM_RANGE(0xf003, 0xf003) AM_WRITE(angelkds_bgbotscroll_write)
+	AM_RANGE(0xf004, 0xf004) AM_WRITE(angelkds_txbank_write)
+	AM_RANGE(0xf005, 0xf005) AM_WRITE(angelkds_layer_ctrl_write)
+	AM_RANGE(0xef00, 0xefff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xf006, 0xffff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem_main )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0xc000, 0xdfff, MWA_RAM },
-	{ 0xe000, 0xe3ff, angelkds_bgtopvideoram_w, &angelkds_bgtopvideoram }, /* Top Half of Screen */
-	{ 0xe400, 0xe7ff, angelkds_bgbotvideoram_w, &angelkds_bgbotvideoram }, /* Bottom Half of Screen */
-	{ 0xe800, 0xebff, angelkds_txvideoram_w, &angelkds_txvideoram },
-	{ 0xec00, 0xecff, MWA_RAM, &spriteram },
-	{ 0xed00, 0xeeff, angelkds_paletteram_w, &paletteram },
-	{ 0xf000, 0xf000, angelkds_bgtopbank_write },
-	{ 0xf001, 0xf001, angelkds_bgtopscroll_write },
-	{ 0xf002, 0xf002, angelkds_bgbotbank_write },
-	{ 0xf003, 0xf003, angelkds_bgbotscroll_write },
-	{ 0xf004, 0xf004, angelkds_txbank_write },
-	{ 0xf005, 0xf005, angelkds_layer_ctrl_write },
-MEMORY_END
-
-static PORT_READ_START( readport_main )
-	{ 0x40, 0x40, input_port_0_r },	/* "Coinage" Dip Switches */
-	{ 0x41, 0x41, input_port_1_r },	/* Other Dip Switches */
-	{ 0x42, 0x42, input_port_2_r },	/* Players inputs (not needed ?) */
-	{ 0x80, 0x80, input_port_3_r },	/* System inputs */
-	{ 0x81, 0x82, angelkds_input_r },	/* Players inputs */
-	{ 0xc0, 0xc3, angelkds_main_sound_r }, /* needed by spcpostn */
-PORT_END
-
-static PORT_WRITE_START( writeport_main )
-	{ 0x00, 0x00, MWA_NOP }, /* 00 on start-up, not again*/
-	{ 0x42, 0x42, angelkds_cpu_bank_write },
-	{ 0x43, 0x43, MWA_NOP }, /* 9a on start-up, not again*/
-	{ 0x83, 0x83, MWA_NOP }, /* 9b on start-up, not again*/
-	{ 0xc0, 0xc3, angelkds_main_sound_w }, /* 02 various points*/
-PORT_END
+static ADDRESS_MAP_START( portmap_main, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_WRITE(MWA8_NOP) /* 00 on start-up, not again*/
+	AM_RANGE(0x40, 0x40) AM_READ(input_port_0_r)	/* "Coinage" Dip Switches */
+	AM_RANGE(0x41, 0x41) AM_READ(input_port_1_r)	/* Other Dip Switches */
+	AM_RANGE(0x42, 0x42) AM_READWRITE(input_port_2_r, angelkds_cpu_bank_write)	/* Players inputs (not needed ?) */
+	AM_RANGE(0x43, 0x43) AM_WRITE(MWA8_NOP) /* 9a on start-up, not again*/
+	AM_RANGE(0x80, 0x80) AM_READ(input_port_3_r)	/* System inputs */
+	AM_RANGE(0x81, 0x82) AM_READ(angelkds_input_r)	/* Players inputs */
+	AM_RANGE(0x83, 0x83) AM_WRITE(MWA8_NOP) /* 9b on start-up, not again*/
+	AM_RANGE(0xc0, 0xc3) AM_READWRITE(angelkds_main_sound_r, angelkds_main_sound_w)	/* needed by spcpostn */ /* 02 various points*/
+ADDRESS_MAP_END
 
 /* sub cpu */
 
-static MEMORY_READ_START( readmem_sub )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0xaaa9, 0xaaa9, MRA_NOP },
-	{ 0xaaab, 0xaaab, MRA_NOP },
-	{ 0xaaac, 0xaaac, MRA_NOP },
-MEMORY_END
+static ADDRESS_MAP_START( map_sub, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM
+	AM_RANGE(0xaaa9, 0xaaa9) AM_READ(MRA8_NOP)
+	AM_RANGE(0xaaab, 0xaaab) AM_READ(MRA8_NOP)
+	AM_RANGE(0xaaac, 0xaaac) AM_READ(MRA8_NOP)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem_sub )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-MEMORY_END
-
-static PORT_READ_START( readport_sub )
-	{ 0x00, 0x00, YM2203_status_port_0_r },
-	{ 0x40, 0x40, YM2203_status_port_1_r },
-	{ 0x80, 0x83, angelkds_sub_sound_r },
-PORT_END
-
-static PORT_WRITE_START( writeport_sub)
-	{ 0x00, 0x00, YM2203_control_port_0_w },
-	{ 0x01, 0x01, YM2203_write_port_0_w },
-	{ 0x40, 0x40, YM2203_control_port_1_w },
-	{ 0x41, 0x41, YM2203_write_port_1_w },
-	{ 0x80, 0x83, angelkds_sub_sound_w }, /* spcpostn */
-PORT_END
+static ADDRESS_MAP_START( portmap_sub, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READWRITE(YM2203_status_port_0_r, YM2203_control_port_0_w)
+	AM_RANGE(0x01, 0x01) AM_WRITE(YM2203_write_port_0_w)
+	AM_RANGE(0x40, 0x40) AM_READWRITE(YM2203_status_port_1_r, YM2203_control_port_1_w)
+	AM_RANGE(0x41, 0x41) AM_WRITE(YM2203_write_port_1_w)
+	AM_RANGE(0x80, 0x83) AM_READWRITE(angelkds_sub_sound_r, angelkds_sub_sound_w)	/* spcpostn */
+ADDRESS_MAP_END
 
 
 /* Input Ports */
@@ -533,29 +518,35 @@ sound related ?
 static UINT8 angelkds_sound[4];
 static UINT8 angelkds_sound2[4];
 
-static WRITE_HANDLER( angelkds_main_sound_w )
+void angelkds_driver_register_state(void)
+{
+	state_save_register_UINT8("angelkds", 0, "sound", angelkds_sound, 4);
+	state_save_register_UINT8("angelkds", 0, "sound2", angelkds_sound2, 4);
+}
+
+static WRITE8_HANDLER( angelkds_main_sound_w )
 {
 	angelkds_sound[offset]=data;
 }
 
-static READ_HANDLER( angelkds_main_sound_r )
+static READ8_HANDLER( angelkds_main_sound_r )
 {
 	return angelkds_sound2[offset];
 }
 
-static WRITE_HANDLER( angelkds_sub_sound_w )
+static WRITE8_HANDLER( angelkds_sub_sound_w )
 {
 	angelkds_sound2[offset]=data;
 }
 
-static READ_HANDLER( angelkds_sub_sound_r )
+static READ8_HANDLER( angelkds_sub_sound_r )
 {
 	return angelkds_sound[offset];
 }
 
 static void irqhandler(int irq)
 {
-	cpu_set_irq_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
 }
 
 static struct YM2203interface ym2203_interface =
@@ -619,15 +610,16 @@ static struct GfxDecodeInfo gfxdecodeinfo[] =
 
 static MACHINE_DRIVER_START( angelkds )
 	MDRV_CPU_ADD(Z80, 8000000) /* 8MHz? 6 seems too slow? */
-	MDRV_CPU_MEMORY(readmem_main,writemem_main)
-	MDRV_CPU_PORTS(readport_main,writeport_main)
+	MDRV_CPU_PROGRAM_MAP(map_main, 0)
+	MDRV_CPU_IO_MAP(portmap_main, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000) /* 8 MHz? */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(readmem_sub,writemem_sub)
-	MDRV_CPU_PORTS(readport_sub,writeport_sub)
+	MDRV_CPU_PROGRAM_MAP(map_sub, 0)
+	MDRV_CPU_IO_MAP(portmap_sub, 0)
 
+	MDRV_MACHINE_INIT(angelkds)
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
 	MDRV_INTERLEAVE(100)

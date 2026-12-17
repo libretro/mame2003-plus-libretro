@@ -17,59 +17,59 @@ data8_t *xevious_sr1,*xevious_sr2,*xevious_sr3;
 static struct tilemap *fg_tilemap,*bg_tilemap;
 
 unsigned char *xevious_sharedram;
-READ_HANDLER( xevious_sharedram0_r );
-WRITE_HANDLER( xevious_sharedram0_w );
-READ_HANDLER( xevious_sharedram1_r );
-WRITE_HANDLER( xevious_sharedram1_w );
-READ_HANDLER( xevious_sharedram2_r );
-WRITE_HANDLER( xevious_sharedram2_w );
-READ_HANDLER( xevious_sharedram3_r );
-WRITE_HANDLER( xevious_sharedram3_w );
+READ8_HANDLER( xevious_sharedram0_r );
+WRITE8_HANDLER( xevious_sharedram0_w );
+READ8_HANDLER( xevious_sharedram1_r );
+WRITE8_HANDLER( xevious_sharedram1_w );
+READ8_HANDLER( xevious_sharedram2_r );
+WRITE8_HANDLER( xevious_sharedram2_w );
+READ8_HANDLER( xevious_sharedram3_r );
+WRITE8_HANDLER( xevious_sharedram3_w );
 
-READ_HANDLER( xevious_sharedram0_r )
+READ8_HANDLER( xevious_sharedram0_r )
 {
 	return xevious_sharedram[offset];
 }
 
 
-WRITE_HANDLER( xevious_sharedram0_w )
+WRITE8_HANDLER( xevious_sharedram0_w )
 {
 
 	xevious_sharedram[offset] = data;
 }
 
 
-READ_HANDLER( xevious_sharedram1_r )
+READ8_HANDLER( xevious_sharedram1_r )
 {
 	return xevious_sr1[offset];
 }
 
 
-WRITE_HANDLER( xevious_sharedram1_w )
+WRITE8_HANDLER( xevious_sharedram1_w )
 {
 
 	xevious_sr1[offset] = data;
 }
 
-READ_HANDLER( xevious_sharedram2_r )
+READ8_HANDLER( xevious_sharedram2_r )
 {
 	return xevious_sr2[offset];
 }
 
 
-WRITE_HANDLER( xevious_sharedram2_w )
+WRITE8_HANDLER( xevious_sharedram2_w )
 {
 
 	xevious_sr2[offset] = data;
 }
 
-READ_HANDLER( xevious_sharedram3_r )
+READ8_HANDLER( xevious_sharedram3_r )
 {
 	return xevious_sr3[offset];
 }
 
 
-WRITE_HANDLER( xevious_sharedram3_w )
+WRITE8_HANDLER( xevious_sharedram3_w )
 {
 
 	xevious_sr3[offset] = data;
@@ -306,27 +306,27 @@ VIDEO_START( xevious )
 
 ***************************************************************************/
 
-READ_HANDLER( xevious_fg_videoram_r )
+READ8_HANDLER( xevious_fg_videoram_r )
 {
 	return xevious_fg_videoram[offset];
 }
 
-READ_HANDLER( xevious_fg_colorram_r )
+READ8_HANDLER( xevious_fg_colorram_r )
 {
 	return xevious_fg_colorram[offset];
 }
 
-READ_HANDLER( xevious_bg_videoram_r )
+READ8_HANDLER( xevious_bg_videoram_r )
 {
 	return xevious_bg_videoram[offset];
 }
 
-READ_HANDLER( xevious_bg_colorram_r )
+READ8_HANDLER( xevious_bg_colorram_r )
 {
 	return xevious_bg_colorram[offset];
 }
 
-WRITE_HANDLER( xevious_fg_videoram_w )
+WRITE8_HANDLER( xevious_fg_videoram_w )
 {
 	if (xevious_fg_videoram[offset] != data)
 	{
@@ -335,7 +335,7 @@ WRITE_HANDLER( xevious_fg_videoram_w )
 	}
 }
 
-WRITE_HANDLER( xevious_fg_colorram_w )
+WRITE8_HANDLER( xevious_fg_colorram_w )
 {
 	if (xevious_fg_colorram[offset] != data)
 	{
@@ -344,7 +344,7 @@ WRITE_HANDLER( xevious_fg_colorram_w )
 	}
 }
 
-WRITE_HANDLER( xevious_bg_videoram_w )
+WRITE8_HANDLER( xevious_bg_videoram_w )
 {
 	if (xevious_bg_videoram[offset] != data)
 	{
@@ -353,7 +353,7 @@ WRITE_HANDLER( xevious_bg_videoram_w )
 	}
 }
 
-WRITE_HANDLER( xevious_bg_colorram_w )
+WRITE8_HANDLER( xevious_bg_colorram_w )
 {
 	if (xevious_bg_colorram[offset] != data)
 	{
@@ -362,7 +362,7 @@ WRITE_HANDLER( xevious_bg_colorram_w )
 	}
 }
 
-WRITE_HANDLER( xevious_vh_latch_w )
+WRITE8_HANDLER( xevious_vh_latch_w )
 {
 	int reg;
 	int scroll = data + ((offset&0x01)<<8);   /* A0 -> D8 */
@@ -396,12 +396,12 @@ WRITE_HANDLER( xevious_vh_latch_w )
 static int xevious_bs[2];
 
 /* emulation for schematic 9B */
-WRITE_HANDLER( xevious_bs_w )
+WRITE8_HANDLER( xevious_bs_w )
 {
 	xevious_bs[offset & 1] = data;
 }
 
-READ_HANDLER( xevious_bb_r )
+READ8_HANDLER( xevious_bb_r )
 {
 	data8_t *rom2a = memory_region(REGION_GFX4);
 	data8_t *rom2b = memory_region(REGION_GFX4)+0x1000;

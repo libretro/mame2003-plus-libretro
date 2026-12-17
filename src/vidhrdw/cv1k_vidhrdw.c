@@ -451,7 +451,7 @@ DEFINE_BLIT(draw_sprite_f1_ti0_tr0_simple, 1, 0, 0, 0, 0, 0, 1)
 /* the 16-bit word at a byte address of the main RAM */
 #define RAM_WORD(addr)	(((UINT16 *)cv1k_ram)[WORD_XOR_BE((addr) & (cv1k_ram_size - 1)) >> 1])
 
-static INLINE UINT16 read_next_word(UINT32 *addr)
+INLINE UINT16 read_next_word(UINT32 *addr)
 {
 	UINT16 data = RAM_WORD(*addr);
 	*addr += 2;

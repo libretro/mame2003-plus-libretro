@@ -28,6 +28,9 @@
 #include <stdint.h>
 #include <libretro.h>
 #include <retro_inline.h>
+
+#undef INLINE
+#define INLINE inline
 #include <stdio.h>
 
 #define ARRAY_LENGTH(x) (sizeof(x)/sizeof(x[0]))

@@ -15,6 +15,7 @@
  */
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 extern void astinvad_set_flash(int flag);
@@ -58,11 +59,11 @@ struct Samplesinterface astinvad_samples_interface =
 };
 
 
-WRITE_HANDLER( astinvad_sound1_w )
-{
-	static int state;
+static int astinvad_sound1_state;
 
-	int bitsGoneHi = data & ~state;
+WRITE8_HANDLER( astinvad_sound1_w )
+{
+	int bitsGoneHi = data & ~astinvad_sound1_state;
 
 	mixer_sound_enable_global_w(data & 0x20);
 
@@ -78,15 +79,15 @@ WRITE_HANDLER( astinvad_sound1_w )
 
 	astinvad_set_flash(data & 0x04); /* LT 20-3-1998 */
 
-	state = data;
+	astinvad_sound1_state = data;
 }
 
 
-WRITE_HANDLER( astinvad_sound2_w )
-{
-	static int state;
+static int astinvad_sound2_state;
 
-	int bitsGoneHi = data & ~state;
+WRITE8_HANDLER( astinvad_sound2_w )
+{
+	int bitsGoneHi = data & ~astinvad_sound2_state;
 
 	if (bitsGoneHi & 0x01) sample_start(5, SND_FLEET1, 0);
 	if (bitsGoneHi & 0x02) sample_start(5, SND_FLEET2, 0);
@@ -96,15 +97,15 @@ WRITE_HANDLER( astinvad_sound2_w )
 
 	flip_screen_set(readinputport(3) & data & 0x20);
 
-	state = data;
+	astinvad_sound2_state = data;
 }
 
 
-WRITE_HANDLER( spaceint_sound1_w )
-{
-	static int state;
+static int spaceint_sound1_state;
 
-	int bitsGoneHi = data & ~state;
+WRITE8_HANDLER( spaceint_sound1_w )
+{
+	int bitsGoneHi = data & ~spaceint_sound1_state;
 
 	if (!(data & 0x08))
 	{
@@ -121,15 +122,15 @@ WRITE_HANDLER( spaceint_sound1_w )
 	if (bitsGoneHi & 0x40) sample_start(5, SND_FLEET3, 0);
 	if (bitsGoneHi & 0x80) sample_start(5, SND_FLEET4, 0);
 
-	state = data;
+	spaceint_sound1_state = data;
 }
 
 
-WRITE_HANDLER( spaceint_sound2_w )
-{
-	static int state;
+static int spaceint_sound2_state;
 
-	int bitsGoneHi = data & ~state;
+WRITE8_HANDLER( spaceint_sound2_w )
+{
+	int bitsGoneHi = data & ~spaceint_sound2_state;
 
 	mixer_sound_enable_global_w(data & 0x02);
 
@@ -137,5 +138,14 @@ WRITE_HANDLER( spaceint_sound2_w )
 
 	flip_screen_set(readinputport(3) & data & 0x80);
 
-	state = data;
+	spaceint_sound2_state = data;
+}
+
+
+void astinvad_sound_register_state(void)
+{
+	state_save_register_int("astinvad_snd", 0, "sound1_state", &astinvad_sound1_state);
+	state_save_register_int("astinvad_snd", 0, "sound2_state", &astinvad_sound2_state);
+	state_save_register_int("astinvad_snd", 0, "spaceint_sound1_state", &spaceint_sound1_state);
+	state_save_register_int("astinvad_snd", 0, "spaceint_sound2_state", &spaceint_sound2_state);
 }

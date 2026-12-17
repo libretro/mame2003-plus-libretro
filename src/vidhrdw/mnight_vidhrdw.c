@@ -1,4 +1,5 @@
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 #define COLORTABLE_START(gfxn,color)	Machine->drv->gfxdecodeinfo[gfxn].color_codes_start + \
@@ -22,6 +23,8 @@ static unsigned char     *bg_dirtybuffer;
 static int       bg_enable = 1;
 static int       sp_overdraw = 0;
 
+void mnight_driver_register_state(void);
+
 VIDEO_START( mnight )
 {
 	if ((bg_dirtybuffer = auto_malloc(1024)) == 0)
@@ -35,11 +38,18 @@ VIDEO_START( mnight )
 
 	memset(bg_dirtybuffer,1,1024);
 
+	state_save_register_bitmap("mnight", 0, "bitmap_bg", bitmap_bg);
+	state_save_register_bitmap("mnight", 0, "bitmap_sp", bitmap_sp);
+	state_save_register_UINT8("mnight", 0, "bg_dirtybuffer", bg_dirtybuffer, 1024);
+	state_save_register_int("mnight", 0, "bg_enable", &bg_enable);
+	state_save_register_int("mnight", 0, "sp_overdraw", &sp_overdraw);
+	mnight_driver_register_state();
+
 	return 0;
 }
 
 
-WRITE_HANDLER( mnight_bgvideoram_w )
+WRITE8_HANDLER( mnight_bgvideoram_w )
 {
 	if (mnight_background_videoram[offset] != data)
 	{
@@ -48,13 +58,13 @@ WRITE_HANDLER( mnight_bgvideoram_w )
 	}
 }
 
-WRITE_HANDLER( mnight_fgvideoram_w )
+WRITE8_HANDLER( mnight_fgvideoram_w )
 {
 	if (mnight_foreground_videoram[offset] != data)
 		mnight_foreground_videoram[offset] = data;
 }
 
-WRITE_HANDLER( mnight_background_enable_w )
+WRITE8_HANDLER( mnight_background_enable_w )
 {
 	if (bg_enable!=data)
 	{
@@ -67,7 +77,7 @@ WRITE_HANDLER( mnight_background_enable_w )
 	}
 }
 
-WRITE_HANDLER( mnight_sprite_overdraw_w )
+WRITE8_HANDLER( mnight_sprite_overdraw_w )
 {
 	if (sp_overdraw != (data&1))
 	{

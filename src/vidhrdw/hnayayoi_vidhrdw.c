@@ -10,11 +10,16 @@ The blitter reads compressed data from ROM and copies it to the bitmap RAM.
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 
 
 static UINT8 *pixmap[8];
 static int palbank;
 static int total_pixmaps;
+static UINT8 blit_layer;
+static UINT16 blit_dest;
+static UINT32 blit_src;
+void hnayayoi_driver_register_state(void);
 
 
 static int common_vh_start(int num_pixmaps)
@@ -32,6 +37,14 @@ static int common_vh_start(int num_pixmaps)
 		else
 			pixmap[i] = NULL;
 	}
+
+	for (i = 0; i < total_pixmaps; i++)
+		state_save_register_UINT8("hnayayoi_vid", i, "pixmap", pixmap[i], 256*256);
+	state_save_register_int("hnayayoi_vid", 0, "palbank", &palbank);
+	state_save_register_UINT8("hnayayoi_vid", 0, "blit_layer", &blit_layer, 1);
+	state_save_register_UINT16("hnayayoi_vid", 0, "blit_dest", &blit_dest, 1);
+	state_save_register_UINT32("hnayayoi_vid", 0, "blit_src", &blit_src, 1);
+	hnayayoi_driver_register_state();
 
 	return 0;
 }
@@ -90,11 +103,8 @@ up blit_src for the second call.
 
 ***************************************************************************/
 
-static UINT8 blit_layer;
-static UINT16 blit_dest;
-static UINT32 blit_src;
 
-WRITE_HANDLER( dynax_blitter_rev1_param_w )
+WRITE8_HANDLER( dynax_blitter_rev1_param_w )
 {
 	switch (offset)
 	{
@@ -121,7 +131,7 @@ static void copy_pixel(int x,int y,int pen)
 	}
 }
 
-WRITE_HANDLER( dynax_blitter_rev1_start_w )
+WRITE8_HANDLER( dynax_blitter_rev1_start_w )
 {
 	data8_t *rom = memory_region(REGION_GFX1);
 	int romlen = memory_region_length(REGION_GFX1);
@@ -196,7 +206,7 @@ WRITE_HANDLER( dynax_blitter_rev1_start_w )
 	usrintf_showmessage("GFXROM OVER %06x",blit_src);
 }
 
-WRITE_HANDLER( dynax_blitter_rev1_clear_w )
+WRITE8_HANDLER( dynax_blitter_rev1_clear_w )
 {
 	int pen = data >> 4;
 	int i;
@@ -209,7 +219,7 @@ WRITE_HANDLER( dynax_blitter_rev1_clear_w )
 }
 
 
-WRITE_HANDLER( hnayayoi_palbank_w )
+WRITE8_HANDLER( hnayayoi_palbank_w )
 {
 	offset *= 8;
 	palbank = (palbank & (0xff00 >> offset)) | (data << offset);

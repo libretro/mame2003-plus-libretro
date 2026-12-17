@@ -13,12 +13,12 @@ VIDEO_UPDATE( capbowl );
 
 extern unsigned char *capbowl_rowaddress;
 
-WRITE_HANDLER( capbowl_rom_select_w );
+WRITE8_HANDLER( capbowl_rom_select_w );
 
-READ_HANDLER( capbowl_pagedrom_r );
+READ8_HANDLER( capbowl_pagedrom_r );
 
-WRITE_HANDLER( bowlrama_turbo_w );
-READ_HANDLER( bowlrama_turbo_r );
+WRITE8_HANDLER( bowlrama_turbo_w );
+READ8_HANDLER( bowlrama_turbo_r );
 
-WRITE_HANDLER( capbowl_tms34061_w );
-READ_HANDLER( capbowl_tms34061_r );
+WRITE8_HANDLER( capbowl_tms34061_w );
+READ8_HANDLER( capbowl_tms34061_r );

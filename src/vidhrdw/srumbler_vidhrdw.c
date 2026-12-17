@@ -7,6 +7,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 
@@ -49,6 +50,14 @@ static void get_bg_tile_info(int tile_index)
 
 ***************************************************************************/
 
+static int srumbler_scroll[4];
+
+static void srumbler_video_postload(void)
+{
+	tilemap_set_scrollx(bg_tilemap,0,srumbler_scroll[0] | (srumbler_scroll[1] << 8));
+	tilemap_set_scrolly(bg_tilemap,0,srumbler_scroll[2] | (srumbler_scroll[3] << 8));
+}
+
 VIDEO_START( srumbler )
 {
 	fg_tilemap = tilemap_create(get_fg_tile_info,tilemap_scan_cols,TILEMAP_TRANSPARENT,8,8,64,32);
@@ -62,6 +71,9 @@ VIDEO_START( srumbler )
 	tilemap_set_transmask(bg_tilemap,0,0xffff,0x0000); /* split type 0 is totally transparent in front half */
 	tilemap_set_transmask(bg_tilemap,1,0x07ff,0xf800); /* split type 1 has pens 0-10 transparent in front half */
 
+	state_save_register_INT32("srumbler", 0, "scroll", (INT32 *)srumbler_scroll, 4);
+	state_save_register_func_postload(srumbler_video_postload);
+
 	return 0;
 }
 
@@ -73,7 +85,7 @@ VIDEO_START( srumbler )
 
 ***************************************************************************/
 
-WRITE_HANDLER( srumbler_foreground_w )
+WRITE8_HANDLER( srumbler_foreground_w )
 {
 	if (srumbler_foregroundram[offset] != data)
 	{
@@ -82,7 +94,7 @@ WRITE_HANDLER( srumbler_foreground_w )
 	}
 }
 
-WRITE_HANDLER( srumbler_background_w )
+WRITE8_HANDLER( srumbler_background_w )
 {
 	if (srumbler_backgroundram[offset] != data)
 	{
@@ -92,7 +104,7 @@ WRITE_HANDLER( srumbler_background_w )
 }
 
 
-WRITE_HANDLER( srumbler_4009_w )
+WRITE8_HANDLER( srumbler_4009_w )
 {
 	/* bit 0 flips screen */
 	flip_screen_set(data & 1);
@@ -105,14 +117,12 @@ WRITE_HANDLER( srumbler_4009_w )
 }
 
 
-WRITE_HANDLER( srumbler_scroll_w )
+WRITE8_HANDLER( srumbler_scroll_w )
 {
-	static int scroll[4];
+	srumbler_scroll[offset] = data;
 
-	scroll[offset] = data;
-
-	tilemap_set_scrollx(bg_tilemap,0,scroll[0] | (scroll[1] << 8));
-	tilemap_set_scrolly(bg_tilemap,0,scroll[2] | (scroll[3] << 8));
+	tilemap_set_scrollx(bg_tilemap,0,srumbler_scroll[0] | (srumbler_scroll[1] << 8));
+	tilemap_set_scrolly(bg_tilemap,0,srumbler_scroll[2] | (srumbler_scroll[3] << 8));
 }
 
 

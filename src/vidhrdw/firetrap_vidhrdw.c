@@ -105,7 +105,7 @@ static void get_fg_tile_info(int tile_index)
 			0)
 }
 
-static INLINE void get_bg_tile_info(int tile_index, unsigned char *bgvideoram, int gfx_region)
+INLINE void get_bg_tile_info(int tile_index, unsigned char *bgvideoram, int gfx_region)
 {
 	int code, color;
 
@@ -157,26 +157,26 @@ VIDEO_START( firetrap )
 
 ***************************************************************************/
 
-WRITE_HANDLER( firetrap_fgvideoram_w )
+WRITE8_HANDLER( firetrap_fgvideoram_w )
 {
 	firetrap_fgvideoram[offset] = data;
 	tilemap_mark_tile_dirty(fg_tilemap,offset & 0x3ff);
 }
 
-WRITE_HANDLER( firetrap_bg1videoram_w )
+WRITE8_HANDLER( firetrap_bg1videoram_w )
 {
 	firetrap_bg1videoram[offset] = data;
 	tilemap_mark_tile_dirty(bg1_tilemap,offset & 0x6ff);
 }
 
-WRITE_HANDLER( firetrap_bg2videoram_w )
+WRITE8_HANDLER( firetrap_bg2videoram_w )
 {
 	firetrap_bg2videoram[offset] = data;
 	tilemap_mark_tile_dirty(bg2_tilemap,offset & 0x6ff);
 }
 
 
-WRITE_HANDLER( firetrap_bg1_scrollx_w )
+WRITE8_HANDLER( firetrap_bg1_scrollx_w )
 {
 	static unsigned char scroll[2];
 
@@ -184,7 +184,7 @@ WRITE_HANDLER( firetrap_bg1_scrollx_w )
 	tilemap_set_scrollx(bg1_tilemap,0,scroll[0] | (scroll[1] << 8));
 }
 
-WRITE_HANDLER( firetrap_bg1_scrolly_w )
+WRITE8_HANDLER( firetrap_bg1_scrolly_w )
 {
 	static unsigned char scroll[2];
 
@@ -192,7 +192,7 @@ WRITE_HANDLER( firetrap_bg1_scrolly_w )
 	tilemap_set_scrolly(bg1_tilemap,0,-(scroll[0] | (scroll[1] << 8)));
 }
 
-WRITE_HANDLER( firetrap_bg2_scrollx_w )
+WRITE8_HANDLER( firetrap_bg2_scrollx_w )
 {
 	static unsigned char scroll[2];
 
@@ -200,7 +200,7 @@ WRITE_HANDLER( firetrap_bg2_scrollx_w )
 	tilemap_set_scrollx(bg2_tilemap,0,scroll[0] | (scroll[1] << 8));
 }
 
-WRITE_HANDLER( firetrap_bg2_scrolly_w )
+WRITE8_HANDLER( firetrap_bg2_scrolly_w )
 {
 	static unsigned char scroll[2];
 

@@ -42,11 +42,33 @@ data32_t *dirtybuffer32;
 struct mame_bitmap *tmpbitmap;
 
 int flip_screen_x, flip_screen_y;
+static int flip_screen_used;
+static void updateflip(void);
 static int global_attribute_changed;
 
 void video_generic_postload(void)
 {
 	memset(dirtybuffer,1,videoram_size);
+}
+
+void video_generic_dirty_postload(void)
+{
+	size_t n;
+	global_attribute_changed = 1;
+	if ((n = auto_malloc_size(dirtybuffer)) != 0) memset(dirtybuffer, 1, n);
+	if ((n = auto_malloc_size(dirtybuffer16)) != 0) memset(dirtybuffer16, 1, n);
+	if ((n = auto_malloc_size(dirtybuffer32)) != 0) memset(dirtybuffer32, 1, n);
+
+	if (flip_screen_used)
+		updateflip();
+}
+
+void video_generic_register_state(void)
+{
+	state_save_register_int("video_generic", 0, "flip_screen_x", &flip_screen_x);
+	state_save_register_int("video_generic", 0, "flip_screen_y", &flip_screen_y);
+	state_save_register_int("video_generic", 0, "flip_screen_used", &flip_screen_used);
+	state_save_register_func_postload(video_generic_dirty_postload);
 }
 
 /***************************************************************************
@@ -83,6 +105,8 @@ VIDEO_START( generic_bitmapped )
 	if ((tmpbitmap = auto_bitmap_alloc(Machine->drv->screen_width,Machine->drv->screen_height)) == 0)
 		return 1;
 
+	state_save_register_bitmap("video_generic", 0, "tmpbitmap", tmpbitmap);
+
 	return 0;
 }
 
@@ -99,17 +123,17 @@ VIDEO_UPDATE( generic_bitmapped )
 }
 
 
-READ_HANDLER( videoram_r )
+READ8_HANDLER( videoram_r )
 {
 	return videoram[offset];
 }
 
-READ_HANDLER( colorram_r )
+READ8_HANDLER( colorram_r )
 {
 	return colorram[offset];
 }
 
-WRITE_HANDLER( videoram_w )
+WRITE8_HANDLER( videoram_w )
 {
 	if (videoram[offset] != data)
 	{
@@ -119,7 +143,7 @@ WRITE_HANDLER( videoram_w )
 	}
 }
 
-WRITE_HANDLER( colorram_w )
+WRITE8_HANDLER( colorram_w )
 {
 	if (colorram[offset] != data)
 	{
@@ -131,12 +155,12 @@ WRITE_HANDLER( colorram_w )
 
 
 
-READ_HANDLER( spriteram_r )
+READ8_HANDLER( spriteram_r )
 {
 	return spriteram[offset];
 }
 
-WRITE_HANDLER( spriteram_w )
+WRITE8_HANDLER( spriteram_w )
 {
 	spriteram[offset] = data;
 }
@@ -151,12 +175,12 @@ WRITE16_HANDLER( spriteram16_w )
 	COMBINE_DATA(spriteram16+offset);
 }
 
-READ_HANDLER( spriteram_2_r )
+READ8_HANDLER( spriteram_2_r )
 {
 	return spriteram_2[offset];
 }
 
-WRITE_HANDLER( spriteram_2_w )
+WRITE8_HANDLER( spriteram_2_w )
 {
 	spriteram_2[offset] = data;
 }
@@ -192,7 +216,7 @@ equal to the size of normal spriteram.
 
 	Spriteram size _must_ be declared in the memory map:
 
-	{ 0x120000, 0x1207ff, MWA_BANK2, &spriteram, &spriteram_size },
+	{ 0x120000, 0x1207ff, MWA8_BANK2, &spriteram, &spriteram_size },
 
 	Then the video driver must draw the sprites from the buffered_spriteram
 pointer.  The function buffer_spriteram_w() is used to simulate hardware
@@ -204,7 +228,7 @@ more control is needed over what is buffered.
 
 */
 
-WRITE_HANDLER( buffer_spriteram_w )
+WRITE8_HANDLER( buffer_spriteram_w )
 {
 	memcpy(buffered_spriteram,spriteram,spriteram_size);
 }
@@ -219,7 +243,7 @@ WRITE32_HANDLER( buffer_spriteram32_w )
 	memcpy(buffered_spriteram32,spriteram32,spriteram_size);
 }
 
-WRITE_HANDLER( buffer_spriteram_2_w )
+WRITE8_HANDLER( buffer_spriteram_2_w )
 {
 	memcpy(buffered_spriteram_2,spriteram_2,spriteram_2_size);
 }
@@ -305,6 +329,7 @@ void flip_screen_set(int on)
 void flip_screen_x_set(int on)
 {
 	if (on) on = ~0;
+	flip_screen_used = 1;
 	if (flip_screen_x != on)
 	{
 		set_vh_global_attribute(&flip_screen_x,on);
@@ -320,6 +345,7 @@ void flip_screen_x_set(int on)
 void flip_screen_y_set(int on)
 {
 	if (on) on = ~0;
+	flip_screen_used = 1;
 	if (flip_screen_y != on)
 	{
 		set_vh_global_attribute(&flip_screen_y,on);

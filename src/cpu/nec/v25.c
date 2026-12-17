@@ -232,10 +232,10 @@ static UINT8 parity_table[256];
 #define write_mem_byte(a,d)         v25_write_byte((a),(d))
 #define write_mem_word(a,d)         v25_write_word((a),(d))
 
-#define read_port_byte(a)       cpu_readport16((a) & 0xffff)
-#define read_port_word(a)       (cpu_readport16((a) & 0xffff) | (cpu_readport16(((a) + 1) & 0xffff) << 8))
-#define write_port_byte(a,d)    cpu_writeport16((a) & 0xffff, (d))
-#define write_port_word(a,d)    do { cpu_writeport16((a) & 0xffff, (d) & 0xff); cpu_writeport16(((a) + 1) & 0xffff, ((d) >> 8) & 0xff); } while (0)
+#define read_port_byte(a)       io_read_byte_8((a) & 0xffff)
+#define read_port_word(a)       (io_read_byte_8((a) & 0xffff) | (io_read_byte_8(((a) + 1) & 0xffff) << 8))
+#define write_port_byte(a,d)    io_write_byte_8((a) & 0xffff, (d))
+#define write_port_word(a,d)    do { io_write_byte_8((a) & 0xffff, (d) & 0xff); io_write_byte_8(((a) + 1) & 0xffff, ((d) >> 8) & 0xff); } while (0)
 
 #define CHANGE_PC do { EMPTY_PREfetch(); } while (0)
 
@@ -571,7 +571,7 @@ static UINT8 v25_read_byte(unsigned a)
 	a &= 0xfffff;
 	if (IN_IDA(a) || a == 0xfffff)
 		return ida_read_byte(a);
-	return cpu_readmem20(a);
+	return program_read_byte_8(a);
 }
 
 static UINT16 v25_read_word(unsigned a)
@@ -582,14 +582,14 @@ static UINT16 v25_read_word(unsigned a)
 
 	/* not sure about this - manual says FFFFC-FFFFE are "reserved" */
 	if (a == 0xffffe)
-		return (cpu_readmem20(a) | (ida_read_byte(0x1ff) << 8));
+		return (program_read_byte_8(a) | (ida_read_byte(0x1ff) << 8));
 	else if (IN_IDA(a))
 	{
 		if ((a & 0x1ff) < 0x100)
 			return V.internal_ram[(a & 0xff) >> 1];
 		return ida_read_byte(a) | (ida_read_byte(a + 1) << 8);
 	}
-	return cpu_readmem20(a) | (cpu_readmem20(a + 1) << 8);
+	return program_read_byte_8(a) | (program_read_byte_8(a + 1) << 8);
 }
 
 static void v25_write_byte(unsigned a, UINT8 d)
@@ -598,7 +598,7 @@ static void v25_write_byte(unsigned a, UINT8 d)
 	if (IN_IDA(a) || a == 0xfffff)
 		ida_write_byte(a, d);
 	else
-		cpu_writemem20(a, d);
+		program_write_byte_8(a, d);
 }
 
 static void v25_write_word(unsigned a, UINT16 d)
@@ -614,7 +614,7 @@ static void v25_write_word(unsigned a, UINT16 d)
 	/* not sure about this - manual says FFFFC-FFFFE are "reserved" */
 	if (a == 0xffffe)
 	{
-		cpu_writemem20(a, d & 0xff);
+		program_write_byte_8(a, d & 0xff);
 		ida_write_byte(0x1ff, d >> 8);
 	}
 	else if (IN_IDA(a))
@@ -629,8 +629,8 @@ static void v25_write_word(unsigned a, UINT16 d)
 	}
 	else
 	{
-		cpu_writemem20(a, d & 0xff);
-		cpu_writemem20(a + 1, d >> 8);
+		program_write_byte_8(a, d & 0xff);
+		program_write_byte_8(a + 1, d >> 8);
 	}
 }
 
@@ -680,7 +680,7 @@ static void do_prefetch(int previous_ICount)
 static UINT8 fetch(void)
 {
 	prefetch();
-	return cpu_readmem20(((Sreg(PS)<<4)+V.ip++) & 0xfffff);
+	return program_read_byte_8(((Sreg(PS)<<4)+V.ip++) & 0xfffff);
 }
 
 static UINT16 fetchword(void)
@@ -695,7 +695,7 @@ static UINT8 fetchop(void)
 	UINT8 ret;
 
 	prefetch();
-	ret = cpu_readmem20(((Sreg(PS)<<4)+V.ip++) & 0xfffff);
+	ret = program_read_byte_8(((Sreg(PS)<<4)+V.ip++) & 0xfffff);
 
 	if (V.MF == 0)
 		if (V.decryptiontable)
@@ -892,7 +892,7 @@ void v25_set_port_handlers(int cpunum,
 
 static void v25_postload(void);
 
-void v25_init(void)
+static void v25_init(void)
 {
 	static const WREGS wreg_name[8]={ AW, CW, DW, BW, SP, BP, IX, IY };
 	static const BREGS breg_name[8]={ AL, CL, DL, BL, AH, CH, DH, BH };
@@ -1009,7 +1009,7 @@ static void v25_postload(void)
 		timer_adjust(V.timers[2], TIME_NEVER, 0, 0);
 }
 
-void v25_reset(void *param)
+static void v25_reset(void *param)
 {
 	int (*save_irqcallback)(int) = V.irq_callback;
 
@@ -1078,11 +1078,11 @@ void v25_reset(void *param)
 	CHANGE_PC;
 }
 
-void v25_exit(void)
+static void v25_exit(void)
 {
 }
 
-int v25_execute(int cycles)
+static int v25_execute(int cycles)
 {
 	int prev_ICount;
 	int pending = V.pending_irq & V.unmasked_irq;
@@ -1144,81 +1144,19 @@ int v25_execute(int cycles)
 	return cycles - v25_ICount;
 }
 
-unsigned v25_get_context(void *dst)
+static void v25_get_context(void *dst)
 {
 	if (dst)
 		*(v25_state *)dst = V;
-	return sizeof(v25_state);
 }
 
-void v25_set_context(void *src)
+static void v25_set_context(void *src)
 {
 	if (src)
 		V = *(v25_state *)src;
 }
 
-unsigned v25_get_reg(int regnum)
-{
-	switch (regnum)
-	{
-		case REG_PC:		return PC();
-		case REG_PREVIOUSPC:	return (Sreg(PS)<<4) + V.prev_ip;
-		case REG_SP:		return (Sreg(SS)<<4) + Wreg(SP);
-		case V25_PC:		return PC();
-		case V25_IP:		return V.ip;
-		case V25_AW:		return Wreg(AW);
-		case V25_CW:		return Wreg(CW);
-		case V25_DW:		return Wreg(DW);
-		case V25_BW:		return Wreg(BW);
-		case V25_SP:		return Wreg(SP);
-		case V25_BP:		return Wreg(BP);
-		case V25_IX:		return Wreg(IX);
-		case V25_IY:		return Wreg(IY);
-		case V25_DS1:		return Sreg(DS1);
-		case V25_PS:		return Sreg(PS);
-		case V25_SS:		return Sreg(SS);
-		case V25_DS0:		return Sreg(DS0);
-		case V25_PSW:		return CompressFlags();
-		case V25_IDB:		return V.IDB;
-		case V25_PENDING:	return V.pending_irq;
-	}
-	return 0;
-}
-
-void v25_set_reg(int regnum, unsigned val)
-{
-	switch (regnum)
-	{
-		case REG_PC:
-		case V25_PC:
-			if (val - (Sreg(PS)<<4) < 0x10000)
-				V.ip = val - (Sreg(PS)<<4);
-			else
-			{
-				Sreg(PS) = val >> 4;
-				V.ip = val & 0x0000f;
-			}
-			break;
-		case REG_SP:		Wreg(SP) = val - (Sreg(SS)<<4); break;
-		case V25_IP:		V.ip = val; break;
-		case V25_AW:		Wreg(AW) = val; break;
-		case V25_CW:		Wreg(CW) = val; break;
-		case V25_DW:		Wreg(DW) = val; break;
-		case V25_BW:		Wreg(BW) = val; break;
-		case V25_SP:		Wreg(SP) = val; break;
-		case V25_BP:		Wreg(BP) = val; break;
-		case V25_IX:		Wreg(IX) = val; break;
-		case V25_IY:		Wreg(IY) = val; break;
-		case V25_DS1:		Sreg(DS1) = val; break;
-		case V25_PS:		Sreg(PS) = val; break;
-		case V25_SS:		Sreg(SS) = val; break;
-		case V25_DS0:		Sreg(DS0) = val; break;
-		case V25_PSW:		ExpandFlags(val); break;
-		case V25_IDB:		V.IDB = (val & 0xffe00) | 0xe00; break;
-	}
-}
-
-void v25_set_irq_line(int irqline, int state)
+static void v25_set_irq_line(int irqline, int state)
 {
 	switch (irqline)
 	{
@@ -1232,7 +1170,7 @@ void v25_set_irq_line(int irqline, int state)
 				V.halted = 0;
 			}
 			break;
-		case IRQ_LINE_NMI:
+		case INPUT_LINE_NMI:
 			if (V.nmi_state == state) return;
 			V.nmi_state = state;
 			if (state != CLEAR_LINE)
@@ -1256,51 +1194,152 @@ void v25_set_irq_line(int irqline, int state)
 	}
 }
 
-void v25_set_irq_callback(int (*callback)(int irqline))
+static offs_t v25_dasm(char *buffer, offs_t pc)
 {
-	V.irq_callback = callback;
-}
-
-const char *v25_info(void *context, int regnum)
-{
-	static char buffer[16][47+1];
-	static int which = 0;
-	v25_state *r = context ? (v25_state *)context : &V;
-	unsigned rbw = r->RBW;
-
-	which = (which + 1) % 16;
-	buffer[which][0] = '\0';
-
-	switch (regnum)
-	{
-		case CPU_INFO_REG+V25_PC:	sprintf(buffer[which], "PC:%05X", ((r->internal_ram[rbw + PS] << 4) + r->ip) & 0xfffff); break;
-		case CPU_INFO_REG+V25_IP:	sprintf(buffer[which], "IP:%04X", r->ip); break;
-		case CPU_INFO_REG+V25_AW:	sprintf(buffer[which], "AW:%04X", r->internal_ram[rbw + AW]); break;
-		case CPU_INFO_REG+V25_CW:	sprintf(buffer[which], "CW:%04X", r->internal_ram[rbw + CW]); break;
-		case CPU_INFO_REG+V25_DW:	sprintf(buffer[which], "DW:%04X", r->internal_ram[rbw + DW]); break;
-		case CPU_INFO_REG+V25_BW:	sprintf(buffer[which], "BW:%04X", r->internal_ram[rbw + BW]); break;
-		case CPU_INFO_REG+V25_SP:	sprintf(buffer[which], "SP:%04X", r->internal_ram[rbw + SP]); break;
-		case CPU_INFO_REG+V25_BP:	sprintf(buffer[which], "BP:%04X", r->internal_ram[rbw + BP]); break;
-		case CPU_INFO_REG+V25_IX:	sprintf(buffer[which], "IX:%04X", r->internal_ram[rbw + IX]); break;
-		case CPU_INFO_REG+V25_IY:	sprintf(buffer[which], "IY:%04X", r->internal_ram[rbw + IY]); break;
-		case CPU_INFO_REG+V25_DS1:	sprintf(buffer[which], "DS1:%04X", r->internal_ram[rbw + DS1]); break;
-		case CPU_INFO_REG+V25_PS:	sprintf(buffer[which], "PS:%04X", r->internal_ram[rbw + PS]); break;
-		case CPU_INFO_REG+V25_SS:	sprintf(buffer[which], "SS:%04X", r->internal_ram[rbw + SS]); break;
-		case CPU_INFO_REG+V25_DS0:	sprintf(buffer[which], "DS0:%04X", r->internal_ram[rbw + DS0]); break;
-		case CPU_INFO_REG+V25_IDB:	sprintf(buffer[which], "IDB:%05X", r->IDB); break;
-		case CPU_INFO_REG+V25_PENDING:	sprintf(buffer[which], "P:%05X", r->pending_irq); break;
-		case CPU_INFO_FLAGS:		sprintf(buffer[which], "RB%d %c", rbw >> 4, r->MF ? 'N' : 'S'); break;
-		case CPU_INFO_NAME:		return "V25";
-		case CPU_INFO_FAMILY:	return "NEC V-Series";
-		case CPU_INFO_VERSION:	return "MAME 0.264";
-		case CPU_INFO_FILE:		return __FILE__;
-		case CPU_INFO_CREDITS:	return "NEC V25/V35 emulator by Bryan McPhail, Alex W. Jackson";
-	}
-	return buffer[which];
-}
-
-unsigned v25_dasm(char *buffer, unsigned pc)
-{
-	sprintf(buffer, "$%02X", cpu_readmem20(pc & 0xfffff));
+	sprintf(buffer, "$%02X", program_read_byte_8(pc & 0xfffff));
 	return 1;
 }
+
+#if (HAS_V25)
+/**************************************************************************
+ * Generic set_info
+ **************************************************************************/
+
+static void v25_set_info(UINT32 state, union cpuinfo *info)
+{
+	if (state >= CPUINFO_INT_INPUT_STATE && state <= CPUINFO_INT_INPUT_STATE_LAST)
+	{
+		v25_set_irq_line(state - CPUINFO_INT_INPUT_STATE, info->i);
+		return;
+	}
+	switch (state)
+	{
+		/* --- the following bits of info are set as 64-bit signed integers --- */
+		case CPUINFO_INT_PC:
+		case CPUINFO_INT_REGISTER + V25_PC:
+			if (info->i - (Sreg(PS)<<4) < 0x10000)
+				V.ip = info->i - (Sreg(PS)<<4);
+			else
+			{
+				Sreg(PS) = info->i >> 4;
+				V.ip = info->i & 0x0000f;
+			}
+			break;
+		case CPUINFO_INT_SP:		Wreg(SP) = info->i - (Sreg(SS)<<4); break;
+		case CPUINFO_INT_REGISTER + V25_IP:		V.ip = info->i; break;
+		case CPUINFO_INT_REGISTER + V25_AW:		Wreg(AW) = info->i; break;
+		case CPUINFO_INT_REGISTER + V25_CW:		Wreg(CW) = info->i; break;
+		case CPUINFO_INT_REGISTER + V25_DW:		Wreg(DW) = info->i; break;
+		case CPUINFO_INT_REGISTER + V25_BW:		Wreg(BW) = info->i; break;
+		case CPUINFO_INT_REGISTER + V25_SP:		Wreg(SP) = info->i; break;
+		case CPUINFO_INT_REGISTER + V25_BP:		Wreg(BP) = info->i; break;
+		case CPUINFO_INT_REGISTER + V25_IX:		Wreg(IX) = info->i; break;
+		case CPUINFO_INT_REGISTER + V25_IY:		Wreg(IY) = info->i; break;
+		case CPUINFO_INT_REGISTER + V25_DS1:		Sreg(DS1) = info->i; break;
+		case CPUINFO_INT_REGISTER + V25_PS:		Sreg(PS) = info->i; break;
+		case CPUINFO_INT_REGISTER + V25_SS:		Sreg(SS) = info->i; break;
+		case CPUINFO_INT_REGISTER + V25_DS0:		Sreg(DS0) = info->i; break;
+		case CPUINFO_INT_REGISTER + V25_PSW:		ExpandFlags(info->i); break;
+		case CPUINFO_INT_REGISTER + V25_IDB:		V.IDB = (info->i & 0xffe00) | 0xe00; break;
+	
+
+		/* --- the following bits of info are set as pointers to data or functions --- */
+		case CPUINFO_PTR_IRQ_CALLBACK:					V.irq_callback = info->irqcallback;	break;
+	}
+}
+
+
+
+/**************************************************************************
+ * Generic get_info
+ **************************************************************************/
+
+void v25_get_info(UINT32 state, union cpuinfo *info)
+{
+	unsigned rbw = V.RBW;
+
+	switch (state)
+	{
+		/* --- the following bits of info are returned as 64-bit signed integers --- */
+		case CPUINFO_INT_CONTEXT_SIZE:					info->i = sizeof(v25_state);	break;
+		case CPUINFO_INT_INPUT_LINES:					info->i = 1;	break;
+		case CPUINFO_INT_DEFAULT_IRQ_VECTOR:			info->i = 255;	break;
+		case CPUINFO_INT_ENDIANNESS:					info->i = CPU_IS_LE;	break;
+		case CPUINFO_INT_CLOCK_DIVIDER:					info->i = 1;	break;
+		case CPUINFO_INT_MIN_INSTRUCTION_BYTES:			info->i = 1;	break;
+		case CPUINFO_INT_MAX_INSTRUCTION_BYTES:			info->i = 5;	break;
+		case CPUINFO_INT_MIN_CYCLES:					info->i = 1;	break;
+		case CPUINFO_INT_MAX_CYCLES:					info->i = 1;	break;
+
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 8;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 20;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_PROGRAM:	info->i = 0;	break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 8;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 16;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_IO:		info->i = 0;	break;
+
+		case CPUINFO_INT_PC:		info->i = PC(); break;
+		case CPUINFO_INT_PREVIOUSPC:	info->i = (Sreg(PS)<<4) + V.prev_ip; break;
+		case CPUINFO_INT_SP:		info->i = (Sreg(SS)<<4) + Wreg(SP); break;
+		case CPUINFO_INT_REGISTER + V25_PC:		info->i = PC(); break;
+		case CPUINFO_INT_REGISTER + V25_IP:		info->i = V.ip; break;
+		case CPUINFO_INT_REGISTER + V25_AW:		info->i = Wreg(AW); break;
+		case CPUINFO_INT_REGISTER + V25_CW:		info->i = Wreg(CW); break;
+		case CPUINFO_INT_REGISTER + V25_DW:		info->i = Wreg(DW); break;
+		case CPUINFO_INT_REGISTER + V25_BW:		info->i = Wreg(BW); break;
+		case CPUINFO_INT_REGISTER + V25_SP:		info->i = Wreg(SP); break;
+		case CPUINFO_INT_REGISTER + V25_BP:		info->i = Wreg(BP); break;
+		case CPUINFO_INT_REGISTER + V25_IX:		info->i = Wreg(IX); break;
+		case CPUINFO_INT_REGISTER + V25_IY:		info->i = Wreg(IY); break;
+		case CPUINFO_INT_REGISTER + V25_DS1:		info->i = Sreg(DS1); break;
+		case CPUINFO_INT_REGISTER + V25_PS:		info->i = Sreg(PS); break;
+		case CPUINFO_INT_REGISTER + V25_SS:		info->i = Sreg(SS); break;
+		case CPUINFO_INT_REGISTER + V25_DS0:		info->i = Sreg(DS0); break;
+		case CPUINFO_INT_REGISTER + V25_PSW:		info->i = CompressFlags(); break;
+		case CPUINFO_INT_REGISTER + V25_IDB:		info->i = V.IDB; break;
+		case CPUINFO_INT_REGISTER + V25_PENDING:	info->i = V.pending_irq; break;
+	
+
+		/* --- the following bits of info are returned as pointers to data or functions --- */
+		case CPUINFO_PTR_SET_INFO:						info->setinfo = v25_set_info;	break;
+		case CPUINFO_PTR_GET_CONTEXT:					info->getcontext = v25_get_context;	break;
+		case CPUINFO_PTR_SET_CONTEXT:					info->setcontext = v25_set_context;	break;
+		case CPUINFO_PTR_INIT:							info->init = v25_init;	break;
+		case CPUINFO_PTR_RESET:							info->reset = v25_reset;	break;
+		case CPUINFO_PTR_EXIT:							info->exit = v25_exit;	break;
+		case CPUINFO_PTR_EXECUTE:						info->execute = v25_execute;	break;
+		case CPUINFO_PTR_BURN:							info->burn = NULL;	break;
+		case CPUINFO_PTR_DISASSEMBLE:					info->disassemble = v25_dasm;	break;
+		case CPUINFO_PTR_IRQ_CALLBACK:					info->irqcallback = V.irq_callback;	break;
+		case CPUINFO_PTR_INSTRUCTION_COUNTER:			info->icount = &v25_ICount;	break;
+
+		/* --- the following bits of info are returned as NULL-terminated strings --- */
+		case CPUINFO_STR_REGISTER + V25_PC:	sprintf(info->s = cpuintrf_temp_str(), "PC:%05X", ((V.internal_ram[rbw + PS] << 4) + V.ip) & 0xfffff); break;
+		case CPUINFO_STR_REGISTER + V25_IP:	sprintf(info->s = cpuintrf_temp_str(), "IP:%04X", V.ip); break;
+		case CPUINFO_STR_REGISTER + V25_AW:	sprintf(info->s = cpuintrf_temp_str(), "AW:%04X", V.internal_ram[rbw + AW]); break;
+		case CPUINFO_STR_REGISTER + V25_CW:	sprintf(info->s = cpuintrf_temp_str(), "CW:%04X", V.internal_ram[rbw + CW]); break;
+		case CPUINFO_STR_REGISTER + V25_DW:	sprintf(info->s = cpuintrf_temp_str(), "DW:%04X", V.internal_ram[rbw + DW]); break;
+		case CPUINFO_STR_REGISTER + V25_BW:	sprintf(info->s = cpuintrf_temp_str(), "BW:%04X", V.internal_ram[rbw + BW]); break;
+		case CPUINFO_STR_REGISTER + V25_SP:	sprintf(info->s = cpuintrf_temp_str(), "SP:%04X", V.internal_ram[rbw + SP]); break;
+		case CPUINFO_STR_REGISTER + V25_BP:	sprintf(info->s = cpuintrf_temp_str(), "BP:%04X", V.internal_ram[rbw + BP]); break;
+		case CPUINFO_STR_REGISTER + V25_IX:	sprintf(info->s = cpuintrf_temp_str(), "IX:%04X", V.internal_ram[rbw + IX]); break;
+		case CPUINFO_STR_REGISTER + V25_IY:	sprintf(info->s = cpuintrf_temp_str(), "IY:%04X", V.internal_ram[rbw + IY]); break;
+		case CPUINFO_STR_REGISTER + V25_DS1:	sprintf(info->s = cpuintrf_temp_str(), "DS1:%04X", V.internal_ram[rbw + DS1]); break;
+		case CPUINFO_STR_REGISTER + V25_PS:	sprintf(info->s = cpuintrf_temp_str(), "PS:%04X", V.internal_ram[rbw + PS]); break;
+		case CPUINFO_STR_REGISTER + V25_SS:	sprintf(info->s = cpuintrf_temp_str(), "SS:%04X", V.internal_ram[rbw + SS]); break;
+		case CPUINFO_STR_REGISTER + V25_DS0:	sprintf(info->s = cpuintrf_temp_str(), "DS0:%04X", V.internal_ram[rbw + DS0]); break;
+		case CPUINFO_STR_REGISTER + V25_IDB:	sprintf(info->s = cpuintrf_temp_str(), "IDB:%05X", V.IDB); break;
+		case CPUINFO_STR_REGISTER + V25_PENDING:	sprintf(info->s = cpuintrf_temp_str(), "P:%05X", V.pending_irq); break;
+		case CPUINFO_STR_FLAGS:		sprintf(info->s = cpuintrf_temp_str(), "RB%d %c", rbw >> 4, V.MF ? 'N' : 'S'); break;
+		case CPUINFO_STR_NAME:		strcpy(info->s = cpuintrf_temp_str(), "V25"); break;
+		case CPUINFO_STR_CORE_FAMILY:	strcpy(info->s = cpuintrf_temp_str(), "NEC V-Series"); break;
+		case CPUINFO_STR_CORE_VERSION:	strcpy(info->s = cpuintrf_temp_str(), "MAME 0.264"); break;
+		case CPUINFO_STR_CORE_FILE:		strcpy(info->s = cpuintrf_temp_str(), __FILE__); break;
+		case CPUINFO_STR_CORE_CREDITS:	strcpy(info->s = cpuintrf_temp_str(), "NEC V25/V35 emulator by Bryan McPhail, Alex W. Jackson"); break;
+	
+	}
+}
+#endif

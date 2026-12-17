@@ -95,12 +95,12 @@ static READ16_HANDLER( opwolf_lightgun_r )
 	return 0xff;
 }
 
-static READ_HANDLER( z80_input1_r )
+static READ8_HANDLER( z80_input1_r )
 {
 	return input_port_0_word_r(0,0);	/* irrelevant mirror ? */
 }
 
-static READ_HANDLER( z80_input2_r )
+static READ8_HANDLER( z80_input2_r )
 {
 	return input_port_0_word_r(0,0);	/* needed for coins */
 }
@@ -110,9 +110,10 @@ static READ_HANDLER( z80_input2_r )
 				SOUND
 ******************************************************/
 
-static WRITE_HANDLER( sound_bankswitch_w )
+
+static WRITE8_HANDLER( sound_bankswitch_w )
 {
-	cpu_setbank( 10, memory_region(REGION_CPU2) + ((data-1) & 0x03) * 0x4000 + 0x10000 );
+	memory_set_bank(10, (data-1) & 0x03);
 }
 
 /***********************************************************
@@ -121,7 +122,7 @@ static WRITE_HANDLER( sound_bankswitch_w )
 
 /* port B: IN0 (coins), port C: IN1; the C-Chip writes the coin
    lockouts and counters on port B */
-static WRITE_HANDLER( opwolf_counters_w )
+static WRITE8_HANDLER( opwolf_counters_w )
 {
 	coin_lockout_w(1, data & 0x80);
 	coin_lockout_w(0, data & 0x40);
@@ -129,17 +130,13 @@ static WRITE_HANDLER( opwolf_counters_w )
 	coin_counter_w(0, ~data & 0x10);
 }
 
-static PORT_READ_START( cchip_readport )
-	{ UPD7810_PORTB, UPD7810_PORTB, input_port_0_r },
-	{ UPD7810_PORTC, UPD7810_PORTC, input_port_1_r },
-	{ UPD7810_PORTA, UPD7810_PORTA, MRA_NOP },	/* not connected */
-PORT_END
-
-static PORT_WRITE_START( cchip_writeport )
-	{ UPD7810_PORTA, UPD7810_PORTA, MWA_NOP },	/* not connected */
-	{ UPD7810_PORTB, UPD7810_PORTB, opwolf_counters_w },
-	{ UPD7810_PORTC, UPD7810_PORTF, MWA_NOP },	/* not connected */
-PORT_END
+static ADDRESS_MAP_START( cchip_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(UPD7810_PORTB, UPD7810_PORTB) AM_READ(input_port_0_r)
+	AM_RANGE(UPD7810_PORTC, UPD7810_PORTC) AM_READ(input_port_1_r)
+	AM_RANGE(UPD7810_PORTA, UPD7810_PORTA) AM_NOP	/* not connected */
+	AM_RANGE(UPD7810_PORTB, UPD7810_PORTB) AM_WRITE(opwolf_counters_w)
+	AM_RANGE(UPD7810_PORTC, UPD7810_PORTF) AM_WRITE(MWA8_NOP)	/* not connected */
+ADDRESS_MAP_END
 
 static UPD7810_CONFIG cchip_cpu_config =
 {
@@ -150,7 +147,7 @@ static UPD7810_CONFIG cchip_cpu_config =
 /* VBLANK: IRQ5 on the 68000, and the external interrupt of the C-Chip */
 static INTERRUPT_GEN( opwolf_interrupt )
 {
-	cpu_set_irq_line(0, 5, HOLD_LINE);
+	cpunum_set_input_line(0, 5, HOLD_LINE);
 	taitocchip_ext_interrupt();
 }
 
@@ -159,108 +156,77 @@ static INTERRUPT_GEN( opwolf_interrupt )
              MEMORY STRUCTURES
 ***********************************************************/
 
-static MEMORY_READ16_START( opwolf_readmem )
-    { 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x0f0000, 0x0f07ff, taitocchip_mem68_r },		/* C-Chip RAM window */
-	{ 0x0f0800, 0x0f0fff, taitocchip_asic68_r },	/* C-Chip ASIC */
-	{ 0x0ff000, 0x0ff7ff, taitocchip_mem68_r },		/* mirrors */
-	{ 0x0ff800, 0x0fffff, taitocchip_asic68_r },
-	{ 0x100000, 0x107fff, MRA16_RAM },	/* RAM */
-	{ 0x200000, 0x200fff, paletteram16_word_r },
-	{ 0x380000, 0x380001, input_port_2_word_r },	/* DSW A */
-	{ 0x380002, 0x380003, input_port_3_word_r },	/* DSW B */
-	{ 0x3a0000, 0x3a0003, opwolf_lightgun_r },	/* lightgun, read at $11e0/6 */
-	{ 0x3e0000, 0x3e0001, MRA16_NOP },
-	{ 0x3e0002, 0x3e0003, taitosound_comm16_msb_r },
-	{ 0xc00000, 0xc0ffff, PC080SN_word_0_r },
-	{ 0xd00000, 0xd03fff, PC090OJ_word_0_r },	/* sprite ram */
-MEMORY_END
-
-static MEMORY_WRITE16_START( opwolf_writemem )
-    { 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x0f0000, 0x0f07ff, taitocchip_mem68_w },
-	{ 0x0f0800, 0x0f0fff, taitocchip_asic68_w },
-	{ 0x0ff000, 0x0ff7ff, taitocchip_mem68_w },
-	{ 0x0ff800, 0x0fffff, taitocchip_asic68_w },
-	{ 0x100000, 0x107fff, MWA16_RAM },
-	{ 0x200000, 0x200fff, paletteram16_xxxxRRRRGGGGBBBB_word_w, &paletteram16 },
-	{ 0x380000, 0x380003, rainbow_spritectrl_w },	/* usually 0x4, changes when you fire */
-	{ 0x3c0000, 0x3c0001, MWA16_NOP },	/* watchdog ?? */
-	{ 0x3e0000, 0x3e0001, taitosound_port16_msb_w },
-	{ 0x3e0002, 0x3e0003, taitosound_comm16_msb_w },
-	{ 0xc00000, 0xc0ffff, PC080SN_word_0_w },
-	{ 0xc10000, 0xc1ffff, MWA16_RAM },	/* error in init code (?) */
-	{ 0xc20000, 0xc20003, PC080SN_yscroll_word_0_w },
-	{ 0xc40000, 0xc40003, PC080SN_xscroll_word_0_w },
-	{ 0xc50000, 0xc50003, PC080SN_ctrl_word_0_w },
-	{ 0xd00000, 0xd03fff, PC090OJ_word_0_w },	/* sprite ram */
-MEMORY_END
+static ADDRESS_MAP_START( opwolf_map, ADDRESS_SPACE_PROGRAM, 16 )
+    AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x0f0000, 0x0f07ff) AM_READWRITE(taitocchip_mem68_r, taitocchip_mem68_w)	/* C-Chip RAM window */
+	AM_RANGE(0x0f0800, 0x0f0fff) AM_READWRITE(taitocchip_asic68_r, taitocchip_asic68_w)	/* C-Chip ASIC */
+	AM_RANGE(0x0ff000, 0x0ff7ff) AM_READWRITE(taitocchip_mem68_r, taitocchip_mem68_w)	/* mirrors */
+	AM_RANGE(0x0ff800, 0x0fffff) AM_READWRITE(taitocchip_asic68_r, taitocchip_asic68_w)
+    AM_RANGE(0x100000, 0x107fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* RAM */
+    AM_RANGE(0x200000, 0x200fff) AM_READWRITE(paletteram16_word_r, paletteram16_xxxxRRRRGGGGBBBB_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x380000, 0x380001) AM_READ(input_port_2_word_r)	/* DSW A */
+	AM_RANGE(0x380000, 0x380003) AM_WRITE(rainbow_spritectrl_w)	/* usually 0x4, changes when you fire */
+	AM_RANGE(0x380002, 0x380003) AM_READ(input_port_3_word_r)	/* DSW B */
+	AM_RANGE(0x3a0000, 0x3a0003) AM_READ(opwolf_lightgun_r)	/* lightgun, read at $11e0/6 */
+	AM_RANGE(0x3c0000, 0x3c0001) AM_WRITE(MWA16_NOP)	/* watchdog ?? */
+    AM_RANGE(0x3e0000, 0x3e0001) AM_READWRITE(MRA16_NOP, taitosound_port16_msb_w)
+    AM_RANGE(0x3e0002, 0x3e0003) AM_READWRITE(taitosound_comm16_msb_r, taitosound_comm16_msb_w)
+    AM_RANGE(0xc00000, 0xc0ffff) AM_READWRITE(PC080SN_word_0_r, PC080SN_word_0_w)
+	AM_RANGE(0xc10000, 0xc1ffff) AM_WRITE(MWA16_RAM)	/* error in init code (?) */
+	AM_RANGE(0xc20000, 0xc20003) AM_WRITE(PC080SN_yscroll_word_0_w)
+	AM_RANGE(0xc40000, 0xc40003) AM_WRITE(PC080SN_xscroll_word_0_w)
+	AM_RANGE(0xc50000, 0xc50003) AM_WRITE(PC080SN_ctrl_word_0_w)
+    AM_RANGE(0xd00000, 0xd03fff) AM_READWRITE(PC090OJ_word_0_r, PC090OJ_word_0_w)	/* sprite ram */
+ADDRESS_MAP_END
 
 
-static MEMORY_READ16_START( opwolfb_readmem )
-    { 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x0f0008, 0x0f0009, input_port_0_word_r },	/* IN0 */
-	{ 0x0f000a, 0x0f000b, input_port_1_word_r },	/* IN1 */
-	{ 0x0ff000, 0x0fffff, cchip_r },
-	{ 0x100000, 0x107fff, MRA16_RAM },	/* RAM */
-	{ 0x200000, 0x200fff, paletteram16_word_r },
-	{ 0x380000, 0x380001, input_port_2_word_r },	/* DSW A */
-    { 0x380002, 0x380003, input_port_3_word_r },	/* DSW B */
-	{ 0x3a0000, 0x3a0003, opwolf_lightgun_r },	/* lightgun, read at $11e0/6 */
-	{ 0x3e0000, 0x3e0001, MRA16_NOP },
-	{ 0x3e0002, 0x3e0003, taitosound_comm16_msb_r },
-	{ 0xc00000, 0xc0ffff, PC080SN_word_0_r },
-	{ 0xd00000, 0xd03fff, PC090OJ_word_0_r },	/* sprite ram */
-MEMORY_END
-
-static MEMORY_WRITE16_START( opwolfb_writemem )
-    { 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x0ff000, 0x0fffff, cchip_w },
-	{ 0x100000, 0x107fff, MWA16_RAM },
-	{ 0x200000, 0x200fff, paletteram16_xxxxRRRRGGGGBBBB_word_w, &paletteram16 },
-	{ 0x380000, 0x380003, rainbow_spritectrl_w },	/* usually 0x4, changes when you fire */
-	{ 0x3c0000, 0x3c0001, MWA16_NOP },	/* watchdog ?? */
-	{ 0x3e0000, 0x3e0001, taitosound_port16_msb_w },
-	{ 0x3e0002, 0x3e0003, taitosound_comm16_msb_w },
-	{ 0xc00000, 0xc0ffff, PC080SN_word_0_w },
-	{ 0xc10000, 0xc1ffff, MWA16_RAM },	/* error in init code (?) */
-	{ 0xc20000, 0xc20003, PC080SN_yscroll_word_0_w },
-	{ 0xc40000, 0xc40003, PC080SN_xscroll_word_0_w },
-	{ 0xc50000, 0xc50003, PC080SN_ctrl_word_0_w },
-	{ 0xd00000, 0xd03fff, PC090OJ_word_0_w },	/* sprite ram */
-MEMORY_END
+static ADDRESS_MAP_START( opwolfb_map, ADDRESS_SPACE_PROGRAM, 16 )
+    AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x0f0008, 0x0f0009) AM_READ(input_port_0_word_r)	/* IN0 */
+	AM_RANGE(0x0f000a, 0x0f000b) AM_READ(input_port_1_word_r)	/* IN1 */
+    AM_RANGE(0x0ff000, 0x0fffff) AM_READWRITE(cchip_r, cchip_w)
+    AM_RANGE(0x100000, 0x107fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* RAM */
+    AM_RANGE(0x200000, 0x200fff) AM_READWRITE(paletteram16_word_r, paletteram16_xxxxRRRRGGGGBBBB_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x380000, 0x380001) AM_READ(input_port_2_word_r)	/* DSW A */
+	AM_RANGE(0x380000, 0x380003) AM_WRITE(rainbow_spritectrl_w)	/* usually 0x4, changes when you fire */
+    AM_RANGE(0x380002, 0x380003) AM_READ(input_port_3_word_r)	/* DSW B */
+	AM_RANGE(0x3a0000, 0x3a0003) AM_READ(opwolf_lightgun_r)	/* lightgun, read at $11e0/6 */
+	AM_RANGE(0x3c0000, 0x3c0001) AM_WRITE(MWA16_NOP)	/* watchdog ?? */
+    AM_RANGE(0x3e0000, 0x3e0001) AM_READWRITE(MRA16_NOP, taitosound_port16_msb_w)
+    AM_RANGE(0x3e0002, 0x3e0003) AM_READWRITE(taitosound_comm16_msb_r, taitosound_comm16_msb_w)
+    AM_RANGE(0xc00000, 0xc0ffff) AM_READWRITE(PC080SN_word_0_r, PC080SN_word_0_w)
+	AM_RANGE(0xc10000, 0xc1ffff) AM_WRITE(MWA16_RAM)	/* error in init code (?) */
+	AM_RANGE(0xc20000, 0xc20003) AM_WRITE(PC080SN_yscroll_word_0_w)
+	AM_RANGE(0xc40000, 0xc40003) AM_WRITE(PC080SN_xscroll_word_0_w)
+	AM_RANGE(0xc50000, 0xc50003) AM_WRITE(PC080SN_ctrl_word_0_w)
+    AM_RANGE(0xd00000, 0xd03fff) AM_READWRITE(PC090OJ_word_0_r, PC090OJ_word_0_w)	/* sprite ram */
+ADDRESS_MAP_END
 
 /***************************************************************************
     This extra Z80 substitutes for the c-chip in the bootleg
  */
 
-static MEMORY_READ_START( sub_z80_readmem )
-    { 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8800, 0x8800, z80_input1_r },	/* read at PC=$637: poked to $c004 */
-	{ 0x9800, 0x9800, z80_input2_r },	/* read at PC=$631: poked to $c005 */
-	{ 0xc000, 0xc7ff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( sub_z80_writemem )
-    { 0x0000, 0x7fff, MWA_ROM },
-	{ 0x9000, 0x9000, MWA_NOP },	/* unknown write, 0 then 1 each interrupt */
-	{ 0xa000, 0xa000, MWA_NOP },	/* IRQ acknowledge (unimplemented) */
-	{ 0xc000, 0xc7ff, MWA_RAM, &cchip_ram },
-MEMORY_END
+static ADDRESS_MAP_START( sub_z80_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8800, 0x8800) AM_READ(z80_input1_r)	/* read at PC=$637: poked to $c004 */
+	AM_RANGE(0x9000, 0x9000) AM_WRITE(MWA8_NOP)	/* unknown write, 0 then 1 each interrupt */
+	AM_RANGE(0x9800, 0x9800) AM_READ(z80_input2_r)	/* read at PC=$631: poked to $c005 */
+	AM_RANGE(0xa000, 0xa000) AM_WRITE(MWA8_NOP)	/* IRQ acknowledge (unimplemented) */
+    AM_RANGE(0xc000, 0xc7ff) AM_RAM AM_BASE(&cchip_ram)
+ADDRESS_MAP_END
 
 /***************************************************************************/
 
-static MEMORY_READ_START( z80_readmem )
-    { 0x0000, 0x3fff, MRA_ROM },
-	{ 0x4000, 0x7fff, MRA_BANK10 },
-	{ 0x8000, 0x8fff, MRA_RAM },
-	{ 0x9001, 0x9001, YM2151_status_port_0_r },
-	{ 0x9002, 0x9100, MRA_RAM },
-	{ 0xa001, 0xa001, taitosound_slave_comm_r },
-MEMORY_END
-
-
 static int adpcm_pos[2],adpcm_end[2];
+static int adpcm_data[2] = { -1, -1 };
+
+static void opwolf_register_state(void)
+{
+	state_save_register_INT32("opwolf", 0, "adpcm_pos", (INT32 *)adpcm_pos, 2);
+	state_save_register_INT32("opwolf", 0, "adpcm_end", (INT32 *)adpcm_end, 2);
+	state_save_register_INT32("opwolf", 0, "adpcm_data", (INT32 *)adpcm_data, 2);
+	memory_configure_bank(10, 0, (memory_region_length(REGION_CPU2) - 0x10000) / 0x4000, memory_region(REGION_CPU2) + 0x10000, 0x4000);
+}
 
 /* the two TC0060DCA programmable volume controls (as in current MAME):
    dca[0] sets the volume of the two MSM5205 (written with the sample registers),
@@ -347,8 +313,6 @@ static MACHINE_INIT( opwolfb )
 
 static void opwolf_msm5205_vck(int chip)
 {
-	static int adpcm_data[2] = { -1, -1 };
-
 	if (adpcm_data[chip] != -1)
 	{
 		MSM5205_data_w(chip, adpcm_data[chip] & 0x0f);
@@ -366,7 +330,7 @@ static void opwolf_msm5205_vck(int chip)
 	}
 }
 
-static WRITE_HANDLER( opwolf_adpcm_b_w )
+static WRITE8_HANDLER( opwolf_adpcm_b_w )
 {
 	int start;
 	int end;
@@ -391,7 +355,7 @@ static WRITE_HANDLER( opwolf_adpcm_b_w )
 }
 
 
-static WRITE_HANDLER( opwolf_adpcm_c_w )
+static WRITE8_HANDLER( opwolf_adpcm_c_w )
 {
 	int start;
 	int end;
@@ -417,29 +381,32 @@ static WRITE_HANDLER( opwolf_adpcm_c_w )
 
 
 /* master volume, left and right */
-static WRITE_HANDLER( opwolf_adpcm_d_w )
+static WRITE8_HANDLER( opwolf_adpcm_d_w )
 {
 	opwolf_dca_w(1, 0, data);
 }
 
-static WRITE_HANDLER( opwolf_adpcm_e_w )
+static WRITE8_HANDLER( opwolf_adpcm_e_w )
 {
 	opwolf_dca_w(1, 1, data);
 }
 
 
-static MEMORY_WRITE_START( z80_writemem )
-    { 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x8fff, MWA_RAM },
-	{ 0x9000, 0x9000, YM2151_register_port_0_w },
-	{ 0x9001, 0x9001, YM2151_data_port_0_w },
-	{ 0xa000, 0xa000, taitosound_slave_port_w },
-	{ 0xa001, 0xa001, taitosound_slave_comm_w },
-	{ 0xb000, 0xb006, opwolf_adpcm_b_w },
-	{ 0xc000, 0xc006, opwolf_adpcm_c_w },
-	{ 0xd000, 0xd000, opwolf_adpcm_d_w },
-	{ 0xe000, 0xe000, opwolf_adpcm_e_w },
-MEMORY_END
+static ADDRESS_MAP_START( z80_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x3fff) AM_READ(MRA8_ROM)
+    AM_RANGE(0x0000, 0x7fff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x4000, 0x7fff) AM_READ(MRA8_BANK10)
+    AM_RANGE(0x8000, 0x8fff) AM_RAM
+	AM_RANGE(0x9000, 0x9000) AM_WRITE(YM2151_register_port_0_w)
+    AM_RANGE(0x9001, 0x9001) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0x9002, 0x9100) AM_READ(MRA8_RAM)
+	AM_RANGE(0xa000, 0xa000) AM_WRITE(taitosound_slave_port_w)
+    AM_RANGE(0xa001, 0xa001) AM_READWRITE(taitosound_slave_comm_r, taitosound_slave_comm_w)
+	AM_RANGE(0xb000, 0xb006) AM_WRITE(opwolf_adpcm_b_w)
+	AM_RANGE(0xc000, 0xc006) AM_WRITE(opwolf_adpcm_c_w)
+	AM_RANGE(0xd000, 0xd000) AM_WRITE(opwolf_adpcm_d_w)
+	AM_RANGE(0xe000, 0xe000) AM_WRITE(opwolf_adpcm_e_w)
+ADDRESS_MAP_END
 
 
 /***********************************************************
@@ -669,7 +636,7 @@ static struct GfxDecodeInfo opwolfb_gfxdecodeinfo[] =
 
 static void irq_handler(int irq)
 {
-	cpu_set_irq_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
 }
 
 
@@ -701,16 +668,16 @@ static MACHINE_DRIVER_START( opwolf )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 16000000/2 )	/* 8 MHz */
-	MDRV_CPU_MEMORY(opwolf_readmem,opwolf_writemem)
+	MDRV_CPU_PROGRAM_MAP(opwolf_map, 0)
 	MDRV_CPU_VBLANK_INT(opwolf_interrupt,1)
 
 	MDRV_CPU_ADD(Z80, 4000000 )	/* 4 MHz */
-	MDRV_CPU_MEMORY(z80_readmem,z80_writemem)
+	MDRV_CPU_PROGRAM_MAP(z80_map, 0)
 
 	MDRV_CPU_ADD(UPD7810, 12000000)	/* C-Chip, 12 MHz measured on pin 20 */
 	MDRV_CPU_CONFIG(cchip_cpu_config)
-	MDRV_CPU_MEMORY(taitocchip_readmem,taitocchip_writemem)
-	MDRV_CPU_PORTS(cchip_readport,cchip_writeport)
+	MDRV_CPU_PROGRAM_MAP(taitocchip_map,0)
+	MDRV_CPU_IO_MAP(cchip_portmap, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -739,14 +706,14 @@ static MACHINE_DRIVER_START( opwolfb )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 12000000)	/* 12 MHz ??? */
-	MDRV_CPU_MEMORY(opwolfb_readmem,opwolfb_writemem)
+	MDRV_CPU_PROGRAM_MAP(opwolfb_map, 0)
 	MDRV_CPU_VBLANK_INT(irq5_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)	/* 4 MHz ??? */
-	MDRV_CPU_MEMORY(z80_readmem,z80_writemem)
+	MDRV_CPU_PROGRAM_MAP(z80_map, 0)
 
 	MDRV_CPU_ADD(Z80, 4000000)	/* 4 MHz ??? */
-	MDRV_CPU_MEMORY(sub_z80_readmem,sub_z80_writemem)
+	MDRV_CPU_PROGRAM_MAP(sub_z80_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_MACHINE_INIT(opwolfb)
@@ -951,6 +918,7 @@ static DRIVER_INIT( opwolf )
 	/* (there are other sound vars that may need saving too) */
 	state_save_register_UINT8("sound2", 0, "registers", adpcm_b, 8);
 	state_save_register_UINT8("sound3", 0, "registers", adpcm_c, 8);
+	opwolf_register_state();
 	opwolf_dca_state();
 }
 
@@ -963,6 +931,7 @@ static DRIVER_INIT( opwolfb )
 	/* (there are other sound vars that may need saving too) */
 	state_save_register_UINT8("sound2", 0, "registers", adpcm_b, 8);
 	state_save_register_UINT8("sound3", 0, "registers", adpcm_c, 8);
+	opwolf_register_state();
 	opwolf_dca_state();
 }
 

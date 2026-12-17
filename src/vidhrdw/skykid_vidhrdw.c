@@ -121,12 +121,12 @@ VIDEO_START( skykid )
 
 ***************************************************************************/
 
-READ_HANDLER( skykid_videoram_r )
+READ8_HANDLER( skykid_videoram_r )
 {
 	return skykid_videoram[offset];
 }
 
-WRITE_HANDLER( skykid_videoram_w )
+WRITE8_HANDLER( skykid_videoram_w )
 {
 	if (skykid_videoram[offset] != data){
 		skykid_videoram[offset] = data;
@@ -134,7 +134,7 @@ WRITE_HANDLER( skykid_videoram_w )
 	}
 }
 
-WRITE_HANDLER( skykid_scroll_x_w )
+WRITE8_HANDLER( skykid_scroll_x_w )
 {
 	if (flipscreen)
 		tilemap_set_scrollx(background, 0, (189 - (offset ^ 1)) & 0x1ff);
@@ -142,7 +142,7 @@ WRITE_HANDLER( skykid_scroll_x_w )
 		tilemap_set_scrollx(background, 0, ((offset) + 35) & 0x1ff);
 }
 
-WRITE_HANDLER( skykid_scroll_y_w )
+WRITE8_HANDLER( skykid_scroll_y_w )
 {
 	if (flipscreen)
 		tilemap_set_scrolly(background, 0, (261 - offset) & 0xff);
@@ -150,7 +150,7 @@ WRITE_HANDLER( skykid_scroll_y_w )
 		tilemap_set_scrolly(background, 0, (offset + 27) & 0xff);
 }
 
-WRITE_HANDLER( skykid_flipscreen_w )
+WRITE8_HANDLER( skykid_flipscreen_w )
 {
 	priority = data;
 	flipscreen = offset;

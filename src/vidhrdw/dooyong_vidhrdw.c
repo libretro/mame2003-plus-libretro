@@ -13,7 +13,7 @@ data8_t *paletteram_flytiger;
 static data8_t flytiger_palette_bank;		/* Used by flytiger */
 
 
-WRITE_HANDLER( lastday_ctrl_w )
+WRITE8_HANDLER( lastday_ctrl_w )
 {
 	/* bits 0 and 1 are coin counters */
 	coin_counter_w(0,data & 0x01);
@@ -27,7 +27,7 @@ WRITE_HANDLER( lastday_ctrl_w )
 	flip_screen_set(data & 0x40);
 }
 
-WRITE_HANDLER( pollux_ctrl_w )
+WRITE8_HANDLER( pollux_ctrl_w )
 {
 	/* bit 0 is flip screen */
 	flip_screen_set(data & 0x01);
@@ -41,14 +41,10 @@ WRITE_HANDLER( pollux_ctrl_w )
 	/* bit 2 is continuously toggled (unknown) */
 }
 
-WRITE_HANDLER( primella_ctrl_w )
+WRITE8_HANDLER( primella_ctrl_w )
 {
- 	int bankaddress;
-	unsigned char *RAM = memory_region(REGION_CPU1);
-
 	/* bits 0-2 select ROM bank */
-	bankaddress = 0x10000 + (data & 0x07) * 0x4000;
-	cpu_setbank(1,&RAM[bankaddress]);
+	memory_set_bank(1, data & 0x07);
 
 	/* bit 3 disables tx layer */
 	tx_pri = data & 0x08;
@@ -61,7 +57,7 @@ WRITE_HANDLER( primella_ctrl_w )
 /*	log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: bankswitch = %02x\n",activecpu_get_pc(),data&0xe0);*/
 }
 
-WRITE_HANDLER( paletteram_flytiger_w )
+WRITE8_HANDLER( paletteram_flytiger_w )
 {
 	if (flytiger_palette_bank)
 	{
@@ -72,7 +68,7 @@ WRITE_HANDLER( paletteram_flytiger_w )
 	}
 }
 
-WRITE_HANDLER( flytiger_ctrl_w )
+WRITE8_HANDLER( flytiger_ctrl_w )
 {
 	/* bit 0 is flip screen */
 	flip_screen_set(data & 0x01);

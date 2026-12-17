@@ -1046,7 +1046,7 @@ static void rewind_instruction(void)
 	}
 }
 
-int sharc_execute(int cycles)
+static int sharc_execute(int cycles)
 {
 	sharc_icount = cycles;
 
@@ -1226,7 +1226,7 @@ int sharc_execute(int cycles)
     CPU INTERFACE
 ***************************************************************************/
 
-void sharc_init(void)
+static void sharc_init(void)
 {
 	int cpu = cpu_getactivecpu();
 
@@ -1247,7 +1247,7 @@ void sharc_init(void)
 	state_save_register_UINT32("sharc", cpu, "block1", sharc_block[1], 0x8000);
 }
 
-void sharc_reset(void *param)
+static void sharc_reset(void *param)
 {
 	int boot_mode;
 
@@ -1328,7 +1328,7 @@ void sharc_reset(void *param)
 	m_core->pf_wvalid = 0;
 }
 
-void sharc_exit(void)
+static void sharc_exit(void)
 {
 }
 
@@ -1336,80 +1336,17 @@ void sharc_exit(void)
    gives a copy (for the debugger / info); set_context never copies
    back, so a stale buffer cannot clobber changes made through the host
    helpers while another CPU was active */
-unsigned sharc_get_context(void *dst)
+static void sharc_get_context(void *dst)
 {
 	if (dst)
 		*(sharc_regs *)dst = core;
-	return sizeof(sharc_regs);
 }
 
-void sharc_set_context(void *src)
+static void sharc_set_context(void *src)
 {
 }
 
-unsigned sharc_get_reg(int regnum)
-{
-	switch (regnum)
-	{
-	case REG_PC:
-	case REG_PREVIOUSPC:
-	case SHARC_PC:          return m_core->pc;
-	case REG_SP:
-	case SHARC_PCSTKP:      return m_core->pcstkp;
-	case SHARC_PCSTK:       return m_core->pcstk;
-	case SHARC_LSTKP:       return m_core->lstkp;
-	case SHARC_FADDR:       return m_core->faddr;
-	case SHARC_DADDR:       return m_core->daddr;
-	case SHARC_MODE1:       return m_core->mode1;
-	case SHARC_MODE2:       return m_core->mode2;
-	case SHARC_ASTAT:       return m_core->astat;
-	case SHARC_STKY:        return m_core->stky;
-	case SHARC_IRPTL:       return m_core->irptl;
-	case SHARC_IMASK:       return m_core->imask;
-	case SHARC_USTAT1:      return m_core->ustat1;
-	case SHARC_USTAT2:      return m_core->ustat2;
-	case SHARC_LCNTR:       return m_core->lcntr;
-	case SHARC_CURLCNTR:    return m_core->curlcntr;
-	case SHARC_STSTKP:      return (unsigned)m_core->status_stkp;
-	}
-	if (regnum >= SHARC_R0 && regnum <= SHARC_R15)
-		return (unsigned)m_core->r[regnum - SHARC_R0].r;
-	if (regnum >= SHARC_I0 && regnum <= SHARC_I15)
-	{
-		int i = regnum - SHARC_I0;
-		return (i < 8) ? m_core->dag1.i[i] : m_core->dag2.i[i & 7];
-	}
-	return 0;
-}
-
-void sharc_set_reg(int regnum, unsigned val)
-{
-	switch (regnum)
-	{
-	case REG_PC:
-	case SHARC_PC:          CHANGE_PC(val & 0xffffff); return;
-	case SHARC_MODE1:       m_core->mode1 = val; return;
-	case SHARC_MODE2:       m_core->mode2 = val; return;
-	case SHARC_ASTAT:       m_core->astat = val; return;
-	case SHARC_STKY:        m_core->stky = val; return;
-	case SHARC_IRPTL:       m_core->irptl = val; return;
-	case SHARC_IMASK:       m_core->imask = val; return;
-	case SHARC_USTAT1:      m_core->ustat1 = val; return;
-	case SHARC_USTAT2:      m_core->ustat2 = val; return;
-	}
-	if (regnum >= SHARC_R0 && regnum <= SHARC_R15)
-		m_core->r[regnum - SHARC_R0].r = (INT32)val;
-	else if (regnum >= SHARC_I0 && regnum <= SHARC_I15)
-	{
-		int i = regnum - SHARC_I0;
-		if (i < 8)
-			m_core->dag1.i[i] = val;
-		else
-			m_core->dag2.i[i & 7] = val;
-	}
-}
-
-void sharc_set_irq_line(int irqline, int state)
+static void sharc_set_irq_line(int irqline, int state)
 {
 	/* as MAME execute_set_input: the IRQ0-2 pins are latched while
 	   asserted (MODE2 edge/level sensitivity is not emulated by MAME) */
@@ -1426,62 +1363,146 @@ void sharc_set_irq_line(int irqline, int state)
 	}
 }
 
-void sharc_set_irq_callback(int (*callback)(int irqline))
-{
-	sharc_irq_callback = callback;
-}
-
-const char *sharc_info(void *context, int regnum)
-{
-	static char buffer[ 8 ][ 47 + 1 ];
-	static int which = 0;
-	sharc_regs *r = context ? (sharc_regs *)context : &core;
-
-	which = ( which + 1 ) % 8;
-	buffer[ which ][ 0 ] = '\0';
-
-	switch( regnum )
-	{
-	case CPU_INFO_REG + SHARC_PC:       sprintf( buffer[ which ], "PC:%06X", r->pc ); break;
-	case CPU_INFO_REG + SHARC_PCSTK:    sprintf( buffer[ which ], "PCSTK:%06X", r->pcstk ); break;
-	case CPU_INFO_REG + SHARC_PCSTKP:   sprintf( buffer[ which ], "PCSTKP:%02X", r->pcstkp ); break;
-	case CPU_INFO_REG + SHARC_LSTKP:    sprintf( buffer[ which ], "LSTKP:%X", r->lstkp ); break;
-	case CPU_INFO_REG + SHARC_FADDR:    sprintf( buffer[ which ], "FADDR:%08X", r->faddr ); break;
-	case CPU_INFO_REG + SHARC_DADDR:    sprintf( buffer[ which ], "DADDR:%08X", r->daddr ); break;
-	case CPU_INFO_REG + SHARC_MODE1:    sprintf( buffer[ which ], "MODE1:%08X", r->mode1 ); break;
-	case CPU_INFO_REG + SHARC_MODE2:    sprintf( buffer[ which ], "MODE2:%08X", r->mode2 ); break;
-	case CPU_INFO_REG + SHARC_ASTAT:    sprintf( buffer[ which ], "ASTAT:%08X", r->astat ); break;
-	case CPU_INFO_REG + SHARC_STKY:     sprintf( buffer[ which ], "STKY:%08X", r->stky ); break;
-	case CPU_INFO_REG + SHARC_IRPTL:    sprintf( buffer[ which ], "IRPTL:%08X", r->irptl ); break;
-	case CPU_INFO_REG + SHARC_IMASK:    sprintf( buffer[ which ], "IMASK:%08X", r->imask ); break;
-	case CPU_INFO_REG + SHARC_USTAT1:   sprintf( buffer[ which ], "USTAT1:%08X", r->ustat1 ); break;
-	case CPU_INFO_REG + SHARC_USTAT2:   sprintf( buffer[ which ], "USTAT2:%08X", r->ustat2 ); break;
-	case CPU_INFO_REG + SHARC_LCNTR:    sprintf( buffer[ which ], "LCNTR:%08X", r->lcntr ); break;
-	case CPU_INFO_REG + SHARC_CURLCNTR: sprintf( buffer[ which ], "CURLCNTR:%08X", r->curlcntr ); break;
-	case CPU_INFO_REG + SHARC_STSTKP:   sprintf( buffer[ which ], "STSTKP:%X", (unsigned)r->status_stkp ); break;
-	case CPU_INFO_FLAGS:                sprintf( buffer[ which ], "%08X", r->astat ); break;
-	case CPU_INFO_NAME:                 return "ADSP21062";
-	case CPU_INFO_FAMILY:               return "Analog Devices SHARC";
-	case CPU_INFO_VERSION:              return "3.0";
-	case CPU_INFO_FILE:                 return __FILE__;
-	case CPU_INFO_CREDITS:              return "Ville Linde (current MAME)";
-	default:
-		if (regnum >= CPU_INFO_REG + SHARC_R0 && regnum <= CPU_INFO_REG + SHARC_R15)
-			sprintf( buffer[ which ], "R%d:%08X", regnum - (CPU_INFO_REG + SHARC_R0), (UINT32)r->r[regnum - (CPU_INFO_REG + SHARC_R0)].r );
-		else if (regnum >= CPU_INFO_REG + SHARC_I0 && regnum <= CPU_INFO_REG + SHARC_I15)
-		{
-			int i = regnum - (CPU_INFO_REG + SHARC_I0);
-			sprintf( buffer[ which ], "I%d:%08X", i, (i < 8) ? r->dag1.i[i] : r->dag2.i[i & 7] );
-		}
-		break;
-	}
-	return buffer[ which ];
-}
-
-unsigned sharc_dasm(char *buffer, unsigned pc)
+static offs_t sharc_dasm(char *buffer, offs_t pc)
 {
 	/* no disassembler: the raw 48-bit opcode */
 	UINT64 op = pm_read48(pc);
 	sprintf( buffer, "$%04X%08X", (UINT32)(op >> 32) & 0xffff, (UINT32)op );
 	return 1;
 }
+
+#if (HAS_ADSP21062)
+/**************************************************************************
+ * Generic set_info
+ **************************************************************************/
+
+static void sharc_set_info(UINT32 state, union cpuinfo *info)
+{
+	if (state >= CPUINFO_INT_INPUT_STATE && state <= CPUINFO_INT_INPUT_STATE_LAST)
+	{
+		sharc_set_irq_line(state - CPUINFO_INT_INPUT_STATE, info->i);
+		return;
+	}
+	switch (state)
+	{
+		/* --- the following bits of info are set as 64-bit signed integers --- */
+	case CPUINFO_INT_PC:
+	case CPUINFO_INT_REGISTER + SHARC_PC:          CHANGE_PC(info->i & 0xffffff); return;
+	case CPUINFO_INT_REGISTER + SHARC_MODE1:       m_core->mode1 = info->i; return;
+	case CPUINFO_INT_REGISTER + SHARC_MODE2:       m_core->mode2 = info->i; return;
+	case CPUINFO_INT_REGISTER + SHARC_ASTAT:       m_core->astat = info->i; return;
+	case CPUINFO_INT_REGISTER + SHARC_STKY:        m_core->stky = info->i; return;
+	case CPUINFO_INT_REGISTER + SHARC_IRPTL:       m_core->irptl = info->i; return;
+	case CPUINFO_INT_REGISTER + SHARC_IMASK:       m_core->imask = info->i; return;
+	case CPUINFO_INT_REGISTER + SHARC_USTAT1:      m_core->ustat1 = info->i; return;
+	case CPUINFO_INT_REGISTER + SHARC_USTAT2:      m_core->ustat2 = info->i; return;
+	
+
+		/* --- the following bits of info are set as pointers to data or functions --- */
+		case CPUINFO_PTR_IRQ_CALLBACK:					sharc_irq_callback = info->irqcallback;	break;
+	}
+}
+
+
+
+/**************************************************************************
+ * Generic get_info
+ **************************************************************************/
+
+void sharc_get_info(UINT32 state, union cpuinfo *info)
+{
+	switch (state)
+	{
+		/* --- the following bits of info are returned as 64-bit signed integers --- */
+		case CPUINFO_INT_CONTEXT_SIZE:					info->i = sizeof(sharc_regs);	break;
+		case CPUINFO_INT_INPUT_LINES:					info->i = 3;	break;
+		case CPUINFO_INT_DEFAULT_IRQ_VECTOR:			info->i = 0;	break;
+		case CPUINFO_INT_ENDIANNESS:					info->i = CPU_IS_LE;	break;
+		case CPUINFO_INT_CLOCK_DIVIDER:					info->i = 1;	break;
+		case CPUINFO_INT_MIN_INSTRUCTION_BYTES:			info->i = 4;	break;
+		case CPUINFO_INT_MAX_INSTRUCTION_BYTES:			info->i = 8;	break;
+		case CPUINFO_INT_MIN_CYCLES:					info->i = 1;	break;
+		case CPUINFO_INT_MAX_CYCLES:					info->i = 1;	break;
+
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 32;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 32;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_PROGRAM:	info->i = 0;	break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_IO:		info->i = 0;	break;
+
+	case CPUINFO_INT_PC:
+	case CPUINFO_INT_PREVIOUSPC:
+	case CPUINFO_INT_REGISTER + SHARC_PC:          info->i = m_core->pc; break;
+	case CPUINFO_INT_SP:
+	case CPUINFO_INT_REGISTER + SHARC_PCSTKP:      info->i = m_core->pcstkp; break;
+	case CPUINFO_INT_REGISTER + SHARC_PCSTK:       info->i = m_core->pcstk; break;
+	case CPUINFO_INT_REGISTER + SHARC_LSTKP:       info->i = m_core->lstkp; break;
+	case CPUINFO_INT_REGISTER + SHARC_FADDR:       info->i = m_core->faddr; break;
+	case CPUINFO_INT_REGISTER + SHARC_DADDR:       info->i = m_core->daddr; break;
+	case CPUINFO_INT_REGISTER + SHARC_MODE1:       info->i = m_core->mode1; break;
+	case CPUINFO_INT_REGISTER + SHARC_MODE2:       info->i = m_core->mode2; break;
+	case CPUINFO_INT_REGISTER + SHARC_ASTAT:       info->i = m_core->astat; break;
+	case CPUINFO_INT_REGISTER + SHARC_STKY:        info->i = m_core->stky; break;
+	case CPUINFO_INT_REGISTER + SHARC_IRPTL:       info->i = m_core->irptl; break;
+	case CPUINFO_INT_REGISTER + SHARC_IMASK:       info->i = m_core->imask; break;
+	case CPUINFO_INT_REGISTER + SHARC_USTAT1:      info->i = m_core->ustat1; break;
+	case CPUINFO_INT_REGISTER + SHARC_USTAT2:      info->i = m_core->ustat2; break;
+	case CPUINFO_INT_REGISTER + SHARC_LCNTR:       info->i = m_core->lcntr; break;
+	case CPUINFO_INT_REGISTER + SHARC_CURLCNTR:    info->i = m_core->curlcntr; break;
+	case CPUINFO_INT_REGISTER + SHARC_STSTKP:      info->i = (unsigned)m_core->status_stkp; break;
+	
+
+		/* --- the following bits of info are returned as pointers to data or functions --- */
+		case CPUINFO_PTR_SET_INFO:						info->setinfo = sharc_set_info;	break;
+		case CPUINFO_PTR_GET_CONTEXT:					info->getcontext = sharc_get_context;	break;
+		case CPUINFO_PTR_SET_CONTEXT:					info->setcontext = sharc_set_context;	break;
+		case CPUINFO_PTR_INIT:							info->init = sharc_init;	break;
+		case CPUINFO_PTR_RESET:							info->reset = sharc_reset;	break;
+		case CPUINFO_PTR_EXIT:							info->exit = sharc_exit;	break;
+		case CPUINFO_PTR_EXECUTE:						info->execute = sharc_execute;	break;
+		case CPUINFO_PTR_BURN:							info->burn = NULL;	break;
+		case CPUINFO_PTR_DISASSEMBLE:					info->disassemble = sharc_dasm;	break;
+		case CPUINFO_PTR_IRQ_CALLBACK:					info->irqcallback = sharc_irq_callback;	break;
+		case CPUINFO_PTR_INSTRUCTION_COUNTER:			info->icount = &sharc_icount;	break;
+
+		/* --- the following bits of info are returned as NULL-terminated strings --- */
+	case CPUINFO_STR_REGISTER + SHARC_PC:       sprintf( info->s = cpuintrf_temp_str(), "PC:%06X", core.pc ); break;
+	case CPUINFO_STR_REGISTER + SHARC_PCSTK:    sprintf( info->s = cpuintrf_temp_str(), "PCSTK:%06X", core.pcstk ); break;
+	case CPUINFO_STR_REGISTER + SHARC_PCSTKP:   sprintf( info->s = cpuintrf_temp_str(), "PCSTKP:%02X", core.pcstkp ); break;
+	case CPUINFO_STR_REGISTER + SHARC_LSTKP:    sprintf( info->s = cpuintrf_temp_str(), "LSTKP:%X", core.lstkp ); break;
+	case CPUINFO_STR_REGISTER + SHARC_FADDR:    sprintf( info->s = cpuintrf_temp_str(), "FADDR:%08X", core.faddr ); break;
+	case CPUINFO_STR_REGISTER + SHARC_DADDR:    sprintf( info->s = cpuintrf_temp_str(), "DADDR:%08X", core.daddr ); break;
+	case CPUINFO_STR_REGISTER + SHARC_MODE1:    sprintf( info->s = cpuintrf_temp_str(), "MODE1:%08X", core.mode1 ); break;
+	case CPUINFO_STR_REGISTER + SHARC_MODE2:    sprintf( info->s = cpuintrf_temp_str(), "MODE2:%08X", core.mode2 ); break;
+	case CPUINFO_STR_REGISTER + SHARC_ASTAT:    sprintf( info->s = cpuintrf_temp_str(), "ASTAT:%08X", core.astat ); break;
+	case CPUINFO_STR_REGISTER + SHARC_STKY:     sprintf( info->s = cpuintrf_temp_str(), "STKY:%08X", core.stky ); break;
+	case CPUINFO_STR_REGISTER + SHARC_IRPTL:    sprintf( info->s = cpuintrf_temp_str(), "IRPTL:%08X", core.irptl ); break;
+	case CPUINFO_STR_REGISTER + SHARC_IMASK:    sprintf( info->s = cpuintrf_temp_str(), "IMASK:%08X", core.imask ); break;
+	case CPUINFO_STR_REGISTER + SHARC_USTAT1:   sprintf( info->s = cpuintrf_temp_str(), "USTAT1:%08X", core.ustat1 ); break;
+	case CPUINFO_STR_REGISTER + SHARC_USTAT2:   sprintf( info->s = cpuintrf_temp_str(), "USTAT2:%08X", core.ustat2 ); break;
+	case CPUINFO_STR_REGISTER + SHARC_LCNTR:    sprintf( info->s = cpuintrf_temp_str(), "LCNTR:%08X", core.lcntr ); break;
+	case CPUINFO_STR_REGISTER + SHARC_CURLCNTR: sprintf( info->s = cpuintrf_temp_str(), "CURLCNTR:%08X", core.curlcntr ); break;
+	case CPUINFO_STR_REGISTER + SHARC_STSTKP:   sprintf( info->s = cpuintrf_temp_str(), "STSTKP:%X", (unsigned)core.status_stkp ); break;
+	case CPUINFO_STR_FLAGS:                sprintf( info->s = cpuintrf_temp_str(), "%08X", core.astat ); break;
+	case CPUINFO_STR_NAME:                 strcpy(info->s = cpuintrf_temp_str(), "ADSP21062"); break;
+	case CPUINFO_STR_CORE_FAMILY:               strcpy(info->s = cpuintrf_temp_str(), "Analog Devices SHARC"); break;
+	case CPUINFO_STR_CORE_VERSION:              strcpy(info->s = cpuintrf_temp_str(), "3.0"); break;
+	case CPUINFO_STR_CORE_FILE:                 strcpy(info->s = cpuintrf_temp_str(), __FILE__); break;
+	case CPUINFO_STR_CORE_CREDITS:              strcpy(info->s = cpuintrf_temp_str(), "Ville Linde (current MAME)"); break;
+	default:
+		if (state >= CPUINFO_STR_REGISTER + SHARC_R0 && state <= CPUINFO_STR_REGISTER + SHARC_R15)
+			sprintf( info->s = cpuintrf_temp_str(), "R%d:%08X", state - (CPUINFO_STR_REGISTER + SHARC_R0), (UINT32)core.r[state - (CPUINFO_STR_REGISTER + SHARC_R0)].r );
+		else if (state >= CPUINFO_STR_REGISTER + SHARC_I0 && state <= CPUINFO_STR_REGISTER + SHARC_I15)
+		{
+			int i = state - (CPUINFO_STR_REGISTER + SHARC_I0);
+			sprintf( info->s = cpuintrf_temp_str(), "I%d:%08X", i, (i < 8) ? core.dag1.i[i] : core.dag2.i[i & 7] );
+		}
+		break;
+	
+	}
+}
+#endif

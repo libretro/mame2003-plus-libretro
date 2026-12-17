@@ -321,45 +321,28 @@ static READ16_HANDLER( input1_r )
 	return res;
 }
 
-static MEMORY_READ16_START( mwarr_readmem )
-    { 0x000000, 0x0fffff, MRA16_ROM },
-	{ 0x100000, 0x1007ff, MRA16_RAM },
-	{ 0x100800, 0x100fff, MRA16_RAM },
-	{ 0x101000, 0x1017ff, MRA16_RAM },
-	{ 0x101800, 0x1027ff, MRA16_RAM },
-	{ 0x103000, 0x1033ff, MRA16_RAM },
-	{ 0x103400, 0x1037ff, MRA16_RAM },
-	{ 0x103800, 0x103bff, MRA16_RAM },
-	{ 0x103c00, 0x103fff, MRA16_RAM },
-	{ 0x104000, 0x104fff, MRA16_RAM },
-	{ 0x108000, 0x108fff, MRA16_RAM },
-	{ 0x110000, 0x110001, input_port_0_word_r },
-	{ 0x110002, 0x110003, input1_r }, /*input_port_1_word_r)*/
-	{ 0x110004, 0x110005, input_port_2_word_r },
-	{ 0x110000, 0x11ffff, MRA16_RAM },
-	{ 0x180000, 0x180001, OKIM6295_status_0_lsb_r },
-	{ 0x190000, 0x190001, OKIM6295_status_1_lsb_r },
-MEMORY_END
-
-static MEMORY_WRITE16_START( mwarr_writemem )
-    { 0x000000, 0x0fffff, MWA16_ROM },
-	{ 0x100000, 0x1007ff, bg_videoram_w, &bg_videoram },
-	{ 0x100800, 0x100fff, mlow_videoram_w, &mlow_videoram },
-	{ 0x101000, 0x1017ff, mhigh_videoram_w, &mhigh_videoram },
-	{ 0x101800, 0x1027ff, tx_videoram_w, &tx_videoram },
-	{ 0x103000, 0x1033ff, MWA16_RAM, &bg_scrollram },
-    { 0x103400, 0x1037ff, MWA16_RAM, &mlow_scrollram },
-    { 0x103800, 0x103bff, MWA16_RAM, &mhigh_scrollram },
-    { 0x103c00, 0x103fff, MWA16_RAM, &vidattrram },
-	{ 0x104000, 0x104fff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 },
-    { 0x108000, 0x108fff, MWA16_RAM, &spriteram16 },
-	{ 0x110010, 0x110011, oki1_bank_w },
-	{ 0x110014, 0x110015, mwarr_brightness_w },
-	{ 0x110016, 0x110017, sprites_commands_w },
-    { 0x110000, 0x11ffff, MWA16_RAM, &mwarr_ram },
-	{ 0x180000, 0x180001, OKIM6295_data_0_lsb_w },
-	{ 0x190000, 0x190001, OKIM6295_data_1_lsb_w },
-MEMORY_END
+static ADDRESS_MAP_START( mwarr_map, ADDRESS_SPACE_PROGRAM, 16 )
+    AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+    AM_RANGE(0x100000, 0x1007ff) AM_READWRITE(MRA16_RAM, bg_videoram_w) AM_BASE(&bg_videoram)
+    AM_RANGE(0x100800, 0x100fff) AM_READWRITE(MRA16_RAM, mlow_videoram_w) AM_BASE(&mlow_videoram)
+    AM_RANGE(0x101000, 0x1017ff) AM_READWRITE(MRA16_RAM, mhigh_videoram_w) AM_BASE(&mhigh_videoram)
+    AM_RANGE(0x101800, 0x1027ff) AM_READWRITE(MRA16_RAM, tx_videoram_w) AM_BASE(&tx_videoram)
+    AM_RANGE(0x103000, 0x1033ff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&bg_scrollram)
+    AM_RANGE(0x103400, 0x1037ff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&mlow_scrollram)
+    AM_RANGE(0x103800, 0x103bff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&mhigh_scrollram)
+    AM_RANGE(0x103c00, 0x103fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&vidattrram)
+    AM_RANGE(0x104000, 0x104fff) AM_READWRITE(MRA16_RAM, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)
+    AM_RANGE(0x108000, 0x108fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16)
+	AM_RANGE(0x110000, 0x110001) AM_READ(input_port_0_word_r)
+	AM_RANGE(0x110002, 0x110003) AM_READ(input1_r) /*input_port_1_word_r)*/
+	AM_RANGE(0x110004, 0x110005) AM_READ(input_port_2_word_r)
+	AM_RANGE(0x110010, 0x110011) AM_WRITE(oki1_bank_w)
+	AM_RANGE(0x110014, 0x110015) AM_WRITE(mwarr_brightness_w)
+	AM_RANGE(0x110016, 0x110017) AM_WRITE(sprites_commands_w)
+    AM_RANGE(0x110000, 0x11ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&mwarr_ram)
+    AM_RANGE(0x180000, 0x180001) AM_READWRITE(OKIM6295_status_0_lsb_r, OKIM6295_data_0_lsb_w)
+    AM_RANGE(0x190000, 0x190001) AM_READWRITE(OKIM6295_status_1_lsb_r, OKIM6295_data_1_lsb_w)
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( mwarr )
@@ -494,7 +477,7 @@ static struct OKIM6295interface okim6295_interface =
 static MACHINE_DRIVER_START( mwarr )
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 12000000)
-	MDRV_CPU_MEMORY(mwarr_readmem, mwarr_writemem)
+	MDRV_CPU_PROGRAM_MAP(mwarr_map, 0)
 	MDRV_CPU_VBLANK_INT(irq4_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)

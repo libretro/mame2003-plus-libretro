@@ -64,18 +64,18 @@ Stephh's notes :
 extern unsigned char *warpwarp_bulletsram;
 PALETTE_INIT( warpwarp );
 VIDEO_UPDATE( warpwarp );
-WRITE_HANDLER( warpwarp_flip_screen_w );
+WRITE8_HANDLER( warpwarp_flip_screen_w );
 
 /* from sndhrdw/warpwarp.c */
-WRITE_HANDLER( warpwarp_sound_w );
-WRITE_HANDLER( warpwarp_music1_w );
-WRITE_HANDLER( warpwarp_music2_w );
+WRITE8_HANDLER( warpwarp_sound_w );
+WRITE8_HANDLER( warpwarp_music1_w );
+WRITE8_HANDLER( warpwarp_music2_w );
 extern int warpwarp_sh_start(const struct MachineSound *msound);
 extern void warpwarp_sh_stop(void);
 extern void warpwarp_sh_update(void);
 
 /* Read System Inputs */
-static READ_HANDLER( bombbee_sys_r )
+static READ8_HANDLER( bombbee_sys_r )
 {
 	if (offset == 4)	/* to return BUTTON1 status*/
 	{
@@ -85,24 +85,24 @@ static READ_HANDLER( bombbee_sys_r )
 		return (readinputport(0) >> offset) & 1;
 }
 
-static READ_HANDLER( warpwarp_sys_r )
+static READ8_HANDLER( warpwarp_sys_r )
 {
 	return (readinputport(0) >> offset) & 1;
 }
 
 /* Read Dipswitches */
-static READ_HANDLER( warpwarp_dsw_r )
+static READ8_HANDLER( warpwarp_dsw_r )
 {
 	return (readinputport(1) >> offset) & 1;
 }
 
 /* Read mux Controller Inputs */
-static READ_HANDLER( bombbee_mux_r )
+static READ8_HANDLER( bombbee_mux_r )
 {
 	return readinputport(2 + (flip_screen & 1));
 }
 
-static READ_HANDLER( warpwarp_mux_r )
+static READ8_HANDLER( warpwarp_mux_r )
 {
 	int res;
 
@@ -114,69 +114,66 @@ static READ_HANDLER( warpwarp_mux_r )
 	return 255;
 }
 
-static WRITE_HANDLER( warpwarp_leds_w )
+static WRITE8_HANDLER( warpwarp_leds_w )
 {
 	set_led_status(offset,data & 1);
 }
 
-static WRITE_HANDLER( warpwarp_coin_counter_w )
+static WRITE8_HANDLER( warpwarp_coin_counter_w )
 {
 	coin_counter_w(offset,data);
 }
 
 
 
-static MEMORY_READ_START( bombbee_readmem )
-	{ 0x0000, 0x1fff, MRA_ROM },
-	{ 0x2000, 0x23ff, MRA_RAM },
-	{ 0x4000, 0x47ff, MRA_RAM },
-	{ 0x4800, 0x4fff, MRA_ROM },
-	{ 0x6000, 0x6007, bombbee_sys_r },
-	{ 0x6010, 0x6010, bombbee_mux_r },
-	{ 0x6020, 0x6027, warpwarp_dsw_r },
-MEMORY_END
+static ADDRESS_MAP_START( bombbee_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x2000, 0x23ff) AM_RAM
+	AM_RANGE(0x4000, 0x47ff) AM_READ(MRA8_RAM)
+	AM_RANGE(0x4000, 0x43ff) AM_WRITE(videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0x4400, 0x47ff) AM_WRITE(colorram_w) AM_BASE(&colorram)
+	AM_RANGE(0x4800, 0x4fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x6000, 0x6007) AM_READ(bombbee_sys_r)
+	AM_RANGE(0x6000, 0x6001) AM_WRITE(MWA8_RAM) AM_BASE(&warpwarp_bulletsram)
+	AM_RANGE(0x6002, 0x6002) AM_WRITE(warpwarp_sound_w)
+	AM_RANGE(0x6003, 0x6003) AM_WRITE(watchdog_reset_w)
+	AM_RANGE(0x6010, 0x6010) AM_READWRITE(bombbee_mux_r, warpwarp_music1_w)
+	AM_RANGE(0x6020, 0x6027) AM_READ(warpwarp_dsw_r)
+	AM_RANGE(0x6020, 0x6020) AM_WRITE(warpwarp_music2_w)
+	AM_RANGE(0x6030, 0x6032) AM_WRITE(warpwarp_leds_w)
+	AM_RANGE(0x6035, 0x6035) AM_WRITE(warpwarp_coin_counter_w)
+	AM_RANGE(0x6037, 0x6037) AM_WRITE(warpwarp_flip_screen_w)
+	AM_RANGE(0x6004, 0x600f) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x6011, 0x601f) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x6021, 0x602f) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x6033, 0x6034) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x6036, 0x6036) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x6038, 0xffff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( bombbee_writemem )
-	{ 0x0000, 0x1fff, MWA_ROM },
-	{ 0x2000, 0x23ff, MWA_RAM },
-	{ 0x4000, 0x43ff, videoram_w, &videoram, &videoram_size },
-	{ 0x4400, 0x47ff, colorram_w, &colorram },
-	{ 0x4800, 0x4fff, MWA_ROM },
-	{ 0x6000, 0x6001, MWA_RAM, &warpwarp_bulletsram },
-	{ 0x6002, 0x6002, warpwarp_sound_w },
-	{ 0x6003, 0x6003, watchdog_reset_w },
-	{ 0x6010, 0x6010, warpwarp_music1_w },
-	{ 0x6020, 0x6020, warpwarp_music2_w },
-	{ 0x6030, 0x6032, warpwarp_leds_w },
-	{ 0x6035, 0x6035, warpwarp_coin_counter_w },
-	{ 0x6037, 0x6037, warpwarp_flip_screen_w },
-MEMORY_END
-
-static MEMORY_READ_START( warpwarp_readmem )
-	{ 0x0000, 0x37ff, MRA_ROM },
-	{ 0x4000, 0x47ff, MRA_RAM },
-	{ 0x4800, 0x4fff, MRA_ROM },
-	{ 0x8000, 0x83ff, MRA_RAM },
-	{ 0xc000, 0xc007, warpwarp_sys_r },
-	{ 0xc010, 0xc010, warpwarp_mux_r },
-	{ 0xc020, 0xc027, warpwarp_dsw_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( warpwarp_writemem )
-	{ 0x0000, 0x37ff, MWA_ROM },
-	{ 0x4000, 0x43ff, videoram_w, &videoram, &videoram_size },
-	{ 0x4400, 0x47ff, colorram_w, &colorram },
-	{ 0x4800, 0x4fff, MWA_ROM },
-	{ 0x8000, 0x83ff, MWA_RAM },
-	{ 0xc000, 0xc001, MWA_RAM, &warpwarp_bulletsram },
-	{ 0xc002, 0xc002, warpwarp_sound_w },
-	{ 0xc003, 0xc003, watchdog_reset_w },
-	{ 0xc010, 0xc010, warpwarp_music1_w },
-	{ 0xc020, 0xc020, warpwarp_music2_w },
-	{ 0xc030, 0xc032, warpwarp_leds_w },
-	{ 0xc035, 0xc035, warpwarp_coin_counter_w },
-	{ 0xc037, 0xc037, warpwarp_flip_screen_w },
-MEMORY_END
+static ADDRESS_MAP_START( warpwarp_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x37ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x4000, 0x47ff) AM_READ(MRA8_RAM)
+	AM_RANGE(0x4000, 0x43ff) AM_WRITE(videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0x4400, 0x47ff) AM_WRITE(colorram_w) AM_BASE(&colorram)
+	AM_RANGE(0x4800, 0x4fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x83ff) AM_RAM
+	AM_RANGE(0xc000, 0xc007) AM_READ(warpwarp_sys_r)
+	AM_RANGE(0xc000, 0xc001) AM_WRITE(MWA8_RAM) AM_BASE(&warpwarp_bulletsram)
+	AM_RANGE(0xc002, 0xc002) AM_WRITE(warpwarp_sound_w)
+	AM_RANGE(0xc003, 0xc003) AM_WRITE(watchdog_reset_w)
+	AM_RANGE(0xc010, 0xc010) AM_READWRITE(warpwarp_mux_r, warpwarp_music1_w)
+	AM_RANGE(0xc020, 0xc027) AM_READ(warpwarp_dsw_r)
+	AM_RANGE(0xc020, 0xc020) AM_WRITE(warpwarp_music2_w)
+	AM_RANGE(0xc030, 0xc032) AM_WRITE(warpwarp_leds_w)
+	AM_RANGE(0xc035, 0xc035) AM_WRITE(warpwarp_coin_counter_w)
+	AM_RANGE(0xc037, 0xc037) AM_WRITE(warpwarp_flip_screen_w)
+	AM_RANGE(0xc004, 0xc00f) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xc011, 0xc01f) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xc021, 0xc02f) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xc033, 0xc034) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xc036, 0xc036) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
 
@@ -440,7 +437,7 @@ static MACHINE_DRIVER_START( bombbee )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("main", 8080, 2048000)	/* 3 MHz? */
-	MDRV_CPU_MEMORY(bombbee_readmem,bombbee_writemem)
+	MDRV_CPU_PROGRAM_MAP(bombbee_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -468,7 +465,7 @@ static MACHINE_DRIVER_START( warpwarp )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(bombbee)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(warpwarp_readmem,warpwarp_writemem)
+	MDRV_CPU_PROGRAM_MAP(warpwarp_map, 0)
 MACHINE_DRIVER_END
 
 

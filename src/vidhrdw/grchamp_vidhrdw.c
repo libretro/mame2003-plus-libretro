@@ -1,6 +1,7 @@
 /*	video hardware for Taito Grand Champion */
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 UINT8 grchamp_videoreg0;
@@ -21,28 +22,28 @@ UINT8 *grchamp_radar;		/* bitmap for radar */
 
 struct tilemap *tilemap[3];
 
-WRITE_HANDLER( grchamp_player_xpos_w )
+WRITE8_HANDLER( grchamp_player_xpos_w )
 {
 	grchamp_player_xpos = data;
 }
 
-WRITE_HANDLER( grchamp_player_ypos_w )
+WRITE8_HANDLER( grchamp_player_ypos_w )
 {
 	grchamp_player_ypos = data;
 }
 
-WRITE_HANDLER( grchamp_tile_select_w )
+WRITE8_HANDLER( grchamp_tile_select_w )
 {
 	/* tile select: bits 4..7:rain; bits 0..3:player car */
 	grchamp_tile_number = data;
 }
 
-WRITE_HANDLER( grchamp_rain_xpos_w )
+WRITE8_HANDLER( grchamp_rain_xpos_w )
 {
 	grchamp_rain_xpos = data;
 }
 
-WRITE_HANDLER( grchamp_rain_ypos_w )
+WRITE8_HANDLER( grchamp_rain_ypos_w )
 {
 	grchamp_rain_ypos = data;
 }
@@ -91,7 +92,7 @@ PALETTE_INIT( grchamp )
 	palette_set_color(0x43,0,0,0);
 }
 
-WRITE_HANDLER( grchamp_videoram_w )
+WRITE8_HANDLER( grchamp_videoram_w )
 {
 	if( grchamp_videoram[offset]!=data )
 	{
@@ -138,6 +139,14 @@ static UINT32 get_memory_offset( UINT32 col, UINT32 row, UINT32 num_cols, UINT32
 	return offset;
 }
 
+static void grchamp_video_postload(void)
+{
+	palette_bank = -1;
+}
+
+void grchamp_driver_register_state(void);
+void grchamp_machine_register_state(void);
+
 VIDEO_START( grchamp )
 {
 	headlight_bitmap = auto_bitmap_alloc( 64,128 );
@@ -154,6 +163,18 @@ VIDEO_START( grchamp )
 	{
 		tilemap_set_transparent_pen( tilemap[1], 0 );
 		tilemap_set_transparent_pen( tilemap[2], 0 );
+
+		state_save_register_UINT8("grchamp", 0, "videoreg0", &grchamp_videoreg0, 1);
+		state_save_register_UINT8("grchamp", 0, "player_xpos", &grchamp_player_xpos, 1);
+		state_save_register_UINT8("grchamp", 0, "player_ypos", &grchamp_player_ypos, 1);
+		state_save_register_int("grchamp", 0, "collision", &grchamp_collision);
+		state_save_register_UINT8("grchamp", 0, "tile_number", &grchamp_tile_number, 1);
+		state_save_register_UINT8("grchamp", 0, "rain_xpos", &grchamp_rain_xpos, 1);
+		state_save_register_UINT8("grchamp", 0, "rain_ypos", &grchamp_rain_ypos, 1);
+		state_save_register_UINT8("grchamp", 0, "vreg1", grchamp_vreg1, 0x10);
+		state_save_register_func_postload(grchamp_video_postload);
+		grchamp_driver_register_state();
+		grchamp_machine_register_state();
 		return 0;
 	}
 	return 1;

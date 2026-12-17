@@ -136,7 +136,7 @@ static void interrupt_gen(int scanline)
 	deco32_raster_display_list[deco32_raster_display_position++]=deco32_pf12_control[3]&0xffff;
 	deco32_raster_display_list[deco32_raster_display_position++]=deco32_pf12_control[4]&0xffff;
 
-	cpu_set_irq_line(0, ARM_IRQ_LINE, HOLD_LINE);
+	cpunum_set_input_line(0, ARM_IRQ_LINE, HOLD_LINE);
 	timer_adjust(raster_irq_timer,TIME_NEVER,0,0);
 }
 
@@ -144,7 +144,7 @@ static READ32_HANDLER( deco32_irq_controller_r )
 {
 	switch (offset) {
 	case 2: /* Raster IRQ ACK - value read is not used */
-		cpu_set_irq_line(0, ARM_IRQ_LINE, CLEAR_LINE);
+		cpunum_set_input_line(0, ARM_IRQ_LINE, CLEAR_LINE);
 		return 0;
 
 	case 3: /* Irq controller
@@ -194,7 +194,7 @@ static WRITE32_HANDLER( deco32_irq_controller_w )
 static WRITE32_HANDLER( deco32_sound_w )
 {
 	soundlatch_w(0,data & 0xff);
-	cpu_set_irq_line(1,0,HOLD_LINE);
+	cpunum_set_input_line(1,0,HOLD_LINE);
 }
 
 static READ32_HANDLER( deco32_71_r )
@@ -487,9 +487,9 @@ static WRITE32_HANDLER( tattass_control_w )
 
 	/* Sound board reset control */
 	if (data&0x80)
-		cpu_set_reset_line(1, CLEAR_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_RESET, CLEAR_LINE);
 	else
-		cpu_set_reset_line(1, ASSERT_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_RESET, ASSERT_LINE);
 
 	/* bit 0x4 fade cancel? */
 	/* bit 0x8 ?? */
@@ -544,7 +544,7 @@ static WRITE32_HANDLER( nslasher_prot_w )
 		/* bit 1 of nslasher_sound_irq specifies IRQ command writes */
 		soundlatch_w(0,(data>>16)&0xff);
 		nslasher_sound_irq |= 0x02;
-		cpu_set_irq_line(1, 0, (nslasher_sound_irq != 0) ? ASSERT_LINE : CLEAR_LINE);
+		cpunum_set_input_line(1, 0, (nslasher_sound_irq != 0) ? ASSERT_LINE : CLEAR_LINE);
 	}
 }
 
@@ -555,179 +555,125 @@ static WRITE32_HANDLER( nslasheru_prot_w )
 
 		/* different sound_irq for the H6280 CPU */
         soundlatch_w(0,(data>>16)&0xff); /* same hookup as the Z80 sets or no sound */
-	    cpu_set_irq_line(1,0,HOLD_LINE);
+	    cpunum_set_input_line(1,0,HOLD_LINE);
 	}
 }
 
 /**********************************************************************************/
 
-static MEMORY_READ32_START( captaven_readmem )
-	{ 0x000000, 0x0fffff, MRA32_ROM },
+static ADDRESS_MAP_START( captaven_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA32_ROM, MWA32_ROM)
 
-	{ 0x100000, 0x100007, deco32_71_r },
-	{ 0x110000, 0x110fff, MRA32_RAM }, /* Sprites */
-	{ 0x120000, 0x127fff, MRA32_RAM }, /* Main RAM */
-	{ 0x130000, 0x131fff, MRA32_RAM }, /* Palette RAM */
-	{ 0x128000, 0x128fff, captaven_prot_r },
-	{ 0x148000, 0x14800f, deco32_irq_controller_r },
-	{ 0x160000, 0x167fff, MRA32_RAM }, /* Extra work RAM */
-	{ 0x168000, 0x168003, captaven_soundcpu_r },
+	AM_RANGE(0x100000, 0x100007) AM_READ(deco32_71_r)
 
-	{ 0x180000, 0x18001f, MRA32_RAM },
-	{ 0x190000, 0x191fff, MRA32_RAM },
-	{ 0x194000, 0x195fff, MRA32_RAM },
-	{ 0x1a0000, 0x1a1fff, MRA32_RAM },
-	{ 0x1a4000, 0x1a5fff, MRA32_RAM },
+	AM_RANGE(0x100000, 0x100003) AM_WRITE(buffer_spriteram32_w)
+	AM_RANGE(0x108000, 0x108003) AM_WRITE(MWA32_NOP) /* ? */
+	AM_RANGE(0x110000, 0x110fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&spriteram32) AM_SIZE(&spriteram_size)	/* Sprites */
+	AM_RANGE(0x120000, 0x127fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&deco32_ram)	/* Main RAM */
+	AM_RANGE(0x1280c8, 0x1280cb) AM_WRITE(deco32_sound_w)
+	AM_RANGE(0x130000, 0x131fff) AM_READWRITE(MRA32_RAM, deco32_nonbuffered_palette_w) AM_BASE(&paletteram32)	/* Palette RAM */
+	AM_RANGE(0x128000, 0x128fff) AM_READ(captaven_prot_r)
+	AM_RANGE(0x148000, 0x14800f) AM_READWRITE(deco32_irq_controller_r, deco32_irq_controller_w)
 
-	{ 0x1c0000, 0x1c001f, MRA32_RAM },
-	{ 0x1d0000, 0x1d1fff, MRA32_RAM },
-	{ 0x1e0000, 0x1e1fff, MRA32_RAM },
-MEMORY_END
+	AM_RANGE(0x160000, 0x167fff) AM_READWRITE(MRA32_RAM, MWA32_RAM)	/* Extra work RAM */ /* Additional work RAM */
+	AM_RANGE(0x168000, 0x168003) AM_READ(captaven_soundcpu_r)
 
-static MEMORY_WRITE32_START( captaven_writemem )
-	{ 0x000000, 0x0fffff, MWA32_ROM },
+	AM_RANGE(0x178000, 0x178003) AM_WRITE(deco32_pri_w)
 
-	{ 0x100000, 0x100003, buffer_spriteram32_w },
-	{ 0x108000, 0x108003, MWA32_NOP }, /* ? */
-	{ 0x110000, 0x110fff, MWA32_RAM, &spriteram32, &spriteram_size },
-	{ 0x120000, 0x127fff, MWA32_RAM, &deco32_ram }, /* Main RAM */
-	{ 0x1280c8, 0x1280cb, deco32_sound_w },
-	{ 0x130000, 0x131fff, deco32_nonbuffered_palette_w, &paletteram32 },
-	{ 0x148000, 0x14800f, deco32_irq_controller_w },
+	AM_RANGE(0x180000, 0x18001f) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&deco32_pf12_control)
+	AM_RANGE(0x190000, 0x191fff) AM_READWRITE(MRA32_RAM, deco32_pf1_data_w) AM_BASE(&deco32_pf1_data)
+	AM_RANGE(0x192000, 0x193fff) AM_WRITE(deco32_pf1_data_w) /* Mirror address - bug in program code */
+	AM_RANGE(0x194000, 0x195fff) AM_READWRITE(MRA32_RAM, deco32_pf2_data_w) AM_BASE(&deco32_pf2_data)
 
-	{ 0x160000, 0x167fff, MWA32_RAM }, /* Additional work RAM */
+	AM_RANGE(0x1a0000, 0x1a1fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&deco32_pf1_rowscroll)
+	AM_RANGE(0x1a4000, 0x1a5fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&deco32_pf2_rowscroll)
 
-	{ 0x178000, 0x178003, deco32_pri_w },
-	{ 0x180000, 0x18001f, MWA32_RAM, &deco32_pf12_control },
-	{ 0x190000, 0x191fff, deco32_pf1_data_w, &deco32_pf1_data },
-	{ 0x192000, 0x193fff, deco32_pf1_data_w }, /* Mirror address - bug in program code */
-	{ 0x194000, 0x195fff, deco32_pf2_data_w, &deco32_pf2_data },
+	AM_RANGE(0x1c0000, 0x1c001f) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&deco32_pf34_control)
+	AM_RANGE(0x1d0000, 0x1d1fff) AM_READWRITE(MRA32_RAM, deco32_pf3_data_w) AM_BASE(&deco32_pf3_data)
+	AM_RANGE(0x1e0000, 0x1e1fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&deco32_pf3_rowscroll)
+ADDRESS_MAP_END
 
-	{ 0x1a0000, 0x1a1fff, MWA32_RAM, &deco32_pf1_rowscroll },
-	{ 0x1a4000, 0x1a5fff, MWA32_RAM, &deco32_pf2_rowscroll },
-	{ 0x1c0000, 0x1c001f, MWA32_RAM, &deco32_pf34_control },
-	{ 0x1d0000, 0x1d1fff, deco32_pf3_data_w, &deco32_pf3_data },
-	{ 0x1e0000, 0x1e1fff, MWA32_RAM, &deco32_pf3_rowscroll },
-MEMORY_END
+static ADDRESS_MAP_START( fghthist_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x000000, 0x001fff) AM_WRITE(deco32_pf1_data_w) /* Hardware bug?  Test mode writes here and expects to get PF1 */
+	AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA32_ROM, MWA32_ROM)
+	AM_RANGE(0x100000, 0x11ffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&deco32_ram)
+	AM_RANGE(0x120020, 0x12002f) AM_READ(fghthist_control_r)
+	AM_RANGE(0x12002c, 0x12002f) AM_WRITE(fghthist_eeprom_w)
+	AM_RANGE(0x1201fc, 0x1201ff) AM_WRITE(deco32_sound_w)
+	AM_RANGE(0x140000, 0x140003) AM_WRITE(MWA32_NOP) /* VBL irq ack */
 
-static MEMORY_READ32_START( fghthist_readmem )
-	{ 0x000000, 0x0fffff, MRA32_ROM },
-	{ 0x100000, 0x11ffff, MRA32_RAM },
-	{ 0x120020, 0x12002f, fghthist_control_r },
-
-	{ 0x168000, 0x169fff, MRA32_RAM },
-
-	{ 0x178000, 0x178fff, MRA32_RAM },
-	{ 0x179000, 0x179fff, MRA32_RAM },
-
-	{ 0x182000, 0x183fff, MRA32_RAM },
-	{ 0x184000, 0x185fff, MRA32_RAM },
-	{ 0x192000, 0x1923ff, MRA32_RAM },
-	{ 0x192800, 0x1928ff, MRA32_RAM },
-	{ 0x194000, 0x1943ff, MRA32_RAM },
-	{ 0x194800, 0x1948ff, MRA32_RAM },
-	{ 0x1a0000, 0x1a001f, MRA32_RAM },
-
-	{ 0x1c2000, 0x1c3fff, MRA32_RAM },
-	{ 0x1c4000, 0x1c5fff, MRA32_RAM },
-	{ 0x1d2000, 0x1d23ff, MRA32_RAM },
-	{ 0x1d2800, 0x1d28ff, MRA32_RAM },
-	{ 0x1d4000, 0x1d43ff, MRA32_RAM },
-	{ 0x1d4800, 0x1d48ff, MRA32_RAM },
-	{ 0x1e0000, 0x1e001f, MRA32_RAM },
-
-	{ 0x16c000, 0x16c01f, MRA32_NOP },
-	{ 0x17c000, 0x17c03f, MRA32_NOP },
-
-	{ 0x200000, 0x200fff, deco32_fghthist_prot_r },
-MEMORY_END
-
-static MEMORY_WRITE32_START( fghthist_writemem )
-	{ 0x000000, 0x001fff, deco32_pf1_data_w }, /* Hardware bug?  Test mode writes here and expects to get PF1 */
-	{ 0x000000, 0x0fffff, MWA32_ROM },
-	{ 0x100000, 0x11ffff, MWA32_RAM, &deco32_ram },
-	{ 0x12002c, 0x12002f, fghthist_eeprom_w },
-	{ 0x1201fc, 0x1201ff, deco32_sound_w },
-	{ 0x140000, 0x140003, MWA32_NOP }, /* VBL irq ack */
 	/*148000 - IRQ mask (ca)...*/
-	{ 0x168000, 0x169fff, deco32_buffered_palette_w, &paletteram32 },
-	{ 0x16c008, 0x16c00b, deco32_palette_dma_w },
+	AM_RANGE(0x168000, 0x169fff) AM_READWRITE(MRA32_RAM, deco32_buffered_palette_w) AM_BASE(&paletteram32)
+	AM_RANGE(0x16c008, 0x16c00b) AM_WRITE(deco32_palette_dma_w)
 
-	{ 0x178000, 0x178fff, MWA32_RAM, &spriteram32, &spriteram_size },
-	{ 0x179000, 0x179fff, MWA32_RAM, &spriteram32_2 }, /* ?*/
-	{ 0x17c010, 0x17c013, buffer_spriteram32_w },
+	AM_RANGE(0x178000, 0x178fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&spriteram32) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x179000, 0x179fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&spriteram32_2)	/* ?*/
+	AM_RANGE(0x17c010, 0x17c013) AM_WRITE(buffer_spriteram32_w)
 
-	{ 0x182000, 0x183fff, deco32_pf1_data_w, &deco32_pf1_data },
-	{ 0x184000, 0x185fff, deco32_pf2_data_w, &deco32_pf2_data },
-	{ 0x192000, 0x192fff, MWA32_RAM, &deco32_pf1_rowscroll },
-	{ 0x194000, 0x194fff, MWA32_RAM, &deco32_pf2_rowscroll },
-	{ 0x1a0000, 0x1a001f, MWA32_RAM, &deco32_pf12_control },
+	AM_RANGE(0x182000, 0x183fff) AM_READWRITE(MRA32_RAM, deco32_pf1_data_w) AM_BASE(&deco32_pf1_data)
+	AM_RANGE(0x184000, 0x185fff) AM_READWRITE(MRA32_RAM, deco32_pf2_data_w) AM_BASE(&deco32_pf2_data)
+	AM_RANGE(0x192000, 0x1923ff) AM_READ(MRA32_RAM)
+	AM_RANGE(0x192000, 0x192fff) AM_WRITE(MWA32_RAM) AM_BASE(&deco32_pf1_rowscroll)
+	AM_RANGE(0x192800, 0x1928ff) AM_READ(MRA32_RAM)
+	AM_RANGE(0x194000, 0x1943ff) AM_READ(MRA32_RAM)
+	AM_RANGE(0x194000, 0x194fff) AM_WRITE(MWA32_RAM) AM_BASE(&deco32_pf2_rowscroll)
+	AM_RANGE(0x194800, 0x1948ff) AM_READ(MRA32_RAM)
+	AM_RANGE(0x1a0000, 0x1a001f) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&deco32_pf12_control)
 
-	{ 0x1c2000, 0x1c3fff, deco32_pf3_data_w, &deco32_pf3_data },
-	{ 0x1c4000, 0x1c5fff, deco32_pf4_data_w, &deco32_pf4_data },
-	{ 0x1d2000, 0x1d2fff, MWA32_RAM, &deco32_pf3_rowscroll },
-	{ 0x1d4000, 0x1d4fff, MWA32_RAM, &deco32_pf4_rowscroll },
-	{ 0x1e0000, 0x1e001f, MWA32_RAM, &deco32_pf34_control },
+	AM_RANGE(0x1c2000, 0x1c3fff) AM_READWRITE(MRA32_RAM, deco32_pf3_data_w) AM_BASE(&deco32_pf3_data)
+	AM_RANGE(0x1c4000, 0x1c5fff) AM_READWRITE(MRA32_RAM, deco32_pf4_data_w) AM_BASE(&deco32_pf4_data)
+	AM_RANGE(0x1d2000, 0x1d23ff) AM_READ(MRA32_RAM)
+	AM_RANGE(0x1d2000, 0x1d2fff) AM_WRITE(MWA32_RAM) AM_BASE(&deco32_pf3_rowscroll)
+	AM_RANGE(0x1d2800, 0x1d28ff) AM_READ(MRA32_RAM)
+	AM_RANGE(0x1d4000, 0x1d43ff) AM_READ(MRA32_RAM)
+	AM_RANGE(0x1d4000, 0x1d4fff) AM_WRITE(MWA32_RAM) AM_BASE(&deco32_pf4_rowscroll)
+	AM_RANGE(0x1d4800, 0x1d48ff) AM_READ(MRA32_RAM)
+	AM_RANGE(0x1e0000, 0x1e001f) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&deco32_pf34_control)
 
-	{ 0x200000, 0x200fff, deco32_fghthist_prot_w, &deco32_prot_ram },
-	{ 0x208800, 0x208803, MWA32_NOP }, /* ? */
-MEMORY_END
+	AM_RANGE(0x16c000, 0x16c01f) AM_READ(MRA32_NOP)
+	AM_RANGE(0x17c000, 0x17c03f) AM_READ(MRA32_NOP)
 
-static MEMORY_READ32_START( fghthsta_readmem )
-	{ 0x000000, 0x0fffff, MRA32_ROM },
-	{ 0x100000, 0x11ffff, MRA32_RAM },
-	{ 0x168000, 0x169fff, MRA32_RAM },
+	AM_RANGE(0x200000, 0x200fff) AM_READWRITE(deco32_fghthist_prot_r, deco32_fghthist_prot_w) AM_BASE(&deco32_prot_ram)
+	AM_RANGE(0x208800, 0x208803) AM_WRITE(MWA32_NOP) /* ? */
+ADDRESS_MAP_END
 
-	{ 0x178000, 0x179fff, MRA32_RAM },
+static ADDRESS_MAP_START( fghthsta_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x000000, 0x001fff) AM_WRITE(deco32_pf1_data_w) /* Hardware bug?  Test mode writes here and expects to get PF1 */
+	AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA32_ROM, MWA32_ROM)
+	AM_RANGE(0x100000, 0x11ffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&deco32_ram)
 
-	{ 0x182000, 0x183fff, MRA32_RAM },
-	{ 0x184000, 0x185fff, MRA32_RAM },
-	{ 0x192000, 0x1927ff, MRA32_RAM },
-	{ 0x192800, 0x193fff, MRA32_RAM },
-	{ 0x194000, 0x1947ff, MRA32_RAM },
-	{ 0x194800, 0x195fff, MRA32_RAM },
-	{ 0x1a0000, 0x1a001f, MRA32_RAM },
+	AM_RANGE(0x140000, 0x140003) AM_WRITE(MWA32_NOP) /* VBL irq ack */
+	AM_RANGE(0x150000, 0x150003) AM_WRITE(fghthist_eeprom_w) /* Volume port/Eprom */
 
-	{ 0x1c2000, 0x1c3fff, MRA32_RAM },
-	{ 0x1c4000, 0x1c5fff, MRA32_RAM },
-	{ 0x1d2000, 0x1d27ff, MRA32_RAM },
-	{ 0x1d2800, 0x1d3fff, MRA32_RAM },
-	{ 0x1d4000, 0x1d47ff, MRA32_RAM },
-	{ 0x1d4800, 0x1d5fff, MRA32_RAM },
-	{ 0x1e0000, 0x1e001f, MRA32_RAM },
+	AM_RANGE(0x168000, 0x169fff) AM_READWRITE(MRA32_RAM, deco32_buffered_palette_w) AM_BASE(&paletteram32)
+	AM_RANGE(0x16c008, 0x16c00b) AM_WRITE(deco32_palette_dma_w)
 
-	{ 0x200000, 0x200fff, deco32_fghthist_prot_r },
-MEMORY_END
+	AM_RANGE(0x178000, 0x179fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&spriteram32) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x17c010, 0x17c013) AM_WRITE(buffer_spriteram32_w)
 
-static MEMORY_WRITE32_START( fghthsta_writemem )
-	{ 0x000000, 0x001fff, deco32_pf1_data_w }, /* Hardware bug?  Test mode writes here and expects to get PF1 */
-	{ 0x000000, 0x0fffff, MWA32_ROM },
-	{ 0x100000, 0x11ffff, MWA32_RAM, &deco32_ram },
+	AM_RANGE(0x182000, 0x183fff) AM_READWRITE(MRA32_RAM, deco32_pf1_data_w) AM_BASE(&deco32_pf1_data)
+	AM_RANGE(0x184000, 0x185fff) AM_READWRITE(MRA32_RAM, deco32_pf2_data_w) AM_BASE(&deco32_pf2_data)
+	AM_RANGE(0x192000, 0x1927ff) AM_READ(MRA32_RAM)
+	AM_RANGE(0x192000, 0x192fff) AM_WRITE(MWA32_RAM) AM_BASE(&deco32_pf1_rowscroll)
+	AM_RANGE(0x192800, 0x193fff) AM_READ(MRA32_RAM)
+	AM_RANGE(0x194000, 0x1947ff) AM_READ(MRA32_RAM)
+	AM_RANGE(0x194000, 0x194fff) AM_WRITE(MWA32_RAM) AM_BASE(&deco32_pf2_rowscroll)
+	AM_RANGE(0x194800, 0x195fff) AM_READ(MRA32_RAM)
+	AM_RANGE(0x1a0000, 0x1a001f) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&deco32_pf12_control)
 
-	{ 0x140000, 0x140003, MWA32_NOP }, /* VBL irq ack */
-	{ 0x150000, 0x150003, fghthist_eeprom_w }, /* Volume port/Eprom */
+	AM_RANGE(0x1c2000, 0x1c3fff) AM_READWRITE(MRA32_RAM, deco32_pf3_data_w) AM_BASE(&deco32_pf3_data)
+	AM_RANGE(0x1c4000, 0x1c5fff) AM_READWRITE(MRA32_RAM, deco32_pf4_data_w) AM_BASE(&deco32_pf4_data)
+	AM_RANGE(0x1d2000, 0x1d27ff) AM_READ(MRA32_RAM)
+	AM_RANGE(0x1d2000, 0x1d2fff) AM_WRITE(MWA32_RAM) AM_BASE(&deco32_pf3_rowscroll)
+	AM_RANGE(0x1d2800, 0x1d3fff) AM_READ(MRA32_RAM)
+	AM_RANGE(0x1d4000, 0x1d47ff) AM_READ(MRA32_RAM)
+	AM_RANGE(0x1d4000, 0x1d4fff) AM_WRITE(MWA32_RAM) AM_BASE(&deco32_pf4_rowscroll)
+	AM_RANGE(0x1d4800, 0x1d5fff) AM_READ(MRA32_RAM)
+	AM_RANGE(0x1e0000, 0x1e001f) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&deco32_pf34_control)
 
-	{ 0x168000, 0x169fff, deco32_buffered_palette_w, &paletteram32 },
-	{ 0x16c008, 0x16c00b, deco32_palette_dma_w },
-
-	{ 0x178000, 0x179fff, MWA32_RAM, &spriteram32, &spriteram_size },
-	{ 0x17c010, 0x17c013, buffer_spriteram32_w },
-
-	{ 0x182000, 0x183fff, deco32_pf1_data_w, &deco32_pf1_data },
-	{ 0x184000, 0x185fff, deco32_pf2_data_w, &deco32_pf2_data },
-	{ 0x192000, 0x192fff, MWA32_RAM, &deco32_pf1_rowscroll },
-	{ 0x194000, 0x194fff, MWA32_RAM, &deco32_pf2_rowscroll },
-	{ 0x1a0000, 0x1a001f, MWA32_RAM, &deco32_pf12_control },
-
-	{ 0x1c2000, 0x1c3fff, deco32_pf3_data_w, &deco32_pf3_data },
-	{ 0x1c4000, 0x1c5fff, deco32_pf4_data_w, &deco32_pf4_data },
-	{ 0x1d2000, 0x1d2fff, MWA32_RAM, &deco32_pf3_rowscroll },
-	{ 0x1d4000, 0x1d4fff, MWA32_RAM, &deco32_pf4_rowscroll },
-	{ 0x1e0000, 0x1e001f, MWA32_RAM, &deco32_pf34_control },
-
-	{ 0x200000, 0x200fff, deco32_fghthist_prot_w, &deco32_prot_ram },
-	{ 0x208800, 0x208803, MWA32_NOP }, /* ? */
-MEMORY_END
+	AM_RANGE(0x200000, 0x200fff) AM_READWRITE(deco32_fghthist_prot_r, deco32_fghthist_prot_w) AM_BASE(&deco32_prot_ram)
+	AM_RANGE(0x208800, 0x208803) AM_WRITE(MWA32_NOP) /* ? */
+ADDRESS_MAP_END
 
 READ32_HANDLER( dragngun_unk_video_r)
 {
@@ -741,461 +687,331 @@ READ32_HANDLER( dragngun_gfxrom_r ) /* trampoline */
 	return rom[0x00000];
 }
 
-static MEMORY_READ32_START( dragngun_readmem )
-	{ 0x0000000, 0x00fffff, MRA32_ROM },
-	{ 0x0100000, 0x011ffff, MRA32_RAM },
-	{ 0x0120000, 0x0120fff, dragngun_prot_r },
-	{ 0x0128000, 0x012800f, deco32_irq_controller_r },
-	{ 0x0130000, 0x0131fff, MRA32_RAM },
-	{ 0x0138000, 0x0138003, MRA32_NOP }, /* Palette dma complete in bit 0x8? ack?  return 0 else tight loop */
+static ADDRESS_MAP_START( dragngun_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x0000000, 0x00fffff) AM_READWRITE(MRA32_ROM, MWA32_ROM)
+	AM_RANGE(0x0100000, 0x011ffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&deco32_ram)
+	AM_RANGE(0x0120000, 0x0120fff) AM_READ(dragngun_prot_r)
+	AM_RANGE(0x01204c0, 0x01204c3) AM_WRITE(deco32_sound_w)
+	AM_RANGE(0x0128000, 0x012800f) AM_READWRITE(deco32_irq_controller_r, deco32_irq_controller_w)
 
-	{ 0x0180000, 0x018001f, MRA32_RAM },
-	{ 0x0190000, 0x0191fff, MRA32_RAM },
-	{ 0x0194000, 0x0195fff, MRA32_RAM },
-	{ 0x01a0000, 0x01a3fff, MRA32_RAM },
-	{ 0x01a4000, 0x01a5fff, MRA32_RAM },
+	AM_RANGE(0x0130000, 0x0131fff) AM_READWRITE(MRA32_RAM, deco32_buffered_palette_w) AM_BASE(&paletteram32)
+	AM_RANGE(0x0138000, 0x0138003) AM_READWRITE(MRA32_NOP, MWA32_NOP)	/* Palette dma complete in bit 0x8? ack?  return 0 else tight loop */ /* palette mode?  check */
+	AM_RANGE(0x0138008, 0x013800b) AM_WRITE(deco32_palette_dma_w)
 
-	{ 0x01c0000, 0x01c001f, MRA32_RAM },
-	{ 0x01d0000, 0x01d1fff, MRA32_RAM },
-	{ 0x01d4000, 0x01d5fff, MRA32_RAM },
-	{ 0x01e0000, 0x01e3fff, MRA32_RAM },
-	{ 0x01e4000, 0x01e5fff, MRA32_RAM },
+  AM_RANGE(0x0170100, 0x0170103) AM_WRITE(MWA32_NOP)
+	AM_RANGE(0x0170038, 0x017003b) AM_WRITE(MWA32_NOP)
+	AM_RANGE(0x017002C, 0x017002f) AM_WRITE(MWA32_NOP)
+	AM_RANGE(0x0170224, 0x0170227) AM_WRITE(MWA32_NOP)
+
+	AM_RANGE(0x0180000, 0x018001f) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&deco32_pf12_control)
+	AM_RANGE(0x0190000, 0x0191fff) AM_READWRITE(MRA32_RAM, deco32_pf1_data_w) AM_BASE(&deco32_pf1_data)
+	AM_RANGE(0x0194000, 0x0195fff) AM_READWRITE(MRA32_RAM, deco32_pf2_data_w) AM_BASE(&deco32_pf2_data)
+	AM_RANGE(0x01a0000, 0x01a3fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&deco32_pf1_rowscroll)
+	AM_RANGE(0x01a4000, 0x01a5fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&deco32_pf2_rowscroll)
+
+	AM_RANGE(0x01c0000, 0x01c001f) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&deco32_pf34_control)
+	AM_RANGE(0x01d0000, 0x01d1fff) AM_READWRITE(MRA32_RAM, deco32_pf3_data_w) AM_BASE(&deco32_pf3_data)
+	AM_RANGE(0x01d4000, 0x01d5fff) AM_READWRITE(MRA32_RAM, deco32_pf4_data_w) AM_BASE(&deco32_pf4_data)
+	AM_RANGE(0x01e0000, 0x01e3fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&deco32_pf3_rowscroll)
+	AM_RANGE(0x01e4000, 0x01e5fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&deco32_pf4_rowscroll)
 	
-	{ 0x0204800, 0x0204fff, MRA32_RAM }, /* ace? 0x10 byte increments only  13f ff stuff */
 
-	{ 0x0208000, 0x0208fff, MRA32_RAM },
-	{ 0x020c000, 0x020cfff, MRA32_RAM },
-	{ 0x0210000, 0x0217fff, MRA32_RAM },
-	{ 0x0218000, 0x021ffff, MRA32_RAM },
-	{ 0x0220000, 0x0221fff, MRA32_RAM }, /* Main spriteram */
+	AM_RANGE(0x0204800, 0x0204fff) AM_READWRITE(MRA32_RAM, MWA32_RAM)	/* ace? 0x10 byte increments only  13f ff stuff */
 
-	{ 0x0228000, 0x02283ff, MRA32_RAM }, /* 0x10 byte increments only */
+	AM_RANGE(0x0208000, 0x0208fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&dragngun_sprite_layout_0_ram)
+	AM_RANGE(0x020c000, 0x020cfff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&dragngun_sprite_layout_1_ram)
+	AM_RANGE(0x0210000, 0x0217fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&dragngun_sprite_lookup_0_ram)
+	AM_RANGE(0x0218000, 0x021ffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&dragngun_sprite_lookup_1_ram)
+	AM_RANGE(0x0220000, 0x0221fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&spriteram32) AM_SIZE(&spriteram_size)	/* Main spriteram */
 
-	{ 0x0300000, 0x03fffff, MRA32_ROM },
+	
+	AM_RANGE(0x0228000, 0x02283ff) AM_READWRITE(MRA32_RAM, MWA32_RAM)	/* 0x10 byte increments only */
+	AM_RANGE(0x0230000, 0x0230003) AM_WRITE(dragngun_spriteram_dma_w)
 
-	{ 0x0400000, 0x0400003, dragngun_oki_2_r },
-	{ 0x0420000, 0x0420003, dragngun_eeprom_r },
-	{ 0x0438000, 0x0438003, dragngun_lightgun_r },
-	{ 0x0440000, 0x0440003, dragngun_service_r },
+	AM_RANGE(0x0300000, 0x03fffff) AM_READWRITE(MRA32_ROM, MWA32_ROM)
+
+	AM_RANGE(0x0400000, 0x0400003) AM_READWRITE(dragngun_oki_2_r, dragngun_oki_2_w)
+	AM_RANGE(0x0410000, 0x0410003) AM_WRITE(MWA32_NOP) /* Some kind of serial bit-stream - digital volume control? */
+	AM_RANGE(0x0420000, 0x0420003) AM_READWRITE(dragngun_eeprom_r, dragngun_eeprom_w)
+	AM_RANGE(0x0430000, 0x043001f) AM_WRITE(dragngun_lightgun_w)
+	AM_RANGE(0x0438000, 0x0438003) AM_READ(dragngun_lightgun_r)
+	AM_RANGE(0x0440000, 0x0440003) AM_READ(dragngun_service_r)
+	AM_RANGE(0x0500000, 0x0500003) AM_WRITE(dragngun_sprite_control_w)
 	
 /* this is clearly the dvi video related area */
-	{ 0x1000000, 0x1000007, dragngun_unk_video_r },
-	{ 0x1000100, 0x1007fff, MRA32_RAM },
-	{ 0x10b0000, 0x10b01ff, MRA32_RAM },
+	AM_RANGE(0x1000000, 0x1000007) AM_READ(dragngun_unk_video_r)
+	
+/* this is clearly the dvi video related area */
+	AM_RANGE(0x1000100, 0x1007fff) AM_READWRITE(MRA32_RAM, MWA32_RAM)
+	AM_RANGE(0x10b0000, 0x10b01ff) AM_READWRITE(MRA32_RAM, MWA32_RAM)
 /* reads from here during boss battles when the videos should be displayed at the offsets where the DVI headers are
 as a result it ends up writing what looks like pointers to the frame data in the ram area above
 */
-	{ 0x1400000, 0x1ffffff, dragngun_gfxrom_r }, /* correct.?? was AM_ROM AM_REGION("dvi", 0x00000) */
-MEMORY_END
+	AM_RANGE(0x1400000, 0x1ffffff) AM_READ(dragngun_gfxrom_r) /* correct.?? was AM_ROM AM_REGION("dvi", 0x00000) */
+ADDRESS_MAP_END
 
-static MEMORY_WRITE32_START( dragngun_writemem )
-	{ 0x0000000, 0x00fffff, MWA32_ROM },
-	{ 0x0100000, 0x011ffff, MWA32_RAM, &deco32_ram },
-	{ 0x01204c0, 0x01204c3, deco32_sound_w },
-	{ 0x0128000, 0x012800f, deco32_irq_controller_w },
+static ADDRESS_MAP_START( lockload_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA32_ROM, MWA32_ROM)
+	AM_RANGE(0x100000, 0x11ffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&deco32_ram)
+	AM_RANGE(0x120000, 0x120fff) AM_READ(dragngun_prot_r)
+	AM_RANGE(0x1204c0, 0x1204c3) AM_WRITE(deco32_sound_w)
+	AM_RANGE(0x128000, 0x12800f) AM_READWRITE(deco32_irq_controller_r, deco32_irq_controller_w)
 
-	{ 0x0130000, 0x0131fff, deco32_buffered_palette_w, &paletteram32 },
-	{ 0x0138000, 0x0138003, MWA32_NOP }, /* palette mode?  check */
-	{ 0x0138008, 0x013800b, deco32_palette_dma_w },
+	AM_RANGE(0x130000, 0x131fff) AM_READWRITE(MRA32_RAM, deco32_buffered_palette_w) AM_BASE(&paletteram32)
+	AM_RANGE(0x138000, 0x138003) AM_READWRITE(MRA32_RAM, MWA32_NOP)	/*palette dma complete in bit 0x8? ack?  return 0 else tight loop*/ /* palette mode?  check*/
+	AM_RANGE(0x138008, 0x13800b) AM_WRITE(deco32_palette_dma_w)
 
-  { 0x0170100, 0x0170103, MWA32_NOP },
-	{ 0x0170038, 0x017003b, MWA32_NOP },
-	{ 0x017002C, 0x017002f, MWA32_NOP },
-	{ 0x0170224, 0x0170227, MWA32_NOP },
+	AM_RANGE(0x170000, 0x170007) AM_READ(lockload_gun_mirror_r) /* Not on Dragongun */
+	AM_RANGE(0x178008, 0x17800f) AM_WRITE(MWA32_NOP) /* Gun read ACK's */
 
-	{ 0x0180000, 0x018001f, MWA32_RAM, &deco32_pf12_control },
-	{ 0x0190000, 0x0191fff, deco32_pf1_data_w, &deco32_pf1_data },
-	{ 0x0194000, 0x0195fff, deco32_pf2_data_w, &deco32_pf2_data },
-	{ 0x01a0000, 0x01a3fff, MWA32_RAM, &deco32_pf1_rowscroll },
-	{ 0x01a4000, 0x01a5fff, MWA32_RAM, &deco32_pf2_rowscroll },
+	AM_RANGE(0x180000, 0x18001f) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&deco32_pf12_control)
+	AM_RANGE(0x190000, 0x191fff) AM_READWRITE(MRA32_RAM, deco32_pf1_data_w) AM_BASE(&deco32_pf1_data)
+	AM_RANGE(0x194000, 0x195fff) AM_READWRITE(MRA32_RAM, deco32_pf2_data_w) AM_BASE(&deco32_pf2_data)
+	AM_RANGE(0x1a0000, 0x1a0fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&deco32_pf1_rowscroll)
+	AM_RANGE(0x1a4000, 0x1a4fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&deco32_pf2_rowscroll)
 
-	{ 0x01c0000, 0x01c001f, MWA32_RAM, &deco32_pf34_control },
-	{ 0x01d0000, 0x01d1fff, deco32_pf3_data_w, &deco32_pf3_data },
-	{ 0x01d4000, 0x01d5fff, deco32_pf4_data_w, &deco32_pf4_data },
-	{ 0x01e0000, 0x01e3fff, MWA32_RAM, &deco32_pf3_rowscroll },
-	{ 0x01e4000, 0x01e5fff, MWA32_RAM, &deco32_pf4_rowscroll },
+	AM_RANGE(0x1c0000, 0x1c001f) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&deco32_pf34_control)
+	AM_RANGE(0x1d0000, 0x1d1fff) AM_READWRITE(MRA32_RAM, deco32_pf3_data_w) AM_BASE(&deco32_pf3_data)
+	AM_RANGE(0x1d4000, 0x1d5fff) AM_READWRITE(MRA32_RAM, deco32_pf4_data_w) AM_BASE(&deco32_pf4_data)
+	AM_RANGE(0x1e0000, 0x1e0fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&deco32_pf3_rowscroll)
+	AM_RANGE(0x1e4000, 0x1e4fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&deco32_pf4_rowscroll)
 
-	{ 0x0204800, 0x0204fff, MWA32_RAM }, /* ace? 0x10 byte increments only  13f ff stuff */
+	AM_RANGE(0x204800, 0x204fff) AM_WRITE(MWA32_RAM) /* ace? 0x10 byte increments only  */ /* 13f ff stuff*/
 
-	{ 0x0208000, 0x0208fff, MWA32_RAM, &dragngun_sprite_layout_0_ram },
-	{ 0x020c000, 0x020cfff, MWA32_RAM, &dragngun_sprite_layout_1_ram },
-	{ 0x0210000, 0x0217fff, MWA32_RAM, &dragngun_sprite_lookup_0_ram },
-	{ 0x0218000, 0x021ffff, MWA32_RAM, &dragngun_sprite_lookup_1_ram },
-	{ 0x0220000, 0x0221fff, MWA32_RAM, &spriteram32, &spriteram_size },
-	
-	{ 0x0228000, 0x02283ff, MWA32_RAM }, /* 0x10 byte increments only */
-	{ 0x0230000, 0x0230003, dragngun_spriteram_dma_w },
+	AM_RANGE(0x208000, 0x208fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&dragngun_sprite_layout_0_ram)
+	AM_RANGE(0x20c000, 0x20cfff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&dragngun_sprite_layout_1_ram)
+	AM_RANGE(0x210000, 0x217fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&dragngun_sprite_lookup_0_ram)
+	AM_RANGE(0x218000, 0x21ffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&dragngun_sprite_lookup_1_ram)
+	AM_RANGE(0x220000, 0x221fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&spriteram32) AM_SIZE(&spriteram_size)	/* Main spriteram */
 
-	{ 0x0300000, 0x03fffff, MWA32_ROM },
+	AM_RANGE(0x204800, 0x204fff) AM_READ(MRA32_RAM) /*0x10 byte increments only*/
 
-	{ 0x0400000, 0x0400003, dragngun_oki_2_w },
-	{ 0x0410000, 0x0410003, MWA32_NOP }, /* Some kind of serial bit-stream - digital volume control? */
-	{ 0x0420000, 0x0420003, dragngun_eeprom_w },
-	{ 0x0430000, 0x043001f, dragngun_lightgun_w },
-	{ 0x0500000, 0x0500003, dragngun_sprite_control_w },
-	
-/* this is clearly the dvi video related area */
-	{ 0x1000100, 0x1007fff, MWA32_RAM },
-	{ 0x10b0000, 0x10b01ff, MWA32_RAM },
-MEMORY_END
+	AM_RANGE(0x228000, 0x2283ff) AM_READWRITE(MRA32_RAM, MWA32_RAM)	/*0x10 byte increments only*/
 
-static MEMORY_READ32_START( lockload_readmem )
-	{ 0x000000, 0x0fffff, MRA32_ROM },
-	{ 0x100000, 0x11ffff, MRA32_RAM },
-	{ 0x120000, 0x120fff, dragngun_prot_r },
-	{ 0x128000, 0x12800f, deco32_irq_controller_r },
-	{ 0x130000, 0x131fff, MRA32_RAM },
-	{ 0x138000, 0x138003, MRA32_RAM }, /*palette dma complete in bit 0x8? ack?  return 0 else tight loop*/
+	AM_RANGE(0x230000, 0x230003) AM_WRITE(dragngun_spriteram_dma_w)
 
-	{ 0x170000, 0x170007, lockload_gun_mirror_r }, /* Not on Dragongun */
+	AM_RANGE(0x300000, 0x3fffff) AM_READWRITE(MRA32_ROM, MWA32_ROM)
 
-	{ 0x180000, 0x18001f, MRA32_RAM },
-	{ 0x190000, 0x191fff, MRA32_RAM },
-	{ 0x194000, 0x195fff, MRA32_RAM },
-	{ 0x1a0000, 0x1a0fff, MRA32_RAM },
-	{ 0x1a4000, 0x1a4fff, MRA32_RAM },
-
-	{ 0x1c0000, 0x1c001f, MRA32_RAM },
-	{ 0x1d0000, 0x1d1fff, MRA32_RAM },
-	{ 0x1d4000, 0x1d5fff, MRA32_RAM },
-	{ 0x1e0000, 0x1e0fff, MRA32_RAM },
-	{ 0x1e4000, 0x1e4fff, MRA32_RAM },
-
-	{ 0x208000, 0x208fff, MRA32_RAM },
-	{ 0x20c000, 0x20cfff, MRA32_RAM },
-	{ 0x210000, 0x217fff, MRA32_RAM },
-	{ 0x218000, 0x21ffff, MRA32_RAM },
-	{ 0x220000, 0x221fff, MRA32_RAM }, /* Main spriteram */
-
-	{ 0x204800, 0x204fff, MRA32_RAM }, /*0x10 byte increments only*/
-	{ 0x228000, 0x2283ff, MRA32_RAM }, /*0x10 byte increments only*/
-
-	{ 0x300000, 0x3fffff, MRA32_ROM },
-
-	{ 0x400000, 0x400003, dragngun_oki_2_r },
-	{ 0x420000, 0x420003, dragngun_eeprom_r },
+	AM_RANGE(0x400000, 0x400003) AM_READWRITE(dragngun_oki_2_r, dragngun_oki_2_w)
+	AM_RANGE(0x420000, 0x420003) AM_READWRITE(dragngun_eeprom_r, dragngun_eeprom_w)
 /*	{ 0x438000, 0x438003, dragngun_lightgun_r },*/
-	{ 0x440000, 0x440003, dragngun_service_r },
-MEMORY_END
-
-
-static MEMORY_WRITE32_START( lockload_writemem )
-	{ 0x000000, 0x0fffff, MWA32_ROM },
-	{ 0x100000, 0x11ffff, MWA32_RAM, &deco32_ram },
-	{ 0x1204c0, 0x1204c3, deco32_sound_w },
-	{ 0x128000, 0x12800f, deco32_irq_controller_w },
-
-	{ 0x130000, 0x131fff, deco32_buffered_palette_w, &paletteram32 },
-	{ 0x138000, 0x138003, MWA32_NOP }, /* palette mode?  check*/
-	{ 0x138008, 0x13800b, deco32_palette_dma_w },
-	{ 0x178008, 0x17800f, MWA32_NOP }, /* Gun read ACK's */
-
-	{ 0x180000, 0x18001f, MWA32_RAM, &deco32_pf12_control },
-	{ 0x190000, 0x191fff, deco32_pf1_data_w, &deco32_pf1_data },
-	{ 0x194000, 0x195fff, deco32_pf2_data_w, &deco32_pf2_data },
-	{ 0x1a0000, 0x1a0fff, MWA32_RAM, &deco32_pf1_rowscroll },
-	{ 0x1a4000, 0x1a4fff, MWA32_RAM, &deco32_pf2_rowscroll },
-
-	{ 0x1c0000, 0x1c001f, MWA32_RAM, &deco32_pf34_control },
-	{ 0x1d0000, 0x1d1fff, deco32_pf3_data_w, &deco32_pf3_data },
-	{ 0x1d4000, 0x1d5fff, deco32_pf4_data_w, &deco32_pf4_data },
-	{ 0x1e0000, 0x1e0fff, MWA32_RAM, &deco32_pf3_rowscroll },
-	{ 0x1e4000, 0x1e4fff, MWA32_RAM, &deco32_pf4_rowscroll },
-
-	{ 0x204800, 0x204fff, MWA32_RAM }, /* ace? 0x10 byte increments only  */ /* 13f ff stuff*/
-
-	{ 0x208000, 0x208fff, MWA32_RAM, &dragngun_sprite_layout_0_ram },
-	{ 0x20c000, 0x20cfff, MWA32_RAM, &dragngun_sprite_layout_1_ram },
-	{ 0x210000, 0x217fff, MWA32_RAM, &dragngun_sprite_lookup_0_ram },
-	{ 0x218000, 0x21ffff, MWA32_RAM, &dragngun_sprite_lookup_1_ram },
-	{ 0x220000, 0x221fff, MWA32_RAM, &spriteram32, &spriteram_size },
-
-	{ 0x228000, 0x2283ff, MWA32_RAM },
-
-	{ 0x230000, 0x230003, dragngun_spriteram_dma_w },
-
-	{ 0x300000, 0x3fffff, MWA32_ROM },
-	{ 0x400000, 0x400003, dragngun_oki_2_w },
-	{ 0x420000, 0x420003, dragngun_eeprom_w },
+	AM_RANGE(0x440000, 0x440003) AM_READ(dragngun_service_r)
 /*	{ 0x430000, 0x43001f, dragngun_lightgun_w },*/
-	{ 0x500000, 0x500003, dragngun_sprite_control_w },
-MEMORY_END
+	AM_RANGE(0x500000, 0x500003) AM_WRITE(dragngun_sprite_control_w)
+ADDRESS_MAP_END
 
-static MEMORY_READ32_START( tattass_readmem )
-	{ 0x000000, 0x0fffff, MRA32_ROM },
-	{ 0x100000, 0x11ffff, MRA32_RAM },
-	{ 0x120000, 0x120003, MRA32_NOP }, /* ACIA (unused) */
+static ADDRESS_MAP_START( tattass_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x000000, 0x0fffff) AM_READ(MRA32_ROM)
+	AM_RANGE(0x000000, 0x0f7fff) AM_WRITE(MWA32_ROM)
+	AM_RANGE(0x0f8000, 0x0fffff) AM_WRITE(MWA32_NOP) /* Screen area on debug board? Cleared on startup */
+	AM_RANGE(0x100000, 0x11ffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&deco32_ram)
 
-	{ 0x162000, 0x162fff, MRA32_RAM }, /* 'Jack' RAM!? */
-	{ 0x163000, 0x16307f, MRA32_RAM },
-	{ 0x168000, 0x169fff, MRA32_RAM },
+	AM_RANGE(0x120000, 0x120003) AM_READWRITE(MRA32_NOP, MWA32_NOP)	/* ACIA (unused) */
+	AM_RANGE(0x130000, 0x130003) AM_WRITE(MWA32_NOP) /* Coin port (unused?) */
+	AM_RANGE(0x140000, 0x140003) AM_WRITE(MWA32_NOP) /* Vblank ack */
+	AM_RANGE(0x150000, 0x150003) AM_WRITE(tattass_control_w) /* Volume port/Eprom/Priority */
 
-	{ 0x170000, 0x171fff, MRA32_RAM },
-	{ 0x178000, 0x179fff, MRA32_RAM },
+	AM_RANGE(0x162000, 0x162fff) AM_READWRITE(MRA32_RAM, MWA32_RAM)	/* 'Jack' RAM!? */
+	AM_RANGE(0x163000, 0x16307f) AM_READWRITE(MRA32_RAM, MWA32_RAM)	/* 'Ace' RAM!? */
+	AM_RANGE(0x163080, 0x16309f) AM_WRITE(MWA32_RAM) /* 'Ace' control RAM!? */
 
-	{ 0x182000, 0x183fff, MRA32_RAM },
-	{ 0x184000, 0x185fff, MRA32_RAM },
-	{ 0x192000, 0x1927ff, MRA32_RAM },
-	{ 0x192800, 0x193fff, MRA32_RAM },
-	{ 0x194000, 0x1947ff, MRA32_RAM },
-	{ 0x194800, 0x195fff, MRA32_RAM },
-	{ 0x1a0000, 0x1a001f, MRA32_RAM },
+	AM_RANGE(0x164000, 0x164003) AM_WRITE(MWA32_NOP) /* Palette control BG2/3 ($1a constant) */
+	AM_RANGE(0x164004, 0x164007) AM_WRITE(MWA32_NOP) /* Palette control Obj1 ($6 constant) */
+	AM_RANGE(0x164008, 0x16400b) AM_WRITE(MWA32_NOP) /* Palette control Obj2 ($5 constant) */
+	AM_RANGE(0x16400c, 0x16400f) AM_WRITE(MWA32_NOP)
+	AM_RANGE(0x168000, 0x169fff) AM_READWRITE(MRA32_RAM, deco32_buffered_palette_w) AM_BASE(&paletteram32)
+	AM_RANGE(0x16c000, 0x16c003) AM_WRITE(MWA32_NOP)
+	AM_RANGE(0x16c008, 0x16c00b) AM_WRITE(deco32_palette_dma_w)
 
-	{ 0x1c2000, 0x1c3fff, MRA32_RAM },
-	{ 0x1c4000, 0x1c5fff, MRA32_RAM },
-	{ 0x1d2000, 0x1d27ff, MRA32_RAM },
-	{ 0x1d2800, 0x1d3fff, MRA32_RAM },
-	{ 0x1d4000, 0x1d47ff, MRA32_RAM },
-	{ 0x1d4800, 0x1d5fff, MRA32_RAM },
-	{ 0x1e0000, 0x1e001f, MRA32_RAM },
+	AM_RANGE(0x170000, 0x171fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&spriteram32) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x174000, 0x174003) AM_WRITE(MWA32_NOP) /* Sprite DMA mode (2) */
+	AM_RANGE(0x174010, 0x174013) AM_WRITE(buffer_spriteram32_w)
+	AM_RANGE(0x174018, 0x17401b) AM_WRITE(MWA32_NOP) /* Sprite 'CPU' (unused) */
 
-	{ 0x200000, 0x200fff, tattass_prot_r },
-MEMORY_END
+	AM_RANGE(0x178000, 0x179fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&spriteram32_2) AM_SIZE(&spriteram_2_size)
+	AM_RANGE(0x17c000, 0x17c003) AM_WRITE(MWA32_NOP) /* Sprite DMA mode (2) */
+	AM_RANGE(0x17c010, 0x17c013) AM_WRITE(buffer_spriteram32_2_w)
+	AM_RANGE(0x17c018, 0x17c01b) AM_WRITE(MWA32_NOP) /* Sprite 'CPU' (unused) */
 
-static MEMORY_WRITE32_START( tattass_writemem )
-	{ 0x000000, 0x0f7fff, MWA32_ROM },
-	{ 0x0f8000, 0x0fffff, MWA32_NOP }, /* Screen area on debug board? Cleared on startup */
-	{ 0x100000, 0x11ffff, MWA32_RAM, &deco32_ram },
+	AM_RANGE(0x182000, 0x183fff) AM_READWRITE(MRA32_RAM, deco32_pf1_data_w) AM_BASE(&deco32_pf1_data)
+	AM_RANGE(0x184000, 0x185fff) AM_READWRITE(MRA32_RAM, deco32_pf2_data_w) AM_BASE(&deco32_pf2_data)
+	AM_RANGE(0x192000, 0x1927ff) AM_READ(MRA32_RAM)
+	AM_RANGE(0x192000, 0x193fff) AM_WRITE(MWA32_RAM) AM_BASE(&deco32_pf1_rowscroll)
+	AM_RANGE(0x192800, 0x193fff) AM_READ(MRA32_RAM)
+	AM_RANGE(0x194000, 0x1947ff) AM_READ(MRA32_RAM)
+	AM_RANGE(0x194000, 0x195fff) AM_WRITE(MWA32_RAM) AM_BASE(&deco32_pf2_rowscroll)
+	AM_RANGE(0x194800, 0x195fff) AM_READ(MRA32_RAM)
+	AM_RANGE(0x1a0000, 0x1a001f) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&deco32_pf12_control)
 
-	{ 0x120000, 0x120003, MWA32_NOP }, /* ACIA (unused) */
-	{ 0x130000, 0x130003, MWA32_NOP }, /* Coin port (unused?) */
-	{ 0x140000, 0x140003, MWA32_NOP }, /* Vblank ack */
-	{ 0x150000, 0x150003, tattass_control_w }, /* Volume port/Eprom/Priority */
+	AM_RANGE(0x1c2000, 0x1c3fff) AM_READWRITE(MRA32_RAM, deco32_pf3_data_w) AM_BASE(&deco32_pf3_data)
+	AM_RANGE(0x1c4000, 0x1c5fff) AM_READWRITE(MRA32_RAM, deco32_pf4_data_w) AM_BASE(&deco32_pf4_data)
+	AM_RANGE(0x1d2000, 0x1d27ff) AM_READ(MRA32_RAM)
+	AM_RANGE(0x1d2000, 0x1d3fff) AM_WRITE(MWA32_RAM) AM_BASE(&deco32_pf3_rowscroll)
+	AM_RANGE(0x1d2800, 0x1d3fff) AM_READ(MRA32_RAM)
+	AM_RANGE(0x1d4000, 0x1d47ff) AM_READ(MRA32_RAM)
+	AM_RANGE(0x1d4000, 0x1d5fff) AM_WRITE(MWA32_RAM) AM_BASE(&deco32_pf4_rowscroll)
+	AM_RANGE(0x1d4800, 0x1d5fff) AM_READ(MRA32_RAM)
+	AM_RANGE(0x1e0000, 0x1e001f) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&deco32_pf34_control)
 
-	{ 0x162000, 0x162fff, MWA32_RAM }, /* 'Jack' RAM!? */
-	{ 0x163000, 0x16307f, MWA32_RAM }, /* 'Ace' RAM!? */
-	{ 0x163080, 0x16309f, MWA32_RAM }, /* 'Ace' control RAM!? */
+	AM_RANGE(0x200000, 0x200fff) AM_READWRITE(tattass_prot_r, tattass_prot_w) AM_BASE(&deco32_prot_ram)
+ADDRESS_MAP_END
 
-	{ 0x164000, 0x164003, MWA32_NOP }, /* Palette control BG2/3 ($1a constant) */
-	{ 0x164004, 0x164007, MWA32_NOP }, /* Palette control Obj1 ($6 constant) */
-	{ 0x164008, 0x16400b, MWA32_NOP }, /* Palette control Obj2 ($5 constant) */
-	{ 0x16400c, 0x16400f, MWA32_NOP },
-	{ 0x168000, 0x169fff, deco32_buffered_palette_w, &paletteram32 },
-	{ 0x16c000, 0x16c003, MWA32_NOP },
-	{ 0x16c008, 0x16c00b, deco32_palette_dma_w },
+static ADDRESS_MAP_START( nslasher_map, ADDRESS_SPACE_PROGRAM, 32 )
+    AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA32_ROM, MWA32_ROM)
+    AM_RANGE(0x100000, 0x11ffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&deco32_ram)
+    AM_RANGE(0x120000, 0x1200ff) AM_READWRITE(MRA32_NOP, MWA32_NOP)	/* ACIA (unused) */
+	AM_RANGE(0x140000, 0x140003) AM_WRITE(MWA32_NOP)						/* Vblank ack */
+	AM_RANGE(0x150000, 0x150003) AM_WRITE(nslasher_eeprom_w) 	/* Volume port/Eprom/Priority */
 
-	{ 0x170000, 0x171fff, MWA32_RAM, &spriteram32, &spriteram_size },
-	{ 0x174000, 0x174003, MWA32_NOP }, /* Sprite DMA mode (2) */
-	{ 0x174010, 0x174013, buffer_spriteram32_w },
-	{ 0x174018, 0x17401b, MWA32_NOP }, /* Sprite 'CPU' (unused) */
+    AM_RANGE(0x163000, 0x16309f) AM_READWRITE(MRA32_RAM, deco32_ace_ram_w) AM_BASE(&deco32_ace_ram)	/* 'Ace' RAM!? */
+	AM_RANGE(0x164000, 0x164003) AM_WRITE(MWA32_NOP)	 /* Palette control BG2/3 ($1a constant) */
+	AM_RANGE(0x164004, 0x164007) AM_WRITE(MWA32_NOP)	 /* Palette control Obj1 ($4 constant) */
+	AM_RANGE(0x164008, 0x16400b) AM_WRITE(MWA32_NOP)	 /* Palette control Obj2 ($6 constant) */
+	AM_RANGE(0x16400c, 0x16400f) AM_WRITE(MWA32_NOP)
+    AM_RANGE(0x168000, 0x169fff) AM_READWRITE(MRA32_RAM, deco32_buffered_palette_w) AM_BASE(&paletteram32)
+	AM_RANGE(0x16c000, 0x16c003) AM_WRITE(MWA32_NOP)
+	AM_RANGE(0x16c008, 0x16c00b) AM_WRITE(deco32_palette_dma_w)
 
-	{ 0x178000, 0x179fff, MWA32_RAM, &spriteram32_2, &spriteram_2_size },
-	{ 0x17c000, 0x17c003, MWA32_NOP }, /* Sprite DMA mode (2) */
-	{ 0x17c010, 0x17c013, buffer_spriteram32_2_w },
-	{ 0x17c018, 0x17c01b, MWA32_NOP }, /* Sprite 'CPU' (unused) */
+    AM_RANGE(0x170000, 0x171fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&spriteram32) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x174000, 0x174003) AM_WRITE(MWA32_NOP)	 /* Sprite DMA mode (2) */
+	AM_RANGE(0x174010, 0x174013) AM_WRITE(buffer_spriteram32_w)
+	AM_RANGE(0x174018, 0x17401b) AM_WRITE(MWA32_NOP)	 /* Sprite 'CPU' (unused) */
+    AM_RANGE(0x178000, 0x179fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&spriteram32_2) AM_SIZE(&spriteram_2_size)
+	AM_RANGE(0x17c000, 0x17c003) AM_WRITE(MWA32_NOP)	 /* Sprite DMA mode (2) */
+	AM_RANGE(0x17c010, 0x17c013) AM_WRITE(buffer_spriteram32_2_w)
+	AM_RANGE(0x17c018, 0x17c01b) AM_WRITE(MWA32_NOP)	 /* Sprite 'CPU' (unused) */
 
-	{ 0x182000, 0x183fff, deco32_pf1_data_w, &deco32_pf1_data },
-	{ 0x184000, 0x185fff, deco32_pf2_data_w, &deco32_pf2_data },
-	{ 0x192000, 0x193fff, MWA32_RAM, &deco32_pf1_rowscroll },
-	{ 0x194000, 0x195fff, MWA32_RAM, &deco32_pf2_rowscroll },
-	{ 0x1a0000, 0x1a001f, MWA32_RAM, &deco32_pf12_control },
+    AM_RANGE(0x182000, 0x183fff) AM_READWRITE(MRA32_RAM, deco32_pf1_data_w) AM_BASE(&deco32_pf1_data)
+    AM_RANGE(0x184000, 0x185fff) AM_READWRITE(MRA32_RAM, deco32_pf2_data_w) AM_BASE(&deco32_pf2_data)
 
-	{ 0x1c2000, 0x1c3fff, deco32_pf3_data_w, &deco32_pf3_data },
-	{ 0x1c4000, 0x1c5fff, deco32_pf4_data_w, &deco32_pf4_data },
-	{ 0x1d2000, 0x1d3fff, MWA32_RAM, &deco32_pf3_rowscroll },
-	{ 0x1d4000, 0x1d5fff, MWA32_RAM, &deco32_pf4_rowscroll },
-	{ 0x1e0000, 0x1e001f, MWA32_RAM, &deco32_pf34_control },
+    AM_RANGE(0x192000, 0x193fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&deco32_pf1_rowscroll)
+    AM_RANGE(0x194000, 0x195fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&deco32_pf2_rowscroll)
+    AM_RANGE(0x1a0000, 0x1a001f) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&deco32_pf12_control)
 
-	{ 0x200000, 0x200fff, tattass_prot_w, &deco32_prot_ram },
-MEMORY_END
+    AM_RANGE(0x1c2000, 0x1c3fff) AM_READWRITE(MRA32_RAM, deco32_pf3_data_w) AM_BASE(&deco32_pf3_data)
+    AM_RANGE(0x1c4000, 0x1c5fff) AM_READWRITE(MRA32_RAM, deco32_pf4_data_w) AM_BASE(&deco32_pf4_data)
 
-static MEMORY_READ32_START( nslasher_readmem )
-    { 0x000000, 0x0fffff, MRA32_ROM       },
-	{ 0x100000, 0x11ffff, MRA32_RAM       },
-	{ 0x120000, 0x1200ff, MRA32_NOP	      },						/* ACIA (unused) */
+    AM_RANGE(0x1d2000, 0x1d3fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&deco32_pf3_rowscroll)
+    AM_RANGE(0x1d4000, 0x1d5fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&deco32_pf4_rowscroll)
+    AM_RANGE(0x1e0000, 0x1e001f) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&deco32_pf34_control)
 
-	{ 0x163000, 0x16309f, MRA32_RAM       },                        /* 'Ace' RAM!? */
-	{ 0x168000, 0x169fff, MRA32_RAM       },
-	{ 0x170000, 0x171fff, MRA32_RAM       },
-	{ 0x178000, 0x179fff, MRA32_RAM       },
-	{ 0x182000, 0x183fff, MRA32_RAM       },
-	{ 0x184000, 0x185fff, MRA32_RAM       },
+    AM_RANGE(0x200000, 0x200fff) AM_READWRITE(nslasher_prot_r, nslasher_prot_w) AM_BASE(&deco32_prot_ram)
+ADDRESS_MAP_END
 
-	{ 0x192000, 0x193fff, MRA32_RAM       },
-	{ 0x194000, 0x195fff, MRA32_RAM       },
-	{ 0x1a0000, 0x1a001f, MRA32_RAM       },
-	{ 0x1c2000, 0x1c3fff, MRA32_RAM       },
-	{ 0x1c4000, 0x1c5fff, MRA32_RAM       },
+static ADDRESS_MAP_START( nslasheru_map, ADDRESS_SPACE_PROGRAM, 32 )
+    AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA32_ROM, MWA32_ROM)
+    AM_RANGE(0x100000, 0x11ffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&deco32_ram)
+    AM_RANGE(0x120000, 0x1200ff) AM_READWRITE(MRA32_NOP, MWA32_NOP)	/* ACIA (unused) */
+	AM_RANGE(0x140000, 0x140003) AM_WRITE(MWA32_NOP)						/* Vblank ack */
+	AM_RANGE(0x150000, 0x150003) AM_WRITE(nslasher_eeprom_w) 	/* Volume port/Eprom/Priority */
 
-	{ 0x1d2000, 0x1d3fff, MRA32_RAM       },
-	{ 0x1d4000, 0x1d5fff, MRA32_RAM       },
-	{ 0x1e0000, 0x1e001f, MRA32_RAM       },
-	{ 0x200000, 0x200fff, nslasher_prot_r },
-MEMORY_END
+    AM_RANGE(0x163000, 0x16309f) AM_READWRITE(MRA32_RAM, deco32_ace_ram_w) AM_BASE(&deco32_ace_ram)	/* 'Ace' RAM!? */
+	AM_RANGE(0x164000, 0x164003) AM_WRITE(MWA32_NOP)	 /* Palette control BG2/3 ($1a constant) */
+	AM_RANGE(0x164004, 0x164007) AM_WRITE(MWA32_NOP)	 /* Palette control Obj1 ($4 constant) */
+	AM_RANGE(0x164008, 0x16400b) AM_WRITE(MWA32_NOP)	 /* Palette control Obj2 ($6 constant) */
+	AM_RANGE(0x16400c, 0x16400f) AM_WRITE(MWA32_NOP)	
+    AM_RANGE(0x168000, 0x169fff) AM_READWRITE(MRA32_RAM, deco32_buffered_palette_w) AM_BASE(&paletteram32)
+	AM_RANGE(0x16c000, 0x16c003) AM_WRITE(MWA32_NOP)	
+	AM_RANGE(0x16c008, 0x16c00b) AM_WRITE(deco32_palette_dma_w)
 
-static MEMORY_WRITE32_START( nslasher_writemem )
-    { 0x000000, 0x0fffff, MWA32_ROM              },
-	{ 0x100000, 0x11ffff, MWA32_RAM, &deco32_ram },
-	{ 0x120000, 0x1200ff, MWA32_NOP	             },						/* ACIA (unused) */
-	{ 0x140000, 0x140003, MWA32_NOP	             },						/* Vblank ack */
-	{ 0x150000, 0x150003, nslasher_eeprom_w      }, 	/* Volume port/Eprom/Priority */
+    AM_RANGE(0x170000, 0x171fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&spriteram32) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x174000, 0x174003) AM_WRITE(MWA32_NOP)	 /* Sprite DMA mode (2) */
+	AM_RANGE(0x174010, 0x174013) AM_WRITE(buffer_spriteram32_w)
+	AM_RANGE(0x174018, 0x17401b) AM_WRITE(MWA32_NOP)	 /* Sprite 'CPU' (unused) */
+    AM_RANGE(0x178000, 0x179fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&spriteram32_2) AM_SIZE(&spriteram_2_size)
+	AM_RANGE(0x17c000, 0x17c003) AM_WRITE(MWA32_NOP)	 /* Sprite DMA mode (2) */
+	AM_RANGE(0x17c010, 0x17c013) AM_WRITE(buffer_spriteram32_2_w)
+	AM_RANGE(0x17c018, 0x17c01b) AM_WRITE(MWA32_NOP)	 /* Sprite 'CPU' (unused) */
 
-	{ 0x163000, 0x16309f, deco32_ace_ram_w, &deco32_ace_ram },   /* 'Ace' RAM!? */
-	{ 0x164000, 0x164003, MWA32_NOP	                        },	 /* Palette control BG2/3 ($1a constant) */
-	{ 0x164004, 0x164007, MWA32_NOP	                        },	 /* Palette control Obj1 ($4 constant) */
-	{ 0x164008, 0x16400b, MWA32_NOP	                        },	 /* Palette control Obj2 ($6 constant) */
-	{ 0x16400c, 0x16400f, MWA32_NOP	                        },
-	{ 0x168000, 0x169fff, deco32_buffered_palette_w, &paletteram32 },
-	{ 0x16c000, 0x16c003, MWA32_NOP	                        },
-	{ 0x16c008, 0x16c00b, deco32_palette_dma_w              },
+    AM_RANGE(0x182000, 0x183fff) AM_READWRITE(MRA32_RAM, deco32_pf1_data_w) AM_BASE(&deco32_pf1_data)
+    AM_RANGE(0x184000, 0x185fff) AM_READWRITE(MRA32_RAM, deco32_pf2_data_w) AM_BASE(&deco32_pf2_data)
 
-	{ 0x170000, 0x171fff, MWA32_RAM, &spriteram32, &spriteram_size },
-	{ 0x174000, 0x174003, MWA32_NOP	                               },	 /* Sprite DMA mode (2) */
-	{ 0x174010, 0x174013, buffer_spriteram32_w                     },
-	{ 0x174018, 0x17401b, MWA32_NOP	                               },	 /* Sprite 'CPU' (unused) */
-	{ 0x178000, 0x179fff, MWA32_RAM, &spriteram32_2, &spriteram_2_size },
-	{ 0x17c000, 0x17c003, MWA32_NOP	                               },	 /* Sprite DMA mode (2) */
-	{ 0x17c010, 0x17c013, buffer_spriteram32_2_w                   },
-	{ 0x17c018, 0x17c01b, MWA32_NOP	                               },	 /* Sprite 'CPU' (unused) */
+    AM_RANGE(0x192000, 0x193fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&deco32_pf1_rowscroll)
+    AM_RANGE(0x194000, 0x195fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&deco32_pf2_rowscroll)
+    AM_RANGE(0x1a0000, 0x1a001f) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&deco32_pf12_control)
 
-	{ 0x182000, 0x183fff, deco32_pf1_data_w, &deco32_pf1_data      },
-	{ 0x184000, 0x185fff, deco32_pf2_data_w, &deco32_pf2_data      },
-	{ 0x192000, 0x193fff, MWA32_RAM, &deco32_pf1_rowscroll         },
-	{ 0x194000, 0x195fff, MWA32_RAM, &deco32_pf2_rowscroll         },
-	{ 0x1a0000, 0x1a001f, MWA32_RAM, &deco32_pf12_control          },
+    AM_RANGE(0x1c2000, 0x1c3fff) AM_READWRITE(MRA32_RAM, deco32_pf3_data_w) AM_BASE(&deco32_pf3_data)
+    AM_RANGE(0x1c4000, 0x1c5fff) AM_READWRITE(MRA32_RAM, deco32_pf4_data_w) AM_BASE(&deco32_pf4_data)
 
-	{ 0x1c2000, 0x1c3fff, deco32_pf3_data_w, &deco32_pf3_data      },
-	{ 0x1c4000, 0x1c5fff, deco32_pf4_data_w, &deco32_pf4_data      },
-	{ 0x1d2000, 0x1d3fff, MWA32_RAM, &deco32_pf3_rowscroll         },
-	{ 0x1d4000, 0x1d5fff, MWA32_RAM, &deco32_pf4_rowscroll         },
-	{ 0x1e0000, 0x1e001f, MWA32_RAM, &deco32_pf34_control          },
+    AM_RANGE(0x1d2000, 0x1d3fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&deco32_pf3_rowscroll)
+    AM_RANGE(0x1d4000, 0x1d5fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&deco32_pf4_rowscroll)
+    AM_RANGE(0x1e0000, 0x1e001f) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&deco32_pf34_control)
 
-	{ 0x200000, 0x200fff, nslasher_prot_w, &deco32_prot_ram        },
-MEMORY_END
-
-static MEMORY_WRITE32_START( nslasheru_writemem )
-    { 0x000000, 0x0fffff, MWA32_ROM              },
-	{ 0x100000, 0x11ffff, MWA32_RAM, &deco32_ram },
-	{ 0x120000, 0x1200ff, MWA32_NOP	             },	/* ACIA (unused) */ 
-	{ 0x140000, 0x140003, MWA32_NOP	             },						/* Vblank ack */
-	{ 0x150000, 0x150003, nslasher_eeprom_w      }, 	/* Volume port/Eprom/Priority */
-
-	{ 0x163000, 0x16309f, deco32_ace_ram_w, &deco32_ace_ram },   /* 'Ace' RAM!? */
-	{ 0x164000, 0x164003, MWA32_NOP	                        },	 /* Palette control BG2/3 ($1a constant) */
-	{ 0x164004, 0x164007, MWA32_NOP	                        },	 /* Palette control Obj1 ($4 constant) */
-	{ 0x164008, 0x16400b, MWA32_NOP	                        },	 /* Palette control Obj2 ($6 constant) */
-	{ 0x16400c, 0x16400f, MWA32_NOP	                        },	
-	{ 0x168000, 0x169fff, deco32_buffered_palette_w, &paletteram32 },
-	{ 0x16c000, 0x16c003, MWA32_NOP	                        },	
-	{ 0x16c008, 0x16c00b, deco32_palette_dma_w              },
-
-	{ 0x170000, 0x171fff, MWA32_RAM, &spriteram32, &spriteram_size },
-	{ 0x174000, 0x174003, MWA32_NOP	                               },	 /* Sprite DMA mode (2) */
-	{ 0x174010, 0x174013, buffer_spriteram32_w                     },
-	{ 0x174018, 0x17401b, MWA32_NOP	                               },	 /* Sprite 'CPU' (unused) */
-	{ 0x178000, 0x179fff, MWA32_RAM, &spriteram32_2, &spriteram_2_size },
-	{ 0x17c000, 0x17c003, MWA32_NOP	                               },	 /* Sprite DMA mode (2) */
-	{ 0x17c010, 0x17c013, buffer_spriteram32_2_w                   },
-	{ 0x17c018, 0x17c01b, MWA32_NOP	                               },	 /* Sprite 'CPU' (unused) */
-
-	{ 0x182000, 0x183fff, deco32_pf1_data_w, &deco32_pf1_data      },
-	{ 0x184000, 0x185fff, deco32_pf2_data_w, &deco32_pf2_data      },
-	{ 0x192000, 0x193fff, MWA32_RAM, &deco32_pf1_rowscroll         },
-	{ 0x194000, 0x195fff, MWA32_RAM, &deco32_pf2_rowscroll         },
-	{ 0x1a0000, 0x1a001f, MWA32_RAM, &deco32_pf12_control          },
-
-	{ 0x1c2000, 0x1c3fff, deco32_pf3_data_w, &deco32_pf3_data      },
-	{ 0x1c4000, 0x1c5fff, deco32_pf4_data_w, &deco32_pf4_data      },
-	{ 0x1d2000, 0x1d3fff, MWA32_RAM, &deco32_pf3_rowscroll         },
-	{ 0x1d4000, 0x1d5fff, MWA32_RAM, &deco32_pf4_rowscroll         },
-	{ 0x1e0000, 0x1e001f, MWA32_RAM, &deco32_pf34_control          },
-
-	{ 0x200000, 0x200fff, nslasheru_prot_w, &deco32_prot_ram        },   /* nslasheru H6280 sound irq via prot port*/
-
-MEMORY_END
+    AM_RANGE(0x200000, 0x200fff) AM_READWRITE(nslasher_prot_r, nslasheru_prot_w) AM_BASE(&deco32_prot_ram)	/* nslasheru H6280 sound irq via prot port*/
+ADDRESS_MAP_END
 
 /******************************************************************************/
 
 static int bsmt_latch;
 
-static WRITE_HANDLER(deco32_bsmt0_w)
+static WRITE8_HANDLER(deco32_bsmt0_w)
 {
 	bsmt_latch = data;
 }
 
-static WRITE_HANDLER(deco32_bsmt1_w)
+static WRITE8_HANDLER(deco32_bsmt1_w)
 {
 	BSMT2000_data_0_w(offset^ 0xff, ((bsmt_latch<<8)|data), 0);
-	cpu_set_irq_line(1, M6809_IRQ_LINE, HOLD_LINE); /* BSMT is ready */
+	cpunum_set_input_line(1, M6809_IRQ_LINE, HOLD_LINE); /* BSMT is ready */
 }
 
-static READ_HANDLER(deco32_bsmt_status_r)
+static READ8_HANDLER(deco32_bsmt_status_r)
 {
 	return 0x80;
 }
 
-static MEMORY_READ_START( sound_readmem )
-	{ 0x000000, 0x00ffff, MRA_ROM },
-	{ 0x110000, 0x110001, YM2151_status_port_0_r },
-	{ 0x120000, 0x120001, OKIM6295_status_0_r },
-	{ 0x130000, 0x130001, OKIM6295_status_1_r },
-	{ 0x140000, 0x140001, soundlatch_r },
-	{ 0x1f0000, 0x1f1fff, MRA_BANK8 },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x000000, 0x00ffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x110000, 0x110001) AM_READWRITE(YM2151_status_port_0_r, YM2151_word_0_w)
+	AM_RANGE(0x120000, 0x120001) AM_READWRITE(OKIM6295_status_0_r, OKIM6295_data_0_w)
+	AM_RANGE(0x130000, 0x130001) AM_READWRITE(OKIM6295_status_1_r, OKIM6295_data_1_w)
+	AM_RANGE(0x140000, 0x140001) AM_READ(soundlatch_r)
+	AM_RANGE(0x1f0000, 0x1f1fff) AM_READWRITE(MRA8_BANK8, MWA8_BANK8)
+	AM_RANGE(0x1fec00, 0x1fec01) AM_WRITE(H6280_timer_w)
+	AM_RANGE(0x1ff402, 0x1ff403) AM_WRITE(H6280_irq_status_w)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x000000, 0x00ffff, MWA_ROM },
-	{ 0x110000, 0x110001, YM2151_word_0_w },
-	{ 0x120000, 0x120001, OKIM6295_data_0_w },
-	{ 0x130000, 0x130001, OKIM6295_data_1_w },
-	{ 0x1f0000, 0x1f1fff, MWA_BANK8 },
-	{ 0x1fec00, 0x1fec01, H6280_timer_w },
-	{ 0x1ff402, 0x1ff403, H6280_irq_status_w },
-MEMORY_END
-
-static MEMORY_READ_START( sound_readmem_tattass )
-	{ 0x0000, 0x1fff, MRA_RAM },
-	{ 0x2002, 0x2003, soundlatch_r },
-	{ 0x2006, 0x2007, deco32_bsmt_status_r },
-	{ 0x2000, 0xffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem_tattass )
-	{ 0x0000, 0x1fff, MWA_RAM },
-	{ 0x2000, 0x2001, MWA_NOP },	/* Reset BSMT? */
-	{ 0x6000, 0x6000, deco32_bsmt0_w },
-	{ 0xa000, 0xa0ff, deco32_bsmt1_w },
-	{ 0x2000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map_tattass, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_RAM
+	AM_RANGE(0x2000, 0x2001) AM_WRITE(MWA8_NOP)	/* Reset BSMT? */
+	AM_RANGE(0x2002, 0x2003) AM_READ(soundlatch_r)
+	AM_RANGE(0x2006, 0x2007) AM_READ(deco32_bsmt_status_r)
+	AM_RANGE(0x6000, 0x6000) AM_WRITE(deco32_bsmt0_w)
+	AM_RANGE(0xa000, 0xa0ff) AM_WRITE(deco32_bsmt1_w)
+	AM_RANGE(0x2000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
 
-static READ_HANDLER(latch_r)
+static READ8_HANDLER(latch_r)
 {
 	/* bit 1 of nslasher_sound_irq specifies IRQ command writes */
 	nslasher_sound_irq &= ~0x02;
-	cpu_set_irq_line(1, 0, (nslasher_sound_irq != 0) ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1, 0, (nslasher_sound_irq != 0) ? ASSERT_LINE : CLEAR_LINE);
 	return soundlatch_r(0);
 }
 
 
-static MEMORY_READ_START( sound_readmem_nslasher )
-    { 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0xa001, 0xa001, YM2151_status_port_0_r },
-	{ 0xb000, 0xb000, OKIM6295_status_0_r },
-	{ 0xc000, 0xc000, OKIM6295_status_1_r },
-	{ 0xd000, 0xd000, latch_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem_nslasher )
-    { 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-	{ 0xa000, 0xa000, YM2151_register_port_0_w },
-	{ 0xa001, 0xa001, YM2151_data_port_0_w },
-	{ 0xb000, 0xb000, OKIM6295_data_0_w },
-	{ 0xc000, 0xc000, OKIM6295_data_1_w },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map_nslasher, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+    AM_RANGE(0x8000, 0x87ff) AM_RAM
+	AM_RANGE(0xa000, 0xa000) AM_WRITE(YM2151_register_port_0_w)
+    AM_RANGE(0xa001, 0xa001) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+    AM_RANGE(0xb000, 0xb000) AM_READWRITE(OKIM6295_status_0_r, OKIM6295_data_0_w)
+    AM_RANGE(0xc000, 0xc000) AM_READWRITE(OKIM6295_status_1_r, OKIM6295_data_1_w)
+	AM_RANGE(0xd000, 0xd000) AM_READ(latch_r)
+ADDRESS_MAP_END
 
 
-static READ_HANDLER( nslasher_read_rom )
+static READ8_HANDLER( nslasher_read_rom )
 {
 	unsigned char *rom = (unsigned char*)memory_region(REGION_CPU2);
 	return rom[activecpu_get_reg((unsigned int)Z80_BC)];
 }
 
-static PORT_READ_START( sound_readport_nslasher )
-    { 0x0000, 0xffff, nslasher_read_rom },
-PORT_END
+static ADDRESS_MAP_START( sound_nslasher_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+    AM_RANGE(0x0000, 0xffff) AM_READ(nslasher_read_rom)
+ADDRESS_MAP_END
 
 
 /**********************************************************************************/
@@ -1795,7 +1611,7 @@ static struct GfxDecodeInfo gfxdecodeinfo_nslasher[] =
 
 static void sound_irq(int state)
 {
-	cpu_set_irq_line(1,1,state); /* IRQ 2 */
+	cpunum_set_input_line(1,1,state); /* IRQ 2 */
 }
 
 static void sound_irq_nslasher(int state)
@@ -1806,10 +1622,10 @@ static void sound_irq_nslasher(int state)
 	else
 		nslasher_sound_irq &= ~0x01;
 
-	cpu_set_irq_line(1,0, (nslasher_sound_irq != 0) ? ASSERT_LINE : CLEAR_LINE); /* IRQ 2 */
+	cpunum_set_input_line(1,0, (nslasher_sound_irq != 0) ? ASSERT_LINE : CLEAR_LINE); /* IRQ 2 */
 }
 
-static WRITE_HANDLER( sound_bankswitch_w )
+static WRITE8_HANDLER( sound_bankswitch_w )
 {
 	OKIM6295_set_bank_base(0, ((data >> 0)& 1) * 0x40000);
 	OKIM6295_set_bank_base(1, ((data >> 1)& 1) * 0x40000);
@@ -1921,24 +1737,24 @@ static MACHINE_INIT( deco32 )
 
 static INTERRUPT_GEN( deco32_vbl_interrupt )
 {
-	cpu_set_irq_line(0, ARM_IRQ_LINE, HOLD_LINE);
+	cpunum_set_input_line(0, ARM_IRQ_LINE, HOLD_LINE);
 }
 
 static INTERRUPT_GEN( tattass_snd_interrupt )
 {
-	cpu_set_irq_line(1, M6809_FIRQ_LINE, HOLD_LINE);
+	cpunum_set_input_line(1, M6809_FIRQ_LINE, HOLD_LINE);
 }
 
 static MACHINE_DRIVER_START( captaven )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(ARM, 28000000/4)
-	MDRV_CPU_MEMORY(captaven_readmem,captaven_writemem)
+	MDRV_CPU_PROGRAM_MAP(captaven_map, 0)
 	MDRV_CPU_VBLANK_INT(deco32_vbl_interrupt,1)
 
 	MDRV_CPU_ADD(H6280, 32220000/8)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 
 	MDRV_MACHINE_INIT(deco32)
 	MDRV_FRAMES_PER_SECOND(60)
@@ -1965,12 +1781,12 @@ static MACHINE_DRIVER_START( fghthist )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(ARM, 28000000/4)
-	MDRV_CPU_MEMORY(fghthist_readmem,fghthist_writemem)
+	MDRV_CPU_PROGRAM_MAP(fghthist_map, 0)
 	MDRV_CPU_VBLANK_INT(deco32_vbl_interrupt,1)
 
 	MDRV_CPU_ADD(H6280, 32220000/8)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(529)
@@ -1996,12 +1812,12 @@ static MACHINE_DRIVER_START( fghthsta )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(ARM, 28000000/4)
-	MDRV_CPU_MEMORY(fghthsta_readmem,fghthsta_writemem)
+	MDRV_CPU_PROGRAM_MAP(fghthsta_map, 0)
 	MDRV_CPU_VBLANK_INT(deco32_vbl_interrupt,1)
 
 	MDRV_CPU_ADD(H6280, 32220000/8)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(529)
@@ -2027,12 +1843,12 @@ static MACHINE_DRIVER_START( dragngun )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(ARM, 28000000/4)
-	MDRV_CPU_MEMORY(dragngun_readmem,dragngun_writemem)
+	MDRV_CPU_PROGRAM_MAP(dragngun_map, 0)
 	MDRV_CPU_VBLANK_INT(deco32_vbl_interrupt,1)
 
 	MDRV_CPU_ADD(H6280, 32220000/8)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 
 	MDRV_MACHINE_INIT(deco32)
 	MDRV_FRAMES_PER_SECOND(60)
@@ -2060,12 +1876,12 @@ static MACHINE_DRIVER_START( lockload )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(ARM, 28000000/4)
-	MDRV_CPU_MEMORY(lockload_readmem,lockload_writemem)
+	MDRV_CPU_PROGRAM_MAP(lockload_map, 0)
 	MDRV_CPU_VBLANK_INT(deco32_vbl_interrupt,2) /* From 2*/
 
 	MDRV_CPU_ADD(H6280, 32220000/8)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 
 	MDRV_MACHINE_INIT(deco32)
 	MDRV_FRAMES_PER_SECOND(60)
@@ -2093,12 +1909,12 @@ static MACHINE_DRIVER_START( tattass )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(ARM, 28000000/4) /* Unconfirmed */
-	MDRV_CPU_MEMORY(tattass_readmem,tattass_writemem)
+	MDRV_CPU_PROGRAM_MAP(tattass_map, 0)
 	MDRV_CPU_VBLANK_INT(deco32_vbl_interrupt,1)
 
 	MDRV_CPU_ADD(M6809, 2000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem_tattass,sound_writemem_tattass)
+	MDRV_CPU_PROGRAM_MAP(sound_map_tattass, 0)
 	MDRV_CPU_PERIODIC_INT(tattass_snd_interrupt,489) /* Fixed FIRQ of 489Hz as measured on real (pinball) machine */
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -2124,13 +1940,13 @@ static MACHINE_DRIVER_START( nslasher )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(ARM, 28322000/4) /* Unconfirmed */
-	MDRV_CPU_MEMORY(nslasher_readmem,nslasher_writemem)
+	MDRV_CPU_PROGRAM_MAP(nslasher_map, 0)
 	MDRV_CPU_VBLANK_INT(deco32_vbl_interrupt,1)
 
 	MDRV_CPU_ADD(Z80, 32220000/9)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem_nslasher,sound_writemem_nslasher)
-	MDRV_CPU_PORTS(sound_readport_nslasher,0)
+	MDRV_CPU_PROGRAM_MAP(sound_map_nslasher, 0)
+	MDRV_CPU_IO_MAP(sound_nslasher_portmap,0)
 
 	MDRV_INTERLEAVE(100)
 
@@ -2158,12 +1974,12 @@ static MACHINE_DRIVER_START( nslasheru )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(ARM, 28322000/4) /* Unconfirmed */
-	MDRV_CPU_MEMORY(nslasher_readmem,nslasheru_writemem)
+	MDRV_CPU_PROGRAM_MAP(nslasheru_map, 0)
 	MDRV_CPU_VBLANK_INT(deco32_vbl_interrupt,1)
 
 	MDRV_CPU_ADD(H6280, 32220000/8)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(529)
@@ -3114,7 +2930,7 @@ static DRIVER_INIT( captaven )
 	deco56_decrypt(REGION_GFX2);
 
 	raster_offset=-1;
-	install_mem_read32_handler(0, 0x12748c, 0x12748f, captaven_skip);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x12748c, 0x12748f, 0, 0, captaven_skip);
 }
 
 static DRIVER_INIT( dragngun )
@@ -3133,7 +2949,7 @@ static DRIVER_INIT( dragngun )
 	ROM[0x1b32c/4]=0xe1a00000;/*  NOP test switch lock*/
 
 	raster_offset=0;
-	install_mem_read32_handler(0, 0x11f15c, 0x11f15f, dragngun_skip);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x11f15c, 0x11f15f, 0, 0, dragngun_skip);
 }
 
 extern void decoprot_reset(void);
@@ -3186,7 +3002,7 @@ static DRIVER_INIT( tattass )
 	deco56_decrypt(REGION_GFX1); /* 141 */
 	deco56_decrypt(REGION_GFX2); /* 141 */
 
-	install_mem_read32_handler(0, 0x100000, 0x100003, tattass_skip);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x100000, 0x100003, 0, 0, tattass_skip);
 }
 
 static DRIVER_INIT( nslasher )
@@ -3212,7 +3028,7 @@ static DRIVER_INIT( nslasher )
 
 	soundlatch_setclearedvalue( 0xff );
 
-	install_mem_read32_handler(0, 0x100000, 0x100003, nslasher_skip);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x100000, 0x100003, 0, 0, nslasher_skip);
 
 	/* The board for Night Slashers is very close to the Fighter's History and
 	Tattoo Assassins boards, but has an encrypted ARM cpu. */

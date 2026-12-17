@@ -176,33 +176,26 @@ static READ16_HANDLER( pirates_in1_r )
 
 /* Memory Maps */
 
-static MEMORY_READ16_START( pirates_readmem )
-	{ 0x000000, 0x0fffff, MRA16_ROM },
-	{ 0x100000, 0x10ffff, MRA16_RAM },
-	{ 0x300000, 0x300001, input_port_0_word_r },
-	{ 0x400000, 0x400001, pirates_in1_r },
-/*	{ 0x500000, 0x5007ff, MRA16_RAM },*/
-	{ 0x800000, 0x803fff, MRA16_RAM },
-/*	{ 0x900000, 0x903fff, MRA16_RAM },*/
-	{ 0xa00000, 0xa00001, OKIM6295_status_0_lsb_r },
-MEMORY_END
-
-static MEMORY_WRITE16_START( pirates_writemem )
-	{ 0x000000, 0x0fffff, MWA16_ROM },
-	{ 0x100000, 0x10ffff, MWA16_RAM }, /* main ram*/
-	{ 0x500000, 0x5007ff, MWA16_RAM, &pirates_spriteram },
+static ADDRESS_MAP_START( pirates_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x100000, 0x10ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* main ram*/
+	AM_RANGE(0x300000, 0x300001) AM_READ(input_port_0_word_r)
+	AM_RANGE(0x400000, 0x400001) AM_READ(pirates_in1_r)
+	AM_RANGE(0x500000, 0x5007ff) AM_WRITE(MWA16_RAM) AM_BASE(&pirates_spriteram)
 /*	{ 0x500800, 0x50080f, MWA16_RAM },*/
-	{ 0x600000, 0x600001, pirates_out_w },
-	{ 0x700000, 0x700001, MWA16_RAM, &pirates_scroll },	/* scroll reg*/
-	{ 0x800000, 0x803fff, paletteram16_xRRRRRGGGGGBBBBB_word_w, &paletteram16 },
-	{ 0x900000, 0x90017f, MWA16_RAM },  /* more of tilemaps ?*/
-	{ 0x900180, 0x90137f, pirates_tx_tileram_w, &pirates_tx_tileram },
-	{ 0x901380, 0x902a7f, pirates_fg_tileram_w, &pirates_fg_tileram },
+	AM_RANGE(0x600000, 0x600001) AM_WRITE(pirates_out_w)
+	AM_RANGE(0x700000, 0x700001) AM_WRITE(MWA16_RAM) AM_BASE(&pirates_scroll)	/* scroll reg*/
+/*	{ 0x500000, 0x5007ff, MRA16_RAM },*/
+	AM_RANGE(0x800000, 0x803fff) AM_READWRITE(MRA16_RAM, paletteram16_xRRRRRGGGGGBBBBB_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x900000, 0x90017f) AM_WRITE(MWA16_RAM)  /* more of tilemaps ?*/
+	AM_RANGE(0x900180, 0x90137f) AM_WRITE(pirates_tx_tileram_w) AM_BASE(&pirates_tx_tileram)
+	AM_RANGE(0x901380, 0x902a7f) AM_WRITE(pirates_fg_tileram_w) AM_BASE(&pirates_fg_tileram)
 /*	{ 0x902580, 0x902a7f, MWA16_RAM },  */ /* more of tilemaps ?*/
-	{ 0x902a80, 0x904187, pirates_bg_tileram_w, &pirates_bg_tileram },
+	AM_RANGE(0x902a80, 0x904187) AM_WRITE(pirates_bg_tileram_w) AM_BASE(&pirates_bg_tileram)
+/*	{ 0x900000, 0x903fff, MRA16_RAM },*/
 /*	{ 0x903c80, 0x904187, MWA16_RAM },  */ /* more of tilemaps ?*/
-	{ 0xa00000, 0xa00001, OKIM6295_data_0_lsb_w },
-MEMORY_END
+	AM_RANGE(0xa00000, 0xa00001) AM_READWRITE(OKIM6295_status_0_lsb_r, OKIM6295_data_0_lsb_w)
+ADDRESS_MAP_END
 
 
 
@@ -297,7 +290,7 @@ static struct OKIM6295interface okim6295_interface =
 
 static MACHINE_DRIVER_START( pirates )
 	MDRV_CPU_ADD(M68000, 16000000) /* 16mhz */
-	MDRV_CPU_MEMORY(pirates_readmem,pirates_writemem)
+	MDRV_CPU_PROGRAM_MAP(pirates_map, 0)
 	MDRV_CPU_VBLANK_INT(irq1_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -499,7 +492,7 @@ static DRIVER_INIT( genix )
 
 	/* If this value is increased then something has gone wrong and the protection failed */
 	/* Write-protect it for now */
-	install_mem_read16_handler (0, 0x109e98, 0x109e9b, genix_prot_r );
+	memory_install_read16_handler (0, ADDRESS_SPACE_PROGRAM, 0x109e98, 0x109e9b, 0, 0, genix_prot_r );
 }
 
 

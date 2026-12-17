@@ -62,17 +62,17 @@ VIDEO_START( simpsons )
 
 ***************************************************************************/
 
-static READ_HANDLER( simpsons_K052109_r )
+static READ8_HANDLER( simpsons_K052109_r )
 {
 	return K052109_r(offset + 0x2000);
 }
 
-static WRITE_HANDLER( simpsons_K052109_w )
+static WRITE8_HANDLER( simpsons_K052109_w )
 {
 	K052109_w(offset + 0x2000,data);
 }
 
-static READ_HANDLER( simpsons_K053247_r )
+static READ8_HANDLER( simpsons_K053247_r )
 {
 	int offs;
 
@@ -88,7 +88,7 @@ static READ_HANDLER( simpsons_K053247_r )
 	else return simpsons_xtraram[offset - 0x1000];
 }
 
-static WRITE_HANDLER( simpsons_K053247_w )
+static WRITE8_HANDLER( simpsons_K053247_w )
 {
 	int offs;
 
@@ -108,24 +108,24 @@ void simpsons_video_banking(int bank)
 {
 	if (bank & 1)
 	{
-		memory_set_bankhandler_r(3,0,paletteram_r);
-		memory_set_bankhandler_w(3,0,paletteram_xBBBBBGGGGGRRRRR_swap_w);
+		memory_install_read8_handler (0, ADDRESS_SPACE_PROGRAM,0x0000,0x0fff, 0, 0,paletteram_r);
+		memory_install_write8_handler(0, ADDRESS_SPACE_PROGRAM,0x0000,0x0fff, 0, 0,paletteram_xBBBBBGGGGGRRRRR_swap_w);
 	}
 	else
 	{
-		memory_set_bankhandler_r(3,0,K052109_r);
-		memory_set_bankhandler_w(3,0,K052109_w);
+		memory_install_read8_handler (0, ADDRESS_SPACE_PROGRAM,0x0000,0x0fff, 0, 0,K052109_r);
+		memory_install_write8_handler(0, ADDRESS_SPACE_PROGRAM,0x0000,0x0fff, 0, 0,K052109_w);
 	}
 
 	if (bank & 2)
 	{
-		memory_set_bankhandler_r(4,0,simpsons_K053247_r);
-		memory_set_bankhandler_w(4,0,simpsons_K053247_w);
+		memory_install_read8_handler (0, ADDRESS_SPACE_PROGRAM,0x2000,0x3fff, 0, 0,simpsons_K053247_r);
+		memory_install_write8_handler(0, ADDRESS_SPACE_PROGRAM,0x2000,0x3fff, 0, 0,simpsons_K053247_w);
 	}
 	else
 	{
-		memory_set_bankhandler_r(4,0,simpsons_K052109_r);
-		memory_set_bankhandler_w(4,0,simpsons_K052109_w);
+		memory_install_read8_handler (0, ADDRESS_SPACE_PROGRAM,0x2000,0x3fff, 0, 0,simpsons_K052109_r);
+		memory_install_write8_handler(0, ADDRESS_SPACE_PROGRAM,0x2000,0x3fff, 0, 0,simpsons_K052109_w);
 	}
 }
 

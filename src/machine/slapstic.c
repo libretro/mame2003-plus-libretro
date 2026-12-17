@@ -180,6 +180,7 @@
 
 #include <stdio.h>
 #include "driver.h"
+#include "state.h"
 #include "slapstic.h"
 #include "cpu/m68000/m68000.h"
 
@@ -811,6 +812,14 @@ void slapstic_reset(void)
 
 	/* the 111 and later chips seem to reset to bank 0 */
 	current_bank = slapstic.bankstart;
+
+	state_save_register_INT32("slapstic", 0, "state", (INT32 *)&state, 1);
+	state_save_register_INT8("slapstic", 0, "current_bank", &current_bank, 1);
+	state_save_register_int("slapstic", 0, "access_68k", &access_68k);
+	state_save_register_INT8("slapstic", 0, "alt_bank", &alt_bank, 1);
+	state_save_register_INT8("slapstic", 0, "bit_bank", &bit_bank, 1);
+	state_save_register_INT8("slapstic", 0, "add_bank", &add_bank, 1);
+	state_save_register_UINT8("slapstic", 0, "bit_xor", &bit_xor, 1);
 }
 
 

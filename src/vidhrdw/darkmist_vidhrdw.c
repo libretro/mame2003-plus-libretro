@@ -118,7 +118,7 @@ PALETTE_INIT(darkmist)
 	}
 }
 
-WRITE_HANDLER(darkmist_palette_w)
+WRITE8_HANDLER(darkmist_palette_w)
 {
 	int r,g,b;
 
@@ -131,12 +131,12 @@ WRITE_HANDLER(darkmist_palette_w)
 	palette_set_color(offset, r * 0x11, g * 0x11, b * 0x11);
 }
 
-READ_HANDLER(darkmist_palette_r)
+READ8_HANDLER(darkmist_palette_r)
 {
 	return paletteram[offset];
 }
 
-WRITE_HANDLER(darkmist_spritebank_w)
+WRITE8_HANDLER(darkmist_spritebank_w)
 {
 	spritebank=data<<8;
 }

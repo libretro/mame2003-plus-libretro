@@ -1,4 +1,5 @@
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 
@@ -26,6 +27,13 @@ PALETTE_INIT( buggychl )
 
 
 
+void buggychl_driver_register_state(void);
+
+static void buggychl_video_postload(void)
+{
+	memset(dirtychar,0xff,256 * sizeof(*dirtychar));
+}
+
 VIDEO_START( buggychl )
 {
 	dirtybuffer = auto_malloc(videoram_size);
@@ -39,12 +47,21 @@ VIDEO_START( buggychl )
 	memset(dirtybuffer,1,videoram_size);
 	memset(dirtychar,0xff,256 * sizeof(*dirtychar));
 
+	state_save_register_UINT8("buggychl", 0, "sprite_lookup", buggychl_sprite_lookup, 0x2000);
+	state_save_register_int("buggychl", 0, "sl_bank", &sl_bank);
+	state_save_register_int("buggychl", 0, "bg_on", &bg_on);
+	state_save_register_int("buggychl", 0, "sky_on", &sky_on);
+	state_save_register_int("buggychl", 0, "sprite_color_base", &sprite_color_base);
+	state_save_register_int("buggychl", 0, "bg_scrollx", &bg_scrollx);
+	state_save_register_func_postload(buggychl_video_postload);
+	buggychl_driver_register_state();
+
 	return 0;
 }
 
 
 
-WRITE_HANDLER( buggychl_chargen_w )
+WRITE8_HANDLER( buggychl_chargen_w )
 {
 	if (buggychl_character_ram[offset] != data)
 	{
@@ -54,17 +71,17 @@ WRITE_HANDLER( buggychl_chargen_w )
 	}
 }
 
-WRITE_HANDLER( buggychl_sprite_lookup_bank_w )
+WRITE8_HANDLER( buggychl_sprite_lookup_bank_w )
 {
 	sl_bank = (data & 0x10) << 8;
 }
 
-WRITE_HANDLER( buggychl_sprite_lookup_w )
+WRITE8_HANDLER( buggychl_sprite_lookup_w )
 {
 	buggychl_sprite_lookup[offset + sl_bank] = data;
 }
 
-WRITE_HANDLER( buggychl_ctrl_w )
+WRITE8_HANDLER( buggychl_ctrl_w )
 {
 /*
 	bit7 = lamp
@@ -88,7 +105,7 @@ WRITE_HANDLER( buggychl_ctrl_w )
 	set_led_status(0,~data & 0x80);
 }
 
-WRITE_HANDLER( buggychl_bg_scrollx_w )
+WRITE8_HANDLER( buggychl_bg_scrollx_w )
 {
 	bg_scrollx = -(data - 0x12);
 }

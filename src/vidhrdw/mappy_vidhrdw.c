@@ -1,4 +1,5 @@
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 
@@ -289,6 +290,8 @@ VIDEO_START( mappy )
 	tilemap_set_transparent_pen(bg_tilemap, 31);
 	tilemap_set_scroll_cols(bg_tilemap, 36);
 
+	state_save_register_UINT8("mappy_vid", 0, "scroll", &mappy_scroll, 1);
+
 	spriteram = mappy_spriteram + 0x780;
 	spriteram_2 = spriteram + 0x800;
 	spriteram_3 = spriteram_2 + 0x800;
@@ -304,12 +307,12 @@ VIDEO_START( mappy )
 
 ***************************************************************************/
 
-READ_HANDLER( superpac_videoram_r )
+READ8_HANDLER( superpac_videoram_r )
 {
 	return mappy_videoram[offset];
 }
 
-WRITE_HANDLER( superpac_videoram_w )
+WRITE8_HANDLER( superpac_videoram_w )
 {
 	if (mappy_videoram[offset] != data)
 	{
@@ -318,12 +321,12 @@ WRITE_HANDLER( superpac_videoram_w )
 	}
 }
 
-READ_HANDLER( mappy_videoram_r )
+READ8_HANDLER( mappy_videoram_r )
 {
 	return mappy_videoram[offset];
 }
 
-WRITE_HANDLER( mappy_videoram_w )
+WRITE8_HANDLER( mappy_videoram_w )
 {
 	if (mappy_videoram[offset] != data)
 	{
@@ -332,28 +335,28 @@ WRITE_HANDLER( mappy_videoram_w )
 	}
 }
 
-READ_HANDLER( mappy_spriteram_r )
+READ8_HANDLER( mappy_spriteram_r )
 {
     return mappy_spriteram[offset];
 }
 
-WRITE_HANDLER( mappy_spriteram_w )
+WRITE8_HANDLER( mappy_spriteram_w )
 {
 	mappy_spriteram[offset] = data;
 }
 
-WRITE_HANDLER( superpac_flipscreen_w )
+WRITE8_HANDLER( superpac_flipscreen_w )
 {
 	flip_screen_set(data & 1);
 }
 
-READ_HANDLER( superpac_flipscreen_r )
+READ8_HANDLER( superpac_flipscreen_r )
 {
 	flip_screen_set(1);
 	return 0xff;
 }
 
-WRITE_HANDLER( mappy_scroll_w )
+WRITE8_HANDLER( mappy_scroll_w )
 {
 	mappy_scroll = offset >> 3;
 }

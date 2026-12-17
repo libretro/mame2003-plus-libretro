@@ -50,9 +50,9 @@ static void update_interrupts(void)
 		newstate |= 2;
 
 	if (newstate)
-		cpu_set_irq_line(0, newstate, ASSERT_LINE);
+		cpunum_set_input_line(0, newstate, ASSERT_LINE);
 	else
-		cpu_set_irq_line(0, 7, CLEAR_LINE);
+		cpunum_set_input_line(0, 7, CLEAR_LINE);
 }
 
 
@@ -109,38 +109,30 @@ static READ16_HANDLER( special_port1_r )
  *
  *************************************/
 
-static MEMORY_READ16_START( main_readmem )
-	{ 0x000000, 0x07ffff, MRA16_ROM },
-	{ 0xc00000, 0xc09fff, MRA16_RAM },
-	{ 0xc10000, 0xc107ff, MRA16_RAM },
-	{ 0xff6000, 0xff6001, MRA16_NOP },		/* who knows? read at controls time */
-	{ 0xff8800, 0xff8801, input_port_0_word_r },
-	{ 0xff9000, 0xff9001, special_port1_r },
-	{ 0xff9800, 0xff9801, atarigen_sound_r },
-	{ 0xffa000, 0xffafff, atarigen_eeprom_r },
-	{ 0xffc000, 0xffffff, MRA16_RAM },
-MEMORY_END
-
-
-static MEMORY_WRITE16_START( main_writemem )
-	{ 0x000000, 0x07ffff, MWA16_ROM },
-	{ 0xc00000, 0xc07fff, atarigen_playfield_large_w, &atarigen_playfield },
-	{ 0xc08000, 0xc097ff, atarigen_alpha_w, &atarigen_alpha },
-	{ 0xc09800, 0xc09fff, atarimo_0_spriteram_w, &atarimo_0_spriteram },
-	{ 0xc10000, 0xc107ff, toobin_paletteram_w, &paletteram16 },
-	{ 0xff8000, 0xff8001, watchdog_reset16_w },
-	{ 0xff8100, 0xff8101, atarigen_sound_w },
-	{ 0xff8300, 0xff8301, toobin_intensity_w },
-	{ 0xff8340, 0xff8341, interrupt_scan_w, &interrupt_scan },
-	{ 0xff8380, 0xff8381, toobin_slip_w, &atarimo_0_slipram },
-	{ 0xff83c0, 0xff83c1, atarigen_scanline_int_ack_w },
-	{ 0xff8400, 0xff8401, atarigen_sound_reset_w },
-	{ 0xff8500, 0xff8501, atarigen_eeprom_enable_w },
-	{ 0xff8600, 0xff8601, toobin_xscroll_w, &atarigen_xscroll },
-	{ 0xff8700, 0xff8701, toobin_yscroll_w, &atarigen_yscroll },
-	{ 0xffa000, 0xffafff, atarigen_eeprom_w, &atarigen_eeprom, &atarigen_eeprom_size },
-	{ 0xffc000, 0xffffff, MWA16_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( main_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0xc00000, 0xc09fff) AM_READ(MRA16_RAM)
+	AM_RANGE(0xc00000, 0xc07fff) AM_WRITE(atarigen_playfield_large_w) AM_BASE(&atarigen_playfield)
+	AM_RANGE(0xc08000, 0xc097ff) AM_WRITE(atarigen_alpha_w) AM_BASE(&atarigen_alpha)
+	AM_RANGE(0xc09800, 0xc09fff) AM_WRITE(atarimo_0_spriteram_w) AM_BASE(&atarimo_0_spriteram)
+	AM_RANGE(0xc10000, 0xc107ff) AM_READWRITE(MRA16_RAM, toobin_paletteram_w) AM_BASE(&paletteram16)
+	AM_RANGE(0xff6000, 0xff6001) AM_READ(MRA16_NOP)		/* who knows? read at controls time */
+	AM_RANGE(0xff8000, 0xff8001) AM_WRITE(watchdog_reset16_w)
+	AM_RANGE(0xff8100, 0xff8101) AM_WRITE(atarigen_sound_w)
+	AM_RANGE(0xff8300, 0xff8301) AM_WRITE(toobin_intensity_w)
+	AM_RANGE(0xff8340, 0xff8341) AM_WRITE(interrupt_scan_w) AM_BASE(&interrupt_scan)
+	AM_RANGE(0xff8380, 0xff8381) AM_WRITE(toobin_slip_w) AM_BASE(&atarimo_0_slipram)
+	AM_RANGE(0xff83c0, 0xff83c1) AM_WRITE(atarigen_scanline_int_ack_w)
+	AM_RANGE(0xff8400, 0xff8401) AM_WRITE(atarigen_sound_reset_w)
+	AM_RANGE(0xff8500, 0xff8501) AM_WRITE(atarigen_eeprom_enable_w)
+	AM_RANGE(0xff8600, 0xff8601) AM_WRITE(toobin_xscroll_w) AM_BASE(&atarigen_xscroll)
+	AM_RANGE(0xff8700, 0xff8701) AM_WRITE(toobin_yscroll_w) AM_BASE(&atarigen_yscroll)
+	AM_RANGE(0xff8800, 0xff8801) AM_READ(input_port_0_word_r)
+	AM_RANGE(0xff9000, 0xff9001) AM_READ(special_port1_r)
+	AM_RANGE(0xff9800, 0xff9801) AM_READ(atarigen_sound_r)
+	AM_RANGE(0xffa000, 0xffafff) AM_READWRITE(atarigen_eeprom_r, atarigen_eeprom_w) AM_BASE(&atarigen_eeprom) AM_SIZE(&atarigen_eeprom_size)
+	AM_RANGE(0xffc000, 0xffffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+ADDRESS_MAP_END
 
 
 
@@ -242,7 +234,7 @@ static MACHINE_DRIVER_START( toobin )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68010, ATARI_CLOCK_32MHz/4)
-	MDRV_CPU_MEMORY(main_readmem,main_writemem)
+	MDRV_CPU_PROGRAM_MAP(main_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)

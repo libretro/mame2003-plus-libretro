@@ -128,46 +128,30 @@ static WRITE16_HANDLER( soundcmd_w )
 	}
 }
 
-static MEMORY_READ16_START( main_readmem )
-    { 0x000000, 0x0fffff, MRA16_ROM },
-	{ 0x120000, 0x120fff, MRA16_RAM },
-	{ 0x122000, 0x122fff, MRA16_RAM },
-    { 0x200000, 0x2005ff, MRA16_RAM },
-	{ 0x210000, 0x2107ff, MRA16_RAM },
-	{ 0x280000, 0x280001, input_port_0_word_r },
-	{ 0x280002, 0x280003, input_port_1_word_r },
-	{ 0x280004, 0x280005, input_port_2_word_r },
-	{ 0x300000, 0x30ffff, MRA16_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( main_map, ADDRESS_SPACE_PROGRAM, 16 )
+    AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x100000, 0x100001) AM_WRITE(tilebank_select_w)
+	AM_RANGE(0x100002, 0x100009) AM_WRITE(scroll_w)
+	AM_RANGE(0x10000e, 0x10000f) AM_WRITE(tilebank_w)
+    AM_RANGE(0x120000, 0x120fff) AM_READWRITE(MRA16_RAM, fg_videoram_w) AM_BASE(&fg_videoram)
+    AM_RANGE(0x122000, 0x122fff) AM_READWRITE(MRA16_RAM, bg_videoram_w) AM_BASE(&bg_videoram)
+    AM_RANGE(0x200000, 0x2005ff) AM_READWRITE(MRA16_RAM, paletteram16_xRRRRRGGGGGBBBBB_word_w) AM_BASE(&paletteram16)
+    AM_RANGE(0x210000, 0x2107ff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x270000, 0x270001) AM_WRITE(soundcmd_w)
+	AM_RANGE(0x280000, 0x280001) AM_READ(input_port_0_word_r)
+	AM_RANGE(0x280002, 0x280003) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x280004, 0x280005) AM_READ(input_port_2_word_r)
+    AM_RANGE(0x300000, 0x30ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE16_START( main_writemem )
-    { 0x000000, 0x0fffff, MWA16_ROM },
-	{ 0x100000, 0x100001, tilebank_select_w },
-	{ 0x100002, 0x100009, scroll_w },
-	{ 0x10000e, 0x10000f, tilebank_w },
-	{ 0x120000, 0x120fff, fg_videoram_w, &fg_videoram },
-	{ 0x122000, 0x122fff, bg_videoram_w, &bg_videoram },
-	{ 0x200000, 0x2005ff, paletteram16_xRRRRRGGGGGBBBBB_word_w, &paletteram16 },
-	{ 0x210000, 0x2107ff, MWA16_RAM, &spriteram16, &spriteram_size },
-	{ 0x270000, 0x270001, soundcmd_w },
-	{ 0x300000, 0x30ffff, MWA16_RAM },
-MEMORY_END
-
-static MEMORY_READ_START( sound_readmem )
-    { 0x0000, 0xbfff, MRA_ROM },
-	{ 0xc000, 0xc001, YM2151_status_port_0_r },
-	{ 0xc002, 0xc003, OKIM6295_status_0_r },
-	{ 0xc006, 0xc006, soundlatch_r },
-	{ 0xd000, 0xd7ff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-    { 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xc001, YM2151_word_0_w },
-	{ 0xc002, 0xc003, OKIM6295_data_0_w },
-	{ 0xc00f, 0xc00f, MWA_NOP },
-	{ 0xd000, 0xd7ff, MWA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+    AM_RANGE(0xc000, 0xc001) AM_READWRITE(YM2151_status_port_0_r, YM2151_word_0_w)
+    AM_RANGE(0xc002, 0xc003) AM_READWRITE(OKIM6295_status_0_r, OKIM6295_data_0_w)
+	AM_RANGE(0xc006, 0xc006) AM_READ(soundlatch_r)
+	AM_RANGE(0xc00f, 0xc00f) AM_WRITE(MWA8_NOP)
+    AM_RANGE(0xd000, 0xd7ff) AM_RAM
+ADDRESS_MAP_END
 
 INPUT_PORTS_START( silvmil )
 	PORT_START
@@ -418,7 +402,7 @@ static struct GfxDecodeInfo gfxdecodeinfo[] =
 
 static void ym_irq(int state)
 {
-	cpu_set_irq_line(1, 0, state ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1, 0, state ? ASSERT_LINE : CLEAR_LINE);
 }
 
 
@@ -469,11 +453,11 @@ static MACHINE_INIT( silvmil )
 
 static MACHINE_DRIVER_START( silvmil )
 	MDRV_CPU_ADD(M68000, 12000000)
-	MDRV_CPU_MEMORY(main_readmem, main_writemem)
+	MDRV_CPU_PROGRAM_MAP(main_map, 0)
 	MDRV_CPU_VBLANK_INT(irq6_line_hold, 1)
 	
 	MDRV_CPU_ADD(Z80, 4096000)
-	MDRV_CPU_MEMORY(sound_readmem, sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 	
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(0)
@@ -495,11 +479,11 @@ MACHINE_DRIVER_END
 
 static MACHINE_DRIVER_START( puzzlove )
 	MDRV_CPU_ADD(M68000, 12000000)
-	MDRV_CPU_MEMORY(main_readmem, main_writemem)
+	MDRV_CPU_PROGRAM_MAP(main_map, 0)
 	MDRV_CPU_VBLANK_INT(irq6_line_hold, 1)
 	
 	MDRV_CPU_ADD(Z80, 4000000)
-	MDRV_CPU_MEMORY(sound_readmem, sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 	
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(0)
@@ -521,11 +505,11 @@ MACHINE_DRIVER_END
 
 static MACHINE_DRIVER_START( puzzlovek )
 	MDRV_CPU_ADD(M68000, 12000000)
-	MDRV_CPU_MEMORY(main_readmem, main_writemem)
+	MDRV_CPU_PROGRAM_MAP(main_map, 0)
 	MDRV_CPU_VBLANK_INT(irq6_line_hold, 1)
 	
 	MDRV_CPU_ADD(Z80, 4000000)
-	MDRV_CPU_MEMORY(sound_readmem, sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 	
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(0)

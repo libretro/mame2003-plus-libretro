@@ -165,8 +165,8 @@ static struct namcoio io[MAX_NAMCOIO];
 static int nmi_cpu[MAX_06XX];
 static void *nmi_timer[MAX_06XX];
 
-static READ_HANDLER( nop_r ) { return 0x0f; }
-static WRITE_HANDLER( nop_w ) { }
+static READ8_HANDLER( nop_r ) { return 0x0f; }
+static WRITE8_HANDLER( nop_w ) { }
 
 #define READ_PORT(n)	(io[chip].in[n](0) & 0x0f)
 #define WRITE_PORT(n,d)	io[chip].out[n](0,(d) & 0x0f)
@@ -1098,7 +1098,7 @@ static void namco_customio_58XX_run(int chip)
 
 
 
-READ_HANDLER( namcoio_r )
+READ8_HANDLER( namcoio_r )
 {
 	/* RAM is 4-bit wide; Pac & Pal requires the | 0xf0 otherwise Easter egg doesn't work */
 	offset &= 0x3f;
@@ -1110,7 +1110,7 @@ READ_HANDLER( namcoio_r )
 	return 0xf0 | namcoio_ram[offset];
 }
 
-WRITE_HANDLER( namcoio_w )
+WRITE8_HANDLER( namcoio_w )
 {
 	offset &= 0x3f;
 	data &= 0x0f;	/* RAM is 4-bit wide */
@@ -1164,6 +1164,8 @@ void namcoio_set_irq_line(int chipnum, int state)
 	}
 }
 
+static void namcoio_register_state(void);
+
 void namcoio_init(int chipnum, int type, const struct namcoio_interface *intf)
 {
 	if (chipnum < MAX_NAMCOIO)
@@ -1176,6 +1178,7 @@ void namcoio_init(int chipnum, int type, const struct namcoio_interface *intf)
 		io[chipnum].out[0] = (intf && intf->out[0]) ? intf->out[0] : nop_w;
 		io[chipnum].out[1] = (intf && intf->out[1]) ? intf->out[1] : nop_w;
 		namcoio_set_reset_line(chipnum,PULSE_LINE);
+		namcoio_register_state();
 	}
 }
 
@@ -1193,7 +1196,7 @@ void nmi_generate(int param)
 	logerror("NMI cpu %d\n",nmi_cpu[param]);
 #endif
 
-		cpu_set_irq_line(nmi_cpu[param], IRQ_LINE_NMI, PULSE_LINE);
+		cpunum_set_input_line(nmi_cpu[param], INPUT_LINE_NMI, PULSE_LINE);
 	}
 }
 
@@ -1248,6 +1251,7 @@ static void namcoio_register_state(void)
 		state_save_register_int("namcoio", i, "coincred_mode", &io[i].coincred_mode);
 		state_save_register_int("namcoio", i, "remap_joy", &io[i].remap_joy);
 	}
+	state_save_register_UINT8("namcoio", 0, "ram", namcoio_ram, MAX_NAMCOIO * 16);
 	state_save_register_INT32("namco06xx", 0, "command", customio_command, MAX_06XX);
 	state_save_register_double("namco06xx", 0, "nmi left", nmi_left, MAX_06XX);
 	state_save_register_INT32("namco50xx", 0, "hiscore", HiScore, MAX_50XX);
@@ -1411,11 +1415,11 @@ static void namco_06xx_ctrl_w(int chip,int data)
 
 
 
-READ_HANDLER( namco_06xx_0_data_r )		{ return namco_06xx_data_r(0,offset); }
-READ_HANDLER( namco_06xx_1_data_r )		{ return namco_06xx_data_r(1,offset); }
-WRITE_HANDLER( namco_06xx_0_data_w )	{ namco_06xx_data_w(0,offset,data); }
-WRITE_HANDLER( namco_06xx_1_data_w )	{ namco_06xx_data_w(1,offset,data); }
-READ_HANDLER( namco_06xx_0_ctrl_r )		{ return namco_06xx_ctrl_r(0); }
-READ_HANDLER( namco_06xx_1_ctrl_r )		{ return namco_06xx_ctrl_r(1); }
-WRITE_HANDLER( namco_06xx_0_ctrl_w )	{ namco_06xx_ctrl_w(0,data); }
-WRITE_HANDLER( namco_06xx_1_ctrl_w )	{ namco_06xx_ctrl_w(1,data); }
+READ8_HANDLER( namco_06xx_0_data_r )		{ return namco_06xx_data_r(0,offset); }
+READ8_HANDLER( namco_06xx_1_data_r )		{ return namco_06xx_data_r(1,offset); }
+WRITE8_HANDLER( namco_06xx_0_data_w )	{ namco_06xx_data_w(0,offset,data); }
+WRITE8_HANDLER( namco_06xx_1_data_w )	{ namco_06xx_data_w(1,offset,data); }
+READ8_HANDLER( namco_06xx_0_ctrl_r )		{ return namco_06xx_ctrl_r(0); }
+READ8_HANDLER( namco_06xx_1_ctrl_r )		{ return namco_06xx_ctrl_r(1); }
+WRITE8_HANDLER( namco_06xx_0_ctrl_w )	{ namco_06xx_ctrl_w(0,data); }
+WRITE8_HANDLER( namco_06xx_1_ctrl_w )	{ namco_06xx_ctrl_w(1,data); }

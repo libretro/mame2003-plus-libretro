@@ -8,12 +8,28 @@
 
 #include "driver.h"
 #include "vidhrdw/generic.h"
+#include "state.h"
 
 extern unsigned char *nyny_videoram ;
 extern unsigned char *nyny_colourram ;
 
 static struct mame_bitmap *tmpbitmap1;
 static struct mame_bitmap *tmpbitmap2;
+static int nyny_flip;
+
+WRITE8_HANDLER( nyny_videoram0_w );
+WRITE8_HANDLER( nyny_videoram1_w );
+
+static void nyny_video_postload(void)
+{
+	int offs;
+	for (offs = 0; offs < 0x2000; offs++)
+	{
+		nyny_videoram0_w(offs, nyny_videoram[offs]);
+		nyny_videoram1_w(offs, nyny_videoram[offs + 0x2000]);
+	}
+	flip_screen_set(nyny_flip);
+}
 
 
 /* used by nyny and spiders */
@@ -44,6 +60,14 @@ VIDEO_START( nyny )
 
 	nyny_videoram = auto_malloc(0x4000);
 	nyny_colourram = auto_malloc(0x4000);
+	memset(nyny_videoram, 0, 0x4000);
+	memset(nyny_colourram, 0, 0x4000);
+
+	nyny_flip = 0;
+	state_save_register_UINT8("nyny_vid", 0, "videoram", nyny_videoram, 0x4000);
+	state_save_register_UINT8("nyny_vid", 0, "colourram", nyny_colourram, 0x4000);
+	state_save_register_int("nyny_vid", 0, "flip", &nyny_flip);
+	state_save_register_func_postload(nyny_video_postload);
 
 	return 0;
 }
@@ -52,32 +76,33 @@ VIDEO_START( nyny )
   Stop the video hardware emulation.
 ***************************************************************************/
 
-WRITE_HANDLER( nyny_flipscreen_w )
+WRITE8_HANDLER( nyny_flipscreen_w )
 {
+	nyny_flip = data;
 	flip_screen_set(data);
 }
 
-READ_HANDLER( nyny_videoram0_r )
+READ8_HANDLER( nyny_videoram0_r )
 {
 	return( nyny_videoram[offset] ) ;
 }
 
-READ_HANDLER( nyny_videoram1_r )
+READ8_HANDLER( nyny_videoram1_r )
 {
 	return( nyny_videoram[offset+0x2000] ) ;
 }
 
-READ_HANDLER( nyny_colourram0_r )
+READ8_HANDLER( nyny_colourram0_r )
 {
 	return( nyny_colourram[offset] ) ;
 }
 
-READ_HANDLER( nyny_colourram1_r )
+READ8_HANDLER( nyny_colourram1_r )
 {
 	return( nyny_colourram[offset+0x2000] ) ;
 }
 
-WRITE_HANDLER( nyny_colourram0_w )
+WRITE8_HANDLER( nyny_colourram0_w )
 {
 	int x,y,z,d,v,c;
 	nyny_colourram[offset] = data;
@@ -95,7 +120,7 @@ WRITE_HANDLER( nyny_colourram0_w )
 	}
 }
 
-WRITE_HANDLER( nyny_videoram0_w )
+WRITE8_HANDLER( nyny_videoram0_w )
 {
 	int x,y,z,c,d;
 	nyny_videoram[offset] = data;
@@ -112,7 +137,7 @@ WRITE_HANDLER( nyny_videoram0_w )
 	}
 }
 
-WRITE_HANDLER( nyny_colourram1_w )
+WRITE8_HANDLER( nyny_colourram1_w )
 {
 	int x,y,z,d,v,c;
 	nyny_colourram[offset+0x2000] = data;
@@ -131,7 +156,7 @@ WRITE_HANDLER( nyny_colourram1_w )
 
 }
 
-WRITE_HANDLER( nyny_videoram1_w )
+WRITE8_HANDLER( nyny_videoram1_w )
 {
 	int x,y,z,c,d;
 	nyny_videoram[offset+0x2000] = data;

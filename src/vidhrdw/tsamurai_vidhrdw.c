@@ -3,7 +3,10 @@
 */
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
+
+static void tsamurai_vid_statics_register(void);
 
 
 /*
@@ -14,6 +17,33 @@ static int bgcolor;
 static int textbank1, textbank2;
 
 static struct tilemap *background, *foreground;
+static UINT8 tsamurai_scrollx, tsamurai_scrolly;
+int vsgongf_color;
+
+static void tsamurai_video_postload(void)
+{
+	if (background)
+	{
+		tilemap_set_scrollx(background, 0, tsamurai_scrollx);
+		tilemap_set_scrolly(background, 0, tsamurai_scrolly);
+		tilemap_mark_all_tiles_dirty(background);
+	}
+	tilemap_mark_all_tiles_dirty(foreground);
+}
+
+static void tsamurai_vid_statics_register(void);
+
+static void tsamurai_video_register_state(void)
+{
+	state_save_register_int("tsamurai_vid", 0, "bgcolor", &bgcolor);
+	state_save_register_int("tsamurai_vid", 0, "textbank1", &textbank1);
+	state_save_register_int("tsamurai_vid", 0, "textbank2", &textbank2);
+	state_save_register_int("tsamurai_vid", 0, "vsgongf_color", &vsgongf_color);
+	state_save_register_UINT8("tsamurai_vid", 0, "scrollx", &tsamurai_scrollx, 1);
+	state_save_register_UINT8("tsamurai_vid", 0, "scrolly", &tsamurai_scrolly, 1);
+	state_save_register_func_postload(tsamurai_video_postload);
+	tsamurai_vid_statics_register();
+}
 
 
 /***************************************************************************
@@ -65,6 +95,7 @@ VIDEO_START( tsamurai )
 	tilemap_set_transparent_pen(background,0);
 	tilemap_set_transparent_pen(foreground,0);
 
+	tsamurai_video_register_state();
 	return 0;
 }
 
@@ -75,22 +106,24 @@ VIDEO_START( tsamurai )
 
 ***************************************************************************/
 
-WRITE_HANDLER( tsamurai_scrolly_w )
+WRITE8_HANDLER( tsamurai_scrolly_w )
 {
+	tsamurai_scrolly = data;
 	tilemap_set_scrolly( background, 0, data );
 }
 
-WRITE_HANDLER( tsamurai_scrollx_w )
+WRITE8_HANDLER( tsamurai_scrollx_w )
 {
+	tsamurai_scrollx = data;
 	tilemap_set_scrollx( background, 0, data );
 }
 
-WRITE_HANDLER( tsamurai_bgcolor_w )
+WRITE8_HANDLER( tsamurai_bgcolor_w )
 {
 	bgcolor = data;
 }
 
-WRITE_HANDLER( tsamurai_textbank1_w )
+WRITE8_HANDLER( tsamurai_textbank1_w )
 {
 	if( textbank1!=data )
 	{
@@ -99,7 +132,7 @@ WRITE_HANDLER( tsamurai_textbank1_w )
 	}
 }
 
-WRITE_HANDLER( tsamurai_textbank2_w )
+WRITE8_HANDLER( tsamurai_textbank2_w )
 {
 	if( textbank2!=data )
 	{
@@ -108,7 +141,7 @@ WRITE_HANDLER( tsamurai_textbank2_w )
 	}
 }
 
-WRITE_HANDLER( tsamurai_bg_videoram_w )
+WRITE8_HANDLER( tsamurai_bg_videoram_w )
 {
 	if( tsamurai_videoram[offset]!=data )
 	{
@@ -117,7 +150,7 @@ WRITE_HANDLER( tsamurai_bg_videoram_w )
 		tilemap_mark_tile_dirty(background,offset);
 	}
 }
-WRITE_HANDLER( tsamurai_fg_videoram_w )
+WRITE8_HANDLER( tsamurai_fg_videoram_w )
 {
 	if( videoram[offset]!=data )
 	{
@@ -125,7 +158,7 @@ WRITE_HANDLER( tsamurai_fg_videoram_w )
 		tilemap_mark_tile_dirty(foreground,offset);
 	}
 }
-WRITE_HANDLER( tsamurai_fg_colorram_w )
+WRITE8_HANDLER( tsamurai_fg_colorram_w )
 {
 	if( colorram[offset]!=data )
 	{
@@ -147,13 +180,14 @@ WRITE_HANDLER( tsamurai_fg_colorram_w )
 
 ***************************************************************************/
 
+static int draw_sprites_flicker;
+
 static void draw_sprites( struct mame_bitmap *bitmap, const struct rectangle *cliprect )
 {
 	struct GfxElement *gfx = Machine->gfx[2];
 	const unsigned char *source = spriteram+32*4-4;
 	const unsigned char *finish = spriteram; /* ? */
-	static int flicker;
-	flicker = 1-flicker;
+	draw_sprites_flicker = 1-draw_sprites_flicker;
 
 	while( source>=finish )
 	{
@@ -240,9 +274,8 @@ VS Gong Fight runs on older hardware
 
 ***************************************************************************/
 
-int vsgongf_color;
 
-WRITE_HANDLER( vsgongf_color_w )
+WRITE8_HANDLER( vsgongf_color_w )
 {
 	if( vsgongf_color != data )
 	{
@@ -266,19 +299,22 @@ static void get_vsgongf_tile_info(int tile_index)
 
 VIDEO_START( vsgongf )
 {
+	background = NULL;
 	foreground = tilemap_create(get_vsgongf_tile_info,tilemap_scan_rows,TILEMAP_OPAQUE,8,8,32,32);
 	if (!foreground) return 1;
+	tsamurai_video_register_state();
 	return 0;
 }
+
+static int video_update_vsgongf_k;
 
 VIDEO_UPDATE( vsgongf )
 {
 	#ifdef MAME_DEBUG
-	static int k;
 	if( keyboard_pressed( KEYCODE_Q ) ){
 		while( keyboard_pressed( KEYCODE_Q ) ){
-			k++;
-			vsgongf_color = k;
+			video_update_vsgongf_k++;
+			vsgongf_color = video_update_vsgongf_k;
 			tilemap_mark_all_tiles_dirty( foreground );
 			}
 	}
@@ -286,4 +322,11 @@ VIDEO_UPDATE( vsgongf )
 
 	tilemap_draw(bitmap,cliprect,foreground,0,0);
 	draw_sprites(bitmap,cliprect);
+}
+
+
+static void tsamurai_vid_statics_register(void)
+{
+	state_save_register_int("tsamurai_vid", 0, "draw_sprites_flicker", &draw_sprites_flicker);
+	state_save_register_int("tsamurai_vid", 0, "video_update_vsgongf_k", &video_update_vsgongf_k);
 }

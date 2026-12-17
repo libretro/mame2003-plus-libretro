@@ -7,6 +7,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/tms34061.h"
 #include "vidhrdw/tlc34076.h"
 #include "cpu/m6809/m6809.h"
@@ -137,7 +138,7 @@ VIDEO_START( slikshot )
  *
  *************************************/
 
-WRITE_HANDLER( itech8_palette_w )
+WRITE8_HANDLER( itech8_palette_w )
 {
 	tlc34076_w(offset/2, data);
 }
@@ -150,14 +151,14 @@ WRITE_HANDLER( itech8_palette_w )
  *
  *************************************/
 
-static INLINE void draw_byte(offs_t addr, UINT8 val, UINT8 mask, UINT8 latch)
+INLINE void draw_byte(offs_t addr, UINT8 val, UINT8 mask, UINT8 latch)
 {
 	tms_state.vram[addr] = val & mask;
 	tms_state.latchram[addr] = latch;
 }
 
 
-static INLINE void draw_byte_trans4(offs_t addr, UINT8 val, UINT8 mask, UINT8 latch)
+INLINE void draw_byte_trans4(offs_t addr, UINT8 val, UINT8 mask, UINT8 latch)
 {
 	if (!val)
 		return;
@@ -183,7 +184,7 @@ static INLINE void draw_byte_trans4(offs_t addr, UINT8 val, UINT8 mask, UINT8 la
 }
 
 
-static INLINE void draw_byte_trans8(offs_t addr, UINT8 val, UINT8 mask, UINT8 latch)
+INLINE void draw_byte_trans8(offs_t addr, UINT8 val, UINT8 mask, UINT8 latch)
 {
 	if (val) draw_byte(addr, val, mask, latch);
 }
@@ -196,7 +197,7 @@ static INLINE void draw_byte_trans8(offs_t addr, UINT8 val, UINT8 mask, UINT8 la
  *
  *************************************/
 
-static INLINE void draw_byte_shift(offs_t addr, UINT8 val, UINT8 mask, UINT8 latch)
+INLINE void draw_byte_shift(offs_t addr, UINT8 val, UINT8 mask, UINT8 latch)
 {
 	tms_state.vram[addr] = (tms_state.vram[addr] & 0xf0) | ((val & mask) >> 4);
 	tms_state.latchram[addr] = (tms_state.latchram[addr] & 0xf0) | (latch >> 4);
@@ -205,7 +206,7 @@ static INLINE void draw_byte_shift(offs_t addr, UINT8 val, UINT8 mask, UINT8 lat
 }
 
 
-static INLINE void draw_byte_shift_trans4(offs_t addr, UINT8 val, UINT8 mask, UINT8 latch)
+INLINE void draw_byte_shift_trans4(offs_t addr, UINT8 val, UINT8 mask, UINT8 latch)
 {
 	if (!val)
 		return;
@@ -223,7 +224,7 @@ static INLINE void draw_byte_shift_trans4(offs_t addr, UINT8 val, UINT8 mask, UI
 }
 
 
-static INLINE void draw_byte_shift_trans8(offs_t addr, UINT8 val, UINT8 mask, UINT8 latch)
+INLINE void draw_byte_shift_trans8(offs_t addr, UINT8 val, UINT8 mask, UINT8 latch)
 {
 	if (val) draw_byte_shift(addr, val, mask, latch);
 }
@@ -236,28 +237,28 @@ static INLINE void draw_byte_shift_trans8(offs_t addr, UINT8 val, UINT8 mask, UI
  *
  *************************************/
 
-static INLINE void draw_byte_xflip(offs_t addr, UINT8 val, UINT8 mask, UINT8 latch)
+INLINE void draw_byte_xflip(offs_t addr, UINT8 val, UINT8 mask, UINT8 latch)
 {
 	val = (val >> 4) | (val << 4);
 	draw_byte(addr, val, mask, latch);
 }
 
 
-static INLINE void draw_byte_trans4_xflip(offs_t addr, UINT8 val, UINT8 mask, UINT8 latch)
+INLINE void draw_byte_trans4_xflip(offs_t addr, UINT8 val, UINT8 mask, UINT8 latch)
 {
 	val = (val >> 4) | (val << 4);
 	draw_byte_trans4(addr, val, mask, latch);
 }
 
 
-static INLINE void draw_byte_shift_xflip(offs_t addr, UINT8 val, UINT8 mask, UINT8 latch)
+INLINE void draw_byte_shift_xflip(offs_t addr, UINT8 val, UINT8 mask, UINT8 latch)
 {
 	val = (val >> 4) | (val << 4);
 	draw_byte_shift(addr, val, mask, latch);
 }
 
 
-static INLINE void draw_byte_shift_trans4_xflip(offs_t addr, UINT8 val, UINT8 mask, UINT8 latch)
+INLINE void draw_byte_shift_trans4_xflip(offs_t addr, UINT8 val, UINT8 mask, UINT8 latch)
 {
 	val = (val >> 4) | (val << 4);
 	draw_byte_shift_trans4(addr, val, mask, latch);
@@ -623,7 +624,7 @@ static void blitter_done(int param)
  *
  *************************************/
 
-READ_HANDLER( itech8_blitter_r )
+READ8_HANDLER( itech8_blitter_r )
 {
 	int result = blitter_data[offset / 2];
 
@@ -647,7 +648,7 @@ READ_HANDLER( itech8_blitter_r )
 }
 
 
-WRITE_HANDLER( itech8_blitter_w )
+WRITE8_HANDLER( itech8_blitter_w )
 {
 	/* low bit seems to be ignored */
 	offset /= 2;
@@ -702,7 +703,7 @@ WRITE_HANDLER( itech8_blitter_w )
  *
  *************************************/
 
-WRITE_HANDLER( itech8_tms34061_w )
+WRITE8_HANDLER( itech8_tms34061_w )
 {
 	int func = (offset >> 9) & 7;
 	int col = offset & 0xff;
@@ -717,7 +718,7 @@ WRITE_HANDLER( itech8_tms34061_w )
 }
 
 
-READ_HANDLER( itech8_tms34061_r )
+READ8_HANDLER( itech8_tms34061_r )
 {
 	int func = (offset >> 9) & 7;
 	int col = offset & 0xff;
@@ -806,4 +807,11 @@ VIDEO_UPDATE( itech8 )
 	/* extra rendering for slikshot */
 	if (slikshot)
 		slikshot_extra_draw(bitmap, cliprect);
+}
+
+
+void itech8_video_register_state(void)
+{
+	state_save_register_UINT8("itech8_vid", 0, "blitter_data", blitter_data, 16);
+	state_save_register_UINT8("itech8_vid", 0, "blit_in_progress", &blit_in_progress, 1);
 }

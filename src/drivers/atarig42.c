@@ -20,6 +20,7 @@
 
 
 #include "driver.h"
+#include "state.h"
 #include "machine/atarigen.h"
 #include "machine/asic65.h"
 #include "sndhrdw/atarijsa.h"
@@ -27,6 +28,8 @@
 #include "atarig42.h"
 #include "bootstrap.h"
 #include "inptport.h"
+
+static void atarig42_statics_register(void);
 
 
 /*************************************
@@ -62,9 +65,9 @@ static void update_interrupts(void)
 		newstate = 5;
 
 	if (newstate)
-		cpu_set_irq_line(0, newstate, ASSERT_LINE);
+		cpunum_set_input_line(0, newstate, ASSERT_LINE);
 	else
-		cpu_set_irq_line(0, 7, CLEAR_LINE);
+		cpunum_set_input_line(0, 7, CLEAR_LINE);
 }
 
 
@@ -74,6 +77,13 @@ static MACHINE_INIT( atarig42 )
 	atarigen_interrupt_reset(update_interrupts);
 	atarigen_scanline_timer_reset(atarig42_scanline_update, 8);
 	atarijsa_reset();
+
+	state_save_register_UINT8("atarig42", 0, "analog_data", &analog_data, 1);
+	state_save_register_int("atarig42", 0, "sloop_bank", &sloop_bank);
+	state_save_register_int("atarig42", 0, "sloop_next_bank", &sloop_next_bank);
+	state_save_register_int("atarig42", 0, "sloop_offset", &sloop_offset);
+	state_save_register_int("atarig42", 0, "sloop_state", &sloop_state);
+	atarig42_statics_register();
 }
 
 
@@ -122,7 +132,7 @@ static WRITE16_HANDLER( io_latch_w )
 	if (ACCESSING_LSB)
 	{
 		/* bit 4 resets the sound CPU */
-		cpu_set_reset_line(1, (data & 0x10) ? CLEAR_LINE : ASSERT_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_RESET, (data & 0x10) ? CLEAR_LINE : ASSERT_LINE);
 		if (!(data & 0x10)) atarijsa_reset();
 
 		/* bit 5 is /XRESET, probably related to the ASIC */
@@ -281,35 +291,36 @@ static WRITE16_HANDLER( roadriot_sloop_data_w )
  *
  *************************************/
 
+static UINT32 guardians_sloop_tweak_last_accesses[8];
+
 static void guardians_sloop_tweak(int offset)
 {
-	static UINT32 last_accesses[8];
 
 	if (offset >= 0x7f7c0/2)
 	{
-		last_accesses[0] = last_accesses[1];
-		last_accesses[1] = last_accesses[2];
-		last_accesses[2] = last_accesses[3];
-		last_accesses[3] = last_accesses[4];
-		last_accesses[4] = last_accesses[5];
-		last_accesses[5] = last_accesses[6];
-		last_accesses[6] = last_accesses[7];
-		last_accesses[7] = offset;
+		guardians_sloop_tweak_last_accesses[0] = guardians_sloop_tweak_last_accesses[1];
+		guardians_sloop_tweak_last_accesses[1] = guardians_sloop_tweak_last_accesses[2];
+		guardians_sloop_tweak_last_accesses[2] = guardians_sloop_tweak_last_accesses[3];
+		guardians_sloop_tweak_last_accesses[3] = guardians_sloop_tweak_last_accesses[4];
+		guardians_sloop_tweak_last_accesses[4] = guardians_sloop_tweak_last_accesses[5];
+		guardians_sloop_tweak_last_accesses[5] = guardians_sloop_tweak_last_accesses[6];
+		guardians_sloop_tweak_last_accesses[6] = guardians_sloop_tweak_last_accesses[7];
+		guardians_sloop_tweak_last_accesses[7] = offset;
 
-		if (last_accesses[0] == 0x7f7c0/2 && last_accesses[1] == 0x7f7ce/2 && last_accesses[2] == 0x7f7c2/2 && last_accesses[3] == 0x7f7cc/2 && 
-			last_accesses[4] == 0x7f7c4/2 && last_accesses[5] == 0x7f7ca/2 && last_accesses[6] == 0x7f7c6/2 && last_accesses[7] == 0x7f7c8/2)
+		if (guardians_sloop_tweak_last_accesses[0] == 0x7f7c0/2 && guardians_sloop_tweak_last_accesses[1] == 0x7f7ce/2 && guardians_sloop_tweak_last_accesses[2] == 0x7f7c2/2 && guardians_sloop_tweak_last_accesses[3] == 0x7f7cc/2 && 
+			guardians_sloop_tweak_last_accesses[4] == 0x7f7c4/2 && guardians_sloop_tweak_last_accesses[5] == 0x7f7ca/2 && guardians_sloop_tweak_last_accesses[6] == 0x7f7c6/2 && guardians_sloop_tweak_last_accesses[7] == 0x7f7c8/2)
 			sloop_bank = 0;
 
-		if (last_accesses[0] == 0x7f7d0/2 && last_accesses[1] == 0x7f7de/2 && last_accesses[2] == 0x7f7d2/2 && last_accesses[3] == 0x7f7dc/2 && 
-			last_accesses[4] == 0x7f7d4/2 && last_accesses[5] == 0x7f7da/2 && last_accesses[6] == 0x7f7d6/2 && last_accesses[7] == 0x7f7d8/2)
+		if (guardians_sloop_tweak_last_accesses[0] == 0x7f7d0/2 && guardians_sloop_tweak_last_accesses[1] == 0x7f7de/2 && guardians_sloop_tweak_last_accesses[2] == 0x7f7d2/2 && guardians_sloop_tweak_last_accesses[3] == 0x7f7dc/2 && 
+			guardians_sloop_tweak_last_accesses[4] == 0x7f7d4/2 && guardians_sloop_tweak_last_accesses[5] == 0x7f7da/2 && guardians_sloop_tweak_last_accesses[6] == 0x7f7d6/2 && guardians_sloop_tweak_last_accesses[7] == 0x7f7d8/2)
 			sloop_bank = 1;
 
-		if (last_accesses[0] == 0x7f7e0/2 && last_accesses[1] == 0x7f7ee/2 && last_accesses[2] == 0x7f7e2/2 && last_accesses[3] == 0x7f7ec/2 && 
-			last_accesses[4] == 0x7f7e4/2 && last_accesses[5] == 0x7f7ea/2 && last_accesses[6] == 0x7f7e6/2 && last_accesses[7] == 0x7f7e8/2)
+		if (guardians_sloop_tweak_last_accesses[0] == 0x7f7e0/2 && guardians_sloop_tweak_last_accesses[1] == 0x7f7ee/2 && guardians_sloop_tweak_last_accesses[2] == 0x7f7e2/2 && guardians_sloop_tweak_last_accesses[3] == 0x7f7ec/2 && 
+			guardians_sloop_tweak_last_accesses[4] == 0x7f7e4/2 && guardians_sloop_tweak_last_accesses[5] == 0x7f7ea/2 && guardians_sloop_tweak_last_accesses[6] == 0x7f7e6/2 && guardians_sloop_tweak_last_accesses[7] == 0x7f7e8/2)
 			sloop_bank = 2;
 
-		if (last_accesses[0] == 0x7f7f0/2 && last_accesses[1] == 0x7f7fe/2 && last_accesses[2] == 0x7f7f2/2 && last_accesses[3] == 0x7f7fc/2 && 
-			last_accesses[4] == 0x7f7f4/2 && last_accesses[5] == 0x7f7fa/2 && last_accesses[6] == 0x7f7f6/2 && last_accesses[7] == 0x7f7f8/2)
+		if (guardians_sloop_tweak_last_accesses[0] == 0x7f7f0/2 && guardians_sloop_tweak_last_accesses[1] == 0x7f7fe/2 && guardians_sloop_tweak_last_accesses[2] == 0x7f7f2/2 && guardians_sloop_tweak_last_accesses[3] == 0x7f7fc/2 && 
+			guardians_sloop_tweak_last_accesses[4] == 0x7f7f4/2 && guardians_sloop_tweak_last_accesses[5] == 0x7f7fa/2 && guardians_sloop_tweak_last_accesses[6] == 0x7f7f6/2 && guardians_sloop_tweak_last_accesses[7] == 0x7f7f8/2)
 			sloop_bank = 3;
 	}
 }
@@ -338,42 +349,33 @@ static WRITE16_HANDLER( guardians_sloop_data_w )
  *
  *************************************/
 
-static MEMORY_READ16_START( main_readmem )
-	{ 0x000000, 0x080001, MRA16_ROM },
-	{ 0xe00000, 0xe00001, input_port_0_word_r },
-	{ 0xe00002, 0xe00003, input_port_1_word_r },
-	{ 0xe00010, 0xe00011, special_port2_r },
-	{ 0xe00012, 0xe00013, input_port_3_word_r },
-	{ 0xe00020, 0xe00027, a2d_data_r },
-	{ 0xe00030, 0xe00031, atarigen_sound_r },
-	{ 0xe80000, 0xe80fff, MRA16_RAM },
-	{ 0xf40000, 0xf40001, asic65_io_r },
-	{ 0xf60000, 0xf60001, asic65_r },
-	{ 0xfa0000, 0xfa0fff, atarigen_eeprom_r },
-	{ 0xfc0000, 0xfc0fff, MRA16_RAM },
-	{ 0xff0000, 0xffffff, MRA16_RAM },
-MEMORY_END
-
-
-static MEMORY_WRITE16_START( main_writemem )
-	{ 0x000000, 0x080001, MWA16_ROM },
-	{ 0xe00020, 0xe00027, a2d_select_w },
-	{ 0xe00040, 0xe00041, atarigen_sound_w },
-	{ 0xe00050, 0xe00051, io_latch_w },
-	{ 0xe00060, 0xe00061, atarigen_eeprom_enable_w },
-	{ 0xe03000, 0xe03001, atarigen_video_int_ack_w },
-	{ 0xe03800, 0xe03801, watchdog_reset16_w },
-	{ 0xe80000, 0xe80fff, MWA16_RAM },
-	{ 0xf80000, 0xf80003, asic65_data_w },
-	{ 0xfa0000, 0xfa0fff, atarigen_eeprom_w, &atarigen_eeprom, &atarigen_eeprom_size },
-	{ 0xfc0000, 0xfc0fff, atarigen_666_paletteram_w, &paletteram16 },
-	{ 0xff0000, 0xff0fff, atarirle_0_spriteram_w, &atarirle_0_spriteram },
-	{ 0xff1000, 0xff1fff, MWA16_RAM },
-	{ 0xff2000, 0xff5fff, atarigen_playfield_w, &atarigen_playfield },
-	{ 0xff6000, 0xff6fff, atarigen_alpha_w, &atarigen_alpha },
-	{ 0xff7000, 0xff7001, mo_command_w, &mo_command },
-	{ 0xff7002, 0xffffff, MWA16_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( main_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x080001) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0xe00000, 0xe00001) AM_READ(input_port_0_word_r)
+	AM_RANGE(0xe00002, 0xe00003) AM_READ(input_port_1_word_r)
+	AM_RANGE(0xe00010, 0xe00011) AM_READ(special_port2_r)
+	AM_RANGE(0xe00012, 0xe00013) AM_READ(input_port_3_word_r)
+	AM_RANGE(0xe00020, 0xe00027) AM_READWRITE(a2d_data_r, a2d_select_w)
+	AM_RANGE(0xe00030, 0xe00031) AM_READ(atarigen_sound_r)
+	AM_RANGE(0xe00040, 0xe00041) AM_WRITE(atarigen_sound_w)
+	AM_RANGE(0xe00050, 0xe00051) AM_WRITE(io_latch_w)
+	AM_RANGE(0xe00060, 0xe00061) AM_WRITE(atarigen_eeprom_enable_w)
+	AM_RANGE(0xe03000, 0xe03001) AM_WRITE(atarigen_video_int_ack_w)
+	AM_RANGE(0xe03800, 0xe03801) AM_WRITE(watchdog_reset16_w)
+	AM_RANGE(0xe80000, 0xe80fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0xf40000, 0xf40001) AM_READ(asic65_io_r)
+	AM_RANGE(0xf60000, 0xf60001) AM_READ(asic65_r)
+	AM_RANGE(0xf80000, 0xf80003) AM_WRITE(asic65_data_w)
+	AM_RANGE(0xfa0000, 0xfa0fff) AM_READWRITE(atarigen_eeprom_r, atarigen_eeprom_w) AM_BASE(&atarigen_eeprom) AM_SIZE(&atarigen_eeprom_size)
+	AM_RANGE(0xfc0000, 0xfc0fff) AM_READWRITE(MRA16_RAM, atarigen_666_paletteram_w) AM_BASE(&paletteram16)
+	AM_RANGE(0xff0000, 0xffffff) AM_READ(MRA16_RAM)
+	AM_RANGE(0xff0000, 0xff0fff) AM_WRITE(atarirle_0_spriteram_w) AM_BASE(&atarirle_0_spriteram)
+	AM_RANGE(0xff1000, 0xff1fff) AM_WRITE(MWA16_RAM)
+	AM_RANGE(0xff2000, 0xff5fff) AM_WRITE(atarigen_playfield_w) AM_BASE(&atarigen_playfield)
+	AM_RANGE(0xff6000, 0xff6fff) AM_WRITE(atarigen_alpha_w) AM_BASE(&atarigen_alpha)
+	AM_RANGE(0xff7000, 0xff7001) AM_WRITE(mo_command_w) AM_BASE(&mo_command)
+	AM_RANGE(0xff7002, 0xffffff) AM_WRITE(MWA16_RAM)
+ADDRESS_MAP_END
 
 
 
@@ -567,7 +569,7 @@ static MACHINE_DRIVER_START( atarig42 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, ATARI_CLOCK_14MHz)
-	MDRV_CPU_MEMORY(main_readmem,main_writemem)
+	MDRV_CPU_PROGRAM_MAP(main_map, 0)
 	MDRV_CPU_VBLANK_INT(atarigen_video_int_gen,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -775,8 +777,8 @@ static DRIVER_INIT( roadriot )
 	atarig42_motion_object_base = 0x200;
 	atarig42_motion_object_mask = 0x1ff;
 
-	sloop_base = install_mem_read16_handler(0, 0x000000, 0x07ffff, roadriot_sloop_data_r);
-	sloop_base = install_mem_write16_handler(0, 0x000000, 0x07ffff, roadriot_sloop_data_w);
+	sloop_base = memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x000000, 0x07ffff, 0, 0, roadriot_sloop_data_r);
+	sloop_base = memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x000000, 0x07ffff, 0, 0, roadriot_sloop_data_w);
 
 	asic65_config(ASIC65_STANDARD);
 /*
@@ -829,8 +831,8 @@ static DRIVER_INIT( guardian )
 	/* put an RTS there so we don't die */
 	*(data16_t *)&memory_region(REGION_CPU1)[0x80000] = 0x4E75;
 
-	sloop_base = install_mem_read16_handler(0, 0x000000, 0x07ffff, guardians_sloop_data_r);
-	sloop_base = install_mem_write16_handler(0, 0x000000, 0x07ffff, guardians_sloop_data_w);
+	sloop_base = memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x000000, 0x07ffff, 0, 0, guardians_sloop_data_r);
+	sloop_base = memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x000000, 0x07ffff, 0, 0, guardians_sloop_data_w);
 
 	asic65_config(ASIC65_GUARDIANS);
 /*
@@ -911,3 +913,9 @@ static DRIVER_INIT( dangerex )
 GAMEX( 1991, roadriot, 0,        atarig42, roadriot, roadriot, ROT0, "Atari Games", "Road Riot 4WD", GAME_UNEMULATED_PROTECTION )
 GAME ( 1992, guardian, 0,        atarig42, guardian, guardian, ROT0, "Atari Games", "Guardians of the Hood" )
 GAMEC( 1992, dangerex, 0,        atarig42, dangerex, dangerex, ROT0, "Atari Games", "Danger Express (prototype)", &generic_ctrl, &dangerex_bootstrap )
+
+
+static void atarig42_statics_register(void)
+{
+	state_save_register_UINT32("atarig42", 0, "guardians_sloop_tweak_last_accesses", &guardians_sloop_tweak_last_accesses[0], (8));
+}

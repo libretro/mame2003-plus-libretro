@@ -51,13 +51,13 @@ static UINT32 pgm_boffset;	/* word index into the mask data */
 
 static const struct rectangle *pgm_clip;
 
-static INLINE UINT16 pgm_mask_word( UINT32 index )
+INLINE UINT16 pgm_mask_word( UINT32 index )
 {
 	UINT32 b = ( index * 2 ) & pgm_bmask;
 	return pgm_bdata[ b ] | ( pgm_bdata[ ( b + 1 ) & pgm_bmask ] << 8 );
 }
 
-static INLINE void pgm_draw_pix( int xdrawpos, int pri, UINT16 *dest, UINT8 *destpri, UINT16 srcdat )
+INLINE void pgm_draw_pix( int xdrawpos, int pri, UINT16 *dest, UINT8 *destpri, UINT16 srcdat )
 {
 	if( xdrawpos >= pgm_clip->min_x && xdrawpos <= pgm_clip->max_x )
 	{
@@ -70,7 +70,7 @@ static INLINE void pgm_draw_pix( int xdrawpos, int pri, UINT16 *dest, UINT8 *des
 	}
 }
 
-static INLINE UINT16 pgm_sprite_pix( void )
+INLINE UINT16 pgm_sprite_pix( void )
 {
 	return pgm_adata[ pgm_aoffset++ & pgm_amask ];
 }
@@ -373,11 +373,11 @@ static int pgm_irq4_pending, pgm_irq6_pending;
 static void pgm_update_irqs( void )
 {
 	if( pgm_irq6_pending )
-		cpu_set_irq_line( 0, 6, ASSERT_LINE );
+		cpunum_set_input_line( 0, 6, ASSERT_LINE );
 	else if( pgm_irq4_pending )
-		cpu_set_irq_line( 0, 4, ASSERT_LINE );
+		cpunum_set_input_line( 0, 4, ASSERT_LINE );
 	else
-		cpu_set_irq_line( 0, 6, CLEAR_LINE );
+		cpunum_set_input_line( 0, 6, CLEAR_LINE );
 }
 
 static void pgm_irq4_tick( int param )
@@ -418,11 +418,6 @@ void pgm_video_reset( void )
 	pgm_update_irqs();
 }
 
-static void pgm_video_postload( void )
-{
-	pgm_update_irqs();
-}
-
 /*** Video - Start / Update ****************************************************/
 
 VIDEO_START( pgm )
@@ -449,7 +444,6 @@ VIDEO_START( pgm )
 	state_save_register_UINT16( "pgm_video", 0, "spritebuffer", pgm_spritebufferram, 0x1000 / 2 );
 	state_save_register_int( "pgm_video", 0, "irq4_pending", &pgm_irq4_pending );
 	state_save_register_int( "pgm_video", 0, "irq6_pending", &pgm_irq6_pending );
-	state_save_register_func_postload( pgm_video_postload );
 
 	return 0;
 }

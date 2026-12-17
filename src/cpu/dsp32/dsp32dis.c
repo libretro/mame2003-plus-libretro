@@ -89,7 +89,7 @@ static const char *regnamee[] =
 
 static char tempbuf[10][40];
 
-static INLINE char *signed_16bit_unary(INT16 val)
+INLINE char *signed_16bit_unary(INT16 val)
 {
 	static char temp[10];
 	if (val < 0)
@@ -99,7 +99,7 @@ static INLINE char *signed_16bit_unary(INT16 val)
 	return temp;
 }
 
-static INLINE char *signed_16bit_sep(INT16 val)
+INLINE char *signed_16bit_sep(INT16 val)
 {
 	static char temp[10];
 	if (val < 0)
@@ -109,7 +109,7 @@ static INLINE char *signed_16bit_sep(INT16 val)
 	return temp;
 }
 
-static INLINE char *signed_16bit_sep_nospace(INT16 val)
+INLINE char *signed_16bit_sep_nospace(INT16 val)
 {
 	static char temp[10];
 	if (val < 0)
@@ -119,7 +119,7 @@ static INLINE char *signed_16bit_sep_nospace(INT16 val)
 	return temp;
 }
 
-static INLINE char *unsigned_16bit_size(INT16 val, UINT8 size)
+INLINE char *unsigned_16bit_size(INT16 val, UINT8 size)
 {
 	static char temp[10];
 	if (size)
@@ -315,15 +315,15 @@ unsigned dasm_dsp32(char *buffer, unsigned pc)
 		case 0x3c:	case 0x3d:	case 0x3e:	case 0x3f:
 			if ((op & 0x7f) == 7)
 				sprintf(buffer, "a%d = %s(%s)",
-						(op >> 21) & 3, 							/* aN*/
-						functable[(op >> 23) & 15],					/* G*/
-						dasm_XYZ((op >> 7) & 0x7f, tempbuf[0]));	/* Y*/
+						(op >> 21) & 3, 							/* aN */
+						functable[(op >> 23) & 15],					/* G */
+						dasm_XYZ((op >> 7) & 0x7f, tempbuf[0]));	/* Y */
 			else
 				sprintf(buffer, "%s = a%d = %s(%s)",
-						dasm_XYZ((op >> 0) & 0x7f, tempbuf[2]),		/* Z*/
-						(op >> 21) & 3, 							/* aN*/
-						functable[(op >> 23) & 15],					/* G*/
-						dasm_XYZ((op >> 7) & 0x7f, tempbuf[0]));	/* Y*/
+						dasm_XYZ((op >> 0) & 0x7f, tempbuf[2]),		/* Z */
+						(op >> 21) & 3, 							/* aN */
+						functable[(op >> 23) & 15],					/* G */
+						dasm_XYZ((op >> 7) & 0x7f, tempbuf[0]));	/* Y */
 			break;
 		
 		/* CA formats 0/1 */
@@ -497,9 +497,9 @@ unsigned dasm_dsp32(char *buffer, unsigned pc)
 					break;
 				
 				case 7:
-/*					if (threeop)*/
-/*						sprintf(buffer, "%s%s%s - %s%s", condbuf, rS2, s, rS1, s);*/
-/*					else*/
+/*					if (threeop) */
+/*						sprintf(buffer, "%s%s%s - %s%s", condbuf, rS2, s, rS1, s); */
+/*					else */
 						sprintf(buffer, "%s%s%s - %s%s", condbuf, rD, s, rS1, s);
 					break;
 				
@@ -541,9 +541,9 @@ unsigned dasm_dsp32(char *buffer, unsigned pc)
 					break;
 				
 				case 15:
-/*					if (threeop)*/
-/*						sprintf(buffer, "%s%s%s & %s%s", condbuf, rS1, s, rS2, s);*/
-/*					else*/
+/*					if (threeop) */
+/*						sprintf(buffer, "%s%s%s & %s%s", condbuf, rS1, s, rS2, s); */
+/*					else */
 						sprintf(buffer, "%s%s%s & %s%s", condbuf, rD, s, rS1, s);
 					break;
 			}

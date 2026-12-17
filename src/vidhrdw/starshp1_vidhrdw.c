@@ -5,6 +5,7 @@ Atari Starship 1 video emulation
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 
 #include <math.h>
 
@@ -53,6 +54,8 @@ static void get_tile_info(int tile_index)
 }
 
 
+void starshp1_driver_register_state(void);
+
 VIDEO_START( starshp1 )
 {
 	UINT16 val = 0;
@@ -91,11 +94,31 @@ VIDEO_START( starshp1 )
 		return 1;
 	}
 
+	state_save_register_UINT8("starshp1", 0, "playfield_ram", starshp1_playfield_ram, 0x200);
+	state_save_register_UINT8("starshp1", 0, "hpos_ram", starshp1_hpos_ram, 0x10);
+	state_save_register_UINT8("starshp1", 0, "vpos_ram", starshp1_vpos_ram, 0x10);
+	state_save_register_UINT8("starshp1", 0, "obj_ram", starshp1_obj_ram, 0x10);
+	state_save_register_int("starshp1", 0, "ship_explode", &starshp1_ship_explode);
+	state_save_register_int("starshp1", 0, "ship_picture", &starshp1_ship_picture);
+	state_save_register_int("starshp1", 0, "ship_hoffset", &starshp1_ship_hoffset);
+	state_save_register_int("starshp1", 0, "ship_voffset", &starshp1_ship_voffset);
+	state_save_register_int("starshp1", 0, "ship_size", &starshp1_ship_size);
+	state_save_register_int("starshp1", 0, "circle_kill", &starshp1_circle_kill);
+	state_save_register_int("starshp1", 0, "circle_mod", &starshp1_circle_mod);
+	state_save_register_int("starshp1", 0, "circle_hpos", &starshp1_circle_hpos);
+	state_save_register_int("starshp1", 0, "circle_vpos", &starshp1_circle_vpos);
+	state_save_register_int("starshp1", 0, "circle_size", &starshp1_circle_size);
+	state_save_register_int("starshp1", 0, "starfield_kill", &starshp1_starfield_kill);
+	state_save_register_int("starshp1", 0, "phasor", &starshp1_phasor);
+	state_save_register_int("starshp1", 0, "collision_latch", &starshp1_collision_latch);
+	state_save_register_int("starshp1", 0, "mux", &starshp1_mux);
+	starshp1_driver_register_state();
+
 	return 0;
 }
 
 
-READ_HANDLER( starshp1_rng_r )
+READ8_HANDLER( starshp1_rng_r )
 {
 	int x = cpu_gethorzbeampos();
 	int y = cpu_getscanline();
@@ -109,7 +132,7 @@ READ_HANDLER( starshp1_rng_r )
 }
 
 
-WRITE_HANDLER( starshp1_ssadd_w )
+WRITE8_HANDLER( starshp1_ssadd_w )
 {
 	/*
 	 * The range of sprite position values doesn't suffice to
@@ -125,7 +148,7 @@ WRITE_HANDLER( starshp1_ssadd_w )
 }
 
 
-WRITE_HANDLER( starshp1_sspic_w )
+WRITE8_HANDLER( starshp1_sspic_w )
 {
 	/*
 	 * Some mysterious game code at address $2CCE is causing
@@ -140,7 +163,7 @@ WRITE_HANDLER( starshp1_sspic_w )
 }
 
 
-WRITE_HANDLER( starshp1_playfield_w )
+WRITE8_HANDLER( starshp1_playfield_w )
 {
 	if (starshp1_mux != 0)
 	{

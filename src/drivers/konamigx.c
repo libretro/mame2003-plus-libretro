@@ -217,9 +217,9 @@ static void generate_sprites(UINT32 src, UINT32 spr, int count)
 	for(i=0; i<count; i++) {
 		unsigned int adr = src + 0x100*i;
 		int pri;
-		if(!cpu_readmem24bedw_word(adr+2))
+		if(!program_read_word_32be(adr+2))
 			continue;
-		pri = cpu_readmem24bedw_word(adr+28);
+		pri = program_read_word_32be(adr+28);
 
 		if(pri < 256) {
 			sprites[ecount].pri = pri;
@@ -232,39 +232,39 @@ static void generate_sprites(UINT32 src, UINT32 spr, int count)
 	for(i=0; i<ecount; i++) {
 		unsigned int adr = sprites[i].adr;
 		if(adr) {
-			unsigned int set =(cpu_readmem24bedw_word(adr) << 16)|cpu_readmem24bedw_word(adr+2);
-			unsigned short glob_x = cpu_readmem24bedw_word(adr+4);
-			unsigned short glob_y = cpu_readmem24bedw_word(adr+8);
-			unsigned short flip_x = cpu_readmem24bedw_word(adr+12) ? 0x1000 : 0x0000;
-			unsigned short flip_y = cpu_readmem24bedw_word(adr+14) ? 0x2000 : 0x0000;
+			unsigned int set =(program_read_word_32be(adr) << 16)|program_read_word_32be(adr+2);
+			unsigned short glob_x = program_read_word_32be(adr+4);
+			unsigned short glob_y = program_read_word_32be(adr+8);
+			unsigned short flip_x = program_read_word_32be(adr+12) ? 0x1000 : 0x0000;
+			unsigned short flip_y = program_read_word_32be(adr+14) ? 0x2000 : 0x0000;
 			unsigned short glob_f = flip_x | (flip_y ^ 0x2000);
-			unsigned short zoom_x = cpu_readmem24bedw_word(adr+20);
-			unsigned short zoom_y = cpu_readmem24bedw_word(adr+22);
+			unsigned short zoom_x = program_read_word_32be(adr+20);
+			unsigned short zoom_y = program_read_word_32be(adr+22);
 			unsigned short color_val    = 0x0000;
 			unsigned short color_mask   = 0xffff;
 			unsigned short color_set    = 0x0000;
 			unsigned short color_rotate = 0x0000;
 			unsigned short v;
 
-			v = cpu_readmem24bedw_word(adr+24);
+			v = program_read_word_32be(adr+24);
 			if(v & 0x8000) {
 				color_mask = 0xf3ff;
 				color_val |= (v & 3) << 10;
 			}
 
-			v = cpu_readmem24bedw_word(adr+26);
+			v = program_read_word_32be(adr+26);
 			if(v & 0x8000) {
 				color_mask &= 0xfcff;
 				color_val  |= (v & 3) << 8;
 			}
 
-			v = cpu_readmem24bedw_word(adr+18);
+			v = program_read_word_32be(adr+18);
 			if(v & 0x8000) {
 				color_mask &= 0xff1f;
 				color_val  |= v & 0xe0;
 			}
 
-			v = cpu_readmem24bedw_word(adr+16);
+			v = program_read_word_32be(adr+16);
 			if(v & 0x8000)
 				color_set = v & 0x1f;
 			if(v & 0x4000)
@@ -277,14 +277,14 @@ static void generate_sprites(UINT32 src, UINT32 spr, int count)
 
 			if(set >= 0x200000 && set < 0xd00000)
 			{
-				unsigned short count2 = cpu_readmem24bedw_word(set);
+				unsigned short count2 = program_read_word_32be(set);
 				set += 2;
 				while(count2) {
-					unsigned short idx  = cpu_readmem24bedw_word(set);
-					unsigned short flip = cpu_readmem24bedw_word(set+2);
-					unsigned short col  = cpu_readmem24bedw_word(set+4);
-					short y = cpu_readmem24bedw_word(set+6);
-					short x = cpu_readmem24bedw_word(set+8);
+					unsigned short idx  = program_read_word_32be(set);
+					unsigned short flip = program_read_word_32be(set+2);
+					unsigned short col  = program_read_word_32be(set+4);
+					short y = program_read_word_32be(set+6);
+					short x = program_read_word_32be(set+8);
 
 					if(idx == 0xffff) {
 						set = (flip<<16) | col;
@@ -319,13 +319,13 @@ static void generate_sprites(UINT32 src, UINT32 spr, int count)
 					if(color_rotate)
 						col = (col & 0xffe0) | ((col + color_rotate) & 0x1f);
 
-					cpu_writemem24bedw_word(spr   , (flip ^ glob_f) | sprites[i].pri);
-					cpu_writemem24bedw_word(spr+ 2, idx);
-					cpu_writemem24bedw_word(spr+ 4, y);
-					cpu_writemem24bedw_word(spr+ 6, x);
-					cpu_writemem24bedw_word(spr+ 8, zoom_y);
-					cpu_writemem24bedw_word(spr+10, zoom_x);
-					cpu_writemem24bedw_word(spr+12, col);
+					program_write_word_32be(spr   , (flip ^ glob_f) | sprites[i].pri);
+					program_write_word_32be(spr+ 2, idx);
+					program_write_word_32be(spr+ 4, y);
+					program_write_word_32be(spr+ 6, x);
+					program_write_word_32be(spr+ 8, zoom_y);
+					program_write_word_32be(spr+10, zoom_x);
+					program_write_word_32be(spr+12, col);
 					spr += 16;
 					scount++;
 					if(scount == 256)
@@ -338,7 +338,7 @@ static void generate_sprites(UINT32 src, UINT32 spr, int count)
 		}
 	}
 	while(scount < 256) {
-		cpu_writemem24bedw_word(spr, scount);
+		program_write_word_32be(spr, scount);
 		scount++;
 		spr += 16;
 	}
@@ -396,7 +396,7 @@ static WRITE32_HANDLER( esc_w )
 	}
 
 	/* the master opcode can be at an unaligned address, so get it "safely" */
-	opcode = (cpu_readmem24bedw_word(data+2))|(cpu_readmem24bedw_word(data)<<16);
+	opcode = (program_read_word_32be(data+2))|(program_read_word_32be(data)<<16);
 
 	/* if there's an OBJECT_MAGIC_ID, that means
 	   there is a valid ESC command packet. */
@@ -404,15 +404,15 @@ static WRITE32_HANDLER( esc_w )
 	{
 		int i;
 		/* get the subop now */
-		opcode = cpu_readmem24bedw(data+8);
-		params = (cpu_readmem24bedw_word(data+12) << 16) | cpu_readmem24bedw_word(data+14);
+		opcode = program_read_byte_32be(data+8);
+		params = (program_read_word_32be(data+12) << 16) | program_read_word_32be(data+14);
 
 		switch(opcode) {
 		case 5: /* Reset*/
 			break;
 		case 2: /* Load program*/
 			for(i=0; i<4096; i++)
-				esc_program[i] = cpu_readmem24bedw(params+i);
+				esc_program[i] = program_read_byte_32be(params+i);
 /*
 			{
 				FILE *f;
@@ -427,10 +427,10 @@ static WRITE32_HANDLER( esc_w )
 			break;
 		case 1: /* Run program*/
 			if(esc_cb) {
-				UINT32 p1 = (cpu_readmem24bedw_word(params+0)<<16) | cpu_readmem24bedw_word(params+2);
-				UINT32 p2 = (cpu_readmem24bedw_word(params+4)<<16) | cpu_readmem24bedw_word(params+6);
-				UINT32 p3 = (cpu_readmem24bedw_word(params+8)<<16) | cpu_readmem24bedw_word(params+10);
-				UINT32 p4 = (cpu_readmem24bedw_word(params+12)<<16) | cpu_readmem24bedw_word(params+14);
+				UINT32 p1 = (program_read_word_32be(params+0)<<16) | program_read_word_32be(params+2);
+				UINT32 p2 = (program_read_word_32be(params+4)<<16) | program_read_word_32be(params+6);
+				UINT32 p3 = (program_read_word_32be(params+8)<<16) | program_read_word_32be(params+10);
+				UINT32 p4 = (program_read_word_32be(params+12)<<16) | program_read_word_32be(params+14);
 				esc_cb(p1, p2, p3, p4);
 			}
 			break;
@@ -438,12 +438,12 @@ static WRITE32_HANDLER( esc_w )
 /*			log_cb(RETRO_LOG_DEBUG, LOGPRE "Unknown ESC opcode %d\n", opcode);*/
 			break;
 		}
-		cpu_writemem24bedw(data+9, ESTATE_END);
+		program_write_byte_32be(data+9, ESTATE_END);
 
 		if (konamigx_wrport1_1 & 0x10)
 		{
 			gx_rdport1_3 &= ~8;
-			cpu_set_irq_line(0, 4, HOLD_LINE);
+			cpunum_set_input_line(0, 4, HOLD_LINE);
 		}
 	}
 	else
@@ -563,13 +563,13 @@ static WRITE32_HANDLER( control_w )
 		{
 			/* enable 68k*/
 			/* clear the halt condition and reset the 68000*/
-			cpu_set_halt_line(1, CLEAR_LINE);
-			cpu_set_reset_line(1, PULSE_LINE);
+			cpunum_set_input_line(1, INPUT_LINE_HALT, CLEAR_LINE);
+			cpunum_set_input_line(1, INPUT_LINE_RESET, PULSE_LINE);
 		}
 		else
 		{
 			/* disable 68k*/
-			cpu_set_halt_line(1, ASSERT_LINE);
+			cpunum_set_input_line(1, INPUT_LINE_HALT, ASSERT_LINE);
 		}
 
 		K053246_set_OBJCHA_line((data&0x100000) ? ASSERT_LINE : CLEAR_LINE);
@@ -588,8 +588,8 @@ static WRITE32_HANDLER( control_w )
   waitskip.data = DATA;      \
   waitskip.mask = MASK;      \
   resume_trigger= 1000;      \
-  install_mem_read32_handler \
-  (0, (BASE+START)&~3, (BASE+END)|3, waitskip_r);}
+  memory_install_read32_handler \
+  (0, ADDRESS_SPACE_PROGRAM, (BASE+START)&~3, (BASE+END)|3, 0, 0, waitskip_r);}
 
 static struct { UINT32 offs, pc, mask, data; } waitskip;
 static int suspension_active, resume_trigger;
@@ -631,14 +631,14 @@ static WRITE32_HANDLER( ccu_w )
 		/* vblank interrupt ACK*/
 		if (!(mem_mask & 0xff000000))
 		{
-			cpu_set_irq_line(0, 1, CLEAR_LINE);
+			cpunum_set_input_line(0, 1, CLEAR_LINE);
 			gx_syncen |= 0x20;
 		}
 
 		/* hblank interrupt ACK*/
 		if (!(mem_mask & 0x0000ff00))
 		{
-			cpu_set_irq_line(0, 2, CLEAR_LINE);
+			cpunum_set_input_line(0, 2, CLEAR_LINE);
 			gx_syncen |= 0x40;
 		}
 	}
@@ -668,7 +668,7 @@ static void dmaend_callback(int data)
 
 		/* lower OBJINT-REQ flag and trigger interrupt*/
 		gx_rdport1_3 &= ~0x80;
-		cpu_set_irq_line(0, 3, HOLD_LINE);
+		cpunum_set_input_line(0, 3, HOLD_LINE);
 	}
 }
 
@@ -702,7 +702,7 @@ static INTERRUPT_GEN(konamigx_vbinterrupt)
 		if ((konamigx_wrport1_1 & 0x81) == 0x81 || (gx_syncen & 1))
 		{
 			gx_syncen &= ~1;
-			cpu_set_irq_line(0, 1, HOLD_LINE);
+			cpunum_set_input_line(0, 1, HOLD_LINE);
 		}
 	}
 
@@ -724,7 +724,7 @@ static INTERRUPT_GEN(konamigx_vbinterrupt_type4)
 		if ((konamigx_wrport1_1 & 0x81) == 0x81 || (gx_syncen & 1))
 		{
 			gx_syncen &= ~1;
-			cpu_set_irq_line(0, 1, HOLD_LINE);
+			cpunum_set_input_line(0, 1, HOLD_LINE);
 		}
 	}
 
@@ -747,7 +747,7 @@ static INTERRUPT_GEN(konamigx_hbinterrupt)
 			if ((konamigx_wrport1_1 & 0x82) == 0x82 || (gx_syncen & 2))
 			{
 				gx_syncen &= ~2;
-				cpu_set_irq_line(0, 2, HOLD_LINE);
+				cpunum_set_input_line(0, 2, HOLD_LINE);
 			}
 		}
 	}
@@ -808,13 +808,13 @@ static READ32_HANDLER( sound020_r )
 	return(rv);
 }
 
-static INLINE void write_snd_020(int reg, int val)
+INLINE void write_snd_020(int reg, int val)
 {
 	sndto000[reg] = val;
 
 	if (reg == 7)
 	{
-		cpu_set_irq_line(1, 1, HOLD_LINE);
+		cpunum_set_input_line(1, 1, HOLD_LINE);
 	}
 }
 
@@ -1097,7 +1097,7 @@ static WRITE32_HANDLER( type4_prot_w )
 					/* memcpy from c01000 to c01400 for 0x400 bytes (startup check for type 4 games)*/
 					for (i = 0; i < 0x400; i += 2)
 					{
-						cpu_writemem24bedw_word(0xc01400+i, cpu_readmem24bedw_word(0xc01000+i));
+						program_write_word_32be(0xc01400+i, program_read_word_32be(0xc01000+i));
 					}
 				}
 				else
@@ -1108,7 +1108,7 @@ static WRITE32_HANDLER( type4_prot_w )
 				if (konamigx_wrport1_1 & 0x10)
 				{
 					gx_rdport1_3 &= ~8;
-					cpu_set_irq_line(0, 4, HOLD_LINE);
+					cpunum_set_input_line(0, 4, HOLD_LINE);
 				}
 
 				/* don't accidentally do a phony command*/
@@ -1128,209 +1128,162 @@ static WRITE32_HANDLER( type1_cablamps_w )
 /**********************************************************************************/
 /* 68020 memory handlers */
 
-static MEMORY_READ32_START( readmem )
-	{ 0x000000, 0x01ffff, MRA32_ROM },		/* bios*/
-	{ 0x200000, 0x2fffff, MRA32_ROM },		/* game program*/
-	{ 0x400000, 0x5fffff, MRA32_ROM },		/* data ROM*/
-	{ 0xc00000, 0xc1ffff, MRA32_RAM },		/* work ram*/
-	{ 0xd00000, 0xd01fff, K056832_5bpp_rom_long_r },	/* tile ROM readthrough (for test menu)*/
-	{ 0xd20000, 0xd20fff, K053247_long_r },	/* sprite RAM*/
-	{ 0xd21000, 0xd23fff, MRA32_RAM },		/* additional RAM in the sprite region*/
-	{ 0xd44000, 0xd44003, le2_gun_H_r },	/* gun horizontal position*/
-	{ 0xd44004, 0xd44007, le2_gun_V_r },	/* gun vertical position*/
-	{ 0xd4c000, 0xd4c01f, ccu_r },			/* CRT control unit*/
-	{ 0xd52010, 0xd5201f, sound020_r },		/* shared RAM with sound 68000*/
-	{ 0xd5a000, 0xd5a003, eeprom_r },		/* EEPROM read*/
-	{ 0xd5c000, 0xd5c003, players_r },		/* player 1 & 2 JAMMA inputs*/
-	{ 0xd5e000, 0xd5e003, service_r },		/* service switch*/
-	{ 0xd90000, 0xd97fff, MRA32_RAM },		/* palette RAM*/
-	{ 0xda0000, 0xda1fff, K056832_ram_long_r },	/* tilemap RAM*/
-	{ 0xda2000, 0xda3fff, K056832_ram_long_r },	/* tilemap RAM mirror read*/
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x000000, 0x01ffff) AM_READ(MRA32_ROM)		/* bios*/
+	AM_RANGE(0x200000, 0x2fffff) AM_READ(MRA32_ROM)		/* game program*/
+	AM_RANGE(0x400000, 0x5fffff) AM_READ(MRA32_ROM)		/* data ROM*/
+	AM_RANGE(0xc00000, 0xc1ffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&gx_workram)	/* work ram*/
+	AM_RANGE(0xcc0000, 0xcc0003) AM_WRITE(esc_w)
+	AM_RANGE(0xd00000, 0xd01fff) AM_READ(K056832_5bpp_rom_long_r)	/* tile ROM readthrough (for test menu)*/
+	AM_RANGE(0xd20000, 0xd20fff) AM_READWRITE(K053247_long_r, K053247_long_w)	/* sprite RAM*/
+	AM_RANGE(0xd21000, 0xd23fff) AM_READWRITE(MRA32_RAM, MWA32_RAM)	/* additional RAM in the sprite region*/
+	AM_RANGE(0xd40000, 0xd4003f) AM_WRITE(K056832_long_w)		/* VACSET*/
+	AM_RANGE(0xd44000, 0xd44003) AM_READ(le2_gun_H_r)	/* gun horizontal position*/
+	AM_RANGE(0xd44000, 0xd4400f) AM_WRITE(konamigx_tilebank_w)/* VSCCS*/
+	AM_RANGE(0xd44004, 0xd44007) AM_READ(le2_gun_V_r)	/* gun vertical position*/
+	AM_RANGE(0xd48000, 0xd48007) AM_WRITE(K053246_long_w)		/* OBJSET1*/
+	AM_RANGE(0xd4a010, 0xd4a01f) AM_WRITE(K053247_reg_long_w)	/* OBJSET2*/
+	AM_RANGE(0xd4c000, 0xd4c01f) AM_READWRITE(ccu_r, ccu_w)	/* CRT control unit*/ /* CCU1(ccu_w)*/
+	AM_RANGE(0xd4e000, 0xd4e01f) AM_WRITE(MWA32_NOP)			/* CCU2(not used by GX)*/
+	AM_RANGE(0xd50000, 0xd500ff) AM_WRITE(K055555_long_w)		/* PCU2*/
+	AM_RANGE(0xd52000, 0xd5200f) AM_WRITE(sound020_w)
+	AM_RANGE(0xd52010, 0xd5201f) AM_READ(sound020_r)		/* shared RAM with sound 68000*/
+	AM_RANGE(0xd56000, 0xd56003) AM_WRITE(eeprom_w)
+	AM_RANGE(0xd58000, 0xd58003) AM_WRITE(control_w)
+	AM_RANGE(0xd5a000, 0xd5a003) AM_READ(eeprom_r)		/* EEPROM read*/
+	AM_RANGE(0xd5c000, 0xd5c003) AM_READ(players_r)		/* player 1 & 2 JAMMA inputs*/
+	AM_RANGE(0xd5e000, 0xd5e003) AM_READ(service_r)		/* service switch*/
+	AM_RANGE(0xd80000, 0xd8001f) AM_WRITE(K054338_long_w)		/* CLTC*/
+	AM_RANGE(0xd90000, 0xd97fff) AM_READ(MRA32_RAM)		/* palette RAM*/
+	AM_RANGE(0xda0000, 0xda1fff) AM_READWRITE(K056832_ram_long_r, K056832_ram_long_w)	/* tilemap RAM*/
+	AM_RANGE(0xda2000, 0xda3fff) AM_READWRITE(K056832_ram_long_r, K056832_ram_long_w)	/* tilemap RAM mirror read*/ /* tilemap RAM mirror write*/
 #if GX_DEBUG
-	{ 0xd40000, 0xd4003f, K056832_long_r },
-	{ 0xd50000, 0xd500ff, K055555_long_r },
-	{ 0xd4a010, 0xd4a01f, K053247_reg_long_r },
+	AM_RANGE(0xd40000, 0xd4003f) AM_READ(K056832_long_r)
+	AM_RANGE(0xd50000, 0xd500ff) AM_READ(K055555_long_r)
+	AM_RANGE(0xd4a010, 0xd4a01f) AM_READ(K053247_reg_long_r)
 #endif
-MEMORY_END
+	AM_RANGE(0xd90000, 0xd97fff) AM_WRITE(konamigx_palette_w) AM_BASE(&paletteram32)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE32_START( writemem )
-	{ 0xc00000, 0xc1ffff, MWA32_RAM, &gx_workram },
-	{ 0xcc0000, 0xcc0003, esc_w },
-	{ 0xd20000, 0xd20fff, K053247_long_w },
-	{ 0xd21000, 0xd23fff, MWA32_RAM },
-	{ 0xd40000, 0xd4003f, K056832_long_w },		/* VACSET*/
-	{ 0xd44000, 0xd4400f, konamigx_tilebank_w },/* VSCCS*/
-	{ 0xd48000, 0xd48007, K053246_long_w },		/* OBJSET1*/
-	{ 0xd4a010, 0xd4a01f, K053247_reg_long_w },	/* OBJSET2*/
-	{ 0xd4c000, 0xd4c01f, ccu_w },				/* CCU1(ccu_w)*/
-	{ 0xd4e000, 0xd4e01f, MWA32_NOP },			/* CCU2(not used by GX)*/
-	{ 0xd50000, 0xd500ff, K055555_long_w },		/* PCU2*/
-	{ 0xd52000, 0xd5200f, sound020_w },
-	{ 0xd56000, 0xd56003, eeprom_w },
-	{ 0xd58000, 0xd58003, control_w },
-	{ 0xd80000, 0xd8001f, K054338_long_w },		/* CLTC*/
-	{ 0xda0000, 0xda1fff, K056832_ram_long_w },
-	{ 0xda2000, 0xda3fff, K056832_ram_long_w },	/* tilemap RAM mirror write*/
-	{ 0xd90000, 0xd97fff, konamigx_palette_w, &paletteram32 },
-MEMORY_END
+static ADDRESS_MAP_START( type1map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x000000, 0x01ffff) AM_READ(MRA32_ROM)		/* bios*/
+	AM_RANGE(0x200000, 0x2fffff) AM_READ(MRA32_ROM)		/* game program*/
+	AM_RANGE(0x400000, 0x7fffff) AM_READ(MRA32_ROM)		/* data ROM*/
+	AM_RANGE(0xc00000, 0xc1ffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&gx_workram)	/* work ram*/
+	AM_RANGE(0xcc0000, 0xcc0003) AM_WRITE(esc_w)
+	AM_RANGE(0xd00000, 0xd01fff) AM_READ(K056832_6bpp_rom_long_r)
+	AM_RANGE(0xd20000, 0xd20fff) AM_READWRITE(K053247_long_r, K053247_long_w)	/* sprite RAM*/
+	AM_RANGE(0xd21000, 0xd23fff) AM_READWRITE(MRA32_RAM, MWA32_RAM)	/* additional RAM in the sprite region*/
+	AM_RANGE(0xd40000, 0xd4003f) AM_WRITE(K056832_long_w)		/* VACSET*/
+	AM_RANGE(0xd44000, 0xd4400f) AM_WRITE(konamigx_tilebank_w)	/* VSCCS*/
+	AM_RANGE(0xd48000, 0xd48007) AM_WRITE(K053246_long_w)		/* OBJSET1*/
+	AM_RANGE(0xd4a000, 0xd4a01f) AM_READ(gx6bppspr_r)	/* sprite ROM readback*/
+	AM_RANGE(0xd4a010, 0xd4a01f) AM_WRITE(K053247_reg_long_w)	/* OBJSET2*/
+	AM_RANGE(0xd4c000, 0xd4c01f) AM_READWRITE(ccu_r, ccu_w)	/* CRT control unit*/ /* CCU1(ccu_w)*/
+	AM_RANGE(0xd4e000, 0xd4e01f) AM_WRITE(MWA32_NOP)		/* CCU2(not used by GX)*/
+	AM_RANGE(0xd50000, 0xd500ff) AM_WRITE(K055555_long_w)		/* PCU2*/
+	AM_RANGE(0xd52000, 0xd5200f) AM_WRITE(sound020_w)
+	AM_RANGE(0xd52010, 0xd5201f) AM_READ(sound020_r)		/* shared RAM with sound 68000*/
+	AM_RANGE(0xd56000, 0xd56003) AM_WRITE(eeprom_w)
+	AM_RANGE(0xd58000, 0xd58003) AM_WRITE(control_w)
+	AM_RANGE(0xd5a000, 0xd5a003) AM_READ(eeprom_r)		/* EEPROM read*/
+	AM_RANGE(0xd5c000, 0xd5c003) AM_READ(players_r)		/* player 1 & 2 JAMMA inputs*/
+	AM_RANGE(0xd5e000, 0xd5e003) AM_READ(service_r) 		/* service switch*/
+	AM_RANGE(0xd80000, 0xd8001f) AM_WRITE(K054338_long_w)		/* CLTC*/
+	AM_RANGE(0xd90000, 0xd97fff) AM_READ(MRA32_RAM)		/* palette RAM*/
+	AM_RANGE(0xda0000, 0xda1fff) AM_READWRITE(K056832_ram_long_r, K056832_ram_long_w)	/* tilemap RAM*/
+	AM_RANGE(0xda2000, 0xda3fff) AM_READWRITE(K056832_ram_long_r, K056832_ram_long_w)	/* tilemap RAM mirror read*/ /* tilemap RAM mirror write*/
+	AM_RANGE(0xd90000, 0xd97fff) AM_WRITE(konamigx_palette_w) AM_BASE(&paletteram32)
+	AM_RANGE(0xdc0000, 0xdc1fff) AM_READWRITE(MRA32_RAM, MWA32_RAM)	/* LAN?  (Racin Force has, KOG doesn't)*/ /* LAN? (Racin Force has, KOG doesn't)*/
+	AM_RANGE(0xdd0000, 0xdd00ff) AM_READWRITE(MRA32_NOP, MWA32_NOP)	/* LAN board*/
+	AM_RANGE(0xdda000, 0xddafff) AM_WRITE(adc0834_w)
+	AM_RANGE(0xddc000, 0xddcfff) AM_READ(adc0834_r)
+	AM_RANGE(0xdde000, 0xdde003) AM_WRITE(type1_cablamps_w)
+	AM_RANGE(0xe00000, 0xe0001f) AM_WRITE(MWA32_RAM) AM_BASE((data32_t**)&K053936_1_ctrl)
+	AM_RANGE(0xe20000, 0xe2000f) AM_WRITE(MWA32_NOP)
+	AM_RANGE(0xe40000, 0xe40003) AM_WRITE(MWA32_NOP)
+	AM_RANGE(0xe80000, 0xe81fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE((data32_t**)&K053936_1_linectrl)	/* chips 21L+19L / S*/
+	AM_RANGE(0xec0000, 0xedffff) AM_READWRITE(MRA32_RAM, konamigx_t1_psacmap_w) AM_BASE(&gx_psacram)	/* chips 20J+23J+18J / S*/
+	AM_RANGE(0xf00000, 0xf3ffff) AM_READ(type1_roz_r1)	/* ROM readback*/
+	AM_RANGE(0xf40000, 0xf7ffff) AM_READ(type1_roz_r2)	/* ROM readback*/
+	AM_RANGE(0xf80000, 0xf80fff) AM_READWRITE(MRA32_RAM, MWA32_RAM)	/* chip 21Q / S*/
+	AM_RANGE(0xfc0000, 0xfc00ff) AM_READWRITE(MRA32_RAM, MWA32_RAM)	/* chip 22N / S*/
+ADDRESS_MAP_END
 
-static MEMORY_READ32_START( type1readmem )
-	{ 0x000000, 0x01ffff, MRA32_ROM },		/* bios*/
-	{ 0x200000, 0x2fffff, MRA32_ROM },		/* game program*/
-	{ 0x400000, 0x7fffff, MRA32_ROM },		/* data ROM*/
-	{ 0xc00000, 0xc1ffff, MRA32_RAM },		/* work ram*/
-	{ 0xd00000, 0xd01fff, K056832_6bpp_rom_long_r },
-	{ 0xd20000, 0xd20fff, K053247_long_r },	/* sprite RAM*/
-	{ 0xd21000, 0xd23fff, MRA32_RAM },		/* additional RAM in the sprite region*/
-	{ 0xd4a000, 0xd4a01f, gx6bppspr_r },	/* sprite ROM readback*/
-	{ 0xd4c000, 0xd4c01f, ccu_r },			/* CRT control unit*/
-	{ 0xd52010, 0xd5201f, sound020_r },		/* shared RAM with sound 68000*/
-	{ 0xd5a000, 0xd5a003, eeprom_r },		/* EEPROM read*/
-	{ 0xd5c000, 0xd5c003, players_r },		/* player 1 & 2 JAMMA inputs*/
-	{ 0xd5e000, 0xd5e003, service_r }, 		/* service switch*/
-	{ 0xd90000, 0xd97fff, MRA32_RAM },		/* palette RAM*/
-	{ 0xda0000, 0xda1fff, K056832_ram_long_r },	/* tilemap RAM*/
-	{ 0xda2000, 0xda3fff, K056832_ram_long_r },	/* tilemap RAM mirror read*/
-	{ 0xdc0000, 0xdc1fff, MRA32_RAM },		/* LAN?  (Racin Force has, KOG doesn't)*/
-	{ 0xdd0000, 0xdd00ff, MRA32_NOP },		/* LAN board*/
-	{ 0xddc000, 0xddcfff, adc0834_r },
-	{ 0xe80000, 0xe81fff, MRA32_RAM },	/* chips 21L+19L / S*/
-	{ 0xec0000, 0xedffff, MRA32_RAM },	/* chips 20J+23J+18J / S*/
-	{ 0xf00000, 0xf3ffff, type1_roz_r1 },	/* ROM readback*/
-	{ 0xf40000, 0xf7ffff, type1_roz_r2 },	/* ROM readback*/
-	{ 0xf80000, 0xf80fff, MRA32_RAM },	/* chip 21Q / S*/
-	{ 0xfc0000, 0xfc00ff, MRA32_RAM },	/* chip 22N / S*/
-MEMORY_END
-
-static MEMORY_WRITE32_START( type1writemem )
-	{ 0xc00000, 0xc1ffff, MWA32_RAM, &gx_workram },
-	{ 0xcc0000, 0xcc0003, esc_w },
-	{ 0xd20000, 0xd20fff, K053247_long_w },
-	{ 0xd21000, 0xd23fff, MWA32_RAM },
-	{ 0xd40000, 0xd4003f, K056832_long_w },		/* VACSET*/
-	{ 0xd44000, 0xd4400f, konamigx_tilebank_w },	/* VSCCS*/
-	{ 0xd48000, 0xd48007, K053246_long_w },		/* OBJSET1*/
-	{ 0xd4a010, 0xd4a01f, K053247_reg_long_w },	/* OBJSET2*/
-	{ 0xd4c000, 0xd4c01f, ccu_w },			/* CCU1(ccu_w)*/
-	{ 0xd4e000, 0xd4e01f, MWA32_NOP },		/* CCU2(not used by GX)*/
-	{ 0xd50000, 0xd500ff, K055555_long_w },		/* PCU2*/
-	{ 0xd52000, 0xd5200f, sound020_w },
-	{ 0xd56000, 0xd56003, eeprom_w },
-	{ 0xd58000, 0xd58003, control_w },
-	{ 0xd80000, 0xd8001f, K054338_long_w },		/* CLTC*/
-	{ 0xda0000, 0xda1fff, K056832_ram_long_w },
-	{ 0xda2000, 0xda3fff, K056832_ram_long_w },	/* tilemap RAM mirror write*/
-	{ 0xd90000, 0xd97fff, konamigx_palette_w, &paletteram32 },
-	{ 0xdc0000, 0xdc1fff, MWA32_RAM },		/* LAN? (Racin Force has, KOG doesn't)*/
-	{ 0xdd0000, 0xdd00ff, MWA32_NOP },		/* LAN board*/
-	{ 0xdda000, 0xddafff, adc0834_w },
-	{ 0xdde000, 0xdde003, type1_cablamps_w },
-	{ 0xe00000, 0xe0001f, MWA32_RAM, (data32_t**)&K053936_1_ctrl },
-	{ 0xe20000, 0xe2000f, MWA32_NOP },
-	{ 0xe40000, 0xe40003, MWA32_NOP },
-	{ 0xe80000, 0xe81fff, MWA32_RAM, (data32_t**)&K053936_1_linectrl },
-	{ 0xec0000, 0xedffff, konamigx_t1_psacmap_w, &gx_psacram },
-	{ 0xf80000, 0xf80fff, MWA32_RAM },
-	{ 0xfc0000, 0xfc00ff, MWA32_RAM },
-MEMORY_END
-
-static MEMORY_READ32_START( type3readmem )
-	{ 0x000000, 0x01ffff, MRA32_ROM },		/* bios*/
-	{ 0x200000, 0x2fffff, MRA32_ROM },		/* game program*/
-	{ 0x400000, 0x5fffff, MRA32_ROM },		/* data ROM*/
-	{ 0xc00000, 0xc1ffff, MRA32_RAM },		/* work ram*/
-	{ 0xd00000, 0xd01fff, K056832_rom_long_r },	/* tile ROM readthrough (for test menu)*/
-	{ 0xd20000, 0xd20fff, K053247_long_r },	/* sprite RAM*/
-	{ 0xd21000, 0xd23fff, MRA32_RAM },		/* additional RAM in the sprite region*/
+static ADDRESS_MAP_START( type3map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x000000, 0x01ffff) AM_READ(MRA32_ROM)		/* bios*/
+	AM_RANGE(0x200000, 0x2fffff) AM_READ(MRA32_ROM)		/* game program*/
+	AM_RANGE(0x400000, 0x5fffff) AM_READ(MRA32_ROM)		/* data ROM*/
+	AM_RANGE(0xc00000, 0xc1ffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&gx_workram)	/* work ram*/
+	AM_RANGE(0xcc0000, 0xcc0007) AM_WRITE(type4_prot_w)
+	AM_RANGE(0xd00000, 0xd01fff) AM_READ(K056832_rom_long_r)	/* tile ROM readthrough (for test menu)*/
+	AM_RANGE(0xd20000, 0xd20fff) AM_READWRITE(K053247_long_r, K053247_long_w)	/* sprite RAM*/
+	AM_RANGE(0xd21000, 0xd23fff) AM_READWRITE(MRA32_RAM, MWA32_RAM)	/* additional RAM in the sprite region*/
+	AM_RANGE(0xd44000, 0xd4400f) AM_WRITE(konamigx_tilebank_w)
+	AM_RANGE(0xd4a018, 0xd4a01b) AM_WRITE(MWA32_NOP)
 /*	{ 0xd4a000, 0xd4bfff, K053246_long_r },	*/ /* sprite ROM readthrough (for test menu)*/
-	{ 0xd4c000, 0xd4c01f, ccu_r },			/* CRT control unit*/
-	{ 0xd52010, 0xd5201f, sound020_r },		/* shared RAM with sound 68000*/
-	{ 0xd5a000, 0xd5a003, eeprom_r },		/* EEPROM read*/
-	{ 0xd5c000, 0xd5c003, players_r },		/* player 1 & 2 JAMMA inputs*/
-	{ 0xd5e000, 0xd5e003, service_r }, 		/* service switch*/
-	{ 0xd90000, 0xd97fff, MRA32_RAM },		/* palette RAM*/
-	{ 0xda0000, 0xda1fff, K056832_ram_long_r },	/* tilemap RAM*/
-	{ 0xe60000, 0xe60fff, MRA32_RAM },
-	{ 0xe80000, 0xe87fff, MRA32_RAM },
-	{ 0xea0000, 0xea3fff, MRA32_RAM },
-	{ 0xec0000, 0xec0003, type3_sync_r },
-	{ 0xf00000, 0xf07fff, MRA32_RAM },
-MEMORY_END
+	AM_RANGE(0xd4c000, 0xd4c01f) AM_READ(ccu_r)			/* CRT control unit*/
+	AM_RANGE(0xd4c01c, 0xd4c01f) AM_WRITE(MWA32_NOP)
+	AM_RANGE(0xd50000, 0xd5007f) AM_WRITE(K055555_long_w)
+	AM_RANGE(0xd52000, 0xd5200f) AM_WRITE(sound020_w)
+	AM_RANGE(0xd40000, 0xd4003f) AM_WRITE(K056832_long_w)
+	AM_RANGE(0xd48000, 0xd4803f) AM_WRITE(K053246_long_w)
+	AM_RANGE(0xd52010, 0xd5201f) AM_READ(sound020_r)		/* shared RAM with sound 68000*/
+	AM_RANGE(0xd56000, 0xd56003) AM_WRITE(eeprom_w)
+	AM_RANGE(0xd58000, 0xd58003) AM_WRITE(control_w)
+	AM_RANGE(0xd5a000, 0xd5a003) AM_READ(eeprom_r)		/* EEPROM read*/
+	AM_RANGE(0xd5c000, 0xd5c003) AM_READ(players_r)		/* player 1 & 2 JAMMA inputs*/
+	AM_RANGE(0xd5e000, 0xd5e003) AM_READ(service_r) 		/* service switch*/
+	AM_RANGE(0xd80000, 0xd800ff) AM_WRITE(K054338_long_w)
+	AM_RANGE(0xd90000, 0xd97fff) AM_READ(MRA32_RAM)		/* palette RAM*/
+	AM_RANGE(0xda0000, 0xda1fff) AM_READWRITE(K056832_ram_long_r, K056832_ram_long_w)	/* tilemap RAM*/
+	AM_RANGE(0xd90000, 0xd97fff) AM_WRITE(MWA32_RAM)
+	AM_RANGE(0xe00000, 0xe0001f) AM_WRITE(MWA32_RAM) AM_BASE((data32_t**)&K053936_1_ctrl)
+	AM_RANGE(0xe20000, 0xe20003) AM_WRITE(MWA32_NOP)
+	AM_RANGE(0xe40000, 0xe40003) AM_WRITE(MWA32_NOP)
+	AM_RANGE(0xe60000, 0xe60fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE((data32_t**)&K053936_1_linectrl)
+	AM_RANGE(0xe80000, 0xe87fff) AM_READWRITE(MRA32_RAM, konamigx_555_palette_w) AM_BASE(&paletteram32)	/* main monitor palette (twice as large as reality)*/
+	AM_RANGE(0xea0000, 0xea3fff) AM_READWRITE(MRA32_RAM, konamigx_555_palette2_w) AM_BASE(&gx_subpaletteram32)	/* sub monitor palette*/
+	AM_RANGE(0xec0000, 0xec0003) AM_READ(type3_sync_r)
+	AM_RANGE(0xf00000, 0xf07fff) AM_READWRITE(MRA32_RAM, MWA32_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE32_START( type3writemem )
-	{ 0xc00000, 0xc1ffff, MWA32_RAM, &gx_workram },
-	{ 0xcc0000, 0xcc0007, type4_prot_w },
-	{ 0xd20000, 0xd20fff, K053247_long_w },
-	{ 0xd21000, 0xd23fff, MWA32_RAM },
-	{ 0xd44000, 0xd4400f, konamigx_tilebank_w },
-	{ 0xd4a018, 0xd4a01b, MWA32_NOP },
-	{ 0xd4c01c, 0xd4c01f, MWA32_NOP },
-	{ 0xd50000, 0xd5007f, K055555_long_w },
-	{ 0xd52000, 0xd5200f, sound020_w },
-	{ 0xd40000, 0xd4003f, K056832_long_w },
-	{ 0xd48000, 0xd4803f, K053246_long_w },
-	{ 0xd56000, 0xd56003, eeprom_w },
-	{ 0xd58000, 0xd58003, control_w },
-	{ 0xd80000, 0xd800ff, K054338_long_w },
-	{ 0xda0000, 0xda1fff, K056832_ram_long_w },
-	{ 0xd90000, 0xd97fff, MWA32_RAM },
-	{ 0xe00000, 0xe0001f, MWA32_RAM, (data32_t**)&K053936_1_ctrl },
-	{ 0xe20000, 0xe20003, MWA32_NOP },
-	{ 0xe40000, 0xe40003, MWA32_NOP },
-	{ 0xe60000, 0xe60fff, MWA32_RAM, (data32_t**)&K053936_1_linectrl },
-	{ 0xe80000, 0xe87fff, konamigx_555_palette_w, &paletteram32 }, 	/* main monitor palette (twice as large as reality)*/
-	{ 0xea0000, 0xea3fff, konamigx_555_palette2_w, &gx_subpaletteram32 }, /* sub monitor palette*/
-	{ 0xf00000, 0xf07fff, MWA32_RAM },
-MEMORY_END
-
-static MEMORY_READ32_START( type4readmem )
-	{ 0x000000, 0x01ffff, MRA32_ROM },		/* bios*/
-	{ 0x200000, 0x2fffff, MRA32_ROM },		/* game program*/
-	{ 0x400000, 0x5fffff, MRA32_ROM },		/* data ROM*/
-	{ 0xc00000, 0xc1ffff, MRA32_RAM },		/* work ram*/
-	{ 0xd00000, 0xd01fff, K056832_rom_long_r },	/* tile ROM readthrough (for test menu)*/
-	{ 0xd20000, 0xd20fff, K053247_long_r },	/* sprite RAM*/
-	{ 0xd21000, 0xd23fff, MRA32_RAM },		/* additional RAM in the sprite region*/
-	{ 0xd4a000, 0xd4bfff, K053246_long_r },	/* sprite ROM readthrough (for test menu)*/
-	{ 0xd4c000, 0xd4c01f, ccu_r },			/* CRT control unit*/
-	{ 0xd52010, 0xd5201f, sound020_r },		/* shared RAM with sound 68000*/
-	{ 0xd5a000, 0xd5a003, eeprom_r },		/* EEPROM read*/
-	{ 0xd5c000, 0xd5c003, players_r },		/* player 1 & 2 JAMMA inputs*/
-	{ 0xd5e000, 0xd5e003, service_r }, 		/* service switch*/
-	{ 0xd90000, 0xd97fff, MRA32_RAM },		/* palette RAM*/
-	{ 0xda0000, 0xda1fff, K056832_ram_long_r },	/* tilemap RAM*/
-	{ 0xe60000, 0xe60fff, MRA32_RAM },
-	{ 0xe80000, 0xe8ffff, MRA32_RAM },
-	{ 0xea0000, 0xea7fff, MRA32_RAM },
-	{ 0xec0000, 0xec0003, type3_sync_r },		/* type 4 polls this too*/
-	{ 0xf00000, 0xf07fff, MRA32_RAM },
-MEMORY_END
-
-static MEMORY_WRITE32_START( type4writemem )
-	{ 0xc00000, 0xc1ffff, MWA32_RAM, &gx_workram },
-	{ 0xcc0000, 0xcc0007, type4_prot_w },
-	{ 0xd44000, 0xd4400f, konamigx_tilebank_w },
-	{ 0xd4a018, 0xd4a01b, MWA32_NOP },
-	{ 0xd4c01c, 0xd4c01f, MWA32_NOP },
-	{ 0xd50000, 0xd5007f, K055555_long_w },
-	{ 0xd20000, 0xd20fff, K053247_long_w },
-	{ 0xd21000, 0xd23fff, MWA32_RAM },
-	{ 0xd52000, 0xd5200f, sound020_w },
-	{ 0xd40000, 0xd4003f, K056832_long_w },
-	{ 0xd48000, 0xd4803f, K053246_long_w },
-	{ 0xd56000, 0xd56003, eeprom_w },
-	{ 0xd58000, 0xd58003, control_w },
-	{ 0xd80000, 0xd800ff, K054338_long_w },
-	{ 0xd90000, 0xd97fff, MWA32_RAM },
-	{ 0xda0000, 0xda1fff, K056832_ram_long_w },
-	{ 0xe00000, 0xe0001f, MWA32_RAM, (data32_t**)&K053936_1_ctrl },
-	{ 0xe20000, 0xe20003, MWA32_NOP },
-	{ 0xe40000, 0xe40003, MWA32_NOP },
-	{ 0xe60000, 0xe60fff, MWA32_RAM, (data32_t**)&K053936_1_linectrl },  /* 29C & 29G (PSAC2 line control)*/
-	{ 0xe80000, 0xe8ffff, konamigx_palette_w, &paletteram32 }, /* 11G/13G/15G (main screen palette RAM) (twice as large as reality)*/
-	{ 0xea0000, 0xea7fff, konamigx_palette2_w, &gx_subpaletteram32 }, /* 5G/7G/9G (sub screen palette RAM)*/
-	{ 0xf00000, 0xf07fff, konamigx_t4_psacmap_w, &gx_psacram },	/* PSAC2 tilemap*/
-MEMORY_END
+static ADDRESS_MAP_START( type4map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x000000, 0x01ffff) AM_READ(MRA32_ROM)		/* bios*/
+	AM_RANGE(0x200000, 0x2fffff) AM_READ(MRA32_ROM)		/* game program*/
+	AM_RANGE(0x400000, 0x5fffff) AM_READ(MRA32_ROM)		/* data ROM*/
+	AM_RANGE(0xc00000, 0xc1ffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&gx_workram)	/* work ram*/
+	AM_RANGE(0xcc0000, 0xcc0007) AM_WRITE(type4_prot_w)
+	AM_RANGE(0xd00000, 0xd01fff) AM_READ(K056832_rom_long_r)	/* tile ROM readthrough (for test menu)*/
+	AM_RANGE(0xd44000, 0xd4400f) AM_WRITE(konamigx_tilebank_w)
+	AM_RANGE(0xd4a018, 0xd4a01b) AM_WRITE(MWA32_NOP)
+	AM_RANGE(0xd4c01c, 0xd4c01f) AM_WRITE(MWA32_NOP)
+	AM_RANGE(0xd50000, 0xd5007f) AM_WRITE(K055555_long_w)
+	AM_RANGE(0xd20000, 0xd20fff) AM_READWRITE(K053247_long_r, K053247_long_w)	/* sprite RAM*/
+	AM_RANGE(0xd21000, 0xd23fff) AM_READWRITE(MRA32_RAM, MWA32_RAM)	/* additional RAM in the sprite region*/
+	AM_RANGE(0xd4a000, 0xd4bfff) AM_READ(K053246_long_r)	/* sprite ROM readthrough (for test menu)*/
+	AM_RANGE(0xd4c000, 0xd4c01f) AM_READ(ccu_r)			/* CRT control unit*/
+	AM_RANGE(0xd52000, 0xd5200f) AM_WRITE(sound020_w)
+	AM_RANGE(0xd40000, 0xd4003f) AM_WRITE(K056832_long_w)
+	AM_RANGE(0xd48000, 0xd4803f) AM_WRITE(K053246_long_w)
+	AM_RANGE(0xd52010, 0xd5201f) AM_READ(sound020_r)		/* shared RAM with sound 68000*/
+	AM_RANGE(0xd56000, 0xd56003) AM_WRITE(eeprom_w)
+	AM_RANGE(0xd58000, 0xd58003) AM_WRITE(control_w)
+	AM_RANGE(0xd5a000, 0xd5a003) AM_READ(eeprom_r)		/* EEPROM read*/
+	AM_RANGE(0xd5c000, 0xd5c003) AM_READ(players_r)		/* player 1 & 2 JAMMA inputs*/
+	AM_RANGE(0xd5e000, 0xd5e003) AM_READ(service_r) 		/* service switch*/
+	AM_RANGE(0xd80000, 0xd800ff) AM_WRITE(K054338_long_w)
+	AM_RANGE(0xd90000, 0xd97fff) AM_READWRITE(MRA32_RAM, MWA32_RAM)	/* palette RAM*/
+	AM_RANGE(0xda0000, 0xda1fff) AM_READWRITE(K056832_ram_long_r, K056832_ram_long_w)	/* tilemap RAM*/
+	AM_RANGE(0xe00000, 0xe0001f) AM_WRITE(MWA32_RAM) AM_BASE((data32_t**)&K053936_1_ctrl)
+	AM_RANGE(0xe20000, 0xe20003) AM_WRITE(MWA32_NOP)
+	AM_RANGE(0xe40000, 0xe40003) AM_WRITE(MWA32_NOP)
+	AM_RANGE(0xe60000, 0xe60fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE((data32_t**)&K053936_1_linectrl)	/* 29C & 29G (PSAC2 line control)*/
+	AM_RANGE(0xe80000, 0xe8ffff) AM_READWRITE(MRA32_RAM, konamigx_palette_w) AM_BASE(&paletteram32)	/* 11G/13G/15G (main screen palette RAM) (twice as large as reality)*/
+	AM_RANGE(0xea0000, 0xea7fff) AM_READWRITE(MRA32_RAM, konamigx_palette2_w) AM_BASE(&gx_subpaletteram32)	/* 5G/7G/9G (sub screen palette RAM)*/
+	AM_RANGE(0xec0000, 0xec0003) AM_READ(type3_sync_r)		/* type 4 polls this too*/
+	AM_RANGE(0xf00000, 0xf07fff) AM_READWRITE(MRA32_RAM, konamigx_t4_psacmap_w) AM_BASE(&gx_psacram)	/* PSAC2 tilemap*/
+ADDRESS_MAP_END
 
 /**********************************************************************************/
 /* Sound handling */
@@ -1367,28 +1320,22 @@ static WRITE16_HANDLER( sndcomm68k_w )
 }
 
 /* 68000 memory handling */
-static MEMORY_READ16_START( sndreadmem )
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x100000, 0x10ffff, MRA16_RAM },
-	{ 0x200000, 0x2004ff, dual539_r },
-	{ 0x300000, 0x300001, tms57002_data_word_r },
-	{ 0x400010, 0x40001f, sndcomm68k_r },
-	{ 0x500000, 0x500001, tms57002_status_word_r },
-MEMORY_END
 
-static MEMORY_WRITE16_START( sndwritemem )
-	{ 0x100000, 0x10ffff, MWA16_RAM, &gx_sndram },
-	{ 0x200000, 0x2004ff, dual539_w },
-	{ 0x300000, 0x300001, tms57002_data_word_w },
-	{ 0x400000, 0x40000f, sndcomm68k_w },
-	{ 0x500000, 0x500001, tms57002_control_word_w },
-	{ 0x580000, 0x580001, MWA16_NOP }, /* unknown write*/
-MEMORY_END
+static ADDRESS_MAP_START( sndmap, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READ(MRA16_ROM)
+	AM_RANGE(0x100000, 0x10ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&gx_sndram)
+	AM_RANGE(0x200000, 0x2004ff) AM_READWRITE(dual539_r, dual539_w)
+	AM_RANGE(0x300000, 0x300001) AM_READWRITE(tms57002_data_word_r, tms57002_data_word_w)
+	AM_RANGE(0x400000, 0x40000f) AM_WRITE(sndcomm68k_w)
+	AM_RANGE(0x400010, 0x40001f) AM_READ(sndcomm68k_r)
+	AM_RANGE(0x500000, 0x500001) AM_READWRITE(tms57002_status_word_r, tms57002_control_word_w)
+	AM_RANGE(0x580000, 0x580001) AM_WRITE(MWA16_NOP) /* unknown write*/
+ADDRESS_MAP_END
 
 /* 68000 timer interrupt controller */
 static INTERRUPT_GEN(gxaudio_interrupt)
 {
-	cpu_set_irq_line(1, 2, HOLD_LINE);
+	cpunum_set_input_line(1, 2, HOLD_LINE);
 }
 
 static struct K054539interface k054539_interface =
@@ -1467,7 +1414,7 @@ static struct GfxDecodeInfo gfxdecodeinfo_type34[] =
 static MACHINE_DRIVER_START( konamigx )
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("main", M68EC020, 24000000)
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(konamigx_vbinterrupt, 1)
 
 	/* note: part is a -8, crystals are 18.4 and 32.0 MHz, and
@@ -1475,7 +1422,7 @@ static MACHINE_DRIVER_START( konamigx )
 	   running at least this fast.  so the higher speed is probably a HACK... */
 	MDRV_CPU_ADD_TAG("sound", M68000, 9200000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sndreadmem,sndwritemem)
+	MDRV_CPU_PROGRAM_MAP(sndmap, 0)
 	MDRV_CPU_PERIODIC_INT(irq2_line_hold, 480)
 
 	MDRV_INTERLEAVE(32);
@@ -1528,7 +1475,7 @@ static MACHINE_DRIVER_START( opengolf )
 	MDRV_VIDEO_START(opengolf)
 
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(type1readmem, type1writemem)
+	MDRV_CPU_PROGRAM_MAP(type1map, 0)
 MACHINE_DRIVER_END
 
 static MACHINE_DRIVER_START( racinfrc )
@@ -1538,14 +1485,14 @@ static MACHINE_DRIVER_START( racinfrc )
 	MDRV_VIDEO_START(racinfrc)
 
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(type1readmem, type1writemem)
+	MDRV_CPU_PROGRAM_MAP(type1map, 0)
 MACHINE_DRIVER_END
 
 static MACHINE_DRIVER_START( gxtype3 )
 	MDRV_IMPORT_FROM(konamigx)
 
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(type3readmem, type3writemem)
+	MDRV_CPU_PROGRAM_MAP(type3map, 0)
 	MDRV_CPU_VBLANK_INT(konamigx_hbinterrupt, 262)
 
 	MDRV_VIDEO_START(konamigx_type3)
@@ -1559,7 +1506,7 @@ static MACHINE_DRIVER_START( gxtype4 )
 	MDRV_IMPORT_FROM(konamigx)
 
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(type4readmem, type4writemem)
+	MDRV_CPU_PROGRAM_MAP(type4map, 0)
 	MDRV_CPU_VBLANK_INT(konamigx_hbinterrupt, 262)
 
 	MDRV_SCREEN_SIZE(64*8, 32*8)
@@ -3298,16 +3245,32 @@ MACHINE_INIT(konamigx)
 
 	tms57002_init();
 
+	konamigx_machine_register_state();
+	state_save_register_int("KonamiGX", 0, "rdport1_3", &gx_rdport1_3);
+	state_save_register_int("KonamiGX", 0, "syncen", &gx_syncen);
+	state_save_register_int("KonamiGX", 0, "suspension_active", &suspension_active);
+	state_save_register_int("KonamiGX", 0, "init_eeprom_count", &init_eeprom_count);
+	state_save_register_int("KonamiGX", 0, "analog_prevclk", &analog_prevclk);
+	state_save_register_int("KonamiGX", 0, "analog_val", &analog_val);
+	state_save_register_int("KonamiGX", 0, "analog_latch", &analog_latch);
+	state_save_register_int("KonamiGX", 0, "analog_state", &analog_state);
+	state_save_register_int("KonamiGX", 0, "analog_cmd", &analog_cmd);
+	state_save_register_int("KonamiGX", 0, "sync_frame", &sync_frame);
+	state_save_register_int("KonamiGX", 0, "last_prot_op", &last_prot_op);
+	state_save_register_int("KonamiGX", 0, "last_prot_clk", &last_prot_clk);
+	state_save_register_UINT8("KonamiGX", 0, "esc_program", esc_program, 4096);
+
 	/* sound CPU initially disabled?*/
-	cpu_set_halt_line(1, ASSERT_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_HALT, ASSERT_LINE);
 }
 
 static UINT32 fantjour_dma[8];
 
 void fantjour_dma_install()
 {
-	install_mem_write32_handler(0, 0xdb0000, 0xdb001f, fantjour_dma_w);
+	memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0xdb0000, 0xdb001f, 0, 0, fantjour_dma_w);
 	memset(fantjour_dma, 0, sizeof(fantjour_dma));
+	state_save_register_UINT32("KonamiGX", 0, "fantjour_dma", fantjour_dma, 8);
 }
 
 
@@ -3317,15 +3280,15 @@ static data32_t readlong_a24_d32(offs_t address)
 	data32_t result;
 
 	if (!(address & 3))
-		return cpu_readmem24bedw_dword(address);
+		return program_read_dword_32be(address);
 	else if (!(address & 1))
 	{
-		result = cpu_readmem24bedw_word(address) << 16;
-		return result | cpu_readmem24bedw_word(address + 2);
+		result = program_read_word_32be(address) << 16;
+		return result | program_read_word_32be(address + 2);
 	}
-	result = cpu_readmem24bedw(address) << 24;
-	result |= cpu_readmem24bedw_word(address + 1) << 8;
-	return result | cpu_readmem24bedw(address + 3);
+	result = program_read_byte_32be(address) << 24;
+	result |= program_read_word_32be(address + 1) << 8;
+	return result | program_read_byte_32be(address + 3);
 }
 
 /* potentially misaligned 32-bit writes with a 32-bit data bus (and 24-bit address bus) */
@@ -3333,18 +3296,18 @@ static void writelong_a24_d32(offs_t address, data32_t data)
 {
 	if (!(address & 3))
 	{
-		cpu_writemem24bedw_dword(address, data);
+		program_write_dword_32be(address, data);
 		return;
 	}
 	else if (!(address & 1))
 	{
-		cpu_writemem24bedw_word(address, data >> 16);
-		cpu_writemem24bedw_word(address + 2, data);
+		program_write_word_32be(address, data >> 16);
+		program_write_word_32be(address + 2, data);
 		return;
 	}
-	cpu_writemem24bedw(address, data >> 24);
-	cpu_writemem24bedw_word(address + 1, data >> 8);
-	cpu_writemem24bedw(address + 3, data);
+	program_write_byte_32be(address, data >> 24);
+	program_write_word_32be(address + 1, data >> 8);
+	program_write_byte_32be(address + 3, data);
 }
 
 WRITE32_HANDLER(fantjour_dma_w)
@@ -3416,8 +3379,8 @@ static DRIVER_INIT(konamigx)
 			ADD_SKIPPER32(0x2010f0, 0xc00000, 0xfe, 0x13f, -1, 0xff)
 		#endif
 
-		install_mem_read32_handler(0, 0xd44000, 0xd44003,  le2_gun_H_r );
-		install_mem_read32_handler(0, 0xd44004, 0xd44007,  le2_gun_V_r );
+		memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0xd44000, 0xd44003, 0, 0,  le2_gun_H_r );
+		memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0xd44004, 0xd44007, 0, 0,  le2_gun_V_r );
 
 		snd020_hack = 1;
 		konamigx_cfgport = 13;
@@ -3552,7 +3515,7 @@ static DRIVER_INIT(konamigx)
 		snd020_hack = 2;
 		konamigx_cfgport = 8;
 		/* Winning Spike uses the type 4 Xilinx protection*/
-		install_mem_write32_handler(0, 0xcc0000, 0xcc0007, type4_prot_w );
+		memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0xcc0000, 0xcc0007, 0, 0, type4_prot_w );
 	}
 
 	else if (!strcmp(Machine->gamedrv->name, "soccerss"))
@@ -3587,14 +3550,14 @@ static DRIVER_INIT(konamigx)
 	switch (readback)
 	{
 		case BPP5:
-			install_mem_read32_handler(0, 0xd4a000, 0xd4a00f, gx5bppspr_r);
+			memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0xd4a000, 0xd4a00f, 0, 0, gx5bppspr_r);
 		break;
 
 		case BPP66:
-			install_mem_read32_handler(0, 0xd00000, 0xd01fff, K056832_6bpp_rom_long_r);
+			memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0xd00000, 0xd01fff, 0, 0, K056832_6bpp_rom_long_r);
 
 		case BPP6:
-			install_mem_read32_handler(0, 0xd4a000, 0xd4a00f, gx6bppspr_r);
+			memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0xd4a000, 0xd4a00f, 0, 0, gx6bppspr_r);
 		break;
 	}
 

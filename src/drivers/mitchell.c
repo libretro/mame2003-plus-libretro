@@ -26,8 +26,11 @@ TODO:
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "machine/eeprom.h"
+
+static void mitchell_statics_register(void);
 
 /* in machine/kabuki.c */
 void mgakuen2_decode(void);
@@ -45,21 +48,21 @@ void block_decode(void);
 VIDEO_START( pang );
 VIDEO_UPDATE( pang );
 
-WRITE_HANDLER( mgakuen_paletteram_w );
-READ_HANDLER( mgakuen_paletteram_r );
-WRITE_HANDLER( mgakuen_videoram_w );
-READ_HANDLER( mgakuen_videoram_r );
-WRITE_HANDLER( mgakuen_objram_w );
-READ_HANDLER( mgakuen_objram_r );
+WRITE8_HANDLER( mgakuen_paletteram_w );
+READ8_HANDLER( mgakuen_paletteram_r );
+WRITE8_HANDLER( mgakuen_videoram_w );
+READ8_HANDLER( mgakuen_videoram_r );
+WRITE8_HANDLER( mgakuen_objram_w );
+READ8_HANDLER( mgakuen_objram_r );
 
-WRITE_HANDLER( pang_video_bank_w );
-WRITE_HANDLER( pang_videoram_w );
-READ_HANDLER( pang_videoram_r );
-WRITE_HANDLER( pang_colorram_w );
-READ_HANDLER( pang_colorram_r );
-WRITE_HANDLER( pang_gfxctrl_w );
-WRITE_HANDLER( pang_paletteram_w );
-READ_HANDLER( pang_paletteram_r );
+WRITE8_HANDLER( pang_video_bank_w );
+WRITE8_HANDLER( pang_videoram_w );
+READ8_HANDLER( pang_videoram_r );
+WRITE8_HANDLER( pang_colorram_w );
+READ8_HANDLER( pang_colorram_r );
+WRITE8_HANDLER( pang_gfxctrl_w );
+WRITE8_HANDLER( pang_paletteram_w );
+READ8_HANDLER( pang_paletteram_r );
 
 extern unsigned char *pang_videoram;
 extern unsigned char *pang_colorram;
@@ -68,14 +71,9 @@ extern size_t pang_videoram_size;
 
 
 
-static WRITE_HANDLER( pang_bankswitch_w )
+static WRITE8_HANDLER( pang_bankswitch_w )
 {
-	int bankaddress;
-	unsigned char *RAM = memory_region(REGION_CPU1);
-
-	bankaddress = 0x10000 + (data & 0x0f) * 0x4000;
-
-	cpu_setbank(1,&RAM[bankaddress]);
+	memory_set_bank(1, data & 0x0f);
 }
 
 
@@ -123,7 +121,7 @@ static NVRAM_HANDLER( mitchell )
 	}
 }
 
-static READ_HANDLER( pang_port5_r )
+static READ8_HANDLER( pang_port5_r )
 {
 	int bit;
 	extern const struct GameDriver driver_mgakuen2;
@@ -143,17 +141,17 @@ if (Machine->gamedrv == &driver_mgakuen2)	/* hack... music doesn't work otherwis
 	return (input_port_0_r(0) & 0x76) | bit;
 }
 
-static WRITE_HANDLER( eeprom_cs_w )
+static WRITE8_HANDLER( eeprom_cs_w )
 {
 	EEPROM_set_cs_line(data ? CLEAR_LINE : ASSERT_LINE);
 }
 
-static WRITE_HANDLER( eeprom_clock_w )
+static WRITE8_HANDLER( eeprom_clock_w )
 {
 	EEPROM_set_clock_line(data ? CLEAR_LINE : ASSERT_LINE);
 }
 
-static WRITE_HANDLER( eeprom_serial_w )
+static WRITE8_HANDLER( eeprom_serial_w )
 {
 	EEPROM_write_bit(data);
 }
@@ -168,9 +166,10 @@ static WRITE_HANDLER( eeprom_serial_w )
 
 static int dial[2],dial_selected;
 
-static READ_HANDLER( block_input_r )
+static int block_input_r_dir[2];
+
+static READ8_HANDLER( block_input_r )
 {
-	static int dir[2];
 
 	if (dial_selected)
 	{
@@ -180,19 +179,19 @@ static READ_HANDLER( block_input_r )
 		if (delta & 0x80)
 		{
 			delta = (-delta) & 0xff;
-			if (dir[offset])
+			if (block_input_r_dir[offset])
 			{
 			/* don't report movement on a direction change, otherwise it will stutter */
-				dir[offset] = 0;
+				block_input_r_dir[offset] = 0;
 				delta = 0;
 			}
 		}
 		else if (delta > 0)
 		{
-			if (dir[offset] == 0)
+			if (block_input_r_dir[offset] == 0)
 			{
 			/* don't report movement on a direction change, otherwise it will stutter */
-				dir[offset] = 1;
+				block_input_r_dir[offset] = 1;
 				delta = 0;
 			}
 		}
@@ -204,13 +203,13 @@ static READ_HANDLER( block_input_r )
 		int res;
 
 		res = readinputport(2 + offset) & 0xf7;
-		if (dir[offset]) res |= 0x08;
+		if (block_input_r_dir[offset]) res |= 0x08;
 
 		return res;
 	}
 }
 
-static WRITE_HANDLER( block_dial_control_w )
+static WRITE8_HANDLER( block_dial_control_w )
 {
 	if (data == 0x08)
 	{
@@ -227,7 +226,7 @@ static WRITE_HANDLER( block_dial_control_w )
 
 static int keymatrix;
 
-static READ_HANDLER( mahjong_input_r )
+static READ8_HANDLER( mahjong_input_r )
 {
 	int i;
 
@@ -237,7 +236,7 @@ static READ_HANDLER( mahjong_input_r )
 	return 0xff;
 }
 
-static WRITE_HANDLER( mahjong_input_select_w )
+static WRITE8_HANDLER( mahjong_input_select_w )
 {
 	keymatrix = data;
 }
@@ -245,7 +244,7 @@ static WRITE_HANDLER( mahjong_input_select_w )
 
 static int input_type;
 
-static READ_HANDLER( input_r )
+static READ8_HANDLER( input_r )
 {
 	switch (input_type)
 	{
@@ -272,7 +271,7 @@ static READ_HANDLER( input_r )
 	}
 }
 
-static WRITE_HANDLER( input_w )
+static WRITE8_HANDLER( input_w )
 {
 	switch (input_type)
 	{
@@ -297,111 +296,79 @@ log_cb(RETRO_LOG_DEBUG, LOGPRE "PC %04x: write %02x to port 01\n",activecpu_get_
 
 ***************************************************************************/
 
-static MEMORY_READ_START( mgakuen_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xc000, 0xc7ff, mgakuen_paletteram_r },	/* palette RAM */
-	{ 0xc800, 0xcfff, pang_colorram_r },	/* Attribute RAM */
-	{ 0xd000, 0xdfff, mgakuen_videoram_r },	/* char RAM */
-	{ 0xe000, 0xefff, MRA_RAM },	/* Work RAM */
-	{ 0xf000, 0xffff, mgakuen_objram_r },	/* OBJ RAM */
-MEMORY_END
+static ADDRESS_MAP_START( mgakuen_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0xc000, 0xc7ff) AM_READWRITE(mgakuen_paletteram_r, mgakuen_paletteram_w)	/* palette RAM */
+	AM_RANGE(0xc800, 0xcfff) AM_READWRITE(pang_colorram_r, pang_colorram_w) AM_BASE(&pang_colorram)	/* Attribute RAM */
+	AM_RANGE(0xd000, 0xdfff) AM_READWRITE(mgakuen_videoram_r, mgakuen_videoram_w) AM_BASE(&pang_videoram) AM_SIZE(&pang_videoram_size)	/* char RAM */
+	AM_RANGE(0xe000, 0xefff) AM_READWRITE(MRA8_RAM, MWA8_RAMROM)	/* Work RAM */
+	AM_RANGE(0xf000, 0xffff) AM_READWRITE(mgakuen_objram_r, mgakuen_objram_w)	/* OBJ RAM */
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( mgakuen_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xc7ff, mgakuen_paletteram_w },
-	{ 0xc800, 0xcfff, pang_colorram_w, &pang_colorram },
-	{ 0xd000, 0xdfff, mgakuen_videoram_w, &pang_videoram, &pang_videoram_size },
-	{ 0xe000, 0xefff, MWA_RAMROM },
-	{ 0xf000, 0xffff, mgakuen_objram_w },	/* OBJ RAM */
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0xc000, 0xc7ff) AM_READWRITE(pang_paletteram_r, pang_paletteram_w)	/* Banked palette RAM */
+	AM_RANGE(0xc800, 0xcfff) AM_READWRITE(pang_colorram_r, pang_colorram_w) AM_BASE(&pang_colorram)	/* Attribute RAM */
+	AM_RANGE(0xd000, 0xdfff) AM_READWRITE(pang_videoram_r, pang_videoram_w) AM_BASE(&pang_videoram) AM_SIZE(&pang_videoram_size)	/* Banked char / OBJ RAM */
+	AM_RANGE(0xe000, 0xffff) AM_READWRITE(MRA8_RAM, MWA8_RAMROM)	/* Work RAM */
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xc000, 0xc7ff, pang_paletteram_r },	/* Banked palette RAM */
-	{ 0xc800, 0xcfff, pang_colorram_r },	/* Attribute RAM */
-	{ 0xd000, 0xdfff, pang_videoram_r },	/* Banked char / OBJ RAM */
-	{ 0xe000, 0xffff, MRA_RAM },	/* Work RAM */
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xc7ff, pang_paletteram_w },
-	{ 0xc800, 0xcfff, pang_colorram_w, &pang_colorram },
-	{ 0xd000, 0xdfff, pang_videoram_w, &pang_videoram, &pang_videoram_size },
-	{ 0xe000, 0xffff, MWA_RAMROM },
-MEMORY_END
-
-static PORT_READ_START( readport )
-	{ 0x00, 0x02, input_r },	/* Super Pang needs a kludge to initialize EEPROM.
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x02) AM_READ(input_r)	/* Super Pang needs a kludge to initialize EEPROM.
 						The Mahjong games and Block Block need special input treatment */
-	{ 0x03, 0x03, input_port_12_r },	/* mgakuen only */
-	{ 0x04, 0x04, input_port_13_r },	/* mgakuen only */
-	{ 0x05, 0x05, pang_port5_r },
-PORT_END
-
-static PORT_WRITE_START( writeport )
-	{ 0x00, 0x00, pang_gfxctrl_w },    /* Palette bank, layer enable, coin counters, more */
-	{ 0x01, 0x01, input_w },
-	{ 0x02, 0x02, pang_bankswitch_w },      /* Code bank register */
-	{ 0x03, 0x03, YM2413_data_port_0_w },
-	{ 0x04, 0x04, YM2413_register_port_0_w },
-	{ 0x05, 0x05, OKIM6295_data_0_w },
-	{ 0x06, 0x06, MWA_NOP },	/* watchdog? irq ack? */
-	{ 0x07, 0x07, pang_video_bank_w },      /* Video RAM bank register */
-	{ 0x08, 0x08, eeprom_cs_w },
-	{ 0x10, 0x10, eeprom_clock_w },
-	{ 0x18, 0x18, eeprom_serial_w },
-PORT_END
+	AM_RANGE(0x00, 0x00) AM_WRITE(pang_gfxctrl_w)    /* Palette bank, layer enable, coin counters, more */
+	AM_RANGE(0x01, 0x01) AM_WRITE(input_w)
+	AM_RANGE(0x02, 0x02) AM_WRITE(pang_bankswitch_w)      /* Code bank register */
+	AM_RANGE(0x03, 0x03) AM_READWRITE(input_port_12_r, YM2413_data_port_0_w)	/* mgakuen only */
+	AM_RANGE(0x04, 0x04) AM_READWRITE(input_port_13_r, YM2413_register_port_0_w)	/* mgakuen only */
+	AM_RANGE(0x05, 0x05) AM_READWRITE(pang_port5_r, OKIM6295_data_0_w)
+	AM_RANGE(0x06, 0x06) AM_WRITE(MWA8_NOP)	/* watchdog? irq ack? */
+	AM_RANGE(0x07, 0x07) AM_WRITE(pang_video_bank_w)      /* Video RAM bank register */
+	AM_RANGE(0x08, 0x08) AM_WRITE(eeprom_cs_w)
+	AM_RANGE(0x10, 0x10) AM_WRITE(eeprom_clock_w)
+	AM_RANGE(0x18, 0x18) AM_WRITE(eeprom_serial_w)
+ADDRESS_MAP_END
 
 /**** Monsters World ****/
 
-static WRITE_HANDLER( oki_banking_w )
+static WRITE8_HANDLER( oki_banking_w )
 {
 	OKIM6295_set_bank_base(0, 0x40000 * (data & 3));
 }
 
-static MEMORY_READ_START( mstworld_sound_readmem )
-    { 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0x9800, 0x9800, OKIM6295_status_0_r },
-	{ 0xa000, 0xa000, soundlatch_r },
-MEMORY_END
+static ADDRESS_MAP_START( mstworld_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+    AM_RANGE(0x8000, 0x87ff) AM_RAM
+	AM_RANGE(0x9000, 0x9000) AM_WRITE(oki_banking_w)
+    AM_RANGE(0x9800, 0x9800) AM_READWRITE(OKIM6295_status_0_r, OKIM6295_data_0_w)
+	AM_RANGE(0xa000, 0xa000) AM_READ(soundlatch_r)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( mstworld_sound_writemem )
-    { 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-	{ 0x9000, 0x9000, oki_banking_w },
-	{ 0x9800, 0x9800, OKIM6295_data_0_w },
-MEMORY_END
-
-static WRITE_HANDLER(mstworld_sound_w)
+static WRITE8_HANDLER(mstworld_sound_w)
 {
 	soundlatch_w(0,data);
-	cpu_set_irq_line(1,0,HOLD_LINE);
+	cpunum_set_input_line(1,0,HOLD_LINE);
 }
 
-extern WRITE_HANDLER( mstworld_gfxctrl_w );
-extern WRITE_HANDLER( mstworld_video_bank_w );
+extern WRITE8_HANDLER( mstworld_gfxctrl_w );
+extern WRITE8_HANDLER( mstworld_video_bank_w );
 
-static PORT_READ_START( mstworld_readport )
-    { 0x00, 0x00, input_port_1_r },	/* coins */
-	{ 0x01, 0x01, input_port_2_r },	/* p1 */
-	{ 0x02, 0x02, input_port_3_r },	/* p2 */
-	{ 0x03, 0x03, input_port_4_r },	/* dips? */
-	{ 0x04, 0x04, input_port_5_r },	/* dips? */
-	{ 0x05, 0x05, input_port_0_r },   /* special? */
-	{ 0x06, 0x06, input_port_6_r },   /* dips? */
-PORT_END
-
-static PORT_WRITE_START( mstworld_writeport )
-    { 0x00, 0x00, mstworld_gfxctrl_w },    /* Palette bank, layer enable, coin counters, more */
-	{ 0x02, 0x02, pang_bankswitch_w },      /* Code bank register */
-	{ 0x03, 0x03, mstworld_sound_w },      /* write to sound cpu */
-	{ 0x06, 0x06, MWA_NOP },	/* watchdog? irq ack? */
-	{ 0x07, 0x07, mstworld_video_bank_w },     /* Video RAM bank register */
-PORT_END
+static ADDRESS_MAP_START( mstworld_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+    AM_RANGE(0x00, 0x00) AM_READWRITE(input_port_1_r, mstworld_gfxctrl_w)	/* coins */ /* Palette bank, layer enable, coin counters, more */
+	AM_RANGE(0x01, 0x01) AM_READ(input_port_2_r)	/* p1 */
+    AM_RANGE(0x02, 0x02) AM_READWRITE(input_port_3_r, pang_bankswitch_w)	/* p2 */ /* Code bank register */
+    AM_RANGE(0x03, 0x03) AM_READWRITE(input_port_4_r, mstworld_sound_w)	/* dips? */ /* write to sound cpu */
+	AM_RANGE(0x04, 0x04) AM_READ(input_port_5_r)	/* dips? */
+	AM_RANGE(0x05, 0x05) AM_READ(input_port_0_r)   /* special? */
+    AM_RANGE(0x06, 0x06) AM_READWRITE(input_port_6_r, MWA8_NOP)	/* dips? */ /* watchdog? irq ack? */
+	AM_RANGE(0x07, 0x07) AM_WRITE(mstworld_video_bank_w)     /* Video RAM bank register */
+ADDRESS_MAP_END
 
 INPUT_PORTS_START( mgakuen )
 	PORT_START      /* DSW */
@@ -1210,8 +1177,8 @@ static MACHINE_DRIVER_START( mgakuen )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 6000000)	/* ??? */
-	MDRV_CPU_MEMORY(mgakuen_readmem,mgakuen_writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(mgakuen_map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,2)	/* ??? one extra irq seems to be needed for music (see input5_r) */
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -1237,8 +1204,8 @@ static MACHINE_DRIVER_START( pang )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 8000000)	/* Super Pang says 8MHZ ORIGINAL BOARD */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,2)	/* ??? one extra irq seems to be needed for music (see input5_r) */
 
 	MDRV_FRAMES_PER_SECOND(57.42)
@@ -1266,8 +1233,8 @@ static MACHINE_DRIVER_START( marukin )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 8000000)	/* Super Pang says 8MHZ ORIGINAL BOARD */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,2)	/* ??? one extra irq seems to be needed for music (see input5_r) */
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -1297,13 +1264,13 @@ static MACHINE_DRIVER_START( mstworld )
       the interrupt handling (and probably various irq flags / vbl flags handling etc.) is
       more likely wrong.. the game appears to run too fast anyway .. */
 	MDRV_CPU_ADD(Z80, 6000000*4)
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(mstworld_readport,mstworld_writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(mstworld_portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80,6000000)		 /* 6 MHz? */
 	/* audio CPU */
-	MDRV_CPU_MEMORY(mstworld_sound_readmem,mstworld_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(mstworld_sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -1987,3 +1954,22 @@ GAME( 1991, block,    0,        pang,    blockj,   block,    ROT270, "Capcom", "
 GAME( 1991, blocka,   block,    pang,    block,    block,    ROT270, "Capcom", "Block Block (World 910910)" )
 GAME( 1991, blockj,   block,    pang,    block,    block,    ROT270, "Capcom", "Block Block (Japan 910910)" )
 GAME( 1991, blockbl,  block,    pang,    block,    blockbl,  ROT270, "bootleg", "Block Block (bootleg)" )
+
+
+static void mitchell_statics_register(void)
+{
+	state_save_register_INT32("mitchell", 0, "block_input_r_dir", (INT32 *)&block_input_r_dir[0], (2));
+}
+
+
+void mitchell_driver_register_state(void)
+{
+	int entries = (memory_region_length(REGION_CPU1) - 0x10000) / 0x4000;
+
+	memory_configure_bank(1, 0, (entries > 16) ? 16 : entries, memory_region(REGION_CPU1) + 0x10000, 0x4000);
+	state_save_register_int("mitchell", 0, "init_eeprom_count", &init_eeprom_count);
+	state_save_register_INT32("mitchell", 0, "dial", (INT32 *)dial, 2);
+	state_save_register_int("mitchell", 0, "dial_selected", &dial_selected);
+	state_save_register_int("mitchell", 0, "keymatrix", &keymatrix);
+	mitchell_statics_register();
+}

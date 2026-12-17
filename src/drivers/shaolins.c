@@ -12,11 +12,11 @@ driver by Allard Van Der Bas
 
 UINT8 shaolins_nmi_enable;
 
-extern WRITE_HANDLER( shaolins_videoram_w );
-extern WRITE_HANDLER( shaolins_colorram_w );
-extern WRITE_HANDLER( shaolins_palettebank_w );
-extern WRITE_HANDLER( shaolins_scroll_w );
-extern WRITE_HANDLER( shaolins_nmi_w );
+extern WRITE8_HANDLER( shaolins_videoram_w );
+extern WRITE8_HANDLER( shaolins_colorram_w );
+extern WRITE8_HANDLER( shaolins_palettebank_w );
+extern WRITE8_HANDLER( shaolins_scroll_w );
+extern WRITE8_HANDLER( shaolins_nmi_w );
 
 extern PALETTE_INIT( shaolins );
 extern VIDEO_START( shaolins );
@@ -25,47 +25,43 @@ extern VIDEO_UPDATE( shaolins );
 
 INTERRUPT_GEN( shaolins_interrupt )
 {
-	if (cpu_getiloops() == 0) cpu_set_irq_line(0, 0, HOLD_LINE);
+	if (cpu_getiloops() == 0) cpunum_set_input_line(0, 0, HOLD_LINE);
 	else if (cpu_getiloops() % 2)
 	{
-		if (shaolins_nmi_enable & 0x02) cpu_set_irq_line(0, IRQ_LINE_NMI, PULSE_LINE);
+		if (shaolins_nmi_enable & 0x02) cpunum_set_input_line(0, INPUT_LINE_NMI, PULSE_LINE);
 	}
 }
 
 
 
-static MEMORY_READ_START( readmem )
-	{ 0x0500, 0x0500, input_port_3_r },	/* Dipswitch settings */
-	{ 0x0600, 0x0600, input_port_4_r },	/* Dipswitch settings */
-	{ 0x0700, 0x0700, input_port_0_r },	/* coins + service */
-	{ 0x0701, 0x0701, input_port_1_r },	/* player 1 controls */
-	{ 0x0702, 0x0702, input_port_2_r },	/* player 2 controls */
-	{ 0x0703, 0x0703, input_port_5_r },	/* selftest */
-	{ 0x2800, 0x2bff, MRA_RAM },	/* RAM BANK 2 */
-	{ 0x3000, 0x33ff, MRA_RAM },	/* RAM BANK 1 */
-	{ 0x3800, 0x3fff, MRA_RAM },	/* video RAM */
-	{ 0x4000, 0x5fff, MRA_ROM },    /* Machine checks for extra rom */
-	{ 0x6000, 0xffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x0000, shaolins_nmi_w },	/* bit 0 = flip screen, bit 1 = nmi enable, bit 2 = ? */
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0000) AM_WRITE(shaolins_nmi_w)	/* bit 0 = flip screen, bit 1 = nmi enable, bit 2 = ? */
 										/* bit 3, bit 4 = coin counters */
-	{ 0x0100, 0x0100, watchdog_reset_w },
-	{ 0x0300, 0x0300, SN76496_0_w }, 	/* trigger chip to read from latch. The program always */
-	{ 0x0400, 0x0400, SN76496_1_w }, 	/* writes the same number as the latch, so we don't */
+	AM_RANGE(0x0100, 0x0100) AM_WRITE(watchdog_reset_w)
+	AM_RANGE(0x0300, 0x0300) AM_WRITE(SN76496_0_w) 	/* trigger chip to read from latch. The program always */
+	AM_RANGE(0x0400, 0x0400) AM_WRITE(SN76496_1_w) 	/* writes the same number as the latch, so we don't */
+	AM_RANGE(0x0500, 0x0500) AM_READ(input_port_3_r)	/* Dipswitch settings */
+	AM_RANGE(0x0600, 0x0600) AM_READ(input_port_4_r)	/* Dipswitch settings */
+	AM_RANGE(0x0700, 0x0700) AM_READ(input_port_0_r)	/* coins + service */
+	AM_RANGE(0x0701, 0x0701) AM_READ(input_port_1_r)	/* player 1 controls */
+	AM_RANGE(0x0702, 0x0702) AM_READ(input_port_2_r)	/* player 2 controls */
+	AM_RANGE(0x0703, 0x0703) AM_READ(input_port_5_r)	/* selftest */
 										/* bother emulating them. */
-	{ 0x0800, 0x0800, MWA_NOP },	/* latch for 76496 #0 */
-	{ 0x1000, 0x1000, MWA_NOP },	/* latch for 76496 #1 */
-	{ 0x1800, 0x1800, shaolins_palettebank_w },
-	{ 0x2000, 0x2000, shaolins_scroll_w },
-	{ 0x2800, 0x2bff, MWA_RAM },	/* RAM BANK 2 */
-	{ 0x3000, 0x30ff, MWA_RAM },	/* RAM BANK 1 */
-	{ 0x3100, 0x33ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0x3800, 0x3bff, shaolins_colorram_w, &colorram },
-	{ 0x3c00, 0x3fff, shaolins_videoram_w, &videoram },
-	{ 0x6000, 0xffff, MWA_ROM },
-MEMORY_END
+	AM_RANGE(0x0800, 0x0800) AM_WRITE(MWA8_NOP)	/* latch for 76496 #0 */
+	AM_RANGE(0x1000, 0x1000) AM_WRITE(MWA8_NOP)	/* latch for 76496 #1 */
+	AM_RANGE(0x1800, 0x1800) AM_WRITE(shaolins_palettebank_w)
+	AM_RANGE(0x2000, 0x2000) AM_WRITE(shaolins_scroll_w)
+	AM_RANGE(0x2800, 0x2bff) AM_RAM	/* RAM BANK 2 */
+	AM_RANGE(0x3000, 0x33ff) AM_READ(MRA8_RAM)	/* RAM BANK 1 */
+	AM_RANGE(0x3000, 0x30ff) AM_WRITE(MWA8_RAM)	/* RAM BANK 1 */
+	AM_RANGE(0x3100, 0x33ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x3800, 0x3fff) AM_READ(MRA8_RAM)	/* video RAM */
+	AM_RANGE(0x3800, 0x3bff) AM_WRITE(shaolins_colorram_w) AM_BASE(&colorram)
+	AM_RANGE(0x3c00, 0x3fff) AM_WRITE(shaolins_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0x4000, 0x5fff) AM_READ(MRA8_ROM)    /* Machine checks for extra rom */
+	AM_RANGE(0x6000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x0000, 0x04ff) AM_ROM
+ADDRESS_MAP_END
 
 
 
@@ -229,7 +225,7 @@ static MACHINE_DRIVER_START( shaolins )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6809, 1250000)        /* 1.25 MHz */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(shaolins_interrupt,16)	/* 1 IRQ + 8 NMI */
 
 	MDRV_FRAMES_PER_SECOND(60)

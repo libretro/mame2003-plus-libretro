@@ -15,38 +15,28 @@
 extern UINT8 *videoram;
 INTERRUPT_GEN( beezer_interrupt );
 VIDEO_UPDATE( beezer );
-WRITE_HANDLER( beezer_ram_w );
+WRITE8_HANDLER( beezer_ram_w );
 
 /* from machine/beezer.c */
 DRIVER_INIT( beezer );
-WRITE_HANDLER( beezer_bankswitch_w );
+WRITE8_HANDLER( beezer_bankswitch_w );
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0xbfff, MRA_RAM },
-	{ 0xc000, 0xcfff, MRA_BANK1 },
-	{ 0xd000, 0xffff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_RAM, beezer_ram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0xc000, 0xcfff) AM_READWRITE(MRA8_BANK1, MWA8_BANK1)
+	AM_RANGE(0xd000, 0xffff) AM_READWRITE(MRA8_ROM, beezer_bankswitch_w)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0xbfff, beezer_ram_w, &videoram, &videoram_size },
-	{ 0xc000, 0xcfff, MWA_BANK1 },
-	{ 0xd000, 0xffff, beezer_bankswitch_w },
-MEMORY_END
-
-static MEMORY_READ_START( readmem_sound )
-	{ 0x0000, 0x07ff, MRA_RAM },
+static ADDRESS_MAP_START( map_sound, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x07ff) AM_RAM
 /*	{ 0x1000, 0x10ff, beezer_6840_r },*/
-	{ 0x1800, 0x18ff, via_1_r },
-	{ 0xe000, 0xffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem_sound )
-	{ 0x0000, 0x07ff, MWA_RAM },
 /*	{ 0x1000, 0x10ff, beezer_6840_w },*/
-	{ 0x1800, 0x18ff, via_1_w },
+	AM_RANGE(0x1800, 0x18ff) AM_READWRITE(via_1_r, via_1_w)
 /*	{ 0x8000, 0x9fff, beezer_dac_w },*/
-	{ 0xe000, 0xffff, MWA_ROM },
-MEMORY_END
+	AM_RANGE(0xe000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x0800, 0x17ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x1900, 0xdfff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
 
@@ -99,11 +89,11 @@ static MACHINE_DRIVER_START( beezer )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6809, 1000000)        /* 1 MHz */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(beezer_interrupt,128)
 
 	MDRV_CPU_ADD(M6809, 1000000)        /* 1 MHz */
-	MDRV_CPU_MEMORY(readmem_sound,writemem_sound)
+	MDRV_CPU_PROGRAM_MAP(map_sound, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)

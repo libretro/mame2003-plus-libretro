@@ -6,6 +6,7 @@
 
 ***************************************************************************/
 #include "driver.h"
+#include "state.h"
 
 
 UINT8 *beg_spriteram1;
@@ -20,7 +21,7 @@ static UINT8 *vidram;
 
 static struct mame_bitmap *tmp_bitmap[4];
 
-WRITE_HANDLER(beg_palette_w)
+WRITE8_HANDLER(beg_palette_w)
 {
 	int color;
 
@@ -29,7 +30,7 @@ WRITE_HANDLER(beg_palette_w)
 	palette_set_color(offset&0x3ff, color&0xf0, (color&0xf)<<4, (color&0xf00)>>4);
 }
 
-WRITE_HANDLER( beg_gfxcontrol_w )
+WRITE8_HANDLER( beg_gfxcontrol_w )
 {
 /* bits used: 0,1,2,3
  0 and 2 select plane,
@@ -39,12 +40,12 @@ WRITE_HANDLER( beg_gfxcontrol_w )
 	plane_visible =((data & 8)>>2) | ((data&2)>>1);
 }
 
-WRITE_HANDLER( bigevglf_vidram_addr_w )
+WRITE8_HANDLER( bigevglf_vidram_addr_w )
 {
 	vidram_bank = (data & 0xff) * 0x100;
 }
 
-WRITE_HANDLER( bigevglf_vidram_w )
+WRITE8_HANDLER( bigevglf_vidram_w )
 {
 	UINT32 x,y,o;
 	o = vidram_bank + offset;
@@ -54,7 +55,7 @@ WRITE_HANDLER( bigevglf_vidram_w )
 	plot_pixel(tmp_bitmap[plane_selected],x,y,data );
 }
 
-READ_HANDLER( bigevglf_vidram_r )
+READ8_HANDLER( bigevglf_vidram_r )
 {
 	return vidram[ 0x10000 * plane_selected + vidram_bank + offset];
 }
@@ -66,6 +67,17 @@ VIDEO_START( bigevglf )
 	tmp_bitmap[2] = auto_bitmap_alloc(Machine->drv->screen_width,Machine->drv->screen_height);
 	tmp_bitmap[3] = auto_bitmap_alloc(Machine->drv->screen_width,Machine->drv->screen_height);
 	vidram = auto_malloc(0x100*0x100 * 4);
+	if (!vidram || !tmp_bitmap[0] || !tmp_bitmap[1] || !tmp_bitmap[2] || !tmp_bitmap[3])
+		return 1;
+
+	state_save_register_UINT8("bigevglf", 0, "vidram", vidram, 0x100*0x100 * 4);
+	state_save_register_bitmap("bigevglf", 0, "tmp_bitmap0", tmp_bitmap[0]);
+	state_save_register_bitmap("bigevglf", 0, "tmp_bitmap1", tmp_bitmap[1]);
+	state_save_register_bitmap("bigevglf", 0, "tmp_bitmap2", tmp_bitmap[2]);
+	state_save_register_bitmap("bigevglf", 0, "tmp_bitmap3", tmp_bitmap[3]);
+	state_save_register_UINT32("bigevglf", 0, "vidram_bank", &vidram_bank, 1);
+	state_save_register_UINT32("bigevglf", 0, "plane_selected", &plane_selected, 1);
+	state_save_register_UINT32("bigevglf", 0, "plane_visible", &plane_visible, 1);
 	return 0;
 }
 

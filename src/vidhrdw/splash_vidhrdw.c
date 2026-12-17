@@ -7,6 +7,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "tilemap.h"
 #include "vidhrdw/generic.h"
 
@@ -120,6 +121,8 @@ WRITE16_HANDLER( splash_pixelram_w )
 
 ***************************************************************************/
 
+void splash_driver_register_state(void);
+
 VIDEO_START( splash )
 {
 	screen[0] = tilemap_create(get_tile_info_splash_screen0,tilemap_scan_rows,TILEMAP_TRANSPARENT, 8, 8,64,32);
@@ -133,6 +136,9 @@ VIDEO_START( splash )
 	tilemap_set_transparent_pen(screen[1],0);
 
 	tilemap_set_scrollx(screen[0], 0, 4);
+
+	state_save_register_bitmap("splash", 0, "screen2", screen2);
+	splash_driver_register_state();
 
 	return 0;
 }

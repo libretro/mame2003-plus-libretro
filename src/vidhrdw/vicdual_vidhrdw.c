@@ -7,6 +7,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 
@@ -103,7 +104,7 @@ PALETTE_INIT( vicdual )
 
 
 
-WRITE_HANDLER( vicdual_characterram_w )
+WRITE8_HANDLER( vicdual_characterram_w )
 {
 	if (vicdual_characterram[offset] != data)
 	{
@@ -113,12 +114,12 @@ WRITE_HANDLER( vicdual_characterram_w )
 	}
 }
 
-READ_HANDLER( vicdual_characterram_r )
+READ8_HANDLER( vicdual_characterram_r )
 {
 	return vicdual_characterram[offset];
 }
 
-WRITE_HANDLER( vicdual_palette_bank_w )
+WRITE8_HANDLER( vicdual_palette_bank_w )
 {
 	if (palette_bank != (data & 3))
 	{
@@ -136,6 +137,23 @@ WRITE_HANDLER( vicdual_palette_bank_w )
   the main emulation engine.
 
 ***************************************************************************/
+void vicdual_driver_register_state(void);
+
+static void vicdual_video_postload(void)
+{
+	memset(dirtycharacter, 1, sizeof(dirtycharacter));
+}
+
+VIDEO_START( vicdual )
+{
+	if (video_start_generic())
+		return 1;
+	state_save_register_int("vicdual", 0, "palette_bank", &palette_bank);
+	state_save_register_func_postload(vicdual_video_postload);
+	vicdual_driver_register_state();
+	return 0;
+}
+
 VIDEO_UPDATE( vicdual )
 {
 	int offs;

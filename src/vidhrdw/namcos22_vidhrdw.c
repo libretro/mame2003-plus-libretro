@@ -546,7 +546,7 @@ static int zclip_if_less(int numverts, const vertex_t *v, vertex_t *outv, int pa
 #define RGB_G(c)	(((c) >> 8) & 0xff)
 #define RGB_B(c)	((c) & 0xff)
 
-static INLINE int clamp255(int v)
+INLINE int clamp255(int v)
 {
 	return (v < 0) ? 0 : (v > 255) ? 255 : v;
 }
@@ -2065,7 +2065,7 @@ static void posirq_callback(int param)
 	{
 		namcos22_irq_state |= (1 << line);
 		if (namcos22_syscontrol[line] & 7)
-			cpu_set_irq_line(0, namcos22_syscontrol[line] & 7, ASSERT_LINE);
+			cpunum_set_input_line(0, namcos22_syscontrol[line] & 7, ASSERT_LINE);
 	}
 	posirq_update();
 }
@@ -2591,6 +2591,15 @@ void namcos22_video_reset(void)
 	posirq_update();
 }
 
+static void namcos22_video_postload(void)
+{
+	int bank;
+	memset(dirtypal, 1, 0x8000 / 4);
+	for (bank = 0; bank < 4; bank++)
+		if (recalc_czram[bank])
+			cz_was_written[bank] = 1;
+}
+
 static int namcos22_common_video_start(void)
 {
 	const UINT8 *tmap = memory_region(REGION_GFX3);
@@ -2662,6 +2671,7 @@ static int namcos22_common_video_start(void)
 	posirq_timer = timer_alloc(posirq_callback);
 
 	state_save_register_UINT8("namcos22v", 0, "dirtypal", dirtypal, 0x8000 / 4);
+	state_save_register_func_postload(namcos22_video_postload);
 	state_save_register_UINT16("namcos22v", 0, "tilemapattr", tilemapattr, 8);
 	state_save_register_UINT16("namcos22v", 0, "rowscroll", rowscroll, 480);
 	state_save_register_UINT16("namcos22v", 0, "lastrow", &lastrow, 1);

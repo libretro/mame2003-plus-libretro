@@ -19,31 +19,17 @@
 
 
 
-/* Functions: one set per variant, the core is shared */
-#define HYPERSTONE_DECLARE(name) \
-extern void name##_init(void); \
-extern void name##_reset(void *param); \
-extern void name##_exit(void); \
-extern int name##_execute(int cycles); \
-extern unsigned name##_get_context(void *regs); \
-extern void name##_set_context(void *regs); \
-extern unsigned name##_get_reg(int regnum); \
-extern void name##_set_reg(int regnum, unsigned val); \
-extern void name##_set_irq_line(int irqline, int state); \
-extern void name##_set_irq_callback(int (*callback)(int irqline)); \
-extern const char *name##_info(void *context, int regnum); \
-extern unsigned name##_dasm(char *buffer, unsigned pc);
-
-HYPERSTONE_DECLARE(e116t)
-HYPERSTONE_DECLARE(gms30c2116)
-HYPERSTONE_DECLARE(e132t)
-HYPERSTONE_DECLARE(e132n)
-HYPERSTONE_DECLARE(e132xn)
-HYPERSTONE_DECLARE(e132xt)
-HYPERSTONE_DECLARE(e116xt)
-HYPERSTONE_DECLARE(gms30c2132)
-HYPERSTONE_DECLARE(gms30c2232)
-HYPERSTONE_DECLARE(e132xs)
+union cpuinfo;
+void e116t_get_info(UINT32 state, union cpuinfo *info);
+void gms30c2116_get_info(UINT32 state, union cpuinfo *info);
+void e132t_get_info(UINT32 state, union cpuinfo *info);
+void e132n_get_info(UINT32 state, union cpuinfo *info);
+void e132xn_get_info(UINT32 state, union cpuinfo *info);
+void e132xt_get_info(UINT32 state, union cpuinfo *info);
+void e116xt_get_info(UINT32 state, union cpuinfo *info);
+void gms30c2132_get_info(UINT32 state, union cpuinfo *info);
+void gms30c2232_get_info(UINT32 state, union cpuinfo *info);
+void e132xs_get_info(UINT32 state, union cpuinfo *info);
 
 extern int hyperstone_ICount;
 

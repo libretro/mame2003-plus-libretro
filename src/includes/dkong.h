@@ -49,14 +49,15 @@ extern void set_var(void);
 static void scanline_callback(int scanline);
 
 
-extern WRITE_HANDLER( radarscp_grid_enable_w );
-extern WRITE_HANDLER( radarscp_grid_color_w );
-extern WRITE_HANDLER( dkong_flipscreen_w );
-extern WRITE_HANDLER( dkongjr_gfxbank_w );
-extern WRITE_HANDLER( dkong3_gfxbank_w );
-extern WRITE_HANDLER( dkong_palettebank_w );
+extern WRITE8_HANDLER( radarscp_grid_enable_w );
+extern WRITE8_HANDLER( radarscp_grid_color_w );
+extern WRITE8_HANDLER( dkong_flipscreen_w );
+extern WRITE8_HANDLER( dkongjr_gfxbank_w );
+extern WRITE8_HANDLER( dkong3_gfxbank_w );
+extern WRITE8_HANDLER( dkong_palettebank_w );
+extern WRITE8_HANDLER( dkong_spritebank_w );
 
-extern WRITE_HANDLER( dkong_videoram_w );
+extern WRITE8_HANDLER( dkong_videoram_w );
 
 extern PALETTE_INIT( dkong );
 extern PALETTE_INIT( dkong3 );
@@ -68,14 +69,14 @@ extern VIDEO_UPDATE( dkong );
 extern VIDEO_UPDATE( pestplce );
 extern VIDEO_UPDATE( spclforc );
 
-extern WRITE_HANDLER( dkong_sh_w );
-extern WRITE_HANDLER( dkongjr_sh_death_w );
-extern WRITE_HANDLER( dkongjr_sh_drop_w );
-extern WRITE_HANDLER( dkongjr_sh_roar_w );
-extern WRITE_HANDLER( dkongjr_sh_jump_w );
-extern WRITE_HANDLER( dkongjr_sh_walk_w );
-extern WRITE_HANDLER( dkongjr_sh_climb_w );
-extern WRITE_HANDLER( dkongjr_sh_land_w );
-extern WRITE_HANDLER( dkongjr_sh_snapjaw_w );
+extern WRITE8_HANDLER( dkong_sh_w );
+extern WRITE8_HANDLER( dkongjr_sh_death_w );
+extern WRITE8_HANDLER( dkongjr_sh_drop_w );
+extern WRITE8_HANDLER( dkongjr_sh_roar_w );
+extern WRITE8_HANDLER( dkongjr_sh_jump_w );
+extern WRITE8_HANDLER( dkongjr_sh_walk_w );
+extern WRITE8_HANDLER( dkongjr_sh_climb_w );
+extern WRITE8_HANDLER( dkongjr_sh_land_w );
+extern WRITE8_HANDLER( dkongjr_sh_snapjaw_w );
 
-extern WRITE_HANDLER( dkong_sh1_w );
+extern WRITE8_HANDLER( dkong_sh1_w );

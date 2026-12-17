@@ -96,7 +96,7 @@ void vector_register_aux_renderer(int (*aux_renderer)(point *start, int num_poin
  * can be be replaced by an assembly routine in osd_cpu.h
  */
 #ifndef vec_mult
-static INLINE int vec_mult(int parm1, int parm2)
+INLINE int vec_mult(int parm1, int parm2)
 {
 	int temp,result;
 
@@ -117,7 +117,7 @@ static INLINE int vec_mult(int parm1, int parm2)
 
 /* can be be replaced by an assembly routine in osd_cpu.h */
 #ifndef vec_div
-static INLINE int vec_div(int parm1, int parm2)
+INLINE int vec_div(int parm1, int parm2)
 {
 	if( (parm2>>12) )
 	{

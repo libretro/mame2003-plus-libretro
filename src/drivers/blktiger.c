@@ -14,22 +14,23 @@ Notes:
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "cpu/z80/z80.h"
 
 
 extern unsigned char *blktiger_txvideoram;
 
-WRITE_HANDLER( blktiger_screen_layout_w );
+WRITE8_HANDLER( blktiger_screen_layout_w );
 
-READ_HANDLER( blktiger_bgvideoram_r );
-WRITE_HANDLER( blktiger_bgvideoram_w );
-WRITE_HANDLER( blktiger_txvideoram_w );
-WRITE_HANDLER( blktiger_video_control_w );
-WRITE_HANDLER( blktiger_video_enable_w );
-WRITE_HANDLER( blktiger_bgvideoram_bank_w );
-WRITE_HANDLER( blktiger_scrollx_w );
-WRITE_HANDLER( blktiger_scrolly_w );
+READ8_HANDLER( blktiger_bgvideoram_r );
+WRITE8_HANDLER( blktiger_bgvideoram_w );
+WRITE8_HANDLER( blktiger_txvideoram_w );
+WRITE8_HANDLER( blktiger_video_control_w );
+WRITE8_HANDLER( blktiger_video_enable_w );
+WRITE8_HANDLER( blktiger_bgvideoram_bank_w );
+WRITE8_HANDLER( blktiger_scrollx_w );
+WRITE8_HANDLER( blktiger_scrolly_w );
 
 VIDEO_START( blktiger );
 VIDEO_UPDATE( blktiger );
@@ -39,24 +40,24 @@ VIDEO_EOF( blktiger );
 
 /* this is a protection check. The game crashes (thru a jump to 0x8000) */
 /* if a read from this address doesn't return the value it expects. */
-static READ_HANDLER( blktiger_protection_r )
+static READ8_HANDLER( blktiger_protection_r )
 {
 	int data = activecpu_get_reg(Z80_DE) >> 8;
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "protection read, PC: %04x Result:%02x\n",activecpu_get_pc(),data);
 	return data;
 }
 
-static WRITE_HANDLER( blktiger_bankswitch_w )
+static WRITE8_HANDLER( blktiger_bankswitch_w )
 {
-	int bankaddress;
-	unsigned char *rom = memory_region(REGION_CPU1);
-
-
-	bankaddress = 0x10000 + (data & 0x0f) * 0x4000;
-	cpu_setbank(1,&rom[bankaddress]);
+	memory_set_bank(1, data & 0x0f);
 }
 
-static WRITE_HANDLER( blktiger_coinlockout_w )
+static MACHINE_INIT( blktiger )
+{
+	memory_configure_bank(1, 0, 16, memory_region(REGION_CPU1) + 0x10000, 0x4000);
+}
+
+static WRITE8_HANDLER( blktiger_coinlockout_w )
 {
 	coin_lockout_w(0,~data & 0x01);
 	coin_lockout_w(1,~data & 0x02);
@@ -64,66 +65,46 @@ static WRITE_HANDLER( blktiger_coinlockout_w )
 
 
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xc000, 0xcfff, blktiger_bgvideoram_r },
-	{ 0xd000, 0xffff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0xc000, 0xcfff) AM_READWRITE(blktiger_bgvideoram_r, blktiger_bgvideoram_w)
+	AM_RANGE(0xd000, 0xffff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xd000, 0xd7ff) AM_WRITE(blktiger_txvideoram_w) AM_BASE(&blktiger_txvideoram)
+	AM_RANGE(0xd800, 0xdbff) AM_WRITE(paletteram_xxxxBBBBRRRRGGGG_split1_w) AM_BASE(&paletteram)
+	AM_RANGE(0xdc00, 0xdfff) AM_WRITE(paletteram_xxxxBBBBRRRRGGGG_split2_w) AM_BASE(&paletteram_2)
+	AM_RANGE(0xe000, 0xfdff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xfe00, 0xffff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xcfff, blktiger_bgvideoram_w },
-	{ 0xd000, 0xd7ff, blktiger_txvideoram_w, &blktiger_txvideoram },
-	{ 0xd800, 0xdbff, paletteram_xxxxBBBBRRRRGGGG_split1_w, &paletteram },
-	{ 0xdc00, 0xdfff, paletteram_xxxxBBBBRRRRGGGG_split2_w, &paletteram_2 },
-	{ 0xe000, 0xfdff, MWA_RAM },
-	{ 0xfe00, 0xffff, MWA_RAM, &spriteram, &spriteram_size },
-MEMORY_END
-
-static PORT_READ_START( readport )
-	{ 0x00, 0x00, input_port_0_r },
-	{ 0x01, 0x01, input_port_1_r },
-	{ 0x02, 0x02, input_port_2_r },
-	{ 0x03, 0x03, input_port_3_r },
-	{ 0x04, 0x04, input_port_4_r },
-	{ 0x05, 0x05, input_port_5_r },
-	{ 0x07, 0x07, blktiger_protection_r },
-PORT_END
-
-static PORT_WRITE_START( writeport )
-	{ 0x00, 0x00, soundlatch_w },
-	{ 0x01, 0x01, blktiger_bankswitch_w },
-	{ 0x03, 0x03, blktiger_coinlockout_w },
-	{ 0x04, 0x04, blktiger_video_control_w },
-	{ 0x06, 0x06, watchdog_reset_w },
-	{ 0x07, 0x07, IOWP_NOP }, /* Software protection (7) */
-	{ 0x08, 0x09, blktiger_scrollx_w },
-	{ 0x0a, 0x0b, blktiger_scrolly_w },
-	{ 0x0c, 0x0c, blktiger_video_enable_w },
-	{ 0x0d, 0x0d, blktiger_bgvideoram_bank_w },
-	{ 0x0e, 0x0e, blktiger_screen_layout_w },
-PORT_END
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READWRITE(input_port_0_r, soundlatch_w)
+	AM_RANGE(0x01, 0x01) AM_READWRITE(input_port_1_r, blktiger_bankswitch_w)
+	AM_RANGE(0x02, 0x02) AM_READ(input_port_2_r)
+	AM_RANGE(0x03, 0x03) AM_READWRITE(input_port_3_r, blktiger_coinlockout_w)
+	AM_RANGE(0x04, 0x04) AM_READWRITE(input_port_4_r, blktiger_video_control_w)
+	AM_RANGE(0x05, 0x05) AM_READ(input_port_5_r)
+	AM_RANGE(0x06, 0x06) AM_WRITE(watchdog_reset_w)
+	AM_RANGE(0x07, 0x07) AM_READWRITE(blktiger_protection_r, MWA8_NOP)	/* Software protection (7) */
+	AM_RANGE(0x08, 0x09) AM_WRITE(blktiger_scrollx_w)
+	AM_RANGE(0x0a, 0x0b) AM_WRITE(blktiger_scrolly_w)
+	AM_RANGE(0x0c, 0x0c) AM_WRITE(blktiger_video_enable_w)
+	AM_RANGE(0x0d, 0x0d) AM_WRITE(blktiger_bgvideoram_bank_w)
+	AM_RANGE(0x0e, 0x0e) AM_WRITE(blktiger_screen_layout_w)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0xc000, 0xc7ff, MRA_RAM },
-	{ 0xc800, 0xc800, soundlatch_r },
-	{ 0xe000, 0xe000, YM2203_status_port_0_r },
-	{ 0xe001, 0xe001, YM2203_read_port_0_r },
-	{ 0xe002, 0xe002, YM2203_status_port_1_r },
-	{ 0xe003, 0xe003, YM2203_read_port_1_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0xc000, 0xc7ff, MWA_RAM },
-	{ 0xe000, 0xe000, YM2203_control_port_0_w },
-	{ 0xe001, 0xe001, YM2203_write_port_0_w },
-	{ 0xe002, 0xe002, YM2203_control_port_1_w },
-	{ 0xe003, 0xe003, YM2203_write_port_1_w },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xc7ff) AM_RAM
+	AM_RANGE(0xc800, 0xc800) AM_READ(soundlatch_r)
+	AM_RANGE(0xe000, 0xe000) AM_READWRITE(YM2203_status_port_0_r, YM2203_control_port_0_w)
+	AM_RANGE(0xe001, 0xe001) AM_READWRITE(YM2203_read_port_0_r, YM2203_write_port_0_w)
+	AM_RANGE(0xe002, 0xe002) AM_READWRITE(YM2203_status_port_1_r, YM2203_control_port_1_w)
+	AM_RANGE(0xe003, 0xe003) AM_READWRITE(YM2203_read_port_1_r, YM2203_write_port_1_w)
+ADDRESS_MAP_END
 
 
 
@@ -252,7 +233,7 @@ static struct GfxDecodeInfo gfxdecodeinfo[] =
 /* handler called by the 2203 emulator when the internal timers cause an IRQ */
 static void irqhandler(int irq)
 {
-	cpu_set_irq_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
 }
 
 static struct YM2203interface ym2203_interface =
@@ -273,14 +254,15 @@ static MACHINE_DRIVER_START( blktiger )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 6000000)	/* 4 MHz (?) */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 3 MHz (?) */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 
+	MDRV_MACHINE_INIT(blktiger)
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
 

@@ -9,53 +9,41 @@
 
 
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x3fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0x8800, 0x8800, watchdog_reset_r },
-	{ 0xa800, 0xabff, MRA_RAM },
-	{ 0xb000, 0xb0ff, MRA_RAM },
-	{ 0xd000, 0xd007, frogger_ppi8255_1_r },
-	{ 0xe000, 0xe007, frogger_ppi8255_0_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x3fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-	{ 0xa800, 0xabff, galaxian_videoram_w, &galaxian_videoram },
-	{ 0xb000, 0xb03f, galaxian_attributesram_w, &galaxian_attributesram },
-	{ 0xb040, 0xb05f, MWA_RAM, &galaxian_spriteram, &galaxian_spriteram_size },
-	{ 0xb060, 0xb0ff, MWA_RAM },
-	{ 0xb808, 0xb808, galaxian_nmi_enable_w },
-	{ 0xb80c, 0xb80c, galaxian_flip_screen_y_w },
-	{ 0xb810, 0xb810, galaxian_flip_screen_x_w },
-	{ 0xb818, 0xb818, galaxian_coin_counter_0_w },
-	{ 0xb81c, 0xb81c, galaxian_coin_counter_1_w },
-	{ 0xd000, 0xd007, frogger_ppi8255_1_w },
-	{ 0xe000, 0xe007, frogger_ppi8255_0_w },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM
+	AM_RANGE(0x8800, 0x8800) AM_READ(watchdog_reset_r)
+	AM_RANGE(0xa800, 0xabff) AM_READWRITE(MRA8_RAM, galaxian_videoram_w) AM_BASE(&galaxian_videoram)
+	AM_RANGE(0xb000, 0xb0ff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xb000, 0xb03f) AM_WRITE(galaxian_attributesram_w) AM_BASE(&galaxian_attributesram)
+	AM_RANGE(0xb040, 0xb05f) AM_WRITE(MWA8_RAM) AM_BASE(&galaxian_spriteram) AM_SIZE(&galaxian_spriteram_size)
+	AM_RANGE(0xb060, 0xb0ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xb808, 0xb808) AM_WRITE(galaxian_nmi_enable_w)
+	AM_RANGE(0xb80c, 0xb80c) AM_WRITE(galaxian_flip_screen_y_w)
+	AM_RANGE(0xb810, 0xb810) AM_WRITE(galaxian_flip_screen_x_w)
+	AM_RANGE(0xb818, 0xb818) AM_WRITE(galaxian_coin_counter_0_w)
+	AM_RANGE(0xb81c, 0xb81c) AM_WRITE(galaxian_coin_counter_1_w)
+	AM_RANGE(0xd000, 0xd007) AM_READWRITE(frogger_ppi8255_1_r, frogger_ppi8255_1_w)
+	AM_RANGE(0xe000, 0xe007) AM_READWRITE(frogger_ppi8255_0_r, frogger_ppi8255_0_w)
+	AM_RANGE(0x4000, 0x7fff) AM_ROM
+	AM_RANGE(0x8800, 0xa7ff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
-MEMORY_READ_START( frogger_sound_readmem )
-	{ 0x0000, 0x1fff, MRA_ROM },
-	{ 0x4000, 0x43ff, MRA_RAM },
-MEMORY_END
-
-MEMORY_WRITE_START( frogger_sound_writemem )
-	{ 0x0000, 0x1fff, MWA_ROM },
-	{ 0x4000, 0x43ff, MWA_RAM },
-    { 0x6000, 0x6fff, frogger_filter_w },
-MEMORY_END
+ADDRESS_MAP_START( frogger_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x4000, 0x43ff) AM_RAM
+    AM_RANGE(0x6000, 0x6fff) AM_WRITE(frogger_filter_w)
+	AM_RANGE(0x4400, 0xffff) AM_ROM
+	AM_RANGE(0x7000, 0xffff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
-PORT_READ_START( frogger_sound_readport )
-	{ 0x40, 0x40, AY8910_read_port_0_r },
-PORT_END
-
-PORT_WRITE_START( frogger_sound_writeport )
-	{ 0x40, 0x40, AY8910_write_port_0_w },
-	{ 0x80, 0x80, AY8910_control_port_0_w },
-PORT_END
+ADDRESS_MAP_START( frogger_sound_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x40, 0x40) AM_READWRITE(AY8910_read_port_0_r, AY8910_write_port_0_w)
+	AM_RANGE(0x80, 0x80) AM_WRITE(AY8910_control_port_0_w)
+ADDRESS_MAP_END
 
 
 
@@ -117,12 +105,12 @@ static MACHINE_DRIVER_START( frogger )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(galaxian_base)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 
 	MDRV_CPU_ADD(Z80,14318000/8)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU) /* 1.78975 MHz */
-	MDRV_CPU_MEMORY(frogger_sound_readmem,frogger_sound_writemem)
-	MDRV_CPU_PORTS(frogger_sound_readport,frogger_sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(frogger_sound_map,0)
+	MDRV_CPU_IO_MAP(frogger_sound_portmap,0)
 
 	MDRV_MACHINE_INIT(scramble)
 

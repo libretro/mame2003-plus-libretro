@@ -521,12 +521,12 @@ static MACHINE_INIT( cps )
 }
 
 
-static INLINE int cps1_port(int offset)
+INLINE int cps1_port(int offset)
 {
 	return cps1_output[offset/2];
 }
 
-static INLINE data16_t *cps1_base(int offset,int boundary)
+INLINE data16_t *cps1_base(int offset,int boundary)
 {
 	int base=cps1_port(offset)*256;
 	/*
@@ -719,7 +719,7 @@ WRITE16_HANDLER( vsav2e_scroll_bank_w )
 #define CPS2_OBJ_XOFFS	0x08	/* X offset (usually 0x0040) */
 #define CPS2_OBJ_YOFFS	0x0a	/* Y offset (always 0x0010) */
 
-static INLINE int cps2_port(int offset)
+INLINE int cps2_port(int offset)
 {
     return cps2_output[offset/2];
 }
@@ -797,6 +797,7 @@ void cps2_gfx_decode(void)
 
 DRIVER_INIT( cps1 )
 {
+	memory_configure_bank(1, 0, (memory_region_length(REGION_CPU2) - 0x10000) / 0x4000, memory_region(REGION_CPU2) + 0x10000, 0x4000);
 	cps1_gfx_decode();
 }
 
@@ -813,7 +814,7 @@ DRIVER_INIT( cps2 )
 		xor[i] ^= rom[i];
 
 	memory_set_opcode_base(0,xor);
-	memory_set_encrypted_opcode_range(0,0,memory_region_length(REGION_CPU1));
+	m68k_set_encrypted_opcode_range(0,0,memory_region_length(REGION_CPU1));
 
 	cps2_gfx_decode();
 

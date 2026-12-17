@@ -86,12 +86,16 @@ static UINT8 fromanc2_sndcpu_nmi_flag;
 
 static MACHINE_INIT( fromanc2 )
 {
-	/**/
+	memory_configure_bank(1, 0, 4, memory_region(REGION_CPU3), 0x4000);
+	memory_configure_bank(2, 1, 3, memory_region(REGION_CPU3) + 0x14000, 0x4000);
+	memory_configure_bank(2, 0, 1, memory_region(REGION_CPU3) + 0x8000, 0);
 }
 
 static MACHINE_INIT( fromancr )
 {
-	/**/
+	memory_configure_bank(1, 0, 4, memory_region(REGION_CPU3), 0x4000);
+	memory_configure_bank(2, 1, 3, memory_region(REGION_CPU3) + 0x14000, 0x4000);
+	memory_configure_bank(2, 0, 1, memory_region(REGION_CPU3) + 0x8000, 0);
 }
 
 static MACHINE_INIT( fromanc4 )
@@ -159,7 +163,7 @@ static INTERRUPT_GEN( fromanc2_interrupt )
 		fromanc2_set_dispvram_w(fromanc2_playerside);
 	}
 
-	cpu_set_irq_line(0, 1, HOLD_LINE);
+	cpunum_set_input_line(0, 1, HOLD_LINE);
 }
 
 
@@ -172,7 +176,7 @@ static WRITE16_HANDLER( fromanc2_sndcmd_w )
 	soundlatch_w(offset, (data >> 8) & 0xff);	/* 1P (LEFT)*/
 	soundlatch2_w(offset, data & 0xff);			/* 2P (RIGHT)*/
 
-	cpu_set_irq_line(1, IRQ_LINE_NMI, PULSE_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_NMI, PULSE_LINE);
 	fromanc2_sndcpu_nmi_flag = 0;
 }
 
@@ -280,64 +284,59 @@ static WRITE16_HANDLER( fromanc2_subcpu_w )
 {
 	fromanc2_datalatch1 = data;
 
-	cpu_set_irq_line(2, 0, HOLD_LINE);
+	cpunum_set_input_line(2, 0, HOLD_LINE);
 	fromanc2_subcpu_int_flag = 0;
 }
 
 static READ16_HANDLER( fromanc2_subcpu_r )
 {
-	cpu_set_irq_line(2, IRQ_LINE_NMI, PULSE_LINE);
+	cpunum_set_input_line(2, INPUT_LINE_NMI, PULSE_LINE);
 	fromanc2_subcpu_nmi_flag = 0;
 
 	return (fromanc2_datalatch_2h << 8) | fromanc2_datalatch_2l;
 }
 
-static READ_HANDLER( fromanc2_maincpu_r_l )
+static READ8_HANDLER( fromanc2_maincpu_r_l )
 {
 	return fromanc2_datalatch1 & 0x00ff;
 }
 
-static READ_HANDLER( fromanc2_maincpu_r_h )
+static READ8_HANDLER( fromanc2_maincpu_r_h )
 {
 	fromanc2_subcpu_int_flag = 1;
 
 	return (fromanc2_datalatch1 & 0xff00) >> 8;
 }
 
-static WRITE_HANDLER( fromanc2_maincpu_w_l )
+static WRITE8_HANDLER( fromanc2_maincpu_w_l )
 {
 	fromanc2_datalatch_2l = data;
 }
 
-static WRITE_HANDLER( fromanc2_maincpu_w_h )
+static WRITE8_HANDLER( fromanc2_maincpu_w_h )
 {
 	fromanc2_datalatch_2h = data;
 }
 
-static WRITE_HANDLER( fromanc2_subcpu_nmi_clr )
+static WRITE8_HANDLER( fromanc2_subcpu_nmi_clr )
 {
 	fromanc2_subcpu_nmi_flag = 1;
 }
 
-static READ_HANDLER( fromanc2_sndcpu_nmi_clr )
+static READ8_HANDLER( fromanc2_sndcpu_nmi_clr )
 {
 	fromanc2_sndcpu_nmi_flag = 1;
 
 	return 0xff;
 }
 
-static WRITE_HANDLER( fromanc2_subcpu_rombank_w )
+static WRITE8_HANDLER( fromanc2_subcpu_rombank_w )
 {
-	UINT8 *RAM = memory_region(REGION_CPU3);
-	int rombank = data & 0x03;
-	int rambank = (data & 0x0c) >> 2;
-
 	/* Change ROM BANK*/
-	cpu_setbank(1, &RAM[rombank * 0x4000]);
+	memory_set_bank(1, data & 0x03);
 
 	/* Change RAM BANK*/
-	if (rambank != 0) cpu_setbank(2, &RAM[0x10000 + (rambank * 0x4000)]);
-	else cpu_setbank(2, &RAM[0x8000]);
+	memory_set_bank(2, (data & 0x0c) >> 2);
 }
 
 
@@ -345,199 +344,150 @@ static WRITE_HANDLER( fromanc2_subcpu_rombank_w )
 /*	MAIN Program (fromanc2, fromancr, fromanc4)*/
 /* ----------------------------------------------------------------------------*/
 
-static MEMORY_READ16_START( fromanc2_readmem_main )
-	{ 0x000000, 0x07ffff, MRA16_ROM },				/* MAIN ROM*/
+static ADDRESS_MAP_START( fromanc2_map_main, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* MAIN ROM*/
 
-	{ 0x802000, 0x802fff, MRA16_NOP },				/* ???*/
+	AM_RANGE(0x800000, 0x803fff) AM_WRITE(fromanc2_videoram_0_w)	/* VRAM 0, 1 (1P)*/
 
-	{ 0xa00000, 0xa00fff, fromanc2_paletteram_0_r },/* PALETTE (1P)*/
-	{ 0xa80000, 0xa80fff, fromanc2_paletteram_1_r },/* PALETTE (2P)*/
+	AM_RANGE(0x802000, 0x802fff) AM_READ(MRA16_NOP)				/* ???*/
+	AM_RANGE(0x880000, 0x883fff) AM_WRITE(fromanc2_videoram_1_w)	/* VRAM 2, 3 (1P)*/
+	AM_RANGE(0x900000, 0x903fff) AM_WRITE(fromanc2_videoram_2_w)	/* VRAM 0, 1 (2P)*/
+	AM_RANGE(0x980000, 0x983fff) AM_WRITE(fromanc2_videoram_3_w)	/* VRAM 2, 3 (2P)*/
 
-	{ 0xd01100, 0xd01101, fromanc2_input_r },		/* INPUT COMMON, EEPROM*/
-	{ 0xd01300, 0xd01301, fromanc2_subcpu_r 	},	/* SUB CPU READ*/
-	{ 0xd01800, 0xd01801, fromanc2_keymatrix_r },	/* INPUT KEY MATRIX*/
+	AM_RANGE(0xa00000, 0xa00fff) AM_READWRITE(fromanc2_paletteram_0_r, fromanc2_paletteram_0_w)	/* PALETTE (1P)*/
+	AM_RANGE(0xa80000, 0xa80fff) AM_READWRITE(fromanc2_paletteram_1_r, fromanc2_paletteram_1_w)	/* PALETTE (2P)*/
 
-	{ 0xd80000, 0xd8ffff, MRA16_RAM },				/* WORK RAM*/
-MEMORY_END
+	AM_RANGE(0xd00000, 0xd00023) AM_WRITE(fromanc2_gfxreg_0_w)	/* SCROLL REG (1P/2P)*/
+	AM_RANGE(0xd00100, 0xd00123) AM_WRITE(fromanc2_gfxreg_2_w)	/* SCROLL REG (1P/2P)*/
+	AM_RANGE(0xd00200, 0xd00223) AM_WRITE(fromanc2_gfxreg_1_w)	/* SCROLL REG (1P/2P)*/
+	AM_RANGE(0xd00300, 0xd00323) AM_WRITE(fromanc2_gfxreg_3_w)	/* SCROLL REG (1P/2P)*/
 
-static MEMORY_WRITE16_START( fromanc2_writemem_main )
-	{ 0x000000, 0x07ffff, MWA16_ROM },				/* MAIN ROM*/
+	AM_RANGE(0xd00400, 0xd00413) AM_WRITE(MWA16_NOP)				/* ???*/
+	AM_RANGE(0xd00500, 0xd00513) AM_WRITE(MWA16_NOP)				/* ???*/
 
-	{ 0x800000, 0x803fff, fromanc2_videoram_0_w },	/* VRAM 0, 1 (1P)*/
-	{ 0x880000, 0x883fff, fromanc2_videoram_1_w },	/* VRAM 2, 3 (1P)*/
-	{ 0x900000, 0x903fff, fromanc2_videoram_2_w },	/* VRAM 0, 1 (2P)*/
-	{ 0x980000, 0x983fff, fromanc2_videoram_3_w },	/* VRAM 2, 3 (2P)*/
+	AM_RANGE(0xd01000, 0xd01001) AM_WRITE(fromanc2_sndcmd_w)		/* SOUND REQ (1P/2P)*/
 
-	{ 0xa00000, 0xa00fff, fromanc2_paletteram_0_w },/* PALETTE (1P)*/
-	{ 0xa80000, 0xa80fff, fromanc2_paletteram_1_w },/* PALETTE (2P)*/
+	AM_RANGE(0xd01100, 0xd01101) AM_READ(fromanc2_input_r)		/* INPUT COMMON, EEPROM*/
+	AM_RANGE(0xd01200, 0xd01201) AM_WRITE(fromanc2_subcpu_w)		/* SUB CPU WRITE*/
+	AM_RANGE(0xd01300, 0xd01301) AM_READ(fromanc2_subcpu_r)	/* SUB CPU READ*/
+	AM_RANGE(0xd01400, 0xd01401) AM_WRITE(fromanc2_gfxbank_0_w)	/* GFXBANK (1P)*/
+	AM_RANGE(0xd01500, 0xd01501) AM_WRITE(fromanc2_gfxbank_1_w)	/* GFXBANK (2P)*/
+	AM_RANGE(0xd01600, 0xd01601) AM_WRITE(fromanc2_eeprom_w)		/* EEPROM DATA*/
+	AM_RANGE(0xd01800, 0xd01801) AM_READ(fromanc2_keymatrix_r)	/* INPUT KEY MATRIX*/
+	AM_RANGE(0xd01a00, 0xd01a01) AM_WRITE(fromanc2_portselect_w)	/* PORT SELECT (1P/2P)*/
 
-	{ 0xd00000, 0xd00023, fromanc2_gfxreg_0_w },	/* SCROLL REG (1P/2P)*/
-	{ 0xd00100, 0xd00123, fromanc2_gfxreg_2_w },	/* SCROLL REG (1P/2P)*/
-	{ 0xd00200, 0xd00223, fromanc2_gfxreg_1_w },	/* SCROLL REG (1P/2P)*/
-	{ 0xd00300, 0xd00323, fromanc2_gfxreg_3_w },	/* SCROLL REG (1P/2P)*/
+	AM_RANGE(0xd80000, 0xd8ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* WORK RAM*/
+ADDRESS_MAP_END
 
-	{ 0xd00400, 0xd00413, MWA16_NOP },				/* ???*/
-	{ 0xd00500, 0xd00513, MWA16_NOP },				/* ???*/
+static ADDRESS_MAP_START( fromancr_map_main, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* MAIN ROM*/
 
-	{ 0xd01000, 0xd01001, fromanc2_sndcmd_w },		/* SOUND REQ (1P/2P)*/
-	{ 0xd01200, 0xd01201, fromanc2_subcpu_w },		/* SUB CPU WRITE*/
-	{ 0xd01400, 0xd01401, fromanc2_gfxbank_0_w },	/* GFXBANK (1P)*/
-	{ 0xd01500, 0xd01501, fromanc2_gfxbank_1_w },	/* GFXBANK (2P)*/
-	{ 0xd01600, 0xd01601, fromanc2_eeprom_w },		/* EEPROM DATA*/
-	{ 0xd01a00, 0xd01a01, fromanc2_portselect_w },	/* PORT SELECT (1P/2P)*/
+	AM_RANGE(0x800000, 0x803fff) AM_WRITE(fromancr_videoram_0_w)	/* VRAM BG (1P/2P)*/
+	AM_RANGE(0x880000, 0x883fff) AM_WRITE(fromancr_videoram_1_w)	/* VRAM FG (1P/2P)*/
+	AM_RANGE(0x900000, 0x903fff) AM_WRITE(fromancr_videoram_2_w)	/* VRAM TEXT (1P/2P)*/
+	AM_RANGE(0x980000, 0x983fff) AM_WRITE(MWA16_NOP)				/* VRAM Unused ?*/
 
-	{ 0xd80000, 0xd8ffff, MWA16_RAM },				/* WORK RAM*/
-MEMORY_END
+	AM_RANGE(0xa00000, 0xa00fff) AM_READWRITE(fromancr_paletteram_0_r, fromancr_paletteram_0_w)	/* PALETTE (1P)*/
+	AM_RANGE(0xa80000, 0xa80fff) AM_READWRITE(fromancr_paletteram_1_r, fromancr_paletteram_1_w)	/* PALETTE (2P)*/
 
-static MEMORY_READ16_START( fromancr_readmem_main )
-	{ 0x000000, 0x07ffff, MRA16_ROM },				/* MAIN ROM*/
+	AM_RANGE(0xd00000, 0xd00023) AM_WRITE(fromancr_gfxreg_1_w)	/* SCROLL REG (1P/2P)*/
+	AM_RANGE(0xd00100, 0xd00123) AM_WRITE(fromancr_gfxreg_0_w)	/* SCROLL REG (1P/2P)*/
 
-	{ 0xa00000, 0xa00fff, fromancr_paletteram_0_r },/* PALETTE (1P)*/
-	{ 0xa80000, 0xa80fff, fromancr_paletteram_1_r },/* PALETTE (2P)*/
+	AM_RANGE(0xd00200, 0xd002ff) AM_WRITE(MWA16_NOP)				/* ?*/
 
-	{ 0xd01100, 0xd01101, fromanc2_input_r },		/* INPUT COMMON, EEPROM*/
-	{ 0xd01300, 0xd01301, fromanc2_subcpu_r },		/* SUB CPU READ*/
-	{ 0xd01800, 0xd01801, fromanc2_keymatrix_r },	/* INPUT KEY MATRIX*/
+	AM_RANGE(0xd00400, 0xd00413) AM_WRITE(MWA16_NOP)				/* ???*/
+	AM_RANGE(0xd00500, 0xd00513) AM_WRITE(MWA16_NOP)				/* ???*/
 
-	{ 0xd80000, 0xd8ffff, MRA16_RAM },				/* WORK RAM*/
-MEMORY_END
+	AM_RANGE(0xd01000, 0xd01001) AM_WRITE(fromanc2_sndcmd_w)		/* SOUND REQ (1P/2P)*/
 
-static MEMORY_WRITE16_START( fromancr_writemem_main )
-	{ 0x000000, 0x07ffff, MWA16_ROM },				/* MAIN ROM*/
+	AM_RANGE(0xd01100, 0xd01101) AM_READ(fromanc2_input_r)		/* INPUT COMMON, EEPROM*/
+	AM_RANGE(0xd01200, 0xd01201) AM_WRITE(fromanc2_subcpu_w)		/* SUB CPU WRITE*/
+	AM_RANGE(0xd01300, 0xd01301) AM_READ(fromanc2_subcpu_r)		/* SUB CPU READ*/
+	AM_RANGE(0xd01400, 0xd01401) AM_WRITE(MWA16_NOP)				/* COIN COUNTER ?*/
+	AM_RANGE(0xd01600, 0xd01601) AM_WRITE(fromancr_eeprom_w)		/* EEPROM DATA, GFXBANK (1P/2P)*/
+	AM_RANGE(0xd01800, 0xd01801) AM_READ(fromanc2_keymatrix_r)	/* INPUT KEY MATRIX*/
+	AM_RANGE(0xd01a00, 0xd01a01) AM_WRITE(fromanc2_portselect_w)	/* PORT SELECT (1P/2P)*/
 
-	{ 0x800000, 0x803fff, fromancr_videoram_0_w },	/* VRAM BG (1P/2P)*/
-	{ 0x880000, 0x883fff, fromancr_videoram_1_w },	/* VRAM FG (1P/2P)*/
-	{ 0x900000, 0x903fff, fromancr_videoram_2_w },	/* VRAM TEXT (1P/2P)*/
-	{ 0x980000, 0x983fff, MWA16_NOP },				/* VRAM Unused ?*/
+	AM_RANGE(0xd80000, 0xd8ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* WORK RAM*/
+ADDRESS_MAP_END
 
-	{ 0xa00000, 0xa00fff, fromancr_paletteram_0_w },/* PALETTE (1P)*/
-	{ 0xa80000, 0xa80fff, fromancr_paletteram_1_w },/* PALETTE (2P)*/
+static ADDRESS_MAP_START( fromanc4_map_main, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* MAIN ROM*/
+	AM_RANGE(0x400000, 0x7fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* DATA ROM*/
 
-	{ 0xd00000, 0xd00023, fromancr_gfxreg_1_w },	/* SCROLL REG (1P/2P)*/
-	{ 0xd00100, 0xd00123, fromancr_gfxreg_0_w },	/* SCROLL REG (1P/2P)*/
+	AM_RANGE(0x800000, 0x81ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* WORK RAM*/
 
-	{ 0xd00200, 0xd002ff, MWA16_NOP },				/* ?*/
+	AM_RANGE(0xd00000, 0xd00001) AM_WRITE(fromanc2_portselect_w)	/* PORT SELECT (1P/2P)*/
 
-	{ 0xd00400, 0xd00413, MWA16_NOP },				/* ???*/
-	{ 0xd00500, 0xd00513, MWA16_NOP },				/* ???*/
+	AM_RANGE(0xd10000, 0xd10001) AM_WRITE(MWA16_NOP)				/* ?*/
+	AM_RANGE(0xd30000, 0xd30001) AM_WRITE(MWA16_NOP)				/* ?*/
+	AM_RANGE(0xd50000, 0xd50001) AM_WRITE(fromanc4_eeprom_w)		/* EEPROM DATA*/
 
-	{ 0xd01000, 0xd01001, fromanc2_sndcmd_w },		/* SOUND REQ (1P/2P)*/
-	{ 0xd01200, 0xd01201, fromanc2_subcpu_w },		/* SUB CPU WRITE*/
-	{ 0xd01400, 0xd01401, MWA16_NOP },				/* COIN COUNTER ?*/
-	{ 0xd01600, 0xd01601, fromancr_eeprom_w },		/* EEPROM DATA, GFXBANK (1P/2P)*/
-	{ 0xd01a00, 0xd01a01, fromanc2_portselect_w },	/* PORT SELECT (1P/2P)*/
+	AM_RANGE(0xd70000, 0xd70001) AM_WRITE(fromanc2_sndcmd_w)		/* SOUND REQ (1P/2P)*/
 
-	{ 0xd80000, 0xd8ffff, MWA16_RAM },				/* WORK RAM*/
-MEMORY_END
+	AM_RANGE(0xd80000, 0xd8ffff) AM_WRITE(fromanc4_videoram_0_w)	/* VRAM FG (1P/2P)*/
+	AM_RANGE(0xd90000, 0xd9ffff) AM_WRITE(fromanc4_videoram_1_w)	/* VRAM BG (1P/2P)*/
+	AM_RANGE(0xda0000, 0xdaffff) AM_WRITE(fromanc4_videoram_2_w)	/* VRAM TEXT (1P/2P)*/
 
-static MEMORY_READ16_START( fromanc4_readmem_main )
-	{ 0x000000, 0x07ffff, MRA16_ROM },				/* MAIN ROM*/
-	{ 0x400000, 0x7fffff, MRA16_ROM },				/* DATA ROM*/
+	AM_RANGE(0xdb0000, 0xdb0fff) AM_READWRITE(fromanc4_paletteram_0_r, fromanc4_paletteram_0_w)	/* PALETTE (1P)*/
+	AM_RANGE(0xdc0000, 0xdc0fff) AM_READWRITE(fromanc4_paletteram_1_r, fromanc4_paletteram_1_w)	/* PALETTE (2P)*/
 
-	{ 0x800000, 0x81ffff, MRA16_RAM },				/* WORK RAM*/
+	AM_RANGE(0xd10000, 0xd10001) AM_READ(fromanc2_keymatrix_r)	/* INPUT KEY MATRIX*/
+	AM_RANGE(0xd20000, 0xd20001) AM_READ(fromanc4_input_r)		/* INPUT COMMON, EEPROM DATA*/
 
-	{ 0xdb0000, 0xdb0fff, fromanc4_paletteram_0_r },/* PALETTE (1P)*/
-	{ 0xdc0000, 0xdc0fff, fromanc4_paletteram_1_r },/* PALETTE (2P)*/
+	AM_RANGE(0xe00000, 0xe0001d) AM_WRITE(fromanc4_gfxreg_0_w)	/* SCROLL, GFXBANK (1P/2P)*/
+	AM_RANGE(0xe10000, 0xe1001d) AM_WRITE(fromanc4_gfxreg_1_w)	/* SCROLL, GFXBANK (1P/2P)*/
+	AM_RANGE(0xe20000, 0xe2001d) AM_WRITE(fromanc4_gfxreg_2_w)	/* SCROLL, GFXBANK (1P/2P)*/
 
-	{ 0xd10000, 0xd10001, fromanc2_keymatrix_r },	/* INPUT KEY MATRIX*/
-	{ 0xd20000, 0xd20001, fromanc4_input_r },		/* INPUT COMMON, EEPROM DATA*/
+	AM_RANGE(0xe30000, 0xe30013) AM_WRITE(MWA16_NOP)				/* ???*/
+	AM_RANGE(0xe40000, 0xe40013) AM_WRITE(MWA16_NOP)				/* ???*/
 
-	{ 0xe5000c, 0xe5000d, MRA16_NOP },				/* EXT-COMM PORT ?*/
-MEMORY_END
+	AM_RANGE(0xe50000, 0xe50009) AM_WRITE(MWA16_NOP)				/* EXT-COMM PORT ?*/
 
-static MEMORY_WRITE16_START( fromanc4_writemem_main )
-	{ 0x000000, 0x07ffff, MWA16_ROM },				/* MAIN ROM*/
-	{ 0x400000, 0x7fffff, MWA16_ROM },				/* DATA ROM*/
-
-	{ 0x800000, 0x81ffff, MWA16_RAM },				/* WORK RAM*/
-
-	{ 0xd00000, 0xd00001, fromanc2_portselect_w },	/* PORT SELECT (1P/2P)*/
-
-	{ 0xd10000, 0xd10001, MWA16_NOP },				/* ?*/
-	{ 0xd30000, 0xd30001, MWA16_NOP },				/* ?*/
-	{ 0xd50000, 0xd50001, fromanc4_eeprom_w },		/* EEPROM DATA*/
-
-	{ 0xd70000, 0xd70001, fromanc2_sndcmd_w },		/* SOUND REQ (1P/2P)*/
-
-	{ 0xd80000, 0xd8ffff, fromanc4_videoram_0_w },	/* VRAM FG (1P/2P)*/
-	{ 0xd90000, 0xd9ffff, fromanc4_videoram_1_w },	/* VRAM BG (1P/2P)*/
-	{ 0xda0000, 0xdaffff, fromanc4_videoram_2_w },	/* VRAM TEXT (1P/2P)*/
-
-	{ 0xdb0000, 0xdb0fff, fromanc4_paletteram_0_w },/* PALETTE (1P)*/
-	{ 0xdc0000, 0xdc0fff, fromanc4_paletteram_1_w },/* PALETTE (2P)*/
-
-	{ 0xe00000, 0xe0001d, fromanc4_gfxreg_0_w },	/* SCROLL, GFXBANK (1P/2P)*/
-	{ 0xe10000, 0xe1001d, fromanc4_gfxreg_1_w },	/* SCROLL, GFXBANK (1P/2P)*/
-	{ 0xe20000, 0xe2001d, fromanc4_gfxreg_2_w },	/* SCROLL, GFXBANK (1P/2P)*/
-
-	{ 0xe30000, 0xe30013, MWA16_NOP },				/* ???*/
-	{ 0xe40000, 0xe40013, MWA16_NOP },				/* ???*/
-
-	{ 0xe50000, 0xe50009, MWA16_NOP },				/* EXT-COMM PORT ?*/
-MEMORY_END
+	AM_RANGE(0xe5000c, 0xe5000d) AM_READ(MRA16_NOP)				/* EXT-COMM PORT ?*/
+ADDRESS_MAP_END
 
 
 /* ----------------------------------------------------------------------------*/
 /* 	Z80 SUB Program (fromanc2, fromancr)*/
 /* ----------------------------------------------------------------------------*/
 
-static MEMORY_READ_START( fromanc2_readmem_sub )
-	{ 0x0000, 0x3fff, MRA_ROM },					/* ROM*/
-	{ 0x4000, 0x7fff, MRA_BANK1 },					/* ROM(BANK)*/
-	{ 0x8000, 0xbfff, MRA_RAM },					/* RAM(WORK)*/
-	{ 0xc000, 0xffff, MRA_BANK2 },					/* RAM(BANK)*/
-MEMORY_END
+static ADDRESS_MAP_START( fromanc2_map_sub, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* ROM*/
+	AM_RANGE(0x4000, 0x7fff) AM_READWRITE(MRA8_BANK1, MWA8_BANK1)	/* ROM(BANK)*/
+	AM_RANGE(0x8000, 0xbfff) AM_RAM	/* RAM(WORK)*/
+	AM_RANGE(0xc000, 0xffff) AM_READWRITE(MRA8_BANK2, MWA8_BANK2)	/* RAM(BANK)*/
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( fromanc2_writemem_sub )
-	{ 0x0000, 0x3fff, MWA_ROM },					/* ROM*/
-	{ 0x4000, 0x7fff, MWA_BANK1 },					/* ROM(BANK)*/
-	{ 0x8000, 0xbfff, MWA_RAM },					/* RAM(WORK)*/
-	{ 0xc000, 0xffff, MWA_BANK2 },					/* RAM(BANK)*/
-MEMORY_END
-
-static PORT_READ_START( fromanc2_readport_sub )
-	{ 0x02, 0x02, fromanc2_maincpu_r_l },			/* to MAIN CPU*/
-	{ 0x04, 0x04, fromanc2_maincpu_r_h },			/* to MAIN CPU*/
-PORT_END
-
-static PORT_WRITE_START( fromanc2_writeport_sub )
-	{ 0x00, 0x00, fromanc2_subcpu_rombank_w },
-	{ 0x02, 0x02, fromanc2_maincpu_w_l },			/* from MAIN CPU*/
-	{ 0x04, 0x04, fromanc2_maincpu_w_h },			/* from MAIN CPU*/
-	{ 0x06, 0x06, fromanc2_subcpu_nmi_clr },
-PORT_END
+static ADDRESS_MAP_START( fromanc2_portmap_sub, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_WRITE(fromanc2_subcpu_rombank_w)
+	AM_RANGE(0x02, 0x02) AM_READWRITE(fromanc2_maincpu_r_l, fromanc2_maincpu_w_l)	/* to MAIN CPU*/ /* from MAIN CPU*/
+	AM_RANGE(0x04, 0x04) AM_READWRITE(fromanc2_maincpu_r_h, fromanc2_maincpu_w_h)	/* to MAIN CPU*/ /* from MAIN CPU*/
+	AM_RANGE(0x06, 0x06) AM_WRITE(fromanc2_subcpu_nmi_clr)
+ADDRESS_MAP_END
 
 
 /* ----------------------------------------------------------------------------*/
 /* 	Z80 Sound Program (fromanc2, fromancr, fromanc4)*/
 /* ----------------------------------------------------------------------------*/
 
-static MEMORY_READ_START( fromanc2_readmem_sound )
-	{ 0x0000, 0xdfff, MRA_ROM },
-	{ 0xe000, 0xffff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( fromanc2_map_sound, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xdfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xe000, 0xffff) AM_RAM
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( fromanc2_writemem_sound )
-	{ 0x0000, 0xdfff, MWA_ROM },
-	{ 0xe000, 0xffff, MWA_RAM },
-MEMORY_END
-
-static PORT_READ_START( fromanc2_readport_sound )
-	{ 0x00, 0x00, soundlatch_r },					/* snd cmd (1P)*/
-	{ 0x04, 0x04, soundlatch2_r },					/* snd cmd (2P)*/
-	{ 0x09, 0x09, IORP_NOP },						/* ?*/
-	{ 0x08, 0x08, YM2610_status_port_0_A_r },
-	{ 0x0a, 0x0a, YM2610_status_port_0_B_r },
-	{ 0x0c, 0x0c, fromanc2_sndcpu_nmi_clr },
-PORT_END
-
-static PORT_WRITE_START( fromanc2_writeport_sound )
-	{ 0x00, 0x00, IOWP_NOP },						/* ?*/
-	{ 0x08, 0x08, YM2610_control_port_0_A_w },
-	{ 0x09, 0x09, YM2610_data_port_0_A_w },
-	{ 0x0a, 0x0a, YM2610_control_port_0_B_w },
-	{ 0x0b, 0x0b, YM2610_data_port_0_B_w },
-PORT_END
+static ADDRESS_MAP_START( fromanc2_portmap_sound, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READWRITE(soundlatch_r, MWA8_NOP)	/* snd cmd (1P)*/ /* ?*/
+	AM_RANGE(0x04, 0x04) AM_READ(soundlatch2_r)					/* snd cmd (2P)*/
+	AM_RANGE(0x09, 0x09) AM_READ(MRA8_NOP)						/* ?*/
+	AM_RANGE(0x08, 0x08) AM_READWRITE(YM2610_status_port_0_A_r, YM2610_control_port_0_A_w)
+	AM_RANGE(0x09, 0x09) AM_WRITE(YM2610_data_port_0_A_w)
+	AM_RANGE(0x0a, 0x0a) AM_READWRITE(YM2610_status_port_0_B_r, YM2610_control_port_0_B_w)
+	AM_RANGE(0x0b, 0x0b) AM_WRITE(YM2610_data_port_0_B_w)
+	AM_RANGE(0x0c, 0x0c) AM_READ(fromanc2_sndcpu_nmi_clr)
+ADDRESS_MAP_END
 
 
 /* ----------------------------------------------------------------------------*/
@@ -721,7 +671,7 @@ static struct GfxDecodeInfo fromancr_gfxdecodeinfo[] =
 
 static void irqhandler(int irq)
 {
-	cpu_set_irq_line(1, 0, irq ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1, 0, irq ? ASSERT_LINE : CLEAR_LINE);
 }
 
 static struct YM2610interface ym2610_interface =
@@ -748,17 +698,17 @@ static MACHINE_DRIVER_START( fromanc2 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000,32000000/2)		/* 16.00 MHz */
-	MDRV_CPU_MEMORY(fromanc2_readmem_main,fromanc2_writemem_main)
+	MDRV_CPU_PROGRAM_MAP(fromanc2_map_main, 0)
 	MDRV_CPU_VBLANK_INT(fromanc2_interrupt,1)
 
 	MDRV_CPU_ADD(Z80,32000000/4)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)		/* 8.00 MHz */
-	MDRV_CPU_MEMORY(fromanc2_readmem_sound,fromanc2_writemem_sound)
-	MDRV_CPU_PORTS(fromanc2_readport_sound,fromanc2_writeport_sound)
+	MDRV_CPU_PROGRAM_MAP(fromanc2_map_sound, 0)
+	MDRV_CPU_IO_MAP(fromanc2_portmap_sound, 0)
 
 	MDRV_CPU_ADD(Z80,32000000/4)		/* 8.00 MHz */
-	MDRV_CPU_MEMORY(fromanc2_readmem_sub,fromanc2_writemem_sub)
-	MDRV_CPU_PORTS(fromanc2_readport_sub,fromanc2_writeport_sub)
+	MDRV_CPU_PROGRAM_MAP(fromanc2_map_sub, 0)
+	MDRV_CPU_IO_MAP(fromanc2_portmap_sub, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -784,17 +734,17 @@ static MACHINE_DRIVER_START( fromancr )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000,32000000/2)		/* 16.00 MHz */
-	MDRV_CPU_MEMORY(fromancr_readmem_main,fromancr_writemem_main)
+	MDRV_CPU_PROGRAM_MAP(fromancr_map_main, 0)
 	MDRV_CPU_VBLANK_INT(fromanc2_interrupt,1)
 
 	MDRV_CPU_ADD(Z80,32000000/4)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)		/* 8.00 MHz */
-	MDRV_CPU_MEMORY(fromanc2_readmem_sound,fromanc2_writemem_sound)
-	MDRV_CPU_PORTS(fromanc2_readport_sound,fromanc2_writeport_sound)
+	MDRV_CPU_PROGRAM_MAP(fromanc2_map_sound, 0)
+	MDRV_CPU_IO_MAP(fromanc2_portmap_sound, 0)
 
 	MDRV_CPU_ADD(Z80,32000000/4)		/* 8.00 MHz */
-	MDRV_CPU_MEMORY(fromanc2_readmem_sub,fromanc2_writemem_sub)
-	MDRV_CPU_PORTS(fromanc2_readport_sub,fromanc2_writeport_sub)
+	MDRV_CPU_PROGRAM_MAP(fromanc2_map_sub, 0)
+	MDRV_CPU_IO_MAP(fromanc2_portmap_sub, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -820,13 +770,13 @@ static MACHINE_DRIVER_START( fromanc4 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000,32000000/2)		/* 16.00 MHz */
-	MDRV_CPU_MEMORY(fromanc4_readmem_main,fromanc4_writemem_main)
+	MDRV_CPU_PROGRAM_MAP(fromanc4_map_main, 0)
 	MDRV_CPU_VBLANK_INT(fromanc2_interrupt,1)
 
 	MDRV_CPU_ADD(Z80,32000000/4)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)		/* 8.00 MHz */
-	MDRV_CPU_MEMORY(fromanc2_readmem_sound,fromanc2_writemem_sound)
-	MDRV_CPU_PORTS(fromanc2_readport_sound,fromanc2_writeport_sound)
+	MDRV_CPU_PROGRAM_MAP(fromanc2_map_sound, 0)
+	MDRV_CPU_IO_MAP(fromanc2_portmap_sound, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)

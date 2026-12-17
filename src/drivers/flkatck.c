@@ -18,8 +18,8 @@ TO DO:
 /* from vidhrdw/flkatck.c */
 VIDEO_START( flkatck );
 VIDEO_UPDATE( flkatck );
-WRITE_HANDLER( flkatck_vram_w );
-WRITE_HANDLER( flkatck_k007121_regs_w );
+WRITE8_HANDLER( flkatck_vram_w );
+WRITE8_HANDLER( flkatck_k007121_regs_w );
 
 extern unsigned char *vram;
 extern unsigned char *spriteram;
@@ -30,30 +30,27 @@ extern int flkatck_irq_enabled;
 static MACHINE_INIT( flkatck )
 {
 	K007232_set_bank( 0, 0, 1 );
+	memory_configure_bank(1, 0, 3, memory_region(REGION_CPU1) + 0x10000, 0x2000);
 }
 
 static INTERRUPT_GEN( flkatck_interrupt )
 {
 	if (flkatck_irq_enabled)
-		cpu_set_irq_line(0, HD6309_IRQ_LINE, HOLD_LINE);
+		cpunum_set_input_line(0, HD6309_IRQ_LINE, HOLD_LINE);
 }
 
-static WRITE_HANDLER( flkatck_bankswitch_w )
+static WRITE8_HANDLER( flkatck_bankswitch_w )
 {
-	unsigned char *RAM = memory_region(REGION_CPU1);
-	int bankaddress = 0;
-
 	/* bits 3-4: coin counters */
 	coin_counter_w(0,data & 0x08);
 	coin_counter_w(1,data & 0x10);
 
 	/* bits 0-1: bank # */
-	bankaddress += 0x10000 + (data & 0x03)*0x2000;
 	if ((data & 0x03) != 0x03)	/* for safety */
-		cpu_setbank(1,&RAM[bankaddress]);
+		memory_set_bank(1, data & 0x03);
 }
 
-static READ_HANDLER( flkatck_ls138_r )
+static READ8_HANDLER( flkatck_ls138_r )
 {
 	int data = 0;
 
@@ -73,7 +70,7 @@ static READ_HANDLER( flkatck_ls138_r )
 	return data;
 }
 
-static WRITE_HANDLER( flkatck_ls138_w )
+static WRITE8_HANDLER( flkatck_ls138_w )
 {
 	switch ((offset & 0x1c) >> 2){
 		case 0x04:	/* bankswitch */
@@ -83,7 +80,7 @@ static WRITE_HANDLER( flkatck_ls138_w )
 			soundlatch_w(0, data);
 			break;
 		case 0x06:	/* Cause interrupt on audio CPU */
-			cpu_set_irq_line(1,0,HOLD_LINE);
+			cpunum_set_input_line(1,0,HOLD_LINE);
 			break;
 		case 0x07:	/* watchdog reset */
 			watchdog_reset_w(0, data);
@@ -91,48 +88,31 @@ static WRITE_HANDLER( flkatck_ls138_w )
 	}
 }
 
-static MEMORY_READ_START( flkatck_readmem )
-	{ 0x0400, 0x041f, flkatck_ls138_r },			/* inputs + DIPS */
-	{ 0x0800, 0x0bff, MRA_RAM },		            /* palette */
-	{ 0x1000, 0x1fff, MRA_RAM },					/* Sprite RAM */
-	{ 0x2000, 0x2fff, MRA_RAM },		            /* Video RAM (007121) */
-	{ 0x3000, 0x3fff, MRA_RAM },					/* RAM */
-	{ 0x4000, 0x5fff, MRA_BANK1 },					/* banked ROM */
-	{ 0x6000, 0xffff, MRA_ROM },					/* ROM */
-MEMORY_END
+static ADDRESS_MAP_START( flkatck_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0007) AM_WRITE(flkatck_k007121_regs_w) 	/* 007121 registers */
+	AM_RANGE(0x0400, 0x041f) AM_READWRITE(flkatck_ls138_r, flkatck_ls138_w)	/* inputs + DIPS */ /* bankswitch + counters + sound command */
+	AM_RANGE(0x0800, 0x0bff) AM_READWRITE(MRA8_RAM, paletteram_xBBBBBGGGGGRRRRR_w) AM_BASE(&paletteram)	/* palette */
+	AM_RANGE(0x1000, 0x1fff) AM_RAM AM_BASE(&spriteram)	/* Sprite RAM */
+	AM_RANGE(0x2000, 0x2fff) AM_READWRITE(MRA8_RAM, flkatck_vram_w) AM_BASE(&vram)	/* Video RAM (007121) */
+	AM_RANGE(0x3000, 0x3fff) AM_RAM	/* RAM */
+	AM_RANGE(0x4000, 0x5fff) AM_READWRITE(MRA8_BANK1, MWA8_BANK1)	/* banked ROM */
+	AM_RANGE(0x6000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* ROM */
+	AM_RANGE(0x0000, 0x03ff) AM_ROM
+	AM_RANGE(0x0008, 0x03ff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( flkatck_writemem )
-	{ 0x0000, 0x0007, flkatck_k007121_regs_w }, 	/* 007121 registers */
-	{ 0x0400, 0x041f, flkatck_ls138_w },			/* bankswitch + counters + sound command */
-	{ 0x0800, 0x0bff, paletteram_xBBBBBGGGGGRRRRR_w, &paletteram },/* palette */
-	{ 0x1000, 0x1fff, MWA_RAM, &spriteram },		/* Sprite RAM */
-	{ 0x2000, 0x2fff, flkatck_vram_w, &vram },		/* Video RAM (007121) */
-	{ 0x3000, 0x3fff, MWA_RAM },					/* RAM */
-	{ 0x4000, 0x5fff, MWA_BANK1 },					/* banked ROM */
-	{ 0x6000, 0xffff, MWA_ROM },					/* ROM */
-MEMORY_END
-
-static MEMORY_READ_START( flkatck_readmem_sound )
-	{ 0x0000, 0x7fff, MRA_ROM },				/* ROM */
-	{ 0x8000, 0x87ff, MRA_RAM },				/* RAM */
-	{ 0x9000, 0x9000, MRA_RAM },				/* ??? */
-	{ 0x9001, 0x9001, MRA_RAM },				/* ??? */
-	{ 0x9004, 0x9004, MRA_RAM },				/* ??? */
-	{ 0xa000, 0xa000, soundlatch_r },			/* soundlatch_r */
-	{ 0xb000, 0xb00d, K007232_read_port_0_r },	/* 007232 registers */
-	{ 0xc001, 0xc001, YM2151_status_port_0_r }, /* YM2151 */
-MEMORY_END
-
-static MEMORY_WRITE_START( flkatck_writemem_sound )
-	{ 0x0000, 0x7fff, MWA_ROM },					/* ROM */
-	{ 0x8000, 0x87ff, MWA_RAM },					/* RAM */
-	{ 0x9000, 0x9000, MWA_RAM },					/* ??? */
-	{ 0x9001, 0x9001, MWA_RAM },					/* ??? */
-	{ 0x9006, 0x9006, MWA_RAM },					/* ??? */
-	{ 0xb000, 0xb00d, K007232_write_port_0_w }, 	/* 007232 registers */
-	{ 0xc000, 0xc000, YM2151_register_port_0_w },	/* YM2151 */
-	{ 0xc001, 0xc001, YM2151_data_port_0_w },		/* YM2151 */
-MEMORY_END
+static ADDRESS_MAP_START( flkatck_map_sound, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* ROM */
+	AM_RANGE(0x8000, 0x87ff) AM_RAM	/* RAM */
+	AM_RANGE(0x9000, 0x9000) AM_RAM	/* ??? */
+	AM_RANGE(0x9001, 0x9001) AM_RAM	/* ??? */
+	AM_RANGE(0x9004, 0x9004) AM_READ(MRA8_RAM)				/* ??? */
+	AM_RANGE(0x9006, 0x9006) AM_WRITE(MWA8_RAM)					/* ??? */
+	AM_RANGE(0xa000, 0xa000) AM_READ(soundlatch_r)			/* soundlatch_r */
+	AM_RANGE(0xb000, 0xb00d) AM_READWRITE(K007232_read_port_0_r, K007232_write_port_0_w)	/* 007232 registers */
+	AM_RANGE(0xc000, 0xc000) AM_WRITE(YM2151_register_port_0_w)	/* YM2151 */
+	AM_RANGE(0xc001, 0xc001) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)	/* YM2151 */
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( flkatck )
@@ -284,11 +264,11 @@ static MACHINE_DRIVER_START( flkatck )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(HD6309,3000000) /* HD63C09EP, 24/8 MHz */
-	MDRV_CPU_MEMORY(flkatck_readmem,flkatck_writemem)
+	MDRV_CPU_PROGRAM_MAP(flkatck_map, 0)
 	MDRV_CPU_VBLANK_INT(flkatck_interrupt,1)
 
 	MDRV_CPU_ADD(Z80,3579545)	/* NEC D780C-1, 3.579545 MHz */
-	MDRV_CPU_MEMORY(flkatck_readmem_sound,flkatck_writemem_sound)
+	MDRV_CPU_PROGRAM_MAP(flkatck_map_sound, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)

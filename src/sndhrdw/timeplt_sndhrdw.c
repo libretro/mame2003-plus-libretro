@@ -12,27 +12,20 @@
 
 #include "driver.h"
 
-static READ_HANDLER( timeplt_portB_r );
-static WRITE_HANDLER( timeplt_filter_w );
+static READ8_HANDLER( timeplt_portB_r );
+static WRITE8_HANDLER( timeplt_filter_w );
 
-MEMORY_READ_START( timeplt_sound_readmem )
-	{ 0x0000, 0x1fff, MRA_ROM },
-	{ 0x2000, 0x23ff, MRA_RAM },
-	{ 0x3000, 0x33ff, MRA_RAM },
-	{ 0x4000, 0x4000, AY8910_read_port_0_r },
-	{ 0x6000, 0x6000, AY8910_read_port_1_r },
-MEMORY_END
-
-MEMORY_WRITE_START( timeplt_sound_writemem )
-	{ 0x0000, 0x1fff, MWA_ROM },
-	{ 0x2000, 0x23ff, MWA_RAM },
-	{ 0x3000, 0x33ff, MWA_RAM },
-	{ 0x4000, 0x4000, AY8910_write_port_0_w },
-	{ 0x5000, 0x5000, AY8910_control_port_0_w },
-	{ 0x6000, 0x6000, AY8910_write_port_1_w },
-	{ 0x7000, 0x7000, AY8910_control_port_1_w },
-	{ 0x8000, 0x8fff, timeplt_filter_w },
-MEMORY_END
+ADDRESS_MAP_START( timeplt_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x2000, 0x23ff) AM_RAM
+	AM_RANGE(0x3000, 0x33ff) AM_RAM
+	AM_RANGE(0x4000, 0x4000) AM_READWRITE(AY8910_read_port_0_r, AY8910_write_port_0_w)
+	AM_RANGE(0x5000, 0x5000) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x6000, 0x6000) AM_READWRITE(AY8910_read_port_1_r, AY8910_write_port_1_w)
+	AM_RANGE(0x7000, 0x7000) AM_WRITE(AY8910_control_port_1_w)
+	AM_RANGE(0x8000, 0x8fff) AM_WRITE(timeplt_filter_w)
+	AM_RANGE(0x3400, 0x3fff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
 struct AY8910interface timeplt_ay8910_interface =
@@ -69,7 +62,7 @@ static int timeplt_timer[10] =
 	0x00, 0x10, 0x20, 0x30, 0x40, 0x90, 0xa0, 0xb0, 0xa0, 0xd0
 };
 
-static READ_HANDLER( timeplt_portB_r )
+static READ8_HANDLER( timeplt_portB_r )
 {
 	/* need to protect from totalcycles overflow */
 	static int last_totalcycles = 0;
@@ -97,7 +90,7 @@ static void filter_w(int chip, int channel, int data)
 	set_RC_filter(3*chip + channel,1000,5100,0,C);
 }
 
-static WRITE_HANDLER( timeplt_filter_w )
+static WRITE8_HANDLER( timeplt_filter_w )
 {
 	filter_w(0, 0, (offset >>  6) & 3);
 	filter_w(0, 1, (offset >>  8) & 3);
@@ -108,14 +101,14 @@ static WRITE_HANDLER( timeplt_filter_w )
 }
 
 
-WRITE_HANDLER( timeplt_sh_irqtrigger_w )
+WRITE8_HANDLER( timeplt_sh_irqtrigger_w )
 {
 	static int last;
 
 	if (last == 0 && data)
 	{
 		/* setting bit 0 low then high triggers IRQ on the sound CPU */
-		cpu_set_irq_line_and_vector(1,0,HOLD_LINE,0xff);
+		cpunum_set_input_line_and_vector(1,0,HOLD_LINE,0xff);
 	}
 
 	last = data;

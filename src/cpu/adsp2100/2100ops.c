@@ -74,7 +74,7 @@
 #define MSTAT_GOMODE	0x40			/* go mode enable */
 
 /* you must call this in order to change MSTAT */
-static INLINE void set_mstat(int new_value)
+INLINE void set_mstat(int new_value)
 {
 	if ((new_value ^ adsp2100.mstat) & MSTAT_BANK)
 	{
@@ -110,7 +110,7 @@ static INLINE void set_mstat(int new_value)
 	PC stack handlers
 ===========================================================================*/
 
-static INLINE UINT32 pc_stack_top(void)
+INLINE UINT32 pc_stack_top(void)
 {
 	if (adsp2100.pc_sp > 0)
 		return adsp2100.pc_stack[adsp2100.pc_sp - 1];
@@ -118,7 +118,7 @@ static INLINE UINT32 pc_stack_top(void)
 		return adsp2100.pc_stack[0];
 }
 
-static INLINE void set_pc_stack_top(UINT32 top)
+INLINE void set_pc_stack_top(UINT32 top)
 {
 	if (adsp2100.pc_sp > 0)
 		adsp2100.pc_stack[adsp2100.pc_sp - 1] = top;
@@ -126,7 +126,7 @@ static INLINE void set_pc_stack_top(UINT32 top)
 		adsp2100.pc_stack[0] = top;
 }
 
-static INLINE void pc_stack_push(void)
+INLINE void pc_stack_push(void)
 {
 	if (adsp2100.pc_sp < PC_STACK_DEPTH)
 	{
@@ -138,7 +138,7 @@ static INLINE void pc_stack_push(void)
 		adsp2100.sstat |= PC_OVER;
 }
 
-static INLINE void pc_stack_push_val(UINT32 val)
+INLINE void pc_stack_push_val(UINT32 val)
 {
 	if (adsp2100.pc_sp < PC_STACK_DEPTH)
 	{
@@ -150,7 +150,7 @@ static INLINE void pc_stack_push_val(UINT32 val)
 		adsp2100.sstat |= PC_OVER;
 }
 
-static INLINE void pc_stack_pop(void)
+INLINE void pc_stack_pop(void)
 {
 	if (adsp2100.pc_sp > 0)
 	{
@@ -161,7 +161,7 @@ static INLINE void pc_stack_pop(void)
 	adsp2100.pc = adsp2100.pc_stack[adsp2100.pc_sp];
 }
 
-static INLINE UINT32 pc_stack_pop_val(void)
+INLINE UINT32 pc_stack_pop_val(void)
 {
 	if (adsp2100.pc_sp > 0)
 	{
@@ -177,7 +177,7 @@ static INLINE UINT32 pc_stack_pop_val(void)
 	CNTR stack handlers
 ===========================================================================*/
 
-static INLINE UINT32 cntr_stack_top(void)
+INLINE UINT32 cntr_stack_top(void)
 {
 	if (adsp2100.cntr_sp > 0)
 		return adsp2100.cntr_stack[adsp2100.cntr_sp - 1];
@@ -185,7 +185,7 @@ static INLINE UINT32 cntr_stack_top(void)
 		return adsp2100.cntr_stack[0];
 }
 
-static INLINE void cntr_stack_push(void)
+INLINE void cntr_stack_push(void)
 {
 	if (adsp2100.cntr_sp < CNTR_STACK_DEPTH)
 	{
@@ -197,7 +197,7 @@ static INLINE void cntr_stack_push(void)
 		adsp2100.sstat |= COUNT_OVER;
 }
 
-static INLINE void cntr_stack_pop(void)
+INLINE void cntr_stack_pop(void)
 {
 	if (adsp2100.cntr_sp > 0)
 	{
@@ -213,7 +213,7 @@ static INLINE void cntr_stack_pop(void)
 	LOOP stack handlers
 ===========================================================================*/
 
-static INLINE UINT32 loop_stack_top(void)
+INLINE UINT32 loop_stack_top(void)
 {
 	if (adsp2100.loop_sp > 0)
 		return adsp2100.loop_stack[adsp2100.loop_sp - 1];
@@ -221,7 +221,7 @@ static INLINE UINT32 loop_stack_top(void)
 		return adsp2100.loop_stack[0];
 }
 
-static INLINE void loop_stack_push(UINT32 value)
+INLINE void loop_stack_push(UINT32 value)
 {
 	if (adsp2100.loop_sp < LOOP_STACK_DEPTH)
 	{
@@ -235,7 +235,7 @@ static INLINE void loop_stack_push(UINT32 value)
 		adsp2100.sstat |= LOOP_OVER;
 }
 
-static INLINE void loop_stack_pop(void)
+INLINE void loop_stack_pop(void)
 {
 	if (adsp2100.loop_sp > 0)
 	{
@@ -259,7 +259,7 @@ static INLINE void loop_stack_pop(void)
 	STAT stack handlers
 ===========================================================================*/
 
-static INLINE void stat_stack_push(void)
+INLINE void stat_stack_push(void)
 {
 	if (adsp2100.stat_sp < STAT_STACK_DEPTH)
 	{
@@ -273,7 +273,7 @@ static INLINE void stat_stack_push(void)
 		adsp2100.sstat |= STATUS_OVER;
 }
 
-static INLINE void stat_stack_pop(void)
+INLINE void stat_stack_pop(void)
 {
 	if (adsp2100.stat_sp > 0)
 	{
@@ -293,7 +293,7 @@ static INLINE void stat_stack_pop(void)
 	condition code checking
 ===========================================================================*/
 
-static INLINE int CONDITION(int c)
+INLINE int CONDITION(int c)
 {
 	if (c != 14)
 		return condition_table[((c) << 8) | adsp2100.astat];
@@ -549,7 +549,7 @@ static INT32 (*rd_reg[4][16])(void) =
    constant, set only in the ADSP-2181 interpreter loop) first keeps the
    sum to 14 bits, as in current MAME: an index that steps below 0 wraps
    to the top of memory instead of going out of the address space */
-static INLINE ADSP_ALWAYS_INLINE UINT32 dag_step(UINT32 i, INT32 m, UINT32 base, UINT32 l, int wrap14)
+INLINE ADSP_ALWAYS_INLINE UINT32 dag_step(UINT32 i, INT32 m, UINT32 base, UINT32 l, int wrap14)
 {
 	i += m;
 	if (wrap14)
@@ -559,7 +559,7 @@ static INLINE ADSP_ALWAYS_INLINE UINT32 dag_step(UINT32 i, INT32 m, UINT32 base,
 	return i;
 }
 
-static INLINE ADSP_ALWAYS_INLINE void modify_address(UINT32 ireg, UINT32 mreg, int wrap14)
+INLINE ADSP_ALWAYS_INLINE void modify_address(UINT32 ireg, UINT32 mreg, int wrap14)
 {
 	adsp2100.i[ireg] = dag_step(adsp2100.i[ireg], adsp2100.m[mreg], adsp2100.base[ireg], adsp2100.l[ireg], wrap14);
 }
@@ -570,7 +570,7 @@ static INLINE ADSP_ALWAYS_INLINE void modify_address(UINT32 ireg, UINT32 mreg, i
 	Data memory accessors
 ===========================================================================*/
 
-static INLINE ADSP_ALWAYS_INLINE void data_write_dag1_f(UINT32 op, INT32 val, int fast)
+INLINE ADSP_ALWAYS_INLINE void data_write_dag1_f(UINT32 op, INT32 val, int fast)
 {
 	UINT32 ireg = (op >> 2) & 3;
 	UINT32 mreg = op & 3;
@@ -590,7 +590,7 @@ static INLINE ADSP_ALWAYS_INLINE void data_write_dag1_f(UINT32 op, INT32 val, in
 }
 
 
-static INLINE ADSP_ALWAYS_INLINE UINT32 data_read_dag1_f(UINT32 op, int fast)
+INLINE ADSP_ALWAYS_INLINE UINT32 data_read_dag1_f(UINT32 op, int fast)
 {
 	UINT32 ireg = (op >> 2) & 3;
 	UINT32 mreg = op & 3;
@@ -612,7 +612,7 @@ static INLINE ADSP_ALWAYS_INLINE UINT32 data_read_dag1_f(UINT32 op, int fast)
 	return res;
 }
 
-static INLINE ADSP_ALWAYS_INLINE void data_write_dag2_f(UINT32 op, INT32 val, int fast)
+INLINE ADSP_ALWAYS_INLINE void data_write_dag2_f(UINT32 op, INT32 val, int fast)
 {
 	UINT32 ireg = 4 + ((op >> 2) & 3);
 	UINT32 mreg = 4 + (op & 3);
@@ -626,7 +626,7 @@ static INLINE ADSP_ALWAYS_INLINE void data_write_dag2_f(UINT32 op, INT32 val, in
 }
 
 
-static INLINE ADSP_ALWAYS_INLINE UINT32 data_read_dag2_f(UINT32 op, int fast)
+INLINE ADSP_ALWAYS_INLINE UINT32 data_read_dag2_f(UINT32 op, int fast)
 {
 	UINT32 ireg = 4 + ((op >> 2) & 3);
 	UINT32 mreg = 4 + (op & 3);
@@ -652,7 +652,7 @@ static INLINE ADSP_ALWAYS_INLINE UINT32 data_read_dag2_f(UINT32 op, int fast)
 	Program memory accessors
 ===========================================================================*/
 
-static INLINE ADSP_ALWAYS_INLINE void pgm_write_dag2(UINT32 op, INT32 val, int wrap14)
+INLINE ADSP_ALWAYS_INLINE void pgm_write_dag2(UINT32 op, INT32 val, int wrap14)
 {
 	UINT32 ireg = 4 + ((op >> 2) & 3);
 	UINT32 mreg = 4 + (op & 3);
@@ -666,7 +666,7 @@ static INLINE ADSP_ALWAYS_INLINE void pgm_write_dag2(UINT32 op, INT32 val, int w
 }
 
 
-static INLINE ADSP_ALWAYS_INLINE UINT32 pgm_read_dag2(UINT32 op, int wrap14)
+INLINE ADSP_ALWAYS_INLINE UINT32 pgm_read_dag2(UINT32 op, int wrap14)
 {
 	UINT32 ireg = 4 + ((op >> 2) & 3);
 	UINT32 mreg = 4 + (op & 3);

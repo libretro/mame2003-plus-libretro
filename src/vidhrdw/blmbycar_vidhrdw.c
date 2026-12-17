@@ -130,6 +130,8 @@ WRITE16_HANDLER( blmbycar_vram_1_w )
 
 ***************************************************************************/
 
+void blmbycar_driver_register_state(void);
+
 VIDEO_START( blmbycar )
 {
 	tilemap_0 = tilemap_create(	get_tile_info_0, tilemap_scan_rows,
@@ -148,7 +150,9 @@ VIDEO_START( blmbycar )
 		tilemap_set_scroll_cols(tilemap_1,1);
 		tilemap_set_transparent_pen(tilemap_1,0);
 
-		return 0;
+		blmbycar_driver_register_state();
+
+	return 0;
 	}
 	else return 1;
 }

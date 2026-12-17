@@ -10,8 +10,8 @@
 #define RAX_CLOCK	16670000
 
 /* the ADSP-2181 tagged "rax": its memory map, and the two DACs as a custom sound */
-extern const struct Memory_ReadAddress16 acclaim_rax_readmem[];
-extern const struct Memory_WriteAddress16 acclaim_rax_writemem[];
+ADDRESS_MAP_EXTERN(acclaim_rax_program_map);
+ADDRESS_MAP_EXTERN(acclaim_rax_data_map);
 extern struct CustomSound_interface acclaim_rax_custom_interface;
 
 void acclaim_rax_init( int cpunum, int region );	/* driver init: the ADSP CPU and its ROM region */

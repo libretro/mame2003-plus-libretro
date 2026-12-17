@@ -1,4 +1,5 @@
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 
@@ -17,6 +18,10 @@ static struct tilemap *bg_tilemap, *fg_tilemap;
 struct tilemap *armedf_tx_tilemap;
 
 static int scroll_type,sprite_offy, mcu_mode, old_mcu_mode;
+static int waiting_msb;
+static data16_t armedf_bg_scrollx, armedf_bg_scrolly;
+static int legion_oldmode = -1;
+static int armedf_tx_transpen = 0xf;
 
 void armedf_setgfxtype( int type )
 {
@@ -128,6 +133,29 @@ static void get_bg_tile_info( int tile_index )
 
 ***************************************************************************/
 
+static void armedf_postload(void)
+{
+	tilemap_set_scrollx(bg_tilemap,0,armedf_bg_scrollx);
+	tilemap_set_scrolly(bg_tilemap,0,armedf_bg_scrolly);
+	tilemap_set_transparent_pen(armedf_tx_tilemap, armedf_tx_transpen);
+}
+
+static void armedf_register_state(void)
+{
+	state_save_register_UINT16("armedf", 0, "vreg", &armedf_vreg, 1);
+	state_save_register_UINT16("armedf", 0, "fg_scrollx", &armedf_fg_scrollx, 1);
+	state_save_register_UINT16("armedf", 0, "fg_scrolly", &armedf_fg_scrolly, 1);
+	state_save_register_UINT16("armedf", 0, "scroll_msb", &terraf_scroll_msb, 1);
+	state_save_register_UINT16("armedf", 0, "bg_scrollx", &armedf_bg_scrollx, 1);
+	state_save_register_UINT16("armedf", 0, "bg_scrolly", &armedf_bg_scrolly, 1);
+	state_save_register_int("armedf", 0, "waiting_msb", &waiting_msb);
+	state_save_register_int("armedf", 0, "mcu_mode", &mcu_mode);
+	state_save_register_int("armedf", 0, "old_mcu_mode", &old_mcu_mode);
+	state_save_register_int("armedf", 0, "legion_oldmode", &legion_oldmode);
+	state_save_register_int("armedf", 0, "tx_transpen", &armedf_tx_transpen);
+	state_save_register_func_postload(armedf_postload);
+}
+
 VIDEO_START( armedf )
 {
 	if( scroll_type == 4 || /* cclimbr2 */
@@ -157,6 +185,7 @@ VIDEO_START( armedf )
 		tilemap_set_scrollx(armedf_tx_tilemap,0,-128);
 	}
 
+	armedf_register_state();
 	return 0;
 }
 
@@ -189,6 +218,7 @@ VIDEO_START( legion )
 		tilemap_set_scrollx(armedf_tx_tilemap,0,-128);
 	}
 
+	armedf_register_state();
 	return 0;
 }
 
@@ -233,8 +263,6 @@ WRITE16_HANDLER( armedf_bg_videoram_w )
 		tilemap_mark_tile_dirty(bg_tilemap,offset);
 }
 
-static int waiting_msb;
-
 WRITE16_HANDLER( terraf_fg_scrollx_w )
 {
 	if (ACCESSING_MSB)
@@ -273,16 +301,14 @@ WRITE16_HANDLER( armedf_fg_scrolly_w )
 
 WRITE16_HANDLER( armedf_bg_scrollx_w )
 {
-	static data16_t scroll;
-	COMBINE_DATA(&scroll);
-	tilemap_set_scrollx(bg_tilemap,0,scroll);
+	COMBINE_DATA(&armedf_bg_scrollx);
+	tilemap_set_scrollx(bg_tilemap,0,armedf_bg_scrollx);
 }
 
 WRITE16_HANDLER( armedf_bg_scrolly_w )
 {
-	static data16_t scroll;
-	COMBINE_DATA(&scroll);
-	tilemap_set_scrolly(bg_tilemap,0,scroll);
+	COMBINE_DATA(&armedf_bg_scrolly);
+	tilemap_set_scrolly(bg_tilemap,0,armedf_bg_scrolly);
 }
 
 WRITE16_HANDLER( armedf_mcu_cmd )
@@ -454,11 +480,13 @@ VIDEO_UPDATE( armedf )
 	if ((scroll_type == 0)||(scroll_type == 5 )) {
 		if (old_mcu_mode!=mcu_mode) {
 			if ((mcu_mode&0x000f)==0x0004) {		/* transparent tx */
+				armedf_tx_transpen = 0x0f;
 				tilemap_set_transparent_pen(armedf_tx_tilemap, 0x0f);
 				tilemap_mark_all_tiles_dirty( armedf_tx_tilemap );
 				/*logerror("? Transparent TX 0x0f\n");*/
 			}
 			if ((mcu_mode&0x000f)==0x000f) {		/* opaque tx*/
+				armedf_tx_transpen = 0x10;
 				tilemap_set_transparent_pen(armedf_tx_tilemap, 0x10);
 				tilemap_mark_all_tiles_dirty( armedf_tx_tilemap );
 				/*logerror("? Opaque TX\n");*/
@@ -535,13 +563,11 @@ VIDEO_UPDATE( armedf )
 	
 	if(scroll_type == 3) /* legion */
 	{
-		static int oldmode=-1;	
-	
 		int mode=terraf_text_videoram[1]&0xff;
 		
-		if (mode != oldmode)
+		if (mode != legion_oldmode)
 		{
-			oldmode=mode;
+			legion_oldmode=mode;
 			switch(mode)
 			{
 				case 0x01: copy_textmap(4); break; /* title screen */

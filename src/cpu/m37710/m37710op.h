@@ -28,37 +28,37 @@
 
 #define ADDRESS_37710(A) ((A)&0xffffff)
 
-static INLINE uint m37710i_read_8_normal(uint address)
+INLINE uint m37710i_read_8_normal(uint address)
 {
 	address = ADDRESS_37710(address);
 	return m37710_read_8(address);
 }
 
-static INLINE uint m37710i_read_8_immediate(uint address)
+INLINE uint m37710i_read_8_immediate(uint address)
 {
 	address = ADDRESS_37710(address);
 	return m37710_read_8_immediate(address);
 }
 
-static INLINE uint m37710i_read_8_direct(uint address)
+INLINE uint m37710i_read_8_direct(uint address)
 {
 	address = ADDRESS_37710(address);
 	return m37710_read_8(address);
 }
 
-static INLINE void m37710i_write_8_normal(uint address, uint value)
+INLINE void m37710i_write_8_normal(uint address, uint value)
 {
 	address = ADDRESS_37710(address);
 	m37710_write_8(address, MAKE_UINT_8(value));
 }
 
-static INLINE void m37710i_write_8_direct(uint address, uint value)
+INLINE void m37710i_write_8_direct(uint address, uint value)
 {
 	address = ADDRESS_37710(address);
 	m37710_write_8(address, MAKE_UINT_8(value));
 }
 
-static INLINE uint m37710i_read_16_normal(uint address)
+INLINE uint m37710i_read_16_normal(uint address)
 {
 	address = ADDRESS_37710(address);
 	if (address & 1)
@@ -67,7 +67,7 @@ static INLINE uint m37710i_read_16_normal(uint address)
 		return m37710_read_16(address);
 }
 
-static INLINE uint m37710i_read_16_immediate(uint address)
+INLINE uint m37710i_read_16_immediate(uint address)
 {
 	address = ADDRESS_37710(address);
 	if (address & 1)
@@ -76,7 +76,7 @@ static INLINE uint m37710i_read_16_immediate(uint address)
 		return m37710_read_16(address);
 }
 
-static INLINE uint m37710i_read_16_direct(uint address)
+INLINE uint m37710i_read_16_direct(uint address)
 {
 	address = ADDRESS_37710(address);
 	if (address & 1)
@@ -85,7 +85,7 @@ static INLINE uint m37710i_read_16_direct(uint address)
 		return m37710_read_16(address);
 }
 
-static INLINE void m37710i_write_16_normal(uint address, uint value)
+INLINE void m37710i_write_16_normal(uint address, uint value)
 {
 	address = ADDRESS_37710(address);
 	if (address & 1)
@@ -97,7 +97,7 @@ static INLINE void m37710i_write_16_normal(uint address, uint value)
 		m37710_write_16(address, value);
 }
 
-static INLINE void m37710i_write_16_direct(uint address, uint value)
+INLINE void m37710i_write_16_direct(uint address, uint value)
 {
 	address = ADDRESS_37710(address);
 	if (address & 1)
@@ -109,19 +109,19 @@ static INLINE void m37710i_write_16_direct(uint address, uint value)
 		m37710_write_16(address, value);
 }
 
-static INLINE uint m37710i_read_24_normal(uint address)
+INLINE uint m37710i_read_24_normal(uint address)
 {
 	return	 m37710i_read_16_normal(address)       |
 			(m37710i_read_8_normal(address+2)<<16);
 }
 
-static INLINE uint m37710i_read_24_immediate(uint address)
+INLINE uint m37710i_read_24_immediate(uint address)
 {
 	return	 m37710i_read_16_immediate(address)       |
 			(m37710i_read_8_immediate(address+2)<<16);
 }
 
-static INLINE uint m37710i_read_24_direct(uint address)
+INLINE uint m37710i_read_24_direct(uint address)
 {
 	return	 m37710i_read_16_direct(address)         |
 			(m37710i_read_8_direct(address+2)<<16);
@@ -133,38 +133,38 @@ static INLINE uint m37710i_read_24_direct(uint address)
 /* ================================= STACK ================================ */
 /* ======================================================================== */
 
-static INLINE void m37710i_push_8(uint value)
+INLINE void m37710i_push_8(uint value)
 {
 	m37710i_write_8_normal(REG_S, value);
 	REG_S = MAKE_UINT_16(REG_S-1);
 }
 
-static INLINE uint m37710i_pull_8(void)
+INLINE uint m37710i_pull_8(void)
 {
 	REG_S = MAKE_UINT_16(REG_S+1);
 	return m37710i_read_8_normal(REG_S);
 }
 
-static INLINE void m37710i_push_16(uint value)
+INLINE void m37710i_push_16(uint value)
 {
 	m37710i_push_8(value>>8);
 	m37710i_push_8(value&0xff);
 }
 
-static INLINE uint m37710i_pull_16(void)
+INLINE uint m37710i_pull_16(void)
 {
 	uint res = m37710i_pull_8();
 	return res | (m37710i_pull_8() << 8);
 }
 
-static INLINE void m37710i_push_24(uint value)
+INLINE void m37710i_push_24(uint value)
 {
 	m37710i_push_8(value>>16);
 	m37710i_push_8((value>>8)&0xff);
 	m37710i_push_8(value&0xff);
 }
 
-static INLINE uint m37710i_pull_24(void)
+INLINE uint m37710i_pull_24(void)
 {
 	uint res = m37710i_pull_8();
 	res |= m37710i_pull_8() << 8;
@@ -176,26 +176,26 @@ static INLINE uint m37710i_pull_24(void)
 /* ============================ PROGRAM COUNTER =========================== */
 /* ======================================================================== */
 
-static INLINE void m37710i_jump_16(uint address)
+INLINE void m37710i_jump_16(uint address)
 {
 	REG_PC = MAKE_UINT_16(address);
 	m37710i_jumping(REG_PC);
 }
 
-static INLINE void m37710i_jump_24(uint address)
+INLINE void m37710i_jump_24(uint address)
 {
 	REG_PB = address&0xff0000;
 	REG_PC = MAKE_UINT_16(address);
 	m37710i_jumping(REG_PC);
 }
 
-static INLINE void m37710i_branch_8(uint offset)
+INLINE void m37710i_branch_8(uint offset)
 {
 	REG_PC = MAKE_UINT_16(REG_PC + MAKE_INT_8(offset));
 	m37710i_branching(REG_PC);
 }
 
-static INLINE void m37710i_branch_16(uint offset)
+INLINE void m37710i_branch_16(uint offset)
 {
 	REG_PC = MAKE_UINT_16(REG_PC + offset);
 	m37710i_branching(REG_PC);
@@ -209,7 +209,7 @@ static INLINE void m37710i_branch_16(uint offset)
 /* note: difference from 65816.  when switching to 8-bit X/Y, X and Y are *not* truncated
    to 8 bits! */
 
-static INLINE void m37710i_set_flag_mx(uint value)
+INLINE void m37710i_set_flag_mx(uint value)
 {
 #if FLAG_SET_M
 	if(!(value & FLAGPOS_M))
@@ -245,7 +245,7 @@ static INLINE void m37710i_set_flag_mx(uint value)
 }
 
 
-static INLINE void m37710i_set_flag_i(uint value)
+INLINE void m37710i_set_flag_i(uint value)
 {
 	value &= FLAGPOS_I;
 	if(!FLAG_I || value)
@@ -260,7 +260,7 @@ static INLINE void m37710i_set_flag_i(uint value)
 
 
 /* Get the Processor Status Register */
-static INLINE uint m37710i_get_reg_p(void)
+INLINE uint m37710i_get_reg_p(void)
 {
 	return	(FLAG_N&0x80)		|
 			((FLAG_V>>1)&0x40)	|
@@ -272,7 +272,7 @@ static INLINE uint m37710i_get_reg_p(void)
 			((FLAG_C>>8)&1);
 }
 
-static INLINE void m37710i_set_reg_p(uint value)
+INLINE void m37710i_set_reg_p(uint value)
 {
 	FLAG_N = value;
 	FLAG_V = value << 1;
@@ -283,7 +283,7 @@ static INLINE void m37710i_set_reg_p(uint value)
 	m37710i_set_flag_i(value);
 }
 
-static INLINE void m37710i_set_reg_ipl(uint value)
+INLINE void m37710i_set_reg_ipl(uint value)
 {
 	m37710i_cpu.ipl = value & 7;
 }
@@ -292,7 +292,7 @@ static INLINE void m37710i_set_reg_ipl(uint value)
 /* =============================== INTERRUPTS ============================= */
 /* ======================================================================== */
 
-static INLINE void m37710i_interrupt_hardware(uint vector)
+INLINE void m37710i_interrupt_hardware(uint vector)
 {
 	CLK(8);
 	m37710i_push_8(REG_PB>>16);
@@ -305,7 +305,7 @@ static INLINE void m37710i_interrupt_hardware(uint vector)
 	if(INT_ACK) INT_ACK(0);
 }
 
-static INLINE void m37710i_interrupt_software(uint vector)
+INLINE void m37710i_interrupt_software(uint vector)
 {
 	CLK(8);
 	m37710i_push_8(REG_PB>>16);
@@ -487,27 +487,27 @@ static INLINE void m37710i_interrupt_software(uint vector)
 #define OPER_24_S()			read_24_S(EA_S())
 #define OPER_24_SIY()		read_24_SIY(EA_SIY())
 
-static INLINE uint EA_IMM8(void)  {REG_PC += 1; return REG_PB | MAKE_UINT_16(REG_PC-1);}
-static INLINE uint EA_IMM16(void) {REG_PC += 2; return REG_PB | MAKE_UINT_16(REG_PC-2);}
-static INLINE uint EA_IMM24(void) {REG_PC += 3; return REG_PB | MAKE_UINT_16(REG_PC-3);}
-static INLINE uint EA_D(void)     {if(MAKE_UINT_8(REG_D)) CLK(1); return MAKE_UINT_16(REG_D + OPER_8_IMM());}
-static INLINE uint EA_A(void)     {return REG_DB | OPER_16_IMM();}
-static INLINE uint EA_AL(void)    {return OPER_24_IMM();}
-static INLINE uint EA_DX(void)    {return MAKE_UINT_16(REG_D + OPER_8_IMM() + REG_X);}
-static INLINE uint EA_DY(void)    {return MAKE_UINT_16(REG_D + OPER_8_IMM() + REG_Y);}
-static INLINE uint EA_AX(void)    {uint tmp = EA_A(); if((tmp^(tmp+REG_X))&0xff00) CLK(1); return tmp + REG_X;}
-static INLINE uint EA_ALX(void)   {return EA_AL() + REG_X;}
-static INLINE uint EA_AY(void)    {uint tmp = EA_A(); if((tmp^(tmp+REG_X))&0xff00) CLK(1); return tmp + REG_Y;}
-static INLINE uint EA_DI(void)    {return REG_DB | OPER_16_D();}
-static INLINE uint EA_DLI(void)   {return OPER_24_D();}
-static INLINE uint EA_AI(void)    {return read_16_A(OPER_16_IMM());}
-static INLINE uint EA_ALI(void)   {return OPER_24_A();}
-static INLINE uint EA_DXI(void)   {return REG_DB | OPER_16_DX();}
-static INLINE uint EA_DIY(void)   {uint tmp = REG_DB | OPER_16_D(); if((tmp^(tmp+REG_X))&0xff00) CLK(1); return tmp + REG_Y;}
-static INLINE uint EA_DLIY(void)  {return OPER_24_D() + REG_Y;}
-static INLINE uint EA_AXI(void)   {return read_16_AXI(MAKE_UINT_16(OPER_16_IMM() + REG_X));}
-static INLINE uint EA_S(void)     {return MAKE_UINT_16(REG_S + OPER_8_IMM());}
-static INLINE uint EA_SIY(void)   {return MAKE_UINT_16(read_16_SIY(REG_S + OPER_8_IMM()) + REG_Y) | REG_DB;}
+INLINE uint EA_IMM8(void)  {REG_PC += 1; return REG_PB | MAKE_UINT_16(REG_PC-1);}
+INLINE uint EA_IMM16(void) {REG_PC += 2; return REG_PB | MAKE_UINT_16(REG_PC-2);}
+INLINE uint EA_IMM24(void) {REG_PC += 3; return REG_PB | MAKE_UINT_16(REG_PC-3);}
+INLINE uint EA_D(void)     {if(MAKE_UINT_8(REG_D)) CLK(1); return MAKE_UINT_16(REG_D + OPER_8_IMM());}
+INLINE uint EA_A(void)     {return REG_DB | OPER_16_IMM();}
+INLINE uint EA_AL(void)    {return OPER_24_IMM();}
+INLINE uint EA_DX(void)    {return MAKE_UINT_16(REG_D + OPER_8_IMM() + REG_X);}
+INLINE uint EA_DY(void)    {return MAKE_UINT_16(REG_D + OPER_8_IMM() + REG_Y);}
+INLINE uint EA_AX(void)    {uint tmp = EA_A(); if((tmp^(tmp+REG_X))&0xff00) CLK(1); return tmp + REG_X;}
+INLINE uint EA_ALX(void)   {return EA_AL() + REG_X;}
+INLINE uint EA_AY(void)    {uint tmp = EA_A(); if((tmp^(tmp+REG_X))&0xff00) CLK(1); return tmp + REG_Y;}
+INLINE uint EA_DI(void)    {return REG_DB | OPER_16_D();}
+INLINE uint EA_DLI(void)   {return OPER_24_D();}
+INLINE uint EA_AI(void)    {return read_16_A(OPER_16_IMM());}
+INLINE uint EA_ALI(void)   {return OPER_24_A();}
+INLINE uint EA_DXI(void)   {return REG_DB | OPER_16_DX();}
+INLINE uint EA_DIY(void)   {uint tmp = REG_DB | OPER_16_D(); if((tmp^(tmp+REG_X))&0xff00) CLK(1); return tmp + REG_Y;}
+INLINE uint EA_DLIY(void)  {return OPER_24_D() + REG_Y;}
+INLINE uint EA_AXI(void)   {return read_16_AXI(MAKE_UINT_16(OPER_16_IMM() + REG_X));}
+INLINE uint EA_S(void)     {return MAKE_UINT_16(REG_S + OPER_8_IMM());}
+INLINE uint EA_SIY(void)   {return MAKE_UINT_16(read_16_SIY(REG_S + OPER_8_IMM()) + REG_Y) | REG_DB;}
 
 
 

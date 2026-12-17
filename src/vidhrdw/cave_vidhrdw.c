@@ -45,6 +45,7 @@ Note:	if MAME_DEBUG is defined, pressing:
 **************************************************************************/
 
 #include "vidhrdw/generic.h"
+#include "state.h"
 #include "cave.h"
 
 /* Variables that driver has access to: */
@@ -229,7 +230,7 @@ PALETTE_INIT( pwrinst2 )
 
 ***************************************************************************/
 
-static INLINE void get_tile_info(int GFX, data16_t *VRAM, int TDIM, int tile_index)
+INLINE void get_tile_info(int GFX, data16_t *VRAM, int TDIM, int tile_index)
 {
 	UINT32 code, color, pri, tile;
 
@@ -267,6 +268,7 @@ static INLINE void get_tile_info(int GFX, data16_t *VRAM, int TDIM, int tile_ind
 /* Sailormn: the lower 2 Megabytes of tiles banked */
 
 static int sailormn_tilebank;
+void cave_driver_register_state(void);
 
 void sailormn_tilebank_w( int bank )
 {
@@ -316,7 +318,7 @@ void sailormn_get_tile_info_2(int tile_index)
 }
 
 
-static INLINE void vram_w(data16_t *VRAM, struct tilemap *TILEMAP, UNUSEDARG offs_t offset, UNUSEDARG data16_t data, UNUSEDARG data16_t mem_mask)
+INLINE void vram_w(data16_t *VRAM, struct tilemap *TILEMAP, UNUSEDARG offs_t offset, UNUSEDARG data16_t data, UNUSEDARG data16_t mem_mask)
 {
 	if ((VRAM[offset] & ~mem_mask)==(data & ~mem_mask)) return;
 	COMBINE_DATA(&VRAM[offset]);
@@ -338,7 +340,7 @@ static INLINE void vram_w(data16_t *VRAM, struct tilemap *TILEMAP, UNUSEDARG off
 	and 408000-407fff both go to the 8x8 tilemap ram. Use this function
 	in this cases. Note that the get_tile_info function looks in the
 	4000-7fff range for tiles, so we have to write the data there. */
-static INLINE void vram_8x8_w(data16_t *VRAM, struct tilemap *TILEMAP,UNUSEDARG offs_t offset, UNUSEDARG data16_t data, UNUSEDARG data16_t mem_mask)
+INLINE void vram_8x8_w(data16_t *VRAM, struct tilemap *TILEMAP,UNUSEDARG offs_t offset, UNUSEDARG data16_t data, UNUSEDARG data16_t mem_mask)
 {
 	offset %= 0x4000/2;
 	if ((VRAM[offset] & ~mem_mask)==(data & ~mem_mask)) return;
@@ -463,6 +465,20 @@ int cave_vh_start( int num )
 			background_color = 0x7f00;
 			cave_layers_offs_y++;
 	}
+
+	state_save_register_int("cave_vid", 0, "tiledim_0", &tiledim_0);
+	state_save_register_int("cave_vid", 0, "old_tiledim_0", &old_tiledim_0);
+	state_save_register_int("cave_vid", 0, "tiledim_1", &tiledim_1);
+	state_save_register_int("cave_vid", 0, "old_tiledim_1", &old_tiledim_1);
+	state_save_register_int("cave_vid", 0, "tiledim_2", &tiledim_2);
+	state_save_register_int("cave_vid", 0, "old_tiledim_2", &old_tiledim_2);
+	state_save_register_int("cave_vid", 0, "tiledim_3", &tiledim_3);
+	state_save_register_int("cave_vid", 0, "old_tiledim_3", &old_tiledim_3);
+	state_save_register_int("cave_vid", 0, "spriteram_bank", &spriteram_bank);
+	state_save_register_int("cave_vid", 0, "spriteram_bank_delay", &spriteram_bank_delay);
+	state_save_register_int("cave_vid", 0, "sailormn_tilebank", &sailormn_tilebank);
+	state_save_register_UINT16("cave_vid", 0, "sprite_zbuf_baseval", &sprite_zbuf_baseval, 1);
+	cave_driver_register_state();
 
 	return 0;
 }
@@ -1285,7 +1301,7 @@ static void sprite_draw_donpachi_zbuf( int priority )
 
 ***************************************************************************/
 
-static INLINE void cave_tilemap_draw(
+INLINE void cave_tilemap_draw(
 	struct mame_bitmap *bitmap, const struct rectangle *cliprect,
 	struct tilemap *TILEMAP, data16_t *VRAM, data16_t *VCTRL,
 	UINT32 flags, UINT32 priority, UINT32 priority2 )

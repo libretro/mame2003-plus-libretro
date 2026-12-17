@@ -14,16 +14,20 @@
 #define BAND_POOL_H
 
 #ifdef HAVE_THREADS
+#include "libretro_inline_begin.h"
 #include <retro_atomic.h>
+#include "libretro_inline_end.h"
 #if defined(RETRO_ATOMIC_LOCK_FREE)
 #define BAND_POOL_THREADS 1
 #endif
 #endif
 
 #ifdef BAND_POOL_THREADS
+#include "libretro_inline_begin.h"
 #include <boolean.h>
 #include <rthreads/rthreads.h>
 #include <rthreads/retro_eventcount.h>
+#include "libretro_inline_end.h"
 
 #define BAND_POOL_MAX	4
 

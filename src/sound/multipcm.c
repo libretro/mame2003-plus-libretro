@@ -550,22 +550,22 @@ static unsigned char MultiPCM_reg_r(int chip, int offset)
 
 /* MAME/M1 access functions */
 
-READ_HANDLER( MultiPCM_reg_0_r )
+READ8_HANDLER( MultiPCM_reg_0_r )
 {
 	return MultiPCM_reg_r(0, offset);
 }
 
-WRITE_HANDLER( MultiPCM_reg_0_w )
+WRITE8_HANDLER( MultiPCM_reg_0_w )
 {
 	MultiPCM_reg_w(0, offset, data);
 }
 
-READ_HANDLER( MultiPCM_reg_1_r )
+READ8_HANDLER( MultiPCM_reg_1_r )
 {
 	return MultiPCM_reg_r(1, offset);
 }
 
-WRITE_HANDLER( MultiPCM_reg_1_w )
+WRITE8_HANDLER( MultiPCM_reg_1_w )
 {
 	MultiPCM_reg_w(1, offset, data);
 }

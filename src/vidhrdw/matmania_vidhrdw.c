@@ -13,6 +13,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 
@@ -87,7 +88,7 @@ PALETTE_INIT( matmania )
 
 
 
-WRITE_HANDLER( matmania_paletteram_w )
+WRITE8_HANDLER( matmania_paletteram_w )
 {
 	int bit0,bit1,bit2,bit3,val;
 	int r,g,b;
@@ -127,6 +128,14 @@ WRITE_HANDLER( matmania_paletteram_w )
   Start the video hardware emulation.
 
 ***************************************************************************/
+void maniach_mcu_register_state(void);
+
+static void matmania_video_postload(void)
+{
+	memset(dirtybuffer,1,videoram_size);
+	memset(dirtybuffer2,1,matmania_videoram3_size);
+}
+
 VIDEO_START( matmania )
 {
 	if ((dirtybuffer = auto_malloc(videoram_size)) == 0)
@@ -145,12 +154,15 @@ VIDEO_START( matmania )
 	if ((tmpbitmap2 = auto_bitmap_alloc(Machine->drv->screen_width,2 * Machine->drv->screen_height)) == 0)
 		return 1;
 
+	state_save_register_func_postload(matmania_video_postload);
+	maniach_mcu_register_state();
+
 	return 0;
 }
 
 
 
-WRITE_HANDLER( matmania_videoram3_w )
+WRITE8_HANDLER( matmania_videoram3_w )
 {
 	if (matmania_videoram3[offset] != data)
 	{
@@ -162,7 +174,7 @@ WRITE_HANDLER( matmania_videoram3_w )
 
 
 
-WRITE_HANDLER( matmania_colorram3_w )
+WRITE8_HANDLER( matmania_colorram3_w )
 {
 	if (matmania_colorram3[offset] != data)
 	{

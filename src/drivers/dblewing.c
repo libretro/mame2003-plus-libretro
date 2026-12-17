@@ -332,7 +332,7 @@ static WRITE16_HANDLER( dblewing_prot_w )
 		case 0x380: /* sound write*/
 			soundlatch_w(0,data&0xff);
 			dblewing_sound_irq |= 0x02;
-		 	cpu_set_irq_line(1,0,(dblewing_sound_irq != 0) ? ASSERT_LINE : CLEAR_LINE);
+		 	cpunum_set_input_line(1,0,(dblewing_sound_irq != 0) ? ASSERT_LINE : CLEAR_LINE);
 			return;
 		case 0x384:
 			dblwings_384_data = data;
@@ -396,78 +396,55 @@ static WRITE16_HANDLER( dblewing_prot_w )
 }
 
 
-static MEMORY_READ16_START( dblewing_readmem )
-        { 0x000000, 0x07ffff, MRA16_ROM },
-	{ 0x100000, 0x100fff, MRA16_RAM },
-	{ 0x102000, 0x102fff, MRA16_RAM },
-	{ 0x104000, 0x104fff, MRA16_RAM },
-	{ 0x106000, 0x106fff, MRA16_RAM },
-	{ 0x280000, 0x2807ff, dblewing_prot_r },
-	{ 0x284000, 0x284001, MRA16_RAM },
-	{ 0x288000, 0x288001, MRA16_RAM },
-	{ 0x28C000, 0x28C00f, MRA16_RAM },
-	{ 0x300000, 0x3007ff, MRA16_RAM },
-	{ 0x320000, 0x3207ff, MRA16_RAM },
-	{ 0xff0000, 0xff3fff, MRA16_RAM },
-	{ 0xff8000, 0xffffff, MRA16_RAM }, /* Mirror */
+static ADDRESS_MAP_START( dblewing_map, ADDRESS_SPACE_PROGRAM, 16 )
+        AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+        AM_RANGE(0x100000, 0x100fff) AM_READWRITE(MRA16_RAM, deco16_pf1_data_w) AM_BASE(&deco16_pf1_data)
+        AM_RANGE(0x102000, 0x102fff) AM_READWRITE(MRA16_RAM, deco16_pf2_data_w) AM_BASE(&deco16_pf2_data)
+        AM_RANGE(0x104000, 0x104fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&deco16_pf1_rowscroll)
+        AM_RANGE(0x106000, 0x106fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&deco16_pf2_rowscroll)
+        AM_RANGE(0x280000, 0x2807ff) AM_READWRITE(dblewing_prot_r, dblewing_prot_w)
+        AM_RANGE(0x284000, 0x284001) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+        AM_RANGE(0x288000, 0x288001) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+        AM_RANGE(0x28C000, 0x28C00f) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&deco16_pf12_control)
+        AM_RANGE(0x300000, 0x3007ff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)
+        AM_RANGE(0x320000, 0x3207ff) AM_READWRITE(MRA16_RAM, paletteram16_xxxxBBBBGGGGRRRR_word_w) AM_BASE(&paletteram16)
+        AM_RANGE(0xff0000, 0xff3fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+        AM_RANGE(0xff8000, 0xffffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Mirror */
 
-MEMORY_END
-
-static MEMORY_WRITE16_START( dblewing_writemem )
-        { 0x000000, 0x07ffff, MWA16_ROM },
-	{ 0x100000, 0x100fff, deco16_pf1_data_w, &deco16_pf1_data },
-	{ 0x102000, 0x102fff, deco16_pf2_data_w, &deco16_pf2_data },
-	{ 0x104000, 0x104fff, MWA16_RAM, &deco16_pf1_rowscroll },
-	{ 0x106000, 0x106fff, MWA16_RAM, &deco16_pf2_rowscroll },
-	{ 0x280000, 0x2807ff, dblewing_prot_w },
-	{ 0x284000, 0x284001, MWA16_RAM },
-	{ 0x288000, 0x288001, MWA16_RAM },
-	{ 0x28C000, 0x28C00f, MWA16_RAM, &deco16_pf12_control },
-	{ 0x300000, 0x3007ff, MWA16_RAM, &spriteram16, &spriteram_size },
-	{ 0x320000, 0x3207ff, paletteram16_xxxxBBBBGGGGRRRR_word_w, &paletteram16 },
-	{ 0xff0000, 0xff3fff, MWA16_RAM },
-	{ 0xff8000, 0xffffff, MWA16_RAM }, /* Mirror */
-MEMORY_END
+ADDRESS_MAP_END
 
 
-static READ_HANDLER(irq_latch_r)
+static READ8_HANDLER(irq_latch_r)
 {
 	/* bit 1 of dblewing_sound_irq specifies IRQ command writes */
 	dblewing_sound_irq &= ~0x02;
-	cpu_set_irq_line(1,0, (dblewing_sound_irq != 0) ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1,0, (dblewing_sound_irq != 0) ? ASSERT_LINE : CLEAR_LINE);
 	return dblewing_sound_irq;
 }
 
 
-static MEMORY_READ_START( dblewing_sound_readmem )
-        { 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0xa000, 0xa001, YM2151_status_port_0_r },
-	{ 0xb000, 0xb000, OKIM6295_status_0_r },
-	{ 0xc000, 0xc000, soundlatch_r },
-	{ 0xd000, 0xd000, irq_latch_r }, /*timing? sound latch?*/
-	{ 0xf000, 0xf000, OKIM6295_status_0_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( dblewing_sound_writemem )
-        { 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-	{ 0xa000, 0xa001, YM2151_word_0_w },
-	{ 0xb000, 0xb000, OKIM6295_data_0_w },
-	{ 0xf000, 0xf000, OKIM6295_data_0_w },
-MEMORY_END
+static ADDRESS_MAP_START( dblewing_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+        AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+        AM_RANGE(0x8000, 0x87ff) AM_RAM
+        AM_RANGE(0xa000, 0xa001) AM_READWRITE(YM2151_status_port_0_r, YM2151_word_0_w)
+        AM_RANGE(0xb000, 0xb000) AM_READWRITE(OKIM6295_status_0_r, OKIM6295_data_0_w)
+	AM_RANGE(0xc000, 0xc000) AM_READ(soundlatch_r)
+	AM_RANGE(0xd000, 0xd000) AM_READ(irq_latch_r) /*timing? sound latch?*/
+        AM_RANGE(0xf000, 0xf000) AM_READWRITE(OKIM6295_status_0_r, OKIM6295_data_0_w)
+ADDRESS_MAP_END
 
 
-static READ_HANDLER( dblewing_read_rom )
+static READ8_HANDLER( dblewing_read_rom )
 {
 	unsigned char *rom = (unsigned char*)memory_region(REGION_SOUND2);
 	return rom[activecpu_get_reg((unsigned int)Z80_BC)];
 }
 
 
-static PORT_READ_START( sound_readport_dblewing )
-    { 0x0000, 0xffff, dblewing_read_rom },
-PORT_END
+static ADDRESS_MAP_START( sound_dblewing_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+    AM_RANGE(0x0000, 0xffff) AM_READ(dblewing_read_rom)
+ADDRESS_MAP_END
 
 
 
@@ -646,7 +623,7 @@ static void sound_irq_dblewing( int state)
 		dblewing_sound_irq |= 0x01;
 	else
 		dblewing_sound_irq &= ~0x01;
-	cpu_set_irq_line(1,0, (dblewing_sound_irq != 0) ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1,0, (dblewing_sound_irq != 0) ? ASSERT_LINE : CLEAR_LINE);
 }
 
 static struct YM2151interface ym2151_interface =
@@ -670,13 +647,13 @@ static struct OKIM6295interface okim6295_interface =
 static MACHINE_DRIVER_START( dblewing )
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 14000000)	/* DECO102 */
-	MDRV_CPU_MEMORY(dblewing_readmem,dblewing_writemem)
+	MDRV_CPU_PROGRAM_MAP(dblewing_map, 0)
 	MDRV_CPU_VBLANK_INT(irq6_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(dblewing_sound_readmem,dblewing_sound_writemem)
-	MDRV_CPU_PORTS(sound_readport_dblewing,0)
+	MDRV_CPU_PROGRAM_MAP(dblewing_sound_map, 0)
+	MDRV_CPU_IO_MAP(sound_dblewing_portmap,0)
 
   MDRV_INTERLEAVE(100)	/* high interleave to ensure proper synchronization of CPUs */
 	MDRV_FRAMES_PER_SECOND(58)

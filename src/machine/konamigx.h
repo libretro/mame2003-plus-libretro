@@ -2,11 +2,12 @@
 #define __MACH_KONAMIGX_H
 
 void tms57002_init(void);
+void konamigx_machine_register_state(void);
 
-READ_HANDLER( tms57002_data_r );
-READ_HANDLER( tms57002_status_r );
-WRITE_HANDLER( tms57002_control_w );
-WRITE_HANDLER( tms57002_data_w );
+READ8_HANDLER( tms57002_data_r );
+READ8_HANDLER( tms57002_status_r );
+WRITE8_HANDLER( tms57002_control_w );
+WRITE8_HANDLER( tms57002_data_w );
 
 READ16_HANDLER( tms57002_data_word_r );
 READ16_HANDLER( tms57002_status_word_r );

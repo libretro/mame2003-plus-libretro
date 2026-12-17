@@ -7,6 +7,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "leland.h"
 
@@ -69,6 +70,18 @@ VIDEO_START( leland )
 
 	/* reset videoram */
     memset(leland_video_ram, 0, VRAM_SIZE);
+
+	state_save_register_UINT8("leland_vid", 0, "video_ram", leland_video_ram, VRAM_SIZE);
+	state_save_register_UINT16("leland_vid", 0, "vram_addr0", &vram_state[0].addr, 1);
+	state_save_register_UINT8("leland_vid", 0, "vram_latch0", vram_state[0].latch, 2);
+	state_save_register_UINT16("leland_vid", 0, "vram_addr1", &vram_state[1].addr, 1);
+	state_save_register_UINT8("leland_vid", 0, "vram_latch1", vram_state[1].latch, 2);
+	state_save_register_UINT8("leland_vid", 0, "sync_next_write", &sync_next_write, 1);
+	state_save_register_int("leland_vid", 0, "next_update_scanline", &next_update_scanline);
+	state_save_register_UINT16("leland_vid", 0, "xscroll", &xscroll, 1);
+	state_save_register_UINT16("leland_vid", 0, "yscroll", &yscroll, 1);
+	state_save_register_UINT8("leland_vid", 0, "gfxbank", &gfxbank, 1);
+	state_save_register_UINT8("leland_vid", 0, "last_scanline_int", &leland_last_scanline_int, 1);
 	return 0;
 }
 
@@ -86,6 +99,7 @@ VIDEO_START( ataxx )
 
 	/* reset QRAM */
 	memset(ataxx_qram, 0, QRAM_SIZE);
+	state_save_register_UINT8("leland_vid", 0, "qram", ataxx_qram, QRAM_SIZE);
 	return 0;
 }
 
@@ -97,7 +111,7 @@ VIDEO_START( ataxx )
  *
  *************************************/
 
-WRITE_HANDLER( leland_gfx_port_w )
+WRITE8_HANDLER( leland_gfx_port_w )
 {
 	/* adjust the proper scroll value */
     switch (offset)
@@ -354,7 +368,7 @@ static void leland_vram_port_w(int offset, int data, int num)
  *
  *************************************/
 
-WRITE_HANDLER( leland_master_video_addr_w )
+WRITE8_HANDLER( leland_master_video_addr_w )
 {
     leland_video_addr_w(offset, data, 0);
 }
@@ -369,7 +383,7 @@ static void leland_delayed_mvram_w(int param)
 }
 
 
-WRITE_HANDLER( leland_mvram_port_w )
+WRITE8_HANDLER( leland_mvram_port_w )
 {
 	if (sync_next_write)
 	{
@@ -381,7 +395,7 @@ WRITE_HANDLER( leland_mvram_port_w )
 }
 
 
-READ_HANDLER( leland_mvram_port_r )
+READ8_HANDLER( leland_mvram_port_r )
 {
     return leland_vram_port_r(offset, 0);
 }
@@ -394,19 +408,19 @@ READ_HANDLER( leland_mvram_port_r )
  *
  *************************************/
 
-WRITE_HANDLER( leland_slave_video_addr_w )
+WRITE8_HANDLER( leland_slave_video_addr_w )
 {
     leland_video_addr_w(offset, data, 1);
 }
 
 
-WRITE_HANDLER( leland_svram_port_w )
+WRITE8_HANDLER( leland_svram_port_w )
 {
     leland_vram_port_w(offset, data, 1);
 }
 
 
-READ_HANDLER( leland_svram_port_r )
+READ8_HANDLER( leland_svram_port_r )
 {
     return leland_vram_port_r(offset, 1);
 }
@@ -419,7 +433,7 @@ READ_HANDLER( leland_svram_port_r )
  *
  *************************************/
 
-WRITE_HANDLER( ataxx_mvram_port_w )
+WRITE8_HANDLER( ataxx_mvram_port_w )
 {
 	offset = ((offset >> 1) & 0x07) | ((offset << 3) & 0x08) | (offset & 0x10);
 	if (sync_next_write)
@@ -432,7 +446,7 @@ WRITE_HANDLER( ataxx_mvram_port_w )
 }
 
 
-WRITE_HANDLER( ataxx_svram_port_w )
+WRITE8_HANDLER( ataxx_svram_port_w )
 {
 	offset = ((offset >> 1) & 0x07) | ((offset << 3) & 0x08) | (offset & 0x10);
 	leland_vram_port_w(offset, data, 1);
@@ -446,14 +460,14 @@ WRITE_HANDLER( ataxx_svram_port_w )
  *
  *************************************/
 
-READ_HANDLER( ataxx_mvram_port_r )
+READ8_HANDLER( ataxx_mvram_port_r )
 {
 	offset = ((offset >> 1) & 0x07) | ((offset << 3) & 0x08) | (offset & 0x10);
     return leland_vram_port_r(offset, 0);
 }
 
 
-READ_HANDLER( ataxx_svram_port_r )
+READ8_HANDLER( ataxx_svram_port_r )
 {
 	offset = ((offset >> 1) & 0x07) | ((offset << 3) & 0x08) | (offset & 0x10);
     return leland_vram_port_r(offset, 1);

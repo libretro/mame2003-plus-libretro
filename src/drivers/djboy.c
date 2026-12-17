@@ -159,10 +159,10 @@ Notes:
 
 /* public functions from video/djboy.h */
 extern void djboy_set_videoreg( UINT8 data );
-extern WRITE_HANDLER( djboy_scrollx_w );
-extern WRITE_HANDLER( djboy_scrolly_w );
-extern WRITE_HANDLER( djboy_videoram_w );
-extern WRITE_HANDLER( djboy_paletteram_w );
+extern WRITE8_HANDLER( djboy_scrollx_w );
+extern WRITE8_HANDLER( djboy_scrolly_w );
+extern WRITE8_HANDLER( djboy_videoram_w );
+extern WRITE8_HANDLER( djboy_paletteram_w );
 extern VIDEO_START( djboy );
 extern VIDEO_UPDATE( djboy );
 extern VIDEO_EOF( djboy );
@@ -172,8 +172,8 @@ extern VIDEO_EOF( djboy );
 /* KANEKO BEAST state */
 
 static data8_t *sharedram;
-static READ_HANDLER( sharedram_r )	{ return sharedram[offset]; }
-static WRITE_HANDLER( sharedram_w )	{ sharedram[offset] = data; }
+static READ8_HANDLER( sharedram_r )	{ return sharedram[offset]; }
+static WRITE8_HANDLER( sharedram_w )	{ sharedram[offset] = data; }
 
 static int prot_busy_count;
 #define PROT_OUTPUT_BUFFER_SIZE 8
@@ -235,7 +235,7 @@ GetLives(void)
 	return 0;
 } /* GetLives */
 
-static WRITE_HANDLER( coinplus_w )
+static WRITE8_HANDLER( coinplus_w )
 {
 	int dsw = readinputport(3); /* DIP1*/
 	coin_counter_w( 0, data&1 );
@@ -394,7 +394,7 @@ CommonProt(int i, int type )
 	OutputProtectionState(i, type );
 } /* CommonProt */
 
-static WRITE_HANDLER( beast_data_w )
+static WRITE8_HANDLER( beast_data_w )
 {
 	prot_busy_count = 1;
 
@@ -604,7 +604,7 @@ static WRITE_HANDLER( beast_data_w )
 	}
 } /* beast_data_w */
 
-static READ_HANDLER( beast_data_r )
+static READ8_HANDLER( beast_data_r )
 { /* port#4 */
 	UINT8 data = 0x00;
 	if( prot_available_data_count )
@@ -624,7 +624,7 @@ static READ_HANDLER( beast_data_r )
 	return data;
 } /* beast_data_r */
 
-static READ_HANDLER( beast_status_r )
+static READ8_HANDLER( beast_status_r )
 { /* port 0xc */
 	UINT8 result = 0;
 	if( prot_busy_count )
@@ -642,39 +642,47 @@ static READ_HANDLER( beast_status_r )
 /******************************************************************************/
 static int bankxor;
 
+static void djboy_configure_banks(void)
+{
+	UINT8 *rom = memory_region(REGION_CPU1);
+
+	memory_configure_bank(1, 0, 4, rom, 0x2000);
+	memory_configure_bank(1, 4, (memory_region_length(REGION_CPU1) - 0x10000) / 0x2000, rom + 0x10000, 0x2000);
+	rom = memory_region(REGION_CPU2);
+	memory_configure_bank(2, 0, 2, rom, 0x4000);
+	memory_configure_bank(2, 2, 2, rom + 0x10000, 0x4000);
+	memory_configure_bank(2, 8, 8, rom + 0x18000, 0x4000);
+	rom = memory_region(REGION_CPU3);
+	memory_configure_bank(3, 0, 3, rom, 0x4000);
+	memory_configure_bank(3, 3, (memory_region_length(REGION_CPU3) - 0x10000) / 0x4000, rom + 0x10000, 0x4000);
+}
+
 static DRIVER_INIT( djboy )
 {
 	bankxor = 0x00;
+	djboy_configure_banks();
 }
 
 static DRIVER_INIT( djboyj )
 {
 	bankxor = 0x1f;
+	djboy_configure_banks();
 }
 
-static WRITE_HANDLER( cpu1_cause_nmi_w )
+static WRITE8_HANDLER( cpu1_cause_nmi_w )
 {
-	cpu_set_irq_line(0, IRQ_LINE_NMI, PULSE_LINE);
+	cpunum_set_input_line(0, INPUT_LINE_NMI, PULSE_LINE);
 }
 
-static WRITE_HANDLER( cpu1_bankswitch_w )
+static WRITE8_HANDLER( cpu1_bankswitch_w )
 {
-	unsigned char *RAM = memory_region(REGION_CPU1);
 	data ^= bankxor;
 
 	log_cb(RETRO_LOG_DEBUG, LOGPRE  "cpu1_bankswitch( 0x%02x )\n", data );
-	cpu_setbank(4,&RAM[0x10000]);
+	memory_set_bankptr(4,&memory_region(REGION_CPU1)[0x10000]);
 
 
-	if( data < 4 )
-	{
-		RAM = &RAM[0x2000 * data];
-	}
-	else
-	{
-		RAM = &RAM[0x10000 + 0x2000 * (data-4)];
-	}
-	cpu_setbank(1,RAM);
+	memory_set_bank(1, data);
 }
 
 /******************************************************************************/
@@ -685,29 +693,27 @@ static WRITE_HANDLER( cpu1_bankswitch_w )
  * ---x---- screen flip
  * ----xxxx bank
  */
-static WRITE_HANDLER( cpu2_bankswitch_w )
+static WRITE8_HANDLER( cpu2_bankswitch_w )
 {
-	data8_t *RAM = memory_region(REGION_CPU2);
-	
 	djboy_set_videoreg( data );
 
 	switch( data&0xf )
 	{
 	/* bs65.5y */
-	case 0x00: cpu_setbank(2,&RAM[0x00000]); break;
-	case 0x01: cpu_setbank(2,&RAM[0x04000]); break;
-	case 0x02: cpu_setbank(2,&RAM[0x10000]); break;
-	case 0x03: cpu_setbank(2,&RAM[0x14000]); break;
+	case 0x00:
+	case 0x01:
+	case 0x02:
+	case 0x03:
 
 	/* bs101.6w */
-	case 0x08: cpu_setbank(2,&RAM[0x18000]); break;
-	case 0x09: cpu_setbank(2,&RAM[0x1c000]); break;
-	case 0x0a: cpu_setbank(2,&RAM[0x20000]); break;
-	case 0x0b: cpu_setbank(2,&RAM[0x24000]); break;
-	case 0x0c: cpu_setbank(2,&RAM[0x28000]); break;
-	case 0x0d: cpu_setbank(2,&RAM[0x2c000]); break;
-	case 0x0e: cpu_setbank(2,&RAM[0x30000]); break;
-	case 0x0f: cpu_setbank(2,&RAM[0x34000]); break;
+	case 0x08:
+	case 0x09:
+	case 0x0a:
+	case 0x0b:
+	case 0x0c:
+	case 0x0d:
+	case 0x0e:
+	case 0x0f: memory_set_bank(2, data & 0xf); break;
 
 	default:
 		break;
@@ -716,129 +722,90 @@ static WRITE_HANDLER( cpu2_bankswitch_w )
 
 /******************************************************************************/
 
-static WRITE_HANDLER( cpu3_nmi_soundcommand_w )
+static WRITE8_HANDLER( cpu3_nmi_soundcommand_w )
 {
 	soundlatch_w(0,data);
-	cpu_set_irq_line(2, IRQ_LINE_NMI, PULSE_LINE);
+	cpunum_set_input_line(2, INPUT_LINE_NMI, PULSE_LINE);
 } /* trigger_nmi_on_sound_cpu2 */
 
-static WRITE_HANDLER( cpu3_bankswitch_w )
+static WRITE8_HANDLER( cpu3_bankswitch_w )
 {
-	unsigned char *RAM = memory_region(REGION_CPU3);
-
-	if( data<3 )
-	{
-		RAM = &RAM[0x04000 * data];
-	}
-	else
-	{
-		RAM = &RAM[0x10000 + 0x4000*(data-3)];
-	}
-	cpu_setbank(3,RAM);
+	memory_set_bank(3, data);
 }
 
 /******************************************************************************/
 
-static WRITE_HANDLER ( djboy_spriteram_w ) /* pandora_spriteram_w*/
+static WRITE8_HANDLER ( djboy_spriteram_w ) /* pandora_spriteram_w*/
 {
 	offset = BITSWAP16(offset,  15,14,13,12, 11,   7,6,5,4,3,2,1,0,   10,9,8  );
 	spriteram[offset] = data;
 }
 
-static READ_HANDLER( djboy_spriteram_r ) /* pandora_spriteram_r*/
+static READ8_HANDLER( djboy_spriteram_r ) /* pandora_spriteram_r*/
 {
 	offset = BITSWAP16(offset,  15,14,13,12, 11,  7,6,5,4,3,2,1,0,  10,9,8  );
 	return spriteram[offset];
 }
 
 
-static MEMORY_READ_START( cpu1_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xafff, MRA_BANK4 },
-	{ 0xb000, 0xbfff, djboy_spriteram_r }, /* spriteram */
-	{ 0xc000, 0xdfff, MRA_BANK1 },
-	{ 0xe000, 0xefff, MRA_RAM }, /* shareram */
-	{ 0xf000, 0xffff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( cpu1_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0xafff) AM_READWRITE(MRA8_BANK4, MWA8_ROM)
+	AM_RANGE(0xb000, 0xbfff) AM_READWRITE(djboy_spriteram_r, djboy_spriteram_w) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)	/* spriteram */
+	AM_RANGE(0xc000, 0xdfff) AM_READWRITE(MRA8_BANK1, MWA8_ROM)
+	AM_RANGE(0xe000, 0xefff) AM_READ(MRA8_RAM) /* shareram */
+	AM_RANGE(0xe000, 0xffff) AM_WRITE(MWA8_RAM) AM_BASE(&sharedram)
+	AM_RANGE(0xf000, 0xffff) AM_READ(MRA8_RAM)
+ADDRESS_MAP_END
 
-
-static MEMORY_WRITE_START( cpu1_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0xafff, MWA_ROM },
-	{ 0xb000, 0xbfff, djboy_spriteram_w, &spriteram, &spriteram_size},
-	{ 0xc000, 0xdfff, MWA_ROM },
-	{ 0xe000, 0xffff, MWA_RAM, &sharedram },
-MEMORY_END
-
-static PORT_WRITE_START( cpu1_writeport )
-	{ 0x00, 0x00, cpu1_bankswitch_w },
-PORT_END
+static ADDRESS_MAP_START( cpu1_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_WRITE(cpu1_bankswitch_w)
+ADDRESS_MAP_END
 
 /******************************************************************************/
 
-static MEMORY_READ_START( cpu2_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK2 },
-	{ 0xc000, 0xcfff, MRA_RAM }, /* videoram */
-	{ 0xd000, 0xd3ff, MRA_RAM }, /* paletteram */
-	{ 0xd400, 0xd8ff, MRA_RAM }, /* workram */
-	{ 0xe000, 0xffff, sharedram_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( cpu2_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xcfff, djboy_videoram_w, &videoram },
-	{ 0xd000, 0xd3ff, djboy_paletteram_w, &paletteram },
-	{ 0xd400, 0xd8ff, MWA_RAM }, /* workram */
-	{ 0xe000, 0xffff, sharedram_w },
-MEMORY_END
+static ADDRESS_MAP_START( cpu2_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK2)
+	AM_RANGE(0xc000, 0xcfff) AM_READWRITE(MRA8_RAM, djboy_videoram_w) AM_BASE(&videoram)	/* videoram */
+	AM_RANGE(0xd000, 0xd3ff) AM_READWRITE(MRA8_RAM, djboy_paletteram_w) AM_BASE(&paletteram)	/* paletteram */
+	AM_RANGE(0xd400, 0xd8ff) AM_RAM	/* workram */
+	AM_RANGE(0xe000, 0xffff) AM_READWRITE(sharedram_r, sharedram_w)
+ADDRESS_MAP_END
 
 
-static PORT_READ_START( readport2 )
-	{ 0x04, 0x04, beast_data_r },
-	{ 0x0c, 0x0c, beast_status_r },
-PORT_END
-
-static PORT_WRITE_START( writeport2 )
-	{ 0x00, 0x00, cpu2_bankswitch_w },
-	{ 0x02, 0x02, cpu3_nmi_soundcommand_w },
-	{ 0x04, 0x04, beast_data_w },
-	{ 0x06, 0x06, djboy_scrolly_w },
-	{ 0x08, 0x08, djboy_scrollx_w },
-	{ 0x0a, 0x0a, cpu1_cause_nmi_w },
-	{ 0x0e, 0x0e, coinplus_w },
-PORT_END
+static ADDRESS_MAP_START( portmap2, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_WRITE(cpu2_bankswitch_w)
+	AM_RANGE(0x02, 0x02) AM_WRITE(cpu3_nmi_soundcommand_w)
+	AM_RANGE(0x04, 0x04) AM_READWRITE(beast_data_r, beast_data_w)
+	AM_RANGE(0x06, 0x06) AM_WRITE(djboy_scrolly_w)
+	AM_RANGE(0x08, 0x08) AM_WRITE(djboy_scrollx_w)
+	AM_RANGE(0x0a, 0x0a) AM_WRITE(cpu1_cause_nmi_w)
+	AM_RANGE(0x0c, 0x0c) AM_READ(beast_status_r)
+	AM_RANGE(0x0e, 0x0e) AM_WRITE(coinplus_w)
+ADDRESS_MAP_END
 
 /******************************************************************************/
 
-static MEMORY_READ_START( cpu3_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK3 },
-	{ 0xc000, 0xdfff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( cpu3_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK3)
+	AM_RANGE(0xc000, 0xdfff) AM_RAM
+ADDRESS_MAP_END
 
 
-static MEMORY_WRITE_START( cpu3_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0xc000, 0xdfff, MWA_RAM },
-MEMORY_END
-
-
-static PORT_READ_START( cpu3_readport )
-	{ 0x02, 0x02, YM2203_status_port_0_r },
-	{ 0x03, 0x03, YM2203_read_port_0_r },
-	{ 0x04, 0x04, soundlatch_r },
-	{ 0x06, 0x06, OKIM6295_status_0_r },
-	{ 0x07, 0x07, OKIM6295_status_1_r },
-PORT_END
-
-static PORT_WRITE_START( cpu3_writeport )
-	{ 0x00, 0x00, cpu3_bankswitch_w },
-	{ 0x02, 0x02, YM2203_control_port_0_w },
-	{ 0x03, 0x03, YM2203_write_port_0_w },
-	{ 0x06, 0x06, OKIM6295_data_0_w },
-	{ 0x07, 0x07, OKIM6295_data_1_w },
-PORT_END
+static ADDRESS_MAP_START( cpu3_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_WRITE(cpu3_bankswitch_w)
+	AM_RANGE(0x02, 0x02) AM_READWRITE(YM2203_status_port_0_r, YM2203_control_port_0_w)
+	AM_RANGE(0x03, 0x03) AM_READWRITE(YM2203_read_port_0_r, YM2203_write_port_0_w)
+	AM_RANGE(0x04, 0x04) AM_READ(soundlatch_r)
+	AM_RANGE(0x06, 0x06) AM_READWRITE(OKIM6295_status_0_r, OKIM6295_data_0_w)
+	AM_RANGE(0x07, 0x07) AM_READWRITE(OKIM6295_status_1_r, OKIM6295_data_1_w)
+ADDRESS_MAP_END
 
 /******************************************************************************/
 
@@ -976,24 +943,24 @@ static INTERRUPT_GEN( djboy_interrupt )
 	 */
 	static int addr = 0xff;
 	addr ^= 0x02;
-	cpu_set_irq_line_and_vector(0, 0, HOLD_LINE, addr);
+	cpunum_set_input_line_and_vector(0, 0, HOLD_LINE, addr);
 }
 
 static MACHINE_DRIVER_START( djboy )
 	MDRV_CPU_ADD(Z80,6000000)
-	MDRV_CPU_MEMORY(cpu1_readmem,cpu1_writemem)
-	MDRV_CPU_PORTS(0,cpu1_writeport)
+	MDRV_CPU_PROGRAM_MAP(cpu1_map, 0)
+	MDRV_CPU_IO_MAP(cpu1_portmap, 0)
 	MDRV_CPU_VBLANK_INT(djboy_interrupt,2)
 
 	MDRV_CPU_ADD(Z80,6000000)
-	MDRV_CPU_MEMORY(cpu2_readmem,cpu2_writemem)
-	MDRV_CPU_PORTS(readport2,writeport2)
+	MDRV_CPU_PROGRAM_MAP(cpu2_map, 0)
+	MDRV_CPU_IO_MAP(portmap2, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 6000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(cpu3_readmem,cpu3_writemem)
-	MDRV_CPU_PORTS(cpu3_readport,cpu3_writeport)
+	MDRV_CPU_PROGRAM_MAP(cpu3_map, 0)
+	MDRV_CPU_IO_MAP(cpu3_portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)

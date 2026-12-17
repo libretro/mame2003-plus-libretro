@@ -10,6 +10,7 @@
 
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "williams.h"
 
@@ -197,6 +198,9 @@ VIDEO_START( williams )
 	blaster_remap_lookup = 0;
 	sinistar_clip = 0xffff;
 
+	state_save_register_UINT8("williams_vid", 0, "videoram", williams_videoram, VIDEORAM_SIZE);
+	state_save_register_int("williams_vid", 0, "blaster_back_color", &blaster_back_color);
+
 	return 0;
 }
 
@@ -222,13 +226,13 @@ VIDEO_UPDATE( williams )
  *
  *************************************/
 
-WRITE_HANDLER( williams_videoram_w )
+WRITE8_HANDLER( williams_videoram_w )
 {
 	williams_videoram[offset] = data;
 }
 
 
-READ_HANDLER( williams_video_counter_r )
+READ8_HANDLER( williams_video_counter_r )
 {
 	return cpu_getscanline() & 0xfc;
 }
@@ -261,6 +265,10 @@ VIDEO_START( williams2 )
 	/* reset the FG/BG colors */
 	williams2_fg_color = 0;
 	williams2_bg_color = 0;
+
+	state_save_register_UINT8("williams_vid", 0, "williams2_paletteram", williams2_paletteram, 4 * 1024 * 4 / 8);
+	state_save_register_UINT8("williams_vid", 0, "williams2_fg_color", &williams2_fg_color, 1);
+	state_save_register_UINT8("williams_vid", 0, "williams2_bg_color", &williams2_bg_color, 1);
 
 	return 0;
 }
@@ -371,7 +379,7 @@ static void williams2_update_bg_color(unsigned int offset)
 }
 
 
-WRITE_HANDLER( williams2_fg_select_w )
+WRITE8_HANDLER( williams2_fg_select_w )
 {
 	unsigned int i, palindex;
 
@@ -387,7 +395,7 @@ WRITE_HANDLER( williams2_fg_select_w )
 }
 
 
-WRITE_HANDLER( williams2_bg_select_w )
+WRITE8_HANDLER( williams2_bg_select_w )
 {
 	unsigned int i, palindex;
 
@@ -428,7 +436,7 @@ WRITE_HANDLER( williams2_bg_select_w )
  *
  *************************************/
 
-WRITE_HANDLER( williams2_videoram_w )
+WRITE8_HANDLER( williams2_videoram_w )
 {
 	/* bank 3 doesn't touch the screen */
 	if ((williams2_bank & 0x03) == 0x03)
@@ -488,13 +496,13 @@ VIDEO_START( blaster )
  *
  *************************************/
 
-WRITE_HANDLER( blaster_remap_select_w )
+WRITE8_HANDLER( blaster_remap_select_w )
 {
 	blaster_remap = blaster_remap_lookup + data * 256;
 }
 
 
-WRITE_HANDLER( blaster_palette_0_w )
+WRITE8_HANDLER( blaster_palette_0_w )
 {
 	blaster_color_zero_table[offset] = data;
 	data ^= 0xff;
@@ -577,7 +585,7 @@ WRITE_HANDLER( blaster_palette_0_w )
  *
  *************************************/
 
-WRITE_HANDLER( williams_blitter_w )
+WRITE8_HANDLER( williams_blitter_w )
 {
 	int sstart, dstart, w, h, count;
 
@@ -682,20 +690,20 @@ WRITE_HANDLER( williams_blitter_w )
 
 
 /* early Williams blitters */
-#define WILLIAMS_DEST_WRITE(d,v)		if (d < 0x9800) williams_videoram[d] = v; else cpu_writemem16(d, v)
-#define WILLIAMS_DEST_READ(d)    		((d < 0x9800) ? williams_videoram[d] : cpu_readmem16(d))
+#define WILLIAMS_DEST_WRITE(d,v)		if (d < 0x9800) williams_videoram[d] = v; else program_write_byte_8(d, v)
+#define WILLIAMS_DEST_READ(d)    		((d < 0x9800) ? williams_videoram[d] : program_read_byte_8(d))
 
 /* Sinistar blitter checks clipping circuit */
-#define SINISTAR_DEST_WRITE(d,v)		if (d < sinistar_clip) { if (d < 0x9800) williams_videoram[d] = v; else cpu_writemem16(d, v); }
-#define SINISTAR_DEST_READ(d)    		((d < 0x9800) ? williams_videoram[d] : cpu_readmem16(d))
+#define SINISTAR_DEST_WRITE(d,v)		if (d < sinistar_clip) { if (d < 0x9800) williams_videoram[d] = v; else program_write_byte_8(d, v); }
+#define SINISTAR_DEST_READ(d)    		((d < 0x9800) ? williams_videoram[d] : program_read_byte_8(d))
 
 /* Blaster blitter remaps through a lookup table */
-#define BLASTER_DEST_WRITE(d,v)			if (d < 0x9700) williams_videoram[d] = v; else cpu_writemem16(d, v)
-#define BLASTER_DEST_READ(d)    		((d < 0x9700) ? williams_videoram[d] : cpu_readmem16(d))
+#define BLASTER_DEST_WRITE(d,v)			if (d < 0x9700) williams_videoram[d] = v; else program_write_byte_8(d, v)
+#define BLASTER_DEST_READ(d)    		((d < 0x9700) ? williams_videoram[d] : program_read_byte_8(d))
 
 /* later Williams blitters */
-#define WILLIAMS2_DEST_WRITE(d,v)		if (d < 0x9000 && (williams2_bank & 0x03) != 0x03) williams_videoram[d] = v; else if (d < 0x9000 || d >= 0xc000 || *williams2_blit_inhibit == 0) cpu_writemem16(d, v)
-#define WILLIAMS2_DEST_READ(d)    		((d < 0x9000 && (williams2_bank & 0x03) != 0x03) ? williams_videoram[d] : cpu_readmem16(d))
+#define WILLIAMS2_DEST_WRITE(d,v)		if (d < 0x9000 && (williams2_bank & 0x03) != 0x03) williams_videoram[d] = v; else if (d < 0x9000 || d >= 0xc000 || *williams2_blit_inhibit == 0) program_write_byte_8(d, v)
+#define WILLIAMS2_DEST_READ(d)    		((d < 0x9000 && (williams2_bank & 0x03) != 0x03) ? williams_videoram[d] : program_read_byte_8(d))
 
 /* to remap or not remap */
 #define REMAP_FUNC(r)					blaster_remap[(r) & 0xff]
@@ -885,7 +893,7 @@ static void BLITTER_NAME(int sstart, int dstart, int w, int h, int data)
 			/* loop over the width */
 			for (j = w; j > 0; j--)
 			{
-				int srcdata = cpu_readmem16(source);
+				int srcdata = program_read_byte_8(source);
 				BLITTER_OP(dest, srcdata, keepmask);
 
 				source = (source + sxadv) & 0xffff;
@@ -918,7 +926,7 @@ static void BLITTER_NAME(int sstart, int dstart, int w, int h, int data)
 			dest = dstart & 0xffff;
 
 			/* left edge case */
-			pixdata = cpu_readmem16(source);
+			pixdata = program_read_byte_8(source);
 			srcdata = (pixdata >> 4) & 0x0f;
 			shiftedmask = keepmask | 0xf0;
 			BLITTER_OP(dest, srcdata, shiftedmask);
@@ -929,7 +937,7 @@ static void BLITTER_NAME(int sstart, int dstart, int w, int h, int data)
 			/* loop over the width */
 			for (j = w - 1; j > 0; j--)
 			{
-				pixdata = (pixdata << 8) | cpu_readmem16(source);
+				pixdata = (pixdata << 8) | program_read_byte_8(source);
 				srcdata = (pixdata >> 4) & 0xff;
 				BLITTER_OP(dest, srcdata, keepmask);
 

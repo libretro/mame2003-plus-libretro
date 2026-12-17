@@ -93,6 +93,7 @@ Stephh's additional notes :
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "machine/random.h"
 #include "vidhrdw/generic.h"
 
@@ -114,27 +115,31 @@ static INTERRUPT_GEN( galpanic_interrupt )
 {
 	/* IRQ 3 drives the game, IRQ 5 updates the palette */
 	if (cpu_getiloops() != 0)
-		cpu_set_irq_line(0, 5, HOLD_LINE);
+		cpunum_set_input_line(0, 5, HOLD_LINE);
 	else
-		cpu_set_irq_line(0, 3, HOLD_LINE);
+		cpunum_set_input_line(0, 3, HOLD_LINE);
 }
 
 static INTERRUPT_GEN( galhustl_interrupt )
 {
 	switch ( cpu_getiloops() )
 	{
-		case 2:  cpu_set_irq_line(0, 5, HOLD_LINE); break;
-		case 1:  cpu_set_irq_line(0, 4, HOLD_LINE); break;
-		case 0:  cpu_set_irq_line(0, 3, HOLD_LINE); break;
+		case 2:  cpunum_set_input_line(0, 5, HOLD_LINE); break;
+		case 1:  cpunum_set_input_line(0, 4, HOLD_LINE); break;
+		case 0:  cpunum_set_input_line(0, 3, HOLD_LINE); break;
 	}
 }
 
+
+static int galpanic_oki_bank = -1;
 
 static WRITE16_HANDLER( galpanic_6295_bankswitch_w )
 {
 	if (ACCESSING_MSB)
 	{
 		UINT8 *rom = memory_region(REGION_SOUND1);
+
+		galpanic_oki_bank = (data >> 8) & 0x0f;
 
 		memcpy(&rom[0x30000],&rom[0x40000 + ((data >> 8) & 0x0f) * 0x10000],0x10000);
 	}
@@ -251,155 +256,101 @@ static WRITE16_HANDLER( galpanic_bgvideoram_mirror_w )
 	}
 }
 
-static MEMORY_READ16_START( galpanic_readmem )
-	{ 0x000000, 0x3fffff, MRA16_ROM },
-	{ 0x400000, 0x400001, OKIM6295_status_0_lsb_r },
-	{ 0x500000, 0x51ffff, MRA16_RAM },
-	{ 0x520000, 0x53ffff, MRA16_RAM },
-	{ 0x600000, 0x6007ff, MRA16_RAM },
-	{ 0x700000, 0x7047ff, MRA16_RAM },
-	{ 0x800000, 0x800001, input_port_0_word_r },
-	{ 0x800002, 0x800003, input_port_1_word_r },
-	{ 0x800004, 0x800005, input_port_2_word_r },
-MEMORY_END
+static ADDRESS_MAP_START( galpanic_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x3fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x400000, 0x400001) AM_READWRITE(OKIM6295_status_0_lsb_r, OKIM6295_data_0_lsb_w)
+	AM_RANGE(0x500000, 0x51ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&galpanic_fgvideoram) AM_SIZE(&galpanic_fgvideoram_size)
+	AM_RANGE(0x520000, 0x53ffff) AM_READWRITE(MRA16_RAM, galpanic_bgvideoram_w) AM_BASE(&galpanic_bgvideoram)	/* + work RAM */
+	AM_RANGE(0x600000, 0x6007ff) AM_READWRITE(MRA16_RAM, galpanic_paletteram_w) AM_BASE(&paletteram16)	/* 1024 colors, but only 512 seem to be used */
+	AM_RANGE(0x700000, 0x7047ff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x800000, 0x800001) AM_READ(input_port_0_word_r)
+	AM_RANGE(0x800002, 0x800003) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x800004, 0x800005) AM_READ(input_port_2_word_r)
+	AM_RANGE(0x900000, 0x900001) AM_WRITE(galpanic_6295_bankswitch_w)
+	AM_RANGE(0xa00000, 0xa00001) AM_WRITE(MWA16_NOP)	/* ??? */
+	AM_RANGE(0xb00000, 0xb00001) AM_WRITE(MWA16_NOP)	/* ??? */
+	AM_RANGE(0xc00000, 0xc00001) AM_WRITE(MWA16_NOP)	/* ??? */
+	AM_RANGE(0xd00000, 0xd00001) AM_WRITE(MWA16_NOP)	/* ??? */
+ADDRESS_MAP_END
 
-static MEMORY_WRITE16_START( galpanic_writemem )
-	{ 0x000000, 0x3fffff, MWA16_ROM },
-	{ 0x400000, 0x400001, OKIM6295_data_0_lsb_w },
-	{ 0x500000, 0x51ffff, MWA16_RAM, &galpanic_fgvideoram, &galpanic_fgvideoram_size },
-	{ 0x520000, 0x53ffff, galpanic_bgvideoram_w, &galpanic_bgvideoram },	/* + work RAM */
-	{ 0x600000, 0x6007ff, galpanic_paletteram_w, &paletteram16 },	/* 1024 colors, but only 512 seem to be used */
-	{ 0x700000, 0x7047ff, MWA16_RAM, &spriteram16, &spriteram_size },
-	{ 0x900000, 0x900001, galpanic_6295_bankswitch_w },
-	{ 0xa00000, 0xa00001, MWA16_NOP },	/* ??? */
-	{ 0xb00000, 0xb00001, MWA16_NOP },	/* ??? */
-	{ 0xc00000, 0xc00001, MWA16_NOP },	/* ??? */
-	{ 0xd00000, 0xd00001, MWA16_NOP },	/* ??? */
-MEMORY_END
-
-static MEMORY_READ16_START( galpanib_readmem )
-	{ 0x000000, 0x3fffff, MRA16_ROM },
-	{ 0x400000, 0x400001, OKIM6295_status_0_lsb_r },
-	{ 0x500000, 0x51ffff, MRA16_RAM },
-	{ 0x520000, 0x53ffff, MRA16_RAM },
-	{ 0x600000, 0x6007ff, MRA16_RAM },
-	{ 0x700000, 0x7047ff, MRA16_RAM },
-	{ 0x800000, 0x800001, input_port_0_word_r },
-	{ 0x800002, 0x800003, input_port_1_word_r },
-	{ 0x800004, 0x800005, input_port_2_word_r },
-	{ 0xe00000, 0xe00015, galpanib_calc_r },
-MEMORY_END
-
-static MEMORY_WRITE16_START( galpanib_writemem )
-	{ 0x000000, 0x3fffff, MWA16_ROM },
-	{ 0x400000, 0x400001, OKIM6295_data_0_lsb_w },
-	{ 0x500000, 0x51ffff, MWA16_RAM, &galpanic_fgvideoram, &galpanic_fgvideoram_size },
-	{ 0x520000, 0x53ffff, galpanic_bgvideoram_w, &galpanic_bgvideoram },	/* + work RAM */
-	{ 0x600000, 0x6007ff, galpanic_paletteram_w, &paletteram16 },	/* 1024 colors, but only 512 seem to be used */
-	{ 0x700000, 0x7047ff, MWA16_RAM, &spriteram16, &spriteram_size },
-	{ 0x900000, 0x900001, galpanic_6295_bankswitch_w },
-	{ 0xa00000, 0xa00001, MWA16_NOP },	/* ??? */
-	{ 0xb00000, 0xb00001, MWA16_NOP },	/* ??? */
-	{ 0xc00000, 0xc00001, MWA16_NOP },	/* ??? */
-	{ 0xd00000, 0xd00001, MWA16_NOP },	/* ??? */
-	{ 0xe00000, 0xe00015, galpanib_calc_w, &galpanib_calc_data },
-MEMORY_END
+static ADDRESS_MAP_START( galpanib_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x3fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x400000, 0x400001) AM_READWRITE(OKIM6295_status_0_lsb_r, OKIM6295_data_0_lsb_w)
+	AM_RANGE(0x500000, 0x51ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&galpanic_fgvideoram) AM_SIZE(&galpanic_fgvideoram_size)
+	AM_RANGE(0x520000, 0x53ffff) AM_READWRITE(MRA16_RAM, galpanic_bgvideoram_w) AM_BASE(&galpanic_bgvideoram)	/* + work RAM */
+	AM_RANGE(0x600000, 0x6007ff) AM_READWRITE(MRA16_RAM, galpanic_paletteram_w) AM_BASE(&paletteram16)	/* 1024 colors, but only 512 seem to be used */
+	AM_RANGE(0x700000, 0x7047ff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x800000, 0x800001) AM_READ(input_port_0_word_r)
+	AM_RANGE(0x800002, 0x800003) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x800004, 0x800005) AM_READ(input_port_2_word_r)
+	AM_RANGE(0x900000, 0x900001) AM_WRITE(galpanic_6295_bankswitch_w)
+	AM_RANGE(0xa00000, 0xa00001) AM_WRITE(MWA16_NOP)	/* ??? */
+	AM_RANGE(0xb00000, 0xb00001) AM_WRITE(MWA16_NOP)	/* ??? */
+	AM_RANGE(0xc00000, 0xc00001) AM_WRITE(MWA16_NOP)	/* ??? */
+	AM_RANGE(0xd00000, 0xd00001) AM_WRITE(MWA16_NOP)	/* ??? */
+	AM_RANGE(0xe00000, 0xe00015) AM_READWRITE(galpanib_calc_r, galpanib_calc_w) AM_BASE(&galpanib_calc_data)
+ADDRESS_MAP_END
 
 static READ16_HANDLER( kludge )
 {
 	return mame_rand() & 0x0700;
 }
 
-static MEMORY_READ16_START( comad_readmem )
-	{ 0x000000, 0x4fffff, MRA16_ROM },
-	{ 0x500000, 0x51ffff, MRA16_RAM },
-	{ 0x520000, 0x53ffff, MRA16_RAM },
-	{ 0x600000, 0x6007ff, MRA16_RAM },
-	{ 0x700000, 0x700fff, MRA16_RAM },
-	{ 0x800000, 0x800001, input_port_0_word_r },
-	{ 0x800002, 0x800003, input_port_1_word_r },
-	{ 0x800004, 0x800005, input_port_2_word_r },
+static ADDRESS_MAP_START( comad_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x4fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x500000, 0x51ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&galpanic_fgvideoram) AM_SIZE(&galpanic_fgvideoram_size)
+	AM_RANGE(0x520000, 0x53ffff) AM_READWRITE(MRA16_RAM, galpanic_bgvideoram_w) AM_BASE(&galpanic_bgvideoram)	/* + work RAM */
+	AM_RANGE(0x600000, 0x6007ff) AM_READWRITE(MRA16_RAM, galpanic_paletteram_w) AM_BASE(&paletteram16)	/* 1024 colors, but only 512 seem to be used */
+	AM_RANGE(0x700000, 0x700fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x800000, 0x800001) AM_READ(input_port_0_word_r)
+	AM_RANGE(0x800002, 0x800003) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x800004, 0x800005) AM_READ(input_port_2_word_r)
 /*	{ 0x800006, 0x800007,  },	??*/
-	{ 0x80000a, 0x80000b, kludge },	/* bits 8-a = timer? palette update code waits for them to be 111 */
-	{ 0x80000c, 0x80000d, kludge },	/* missw96 bits 8-a = timer? palette update code waits for them to be 111 */
-	{ 0xc00000, 0xc0ffff, MRA16_RAM },	/* missw96 */
-	{ 0xc80000, 0xc8ffff, MRA16_RAM },	/* fantasia, newfant */
-	{ 0xf00000, 0xf00001, OKIM6295_status_0_msb_r },	/* fantasia, missw96 */
-	{ 0xf80000, 0xf80001, OKIM6295_status_0_msb_r },	/* newfant */
-MEMORY_END
+	AM_RANGE(0x80000a, 0x80000b) AM_READ(kludge)	/* bits 8-a = timer? palette update code waits for them to be 111 */
+	AM_RANGE(0x80000c, 0x80000d) AM_READ(kludge)	/* missw96 bits 8-a = timer? palette update code waits for them to be 111 */
+	AM_RANGE(0x900000, 0x900001) AM_WRITE(galpanic_6295_bankswitch_w)	/* not sure */
+	AM_RANGE(0xc00000, 0xc0ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* missw96 */
+	AM_RANGE(0xc80000, 0xc8ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* fantasia, newfant */
+	AM_RANGE(0xf00000, 0xf00001) AM_READWRITE(OKIM6295_status_0_msb_r, OKIM6295_data_0_msb_w)	/* fantasia, missw96 */
+	AM_RANGE(0xf80000, 0xf80001) AM_READWRITE(OKIM6295_status_0_msb_r, OKIM6295_data_0_msb_w)	/* newfant */
+ADDRESS_MAP_END
 
-static MEMORY_WRITE16_START( comad_writemem )
-	{ 0x000000, 0x4fffff, MWA16_ROM },
-	{ 0x500000, 0x51ffff, MWA16_RAM, &galpanic_fgvideoram, &galpanic_fgvideoram_size },
-	{ 0x520000, 0x53ffff, galpanic_bgvideoram_w, &galpanic_bgvideoram },	/* + work RAM */
-	{ 0x600000, 0x6007ff, galpanic_paletteram_w, &paletteram16 },	/* 1024 colors, but only 512 seem to be used */
-	{ 0x700000, 0x700fff, MWA16_RAM, &spriteram16, &spriteram_size },
-	{ 0x900000, 0x900001, galpanic_6295_bankswitch_w },	/* not sure */
-	{ 0xc00000, 0xc0ffff, MWA16_RAM },	/* missw96 */
-	{ 0xc80000, 0xc8ffff, MWA16_RAM },	/* fantasia, newfant */
-	{ 0xf00000, 0xf00001, OKIM6295_data_0_msb_w },	/* fantasia, missw96 */
-	{ 0xf80000, 0xf80001, OKIM6295_data_0_msb_w },	/* newfant */
-MEMORY_END
-
-static MEMORY_READ16_START( fantsia2_readmem )
-	{ 0x000000, 0x4fffff, MRA16_ROM },
-	{ 0x500000, 0x51ffff, MRA16_RAM },
-	{ 0x520000, 0x53ffff, MRA16_RAM },
-	{ 0x600000, 0x6007ff, MRA16_RAM },
-	{ 0x700000, 0x700fff, MRA16_RAM },
-	{ 0x800000, 0x800001, input_port_0_word_r },
-	{ 0x800002, 0x800003, input_port_1_word_r },
-	{ 0x800004, 0x800005, input_port_2_word_r },
+static ADDRESS_MAP_START( fantsia2_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x4fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x500000, 0x51ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&galpanic_fgvideoram) AM_SIZE(&galpanic_fgvideoram_size)
+	AM_RANGE(0x520000, 0x53ffff) AM_READWRITE(MRA16_RAM, galpanic_bgvideoram_w) AM_BASE(&galpanic_bgvideoram)	/* + work RAM */
+	AM_RANGE(0x600000, 0x6007ff) AM_READWRITE(MRA16_RAM, galpanic_paletteram_w) AM_BASE(&paletteram16)	/* 1024 colors, but only 512 seem to be used */
+	AM_RANGE(0x700000, 0x700fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x800000, 0x800001) AM_READ(input_port_0_word_r)
+	AM_RANGE(0x800002, 0x800003) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x800004, 0x800005) AM_READ(input_port_2_word_r)
 /*	{ 0x800006, 0x800007,  },	??*/
-	{ 0x800008, 0x800009, kludge },	/* bits 8-a = timer? palette update code waits for them to be 111 */
-	{ 0xf80000, 0xf8ffff, MRA16_RAM },
-	{ 0xc80000, 0xc80001, OKIM6295_status_0_msb_r },
-MEMORY_END
-
-static MEMORY_WRITE16_START( fantsia2_writemem )
-	{ 0x000000, 0x4fffff, MWA16_ROM },
-	{ 0x500000, 0x51ffff, MWA16_RAM, &galpanic_fgvideoram, &galpanic_fgvideoram_size },
-	{ 0x520000, 0x53ffff, galpanic_bgvideoram_w, &galpanic_bgvideoram },	/* + work RAM */
-	{ 0x600000, 0x6007ff, galpanic_paletteram_w, &paletteram16 },	/* 1024 colors, but only 512 seem to be used */
-	{ 0x700000, 0x700fff, MWA16_RAM, &spriteram16, &spriteram_size },
-	{ 0x900000, 0x900001, galpanic_6295_bankswitch_w },	/* not sure */
-	{ 0xf80000, 0xf8ffff, MWA16_RAM },
-	{ 0xa00000, 0xa00001, MWA16_NOP },	/* coin counters, + ? */
-	{ 0xc80000, 0xc80001, OKIM6295_data_0_msb_w },
-MEMORY_END
+	AM_RANGE(0x800008, 0x800009) AM_READ(kludge)	/* bits 8-a = timer? palette update code waits for them to be 111 */
+	AM_RANGE(0x900000, 0x900001) AM_WRITE(galpanic_6295_bankswitch_w)	/* not sure */
+	AM_RANGE(0xf80000, 0xf8ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0xa00000, 0xa00001) AM_WRITE(MWA16_NOP)	/* coin counters, + ? */
+	AM_RANGE(0xc80000, 0xc80001) AM_READWRITE(OKIM6295_status_0_msb_r, OKIM6295_data_0_msb_w)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ16_START( galhustl_readmem )
-	{ 0x000000, 0x0fffff, MRA16_ROM },
-    { 0x500000, 0x51ffff, MRA16_RAM },
-	{ 0x580000, 0x583fff, MRA16_RAM },
-	{ 0x600000, 0x6007ff, MRA16_RAM },
-	{ 0x600800, 0x600fff, MRA16_RAM },
-	{ 0x680000, 0x68001f, MRA16_RAM },
-	{ 0x700000, 0x700fff, MRA16_RAM },
-	{ 0x780000, 0x78001f, MRA16_RAM },
-	{ 0x800000, 0x800001, input_port_0_word_r },
-	{ 0x800002, 0x800003, input_port_1_word_r },
-	{ 0x800004, 0x800005, input_port_2_word_r },
-	{ 0xd00000, 0xd00001, OKIM6295_status_0_msb_r },
-	{ 0xe80000, 0xe8ffff, MRA16_RAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( galhustl_writemem )
-	{ 0x000000, 0x0fffff, MWA16_ROM },
-    { 0x500000, 0x51ffff, MWA16_RAM, &galpanic_fgvideoram, &galpanic_fgvideoram_size },
-	{ 0x520000, 0x53ffff, galpanic_bgvideoram_w, &galpanic_bgvideoram },
-	{ 0x580000, 0x583fff, galpanic_bgvideoram_mirror_w },
-	{ 0x600000, 0x6007ff, galpanic_paletteram_w, &paletteram16 },	/* 1024 colors, but only 512 seem to be used */
-	{ 0x600800, 0x600fff, MWA16_RAM }, /* writes only 1?*/
-	{ 0x680000, 0x68001f, MWA16_RAM }, /* regs?*/
-	{ 0x700000, 0x700fff, MWA16_RAM, &spriteram16, &spriteram_size },
-	{ 0x780000, 0x78001f, MWA16_RAM }, /* regs?*/
-	{ 0xa00000, 0xa00001, MWA16_NOP }, /* ?*/
-	{ 0x900000, 0x900001, galpanic_6295_bankswitch_w },
-	{ 0xd00000, 0xd00001, OKIM6295_data_0_msb_w },
-	{ 0xe80000, 0xe8ffff, MWA16_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( galhustl_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x500000, 0x51ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&galpanic_fgvideoram) AM_SIZE(&galpanic_fgvideoram_size)
+	AM_RANGE(0x520000, 0x53ffff) AM_WRITE(galpanic_bgvideoram_w) AM_BASE(&galpanic_bgvideoram)
+	AM_RANGE(0x580000, 0x583fff) AM_READWRITE(MRA16_RAM, galpanic_bgvideoram_mirror_w)
+	AM_RANGE(0x600000, 0x6007ff) AM_READWRITE(MRA16_RAM, galpanic_paletteram_w) AM_BASE(&paletteram16)	/* 1024 colors, but only 512 seem to be used */
+	AM_RANGE(0x600800, 0x600fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* writes only 1?*/
+	AM_RANGE(0x680000, 0x68001f) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* regs?*/
+	AM_RANGE(0x700000, 0x700fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x780000, 0x78001f) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* regs?*/
+	AM_RANGE(0x800000, 0x800001) AM_READ(input_port_0_word_r)
+	AM_RANGE(0x800002, 0x800003) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x800004, 0x800005) AM_READ(input_port_2_word_r)
+	AM_RANGE(0xa00000, 0xa00001) AM_WRITE(MWA16_NOP) /* ?*/
+	AM_RANGE(0x900000, 0x900001) AM_WRITE(galpanic_6295_bankswitch_w)
+	AM_RANGE(0xd00000, 0xd00001) AM_READWRITE(OKIM6295_status_0_msb_r, OKIM6295_data_0_msb_w)
+	AM_RANGE(0xe80000, 0xe8ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( galpanic )
@@ -875,6 +826,31 @@ static struct OKIM6295interface okim6295_interface =
 	{ 100 }
 };
 
+static void galpanic_postload(void)
+{
+	int offs;
+
+	if (galpanic_oki_bank >= 0)
+	{
+		UINT8 *rom = memory_region(REGION_SOUND1);
+		memcpy(&rom[0x30000],&rom[0x40000 + galpanic_oki_bank * 0x10000],0x10000);
+	}
+
+	for (offs = 0; offs < 256 * 256; offs++)
+		plot_pixel(tmpbitmap, offs % 256, offs / 256, Machine->pens[1024 + (galpanic_bgvideoram[offs] >> 1)]);
+}
+
+static VIDEO_START( galpanic )
+{
+	if (video_start_generic_bitmapped())
+		return 1;
+
+	galpanic_oki_bank = -1;
+	state_save_register_int("galpanic", 0, "oki_bank", &galpanic_oki_bank);
+	state_save_register_func_postload(galpanic_postload);
+	return 0;
+}
+
 static MACHINE_INIT( galpanib )
 {
 	/* init watchdog */
@@ -885,7 +861,7 @@ static MACHINE_DRIVER_START( galpanic )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("main", M68000, 8000000)
-	MDRV_CPU_MEMORY(galpanic_readmem,galpanic_writemem)
+	MDRV_CPU_PROGRAM_MAP(galpanic_map, 0)
 	MDRV_CPU_VBLANK_INT(galpanic_interrupt,2)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -900,7 +876,7 @@ static MACHINE_DRIVER_START( galpanic )
 	MDRV_COLORTABLE_LENGTH(1024)
 
 	MDRV_PALETTE_INIT(galpanic)
-	MDRV_VIDEO_START(generic_bitmapped)
+	MDRV_VIDEO_START(galpanic)
 	MDRV_VIDEO_UPDATE(galpanic)
 
 	/* sound hardware */
@@ -913,7 +889,7 @@ static MACHINE_DRIVER_START( galpanib )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(galpanic)
 	MDRV_CPU_REPLACE("main", M68000, 10000000)
-	MDRV_CPU_MEMORY(galpanib_readmem,galpanib_writemem)
+	MDRV_CPU_PROGRAM_MAP(galpanib_map, 0)
 
 	/* arm watchdog */
 	MDRV_MACHINE_INIT(galpanib)
@@ -925,7 +901,7 @@ static MACHINE_DRIVER_START( comad )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(galpanic)
 	MDRV_CPU_REPLACE("main", M68000, 10000000)
-	MDRV_CPU_MEMORY(comad_readmem,comad_writemem)
+	MDRV_CPU_PROGRAM_MAP(comad_map, 0)
 
 	/* video hardware */
 	MDRV_VIDEO_UPDATE(comad)
@@ -937,7 +913,7 @@ static MACHINE_DRIVER_START( fantsia2 )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(comad)
 	MDRV_CPU_REPLACE("main", M68000, 12000000)	/* ? */
-	MDRV_CPU_MEMORY(fantsia2_readmem,fantsia2_writemem)
+	MDRV_CPU_PROGRAM_MAP(fantsia2_map, 0)
 
 	/* video hardware */
 	MDRV_VIDEO_UPDATE(comad)
@@ -948,7 +924,7 @@ static MACHINE_DRIVER_START( galhustl )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(comad)
 	MDRV_CPU_REPLACE("main", M68000, 12000000)	/* ? */
-	MDRV_CPU_MEMORY(galhustl_readmem,galhustl_writemem)
+	MDRV_CPU_PROGRAM_MAP(galhustl_map, 0)
 	MDRV_CPU_VBLANK_INT(galhustl_interrupt,3)
 
 	/* video hardware */

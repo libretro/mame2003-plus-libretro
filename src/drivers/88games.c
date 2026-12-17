@@ -30,7 +30,7 @@ static INTERRUPT_GEN( k88games_interrupt )
 
 static int zoomreadroms;
 
-static READ_HANDLER( bankedram_r )
+static READ8_HANDLER( bankedram_r )
 {
 	if (videobank) return ram[offset];
 	else
@@ -42,13 +42,13 @@ static READ_HANDLER( bankedram_r )
 	}
 }
 
-static WRITE_HANDLER( bankedram_w )
+static WRITE8_HANDLER( bankedram_w )
 {
 	if (videobank) ram[offset] = data;
 	else K051316_0_w(offset,data);
 }
 
-static WRITE_HANDLER( k88games_5f84_w )
+static WRITE8_HANDLER( k88games_5f84_w )
 {
 	/* bits 0/1 coin counters */
 	coin_counter_w(0,data & 0x01);
@@ -62,13 +62,13 @@ static WRITE_HANDLER( k88games_5f84_w )
 		usrintf_showmessage("5f84 = %02x",data);
 }
 
-static WRITE_HANDLER( k88games_sh_irqtrigger_w )
+static WRITE8_HANDLER( k88games_sh_irqtrigger_w )
 {
-	cpu_set_irq_line_and_vector(1, 0, HOLD_LINE, 0xff);
+	cpunum_set_input_line_and_vector(1, 0, HOLD_LINE, 0xff);
 }
 
 /* handle fake button for speed cheat for players 1 and 2 */
-static READ_HANDLER( cheat1_r )
+static READ8_HANDLER( cheat1_r )
 {
 	int res;
 	static int cheat = 0;
@@ -86,7 +86,7 @@ static READ_HANDLER( cheat1_r )
 }
 
 /* handle fake button for speed cheat for players 3 and 4 */
-static READ_HANDLER( cheat2_r )
+static READ8_HANDLER( cheat2_r )
 {
 	int res;
 	static int cheat = 0;
@@ -104,63 +104,51 @@ static READ_HANDLER( cheat2_r )
 }
 
 static int speech_chip;
-static WRITE_HANDLER( speech_control_w )
+static WRITE8_HANDLER( speech_control_w )
 {
 	speech_chip = ( data & 4 ) ? 1 : 0;
 	upd7759_reset_w( speech_chip, data & 2 );
 	upd7759_start_w( speech_chip, data & 1 );
 }
 
-static WRITE_HANDLER( speech_msg_w )
+static WRITE8_HANDLER( speech_msg_w )
 {
 	upd7759_port_w( speech_chip, data );
 }
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x1fff, MRA_RAM },	/* banked ROM + palette RAM */
-	{ 0x2000, 0x37ff, MRA_RAM },
-	{ 0x3800, 0x3fff, bankedram_r },
-	{ 0x5f94, 0x5f94, input_port_0_r },
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READ(MRA8_RAM)	/* banked ROM + palette RAM */
+	AM_RANGE(0x0000, 0x0fff) AM_WRITE(MWA8_RAM)	/* banked ROM */
+	AM_RANGE(0x1000, 0x1fff) AM_WRITE(paletteram_xBBBBBGGGGGRRRRR_swap_w) AM_BASE(&paletteram)	/* banked ROM + palette RAM */
+	AM_RANGE(0x2000, 0x37ff) AM_READ(MRA8_RAM)
+	AM_RANGE(0x2000, 0x2fff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x3000, 0x37ff) AM_WRITE(MWA8_RAM) AM_BASE(&generic_nvram) AM_SIZE(&generic_nvram_size)
+	AM_RANGE(0x3800, 0x3fff) AM_READWRITE(bankedram_r, bankedram_w) AM_BASE(&ram)
+	AM_RANGE(0x5f84, 0x5f84) AM_WRITE(k88games_5f84_w)
+	AM_RANGE(0x5f88, 0x5f88) AM_WRITE(watchdog_reset_w)
+	AM_RANGE(0x5f8c, 0x5f8c) AM_WRITE(soundlatch_w)
+	AM_RANGE(0x5f90, 0x5f90) AM_WRITE(k88games_sh_irqtrigger_w)
+	AM_RANGE(0x5f94, 0x5f94) AM_READ(input_port_0_r)
 /*	{ 0x5f95, 0x5f95, input_port_1_r },*/
 /*	{ 0x5f96, 0x5f96, input_port_2_r },*/
-	{ 0x5f95, 0x5f95, cheat1_r },	/* P1 and P2 IO and handle fake button for cheating */
-	{ 0x5f96, 0x5f96, cheat2_r },	/* P3 and P4 IO and handle fake button for cheating */
-	{ 0x5f97, 0x5f97, input_port_3_r },
-	{ 0x5f9b, 0x5f9b, input_port_4_r },
-	{ 0x4000, 0x7fff, K052109_051960_r },
-	{ 0x8000, 0xffff, MRA_ROM },
-MEMORY_END
+	AM_RANGE(0x5f95, 0x5f95) AM_READ(cheat1_r)	/* P1 and P2 IO and handle fake button for cheating */
+	AM_RANGE(0x5f96, 0x5f96) AM_READ(cheat2_r)	/* P3 and P4 IO and handle fake button for cheating */
+	AM_RANGE(0x5f97, 0x5f97) AM_READ(input_port_3_r)
+	AM_RANGE(0x5f9b, 0x5f9b) AM_READ(input_port_4_r)
+	AM_RANGE(0x5fc0, 0x5fcf) AM_WRITE(K051316_ctrl_0_w)
+	AM_RANGE(0x4000, 0x7fff) AM_READWRITE(K052109_051960_r, K052109_051960_w)
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x0fff, MWA_RAM },	/* banked ROM */
-	{ 0x1000, 0x1fff, paletteram_xBBBBBGGGGGRRRRR_swap_w, &paletteram },	/* banked ROM + palette RAM */
-	{ 0x2000, 0x2fff, MWA_RAM },
-	{ 0x3000, 0x37ff, MWA_RAM, &generic_nvram, &generic_nvram_size },
-	{ 0x3800, 0x3fff, bankedram_w, &ram },
-	{ 0x5f84, 0x5f84, k88games_5f84_w },
-	{ 0x5f88, 0x5f88, watchdog_reset_w },
-	{ 0x5f8c, 0x5f8c, soundlatch_w },
-	{ 0x5f90, 0x5f90, k88games_sh_irqtrigger_w },
-	{ 0x5fc0, 0x5fcf, K051316_ctrl_0_w },
-	{ 0x4000, 0x7fff, K052109_051960_w },
-	{ 0x8000, 0xffff, MWA_ROM },
-MEMORY_END
-
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0xa000, 0xa000, soundlatch_r },
-	{ 0xc001, 0xc001, YM2151_status_port_0_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-	{ 0x9000, 0x9000, speech_msg_w },
-	{ 0xc000, 0xc000, YM2151_register_port_0_w },
-	{ 0xc001, 0xc001, YM2151_data_port_0_w },
-	{ 0xe000, 0xe000, speech_control_w },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM
+	AM_RANGE(0x9000, 0x9000) AM_WRITE(speech_msg_w)
+	AM_RANGE(0xa000, 0xa000) AM_READ(soundlatch_r)
+	AM_RANGE(0xc000, 0xc000) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0xc001, 0xc001) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0xe000, 0xe000) AM_WRITE(speech_control_w)
+ADDRESS_MAP_END
 
 
 
@@ -296,12 +284,12 @@ static MACHINE_DRIVER_START( 88games )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(KONAMI, 3000000) /* ? */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(k88games_interrupt,1)
 
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)

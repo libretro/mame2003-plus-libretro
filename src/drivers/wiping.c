@@ -38,41 +38,41 @@ dip: 6.7 7.7
 #include "cpu/z80/z80.h"
 
 
-WRITE_HANDLER( wiping_flipscreen_w );
+WRITE8_HANDLER( wiping_flipscreen_w );
 PALETTE_INIT( wiping );
 VIDEO_UPDATE( wiping );
 
 extern unsigned char *wiping_soundregs;
 int wiping_sh_start(const struct MachineSound *msound);
 void wiping_sh_stop(void);
-WRITE_HANDLER( wiping_sound_w );
+WRITE8_HANDLER( wiping_sound_w );
 
 
 static unsigned char *sharedram1,*sharedram2;
 
-static READ_HANDLER( shared1_r )
+static READ8_HANDLER( shared1_r )
 {
 	return sharedram1[offset];
 }
 
-static READ_HANDLER( shared2_r )
+static READ8_HANDLER( shared2_r )
 {
 	return sharedram2[offset];
 }
 
-static WRITE_HANDLER( shared1_w )
+static WRITE8_HANDLER( shared1_w )
 {
 	sharedram1[offset] = data;
 }
 
-static WRITE_HANDLER( shared2_w )
+static WRITE8_HANDLER( shared2_w )
 {
 	sharedram2[offset] = data;
 }
 
 
 /* input ports are rotated 90 degrees */
-static READ_HANDLER( ports_r )
+static READ8_HANDLER( ports_r )
 {
 	int i,res;
 
@@ -84,55 +84,43 @@ static READ_HANDLER( ports_r )
 	return res;
 }
 
-static WRITE_HANDLER( subcpu_reset_w )
+static WRITE8_HANDLER( subcpu_reset_w )
 {
 	if (data & 1)
-		cpu_set_reset_line(1,CLEAR_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_RESET, CLEAR_LINE);
 	else
-		cpu_set_reset_line(1,ASSERT_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_RESET, ASSERT_LINE);
 }
 
 
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x5fff, MRA_ROM },
-	{ 0x8000, 0x8bff, MRA_RAM },
-	{ 0x9000, 0x93ff, shared1_r },
-	{ 0x9800, 0x9bff, shared2_r },
-	{ 0xa800, 0xa807, ports_r },
-	{ 0xb000, 0xb7ff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x5fff, MWA_ROM },
-	{ 0x8000, 0x83ff, videoram_w, &videoram, &videoram_size },
-	{ 0x8400, 0x87ff, colorram_w, &colorram },
-	{ 0x8800, 0x88ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0x8900, 0x8bff, MWA_RAM },
-	{ 0x9000, 0x93ff, shared1_w, &sharedram1 },
-	{ 0x9800, 0x9bff, shared2_w, &sharedram2 },
-	{ 0xa000, 0xa000, interrupt_enable_w },
-	{ 0xa002, 0xa002, wiping_flipscreen_w },
-	{ 0xa003, 0xa003, subcpu_reset_w },
-	{ 0xb000, 0xb7ff, MWA_RAM },
-	{ 0xb800, 0xb800, watchdog_reset_w },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x5fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x8bff) AM_READ(MRA8_RAM)
+	AM_RANGE(0x8000, 0x83ff) AM_WRITE(videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0x8400, 0x87ff) AM_WRITE(colorram_w) AM_BASE(&colorram)
+	AM_RANGE(0x8800, 0x88ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x8900, 0x8bff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x9000, 0x93ff) AM_READWRITE(shared1_r, shared1_w) AM_BASE(&sharedram1)
+	AM_RANGE(0x9800, 0x9bff) AM_READWRITE(shared2_r, shared2_w) AM_BASE(&sharedram2)
+	AM_RANGE(0xa000, 0xa000) AM_WRITE(interrupt_enable_w)
+	AM_RANGE(0xa002, 0xa002) AM_WRITE(wiping_flipscreen_w)
+	AM_RANGE(0xa003, 0xa003) AM_WRITE(subcpu_reset_w)
+	AM_RANGE(0xa800, 0xa807) AM_READ(ports_r)
+	AM_RANGE(0xb000, 0xb7ff) AM_RAM
+	AM_RANGE(0xb800, 0xb800) AM_WRITE(watchdog_reset_w)
+ADDRESS_MAP_END
 
 
 /* Sound cpu data */
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x1fff, MRA_ROM },
-	{ 0x9000, 0x93ff, shared1_r },
-	{ 0x9800, 0x9bff, shared2_r },
-MEMORY_END
 
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0x1fff, MWA_ROM },
-	{ 0x4000, 0x7fff, wiping_sound_w, &wiping_soundregs },
-	{ 0x9000, 0x93ff, shared1_w },
-	{ 0x9800, 0x9bff, shared2_w },
-	{ 0xa001, 0xa001, interrupt_enable_w },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x4000, 0x7fff) AM_WRITE(wiping_sound_w) AM_BASE(&wiping_soundregs)
+	AM_RANGE(0x9000, 0x93ff) AM_READWRITE(shared1_r, shared1_w)
+	AM_RANGE(0x9800, 0x9bff) AM_READWRITE(shared2_r, shared2_w)
+	AM_RANGE(0xa001, 0xa001) AM_WRITE(interrupt_enable_w)
+ADDRESS_MAP_END
 
 
 
@@ -313,12 +301,12 @@ static MACHINE_DRIVER_START( wiping )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80,18432000/6)	/* 3.072 MHz */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80,18432000/6)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 3.072 MHz */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 	MDRV_CPU_PERIODIC_INT(irq0_line_hold,120)	/* periodic interrupt, don't know about the frequency */
 
 	MDRV_FRAMES_PER_SECOND(60)

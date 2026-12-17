@@ -163,13 +163,13 @@ static const double tx1_engine_gains[16] =
 /* Main CPU and Z80 synchronisation */
 WRITE16_HANDLER( tx1_z80_busreq_w )
 {
-	cpu_set_halt_line(2, (data & 1) ? CLEAR_LINE : ASSERT_LINE);
+	cpunum_set_input_line(2, INPUT_LINE_HALT, (data & 1) ? CLEAR_LINE : ASSERT_LINE);
 }
 
 /* Z80 can trigger its own interrupts */
-WRITE_HANDLER( tx1_z80_intreq_w )
+WRITE8_HANDLER( tx1_z80_intreq_w )
 {
-	cpu_set_irq_line(2, 0, HOLD_LINE);
+	cpunum_set_input_line(2, 0, HOLD_LINE);
 }
 
 READ16_HANDLER( tx1_z80_shared_r )
@@ -186,13 +186,13 @@ WRITE16_HANDLER( tx1_z80_shared_w )
 	(TODO) TS: Connected in place of dipswitch A bit 0
 	Accessed on startup as some sort of acknowledgement
 */
-WRITE_HANDLER( tx1_ts_w )
+WRITE8_HANDLER( tx1_ts_w )
 {
 	/*  TS = 1; */
 	tx1_z80_ram[offset & 0x7ff] = data;
 }
 
-READ_HANDLER( tx1_ts_r )
+READ8_HANDLER( tx1_ts_r )
 {
 	/*  TS = 1; */
 	return tx1_z80_ram[offset & 0x7ff];
@@ -213,7 +213,7 @@ READ16_HANDLER( tx1_dipswitches_r )
 }
 
 /* Tazmi TZ2103 custom 4-channel A/D converter @ 7.5 MHz */
-READ_HANDLER( bb_analog_r )
+READ8_HANDLER( bb_analog_r )
 {
 	if (getenv("TX1DBG") && offset == 0 && cpu_getcurrentframe() % 100 == 0) fprintf(stderr, "frame %d accel %02x steer %02x brake %02x\n", cpu_getcurrentframe(), readinputport(TX1_PORT_ACCEL), readinputport(TX1_PORT_STEERING), readinputport(TX1_PORT_BRAKE));
 	if (offset == 0)
@@ -222,7 +222,7 @@ READ_HANDLER( bb_analog_r )
 		return bit_reverse8((readinputport(TX1_PORT_BRAKE) & 0xf) << 4);
 }
 
-READ_HANDLER( bbjr_analog_r )
+READ8_HANDLER( bbjr_analog_r )
 {
 	if (offset == 0)
 		return ((readinputport(TX1_PORT_ACCEL) & 0xf) << 4) | (readinputport(TX1_PORT_STEERING) & 0xf);
@@ -230,37 +230,37 @@ READ_HANDLER( bbjr_analog_r )
 		return (readinputport(TX1_PORT_BRAKE) & 0xf) << 4;
 }
 
-WRITE_HANDLER( tx1_coin_cnt_w )
+WRITE8_HANDLER( tx1_coin_cnt_w )
 {
 	coin_counter_w(0, data & 0x80);
 	coin_counter_w(1, data & 0x40);
 }
 
-WRITE_HANDLER( bb_coin_cnt_w )
+WRITE8_HANDLER( bb_coin_cnt_w )
 {
 	coin_counter_w(0, data & 0x01);
 	coin_counter_w(1, data & 0x02);
 	/*  coin_counter_w(2, data & 0x04); */
 }
 
-WRITE_HANDLER( tx1_ppi_latch_w )
+WRITE8_HANDLER( tx1_ppi_latch_w )
 {
 	ppi_latch_a = ((readinputport(TX1_PORT_BRAKE) & 0xf) << 4) | (readinputport(TX1_PORT_ACCEL) & 0xf);
 	ppi_latch_b = readinputport(TX1_PORT_STEERING) & 0xf;
 }
 
-READ_HANDLER( tx1_ppi_porta_r )
+READ8_HANDLER( tx1_ppi_porta_r )
 {
 	return ppi_latch_a;
 }
 
-READ_HANDLER( tx1_ppi_portb_r )
+READ8_HANDLER( tx1_ppi_portb_r )
 {
 	/* upper nibble goes to unpopulated DS.3 */
 	return ppi_latch_b & 0xf;
 }
 
-WRITE_HANDLER( tx1_pit8253_w )
+WRITE8_HANDLER( tx1_pit8253_w )
 {
 	update_stream();
 
@@ -295,7 +295,7 @@ WRITE_HANDLER( tx1_pit8253_w )
 	}
 }
 
-READ_HANDLER( tx1_pit8253_r )
+READ8_HANDLER( tx1_pit8253_r )
 {
 	return 0;
 }
@@ -303,7 +303,7 @@ READ_HANDLER( tx1_pit8253_r )
 /* Periodic Z80 interrupt */
 INTERRUPT_GEN( tx1_z80_irq )
 {
-	cpu_set_irq_line(2, 0, HOLD_LINE);
+	cpunum_set_input_line(2, 0, HOLD_LINE);
 }
 
 /***************************************************************************
@@ -324,7 +324,7 @@ INTERRUPT_GEN( tx1_z80_irq )
 
 ***************************************************************************/
 
-WRITE_HANDLER( tx1_ay8910_a_w )
+WRITE8_HANDLER( tx1_ay8910_a_w )
 {
 	update_stream();
 
@@ -332,7 +332,7 @@ WRITE_HANDLER( tx1_ay8910_a_w )
 	ay_outputa = ~data;
 }
 
-WRITE_HANDLER( tx1_ay8910_b_w )
+WRITE8_HANDLER( tx1_ay8910_b_w )
 {
 	update_stream();
 
@@ -369,7 +369,7 @@ WRITE_HANDLER( tx1_ay8910_b_w )
 
  ***************************************************************************/
 
-static INLINE void update_engine(INT32 eng[4])
+INLINE void update_engine(INT32 eng[4])
 {
 	INT32 p0 = eng[0];
 	INT32 p1 = eng[1];
@@ -382,7 +382,7 @@ static INLINE void update_engine(INT32 eng[4])
 	eng[3] = !p2;
 }
 
-static INLINE INT16 clip16(double v)
+INLINE INT16 clip16(double v)
 {
 	if (v > 32767.0) return 32767;
 	if (v < -32768.0) return -32768;
@@ -556,13 +556,13 @@ static const double bb_engine_gains[16] =
 
 ***************************************************************************/
 
-WRITE_HANDLER( bb_ym1_a_w )
+WRITE8_HANDLER( bb_ym1_a_w )
 {
 	update_stream();
 	ym1_outputa = data ^ 0xff;
 }
 
-WRITE_HANDLER( bb_ym2_a_w )
+WRITE8_HANDLER( bb_ym2_a_w )
 {
 	update_stream();
 	ym2_outputa = data ^ 0xff;
@@ -579,7 +579,7 @@ static void bb_set_ym_gains(void)
 	AY8910_set_volume(1, ALL_8910_CHANNELS, (ym2_outputb & 0x40) ? 100 : 50);
 }
 
-WRITE_HANDLER( bb_ym2_b_w )
+WRITE8_HANDLER( bb_ym2_b_w )
 {
 	update_stream();
 
@@ -587,7 +587,7 @@ WRITE_HANDLER( bb_ym2_b_w )
 	bb_set_ym_gains();
 }
 
-WRITE_HANDLER( bbjr_ym2_b_w )
+WRITE8_HANDLER( bbjr_ym2_b_w )
 {
 	bb_ym2_b_w(offset, data);
 

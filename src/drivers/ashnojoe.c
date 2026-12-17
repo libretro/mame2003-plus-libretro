@@ -102,77 +102,60 @@ static WRITE16_HANDLER( ashnojoe_soundlatch_w )
 	}
 }
 
-static MEMORY_READ16_START( ashnojoe_readmem )
-	{ 0x000000, 0x01ffff, MRA16_ROM },
-	{ 0x040000, 0x043fff, MRA16_RAM },
-	{ 0x044000, 0x048fff, MRA16_RAM },
-	{ 0x049000, 0x049fff, MRA16_RAM },
-	{ 0x04a000, 0x04a001, input_port_0_word_r }, /* p1 inputs, coins*/
-	{ 0x04a002, 0x04a003, input_port_1_word_r }, /* p2 inputs*/
-	{ 0x04a004, 0x04a005, input_port_2_word_r }, /* dipswitches*/
-	{ 0x04a00a, 0x04a00b, fake_4a00a_r }, /* ??*/
-	{ 0x04c000, 0x04ffff, MRA16_RAM },
-	{ 0x080000, 0x0bffff, MRA16_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( ashnojoe_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x01ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x040000, 0x043fff) AM_READ(MRA16_RAM)
+	AM_RANGE(0x040000, 0x041fff) AM_WRITE(ashnojoe_tileram3_w) AM_BASE(&ashnojoetileram16_3)
+	AM_RANGE(0x042000, 0x043fff) AM_WRITE(ashnojoe_tileram4_w) AM_BASE(&ashnojoetileram16_4)
+	AM_RANGE(0x044000, 0x048fff) AM_READ(MRA16_RAM)
+	AM_RANGE(0x044000, 0x044fff) AM_WRITE(ashnojoe_tileram5_w) AM_BASE(&ashnojoetileram16_5)
+	AM_RANGE(0x045000, 0x045fff) AM_WRITE(ashnojoe_tileram2_w) AM_BASE(&ashnojoetileram16_2)
+	AM_RANGE(0x046000, 0x046fff) AM_WRITE(ashnojoe_tileram6_w) AM_BASE(&ashnojoetileram16_6)
+	AM_RANGE(0x047000, 0x047fff) AM_WRITE(ashnojoe_tileram7_w) AM_BASE(&ashnojoetileram16_7)
+	AM_RANGE(0x048000, 0x048fff) AM_WRITE(ashnojoe_tileram_w) AM_BASE(&ashnojoetileram16)
+	AM_RANGE(0x049000, 0x049fff) AM_READWRITE(MRA16_RAM, paletteram16_xRRRRRGGGGGBBBBB_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x04a000, 0x04a001) AM_READ(input_port_0_word_r) /* p1 inputs, coins*/
+	AM_RANGE(0x04a002, 0x04a003) AM_READ(input_port_1_word_r) /* p2 inputs*/
+	AM_RANGE(0x04a004, 0x04a005) AM_READ(input_port_2_word_r) /* dipswitches*/
+	AM_RANGE(0x04a006, 0x04a007) AM_WRITE(MWA16_RAM) AM_BASE(&ashnojoe_tilemap_reg)
+	AM_RANGE(0x04a008, 0x04a009) AM_WRITE(ashnojoe_soundlatch_w)
+	AM_RANGE(0x04a00a, 0x04a00b) AM_READ(fake_4a00a_r) /* ??*/
+	AM_RANGE(0x04a010, 0x04a019) AM_WRITE(joe_tilemaps_xscroll_w)
+	AM_RANGE(0x04a020, 0x04a029) AM_WRITE(joe_tilemaps_yscroll_w)
+	AM_RANGE(0x04c000, 0x04ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x080000, 0x0bffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE16_START( ashnojoe_writemem )
-	{ 0x000000, 0x01ffff, MWA16_ROM },
-	{ 0x040000, 0x041fff, ashnojoe_tileram3_w, &ashnojoetileram16_3 },
-	{ 0x042000, 0x043fff, ashnojoe_tileram4_w, &ashnojoetileram16_4 },
-	{ 0x044000, 0x044fff, ashnojoe_tileram5_w, &ashnojoetileram16_5 },
-	{ 0x045000, 0x045fff, ashnojoe_tileram2_w, &ashnojoetileram16_2 },
-	{ 0x046000, 0x046fff, ashnojoe_tileram6_w, &ashnojoetileram16_6 },
-	{ 0x047000, 0x047fff, ashnojoe_tileram7_w, &ashnojoetileram16_7 },
-	{ 0x048000, 0x048fff, ashnojoe_tileram_w,  &ashnojoetileram16 },
-	{ 0x049000, 0x049fff, paletteram16_xRRRRRGGGGGBBBBB_word_w, &paletteram16 },
-	{ 0x04a006, 0x04a007, MWA16_RAM, &ashnojoe_tilemap_reg },
-	{ 0x04a008, 0x04a009, ashnojoe_soundlatch_w },
-	{ 0x04a010, 0x04a019, joe_tilemaps_xscroll_w },
-	{ 0x04a020, 0x04a029, joe_tilemaps_yscroll_w },
-	{ 0x04c000, 0x04ffff, MWA16_RAM },
-	{ 0x080000, 0x0bffff, MWA16_ROM },
-MEMORY_END
-
-static WRITE_HANDLER( adpcm_w )
+static WRITE8_HANDLER( adpcm_w )
 {
 	adpcm_byte = data;
 }
 
-static READ_HANDLER( sound_latch_r )
+static READ8_HANDLER( sound_latch_r )
 {
 	soundlatch_status = 0;
 	return soundlatch_r(0);
 }
 
-static READ_HANDLER( sound_latch_status_r )
+static READ8_HANDLER( sound_latch_status_r )
 {
     return soundlatch_status;
 }
 
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x5fff, MRA_ROM },
-	{ 0x6000, 0x7fff, MRA_RAM },
-	{ 0x8000, 0xffff, MRA_BANK4 },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x5fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x6000, 0x7fff) AM_RAM
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_BANK4, MWA8_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0x5fff, MWA_ROM },
-	{ 0x6000, 0x7fff, MWA_RAM },
-	{ 0x8000, 0xffff, MWA_ROM },
-MEMORY_END
-
-static PORT_READ_START( sound_readport )
-	{ 0x00, 0x00, YM2203_status_port_0_r },
-	{ 0x01, 0x01, YM2203_read_port_0_r },
-	{ 0x04, 0x04, sound_latch_r },
-	{ 0x06, 0x06, sound_latch_status_r},
-PORT_END
-
-static PORT_WRITE_START( sound_writeport )
-	{ 0x00, 0x00, YM2203_control_port_0_w },
-	{ 0x01, 0x01, YM2203_write_port_0_w },
-	{ 0x02, 0x02, adpcm_w },
-PORT_END
+static ADDRESS_MAP_START( sound_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READWRITE(YM2203_status_port_0_r, YM2203_control_port_0_w)
+	AM_RANGE(0x01, 0x01) AM_READWRITE(YM2203_read_port_0_r, YM2203_write_port_0_w)
+	AM_RANGE(0x02, 0x02) AM_WRITE(adpcm_w)
+	AM_RANGE(0x04, 0x04) AM_READ(sound_latch_r)
+	AM_RANGE(0x06, 0x06) AM_READ(sound_latch_status_r)
+ADDRESS_MAP_END
 
 INPUT_PORTS_START( ashnojoe )
 	PORT_START	/* player 1 16-bit */
@@ -297,10 +280,10 @@ static struct GfxDecodeInfo ashnojoe_gfxdecodeinfo[] =
 
 static void irqhandler(int irq)
 {
-	cpu_set_irq_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
 }
 
-static WRITE_HANDLER(writeA)
+static WRITE8_HANDLER(writeA)
 {
 	/* This gets called at 8910 startup with 0xff before the 5205 exists, causing a crash */
 	if (data == 0xff)
@@ -309,9 +292,9 @@ static WRITE_HANDLER(writeA)
 	MSM5205_reset_w(0, !(data & 0x01));
 }
 
-static WRITE_HANDLER(writeB)
+static WRITE8_HANDLER(writeB)
 {
-	cpu_setbank(4, memory_region(REGION_SOUND1) + ((data & 0xf) * 0x8000));
+	memory_set_bank(4, data & 0x0f);
 }
 
 static void ashnojoe_vclk_cb(int data)
@@ -323,7 +306,7 @@ static void ashnojoe_vclk_cb(int data)
 	else
 	{
 		MSM5205_data_w(0, adpcm_byte & 0xf);
-		cpu_set_nmi_line(1, PULSE_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_NMI, PULSE_LINE);
 	}
 
 	msm5205_vclk_toggle ^= 1;
@@ -352,20 +335,21 @@ static struct YM2203interface ym2203_interface =
 
 static DRIVER_INIT( ashnojoe )
 {
-	cpu_setbank(4, memory_region(REGION_SOUND1));
+	memory_configure_bank(4, 0, 16, memory_region(REGION_SOUND1), 0x8000);
+	memory_set_bank(4, 0);
 }
 
 static MACHINE_DRIVER_START( ashnojoe )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 8000000) /* 8 MHz (verified on pcb) */
-	MDRV_CPU_MEMORY(ashnojoe_readmem,ashnojoe_writemem)
+	MDRV_CPU_PROGRAM_MAP(ashnojoe_map, 0)
 	MDRV_CPU_VBLANK_INT(irq1_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)	  /* 4 MHz (verified on pcb) */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
-	MDRV_CPU_PORTS(sound_readport,sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
+	MDRV_CPU_IO_MAP(sound_portmap, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)

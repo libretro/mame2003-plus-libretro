@@ -6,6 +6,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 
@@ -35,21 +36,22 @@ static struct tilemap *bg_tilemap, *fg_tilemap;
 
 MACHINE_INIT( psychic5 )
 {
+	memory_configure_bank(1, 0, 4, memory_region(REGION_CPU1) + 0x10000, 0x4000);
 	bg_clip_mode = -10;
 	flip_screen_set(0);
 }
 
-WRITE_HANDLER( psychic5_vram_page_select_w )
+WRITE8_HANDLER( psychic5_vram_page_select_w )
 {
 	ps5_vram_page = data;
 }
 
-READ_HANDLER( psychic5_vram_page_select_r )
+READ8_HANDLER( psychic5_vram_page_select_r )
 {
 	return ps5_vram_page;
 }
 
-WRITE_HANDLER( psychic5_title_screen_w )
+WRITE8_HANDLER( psychic5_title_screen_w )
 {
 	title_screen = data & 0x01;
 }
@@ -159,7 +161,7 @@ void set_background_palette_intensity(void)
 }
 
 
-WRITE_HANDLER( psychic5_bg_videoram_w )
+WRITE8_HANDLER( psychic5_bg_videoram_w )
 {
 	if (psychic5_bg_videoram[offset] != data)
 	{
@@ -168,7 +170,7 @@ WRITE_HANDLER( psychic5_bg_videoram_w )
 	}
 }
 
-WRITE_HANDLER( psychic5_fg_videoram_w )
+WRITE8_HANDLER( psychic5_fg_videoram_w )
 {
 	if (psychic5_fg_videoram[offset] != data)
 	{
@@ -177,7 +179,7 @@ WRITE_HANDLER( psychic5_fg_videoram_w )
 	}
 }
 
-READ_HANDLER( psychic5_paged_ram_r )
+READ8_HANDLER( psychic5_paged_ram_r )
 {
 	int val;
 
@@ -227,7 +229,7 @@ READ_HANDLER( psychic5_paged_ram_r )
 	return 0;
 }
 
-WRITE_HANDLER( psychic5_paged_ram_w )
+WRITE8_HANDLER( psychic5_paged_ram_w )
 {
 	if (!ps5_vram_page)
 	{
@@ -291,6 +293,8 @@ static void get_fg_tile_info(int tile_index)
 	SET_TILE_INFO(2, code, color, flags)
 }
 
+void psychic5_driver_register_state(void);
+
 VIDEO_START( psychic5 )
 {
 	if ((psychic5_bg_videoram = auto_malloc(0x1000)) == 0)
@@ -327,6 +331,16 @@ VIDEO_START( psychic5 )
 		return 1;
 
 	tilemap_set_transparent_pen(fg_tilemap, 15);
+
+	state_save_register_UINT8("psychic5", 0, "bg_videoram", psychic5_bg_videoram, 0x1000);
+	state_save_register_UINT8("psychic5", 0, "fg_videoram", psychic5_fg_videoram, 0x1000);
+	state_save_register_UINT8("psychic5", 0, "dummy_bg_ram", ps5_dummy_bg_ram, 0x1000);
+	state_save_register_UINT8("psychic5", 0, "io_ram", ps5_io_ram, 0x400);
+	state_save_register_UINT8("psychic5", 0, "palette_ram", ps5_palette_ram, 0xc00);
+	state_save_register_int("psychic5", 0, "vram_page", &ps5_vram_page);
+	state_save_register_int("psychic5", 0, "bg_clip_mode", &bg_clip_mode);
+	state_save_register_int("psychic5", 0, "title_screen", &title_screen);
+	psychic5_driver_register_state();
 
     return 0;
 }

@@ -19,6 +19,7 @@
 ##########################################################################*/
 
 #include "driver.h"
+#include "state.h"
 #include "atarirle.h"
 
 
@@ -154,7 +155,7 @@ static void draw_rle_zoom_hflip(struct mame_bitmap *bitmap, const struct atarirl
 
 
 /*##########################################################################
-static INLINE FUNCTIONS
+INLINE FUNCTIONS
 ##########################################################################*/
 
 /*---------------------------------------------------------------
@@ -163,7 +164,7 @@ static INLINE FUNCTIONS
 	two.
 ---------------------------------------------------------------*/
 
-static INLINE int compute_log(int value)
+INLINE int compute_log(int value)
 {
 	int log = 0;
 
@@ -183,7 +184,7 @@ static INLINE int compute_log(int value)
 	next greatest power (e.g., 4 returns 8).
 ---------------------------------------------------------------*/
 
-static INLINE int round_to_powerof2(int value)
+INLINE int round_to_powerof2(int value)
 {
 	int log = 0;
 
@@ -201,7 +202,7 @@ static INLINE int round_to_powerof2(int value)
 	value into the result, packing the bits along the way.
 ---------------------------------------------------------------*/
 
-static INLINE int collapse_bits(int value, int mask)
+INLINE int collapse_bits(int value, int mask)
 {
 	int testmask, ormask;
 	int result = 0;
@@ -222,7 +223,7 @@ static INLINE int collapse_bits(int value, int mask)
 	shift, and adjusted mask. Returns 0 if invalid.
 ---------------------------------------------------------------*/
 
-static INLINE int convert_mask(const struct atarirle_entry *input, struct atarirle_mask *result)
+INLINE int convert_mask(const struct atarirle_entry *input, struct atarirle_mask *result)
 {
 	int i, temp;
 
@@ -365,6 +366,18 @@ int atarirle_init(int map, const struct atarirle_desc *desc)
 	}
 
 	mo->partial_scanline = -1;
+
+	state_save_register_UINT16("atarirle", map, "spriteram", (UINT16 *)mo->spriteram, sizeof(mo->spriteram[0]) * mo->spriteramsize / 2);
+	state_save_register_int("atarirle", map, "partial_scanline", &mo->partial_scanline);
+	state_save_register_UINT8("atarirle", map, "control_bits", &mo->control_bits, 1);
+	state_save_register_UINT8("atarirle", map, "command", &mo->command, 1);
+	state_save_register_bitmap("atarirle", map, "vram00", mo->vram[0][0]);
+	state_save_register_bitmap("atarirle", map, "vram01", mo->vram[0][1]);
+	if (mo->vrammask.mask != 0)
+	{
+		state_save_register_bitmap("atarirle", map, "vram10", mo->vram[1][0]);
+		state_save_register_bitmap("atarirle", map, "vram11", mo->vram[1][1]);
+	}
 	return 1;
 }
 

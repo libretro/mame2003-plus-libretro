@@ -7,6 +7,7 @@
 ******************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "nb1413m3.h"
 
@@ -23,6 +24,7 @@ static int mjsikaku_gfxflag3;
 static int mjsikaku_flipscreen;
 static int blitter_direction_x, blitter_direction_y;
 static int mjsikaku_screen_refresh;
+static int mjsikaku_flipscreen_old = -1;
 static int mjsikaku_gfxmode;
 
 static struct mame_bitmap *mjsikaku_tmpbitmap;
@@ -137,7 +139,7 @@ PALETTE_INIT( mbmj8688_16bit )
 
 
 
-WRITE_HANDLER( nbmj8688_color_lookup_w )
+WRITE8_HANDLER( nbmj8688_color_lookup_w )
 {
 	nbmj8688_color_lookup[offset] = (data ^ 0xff);
 }
@@ -147,7 +149,7 @@ WRITE_HANDLER( nbmj8688_color_lookup_w )
 
 ******************************************************************************/
 
-WRITE_HANDLER( nbmj8688_blitter_w )
+WRITE8_HANDLER( nbmj8688_blitter_w )
 {
 	switch (offset)
 	{
@@ -163,9 +165,8 @@ WRITE_HANDLER( nbmj8688_blitter_w )
 	}
 }
 
-WRITE_HANDLER( mjsikaku_gfxflag1_w )
+WRITE8_HANDLER( mjsikaku_gfxflag1_w )
 {
-	static int mjsikaku_flipscreen_old = -1;
 
 	mjsikaku_gfxflag1 = data;
 
@@ -182,7 +183,7 @@ WRITE_HANDLER( mjsikaku_gfxflag1_w )
 	}
 }
 
-WRITE_HANDLER( mjsikaku_gfxflag2_w )
+WRITE8_HANDLER( mjsikaku_gfxflag2_w )
 {
 	mjsikaku_gfxflag2 = data;
 
@@ -191,17 +192,17 @@ WRITE_HANDLER( mjsikaku_gfxflag2_w )
 		mjsikaku_gfxflag2 ^= 0x20;
 }
 
-WRITE_HANDLER( mjsikaku_gfxflag3_w )
+WRITE8_HANDLER( mjsikaku_gfxflag3_w )
 {
 	mjsikaku_gfxflag3 = (data & 0xe0);
 }
 
-WRITE_HANDLER( mjsikaku_scrolly_w )
+WRITE8_HANDLER( mjsikaku_scrolly_w )
 {
 	mjsikaku_scrolly = data;
 }
 
-WRITE_HANDLER( mjsikaku_romsel_w )
+WRITE8_HANDLER( mjsikaku_romsel_w )
 {
 	mjsikaku_gfxrom = (data & 0x07);
 
@@ -214,7 +215,7 @@ WRITE_HANDLER( mjsikaku_romsel_w )
 	}
 }
 
-WRITE_HANDLER( secolove_romsel_w )
+WRITE8_HANDLER( secolove_romsel_w )
 {
 	mjsikaku_gfxrom = ((data & 0xc0) >> 4) + (data & 0x03);
 	mjsikaku_gfxflag2_w(0,data);
@@ -228,7 +229,7 @@ WRITE_HANDLER( secolove_romsel_w )
 	}
 }
 
-WRITE_HANDLER( crystal2_romsel_w )
+WRITE8_HANDLER( crystal2_romsel_w )
 {
 	mjsikaku_gfxrom = (data & 0x03);
 	mjsikaku_gfxflag2_w(0,data);
@@ -242,7 +243,7 @@ WRITE_HANDLER( crystal2_romsel_w )
 	}
 }
 
-WRITE_HANDLER( seiha_romsel_w )
+WRITE8_HANDLER( seiha_romsel_w )
 {
 	mjsikaku_gfxrom = (data & 0x1f);
 	mjsikaku_gfxflag3_w(0,data);
@@ -551,6 +552,42 @@ static void mbmj8688_gfxdraw(int gfxtype)
 }
 
 
+
+static void nbmj8688_video_postload(void)
+{
+	mjsikaku_screen_refresh = 1;
+}
+
+static void nbmj8688_register_state(void)
+{
+	state_save_register_int("nbmj8688", 0, "mjsikaku_scrolly", &mjsikaku_scrolly);
+	state_save_register_int("nbmj8688", 0, "blitter_destx", &blitter_destx);
+	state_save_register_int("nbmj8688", 0, "blitter_desty", &blitter_desty);
+	state_save_register_int("nbmj8688", 0, "blitter_sizex", &blitter_sizex);
+	state_save_register_int("nbmj8688", 0, "blitter_sizey", &blitter_sizey);
+	state_save_register_int("nbmj8688", 0, "blitter_src_addr", &blitter_src_addr);
+	state_save_register_int("nbmj8688", 0, "mjsikaku_gfxrom", &mjsikaku_gfxrom);
+	state_save_register_int("nbmj8688", 0, "mjsikaku_dispflag", &mjsikaku_dispflag);
+	state_save_register_int("nbmj8688", 0, "mjsikaku_gfxflag1", &mjsikaku_gfxflag1);
+	state_save_register_int("nbmj8688", 0, "mjsikaku_gfxflag2", &mjsikaku_gfxflag2);
+	state_save_register_int("nbmj8688", 0, "mjsikaku_gfxflag3", &mjsikaku_gfxflag3);
+	state_save_register_int("nbmj8688", 0, "mjsikaku_flipscreen", &mjsikaku_flipscreen);
+	state_save_register_int("nbmj8688", 0, "blitter_direction_x", &blitter_direction_x);
+	state_save_register_int("nbmj8688", 0, "blitter_direction_y", &blitter_direction_y);
+	state_save_register_int("nbmj8688", 0, "mjsikaku_gfxmode", &mjsikaku_gfxmode);
+	state_save_register_int("nbmj8688", 0, "mjsikaku_flipscreen_old", &mjsikaku_flipscreen_old);
+	state_save_register_UINT16("nbmj8688", 0, "mjsikaku_videoram", mjsikaku_videoram, 512 * 256);
+	state_save_register_UINT8("nbmj8688", 0, "nbmj8688_color_lookup", nbmj8688_color_lookup, 0x20);
+	state_save_register_INT32("nbmj8688", 0, "HD61830B_instr", (INT32 *)HD61830B_instr, 2);
+	state_save_register_INT32("nbmj8688", 0, "HD61830B_addr", (INT32 *)HD61830B_addr, 2);
+	if (HD61830B_ram[0])
+	{
+		state_save_register_UINT8("nbmj8688", 0, "HD61830B_ram0", HD61830B_ram[0], 0x10000);
+		state_save_register_UINT8("nbmj8688", 0, "HD61830B_ram1", HD61830B_ram[1], 0x10000);
+	}
+	state_save_register_func_postload(nbmj8688_video_postload);
+}
+
 /******************************************************************************
 
 
@@ -565,6 +602,7 @@ static int common_video_start(void)
 
 	mjsikaku_scrolly = 0;	/* reset because crystalg/crystal2 don't write to this register*/
 
+	nbmj8688_register_state();
 	return 0;
 }
 
@@ -640,33 +678,33 @@ log_cb(RETRO_LOG_DEBUG, LOGPRE "HD61830B unsupported instruction %02x %02x\n",HD
 	}
 }
 
-WRITE_HANDLER( nbmj8688_HD61830B_0_instr_w )
+WRITE8_HANDLER( nbmj8688_HD61830B_0_instr_w )
 {
 	nbmj8688_HD61830B_instr_w(0,offset,data);
 }
 
-WRITE_HANDLER( nbmj8688_HD61830B_1_instr_w )
+WRITE8_HANDLER( nbmj8688_HD61830B_1_instr_w )
 {
 	nbmj8688_HD61830B_instr_w(1,offset,data);
 }
 
-WRITE_HANDLER( nbmj8688_HD61830B_both_instr_w )
+WRITE8_HANDLER( nbmj8688_HD61830B_both_instr_w )
 {
 	nbmj8688_HD61830B_instr_w(0,offset,data);
 	nbmj8688_HD61830B_instr_w(1,offset,data);
 }
 
-WRITE_HANDLER( nbmj8688_HD61830B_0_data_w )
+WRITE8_HANDLER( nbmj8688_HD61830B_0_data_w )
 {
 	nbmj8688_HD61830B_data_w(0,offset,data);
 }
 
-WRITE_HANDLER( nbmj8688_HD61830B_1_data_w )
+WRITE8_HANDLER( nbmj8688_HD61830B_1_data_w )
 {
 	nbmj8688_HD61830B_data_w(1,offset,data);
 }
 
-WRITE_HANDLER( nbmj8688_HD61830B_both_data_w )
+WRITE8_HANDLER( nbmj8688_HD61830B_both_data_w )
 {
 	nbmj8688_HD61830B_data_w(0,offset,data);
 	nbmj8688_HD61830B_data_w(1,offset,data);

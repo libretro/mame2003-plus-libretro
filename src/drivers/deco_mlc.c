@@ -196,7 +196,7 @@ static READ32_HANDLER( mlc_scanline_r )
 
 static void interrupt_gen(int scanline)
 {
-	cpu_set_irq_line(0, mainCpuIsArm ? ARM_IRQ_LINE : 1, HOLD_LINE);
+	cpunum_set_input_line(0, mainCpuIsArm ? ARM_IRQ_LINE : 1, HOLD_LINE);
 	timer_adjust(raster_irq_timer,TIME_NEVER,0,0);
 }
 
@@ -208,7 +208,7 @@ static WRITE32_HANDLER( mlc_irq_w )
 	switch (offset*4)
 	{
 	case 0x10: /* IRQ ack.  Value written doesn't matter */
-		cpu_set_irq_line(0, mainCpuIsArm ? ARM_IRQ_LINE : 1, CLEAR_LINE);
+		cpunum_set_input_line(0, mainCpuIsArm ? ARM_IRQ_LINE : 1, CLEAR_LINE);
 		return;
 	case 0x14: /* Prepare scanline interrupt */
 		        timer_adjust(raster_irq_timer,cpu_getscanlinetime(irq_ram[0x14/4]),irq_ram[0x14/4],TIME_NEVER);
@@ -259,36 +259,26 @@ static READ32_HANDLER(stadhr96_prot_146_r)
 
 /******************************************************************************/
 
-static MEMORY_READ32_START( readmem )
-    { 0x0000000, 0x00fffff, MRA32_ROM },
-	{ 0x0100000, 0x011ffff, MRA32_RAM },
-	{ 0x0200000, 0x020000f, MRA32_NOP }, /* IRQ control? */
-	{ 0x0200070, 0x0200073, decomlc_vbl_r },
-	{ 0x0200074, 0x0200077, mlc_scanline_r },
-	{ 0x0200078, 0x020007f, test2_r },
-	{ 0x0200080, 0x02000ff, MRA32_RAM },
-	{ 0x0204000, 0x0206fff, mlc_spriteram_r },
-	{ 0x0200080, 0x02000ff, MRA32_RAM },
-	{ 0x0280000, 0x029ffff, mlc_vram_r },
-	{ 0x0300000, 0x0307fff, MRA32_RAM },
-	{ 0x0400000, 0x0400003, avengrs_control_r },
-	{ 0x0440000, 0x044001f, test3_r },
-	{ 0x0600000, 0x0600007, avengrs_sound_r },
-	{ 0x070f000, 0x070ffff, stadhr96_prot_146_r },
-MEMORY_END
-
-static MEMORY_WRITE32_START( writemem )
-    { 0x0000000, 0x00fffff, MWA32_ROM },
-	{ 0x0100000, 0x011ffff, MWA32_RAM, &mlc_ram },
-	{ 0x0200000, 0x020007f, mlc_irq_w, &irq_ram },
-	{ 0x0200080, 0x02000ff, MWA32_RAM, &mlc_clip_ram },
-	{ 0x0204000, 0x0206fff, MWA32_RAM, &spriteram32, &spriteram_size },
-	{ 0x0280000, 0x029ffff, MWA32_RAM, &mlc_vram },
-	{ 0x0300000, 0x0307fff, avengrs_palette_w, &paletteram32 },
-	{ 0x044001c, 0x044001f, MWA32_NOP },
-	{ 0x0500000, 0x0500003, avengrs_eprom_w },
-	{ 0x0600000, 0x0600007, avengrs_sound_w },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 32 )
+    AM_RANGE(0x0000000, 0x00fffff) AM_READWRITE(MRA32_ROM, MWA32_ROM)
+    AM_RANGE(0x0100000, 0x011ffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&mlc_ram)
+	AM_RANGE(0x0200000, 0x020000f) AM_READ(MRA32_NOP) /* IRQ control? */
+	AM_RANGE(0x0200000, 0x020007f) AM_WRITE(mlc_irq_w) AM_BASE(&irq_ram)
+	AM_RANGE(0x0200070, 0x0200073) AM_READ(decomlc_vbl_r)
+	AM_RANGE(0x0200074, 0x0200077) AM_READ(mlc_scanline_r)
+	AM_RANGE(0x0200078, 0x020007f) AM_READ(test2_r)
+    AM_RANGE(0x0200080, 0x02000ff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&mlc_clip_ram)
+    AM_RANGE(0x0204000, 0x0206fff) AM_READWRITE(mlc_spriteram_r, MWA32_RAM) AM_BASE(&spriteram32) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x0200080, 0x02000ff) AM_READ(MRA32_RAM)
+    AM_RANGE(0x0280000, 0x029ffff) AM_READWRITE(mlc_vram_r, MWA32_RAM) AM_BASE(&mlc_vram)
+    AM_RANGE(0x0300000, 0x0307fff) AM_READWRITE(MRA32_RAM, avengrs_palette_w) AM_BASE(&paletteram32)
+	AM_RANGE(0x0400000, 0x0400003) AM_READ(avengrs_control_r)
+	AM_RANGE(0x0440000, 0x044001f) AM_READ(test3_r)
+	AM_RANGE(0x044001c, 0x044001f) AM_WRITE(MWA32_NOP)
+	AM_RANGE(0x0500000, 0x0500003) AM_WRITE(avengrs_eprom_w)
+    AM_RANGE(0x0600000, 0x0600007) AM_READWRITE(avengrs_sound_r, avengrs_sound_w)
+	AM_RANGE(0x070f000, 0x070ffff) AM_READ(stadhr96_prot_146_r)
+ADDRESS_MAP_END
 
 /******************************************************************************/
 
@@ -427,7 +417,7 @@ static MACHINE_DRIVER_START( avengrgs )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(SH2,42000000/2) /* 21 MHz clock confirmed on real board */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 
 	MDRV_FRAMES_PER_SECOND(58)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -454,7 +444,7 @@ static MACHINE_DRIVER_START( mlc )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(ARM,42000000/6) /* 42 MHz -> 7MHz clock confirmed on real board */
-    MDRV_CPU_MEMORY(readmem,writemem)
+    MDRV_CPU_PROGRAM_MAP(map, 0)
 
 	MDRV_FRAMES_PER_SECOND(58)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -729,9 +719,9 @@ static DRIVER_INIT( avengrgs )
 	raster_irq_timer = timer_alloc(interrupt_gen);
 	descramble_sound();
 
-    install_mem_read32_handler(0, 0x01089a0, 0x01089a3, avengrgs_speedup_r );
-    install_mem_read32_handler(0, 0x01000000, 0xffffffff, mirror_hack_r );
-    install_mem_write32_handler(0, 0x01000000, 0xffffffff, mirror_hack_w );
+    memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x01089a0, 0x01089a3, 0, 0, avengrgs_speedup_r );
+    memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x01000000, 0xffffffff, 0, 0, mirror_hack_r );
+    memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0x01000000, 0xffffffff, 0, 0, mirror_hack_w );
 }
 
 static DRIVER_INIT( mlc )

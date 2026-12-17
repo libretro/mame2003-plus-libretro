@@ -199,9 +199,9 @@ int flipscreen;
 extern unsigned char *airbustr_bgram, *airbustr_fgram;
 
 /* Functions defined in vidhrdw */
-WRITE_HANDLER( airbustr_bgram_w );
-WRITE_HANDLER( airbustr_fgram_w );
-WRITE_HANDLER( airbustr_scrollregs_w );
+WRITE8_HANDLER( airbustr_bgram_w );
+WRITE8_HANDLER( airbustr_fgram_w );
+WRITE8_HANDLER( airbustr_scrollregs_w );
 extern VIDEO_START( airbustr );
 extern VIDEO_UPDATE( airbustr );
 
@@ -209,13 +209,19 @@ extern VIDEO_UPDATE( airbustr );
 int u1, u2, u3, u4;
 
 
-static WRITE_HANDLER( bankswitch_w );
-static WRITE_HANDLER( bankswitch2_w );
-static WRITE_HANDLER( sound_bankswitch_w );
+static WRITE8_HANDLER( bankswitch_w );
+static WRITE8_HANDLER( bankswitch2_w );
+static WRITE8_HANDLER( sound_bankswitch_w );
 
 static MACHINE_INIT( airbustr )
 {
 	soundlatch_status = soundlatch2_status = 0;
+	memory_configure_bank(1, 0, 3, memory_region(REGION_CPU1), 0x4000);
+	memory_configure_bank(1, 3, 5, memory_region(REGION_CPU1) + 0x10000, 0x4000);
+	memory_configure_bank(2, 0, 3, memory_region(REGION_CPU2), 0x4000);
+	memory_configure_bank(2, 3, 5, memory_region(REGION_CPU2) + 0x10000, 0x4000);
+	memory_configure_bank(3, 0, 3, memory_region(REGION_CPU3), 0x4000);
+	memory_configure_bank(3, 3, 5, memory_region(REGION_CPU3) + 0x10000, 0x4000);
 	bankswitch_w(0,2);
 	bankswitch2_w(0,2);
 	sound_bankswitch_w(0,2);
@@ -236,16 +242,16 @@ INTERRUPT_GEN( airbustr_interrupt )
 static int addr = 0xff;
 
 	addr ^= 0x02;
-	cpu_set_irq_line_and_vector(0, 0, HOLD_LINE, addr);
+	cpunum_set_input_line_and_vector(0, 0, HOLD_LINE, addr);
 }
 
 
-static READ_HANDLER( sharedram_r )	{ return sharedram[offset]; }
-static WRITE_HANDLER( sharedram_w )	{ sharedram[offset] = data; }
+static READ8_HANDLER( sharedram_r )	{ return sharedram[offset]; }
+static WRITE8_HANDLER( sharedram_w )	{ sharedram[offset] = data; }
 
 
 /* There's an MCU here, possibly */
-READ_HANDLER( devram_r )
+READ8_HANDLER( devram_r )
 {
 	switch (offset)
 	{
@@ -278,17 +284,12 @@ READ_HANDLER( devram_r )
 	}
 
 }
-WRITE_HANDLER( devram_w )	{	devram[offset] = data; }
+WRITE8_HANDLER( devram_w )	{	devram[offset] = data; }
 
 
-static WRITE_HANDLER( bankswitch_w )
+static WRITE8_HANDLER( bankswitch_w )
 {
-unsigned char *RAM = memory_region(REGION_CPU1);
-
-	if ((data & 7) <  3)	RAM = &RAM[0x4000 * (data & 7)];
-	else					RAM = &RAM[0x10000 + 0x4000 * ((data & 7)-3)];
-
-	cpu_setbank(1,RAM);
+	memory_set_bank(1, data & 7);
 /*	if (data > 7)	log_cb(RETRO_LOG_DEBUG, LOGPRE "CPU #0 - suspicious bank: %d ! - PC = %04X\n", data, activecpu_get_pc());*/
 
 	u1 = data & 0xf8;
@@ -296,34 +297,29 @@ unsigned char *RAM = memory_region(REGION_CPU1);
 
 /* Memory */
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xc000, 0xcfff, MRA_RAM },
-	{ 0xd000, 0xdfff, MRA_RAM },
-	{ 0xe000, 0xefff, devram_r },
-	{ 0xf000, 0xffff, sharedram_r },
-MEMORY_END
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },	/* writing at 0 should cause a reset*/
-	{ 0xc000, 0xcfff, MWA_RAM, &spriteram },			/* RAM 0/1*/
-	{ 0xd000, 0xdfff, MWA_RAM },						/* RAM 2*/
-	{ 0xe000, 0xefff, devram_w, &devram },				/* RAM 3*/
-	{ 0xf000, 0xffff, sharedram_w, &sharedram },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)	/* writing at 0 should cause a reset*/
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0xc000, 0xcfff) AM_RAM AM_BASE(&spriteram)	/* RAM 0/1*/
+	AM_RANGE(0xd000, 0xdfff) AM_RAM	/* RAM 2*/
+	AM_RANGE(0xe000, 0xefff) AM_READWRITE(devram_r, devram_w) AM_BASE(&devram)	/* RAM 3*/
+	AM_RANGE(0xf000, 0xffff) AM_READWRITE(sharedram_r, sharedram_w) AM_BASE(&sharedram)
+ADDRESS_MAP_END
 
 /* Ports */
 
-static WRITE_HANDLER( cause_nmi_w )
+static WRITE8_HANDLER( cause_nmi_w )
 {
-	cpu_set_irq_line(1, IRQ_LINE_NMI, PULSE_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_NMI, PULSE_LINE);
 }
 
-static PORT_WRITE_START( writeport )
-	{ 0x00, 0x00, bankswitch_w },
-/*	{ 0x01, 0x01, IOWP_NOP },	*/ /* ?? only 2 (see 378b)*/
-	{ 0x02, 0x02, cause_nmi_w },	/* always 0. Cause a nmi to sub cpu*/
-PORT_END
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_WRITE(bankswitch_w)
+/*	{ 0x01, 0x01, MWA8_NOP },	*/ /* ?? only 2 (see 378b)*/
+	AM_RANGE(0x02, 0x02) AM_WRITE(cause_nmi_w)	/* always 0. Cause a nmi to sub cpu*/
+ADDRESS_MAP_END
 
 
 
@@ -349,18 +345,13 @@ INTERRUPT_GEN( airbustr_interrupt2 )
 static int addr = 0xfd;
 
 	addr ^= 0x02;
-	cpu_set_irq_line_and_vector(1, 0, HOLD_LINE, addr);
+	cpunum_set_input_line_and_vector(1, 0, HOLD_LINE, addr);
 }
 
 
-static WRITE_HANDLER( bankswitch2_w )
+static WRITE8_HANDLER( bankswitch2_w )
 {
-unsigned char *RAM = memory_region(REGION_CPU2);
-
-	if ((data & 7) <  3)	RAM = &RAM[0x4000 * (data & 7)];
-	else					RAM = &RAM[0x10000 + 0x4000 * ((data & 7)-3)];
-
-	cpu_setbank(2,RAM);
+	memory_set_bank(2, data & 7);
 /*	if (data > 7)	log_cb(RETRO_LOG_DEBUG, LOGPRE "CPU #1 - suspicious bank: %d ! - PC = %04X\n", data, activecpu_get_pc());*/
 
 	flipscreen = data & 0x10;	/* probably..*/
@@ -370,7 +361,7 @@ unsigned char *RAM = memory_region(REGION_CPU2);
 }
 
 
-WRITE_HANDLER( airbustr_paletteram_w )
+WRITE8_HANDLER( airbustr_paletteram_w )
 {
 	int r,g,b;
 	int val;
@@ -394,25 +385,18 @@ WRITE_HANDLER( airbustr_paletteram_w )
 
 /* Memory */
 
-static MEMORY_READ_START( readmem2 )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK2 },
-	{ 0xc000, 0xcfff, MRA_RAM },
-	{ 0xd000, 0xd5ff, paletteram_r },
-	{ 0xd600, 0xdfff, MRA_RAM },
-	{ 0xe000, 0xefff, MRA_RAM },
-	{ 0xf000, 0xffff, sharedram_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem2 )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xc7ff, airbustr_fgram_w, &airbustr_fgram },
-	{ 0xc800, 0xcfff, airbustr_bgram_w, &airbustr_bgram },
-	{ 0xd000, 0xd5ff, airbustr_paletteram_w, &paletteram },
-	{ 0xd600, 0xdfff, MWA_RAM },
-	{ 0xe000, 0xefff, MWA_RAM },
-	{ 0xf000, 0xffff, sharedram_w },
-MEMORY_END
+static ADDRESS_MAP_START( map2, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK2)
+	AM_RANGE(0xc000, 0xcfff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xc000, 0xc7ff) AM_WRITE(airbustr_fgram_w) AM_BASE(&airbustr_fgram)
+	AM_RANGE(0xc800, 0xcfff) AM_WRITE(airbustr_bgram_w) AM_BASE(&airbustr_bgram)
+	AM_RANGE(0xd000, 0xd5ff) AM_READWRITE(paletteram_r, airbustr_paletteram_w) AM_BASE(&paletteram)
+	AM_RANGE(0xd600, 0xdfff) AM_RAM
+	AM_RANGE(0xe000, 0xefff) AM_RAM
+	AM_RANGE(0xf000, 0xffff) AM_READWRITE(sharedram_r, sharedram_w)
+ADDRESS_MAP_END
 
 
 /* Ports */
@@ -433,46 +417,43 @@ Code at 505: waits for bit 1 to go low, writes command, waits for bit
 */
 
 
-static READ_HANDLER( soundcommand_status_r )
+static READ8_HANDLER( soundcommand_status_r )
 {
 /* bits: 2 <-> ?	1 <-> soundlatch full	0 <-> soundlatch2 empty */
 	return 4 + soundlatch_status * 2 + (1-soundlatch2_status);
 }
 
 
-static READ_HANDLER( soundcommand2_r )
+static READ8_HANDLER( soundcommand2_r )
 {
 	soundlatch2_status = 0;				/* soundlatch2 has been read*/
 	return soundlatch2_r(0);
 }
 
 
-static WRITE_HANDLER( soundcommand_w )
+static WRITE8_HANDLER( soundcommand_w )
 {
 	soundlatch_w(0,data);
 	soundlatch_status = 1;				/* soundlatch has been written*/
-	cpu_set_irq_line(2, IRQ_LINE_NMI, PULSE_LINE);	/* cause a nmi to sub cpu*/
+	cpunum_set_input_line(2, INPUT_LINE_NMI, PULSE_LINE);	/* cause a nmi to sub cpu*/
 }
 
 
-WRITE_HANDLER( port_38_w )	{	u4 = data; } /* for debug*/
+WRITE8_HANDLER( port_38_w )	{	u4 = data; } /* for debug*/
 
 
-static PORT_READ_START( readport2 )
-	{ 0x02, 0x02, soundcommand2_r },		/* from sound cpu*/
-	{ 0x0e, 0x0e, soundcommand_status_r },	/* status of the latches ?*/
-	{ 0x20, 0x20, input_port_0_r },			/* player 1*/
-	{ 0x22, 0x22, input_port_1_r },			/* player 2*/
-	{ 0x24, 0x24, input_port_2_r },			/* service*/
-PORT_END
-
-static PORT_WRITE_START( writeport2 )
-	{ 0x00, 0x00, bankswitch2_w },			/* bits 2-0 bank, bit 4 (on if dsw1-1 active)?,  bit 5?*/
-	{ 0x02, 0x02, soundcommand_w },			/* to sound cpu*/
-	{ 0x04, 0x0c, airbustr_scrollregs_w },	/* Scroll values*/
+static ADDRESS_MAP_START( portmap2, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_WRITE(bankswitch2_w)			/* bits 2-0 bank, bit 4 (on if dsw1-1 active)?,  bit 5?*/
+	AM_RANGE(0x02, 0x02) AM_READWRITE(soundcommand2_r, soundcommand_w)	/* from sound cpu*/ /* to sound cpu*/
+	AM_RANGE(0x04, 0x0c) AM_WRITE(airbustr_scrollregs_w)	/* Scroll values*/
+	AM_RANGE(0x0e, 0x0e) AM_READ(soundcommand_status_r)	/* status of the latches ?*/
+	AM_RANGE(0x20, 0x20) AM_READ(input_port_0_r)			/* player 1*/
+	AM_RANGE(0x22, 0x22) AM_READ(input_port_1_r)			/* player 2*/
+	AM_RANGE(0x24, 0x24) AM_READ(input_port_2_r)			/* service*/
 /*	{ 0x28, 0x28, port_38_w },				*/ /* ??*/
-/*	{ 0x38, 0x38, IOWP_NOP },				*/ /* ?? Followed by EI. Value isn't important*/
-PORT_END
+/*	{ 0x38, 0x38, MWA8_NOP },				*/ /* ?? Followed by EI. Value isn't important*/
+ADDRESS_MAP_END
 
 
 
@@ -489,14 +470,9 @@ PORT_END
 **
 */
 
-static WRITE_HANDLER( sound_bankswitch_w )
+static WRITE8_HANDLER( sound_bankswitch_w )
 {
-unsigned char *RAM = memory_region(REGION_CPU3);
-
-	if ((data & 7) <  3)	RAM = &RAM[0x4000 * (data & 7)];
-	else					RAM = &RAM[0x10000 + 0x4000 * ((data & 7)-3)];
-
-	cpu_setbank(3,RAM);
+	memory_set_bank(3, data & 7);
 /*	if (data > 7)	log_cb(RETRO_LOG_DEBUG, LOGPRE "CPU #2 - suspicious bank: %d ! - PC = %04X\n", data, activecpu_get_pc());*/
 
 	u3 = data & 0xf8;
@@ -505,48 +481,38 @@ unsigned char *RAM = memory_region(REGION_CPU3);
 
 /* Memory */
 
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK3 },
-	{ 0xc000, 0xdfff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xdfff, MWA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK3)
+	AM_RANGE(0xc000, 0xdfff) AM_RAM
+ADDRESS_MAP_END
 
 
 /* Ports */
 
-READ_HANDLER( soundcommand_r )
+READ8_HANDLER( soundcommand_r )
 {
 	soundlatch_status = 0;		/* soundlatch has been read*/
 	return soundlatch_r(0);
 }
 
 
-WRITE_HANDLER( soundcommand2_w )
+WRITE8_HANDLER( soundcommand2_w )
 {
 	soundlatch2_status = 1;		/* soundlatch2 has been written*/
 	soundlatch2_w(0,data);
 }
 
 
-static PORT_READ_START( sound_readport )
-	{ 0x02, 0x02, YM2203_status_port_0_r },
-	{ 0x03, 0x03, YM2203_read_port_0_r },
-	{ 0x04, 0x04, OKIM6295_status_0_r },
-	{ 0x06, 0x06, soundcommand_r },			/* read command from sub cpu*/
-PORT_END
-
-static PORT_WRITE_START( sound_writeport )
-	{ 0x00, 0x00, sound_bankswitch_w },
-	{ 0x02, 0x02, YM2203_control_port_0_w },
-	{ 0x03, 0x03, YM2203_write_port_0_w },
-	{ 0x04, 0x04, OKIM6295_data_0_w },
-	{ 0x06, 0x06, soundcommand2_w },		/* write command result to sub cpu*/
-PORT_END
+static ADDRESS_MAP_START( sound_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_WRITE(sound_bankswitch_w)
+	AM_RANGE(0x02, 0x02) AM_READWRITE(YM2203_status_port_0_r, YM2203_control_port_0_w)
+	AM_RANGE(0x03, 0x03) AM_READWRITE(YM2203_read_port_0_r, YM2203_write_port_0_w)
+	AM_RANGE(0x04, 0x04) AM_READWRITE(OKIM6295_status_0_r, OKIM6295_data_0_w)
+	AM_RANGE(0x06, 0x06) AM_READWRITE(soundcommand_r, soundcommand2_w)	/* read command from sub cpu*/ /* write command result to sub cpu*/
+ADDRESS_MAP_END
 
 
 
@@ -791,18 +757,18 @@ static MACHINE_DRIVER_START( airbustr )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 6000000)	/* ?? */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(0,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(airbustr_interrupt,2)	/* nmi caused by sub cpu?, ? */
 
 	MDRV_CPU_ADD(Z80, 6000000)	/* ?? */
-	MDRV_CPU_MEMORY(readmem2,writemem2)
-	MDRV_CPU_PORTS(readport2,writeport2)
+	MDRV_CPU_PROGRAM_MAP(map2, 0)
+	MDRV_CPU_IO_MAP(portmap2, 0)
 	MDRV_CPU_VBLANK_INT(airbustr_interrupt2,2)	/* nmi caused by main cpu, ? */
 
 	MDRV_CPU_ADD(Z80, 6000000)	/* ?? */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
-	MDRV_CPU_PORTS(sound_readport,sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
+	MDRV_CPU_IO_MAP(sound_portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)	/* nmi are caused by sub cpu writing a sound command */
 
 	MDRV_FRAMES_PER_SECOND(60)

@@ -109,56 +109,49 @@ static PALETTE_INIT( 8080bw )
 }
 
 
-static MEMORY_READ_START( c8080bw_readmem )
-	{ 0x0000, 0x1fff, MRA_ROM },
-	{ 0x2000, 0x3fff, MRA_RAM },
-	{ 0x4000, 0x63ff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( c8080bw_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x2000, 0x3fff) AM_READWRITE(MRA8_RAM, c8080bw_videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0x4000, 0x63ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x6400, 0xffff) AM_RAM
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( c8080bw_writemem )
-	{ 0x0000, 0x1fff, MWA_ROM },
-	{ 0x2000, 0x3fff, c8080bw_videoram_w, &videoram, &videoram_size },
-	{ 0x4000, 0x63ff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( portmap_0_3, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x00, 0x00) AM_READWRITE(input_port_0_r, c8080bw_shift_amount_w)
+	AM_RANGE(0x01, 0x01) AM_READ(input_port_1_r)
+	AM_RANGE(0x02, 0x02) AM_READ(input_port_2_r)
+	AM_RANGE(0x03, 0x03) AM_READWRITE(c8080bw_shift_data_r, c8080bw_shift_data_w)
+ADDRESS_MAP_END
 
-static PORT_READ_START( c8080bw_readport )
-	{ 0x00, 0x00, input_port_0_r },
-	{ 0x01, 0x01, input_port_1_r },
-	{ 0x02, 0x02, input_port_2_r },
-	{ 0x03, 0x03, c8080bw_shift_data_r },
-PORT_END
+static ADDRESS_MAP_START( c8080bw_portmap_1_2, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x00, 0x00) AM_READ(input_port_0_r)
+	AM_RANGE(0x01, 0x01) AM_READWRITE(input_port_1_r, c8080bw_shift_amount_w)
+	AM_RANGE(0x02, 0x02) AM_READWRITE(input_port_2_r, c8080bw_shift_data_w)
+	AM_RANGE(0x03, 0x03) AM_READ(c8080bw_shift_data_r)
+ADDRESS_MAP_END
 
-static PORT_WRITE_START( writeport_0_3 )
-	{ 0x00, 0x00, c8080bw_shift_amount_w },
-	{ 0x03, 0x03, c8080bw_shift_data_w },
-PORT_END
+static ADDRESS_MAP_START( c8080bw_portmap_2_4, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x00, 0x00) AM_READ(input_port_0_r)
+	AM_RANGE(0x01, 0x01) AM_READ(input_port_1_r)
+	AM_RANGE(0x02, 0x02) AM_READWRITE(input_port_2_r, c8080bw_shift_amount_w)
+	AM_RANGE(0x03, 0x03) AM_READ(c8080bw_shift_data_r)
+	AM_RANGE(0x04, 0x04) AM_WRITE(c8080bw_shift_data_w)
+ADDRESS_MAP_END
 
-static PORT_WRITE_START( writeport_1_2 )
-	{ 0x01, 0x01, c8080bw_shift_amount_w },
-	{ 0x02, 0x02, c8080bw_shift_data_w },
-PORT_END
-
-static PORT_WRITE_START( writeport_2_3 )
-	{ 0x02, 0x02, c8080bw_shift_amount_w },
-	{ 0x03, 0x03, c8080bw_shift_data_w },
-PORT_END
-
-static PORT_WRITE_START( writeport_2_4 )
-	{ 0x02, 0x02, c8080bw_shift_amount_w },
-	{ 0x04, 0x04, c8080bw_shift_data_w },
-PORT_END
-
-static PORT_WRITE_START( writeport_4_3 )
-	{ 0x03, 0x03, c8080bw_shift_data_w },
-	{ 0x04, 0x04, c8080bw_shift_amount_w },
-PORT_END
+static ADDRESS_MAP_START( c8080bw_portmap_4_3, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x00, 0x00) AM_READ(input_port_0_r)
+	AM_RANGE(0x01, 0x01) AM_READ(input_port_1_r)
+	AM_RANGE(0x02, 0x02) AM_READ(input_port_2_r)
+	AM_RANGE(0x03, 0x03) AM_READWRITE(c8080bw_shift_data_r, c8080bw_shift_data_w)
+	AM_RANGE(0x04, 0x04) AM_WRITE(c8080bw_shift_amount_w)
+ADDRESS_MAP_END
 
 static MACHINE_DRIVER_START( 8080bw )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("main",8080,2000000)        /* 2 MHz? */
-	MDRV_CPU_MEMORY(c8080bw_readmem,c8080bw_writemem)
-	MDRV_CPU_PORTS(c8080bw_readport,writeport_2_4)
+	MDRV_CPU_PROGRAM_MAP(c8080bw_map, 0)
+	MDRV_CPU_IO_MAP(c8080bw_portmap_2_4, 0)
 	MDRV_CPU_VBLANK_INT(c8080bw_interrupt,2)    /* two interrupts per frame */
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -421,42 +414,30 @@ INPUT_PORTS_START( cosmo )
 	PORT_DIPSETTING(    0x01, DEF_STR( Cocktail ) )
 INPUT_PORTS_END
 
-static MEMORY_READ_START( cosmo_readmem )
-	{ 0x0000, 0x1fff, MRA_ROM },
-	{ 0x2000, 0x3fff, MRA_RAM },
-	{ 0x4000, 0x57ff, MRA_ROM },
-	{ 0x5c00, 0x5fff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( cosmo_writemem )
-	{ 0x0000, 0x1fff, MWA_ROM },
-	{ 0x2000, 0x3fff, c8080bw_videoram_w, &videoram, &videoram_size },
-	{ 0x4000, 0x57ff, MWA_ROM },
-	{ 0x5c00, 0x5fff, cosmo_colorram_w, &colorram },
-MEMORY_END
-
-static PORT_READ_START( cosmo_readport )
-	{ 0x00, 0x00, input_port_0_r },
-	{ 0x01, 0x01, input_port_1_r },
-	{ 0x02, 0x02, input_port_2_r },
-PORT_END
+static ADDRESS_MAP_START( cosmo_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x2000, 0x3fff) AM_READWRITE(MRA8_RAM, c8080bw_videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0x4000, 0x57ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x5c00, 0x5fff) AM_READWRITE(MRA8_RAM, cosmo_colorram_w) AM_BASE(&colorram)
+	AM_RANGE(0x5800, 0x5bff) AM_RAM
+ADDRESS_MAP_END
 
 /* at least one of these IOWP_NOPs must be sound related */
-static PORT_WRITE_START( cosmo_writeport )
-	{ 0x00, 0x00, IOWP_NOP },
-	{ 0x01, 0x01, IOWP_NOP },
-	{ 0x02, 0x02, IOWP_NOP },
-	{ 0x06, 0x06, watchdog_reset_w },
-	{ 0x07, 0x07, IOWP_NOP },
-PORT_END
+static ADDRESS_MAP_START( cosmo_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x00, 0x00) AM_READWRITE(input_port_0_r, MWA8_NOP)
+	AM_RANGE(0x01, 0x01) AM_READWRITE(input_port_1_r, MWA8_NOP)
+	AM_RANGE(0x02, 0x02) AM_READWRITE(input_port_2_r, MWA8_NOP)
+	AM_RANGE(0x06, 0x06) AM_WRITE(watchdog_reset_w)
+	AM_RANGE(0x07, 0x07) AM_WRITE(MWA8_NOP)
+ADDRESS_MAP_END
 	
 static MACHINE_DRIVER_START( cosmo )
 
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(invaders)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(cosmo_readmem, cosmo_writemem)
-	MDRV_CPU_PORTS(cosmo_readport, cosmo_writeport)
+	MDRV_CPU_PROGRAM_MAP(cosmo_map, 0)
+	MDRV_CPU_IO_MAP(cosmo_portmap, 0)
 
 	/* video hardware */
 	MDRV_PALETTE_LENGTH(8)
@@ -704,15 +685,12 @@ MACHINE_DRIVER_END
 /*                                                     */
 /*******************************************************/
 
-static PORT_READ_START( sstrangr_readport )
-	{ 0x41, 0x41, input_port_2_r },
-	{ 0x42, 0x42, input_port_1_r },
-	{ 0x44, 0x44, input_port_4_r },
-PORT_END
-
-static PORT_WRITE_START( sstrangr_writeport )
+static ADDRESS_MAP_START( sstrangr_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x41, 0x41) AM_READ(input_port_2_r)
+	AM_RANGE(0x42, 0x42) AM_READ(input_port_1_r)
+	AM_RANGE(0x44, 0x44) AM_READ(input_port_4_r)
 	/* no shifter circuit */
-PORT_END
+ADDRESS_MAP_END
 
 INPUT_PORTS_START( sstrangr )
 	PORT_START      /* IN0 */
@@ -782,7 +760,7 @@ static MACHINE_DRIVER_START( sstrangr )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(8080bw)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(sstrangr_readport,sstrangr_writeport)
+	MDRV_CPU_IO_MAP(sstrangr_portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,2)
 	MDRV_MACHINE_INIT(sstrangr)
 
@@ -860,7 +838,7 @@ static MACHINE_DRIVER_START( sstrngr2 )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(8080bw)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(sstrangr_readport,sstrangr_writeport)
+	MDRV_CPU_IO_MAP(sstrangr_portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,2)
 	MDRV_MACHINE_INIT(sstrangr)
 
@@ -1258,23 +1236,15 @@ VIDEO_START( cosmicmo )
 /*                                                     */
 /*******************************************************/
 
-static MEMORY_READ_START( rollingc_readmem )
-	{ 0x0000, 0x1fff, MRA_ROM },
-	{ 0x2000, 0x3fff, MRA_RAM },
-/*  { 0x2000, 0x2002, MRA_RAM },*/
+static ADDRESS_MAP_START( rollingc_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x2000, 0x3fff) AM_READWRITE(MRA8_RAM, c8080bw_videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+/*  { 0x2000, 0x2002, MRA8_RAM },*/
 /*  { 0x2003, 0x2003, hack },*/
-	{ 0x4000, 0x5fff, MRA_ROM },
-	{ 0xa000, 0xbfff, schaser_colorram_r },
-	{ 0xe400, 0xffff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( rollingc_writemem )
-	{ 0x0000, 0x1fff, MWA_ROM },
-	{ 0x2000, 0x3fff, c8080bw_videoram_w, &videoram, &videoram_size },
-	{ 0x4000, 0x5fff, MWA_ROM },
-	{ 0xa000, 0xbfff, schaser_colorram_w, &colorram },
-	{ 0xe400, 0xffff, MWA_RAM },
-MEMORY_END
+	AM_RANGE(0x4000, 0x5fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xa000, 0xbfff) AM_READWRITE(schaser_colorram_r, schaser_colorram_w) AM_BASE(&colorram)
+	AM_RANGE(0xe400, 0xffff) AM_RAM
+ADDRESS_MAP_END
 
 INPUT_PORTS_START( rollingc )
 	PORT_START      /* IN0 */
@@ -1326,7 +1296,7 @@ static MACHINE_DRIVER_START( rollingc )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(8080bw)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(rollingc_readmem,rollingc_writemem)
+	MDRV_CPU_PROGRAM_MAP(rollingc_map, 0)
 	MDRV_MACHINE_INIT(rollingc)
 
 	/* video hardware */
@@ -1346,11 +1316,11 @@ MACHINE_DRIVER_END
 /*                                                     */
 /*******************************************************/
 
-static PORT_READ_START( spcenctr_readport )
-	{ 0x00, 0x00, spcenctr_port_0_r }, /* These 2 ports use Gray's binary encoding */
-	{ 0x01, 0x01, spcenctr_port_1_r },
-	{ 0x02, 0x02, input_port_2_r },
-PORT_END
+static ADDRESS_MAP_START( spcenctr_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x00, 0x00) AM_READ(spcenctr_port_0_r) /* These 2 ports use Gray's binary encoding */
+	AM_RANGE(0x01, 0x01) AM_READ(spcenctr_port_1_r)
+	AM_RANGE(0x02, 0x02) AM_READ(input_port_2_r)
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( spcenctr )
@@ -1393,7 +1363,7 @@ static MACHINE_DRIVER_START( spcenctr )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(8080bw)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(spcenctr_readport,0)
+	MDRV_CPU_IO_MAP(spcenctr_portmap,0)
 
 	/* sound hardware */
 MACHINE_DRIVER_END
@@ -1405,12 +1375,19 @@ MACHINE_DRIVER_END
 /*                                                     */
 /*******************************************************/
 
-static PORT_READ_START( gunfight_readport )
-	{ 0x00, 0x00, input_port_0_r },
-	{ 0x01, 0x01, input_port_1_r },
-	{ 0x02, 0x02, input_port_2_r },
-	{ 0x03, 0x03, boothill_shift_data_r },
-PORT_END
+static ADDRESS_MAP_START( gunfight_portmap_2_4, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x00, 0x00) AM_READ(input_port_0_r)
+	AM_RANGE(0x01, 0x01) AM_READ(input_port_1_r)
+	AM_RANGE(0x02, 0x02) AM_READWRITE(input_port_2_r, c8080bw_shift_amount_w)
+	AM_RANGE(0x03, 0x03) AM_READ(boothill_shift_data_r)
+	AM_RANGE(0x04, 0x04) AM_WRITE(c8080bw_shift_data_w)
+ADDRESS_MAP_END
+static ADDRESS_MAP_START( gunfight_portmap_1_2, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x00, 0x00) AM_READ(input_port_0_r)
+	AM_RANGE(0x01, 0x01) AM_READWRITE(input_port_1_r, c8080bw_shift_amount_w)
+	AM_RANGE(0x02, 0x02) AM_READWRITE(input_port_2_r, c8080bw_shift_data_w)
+	AM_RANGE(0x03, 0x03) AM_READ(boothill_shift_data_r)
+ADDRESS_MAP_END
 
 INPUT_PORTS_START( gunfight )
     /* Gun position uses bits 4-6, handled using fake paddles */
@@ -1481,7 +1458,7 @@ static MACHINE_DRIVER_START( gunfight )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(8080bw)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(gunfight_readport,writeport_2_4)
+	MDRV_CPU_IO_MAP(gunfight_portmap_2_4, 0)
 	MDRV_MACHINE_INIT(gunfight)
 
 	/* sound hardware */
@@ -1537,7 +1514,7 @@ static MACHINE_DRIVER_START( m4 )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(8080bw)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(gunfight_readport,writeport_1_2)
+	MDRV_CPU_IO_MAP(gunfight_portmap_1_2, 0)
 
 	/* sound hardware */
 MACHINE_DRIVER_END
@@ -1593,7 +1570,7 @@ static MACHINE_DRIVER_START( boothill )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(8080bw)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(gunfight_readport,writeport_1_2)
+	MDRV_CPU_IO_MAP(gunfight_portmap_1_2, 0)
 	MDRV_MACHINE_INIT(boothill)
 
 	/* sound hardware */
@@ -1607,19 +1584,13 @@ MACHINE_DRIVER_END
 /*                                                     */
 /*******************************************************/
 
-static MEMORY_READ_START( schaser_readmem )
-	{ 0x0000, 0x1fff, MRA_ROM },
-	{ 0x2000, 0x3fff, MRA_RAM },
-	{ 0x4000, 0x5fff, MRA_ROM },
-	{ 0xc000, 0xdfff, schaser_colorram_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( schaser_writemem )
-	{ 0x0000, 0x1fff, MWA_ROM },
-	{ 0x2000, 0x3fff, c8080bw_videoram_w, &videoram, &videoram_size },
-	{ 0x4000, 0x5fff, MWA_ROM },
-	{ 0xc000, 0xdfff, schaser_colorram_w, &colorram },
-MEMORY_END
+static ADDRESS_MAP_START( schaser_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x2000, 0x3fff) AM_READWRITE(MRA8_RAM, c8080bw_videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0x4000, 0x5fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xdfff) AM_READWRITE(schaser_colorram_r, schaser_colorram_w) AM_BASE(&colorram)
+	AM_RANGE(0xe000, 0xffff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 INPUT_PORTS_START( schaser )
 	PORT_START      /* IN0 */
@@ -1677,7 +1648,7 @@ static MACHINE_DRIVER_START( schaser )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(8080bw)
 	MDRV_CPU_REPLACE("main",8080,1996800)        /* 19.968MHz / 10 */
-	MDRV_CPU_MEMORY(schaser_readmem,schaser_writemem)
+	MDRV_CPU_PROGRAM_MAP(schaser_map, 0)
 	MDRV_MACHINE_INIT(schaser)
 
 	/* video hardware */
@@ -1750,42 +1721,36 @@ INPUT_PORTS_END
 
 static int sfl_int=0;
 
-static READ_HANDLER( sfl_input_r )
+static READ8_HANDLER( sfl_input_r )
 {
 	sfl_int^=0x80;/*vblank flag ?*/
 	return sfl_int|input_port_1_r(0);
 }
 
-static MEMORY_READ_START( sflush_readmem )
-	{ 0x0000, 0x1fff, MRA_RAM}, /*?*/
-	{ 0x4000, 0x5fff, MRA_RAM},
-	{ 0xa000, 0xbfff, schaser_colorram_r},
-	{ 0x8008, 0x8008, input_port_2_r},
-	{ 0x8009, 0x8009, c8080bw_shift_data_r },
-	{ 0x800a, 0x800a, sfl_input_r },
-	{ 0x800b, 0x800b, input_port_0_r },
-	{ 0xd800, 0xffff, MRA_ROM },
+static ADDRESS_MAP_START( sflush_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_RAM	/*?*/
+	AM_RANGE(0x4000, 0x5fff) AM_READWRITE(MRA8_RAM, c8080bw_videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0x8018, 0x8018) AM_WRITE(c8080bw_shift_data_w)
+	AM_RANGE(0x8019, 0x8019) AM_WRITE(c8080bw_shift_amount_w)
+	AM_RANGE(0x801a, 0x801a) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0x801c, 0x801c) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0x801d, 0x801d) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xa000, 0xbfff) AM_READWRITE(schaser_colorram_r, schaser_colorram_w) AM_BASE(&colorram)
+	AM_RANGE(0x8008, 0x8008) AM_READ(input_port_2_r)
+	AM_RANGE(0x8009, 0x8009) AM_READ(c8080bw_shift_data_r)
+	AM_RANGE(0x800a, 0x800a) AM_READ(sfl_input_r)
+	AM_RANGE(0x800b, 0x800b) AM_READ(input_port_0_r)
+	AM_RANGE(0xd800, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
 
-MEMORY_END
-
-static MEMORY_WRITE_START( sflush_writemem )
-	{0x0000, 0x1fff, MWA_RAM},
-	{0x4000, 0x5fff, c8080bw_videoram_w, &videoram, &videoram_size},
-	{0x8018, 0x8018, c8080bw_shift_data_w },
-	{0x8019, 0x8019, c8080bw_shift_amount_w },
-	{0x801a, 0x801a, MWA_NOP },
-	{0x801c, 0x801c, MWA_NOP },
-	{0x801d, 0x801d, MWA_NOP },
-	{0xa000, 0xbfff, schaser_colorram_w, &colorram},
-	{0xd800, 0xffff, MWA_ROM },
-MEMORY_END
+	AM_RANGE(0x2000, 0x3fff) AM_RAM
+ADDRESS_MAP_END
 
 static MACHINE_DRIVER_START( sflush )
 
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(8080bw)
 	MDRV_CPU_REPLACE("main",M6800,2000000)        /* ?? */
-	MDRV_CPU_MEMORY(sflush_readmem,sflush_writemem)
+	MDRV_CPU_PROGRAM_MAP(sflush_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_pulse,2)
 
 	/* video hardware */
@@ -1865,7 +1830,7 @@ INPUT_PORTS_START( indianbt )
         PORT_DIPSETTING(    0x01, DEF_STR( Cocktail ) )
 INPUT_PORTS_END
 
-static READ_HANDLER( indianbt_r )
+static READ8_HANDLER( indianbt_r )
 {
         switch(activecpu_get_pc())
         {
@@ -1876,25 +1841,21 @@ static READ_HANDLER( indianbt_r )
         return mame_rand_int();
 }
 
-static PORT_READ_START( indianbt_readport )
-        { 0x00, 0x00, indianbt_r },
-        { 0x01, 0x01, input_port_0_r },
-        { 0x02, 0x02, input_port_1_r },
-        { 0x03, 0x03, c8080bw_shift_data_r },
-PORT_END
-
-static PORT_WRITE_START( indianbt_writeport )
-        { 0x02, 0x02, c8080bw_shift_amount_w },
-        { 0x04, 0x04, c8080bw_shift_data_w },
-        { 0x06, 0x06, IOWP_NOP }, /* For sound */
+static ADDRESS_MAP_START( indianbt_portmap, ADDRESS_SPACE_IO, 8 )
+        AM_RANGE(0x00, 0x00) AM_READ(indianbt_r)
+        AM_RANGE(0x01, 0x01) AM_READ(input_port_0_r)
+        AM_RANGE(0x02, 0x02) AM_READWRITE(input_port_1_r, c8080bw_shift_amount_w)
+        AM_RANGE(0x03, 0x03) AM_READ(c8080bw_shift_data_r)
+        AM_RANGE(0x04, 0x04) AM_WRITE(c8080bw_shift_data_w)
+        AM_RANGE(0x06, 0x06) AM_WRITE(MWA8_NOP) /* For sound */
         /*{ 0x07, 0x07, indianbt_sh_port7_w }, // For music (not implemented) */
-PORT_END
+ADDRESS_MAP_END
 
 static MACHINE_DRIVER_START( indianbt )
         /* basic machine hardware */
         MDRV_IMPORT_FROM(8080bw)
         MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(indianbt_readport, indianbt_writeport)
+	MDRV_CPU_IO_MAP(indianbt_portmap, 0)
 	MDRV_MACHINE_INIT(indianbt)
 
         /* video hardware */
@@ -1999,7 +1960,7 @@ static MACHINE_DRIVER_START( clowns )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(8080bw)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(c8080bw_readport,writeport_1_2)
+	MDRV_CPU_IO_MAP(c8080bw_portmap_1_2, 0)
 	MDRV_MACHINE_INIT(clowns)
 
 	/* sound hardware */
@@ -2101,7 +2062,7 @@ static MACHINE_DRIVER_START( 280zzzap )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(8080bw)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(c8080bw_readport,writeport_4_3)
+	MDRV_CPU_IO_MAP(c8080bw_portmap_4_3, 0)
 
 	/* sound hardware */
 MACHINE_DRIVER_END
@@ -2161,7 +2122,7 @@ static MACHINE_DRIVER_START( lupin3 )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(8080bw)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(schaser_readmem,schaser_writemem)
+	MDRV_CPU_PROGRAM_MAP(schaser_map, 0)
 	MDRV_MACHINE_INIT(lupin3)
 
 	/* video hardware */
@@ -2257,9 +2218,9 @@ static MACHINE_DRIVER_START( polaris )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(8080bw)
 	MDRV_CPU_REPLACE("main",8080,1996800)        /* 19.968MHz / 10 */
-	MDRV_CPU_MEMORY(schaser_readmem,schaser_writemem)
+	MDRV_CPU_PROGRAM_MAP(schaser_map, 0)
 
-	MDRV_CPU_PORTS(c8080bw_readport,writeport_0_3)
+	MDRV_CPU_IO_MAP(portmap_0_3, 0)
 	MDRV_CPU_VBLANK_INT(polaris_interrupt,2)
 	MDRV_MACHINE_INIT(polaris)
 
@@ -2367,7 +2328,7 @@ static MACHINE_DRIVER_START( phantom2 )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(8080bw)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(gunfight_readport,writeport_1_2)
+	MDRV_CPU_IO_MAP(gunfight_portmap_1_2, 0)
 	MDRV_CPU_VBLANK_INT(phantom2_interrupt,2)
 	MDRV_MACHINE_INIT(phantom2)
 
@@ -2432,13 +2393,13 @@ INPUT_PORTS_END
 /*                                                     */
 /*******************************************************/
 
-static PORT_READ_START( bowler_readport )
-	{ 0x01, 0x01, c8080bw_shift_data_comp_r },
-	{ 0x02, 0x02, input_port_0_r },				/* dip switch */
-	{ 0x04, 0x04, input_port_1_r },				/* coins / switches */
-	{ 0x05, 0x05, input_port_2_r },				/* ball vert */
-	{ 0x06, 0x06, input_port_3_r },				/* ball horz */
-PORT_END
+static ADDRESS_MAP_START( bowler_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x01, 0x01) AM_READWRITE(c8080bw_shift_data_comp_r, c8080bw_shift_amount_w)
+	AM_RANGE(0x02, 0x02) AM_READWRITE(input_port_0_r, c8080bw_shift_data_w)	/* dip switch */
+	AM_RANGE(0x04, 0x04) AM_READ(input_port_1_r)				/* coins / switches */
+	AM_RANGE(0x05, 0x05) AM_READ(input_port_2_r)				/* ball vert */
+	AM_RANGE(0x06, 0x06) AM_READ(input_port_3_r)				/* ball horz */
+ADDRESS_MAP_END
 
 INPUT_PORTS_START( bowler )
 	PORT_START      /* IN2 */
@@ -2487,7 +2448,7 @@ static MACHINE_DRIVER_START( bowler )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(8080bw)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(bowler_readport,writeport_1_2)
+	MDRV_CPU_IO_MAP(bowler_portmap, 0)
 	MDRV_MACHINE_INIT(bowler)
 
 	/* video hardware */
@@ -2504,13 +2465,13 @@ MACHINE_DRIVER_END
 /*                                                     */
 /*******************************************************/
 
-static PORT_READ_START( shuffle_readport )
-	{ 0x01, 0x01, c8080bw_shift_data_r },
-	{ 0x02, 0x02, input_port_0_r },				/* dip switch */
-	{ 0x04, 0x04, input_port_1_r },				/* coins / switches */
-	{ 0x05, 0x05, input_port_2_r },				/* ball vert */
-	{ 0x06, 0x06, input_port_3_r },				/* ball horz */
-PORT_END
+static ADDRESS_MAP_START( shuffle_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x01, 0x01) AM_READWRITE(c8080bw_shift_data_r, c8080bw_shift_amount_w)
+	AM_RANGE(0x02, 0x02) AM_READWRITE(input_port_0_r, c8080bw_shift_data_w)	/* dip switch */
+	AM_RANGE(0x04, 0x04) AM_READ(input_port_1_r)				/* coins / switches */
+	AM_RANGE(0x05, 0x05) AM_READ(input_port_2_r)				/* ball vert */
+	AM_RANGE(0x06, 0x06) AM_READ(input_port_3_r)				/* ball horz */
+ADDRESS_MAP_END
 
 INPUT_PORTS_START( shuffle )
 	PORT_START      /* DSW0 */
@@ -2556,7 +2517,7 @@ static MACHINE_DRIVER_START( shuffle )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(8080bw)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(shuffle_readport,writeport_1_2)
+	MDRV_CPU_IO_MAP(shuffle_portmap, 0)
 
 	/* sound hardware */
 MACHINE_DRIVER_END
@@ -2568,12 +2529,19 @@ MACHINE_DRIVER_END
 /*                                                     */
 /*******************************************************/
 
-static PORT_READ_START( seawolf_readport )
-	{ 0x00, 0x00, c8080bw_shift_data_rev_r },
-	{ 0x01, 0x01, input_port_0_r },
-	{ 0x02, 0x02, input_port_1_r },
-	{ 0x03, 0x03, c8080bw_shift_data_r },
-PORT_END
+static ADDRESS_MAP_START( seawolf_portmap_4_3, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x00, 0x00) AM_READ(c8080bw_shift_data_rev_r)
+	AM_RANGE(0x01, 0x01) AM_READ(input_port_0_r)
+	AM_RANGE(0x02, 0x02) AM_READ(input_port_1_r)
+	AM_RANGE(0x03, 0x03) AM_READWRITE(c8080bw_shift_data_r, c8080bw_shift_data_w)
+	AM_RANGE(0x04, 0x04) AM_WRITE(c8080bw_shift_amount_w)
+ADDRESS_MAP_END
+static ADDRESS_MAP_START( seawolf_portmap_1_2, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x00, 0x00) AM_READ(c8080bw_shift_data_rev_r)
+	AM_RANGE(0x01, 0x01) AM_READWRITE(input_port_0_r, c8080bw_shift_amount_w)
+	AM_RANGE(0x02, 0x02) AM_READWRITE(input_port_1_r, c8080bw_shift_data_w)
+	AM_RANGE(0x03, 0x03) AM_READ(c8080bw_shift_data_r)
+ADDRESS_MAP_END
 
 INPUT_PORTS_START( seawolf )
 	PORT_START      /* IN0 */
@@ -2610,7 +2578,7 @@ static MACHINE_DRIVER_START( seawolf )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(8080bw)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(seawolf_readport,writeport_4_3)
+	MDRV_CPU_IO_MAP(seawolf_portmap_4_3, 0)
 	MDRV_MACHINE_INIT(seawolf)
 
 	/* sound hardware */
@@ -2647,7 +2615,7 @@ static MACHINE_DRIVER_START( blueshrk )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(8080bw)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(seawolf_readport,writeport_1_2)
+	MDRV_CPU_IO_MAP(seawolf_portmap_1_2, 0)
 
 	/* sound hardware */
 MACHINE_DRIVER_END
@@ -2691,7 +2659,7 @@ static MACHINE_DRIVER_START( desertgu )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(8080bw)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(seawolf_readport,writeport_1_2)
+	MDRV_CPU_IO_MAP(seawolf_portmap_1_2, 0)
 	MDRV_MACHINE_INIT(desertgu)
 
 	/* sound hardware */
@@ -2858,12 +2826,12 @@ INPUT_PORTS_END
 /*                                                     */
 /*******************************************************/
 
-static PORT_READ_START( checkmat_readport )
-	{ 0x00, 0x00, input_port_0_r },
-	{ 0x01, 0x01, input_port_1_r },
-	{ 0x02, 0x02, input_port_2_r },
-	{ 0x03, 0x03, input_port_3_r },
-PORT_END
+static ADDRESS_MAP_START( checkmat_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x00, 0x00) AM_READ(input_port_0_r)
+	AM_RANGE(0x01, 0x01) AM_READ(input_port_1_r)
+	AM_RANGE(0x02, 0x02) AM_READ(input_port_2_r)
+	AM_RANGE(0x03, 0x03) AM_READ(input_port_3_r)
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( checkmat )
@@ -2926,7 +2894,7 @@ static MACHINE_DRIVER_START( checkmat )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(8080bw)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(checkmat_readport,0)
+	MDRV_CPU_IO_MAP(checkmat_portmap,0)
 
 	/* sound hardware */
 MACHINE_DRIVER_END
@@ -3300,23 +3268,19 @@ INPUT_PORTS_END
 /*******************************************************/
 
 
-static WRITE_HANDLER( steelwkr_sh_port_3_w )
+static WRITE8_HANDLER( steelwkr_sh_port_3_w )
 {
 	coin_lockout_global_w(!(~data & 0x03));		/* possibly */
 }
 
-static PORT_READ_START( steelwkr_readport )
+static ADDRESS_MAP_START( steelwkr_portmap, ADDRESS_SPACE_IO, 8 )
   /*	{ 0x00, 0x00, input_port_0_r }, */
-	{ 0x01, 0x01, input_port_1_r },
-	{ 0x02, 0x02, input_port_2_r },
-	{ 0x03, 0x03, c8080bw_shift_data_r },
-PORT_END
-
-static PORT_WRITE_START( steelwkr_writeport )
-	{ 0x02, 0x02, c8080bw_shift_amount_w },
-	{ 0x04, 0x04, c8080bw_shift_data_w },
-  { 0x06, 0x06, steelwkr_sh_port_3_w },
-PORT_END
+	AM_RANGE(0x01, 0x01) AM_READ(input_port_1_r)
+	AM_RANGE(0x02, 0x02) AM_READWRITE(input_port_2_r, c8080bw_shift_amount_w)
+	AM_RANGE(0x03, 0x03) AM_READ(c8080bw_shift_data_r)
+	AM_RANGE(0x04, 0x04) AM_WRITE(c8080bw_shift_data_w)
+  AM_RANGE(0x06, 0x06) AM_WRITE(steelwkr_sh_port_3_w)
+ADDRESS_MAP_END
 
 INPUT_PORTS_START( steelwkr )
 	PORT_START
@@ -3366,7 +3330,7 @@ static MACHINE_DRIVER_START( steelwkr )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(invaders)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(steelwkr_readport,steelwkr_writeport)
+	MDRV_CPU_IO_MAP(steelwkr_portmap, 0)
 
 	/* video hardware */
 	MDRV_PALETTE_LENGTH(8)
@@ -3380,15 +3344,12 @@ MACHINE_DRIVER_END
 /*                                                     */
 /*******************************************************/
 
-static PORT_READ_START( astropal_readport )
-	{ 0x00, 0x00, input_port_0_r },
-	{ 0x01, 0x01, input_port_1_r },
-	{ 0x03, 0x03, input_port_3_r },
-PORT_END
-
-static PORT_WRITE_START( astropal_writeport )
-	{ 0x06, 0x06, watchdog_reset_w },
-PORT_END
+static ADDRESS_MAP_START( astropal_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x00, 0x00) AM_READ(input_port_0_r)
+	AM_RANGE(0x01, 0x01) AM_READ(input_port_1_r)
+	AM_RANGE(0x03, 0x03) AM_READ(input_port_3_r)
+	AM_RANGE(0x06, 0x06) AM_WRITE(watchdog_reset_w)
+ADDRESS_MAP_END
 	
 INPUT_PORTS_START( astropal )
         PORT_START /* IN0 */
@@ -3430,7 +3391,7 @@ static MACHINE_DRIVER_START( astropal )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(8080bw)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(astropal_readport, astropal_writeport)
+	MDRV_CPU_IO_MAP(astropal_portmap, 0)
 	MDRV_MACHINE_INIT(astropal)
 
 	/* sound hardware */

@@ -31,7 +31,7 @@ data8_t *toaplan1_sharedram;
 INTERRUPT_GEN( toaplan1_interrupt )
 {
 	if (toaplan1_intenable)
-		cpu_set_irq_line(0, 4, HOLD_LINE);
+		cpunum_set_input_line(0, 4, HOLD_LINE);
 }
 
 WRITE16_HANDLER( toaplan1_intenable_w )
@@ -50,7 +50,7 @@ READ16_HANDLER( demonwld_dsp_r )
 	unsigned int input_data = 0;
 
 	switch (main_ram_seg) {
-		case 0xc00000:	input_data = *((data16_t *)&(cpu_bankbase[1][(dsp_addr_w)])); break;
+		case 0xc00000:	cpuintrf_push_context(0); input_data = program_read_word(main_ram_seg + dsp_addr_w); cpuintrf_pop_context(); break;
 
 		default:		log_cb(RETRO_LOG_DEBUG, LOGPRE "DSP PC:%04x Warning !!! IO reading from %08x (port 1)\n",activecpu_get_previouspc(),main_ram_seg + dsp_addr_w);
 	}
@@ -78,8 +78,10 @@ WRITE16_HANDLER( demonwld_dsp_w )
 
 		dsp_execute = 0;
 		switch (main_ram_seg) {
-			case 0xc00000:	*((data16_t *)&(cpu_bankbase[1][(dsp_addr_w)])) = data;
-							if ((dsp_addr_w < 3) && (data == 0)) dsp_execute = 1; break;
+			case 0xc00000:	if ((dsp_addr_w < 3) && (data == 0)) dsp_execute = 1;
+							cpuintrf_push_context(0);
+							program_write_word(main_ram_seg + dsp_addr_w, data);
+							cpuintrf_pop_context(); break;
 			default:		log_cb(RETRO_LOG_DEBUG, LOGPRE "DSP PC:%04x Warning !!! IO writing to %08x (port 1)\n",activecpu_get_previouspc(),main_ram_seg + dsp_addr_w);
 		}
 		log_cb(RETRO_LOG_DEBUG, LOGPRE "DSP PC:%04x IO write %04x at %08x (port 1)\n",activecpu_get_previouspc(),data,main_ram_seg + dsp_addr_w);
@@ -97,7 +99,7 @@ WRITE16_HANDLER( demonwld_dsp_w )
 		if (data == 0) {
 			if (dsp_execute) {
 				log_cb(RETRO_LOG_DEBUG, LOGPRE "Turning 68000 on\n");
-				timer_suspendcpu(0, CLEAR, SUSPEND_REASON_HALT);
+				cpunum_resume(0, SUSPEND_REASON_HALT);
 				dsp_execute = 0;
 			}
 			demonwld_dsp_BIO = ASSERT_LINE;
@@ -117,14 +119,14 @@ WRITE16_HANDLER( demonwld_dsp_ctrl_w )
 		{
 			case 0x00: 	/* This means assert the INT line to the DSP */
 						log_cb(RETRO_LOG_DEBUG, LOGPRE "Turning DSP on and 68000 off\n");
-						timer_suspendcpu(2, CLEAR, SUSPEND_REASON_HALT);
-						cpu_set_irq_line(2, 0, ASSERT_LINE); /* TMS32020 INT */
-						timer_suspendcpu(0, ASSERT, SUSPEND_REASON_HALT);
+						cpunum_resume(2, SUSPEND_REASON_HALT);
+						cpunum_set_input_line(2, 0, ASSERT_LINE); /* TMS32020 INT */
+						cpunum_suspend(0, SUSPEND_REASON_HALT, 1);
 						break;
 			case 0x01:	/* This means inhibit the INT line to the DSP */
 						log_cb(RETRO_LOG_DEBUG, LOGPRE "Turning DSP off\n");
-						cpu_set_irq_line(2, 0, CLEAR_LINE); /* TMS32020 INT */
-						timer_suspendcpu(2, ASSERT, SUSPEND_REASON_HALT);
+						cpunum_set_input_line(2, 0, CLEAR_LINE); /* TMS32020 INT */
+						cpunum_suspend(2, SUSPEND_REASON_HALT, 1);
 						break;
 			default:	log_cb(RETRO_LOG_DEBUG, LOGPRE "68000:%04x  writing unknown command %08x to %08x\n",activecpu_get_previouspc() ,data ,0xe0000a + offset);
 		}
@@ -172,7 +174,7 @@ WRITE16_HANDLER( toaplan1_reset_sound )
 		if (Machine->drv->sound[0].sound_type == SOUND_YM3812)
 			YM3812_sh_reset();
 		if (Machine->drv->cpu[1].cpu_type == CPU_Z80)
-			cpu_set_reset_line(1,PULSE_LINE);
+			cpunum_set_input_line(1, INPUT_LINE_RESET, PULSE_LINE);
 	}
 }
 
@@ -184,6 +186,10 @@ MACHINE_INIT( toaplan1 )
 	coin_lockout_global_w(0);
 	state_save_register_INT32("toaplan1", 0, "Int_enable", &toaplan1_intenable, 1);
 	state_save_register_INT32("toaplan1", 0, "Coin_counter", &toaplan1_coin_count, 1);
+	state_save_register_int("toaplan1", 0, "unk_reset_port", &toaplan1_unk_reset_port);
+	state_save_register_int("toaplan1", 0, "demonwld_dsp_BIO", &demonwld_dsp_BIO);
+	state_save_register_int("toaplan1", 0, "vimana_credits", &vimana_credits);
+	state_save_register_int("toaplan1", 0, "vimana_latch", &vimana_latch);
 }
 
 MACHINE_INIT( zerozone )	/* Hack for ZeroWing and OutZone. See the video driver */
@@ -208,7 +214,7 @@ MACHINE_INIT( vimana )
 	machine_init_toaplan1();
 }
 
-WRITE_HANDLER( rallybik_coin_w )
+WRITE8_HANDLER( rallybik_coin_w )
 {
 	switch (data) {
 		case 0x08: if (toaplan1_coin_count) { coin_counter_w(0,1); coin_counter_w(0,0); } break;
@@ -223,7 +229,7 @@ WRITE_HANDLER( rallybik_coin_w )
 	}
 }
 
-WRITE_HANDLER( toaplan1_coin_w )
+WRITE8_HANDLER( toaplan1_coin_w )
 {
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "Z80 writing %02x to coin control\n",data);
 	/* This still isnt too clear yet. */

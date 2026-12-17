@@ -10,6 +10,7 @@ Video hardware
 ******************************************************************************/
 
 #include "vidhrdw/generic.h"
+#include "state.h"
 
 static data8_t *quizdna_bg_ram;
 static data8_t *quizdna_fg_ram;
@@ -21,6 +22,8 @@ static UINT8 quizdna_bg_xscroll[2];
 
 static int quizdna_flipscreen = -1;
 static int quizdna_video_enable;
+static int quizdna_bg_yscroll;
+void quizdna_driver_register_state(void);
 
 
 static void get_bg_tile_info(int tile_index)
@@ -54,6 +57,22 @@ static void get_fg_tile_info(int tile_index)
 }
 
 
+static void quizdna_video_postload(void)
+{
+	int x = ~(quizdna_bg_xscroll[0] + quizdna_bg_xscroll[1]*0x100) & 0x1ff;
+
+	tilemap_set_scrolldx( quizdna_bg_tilemap, x+64, x-64+10 );
+	if (quizdna_bg_yscroll >= 0)
+		tilemap_set_scrolldy( quizdna_bg_tilemap, 255-quizdna_bg_yscroll, 255-quizdna_bg_yscroll+1 );
+	if (quizdna_flipscreen >= 0)
+	{
+		flip_screen_set(quizdna_flipscreen);
+		tilemap_set_scrolldx( quizdna_fg_tilemap, 64, -64 +16);
+	}
+	tilemap_mark_all_tiles_dirty(quizdna_bg_tilemap);
+	tilemap_mark_all_tiles_dirty(quizdna_fg_tilemap);
+}
+
 VIDEO_START( quizdna )
 {
 	quizdna_bg_ram = auto_malloc(0x2000);
@@ -67,10 +86,21 @@ VIDEO_START( quizdna )
 
 	tilemap_set_transparent_pen( quizdna_fg_tilemap,0 );
 
+	quizdna_bg_yscroll = -1;
+	state_save_register_UINT8("quizdna_vid", 0, "bg_ram", quizdna_bg_ram, 0x2000);
+	state_save_register_UINT8("quizdna_vid", 0, "fg_ram", quizdna_fg_ram, 0x1000);
+	state_save_register_UINT8("quizdna_vid", 0, "ram copy", memory_region(REGION_CPU1) + 0x10000, 0x4000);
+	state_save_register_UINT8("quizdna_vid", 0, "bg_xscroll", quizdna_bg_xscroll, 2);
+	state_save_register_int("quizdna_vid", 0, "bg_yscroll", &quizdna_bg_yscroll);
+	state_save_register_int("quizdna_vid", 0, "flipscreen", &quizdna_flipscreen);
+	state_save_register_int("quizdna_vid", 0, "video_enable", &quizdna_video_enable);
+	state_save_register_func_postload(quizdna_video_postload);
+	quizdna_driver_register_state();
+
 	return 0;
 }
 
-WRITE_HANDLER( quizdna_bg_ram_w )
+WRITE8_HANDLER( quizdna_bg_ram_w )
 {
 	data8_t *RAM = memory_region(REGION_CPU1);
 	quizdna_bg_ram[offset] = data;
@@ -79,7 +109,7 @@ WRITE_HANDLER( quizdna_bg_ram_w )
 	tilemap_mark_tile_dirty(quizdna_bg_tilemap, (offset & 0xfff) / 2 );
 }
 
-WRITE_HANDLER( quizdna_fg_ram_w )
+WRITE8_HANDLER( quizdna_fg_ram_w )
 {
 	int i;
 	int offs = offset & 0xfff;
@@ -93,12 +123,13 @@ WRITE_HANDLER( quizdna_fg_ram_w )
 		tilemap_mark_tile_dirty(quizdna_fg_tilemap, ((offs/2) & 0x1f) + i*0x20 );
 }
 
-WRITE_HANDLER( quizdna_bg_yscroll_w )
+WRITE8_HANDLER( quizdna_bg_yscroll_w )
 {
+	quizdna_bg_yscroll = data;
 	tilemap_set_scrolldy( quizdna_bg_tilemap, 255-data, 255-data+1 );
 }
 
-WRITE_HANDLER( quizdna_bg_xscroll_w )
+WRITE8_HANDLER( quizdna_bg_xscroll_w )
 {
 	int x;
 	quizdna_bg_xscroll[offset] = data;
@@ -107,7 +138,7 @@ WRITE_HANDLER( quizdna_bg_xscroll_w )
 	tilemap_set_scrolldx( quizdna_bg_tilemap, x+64, x-64+10 );
 }
 
-WRITE_HANDLER( quizdna_screen_ctrl_w )
+WRITE8_HANDLER( quizdna_screen_ctrl_w )
 {
 	int tmp = (data & 0x10) >> 4;
 	quizdna_video_enable = data & 0x20;
@@ -123,7 +154,7 @@ WRITE_HANDLER( quizdna_screen_ctrl_w )
 	tilemap_set_scrolldx( quizdna_fg_tilemap, 64, -64 +16);
 }
 
-WRITE_HANDLER( paletteram_xBGR_RRRR_GGGG_BBBB_w )
+WRITE8_HANDLER( paletteram_xBGR_RRRR_GGGG_BBBB_w )
 {
 	int r,g,b,d0,d1;
 	int offs = offset & ~1;

@@ -168,6 +168,7 @@
 
 
 #include "driver.h"
+#include "state.h"
 #include "sound/adpcm.h"
 #include "cpu/tms34010/tms34010.h"
 #include "cpu/tms32010/tms32010.h"
@@ -222,75 +223,47 @@ static struct dsp32_config dsp32c_config =
  *
  *************************************/
 
-static MEMORY_READ16_START( driver_readmem_68k )
-	{ 0x000000, 0x0fffff, MRA16_ROM },
-	{ 0x600000, 0x603fff, hd68k_port0_r },
-	{ 0xa80000, 0xafffff, input_port_1_word_r },
-	{ 0xb00000, 0xb7ffff, hd68k_adc8_r },
-	{ 0xb80000, 0xbfffff, hd68k_adc12_r },
-	{ 0xc00000, 0xc03fff, hd68k_gsp_io_r },
-	{ 0xc04000, 0xc07fff, hd68k_msp_io_r },
-	{ 0xff0000, 0xff001f, hd68k_duart_r },
-	{ 0xff4000, 0xff4fff, hd68k_zram_r },
-	{ 0xff8000, 0xffffff, MRA16_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( driver_map_68k, ADDRESS_SPACE_PROGRAM, 16 )
+	ADDRESS_MAP_FLAGS( AMEF_UNMAP(1) )
+	AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x600000, 0x603fff) AM_READ(hd68k_port0_r)
+	AM_RANGE(0x604000, 0x607fff) AM_WRITE(hd68k_nwr_w)
+	AM_RANGE(0x608000, 0x60bfff) AM_WRITE(watchdog_reset16_w)
+	AM_RANGE(0x60c000, 0x60ffff) AM_WRITE(hd68k_irq_ack_w)
+	AM_RANGE(0xa00000, 0xa7ffff) AM_WRITE(hd68k_wr0_write)
+	AM_RANGE(0xa80000, 0xafffff) AM_READWRITE(input_port_1_word_r, hd68k_wr1_write)
+	AM_RANGE(0xb00000, 0xb7ffff) AM_READWRITE(hd68k_adc8_r, hd68k_wr2_write)
+	AM_RANGE(0xb80000, 0xbfffff) AM_READWRITE(hd68k_adc12_r, hd68k_adc_control_w)
+	AM_RANGE(0xc00000, 0xc03fff) AM_READWRITE(hd68k_gsp_io_r, hd68k_gsp_io_w)
+	AM_RANGE(0xc04000, 0xc07fff) AM_READWRITE(hd68k_msp_io_r, hd68k_msp_io_w)
+	AM_RANGE(0xff0000, 0xff001f) AM_READWRITE(hd68k_duart_r, hd68k_duart_w)
+	AM_RANGE(0xff4000, 0xff4fff) AM_READWRITE(hd68k_zram_r, hd68k_zram_w) AM_BASE(&atarigen_eeprom) AM_SIZE(&atarigen_eeprom_size)
+	AM_RANGE(0xff8000, 0xffffff) AM_RAM
+ADDRESS_MAP_END
 
 
-static MEMORY_WRITE16_START( driver_writemem_68k )
-	{ 0x000000, 0x0fffff, MWA16_ROM },
-	{ 0x604000, 0x607fff, hd68k_nwr_w },
-	{ 0x608000, 0x60bfff, watchdog_reset16_w },
-	{ 0x60c000, 0x60ffff, hd68k_irq_ack_w },
-	{ 0xa00000, 0xa7ffff, hd68k_wr0_write },
-	{ 0xa80000, 0xafffff, hd68k_wr1_write },
-	{ 0xb00000, 0xb7ffff, hd68k_wr2_write },
-	{ 0xb80000, 0xbfffff, hd68k_adc_control_w },
-	{ 0xc00000, 0xc03fff, hd68k_gsp_io_w },
-	{ 0xc04000, 0xc07fff, hd68k_msp_io_w },
-	{ 0xff0000, 0xff001f, hd68k_duart_w },
-	{ 0xff4000, 0xff4fff, hd68k_zram_w, &atarigen_eeprom, &atarigen_eeprom_size },
-	{ 0xff8000, 0xffffff, MWA16_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( driver_map_gsp, ADDRESS_SPACE_PROGRAM, 16 )
+	ADDRESS_MAP_FLAGS( AMEF_UNMAP(1) )
+	AM_RANGE(0x00000000, 0x0000200f) AM_READWRITE(MRA16_NOP, MWA16_NOP)	/* used during self-test */
+	AM_RANGE(0x02000000, 0x0207ffff) AM_READWRITE(hdgsp_vram_2bpp_r, hdgsp_vram_1bpp_w)
+	AM_RANGE(0xc0000000, 0xc00001ff) AM_READWRITE(tms34010_io_register_r, hdgsp_io_w)
+	AM_RANGE(0xf4000000, 0xf40000ff) AM_READWRITE(hdgsp_control_lo_r, hdgsp_control_lo_w) AM_BASE(&hdgsp_control_lo)
+	AM_RANGE(0xf4800000, 0xf48000ff) AM_READWRITE(hdgsp_control_hi_r, hdgsp_control_hi_w) AM_BASE(&hdgsp_control_hi)
+	AM_RANGE(0xf5000000, 0xf5000fff) AM_READ(hdgsp_paletteram_lo_r)
+	AM_RANGE(0xf5800000, 0xf5800fff) AM_READ(hdgsp_paletteram_hi_r)
+	AM_RANGE(0xf5000000, 0xf5007fff) AM_WRITE(hdgsp_paletteram_lo_w) AM_BASE(&hdgsp_paletteram_lo)
+	AM_RANGE(0xf5800000, 0xf5807fff) AM_WRITE(hdgsp_paletteram_hi_w) AM_BASE(&hdgsp_paletteram_hi)
+	AM_RANGE(0xff800000, 0xffffffff) AM_READWRITE(MRA16_BANK1, MWA16_BANK1) AM_BASE((data16_t **)&hdgsp_vram) AM_SIZE(&hdgsp_vram_size)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ16_START( driver_readmem_gsp )
-	{ TOBYTE(0x00000000), TOBYTE(0x0000200f), MRA16_NOP },	/* used during self-test */
-	{ TOBYTE(0x02000000), TOBYTE(0x0207ffff), hdgsp_vram_2bpp_r },
-	{ TOBYTE(0xc0000000), TOBYTE(0xc00001ff), tms34010_io_register_r },
-	{ TOBYTE(0xf4000000), TOBYTE(0xf40000ff), hdgsp_control_lo_r },
-	{ TOBYTE(0xf4800000), TOBYTE(0xf48000ff), hdgsp_control_hi_r },
-	{ TOBYTE(0xf5000000), TOBYTE(0xf5000fff), hdgsp_paletteram_lo_r },
-	{ TOBYTE(0xf5800000), TOBYTE(0xf5800fff), hdgsp_paletteram_hi_r },
-	{ TOBYTE(0xff800000), TOBYTE(0xffffffff), MRA16_BANK1 },
-MEMORY_END
-
-
-static MEMORY_WRITE16_START( driver_writemem_gsp )
-	{ TOBYTE(0x00000000), TOBYTE(0x0000200f), MWA16_NOP },	/* used during self-test */
-	{ TOBYTE(0x02000000), TOBYTE(0x0207ffff), hdgsp_vram_1bpp_w },
-	{ TOBYTE(0xc0000000), TOBYTE(0xc00001ff), hdgsp_io_w },
-	{ TOBYTE(0xf4000000), TOBYTE(0xf40000ff), hdgsp_control_lo_w, &hdgsp_control_lo },
-	{ TOBYTE(0xf4800000), TOBYTE(0xf48000ff), hdgsp_control_hi_w, &hdgsp_control_hi },
-	{ TOBYTE(0xf5000000), TOBYTE(0xf5007fff), hdgsp_paletteram_lo_w, &hdgsp_paletteram_lo },
-	{ TOBYTE(0xf5800000), TOBYTE(0xf5807fff), hdgsp_paletteram_hi_w, &hdgsp_paletteram_hi },
-	{ TOBYTE(0xff800000), TOBYTE(0xffffffff), MWA16_BANK1, (data16_t **)&hdgsp_vram, &hdgsp_vram_size },
-MEMORY_END
-
-
-static MEMORY_READ16_START( driver_readmem_msp )
-	{ TOBYTE(0x00000000), TOBYTE(0x000fffff), MRA16_BANK2 },
-	{ TOBYTE(0x00700000), TOBYTE(0x007fffff), MRA16_BANK3 },
-	{ TOBYTE(0xc0000000), TOBYTE(0xc00001ff), tms34010_io_register_r },
-	{ TOBYTE(0xfff00000), TOBYTE(0xffffffff), MRA16_RAM },
-MEMORY_END
-
-
-static MEMORY_WRITE16_START( driver_writemem_msp )
-	{ TOBYTE(0x00000000), TOBYTE(0x000fffff), MWA16_BANK2 },
-	{ TOBYTE(0x00700000), TOBYTE(0x007fffff), MWA16_BANK3 },
-	{ TOBYTE(0xc0000000), TOBYTE(0xc00001ff), tms34010_io_register_w },
-	{ TOBYTE(0xfff00000), TOBYTE(0xffffffff), MWA16_RAM, &hdmsp_ram },
-MEMORY_END
+static ADDRESS_MAP_START( driver_map_msp, ADDRESS_SPACE_PROGRAM, 16 )
+	ADDRESS_MAP_FLAGS( AMEF_UNMAP(1) )
+	AM_RANGE(0x00000000, 0x000fffff) AM_READWRITE(MRA16_BANK2, MWA16_BANK2)
+	AM_RANGE(0x00700000, 0x007fffff) AM_READWRITE(MRA16_BANK3, MWA16_BANK3)
+	AM_RANGE(0xc0000000, 0xc00001ff) AM_READWRITE(tms34010_io_register_r, tms34010_io_register_w)
+	AM_RANGE(0xfff00000, 0xffffffff) AM_RAM AM_BASE(&hdmsp_ram)
+ADDRESS_MAP_END
 
 
 
@@ -300,69 +273,44 @@ MEMORY_END
  *
  *************************************/
 
-static MEMORY_READ16_START( multisync_readmem_68k )
-	{ 0x000000, 0x0fffff, MRA16_ROM },
-	{ 0x600000, 0x603fff, atarigen_sound_upper_r },
-	{ 0x604000, 0x607fff, hd68k_sound_reset_r },
-	{ 0x60c000, 0x60ffff, hd68k_port0_r },
-	{ 0xa80000, 0xafffff, input_port_1_word_r },
-	{ 0xb00000, 0xb7ffff, hd68k_adc8_r },
-	{ 0xb80000, 0xbfffff, hd68k_adc12_r },
-	{ 0xc00000, 0xc03fff, hd68k_gsp_io_r },
-	{ 0xc04000, 0xc07fff, hd68k_msp_io_r },
-	{ 0xff0000, 0xff001f, hd68k_duart_r },
-	{ 0xff4000, 0xff4fff, hd68k_zram_r },
-	{ 0xff8000, 0xffffff, MRA16_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( multisync_map_68k, ADDRESS_SPACE_PROGRAM, 16 )
+	ADDRESS_MAP_FLAGS( AMEF_UNMAP(1) )
+	AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x600000, 0x603fff) AM_READWRITE(atarigen_sound_upper_r, atarigen_sound_upper_w)
+	AM_RANGE(0x604000, 0x607fff) AM_READWRITE(hd68k_sound_reset_r, hd68k_nwr_w)
+	AM_RANGE(0x608000, 0x60bfff) AM_WRITE(watchdog_reset16_w)
+	AM_RANGE(0x60c000, 0x60ffff) AM_READWRITE(hd68k_port0_r, hd68k_irq_ack_w)
+	AM_RANGE(0xa00000, 0xa7ffff) AM_WRITE(hd68k_wr0_write)
+	AM_RANGE(0xa80000, 0xafffff) AM_READWRITE(input_port_1_word_r, hd68k_wr1_write)
+	AM_RANGE(0xb00000, 0xb7ffff) AM_READWRITE(hd68k_adc8_r, hd68k_wr2_write)
+	AM_RANGE(0xb80000, 0xbfffff) AM_READWRITE(hd68k_adc12_r, hd68k_adc_control_w)
+	AM_RANGE(0xc00000, 0xc03fff) AM_READWRITE(hd68k_gsp_io_r, hd68k_gsp_io_w)
+	AM_RANGE(0xc04000, 0xc07fff) AM_READWRITE(hd68k_msp_io_r, hd68k_msp_io_w)
+	AM_RANGE(0xff0000, 0xff001f) AM_READWRITE(hd68k_duart_r, hd68k_duart_w)
+	AM_RANGE(0xff4000, 0xff4fff) AM_READWRITE(hd68k_zram_r, hd68k_zram_w) AM_BASE(&atarigen_eeprom) AM_SIZE(&atarigen_eeprom_size)
+	AM_RANGE(0xff8000, 0xffffff) AM_RAM
+ADDRESS_MAP_END
 
 
-static MEMORY_WRITE16_START( multisync_writemem_68k )
-	{ 0x000000, 0x0fffff, MWA16_ROM },
-	{ 0x600000, 0x603fff, atarigen_sound_upper_w },
-	{ 0x604000, 0x607fff, hd68k_nwr_w },
-	{ 0x608000, 0x60bfff, watchdog_reset16_w },
-	{ 0x60c000, 0x60ffff, hd68k_irq_ack_w },
-	{ 0xa00000, 0xa7ffff, hd68k_wr0_write },
-	{ 0xa80000, 0xafffff, hd68k_wr1_write },
-	{ 0xb00000, 0xb7ffff, hd68k_wr2_write },
-	{ 0xb80000, 0xbfffff, hd68k_adc_control_w },
-	{ 0xc00000, 0xc03fff, hd68k_gsp_io_w },
-	{ 0xc04000, 0xc07fff, hd68k_msp_io_w },
-	{ 0xff0000, 0xff001f, hd68k_duart_w },
-	{ 0xff4000, 0xff4fff, hd68k_zram_w, &atarigen_eeprom, &atarigen_eeprom_size },
-	{ 0xff8000, 0xffffff, MWA16_RAM },
-MEMORY_END
-
-
-static MEMORY_READ16_START( multisync_readmem_gsp )
-	{ TOBYTE(0x00000000), TOBYTE(0x0000200f), MRA16_NOP },	/* used during self-test */
-	{ TOBYTE(0x02000000), TOBYTE(0x020fffff), hdgsp_vram_2bpp_r },
-	{ TOBYTE(0xc0000000), TOBYTE(0xc00001ff), tms34010_io_register_r },
-	{ TOBYTE(0xf4000000), TOBYTE(0xf40000ff), hdgsp_control_lo_r },
-	{ TOBYTE(0xf4800000), TOBYTE(0xf48000ff), hdgsp_control_hi_r },
-	{ TOBYTE(0xf5000000), TOBYTE(0xf5000fff), hdgsp_paletteram_lo_r },
-	{ TOBYTE(0xf5800000), TOBYTE(0xf5800fff), hdgsp_paletteram_hi_r },
-	{ TOBYTE(0xff800000), TOBYTE(0xffbfffff), MRA16_BANK1 },
-	{ TOBYTE(0xffc00000), TOBYTE(0xffffffff), MRA16_RAM },
-MEMORY_END
-
-
-static MEMORY_WRITE16_START( multisync_writemem_gsp )
-	{ TOBYTE(0x00000000), TOBYTE(0x00afffff), MWA16_NOP },	/* hit during self-test */
-	{ TOBYTE(0x02000000), TOBYTE(0x020fffff), hdgsp_vram_2bpp_w },
-	{ TOBYTE(0xc0000000), TOBYTE(0xc00001ff), hdgsp_io_w },
-	{ TOBYTE(0xf4000000), TOBYTE(0xf40000ff), hdgsp_control_lo_w, &hdgsp_control_lo },
-	{ TOBYTE(0xf4800000), TOBYTE(0xf48000ff), hdgsp_control_hi_w, &hdgsp_control_hi },
-	{ TOBYTE(0xf5000000), TOBYTE(0xf5007fff), hdgsp_paletteram_lo_w, &hdgsp_paletteram_lo },
-	{ TOBYTE(0xf5800000), TOBYTE(0xf5807fff), hdgsp_paletteram_hi_w, &hdgsp_paletteram_hi },
-	{ TOBYTE(0xff800000), TOBYTE(0xffbfffff), MWA16_BANK1 },
-	{ TOBYTE(0xffc00000), TOBYTE(0xffffffff), MWA16_RAM, (data16_t **)&hdgsp_vram, &hdgsp_vram_size },
-MEMORY_END
+static ADDRESS_MAP_START( multisync_map_gsp, ADDRESS_SPACE_PROGRAM, 16 )
+	ADDRESS_MAP_FLAGS( AMEF_UNMAP(1) )
+	AM_RANGE(0x00000000, 0x0000200f) AM_READ(MRA16_NOP)	/* used during self-test */
+	AM_RANGE(0x00000000, 0x00afffff) AM_WRITE(MWA16_NOP)	/* hit during self-test */
+	AM_RANGE(0x02000000, 0x020fffff) AM_READWRITE(hdgsp_vram_2bpp_r, hdgsp_vram_2bpp_w)
+	AM_RANGE(0xc0000000, 0xc00001ff) AM_READWRITE(tms34010_io_register_r, hdgsp_io_w)
+	AM_RANGE(0xf4000000, 0xf40000ff) AM_READWRITE(hdgsp_control_lo_r, hdgsp_control_lo_w) AM_BASE(&hdgsp_control_lo)
+	AM_RANGE(0xf4800000, 0xf48000ff) AM_READWRITE(hdgsp_control_hi_r, hdgsp_control_hi_w) AM_BASE(&hdgsp_control_hi)
+	AM_RANGE(0xf5000000, 0xf5000fff) AM_READ(hdgsp_paletteram_lo_r)
+	AM_RANGE(0xf5800000, 0xf5800fff) AM_READ(hdgsp_paletteram_hi_r)
+	AM_RANGE(0xf5000000, 0xf5007fff) AM_WRITE(hdgsp_paletteram_lo_w) AM_BASE(&hdgsp_paletteram_lo)
+	AM_RANGE(0xf5800000, 0xf5807fff) AM_WRITE(hdgsp_paletteram_hi_w) AM_BASE(&hdgsp_paletteram_hi)
+	AM_RANGE(0xff800000, 0xffbfffff) AM_READWRITE(MRA16_BANK1, MWA16_BANK1)
+	AM_RANGE(0xffc00000, 0xffffffff) AM_RAM AM_BASE((data16_t **)&hdgsp_vram) AM_SIZE(&hdgsp_vram_size)
+ADDRESS_MAP_END
 
 
 /* MSP is identical to original driver */
-#define multisync_readmem_msp driver_readmem_msp
-#define multisync_writemem_msp driver_writemem_msp
+#define construct_map_multisync_map_msp construct_map_driver_map_msp
 
 
 
@@ -372,61 +320,42 @@ MEMORY_END
  *
  *************************************/
 
-static MEMORY_READ16_START( multisync2_readmem_68k )
-	{ 0x000000, 0x1fffff, MRA16_ROM },
-	{ 0x60c000, 0x60ffff, hd68k_port0_r },
-	{ 0xa80000, 0xafffff, input_port_1_word_r },
-	{ 0xb00000, 0xb7ffff, hd68k_adc8_r },
-	{ 0xb80000, 0xbfffff, hd68k_adc12_r },
-	{ 0xc00000, 0xc03fff, hd68k_gsp_io_r },
-	{ 0xc04000, 0xc07fff, hd68k_msp_io_r },
-	{ 0xfc0000, 0xfc001f, hd68k_duart_r },
-	{ 0xfd0000, 0xfd0fff, hd68k_zram_r },
-	{ 0xfd4000, 0xfd4fff, hd68k_zram_r },
-	{ 0xff0000, 0xffffff, MRA16_RAM },
-MEMORY_END
-
-
-static MEMORY_WRITE16_START( multisync2_writemem_68k )
-	{ 0x000000, 0x1fffff, MWA16_ROM },
-	{ 0x604000, 0x607fff, hd68k_nwr_w },
-	{ 0x608000, 0x60bfff, watchdog_reset16_w },
-	{ 0x60c000, 0x60ffff, hd68k_irq_ack_w },
-	{ 0xa00000, 0xa7ffff, hd68k_wr0_write },
-	{ 0xa80000, 0xafffff, hd68k_wr1_write },
-	{ 0xb00000, 0xb7ffff, hd68k_wr2_write },
-	{ 0xb80000, 0xbfffff, hd68k_adc_control_w },
-	{ 0xc00000, 0xc03fff, hd68k_gsp_io_w },
-	{ 0xc04000, 0xc07fff, hd68k_msp_io_w },
-	{ 0xfc0000, 0xfc001f, hd68k_duart_w },
-	{ 0xfd0000, 0xfd0fff, hd68k_zram_w, &atarigen_eeprom, &atarigen_eeprom_size },
-	{ 0xff0000, 0xffffff, MWA16_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( multisync2_map_68k, ADDRESS_SPACE_PROGRAM, 16 )
+	ADDRESS_MAP_FLAGS( AMEF_UNMAP(1) )
+	AM_RANGE(0x000000, 0x1fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x604000, 0x607fff) AM_WRITE(hd68k_nwr_w)
+	AM_RANGE(0x608000, 0x60bfff) AM_WRITE(watchdog_reset16_w)
+	AM_RANGE(0x60c000, 0x60ffff) AM_READWRITE(hd68k_port0_r, hd68k_irq_ack_w)
+	AM_RANGE(0xa00000, 0xa7ffff) AM_WRITE(hd68k_wr0_write)
+	AM_RANGE(0xa80000, 0xafffff) AM_READWRITE(input_port_1_word_r, hd68k_wr1_write)
+	AM_RANGE(0xb00000, 0xb7ffff) AM_READWRITE(hd68k_adc8_r, hd68k_wr2_write)
+	AM_RANGE(0xb80000, 0xbfffff) AM_READWRITE(hd68k_adc12_r, hd68k_adc_control_w)
+	AM_RANGE(0xc00000, 0xc03fff) AM_READWRITE(hd68k_gsp_io_r, hd68k_gsp_io_w)
+	AM_RANGE(0xc04000, 0xc07fff) AM_READWRITE(hd68k_msp_io_r, hd68k_msp_io_w)
+	AM_RANGE(0xfc0000, 0xfc001f) AM_READWRITE(hd68k_duart_r, hd68k_duart_w)
+	AM_RANGE(0xfd0000, 0xfd0fff) AM_READWRITE(hd68k_zram_r, hd68k_zram_w) AM_BASE(&atarigen_eeprom) AM_SIZE(&atarigen_eeprom_size)
+	AM_RANGE(0xfd4000, 0xfd4fff) AM_READ(hd68k_zram_r)
+	AM_RANGE(0xff0000, 0xffffff) AM_RAM
+ADDRESS_MAP_END
 
 
 /* GSP is identical to original multisync */
-static MEMORY_READ16_START( multisync2_readmem_gsp )
-	{ TOBYTE(0x00000000), TOBYTE(0x0000200f), MRA16_NOP },	/* used during self-test */
-	{ TOBYTE(0x02000000), TOBYTE(0x020fffff), hdgsp_vram_2bpp_r },
-	{ TOBYTE(0xc0000000), TOBYTE(0xc00001ff), tms34010_io_register_r },
-	{ TOBYTE(0xf4000000), TOBYTE(0xf40000ff), hdgsp_control_lo_r },
-	{ TOBYTE(0xf4800000), TOBYTE(0xf48000ff), hdgsp_control_hi_r },
-	{ TOBYTE(0xf5000000), TOBYTE(0xf5000fff), hdgsp_paletteram_lo_r },
-	{ TOBYTE(0xf5800000), TOBYTE(0xf5800fff), hdgsp_paletteram_hi_r },
-	{ TOBYTE(0xff800000), TOBYTE(0xffffffff), MRA16_BANK1 },
-MEMORY_END
 
 
-static MEMORY_WRITE16_START( multisync2_writemem_gsp )
-	{ TOBYTE(0x00000000), TOBYTE(0x00afffff), MWA16_NOP },	/* hit during self-test */
-	{ TOBYTE(0x02000000), TOBYTE(0x020fffff), hdgsp_vram_2bpp_w },
-	{ TOBYTE(0xc0000000), TOBYTE(0xc00001ff), hdgsp_io_w },
-	{ TOBYTE(0xf4000000), TOBYTE(0xf40000ff), hdgsp_control_lo_w, &hdgsp_control_lo },
-	{ TOBYTE(0xf4800000), TOBYTE(0xf48000ff), hdgsp_control_hi_w, &hdgsp_control_hi },
-	{ TOBYTE(0xf5000000), TOBYTE(0xf5007fff), hdgsp_paletteram_lo_w, &hdgsp_paletteram_lo },
-	{ TOBYTE(0xf5800000), TOBYTE(0xf5807fff), hdgsp_paletteram_hi_w, &hdgsp_paletteram_hi },
-	{ TOBYTE(0xff800000), TOBYTE(0xffffffff), MWA16_BANK1, (data16_t **)&hdgsp_vram, &hdgsp_vram_size },
-MEMORY_END
+static ADDRESS_MAP_START( multisync2_map_gsp, ADDRESS_SPACE_PROGRAM, 16 )
+	ADDRESS_MAP_FLAGS( AMEF_UNMAP(1) )
+	AM_RANGE(0x00000000, 0x0000200f) AM_READ(MRA16_NOP)	/* used during self-test */
+	AM_RANGE(0x00000000, 0x00afffff) AM_WRITE(MWA16_NOP)	/* hit during self-test */
+	AM_RANGE(0x02000000, 0x020fffff) AM_READWRITE(hdgsp_vram_2bpp_r, hdgsp_vram_2bpp_w)
+	AM_RANGE(0xc0000000, 0xc00001ff) AM_READWRITE(tms34010_io_register_r, hdgsp_io_w)
+	AM_RANGE(0xf4000000, 0xf40000ff) AM_READWRITE(hdgsp_control_lo_r, hdgsp_control_lo_w) AM_BASE(&hdgsp_control_lo)
+	AM_RANGE(0xf4800000, 0xf48000ff) AM_READWRITE(hdgsp_control_hi_r, hdgsp_control_hi_w) AM_BASE(&hdgsp_control_hi)
+	AM_RANGE(0xf5000000, 0xf5000fff) AM_READ(hdgsp_paletteram_lo_r)
+	AM_RANGE(0xf5800000, 0xf5800fff) AM_READ(hdgsp_paletteram_hi_r)
+	AM_RANGE(0xf5000000, 0xf5007fff) AM_WRITE(hdgsp_paletteram_lo_w) AM_BASE(&hdgsp_paletteram_lo)
+	AM_RANGE(0xf5800000, 0xf5807fff) AM_WRITE(hdgsp_paletteram_hi_w) AM_BASE(&hdgsp_paletteram_hi)
+	AM_RANGE(0xff800000, 0xffffffff) AM_READWRITE(MRA16_BANK1, MWA16_BANK1) AM_BASE((data16_t **)&hdgsp_vram) AM_SIZE(&hdgsp_vram_size)
+ADDRESS_MAP_END
 
 
 
@@ -436,18 +365,14 @@ MEMORY_END
  *
  *************************************/
 
-static MEMORY_READ16_START( adsp_readmem )
-	{ ADSP_DATA_ADDR_RANGE(0x0000, 0x1fff), MRA16_RAM },
-	{ ADSP_DATA_ADDR_RANGE(0x2000, 0x2fff), hdadsp_special_r },
-	{ ADSP_PGM_ADDR_RANGE (0x0000, 0x1fff), MRA16_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( adsp_program_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x0000, 0x1fff) AM_RAM
+ADDRESS_MAP_END
 
-
-static MEMORY_WRITE16_START( adsp_writemem )
-	{ ADSP_DATA_ADDR_RANGE(0x0000, 0x1fff), MWA16_RAM },
-	{ ADSP_DATA_ADDR_RANGE(0x2000, 0x2fff), hdadsp_special_w },
-	{ ADSP_PGM_ADDR_RANGE (0x0000, 0x1fff), MWA16_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( adsp_data_map, ADDRESS_SPACE_DATA, 16 )
+	AM_RANGE(0x0000, 0x1fff) AM_RAM AM_BASE(&hdadsp_data_memory)
+	AM_RANGE(0x2000, 0x2fff) AM_READWRITE(hdadsp_special_r, hdadsp_special_w)
+ADDRESS_MAP_END
 
 
 
@@ -457,29 +382,26 @@ MEMORY_END
  *
  *************************************/
 
-static MEMORY_READ16_START( ds3_readmem )
-	{ ADSP_DATA_ADDR_RANGE(0x0000, 0x1fff), MRA16_RAM },
-	{ ADSP_DATA_ADDR_RANGE(0x3800, 0x3bff), MRA16_RAM },		/* internal RAM */
-	{ ADSP_DATA_ADDR_RANGE(0x3fe0, 0x3fff), hdds3_control_r },	/* adsp control regs */
-	{ ADSP_DATA_ADDR_RANGE(0x2000, 0x3fff), hdds3_special_r },
-	{ ADSP_PGM_ADDR_RANGE (0x0000, 0x3fff), MRA16_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( ds3_program_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x0000, 0x3fff) AM_RAM
+ADDRESS_MAP_END
+
+static ADDRESS_MAP_START( ds3_data_map, ADDRESS_SPACE_DATA, 16 )
+	AM_RANGE(0x0000, 0x1fff) AM_RAM AM_BASE(&hdadsp_data_memory)
+	AM_RANGE(0x3800, 0x3bff) AM_RAM	/* internal RAM */
+	AM_RANGE(0x3fe0, 0x3fff) AM_READWRITE(hdds3_control_r, hdds3_control_w)	/* adsp control regs */
+	AM_RANGE(0x2000, 0x3fff) AM_READWRITE(hdds3_special_r, hdds3_special_w)
+ADDRESS_MAP_END
 
 
-static MEMORY_WRITE16_START( ds3_writemem )
-	{ ADSP_DATA_ADDR_RANGE(0x0000, 0x1fff), MWA16_RAM },
-	{ ADSP_DATA_ADDR_RANGE(0x3800, 0x3bff), MWA16_RAM },		/* internal RAM */
-	{ ADSP_DATA_ADDR_RANGE(0x3fe0, 0x3fff), hdds3_control_w },	/* adsp control regs */
-	{ ADSP_DATA_ADDR_RANGE(0x2000, 0x3fff), hdds3_special_w },
-	{ ADSP_PGM_ADDR_RANGE (0x0000, 0x3fff), MWA16_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( ds3snd_program_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x0000, 0x3fff) AM_RAM
+ADDRESS_MAP_END
 
-
-static MEMORY_READ16_START( ds3snd_readmem )
-	{ ADSP_DATA_ADDR_RANGE(0x0000, 0x1fff), MRA16_RAM },
-	{ ADSP_DATA_ADDR_RANGE(0x3800, 0x3bff), MRA16_RAM },		/* internal RAM */
-	{ ADSP_DATA_ADDR_RANGE(0x3fe0, 0x3fff), hdds3_control_r },	/* adsp control regs */
-	{ ADSP_PGM_ADDR_RANGE (0x0000, 0x3fff), MRA16_RAM },
+static ADDRESS_MAP_START( ds3snd_data_map, ADDRESS_SPACE_DATA, 16 )
+	AM_RANGE(0x0000, 0x1fff) AM_RAM
+	AM_RANGE(0x3800, 0x3bff) AM_RAM	/* internal RAM */
+	AM_RANGE(0x3fe0, 0x3fff) AM_READWRITE(hdds3_control_r, hdds3_control_w)	/* adsp control regs */
 /**/
 /*	/SIRQ2 = IRQ2*/
 /*	/SRES -> RESET*/
@@ -501,16 +423,7 @@ static MEMORY_READ16_START( ds3snd_readmem )
 /**/
 /*	/XRES -> RESET*/
 /*	communicate over serial I/O*/
-
-MEMORY_END
-
-
-static MEMORY_WRITE16_START( ds3snd_writemem )
-	{ ADSP_DATA_ADDR_RANGE(0x0000, 0x1fff), MWA16_RAM },
-	{ ADSP_DATA_ADDR_RANGE(0x3800, 0x3bff), MWA16_RAM },		/* internal RAM */
-	{ ADSP_DATA_ADDR_RANGE(0x3fe0, 0x3fff), hdds3_control_w },	/* adsp control regs */
-	{ ADSP_PGM_ADDR_RANGE (0x0000, 0x3fff), MWA16_RAM },
-MEMORY_END
+ADDRESS_MAP_END
 
 
 
@@ -520,18 +433,11 @@ MEMORY_END
  *
  *************************************/
 
-static MEMORY_READ32_START( dsk_readmem_dsp32 )
-	{ 0x000000, 0x001fff, MRA32_RAM },
-	{ 0x600000, 0x63ffff, MRA32_RAM },
-	{ 0xfff800, 0xffffff, MRA32_RAM },
-MEMORY_END
-
-
-static MEMORY_WRITE32_START( dsk_writemem_dsp32 )
-	{ 0x000000, 0x001fff, MWA32_RAM },
-	{ 0x600000, 0x63ffff, MWA32_RAM },
-	{ 0xfff800, 0xffffff, MWA32_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( dsk_map_dsp32, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x000000, 0x001fff) AM_READWRITE(MRA32_RAM, MWA32_RAM)
+	AM_RANGE(0x600000, 0x63ffff) AM_READWRITE(MRA32_RAM, MWA32_RAM)
+	AM_RANGE(0xfff800, 0xffffff) AM_READWRITE(MRA32_RAM, MWA32_RAM)
+ADDRESS_MAP_END
 
 
 
@@ -541,20 +447,12 @@ MEMORY_END
  *
  *************************************/
 
-static MEMORY_READ32_START( dsk2_readmem_dsp32 )
-	{ 0x000000, 0x001fff, MRA32_RAM },
-	{ 0x200000, 0x23ffff, MRA32_RAM },
-	{ 0x400000, 0x5fffff, MRA32_BANK4 },
-	{ 0xfff800, 0xffffff, MRA32_RAM },
-MEMORY_END
-
-
-static MEMORY_WRITE32_START( dsk2_writemem_dsp32 )
-	{ 0x000000, 0x001fff, MWA32_RAM },
-	{ 0x200000, 0x23ffff, MWA32_RAM },
-	{ 0x400000, 0x5fffff, MWA32_ROM },
-	{ 0xfff800, 0xffffff, MWA32_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( dsk2_map_dsp32, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x000000, 0x001fff) AM_READWRITE(MRA32_RAM, MWA32_RAM)
+	AM_RANGE(0x200000, 0x23ffff) AM_READWRITE(MRA32_RAM, MWA32_RAM)
+	AM_RANGE(0x400000, 0x5fffff) AM_READWRITE(MRA32_BANK4, MWA32_ROM)
+	AM_RANGE(0xfff800, 0xffffff) AM_READWRITE(MRA32_RAM, MWA32_RAM)
+ADDRESS_MAP_END
 
 
 
@@ -564,60 +462,40 @@ MEMORY_END
  *
  *************************************/
 
-static MEMORY_READ16_START( driversnd_readmem_68k )
-	{ 0x000000, 0x01ffff, MRA16_ROM },
-	{ 0xff0000, 0xff0fff, hdsnd68k_data_r },
-	{ 0xff1000, 0xff1fff, hdsnd68k_switches_r },
-	{ 0xff2000, 0xff2fff, hdsnd68k_320port_r },
-	{ 0xff3000, 0xff3fff, hdsnd68k_status_r },
-	{ 0xff4000, 0xff5fff, hdsnd68k_320ram_r },
-	{ 0xff6000, 0xff7fff, hdsnd68k_320ports_r },
-	{ 0xff8000, 0xffbfff, hdsnd68k_320com_r },
-	{ 0xffc000, 0xffffff, MRA16_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( driversnd_map_68k, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x01ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0xff0000, 0xff0fff) AM_READWRITE(hdsnd68k_data_r, hdsnd68k_data_w)
+	AM_RANGE(0xff1000, 0xff1fff) AM_READWRITE(hdsnd68k_switches_r, hdsnd68k_latches_w)
+	AM_RANGE(0xff2000, 0xff2fff) AM_READWRITE(hdsnd68k_320port_r, hdsnd68k_speech_w)
+	AM_RANGE(0xff3000, 0xff3fff) AM_READWRITE(hdsnd68k_status_r, hdsnd68k_irqclr_w)
+	AM_RANGE(0xff4000, 0xff5fff) AM_READWRITE(hdsnd68k_320ram_r, hdsnd68k_320ram_w)
+	AM_RANGE(0xff6000, 0xff7fff) AM_READWRITE(hdsnd68k_320ports_r, hdsnd68k_320ports_w)
+	AM_RANGE(0xff8000, 0xffbfff) AM_READWRITE(hdsnd68k_320com_r, hdsnd68k_320com_w)
+	AM_RANGE(0xffc000, 0xffffff) AM_RAM
+ADDRESS_MAP_END
 
 
-static MEMORY_WRITE16_START( driversnd_writemem_68k )
-	{ 0x000000, 0x01ffff, MWA16_ROM },
-	{ 0xff0000, 0xff0fff, hdsnd68k_data_w },
-	{ 0xff1000, 0xff1fff, hdsnd68k_latches_w },
-	{ 0xff2000, 0xff2fff, hdsnd68k_speech_w },
-	{ 0xff3000, 0xff3fff, hdsnd68k_irqclr_w },
-	{ 0xff4000, 0xff5fff, hdsnd68k_320ram_w },
-	{ 0xff6000, 0xff7fff, hdsnd68k_320ports_w },
-	{ 0xff8000, 0xffbfff, hdsnd68k_320com_w },
-	{ 0xffc000, 0xffffff, MWA16_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( driversnd_map_dsp, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000, 0xfff) AM_READ(MRA16_RAM)
+	AM_RANGE(0x000, 0xfff) AM_BASE(&hdsnddsp_ram)
+ADDRESS_MAP_END
+
+static ADDRESS_MAP_START( driversnd_map_dsp_data, ADDRESS_SPACE_DATA, 16 )
+	AM_RANGE(0x090, 0x0ff) AM_RAM
+ADDRESS_MAP_END
 
 
-static MEMORY_READ16_START( driversnd_readmem_dsp )
-	{ TMS32010_DATA_ADDR_RANGE(0x000, 0x0ff), MRA16_RAM },
-	{ TMS32010_PGM_ADDR_RANGE(0x000, 0xfff), MRA16_RAM },
-MEMORY_END
-
-
-static MEMORY_WRITE16_START( driversnd_writemem_dsp )
-	{ TMS32010_DATA_ADDR_RANGE(0x000, 0x0ff), MWA16_RAM },
-	{ TMS32010_PGM_ADDR_RANGE(0x000, 0xfff), MWA16_RAM, &hdsnddsp_ram },
-MEMORY_END
-
-
-static PORT_READ16_START( driversnd_readport_dsp )
-	{ TMS32010_PORT_RANGE(0, 0), hdsnddsp_rom_r },
-	{ TMS32010_PORT_RANGE(1, 1), hdsnddsp_comram_r },
-	{ TMS32010_PORT_RANGE(2, 2), hdsnddsp_compare_r },
-	{ TMS32010_PORT_RANGE(TMS32010_BIO, TMS32010_BIO), hdsnddsp_get_bio },
-PORT_END
-
-
-static PORT_WRITE16_START( driversnd_writeport_dsp )
-	{ TMS32010_PORT_RANGE(0, 0), hdsnddsp_dac_w },
-	{ TMS32010_PORT_RANGE(1, 2), MWA16_NOP },
-	{ TMS32010_PORT_RANGE(3, 3), hdsnddsp_comport_w },
-	{ TMS32010_PORT_RANGE(4, 4), hdsnddsp_mute_w },
-	{ TMS32010_PORT_RANGE(5, 5), hdsnddsp_gen68kirq_w },
-	{ TMS32010_PORT_RANGE(6, 7), hdsnddsp_soundaddr_w },
-PORT_END
+static ADDRESS_MAP_START( driversnd_portmap_dsp, ADDRESS_SPACE_IO, 16 )
+	AM_RANGE(0, 0) AM_READWRITE(hdsnddsp_rom_r, hdsnddsp_dac_w)
+	AM_RANGE(1, 1) AM_READ(hdsnddsp_comram_r)
+	AM_RANGE(1, 2) AM_WRITE(MWA16_NOP)
+	AM_RANGE(2, 2) AM_READ(hdsnddsp_compare_r)
+	AM_RANGE(TMS32010_BIO, TMS32010_BIO) AM_READ(hdsnddsp_get_bio)
+	AM_RANGE(3, 3) AM_WRITE(hdsnddsp_comport_w)
+	AM_RANGE(4, 4) AM_WRITE(hdsnddsp_mute_w)
+	AM_RANGE(5, 5) AM_WRITE(hdsnddsp_gen68kirq_w)
+	AM_RANGE(6, 7) AM_WRITE(hdsnddsp_soundaddr_w)
+ADDRESS_MAP_END
 
 
 
@@ -1027,12 +905,12 @@ static MACHINE_DRIVER_START( driver_nomsp )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("main", M68010, 32000000/4)
-	MDRV_CPU_MEMORY(driver_readmem_68k,driver_writemem_68k)
+	MDRV_CPU_PROGRAM_MAP(driver_map_68k, 0)
 	MDRV_CPU_VBLANK_INT(atarigen_video_int_gen,1)
 	MDRV_CPU_PERIODIC_INT(hd68k_irq_gen,244)
 
 	MDRV_CPU_ADD_TAG("gsp", TMS34010, 48000000/TMS34010_CLOCK_DIVIDER)
-	MDRV_CPU_MEMORY(driver_readmem_gsp,driver_writemem_gsp)
+	MDRV_CPU_PROGRAM_MAP(driver_map_gsp, 0)
 	MDRV_CPU_CONFIG(gsp_config)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -1060,7 +938,7 @@ static MACHINE_DRIVER_START( driver_msp )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("msp", TMS34010, 50000000/TMS34010_CLOCK_DIVIDER)
-	MDRV_CPU_MEMORY(driver_readmem_msp,driver_writemem_msp)
+	MDRV_CPU_PROGRAM_MAP(driver_map_msp, 0)
 	MDRV_CPU_CONFIG(msp_config)
 
 	/* video hardware */
@@ -1074,10 +952,10 @@ static MACHINE_DRIVER_START( multisync_nomsp )
 
 	/* basic machine hardware */
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(multisync_readmem_68k,multisync_writemem_68k)
+	MDRV_CPU_PROGRAM_MAP(multisync_map_68k, 0)
 
 	MDRV_CPU_MODIFY("gsp")
-	MDRV_CPU_MEMORY(multisync_readmem_gsp,multisync_writemem_gsp)
+	MDRV_CPU_PROGRAM_MAP(multisync_map_gsp, 0)
 
 	MDRV_VBLANK_DURATION((1000000 * (307 - 288)) / (60 * 307))
 
@@ -1093,7 +971,7 @@ static MACHINE_DRIVER_START( multisync_msp )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("msp", TMS34010, 50000000/TMS34010_CLOCK_DIVIDER)
-	MDRV_CPU_MEMORY(multisync_readmem_msp,multisync_writemem_msp)
+	MDRV_CPU_PROGRAM_MAP(multisync_map_msp, 0)
 	MDRV_CPU_CONFIG(msp_config)
 MACHINE_DRIVER_END
 
@@ -1104,10 +982,10 @@ static MACHINE_DRIVER_START( multisync2 )
 
 	/* basic machine hardware */
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(multisync2_readmem_68k,multisync2_writemem_68k)
+	MDRV_CPU_PROGRAM_MAP(multisync2_map_68k, 0)
 
 	MDRV_CPU_MODIFY("gsp")
-	MDRV_CPU_MEMORY(multisync2_readmem_gsp,multisync2_writemem_gsp)
+	MDRV_CPU_PROGRAM_MAP(multisync2_map_gsp, 0)
 MACHINE_DRIVER_END
 
 
@@ -1123,7 +1001,8 @@ static MACHINE_DRIVER_START( adsp )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("adsp", ADSP2100, 8000000)
-	MDRV_CPU_MEMORY(adsp_readmem,adsp_writemem)
+	MDRV_CPU_PROGRAM_MAP(adsp_program_map, 0)
+	MDRV_CPU_DATA_MAP(adsp_data_map, 0)
 MACHINE_DRIVER_END
 
 
@@ -1132,7 +1011,8 @@ static MACHINE_DRIVER_START( ds3 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("adsp", ADSP2101, 12000000)
-	MDRV_CPU_MEMORY(ds3_readmem,ds3_writemem)
+	MDRV_CPU_PROGRAM_MAP(ds3_program_map, 0)
+	MDRV_CPU_DATA_MAP(ds3_data_map, 0)
 	
 	MDRV_INTERLEAVE(1000)
 MACHINE_DRIVER_END
@@ -1143,15 +1023,18 @@ static MACHINE_DRIVER_START( ds4 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("adsp", ADSP2101, 12000000)
-	MDRV_CPU_MEMORY(ds3_readmem,ds3_writemem)
+	MDRV_CPU_PROGRAM_MAP(ds3_program_map, 0)
+	MDRV_CPU_DATA_MAP(ds3_data_map, 0)
 
 /*	MDRV_CPU_ADD_TAG("sound", ADSP2105, 10000000)*/
 /*	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)*/
-/*	MDRV_CPU_MEMORY(ds3snd_readmem,ds3snd_writemem)*/
+/*	MDRV_CPU_PROGRAM_MAP(ds3snd_program_map, 0)*/
+/*	MDRV_CPU_DATA_MAP(ds3snd_data_map, 0)*/
 
 /*	MDRV_CPU_ADD_TAG("sounddsp", ADSP2105, 10000000)*/
 /*	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)*/
-/*	MDRV_CPU_MEMORY(ds3snd_readmem,ds3snd_writemem)*/
+/*	MDRV_CPU_PROGRAM_MAP(ds3snd_program_map, 0)*/
+/*	MDRV_CPU_DATA_MAP(ds3snd_data_map, 0)*/
 
 	MDRV_SOUND_ADD(DAC, dac2_interface)
 MACHINE_DRIVER_END
@@ -1170,7 +1053,7 @@ static MACHINE_DRIVER_START( dsk )
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("dsp32", DSP32C, 40000000)
 	MDRV_CPU_CONFIG(dsp32c_config)
-	MDRV_CPU_MEMORY(dsk_readmem_dsp32,dsk_writemem_dsp32)
+	MDRV_CPU_PROGRAM_MAP(dsk_map_dsp32, 0)
 MACHINE_DRIVER_END
 
 
@@ -1180,7 +1063,7 @@ static MACHINE_DRIVER_START( dsk2 )
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("dsp32", DSP32C, 40000000)
 	MDRV_CPU_CONFIG(dsp32c_config)
-	MDRV_CPU_MEMORY(dsk2_readmem_dsp32,dsk2_writemem_dsp32)
+	MDRV_CPU_PROGRAM_MAP(dsk2_map_dsp32, 0)
 MACHINE_DRIVER_END
 
 
@@ -1196,12 +1079,13 @@ static MACHINE_DRIVER_START( driversnd )
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("sound", M68000, 16000000/2)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(driversnd_readmem_68k,driversnd_writemem_68k)
+	MDRV_CPU_PROGRAM_MAP(driversnd_map_68k, 0)
 
-	MDRV_CPU_ADD_TAG("sounddsp", TMS32010, 20000000)
+	MDRV_CPU_ADD_TAG("sounddsp", TMS32010, 20000000/TMS32010_CLOCK_DIVIDER)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(driversnd_readmem_dsp,driversnd_writemem_dsp)
-	MDRV_CPU_PORTS(driversnd_readport_dsp,driversnd_writeport_dsp)
+	MDRV_CPU_PROGRAM_MAP(driversnd_map_dsp, 0)
+	MDRV_CPU_DATA_MAP(driversnd_map_dsp_data, 0)
+	MDRV_CPU_IO_MAP(driversnd_portmap_dsp, 0)
 
 	/* sound hardware */
 	MDRV_SOUND_ADD(DAC, dac_interface)
@@ -3504,9 +3388,9 @@ static void init_multisync(int compact_inputs)
 	/* install handlers for the compact driving games' inputs */
 	if (compact_inputs)
 	{
-		install_mem_read16_handler(hdcpu_main, 0x400000, 0x400001, hdc68k_wheel_r);
-		install_mem_write16_handler(hdcpu_main, 0x408000, 0x408001, hdc68k_wheel_edge_reset_w);
-		install_mem_read16_handler(hdcpu_main, 0xa80000, 0xafffff, hdc68k_port1_r);
+		memory_install_read16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x400000, 0x400001, 0, 0, hdc68k_wheel_r);
+		memory_install_write16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x408000, 0x408001, 0, 0, hdc68k_wheel_edge_reset_w);
+		memory_install_read16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0xa80000, 0xafffff, 0, 0, hdc68k_port1_r);
 	}
 }
 
@@ -3515,21 +3399,21 @@ static void init_multisync(int compact_inputs)
 static void init_adsp(void)
 {
 	/* install ADSP program RAM */
-	install_mem_read16_handler(hdcpu_main, 0x800000, 0x807fff, hd68k_adsp_program_r);
-	install_mem_write16_handler(hdcpu_main, 0x800000, 0x807fff, hd68k_adsp_program_w);
+	memory_install_read16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x800000, 0x807fff, 0, 0, hd68k_adsp_program_r);
+	memory_install_write16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x800000, 0x807fff, 0, 0, hd68k_adsp_program_w);
 
 	/* install ADSP data RAM */
-	install_mem_read16_handler(hdcpu_main, 0x808000, 0x80bfff, hd68k_adsp_data_r);
-	install_mem_write16_handler(hdcpu_main, 0x808000, 0x80bfff, hd68k_adsp_data_w);
+	memory_install_read16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x808000, 0x80bfff, 0, 0, hd68k_adsp_data_r);
+	memory_install_write16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x808000, 0x80bfff, 0, 0, hd68k_adsp_data_w);
 
 	/* install ADSP serial buffer RAM */
-	install_mem_read16_handler(hdcpu_main, 0x810000, 0x813fff, hd68k_adsp_buffer_r);
-	install_mem_write16_handler(hdcpu_main, 0x810000, 0x813fff, hd68k_adsp_buffer_w);
+	memory_install_read16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x810000, 0x813fff, 0, 0, hd68k_adsp_buffer_r);
+	memory_install_write16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x810000, 0x813fff, 0, 0, hd68k_adsp_buffer_w);
 
 	/* install ADSP control locations */
-	install_mem_write16_handler(hdcpu_main, 0x818000, 0x81801f, hd68k_adsp_control_w);
-	install_mem_write16_handler(hdcpu_main, 0x818060, 0x81807f, hd68k_adsp_irq_clear_w);
-	install_mem_read16_handler(hdcpu_main, 0x838000, 0x83ffff, hd68k_adsp_irq_state_r);
+	memory_install_write16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x818000, 0x81801f, 0, 0, hd68k_adsp_control_w);
+	memory_install_write16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x818060, 0x81807f, 0, 0, hd68k_adsp_irq_clear_w);
+	memory_install_read16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x838000, 0x83ffff, 0, 0, hd68k_adsp_irq_state_r);
 }
 
 
@@ -3537,32 +3421,32 @@ static void init_adsp(void)
 static void init_ds3(void)
 {
 	/* install ADSP program RAM */
-	install_mem_read16_handler(hdcpu_main, 0x800000, 0x807fff, hd68k_ds3_program_r);
-	install_mem_write16_handler(hdcpu_main, 0x800000, 0x807fff, hd68k_ds3_program_w);
+	memory_install_read16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x800000, 0x807fff, 0, 0, hd68k_ds3_program_r);
+	memory_install_write16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x800000, 0x807fff, 0, 0, hd68k_ds3_program_w);
 
 	/* install ADSP data RAM */
-	install_mem_read16_handler(hdcpu_main, 0x808000, 0x80bfff, hd68k_adsp_data_r);
-	install_mem_write16_handler(hdcpu_main, 0x808000, 0x80bfff, hd68k_adsp_data_w);
-	install_mem_read16_handler(hdcpu_main, 0x80c000, 0x80dfff, hdds3_special_r);
-	install_mem_write16_handler(hdcpu_main, 0x80c000, 0x80dfff, hdds3_special_w);
+	memory_install_read16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x808000, 0x80bfff, 0, 0, hd68k_adsp_data_r);
+	memory_install_write16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x808000, 0x80bfff, 0, 0, hd68k_adsp_data_w);
+	memory_install_read16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x80c000, 0x80dfff, 0, 0, hdds3_special_r);
+	memory_install_write16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x80c000, 0x80dfff, 0, 0, hdds3_special_w);
 
 	/* install ADSP control locations */
-	install_mem_read16_handler(hdcpu_main, 0x820000, 0x8207ff, hd68k_ds3_gdata_r);
-	install_mem_read16_handler(hdcpu_main, 0x820800, 0x820fff, hd68k_ds3_girq_state_r);
-	install_mem_write16_handler(hdcpu_main, 0x820000, 0x8207ff, hd68k_ds3_gdata_w);
-	install_mem_write16_handler(hdcpu_main, 0x821000, 0x8217ff, hd68k_adsp_irq_clear_w);
-	install_mem_read16_handler(hdcpu_main, 0x822000, 0x8227ff, hd68k_ds3_sdata_r);
-	install_mem_read16_handler(hdcpu_main, 0x822800, 0x822fff, hd68k_ds3_sirq_state_r);
-	install_mem_write16_handler(hdcpu_main, 0x822000, 0x8227ff, hd68k_ds3_sdata_w);
-	install_mem_write16_handler(hdcpu_main, 0x823800, 0x823fff, hd68k_ds3_control_w);
+	memory_install_read16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x820000, 0x8207ff, 0, 0, hd68k_ds3_gdata_r);
+	memory_install_read16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x820800, 0x820fff, 0, 0, hd68k_ds3_girq_state_r);
+	memory_install_write16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x820000, 0x8207ff, 0, 0, hd68k_ds3_gdata_w);
+	memory_install_write16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x821000, 0x8217ff, 0, 0, hd68k_adsp_irq_clear_w);
+	memory_install_read16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x822000, 0x8227ff, 0, 0, hd68k_ds3_sdata_r);
+	memory_install_read16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x822800, 0x822fff, 0, 0, hd68k_ds3_sirq_state_r);
+	memory_install_write16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x822000, 0x8227ff, 0, 0, hd68k_ds3_sdata_w);
+	memory_install_write16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x823800, 0x823fff, 0, 0, hd68k_ds3_control_w);
 
 	/* if we have a sound DSP, boot it */
 	if (hdcpu_sound != -1 && Machine->drv->cpu[hdcpu_sound].cpu_type == CPU_ADSP2105)
 		adsp2105_load_boot_data((data8_t *)(memory_region(REGION_CPU1 + hdcpu_sound) + ADSP2100_SIZE),
-								(data32_t *)(memory_region(REGION_CPU1 + hdcpu_sound) + ADSP2100_PGM_OFFSET));
+								(data32_t *)memory_region(REGION_CPU1 + hdcpu_sound));
 	if (hdcpu_sounddsp != -1 && Machine->drv->cpu[hdcpu_sounddsp].cpu_type == CPU_ADSP2105)
 		adsp2105_load_boot_data((data8_t *)(memory_region(REGION_CPU1 + hdcpu_sounddsp) + ADSP2100_SIZE),
-								(data32_t *)(memory_region(REGION_CPU1 + hdcpu_sounddsp) + ADSP2100_PGM_OFFSET));
+								(data32_t *)memory_region(REGION_CPU1 + hdcpu_sounddsp));
 
 /*
 
@@ -3637,29 +3521,31 @@ static void init_ds3(void)
 static void init_dsk(void)
 {
 	/* install ASIC61 */
-	install_mem_write16_handler(hdcpu_main, 0x85c000, 0x85c7ff, hd68k_dsk_dsp32_w);
-	install_mem_read16_handler(hdcpu_main, 0x85c000, 0x85c7ff, hd68k_dsk_dsp32_r);
+	memory_install_write16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x85c000, 0x85c7ff, 0, 0, hd68k_dsk_dsp32_w);
+	memory_install_read16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x85c000, 0x85c7ff, 0, 0, hd68k_dsk_dsp32_r);
 
 	/* install control registers */
-	install_mem_write16_handler(hdcpu_main, 0x85c800, 0x85c81f, hd68k_dsk_control_w);
+	memory_install_write16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x85c800, 0x85c81f, 0, 0, hd68k_dsk_control_w);
 
 	/* install extra RAM */
-	install_mem_read16_handler(hdcpu_main, 0x900000, 0x90ffff, hd68k_dsk_ram_r);
-	install_mem_write16_handler(hdcpu_main, 0x900000, 0x90ffff, hd68k_dsk_ram_w);
+	memory_install_read16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x900000, 0x90ffff, 0, 0, hd68k_dsk_ram_r);
+	memory_install_write16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x900000, 0x90ffff, 0, 0, hd68k_dsk_ram_w);
 	hddsk_ram = (data16_t *)(memory_region(REGION_USER3) + 0x40000);
 
 	/* install extra ZRAM */
-	install_mem_read16_handler(hdcpu_main, 0x910000, 0x910fff, hd68k_dsk_zram_r);
-	install_mem_write16_handler(hdcpu_main, 0x910000, 0x910fff, hd68k_dsk_zram_w);
+	memory_install_read16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x910000, 0x910fff, 0, 0, hd68k_dsk_zram_r);
+	memory_install_write16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x910000, 0x910fff, 0, 0, hd68k_dsk_zram_w);
 	hddsk_zram = (data16_t *)(memory_region(REGION_USER3) + 0x50000);
+	state_save_register_UINT16("hddsk", 0, "ram", hddsk_ram, 0x10000 / 2);
+	state_save_register_UINT16("hddsk", 0, "zram", hddsk_zram, 0x1000 / 2);
 
 	/* install ASIC65 */
-	install_mem_write16_handler(hdcpu_main, 0x914000, 0x917fff, asic65_data_w);
-	install_mem_read16_handler(hdcpu_main, 0x914000, 0x917fff, asic65_r);
-	install_mem_read16_handler(hdcpu_main, 0x918000, 0x91bfff, asic65_io_r);
+	memory_install_write16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x914000, 0x917fff, 0, 0, asic65_data_w);
+	memory_install_read16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x914000, 0x917fff, 0, 0, asic65_r);
+	memory_install_read16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x918000, 0x91bfff, 0, 0, asic65_io_r);
 
 	/* install extra ROM */
-	install_mem_read16_handler(hdcpu_main, 0x940000, 0x9fffff, hd68k_dsk_small_rom_r);
+	memory_install_read16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x940000, 0x9fffff, 0, 0, hd68k_dsk_small_rom_r);
 	hddsk_rom = (data16_t *)(memory_region(REGION_USER3) + 0x00000);
 
 	/* set up the ASIC65 */
@@ -3671,24 +3557,25 @@ static void init_dsk(void)
 static void init_dsk2(void)
 {
 	/* install ASIC65 */
-	install_mem_write16_handler(hdcpu_main, 0x824000, 0x824003, asic65_data_w);
-	install_mem_read16_handler(hdcpu_main, 0x824000, 0x824003, asic65_r);
-	install_mem_read16_handler(hdcpu_main, 0x825000, 0x825001, asic65_io_r);
+	memory_install_write16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x824000, 0x824003, 0, 0, asic65_data_w);
+	memory_install_read16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x824000, 0x824003, 0, 0, asic65_r);
+	memory_install_read16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x825000, 0x825001, 0, 0, asic65_io_r);
 
 	/* install ASIC61 */
-	install_mem_write16_handler(hdcpu_main, 0x827000, 0x8277ff, hd68k_dsk_dsp32_w);
-	install_mem_read16_handler(hdcpu_main, 0x827000, 0x8277ff, hd68k_dsk_dsp32_r);
+	memory_install_write16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x827000, 0x8277ff, 0, 0, hd68k_dsk_dsp32_w);
+	memory_install_read16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x827000, 0x8277ff, 0, 0, hd68k_dsk_dsp32_r);
 
 	/* install control registers */
-	install_mem_write16_handler(hdcpu_main, 0x827800, 0x82781f, hd68k_dsk_control_w);
+	memory_install_write16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x827800, 0x82781f, 0, 0, hd68k_dsk_control_w);
 
 	/* install extra RAM */
-	install_mem_read16_handler(hdcpu_main, 0x880000, 0x8bffff, hd68k_dsk_ram_r);
-	install_mem_write16_handler(hdcpu_main, 0x880000, 0x8bffff, hd68k_dsk_ram_w);
+	memory_install_read16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x880000, 0x8bffff, 0, 0, hd68k_dsk_ram_r);
+	memory_install_write16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x880000, 0x8bffff, 0, 0, hd68k_dsk_ram_w);
 	hddsk_ram = (data16_t *)(memory_region(REGION_USER3) + 0x100000);
+	state_save_register_UINT16("hddsk", 0, "ram", hddsk_ram, 0x40000 / 2);
 
 	/* install extra ROM */
-	install_mem_read16_handler(hdcpu_main, 0x900000, 0x9fffff, hd68k_dsk_rom_r);
+	memory_install_read16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x900000, 0x9fffff, 0, 0, hd68k_dsk_rom_r);
 	hddsk_rom = (data16_t *)(memory_region(REGION_USER3) + 0x000000);
 
 	/* set up the ASIC65 */
@@ -3700,15 +3587,15 @@ static void init_dsk2(void)
 static void init_dspcom(void)
 {
 	/* install ASIC65 */
-	install_mem_write16_handler(hdcpu_main, 0x900000, 0x900003, asic65_data_w);
-	install_mem_read16_handler(hdcpu_main, 0x900000, 0x900003, asic65_r);
-	install_mem_read16_handler(hdcpu_main, 0x901000, 0x910001, asic65_io_r);
+	memory_install_write16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x900000, 0x900003, 0, 0, asic65_data_w);
+	memory_install_read16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x900000, 0x900003, 0, 0, asic65_r);
+	memory_install_read16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x901000, 0x910001, 0, 0, asic65_io_r);
 
 	/* set up the ASIC65 */
 	asic65_config(ASIC65_STEELTAL);
 
 	/* install DSPCOM control */
-	install_mem_write16_handler(hdcpu_main, 0x904000, 0x90401f, hddspcom_control_w);
+	memory_install_write16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x904000, 0x90401f, 0, 0, hddspcom_control_w);
 }
 
 
@@ -3718,10 +3605,10 @@ static void init_driver_sound(void)
 	hdsnd_init();
 
 	/* install sound handlers */
-	install_mem_write16_handler(hdcpu_main, 0x840000, 0x840001, hd68k_snd_data_w);
-	install_mem_read16_handler(hdcpu_main, 0x840000, 0x840001, hd68k_snd_data_r);
-	install_mem_read16_handler(hdcpu_main, 0x844000, 0x844001, hd68k_snd_status_r);
-	install_mem_write16_handler(hdcpu_main, 0x84c000, 0x84c001, hd68k_snd_reset_w);
+	memory_install_write16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x840000, 0x840001, 0, 0, hd68k_snd_data_w);
+	memory_install_read16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x840000, 0x840001, 0, 0, hd68k_snd_data_r);
+	memory_install_read16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x844000, 0x844001, 0, 0, hd68k_snd_status_r);
+	memory_install_write16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x84c000, 0x84c001, 0, 0, hd68k_snd_reset_w);
 }
 
 
@@ -3741,18 +3628,18 @@ static DRIVER_INIT( harddriv )
 	init_driver_sound();
 
 	/* set up gsp speedup handler */
-	hdgsp_speedup_addr[0] = install_mem_write16_handler(hdcpu_gsp, TOBYTE(0xfff9fc00), TOBYTE(0xfff9fc0f), hdgsp_speedup1_w);
-	hdgsp_speedup_addr[1] = install_mem_write16_handler(hdcpu_gsp, TOBYTE(0xfffcfc00), TOBYTE(0xfffcfc0f), hdgsp_speedup2_w);
-	install_mem_read16_handler(hdcpu_gsp, TOBYTE(0xfff9fc00), TOBYTE(0xfff9fc0f), hdgsp_speedup_r);
+	hdgsp_speedup_addr[0] = memory_install_write16_handler(hdcpu_gsp, ADDRESS_SPACE_PROGRAM, 0xfff9fc00, 0xfff9fc0f, 0, 0, hdgsp_speedup1_w);
+	hdgsp_speedup_addr[1] = memory_install_write16_handler(hdcpu_gsp, ADDRESS_SPACE_PROGRAM, 0xfffcfc00, 0xfffcfc0f, 0, 0, hdgsp_speedup2_w);
+	memory_install_read16_handler(hdcpu_gsp, ADDRESS_SPACE_PROGRAM, 0xfff9fc00, 0xfff9fc0f, 0, 0, hdgsp_speedup_r);
 	hdgsp_speedup_pc = 0xffc00f10;
 
 	/* set up msp speedup handler */
-	hdmsp_speedup_addr = install_mem_write16_handler(hdcpu_msp, TOBYTE(0x00751b00), TOBYTE(0x00751b0f), hdmsp_speedup_w);
-	install_mem_read16_handler(hdcpu_msp, TOBYTE(0x00751b00), TOBYTE(0x00751b0f), hdmsp_speedup_r);
+	hdmsp_speedup_addr = memory_install_write16_handler(hdcpu_msp, ADDRESS_SPACE_PROGRAM, 0x00751b00, 0x00751b0f, 0, 0, hdmsp_speedup_w);
+	memory_install_read16_handler(hdcpu_msp, ADDRESS_SPACE_PROGRAM, 0x00751b00, 0x00751b0f, 0, 0, hdmsp_speedup_r);
 	hdmsp_speedup_pc = 0x00723b00;
 
 	/* set up adsp speedup handlers */
-	install_mem_read16_handler(hdcpu_adsp, ADSP_DATA_ADDR_RANGE(0x1fff, 0x1fff), hdadsp_speedup_r);
+	memory_install_read16_handler(hdcpu_adsp, ADDRESS_SPACE_DATA, 0x1fff, 0x1fff, 0, 0, hdadsp_speedup_r);
 }
 
 
@@ -3764,18 +3651,18 @@ static DRIVER_INIT( harddrvc )
 	init_driver_sound();
 
 	/* set up gsp speedup handler */
-	hdgsp_speedup_addr[0] = install_mem_write16_handler(hdcpu_gsp, TOBYTE(0xfff9fc00), TOBYTE(0xfff9fc0f), hdgsp_speedup1_w);
-	hdgsp_speedup_addr[1] = install_mem_write16_handler(hdcpu_gsp, TOBYTE(0xfffcfc00), TOBYTE(0xfffcfc0f), hdgsp_speedup2_w);
-	install_mem_read16_handler(hdcpu_gsp, TOBYTE(0xfff9fc00), TOBYTE(0xfff9fc0f), hdgsp_speedup_r);
+	hdgsp_speedup_addr[0] = memory_install_write16_handler(hdcpu_gsp, ADDRESS_SPACE_PROGRAM, 0xfff9fc00, 0xfff9fc0f, 0, 0, hdgsp_speedup1_w);
+	hdgsp_speedup_addr[1] = memory_install_write16_handler(hdcpu_gsp, ADDRESS_SPACE_PROGRAM, 0xfffcfc00, 0xfffcfc0f, 0, 0, hdgsp_speedup2_w);
+	memory_install_read16_handler(hdcpu_gsp, ADDRESS_SPACE_PROGRAM, 0xfff9fc00, 0xfff9fc0f, 0, 0, hdgsp_speedup_r);
 	hdgsp_speedup_pc = 0xfff40ff0;
 
 	/* set up msp speedup handler */
-	hdmsp_speedup_addr = install_mem_write16_handler(hdcpu_msp, TOBYTE(0x00751b00), TOBYTE(0x00751b0f), hdmsp_speedup_w);
-	install_mem_read16_handler(hdcpu_msp, TOBYTE(0x00751b00), TOBYTE(0x00751b0f), hdmsp_speedup_r);
+	hdmsp_speedup_addr = memory_install_write16_handler(hdcpu_msp, ADDRESS_SPACE_PROGRAM, 0x00751b00, 0x00751b0f, 0, 0, hdmsp_speedup_w);
+	memory_install_read16_handler(hdcpu_msp, ADDRESS_SPACE_PROGRAM, 0x00751b00, 0x00751b0f, 0, 0, hdmsp_speedup_r);
 	hdmsp_speedup_pc = 0x00723b00;
 
 	/* set up adsp speedup handlers */
-	install_mem_read16_handler(hdcpu_adsp, ADSP_DATA_ADDR_RANGE(0x1fff, 0x1fff), hdadsp_speedup_r);
+	memory_install_read16_handler(hdcpu_adsp, ADDRESS_SPACE_DATA, 0x1fff, 0x1fff, 0, 0, hdadsp_speedup_r);
 }
 
 
@@ -3787,13 +3674,13 @@ static DRIVER_INIT( stunrun )
 	atarijsa_init(hdcpu_jsa, 14, 0, 0x0020);
 
 	/* set up gsp speedup handler */
-	hdgsp_speedup_addr[0] = install_mem_write16_handler(hdcpu_gsp, TOBYTE(0xfff9fc00), TOBYTE(0xfff9fc0f), hdgsp_speedup1_w);
-	hdgsp_speedup_addr[1] = install_mem_write16_handler(hdcpu_gsp, TOBYTE(0xfffcfc00), TOBYTE(0xfffcfc0f), hdgsp_speedup2_w);
-	install_mem_read16_handler(hdcpu_gsp, TOBYTE(0xfff9fc00), TOBYTE(0xfff9fc0f), hdgsp_speedup_r);
+	hdgsp_speedup_addr[0] = memory_install_write16_handler(hdcpu_gsp, ADDRESS_SPACE_PROGRAM, 0xfff9fc00, 0xfff9fc0f, 0, 0, hdgsp_speedup1_w);
+	hdgsp_speedup_addr[1] = memory_install_write16_handler(hdcpu_gsp, ADDRESS_SPACE_PROGRAM, 0xfffcfc00, 0xfffcfc0f, 0, 0, hdgsp_speedup2_w);
+	memory_install_read16_handler(hdcpu_gsp, ADDRESS_SPACE_PROGRAM, 0xfff9fc00, 0xfff9fc0f, 0, 0, hdgsp_speedup_r);
 	hdgsp_speedup_pc = 0xfff41070;
 
 	/* set up adsp speedup handlers */
-	install_mem_read16_handler(hdcpu_adsp, ADSP_DATA_ADDR_RANGE(0x1fff, 0x1fff), hdadsp_speedup_r);
+	memory_install_read16_handler(hdcpu_adsp, ADDRESS_SPACE_DATA, 0x1fff, 0x1fff, 0, 0, hdadsp_speedup_r);
 }
 
 
@@ -3804,7 +3691,7 @@ READ32_HANDLER( rddsp32_speedup_r )
 	if (activecpu_get_pc() == rddsp32_speedup_pc && (*rddsp32_speedup >> 16) == 0)
 	{
 		UINT32 r14 = activecpu_get_reg(DSP32_R14);
-		UINT32 r1 = cpu_readmem24ledw_word(r14 - 0x14);
+		UINT32 r1 = program_read_word_32le(r14 - 0x14);
 		int cycles_to_burn = 17 * 4 * (0x2bc - r1 - 2);
 		if (cycles_to_burn > 20 * 4)
 		{
@@ -3812,7 +3699,7 @@ READ32_HANDLER( rddsp32_speedup_r )
 			if (cycles_to_burn > icount_remaining)
 				cycles_to_burn = icount_remaining;
 			activecpu_adjust_icount(-cycles_to_burn);
-			cpu_writemem24ledw_word(r14 - 0x14, r1 + cycles_to_burn / 17);
+			program_write_word_32le(r14 - 0x14, r1 + cycles_to_burn / 17);
 		}
 		msp_speedup_count[0]++;
 	}
@@ -3830,18 +3717,18 @@ static DRIVER_INIT( racedriv )
 
 	/* set up the slapstic */
 	slapstic_init(117);
-	hd68k_slapstic_base = install_mem_read16_handler(hdcpu_main, 0xe0000, 0xfffff, rd68k_slapstic_r);
-	hd68k_slapstic_base = install_mem_write16_handler(hdcpu_main, 0xe0000, 0xfffff, rd68k_slapstic_w);
+	hd68k_slapstic_base = memory_install_read16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0xe0000, 0xfffff, 0, 0, rd68k_slapstic_r);
+	hd68k_slapstic_base = memory_install_write16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0xe0000, 0xfffff, 0, 0, rd68k_slapstic_w);
 
 	/* synchronization */
-	rddsp32_sync[0] = install_mem_write32_handler(hdcpu_dsp32, 0x613c00, 0x613c03, rddsp32_sync0_w);
-	rddsp32_sync[1] = install_mem_write32_handler(hdcpu_dsp32, 0x613e00, 0x613e03, rddsp32_sync1_w);
+	rddsp32_sync[0] = memory_install_write32_handler(hdcpu_dsp32, ADDRESS_SPACE_PROGRAM, 0x613c00, 0x613c03, 0, 0, rddsp32_sync0_w);
+	rddsp32_sync[1] = memory_install_write32_handler(hdcpu_dsp32, ADDRESS_SPACE_PROGRAM, 0x613e00, 0x613e03, 0, 0, rddsp32_sync1_w);
 
 	/* set up adsp speedup handlers */
-	install_mem_read16_handler(hdcpu_adsp, ADSP_DATA_ADDR_RANGE(0x1fff, 0x1fff), hdadsp_speedup_r);
+	memory_install_read16_handler(hdcpu_adsp, ADDRESS_SPACE_DATA, 0x1fff, 0x1fff, 0, 0, hdadsp_speedup_r);
 
 	/* set up dsp32 speedup handlers */
-	rddsp32_speedup = install_mem_read32_handler(hdcpu_dsp32, 0x613e04, 0x613e07, rddsp32_speedup_r);
+	rddsp32_speedup = memory_install_read32_handler(hdcpu_dsp32, ADDRESS_SPACE_PROGRAM, 0x613e04, 0x613e07, 0, 0, rddsp32_speedup_r);
 	rddsp32_speedup_pc = 0x6054b0;
 }
 
@@ -3856,26 +3743,26 @@ static void racedrvc_init_common(offs_t gsp_protection)
 
 	/* set up the slapstic */
 	slapstic_init(117);
-	hd68k_slapstic_base = install_mem_read16_handler(hdcpu_main, 0xe0000, 0xfffff, rd68k_slapstic_r);
-	hd68k_slapstic_base = install_mem_write16_handler(hdcpu_main, 0xe0000, 0xfffff, rd68k_slapstic_w);
+	hd68k_slapstic_base = memory_install_read16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0xe0000, 0xfffff, 0, 0, rd68k_slapstic_r);
+	hd68k_slapstic_base = memory_install_write16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0xe0000, 0xfffff, 0, 0, rd68k_slapstic_w);
 
 	/* synchronization */
-	rddsp32_sync[0] = install_mem_write32_handler(hdcpu_dsp32, 0x613c00, 0x613c03, rddsp32_sync0_w);
-	rddsp32_sync[1] = install_mem_write32_handler(hdcpu_dsp32, 0x613e00, 0x613e03, rddsp32_sync1_w);
+	rddsp32_sync[0] = memory_install_write32_handler(hdcpu_dsp32, ADDRESS_SPACE_PROGRAM, 0x613c00, 0x613c03, 0, 0, rddsp32_sync0_w);
+	rddsp32_sync[1] = memory_install_write32_handler(hdcpu_dsp32, ADDRESS_SPACE_PROGRAM, 0x613e00, 0x613e03, 0, 0, rddsp32_sync1_w);
 
 	/* set up protection hacks */
-	hdgsp_protection = install_mem_write16_handler(hdcpu_gsp, TOBYTE(gsp_protection), TOBYTE(gsp_protection + 0x0f), hdgsp_protection_w);
+	hdgsp_protection = memory_install_write16_handler(hdcpu_gsp, ADDRESS_SPACE_PROGRAM, gsp_protection, (gsp_protection + 0x0f), 0, 0, hdgsp_protection_w);
 
 	/* set up gsp speedup handler */
-	hdgsp_speedup_addr[0] = install_mem_write16_handler(hdcpu_gsp, TOBYTE(0xfff76f60), TOBYTE(0xfff76f6f), rdgsp_speedup1_w);
-	install_mem_read16_handler(hdcpu_gsp, TOBYTE(0xfff76f60), TOBYTE(0xfff76f6f), rdgsp_speedup1_r);
+	hdgsp_speedup_addr[0] = memory_install_write16_handler(hdcpu_gsp, ADDRESS_SPACE_PROGRAM, 0xfff76f60, 0xfff76f6f, 0, 0, rdgsp_speedup1_w);
+	memory_install_read16_handler(hdcpu_gsp, ADDRESS_SPACE_PROGRAM, 0xfff76f60, 0xfff76f6f, 0, 0, rdgsp_speedup1_r);
 	hdgsp_speedup_pc = 0xfff43a00;
 
 	/* set up adsp speedup handlers */
-	install_mem_read16_handler(hdcpu_adsp, ADSP_DATA_ADDR_RANGE(0x1fff, 0x1fff), hdadsp_speedup_r);
+	memory_install_read16_handler(hdcpu_adsp, ADDRESS_SPACE_DATA, 0x1fff, 0x1fff, 0, 0, hdadsp_speedup_r);
 
 	/* set up dsp32 speedup handlers */
-	rddsp32_speedup = install_mem_read32_handler(hdcpu_dsp32, 0x613e04, 0x613e07, rddsp32_speedup_r);
+	rddsp32_speedup = memory_install_read32_handler(hdcpu_dsp32, ADDRESS_SPACE_PROGRAM, 0x613e04, 0x613e07, 0, 0, rddsp32_speedup_r);
 	rddsp32_speedup_pc = 0x6054b0;
 }
 
@@ -3899,39 +3786,39 @@ static void steeltal_init_common(offs_t ds3_transfer_pc, int proto_sloop)
 	atarijsa3_init_adpcm(REGION_SOUND1);
 	atarijsa_init(hdcpu_jsa, 14, 0, 0x0020);
 
-	install_mem_read16_handler(hdcpu_main, 0x908000, 0x908001, steeltal_dummy_r);
+	memory_install_read16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x908000, 0x908001, 0, 0, steeltal_dummy_r);
 
 	/* set up the SLOOP */
 	if (!proto_sloop)
 	{
-		hd68k_slapstic_base = install_mem_read16_handler(hdcpu_main, 0xe0000, 0xfffff, st68k_sloop_r);
-		hd68k_slapstic_base = install_mem_write16_handler(hdcpu_main, 0xe0000, 0xfffff, st68k_sloop_w);
-		st68k_sloop_alt_base = install_mem_read16_handler(hdcpu_main, 0x4e000, 0x4ffff, st68k_sloop_alt_r);
+		hd68k_slapstic_base = memory_install_read16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0xe0000, 0xfffff, 0, 0, st68k_sloop_r);
+		hd68k_slapstic_base = memory_install_write16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0xe0000, 0xfffff, 0, 0, st68k_sloop_w);
+		st68k_sloop_alt_base = memory_install_read16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0x4e000, 0x4ffff, 0, 0, st68k_sloop_alt_r);
 	}
 	else
 	{
-		hd68k_slapstic_base = install_mem_read16_handler(hdcpu_main, 0xe0000, 0xfffff, st68k_protosloop_r);
-		hd68k_slapstic_base = install_mem_write16_handler(hdcpu_main, 0xe0000, 0xfffff, st68k_protosloop_w);
+		hd68k_slapstic_base = memory_install_read16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0xe0000, 0xfffff, 0, 0, st68k_protosloop_r);
+		hd68k_slapstic_base = memory_install_write16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0xe0000, 0xfffff, 0, 0, st68k_protosloop_w);
 	}
 
 	/* synchronization */
 	stmsp_sync[0] = &hdmsp_ram[TOWORD(0x80010)];
-	install_mem_write16_handler(hdcpu_msp, TOBYTE(0x80010), TOBYTE(0x8007f), stmsp_sync0_w);
+	memory_install_write16_handler(hdcpu_msp, ADDRESS_SPACE_PROGRAM, 0x80010, 0x8007f, 0, 0, stmsp_sync0_w);
 	stmsp_sync[1] = &hdmsp_ram[TOWORD(0x99680)];
-	install_mem_write16_handler(hdcpu_msp, TOBYTE(0x99680), TOBYTE(0x9968f), stmsp_sync1_w);
+	memory_install_write16_handler(hdcpu_msp, ADDRESS_SPACE_PROGRAM, 0x99680, 0x9968f, 0, 0, stmsp_sync1_w);
 	stmsp_sync[2] = &hdmsp_ram[TOWORD(0x99d30)];
-	install_mem_write16_handler(hdcpu_msp, TOBYTE(0x99d30), TOBYTE(0x99d50), stmsp_sync2_w);
+	memory_install_write16_handler(hdcpu_msp, ADDRESS_SPACE_PROGRAM, 0x99d30, 0x99d50, 0, 0, stmsp_sync2_w);
 
 	/* set up protection hacks */
-	hdgsp_protection = install_mem_write16_handler(hdcpu_gsp, TOBYTE(0xfff965d0), TOBYTE(0xfff965df), hdgsp_protection_w);
+	hdgsp_protection = memory_install_write16_handler(hdcpu_gsp, ADDRESS_SPACE_PROGRAM, 0xfff965d0, 0xfff965df, 0, 0, hdgsp_protection_w);
 
 	/* set up msp speedup handlers */
-	install_mem_read16_handler(hdcpu_msp, TOBYTE(0x80020), TOBYTE(0x8002f), stmsp_speedup_r);
+	memory_install_read16_handler(hdcpu_msp, ADDRESS_SPACE_PROGRAM, 0x80020, 0x8002f, 0, 0, stmsp_speedup_r);
 
 	/* set up adsp speedup handlers */
-	install_mem_read16_handler(hdcpu_adsp, ADSP_DATA_ADDR_RANGE(0x1fff, 0x1fff), hdadsp_speedup_r);
-	install_mem_read16_handler(hdcpu_adsp, ADSP_DATA_ADDR_RANGE(0x1f99, 0x1f99), hdds3_speedup_r);
-	hdds3_speedup_addr = (data16_t *)(memory_region(REGION_CPU1 + hdcpu_adsp) + ADSP2100_DATA_OFFSET) + 0x1f99;
+	memory_install_read16_handler(hdcpu_adsp, ADDRESS_SPACE_DATA, 0x1fff, 0x1fff, 0, 0, hdadsp_speedup_r);
+	memory_install_read16_handler(hdcpu_adsp, ADDRESS_SPACE_DATA, 0x1f99, 0x1f99, 0, 0, hdds3_speedup_r);
+	hdds3_speedup_addr = hdadsp_data_memory + 0x1f99;
 	hdds3_speedup_pc = 0xff;
 	hdds3_transfer_pc = ds3_transfer_pc;
 }
@@ -3949,19 +3836,19 @@ static DRIVER_INIT( hdrivair )
 	init_ds3();
 	init_dsk2();
 
-	install_mem_read16_handler(hdcpu_main, 0xa80000, 0xafffff, hda68k_port1_r);
+	memory_install_read16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0xa80000, 0xafffff, 0, 0, hda68k_port1_r);
 
 	/* synchronization */
-	rddsp32_sync[0] = install_mem_write32_handler(hdcpu_dsp32, 0x21fe00, 0x21fe03, rddsp32_sync0_w);
-	rddsp32_sync[1] = install_mem_write32_handler(hdcpu_dsp32, 0x21ff00, 0x21ff03, rddsp32_sync1_w);
+	rddsp32_sync[0] = memory_install_write32_handler(hdcpu_dsp32, ADDRESS_SPACE_PROGRAM, 0x21fe00, 0x21fe03, 0, 0, rddsp32_sync0_w);
+	rddsp32_sync[1] = memory_install_write32_handler(hdcpu_dsp32, ADDRESS_SPACE_PROGRAM, 0x21ff00, 0x21ff03, 0, 0, rddsp32_sync1_w);
 
 	/* set up protection hacks */
-	hdgsp_protection = install_mem_write16_handler(hdcpu_gsp, TOBYTE(0xfff943f0), TOBYTE(0xfff943ff), hdgsp_protection_w);
+	hdgsp_protection = memory_install_write16_handler(hdcpu_gsp, ADDRESS_SPACE_PROGRAM, 0xfff943f0, 0xfff943ff, 0, 0, hdgsp_protection_w);
 
 	/* set up adsp speedup handlers */
-	install_mem_read16_handler(hdcpu_adsp, ADSP_DATA_ADDR_RANGE(0x1fff, 0x1fff), hdadsp_speedup_r);
-	install_mem_read16_handler(hdcpu_adsp, ADSP_DATA_ADDR_RANGE(0x1f99, 0x1f99), hdds3_speedup_r);
-	hdds3_speedup_addr = (data16_t *)(memory_region(REGION_CPU1 + hdcpu_adsp) + ADSP2100_DATA_OFFSET) + 0x1f99;
+	memory_install_read16_handler(hdcpu_adsp, ADDRESS_SPACE_DATA, 0x1fff, 0x1fff, 0, 0, hdadsp_speedup_r);
+	memory_install_read16_handler(hdcpu_adsp, ADDRESS_SPACE_DATA, 0x1f99, 0x1f99, 0, 0, hdds3_speedup_r);
+	hdds3_speedup_addr = hdadsp_data_memory + 0x1f99;
 	hdds3_speedup_pc = 0x2da;
 	hdds3_transfer_pc = 0x407b8;
 }
@@ -3974,19 +3861,19 @@ static DRIVER_INIT( hdrivaip )
 	init_ds3();
 	init_dsk2();
 
-	install_mem_read16_handler(hdcpu_main, 0xa80000, 0xafffff, hda68k_port1_r);
+	memory_install_read16_handler(hdcpu_main, ADDRESS_SPACE_PROGRAM, 0xa80000, 0xafffff, 0, 0, hda68k_port1_r);
 
 	/* synchronization */
-	rddsp32_sync[0] = install_mem_write32_handler(hdcpu_dsp32, 0x21fe00, 0x21fe03, rddsp32_sync0_w);
-	rddsp32_sync[1] = install_mem_write32_handler(hdcpu_dsp32, 0x21ff00, 0x21ff03, rddsp32_sync1_w);
+	rddsp32_sync[0] = memory_install_write32_handler(hdcpu_dsp32, ADDRESS_SPACE_PROGRAM, 0x21fe00, 0x21fe03, 0, 0, rddsp32_sync0_w);
+	rddsp32_sync[1] = memory_install_write32_handler(hdcpu_dsp32, ADDRESS_SPACE_PROGRAM, 0x21ff00, 0x21ff03, 0, 0, rddsp32_sync1_w);
 
 	/* set up protection hacks */
-	hdgsp_protection = install_mem_write16_handler(hdcpu_gsp, TOBYTE(0xfff916c0), TOBYTE(0xfff916cf), hdgsp_protection_w);
+	hdgsp_protection = memory_install_write16_handler(hdcpu_gsp, ADDRESS_SPACE_PROGRAM, 0xfff916c0, 0xfff916cf, 0, 0, hdgsp_protection_w);
 
 	/* set up adsp speedup handlers */
-	install_mem_read16_handler(hdcpu_adsp, ADSP_DATA_ADDR_RANGE(0x1fff, 0x1fff), hdadsp_speedup_r);
-	install_mem_read16_handler(hdcpu_adsp, ADSP_DATA_ADDR_RANGE(0x1f9a, 0x1f9a), hdds3_speedup_r);
-	hdds3_speedup_addr = (data16_t *)(memory_region(REGION_CPU1 + hdcpu_adsp) + ADSP2100_DATA_OFFSET) + 0x1f9a;
+	memory_install_read16_handler(hdcpu_adsp, ADDRESS_SPACE_DATA, 0x1fff, 0x1fff, 0, 0, hdadsp_speedup_r);
+	memory_install_read16_handler(hdcpu_adsp, ADDRESS_SPACE_DATA, 0x1f9a, 0x1f9a, 0, 0, hdds3_speedup_r);
+	hdds3_speedup_addr = hdadsp_data_memory + 0x1f9a;
 	hdds3_speedup_pc = 0x2d9;
 	hdds3_transfer_pc = 0X407da;
 }

@@ -41,39 +41,22 @@ WRITE16_HANDLER( denjin_paletteram16_xBBBBBGGGGGRRRRR_word_w )
 }
 
 
-static MEMORY_READ16_START( denjinmk_readmem )
-    { 0x000000, 0x0fffff, MRA16_ROM },
-	{ 0x100000, 0x1003ff, MRA16_RAM },
-	{ 0x100400, 0x1007ff, denjinmk_mcu_r },
-	{ 0x100800, 0x100fff, MRA16_RAM },
-	{ 0x101000, 0x1017ff, MRA16_RAM },
-	{ 0x101800, 0x101fff, MRA16_RAM },
-	{ 0x102000, 0x1027ff, MRA16_RAM },
-	{ 0x102800, 0x103fff, MRA16_RAM },
-	{ 0x104000, 0x104fff, MRA16_RAM },
-	{ 0x105000, 0x105fff, MRA16_RAM },
-	{ 0x106000, 0x107fff, MRA16_RAM },
-	{ 0x108000, 0x11dfff, MRA16_RAM },
-	{ 0x11e000, 0x11efff, MRA16_RAM },
-	{ 0x11f000, 0x11ffff, MRA16_RAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( denjinmk_writemem )
-    { 0x000000, 0x0fffff, MWA16_ROM },
-	{ 0x100000, 0x1003ff, MWA16_RAM },
-	{ 0x100400, 0x1007ff, denjinmk_mcu_w, &cop_mcu_ram },  /* COP mcu */
-	{ 0x100800, 0x100fff, MWA16_RAM },
-	{ 0x101000, 0x1017ff, denjinmk_background_w, &denjinmk_back_data },
-	{ 0x101800, 0x101fff, denjinmk_foreground_w, &denjinmk_fore_data },
-	{ 0x102000, 0x1027ff, denjinmk_midground_w, &denjinmk_mid_data },
-	{ 0x102800, 0x103fff, denjinmk_text_w, &denjinmk_textram },
-    { 0x104000, 0x104fff, denjin_paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 },
-	{ 0x105000, 0x105fff, MWA16_RAM, &spriteram16, &spriteram_size },
-	{ 0x106000, 0x107fff, MWA16_RAM },
-	{ 0x108000, 0x11dfff, MWA16_RAM },
-	{ 0x11e000, 0x11efff, MWA16_RAM },
-	{ 0x11f000, 0x11ffff, MWA16_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( denjinmk_map, ADDRESS_SPACE_PROGRAM, 16 )
+    AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+    AM_RANGE(0x100000, 0x1003ff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+    AM_RANGE(0x100400, 0x1007ff) AM_READWRITE(denjinmk_mcu_r, denjinmk_mcu_w) AM_BASE(&cop_mcu_ram)	/* COP mcu */
+    AM_RANGE(0x100800, 0x100fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+    AM_RANGE(0x101000, 0x1017ff) AM_READWRITE(MRA16_RAM, denjinmk_background_w) AM_BASE(&denjinmk_back_data)
+    AM_RANGE(0x101800, 0x101fff) AM_READWRITE(MRA16_RAM, denjinmk_foreground_w) AM_BASE(&denjinmk_fore_data)
+    AM_RANGE(0x102000, 0x1027ff) AM_READWRITE(MRA16_RAM, denjinmk_midground_w) AM_BASE(&denjinmk_mid_data)
+    AM_RANGE(0x102800, 0x103fff) AM_READWRITE(MRA16_RAM, denjinmk_text_w) AM_BASE(&denjinmk_textram)
+    AM_RANGE(0x104000, 0x104fff) AM_READWRITE(MRA16_RAM, denjin_paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)
+    AM_RANGE(0x105000, 0x105fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)
+    AM_RANGE(0x106000, 0x107fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+    AM_RANGE(0x108000, 0x11dfff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+    AM_RANGE(0x11e000, 0x11efff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+    AM_RANGE(0x11f000, 0x11ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+ADDRESS_MAP_END
 
 
 /*****************************************************************************/
@@ -256,7 +239,7 @@ static MACHINE_DRIVER_START( denjinmk )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 10000000)
-    MDRV_CPU_MEMORY(denjinmk_readmem,denjinmk_writemem)
+    MDRV_CPU_PROGRAM_MAP(denjinmk_map, 0)
 	MDRV_CPU_VBLANK_INT(irq4_line_hold,1)
 
 	SEIBU2_SOUND_SYSTEM_CPU(14318180/4)

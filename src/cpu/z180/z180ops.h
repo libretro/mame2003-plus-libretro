@@ -24,7 +24,7 @@
  ***************************************************************/
 #define IN(port)												\
 	(((port ^ IO_IOCR) & 0xffc0) == 0) ?						\
-		z180_readcontrol(port) : cpu_readport16(port)
+		z180_readcontrol(port) : io_read_byte_8(port)
 
 /***************************************************************
  * Output a byte to given I/O port
@@ -32,7 +32,7 @@
 #define OUT(port,value) 										\
 	if (((port ^ IO_IOCR) & 0xffc0) == 0)						\
 		z180_writecontrol(port,value);							\
-	else cpu_writeport16(port,value)
+	else io_write_byte_8(port,value)
 
 /***************************************************************
  * MMU calculate the memory managemant lookup table
@@ -43,7 +43,7 @@
  * If the 4 bits are also greater or equal to the common base,
  * the common base register is used to specify the offset.
  ***************************************************************/
-static INLINE void z180_mmu( void )
+INLINE void z180_mmu( void )
 {
 	offs_t addr, page, bb, cb;
 	bb = IO_CBAR & 15;
@@ -68,7 +68,7 @@ static INLINE void z180_mmu( void )
 /***************************************************************
  * Read a byte from given memory location
  ***************************************************************/
-#define RM(addr)	cpu_readmem20(MMU_REMAP_ADDR(addr))
+#define RM(addr)	program_read_byte_8(MMU_REMAP_ADDR(addr))
 data8_t cpu_readmemz180(offs_t offset)
 {
 	return RM(offset);
@@ -77,7 +77,7 @@ data8_t cpu_readmemz180(offs_t offset)
 /***************************************************************
  * Write a byte to given memory location
  ***************************************************************/
-#define WM(addr,value) cpu_writemem20(MMU_REMAP_ADDR(addr),value)
+#define WM(addr,value) program_write_byte_8(MMU_REMAP_ADDR(addr),value)
 void cpu_writememz180(offs_t offset, data8_t data)
 {
 	WM(offset, data);
@@ -86,7 +86,7 @@ void cpu_writememz180(offs_t offset, data8_t data)
 /***************************************************************
  * Read a word from given memory location
  ***************************************************************/
-static INLINE void RM16( offs_t addr, PAIR *r )
+INLINE void RM16( offs_t addr, PAIR *r )
 {
 	r->b.l = RM(addr);
 	r->b.h = RM(addr+1);
@@ -95,7 +95,7 @@ static INLINE void RM16( offs_t addr, PAIR *r )
 /***************************************************************
  * Write a word to given memory location
  ***************************************************************/
-static INLINE void WM16( offs_t addr, PAIR *r )
+INLINE void WM16( offs_t addr, PAIR *r )
 {
 	WM(addr,r->b.l);
 	WM(addr+1,r->b.h);
@@ -106,7 +106,7 @@ static INLINE void WM16( offs_t addr, PAIR *r )
  * reading opcodes. In case of system with memory mapped I/O,
  * this function can be used to greatly speed up emulation
  ***************************************************************/
-static INLINE UINT8 ROP(void)
+INLINE UINT8 ROP(void)
 {
 	offs_t addr = _PCD;
 	_PC++;
@@ -119,14 +119,14 @@ static INLINE UINT8 ROP(void)
  * support systems that use different encoding mechanisms for
  * opcodes and opcode arguments
  ***************************************************************/
-static INLINE UINT8 ARG(void)
+INLINE UINT8 ARG(void)
 {
 	offs_t addr = _PCD;
 	_PC++;
 	return cpu_readop_arg(MMU_REMAP_ADDR(addr));
 }
 
-static INLINE UINT32 ARG16(void)
+INLINE UINT32 ARG16(void)
 {
 	offs_t addr = _PCD;
 	_PC += 2;
@@ -136,7 +136,7 @@ static INLINE UINT32 ARG16(void)
 /****************************************************************************
  * Change program counter - MMU lookup
  ****************************************************************************/
-#define z180_change_pc(addr) change_pc20(MMU_REMAP_ADDR(addr))
+#define z180_change_pc(addr) change_pc(MMU_REMAP_ADDR(addr))
 void cpu_setOPbasez180(int pc)
 {
 	z180_change_pc(pc);
@@ -311,7 +311,7 @@ void cpu_setOPbasez180(int pc)
  * RETN
  ***************************************************************/
 #define RETN	{												\
-	log_cb(RETRO_LOG_DEBUG, LOGPRE "Z180 #%d RETN IFF1:%d IFF2:%d\n", cpu_getactivecpu(), _IFF1, _IFF2); \
+	LOG(("Z180 #%d RETN IFF1:%d IFF2:%d\n", cpu_getactivecpu(), _IFF1, _IFF2)); \
 	POP(PC);													\
 	z180_change_pc(_PCD);										\
 	if( _IFF1 == 0 && _IFF2 == 1 )								\
@@ -320,20 +320,20 @@ void cpu_setOPbasez180(int pc)
 		if( Z180.irq_state[0] != CLEAR_LINE ||					\
 			Z180.request_irq >= 0 ) 							\
 		{														\
-			log_cb(RETRO_LOG_DEBUG, LOGPRE "Z180 #%d RETN takes INT0\n",                  \
-				cpu_getactivecpu());							\
+			LOG(("Z180 #%d RETN takes INT0\n",                  \
+				cpu_getactivecpu()));							\
 			take_interrupt(Z180_INT0);							\
 		}														\
 		else if( Z180.irq_state[1] != CLEAR_LINE )				\
 		{														\
-			log_cb(RETRO_LOG_DEBUG, LOGPRE "Z180 #%d RETN takes INT1\n",                  \
-				cpu_getactivecpu());							\
+			LOG(("Z180 #%d RETN takes INT1\n",                  \
+				cpu_getactivecpu()));							\
 			take_interrupt(Z180_INT1);							\
 		}														\
 		else if( Z180.irq_state[2] != CLEAR_LINE )				\
 		{														\
-			log_cb(RETRO_LOG_DEBUG, LOGPRE "Z180 #%d RETN takes INT2\n",                  \
-				cpu_getactivecpu());							\
+			LOG(("Z180 #%d RETN takes INT2\n",                  \
+				cpu_getactivecpu()));							\
 			take_interrupt(Z180_INT2);							\
 		}														\
 	}															\
@@ -351,8 +351,8 @@ void cpu_setOPbasez180(int pc)
 /*	_IFF1 = _IFF2;	*/											\
 	if( device >= 0 )											\
 	{															\
-		log_cb(RETRO_LOG_DEBUG, LOGPRE "Z180 #%d RETI device %d: $%02x\n",                \
-			cpu_getactivecpu(), device, Z180.irq[device].irq_param); \
+		LOG(("Z180 #%d RETI device %d: $%02x\n",                \
+			cpu_getactivecpu(), device, Z180.irq[device].irq_param)); \
 		Z180.irq[device].interrupt_reti(Z180.irq[device].irq_param); \
 	}															\
 }
@@ -399,7 +399,7 @@ void cpu_setOPbasez180(int pc)
 /***************************************************************
  * INC	r8
  ***************************************************************/
-static INLINE UINT8 INC(UINT8 value)
+INLINE UINT8 INC(UINT8 value)
 {
 	UINT8 res = value + 1;
 	_F = (_F & CF) | SZHV_inc[res];
@@ -409,7 +409,7 @@ static INLINE UINT8 INC(UINT8 value)
 /***************************************************************
  * DEC	r8
  ***************************************************************/
-static INLINE UINT8 DEC(UINT8 value)
+INLINE UINT8 DEC(UINT8 value)
 {
 	UINT8 res = value - 1;
 	_F = (_F & CF) | SZHV_dec[res];
@@ -735,7 +735,7 @@ static INLINE UINT8 DEC(UINT8 value)
 /***************************************************************
  * RLC	r8
  ***************************************************************/
-static INLINE UINT8 RLC(UINT8 value)
+INLINE UINT8 RLC(UINT8 value)
 {
 	unsigned res = value;
 	unsigned c = (res & 0x80) ? CF : 0;
@@ -747,7 +747,7 @@ static INLINE UINT8 RLC(UINT8 value)
 /***************************************************************
  * RRC	r8
  ***************************************************************/
-static INLINE UINT8 RRC(UINT8 value)
+INLINE UINT8 RRC(UINT8 value)
 {
 	unsigned res = value;
 	unsigned c = (res & 0x01) ? CF : 0;
@@ -759,7 +759,7 @@ static INLINE UINT8 RRC(UINT8 value)
 /***************************************************************
  * RL	r8
  ***************************************************************/
-static INLINE UINT8 RL(UINT8 value)
+INLINE UINT8 RL(UINT8 value)
 {
 	unsigned res = value;
 	unsigned c = (res & 0x80) ? CF : 0;
@@ -771,7 +771,7 @@ static INLINE UINT8 RL(UINT8 value)
 /***************************************************************
  * RR	r8
  ***************************************************************/
-static INLINE UINT8 RR(UINT8 value)
+INLINE UINT8 RR(UINT8 value)
 {
 	unsigned res = value;
 	unsigned c = (res & 0x01) ? CF : 0;
@@ -783,7 +783,7 @@ static INLINE UINT8 RR(UINT8 value)
 /***************************************************************
  * SLA	r8
  ***************************************************************/
-static INLINE UINT8 SLA(UINT8 value)
+INLINE UINT8 SLA(UINT8 value)
 {
 	unsigned res = value;
 	unsigned c = (res & 0x80) ? CF : 0;
@@ -795,7 +795,7 @@ static INLINE UINT8 SLA(UINT8 value)
 /***************************************************************
  * SRA	r8
  ***************************************************************/
-static INLINE UINT8 SRA(UINT8 value)
+INLINE UINT8 SRA(UINT8 value)
 {
 	unsigned res = value;
 	unsigned c = (res & 0x01) ? CF : 0;
@@ -807,7 +807,7 @@ static INLINE UINT8 SRA(UINT8 value)
 /***************************************************************
  * SLL	r8
  ***************************************************************/
-static INLINE UINT8 SLL(UINT8 value)
+INLINE UINT8 SLL(UINT8 value)
 {
 	unsigned res = value;
 	unsigned c = (res & 0x80) ? CF : 0;
@@ -819,7 +819,7 @@ static INLINE UINT8 SLL(UINT8 value)
 /***************************************************************
  * SRL	r8
  ***************************************************************/
-static INLINE UINT8 SRL(UINT8 value)
+INLINE UINT8 SRL(UINT8 value)
 {
 	unsigned res = value;
 	unsigned c = (res & 0x01) ? CF : 0;
@@ -848,7 +848,7 @@ static INLINE UINT8 SRL(UINT8 value)
 /***************************************************************
  * RES	bit,r8
  ***************************************************************/
-static INLINE UINT8 RES(UINT8 bit, UINT8 value)
+INLINE UINT8 RES(UINT8 bit, UINT8 value)
 {
 	return value & ~(1<<bit);
 }
@@ -856,7 +856,7 @@ static INLINE UINT8 RES(UINT8 bit, UINT8 value)
 /***************************************************************
  * SET	bit,r8
  ***************************************************************/
-static INLINE UINT8 SET(UINT8 bit, UINT8 value)
+INLINE UINT8 SET(UINT8 bit, UINT8 value)
 {
 	return value | (1<<bit);
 }
@@ -1165,8 +1165,8 @@ static INLINE UINT8 SET(UINT8 bit, UINT8 value)
 		_R++;													\
 		while( cpu_readop(_PCD) == 0xfb ) /* more EIs? */		\
 		{														\
-			log_cb(RETRO_LOG_DEBUG, LOGPRE "Z180 #%d multiple EI opcodes at %04X\n",      \
-				cpu_getactivecpu(), _PC);						\
+			LOG(("Z180 #%d multiple EI opcodes at %04X\n",      \
+				cpu_getactivecpu(), _PC));						\
 			CC(op,0xfb);										\
 			_PPC =_PCD; 										\
 			CALL_MAME_DEBUG;									\
@@ -1179,7 +1179,7 @@ static INLINE UINT8 SET(UINT8 bit, UINT8 value)
 			after_EI = 1;	/* avoid cycle skip hacks */		\
 			EXEC(op,ROP()); 									\
 			after_EI = 0;										\
-			log_cb(RETRO_LOG_DEBUG, LOGPRE "Z180 #%d EI takes INT0\n", cpu_getactivecpu()); \
+			LOG(("Z180 #%d EI takes INT0\n", cpu_getactivecpu())); \
 			take_interrupt(Z180_INT0);							\
 		}														\
 		else if( Z180.irq_state[1] != CLEAR_LINE )				\
@@ -1187,7 +1187,7 @@ static INLINE UINT8 SET(UINT8 bit, UINT8 value)
 			after_EI = 1;	/* avoid cycle skip hacks */		\
 			EXEC(op,ROP()); 									\
 			after_EI = 0;										\
-			log_cb(RETRO_LOG_DEBUG, LOGPRE "Z180 #%d EI takes INT1\n", cpu_getactivecpu()); \
+			LOG(("Z180 #%d EI takes INT1\n", cpu_getactivecpu())); \
 			take_interrupt(Z180_INT1);							\
 		}														\
 		else if( Z180.irq_state[2] != CLEAR_LINE )				\
@@ -1195,7 +1195,7 @@ static INLINE UINT8 SET(UINT8 bit, UINT8 value)
 			after_EI = 1;	/* avoid cycle skip hacks */		\
 			EXEC(op,ROP()); 									\
 			after_EI = 0;										\
-			log_cb(RETRO_LOG_DEBUG, LOGPRE "Z180 #%d EI takes INT2\n", cpu_getactivecpu()); \
+			LOG(("Z180 #%d EI takes INT2\n", cpu_getactivecpu())); \
 			take_interrupt(Z180_INT2);							\
 		} else EXEC(op,ROP());									\
 	} else _IFF2 = 1;											\
@@ -1265,3 +1265,4 @@ static INLINE UINT8 SET(UINT8 bit, UINT8 value)
 	z180_icount = 0;											\
 	_HALT = 2;													\
 }
+

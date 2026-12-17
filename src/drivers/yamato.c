@@ -64,8 +64,8 @@ extern UINT8 *toprollr_videoram2;
 extern UINT8 *toprollr_videoram3;
 extern UINT8 *toprollr_videoram4;
 
-WRITE_HANDLER( cclimber_colorram_w );
-WRITE_HANDLER( cclimber_bigsprite_videoram_w );
+WRITE8_HANDLER( cclimber_colorram_w );
+WRITE8_HANDLER( cclimber_bigsprite_videoram_w );
 PALETTE_INIT( cclimber );
 VIDEO_UPDATE( yamato );
 VIDEO_START( toprollr );
@@ -73,9 +73,9 @@ VIDEO_UPDATE( toprollr );
 
 extern struct AY8910interface cclimber_ay8910_interface;
 extern struct CustomSound_interface cclimber_custom_interface;
-WRITE_HANDLER( cclimber_sample_trigger_w );
-WRITE_HANDLER( cclimber_sample_rate_w );
-WRITE_HANDLER( cclimber_sample_volume_w );
+WRITE8_HANDLER( cclimber_sample_trigger_w );
+WRITE8_HANDLER( cclimber_sample_rate_w );
+WRITE8_HANDLER( cclimber_sample_volume_w );
 
 
 PALETTE_INIT( yamato )
@@ -207,103 +207,89 @@ PALETTE_INIT( toprollr )
 
 static int p0,p1;
 
-static WRITE_HANDLER( p0_w )
+static WRITE8_HANDLER( p0_w )
 {
 	p0 = data;
 }
-static WRITE_HANDLER( p1_w )
+static WRITE8_HANDLER( p1_w )
 {
 	p1 = data;
 }
-static READ_HANDLER( p0_r )
+static READ8_HANDLER( p0_r )
 {
 	return p0;
 }
-static READ_HANDLER( p1_r )
+static READ8_HANDLER( p1_r )
 {
 	return p1;
 }
 
-static WRITE_HANDLER( flip_screen_x_w )
+static WRITE8_HANDLER( flip_screen_x_w )
 {
 	flip_screen_x_set(data);
 }
 
-static WRITE_HANDLER( flip_screen_y_w )
+static WRITE8_HANDLER( flip_screen_y_w )
 {
 	flip_screen_y_set(data);
 }
 
 
-static MEMORY_READ_START( yamato_readmem )
-	{ 0x0000, 0x5fff, MRA_ROM },
-	{ 0x6000, 0x6fff, MRA_RAM },
-	{ 0x7000, 0x7fff, MRA_ROM },
-	{ 0x8800, 0x8bff, MRA_RAM },
-	{ 0x9000, 0x93ff, MRA_RAM },	/* video RAM */
-	{ 0x9800, 0x9bff, MRA_RAM },	/* column scroll registers */
-	{ 0x9c00, 0x9fff, MRA_RAM },	/* color RAM */
-	{ 0xa000, 0xa000, input_port_0_r },     /* IN0 */
-	{ 0xa800, 0xa800, input_port_1_r },     /* IN1 */
-	{ 0xb000, 0xb000, input_port_2_r },     /* DSW */
-	{ 0xb800, 0xb800, input_port_3_r },     /* IN2 */
-	{ 0xba00, 0xba00, input_port_4_r },     /* IN3 (maybe a mirror of b800) */
-MEMORY_END
-
-static MEMORY_WRITE_START( yamato_writemem )
-	{ 0x0000, 0x5fff, MWA_ROM },
-	{ 0x6000, 0x6fff, MWA_RAM },
-	{ 0x7000, 0x7fff, MWA_ROM },
-	{ 0x8800, 0x88ff, cclimber_bigsprite_videoram_w, &cclimber_bsvideoram, &cclimber_bsvideoram_size },
-	{ 0x8900, 0x8bff, MWA_RAM },  /* not used, but initialized */
-	{ 0x9000, 0x93ff, videoram_w, &videoram, &videoram_size },
+static ADDRESS_MAP_START( yamato_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x5fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x6000, 0x6fff) AM_RAM
+	AM_RANGE(0x7000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8800, 0x8bff) AM_READ(MRA8_RAM)
+	AM_RANGE(0x8800, 0x88ff) AM_WRITE(cclimber_bigsprite_videoram_w) AM_BASE(&cclimber_bsvideoram) AM_SIZE(&cclimber_bsvideoram_size)
+	AM_RANGE(0x8900, 0x8bff) AM_WRITE(MWA8_RAM)  /* not used, but initialized */
+	AM_RANGE(0x9000, 0x93ff) AM_READWRITE(MRA8_RAM, videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)	/* video RAM */
 /*{ 0x9400, 0x97ff, videoram_w },  // mirror address, used by Crazy Climber to draw windows /*/
 	/* 9800-9bff and 9c00-9fff share the same RAM, interleaved */
 	/* (9800-981f for scroll, 9c20-9c3f for color RAM, and so on) */
-	{ 0x9800, 0x981f, MWA_RAM, &cclimber_column_scroll },
-	{ 0x9880, 0x989f, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0x98dc, 0x98df, MWA_RAM, &cclimber_bigspriteram },
-	{ 0x9800, 0x9bff, MWA_RAM },  /* not used, but initialized */
-	{ 0x9c00, 0x9fff, cclimber_colorram_w, &colorram },
-	{ 0xa000, 0xa000, interrupt_enable_w },
-	{ 0xa001, 0xa001, flip_screen_x_w },
-	{ 0xa002, 0xa002, flip_screen_y_w },
+	AM_RANGE(0x9800, 0x981f) AM_WRITE(MWA8_RAM) AM_BASE(&cclimber_column_scroll)
+	AM_RANGE(0x9880, 0x989f) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x98dc, 0x98df) AM_WRITE(MWA8_RAM) AM_BASE(&cclimber_bigspriteram)
+	AM_RANGE(0x9800, 0x9bff) AM_RAM	/* column scroll registers */ /* not used, but initialized */
+	AM_RANGE(0x9c00, 0x9fff) AM_READWRITE(MRA8_RAM, cclimber_colorram_w) AM_BASE(&colorram)	/* color RAM */
+	AM_RANGE(0xa000, 0xa000) AM_READWRITE(input_port_0_r, interrupt_enable_w)	/* IN0 */
+	AM_RANGE(0xa001, 0xa001) AM_WRITE(flip_screen_x_w)
+	AM_RANGE(0xa002, 0xa002) AM_WRITE(flip_screen_y_w)
+	AM_RANGE(0xa800, 0xa800) AM_READ(input_port_1_r)     /* IN1 */
+	AM_RANGE(0xb000, 0xb000) AM_READ(input_port_2_r)     /* DSW */
+	AM_RANGE(0xb800, 0xb800) AM_READ(input_port_3_r)     /* IN2 */
+	AM_RANGE(0xba00, 0xba00) AM_READ(input_port_4_r)     /* IN3 (maybe a mirror of b800) */
 /*{ 0xa004, 0xa004, cclimber_sample_trigger_w },*/
 /*{ 0xa800, 0xa800, cclimber_sample_rate_w },*/
 /*{ 0xb000, 0xb000, cclimber_sample_volume_w },*/
-MEMORY_END
+	AM_RANGE(0xa003, 0xffff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static PORT_WRITE_START( yamato_writeport )
-	{ 0x00, 0x00, p0_w },	/* ??? */
-	{ 0x01, 0x01, p1_w },	/* ??? */
-PORT_END
+static ADDRESS_MAP_START( yamato_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_WRITE(p0_w)	/* ??? */
+	AM_RANGE(0x01, 0x01) AM_WRITE(p1_w)	/* ??? */
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( yamato_sound_readmem )
-	{ 0x0000, 0x07ff, MRA_ROM },
-	{ 0x5000, 0x53ff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( yamato_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x07ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x5000, 0x53ff) AM_RAM
+	AM_RANGE(0x5400, 0xffff) AM_ROM
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( yamato_sound_writemem )
-	{ 0x0000, 0x07ff, MWA_ROM },
-	{ 0x5000, 0x53ff, MWA_RAM },
-MEMORY_END
-
-static PORT_READ_START( yamato_sound_readport )
-	{ 0x04, 0x04, p0_r },	/* ??? */
-	{ 0x08, 0x08, p1_r },	/* ??? */
-PORT_END
-
-static PORT_WRITE_START( yamato_sound_writeport )
-	{ 0x00, 0x00, AY8910_control_port_0_w },
-	{ 0x01, 0x01, AY8910_write_port_0_w },
-	{ 0x02, 0x02, AY8910_control_port_1_w },
-	{ 0x03, 0x03, AY8910_write_port_1_w },
-PORT_END
+static ADDRESS_MAP_START( yamato_sound_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x01, 0x01) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x02, 0x02) AM_WRITE(AY8910_control_port_1_w)
+	AM_RANGE(0x03, 0x03) AM_WRITE(AY8910_write_port_1_w)
+	AM_RANGE(0x04, 0x04) AM_READ(p0_r)	/* ??? */
+	AM_RANGE(0x08, 0x08) AM_READ(p1_r)	/* ??? */
+ADDRESS_MAP_END
 
 /* Top Roller */
 static int jaleco_rombank=0;
 extern UINT8 *top_decrypted_opcodes;
-static WRITE_HANDLER(rombank_w)
+static WRITE8_HANDLER(rombank_w)
 {
 	UINT8 *bank_rom = memory_region(REGION_USER1);
 	jaleco_rombank&=~(1<<offset);
@@ -319,52 +305,35 @@ static WRITE_HANDLER(rombank_w)
 
 
 
-static MEMORY_READ_START( tr_readmem )
-    { 0x0000, 0x5fff, MRA_ROM },
-	{ 0x6000, 0x6bff, MRA_RAM },
-	{ 0x8c00, 0x8fff, MRA_RAM },
-	{ 0x9000, 0x93ff, MRA_RAM },
-	{ 0x9400, 0x97ff, MRA_RAM },
-	{ 0x9800, 0x987f, MRA_RAM }, /* unused ? */
-	{ 0x9880, 0x995f, MRA_RAM },
-	{ 0x99dc, 0x99df, MRA_RAM },
-	{ 0x9c00, 0x9fff, MRA_RAM },
-	{ 0xa000, 0xa000, input_port_0_r },  /* IN0 */
-	{ 0xa800, 0xa800, input_port_1_r },  /* IN1 */
-	{ 0xb000, 0xb000, input_port_2_r },  /* DSW */
-	{ 0xb800, 0xb800, input_port_3_r },  /* IN2 */
-	{ 0xc000, 0xffff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( tr_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x5fff) AM_READ(MRA8_ROM)
+    AM_RANGE(0x6000, 0x6bff) AM_RAM
+	AM_RANGE(0x8800, 0x88ff) AM_WRITE(cclimber_bigsprite_videoram_w) AM_BASE(&cclimber_bsvideoram) AM_SIZE(&cclimber_bsvideoram_size)
+    AM_RANGE(0x8c00, 0x8fff) AM_RAM AM_BASE(&toprollr_videoram3)
+    AM_RANGE(0x9000, 0x93ff) AM_RAM AM_BASE(&videoram)
+    AM_RANGE(0x9400, 0x97ff) AM_RAM AM_BASE(&toprollr_videoram4)
+    AM_RANGE(0x9800, 0x987f) AM_RAM	/* unused ? */
+    AM_RANGE(0x9880, 0x995f) AM_RAM AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+    AM_RANGE(0x99dc, 0x99df) AM_RAM AM_BASE(&cclimber_bigspriteram)
+    AM_RANGE(0x9c00, 0x9fff) AM_RAM AM_BASE(&toprollr_videoram2)
+    AM_RANGE(0xa000, 0xa000) AM_READWRITE(input_port_0_r, interrupt_enable_w)	/* IN0 */
+	AM_RANGE(0xa001, 0xa001) AM_WRITE(flip_screen_x_w)
+	AM_RANGE(0xa002, 0xa002) AM_WRITE(flip_screen_y_w)
+    AM_RANGE(0xa004, 0xa004) AM_WRITE(cclimber_sample_trigger_w)
+	AM_RANGE(0xa005, 0xa006) AM_WRITE(rombank_w)
+    AM_RANGE(0xa800, 0xa800) AM_READWRITE(input_port_1_r, cclimber_sample_rate_w)	/* IN1 */
+    AM_RANGE(0xb000, 0xb000) AM_READWRITE(input_port_2_r, cclimber_sample_volume_w)	/* DSW */
+	AM_RANGE(0xb800, 0xb800) AM_READ(input_port_3_r)  /* IN2 */
+    AM_RANGE(0xc000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+    AM_RANGE(0x9960, 0x99db) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( tr_writemem )
-    { 0x6000, 0x6bff, MWA_RAM },
-	{ 0x8800, 0x88ff, cclimber_bigsprite_videoram_w, &cclimber_bsvideoram, &cclimber_bsvideoram_size },
-	{ 0x8c00, 0x8fff, MWA_RAM, &toprollr_videoram3 },
-	{ 0x9000, 0x93ff, MWA_RAM, &videoram },
-	{ 0x9400, 0x97ff, MWA_RAM, &toprollr_videoram4 },
-	{ 0x9800, 0x987f, MWA_RAM }, /* unused ? */
-	{ 0x9880, 0x995f, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0x99dc, 0x99df, MWA_RAM, &cclimber_bigspriteram },
-	{ 0x9c00, 0x9fff, MWA_RAM, &toprollr_videoram2 },
-	{ 0xa000, 0xa000, interrupt_enable_w },
-	{ 0xa001, 0xa001, flip_screen_x_w },
-	{ 0xa002, 0xa002, flip_screen_y_w },
-    { 0xa004, 0xa004, cclimber_sample_trigger_w },
-	{ 0xa005, 0xa006, rombank_w },
-	{ 0xa800, 0xa800, cclimber_sample_rate_w },
-	{ 0xb000, 0xb000, cclimber_sample_volume_w }, 
-	{ 0xc000, 0xffff, MWA_ROM },
-MEMORY_END
-
-static PORT_READ_START( tr_readport )
-    { 0x0d, 0x0d, MRA_NOP },
-PORT_END
-
-static PORT_WRITE_START( tr_writeport )
-    { 0x08, 0x08, AY8910_control_port_0_w },
-	{ 0x09, 0x09, AY8910_write_port_0_w },
-	{ 0x0d, 0x0d, MWA_NOP },
-PORT_END
+static ADDRESS_MAP_START( tr_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+    AM_RANGE(0x08, 0x08) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x09, 0x09) AM_WRITE(AY8910_write_port_0_w)
+    AM_RANGE(0x0d, 0x0d) AM_NOP
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( yamato )
@@ -579,14 +548,14 @@ static MACHINE_DRIVER_START( yamato )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 3072000)	/* 3.072 MHz ? */
-	MDRV_CPU_MEMORY(yamato_readmem,yamato_writemem)
-	MDRV_CPU_PORTS(0,yamato_writeport)
+	MDRV_CPU_PROGRAM_MAP(yamato_map, 0)
+	MDRV_CPU_IO_MAP(yamato_portmap, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,1)
 
 	MDRV_CPU_ADD(Z80, 3072000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 3.072 MHz ? */
-	MDRV_CPU_MEMORY(yamato_sound_readmem,yamato_sound_writemem)
-	MDRV_CPU_PORTS(yamato_sound_readport,yamato_sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(yamato_sound_map, 0)
+	MDRV_CPU_IO_MAP(yamato_sound_portmap, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -611,8 +580,8 @@ static MACHINE_DRIVER_START( toprollr )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 3072000)
-	MDRV_CPU_MEMORY(tr_readmem,tr_writemem)
-	MDRV_CPU_PORTS(tr_readport,tr_writeport)
+	MDRV_CPU_PROGRAM_MAP(tr_map, 0)
+	MDRV_CPU_IO_MAP(tr_portmap, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,1)
 
 	MDRV_FRAMES_PER_SECOND(60)

@@ -7,6 +7,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 static int spritectrl[3];
@@ -57,7 +58,7 @@ PALETTE_INIT( crbaloon )
 	}
 }
 
-WRITE_HANDLER( crbaloon_videoram_w )
+WRITE8_HANDLER( crbaloon_videoram_w )
 {
 	if (videoram[offset] != data)
 	{
@@ -66,7 +67,7 @@ WRITE_HANDLER( crbaloon_videoram_w )
 	}
 }
 
-WRITE_HANDLER( crbaloon_colorram_w )
+WRITE8_HANDLER( crbaloon_colorram_w )
 {
 	if (colorram[offset] != data)
 	{
@@ -75,12 +76,12 @@ WRITE_HANDLER( crbaloon_colorram_w )
 	}
 }
 
-WRITE_HANDLER( crbaloon_spritectrl_w )
+WRITE8_HANDLER( crbaloon_spritectrl_w )
 {
 	spritectrl[offset] = data;
 }
 
-WRITE_HANDLER( crbaloon_flipscreen_w )
+WRITE8_HANDLER( crbaloon_flipscreen_w )
 {
 	if (flip_screen != (data & 0x01))
 	{
@@ -107,6 +108,9 @@ VIDEO_START( crbaloon )
 
 	if ((tmpbitmap = auto_bitmap_alloc(Machine->drv->screen_width,Machine->drv->screen_height)) == 0)
 		return 1;
+
+	state_save_register_INT32("crbaloon", 0, "spritectrl", (INT32 *)spritectrl, 3);
+	state_save_register_int("crbaloon", 0, "collision", &crbaloon_collision);
 
 	return 0;
 }

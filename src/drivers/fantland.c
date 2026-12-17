@@ -34,13 +34,14 @@ Notes:
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 VIDEO_UPDATE( fantland );
 VIDEO_UPDATE( borntofi );
 
-static READ_HANDLER( wheelrun_dial_0_r );
-static READ_HANDLER( wheelrun_dial_1_r );
+static READ8_HANDLER( wheelrun_dial_0_r );
+static READ8_HANDLER( wheelrun_dial_1_r );
 
 /***************************************************************************
 
@@ -50,7 +51,7 @@ static READ_HANDLER( wheelrun_dial_1_r );
 
 static data8_t fantland_nmi_enable;
 
-static WRITE_HANDLER( fantland_nmi_enable_w )
+static WRITE8_HANDLER( fantland_nmi_enable_w )
 {
 	fantland_nmi_enable = data;
 /*	if ((fantland_nmi_enable != 0) && (fantland_nmi_enable != 8))*/
@@ -58,76 +59,53 @@ static WRITE_HANDLER( fantland_nmi_enable_w )
 }
 
 
-static WRITE_HANDLER( fantland_soundlatch_w )
+static WRITE8_HANDLER( fantland_soundlatch_w )
 {
 	soundlatch_w(0,data);
-	cpu_set_nmi_line(1,PULSE_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_NMI, PULSE_LINE);
 }
 
 /***************************************************************************
 								Fantasy Land
 ***************************************************************************/
 
-static MEMORY_READ_START( fantland_readmem )
-	{ 0x00000, 0x07fff, MRA_RAM			},
-	{ 0x08000, 0x7ffff, MRA_ROM			},
-	{ 0xa2000, 0xa21ff, MRA_RAM			},	/* not actually read*/
-	{ 0xa3000, 0xa3000, input_port_0_r	},
-	{ 0xa3001, 0xa3001, input_port_1_r	},
-	{ 0xa3002, 0xa3002, input_port_2_r	},
-	{ 0xa3003, 0xa3003, input_port_3_r	},
-	{ 0xa4000, 0xa67ff, MRA_RAM			},	/* not actually read*/
-	{ 0xc0000, 0xc03ff, MRA_RAM			},	/* ""*/
-	{ 0xe0000, 0xfffff, MRA_ROM			},
-MEMORY_END
-
-static MEMORY_WRITE_START( fantland_writemem )
-	{ 0x00000, 0x07fff, MWA_RAM					},
-	{ 0x08000, 0x7ffff, MWA_ROM					},
-	{ 0xa2000, 0xa21ff, paletteram_xRRRRRGGGGGBBBBB_w, &paletteram	},
-	{ 0xa3000, 0xa3000, fantland_nmi_enable_w	},
-	{ 0xa3002, 0xa3002, fantland_soundlatch_w	},
-	{ 0xa4000, 0xa67ff, MWA_RAM, &spriteram		},
-	{ 0xc0000, 0xc03ff, MWA_RAM, &spriteram_2	},
-	{ 0xe0000, 0xfffff, MWA_ROM					},
-MEMORY_END
+static ADDRESS_MAP_START( fantland_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x00000, 0x07fff) AM_RAM
+	AM_RANGE(0x08000, 0x7ffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xa2000, 0xa21ff) AM_READWRITE(MRA8_RAM, paletteram_xRRRRRGGGGGBBBBB_w) AM_BASE(&paletteram)	/* not actually read*/
+	AM_RANGE(0xa3000, 0xa3000) AM_READWRITE(input_port_0_r, fantland_nmi_enable_w)
+	AM_RANGE(0xa3001, 0xa3001) AM_READ(input_port_1_r)
+	AM_RANGE(0xa3002, 0xa3002) AM_READWRITE(input_port_2_r, fantland_soundlatch_w)
+	AM_RANGE(0xa3003, 0xa3003) AM_READ(input_port_3_r)
+	AM_RANGE(0xa4000, 0xa67ff) AM_RAM AM_BASE(&spriteram)	/* not actually read*/
+	AM_RANGE(0xc0000, 0xc03ff) AM_RAM AM_BASE(&spriteram_2)	/* ""*/
+	AM_RANGE(0xe0000, 0xfffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
 
 /***************************************************************************
 								Galaxy Gunners
 ***************************************************************************/
 
-static MEMORY_READ_START( galaxygn_readmem )
-	{ 0x00000, 0x07fff, MRA_RAM			},
-	{ 0x10000, 0x2ffff, MRA_ROM			},
-	{ 0x52000, 0x521ff, MRA_RAM			},	/* not actually read*/
-	{ 0x53000, 0x53000, input_port_0_r	},
-	{ 0x53001, 0x53001, input_port_1_r	},
-	{ 0x53002, 0x53002, input_port_2_r	},
-	{ 0x53003, 0x53003, input_port_3_r	},
-	{ 0x54000, 0x567ff, MRA_RAM			},	/* not actually read*/
-	{ 0x60000, 0x603ff, MRA_RAM			},	/* ""*/
-	{ 0x60000, 0x7ffff, MRA_ROM			},
-	{ 0xf0000, 0xfffff, MRA_ROM			},
-MEMORY_END
-
-static MEMORY_WRITE_START( galaxygn_writemem )
-	{ 0x00000, 0x07fff, MWA_RAM					},
-	{ 0x10000, 0x2ffff, MWA_ROM					},
-	{ 0x52000, 0x521ff, paletteram_xRRRRRGGGGGBBBBB_w, &paletteram	},
-	{ 0x53000, 0x53000, fantland_nmi_enable_w	},
-	{ 0x53002, 0x53002, fantland_soundlatch_w	},
-	{ 0x54000, 0x567ff, MWA_RAM, &spriteram		},
-	{ 0x60000, 0x603ff, MWA_RAM, &spriteram_2	},
-	{ 0x60000, 0x7ffff, MWA_ROM					},
-	{ 0xf0000, 0xfffff, MWA_ROM					},
-MEMORY_END
+static ADDRESS_MAP_START( galaxygn_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x00000, 0x07fff) AM_RAM
+	AM_RANGE(0x10000, 0x2ffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x52000, 0x521ff) AM_READWRITE(MRA8_RAM, paletteram_xRRRRRGGGGGBBBBB_w) AM_BASE(&paletteram)	/* not actually read*/
+	AM_RANGE(0x53000, 0x53000) AM_READWRITE(input_port_0_r, fantland_nmi_enable_w)
+	AM_RANGE(0x53001, 0x53001) AM_READ(input_port_1_r)
+	AM_RANGE(0x53002, 0x53002) AM_READWRITE(input_port_2_r, fantland_soundlatch_w)
+	AM_RANGE(0x53003, 0x53003) AM_READ(input_port_3_r)
+	AM_RANGE(0x54000, 0x567ff) AM_RAM AM_BASE(&spriteram)	/* not actually read*/
+	AM_RANGE(0x60000, 0x603ff) AM_RAM AM_BASE(&spriteram_2)	/* ""*/
+	AM_RANGE(0x60000, 0x7ffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xf0000, 0xfffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
 /***************************************************************************
                            Born To Fight
 ***************************************************************************/
 
-static WRITE_HANDLER( borntofi_nmi_enable_w )
+static WRITE8_HANDLER( borntofi_nmi_enable_w )
 {
 	fantland_nmi_enable = data;
 
@@ -141,11 +119,12 @@ static WRITE_HANDLER( borntofi_nmi_enable_w )
 
 /* Trackball doesn't work correctly */
 
-static READ_HANDLER( borntofi_inputs_r )
+static int borntofi_old_x[2], borntofi_old_y[2], borntofi_old_f[2];
+static data8_t borntofi_ret[2];
+
+static READ8_HANDLER( borntofi_inputs_r )
 {
 	int x,y,f;
-	static int old_x[2], old_y[2], old_f[2];
-	static data8_t ret[2];
 
 	switch (readinputport(7) & 0x03)
 	{
@@ -160,83 +139,67 @@ static READ_HANDLER( borntofi_inputs_r )
 	y = readinputport(12 + offset * 2);
 	f = cpu_getcurrentframe();
 
-	ret[offset]	=	(ret[offset] & 0x14) | (readinputport(2 + offset) & 0xc3);
+	borntofi_ret[offset]	=	(borntofi_ret[offset] & 0x14) | (readinputport(2 + offset) & 0xc3);
 
 	x =  (x & 0x7f) - (x & 0x80);
 	y =  (y & 0x7f) - (y & 0x80);
 
-	if		(old_x[offset] > 0)	{	ret[offset]	=	(ret[offset] ^ 0x04) | ((  ret[offset]  & 0x04) << 1);	old_x[offset]--;	}
-	else if	(old_x[offset] < 0)	{	ret[offset]	=	(ret[offset] ^ 0x04) | (((~ret[offset]) & 0x04) << 1);	old_x[offset]++;	}
+	if		(borntofi_old_x[offset] > 0)	{	borntofi_ret[offset]	=	(borntofi_ret[offset] ^ 0x04) | ((  borntofi_ret[offset]  & 0x04) << 1);	borntofi_old_x[offset]--;	}
+	else if	(borntofi_old_x[offset] < 0)	{	borntofi_ret[offset]	=	(borntofi_ret[offset] ^ 0x04) | (((~borntofi_ret[offset]) & 0x04) << 1);	borntofi_old_x[offset]++;	}
 
-	if		(old_y[offset] > 0)	{	ret[offset]	=	(ret[offset] ^ 0x10) | ((  ret[offset]  & 0x10) << 1);	old_y[offset]--;	}
-	else if	(old_y[offset] < 0)	{	ret[offset]	=	(ret[offset] ^ 0x10) | (((~ret[offset]) & 0x10) << 1);	old_y[offset]++;	}
+	if		(borntofi_old_y[offset] > 0)	{	borntofi_ret[offset]	=	(borntofi_ret[offset] ^ 0x10) | ((  borntofi_ret[offset]  & 0x10) << 1);	borntofi_old_y[offset]--;	}
+	else if	(borntofi_old_y[offset] < 0)	{	borntofi_ret[offset]	=	(borntofi_ret[offset] ^ 0x10) | (((~borntofi_ret[offset]) & 0x10) << 1);	borntofi_old_y[offset]++;	}
 
 
-	if ((f - old_f[offset]) > 0)
+	if ((f - borntofi_old_f[offset]) > 0)
 	{
-		old_x[offset] = x;
-		old_y[offset] = y;
-		old_f[offset] = f;
+		borntofi_old_x[offset] = x;
+		borntofi_old_y[offset] = y;
+		borntofi_old_f[offset] = f;
 	}
 
-	return ret[offset];
+	return borntofi_ret[offset];
 }
 
-static MEMORY_READ_START( borntofi_readmem )
-	{ 0x00000, 0x07fff, MRA_RAM	},
-	{ 0x10000, 0x2ffff, MRA_ROM	},
-	{ 0x53000, 0x53001, borntofi_inputs_r },
-	{ 0x53002, 0x53002, input_port_6_r },
-	{ 0x53003, 0x53003, input_port_7_r },
-	{ 0x57000, 0x57000, input_port_8_r },
-	{ 0x57001, 0x57001, input_port_9_r },
-	{ 0x57002, 0x57002, input_port_10_r	},
-	{ 0x57003, 0x57003, input_port_11_r	},
-	{ 0x70000, 0x7ffff, MRA_ROM	},
-	{ 0xf0000, 0xfffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( borntofi_writemem )
-	{ 0x00000, 0x07fff, MWA_RAM },
-	{ 0x52000, 0x521ff, paletteram_xRRRRRGGGGGBBBBB_w, &paletteram },
-	{ 0x53000, 0x53000, borntofi_nmi_enable_w },
-	{ 0x53002, 0x53002, fantland_soundlatch_w },
-	{ 0x54000, 0x567ff, MWA_RAM, &spriteram	},
-	{ 0x60000, 0x6ffff, MWA_RAM, &spriteram_2 },
-MEMORY_END
+static ADDRESS_MAP_START( borntofi_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x00000, 0x07fff) AM_RAM
+	AM_RANGE(0x10000, 0x2ffff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x52000, 0x521ff) AM_WRITE(paletteram_xRRRRRGGGGGBBBBB_w) AM_BASE(&paletteram)
+	AM_RANGE(0x53000, 0x53001) AM_READ(borntofi_inputs_r)
+	AM_RANGE(0x53000, 0x53000) AM_WRITE(borntofi_nmi_enable_w)
+	AM_RANGE(0x53002, 0x53002) AM_READWRITE(input_port_6_r, fantland_soundlatch_w)
+	AM_RANGE(0x53003, 0x53003) AM_READ(input_port_7_r)
+	AM_RANGE(0x54000, 0x567ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram)
+	AM_RANGE(0x57000, 0x57000) AM_READ(input_port_8_r)
+	AM_RANGE(0x57001, 0x57001) AM_READ(input_port_9_r)
+	AM_RANGE(0x57002, 0x57002) AM_READ(input_port_10_r)
+	AM_RANGE(0x57003, 0x57003) AM_READ(input_port_11_r)
+	AM_RANGE(0x60000, 0x6ffff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram_2)
+	AM_RANGE(0x70000, 0x7ffff) AM_READ(MRA8_ROM)
+	AM_RANGE(0xf0000, 0xfffff) AM_READ(MRA8_ROM)
+ADDRESS_MAP_END
 
 /***************************************************************************
                            Wheels Runner
 ***************************************************************************/
 
-static MEMORY_READ_START( wheelrun_readmem )
-	{ 0x00000, 0x07fff, MRA_RAM },
-	{ 0x30000, 0x3ffff, MRA_ROM },
-	{ 0x70000, 0x7ffff, MRA_ROM },
-	{ 0x52000, 0x521ff, MRA_RAM },
+static ADDRESS_MAP_START( wheelrun_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x00000, 0x07fff) AM_RAM
+	AM_RANGE(0x30000, 0x3ffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x70000, 0x7ffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x52000, 0x521ff) AM_READWRITE(MRA8_RAM, paletteram_xRRRRRGGGGGBBBBB_w) AM_BASE(&paletteram)
 /*	{ 0x53000, 0x53000, input_port_0_r }, */
-	{ 0x53000, 0x53000, wheelrun_dial_0_r },
+	AM_RANGE(0x53000, 0x53000) AM_READWRITE(wheelrun_dial_0_r, borntofi_nmi_enable_w)
 /*	{ 0x53001, 0x53001, input_port_1_r }, */
-	{ 0x53001, 0x53001, wheelrun_dial_1_r },
-	{ 0x53002, 0x53002, input_port_2_r },
-	{ 0x53003, 0x53003, input_port_3_r },
-	{ 0x54000, 0x567ff, MRA_RAM },
-	{ 0x60000, 0x6ffff, MRA_RAM },
-	{ 0xf0000, 0xfffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( wheelrun_writemem )
-	{ 0x00000, 0x07fff, MWA_RAM },
-	{ 0x30000, 0x3ffff, MWA_ROM },
-	{ 0x70000, 0x7ffff, MWA_ROM },
-	{ 0x52000, 0x521ff, paletteram_xRRRRRGGGGGBBBBB_w, &paletteram },
-	{ 0x53000, 0x53000, borntofi_nmi_enable_w },
-	{ 0x53002, 0x53002, fantland_soundlatch_w },
-	{ 0x53003, 0x53003, MWA_NOP },
-	{ 0x54000, 0x567ff, MWA_RAM, &spriteram	},
-	{ 0x60000, 0x6ffff, MWA_RAM, &spriteram_2 },
-	{ 0xf0000, 0xfffff, MWA_ROM },
-MEMORY_END
+	AM_RANGE(0x53001, 0x53001) AM_READ(wheelrun_dial_1_r)
+	AM_RANGE(0x53002, 0x53002) AM_READWRITE(input_port_2_r, fantland_soundlatch_w)
+	AM_RANGE(0x53003, 0x53003) AM_READWRITE(input_port_3_r, MWA8_NOP)
+	AM_RANGE(0x54000, 0x567ff) AM_RAM AM_BASE(&spriteram)
+	AM_RANGE(0x60000, 0x6ffff) AM_RAM AM_BASE(&spriteram_2)
+	AM_RANGE(0xf0000, 0xfffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x52200, 0x52fff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x53001, 0x53001) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 /***************************************************************************
 
@@ -244,28 +207,18 @@ MEMORY_END
 
 ***************************************************************************/
 
-static MEMORY_READ_START( fantland_sound_readmem )
-	{ 0x00000, 0x01fff, MRA_RAM },
-	{ 0x80000, 0x9ffff, MRA_ROM	},
-	{ 0xc0000, 0xfffff, MRA_ROM	},
-MEMORY_END
+static ADDRESS_MAP_START( fantland_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x00000, 0x01fff) AM_RAM
+	AM_RANGE(0x80000, 0x9ffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc0000, 0xfffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( fantland_sound_writemem )
-	{ 0x00000, 0x01fff, MWA_RAM	},
-	{ 0x80000, 0x9ffff, MWA_ROM	},
-	{ 0xc0000, 0xfffff, MWA_ROM	},
-MEMORY_END
-
-static PORT_READ_START( fantland_sound_readport )
-	{ 0x0080, 0x0080, soundlatch_r				},
-	{ 0x0101, 0x0101, YM2151_status_port_0_r	},
-PORT_END
-
-static PORT_WRITE_START( fantland_sound_writeport )
-	{ 0x0100, 0x0100, YM2151_register_port_0_w	},
-	{ 0x0101, 0x0101, YM2151_data_port_0_w		},
-	{ 0x0180, 0x0180, DAC_0_data_w				},
-PORT_END
+static ADDRESS_MAP_START( fantland_sound_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x0080, 0x0080) AM_READ(soundlatch_r)
+	AM_RANGE(0x0100, 0x0100) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0x0101, 0x0101) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0x0180, 0x0180) AM_WRITE(DAC_0_data_w)
+ADDRESS_MAP_END
 
 /***************************************************************************
                            Born To Fight
@@ -293,7 +246,7 @@ static void borntofi_adpcm_stop(int voice)
 	borntofi_adpcm[voice].playing = 0;
 }
 
-static WRITE_HANDLER( borntofi_msm5205_w )
+static WRITE8_HANDLER( borntofi_msm5205_w )
 {
 	int voice = offset / 8;
 	int reg   = offset % 8;
@@ -351,37 +304,28 @@ static void borntofi_adpcm_int(int voice)
 	}
 }
 
-static MEMORY_READ_START( borntofi_sound_readmem )
-	{ 0x00000, 0x003ff, MRA_RAM },
-	{ 0x04000, 0x04000, soundlatch_r },
-	{ 0x08000, 0x0ffff, MRA_ROM	},
-	{ 0xf8000, 0xfffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( borntofi_sound_writemem )
-	{ 0x00000, 0x003ff, MWA_RAM },
-	{ 0x04000, 0x0401f, borntofi_msm5205_w },
-MEMORY_END
+static ADDRESS_MAP_START( borntofi_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x00000, 0x003ff) AM_RAM
+	AM_RANGE(0x04000, 0x04000) AM_READ(soundlatch_r)
+	AM_RANGE(0x04000, 0x0401f) AM_WRITE(borntofi_msm5205_w)
+	AM_RANGE(0x08000, 0x0ffff) AM_READ(MRA8_ROM)
+	AM_RANGE(0xf8000, 0xfffff) AM_READ(MRA8_ROM)
+ADDRESS_MAP_END
 
 /***************************************************************************
                            Wheels Runner
 ***************************************************************************/
 
-static MEMORY_READ_START( wheelrun_sound_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0xa000, 0xa000, YM3526_status_port_0_r },
-	{ 0xd000, 0xd000, soundlatch_r },	/* during NMI */
-MEMORY_END
-
-static MEMORY_WRITE_START( wheelrun_sound_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-	{ 0xa000, 0xa000, YM3526_control_port_0_w },
-	{ 0xa001, 0xa001, YM3526_write_port_0_w },
-	{ 0xb000, 0xb000, SN76496_0_w },	/* on a car crash / hit */
-	{ 0xc000, 0xc000, SN76496_1_w },	/* "" */
-MEMORY_END
+static ADDRESS_MAP_START( wheelrun_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM
+	AM_RANGE(0xa000, 0xa000) AM_READWRITE(YM3526_status_port_0_r, YM3526_control_port_0_w)
+	AM_RANGE(0xa001, 0xa001) AM_WRITE(YM3526_write_port_0_w)
+	AM_RANGE(0xb000, 0xb000) AM_WRITE(SN76496_0_w)	/* on a car crash / hit */
+	AM_RANGE(0xc000, 0xc000) AM_WRITE(SN76496_1_w)	/* "" */
+	AM_RANGE(0xd000, 0xd000) AM_READ(soundlatch_r)	/* during NMI */
+	AM_RANGE(0xc001, 0xffff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 /***************************************************************************
 
@@ -697,12 +641,12 @@ static int wheelrun_wheel_r( int player )
 	return readinputport(0 + player) + delta;
 }
 
-static READ_HANDLER( wheelrun_dial_0_r )
+static READ8_HANDLER( wheelrun_dial_0_r )
 {
 	return wheelrun_wheel_r(0);
 }
 
-static READ_HANDLER( wheelrun_dial_1_r )
+static READ8_HANDLER( wheelrun_dial_1_r )
 {
 	return wheelrun_wheel_r(1);
 }
@@ -798,17 +742,19 @@ static struct GfxDecodeInfo fantland_gfxdecodeinfo[] =
 static MACHINE_INIT( fantland )
 {
 	fantland_nmi_enable = 0;
+
+	state_save_register_UINT8("fantland", 0, "nmi_enable", &fantland_nmi_enable, 1);
 }
 
 static INTERRUPT_GEN( fantland_irq )
 {
 	if (fantland_nmi_enable & 8)
-		cpu_set_nmi_line(0, PULSE_LINE);
+		cpunum_set_input_line(0, INPUT_LINE_NMI, PULSE_LINE);
 }
 
 static INTERRUPT_GEN( fantland_sound_irq )
 {
-	cpu_set_irq_line_and_vector(1, 0, HOLD_LINE, 0x80/4);
+	cpunum_set_input_line_and_vector(1, 0, HOLD_LINE, 0x80/4);
 }
 
 static struct YM2151interface fantland_ym2151_interface =
@@ -828,13 +774,13 @@ static struct DACinterface fantland_dac_interface =
 static MACHINE_DRIVER_START( fantland )
 	/* basic machine hardware */
 	MDRV_CPU_ADD(I86, 8000000)        /* ?*/
-	MDRV_CPU_MEMORY(fantland_readmem, fantland_writemem)
+	MDRV_CPU_PROGRAM_MAP(fantland_map, 0)
 	MDRV_CPU_VBLANK_INT(fantland_irq,1)
 
 	MDRV_CPU_ADD(I86, 8000000)        /* ?*/
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(fantland_sound_readmem, fantland_sound_writemem)
-	MDRV_CPU_PORTS(fantland_sound_readport,fantland_sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(fantland_sound_map, 0)
+	MDRV_CPU_IO_MAP(fantland_sound_portmap, 0)
 	MDRV_CPU_PERIODIC_INT(fantland_sound_irq,8000)
 	/* NMI when soundlatch is written*/
 
@@ -862,7 +808,7 @@ MACHINE_DRIVER_END
 
 static void galaxygn_sound_irq(int line)
 {
-	cpu_set_irq_line_and_vector(1, 0, line ? ASSERT_LINE : CLEAR_LINE, 0x80/4);
+	cpunum_set_input_line_and_vector(1, 0, line ? ASSERT_LINE : CLEAR_LINE, 0x80/4);
 }
 
 static struct YM2151interface galaxygn_ym2151_interface =
@@ -876,13 +822,13 @@ static struct YM2151interface galaxygn_ym2151_interface =
 static MACHINE_DRIVER_START( galaxygn )
 	/* basic machine hardware */
 	MDRV_CPU_ADD(I86, 8000000)        /* ?*/
-	MDRV_CPU_MEMORY(galaxygn_readmem, galaxygn_writemem)
+	MDRV_CPU_PROGRAM_MAP(galaxygn_map, 0)
 	MDRV_CPU_VBLANK_INT(fantland_irq,1)
 
 	MDRV_CPU_ADD(I86, 8000000)        /* ?*/
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(fantland_sound_readmem, fantland_sound_writemem)
-	MDRV_CPU_PORTS(fantland_sound_readport,fantland_sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(fantland_sound_map, 0)
+	MDRV_CPU_IO_MAP(fantland_sound_portmap, 0)
 	/* IRQ by YM2151, NMI when soundlatch is written*/
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -922,19 +868,29 @@ static MACHINE_INIT( borntofi )
 	machine_init_fantland();
 
 	for (voice = 0; voice < 4; voice++)
+	{
 		borntofi_adpcm_stop(voice);
+
+		state_save_register_int("borntofi_adpcm", voice, "playing", &borntofi_adpcm[voice].playing);
+		state_save_register_INT32("borntofi_adpcm", voice, "addr", (INT32 *)borntofi_adpcm[voice].addr, 2);
+		state_save_register_int("borntofi_adpcm", voice, "nibble", &borntofi_adpcm[voice].nibble);
+	}
+	state_save_register_INT32("borntofi", 0, "old_x", (INT32 *)borntofi_old_x, 2);
+	state_save_register_INT32("borntofi", 0, "old_y", (INT32 *)borntofi_old_y, 2);
+	state_save_register_INT32("borntofi", 0, "old_f", (INT32 *)borntofi_old_f, 2);
+	state_save_register_UINT8("borntofi", 0, "ret", borntofi_ret, 2);
 }
 
 
 static MACHINE_DRIVER_START( borntofi )
 	/* basic machine hardware */
 	MDRV_CPU_ADD(I86, 8000000)
-	MDRV_CPU_MEMORY(borntofi_readmem, borntofi_writemem)
+	MDRV_CPU_PROGRAM_MAP(borntofi_map, 0)
 	MDRV_CPU_VBLANK_INT(fantland_irq,1)
 
 	MDRV_CPU_ADD(I86, 18432000/3)        /* 8088 - AMD P8088-2 CPU, running at 6.144MHz [18.432/3] */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(borntofi_sound_readmem, borntofi_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(borntofi_sound_map, 0)
 
 	/* Should be V20 for main cpu and I88 for sub cpu */
 	
@@ -958,7 +914,7 @@ MACHINE_DRIVER_END
 
 static void wheelrun_ym3526_irqhandler(int state)
 {
-	cpu_set_irq_line(1, 0, state);
+	cpunum_set_input_line(1, 0, state);
 }
 
 static const struct YM3526interface wheelrun_ym3526_interface =
@@ -979,12 +935,12 @@ static struct SN76496interface wheelrun_sn76496_interface =
 static MACHINE_DRIVER_START( wheelrun )
 	/* basic machine hardware */
 	MDRV_CPU_ADD(I86, 9000000 )		/* D701080C-8 (V20) */
-	MDRV_CPU_MEMORY(wheelrun_readmem, wheelrun_writemem)
+	MDRV_CPU_PROGRAM_MAP(wheelrun_map, 0)
 	MDRV_CPU_VBLANK_INT(fantland_irq,1)
 
 	/* audio CPU */
 	MDRV_CPU_ADD(Z80, 9000000)		/* Z8400BB1 (Z80B) */
-	MDRV_CPU_MEMORY(wheelrun_sound_readmem, wheelrun_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(wheelrun_sound_map, 0)
 	/* IRQ by YM3526, NMI when soundlatch is written */
 
 	MDRV_FRAMES_PER_SECOND(60)

@@ -99,7 +99,10 @@ Priority word (Midres):
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
+
+static void dec0_video_statics_register(void);
 
 static struct tilemap *pf1_tilemap_0,*pf1_tilemap_1,*pf1_tilemap_2;
 static struct tilemap *pf2_tilemap_0,*pf2_tilemap_1,*pf2_tilemap_2;
@@ -785,22 +788,23 @@ WRITE16_HANDLER( dec0_priority_w )
   	COMBINE_DATA(&dec0_pri);
 }
 
-WRITE_HANDLER( dec0_pf3_control_8bit_w )
+static int dec0_pf3_control_8bit_w_buffer[0x20];
+
+WRITE8_HANDLER( dec0_pf3_control_8bit_w )
 {
-	static int buffer[0x20];
 	data16_t myword;
 
-	buffer[offset]=data;
+	dec0_pf3_control_8bit_w_buffer[offset]=data;
 
 	/* Rearrange little endian bytes from H6280 into big endian words for 68k */
 	offset&=0xffe;
-	myword=buffer[offset] + (buffer[offset+1]<<8);
+	myword=dec0_pf3_control_8bit_w_buffer[offset] + (dec0_pf3_control_8bit_w_buffer[offset+1]<<8);
 
 	if (offset<0x10) dec0_pf3_control_0_w(offset/2,myword,0);
 	else dec0_pf3_control_1_w((offset-0x10)/2,myword,0);
 }
 
-WRITE_HANDLER( dec0_pf3_data_8bit_w )
+WRITE8_HANDLER( dec0_pf3_data_8bit_w )
 {
 	if (offset&1) { /* MSB has changed */
 		data16_t lsb=dec0_pf3_data[offset>>1];
@@ -817,7 +821,7 @@ WRITE_HANDLER( dec0_pf3_data_8bit_w )
 	tilemap_mark_tile_dirty(pf3_tilemap_2,offset>>1);
 }
 
-READ_HANDLER( dec0_pf3_data_8bit_r )
+READ8_HANDLER( dec0_pf3_data_8bit_r )
 {
 	if (offset&1) /* MSB */
 		return dec0_pf3_data[offset>>1]>>8;
@@ -877,6 +881,21 @@ static void get_pf3_tile_info(int tile_index)
 	SET_TILE_INFO(2,tile&0xfff,tile>>12,TILE_SPLIT(pri))
 }
 
+void dec0_machine_register_state(void);
+
+static void dec0_video_register_state(void)
+{
+	state_save_register_UINT16("dec0_vid", 0, "pf1_control_0", dec0_pf1_control_0, 4);
+	state_save_register_UINT16("dec0_vid", 0, "pf1_control_1", dec0_pf1_control_1, 4);
+	state_save_register_UINT16("dec0_vid", 0, "pf2_control_0", dec0_pf2_control_0, 4);
+	state_save_register_UINT16("dec0_vid", 0, "pf2_control_1", dec0_pf2_control_1, 4);
+	state_save_register_UINT16("dec0_vid", 0, "pf3_control_0", dec0_pf3_control_0, 4);
+	state_save_register_UINT16("dec0_vid", 0, "pf3_control_1", dec0_pf3_control_1, 4);
+	state_save_register_UINT16("dec0_vid", 0, "pri", &dec0_pri, 1);
+	dec0_video_statics_register();
+	dec0_machine_register_state();
+}
+
 VIDEO_START( dec0_nodma )
 {
 	pf1_tilemap_0 = tilemap_create(get_pf1_tile_info,tile_shape0_8x8_scan,TILEMAP_TRANSPARENT, 8, 8,128, 32);
@@ -918,6 +937,7 @@ VIDEO_START( dec0_nodma )
 
 	dec0_spriteram=spriteram16;
 
+	dec0_video_register_state();
 	return 0;
 }
 
@@ -925,8 +945,15 @@ VIDEO_START( dec0 )
 {
 	video_start_dec0_nodma();
 	dec0_spriteram=auto_malloc(0x800);
+	state_save_register_UINT16("dec0_vid", 0, "spriteram_buffer", dec0_spriteram, 0x800/2);
 
 	return 0;
 }
 
 /******************************************************************************/
+
+
+static void dec0_video_statics_register(void)
+{
+	state_save_register_INT32("dec0_vid", 0, "dec0_pf3_control_8bit_w_buffer", (INT32 *)&dec0_pf3_control_8bit_w_buffer[0], (0x20));
+}

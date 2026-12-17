@@ -9,6 +9,7 @@
 
 #include <math.h>
 #include "driver.h"
+#include "state.h"
 
 static void *volume_timer = NULL;
 static UINT16 *decay = NULL;
@@ -17,6 +18,10 @@ static int sound_latch = 0;
 static int sound_signal = 0;
 static int volume = 0;
 static int noise = 0;
+static int vcarry = 0;
+static int vcount = 0;
+
+void geebee_machine_register_state(void);
 
 static void volume_decay(int param)
 {
@@ -24,7 +29,7 @@ static void volume_decay(int param)
 		volume = 0;
 }
 
-WRITE_HANDLER( geebee_sound_w )
+WRITE8_HANDLER( geebee_sound_w )
 {
 	stream_update(channel,0);
 	sound_latch = data;
@@ -58,8 +63,6 @@ WRITE_HANDLER( geebee_sound_w )
 
 static void geebee_sound_update(int param, INT16 *buffer, int length)
 {
-    static int vcarry = 0;
-    static int vcount = 0;
 
     while (length--)
     {
@@ -124,6 +127,14 @@ int geebee_sh_start(const struct MachineSound *msound)
 	channel = stream_init("GeeBee", 100, Machine->sample_rate, 0, geebee_sound_update);
 	
 	volume_timer = timer_alloc(volume_decay);
+
+	state_save_register_int("geebee_sound", 0, "sound_latch", &sound_latch);
+	state_save_register_int("geebee_sound", 0, "sound_signal", &sound_signal);
+	state_save_register_int("geebee_sound", 0, "volume", &volume);
+	state_save_register_int("geebee_sound", 0, "noise", &noise);
+	state_save_register_int("geebee_sound", 0, "vcarry", &vcarry);
+	state_save_register_int("geebee_sound", 0, "vcount", &vcount);
+	geebee_machine_register_state();
     return 0;
 }
 

@@ -27,9 +27,9 @@ data8_t *clshroad_sharedram;
 extern data8_t *clshroad_vram_0, *clshroad_vram_1;
 extern data8_t *clshroad_vregs;
 
-WRITE_HANDLER( clshroad_vram_0_w );
-WRITE_HANDLER( clshroad_vram_1_w );
-WRITE_HANDLER( clshroad_flipscreen_w );
+WRITE8_HANDLER( clshroad_vram_0_w );
+WRITE8_HANDLER( clshroad_vram_1_w );
+WRITE8_HANDLER( clshroad_flipscreen_w );
 
 PALETTE_INIT( firebatl );
 PALETTE_INIT( clshroad );
@@ -40,7 +40,7 @@ VIDEO_UPDATE( clshroad );
 extern unsigned char *wiping_soundregs;
 int wiping_sh_start(const struct MachineSound *msound);
 void wiping_sh_stop(void);
-WRITE_HANDLER( wiping_sound_w );
+WRITE8_HANDLER( wiping_sound_w );
 
 
 
@@ -52,10 +52,10 @@ MACHINE_INIT( clshroad )
 
 /* Shared RAM with the sound CPU */
 
-READ_HANDLER ( clshroad_sharedram_r )	{	return clshroad_sharedram[offset];	}
-WRITE_HANDLER( clshroad_sharedram_w )	{	clshroad_sharedram[offset] = data;	}
+READ8_HANDLER ( clshroad_sharedram_r )	{	return clshroad_sharedram[offset];	}
+WRITE8_HANDLER( clshroad_sharedram_w )	{	clshroad_sharedram[offset] = data;	}
 
-READ_HANDLER( clshroad_input_r )
+READ8_HANDLER( clshroad_input_r )
 {
 	return	((~readinputport(0) & (1 << offset)) ? 1 : 0) |
 			((~readinputport(1) & (1 << offset)) ? 2 : 0) |
@@ -64,41 +64,27 @@ READ_HANDLER( clshroad_input_r )
 }
 
 
-static MEMORY_READ_START( clshroad_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM				},	/* ROM*/
-	{ 0x8000, 0x95ff, MRA_RAM				},	/* Work   RAM*/
-	{ 0x9600, 0x97ff, clshroad_sharedram_r	},	/* Shared RAM*/
-	{ 0x9800, 0x9dff, MRA_RAM				},	/* Work   RAM*/
-	{ 0x9e00, 0x9fff, MRA_RAM				},	/* Sprite RAM*/
-	{ 0xa100, 0xa107, clshroad_input_r		},	/* Inputs*/
-	{ 0xa800, 0xafff, MRA_RAM				},	/* Layer  1*/
-	{ 0xc000, 0xc7ff, MRA_RAM				},	/* Layers 0*/
-MEMORY_END
+static ADDRESS_MAP_START( clshroad_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* ROM*/
+	AM_RANGE(0x8000, 0x95ff) AM_RAM	/* Work   RAM*/
+	AM_RANGE(0x9600, 0x97ff) AM_READWRITE(clshroad_sharedram_r, clshroad_sharedram_w) AM_BASE(&clshroad_sharedram)	/* Shared RAM*/
+	AM_RANGE(0x9800, 0x9dff) AM_RAM	/* Work   RAM*/
+	AM_RANGE(0x9e00, 0x9fff) AM_RAM AM_BASE(&spriteram) AM_SIZE(&spriteram_size)	/* Sprite RAM*/
+	AM_RANGE(0xa001, 0xa001) AM_WRITE(MWA8_NOP)	/* ? Interrupt related*/
+	AM_RANGE(0xa004, 0xa004) AM_WRITE(clshroad_flipscreen_w)	/* Flip Screen*/
+	AM_RANGE(0xa100, 0xa107) AM_READ(clshroad_input_r)	/* Inputs*/
+	AM_RANGE(0xa800, 0xafff) AM_READWRITE(MRA8_RAM, clshroad_vram_1_w) AM_BASE(&clshroad_vram_1)	/* Layer  1*/ /* Layer 1*/
+	AM_RANGE(0xb000, 0xb003) AM_WRITE(MWA8_RAM) AM_BASE(&clshroad_vregs)	/* Scroll*/
+	AM_RANGE(0xc000, 0xc7ff) AM_READWRITE(MRA8_RAM, clshroad_vram_0_w) AM_BASE(&clshroad_vram_0)	/* Layers 0*/
+	AM_RANGE(0xa000, 0xa000) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( clshroad_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM									},	/* ROM*/
-	{ 0x8000, 0x95ff, MWA_RAM									},	/* Work   RAM*/
-	{ 0x9600, 0x97ff, clshroad_sharedram_w, &clshroad_sharedram	},	/* Shared RAM*/
-	{ 0x9800, 0x9dff, MWA_RAM									},	/* Work   RAM*/
-	{ 0x9e00, 0x9fff, MWA_RAM, &spriteram, &spriteram_size		},	/* Sprite RAM*/
-	{ 0xa001, 0xa001, MWA_NOP									},	/* ? Interrupt related*/
-	{ 0xa004, 0xa004, clshroad_flipscreen_w						},	/* Flip Screen*/
-	{ 0xa800, 0xafff, clshroad_vram_1_w, &clshroad_vram_1		},	/* Layer 1*/
-	{ 0xb000, 0xb003, MWA_RAM, &clshroad_vregs					},	/* Scroll*/
-	{ 0xc000, 0xc7ff, clshroad_vram_0_w, &clshroad_vram_0		},	/* Layers 0*/
-MEMORY_END
-
-static MEMORY_READ_START( clshroad_sound_readmem )
-	{ 0x0000, 0x1fff, MRA_ROM				},	/* ROM*/
-	{ 0x9600, 0x97ff, clshroad_sharedram_r	},	/* Shared RAM*/
-MEMORY_END
-
-static MEMORY_WRITE_START( clshroad_sound_writemem )
-	{ 0x0000, 0x1fff, MWA_ROM				},	/* ROM*/
-	{ 0x4000, 0x7fff, wiping_sound_w, &wiping_soundregs },
-	{ 0x9600, 0x97ff, clshroad_sharedram_w	},	/* Shared RAM*/
-	{ 0xa003, 0xa003, MWA_NOP				},	/* ? Interrupt related*/
-MEMORY_END
+static ADDRESS_MAP_START( clshroad_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* ROM*/
+	AM_RANGE(0x4000, 0x7fff) AM_WRITE(wiping_sound_w) AM_BASE(&wiping_soundregs)
+	AM_RANGE(0x9600, 0x97ff) AM_READWRITE(clshroad_sharedram_r, clshroad_sharedram_w)	/* Shared RAM*/
+	AM_RANGE(0xa003, 0xa003) AM_WRITE(MWA8_NOP)	/* ? Interrupt related*/
+ADDRESS_MAP_END
 
 
 
@@ -325,12 +311,12 @@ static MACHINE_DRIVER_START( firebatl )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 3000000)	/* ? */
-	MDRV_CPU_MEMORY(clshroad_readmem,clshroad_writemem)
+	MDRV_CPU_PROGRAM_MAP(clshroad_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)	/* IRQ, no NMI */
 
 	MDRV_CPU_ADD(Z80, 3000000)	/* ? */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(clshroad_sound_readmem,clshroad_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(clshroad_sound_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)	/* IRQ, no NMI */
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -358,12 +344,12 @@ static MACHINE_DRIVER_START( clshroad )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 18432000/6)	/* ? */
-	MDRV_CPU_MEMORY(clshroad_readmem,clshroad_writemem)
+	MDRV_CPU_PROGRAM_MAP(clshroad_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)	/* IRQ, no NMI */
 
 	MDRV_CPU_ADD(Z80, 18432000/6)	/* ? */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(clshroad_sound_readmem,clshroad_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(clshroad_sound_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)	/* IRQ, no NMI */
 
 	MDRV_FRAMES_PER_SECOND(60)

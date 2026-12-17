@@ -83,19 +83,19 @@ static void get_tile_info1(int tile_index)
 	get_tile_info(tile_index, 1);
 }
 
-static WRITE_HANDLER( vram0_w )
+static WRITE8_HANDLER( vram0_w )
 {
 	vram[0][offset] = data;
 	tilemap_mark_tile_dirty(tmap[0], offset / 2);
 }
 
-static WRITE_HANDLER( vram1_w )
+static WRITE8_HANDLER( vram1_w )
 {
 	vram[1][offset] = data;
 	tilemap_mark_tile_dirty(tmap[1], offset / 2);
 }
 
-static WRITE_HANDLER( palette_w )
+static WRITE8_HANDLER( palette_w )
 {
 	int v;
 
@@ -197,54 +197,54 @@ static VIDEO_UPDATE( wyvernf0 )
   MCU
 ***************************************************************************/
 
-static READ_HANDLER( mcu_status_r )
+static READ8_HANDLER( mcu_status_r )
 {
 	/* bit 0 = when 1, MCU is ready to receive data from main CPU
 	   bit 1 = when 1, MCU has sent data to the main CPU */
 	return (main_sent ? 0x00 : 0x01) | (mcu_sent ? 0x02 : 0x00);
 }
 
-static READ_HANDLER( mcu_r )
+static READ8_HANDLER( mcu_r )
 {
 	mcu_sent = 0;
 	return from_mcu;
 }
 
-static WRITE_HANDLER( mcu_w )
+static WRITE8_HANDLER( mcu_w )
 {
 	from_main = data;
 	main_sent = 1;
-	cpu_set_irq_line(2, 0, ASSERT_LINE);
+	cpunum_set_input_line(2, 0, ASSERT_LINE);
 }
 
-static READ_HANDLER( mcu_portA_r )
+static READ8_HANDLER( mcu_portA_r )
 {
 	return (portA_out & ddrA) | (portA_in & ~ddrA);
 }
 
-static WRITE_HANDLER( mcu_portA_w )
+static WRITE8_HANDLER( mcu_portA_w )
 {
 	portA_out = data;
 }
 
-static WRITE_HANDLER( mcu_ddrA_w )
+static WRITE8_HANDLER( mcu_ddrA_w )
 {
 	ddrA = data;
 }
 
-static READ_HANDLER( mcu_portB_r )
+static READ8_HANDLER( mcu_portB_r )
 {
 	return portB_out & ddrB;
 }
 
-static WRITE_HANDLER( mcu_portB_w )
+static WRITE8_HANDLER( mcu_portB_w )
 {
 	/* PB1 high to low enables the latch with the command of the main CPU */
 	if ((ddrB & 0x02) && (~data & 0x02) && (portB_out & 0x02))
 	{
 		portA_in = from_main;
 		if (main_sent)
-			cpu_set_irq_line(2, 0, CLEAR_LINE);
+			cpunum_set_input_line(2, 0, CLEAR_LINE);
 		main_sent = 0;
 	}
 
@@ -258,12 +258,12 @@ static WRITE_HANDLER( mcu_portB_w )
 	portB_out = data;
 }
 
-static WRITE_HANDLER( mcu_ddrB_w )
+static WRITE8_HANDLER( mcu_ddrB_w )
 {
 	ddrB = data;
 }
 
-static READ_HANDLER( mcu_portC_r )
+static READ8_HANDLER( mcu_portC_r )
 {
 	UINT8 in = 0;
 
@@ -275,12 +275,12 @@ static READ_HANDLER( mcu_portC_r )
 	return (portC_out & ddrC) | (in & ~ddrC);
 }
 
-static WRITE_HANDLER( mcu_portC_w )
+static WRITE8_HANDLER( mcu_portC_w )
 {
 	portC_out = data;
 }
 
-static WRITE_HANDLER( mcu_ddrC_w )
+static WRITE8_HANDLER( mcu_ddrC_w )
 {
 	ddrC = data;
 }
@@ -289,7 +289,7 @@ static WRITE_HANDLER( mcu_ddrC_w )
   Memory maps
 ***************************************************************************/
 
-static WRITE_HANDLER( rambank_w )
+static WRITE8_HANDLER( rambank_w )
 {
 	flip_screen_x_set(data & 0x01);
 	flip_screen_y_set(data & 0x02);
@@ -297,128 +297,99 @@ static WRITE_HANDLER( rambank_w )
 	coin_lockout_w(0, !(data & 0x40));
 	coin_lockout_w(1, !(data & 0x40));
 
-	cpu_setbank(2, objram + ((data & 0x80) ? 0x1000 : 0));
+	memory_set_bank(2, (data & 0x80) ? 1 : 0);
 }
 
-static WRITE_HANDLER( rombank_w )
+static WRITE8_HANDLER( rombank_w )
 {
-	cpu_setbank(1, memory_region(REGION_USER1) + (data & 0x07) * 0x2000);
+	memory_set_bank(1, data & 0x07);
 }
 
 static void nmi_callback(int param)
 {
 	if (sound_nmi_enable)
-		cpu_set_nmi_line(1, PULSE_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_NMI, PULSE_LINE);
 	else
 		pending_nmi = 1;
 }
 
-static WRITE_HANDLER( sound_command_w )
+static WRITE8_HANDLER( sound_command_w )
 {
 	soundlatch_w(0, data);
 	timer_set(TIME_NOW, data, nmi_callback);
 }
 
-static WRITE_HANDLER( nmi_disable_w )
+static WRITE8_HANDLER( nmi_disable_w )
 {
 	sound_nmi_enable = 0;
 }
 
-static WRITE_HANDLER( nmi_enable_w )
+static WRITE8_HANDLER( nmi_enable_w )
 {
 	sound_nmi_enable = 1;
 	if (pending_nmi)
 	{
-		cpu_set_nmi_line(1, PULSE_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_NMI, PULSE_LINE);
 		pending_nmi = 0;
 	}
 }
 
-static MEMORY_READ_START( main_readmem )
-    { 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x8fff, MRA_RAM },
-	{ 0x9000, 0x9fff, MRA_BANK2 },
-	{ 0xa000, 0xbfff, MRA_BANK1 },
-	{ 0xc000, 0xc7ff, MRA_RAM },
-	{ 0xc800, 0xcfff, MRA_RAM },
-	{ 0xd300, 0xd303, MRA_RAM },
-	{ 0xd400, 0xd400, mcu_r },
-	{ 0xd401, 0xd401, mcu_status_r },
-	{ 0xd500, 0xd5ff, MRA_RAM },
-	{ 0xd600, 0xd600, input_port_0_r },
-	{ 0xd601, 0xd601, input_port_1_r },
-	{ 0xd602, 0xd602, input_port_2_r },
-	{ 0xd603, 0xd603, input_port_3_r },
-	{ 0xd604, 0xd604, input_port_4_r },
-	{ 0xd605, 0xd605, input_port_5_r },
-	{ 0xd606, 0xd606, input_port_6_r },
-    { 0xd607, 0xd607, input_port_7_r },
-	{ 0xd610, 0xd610, soundlatch_r },
-	{ 0xd800, 0xdbff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( main_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+    AM_RANGE(0x8000, 0x8fff) AM_RAM
+    AM_RANGE(0x9000, 0x9fff) AM_READWRITE(MRA8_BANK2, MWA8_BANK2)
+	AM_RANGE(0xa000, 0xbfff) AM_READ(MRA8_BANK1)
+    AM_RANGE(0xc000, 0xc7ff) AM_READWRITE(MRA8_RAM, vram1_w) AM_BASE(&vram[1])
+    AM_RANGE(0xc800, 0xcfff) AM_READWRITE(MRA8_RAM, vram0_w) AM_BASE(&vram[0])
+	AM_RANGE(0xd000, 0xd000) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xd100, 0xd100) AM_WRITE(rambank_w)
+	AM_RANGE(0xd200, 0xd200) AM_WRITE(rombank_w)
+    AM_RANGE(0xd300, 0xd303) AM_RAM AM_BASE(&scrollram)
+    AM_RANGE(0xd400, 0xd400) AM_READWRITE(mcu_r, mcu_w)
+	AM_RANGE(0xd401, 0xd401) AM_READ(mcu_status_r)
+    AM_RANGE(0xd500, 0xd5ff) AM_RAM AM_BASE(&spriteram_wy)
+	AM_RANGE(0xd600, 0xd600) AM_READ(input_port_0_r)
+	AM_RANGE(0xd601, 0xd601) AM_READ(input_port_1_r)
+	AM_RANGE(0xd602, 0xd602) AM_READ(input_port_2_r)
+	AM_RANGE(0xd603, 0xd603) AM_READ(input_port_3_r)
+	AM_RANGE(0xd604, 0xd604) AM_READ(input_port_4_r)
+	AM_RANGE(0xd605, 0xd605) AM_READ(input_port_5_r)
+	AM_RANGE(0xd606, 0xd606) AM_READ(input_port_6_r)
+    AM_RANGE(0xd607, 0xd607) AM_READ(input_port_7_r)
+    AM_RANGE(0xd610, 0xd610) AM_READWRITE(soundlatch_r, sound_command_w)
+    AM_RANGE(0xd800, 0xdbff) AM_READWRITE(MRA8_RAM, palette_w)
+	AM_RANGE(0xdc00, 0xdc00) AM_WRITE(MWA8_NOP)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( main_writemem )
-    { 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x8fff, MWA_RAM },
-	{ 0x9000, 0x9fff, MWA_BANK2 },
-	{ 0xc000, 0xc7ff, vram1_w, &vram[1] },
-	{ 0xc800, 0xcfff, vram0_w, &vram[0] },
-	{ 0xd000, 0xd000, MWA_NOP },
-	{ 0xd100, 0xd100, rambank_w },
-	{ 0xd200, 0xd200, rombank_w },
-	{ 0xd300, 0xd303, MWA_RAM, &scrollram },
-	{ 0xd400, 0xd400, mcu_w },
-	{ 0xd500, 0xd5ff, MWA_RAM, &spriteram_wy },
-	{ 0xd610, 0xd610, sound_command_w },
-	{ 0xd800, 0xdbff, palette_w },
-	{ 0xdc00, 0xdc00, MWA_NOP },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+    AM_RANGE(0xc000, 0xc7ff) AM_RAM
+	AM_RANGE(0xc800, 0xc800) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0xc801, 0xc801) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0xc802, 0xc802) AM_WRITE(AY8910_control_port_1_w)
+	AM_RANGE(0xc803, 0xc803) AM_WRITE(AY8910_write_port_1_w)
+	AM_RANGE(0xc900, 0xc90d) AM_WRITE(MSM5232_0_w)
+	AM_RANGE(0xca00, 0xca00) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xcb00, 0xcb00) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xcc00, 0xcc00) AM_WRITE(MWA8_NOP)
+    AM_RANGE(0xd000, 0xd000) AM_READWRITE(soundlatch_r, soundlatch_w)
+	AM_RANGE(0xd200, 0xd200) AM_WRITE(nmi_enable_w)
+	AM_RANGE(0xd400, 0xd400) AM_WRITE(nmi_disable_w)
+	AM_RANGE(0xd600, 0xd600) AM_WRITE(DAC_0_data_w)
+    AM_RANGE(0xe000, 0xefff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( sound_readmem )
-    { 0x0000, 0x3fff, MRA_ROM },
-	{ 0xc000, 0xc7ff, MRA_RAM },
-	{ 0xd000, 0xd000, soundlatch_r },
-	{ 0xe000, 0xefff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-    { 0x0000, 0x3fff, MWA_ROM },
-	{ 0xc000, 0xc7ff, MWA_RAM },
-	{ 0xc800, 0xc800, AY8910_control_port_0_w },
-	{ 0xc801, 0xc801, AY8910_write_port_0_w },
-	{ 0xc802, 0xc802, AY8910_control_port_1_w },
-	{ 0xc803, 0xc803, AY8910_write_port_1_w },
-	{ 0xc900, 0xc90d, MSM5232_0_w },
-	{ 0xca00, 0xca00, MWA_NOP },
-	{ 0xcb00, 0xcb00, MWA_NOP },
-	{ 0xcc00, 0xcc00, MWA_NOP },
-	{ 0xd000, 0xd000, soundlatch_w },
-	{ 0xd200, 0xd200, nmi_enable_w },
-	{ 0xd400, 0xd400, nmi_disable_w },
-	{ 0xd600, 0xd600, DAC_0_data_w },
-	{ 0xe000, 0xefff, MWA_ROM },
-MEMORY_END
-
-static MEMORY_READ_START( mcu_readmem )
+static ADDRESS_MAP_START( mcu_map, ADDRESS_SPACE_PROGRAM, 8 )
 //	ADDRESS_MAP_FLAGS( AMEF_ABITS(11) )
-	{ 0x0000, 0x0000, mcu_portA_r },
-	{ 0x0001, 0x0001, mcu_portB_r },
-	{ 0x0002, 0x0002, mcu_portC_r },
-	{ 0x0010, 0x007f, MRA_RAM },
-	{ 0x0080, 0x07ff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( mcu_writemem )
-//	ADDRESS_MAP_FLAGS( AMEF_ABITS(11) )
-	{ 0x0000, 0x0000, mcu_portA_w },
-	{ 0x0001, 0x0001, mcu_portB_w },
-	{ 0x0002, 0x0002, mcu_portC_w },
-	{ 0x0004, 0x0004, mcu_ddrA_w },
-	{ 0x0005, 0x0005, mcu_ddrB_w },
-	{ 0x0006, 0x0006, mcu_ddrC_w },
-	{ 0x0010, 0x007f, MWA_RAM },
-	{ 0x0080, 0x07ff, MWA_ROM },
-MEMORY_END
+	AM_RANGE(0x0000, 0x0000) AM_READWRITE(mcu_portA_r, mcu_portA_w)
+	AM_RANGE(0x0001, 0x0001) AM_READWRITE(mcu_portB_r, mcu_portB_w)
+	AM_RANGE(0x0002, 0x0002) AM_READWRITE(mcu_portC_r, mcu_portC_w)
+	AM_RANGE(0x0004, 0x0004) AM_WRITE(mcu_ddrA_w)
+	AM_RANGE(0x0005, 0x0005) AM_WRITE(mcu_ddrB_w)
+	AM_RANGE(0x0006, 0x0006) AM_WRITE(mcu_ddrC_w)
+	AM_RANGE(0x0010, 0x007f) AM_RAM
+	AM_RANGE(0x0080, 0x07ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
 /***************************************************************************
   Input ports
@@ -626,23 +597,25 @@ static MACHINE_INIT( wyvernf0 )
 	portB_out = ddrB = 0;
 	portC_out = ddrC = 0;
 
-	cpu_setbank(1, memory_region(REGION_USER1));
-	cpu_setbank(2, objram);
+	memory_configure_bank(1, 0, 8, memory_region(REGION_USER1), 0x2000);
+	memory_set_bank(1, 0);
+	memory_configure_bank(2, 0, 2, objram, 0x1000);
+	memory_set_bank(2, 0);
 }
 
 static MACHINE_DRIVER_START( wyvernf0 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 48000000/8)
-	MDRV_CPU_MEMORY(main_readmem, main_writemem)
+	MDRV_CPU_PROGRAM_MAP(main_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold, 1)
 
 	MDRV_CPU_ADD(Z80, 4000000)
-	MDRV_CPU_MEMORY(sound_readmem, sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 	MDRV_CPU_PERIODIC_INT(irq0_line_hold, (60*2))
 
 	MDRV_CPU_ADD(M68705, 48000000/16)
-	MDRV_CPU_MEMORY(mcu_readmem, mcu_writemem)
+	MDRV_CPU_PROGRAM_MAP(mcu_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)

@@ -7,6 +7,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 
 
 /* 8 voices max */
@@ -160,6 +161,38 @@ static void wiping_update_mono(int ch, INT16 *buffer, int length)
 
 
 
+static int ss_voice[MAX_VOICES][6];
+
+static void wiping_presave(void)
+{
+	int i;
+	for (i = 0; i < MAX_VOICES; i++)
+	{
+		sound_channel *voice = &channel_list[i];
+		ss_voice[i][0] = voice->frequency;
+		ss_voice[i][1] = voice->counter;
+		ss_voice[i][2] = voice->volume;
+		ss_voice[i][3] = (voice->wave == sound_prom) ? -1 : voice->wave - sound_rom;
+		ss_voice[i][4] = voice->oneshot;
+		ss_voice[i][5] = voice->oneshotplaying;
+	}
+}
+
+static void wiping_postload(void)
+{
+	int i;
+	for (i = 0; i < MAX_VOICES; i++)
+	{
+		sound_channel *voice = &channel_list[i];
+		voice->frequency = ss_voice[i][0];
+		voice->counter = ss_voice[i][1];
+		voice->volume = ss_voice[i][2];
+		voice->wave = (ss_voice[i][3] < 0) ? sound_prom : sound_rom + ss_voice[i][3];
+		voice->oneshot = ss_voice[i][4];
+		voice->oneshotplaying = ss_voice[i][5];
+	}
+}
+
 int wiping_sh_start(const struct MachineSound *msound)
 {
 	const char *mono_name = "Wiping";
@@ -196,6 +229,11 @@ int wiping_sh_start(const struct MachineSound *msound)
 		voice->counter = 0;
 	}
 
+	state_save_register_INT32("wiping", 0, "voices", (INT32 *)&ss_voice[0][0], MAX_VOICES * 6);
+	state_save_register_int("wiping", 0, "sound_enable", &sound_enable);
+	state_save_register_func_presave(wiping_presave);
+	state_save_register_func_postload(wiping_postload);
+
 	return 0;
 }
 
@@ -207,7 +245,7 @@ void wiping_sh_stop(void)
 
 /********************************************************************************/
 
-WRITE_HANDLER( wiping_sound_w )
+WRITE8_HANDLER( wiping_sound_w )
 {
 	sound_channel *voice;
 	int base;

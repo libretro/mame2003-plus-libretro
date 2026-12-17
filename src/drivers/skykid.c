@@ -33,11 +33,11 @@ extern unsigned char *skykid_textram, *spriteram, *skykid_videoram;
 
 /* from vidhrdw/skykid.c */
 VIDEO_START( skykid );
-READ_HANDLER( skykid_videoram_r );
-WRITE_HANDLER( skykid_videoram_w );
-WRITE_HANDLER( skykid_scroll_x_w );
-WRITE_HANDLER( skykid_scroll_y_w );
-WRITE_HANDLER( skykid_flipscreen_w );
+READ8_HANDLER( skykid_videoram_r );
+WRITE8_HANDLER( skykid_videoram_w );
+WRITE8_HANDLER( skykid_scroll_x_w );
+WRITE8_HANDLER( skykid_scroll_y_w );
+WRITE8_HANDLER( skykid_flipscreen_w );
 VIDEO_UPDATE( skykid );
 VIDEO_UPDATE( drgnbstr );
 PALETTE_INIT( skykid );
@@ -49,15 +49,15 @@ static int inputport_selected;
 static INTERRUPT_GEN( skykid_interrupt )
 {
 	if (!irq_disabled)
-		cpu_set_irq_line(0, M6809_IRQ_LINE, HOLD_LINE);
+		cpunum_set_input_line(0, M6809_IRQ_LINE, HOLD_LINE);
 }
 
-static WRITE_HANDLER( skykid_irq_ctrl_w )
+static WRITE8_HANDLER( skykid_irq_ctrl_w )
 {
 	irq_disabled = offset;
 }
 
-static WRITE_HANDLER( inputport_select_w )
+static WRITE8_HANDLER( inputport_select_w )
 {
 	if ((data & 0xe0) == 0x60)
 		inputport_selected = data & 0x07;
@@ -72,7 +72,7 @@ static WRITE_HANDLER( inputport_select_w )
 #define reverse_bitstrm(data) ((data & 0x01) << 4) | ((data & 0x02) << 2) | (data & 0x04) \
 							| ((data & 0x08) >> 2) | ((data & 0x10) >> 4)
 
-static READ_HANDLER( inputport_r )
+static READ8_HANDLER( inputport_r )
 {
 	int data = 0;
 
@@ -98,109 +98,84 @@ static READ_HANDLER( inputport_r )
 	return data;
 }
 
-static WRITE_HANDLER( skykid_led_w )
+static WRITE8_HANDLER( skykid_led_w )
 {
 	set_led_status(0,data & 0x08);
 	set_led_status(1,data & 0x10);
 }
 
-static WRITE_HANDLER( skykid_halt_mcu_w )
+static WRITE8_HANDLER( skykid_halt_mcu_w )
 {
 	if (offset == 0){
-		cpu_set_reset_line(1,PULSE_LINE);
-		cpu_set_halt_line( 1, CLEAR_LINE );
+		cpunum_set_input_line(1, INPUT_LINE_RESET, PULSE_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_HALT, CLEAR_LINE);
 	}
 	else{
-		cpu_set_halt_line( 1, ASSERT_LINE );
+		cpunum_set_input_line(1, INPUT_LINE_HALT, ASSERT_LINE);
 	}
 }
 
-READ_HANDLER( skykid_sharedram_r )
+READ8_HANDLER( skykid_sharedram_r )
 {
 	return sharedram[offset];
 }
-WRITE_HANDLER( skykid_sharedram_w )
+WRITE8_HANDLER( skykid_sharedram_w )
 {
 	sharedram[offset] = data;
 }
 
-WRITE_HANDLER( skykid_bankswitch_w )
+WRITE8_HANDLER( skykid_bankswitch_w )
 {
-	int bankaddress;
-	unsigned char *RAM = memory_region(REGION_CPU1);
+	memory_set_bank(1, offset ? 0 : 1);
+}
 
-	bankaddress = 0x10000 + (offset ? 0 : 0x2000);
-	cpu_setbank(1,&RAM[bankaddress]);
+static MACHINE_INIT( skykid )
+{
+	memory_configure_bank(1, 0, 2, memory_region(REGION_CPU1) + 0x10000, 0x2000);
 }
 
 
-static MEMORY_READ_START( skykid_readmem )
-	{ 0x0000, 0x1fff, MRA_BANK1 },				/* banked ROM */
-	{ 0x2000, 0x2fff, skykid_videoram_r },		/* Video RAM (background) */
-	{ 0x4000, 0x47ff, MRA_RAM },				/* video RAM (text layer) */
-	{ 0x4800, 0x5fff, MRA_RAM },				/* RAM + Sprite RAM */
-	{ 0x6800, 0x68ff, namcos1_wavedata_r },		/* PSG device, shared RAM */
-	{ 0x6800, 0x6bff, skykid_sharedram_r },		/* shared RAM with the MCU */
-	{ 0x7800, 0x7800, watchdog_reset_r },		/* watchdog reset */
-	{ 0x8000, 0xffff, MRA_ROM },				/* ROM */
-MEMORY_END
+static ADDRESS_MAP_START( skykid_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_BANK1, MWA8_ROM)	/* banked ROM */
+	AM_RANGE(0x2000, 0x2fff) AM_READWRITE(skykid_videoram_r, skykid_videoram_w) AM_BASE(&skykid_videoram)	/* Video RAM (background) */
+	AM_RANGE(0x4000, 0x47ff) AM_RAM AM_BASE(&skykid_textram)	/* video RAM (text layer) */
+	AM_RANGE(0x4800, 0x5fff) AM_RAM	/* RAM + Sprite RAM */
+	AM_RANGE(0x6000, 0x60ff) AM_WRITE(skykid_scroll_y_w)		/* Y scroll register map */
+	AM_RANGE(0x6200, 0x63ff) AM_WRITE(skykid_scroll_x_w)		/* X scroll register map */
+	AM_RANGE(0x6800, 0x68ff) AM_READWRITE(namcos1_wavedata_r, namcos1_wavedata_w) AM_BASE(&namco_wavedata)	/* PSG device, shared RAM */
+	AM_RANGE(0x6800, 0x6bff) AM_READWRITE(skykid_sharedram_r, skykid_sharedram_w) AM_BASE(&sharedram)	/* shared RAM with the MCU */
+	AM_RANGE(0x7000, 0x7800) AM_WRITE(skykid_irq_ctrl_w)		/* IRQ control */
+	AM_RANGE(0x7800, 0x7800) AM_READ(watchdog_reset_r)		/* watchdog reset */
+	AM_RANGE(0x8000, 0x8800) AM_WRITE(skykid_halt_mcu_w)		/* MCU control */
+	AM_RANGE(0x9000, 0x9800) AM_WRITE(skykid_bankswitch_w)	/* Bankswitch control */
+	AM_RANGE(0xa000, 0xa001) AM_WRITE(skykid_flipscreen_w)	/* flip screen */
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* ROM */
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( skykid_writemem )
-	{ 0x0000, 0x1fff, MWA_ROM },				/* banked ROM */
-	{ 0x2000, 0x2fff, skykid_videoram_w, &skykid_videoram },/* Video RAM (background) */
-	{ 0x4000, 0x47ff, MWA_RAM, &skykid_textram },/* video RAM (text layer) */
-	{ 0x4800, 0x5fff, MWA_RAM },				/* RAM + Sprite RAM */
-	{ 0x6000, 0x60ff, skykid_scroll_y_w },		/* Y scroll register map */
-	{ 0x6200, 0x63ff, skykid_scroll_x_w },		/* X scroll register map */
-	{ 0x6800, 0x68ff, namcos1_wavedata_w, &namco_wavedata },/* PSG device, shared RAM */
-	{ 0x6800, 0x6bff, skykid_sharedram_w, &sharedram },	/* shared RAM with the MCU */
-	{ 0x7000, 0x7800, skykid_irq_ctrl_w },		/* IRQ control */
-	{ 0x8000, 0x8800, skykid_halt_mcu_w },		/* MCU control */
-	{ 0x9000, 0x9800, skykid_bankswitch_w },	/* Bankswitch control */
-	{ 0xa000, 0xa001, skykid_flipscreen_w },	/* flip screen */
-	{ 0x8000, 0xffff, MWA_ROM },				/* ROM */
-MEMORY_END
-
-static MEMORY_READ_START( mcu_readmem )
-	{ 0x0000, 0x001f, hd63701_internal_registers_r },/* internal registers */
-	{ 0x0080, 0x00ff, MRA_RAM },					/* built in RAM */
-	{ 0x1000, 0x10ff, namcos1_wavedata_r },			/* PSG device, shared RAM */
-	{ 0x1100, 0x113f, MRA_RAM },					/* PSG device */
-	{ 0x1000, 0x13ff, skykid_sharedram_r },			/* shared RAM with the 6809 */
-	{ 0x8000, 0xbfff, MRA_ROM },					/* MCU external ROM */
-	{ 0xc000, 0xc800, MRA_RAM },					/* RAM */
-	{ 0xf000, 0xffff, MRA_ROM },					/* MCU internal ROM */
-MEMORY_END
-
-static MEMORY_WRITE_START( mcu_writemem )
-	{ 0x0000, 0x001f, hd63701_internal_registers_w },/* internal registers */
-	{ 0x0080, 0x00ff, MWA_RAM },					/* built in RAM */
-	{ 0x1000, 0x10ff, namcos1_wavedata_w },			/* PSG device, shared RAM */
-	{ 0x1100, 0x113f, namcos1_sound_w, &namco_soundregs },/* PSG device */
-	{ 0x1000, 0x13ff, skykid_sharedram_w },			/* shared RAM with the 6809 */
-	{ 0x2000, 0x2000, MWA_NOP },					/* ??? */
-	{ 0x4000, 0x4000, MWA_NOP },					/* ??? */
-	{ 0x6000, 0x6000, MWA_NOP },					/* ??? */
-	{ 0x8000, 0xbfff, MWA_ROM },					/* MCU external ROM */
-	{ 0xc000, 0xc800, MWA_RAM },					/* RAM */
-	{ 0xf000, 0xffff, MWA_ROM },					/* MCU internal ROM */
-MEMORY_END
+static ADDRESS_MAP_START( mcu_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x001f) AM_READWRITE(hd63701_internal_registers_r, hd63701_internal_registers_w)	/* internal registers */
+	AM_RANGE(0x0080, 0x00ff) AM_RAM	/* built in RAM */
+	AM_RANGE(0x1000, 0x10ff) AM_READWRITE(namcos1_wavedata_r, namcos1_wavedata_w)	/* PSG device, shared RAM */
+	AM_RANGE(0x1100, 0x113f) AM_READWRITE(MRA8_RAM, namcos1_sound_w) AM_BASE(&namco_soundregs)	/* PSG device */
+	AM_RANGE(0x1000, 0x13ff) AM_READWRITE(skykid_sharedram_r, skykid_sharedram_w)	/* shared RAM with the 6809 */
+	AM_RANGE(0x2000, 0x2000) AM_WRITE(MWA8_NOP)					/* ??? */
+	AM_RANGE(0x4000, 0x4000) AM_WRITE(MWA8_NOP)					/* ??? */
+	AM_RANGE(0x6000, 0x6000) AM_WRITE(MWA8_NOP)					/* ??? */
+	AM_RANGE(0x8000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* MCU external ROM */
+	AM_RANGE(0xc000, 0xc800) AM_RAM	/* RAM */
+	AM_RANGE(0xf000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* MCU internal ROM */
+ADDRESS_MAP_END
 
 
-static READ_HANDLER( readFF )
+static READ8_HANDLER( readFF )
 {
 	return 0xff;
 }
 
-static PORT_READ_START( mcu_readport )
-	{ HD63701_PORT1, HD63701_PORT1, inputport_r },			/* input ports read */
-	{ HD63701_PORT2, HD63701_PORT2, readFF },	/* leds won't work otherwise */
-PORT_END
-
-static PORT_WRITE_START( mcu_writeport )
-	{ HD63701_PORT1, HD63701_PORT1, inputport_select_w },	/* input port select */
-	{ HD63701_PORT2, HD63701_PORT2, skykid_led_w },			/* lamps */
-PORT_END
+static ADDRESS_MAP_START( mcu_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(HD63701_PORT1, HD63701_PORT1) AM_READWRITE(inputport_r, inputport_select_w)	/* input ports read */ /* input port select */
+	AM_RANGE(HD63701_PORT2, HD63701_PORT2) AM_READWRITE(readFF, skykid_led_w)	/* leds won't work otherwise */ /* lamps */
+ADDRESS_MAP_END
 
 INPUT_PORTS_START( skykid )
 	PORT_START	/* DSW A */
@@ -467,14 +442,15 @@ static MACHINE_DRIVER_START( skykid )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6809,49152000/32)	/* ??? */
-	MDRV_CPU_MEMORY(skykid_readmem,skykid_writemem)
+	MDRV_CPU_PROGRAM_MAP(skykid_map, 0)
 	MDRV_CPU_VBLANK_INT(skykid_interrupt,1)
 
 	MDRV_CPU_ADD(HD63701,49152000/32)	/* or compatible 6808 with extra instructions */
-	MDRV_CPU_MEMORY(mcu_readmem,mcu_writemem)
-	MDRV_CPU_PORTS(mcu_readport,mcu_writeport)
+	MDRV_CPU_PROGRAM_MAP(mcu_map, 0)
+	MDRV_CPU_IO_MAP(mcu_portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
+	MDRV_MACHINE_INIT(skykid)
 	MDRV_FRAMES_PER_SECOND(60.606060)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
 	MDRV_INTERLEAVE(100)	/* we need heavy synch */

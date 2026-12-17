@@ -12,26 +12,26 @@ driver by Mirko Buffoni
 extern UINT8 *solomon_videoram2;
 extern UINT8 *solomon_colorram2;
 
-extern WRITE_HANDLER( solomon_videoram_w );
-extern WRITE_HANDLER( solomon_colorram_w );
-extern WRITE_HANDLER( solomon_videoram2_w );
-extern WRITE_HANDLER( solomon_colorram2_w );
-extern WRITE_HANDLER( solomon_flipscreen_w );
+extern WRITE8_HANDLER( solomon_videoram_w );
+extern WRITE8_HANDLER( solomon_colorram_w );
+extern WRITE8_HANDLER( solomon_videoram2_w );
+extern WRITE8_HANDLER( solomon_colorram2_w );
+extern WRITE8_HANDLER( solomon_flipscreen_w );
 
 extern VIDEO_START( solomon );
 extern VIDEO_UPDATE( solomon );
 
-static WRITE_HANDLER( solomon_sh_command_w )
+static WRITE8_HANDLER( solomon_sh_command_w )
 {
 	soundlatch_w(offset,data);
-	cpu_set_irq_line(1,IRQ_LINE_NMI,PULSE_LINE);
+	cpunum_set_input_line(1,INPUT_LINE_NMI,PULSE_LINE);
 }
 
 /* this is checked on the title screen and when you reach certain scores in the game
    it could be a form of protection.  the real board needs to be analysed to find out
    what really lives here */
 
-static READ_HANDLER( solomon_0xe603_r )
+static READ8_HANDLER( solomon_0xe603_r )
 {
 	if (activecpu_get_pc()==0x161) /* all the time .. return 0 to act as before  for coin / startup etc. */
 	{
@@ -48,56 +48,44 @@ static READ_HANDLER( solomon_0xe603_r )
 	}
 }
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0xbfff, MRA_ROM },
-	{ 0xc000, 0xcfff, MRA_RAM },	/* RAM */
-	{ 0xd000, 0xdfff, MRA_RAM },	/* video + color + bg */
-	{ 0xe000, 0xe07f, MRA_RAM },	/* spriteram  */
-	{ 0xe400, 0xe5ff, MRA_RAM },	/* paletteram */
-	{ 0xe600, 0xe600, input_port_0_r },
-	{ 0xe601, 0xe601, input_port_1_r },
-	{ 0xe602, 0xe602, input_port_2_r },
-	{ 0xe603, 0xe603, solomon_0xe603_r },
-	{ 0xe604, 0xe604, input_port_3_r },	/* DSW1 */
-	{ 0xe605, 0xe605, input_port_4_r },	/* DSW2 */
-	{ 0xf000, 0xffff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xcfff) AM_RAM	/* RAM */
+	AM_RANGE(0xd000, 0xdfff) AM_READ(MRA8_RAM)	/* video + color + bg */
+	AM_RANGE(0xd000, 0xd3ff) AM_WRITE(solomon_colorram_w) AM_BASE(&colorram)
+	AM_RANGE(0xd400, 0xd7ff) AM_WRITE(solomon_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0xd800, 0xdbff) AM_WRITE(solomon_colorram2_w) AM_BASE(&solomon_colorram2)
+	AM_RANGE(0xdc00, 0xdfff) AM_WRITE(solomon_videoram2_w) AM_BASE(&solomon_videoram2)
+	AM_RANGE(0xe000, 0xe07f) AM_RAM AM_BASE(&spriteram) AM_SIZE(&spriteram_size)	/* spriteram  */
+	AM_RANGE(0xe400, 0xe5ff) AM_READWRITE(MRA8_RAM, paletteram_xxxxBBBBGGGGRRRR_w) AM_BASE(&paletteram)	/* paletteram */
+	AM_RANGE(0xe600, 0xe600) AM_READWRITE(input_port_0_r, interrupt_enable_w)
+	AM_RANGE(0xe601, 0xe601) AM_READ(input_port_1_r)
+	AM_RANGE(0xe602, 0xe602) AM_READ(input_port_2_r)
+	AM_RANGE(0xe603, 0xe603) AM_READ(solomon_0xe603_r)
+	AM_RANGE(0xe604, 0xe604) AM_READWRITE(input_port_3_r, solomon_flipscreen_w)	/* DSW1 */
+	AM_RANGE(0xe605, 0xe605) AM_READ(input_port_4_r)	/* DSW2 */
+	AM_RANGE(0xe800, 0xe800) AM_WRITE(solomon_sh_command_w)
+	AM_RANGE(0xf000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xe606, 0xefff) AM_ROM
+	AM_RANGE(0xe801, 0xefff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xcfff, MWA_RAM },
-	{ 0xd000, 0xd3ff, solomon_colorram_w, &colorram },
-	{ 0xd400, 0xd7ff, solomon_videoram_w, &videoram },
-	{ 0xd800, 0xdbff, solomon_colorram2_w, &solomon_colorram2 },
-	{ 0xdc00, 0xdfff, solomon_videoram2_w, &solomon_videoram2 },
-	{ 0xe000, 0xe07f, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0xe400, 0xe5ff, paletteram_xxxxBBBBGGGGRRRR_w, &paletteram },
-	{ 0xe600, 0xe600, interrupt_enable_w },
-	{ 0xe604, 0xe604, solomon_flipscreen_w },
-	{ 0xe800, 0xe800, solomon_sh_command_w },
-	{ 0xf000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( solomon_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x4000, 0x47ff) AM_RAM
+	AM_RANGE(0x8000, 0x8000) AM_READ(soundlatch_r)
+	AM_RANGE(0xffff, 0xffff) AM_WRITE(MWA8_NOP)	/* watchdog? */
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( solomon_sound_readmem )
-	{ 0x0000, 0x3fff, MRA_ROM },
-	{ 0x4000, 0x47ff, MRA_RAM },
-	{ 0x8000, 0x8000, soundlatch_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( solomon_sound_writemem )
-	{ 0x0000, 0x3fff, MWA_ROM },
-	{ 0x4000, 0x47ff, MWA_RAM },
-	{ 0xffff, 0xffff, MWA_NOP },	/* watchdog? */
-MEMORY_END
-
-static PORT_WRITE_START( solomon_sound_writeport )
-	{ 0x10, 0x10, AY8910_control_port_0_w },
-	{ 0x11, 0x11, AY8910_write_port_0_w },
-	{ 0x20, 0x20, AY8910_control_port_1_w },
-	{ 0x21, 0x21, AY8910_write_port_1_w },
-	{ 0x30, 0x30, AY8910_control_port_2_w },
-	{ 0x31, 0x31, AY8910_write_port_2_w },
-PORT_END
+static ADDRESS_MAP_START( solomon_sound_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x10, 0x10) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x11, 0x11) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x20, 0x20) AM_WRITE(AY8910_control_port_1_w)
+	AM_RANGE(0x21, 0x21) AM_WRITE(AY8910_write_port_1_w)
+	AM_RANGE(0x30, 0x30) AM_WRITE(AY8910_control_port_2_w)
+	AM_RANGE(0x31, 0x31) AM_WRITE(AY8910_write_port_2_w)
+ADDRESS_MAP_END
 
 
 
@@ -229,13 +217,13 @@ static MACHINE_DRIVER_START( solomon )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 4000000)	/* 4.0 MHz (?????) */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,1)
 
 	MDRV_CPU_ADD(Z80, 3072000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 3.072 MHz (?????) */
-	MDRV_CPU_MEMORY(solomon_sound_readmem,solomon_sound_writemem)
-	MDRV_CPU_PORTS(0,solomon_sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(solomon_sound_map, 0)
+	MDRV_CPU_IO_MAP(solomon_sound_portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,2)	/* ??? */
 						/* NMIs are caused by the main CPU */
 	MDRV_FRAMES_PER_SECOND(60)

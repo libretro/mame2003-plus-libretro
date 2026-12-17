@@ -29,30 +29,31 @@ Notes:
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 
 /* in machine */
-READ_HANDLER( retofinv_68705_portA_r );
-WRITE_HANDLER( retofinv_68705_portA_w );
-WRITE_HANDLER( retofinv_68705_ddrA_w );
-READ_HANDLER( retofinv_68705_portB_r );
-WRITE_HANDLER( retofinv_68705_portB_w );
-WRITE_HANDLER( retofinv_68705_ddrB_w );
-READ_HANDLER( retofinv_68705_portC_r );
-WRITE_HANDLER( retofinv_68705_portC_w );
-WRITE_HANDLER( retofinv_68705_ddrC_w );
-WRITE_HANDLER( retofinv_mcu_w );
-READ_HANDLER( retofinv_mcu_r );
-READ_HANDLER( retofinv_mcu_status_r );
+READ8_HANDLER( retofinv_68705_portA_r );
+WRITE8_HANDLER( retofinv_68705_portA_w );
+WRITE8_HANDLER( retofinv_68705_ddrA_w );
+READ8_HANDLER( retofinv_68705_portB_r );
+WRITE8_HANDLER( retofinv_68705_portB_w );
+WRITE8_HANDLER( retofinv_68705_ddrB_w );
+READ8_HANDLER( retofinv_68705_portC_r );
+WRITE8_HANDLER( retofinv_68705_portC_w );
+WRITE8_HANDLER( retofinv_68705_ddrC_w );
+WRITE8_HANDLER( retofinv_mcu_w );
+READ8_HANDLER( retofinv_mcu_r );
+READ8_HANDLER( retofinv_mcu_status_r );
 
 /* in vidhrdw */
 VIDEO_START( retofinv );
 PALETTE_INIT( retofinv );
 VIDEO_UPDATE( retofinv );
-READ_HANDLER( retofinv_bg_videoram_r );
-READ_HANDLER( retofinv_fg_videoram_r );
-WRITE_HANDLER( retofinv_bg_videoram_w );
-WRITE_HANDLER( retofinv_fg_videoram_w );
-WRITE_HANDLER( retofinv_gfx_ctrl_w );
+READ8_HANDLER( retofinv_bg_videoram_r );
+READ8_HANDLER( retofinv_fg_videoram_r );
+WRITE8_HANDLER( retofinv_bg_videoram_w );
+WRITE8_HANDLER( retofinv_fg_videoram_w );
+WRITE8_HANDLER( retofinv_gfx_ctrl_w );
 
 extern data8_t *retofinv_fg_videoram;
 extern data8_t *retofinv_bg_videoram;
@@ -60,167 +61,142 @@ extern data8_t *retofinv_sharedram;
 
 static unsigned char cpu2_m6000=0;
 
+void retofinv_driver_register_state(void)
+{
+	state_save_register_UINT8("retofinv", 0, "cpu2_m6000", &cpu2_m6000, 1);
+}
 
-static READ_HANDLER( retofinv_shared_ram_r )
+
+static READ8_HANDLER( retofinv_shared_ram_r )
 {
 	return retofinv_sharedram[offset];
 }
 
-static WRITE_HANDLER( retofinv_shared_ram_w )
+static WRITE8_HANDLER( retofinv_shared_ram_w )
 {
 	retofinv_sharedram[offset] = data;
 }
 
-static WRITE_HANDLER( cpu1_reset_w )
+static WRITE8_HANDLER( cpu1_reset_w )
 {
-	cpu_set_reset_line(1, data ? CLEAR_LINE : ASSERT_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_RESET, data ? CLEAR_LINE : ASSERT_LINE);
 }
 
-static WRITE_HANDLER( cpu2_reset_w )
+static WRITE8_HANDLER( cpu2_reset_w )
 {
-	cpu_set_reset_line(2, data ? CLEAR_LINE : ASSERT_LINE);
+	cpunum_set_input_line(2, INPUT_LINE_RESET, data ? CLEAR_LINE : ASSERT_LINE);
 }
 
-static WRITE_HANDLER( mcu_reset_w )
+static WRITE8_HANDLER( mcu_reset_w )
 {
 	/* the bootlegs don't have a MCU, so make sure it's there before trying to reset it */
 	if (cpu_gettotalcpu() >= 4)
-		cpu_set_reset_line(3, data ? CLEAR_LINE : ASSERT_LINE);
+		cpunum_set_input_line(3, INPUT_LINE_RESET, data ? CLEAR_LINE : ASSERT_LINE);
 }
 
-static WRITE_HANDLER( cpu2_m6000_w )
+static WRITE8_HANDLER( cpu2_m6000_w )
 {
 	cpu2_m6000 = data;
 }
 
-static READ_HANDLER( cpu0_mf800_r )
+static READ8_HANDLER( cpu0_mf800_r )
 {
 	return cpu2_m6000;
 }
 
-static WRITE_HANDLER( soundcommand_w )
+static WRITE8_HANDLER( soundcommand_w )
 {
       soundlatch_w(0, data);
-      cpu_set_irq_line(2, 0, HOLD_LINE);
+      cpunum_set_input_line(2, 0, HOLD_LINE);
 }
 
-static WRITE_HANDLER( irq0_ack_w )
+static WRITE8_HANDLER( irq0_ack_w )
 {
 	int bit = data & 1;
 
 	cpu_interrupt_enable(0,bit);
 	if (!bit)
-		cpu_set_irq_line(0, 0, CLEAR_LINE);
+		cpunum_set_input_line(0, 0, CLEAR_LINE);
 }
 
-static WRITE_HANDLER( irq1_ack_w )
+static WRITE8_HANDLER( irq1_ack_w )
 {
 	int bit = data & 1;
 
 	cpu_interrupt_enable(1,bit);
 	if (!bit)
-		cpu_set_irq_line(1, 0, CLEAR_LINE);
+		cpunum_set_input_line(1, 0, CLEAR_LINE);
 }
 
-static WRITE_HANDLER( coincounter_w )
+static WRITE8_HANDLER( coincounter_w )
 {
 	coin_counter_w(0, data & 1);
 }
 
-static WRITE_HANDLER( coinlockout_w )
+static WRITE8_HANDLER( coinlockout_w )
 {
 	coin_lockout_w(0,~data & 1);
 }
 
 
-static MEMORY_READ_START( main_readmem )
-    { 0x0000, 0x5fff, MRA_ROM },
-	{ 0x7b00, 0x7bff, MRA_ROM },	/* space for diagnostic ROM? The code looks */
+static ADDRESS_MAP_START( main_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x5fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x7fff, 0x7fff) AM_WRITE(coincounter_w)
+    AM_RANGE(0x7b00, 0x7bff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* space for diagnostic ROM? The code looks */
 									/* for a string here, and jumps if it's present */
-	{ 0x8000, 0x87ff, retofinv_fg_videoram_r },
-	{ 0x8800, 0x9fff, retofinv_shared_ram_r },
-	{ 0xa000, 0xa7ff, retofinv_bg_videoram_r },
-	{ 0xc000, 0xc000, input_port_1_r },
-	{ 0xc001, 0xc001, input_port_2_r },
-	{ 0xc002, 0xc002, MRA_NOP },	/* bit 7 must be 0, otherwise game resets */
-	{ 0xc003, 0xc003, retofinv_mcu_status_r },
-	{ 0xc004, 0xc004, input_port_0_r },
-	{ 0xc005, 0xc005, input_port_3_r },
-	{ 0xc006, 0xc006, input_port_4_r },
-	{ 0xc007, 0xc007, input_port_5_r },
-	{ 0xe000, 0xe000, retofinv_mcu_r },
-	{ 0xf800, 0xf800, cpu0_mf800_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( main_writemem )
-    { 0x0000, 0x5fff, MWA_ROM },
-	{ 0x7fff, 0x7fff, coincounter_w },
-	{ 0x7b00, 0x7bff, MWA_ROM },	/* space for diagnostic ROM? The code looks */
-									/* for a string here, and jumps if it's present */
-	{ 0x8000, 0x87ff, retofinv_fg_videoram_w, &retofinv_fg_videoram },
-	{ 0x8800, 0x9fff, retofinv_shared_ram_w, &retofinv_sharedram },
-	{ 0xa000, 0xa7ff, retofinv_bg_videoram_w, &retofinv_bg_videoram },
-	{ 0xb800, 0xb802, retofinv_gfx_ctrl_w },
-	{ 0xc800, 0xc800, irq0_ack_w },
-	{ 0xc801, 0xc801, coinlockout_w },
-	{ 0xc802, 0xc802, cpu2_reset_w },
-	{ 0xc803, 0xc803, mcu_reset_w },
+    AM_RANGE(0x8000, 0x87ff) AM_READWRITE(retofinv_fg_videoram_r, retofinv_fg_videoram_w) AM_BASE(&retofinv_fg_videoram)
+    AM_RANGE(0x8800, 0x9fff) AM_READWRITE(retofinv_shared_ram_r, retofinv_shared_ram_w) AM_BASE(&retofinv_sharedram)
+    AM_RANGE(0xa000, 0xa7ff) AM_READWRITE(retofinv_bg_videoram_r, retofinv_bg_videoram_w) AM_BASE(&retofinv_bg_videoram)
+	AM_RANGE(0xb800, 0xb802) AM_WRITE(retofinv_gfx_ctrl_w)
+	AM_RANGE(0xc000, 0xc000) AM_READ(input_port_1_r)
+	AM_RANGE(0xc001, 0xc001) AM_READ(input_port_2_r)
+	AM_RANGE(0xc002, 0xc002) AM_READ(MRA8_NOP)	/* bit 7 must be 0, otherwise game resets */
+	AM_RANGE(0xc003, 0xc003) AM_READ(retofinv_mcu_status_r)
+	AM_RANGE(0xc004, 0xc004) AM_READ(input_port_0_r)
+	AM_RANGE(0xc005, 0xc005) AM_READ(input_port_3_r)
+	AM_RANGE(0xc006, 0xc006) AM_READ(input_port_4_r)
+	AM_RANGE(0xc007, 0xc007) AM_READ(input_port_5_r)
+	AM_RANGE(0xc800, 0xc800) AM_WRITE(irq0_ack_w)
+	AM_RANGE(0xc801, 0xc801) AM_WRITE(coinlockout_w)
+	AM_RANGE(0xc802, 0xc802) AM_WRITE(cpu2_reset_w)
+	AM_RANGE(0xc803, 0xc803) AM_WRITE(mcu_reset_w)
 /*	{ 0xc804, 0xc804, irq1_ack_w }, */ /* presumably (meaning memory map is shared with cpu 1) */
-    { 0xc805, 0xc805, cpu1_reset_w },
-	{ 0xd000, 0xd000, watchdog_reset_w },
-	{ 0xd800, 0xd800, soundcommand_w },
-	{ 0xe800, 0xe800, retofinv_mcu_w },
-MEMORY_END
+    AM_RANGE(0xc805, 0xc805) AM_WRITE(cpu1_reset_w)
+	AM_RANGE(0xd000, 0xd000) AM_WRITE(watchdog_reset_w)
+	AM_RANGE(0xd800, 0xd800) AM_WRITE(soundcommand_w)
+	AM_RANGE(0xe000, 0xe000) AM_READ(retofinv_mcu_r)
+	AM_RANGE(0xe800, 0xe800) AM_WRITE(retofinv_mcu_w)
+	AM_RANGE(0xf800, 0xf800) AM_READ(cpu0_mf800_r)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( sub_readmem )
-    { 0x0000, 0x1fff, MRA_ROM },
-	{ 0x8000, 0x87ff, retofinv_fg_videoram_r },
-	{ 0x8800, 0x9fff, retofinv_shared_ram_r },
-	{ 0xa000, 0xa7ff, retofinv_bg_videoram_r },
-MEMORY_END
+static ADDRESS_MAP_START( sub_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+    AM_RANGE(0x8000, 0x87ff) AM_READWRITE(retofinv_fg_videoram_r, retofinv_fg_videoram_w)
+    AM_RANGE(0x8800, 0x9fff) AM_READWRITE(retofinv_shared_ram_r, retofinv_shared_ram_w)
+    AM_RANGE(0xa000, 0xa7ff) AM_READWRITE(retofinv_bg_videoram_r, retofinv_bg_videoram_w)
+	AM_RANGE(0xc804, 0xc804) AM_WRITE(irq1_ack_w)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( sub_writemem )
-    { 0x0000, 0x1fff, MWA_ROM },
-	{ 0x8000, 0x87ff, retofinv_fg_videoram_w },
-	{ 0x8800, 0x9fff, retofinv_shared_ram_w },
-	{ 0xa000, 0xa7ff, retofinv_bg_videoram_w },
-	{ 0xc804, 0xc804, irq1_ack_w },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+    AM_RANGE(0x2000, 0x27ff) AM_RAM
+	AM_RANGE(0x4000, 0x4000) AM_READ(soundlatch_r)
+	AM_RANGE(0x6000, 0x6000) AM_WRITE(cpu2_m6000_w)
+	AM_RANGE(0x8000, 0x8000) AM_WRITE(SN76496_0_w)
+	AM_RANGE(0xa000, 0xa000) AM_WRITE(SN76496_1_w)
+    AM_RANGE(0xe000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* space for diagnostic ROM */
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( sound_readmem )
-    { 0x0000, 0x1fff, MRA_ROM },
-	{ 0x2000, 0x27ff, MRA_RAM },
-	{ 0x4000, 0x4000, soundlatch_r },
-	{ 0xe000, 0xffff, MRA_ROM }, 		/* space for diagnostic ROM */
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-    { 0x0000, 0x1fff, MWA_ROM },
-	{ 0x2000, 0x27ff, MWA_RAM },
-	{ 0x6000, 0x6000, cpu2_m6000_w },
-	{ 0x8000, 0x8000, SN76496_0_w },
-	{ 0xa000, 0xa000, SN76496_1_w },
-	{ 0xe000, 0xffff, MWA_ROM }, 		/* space for diagnostic ROM */
-MEMORY_END
-
-static MEMORY_READ_START( mcu_readmem )
-	{ 0x0000, 0x0000, retofinv_68705_portA_r },
-	{ 0x0001, 0x0001, retofinv_68705_portB_r },
-	{ 0x0002, 0x0002, retofinv_68705_portC_r },
-	{ 0x0010, 0x007f, MRA_RAM },
-	{ 0x0080, 0x07ff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( mcu_writemem )
-	{ 0x0000, 0x0000, retofinv_68705_portA_w },
-	{ 0x0001, 0x0001, retofinv_68705_portB_w },
-	{ 0x0002, 0x0002, retofinv_68705_portC_w },
-	{ 0x0004, 0x0004, retofinv_68705_ddrA_w },
-	{ 0x0005, 0x0005, retofinv_68705_ddrB_w },
-	{ 0x0006, 0x0006, retofinv_68705_ddrC_w },
-	{ 0x0010, 0x007f, MWA_RAM },
-	{ 0x0080, 0x07ff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( mcu_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0000) AM_READWRITE(retofinv_68705_portA_r, retofinv_68705_portA_w)
+	AM_RANGE(0x0001, 0x0001) AM_READWRITE(retofinv_68705_portB_r, retofinv_68705_portB_w)
+	AM_RANGE(0x0002, 0x0002) AM_READWRITE(retofinv_68705_portC_r, retofinv_68705_portC_w)
+	AM_RANGE(0x0004, 0x0004) AM_WRITE(retofinv_68705_ddrA_w)
+	AM_RANGE(0x0005, 0x0005) AM_WRITE(retofinv_68705_ddrB_w)
+	AM_RANGE(0x0006, 0x0006) AM_WRITE(retofinv_68705_ddrC_w)
+	AM_RANGE(0x0010, 0x007f) AM_RAM
+	AM_RANGE(0x0080, 0x07ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( retofinv )
@@ -400,19 +376,19 @@ static MACHINE_DRIVER_START( retofinv )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 18432000/6)	/* 3.072 MHz? */
-	MDRV_CPU_MEMORY(main_readmem,main_writemem)
+	MDRV_CPU_PROGRAM_MAP(main_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_assert,1)
 
 	MDRV_CPU_ADD(Z80, 18432000/6)	/* 3.072 MHz? */
-	MDRV_CPU_MEMORY(sub_readmem,sub_writemem)
+	MDRV_CPU_PROGRAM_MAP(sub_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_assert,1)
 
 	MDRV_CPU_ADD(Z80, 18432000/6)	/* 3.072 MHz? */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,2)
 
 	MDRV_CPU_ADD(M68705,18432000/6)	/* 3.072 MHz? */
-	MDRV_CPU_MEMORY(mcu_readmem,mcu_writemem)
+	MDRV_CPU_PROGRAM_MAP(mcu_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -438,15 +414,15 @@ static MACHINE_DRIVER_START( retofinb )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 18432000/6)	/* 3.072 MHz? */
-	MDRV_CPU_MEMORY(main_readmem,main_writemem)
+	MDRV_CPU_PROGRAM_MAP(main_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_assert,1)
 
 	MDRV_CPU_ADD(Z80, 18432000/6)	/* 3.072 MHz? */
-	MDRV_CPU_MEMORY(sub_readmem,sub_writemem)
+	MDRV_CPU_PROGRAM_MAP(sub_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_assert,1)
 
 	MDRV_CPU_ADD(Z80, 18432000/6)	/* 3.072 MHz? */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,2)
 
 	MDRV_FRAMES_PER_SECOND(60)

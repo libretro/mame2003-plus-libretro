@@ -356,7 +356,7 @@ static data16_t cps3_opcode_read(offs_t pc)
 	else if (a - 0xc0000000 < 0x400)
 		word = cps3_sh2cache_ram_decrypted[(a & 0x3ff) >> 2];
 	else
-		return cpu_readmem32bedw_word(a);
+		return program_read_word_32be(a);
 
 	return (a & 2) ? (word & 0xffff) : (word >> 16);
 }
@@ -413,13 +413,13 @@ enum
 	CPS3_TRANSPARENCY_PEN_INDEX_BLEND
 };
 
-static INLINE UINT8 char_byte(UINT32 a)
+INLINE UINT8 char_byte(UINT32 a)
 {
 	a &= 0x7fffff;
 	return (char_ram[a >> 2] >> (8 * (3 - (a & 3)))) & 0xff;
 }
 
-static INLINE void char_byte_w(UINT32 a, UINT8 data)
+INLINE void char_byte_w(UINT32 a, UINT8 data)
 {
 	int shift;
 	a &= 0x7fffff;
@@ -635,7 +635,7 @@ static void draw_fg_layer(struct mame_bitmap *bitmap, const struct rectangle *cl
 		draw_fg_line(bitmap, line, cliprect->min_x, cliprect->max_x);
 }
 
-static INLINE UINT8 get_fade(int c, int f)
+INLINE UINT8 get_fade(int c, int f)
 {
 	/* bit 6 fade enable, bit 5 fade mode (1 = invert input values and output), bits 4-0 fade value */
 	if (f & 0x40)
@@ -1157,10 +1157,10 @@ static READ32_HANDLER( dev_dipsw_r )
 	return 0xffffffff;
 }
 
-static WRITE32_HANDLER( irq12_ack_w ) { cpu_set_irq_line(0, 12, CLEAR_LINE); }
-static WRITE32_HANDLER( irq10_ack_w ) { cpu_set_irq_line(0, 10, CLEAR_LINE); }
-static WRITE32_HANDLER( irq14_ack_w ) { cpu_set_irq_line(0, 14, CLEAR_LINE); }
-static WRITE32_HANDLER( irq6_ack_w ) { cpu_set_irq_line(0, 6, CLEAR_LINE); }
+static WRITE32_HANDLER( irq12_ack_w ) { cpunum_set_input_line(0, 12, CLEAR_LINE); }
+static WRITE32_HANDLER( irq10_ack_w ) { cpunum_set_input_line(0, 10, CLEAR_LINE); }
+static WRITE32_HANDLER( irq14_ack_w ) { cpunum_set_input_line(0, 14, CLEAR_LINE); }
+static WRITE32_HANDLER( irq6_ack_w ) { cpunum_set_input_line(0, 6, CLEAR_LINE); }
 
 
 /***************************************************************************
@@ -1170,7 +1170,7 @@ static WRITE32_HANDLER( irq6_ack_w ) { cpu_set_irq_line(0, 6, CLEAR_LINE); }
 static void dma_interrupt(int param)
 {
 	dma_status &= ~6;
-	cpu_set_irq_line(0, 10, ASSERT_LINE);
+	cpunum_set_input_line(0, 10, ASSERT_LINE);
 }
 
 static void sprite_dma_cb(int param)
@@ -1211,7 +1211,7 @@ static void spritedma_w(UINT16 data)
 }
 
 /* a big-endian 16-bit word of the SIMM byte stream */
-static INLINE UINT16 user5_word(UINT32 n)
+INLINE UINT16 user5_word(UINT32 n)
 {
 	UINT32 a = (n * 2) & (USER5_LENGTH - 1);
 	return (user5[a] << 8) | user5[a + 1];
@@ -1500,51 +1500,33 @@ static WRITE32_HANDLER( ppu_w )
 }
 
 
-static MEMORY_READ32_START( cps3_readmem )
-	{ 0x00000000, 0x0007ffff, MRA32_ROM },			/* BIOS */
-	{ 0x02000000, 0x0207ffff, MRA32_RAM },			/* main RAM */
-	{ 0x03000000, 0x030003ff, MRA32_RAM },			/* 'FRAM', memory test only */
-	{ 0x04000000, 0x0407ffff, MRA32_RAM },			/* sprite RAM */
-	{ 0x04080000, 0x040bffff, colourram_r },
-	{ 0x040c0000, 0x040c00ff, ppu_r },
-	{ 0x040e0000, 0x040e02ff, cps3_sound_r },
-	{ 0x04100000, 0x041fffff, cram_data_r },
-	{ 0x04200000, 0x043fffff, gfxflash_r },
-	{ 0x05000000, 0x05000003, cps3_inputs_r },
-	{ 0x05000004, 0x05000007, cps3_extra_r },
-	{ 0x05000a00, 0x05000a1f, dev_dipsw_r },
-	{ 0x05001000, 0x05001203, eeprom_r },
-	{ 0x05040000, 0x0504ffff, ssram_r },
-	{ 0x05140000, 0x05140003, MRA32_NOP },			/* CD-ROM controller */
-	{ 0x06000000, 0x067fffff, flash1_r },			/* SIMM 1 */
-	{ 0x06800000, 0x06ffffff, flash2_r },			/* SIMM 2 */
-	{ 0xc0000000, 0xc00003ff, MRA32_RAM },			/* cache RAM, executes code */
-MEMORY_END
-
-static MEMORY_WRITE32_START( cps3_writemem )
-	{ 0x00000000, 0x0007ffff, MWA32_ROM },
-	{ 0x02000000, 0x0207ffff, MWA32_RAM, &cps3_mainram },
-	{ 0x03000000, 0x030003ff, MWA32_RAM },
-	{ 0x04000000, 0x0407ffff, MWA32_RAM, &cps3_spriteram },
-	{ 0x04080000, 0x040bffff, colourram_w },
-	{ 0x040c0000, 0x040c00ff, ppu_w },
-	{ 0x040e0000, 0x040e02ff, cps3_sound_w },
-	{ 0x04100000, 0x041fffff, cram_data_w },
-	{ 0x04200000, 0x043fffff, gfxflash_w },
-	{ 0x05000008, 0x0500000b, outport_w },
-	{ 0x05001000, 0x05001203, eeprom_w },
-	{ 0x05040000, 0x0504ffff, ssram_w },
-	{ 0x05050000, 0x0505002b, ssregs_w },
-	{ 0x05100000, 0x05100003, irq12_ack_w },
-	{ 0x05110000, 0x05110003, irq10_ack_w },
-	{ 0x05120000, 0x05120003, irq14_ack_w },
-	{ 0x05130000, 0x05130003, irq6_ack_w },
-	{ 0x05140000, 0x05140003, MWA32_NOP },
-	{ 0x06000000, 0x067fffff, flash1_w },
-	{ 0x06800000, 0x06ffffff, flash2_w },
-	{ 0x07ff0048, 0x07ff004b, MWA32_NOP },			/* bit 0 toggles while programming */
-	{ 0xc0000000, 0xc00003ff, sh2cache_ram_w, &cps3_sh2cache_ram },
-MEMORY_END
+static ADDRESS_MAP_START( cps3_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x00000000, 0x0007ffff) AM_READWRITE(MRA32_ROM, MWA32_ROM)	/* BIOS */
+	AM_RANGE(0x02000000, 0x0207ffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&cps3_mainram)	/* main RAM */
+	AM_RANGE(0x03000000, 0x030003ff) AM_READWRITE(MRA32_RAM, MWA32_RAM)	/* 'FRAM', memory test only */
+	AM_RANGE(0x04000000, 0x0407ffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&cps3_spriteram)	/* sprite RAM */
+	AM_RANGE(0x04080000, 0x040bffff) AM_READWRITE(colourram_r, colourram_w)
+	AM_RANGE(0x040c0000, 0x040c00ff) AM_READWRITE(ppu_r, ppu_w)
+	AM_RANGE(0x040e0000, 0x040e02ff) AM_READWRITE(cps3_sound_r, cps3_sound_w)
+	AM_RANGE(0x04100000, 0x041fffff) AM_READWRITE(cram_data_r, cram_data_w)
+	AM_RANGE(0x04200000, 0x043fffff) AM_READWRITE(gfxflash_r, gfxflash_w)
+	AM_RANGE(0x05000000, 0x05000003) AM_READ(cps3_inputs_r)
+	AM_RANGE(0x05000004, 0x05000007) AM_READ(cps3_extra_r)
+	AM_RANGE(0x05000008, 0x0500000b) AM_WRITE(outport_w)
+	AM_RANGE(0x05000a00, 0x05000a1f) AM_READ(dev_dipsw_r)
+	AM_RANGE(0x05001000, 0x05001203) AM_READWRITE(eeprom_r, eeprom_w)
+	AM_RANGE(0x05040000, 0x0504ffff) AM_READWRITE(ssram_r, ssram_w)
+	AM_RANGE(0x05050000, 0x0505002b) AM_WRITE(ssregs_w)
+	AM_RANGE(0x05100000, 0x05100003) AM_WRITE(irq12_ack_w)
+	AM_RANGE(0x05110000, 0x05110003) AM_WRITE(irq10_ack_w)
+	AM_RANGE(0x05120000, 0x05120003) AM_WRITE(irq14_ack_w)
+	AM_RANGE(0x05130000, 0x05130003) AM_WRITE(irq6_ack_w)
+	AM_RANGE(0x05140000, 0x05140003) AM_READWRITE(MRA32_NOP, MWA32_NOP)	/* CD-ROM controller */
+	AM_RANGE(0x06000000, 0x067fffff) AM_READWRITE(flash1_r, flash1_w)	/* SIMM 1 */
+	AM_RANGE(0x06800000, 0x06ffffff) AM_READWRITE(flash2_r, flash2_w)	/* SIMM 2 */
+	AM_RANGE(0x07ff0048, 0x07ff004b) AM_WRITE(MWA32_NOP)			/* bit 0 toggles while programming */
+	AM_RANGE(0xc0000000, 0xc00003ff) AM_READWRITE(MRA32_RAM, sh2cache_ram_w) AM_BASE(&cps3_sh2cache_ram)	/* cache RAM, executes code */
+ADDRESS_MAP_END
 
 
 /***************************************************************************
@@ -1647,7 +1629,7 @@ INPUT_PORTS_END
 
 static INTERRUPT_GEN( cps3_vbl_interrupt )
 {
-	cpu_set_irq_line(0, 12, ASSERT_LINE);
+	cpunum_set_input_line(0, 12, ASSERT_LINE);
 }
 
 /* Red Earth / Warzard: the CD BIOSes have no no-CD flag and stop on the
@@ -1744,7 +1726,7 @@ static MACHINE_DRIVER_START( cps3 )
 	/* external clock 6.25 MHz, multiplied by 4 inside */
 	MDRV_CPU_ADD(SH2, 6250000 * 4)
 	MDRV_CPU_CONFIG(cps3_sh2_config)
-	MDRV_CPU_MEMORY(cps3_readmem, cps3_writemem)
+	MDRV_CPU_PROGRAM_MAP(cps3_map, 0)
 	MDRV_CPU_VBLANK_INT(cps3_vbl_interrupt, 1)
 
 	/* 42.954545 MHz / 5 pixel clock, 546 x 264 total */
@@ -1810,7 +1792,7 @@ static void cps3_init(UINT32 k1, UINT32 k2, int alt, int simm2, int simm5_chips,
 	cps3_sound_set_base(user5, USER5_LENGTH);
 
 	if (speedup_ram_address)
-		install_mem_read32_handler(0, speedup_ram_address & ~3, (speedup_ram_address & ~3) + 3, cps3_speedup_r);
+		memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, speedup_ram_address & ~3, (speedup_ram_address & ~3) + 3, 0, 0, cps3_speedup_r);
 
 	dma_timer = timer_alloc(dma_interrupt);
 	spritelist_dma_timer = timer_alloc(sprite_dma_cb);

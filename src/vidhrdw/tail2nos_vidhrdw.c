@@ -1,4 +1,5 @@
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "konamiic.h"
 
@@ -51,6 +52,13 @@ static void zoom_callback(int *code,int *color)
 
 ***************************************************************************/
 
+static void tail2nos_video_postload(void)
+{
+	memset(dirtychar,1,TOTAL_CHARS);
+	dirtygfx = 1;
+	tilemap_mark_all_tiles_dirty(bg_tilemap);
+}
+
 VIDEO_START( tail2nos )
 {
 	bg_tilemap = tilemap_create(get_tile_info,tilemap_scan_rows,TILEMAP_TRANSPARENT,8,8,64,32);
@@ -70,6 +78,12 @@ VIDEO_START( tail2nos )
 	K051316_wraparound_enable(0,1);
 	K051316_set_offset(0,-89,-14);
 	zoomdata = (data16_t *)memory_region(REGION_GFX3);
+
+	state_save_register_UINT16("tail2nos_vid", 0, "zoomdata", zoomdata, memory_region_length(REGION_GFX3) / 2);
+	state_save_register_int("tail2nos_vid", 0, "charbank", &charbank);
+	state_save_register_int("tail2nos_vid", 0, "charpalette", &charpalette);
+	state_save_register_int("tail2nos_vid", 0, "video_enable", &video_enable);
+	state_save_register_func_postload(tail2nos_video_postload);
 
 	return 0;
 }

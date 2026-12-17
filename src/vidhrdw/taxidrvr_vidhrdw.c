@@ -1,4 +1,5 @@
 #include "driver.h"
+#include "state.h"
 #include "taxidrvr.h"
 
 
@@ -8,8 +9,14 @@ data8_t *taxidrvr_scroll;
 int taxidrvr_bghide;
 static int spritectrl[9];
 
+void taxidrvr_video_register_state(void)
+{
+	state_save_register_int("taxidrvr", 0, "bghide", &taxidrvr_bghide);
+	state_save_register_INT32("taxidrvr", 0, "spritectrl", (INT32 *)spritectrl, 9);
+}
 
-WRITE_HANDLER( taxidrvr_spritectrl_w )
+
+WRITE8_HANDLER( taxidrvr_spritectrl_w )
 {
 	spritectrl[offset] = data;
 }

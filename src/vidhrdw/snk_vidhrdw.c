@@ -72,10 +72,13 @@ PALETTE_INIT( snk_4bpp_shadow )
 	gfx_drawmode_table[15] = DRAWMODE_NONE;
 }
 
+static int snk_bg_redraw_all;
+
 /* after a state load the tile cache doesn't match the restored video RAM */
 static void snk_postload(void)
 {
 	memset( dirtybuffer, 0xff, MAX_VRAM_SIZE );
+	snk_bg_redraw_all = 1;
 }
 
 VIDEO_START( snk )
@@ -91,6 +94,7 @@ VIDEO_START( snk )
 	if(!tmpbitmap) return 1;
 
 	memset( dirtybuffer, 0xff, MAX_VRAM_SIZE );
+	snk_bg_redraw_all = 1;
 
 	return 0;
 }
@@ -115,7 +119,7 @@ static void tnk3_draw_background( struct mame_bitmap *bitmap, int scrollx, int s
 		tile_number = videoram[offs];
 		attributes  = videoram[offs+1];
 
-		if(tile_number != dirtybuffer[offs] || attributes != dirtybuffer[offs+1])
+		if(snk_bg_redraw_all || tile_number != dirtybuffer[offs] || attributes != dirtybuffer[offs+1])
 		{
 			dirtybuffer[offs]   = tile_number;
 			dirtybuffer[offs+1] = attributes;
@@ -139,6 +143,7 @@ static void tnk3_draw_background( struct mame_bitmap *bitmap, int scrollx, int s
 			drawgfx(tmpbitmap,gfx,tile_number,color,0,0,sx,sy,0,TRANSPARENCY_NONE,0);
 		}
 	}
+	snk_bg_redraw_all = 0;
 	copyscrollbitmap(bitmap,tmpbitmap,1,&scrollx,1,&scrolly,clip,TRANSPARENCY_NONE,0);
 }
 
@@ -283,6 +288,8 @@ VIDEO_START( sgladiat )
 	tmpbitmap = auto_bitmap_alloc( 512, 256 );
 	if(!tmpbitmap) return 1;
 	memset( dirtybuffer, 0xff, MAX_VRAM_SIZE );
+	snk_bg_redraw_all = 1;
+	state_save_register_func_postload(snk_postload);
 	return 0;
 }
 
@@ -299,7 +306,7 @@ static void sgladiat_draw_background( struct mame_bitmap *bitmap, int scrollx, i
 		offs = (x<<5)+y;
 		tile_number = videoram[offs];
 
-		if(tile_number != dirtybuffer[offs])
+		if(snk_bg_redraw_all || tile_number != dirtybuffer[offs])
 		{
 			dirtybuffer[offs] = tile_number;
 
@@ -310,6 +317,7 @@ static void sgladiat_draw_background( struct mame_bitmap *bitmap, int scrollx, i
 			drawgfx(tmpbitmap,gfx,tile_number,color,0,0,sx,sy,0,TRANSPARENCY_NONE,0);
 		}
 	}
+	snk_bg_redraw_all = 0;
 	copyscrollbitmap(bitmap,tmpbitmap,1,&scrollx,1,&scrolly,clip,TRANSPARENCY_NONE,0);
 }
 
@@ -422,7 +430,7 @@ static void tdfever_draw_bg( struct mame_bitmap *bitmap, int xscroll, int yscrol
 		tile_number = source[offs];
 		attributes  = source[offs+1];
 
-		if(tile_number != dirtybuffer[offs] || attributes != dirtybuffer[offs+1])
+		if(snk_bg_redraw_all || tile_number != dirtybuffer[offs] || attributes != dirtybuffer[offs+1])
 		{
 			dirtybuffer[offs]   = tile_number;
 			dirtybuffer[offs+1] = attributes;
@@ -439,6 +447,7 @@ static void tdfever_draw_bg( struct mame_bitmap *bitmap, int xscroll, int yscrol
 				drawgfx(tmpbitmap,gfx,tile_number,color,0,0,sx,sy,0,TRANSPARENCY_NONE,0);
 		}
 	}
+	snk_bg_redraw_all = 0;
 	copyscrollbitmap(bitmap,tmpbitmap,1,&xscroll,1,&yscroll,clip,TRANSPARENCY_NONE,0);
 }
 

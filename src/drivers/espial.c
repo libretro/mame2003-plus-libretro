@@ -17,7 +17,7 @@ MACHINE_INIT( espial )
 }
 
 
-WRITE_HANDLER( zodiac_master_interrupt_enable_w )
+WRITE8_HANDLER( zodiac_master_interrupt_enable_w )
 {
 	interrupt_enable_w(offset,~data & 1);
 }
@@ -32,96 +32,86 @@ INTERRUPT_GEN( zodiac_master_interrupt )
 }
 
 
-WRITE_HANDLER( zodiac_master_soundlatch_w )
+WRITE8_HANDLER( zodiac_master_soundlatch_w )
 {
 	soundlatch_w(offset, data);
-	cpu_set_irq_line(1, 0, HOLD_LINE);
+	cpunum_set_input_line(1, 0, HOLD_LINE);
 }
 
 
 
-static MEMORY_READ_START( espial_readmem )
-	{ 0x0000, 0x4fff, MRA_ROM },
-	{ 0x5800, 0x5fff, MRA_RAM },
-	{ 0x6081, 0x6081, input_port_0_r },
-	{ 0x6082, 0x6082, input_port_1_r },
-	{ 0x6083, 0x6083, input_port_2_r },
-	{ 0x6084, 0x6084, input_port_3_r },
-	{ 0x6090, 0x6090, soundlatch_r },	/* the main CPU reads the command back from the slave */
-	{ 0x7000, 0x7000, watchdog_reset_r },
-	{ 0x8000, 0x803f, MRA_RAM },
-	{ 0x8400, 0x87ff, MRA_RAM },
-	{ 0x8c00, 0x903f, MRA_RAM },
-	{ 0x9400, 0x97ff, MRA_RAM },
-	{ 0xc000, 0xcfff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( espial_writemem )
-	{ 0x0000, 0x4fff, MWA_ROM },
-	{ 0x5800, 0x5fff, MWA_RAM },
-	{ 0x6090, 0x6090, zodiac_master_soundlatch_w },
-	{ 0x7000, 0x7000, watchdog_reset_w },
-	{ 0x7100, 0x7100, zodiac_master_interrupt_enable_w },
-	{ 0x7200, 0x7200, espial_flipscreen_w },
-	{ 0x8000, 0x801f, MWA_RAM, &espial_spriteram_1 },
-	{ 0x8400, 0x87ff, espial_videoram_w, &espial_videoram },
-	{ 0x8800, 0x880f, MWA_RAM, &espial_spriteram_3 },
-	{ 0x8c00, 0x8fff, espial_attributeram_w, &espial_attributeram },
-	{ 0x9000, 0x901f, MWA_RAM, &espial_spriteram_2 },
-	{ 0x9020, 0x903f, espial_scrollram_w, &espial_scrollram },
-	{ 0x9400, 0x97ff, espial_colorram_w, &espial_colorram },
-	{ 0xc000, 0xcfff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( espial_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x4fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x5800, 0x5fff) AM_RAM
+	AM_RANGE(0x6081, 0x6081) AM_READ(input_port_0_r)
+	AM_RANGE(0x6082, 0x6082) AM_READ(input_port_1_r)
+	AM_RANGE(0x6083, 0x6083) AM_READ(input_port_2_r)
+	AM_RANGE(0x6084, 0x6084) AM_READ(input_port_3_r)
+	AM_RANGE(0x6090, 0x6090) AM_READWRITE(soundlatch_r, zodiac_master_soundlatch_w)	/* the main CPU reads the command back from the slave */
+	AM_RANGE(0x7000, 0x7000) AM_READWRITE(watchdog_reset_r, watchdog_reset_w)
+	AM_RANGE(0x7100, 0x7100) AM_WRITE(zodiac_master_interrupt_enable_w)
+	AM_RANGE(0x7200, 0x7200) AM_WRITE(espial_flipscreen_w)
+	AM_RANGE(0x8000, 0x803f) AM_READ(MRA8_RAM)
+	AM_RANGE(0x8000, 0x801f) AM_WRITE(MWA8_RAM) AM_BASE(&espial_spriteram_1)
+	AM_RANGE(0x8400, 0x87ff) AM_READWRITE(MRA8_RAM, espial_videoram_w) AM_BASE(&espial_videoram)
+	AM_RANGE(0x8800, 0x880f) AM_WRITE(MWA8_RAM) AM_BASE(&espial_spriteram_3)
+	AM_RANGE(0x8c00, 0x903f) AM_READ(MRA8_RAM)
+	AM_RANGE(0x8c00, 0x8fff) AM_WRITE(espial_attributeram_w) AM_BASE(&espial_attributeram)
+	AM_RANGE(0x9000, 0x901f) AM_WRITE(MWA8_RAM) AM_BASE(&espial_spriteram_2)
+	AM_RANGE(0x9020, 0x903f) AM_WRITE(espial_scrollram_w) AM_BASE(&espial_scrollram)
+	AM_RANGE(0x9400, 0x97ff) AM_READWRITE(MRA8_RAM, espial_colorram_w) AM_BASE(&espial_colorram)
+	AM_RANGE(0xc000, 0xcfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x6000, 0x608f) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x8810, 0x8bff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x9040, 0x93ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x9800, 0xbfff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
 /* there are a lot of unmapped reads from all over memory as the
    code uses POP instructions in a delay loop */
-static MEMORY_READ_START( netwars_readmem )
-	{ 0x0000, 0x3fff, MRA_ROM },
-	{ 0x5800, 0x5fff, MRA_RAM },
-	{ 0x6081, 0x6081, input_port_0_r },
-	{ 0x6082, 0x6082, input_port_1_r },
-	{ 0x6083, 0x6083, input_port_2_r },
-	{ 0x6084, 0x6084, input_port_3_r },
-	{ 0x6090, 0x6090, soundlatch_r },	/* the main CPU reads the command back from the slave */
-	{ 0x7000, 0x7000, watchdog_reset_r },
-	{ 0x8000, 0x97ff, MRA_RAM },
-MEMORY_END
 
-static MEMORY_WRITE_START( netwars_writemem )
-	{ 0x0000, 0x3fff, MWA_ROM },
-	{ 0x5800, 0x5fff, MWA_RAM },
-	{ 0x6090, 0x6090, zodiac_master_soundlatch_w },
-	{ 0x7000, 0x7000, watchdog_reset_w },
-	{ 0x7100, 0x7100, zodiac_master_interrupt_enable_w },
-	{ 0x7200, 0x7200, espial_flipscreen_w },
-	{ 0x8000, 0x801f, MWA_RAM, &espial_spriteram_1 },
-	{ 0x8000, 0x87ff, espial_videoram_w, &espial_videoram },
-	{ 0x8800, 0x880f, MWA_RAM, &espial_spriteram_3 },
-	{ 0x8800, 0x8fff, espial_attributeram_w, &espial_attributeram },
-	{ 0x9000, 0x901f, MWA_RAM, &espial_spriteram_2 },
-	{ 0x9020, 0x903f, espial_scrollram_w, &espial_scrollram },
-	{ 0x9000, 0x97ff, espial_colorram_w, &espial_colorram },
-MEMORY_END
+static ADDRESS_MAP_START( netwars_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x5800, 0x5fff) AM_RAM
+	AM_RANGE(0x6081, 0x6081) AM_READ(input_port_0_r)
+	AM_RANGE(0x6082, 0x6082) AM_READ(input_port_1_r)
+	AM_RANGE(0x6083, 0x6083) AM_READ(input_port_2_r)
+	AM_RANGE(0x6084, 0x6084) AM_READ(input_port_3_r)
+	AM_RANGE(0x6090, 0x6090) AM_READWRITE(soundlatch_r, zodiac_master_soundlatch_w)	/* the main CPU reads the command back from the slave */
+	AM_RANGE(0x7000, 0x7000) AM_READWRITE(watchdog_reset_r, watchdog_reset_w)
+	AM_RANGE(0x7100, 0x7100) AM_WRITE(zodiac_master_interrupt_enable_w)
+	AM_RANGE(0x7200, 0x7200) AM_WRITE(espial_flipscreen_w)
+	AM_RANGE(0x8000, 0x97ff) AM_READ(MRA8_RAM)
+	AM_RANGE(0x8000, 0x801f) AM_WRITE(MWA8_RAM) AM_BASE(&espial_spriteram_1)
+	AM_RANGE(0x8000, 0x87ff) AM_WRITE(espial_videoram_w) AM_BASE(&espial_videoram)
+	AM_RANGE(0x8800, 0x880f) AM_WRITE(MWA8_RAM) AM_BASE(&espial_spriteram_3)
+	AM_RANGE(0x8800, 0x8fff) AM_WRITE(espial_attributeram_w) AM_BASE(&espial_attributeram)
+	AM_RANGE(0x9000, 0x901f) AM_WRITE(MWA8_RAM) AM_BASE(&espial_spriteram_2)
+	AM_RANGE(0x9020, 0x903f) AM_WRITE(espial_scrollram_w) AM_BASE(&espial_scrollram)
+	AM_RANGE(0x9000, 0x97ff) AM_WRITE(espial_colorram_w) AM_BASE(&espial_colorram)
+	AM_RANGE(0x4000, 0x57ff) AM_ROM
+	AM_RANGE(0x6000, 0x6080) AM_ROM
+	AM_RANGE(0x6000, 0x608f) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x6085, 0x608f) AM_ROM
+	AM_RANGE(0x6091, 0x6fff) AM_ROM
+	AM_RANGE(0x7001, 0x7fff) AM_ROM
+	AM_RANGE(0x9800, 0xffff) AM_ROM
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x1fff, MRA_ROM },
-	{ 0x2000, 0x23ff, MRA_RAM },
-	{ 0x6000, 0x6000, soundlatch_r },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x2000, 0x23ff) AM_RAM
+	AM_RANGE(0x4000, 0x4000) AM_WRITE(interrupt_enable_w)
+	AM_RANGE(0x6000, 0x6000) AM_READWRITE(soundlatch_r, soundlatch_w)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0x1fff, MWA_ROM },
-	{ 0x2000, 0x23ff, MWA_RAM },
-	{ 0x4000, 0x4000, interrupt_enable_w },
-	{ 0x6000, 0x6000, soundlatch_w },
-MEMORY_END
-
-static PORT_WRITE_START( sound_writeport )
-	{ 0x00, 0x00, AY8910_control_port_0_w },
-	{ 0x01, 0x01, AY8910_write_port_0_w },
-PORT_END
+static ADDRESS_MAP_START( sound_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x01, 0x01) AM_WRITE(AY8910_write_port_0_w)
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( espial )
@@ -301,12 +291,12 @@ static MACHINE_DRIVER_START( espial )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("main", Z80, 3072000)	/* 3.072 MHz */
-	MDRV_CPU_MEMORY(espial_readmem,espial_writemem)
+	MDRV_CPU_PROGRAM_MAP(espial_map, 0)
 	MDRV_CPU_VBLANK_INT(zodiac_master_interrupt,2)
 
 	MDRV_CPU_ADD(Z80, 3072000)	/* 2 MHz?????? */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
-	MDRV_CPU_PORTS(0,sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
+	MDRV_CPU_IO_MAP(sound_portmap, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,4)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -335,7 +325,7 @@ static MACHINE_DRIVER_START( netwars )
 	MDRV_IMPORT_FROM(espial)
 
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(netwars_readmem,netwars_writemem)
+	MDRV_CPU_PROGRAM_MAP(netwars_map, 0)
 
 	/* video hardware */
 	MDRV_SCREEN_SIZE(32*8, 64*8)

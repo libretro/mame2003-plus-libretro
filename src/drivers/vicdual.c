@@ -70,9 +70,12 @@ write:
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "cpu/i8039/i8039.h"
 #include "artwork.h"
+
+void vicdual_statics_register(void);
 
 
 
@@ -80,38 +83,39 @@ write:
 
 
 static unsigned char *vicdual_ram;
+VIDEO_START( vicdual );
 
 extern unsigned char *vicdual_characterram;
 PALETTE_INIT( vicdual );
-WRITE_HANDLER( vicdual_characterram_w );
-READ_HANDLER( vicdual_characterram_r );
-WRITE_HANDLER( vicdual_palette_bank_w );
+WRITE8_HANDLER( vicdual_characterram_w );
+READ8_HANDLER( vicdual_characterram_r );
+WRITE8_HANDLER( vicdual_palette_bank_w );
 VIDEO_UPDATE( vicdual );
 
 /* Carnival sound handlers */
 extern const char *carnival_sample_names[];
-WRITE_HANDLER( carnival_sh_port1_w );
-WRITE_HANDLER( carnival_sh_port2_w );
-READ_HANDLER( carnival_music_port_t1_r );
-WRITE_HANDLER( carnival_music_port_1_w );
-WRITE_HANDLER( carnival_music_port_2_w );
+WRITE8_HANDLER( carnival_sh_port1_w );
+WRITE8_HANDLER( carnival_sh_port2_w );
+READ8_HANDLER( carnival_music_port_t1_r );
+WRITE8_HANDLER( carnival_music_port_1_w );
+WRITE8_HANDLER( carnival_music_port_2_w );
 
 /* Depth Charge sound handlers */
 extern const char *depthch_sample_names[];
-WRITE_HANDLER( depthch_sh_port1_w );
+WRITE8_HANDLER( depthch_sh_port1_w );
 
 /* Invinco sound handlers */
 extern const char *invinco_sample_names[];
-WRITE_HANDLER( invinco_sh_port2_w );
+WRITE8_HANDLER( invinco_sh_port2_w );
 
 /* Pulsar sound handlers */
 extern const char *pulsar_sample_names[];
-WRITE_HANDLER( pulsar_sh_port1_w );
-WRITE_HANDLER( pulsar_sh_port2_w );
+WRITE8_HANDLER( pulsar_sh_port1_w );
+WRITE8_HANDLER( pulsar_sh_port2_w );
 
 /* Frogs sound handlers */
 struct Samplesinterface frogs_samples_interface;
-WRITE_HANDLER( frogs_sh_port2_w );
+WRITE8_HANDLER( frogs_sh_port2_w );
 void croak_callback(int param);
 mame_timer *croak_timer;
 
@@ -152,10 +156,11 @@ void croak_callback(int param)
 	sample_stop(2);
 }
 
-WRITE_HANDLER( frogs_sh_port2_w )
+static int frogs_sh_port2_w_last_croak = 0;
+static int frogs_sh_port2_w_last_buzzz = 0;
+
+WRITE8_HANDLER( frogs_sh_port2_w )
 {
-	static int last_croak = 0;
-	static int last_buzzz = 0;
 	int new_croak = data & 0x08;
 	int new_buzzz = data & 0x10;
 
@@ -168,7 +173,7 @@ if (data & 0x02)
 		sample_start (2, 2, 0);	/* Croak */
 	else
 	{
-		if (last_croak)
+		if (frogs_sh_port2_w_last_croak)
 		{
 			/* The croak will keep playing until .429s after being disabled */
 			timer_adjust(croak_timer, 1.1 * RES_K(390) * CAP_U(1), 0, 0);
@@ -187,7 +192,7 @@ if (data & 0x02)
 		 * This is obviously incorrect, but a fly never stands still for
 		 * 12 seconds.
 		 */
-		if (!last_buzzz)
+		if (!frogs_sh_port2_w_last_buzzz)
 			sample_start (1, 1, 1);	/* Buzzz */
 	}
 	else
@@ -195,19 +200,19 @@ if (data & 0x02)
 	if (data & 0x80)
 		sample_start (4, 4, 0);	/* Splash */
 
-	last_croak = new_croak;
-	last_buzzz = new_buzzz;
+	frogs_sh_port2_w_last_croak = new_croak;
+	frogs_sh_port2_w_last_buzzz = new_buzzz;
 }
 
 
 static int protection_data;
 
-static WRITE_HANDLER( samurai_protection_w )
+static WRITE8_HANDLER( samurai_protection_w )
 {
 	protection_data = data;
 }
 
-static READ_HANDLER( samurai_input_r )
+static READ8_HANDLER( samurai_input_r )
 {
 	int answer = 0;
 
@@ -218,145 +223,103 @@ static READ_HANDLER( samurai_input_r )
 }
 
 
-static WRITE_HANDLER( vicdual_ram_w )
+static WRITE8_HANDLER( vicdual_ram_w )
 {
 	vicdual_ram[offset] = data;
 }
 
-static READ_HANDLER( vicdual_ram_r )
+static READ8_HANDLER( vicdual_ram_r )
 {
 	return vicdual_ram[offset];
 }
 
 
-static READ_HANDLER( depthch_input_port_1_r )
+static READ8_HANDLER( depthch_input_port_1_r )
 {
 	/* bit 0 is 64V according to the schematics */
 	return (input_port_1_r(0) & 0xfe) | ((cpu_getscanline() >> 6) & 0x01);
 }
 
 
-static MEMORY_READ_START( vicdual_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x83ff, videoram_r },
-	{ 0x8400, 0x87ff, vicdual_ram_r },
-	{ 0x8800, 0x8fff, vicdual_characterram_r },
-	{ 0x9000, 0x93ff, videoram_r },
-	{ 0x9400, 0x97ff, vicdual_ram_r },
-	{ 0x9800, 0x9fff, vicdual_characterram_r },
-	{ 0xa000, 0xa3ff, videoram_r },
-	{ 0xa400, 0xa7ff, vicdual_ram_r },
-	{ 0xa800, 0xafff, vicdual_characterram_r },
-	{ 0xb000, 0xb3ff, videoram_r },
-	{ 0xb400, 0xb7ff, vicdual_ram_r },
-	{ 0xb800, 0xbfff, vicdual_characterram_r },
-	{ 0xc000, 0xc3ff, videoram_r },
-	{ 0xc400, 0xc7ff, vicdual_ram_r },
-	{ 0xc800, 0xcfff, vicdual_characterram_r },
-	{ 0xd000, 0xd3ff, videoram_r },
-	{ 0xd400, 0xd7ff, vicdual_ram_r },
-	{ 0xd800, 0xdfff, vicdual_characterram_r },
-	{ 0xe000, 0xe3ff, videoram_r },
-	{ 0xe400, 0xe7ff, vicdual_ram_r },
-	{ 0xe800, 0xefff, vicdual_characterram_r },
-	{ 0xf000, 0xf3ff, videoram_r },
-	{ 0xf400, 0xf7ff, vicdual_ram_r },
-	{ 0xf800, 0xffff, vicdual_characterram_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( vicdual_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x83ff, videoram_w, &videoram, &videoram_size },
-	{ 0x8400, 0x87ff, vicdual_ram_w, &vicdual_ram },
-	{ 0x8800, 0x8fff, vicdual_characterram_w, &vicdual_characterram },
-	{ 0x9000, 0x93ff, videoram_w, &videoram, &videoram_size },
-	{ 0x9400, 0x97ff, vicdual_ram_w, &vicdual_ram },
-	{ 0x9800, 0x9fff, vicdual_characterram_w, &vicdual_characterram},
-	{ 0xa000, 0xa3ff, videoram_w },
-	{ 0xa400, 0xa7ff, vicdual_ram_w },
-	{ 0xa800, 0xafff, vicdual_characterram_w },
-	{ 0xb000, 0xb3ff, videoram_w },
-	{ 0xb400, 0xb7ff, vicdual_ram_w },
-	{ 0xb800, 0xbfff, vicdual_characterram_w },
-	{ 0xc000, 0xc3ff, videoram_w },
-	{ 0xc400, 0xc7ff, vicdual_ram_w },
-	{ 0xc800, 0xcfff, vicdual_characterram_w },
-	{ 0xd000, 0xd3ff, videoram_w },
-	{ 0xd400, 0xd7ff, vicdual_ram_w },
-	{ 0xd800, 0xdfff, vicdual_characterram_w },
-	{ 0xe000, 0xe3ff, videoram_w },
-	{ 0xe400, 0xe7ff, vicdual_ram_w },
-	{ 0xe800, 0xefff, vicdual_characterram_w },
-	{ 0xf000, 0xf3ff, videoram_w },
-	{ 0xf400, 0xf7ff, vicdual_ram_w },
-	{ 0xf800, 0xffff, vicdual_characterram_w },
-MEMORY_END
+static ADDRESS_MAP_START( vicdual_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x83ff) AM_READWRITE(videoram_r, videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0x8400, 0x87ff) AM_READWRITE(vicdual_ram_r, vicdual_ram_w) AM_BASE(&vicdual_ram)
+	AM_RANGE(0x8800, 0x8fff) AM_READWRITE(vicdual_characterram_r, vicdual_characterram_w) AM_BASE(&vicdual_characterram)
+	AM_RANGE(0x9000, 0x93ff) AM_READWRITE(videoram_r, videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0x9400, 0x97ff) AM_READWRITE(vicdual_ram_r, vicdual_ram_w) AM_BASE(&vicdual_ram)
+	AM_RANGE(0x9800, 0x9fff) AM_READWRITE(vicdual_characterram_r, vicdual_characterram_w) AM_BASE(&vicdual_characterram)
+	AM_RANGE(0xa000, 0xa3ff) AM_READWRITE(videoram_r, videoram_w)
+	AM_RANGE(0xa400, 0xa7ff) AM_READWRITE(vicdual_ram_r, vicdual_ram_w)
+	AM_RANGE(0xa800, 0xafff) AM_READWRITE(vicdual_characterram_r, vicdual_characterram_w)
+	AM_RANGE(0xb000, 0xb3ff) AM_READWRITE(videoram_r, videoram_w)
+	AM_RANGE(0xb400, 0xb7ff) AM_READWRITE(vicdual_ram_r, vicdual_ram_w)
+	AM_RANGE(0xb800, 0xbfff) AM_READWRITE(vicdual_characterram_r, vicdual_characterram_w)
+	AM_RANGE(0xc000, 0xc3ff) AM_READWRITE(videoram_r, videoram_w)
+	AM_RANGE(0xc400, 0xc7ff) AM_READWRITE(vicdual_ram_r, vicdual_ram_w)
+	AM_RANGE(0xc800, 0xcfff) AM_READWRITE(vicdual_characterram_r, vicdual_characterram_w)
+	AM_RANGE(0xd000, 0xd3ff) AM_READWRITE(videoram_r, videoram_w)
+	AM_RANGE(0xd400, 0xd7ff) AM_READWRITE(vicdual_ram_r, vicdual_ram_w)
+	AM_RANGE(0xd800, 0xdfff) AM_READWRITE(vicdual_characterram_r, vicdual_characterram_w)
+	AM_RANGE(0xe000, 0xe3ff) AM_READWRITE(videoram_r, videoram_w)
+	AM_RANGE(0xe400, 0xe7ff) AM_READWRITE(vicdual_ram_r, vicdual_ram_w)
+	AM_RANGE(0xe800, 0xefff) AM_READWRITE(vicdual_characterram_r, vicdual_characterram_w)
+	AM_RANGE(0xf000, 0xf3ff) AM_READWRITE(videoram_r, videoram_w)
+	AM_RANGE(0xf400, 0xf7ff) AM_READWRITE(vicdual_ram_r, vicdual_ram_w)
+	AM_RANGE(0xf800, 0xffff) AM_READWRITE(vicdual_characterram_r, vicdual_characterram_w)
+ADDRESS_MAP_END
 
 
 /* Safari has extra RAM */
-static MEMORY_READ_START( safari_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0xe000, 0xe3ff, videoram_r },
-	{ 0xe400, 0xe7ff, vicdual_ram_r },
-	{ 0xe800, 0xefff, vicdual_characterram_r },
-MEMORY_END
 
-static MEMORY_WRITE_START( safari_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-	{ 0xe000, 0xe3ff, videoram_w, &videoram, &videoram_size },
-	{ 0xe400, 0xe7ff, vicdual_ram_w, &vicdual_ram },
-	{ 0xe800, 0xefff, vicdual_characterram_w, &vicdual_characterram },
-MEMORY_END
+static ADDRESS_MAP_START( safari_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM
+	AM_RANGE(0xe000, 0xe3ff) AM_READWRITE(videoram_r, videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0xe400, 0xe7ff) AM_READWRITE(vicdual_ram_r, vicdual_ram_w) AM_BASE(&vicdual_ram)
+	AM_RANGE(0xe800, 0xefff) AM_READWRITE(vicdual_characterram_r, vicdual_characterram_w) AM_BASE(&vicdual_characterram)
+ADDRESS_MAP_END
 
 
-static PORT_READ_START( readport_2ports )
-	{ 0x01, 0x01, input_port_0_r },
-	{ 0x08, 0x08, input_port_1_r },
-PORT_END
-
-static PORT_READ_START( readport_3ports )
-	{ 0x01, 0x01, input_port_0_r },
-	{ 0x04, 0x04, input_port_1_r },
-	{ 0x08, 0x08, input_port_2_r },
-PORT_END
-
-static PORT_READ_START( readport_4ports )
-	{ 0x00, 0x00, input_port_0_r },
-	{ 0x01, 0x01, input_port_1_r },
-	{ 0x02, 0x02, input_port_2_r },
-	{ 0x03, 0x03, input_port_3_r },
-PORT_END
-
-static PORT_READ_START( readport_safari )
-	{ 0x03, 0x03, input_port_0_r },
-	{ 0x08, 0x08, input_port_1_r },
-PORT_END
-
-
-static PORT_WRITE_START( writeport )
-	{ 0x40, 0x40, vicdual_palette_bank_w },
-PORT_END
-
-
-static MEMORY_READ_START( i8039_readmem )
-	{ 0x0000, 0x07ff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( i8039_writemem )
-	{ 0x0000, 0x07ff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( portmap_2ports, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x01, 0x01) AM_READ(input_port_0_r)
+	AM_RANGE(0x08, 0x08) AM_READ(input_port_1_r)
+	AM_RANGE(0x40, 0x40) AM_WRITE(vicdual_palette_bank_w)
+ADDRESS_MAP_END
+static ADDRESS_MAP_START( portmap_3ports, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x01, 0x01) AM_READ(input_port_0_r)
+	AM_RANGE(0x04, 0x04) AM_READ(input_port_1_r)
+	AM_RANGE(0x08, 0x08) AM_READ(input_port_2_r)
+	AM_RANGE(0x40, 0x40) AM_WRITE(vicdual_palette_bank_w)
+ADDRESS_MAP_END
+static ADDRESS_MAP_START( portmap_4ports, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READ(input_port_0_r)
+	AM_RANGE(0x01, 0x01) AM_READ(input_port_1_r)
+	AM_RANGE(0x02, 0x02) AM_READ(input_port_2_r)
+	AM_RANGE(0x03, 0x03) AM_READ(input_port_3_r)
+	AM_RANGE(0x40, 0x40) AM_WRITE(vicdual_palette_bank_w)
+ADDRESS_MAP_END
+static ADDRESS_MAP_START( portmap_safari, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x03, 0x03) AM_READ(input_port_0_r)
+	AM_RANGE(0x08, 0x08) AM_READ(input_port_1_r)
+	AM_RANGE(0x40, 0x40) AM_WRITE(vicdual_palette_bank_w)
+ADDRESS_MAP_END
 
 
-static PORT_READ_START( i8039_readport )
-	{ I8039_t1, I8039_t1, carnival_music_port_t1_r },
-PORT_END
+static ADDRESS_MAP_START( i8039_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x07ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
-static PORT_WRITE_START( i8039_writeport )
-	{ I8039_p1, I8039_p1, carnival_music_port_1_w },
-	{ I8039_p2, I8039_p2, carnival_music_port_2_w },
-PORT_END
+
+static ADDRESS_MAP_START( i8039_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(I8039_t1, I8039_t1) AM_READ(carnival_music_port_t1_r)
+	AM_RANGE(I8039_p1, I8039_p1) AM_WRITE(carnival_music_port_1_w)
+	AM_RANGE(I8039_p2, I8039_p2) AM_WRITE(carnival_music_port_2_w)
+ADDRESS_MAP_END
 
 
 
@@ -1287,8 +1250,8 @@ static MACHINE_DRIVER_START( 2ports )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("main", Z80, 15468480/8)
-	MDRV_CPU_MEMORY(vicdual_readmem,vicdual_writemem)
-	MDRV_CPU_PORTS(readport_2ports,writeport)
+	MDRV_CPU_PROGRAM_MAP(vicdual_map, 0)
+	MDRV_CPU_IO_MAP(portmap_2ports, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(5000)	/* frames per second, vblank duration */
@@ -1301,7 +1264,7 @@ static MACHINE_DRIVER_START( 2ports )
 	MDRV_PALETTE_LENGTH(64)
 
 	MDRV_PALETTE_INIT(vicdual)
-	MDRV_VIDEO_START(generic)
+	MDRV_VIDEO_START(vicdual)
 	MDRV_VIDEO_UPDATE(vicdual)
 
 	/* sound hardware */
@@ -1313,7 +1276,7 @@ static MACHINE_DRIVER_START( 3ports )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(2ports)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(readport_3ports,writeport)
+	MDRV_CPU_IO_MAP(portmap_3ports, 0)
 MACHINE_DRIVER_END
 
 
@@ -1322,7 +1285,7 @@ static MACHINE_DRIVER_START( 4ports )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(2ports)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(readport_4ports,writeport)
+	MDRV_CPU_IO_MAP(portmap_4ports, 0)
 MACHINE_DRIVER_END
 
 
@@ -1331,8 +1294,8 @@ static MACHINE_DRIVER_START( safari )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(2ports)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(safari_readmem,safari_writemem)
-	MDRV_CPU_PORTS(readport_safari,writeport)
+	MDRV_CPU_PROGRAM_MAP(safari_map, 0)
+	MDRV_CPU_IO_MAP(portmap_safari, 0)
 MACHINE_DRIVER_END
 
 
@@ -1403,13 +1366,13 @@ static MACHINE_DRIVER_START( carnival )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80,15468480/8)
-	MDRV_CPU_MEMORY(vicdual_readmem,vicdual_writemem)
-	MDRV_CPU_PORTS(readport_4ports,writeport)
+	MDRV_CPU_PROGRAM_MAP(vicdual_map, 0)
+	MDRV_CPU_IO_MAP(portmap_4ports, 0)
 
 	MDRV_CPU_ADD(I8039,( ( 3579545 / 5 ) / 3 ))
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(i8039_readmem,i8039_writemem)
-	MDRV_CPU_PORTS(i8039_readport,i8039_writeport)
+	MDRV_CPU_PROGRAM_MAP(i8039_map, 0)
+	MDRV_CPU_IO_MAP(i8039_portmap, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(5000)
@@ -1423,7 +1386,7 @@ static MACHINE_DRIVER_START( carnival )
 	MDRV_PALETTE_LENGTH(64)
 
 	MDRV_PALETTE_INIT(vicdual)
-	MDRV_VIDEO_START(generic)
+	MDRV_VIDEO_START(vicdual)
 	MDRV_VIDEO_UPDATE(vicdual)
 
 	/* sound hardware */
@@ -1990,10 +1953,10 @@ static DRIVER_INIT( nosamples )
 
 static DRIVER_INIT( depthch )
 {
-	install_port_read_handler(0, 0x08, 0x08, depthch_input_port_1_r);
+	memory_install_read8_handler(0, ADDRESS_SPACE_IO, 0x08, 0x08, 0, 0, depthch_input_port_1_r);
 
 	/* install sample trigger */
-	install_port_write_handler(0, 0x04, 0x04, depthch_sh_port1_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x04, 0x04, 0, 0, depthch_sh_port1_w);
 
 	vicdual_decode();
 
@@ -2004,17 +1967,21 @@ static DRIVER_INIT( depthch )
 static DRIVER_INIT( samurai )
 {
 	/* install protection handlers */
-	install_mem_write_handler(0, 0x7f00, 0x7f00, samurai_protection_w);
-	install_port_read_handler(0, 0x01, 0x03, samurai_input_r);
+	memory_install_write8_handler(0, ADDRESS_SPACE_PROGRAM, 0x7f00, 0x7f00, 0, 0, samurai_protection_w);
+	memory_install_read8_handler(0, ADDRESS_SPACE_IO, 0x01, 0x03, 0, 0, samurai_input_r);
 
 	vicdual_decode();
 }
 
+void carnival_sound_register_state(void);
+
 static DRIVER_INIT( carnival )
 {
+	carnival_sound_register_state();
+
 	/* install sample triggers */
-	install_port_write_handler(0, 0x01, 0x01, carnival_sh_port1_w);
-	install_port_write_handler(0, 0x02, 0x02, carnival_sh_port2_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x01, 0x01, 0, 0, carnival_sh_port1_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x02, 0x02, 0, 0, carnival_sh_port2_w);
 
 	vicdual_decode();
 }
@@ -2022,7 +1989,7 @@ static DRIVER_INIT( carnival )
 static DRIVER_INIT( invinco )
 {
 	/* install sample trigger */
-	install_port_write_handler(0, 0x02, 0x02, invinco_sh_port2_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x02, 0x02, 0, 0, invinco_sh_port2_w);
 
 	vicdual_decode();
 }
@@ -2030,7 +1997,7 @@ static DRIVER_INIT( invinco )
 static DRIVER_INIT( invho2 )
 {
 	/* install sample trigger */
-	install_port_write_handler(0, 0x02, 0x02, invinco_sh_port2_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x02, 0x02, 0, 0, invinco_sh_port2_w);
 
 	vicdual_decode();
 }
@@ -2038,7 +2005,7 @@ static DRIVER_INIT( invho2 )
 static DRIVER_INIT( invds )
 {
 	/* install sample trigger */
-	install_port_write_handler(0, 0x01, 0x01, invinco_sh_port2_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x01, 0x01, 0, 0, invinco_sh_port2_w);
 
 	vicdual_decode();
 }
@@ -2046,8 +2013,8 @@ static DRIVER_INIT( invds )
 static DRIVER_INIT( pulsar )
 {
 	/* install sample triggers */
-	install_port_write_handler(0, 0x01, 0x01, pulsar_sh_port1_w);
-	install_port_write_handler(0, 0x02, 0x02, pulsar_sh_port2_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x01, 0x01, 0, 0, pulsar_sh_port1_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x02, 0x02, 0, 0, pulsar_sh_port2_w);
 
 	vicdual_decode();
 }
@@ -2056,8 +2023,8 @@ static DRIVER_INIT( pulsar )
 static DRIVER_INIT( alphaho )
 {
 	/* install sample trigger */
-	install_port_write_handler(0, 0x01, 0x01, invinco_sh_port2_w);
-	install_port_write_handler(0, 0x02, 0x02, invinco_sh_port2_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x01, 0x01, 0, 0, invinco_sh_port2_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x02, 0x02, 0, 0, invinco_sh_port2_w);
 
 	vicdual_decode();
 }
@@ -2065,7 +2032,7 @@ static DRIVER_INIT( alphaho )
 
 static DRIVER_INIT( frogs )
 {
-	install_port_write_handler(0, 0x02, 0x02, frogs_sh_port2_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x02, 0x02, 0, 0, frogs_sh_port2_w);
 	vicdual_decode();
 }
 
@@ -2096,3 +2063,16 @@ GAMEX(1980, digger,   0,        3ports,   digger,   nosamples, ROT270, "Sega", "
 GAME( 1981, pulsar,   0,        pulsar,   pulsar,   pulsar,    ROT270, "Sega", "Pulsar" )
 GAMEX(1979, heiankyo, 0,        4ports,   heiankyo, nosamples, ROT270, "Denki Onkyo", "Heiankyo Alien", GAME_NO_SOUND )
 GAMEX(19??, alphaho,  0,        invinco4, alphaho,  invho2,    ROT270, "Data East Corporation", "Alpha Fighter - Head On", GAME_WRONG_COLORS )
+
+
+void vicdual_statics_register(void)
+{
+	state_save_register_int("vicdual", 0, "frogs_sh_port2_w_last_croak", &frogs_sh_port2_w_last_croak);
+	state_save_register_int("vicdual", 0, "frogs_sh_port2_w_last_buzzz", &frogs_sh_port2_w_last_buzzz);
+}
+
+
+void vicdual_driver_register_state(void)
+{
+	vicdual_statics_register();
+}

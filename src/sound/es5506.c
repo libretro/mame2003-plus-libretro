@@ -11,6 +11,7 @@
 #include <math.h>
 
 #include "driver.h"
+#include "state.h"
 #include "adpcm.h"
 
 
@@ -105,6 +106,7 @@ struct ES5506Chip
 {
 	int			stream;					/* which stream are we using */
 	UINT16 *	region_base[4];			/* pointer to the base of the region */
+	UINT32		region_bank[4];
 	UINT32 		write_latch;			/* currently accumulated data for write */
 	UINT32 		read_latch;				/* currently accumulated data for read */
 	double 		master_clock;			/* master clock frequency */
@@ -754,6 +756,9 @@ static void generate_samples(struct ES5506Chip *chip, INT32 *left, INT32 *right,
 		struct ES5506Voice *voice = &chip->voice[v];
 		UINT16 *base = chip->region_base[voice->control >> 14];
 
+		if (base)
+			base += chip->region_bank[voice->control >> 14];
+
 		/* special case: if end == start, stop the voice */
 		if (voice->start == voice->end)
 			voice->control |= CONTROL_STOP0;
@@ -903,6 +908,58 @@ static void es5506_update(int num, INT16 **buffer, int length)
 
 ***********************************************************************************************/
 
+static void register_state(int chipnum)
+{
+	struct ES5506Chip *chip = &es5506[chipnum];
+	int j;
+
+	state_save_register_UINT32("es5506", chipnum, "region_bank", chip->region_bank, 4);
+	state_save_register_UINT32("es5506", chipnum, "write_latch", &chip->write_latch, 1);
+	state_save_register_UINT32("es5506", chipnum, "read_latch", &chip->read_latch, 1);
+	state_save_register_UINT8("es5506", chipnum, "current_page", &chip->current_page, 1);
+	state_save_register_UINT8("es5506", chipnum, "active_voices", &chip->active_voices, 1);
+	state_save_register_UINT8("es5506", chipnum, "mode", &chip->mode, 1);
+	state_save_register_UINT8("es5506", chipnum, "wst", &chip->wst, 1);
+	state_save_register_UINT8("es5506", chipnum, "wend", &chip->wend, 1);
+	state_save_register_UINT8("es5506", chipnum, "lrend", &chip->lrend, 1);
+	state_save_register_UINT8("es5506", chipnum, "irqv", &chip->irqv, 1);
+	state_save_register_INT32("es5506", chipnum, "output_step", &chip->output_step, 1);
+	state_save_register_INT32("es5506", chipnum, "output_pos", &chip->output_pos, 1);
+	state_save_register_INT32("es5506", chipnum, "last_lsample", &chip->last_lsample, 1);
+	state_save_register_INT32("es5506", chipnum, "last_rsample", &chip->last_rsample, 1);
+	state_save_register_INT32("es5506", chipnum, "curr_lsample", &chip->curr_lsample, 1);
+	state_save_register_INT32("es5506", chipnum, "curr_rsample", &chip->curr_rsample, 1);
+
+	for (j = 0; j < 32; j++)
+	{
+		struct ES5506Voice *v = &chip->voice[j];
+		char name[24];
+
+		sprintf(name, "v%02d_control", j); state_save_register_UINT32("es5506", chipnum, name, &v->control, 1);
+		sprintf(name, "v%02d_freqcount", j); state_save_register_UINT32("es5506", chipnum, name, &v->freqcount, 1);
+		sprintf(name, "v%02d_start", j); state_save_register_UINT32("es5506", chipnum, name, &v->start, 1);
+		sprintf(name, "v%02d_lvol", j); state_save_register_UINT32("es5506", chipnum, name, &v->lvol, 1);
+		sprintf(name, "v%02d_end", j); state_save_register_UINT32("es5506", chipnum, name, &v->end, 1);
+		sprintf(name, "v%02d_lvramp", j); state_save_register_UINT32("es5506", chipnum, name, &v->lvramp, 1);
+		sprintf(name, "v%02d_accum", j); state_save_register_UINT32("es5506", chipnum, name, &v->accum, 1);
+		sprintf(name, "v%02d_rvol", j); state_save_register_UINT32("es5506", chipnum, name, &v->rvol, 1);
+		sprintf(name, "v%02d_rvramp", j); state_save_register_UINT32("es5506", chipnum, name, &v->rvramp, 1);
+		sprintf(name, "v%02d_ecount", j); state_save_register_UINT32("es5506", chipnum, name, &v->ecount, 1);
+		sprintf(name, "v%02d_k2", j); state_save_register_UINT32("es5506", chipnum, name, &v->k2, 1);
+		sprintf(name, "v%02d_k2ramp", j); state_save_register_UINT32("es5506", chipnum, name, &v->k2ramp, 1);
+		sprintf(name, "v%02d_k1", j); state_save_register_UINT32("es5506", chipnum, name, &v->k1, 1);
+		sprintf(name, "v%02d_k1ramp", j); state_save_register_UINT32("es5506", chipnum, name, &v->k1ramp, 1);
+		sprintf(name, "v%02d_o4n1", j); state_save_register_INT32("es5506", chipnum, name, &v->o4n1, 1);
+		sprintf(name, "v%02d_o3n1", j); state_save_register_INT32("es5506", chipnum, name, &v->o3n1, 1);
+		sprintf(name, "v%02d_o3n2", j); state_save_register_INT32("es5506", chipnum, name, &v->o3n2, 1);
+		sprintf(name, "v%02d_o2n1", j); state_save_register_INT32("es5506", chipnum, name, &v->o2n1, 1);
+		sprintf(name, "v%02d_o2n2", j); state_save_register_INT32("es5506", chipnum, name, &v->o2n2, 1);
+		sprintf(name, "v%02d_o1n1", j); state_save_register_INT32("es5506", chipnum, name, &v->o1n1, 1);
+		sprintf(name, "v%02d_exbank", j); state_save_register_UINT32("es5506", chipnum, name, &v->exbank, 1);
+		sprintf(name, "v%02d_filtcount", j); state_save_register_UINT8("es5506", chipnum, name, &v->filtcount, 1);
+	}
+}
+
 int ES5506_sh_start(const struct MachineSound *msound)
 {
 	const struct ES5506interface *intf = msound->sound_interface;
@@ -959,6 +1016,8 @@ int ES5506_sh_start(const struct MachineSound *msound)
 			es5506[i].voice[j].rvol = 0xffff;
 			es5506[i].voice[j].exbank = 0;
 		}
+
+		register_state(i);
 	}
 	accum_mask = 0xffffffff;
 
@@ -1031,7 +1090,7 @@ void ES5506_sh_stop(void)
 
 ***********************************************************************************************/
 
-static INLINE void es5506_reg_write_low(struct ES5506Chip *chip, struct ES5506Voice *voice, offs_t offset, UINT32 data)
+INLINE void es5506_reg_write_low(struct ES5506Chip *chip, struct ES5506Voice *voice, offs_t offset, UINT32 data)
 {
 	switch (offset)
 	{
@@ -1153,7 +1212,7 @@ static INLINE void es5506_reg_write_low(struct ES5506Chip *chip, struct ES5506Vo
 }
 
 
-static INLINE void es5506_reg_write_high(struct ES5506Chip *chip, struct ES5506Voice *voice, offs_t offset, UINT32 data)
+INLINE void es5506_reg_write_high(struct ES5506Chip *chip, struct ES5506Voice *voice, offs_t offset, UINT32 data)
 {
 	switch (offset)
 	{
@@ -1259,7 +1318,7 @@ static INLINE void es5506_reg_write_high(struct ES5506Chip *chip, struct ES5506V
 	}
 }
 
-static INLINE void es5506_reg_write_test(struct ES5506Chip *chip, struct ES5506Voice *voice, offs_t offset, UINT32 data)
+INLINE void es5506_reg_write_test(struct ES5506Chip *chip, struct ES5506Voice *voice, offs_t offset, UINT32 data)
 {
 	switch (offset)
 	{
@@ -1372,7 +1431,7 @@ static void es5506_reg_write(struct ES5506Chip *chip, offs_t offset, data8_t dat
 
 ***********************************************************************************************/
 
-static INLINE UINT32 es5506_reg_read_low(struct ES5506Chip *chip, struct ES5506Voice *voice, offs_t offset)
+INLINE UINT32 es5506_reg_read_low(struct ES5506Chip *chip, struct ES5506Voice *voice, offs_t offset)
 {
 	UINT32 result = 0;
 
@@ -1448,7 +1507,7 @@ static INLINE UINT32 es5506_reg_read_low(struct ES5506Chip *chip, struct ES5506V
 }
 
 
-static INLINE UINT32 es5506_reg_read_high(struct ES5506Chip *chip, struct ES5506Voice *voice, offs_t offset)
+INLINE UINT32 es5506_reg_read_high(struct ES5506Chip *chip, struct ES5506Voice *voice, offs_t offset)
 {
 	UINT32 result = 0;
 
@@ -1523,7 +1582,7 @@ static INLINE UINT32 es5506_reg_read_high(struct ES5506Chip *chip, struct ES5506
 	return result;
 }
 
-static INLINE UINT32 es5506_reg_read_test(struct ES5506Chip *chip, struct ES5506Voice *voice, offs_t offset)
+INLINE UINT32 es5506_reg_read_test(struct ES5506Chip *chip, struct ES5506Voice *voice, offs_t offset)
 {
 	UINT32 result = 0;
 
@@ -1585,12 +1644,12 @@ static data8_t es5506_reg_read(struct ES5506Chip *chip, offs_t offset)
 
 ***********************************************************************************************/
 
-READ_HANDLER( ES5506_data_0_r )
+READ8_HANDLER( ES5506_data_0_r )
 {
 	return es5506_reg_read(&es5506[0], offset);
 }
 
-READ_HANDLER( ES5506_data_1_r )
+READ8_HANDLER( ES5506_data_1_r )
 {
 	return es5506_reg_read(&es5506[1], offset);
 }
@@ -1613,12 +1672,12 @@ READ16_HANDLER( ES5506_data_1_word_r )
 
 ***********************************************************************************************/
 
-WRITE_HANDLER( ES5506_data_0_w )
+WRITE8_HANDLER( ES5506_data_0_w )
 {
 	es5506_reg_write(&es5506[0], offset, data);
 }
 
-WRITE_HANDLER( ES5506_data_1_w )
+WRITE8_HANDLER( ES5506_data_1_w )
 {
 	es5506_reg_write(&es5506[1], offset, data);
 }
@@ -1690,7 +1749,7 @@ void ES5505_sh_stop(void)
 
 ***********************************************************************************************/
 
-static INLINE void es5505_reg_write_low(struct ES5506Chip *chip, struct ES5506Voice *voice, offs_t offset, UINT16 data, UINT16 mem_mask)
+INLINE void es5505_reg_write_low(struct ES5506Chip *chip, struct ES5506Voice *voice, offs_t offset, UINT16 data, UINT16 mem_mask)
 {
 	switch (offset)
 	{
@@ -1869,7 +1928,7 @@ static INLINE void es5505_reg_write_low(struct ES5506Chip *chip, struct ES5506Vo
 }
 
 
-static INLINE void es5505_reg_write_high(struct ES5506Chip *chip, struct ES5506Voice *voice, offs_t offset, UINT16 data, UINT16 mem_mask)
+INLINE void es5505_reg_write_high(struct ES5506Chip *chip, struct ES5506Voice *voice, offs_t offset, UINT16 data, UINT16 mem_mask)
 {
 	switch (offset)
 	{
@@ -1992,7 +2051,7 @@ static INLINE void es5505_reg_write_high(struct ES5506Chip *chip, struct ES5506V
 }
 
 
-static INLINE void es5505_reg_write_test(struct ES5506Chip *chip, struct ES5506Voice *voice, offs_t offset, UINT16 data, UINT16 mem_mask)
+INLINE void es5505_reg_write_test(struct ES5506Chip *chip, struct ES5506Voice *voice, offs_t offset, UINT16 data, UINT16 mem_mask)
 {
 	switch (offset)
 	{
@@ -2065,7 +2124,7 @@ static void es5505_reg_write(struct ES5506Chip *chip, offs_t offset, data16_t da
 
 ***********************************************************************************************/
 
-static INLINE UINT16 es5505_reg_read_low(struct ES5506Chip *chip, struct ES5506Voice *voice, offs_t offset)
+INLINE UINT16 es5505_reg_read_low(struct ES5506Chip *chip, struct ES5506Voice *voice, offs_t offset)
 {
 	UINT16 result = 0;
 
@@ -2143,7 +2202,7 @@ static INLINE UINT16 es5505_reg_read_low(struct ES5506Chip *chip, struct ES5506V
 }
 
 
-static INLINE UINT16 es5505_reg_read_high(struct ES5506Chip *chip, struct ES5506Voice *voice, offs_t offset)
+INLINE UINT16 es5505_reg_read_high(struct ES5506Chip *chip, struct ES5506Voice *voice, offs_t offset)
 {
 	UINT16 result = 0;
 
@@ -2185,7 +2244,7 @@ static INLINE UINT16 es5505_reg_read_high(struct ES5506Chip *chip, struct ES5506
 			/* this register on a stopped voice, and return the raw sample data at the */
 			/* accumulator */
 			if ((voice->control & CONTROL_STOPMASK) && chip->region_base[voice->control >> 14]) {
-				voice->o1n1 = chip->region_base[voice->control >> 14][voice->exbank + (voice->accum >> 11)];
+				voice->o1n1 = chip->region_base[voice->control >> 14][chip->region_bank[voice->control >> 14] + voice->exbank + (voice->accum >> 11)];
 				/*logerror("%02x %08x ==> %08x\n",voice->o1n1,voice->control >> 14,voice->exbank + (voice->accum >> 11));*/
 			}
 				result = voice->o1n1;
@@ -2216,7 +2275,7 @@ static INLINE UINT16 es5505_reg_read_high(struct ES5506Chip *chip, struct ES5506
 }
 
 
-static INLINE UINT16 es5505_reg_read_test(struct ES5506Chip *chip, struct ES5506Voice *voice, offs_t offset)
+INLINE UINT16 es5505_reg_read_test(struct ES5506Chip *chip, struct ES5506Voice *voice, offs_t offset)
 {
 	UINT16 result = 0;
 
@@ -2319,6 +2378,12 @@ void ES5506_voice_bank_0_w(int voice, int bank)
 	es5506[0].voice[voice].control = CONTROL_STOPMASK;
 #endif
 	es5506[0].voice[voice].exbank=bank;
+}
+
+void ES5506_region_bank_0_w(int region, int bank)
+{
+	stream_update(es5506[0].stream, 0);
+	es5506[0].region_bank[region & 3] = bank;
 }
 
 void ES5506_voice_bank_1_w(int voice, int bank)

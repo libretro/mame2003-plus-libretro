@@ -8,6 +8,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 extern WRITE16_HANDLER( goal92_background_w );
@@ -23,13 +24,24 @@ extern VIDEO_EOF( goal92 );
 extern data16_t *goal92_back_data,*goal92_fore_data,*goal92_textram,*goal92_scrollram16;
 
 static int msm5205next;
+static int goal92_adpcm_toggle;
+static MACHINE_INIT( goal92 )
+{
+	memory_configure_bank(1, 0, (memory_region_length(REGION_CPU2) - 0x10000) / 0x4000, memory_region(REGION_CPU2) + 0x10000, 0x4000);
+}
+
+void goal92_driver_register_state(void)
+{
+	state_save_register_int("goal92", 0, "msm5205next", &msm5205next);
+	state_save_register_int("goal92", 0, "adpcm_toggle", &goal92_adpcm_toggle);
+}
 
 static WRITE16_HANDLER( goal92_sound_command_w )
 {
 	if (ACCESSING_MSB)
 	{
 		soundlatch_w(0, (data >> 8) & 0xff);
-		cpu_set_irq_line(1,0,HOLD_LINE);
+		cpunum_set_input_line(1,0,HOLD_LINE);
 	}
 }
 
@@ -55,72 +67,53 @@ static READ16_HANDLER( goal92_inputs_r )
 	return 0;
 }
 
-static MEMORY_READ16_START( goal92_readmem )
-	{ 0x000000, 0x0fffff, MRA16_ROM },
-	{ 0x100000, 0x13ffff, MRA16_RAM },
-	{ 0x180000, 0x18000f, goal92_inputs_r },
-	{ 0x18001c, 0x18001d, goal92_fg_bank_r },
-MEMORY_END
-
-static MEMORY_WRITE16_START( goal92_writemem )
-	{ 0x000000, 0x0fffff, MWA16_ROM },
-	{ 0x100000, 0x1007ff, MWA16_RAM },
-	{ 0x100800, 0x100fff, goal92_background_w, &goal92_back_data },
-	{ 0x101000, 0x1017ff, goal92_foreground_w, &goal92_fore_data },
-	{ 0x101800, 0x101fff, MWA16_RAM }, /* it contains middle layer tiles for clouds, not sure if they should be displayed or not*/
-	{ 0x102000, 0x102fff, goal92_text_w, &goal92_textram },
-	{ 0x103000, 0x103fff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 },
-	{ 0x104000, 0x13ffff, MWA16_RAM },
-	{ 0x140000, 0x1407ff, MWA16_RAM, &spriteram16, &spriteram_size },
-	{ 0x140800, 0x140801, MWA16_NOP },
-	{ 0x140802, 0x140803, MWA16_NOP },
-	{ 0x180008, 0x180009, goal92_sound_command_w },
-	{ 0x18000a, 0x18000b, MWA16_NOP },
-	{ 0x180010, 0x180017, MWA16_RAM, &goal92_scrollram16 },
-	{ 0x18001c, 0x18001d, goal92_fg_bank_w },
-MEMORY_END
+static ADDRESS_MAP_START( goal92_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x100000, 0x13ffff) AM_READ(MRA16_RAM)
+	AM_RANGE(0x100000, 0x1007ff) AM_WRITE(MWA16_RAM)
+	AM_RANGE(0x100800, 0x100fff) AM_WRITE(goal92_background_w) AM_BASE(&goal92_back_data)
+	AM_RANGE(0x101000, 0x1017ff) AM_WRITE(goal92_foreground_w) AM_BASE(&goal92_fore_data)
+	AM_RANGE(0x101800, 0x101fff) AM_WRITE(MWA16_RAM) /* it contains middle layer tiles for clouds, not sure if they should be displayed or not*/
+	AM_RANGE(0x102000, 0x102fff) AM_WRITE(goal92_text_w) AM_BASE(&goal92_textram)
+	AM_RANGE(0x103000, 0x103fff) AM_WRITE(paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x104000, 0x13ffff) AM_WRITE(MWA16_RAM)
+	AM_RANGE(0x140000, 0x1407ff) AM_WRITE(MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x140800, 0x140801) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0x140802, 0x140803) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0x180000, 0x18000f) AM_READ(goal92_inputs_r)
+	AM_RANGE(0x180008, 0x180009) AM_WRITE(goal92_sound_command_w)
+	AM_RANGE(0x18000a, 0x18000b) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0x180010, 0x180017) AM_WRITE(MWA16_RAM) AM_BASE(&goal92_scrollram16)
+	AM_RANGE(0x18001c, 0x18001d) AM_READWRITE(goal92_fg_bank_r, goal92_fg_bank_w)
+ADDRESS_MAP_END
 
 /* Sound CPU */
 
-static WRITE_HANDLER( adpcm_control_w )
+static WRITE8_HANDLER( adpcm_control_w )
 {
-	int bankaddress;
-	unsigned char *RAM = memory_region(REGION_CPU2);
-
 	/* the code writes either 2 or 3 in the bottom two bits */
-	bankaddress = 0x10000 + (data & 0x01) * 0x4000;
-	cpu_setbank(1,&RAM[bankaddress]);
+	memory_set_bank(1, data & 0x01);
 
 	MSM5205_reset_w(0,data & 0x08);
 }
 
-static WRITE_HANDLER( adpcm_data_w )
+static WRITE8_HANDLER( adpcm_data_w )
 {
 	msm5205next = data;
 }
 
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xe800, 0xe800, YM2203_status_port_0_r },
-	{ 0xe801, 0xe801, YM2203_read_port_0_r },
-	{ 0xec00, 0xec00, YM2203_status_port_1_r },
-	{ 0xec01, 0xec01, YM2203_read_port_1_r },
-	{ 0xf000, 0xf7ff, MRA_RAM },
-	{ 0xf800, 0xf800, soundlatch_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-    { 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0xbfff, MWA_BANK1 },
-	{ 0xe000, 0xe000, adpcm_control_w },
-	{ 0xe400, 0xe400, adpcm_data_w },
-	{ 0xe800, 0xe800, YM2203_control_port_0_w },
-	{ 0xe801, 0xe801, YM2203_write_port_0_w },
-	{ 0xec00, 0xec00, YM2203_control_port_1_w },
-	{ 0xec01, 0xec01, YM2203_write_port_1_w },
-	{ 0xf000, 0xf7ff, MWA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READWRITE(MRA8_BANK1, MWA8_BANK1)
+	AM_RANGE(0xe000, 0xe000) AM_WRITE(adpcm_control_w)
+	AM_RANGE(0xe400, 0xe400) AM_WRITE(adpcm_data_w)
+	AM_RANGE(0xe800, 0xe800) AM_READWRITE(YM2203_status_port_0_r, YM2203_control_port_0_w)
+	AM_RANGE(0xe801, 0xe801) AM_READWRITE(YM2203_read_port_0_r, YM2203_write_port_0_w)
+	AM_RANGE(0xec00, 0xec00) AM_READWRITE(YM2203_status_port_1_r, YM2203_control_port_1_w)
+	AM_RANGE(0xec01, 0xec01) AM_READWRITE(YM2203_read_port_1_r, YM2203_write_port_1_w)
+	AM_RANGE(0xf000, 0xf7ff) AM_RAM
+	AM_RANGE(0xf800, 0xf800) AM_READ(soundlatch_r)
+ADDRESS_MAP_END
 
 INPUT_PORTS_START( goal92 )
 	PORT_START
@@ -242,7 +235,7 @@ INPUT_PORTS_END
 /* handler called by the 2203 emulator when the internal timers cause an IRQ */
 static void irqhandler(int irq)
 {
-	cpu_set_nmi_line(1,irq ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_NMI, irq ? ASSERT_LINE : CLEAR_LINE);
 }
 
 static struct YM2203interface ym2203_interface =
@@ -267,14 +260,12 @@ static struct OKIM6295interface okim6295_interface =
 
 static void goal92_adpcm_int(int data)
 {
-	static int toggle = 0;
-
 	MSM5205_data_w (0,msm5205next);
 	msm5205next>>=4;
 
-	toggle ^= 1;
-	if(toggle)
-	    cpu_set_nmi_line(1, PULSE_LINE );
+	goal92_adpcm_toggle ^= 1;
+	if(goal92_adpcm_toggle)
+	    cpunum_set_input_line(1, INPUT_LINE_NMI, PULSE_LINE);
 }
 
 static struct MSM5205interface msm5205_interface =
@@ -346,14 +337,15 @@ static MACHINE_DRIVER_START( goal92 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000,12000000)
-	MDRV_CPU_MEMORY(goal92_readmem,goal92_writemem)
+	MDRV_CPU_PROGRAM_MAP(goal92_map, 0)
 	MDRV_CPU_VBLANK_INT(irq6_line_hold,1) /* VBL */
 
 	MDRV_CPU_ADD(Z80, 2500000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 								/* IRQs are triggered by the main CPU */
 
+	MDRV_MACHINE_INIT(goal92)
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
 
@@ -377,14 +369,15 @@ static MACHINE_DRIVER_START( cupsocbl )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000,12000000)
-	MDRV_CPU_MEMORY(goal92_readmem,goal92_writemem)
+	MDRV_CPU_PROGRAM_MAP(goal92_map, 0)
 	MDRV_CPU_VBLANK_INT(irq4_line_hold,1) /* VBL */
 
 	MDRV_CPU_ADD(Z80, 2500000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 								/* IRQs are triggered by the main CPU */
 
+	MDRV_MACHINE_INIT(goal92)
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
 

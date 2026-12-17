@@ -11,12 +11,15 @@
 */
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "decocrpt.h"
 #include "deco32.h"
 #include "machine/eeprom.h"
 #include "cpu/arm/arm.h"
 #include "deco16ic.h"
+
+static void deco156_statics_register(void);
 
 extern void deco156_decrypt(void);
 
@@ -39,6 +42,14 @@ static VIDEO_START( wcvol95 )
 
 	deco16_set_tilemap_bank_callback(0, wcvol95_bank_callback);
 	deco16_set_tilemap_bank_callback(1, wcvol95_bank_callback);
+
+	state_save_register_UINT16("deco156", 0, "pf1_data", deco16_pf1_data, 0x2000/2);
+	state_save_register_UINT16("deco156", 0, "pf2_data", deco16_pf2_data, 0x2000/2);
+	state_save_register_UINT16("deco156", 0, "pf1_rowscroll", deco16_pf1_rowscroll, 0x800/2);
+	state_save_register_UINT16("deco156", 0, "pf2_rowscroll", deco16_pf2_rowscroll, 0x800/2);
+	state_save_register_UINT16("deco156", 0, "pf12_control", deco16_pf12_control, 0x10/2);
+	state_save_register_UINT16("deco156", 0, "paletteram", paletteram16, 0x1000/2);
+	deco156_statics_register();
 
 	return 0;
 }
@@ -196,17 +207,18 @@ static READ32_HANDLER( wcvol95_pf2_data_r ) {	return deco16_pf2_data[offset]^0xf
 static WRITE32_HANDLER( wcvol95_pf1_data_w ) { data &=0x0000ffff; mem_mask &=0x0000ffff; deco16_pf1_data_w(offset,data,mem_mask); }
 static WRITE32_HANDLER( wcvol95_pf2_data_w ) { data &=0x0000ffff; mem_mask &=0x0000ffff; deco16_pf2_data_w(offset,data,mem_mask); }
 
+static int input_r_vblank = 0;
+
 static READ32_HANDLER( input_r )
 {
 	UINT32 ret = 0;
-	static int vblank = 0;
 
 	ret  = (readinputport(1) << 16) | readinputport(0);
-	ret &= ~0x01100000; /* eeprom & vblank */
-	ret |= vblank;
+	ret &= ~0x01100000; /* eeprom & input_r_vblank */
+	ret |= input_r_vblank;
 	ret |= EEPROM_read_bit() << 24;
 
-	vblank ^= 0x00100000;
+	input_r_vblank ^= 0x00100000;
 
 	return ret;
 }
@@ -254,69 +266,40 @@ static READ32_HANDLER( wcvol95_sound_r )
 	return 0;
 }
 
-static MEMORY_READ32_START( hvysmsh_readmem )
-    { 0x000000, 0x0fffff, MRA32_ROM },
-	{ 0x100000, 0x107fff, MRA32_RAM },
-	{ 0x120000, 0x120003, input_r },
-	{ 0x140000, 0x140003, hvysmsh_sound_0_r },
-	{ 0x160000, 0x160003, hvysmsh_sound_1_r },
-	{ 0x180000, 0x18001f, wcvol95_pf12_control_r },
-	{ 0x190000, 0x191fff, wcvol95_pf1_data_r },
-	{ 0x194000, 0x195fff, wcvol95_pf2_data_r },
-	{ 0x1a0000, 0x1a0fff, wcvol95_pf1_rowscroll_r },
-	{ 0x1a4000, 0x1a4fff, wcvol95_pf2_rowscroll_r },
-	{ 0x1c0000, 0x1c0fff, MRA32_RAM },
-	{ 0x1d0010, 0x1d002f, MRA32_NOP }, /* Check for DMA complete? */
-	{ 0x1e0000, 0x1e1fff, MRA32_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( hvysmsh_map, ADDRESS_SPACE_PROGRAM, 32 )
+    AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA32_ROM, MWA32_ROM)
+    AM_RANGE(0x100000, 0x107fff) AM_READWRITE(MRA32_RAM, MWA32_RAM)
+    AM_RANGE(0x120000, 0x120003) AM_READWRITE(input_r, MWA32_NOP)	/* Volume control in low byte */
+	AM_RANGE(0x120004, 0x120007) AM_WRITE(hvysmsh_eeprom_w)
+	AM_RANGE(0x120008, 0x12000b) AM_WRITE(MWA32_NOP) /* IRQ ack? */
+	AM_RANGE(0x12000c, 0x12000f) AM_WRITE(hvysmsh_oki_0_bank_w)
+    AM_RANGE(0x140000, 0x140003) AM_READWRITE(hvysmsh_sound_0_r, hvysmsh_sound_0_w)
+    AM_RANGE(0x160000, 0x160003) AM_READWRITE(hvysmsh_sound_1_r, hvysmsh_sound_1_w)
+    AM_RANGE(0x180000, 0x18001f) AM_READWRITE(wcvol95_pf12_control_r, wcvol95_pf12_control_w)
+    AM_RANGE(0x190000, 0x191fff) AM_READWRITE(wcvol95_pf1_data_r, wcvol95_pf1_data_w)
+    AM_RANGE(0x194000, 0x195fff) AM_READWRITE(wcvol95_pf2_data_r, wcvol95_pf2_data_w)
+    AM_RANGE(0x1a0000, 0x1a0fff) AM_READWRITE(wcvol95_pf1_rowscroll_r, wcvol95_pf1_rowscroll_w)
+    AM_RANGE(0x1a4000, 0x1a4fff) AM_READWRITE(wcvol95_pf2_rowscroll_r, wcvol95_pf2_rowscroll_w)
+    AM_RANGE(0x1c0000, 0x1c0fff) AM_READWRITE(MRA32_RAM, hvysmsh_nonbuffered_palette_w) AM_BASE(&paletteram32)
+	AM_RANGE(0x1d0010, 0x1d002f) AM_READ(MRA32_NOP) /* Check for DMA complete? */
+    AM_RANGE(0x1e0000, 0x1e1fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&spriteram32) AM_SIZE(&spriteram_size)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE32_START( hvysmsh_writemem )
-    { 0x000000, 0x0fffff, MWA32_ROM },
-	{ 0x100000, 0x107fff, MWA32_RAM },
-	{ 0x120000, 0x120003, MWA32_NOP }, /* Volume control in low byte */
-	{ 0x120004, 0x120007, hvysmsh_eeprom_w },
-	{ 0x120008, 0x12000b, MWA32_NOP }, /* IRQ ack? */
-	{ 0x12000c, 0x12000f, hvysmsh_oki_0_bank_w },
-	{ 0x140000, 0x140003, hvysmsh_sound_0_w },
-	{ 0x160000, 0x160003, hvysmsh_sound_1_w },
-	{ 0x180000, 0x18001f, wcvol95_pf12_control_w },
-	{ 0x190000, 0x191fff, wcvol95_pf1_data_w },
-	{ 0x194000, 0x195fff, wcvol95_pf2_data_w },
-	{ 0x1a0000, 0x1a0fff, wcvol95_pf1_rowscroll_w },
-	{ 0x1a4000, 0x1a4fff, wcvol95_pf2_rowscroll_w },
-	{ 0x1c0000, 0x1c0fff, hvysmsh_nonbuffered_palette_w, &paletteram32 },
-	{ 0x1e0000, 0x1e1fff, MWA32_RAM, &spriteram32, &spriteram_size },
-MEMORY_END
-
-static MEMORY_READ32_START( wcvol95_readmem )
-    { 0x000000, 0x0fffff, MRA32_ROM },
-	{ 0x100000, 0x10001f, wcvol95_pf12_control_r },
-	{ 0x110000, 0x111fff, wcvol95_pf1_data_r },
-	{ 0x114000, 0x115fff, wcvol95_pf2_data_r },
-	{ 0x120000, 0x120fff, wcvol95_pf1_rowscroll_r },
-	{ 0x124000, 0x124fff, wcvol95_pf2_rowscroll_r },
-	{ 0x130000, 0x137fff, MRA32_RAM },
-	{ 0x140000, 0x140003, input_r },
-	{ 0x160000, 0x161fff, MRA32_RAM },
-	{ 0x170000, 0x170003, MRA32_NOP }, /* Irq ack? */
-	{ 0x180000, 0x180fff, MRA32_RAM },
-	{ 0x1a0000, 0x1a0007, wcvol95_sound_r },
-MEMORY_END
-
-static MEMORY_WRITE32_START( wcvol95_writemem )
-    { 0x000000, 0x0fffff, MWA32_ROM },
-	{ 0x100000, 0x10001f, wcvol95_pf12_control_w },
-	{ 0x110000, 0x111fff, wcvol95_pf1_data_w },
-	{ 0x114000, 0x115fff, wcvol95_pf2_data_w },
-	{ 0x120000, 0x120fff, wcvol95_pf1_rowscroll_w },
-	{ 0x124000, 0x124fff, wcvol95_pf2_rowscroll_w },
-	{ 0x130000, 0x137fff, MWA32_RAM },
-	{ 0x150000, 0x150003, wcvol95_eeprom_w },
-	{ 0x160000, 0x161fff, MWA32_RAM, &spriteram32, &spriteram_size },
-	{ 0x170000, 0x170003, MWA32_NOP }, /* Irq ack? */
-{ 0x180000, 0x180fff, wcvol95_nonbuffered_palette_w, &paletteram32 },
-	{ 0x1a0000, 0x1a0007, wcvol95_sound_w },
-MEMORY_END
+static ADDRESS_MAP_START( wcvol95_map, ADDRESS_SPACE_PROGRAM, 32 )
+    AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA32_ROM, MWA32_ROM)
+    AM_RANGE(0x100000, 0x10001f) AM_READWRITE(wcvol95_pf12_control_r, wcvol95_pf12_control_w)
+    AM_RANGE(0x110000, 0x111fff) AM_READWRITE(wcvol95_pf1_data_r, wcvol95_pf1_data_w)
+    AM_RANGE(0x114000, 0x115fff) AM_READWRITE(wcvol95_pf2_data_r, wcvol95_pf2_data_w)
+    AM_RANGE(0x120000, 0x120fff) AM_READWRITE(wcvol95_pf1_rowscroll_r, wcvol95_pf1_rowscroll_w)
+    AM_RANGE(0x124000, 0x124fff) AM_READWRITE(wcvol95_pf2_rowscroll_r, wcvol95_pf2_rowscroll_w)
+    AM_RANGE(0x130000, 0x137fff) AM_READWRITE(MRA32_RAM, MWA32_RAM)
+	AM_RANGE(0x140000, 0x140003) AM_READ(input_r)
+	AM_RANGE(0x150000, 0x150003) AM_WRITE(wcvol95_eeprom_w)
+    AM_RANGE(0x160000, 0x161fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&spriteram32) AM_SIZE(&spriteram_size)
+    AM_RANGE(0x170000, 0x170003) AM_READWRITE(MRA32_NOP, MWA32_NOP)	/* Irq ack? */
+    AM_RANGE(0x180000, 0x180fff) AM_READWRITE(MRA32_RAM, wcvol95_nonbuffered_palette_w) AM_BASE(&paletteram32)
+    AM_RANGE(0x1a0000, 0x1a0007) AM_READWRITE(wcvol95_sound_r, wcvol95_sound_w)
+ADDRESS_MAP_END
 
 /***************************************************************************/
 
@@ -454,7 +437,7 @@ static void sound_irq_gen(int state)
 
 static INTERRUPT_GEN( deco32_vbl_interrupt )
 {
-	cpu_set_irq_line(0, ARM_IRQ_LINE, HOLD_LINE);
+	cpunum_set_input_line(0, ARM_IRQ_LINE, HOLD_LINE);
 }
 
 static struct OKIM6295interface m6295_intf =
@@ -469,7 +452,7 @@ static MACHINE_DRIVER_START( hvysmsh )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(ARM,28000000 / 4)
-	MDRV_CPU_MEMORY(hvysmsh_readmem, hvysmsh_writemem)
+	MDRV_CPU_PROGRAM_MAP(hvysmsh_map, 0)
 	MDRV_CPU_VBLANK_INT(deco32_vbl_interrupt, 1)
 
 	MDRV_FRAMES_PER_SECOND(58)
@@ -506,7 +489,7 @@ static MACHINE_DRIVER_START( wcvol95 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(ARM,28000000 / 3)
-	MDRV_CPU_MEMORY(wcvol95_readmem, wcvol95_writemem)
+	MDRV_CPU_PROGRAM_MAP(wcvol95_map, 0)
 	MDRV_CPU_VBLANK_INT(deco32_vbl_interrupt, 1)
 
 	MDRV_FRAMES_PER_SECOND(58)
@@ -679,3 +662,9 @@ GAME( 1993, hvysmsha, hvysmsh, hvysmsh, hvysmsh, hvysmsh,  ROT0, "Data East Corp
 GAME( 1993, hvysmshj, hvysmsh, hvysmsh, hvysmsh, hvysmsh,  ROT0, "Data East Corporation", "Heavy Smash (Japan version -2)" )
 GAME( 1995, wcvol95,  0,       wcvol95, wcvol95, wcvol95,  ROT0, "Data East Corporation", "World Cup Volley 95 (Japan v1.0)" )
 GAME( 1995, wcvol95x, wcvol95, wcvol95, wcvol95, wcvol95,  ROT0, "Data East Corporation", "World Cup Volley 95 Extra Version (Asia v2.0B)" )
+
+
+static void deco156_statics_register(void)
+{
+	state_save_register_int("deco156", 0, "input_r_vblank", &input_r_vblank);
+}

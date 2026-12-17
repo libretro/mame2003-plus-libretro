@@ -22,27 +22,23 @@ void pang_decode(void);
 
 
 VIDEO_START( cbasebal );
-WRITE_HANDLER( cbasebal_textram_w );
-READ_HANDLER( cbasebal_textram_r );
-WRITE_HANDLER( cbasebal_scrollram_w );
-READ_HANDLER( cbasebal_scrollram_r );
-WRITE_HANDLER( cbasebal_gfxctrl_w );
-WRITE_HANDLER( cbasebal_scrollx_w );
-WRITE_HANDLER( cbasebal_scrolly_w );
+WRITE8_HANDLER( cbasebal_textram_w );
+READ8_HANDLER( cbasebal_textram_r );
+WRITE8_HANDLER( cbasebal_scrollram_w );
+READ8_HANDLER( cbasebal_scrollram_r );
+WRITE8_HANDLER( cbasebal_gfxctrl_w );
+WRITE8_HANDLER( cbasebal_scrollx_w );
+WRITE8_HANDLER( cbasebal_scrolly_w );
 VIDEO_UPDATE( cbasebal );
 
 
 static int rambank;
 
-static WRITE_HANDLER( cbasebal_bankswitch_w )
+static WRITE8_HANDLER( cbasebal_bankswitch_w )
 {
-	int bankaddress;
-	unsigned char *RAM = memory_region(REGION_CPU1);
-
 	/* bits 0-4 select ROM bank */
 /*logerror("%04x: bankswitch %02x\n",activecpu_get_pc(),data);*/
-	bankaddress = 0x10000 + (data & 0x1f) * 0x4000;
-	cpu_setbank(1,&RAM[bankaddress]);
+	memory_set_bank(1, data & 0x1f);
 
 	/* bit 5 used but unknown */
 
@@ -51,7 +47,7 @@ static WRITE_HANDLER( cbasebal_bankswitch_w )
 }
 
 
-static READ_HANDLER( bankedram_r )
+static READ8_HANDLER( bankedram_r )
 {
 	if (rambank == 2)
 		return cbasebal_textram_r(offset);	/* VRAM */
@@ -67,7 +63,7 @@ static READ_HANDLER( bankedram_r )
 	}
 }
 
-static WRITE_HANDLER( bankedram_w )
+static WRITE8_HANDLER( bankedram_w )
 {
 	if (rambank == 2)
 		cbasebal_textram_w(offset,data);
@@ -80,7 +76,7 @@ static WRITE_HANDLER( bankedram_w )
 		cbasebal_scrollram_w(offset,data);
 }
 
-static WRITE_HANDLER( cbasebal_coinctrl_w )
+static WRITE8_HANDLER( cbasebal_coinctrl_w )
 {
 	coin_lockout_w(0,~data & 0x04);
 	coin_lockout_w(1,~data & 0x08);
@@ -119,7 +115,7 @@ static NVRAM_HANDLER( cbasebal )
 	}
 }
 
-static READ_HANDLER( eeprom_r )
+static READ8_HANDLER( eeprom_r )
 {
 	int bit;
 
@@ -128,56 +124,51 @@ static READ_HANDLER( eeprom_r )
 	return (input_port_2_r(0) & 0x7f) | bit;
 }
 
-static WRITE_HANDLER( eeprom_cs_w )
+static WRITE8_HANDLER( eeprom_cs_w )
 {
 	EEPROM_set_cs_line(data ? CLEAR_LINE : ASSERT_LINE);
 }
 
-static WRITE_HANDLER( eeprom_clock_w )
+static WRITE8_HANDLER( eeprom_clock_w )
 {
 	EEPROM_set_clock_line(data ? CLEAR_LINE : ASSERT_LINE);
 }
 
-static WRITE_HANDLER( eeprom_serial_w )
+static WRITE8_HANDLER( eeprom_serial_w )
 {
 	EEPROM_write_bit(data);
 }
 
 
 
-static MEMORY_READ_START( cbasebal_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xc000, 0xcfff, bankedram_r },
-	{ 0xe000, 0xffff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( cbasebal_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0xc000, 0xcfff) AM_READWRITE(bankedram_r, bankedram_w) AM_BASE(&paletteram)	/* palette + vram + scrollram */
+	AM_RANGE(0xe000, 0xffff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xe000, 0xfdff) AM_WRITE(MWA8_RAM)			/* work RAM */
+	AM_RANGE(0xfe00, 0xffff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xd000, 0xdfff) AM_RAM
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( cbasebal_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xcfff, bankedram_w, &paletteram },	/* palette + vram + scrollram */
-	{ 0xe000, 0xfdff, MWA_RAM },			/* work RAM */
-	{ 0xfe00, 0xffff, MWA_RAM, &spriteram, &spriteram_size },
-MEMORY_END
-
-static PORT_READ_START( cbasebal_readport )
-	{ 0x10, 0x10, input_port_0_r },
-	{ 0x11, 0x11, input_port_1_r },
-	{ 0x12, 0x12, eeprom_r },
-PORT_END
-
-static PORT_WRITE_START( cbasebal_writeport )
-	{ 0x00, 0x00, cbasebal_bankswitch_w },
-	{ 0x01, 0x01, eeprom_cs_w },
-	{ 0x02, 0x02, eeprom_clock_w },
-	{ 0x03, 0x03, eeprom_serial_w },
-	{ 0x05, 0x05, OKIM6295_data_0_w },
-	{ 0x06, 0x06, YM2413_register_port_0_w },
-	{ 0x07, 0x07, YM2413_data_port_0_w },
-	{ 0x08, 0x09, cbasebal_scrollx_w },
-	{ 0x0a, 0x0b, cbasebal_scrolly_w },
-	{ 0x13, 0x13, cbasebal_gfxctrl_w },
-	{ 0x14, 0x14, cbasebal_coinctrl_w },
-PORT_END
+static ADDRESS_MAP_START( cbasebal_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_WRITE(cbasebal_bankswitch_w)
+	AM_RANGE(0x01, 0x01) AM_WRITE(eeprom_cs_w)
+	AM_RANGE(0x02, 0x02) AM_WRITE(eeprom_clock_w)
+	AM_RANGE(0x03, 0x03) AM_WRITE(eeprom_serial_w)
+	AM_RANGE(0x05, 0x05) AM_WRITE(OKIM6295_data_0_w)
+	AM_RANGE(0x06, 0x06) AM_WRITE(YM2413_register_port_0_w)
+	AM_RANGE(0x07, 0x07) AM_WRITE(YM2413_data_port_0_w)
+	AM_RANGE(0x08, 0x09) AM_WRITE(cbasebal_scrollx_w)
+	AM_RANGE(0x0a, 0x0b) AM_WRITE(cbasebal_scrolly_w)
+	AM_RANGE(0x10, 0x10) AM_READ(input_port_0_r)
+	AM_RANGE(0x11, 0x11) AM_READ(input_port_1_r)
+	AM_RANGE(0x12, 0x12) AM_READ(eeprom_r)
+	AM_RANGE(0x13, 0x13) AM_WRITE(cbasebal_gfxctrl_w)
+	AM_RANGE(0x14, 0x14) AM_WRITE(cbasebal_coinctrl_w)
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( cbasebal )
@@ -283,8 +274,8 @@ static MACHINE_DRIVER_START( cbasebal )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 6000000)	/* ??? */
-	MDRV_CPU_MEMORY(cbasebal_readmem,cbasebal_writemem)
-	MDRV_CPU_PORTS(cbasebal_readport,cbasebal_writeport)
+	MDRV_CPU_PROGRAM_MAP(cbasebal_map, 0)
+	MDRV_CPU_IO_MAP(cbasebal_portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)	/* ??? */
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -339,6 +330,7 @@ ROM_END
 
 DRIVER_INIT( cbasebal )
 {
+	memory_configure_bank(1, 0, 32, memory_region(REGION_CPU1) + 0x10000, 0x4000);
 	pang_decode();
 }
 

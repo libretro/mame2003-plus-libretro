@@ -169,13 +169,14 @@ static UINT8 *jit_codemap;
 static int jit_code_present;
 static int jit_flush_pending;
 
-static INLINE void jit_check_write(UINT32 a)
+INLINE void jit_check_write(UINT32 a)
 {
 	if (jit_code_present && jit_codemap[(a >> 2) & (JIT_CODEMAP_SIZE - 1)])
 		jit_flush_pending = 1;
 }
 
 static void sh3_timer_callback(int which);
+static void sh3_set_irq_line(int irqline, int state);
 static void sh3_cache_invalidate_penalty(void);
 
 
@@ -183,7 +184,7 @@ static void sh3_cache_invalidate_penalty(void);
 	cycle counts
 ***************************************************************************/
 
-static INLINE UINT64 total_cycles(void)
+INLINE UINT64 total_cycles(void)
 {
 	return sh3_exec_base + (sh3_exec_cycles - sh3_ICount);
 }
@@ -200,7 +201,7 @@ static INLINE UINT64 total_cycles(void)
 /* the cycles from the last bus access to 'now' (sh3_exec_cycles -
    sh3_ICount): exact up to 2^30, and at least 2^30 when more (far: 2^31
    and more) or when the access is ahead */
-static INLINE UINT32 elapsed_since_last_op(INT32 now)
+INLINE UINT32 elapsed_since_last_op(INT32 now)
 {
 	return (UINT32)now - (UINT32)sh3.last_op_rel;
 }
@@ -225,7 +226,7 @@ static void set_last_op_cycles(UINT64 c)
 	internal registers
 ***************************************************************************/
 
-static INLINE UINT8 *reg_ptr(UINT32 a)
+INLINE UINT8 *reg_ptr(UINT32 a)
 {
 	if (a >= 0xfffffe80)
 		return &sh3.regp4[a - 0xfffffe80];
@@ -234,25 +235,25 @@ static INLINE UINT8 *reg_ptr(UINT32 a)
 	return NULL;
 }
 
-static INLINE UINT32 reg32(UINT32 a)
+INLINE UINT32 reg32(UINT32 a)
 {
 	UINT8 *p = reg_ptr(a);
 	return (p[0] << 24) | (p[1] << 16) | (p[2] << 8) | p[3];
 }
 
-static INLINE UINT16 reg16(UINT32 a)
+INLINE UINT16 reg16(UINT32 a)
 {
 	UINT8 *p = reg_ptr(a);
 	return (p[0] << 8) | p[1];
 }
 
-static INLINE void set_reg32(UINT32 a, UINT32 d)
+INLINE void set_reg32(UINT32 a, UINT32 d)
 {
 	UINT8 *p = reg_ptr(a);
 	p[0] = d >> 24; p[1] = d >> 16; p[2] = d >> 8; p[3] = d;
 }
 
-static INLINE void set_reg16(UINT32 a, UINT16 d)
+INLINE void set_reg16(UINT32 a, UINT16 d)
 {
 	UINT8 *p = reg_ptr(a);
 	p[0] = d >> 8; p[1] = d;
@@ -488,26 +489,26 @@ static void check_pending_irq(void)
 	cache and bus timing (sh7709s.cpp)
 ***************************************************************************/
 
-static INLINE int is_cacheable(UINT32 address)
+INLINE int is_cacheable(UINT32 address)
 {
 	UINT32 region = address >> 29;
 	return region != 0x5 && region != 0x7;
 }
 
-static INLINE UINT32 get_area(UINT32 address)
+INLINE UINT32 get_area(UINT32 address)
 {
 	return (address & AM) >> 26;
 }
 
 /* hardcoded for the CV1000: area 3 is the SDRAM */
-static INLINE int is_sdram_region(UINT32 address)
+INLINE int is_sdram_region(UINT32 address)
 {
 	return get_area(address) == 3;
 }
 
 #define CACHE_NO_TAG		0xffffffff
 
-static INLINE void cache_set_mru(UINT32 block, UINT32 way)
+INLINE void cache_set_mru(UINT32 block, UINT32 way)
 {
 	UINT32 tag = sh3.cache_tag[block][way];
 	sh3.cache_mru[block] = way;
@@ -658,7 +659,7 @@ static void bsc_decode(void)
 	bsc_valid = 1;
 }
 
-static INLINE UINT32 remaining_cycles(UINT32 elapsed, UINT32 cycles)
+INLINE UINT32 remaining_cycles(UINT32 elapsed, UINT32 cycles)
 {
 	return (elapsed < cycles) ? (cycles - elapsed) : 0;
 }
@@ -764,7 +765,7 @@ static UINT32 access_penalty(UINT32 address, int write, INT32 now)
    is already the most recent one) and the miss path. A tag of 0 can be in
    more than one way (lines never filled), and cache_access() takes the
    first one: those go through access_penalty(). */
-static INLINE UINT32 access_penalty_fast(UINT32 address, int write, INT32 now)
+INLINE UINT32 access_penalty_fast(UINT32 address, int write, INT32 now)
 {
 	if (is_cacheable(address))
 	{
@@ -790,7 +791,7 @@ static INLINE UINT32 access_penalty_fast(UINT32 address, int write, INT32 now)
 	return access_penalty(address, write, now);
 }
 
-static INLINE void update_access_cycles(UINT32 address, int write)
+INLINE void update_access_cycles(UINT32 address, int write)
 {
 	/* the instruction fetch, sampled at the data accesses */
 	INT32 icount = sh3_ICount;
@@ -818,7 +819,7 @@ void sh3_update_access_cycles(UINT32 address, int write)
 
 /* a data access of the recompiler: the address is the one of the last
    access below 0xe0000000 (current MAME doesn't store it for P4) */
-static INLINE void data_access_timing(UINT32 address, int write)
+INLINE void data_access_timing(UINT32 address, int write)
 {
 	if (!sh3.cache_timing)
 		return;
@@ -986,13 +987,13 @@ static void tcr_w(int which, UINT16 data)
 #define REG_CHCR(ch)	(0x0400002c + (ch) * 0x10)
 #define REG_DMAOR		0x04000060
 
-static INLINE sh3_fastram *find_fastram(UINT32 a);
-static INLINE UINT8 read_byte(UINT32 a);
-static INLINE UINT16 read_word(UINT32 a);
-static INLINE UINT32 read_long(UINT32 a);
-static INLINE void write_byte(UINT32 a, UINT8 d);
-static INLINE void write_word(UINT32 a, UINT16 d);
-static INLINE void write_long(UINT32 a, UINT32 d);
+INLINE sh3_fastram *find_fastram(UINT32 a);
+INLINE UINT8 read_byte(UINT32 a);
+INLINE UINT16 read_word(UINT32 a);
+INLINE UINT32 read_long(UINT32 a);
+INLINE void write_byte(UINT32 a, UINT8 d);
+INLINE void write_word(UINT32 a, UINT16 d);
+INLINE void write_long(UINT32 a, UINT32 d);
 
 static void sh3_dma_callback(int channel)
 {
@@ -1158,7 +1159,7 @@ static void build_special_tables(void)
 		}
 }
 
-static INLINE int find_special(UINT32 a)
+INLINE int find_special(UINT32 a)
 {
 	if (a >= 0xfffffe80)
 		return special_p4[a - 0xfffffe80];
@@ -1335,9 +1336,9 @@ static UINT32 internal_read(UINT32 a, int size)
 		/* outside the registers (SDMR, unmapped) */
 		if (a >= 0xe0000000)
 			return 0;
-		if (size == 1) return cpu_readmem32bedw(a);
-		if (size == 2) return cpu_readmem32bedw_word(a);
-		return cpu_readmem32bedw_dword(a);
+		if (size == 1) return program_read_byte_32be(a);
+		if (size == 2) return program_read_word_32be(a);
+		return program_read_dword_32be(a);
 	}
 
 	for (i = 0; i < size; )
@@ -1382,9 +1383,9 @@ static void internal_write(UINT32 a, UINT32 data, int size)
 	{
 		if (a >= 0xe0000000)
 			return;
-		if (size == 1) cpu_writemem32bedw(a, data);
-		else if (size == 2) cpu_writemem32bedw_word(a, data);
-		else cpu_writemem32bedw_dword(a, data);
+		if (size == 1) program_write_byte_32be(a, data);
+		else if (size == 2) program_write_word_32be(a, data);
+		else program_write_dword_32be(a, data);
 		return;
 	}
 
@@ -1462,7 +1463,7 @@ void sh3_set_fastram(UINT32 start, UINT32 end, int readonly, data32_t *base)
 /* the regions don't overlap: the one of the previous access first */
 static int fastram_last;
 
-static INLINE sh3_fastram *find_fastram(UINT32 a)
+INLINE sh3_fastram *find_fastram(UINT32 a)
 {
 	int i;
 	if (a <= AM)
@@ -1485,7 +1486,7 @@ static INLINE sh3_fastram *find_fastram(UINT32 a)
 }
 
 /* without the bus timing */
-static INLINE UINT8 read_byte(UINT32 a)
+INLINE UINT8 read_byte(UINT32 a)
 {
 	sh3_fastram *f;
 	if (a >= 0xe0000000)
@@ -1496,10 +1497,10 @@ static INLINE UINT8 read_byte(UINT32 a)
 		return f->base[BYTE4_XOR_BE(a - f->start)];
 	if ((a >> 24) == 0x04)
 		return internal_read(a, 1);
-	return cpu_readmem32bedw(a);
+	return program_read_byte_32be(a);
 }
 
-static INLINE UINT16 read_word(UINT32 a)
+INLINE UINT16 read_word(UINT32 a)
 {
 	sh3_fastram *f;
 	a &= ~1;
@@ -1511,10 +1512,10 @@ static INLINE UINT16 read_word(UINT32 a)
 		return *(UINT16 *)&f->base[WORD_XOR_BE(a - f->start)];
 	if ((a >> 24) == 0x04)
 		return internal_read(a, 2);
-	return cpu_readmem32bedw_word(a);
+	return program_read_word_32be(a);
 }
 
-static INLINE UINT32 read_long(UINT32 a)
+INLINE UINT32 read_long(UINT32 a)
 {
 	sh3_fastram *f;
 	a &= ~3;
@@ -1526,10 +1527,10 @@ static INLINE UINT32 read_long(UINT32 a)
 		return *(UINT32 *)&f->base[a - f->start];
 	if ((a >> 24) == 0x04)
 		return internal_read(a, 4);
-	return cpu_readmem32bedw_dword(a);
+	return program_read_dword_32be(a);
 }
 
-static INLINE void write_byte(UINT32 a, UINT8 d)
+INLINE void write_byte(UINT32 a, UINT8 d)
 {
 	sh3_fastram *f;
 	if (a >= 0xe0000000)
@@ -1551,10 +1552,10 @@ static INLINE void write_byte(UINT32 a, UINT8 d)
 	if ((a >> 24) == 0x04)
 		internal_write(a, d, 1);
 	else
-		cpu_writemem32bedw(a, d);
+		program_write_byte_32be(a, d);
 }
 
-static INLINE void write_word(UINT32 a, UINT16 d)
+INLINE void write_word(UINT32 a, UINT16 d)
 {
 	sh3_fastram *f;
 	a &= ~1;
@@ -1577,10 +1578,10 @@ static INLINE void write_word(UINT32 a, UINT16 d)
 	if ((a >> 24) == 0x04)
 		internal_write(a, d, 2);
 	else
-		cpu_writemem32bedw_word(a, d);
+		program_write_word_32be(a, d);
 }
 
-static INLINE void write_long(UINT32 a, UINT32 d)
+INLINE void write_long(UINT32 a, UINT32 d)
 {
 	sh3_fastram *f;
 	a &= ~3;
@@ -1603,44 +1604,44 @@ static INLINE void write_long(UINT32 a, UINT32 d)
 	if ((a >> 24) == 0x04)
 		internal_write(a, d, 4);
 	else
-		cpu_writemem32bedw_dword(a, d);
+		program_write_dword_32be(a, d);
 }
 
 /* with the bus timing (the accessors of MAME's recompiler) */
-static INLINE UINT8 RB(UINT32 a)
+INLINE UINT8 RB(UINT32 a)
 {
 	UINT8 d = read_byte(a);
 	data_access_timing(a, 0);
 	return d;
 }
 
-static INLINE UINT16 RW(UINT32 a)
+INLINE UINT16 RW(UINT32 a)
 {
 	UINT16 d = read_word(a);
 	data_access_timing(a, 0);
 	return d;
 }
 
-static INLINE UINT32 RL(UINT32 a)
+INLINE UINT32 RL(UINT32 a)
 {
 	UINT32 d = read_long(a);
 	data_access_timing(a, 0);
 	return d;
 }
 
-static INLINE void WB(UINT32 a, UINT8 d)
+INLINE void WB(UINT32 a, UINT8 d)
 {
 	write_byte(a, d);
 	data_access_timing(a, 1);
 }
 
-static INLINE void WW(UINT32 a, UINT16 d)
+INLINE void WW(UINT32 a, UINT16 d)
 {
 	write_word(a, d);
 	data_access_timing(a, 1);
 }
 
-static INLINE void WL(UINT32 a, UINT32 d)
+INLINE void WL(UINT32 a, UINT32 d)
 {
 	write_long(a, d);
 	data_access_timing(a, 1);
@@ -1649,7 +1650,7 @@ static INLINE void WL(UINT32 a, UINT32 d)
 /* opcode fetch */
 static sh3_fastram *fetch_region;
 
-static INLINE UINT16 fetch(UINT32 pc)
+INLINE UINT16 fetch(UINT32 pc)
 {
 	UINT32 a = pc & AM;
 	if (!fetch_region || a < fetch_region->start || a > fetch_region->end)
@@ -1671,10 +1672,10 @@ static INLINE UINT16 fetch(UINT32 pc)
 /* the delay slot of a branch */
 static UINT32 sh3_delay;
 
-static INLINE void ADD(UINT32 m, UINT32 n) { sh3.r[n] += sh3.r[m]; }
-static INLINE void ADDI(UINT32 i, UINT32 n) { sh3.r[n] += SEXT8(i); }
+INLINE void ADD(UINT32 m, UINT32 n) { sh3.r[n] += sh3.r[m]; }
+INLINE void ADDI(UINT32 i, UINT32 n) { sh3.r[n] += SEXT8(i); }
 
-static INLINE void ADDC(UINT32 m, UINT32 n)
+INLINE void ADDC(UINT32 m, UINT32 n)
 {
 	UINT32 tmp0, tmp1;
 	tmp1 = sh3.r[n] + sh3.r[m];
@@ -1688,7 +1689,7 @@ static INLINE void ADDC(UINT32 m, UINT32 n)
 		sh3.sr |= SR_T;
 }
 
-static INLINE void ADDV(UINT32 m, UINT32 n)
+INLINE void ADDV(UINT32 m, UINT32 n)
 {
 	INT32 dest = (sh3.r[n] >> 31) & 1;
 	INT32 src = ((sh3.r[m] >> 31) & 1) + dest;
@@ -1706,10 +1707,10 @@ static INLINE void ADDV(UINT32 m, UINT32 n)
 		sh3.sr &= ~SR_T;
 }
 
-static INLINE void AND(UINT32 m, UINT32 n) { sh3.r[n] &= sh3.r[m]; }
-static INLINE void ANDI(UINT32 i) { sh3.r[0] &= i; }
+INLINE void AND(UINT32 m, UINT32 n) { sh3.r[n] &= sh3.r[m]; }
+INLINE void ANDI(UINT32 i) { sh3.r[0] &= i; }
 
-static INLINE void ANDM(UINT32 i)
+INLINE void ANDM(UINT32 i)
 {
 	UINT32 temp;
 	sh3.ea = sh3.gbr + sh3.r[0];
@@ -1718,7 +1719,7 @@ static INLINE void ANDM(UINT32 i)
 	sh3_ICount -= 2;
 }
 
-static INLINE void BF(UINT32 d)
+INLINE void BF(UINT32 d)
 {
 	if ((sh3.sr & SR_T) == 0)
 	{
@@ -1727,7 +1728,7 @@ static INLINE void BF(UINT32 d)
 	}
 }
 
-static INLINE void BFS(UINT32 d)
+INLINE void BFS(UINT32 d)
 {
 	if ((sh3.sr & SR_T) == 0)
 	{
@@ -1736,33 +1737,33 @@ static INLINE void BFS(UINT32 d)
 	}
 }
 
-static INLINE void BRA(UINT32 d)
+INLINE void BRA(UINT32 d)
 {
 	sh3_delay = sh3.ea = sh3.pc + SEXT12(d) * 2 + 2;
 	sh3_ICount--;
 }
 
-static INLINE void BRAF(UINT32 m)
+INLINE void BRAF(UINT32 m)
 {
 	sh3_delay = sh3.pc + sh3.r[m] + 2;
 	sh3_ICount--;
 }
 
-static INLINE void BSR(UINT32 d)
+INLINE void BSR(UINT32 d)
 {
 	sh3.pr = sh3.pc + 2;
 	sh3_delay = sh3.ea = sh3.pc + SEXT12(d) * 2 + 2;
 	sh3_ICount--;
 }
 
-static INLINE void BSRF(UINT32 m)
+INLINE void BSRF(UINT32 m)
 {
 	sh3.pr = sh3.pc + 2;
 	sh3_delay = sh3.pc + sh3.r[m] + 2;
 	sh3_ICount--;
 }
 
-static INLINE void BT(UINT32 d)
+INLINE void BT(UINT32 d)
 {
 	if ((sh3.sr & SR_T) != 0)
 	{
@@ -1771,7 +1772,7 @@ static INLINE void BT(UINT32 d)
 	}
 }
 
-static INLINE void BTS(UINT32 d)
+INLINE void BTS(UINT32 d)
 {
 	if ((sh3.sr & SR_T) != 0)
 	{
@@ -1780,20 +1781,20 @@ static INLINE void BTS(UINT32 d)
 	}
 }
 
-static INLINE void CLRMAC(void) { sh3.mach = 0; sh3.macl = 0; }
-static INLINE void CLRT(void) { sh3.sr &= ~SR_T; }
+INLINE void CLRMAC(void) { sh3.mach = 0; sh3.macl = 0; }
+INLINE void CLRT(void) { sh3.sr &= ~SR_T; }
 
 #define SETT_IF(cond)	do { if (cond) sh3.sr |= SR_T; else sh3.sr &= ~SR_T; } while (0)
 
-static INLINE void CMPEQ(UINT32 m, UINT32 n) { SETT_IF(sh3.r[n] == sh3.r[m]); }
-static INLINE void CMPGE(UINT32 m, UINT32 n) { SETT_IF((INT32)sh3.r[n] >= (INT32)sh3.r[m]); }
-static INLINE void CMPGT(UINT32 m, UINT32 n) { SETT_IF((INT32)sh3.r[n] > (INT32)sh3.r[m]); }
-static INLINE void CMPHI(UINT32 m, UINT32 n) { SETT_IF(sh3.r[n] > sh3.r[m]); }
-static INLINE void CMPHS(UINT32 m, UINT32 n) { SETT_IF(sh3.r[n] >= sh3.r[m]); }
-static INLINE void CMPPL(UINT32 n) { SETT_IF((INT32)sh3.r[n] > 0); }
-static INLINE void CMPPZ(UINT32 n) { SETT_IF((INT32)sh3.r[n] >= 0); }
+INLINE void CMPEQ(UINT32 m, UINT32 n) { SETT_IF(sh3.r[n] == sh3.r[m]); }
+INLINE void CMPGE(UINT32 m, UINT32 n) { SETT_IF((INT32)sh3.r[n] >= (INT32)sh3.r[m]); }
+INLINE void CMPGT(UINT32 m, UINT32 n) { SETT_IF((INT32)sh3.r[n] > (INT32)sh3.r[m]); }
+INLINE void CMPHI(UINT32 m, UINT32 n) { SETT_IF(sh3.r[n] > sh3.r[m]); }
+INLINE void CMPHS(UINT32 m, UINT32 n) { SETT_IF(sh3.r[n] >= sh3.r[m]); }
+INLINE void CMPPL(UINT32 n) { SETT_IF((INT32)sh3.r[n] > 0); }
+INLINE void CMPPZ(UINT32 n) { SETT_IF((INT32)sh3.r[n] >= 0); }
 
-static INLINE void CMPSTR(UINT32 m, UINT32 n)
+INLINE void CMPSTR(UINT32 m, UINT32 n)
 {
 	UINT32 temp = sh3.r[n] ^ sh3.r[m];
 	if ((temp >> 24) & 0xff && (temp >> 16) & 0xff && (temp >> 8) & 0xff && temp & 0xff)
@@ -1802,9 +1803,9 @@ static INLINE void CMPSTR(UINT32 m, UINT32 n)
 		sh3.sr |= SR_T;
 }
 
-static INLINE void CMPIM(UINT32 i) { SETT_IF(sh3.r[0] == (UINT32)SEXT8(i)); }
+INLINE void CMPIM(UINT32 i) { SETT_IF(sh3.r[0] == (UINT32)SEXT8(i)); }
 
-static INLINE void DIV0S(UINT32 m, UINT32 n)
+INLINE void DIV0S(UINT32 m, UINT32 n)
 {
 	if (!(sh3.r[n] & 0x80000000))
 		sh3.sr &= ~SR_Q;
@@ -1817,9 +1818,9 @@ static INLINE void DIV0S(UINT32 m, UINT32 n)
 	SETT_IF((sh3.r[m] ^ sh3.r[n]) & 0x80000000);
 }
 
-static INLINE void DIV0U(void) { sh3.sr &= ~(SR_M | SR_Q | SR_T); }
+INLINE void DIV0U(void) { sh3.sr &= ~(SR_M | SR_Q | SR_T); }
 
-static INLINE void DIV1(UINT32 m, UINT32 n)
+INLINE void DIV1(UINT32 m, UINT32 n)
 {
 	UINT32 tmp;
 	UINT32 old_q = sh3.sr & SR_Q;
@@ -1919,7 +1920,7 @@ static void mul64(UINT32 tempn, UINT32 tempm, UINT32 *hi, UINT32 *lo)
 	*lo = res0;
 }
 
-static INLINE void DMULS(UINT32 m, UINT32 n)
+INLINE void DMULS(UINT32 m, UINT32 n)
 {
 	INT32 tempn = (INT32)sh3.r[n];
 	INT32 tempm = (INT32)sh3.r[m];
@@ -1942,40 +1943,40 @@ static INLINE void DMULS(UINT32 m, UINT32 n)
 	sh3_ICount--;
 }
 
-static INLINE void DMULU(UINT32 m, UINT32 n)
+INLINE void DMULU(UINT32 m, UINT32 n)
 {
 	mul64(sh3.r[n], sh3.r[m], &sh3.mach, &sh3.macl);
 	sh3_ICount--;
 }
 
-static INLINE void DT(UINT32 n)
+INLINE void DT(UINT32 n)
 {
 	sh3.r[n]--;
 	SETT_IF(sh3.r[n] == 0);
 }
 
-static INLINE void EXTSB(UINT32 m, UINT32 n) { sh3.r[n] = SEXT8(sh3.r[m]); }
-static INLINE void EXTSW(UINT32 m, UINT32 n) { sh3.r[n] = SEXT16(sh3.r[m]); }
-static INLINE void EXTUB(UINT32 m, UINT32 n) { sh3.r[n] = sh3.r[m] & 0x000000ff; }
-static INLINE void EXTUW(UINT32 m, UINT32 n) { sh3.r[n] = sh3.r[m] & 0x0000ffff; }
+INLINE void EXTSB(UINT32 m, UINT32 n) { sh3.r[n] = SEXT8(sh3.r[m]); }
+INLINE void EXTSW(UINT32 m, UINT32 n) { sh3.r[n] = SEXT16(sh3.r[m]); }
+INLINE void EXTUB(UINT32 m, UINT32 n) { sh3.r[n] = sh3.r[m] & 0x000000ff; }
+INLINE void EXTUW(UINT32 m, UINT32 n) { sh3.r[n] = sh3.r[m] & 0x0000ffff; }
 
-static INLINE void JMP(UINT32 m)
+INLINE void JMP(UINT32 m)
 {
 	sh3_delay = sh3.ea = sh3.r[m];
 	sh3_ICount--;
 }
 
-static INLINE void JSR(UINT32 m)
+INLINE void JSR(UINT32 m)
 {
 	sh3.pr = sh3.pc + 2;
 	sh3_delay = sh3.ea = sh3.r[m];
 	sh3_ICount--;
 }
 
-static INLINE void LDCGBR(UINT32 m) { sh3.gbr = sh3.r[m]; }
-static INLINE void LDCVBR(UINT32 m) { sh3.vbr = sh3.r[m]; }
+INLINE void LDCGBR(UINT32 m) { sh3.gbr = sh3.r[m]; }
+INLINE void LDCVBR(UINT32 m) { sh3.vbr = sh3.r[m]; }
 
-static INLINE void LDCMGBR(UINT32 m)
+INLINE void LDCMGBR(UINT32 m)
 {
 	sh3.ea = sh3.r[m];
 	sh3.gbr = RL(sh3.ea);
@@ -1983,7 +1984,7 @@ static INLINE void LDCMGBR(UINT32 m)
 	sh3_ICount -= 2;
 }
 
-static INLINE void LDCMVBR(UINT32 m)
+INLINE void LDCMVBR(UINT32 m)
 {
 	sh3.ea = sh3.r[m];
 	sh3.vbr = RL(sh3.ea);
@@ -1991,25 +1992,25 @@ static INLINE void LDCMVBR(UINT32 m)
 	sh3_ICount -= 2;
 }
 
-static INLINE void LDSMACH(UINT32 m) { sh3.mach = sh3.r[m]; }
-static INLINE void LDSMACL(UINT32 m) { sh3.macl = sh3.r[m]; }
-static INLINE void LDSPR(UINT32 m) { sh3.pr = sh3.r[m]; }
+INLINE void LDSMACH(UINT32 m) { sh3.mach = sh3.r[m]; }
+INLINE void LDSMACL(UINT32 m) { sh3.macl = sh3.r[m]; }
+INLINE void LDSPR(UINT32 m) { sh3.pr = sh3.r[m]; }
 
-static INLINE void LDSMMACH(UINT32 m)
+INLINE void LDSMMACH(UINT32 m)
 {
 	sh3.ea = sh3.r[m];
 	sh3.mach = RL(sh3.ea);
 	sh3.r[m] += 4;
 }
 
-static INLINE void LDSMMACL(UINT32 m)
+INLINE void LDSMMACL(UINT32 m)
 {
 	sh3.ea = sh3.r[m];
 	sh3.macl = RL(sh3.ea);
 	sh3.r[m] += 4;
 }
 
-static INLINE void LDSMPR(UINT32 m)
+INLINE void LDSMPR(UINT32 m)
 {
 	sh3.ea = sh3.r[m];
 	sh3.pr = RL(sh3.ea);
@@ -2110,196 +2111,196 @@ static void MAC_W(UINT32 m, UINT32 n)
 	sh3_ICount -= 2;
 }
 
-static INLINE void MOV(UINT32 m, UINT32 n) { sh3.r[n] = sh3.r[m]; }
+INLINE void MOV(UINT32 m, UINT32 n) { sh3.r[n] = sh3.r[m]; }
 
-static INLINE void MOVBS(UINT32 m, UINT32 n) { sh3.ea = sh3.r[n]; WB(sh3.ea, sh3.r[m] & 0xff); }
-static INLINE void MOVWS(UINT32 m, UINT32 n) { sh3.ea = sh3.r[n]; WW(sh3.ea, sh3.r[m] & 0xffff); }
-static INLINE void MOVLS(UINT32 m, UINT32 n) { sh3.ea = sh3.r[n]; WL(sh3.ea, sh3.r[m]); }
+INLINE void MOVBS(UINT32 m, UINT32 n) { sh3.ea = sh3.r[n]; WB(sh3.ea, sh3.r[m] & 0xff); }
+INLINE void MOVWS(UINT32 m, UINT32 n) { sh3.ea = sh3.r[n]; WW(sh3.ea, sh3.r[m] & 0xffff); }
+INLINE void MOVLS(UINT32 m, UINT32 n) { sh3.ea = sh3.r[n]; WL(sh3.ea, sh3.r[m]); }
 
-static INLINE void MOVBL(UINT32 m, UINT32 n) { sh3.ea = sh3.r[m]; sh3.r[n] = SEXT8(RB(sh3.ea)); }
-static INLINE void MOVWL(UINT32 m, UINT32 n) { sh3.ea = sh3.r[m]; sh3.r[n] = SEXT16(RW(sh3.ea)); }
-static INLINE void MOVLL(UINT32 m, UINT32 n) { sh3.ea = sh3.r[m]; sh3.r[n] = RL(sh3.ea); }
+INLINE void MOVBL(UINT32 m, UINT32 n) { sh3.ea = sh3.r[m]; sh3.r[n] = SEXT8(RB(sh3.ea)); }
+INLINE void MOVWL(UINT32 m, UINT32 n) { sh3.ea = sh3.r[m]; sh3.r[n] = SEXT16(RW(sh3.ea)); }
+INLINE void MOVLL(UINT32 m, UINT32 n) { sh3.ea = sh3.r[m]; sh3.r[n] = RL(sh3.ea); }
 
-static INLINE void MOVBM(UINT32 m, UINT32 n)
+INLINE void MOVBM(UINT32 m, UINT32 n)
 {
 	UINT8 data = sh3.r[m];
 	sh3.r[n] -= 1;
 	WB(sh3.r[n], data);
 }
 
-static INLINE void MOVWM(UINT32 m, UINT32 n)
+INLINE void MOVWM(UINT32 m, UINT32 n)
 {
 	UINT16 data = sh3.r[m];
 	sh3.r[n] -= 2;
 	WW(sh3.r[n], data);
 }
 
-static INLINE void MOVLM(UINT32 m, UINT32 n)
+INLINE void MOVLM(UINT32 m, UINT32 n)
 {
 	UINT32 data = sh3.r[m];
 	sh3.r[n] -= 4;
 	WL(sh3.r[n], data);
 }
 
-static INLINE void MOVBP(UINT32 m, UINT32 n)
+INLINE void MOVBP(UINT32 m, UINT32 n)
 {
 	sh3.r[n] = SEXT8(RB(sh3.r[m]));
 	if (n != m)
 		sh3.r[m] += 1;
 }
 
-static INLINE void MOVWP(UINT32 m, UINT32 n)
+INLINE void MOVWP(UINT32 m, UINT32 n)
 {
 	sh3.r[n] = SEXT16(RW(sh3.r[m]));
 	if (n != m)
 		sh3.r[m] += 2;
 }
 
-static INLINE void MOVLP(UINT32 m, UINT32 n)
+INLINE void MOVLP(UINT32 m, UINT32 n)
 {
 	sh3.r[n] = RL(sh3.r[m]);
 	if (n != m)
 		sh3.r[m] += 4;
 }
 
-static INLINE void MOVBS0(UINT32 m, UINT32 n) { sh3.ea = sh3.r[n] + sh3.r[0]; WB(sh3.ea, sh3.r[m]); }
-static INLINE void MOVWS0(UINT32 m, UINT32 n) { sh3.ea = sh3.r[n] + sh3.r[0]; WW(sh3.ea, sh3.r[m]); }
-static INLINE void MOVLS0(UINT32 m, UINT32 n) { sh3.ea = sh3.r[n] + sh3.r[0]; WL(sh3.ea, sh3.r[m]); }
-static INLINE void MOVBL0(UINT32 m, UINT32 n) { sh3.ea = sh3.r[m] + sh3.r[0]; sh3.r[n] = SEXT8(RB(sh3.ea)); }
-static INLINE void MOVWL0(UINT32 m, UINT32 n) { sh3.ea = sh3.r[m] + sh3.r[0]; sh3.r[n] = SEXT16(RW(sh3.ea)); }
-static INLINE void MOVLL0(UINT32 m, UINT32 n) { sh3.ea = sh3.r[m] + sh3.r[0]; sh3.r[n] = RL(sh3.ea); }
+INLINE void MOVBS0(UINT32 m, UINT32 n) { sh3.ea = sh3.r[n] + sh3.r[0]; WB(sh3.ea, sh3.r[m]); }
+INLINE void MOVWS0(UINT32 m, UINT32 n) { sh3.ea = sh3.r[n] + sh3.r[0]; WW(sh3.ea, sh3.r[m]); }
+INLINE void MOVLS0(UINT32 m, UINT32 n) { sh3.ea = sh3.r[n] + sh3.r[0]; WL(sh3.ea, sh3.r[m]); }
+INLINE void MOVBL0(UINT32 m, UINT32 n) { sh3.ea = sh3.r[m] + sh3.r[0]; sh3.r[n] = SEXT8(RB(sh3.ea)); }
+INLINE void MOVWL0(UINT32 m, UINT32 n) { sh3.ea = sh3.r[m] + sh3.r[0]; sh3.r[n] = SEXT16(RW(sh3.ea)); }
+INLINE void MOVLL0(UINT32 m, UINT32 n) { sh3.ea = sh3.r[m] + sh3.r[0]; sh3.r[n] = RL(sh3.ea); }
 
-static INLINE void MOVI(UINT32 i, UINT32 n) { sh3.r[n] = SEXT8(i); }
+INLINE void MOVI(UINT32 i, UINT32 n) { sh3.r[n] = SEXT8(i); }
 
 /* PC-relative loads: folded to constants by the recompiler, no bus timing */
-static INLINE void MOVWI(UINT32 d, UINT32 n)
+INLINE void MOVWI(UINT32 d, UINT32 n)
 {
 	sh3.ea = sh3.pc + (d & 0xff) * 2 + 2;
 	sh3.r[n] = SEXT16(read_word(sh3.ea));
 }
 
-static INLINE void MOVLI(UINT32 d, UINT32 n)
+INLINE void MOVLI(UINT32 d, UINT32 n)
 {
 	sh3.ea = ((sh3.pc + 2) & ~3) + (d & 0xff) * 4;
 	sh3.r[n] = read_long(sh3.ea);
 }
 
-static INLINE void MOVBLG(UINT32 d) { sh3.ea = sh3.gbr + (d & 0xff); sh3.r[0] = SEXT8(RB(sh3.ea)); }
-static INLINE void MOVWLG(UINT32 d) { sh3.ea = sh3.gbr + (d & 0xff) * 2; sh3.r[0] = SEXT16(RW(sh3.ea)); }
-static INLINE void MOVLLG(UINT32 d) { sh3.ea = sh3.gbr + (d & 0xff) * 4; sh3.r[0] = RL(sh3.ea); }
-static INLINE void MOVBSG(UINT32 d) { sh3.ea = sh3.gbr + (d & 0xff); WB(sh3.ea, sh3.r[0]); }
-static INLINE void MOVWSG(UINT32 d) { sh3.ea = sh3.gbr + (d & 0xff) * 2; WW(sh3.ea, sh3.r[0]); }
-static INLINE void MOVLSG(UINT32 d) { sh3.ea = sh3.gbr + (d & 0xff) * 4; WL(sh3.ea, sh3.r[0]); }
+INLINE void MOVBLG(UINT32 d) { sh3.ea = sh3.gbr + (d & 0xff); sh3.r[0] = SEXT8(RB(sh3.ea)); }
+INLINE void MOVWLG(UINT32 d) { sh3.ea = sh3.gbr + (d & 0xff) * 2; sh3.r[0] = SEXT16(RW(sh3.ea)); }
+INLINE void MOVLLG(UINT32 d) { sh3.ea = sh3.gbr + (d & 0xff) * 4; sh3.r[0] = RL(sh3.ea); }
+INLINE void MOVBSG(UINT32 d) { sh3.ea = sh3.gbr + (d & 0xff); WB(sh3.ea, sh3.r[0]); }
+INLINE void MOVWSG(UINT32 d) { sh3.ea = sh3.gbr + (d & 0xff) * 2; WW(sh3.ea, sh3.r[0]); }
+INLINE void MOVLSG(UINT32 d) { sh3.ea = sh3.gbr + (d & 0xff) * 4; WL(sh3.ea, sh3.r[0]); }
 
-static INLINE void MOVBS4(UINT32 d, UINT32 n) { sh3.ea = sh3.r[n] + (d & 0x0f); WB(sh3.ea, sh3.r[0]); }
-static INLINE void MOVWS4(UINT32 d, UINT32 n) { sh3.ea = sh3.r[n] + (d & 0x0f) * 2; WW(sh3.ea, sh3.r[0]); }
-static INLINE void MOVLS4(UINT32 m, UINT32 d, UINT32 n) { sh3.ea = sh3.r[n] + (d & 0x0f) * 4; WL(sh3.ea, sh3.r[m]); }
-static INLINE void MOVBL4(UINT32 m, UINT32 d) { sh3.ea = sh3.r[m] + (d & 0x0f); sh3.r[0] = SEXT8(RB(sh3.ea)); }
-static INLINE void MOVWL4(UINT32 m, UINT32 d) { sh3.ea = sh3.r[m] + (d & 0x0f) * 2; sh3.r[0] = SEXT16(RW(sh3.ea)); }
-static INLINE void MOVLL4(UINT32 m, UINT32 d, UINT32 n) { sh3.ea = sh3.r[m] + (d & 0x0f) * 4; sh3.r[n] = RL(sh3.ea); }
+INLINE void MOVBS4(UINT32 d, UINT32 n) { sh3.ea = sh3.r[n] + (d & 0x0f); WB(sh3.ea, sh3.r[0]); }
+INLINE void MOVWS4(UINT32 d, UINT32 n) { sh3.ea = sh3.r[n] + (d & 0x0f) * 2; WW(sh3.ea, sh3.r[0]); }
+INLINE void MOVLS4(UINT32 m, UINT32 d, UINT32 n) { sh3.ea = sh3.r[n] + (d & 0x0f) * 4; WL(sh3.ea, sh3.r[m]); }
+INLINE void MOVBL4(UINT32 m, UINT32 d) { sh3.ea = sh3.r[m] + (d & 0x0f); sh3.r[0] = SEXT8(RB(sh3.ea)); }
+INLINE void MOVWL4(UINT32 m, UINT32 d) { sh3.ea = sh3.r[m] + (d & 0x0f) * 2; sh3.r[0] = SEXT16(RW(sh3.ea)); }
+INLINE void MOVLL4(UINT32 m, UINT32 d, UINT32 n) { sh3.ea = sh3.r[m] + (d & 0x0f) * 4; sh3.r[n] = RL(sh3.ea); }
 
-static INLINE void MOVA(UINT32 d)
+INLINE void MOVA(UINT32 d)
 {
 	sh3.ea = ((sh3.pc + 2) & ~3) + (d & 0xff) * 4;
 	sh3.r[0] = sh3.ea;
 }
 
-static INLINE void MOVT(UINT32 n) { sh3.r[n] = sh3.sr & SR_T; }
+INLINE void MOVT(UINT32 n) { sh3.r[n] = sh3.sr & SR_T; }
 
-static INLINE void MULL(UINT32 m, UINT32 n)
+INLINE void MULL(UINT32 m, UINT32 n)
 {
 	sh3.macl = sh3.r[n] * sh3.r[m];
 	sh3_ICount--;
 }
 
-static INLINE void MULS(UINT32 m, UINT32 n) { sh3.macl = (INT32)(INT16)sh3.r[n] * (INT32)(INT16)sh3.r[m]; }
-static INLINE void MULU(UINT32 m, UINT32 n) { sh3.macl = (UINT32)(UINT16)sh3.r[n] * (UINT32)(UINT16)sh3.r[m]; }
-static INLINE void NEG(UINT32 m, UINT32 n) { sh3.r[n] = 0 - sh3.r[m]; }
+INLINE void MULS(UINT32 m, UINT32 n) { sh3.macl = (INT32)(INT16)sh3.r[n] * (INT32)(INT16)sh3.r[m]; }
+INLINE void MULU(UINT32 m, UINT32 n) { sh3.macl = (UINT32)(UINT16)sh3.r[n] * (UINT32)(UINT16)sh3.r[m]; }
+INLINE void NEG(UINT32 m, UINT32 n) { sh3.r[n] = 0 - sh3.r[m]; }
 
-static INLINE void NEGC(UINT32 m, UINT32 n)
+INLINE void NEGC(UINT32 m, UINT32 n)
 {
 	UINT32 temp = sh3.r[m];
 	sh3.r[n] = 0 - temp - (sh3.sr & SR_T);
 	SETT_IF(temp || (sh3.sr & SR_T));
 }
 
-static INLINE void NOT(UINT32 m, UINT32 n) { sh3.r[n] = ~sh3.r[m]; }
-static INLINE void OR(UINT32 m, UINT32 n) { sh3.r[n] |= sh3.r[m]; }
-static INLINE void ORI(UINT32 i) { sh3.r[0] |= i; }
+INLINE void NOT(UINT32 m, UINT32 n) { sh3.r[n] = ~sh3.r[m]; }
+INLINE void OR(UINT32 m, UINT32 n) { sh3.r[n] |= sh3.r[m]; }
+INLINE void ORI(UINT32 i) { sh3.r[0] |= i; }
 
-static INLINE void ORM(UINT32 i)
+INLINE void ORM(UINT32 i)
 {
 	sh3.ea = sh3.gbr + sh3.r[0];
 	WB(sh3.ea, RB(sh3.ea) | (UINT8)i);
 	sh3_ICount -= 2;
 }
 
-static INLINE void ROTCL(UINT32 n)
+INLINE void ROTCL(UINT32 n)
 {
 	UINT32 temp = (sh3.r[n] >> 31) & SR_T;
 	sh3.r[n] = (sh3.r[n] << 1) | (sh3.sr & SR_T);
 	sh3.sr = (sh3.sr & ~SR_T) | temp;
 }
 
-static INLINE void ROTCR(UINT32 n)
+INLINE void ROTCR(UINT32 n)
 {
 	UINT32 temp = (sh3.sr & SR_T) << 31;
 	SETT_IF(sh3.r[n] & SR_T);
 	sh3.r[n] = (sh3.r[n] >> 1) | temp;
 }
 
-static INLINE void ROTL(UINT32 n)
+INLINE void ROTL(UINT32 n)
 {
 	sh3.sr = (sh3.sr & ~SR_T) | ((sh3.r[n] >> 31) & SR_T);
 	sh3.r[n] = (sh3.r[n] << 1) | (sh3.r[n] >> 31);
 }
 
-static INLINE void ROTR(UINT32 n)
+INLINE void ROTR(UINT32 n)
 {
 	sh3.sr = (sh3.sr & ~SR_T) | (sh3.r[n] & SR_T);
 	sh3.r[n] = (sh3.r[n] >> 1) | (sh3.r[n] << 31);
 }
 
-static INLINE void RTS(void)
+INLINE void RTS(void)
 {
 	sh3_delay = sh3.ea = sh3.pr;
 	sh3_ICount--;
 }
 
-static INLINE void SETT(void) { sh3.sr |= SR_T; }
+INLINE void SETT(void) { sh3.sr |= SR_T; }
 
-static INLINE void SHAL(UINT32 n)
+INLINE void SHAL(UINT32 n)
 {
 	sh3.sr = (sh3.sr & ~SR_T) | ((sh3.r[n] >> 31) & SR_T);
 	sh3.r[n] <<= 1;
 }
 
-static INLINE void SHAR(UINT32 n)
+INLINE void SHAR(UINT32 n)
 {
 	sh3.sr = (sh3.sr & ~SR_T) | (sh3.r[n] & SR_T);
 	sh3.r[n] = (UINT32)((INT32)sh3.r[n] >> 1);
 }
 
-static INLINE void SHLL(UINT32 n) { SHAL(n); }
-static INLINE void SHLL2(UINT32 n) { sh3.r[n] <<= 2; }
-static INLINE void SHLL8(UINT32 n) { sh3.r[n] <<= 8; }
-static INLINE void SHLL16(UINT32 n) { sh3.r[n] <<= 16; }
+INLINE void SHLL(UINT32 n) { SHAL(n); }
+INLINE void SHLL2(UINT32 n) { sh3.r[n] <<= 2; }
+INLINE void SHLL8(UINT32 n) { sh3.r[n] <<= 8; }
+INLINE void SHLL16(UINT32 n) { sh3.r[n] <<= 16; }
 
-static INLINE void SHLR(UINT32 n)
+INLINE void SHLR(UINT32 n)
 {
 	sh3.sr = (sh3.sr & ~SR_T) | (sh3.r[n] & SR_T);
 	sh3.r[n] >>= 1;
 }
 
-static INLINE void SHLR2(UINT32 n) { sh3.r[n] >>= 2; }
-static INLINE void SHLR8(UINT32 n) { sh3.r[n] >>= 8; }
-static INLINE void SHLR16(UINT32 n) { sh3.r[n] >>= 16; }
+INLINE void SHLR2(UINT32 n) { sh3.r[n] >>= 2; }
+INLINE void SHLR8(UINT32 n) { sh3.r[n] >>= 8; }
+INLINE void SHLR16(UINT32 n) { sh3.r[n] >>= 16; }
 
-static INLINE void STCSR(UINT32 n) { sh3.r[n] = sh3.sr; }
-static INLINE void STCGBR(UINT32 n) { sh3.r[n] = sh3.gbr; }
-static INLINE void STCVBR(UINT32 n) { sh3.r[n] = sh3.vbr; }
+INLINE void STCSR(UINT32 n) { sh3.r[n] = sh3.sr; }
+INLINE void STCGBR(UINT32 n) { sh3.r[n] = sh3.gbr; }
+INLINE void STCVBR(UINT32 n) { sh3.r[n] = sh3.vbr; }
 
-static INLINE void STCMSR(UINT32 n)
+INLINE void STCMSR(UINT32 n)
 {
 	sh3.r[n] -= 4;
 	sh3.ea = sh3.r[n];
@@ -2307,7 +2308,7 @@ static INLINE void STCMSR(UINT32 n)
 	sh3_ICount--;
 }
 
-static INLINE void STCMGBR(UINT32 n)
+INLINE void STCMGBR(UINT32 n)
 {
 	sh3.r[n] -= 4;
 	sh3.ea = sh3.r[n];
@@ -2315,7 +2316,7 @@ static INLINE void STCMGBR(UINT32 n)
 	sh3_ICount--;
 }
 
-static INLINE void STCMVBR(UINT32 n)
+INLINE void STCMVBR(UINT32 n)
 {
 	sh3.r[n] -= 4;
 	sh3.ea = sh3.r[n];
@@ -2323,17 +2324,17 @@ static INLINE void STCMVBR(UINT32 n)
 	sh3_ICount--;
 }
 
-static INLINE void STSMACH(UINT32 n) { sh3.r[n] = sh3.mach; }
-static INLINE void STSMACL(UINT32 n) { sh3.r[n] = sh3.macl; }
-static INLINE void STSPR(UINT32 n) { sh3.r[n] = sh3.pr; }
+INLINE void STSMACH(UINT32 n) { sh3.r[n] = sh3.mach; }
+INLINE void STSMACL(UINT32 n) { sh3.r[n] = sh3.macl; }
+INLINE void STSPR(UINT32 n) { sh3.r[n] = sh3.pr; }
 
-static INLINE void STSMMACH(UINT32 n) { sh3.r[n] -= 4; sh3.ea = sh3.r[n]; WL(sh3.ea, sh3.mach); }
-static INLINE void STSMMACL(UINT32 n) { sh3.r[n] -= 4; sh3.ea = sh3.r[n]; WL(sh3.ea, sh3.macl); }
-static INLINE void STSMPR(UINT32 n) { sh3.r[n] -= 4; sh3.ea = sh3.r[n]; WL(sh3.ea, sh3.pr); }
+INLINE void STSMMACH(UINT32 n) { sh3.r[n] -= 4; sh3.ea = sh3.r[n]; WL(sh3.ea, sh3.mach); }
+INLINE void STSMMACL(UINT32 n) { sh3.r[n] -= 4; sh3.ea = sh3.r[n]; WL(sh3.ea, sh3.macl); }
+INLINE void STSMPR(UINT32 n) { sh3.r[n] -= 4; sh3.ea = sh3.r[n]; WL(sh3.ea, sh3.pr); }
 
-static INLINE void SUB(UINT32 m, UINT32 n) { sh3.r[n] -= sh3.r[m]; }
+INLINE void SUB(UINT32 m, UINT32 n) { sh3.r[n] -= sh3.r[m]; }
 
-static INLINE void SUBC(UINT32 m, UINT32 n)
+INLINE void SUBC(UINT32 m, UINT32 n)
 {
 	UINT32 tmp1 = sh3.r[n] - sh3.r[m];
 	UINT32 tmp0 = sh3.r[n];
@@ -2343,7 +2344,7 @@ static INLINE void SUBC(UINT32 m, UINT32 n)
 		sh3.sr |= SR_T;
 }
 
-static INLINE void SUBV(UINT32 m, UINT32 n)
+INLINE void SUBV(UINT32 m, UINT32 n)
 {
 	INT32 dest = (sh3.r[n] >> 31) & 1;
 	INT32 src = ((sh3.r[m] >> 31) & 1) + dest;
@@ -2353,20 +2354,20 @@ static INLINE void SUBV(UINT32 m, UINT32 n)
 	SETT_IF(src == 1 && ans == 1);
 }
 
-static INLINE void SWAPB(UINT32 m, UINT32 n)
+INLINE void SWAPB(UINT32 m, UINT32 n)
 {
 	UINT32 temp = sh3.r[m] & 0xffff0000;
 	temp |= (sh3.r[m] & 0x000000ff) << 8;
 	sh3.r[n] = ((sh3.r[m] >> 8) & 0xff) | temp;
 }
 
-static INLINE void SWAPW(UINT32 m, UINT32 n)
+INLINE void SWAPW(UINT32 m, UINT32 n)
 {
 	UINT32 temp = sh3.r[m] >> 16;
 	sh3.r[n] = (sh3.r[m] << 16) | temp;
 }
 
-static INLINE void TAS(UINT32 n)
+INLINE void TAS(UINT32 n)
 {
 	UINT32 temp;
 	sh3.ea = sh3.r[n];
@@ -2377,29 +2378,29 @@ static INLINE void TAS(UINT32 n)
 	sh3_ICount -= 3;
 }
 
-static INLINE void TST(UINT32 m, UINT32 n) { SETT_IF((sh3.r[n] & sh3.r[m]) == 0); }
-static INLINE void TSTI(UINT32 i) { SETT_IF(((i & 0xff) & sh3.r[0]) == 0); }
+INLINE void TST(UINT32 m, UINT32 n) { SETT_IF((sh3.r[n] & sh3.r[m]) == 0); }
+INLINE void TSTI(UINT32 i) { SETT_IF(((i & 0xff) & sh3.r[0]) == 0); }
 
-static INLINE void TSTM(UINT32 i)
+INLINE void TSTM(UINT32 i)
 {
 	sh3.ea = sh3.gbr + sh3.r[0];
 	SETT_IF(((i & 0xff) & RB(sh3.ea)) == 0);
 	sh3_ICount -= 2;
 }
 
-static INLINE void XOR(UINT32 m, UINT32 n) { sh3.r[n] ^= sh3.r[m]; }
-static INLINE void XORI(UINT32 i) { sh3.r[0] ^= i & 0xff; }
+INLINE void XOR(UINT32 m, UINT32 n) { sh3.r[n] ^= sh3.r[m]; }
+INLINE void XORI(UINT32 i) { sh3.r[0] ^= i & 0xff; }
 
-static INLINE void XORM(UINT32 i)
+INLINE void XORM(UINT32 i)
 {
 	sh3.ea = sh3.gbr + sh3.r[0];
 	WB(sh3.ea, RB(sh3.ea) ^ (UINT8)i);
 	sh3_ICount -= 2;
 }
 
-static INLINE void XTRCT(UINT32 m, UINT32 n) { sh3.r[n] = (sh3.r[n] >> 16) | (sh3.r[m] << 16); }
+INLINE void XTRCT(UINT32 m, UINT32 n) { sh3.r[n] = (sh3.r[n] >> 16) | (sh3.r[m] << 16); }
 
-static INLINE void SLEEP(void)
+INLINE void SLEEP(void)
 {
 	if (sh3.sleep_mode != 2)
 		sh3.pc -= 2;
@@ -2412,7 +2413,7 @@ static INLINE void SLEEP(void)
 
 /* SH-3 */
 
-static INLINE void LDCSR(UINT32 opcode)
+INLINE void LDCSR(UINT32 opcode)
 {
 	UINT32 reg = sh3.r[Rn];
 	if ((reg & SR_RB) != (sh3.sr & SR_RB))
@@ -2422,7 +2423,7 @@ static INLINE void LDCSR(UINT32 opcode)
 }
 
 /* LDC.L @Rm+,SR (a C helper in the recompiler: no bus timing) */
-static INLINE void LDCMSR(UINT32 opcode)
+INLINE void LDCMSR(UINT32 opcode)
 {
 	UINT32 old = sh3.sr;
 	sh3.ea = sh3.r[Rn];
@@ -2434,7 +2435,7 @@ static INLINE void LDCMSR(UINT32 opcode)
 	exception_recompute();
 }
 
-static INLINE void RTE(void)
+INLINE void RTE(void)
 {
 	sh3_delay = sh3.ea = sh3.spc;
 	if ((sh3.ssr & SR_RB) != (sh3.sr & SR_RB))
@@ -2444,7 +2445,7 @@ static INLINE void RTE(void)
 	exception_recompute();
 }
 
-static INLINE void TRAPA(UINT32 i)
+INLINE void TRAPA(UINT32 i)
 {
 	set_reg32(REG_TRA, (i & 0xff) << 2);
 
@@ -2466,9 +2467,9 @@ static INLINE void TRAPA(UINT32 i)
 
 #define BANK_INDEX	((sh3.sr & SR_RB) ? 0 : 1)
 
-static INLINE void STCRBANK(UINT32 opcode) { sh3.r[Rn] = sh3.rbnk[BANK_INDEX][Rm & 7]; }
+INLINE void STCRBANK(UINT32 opcode) { sh3.r[Rn] = sh3.rbnk[BANK_INDEX][Rm & 7]; }
 
-static INLINE void STCMRBANK(UINT32 opcode)
+INLINE void STCMRBANK(UINT32 opcode)
 {
 	UINT32 m = Rm, n = Rn;
 	sh3.r[n] -= 4;
@@ -2477,9 +2478,9 @@ static INLINE void STCMRBANK(UINT32 opcode)
 	sh3_ICount--;
 }
 
-static INLINE void LDCRBANK(UINT32 opcode) { sh3.rbnk[BANK_INDEX][Rm & 7] = sh3.r[Rn]; }
+INLINE void LDCRBANK(UINT32 opcode) { sh3.rbnk[BANK_INDEX][Rm & 7] = sh3.r[Rn]; }
 
-static INLINE void LDCMRBANK(UINT32 opcode)
+INLINE void LDCMRBANK(UINT32 opcode)
 {
 	UINT32 m = Rm, n = Rn;
 	sh3.ea = sh3.r[n];
@@ -2487,7 +2488,7 @@ static INLINE void LDCMRBANK(UINT32 opcode)
 	sh3.r[n] += 4;
 }
 
-static INLINE void SHAD(UINT32 opcode)
+INLINE void SHAD(UINT32 opcode)
 {
 	UINT32 m = Rm, n = Rn;
 	if ((sh3.r[m] & 0x80000000) == 0)
@@ -2498,7 +2499,7 @@ static INLINE void SHAD(UINT32 opcode)
 		sh3.r[n] = (UINT32)((INT32)sh3.r[n] >> ((~sh3.r[m] & 0x1f) + 1));
 }
 
-static INLINE void SHLD(UINT32 opcode)
+INLINE void SHLD(UINT32 opcode)
 {
 	UINT32 m = Rm, n = Rn;
 	if ((sh3.r[m] & 0x80000000) == 0)
@@ -2509,7 +2510,7 @@ static INLINE void SHLD(UINT32 opcode)
 		sh3.r[n] = sh3.r[n] >> ((~sh3.r[m] & 0x1f) + 1);
 }
 
-static INLINE void STORE_M(UINT32 opcode, UINT32 value)
+INLINE void STORE_M(UINT32 opcode, UINT32 value)
 {
 	UINT32 n = Rn;
 	sh3.r[n] -= 4;
@@ -2517,7 +2518,7 @@ static INLINE void STORE_M(UINT32 opcode, UINT32 value)
 	WL(sh3.ea, value);
 }
 
-static INLINE UINT32 LOAD_M(UINT32 opcode)
+INLINE UINT32 LOAD_M(UINT32 opcode)
 {
 	UINT32 value;
 	sh3.ea = sh3.r[Rn];
@@ -2839,7 +2840,7 @@ static void execute_one(UINT16 opcode)
 	execution
 ***************************************************************************/
 
-int sh3_execute(int cycles)
+static int sh3_execute(int cycles)
 {
 	UINT64 last_op = last_op_cycles();
 
@@ -2914,7 +2915,7 @@ UINT32 sh3_total_cycles_lo(void)
 	interface
 ***************************************************************************/
 
-void sh3_set_irq_line(int irqline, int state)
+static void sh3_set_irq_line(int irqline, int state)
 {
 	if (irqline < 0 || irqline > 3)
 		return;
@@ -2926,11 +2927,6 @@ void sh3_set_irq_line(int irqline, int state)
 		exception_unrequest(INTC_IRL0 + irqline);
 	else
 		exception_request(INTC_IRL0 + irqline);
-}
-
-void sh3_set_irq_callback(int (*callback)(int irqline))
-{
-	sh3.irq_callback = callback;
 }
 
 static void sh3_presave(void)
@@ -2947,7 +2943,7 @@ static void sh3_postload(void)
 	jit_flush_pending = 1;
 }
 
-void sh3_init(void)
+static void sh3_init(void)
 {
 	int cpu = cpu_getactivecpu();
 	int i;
@@ -3014,7 +3010,7 @@ void sh3_init(void)
 	state_save_register_func_postload(sh3_postload);
 }
 
-void sh3_reset(void *param)
+static void sh3_reset(void *param)
 {
 	struct sh3_config *conf = param;
 	void *timer[3], *dma_timer[4];
@@ -3095,19 +3091,18 @@ void sh3_reset(void *param)
 	bsc_valid = 0;
 }
 
-void sh3_exit(void)
+static void sh3_exit(void)
 {
 	jit_exit();
 }
 
-unsigned sh3_get_context(void *dst)
+static void sh3_get_context(void *dst)
 {
 	if (dst)
 		memcpy(dst, &sh3, sizeof(sh3));
-	return sizeof(sh3);
 }
 
-void sh3_set_context(void *src)
+static void sh3_set_context(void *src)
 {
 	if (src)
 		memcpy(&sh3, src, sizeof(sh3));
@@ -3116,92 +3111,7 @@ void sh3_set_context(void *src)
 	cache_mru_rebuild();
 }
 
-unsigned sh3_get_reg(int regnum)
-{
-	switch (regnum)
-	{
-		case REG_PREVIOUSPC:	return sh3.ppc;
-		case REG_PC:
-		case SH3_PC:			return sh3.pc;
-		case REG_SP:			return sh3.r[15];
-		case SH3_PR:			return sh3.pr;
-		case SH3_SR:			return sh3.sr;
-		case SH3_GBR:			return sh3.gbr;
-		case SH3_VBR:			return sh3.vbr;
-		case SH3_MACH:			return sh3.mach;
-		case SH3_MACL:			return sh3.macl;
-		case SH3_SSR:			return sh3.ssr;
-		case SH3_SPC:			return sh3.spc;
-		case SH3_EA:			return sh3.ea;
-	}
-	if (regnum >= SH3_R0 && regnum <= SH3_R15)
-		return sh3.r[regnum - SH3_R0];
-	return 0;
-}
-
-void sh3_set_reg(int regnum, unsigned val)
-{
-	switch (regnum)
-	{
-		case REG_PC:
-		case SH3_PC:	sh3.pc = val; fetch_region = NULL; return;
-		case REG_SP:	sh3.r[15] = val; return;
-		case SH3_PR:	sh3.pr = val; return;
-		case SH3_SR:	sh3.sr = val; exception_recompute(); return;
-		case SH3_GBR:	sh3.gbr = val; return;
-		case SH3_VBR:	sh3.vbr = val; return;
-		case SH3_MACH:	sh3.mach = val; return;
-		case SH3_MACL:	sh3.macl = val; return;
-		case SH3_SSR:	sh3.ssr = val; return;
-		case SH3_SPC:	sh3.spc = val; return;
-		case SH3_EA:	sh3.ea = val; return;
-	}
-	if (regnum >= SH3_R0 && regnum <= SH3_R15)
-		sh3.r[regnum - SH3_R0] = val;
-}
-
-const char *sh3_info(void *context, int regnum)
-{
-	static char buffer[16][47 + 1];
-	static int which = 0;
-	SH3 *r = context ? (SH3 *)context : &sh3;
-
-	which = (which + 1) % 16;
-	buffer[which][0] = '\0';
-
-	switch (regnum)
-	{
-		case CPU_INFO_REG + SH3_PC:		sprintf(buffer[which], "PC  :%08X", r->pc); break;
-		case CPU_INFO_REG + SH3_SR:		sprintf(buffer[which], "SR  :%08X", r->sr); break;
-		case CPU_INFO_REG + SH3_PR:		sprintf(buffer[which], "PR  :%08X", r->pr); break;
-		case CPU_INFO_REG + SH3_GBR:	sprintf(buffer[which], "GBR :%08X", r->gbr); break;
-		case CPU_INFO_REG + SH3_VBR:	sprintf(buffer[which], "VBR :%08X", r->vbr); break;
-		case CPU_INFO_REG + SH3_MACH:	sprintf(buffer[which], "MACH:%08X", r->mach); break;
-		case CPU_INFO_REG + SH3_MACL:	sprintf(buffer[which], "MACL:%08X", r->macl); break;
-		case CPU_INFO_REG + SH3_SSR:	sprintf(buffer[which], "SSR :%08X", r->ssr); break;
-		case CPU_INFO_REG + SH3_SPC:	sprintf(buffer[which], "SPC :%08X", r->spc); break;
-		case CPU_INFO_FLAGS:
-			sprintf(buffer[which], "%c%c%d%c%c",
-					r->sr & SR_M ? 'M':'.',
-					r->sr & SR_Q ? 'Q':'.',
-					(r->sr & SR_I) >> 4,
-					r->sr & SR_S ? 'S':'.',
-					r->sr & SR_T ? 'T':'.');
-			break;
-		case CPU_INFO_NAME:		return "SH-3";
-		case CPU_INFO_FAMILY:	return "Hitachi SH7700";
-		case CPU_INFO_VERSION:	return "1.0";
-		case CPU_INFO_FILE:		return __FILE__;
-		case CPU_INFO_CREDITS:	return "Current MAME (R. Belmont, David Haywood, Jesus Ramos and others)";
-		default:
-			if (regnum >= CPU_INFO_REG + SH3_R0 && regnum <= CPU_INFO_REG + SH3_R15)
-				sprintf(buffer[which], "R%-3d:%08X", regnum - (CPU_INFO_REG + SH3_R0), r->r[regnum - (CPU_INFO_REG + SH3_R0)]);
-			break;
-	}
-	return buffer[which];
-}
-
-unsigned sh3_dasm(char *buffer, unsigned pc)
+static offs_t sh3_dasm(char *buffer, offs_t pc)
 {
 #ifdef MAME_DEBUG
 	return DasmSH2(buffer, pc);
@@ -3209,4 +3119,127 @@ unsigned sh3_dasm(char *buffer, unsigned pc)
 	sprintf(buffer, "$%04X", read_word(pc));
 	return 2;
 #endif
+}
+
+/**************************************************************************
+ * Generic set_info
+ **************************************************************************/
+
+static void sh3_set_info(UINT32 state, union cpuinfo *info)
+{
+	if (state >= CPUINFO_INT_INPUT_STATE && state <= CPUINFO_INT_INPUT_STATE_LAST)
+	{
+		sh3_set_irq_line(state - CPUINFO_INT_INPUT_STATE, info->i);
+		return;
+	}
+	switch (state)
+	{
+		/* --- the following bits of info are set as 64-bit signed integers --- */
+		case CPUINFO_INT_PC:
+		case CPUINFO_INT_REGISTER + SH3_PC:	sh3.pc = info->i; fetch_region = NULL; return;
+		case CPUINFO_INT_SP:	sh3.r[15] = info->i; return;
+		case CPUINFO_INT_REGISTER + SH3_PR:	sh3.pr = info->i; return;
+		case CPUINFO_INT_REGISTER + SH3_SR:	sh3.sr = info->i; exception_recompute(); return;
+		case CPUINFO_INT_REGISTER + SH3_GBR:	sh3.gbr = info->i; return;
+		case CPUINFO_INT_REGISTER + SH3_VBR:	sh3.vbr = info->i; return;
+		case CPUINFO_INT_REGISTER + SH3_MACH:	sh3.mach = info->i; return;
+		case CPUINFO_INT_REGISTER + SH3_MACL:	sh3.macl = info->i; return;
+		case CPUINFO_INT_REGISTER + SH3_SSR:	sh3.ssr = info->i; return;
+		case CPUINFO_INT_REGISTER + SH3_SPC:	sh3.spc = info->i; return;
+		case CPUINFO_INT_REGISTER + SH3_EA:	sh3.ea = info->i; return;
+	
+
+		/* --- the following bits of info are set as pointers to data or functions --- */
+		case CPUINFO_PTR_IRQ_CALLBACK:					sh3.irq_callback = info->irqcallback;	break;
+	}
+}
+
+
+
+/**************************************************************************
+ * Generic get_info
+ **************************************************************************/
+
+void sh3_get_info(UINT32 state, union cpuinfo *info)
+{
+	switch (state)
+	{
+		/* --- the following bits of info are returned as 64-bit signed integers --- */
+		case CPUINFO_INT_CONTEXT_SIZE:					info->i = sizeof(sh3);	break;
+		case CPUINFO_INT_INPUT_LINES:					info->i = 4;	break;
+		case CPUINFO_INT_DEFAULT_IRQ_VECTOR:			info->i = 0;	break;
+		case CPUINFO_INT_ENDIANNESS:					info->i = CPU_IS_BE;	break;
+		case CPUINFO_INT_CLOCK_DIVIDER:					info->i = 1;	break;
+		case CPUINFO_INT_MIN_INSTRUCTION_BYTES:			info->i = 2;	break;
+		case CPUINFO_INT_MAX_INSTRUCTION_BYTES:			info->i = 2;	break;
+		case CPUINFO_INT_MIN_CYCLES:					info->i = 1;	break;
+		case CPUINFO_INT_MAX_CYCLES:					info->i = 4;	break;
+
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 32;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 32;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_PROGRAM:	info->i = 0;	break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_IO:		info->i = 0;	break;
+
+		case CPUINFO_INT_PREVIOUSPC:	info->i = sh3.ppc; break;
+		case CPUINFO_INT_PC:
+		case CPUINFO_INT_REGISTER + SH3_PC:			info->i = sh3.pc; break;
+		case CPUINFO_INT_SP:			info->i = sh3.r[15]; break;
+		case CPUINFO_INT_REGISTER + SH3_PR:			info->i = sh3.pr; break;
+		case CPUINFO_INT_REGISTER + SH3_SR:			info->i = sh3.sr; break;
+		case CPUINFO_INT_REGISTER + SH3_GBR:			info->i = sh3.gbr; break;
+		case CPUINFO_INT_REGISTER + SH3_VBR:			info->i = sh3.vbr; break;
+		case CPUINFO_INT_REGISTER + SH3_MACH:			info->i = sh3.mach; break;
+		case CPUINFO_INT_REGISTER + SH3_MACL:			info->i = sh3.macl; break;
+		case CPUINFO_INT_REGISTER + SH3_SSR:			info->i = sh3.ssr; break;
+		case CPUINFO_INT_REGISTER + SH3_SPC:			info->i = sh3.spc; break;
+		case CPUINFO_INT_REGISTER + SH3_EA:			info->i = sh3.ea; break;
+	
+
+		/* --- the following bits of info are returned as pointers to data or functions --- */
+		case CPUINFO_PTR_SET_INFO:						info->setinfo = sh3_set_info;	break;
+		case CPUINFO_PTR_GET_CONTEXT:					info->getcontext = sh3_get_context;	break;
+		case CPUINFO_PTR_SET_CONTEXT:					info->setcontext = sh3_set_context;	break;
+		case CPUINFO_PTR_INIT:							info->init = sh3_init;	break;
+		case CPUINFO_PTR_RESET:							info->reset = sh3_reset;	break;
+		case CPUINFO_PTR_EXIT:							info->exit = sh3_exit;	break;
+		case CPUINFO_PTR_EXECUTE:						info->execute = sh3_execute;	break;
+		case CPUINFO_PTR_BURN:							info->burn = NULL;	break;
+		case CPUINFO_PTR_DISASSEMBLE:					info->disassemble = sh3_dasm;	break;
+		case CPUINFO_PTR_IRQ_CALLBACK:					info->irqcallback = sh3.irq_callback;	break;
+		case CPUINFO_PTR_INSTRUCTION_COUNTER:			info->icount = &sh3_ICount;	break;
+
+		/* --- the following bits of info are returned as NULL-terminated strings --- */
+		case CPUINFO_STR_REGISTER + SH3_PC:		sprintf(info->s = cpuintrf_temp_str(), "PC  :%08X", sh3.pc); break;
+		case CPUINFO_STR_REGISTER + SH3_SR:		sprintf(info->s = cpuintrf_temp_str(), "SR  :%08X", sh3.sr); break;
+		case CPUINFO_STR_REGISTER + SH3_PR:		sprintf(info->s = cpuintrf_temp_str(), "PR  :%08X", sh3.pr); break;
+		case CPUINFO_STR_REGISTER + SH3_GBR:	sprintf(info->s = cpuintrf_temp_str(), "GBR :%08X", sh3.gbr); break;
+		case CPUINFO_STR_REGISTER + SH3_VBR:	sprintf(info->s = cpuintrf_temp_str(), "VBR :%08X", sh3.vbr); break;
+		case CPUINFO_STR_REGISTER + SH3_MACH:	sprintf(info->s = cpuintrf_temp_str(), "MACH:%08X", sh3.mach); break;
+		case CPUINFO_STR_REGISTER + SH3_MACL:	sprintf(info->s = cpuintrf_temp_str(), "MACL:%08X", sh3.macl); break;
+		case CPUINFO_STR_REGISTER + SH3_SSR:	sprintf(info->s = cpuintrf_temp_str(), "SSR :%08X", sh3.ssr); break;
+		case CPUINFO_STR_REGISTER + SH3_SPC:	sprintf(info->s = cpuintrf_temp_str(), "SPC :%08X", sh3.spc); break;
+		case CPUINFO_STR_FLAGS:
+			sprintf(info->s = cpuintrf_temp_str(), "%c%c%d%c%c",
+					sh3.sr & SR_M ? 'M':'.',
+					sh3.sr & SR_Q ? 'Q':'.',
+					(sh3.sr & SR_I) >> 4,
+					sh3.sr & SR_S ? 'S':'.',
+					sh3.sr & SR_T ? 'T':'.');
+			break;
+		case CPUINFO_STR_NAME:		strcpy(info->s = cpuintrf_temp_str(), "SH-3"); break;
+		case CPUINFO_STR_CORE_FAMILY:	strcpy(info->s = cpuintrf_temp_str(), "Hitachi SH7700"); break;
+		case CPUINFO_STR_CORE_VERSION:	strcpy(info->s = cpuintrf_temp_str(), "1.0"); break;
+		case CPUINFO_STR_CORE_FILE:		strcpy(info->s = cpuintrf_temp_str(), __FILE__); break;
+		case CPUINFO_STR_CORE_CREDITS:	strcpy(info->s = cpuintrf_temp_str(), "Current MAME (R. Belmont, David Haywood, Jesus Ramos and others)"); break;
+		default:
+			if (state >= CPUINFO_STR_REGISTER + SH3_R0 && state <= CPUINFO_STR_REGISTER + SH3_R15)
+				sprintf(info->s = cpuintrf_temp_str(), "R%-3d:%08X", state - (CPUINFO_STR_REGISTER + SH3_R0), sh3.r[state - (CPUINFO_STR_REGISTER + SH3_R0)]);
+			break;
+	
+	}
 }

@@ -126,7 +126,7 @@ VIDEO_START( toypop )
 
 ***************************************************************************/
 
-WRITE_HANDLER( toypop_videoram_w )
+WRITE8_HANDLER( toypop_videoram_w )
 {
 	if (toypop_videoram[offset] != data)
 	{
@@ -135,7 +135,7 @@ WRITE_HANDLER( toypop_videoram_w )
 	}
 }
 
-WRITE_HANDLER( toypop_palettebank_w )
+WRITE8_HANDLER( toypop_palettebank_w )
 {
 	if (palettebank != (offset & 1))
 	{

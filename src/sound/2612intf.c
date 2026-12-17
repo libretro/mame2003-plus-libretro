@@ -165,12 +165,12 @@ void YM2612_sh_reset(void)
 /************************************************/
 /* Status Read for YM2612 - Chip 0				*/
 /************************************************/
-READ_HANDLER( YM2612_status_port_0_A_r )
+READ8_HANDLER( YM2612_status_port_0_A_r )
 {
   return YM2612Read(0,0);
 }
 
-READ_HANDLER( YM2612_status_port_0_B_r )
+READ8_HANDLER( YM2612_status_port_0_B_r )
 {
   return YM2612Read(0,2);
 }
@@ -178,25 +178,25 @@ READ_HANDLER( YM2612_status_port_0_B_r )
 /************************************************/
 /* Status Read for YM2612 - Chip 1				*/
 /************************************************/
-READ_HANDLER( YM2612_status_port_1_A_r ) {
+READ8_HANDLER( YM2612_status_port_1_A_r ) {
   return YM2612Read(1,0);
 }
 
-READ_HANDLER( YM2612_status_port_1_B_r ) {
+READ8_HANDLER( YM2612_status_port_1_B_r ) {
   return YM2612Read(1,2);
 }
 
 /************************************************/
 /* Port Read for YM2612 - Chip 0				*/
 /************************************************/
-READ_HANDLER( YM2612_read_port_0_r ){
+READ8_HANDLER( YM2612_read_port_0_r ){
   return YM2612Read(0,1);
 }
 
 /************************************************/
 /* Port Read for YM2612 - Chip 1				*/
 /************************************************/
-READ_HANDLER( YM2612_read_port_1_r ){
+READ8_HANDLER( YM2612_read_port_1_r ){
   return YM2612Read(1,1);
 }
 
@@ -204,12 +204,12 @@ READ_HANDLER( YM2612_read_port_1_r ){
 /* Control Write for YM2612 - Chip 0			*/
 /* Consists of 2 addresses						*/
 /************************************************/
-WRITE_HANDLER( YM2612_control_port_0_A_w )
+WRITE8_HANDLER( YM2612_control_port_0_A_w )
 {
   YM2612Write(0,0,data);
 }
 
-WRITE_HANDLER( YM2612_control_port_0_B_w )
+WRITE8_HANDLER( YM2612_control_port_0_B_w )
 {
   YM2612Write(0,2,data);
 }
@@ -218,11 +218,11 @@ WRITE_HANDLER( YM2612_control_port_0_B_w )
 /* Control Write for YM2612 - Chip 1			*/
 /* Consists of 2 addresses						*/
 /************************************************/
-WRITE_HANDLER( YM2612_control_port_1_A_w ){
+WRITE8_HANDLER( YM2612_control_port_1_A_w ){
   YM2612Write(1,0,data);
 }
 
-WRITE_HANDLER( YM2612_control_port_1_B_w ){
+WRITE8_HANDLER( YM2612_control_port_1_B_w ){
   YM2612Write(1,2,data);
 }
 
@@ -230,12 +230,12 @@ WRITE_HANDLER( YM2612_control_port_1_B_w ){
 /* Data Write for YM2612 - Chip 0				*/
 /* Consists of 2 addresses						*/
 /************************************************/
-WRITE_HANDLER( YM2612_data_port_0_A_w )
+WRITE8_HANDLER( YM2612_data_port_0_A_w )
 {
   YM2612Write(0,1,data);
 }
 
-WRITE_HANDLER( YM2612_data_port_0_B_w )
+WRITE8_HANDLER( YM2612_data_port_0_B_w )
 {
   YM2612Write(0,3,data);
 }
@@ -244,10 +244,10 @@ WRITE_HANDLER( YM2612_data_port_0_B_w )
 /* Data Write for YM2612 - Chip 1				*/
 /* Consists of 2 addresses						*/
 /************************************************/
-WRITE_HANDLER( YM2612_data_port_1_A_w ){
+WRITE8_HANDLER( YM2612_data_port_1_A_w ){
   YM2612Write(1,1,data);
 }
-WRITE_HANDLER( YM2612_data_port_1_B_w ){
+WRITE8_HANDLER( YM2612_data_port_1_B_w ){
   YM2612Write(1,3,data);
 }
 

@@ -1,4 +1,5 @@
 #include "driver.h"
+#include "state.h"
 #include "cpu/z80/z80.h"
 
 
@@ -16,19 +17,19 @@ static int mcu_sent = 0,main_sent = 0;
 
 static unsigned char portA_in,portA_out,ddrA;
 
-READ_HANDLER( buggychl_68705_portA_r )
+READ8_HANDLER( buggychl_68705_portA_r )
 {
 /*logerror("%04x: 68705 port A read %02x\n",activecpu_get_pc(),portA_in);*/
 	return (portA_out & ddrA) | (portA_in & ~ddrA);
 }
 
-WRITE_HANDLER( buggychl_68705_portA_w )
+WRITE8_HANDLER( buggychl_68705_portA_w )
 {
 /*logerror("%04x: 68705 port A write %02x\n",activecpu_get_pc(),data);*/
 	portA_out = data;
 }
 
-WRITE_HANDLER( buggychl_68705_ddrA_w )
+WRITE8_HANDLER( buggychl_68705_ddrA_w )
 {
 	ddrA = data;
 }
@@ -55,19 +56,19 @@ WRITE_HANDLER( buggychl_68705_ddrA_w )
 
 static unsigned char portB_in,portB_out,ddrB;
 
-READ_HANDLER( buggychl_68705_portB_r )
+READ8_HANDLER( buggychl_68705_portB_r )
 {
 	return (portB_out & ddrB) | (portB_in & ~ddrB);
 }
 
-WRITE_HANDLER( buggychl_68705_portB_w )
+WRITE8_HANDLER( buggychl_68705_portB_w )
 {
 log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: 68705 port B write %02x\n",activecpu_get_pc(),data);
 
 	if ((ddrB & 0x02) && (~data & 0x02) && (portB_out & 0x02))
 	{
 		portA_in = from_main;
-		if (main_sent) cpu_set_irq_line(2,0,CLEAR_LINE);
+		if (main_sent) cpunum_set_input_line(2,0,CLEAR_LINE);
 		main_sent = 0;
 log_cb(RETRO_LOG_DEBUG, LOGPRE "read command %02x from main cpu\n",portA_in);
 	}
@@ -81,7 +82,7 @@ log_cb(RETRO_LOG_DEBUG, LOGPRE "send command %02x to main cpu\n",portA_out);
 	portB_out = data;
 }
 
-WRITE_HANDLER( buggychl_68705_ddrB_w )
+WRITE8_HANDLER( buggychl_68705_ddrB_w )
 {
 	ddrB = data;
 }
@@ -98,7 +99,7 @@ WRITE_HANDLER( buggychl_68705_ddrB_w )
 
 static unsigned char portC_in,portC_out,ddrC;
 
-READ_HANDLER( buggychl_68705_portC_r )
+READ8_HANDLER( buggychl_68705_portC_r )
 {
 	portC_in = 0;
 	if (main_sent) portC_in |= 0x01;
@@ -107,34 +108,34 @@ log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: 68705 port C read %02x\n",activecpu_get_pc
 	return (portC_out & ddrC) | (portC_in & ~ddrC);
 }
 
-WRITE_HANDLER( buggychl_68705_portC_w )
+WRITE8_HANDLER( buggychl_68705_portC_w )
 {
 log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: 68705 port C write %02x\n",activecpu_get_pc(),data);
 	portC_out = data;
 }
 
-WRITE_HANDLER( buggychl_68705_ddrC_w )
+WRITE8_HANDLER( buggychl_68705_ddrC_w )
 {
 	ddrC = data;
 }
 
 
-WRITE_HANDLER( buggychl_mcu_w )
+WRITE8_HANDLER( buggychl_mcu_w )
 {
 log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: mcu_w %02x\n",activecpu_get_pc(),data);
 	from_main = data;
 	main_sent = 1;
-	cpu_set_irq_line(2,0,ASSERT_LINE);
+	cpunum_set_input_line(2,0,ASSERT_LINE);
 }
 
-READ_HANDLER( buggychl_mcu_r )
+READ8_HANDLER( buggychl_mcu_r )
 {
 log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: mcu_r %02x\n",activecpu_get_pc(),from_mcu);
 	mcu_sent = 0;
 	return from_mcu;
 }
 
-READ_HANDLER( buggychl_mcu_status_r )
+READ8_HANDLER( buggychl_mcu_status_r )
 {
 	int res = 0;
 
@@ -145,4 +146,22 @@ READ_HANDLER( buggychl_mcu_status_r )
 	if (mcu_sent) res |= 0x02;
 
 	return res;
+}
+
+
+void buggychl_mcu_register_state(void)
+{
+	state_save_register_UINT8("buggychl_mcu", 0, "from_main", &from_main, 1);
+	state_save_register_UINT8("buggychl_mcu", 0, "from_mcu", &from_mcu, 1);
+	state_save_register_int("buggychl_mcu", 0, "mcu_sent", &mcu_sent);
+	state_save_register_int("buggychl_mcu", 0, "main_sent", &main_sent);
+	state_save_register_UINT8("buggychl_mcu", 0, "portA_in", &portA_in, 1);
+	state_save_register_UINT8("buggychl_mcu", 0, "portA_out", &portA_out, 1);
+	state_save_register_UINT8("buggychl_mcu", 0, "ddrA", &ddrA, 1);
+	state_save_register_UINT8("buggychl_mcu", 0, "portB_in", &portB_in, 1);
+	state_save_register_UINT8("buggychl_mcu", 0, "portB_out", &portB_out, 1);
+	state_save_register_UINT8("buggychl_mcu", 0, "ddrB", &ddrB, 1);
+	state_save_register_UINT8("buggychl_mcu", 0, "portC_in", &portC_in, 1);
+	state_save_register_UINT8("buggychl_mcu", 0, "portC_out", &portC_out, 1);
+	state_save_register_UINT8("buggychl_mcu", 0, "ddrC", &ddrC, 1);
 }

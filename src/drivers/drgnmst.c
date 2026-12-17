@@ -55,12 +55,12 @@ static WRITE16_HANDLER( drgnmst_snd_flag_w )
 }
 
 
-static READ_HANDLER( pic16c5x_port0_r )
+static READ8_HANDLER( pic16c5x_port0_r )
 {
 	return pic16c5x_port0;
 }
 
-static READ_HANDLER( drgnmst_snd_command_r )
+static READ8_HANDLER( drgnmst_snd_command_r )
 {
 	int data = 0;
 
@@ -76,7 +76,7 @@ static READ_HANDLER( drgnmst_snd_command_r )
 	return data;
 }
 
-static READ_HANDLER( drgnmst_snd_flag_r )
+static READ8_HANDLER( drgnmst_snd_flag_r )
 {
 	if (drgnmst_snd_flag) {
 		drgnmst_snd_flag = 0;
@@ -86,7 +86,7 @@ static READ_HANDLER( drgnmst_snd_flag_r )
 	return 0x00;
 }
 
-static WRITE_HANDLER( drgnmst_pcm_banksel_w )
+static WRITE8_HANDLER( drgnmst_pcm_banksel_w )
 {
 	/*	This is a 4 bit port.
 		Each pair of bits is used in part of the OKI PCM ROM bank selectors.
@@ -96,12 +96,12 @@ static WRITE_HANDLER( drgnmst_pcm_banksel_w )
 	pic16c5x_port0 = data;
 }
 
-static WRITE_HANDLER( drgnmst_oki_w )
+static WRITE8_HANDLER( drgnmst_oki_w )
 {
 	drgnmst_oki_command = data;
 }
 
-static WRITE_HANDLER( drgnmst_snd_control_w )
+static WRITE8_HANDLER( drgnmst_snd_control_w )
 {
 	/*	This port controls communications to and from the 68K, both OKI
 		devices, and part of the OKI PCM ROM bank selection.
@@ -159,127 +159,81 @@ static WRITE_HANDLER( drgnmst_snd_control_w )
 }
 
 
-static READ_HANDLER( PIC16C5X_T0_clk_r )
+static READ8_HANDLER( PIC16C5X_T0_clk_r )
 {
 	return 0;
 }
 
 
 
-static MEMORY_READ16_START( drgnmst_readmem )
-	{ 0x000000, 0x0fffff, MRA16_ROM },
+static ADDRESS_MAP_START( drgnmst_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
 
-	{ 0x800000, 0x800001, input_port_0_word_r },
-	{ 0x800018, 0x800019, input_port_1_word_r },
-	{ 0x80001a, 0x80001b, input_port_2_word_r },
-	{ 0x80001c, 0x80001d, input_port_3_word_r },
-	{ 0x800176, 0x800177, input_port_4_word_r },
+	AM_RANGE(0x800000, 0x800001) AM_READ(input_port_0_word_r)
+	AM_RANGE(0x800018, 0x800019) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x80001a, 0x80001b) AM_READ(input_port_2_word_r)
+	AM_RANGE(0x80001c, 0x80001d) AM_READ(input_port_3_word_r)
+	AM_RANGE(0x800030, 0x800031) AM_WRITE(MWA16_RAM)
 
-	{ 0x900000, 0x903fff, MRA16_RAM },
-	{ 0x904000, 0x907fff, MRA16_RAM },
-	{ 0x908000, 0x90bfff, MRA16_RAM },
-	{ 0x90c000, 0x90ffff, MRA16_RAM },
+	AM_RANGE(0x800100, 0x800121) AM_WRITE(MWA16_RAM) AM_BASE(&drgnmst_vidregs)
+	AM_RANGE(0x800154, 0x800155) AM_WRITE(MWA16_RAM) AM_BASE(&drgnmst_vidregs2) /* seems to be priority control */
+	AM_RANGE(0x800176, 0x800177) AM_READ(input_port_4_word_r)
 
-	{ 0x920000, 0x923fff, MRA16_RAM },
-	{ 0x930000, 0x9307ff, MRA16_RAM },
+	AM_RANGE(0x800180, 0x800181) AM_WRITE(drgnmst_snd_command_w)
+	AM_RANGE(0x800188, 0x800189) AM_WRITE(drgnmst_snd_flag_w)
 
-	{ 0xff0000, 0xffffff, MRA16_RAM },
-MEMORY_END
+	AM_RANGE(0x8001e0, 0x8001e1) AM_WRITE(MWA16_NOP)
 
-static MEMORY_WRITE16_START( drgnmst_writemem )
-	{ 0x000000, 0x0fffff, MWA16_ROM },
-	{ 0x800030, 0x800031, MWA16_RAM },
+	AM_RANGE(0x900000, 0x903fff) AM_READWRITE(MRA16_RAM, paletteram16_xxxxRRRRGGGGBBBB_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x904000, 0x907fff) AM_READWRITE(MRA16_RAM, drgnmst_md_videoram_w) AM_BASE(&drgnmst_md_videoram)
+	AM_RANGE(0x908000, 0x90bfff) AM_READWRITE(MRA16_RAM, drgnmst_bg_videoram_w) AM_BASE(&drgnmst_bg_videoram)
+	AM_RANGE(0x90c000, 0x90ffff) AM_READWRITE(MRA16_RAM, drgnmst_fg_videoram_w) AM_BASE(&drgnmst_fg_videoram)
 
-	{ 0x800100, 0x800121, MWA16_RAM, &drgnmst_vidregs },
-	{ 0x800154, 0x800155, MWA16_RAM, &drgnmst_vidregs2 }, /* seems to be priority control */
+	AM_RANGE(0x920000, 0x923fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&drgnmst_rowscrollram)	/* rowscroll ram*/
+	AM_RANGE(0x930000, 0x9307ff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)	/* Sprites*/
 
-	{ 0x800180, 0x800181, drgnmst_snd_command_w },
-	{ 0x800188, 0x800189, drgnmst_snd_flag_w },
-
-	{ 0x8001e0, 0x8001e1, MWA16_NOP },
-
-	{ 0x900000, 0x903fff, paletteram16_xxxxRRRRGGGGBBBB_word_w, &paletteram16 },
-	{ 0x904000, 0x907fff, drgnmst_md_videoram_w, &drgnmst_md_videoram  },
-	{ 0x908000, 0x90bfff, drgnmst_bg_videoram_w, &drgnmst_bg_videoram },
-	{ 0x90c000, 0x90ffff, drgnmst_fg_videoram_w, &drgnmst_fg_videoram },
-
-	{ 0x920000, 0x923fff, MWA16_RAM, &drgnmst_rowscrollram }, /* rowscroll ram*/
-	{ 0x930000, 0x9307ff, MWA16_RAM, &spriteram16, &spriteram_size	},	/* Sprites*/
-
-	{ 0xff0000, 0xffffff, MWA16_RAM },
-MEMORY_END
+	AM_RANGE(0xff0000, 0xffffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+ADDRESS_MAP_END
 
 /* Masters Fury no PIC YM2151 sound */
-static MEMORY_READ16_START( mastfury_readmem )
-	{ 0x000000, 0x0fffff, MRA16_ROM },
 
-	{ 0x800000, 0x800001, input_port_0_word_r },
-	{ 0x800018, 0x800019, input_port_1_word_r },
-	{ 0x80001a, 0x80001b, input_port_2_word_r },
-	{ 0x80001c, 0x80001d, input_port_3_word_r },
-	{ 0x800176, 0x800177, input_port_4_word_r },
+static ADDRESS_MAP_START( mastfury_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+
+	AM_RANGE(0x800000, 0x800001) AM_READ(input_port_0_word_r)
+	AM_RANGE(0x800018, 0x800019) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x80001a, 0x80001b) AM_READ(input_port_2_word_r)
+	AM_RANGE(0x80001c, 0x80001d) AM_READ(input_port_3_word_r)
+	AM_RANGE(0x800030, 0x800031) AM_WRITE(MWA16_RAM)
+
+	AM_RANGE(0x800100, 0x800121) AM_WRITE(MWA16_RAM) AM_BASE(&drgnmst_vidregs)
+	AM_RANGE(0x800154, 0x800155) AM_WRITE(MWA16_RAM) AM_BASE(&drgnmst_vidregs2) /* seems to be priority control */
+	AM_RANGE(0x800176, 0x800177) AM_READ(input_port_4_word_r)
+
+    AM_RANGE(0x800180, 0x800181) AM_WRITE(YM2151_register_port_0_lsb_w)
 	
-	{ 0x800182, 0x800183, YM2151_status_port_0_lsb_r },
-	{ 0x800188, 0x800189, OKIM6295_status_0_lsb_r },
-
-	{ 0x900000, 0x903fff, MRA16_RAM },
-	{ 0x904000, 0x907fff, MRA16_RAM },
-	{ 0x908000, 0x90bfff, MRA16_RAM },
-	{ 0x90c000, 0x90ffff, MRA16_RAM },
-
-	{ 0x920000, 0x923fff, MRA16_RAM },
-	{ 0x930000, 0x9307ff, MRA16_RAM },
-
-	{ 0xff0000, 0xffffff, MRA16_RAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( mastfury_writemem )
-	{ 0x000000, 0x0fffff, MWA16_ROM },
-	{ 0x800030, 0x800031, MWA16_RAM },
-
-	{ 0x800100, 0x800121, MWA16_RAM, &drgnmst_vidregs },
-	{ 0x800154, 0x800155, MWA16_RAM, &drgnmst_vidregs2 }, /* seems to be priority control */
-
-    { 0x800180, 0x800181, YM2151_register_port_0_lsb_w },
-	{ 0x800182, 0x800183, YM2151_data_port_0_lsb_w },
-	{ 0x800188, 0x800189, OKIM6295_data_0_lsb_w },
+	AM_RANGE(0x800182, 0x800183) AM_READWRITE(YM2151_status_port_0_lsb_r, YM2151_data_port_0_lsb_w)
+	AM_RANGE(0x800188, 0x800189) AM_READWRITE(OKIM6295_status_0_lsb_r, OKIM6295_data_0_lsb_w)
 	
-	{ 0x8001e0, 0x8001e1, MWA16_NOP },
+	AM_RANGE(0x8001e0, 0x8001e1) AM_WRITE(MWA16_NOP)
 
-	{ 0x900000, 0x903fff, paletteram16_xxxxRRRRGGGGBBBB_word_w, &paletteram16 },
-	{ 0x904000, 0x907fff, drgnmst_md_videoram_w, &drgnmst_md_videoram  },
-	{ 0x908000, 0x90bfff, drgnmst_bg_videoram_w, &drgnmst_bg_videoram },
-	{ 0x90c000, 0x90ffff, drgnmst_fg_videoram_w, &drgnmst_fg_videoram },
+	AM_RANGE(0x900000, 0x903fff) AM_READWRITE(MRA16_RAM, paletteram16_xxxxRRRRGGGGBBBB_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x904000, 0x907fff) AM_READWRITE(MRA16_RAM, drgnmst_md_videoram_w) AM_BASE(&drgnmst_md_videoram)
+	AM_RANGE(0x908000, 0x90bfff) AM_READWRITE(MRA16_RAM, drgnmst_bg_videoram_w) AM_BASE(&drgnmst_bg_videoram)
+	AM_RANGE(0x90c000, 0x90ffff) AM_READWRITE(MRA16_RAM, drgnmst_fg_videoram_w) AM_BASE(&drgnmst_fg_videoram)
 
-	{ 0x920000, 0x923fff, MWA16_RAM, &drgnmst_rowscrollram }, /* rowscroll ram */
-	{ 0x930000, 0x9307ff, MWA16_RAM, &spriteram16, &spriteram_size	},	/* Sprites */
+	AM_RANGE(0x920000, 0x923fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&drgnmst_rowscrollram)	/* rowscroll ram */
+	AM_RANGE(0x930000, 0x9307ff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)	/* Sprites */
 
-	{ 0xff0000, 0xffffff, MWA16_RAM },
-MEMORY_END
+	AM_RANGE(0xff0000, 0xffffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( drgnmst_sound_readmem )
-	{ PIC16C55_MEMORY_READ },
-		/* $000 - 01F  Internal memory mapped registers */
-		/* $000 - 1FF  Program ROM for PIC16C55. Note: code is 12bits wide */
-		/*             View the ROM at $1000 in the debugger memory windows */
-MEMORY_END
-
-static MEMORY_WRITE_START( drgnmst_sound_writemem )
-	{ PIC16C55_MEMORY_WRITE },
-MEMORY_END
-
-static PORT_READ_START( drgnmst_sound_readport )
-	{ 0x00, 0x00, pic16c5x_port0_r },		/* 4 bit port */
-	{ 0x01, 0x01, drgnmst_snd_command_r },
-	{ 0x02, 0x02, drgnmst_snd_flag_r },
-	{ PIC16C5x_T0, PIC16C5x_T0, PIC16C5X_T0_clk_r },
-PORT_END
-
-static PORT_WRITE_START( drgnmst_sound_writeport )
-	{ 0x00, 0x00, drgnmst_pcm_banksel_w },	/* 4 bit port */
-	{ 0x01, 0x01, drgnmst_oki_w },
-	{ 0x02, 0x02, drgnmst_snd_control_w },
-PORT_END
+static ADDRESS_MAP_START( drgnmst_sound_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x00, 0x00) AM_READWRITE(pic16c5x_port0_r, drgnmst_pcm_banksel_w)	/* 4 bit port */
+	AM_RANGE(0x01, 0x01) AM_READWRITE(drgnmst_snd_command_r, drgnmst_oki_w)
+	AM_RANGE(0x02, 0x02) AM_READWRITE(drgnmst_snd_flag_r, drgnmst_snd_control_w)
+	AM_RANGE(PIC16C5x_T0, PIC16C5x_T0) AM_READ(PIC16C5X_T0_clk_r)
+ADDRESS_MAP_END
 
 
 
@@ -456,12 +410,11 @@ static struct OKIM6295interface dual_okim6295_interface =
 
 static MACHINE_DRIVER_START( drgnmst )
 	MDRV_CPU_ADD(M68000, 12000000) /* Confirmed */
-	MDRV_CPU_MEMORY(drgnmst_readmem,drgnmst_writemem)
+	MDRV_CPU_PROGRAM_MAP(drgnmst_map, 0)
 	MDRV_CPU_VBLANK_INT(irq2_line_hold,1)
 
 	MDRV_CPU_ADD(PIC16C55, ((32000000/8)/PIC16C5x_CLOCK_DIVIDER))	/* Confirmed */
-	MDRV_CPU_MEMORY(drgnmst_sound_readmem,drgnmst_sound_writemem)
-	MDRV_CPU_PORTS(drgnmst_sound_readport,drgnmst_sound_writeport)
+	MDRV_CPU_IO_MAP(drgnmst_sound_portmap, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -483,7 +436,7 @@ MACHINE_DRIVER_END
 
 static MACHINE_DRIVER_START( mastfury )
 	MDRV_CPU_ADD(M68000, 12000000) /* Confirmed */
-	MDRV_CPU_MEMORY(mastfury_readmem,mastfury_writemem)
+	MDRV_CPU_PROGRAM_MAP(mastfury_map, 0)
 	MDRV_CPU_VBLANK_INT(irq2_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -510,7 +463,7 @@ ROM_START( drgnmst )
 	ROM_LOAD16_BYTE( "dm1000e", 0x00000, 0x80000, CRC(29467dac) SHA1(42ca42340ffd9b04be23853ca4e936d0528a66ee) )
 	ROM_LOAD16_BYTE( "dm1000o", 0x00001, 0x80000, CRC(ba48e9cf) SHA1(1107f927424107918bb10ff23f40c50579b23836) )
 
-	ROM_REGION( 0x4000, REGION_CPU2, 0 ) /* PIC16C55 Code */
+	ROM_REGION( 0x400, REGION_CPU2, 0 ) /* PIC16C55 Code */
 /*	ROM_LOAD( "pic16c55", PIC16C55_PGM_OFFSET, 0x400, CRC(531c9f8d) SHA1(8ec180b0566f2ce1e08f0347e5ad402c73b44049) )*/
 	/* ROM will be copied here by the init code from the USER1 region */
 
@@ -588,7 +541,7 @@ static UINT8 drgnmst_asciitohex(UINT8 data)
 static DRIVER_INIT( drgnmst )
 {
 	data8_t *drgnmst_PICROM_HEX = memory_region(REGION_USER1);
-	data8_t *drgnmst_PICROM = memory_region(REGION_CPU2);
+	data16_t *drgnmst_PICROM = (data16_t *)memory_region(REGION_CPU2);
 	data8_t *drgnmst_PCM = memory_region(REGION_SOUND1);
 	INT32   offs, data;
 	UINT16  src_pos = 0;
@@ -623,15 +576,20 @@ static DRIVER_INIT( drgnmst )
 			{
 			src_pos += 9;
 
-			for (offs = 0; offs < 32; offs += 2)
+			for (offs = 0; offs < 32; offs += 4)
 			{
 				data_hi = drgnmst_asciitohex((drgnmst_PICROM_HEX[src_pos + offs + 0]));
 				data_lo = drgnmst_asciitohex((drgnmst_PICROM_HEX[src_pos + offs + 1]));
-
 				if ((data_hi <= 0x0f) && (data_lo <= 0x0f)) {
-					data = (data_hi << 4) | (data_lo << 0);
-					drgnmst_PICROM[PIC16C55_PGM_OFFSET + dst_pos] = data;
-					dst_pos += 1;
+					data =  (data_hi <<  4) | (data_lo << 0);
+					data_hi = drgnmst_asciitohex((drgnmst_PICROM_HEX[src_pos + offs + 2]));
+					data_lo = drgnmst_asciitohex((drgnmst_PICROM_HEX[src_pos + offs + 3]));
+
+					if ((data_hi <= 0x0f) && (data_lo <= 0x0f)) {
+						data |= (data_hi << 12) | (data_lo << 8);
+						drgnmst_PICROM[dst_pos] = data;
+						dst_pos += 1;
+					}
 				}
 			}
 			src_pos += 32;

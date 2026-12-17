@@ -55,74 +55,6 @@ enum
 
 
 /* ======================================================================== */
-/* ============================== PROTOTYPES ============================== */
-/* ======================================================================== */
-
-extern int g65816_ICount;				/* cycle count */
-
-
-
-/* ======================================================================== */
-/* ================================== API ================================= */
-/* ======================================================================== */
-
-/* --------------------- */
-/* CPU Peek and Poke API */
-/* --------------------- */
-
-void g65816_init(void);
-
-/* Get the current CPU context */
-unsigned g65816_get_context(void *dst);
-
-/* Set the current CPU context */
-void g65816_set_context(void *src);
-
-/* Get the current Program Counter */
-unsigned g65816_get_pc(void);
-
-/* Set the current Program Counter */
-void g65816_set_pc(unsigned val);
-
-/* Get the current Stack Pointer */
-unsigned g65816_get_sp(void);
-
-/* Set the current Stack Pointer */
-void g65816_set_sp(unsigned val);
-
-/* Get a register from the core */
-unsigned g65816_get_reg(int regnum);
-
-/* Set a register in the core */
-void g65816_set_reg(int regnum, unsigned val);
-
-/* Set the callback that will be called when an interrupt is serviced */
-void g65816_set_irq_callback(int (*callback)(int));
-
-
-/* -------------------------- */
-/* CPU Hardware Interface API */
-/* -------------------------- */
-
-/* Set the RESET line on the CPU */
-void g65816_reset(void* param);
-
-/* Note about NMI:
- *   NMI is a one-shot trigger.  In order to trigger NMI again, you must
- *   clear NMI and then assert it again.
- */
-void g65816_set_nmi_line(int state);
-
-/* Assert or clear the IRQ pin */
-void g65816_set_irq_line(int line, int state);
-
-/* Execute instructions for <clocks> CPU cycles */
-int g65816_execute(int clocks);
-
-
-
-
-/* ======================================================================== */
 /* =================== Functions Implemented by the Host ================== */
 /* ======================================================================== */
 
@@ -145,35 +77,27 @@ void g65816_branching(unsigned int new_pc);
 /* ================================= MAME ================================= */
 /* ======================================================================== */
 
-/* Clean up after the emulation core - Not used in this core - */
-void g65816_exit(void);
-
-/* Save the current CPU state to disk */
-void g65816_state_save(void *file);
-
-/* Load a CPU state from disk */
-void g65816_state_load(void *file);
-
-/* Get a formatted string representing a register and its contents */
-const char *g65816_info(void *context, int regnum);
-
-/* Disassemble an instruction */
-unsigned g65816_dasm(char *buffer, unsigned pc);
-
-
 #include "cpuintrf.h"
 #include "memory.h"
 #include "driver.h"
 #include "state.h"
 #include "mamedbg.h"
 
+enum
+{
+	CPUINFO_PTR_G65816_READVECTOR_CALLBACK = CPUINFO_PTR_CPU_SPECIFIC
+};
+
+/* Main interface function */
+void g65816_get_info(UINT32 state, union cpuinfo *info);
+
 #undef G65816_CALL_DEBUGGER
 #define G65816_CALL_DEBUGGER CALL_MAME_DEBUG
 
-#define g65816_read_8(addr) 			cpu_readmem24(addr)
-#define g65816_write_8(addr,data)		cpu_writemem24(addr,data)
-#define g65816_read_8_immediate(A)		cpu_readmem24(A)
-#define g65816_jumping(A)				change_pc24(A)
+#define g65816_read_8(addr) 			program_read_byte_8(addr)
+#define g65816_write_8(addr,data)		program_write_byte_8(addr,data)
+#define g65816_read_8_immediate(A)		program_read_byte_8(A)
+#define g65816_jumping(A)				change_pc(A)
 #define g65816_branching(A)
 
 

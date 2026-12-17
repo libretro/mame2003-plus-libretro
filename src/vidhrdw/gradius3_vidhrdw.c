@@ -1,4 +1,5 @@
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/konamiic.h"
 
 
@@ -60,6 +61,12 @@ static void gradius3_sprite_callback(int *code,int *color,int *priority_mask,int
 
 ***************************************************************************/
 
+static void gradius3_video_postload(void)
+{
+	memset(dirtychar,1,TOTAL_CHARS);
+	dirtygfx = 1;
+}
+
 VIDEO_START( gradius3 )
 {
 	int i;
@@ -95,6 +102,10 @@ VIDEO_START( gradius3 )
 		return 1;
 
 	memset(dirtychar,1,TOTAL_CHARS);
+
+	state_save_register_UINT16("gradius3_vid", 0, "gfxram", gradius3_gfxram, 0x20000/2);
+	state_save_register_int("gradius3_vid", 0, "priority", &gradius3_priority);
+	state_save_register_func_postload(gradius3_video_postload);
 
 	return 0;
 }

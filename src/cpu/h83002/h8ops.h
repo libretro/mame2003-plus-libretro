@@ -116,7 +116,7 @@ static INT32 h8_mulxs16(h83xx_state *h8, INT16 src, INT16 dst);
 static UINT16 h8_divxs8(h83xx_state *h8, INT8 src, INT16 dst);
 static UINT32 h8_divxs16(h83xx_state *h8, INT16 src, INT32 dst);
 
-int h8_3002_execute(int cycles)
+static int h8_3002_execute(int cycles)
 {
 	h83xx_state *h8 = &h8state;
 	UINT16 opcode=0;

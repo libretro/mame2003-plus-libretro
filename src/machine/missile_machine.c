@@ -5,17 +5,24 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "missile.h"
 #include "vidhrdw/generic.h"
 
 
 static int ctrld;
 static int h_pos, v_pos;
+static int flip;
+
+static void missile_postload(void)
+{
+	flip_screen_set(flip);
+}
 
 
 
 /********************************************************************************************/
-READ_HANDLER( missile_IN0_r )
+READ8_HANDLER( missile_IN0_r )
 {
 	if (ctrld)	/* trackball */
 	{
@@ -33,11 +40,17 @@ READ_HANDLER( missile_IN0_r )
 MACHINE_INIT( missile )
 {
 	h_pos = v_pos = 0;
+
+	state_save_register_int("missile", 0, "ctrld", &ctrld);
+	state_save_register_int("missile", 0, "h_pos", &h_pos);
+	state_save_register_int("missile", 0, "v_pos", &v_pos);
+	state_save_register_int("missile", 0, "flip",  &flip);
+	state_save_register_func_postload(missile_postload);
 }
 
 
 /********************************************************************************************/
-WRITE_HANDLER( missile_w )
+WRITE8_HANDLER( missile_w )
 {
 	int pc, opcode;
 	offset = offset + 0x640;
@@ -68,7 +81,8 @@ WRITE_HANDLER( missile_w )
 	/* $4800 - various IO */
 	if (offset == 0x4800)
 	{
-		flip_screen_set(~data & 0x40);
+		flip = ~data & 0x40;
+		flip_screen_set(flip);
 		coin_counter_w(0,data & 0x20);
 		coin_counter_w(1,data & 0x10);
 		coin_counter_w(2,data & 0x08);
@@ -114,7 +128,7 @@ WRITE_HANDLER( missile_w )
 
 unsigned char *missile_video2ram;
 
-READ_HANDLER( missile_r )
+READ8_HANDLER( missile_r )
 {
 	int pc, opcode;
 	offset = offset + 0x1900;

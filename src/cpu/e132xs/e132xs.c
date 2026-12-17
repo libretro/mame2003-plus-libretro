@@ -500,7 +500,7 @@ static void hyperstone_set_trap_entry(hyperstone_state *cpustate, int which)
 
 static UINT32 compute_tr(hyperstone_state *cpustate)
 {
-	UINT64 cycles_since_base = cpu_gettotalcycles64(cpustate->cpunum) - cpustate->tr_base_cycles;
+	UINT64 cycles_since_base = cpunum_gettotalcycles64(cpustate->cpunum) - cpustate->tr_base_cycles;
 	UINT64 clocks_since_base = cycles_since_base >> cpustate->clock_scale;
 	return cpustate->tr_base_value + (clocks_since_base / cpustate->tr_clocks_per_tick);
 }
@@ -516,12 +516,12 @@ static void update_timer_prescale(hyperstone_state *cpustate)
 	cpustate->clock_cycles_6 = 6 << cpustate->clock_scale;
 	cpustate->tr_clocks_per_tick = ((TPR >> 16) & 0xff) + 2;
 	cpustate->tr_base_value = prevtr;
-	cpustate->tr_base_cycles = cpu_gettotalcycles64(cpustate->cpunum);
+	cpustate->tr_base_cycles = cpunum_gettotalcycles64(cpustate->cpunum);
 }
 
 static void adjust_timer_interrupt(hyperstone_state *cpustate)
 {
-	UINT64 cycles_since_base = cpu_gettotalcycles64(cpustate->cpunum) - cpustate->tr_base_cycles;
+	UINT64 cycles_since_base = cpunum_gettotalcycles64(cpustate->cpunum) - cpustate->tr_base_cycles;
 	UINT64 clocks_since_base = cycles_since_base >> cpustate->clock_scale;
 	UINT64 cycles_until_next_clock = cycles_since_base - (clocks_since_base << cpustate->clock_scale);
 
@@ -620,7 +620,7 @@ static void hyperstone_tr_wait(hyperstone_state *cpustate, int burned)
 		return;
 	}
 
-	now = cpu_gettotalcycles64(cpustate->cpunum);
+	now = cpunum_gettotalcycles64(cpustate->cpunum);
 	delta = (UINT32)(now - tr_wait_last_cycles);
 
 	if (burned && tr_wait_last_burned && delta != 0 && delta < 100000 && delta == tr_wait_last_delta && hyperstone_ICount > 0)
@@ -697,7 +697,7 @@ static UINT32 get_global_register(hyperstone_state *cpustate, UINT8 code)
 	return cpustate->global_regs[code];
 }
 
-static INLINE void set_global_register(hyperstone_state *cpustate, UINT8 code, UINT32 val)
+INLINE void set_global_register(hyperstone_state *cpustate, UINT8 code, UINT32 val)
 {
 	/*TODO: add correct FER set instruction */
 
@@ -763,7 +763,7 @@ static INLINE void set_global_register(hyperstone_state *cpustate, UINT8 code, U
 */
 			case TR_REGISTER:
 				cpustate->tr_base_value = val;
-				cpustate->tr_base_cycles = cpu_gettotalcycles64(cpustate->cpunum);
+				cpustate->tr_base_cycles = cpunum_gettotalcycles64(cpustate->cpunum);
 				adjust_timer_interrupt(cpustate);
 				break;
 
@@ -798,7 +798,7 @@ static INLINE void set_global_register(hyperstone_state *cpustate, UINT8 code, U
 	}
 }
 
-static INLINE void set_local_register(hyperstone_state *cpustate, UINT8 code, UINT32 val)
+INLINE void set_local_register(hyperstone_state *cpustate, UINT8 code, UINT32 val)
 {
 	UINT8 new_code = (code + GET_FP) % 64;
 
@@ -1256,7 +1256,7 @@ do																					\
 } while (0)
 
 
-static INLINE void execute_br(hyperstone_state *cpustate, struct regs_decode *decode)
+INLINE void execute_br(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	PPC = PC;
 	PC += EXTRA_S;
@@ -1265,7 +1265,7 @@ static INLINE void execute_br(hyperstone_state *cpustate, struct regs_decode *de
 	hyperstone_ICount -= cpustate->clock_cycles_2;
 }
 
-static INLINE void execute_dbr(hyperstone_state *cpustate, struct regs_decode *decode)
+INLINE void execute_dbr(hyperstone_state *cpustate, struct regs_decode *decode)
 {
 	cpustate->delay.delay_cmd = DELAY_EXECUTE;
 	cpustate->delay.delay_pc  = PC + EXTRA_S;
@@ -4495,7 +4495,7 @@ static HS_FORCEINLINE void hyperstone_trap(hyperstone_state *cpustate, struct re
 #include "e132xsop.c"
 
 /**************************************************************************
- * CPU interface (MAME 0.78 style)
+ * CPU interface
  **************************************************************************/
 
 static int default_irq_callback(int irqline)
@@ -4536,7 +4536,6 @@ static void hyperstone_init_common(int bus16, UINT32 iram_size, int scale_mask)
 	state_save_register_UINT32("hyperstone", cpu, "tr_clocks_per_tick", &cpustate->tr_clocks_per_tick, 1);
 	state_save_register_UINT8("hyperstone", cpu, "timer_int_pending", &cpustate->timer_int_pending, 1);
 	state_save_register_UINT8("hyperstone", cpu, "iram", hyperstone_iram, iram_size);
-	/* tr_base_cycles is a 64-bit cycle count: kept as two halves */
 	state_save_register_UINT32("hyperstone", cpu, "tr_base_cycles", (UINT32 *)&cpustate->tr_base_cycles, 2);
 }
 
@@ -4568,7 +4567,7 @@ static void hyperstone_reset_common(void *param)
 	cpustate->clock_scale_mask = save_scale_mask;
 
 	cpustate->tr_clocks_per_tick = 2;
-	cpustate->tr_base_cycles = cpu_gettotalcycles64(cpustate->cpunum);
+	cpustate->tr_base_cycles = cpunum_gettotalcycles64(cpustate->cpunum);
 
 	hyperstone_set_trap_entry(cpustate, E132XS_ENTRY_MEM3); /* default entry point @ MEM3 */
 
@@ -4637,11 +4636,10 @@ static int hyperstone_execute(int cycles)
 	return cycles - hyperstone_ICount;
 }
 
-static unsigned hyperstone_get_context(void *regs)
+static void hyperstone_get_context(void *regs)
 {
 	if (regs)
 		*(hyperstone_state *)regs = hyperstone;
-	return sizeof(hyperstone_state);
 }
 
 static void hyperstone_set_context(void *regs)
@@ -4656,11 +4654,8 @@ static unsigned hyperstone_get_reg(int regnum)
 
 	switch (regnum)
 	{
-		case REG_PC:
 		case E132XS_PC:			return PC;
-		case REG_SP:
 		case E132XS_SP:			return SP;
-		case REG_PREVIOUSPC:	return PPC;
 		case E132XS_SR:			return SR;
 		case E132XS_FER:		return FER;
 		case E132XS_UB:			return UB;
@@ -4688,9 +4683,7 @@ static void hyperstone_set_reg(int regnum, unsigned val)
 
 	switch (regnum)
 	{
-		case REG_PC:
 		case E132XS_PC:			PC = val;	break;
-		case REG_SP:
 		case E132XS_SP:			SP = val;	break;
 		case E132XS_SR:			SR = val;	break;
 		case E132XS_FER:		FER = val;	break;
@@ -4711,82 +4704,119 @@ static void hyperstone_set_reg(int regnum, unsigned val)
 	}
 }
 
-static void hyperstone_set_irq_line_if(int irqline, int state)
-{
-	set_irq_line(&hyperstone, irqline, state != CLEAR_LINE);
-}
-
-static void hyperstone_set_irq_callback(int (*callback)(int irqline))
-{
-	hyperstone.irq_callback = callback ? callback : default_irq_callback;
-}
-
-static const char *hyperstone_info(void *context, int regnum, const char *name)
-{
-	static char buffer[16][47+1];
-	static int which = 0;
-	hyperstone_state *r = context;
-
-	which = (which+1) % 16;
-	buffer[which][0] = '\0';
-	if (!context)
-		r = &hyperstone;
-
-	switch (regnum)
-	{
-		case CPU_INFO_REG+E132XS_PC:  sprintf(buffer[which], "PC:%08X",  r->global_regs[0]); break;
-		case CPU_INFO_REG+E132XS_SR:  sprintf(buffer[which], "SR:%08X",  r->global_regs[1]); break;
-		case CPU_INFO_REG+E132XS_FER: sprintf(buffer[which], "FER:%08X", r->global_regs[2]); break;
-		case CPU_INFO_REG+E132XS_SP:  sprintf(buffer[which], "SP:%08X",  r->global_regs[18]); break;
-		case CPU_INFO_REG+E132XS_UB:  sprintf(buffer[which], "UB:%08X",  r->global_regs[19]); break;
-		case CPU_INFO_REG+E132XS_ISR: sprintf(buffer[which], "ISR:%08X", r->global_regs[25]); break;
-		case CPU_INFO_FLAGS:
-			sprintf(buffer[which], "%c%c%c%c%c%c%c%c%c%c%c%c FL:%x FP:%x",
-				r->global_regs[1] & 0x40000 ? 'S':'.',
-				r->global_regs[1] & 0x20000 ? 'P':'.',
-				r->global_regs[1] & 0x10000 ? 'T':'.',
-				r->global_regs[1] & 0x08000 ? 'L':'.',
-				r->global_regs[1] & 0x00080 ? 'I':'.',
-				r->global_regs[1] & 0x00040 ? '?':'.',
-				r->global_regs[1] & 0x00020 ? 'H':'.',
-				r->global_regs[1] & 0x00010 ? 'M':'.',
-				r->global_regs[1] & 0x00008 ? 'V':'.',
-				r->global_regs[1] & 0x00004 ? 'N':'.',
-				r->global_regs[1] & 0x00002 ? 'Z':'.',
-				r->global_regs[1] & 0x00001 ? 'C':'.',
-				(r->global_regs[1] & 0x01e00000)>>21,
-				(r->global_regs[1] & 0xfe000000)>>25);
-			break;
-		case CPU_INFO_NAME:		return name;
-		case CPU_INFO_FAMILY:	return "Hyperstone CPU";
-		case CPU_INFO_VERSION:	return "0.145";
-		case CPU_INFO_FILE:		return __FILE__;
-		case CPU_INFO_CREDITS:	return "Copyright Pierpaolo Prazzoli";
-	}
-	return buffer[which];
-}
-
-static unsigned hyperstone_dasm(char *buffer, unsigned pc)
+static offs_t hyperstone_dasm(char *buffer, offs_t pc)
 {
 	sprintf(buffer, "$%04x", READ_OP(&hyperstone, pc));
 	return 2;
 }
 
-/* one entry point set per variant:
-   bus16 = 16-bit external bus, iram = internal RAM size, scale = clock scale mask */
+static void hyperstone_set_info(UINT32 state, union cpuinfo *info)
+{
+	hyperstone_state *cpustate = &hyperstone;
+
+	if (state >= CPUINFO_INT_INPUT_STATE && state < CPUINFO_INT_INPUT_STATE + 7)
+	{
+		set_irq_line(&hyperstone, state - CPUINFO_INT_INPUT_STATE, info->i != CLEAR_LINE);
+		return;
+	}
+	switch (state)
+	{
+		case CPUINFO_INT_PC:							PC = info->i; change_pc(PC);					break;
+		case CPUINFO_INT_SP:							SP = info->i;									break;
+		case CPUINFO_PTR_IRQ_CALLBACK:					hyperstone.irq_callback = info->irqcallback ? info->irqcallback : default_irq_callback;	break;
+		default:
+			if (state >= CPUINFO_INT_REGISTER + E132XS_PC && state <= CPUINFO_INT_REGISTER + E132XS_L63)
+				hyperstone_set_reg(state - CPUINFO_INT_REGISTER, info->i);
+			break;
+	}
+}
+
+static void hyperstone_get_info(UINT32 state, union cpuinfo *info, const char *name, int bus16)
+{
+	hyperstone_state *cpustate = &hyperstone;
+
+	switch (state)
+	{
+		case CPUINFO_INT_CONTEXT_SIZE:					info->i = sizeof(hyperstone_state);		break;
+		case CPUINFO_INT_INPUT_LINES:					info->i = 7;							break;
+		case CPUINFO_INT_DEFAULT_IRQ_VECTOR:			info->i = 0;							break;
+		case CPUINFO_INT_ENDIANNESS:					info->i = CPU_IS_BE;					break;
+		case CPUINFO_INT_CLOCK_DIVIDER:					info->i = 1;							break;
+		case CPUINFO_INT_MIN_INSTRUCTION_BYTES:			info->i = 2;							break;
+		case CPUINFO_INT_MAX_INSTRUCTION_BYTES:			info->i = 6;							break;
+		case CPUINFO_INT_MIN_CYCLES:					info->i = 1;							break;
+		case CPUINFO_INT_MAX_CYCLES:					info->i = 36;							break;
+
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = bus16 ? 16 : 32;		break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_PROGRAM: info->i = 32;					break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_PROGRAM: info->i = 0;					break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_DATA:	info->i = 0;					break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_DATA: 	info->i = 0;					break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_DATA: 	info->i = 0;					break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_IO:		info->i = bus16 ? 16 : 32;		break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_IO: 		info->i = 15;					break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_IO: 		info->i = 0;					break;
+
+		case CPUINFO_INT_PREVIOUSPC:					info->i = PPC;							break;
+		case CPUINFO_INT_PC:							info->i = PC;							break;
+		case CPUINFO_INT_SP:							info->i = SP;							break;
+
+		case CPUINFO_PTR_SET_INFO:						info->setinfo = hyperstone_set_info;		break;
+		case CPUINFO_PTR_GET_CONTEXT:					info->getcontext = hyperstone_get_context;	break;
+		case CPUINFO_PTR_SET_CONTEXT:					info->setcontext = hyperstone_set_context;	break;
+		case CPUINFO_PTR_RESET:							info->reset = hyperstone_reset_common;		break;
+		case CPUINFO_PTR_EXIT:							info->exit = NULL;							break;
+		case CPUINFO_PTR_EXECUTE:						info->execute = hyperstone_execute;			break;
+		case CPUINFO_PTR_BURN:							info->burn = NULL;							break;
+		case CPUINFO_PTR_DISASSEMBLE:					info->disassemble = hyperstone_dasm;		break;
+		case CPUINFO_PTR_IRQ_CALLBACK:					info->irqcallback = hyperstone.irq_callback;	break;
+		case CPUINFO_PTR_INSTRUCTION_COUNTER:			info->icount = &hyperstone_ICount;			break;
+
+		case CPUINFO_STR_REGISTER + E132XS_PC:			sprintf(info->s = cpuintrf_temp_str(), "PC:%08X", PC); break;
+		case CPUINFO_STR_REGISTER + E132XS_SR:			sprintf(info->s = cpuintrf_temp_str(), "SR:%08X", SR); break;
+		case CPUINFO_STR_REGISTER + E132XS_FER:			sprintf(info->s = cpuintrf_temp_str(), "FER:%08X", FER); break;
+		case CPUINFO_STR_REGISTER + E132XS_SP:			sprintf(info->s = cpuintrf_temp_str(), "SP:%08X", SP); break;
+		case CPUINFO_STR_REGISTER + E132XS_UB:			sprintf(info->s = cpuintrf_temp_str(), "UB:%08X", UB); break;
+		case CPUINFO_STR_REGISTER + E132XS_ISR:			sprintf(info->s = cpuintrf_temp_str(), "ISR:%08X", ISR); break;
+		case CPUINFO_STR_FLAGS:
+			sprintf(info->s = cpuintrf_temp_str(), "%c%c%c%c%c%c%c%c%c%c%c%c FL:%x FP:%x",
+				SR & 0x40000 ? 'S':'.',
+				SR & 0x20000 ? 'P':'.',
+				SR & 0x10000 ? 'T':'.',
+				SR & 0x08000 ? 'L':'.',
+				SR & 0x00080 ? 'I':'.',
+				SR & 0x00040 ? '?':'.',
+				SR & 0x00020 ? 'H':'.',
+				SR & 0x00010 ? 'M':'.',
+				SR & 0x00008 ? 'V':'.',
+				SR & 0x00004 ? 'N':'.',
+				SR & 0x00002 ? 'Z':'.',
+				SR & 0x00001 ? 'C':'.',
+				(SR & 0x01e00000) >> 21,
+				(SR & 0xfe000000) >> 25);
+			break;
+		case CPUINFO_STR_NAME:							strcpy(info->s = cpuintrf_temp_str(), name); break;
+		case CPUINFO_STR_CORE_FAMILY:					strcpy(info->s = cpuintrf_temp_str(), "Hyperstone CPU"); break;
+		case CPUINFO_STR_CORE_VERSION:					strcpy(info->s = cpuintrf_temp_str(), "0.145"); break;
+		case CPUINFO_STR_CORE_FILE:						strcpy(info->s = cpuintrf_temp_str(), __FILE__); break;
+		case CPUINFO_STR_CORE_CREDITS:					strcpy(info->s = cpuintrf_temp_str(), "Copyright Pierpaolo Prazzoli"); break;
+
+		default:
+			if (state >= CPUINFO_INT_REGISTER + E132XS_PC && state <= CPUINFO_INT_REGISTER + E132XS_L63)
+				info->i = hyperstone_get_reg(state - CPUINFO_INT_REGISTER);
+			break;
+	}
+}
+
 #define HYPERSTONE_VARIANT(name, cpuname, bus16, iram, scale) \
-void name##_init(void) { hyperstone_init_common(bus16, iram, scale); } \
-void name##_reset(void *param) { hyperstone_reset_common(param); } \
-void name##_exit(void) { } \
-int name##_execute(int cycles) { return hyperstone_execute(cycles); } \
-unsigned name##_get_context(void *regs) { return hyperstone_get_context(regs); } \
-void name##_set_context(void *regs) { hyperstone_set_context(regs); } \
-unsigned name##_get_reg(int regnum) { return hyperstone_get_reg(regnum); } \
-void name##_set_reg(int regnum, unsigned val) { hyperstone_set_reg(regnum, val); } \
-void name##_set_irq_line(int irqline, int state) { hyperstone_set_irq_line_if(irqline, state); } \
-void name##_set_irq_callback(int (*callback)(int irqline)) { hyperstone_set_irq_callback(callback); } \
-const char *name##_info(void *context, int regnum) { return hyperstone_info(context, regnum, cpuname); } \
-unsigned name##_dasm(char *buffer, unsigned pc) { return hyperstone_dasm(buffer, pc); }
+static void name##_init(void) { hyperstone_init_common(bus16, iram, scale); } \
+void name##_get_info(UINT32 state, union cpuinfo *info) \
+{ \
+	if (state == CPUINFO_PTR_INIT) \
+		info->init = name##_init; \
+	else \
+		hyperstone_get_info(state, info, cpuname, bus16); \
+}
 
 HYPERSTONE_VARIANT(e116t,      "E1-16T",     1, 0x1000, 0)
 HYPERSTONE_VARIANT(gms30c2116, "GMS30C2116", 1, 0x1000, 0)

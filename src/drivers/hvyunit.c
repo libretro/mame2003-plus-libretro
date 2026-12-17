@@ -51,6 +51,7 @@ Notes:
 ***************************************************************************************/
  
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "cpu/z80/z80.h"
 #include "cpu/i8051/i8051.h"
@@ -61,12 +62,12 @@ static struct tilemap *bg_tilemap;
 data16_t hvyunit_scrollx, hvyunit_scrolly, port0_data;
 static int flipscreen;
 UINT8 *hvyunit_videoram, *hvyunit_colorram;
-WRITE_HANDLER( hvyunit_scrollx_w );
-WRITE_HANDLER( hvyunit_scrolly_w );
-WRITE_HANDLER( hvyunit_videoram_w );
-WRITE_HANDLER( hvyunit_colorram_w );
-WRITE_HANDLER ( pandora_spriteram_w );
-READ_HANDLER( pandora_spriteram_r );
+WRITE8_HANDLER( hvyunit_scrollx_w );
+WRITE8_HANDLER( hvyunit_scrolly_w );
+WRITE8_HANDLER( hvyunit_videoram_w );
+WRITE8_HANDLER( hvyunit_colorram_w );
+WRITE8_HANDLER ( pandora_spriteram_w );
+READ8_HANDLER( pandora_spriteram_r );
 VIDEO_START( hvyunit );
 VIDEO_UPDATE( hvyunit );
 VIDEO_EOF( hvyunit );
@@ -93,13 +94,15 @@ static UINT8 slave_latch, slave_latch_pending;		/* MCU -> slave Z80 */
 static UINT8 mermaid_p[4];
 
 static UINT8 *sharedram;
+static UINT8 master_ram[0xfff+1];
+static UINT8 snd_ram[0x7ff+1];
 
-static READ_HANDLER( sharedram_r )
+static READ8_HANDLER( sharedram_r )
 {
 	return sharedram[offset];
 }
 
-static WRITE_HANDLER( sharedram_w )
+static WRITE8_HANDLER( sharedram_w )
 {
 	sharedram[offset] = data;
 }
@@ -116,6 +119,9 @@ static MACHINE_INIT( hvyunit )
 	mermaid_latch = slave_latch = 0;
 	mermaid_latch_pending = slave_latch_pending = 0;
 	memset(mermaid_p, 0xff, sizeof(mermaid_p));
+	memory_configure_bank(1, 0, 8, memory_region(REGION_CPU1), 0x4000);
+	memory_configure_bank(2, 0, 4, memory_region(REGION_CPU2), 0x4000);
+	memory_configure_bank(3, 0, 4, memory_region(REGION_CPU3), 0x4000);
 }
  
 /*************************************
@@ -263,7 +269,7 @@ void pandora_start(UINT8 region, int x, int y)
 }
 
 
-WRITE_HANDLER ( pandora_spriteram_w )
+WRITE8_HANDLER ( pandora_spriteram_w )
 {
 	// it's either hooked up oddly on this, or on the 16-bit games
 	// either way, we swap the address lines so that the spriteram is in the same format
@@ -283,7 +289,7 @@ WRITE_HANDLER ( pandora_spriteram_w )
 	pandora_spriteram[offset] = data;
 }
 
-READ_HANDLER( pandora_spriteram_r )
+READ8_HANDLER( pandora_spriteram_r )
 {
 	// it's either hooked up oddly on this, or ont the 16-bit games
 	// either way, we swap the address lines so that the spriteram is in the same format
@@ -313,6 +319,11 @@ static void get_bg_tile_info(int tile_index)
 	SET_TILE_INFO(1, code, color, 0);
 }
  
+static void hvyunit_postload(void)
+{
+	tilemap_mark_all_tiles_dirty(bg_tilemap);
+}
+
 VIDEO_START( hvyunit )
 {
 	bg_tilemap = tilemap_create(get_bg_tile_info, tilemap_scan_rows, TILEMAP_OPAQUE, 16, 16, 32, 32);
@@ -321,6 +332,23 @@ VIDEO_START( hvyunit )
 		return 1;
 
     pandora_start(0,0,0);
+
+	state_save_register_UINT16("hvyunit", 0, "scrollx", &hvyunit_scrollx, 1);
+	state_save_register_UINT16("hvyunit", 0, "scrolly", &hvyunit_scrolly, 1);
+	state_save_register_UINT16("hvyunit", 0, "port0_data", &port0_data, 1);
+	state_save_register_UINT8("hvyunit", 0, "mermaid_latch", &mermaid_latch, 1);
+	state_save_register_UINT8("hvyunit", 0, "mermaid_latch_pending", &mermaid_latch_pending, 1);
+	state_save_register_UINT8("hvyunit", 0, "slave_latch", &slave_latch, 1);
+	state_save_register_UINT8("hvyunit", 0, "slave_latch_pending", &slave_latch_pending, 1);
+	state_save_register_UINT8("hvyunit", 0, "mermaid_p", mermaid_p, 4);
+	state_save_register_UINT8("hvyunit", 0, "sharedram", sharedram, 0x2000);
+	state_save_register_UINT8("hvyunit", 0, "master_ram", master_ram, 0x1000);
+	state_save_register_UINT8("hvyunit", 0, "snd_ram", snd_ram, 0x800);
+	state_save_register_UINT8("pandora", 0, "spriteram", pandora_spriteram, 0x1000);
+	state_save_register_int("pandora", 0, "bg_pen", &pandora_bg_pen);
+	state_save_register_int("pandora", 0, "clear_bitmap", &pandora_clear_bitmap);
+	state_save_register_bitmap("pandora", 0, "sprites_bitmap", pandora_sprites_bitmap);
+	state_save_register_func_postload(hvyunit_postload);
 
 	return 0;
 	
@@ -352,34 +380,33 @@ VIDEO_EOF( hvyunit )
  *
  *************************************/
  
-static WRITE_HANDLER( trigger_nmi_on_slave_cpu )
+static WRITE8_HANDLER( trigger_nmi_on_slave_cpu )
 {
-	cpu_set_nmi_line(1, PULSE_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_NMI, PULSE_LINE);
 }
 
  
-static WRITE_HANDLER( master_bankswitch_w )
+static WRITE8_HANDLER( master_bankswitch_w )
 {
-    int bank = data & 7;
-	cpu_setbank( 1, memory_region(REGION_CPU1) + (bank * 0x4000) );
+	memory_set_bank(1, data & 7);
 }
 
 
  
-static WRITE_HANDLER( mermaid_data_w )
+static WRITE8_HANDLER( mermaid_data_w )
 {
 	mermaid_latch = data;
 	mermaid_latch_pending = 1;
-	cpu_set_irq_line(3, I8051_INT0_LINE, ASSERT_LINE);
+	cpunum_set_input_line(3, I8051_INT0_LINE, ASSERT_LINE);
 }
  
-static READ_HANDLER( mermaid_data_r )
+static READ8_HANDLER( mermaid_data_r )
 {
 	slave_latch_pending = 0;
 	return slave_latch;
 }
  
-static READ_HANDLER( mermaid_status_r )
+static READ8_HANDLER( mermaid_status_r )
 {
 	return (!slave_latch_pending << 2) | (mermaid_latch_pending << 3);
 }
@@ -391,13 +418,13 @@ static READ_HANDLER( mermaid_status_r )
  *
  *************************************/
  
-static WRITE_HANDLER( trigger_nmi_on_sound_cpu2 )
+static WRITE8_HANDLER( trigger_nmi_on_sound_cpu2 )
 {
 	soundlatch_w(0, data);
-	cpu_set_nmi_line(2, PULSE_LINE);
+	cpunum_set_input_line(2, INPUT_LINE_NMI, PULSE_LINE);
 }
  
-WRITE_HANDLER( hvyunit_videoram_w )
+WRITE8_HANDLER( hvyunit_videoram_w )
 {
 	if( hvyunit_videoram[offset] != data)
 	{
@@ -406,7 +433,7 @@ WRITE_HANDLER( hvyunit_videoram_w )
 	}
 }
  
-WRITE_HANDLER( hvyunit_colorram_w )
+WRITE8_HANDLER( hvyunit_colorram_w )
 {
 	if( hvyunit_colorram[offset] != data)
 	{
@@ -415,27 +442,26 @@ WRITE_HANDLER( hvyunit_colorram_w )
 	}
 }
 
-static WRITE_HANDLER( slave_bankswitch_w )
+static WRITE8_HANDLER( slave_bankswitch_w )
 {
-	int bank = data & 0x03;
 	port0_data = data;
-	cpu_setbank( 2, memory_region(REGION_CPU2) + (bank * 0x4000) );
+	memory_set_bank(2, data & 0x03);
 }
 
-WRITE_HANDLER( hvyunit_scrollx_w)
+WRITE8_HANDLER( hvyunit_scrollx_w)
 {
 	hvyunit_scrollx=data;
 }
  
-WRITE_HANDLER( hvyunit_scrolly_w)
+WRITE8_HANDLER( hvyunit_scrolly_w)
 {
 	hvyunit_scrolly=data;
 }
 
 
-static WRITE_HANDLER( slave_ack_w )
+static WRITE8_HANDLER( slave_ack_w )
 {
-	cpu_set_irq_line(1, 0, CLEAR_LINE);
+	cpunum_set_input_line(1, 0, CLEAR_LINE);
 }
  
  
@@ -445,10 +471,9 @@ static WRITE_HANDLER( slave_ack_w )
  *
  *************************************/
 
-static WRITE_HANDLER( sound_bankswitch_w )
+static WRITE8_HANDLER( sound_bankswitch_w )
 {
-	int bank = data & 0x03;
-	cpu_setbank( 3, memory_region(REGION_CPU3) + (bank * 0x4000) );
+	memory_set_bank(3, data & 0x03);
 }
 
  
@@ -458,13 +483,13 @@ static WRITE_HANDLER( sound_bankswitch_w )
  *
  *************************************/
  
-static READ_HANDLER( mermaid_p0_r )
+static READ8_HANDLER( mermaid_p0_r )
 {
 	// ?
 	return 0;
 }
  
-static WRITE_HANDLER( mermaid_p0_w )
+static WRITE8_HANDLER( mermaid_p0_w )
 {
 	/* rising edge of bit 1: P1 to the slave Z80 */
 	if (!BIT(mermaid_p[0], 1) && BIT(data, 1))
@@ -480,7 +505,7 @@ static WRITE_HANDLER( mermaid_p0_w )
 		if (mermaid_latch_pending)
 		{
 			mermaid_latch_pending = 0;
-			cpu_set_irq_line(3, I8051_INT0_LINE, CLEAR_LINE);
+			cpunum_set_input_line(3, I8051_INT0_LINE, CLEAR_LINE);
 		}
 	}
 
@@ -496,17 +521,17 @@ static WRITE_HANDLER( mermaid_p0_w )
 	mermaid_p[0] = data;
 }
  
-static READ_HANDLER( mermaid_p1_r )
+static READ8_HANDLER( mermaid_p1_r )
 {
 	return mermaid_p[1];
 }
  
-static WRITE_HANDLER( mermaid_p1_w )
+static WRITE8_HANDLER( mermaid_p1_w )
 {
 	mermaid_p[1] = data;
 }
  
-static READ_HANDLER( mermaid_p2_r )
+static READ8_HANDLER( mermaid_p2_r )
 {
  
 	switch ((mermaid_p[0] >> 2) & 3)
@@ -518,12 +543,12 @@ static READ_HANDLER( mermaid_p2_r )
 	}
 }
  
-static WRITE_HANDLER( mermaid_p2_w )
+static WRITE8_HANDLER( mermaid_p2_w )
 {
 	mermaid_p[2] = data;
 }
  
-static READ_HANDLER( mermaid_p3_r )
+static READ8_HANDLER( mermaid_p3_r )
 {
 	UINT8 dsw = 0;
     UINT8 dsw1 = readinputport(3);
@@ -540,32 +565,31 @@ static READ_HANDLER( mermaid_p3_r )
 	return (dsw << 4) | (slave_latch_pending << 3) | (!mermaid_latch_pending << 2);
 }
  
-static WRITE_HANDLER( mermaid_p3_w )
+static WRITE8_HANDLER( mermaid_p3_w )
 {
 	mermaid_p[3] = data;
-	cpu_set_reset_line(1, data & 2 ? CLEAR_LINE : ASSERT_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_RESET, data & 2 ? CLEAR_LINE : ASSERT_LINE);
 }
 
-char master_ram[0xfff+1];
 
-static READ_HANDLER( master_ram_r )
+static READ8_HANDLER( master_ram_r )
 {
 	return master_ram[offset];
 }
 
-static WRITE_HANDLER( master_ram_w )
+static WRITE8_HANDLER( master_ram_w )
 {
 	master_ram[offset] = data;
 }
 
 char sl_ram[0xd7ff - 0xd200+1];
 
-static READ_HANDLER( sl_ram_r )
+static READ8_HANDLER( sl_ram_r )
 {
 	return sl_ram[offset];
 }
 
-static WRITE_HANDLER( sl_ram_w )
+static WRITE8_HANDLER( sl_ram_w )
 {
 	sl_ram[offset] = data;
 }
@@ -574,25 +598,24 @@ static WRITE_HANDLER( sl_ram_w )
 char sl_ram2[0xdfff - 0xda00+1];
 
 
-static READ_HANDLER( sl_ram2_r )
+static READ8_HANDLER( sl_ram2_r )
 {
 	return sl_ram2[offset];
 }
 
-static WRITE_HANDLER( sl_ram2_w )
+static WRITE8_HANDLER( sl_ram2_w )
 {
 	sl_ram2[offset] = data;
 }
 
-char snd_ram[0x7ff+1];
 
 
-static READ_HANDLER( snd_ram_r )
+static READ8_HANDLER( snd_ram_r )
 {
 	return snd_ram[offset];
 }
 
-static WRITE_HANDLER( snd_ram_w )
+static WRITE8_HANDLER( snd_ram_w )
 {
 	snd_ram[offset] = data;
 }
@@ -604,94 +627,60 @@ static WRITE_HANDLER( snd_ram_w )
  *************************************/
 
 
-static MEMORY_READ_START( master_readmem )
-    { 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xc000, 0xcfff, pandora_spriteram_r },
-	{ 0xd000, 0xdfff, master_ram_r },
-	{ 0xe000, 0xffff, sharedram_r },
-MEMORY_END
+static ADDRESS_MAP_START( master_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+    AM_RANGE(0xc000, 0xcfff) AM_READWRITE(pandora_spriteram_r, pandora_spriteram_w)
+    AM_RANGE(0xd000, 0xdfff) AM_READWRITE(master_ram_r, master_ram_w)
+    AM_RANGE(0xe000, 0xffff) AM_READWRITE(sharedram_r, sharedram_w)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( master_writemem )
-    { 0x0000, 0x7fff, MWA_ROM },
-	{ 0xc000, 0xcfff, pandora_spriteram_w },
-	{ 0xd000, 0xdfff, master_ram_w },
-	{ 0xe000, 0xffff, sharedram_w },
-MEMORY_END
-
-static PORT_WRITE_START( master_io_writeport )
-    MEMORY_ADDRESS_BITS(8) /* port masking 0xff which is 8_bits in 78 */
-    { 0x00, 0x00, master_bankswitch_w },
-    { 0x01, 0x01, master_bankswitch_w },
-	{ 0x02, 0x02, trigger_nmi_on_slave_cpu },
-PORT_END
+static ADDRESS_MAP_START( master_io_portmap, ADDRESS_SPACE_IO, 8 )
+    ADDRESS_MAP_FLAGS( AMEF_ABITS(8) ) /* port masking 0xff which is 8_bits in 78 */
+    AM_RANGE(0x00, 0x00) AM_WRITE(master_bankswitch_w)
+    AM_RANGE(0x01, 0x01) AM_WRITE(master_bankswitch_w)
+	AM_RANGE(0x02, 0x02) AM_WRITE(trigger_nmi_on_slave_cpu)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( slave_readmem )
-    { 0x0000, 0x7fff, MRA_RAM },
-	{ 0x8000, 0xbfff, MRA_BANK2 },
-	{ 0xc000, 0xc3ff, MRA_RAM },
-	{ 0xc400, 0xc7ff, MRA_RAM },
-	{ 0xd000, 0xd1ff, MRA_RAM },
-	{ 0xd200, 0xd7ff, sl_ram_r },
-	{ 0xd800, 0xd9ff, MRA_RAM },
-	{ 0xda00, 0xdfff, sl_ram2_r },
-	{ 0xe000, 0xffff, sharedram_r },
-MEMORY_END
+static ADDRESS_MAP_START( slave_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_RAM, MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK2)
+    AM_RANGE(0xc000, 0xc3ff) AM_READWRITE(MRA8_RAM, hvyunit_videoram_w) AM_BASE(&hvyunit_videoram)
+    AM_RANGE(0xc400, 0xc7ff) AM_READWRITE(MRA8_RAM, hvyunit_colorram_w) AM_BASE(&hvyunit_colorram)
+    AM_RANGE(0xd000, 0xd1ff) AM_READWRITE(MRA8_RAM, paletteram_xxxxRRRRGGGGBBBB_split2_w) AM_BASE(&paletteram_2)
+    AM_RANGE(0xd200, 0xd7ff) AM_READWRITE(sl_ram_r, sl_ram_w)
+    AM_RANGE(0xd800, 0xd9ff) AM_READWRITE(MRA8_RAM, paletteram_xxxxRRRRGGGGBBBB_split1_w) AM_BASE(&paletteram)
+    AM_RANGE(0xda00, 0xdfff) AM_READWRITE(sl_ram2_r, sl_ram2_w)
+    AM_RANGE(0xe000, 0xffff) AM_READWRITE(sharedram_r, sharedram_w) AM_BASE(&sharedram)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( slave_writemem )
-    { 0x0000, 0x7fff, MWA_ROM },
-	{ 0xc000, 0xc3ff, hvyunit_videoram_w, &hvyunit_videoram },
-	{ 0xc400, 0xc7ff, hvyunit_colorram_w, &hvyunit_colorram },
-	{ 0xd000, 0xd1ff, paletteram_xxxxRRRRGGGGBBBB_split2_w, &paletteram_2 },
-	{ 0xd200, 0xd7ff, sl_ram_w },
-	{ 0xd800, 0xd9ff, paletteram_xxxxRRRRGGGGBBBB_split1_w, &paletteram },
-	{ 0xda00, 0xdfff, sl_ram2_w },
-	{ 0xe000, 0xffff, sharedram_w, &sharedram },
-MEMORY_END
+static ADDRESS_MAP_START( slave_io_portmap, ADDRESS_SPACE_IO, 8 )
+    ADDRESS_MAP_FLAGS( AMEF_ABITS(8) ) /* port masking 0xff which is 8_bits in 78 */
+	AM_RANGE(0x00, 0x00) AM_WRITE(slave_bankswitch_w)
+	AM_RANGE(0x02, 0x02) AM_WRITE(trigger_nmi_on_sound_cpu2)
+	AM_RANGE(0x04, 0x04) AM_READWRITE(mermaid_data_r, mermaid_data_w)
+	AM_RANGE(0x06, 0x06) AM_WRITE(hvyunit_scrolly_w)
+	AM_RANGE(0x08, 0x08) AM_WRITE(hvyunit_scrollx_w)
+	AM_RANGE(0x0c, 0x0c) AM_READ(mermaid_status_r)
+	AM_RANGE(0x0e, 0x0e) AM_WRITE(slave_ack_w)
+/*	{ 0x0e, 0x0e, MRA8_RAM }, */
+ADDRESS_MAP_END
 
-static PORT_READ_START( slave_io_readport )
-    MEMORY_ADDRESS_BITS(8) /* port masking 0xff which is 8_bits in 78 */
-	{ 0x04, 0x04, mermaid_data_r },
-	{ 0x0c, 0x0c, mermaid_status_r },
-//	{ 0x0e, 0x0e, MRA_RAM },
-PORT_END
-
-static PORT_WRITE_START( slave_io_writeport )
-    MEMORY_ADDRESS_BITS(8) /* port masking 0xff which is 8_bits in 78 */
-	{ 0x00, 0x00, slave_bankswitch_w },
-	{ 0x02, 0x02, trigger_nmi_on_sound_cpu2 },
-	{ 0x04, 0x04, mermaid_data_w },
-	{ 0x06, 0x06, hvyunit_scrolly_w },
-	{ 0x08, 0x08, hvyunit_scrollx_w },
-	{ 0x0e, 0x0e, slave_ack_w },
-PORT_END
-
-static MEMORY_READ_START( sound_readmem )
-    { 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK3 },
-	{ 0xc000, 0xc7ff, snd_ram_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-    { 0x0000, 0x7fff, MWA_ROM },
-	{ 0xc000, 0xc7ff, snd_ram_w },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK3)
+    AM_RANGE(0xc000, 0xc7ff) AM_READWRITE(snd_ram_r, snd_ram_w)
+ADDRESS_MAP_END
 
 
-static PORT_READ_START( sound_io_readport )
-    MEMORY_ADDRESS_BITS(8) /* port masking 0xff which is 8_bits in 78 */
-	{ 0x02, 0x02, YM2203_status_port_0_r },
-	{ 0x03, 0x03, YM2203_read_port_0_r },
-	{ 0x04, 0x04, soundlatch_r },
-PORT_END
-
-static PORT_WRITE_START( sound_io_writeport )
-    MEMORY_ADDRESS_BITS(8) /* port masking 0xff which is 8_bits in 78 */
-	{ 0x00, 0x00, sound_bankswitch_w },
-	{ 0x02, 0x02, YM2203_control_port_0_w },
-	{ 0x03, 0x03, YM2203_write_port_0_w },
-PORT_END
+static ADDRESS_MAP_START( sound_io_portmap, ADDRESS_SPACE_IO, 8 )
+    ADDRESS_MAP_FLAGS( AMEF_ABITS(8) ) /* port masking 0xff which is 8_bits in 78 */
+	AM_RANGE(0x00, 0x00) AM_WRITE(sound_bankswitch_w)
+	AM_RANGE(0x02, 0x02) AM_READWRITE(YM2203_status_port_0_r, YM2203_control_port_0_w)
+	AM_RANGE(0x03, 0x03) AM_READWRITE(YM2203_read_port_0_r, YM2203_write_port_0_w)
+	AM_RANGE(0x04, 0x04) AM_READ(soundlatch_r)
+ADDRESS_MAP_END
 
 
 
@@ -715,32 +704,21 @@ ADDRESS_MAP_END
 */
 
 // combine memory and data maps into one for MAME78.??
-static MEMORY_READ_START( mcu_readmem )
-    { 0x0000, 0x0fff, MRA_ROM },
-	{ 0x0000, 0x007f, MRA_RAM },
-	{ 0x0100, 0x01ff, MRA_RAM },
-MEMORY_END
 
-static MEMORY_WRITE_START( mcu_writemem )
-    { 0x0000, 0x0fff, MWA_ROM },
-	{ 0x0000, 0x007f, MWA_RAM },
-	{ 0x0100, 0x01ff, MWA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( mcu_map_2, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x0fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+    AM_RANGE(0x0000, 0x007f) AM_RAM
+    AM_RANGE(0x0100, 0x01ff) AM_RAM
+ADDRESS_MAP_END
 
 // this is correct for 78
-static PORT_READ_START( mcu_readport )
-    { 0x00, 0x00, mermaid_p0_r },
-	{ 0x01, 0x01, mermaid_p1_r },
-	{ 0x02, 0x02, mermaid_p2_r },
-	{ 0x03, 0x03, mermaid_p3_r },
-PORT_END
 
-static PORT_WRITE_START( mcu_writeport )
-    { 0x00, 0x00, mermaid_p0_w },
-	{ 0x01, 0x01, mermaid_p1_w },
-	{ 0x02, 0x02, mermaid_p2_w },
-	{ 0x03, 0x03, mermaid_p3_w },
-PORT_END
+static ADDRESS_MAP_START( mcu_portmap, ADDRESS_SPACE_IO, 8 )
+    AM_RANGE(0x00, 0x00) AM_READWRITE(mermaid_p0_r, mermaid_p0_w)
+    AM_RANGE(0x01, 0x01) AM_READWRITE(mermaid_p1_r, mermaid_p1_w)
+    AM_RANGE(0x02, 0x02) AM_READWRITE(mermaid_p2_r, mermaid_p2_w)
+    AM_RANGE(0x03, 0x03) AM_READWRITE(mermaid_p3_r, mermaid_p3_w)
+ADDRESS_MAP_END
 
 /*************************************
  *
@@ -962,20 +940,20 @@ static INTERRUPT_GEN( hvyunit_interrupt )
 	int scanline = 255 - cpu_getiloops();
 
 	if (scanline == 240)
-		cpu_set_irq_line_and_vector(0, 0, HOLD_LINE, 0xfd);
+		cpunum_set_input_line_and_vector(0, 0, HOLD_LINE, 0xfd);
 	if (scanline == 64)
-		cpu_set_irq_line_and_vector(0, 0, HOLD_LINE, 0xff);
+		cpunum_set_input_line_and_vector(0, 0, HOLD_LINE, 0xff);
 }
 
 /* the slave's vblank interrupt is held until it acknowledges it (port 0x0e) */
 static INTERRUPT_GEN( hvyunit_slave_interrupt )
 {
-	cpu_set_irq_line(1, 0, ASSERT_LINE);
+	cpunum_set_input_line(1, 0, ASSERT_LINE);
 }
 
 static void hvyunit_ym_irq(int state)
 {
-	cpu_set_irq_line(2, 0, state ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(2, 0, state ? ASSERT_LINE : CLEAR_LINE);
 }
  
 static struct YM2203interface ym2203_interface =
@@ -999,23 +977,23 @@ static struct YM2203interface ym2203_interface =
 static MACHINE_DRIVER_START( hvyunit )
 
 	MDRV_CPU_ADD(Z80,6000000)
-    MDRV_CPU_MEMORY(master_readmem, master_writemem)
-	MDRV_CPU_PORTS(0, master_io_writeport)
+    MDRV_CPU_PROGRAM_MAP(master_map, 0)
+	MDRV_CPU_IO_MAP(master_io_portmap, 0)
 	MDRV_CPU_VBLANK_INT(hvyunit_interrupt, 256)
  
 	MDRV_CPU_ADD(Z80,6000000)
-    MDRV_CPU_MEMORY(slave_readmem, slave_writemem)
-	MDRV_CPU_PORTS(slave_io_readport, slave_io_writeport)
+    MDRV_CPU_PROGRAM_MAP(slave_map, 0)
+	MDRV_CPU_IO_MAP(slave_io_portmap, 0)
 	MDRV_CPU_VBLANK_INT(hvyunit_slave_interrupt, 1)
  
 	MDRV_CPU_ADD(Z80,6000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-    MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
-	MDRV_CPU_PORTS(sound_io_readport,sound_io_writeport)
+    MDRV_CPU_PROGRAM_MAP(sound_map, 0)
+	MDRV_CPU_IO_MAP(sound_io_portmap, 0)
 
 	MDRV_CPU_ADD(I8051,6000000/I8051_CLOCK_DIVIDER)	/* 6MHz, 12 clocks a machine cycle */
-    MDRV_CPU_MEMORY(mcu_readmem, mcu_writemem)
-	MDRV_CPU_PORTS(mcu_readport, mcu_writeport)
+    MDRV_CPU_PROGRAM_MAP(mcu_map_2, 0)
+	MDRV_CPU_IO_MAP(mcu_portmap, 0)
 
 	MDRV_MACHINE_INIT(hvyunit)
  

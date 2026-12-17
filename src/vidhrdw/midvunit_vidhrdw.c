@@ -5,6 +5,7 @@
 **************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "cpu/tms34010/tms34010.h"
 #include "cpu/adsp2100/adsp2100.h"
 #include "sndhrdw/williams.h"
@@ -55,7 +56,7 @@ static int polycount, pixelcount, lastfps, framecount, totalframes;
 
 static void scanline_timer_cb(int scanline)
 {
-	cpu_set_irq_line(0, 0, ASSERT_LINE);
+	cpunum_set_input_line(0, 0, ASSERT_LINE);
 	timer_adjust(scanline_timer, cpu_getscanlinetime(scanline + 1), scanline, 0);
 }
 
@@ -63,6 +64,10 @@ static void scanline_timer_cb(int scanline)
 VIDEO_START( midvunit )
 {
 	scanline_timer = timer_alloc(scanline_timer_cb);
+
+	state_save_register_UINT16("midvunit_vid", 0, "dma_data", dma_data, 16);
+	state_save_register_UINT8("midvunit_vid", 0, "dma_data_index", &dma_data_index, 1);
+	state_save_register_UINT16("midvunit_vid", 0, "page_control", &page_control, 1);
 	return 0;
 }
 
@@ -75,7 +80,7 @@ VIDEO_START( midvunit )
  *
  *************************************/
 
-static INLINE int quad_is_straight(void)
+INLINE int quad_is_straight(void)
 {
 	INT32 x1, x2, y1, y2, t;
 

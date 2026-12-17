@@ -5,6 +5,7 @@
 ****************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 static struct tilemap *fix_tilemap;
@@ -79,6 +80,9 @@ VIDEO_START( alpha68k )
 		return 1;
 
 	tilemap_set_transparent_pen(fix_tilemap,0);
+
+	state_save_register_int("alpha68k", 0, "bank_base", &bank_base);
+	state_save_register_int("alpha68k", 0, "flipscreen", &flipscreen);
 
 	return 0;
 }

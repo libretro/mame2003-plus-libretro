@@ -59,19 +59,19 @@ PALETTE_INIT( irem );
 PALETTE_INIT( battroad );
 PALETTE_INIT( spelunk2 );
 
-WRITE_HANDLER( m62_tileram_w );
-WRITE_HANDLER( m62_textram_w );
-WRITE_HANDLER( m62_flipscreen_w );
-WRITE_HANDLER( m62_hscroll_low_w );
-WRITE_HANDLER( m62_hscroll_high_w );
-WRITE_HANDLER( m62_vscroll_low_w );
-WRITE_HANDLER( m62_vscroll_high_w );
+WRITE8_HANDLER( m62_tileram_w );
+WRITE8_HANDLER( m62_textram_w );
+WRITE8_HANDLER( m62_flipscreen_w );
+WRITE8_HANDLER( m62_hscroll_low_w );
+WRITE8_HANDLER( m62_hscroll_high_w );
+WRITE8_HANDLER( m62_vscroll_low_w );
+WRITE8_HANDLER( m62_vscroll_high_w );
 extern data8_t *m62_tileram;
 extern data8_t *m62_textram;
 
 VIDEO_START( kungfum );
 VIDEO_UPDATE( kungfum );
-WRITE_HANDLER( kungfum_tileram_w );
+WRITE8_HANDLER( kungfum_tileram_w );
 
 VIDEO_START( ldrun );
 VIDEO_UPDATE( ldrun );
@@ -85,17 +85,17 @@ VIDEO_UPDATE( ldrun4 );
 VIDEO_START( lotlot );
 VIDEO_UPDATE( lotlot );
 
-WRITE_HANDLER( kidniki_text_vscroll_low_w );
-WRITE_HANDLER( kidniki_text_vscroll_high_w );
-WRITE_HANDLER( kidniki_background_bank_w );
+WRITE8_HANDLER( kidniki_text_vscroll_low_w );
+WRITE8_HANDLER( kidniki_text_vscroll_high_w );
+WRITE8_HANDLER( kidniki_background_bank_w );
 VIDEO_START( kidniki );
 VIDEO_UPDATE( kidniki );
 
-WRITE_HANDLER( spelunkr_palbank_w );
+WRITE8_HANDLER( spelunkr_palbank_w );
 VIDEO_START( spelunkr );
 VIDEO_UPDATE( spelunkr );
 
-WRITE_HANDLER( spelunk2_gfxport_w );
+WRITE8_HANDLER( spelunk2_gfxport_w );
 VIDEO_START( spelunk2 );
 VIDEO_UPDATE( spelunk2 );
 
@@ -104,24 +104,8 @@ VIDEO_UPDATE( youjyudn );
 
 VIDEO_START( horizon );
 VIDEO_UPDATE( horizon );
-WRITE_HANDLER( horizon_scrollram_w );
+WRITE8_HANDLER( horizon_scrollram_w );
 extern data8_t *horizon_scrollram;
-
-static int bankaddress;
-static int bankaddress2;
-
-static void set_m64_bank(void)
-{
-	unsigned char *RAM = memory_region(REGION_CPU1);
-	cpu_setbank(1,&RAM[bankaddress]);
-}
-
-static void set_m64_bank2(void)
-{
-	unsigned char *RAM = memory_region(REGION_CPU1);
-	cpu_setbank(1,&RAM[bankaddress]);
-	cpu_setbank(2,&RAM[bankaddress2]);
-}
 
 
 /* Lode Runner 2 seems to have a simple protection on the bank switching */
@@ -133,23 +117,20 @@ static void set_m64_bank2(void)
 /* service mode to test the ROMs. */
 static int ldrun2_bankswap;
 
-READ_HANDLER( ldrun2_bankswitch_r )
+READ8_HANDLER( ldrun2_bankswitch_r )
 {
 	if (ldrun2_bankswap)
 	{
-		unsigned char *RAM = memory_region(REGION_CPU1);
-
-
 		ldrun2_bankswap--;
 
 		/* swap to bank #1 on second read */
 		if (ldrun2_bankswap == 0)
-			cpu_setbank(1,&RAM[0x12000]);
+			memory_set_bank(1, 1);
 	}
 	return 0;
 }
 
-WRITE_HANDLER( ldrun2_bankswitch_w )
+WRITE8_HANDLER( ldrun2_bankswitch_w )
 {
 	static int bankcontrol[2];
 	int banks[30] =
@@ -168,8 +149,7 @@ WRITE_HANDLER( ldrun2_bankswitch_w )
 log_cb(RETRO_LOG_DEBUG, LOGPRE "unknown bank select %02x\n",data);
 			return;
 		}
-		bankaddress = 0x10000 + (banks[data-1] * 0x2000);
-		set_m64_bank();
+		memory_set_bank(1, banks[data-1]);
 	}
 	else
 	{
@@ -184,319 +164,273 @@ log_cb(RETRO_LOG_DEBUG, LOGPRE "unknown bank select %02x\n",data);
 /* Lode Runner 3 has, it seems, a poor man's protection consisting of a PAL */
 /* (I think; it's included in the ROM set) which is read at certain times, */
 /* and the game crashes if ti doesn't match the expected values. */
-READ_HANDLER( ldrun3_prot_5_r )
+READ8_HANDLER( ldrun3_prot_5_r )
 {
 	return 5;
 }
 
-READ_HANDLER( ldrun3_prot_7_r )
+READ8_HANDLER( ldrun3_prot_7_r )
 {
 	return 7;
 }
 
 
-WRITE_HANDLER( ldrun4_bankswitch_w )
+WRITE8_HANDLER( ldrun4_bankswitch_w )
 {
-	bankaddress = 0x10000 + ((data & 0x01) * 0x4000);
-	set_m64_bank();
+	memory_set_bank(1, data & 0x01);
 }
 
-static WRITE_HANDLER( kidniki_bankswitch_w )
+static WRITE8_HANDLER( kidniki_bankswitch_w )
 {
-	bankaddress = 0x10000 + (data & 0x0f) * 0x2000;
-	set_m64_bank();
+	memory_set_bank(1, data & 0x0f);
 }
 
 #define battroad_bankswitch_w kidniki_bankswitch_w
 
-static WRITE_HANDLER( spelunkr_bankswitch_w )
+static WRITE8_HANDLER( spelunkr_bankswitch_w )
 {
-	bankaddress = 0x10000 + (data & 0x03) * 0x2000;
-	set_m64_bank();
+	memory_set_bank(1, data & 0x03);
 }
 
-WRITE_HANDLER( spelunk2_bankswitch_w )
+WRITE8_HANDLER( spelunk2_bankswitch_w )
 {
-	bankaddress = 0x20000 + 0x1000 * ((data & 0xc0)>>6);
-	bankaddress2 = 0x10000 + 0x0400 *  (data & 0x3c);
-	set_m64_bank2();
+	memory_set_bank(1, (data & 0xc0) >> 6);
+	memory_set_bank(2, (data & 0x3c) >> 2);
 }
 
-static WRITE_HANDLER( youjyudn_bankswitch_w )
+static WRITE8_HANDLER( youjyudn_bankswitch_w )
 {
-	bankaddress = 0x10000 + (data & 0x01) * 0x4000;
-	set_m64_bank();
+	memory_set_bank(1, data & 0x01);
 }
 
 
-static MEMORY_READ_START( kungfum_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0xd000, 0xefff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( kungfum_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0xa000, 0xa000, m62_hscroll_low_w },
-	{ 0xb000, 0xb000, m62_hscroll_high_w },
-	{ 0xc000, 0xc0ff, MWA_RAM, &spriteram, &spriteram_size },
+static ADDRESS_MAP_START( kungfum_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xa000, 0xa000) AM_WRITE(m62_hscroll_low_w)
+	AM_RANGE(0xb000, 0xb000) AM_WRITE(m62_hscroll_high_w)
+	AM_RANGE(0xc000, 0xc0ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xd000, 0xefff) AM_READ(MRA8_RAM)
 	/* Kung Fu Master is the only game in this driver to have separated (but */
 	/* contiguous) videoram and colorram. They are interleaved in all the others. */
-	{ 0xd000, 0xdfff, kungfum_tileram_w, &m62_tileram },
-	{ 0xe000, 0xefff, MWA_RAM },
-MEMORY_END
+	AM_RANGE(0xd000, 0xdfff) AM_WRITE(kungfum_tileram_w) AM_BASE(&m62_tileram)
+	AM_RANGE(0xe000, 0xefff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static PORT_READ_START( kungfum_readport )
-	{ 0x00, 0x00, input_port_0_r },   /* coin */
-	{ 0x01, 0x01, input_port_1_r },   /* player 1 control */
-	{ 0x02, 0x02, input_port_2_r },   /* player 2 control */
-	{ 0x03, 0x03, input_port_3_r },   /* DSW 1 */
-	{ 0x04, 0x04, input_port_4_r },   /* DSW 2 */
-PORT_END
-
-static PORT_WRITE_START( kungfum_writeport )
-	{ 0x00, 0x00, irem_sound_cmd_w },
-	{ 0x01, 0x01, m62_flipscreen_w },	/* + coin counters */
-PORT_END
+static ADDRESS_MAP_START( kungfum_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READWRITE(input_port_0_r, irem_sound_cmd_w)	/* coin */
+	AM_RANGE(0x01, 0x01) AM_READWRITE(input_port_1_r, m62_flipscreen_w)	/* player 1 control */ /* + coin counters */
+	AM_RANGE(0x02, 0x02) AM_READ(input_port_2_r)   /* player 2 control */
+	AM_RANGE(0x03, 0x03) AM_READ(input_port_3_r)   /* DSW 1 */
+	AM_RANGE(0x04, 0x04) AM_READ(input_port_4_r)   /* DSW 2 */
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( battroad_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0xa000, 0xbfff, MRA_BANK1 },
-	{ 0xc800, 0xefff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( battroad_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0xa000, 0xbfff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0xc000, 0xc0ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xc800, 0xefff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xc800, 0xcfff) AM_WRITE(m62_textram_w) AM_BASE(&m62_textram)
+	AM_RANGE(0xd000, 0xdfff) AM_WRITE(m62_tileram_w) AM_BASE(&m62_tileram)
+	AM_RANGE(0xe000, 0xefff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( battroad_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xc0ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0xc800, 0xcfff, m62_textram_w, &m62_textram },
-	{ 0xd000, 0xdfff, m62_tileram_w, &m62_tileram },
-	{ 0xe000, 0xefff, MWA_RAM },
-MEMORY_END
-
-static PORT_WRITE_START( battroad_writeport )
-	{ 0x00, 0x00, irem_sound_cmd_w },
-	{ 0x01, 0x01, m62_flipscreen_w },	/* + coin counters */
-	{ 0x80, 0x80, m62_vscroll_low_w },
-	{ 0x81, 0x81, m62_hscroll_high_w },
-	{ 0x82, 0x82, m62_hscroll_low_w },
-	{ 0x83, 0x83, battroad_bankswitch_w },
-PORT_END
-
-
-static MEMORY_READ_START( ldrun_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0xd000, 0xefff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( ldrun_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0xc000, 0xc0ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0xd000, 0xdfff, m62_tileram_w, &m62_tileram },
-	{ 0xe000, 0xefff, MWA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( battroad_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READWRITE(input_port_0_r, irem_sound_cmd_w)	/* coin */
+	AM_RANGE(0x01, 0x01) AM_READWRITE(input_port_1_r, m62_flipscreen_w)	/* player 1 control */ /* + coin counters */
+	AM_RANGE(0x02, 0x02) AM_READ(input_port_2_r)   /* player 2 control */
+	AM_RANGE(0x03, 0x03) AM_READ(input_port_3_r)   /* DSW 1 */
+	AM_RANGE(0x04, 0x04) AM_READ(input_port_4_r)   /* DSW 2 */
+	AM_RANGE(0x80, 0x80) AM_WRITE(m62_vscroll_low_w)
+	AM_RANGE(0x81, 0x81) AM_WRITE(m62_hscroll_high_w)
+	AM_RANGE(0x82, 0x82) AM_WRITE(m62_hscroll_low_w)
+	AM_RANGE(0x83, 0x83) AM_WRITE(battroad_bankswitch_w)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( ldrun2_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x9fff, MRA_BANK1 },
-	{ 0xd000, 0xefff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( ldrun2_writemem )
-	{ 0x0000, 0x9fff, MWA_ROM },
-	{ 0xc000, 0xc0ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0xd000, 0xdfff, m62_tileram_w, &m62_tileram },
-	{ 0xe000, 0xefff, MWA_RAM },
-MEMORY_END
-
-static PORT_READ_START( ldrun2_readport )
-	{ 0x00, 0x00, input_port_0_r },   /* coin */
-	{ 0x01, 0x01, input_port_1_r },   /* player 1 control */
-	{ 0x02, 0x02, input_port_2_r },   /* player 2 control */
-	{ 0x03, 0x03, input_port_3_r },   /* DSW 1 */
-	{ 0x04, 0x04, input_port_4_r },   /* DSW 2 */
-	{ 0x80, 0x80, ldrun2_bankswitch_r },
-PORT_END
-
-static PORT_WRITE_START( ldrun2_writeport )
-	{ 0x00, 0x00, irem_sound_cmd_w },
-	{ 0x01, 0x01, m62_flipscreen_w },	/* + coin counters */
-	{ 0x80, 0x81, ldrun2_bankswitch_w },
-PORT_END
+static ADDRESS_MAP_START( ldrun_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xc0ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xd000, 0xefff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xd000, 0xdfff) AM_WRITE(m62_tileram_w) AM_BASE(&m62_tileram)
+	AM_RANGE(0xe000, 0xefff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( ldrun3_readmem )
-	{ 0x0000, 0xbfff, MRA_ROM },
-	{ 0xc800, 0xc800, ldrun3_prot_5_r },
-	{ 0xcc00, 0xcc00, ldrun3_prot_7_r },
-	{ 0xcfff, 0xcfff, ldrun3_prot_7_r },
-	{ 0xd000, 0xefff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( ldrun2_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0x9fff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0x9fff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0xc000, 0xc0ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xd000, 0xefff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xd000, 0xdfff) AM_WRITE(m62_tileram_w) AM_BASE(&m62_tileram)
+	AM_RANGE(0xe000, 0xefff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( ldrun3_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xc0ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0xd000, 0xdfff, m62_tileram_w, &m62_tileram },
-	{ 0xe000, 0xefff, MWA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( ldrun2_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READWRITE(input_port_0_r, irem_sound_cmd_w)	/* coin */
+	AM_RANGE(0x01, 0x01) AM_READWRITE(input_port_1_r, m62_flipscreen_w)	/* player 1 control */ /* + coin counters */
+	AM_RANGE(0x02, 0x02) AM_READ(input_port_2_r)   /* player 2 control */
+	AM_RANGE(0x03, 0x03) AM_READ(input_port_3_r)   /* DSW 1 */
+	AM_RANGE(0x04, 0x04) AM_READ(input_port_4_r)   /* DSW 2 */
+	AM_RANGE(0x80, 0x80) AM_READ(ldrun2_bankswitch_r)
+	AM_RANGE(0x80, 0x81) AM_WRITE(ldrun2_bankswitch_w)
+ADDRESS_MAP_END
 
-static PORT_WRITE_START( ldrun3_writeport )
-	{ 0x00, 0x00, irem_sound_cmd_w },
-	{ 0x01, 0x01, m62_flipscreen_w },	/* + coin counters */
-	{ 0x80, 0x80, m62_vscroll_low_w },
+
+static ADDRESS_MAP_START( ldrun3_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xc0ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xc800, 0xc800) AM_READ(ldrun3_prot_5_r)
+	AM_RANGE(0xcc00, 0xcc00) AM_READ(ldrun3_prot_7_r)
+	AM_RANGE(0xcfff, 0xcfff) AM_READ(ldrun3_prot_7_r)
+	AM_RANGE(0xd000, 0xefff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xd000, 0xdfff) AM_WRITE(m62_tileram_w) AM_BASE(&m62_tileram)
+	AM_RANGE(0xe000, 0xefff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
+
+static ADDRESS_MAP_START( ldrun3_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READWRITE(input_port_0_r, irem_sound_cmd_w)	/* coin */
+	AM_RANGE(0x01, 0x01) AM_READWRITE(input_port_1_r, m62_flipscreen_w)	/* player 1 control */ /* + coin counters */
+	AM_RANGE(0x02, 0x02) AM_READ(input_port_2_r)   /* player 2 control */
+	AM_RANGE(0x03, 0x03) AM_READ(input_port_3_r)   /* DSW 1 */
+	AM_RANGE(0x04, 0x04) AM_READ(input_port_4_r)   /* DSW 2 */
+	AM_RANGE(0x80, 0x80) AM_WRITE(m62_vscroll_low_w)
 	/* 0x81 used too, don't know what for */
-PORT_END
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( ldrun4_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xd000, 0xefff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( ldrun4_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0xc000, 0xc0ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xc800, 0xc800) AM_WRITE(ldrun4_bankswitch_w)
+	AM_RANGE(0xd000, 0xefff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xd000, 0xdfff) AM_WRITE(m62_tileram_w) AM_BASE(&m62_tileram)
+	AM_RANGE(0xe000, 0xefff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( ldrun4_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xc0ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0xc800, 0xc800, ldrun4_bankswitch_w },
-	{ 0xd000, 0xdfff, m62_tileram_w, &m62_tileram },
-	{ 0xe000, 0xefff, MWA_RAM },
-MEMORY_END
-
-static PORT_WRITE_START( ldrun4_writeport )
-	{ 0x00, 0x00, irem_sound_cmd_w },
-	{ 0x01, 0x01, m62_flipscreen_w },	/* + coin counters */
-	{ 0x82, 0x82, m62_hscroll_high_w },
-	{ 0x83, 0x83, m62_hscroll_low_w },
-PORT_END
-
-
-static MEMORY_READ_START( lotlot_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0xa000, 0xafff, MRA_RAM },
-	{ 0xd000, 0xefff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( lotlot_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0xa000, 0xafff, m62_textram_w, &m62_textram },
-	{ 0xc000, 0xc0ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0xd000, 0xdfff, m62_tileram_w, &m62_tileram },
-	{ 0xe000, 0xefff, MWA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( ldrun4_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READWRITE(input_port_0_r, irem_sound_cmd_w)	/* coin */
+	AM_RANGE(0x01, 0x01) AM_READWRITE(input_port_1_r, m62_flipscreen_w)	/* player 1 control */ /* + coin counters */
+	AM_RANGE(0x02, 0x02) AM_READ(input_port_2_r)   /* player 2 control */
+	AM_RANGE(0x03, 0x03) AM_READ(input_port_3_r)   /* DSW 1 */
+	AM_RANGE(0x04, 0x04) AM_READ(input_port_4_r)   /* DSW 2 */
+	AM_RANGE(0x82, 0x82) AM_WRITE(m62_hscroll_high_w)
+	AM_RANGE(0x83, 0x83) AM_WRITE(m62_hscroll_low_w)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( kidniki_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x9fff, MRA_BANK1 },
-	{ 0xa000, 0xafff, MRA_RAM },
-	{ 0xd000, 0xefff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( kidniki_writemem )
-	{ 0x0000, 0x9fff, MWA_ROM },
-	{ 0xa000, 0xafff, m62_tileram_w, &m62_tileram },
-	{ 0xc000, 0xc0ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0xd000, 0xdfff, m62_textram_w, &m62_textram },
-	{ 0xe000, 0xefff, MWA_RAM },
-MEMORY_END
-
-static PORT_WRITE_START( kidniki_writeport )
-	{ 0x00, 0x00, irem_sound_cmd_w },
-	{ 0x01, 0x01, m62_flipscreen_w },	/* + coin counters */
-	{ 0x80, 0x80, m62_hscroll_low_w },
-	{ 0x81, 0x81, m62_hscroll_high_w },
-	{ 0x82, 0x82, kidniki_text_vscroll_low_w },
-	{ 0x83, 0x83, kidniki_text_vscroll_high_w },
-	{ 0x84, 0x84, kidniki_background_bank_w },
-	{ 0x85, 0x85, kidniki_bankswitch_w },
-PORT_END
+static ADDRESS_MAP_START( lotlot_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xa000, 0xafff) AM_READWRITE(MRA8_RAM, m62_textram_w) AM_BASE(&m62_textram)
+	AM_RANGE(0xc000, 0xc0ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xd000, 0xefff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xd000, 0xdfff) AM_WRITE(m62_tileram_w) AM_BASE(&m62_tileram)
+	AM_RANGE(0xe000, 0xefff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( spelunkr_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x9fff, MRA_BANK1 },
-	{ 0xa000, 0xbfff, MRA_RAM },
-	{ 0xc800, 0xcfff, MRA_RAM },
-	{ 0xe000, 0xefff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( kidniki_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0x9fff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0x9fff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0xa000, 0xafff) AM_READWRITE(MRA8_RAM, m62_tileram_w) AM_BASE(&m62_tileram)
+	AM_RANGE(0xc000, 0xc0ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xd000, 0xefff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xd000, 0xdfff) AM_WRITE(m62_textram_w) AM_BASE(&m62_textram)
+	AM_RANGE(0xe000, 0xefff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( spelunkr_writemem )
-	{ 0x0000, 0x9fff, MWA_ROM },
-	{ 0xa000, 0xbfff, m62_tileram_w, &m62_tileram },
-	{ 0xc000, 0xc0ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0xc800, 0xcfff, m62_textram_w, &m62_textram },
-	{ 0xd000, 0xd000, m62_vscroll_low_w },
-	{ 0xd001, 0xd001, m62_vscroll_high_w },
-	{ 0xd002, 0xd002, m62_hscroll_low_w },
-	{ 0xd003, 0xd003, m62_hscroll_high_w },
-	{ 0xd004, 0xd004, spelunkr_bankswitch_w },
-	{ 0xd005, 0xd005, spelunkr_palbank_w },
-	{ 0xe000, 0xefff, MWA_RAM },
-MEMORY_END
-
-
-static MEMORY_READ_START( spelunk2_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x8fff, MRA_BANK1 },
-	{ 0x9000, 0x9fff, MRA_BANK2 },
-	{ 0xa000, 0xbfff, MRA_RAM },
-	{ 0xc800, 0xcfff, MRA_RAM },
-	{ 0xe000, 0xefff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( spelunk2_writemem )
-	{ 0x0000, 0x9fff, MWA_ROM },
-	{ 0xa000, 0xbfff, m62_tileram_w, &m62_tileram },
-	{ 0xc000, 0xc0ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0xc800, 0xcfff, m62_textram_w, &m62_textram },
-	{ 0xd000, 0xd000, m62_vscroll_low_w },
-	{ 0xd001, 0xd001, m62_hscroll_low_w },
-	{ 0xd002, 0xd002, spelunk2_gfxport_w },
-	{ 0xd003, 0xd003, spelunk2_bankswitch_w },
-	{ 0xe000, 0xefff, MWA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( kidniki_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READWRITE(input_port_0_r, irem_sound_cmd_w)	/* coin */
+	AM_RANGE(0x01, 0x01) AM_READWRITE(input_port_1_r, m62_flipscreen_w)	/* player 1 control */ /* + coin counters */
+	AM_RANGE(0x02, 0x02) AM_READ(input_port_2_r)   /* player 2 control */
+	AM_RANGE(0x03, 0x03) AM_READ(input_port_3_r)   /* DSW 1 */
+	AM_RANGE(0x04, 0x04) AM_READ(input_port_4_r)   /* DSW 2 */
+	AM_RANGE(0x80, 0x80) AM_WRITE(m62_hscroll_low_w)
+	AM_RANGE(0x81, 0x81) AM_WRITE(m62_hscroll_high_w)
+	AM_RANGE(0x82, 0x82) AM_WRITE(kidniki_text_vscroll_low_w)
+	AM_RANGE(0x83, 0x83) AM_WRITE(kidniki_text_vscroll_high_w)
+	AM_RANGE(0x84, 0x84) AM_WRITE(kidniki_background_bank_w)
+	AM_RANGE(0x85, 0x85) AM_WRITE(kidniki_bankswitch_w)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( youjyudn_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xc800, 0xcfff, MRA_RAM },
-	{ 0xd000, 0xd7ff, MRA_RAM },
-	{ 0xe000, 0xefff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( youjyudn_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xc0ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0xc800, 0xcfff, m62_textram_w, &m62_textram },
-	{ 0xd000, 0xd7ff, m62_tileram_w, &m62_tileram },
-	{ 0xe000, 0xefff, MWA_RAM },
-MEMORY_END
-
-static PORT_WRITE_START( youjyudn_writeport )
-	{ 0x00, 0x00, irem_sound_cmd_w },
-	{ 0x01, 0x01, m62_flipscreen_w },	/* + coin counters */
-	{ 0x80, 0x80, m62_hscroll_high_w },
-	{ 0x81, 0x81, m62_hscroll_low_w },
-	{ 0x83, 0x83, youjyudn_bankswitch_w },
-PORT_END
+static ADDRESS_MAP_START( spelunkr_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0x9fff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0x9fff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0xa000, 0xbfff) AM_READWRITE(MRA8_RAM, m62_tileram_w) AM_BASE(&m62_tileram)
+	AM_RANGE(0xc000, 0xc0ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xc800, 0xcfff) AM_READWRITE(MRA8_RAM, m62_textram_w) AM_BASE(&m62_textram)
+	AM_RANGE(0xd000, 0xd000) AM_WRITE(m62_vscroll_low_w)
+	AM_RANGE(0xd001, 0xd001) AM_WRITE(m62_vscroll_high_w)
+	AM_RANGE(0xd002, 0xd002) AM_WRITE(m62_hscroll_low_w)
+	AM_RANGE(0xd003, 0xd003) AM_WRITE(m62_hscroll_high_w)
+	AM_RANGE(0xd004, 0xd004) AM_WRITE(spelunkr_bankswitch_w)
+	AM_RANGE(0xd005, 0xd005) AM_WRITE(spelunkr_palbank_w)
+	AM_RANGE(0xe000, 0xefff) AM_RAM
+	AM_RANGE(0xd006, 0xdfff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xf000, 0xffff) AM_ROM
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( horizon_readmem )
-	{ 0x0000, 0xbfff, MRA_ROM },
-	{ 0xc000, 0xc1ff, MRA_RAM },
-	{ 0xc800, 0xc83f, MRA_RAM },
-	{ 0xd000, 0xdfff, MRA_RAM },
-	{ 0xe000, 0xefff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( spelunk2_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0x9fff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0x8fff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0x9000, 0x9fff) AM_READ(MRA8_BANK2)
+	AM_RANGE(0xa000, 0xbfff) AM_READWRITE(MRA8_RAM, m62_tileram_w) AM_BASE(&m62_tileram)
+	AM_RANGE(0xc000, 0xc0ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xc800, 0xcfff) AM_READWRITE(MRA8_RAM, m62_textram_w) AM_BASE(&m62_textram)
+	AM_RANGE(0xd000, 0xd000) AM_WRITE(m62_vscroll_low_w)
+	AM_RANGE(0xd001, 0xd001) AM_WRITE(m62_hscroll_low_w)
+	AM_RANGE(0xd002, 0xd002) AM_WRITE(spelunk2_gfxport_w)
+	AM_RANGE(0xd003, 0xd003) AM_WRITE(spelunk2_bankswitch_w)
+	AM_RANGE(0xe000, 0xefff) AM_RAM
+	AM_RANGE(0xd004, 0xdfff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( horizon_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xc1ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0xc800, 0xc83f, horizon_scrollram_w, &horizon_scrollram },
-	{ 0xd000, 0xdfff, m62_tileram_w, &m62_tileram },
-	{ 0xe000, 0xefff, MWA_RAM },
-MEMORY_END
+
+static ADDRESS_MAP_START( youjyudn_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0xc000, 0xc0ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xc800, 0xcfff) AM_READWRITE(MRA8_RAM, m62_textram_w) AM_BASE(&m62_textram)
+	AM_RANGE(0xd000, 0xd7ff) AM_READWRITE(MRA8_RAM, m62_tileram_w) AM_BASE(&m62_tileram)
+	AM_RANGE(0xe000, 0xefff) AM_RAM
+ADDRESS_MAP_END
+
+static ADDRESS_MAP_START( youjyudn_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READWRITE(input_port_0_r, irem_sound_cmd_w)	/* coin */
+	AM_RANGE(0x01, 0x01) AM_READWRITE(input_port_1_r, m62_flipscreen_w)	/* player 1 control */ /* + coin counters */
+	AM_RANGE(0x02, 0x02) AM_READ(input_port_2_r)   /* player 2 control */
+	AM_RANGE(0x03, 0x03) AM_READ(input_port_3_r)   /* DSW 1 */
+	AM_RANGE(0x04, 0x04) AM_READ(input_port_4_r)   /* DSW 2 */
+	AM_RANGE(0x80, 0x80) AM_WRITE(m62_hscroll_high_w)
+	AM_RANGE(0x81, 0x81) AM_WRITE(m62_hscroll_low_w)
+	AM_RANGE(0x83, 0x83) AM_WRITE(youjyudn_bankswitch_w)
+ADDRESS_MAP_END
+
+
+static ADDRESS_MAP_START( horizon_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xc1ff) AM_RAM AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xc800, 0xc83f) AM_READWRITE(MRA8_RAM, horizon_scrollram_w) AM_BASE(&horizon_scrollram)
+	AM_RANGE(0xd000, 0xdfff) AM_READWRITE(MRA8_RAM, m62_tileram_w) AM_BASE(&m62_tileram)
+	AM_RANGE(0xe000, 0xefff) AM_RAM
+ADDRESS_MAP_END
 
 
 
@@ -1359,12 +1293,28 @@ static struct GfxDecodeInfo youjyudn_gfxdecodeinfo[] =
 	{ -1 } /* end of array */
 };
 
+static MACHINE_INIT( m62_2000 )
+{
+	memory_configure_bank(1, 0, (memory_region_length(REGION_CPU1) - 0x10000) / 0x2000, memory_region(REGION_CPU1) + 0x10000, 0x2000);
+}
+
+static MACHINE_INIT( m62_4000 )
+{
+	memory_configure_bank(1, 0, 2, memory_region(REGION_CPU1) + 0x10000, 0x4000);
+}
+
+static MACHINE_INIT( spelunk2 )
+{
+	memory_configure_bank(1, 0, 4, memory_region(REGION_CPU1) + 0x20000, 0x1000);
+	memory_configure_bank(2, 0, 16, memory_region(REGION_CPU1) + 0x10000, 0x1000);
+}
+
 static MACHINE_DRIVER_START( ldrun )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("main", Z80, 24000000/6)
-	MDRV_CPU_MEMORY(ldrun_readmem,ldrun_writemem)
-	MDRV_CPU_PORTS(kungfum_readport,kungfum_writeport)
+	MDRV_CPU_PROGRAM_MAP(ldrun_map, 0)
+	MDRV_CPU_IO_MAP(kungfum_portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(55)
@@ -1391,8 +1341,8 @@ static MACHINE_DRIVER_START( kungfum )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(ldrun)
 	MDRV_CPU_REPLACE("main", Z80, 18432000/6)
-	MDRV_CPU_MEMORY(kungfum_readmem,kungfum_writemem)
-	MDRV_CPU_PORTS(kungfum_readport,kungfum_writeport)
+	MDRV_CPU_PROGRAM_MAP(kungfum_map, 0)
+	MDRV_CPU_IO_MAP(kungfum_portmap, 0)
 
 	/* video hardware */
 	MDRV_VISIBLE_AREA((64*8-256)/2, 64*8-(64*8-256)/2-1, 0*8, 32*8-1)
@@ -1406,9 +1356,10 @@ static MACHINE_DRIVER_START( battroad )
 
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(ldrun)
+	MDRV_MACHINE_INIT(m62_2000)
 	MDRV_CPU_REPLACE("main", Z80, 18432000/6)
-	MDRV_CPU_MEMORY(battroad_readmem,battroad_writemem)
-	MDRV_CPU_PORTS(kungfum_readport,battroad_writeport)
+	MDRV_CPU_PROGRAM_MAP(battroad_map, 0)
+	MDRV_CPU_IO_MAP(battroad_portmap, 0)
 
 	/* video hardware */
 	MDRV_VISIBLE_AREA((64*8-256)/2, 64*8-(64*8-256)/2-1, 0*8, 32*8-1)
@@ -1425,9 +1376,10 @@ static MACHINE_DRIVER_START( ldrun2 )
 
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(ldrun)
+	MDRV_MACHINE_INIT(m62_2000)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(ldrun2_readmem,ldrun2_writemem)
-	MDRV_CPU_PORTS(ldrun2_readport,ldrun2_writeport)
+	MDRV_CPU_PROGRAM_MAP(ldrun2_map, 0)
+	MDRV_CPU_IO_MAP(ldrun2_portmap, 0)
 MACHINE_DRIVER_END
 
 
@@ -1436,8 +1388,8 @@ static MACHINE_DRIVER_START( ldrun3 )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(ldrun)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(ldrun3_readmem,ldrun3_writemem)
-	MDRV_CPU_PORTS(kungfum_readport,ldrun3_writeport)
+	MDRV_CPU_PROGRAM_MAP(ldrun3_map, 0)
+	MDRV_CPU_IO_MAP(ldrun3_portmap, 0)
 
 	/* video hardware */
 	MDRV_GFXDECODE(ldrun3_gfxdecodeinfo)
@@ -1451,9 +1403,10 @@ static MACHINE_DRIVER_START( ldrun4 )
 
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(ldrun)
+	MDRV_MACHINE_INIT(m62_4000)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(ldrun4_readmem,ldrun4_writemem)
-	MDRV_CPU_PORTS(kungfum_readport,ldrun4_writeport)
+	MDRV_CPU_PROGRAM_MAP(ldrun4_map, 0)
+	MDRV_CPU_IO_MAP(ldrun4_portmap, 0)
 
 	/* video hardware */
 	MDRV_GFXDECODE(ldrun3_gfxdecodeinfo)
@@ -1470,7 +1423,7 @@ static MACHINE_DRIVER_START( lotlot )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(ldrun)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(lotlot_readmem,lotlot_writemem)
+	MDRV_CPU_PROGRAM_MAP(lotlot_map, 0)
 
 	/* video hardware */
 	MDRV_GFXDECODE(lotlot_gfxdecodeinfo)
@@ -1485,9 +1438,10 @@ static MACHINE_DRIVER_START( kidniki )
 
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(ldrun)
+	MDRV_MACHINE_INIT(m62_2000)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(kidniki_readmem,kidniki_writemem)
-	MDRV_CPU_PORTS(kungfum_readport,kidniki_writeport)
+	MDRV_CPU_PROGRAM_MAP(kidniki_map, 0)
+	MDRV_CPU_IO_MAP(kidniki_portmap, 0)
 
 	/* video hardware */
 	MDRV_GFXDECODE(kidniki_gfxdecodeinfo)
@@ -1504,8 +1458,9 @@ static MACHINE_DRIVER_START( spelunkr )
 
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(ldrun)
+	MDRV_MACHINE_INIT(m62_2000)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(spelunkr_readmem,spelunkr_writemem)
+	MDRV_CPU_PROGRAM_MAP(spelunkr_map, 0)
 
 	/* video hardware */
 	MDRV_GFXDECODE(spelunkr_gfxdecodeinfo)
@@ -1522,8 +1477,9 @@ static MACHINE_DRIVER_START( spelunk2 )
 
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(ldrun)
+	MDRV_MACHINE_INIT(spelunk2)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(spelunk2_readmem,spelunk2_writemem)
+	MDRV_CPU_PROGRAM_MAP(spelunk2_map, 0)
 
 	/* video hardware */
 	MDRV_GFXDECODE(spelunk2_gfxdecodeinfo)
@@ -1542,9 +1498,10 @@ static MACHINE_DRIVER_START( youjyudn )
 
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(ldrun)
+	MDRV_MACHINE_INIT(m62_4000)
 	MDRV_CPU_REPLACE("main", Z80, 18432000/6)
-	MDRV_CPU_MEMORY(youjyudn_readmem,youjyudn_writemem)
-	MDRV_CPU_PORTS(kungfum_readport,youjyudn_writeport)
+	MDRV_CPU_PROGRAM_MAP(youjyudn_map, 0)
+	MDRV_CPU_IO_MAP(youjyudn_portmap, 0)
 
 	/* video hardware */
 	MDRV_VISIBLE_AREA((64*8-256)/2, 64*8-(64*8-256)/2-1, 0*8, 32*8-1)
@@ -1560,7 +1517,7 @@ static MACHINE_DRIVER_START( horizon )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(ldrun)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(horizon_readmem,horizon_writemem)
+	MDRV_CPU_PROGRAM_MAP(horizon_map, 0)
 
 	/* video hardware */
 	MDRV_VISIBLE_AREA((64*8-256)/2, 64*8-(64*8-256)/2-1, 0*8, 32*8-1)
@@ -2460,15 +2417,10 @@ ROM_END
 
 static void init_m62(void)
 {
-	state_save_register_int("main", 0, "bankaddress", &bankaddress);
-	state_save_register_func_postload(set_m64_bank);
 }
 
 static void init_spelunk2(void)
 {
-	state_save_register_int("main", 0, "bankaddress", &bankaddress);
-	state_save_register_int("main", 0, "bankaddress2", &bankaddress2);
-	state_save_register_func_postload(set_m64_bank2);
 }
 
 static DRIVER_INIT( kidniki )

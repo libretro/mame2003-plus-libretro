@@ -16,6 +16,10 @@ void state_save_register_UINT16(const char *module, int instance,
 								const char *name, UINT16 *val, unsigned size);
 void state_save_register_INT16 (const char *module, int instance,
 								const char *name, INT16 *val, unsigned size);
+void state_save_register_UINT64(const char *module, int instance,
+								const char *name, UINT64 *val, unsigned size);
+void state_save_register_INT64 (const char *module, int instance,
+								const char *name, INT64 *val, unsigned size);
 void state_save_register_UINT32(const char *module, int instance,
 								const char *name, UINT32 *val, unsigned size);
 void state_save_register_INT32 (const char *module, int instance,
@@ -26,6 +30,9 @@ void state_save_register_float (const char *module, int instance,
 								const char *name, float *val, unsigned size);
 void state_save_register_int   (const char *module, int instance,
 								const char *name, int *val);
+struct mame_bitmap;
+void state_save_register_bitmap(const char *module, int instance,
+								const char *name, struct mame_bitmap *bitmap);
 
 
 void state_save_register_func_presave(void (*func)(void));

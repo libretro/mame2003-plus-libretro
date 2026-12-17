@@ -37,39 +37,22 @@
  *
  *************************************/
 
-static MEMORY_READ16_START( readmem )
-	{ TOBYTE(0x00000000), TOBYTE(0x003fffff), midtunit_vram_r },
-	{ TOBYTE(0x01000000), TOBYTE(0x013fffff), MRA16_RAM },
-	{ TOBYTE(0x01400000), TOBYTE(0x0145ffff), midwunit_cmos_r },
-	{ TOBYTE(0x01600000), TOBYTE(0x0160001f), midwunit_security_r },
-	{ TOBYTE(0x01680000), TOBYTE(0x0168001f), midwunit_sound_r },
-	{ TOBYTE(0x01800000), TOBYTE(0x0187ffff), midwunit_io_r },
-	{ TOBYTE(0x01880000), TOBYTE(0x018fffff), MRA16_RAM },
-	{ TOBYTE(0x01a00000), TOBYTE(0x01a000ff), midtunit_dma_r },
-	{ TOBYTE(0x01a80000), TOBYTE(0x01a800ff), midtunit_dma_r },
-	{ TOBYTE(0x01b00000), TOBYTE(0x01b0001f), midwunit_control_r },
-	{ TOBYTE(0x02000000), TOBYTE(0x06ffffff), midwunit_gfxrom_r },
-	{ TOBYTE(0xc0000000), TOBYTE(0xc00001ff), tms34010_io_register_r },
-	{ TOBYTE(0xff800000), TOBYTE(0xffffffff), MRA16_RAM },
-MEMORY_END
-
-
-static MEMORY_WRITE16_START( writemem )
-	{ TOBYTE(0x00000000), TOBYTE(0x003fffff), midtunit_vram_w },
-	{ TOBYTE(0x01000000), TOBYTE(0x013fffff), MWA16_RAM, &midyunit_scratch_ram },
-	{ TOBYTE(0x01400000), TOBYTE(0x0145ffff), midwunit_cmos_w, (data16_t **)&generic_nvram, &generic_nvram_size },
-	{ TOBYTE(0x01480000), TOBYTE(0x014fffff), midwunit_cmos_enable_w },
-	{ TOBYTE(0x01600000), TOBYTE(0x0160001f), midwunit_security_w },
-	{ TOBYTE(0x01680000), TOBYTE(0x0168001f), midwunit_sound_w },
-	{ TOBYTE(0x01800000), TOBYTE(0x0187ffff), midwunit_io_w },
-	{ TOBYTE(0x01880000), TOBYTE(0x018fffff), midtunit_paletteram_w, &paletteram16 },
-	{ TOBYTE(0x01a00000), TOBYTE(0x01a000ff), midtunit_dma_w },
-	{ TOBYTE(0x01a80000), TOBYTE(0x01a800ff), midtunit_dma_w },
-	{ TOBYTE(0x01b00000), TOBYTE(0x01b0001f), midwunit_control_w },
-	{ TOBYTE(0x02000000), TOBYTE(0x06ffffff), MWA16_ROM, (data16_t **)&midwunit_decode_memory },
-	{ TOBYTE(0xc0000000), TOBYTE(0xc00001ff), tms34010_io_register_w },
-	{ TOBYTE(0xff800000), TOBYTE(0xffffffff), MWA16_ROM, &midyunit_code_rom },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x00000000, 0x003fffff) AM_READWRITE(midtunit_vram_r, midtunit_vram_w)
+	AM_RANGE(0x01000000, 0x013fffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&midyunit_scratch_ram)
+	AM_RANGE(0x01400000, 0x0145ffff) AM_READWRITE(midwunit_cmos_r, midwunit_cmos_w) AM_BASE((data16_t **)&generic_nvram) AM_SIZE(&generic_nvram_size)
+	AM_RANGE(0x01480000, 0x014fffff) AM_WRITE(midwunit_cmos_enable_w)
+	AM_RANGE(0x01600000, 0x0160001f) AM_READWRITE(midwunit_security_r, midwunit_security_w)
+	AM_RANGE(0x01680000, 0x0168001f) AM_READWRITE(midwunit_sound_r, midwunit_sound_w)
+	AM_RANGE(0x01800000, 0x0187ffff) AM_READWRITE(midwunit_io_r, midwunit_io_w)
+	AM_RANGE(0x01880000, 0x018fffff) AM_READWRITE(MRA16_RAM, midtunit_paletteram_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x01a00000, 0x01a000ff) AM_READWRITE(midtunit_dma_r, midtunit_dma_w)
+	AM_RANGE(0x01a80000, 0x01a800ff) AM_READWRITE(midtunit_dma_r, midtunit_dma_w)
+	AM_RANGE(0x01b00000, 0x01b0001f) AM_READWRITE(midwunit_control_r, midwunit_control_w)
+	AM_RANGE(0x02000000, 0x06ffffff) AM_READWRITE(midwunit_gfxrom_r, MWA16_ROM) AM_BASE((data16_t **)&midwunit_decode_memory)
+	AM_RANGE(0xc0000000, 0xc00001ff) AM_READWRITE(tms34010_io_register_r, tms34010_io_register_w)
+	AM_RANGE(0xff800000, 0xffffffff) AM_READWRITE(MRA16_RAM, MWA16_ROM) AM_BASE(&midyunit_code_rom)
+ADDRESS_MAP_END
 
 
 
@@ -601,7 +584,7 @@ static MACHINE_DRIVER_START( wunit )
 
 	MDRV_CPU_ADD(TMS34010, 50000000/TMS34010_CLOCK_DIVIDER)
 	MDRV_CPU_CONFIG(cpu_config)
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 
 	MDRV_FRAMES_PER_SECOND(MKLA5_FPS)
 	MDRV_VBLANK_DURATION((1000000 * (288 - 254)) / (MKLA5_FPS * 288))

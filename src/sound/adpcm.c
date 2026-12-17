@@ -224,7 +224,7 @@ static void adpcm_update(int num, INT16 *buffer, int length)
 
 	/* compute how many new samples we need */
 	final_pos = voice->source_pos + length * voice->source_step;
-	new_samples = (final_pos + FRAC_ONE - 1) >> FRAC_BITS;
+	new_samples = (final_pos >> FRAC_BITS) + 1;
 	if (new_samples > MAX_SAMPLE_CHUNK)
 		new_samples = MAX_SAMPLE_CHUNK;
 
@@ -889,17 +889,17 @@ static void OKIM6295_data_w(int num, int data)
 
 ***********************************************************************************************/
 
-READ_HANDLER( OKIM6295_status_0_r )
+READ8_HANDLER( OKIM6295_status_0_r )
 {
 	return OKIM6295_status_r(0);
 }
 
-READ_HANDLER( OKIM6295_status_1_r )
+READ8_HANDLER( OKIM6295_status_1_r )
 {
 	return OKIM6295_status_r(1);
 }
 
-READ_HANDLER( OKIM6295_status_2_r )
+READ8_HANDLER( OKIM6295_status_2_r )
 {
 	return OKIM6295_status_r(2);
 }
@@ -943,17 +943,17 @@ READ16_HANDLER( OKIM6295_status_2_msb_r )
 
 ***********************************************************************************************/
 
-WRITE_HANDLER( OKIM6295_data_0_w )
+WRITE8_HANDLER( OKIM6295_data_0_w )
 {
 	OKIM6295_data_w(0, data);
 }
 
-WRITE_HANDLER( OKIM6295_data_1_w )
+WRITE8_HANDLER( OKIM6295_data_1_w )
 {
 	OKIM6295_data_w(1, data);
 }
 
-WRITE_HANDLER( OKIM6295_data_2_w )
+WRITE8_HANDLER( OKIM6295_data_2_w )
 {
 	OKIM6295_data_w(2, data);
 }

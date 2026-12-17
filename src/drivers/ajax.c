@@ -15,15 +15,15 @@ TO DO:
 
 extern unsigned char *ajax_sharedram;
 
-static WRITE_HANDLER( k007232_extvol_w );
-static WRITE_HANDLER( sound_bank_w );
+static WRITE8_HANDLER( k007232_extvol_w );
+static WRITE8_HANDLER( sound_bank_w );
 
 /* from machine/ajax.c */
-WRITE_HANDLER( ajax_bankswitch_2_w );
-READ_HANDLER( ajax_sharedram_r );
-WRITE_HANDLER( ajax_sharedram_w );
-READ_HANDLER( ajax_ls138_f10_r );
-WRITE_HANDLER( ajax_ls138_f10_w );
+WRITE8_HANDLER( ajax_bankswitch_2_w );
+READ8_HANDLER( ajax_sharedram_r );
+WRITE8_HANDLER( ajax_sharedram_w );
+READ8_HANDLER( ajax_ls138_f10_r );
+WRITE8_HANDLER( ajax_ls138_f10_w );
 MACHINE_INIT( ajax );
 INTERRUPT_GEN( ajax_interrupt );
 
@@ -33,67 +33,40 @@ VIDEO_UPDATE( ajax );
 
 /****************************************************************************/
 
-static MEMORY_READ_START( ajax_readmem )
-	{ 0x0000, 0x01c0, ajax_ls138_f10_r },			/* inputs + DIPSW */
-	{ 0x0800, 0x0807, K051937_r },					/* sprite control registers */
-	{ 0x0c00, 0x0fff, K051960_r },					/* sprite RAM 2128SL at J7 */
-	{ 0x1000, 0x1fff, MRA_RAM },		/* palette */
-	{ 0x2000, 0x3fff, ajax_sharedram_r },			/* shared RAM with the 6809 */
-	{ 0x4000, 0x5fff, MRA_RAM },					/* RAM 6264L at K10*/
-	{ 0x6000, 0x7fff, MRA_BANK2 },					/* banked ROM */
-	{ 0x8000, 0xffff, MRA_ROM },					/* ROM N11 */
-MEMORY_END
+static ADDRESS_MAP_START( ajax_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x01c0) AM_READWRITE(ajax_ls138_f10_r, ajax_ls138_f10_w)	/* inputs + DIPSW */ /* bankswitch + sound command + FIRQ command */
+	AM_RANGE(0x0800, 0x0807) AM_READWRITE(K051937_r, K051937_w)	/* sprite control registers */
+	AM_RANGE(0x0c00, 0x0fff) AM_READWRITE(K051960_r, K051960_w)	/* sprite RAM 2128SL at J7 */
+	AM_RANGE(0x1000, 0x1fff) AM_READWRITE(MRA8_RAM, paletteram_xBBBBBGGGGGRRRRR_swap_w) AM_BASE(&paletteram)	/* palette */
+	AM_RANGE(0x2000, 0x3fff) AM_READWRITE(ajax_sharedram_r, ajax_sharedram_w)	/* shared RAM with the 6809 */
+	AM_RANGE(0x4000, 0x5fff) AM_RAM	/* RAM 6264L at K10*/ /* RAM 6264L at K10 */
+	AM_RANGE(0x6000, 0x7fff) AM_READWRITE(MRA8_BANK2, MWA8_ROM)	/* banked ROM */
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* ROM N11 */
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( ajax_writemem )
-	{ 0x0000, 0x01c0, ajax_ls138_f10_w },			/* bankswitch + sound command + FIRQ command */
-	{ 0x0800, 0x0807, K051937_w },					/* sprite control registers */
-	{ 0x0c00, 0x0fff, K051960_w },					/* sprite RAM 2128SL at J7 */
-	{ 0x1000, 0x1fff, paletteram_xBBBBBGGGGGRRRRR_swap_w, &paletteram },/* palette */
-	{ 0x2000, 0x3fff, ajax_sharedram_w },			/* shared RAM with the 6809 */
-	{ 0x4000, 0x5fff, MWA_RAM },					/* RAM 6264L at K10 */
-	{ 0x6000, 0x7fff, MWA_ROM },					/* banked ROM */
-	{ 0x8000, 0xffff, MWA_ROM },					/* ROM N11 */
-MEMORY_END
+static ADDRESS_MAP_START( ajax_map_2, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x07ff) AM_READWRITE(K051316_0_r, K051316_0_w)	/* 051316 zoom/rotation layer */
+	AM_RANGE(0x0800, 0x080f) AM_WRITE(K051316_ctrl_0_w)		/* 051316 control registers */
+	AM_RANGE(0x1000, 0x17ff) AM_READ(K051316_rom_0_r)	/* 051316 (ROM test) */
+	AM_RANGE(0x1800, 0x1800) AM_WRITE(ajax_bankswitch_2_w)	/* bankswitch control */
+	AM_RANGE(0x2000, 0x3fff) AM_READWRITE(ajax_sharedram_r, ajax_sharedram_w) AM_BASE(&ajax_sharedram)	/* shared RAM with the 052001 */
+	AM_RANGE(0x4000, 0x7fff) AM_READWRITE(K052109_r, K052109_w)	/* video RAM + color RAM + video registers */
+	AM_RANGE(0x8000, 0x9fff) AM_READWRITE(MRA8_BANK1, MWA8_ROM)	/* banked ROM */
+	AM_RANGE(0xa000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* ROM I16 */
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( ajax_readmem_2 )
-	{ 0x0000, 0x07ff, K051316_0_r },		/* 051316 zoom/rotation layer */
-	{ 0x1000, 0x17ff, K051316_rom_0_r },	/* 051316 (ROM test) */
-	{ 0x2000, 0x3fff, ajax_sharedram_r },	/* shared RAM with the 052001 */
-	{ 0x4000, 0x7fff, K052109_r },			/* video RAM + color RAM + video registers */
-	{ 0x8000, 0x9fff, MRA_BANK1 },			/* banked ROM */
-	{ 0xa000, 0xffff, MRA_ROM },			/* ROM I16 */
-MEMORY_END
-
-static MEMORY_WRITE_START( ajax_writemem_2 )
-	{ 0x0000, 0x07ff, K051316_0_w },			/* 051316 zoom/rotation layer */
-	{ 0x0800, 0x080f, K051316_ctrl_0_w },		/* 051316 control registers */
-	{ 0x1800, 0x1800, ajax_bankswitch_2_w },	/* bankswitch control */
-	{ 0x2000, 0x3fff, ajax_sharedram_w, &ajax_sharedram },/* shared RAM with the 052001 */
-	{ 0x4000, 0x7fff, K052109_w },				/* video RAM + color RAM + video registers */
-	{ 0x8000, 0x9fff, MWA_ROM },				/* banked ROM */
-	{ 0xa000, 0xffff, MWA_ROM },				/* ROM I16 */
-MEMORY_END
-
-static MEMORY_READ_START( ajax_readmem_sound )
-	{ 0x0000, 0x7fff, MRA_ROM },				/* ROM F6 */
-	{ 0x8000, 0x87ff, MRA_RAM },				/* RAM 2128SL at D16 */
-	{ 0xa000, 0xa00d, K007232_read_port_0_r },	/* 007232 registers (chip 1) */
-	{ 0xb000, 0xb00d, K007232_read_port_1_r },	/* 007232 registers (chip 2) */
-	{ 0xc001, 0xc001, YM2151_status_port_0_r },	/* YM2151 */
-	{ 0xe000, 0xe000, soundlatch_r },			/* soundlatch_r */
-MEMORY_END
-
-static MEMORY_WRITE_START( ajax_writemem_sound )
-	{ 0x0000, 0x7fff, MWA_ROM },					/* ROM F6 */
-	{ 0x8000, 0x87ff, MWA_RAM },					/* RAM 2128SL at D16 */
-	{ 0x9000, 0x9000, sound_bank_w },				/* 007232 bankswitch */
-	{ 0xa000, 0xa00d, K007232_write_port_0_w },		/* 007232 registers (chip 1) */
-	{ 0xb000, 0xb00d, K007232_write_port_1_w },		/* 007232 registers (chip 2) */
-	{ 0xb80c, 0xb80c, k007232_extvol_w },	/* extra volume, goes to the 007232 w/ A11 */
+static ADDRESS_MAP_START( ajax_map_sound, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* ROM F6 */
+	AM_RANGE(0x8000, 0x87ff) AM_RAM	/* RAM 2128SL at D16 */
+	AM_RANGE(0x9000, 0x9000) AM_WRITE(sound_bank_w)				/* 007232 bankswitch */
+	AM_RANGE(0xa000, 0xa00d) AM_READWRITE(K007232_read_port_0_r, K007232_write_port_0_w)	/* 007232 registers (chip 1) */
+	AM_RANGE(0xb000, 0xb00d) AM_READWRITE(K007232_read_port_1_r, K007232_write_port_1_w)	/* 007232 registers (chip 2) */
+	AM_RANGE(0xb80c, 0xb80c) AM_WRITE(k007232_extvol_w)	/* extra volume, goes to the 007232 w/ A11 */
 											/* selecting a different latch for the external port */
-	{ 0xc000, 0xc000, YM2151_register_port_0_w },	/* YM2151 */
-	{ 0xc001, 0xc001, YM2151_data_port_0_w },		/* YM2151 */
-MEMORY_END
+	AM_RANGE(0xc000, 0xc000) AM_WRITE(YM2151_register_port_0_w)	/* YM2151 */
+	AM_RANGE(0xc001, 0xc001) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)	/* YM2151 */
+	AM_RANGE(0xe000, 0xe000) AM_READ(soundlatch_r)			/* soundlatch_r */
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( ajax )
@@ -225,7 +198,7 @@ static struct YM2151interface ym2151_interface =
 	0	/ 2MBANK
 */
 
-static WRITE_HANDLER( sound_bank_w )
+static WRITE8_HANDLER( sound_bank_w )
 {
 	int bank_A, bank_B;
 
@@ -246,7 +219,7 @@ static void volume_callback0(int v)
 	K007232_set_volume(0,1,0,(v & 0x0f) * 0x11);
 }
 
-static WRITE_HANDLER( k007232_extvol_w )
+static WRITE8_HANDLER( k007232_extvol_w )
 {
 	/* channel A volume (mono) */
 	K007232_set_volume(1,0,(data & 0x0f) * 0x11/2,(data & 0x0f) * 0x11/2);
@@ -274,14 +247,14 @@ static MACHINE_DRIVER_START( ajax )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(KONAMI, 3000000)	/* 12/4 MHz*/
-	MDRV_CPU_MEMORY(ajax_readmem,ajax_writemem)
+	MDRV_CPU_PROGRAM_MAP(ajax_map, 0)
 	MDRV_CPU_VBLANK_INT(ajax_interrupt,1)	/* IRQs triggered by the 051960 */
 
 	MDRV_CPU_ADD(M6809, 3000000)	/* ? */
-	MDRV_CPU_MEMORY(ajax_readmem_2,ajax_writemem_2)
+	MDRV_CPU_PROGRAM_MAP(ajax_map_2, 0)
 
 	MDRV_CPU_ADD(Z80, 3579545)	/* 3.58 MHz */
-	MDRV_CPU_MEMORY(ajax_readmem_sound,ajax_writemem_sound)
+	MDRV_CPU_PROGRAM_MAP(ajax_map_sound, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)

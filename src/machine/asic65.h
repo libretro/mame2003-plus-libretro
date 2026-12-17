@@ -9,6 +9,7 @@
 #define ASIC65_GUARDIANS	2
 
 void asic65_config(int asictype);
+void asic65_register_state(void);
 void asic65_reset(int state);
 WRITE16_HANDLER( asic65_data_w );
 READ16_HANDLER( asic65_r );

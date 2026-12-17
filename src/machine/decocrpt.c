@@ -792,7 +792,7 @@ void deco102_decrypt_cpu(int address_xor, int data_select_xor, int opcode_select
 
 		memcpy(buf, rom, size);
 	    memory_set_opcode_base(0,opcodes);
-	    memory_set_encrypted_opcode_range(0,0,memory_region_length(REGION_CPU1));
+	    m68k_set_encrypted_opcode_range(0,0,memory_region_length(REGION_CPU1));
 
 		for (i = 0; i < size / 2; i++)
 		{

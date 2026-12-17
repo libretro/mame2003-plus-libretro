@@ -91,6 +91,8 @@ void mixer_play_sample(int channel,INT8 *data,int len,int freq,int loop);
 void mixer_play_sample_16(int channel,INT16 *data,int len,int freq,int loop);
 void mixer_stop_sample(int channel);
 int mixer_is_sample_playing(int channel);
+void mixer_get_sample_state(int ch, int *playing, int *looping, int *paused, UINT32 *pos);
+void mixer_restore_sample(int ch, void *data, int len, int is_16bit, UINT32 pos, int playing, int looping, int paused);
 void mixer_set_sample_frequency(int channel,int freq);
 void mixer_sound_enable_global_w(int enable);
 

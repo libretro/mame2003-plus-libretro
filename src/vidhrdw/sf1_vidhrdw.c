@@ -1,4 +1,5 @@
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 
@@ -61,6 +62,19 @@ static void get_tx_tile_info(int tile_index)
 
 ***************************************************************************/
 
+static void sf1_video_postload(void)
+{
+	tilemap_set_scrollx(bg_tilemap,0,bgscroll & 0x0f);
+	tilemap_set_scrollx(fg_tilemap,0,fgscroll & 0x0f);
+	flip_screen_set(sf1_active & 0x04);
+	tilemap_set_enable(tx_tilemap,sf1_active & 0x08);
+	tilemap_set_enable(bg_tilemap,sf1_active & 0x20);
+	tilemap_set_enable(fg_tilemap,sf1_active & 0x40);
+	tilemap_mark_all_tiles_dirty(ALL_TILEMAPS);
+}
+
+void sf1_driver_register_state(void);
+
 VIDEO_START( sf1 )
 {
 	bg_tilemap = tilemap_create(get_bg_tile_info,tilemap_scan_cols,TILEMAP_OPAQUE,     16,16,(512/16)+1,16);
@@ -72,6 +86,14 @@ VIDEO_START( sf1 )
 
 	tilemap_set_transparent_pen(fg_tilemap,15);
 	tilemap_set_transparent_pen(tx_tilemap,3);
+
+	state_save_register_int("sf1", 0, "active", &sf1_active);
+	state_save_register_UINT16("sf1", 0, "bgscroll", &bgscroll, 1);
+	state_save_register_UINT16("sf1", 0, "fgscroll", &fgscroll, 1);
+	state_save_register_int("sf1", 0, "bgprev", &bgprev);
+	state_save_register_int("sf1", 0, "fgprev", &fgprev);
+	state_save_register_func_postload(sf1_video_postload);
+	sf1_driver_register_state();
 
 	return 0;
 }
@@ -138,7 +160,7 @@ WRITE16_HANDLER( sf1_gfxctrl_w )
 
 ***************************************************************************/
 
-static INLINE int sf1_invert(int nb)
+INLINE int sf1_invert(int nb)
 {
 	static int delta[4] = {0x00, 0x18, 0x18, 0x00};
 	return nb ^ delta[(nb >> 3) & 3];

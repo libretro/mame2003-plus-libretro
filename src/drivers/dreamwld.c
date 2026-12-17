@@ -415,34 +415,22 @@ static READ32_HANDLER(dips_32_r)
 }
 
 
-static MEMORY_READ32_START( dreamwld_readmem )
-    { 0x000000, 0x0fffff, MRA32_ROM },
-	{ 0x400000, 0x401fff, MRA32_RAM },
-	{ 0x600000, 0x601fff, MRA32_RAM },
-	{ 0x800000, 0x801fff, MRA32_RAM },
-	{ 0x802000, 0x803fff, MRA32_RAM },
-	{ 0x804000, 0x805fff, MRA32_RAM },
-	{ 0xc00018, 0xc0001b, dreamwld_6295_0_r },
-	{ 0xc00028, 0xc0002b, dreamwld_6295_1_r },
-	{ 0xc00030, 0xc00033, dreamwld_protdata_r },
-	{ 0xc00000, 0xc00003, inputs_32_r },
-	{ 0xc00004, 0xc00007, dips_32_r },
-	{ 0xfe0000, 0xffffff, MRA32_RAM },
-MEMORY_END
-	
-static MEMORY_WRITE32_START( dreamwld_writemem )
-    { 0x000000, 0x0fffff, MWA32_ROM },
-	{ 0x400000, 0x401fff, MWA32_RAM, &spriteram32 },
-	{ 0x600000, 0x601fff, dreamwld_palette_w, &paletteram32 },
-	{ 0x800000, 0x801fff, dreamwld_bg_videoram_w, &dreamwld_bg_videoram },
-	{ 0x802000, 0x803fff, dreamwld_bg2_videoram_w, &dreamwld_bg2_videoram },
-	{ 0x804000, 0x805fff, MWA32_RAM, &dreamwld_bg_scroll },  /* scroll regs etc.*/
-	{ 0xc0000c, 0xc0000f, dreamwld_6295_0_bank_w }, /* sfx*/
-	{ 0xc00018, 0xc0001b, dreamwld_6295_0_w },
-	{ 0xc0002c, 0xc0002f, dreamwld_6295_1_bank_w }, /* sfx*/
-	{ 0xc00028, 0xc0002b, dreamwld_6295_1_w },
-	{ 0xfe0000, 0xffffff, MWA32_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( dreamwld_map, ADDRESS_SPACE_PROGRAM, 32 )
+    AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA32_ROM, MWA32_ROM)
+    AM_RANGE(0x400000, 0x401fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&spriteram32)
+    AM_RANGE(0x600000, 0x601fff) AM_READWRITE(MRA32_RAM, dreamwld_palette_w) AM_BASE(&paletteram32)
+    AM_RANGE(0x800000, 0x801fff) AM_READWRITE(MRA32_RAM, dreamwld_bg_videoram_w) AM_BASE(&dreamwld_bg_videoram)
+    AM_RANGE(0x802000, 0x803fff) AM_READWRITE(MRA32_RAM, dreamwld_bg2_videoram_w) AM_BASE(&dreamwld_bg2_videoram)
+    AM_RANGE(0x804000, 0x805fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&dreamwld_bg_scroll)	/* scroll regs etc.*/
+	AM_RANGE(0xc0000c, 0xc0000f) AM_WRITE(dreamwld_6295_0_bank_w) /* sfx*/
+    AM_RANGE(0xc00018, 0xc0001b) AM_READWRITE(dreamwld_6295_0_r, dreamwld_6295_0_w)
+	AM_RANGE(0xc0002c, 0xc0002f) AM_WRITE(dreamwld_6295_1_bank_w) /* sfx*/
+    AM_RANGE(0xc00028, 0xc0002b) AM_READWRITE(dreamwld_6295_1_r, dreamwld_6295_1_w)
+	AM_RANGE(0xc00030, 0xc00033) AM_READ(dreamwld_protdata_r)
+	AM_RANGE(0xc00000, 0xc00003) AM_READ(inputs_32_r)
+	AM_RANGE(0xc00004, 0xc00007) AM_READ(dips_32_r)
+    AM_RANGE(0xfe0000, 0xffffff) AM_READWRITE(MRA32_RAM, MWA32_RAM)
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( dreamwld )
@@ -808,7 +796,7 @@ static MACHINE_DRIVER_START( dreamwld )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68EC020, MASTER_CLOCK/2)
-	MDRV_CPU_MEMORY(dreamwld_readmem,dreamwld_writemem)
+	MDRV_CPU_PROGRAM_MAP(dreamwld_map, 0)
 	MDRV_CPU_VBLANK_INT(irq4_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(57.793)

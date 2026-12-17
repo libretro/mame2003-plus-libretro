@@ -92,13 +92,13 @@ static void qs1000_compute_tables(void)
 	}
 }
 
-static INLINE void adpcm_reset(struct qs1000_adpcm *a)
+INLINE void adpcm_reset(struct qs1000_adpcm *a)
 {
 	a->signal = -2;
 	a->step = 0;
 }
 
-static INLINE INT32 adpcm_clock(struct qs1000_adpcm *a, UINT8 nibble)
+INLINE INT32 adpcm_clock(struct qs1000_adpcm *a, UINT8 nibble)
 {
 	a->signal += qs_diff_lookup[a->step * 16 + (nibble & 15)];
 	if (a->signal > 2047)
@@ -115,7 +115,7 @@ static INLINE INT32 adpcm_clock(struct qs1000_adpcm *a, UINT8 nibble)
 	return a->signal;
 }
 
-static INLINE UINT8 qs_read_byte(UINT32 addr)
+INLINE UINT8 qs_read_byte(UINT32 addr)
 {
 	addr &= QS1000_ADDRESS_MASK;
 	if (qs_samples_mask)
@@ -225,7 +225,7 @@ static void qs1000_wave_w(int offset, UINT8 data)
     8052 external data space (MOVX)
 ***************************************************************************/
 
-static READ_HANDLER( qs1000_movx_r )
+static READ8_HANDLER( qs1000_movx_r )
 {
 	if (offset < 0x100)
 		return qs_xram[offset];
@@ -240,13 +240,17 @@ static READ_HANDLER( qs1000_movx_r )
 	}
 }
 
-static WRITE_HANDLER( qs1000_movx_w )
+static WRITE8_HANDLER( qs1000_movx_w )
 {
 	if (offset < 0x100)
 		qs_xram[offset] = data;
 	else if (offset >= 0x200 && offset <= 0x211)
 		qs1000_wave_w(offset - 0x200, data);
 }
+
+ADDRESS_MAP_START( qs1000_data_map, ADDRESS_SPACE_DATA, 8 )
+	AM_RANGE(0x0000, 0xffff) AM_READWRITE(qs1000_movx_r, qs1000_movx_w)
+ADDRESS_MAP_END
 
 void qs1000_set_bank(int bank)
 {
@@ -256,7 +260,7 @@ void qs1000_set_bank(int bank)
 void qs1000_set_irq(int state)
 {
 	/* signal to the CPU that data is available */
-	cpu_set_irq_line(qs_cpunum, I8051_INT1_LINE, state ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(qs_cpunum, I8051_INT1_LINE, state ? ASSERT_LINE : CLEAR_LINE);
 }
 
 void qs1000_init(int cpunum, int cpu_region, int sample_region, UINT32 bank_stride)
@@ -273,10 +277,9 @@ void qs1000_init(int cpunum, int cpu_region, int sample_region, UINT32 bank_stri
 	qs_bank_stride = bank_stride;
 	memset(qs_xram, 0, sizeof(qs_xram));
 
-	i8051_set_movx_handlers(cpunum, qs1000_movx_r, qs1000_movx_w);
-
 	state_save_register_UINT8("qs1000", 0, "xram", qs_xram, 0x100);
 	state_save_register_int  ("qs1000", 0, "bank", &qs_bank);
+	state_save_register_UINT32("qs1000", 0, "frac", &qs_frac, 1);
 	state_save_register_UINT8("qs1000", 0, "wave_regs", qs_wave_regs, 18);
 	for (i = 0; i < QS1000_CHANNELS; i++)
 	{

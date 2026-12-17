@@ -5,6 +5,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "cpuintrf.h"
 #include "cpu/m6809/m6809.h"
 #include "irobot.h"
@@ -44,6 +45,9 @@ static UINT8 irobot_control_num = 0;
 static UINT8 irobot_statwr;
 static UINT8 irobot_out0;
 static UINT8 irobot_outx,irobot_mpage;
+static UINT8 irobot_banksel;
+static UINT32 irmb_regs[16];
+static UINT32 irmb_latch;
 
 static UINT8 *irobot_combase_mb;
 UINT8 *irobot_combase;
@@ -57,7 +61,7 @@ static void irmb_run(void);
 
 
 
-READ_HANDLER( irobot_sharedmem_r )
+READ8_HANDLER( irobot_sharedmem_r )
 {
 	if (irobot_outx == 3)
 		return mbRAM[BYTE_XOR_BE(offset)];
@@ -75,7 +79,7 @@ READ_HANDLER( irobot_sharedmem_r )
 }
 
 /* Comment out the mbRAM =, comRAM2 = or comRAM1 = and it will start working */
-WRITE_HANDLER( irobot_sharedmem_w )
+WRITE8_HANDLER( irobot_sharedmem_w )
 {
 	if (irobot_outx == 3)
 		mbRAM[BYTE_XOR_BE(offset)] = data;
@@ -91,7 +95,7 @@ static void irvg_done_callback (int param)
 	irvg_running = 0;
 }
 
-WRITE_HANDLER( irobot_statwr_w )
+WRITE8_HANDLER( irobot_statwr_w )
 {
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "write %2x ", data);
 	IR_CPU_STATE;
@@ -122,21 +126,15 @@ WRITE_HANDLER( irobot_statwr_w )
 	irobot_statwr = data;
 }
 
-WRITE_HANDLER( irobot_out0_w )
+WRITE8_HANDLER( irobot_out0_w )
 {
-	UINT8 *RAM = memory_region(REGION_CPU1);
-
 	irobot_out0 = data;
 	switch (data & 0x60)
 	{
 		case 0:
-			cpu_setbank(2, &RAM[0x1C000]);
-			break;
 		case 0x20:
-			cpu_setbank(2, &RAM[0x1C800]);
-			break;
 		case 0x40:
-			cpu_setbank(2, &RAM[0x1D000]);
+			memory_set_bank(2, (data & 0x60) >> 5);
 			break;
 	}
 	irobot_outx = (data & 0x18) >> 3;
@@ -144,29 +142,18 @@ WRITE_HANDLER( irobot_out0_w )
 	irobot_alphamap = (data & 0x80);
 }
 
-WRITE_HANDLER( irobot_rom_banksel_w )
+WRITE8_HANDLER( irobot_rom_banksel_w )
 {
-	UINT8 *RAM = memory_region(REGION_CPU1);
-
+	irobot_banksel = data;
 	switch ((data & 0x0E) >> 1)
 	{
 		case 0:
-			cpu_setbank(1, &RAM[0x10000]);
-			break;
 		case 1:
-			cpu_setbank(1, &RAM[0x12000]);
-			break;
 		case 2:
-			cpu_setbank(1, &RAM[0x14000]);
-			break;
 		case 3:
-			cpu_setbank(1, &RAM[0x16000]);
-			break;
 		case 4:
-			cpu_setbank(1, &RAM[0x18000]);
-			break;
 		case 5:
-			cpu_setbank(1, &RAM[0x1A000]);
+			memory_set_bank(1, (data & 0x0E) >> 1);
 			break;
 	}
 	set_led_status(0,data & 0x10);
@@ -179,7 +166,7 @@ static void scanline_callback(int scanline)
     if (scanline == 224) irvg_vblank=1;
     log_cb(RETRO_LOG_DEBUG, LOGPRE "SCANLINE CALLBACK %d\n",scanline);
     /* set the IRQ line state based on the 32V line state */
-    cpu_set_irq_line(0, M6809_IRQ_LINE, (scanline & 32) ? ASSERT_LINE : CLEAR_LINE);
+    cpunum_set_input_line(0, M6809_IRQ_LINE, (scanline & 32) ? ASSERT_LINE : CLEAR_LINE);
 
     /* set a callback for the next 32-scanline increment */
     scanline += 32;
@@ -188,6 +175,43 @@ static void scanline_callback(int scanline)
 }
 
 static void irmb_done_callback (int param);
+
+static UINT8 irobot_combase_sel;
+
+static void irobot_presave(void)
+{
+	irobot_combase_sel = (irobot_combase == comRAM[1]);
+}
+
+static void irobot_postload(void)
+{
+	irobot_combase = comRAM[irobot_combase_sel];
+	irobot_combase_mb = comRAM[irobot_combase_sel ^ 1];
+	irobot_rom_banksel_w(0, irobot_banksel);
+}
+
+static void irobot_register_state(void)
+{
+	state_save_register_UINT8("irobot", 0, "mb_ram", memory_region(REGION_CPU2) + 0xc000, 0x4000);
+	state_save_register_UINT8("irobot", 0, "banked_ram", memory_region(REGION_CPU1) + 0x1c000, 0x1800);
+	state_save_register_UINT8("irobot", 0, "irvg_clear", &irvg_clear, 1);
+	state_save_register_UINT8("irobot", 0, "irvg_vblank", &irvg_vblank, 1);
+	state_save_register_UINT8("irobot", 0, "irvg_running", &irvg_running, 1);
+	state_save_register_UINT8("irobot", 0, "irmb_running", &irmb_running, 1);
+	state_save_register_UINT8("irobot", 0, "control_num", &irobot_control_num, 1);
+	state_save_register_UINT8("irobot", 0, "statwr", &irobot_statwr, 1);
+	state_save_register_UINT8("irobot", 0, "out0", &irobot_out0, 1);
+	state_save_register_UINT8("irobot", 0, "outx", &irobot_outx, 1);
+	state_save_register_UINT8("irobot", 0, "mpage", &irobot_mpage, 1);
+	state_save_register_UINT8("irobot", 0, "bufsel", &irobot_bufsel, 1);
+	state_save_register_UINT8("irobot", 0, "alphamap", &irobot_alphamap, 1);
+	state_save_register_UINT8("irobot", 0, "banksel", &irobot_banksel, 1);
+	state_save_register_UINT8("irobot", 0, "combase_sel", &irobot_combase_sel, 1);
+	state_save_register_UINT32("irobot", 0, "irmb_regs", irmb_regs, 16);
+	state_save_register_UINT32("irobot", 0, "irmb_latch", &irmb_latch, 1);
+	state_save_register_func_presave(irobot_presave);
+	state_save_register_func_postload(irobot_postload);
+}
 MACHINE_INIT( irobot )
 {
 	UINT8 *MB = memory_region(REGION_CPU2);
@@ -207,20 +231,24 @@ MACHINE_INIT( irobot )
 	/* set an initial timer to go off on scanline 0 */
 	timer_set(cpu_getscanlinetime(0), 0, scanline_callback);
 
+	memory_configure_bank(1, 0, 6, memory_region(REGION_CPU1) + 0x10000, 0x2000);
+	memory_configure_bank(2, 0, 3, memory_region(REGION_CPU1) + 0x1c000, 0x800);
 	irobot_rom_banksel_w(0,0);
 	irobot_out0_w(0,0);
 	irobot_combase = comRAM[0];
 	irobot_combase_mb = comRAM[1];
 	irobot_outx = 0;
+
+	irobot_register_state();
 }
 
-WRITE_HANDLER( irobot_control_w )
+WRITE8_HANDLER( irobot_control_w )
 {
 
 	irobot_control_num = offset & 0x03;
 }
 
-READ_HANDLER( irobot_control_r )
+READ8_HANDLER( irobot_control_r )
 {
 
 	if (irobot_control_num == 0)
@@ -233,7 +261,7 @@ READ_HANDLER( irobot_control_r )
 
 /*  we allow irmb_running and irvg_running to appear running before clearing
 	them to simulate the mathbox and vector generator running in real time */
-READ_HANDLER( irobot_status_r )
+READ8_HANDLER( irobot_status_r )
 {
 	int d=0;
 
@@ -323,8 +351,6 @@ typedef struct irmb_ops
 static irmb_ops *mbops;
 
 static const irmb_ops *irmb_stack[16];
-static UINT32 irmb_regs[16];
-static UINT32 irmb_latch;
 
 #if DISASSEMBLE_MB_ROM
 void disassemble_instruction(irmb_ops *op);
@@ -458,7 +484,7 @@ static void irmb_done_callback (int param)
     log_cb(RETRO_LOG_DEBUG, LOGPRE "mb done. ");
 	IR_CPU_STATE;
 	irmb_running = 0;
-	cpu_set_irq_line(0, M6809_FIRQ_LINE, ASSERT_LINE);
+	cpunum_set_input_line(0, M6809_FIRQ_LINE, ASSERT_LINE);
 }
 
 
@@ -862,7 +888,7 @@ default:	case 0x3f:	IXOR(irmb_din(curop), 0);							break;
 		timer_adjust(irmb_timer, TIME_IN_NSEC(200) * icount, 0, 0);
 	}
 #else
-	cpu_set_irq_line(0, M6809_FIRQ_LINE, ASSERT_LINE);
+	cpunum_set_input_line(0, M6809_FIRQ_LINE, ASSERT_LINE);
 #endif
 	irmb_running=1;
 }

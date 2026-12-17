@@ -799,7 +799,7 @@ DRIVER_INIT( my_cps2 )
 		/* we have a proper key so use it to decrypt */
 		cps2_decrypt((uint16_t *)rom, decrypted_opcodes, length, key, lower , upper );
 		memory_set_opcode_base(0,decrypted_opcodes);
-		memory_set_encrypted_opcode_range(0,0,memory_region_length(REGION_CPU1));
+		m68k_set_encrypted_opcode_range(0,0,memory_region_length(REGION_CPU1));
 		cps2_gfx_decode();
 		scanline1 = 262;
 		scanline2 = 262;

@@ -62,6 +62,7 @@ This was pointed out by Bart Puype
 
 #include "driver.h"
 #include "vidhrdw/generic.h"
+#include "state.h"
 
 
 /* Variables defined in vidhrdw */
@@ -138,7 +139,7 @@ WRITE32_HANDLER( psikyo_soundlatch_w )
 
 		ack_latch = 1;
 		soundlatch_w(0, data & 0xff);
-		cpu_set_nmi_line(1,PULSE_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_NMI, PULSE_LINE);
 		cpu_spinuntil_time(TIME_IN_USEC(50));	/* Allow the other cpu to reply*/
 	}
 }
@@ -155,7 +156,7 @@ WRITE32_HANDLER( s1945_soundlatch_w )
 
 		ack_latch = 1;
 		soundlatch_w(0, (data >> 16) & 0xff);
-		cpu_set_nmi_line(1,PULSE_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_NMI, PULSE_LINE);
 		cpu_spinuntil_time(TIME_IN_USEC(50));	/* Allow the other cpu to reply*/
 	}
 }
@@ -311,28 +312,18 @@ static WRITE32_HANDLER( paletteram32_xRRRRRGGGGGBBBBB_dword_w )
 		paletteram16_xRRRRRGGGGGBBBBB_word_w(offset*2+1, data, mem_mask);
 }
 
-static MEMORY_READ32_START( psikyo_readmem )
-	{ 0x000000, 0x0fffff, MRA32_ROM			},	/* ROM (not all used)*/
-	{ 0x400000, 0x401fff, MRA32_RAM			},	/* Sprites Data*/
-	{ 0x600000, 0x601fff, MRA32_RAM			},	/* Palette*/
-	{ 0x800000, 0x801fff, MRA32_RAM			},	/* Layer 0*/
-	{ 0x802000, 0x803fff, MRA32_RAM			},	/* Layer 1*/
-	{ 0x804000, 0x807fff, MRA32_RAM			},	/* RAM + Vregs*/
+static ADDRESS_MAP_START( psikyo_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA32_ROM, MWA32_ROM)	/* ROM (not all used)*/
+	AM_RANGE(0x400000, 0x401fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&spriteram32) AM_SIZE(&spriteram_size)	/* Sprites Data*/ /* Sprites, buffered by two frames (list buffered + fb buffered)*/
+	AM_RANGE(0x600000, 0x601fff) AM_READWRITE(MRA32_RAM, paletteram32_xRRRRRGGGGGBBBBB_dword_w) AM_BASE(&paletteram32)	/* Palette*/
+	AM_RANGE(0x800000, 0x801fff) AM_READWRITE(MRA32_RAM, psikyo_vram_0_w) AM_BASE(&psikyo_vram_0)	/* Layer 0*/
+	AM_RANGE(0x802000, 0x803fff) AM_READWRITE(MRA32_RAM, psikyo_vram_1_w) AM_BASE(&psikyo_vram_1)	/* Layer 1*/
+	AM_RANGE(0x804000, 0x807fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&psikyo_vregs)	/* RAM + Vregs*/
 /*	{ 0xc00000, 0xc0000b, psikyo_input_r	},	Depends on board, see DRIVER_INIT*/
-	{ 0xfe0000, 0xffffff, MRA32_RAM			},	/* RAM*/
-MEMORY_END
-
-static MEMORY_WRITE32_START( psikyo_writemem )
-	{ 0x000000, 0x0fffff, MWA32_ROM							},	/* ROM (not all used)*/
-	{ 0x400000, 0x401fff, MWA32_RAM, &spriteram32, &spriteram_size },	/* Sprites, buffered by two frames (list buffered + fb buffered)*/
-	{ 0x600000, 0x601fff, paletteram32_xRRRRRGGGGGBBBBB_dword_w, &paletteram32	},	/* Palette*/
-	{ 0x800000, 0x801fff, psikyo_vram_0_w, &psikyo_vram_0	},	/* Layer 0*/
-	{ 0x802000, 0x803fff, psikyo_vram_1_w, &psikyo_vram_1	},	/* Layer 1*/
-	{ 0x804000, 0x807fff, MWA32_RAM, &psikyo_vregs			},	/* RAM + Vregs*/
 /*	{ 0xc00004, 0xc0000b, s1945_mcu_w						},	MCU on sh404, see DRIVER_INIT*/
 /*	{ 0xc00010, 0xc00013, psikyo_soundlatch_w				},	Depends on board, see DRIVER_INIT*/
-	{ 0xfe0000, 0xffffff, MWA32_RAM							},	/* RAM*/
-MEMORY_END
+	AM_RANGE(0xfe0000, 0xffffff) AM_READWRITE(MRA32_RAM, MWA32_RAM)	/* RAM*/
+ADDRESS_MAP_END
 
 
 
@@ -346,10 +337,10 @@ MEMORY_END
 
 static void sound_irq( int irq )
 {
-	cpu_set_irq_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
 }
 
-WRITE_HANDLER( psikyo_ack_latch_w )
+WRITE8_HANDLER( psikyo_ack_latch_w )
 {
 	ack_latch = 0;
 }
@@ -358,84 +349,59 @@ WRITE_HANDLER( psikyo_ack_latch_w )
 						Sengoku Ace / Samurai Aces
 ***************************************************************************/
 
-WRITE_HANDLER( sngkace_sound_bankswitch_w )
+WRITE8_HANDLER( sngkace_sound_bankswitch_w )
 {
-	unsigned char *RAM = memory_region(REGION_CPU2);
-	int bank = data & 3;
-	cpu_setbank(1, &RAM[bank * 0x8000 + 0x10000]);
+	memory_set_bank(1, data & 3);
 }
 
-static MEMORY_READ_START( sngkace_sound_readmem )
-	{ 0x0000, 0x77ff, MRA_ROM		},	/* ROM*/
-	{ 0x7800, 0x7fff, MRA_RAM		},	/* RAM*/
-	{ 0x8000, 0xffff, MRA_BANK1		},	/* Banked ROM*/
-MEMORY_END
-
-static MEMORY_WRITE_START( sngkace_sound_writemem )
-	{ 0x0000, 0x77ff, MWA_ROM		},	/* ROM*/
-	{ 0x7800, 0x7fff, MWA_RAM		},	/* RAM*/
-	{ 0x8000, 0xffff, MWA_ROM		},	/* Banked ROM*/
-MEMORY_END
+static ADDRESS_MAP_START( sngkace_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x77ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* ROM*/
+	AM_RANGE(0x7800, 0x7fff) AM_RAM	/* RAM*/
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_BANK1, MWA8_ROM)	/* Banked ROM*/
+ADDRESS_MAP_END
 
 
-static PORT_READ_START( sngkace_sound_readport )
-	{ 0x00, 0x00, YM2610_status_port_0_A_r		},
-	{ 0x02, 0x02, YM2610_status_port_0_B_r		},
-	{ 0x08, 0x08, soundlatch_r					},
-PORT_END
-
-static PORT_WRITE_START( sngkace_sound_writeport )
-	{ 0x00, 0x00, YM2610_control_port_0_A_w		},
-	{ 0x01, 0x01, YM2610_data_port_0_A_w		},
-	{ 0x02, 0x02, YM2610_control_port_0_B_w		},
-	{ 0x03, 0x03, YM2610_data_port_0_B_w		},
-	{ 0x04, 0x04, sngkace_sound_bankswitch_w	},
-	{ 0x0c, 0x0c, psikyo_ack_latch_w			},
-PORT_END
+static ADDRESS_MAP_START( sngkace_sound_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READWRITE(YM2610_status_port_0_A_r, YM2610_control_port_0_A_w)
+	AM_RANGE(0x01, 0x01) AM_WRITE(YM2610_data_port_0_A_w)
+	AM_RANGE(0x02, 0x02) AM_READWRITE(YM2610_status_port_0_B_r, YM2610_control_port_0_B_w)
+	AM_RANGE(0x03, 0x03) AM_WRITE(YM2610_data_port_0_B_w)
+	AM_RANGE(0x04, 0x04) AM_WRITE(sngkace_sound_bankswitch_w)
+	AM_RANGE(0x08, 0x08) AM_READ(soundlatch_r)
+	AM_RANGE(0x0c, 0x0c) AM_WRITE(psikyo_ack_latch_w)
+ADDRESS_MAP_END
 
 
 /***************************************************************************
 								Gun Bird
 ***************************************************************************/
 
-WRITE_HANDLER( gunbird_sound_bankswitch_w )
+WRITE8_HANDLER( gunbird_sound_bankswitch_w )
 {
-	unsigned char *RAM = memory_region(REGION_CPU2);
-	int bank = (data >> 4) & 3;
-
 	/* The banked rom is seen at 8200-ffff, so the last 0x200 bytes
 	   of the rom not reachable. */
 
-	cpu_setbank(1, &RAM[bank * 0x8000 + 0x10000 + 0x200]);
+	memory_set_bank(1, (data >> 4) & 3);
 }
 
-static MEMORY_READ_START( gunbird_sound_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM		},	/* ROM*/
-	{ 0x8000, 0x81ff, MRA_RAM		},	/* RAM*/
-	{ 0x8200, 0xffff, MRA_BANK1		},	/* Banked ROM*/
-MEMORY_END
-
-static MEMORY_WRITE_START( gunbird_sound_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM		},	/* ROM*/
-	{ 0x8000, 0x81ff, MWA_RAM		},	/* RAM*/
-	{ 0x8200, 0xffff, MWA_ROM		},	/* Banked ROM*/
-MEMORY_END
+static ADDRESS_MAP_START( gunbird_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* ROM*/
+	AM_RANGE(0x8000, 0x81ff) AM_RAM	/* RAM*/
+	AM_RANGE(0x8200, 0xffff) AM_READWRITE(MRA8_BANK1, MWA8_ROM)	/* Banked ROM*/
+ADDRESS_MAP_END
 
 
-static PORT_READ_START( gunbird_sound_readport )
-	{ 0x04, 0x04, YM2610_status_port_0_A_r		},
-	{ 0x06, 0x06, YM2610_status_port_0_B_r		},
-	{ 0x08, 0x08, soundlatch_r					},
-PORT_END
-
-static PORT_WRITE_START( gunbird_sound_writeport )
-	{ 0x00, 0x00, gunbird_sound_bankswitch_w	},
-	{ 0x04, 0x04, YM2610_control_port_0_A_w		},
-	{ 0x05, 0x05, YM2610_data_port_0_A_w		},
-	{ 0x06, 0x06, YM2610_control_port_0_B_w		},
-	{ 0x07, 0x07, YM2610_data_port_0_B_w		},
-	{ 0x0c, 0x0c, psikyo_ack_latch_w			},
-PORT_END
+static ADDRESS_MAP_START( gunbird_sound_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_WRITE(gunbird_sound_bankswitch_w)
+	AM_RANGE(0x04, 0x04) AM_READWRITE(YM2610_status_port_0_A_r, YM2610_control_port_0_A_w)
+	AM_RANGE(0x05, 0x05) AM_WRITE(YM2610_data_port_0_A_w)
+	AM_RANGE(0x06, 0x06) AM_READWRITE(YM2610_status_port_0_B_r, YM2610_control_port_0_B_w)
+	AM_RANGE(0x07, 0x07) AM_WRITE(YM2610_data_port_0_B_w)
+	AM_RANGE(0x08, 0x08) AM_READ(soundlatch_r)
+	AM_RANGE(0x0c, 0x0c) AM_WRITE(psikyo_ack_latch_w)
+ADDRESS_MAP_END
 
 
 
@@ -443,22 +409,19 @@ PORT_END
 						Strikers 1945 / Tengai
 ***************************************************************************/
 
-static PORT_READ_START( s1945_sound_readport )
-	{ 0x08, 0x08, YMF278B_status_port_0_r		},
-	{ 0x10, 0x10, soundlatch_r					},
-PORT_END
-
-static PORT_WRITE_START( s1945_sound_writeport )
-	{ 0x00, 0x00, gunbird_sound_bankswitch_w	},
-	{ 0x02, 0x03, IOWP_NOP						},
-	{ 0x08, 0x08, YMF278B_control_port_0_A_w	},
-	{ 0x09, 0x09, YMF278B_data_port_0_A_w		},
-	{ 0x0a, 0x0a, YMF278B_control_port_0_B_w	},
-	{ 0x0b, 0x0b, YMF278B_data_port_0_B_w		},
-	{ 0x0c, 0x0c, YMF278B_control_port_0_C_w	},
-	{ 0x0d, 0x0d, YMF278B_data_port_0_C_w		},
-	{ 0x18, 0x18, psikyo_ack_latch_w			},
-PORT_END
+static ADDRESS_MAP_START( s1945_sound_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_WRITE(gunbird_sound_bankswitch_w)
+	AM_RANGE(0x02, 0x03) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0x08, 0x08) AM_READWRITE(YMF278B_status_port_0_r, YMF278B_control_port_0_A_w)
+	AM_RANGE(0x09, 0x09) AM_WRITE(YMF278B_data_port_0_A_w)
+	AM_RANGE(0x0a, 0x0a) AM_WRITE(YMF278B_control_port_0_B_w)
+	AM_RANGE(0x0b, 0x0b) AM_WRITE(YMF278B_data_port_0_B_w)
+	AM_RANGE(0x0c, 0x0c) AM_WRITE(YMF278B_control_port_0_C_w)
+	AM_RANGE(0x0d, 0x0d) AM_WRITE(YMF278B_data_port_0_C_w)
+	AM_RANGE(0x10, 0x10) AM_READ(soundlatch_r)
+	AM_RANGE(0x18, 0x18) AM_WRITE(psikyo_ack_latch_w)
+ADDRESS_MAP_END
 
 
 /***************************************************************************
@@ -1438,18 +1401,29 @@ struct YM2610interface sngkace_ym2610_interface =
 	{ YM3012_VOL(100,MIXER_PAN_LEFT,100,MIXER_PAN_RIGHT) }
 };
 
+static MACHINE_INIT( sngkace )
+{
+	memory_configure_bank(1, 0, 4, memory_region(REGION_CPU2) + 0x10000, 0x8000);
+}
+
+static MACHINE_INIT( gunbird )
+{
+	memory_configure_bank(1, 0, 4, memory_region(REGION_CPU2) + 0x10200, 0x8000);
+}
+
 static MACHINE_DRIVER_START( sngkace )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68EC020, 16000000)
-	MDRV_CPU_MEMORY(psikyo_readmem,psikyo_writemem)
+	MDRV_CPU_PROGRAM_MAP(psikyo_map, 0)
 	MDRV_CPU_VBLANK_INT(irq1_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* ? */
-	MDRV_CPU_MEMORY(sngkace_sound_readmem,sngkace_sound_writemem)
-	MDRV_CPU_PORTS(sngkace_sound_readport,sngkace_sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(sngkace_sound_map, 0)
+	MDRV_CPU_IO_MAP(sngkace_sound_portmap, 0)
 
+	MDRV_MACHINE_INIT(sngkace)
 	MDRV_FRAMES_PER_SECOND(59.3)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)	/* we're using IPT_VBLANK*/
 
@@ -1495,14 +1469,15 @@ static MACHINE_DRIVER_START( gunbird )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68EC020, 16000000)
-	MDRV_CPU_MEMORY(psikyo_readmem,psikyo_writemem)
+	MDRV_CPU_PROGRAM_MAP(psikyo_map, 0)
 	MDRV_CPU_VBLANK_INT(irq1_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)	/* ! LZ8420M (Z80 core) ! */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(gunbird_sound_readmem,gunbird_sound_writemem)
-	MDRV_CPU_PORTS(gunbird_sound_readport,gunbird_sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(gunbird_sound_map, 0)
+	MDRV_CPU_IO_MAP(gunbird_sound_portmap, 0)
 
+	MDRV_MACHINE_INIT(gunbird)
 	MDRV_FRAMES_PER_SECOND(59.3)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)	/* we're using IPT_VBLANK*/
 
@@ -1533,9 +1508,9 @@ MACHINE_DRIVER_END
 static void irqhandler(int linestate)
 {
 	if (linestate)
-		cpu_set_irq_line(1, 0, ASSERT_LINE);
+		cpunum_set_input_line(1, 0, ASSERT_LINE);
 	else
-		cpu_set_irq_line(1, 0, CLEAR_LINE);
+		cpunum_set_input_line(1, 0, CLEAR_LINE);
 }
 
 static struct YMF278B_interface ymf278b_interface =
@@ -1551,16 +1526,17 @@ static MACHINE_DRIVER_START( s1945 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68EC020, 16000000)
-	MDRV_CPU_MEMORY(psikyo_readmem,psikyo_writemem)
+	MDRV_CPU_PROGRAM_MAP(psikyo_map, 0)
 	MDRV_CPU_VBLANK_INT(irq1_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)	/* ! LZ8420M (Z80 core) ! */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(gunbird_sound_readmem,gunbird_sound_writemem)
-	MDRV_CPU_PORTS(s1945_sound_readport,s1945_sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(gunbird_sound_map, 0)
+	MDRV_CPU_IO_MAP(s1945_sound_portmap, 0)
 
 	/* MCU should go here */
 
+	MDRV_MACHINE_INIT(gunbird)
 	MDRV_FRAMES_PER_SECOND(59.3)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)	/* we're using IPT_VBLANK*/
 
@@ -1660,8 +1636,23 @@ ROM_START( sngkace )
 
 ROM_END
 
+static void psikyo_register_state(void)
+{
+	state_save_register_int("psikyo", 0, "ack_latch", &ack_latch);
+	state_save_register_UINT8("psikyo", 0, "s1945_mcu_direction", &s1945_mcu_direction, 1);
+	state_save_register_UINT8("psikyo", 0, "s1945_mcu_latch1", &s1945_mcu_latch1, 1);
+	state_save_register_UINT8("psikyo", 0, "s1945_mcu_latch2", &s1945_mcu_latch2, 1);
+	state_save_register_UINT8("psikyo", 0, "s1945_mcu_inlatch", &s1945_mcu_inlatch, 1);
+	state_save_register_UINT8("psikyo", 0, "s1945_mcu_index", &s1945_mcu_index, 1);
+	state_save_register_UINT8("psikyo", 0, "s1945_mcu_latching", &s1945_mcu_latching, 1);
+	state_save_register_UINT8("psikyo", 0, "s1945_mcu_mode", &s1945_mcu_mode, 1);
+	state_save_register_UINT8("psikyo", 0, "s1945_mcu_control", &s1945_mcu_control, 1);
+	state_save_register_UINT8("psikyo", 0, "s1945_mcu_bctrl", &s1945_mcu_bctrl, 1);
+}
+
 DRIVER_INIT( sngkace )
 {
+	psikyo_register_state();
 	{
 		unsigned char *RAM	=	memory_region(REGION_SOUND1);
 		int len				=	memory_region_length(REGION_SOUND1);
@@ -1676,10 +1667,10 @@ DRIVER_INIT( sngkace )
 	}
 
 	/* input ports */
-	install_mem_read32_handler(0, 0xc00000, 0xc0000b, sngkace_input_r);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0xc00000, 0xc0000b, 0, 0, sngkace_input_r);
 
 	/* sound latch */
-	install_mem_write32_handler(0, 0xc00010, 0xc00013, psikyo_soundlatch_w);
+	memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0xc00010, 0xc00013, 0, 0, psikyo_soundlatch_w);
 
 	psikyo_ka302c_banking = 0; /* SH201B doesn't have any gfx banking*/
 	psikyo_switch_banks(0, 0); /* sngkace / samuraia don't use banking*/
@@ -1843,11 +1834,12 @@ ROM_END
 
 DRIVER_INIT( gunbird )
 {
+	psikyo_register_state();
 	/* input ports */
-	install_mem_read32_handler(0, 0xc00000, 0xc0000b, gunbird_input_r);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0xc00000, 0xc0000b, 0, 0, gunbird_input_r);
 
 	/* sound latch */
-	install_mem_write32_handler(0, 0xc00010, 0xc00013, psikyo_soundlatch_w);
+	memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0xc00010, 0xc00013, 0, 0, psikyo_soundlatch_w);
 
 	psikyo_ka302c_banking = 1;
 }
@@ -1901,11 +1893,12 @@ ROM_END
 
 DRIVER_INIT( s1945jn )
 {
+	psikyo_register_state();
 	/* input ports */
-	install_mem_read32_handler(0, 0xc00000, 0xc0000b, gunbird_input_r);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0xc00000, 0xc0000b, 0, 0, gunbird_input_r);
 
 	/* sound latch */
-	install_mem_write32_handler(0, 0xc00010, 0xc00013, s1945_soundlatch_w);
+	memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0xc00010, 0xc00013, 0, 0, s1945_soundlatch_w);
 
 	psikyo_ka302c_banking = 1;
 }
@@ -1996,14 +1989,15 @@ ROM_END
 
 DRIVER_INIT( s1945 )
 {
+	psikyo_register_state();
 	/* input ports */
-	install_mem_read32_handler(0, 0xc00000, 0xc0000b, s1945_input_r);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0xc00000, 0xc0000b, 0, 0, s1945_input_r);
 
 	/* sound latch */
-	install_mem_write32_handler(0, 0xc00010, 0xc00013, s1945_soundlatch_w);
+	memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0xc00010, 0xc00013, 0, 0, s1945_soundlatch_w);
 
 	/* protection and tile bank switching */
-	install_mem_write32_handler(0, 0xc00004, 0xc0000b, s1945_mcu_w);
+	memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0xc00004, 0xc0000b, 0, 0, s1945_mcu_w);
 	s1945_mcu_init(s1945_table);
 
 	psikyo_ka302c_banking = 0; /* Banking is controlled by mcu*/
@@ -2011,14 +2005,15 @@ DRIVER_INIT( s1945 )
 
 DRIVER_INIT( s1945j )
 {
+	psikyo_register_state();
 	/* input ports*/
-	install_mem_read32_handler(0, 0xc00000, 0xc0000b, s1945_input_r);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0xc00000, 0xc0000b, 0, 0, s1945_input_r);
 
 	/* sound latch */
-	install_mem_write32_handler(0, 0xc00010, 0xc00013, s1945_soundlatch_w);
+	memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0xc00010, 0xc00013, 0, 0, s1945_soundlatch_w);
 
 	/* protection and tile bank switching */
-	install_mem_write32_handler(0, 0xc00004, 0xc0000b, s1945_mcu_w);
+	memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0xc00004, 0xc0000b, 0, 0, s1945_mcu_w);
 	s1945_mcu_init(s1945j_table);
 
 	psikyo_ka302c_banking = 0; /* Banking is controlled by mcu*/
@@ -2077,14 +2072,15 @@ ROM_END
 
 DRIVER_INIT( tengai )
 {
+	psikyo_register_state();
 	/* input ports */
-	install_mem_read32_handler(0, 0xc00000, 0xc0000b, s1945_input_r);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0xc00000, 0xc0000b, 0, 0, s1945_input_r);
 
 	/* sound latch */
-	install_mem_write32_handler(0, 0xc00010, 0xc00013, s1945_soundlatch_w);
+	memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0xc00010, 0xc00013, 0, 0, s1945_soundlatch_w);
 
 	/* protection */
-	install_mem_write32_handler(0, 0xc00004, 0xc0000b, s1945_mcu_w);
+	memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0xc00004, 0xc0000b, 0, 0, s1945_mcu_w);
 	s1945_mcu_init(0);
 
 	psikyo_ka302c_banking = 0; /* Banking is controlled by mcu*/

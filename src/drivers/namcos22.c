@@ -196,7 +196,7 @@ static void syscon_irqack(int line_index)
 
 	namcos22_irq_state &= ~line;
 	if (level)
-		cpu_set_irq_line(CPU_MAIN, level, CLEAR_LINE);
+		cpunum_set_input_line(CPU_MAIN, level, CLEAR_LINE);
 }
 
 static void syscon_irqlevel(int line_index, UINT8 data)
@@ -217,20 +217,20 @@ static void syscon_irqlevel(int line_index, UINT8 data)
 			syscon_irqack(line_index);
 		else if (oldlevel != newlevel)
 		{
-			if (oldlevel) cpu_set_irq_line(CPU_MAIN, oldlevel, CLEAR_LINE);
-			if (newlevel) cpu_set_irq_line(CPU_MAIN, newlevel, ASSERT_LINE);
+			if (oldlevel) cpunum_set_input_line(CPU_MAIN, oldlevel, CLEAR_LINE);
+			if (newlevel) cpunum_set_input_line(CPU_MAIN, newlevel, ASSERT_LINE);
 		}
 	}
 }
 
 static void master_enable(int enable)
 {
-	cpu_set_reset_line(CPU_MASTER, enable ? CLEAR_LINE : ASSERT_LINE);
+	cpunum_set_input_line(CPU_MASTER, INPUT_LINE_RESET, enable ? CLEAR_LINE : ASSERT_LINE);
 }
 
 static void slave_enable(int enable)
 {
-	cpu_set_reset_line(CPU_SLAVE, enable ? CLEAR_LINE : ASSERT_LINE);
+	cpunum_set_input_line(CPU_SLAVE, INPUT_LINE_RESET, enable ? CLEAR_LINE : ASSERT_LINE);
 	namcos22_slave_simulation_active = enable;
 }
 
@@ -261,7 +261,7 @@ static void syscon_dspcontrol(int index, UINT8 data)
 
 static void syscon_mcucontrol(UINT8 data)
 {
-	cpu_set_reset_line(CPU_MCU, data ? CLEAR_LINE : ASSERT_LINE);
+	cpunum_set_input_line(CPU_MCU, INPUT_LINE_RESET, data ? CLEAR_LINE : ASSERT_LINE);
 }
 
 static void ss22_syscon_byte_w(int offset, UINT8 data)
@@ -341,7 +341,7 @@ static INTERRUPT_GEN( namcos22s_interrupt )
 	{
 		namcos22_irq_state |= 1;
 		if (namcos22_syscontrol[0] & 7)
-			cpu_set_irq_line(CPU_MAIN, namcos22_syscontrol[0] & 7, ASSERT_LINE);
+			cpunum_set_input_line(CPU_MAIN, namcos22_syscontrol[0] & 7, ASSERT_LINE);
 	}
 }
 
@@ -721,7 +721,7 @@ static void slave_serial_io_w(data16_t data)
 static INTERRUPT_GEN( dsp_vblank_irq )
 {
 	if (dsp_irq_enabled)
-		cpu_set_irq_line(CPU_MASTER, C71_INT0, PULSE_LINE);
+		cpunum_set_input_line(CPU_MASTER, C71_INT0, PULSE_LINE);
 }
 
 static void dsp_serial_pulse(int param)
@@ -730,10 +730,10 @@ static void dsp_serial_pulse(int param)
 	{
 		serial_slave_to_master_current = serial_slave_to_master_next;
 
-		cpu_set_irq_line(CPU_MASTER, C71_RINT, PULSE_LINE);
-		cpu_set_irq_line(CPU_MASTER, C71_XINT, PULSE_LINE);
-		cpu_set_irq_line(CPU_SLAVE, C71_RINT, PULSE_LINE);
-		cpu_set_irq_line(CPU_SLAVE, C71_XINT, PULSE_LINE);
+		cpunum_set_input_line(CPU_MASTER, C71_RINT, PULSE_LINE);
+		cpunum_set_input_line(CPU_MASTER, C71_XINT, PULSE_LINE);
+		cpunum_set_input_line(CPU_SLAVE, C71_RINT, PULSE_LINE);
+		cpunum_set_input_line(CPU_SLAVE, C71_XINT, PULSE_LINE);
 	}
 }
 
@@ -864,20 +864,15 @@ static void mb87078_reset(void)
 	mb87078_gain_recalc();
 }
 
-static MEMORY_READ16_START( mcu_readmem )
-	{ 0x002000, 0x002fff, c352_0_r },
-	{ 0x004000, 0x00bfff, mcu_shared_r },
-	{ 0x00c000, 0x00ffff, mcu_bios_r },
-	{ 0x200000, 0x27ffff, mcu_rom_r },
-	{ 0x300000, 0x300001, MRA16_NOP },
-MEMORY_END
-
-static MEMORY_WRITE16_START( mcu_writemem )
-	{ 0x002000, 0x002fff, c352_0_w },
-	{ 0x004000, 0x00bfff, mcu_shared_w },
-	{ 0x301000, 0x301001, MWA16_NOP },	/* watchdog? LEDs? */
-	{ 0x308000, 0x308003, mb87078_w },	/* MB87078 volume control */
-MEMORY_END
+static ADDRESS_MAP_START( mcu_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x002000, 0x002fff) AM_READWRITE(c352_0_r, c352_0_w)
+	AM_RANGE(0x004000, 0x00bfff) AM_READWRITE(mcu_shared_r, mcu_shared_w)
+	AM_RANGE(0x00c000, 0x00ffff) AM_READ(mcu_bios_r)
+	AM_RANGE(0x200000, 0x27ffff) AM_READ(mcu_rom_r)
+	AM_RANGE(0x300000, 0x300001) AM_READ(MRA16_NOP)
+	AM_RANGE(0x301000, 0x301001) AM_WRITE(MWA16_NOP)	/* watchdog? LEDs? */
+	AM_RANGE(0x308000, 0x308003) AM_WRITE(mb87078_w)	/* MB87078 volume control */
+ADDRESS_MAP_END
 
 /* MCU ADC channels: base + port add - port sub (-1 = none) */
 static int adc_base[8], adc_add[8], adc_sub[8];
@@ -986,13 +981,13 @@ static void mcu_io_w(int port, data8_t data)
 
 static void mcu_irq2_callback(int param)
 {
-	cpu_set_irq_line(CPU_MCU, M37710_LINE_IRQ2, HOLD_LINE);
+	cpunum_set_input_line(CPU_MCU, M37710_LINE_IRQ2, HOLD_LINE);
 }
 
 static INTERRUPT_GEN( namcos22s_mcu_interrupt )
 {
 	/* IRQ0 at the vblank (line 480), IRQ2 at line 240 */
-	cpu_set_irq_line(CPU_MCU, M37710_LINE_IRQ0, HOLD_LINE);
+	cpunum_set_input_line(CPU_MCU, M37710_LINE_IRQ0, HOLD_LINE);
 	timer_adjust(mcu_irq2_timer, cpu_getscanlinetime(240), 0, 0);
 }
 
@@ -1018,8 +1013,8 @@ static mame_timer *pedal_pulse_timer;
 
 static void pedal_pulse(int param)
 {
-	cpu_set_irq_line(CPU_MCU, M37710_LINE_TIMERA3OUT, param ? ASSERT_LINE : CLEAR_LINE);
-	cpu_set_irq_line(CPU_MCU, M37710_LINE_TIMERA3TICK, PULSE_LINE);
+	cpunum_set_input_line(CPU_MCU, M37710_LINE_TIMERA3OUT, param ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(CPU_MCU, M37710_LINE_TIMERA3TICK, PULSE_LINE);
 }
 
 static void pedal_update(int param)
@@ -1053,8 +1048,8 @@ static INT32 trackball_residual[2];
 
 static void trackball_pulse(int param)
 {
-	cpu_set_irq_line(CPU_MCU, (param & 1) ? M37710_LINE_TIMERA2OUT : M37710_LINE_TIMERA3OUT, (param & 2) ? ASSERT_LINE : CLEAR_LINE);
-	cpu_set_irq_line(CPU_MCU, (param & 1) ? M37710_LINE_TIMERA2TICK : M37710_LINE_TIMERA3TICK, PULSE_LINE);
+	cpunum_set_input_line(CPU_MCU, (param & 1) ? M37710_LINE_TIMERA2OUT : M37710_LINE_TIMERA3OUT, (param & 2) ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(CPU_MCU, (param & 1) ? M37710_LINE_TIMERA2TICK : M37710_LINE_TIMERA3TICK, PULSE_LINE);
 }
 
 static void trackball_update(int param)
@@ -1181,64 +1176,38 @@ static WRITE32_HANDLER( alpines_bank_w )
     Memory maps
 ***************************************************************************/
 
-static MEMORY_READ32_START( namcos22s_readmem )
-	{ 0x000000, 0x3fffff, MRA32_ROM },
-	{ 0x400000, 0x40001f, namcos22_keycus_r },
-	{ 0x410000, 0x413fff, MRA32_RAM },
-	{ 0x420000, 0x42000f, namcos22_sci_r },
-	{ 0x440000, 0x440003, namcos22s_dsw_r },
-	{ 0x450008, 0x45000b, namcos22_devpad_r },
-	{ 0x460000, 0x463fff, namcos22s_eeprom_r },
-	{ 0x700000, 0x70001f, namcos22_syscon_r },
-	{ 0x810000, 0x81000f, namcos22s_czattr_r },
-	{ 0x810200, 0x8103ff, namcos22s_czram_r },
-	{ 0x824000, 0x8243ff, MRA32_RAM },
-	{ 0x828000, 0x83ffff, MRA32_RAM },
-	{ 0x860000, 0x860007, namcos22s_spotram_r },
-	{ 0x880000, 0x89ffff, MRA32_RAM },
-	{ 0x8a0000, 0x8a000f, namcos22_tilemapattr_r },
-	{ 0x900000, 0x90ffff, MRA32_RAM },
-	{ 0x940000, 0x94007f, namcos22s_vics_control_r },
-	{ 0x980000, 0x9affff, MRA32_RAM },
-	{ 0xa04000, 0xa0bfff, namcos22_shared_r },
-	{ 0xc00000, 0xc1ffff, namcos22_dspram_r },
-	{ 0xe00000, 0xe3ffff, MRA32_RAM },
-MEMORY_END
-
-static MEMORY_WRITE32_START( namcos22s_writemem )
-	{ 0x000000, 0x3fffff, MWA32_ROM },
-	{ 0x400000, 0x40001f, MWA32_NOP },
-	{ 0x410000, 0x413fff, MWA32_RAM, &sci_buffer },
-	{ 0x420000, 0x42000f, MWA32_NOP },
-	{ 0x430000, 0x430003, MWA32_NOP },	/* CPU LEDs */
-	{ 0x450008, 0x45000b, MWA32_NOP },	/* dev pad strobe */
-	{ 0x460000, 0x463fff, namcos22s_eeprom_w },
-	{ 0x700000, 0x70001f, namcos22s_syscon_w },
-	{ 0x800000, 0x800003, namcos22s_chipselect_w },
-	{ 0x810000, 0x81000f, namcos22s_czattr_w },
-	{ 0x810200, 0x8103ff, namcos22s_czram_w },
-	{ 0x820000, 0x8202ff, MWA32_NOP },
-	{ 0x824000, 0x8243ff, MWA32_RAM, &namcos22_mixer },
-	{ 0x828000, 0x83ffff, namcos22_paletteram_w, &namcos22_paletteram },
-	{ 0x860000, 0x860007, namcos22s_spotram_w },
-	{ 0x880000, 0x89ffff, namcos22_cgram_w, &namcos22_cgram },
-	{ 0x8a0000, 0x8a000f, namcos22_tilemapattr_w },
-	{ 0x900000, 0x90ffff, MWA32_RAM, &namcos22_vics_data },
-	{ 0x940000, 0x94007f, namcos22s_vics_control_w, &namcos22_vics_control },
-	{ 0x980000, 0x9affff, MWA32_RAM, &namcos22_spriteram },
-	{ 0xa04000, 0xa0bfff, namcos22_shared_w },
-	{ 0xc00000, 0xc1ffff, namcos22_dspram_w },
-	{ 0xe00000, 0xe3ffff, MWA32_RAM, &workram },
-MEMORY_END
+static ADDRESS_MAP_START( namcos22s_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x000000, 0x3fffff) AM_READWRITE(MRA32_ROM, MWA32_ROM)
+	AM_RANGE(0x400000, 0x40001f) AM_READWRITE(namcos22_keycus_r, MWA32_NOP)
+	AM_RANGE(0x410000, 0x413fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&sci_buffer)
+	AM_RANGE(0x420000, 0x42000f) AM_READWRITE(namcos22_sci_r, MWA32_NOP)
+	AM_RANGE(0x430000, 0x430003) AM_WRITE(MWA32_NOP)	/* CPU LEDs */
+	AM_RANGE(0x440000, 0x440003) AM_READ(namcos22s_dsw_r)
+	AM_RANGE(0x450008, 0x45000b) AM_READWRITE(namcos22_devpad_r, MWA32_NOP)	/* dev pad strobe */
+	AM_RANGE(0x460000, 0x463fff) AM_READWRITE(namcos22s_eeprom_r, namcos22s_eeprom_w)
+	AM_RANGE(0x700000, 0x70001f) AM_READWRITE(namcos22_syscon_r, namcos22s_syscon_w)
+	AM_RANGE(0x800000, 0x800003) AM_WRITE(namcos22s_chipselect_w)
+	AM_RANGE(0x810000, 0x81000f) AM_READWRITE(namcos22s_czattr_r, namcos22s_czattr_w)
+	AM_RANGE(0x810200, 0x8103ff) AM_READWRITE(namcos22s_czram_r, namcos22s_czram_w)
+	AM_RANGE(0x820000, 0x8202ff) AM_WRITE(MWA32_NOP)
+	AM_RANGE(0x824000, 0x8243ff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&namcos22_mixer)
+	AM_RANGE(0x828000, 0x83ffff) AM_READWRITE(MRA32_RAM, namcos22_paletteram_w) AM_BASE(&namcos22_paletteram)
+	AM_RANGE(0x860000, 0x860007) AM_READWRITE(namcos22s_spotram_r, namcos22s_spotram_w)
+	AM_RANGE(0x880000, 0x89ffff) AM_READWRITE(MRA32_RAM, namcos22_cgram_w) AM_BASE(&namcos22_cgram)
+	AM_RANGE(0x8a0000, 0x8a000f) AM_READWRITE(namcos22_tilemapattr_r, namcos22_tilemapattr_w)
+	AM_RANGE(0x900000, 0x90ffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&namcos22_vics_data)
+	AM_RANGE(0x940000, 0x94007f) AM_READWRITE(namcos22s_vics_control_r, namcos22s_vics_control_w) AM_BASE(&namcos22_vics_control)
+	AM_RANGE(0x980000, 0x9affff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&namcos22_spriteram)
+	AM_RANGE(0xa04000, 0xa0bfff) AM_READWRITE(namcos22_shared_r, namcos22_shared_w)
+	AM_RANGE(0xc00000, 0xc1ffff) AM_READWRITE(namcos22_dspram_r, namcos22_dspram_w)
+	AM_RANGE(0xe00000, 0xe3ffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&workram)
+ADDRESS_MAP_END
 
 /* the C71s go through the core's page tables: empty maps for the generic memory system */
-static MEMORY_READ16_START( c71_readmem )
-	{ 0x0000, 0x0001, MRA16_NOP },
-MEMORY_END
 
-static MEMORY_WRITE16_START( c71_writemem )
-	{ 0x0000, 0x0001, MWA16_NOP },
-MEMORY_END
+static ADDRESS_MAP_START( c71_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x0000, 0x0001) AM_READWRITE(MRA16_NOP, MWA16_NOP)
+ADDRESS_MAP_END
 
 
 /***************************************************************************
@@ -1367,66 +1336,41 @@ static INTERRUPT_GEN( namcos22_interrupt )
 	{
 		namcos22_irq_state |= (1 << 4);
 		if (namcos22_syscontrol[4] & 7)
-			cpu_set_irq_line(CPU_MAIN, namcos22_syscontrol[4] & 7, ASSERT_LINE);
+			cpunum_set_input_line(CPU_MAIN, namcos22_syscontrol[4] & 7, ASSERT_LINE);
 	}
 }
 
-static MEMORY_READ32_START( namcos22_readmem )
-	{ 0x00000000, 0x001fffff, MRA32_ROM },
-	{ 0x10000000, 0x1001ffff, MRA32_RAM },
-	{ 0x18000000, 0x1801ffff, workram_mirror_r },
-	{ 0x20000000, 0x2000000f, namcos22_keycus_r },
-	{ 0x20010000, 0x20013fff, MRA32_RAM },
-	{ 0x20020000, 0x2002000f, namcos22_sci_r },
-	{ 0x40000000, 0x4000001f, namcos22_syscon_r },
-	{ 0x48000000, 0x4800003f, MRA32_NOP },
-	{ 0x50000000, 0x50000003, namcos22_dsw_r },
-	{ 0x50000008, 0x5000000b, namcos22_devpad_r },
-	{ 0x58000000, 0x58001fff, namcos22_eeprom_r },
-	{ 0x60004000, 0x6000bfff, namcos22_shared_r },
-	{ 0x70000000, 0x7001ffff, namcos22_dspram_r },
-	{ 0x90010000, 0x90017fff, MRA32_RAM },
-	{ 0x90020000, 0x90027fff, MRA32_RAM },
-	{ 0x90028000, 0x9003ffff, MRA32_RAM },
-	{ 0x90040000, 0x9007ffff, MRA32_NOP },
-	{ 0x90080000, 0x9009ffff, MRA32_RAM },
-	{ 0x900a0000, 0x900a000f, namcos22_tilemapattr_r },
-MEMORY_END
-
-static MEMORY_WRITE32_START( namcos22_writemem )
-	{ 0x00000000, 0x001fffff, MWA32_ROM },
-	{ 0x10000000, 0x1001ffff, MWA32_RAM, &workram },
-	{ 0x18000000, 0x1801ffff, workram_mirror_w },
-	{ 0x20000000, 0x2000000f, MWA32_NOP },
-	{ 0x20010000, 0x20013fff, MWA32_RAM, &sci_buffer },
-	{ 0x20020000, 0x2002000f, MWA32_NOP },
-	{ 0x40000000, 0x4000001f, namcos22_syscon_w },
-	{ 0x48000000, 0x4800003f, MWA32_NOP },
-	{ 0x50000000, 0x50000003, MWA32_NOP },	/* CPU LEDs */
-	{ 0x50000008, 0x5000000b, MWA32_NOP },
-	{ 0x58000000, 0x58001fff, namcos22_eeprom_w },
-	{ 0x60000000, 0x60003fff, MWA32_NOP },
-	{ 0x60004000, 0x6000bfff, namcos22_shared_w },
-	{ 0x70000000, 0x7001ffff, namcos22_dspram_w },
-	{ 0x90000000, 0x90000003, MWA32_NOP },
-	{ 0x90010000, 0x90017fff, MWA32_RAM, &namcos22_czram },
-	{ 0x90020000, 0x90027fff, MWA32_RAM, &namcos22_mixer },
-	{ 0x90028000, 0x9003ffff, namcos22_paletteram_w, &namcos22_paletteram },
-	{ 0x90080000, 0x9009ffff, namcos22_cgram_w, &namcos22_cgram },
-	{ 0x900a0000, 0x900a000f, namcos22_tilemapattr_w },
-MEMORY_END
+static ADDRESS_MAP_START( namcos22_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x00000000, 0x001fffff) AM_READWRITE(MRA32_ROM, MWA32_ROM)
+	AM_RANGE(0x10000000, 0x1001ffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&workram)
+	AM_RANGE(0x18000000, 0x1801ffff) AM_READWRITE(workram_mirror_r, workram_mirror_w)
+	AM_RANGE(0x20000000, 0x2000000f) AM_READWRITE(namcos22_keycus_r, MWA32_NOP)
+	AM_RANGE(0x20010000, 0x20013fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&sci_buffer)
+	AM_RANGE(0x20020000, 0x2002000f) AM_READWRITE(namcos22_sci_r, MWA32_NOP)
+	AM_RANGE(0x40000000, 0x4000001f) AM_READWRITE(namcos22_syscon_r, namcos22_syscon_w)
+	AM_RANGE(0x48000000, 0x4800003f) AM_READWRITE(MRA32_NOP, MWA32_NOP)
+	AM_RANGE(0x50000000, 0x50000003) AM_READWRITE(namcos22_dsw_r, MWA32_NOP)	/* CPU LEDs */
+	AM_RANGE(0x50000008, 0x5000000b) AM_READWRITE(namcos22_devpad_r, MWA32_NOP)
+	AM_RANGE(0x58000000, 0x58001fff) AM_READWRITE(namcos22_eeprom_r, namcos22_eeprom_w)
+	AM_RANGE(0x60000000, 0x60003fff) AM_WRITE(MWA32_NOP)
+	AM_RANGE(0x60004000, 0x6000bfff) AM_READWRITE(namcos22_shared_r, namcos22_shared_w)
+	AM_RANGE(0x70000000, 0x7001ffff) AM_READWRITE(namcos22_dspram_r, namcos22_dspram_w)
+	AM_RANGE(0x90000000, 0x90000003) AM_WRITE(MWA32_NOP)
+	AM_RANGE(0x90010000, 0x90017fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&namcos22_czram)
+	AM_RANGE(0x90020000, 0x90027fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&namcos22_mixer)
+	AM_RANGE(0x90028000, 0x9003ffff) AM_READWRITE(MRA32_RAM, namcos22_paletteram_w) AM_BASE(&namcos22_paletteram)
+	AM_RANGE(0x90040000, 0x9007ffff) AM_READ(MRA32_NOP)
+	AM_RANGE(0x90080000, 0x9009ffff) AM_READWRITE(MRA32_RAM, namcos22_cgram_w) AM_BASE(&namcos22_cgram)
+	AM_RANGE(0x900a0000, 0x900a000f) AM_READWRITE(namcos22_tilemapattr_r, namcos22_tilemapattr_w)
+ADDRESS_MAP_END
 
 /* C74 (M37702 with internal BIOS) on the CPU board: sound */
-static MEMORY_READ16_START( mcu_s22_readmem )
-	{ 0x002000, 0x002fff, c352_0_r },
-	{ 0x004000, 0x00bfff, mcu_shared_r },
-	{ 0x200000, 0x27ffff, mcu_rom_r },
-MEMORY_END
 
-static MEMORY_WRITE16_START( mcu_s22_writemem )
-	{ 0x002000, 0x002fff, c352_0_w },
-	{ 0x004000, 0x00bfff, mcu_shared_w },
-MEMORY_END
+static ADDRESS_MAP_START( mcu_s22_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x002000, 0x002fff) AM_READWRITE(c352_0_r, c352_0_w)
+	AM_RANGE(0x004000, 0x00bfff) AM_READWRITE(mcu_shared_r, mcu_shared_w)
+	AM_RANGE(0x200000, 0x27ffff) AM_READ(mcu_rom_r)
+ADDRESS_MAP_END
 
 static data8_t mcu_s22_io_r(int port)
 {
@@ -1451,7 +1395,7 @@ static MACHINE_INIT( namcos22 )
 	master_enable(0);
 	slave_enable(0);
 	dsp_irq_enabled = 0;
-	cpu_set_reset_line(CPU_MCU, ASSERT_LINE);
+	cpunum_set_input_line(CPU_MCU, INPUT_LINE_RESET, ASSERT_LINE);
 
 	dsp_upload_state = DSP_UPLOAD_READY;
 	namcos22_irq_enabled = 0;
@@ -1540,19 +1484,19 @@ static void namcos22_common_init(int gametype, int ss22)
 
 static MACHINE_DRIVER_START( namcos22s )
 	MDRV_CPU_ADD_TAG("main", M68EC020, 24576000)
-	MDRV_CPU_MEMORY(namcos22s_readmem, namcos22s_writemem)
+	MDRV_CPU_PROGRAM_MAP(namcos22s_map, 0)
 	MDRV_CPU_VBLANK_INT(namcos22s_interrupt, 1)
 
 	MDRV_CPU_ADD(NAMCOC71, 40000000)	/* master DSP */
-	MDRV_CPU_MEMORY(c71_readmem, c71_writemem)
+	MDRV_CPU_PROGRAM_MAP(c71_map, 0)
 	MDRV_CPU_VBLANK_INT(dsp_vblank_irq, 1)
 
 	MDRV_CPU_ADD(NAMCOC71, 40000000)	/* slave DSP */
-	MDRV_CPU_MEMORY(c71_readmem, c71_writemem)
+	MDRV_CPU_PROGRAM_MAP(c71_map, 0)
 
 	/* one cycle per two XIN clocks (current MAME clocks_to_cycles) */
 	MDRV_CPU_ADD_TAG("mcu", M37702, 16384000 / 2)
-	MDRV_CPU_MEMORY(mcu_readmem, mcu_writemem)
+	MDRV_CPU_PROGRAM_MAP(mcu_map, 0)
 	MDRV_CPU_VBLANK_INT(namcos22s_mcu_interrupt, 1)
 
 	MDRV_FRAMES_PER_SECOND(S22_REFRESH)
@@ -1579,12 +1523,12 @@ static MACHINE_DRIVER_START( namcos22 )
 	MDRV_IMPORT_FROM(namcos22s)
 
 	MDRV_CPU_REPLACE("main", M68020, 24576000)
-	MDRV_CPU_MEMORY(namcos22_readmem, namcos22_writemem)
+	MDRV_CPU_PROGRAM_MAP(namcos22_map, 0)
 	MDRV_CPU_VBLANK_INT(namcos22_interrupt, 1)
 
 	/* the C74 has no periodic interrupts: it runs off its timer A0 */
 	MDRV_CPU_MODIFY("mcu")
-	MDRV_CPU_MEMORY(mcu_s22_readmem, mcu_s22_writemem)
+	MDRV_CPU_PROGRAM_MAP(mcu_s22_map, 0)
 	MDRV_CPU_VBLANK_INT(NULL, 0)
 
 	MDRV_VIDEO_START(namcos22)
@@ -3629,7 +3573,7 @@ static DRIVER_INIT( cybrcomm ) { s22_init(NAMCOS22_CYBER_COMMANDO); }
 static DRIVER_INIT( timecris )
 {
 	ss22_init(NAMCOS22_TIME_CRISIS, BIOS_130);
-	install_mem_read32_handler(0, 0x430000, 0x43000f, timecris_gun_r);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x430000, 0x43000f, 0, 0, timecris_gun_r);
 }
 
 static void propcycl_common(void)
@@ -3660,8 +3604,8 @@ static DRIVER_INIT( alpiner2 ) { alpine_init(NAMCOS22_ALPINE_RACER_2, BIOS_130);
 static DRIVER_INIT( alpines )
 {
 	alpine_init(NAMCOS22_ALPINE_SURFER, BIOS_141);
-	install_mem_read32_handler(0, 0x200000, 0x3fffff, alpines_bank_r);
-	install_mem_write32_handler(0, 0x300000, 0x300003, alpines_bank_w);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x200000, 0x3fffff, 0, 0, alpines_bank_r);
+	memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0x300000, 0x300003, 0, 0, alpines_bank_w);
 	alpines_bank = 0;
 	state_save_register_int("namcos22", 0, "alpines_bank", &alpines_bank);
 }

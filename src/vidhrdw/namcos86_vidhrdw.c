@@ -107,7 +107,7 @@ PALETTE_INIT( namcos86 )
 
 ***************************************************************************/
 
-static INLINE void get_tile_info(int tile_index,int layer,data8_t *vram)
+INLINE void get_tile_info(int tile_index,int layer,data8_t *vram)
 {
 	unsigned char attr = vram[2*tile_index + 1];
 	int tile_offs;
@@ -161,12 +161,12 @@ VIDEO_START( namcos86 )
 
 ***************************************************************************/
 
-READ_HANDLER( rthunder_videoram1_r )
+READ8_HANDLER( rthunder_videoram1_r )
 {
 	return rthunder_videoram1[offset];
 }
 
-WRITE_HANDLER( rthunder_videoram1_w )
+WRITE8_HANDLER( rthunder_videoram1_w )
 {
 	if (rthunder_videoram1[offset] != data)
 	{
@@ -175,12 +175,12 @@ WRITE_HANDLER( rthunder_videoram1_w )
 	}
 }
 
-READ_HANDLER( rthunder_videoram2_r )
+READ8_HANDLER( rthunder_videoram2_r )
 {
 	return rthunder_videoram2[offset];
 }
 
-WRITE_HANDLER( rthunder_videoram2_w )
+WRITE8_HANDLER( rthunder_videoram2_w )
 {
 	if (rthunder_videoram2[offset] != data)
 	{
@@ -189,7 +189,7 @@ WRITE_HANDLER( rthunder_videoram2_w )
 	}
 }
 
-WRITE_HANDLER( rthunder_tilebank_select_0_w )
+WRITE8_HANDLER( rthunder_tilebank_select_0_w )
 {
 	if (tilebank != 0)
 	{
@@ -199,7 +199,7 @@ WRITE_HANDLER( rthunder_tilebank_select_0_w )
 	}
 }
 
-WRITE_HANDLER( rthunder_tilebank_select_1_w )
+WRITE8_HANDLER( rthunder_tilebank_select_1_w )
 {
 	if (tilebank != 1)
 	{
@@ -240,25 +240,25 @@ static void scroll_w(int layer,int offset,int data)
 	tilemap_set_scrolly(tilemap[layer],0,scrolly+16);
 }
 
-WRITE_HANDLER( rthunder_scroll0_w )
+WRITE8_HANDLER( rthunder_scroll0_w )
 {
 	scroll_w(0,offset,data);
 }
-WRITE_HANDLER( rthunder_scroll1_w )
+WRITE8_HANDLER( rthunder_scroll1_w )
 {
 	scroll_w(1,offset,data);
 }
-WRITE_HANDLER( rthunder_scroll2_w )
+WRITE8_HANDLER( rthunder_scroll2_w )
 {
 	scroll_w(2,offset,data);
 }
-WRITE_HANDLER( rthunder_scroll3_w )
+WRITE8_HANDLER( rthunder_scroll3_w )
 {
 	scroll_w(3,offset,data);
 }
 
 
-WRITE_HANDLER( rthunder_backcolor_w )
+WRITE8_HANDLER( rthunder_backcolor_w )
 {
 	backcolor = data;
 }

@@ -7,6 +7,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 static int palettebank;
@@ -43,7 +44,7 @@ PALETTE_INIT( tagteam )
 	}
 }
 
-WRITE_HANDLER( tagteam_videoram_w )
+WRITE8_HANDLER( tagteam_videoram_w )
 {
 	if (videoram[offset] != data)
 	{
@@ -52,7 +53,7 @@ WRITE_HANDLER( tagteam_videoram_w )
 	}
 }
 
-WRITE_HANDLER( tagteam_colorram_w )
+WRITE8_HANDLER( tagteam_colorram_w )
 {
 	if (colorram[offset] != data)
 	{
@@ -61,7 +62,7 @@ WRITE_HANDLER( tagteam_colorram_w )
 	}
 }
 
-READ_HANDLER( tagteam_mirrorvideoram_r )
+READ8_HANDLER( tagteam_mirrorvideoram_r )
 {
 	int x,y;
 
@@ -73,7 +74,7 @@ READ_HANDLER( tagteam_mirrorvideoram_r )
 	return videoram_r(offset);
 }
 
-READ_HANDLER( tagteam_mirrorcolorram_r )
+READ8_HANDLER( tagteam_mirrorcolorram_r )
 {
 	int x,y;
 
@@ -85,7 +86,7 @@ READ_HANDLER( tagteam_mirrorcolorram_r )
 	return colorram_r(offset);
 }
 
-WRITE_HANDLER( tagteam_mirrorvideoram_w )
+WRITE8_HANDLER( tagteam_mirrorvideoram_w )
 {
 	int x,y;
 
@@ -97,7 +98,7 @@ WRITE_HANDLER( tagteam_mirrorvideoram_w )
 	tagteam_videoram_w(offset,data);
 }
 
-WRITE_HANDLER( tagteam_mirrorcolorram_w )
+WRITE8_HANDLER( tagteam_mirrorcolorram_w )
 {
 	int x,y;
 
@@ -109,7 +110,7 @@ WRITE_HANDLER( tagteam_mirrorcolorram_w )
 	tagteam_colorram_w(offset,data);
 }
 
-WRITE_HANDLER( tagteam_control_w )
+WRITE8_HANDLER( tagteam_control_w )
 {
 log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: control = %02x\n",activecpu_get_pc(),data);
 
@@ -117,7 +118,7 @@ log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: control = %02x\n",activecpu_get_pc(),data)
 	palettebank = (data & 0x80) >> 7;
 }
 
-WRITE_HANDLER( tagteam_flipscreen_w )
+WRITE8_HANDLER( tagteam_flipscreen_w )
 {
 	if (flip_screen != (data &0x01))
 	{
@@ -134,6 +135,13 @@ static void get_bg_tile_info(int tile_index)
 	SET_TILE_INFO(0, code, color, 0)
 }
 
+static void tagteam_video_postload(void)
+{
+	tilemap_mark_all_tiles_dirty(bg_tilemap);
+}
+
+void tagteam_driver_register_state(void);
+
 VIDEO_START( tagteam )
 {
 	bg_tilemap = tilemap_create(get_bg_tile_info, tilemap_scan_rows_flip_x,
@@ -142,6 +150,9 @@ VIDEO_START( tagteam )
 	if ( !bg_tilemap )
 		return 1;
 
+	state_save_register_int("tagteam", 0, "palettebank", &palettebank);
+	state_save_register_func_postload(tagteam_video_postload);
+	tagteam_driver_register_state();
 	return 0;
 }
 

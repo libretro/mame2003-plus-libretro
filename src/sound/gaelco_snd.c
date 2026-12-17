@@ -34,6 +34,7 @@ Registers per channel:
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "gaelco.h"
 #include "wavwrite.h"
 
@@ -265,6 +266,12 @@ int gaelcosnd_sh_start(const struct MachineSound *msound, int chip)
 		gaelcosnd.banks[j] = intf->banks[j];
 	}
 	gaelcosnd.stream = stream_init_multi(2, name, volume, 8000, 0, gaelco_sh_update);
+
+	for (j = 0; j < GAELCO_NUM_CHANNELS; j++){
+		state_save_register_int("gaelcosnd", j, "active", &gaelcosnd.channel[j].active);
+		state_save_register_int("gaelcosnd", j, "loop", &gaelcosnd.channel[j].loop);
+		state_save_register_int("gaelcosnd", j, "chunkNum", &gaelcosnd.channel[j].chunkNum);
+	}
 	gaelcosnd.snd_data = (UINT8 *)memory_region(intf->region);
 
 	/* init volume table */

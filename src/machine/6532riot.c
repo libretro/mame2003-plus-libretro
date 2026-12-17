@@ -212,12 +212,12 @@ static UINT8 r6532_read(int n, offs_t offset)
 }
 
 
-WRITE_HANDLER( r6532_0_w ) { r6532_write(0, offset, data); }
-WRITE_HANDLER( r6532_1_w ) { r6532_write(1, offset, data); }
+WRITE8_HANDLER( r6532_0_w ) { r6532_write(0, offset, data); }
+WRITE8_HANDLER( r6532_1_w ) { r6532_write(1, offset, data); }
 
 
-READ_HANDLER( r6532_0_r ) { return r6532_read(0, offset); }
-READ_HANDLER( r6532_1_r ) { return r6532_read(1, offset); }
+READ8_HANDLER( r6532_0_r ) { return r6532_read(0, offset); }
+READ8_HANDLER( r6532_1_r ) { return r6532_read(1, offset); }
 
 
 void r6532_init(int n, const struct R6532interface* intf)

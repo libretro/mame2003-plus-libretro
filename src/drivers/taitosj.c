@@ -123,29 +123,30 @@ Kickstart Wheelie King :
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "cpu/z80/z80.h"
 
 
 
 MACHINE_INIT( taitosj );
-WRITE_HANDLER( taitosj_bankswitch_w );
-READ_HANDLER( taitosj_fake_data_r );
-READ_HANDLER( taitosj_fake_status_r );
-WRITE_HANDLER( taitosj_fake_data_w );
-READ_HANDLER( taitosj_mcu_data_r );
-READ_HANDLER( taitosj_mcu_status_r );
-WRITE_HANDLER( taitosj_mcu_data_w );
-READ_HANDLER( taitosj_68705_portA_r );
-READ_HANDLER( taitosj_68705_portB_r );
-READ_HANDLER( taitosj_68705_portC_r );
-WRITE_HANDLER( taitosj_68705_portA_w );
-WRITE_HANDLER( taitosj_68705_portB_w );
+WRITE8_HANDLER( taitosj_bankswitch_w );
+READ8_HANDLER( taitosj_fake_data_r );
+READ8_HANDLER( taitosj_fake_status_r );
+WRITE8_HANDLER( taitosj_fake_data_w );
+READ8_HANDLER( taitosj_mcu_data_r );
+READ8_HANDLER( taitosj_mcu_status_r );
+WRITE8_HANDLER( taitosj_mcu_data_w );
+READ8_HANDLER( taitosj_68705_portA_r );
+READ8_HANDLER( taitosj_68705_portB_r );
+READ8_HANDLER( taitosj_68705_portC_r );
+WRITE8_HANDLER( taitosj_68705_portA_w );
+WRITE8_HANDLER( taitosj_68705_portB_w );
 
-WRITE_HANDLER( alpine_protection_w );
-WRITE_HANDLER( alpinea_bankswitch_w );
-READ_HANDLER( alpine_port_2_r );
-READ_HANDLER( spacecr_prot_r );
+WRITE8_HANDLER( alpine_protection_w );
+WRITE8_HANDLER( alpinea_bankswitch_w );
+READ8_HANDLER( alpine_port_2_r );
+READ8_HANDLER( spacecr_prot_r );
 
 extern unsigned char *taitosj_videoram2,*taitosj_videoram3;
 extern unsigned char *taitosj_characterram;
@@ -155,137 +156,129 @@ extern unsigned char *taitosj_gfxpointer;
 extern unsigned char *taitosj_colorbank,*taitosj_video_priority;
 extern unsigned char *kikstart_scrollram;
 PALETTE_INIT( taitosj );
-READ_HANDLER( taitosj_gfxrom_r );
-WRITE_HANDLER( taitosj_videoram2_w );
-WRITE_HANDLER( taitosj_videoram3_w );
-WRITE_HANDLER( taitosj_paletteram_w );
-WRITE_HANDLER( taitosj_colorbank_w );
-WRITE_HANDLER( taitosj_videoenable_w );
-WRITE_HANDLER( taitosj_characterram_w );
-WRITE_HANDLER( junglhbr_characterram_w );
-READ_HANDLER( taitosj_collision_reg_r );
-WRITE_HANDLER( taitosj_collision_reg_clear_w );
+READ8_HANDLER( taitosj_gfxrom_r );
+WRITE8_HANDLER( taitosj_videoram2_w );
+WRITE8_HANDLER( taitosj_videoram3_w );
+WRITE8_HANDLER( taitosj_paletteram_w );
+WRITE8_HANDLER( taitosj_colorbank_w );
+WRITE8_HANDLER( taitosj_videoenable_w );
+WRITE8_HANDLER( taitosj_characterram_w );
+WRITE8_HANDLER( junglhbr_characterram_w );
+READ8_HANDLER( taitosj_collision_reg_r );
+WRITE8_HANDLER( taitosj_collision_reg_clear_w );
 VIDEO_START( taitosj );
 VIDEO_UPDATE( taitosj );
 
 
 static int sndnmi_disable = 1;
 
-static WRITE_HANDLER( taitosj_sndnmi_msk_w )
+static WRITE8_HANDLER( taitosj_sndnmi_msk_w )
 {
 	sndnmi_disable = data & 0x01;
 }
 
-static WRITE_HANDLER( taitosj_soundcommand_w )
+static WRITE8_HANDLER( taitosj_soundcommand_w )
 {
 	soundlatch_w(offset,data);
-	if (!sndnmi_disable) cpu_set_irq_line(1,IRQ_LINE_NMI,PULSE_LINE);
+	if (!sndnmi_disable) cpunum_set_input_line(1,INPUT_LINE_NMI,PULSE_LINE);
 }
 
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x5fff, MRA_ROM },
-	{ 0x6000, 0x7fff, MRA_BANK1 },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0x8800, 0x8800, taitosj_fake_data_r },
-	{ 0x8801, 0x8801, taitosj_fake_status_r },
-	{ 0xc000, 0xcfff, MRA_RAM },
-	{ 0xd000, 0xd05f, MRA_RAM },
-	{ 0xd100, 0xd1ff, MRA_RAM },
-	{ 0xd400, 0xd403, taitosj_collision_reg_r },
-	{ 0xd404, 0xd404, taitosj_gfxrom_r },
-	{ 0xd408, 0xd408, input_port_0_r },     /* IN0 */
-	{ 0xd409, 0xd409, input_port_1_r },     /* IN1 */
-	{ 0xd40a, 0xd40a, input_port_5_r },     /* DSW1 */
-	{ 0xd40b, 0xd40b, input_port_2_r },     /* IN2 */
-	{ 0xd40c, 0xd40c, input_port_3_r },     /* Service */
-	{ 0xd40d, 0xd40d, input_port_4_r },
-	{ 0xd40f, 0xd40f, AY8910_read_port_0_r },       /* DSW2 and DSW3 */
-	{ 0xe000, 0xefff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-	{ 0x8800, 0x8800, taitosj_fake_data_w },
-	{ 0x9000, 0xbfff, taitosj_characterram_w, &taitosj_characterram },
-	{ 0xc000, 0xc3ff, MWA_RAM },
-	{ 0xc400, 0xc7ff, videoram_w, &videoram, &videoram_size },
-	{ 0xc800, 0xcbff, taitosj_videoram2_w, &taitosj_videoram2 },
-	{ 0xcc00, 0xcfff, taitosj_videoram3_w, &taitosj_videoram3 },
-	{ 0xd000, 0xd05f, MWA_RAM, &taitosj_colscrolly },
-	{ 0xd100, 0xd17f, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0xd180, 0xd1ff, MWA_RAM, &spriteram_2, &spriteram_2_size },
-	{ 0xd200, 0xd27f, taitosj_paletteram_w, &paletteram },
-	{ 0xd300, 0xd300, MWA_RAM, &taitosj_video_priority },
-	{ 0xd40e, 0xd40e, AY8910_control_port_0_w },
-	{ 0xd40f, 0xd40f, AY8910_write_port_0_w },
-	{ 0xd500, 0xd505, MWA_RAM, &taitosj_scroll },
-	{ 0xd506, 0xd507, taitosj_colorbank_w, &taitosj_colorbank },
-	{ 0xd508, 0xd508, taitosj_collision_reg_clear_w },
-	{ 0xd509, 0xd50a, MWA_RAM, &taitosj_gfxpointer },
-	{ 0xd50b, 0xd50b, taitosj_soundcommand_w },
-	{ 0xd50d, 0xd50d, MWA_RAM, /*watchdog_reset_w*/ },  /* Bio Attack reset sometimes after you die */
-	{ 0xd50e, 0xd50e, taitosj_bankswitch_w },
-	{ 0xd50f, 0xd50f, MWA_NOP },
-	{ 0xd600, 0xd600, taitosj_videoenable_w },
-	{ 0xe000, 0xefff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x5fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0x7fff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x6000, 0x7fff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM
+	AM_RANGE(0x8800, 0x8800) AM_READWRITE(taitosj_fake_data_r, taitosj_fake_data_w)
+	AM_RANGE(0x8801, 0x8801) AM_READ(taitosj_fake_status_r)
+	AM_RANGE(0x9000, 0xbfff) AM_WRITE(taitosj_characterram_w) AM_BASE(&taitosj_characterram)
+	AM_RANGE(0xc000, 0xcfff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xc000, 0xc3ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xc400, 0xc7ff) AM_WRITE(videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0xc800, 0xcbff) AM_WRITE(taitosj_videoram2_w) AM_BASE(&taitosj_videoram2)
+	AM_RANGE(0xcc00, 0xcfff) AM_WRITE(taitosj_videoram3_w) AM_BASE(&taitosj_videoram3)
+	AM_RANGE(0xd000, 0xd05f) AM_RAM AM_BASE(&taitosj_colscrolly)
+	AM_RANGE(0xd100, 0xd1ff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xd100, 0xd17f) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xd180, 0xd1ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram_2) AM_SIZE(&spriteram_2_size)
+	AM_RANGE(0xd200, 0xd27f) AM_WRITE(taitosj_paletteram_w) AM_BASE(&paletteram)
+	AM_RANGE(0xd300, 0xd300) AM_WRITE(MWA8_RAM) AM_BASE(&taitosj_video_priority)
+	AM_RANGE(0xd400, 0xd403) AM_READ(taitosj_collision_reg_r)
+	AM_RANGE(0xd404, 0xd404) AM_READ(taitosj_gfxrom_r)
+	AM_RANGE(0xd408, 0xd408) AM_READ(input_port_0_r)     /* IN0 */
+	AM_RANGE(0xd409, 0xd409) AM_READ(input_port_1_r)     /* IN1 */
+	AM_RANGE(0xd40a, 0xd40a) AM_READ(input_port_5_r)     /* DSW1 */
+	AM_RANGE(0xd40b, 0xd40b) AM_READ(input_port_2_r)     /* IN2 */
+	AM_RANGE(0xd40c, 0xd40c) AM_READ(input_port_3_r)     /* Service */
+	AM_RANGE(0xd40d, 0xd40d) AM_READ(input_port_4_r)
+	AM_RANGE(0xd40e, 0xd40e) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0xd40f, 0xd40f) AM_READWRITE(AY8910_read_port_0_r, AY8910_write_port_0_w)	/* DSW2 and DSW3 */
+	AM_RANGE(0xd500, 0xd505) AM_WRITE(MWA8_RAM) AM_BASE(&taitosj_scroll)
+	AM_RANGE(0xd506, 0xd507) AM_WRITE(taitosj_colorbank_w) AM_BASE(&taitosj_colorbank)
+	AM_RANGE(0xd508, 0xd508) AM_WRITE(taitosj_collision_reg_clear_w)
+	AM_RANGE(0xd509, 0xd50a) AM_WRITE(MWA8_RAM) AM_BASE(&taitosj_gfxpointer)
+	AM_RANGE(0xd50b, 0xd50b) AM_WRITE(taitosj_soundcommand_w)
+	AM_RANGE(0xd50d, 0xd50d) AM_WRITE(MWA8_RAM) /*watchdog_reset_w*/  /* Bio Attack reset sometimes after you die */
+	AM_RANGE(0xd50e, 0xd50e) AM_WRITE(taitosj_bankswitch_w)
+	AM_RANGE(0xd50f, 0xd50f) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xd600, 0xd600) AM_WRITE(taitosj_videoenable_w)
+	AM_RANGE(0xe000, 0xefff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8801, 0x8fff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x8802, 0xbfff) AM_ROM
+	AM_RANGE(0xd301, 0xd40d) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xd50c, 0xd50c) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 /* only difference is taitosj_fake_ replaced with taitosj_mcu_ */
-static MEMORY_READ_START( mcu_readmem )
-	{ 0x0000, 0x5fff, MRA_ROM },
-	{ 0x6000, 0x7fff, MRA_BANK1 },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0x8800, 0x8800, taitosj_mcu_data_r },
-	{ 0x8801, 0x8801, taitosj_mcu_status_r },
-	{ 0xc000, 0xcfff, MRA_RAM },
-	{ 0xd000, 0xd05f, MRA_RAM },
-	{ 0xd100, 0xd1ff, MRA_RAM },
-	{ 0xd400, 0xd403, taitosj_collision_reg_r },
-	{ 0xd404, 0xd404, taitosj_gfxrom_r },
-	{ 0xd408, 0xd408, input_port_0_r },     /* IN0 */
-	{ 0xd409, 0xd409, input_port_1_r },     /* IN1 */
-	{ 0xd40a, 0xd40a, input_port_5_r },     /* DSW1 */
-	{ 0xd40b, 0xd40b, input_port_2_r },     /* IN2 */
-	{ 0xd40c, 0xd40c, input_port_3_r },     /* Service */
-	{ 0xd40d, 0xd40d, input_port_4_r },
-	{ 0xd40f, 0xd40f, AY8910_read_port_0_r },       /* DSW2 and DSW3 */
-	{ 0xe000, 0xefff, MRA_ROM },
-MEMORY_END
 
-static MEMORY_WRITE_START( mcu_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-	{ 0x8800, 0x8800, taitosj_mcu_data_w },
-	{ 0x9000, 0xbfff, taitosj_characterram_w, &taitosj_characterram },
-	{ 0xc400, 0xc7ff, videoram_w, &videoram, &videoram_size },
-	{ 0xc800, 0xcbff, taitosj_videoram2_w, &taitosj_videoram2 },
-	{ 0xc000, 0xc3ff, MWA_RAM },
-	{ 0xcc00, 0xcfff, taitosj_videoram3_w, &taitosj_videoram3 },
-	{ 0xd000, 0xd05f, MWA_RAM, &taitosj_colscrolly },
-	{ 0xd100, 0xd17f, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0xd180, 0xd1ff, MWA_RAM, &spriteram_2, &spriteram_2_size },
-	{ 0xd200, 0xd27f, taitosj_paletteram_w, &paletteram },
-	{ 0xd300, 0xd300, MWA_RAM, &taitosj_video_priority },
-	{ 0xd40e, 0xd40e, AY8910_control_port_0_w },
-	{ 0xd40f, 0xd40f, AY8910_write_port_0_w },
-	{ 0xd500, 0xd505, MWA_RAM, &taitosj_scroll },
-	{ 0xd506, 0xd507, taitosj_colorbank_w, &taitosj_colorbank },
-	{ 0xd508, 0xd508, taitosj_collision_reg_clear_w },
-	{ 0xd509, 0xd50a, MWA_RAM, &taitosj_gfxpointer },
-	{ 0xd50b, 0xd50b, taitosj_soundcommand_w },
-	{ 0xd50d, 0xd50d, watchdog_reset_w },
-	{ 0xd50e, 0xd50e, taitosj_bankswitch_w },
-	{ 0xd600, 0xd600, taitosj_videoenable_w },
-	{ 0xe000, 0xefff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( mcu_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x5fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0x7fff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x6000, 0x7fff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM
+	AM_RANGE(0x8800, 0x8800) AM_READWRITE(taitosj_mcu_data_r, taitosj_mcu_data_w)
+	AM_RANGE(0x8801, 0x8801) AM_READ(taitosj_mcu_status_r)
+	AM_RANGE(0x9000, 0xbfff) AM_WRITE(taitosj_characterram_w) AM_BASE(&taitosj_characterram)
+	AM_RANGE(0xc000, 0xcfff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xc400, 0xc7ff) AM_WRITE(videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0xc800, 0xcbff) AM_WRITE(taitosj_videoram2_w) AM_BASE(&taitosj_videoram2)
+	AM_RANGE(0xc000, 0xc3ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xcc00, 0xcfff) AM_WRITE(taitosj_videoram3_w) AM_BASE(&taitosj_videoram3)
+	AM_RANGE(0xd000, 0xd05f) AM_RAM AM_BASE(&taitosj_colscrolly)
+	AM_RANGE(0xd100, 0xd1ff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xd100, 0xd17f) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xd180, 0xd1ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram_2) AM_SIZE(&spriteram_2_size)
+	AM_RANGE(0xd200, 0xd27f) AM_WRITE(taitosj_paletteram_w) AM_BASE(&paletteram)
+	AM_RANGE(0xd300, 0xd300) AM_WRITE(MWA8_RAM) AM_BASE(&taitosj_video_priority)
+	AM_RANGE(0xd400, 0xd403) AM_READ(taitosj_collision_reg_r)
+	AM_RANGE(0xd404, 0xd404) AM_READ(taitosj_gfxrom_r)
+	AM_RANGE(0xd408, 0xd408) AM_READ(input_port_0_r)     /* IN0 */
+	AM_RANGE(0xd409, 0xd409) AM_READ(input_port_1_r)     /* IN1 */
+	AM_RANGE(0xd40a, 0xd40a) AM_READ(input_port_5_r)     /* DSW1 */
+	AM_RANGE(0xd40b, 0xd40b) AM_READ(input_port_2_r)     /* IN2 */
+	AM_RANGE(0xd40c, 0xd40c) AM_READ(input_port_3_r)     /* Service */
+	AM_RANGE(0xd40d, 0xd40d) AM_READ(input_port_4_r)
+	AM_RANGE(0xd40e, 0xd40e) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0xd40f, 0xd40f) AM_READWRITE(AY8910_read_port_0_r, AY8910_write_port_0_w)	/* DSW2 and DSW3 */
+	AM_RANGE(0xd500, 0xd505) AM_WRITE(MWA8_RAM) AM_BASE(&taitosj_scroll)
+	AM_RANGE(0xd506, 0xd507) AM_WRITE(taitosj_colorbank_w) AM_BASE(&taitosj_colorbank)
+	AM_RANGE(0xd508, 0xd508) AM_WRITE(taitosj_collision_reg_clear_w)
+	AM_RANGE(0xd509, 0xd50a) AM_WRITE(MWA8_RAM) AM_BASE(&taitosj_gfxpointer)
+	AM_RANGE(0xd50b, 0xd50b) AM_WRITE(taitosj_soundcommand_w)
+	AM_RANGE(0xd50d, 0xd50d) AM_WRITE(watchdog_reset_w)
+	AM_RANGE(0xd50e, 0xd50e) AM_WRITE(taitosj_bankswitch_w)
+	AM_RANGE(0xd600, 0xd600) AM_WRITE(taitosj_videoenable_w)
+	AM_RANGE(0xe000, 0xefff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8801, 0x8fff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xd301, 0xd40d) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xd50f, 0xd5ff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 /* seems the most logical way to do the gears */
 static UINT8 kikstart_gearP1;
 static UINT8 kikstart_gearP2;
 
-static READ_HANDLER ( kikstart_gearsP1_read )
+static READ8_HANDLER ( kikstart_gearsP1_read )
 {
 	/* gear MUST be 1, 2 or 3 */
 
@@ -304,7 +297,7 @@ static READ_HANDLER ( kikstart_gearsP1_read )
 	return portreturn;
 }
 
-static READ_HANDLER ( kikstart_gearsP2_read )
+static READ8_HANDLER ( kikstart_gearsP2_read )
 {
 	/* gear MUST be 1, 2 or 3 */
 
@@ -323,94 +316,75 @@ static READ_HANDLER ( kikstart_gearsP2_read )
 	return portreturn;
 }
 
-static MEMORY_READ_START( kikstart_readmem )
-	{ 0x0000, 0x5fff, MRA_ROM },
-	{ 0x6000, 0x7fff, MRA_BANK1 },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0x8800, 0x8800, taitosj_mcu_data_r },
-	{ 0x8801, 0x8801, taitosj_mcu_status_r },
-	{ 0x8802, 0x8802, MRA_NOP },
-	{ 0xc000, 0xd05f, MRA_RAM },
-	{ 0xd100, 0xd1ff, MRA_RAM },
-	{ 0xd400, 0xd403, taitosj_collision_reg_r },
-	{ 0xd404, 0xd404, taitosj_gfxrom_r },
-	{ 0xd408, 0xd408, input_port_0_r },     /* IN0 */
-	{ 0xd409, 0xd409, input_port_1_r },     /* IN1 */
-	{ 0xd40a, 0xd40a, input_port_5_r },     /* DSW1 */
-	{ 0xd40b, 0xd40b, input_port_2_r },     /* IN2 */
-	{ 0xd40c, 0xd40c, kikstart_gearsP1_read },      /* IN3 */
-    { 0xd40d, 0xd40d, kikstart_gearsP2_read },		/* IN4 */
-	{ 0xd40f, 0xd40f, AY8910_read_port_0_r },       /* DSW2 and DSW3 */
-	{ 0xd800, 0xdfff, MRA_RAM },
-	{ 0xe000, 0xefff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( kikstart_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x5fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0x7fff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x6000, 0x7fff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM
+	AM_RANGE(0x8800, 0x8800) AM_READWRITE(taitosj_mcu_data_r, taitosj_mcu_data_w)
+	AM_RANGE(0x8801, 0x8801) AM_READ(taitosj_mcu_status_r)
+	AM_RANGE(0x8802, 0x8802) AM_NOP
+	AM_RANGE(0x9000, 0xbfff) AM_WRITE(taitosj_characterram_w) AM_BASE(&taitosj_characterram)
+	AM_RANGE(0xc000, 0xd05f) AM_READ(MRA8_RAM)
+	AM_RANGE(0xc000, 0xc3ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xc400, 0xc7ff) AM_WRITE(videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0xc800, 0xcbff) AM_WRITE(taitosj_videoram2_w) AM_BASE(&taitosj_videoram2)
+	AM_RANGE(0xcc00, 0xcfff) AM_WRITE(taitosj_videoram3_w) AM_BASE(&taitosj_videoram3)
+	AM_RANGE(0x8a00, 0x8a5f) AM_WRITE(MWA8_RAM) AM_BASE(&taitosj_colscrolly)
+	AM_RANGE(0xd100, 0xd1ff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xd100, 0xd17f) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xd180, 0xd1ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram_2) AM_SIZE(&spriteram_2_size)
+	AM_RANGE(0xd200, 0xd27f) AM_WRITE(taitosj_paletteram_w) AM_BASE(&paletteram)
+	AM_RANGE(0xd300, 0xd300) AM_WRITE(MWA8_RAM) AM_BASE(&taitosj_video_priority)
+	AM_RANGE(0xd400, 0xd403) AM_READ(taitosj_collision_reg_r)
+	AM_RANGE(0xd404, 0xd404) AM_READ(taitosj_gfxrom_r)
+	AM_RANGE(0xd408, 0xd408) AM_READ(input_port_0_r)     /* IN0 */
+	AM_RANGE(0xd409, 0xd409) AM_READ(input_port_1_r)     /* IN1 */
+	AM_RANGE(0xd40a, 0xd40a) AM_READ(input_port_5_r)     /* DSW1 */
+	AM_RANGE(0xd40b, 0xd40b) AM_READ(input_port_2_r)     /* IN2 */
+	AM_RANGE(0xd40c, 0xd40c) AM_READ(kikstart_gearsP1_read)      /* IN3 */
+    AM_RANGE(0xd40d, 0xd40d) AM_READ(kikstart_gearsP2_read)		/* IN4 */
+	AM_RANGE(0xd40e, 0xd40e) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0xd40f, 0xd40f) AM_READWRITE(AY8910_read_port_0_r, AY8910_write_port_0_w)	/* DSW2 and DSW3 */
+	AM_RANGE(0xd000, 0xd001) AM_WRITE(taitosj_colorbank_w) AM_BASE(&taitosj_colorbank)
+	AM_RANGE(0xd002, 0xd007) AM_WRITE(MWA8_RAM) AM_BASE(&taitosj_scroll)
+	AM_RANGE(0xd508, 0xd508) AM_WRITE(taitosj_collision_reg_clear_w)
+	AM_RANGE(0xd509, 0xd50a) AM_WRITE(MWA8_RAM) AM_BASE(&taitosj_gfxpointer)
+	AM_RANGE(0xd50b, 0xd50b) AM_WRITE(taitosj_soundcommand_w)
+	AM_RANGE(0xd50d, 0xd50d) AM_WRITE(watchdog_reset_w)
+	AM_RANGE(0xd50e, 0xd50e) AM_WRITE(taitosj_bankswitch_w)
+	AM_RANGE(0xd600, 0xd600) AM_WRITE(taitosj_videoenable_w)
+	AM_RANGE(0xd800, 0xdfff) AM_RAM AM_BASE(&kikstart_scrollram)	/* scroll ram + ???*/
+	AM_RANGE(0xe000, 0xefff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8801, 0x8801) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( kikstart_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-	{ 0x8800, 0x8800, taitosj_mcu_data_w },
-	{ 0x8802, 0x8802, MWA_NOP },
-	{ 0x9000, 0xbfff, taitosj_characterram_w, &taitosj_characterram },
-	{ 0xc000, 0xc3ff, MWA_RAM },
-	{ 0xc400, 0xc7ff, videoram_w, &videoram, &videoram_size },
-	{ 0xc800, 0xcbff, taitosj_videoram2_w, &taitosj_videoram2 },
-	{ 0xcc00, 0xcfff, taitosj_videoram3_w, &taitosj_videoram3 },
-	{ 0x8a00, 0x8a5f, MWA_RAM, &taitosj_colscrolly },
-	{ 0xd100, 0xd17f, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0xd180, 0xd1ff, MWA_RAM, &spriteram_2, &spriteram_2_size },
-	{ 0xd200, 0xd27f, taitosj_paletteram_w, &paletteram },
-	{ 0xd300, 0xd300, MWA_RAM, &taitosj_video_priority },
-	{ 0xd40e, 0xd40e, AY8910_control_port_0_w },
-	{ 0xd40f, 0xd40f, AY8910_write_port_0_w },
-	{ 0xd000, 0xd001, taitosj_colorbank_w, &taitosj_colorbank },
-	{ 0xd002, 0xd007, MWA_RAM, &taitosj_scroll },
-	{ 0xd508, 0xd508, taitosj_collision_reg_clear_w },
-	{ 0xd509, 0xd50a, MWA_RAM, &taitosj_gfxpointer },
-	{ 0xd50b, 0xd50b, taitosj_soundcommand_w },
-	{ 0xd50d, 0xd50d, watchdog_reset_w },
-	{ 0xd50e, 0xd50e, taitosj_bankswitch_w },
-	{ 0xd600, 0xd600, taitosj_videoenable_w },
-	{ 0xd800, 0xdfff, MWA_RAM,&kikstart_scrollram },/* scroll ram + ???*/
-	{ 0xe000, 0xefff, MWA_ROM },
-MEMORY_END
-
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x3fff, MRA_ROM },
-	{ 0x4000, 0x43ff, MRA_RAM },
-	{ 0x4801, 0x4801, AY8910_read_port_1_r },
-	{ 0x4803, 0x4803, AY8910_read_port_2_r },
-	{ 0x4805, 0x4805, AY8910_read_port_3_r },
-	{ 0x5000, 0x5000, soundlatch_r },
-	{ 0xe000, 0xefff, MRA_ROM },	/* space for diagnostic ROM */
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0x3fff, MWA_ROM },
-	{ 0x4000, 0x43ff, MWA_RAM },
-	{ 0x4800, 0x4800, AY8910_control_port_1_w },
-	{ 0x4801, 0x4801, AY8910_write_port_1_w },
-	{ 0x4802, 0x4802, AY8910_control_port_2_w },
-	{ 0x4803, 0x4803, AY8910_write_port_2_w },
-	{ 0x4804, 0x4804, AY8910_control_port_3_w },
-	{ 0x4805, 0x4805, AY8910_write_port_3_w },
-	{ 0xe000, 0xefff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x4000, 0x43ff) AM_RAM
+	AM_RANGE(0x4800, 0x4800) AM_WRITE(AY8910_control_port_1_w)
+	AM_RANGE(0x4801, 0x4801) AM_READWRITE(AY8910_read_port_1_r, AY8910_write_port_1_w)
+	AM_RANGE(0x4802, 0x4802) AM_WRITE(AY8910_control_port_2_w)
+	AM_RANGE(0x4803, 0x4803) AM_READWRITE(AY8910_read_port_2_r, AY8910_write_port_2_w)
+	AM_RANGE(0x4804, 0x4804) AM_WRITE(AY8910_control_port_3_w)
+	AM_RANGE(0x4805, 0x4805) AM_READWRITE(AY8910_read_port_3_r, AY8910_write_port_3_w)
+	AM_RANGE(0x5000, 0x5000) AM_READ(soundlatch_r)
+	AM_RANGE(0xe000, 0xefff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* space for diagnostic ROM */
+	AM_RANGE(0x4802, 0x4802) AM_ROM
+	AM_RANGE(0x4804, 0x4804) AM_ROM
+	AM_RANGE(0x4806, 0x4fff) AM_ROM
+	AM_RANGE(0x4806, 0xdfff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x5001, 0xdfff) AM_ROM
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( m68705_readmem )
-	{ 0x0000, 0x0000, taitosj_68705_portA_r },
-	{ 0x0001, 0x0001, taitosj_68705_portB_r },
-	{ 0x0002, 0x0002, taitosj_68705_portC_r },
-	{ 0x0003, 0x007f, MRA_RAM },
-	{ 0x0080, 0x07ff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( m68705_writemem )
-	{ 0x0000, 0x0000, taitosj_68705_portA_w },
-	{ 0x0001, 0x0001, taitosj_68705_portB_w },
-	{ 0x0003, 0x007f, MWA_RAM },
-	{ 0x0080, 0x07ff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( m68705_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0000) AM_READWRITE(taitosj_68705_portA_r, taitosj_68705_portA_w)
+	AM_RANGE(0x0001, 0x0001) AM_READWRITE(taitosj_68705_portB_r, taitosj_68705_portB_w)
+	AM_RANGE(0x0002, 0x0002) AM_READ(taitosj_68705_portC_r)
+	AM_RANGE(0x0003, 0x007f) AM_RAM
+	AM_RANGE(0x0080, 0x07ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
 
 
@@ -2153,12 +2127,12 @@ static MACHINE_DRIVER_START( nomcu )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("main",Z80,8000000/2)      /* 4 MHz */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80,6000000/2)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)      /* 3 MHz */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 			/* interrupts: */
 			/* - no interrupts synced with vblank */
 			/* - NMI triggered by the main CPU */
@@ -2195,10 +2169,10 @@ static MACHINE_DRIVER_START( mcu )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(nomcu)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(mcu_readmem,mcu_writemem)
+	MDRV_CPU_PROGRAM_MAP(mcu_map, 0)
 
 	MDRV_CPU_ADD(M68705,3000000/4)      /* xtal is 3MHz, divided by 4 internally */
-	MDRV_CPU_MEMORY(m68705_readmem,m68705_writemem)
+	MDRV_CPU_PROGRAM_MAP(m68705_map, 0)
 MACHINE_DRIVER_END
 
 static MACHINE_DRIVER_START( kikstart )
@@ -2206,10 +2180,10 @@ static MACHINE_DRIVER_START( kikstart )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(nomcu)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(kikstart_readmem,kikstart_writemem)
+	MDRV_CPU_PROGRAM_MAP(kikstart_map, 0)
 
 	MDRV_CPU_ADD(M68705,3000000/4)      /* xtal is 3MHz, divided by 4 internally */
-	MDRV_CPU_MEMORY(m68705_readmem,m68705_writemem)
+	MDRV_CPU_PROGRAM_MAP(m68705_map, 0)
 MACHINE_DRIVER_END
 
 
@@ -2863,27 +2837,27 @@ ROM_END
 static DRIVER_INIT( spacecr )
 {
 	/* install protection handler */
-	install_mem_read_handler(0, 0xd48b, 0xd48b, spacecr_prot_r);
+	memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM, 0xd48b, 0xd48b, 0, 0, spacecr_prot_r);
 }
 
 static DRIVER_INIT( alpine )
 {
 	/* install protection handlers */
-	install_mem_read_handler (0, 0xd40b, 0xd40b, alpine_port_2_r);
-	install_mem_write_handler(0, 0xd50f, 0xd50f, alpine_protection_w);
+	memory_install_read8_handler (0, ADDRESS_SPACE_PROGRAM, 0xd40b, 0xd40b, 0, 0, alpine_port_2_r);
+	memory_install_write8_handler(0, ADDRESS_SPACE_PROGRAM, 0xd50f, 0xd50f, 0, 0, alpine_protection_w);
 }
 
 static DRIVER_INIT( alpinea )
 {
 	/* install protection handlers */
-	install_mem_read_handler (0, 0xd40b, 0xd40b, alpine_port_2_r);
-	install_mem_write_handler(0, 0xd50e, 0xd50e, alpinea_bankswitch_w);
+	memory_install_read8_handler (0, ADDRESS_SPACE_PROGRAM, 0xd40b, 0xd40b, 0, 0, alpine_port_2_r);
+	memory_install_write8_handler(0, ADDRESS_SPACE_PROGRAM, 0xd50e, 0xd50e, 0, 0, alpinea_bankswitch_w);
 }
 
 static DRIVER_INIT( junglhbr )
 {
 	/* inverter on bits 0 and 1 */
-	install_mem_write_handler (0, 0x9000, 0xbfff, junglhbr_characterram_w);
+	memory_install_write8_handler (0, ADDRESS_SPACE_PROGRAM, 0x9000, 0xbfff, 0, 0, junglhbr_characterram_w);
 }
 
 static DRIVER_INIT( kikstart )
@@ -2914,3 +2888,11 @@ GAME( 1983, bioatack, 0,        nomcu,    bioatack,   0,       ROT270, "Taito Co
 GAME( 1984, sfposeid, 0,        mcu,      sfposeid,   0,       ROT0,   "Taito Corporation", "Sea Fighter Poseidon" )
 GAME( 1983, hwrace,   0,        nomcu,    hwrace,     0,       ROT270, "Taito Corporation", "High Way Race" )
 GAME( 1984, kikstart, 0,        kikstart, kikstart,   kikstart,ROT0,   "Taito Corporation", "Kick Start Wheelie King" )
+
+
+void taitosj_driver_register_state(void)
+{
+	state_save_register_int("taitosj", 0, "sndnmi_disable", &sndnmi_disable);
+	state_save_register_UINT8("taitosj", 0, "kikstart_gearP1", &kikstart_gearP1, 1);
+	state_save_register_UINT8("taitosj", 0, "kikstart_gearP2", &kikstart_gearP2, 1);
+}

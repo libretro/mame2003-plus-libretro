@@ -5,43 +5,44 @@ Taxi Driver  (c) 1984 Graphic Techno
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "machine/8255ppi.h"
 #include "taxidrvr.h"
 
 
 
-WRITE_HANDLER( p2a_w ) { taxidrvr_spritectrl_w(0,data); }
-WRITE_HANDLER( p2b_w ) { taxidrvr_spritectrl_w(1,data); }
-WRITE_HANDLER( p2c_w ) { taxidrvr_spritectrl_w(2,data); }
-WRITE_HANDLER( p3a_w ) { taxidrvr_spritectrl_w(3,data); }
-WRITE_HANDLER( p3b_w ) { taxidrvr_spritectrl_w(4,data); }
-WRITE_HANDLER( p3c_w ) { taxidrvr_spritectrl_w(5,data); }
-WRITE_HANDLER( p4a_w ) { taxidrvr_spritectrl_w(6,data); }
-WRITE_HANDLER( p4b_w ) { taxidrvr_spritectrl_w(7,data); }
-WRITE_HANDLER( p4c_w ) { taxidrvr_spritectrl_w(8,data); }
+WRITE8_HANDLER( p2a_w ) { taxidrvr_spritectrl_w(0,data); }
+WRITE8_HANDLER( p2b_w ) { taxidrvr_spritectrl_w(1,data); }
+WRITE8_HANDLER( p2c_w ) { taxidrvr_spritectrl_w(2,data); }
+WRITE8_HANDLER( p3a_w ) { taxidrvr_spritectrl_w(3,data); }
+WRITE8_HANDLER( p3b_w ) { taxidrvr_spritectrl_w(4,data); }
+WRITE8_HANDLER( p3c_w ) { taxidrvr_spritectrl_w(5,data); }
+WRITE8_HANDLER( p4a_w ) { taxidrvr_spritectrl_w(6,data); }
+WRITE8_HANDLER( p4b_w ) { taxidrvr_spritectrl_w(7,data); }
+WRITE8_HANDLER( p4c_w ) { taxidrvr_spritectrl_w(8,data); }
 
 
 
 
 static int s1,s2,s3,s4,latchA,latchB;
 
-static READ_HANDLER( p0a_r )
+static READ8_HANDLER( p0a_r )
 {
 	return latchA;
 }
 
-static READ_HANDLER( p0c_r )
+static READ8_HANDLER( p0c_r )
 {
 	return (s1 << 7);
 }
 
-static WRITE_HANDLER( p0b_w )
+static WRITE8_HANDLER( p0b_w )
 {
 	latchB = data;
 }
 
-static WRITE_HANDLER( p0c_w )
+static WRITE8_HANDLER( p0c_w )
 {
 	s2 = data & 1;
 
@@ -54,40 +55,40 @@ static WRITE_HANDLER( p0c_w )
 /*	usrintf_showmessage("%02x",data&0x0f);*/
 }
 
-static READ_HANDLER( p1b_r )
+static READ8_HANDLER( p1b_r )
 {
 	return latchB;
 }
 
-static READ_HANDLER( p1c_r )
+static READ8_HANDLER( p1c_r )
 {
 	return (s2 << 7) | (s4 << 6) | ((readinputport(5) & 1) << 4);
 }
 
-static WRITE_HANDLER( p1a_w )
+static WRITE8_HANDLER( p1a_w )
 {
 	latchA = data;
 }
 
-static WRITE_HANDLER( p1c_w )
+static WRITE8_HANDLER( p1c_w )
 {
 	s1 = data & 1;
 	s3 = (data & 2) >> 1;
 }
 
-static READ_HANDLER( p8910_0a_r )
+static READ8_HANDLER( p8910_0a_r )
 {
 	return latchA;
 }
 
-static READ_HANDLER( p8910_1a_r )
+static READ8_HANDLER( p8910_1a_r )
 {
 	return s3;
 }
 
 /* note that a lot of writes happen with port B set as input. I think this is a bug in the
    original, since it works anyway even if the communication is flawed. */
-static WRITE_HANDLER( p8910_0b_w )
+static WRITE8_HANDLER( p8910_0b_w )
 {
 	s4 = data & 1;
 }
@@ -104,93 +105,74 @@ static ppi8255_interface ppi8255_intf =
 	{ p0c_w, p1c_w, p2c_w, p3c_w, p4c_w }	/* Port C write */
 };
 
+extern int taxidrvr_bghide;
+void taxidrvr_video_register_state(void);
+
 MACHINE_INIT( taxidrvr )
 {
 	ppi8255_init(&ppi8255_intf);
+
+	state_save_register_int("taxidrvr", 0, "s1", &s1);
+	state_save_register_int("taxidrvr", 0, "s2", &s2);
+	state_save_register_int("taxidrvr", 0, "s3", &s3);
+	state_save_register_int("taxidrvr", 0, "s4", &s4);
+	state_save_register_int("taxidrvr", 0, "latchA", &latchA);
+	state_save_register_int("taxidrvr", 0, "latchB", &latchB);
+	taxidrvr_video_register_state();
 }
 
 
 
-static MEMORY_READ_START( readmem1 )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x8fff, MRA_RAM },
-	{ 0x9000, 0x9fff, MRA_RAM },
-	{ 0xa000, 0xafff, MRA_RAM },
-	{ 0xb000, 0xbfff, MRA_RAM },
-	{ 0xc000, 0xc7ff, MRA_RAM },
-	{ 0xd800, 0xdfff, MRA_RAM },
-	{ 0xe000, 0xf3ff, MRA_RAM },
-	{ 0xf400, 0xf403, ppi8255_0_r },
-	{ 0xf480, 0xf483, ppi8255_2_r },
-	{ 0xf500, 0xf503, ppi8255_3_r },
-	{ 0xf580, 0xf583, ppi8255_4_r },
-	{ 0xf800, 0xffff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( map1, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x8fff) AM_RAM	/* ??? */
+	AM_RANGE(0x9000, 0x9fff) AM_RAM	/* ??? */
+	AM_RANGE(0xa000, 0xafff) AM_RAM	/* ??? */
+	AM_RANGE(0xb000, 0xbfff) AM_RAM	/* ??? */
+	AM_RANGE(0xc000, 0xc7ff) AM_RAM AM_BASE(&taxidrvr_vram4)	/* radar bitmap */
+	AM_RANGE(0xc800, 0xcfff) AM_WRITE(MWA8_RAM) AM_BASE(&taxidrvr_vram5)	/* "sprite1" bitmap */
+	AM_RANGE(0xd000, 0xd7ff) AM_WRITE(MWA8_RAM) AM_BASE(&taxidrvr_vram6)	/* "sprite2" bitmap */
+	AM_RANGE(0xd800, 0xdfff) AM_RAM AM_BASE(&taxidrvr_vram7)	/* "sprite3" bitmap */
+	AM_RANGE(0xe000, 0xf3ff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xe000, 0xe3ff) AM_WRITE(MWA8_RAM) AM_BASE(&taxidrvr_vram1)	/* car tilemap */
+	AM_RANGE(0xe400, 0xebff) AM_WRITE(MWA8_RAM) AM_BASE(&taxidrvr_vram2)	/* bg1 tilemap */
+	AM_RANGE(0xec00, 0xefff) AM_WRITE(MWA8_RAM) AM_BASE(&taxidrvr_vram0)	/* fg tilemap */
+	AM_RANGE(0xf000, 0xf3ff) AM_WRITE(MWA8_RAM) AM_BASE(&taxidrvr_vram3)	/* bg2 tilemap */
+	AM_RANGE(0xf400, 0xf403) AM_READWRITE(ppi8255_0_r, ppi8255_0_w)
+	AM_RANGE(0xf480, 0xf483) AM_READWRITE(ppi8255_2_r, ppi8255_2_w)	/* "sprite1" placement */
+	AM_RANGE(0xf500, 0xf503) AM_READWRITE(ppi8255_3_r, ppi8255_3_w)	/* "sprite2" placement */
+	AM_RANGE(0xf580, 0xf583) AM_READWRITE(ppi8255_4_r, ppi8255_4_w)	/* "sprite3" placement */
+/*	{ 0xf780, 0xf781, MWA8_RAM },		 // more scroll registers? /*/
+	AM_RANGE(0xf782, 0xf787) AM_WRITE(MWA8_RAM) AM_BASE(&taxidrvr_scroll)	/* bg scroll (three copies always identical) */
+	AM_RANGE(0xf800, 0xffff) AM_RAM
+	AM_RANGE(0xf584, 0xf781) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem1 )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x8fff, MWA_RAM },	/* ??? */
-	{ 0x9000, 0x9fff, MWA_RAM },	/* ??? */
-	{ 0xa000, 0xafff, MWA_RAM },	/* ??? */
-	{ 0xb000, 0xbfff, MWA_RAM },	/* ??? */
-	{ 0xc000, 0xc7ff, MWA_RAM, &taxidrvr_vram4 },	/* radar bitmap */
-	{ 0xc800, 0xcfff, MWA_RAM, &taxidrvr_vram5 },	/* "sprite1" bitmap */
-	{ 0xd000, 0xd7ff, MWA_RAM, &taxidrvr_vram6 },	/* "sprite2" bitmap */
-	{ 0xd800, 0xdfff, MWA_RAM, &taxidrvr_vram7 },	/* "sprite3" bitmap */
-	{ 0xe000, 0xe3ff, MWA_RAM, &taxidrvr_vram1 },	/* car tilemap */
-	{ 0xe400, 0xebff, MWA_RAM, &taxidrvr_vram2 },	/* bg1 tilemap */
-	{ 0xec00, 0xefff, MWA_RAM, &taxidrvr_vram0 },	/* fg tilemap */
-	{ 0xf000, 0xf3ff, MWA_RAM, &taxidrvr_vram3 },	/* bg2 tilemap */
-	{ 0xf400, 0xf403, ppi8255_0_w },
-	{ 0xf480, 0xf483, ppi8255_2_w },	/* "sprite1" placement */
-	{ 0xf500, 0xf503, ppi8255_3_w },	/* "sprite2" placement */
-	{ 0xf580, 0xf583, ppi8255_4_w },	/* "sprite3" placement */
-/*	{ 0xf780, 0xf781, MWA_RAM },		 // more scroll registers? /*/
-	{ 0xf782, 0xf787, MWA_RAM, &taxidrvr_scroll },	/* bg scroll (three copies always identical) */
-	{ 0xf800, 0xffff, MWA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( map2, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x6000, 0x67ff) AM_RAM
+	AM_RANGE(0x8000, 0x87ff) AM_RAM
+	AM_RANGE(0xa000, 0xa003) AM_READWRITE(ppi8255_1_r, ppi8255_1_w)
+	AM_RANGE(0xe000, 0xe000) AM_READ(input_port_0_r)
+	AM_RANGE(0xe001, 0xe001) AM_READ(input_port_1_r)
+	AM_RANGE(0xe002, 0xe002) AM_READ(input_port_2_r)
+	AM_RANGE(0xe003, 0xe003) AM_READ(input_port_3_r)
+	AM_RANGE(0xe004, 0xe004) AM_READ(input_port_4_r)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( readmem2 )
-	{ 0x0000, 0x3fff, MRA_ROM },
-	{ 0x6000, 0x67ff, MRA_RAM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0xa000, 0xa003, ppi8255_1_r },
-	{ 0xe000, 0xe000, input_port_0_r },
-	{ 0xe001, 0xe001, input_port_1_r },
-	{ 0xe002, 0xe002, input_port_2_r },
-	{ 0xe003, 0xe003, input_port_3_r },
-	{ 0xe004, 0xe004, input_port_4_r },
-MEMORY_END
+static ADDRESS_MAP_START( map3, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x2000, 0x2000) AM_READ(MRA8_NOP)	/* irq ack? */
+	AM_RANGE(0xfc00, 0xffff) AM_RAM
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem2 )
-	{ 0x0000, 0x3fff, MWA_ROM },
-	{ 0x6000, 0x67ff, MWA_RAM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-	{ 0xa000, 0xa003, ppi8255_1_w },
-MEMORY_END
-
-static MEMORY_READ_START( readmem3 )
-	{ 0x0000, 0x1fff, MRA_ROM },
-	{ 0x2000, 0x2000, MRA_NOP },	/* irq ack? */
-	{ 0xfc00, 0xffff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem3 )
-	{ 0x0000, 0x1fff, MWA_ROM },
-	{ 0xfc00, 0xffff, MWA_RAM },
-MEMORY_END
-
-static PORT_READ_START( readport3 )
-	{ 0x01, 0x01, AY8910_read_port_0_r },
-	{ 0x03, 0x03, AY8910_read_port_1_r },
-PORT_END
-
-static PORT_WRITE_START( writeport3 )
-	{ 0x00, 0x00, AY8910_control_port_0_w },
-	{ 0x01, 0x01, AY8910_write_port_0_w },
-	{ 0x02, 0x02, AY8910_control_port_1_w },
-	{ 0x03, 0x03, AY8910_write_port_1_w },
-PORT_END
+static ADDRESS_MAP_START( portmap3, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x01, 0x01) AM_READWRITE(AY8910_read_port_0_r, AY8910_write_port_0_w)
+	AM_RANGE(0x02, 0x02) AM_WRITE(AY8910_control_port_1_w)
+	AM_RANGE(0x03, 0x03) AM_READWRITE(AY8910_read_port_1_r, AY8910_write_port_1_w)
+ADDRESS_MAP_END
 
 
 
@@ -383,16 +365,16 @@ static MACHINE_DRIVER_START( taxidrvr )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80,4000000)	/* 4 MHz ??? */
-	MDRV_CPU_MEMORY(readmem1,writemem1)
+	MDRV_CPU_PROGRAM_MAP(map1, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80,4000000)	/* 4 MHz ??? */
-	MDRV_CPU_MEMORY(readmem2,writemem2)
+	MDRV_CPU_PROGRAM_MAP(map2, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)	/* ??? */
 
 	MDRV_CPU_ADD(Z80,4000000)	/* 4 MHz ??? */
-	MDRV_CPU_MEMORY(readmem3,writemem3)
-	MDRV_CPU_PORTS(readport3,writeport3)
+	MDRV_CPU_PROGRAM_MAP(map3, 0)
+	MDRV_CPU_IO_MAP(portmap3, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)	/* ??? */
 
 	MDRV_FRAMES_PER_SECOND(60)

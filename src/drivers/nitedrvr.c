@@ -34,6 +34,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 extern UINT8 *nitedrvr_ram;
@@ -41,20 +42,20 @@ extern UINT8 *nitedrvr_ram;
 extern int nitedrvr_gear;
 extern int nitedrvr_track;
 
-extern READ_HANDLER( nitedrvr_in0_r );
-extern READ_HANDLER( nitedrvr_in1_r );
-extern READ_HANDLER( nitedrvr_ram_r );
-extern READ_HANDLER( nitedrvr_steering_reset_r );
-extern WRITE_HANDLER( nitedrvr_steering_reset_w );
-extern WRITE_HANDLER( nitedrvr_out0_w );
-extern WRITE_HANDLER( nitedrvr_out1_w );
-extern WRITE_HANDLER( nitedrvr_ram_w );
+extern READ8_HANDLER( nitedrvr_in0_r );
+extern READ8_HANDLER( nitedrvr_in1_r );
+extern READ8_HANDLER( nitedrvr_ram_r );
+extern READ8_HANDLER( nitedrvr_steering_reset_r );
+extern WRITE8_HANDLER( nitedrvr_steering_reset_w );
+extern WRITE8_HANDLER( nitedrvr_out0_w );
+extern WRITE8_HANDLER( nitedrvr_out1_w );
+extern WRITE8_HANDLER( nitedrvr_ram_w );
 extern void nitedrvr_crash_toggle(int dummy);
 
 extern UINT8 *nitedrvr_hvc;
 
-extern WRITE_HANDLER( nitedrvr_videoram_w );
-extern WRITE_HANDLER( nitedrvr_hvc_w );
+extern WRITE8_HANDLER( nitedrvr_videoram_w );
+extern WRITE8_HANDLER( nitedrvr_hvc_w );
 
 extern VIDEO_START( nitedrvr );
 extern VIDEO_UPDATE( nitedrvr );
@@ -82,9 +83,21 @@ static PALETTE_INIT( nitedrvr )
 }
 
 
+void nitedrvr_machine_register_state(void);
+
+static void nitedrvr_postload(void)
+{
+	tilemap_mark_all_tiles_dirty(ALL_TILEMAPS);
+}
+
 static MACHINE_INIT( nitedrvr )
 {
 	timer_pulse(TIME_IN_SEC(0.693 * (180000 + (2 * 330)) * 1e-6), 0, nitedrvr_crash_toggle);
+	nitedrvr_machine_register_state();
+	state_save_register_UINT8("nitedrvr", 0, "hvc", nitedrvr_hvc, 0x40);
+	state_save_register_UINT8("nitedrvr", 0, "videoram", videoram, 0x80);
+	state_save_register_UINT8("nitedrvr", 0, "ram", nitedrvr_ram, 0x100);
+	state_save_register_func_postload(nitedrvr_postload);
 }
 
 
@@ -95,38 +108,31 @@ static MACHINE_INIT( nitedrvr )
  *
  *************************************/
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x00ff, nitedrvr_ram_r }, /* SCRAM */
-	{ 0x0100, 0x01ff, nitedrvr_ram_r }, /* SCRAM */
-	{ 0x0600, 0x07ff, nitedrvr_in0_r },
-	{ 0x0800, 0x09ff, nitedrvr_in1_r },
-	{ 0x8000, 0x807f, videoram_r }, /* PFR */
-	{ 0x8080, 0x80ff, videoram_r }, /* PFR */
-	{ 0x8100, 0x817f, videoram_r }, /* PFR */
-	{ 0x8180, 0x81ff, videoram_r }, /* PFR */
-	{ 0x8200, 0x827f, videoram_r }, /* PFR */
-	{ 0x8280, 0x82ff, videoram_r }, /* PFR */
-	{ 0x8300, 0x837f, videoram_r }, /* PFR */
-	{ 0x8380, 0x83ff, videoram_r }, /* PFR */
-	{ 0x8400, 0x87ff, nitedrvr_steering_reset_r },
-	{ 0x9000, 0x9fff, MRA_ROM }, /* ROM1-ROM2 */
-	{ 0xfff0, 0xffff, MRA_ROM }, /* ROM2 for 6502 vectors */
-MEMORY_END
-
-
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x00ff, nitedrvr_ram_w, &nitedrvr_ram }, /* SCRAM */
-	{ 0x0100, 0x01ff, nitedrvr_ram_w }, /* SCRAM */
-	{ 0x0200, 0x027f, nitedrvr_videoram_w, &videoram }, /* PFW */
-	{ 0x0280, 0x02ff, nitedrvr_videoram_w }, /* PFW */
-	{ 0x0300, 0x037f, nitedrvr_videoram_w }, /* PFW */
-	{ 0x0380, 0x03ff, nitedrvr_videoram_w }, /* PFW */
-	{ 0x0400, 0x05ff, nitedrvr_hvc_w, &nitedrvr_hvc }, /* POSH, POSV, CHAR, Watchdog */
-	{ 0x0a00, 0x0bff, nitedrvr_out0_w },
-	{ 0x0c00, 0x0dff, nitedrvr_out1_w },
-	{ 0x8400, 0x87ff, nitedrvr_steering_reset_w },
-	{ 0x9000, 0x9fff, MWA_ROM }, /* ROM1-ROM2 */
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x00ff) AM_READWRITE(nitedrvr_ram_r, nitedrvr_ram_w) AM_BASE(&nitedrvr_ram)	/* SCRAM */
+	AM_RANGE(0x0100, 0x01ff) AM_READWRITE(nitedrvr_ram_r, nitedrvr_ram_w)	/* SCRAM */
+	AM_RANGE(0x0200, 0x027f) AM_WRITE(nitedrvr_videoram_w) AM_BASE(&videoram) /* PFW */
+	AM_RANGE(0x0280, 0x02ff) AM_WRITE(nitedrvr_videoram_w) /* PFW */
+	AM_RANGE(0x0300, 0x037f) AM_WRITE(nitedrvr_videoram_w) /* PFW */
+	AM_RANGE(0x0380, 0x03ff) AM_WRITE(nitedrvr_videoram_w) /* PFW */
+	AM_RANGE(0x0400, 0x05ff) AM_WRITE(nitedrvr_hvc_w) AM_BASE(&nitedrvr_hvc) /* POSH, POSV, CHAR, Watchdog */
+	AM_RANGE(0x0600, 0x07ff) AM_READ(nitedrvr_in0_r)
+	AM_RANGE(0x0800, 0x09ff) AM_READ(nitedrvr_in1_r)
+	AM_RANGE(0x0a00, 0x0bff) AM_WRITE(nitedrvr_out0_w)
+	AM_RANGE(0x0c00, 0x0dff) AM_WRITE(nitedrvr_out1_w)
+	AM_RANGE(0x8000, 0x807f) AM_READ(videoram_r) /* PFR */
+	AM_RANGE(0x8080, 0x80ff) AM_READ(videoram_r) /* PFR */
+	AM_RANGE(0x8100, 0x817f) AM_READ(videoram_r) /* PFR */
+	AM_RANGE(0x8180, 0x81ff) AM_READ(videoram_r) /* PFR */
+	AM_RANGE(0x8200, 0x827f) AM_READ(videoram_r) /* PFR */
+	AM_RANGE(0x8280, 0x82ff) AM_READ(videoram_r) /* PFR */
+	AM_RANGE(0x8300, 0x837f) AM_READ(videoram_r) /* PFR */
+	AM_RANGE(0x8380, 0x83ff) AM_READ(videoram_r) /* PFR */
+	AM_RANGE(0x8400, 0x87ff) AM_READWRITE(nitedrvr_steering_reset_r, nitedrvr_steering_reset_w)
+	AM_RANGE(0x9000, 0x9fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* ROM1-ROM2 */
+	AM_RANGE(0xfff0, 0xffff) AM_READ(MRA8_ROM) /* ROM2 for 6502 vectors */
+	AM_RANGE(0xa000, 0xffff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
 
@@ -374,7 +380,7 @@ static MACHINE_DRIVER_START( nitedrvr )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6502,1000000)	   /* 1 MHz ???? */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(57)

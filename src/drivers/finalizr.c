@@ -22,7 +22,7 @@ int finalizr_T1_line;
 
 PALETTE_INIT( finalizr );
 VIDEO_START( finalizr );
-WRITE_HANDLER( finalizr_videoctrl_w );
+WRITE8_HANDLER( finalizr_videoctrl_w );
 VIDEO_UPDATE( finalizr );
 
 
@@ -32,27 +32,27 @@ static INTERRUPT_GEN( finalizr_interrupt )
 	if (cpu_getiloops() == 0)
 	{
 		if (*finalizr_interrupt_enable & 2)
-			cpu_set_irq_line(0, M6809_IRQ_LINE, HOLD_LINE);
+			cpunum_set_input_line(0, M6809_IRQ_LINE, HOLD_LINE);
 	}
 	else if (cpu_getiloops() % 2)
 	{
 		if (*finalizr_interrupt_enable & 1)
-			cpu_set_irq_line(0, IRQ_LINE_NMI, PULSE_LINE);
+			cpunum_set_input_line(0, INPUT_LINE_NMI, PULSE_LINE);
 	}
 }
 
-static WRITE_HANDLER( finalizr_coin_w )
+static WRITE8_HANDLER( finalizr_coin_w )
 {
 	coin_counter_w(0,data & 0x01);
 	coin_counter_w(1,data & 0x02);
 }
 
-WRITE_HANDLER( finalizr_i8039_irq_w )
+WRITE8_HANDLER( finalizr_i8039_irq_w )
 {
-	cpu_set_irq_line(1, 0, ASSERT_LINE);
+	cpunum_set_input_line(1, 0, ASSERT_LINE);
 }
 
-static WRITE_HANDLER( i8039_irqen_w )
+static WRITE8_HANDLER( i8039_irqen_w )
 {
 	/*  bit 0x80 goes active low, indicating that the
 		external IRQ being serviced is complete
@@ -60,10 +60,10 @@ static WRITE_HANDLER( i8039_irqen_w )
 	*/
 
 	if ((data & 0x80) == 0)
-		cpu_set_irq_line(1, 0, CLEAR_LINE);
+		cpunum_set_input_line(1, 0, CLEAR_LINE);
 }
 
-static READ_HANDLER( i8039_T1_r )
+static READ8_HANDLER( i8039_T1_r )
 {
 	/*  I suspect the clock-out from the I8039 T0 line should be connected
 		here (See the i8039_T0_w handler below).
@@ -88,7 +88,7 @@ static READ_HANDLER( i8039_T1_r )
 	return 0;
 }
 
-static WRITE_HANDLER( i8039_T0_w )
+static WRITE8_HANDLER( i8039_T0_w )
 {
 	/*	This becomes a clock output at a frequency of 3.072MHz (derived
 		by internally dividing the main xtal clock input by a factor of 3).
@@ -98,58 +98,50 @@ static WRITE_HANDLER( i8039_T0_w )
 	*/
 }
 
-static MEMORY_READ_START( readmem )
-	{ 0x0800, 0x0800, input_port_5_r },
-	{ 0x0808, 0x0808, input_port_4_r },
-	{ 0x0810, 0x0810, input_port_0_r },
-	{ 0x0811, 0x0811, input_port_1_r },
-	{ 0x0812, 0x0812, input_port_2_r },
-	{ 0x0813, 0x0813, input_port_3_r },
-	{ 0x2000, 0x2fff, MRA_RAM },
-	{ 0x3000, 0x3fff, MRA_RAM },
-	{ 0x4000, 0xffff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0001, 0x0001) AM_WRITE(MWA8_RAM) AM_BASE(&finalizr_scroll)
+	AM_RANGE(0x0003, 0x0003) AM_WRITE(finalizr_videoctrl_w)
+	AM_RANGE(0x0004, 0x0004) AM_WRITE(MWA8_RAM) AM_BASE(&finalizr_interrupt_enable)
+	AM_RANGE(0x0800, 0x0800) AM_READ(input_port_5_r)
+	AM_RANGE(0x0808, 0x0808) AM_READ(input_port_4_r)
+	AM_RANGE(0x0810, 0x0810) AM_READ(input_port_0_r)
+	AM_RANGE(0x0811, 0x0811) AM_READ(input_port_1_r)
+	AM_RANGE(0x0812, 0x0812) AM_READ(input_port_2_r)
+	AM_RANGE(0x0813, 0x0813) AM_READ(input_port_3_r)
+/*	{ 0x0020, 0x003f, MWA8_RAM, &finalizr_scroll },*/
+	AM_RANGE(0x0818, 0x0818) AM_WRITE(watchdog_reset_w)
+	AM_RANGE(0x0819, 0x0819) AM_WRITE(finalizr_coin_w)
+	AM_RANGE(0x081a, 0x081a) AM_WRITE(SN76496_0_w)	/* This address triggers the SN chip to read the data port. */
+	AM_RANGE(0x081b, 0x081b) AM_WRITE(MWA8_NOP)		/* Loads the snd command into the snd latch */
+	AM_RANGE(0x081c, 0x081c) AM_WRITE(finalizr_i8039_irq_w)	/* custom sound chip */
+	AM_RANGE(0x081d, 0x081d) AM_WRITE(soundlatch_w)			/* custom sound chip */
+	AM_RANGE(0x2000, 0x2fff) AM_READ(MRA8_RAM)
+	AM_RANGE(0x2000, 0x23ff) AM_WRITE(colorram_w) AM_BASE(&colorram)
+	AM_RANGE(0x2400, 0x27ff) AM_WRITE(videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0x2800, 0x2bff) AM_WRITE(MWA8_RAM) AM_BASE(&finalizr_colorram2)
+	AM_RANGE(0x2c00, 0x2fff) AM_WRITE(MWA8_RAM) AM_BASE(&finalizr_videoram2)
+	AM_RANGE(0x3000, 0x3fff) AM_READ(MRA8_RAM)
+	AM_RANGE(0x3000, 0x31ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x3200, 0x37ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x3800, 0x39ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram_2)
+	AM_RANGE(0x3a00, 0x3fff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x4000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x0000, 0x0000) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x0002, 0x0002) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x0005, 0x0817) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0001, 0x0001, MWA_RAM, &finalizr_scroll },
-	{ 0x0003, 0x0003, finalizr_videoctrl_w },
-	{ 0x0004, 0x0004, MWA_RAM, &finalizr_interrupt_enable },
-/*	{ 0x0020, 0x003f, MWA_RAM, &finalizr_scroll },*/
-	{ 0x0818, 0x0818, watchdog_reset_w },
-	{ 0x0819, 0x0819, finalizr_coin_w },
-	{ 0x081a, 0x081a, SN76496_0_w },	/* This address triggers the SN chip to read the data port. */
-	{ 0x081b, 0x081b, MWA_NOP },		/* Loads the snd command into the snd latch */
-	{ 0x081c, 0x081c, finalizr_i8039_irq_w },	/* custom sound chip */
-	{ 0x081d, 0x081d, soundlatch_w },			/* custom sound chip */
-	{ 0x2000, 0x23ff, colorram_w, &colorram },
-	{ 0x2400, 0x27ff, videoram_w, &videoram, &videoram_size },
-	{ 0x2800, 0x2bff, MWA_RAM, &finalizr_colorram2 },
-	{ 0x2c00, 0x2fff, MWA_RAM, &finalizr_videoram2 },
-	{ 0x3000, 0x31ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0x3200, 0x37ff, MWA_RAM },
-	{ 0x3800, 0x39ff, MWA_RAM, &spriteram_2 },
-	{ 0x3a00, 0x3fff, MWA_RAM },
-	{ 0x4000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( i8039_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( i8039_readmem )
-	{ 0x0000, 0x0fff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( i8039_writemem )
-	{ 0x0000, 0x0fff, MWA_ROM },
-MEMORY_END
-
-static PORT_READ_START( i8039_readport )
-	{ 0x00, 0xff, soundlatch_r },
-	{ I8039_t1, I8039_t1, i8039_T1_r },
-PORT_END
-
-static PORT_WRITE_START( i8039_writeport )
-	{ I8039_p1, I8039_p1, DAC_0_data_w },
-	{ I8039_p2, I8039_p2, i8039_irqen_w },
-	{ I8039_t0, I8039_t0, i8039_T0_w },
-PORT_END
+static ADDRESS_MAP_START( i8039_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(I8039_p1, I8039_p1) AM_WRITE(DAC_0_data_w)
+	AM_RANGE(I8039_p2, I8039_p2) AM_WRITE(i8039_irqen_w)
+	AM_RANGE(I8039_t0, I8039_t0) AM_WRITE(i8039_T0_w)
+	AM_RANGE(0x00, 0xff) AM_READ(soundlatch_r)
+	AM_RANGE(I8039_t1, I8039_t1) AM_READ(i8039_T1_r)
+ADDRESS_MAP_END
 
 
 
@@ -422,13 +414,13 @@ static MACHINE_DRIVER_START( finalizr )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6809,18432000/6)	/* ??? */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(finalizr_interrupt,16)	/* 1 IRQ + 8 NMI (generated by a custom IC) */
 
 	MDRV_CPU_ADD(I8039,(18432000/2)/I8039_CLOCK_DIVIDER)	/* 9.216MHz clkin ?? */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* DAC */
-	MDRV_CPU_MEMORY(i8039_readmem,i8039_writemem)
-	MDRV_CPU_PORTS(i8039_readport,i8039_writeport)
+	MDRV_CPU_PROGRAM_MAP(i8039_map, 0)
+	MDRV_CPU_IO_MAP(i8039_portmap, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)

@@ -6,6 +6,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 data16_t *sshangha_pf2_data,*sshangha_pf1_data;
@@ -13,6 +14,14 @@ data16_t *sshangha_pf1_rowscroll,*sshangha_pf2_rowscroll;
 static data16_t sshangha_control_0[8];
 static struct tilemap *pf1_8x8_tilemap,*pf1_16x16_tilemap,*pf2_tilemap;
 static int sshangha_pf1_bank,sshangha_pf2_bank,sshangha_video_control;
+static int sshangha_last_pf1_bank,sshangha_last_pf2_bank;
+
+static void sshangha_video_postload(void)
+{
+	sshangha_last_pf1_bank = sshangha_last_pf2_bank = -1;
+}
+
+void sshangha_driver_register_state(void);
 
 /******************************************************************************/
 
@@ -188,6 +197,11 @@ VIDEO_START( sshangha )
 	tilemap_set_transparent_pen(pf1_8x8_tilemap,0);
 	tilemap_set_transparent_pen(pf1_16x16_tilemap,0);
 
+	state_save_register_UINT16("sshangha", 0, "control_0", sshangha_control_0, 8);
+	state_save_register_int("sshangha", 0, "video_control", &sshangha_video_control);
+	state_save_register_func_postload(sshangha_video_postload);
+	sshangha_driver_register_state();
+
 	return 0;
 }
 
@@ -195,7 +209,6 @@ VIDEO_START( sshangha )
 
 VIDEO_UPDATE( sshangha )
 {
-	static int last_pf1_bank,last_pf2_bank;
 	int offs;
 
 	flip_screen=sshangha_control_0[0]&0x80;
@@ -208,11 +221,11 @@ VIDEO_UPDATE( sshangha )
 	sshangha_pf1_bank=((sshangha_control_0[7]>> 4)&0xf)*0x1000;
 	sshangha_pf2_bank=((sshangha_control_0[7]>>12)&0xf)*0x1000;
 
-	if (sshangha_pf1_bank!=last_pf1_bank) tilemap_mark_all_tiles_dirty(pf1_8x8_tilemap);
-	if (sshangha_pf1_bank!=last_pf1_bank) tilemap_mark_all_tiles_dirty(pf1_16x16_tilemap);
-	if (sshangha_pf2_bank!=last_pf2_bank) tilemap_mark_all_tiles_dirty(pf2_tilemap);
-	last_pf1_bank=sshangha_pf1_bank;
-	last_pf2_bank=sshangha_pf2_bank;
+	if (sshangha_pf1_bank!=sshangha_last_pf1_bank) tilemap_mark_all_tiles_dirty(pf1_8x8_tilemap);
+	if (sshangha_pf1_bank!=sshangha_last_pf1_bank) tilemap_mark_all_tiles_dirty(pf1_16x16_tilemap);
+	if (sshangha_pf2_bank!=sshangha_last_pf2_bank) tilemap_mark_all_tiles_dirty(pf2_tilemap);
+	sshangha_last_pf1_bank=sshangha_pf1_bank;
+	sshangha_last_pf2_bank=sshangha_pf2_bank;
 
 	/* Rowscroll - todo, this might actually be col scroll, or both row & col combined.  Check.. */
 	if (sshangha_control_0[6]&0x40) {

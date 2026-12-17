@@ -47,6 +47,7 @@ Notes:
 #define ladyfrog_scr_size 0
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 VIDEO_START( ladyfrog );
@@ -57,64 +58,72 @@ static int sound_nmi_enable=0,pending_nmi=0;
 static int snd_flag;
 static UINT8 snd_data;
 
-WRITE_HANDLER( ladyfrog_videoram_w );
-WRITE_HANDLER( ladyfrog_spriteram_w );
-WRITE_HANDLER( ladyfrog_palette_w );
-WRITE_HANDLER( ladyfrog_gfxctrl_w );
-WRITE_HANDLER( ladyfrog_gfxctrl2_w );
-WRITE_HANDLER( ladyfrog_scrlram_w );
+void ladyfrog_driver_register_state(void)
+{
+	state_save_register_int("ladyfrog", 0, "sound_nmi_enable", &sound_nmi_enable);
+	state_save_register_int("ladyfrog", 0, "pending_nmi", &pending_nmi);
+	state_save_register_int("ladyfrog", 0, "snd_flag", &snd_flag);
+	state_save_register_UINT8("ladyfrog", 0, "snd_data", &snd_data, 1);
+}
 
-READ_HANDLER( ladyfrog_spriteram_r );
-READ_HANDLER( ladyfrog_palette_r );
-READ_HANDLER( ladyfrog_scrlram_r );
-READ_HANDLER( ladyfrog_videoram_r );
+WRITE8_HANDLER( ladyfrog_videoram_w );
+WRITE8_HANDLER( ladyfrog_spriteram_w );
+WRITE8_HANDLER( ladyfrog_palette_w );
+WRITE8_HANDLER( ladyfrog_gfxctrl_w );
+WRITE8_HANDLER( ladyfrog_gfxctrl2_w );
+WRITE8_HANDLER( ladyfrog_scrlram_w );
 
-static READ_HANDLER( from_snd_r )
+READ8_HANDLER( ladyfrog_spriteram_r );
+READ8_HANDLER( ladyfrog_palette_r );
+READ8_HANDLER( ladyfrog_scrlram_r );
+READ8_HANDLER( ladyfrog_videoram_r );
+
+static READ8_HANDLER( from_snd_r )
 {
 	snd_flag=0;
 	return snd_data;
 }
 
-static WRITE_HANDLER( to_main_w )
+static WRITE8_HANDLER( to_main_w )
 {
 	snd_data = data;
 	snd_flag = 2;
 
 }
 
-static WRITE_HANDLER( sound_cpu_reset_w )
+static WRITE8_HANDLER( sound_cpu_reset_w )
 {
-	cpu_set_reset_line(1, (data&1 )? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_RESET, (data&1 )? ASSERT_LINE : CLEAR_LINE);
 }
 
 static void nmi_callback(int param)
 {
-	if (sound_nmi_enable) cpu_set_irq_line(1,IRQ_LINE_NMI,PULSE_LINE);
+	if (sound_nmi_enable) cpunum_set_input_line(1,INPUT_LINE_NMI,PULSE_LINE);
 	else pending_nmi = 1;
 }
 
-static WRITE_HANDLER( sound_command_w )
+static WRITE8_HANDLER( sound_command_w )
 {
 	soundlatch_w(0,data);
 	timer_set(TIME_NOW,data,nmi_callback);
 }
 
-static WRITE_HANDLER( nmi_disable_w )
+static WRITE8_HANDLER( nmi_disable_w )
 {
 	sound_nmi_enable = 0;
 }
 
-static WRITE_HANDLER( nmi_enable_w )
+static WRITE8_HANDLER( nmi_enable_w )
 {
 	sound_nmi_enable = 1;
 	if (pending_nmi)
 	{
-		cpu_set_irq_line(1,IRQ_LINE_NMI,PULSE_LINE);
+		cpunum_set_input_line(1,INPUT_LINE_NMI,PULSE_LINE);
 		pending_nmi = 0;
 	}
 }
 
-static WRITE_HANDLER(unk_w)
+static WRITE8_HANDLER(unk_w)
 {
 
 }
@@ -138,70 +147,49 @@ static struct MSM5232interface msm5232_interface =
 	{ 100 }
 };
 
-static READ_HANDLER( snd_flag_r )
+static READ8_HANDLER( snd_flag_r )
 {
 	return snd_flag | 0xfd;
 }
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0xbfff, MRA_ROM },
-	{ 0xc000, 0xc07f, MRA_RAM },
-	{ 0xc080, 0xc87f, ladyfrog_videoram_r },
-	{ 0xd400, 0xd400, from_snd_r },
-	{ 0xd401, 0xd401, snd_flag_r },
-	{ 0xd800, 0xd800, input_port_0_r },
-	{ 0xd801, 0xd801, input_port_1_r },
-	{ 0xd804, 0xd804, input_port_2_r },
-	{ 0xd806, 0xd806, input_port_3_r },
-	{ 0xdc00, 0xdc9f, ladyfrog_spriteram_r},
-	{ 0xdca0, 0xdcbf, ladyfrog_scrlram_r },
-	{ 0xdcc0, 0xdcff, MRA_RAM },
-	{ 0xdd00, 0xdeff, ladyfrog_palette_r },
-	{ 0xd0d0, 0xd0d0, MRA_NOP }, /* code jumps to ASCII text "Alfa tecnology"  @ $b7 */
-	{ 0xe000, 0xffff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xc07f) AM_RAM
+	AM_RANGE(0xc080, 0xc87f) AM_READWRITE(ladyfrog_videoram_r, ladyfrog_videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0xd000, 0xd000) AM_WRITE(ladyfrog_gfxctrl2_w)
+	AM_RANGE(0xd400, 0xd400) AM_READWRITE(from_snd_r, sound_command_w)
+	AM_RANGE(0xd401, 0xd401) AM_READ(snd_flag_r)
+	AM_RANGE(0xd403, 0xd403) AM_WRITE(sound_cpu_reset_w)
+	AM_RANGE(0xd800, 0xd800) AM_READ(input_port_0_r)
+	AM_RANGE(0xd801, 0xd801) AM_READ(input_port_1_r)
+	AM_RANGE(0xd804, 0xd804) AM_READ(input_port_2_r)
+	AM_RANGE(0xd806, 0xd806) AM_READ(input_port_3_r)
+	AM_RANGE(0xdc00, 0xdc9f) AM_READWRITE(ladyfrog_spriteram_r, ladyfrog_spriteram_w)
+	AM_RANGE(0xdca0, 0xdcbf) AM_READWRITE(ladyfrog_scrlram_r, ladyfrog_scrlram_w) AM_BASE(&ladyfrog_scrlram)
+	AM_RANGE(0xdcc0, 0xdcff) AM_RAM
+	AM_RANGE(0xdd00, 0xdeff) AM_READWRITE(ladyfrog_palette_r, ladyfrog_palette_w)
+	AM_RANGE(0xd0d0, 0xd0d0) AM_READ(MRA8_NOP) /* code jumps to ASCII text "Alfa tecnology"  @ $b7 */
+	AM_RANGE(0xdf03, 0xdf03) AM_WRITE(ladyfrog_gfxctrl_w)
+	AM_RANGE(0xe000, 0xffff) AM_RAM
+ADDRESS_MAP_END
 
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xc07f, MWA_RAM },
-	{ 0xc080, 0xc87f, ladyfrog_videoram_w, &videoram, &videoram_size },
-	{ 0xd000, 0xd000, ladyfrog_gfxctrl2_w},
-	{ 0xd400, 0xd400, sound_command_w },
-	{ 0xd403, 0xd403, sound_cpu_reset_w },
-	{ 0xdc00, 0xdc9f, ladyfrog_spriteram_w },
-	{ 0xdca0, 0xdcbf, ladyfrog_scrlram_w, &ladyfrog_scrlram },
-	{ 0xdcc0, 0xdcff, MWA_RAM },
-	{ 0xdd00, 0xdeff, ladyfrog_palette_w },
-	{ 0xdf03, 0xdf03, ladyfrog_gfxctrl_w },
-	{ 0xe000, 0xffff, MWA_RAM},
-MEMORY_END
-
-
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0xbfff, MRA_ROM },
-	{ 0xc000, 0xc7ff, MRA_RAM },
-	{ 0xd000, 0xd000, soundlatch_r },
-	{ 0xd200, 0xd200, MRA_NOP },
-	{ 0xe000, 0xefff, MRA_NOP },
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xc7ff, MWA_RAM },
-	{ 0xc800,0xc801, MWA_NOP },
-	{ 0xc802, 0xc802, AY8910_control_port_0_w },
-	{ 0xc803, 0xc803, AY8910_write_port_0_w },
-	{ 0xc900, 0xc90d, MSM5232_0_w },
-	{ 0xca00, 0xca00, MWA_NOP},
-	{ 0xcb00, 0xcb00, MWA_NOP},
-	{ 0xcc00, 0xcc00, MWA_NOP},
-	{ 0xd000, 0xd000, to_main_w },
-	{ 0xd200, 0xd200, nmi_enable_w },
-	{ 0xd400, 0xd400, nmi_disable_w },
-	{ 0xd600, 0xd600, MWA_NOP},
-	{ 0xe000, 0xefff, MWA_NOP },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xc7ff) AM_RAM
+	AM_RANGE(0xc800, 0xc801) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xc802, 0xc802) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0xc803, 0xc803) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0xc900, 0xc90d) AM_WRITE(MSM5232_0_w)
+	AM_RANGE(0xca00, 0xca00) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xcb00, 0xcb00) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xcc00, 0xcc00) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xd000, 0xd000) AM_READWRITE(soundlatch_r, to_main_w)
+	AM_RANGE(0xd200, 0xd200) AM_READWRITE(MRA8_NOP, nmi_enable_w)
+	AM_RANGE(0xd400, 0xd400) AM_WRITE(nmi_disable_w)
+	AM_RANGE(0xd600, 0xd600) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xe000, 0xefff) AM_NOP
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( ladyfrog )
@@ -286,12 +274,12 @@ static struct GfxDecodeInfo gfxdecodeinfo[] =
 
 static MACHINE_DRIVER_START( ladyfrog )
 	MDRV_CPU_ADD(Z80,8000000/2)
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80,8000000/2)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,2)
 
 	MDRV_FRAMES_PER_SECOND(60)

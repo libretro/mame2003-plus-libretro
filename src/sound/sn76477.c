@@ -26,6 +26,7 @@
  *****************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 
 #define VERBOSE 1
 
@@ -1007,6 +1008,50 @@ int SN76477_sh_start(const struct MachineSound *msound)
 		SN76477_mixer_w(i, 0x07);		/* turn off mixing */
 		SN76477_envelope_w(i, 0x03);	/* envelope inputs open */
 		SN76477_enable_w(i, 0x01);		/* enable input open */
+
+		state_save_register_int("sn76477", i, "vol", &sn76477[i]->vol);
+		state_save_register_int("sn76477", i, "vol_count", &sn76477[i]->vol_count);
+		state_save_register_int("sn76477", i, "vol_rate", &sn76477[i]->vol_rate);
+		state_save_register_int("sn76477", i, "vol_step", &sn76477[i]->vol_step);
+		state_save_register_int("sn76477", i, "slf_dir", &sn76477[i]->slf_dir);
+		state_save_register_int("sn76477", i, "slf_out", &sn76477[i]->slf_out);
+		state_save_register_int("sn76477", i, "vco_out", &sn76477[i]->vco_out);
+		state_save_register_int("sn76477", i, "noise_count", &sn76477[i]->noise_count);
+		state_save_register_int("sn76477", i, "noise_clock", &sn76477[i]->noise_clock);
+		state_save_register_int("sn76477", i, "noise_freq", &sn76477[i]->noise_freq);
+		state_save_register_int("sn76477", i, "noise_poly", &sn76477[i]->noise_poly);
+		state_save_register_int("sn76477", i, "noise_out", &sn76477[i]->noise_out);
+		state_save_register_int("sn76477", i, "envelope_state", &sn76477[i]->envelope_state);
+		state_save_register_int("sn76477", i, "envelope", &sn76477[i]->envelope);
+		state_save_register_int("sn76477", i, "enable", &sn76477[i]->enable);
+		state_save_register_int("sn76477", i, "vco_select", &sn76477[i]->vco_select);
+		state_save_register_int("sn76477", i, "mixer", &sn76477[i]->mixer);
+		state_save_register_double("sn76477", i, "slf_count", &sn76477[i]->slf_count, 1);
+		state_save_register_double("sn76477", i, "slf_freq", &sn76477[i]->slf_freq, 1);
+		state_save_register_double("sn76477", i, "slf_level", &sn76477[i]->slf_level, 1);
+		state_save_register_double("sn76477", i, "vco_count", &sn76477[i]->vco_count, 1);
+		state_save_register_double("sn76477", i, "vco_freq", &sn76477[i]->vco_freq, 1);
+		state_save_register_double("sn76477", i, "vco_step", &sn76477[i]->vco_step, 1);
+		state_save_register_double("sn76477", i, "attack_time", &sn76477[i]->attack_time, 1);
+		state_save_register_double("sn76477", i, "decay_time", &sn76477[i]->decay_time, 1);
+		state_save_register_double("sn76477", i, "oneshot_time", &sn76477[i]->oneshot_time, 1);
+		state_save_register_double("sn76477", i, "noise_res", &sn76477[i]->noise_res, 1);
+		state_save_register_double("sn76477", i, "filter_res", &sn76477[i]->filter_res, 1);
+		state_save_register_double("sn76477", i, "filter_cap", &sn76477[i]->filter_cap, 1);
+		state_save_register_double("sn76477", i, "decay_res", &sn76477[i]->decay_res, 1);
+		state_save_register_double("sn76477", i, "attack_decay_cap", &sn76477[i]->attack_decay_cap, 1);
+		state_save_register_double("sn76477", i, "attack_res", &sn76477[i]->attack_res, 1);
+		state_save_register_double("sn76477", i, "amplitude_res", &sn76477[i]->amplitude_res, 1);
+		state_save_register_double("sn76477", i, "feedback_res", &sn76477[i]->feedback_res, 1);
+		state_save_register_double("sn76477", i, "vco_voltage", &sn76477[i]->vco_voltage, 1);
+		state_save_register_double("sn76477", i, "vco_cap", &sn76477[i]->vco_cap, 1);
+		state_save_register_double("sn76477", i, "vco_res", &sn76477[i]->vco_res, 1);
+		state_save_register_double("sn76477", i, "pitch_voltage", &sn76477[i]->pitch_voltage, 1);
+		state_save_register_double("sn76477", i, "slf_res", &sn76477[i]->slf_res, 1);
+		state_save_register_double("sn76477", i, "slf_cap", &sn76477[i]->slf_cap, 1);
+		state_save_register_double("sn76477", i, "oneshot_cap", &sn76477[i]->oneshot_cap, 1);
+		state_save_register_double("sn76477", i, "oneshot_res", &sn76477[i]->oneshot_res, 1);
+		state_save_register_INT16("sn76477", i, "vol_lookup", sn76477[i]->vol_lookup, VMAX+1-VMIN);
 	}
 	return 0;
 }

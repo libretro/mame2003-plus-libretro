@@ -145,21 +145,16 @@
  *
  *************************************/
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0xbfff, MRA_ROM },
-	{ 0xc800, 0xcfff, MRA_RAM },
-	{ 0xe000, 0xefff, MRA_RAM },
-	{ 0xd000, 0xdfff, MRA_RAM },			/* sound ram */
-MEMORY_END
-
-
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0xffff, sega_w, &sega_mem },
-	{ 0xe000, 0xefff, MWA_RAM, &vectorram, &vectorram_size },	/* handled by the above, */
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xbfff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xffff) AM_WRITE(sega_w) AM_BASE(&sega_mem)
+	AM_RANGE(0xc800, 0xcfff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xe000, 0xefff) AM_RAM AM_BASE(&vectorram) AM_SIZE(&vectorram_size)	/* handled by the above, */
+	AM_RANGE(0xd000, 0xdfff) AM_READ(MRA8_RAM)			/* sound ram */
 												/* here only to initialize the pointer */
-MEMORY_END
+ADDRESS_MAP_END
 
-static READ_HANDLER( sega_sh_r )
+static READ8_HANDLER( sega_sh_r )
 {
 	/* 0x80 = universal sound board ready */
 	/* 0x01 = speech ready, theorically, but the schematics show it unconnected */
@@ -167,31 +162,17 @@ static READ_HANDLER( sega_sh_r )
 	return 0x80;
 }
 
-static PORT_READ_START( readport )
-	{ 0x3f, 0x3f, sega_sh_r },
-	{ 0xbe, 0xbe, sega_mult_r },
-	{ 0xf8, 0xfb, sega_ports_r },
-PORT_END
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x3f, 0x3f) AM_READ(sega_sh_r)
+	AM_RANGE(0xbd, 0xbd) AM_WRITE(sega_mult1_w)
+	AM_RANGE(0xbe, 0xbe) AM_READWRITE(sega_mult_r, sega_mult2_w)
+	AM_RANGE(0xf8, 0xfb) AM_READ(sega_ports_r)
+	AM_RANGE(0xf8, 0xf8) AM_WRITE(sega_switch_w)
+	AM_RANGE(0xf9, 0xf9) AM_WRITE(sega_coin_counter_w) /* 0x80 = enable, 0x00 = disable */
+ADDRESS_MAP_END
 
 
-static PORT_WRITE_START( writeport )
-	{ 0xbd, 0xbd, sega_mult1_w },
-	{ 0xbe, 0xbe, sega_mult2_w },
-	{ 0xf8, 0xf8, sega_switch_w },
-	{ 0xf9, 0xf9, sega_coin_counter_w }, /* 0x80 = enable, 0x00 = disable */
-PORT_END
-
-
-
-
-static MEMORY_READ_START( speech_readmem )
-	{ 0x0000, 0x07ff, MRA_ROM },
-MEMORY_END
-
-
-static MEMORY_WRITE_START( speech_writemem )
-	{ 0x0000, 0x07ff, MWA_ROM },
-MEMORY_END
 
 
 /*************************************
@@ -832,8 +813,8 @@ static MACHINE_DRIVER_START( elim2 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 3867120)
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_PERIODIC_INT(sega_interrupt,40)
 
 	MDRV_FRAMES_PER_SECOND(40)
@@ -859,8 +840,8 @@ static MACHINE_DRIVER_START( zektor )
 
 	MDRV_CPU_ADD(I8035, 3120000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sega_speechboard_readmem, sega_speechboard_writemem)
-	MDRV_CPU_PORTS (sega_speechboard_readport,sega_speechboard_writeport)
+	MDRV_CPU_PROGRAM_MAP(sega_speechboard_map, 0)
+	MDRV_CPU_IO_MAP(sega_speechboard_portmap,0)
 	MDRV_SOUND_ADD(SP0250, sega_sp0250_interface)
 
 	/* video hardware */
@@ -892,8 +873,8 @@ static MACHINE_DRIVER_START( spacfury )
 
 	MDRV_CPU_ADD(I8035, 3120000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sega_speechboard_readmem, sega_speechboard_writemem)
-	MDRV_CPU_PORTS (sega_speechboard_readport,sega_speechboard_writeport)
+	MDRV_CPU_PROGRAM_MAP(sega_speechboard_map, 0)
+	MDRV_CPU_IO_MAP(sega_speechboard_portmap,0)
 	MDRV_SOUND_ADD(SP0250, sega_sp0250_interface)
 
 	/* video hardware */
@@ -911,8 +892,8 @@ static MACHINE_DRIVER_START( startrek )
 
 	MDRV_CPU_ADD(I8035, 3120000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sega_speechboard_readmem, sega_speechboard_writemem)
-	MDRV_CPU_PORTS (sega_speechboard_readport,sega_speechboard_writeport)
+	MDRV_CPU_PROGRAM_MAP(sega_speechboard_map, 0)
+	MDRV_CPU_IO_MAP(sega_speechboard_portmap,0)
 	MDRV_SOUND_ADD(SP0250, sega_sp0250_interface)
 
 	/* video hardware */
@@ -1148,12 +1129,12 @@ DRIVER_INIT( spacfury )
 	/* This game uses the 315-0064 security chip */
 	sega_security(64);
 
-	install_port_read_handler(0, 0xfc, 0xfc, input_port_8_r);
+	memory_install_read8_handler(0, ADDRESS_SPACE_IO, 0xfc, 0xfc, 0, 0, input_port_8_r);
 
-	install_port_write_handler(0, 0x38, 0x38, sega_sh_speechboard_w);
-	install_port_write_handler(0, 0x3e, 0x3e, spacfury1_sh_w);
-	install_port_write_handler(0, 0x3f, 0x3f, spacfury2_sh_w);
-	install_port_write_handler(0, 0xf8, 0xf8, IOWP_NOP);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x38, 0x38, 0, 0, sega_sh_speechboard_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x3e, 0x3e, 0, 0, spacfury1_sh_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x3f, 0x3f, 0, 0, spacfury2_sh_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0xf8, 0xf8, 0, 0, MWA8_NOP);
 }
 
 
@@ -1162,11 +1143,11 @@ DRIVER_INIT( zektor )
 	/* This game uses the 315-0082 security chip */
 	sega_security(82);
 
-	install_port_read_handler(0, 0xfc, 0xfc, sega_IN4_r);
+	memory_install_read8_handler(0, ADDRESS_SPACE_IO, 0xfc, 0xfc, 0, 0, sega_IN4_r);
 
-	install_port_write_handler(0, 0x38, 0x38, sega_sh_speechboard_w);
-	install_port_write_handler(0, 0x3e, 0x3e, zektor1_sh_w);
-	install_port_write_handler(0, 0x3f, 0x3f, zektor2_sh_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x38, 0x38, 0, 0, sega_sh_speechboard_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x3e, 0x3e, 0, 0, zektor1_sh_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x3f, 0x3f, 0, 0, zektor2_sh_w);
 }
 
 
@@ -1175,10 +1156,10 @@ DRIVER_INIT( elim2 )
 	/* This game uses the 315-0070 security chip */
 	sega_security(70);
 
-	install_port_read_handler(0, 0xfc, 0xfc, input_port_4_r);
+	memory_install_read8_handler(0, ADDRESS_SPACE_IO, 0xfc, 0xfc, 0, 0, input_port_4_r);
 
-	install_port_write_handler(0, 0x3e, 0x3e, elim1_sh_w);
-	install_port_write_handler(0, 0x3f, 0x3f, elim2_sh_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x3e, 0x3e, 0, 0, elim1_sh_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x3f, 0x3f, 0, 0, elim2_sh_w);
 }
 
 
@@ -1187,10 +1168,10 @@ DRIVER_INIT( elim4 )
 	/* This game uses the 315-0076 security chip */
 	sega_security(76);
 
-	install_port_read_handler(0, 0xfc, 0xfc, elim4_IN4_r);
+	memory_install_read8_handler(0, ADDRESS_SPACE_IO, 0xfc, 0xfc, 0, 0, elim4_IN4_r);
 
-	install_port_write_handler(0, 0x3e, 0x3e, elim1_sh_w);
-	install_port_write_handler(0, 0x3f, 0x3f, elim2_sh_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x3e, 0x3e, 0, 0, elim1_sh_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x3f, 0x3f, 0, 0, elim2_sh_w);
 }
 
 
@@ -1199,10 +1180,10 @@ DRIVER_INIT( startrek )
 	/* This game uses the 315-0064 security chip */
 	sega_security(64);
 
-	install_port_read_handler(0, 0xfc, 0xfc, sega_IN4_r);
+	memory_install_read8_handler(0, ADDRESS_SPACE_IO, 0xfc, 0xfc, 0, 0, sega_IN4_r);
 
-	install_port_write_handler(0, 0x38, 0x38, sega_sh_speechboard_w);
-	install_port_write_handler(0, 0x3f, 0x3f, startrek_sh_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x38, 0x38, 0, 0, sega_sh_speechboard_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x3f, 0x3f, 0, 0, startrek_sh_w);
 }
 
 
@@ -1211,9 +1192,9 @@ DRIVER_INIT( tacscan )
 	/* This game uses the 315-0076 security chip */
 	sega_security(76);
 
-	install_port_read_handler(0, 0xfc, 0xfc, sega_IN4_r);
+	memory_install_read8_handler(0, ADDRESS_SPACE_IO, 0xfc, 0xfc, 0, 0, sega_IN4_r);
 
-	install_port_write_handler(0, 0x3f, 0x3f, tacscan_sh_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x3f, 0x3f, 0, 0, tacscan_sh_w);
 }
 
 

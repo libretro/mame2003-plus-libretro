@@ -23,6 +23,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "includes/dynax.h"
 
@@ -86,33 +87,33 @@ static UINT8 *dynax_pixmap[4][2];
 
 
 
-WRITE_HANDLER( dynax_extra_scrollx_w )
+WRITE8_HANDLER( dynax_extra_scrollx_w )
 {
 	extra_scroll_x = data;
 }
 
-WRITE_HANDLER( dynax_extra_scrolly_w )
+WRITE8_HANDLER( dynax_extra_scrolly_w )
 {
 	extra_scroll_y = data;
 }
 
 
 /* Destination Pen */
-WRITE_HANDLER( dynax_blit_pen_w )
+WRITE8_HANDLER( dynax_blit_pen_w )
 {
 	dynax_blit_pen = data;
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "P=%02X ",data);
 }
 
 /* Background Color */
-WRITE_HANDLER( dynax_blit_backpen_w )
+WRITE8_HANDLER( dynax_blit_backpen_w )
 {
 	dynax_blit_backpen = data;
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "B=%02X ",data);
 }
 
 /* Layers 0&1 Palettes (Low Bits) */
-WRITE_HANDLER( dynax_blit_palette01_w )
+WRITE8_HANDLER( dynax_blit_palette01_w )
 {
 	if (layer_layout == LAYOUT_HNORIDUR)
 		dynax_blit_palettes = (dynax_blit_palettes & 0x00ff) | ((data&0x0f)<<12) | ((data&0xf0)<<4);
@@ -122,7 +123,7 @@ WRITE_HANDLER( dynax_blit_palette01_w )
 }
 
 /* Layer 2 Palette (Low Bits) */
-WRITE_HANDLER( dynax_blit_palette2_w )
+WRITE8_HANDLER( dynax_blit_palette2_w )
 {
 	if (layer_layout == LAYOUT_HNORIDUR)
 		dynax_blit_palettes = (dynax_blit_palettes & 0xff00) | ((data&0x0f)<<4) | ((data&0xf0)>>4);
@@ -132,14 +133,14 @@ WRITE_HANDLER( dynax_blit_palette2_w )
 }
 
 /* Layers Palettes (High Bits) */
-WRITE_HANDLER( dynax_blit_palbank_w )
+WRITE8_HANDLER( dynax_blit_palbank_w )
 {
 	dynax_blit_palbank = data;
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "PB=%02X ",data);
 }
 
 /* Destination Layers */
-WRITE_HANDLER( dynax_blit_dest_w )
+WRITE8_HANDLER( dynax_blit_dest_w )
 {
 	dynax_blit_dest = data;
 	if (layer_layout == LAYOUT_HNORIDUR)
@@ -149,20 +150,20 @@ WRITE_HANDLER( dynax_blit_dest_w )
 }
 
 /* Which half of the layers to write two (interleaved games only) */
-WRITE_HANDLER( hanamai_layer_half_w )
+WRITE8_HANDLER( hanamai_layer_half_w )
 {
 	hanamai_layer_half = data & 1;
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "H=%02X ",data);
 }
 
 /* Write to both halves of the layers (interleaved games only) */
-WRITE_HANDLER( hnoridur_layer_half2_w )
+WRITE8_HANDLER( hnoridur_layer_half2_w )
 {
 	hnoridur_layer_half2 = (~data) & 1;
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "H2=%02X ",data);
 }
 
-WRITE_HANDLER( mjdialq2_blit_dest_w )
+WRITE8_HANDLER( mjdialq2_blit_dest_w )
 {
 	int mask = (2 >> offset);	/* 1 or 2 */
 
@@ -171,14 +172,14 @@ WRITE_HANDLER( mjdialq2_blit_dest_w )
 }
 
 /* Layers Enable */
-WRITE_HANDLER( dynax_layer_enable_w )
+WRITE8_HANDLER( dynax_layer_enable_w )
 {
 	dynax_layer_enable = data;
 
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "E=%02X ",data);
 }
 
-WRITE_HANDLER( mjdialq2_layer_enable_w )
+WRITE8_HANDLER( mjdialq2_layer_enable_w )
 {
 	int mask = (2 >> offset);	/* 1 or 2 */
 
@@ -187,7 +188,7 @@ WRITE_HANDLER( mjdialq2_layer_enable_w )
 }
 
 
-WRITE_HANDLER( dynax_flipscreen_w )
+WRITE8_HANDLER( dynax_flipscreen_w )
 {
 	flipscreen = data & 1;
 	if (data & ~1)
@@ -224,7 +225,7 @@ WRITE_HANDLER( dynax_flipscreen_w )
 
 
 /* Plot a pixel (in the pixmaps specified by dynax_blit_dest) */
-static INLINE void sprtmtch_plot_pixel(int x, int y, int pen, int flags)
+INLINE void sprtmtch_plot_pixel(int x, int y, int pen, int flags)
 {
 	x &= 0xff;	/* confirmed by some mjdialq2 gfx and especially by mjfriday, which*/
 				/* uses the front layer to mask out the right side of the screen as*/
@@ -449,7 +450,7 @@ static void dynax_blitter_start(int flags)
 
 
 
-WRITE_HANDLER( dynax_blit_scroll_w )
+WRITE8_HANDLER( dynax_blit_scroll_w )
 {
 /*logerror("%04x blit_scroll_w data = %02x addr = %06x\n",activecpu_get_pc(),data,blit_src);*/
 	/* 0x800000 also used!*/
@@ -475,7 +476,7 @@ WRITE_HANDLER( dynax_blit_scroll_w )
 }
 
 
-WRITE_HANDLER( dynax_blitter_rev2_w )
+WRITE8_HANDLER( dynax_blitter_rev2_w )
 {
 	switch (offset)
 	{
@@ -513,6 +514,40 @@ static void Video_Reset(void)
 	trigger_irq = 1;
 }
 
+void dynax_driver_register_state(void);
+static int hanamai_priority;
+
+static void dynax_video_register_state(int layers, int halves)
+{
+	int l, h;
+	char name[16];
+
+	state_save_register_int("dynax_vid", 0, "dynax_blit_scroll_x", &dynax_blit_scroll_x);
+	state_save_register_int("dynax_vid", 0, "dynax_blit_scroll_y", &dynax_blit_scroll_y);
+	state_save_register_int("dynax_vid", 0, "dynax_blit_scroll_high", &dynax_blit_scroll_high);
+	state_save_register_int("dynax_vid", 0, "blit_dest", &blit_dest);
+	state_save_register_int("dynax_vid", 0, "blit_src", &blit_src);
+	state_save_register_int("dynax_vid", 0, "dynax_blit_dest", &dynax_blit_dest);
+	state_save_register_int("dynax_vid", 0, "hanamai_layer_half", &hanamai_layer_half);
+	state_save_register_int("dynax_vid", 0, "hnoridur_layer_half2", &hnoridur_layer_half2);
+	state_save_register_int("dynax_vid", 0, "dynax_blit_pen", &dynax_blit_pen);
+	state_save_register_int("dynax_vid", 0, "dynax_blit_backpen", &dynax_blit_backpen);
+	state_save_register_int("dynax_vid", 0, "dynax_blit_palettes", &dynax_blit_palettes);
+	state_save_register_int("dynax_vid", 0, "dynax_blit_palbank", &dynax_blit_palbank);
+	state_save_register_int("dynax_vid", 0, "dynax_layer_enable", &dynax_layer_enable);
+	state_save_register_int("dynax_vid", 0, "extra_scroll_x", &extra_scroll_x);
+	state_save_register_int("dynax_vid", 0, "extra_scroll_y", &extra_scroll_y);
+	state_save_register_int("dynax_vid", 0, "flipscreen", &flipscreen);
+	state_save_register_int("dynax_vid", 0, "hanamai_priority", &hanamai_priority);
+	for (l = 0; l < layers; l++)
+		for (h = 0; h < halves; h++)
+		{
+			sprintf(name, "pixmap%d%d", l, h);
+			state_save_register_UINT8("dynax_vid", 0, name, dynax_pixmap[l][h], 256*256);
+		}
+	dynax_driver_register_state();
+}
+
 VIDEO_START( hanamai )
 {
 	if (!(dynax_pixmap[0][0] = auto_malloc(256*256)))	return 1;
@@ -527,6 +562,7 @@ VIDEO_START( hanamai )
 	Video_Reset();
 	layer_layout = LAYOUT_HANAMAI;
 
+	dynax_video_register_state(4, 2);
 	return 0;
 }
 
@@ -546,6 +582,7 @@ VIDEO_START( hnoridur )
 
 	priority_table = priority_hnoridur;
 
+	dynax_video_register_state(4, 2);
 	return 0;
 }
 
@@ -568,6 +605,7 @@ VIDEO_START( sprtmtch )
 	Video_Reset();
 	layer_layout = LAYOUT_DRGPUNCH;
 
+	dynax_video_register_state(3, 2);
 	return 0;
 }
 
@@ -581,6 +619,7 @@ VIDEO_START( mjdialq2 )
 
 	trigger_irq = 0;
 
+	dynax_video_register_state(2, 1);
 	return 0;
 }
 
@@ -752,9 +791,8 @@ else
 #endif
 
 
-static int hanamai_priority;
 
-WRITE_HANDLER( hanamai_priority_w )
+WRITE8_HANDLER( hanamai_priority_w )
 {
 	hanamai_priority = data;
 }

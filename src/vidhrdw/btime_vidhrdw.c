@@ -9,6 +9,7 @@ This file is also used by scregg.c
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 
@@ -134,6 +135,26 @@ MACHINE_INIT( lnc )
 Start the video hardware emulation.
 
 ***************************************************************************/
+static void btime_video_postload(void)
+{
+    int i;
+    for (i = 0; i < 1024; i++) char_dirty[i] = 1;
+    for (i = 0; i < 256; i++) sprite_dirty[i] = 1;
+    if (dirtybuffer2)
+        memset(dirtybuffer2,1,bnj_backgroundram_size);
+    if (dirtybuffer)
+        memset(dirtybuffer,1,videoram_size);
+}
+
+static void btime_video_register_state(void)
+{
+    state_save_register_int("btime_vid", 0, "palette", &btime_palette);
+    state_save_register_UINT8("btime_vid", 0, "bnj_scroll1", &bnj_scroll1, 1);
+    state_save_register_UINT8("btime_vid", 0, "bnj_scroll2", &bnj_scroll2, 1);
+    state_save_register_int("btime_vid", 0, "lnc_sound_interrupt_enabled", &lnc_sound_interrupt_enabled);
+    state_save_register_func_postload(btime_video_postload);
+}
+
 VIDEO_START( bnj )
 {
     if (video_start_generic() != 0)
@@ -150,6 +171,7 @@ VIDEO_START( bnj )
     bnj_scroll1 = 0;
     bnj_scroll2 = 0;
 
+    btime_video_register_state();
     return 0;
 }
 
@@ -157,19 +179,21 @@ VIDEO_START( btime )
 {
     bnj_scroll1 = 0;
     bnj_scroll2 = 0;
+    dirtybuffer2 = 0;
 
+    btime_video_register_state();
     return video_start_generic();
 }
 
 
 
-WRITE_HANDLER( btime_paletteram_w )
+WRITE8_HANDLER( btime_paletteram_w )
 {
     /* RGB output is inverted */
     paletteram_BBGGGRRR_w(offset,~data);
 }
 
-WRITE_HANDLER( lnc_videoram_w )
+WRITE8_HANDLER( lnc_videoram_w )
 {
     if (videoram[offset] != data || colorram[offset] != *lnc_charbank)
     {
@@ -180,7 +204,7 @@ WRITE_HANDLER( lnc_videoram_w )
     }
 }
 
-READ_HANDLER( btime_mirrorvideoram_r )
+READ8_HANDLER( btime_mirrorvideoram_r )
 {
     int x,y;
 
@@ -192,7 +216,7 @@ READ_HANDLER( btime_mirrorvideoram_r )
     return videoram_r(offset);
 }
 
-READ_HANDLER( btime_mirrorcolorram_r )
+READ8_HANDLER( btime_mirrorcolorram_r )
 {
     int x,y;
 
@@ -204,7 +228,7 @@ READ_HANDLER( btime_mirrorcolorram_r )
     return colorram_r(offset);
 }
 
-WRITE_HANDLER( btime_mirrorvideoram_w )
+WRITE8_HANDLER( btime_mirrorvideoram_w )
 {
     int x,y;
 
@@ -216,7 +240,7 @@ WRITE_HANDLER( btime_mirrorvideoram_w )
     videoram_w(offset,data);
 }
 
-WRITE_HANDLER( lnc_mirrorvideoram_w )
+WRITE8_HANDLER( lnc_mirrorvideoram_w )
 {
     int x,y;
 
@@ -228,7 +252,7 @@ WRITE_HANDLER( lnc_mirrorvideoram_w )
     lnc_videoram_w(offset,data);
 }
 
-WRITE_HANDLER( btime_mirrorcolorram_w )
+WRITE8_HANDLER( btime_mirrorcolorram_w )
 {
     int x,y;
 
@@ -240,7 +264,7 @@ WRITE_HANDLER( btime_mirrorcolorram_w )
     colorram_w(offset,data);
 }
 
-WRITE_HANDLER( deco_charram_w )
+WRITE8_HANDLER( deco_charram_w )
 {
     if (deco_charram[offset] == data)  return;
 
@@ -255,7 +279,7 @@ WRITE_HANDLER( deco_charram_w )
     char_dirty  [offset >> 3] = 1;
 }
 
-WRITE_HANDLER( bnj_background_w )
+WRITE8_HANDLER( bnj_background_w )
 {
     if (bnj_backgroundram[offset] != data)
     {
@@ -265,7 +289,7 @@ WRITE_HANDLER( bnj_background_w )
     }
 }
 
-WRITE_HANDLER( bnj_scroll1_w )
+WRITE8_HANDLER( bnj_scroll1_w )
 {
     /* Dirty screen if background is being turned off*/
     if (bnj_scroll1 && !data)
@@ -276,12 +300,12 @@ WRITE_HANDLER( bnj_scroll1_w )
     bnj_scroll1 = data;
 }
 
-WRITE_HANDLER( bnj_scroll2_w )
+WRITE8_HANDLER( bnj_scroll2_w )
 {
     bnj_scroll2 = data;
 }
 
-WRITE_HANDLER( zoar_video_control_w )
+WRITE8_HANDLER( zoar_video_control_w )
 {
     /* Zoar video control*/
     /**/
@@ -293,7 +317,7 @@ WRITE_HANDLER( zoar_video_control_w )
 	flip_screen_set(data & 0x80);
 }
 
-WRITE_HANDLER( btime_video_control_w )
+WRITE8_HANDLER( btime_video_control_w )
 {
     /* Btime video control*/
     /**/
@@ -303,7 +327,7 @@ WRITE_HANDLER( btime_video_control_w )
 	flip_screen_set(data & 0x01);
 }
 
-WRITE_HANDLER( bnj_video_control_w )
+WRITE8_HANDLER( bnj_video_control_w )
 {
     /* Bnj/Lnc works a little differently than the btime/eggs (apparently). */
     /* According to the information at: */
@@ -319,7 +343,7 @@ WRITE_HANDLER( bnj_video_control_w )
         btime_video_control_w(offset, data);
 }
 
-WRITE_HANDLER( lnc_video_control_w )
+WRITE8_HANDLER( lnc_video_control_w )
 {
     /* I have a feeling that this only works by coincidence. I couldn't*/
     /* figure out how NMI's are disabled by the sound processor*/
@@ -328,7 +352,7 @@ WRITE_HANDLER( lnc_video_control_w )
     bnj_video_control_w(offset, data & 0x01);
 }
 
-WRITE_HANDLER( disco_video_control_w )
+WRITE8_HANDLER( disco_video_control_w )
 {
 	set_vh_global_attribute(&btime_palette, (data >> 2) & 0x03);
 
@@ -342,7 +366,7 @@ WRITE_HANDLER( disco_video_control_w )
 INTERRUPT_GEN( lnc_sound_interrupt )
 {
     if (lnc_sound_interrupt_enabled)
-    	cpu_set_irq_line(1, IRQ_LINE_NMI, PULSE_LINE);
+    	cpunum_set_input_line(1, INPUT_LINE_NMI, PULSE_LINE);
 }
 
 

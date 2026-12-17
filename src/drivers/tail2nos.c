@@ -10,6 +10,7 @@ press F1+F3 to see ROM/RAM tests and the final animation
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "vidhrdw/konamiic.h"
 #include "cpu/z80/z80.h"
@@ -25,14 +26,16 @@ VIDEO_START( tail2nos );
 VIDEO_UPDATE( tail2nos );
 
 
+
 static MACHINE_INIT( tail2nos )
 {
 	/* point to the extra ROMs */
-	cpu_setbank(1,memory_region(REGION_USER1));
-	cpu_setbank(2,memory_region(REGION_USER2));
+	memory_set_bankptr(1,memory_region(REGION_USER1));
+	memory_set_bankptr(2,memory_region(REGION_USER2));
 
 	/* initialize sound bank */
-	cpu_setbank(3,memory_region(REGION_CPU2) + 0x10000);
+	memory_configure_bank(3, 0, 2, memory_region(REGION_CPU2) + 0x10000, 0x8000);
+	memory_set_bank(3, 0);
 }
 
 
@@ -41,7 +44,7 @@ static WRITE16_HANDLER( sound_command_w )
 	if (ACCESSING_LSB)
 	{
 		soundlatch_w(offset,data & 0xff);
-		cpu_set_irq_line(1,IRQ_LINE_NMI,PULSE_LINE);
+		cpunum_set_input_line(1,INPUT_LINE_NMI,PULSE_LINE);
 	}
 }
 
@@ -62,71 +65,48 @@ static WRITE16_HANDLER( tail2nos_K051316_ctrl_0_w )
 		K051316_ctrl_0_w(offset,data & 0xff);
 }
 
-static WRITE_HANDLER( sound_bankswitch_w )
+static WRITE8_HANDLER( sound_bankswitch_w )
 {
-	cpu_setbank(3,memory_region(REGION_CPU2) + 0x10000 + (data & 0x01) * 0x8000);
+	memory_set_bank(3, data & 0x01);
 }
 
 
 
-static MEMORY_READ16_START( readmem )
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x200000, 0x27ffff, MRA16_BANK1 },	/* extra ROM */
-	{ 0x2c0000, 0x2dffff, MRA16_BANK2 },	/* extra ROM */
-	{ 0x400000, 0x41ffff, tail2nos_zoomdata_r },
-	{ 0x500000, 0x500fff, tail2nos_K051316_0_r },
-	{ 0xff8000, 0xffbfff, MRA16_RAM },	/* work RAM */
-	{ 0xffc000, 0xffc2ff, MRA16_RAM },	/* sprites */
-	{ 0xffc300, 0xffcfff, MRA16_RAM },
-	{ 0xffd000, 0xffdfff, MRA16_RAM },
-	{ 0xffe000, 0xffefff, MRA16_RAM },
-	{ 0xfff000, 0xfff001, input_port_0_word_r },
-	{ 0xfff004, 0xfff005, input_port_1_word_r },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x200000, 0x27ffff) AM_READWRITE(MRA16_BANK1, MWA16_ROM)	/* extra ROM */
+	AM_RANGE(0x2c0000, 0x2dffff) AM_READWRITE(MRA16_BANK2, MWA16_ROM)	/* extra ROM */
+	AM_RANGE(0x400000, 0x41ffff) AM_READWRITE(tail2nos_zoomdata_r, tail2nos_zoomdata_w)
+	AM_RANGE(0x500000, 0x500fff) AM_READWRITE(tail2nos_K051316_0_r, tail2nos_K051316_0_w)
+	AM_RANGE(0x510000, 0x51001f) AM_WRITE(tail2nos_K051316_ctrl_0_w)
+	AM_RANGE(0xff8000, 0xffbfff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* work RAM */
+	AM_RANGE(0xffc000, 0xffc2ff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)	/* sprites */
+	AM_RANGE(0xffc300, 0xffcfff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0xffd000, 0xffdfff) AM_READWRITE(MRA16_RAM, tail2nos_bgvideoram_w) AM_BASE(&tail2nos_bgvideoram)
+	AM_RANGE(0xffe000, 0xffefff) AM_READWRITE(MRA16_RAM, paletteram16_xRRRRRGGGGGBBBBB_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0xfff000, 0xfff001) AM_READWRITE(input_port_0_word_r, tail2nos_gfxbank_w)
+	AM_RANGE(0xfff004, 0xfff005) AM_READ(input_port_1_word_r)
+	AM_RANGE(0xfff008, 0xfff009) AM_WRITE(sound_command_w)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE16_START( writemem )
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x200000, 0x27ffff, MWA16_ROM },
-	{ 0x2c0000, 0x2dffff, MWA16_ROM },
-	{ 0x400000, 0x41ffff, tail2nos_zoomdata_w },
-	{ 0x500000, 0x500fff, tail2nos_K051316_0_w },
-	{ 0x510000, 0x51001f, tail2nos_K051316_ctrl_0_w },
-	{ 0xff8000, 0xffbfff, MWA16_RAM },	/* work RAM */
-	{ 0xffc000, 0xffc2ff, MWA16_RAM, &spriteram16, &spriteram_size },
-	{ 0xffc300, 0xffcfff, MWA16_RAM },
-	{ 0xffd000, 0xffdfff, tail2nos_bgvideoram_w, &tail2nos_bgvideoram },
-	{ 0xffe000, 0xffefff, paletteram16_xRRRRRGGGGGBBBBB_word_w, &paletteram16 },
-	{ 0xfff000, 0xfff001, tail2nos_gfxbank_w },
-	{ 0xfff008, 0xfff009, sound_command_w },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x77ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x7800, 0x7fff) AM_RAM
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_BANK3, MWA8_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x77ff, MRA_ROM },
-	{ 0x7800, 0x7fff, MRA_RAM },
-	{ 0x8000, 0xffff, MRA_BANK3 },
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0x77ff, MWA_ROM },
-	{ 0x7800, 0x7fff, MWA_RAM },
-	{ 0x8000, 0xffff, MWA_ROM },
-MEMORY_END
-
-static PORT_READ_START( sound_readport )
-	{ 0x07, 0x07, soundlatch_r },
+static ADDRESS_MAP_START( sound_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x07, 0x07) AM_READWRITE(soundlatch_r, MWA8_NOP)	/* clear pending command */
 #if 0
-	{ 0x18, 0x18, YM2610_status_port_0_A_r },
-	{ 0x1a, 0x1a, YM2610_status_port_0_B_r },
+	AM_RANGE(0x18, 0x18) AM_READ(YM2610_status_port_0_A_r)
+	AM_RANGE(0x1a, 0x1a) AM_READ(YM2610_status_port_0_B_r)
 #endif
-PORT_END
-
-static PORT_WRITE_START( sound_writeport )
-	{ 0x07, 0x07, IOWP_NOP },	/* clear pending command */
-	{ 0x08, 0x08, YM2608_control_port_0_A_w },
-	{ 0x09, 0x09, YM2608_data_port_0_A_w },
-	{ 0x0a, 0x0a, YM2608_control_port_0_B_w },
-	{ 0x0b, 0x0b, YM2608_data_port_0_B_w },
-PORT_END
+	AM_RANGE(0x08, 0x08) AM_WRITE(YM2608_control_port_0_A_w)
+	AM_RANGE(0x09, 0x09) AM_WRITE(YM2608_data_port_0_A_w)
+	AM_RANGE(0x0a, 0x0a) AM_WRITE(YM2608_control_port_0_B_w)
+	AM_RANGE(0x0b, 0x0b) AM_WRITE(YM2608_data_port_0_B_w)
+ADDRESS_MAP_END
 
 
 
@@ -246,7 +226,7 @@ static struct GfxDecodeInfo tail2nos_gfxdecodeinfo[] =
 
 static void irqhandler(int irq)
 {
-	cpu_set_irq_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
 }
 
 static struct YM2608interface ym2608_interface =
@@ -269,13 +249,13 @@ static MACHINE_DRIVER_START( tail2nos )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000,20000000/2)	/* 10 MHz (?) */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(irq6_line_hold,1)
 
 	MDRV_CPU_ADD(Z80,8000000/2)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 4 MHz ??? */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
-	MDRV_CPU_PORTS(sound_readport,sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
+	MDRV_CPU_IO_MAP(sound_portmap, 0)
 								/* IRQs are triggered by the YM2608 */
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)

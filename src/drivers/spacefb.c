@@ -123,6 +123,7 @@ red flash effect when you die.
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "cpu/i8039/i8039.h"
 
@@ -130,60 +131,59 @@ red flash effect when you die.
 VIDEO_UPDATE( spacefb );
 PALETTE_INIT( spacefb );
 
-WRITE_HANDLER( spacefb_video_control_w );
-WRITE_HANDLER( spacefb_port_2_w );
+WRITE8_HANDLER( spacefb_video_control_w );
+WRITE8_HANDLER( spacefb_port_2_w );
 
 
 static INTERRUPT_GEN( spacefb_interrupt )
 {
-	if (cpu_getiloops() != 0) cpu_set_irq_line_and_vector(0,0,HOLD_LINE,0xcf);		/* RST 08h */
-	else cpu_set_irq_line_and_vector(0,0,HOLD_LINE,0xd7);		/* RST 10h */
+	if (cpu_getiloops() != 0) cpunum_set_input_line_and_vector(0,0,HOLD_LINE,0xcf);		/* RST 08h */
+	else cpunum_set_input_line_and_vector(0,0,HOLD_LINE,0xd7);		/* RST 10h */
 }
 
 
 unsigned char spacefb_sound_latch;
 
-static READ_HANDLER( spacefb_sh_p2_r )
+static READ8_HANDLER( spacefb_sh_p2_r )
 {
 	return ((spacefb_sound_latch & 0x18) << 1);
 }
 
-static READ_HANDLER( spacefb_sh_t0_r )
+static READ8_HANDLER( spacefb_sh_t0_r )
 {
 	return spacefb_sound_latch & 0x20;
 }
 
-static READ_HANDLER( spacefb_sh_t1_r )
+static READ8_HANDLER( spacefb_sh_t1_r )
 {
 	return spacefb_sound_latch & 0x04;
 }
 
-static WRITE_HANDLER( spacefb_port_1_w )
+static int spacefb_bit0, spacefb_bit6, spacefb_bit7;
+static int spacefb_explosion_playing;
+
+static WRITE8_HANDLER( spacefb_port_1_w )
 {
-	static int bit0 = 0;
-	static int bit6 = 0;
-	static int bit7 = 0;
-	static int explosion_playing = 0;
 	int bit;
 
 	spacefb_sound_latch = data;
-	cpu_set_irq_line(1, 0, (!(data & 0x02)) ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1, 0, (!(data & 0x02)) ? ASSERT_LINE : CLEAR_LINE);
 
 /* Enemy killed */
 	bit = 1-(data & 1);
-	if ((bit) & (!bit0))
+	if ((bit) & (!spacefb_bit0))
 	{
 		sample_start(0,0,0);
 	}
-	bit0 = bit;
+	spacefb_bit0 = bit;
 
 /* Ship fire */
 	bit = 1-((data >> 6) & 1);
-	if ((bit) && (!bit6))
+	if ((bit) && (!spacefb_bit6))
 	{
 		sample_start(1,1,0);
 	}
-	bit6 = bit;
+	spacefb_bit6 = bit;
 
 /*
 	Explosion Noise
@@ -194,22 +194,22 @@ static WRITE_HANDLER( spacefb_port_1_w )
 	We loop it just in case it runs out
 */
 	bit = 1-((data >> 7) & 1);
-	if (bit ^ bit7)
+	if (bit ^ spacefb_bit7)
 	{
 		if (bit)
 		{
 			/* Start looping noise */
 			sample_start(2,2,1);
-			explosion_playing = 1;
+			spacefb_explosion_playing = 1;
 		}
 		else
 		{
 			/* play decaying noise */
 			sample_start(2,3,0);
-			explosion_playing = 0;
+			spacefb_explosion_playing = 0;
 		}
 	}
-	bit7 = bit;
+	spacefb_bit7 = bit;
 
 }
 
@@ -231,48 +231,30 @@ static struct Samplesinterface spacefb_samples_interface =
 };
 
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x3fff, MRA_ROM },
-	{ 0x8000, 0x83ff, MRA_RAM },
-	{ 0xc000, 0xc7ff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x83ff) AM_RAM AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0xc000, 0xc7ff) AM_RAM
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x3fff, MWA_ROM },
-	{ 0x8000, 0x83ff, MWA_RAM, &videoram, &videoram_size },
-	{ 0xc000, 0xc7ff, MWA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READWRITE(input_port_0_r, spacefb_video_control_w)	/* IN 0 */
+	AM_RANGE(0x01, 0x01) AM_READWRITE(input_port_1_r, spacefb_port_1_w)	/* IN 1 */
+	AM_RANGE(0x02, 0x02) AM_READWRITE(input_port_2_r, spacefb_port_2_w)	/* Coin - Start */
+	AM_RANGE(0x03, 0x03) AM_READ(input_port_3_r) /* DSW0 */
+ADDRESS_MAP_END
 
-static PORT_READ_START( readport )
-	{ 0x00, 0x00, input_port_0_r }, /* IN 0 */
-	{ 0x01, 0x01, input_port_1_r }, /* IN 1 */
-	{ 0x02, 0x02, input_port_2_r }, /* Coin - Start */
-	{ 0x03, 0x03, input_port_3_r }, /* DSW0 */
-PORT_END
+static ADDRESS_MAP_START( map_sound, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x03ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
-static PORT_WRITE_START( writeport )
-	{ 0x00, 0x00, spacefb_video_control_w },
-	{ 0x01, 0x01, spacefb_port_1_w },
-	{ 0x02, 0x02, spacefb_port_2_w },
-PORT_END
-
-static MEMORY_READ_START( readmem_sound )
-	{ 0x0000, 0x03ff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem_sound )
-	{ 0x0000, 0x03ff, MWA_ROM },
-MEMORY_END
-
-static PORT_READ_START( readport_sound )
-	{ I8039_p2, I8039_p2, spacefb_sh_p2_r },
-	{ I8039_t0, I8039_t0, spacefb_sh_t0_r },
-	{ I8039_t1, I8039_t1, spacefb_sh_t1_r },
-PORT_END
-
-static PORT_WRITE_START( writeport_sound )
-	{ I8039_p1, I8039_p1, DAC_0_data_w },
-PORT_END
+static ADDRESS_MAP_START( portmap_sound, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(I8039_p2, I8039_p2) AM_READ(spacefb_sh_p2_r)
+	AM_RANGE(I8039_t0, I8039_t0) AM_READ(spacefb_sh_t0_r)
+	AM_RANGE(I8039_t1, I8039_t1) AM_READ(spacefb_sh_t1_r)
+	AM_RANGE(I8039_p1, I8039_p1) AM_WRITE(DAC_0_data_w)
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( spacefb )
@@ -422,18 +404,30 @@ static struct DACinterface dac_interface =
 	{ 25 }
 };
 
+void spacefb_video_register_state(void);
+
+static MACHINE_INIT( spacefb )
+{
+	state_save_register_UINT8("spacefb", 0, "sound_latch", &spacefb_sound_latch, 1);
+	state_save_register_int("spacefb", 0, "bit0", &spacefb_bit0);
+	state_save_register_int("spacefb", 0, "bit6", &spacefb_bit6);
+	state_save_register_int("spacefb", 0, "bit7", &spacefb_bit7);
+	state_save_register_int("spacefb", 0, "explosion_playing", &spacefb_explosion_playing);
+	spacefb_video_register_state();
+}
+
 static MACHINE_DRIVER_START( spacefb )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 4000000)    /* 4 MHz? */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(spacefb_interrupt,2) /* two int's per frame */
 
 	MDRV_CPU_ADD(I8035,6000000/15)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(readmem_sound,writemem_sound)
-	MDRV_CPU_PORTS(readport_sound,writeport_sound)
+	MDRV_CPU_PROGRAM_MAP(map_sound, 0)
+	MDRV_CPU_IO_MAP(portmap_sound, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -449,6 +443,7 @@ static MACHINE_DRIVER_START( spacefb )
 	MDRV_COLORTABLE_LENGTH(32)
 
 	MDRV_PALETTE_INIT(spacefb)
+	MDRV_MACHINE_INIT(spacefb)
 	MDRV_VIDEO_START(generic)
 	MDRV_VIDEO_UPDATE(spacefb)
 

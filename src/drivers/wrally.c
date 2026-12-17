@@ -97,40 +97,31 @@ WRITE16_HANDLER( wrally_coin_lockout_w );
 
 
 
-static MEMORY_READ16_START( wrally_readmem )
-	{ 0x000000, 0x0fffff, MRA16_ROM },			/* ROM */
-	{ 0x100000, 0x103fff, MRA16_RAM },			/* encrypted Video RAM */
-	{ 0x200000, 0x203fff, MRA16_RAM },			/* Palette */
-	{ 0x440000, 0x440fff, MRA16_RAM },			/* Sprite RAM */
-	{ 0x700000, 0x700001, input_port_0_word_r },/* DSW #1 & #2 */
-	{ 0x700002, 0x700003, input_port_1_word_r },/* INPUT 1P & 2P, COINSW, STARTSW */
-	{ 0x700004, 0x700005, input_port_2_word_r },/* Wheel */
-	{ 0x700008, 0x700009, input_port_3_word_r },/* TESTSW & SERVICESW */
-	{ 0x70000e, 0x70000f, OKIM6295_status_0_lsb_r },/* OKI6295 status register */
-	{ 0xfe0000, 0xfeffff, MRA16_RAM },			/* Work RAM (partially shared with DS5002FP) */
-MEMORY_END
-
 static WRITE16_HANDLER( unknown_w )
 {
 	usrintf_showmessage("write %04x to %04x", data, offset*2 + 0x6a);
 }
 
-static MEMORY_WRITE16_START( wrally_writemem )
-	{ 0x000000, 0x0fffff, MWA16_ROM },								/* ROM */
-	{ 0x100000, 0x103fff, wrally_vram_w, &wrally_videoram },		/* encrypted Video RAM */
-	{ 0x108000, 0x108007, MWA16_RAM, &wrally_vregs },				/* Video Registers */
-	{ 0x10800c, 0x10800d, MWA16_NOP },								/* CLR INT Video */
-	{ 0x200000, 0x203fff, paletteram16_xxxxBBBBRRRRGGGG_word_w, &paletteram16 },/* Palette */
-	{ 0x440000, 0x440fff, MWA16_RAM, &wrally_spriteram },			/* Sprite RAM */
-	{ 0x70000c, 0x70000d, OKIM6295_bankswitch_w },					/* OKI6295 bankswitch */
-	{ 0x70000e, 0x70000f, OKIM6295_data_0_lsb_w },					/* OKI6295 data register */
-	{ 0x70000a, 0x70001b, wrally_coin_lockout_w },					/* Coin lockouts */
-	{ 0x70002a, 0x70003b, wrally_coin_counter_w },					/* Coin counters */
-	{ 0x70004a, 0x70004b, MWA16_NOP },								/* sound muting */
-	{ 0x70005a, 0x70005b, MWA16_NOP },								/* flip screen */
-	{ 0x70006a, 0x70007b, unknown_w },								/* ??? */
-	{ 0xfe0000, 0xfeffff, MWA16_RAM },								/* Work RAM (partially shared with DS5002FP) */
-MEMORY_END
+static ADDRESS_MAP_START( wrally_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* ROM */
+	AM_RANGE(0x100000, 0x103fff) AM_READWRITE(MRA16_RAM, wrally_vram_w) AM_BASE(&wrally_videoram)	/* encrypted Video RAM */
+	AM_RANGE(0x108000, 0x108007) AM_WRITE(MWA16_RAM) AM_BASE(&wrally_vregs)				/* Video Registers */
+	AM_RANGE(0x10800c, 0x10800d) AM_WRITE(MWA16_NOP)								/* CLR INT Video */
+	AM_RANGE(0x200000, 0x203fff) AM_READWRITE(MRA16_RAM, paletteram16_xxxxBBBBRRRRGGGG_word_w) AM_BASE(&paletteram16)	/* Palette */
+	AM_RANGE(0x440000, 0x440fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&wrally_spriteram)	/* Sprite RAM */
+	AM_RANGE(0x700000, 0x700001) AM_READ(input_port_0_word_r)/* DSW #1 & #2 */
+	AM_RANGE(0x700002, 0x700003) AM_READ(input_port_1_word_r)/* INPUT 1P & 2P, COINSW, STARTSW */
+	AM_RANGE(0x700004, 0x700005) AM_READ(input_port_2_word_r)/* Wheel */
+	AM_RANGE(0x700008, 0x700009) AM_READ(input_port_3_word_r)/* TESTSW & SERVICESW */
+	AM_RANGE(0x70000c, 0x70000d) AM_WRITE(OKIM6295_bankswitch_w)					/* OKI6295 bankswitch */
+	AM_RANGE(0x70000e, 0x70000f) AM_READWRITE(OKIM6295_status_0_lsb_r, OKIM6295_data_0_lsb_w)	/* OKI6295 status register */ /* OKI6295 data register */
+	AM_RANGE(0x70000a, 0x70001b) AM_WRITE(wrally_coin_lockout_w)					/* Coin lockouts */
+	AM_RANGE(0x70002a, 0x70003b) AM_WRITE(wrally_coin_counter_w)					/* Coin counters */
+	AM_RANGE(0x70004a, 0x70004b) AM_WRITE(MWA16_NOP)								/* sound muting */
+	AM_RANGE(0x70005a, 0x70005b) AM_WRITE(MWA16_NOP)								/* flip screen */
+	AM_RANGE(0x70006a, 0x70007b) AM_WRITE(unknown_w)								/* ??? */
+	AM_RANGE(0xfe0000, 0xfeffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Work RAM (partially shared with DS5002FP) */
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( wrally )
@@ -240,7 +231,7 @@ static struct OKIM6295interface wrally_okim6295_interface =
 static MACHINE_DRIVER_START( wrally )
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000,24000000/2)			/* 12 MHz */
-	MDRV_CPU_MEMORY(wrally_readmem,wrally_writemem)
+	MDRV_CPU_PROGRAM_MAP(wrally_map, 0)
 	MDRV_CPU_VBLANK_INT(irq6_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)

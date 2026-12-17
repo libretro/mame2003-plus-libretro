@@ -8,6 +8,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "cpu/m6805/m6805.h"
 
 
@@ -18,7 +19,7 @@ MACHINE_INIT( pitnrun )
 {
 	zaccept = 1;
 	zready = 0;
-	cpu_set_irq_line(2,0,CLEAR_LINE);
+	cpunum_set_input_line(2,0,CLEAR_LINE);
 }
 
 void pitnrun_mcu_real_data_r(int param)
@@ -26,7 +27,7 @@ void pitnrun_mcu_real_data_r(int param)
 	zaccept = 1;
 }
 
-READ_HANDLER( pitnrun_mcu_data_r )
+READ8_HANDLER( pitnrun_mcu_data_r )
 {
 	timer_set(TIME_NOW,0,pitnrun_mcu_real_data_r);
 	return toz80;
@@ -35,16 +36,16 @@ READ_HANDLER( pitnrun_mcu_data_r )
 void pitnrun_mcu_real_data_w(int data)
 {
 	zready = 1;
-	cpu_set_irq_line(2,0,ASSERT_LINE);
+	cpunum_set_input_line(2,0,ASSERT_LINE);
 	fromz80 = data;
 }
 
-WRITE_HANDLER( pitnrun_mcu_data_w )
+WRITE8_HANDLER( pitnrun_mcu_data_w )
 {
 	timer_set(TIME_NOW,data,pitnrun_mcu_real_data_w);
 }
 
-READ_HANDLER( pitnrun_mcu_status_r )
+READ8_HANDLER( pitnrun_mcu_status_r )
 {
 	/* mcu synchronization */
 	cpu_yielduntil_time (TIME_IN_USEC(5));
@@ -55,12 +56,12 @@ READ_HANDLER( pitnrun_mcu_status_r )
 
 static unsigned char portA_in,portA_out;
 
-READ_HANDLER( pitnrun_68705_portA_r )
+READ8_HANDLER( pitnrun_68705_portA_r )
 {
 	return portA_in;
 }
 
-WRITE_HANDLER( pitnrun_68705_portA_w )
+WRITE8_HANDLER( pitnrun_68705_portA_w )
 {
 	portA_out = data;
 }
@@ -85,7 +86,7 @@ WRITE_HANDLER( pitnrun_68705_portA_w )
  *               the main Z80 memory location to access)
  */
 
-READ_HANDLER( pitnrun_68705_portB_r )
+READ8_HANDLER( pitnrun_68705_portB_r )
 {
 	return 0xff;
 }
@@ -103,13 +104,13 @@ void pitnrun_mcu_status_real_w(int data)
 	zaccept = 0;
 }
 
-WRITE_HANDLER( pitnrun_68705_portB_w )
+WRITE8_HANDLER( pitnrun_68705_portB_w )
 {
 	if (~data & 0x02)
 	{
 		/* 68705 is going to read data from the Z80 */
 		timer_set(TIME_NOW,0,pitnrun_mcu_data_real_r);
-		cpu_set_irq_line(2,0,CLEAR_LINE);
+		cpunum_set_input_line(2,0,CLEAR_LINE);
 		portA_in = fromz80;
 	}
 	if (~data & 0x04)
@@ -120,13 +121,13 @@ WRITE_HANDLER( pitnrun_68705_portB_w )
 	if (~data & 0x10)
 	{
     memory_set_context(0);
-		cpu_writemem16(address, portA_out);
+		program_write_byte_8(address, portA_out);
     memory_set_context(2);
 	}
 	if (~data & 0x20)
 	{
         memory_set_context(0);
-				portA_in = cpu_readmem16(address);
+				portA_in = program_read_byte_8(address);
         memory_set_context(2);
 	}
 	if (~data & 0x40)
@@ -149,7 +150,19 @@ WRITE_HANDLER( pitnrun_68705_portB_w )
  *                  passes through)
  */
 
-READ_HANDLER( pitnrun_68705_portC_r )
+READ8_HANDLER( pitnrun_68705_portC_r )
 {
 	return (zready << 0) | (zaccept << 1);
+}
+
+
+void pitnrun_machine_register_state(void)
+{
+	state_save_register_UINT8("pitnrun_mcu", 0, "fromz80", &fromz80, 1);
+	state_save_register_UINT8("pitnrun_mcu", 0, "toz80", &toz80, 1);
+	state_save_register_int("pitnrun_mcu", 0, "zaccept", &zaccept);
+	state_save_register_int("pitnrun_mcu", 0, "zready", &zready);
+	state_save_register_UINT8("pitnrun_mcu", 0, "portA_in", &portA_in, 1);
+	state_save_register_UINT8("pitnrun_mcu", 0, "portA_out", &portA_out, 1);
+	state_save_register_int("pitnrun_mcu", 0, "address", &address);
 }

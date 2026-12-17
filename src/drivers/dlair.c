@@ -1,6 +1,7 @@
 /* the way I hooked up the CTC is most likely completely wrong */
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "machine/z80fmly.h"
 
@@ -34,11 +35,11 @@
 
 static int led0,led1;
 
-WRITE_HANDLER( dlair_led0_w )
+WRITE8_HANDLER( dlair_led0_w )
 {
 	led0 = data;
 }
-WRITE_HANDLER( dlair_led1_w )
+WRITE8_HANDLER( dlair_led1_w )
 {
 	led1 = data;
 }
@@ -117,7 +118,7 @@ if ((led1 & 64) == 0) drawgfx(bitmap,Machine->uifont,'x',0,0,0,
 /* z80 ctc */
 static void ctc_interrupt (int state)
 {
-	cpu_set_irq_line_and_vector(0, 0, HOLD_LINE, Z80_VECTOR(0,state));
+	cpunum_set_input_line_and_vector(0, 0, HOLD_LINE, Z80_VECTOR(0,state));
 }
 
 static z80ctc_interface ctc_intf =
@@ -132,52 +133,57 @@ static z80ctc_interface ctc_intf =
 };
 
 
+static unsigned char pip[4];
+
+static void dlair_postload(void)
+{
+	memset(dirtybuffer, 1, videoram_size);
+}
+
 MACHINE_INIT( dlair )
 {
    /* initialize the CTC */
    ctc_intf.baseclock[0] = Machine->drv->cpu[0].cpu_clock;
    z80ctc_init(&ctc_intf);
+
+   state_save_register_int("dlair", 0, "led0", &led0);
+   state_save_register_int("dlair", 0, "led1", &led1);
+   state_save_register_UINT8("dlair", 0, "pip", pip, 4);
+   state_save_register_func_postload(dlair_postload);
 }
 
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0xa000, 0xa7ff, MRA_RAM },
-	{ 0xc000, 0xc7ff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xa000, 0xa7ff) AM_RAM
+	AM_RANGE(0xc000, 0xc7ff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xc000, 0xc3ff) AM_WRITE(videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0xc400, 0xc7ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xe000, 0xe000) AM_WRITE(dlair_led0_w)
+	AM_RANGE(0xe008, 0xe008) AM_WRITE(dlair_led1_w)
+	AM_RANGE(0xe030, 0xe030) AM_WRITE(watchdog_reset_w)
+	AM_RANGE(0xc800, 0xffff) AM_ROM
+	AM_RANGE(0xe009, 0xe02f) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0xa000, 0xa7ff, MWA_RAM },
-	{ 0xc000, 0xc3ff, videoram_w, &videoram, &videoram_size },
-	{ 0xc400, 0xc7ff, MWA_RAM },
-	{ 0xe000, 0xe000, dlair_led0_w },
-	{ 0xe008, 0xe008, dlair_led1_w },
-	{ 0xe030, 0xe030, watchdog_reset_w },
-MEMORY_END
-
-static unsigned char pip[4];
-static READ_HANDLER( pip_r )
+static READ8_HANDLER( pip_r )
 {
 log_cb(RETRO_LOG_DEBUG, LOGPRE "PC %04x: read I/O port %02x\n",activecpu_get_pc(),offset);
 	return pip[offset];
 }
-static WRITE_HANDLER( pip_w )
+static WRITE8_HANDLER( pip_w )
 {
 log_cb(RETRO_LOG_DEBUG, LOGPRE "PC %04x: write %02x to I/O port %02x\n",activecpu_get_pc(),data,offset);
 	pip[offset] = data;
 z80ctc_0_w(offset,data);
 }
 
-static PORT_READ_START( readport )
-	{ 0x00, 0x03, pip_r },
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x03) AM_READWRITE(pip_r, pip_w)
 /*	{ 0x80, 0x83, z80ctc_0_r },*/
-PORT_END
-
-static PORT_WRITE_START( writeport )
-	{ 0x00, 0x03, pip_w },
 /*	{ 0x80, 0x83, z80ctc_0_w },*/
-PORT_END
+ADDRESS_MAP_END
 
 
 
@@ -221,8 +227,8 @@ static MACHINE_DRIVER_START( dlair )
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 3072000)	/* 3.072 MHz ? */
 	MDRV_CPU_CONFIG(daisy_chain)
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)

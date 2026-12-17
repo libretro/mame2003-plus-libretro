@@ -1,4 +1,5 @@
 #include "driver.h"
+#include "state.h"
 #include "nmk004.h"
 
 
@@ -130,6 +131,19 @@ static UINT16 read16(int address)
 
 *****************************/
 
+static INT32 nmk004_oki_bank[2] = { -1, -1 };
+
+static void nmk004_postload(void)
+{
+	int chip;
+	for (chip = 0; chip < 2; chip++)
+		if (nmk004_oki_bank[chip] >= 0)
+		{
+			UINT8 *rom = memory_region((chip == 0) ? REGION_SOUND1 : REGION_SOUND2);
+			memcpy(rom + 0x20000,rom + 0x40000 + nmk004_oki_bank[chip] * 0x20000,0x20000);
+		}
+}
+
 static void oki_play_sample(int sample_no)
 {
 	UINT16 table_start = (sample_no & 0x80) ? read16(SAMPLE_TABLE_1) : read16(SAMPLE_TABLE_0);
@@ -171,7 +185,10 @@ static void oki_play_sample(int sample_no)
 			int vol = (byte2 & 0x70) >> 4;
 
 			if (bank != 3)
+			{
 				memcpy(rom + 0x20000,rom + 0x40000 + bank * 0x20000,0x20000);
+				nmk004_oki_bank[chip] = bank;
+			}
 
 			if (chip) {
 				OKIM6295_data_1_w(0, 0x80 | sample );
@@ -1015,7 +1032,76 @@ void NMK004_irq(int irq)
 
 void NMK004_init(void) /* iq_132*/
 {
+	int i;
+
+	nmk004_oki_bank[0] = nmk004_oki_bank[1] = -1;
+	state_save_register_INT32("nmk004", 0, "oki_bank", nmk004_oki_bank, 2);
+	state_save_register_func_postload(nmk004_postload);
+
 	NMK004_sound_init_hack = 0;
+
+	NMK004_state.rom = memory_region(REGION_CPU2);
+	state_save_register_UINT8("nmk004", 0, "from_main", &NMK004_state.from_main, 1);
+	state_save_register_UINT8("nmk004", 0, "to_main", &NMK004_state.to_main, 1);
+	state_save_register_int("nmk004", 0, "protection_check", &NMK004_state.protection_check);
+	state_save_register_UINT8("nmk004", 0, "last_command", &NMK004_state.last_command, 1);
+	state_save_register_UINT8("nmk004", 0, "oki_playing", &NMK004_state.oki_playing, 1);
+	state_save_register_int("nmk004", 0, "init_hack", &NMK004_sound_init_hack);
+	for (i = 0; i < FM_CHANNELS; i++)
+	{
+		state_save_register_UINT8("nmk004_fm", i, "note", &NMK004_state.fm_control[i].note, 1);
+		state_save_register_UINT8("nmk004_fm", i, "flags", &NMK004_state.fm_control[i].flags, 1);
+		state_save_register_UINT8("nmk004_fm", i, "slot", &NMK004_state.fm_control[i].slot, 1);
+		state_save_register_UINT8("nmk004_fm", i, "voice_params", NMK004_state.fm_control[i].voice_params, 24);
+		state_save_register_UINT16("nmk004_fm", i, "f_number", &NMK004_state.fm_control[i].f_number, 1);
+		state_save_register_UINT8("nmk004_fm", i, "self_feedback", &NMK004_state.fm_control[i].self_feedback, 1);
+		state_save_register_UINT8("nmk004_fm", i, "note_duration_table_select", &NMK004_state.fm_control[i].note_duration_table_select, 1);
+		state_save_register_UINT16("nmk004_fm", i, "current", &NMK004_state.fm_control[i].current, 1);
+		state_save_register_UINT16("nmk004_fm", i, "loop_start", &NMK004_state.fm_control[i].loop_start, 1);
+		state_save_register_UINT8("nmk004_fm", i, "loop_times", &NMK004_state.fm_control[i].loop_times, 1);
+		state_save_register_UINT16("nmk004_fm", i, "return_address", NMK004_state.fm_control[i].return_address, 16);
+		state_save_register_int("nmk004_fm", i, "return_address_depth", &NMK004_state.fm_control[i].return_address_depth);
+		state_save_register_UINT8("nmk004_fm", i, "octave", &NMK004_state.fm_control[i].octave, 1);
+		state_save_register_UINT16("nmk004_fm", i, "timer1", &NMK004_state.fm_control[i].timer1, 1);
+		state_save_register_UINT16("nmk004_fm", i, "timer2", &NMK004_state.fm_control[i].timer2, 1);
+		state_save_register_UINT16("nmk004_fm", i, "timer1_duration", &NMK004_state.fm_control[i].timer1_duration, 1);
+		state_save_register_UINT16("nmk004_fm", i, "timer2_duration", &NMK004_state.fm_control[i].timer2_duration, 1);
+		state_save_register_UINT8("nmk004_fm", i, "modulation_table_number", &NMK004_state.fm_control[i].modulation_table_number, 1);
+		state_save_register_UINT16("nmk004_fm", i, "modulation_timer", &NMK004_state.fm_control[i].modulation_timer, 1);
+		state_save_register_UINT16("nmk004_fm", i, "modulation_table", &NMK004_state.fm_control[i].modulation_table, 1);
+		state_save_register_UINT16("nmk004_fm", i, "modulation_table_position", &NMK004_state.fm_control[i].modulation_table_position, 1);
+		state_save_register_UINT16("nmk004_fm", i, "note_period", &NMK004_state.fm_control[i].note_period, 1);
+		state_save_register_UINT8("nmk004_fm", i, "voice_volume", NMK004_state.fm_control[i].voice_volume, 4);
+		state_save_register_UINT8("nmk004_fm", i, "must_update_voice_params", &NMK004_state.fm_control[i].must_update_voice_params, 1);
+	}
+	for (i = 0; i < PSG_CHANNELS; i++)
+	{
+		state_save_register_UINT8("nmk004_psg", i, "flags", &NMK004_state.psg_control[i].flags, 1);
+		state_save_register_UINT16("nmk004_psg", i, "note_timer", &NMK004_state.psg_control[i].note_timer, 1);
+		state_save_register_UINT16("nmk004_psg", i, "note_length", &NMK004_state.psg_control[i].note_length, 1);
+		state_save_register_UINT8("nmk004_psg", i, "volume_timer", &NMK004_state.psg_control[i].volume_timer, 1);
+		state_save_register_UINT16("nmk004_psg", i, "current", &NMK004_state.psg_control[i].current, 1);
+		state_save_register_UINT16("nmk004_psg", i, "return_address", NMK004_state.psg_control[i].return_address, 16);
+		state_save_register_int("nmk004_psg", i, "return_address_depth", &NMK004_state.psg_control[i].return_address_depth);
+		state_save_register_UINT16("nmk004_psg", i, "loop_start", &NMK004_state.psg_control[i].loop_start, 1);
+		state_save_register_UINT8("nmk004_psg", i, "loop_times", &NMK004_state.psg_control[i].loop_times, 1);
+		state_save_register_UINT8("nmk004_psg", i, "volume_shape", &NMK004_state.psg_control[i].volume_shape, 1);
+		state_save_register_UINT8("nmk004_psg", i, "volume_position", &NMK004_state.psg_control[i].volume_position, 1);
+		state_save_register_UINT8("nmk004_psg", i, "octave", &NMK004_state.psg_control[i].octave, 1);
+		state_save_register_UINT8("nmk004_psg", i, "note", &NMK004_state.psg_control[i].note, 1);
+		state_save_register_UINT8("nmk004_psg", i, "note_period_hi_bits", &NMK004_state.psg_control[i].note_period_hi_bits, 1);
+	}
+	for (i = 0; i < EFFECTS_CHANNELS; i++)
+	{
+		state_save_register_UINT8("nmk004_fx", i, "flags", &NMK004_state.effects_control[i].flags, 1);
+		state_save_register_UINT16("nmk004_fx", i, "current", &NMK004_state.effects_control[i].current, 1);
+		state_save_register_UINT16("nmk004_fx", i, "loop_start", &NMK004_state.effects_control[i].loop_start, 1);
+		state_save_register_UINT8("nmk004_fx", i, "loop_times", &NMK004_state.effects_control[i].loop_times, 1);
+		state_save_register_UINT16("nmk004_fx", i, "return_address", NMK004_state.effects_control[i].return_address, 16);
+		state_save_register_int("nmk004_fx", i, "return_address_depth", &NMK004_state.effects_control[i].return_address_depth);
+		state_save_register_UINT16("nmk004_fx", i, "timer", &NMK004_state.effects_control[i].timer, 1);
+		state_save_register_UINT16("nmk004_fx", i, "timer_duration", &NMK004_state.effects_control[i].timer_duration, 1);
+	}
 }
 
 static void real_nmk004_init(void)

@@ -55,9 +55,9 @@ static void *dsb2_timer;
 static void dsb_update_irq( void )
 {
 	if( dsb_type == SEGADSB_Z80 )
-		cpu_set_irq_line( dsb_cpu, 0, dsb_rxq_count ? ASSERT_LINE : CLEAR_LINE );
+		cpunum_set_input_line( dsb_cpu, 0, dsb_rxq_count ? ASSERT_LINE : CLEAR_LINE );
 	else if( dsb_type == SEGADSB_68K )
-		cpu_set_irq_line( dsb_cpu, 1, dsb_rxq_count ? ASSERT_LINE : CLEAR_LINE );
+		cpunum_set_input_line( dsb_cpu, 1, dsb_rxq_count ? ASSERT_LINE : CLEAR_LINE );
 }
 
 /* a byte the i960 sent on the sound line (a full queue drops it, as an
@@ -193,7 +193,7 @@ static void dsb_addr_w( UINT32 *reg, int offset, UINT8 data, int is_start )
 	}
 }
 
-READ_HANDLER( segadsb_z80_port_r )
+READ8_HANDLER( segadsb_z80_port_r )
 {
 	UINT32 prg = (UINT32)( mp_pos >> 3 );
 	switch( offset & 0xff )
@@ -207,7 +207,7 @@ READ_HANDLER( segadsb_z80_port_r )
 	return 0xff;
 }
 
-WRITE_HANDLER( segadsb_z80_port_w )
+WRITE8_HANDLER( segadsb_z80_port_w )
 {
 	stream_update( dsb_stream, 0 );
 	switch( offset & 0xff )
@@ -289,7 +289,7 @@ WRITE16_HANDLER( segadsb_68k_w )
 
 static void dsb2_timer_cb( int param )
 {
-	cpu_set_irq_line( dsb_cpu, 2, HOLD_LINE );
+	cpunum_set_input_line( dsb_cpu, 2, HOLD_LINE );
 }
 
 
@@ -320,7 +320,7 @@ void segadsb_init( int type, int cpu )
 	{
 		dsb2_ram = auto_malloc( 0x20000 );
 		memset( dsb2_ram, 0, 0x20000 );
-		cpu_setbank( 16, dsb2_ram );
+		memory_set_bankptr( 16, dsb2_ram );
 		dsb2_timer = timer_alloc( dsb2_timer_cb );
 		state_save_register_UINT16( "segadsb", 0, "ram", dsb2_ram, 0x10000 );
 	}
@@ -364,7 +364,7 @@ void segadsb_reset( void )
 		memset( memory_region( REGION_CPU1 + dsb_cpu ) + 0x8000, 0, 0x8000 );	/* RAM */
 	if( dsb_type == SEGADSB_68K )
 	{
-		cpu_setbank( 16, dsb2_ram );
+		memory_set_bankptr( 16, dsb2_ram );
 		timer_adjust( dsb2_timer, TIME_IN_HZ( 1000 ), 0, TIME_IN_HZ( 1000 ) );
 	}
 	dsb_update_irq();

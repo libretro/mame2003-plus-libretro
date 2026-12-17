@@ -31,6 +31,7 @@ to do:
 #include <math.h>
 
 #include "driver.h"		/* use M.A.M.E. */
+#include "state.h"
 #include "ym2413.h"
 
 #ifndef PI
@@ -87,7 +88,7 @@ to do:
 /*#define SAVE_SAMPLE*/
 
 #ifdef SAVE_SAMPLE
-static INLINE signed int acc_calc(signed int value)
+INLINE signed int acc_calc(signed int value)
 {
 	if (value>=0)
 	{
@@ -611,7 +612,7 @@ static UINT32	LFO_AM;
 static INT32	LFO_PM;
 
 /* advance LFO to next sample */
-static INLINE void advance_lfo(YM2413 *chip)
+INLINE void advance_lfo(YM2413 *chip)
 {
 	/* LFO */
 	chip->lfo_am_cnt += chip->lfo_am_inc;
@@ -625,7 +626,7 @@ static INLINE void advance_lfo(YM2413 *chip)
 }
 
 /* advance to next sample */
-static INLINE void advance(YM2413 *chip)
+INLINE void advance(YM2413 *chip)
 {
 	OPLL_CH *CH;
 	OPLL_SLOT *op;
@@ -862,7 +863,7 @@ static INLINE void advance(YM2413 *chip)
 }
 
 
-static INLINE signed int op_calc(UINT32 phase, unsigned int env, signed int pm, unsigned int wave_tab)
+INLINE signed int op_calc(UINT32 phase, unsigned int env, signed int pm, unsigned int wave_tab)
 {
 	UINT32 p;
 
@@ -873,7 +874,7 @@ static INLINE signed int op_calc(UINT32 phase, unsigned int env, signed int pm, 
 	return tl_tab[p];
 }
 
-static INLINE signed int op_calc1(UINT32 phase, unsigned int env, signed int pm, unsigned int wave_tab)
+INLINE signed int op_calc1(UINT32 phase, unsigned int env, signed int pm, unsigned int wave_tab)
 {
 	UINT32 p;
 	INT32  i;
@@ -895,7 +896,7 @@ static INLINE signed int op_calc1(UINT32 phase, unsigned int env, signed int pm,
 #define volume_calc(OP) ((OP)->TLL + ((UINT32)(OP)->volume) + (LFO_AM & (OP)->AMmask))
 
 /* calculate output */
-static INLINE void chan_calc( OPLL_CH *CH )
+INLINE void chan_calc( OPLL_CH *CH )
 {
 	OPLL_SLOT *SLOT;
 	unsigned int env;
@@ -972,7 +973,7 @@ number   number    BLK/FNUM2 FNUM    Drum  Hat   Drum  Tom  Cymbal
 
 /* calculate rhythm */
 
-static INLINE void rhythm_calc( OPLL_CH *CH, unsigned int noise )
+INLINE void rhythm_calc( OPLL_CH *CH, unsigned int noise )
 {
 	OPLL_SLOT *SLOT;
 	signed int out;
@@ -1298,7 +1299,7 @@ static void OPLL_initalize(YM2413 *chip)
 
 }
 
-static INLINE void KEY_ON(OPLL_SLOT *SLOT, UINT32 key_set)
+INLINE void KEY_ON(OPLL_SLOT *SLOT, UINT32 key_set)
 {
 	if( !SLOT->key )
 	{
@@ -1309,7 +1310,7 @@ static INLINE void KEY_ON(OPLL_SLOT *SLOT, UINT32 key_set)
 	SLOT->key |= key_set;
 }
 
-static INLINE void KEY_OFF(OPLL_SLOT *SLOT, UINT32 key_clr)
+INLINE void KEY_OFF(OPLL_SLOT *SLOT, UINT32 key_clr)
 {
 	if( SLOT->key )
 	{
@@ -1325,7 +1326,7 @@ static INLINE void KEY_OFF(OPLL_SLOT *SLOT, UINT32 key_clr)
 }
 
 /* update phase increment counter of operator (also update the EG rates if necessary) */
-static INLINE void CALC_FCSLOT(OPLL_CH *CH,OPLL_SLOT *SLOT)
+INLINE void CALC_FCSLOT(OPLL_CH *CH,OPLL_SLOT *SLOT)
 {
 	int ksr;
 	UINT32 SLOT_rs;
@@ -1371,7 +1372,7 @@ static INLINE void CALC_FCSLOT(OPLL_CH *CH,OPLL_SLOT *SLOT)
 }
 
 /* set multi,am,vib,EG-TYP,KSR,mul */
-static INLINE void set_mul(YM2413 *chip,int slot,int v)
+INLINE void set_mul(YM2413 *chip,int slot,int v)
 {
 	OPLL_CH   *CH   = &chip->P_CH[slot/2];
 	OPLL_SLOT *SLOT = &CH->SLOT[slot&1];
@@ -1385,7 +1386,7 @@ static INLINE void set_mul(YM2413 *chip,int slot,int v)
 }
 
 /* set ksl, tl */
-static INLINE void set_ksl_tl(YM2413 *chip,int chan,int v)
+INLINE void set_ksl_tl(YM2413 *chip,int chan,int v)
 {
 	int ksl;
 	OPLL_CH   *CH   = &chip->P_CH[chan];
@@ -1400,7 +1401,7 @@ static INLINE void set_ksl_tl(YM2413 *chip,int chan,int v)
 }
 
 /* set ksl , waveforms, feedback */
-static INLINE void set_ksl_wave_fb(YM2413 *chip,int chan,int v)
+INLINE void set_ksl_wave_fb(YM2413 *chip,int chan,int v)
 {
 	int ksl;
 	OPLL_CH   *CH   = &chip->P_CH[chan];
@@ -1420,7 +1421,7 @@ static INLINE void set_ksl_wave_fb(YM2413 *chip,int chan,int v)
 }
 
 /* set attack rate & decay rate  */
-static INLINE void set_ar_dr(YM2413 *chip,int slot,int v)
+INLINE void set_ar_dr(YM2413 *chip,int slot,int v)
 {
 	OPLL_CH   *CH   = &chip->P_CH[slot/2];
 	OPLL_SLOT *SLOT = &CH->SLOT[slot&1];
@@ -1444,7 +1445,7 @@ static INLINE void set_ar_dr(YM2413 *chip,int slot,int v)
 }
 
 /* set sustain level & release rate */
-static INLINE void set_sl_rr(YM2413 *chip,int slot,int v)
+INLINE void set_sl_rr(YM2413 *chip,int slot,int v)
 {
 	OPLL_CH   *CH   = &chip->P_CH[slot/2];
 	OPLL_SLOT *SLOT = &CH->SLOT[slot&1];
@@ -1999,6 +2000,73 @@ static unsigned char OPLLRead(YM2413 *chip,int a)
 static YM2413 *OPLL_YM2413[MAX_OPLL_CHIPS];	/* array of pointers to the YM2413's */
 static int YM2413NumChips = 0;				/* number of chips */
 
+static void OPLL_save_state(YM2413 *chip, int num)
+{
+	const char *n = "ym2413";
+	char s[32];
+	int ch, sl;
+
+	for (ch = 0; ch < 9; ch++)
+	{
+		OPLL_CH *CH = &chip->P_CH[ch];
+#define CH_SAVE(type, field, cnt) sprintf(s, "ch%d_" #field, ch); state_save_register_##type(n, num, s, &CH->field, cnt)
+		CH_SAVE(UINT32, block_fnum, 1);
+		CH_SAVE(UINT32, fc, 1);
+		CH_SAVE(UINT32, ksl_base, 1);
+		CH_SAVE(UINT8, kcode, 1);
+		CH_SAVE(UINT8, sus, 1);
+#undef CH_SAVE
+		for (sl = 0; sl < 2; sl++)
+		{
+			OPLL_SLOT *SLOT = &CH->SLOT[sl];
+#define SL_SAVE(type, field, cnt) sprintf(s, "ch%d_s%d_" #field, ch, sl); state_save_register_##type(n, num, s, &SLOT->field, cnt)
+			SL_SAVE(UINT32, ar, 1);
+			SL_SAVE(UINT32, dr, 1);
+			SL_SAVE(UINT32, rr, 1);
+			SL_SAVE(UINT8, KSR, 1);
+			SL_SAVE(UINT8, ksl, 1);
+			SL_SAVE(UINT8, ksr, 1);
+			SL_SAVE(UINT8, mul, 1);
+			SL_SAVE(UINT32, phase, 1);
+			SL_SAVE(UINT32, freq, 1);
+			SL_SAVE(UINT8, fb_shift, 1);
+			SL_SAVE(INT32, op1_out[0], 2);
+			SL_SAVE(UINT8, eg_type, 1);
+			SL_SAVE(UINT8, state, 1);
+			SL_SAVE(UINT32, TL, 1);
+			SL_SAVE(INT32, TLL, 1);
+			SL_SAVE(INT32, volume, 1);
+			SL_SAVE(UINT32, sl, 1);
+			SL_SAVE(UINT8, eg_sh_dp, 1);
+			SL_SAVE(UINT8, eg_sel_dp, 1);
+			SL_SAVE(UINT8, eg_sh_ar, 1);
+			SL_SAVE(UINT8, eg_sel_ar, 1);
+			SL_SAVE(UINT8, eg_sh_dr, 1);
+			SL_SAVE(UINT8, eg_sel_dr, 1);
+			SL_SAVE(UINT8, eg_sh_rr, 1);
+			SL_SAVE(UINT8, eg_sel_rr, 1);
+			SL_SAVE(UINT8, eg_sh_rs, 1);
+			SL_SAVE(UINT8, eg_sel_rs, 1);
+			SL_SAVE(UINT32, key, 1);
+			SL_SAVE(UINT32, AMmask, 1);
+			SL_SAVE(UINT8, vib, 1);
+			SL_SAVE(UINT32, wavetable, 1);
+#undef SL_SAVE
+		}
+	}
+	state_save_register_UINT8 (n, num, "instvol_r", chip->instvol_r, 9);
+	state_save_register_UINT32(n, num, "eg_cnt", &chip->eg_cnt, 1);
+	state_save_register_UINT32(n, num, "eg_timer", &chip->eg_timer, 1);
+	state_save_register_UINT8 (n, num, "rhythm", &chip->rhythm, 1);
+	state_save_register_UINT32(n, num, "lfo_am_cnt", &chip->lfo_am_cnt, 1);
+	state_save_register_UINT32(n, num, "lfo_pm_cnt", &chip->lfo_pm_cnt, 1);
+	state_save_register_UINT32(n, num, "noise_rng", &chip->noise_rng, 1);
+	state_save_register_UINT32(n, num, "noise_p", &chip->noise_p, 1);
+	state_save_register_UINT8 (n, num, "inst_tab", &chip->inst_tab[0][0], 19*8);
+	state_save_register_UINT8 (n, num, "address", &chip->address, 1);
+	state_save_register_UINT8 (n, num, "status", &chip->status, 1);
+}
+
 int YM2413Init(int num, int clock, int rate)
 {
 	int i;
@@ -2018,6 +2086,7 @@ int YM2413Init(int num, int clock, int rate)
 			YM2413NumChips = 0;
 			return -1;
 		}
+		OPLL_save_state(OPLL_YM2413[i], i);
 	}
 
 	return 0;

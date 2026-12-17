@@ -39,7 +39,7 @@ static void print_free_string(RFILE* out, const char* s)
 
 static void print_game_switch(RFILE* out, const struct GameDriver* game)
 {
-	const struct InputPortTiny* input = game->input_ports;
+	const struct InputPortTiny* input = input_port_resolve(game->input_ports);
 
 	while ((input->type & ~IPF_MASK) != IPT_END)
 	{
@@ -76,7 +76,7 @@ static void print_game_switch(RFILE* out, const struct GameDriver* game)
 
 static void print_game_input(RFILE* out, const struct GameDriver* game)
 {
-	const struct InputPortTiny* input = game->input_ports;
+	const struct InputPortTiny* input = input_port_resolve(game->input_ports);
 	int nplayer = 0;
 	const char* control = 0;
 	int nbutton = 0;

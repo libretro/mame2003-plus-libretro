@@ -22,6 +22,7 @@
 #ifndef QS1000_H
 #define QS1000_H
 
+ADDRESS_MAP_EXTERN(qs1000_data_map);
 void qs1000_init(int cpunum, int cpu_region, int sample_region, UINT32 bank_stride);
 void qs1000_set_bank(int bank);
 void qs1000_set_irq(int state);

@@ -36,6 +36,7 @@ void timer_init(void);
 void timer_free(void);
 void timer_save_init(void);
 int timer_state_loaded(void);
+int timer_is_pending(void (*callback)(int), int param);
 double timer_time_until_next_timer(void);
 void timer_adjust_global_time(double delta);
 mame_timer *timer_alloc(void (*callback)(int));

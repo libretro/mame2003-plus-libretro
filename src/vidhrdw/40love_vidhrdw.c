@@ -3,6 +3,7 @@
 */
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 /*
@@ -16,6 +17,7 @@ static UINT8 fortyl_xoffset = 128;
 
 static data8_t *fortyl_pixram1;
 static data8_t *fortyl_pixram2;
+static int pixram_sel;
 
 static struct mame_bitmap *pixel_bitmap1;
 static struct mame_bitmap *pixel_bitmap2;
@@ -103,6 +105,8 @@ static void get_bg_tile_info(int tile_index)
 
 ***************************************************************************/
 
+static void fortyl_video_postload(void);
+
 VIDEO_START( fortyl )
 {
 	fortyl_pixram1 = auto_malloc(0x4000);
@@ -119,6 +123,12 @@ VIDEO_START( fortyl )
 	tilemap_set_scroll_rows(background,32);
 	tilemap_set_transparent_pen(background,0);
 
+	state_save_register_UINT8("40love", 0, "pixram1", fortyl_pixram1, 0x4000);
+	state_save_register_UINT8("40love", 0, "pixram2", fortyl_pixram2, 0x4000);
+	state_save_register_UINT8("40love", 0, "flipscreen", &fortyl_flipscreen, 1);
+	state_save_register_int("40love", 0, "pixram_sel", &pixram_sel);
+	state_save_register_func_postload(fortyl_video_postload);
+
 	return 0;
 }
 
@@ -129,7 +139,6 @@ VIDEO_START( fortyl )
 
 ***************************************************************************/
 
-static int pixram_sel;
 
 static void fortyl_set_scroll_x(int offset)
 {
@@ -147,7 +156,7 @@ static void fortyl_set_scroll_x(int offset)
 	tilemap_set_scrollx(background, offset/2, x);
 }
 
-WRITE_HANDLER( fortyl_pixram_sel_w )
+WRITE8_HANDLER( fortyl_pixram_sel_w )
 {
 	int offs;
 	int f = data & 0x01;
@@ -165,7 +174,7 @@ WRITE_HANDLER( fortyl_pixram_sel_w )
 	}
 }
 
-READ_HANDLER( fortyl_pixram_r )
+READ8_HANDLER( fortyl_pixram_r )
 {
 	if (pixram_sel)
 		return fortyl_pixram2[offset];
@@ -202,7 +211,7 @@ static void fortyl_plot_pix(int offset)
 	}
 }
 
-WRITE_HANDLER( fortyl_pixram_w )
+WRITE8_HANDLER( fortyl_pixram_w )
 {
 	if (pixram_sel)
 		fortyl_pixram2[offset] = data;
@@ -213,7 +222,7 @@ WRITE_HANDLER( fortyl_pixram_w )
 }
 
 
-WRITE_HANDLER( fortyl_bg_videoram_w )
+WRITE8_HANDLER( fortyl_bg_videoram_w )
 {
 	if( videoram[offset]!=data )
 	{
@@ -221,12 +230,12 @@ WRITE_HANDLER( fortyl_bg_videoram_w )
 		tilemap_mark_tile_dirty(background,offset);
 	}
 }
-READ_HANDLER( fortyl_bg_videoram_r )
+READ8_HANDLER( fortyl_bg_videoram_r )
 {
 	return videoram[offset];
 }
 
-WRITE_HANDLER( fortyl_bg_colorram_w )
+WRITE8_HANDLER( fortyl_bg_colorram_w )
 {
 	if( colorram[offset]!=data )
 	{
@@ -239,7 +248,7 @@ WRITE_HANDLER( fortyl_bg_colorram_w )
 		fortyl_set_scroll_x(offset);
 	}
 }
-READ_HANDLER( fortyl_bg_colorram_r )
+READ8_HANDLER( fortyl_bg_colorram_r )
 {
 	return colorram[offset];
 }
@@ -355,4 +364,18 @@ VIDEO_UPDATE( fortyl )
 	tilemap_draw(bitmap,cliprect,background,0,0);
 
 	draw_sprites(bitmap,cliprect);
+}
+
+
+static void fortyl_video_postload(void)
+{
+	int offs, sel = pixram_sel;
+
+	for (pixram_sel = 0; pixram_sel < 2; pixram_sel++)
+		for (offs = 0; offs < 0x2000; offs++)
+			fortyl_plot_pix(offs);
+	pixram_sel = sel;
+
+	for (offs = 0; offs < 32; offs++)
+		fortyl_set_scroll_x(offs*2);
 }

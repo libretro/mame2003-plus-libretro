@@ -138,6 +138,7 @@ static void get_tx_tile_info(int tile_index)
 
 VIDEO_START( contra )
 {
+	K007121_register_state();
 	bg_tilemap = tilemap_create(get_bg_tile_info,tilemap_scan_rows,TILEMAP_OPAQUE,     8,8,32,32);
 	fg_tilemap = tilemap_create(get_fg_tile_info,tilemap_scan_rows,TILEMAP_TRANSPARENT,8,8,32,32);
 	tx_tilemap = tilemap_create(get_tx_tile_info,tilemap_scan_rows,TILEMAP_OPAQUE,     8,8,32,32);
@@ -168,7 +169,7 @@ VIDEO_START( contra )
 
 ***************************************************************************/
 
-WRITE_HANDLER( contra_fg_vram_w )
+WRITE8_HANDLER( contra_fg_vram_w )
 {
 	if (contra_fg_vram[offset] != data)
 	{
@@ -177,7 +178,7 @@ WRITE_HANDLER( contra_fg_vram_w )
 	}
 }
 
-WRITE_HANDLER( contra_fg_cram_w ){
+WRITE8_HANDLER( contra_fg_cram_w ){
 	if (contra_fg_cram[offset] != data)
 	{
 		tilemap_mark_tile_dirty(fg_tilemap,offset);
@@ -185,7 +186,7 @@ WRITE_HANDLER( contra_fg_cram_w ){
 	}
 }
 
-WRITE_HANDLER( contra_bg_vram_w )
+WRITE8_HANDLER( contra_bg_vram_w )
 {
 	if (contra_bg_vram[offset] != data)
 	{
@@ -194,7 +195,7 @@ WRITE_HANDLER( contra_bg_vram_w )
 	}
 }
 
-WRITE_HANDLER( contra_bg_cram_w )
+WRITE8_HANDLER( contra_bg_cram_w )
 {
 	if (contra_bg_cram[offset] != data)
 	{
@@ -203,7 +204,7 @@ WRITE_HANDLER( contra_bg_cram_w )
 	}
 }
 
-WRITE_HANDLER( contra_text_vram_w )
+WRITE8_HANDLER( contra_text_vram_w )
 {
 	if (contra_text_vram[offset] != data)
 	{
@@ -212,7 +213,7 @@ WRITE_HANDLER( contra_text_vram_w )
 	}
 }
 
-WRITE_HANDLER( contra_text_cram_w )
+WRITE8_HANDLER( contra_text_cram_w )
 {
 	if (contra_text_cram[offset] != data)
 	{
@@ -221,7 +222,7 @@ WRITE_HANDLER( contra_text_cram_w )
 	}
 }
 
-WRITE_HANDLER( contra_K007121_ctrl_0_w )
+WRITE8_HANDLER( contra_K007121_ctrl_0_w )
 {
 	if (offset == 3)
 	{
@@ -241,7 +242,7 @@ WRITE_HANDLER( contra_K007121_ctrl_0_w )
 	K007121_ctrl_0_w(offset,data);
 }
 
-WRITE_HANDLER( contra_K007121_ctrl_1_w )
+WRITE8_HANDLER( contra_K007121_ctrl_1_w )
 {
 	if (offset == 3)
 	{

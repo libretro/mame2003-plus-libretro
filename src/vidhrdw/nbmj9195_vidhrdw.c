@@ -8,6 +8,7 @@
 ******************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 
@@ -57,12 +58,12 @@ static void mscoutm_gfxdraw(int vram);
 
 
 ******************************************************************************/
-READ_HANDLER( sailorws_palette_r )
+READ8_HANDLER( sailorws_palette_r )
 {
 	return sailorws_palette[offset];
 }
 
-WRITE_HANDLER( sailorws_palette_w )
+WRITE8_HANDLER( sailorws_palette_w )
 {
 	int r, g, b;
 
@@ -84,12 +85,12 @@ WRITE_HANDLER( sailorws_palette_w )
 	}
 }
 
-READ_HANDLER( mscoutm_palette_r )
+READ8_HANDLER( mscoutm_palette_r )
 {
 	return mscoutm_palette[offset];
 }
 
-WRITE_HANDLER( mscoutm_palette_w )
+WRITE8_HANDLER( mscoutm_palette_w )
 {
 	int r, g, b;
 	int offs_h, offs_l;
@@ -180,10 +181,10 @@ void sailorws_radr_w(int vram, int offset, int data)
 	}
 }
 
+static int sailorws_flipscreen_old[VRAM_MAX] = { -1, -1 };
+
 void sailorws_gfxflag_w(int vram, int offset, int data)
 {
-	static int sailorws_flipscreen_old[VRAM_MAX] = { -1, -1 };
-
 	sailorws_gfxflag[vram] = data;
 
 	sailorws_flipx[vram] = (data & 0x01) ? 1 : 0;
@@ -241,12 +242,12 @@ void sailorws_paltblnum_w(int data)
 	sailorws_paltblnum = data;
 }
 
-WRITE_HANDLER( sailorws_paltbl_0_w )
+WRITE8_HANDLER( sailorws_paltbl_0_w )
 {
 	sailorws_paltbl0[((sailorws_paltblnum & 0xff) * 0x10) + (offset & 0x0f)] = data;
 }
 
-WRITE_HANDLER( sailorws_paltbl_1_w )
+WRITE8_HANDLER( sailorws_paltbl_1_w )
 {
 	sailorws_paltbl1[((sailorws_paltblnum & 0xff) * 0x10) + (offset & 0x0f)] = data;
 }
@@ -659,28 +660,74 @@ static void mscoutm_gfxdraw(int vram)
 
 
 ******************************************************************************/
-WRITE_HANDLER( sailorws_gfxflag_0_w ) { sailorws_gfxflag_w(0, offset, data); }
-WRITE_HANDLER( sailorws_scrollx_0_w ) { sailorws_scrollx_w(0, offset, data); }
-WRITE_HANDLER( sailorws_scrolly_0_w ) { sailorws_scrolly_w(0, offset, data); }
-WRITE_HANDLER( sailorws_radr_0_w ) { sailorws_radr_w(0, offset, data); }
-WRITE_HANDLER( sailorws_sizex_0_w ) { sailorws_sizex_w(0, offset, data); }
-WRITE_HANDLER( sailorws_sizey_0_w ) { sailorws_sizey_w(0, offset, data); }
-WRITE_HANDLER( sailorws_drawx_0_w ) { sailorws_drawx_w(0, offset, data); }
-WRITE_HANDLER( sailorws_drawy_0_w ) { sailorws_drawy_w(0, offset, data); }
+WRITE8_HANDLER( sailorws_gfxflag_0_w ) { sailorws_gfxflag_w(0, offset, data); }
+WRITE8_HANDLER( sailorws_scrollx_0_w ) { sailorws_scrollx_w(0, offset, data); }
+WRITE8_HANDLER( sailorws_scrolly_0_w ) { sailorws_scrolly_w(0, offset, data); }
+WRITE8_HANDLER( sailorws_radr_0_w ) { sailorws_radr_w(0, offset, data); }
+WRITE8_HANDLER( sailorws_sizex_0_w ) { sailorws_sizex_w(0, offset, data); }
+WRITE8_HANDLER( sailorws_sizey_0_w ) { sailorws_sizey_w(0, offset, data); }
+WRITE8_HANDLER( sailorws_drawx_0_w ) { sailorws_drawx_w(0, offset, data); }
+WRITE8_HANDLER( sailorws_drawy_0_w ) { sailorws_drawy_w(0, offset, data); }
 
-WRITE_HANDLER( sailorws_gfxflag_1_w ) { sailorws_gfxflag_w(1, offset, data); }
-WRITE_HANDLER( sailorws_scrollx_1_w ) { sailorws_scrollx_w(1, offset, data); }
-WRITE_HANDLER( sailorws_scrolly_1_w ) { sailorws_scrolly_w(1, offset, data); }
-WRITE_HANDLER( sailorws_radr_1_w ) { sailorws_radr_w(1, offset, data); }
-WRITE_HANDLER( sailorws_sizex_1_w ) { sailorws_sizex_w(1, offset, data); }
-WRITE_HANDLER( sailorws_sizey_1_w ) { sailorws_sizey_w(1, offset, data); }
-WRITE_HANDLER( sailorws_drawx_1_w ) { sailorws_drawx_w(1, offset, data); }
-WRITE_HANDLER( sailorws_drawy_1_w ) { sailorws_drawy_w(1, offset, data); }
+WRITE8_HANDLER( sailorws_gfxflag_1_w ) { sailorws_gfxflag_w(1, offset, data); }
+WRITE8_HANDLER( sailorws_scrollx_1_w ) { sailorws_scrollx_w(1, offset, data); }
+WRITE8_HANDLER( sailorws_scrolly_1_w ) { sailorws_scrolly_w(1, offset, data); }
+WRITE8_HANDLER( sailorws_radr_1_w ) { sailorws_radr_w(1, offset, data); }
+WRITE8_HANDLER( sailorws_sizex_1_w ) { sailorws_sizex_w(1, offset, data); }
+WRITE8_HANDLER( sailorws_sizey_1_w ) { sailorws_sizey_w(1, offset, data); }
+WRITE8_HANDLER( sailorws_drawx_1_w ) { sailorws_drawx_w(1, offset, data); }
+WRITE8_HANDLER( sailorws_drawy_1_w ) { sailorws_drawy_w(1, offset, data); }
 
-READ_HANDLER( sailorws_gfxbusy_0_r ) { return sailorws_gfxbusy_r(0, offset); }
-READ_HANDLER( sailorws_gfxbusy_1_r ) { return sailorws_gfxbusy_r(1, offset); }
-READ_HANDLER( sailorws_gfxrom_0_r ) { return sailorws_gfxrom_r(0, offset); }
-READ_HANDLER( sailorws_gfxrom_1_r ) { return sailorws_gfxrom_r(1, offset); }
+READ8_HANDLER( sailorws_gfxbusy_0_r ) { return sailorws_gfxbusy_r(0, offset); }
+READ8_HANDLER( sailorws_gfxbusy_1_r ) { return sailorws_gfxbusy_r(1, offset); }
+READ8_HANDLER( sailorws_gfxrom_0_r ) { return sailorws_gfxrom_r(0, offset); }
+READ8_HANDLER( sailorws_gfxrom_1_r ) { return sailorws_gfxrom_r(1, offset); }
+
+static void sailorws_video_postload(void)
+{
+	sailorws_screen_refresh = 1;
+}
+
+static void sailorws_video_register_state(void)
+{
+	int pixels = Machine->drv->screen_width * Machine->drv->screen_height;
+	const char *n = "nbmj9195_vid";
+
+	state_save_register_INT32(n, 0, "scrollx", (INT32 *)sailorws_scrollx, VRAM_MAX);
+	state_save_register_INT32(n, 0, "scrolly", (INT32 *)sailorws_scrolly, VRAM_MAX);
+	state_save_register_UINT8(n, 0, "scrollx_tmp", &sailorws_scrollx_tmp[0][0], VRAM_MAX * 2);
+	state_save_register_UINT8(n, 0, "scrolly_tmp", &sailorws_scrolly_tmp[0][0], VRAM_MAX * 2);
+	state_save_register_INT32(n, 0, "scrollx_raster", (INT32 *)&sailorws_scrollx_raster[0][0], VRAM_MAX * SCANLINE_MAX);
+	state_save_register_INT32(n, 0, "scanline", (INT32 *)sailorws_scanline, VRAM_MAX);
+	state_save_register_INT32(n, 0, "drawx", (INT32 *)sailorws_drawx, VRAM_MAX);
+	state_save_register_INT32(n, 0, "drawy", (INT32 *)sailorws_drawy, VRAM_MAX);
+	state_save_register_UINT8(n, 0, "drawx_tmp", &sailorws_drawx_tmp[0][0], VRAM_MAX * 2);
+	state_save_register_UINT8(n, 0, "drawy_tmp", &sailorws_drawy_tmp[0][0], VRAM_MAX * 2);
+	state_save_register_INT32(n, 0, "sizex", (INT32 *)sailorws_sizex, VRAM_MAX);
+	state_save_register_INT32(n, 0, "sizey", (INT32 *)sailorws_sizey, VRAM_MAX);
+	state_save_register_INT32(n, 0, "radr", (INT32 *)sailorws_radr, VRAM_MAX);
+	state_save_register_UINT8(n, 0, "radr_tmp", &sailorws_radr_tmp[0][0], VRAM_MAX * 3);
+	state_save_register_INT32(n, 0, "gfxflag", (INT32 *)sailorws_gfxflag, VRAM_MAX);
+	state_save_register_INT32(n, 0, "dispflag", (INT32 *)sailorws_dispflag, VRAM_MAX);
+	state_save_register_INT32(n, 0, "flipscreen", (INT32 *)sailorws_flipscreen, VRAM_MAX);
+	state_save_register_INT32(n, 0, "flipscreen_old", (INT32 *)sailorws_flipscreen_old, VRAM_MAX);
+	state_save_register_INT32(n, 0, "highcolor", (INT32 *)sailorws_highcolor, VRAM_MAX);
+	state_save_register_INT32(n, 0, "transparency", (INT32 *)sailorws_transparency, VRAM_MAX);
+	state_save_register_INT32(n, 0, "flipx", (INT32 *)sailorws_flipx, VRAM_MAX);
+	state_save_register_INT32(n, 0, "flipy", (INT32 *)sailorws_flipy, VRAM_MAX);
+	state_save_register_int(n, 0, "paltblnum", &sailorws_paltblnum);
+	state_save_register_int(n, 0, "gfxflag2", &sailorws_gfxflag2);
+
+	if (sailorws_videoram0) state_save_register_UINT16(n, 0, "videoram0", sailorws_videoram0, pixels);
+	if (sailorws_videoram1) state_save_register_UINT16(n, 0, "videoram1", sailorws_videoram1, pixels);
+	if (sailorws_videoworkram0) state_save_register_UINT16(n, 0, "videoworkram0", sailorws_videoworkram0, pixels);
+	if (sailorws_videoworkram1) state_save_register_UINT16(n, 0, "videoworkram1", sailorws_videoworkram1, pixels);
+	if (sailorws_palette) state_save_register_UINT8(n, 0, "palette", sailorws_palette, 0x200);
+	if (mscoutm_palette) state_save_register_UINT8(n, 0, "mscoutm_palette", mscoutm_palette, 0xc00);
+	if (sailorws_paltbl0) state_save_register_UINT8(n, 0, "paltbl0", sailorws_paltbl0, 0x1000);
+	if (sailorws_paltbl1) state_save_register_UINT8(n, 0, "paltbl1", sailorws_paltbl1, 0x1000);
+	state_save_register_func_postload(sailorws_video_postload);
+}
 
 /******************************************************************************
 
@@ -701,6 +748,7 @@ VIDEO_START( sailorws )
 	sailorws_scanline[0] = sailorws_scanline[1] = SCANLINE_MIN;
 #endif
 	gfxdraw_mode = 1;
+	sailorws_video_register_state();
 	return 0;
 }
 
@@ -715,6 +763,7 @@ VIDEO_START( mjkoiura )
 	sailorws_scanline[0] = sailorws_scanline[1] = SCANLINE_MIN;
 #endif
 	gfxdraw_mode = 0;
+	sailorws_video_register_state();
 	return 0;
 }
 
@@ -734,6 +783,7 @@ VIDEO_START( mscoutm )
 	memset(sailorws_videoworkram0, 0x0000, (Machine->drv->screen_width * Machine->drv->screen_height * sizeof(short)));
 	memset(sailorws_videoworkram1, 0x0000, (Machine->drv->screen_width * Machine->drv->screen_height * sizeof(short)));
 	gfxdraw_mode = 2;
+	sailorws_video_register_state();
 	return 0;
 }
 

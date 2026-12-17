@@ -28,10 +28,10 @@ extern retro_log_printf_t log_cb;
 */
 
 #ifdef __GNUC__
-static INLINE void CLIB_DECL logerror(const char *text,...) __attribute__ ((format (printf, 1, 2)));
+INLINE void CLIB_DECL logerror(const char *text,...) __attribute__ ((format (printf, 1, 2)));
 #endif
 
-static INLINE void CLIB_DECL logerror(const char *text,...)
+INLINE void CLIB_DECL logerror(const char *text,...)
 {
 	#if MAMELOGERROR_ENABLE
 	static char log_buffer[2048];
@@ -44,7 +44,7 @@ static INLINE void CLIB_DECL logerror(const char *text,...)
 }
 
 #ifdef __GNUC__
-static INLINE int CLIB_DECL fatalerror(const char *string,...) __attribute__ ((format (printf, 1, 2)));
+INLINE int CLIB_DECL fatalerror(const char *string,...) __attribute__ ((format (printf, 1, 2)));
 #endif
 
 /*-------------------------------------------------
@@ -52,7 +52,7 @@ static INLINE int CLIB_DECL fatalerror(const char *string,...) __attribute__ ((f
 	exit immediately
 -------------------------------------------------*/
 
-static INLINE int CLIB_DECL fatalerror(const char *string, ...)
+INLINE int CLIB_DECL fatalerror(const char *string, ...)
 {
 	static char log_buffer[2048];
 	va_list arg;

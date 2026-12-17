@@ -88,6 +88,7 @@ Notes:
 /***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "vidhrdw/konamiic.h"
 #include "cpu/konami/konami.h" /* for the callback and the firq irq definition */
@@ -141,7 +142,7 @@ static NVRAM_HANDLER( vendetta )
 	}
 }
 
-static READ_HANDLER( vendetta_eeprom_r )
+static READ8_HANDLER( vendetta_eeprom_r )
 {
 	int res;
 
@@ -160,8 +161,10 @@ static READ_HANDLER( vendetta_eeprom_r )
 }
 
 static int irq_enabled;
+static int vendetta_video_select;
+static int vendetta_sound_status = 0x00;
 
-static WRITE_HANDLER( vendetta_eeprom_w )
+static WRITE8_HANDLER( vendetta_eeprom_w )
 {
 	/* bit 0 - VOC0 - Video banking related */
 	/* bit 1 - VOC1 - Video banking related */
@@ -187,9 +190,9 @@ static WRITE_HANDLER( vendetta_eeprom_w )
 
 /********************************************/
 
-static READ_HANDLER( vendetta_K052109_r ) { return K052109_r( offset + 0x2000 ); }
-/*static WRITE_HANDLER( vendetta_K052109_w ) { K052109_w( offset + 0x2000, data ); }*/
-static WRITE_HANDLER( vendetta_K052109_w ) {
+static READ8_HANDLER( vendetta_K052109_r ) { return K052109_r( offset + 0x2000 ); }
+/*static WRITE8_HANDLER( vendetta_K052109_w ) { K052109_w( offset + 0x2000, data ); }*/
+static WRITE8_HANDLER( vendetta_K052109_w ) {
 	/* **************************************************************************************/
 	/* *  Escape Kids uses 052109's mirrored Tilemap ROM bank selector, but only during    **/
 	/* *  Tilemap MASK-ROM Test       (0x1d80<->0x3d80, 0x1e00<->0x3e00, 0x1f00<->0x3f00)  **/
@@ -202,23 +205,25 @@ static offs_t video_banking_base;
 
 static void vendetta_video_banking( int select )
 {
+	vendetta_video_select = select;
+
 	if ( select & 1 )
 	{
-		install_mem_read_handler(0,  video_banking_base + 0x2000, video_banking_base + 0x2fff,  paletteram_r );
-		install_mem_write_handler(0, video_banking_base + 0x2000, video_banking_base + 0x2fff,  paletteram_xBBBBBGGGGGRRRRR_swap_w );
-		install_mem_read_handler(0,  video_banking_base + 0x0000, video_banking_base + 0x0fff,  K053247_r );
-		install_mem_write_handler(0, video_banking_base + 0x0000, video_banking_base + 0x0fff,  K053247_w );
+		memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM,  video_banking_base + 0x2000, video_banking_base + 0x2fff, 0, 0,  paletteram_r );
+		memory_install_write8_handler(0, ADDRESS_SPACE_PROGRAM, video_banking_base + 0x2000, video_banking_base + 0x2fff, 0, 0,  paletteram_xBBBBBGGGGGRRRRR_swap_w );
+		memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM,  video_banking_base + 0x0000, video_banking_base + 0x0fff, 0, 0,  K053247_r );
+		memory_install_write8_handler(0, ADDRESS_SPACE_PROGRAM, video_banking_base + 0x0000, video_banking_base + 0x0fff, 0, 0,  K053247_w );
 	}
 	else
 	{
-		install_mem_read_handler(0,  video_banking_base + 0x2000, video_banking_base + 0x2fff,  vendetta_K052109_r );
-		install_mem_write_handler(0, video_banking_base + 0x2000, video_banking_base + 0x2fff,  vendetta_K052109_w );
-		install_mem_read_handler(0,  video_banking_base + 0x0000, video_banking_base + 0x0fff,  K052109_r );
-		install_mem_write_handler(0, video_banking_base + 0x0000, video_banking_base + 0x0fff,  K052109_w );
+		memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM,  video_banking_base + 0x2000, video_banking_base + 0x2fff, 0, 0,  vendetta_K052109_r );
+		memory_install_write8_handler(0, ADDRESS_SPACE_PROGRAM, video_banking_base + 0x2000, video_banking_base + 0x2fff, 0, 0,  vendetta_K052109_w );
+		memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM,  video_banking_base + 0x0000, video_banking_base + 0x0fff, 0, 0,  K052109_r );
+		memory_install_write8_handler(0, ADDRESS_SPACE_PROGRAM, video_banking_base + 0x0000, video_banking_base + 0x0fff, 0, 0,  K052109_w );
 	}
 }
 
-static WRITE_HANDLER( vendetta_5fe0_w )
+static WRITE8_HANDLER( vendetta_5fe0_w )
 {
 	/* bit 0,1 coin counters */
 	coin_counter_w(0,data & 0x01);
@@ -237,130 +242,98 @@ static WRITE_HANDLER( vendetta_5fe0_w )
 
 static void z80_nmi_callback( int param )
 {
-	cpu_set_nmi_line( 1, ASSERT_LINE );
+	cpunum_set_input_line(1, INPUT_LINE_NMI, ASSERT_LINE);
 }
 
-static WRITE_HANDLER( z80_arm_nmi_w )
+static WRITE8_HANDLER( z80_arm_nmi_w )
 {
-	cpu_set_nmi_line( 1, CLEAR_LINE );
+	cpunum_set_input_line(1, INPUT_LINE_NMI, CLEAR_LINE);
 
 	timer_set( TIME_IN_USEC( 50 ), 0, z80_nmi_callback );
 }
 
-static WRITE_HANDLER( z80_irq_w )
+static WRITE8_HANDLER( z80_irq_w )
 {
-	cpu_set_irq_line_and_vector( 1, 0, HOLD_LINE, 0xff );
+	cpunum_set_input_line_and_vector( 1, 0, HOLD_LINE, 0xff );
 }
 
-READ_HANDLER( vendetta_sound_interrupt_r )
+READ8_HANDLER( vendetta_sound_interrupt_r )
 {
-	cpu_set_irq_line_and_vector( 1, 0, HOLD_LINE, 0xff );
+	cpunum_set_input_line_and_vector( 1, 0, HOLD_LINE, 0xff );
 	return 0x00;
 }
 
-READ_HANDLER( vendetta_sound_r )
+READ8_HANDLER( vendetta_sound_r )
 {
 	/* If the sound CPU is running, read the status, otherwise
 	   just make it pass the test */
 	if (Machine->sample_rate != 0) 	return K053260_0_r(2 + offset);
 	else
 	{
-		static int res = 0x00;
-
-		res = ((res + 1) & 0x07);
-		return offset ? res : 0x00;
+		vendetta_sound_status = ((vendetta_sound_status + 1) & 0x07);
+		return offset ? vendetta_sound_status : 0x00;
 	}
 }
 
 /********************************************/
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x1fff, MRA_BANK1	},
-	{ 0x2000, 0x3fff, MRA_RAM },
-	{ 0x5f80, 0x5f9f, K054000_r },
-	{ 0x5fc0, 0x5fc0, input_port_0_r },
-	{ 0x5fc1, 0x5fc1, input_port_1_r },
-	{ 0x5fc2, 0x5fc2, input_port_4_r },
-	{ 0x5fc3, 0x5fc3, input_port_5_r },
-	{ 0x5fd0, 0x5fd0, vendetta_eeprom_r }, /* vblank, service */
-	{ 0x5fd1, 0x5fd1, input_port_2_r },
-	{ 0x5fe4, 0x5fe4, vendetta_sound_interrupt_r },
-	{ 0x5fe6, 0x5fe7, vendetta_sound_r },
-	{ 0x5fe8, 0x5fe9, K053246_r },
-	{ 0x5fea, 0x5fea, watchdog_reset_r },
-	{ 0x4000, 0x4fff, MRA_BANK3 },
-	{ 0x6000, 0x6fff, MRA_BANK2 },
-	{ 0x4000, 0x7fff, K052109_r },
-	{ 0x8000, 0xffff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_BANK1, MWA8_ROM)
+	AM_RANGE(0x2000, 0x3fff) AM_RAM
+	AM_RANGE(0x5f80, 0x5f9f) AM_READWRITE(K054000_r, K054000_w)
+	AM_RANGE(0x5fa0, 0x5faf) AM_WRITE(K053251_w)
+	AM_RANGE(0x5fb0, 0x5fb7) AM_WRITE(K053246_w)
+	AM_RANGE(0x5fc0, 0x5fc0) AM_READ(input_port_0_r)
+	AM_RANGE(0x5fc1, 0x5fc1) AM_READ(input_port_1_r)
+	AM_RANGE(0x5fc2, 0x5fc2) AM_READ(input_port_4_r)
+	AM_RANGE(0x5fc3, 0x5fc3) AM_READ(input_port_5_r)
+	AM_RANGE(0x5fd0, 0x5fd0) AM_READ(vendetta_eeprom_r) /* vblank, service */
+	AM_RANGE(0x5fd1, 0x5fd1) AM_READ(input_port_2_r)
+	AM_RANGE(0x5fe0, 0x5fe0) AM_WRITE(vendetta_5fe0_w)
+	AM_RANGE(0x5fe2, 0x5fe2) AM_WRITE(vendetta_eeprom_w)
+	AM_RANGE(0x5fe4, 0x5fe4) AM_READWRITE(vendetta_sound_interrupt_r, z80_irq_w)
+	AM_RANGE(0x5fe6, 0x5fe7) AM_READWRITE(vendetta_sound_r, K053260_0_w)
+	AM_RANGE(0x5fe8, 0x5fe9) AM_READ(K053246_r)
+	AM_RANGE(0x5fea, 0x5fea) AM_READ(watchdog_reset_r)
+	AM_RANGE(0x4000, 0x4fff) AM_READWRITE(MRA8_BANK3, MWA8_BANK3)
+	AM_RANGE(0x6000, 0x6fff) AM_READWRITE(MRA8_BANK2, MWA8_BANK2)
+	AM_RANGE(0x4000, 0x7fff) AM_READWRITE(K052109_r, K052109_w)
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x1fff, MWA_ROM },
-	{ 0x2000, 0x3fff, MWA_RAM },
-	{ 0x5f80, 0x5f9f, K054000_w },
-	{ 0x5fa0, 0x5faf, K053251_w },
-	{ 0x5fb0, 0x5fb7, K053246_w },
-	{ 0x5fe0, 0x5fe0, vendetta_5fe0_w },
-	{ 0x5fe2, 0x5fe2, vendetta_eeprom_w },
-	{ 0x5fe4, 0x5fe4, z80_irq_w },
-	{ 0x5fe6, 0x5fe7, K053260_0_w },
-	{ 0x4000, 0x4fff, MWA_BANK3 },
-	{ 0x6000, 0x6fff, MWA_BANK2 },
-	{ 0x4000, 0x7fff, K052109_w },
-	{ 0x8000, 0xffff, MWA_ROM },
-MEMORY_END
-
-static MEMORY_READ_START( esckids_readmem )
-	{ 0x0000, 0x1fff, MRA_RAM },			/* 053248 64K SRAM*/
-	{ 0x3f80, 0x3f80, input_port_0_r },		/* Player 1 Control*/
-	{ 0x3f81, 0x3f81, input_port_1_r },		/* Player 2 Control*/
-	{ 0x3f82, 0x3f82, input_port_4_r }, 	/* Player 3 Control ???  (But not used)*/
-	{ 0x3f83, 0x3f83, input_port_5_r },		/* Player 4 Control ???  (But not used)*/
-	{ 0x3f92, 0x3f92, vendetta_eeprom_r },	/* vblank, TEST SW on PCB*/
-	{ 0x3f93, 0x3f93, input_port_2_r },		/* Start, Service*/
-	{ 0x3fd4, 0x3fd4, vendetta_sound_interrupt_r },		/* Sound*/
-	{ 0x3fd6, 0x3fd7, vendetta_sound_r },				/* Sound*/
-	{ 0x3fd8, 0x3fd9, K053246_r },			/* 053246 (Sprite)*/
-	{ 0x2000, 0x2fff, MRA_BANK3 },			/* 052109 (Tilemap) 0x0000-0x0fff*/
-	{ 0x4000, 0x4fff, MRA_BANK2 },			/* 052109 (Tilemap) 0x2000-0x3fff, Tilemap MASK-ROM bank selector (MASK-ROM Test)*/
-	{ 0x2000, 0x5fff, K052109_r },			/* 052109 (Tilemap)*/
-	{ 0x6000, 0x7fff, MRA_BANK1 },			/* 053248 '975r01' 1M ROM (Banked)*/
-	{ 0x8000, 0xffff, MRA_ROM },			/* 053248 '975r01' 1M ROM (0x18000-0x1ffff)*/
-MEMORY_END
-
-static MEMORY_WRITE_START( esckids_writemem )
-	{ 0x0000, 0x1fff, MWA_RAM },			/* 053248 64K SRAM*/
-	{ 0x3fa0, 0x3fa7, K053246_w },			/* 053246 (Sprite)*/
-	{ 0x3fb0, 0x3fbf, K053251_w },			/* 053251 (Priority Encoder)*/
-	{ 0x3fc0, 0x3fcf, MWA_NOP },			/* Not Emulated (053252 ???)*/
-	{ 0x3fd0, 0x3fd0, vendetta_5fe0_w },	/* Coin Counter, 052109 RMRD, 053246 OBJCHA*/
-	{ 0x3fd2, 0x3fd2, vendetta_eeprom_w },	/* EEPROM, Video banking*/
-	{ 0x3fd4, 0x3fd4, z80_irq_w },			/* Sound*/
-	{ 0x3fd6, 0x3fd7, K053260_0_w },		/* Sound*/
-	{ 0x3fda, 0x3fda, MWA_NOP },			/* Not Emulated (Watchdog ???)*/
-	{ 0x2000, 0x2fff, MWA_BANK3 },			/* 052109 (Tilemap) 0x0000-0x0fff*/
-	{ 0x4000, 0x4fff, MWA_BANK2 },			/* 052109 (Tilemap) 0x2000-0x3fff, Tilemap MASK-ROM bank selector (MASK-ROM Test)*/
-	{ 0x2000, 0x5fff, K052109_w },			/* 052109 (Tilemap)*/
-	{ 0x6000, 0x7fff, MWA_ROM },			/* 053248 '975r01' 1M ROM (Banked)*/
-	{ 0x8000, 0xffff, MWA_ROM },			/* 053248 '975r01' 1M ROM (0x18000-0x1ffff)*/
-MEMORY_END
+static ADDRESS_MAP_START( esckids_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_RAM	/* 053248 64K SRAM*/
+	AM_RANGE(0x3f80, 0x3f80) AM_READ(input_port_0_r)		/* Player 1 Control*/
+	AM_RANGE(0x3f81, 0x3f81) AM_READ(input_port_1_r)		/* Player 2 Control*/
+	AM_RANGE(0x3f82, 0x3f82) AM_READ(input_port_4_r) 	/* Player 3 Control ???  (But not used)*/
+	AM_RANGE(0x3f83, 0x3f83) AM_READ(input_port_5_r)		/* Player 4 Control ???  (But not used)*/
+	AM_RANGE(0x3f92, 0x3f92) AM_READ(vendetta_eeprom_r)	/* vblank, TEST SW on PCB*/
+	AM_RANGE(0x3f93, 0x3f93) AM_READ(input_port_2_r)		/* Start, Service*/
+	AM_RANGE(0x3fa0, 0x3fa7) AM_WRITE(K053246_w)			/* 053246 (Sprite)*/
+	AM_RANGE(0x3fb0, 0x3fbf) AM_WRITE(K053251_w)			/* 053251 (Priority Encoder)*/
+	AM_RANGE(0x3fc0, 0x3fcf) AM_WRITE(MWA8_NOP)			/* Not Emulated (053252 ???)*/
+	AM_RANGE(0x3fd0, 0x3fd0) AM_WRITE(vendetta_5fe0_w)	/* Coin Counter, 052109 RMRD, 053246 OBJCHA*/
+	AM_RANGE(0x3fd2, 0x3fd2) AM_WRITE(vendetta_eeprom_w)	/* EEPROM, Video banking*/
+	AM_RANGE(0x3fd4, 0x3fd4) AM_READWRITE(vendetta_sound_interrupt_r, z80_irq_w)	/* Sound*/
+	AM_RANGE(0x3fd6, 0x3fd7) AM_READWRITE(vendetta_sound_r, K053260_0_w)	/* Sound*/
+	AM_RANGE(0x3fd8, 0x3fd9) AM_READ(K053246_r)			/* 053246 (Sprite)*/
+	AM_RANGE(0x3fda, 0x3fda) AM_WRITE(MWA8_NOP)			/* Not Emulated (Watchdog ???)*/
+	AM_RANGE(0x2000, 0x2fff) AM_READWRITE(MRA8_BANK3, MWA8_BANK3)	/* 052109 (Tilemap) 0x0000-0x0fff*/
+	AM_RANGE(0x4000, 0x4fff) AM_READWRITE(MRA8_BANK2, MWA8_BANK2)	/* 052109 (Tilemap) 0x2000-0x3fff, Tilemap MASK-ROM bank selector (MASK-ROM Test)*/
+	AM_RANGE(0x2000, 0x5fff) AM_READWRITE(K052109_r, K052109_w)	/* 052109 (Tilemap)*/
+	AM_RANGE(0x6000, 0x7fff) AM_READWRITE(MRA8_BANK1, MWA8_ROM)	/* 053248 '975r01' 1M ROM (Banked)*/
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* 053248 '975r01' 1M ROM (0x18000-0x1ffff)*/
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( readmem_sound )
-	{ 0x0000, 0xefff, MRA_ROM },
-	{ 0xf000, 0xf7ff, MRA_RAM },
-	{ 0xf801, 0xf801, YM2151_status_port_0_r },
-	{ 0xfc00, 0xfc2f, K053260_0_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem_sound )
-	{ 0x0000, 0xefff, MWA_ROM },
-	{ 0xf000, 0xf7ff, MWA_RAM },
-	{ 0xf800, 0xf800, YM2151_register_port_0_w },
-	{ 0xf801, 0xf801, YM2151_data_port_0_w },
-	{ 0xfa00, 0xfa00, z80_arm_nmi_w },
-	{ 0xfc00, 0xfc2f, K053260_0_w },
-MEMORY_END
+static ADDRESS_MAP_START( map_sound, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xefff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xf000, 0xf7ff) AM_RAM
+	AM_RANGE(0xf800, 0xf800) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0xf801, 0xf801) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0xfa00, 0xfa00) AM_WRITE(z80_arm_nmi_w)
+	AM_RANGE(0xfc00, 0xfc2f) AM_READWRITE(K053260_0_r, K053260_0_w)
+ADDRESS_MAP_END
 
 
 /***************************************************************************
@@ -594,19 +567,19 @@ static struct K053260_interface k053260_interface =
 static INTERRUPT_GEN( vendetta_irq )
 {
 	if (irq_enabled)
-		cpu_set_irq_line(0, KONAMI_IRQ_LINE, HOLD_LINE);
+		cpunum_set_input_line(0, KONAMI_IRQ_LINE, HOLD_LINE);
 }
 
 static MACHINE_DRIVER_START( vendetta )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("main", KONAMI, 6000000)		/* ? */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(vendetta_irq,1)
 
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(readmem_sound,writemem_sound)
+	MDRV_CPU_PROGRAM_MAP(map_sound, 0)
                             /* interrupts are triggered by the main CPU */
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -635,7 +608,7 @@ static MACHINE_DRIVER_START( esckids )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(vendetta)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(esckids_readmem,esckids_writemem)
+	MDRV_CPU_PROGRAM_MAP(esckids_map, 0)
 
 	MDRV_VIDEO_START(esckids)
 
@@ -835,14 +808,19 @@ ROM_END
 
 static void vendetta_banking( int lines )
 {
-	unsigned char *RAM = memory_region(REGION_CPU1);
-
 	if ( lines >= 0x1c )
 	{
 		log_cb(RETRO_LOG_DEBUG, LOGPRE "PC = %04x : Unknown bank selected %02x\n", activecpu_get_pc(), lines );
 	}
 	else
-		cpu_setbank( 1, &RAM[ 0x10000 + ( lines * 0x2000 ) ] );
+	{
+		memory_set_bank( 1, lines );
+	}
+}
+
+static void vendetta_postload(void)
+{
+	vendetta_video_banking( vendetta_video_select );
 }
 
 static MACHINE_INIT( vendetta )
@@ -853,8 +831,16 @@ static MACHINE_INIT( vendetta )
 	irq_enabled = 0;
 
 	/* init banks */
-	cpu_setbank( 1, &memory_region(REGION_CPU1)[0x10000] );
+	memory_configure_bank( 1, 0, 0x1c, &memory_region(REGION_CPU1)[0x10000], 0x2000 );
+	memory_set_bank( 1, 0 );
 	vendetta_video_banking( 0 );
+
+	state_save_register_UINT8("vendetta", 0, "paletteram", paletteram, 0x1000);
+	state_save_register_int("vendetta", 0, "init_eeprom_count", &init_eeprom_count);
+	state_save_register_int("vendetta", 0, "irq_enabled", &irq_enabled);
+	state_save_register_int("vendetta", 0, "video_select", &vendetta_video_select);
+	state_save_register_int("vendetta", 0, "sound_status", &vendetta_sound_status);
+	state_save_register_func_postload(vendetta_postload);
 }
 
 

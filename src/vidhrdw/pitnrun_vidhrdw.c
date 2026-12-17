@@ -17,6 +17,7 @@ In debug build press 'w' for spotlight and 'e' for lightning
   							
 ***************************************************************************/
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 static int pitnrun_h_heed;
@@ -25,6 +26,7 @@ static int pitnrun_ha;
 static int pitnrun_scroll;
 static int pitnrun_char_bank;
 static int pitnrun_color_select;
+static int pitnrun_scroll_y;
 static struct mame_bitmap *tmp_bitmap[4];
 static struct tilemap *bg, *fg;
 UINT8* videoram2;
@@ -52,30 +54,30 @@ static void get_tile_info2(int tile_index)
 		0)
 }
 
-WRITE_HANDLER( pitnrun_videoram_w )
+WRITE8_HANDLER( pitnrun_videoram_w )
 {
 	videoram[offset] = data;
 	tilemap_mark_all_tiles_dirty( fg );
 }
 
-WRITE_HANDLER( pitnrun_videoram2_w )
+WRITE8_HANDLER( pitnrun_videoram2_w )
 {
 	videoram2[offset] = data;
 	tilemap_mark_all_tiles_dirty( bg );
 }
 
 
-READ_HANDLER( pitnrun_videoram_r )
+READ8_HANDLER( pitnrun_videoram_r )
 {
 	return videoram[offset];
 }
 
-READ_HANDLER( pitnrun_videoram2_r )
+READ8_HANDLER( pitnrun_videoram2_r )
 {
 	return videoram2[offset];
 }
 
-WRITE_HANDLER( pitnrun_char_bank_select )
+WRITE8_HANDLER( pitnrun_char_bank_select )
 {
 	if(pitnrun_char_bank!=data)
 	{
@@ -85,33 +87,34 @@ WRITE_HANDLER( pitnrun_char_bank_select )
 }
 
 
-WRITE_HANDLER( pitnrun_scroll_w )
+WRITE8_HANDLER( pitnrun_scroll_w )
 {
 	pitnrun_scroll = (pitnrun_scroll & (0xff<<((offset)?0:8))) |( data<<((offset)?8:0));
 	tilemap_set_scrollx( bg, 0, pitnrun_scroll);
 }
 
-WRITE_HANDLER( pitnrun_scroll_y_w )
+WRITE8_HANDLER( pitnrun_scroll_y_w )
 {
+	pitnrun_scroll_y = data;
 	tilemap_set_scrolly( bg, 0, data);
 }
 
-WRITE_HANDLER(pitnrun_ha_w)
+WRITE8_HANDLER(pitnrun_ha_w)
 {
 	pitnrun_ha=data;
 }
 
-WRITE_HANDLER(pitnrun_h_heed_w)
+WRITE8_HANDLER(pitnrun_h_heed_w)
 {
 	pitnrun_h_heed=data;
 }
 
-WRITE_HANDLER(pitnrun_v_heed_w)
+WRITE8_HANDLER(pitnrun_v_heed_w)
 {
 	pitnrun_v_heed=data;
 }
 
-WRITE_HANDLER(pitnrun_color_select_w)
+WRITE8_HANDLER(pitnrun_color_select_w)
 {
 	pitnrun_color_select=data;
 	tilemap_mark_all_tiles_dirty(ALL_TILEMAPS);
@@ -181,6 +184,15 @@ PALETTE_INIT (pitnrun)
 	}
 }
 
+static void pitnrun_video_postload(void)
+{
+	tilemap_set_scrollx( bg, 0, pitnrun_scroll);
+	tilemap_set_scrolly( bg, 0, pitnrun_scroll_y);
+}
+
+void pitnrun_machine_register_state(void);
+void pitnrun_driver_register_state(void);
+
 VIDEO_START(pitnrun)
 {
 	fg = tilemap_create( get_tile_info1,tilemap_scan_rows,TILEMAP_TRANSPARENT,8,8,32,32 );
@@ -191,6 +203,17 @@ VIDEO_START(pitnrun)
 	tmp_bitmap[2] = auto_bitmap_alloc(128,128);
 	tmp_bitmap[3] = auto_bitmap_alloc(128,128);
 	pitnrun_spotlights();
+
+	state_save_register_int("pitnrun", 0, "h_heed", &pitnrun_h_heed);
+	state_save_register_int("pitnrun", 0, "v_heed", &pitnrun_v_heed);
+	state_save_register_int("pitnrun", 0, "ha", &pitnrun_ha);
+	state_save_register_int("pitnrun", 0, "scroll", &pitnrun_scroll);
+	state_save_register_int("pitnrun", 0, "scroll_y", &pitnrun_scroll_y);
+	state_save_register_int("pitnrun", 0, "char_bank", &pitnrun_char_bank);
+	state_save_register_int("pitnrun", 0, "color_select", &pitnrun_color_select);
+	state_save_register_func_postload(pitnrun_video_postload);
+	pitnrun_machine_register_state();
+	pitnrun_driver_register_state();
 	return video_start_generic();
 }
 

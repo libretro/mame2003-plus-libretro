@@ -125,6 +125,7 @@ Notes:
 
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "cpu/m68000/m68000.h"
 #include "cpu/z80/z80.h"
@@ -167,7 +168,7 @@ static WRITE16_HANDLER( gaiden_sound_command_w )
 {
 	if (ACCESSING_LSB) soundlatch_w(0,data & 0xff);	/* Ninja Gaiden */
 	if (ACCESSING_MSB) soundlatch_w(0,data >> 8);	/* Tecmo Knight */
-	cpu_set_irq_line(1,IRQ_LINE_NMI,PULSE_LINE);
+	cpunum_set_input_line(1,INPUT_LINE_NMI,PULSE_LINE);
 }
 
 static WRITE16_HANDLER( drgnbowl_sound_command_w )
@@ -175,7 +176,7 @@ static WRITE16_HANDLER( drgnbowl_sound_command_w )
 	if (ACCESSING_MSB)
 	{
 		soundlatch_w(0,data >> 8);
-		cpu_set_irq_line(1,0,HOLD_LINE);
+		cpunum_set_input_line(1,0,HOLD_LINE);
 	}
 }
 
@@ -185,12 +186,12 @@ static WRITE16_HANDLER( drgnbowl_sound_command_w )
 /* a function to jump to. */
 
 static int prot;
+static int wildfang_jumpcode, raiga_jumpcode;
 
 static WRITE16_HANDLER( wildfang_protection_w )
 {
 	if (ACCESSING_MSB)
 	{
-		static int jumpcode;
 		static int jumppoints[] =
 		{
 			0x0c0c,0x0cac,0x0d42,0x0da2,0x0eea,0x112e,0x1300,0x13fa,
@@ -208,29 +209,29 @@ static WRITE16_HANDLER( wildfang_protection_w )
 				prot = 0x00;
 				break;
 			case 0x10:	/* high 4 bits of jump code */
-				jumpcode = (data & 0x0f) << 4;
+				wildfang_jumpcode = (data & 0x0f) << 4;
 				prot = 0x10;
 				break;
 			case 0x20:	/* low 4 bits of jump code */
-				jumpcode |= data & 0x0f;
-				if (jumpcode >= sizeof(jumppoints)/sizeof(jumppoints[0]))
+				wildfang_jumpcode |= data & 0x0f;
+				if (wildfang_jumpcode >= sizeof(jumppoints)/sizeof(jumppoints[0]))
 				{
-					log_cb(RETRO_LOG_DEBUG, LOGPRE "unknown jumpcode %02x\n",jumpcode);
-					jumpcode = 0;
+					log_cb(RETRO_LOG_DEBUG, LOGPRE "unknown jumpcode %02x\n",wildfang_jumpcode);
+					wildfang_jumpcode = 0;
 				}
 				prot = 0x20;
 				break;
 			case 0x30:	/* ask for bits 12-15 of function address */
-				prot = 0x40 | ((jumppoints[jumpcode] >> 12) & 0x0f);
+				prot = 0x40 | ((jumppoints[wildfang_jumpcode] >> 12) & 0x0f);
 				break;
 			case 0x40:	/* ask for bits 8-11 of function address */
-				prot = 0x50 | ((jumppoints[jumpcode] >> 8) & 0x0f);
+				prot = 0x50 | ((jumppoints[wildfang_jumpcode] >> 8) & 0x0f);
 				break;
 			case 0x50:	/* ask for bits 4-7 of function address */
-				prot = 0x60 | ((jumppoints[jumpcode] >> 4) & 0x0f);
+				prot = 0x60 | ((jumppoints[wildfang_jumpcode] >> 4) & 0x0f);
 				break;
 			case 0x60:	/* ask for bits 0-3 of function address */
-				prot = 0x70 | ((jumppoints[jumpcode] >> 0) & 0x0f);
+				prot = 0x70 | ((jumppoints[wildfang_jumpcode] >> 0) & 0x0f);
 				break;
 		}
 	}
@@ -315,17 +316,37 @@ static int jumppoints_other[0x100] =
 
 static int *raiga_jumppoints = jumppoints_00;
 
+static int raiga_jumptable_other;
+
 static MACHINE_INIT ( raiga )
 {
 	raiga_jumppoints = jumppoints_00;
+}
+
+static void gaiden_presave(void)
+{
+	raiga_jumptable_other = (raiga_jumppoints == jumppoints_other);
+}
+
+static void gaiden_postload(void)
+{
+	raiga_jumppoints = raiga_jumptable_other ? jumppoints_other : jumppoints_00;
+}
+
+void gaiden_driver_register_state(void)
+{
+	state_save_register_int("gaiden", 0, "prot", &prot);
+	state_save_register_int("gaiden", 0, "wildfang_jumpcode", &wildfang_jumpcode);
+	state_save_register_int("gaiden", 0, "raiga_jumpcode", &raiga_jumpcode);
+	state_save_register_int("gaiden", 0, "raiga_jumptable_other", &raiga_jumptable_other);
+	state_save_register_func_presave(gaiden_presave);
+	state_save_register_func_postload(gaiden_postload);
 }
 
 static WRITE16_HANDLER( raiga_protection_w )
 {
 	if (ACCESSING_MSB)
 	{
-		static int jumpcode;
-
 		data >>= 8;
 
 /*		log_cb(RETRO_LOG_DEBUG, LOGPRE "PC %06x: prot = %02x\n",activecpu_get_pc(),data);*/
@@ -336,37 +357,37 @@ static WRITE16_HANDLER( raiga_protection_w )
 				prot = 0x00;
 				break;
 			case 0x10:	/* high 4 bits of jump code */
-				jumpcode = (data & 0x0f) << 4;
+				raiga_jumpcode = (data & 0x0f) << 4;
 				prot = 0x10;
 				break;
 			case 0x20:	/* low 4 bits of jump code */
-				jumpcode |= data & 0x0f;
-				log_cb(RETRO_LOG_DEBUG, LOGPRE "requested protection jumpcode %02x\n",jumpcode);
-/*				jumpcode = 0;*/
-				if (raiga_jumppoints[jumpcode] == -2)
+				raiga_jumpcode |= data & 0x0f;
+				log_cb(RETRO_LOG_DEBUG, LOGPRE "requested protection jumpcode %02x\n",raiga_jumpcode);
+/*				raiga_jumpcode = 0;*/
+				if (raiga_jumppoints[raiga_jumpcode] == -2)
 				{
 					raiga_jumppoints = jumppoints_other;
 				}
 
-				if (raiga_jumppoints[jumpcode] == -1)
+				if (raiga_jumppoints[raiga_jumpcode] == -1)
 				{
-					log_cb(RETRO_LOG_DEBUG, LOGPRE "unknown jumpcode %02x\n",jumpcode);
-					usrintf_showmessage("unknown jumpcode %02x",jumpcode);
-					jumpcode = 0;
+					log_cb(RETRO_LOG_DEBUG, LOGPRE "unknown jumpcode %02x\n",raiga_jumpcode);
+					usrintf_showmessage("unknown jumpcode %02x",raiga_jumpcode);
+					raiga_jumpcode = 0;
 				}
 				prot = 0x20;
 				break;
 			case 0x30:	/* ask for bits 12-15 of function address */
-				prot = 0x40 | ((raiga_jumppoints[jumpcode] >> 12) & 0x0f);
+				prot = 0x40 | ((raiga_jumppoints[raiga_jumpcode] >> 12) & 0x0f);
 				break;
 			case 0x40:	/* ask for bits 8-11 of function address */
-				prot = 0x50 | ((raiga_jumppoints[jumpcode] >> 8) & 0x0f);
+				prot = 0x50 | ((raiga_jumppoints[raiga_jumpcode] >> 8) & 0x0f);
 				break;
 			case 0x50:	/* ask for bits 4-7 of function address */
-				prot = 0x60 | ((raiga_jumppoints[jumpcode] >> 4) & 0x0f);
+				prot = 0x60 | ((raiga_jumppoints[raiga_jumpcode] >> 4) & 0x0f);
 				break;
 			case 0x60:	/* ask for bits 0-3 of function address */
-				prot = 0x70 | ((raiga_jumppoints[jumpcode] >> 0) & 0x0f);
+				prot = 0x70 | ((raiga_jumppoints[raiga_jumpcode] >> 0) & 0x0f);
 				break;
 		}
 	}
@@ -378,113 +399,78 @@ static READ16_HANDLER( raiga_protection_r )
 	return prot;
 }
 
-static MEMORY_READ16_START( readmem )
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x060000, 0x063fff, MRA16_RAM },
-	{ 0x070000, 0x070fff, MRA16_RAM },
-	{ 0x072000, 0x073fff, gaiden_videoram2_r },
-	{ 0x074000, 0x075fff, gaiden_videoram3_r },
-	{ 0x076000, 0x077fff, MRA16_RAM },
-	{ 0x078000, 0x0787ff, MRA16_RAM },
-	{ 0x078800, 0x079fff, MRA16_NOP },   /* extra portion of palette RAM, not really used */
-	{ 0x07a000, 0x07a001, input_port_0_word_r },
-	{ 0x07a002, 0x07a003, input_port_1_word_r },
-	{ 0x07a004, 0x07a005, input_port_2_word_r },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x060000, 0x063fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x070000, 0x070fff) AM_READWRITE(MRA16_RAM, gaiden_videoram_w) AM_BASE(&gaiden_videoram)
+	AM_RANGE(0x072000, 0x073fff) AM_READWRITE(gaiden_videoram2_r, gaiden_videoram2_w) AM_BASE(&gaiden_videoram2)
+	AM_RANGE(0x074000, 0x075fff) AM_READWRITE(gaiden_videoram3_r, gaiden_videoram3_w) AM_BASE(&gaiden_videoram3)
+	AM_RANGE(0x076000, 0x077fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x078000, 0x0787ff) AM_READ(MRA16_RAM)
+	AM_RANGE(0x078000, 0x079fff) AM_WRITE(paletteram16_xxxxBBBBGGGGRRRR_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x078800, 0x079fff) AM_READ(MRA16_NOP)   /* extra portion of palette RAM, not really used */
+	AM_RANGE(0x07a000, 0x07a001) AM_READ(input_port_0_word_r)
+	AM_RANGE(0x07a002, 0x07a003) AM_READWRITE(input_port_1_word_r, gaiden_sproffsety_w)
+	AM_RANGE(0x07a004, 0x07a005) AM_READ(input_port_2_word_r)
+	AM_RANGE(0x07a104, 0x07a105) AM_WRITE(gaiden_txscrolly_w)
+	AM_RANGE(0x07a108, 0x07a109) AM_WRITE(gaiden_txoffsety_w)
+	AM_RANGE(0x07a10c, 0x07a10d) AM_WRITE(gaiden_txscrollx_w)
+	AM_RANGE(0x07a204, 0x07a205) AM_WRITE(gaiden_fgscrolly_w)
+	AM_RANGE(0x07a208, 0x07a209) AM_WRITE(gaiden_fgoffsety_w)
+	AM_RANGE(0x07a20c, 0x07a20d) AM_WRITE(gaiden_fgscrollx_w)
+	AM_RANGE(0x07a304, 0x07a305) AM_WRITE(gaiden_bgscrolly_w)
+	AM_RANGE(0x07a308, 0x07a309) AM_WRITE(gaiden_bgoffsety_w)
+	AM_RANGE(0x07a30c, 0x07a30d) AM_WRITE(gaiden_bgscrollx_w)
+	AM_RANGE(0x07a800, 0x07a801) AM_WRITE(watchdog_reset16_w)
+	AM_RANGE(0x07a802, 0x07a803) AM_WRITE(gaiden_sound_command_w)
+	AM_RANGE(0x07a806, 0x07a807) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0x07a808, 0x07a809) AM_WRITE(gaiden_flip_w)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE16_START( writemem )
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x060000, 0x063fff, MWA16_RAM },
-	{ 0x070000, 0x070fff, gaiden_videoram_w, &gaiden_videoram },
-	{ 0x072000, 0x073fff, gaiden_videoram2_w, &gaiden_videoram2 },
-	{ 0x074000, 0x075fff, gaiden_videoram3_w, &gaiden_videoram3 },
-	{ 0x076000, 0x077fff, MWA16_RAM, &spriteram16, &spriteram_size },
-	{ 0x078000, 0x079fff, paletteram16_xxxxBBBBGGGGRRRR_word_w, &paletteram16 },
-	{ 0x07a002, 0x07a003, gaiden_sproffsety_w },
-	{ 0x07a104, 0x07a105, gaiden_txscrolly_w },
-	{ 0x07a108, 0x07a109, gaiden_txoffsety_w },
-	{ 0x07a10c, 0x07a10d, gaiden_txscrollx_w },
-	{ 0x07a204, 0x07a205, gaiden_fgscrolly_w },
-	{ 0x07a208, 0x07a209, gaiden_fgoffsety_w },
-	{ 0x07a20c, 0x07a20d, gaiden_fgscrollx_w },
-	{ 0x07a304, 0x07a305, gaiden_bgscrolly_w },
-	{ 0x07a308, 0x07a309, gaiden_bgoffsety_w },
-	{ 0x07a30c, 0x07a30d, gaiden_bgscrollx_w },
-	{ 0x07a800, 0x07a801, watchdog_reset16_w },
-	{ 0x07a802, 0x07a803, gaiden_sound_command_w },
-	{ 0x07a806, 0x07a807, MWA16_NOP },
-	{ 0x07a808, 0x07a809, gaiden_flip_w },
-MEMORY_END
+static ADDRESS_MAP_START( drgnbowl_map, ADDRESS_SPACE_PROGRAM, 16 )
+    AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+    AM_RANGE(0x060000, 0x063fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+    AM_RANGE(0x070000, 0x070fff) AM_READWRITE(MRA16_RAM, gaiden_videoram_w) AM_BASE(&gaiden_videoram)
+    AM_RANGE(0x072000, 0x073fff) AM_READWRITE(MRA16_RAM, gaiden_videoram2_w) AM_BASE(&gaiden_videoram2)
+    AM_RANGE(0x074000, 0x075fff) AM_READWRITE(MRA16_RAM, gaiden_videoram3_w) AM_BASE(&gaiden_videoram3)
+    AM_RANGE(0x076000, 0x077fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)
+    AM_RANGE(0x078000, 0x079fff) AM_READWRITE(MRA16_RAM, paletteram16_xxxxBBBBGGGGRRRR_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x07a000, 0x07a001) AM_READ(input_port_0_word_r)
+	AM_RANGE(0x07a002, 0x07a003) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x07a004, 0x07a005) AM_READ(input_port_2_word_r)
+	AM_RANGE(0x07a00e, 0x07a00f) AM_WRITE(drgnbowl_sound_command_w)
+	AM_RANGE(0x07e000, 0x07e001) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0x07f000, 0x07f001) AM_WRITE(gaiden_bgscrolly_w)
+	AM_RANGE(0x07f002, 0x07f003) AM_WRITE(gaiden_bgscrollx_w)
+	AM_RANGE(0x07f004, 0x07f005) AM_WRITE(gaiden_fgscrolly_w)
+	AM_RANGE(0x07f006, 0x07f007) AM_WRITE(gaiden_fgscrollx_w)
+ADDRESS_MAP_END
 
-static MEMORY_READ16_START( drgnbowl_readmem )
-    { 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x060000, 0x063fff, MRA16_RAM },
-	{ 0x070000, 0x070fff, MRA16_RAM },
-	{ 0x072000, 0x073fff, MRA16_RAM },
-	{ 0x074000, 0x075fff, MRA16_RAM },
-	{ 0x076000, 0x077fff, MRA16_RAM },
-	{ 0x078000, 0x079fff, MRA16_RAM },
-	{ 0x07a000, 0x07a001, input_port_0_word_r },
-	{ 0x07a002, 0x07a003, input_port_1_word_r },
-	{ 0x07a004, 0x07a005, input_port_2_word_r },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xdfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xf000, 0xf7ff) AM_RAM
+	AM_RANGE(0xf800, 0xf800) AM_READWRITE(OKIM6295_status_0_r, OKIM6295_data_0_w)
+	AM_RANGE(0xf810, 0xf810) AM_WRITE(YM2203_control_port_0_w)
+	AM_RANGE(0xf811, 0xf811) AM_WRITE(YM2203_write_port_0_w)
+	AM_RANGE(0xf820, 0xf820) AM_WRITE(YM2203_control_port_1_w)
+	AM_RANGE(0xf821, 0xf821) AM_WRITE(YM2203_write_port_1_w)
+	AM_RANGE(0xfc00, 0xfc00) AM_NOP	/* ?? */
+	AM_RANGE(0xfc20, 0xfc20) AM_READ(soundlatch_r)
+	AM_RANGE(0xe000, 0xefff) AM_ROM
+ADDRESS_MAP_END
 
-static MEMORY_WRITE16_START( drgnbowl_writemem )
-    { 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x060000, 0x063fff, MWA16_RAM },
-	{ 0x070000, 0x070fff, gaiden_videoram_w, &gaiden_videoram },
-	{ 0x072000, 0x073fff, gaiden_videoram2_w, &gaiden_videoram2 },
-	{ 0x074000, 0x075fff, gaiden_videoram3_w, &gaiden_videoram3 },
-	{ 0x076000, 0x077fff, MWA16_RAM, &spriteram16, &spriteram_size },
-	{ 0x078000, 0x079fff, paletteram16_xxxxBBBBGGGGRRRR_word_w, &paletteram16 },
-	{ 0x07a00e, 0x07a00f, drgnbowl_sound_command_w },
-	{ 0x07e000, 0x07e001, MWA16_NOP },
-	{ 0x07f000, 0x07f001, gaiden_bgscrolly_w },
-	{ 0x07f002, 0x07f003, gaiden_bgscrollx_w },
-	{ 0x07f004, 0x07f005, gaiden_fgscrolly_w },
-	{ 0x07f006, 0x07f007, gaiden_fgscrollx_w },
-MEMORY_END
+static ADDRESS_MAP_START( drgnbowl_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0xf7ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+    AM_RANGE(0xf800, 0xffff) AM_RAM
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0xdfff, MRA_ROM },
-	{ 0xf000, 0xf7ff, MRA_RAM },
-	{ 0xf800, 0xf800, OKIM6295_status_0_r },
-	{ 0xfc00, 0xfc00, MRA_NOP },	/* ?? */
-	{ 0xfc20, 0xfc20, soundlatch_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0xdfff, MWA_ROM },
-	{ 0xf000, 0xf7ff, MWA_RAM },
-	{ 0xf800, 0xf800, OKIM6295_data_0_w },
-	{ 0xf810, 0xf810, YM2203_control_port_0_w },
-	{ 0xf811, 0xf811, YM2203_write_port_0_w },
-	{ 0xf820, 0xf820, YM2203_control_port_1_w },
-	{ 0xf821, 0xf821, YM2203_write_port_1_w },
-	{ 0xfc00, 0xfc00, MWA_NOP },	/* ?? */
-MEMORY_END
-
-static MEMORY_READ_START( drgnbowl_sound_readmem )
-    { 0x0000, 0xf7ff, MRA_ROM },
-	{ 0xf800, 0xffff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( drgnbowl_sound_writemem )
-    { 0x0000, 0xf7ff, MWA_ROM },
-	{ 0xf800, 0xffff, MWA_RAM },
-MEMORY_END
-
-static PORT_READ_START( drgnbowl_sound_port_readmem )
-    { 0x01, 0x01, YM2151_status_port_0_r },
-    { 0x80, 0x80, OKIM6295_status_0_r },
-    { 0xc0, 0xc0, soundlatch_r },
-PORT_END
-
-static PORT_WRITE_START( drgnbowl_sound_port_writemem )
-    { 0x00, 0x00, YM2151_register_port_0_w },
-	{ 0x01, 0x01, YM2151_data_port_0_w },
-	{ 0x80, 0x80, OKIM6295_data_0_w },
-PORT_END
+static ADDRESS_MAP_START( drgnbowl_sound_port_map, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+    AM_RANGE(0x00, 0x00) AM_WRITE(YM2151_register_port_0_w)
+    AM_RANGE(0x01, 0x01) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+    AM_RANGE(0x80, 0x80) AM_READWRITE(OKIM6295_status_0_r, OKIM6295_data_0_w)
+    AM_RANGE(0xc0, 0xc0) AM_READ(soundlatch_r)
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( shadoww )
@@ -977,7 +963,7 @@ static struct GfxDecodeInfo drgnbowl_gfxdecodeinfo[] =
 /* handler called by the 2203 emulator when the internal timers cause an IRQ */
 static void irqhandler(int irq)
 {
-	cpu_set_irq_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
 }
 
 static struct YM2203interface ym2203_interface =
@@ -1021,12 +1007,12 @@ static MACHINE_DRIVER_START( shadoww )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 18432000/2)	/* 9.216 MHz */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(irq5_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)	/* 4 MHz */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 								/* IRQs are triggered by the YM2203 */
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -1061,13 +1047,13 @@ static MACHINE_DRIVER_START( drgnbowl )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 20000000/2)	/* 10 MHz */
-	MDRV_CPU_MEMORY(drgnbowl_readmem,drgnbowl_writemem)
+	MDRV_CPU_PROGRAM_MAP(drgnbowl_map, 0)
 	MDRV_CPU_VBLANK_INT(irq5_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 12000000/2)	/* 6 MHz */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(drgnbowl_sound_readmem,drgnbowl_sound_writemem)
-	MDRV_CPU_PORTS(drgnbowl_sound_port_readmem,drgnbowl_sound_port_writemem)
+	MDRV_CPU_PROGRAM_MAP(drgnbowl_sound_map, 0)
+	MDRV_CPU_IO_MAP(drgnbowl_sound_port_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -1451,8 +1437,8 @@ static DRIVER_INIT( wildfang )
 	/* sprite size Y = sprite size X */
 	gaiden_sprite_sizey = 0;
 
-	install_mem_read16_handler (0, 0x07a006, 0x07a007, wildfang_protection_r);
-	install_mem_write16_handler(0, 0x07a804, 0x07a805, wildfang_protection_w);
+	memory_install_read16_handler (0, ADDRESS_SPACE_PROGRAM, 0x07a006, 0x07a007, 0, 0, wildfang_protection_r);
+	memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x07a804, 0x07a805, 0, 0, wildfang_protection_w);
 }
 
 static DRIVER_INIT( raiga )
@@ -1460,8 +1446,8 @@ static DRIVER_INIT( raiga )
 	/* sprite size Y independent from sprite size X */
 	gaiden_sprite_sizey = 2;
 
-	install_mem_read16_handler (0, 0x07a006, 0x07a007, raiga_protection_r);
-	install_mem_write16_handler(0, 0x07a804, 0x07a805, raiga_protection_w);
+	memory_install_read16_handler (0, ADDRESS_SPACE_PROGRAM, 0x07a006, 0x07a007, 0, 0, raiga_protection_r);
+	memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x07a804, 0x07a805, 0, 0, raiga_protection_w);
 }
 
 static DRIVER_INIT( drgnbowl )

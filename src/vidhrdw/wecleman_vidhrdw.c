@@ -8,6 +8,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "vidhrdw/konamiic.h"
 
@@ -878,6 +879,13 @@ WRITE16_HANDLER( wecleman_paletteram16_SSSSBBBBGGGGRRRR_word_w )
                             Initializations
 ***************************************************************************/
 
+static void wecleman_video_postload(void)
+{
+	tilemap_mark_all_tiles_dirty(ALL_TILEMAPS);
+}
+
+void wecleman_driver_register_state(void);
+
 VIDEO_START( wecleman )
 {
 	/*
@@ -966,6 +974,14 @@ VIDEO_START( wecleman )
 
 	/* patches out a mysterious pixel floating in the sky (tile decoding bug?)*/
 	*(Machine->gfx[0]->gfxdata + (Machine->gfx[0]->char_modulo*0xaca+7)) = 0;
+
+	state_save_register_INT32("wecleman", 0, "bgpage", (INT32 *)wecleman_bgpage, 4);
+	state_save_register_INT32("wecleman", 0, "fgpage", (INT32 *)wecleman_fgpage, 4);
+	state_save_register_int("wecleman", 0, "cloud_blend", &cloud_blend);
+	state_save_register_int("wecleman", 0, "cloud_ds", &cloud_ds);
+	state_save_register_int("wecleman", 0, "cloud_visible", &cloud_visible);
+	state_save_register_func_postload(wecleman_video_postload);
+	wecleman_driver_register_state();
 
 	return 0;
 }

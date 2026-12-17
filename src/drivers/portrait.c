@@ -27,8 +27,8 @@ int portrait_scrollx_hi, portrait_scrollx_lo;
 PALETTE_INIT( portrait );
 VIDEO_START( portrait );
 VIDEO_UPDATE( portrait );
-WRITE_HANDLER( portrait_bgvideo_write );
-WRITE_HANDLER( portrait_fgvideo_write );
+WRITE8_HANDLER( portrait_bgvideo_write );
+WRITE8_HANDLER( portrait_fgvideo_write );
 
 static struct GfxLayout tile_layout =
 {
@@ -57,7 +57,7 @@ static struct GfxDecodeInfo gfxdecodeinfo[] =
 	{ -1 } /* end of array */
 };
 
-static READ_HANDLER(a000_r)
+static READ8_HANDLER(a000_r)
 {
 	switch( offset )
 	{
@@ -106,7 +106,7 @@ static READ_HANDLER(a000_r)
 	}
 }
 
-static WRITE_HANDLER(a000_w)
+static WRITE8_HANDLER(a000_w)
 {
 	switch( offset )
 	{
@@ -133,26 +133,16 @@ static WRITE_HANDLER(a000_w)
 	}
 }
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0x8800, 0x8fff, MRA_RAM },
-	{ 0x9000, 0x91ff, MRA_RAM },
-	{ 0x9200, 0x97ff, MRA_RAM },
-	{ 0xa000, 0xafff, a000_r },
-	{ 0xffff, 0xffff, MRA_RAM }, /* unknown */
-MEMORY_END
-
-
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, portrait_bgvideo_write, &portrait_bgvideoram },
-	{ 0x8800, 0x8fff, portrait_fgvideo_write, &portrait_fgvideoram },
-	{ 0x9000, 0x91ff, MWA_RAM, &portrait_spriteram },
-	{ 0x9200, 0x97ff, MWA_RAM },
-	{ 0xa000, 0xafff, a000_w },
-	{ 0xb000, 0xbfff, MWA_RAM }, /* unknown */
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_READWRITE(MRA8_RAM, portrait_bgvideo_write) AM_BASE(&portrait_bgvideoram)
+	AM_RANGE(0x8800, 0x8fff) AM_READWRITE(MRA8_RAM, portrait_fgvideo_write) AM_BASE(&portrait_fgvideoram)
+	AM_RANGE(0x9000, 0x91ff) AM_RAM AM_BASE(&portrait_spriteram)
+	AM_RANGE(0x9200, 0x97ff) AM_RAM
+	AM_RANGE(0xa000, 0xafff) AM_READWRITE(a000_r, a000_w)
+	AM_RANGE(0xb000, 0xbfff) AM_WRITE(MWA8_RAM) /* unknown */
+	AM_RANGE(0xffff, 0xffff) AM_READ(MRA8_RAM) /* unknown */
+ADDRESS_MAP_END
 
 INPUT_PORTS_START( portrait )
 	PORT_START		/* IN 0 */
@@ -246,7 +236,7 @@ static struct DACinterface dac_interface =
 
 static MACHINE_DRIVER_START( portrait )
 	MDRV_CPU_ADD(Z80, 4000000)     /* 4 MHz ? */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(50)

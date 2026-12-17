@@ -31,7 +31,7 @@ static UINT8 blank_palette;
  *
  *************************************/
 
-static INLINE void get_crosshair_xy(int player, int *x, int *y)
+INLINE void get_crosshair_xy(int player, int *x, int *y)
 {
 	*x = ((readinputport(2 + player * 2) & 0xff) * Machine->drv->screen_width) / 255;
 	*y = ((readinputport(3 + player * 2) & 0xff) * Machine->drv->screen_height) / 255;
@@ -121,7 +121,7 @@ VIDEO_START( lethalj )
 
 static void gen_ext1_int(int param)
 {
-	cpu_set_irq_line(0, 0, ASSERT_LINE);
+	cpunum_set_input_line(0, 0, ASSERT_LINE);
 }
 
 
@@ -181,7 +181,7 @@ WRITE16_HANDLER( lethalj_blitter_w )
 
 	/* clear the IRQ on offset 0 */
 	else if (offset == 0)
-		cpu_set_irq_line(0, 0, CLEAR_LINE);
+		cpunum_set_input_line(0, 0, CLEAR_LINE);
 }
 
 

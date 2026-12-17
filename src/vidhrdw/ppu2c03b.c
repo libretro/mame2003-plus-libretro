@@ -9,6 +9,7 @@
 
 #include <math.h>
 #include "vidhrdw/ppu2c03b.h"
+#include "state.h"
 
 /* constant definitions */
 #define BOTTOM_VISIBLE_SCANLINE	239		/* The bottommost visible scanline */
@@ -191,6 +192,68 @@ static struct GfxLayout ppu_charlayout =
  *	PPU Initialization and Disposal
  *
  *************************************/
+static INT32 ss_page_ofs[MAX_PPU][4];
+
+static void ppu2c03b_presave(void)
+{
+	int i, p;
+	for (i = 0; i < intf->num; i++)
+		for (p = 0; p < 4; p++)
+			ss_page_ofs[i][p] = chips[i].ppu_page[p] - chips[i].videoram;
+}
+
+static void ppu2c03b_postload(void)
+{
+	int i, p, a;
+	for (i = 0; i < intf->num; i++)
+	{
+		int color_base = intf->color_base[i];
+		pen_t *colortable = Machine->gfx[intf->gfx_layout_number[i]]->colortable;
+
+		for (p = 0; p < 4; p++)
+			chips[i].ppu_page[p] = chips[i].videoram + (ss_page_ofs[i][p] & (VIDEORAM_SIZE - 1));
+
+		for (a = 0; a < 0x20; a++)
+		{
+			int data = (a & 0x03) ? chips[i].videoram[0x3f00 + a] & 0x3f : chips[i].back_color;
+			colortable[a] = Machine->pens[color_base + data];
+			chips[i].colortable_mono[a] = Machine->pens[color_base + (data & 0xf0)];
+		}
+
+		memset(chips[i].dirtychar, 1, CHARGEN_NUM_CHARS);
+		chips[i].chars_are_dirty = 1;
+	}
+}
+
+static void ppu2c03b_register_state(int i)
+{
+	ppu2c03b_chip *c = &chips[i];
+	const char *n = "ppu2c03b";
+	state_save_register_UINT8(n, i, "videoram", c->videoram, VIDEORAM_SIZE);
+	state_save_register_UINT8(n, i, "spriteram", c->spriteram, SPRITERAM_SIZE);
+	state_save_register_INT32(n, i, "regs", (INT32 *)c->regs, PPU_MAX_REG);
+	state_save_register_int(n, i, "scanline", &c->scanline);
+	state_save_register_int(n, i, "refresh_data", &c->refresh_data);
+	state_save_register_int(n, i, "refresh_latch", &c->refresh_latch);
+	state_save_register_int(n, i, "x_fine", &c->x_fine);
+	state_save_register_int(n, i, "toggle", &c->toggle);
+	state_save_register_int(n, i, "add", &c->add);
+	state_save_register_int(n, i, "videoram_addr", &c->videoram_addr);
+	state_save_register_int(n, i, "videoram_addr_latch", &c->videoram_addr_latch);
+	state_save_register_int(n, i, "videoram_data_latch", &c->videoram_data_latch);
+	state_save_register_int(n, i, "tile_page", &c->tile_page);
+	state_save_register_int(n, i, "sprite_page", &c->sprite_page);
+	state_save_register_int(n, i, "back_color", &c->back_color);
+	state_save_register_INT32(n, i, "nes_vram", (INT32 *)c->nes_vram, 8);
+	state_save_register_int(n, i, "scan_scale", &c->scan_scale);
+	state_save_register_INT32(n, i, "page_ofs", ss_page_ofs[i], 4);
+	if (i == 0)
+	{
+		state_save_register_func_presave(ppu2c03b_presave);
+		state_save_register_func_postload(ppu2c03b_postload);
+	}
+}
+
 int ppu2c03b_init( struct ppu2c03b_interface *interface )
 {
 	int i;
@@ -269,6 +332,8 @@ int ppu2c03b_init( struct ppu2c03b_interface *interface )
 
 		/* setup our videoram handlers based on mirroring */
 		ppu2c03b_set_mirroring( i, intf->mirroring[i] );
+
+		ppu2c03b_register_state(i);
 	}
 
 	/* success */
@@ -1330,22 +1395,22 @@ void ppu2c03b_set_scanlines_per_frame( int num, int scanlines )
  *
  *************************************/
 
-READ_HANDLER( ppu2c03b_0_r )
+READ8_HANDLER( ppu2c03b_0_r )
 {
 	return ppu2c03b_r( 0, offset );
 }
 
-READ_HANDLER( ppu2c03b_1_r )
+READ8_HANDLER( ppu2c03b_1_r )
 {
 	return ppu2c03b_r( 1, offset );
 }
 
-WRITE_HANDLER( ppu2c03b_0_w )
+WRITE8_HANDLER( ppu2c03b_0_w )
 {
 	ppu2c03b_w( 0, offset, data );
 }
 
-WRITE_HANDLER( ppu2c03b_1_w )
+WRITE8_HANDLER( ppu2c03b_1_w )
 {
 	ppu2c03b_w( 1, offset, data );
 }

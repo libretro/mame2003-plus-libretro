@@ -657,7 +657,7 @@ static WRITE16_HANDLER( generic_cop_w )
 
 				/* TODO: 0x1c operation? */
 
-				cpu_writemem32bedw_dword(cop_register[0] + 0x04 + offs, cpu_readmem32bedw_dword(cop_register[0] + 0x04 + offs) + cpu_readmem32bedw_dword(cop_register[0] + 0x10 + offs));
+				program_write_dword_32be(cop_register[0] + 0x04 + offs, program_read_dword_32be(cop_register[0] + 0x04 + offs) + program_read_dword_32be(cop_register[0] + 0x10 + offs));
 				return;
 			}
 
@@ -672,7 +672,7 @@ static WRITE16_HANDLER( generic_cop_w )
 				/* add 0x10 + offs */
 				/* write 0x10 + offs */
 
-				cpu_writemem32bedw_dword(cop_register[0] + 0x10 + offs, cpu_readmem32bedw_dword(cop_register[0] + 0x10 + offs) + cpu_readmem32bedw_dword(cop_register[0] + 0x28 + offs));
+				program_write_dword_32be(cop_register[0] + 0x10 + offs, program_read_dword_32be(cop_register[0] + 0x10 + offs) + program_read_dword_32be(cop_register[0] + 0x28 + offs));
 				return;
 			}
 
@@ -690,15 +690,15 @@ static WRITE16_HANDLER( generic_cop_w )
             */
 			if(COP_CMD(0xb9a,0xb88,0x888,0x000,0x000,0x000,0x000,0x000,7,0xfdfb))
 			{
-				int raw_angle = (cpu_readmem24bew_word(cop_register[0]+(0x34^2)) & 0xff);
+				int raw_angle = (program_read_word_16be(cop_register[0]+(0x34^2)) & 0xff);
 				double angle = raw_angle * 128.0 / 3.1415926535897932384626433832795;
-				double amp = (65536 >> 5)*(cpu_readmem24bew_word(cop_register[0]+(0x36^2)) & 0xff);
+				double amp = (65536 >> 5)*(program_read_word_16be(cop_register[0]+(0x36^2)) & 0xff);
                 int res;
                 /* TODO: left direction, why? */
                 if(raw_angle == 0xc0)
                 amp*=2;
                 res = ((int)(amp*sin(angle)) << cop_scale);
-                cpu_writemem32bedw_dword(cop_register[0] + 10, res);
+                program_write_dword_32be(cop_register[0] + 10, res);
                 return;
 
             return;
@@ -718,24 +718,24 @@ static WRITE16_HANDLER( generic_cop_w )
             */
 			if(COP_CMD(0xb9a,0xb8a,0x88a,0x000,0x000,0x000,0x000,0x000,7,0xfdfb))
 			{ 
-				int raw_angle = (cpu_readmem24bew_word(cop_register[0]+(0x34^2)) & 0xff);
+				int raw_angle = (program_read_word_16be(cop_register[0]+(0x34^2)) & 0xff);
 				double angle = raw_angle * 128.0 / 3.1415926535897932384626433832795;
-			    double amp = (65536 >> 5)*(cpu_readmem24bew_word(cop_register[0]+(0x36^2)) & 0xff);
+			    double amp = (65536 >> 5)*(program_read_word_16be(cop_register[0]+(0x36^2)) & 0xff);
                 int res;
 
                 /* TODO: left direction, why? */
                 if(raw_angle == 0x80)
                 amp*=2;
 				res = ((int)(amp*cos(angle)) << cop_scale);
-                cpu_writemem32bedw_dword(cop_register[0] + 20, res);
+                program_write_dword_32be(cop_register[0] + 20, res);
                 return;
 			}
 
 			/* 0x130e / 0x138e */
 			if(COP_CMD(0x984,0xaa4,0xd82,0xaa2,0x39b,0xb9a,0xb9a,0xa9a,5,0xbf7f))
 			{
-				int dy = cpu_readmem32bedw_dword(cop_register[1]+4) - cpu_readmem32bedw_dword(cop_register[0]+4);
-				int dx = cpu_readmem32bedw_dword(cop_register[1]+8) - cpu_readmem32bedw_dword(cop_register[0]+8);
+				int dy = program_read_dword_32be(cop_register[1]+4) - program_read_dword_32be(cop_register[0]+4);
+				int dx = program_read_dword_32be(cop_register[1]+8) - program_read_dword_32be(cop_register[0]+8);
 
 				cop_status = 7;
 				if(!dx) {
@@ -750,7 +750,7 @@ static WRITE16_HANDLER( generic_cop_w )
 				/*printf("%d %d %f %04x\n",dx,dy,atan(double(dy)/double(dx)) * 128 / M_PI,cop_angle);*/
 
 				if(cop_mcu_ram[offset] & 0x80)
-					cpu_writemem24bew_word(cop_register[0]+(0x34^2), cop_angle);
+					program_write_word_16be(cop_register[0]+(0x34^2), cop_angle);
 				return;
 			}
 
@@ -758,8 +758,8 @@ static WRITE16_HANDLER( generic_cop_w )
 			/*(heatbrl)  | 5 | bf7f | 138e | 984 aa4 d82 aa2 39b b9a b9a b9a*/
 			if(COP_CMD(0x984,0xaa4,0xd82,0xaa2,0x39b,0xb9a,0xb9a,0xb9a,5,0xbf7f))
 			{
-				int dy = cpu_readmem32bedw_dword(cop_register[1]+4) - cpu_readmem32bedw_dword(cop_register[0]+4);
-				int dx = cpu_readmem32bedw_dword(cop_register[1]+8) - cpu_readmem32bedw_dword(cop_register[0]+8);
+				int dy = program_read_dword_32be(cop_register[1]+4) - program_read_dword_32be(cop_register[0]+4);
+				int dx = program_read_dword_32be(cop_register[1]+8) - program_read_dword_32be(cop_register[0]+8);
 
 				cop_status = 7;
 				if(!dx) {
@@ -775,7 +775,7 @@ static WRITE16_HANDLER( generic_cop_w )
 				r1 = dx;
 
 				if(cop_mcu_ram[offset] & 0x80)
-					cpu_writemem24bew_word(cop_register[0]+(0x34^2), cop_angle);
+					program_write_word_16be(cop_register[0]+(0x34^2), cop_angle);
 				return;
 			}
 
@@ -797,7 +797,7 @@ static WRITE16_HANDLER( generic_cop_w )
 				cop_dist = sqrt((double)(dx*dx+dy*dy));
 
 				if(cop_mcu_ram[offset] & 0x80)
-					cpu_writemem24bew_word(cop_register[0]+(0x38^2), cop_dist);
+					program_write_word_16be(cop_register[0]+(0x38^2), cop_dist);
 				return;
 			}
 
@@ -815,7 +815,7 @@ static WRITE16_HANDLER( generic_cop_w )
             /* TODO: this is WRONG! */
 			if(COP_CMD(0xf9a,0xb9a,0xb9c,0xb9c,0xb9c,0x29c,0x000,0x000,5,0xfcdd))
 			{
-				int div = cpu_readmem24bew_word(cop_register[0]+(0x36^2));
+				int div = program_read_word_16be(cop_register[0]+(0x36^2));
 				int res;
 
 				if(!div)
@@ -824,39 +824,39 @@ static WRITE16_HANDLER( generic_cop_w )
 					div = 1;
 				}
 
-				res = cpu_readmem24bew_word(cop_register[0]+(0x38^2)) / div;
+				res = program_read_word_16be(cop_register[0]+(0x38^2)) / div;
 				res <<= cop_scale + 2; /* TODO: check this */
 
-				cpu_writemem24bew_word(cop_register[0]+(0x38^2), res);
+				program_write_word_16be(cop_register[0]+(0x38^2), res);
 				return;
 			}
 
 			/*
                 collision detection:
 
-                int dy_0 = cpu_readmem24bew_dword(cop_register[0]+4);
-                int dx_0 = cpu_readmem24bew_dword(cop_register[0]+8);
-                int dy_1 = cpu_readmem24bew_dword(cop_register[1]+4);
-                int dx_1 = cpu_readmem24bew_dword(cop_register[1]+8);
-                int hitbox_param1 = cpu_readmem24bew_dword(cop_register[2]);
-                int hitbox_param2 = cpu_readmem24bew_dword(cop_register[3]);
+                int dy_0 = program_read_dword_on_16be(cop_register[0]+4);
+                int dx_0 = program_read_dword_on_16be(cop_register[0]+8);
+                int dy_1 = program_read_dword_on_16be(cop_register[1]+4);
+                int dx_1 = program_read_dword_on_16be(cop_register[1]+8);
+                int hitbox_param1 = program_read_dword_on_16be(cop_register[2]);
+                int hitbox_param2 = program_read_dword_on_16be(cop_register[3]);
 
                 TODO: we are ignoring the u1 / u2 params for now
             */
 
 			if(COP_CMD(0xb80,0xb82,0xb84,0xb86,0x000,0x000,0x000,0x000,u1,u2))
 			{
-				cop_collision_info[0].y = (cpu_readmem32bedw_dword(cop_register[0]+4));
-				cop_collision_info[0].x = (cpu_readmem32bedw_dword(cop_register[0]+8));
+				cop_collision_info[0].y = (program_read_dword_32be(cop_register[0]+4));
+				cop_collision_info[0].x = (program_read_dword_32be(cop_register[0]+8));
 				return;
 			}
 
 			/*(heatbrl)  | 9 | ffff | b080 | b40 bc0 bc2*/
 			if(COP_CMD(0xb40,0xbc0,0xbc2,0x000,0x000,0x000,0x000,0x000,u1,u2))
 			{
-				cop_collision_info[0].hitbox = cpu_readmem24bew_word(cop_register[2]);
-				cop_collision_info[0].hitbox_y = cpu_readmem24bew_word((cop_register[2]&0xffff0000)|(cop_collision_info[0].hitbox));
-				cop_collision_info[0].hitbox_x = cpu_readmem24bew_word(((cop_register[2]&0xffff0000)|(cop_collision_info[0].hitbox))+2);
+				cop_collision_info[0].hitbox = program_read_word_16be(cop_register[2]);
+				cop_collision_info[0].hitbox_y = program_read_word_16be((cop_register[2]&0xffff0000)|(cop_collision_info[0].hitbox));
+				cop_collision_info[0].hitbox_x = program_read_word_16be(((cop_register[2]&0xffff0000)|(cop_collision_info[0].hitbox))+2);
 
 				/* do the math */
 				cop_take_hit_box_params(0);
@@ -867,17 +867,17 @@ static WRITE16_HANDLER( generic_cop_w )
 
 			if(COP_CMD(0xba0,0xba2,0xba4,0xba6,0x000,0x000,0x000,0x000,u1,u2))
 			{
-				cop_collision_info[1].y = (cpu_readmem32bedw_dword(cop_register[1]+4));
-				cop_collision_info[1].x = (cpu_readmem32bedw_dword(cop_register[1]+8));
+				cop_collision_info[1].y = (program_read_dword_32be(cop_register[1]+4));
+				cop_collision_info[1].x = (program_read_dword_32be(cop_register[1]+8));
 				return;
 			}
 
 			/*(heatbrl)  | 6 | ffff | b880 | b60 be0 be2*/
 			if(COP_CMD(0xb60,0xbe0,0xbe2,0x000,0x000,0x000,0x000,0x000,u1,u2))
 			{
-				cop_collision_info[1].hitbox = cpu_readmem24bew_word(cop_register[3]);
-				cop_collision_info[1].hitbox_y = cpu_readmem24bew_word((cop_register[3]&0xffff0000)|(cop_collision_info[1].hitbox));
-				cop_collision_info[1].hitbox_x = cpu_readmem24bew_word(((cop_register[3]&0xffff0000)|(cop_collision_info[1].hitbox))+2);
+				cop_collision_info[1].hitbox = program_read_word_16be(cop_register[3]);
+				cop_collision_info[1].hitbox_y = program_read_word_16be((cop_register[3]&0xffff0000)|(cop_collision_info[1].hitbox));
+				cop_collision_info[1].hitbox_x = program_read_word_16be(((cop_register[3]&0xffff0000)|(cop_collision_info[1].hitbox))+2);
 
 				/* do the math */
 				cop_take_hit_box_params(1);
@@ -894,19 +894,19 @@ static WRITE16_HANDLER( generic_cop_w )
 				offs = (offset & 3) * 4;
 
 				/* TODO: I really suspect that following two are actually taken from the 0xa180 macro command then internally loaded */
-				abs_x = cpu_readmem24bew_word(cop_register[0] + 8) - cop_sprite_dma_abs_x;
-				abs_y = cpu_readmem24bew_word(cop_register[0] + 4) - cop_sprite_dma_abs_y;
-				rel_xy = cpu_readmem24bew_word(cop_sprite_dma_src + 4 + offs);
+				abs_x = program_read_word_16be(cop_register[0] + 8) - cop_sprite_dma_abs_x;
+				abs_y = program_read_word_16be(cop_register[0] + 4) - cop_sprite_dma_abs_y;
+				rel_xy = program_read_word_16be(cop_sprite_dma_src + 4 + offs);
 
 				/*if(rel_xy & 0x0706)*/
 				/*  log_cb(RETRO_LOG_DEBUG, LOGPRE "sprite rel_xy = %04x\n",rel_xy);*/
 
 				if(rel_xy & 1)
-					cpu_writemem24bew_word(cop_register[4] + offs + 4,0xc0 + abs_x - (rel_xy & 0xf8));
+					program_write_word_16be(cop_register[4] + offs + 4,0xc0 + abs_x - (rel_xy & 0xf8));
 				else
-					cpu_writemem24bew_word(cop_register[4] + offs + 4,(((rel_xy & 0x78) + (abs_x) - ((rel_xy & 0x80) ? 0x80 : 0))));
+					program_write_word_16be(cop_register[4] + offs + 4,(((rel_xy & 0x78) + (abs_x) - ((rel_xy & 0x80) ? 0x80 : 0))));
 
-				cpu_writemem24bew_word(cop_register[4] + offs + 6,(((rel_xy & 0x7800) >> 8) + (abs_y) - ((rel_xy & 0x8000) ? 0x80 : 0)));
+				program_write_word_16be(cop_register[4] + offs + 6,(((rel_xy & 0x7800) >> 8) + (abs_y) - ((rel_xy & 0x8000) ? 0x80 : 0)));
 				return;
 			}
 
@@ -917,8 +917,8 @@ static WRITE16_HANDLER( generic_cop_w )
 
 				offs = (offset & 3) * 4;
 
-				cpu_writemem24bew_word(cop_register[4] + offs + 0,cpu_readmem24bew_word(cop_sprite_dma_src + offs) + (cop_sprite_dma_param & 0x3f));
-				/*cpu_writemem24bew_word(cop_register[4] + offs + 2,cpu_readmem24bew_word(cop_sprite_dma_src+2 + offs));*/
+				program_write_word_16be(cop_register[4] + offs + 0,program_read_word_16be(cop_sprite_dma_src + offs) + (cop_sprite_dma_param & 0x3f));
+				/*program_write_word_16be(cop_register[4] + offs + 2,program_read_word_16be(cop_sprite_dma_src+2 + offs));*/
 				return;
 			}
 
@@ -942,13 +942,13 @@ static WRITE16_HANDLER( generic_cop_w )
 
 				offs = (offset & 3) * 4;
 
-				div = cpu_readmem24bew_word(cop_register[4] + offs) + 1;
-/*              offs_val = cpu_readmem24bew_word(cop_register[3] + offs);*/
+				div = program_read_word_16be(cop_register[4] + offs) + 1;
+/*              offs_val = program_read_word_16be(cop_register[3] + offs);*/
 				/*420 / 180 = 500 : 400 = 30 / 50 = 98 / 18*/
 
 				if(div == 0) { div = 1; }
 
-				cpu_writemem24bew_word((cop_register[6] + offs + 4), ((cpu_readmem24bew_word(cop_register[5] + offs + 4)) / div));
+				program_write_word_16be((cop_register[6] + offs + 4), ((program_read_word_16be(cop_register[5] + offs + 4)) / div));
 				return;
 			}
 
@@ -963,8 +963,8 @@ static WRITE16_HANDLER( generic_cop_w )
 				/* 0 [1] */
 				/* 0xc [1] */
 
-				cur_angle = cpu_readmem24bew(cop_register[1] + (0xc ^ 3));
-				cpu_writemem24bew(cop_register[1] + (0^3),cpu_readmem24bew(cop_register[1] + (0^3)) & 0xfb); /*correct?*/
+				cur_angle = program_read_byte_16be(cop_register[1] + (0xc ^ 3));
+				program_write_byte_16be(cop_register[1] + (0^3),program_read_byte_16be(cop_register[1] + (0^3)) & 0xfb); /*correct?*/
 
 				if(cur_angle >= cop_angle_compare)
 				{
@@ -972,7 +972,7 @@ static WRITE16_HANDLER( generic_cop_w )
 					if(cur_angle <= cop_angle_compare)
 					{
 						cur_angle = cop_angle_compare;
-						cpu_writemem24bew(cop_register[1] + (0^3),cpu_readmem24bew(cop_register[1] + (0^3)) | 2);
+						program_write_byte_16be(cop_register[1] + (0^3),program_read_byte_16be(cop_register[1] + (0^3)) | 2);
 					}
 				}
 				else if(cur_angle <= cop_angle_compare)
@@ -981,11 +981,11 @@ static WRITE16_HANDLER( generic_cop_w )
 					if(cur_angle >= cop_angle_compare)
 					{
 						cur_angle = cop_angle_compare;
-						cpu_writemem24bew(cop_register[1] + (0^3),cpu_readmem24bew(cop_register[1] + (0^3)) | 2);
+						program_write_byte_16be(cop_register[1] + (0^3),program_read_byte_16be(cop_register[1] + (0^3)) | 2);
 					}
 				}
 
-				cpu_writemem24bew(cop_register[1] + (0xc ^ 3),cur_angle);
+				program_write_byte_16be(cop_register[1] + (0xc ^ 3),cur_angle);
 				return;
 			}
 
@@ -996,8 +996,8 @@ static WRITE16_HANDLER( generic_cop_w )
 			{
 				INT8 cur_angle;
 
-				cur_angle = cpu_readmem24bew(cop_register[0] + (0x34 ^ 3));
-				/*cpu_writemem24bew(cop_register[0] + (0^3),cpu_readmem24bew(cop_register[0] + (0^3)) & 0xfb); */ /*correct?*/
+				cur_angle = program_read_byte_16be(cop_register[0] + (0x34 ^ 3));
+				/*program_write_byte_16be(cop_register[0] + (0^3),program_read_byte_16be(cop_register[0] + (0^3)) & 0xfb); */ /*correct?*/
 
 				if(cur_angle >= cop_angle_compare)
 				{
@@ -1006,7 +1006,7 @@ static WRITE16_HANDLER( generic_cop_w )
 					if(cur_angle <= cop_angle_compare)
 					{
 						cur_angle = cop_angle_compare;
-						/*cpu_writemem24bew(cop_register[0] + (0^3),cpu_readmem24bew(cop_register[0] + (0^3)) | 2);*/
+						/*program_write_byte_16be(cop_register[0] + (0^3),program_read_byte_16be(cop_register[0] + (0^3)) | 2);*/
 					}
 				}
 				else if(cur_angle <= cop_angle_compare)
@@ -1016,11 +1016,11 @@ static WRITE16_HANDLER( generic_cop_w )
 					if(cur_angle >= cop_angle_compare)
 					{
 						cur_angle = cop_angle_compare;
-						/*cpu_writemem24bew(cop_register[0] + (0^3),cpu_readmem24bew(cop_register[0] + (0^3)) | 2);*/
+						/*program_write_byte_16be(cop_register[0] + (0^3),program_read_byte_16be(cop_register[0] + (0^3)) | 2);*/
 					}
 				}
 
-				cpu_writemem24bew(cop_register[0] + (0x34 ^ 3),cur_angle);
+				program_write_byte_16be(cop_register[0] + (0x34 ^ 3),cur_angle);
 				return;
 			}
 
@@ -1066,30 +1066,30 @@ static WRITE16_HANDLER( generic_cop_w )
 
 					if(pal_brightness_mode == 5)
 					{
-						bt = ((cpu_readmem24bew_word(src + (cop_dma_fade_table * 0x400))) & 0x7c00) >> 5;
+						bt = ((program_read_word_16be(src + (cop_dma_fade_table * 0x400))) & 0x7c00) >> 5;
 						bt = fade_table(bt|(pal_brightness_val ^ 0));
-						b = ((cpu_readmem24bew_word(src)) & 0x7c00) >> 5;
+						b = ((program_read_word_16be(src)) & 0x7c00) >> 5;
 						b = fade_table(b|(pal_brightness_val ^ 0x1f));
 						pal_val = ((b + bt) & 0x1f) << 10;
-						gt = ((cpu_readmem24bew_word(src + (cop_dma_fade_table * 0x400))) & 0x03e0);
+						gt = ((program_read_word_16be(src + (cop_dma_fade_table * 0x400))) & 0x03e0);
 						gt = fade_table(gt|(pal_brightness_val ^ 0));
-						g = ((cpu_readmem24bew_word(src)) & 0x03e0);
+						g = ((program_read_word_16be(src)) & 0x03e0);
 						g = fade_table(g|(pal_brightness_val ^ 0x1f));
 						pal_val |= ((g + gt) & 0x1f) << 5;
-						rt = ((cpu_readmem24bew_word(src + (cop_dma_fade_table * 0x400))) & 0x001f) << 5;
+						rt = ((program_read_word_16be(src + (cop_dma_fade_table * 0x400))) & 0x001f) << 5;
 						rt = fade_table(rt|(pal_brightness_val ^ 0));
-						r = ((cpu_readmem24bew_word(src)) & 0x001f) << 5;
+						r = ((program_read_word_16be(src)) & 0x001f) << 5;
 						r = fade_table(r|(pal_brightness_val ^ 0x1f));
 						pal_val |= ((r + rt) & 0x1f);
 					}
 					else if(pal_brightness_mode == 4) /*Denjin Makai*/
 					{
-						bt =(cpu_readmem24bew_word(src + (cop_dma_fade_table * 0x400)) & 0x7c00) >> 10;
-						b = (cpu_readmem24bew_word(src) & 0x7c00) >> 10;
-						gt =(cpu_readmem24bew_word(src + (cop_dma_fade_table * 0x400)) & 0x03e0) >> 5;
-						g = (cpu_readmem24bew_word(src) & 0x03e0) >> 5;
-						rt =(cpu_readmem24bew_word(src + (cop_dma_fade_table * 0x400)) & 0x001f) >> 0;
-						r = (cpu_readmem24bew_word(src) & 0x001f) >> 0;
+						bt =(program_read_word_16be(src + (cop_dma_fade_table * 0x400)) & 0x7c00) >> 10;
+						b = (program_read_word_16be(src) & 0x7c00) >> 10;
+						gt =(program_read_word_16be(src + (cop_dma_fade_table * 0x400)) & 0x03e0) >> 5;
+						g = (program_read_word_16be(src) & 0x03e0) >> 5;
+						rt =(program_read_word_16be(src + (cop_dma_fade_table * 0x400)) & 0x001f) >> 0;
+						r = (program_read_word_16be(src) & 0x001f) >> 0;
 
 						if(pal_brightness_val == 0x10)
 							pal_val = bt << 10 | gt << 5 | rt << 0;
@@ -1111,10 +1111,10 @@ static WRITE16_HANDLER( generic_cop_w )
 					else
 					{
 						log_cb(RETRO_LOG_DEBUG, LOGPRE "Warning: palette DMA used with mode %02x!\n",pal_brightness_mode);
-						pal_val = cpu_readmem24bew_word(src);
+						pal_val = program_read_word_16be(src);
 					}
 
-					cpu_writemem24bew_word(dst, pal_val);
+					program_write_word_16be(dst, pal_val);
 					src+=2;
 					dst+=2;
 				}
@@ -1133,7 +1133,7 @@ static WRITE16_HANDLER( generic_cop_w )
 
 				for(i = 0;i < size;i++)
 				{
-					cpu_writemem24bew_word(dst, cpu_readmem24bew_word(src));
+					program_write_word_16be(dst, program_read_word_16be(src));
 					src+=2;
 					dst+=2;
 				}
@@ -1156,7 +1156,7 @@ static WRITE16_HANDLER( generic_cop_w )
 
 				for (i=address;i<address+length;i+=4)
 				{
-					cpu_writemem32bedw_dword(i, fill_val);
+					program_write_dword_32be(i, fill_val);
 				}
 
 				return;
@@ -1176,7 +1176,7 @@ static WRITE16_HANDLER( generic_cop_w )
 
 				for (i=address;i<address+length;i+=4)
 				{
-					cpu_writemem32bedw_dword(i, fill_val);
+					program_write_dword_32be(i, fill_val);
 				}
 
 				return;
@@ -1214,11 +1214,11 @@ static WRITE16_HANDLER( generic_cop_w )
 				{
 					for(j=i-2;j<sort_size;j+=2)
 					{
-						addri = cop_sort_ram_addr+cpu_readmem24bew_word(cop_sort_lookup+i);
-						addrj = cop_sort_ram_addr+cpu_readmem24bew_word(cop_sort_lookup+j);
+						addri = cop_sort_ram_addr+program_read_word_16be(cop_sort_lookup+i);
+						addrj = cop_sort_ram_addr+program_read_word_16be(cop_sort_lookup+j);
 
-						vali = cpu_readmem24bew_word(addri);
-						valj = cpu_readmem24bew_word(addrj);
+						vali = program_read_word_16be(addri);
+						valj = program_read_word_16be(addrj);
 
 						/*printf("%08x %08x %04x %04x\n",addri,addrj,vali,valj);*/
 
@@ -1233,9 +1233,9 @@ static WRITE16_HANDLER( generic_cop_w )
 						{
 							UINT16 xch_val;
 
-							xch_val = cpu_readmem24bew_word(cop_sort_lookup+i);
-							cpu_writemem24bew_word(cop_sort_lookup+i,cpu_readmem24bew_word(cop_sort_lookup+j));
-							cpu_writemem24bew_word(cop_sort_lookup+j,xch_val);
+							xch_val = program_read_word_16be(cop_sort_lookup+i);
+							program_write_word_16be(cop_sort_lookup+i,program_read_word_16be(cop_sort_lookup+j));
+							program_write_word_16be(cop_sort_lookup+j,xch_val);
 						}
 					}
 				}

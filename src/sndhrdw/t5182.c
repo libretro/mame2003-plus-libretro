@@ -168,32 +168,32 @@ static void setirq_callback(int param)
 		return;
 
 	if (irqstate == 0)	/* no IRQs pending */
-		cpu_set_irq_line(cpunum, 0, CLEAR_LINE);
+		cpunum_set_input_line(cpunum, 0, CLEAR_LINE);
 	else	/* IRQ pending */
-		cpu_set_irq_line(cpunum, 0, ASSERT_LINE);
+		cpunum_set_input_line(cpunum, 0, ASSERT_LINE);
 }
 
-READ_HANDLER(t5182shared_r)
+READ8_HANDLER(t5182shared_r)
 {
 	return t5182_sharedram[offset];
 }
 
-WRITE_HANDLER(t5182shared_w)
+WRITE8_HANDLER(t5182shared_w)
 {
 	t5182_sharedram[offset] = data;
 }
 
-WRITE_HANDLER( t5182_sound_irq_w )
+WRITE8_HANDLER( t5182_sound_irq_w )
 {
 	timer_set(TIME_NOW,CPU_ASSERT,setirq_callback);
 }
 
-static WRITE_HANDLER( t5182_ym2151_irq_ack_w )
+WRITE8_HANDLER( t5182_ym2151_irq_ack_w )
 {
 	timer_set(TIME_NOW,YM2151_ACK,setirq_callback);
 }
 
-static WRITE_HANDLER( t5182_cpu_irq_ack_w )
+WRITE8_HANDLER( t5182_cpu_irq_ack_w )
 {
 	timer_set(TIME_NOW,CPU_CLEAR,setirq_callback);
 }
@@ -210,32 +210,32 @@ static void t5182_ym2151_irq_handler(int irq)
 
 int semaphore_main, semaphore_snd;
 
-READ_HANDLER(t5182_sharedram_semaphore_snd_r)
+READ8_HANDLER(t5182_sharedram_semaphore_snd_r)
 {
 	return semaphore_snd;
 }
 
-WRITE_HANDLER(t5182_sharedram_semaphore_main_acquire_w)
+WRITE8_HANDLER(t5182_sharedram_semaphore_main_acquire_w)
 {
 	semaphore_main = 1;
 }
 
-WRITE_HANDLER(t5182_sharedram_semaphore_main_release_w)
+WRITE8_HANDLER(t5182_sharedram_semaphore_main_release_w)
 {
 	semaphore_main = 0;
 }
 
-static WRITE_HANDLER(t5182_sharedram_semaphore_snd_acquire_w)
+WRITE8_HANDLER(t5182_sharedram_semaphore_snd_acquire_w)
 {
 	semaphore_snd = 1;
 }
 
-static WRITE_HANDLER(t5182_sharedram_semaphore_snd_release_w)
+WRITE8_HANDLER(t5182_sharedram_semaphore_snd_release_w)
 {
 	semaphore_snd = 0;
 }
 
-READ_HANDLER(t5182_sharedram_semaphore_main_r)
+READ8_HANDLER(t5182_sharedram_semaphore_main_r)
 {
 	return semaphore_main | (irqstate & 2);
 }
@@ -269,19 +269,12 @@ const struct YM2151interface t5182_ym2151_interface =
 	/*  A0XX*/
 	/* rest unused*/
 
-MEMORY_READ_START( t5182_readmem )
-    { 0x0000, 0x1fff, MRA_ROM },/* internal ROM*/
-	{ 0x2000, 0x27ff, MRA_RAM },/* internal RAM*/
-	{ 0x4000, 0x40ff, MRA_RAM },
-	{ 0x8000, 0xffff, MRA_ROM },/* external ROM*/
-MEMORY_END
-
-MEMORY_WRITE_START( t5182_writemem )
-    { 0x0000, 0x1fff, MWA_ROM },/* internal ROM*/
-	{ 0x2000, 0x27ff, MWA_RAM },/* internal RAM*/
-	{ 0x4000, 0x40ff, MWA_RAM, &t5182_sharedram },
-	{ 0x8000, 0xffff, MWA_ROM },/* external ROM*/
-MEMORY_END
+ADDRESS_MAP_START( t5182_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* internal ROM*/
+    AM_RANGE(0x2000, 0x27ff) AM_RAM	/* internal RAM*/
+    AM_RANGE(0x4000, 0x40ff) AM_RAM AM_BASE(&t5182_sharedram)
+    AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* external ROM*/
+ADDRESS_MAP_END
 
 
 	/* 00  W YM2151 address*/
@@ -295,27 +288,24 @@ MEMORY_END
 	/*       with coins wired to the T5182 maps it in its own port map */
 	/* 40  W external ROM banking? (the only 0 bit enables a ROM)*/
 	/* 50  W test mode status flags (bit 0 = ROM test fail, bit 1 = RAM test fail, bit 2 = YM2151 IRQ not received)*/
-PORT_READ_START( t5182_readport )
-    { 0x01, 0x01, YM2151_status_port_0_r },
-	{ 0x20, 0x20, t5182_sharedram_semaphore_main_r },
-PORT_END
-
-PORT_WRITE_START( t5182_writeport )
-    { 0x00, 0x00, YM2151_register_port_0_w },
-	{ 0x01, 0x01, YM2151_data_port_0_w },
-	{ 0x10, 0x10, t5182_sharedram_semaphore_snd_acquire_w },
-	{ 0x11, 0x11, t5182_sharedram_semaphore_snd_release_w },
-	{ 0x12, 0x12, t5182_ym2151_irq_ack_w },
-	{ 0x13, 0x13, t5182_cpu_irq_ack_w },
-PORT_END
+ADDRESS_MAP_START( t5182_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+    AM_RANGE(0x00, 0x00) AM_WRITE(YM2151_register_port_0_w)
+    AM_RANGE(0x01, 0x01) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0x10, 0x10) AM_WRITE(t5182_sharedram_semaphore_snd_acquire_w)
+	AM_RANGE(0x11, 0x11) AM_WRITE(t5182_sharedram_semaphore_snd_release_w)
+	AM_RANGE(0x12, 0x12) AM_WRITE(t5182_ym2151_irq_ack_w)
+	AM_RANGE(0x13, 0x13) AM_WRITE(t5182_cpu_irq_ack_w)
+	AM_RANGE(0x20, 0x20) AM_READ(t5182_sharedram_semaphore_main_r)
+ADDRESS_MAP_END
 
 
 MACHINE_DRIVER_START( t5182_audio ) 
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG(CPUTAG_T5182,Z80, 14318180/4)
-	MDRV_CPU_MEMORY(t5182_readmem, t5182_writemem)
-	MDRV_CPU_PORTS(t5182_readport, t5182_writeport)
+	MDRV_CPU_PROGRAM_MAP(t5182_map, 0)
+	MDRV_CPU_IO_MAP(t5182_portmap, 0)
 
 	/* sound hardware */
     MDRV_SOUND_ADD(YM2151, t5182_ym2151_interface)

@@ -32,6 +32,7 @@ Memo:
 ******************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "cpu/z80/z80.h"
 
 
@@ -39,19 +40,19 @@ VIDEO_UPDATE( ojankohs );
 PALETTE_INIT( ojankoy );
 VIDEO_START( ojankohs );
 VIDEO_START( ojankoy );
-READ_HANDLER( ojankohs_palette_r );
-WRITE_HANDLER( ojankohs_palette_w );
-WRITE_HANDLER( ccasino_palette_w );
-READ_HANDLER( ojankohs_videoram_r );
-WRITE_HANDLER( ojankohs_videoram_w );
-READ_HANDLER( ojankohs_colorram_r );
-WRITE_HANDLER( ojankohs_colorram_w );
-WRITE_HANDLER( ojankohs_gfxreg_w );
-WRITE_HANDLER( ojankohs_flipscreen_w );
+READ8_HANDLER( ojankohs_palette_r );
+WRITE8_HANDLER( ojankohs_palette_w );
+WRITE8_HANDLER( ccasino_palette_w );
+READ8_HANDLER( ojankohs_videoram_r );
+WRITE8_HANDLER( ojankohs_videoram_w );
+READ8_HANDLER( ojankohs_colorram_r );
+WRITE8_HANDLER( ojankohs_colorram_w );
+WRITE8_HANDLER( ojankohs_gfxreg_w );
+WRITE8_HANDLER( ojankohs_flipscreen_w );
 VIDEO_UPDATE( ojankoc );
 VIDEO_START( ojankoc );
-WRITE_HANDLER( ojankoc_palette_w );
-WRITE_HANDLER( ojankoc_videoram_w );
+WRITE8_HANDLER( ojankoc_palette_w );
+WRITE8_HANDLER( ojankoc_videoram_w );
 void ojankoc_flipscreen(int data);
 
 
@@ -59,6 +60,18 @@ static int ojankohs_portselect;
 static int ojankohs_adpcm_reset;
 static int ojankohs_adpcm_data;
 static int ojankohs_vclk_left;
+
+void ojankohs_driver_register_state(void)
+{
+	if (memory_region(REGION_USER1))
+		memory_configure_bank(1, 0, 16, memory_region(REGION_USER1), 0x8000);
+	else
+		memory_configure_bank(1, 0, (memory_region_length(REGION_CPU1) - 0x10000) / 0x4000, memory_region(REGION_CPU1) + 0x10000, 0x4000);
+	state_save_register_int("ojankohs", 0, "portselect", &ojankohs_portselect);
+	state_save_register_int("ojankohs", 0, "adpcm_reset", &ojankohs_adpcm_reset);
+	state_save_register_int("ojankohs", 0, "adpcm_data", &ojankohs_adpcm_data);
+	state_save_register_int("ojankohs", 0, "vclk_left", &ojankohs_vclk_left);
+}
 
 
 static MACHINE_INIT( ojankohs )
@@ -70,18 +83,14 @@ static MACHINE_INIT( ojankohs )
 	ojankohs_vclk_left = 0;
 }
 
-static WRITE_HANDLER( ojankohs_rombank_w )
+static WRITE8_HANDLER( ojankohs_rombank_w )
 {
-	unsigned char *ROM = memory_region(REGION_CPU1);
-
-	cpu_setbank(1, &ROM[0x10000 + (0x4000 * (data & 0x3f))]);
+	memory_set_bank(1, data & 0x3f);
 }
 
-static WRITE_HANDLER( ojankoy_rombank_w )
+static WRITE8_HANDLER( ojankoy_rombank_w )
 {
-	unsigned char *ROM = memory_region(REGION_CPU1);
-
-	cpu_setbank(1, &ROM[0x10000 + (0x4000 * (data & 0x1f))]);
+	memory_set_bank(1, data & 0x1f);
 
 	ojankohs_adpcm_reset = ((data & 0x20) >> 5);
 	if (!ojankohs_adpcm_reset) ojankohs_vclk_left = 0;
@@ -89,7 +98,7 @@ static WRITE_HANDLER( ojankoy_rombank_w )
 	MSM5205_reset_w(0, !ojankohs_adpcm_reset);
 }
 
-static WRITE_HANDLER( ojankohs_adpcm_reset_w )
+static WRITE8_HANDLER( ojankohs_adpcm_reset_w )
 {
 	ojankohs_adpcm_reset = (data & 0x01);
 	ojankohs_vclk_left = 0;
@@ -97,7 +106,7 @@ static WRITE_HANDLER( ojankohs_adpcm_reset_w )
 	MSM5205_reset_w(0, !ojankohs_adpcm_reset);
 }
 
-static WRITE_HANDLER( ojankohs_msm5205_w )
+static WRITE8_HANDLER( ojankohs_msm5205_w )
 {
 	ojankohs_adpcm_data = data;
 	ojankohs_vclk_left = 2;
@@ -118,27 +127,24 @@ static void ojankohs_adpcm_int(int irq)
 
 	/* generate an NMI if we're out of data */
 	if (!ojankohs_vclk_left) 
-		cpu_set_nmi_line(0, PULSE_LINE);
+		cpunum_set_input_line(0, INPUT_LINE_NMI, PULSE_LINE);
 }
 
-static WRITE_HANDLER( ojankoc_ctrl_w )
+static WRITE8_HANDLER( ojankoc_ctrl_w )
 {
-	data8_t *BANKROM = memory_region(REGION_USER1);
-	UINT32 bank_address = (data & 0x0f) * 0x8000;
-
-	cpu_setbank(1, &BANKROM[bank_address]);
+	memory_set_bank(1, data & 0x0f);
 
 	ojankohs_adpcm_reset = ((data & 0x10) >> 4);
 	MSM5205_reset_w(0, (!(data & 0x10) >> 4));
 	ojankoc_flipscreen(data);
 }
 
-static WRITE_HANDLER( ojankohs_portselect_w )
+static WRITE8_HANDLER( ojankohs_portselect_w )
 {
 	ojankohs_portselect = data;
 }
 
-static READ_HANDLER( ojankohs_keymatrix_r )
+static READ8_HANDLER( ojankohs_keymatrix_r )
 {
 	int ret;
 
@@ -164,7 +170,7 @@ static READ_HANDLER( ojankohs_keymatrix_r )
 	return ret;
 }
 
-static READ_HANDLER( ojankoc_keymatrix_r )
+static READ8_HANDLER( ojankoc_keymatrix_r )
 {
 	int i;
 	int ret = 0;
@@ -177,7 +183,7 @@ static READ_HANDLER( ojankoc_keymatrix_r )
 	return (ret & 0x3f) | (readinputport(12 + offset) & 0xc0);
 }
 
-static READ_HANDLER( ojankohs_ay8910_0_r )
+static READ8_HANDLER( ojankohs_ay8910_0_r )
 {
 	/* DIPSW 2*/
 	return (((readinputport(2) & 0x01) << 7) | ((readinputport(2) & 0x02) << 5) |
@@ -186,7 +192,7 @@ static READ_HANDLER( ojankohs_ay8910_0_r )
 	        ((readinputport(2) & 0x40) >> 5) | ((readinputport(2) & 0x80) >> 7));
 }
 
-static READ_HANDLER( ojankohs_ay8910_1_r )
+static READ8_HANDLER( ojankohs_ay8910_1_r )
 {
 	/* DIPSW 1*/
 	return (((readinputport(3) & 0x01) << 7) | ((readinputport(3) & 0x02) << 5) |
@@ -195,150 +201,111 @@ static READ_HANDLER( ojankohs_ay8910_1_r )
 	        ((readinputport(3) & 0x40) >> 5) | ((readinputport(3) & 0x80) >> 7));
 }
 
-static READ_HANDLER( ojankoy_ay8910_0_r )
+static READ8_HANDLER( ojankoy_ay8910_0_r )
 {
 	return readinputport(2);				/* DIPSW 2*/
 }
 
-static READ_HANDLER( ojankoy_ay8910_1_r )
+static READ8_HANDLER( ojankoy_ay8910_1_r )
 {
 	return readinputport(3);				/* DIPSW 1*/
 }
 
-static READ_HANDLER( ccasino_dipsw3_r )
+static READ8_HANDLER( ccasino_dipsw3_r )
 {
 	return (readinputport(9) ^ 0xff);		/* DIPSW 3*/
 }
 
-static READ_HANDLER( ccasino_dipsw4_r )
+static READ8_HANDLER( ccasino_dipsw4_r )
 {
 	return (readinputport(10) ^ 0xff);		/* DIPSW 4*/
 }
 
-static WRITE_HANDLER( ojankoy_coinctr_w )
+static WRITE8_HANDLER( ojankoy_coinctr_w )
 {
 	coin_counter_w( 0, (data & 0x01));
 }
 
-static WRITE_HANDLER( ccasino_coinctr_w )
+static WRITE8_HANDLER( ccasino_coinctr_w )
 {
 	coin_counter_w(0, (data & 0x02));
 }
 
 
-static MEMORY_READ_START( readmem_ojankohs )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x8fff, ojankohs_videoram_r },
-	{ 0x9000, 0x9fff, ojankohs_colorram_r },
-	{ 0xa000, 0xb7ff, MRA_RAM },
-	{ 0xb800, 0xbfff, ojankohs_palette_r },
-	{ 0xc000, 0xffff, MRA_BANK1 },
-MEMORY_END
+static ADDRESS_MAP_START( map_ojankohs, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x8fff) AM_READWRITE(ojankohs_videoram_r, ojankohs_videoram_w)
+	AM_RANGE(0x9000, 0x9fff) AM_READWRITE(ojankohs_colorram_r, ojankohs_colorram_w)
+	AM_RANGE(0xa000, 0xb7ff) AM_RAM AM_BASE(&generic_nvram) AM_SIZE(&generic_nvram_size)
+	AM_RANGE(0xb800, 0xbfff) AM_READWRITE(ojankohs_palette_r, ojankohs_palette_w)
+	AM_RANGE(0xc000, 0xffff) AM_READWRITE(MRA8_BANK1, MWA8_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem_ojankohs )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x8fff, ojankohs_videoram_w },
-	{ 0x9000, 0x9fff, ojankohs_colorram_w },
-	{ 0xa000, 0xb7ff, MWA_RAM, &generic_nvram, &generic_nvram_size },
-	{ 0xb800, 0xbfff, ojankohs_palette_w },
-	{ 0xc000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( map_ojankoy, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x9fff) AM_READWRITE(ojankohs_videoram_r, ojankohs_videoram_w)
+	AM_RANGE(0xa000, 0xafff) AM_READWRITE(ojankohs_colorram_r, ojankohs_colorram_w)
+	AM_RANGE(0xb000, 0xbfff) AM_RAM AM_BASE(&generic_nvram) AM_SIZE(&generic_nvram_size)
+	AM_RANGE(0xc000, 0xffff) AM_READWRITE(MRA8_BANK1, MWA8_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( readmem_ojankoy )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x9fff, ojankohs_videoram_r },
-	{ 0xa000, 0xafff, ojankohs_colorram_r },
-	{ 0xb000, 0xbfff, MRA_RAM },
-	{ 0xc000, 0xffff, MRA_BANK1 },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem_ojankoy )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x9fff, ojankohs_videoram_w },
-	{ 0xa000, 0xafff, ojankohs_colorram_w },
-	{ 0xb000, 0xbfff, MWA_RAM, &generic_nvram, &generic_nvram_size },
-	{ 0xc000, 0xffff, MWA_ROM },
-MEMORY_END
-
-static MEMORY_READ_START( readmem_ojankoc )
-	{ 0x0000, 0x77ff, MRA_ROM },
-	{ 0x7800, 0x7fff, MRA_RAM },
-	{ 0x8000, 0xffff, MRA_BANK1 },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem_ojankoc )
-	{ 0x0000, 0x77ff, MWA_ROM },
-	{ 0x7800, 0x7fff, MWA_RAM, &generic_nvram, &generic_nvram_size },
-	{ 0x8000, 0xffff, ojankoc_videoram_w },
-MEMORY_END
+static ADDRESS_MAP_START( map_ojankoc, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x77ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x7800, 0x7fff) AM_RAM AM_BASE(&generic_nvram) AM_SIZE(&generic_nvram_size)
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_BANK1, ojankoc_videoram_w)
+ADDRESS_MAP_END
 
 
-static PORT_READ_START( readport_ojankohs )
-	{ 0x00, 0x00, input_port_0_r },
-	{ 0x01, 0x01, ojankohs_keymatrix_r },
-	{ 0x02, 0x02, input_port_1_r },
-	{ 0x06, 0x06, AY8910_read_port_0_r },
-PORT_END
+static ADDRESS_MAP_START( portmap_ojankohs, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READWRITE(input_port_0_r, ojankohs_portselect_w)
+	AM_RANGE(0x01, 0x01) AM_READWRITE(ojankohs_keymatrix_r, ojankohs_rombank_w)
+	AM_RANGE(0x02, 0x02) AM_READWRITE(input_port_1_r, ojankohs_gfxreg_w)
+	AM_RANGE(0x03, 0x03) AM_WRITE(ojankohs_adpcm_reset_w)
+	AM_RANGE(0x04, 0x04) AM_WRITE(ojankohs_flipscreen_w)
+	AM_RANGE(0x05, 0x05) AM_WRITE(ojankohs_msm5205_w)
+	AM_RANGE(0x06, 0x06) AM_READWRITE(AY8910_read_port_0_r, AY8910_write_port_0_w)
+	AM_RANGE(0x07, 0x07) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x10, 0x10) AM_WRITE(MWA8_NOP)				/* unknown*/
+	AM_RANGE(0x11, 0x11) AM_WRITE(MWA8_NOP)				/* unknown*/
+ADDRESS_MAP_END
 
-static PORT_WRITE_START( writeport_ojankohs )
-	{ 0x00, 0x00, ojankohs_portselect_w },
-	{ 0x01, 0x01, ojankohs_rombank_w },
-	{ 0x02, 0x02, ojankohs_gfxreg_w },
-	{ 0x03, 0x03, ojankohs_adpcm_reset_w },
-	{ 0x04, 0x04, ojankohs_flipscreen_w },
-	{ 0x05, 0x05, ojankohs_msm5205_w },
-	{ 0x06, 0x06, AY8910_write_port_0_w },
-	{ 0x07, 0x07, AY8910_control_port_0_w },
-	{ 0x10, 0x10, IOWP_NOP },				/* unknown*/
-	{ 0x11, 0x11, IOWP_NOP },				/* unknown*/
-PORT_END
+static ADDRESS_MAP_START( portmap_ojankoy, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READWRITE(input_port_0_r, ojankohs_portselect_w)
+	AM_RANGE(0x01, 0x01) AM_READWRITE(ojankohs_keymatrix_r, ojankoy_rombank_w)
+	AM_RANGE(0x02, 0x02) AM_READWRITE(input_port_1_r, ojankoy_coinctr_w)
+	AM_RANGE(0x04, 0x04) AM_WRITE(ojankohs_flipscreen_w)
+	AM_RANGE(0x05, 0x05) AM_WRITE(ojankohs_msm5205_w)
+	AM_RANGE(0x06, 0x06) AM_READWRITE(AY8910_read_port_0_r, AY8910_write_port_0_w)
+	AM_RANGE(0x07, 0x07) AM_WRITE(AY8910_control_port_0_w)
+ADDRESS_MAP_END
 
-static PORT_WRITE_START( writeport_ojankoy )
-	{ 0x00, 0x00, ojankohs_portselect_w },
-	{ 0x01, 0x01, ojankoy_rombank_w },
-	{ 0x02, 0x02, ojankoy_coinctr_w },
-	{ 0x04, 0x04, ojankohs_flipscreen_w },
-	{ 0x05, 0x05, ojankohs_msm5205_w },
-	{ 0x06, 0x06, AY8910_write_port_0_w },
-	{ 0x07, 0x07, AY8910_control_port_0_w },
-PORT_END
+static ADDRESS_MAP_START( portmap_ccasino, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READWRITE(input_port_0_r, ojankohs_portselect_w)
+	AM_RANGE(0x01, 0x01) AM_READWRITE(ojankohs_keymatrix_r, ojankohs_rombank_w)
+	AM_RANGE(0x02, 0x02) AM_READWRITE(input_port_1_r, ccasino_coinctr_w)
+	AM_RANGE(0x03, 0x03) AM_READWRITE(ccasino_dipsw3_r, ojankohs_adpcm_reset_w)
+	AM_RANGE(0x04, 0x04) AM_READWRITE(ccasino_dipsw4_r, ojankohs_flipscreen_w)
+	AM_RANGE(0x05, 0x05) AM_WRITE(ojankohs_msm5205_w)
+	AM_RANGE(0x06, 0x06) AM_READWRITE(AY8910_read_port_0_r, AY8910_write_port_0_w)
+	AM_RANGE(0x07, 0x07) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x08, 0x0f) AM_WRITE(ccasino_palette_w)		/* 16bit address access*/
+	AM_RANGE(0x10, 0x10) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0x11, 0x11) AM_WRITE(MWA8_NOP)
+ADDRESS_MAP_END
 
-static PORT_READ_START( readport_ccasino )
-	{ 0x00, 0x00, input_port_0_r },
-	{ 0x01, 0x01, ojankohs_keymatrix_r },
-	{ 0x02, 0x02, input_port_1_r },
-	{ 0x03, 0x03, ccasino_dipsw3_r },
-	{ 0x04, 0x04, ccasino_dipsw4_r },
-	{ 0x06, 0x06, AY8910_read_port_0_r },
-PORT_END
-
-static PORT_WRITE_START( writeport_ccasino )
-	{ 0x00, 0x00, ojankohs_portselect_w },
-	{ 0x01, 0x01, ojankohs_rombank_w },
-	{ 0x02, 0x02, ccasino_coinctr_w },
-	{ 0x03, 0x03, ojankohs_adpcm_reset_w },
-	{ 0x04, 0x04, ojankohs_flipscreen_w },
-	{ 0x05, 0x05, ojankohs_msm5205_w },
-	{ 0x06, 0x06, AY8910_write_port_0_w },
-	{ 0x07, 0x07, AY8910_control_port_0_w },
-	{ 0x08, 0x0f, ccasino_palette_w },		/* 16bit address access*/
-	{ 0x10, 0x10, IOWP_NOP },
-	{ 0x11, 0x11, IOWP_NOP },
-PORT_END
-
-static PORT_READ_START( readport_ojankoc )
-	{ 0xfc, 0xfd, ojankoc_keymatrix_r },
-	{ 0xff, 0xff, AY8910_read_port_0_r },
-PORT_END
-
-static PORT_WRITE_START( writeport_ojankoc )
-	{ 0x00, 0x1f, ojankoc_palette_w },
-	{ 0xf9, 0xf9, ojankohs_msm5205_w },
-	{ 0xfb, 0xfb, ojankoc_ctrl_w },
-	{ 0xfd, 0xfd, ojankohs_portselect_w },
-	{ 0xfe, 0xfe, AY8910_write_port_0_w },
-	{ 0xff, 0xff, AY8910_control_port_0_w },
-PORT_END
+static ADDRESS_MAP_START( portmap_ojankoc, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x1f) AM_WRITE(ojankoc_palette_w)
+	AM_RANGE(0xf9, 0xf9) AM_WRITE(ojankohs_msm5205_w)
+	AM_RANGE(0xfb, 0xfb) AM_WRITE(ojankoc_ctrl_w)
+	AM_RANGE(0xfc, 0xfd) AM_READ(ojankoc_keymatrix_r)
+	AM_RANGE(0xfd, 0xfd) AM_WRITE(ojankohs_portselect_w)
+	AM_RANGE(0xfe, 0xfe) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0xff, 0xff) AM_READWRITE(AY8910_read_port_0_r, AY8910_control_port_0_w)
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( ojankohs )
@@ -973,8 +940,8 @@ static MACHINE_DRIVER_START( ojankohs )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80,12000000/2)		/* 6.00 MHz ? */
-	MDRV_CPU_MEMORY(readmem_ojankohs,writemem_ojankohs)
-	MDRV_CPU_PORTS(readport_ojankohs,writeport_ojankohs)
+	MDRV_CPU_PROGRAM_MAP(map_ojankohs, 0)
+	MDRV_CPU_IO_MAP(portmap_ojankohs, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -1002,8 +969,8 @@ static MACHINE_DRIVER_START( ojankoy )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80,12000000/2)		/* 6.00 MHz ? */
-	MDRV_CPU_MEMORY(readmem_ojankoy,writemem_ojankoy)
-	MDRV_CPU_PORTS(readport_ojankohs,writeport_ojankoy)
+	MDRV_CPU_PROGRAM_MAP(map_ojankoy, 0)
+	MDRV_CPU_IO_MAP(portmap_ojankoy, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -1032,8 +999,8 @@ static MACHINE_DRIVER_START( ccasino )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80,12000000/2)		/* 6.00 MHz ? */
-	MDRV_CPU_MEMORY(readmem_ojankoy,writemem_ojankoy)
-	MDRV_CPU_PORTS(readport_ccasino,writeport_ccasino)
+	MDRV_CPU_PROGRAM_MAP(map_ojankoy, 0)
+	MDRV_CPU_IO_MAP(portmap_ccasino, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -1061,8 +1028,8 @@ static MACHINE_DRIVER_START( ojankoc )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80,8000000/2)			/* 4.00 MHz */
-	MDRV_CPU_MEMORY(readmem_ojankoc,writemem_ojankoc)
-	MDRV_CPU_PORTS(readport_ojankoc,writeport_ojankoc)
+	MDRV_CPU_PROGRAM_MAP(map_ojankoc, 0)
+	MDRV_CPU_IO_MAP(portmap_ojankoc, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)

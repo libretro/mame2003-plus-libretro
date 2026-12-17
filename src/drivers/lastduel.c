@@ -44,108 +44,72 @@ static WRITE16_HANDLER( lastduel_sound_w )
 
 /******************************************************************************/
 
-static MEMORY_READ16_START( lastduel_readmem )
-	{ 0x000000, 0x05ffff, MRA16_ROM },
-	{ 0xfc0800, 0xfc0fff, MRA16_RAM },
-	{ 0xfc4000, 0xfc4001, input_port_0_word_r },
-	{ 0xfc4002, 0xfc4003, input_port_1_word_r },
-	{ 0xfc4004, 0xfc4005, input_port_2_word_r },
-	{ 0xfc4006, 0xfc4007, input_port_3_word_r },
-	{ 0xfcc000, 0xfcdfff, MRA16_RAM },
-	{ 0xfd0000, 0xfd3fff, MRA16_RAM },
-	{ 0xfd4000, 0xfd7fff, MRA16_RAM },
-	{ 0xfd8000, 0xfd87ff, MRA16_RAM },
-	{ 0xfe0000, 0xffffff, MRA16_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( lastduel_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x05ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0xfc0000, 0xfc0003) AM_WRITE(MWA16_NOP) /* Written rarely */
+	AM_RANGE(0xfc0800, 0xfc0fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xfc4000, 0xfc4001) AM_READWRITE(input_port_0_word_r, lastduel_flip_w)
+	AM_RANGE(0xfc4002, 0xfc4003) AM_READWRITE(input_port_1_word_r, lastduel_sound_w)
+	AM_RANGE(0xfc4004, 0xfc4005) AM_READ(input_port_2_word_r)
+	AM_RANGE(0xfc4006, 0xfc4007) AM_READ(input_port_3_word_r)
+	AM_RANGE(0xfc8000, 0xfc8007) AM_WRITE(lastduel_scroll_w)
+	AM_RANGE(0xfcc000, 0xfcdfff) AM_READWRITE(MRA16_RAM, lastduel_vram_w) AM_BASE(&lastduel_vram)
+	AM_RANGE(0xfd0000, 0xfd3fff) AM_READWRITE(MRA16_RAM, lastduel_scroll1_w) AM_BASE(&lastduel_scroll1)
+	AM_RANGE(0xfd4000, 0xfd7fff) AM_READWRITE(MRA16_RAM, lastduel_scroll2_w) AM_BASE(&lastduel_scroll2)
+	AM_RANGE(0xfd8000, 0xfd87ff) AM_READWRITE(MRA16_RAM, paletteram16_RRRRGGGGBBBBIIII_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0xfe0000, 0xffffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE16_START( lastduel_writemem )
-	{ 0x000000, 0x05ffff, MWA16_ROM },
-	{ 0xfc0000, 0xfc0003, MWA16_NOP }, /* Written rarely */
-	{ 0xfc0800, 0xfc0fff, MWA16_RAM, &spriteram16, &spriteram_size },
-	{ 0xfc4000, 0xfc4001, lastduel_flip_w },
-	{ 0xfc4002, 0xfc4003, lastduel_sound_w },
-	{ 0xfc8000, 0xfc8007, lastduel_scroll_w },
-	{ 0xfcc000, 0xfcdfff, lastduel_vram_w, &lastduel_vram },
-	{ 0xfd0000, 0xfd3fff, lastduel_scroll1_w, &lastduel_scroll1 },
-	{ 0xfd4000, 0xfd7fff, lastduel_scroll2_w, &lastduel_scroll2 },
-	{ 0xfd8000, 0xfd87ff, paletteram16_RRRRGGGGBBBBIIII_word_w, &paletteram16 },
-	{ 0xfe0000, 0xffffff, MWA16_RAM },
-MEMORY_END
-
-static MEMORY_READ16_START( madgear_readmem )
-	{ 0x000000, 0x07ffff, MRA16_ROM },
-	{ 0xfc1800, 0xfc1fff, MRA16_RAM },
-	{ 0xfc4000, 0xfc4001, input_port_0_word_r },
-	{ 0xfc4002, 0xfc4003, input_port_1_word_r },
-	{ 0xfc4004, 0xfc4005, input_port_2_word_r },
-	{ 0xfc4006, 0xfc4007, input_port_3_word_r },
-	{ 0xfc8000, 0xfc9fff, MRA16_RAM },
-	{ 0xfcc000, 0xfcc7ff, MRA16_RAM },
-	{ 0xfd4000, 0xfd7fff, MRA16_RAM },
-	{ 0xfd8000, 0xfdffff, MRA16_RAM },
-	{ 0xff0000, 0xffffff, MRA16_RAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( madgear_writemem )
-	{ 0x000000, 0x07ffff, MWA16_ROM },
-	{ 0xfc1800, 0xfc1fff, MWA16_RAM, &spriteram16, &spriteram_size },
-	{ 0xfc4000, 0xfc4001, lastduel_flip_w },
-	{ 0xfc4002, 0xfc4003, lastduel_sound_w },
-	{ 0xfc8000, 0xfc9fff, lastduel_vram_w, &lastduel_vram },
-	{ 0xfcc000, 0xfcc7ff, paletteram16_RRRRGGGGBBBBIIII_word_w, &paletteram16 },
-	{ 0xfd0000, 0xfd0007, lastduel_scroll_w },
-	{ 0xfd4000, 0xfd7fff, madgear_scroll1_w, &lastduel_scroll1 },
-	{ 0xfd8000, 0xfdffff, madgear_scroll2_w, &lastduel_scroll2 },
-	{ 0xff0000, 0xffffff, MWA16_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( madgear_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0xfc1800, 0xfc1fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xfc4000, 0xfc4001) AM_READWRITE(input_port_0_word_r, lastduel_flip_w)
+	AM_RANGE(0xfc4002, 0xfc4003) AM_READWRITE(input_port_1_word_r, lastduel_sound_w)
+	AM_RANGE(0xfc4004, 0xfc4005) AM_READ(input_port_2_word_r)
+	AM_RANGE(0xfc4006, 0xfc4007) AM_READ(input_port_3_word_r)
+	AM_RANGE(0xfc8000, 0xfc9fff) AM_READWRITE(MRA16_RAM, lastduel_vram_w) AM_BASE(&lastduel_vram)
+	AM_RANGE(0xfcc000, 0xfcc7ff) AM_READWRITE(MRA16_RAM, paletteram16_RRRRGGGGBBBBIIII_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0xfd0000, 0xfd0007) AM_WRITE(lastduel_scroll_w)
+	AM_RANGE(0xfd4000, 0xfd7fff) AM_READWRITE(MRA16_RAM, madgear_scroll1_w) AM_BASE(&lastduel_scroll1)
+	AM_RANGE(0xfd8000, 0xfdffff) AM_READWRITE(MRA16_RAM, madgear_scroll2_w) AM_BASE(&lastduel_scroll2)
+	AM_RANGE(0xff0000, 0xffffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+ADDRESS_MAP_END
 
 /******************************************************************************/
 
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0xdfff, MRA_ROM },
-	{ 0xe000, 0xe7ff, MRA_RAM },
-	{ 0xe800, 0xe800, YM2203_status_port_0_r },
-	{ 0xf000, 0xf000, YM2203_status_port_1_r },
-	{ 0xf800, 0xf800, soundlatch_r },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xdfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xe000, 0xe7ff) AM_RAM
+	AM_RANGE(0xe800, 0xe800) AM_READWRITE(YM2203_status_port_0_r, YM2203_control_port_0_w)
+	AM_RANGE(0xe801, 0xe801) AM_WRITE(YM2203_write_port_0_w)
+	AM_RANGE(0xf000, 0xf000) AM_READWRITE(YM2203_status_port_1_r, YM2203_control_port_1_w)
+	AM_RANGE(0xf001, 0xf001) AM_WRITE(YM2203_write_port_1_w)
+	AM_RANGE(0xf800, 0xf800) AM_READ(soundlatch_r)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0xdfff, MWA_ROM },
-	{ 0xe000, 0xe7ff, MWA_RAM },
-	{ 0xe800, 0xe800, YM2203_control_port_0_w },
-	{ 0xe801, 0xe801, YM2203_write_port_0_w },
-	{ 0xf000, 0xf000, YM2203_control_port_1_w },
-	{ 0xf001, 0xf001, YM2203_write_port_1_w },
-MEMORY_END
-
-static WRITE_HANDLER( mg_bankswitch_w )
+static WRITE8_HANDLER( mg_bankswitch_w )
 {
-	int bankaddress;
-	unsigned char *RAM = memory_region(REGION_CPU2);
-
-	bankaddress = 0x10000 + (data & 0x01) * 0x4000;
-	cpu_setbank(3,&RAM[bankaddress]);
+	memory_set_bank(3, data & 0x01);
 }
 
-static MEMORY_READ_START( mg_sound_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xcfff, MRA_BANK3 },
-	{ 0xd000, 0xd7ff, MRA_RAM },
-	{ 0xf000, 0xf000, YM2203_status_port_0_r },
-	{ 0xf002, 0xf002, YM2203_status_port_1_r },
-	{ 0xf006, 0xf006, soundlatch_r },
-MEMORY_END
+static MACHINE_INIT( madgear )
+{
+	memory_configure_bank(3, 0, 2, memory_region(REGION_CPU2) + 0x10000, 0x4000);
+}
 
-static MEMORY_WRITE_START( mg_sound_writemem )
-	{ 0x0000, 0xcfff, MWA_ROM },
-	{ 0xd000, 0xd7ff, MWA_RAM },
-	{ 0xf000, 0xf000, YM2203_control_port_0_w },
-	{ 0xf001, 0xf001, YM2203_write_port_0_w },
-	{ 0xf002, 0xf002, YM2203_control_port_1_w },
-	{ 0xf003, 0xf003, YM2203_write_port_1_w },
-	{ 0xf004, 0xf004, OKIM6295_data_0_w },
-	{ 0xf00a, 0xf00a, mg_bankswitch_w },
-MEMORY_END
+static ADDRESS_MAP_START( mg_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xcfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xcfff) AM_READ(MRA8_BANK3)
+	AM_RANGE(0xd000, 0xd7ff) AM_RAM
+	AM_RANGE(0xf000, 0xf000) AM_READWRITE(YM2203_status_port_0_r, YM2203_control_port_0_w)
+	AM_RANGE(0xf001, 0xf001) AM_WRITE(YM2203_write_port_0_w)
+	AM_RANGE(0xf002, 0xf002) AM_READWRITE(YM2203_status_port_1_r, YM2203_control_port_1_w)
+	AM_RANGE(0xf003, 0xf003) AM_WRITE(YM2203_write_port_1_w)
+	AM_RANGE(0xf004, 0xf004) AM_WRITE(OKIM6295_data_0_w)
+	AM_RANGE(0xf006, 0xf006) AM_READ(soundlatch_r)
+	AM_RANGE(0xf00a, 0xf00a) AM_WRITE(mg_bankswitch_w)
+ADDRESS_MAP_END
 
 /******************************************************************************/
 
@@ -259,7 +223,7 @@ static struct GfxDecodeInfo leds2011_gfxdecodeinfo[] =
 /* handler called by the 2203 emulator when the internal timers cause an IRQ */
 static void irqhandler(int irq)
 {
-	cpu_set_irq_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
 }
 
 static struct OKIM6295interface okim6295_interface =
@@ -284,26 +248,26 @@ static struct YM2203interface ym2203_interface =
 
 static INTERRUPT_GEN( lastduel_interrupt )
 {
-	if (cpu_getiloops() == 0) cpu_set_irq_line(0, 2, HOLD_LINE); /* VBL */
-	else cpu_set_irq_line(0, 4, HOLD_LINE); /* Controls */
+	if (cpu_getiloops() == 0) cpunum_set_input_line(0, 2, HOLD_LINE); /* VBL */
+	else cpunum_set_input_line(0, 4, HOLD_LINE); /* Controls */
 }
 
 static INTERRUPT_GEN( madgear_interrupt )
 {
-	if (cpu_getiloops() == 0) cpu_set_irq_line(0, 5, HOLD_LINE); /* VBL */
-	else cpu_set_irq_line(0, 6, HOLD_LINE); /* Controls */
+	if (cpu_getiloops() == 0) cpunum_set_input_line(0, 5, HOLD_LINE); /* VBL */
+	else cpunum_set_input_line(0, 6, HOLD_LINE); /* Controls */
 }
 
 static MACHINE_DRIVER_START( lastduel )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 10000000) /* Could be 8 MHz */
-	MDRV_CPU_MEMORY(lastduel_readmem,lastduel_writemem)
+	MDRV_CPU_PROGRAM_MAP(lastduel_map, 0)
 	MDRV_CPU_VBLANK_INT(lastduel_interrupt,3)	/* 1 for vbl, 2 for control reads?? */
 
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU) /* Accurate */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -328,13 +292,14 @@ static MACHINE_DRIVER_START( madgear )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 10000000) /* Accurate */
-	MDRV_CPU_MEMORY(madgear_readmem,madgear_writemem)
+	MDRV_CPU_PROGRAM_MAP(madgear_map, 0)
 	MDRV_CPU_VBLANK_INT(madgear_interrupt,3)	/* 1 for vbl, 2 for control reads?? */
 
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU) /* Accurate */
-	MDRV_CPU_MEMORY(mg_sound_readmem,mg_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(mg_sound_map, 0)
 
+	MDRV_MACHINE_INIT(madgear)
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
 
@@ -359,13 +324,14 @@ static MACHINE_DRIVER_START( leds2011 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 10000000) /* Accurate */
-	MDRV_CPU_MEMORY(madgear_readmem,madgear_writemem)
+	MDRV_CPU_PROGRAM_MAP(madgear_map, 0)
 	MDRV_CPU_VBLANK_INT(madgear_interrupt,3)	/* 1 for vbl, 2 for control reads?? */
 
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU) /* Accurate */
-	MDRV_CPU_MEMORY(mg_sound_readmem,mg_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(mg_sound_map, 0)
 
+	MDRV_MACHINE_INIT(madgear)
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
 

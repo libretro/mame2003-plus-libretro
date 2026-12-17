@@ -34,7 +34,7 @@ TODO:
 static int gfxbank;
 static struct tilemap *bg_tilemap;
 
-WRITE_HANDLER( rmhaihai_videoram_w )
+WRITE8_HANDLER( rmhaihai_videoram_w )
 {
 	if (videoram[offset] != data)
 	{
@@ -43,7 +43,7 @@ WRITE_HANDLER( rmhaihai_videoram_w )
 	}
 }
 
-WRITE_HANDLER( rmhaihai_colorram_w )
+WRITE8_HANDLER( rmhaihai_colorram_w )
 {
 	if (colorram[offset] != data)
 	{
@@ -81,7 +81,7 @@ VIDEO_UPDATE( rmhaihai )
 
 static int keyboard_cmd;
 
-static READ_HANDLER( keyboard_r )
+static READ8_HANDLER( keyboard_r )
 {
 log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: keyboard_r\n",activecpu_get_pc());
 	switch(activecpu_get_pc())
@@ -129,25 +129,25 @@ log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: keyboard_r\n",activecpu_get_pc());
 	return 0;
 }
 
-static WRITE_HANDLER( keyboard_w )
+static WRITE8_HANDLER( keyboard_w )
 {
 log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: keyboard_w %02x\n",activecpu_get_pc(),data);
 	keyboard_cmd = data;
 }
 
-static READ_HANDLER( samples_r )
+static READ8_HANDLER( samples_r )
 {
 	return memory_region(REGION_SOUND1)[offset];
 }
 
-static WRITE_HANDLER( adpcm_w )
+static WRITE8_HANDLER( adpcm_w )
 {
 	MSM5205_data_w(0,data);         /* bit0..3  */
 	MSM5205_reset_w(0,(data>>5)&1); /* bit 5    */
 	MSM5205_vclk_w (0,(data>>4)&1); /* bit4     */
 }
 
-static WRITE_HANDLER( ctrl_w )
+static WRITE8_HANDLER( ctrl_w )
 {
 	flip_screen_set(data & 0x01);
 
@@ -161,82 +161,77 @@ static WRITE_HANDLER( ctrl_w )
 	gfxbank = (data & 0x40) >> 6;	/* rmhaisei only */
 }
 
-static WRITE_HANDLER( themj_rombank_w )
+static WRITE8_HANDLER( themj_rombank_w )
 {
-	data8_t *rom = memory_region(REGION_CPU1) + 0x10000;
 	int bank = data & 0x03;
 log_cb(RETRO_LOG_DEBUG, LOGPRE "banksw %d\n",bank);
-	cpu_setbank(1, rom + bank*0x4000);
-	cpu_setbank(2, rom + bank*0x4000 + 0x2000);
+	memory_set_bank(1, bank);
+	memory_set_bank(2, bank);
 }
 
 static MACHINE_INIT( themj )
 {
+	memory_configure_bank(1, 0, 4, memory_region(REGION_CPU1) + 0x10000, 0x4000);
+	memory_configure_bank(2, 0, 4, memory_region(REGION_CPU1) + 0x12000, 0x4000);
 	themj_rombank_w(0,0);
 }
 
 
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x9fff, MRA_ROM },
-	{ 0xa000, 0xa7ff, MRA_RAM },
-	{ 0xa800, 0xb7ff, MRA_RAM },
-	{ 0xc000, 0xdfff, MRA_ROM },
-	{ 0xe000, 0xffff, MRA_ROM },	/* rmhaisei only */
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x9fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xa000, 0xa7ff) AM_RAM
+	AM_RANGE(0xa800, 0xb7ff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xa800, 0xafff) AM_WRITE(rmhaihai_colorram_w) AM_BASE(&colorram)
+	AM_RANGE(0xb000, 0xb7ff) AM_WRITE(rmhaihai_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0xb83c, 0xb83c) AM_WRITE(MWA8_NOP)	/* ??*/
+	AM_RANGE(0xbc00, 0xbc00) AM_WRITE(MWA8_NOP)	/* ??*/
+	AM_RANGE(0xc000, 0xdfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xe000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* rmhaisei only */
+	AM_RANGE(0xb800, 0xb83b) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
+static ADDRESS_MAP_START( themj_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0x9fff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0x9fff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0xa000, 0xa7ff) AM_RAM
+	AM_RANGE(0xa800, 0xb7ff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xa800, 0xafff) AM_WRITE(rmhaihai_colorram_w) AM_BASE(&colorram)
+	AM_RANGE(0xb000, 0xb7ff) AM_WRITE(rmhaihai_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0xb83c, 0xb83c) AM_WRITE(MWA8_NOP)	/* ??*/
+	AM_RANGE(0xbc00, 0xbc00) AM_WRITE(MWA8_NOP)	/* ??*/
+	AM_RANGE(0xc000, 0xdfff) AM_READWRITE(MRA8_BANK2, MWA8_ROM)
+	AM_RANGE(0xe000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* rmhaisei only */
+	AM_RANGE(0xb800, 0xb83b) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( themj_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x9fff, MRA_BANK1 },
-	{ 0xa000, 0xa7ff, MRA_RAM },
-	{ 0xa800, 0xb7ff, MRA_RAM },
-	{ 0xc000, 0xdfff, MRA_BANK2 },
-	{ 0xe000, 0xffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x9fff, MWA_ROM },
-	{ 0xa000, 0xa7ff, MWA_RAM },
-	{ 0xa800, 0xafff, rmhaihai_colorram_w, &colorram },
-	{ 0xb000, 0xb7ff, rmhaihai_videoram_w, &videoram },
-	{ 0xb83c, 0xb83c, MWA_NOP },	/* ??*/
-	{ 0xbc00, 0xbc00, MWA_NOP },	/* ??*/
-	{ 0xc000, 0xdfff, MWA_ROM },
-	{ 0xe000, 0xffff, MWA_ROM },	/* rmhaisei only */
-MEMORY_END
-
-static PORT_READ_START( readport )
-	{ 0x0000, 0x7fff, samples_r },
-	{ 0x8000, 0x8000, keyboard_r },
-	{ 0x8001, 0x8001, IORP_NOP },	/* ??*/
-	{ 0x8020, 0x8020, AY8910_read_port_0_r },
-MEMORY_END
-
-static PORT_WRITE_START( writeport )
-	{ 0x8000, 0x8000, IOWP_NOP },	/* ??*/
-	{ 0x8001, 0x8001, keyboard_w },
-	{ 0x8020, 0x8020, AY8910_control_port_0_w },
-	{ 0x8021, 0x8021, AY8910_write_port_0_w },
-	{ 0x8040, 0x8040, adpcm_w },
-	{ 0x8060, 0x8060, ctrl_w },
-	{ 0x8080, 0x8080, IOWP_NOP },	/* ??*/
-	{ 0xbc04, 0xbc04, IOWP_NOP },	/* ??*/
-	{ 0xbc0c, 0xbc0c, IOWP_NOP },	/* ??*/
-MEMORY_END
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(samples_r)
+	AM_RANGE(0x8000, 0x8000) AM_READWRITE(keyboard_r, MWA8_NOP)	/* ??*/
+	AM_RANGE(0x8001, 0x8001) AM_READWRITE(MRA8_NOP, keyboard_w)	/* ??*/
+	AM_RANGE(0x8020, 0x8020) AM_READWRITE(AY8910_read_port_0_r, AY8910_control_port_0_w)
+	AM_RANGE(0x8021, 0x8021) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x8040, 0x8040) AM_WRITE(adpcm_w)
+	AM_RANGE(0x8060, 0x8060) AM_WRITE(ctrl_w)
+	AM_RANGE(0x8080, 0x8080) AM_WRITE(MWA8_NOP)	/* ??*/
+	AM_RANGE(0xbc04, 0xbc04) AM_WRITE(MWA8_NOP)	/* ??*/
+	AM_RANGE(0xbc0c, 0xbc0c) AM_WRITE(MWA8_NOP)	/* ??*/
+ADDRESS_MAP_END
 
 
-static PORT_WRITE_START( themj_writeport )
-	{ 0x8000, 0x8000, IOWP_NOP },	/* ??*/
-	{ 0x8001, 0x8001, keyboard_w },
-	{ 0x8020, 0x8020, AY8910_control_port_0_w },
-	{ 0x8021, 0x8021, AY8910_write_port_0_w },
-	{ 0x8040, 0x8040, adpcm_w },
-	{ 0x8060, 0x8060, ctrl_w },
-	{ 0x8080, 0x8080, IOWP_NOP },	/* ??*/
-	{ 0x80a0, 0x80a0, themj_rombank_w },
-	{ 0xbc04, 0xbc04, IOWP_NOP },	/* ??*/
-	{ 0xbc0c, 0xbc0c, IOWP_NOP },	/* ??*/
-MEMORY_END
+static ADDRESS_MAP_START( themj_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(samples_r)
+	AM_RANGE(0x8000, 0x8000) AM_READWRITE(keyboard_r, MWA8_NOP)	/* ??*/
+	AM_RANGE(0x8001, 0x8001) AM_READWRITE(MRA8_NOP, keyboard_w)	/* ??*/
+	AM_RANGE(0x8020, 0x8020) AM_READWRITE(AY8910_read_port_0_r, AY8910_control_port_0_w)
+	AM_RANGE(0x8021, 0x8021) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x8040, 0x8040) AM_WRITE(adpcm_w)
+	AM_RANGE(0x8060, 0x8060) AM_WRITE(ctrl_w)
+	AM_RANGE(0x8080, 0x8080) AM_WRITE(MWA8_NOP)	/* ??*/
+	AM_RANGE(0x80a0, 0x80a0) AM_WRITE(themj_rombank_w)
+	AM_RANGE(0xbc04, 0xbc04) AM_WRITE(MWA8_NOP)	/* ??*/
+	AM_RANGE(0xbc0c, 0xbc0c) AM_WRITE(MWA8_NOP)	/* ??*/
+ADDRESS_MAP_END
 
 INPUT_PORTS_START( rmhaihai )
 	PORT_START  /* dsw2 */
@@ -533,8 +528,8 @@ static MACHINE_DRIVER_START( rmhaihai )
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("main",Z80,20000000/4)	/* 5 MHz ??? */
 	MDRV_CPU_FLAGS(CPU_16BIT_PORT)
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -572,8 +567,8 @@ static MACHINE_DRIVER_START( themj )
 	MDRV_IMPORT_FROM(rmhaihai)
 
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(themj_readmem,writemem)
-	MDRV_CPU_PORTS(readport,themj_writeport)
+	MDRV_CPU_PROGRAM_MAP(themj_map, 0)
+	MDRV_CPU_IO_MAP(themj_portmap, 0)
 
 	MDRV_MACHINE_INIT(themj)
 

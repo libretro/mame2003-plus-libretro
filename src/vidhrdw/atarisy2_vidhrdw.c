@@ -5,6 +5,7 @@
 ****************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "machine/atarigen.h"
 #include "slapstic.h"
 #include "atarisy2.h"
@@ -31,6 +32,15 @@ static void *yscroll_reset_timer;
 static UINT32 playfield_tile_bank[2];
 static UINT32 videobank;
 static data16_t *vram;
+static INT32 playfield_yscroll;
+
+static void atarisy2_video_postload(void)
+{
+	tilemap_set_scrollx(atarigen_playfield_tilemap, 0, *atarigen_xscroll >> 6);
+	tilemap_set_scrolly(atarigen_playfield_tilemap, 0, playfield_yscroll);
+	tilemap_mark_all_tiles_dirty(atarigen_playfield_tilemap);
+	tilemap_mark_all_tiles_dirty(atarigen_alpha_tilemap);
+}
 
 
 
@@ -142,6 +152,13 @@ VIDEO_START( atarisy2 )
 	/* reset the statics */
 	yscroll_reset_timer = timer_alloc(reset_yscroll_callback);
 	videobank = 0;
+	playfield_yscroll = 0;
+
+	state_save_register_UINT16("atarisy2_vid", 0, "vram", vram, 0x4000);
+	state_save_register_UINT32("atarisy2_vid", 0, "playfield_tile_bank", playfield_tile_bank, 2);
+	state_save_register_UINT32("atarisy2_vid", 0, "videobank", &videobank, 1);
+	state_save_register_INT32("atarisy2_vid", 0, "playfield_yscroll", &playfield_yscroll, 1);
+	state_save_register_func_postload(atarisy2_video_postload);
 	return 0;
 }
 
@@ -180,6 +197,7 @@ WRITE16_HANDLER( atarisy2_xscroll_w )
 
 static void reset_yscroll_callback(int newscroll)
 {
+	playfield_yscroll = newscroll;
 	tilemap_set_scrolly(atarigen_playfield_tilemap, 0, newscroll);
 }
 
@@ -196,7 +214,10 @@ WRITE16_HANDLER( atarisy2_yscroll_w )
 
 	/* if bit 4 is zero, the scroll value is clocked in right away */
 	if (!(newscroll & 0x10))
+	{
+		playfield_yscroll = newscroll >> 6;
 		tilemap_set_scrolly(atarigen_playfield_tilemap, 0, newscroll >> 6);
+	}
 	else
 		timer_adjust(yscroll_reset_timer, cpu_getscanlinetime(0), newscroll >> 6, 0);
 

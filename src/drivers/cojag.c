@@ -15,7 +15,7 @@
 		* Freeze
 
 	To do:
-		* map out unused RAM per-game via MRA_NOP/MWA_NOP
+		* map out unused RAM per-game via MRA8_NOP/MWA8_NOP
 
 ****************************************************************************
 
@@ -106,13 +106,13 @@ static MACHINE_INIT( cojag )
 		memcpy(jaguar_shared_ram, rom_base, 0x10);
 
 	/* set up main CPU RAM/ROM banks */
-	cpu_setbank(3, jaguar_gpu_ram);
+	memory_set_bankptr(3, jaguar_gpu_ram);
 
 	/* set up DSP RAM/ROM banks */
-	cpu_setbank(10, jaguar_shared_ram);
-	cpu_setbank(11, jaguar_gpu_clut);
-	cpu_setbank(12, jaguar_gpu_ram);
-	cpu_setbank(13, jaguar_dsp_ram);
+	memory_set_bankptr(10, jaguar_shared_ram);
+	memory_set_bankptr(11, jaguar_gpu_clut);
+	memory_set_bankptr(12, jaguar_gpu_ram);
+	memory_set_bankptr(13, jaguar_dsp_ram);
 
 	/* clear any spinuntil stuff */
 	jaguar_gpu_resume();
@@ -504,101 +504,61 @@ static WRITE32_HANDLER( area51mx_main_speedup_w )
  *
  *************************************/
 
-static MEMORY_READ32_START( r3000_readmem )
-{ 0x00000000, 0x0000ffff, MRA32_NOP },		/* just to shut up the logging*/
+static ADDRESS_MAP_START( r3000_map, ADDRESS_SPACE_PROGRAM, 32 )
+AM_RANGE(0x00000000, 0x0000ffff) AM_READ(MRA32_NOP)		/* just to shut up the logging*/
 
-	{ 0x04000000, 0x047fffff, MRA32_RAM },
-	{ 0x04e00000, 0x04e003ff, ide_controller32_0_r },
-	{ 0x04f00000, 0x04f003ff, jaguar_tom_regs32_r },
-	{ 0x04f00400, 0x04f007ff, MRA32_RAM },
-	{ 0x04f02100, 0x04f021ff, gpuctrl_r },
-	{ 0x04f02200, 0x04f022ff, jaguar_blitter_r },
-	{ 0x04f03000, 0x04f03fff, MRA32_RAM },
-	{ 0x04f10000, 0x04f103ff, jaguar_jerry_regs32_r },
-	{ 0x04f16000, 0x04f1600b, cojag_gun_input_r },	/* GPI02*/
-	{ 0x04f17000, 0x04f17003, status_r },			/* GPI03*/
-	{ 0x04f17c00, 0x04f17c03, jamma_r },			/* GPI05*/
-	{ 0x04f1a100, 0x04f1a13f, dspctrl_r },
-	{ 0x04f1a140, 0x04f1a17f, jaguar_serial_r },
-	{ 0x04f1b000, 0x04f1cfff, MRA32_RAM },
+AM_RANGE(0x04000000, 0x047fffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&jaguar_shared_ram)
+AM_RANGE(0x04e00000, 0x04e003ff) AM_READWRITE(ide_controller32_0_r, ide_controller32_0_w)
+AM_RANGE(0x04f00000, 0x04f003ff) AM_READWRITE(jaguar_tom_regs32_r, jaguar_tom_regs32_w)
+AM_RANGE(0x04f00400, 0x04f007ff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&jaguar_gpu_clut)
+AM_RANGE(0x04f02100, 0x04f021ff) AM_READWRITE(gpuctrl_r, gpuctrl_w)
+AM_RANGE(0x04f02200, 0x04f022ff) AM_READWRITE(jaguar_blitter_r, jaguar_blitter_w)
+AM_RANGE(0x04f03000, 0x04f03fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&jaguar_gpu_ram)
+	AM_RANGE(0x04f0b000, 0x04f0bfff) AM_WRITE(MWA32_BANK3)
+AM_RANGE(0x04f10000, 0x04f103ff) AM_READWRITE(jaguar_jerry_regs32_r, jaguar_jerry_regs32_w)
+	AM_RANGE(0x04f16000, 0x04f1600b) AM_READ(cojag_gun_input_r)	/* GPI02*/
+	AM_RANGE(0x04f17000, 0x04f17003) AM_READ(status_r)			/* GPI03*/
+	AM_RANGE(0x04f17800, 0x04f17803) AM_WRITE(latch_w)	/* GPI04*/
+	AM_RANGE(0x04f17c00, 0x04f17c03) AM_READ(jamma_r)			/* GPI05*/
+AM_RANGE(0x04f1a100, 0x04f1a13f) AM_READWRITE(dspctrl_r, dspctrl_w)
+AM_RANGE(0x04f1a140, 0x04f1a17f) AM_READWRITE(jaguar_serial_r, jaguar_serial_w)
+AM_RANGE(0x04f1b000, 0x04f1cfff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&jaguar_dsp_ram)
 
-	{ 0x06000000, 0x06000003, misc_control_r },
-	{ 0x10000000, 0x1007ffff, MRA32_RAM },
-	{ 0x12000000, 0x120fffff, MRA32_RAM },	/* tested in self-test only?*/
-	{ 0x18000000, 0x18001fff, eeprom_data_r },
-	{ 0x1fc00000, 0x1fdfffff, MRA32_ROM },
-MEMORY_END
-
-
-static MEMORY_WRITE32_START( r3000_writemem )
-	{ 0x04000000, 0x047fffff, MWA32_RAM, &jaguar_shared_ram },
-	{ 0x04e00000, 0x04e003ff, ide_controller32_0_w },
-	{ 0x04f00000, 0x04f003ff, jaguar_tom_regs32_w },
-	{ 0x04f00400, 0x04f007ff, MWA32_RAM, &jaguar_gpu_clut },
-	{ 0x04f02100, 0x04f021ff, gpuctrl_w },
-	{ 0x04f02200, 0x04f022ff, jaguar_blitter_w },
-	{ 0x04f03000, 0x04f03fff, MWA32_RAM, &jaguar_gpu_ram },
-	{ 0x04f0b000, 0x04f0bfff, MWA32_BANK3 },
-	{ 0x04f10000, 0x04f103ff, jaguar_jerry_regs32_w },
-	{ 0x04f17800, 0x04f17803, latch_w },	/* GPI04*/
-	{ 0x04f1a100, 0x04f1a13f, dspctrl_w },
-	{ 0x04f1a140, 0x04f1a17f, jaguar_serial_w },
-	{ 0x04f1b000, 0x04f1cfff, MWA32_RAM, &jaguar_dsp_ram },
-
-	{ 0x06000000, 0x06000003, misc_control_w },
-	{ 0x10000000, 0x1007ffff, MWA32_RAM },
-	{ 0x12000000, 0x120fffff, MWA32_RAM },	/* tested in self-test only?*/
-	{ 0x14000004, 0x14000007, watchdog_reset32_w },
-	{ 0x16000000, 0x16000003, eeprom_enable_w },
-	{ 0x18000000, 0x18001fff, eeprom_data_w, (data32_t **)&generic_nvram, &generic_nvram_size },
-	{ 0x1fc00000, 0x1fdfffff, MWA32_ROM, &rom_base, &rom_size },
-MEMORY_END
+AM_RANGE(0x06000000, 0x06000003) AM_READWRITE(misc_control_r, misc_control_w)
+AM_RANGE(0x10000000, 0x1007ffff) AM_READWRITE(MRA32_RAM, MWA32_RAM)
+AM_RANGE(0x12000000, 0x120fffff) AM_READWRITE(MRA32_RAM, MWA32_RAM)	/* tested in self-test only?*/
+	AM_RANGE(0x14000004, 0x14000007) AM_WRITE(watchdog_reset32_w)
+	AM_RANGE(0x16000000, 0x16000003) AM_WRITE(eeprom_enable_w)
+AM_RANGE(0x18000000, 0x18001fff) AM_READWRITE(eeprom_data_r, eeprom_data_w) AM_BASE((data32_t **)&generic_nvram) AM_SIZE(&generic_nvram_size)
+AM_RANGE(0x1fc00000, 0x1fdfffff) AM_READWRITE(MRA32_ROM, MWA32_ROM) AM_BASE(&rom_base) AM_SIZE(&rom_size)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ32_START( m68020_readmem )
-	{ 0x000000, 0x7fffff, MRA32_RAM },
-	{ 0x800000, 0x9fffff, MRA32_ROM },
-	{ 0xa00000, 0xa1ffff, MRA32_RAM },
-	{ 0xa20000, 0xa21fff, eeprom_data_r },
-	{ 0xb70000, 0xb70003, misc_control_r },
-	{ 0xc00000, 0xdfffff, MRA32_BANK2 },
-	{ 0xe00000, 0xe003ff, ide_controller32_0_r },
-	{ 0xf00000, 0xf003ff, jaguar_tom_regs32_r },
-	{ 0xf00400, 0xf007ff, MRA32_RAM },
-	{ 0xf02100, 0xf021ff, gpuctrl_r },
-	{ 0xf02200, 0xf022ff, jaguar_blitter_r },
-	{ 0xf03000, 0xf03fff, MRA32_RAM },
-	{ 0xf10000, 0xf103ff, jaguar_jerry_regs32_r },
-	{ 0xf16000, 0xf1600b, cojag_gun_input_r },	/* GPI02*/
-	{ 0xf17000, 0xf17003, status_r },			/* GPI03*/
-	{ 0xf17c00, 0xf17c03, jamma_r },			/* GPI05*/
-	{ 0xf1a100, 0xf1a13f, dspctrl_r },
-	{ 0xf1a140, 0xf1a17f, jaguar_serial_r },
-	{ 0xf1b000, 0xf1cfff, MRA32_RAM },
-MEMORY_END
-
-
-static MEMORY_WRITE32_START( m68020_writemem )
-	{ 0x000000, 0x7fffff, MWA32_RAM, &jaguar_shared_ram },
-	{ 0x800000, 0x9fffff, MWA32_ROM, &rom_base, &rom_size },
-	{ 0xa00000, 0xa1ffff, MWA32_RAM },
-	{ 0xa20000, 0xa21fff, eeprom_data_w, (data32_t **)&generic_nvram, &generic_nvram_size },
-	{ 0xa30000, 0xa30003, watchdog_reset32_w },
-	{ 0xa40000, 0xa40003, eeprom_enable_w },
-	{ 0xb70000, 0xb70003, misc_control_w },
-	{ 0xe00000, 0xe003ff, ide_controller32_0_w },
-	{ 0xf00000, 0xf003ff, jaguar_tom_regs32_w },
-	{ 0xf00400, 0xf007ff, MWA32_RAM, &jaguar_gpu_clut },
-	{ 0xf02100, 0xf021ff, gpuctrl_w },
-	{ 0xf02200, 0xf022ff, jaguar_blitter_w },
-	{ 0xf03000, 0xf03fff, MWA32_RAM, &jaguar_gpu_ram },
-	{ 0xf0b000, 0xf0bfff, MWA32_BANK3 },
-	{ 0xf10000, 0xf103ff, jaguar_jerry_regs32_w },
+static ADDRESS_MAP_START( m68020_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x000000, 0x7fffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&jaguar_shared_ram)
+	AM_RANGE(0x800000, 0x9fffff) AM_READWRITE(MRA32_ROM, MWA32_ROM) AM_BASE(&rom_base) AM_SIZE(&rom_size)
+	AM_RANGE(0xa00000, 0xa1ffff) AM_READWRITE(MRA32_RAM, MWA32_RAM)
+	AM_RANGE(0xa20000, 0xa21fff) AM_READWRITE(eeprom_data_r, eeprom_data_w) AM_BASE((data32_t **)&generic_nvram) AM_SIZE(&generic_nvram_size)
+	AM_RANGE(0xa30000, 0xa30003) AM_WRITE(watchdog_reset32_w)
+	AM_RANGE(0xa40000, 0xa40003) AM_WRITE(eeprom_enable_w)
+	AM_RANGE(0xb70000, 0xb70003) AM_READWRITE(misc_control_r, misc_control_w)
+	AM_RANGE(0xc00000, 0xdfffff) AM_READ(MRA32_BANK2)
+	AM_RANGE(0xe00000, 0xe003ff) AM_READWRITE(ide_controller32_0_r, ide_controller32_0_w)
+	AM_RANGE(0xf00000, 0xf003ff) AM_READWRITE(jaguar_tom_regs32_r, jaguar_tom_regs32_w)
+	AM_RANGE(0xf00400, 0xf007ff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&jaguar_gpu_clut)
+	AM_RANGE(0xf02100, 0xf021ff) AM_READWRITE(gpuctrl_r, gpuctrl_w)
+	AM_RANGE(0xf02200, 0xf022ff) AM_READWRITE(jaguar_blitter_r, jaguar_blitter_w)
+	AM_RANGE(0xf03000, 0xf03fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&jaguar_gpu_ram)
+	AM_RANGE(0xf0b000, 0xf0bfff) AM_WRITE(MWA32_BANK3)
+	AM_RANGE(0xf10000, 0xf103ff) AM_READWRITE(jaguar_jerry_regs32_r, jaguar_jerry_regs32_w)
+	AM_RANGE(0xf16000, 0xf1600b) AM_READ(cojag_gun_input_r)	/* GPI02*/
+	AM_RANGE(0xf17000, 0xf17003) AM_READ(status_r)			/* GPI03*/
+	AM_RANGE(0xf17c00, 0xf17c03) AM_READ(jamma_r)			/* GPI05*/
 /*	{ 0xf17800, 0xf17803, latch_w },	*/ /* GPI04*/
-	{ 0xf1a100, 0xf1a13f, dspctrl_w },
-	{ 0xf1a140, 0xf1a17f, jaguar_serial_w },
-	{ 0xf1b000, 0xf1cfff, MWA32_RAM, &jaguar_dsp_ram },
-MEMORY_END
+	AM_RANGE(0xf1a100, 0xf1a13f) AM_READWRITE(dspctrl_r, dspctrl_w)
+	AM_RANGE(0xf1a140, 0xf1a17f) AM_READWRITE(jaguar_serial_r, jaguar_serial_w)
+	AM_RANGE(0xf1b000, 0xf1cfff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&jaguar_dsp_ram)
+ADDRESS_MAP_END
 
 
 
@@ -608,28 +568,16 @@ MEMORY_END
  *
  *************************************/
 
-static MEMORY_READ32_START( gpu_readmem )
-	{ 0x000000, 0x7fffff, MRA32_BANK10 },
-	{ 0xe00000, 0xe003ff, ide_controller32_0_r },
-	{ 0xf00000, 0xf003ff, jaguar_tom_regs32_r },
-	{ 0xf00400, 0xf007ff, MRA32_BANK11 },
-	{ 0xf02100, 0xf021ff, gpuctrl_r },
-	{ 0xf02200, 0xf022ff, jaguar_blitter_r },
-	{ 0xf03000, 0xf03fff, MRA32_BANK12 },
-	{ 0xf10000, 0xf103ff, jaguar_jerry_regs32_r },
-MEMORY_END
-
-
-static MEMORY_WRITE32_START( gpu_writemem )
-	{ 0x000000, 0x7fffff, MWA32_BANK10 },
-	{ 0xe00000, 0xe003ff, ide_controller32_0_w },
-	{ 0xf00000, 0xf003ff, jaguar_tom_regs32_w },
-	{ 0xf00400, 0xf007ff, MWA32_BANK11 },
-	{ 0xf02100, 0xf021ff, gpuctrl_w },
-	{ 0xf02200, 0xf022ff, jaguar_blitter_w },
-	{ 0xf03000, 0xf03fff, MWA32_BANK12 },
-	{ 0xf10000, 0xf103ff, jaguar_jerry_regs32_w },
-MEMORY_END
+static ADDRESS_MAP_START( gpu_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x000000, 0x7fffff) AM_READWRITE(MRA32_BANK10, MWA32_BANK10)
+	AM_RANGE(0xe00000, 0xe003ff) AM_READWRITE(ide_controller32_0_r, ide_controller32_0_w)
+	AM_RANGE(0xf00000, 0xf003ff) AM_READWRITE(jaguar_tom_regs32_r, jaguar_tom_regs32_w)
+	AM_RANGE(0xf00400, 0xf007ff) AM_READWRITE(MRA32_BANK11, MWA32_BANK11)
+	AM_RANGE(0xf02100, 0xf021ff) AM_READWRITE(gpuctrl_r, gpuctrl_w)
+	AM_RANGE(0xf02200, 0xf022ff) AM_READWRITE(jaguar_blitter_r, jaguar_blitter_w)
+	AM_RANGE(0xf03000, 0xf03fff) AM_READWRITE(MRA32_BANK12, MWA32_BANK12)
+	AM_RANGE(0xf10000, 0xf103ff) AM_READWRITE(jaguar_jerry_regs32_r, jaguar_jerry_regs32_w)
+ADDRESS_MAP_END
 
 
 
@@ -639,24 +587,14 @@ MEMORY_END
  *
  *************************************/
 
-static MEMORY_READ32_START( dsp_readmem )
-	{ 0x000000, 0x7fffff, MRA32_BANK10 },
-	{ 0xf10000, 0xf103ff, jaguar_jerry_regs32_r },
-	{ 0xf1a100, 0xf1a13f, dspctrl_r },
-	{ 0xf1a140, 0xf1a17f, jaguar_serial_r },
-	{ 0xf1b000, 0xf1cfff, MRA32_BANK13 },
-	{ 0xf1d000, 0xf1dfff, MRA32_ROM },
-MEMORY_END
-
-
-static MEMORY_WRITE32_START( dsp_writemem )
-	{ 0x000000, 0x7fffff, MWA32_BANK10 },
-	{ 0xf10000, 0xf103ff, jaguar_jerry_regs32_w },
-	{ 0xf1a100, 0xf1a13f, dspctrl_w },
-	{ 0xf1a140, 0xf1a17f, jaguar_serial_w },
-	{ 0xf1b000, 0xf1cfff, MWA32_BANK13 },
-	{ 0xf1d000, 0xf1dfff, MWA32_ROM, &jaguar_wave_rom },
-MEMORY_END
+static ADDRESS_MAP_START( dsp_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x000000, 0x7fffff) AM_READWRITE(MRA32_BANK10, MWA32_BANK10)
+	AM_RANGE(0xf10000, 0xf103ff) AM_READWRITE(jaguar_jerry_regs32_r, jaguar_jerry_regs32_w)
+	AM_RANGE(0xf1a100, 0xf1a13f) AM_READWRITE(dspctrl_r, dspctrl_w)
+	AM_RANGE(0xf1a140, 0xf1a17f) AM_READWRITE(jaguar_serial_r, jaguar_serial_w)
+	AM_RANGE(0xf1b000, 0xf1cfff) AM_READWRITE(MRA32_BANK13, MWA32_BANK13)
+	AM_RANGE(0xf1d000, 0xf1dfff) AM_READWRITE(MRA32_ROM, MWA32_ROM) AM_BASE(&jaguar_wave_rom)
+ADDRESS_MAP_END
 
 
 
@@ -802,16 +740,16 @@ MACHINE_DRIVER_START( cojagr3k )
 	/* basic machine hardware */
 	MDRV_CPU_ADD(R3000BE, 66000000/2)
 	MDRV_CPU_CONFIG(config)
-	MDRV_CPU_MEMORY(r3000_readmem,r3000_writemem)
+	MDRV_CPU_PROGRAM_MAP(r3000_map, 0)
 
 	MDRV_CPU_ADD(JAGUARGPU, 52000000/2)
 	MDRV_CPU_CONFIG(gpu_config)
-	MDRV_CPU_MEMORY(gpu_readmem,gpu_writemem)
+	MDRV_CPU_PROGRAM_MAP(gpu_map, 0)
 
 	MDRV_CPU_ADD(JAGUARDSP, 52000000/2)
 	MDRV_CPU_CONFIG(dsp_config)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(dsp_readmem,dsp_writemem)
+	MDRV_CPU_PROGRAM_MAP(dsp_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -847,16 +785,16 @@ MACHINE_DRIVER_START( cojag68k )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68EC020, 50000000/2)
-	MDRV_CPU_MEMORY(m68020_readmem,m68020_writemem)
+	MDRV_CPU_PROGRAM_MAP(m68020_map, 0)
 
 	MDRV_CPU_ADD(JAGUARGPU, 52000000/2)
 	MDRV_CPU_CONFIG(gpu_config)
-	MDRV_CPU_MEMORY(gpu_readmem,gpu_writemem)
+	MDRV_CPU_PROGRAM_MAP(gpu_map, 0)
 
 	MDRV_CPU_ADD(JAGUARDSP, 52000000/2)
 	MDRV_CPU_CONFIG(dsp_config)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(dsp_readmem,dsp_writemem)
+	MDRV_CPU_PROGRAM_MAP(dsp_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -990,10 +928,10 @@ static void common_init(UINT8 crosshair, UINT16 gpu_jump_offs, UINT16 spin_pc)
 
 	/* install synchronization hooks for GPU */
 	if (cojag_is_r3000)
-		install_mem_write32_handler(0, 0x04f0b000 + gpu_jump_offs, 0x04f0b003 + gpu_jump_offs, gpu_jump_w);
+		memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0x04f0b000 + gpu_jump_offs, 0x04f0b003 + gpu_jump_offs, 0, 0, gpu_jump_w);
 	else
-		install_mem_write32_handler(0, 0xf0b000 + gpu_jump_offs, 0xf0b003 + gpu_jump_offs, gpu_jump_w);
-	install_mem_read32_handler(1, 0xf03000 + gpu_jump_offs, 0xf03003 + gpu_jump_offs, gpu_jump_r);
+		memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0xf0b000 + gpu_jump_offs, 0xf0b003 + gpu_jump_offs, 0, 0, gpu_jump_w);
+	memory_install_read32_handler(1, ADDRESS_SPACE_PROGRAM, 0xf03000 + gpu_jump_offs, 0xf03003 + gpu_jump_offs, 0, 0, gpu_jump_r);
 	gpu_jump_address = &jaguar_gpu_ram[gpu_jump_offs/4];
 	gpu_spin_pc = 0xf03000 + spin_pc;
 
@@ -1011,7 +949,7 @@ static DRIVER_INIT( area51 )
 
 #if ENABLE_SPEEDUP_HACKS
 	/* install speedup for main CPU */
-	main_speedup = install_mem_write32_handler(0, 0xa02030, 0xa02033, area51_main_speedup_w);
+	main_speedup = memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0xa02030, 0xa02033, 0, 0, area51_main_speedup_w);
 #endif
 }
 
@@ -1026,7 +964,7 @@ static DRIVER_INIT( maxforce )
 #if ENABLE_SPEEDUP_HACKS
 	/* install speedup for main CPU */
 	main_speedup_max_cycles = 120;
-	main_speedup = install_mem_read32_handler(0, 0x1000865c, 0x1000865f, cojagr3k_main_speedup_r);
+	main_speedup = memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x1000865c, 0x1000865f, 0, 0, cojagr3k_main_speedup_r);
 #endif
 }
 
@@ -1040,7 +978,7 @@ static DRIVER_INIT( area51mx )
 
 #if ENABLE_SPEEDUP_HACKS
 	/* install speedup for main CPU */
-	main_speedup = install_mem_write32_handler(0, 0xa19550, 0xa19557, area51mx_main_speedup_w);
+	main_speedup = memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0xa19550, 0xa19557, 0, 0, area51mx_main_speedup_w);
 #endif
 }
 
@@ -1055,7 +993,7 @@ static DRIVER_INIT( a51mxr3k )
 #if ENABLE_SPEEDUP_HACKS
 	/* install speedup for main CPU */
 	main_speedup_max_cycles = 120;
-	main_speedup = install_mem_read32_handler(0, 0x10006f0c, 0x10006f0f, cojagr3k_main_speedup_r);
+	main_speedup = memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x10006f0c, 0x10006f0f, 0, 0, cojagr3k_main_speedup_r);
 #endif
 }
 
@@ -1067,7 +1005,7 @@ static DRIVER_INIT( vcircle )
 #if ENABLE_SPEEDUP_HACKS
 	/* install speedup for main CPU */
 	main_speedup_max_cycles = 50;
-	main_speedup = install_mem_read32_handler(0, 0x12005b34, 0x12005b37, cojagr3k_main_speedup_r);
+	main_speedup = memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x12005b34, 0x12005b37, 0, 0, cojagr3k_main_speedup_r);
 #endif
 }
 

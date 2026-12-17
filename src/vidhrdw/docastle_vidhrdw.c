@@ -140,7 +140,7 @@ PALETTE_INIT( dorunrun )
 	convert_color_prom(colortable,color_prom,1);
 }
 
-WRITE_HANDLER( docastle_videoram_w )
+WRITE8_HANDLER( docastle_videoram_w )
 {
 	if (videoram[offset] != data)
 	{
@@ -150,7 +150,7 @@ WRITE_HANDLER( docastle_videoram_w )
 	}
 }
 
-WRITE_HANDLER( docastle_colorram_w )
+WRITE8_HANDLER( docastle_colorram_w )
 {
 	if (colorram[offset] != data)
 	{
@@ -160,27 +160,27 @@ WRITE_HANDLER( docastle_colorram_w )
 	}
 }
 
-READ_HANDLER( docastle_flipscreen_off_r )
+READ8_HANDLER( docastle_flipscreen_off_r )
 {
 	flip_screen_set(0);
 	tilemap_mark_all_tiles_dirty(ALL_TILEMAPS);
 	return 0;
 }
 
-READ_HANDLER( docastle_flipscreen_on_r )
+READ8_HANDLER( docastle_flipscreen_on_r )
 {
 	flip_screen_set(1);
 	tilemap_mark_all_tiles_dirty(ALL_TILEMAPS);
 	return 1;
 }
 
-WRITE_HANDLER( docastle_flipscreen_off_w )
+WRITE8_HANDLER( docastle_flipscreen_off_w )
 {
 	flip_screen_set(0);
 	tilemap_mark_all_tiles_dirty(ALL_TILEMAPS);
 }
 
-WRITE_HANDLER( docastle_flipscreen_on_w )
+WRITE8_HANDLER( docastle_flipscreen_on_w )
 {
 	flip_screen_set(1);
 	tilemap_mark_all_tiles_dirty(ALL_TILEMAPS);
@@ -202,6 +202,8 @@ static void get_fg_tile_info(int tile_index)
 	SET_TILE_INFO(0, code, color, 0)
 }
 
+void docastle_driver_register_state(void);
+
 VIDEO_START( docastle )
 {
 	bg_tilemap = tilemap_create(get_bg_tile_info, tilemap_scan_rows,
@@ -217,6 +219,8 @@ VIDEO_START( docastle )
 		return 1;
 
 	tilemap_set_transparent_pen(fg_tilemap, 256);
+
+	docastle_driver_register_state();
 
 	return 0;
 }

@@ -1,4 +1,5 @@
 #include "driver.h"
+#include "state.h"
 #include "machine/z80fmly.h"
 #include <math.h>
 
@@ -6,7 +7,7 @@
 /* z80 pio */
 static void pio_interrupt(int state)
 {
-	cpu_set_irq_line_and_vector (1, 0, HOLD_LINE, Z80_VECTOR(0,state) );
+	cpunum_set_input_line_and_vector (1, 0, HOLD_LINE, Z80_VECTOR(0,state) );
 }
 
 static z80pio_interface pio_intf =
@@ -20,7 +21,7 @@ static z80pio_interface pio_intf =
 /* z80 ctc */
 static void ctc_interrupt (int state)
 {
-	cpu_set_irq_line_and_vector (1, 0, HOLD_LINE, Z80_VECTOR(1,state) );
+	cpunum_set_input_line_and_vector (1, 0, HOLD_LINE, Z80_VECTOR(1,state) );
 }
 
 static z80ctc_interface ctc_intf =
@@ -45,10 +46,16 @@ static int single_volume = 0;
 static int channel;
 
 
-WRITE_HANDLER( senjyo_volume_w )
+WRITE8_HANDLER( senjyo_volume_w )
 {
 	single_volume = data & 0x0f;
 	mixer_set_volume(channel,single_volume * 100 / 15);
+}
+
+static void senjyo_sound_postload(void)
+{
+	mixer_set_volume(channel,single_volume * 100 / 15);
+	mixer_set_sample_frequency(channel,single_rate);
 }
 
 int senjyo_sh_start(const struct MachineSound *msound)
@@ -75,6 +82,10 @@ int senjyo_sh_start(const struct MachineSound *msound)
 	/* CTC2 single tone generator */
 	mixer_set_volume(channel,0);
 	mixer_play_sample(channel,_single,SINGLE_LENGTH,single_rate,1);
+
+	state_save_register_int("senjyo_snd", 0, "single_rate",   &single_rate);
+	state_save_register_int("senjyo_snd", 0, "single_volume", &single_volume);
+	state_save_register_func_postload(senjyo_sound_postload);
 
 	return 0;
 }

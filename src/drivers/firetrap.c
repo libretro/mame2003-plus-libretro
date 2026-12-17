@@ -66,13 +66,13 @@ extern unsigned char *firetrap_bg1videoram;
 extern unsigned char *firetrap_bg2videoram;
 extern unsigned char *firetrap_fgvideoram;
 
-WRITE_HANDLER( firetrap_fgvideoram_w );
-WRITE_HANDLER( firetrap_bg1videoram_w );
-WRITE_HANDLER( firetrap_bg2videoram_w );
-WRITE_HANDLER( firetrap_bg1_scrollx_w );
-WRITE_HANDLER( firetrap_bg1_scrolly_w );
-WRITE_HANDLER( firetrap_bg2_scrollx_w );
-WRITE_HANDLER( firetrap_bg2_scrolly_w );
+WRITE8_HANDLER( firetrap_fgvideoram_w );
+WRITE8_HANDLER( firetrap_bg1videoram_w );
+WRITE8_HANDLER( firetrap_bg2videoram_w );
+WRITE8_HANDLER( firetrap_bg1_scrollx_w );
+WRITE8_HANDLER( firetrap_bg1_scrolly_w );
+WRITE8_HANDLER( firetrap_bg2_scrollx_w );
+WRITE8_HANDLER( firetrap_bg2_scrolly_w );
 VIDEO_START( firetrap );
 PALETTE_INIT( firetrap );
 VIDEO_UPDATE( firetrap );
@@ -81,21 +81,17 @@ VIDEO_UPDATE( firetrap );
 static int firetrap_irq_enable = 0;
 static int firetrap_nmi_enable;
 
-static WRITE_HANDLER( firetrap_nmi_disable_w )
+static WRITE8_HANDLER( firetrap_nmi_disable_w )
 {
 	firetrap_nmi_enable=~data & 1;
 }
 
-static WRITE_HANDLER( firetrap_bankselect_w )
+static WRITE8_HANDLER( firetrap_bankselect_w )
 {
-	int bankaddress;
-	unsigned char *RAM = memory_region(REGION_CPU1);
-
-	bankaddress = 0x10000 + (data & 0x03) * 0x4000;
-	cpu_setbank(1,&RAM[bankaddress]);
+	memory_set_bank(1, data & 0x03);
 }
 
-static READ_HANDLER( firetrap_8751_bootleg_r )
+static READ8_HANDLER( firetrap_8751_bootleg_r )
 {
 	/* Check for coin insertion */
 	/* the following only works in the bootleg version, which doesn't have an */
@@ -109,15 +105,17 @@ static int i8751_return,i8751_current_command;
 static MACHINE_INIT( firetrap )
 {
 	i8751_current_command=0;
+	memory_configure_bank(1, 0, 4, memory_region(REGION_CPU1) + 0x10000, 0x4000);
+	memory_configure_bank(2, 0, 2, memory_region(REGION_CPU2) + 0x10000, 0x4000);
 }
 
-static READ_HANDLER( firetrap_8751_r )
+static READ8_HANDLER( firetrap_8751_r )
 {
 	/*logerror("PC:%04x read from 8751\n",activecpu_get_pc());*/
 	return i8751_return;
 }
 
-static WRITE_HANDLER( firetrap_8751_w )
+static WRITE8_HANDLER( firetrap_8751_w )
 {
 	static int i8751_init_ptr=0;
 	static const data8_t i8751_init_data[]={
@@ -145,7 +143,7 @@ static WRITE_HANDLER( firetrap_8751_w )
 	if (data==0x26) {
 		i8751_current_command=0;
 		i8751_return=0xff; /* This value is XOR'd and must equal 0 */
-		cpu_set_irq_line_and_vector(0,0,HOLD_LINE,0xff);
+		cpunum_set_input_line_and_vector(0,0,HOLD_LINE,0xff);
 		return;
 	}
 
@@ -192,29 +190,25 @@ static WRITE_HANDLER( firetrap_8751_w )
 	}
 
 	/* Signal main cpu task is complete */
-	cpu_set_irq_line_and_vector(0,0,HOLD_LINE,0xff);
+	cpunum_set_input_line_and_vector(0,0,HOLD_LINE,0xff);
 	i8751_current_command=data;
 }
 
-static WRITE_HANDLER( firetrap_sound_command_w )
+static WRITE8_HANDLER( firetrap_sound_command_w )
 {
 	soundlatch_w(offset,data);
-	cpu_set_irq_line(1,IRQ_LINE_NMI,PULSE_LINE);
+	cpunum_set_input_line(1,INPUT_LINE_NMI,PULSE_LINE);
 }
 
-static WRITE_HANDLER( firetrap_sound_2400_w )
+static WRITE8_HANDLER( firetrap_sound_2400_w )
 {
 	MSM5205_reset_w(offset,~data & 0x01);
 	firetrap_irq_enable = data & 0x02;
 }
 
-static WRITE_HANDLER( firetrap_sound_bankselect_w )
+static WRITE8_HANDLER( firetrap_sound_bankselect_w )
 {
-	int bankaddress;
-	unsigned char *RAM = memory_region(REGION_CPU2);
-
-	bankaddress = 0x10000 + (data & 0x01) * 0x4000;
-	cpu_setbank(2,&RAM[bankaddress]);
+	memory_set_bank(2, data & 0x01);
 }
 
 static int msm5205next;
@@ -228,100 +222,89 @@ static void firetrap_adpcm_int (int data)
 
 	toggle ^= 1;
 	if (firetrap_irq_enable && toggle)
-		cpu_set_irq_line (1, M6502_IRQ_LINE, HOLD_LINE);
+		cpunum_set_input_line (1, M6502_IRQ_LINE, HOLD_LINE);
 }
 
-static WRITE_HANDLER( firetrap_adpcm_data_w )
+static WRITE8_HANDLER( firetrap_adpcm_data_w )
 {
 	msm5205next = data;
 }
 
-static WRITE_HANDLER( flip_screen_w )
+static WRITE8_HANDLER( flip_screen_w )
 {
 	flip_screen_set(data);
 }
 
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xc000, 0xe97f, MRA_RAM },
-	{ 0xf010, 0xf010, input_port_0_r },
-	{ 0xf011, 0xf011, input_port_1_r },
-	{ 0xf012, 0xf012, input_port_2_r },
-	{ 0xf013, 0xf013, input_port_3_r },
-	{ 0xf014, 0xf014, input_port_4_r },
-	{ 0xf016, 0xf016, firetrap_8751_r },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0xc000, 0xe97f) AM_READ(MRA8_RAM)
+	AM_RANGE(0xc000, 0xcfff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xd000, 0xd7ff) AM_WRITE(firetrap_bg1videoram_w) AM_BASE(&firetrap_bg1videoram)
+	AM_RANGE(0xd800, 0xdfff) AM_WRITE(firetrap_bg2videoram_w) AM_BASE(&firetrap_bg2videoram)
+	AM_RANGE(0xe000, 0xe7ff) AM_WRITE(firetrap_fgvideoram_w) AM_BASE(&firetrap_fgvideoram)
+	AM_RANGE(0xe800, 0xe97f) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xf000, 0xf000) AM_WRITE(MWA8_NOP)	/* IRQ acknowledge */
+	AM_RANGE(0xf001, 0xf001) AM_WRITE(firetrap_sound_command_w)
+	AM_RANGE(0xf002, 0xf002) AM_WRITE(firetrap_bankselect_w)
+	AM_RANGE(0xf003, 0xf003) AM_WRITE(flip_screen_w)
+	AM_RANGE(0xf004, 0xf004) AM_WRITE(firetrap_nmi_disable_w)
+	AM_RANGE(0xf005, 0xf005) AM_WRITE(firetrap_8751_w)
+	AM_RANGE(0xf008, 0xf009) AM_WRITE(firetrap_bg1_scrollx_w)
+	AM_RANGE(0xf00a, 0xf00b) AM_WRITE(firetrap_bg1_scrolly_w)
+	AM_RANGE(0xf00c, 0xf00d) AM_WRITE(firetrap_bg2_scrollx_w)
+	AM_RANGE(0xf00e, 0xf00f) AM_WRITE(firetrap_bg2_scrolly_w)
+	AM_RANGE(0xf010, 0xf010) AM_READ(input_port_0_r)
+	AM_RANGE(0xf011, 0xf011) AM_READ(input_port_1_r)
+	AM_RANGE(0xf012, 0xf012) AM_READ(input_port_2_r)
+	AM_RANGE(0xf013, 0xf013) AM_READ(input_port_3_r)
+	AM_RANGE(0xf014, 0xf014) AM_READ(input_port_4_r)
+	AM_RANGE(0xf016, 0xf016) AM_READ(firetrap_8751_r)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xcfff, MWA_RAM },
-	{ 0xd000, 0xd7ff, firetrap_bg1videoram_w, &firetrap_bg1videoram },
-	{ 0xd800, 0xdfff, firetrap_bg2videoram_w, &firetrap_bg2videoram },
-	{ 0xe000, 0xe7ff, firetrap_fgvideoram_w,  &firetrap_fgvideoram },
-	{ 0xe800, 0xe97f, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0xf000, 0xf000, MWA_NOP },	/* IRQ acknowledge */
-	{ 0xf001, 0xf001, firetrap_sound_command_w },
-	{ 0xf002, 0xf002, firetrap_bankselect_w },
-	{ 0xf003, 0xf003, flip_screen_w },
-	{ 0xf004, 0xf004, firetrap_nmi_disable_w },
-	{ 0xf005, 0xf005, firetrap_8751_w },
-	{ 0xf008, 0xf009, firetrap_bg1_scrollx_w },
-	{ 0xf00a, 0xf00b, firetrap_bg1_scrolly_w },
-	{ 0xf00c, 0xf00d, firetrap_bg2_scrollx_w },
-	{ 0xf00e, 0xf00f, firetrap_bg2_scrolly_w },
-MEMORY_END
+static ADDRESS_MAP_START( map_bootleg, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0xc000, 0xe97f) AM_READ(MRA8_RAM)
+	AM_RANGE(0xc000, 0xcfff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xd000, 0xd7ff) AM_WRITE(firetrap_bg1videoram_w) AM_BASE(&firetrap_bg1videoram)
+	AM_RANGE(0xd800, 0xdfff) AM_WRITE(firetrap_bg2videoram_w) AM_BASE(&firetrap_bg2videoram)
+	AM_RANGE(0xe000, 0xe7ff) AM_WRITE(firetrap_fgvideoram_w) AM_BASE(&firetrap_fgvideoram)
+	AM_RANGE(0xe800, 0xe97f) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xf000, 0xf000) AM_WRITE(MWA8_NOP)	/* IRQ acknowledge */
+	AM_RANGE(0xf001, 0xf001) AM_WRITE(firetrap_sound_command_w)
+	AM_RANGE(0xf002, 0xf002) AM_WRITE(firetrap_bankselect_w)
+	AM_RANGE(0xf003, 0xf003) AM_WRITE(flip_screen_w)
+	AM_RANGE(0xf004, 0xf004) AM_WRITE(firetrap_nmi_disable_w)
+	AM_RANGE(0xf005, 0xf005) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xf008, 0xf009) AM_WRITE(firetrap_bg1_scrollx_w)
+	AM_RANGE(0xf00a, 0xf00b) AM_WRITE(firetrap_bg1_scrolly_w)
+	AM_RANGE(0xf00c, 0xf00d) AM_WRITE(firetrap_bg2_scrollx_w)
+	AM_RANGE(0xf00e, 0xf00f) AM_WRITE(firetrap_bg2_scrolly_w)
+	AM_RANGE(0xf010, 0xf010) AM_READ(input_port_0_r)
+	AM_RANGE(0xf011, 0xf011) AM_READ(input_port_1_r)
+	AM_RANGE(0xf012, 0xf012) AM_READ(input_port_2_r)
+	AM_RANGE(0xf013, 0xf013) AM_READ(input_port_3_r)
+	AM_RANGE(0xf014, 0xf014) AM_READ(input_port_4_r)
+	AM_RANGE(0xf016, 0xf016) AM_READ(firetrap_8751_bootleg_r)
+	AM_RANGE(0xf800, 0xf8ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* extra ROM in the bootleg with unprotection code */
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( readmem_bootleg )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xc000, 0xe97f, MRA_RAM },
-	{ 0xf010, 0xf010, input_port_0_r },
-	{ 0xf011, 0xf011, input_port_1_r },
-	{ 0xf012, 0xf012, input_port_2_r },
-	{ 0xf013, 0xf013, input_port_3_r },
-	{ 0xf014, 0xf014, input_port_4_r },
-	{ 0xf016, 0xf016, firetrap_8751_bootleg_r },
-	{ 0xf800, 0xf8ff, MRA_ROM },	/* extra ROM in the bootleg with unprotection code */
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem_bootleg )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xcfff, MWA_RAM },
-	{ 0xd000, 0xd7ff, firetrap_bg1videoram_w, &firetrap_bg1videoram },
-	{ 0xd800, 0xdfff, firetrap_bg2videoram_w, &firetrap_bg2videoram },
-	{ 0xe000, 0xe7ff, firetrap_fgvideoram_w,  &firetrap_fgvideoram },
-	{ 0xe800, 0xe97f, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0xf000, 0xf000, MWA_NOP },	/* IRQ acknowledge */
-	{ 0xf001, 0xf001, firetrap_sound_command_w },
-	{ 0xf002, 0xf002, firetrap_bankselect_w },
-	{ 0xf003, 0xf003, flip_screen_w },
-	{ 0xf004, 0xf004, firetrap_nmi_disable_w },
-	{ 0xf005, 0xf005, MWA_NOP },
-	{ 0xf008, 0xf009, firetrap_bg1_scrollx_w },
-	{ 0xf00a, 0xf00b, firetrap_bg1_scrolly_w },
-	{ 0xf00c, 0xf00d, firetrap_bg2_scrollx_w },
-	{ 0xf00e, 0xf00f, firetrap_bg2_scrolly_w },
-	{ 0xf800, 0xf8ff, MWA_ROM },	/* extra ROM in the bootleg with unprotection code */
-MEMORY_END
-
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x07ff, MRA_RAM },
-	{ 0x3400, 0x3400, soundlatch_r },
-	{ 0x4000, 0x7fff, MRA_BANK2 },
-	{ 0x8000, 0xffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0x07ff, MWA_RAM },
-	{ 0x1000, 0x1000, YM3526_control_port_0_w },
-	{ 0x1001, 0x1001, YM3526_write_port_0_w },
-	{ 0x2000, 0x2000, firetrap_adpcm_data_w },	/* ADPCM data for the MSM5205 chip */
-	{ 0x2400, 0x2400, firetrap_sound_2400_w },
-	{ 0x2800, 0x2800, firetrap_sound_bankselect_w },
-	{ 0x4000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x07ff) AM_RAM
+	AM_RANGE(0x1000, 0x1000) AM_WRITE(YM3526_control_port_0_w)
+	AM_RANGE(0x1001, 0x1001) AM_WRITE(YM3526_write_port_0_w)
+	AM_RANGE(0x2000, 0x2000) AM_WRITE(firetrap_adpcm_data_w)	/* ADPCM data for the MSM5205 chip */
+	AM_RANGE(0x2400, 0x2400) AM_WRITE(firetrap_sound_2400_w)
+	AM_RANGE(0x2800, 0x2800) AM_WRITE(firetrap_sound_bankselect_w)
+	AM_RANGE(0x3400, 0x3400) AM_READ(soundlatch_r)
+	AM_RANGE(0x4000, 0x7fff) AM_READ(MRA8_BANK2)
+	AM_RANGE(0x4000, 0xffff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xffff) AM_READ(MRA8_ROM)
+ADDRESS_MAP_END
 
 
 
@@ -567,31 +550,31 @@ static INTERRUPT_GEN( firetrap )
 			definitely doesn't expect them as it locks out the coin routine */
 		if (coin_command_pending && !i8751_current_command) {
 			i8751_return=coin_command_pending;
-			cpu_set_irq_line_and_vector(0,0,HOLD_LINE,0xff);
+			cpunum_set_input_line_and_vector(0,0,HOLD_LINE,0xff);
 			coin_command_pending=0;
 		}
 	}
 
 	if (firetrap_nmi_enable && !cpu_getiloops())
-		cpu_set_irq_line (0, IRQ_LINE_NMI, PULSE_LINE);
+		cpunum_set_input_line (0, INPUT_LINE_NMI, PULSE_LINE);
 }
 
 static INTERRUPT_GEN( bootleg )
 {
 	if (firetrap_nmi_enable)
-		cpu_set_irq_line (0, IRQ_LINE_NMI, PULSE_LINE);
+		cpunum_set_input_line (0, INPUT_LINE_NMI, PULSE_LINE);
 }
 
 static MACHINE_DRIVER_START( firetrap )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 6000000)	/* 6 MHz */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(firetrap,2)
 
 	MDRV_CPU_ADD(M6502,3072000/2)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 1.536 MHz? */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 							/* IRQs are caused by the ADPCM chip */
 							/* NMIs are caused by the main CPU */
 	MDRV_FRAMES_PER_SECOND(60)
@@ -618,14 +601,15 @@ static MACHINE_DRIVER_START( firetpbl )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 6000000)	/* 6 MHz */
-	MDRV_CPU_MEMORY(readmem_bootleg,writemem_bootleg)
+	MDRV_CPU_PROGRAM_MAP(map_bootleg, 0)
 	MDRV_CPU_VBLANK_INT(bootleg,1)
 
 	MDRV_CPU_ADD(M6502,3072000/2)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 1.536 MHz? */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 							/* IRQs are caused by the ADPCM chip */
 							/* NMIs are caused by the main CPU */
+	MDRV_MACHINE_INIT(firetrap)
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
 

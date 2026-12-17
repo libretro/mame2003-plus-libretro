@@ -30,7 +30,7 @@
 #define FPU_EXCEPTION_DENORMAL_OP	0x0002
 #define FPU_EXCEPTION_INVALID_OP	0x0001
 
-static INLINE void FPU_PUSH(i386_state *cpustate, X87_REG value)
+INLINE void FPU_PUSH(i386_state *cpustate, X87_REG value)
 {
 	cpustate->fpu_top--;
 	if (cpustate->fpu_top < 0)
@@ -41,7 +41,7 @@ static INLINE void FPU_PUSH(i386_state *cpustate, X87_REG value)
 	cpustate->fpu_reg[cpustate->fpu_top] = value;
 }
 
-static INLINE X87_REG FPU_POP(i386_state *cpustate)
+INLINE X87_REG FPU_POP(i386_state *cpustate)
 {
 	X87_REG value = cpustate->fpu_reg[cpustate->fpu_top];
 

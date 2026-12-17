@@ -1,4 +1,5 @@
 #include "driver.h"
+#include "state.h"
 
 extern data16_t *pgm_mainram;
 
@@ -884,3 +885,33 @@ void dw3_w32(unsigned int addr,unsigned int val)
 
 }
 #endif
+
+
+void pgm_prot_register_state(void)
+{
+	const char *n = "pgm_prot";
+	state_save_register_UINT16(n, 0, "PSTARSKEY", &PSTARSKEY, 1);
+	state_save_register_UINT16(n, 0, "PSTARSINT", PSTARSINT, 2);
+	state_save_register_UINT32(n, 0, "PSTARS_REGS", PSTARS_REGS, 16);
+	state_save_register_UINT32(n, 0, "PSTARS_VAL", &PSTARS_VAL, 1);
+	state_save_register_UINT16(n, 0, "pstar_e7", &pstar_e7, 1);
+	state_save_register_UINT16(n, 0, "pstar_b1", &pstar_b1, 1);
+	state_save_register_UINT16(n, 0, "pstar_ce", &pstar_ce, 1);
+	state_save_register_UINT16(n, 0, "pstar_ram", pstar_ram, 3);
+	state_save_register_UINT8 (n, 0, "asic3_reg", &asic3_reg, 1);
+	state_save_register_UINT8 (n, 0, "asic3_latch", asic3_latch, 3);
+	state_save_register_UINT8 (n, 0, "asic3_x", &asic3_x, 1);
+	state_save_register_UINT8 (n, 0, "asic3_y", &asic3_y, 1);
+	state_save_register_UINT8 (n, 0, "asic3_z", &asic3_z, 1);
+	state_save_register_UINT8 (n, 0, "asic3_h1", &asic3_h1, 1);
+	state_save_register_UINT8 (n, 0, "asic3_h2", &asic3_h2, 1);
+	state_save_register_UINT16(n, 0, "asic3_hold", &asic3_hold, 1);
+	state_save_register_UINT16(n, 0, "ASIC28KEY", &ASIC28KEY, 1);
+	state_save_register_UINT16(n, 0, "ASIC28REGS", ASIC28REGS, 10);
+	state_save_register_UINT16(n, 0, "ASICPARAMS", ASICPARAMS, 256);
+	state_save_register_UINT16(n, 0, "ASIC28RCNT", &ASIC28RCNT, 1);
+	state_save_register_UINT32(n, 0, "E0REGS", E0REGS, 16);
+	state_save_register_UINT32(n, 0, "photoy2k_seqpos", &photoy2k_seqpos, 1);
+	state_save_register_UINT32(n, 0, "photoy2k_trf", photoy2k_trf, 3);
+	state_save_register_UINT32(n, 0, "photoy2k_soff", &photoy2k_soff, 1);
+}

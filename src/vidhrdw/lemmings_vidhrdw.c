@@ -13,6 +13,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 data16_t *lemmings_pixel_0_data,*lemmings_pixel_1_data,*lemmings_vram_data,*lemmings_control_data;
@@ -91,6 +92,11 @@ static void get_tile_info(int tile_index)
 			0)
 }
 
+static void lemmings_postload(void)
+{
+	memset(vram_dirty, 1, 2048);
+}
+
 VIDEO_START( lemmings )
 {
 	bitmap0 = bitmap_alloc(2048,256);
@@ -106,6 +112,12 @@ VIDEO_START( lemmings )
 
 	tilemap_set_transparent_pen(vram_tilemap,0);
 	fillbitmap(bitmap0,0x100,0);
+
+	state_save_register_bitmap("lemmings", 0, "bitmap0", bitmap0);
+	state_save_register_UINT8("lemmings", 0, "vram_buffer", vram_buffer, 2048*64);
+	state_save_register_UINT16("lemmings", 0, "sprite_triple_buffer_0", sprite_triple_buffer_0, 0x800/2);
+	state_save_register_UINT16("lemmings", 0, "sprite_triple_buffer_1", sprite_triple_buffer_1, 0x800/2);
+	state_save_register_func_postload(lemmings_postload);
 
 	return 0;
 }

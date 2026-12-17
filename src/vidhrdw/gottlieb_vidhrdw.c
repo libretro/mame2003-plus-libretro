@@ -7,6 +7,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "common.h"
 #include "vidhrdw/generic.h"
 
@@ -44,7 +45,7 @@ static struct tilemap *bg_tilemap;
   bit 0 -- 2  kohm resistor  -- BLUE
 
 ***************************************************************************/
-WRITE_HANDLER( gottlieb_paletteram_w )
+WRITE8_HANDLER( gottlieb_paletteram_w )
 {
 	int bit0, bit1, bit2, bit3;
 	int r, g, b, val;
@@ -87,7 +88,7 @@ WRITE_HANDLER( gottlieb_paletteram_w )
 	palette_set_color(offset / 2, r, g, b);
 }
 
-WRITE_HANDLER( gottlieb_video_outputs_w )
+WRITE8_HANDLER( gottlieb_video_outputs_w )
 {
 	extern void gottlieb_knocker(void);
 	int last = 0;
@@ -114,7 +115,7 @@ WRITE_HANDLER( gottlieb_video_outputs_w )
 	last = data;
 }
 
-WRITE_HANDLER( usvsthem_video_outputs_w )
+WRITE8_HANDLER( usvsthem_video_outputs_w )
 {
 	background_priority = data & 0x01;
 
@@ -129,7 +130,7 @@ WRITE_HANDLER( usvsthem_video_outputs_w )
 	/* bit 3 genlock control (1 = show laserdisc image) */
 }
 
-WRITE_HANDLER( gottlieb_videoram_w )
+WRITE8_HANDLER( gottlieb_videoram_w )
 {
 	if (videoram[offset] != data)
 	{
@@ -138,7 +139,7 @@ WRITE_HANDLER( gottlieb_videoram_w )
 	}
 }
 
-WRITE_HANDLER( gottlieb_charram_w )
+WRITE8_HANDLER( gottlieb_charram_w )
 {
 	if (gottlieb_charram[offset] != data)
 	{
@@ -158,6 +159,19 @@ static void get_bg_tile_info(int tile_index)
 	SET_TILE_INFO(0, code, 0, 0)
 }
 
+void gottlieb_driver_register_state(void);
+void gottlieb_sound_register_state(void);
+
+static void gottlieb_video_postload(void)
+{
+	int i;
+	if (Machine->drv->gfxdecodeinfo[0].memory_region != 0)
+		return;
+	for (i = 0; i < 0x1000 / 32; i++)
+		decodechar(Machine->gfx[0], i, gottlieb_charram, Machine->drv->gfxdecodeinfo[0].gfxlayout);
+	tilemap_mark_all_tiles_dirty(bg_tilemap);
+}
+
 VIDEO_START( gottlieb )
 {
 	bg_tilemap = tilemap_create(get_bg_tile_info, tilemap_scan_rows, 
@@ -167,6 +181,13 @@ VIDEO_START( gottlieb )
 		return 1;
 
 	tilemap_set_transparent_pen(bg_tilemap, 0);
+
+	state_save_register_UINT8("gottlieb_vid", 0, "paletteram", paletteram, 0x20);
+	state_save_register_int("gottlieb_vid", 0, "background_priority", &background_priority);
+	state_save_register_int("gottlieb_vid", 0, "spritebank", &spritebank);
+	state_save_register_func_postload(gottlieb_video_postload);
+	gottlieb_driver_register_state();
+	gottlieb_sound_register_state();
 
 	return 0;
 }

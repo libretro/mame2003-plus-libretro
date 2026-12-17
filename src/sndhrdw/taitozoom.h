@@ -19,8 +19,7 @@ READ32_HANDLER( taitozoom_shared_r );		/* 0x1fbe0000-0x1fbe01ff, lanes 0 and 2 *
 WRITE32_HANDLER( taitozoom_shared_w );
 
 /* the MN10200 map */
-extern const struct Memory_ReadAddress16 taitozoom_mn_readmem[];
-extern const struct Memory_WriteAddress16 taitozoom_mn_writemem[];
+ADDRESS_MAP_EXTERN(taitozoom_mn_map);
 
 /* Taito G-NET: the ZSG-2 samples read by the driver (in flashes), as the */
 /* use_flash mode of MAME; the MN10200 program is in REGION_CPU2 as on the */

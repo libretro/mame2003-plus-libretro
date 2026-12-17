@@ -152,11 +152,11 @@ unsigned jrpacman_decode_roms(int address)
 	return RAM[address]; /* this should never happen!*/
 }
 #else
-static INLINE WordBit(word theWord, int theBit)
+INLINE WordBit(word theWord, int theBit)
 {
 	return (theWord >> theBit)&1;
 }
-static INLINE ByteBit(byte theByte, int theBit)
+INLINE ByteBit(byte theByte, int theBit)
 {
 	return (theByte >> theBit)&1;
 }
@@ -408,7 +408,7 @@ void write_rom_section(char *prefix,char *suffix,int start,int end)
 }
 #endif
 
-WRITE_HANDLER( jrpacman_interrupt_enable_w )
+WRITE8_HANDLER( jrpacman_interrupt_enable_w )
 {
 	interrupt_enable = data;
 }

@@ -8,12 +8,13 @@ Atari Sprint 4 driver
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 
 extern VIDEO_EOF( sprint4 );
 extern VIDEO_START( sprint4 );
 extern VIDEO_UPDATE( sprint4 );
 
-extern WRITE_HANDLER( sprint4_video_ram_w );
+extern WRITE8_HANDLER( sprint4_video_ram_w );
 
 extern UINT8* sprint4_video_ram;
 
@@ -23,6 +24,7 @@ static int analog;
 static int steer_dir[4];
 static int steer_flag[4];
 static int gear[4];
+static UINT8 dial[4];
 
 
 static PALETTE_INIT( sprint4 )
@@ -46,8 +48,6 @@ static PALETTE_INIT( sprint4 )
 
 static void input_callback(int dummy)
 {
-	static UINT8 dial[4];
-
 	/* handle steering wheels and gear shift levers */
 
 	int i;
@@ -93,7 +93,7 @@ static void nmi_callback(int scanline)
 
 	if (readinputport(2) & 0x40)
 	{
-		cpu_set_nmi_line(0, PULSE_LINE);
+		cpunum_set_input_line(0, INPUT_LINE_NMI, PULSE_LINE);
 	}
 
 	timer_set(cpu_getscanlinetime(scanline), scanline, nmi_callback);
@@ -105,16 +105,23 @@ static MACHINE_INIT( sprint4 )
 	timer_set(cpu_getscanlinetime(32), 32, nmi_callback);
 
 	timer_pulse(TIME_IN_HZ(60), 0, input_callback);
+
+	state_save_register_int("sprint4", 0, "analog", &analog);
+	state_save_register_INT32("sprint4", 0, "steer_dir", (INT32 *)steer_dir, 4);
+	state_save_register_INT32("sprint4", 0, "steer_flag", (INT32 *)steer_flag, 4);
+	state_save_register_INT32("sprint4", 0, "gear", (INT32 *)gear, 4);
+	state_save_register_UINT8("sprint4", 0, "dial", dial, 4);
+	state_save_register_INT32("sprint4", 0, "collision", (INT32 *)sprint4_collision, 4);
 }
 
 
-static READ_HANDLER( sprint4_wram_r )
+static READ8_HANDLER( sprint4_wram_r )
 {
 	return sprint4_video_ram[0x380 + offset % 0x80];
 }
 
 
-static READ_HANDLER( sprint4_analog_r )
+static READ8_HANDLER( sprint4_analog_r )
 {
 	int n = (offset >> 1) & 3;
 
@@ -133,13 +140,13 @@ static READ_HANDLER( sprint4_analog_r )
 }
 
 
-static READ_HANDLER( sprint4_coin_r )
+static READ8_HANDLER( sprint4_coin_r )
 {
 	return (readinputport(1) << ((offset & 7) ^ 7)) & 0x80;
 }
 
 
-static READ_HANDLER( sprint4_gas_r )
+static READ8_HANDLER( sprint4_gas_r )
 {
 	UINT8 val = readinputport(0);
 
@@ -152,81 +159,71 @@ static READ_HANDLER( sprint4_gas_r )
 }
 
 
-static READ_HANDLER( sprint4_dip_r )
+static READ8_HANDLER( sprint4_dip_r )
 {
 	return (readinputport(4) >> (2 * (offset & 3))) & 3;
 }
 
 
-static WRITE_HANDLER( sprint4_wram_w )
+static WRITE8_HANDLER( sprint4_wram_w )
 {
 	sprint4_video_ram[0x380 + offset % 0x80] = data;
 }
 
 
-static WRITE_HANDLER( sprint4_collision_reset_w )
+static WRITE8_HANDLER( sprint4_collision_reset_w )
 {
 	sprint4_collision[(offset >> 1) & 3] = 0;
 }
 
 
-static WRITE_HANDLER( sprint4_analog_w )
+static WRITE8_HANDLER( sprint4_analog_w )
 {
 	analog = data & 15;
 }
 
 
-static WRITE_HANDLER( sprint4_lamp_w )
+static WRITE8_HANDLER( sprint4_lamp_w )
 {
 	set_led_status((offset >> 1) & 3, offset & 1);
 }
 
 
-static WRITE_HANDLER( sprint4_attract_w )
+static WRITE8_HANDLER( sprint4_attract_w )
 {
 	/* sound */
 }
-static WRITE_HANDLER( sprint4_crash_w )
+static WRITE8_HANDLER( sprint4_crash_w )
 {
 	/* sound */
 }
-static WRITE_HANDLER( sprint4_skid_w )
+static WRITE8_HANDLER( sprint4_skid_w )
 {
 	/* sound */
 }
 
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x001f, sprint4_analog_r },
-	{ 0x0020, 0x003f, sprint4_coin_r },
-	{ 0x0040, 0x005f, sprint4_gas_r },
-	{ 0x0060, 0x007f, sprint4_dip_r },
-	{ 0x0080, 0x00ff, sprint4_wram_r },
-	{ 0x0180, 0x01ff, sprint4_wram_r },
-	{ 0x0800, 0x0bff, MRA_RAM },
-	{ 0x1000, 0x17ff, input_port_2_r },
-	{ 0x1800, 0x1fff, input_port_3_r },
-	{ 0x2000, 0x3fff, MRA_ROM },
-	{ 0xe800, 0xffff, MRA_ROM },
-MEMORY_END
-
-
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x001f, sprint4_attract_w },
-	{ 0x0020, 0x003f, sprint4_collision_reset_w },
-	{ 0x0040, 0x0041, sprint4_analog_w },
-	{ 0x0042, 0x0043, sprint4_crash_w },
-	{ 0x0044, 0x0045, MWA_NOP }, /* watchdog, disabled during service mode */
-	{ 0x0046, 0x0047, MWA_NOP }, /* SPARE */
-	{ 0x0060, 0x0067, sprint4_lamp_w },
-	{ 0x0068, 0x006f, sprint4_skid_w },
-	{ 0x0080, 0x00ff, sprint4_wram_w },
-	{ 0x0180, 0x01ff, sprint4_wram_w },
-	{ 0x0800, 0x0bff, sprint4_video_ram_w, &sprint4_video_ram },
-	{ 0x2000, 0x3fff, MWA_ROM },
-	{ 0x4000, 0x4000, MWA_NOP }, /* diagnostic ROM location */
-	{ 0xe800, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x001f) AM_READWRITE(sprint4_analog_r, sprint4_attract_w)
+	AM_RANGE(0x0020, 0x003f) AM_READWRITE(sprint4_coin_r, sprint4_collision_reset_w)
+	AM_RANGE(0x0040, 0x005f) AM_READ(sprint4_gas_r)
+	AM_RANGE(0x0040, 0x0041) AM_WRITE(sprint4_analog_w)
+	AM_RANGE(0x0042, 0x0043) AM_WRITE(sprint4_crash_w)
+	AM_RANGE(0x0044, 0x0045) AM_WRITE(MWA8_NOP) /* watchdog, disabled during service mode */
+	AM_RANGE(0x0046, 0x0047) AM_WRITE(MWA8_NOP) /* SPARE */
+	AM_RANGE(0x0060, 0x007f) AM_READ(sprint4_dip_r)
+	AM_RANGE(0x0060, 0x0067) AM_WRITE(sprint4_lamp_w)
+	AM_RANGE(0x0068, 0x006f) AM_WRITE(sprint4_skid_w)
+	AM_RANGE(0x0080, 0x00ff) AM_READWRITE(sprint4_wram_r, sprint4_wram_w)
+	AM_RANGE(0x0180, 0x01ff) AM_READWRITE(sprint4_wram_r, sprint4_wram_w)
+	AM_RANGE(0x0800, 0x0bff) AM_READWRITE(MRA8_RAM, sprint4_video_ram_w) AM_BASE(&sprint4_video_ram)
+	AM_RANGE(0x1000, 0x17ff) AM_READ(input_port_2_r)
+	AM_RANGE(0x1800, 0x1fff) AM_READ(input_port_3_r)
+	AM_RANGE(0x2000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x4000, 0x4000) AM_WRITE(MWA8_NOP) /* diagnostic ROM location */
+	AM_RANGE(0xe800, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x4000, 0xe7ff) AM_ROM
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( sprint4 )
@@ -362,7 +359,7 @@ static MACHINE_DRIVER_START( sprint4 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6502, 12096000 / 16)
-	MDRV_CPU_MEMORY(readmem, writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(38 * 1000000 / 15750)

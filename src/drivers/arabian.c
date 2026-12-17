@@ -67,6 +67,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "arabian.h"
 #include "vidhrdw/generic.h"
 
@@ -80,6 +81,13 @@ static UINT8 custom_cpu_reset;
 static UINT8 custom_cpu_busy;
 static UINT8 *custom_cpu_ram;
 
+void arabian_driver_register_state(void)
+{
+	state_save_register_UINT8("arabian", 0, "custom_cpu_reset", &custom_cpu_reset, 1);
+	state_save_register_UINT8("arabian", 0, "custom_cpu_busy", &custom_cpu_busy, 1);
+	state_save_register_UINT8("arabian", 0, "custom_cpu_ram", custom_cpu_ram, 0x800);
+}
+
 
 
 /*************************************
@@ -88,7 +96,7 @@ static UINT8 *custom_cpu_ram;
  *
  *************************************/
 
-static WRITE_HANDLER( ay8910_porta_w )
+static WRITE8_HANDLER( ay8910_porta_w )
 {
 	/*
 		bit 7 = ENA
@@ -101,7 +109,7 @@ static WRITE_HANDLER( ay8910_porta_w )
 }
 
 
-static WRITE_HANDLER( ay8910_portb_w )
+static WRITE8_HANDLER( ay8910_portb_w )
 {
 	/*
 		bit 5 = /IREQ to custom CPU
@@ -126,7 +134,7 @@ static WRITE_HANDLER( ay8910_portb_w )
  *
  *************************************/
 
-static READ_HANDLER( custom_cpu_r )
+static READ8_HANDLER( custom_cpu_r )
 {
 	/* since we don't have a simulator for the Fujitsu 8841 4-bit microprocessor */
 	/* we have to simulate its behavior; it looks like Arabian reads out of the  */
@@ -189,14 +197,14 @@ static void update_flip_state(void)
 }
 
 
-static WRITE_HANDLER( custom_flip_w )
+static WRITE8_HANDLER( custom_flip_w )
 {
 	custom_cpu_ram[0x34b + offset] = data;
 	update_flip_state();
 }
 
 
-static WRITE_HANDLER( custom_cocktail_w )
+static WRITE8_HANDLER( custom_cocktail_w )
 {
 	custom_cpu_ram[0x400 + offset] = data;
 	update_flip_state();
@@ -210,21 +218,16 @@ static WRITE_HANDLER( custom_cocktail_w )
  *
  *************************************/
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0xc000, 0xc000, input_port_0_r },
-	{ 0xc200, 0xc200, input_port_1_r },
-	{ 0xd000, 0xd7ef, MRA_RAM },
-	{ 0xd7f0, 0xd7ff, custom_cpu_r },
-MEMORY_END
-
-
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0xbfff, arabian_videoram_w, &videoram },
-	{ 0xd000, 0xd7ff, MWA_RAM, &custom_cpu_ram },
-	{ 0xe000, 0xe07f, arabian_blitter_w, &spriteram },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_WRITE(arabian_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0xc000, 0xc000) AM_READ(input_port_0_r)
+	AM_RANGE(0xc200, 0xc200) AM_READ(input_port_1_r)
+	AM_RANGE(0xd000, 0xd7ef) AM_READ(MRA8_RAM)
+	AM_RANGE(0xd000, 0xd7ff) AM_WRITE(MWA8_RAM) AM_BASE(&custom_cpu_ram)
+	AM_RANGE(0xd7f0, 0xd7ff) AM_READ(custom_cpu_r)
+	AM_RANGE(0xe000, 0xe07f) AM_WRITE(arabian_blitter_w) AM_BASE(&spriteram)
+ADDRESS_MAP_END
 
 
 
@@ -234,10 +237,10 @@ MEMORY_END
  *
  *************************************/
 
-static PORT_WRITE_START( writeport )
-	{ 0xc800, 0xc800, AY8910_control_port_0_w },
-	{ 0xca00, 0xca00, AY8910_write_port_0_w },
-PORT_END
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0xc800, 0xc800) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0xca00, 0xca00) AM_WRITE(AY8910_write_port_0_w)
+ADDRESS_MAP_END
 
 
 
@@ -361,8 +364,8 @@ static MACHINE_DRIVER_START( arabian )
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, MAIN_OSC/4)
 	MDRV_CPU_FLAGS(CPU_16BIT_PORT)
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(0,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -430,8 +433,8 @@ ROM_END
 
 static DRIVER_INIT( arabian )
 {
-	install_mem_write_handler(0, 0xd34b, 0xd34b, custom_flip_w);
-	install_mem_write_handler(0, 0xd400, 0xd401, custom_cocktail_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_PROGRAM, 0xd34b, 0xd34b, 0, 0, custom_flip_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_PROGRAM, 0xd400, 0xd401, 0, 0, custom_cocktail_w);
 }
 
 

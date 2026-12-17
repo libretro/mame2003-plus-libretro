@@ -115,13 +115,13 @@ static void idle_read( UINT32 ea )
 #define m_stall_state			i960.stall_state
 #define m_icount				i960_icount
 
-static INLINE int i960_is_burst( UINT32 address )
+INLINE int i960_is_burst( UINT32 address )
 {
 	return i960_burst_cb == NULL || i960_burst_cb( address );
 }
 
 /* port: the opcodes are read straight from the memory block of the last
-   fetch (ROM, RAM or a bank: what cpu_readmem32ledw_dword reads there);
+   fetch (ROM, RAM or a bank: what program_read_dword_32le reads there);
    anything else goes through the memory system. Forgotten at every
    timeslice, as the banks are only set up between them */
 static UINT32 i960_fetch_start, i960_fetch_len;
@@ -134,14 +134,14 @@ static UINT32 i960_readop_slow( UINT32 address )
 	if( p != NULL )
 	{
 		/* the block in the CPU's addresses (the mask only drops high bits) */
-		i960_fetch_start = address - ( ( address & mem_amask ) - start );
+		i960_fetch_start = address - ( ( address & address_space[ADDRESS_SPACE_PROGRAM].addrmask ) - start );
 		i960_fetch_len = len;
 		i960_fetch_ptr = p;
 	}
-	return cpu_readmem32ledw_dword( address );
+	return program_read_dword_32le( address );
 }
 
-static INLINE UINT32 i960_readop( UINT32 address )
+INLINE UINT32 i960_readop( UINT32 address )
 {
 	UINT32 off = address - i960_fetch_start;
 	if( off < i960_fetch_len )
@@ -159,11 +159,9 @@ static void i960_fatal( const char *fmt, ... )
 	log_cb( RETRO_LOG_ERROR, LOGPRE "%s", buf );
 }
 
-static INLINE float u2f( UINT32 v ) { union { float f; UINT32 u; } x; x.u = v; return x.f; }
-static INLINE UINT32 f2u( float v ) { union { float f; UINT32 u; } x; x.f = v; return x.u; }
-static INLINE double u2d( UINT64 v ) { union { double d; UINT64 u; } x; x.u = v; return x.d; }
-static INLINE UINT64 d2u( double v ) { union { double d; UINT64 u; } x; x.d = v; return x.u; }
-static INLINE UINT32 rotl32( UINT32 v, UINT32 n ) { n &= 31; return n ? ( v << n ) | ( v >> ( 32 - n ) ) : v; }
+INLINE double i960_u2d( UINT64 v ) { union { double d; UINT64 u; } x; x.u = v; return x.d; }
+INLINE UINT64 i960_d2u( double v ) { union { double d; UINT64 u; } x; x.d = v; return x.u; }
+INLINE UINT32 rotl32( UINT32 v, UINT32 n ) { n &= 31; return n ? ( v << n ) | ( v >> ( 32 - n ) ) : v; }
 
 static void check_pending_irqs( void );
 static void do_call( UINT32 adr, int type, UINT32 stack );
@@ -171,32 +169,32 @@ static void do_call( UINT32 adr, int type, UINT32 stack );
 static UINT32 i960_read_dword_unaligned(UINT32 address)
 {
 	if (!DWORD_ALIGNED(address))
-		return cpu_readmem32ledw(address) | cpu_readmem32ledw(address+1)<<8 | cpu_readmem32ledw(address+2)<<16 | cpu_readmem32ledw(address+3)<<24;
+		return program_read_byte_32le(address) | program_read_byte_32le(address+1)<<8 | program_read_byte_32le(address+2)<<16 | program_read_byte_32le(address+3)<<24;
 	else
-		return cpu_readmem32ledw_dword(address);
+		return program_read_dword_32le(address);
 }
 
 
 static UINT16 i960_read_word_unaligned(UINT32 address)
 {
 	if (!WORD_ALIGNED(address))
-		return cpu_readmem32ledw(address) | cpu_readmem32ledw(address+1)<<8;
+		return program_read_byte_32le(address) | program_read_byte_32le(address+1)<<8;
 	else
-		return cpu_readmem32ledw_word(address);
+		return program_read_word_32le(address);
 }
 
 static void i960_write_dword_unaligned(UINT32 address, UINT32 data)
 {
 	if (!DWORD_ALIGNED(address))
 	{
-		cpu_writemem32ledw(address, data & 0xff);
-		cpu_writemem32ledw(address+1, (data>>8)&0xff);
-		cpu_writemem32ledw(address+2, (data>>16)&0xff);
-		cpu_writemem32ledw(address+3, (data>>24)&0xff);
+		program_write_byte_32le(address, data & 0xff);
+		program_write_byte_32le(address+1, (data>>8)&0xff);
+		program_write_byte_32le(address+2, (data>>16)&0xff);
+		program_write_byte_32le(address+3, (data>>24)&0xff);
 	}
 	else
 	{
-		cpu_writemem32ledw_dword(address, data);
+		program_write_dword_32le(address, data);
 	}
 }
 
@@ -205,22 +203,22 @@ static void i960_write_word_unaligned(UINT32 address, UINT16 data)
 {
 	if (!WORD_ALIGNED(address))
 	{
-		cpu_writemem32ledw(address, data & 0xff);
-		cpu_writemem32ledw(address+1, (data>>8)&0xff);
+		program_write_byte_32le(address, data & 0xff);
+		program_write_byte_32le(address+1, (data>>8)&0xff);
 	}
 	else
 	{
-		cpu_writemem32ledw_word(address, data);
+		program_write_word_32le(address, data);
 	}
 }
 
 static void send_iac(UINT32 adr)
 {
 	UINT32 iac[4];
-	iac[0] = cpu_readmem32ledw_dword(adr);
-	iac[1] = cpu_readmem32ledw_dword(adr+4);
-	iac[2] = cpu_readmem32ledw_dword(adr+8);
-	iac[3] = cpu_readmem32ledw_dword(adr+12);
+	iac[0] = program_read_dword_32le(adr);
+	iac[1] = program_read_dword_32le(adr+4);
+	iac[2] = program_read_dword_32le(adr+8);
+	iac[3] = program_read_dword_32le(adr+12);
 
 	switch(iac[0]>>24) {
 	case 0x40:  /* generate irq */
@@ -231,8 +229,8 @@ static void send_iac(UINT32 adr)
 		check_pending_irqs();
 		break;
 	case 0x80:  /* store SAT & PRCB in memory */
-		cpu_writemem32ledw_dword(iac[1], m_SAT);
-		cpu_writemem32ledw_dword(iac[1]+4, m_PRCB);
+		program_write_dword_32le(iac[1], m_SAT);
+		program_write_dword_32le(iac[1]+4, m_PRCB);
 		break;
 	case 0x89:  /* invalidate internal instruction cache */
 		logerror("I960: %x: IAC %08x %08x %08x %08x (invalidate internal instruction cache)\n", m_PIP, iac[0], iac[1], iac[2], iac[3]);
@@ -353,7 +351,7 @@ static double i960_logb( double x )
 
 static void double_to_extended(double val, UINT32 *words)
 {
-	const UINT64 bits = d2u(val);
+	const UINT64 bits = i960_d2u(val);
 	const UINT32 sign = (UINT32)(bits >> 63) << 15;
 	UINT64 frac;
 	UINT32 e;
@@ -395,7 +393,7 @@ static double extended_to_double(const UINT32 *words)
 		}
 		else                /* NaN: keep whatever payload fits, always quiet */
 		{
-			val = u2d(I960_U64(0x7ff80000, 0) | ((frac & I960_U64(0x7fffffff, 0xffffffff)) >> 11));
+			val = i960_u2d(I960_U64(0x7ff80000, 0) | ((frac & I960_U64(0x7fffffff, 0xffffffff)) >> 11));
 		}
 	}
 	else
@@ -504,7 +502,7 @@ static double get_1_rifl(UINT32 opcode)
 	if(!(opcode & 0x00000800)) {
 		UINT64 v = m_r[opcode & 0x1e];
 		v |= ((UINT64)(m_r[(opcode & 0x1e)+1]))<<32;
-		return u2d(v);
+		return i960_u2d(v);
 	} else {
 		int idx = opcode & 0x1f;
 		if(idx < 4)
@@ -520,7 +518,7 @@ static double get_2_rifl(UINT32 opcode)
 	if(!(opcode & 0x00001000)) {
 		UINT64 v = m_r[(opcode >> 14) & 0x1e];
 		v |= ((UINT64)(m_r[((opcode>>14) & 0x1e)+1]))<<32;
-		return u2d(v);
+		return i960_u2d(v);
 	} else {
 		int idx = (opcode>>14) & 0x1f;
 		if(idx < 4)
@@ -534,7 +532,7 @@ static double get_2_rifl(UINT32 opcode)
 static void set_rifl(UINT32 opcode, double val)
 {
 	if(!(opcode & 0x00002000)) {
-		UINT64 v = d2u(val);
+		UINT64 v = i960_d2u(val);
 		m_r[(opcode>>19) & 0x1e] = v;
 		m_r[((opcode>>19) & 0x1e)+1] = v>>32;
 	} else if(!(opcode & 0x00e00000))
@@ -664,12 +662,12 @@ static double round_to_int(double val)
 /* interrupt dispatch */
 static void take_interrupt(int vector, int lvl)
 {
-	int int_tab =  cpu_readmem32ledw_dword(m_PRCB+20);    /* interrupt table */
-	int int_SP  =  cpu_readmem32ledw_dword(m_PRCB+24);    /* interrupt stack */
+	int int_tab =  program_read_dword_32le(m_PRCB+20);    /* interrupt table */
+	int int_SP  =  program_read_dword_32le(m_PRCB+24);    /* interrupt stack */
 	int SP;
 	UINT32 IRQV;
 
-	IRQV = cpu_readmem32ledw_dword(int_tab + 36 + (vector-8)*4);
+	IRQV = program_read_dword_32le(int_tab + 36 + (vector-8)*4);
 
 	/* start the process */
 	if(!(m_PC & 0x2000))    /* if this is a nested interrupt, don't re-get int_SP */
@@ -687,10 +685,10 @@ static void take_interrupt(int vector, int lvl)
 	do_call(IRQV, 7, SP);
 
 	/* save the processor state */
-	cpu_writemem32ledw_dword(m_r[I960_FP]-16, m_PC);
-	cpu_writemem32ledw_dword(m_r[I960_FP]-12, m_AC);
+	program_write_dword_32le(m_r[I960_FP]-16, m_PC);
+	program_write_dword_32le(m_r[I960_FP]-12, m_AC);
 	/* store the vector */
-	cpu_writemem32ledw_dword(m_r[I960_FP]-8, vector-8);
+	program_write_dword_32le(m_r[I960_FP]-8, vector-8);
 
 	m_PC &= ~0x001f0401;    /* clear priority (bits 16-20), trace-fault pending (bit 10) and trace enable (bit 0) */
 	m_PC |= (lvl<<16);      /* set CPU level to current IRQ level */
@@ -710,9 +708,9 @@ static void check_immediate_irqs(void)
 
 static void check_pending_irqs(void)
 {
-	int int_tab = cpu_readmem32ledw_dword(m_PRCB + 20);    /* interrupt table */
+	int int_tab = program_read_dword_32le(m_PRCB + 20);    /* interrupt table */
 	int cpu_pri = (m_PC >> 16) & 0x1f;
-	int pending_pri = cpu_readmem32ledw_dword(int_tab);    /* read pending priorities */
+	int pending_pri = program_read_dword_32le(int_tab);    /* read pending priorities */
 	int take = -1;
 	static const UINT32 lvlmask[4] = { 0x000000ff, 0x0000ff00, 0x00ff0000, 0xff000000 };
 	int lvl;
@@ -726,14 +724,14 @@ static void check_pending_irqs(void)
 			wordl = (lvl % 4) * 8;
 			wordh = (wordl + 8) - 1;
 
-			vword = cpu_readmem32ledw_dword(int_tab + word);
+			vword = program_read_dword_32le(int_tab + word);
 
 			/* take the first vector we find for this level */
 			for (irq = wordh; irq >= wordl; irq--) {
 				if (vword & (1 << irq)) {
 					/* clear pending bit */
 					vword &= ~(1 << irq);
-					cpu_writemem32ledw_dword(int_tab + word, vword);
+					program_write_dword_32le(int_tab + word, vword);
 					take = irq;
 					break;
 				}
@@ -745,14 +743,14 @@ static void check_pending_irqs(void)
 
 				/* try to recover... */
 				pending_pri &= ~(1 << lvl);
-				cpu_writemem32ledw_dword(int_tab, pending_pri);
+				program_write_dword_32le(int_tab, pending_pri);
 				return;
 			}
 
 			/* if no vectors are waiting for this level, clear the level bit */
 			if (!(vword & lvlmask[lvl % 4])) {
 				pending_pri &= ~(1 << lvl);
-				cpu_writemem32ledw_dword(int_tab, pending_pri);
+				program_write_dword_32le(int_tab, pending_pri);
 			}
 
 			take += ((lvl / 4) * 32);
@@ -780,7 +778,7 @@ static void do_call(UINT32 adr, int type, UINT32 stack)
 		/* flush the current register set to the current frame */
 		FP = m_r[I960_FP] & ~0x3f;
 		for (i = 0; i < 16; i++) {
-			cpu_writemem32ledw_dword(FP + (i*4), m_r[i]);
+			program_write_dword_32le(FP + (i*4), m_r[i]);
 		}
 	}
 	else    /* a cache entry is available, use it */
@@ -819,7 +817,7 @@ static void do_ret_0(void)
 	{
 		int i;
 		for(i=0; i<0x10; i++)
-			m_r[i] = cpu_readmem32ledw_dword(m_r[I960_FP]+4*i);
+			m_r[i] = program_read_dword_32le(m_r[I960_FP]+4*i);
 
 		if (m_rcache_pos < 0)
 		{
@@ -845,8 +843,8 @@ static void do_ret(void)
 		break;
 
 	case 7:
-		x = cpu_readmem32ledw_dword(m_r[I960_FP]-16);
-		y = cpu_readmem32ledw_dword(m_r[I960_FP]-12);
+		x = program_read_dword_32le(m_r[I960_FP]-16);
+		y = program_read_dword_32le(m_r[I960_FP]-12);
 		do_ret_0();
 		m_AC = y;
 		/* #### test supervisor */
@@ -908,9 +906,9 @@ static void execute_burst_stall_op(UINT32 opcode)
    saving and restoring its registers on every instruction cost a fifth of
    the time spent in the CPU */
 #if defined(__GNUC__)
-static INLINE __attribute__((always_inline)) void execute_op(UINT32 opcode)
+INLINE __attribute__((always_inline)) void execute_op(UINT32 opcode)
 #else
-static INLINE void execute_op(UINT32 opcode)
+INLINE void execute_op(UINT32 opcode)
 #endif
 {
 	UINT32 t1, t2;
@@ -1598,9 +1596,9 @@ static INLINE void execute_op(UINT32 opcode)
 				t2 = get_2_ri(opcode);
 				/* interrupt control register */
 				if(t1 == 0xff000004)
-					m_ICR = cpu_readmem32ledw_dword(t2);
+					m_ICR = program_read_dword_32le(t2);
 				else
-					cpu_writemem32ledw_dword(t1,    cpu_readmem32ledw_dword(t2));
+					program_write_dword_32le(t1,    program_read_dword_32le(t2));
 				m_AC = (m_AC & ~7) | 2;
 				break;
 
@@ -1611,10 +1609,10 @@ static INLINE void execute_op(UINT32 opcode)
 				if(t1 == 0xff000010)
 					send_iac(t2);
 				else {
-					cpu_writemem32ledw_dword(t1,    cpu_readmem32ledw_dword(t2));
-					cpu_writemem32ledw_dword(t1+4,  cpu_readmem32ledw_dword(t2+4));
-					cpu_writemem32ledw_dword(t1+8,  cpu_readmem32ledw_dword(t2+8));
-					cpu_writemem32ledw_dword(t1+12, cpu_readmem32ledw_dword(t2+12));
+					program_write_dword_32le(t1,    program_read_dword_32le(t2));
+					program_write_dword_32le(t1+4,  program_read_dword_32le(t2+4));
+					program_write_dword_32le(t1+8,  program_read_dword_32le(t2+8));
+					program_write_dword_32le(t1+12, program_read_dword_32le(t2+12));
 				}
 				m_AC = (m_AC & ~7) | 2;
 				break;
@@ -1725,8 +1723,8 @@ static INLINE void execute_op(UINT32 opcode)
 			switch((opcode >> 7) & 0xf) {
 			case 0x0: /* calls */
 				t1 = get_1_ri(opcode);
-				t2 = cpu_readmem32ledw_dword(m_SAT + 152);    /* get pointer to system procedure table */
-				t2 = cpu_readmem32ledw_dword(t2 + 48 + (t1 * 4));
+				t2 = program_read_dword_32le(m_SAT + 152);    /* get pointer to system procedure table */
+				t2 = program_read_dword_32le(t2 + 48 + (t1 * 4));
 				if ((t2 & 3) != 0)
 				{
 					i960_fatal("I960: system calls that jump into supervisor mode aren't yet supported\n");
@@ -1745,7 +1743,7 @@ static INLINE void execute_op(UINT32 opcode)
 
 					for (i = 0; i < 0x10; i++)
 					{
-						cpu_writemem32ledw_dword(m_rcache_frame_addr[t1] + (i * sizeof(UINT32)), m_rcache[t1][i]);
+						program_write_dword_32le(m_rcache_frame_addr[t1] + (i * sizeof(UINT32)), m_rcache[t1][i]);
 					}
 				}
 				m_rcache_pos = 0;
@@ -2214,7 +2212,7 @@ static INLINE void execute_op(UINT32 opcode)
 			UINT32 ea = get_ea(opcode);
 			m_icount -= 4;
 			IDLE_READ( ea );
-			v = cpu_readmem32ledw(ea);
+			v = program_read_byte_32le(ea);
 			if(!m_stalled)
 				m_r[(opcode>>19)&0x1f] = v;
 			break;
@@ -2222,7 +2220,7 @@ static INLINE void execute_op(UINT32 opcode)
 
 		case 0x82: /* stob */
 			m_icount -= 2;
-			cpu_writemem32ledw(get_ea(opcode), m_r[(opcode>>19)&0x1f]);
+			program_write_byte_32le(get_ea(opcode), m_r[(opcode>>19)&0x1f]);
 			break;
 
 		case 0x84: /* bx */
@@ -2395,7 +2393,7 @@ static INLINE void execute_op(UINT32 opcode)
 			UINT32 ea = get_ea(opcode);
 			m_icount -= 4;
 			IDLE_READ( ea );
-			v = cpu_readmem32ledw(ea);
+			v = program_read_byte_32le(ea);
 			if(!m_stalled)
 				m_r[(opcode>>19)&0x1f] = v;
 			break;
@@ -2403,7 +2401,7 @@ static INLINE void execute_op(UINT32 opcode)
 
 		case 0xc2: /* stib */
 			m_icount -= 2;
-			cpu_writemem32ledw(get_ea(opcode), m_r[(opcode>>19)&0x1f]);
+			program_write_byte_32le(get_ea(opcode), m_r[(opcode>>19)&0x1f]);
 			break;
 
 		case 0xc8: { /* ldis */
@@ -2450,7 +2448,7 @@ static const UINT8 idle_safe_list[] =
 };
 
 /* an instruction of a possible idle loop */
-static INLINE void idle_track( UINT32 opcode )
+INLINE void idle_track( UINT32 opcode )
 {
 	UINT32 op = opcode >> 24;
 	if( !idle_safe_op[ op ] )
@@ -2547,7 +2545,7 @@ static void idle_branch_back( void )
 	idle_ok = 1;
 }
 
-int i960_execute( int cycles )
+static int i960_execute( int cycles )
 {
 	UINT32 opcode;
 
@@ -2613,7 +2611,7 @@ void i960_set_burst_callback( int (*is_burst)(UINT32 address) )
 	i960_burst_cb = is_burst;
 }
 
-void i960_set_irq_line( int irqline, int state )
+static void i960_set_irq_line( int irqline, int state )
 {
 	int int_tab, cpu_pri, vector = 0, priority;
 	UINT32 pend, word, wordofs;
@@ -2625,7 +2623,7 @@ void i960_set_irq_line( int irqline, int state )
 
 	m_irq_line_state[ irqline ] = state;
 
-	int_tab = cpu_readmem32ledw_dword( m_PRCB + 20 );	/* interrupt table */
+	int_tab = program_read_dword_32le( m_PRCB + 20 );	/* interrupt table */
 	cpu_pri = ( m_PC >> 16 ) & 0x1f;
 
 	/* the 4 external IRQ lines in "normal" mode only, as current MAME */
@@ -2657,25 +2655,21 @@ void i960_set_irq_line( int irqline, int state )
 		else
 		{
 			/* store the interrupt in the "pending" table */
-			pend = cpu_readmem32ledw_dword( int_tab );
+			pend = program_read_dword_32le( int_tab );
 			pend |= ( 1 << priority );
-			cpu_writemem32ledw_dword( int_tab, pend );
+			program_write_dword_32le( int_tab, pend );
 
 			/* now bitfield-ize the vector */
 			word = ( ( vector / 32 ) * 4 ) + 4;
 			wordofs = vector % 32;
-			pend = cpu_readmem32ledw_dword( int_tab + word );
+			pend = program_read_dword_32le( int_tab + word );
 			pend |= ( 1 << wordofs );
-			cpu_writemem32ledw_dword( int_tab + word, pend );
+			program_write_dword_32le( int_tab + word, pend );
 		}
 	}
 }
 
-void i960_set_irq_callback( int (*callback)(int irqline) )
-{
-}
-
-void i960_init( void )
+static void i960_init( void )
 {
 	int cpu = cpu_getactivecpu();
 
@@ -2705,11 +2699,11 @@ void i960_init( void )
 	state_save_register_int( "i960", cpu, "stall_write", &i960.stall_state.iswriteop );
 }
 
-void i960_reset( void *param )
+static void i960_reset( void *param )
 {
-	m_SAT		= cpu_readmem32ledw_dword( 0 );
-	m_PRCB		= cpu_readmem32ledw_dword( 4 );
-	m_IP		= cpu_readmem32ledw_dword( 12 );
+	m_SAT		= program_read_dword_32le( 0 );
+	m_PRCB		= program_read_dword_32le( 4 );
+	m_IP		= program_read_dword_32le( 12 );
 	m_PC		= 0x001f2002;
 	m_AC		= 0;
 	m_ICR		= 0xff000000;
@@ -2723,7 +2717,7 @@ void i960_reset( void *param )
 	memset( m_fp, 0, sizeof( m_fp ) );
 	memset( m_irq_line_state, 0, sizeof( m_irq_line_state ) );
 
-	m_r[ I960_FP ] = cpu_readmem32ledw_dword( m_PRCB + 24 );
+	m_r[ I960_FP ] = program_read_dword_32le( m_PRCB + 24 );
 	m_r[ I960_SP ] = m_r[ I960_FP ] + 64;
 	m_rcache_pos = 0;
 
@@ -2732,84 +2726,123 @@ void i960_reset( void *param )
 	m_PIP = m_IP;
 }
 
-void i960_exit( void )
+static void i960_exit( void )
 {
 }
 
-unsigned i960_get_context( void *dst )
+static void i960_get_context( void *dst )
 {
 	if( dst )
 		*(i960_regs *)dst = i960;
-	return sizeof( i960_regs );
 }
 
-void i960_set_context( void *src )
+static void i960_set_context( void *src )
 {
 	if( src )
 		i960 = *(i960_regs *)src;
 }
 
-unsigned i960_get_reg( int regnum )
+static offs_t i960_dasm(char *buffer, offs_t pc)
 {
-	switch( regnum )
-	{
-	case REG_PC:
-	case I960_IPREG:	return m_IP;
-	case REG_PREVIOUSPC:
-	case I960_PIPREG:	return m_PIP;
-	case REG_SP:		return m_r[ I960_SP ];
-	case I960_SATREG:	return m_SAT;
-	case I960_PRCBREG:	return m_PRCB;
-	case I960_PCREG:	return m_PC;
-	case I960_ACREG:	return m_AC;
-	}
-	if( regnum >= I960_R0REG && regnum < I960_R0REG + 32 )
-		return m_r[ regnum - I960_R0REG ];
-	return 0;
-}
-
-void i960_set_reg( int regnum, unsigned val )
-{
-	switch( regnum )
-	{
-	case REG_PC:
-	case I960_IPREG:	m_IP = val; return;
-	case REG_SP:		m_r[ I960_SP ] = val; return;
-	case I960_SATREG:	m_SAT = val; return;
-	case I960_PRCBREG:	m_PRCB = val; return;
-	case I960_PCREG:	m_PC = val; return;
-	case I960_ACREG:	m_AC = val; return;
-	}
-	if( regnum >= I960_R0REG && regnum < I960_R0REG + 32 )
-		m_r[ regnum - I960_R0REG ] = val;
-}
-
-const char *i960_info( void *context, int regnum )
-{
-	static char buffer[ 16 ][ 47 + 1 ];
-	static int which = 0;
-	i960_regs *r = context ? (i960_regs *)context : &i960;
-
-	which = ( which + 1 ) % 16;
-	buffer[ which ][ 0 ] = '\0';
-
-	switch( regnum )
-	{
-	case CPU_INFO_REG + I960_IPREG:		sprintf( buffer[ which ], "IP:%08X", r->IP ); break;
-	case CPU_INFO_REG + I960_PCREG:		sprintf( buffer[ which ], "PC:%08X", r->PC ); break;
-	case CPU_INFO_REG + I960_ACREG:		sprintf( buffer[ which ], "AC:%08X", r->AC ); break;
-	case CPU_INFO_FLAGS:				sprintf( buffer[ which ], "%08X", r->AC ); break;
-	case CPU_INFO_NAME:		return "i80960KB";
-	case CPU_INFO_FAMILY:	return "Intel i960";
-	case CPU_INFO_VERSION:	return "1.0";
-	case CPU_INFO_FILE:		return __FILE__;
-	case CPU_INFO_CREDITS:	return "Farfetch'd, R. Belmont (current MAME)";
-	}
-	return buffer[ which ];
-}
-
-unsigned i960_dasm( char *buffer, unsigned pc )
-{
-	sprintf( buffer, "$%08x", cpu_readmem32ledw_dword( pc ) );
+	sprintf( buffer, "$%08x", program_read_dword_32le( pc ) );
 	return 4;
 }
+
+#if (HAS_I960)
+/**************************************************************************
+ * Generic set_info
+ **************************************************************************/
+
+static void i960_set_info(UINT32 state, union cpuinfo *info)
+{
+	if (state >= CPUINFO_INT_INPUT_STATE && state <= CPUINFO_INT_INPUT_STATE_LAST)
+	{
+		i960_set_irq_line(state - CPUINFO_INT_INPUT_STATE, info->i);
+		return;
+	}
+	switch (state)
+	{
+		/* --- the following bits of info are set as 64-bit signed integers --- */
+	case CPUINFO_INT_PC:
+	case CPUINFO_INT_REGISTER + I960_IPREG:	m_IP = info->i; return;
+	case CPUINFO_INT_SP:		m_r[ I960_SP ] = info->i; return;
+	case CPUINFO_INT_REGISTER + I960_SATREG:	m_SAT = info->i; return;
+	case CPUINFO_INT_REGISTER + I960_PRCBREG:	m_PRCB = info->i; return;
+	case CPUINFO_INT_REGISTER + I960_PCREG:	m_PC = info->i; return;
+	case CPUINFO_INT_REGISTER + I960_ACREG:	m_AC = info->i; return;
+	
+
+		/* --- the following bits of info are set as pointers to data or functions --- */
+
+	}
+}
+
+
+
+/**************************************************************************
+ * Generic get_info
+ **************************************************************************/
+
+void i960_get_info(UINT32 state, union cpuinfo *info)
+{
+	switch (state)
+	{
+		/* --- the following bits of info are returned as 64-bit signed integers --- */
+		case CPUINFO_INT_CONTEXT_SIZE:					info->i = sizeof( i960_regs );	break;
+		case CPUINFO_INT_INPUT_LINES:					info->i = 4;	break;
+		case CPUINFO_INT_DEFAULT_IRQ_VECTOR:			info->i = 0;	break;
+		case CPUINFO_INT_ENDIANNESS:					info->i = CPU_IS_LE;	break;
+		case CPUINFO_INT_CLOCK_DIVIDER:					info->i = 1;	break;
+		case CPUINFO_INT_MIN_INSTRUCTION_BYTES:			info->i = 4;	break;
+		case CPUINFO_INT_MAX_INSTRUCTION_BYTES:			info->i = 12;	break;
+		case CPUINFO_INT_MIN_CYCLES:					info->i = 1;	break;
+		case CPUINFO_INT_MAX_CYCLES:					info->i = 1;	break;
+
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 32;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 32;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_PROGRAM:	info->i = 0;	break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_IO:		info->i = 0;	break;
+
+	case CPUINFO_INT_PC:
+	case CPUINFO_INT_REGISTER + I960_IPREG:	info->i = m_IP; break;
+	case CPUINFO_INT_PREVIOUSPC:
+	case CPUINFO_INT_REGISTER + I960_PIPREG:	info->i = m_PIP; break;
+	case CPUINFO_INT_SP:		info->i = m_r[ I960_SP ]; break;
+	case CPUINFO_INT_REGISTER + I960_SATREG:	info->i = m_SAT; break;
+	case CPUINFO_INT_REGISTER + I960_PRCBREG:	info->i = m_PRCB; break;
+	case CPUINFO_INT_REGISTER + I960_PCREG:	info->i = m_PC; break;
+	case CPUINFO_INT_REGISTER + I960_ACREG:	info->i = m_AC; break;
+	
+
+		/* --- the following bits of info are returned as pointers to data or functions --- */
+		case CPUINFO_PTR_SET_INFO:						info->setinfo = i960_set_info;	break;
+		case CPUINFO_PTR_GET_CONTEXT:					info->getcontext = i960_get_context;	break;
+		case CPUINFO_PTR_SET_CONTEXT:					info->setcontext = i960_set_context;	break;
+		case CPUINFO_PTR_INIT:							info->init = i960_init;	break;
+		case CPUINFO_PTR_RESET:							info->reset = i960_reset;	break;
+		case CPUINFO_PTR_EXIT:							info->exit = i960_exit;	break;
+		case CPUINFO_PTR_EXECUTE:						info->execute = i960_execute;	break;
+		case CPUINFO_PTR_BURN:							info->burn = NULL;	break;
+		case CPUINFO_PTR_DISASSEMBLE:					info->disassemble = i960_dasm;	break;
+
+		case CPUINFO_PTR_INSTRUCTION_COUNTER:			info->icount = &i960_icount;	break;
+
+		/* --- the following bits of info are returned as NULL-terminated strings --- */
+	case CPUINFO_STR_REGISTER + I960_IPREG:		sprintf( info->s = cpuintrf_temp_str(), "IP:%08X", i960.IP ); break;
+	case CPUINFO_STR_REGISTER + I960_PCREG:		sprintf( info->s = cpuintrf_temp_str(), "PC:%08X", i960.PC ); break;
+	case CPUINFO_STR_REGISTER + I960_ACREG:		sprintf( info->s = cpuintrf_temp_str(), "AC:%08X", i960.AC ); break;
+	case CPUINFO_STR_FLAGS:				sprintf( info->s = cpuintrf_temp_str(), "%08X", i960.AC ); break;
+	case CPUINFO_STR_NAME:		strcpy(info->s = cpuintrf_temp_str(), "i80960KB"); break;
+	case CPUINFO_STR_CORE_FAMILY:	strcpy(info->s = cpuintrf_temp_str(), "Intel i960"); break;
+	case CPUINFO_STR_CORE_VERSION:	strcpy(info->s = cpuintrf_temp_str(), "1.0"); break;
+	case CPUINFO_STR_CORE_FILE:		strcpy(info->s = cpuintrf_temp_str(), __FILE__); break;
+	case CPUINFO_STR_CORE_CREDITS:	strcpy(info->s = cpuintrf_temp_str(), "Farfetch'd, R. Belmont (current MAME)"); break;
+	
+	}
+}
+#endif

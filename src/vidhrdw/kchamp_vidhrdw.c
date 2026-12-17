@@ -30,7 +30,7 @@ PALETTE_INIT( kchamp )
 	}
 }
 
-WRITE_HANDLER( kchamp_videoram_w )
+WRITE8_HANDLER( kchamp_videoram_w )
 {
 	if (videoram[offset] != data)
 	{
@@ -39,7 +39,7 @@ WRITE_HANDLER( kchamp_videoram_w )
 	}
 }
 
-WRITE_HANDLER( kchamp_colorram_w )
+WRITE8_HANDLER( kchamp_colorram_w )
 {
 	if (colorram[offset] != data)
 	{
@@ -48,7 +48,7 @@ WRITE_HANDLER( kchamp_colorram_w )
 	}
 }
 
-WRITE_HANDLER( kchamp_flipscreen_w )
+WRITE8_HANDLER( kchamp_flipscreen_w )
 {
 	flip_screen_set(data & 0x01);
 }
@@ -61,6 +61,8 @@ static void get_bg_tile_info(int tile_index)
 	SET_TILE_INFO(0, code, color, 0)
 }
 
+void kchamp_driver_register_state(void);
+
 VIDEO_START( kchamp )
 {
 	bg_tilemap = tilemap_create(get_bg_tile_info, tilemap_scan_rows, 
@@ -69,6 +71,7 @@ VIDEO_START( kchamp )
 	if ( !bg_tilemap )
 		return 1;
 
+	kchamp_driver_register_state();
 	return 0;
 }
 

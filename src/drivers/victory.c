@@ -96,6 +96,7 @@
 
 
 #include "driver.h"
+#include "state.h"
 #include "machine/6821pia.h"
 #include "vidhrdw/generic.h"
 
@@ -106,17 +107,23 @@
 static UINT8 sound_response;
 static UINT8 sound_response_ack_clk;
 
+void victory_driver_register_state(void)
+{
+	state_save_register_UINT8("victory", 0, "sound_response", &sound_response, 1);
+	state_save_register_UINT8("victory", 0, "sound_response_ack_clk", &sound_response_ack_clk, 1);
+}
+
 
 /* sound driver data & functions */
 int victory_sh_start(const struct MachineSound *msound);
 
-READ_HANDLER( exidy_shriot_r );
-READ_HANDLER( exidy_sh6840_r );
-READ_HANDLER( exidy_sh8253_r );
-WRITE_HANDLER( exidy_shriot_w );
-WRITE_HANDLER( exidy_sh6840_w );
-WRITE_HANDLER( exidy_sh8253_w );
-WRITE_HANDLER( exidy_sfxctrl_w );
+READ8_HANDLER( exidy_shriot_r );
+READ8_HANDLER( exidy_sh6840_r );
+READ8_HANDLER( exidy_sh8253_r );
+WRITE8_HANDLER( exidy_shriot_w );
+WRITE8_HANDLER( exidy_sh6840_w );
+WRITE8_HANDLER( exidy_sh8253_w );
+WRITE8_HANDLER( exidy_sfxctrl_w );
 
 
 /* video driver data & functions */
@@ -127,11 +134,11 @@ VIDEO_EOF( victory );
 VIDEO_UPDATE( victory );
 INTERRUPT_GEN( victory_vblank_interrupt );
 
-READ_HANDLER( victory_video_control_r );
-WRITE_HANDLER( victory_video_control_w );
-WRITE_HANDLER( victory_paletteram_w );
-WRITE_HANDLER( victory_videoram_w );
-WRITE_HANDLER( victory_charram_w );
+READ8_HANDLER( victory_video_control_r );
+WRITE8_HANDLER( victory_video_control_w );
+WRITE8_HANDLER( victory_paletteram_w );
+WRITE8_HANDLER( victory_videoram_w );
+WRITE8_HANDLER( victory_charram_w );
 
 
 
@@ -141,7 +148,7 @@ WRITE_HANDLER( victory_charram_w );
  *
  *************************************/
 
-static READ_HANDLER( sound_response_r )
+static READ8_HANDLER( sound_response_r )
 {
 	if (LOG_SOUND) log_cb(RETRO_LOG_DEBUG, LOGPRE "%04X:!!!! Sound response read = %02X\n", activecpu_get_previouspc(), sound_response);
 	pia_0_cb1_w(0, 0);
@@ -149,7 +156,7 @@ static READ_HANDLER( sound_response_r )
 }
 
 
-static READ_HANDLER( sound_status_r )
+static READ8_HANDLER( sound_status_r )
 {
 	if (LOG_SOUND) log_cb(RETRO_LOG_DEBUG, LOGPRE "%04X:!!!! Sound status read = %02X\n", activecpu_get_previouspc(), (pia_0_ca1_r(0) << 7) | (pia_0_cb1_r(0) << 6));
 	return (pia_0_ca1_r(0) << 7) | (pia_0_cb1_r(0) << 6);
@@ -163,27 +170,27 @@ static void delayed_command_w(int data)
 	if (LOG_SOUND) log_cb(RETRO_LOG_DEBUG, LOGPRE "%04X:!!!! Sound command = %02X\n", activecpu_get_previouspc(), data);
 }
 
-static WRITE_HANDLER( sound_command_w )
+static WRITE8_HANDLER( sound_command_w )
 {
 	timer_set(TIME_NOW, data, delayed_command_w);
 }
 
 
-WRITE_HANDLER( victory_sound_response_w )
+WRITE8_HANDLER( victory_sound_response_w )
 {
 	sound_response = data;
 	if (LOG_SOUND) log_cb(RETRO_LOG_DEBUG, LOGPRE "%04X:!!!! Sound response = %02X\n", activecpu_get_previouspc(), data);
 }
 
 
-WRITE_HANDLER( victory_sound_irq_clear_w )
+WRITE8_HANDLER( victory_sound_irq_clear_w )
 {
 	if (LOG_SOUND) log_cb(RETRO_LOG_DEBUG, LOGPRE "%04X:!!!! Sound IRQ clear = %02X\n", activecpu_get_previouspc(), data);
 	if (!data) pia_0_ca1_w(0, 1);
 }
 
 
-WRITE_HANDLER( victory_main_ack_w )
+WRITE8_HANDLER( victory_main_ack_w )
 {
 	if (LOG_SOUND) log_cb(RETRO_LOG_DEBUG, LOGPRE "%04X:!!!! Sound ack = %02X\n", activecpu_get_previouspc(), data);
 	if (sound_response_ack_clk && !data)
@@ -199,7 +206,7 @@ WRITE_HANDLER( victory_main_ack_w )
  *
  *************************************/
 
-static WRITE_HANDLER( lamp_control_w )
+static WRITE8_HANDLER( lamp_control_w )
 {
 	set_led_status(0,data & 0x80);
 	set_led_status(1,data & 0x40);
@@ -215,43 +222,30 @@ static WRITE_HANDLER( lamp_control_w )
  *
  *************************************/
 
-static MEMORY_READ_START( main_readmem )
-	{ 0x0000, 0xbfff, MRA_ROM },
-	{ 0xc000, 0xc0ff, victory_video_control_r },
-	{ 0xc400, 0xc7ff, MRA_RAM },
-	{ 0xc800, 0xdfff, MRA_RAM },
-	{ 0xe000, 0xefff, MRA_RAM },
-	{ 0xf000, 0xf7ff, MRA_RAM },
-	{ 0xf800, 0xf800, sound_response_r },
-	{ 0xf801, 0xf801, sound_status_r },
-MEMORY_END
+static ADDRESS_MAP_START( main_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xc0ff) AM_READ(victory_video_control_r)
+	AM_RANGE(0xc100, 0xc1ff) AM_WRITE(victory_video_control_w)
+	AM_RANGE(0xc200, 0xc3ff) AM_WRITE(victory_paletteram_w) AM_BASE(&paletteram)
+	AM_RANGE(0xc400, 0xc7ff) AM_READWRITE(MRA8_RAM, victory_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0xc800, 0xdfff) AM_READWRITE(MRA8_RAM, victory_charram_w) AM_BASE(&victory_charram)
+	AM_RANGE(0xe000, 0xefff) AM_RAM
+	AM_RANGE(0xf000, 0xf7ff) AM_RAM AM_BASE(&generic_nvram) AM_SIZE(&generic_nvram_size)
+	AM_RANGE(0xf800, 0xf800) AM_READWRITE(sound_response_r, sound_command_w)
+	AM_RANGE(0xf801, 0xf801) AM_READ(sound_status_r)
+ADDRESS_MAP_END
 
 
-static MEMORY_WRITE_START( main_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc100, 0xc1ff, victory_video_control_w },
-	{ 0xc200, 0xc3ff, victory_paletteram_w, &paletteram },
-	{ 0xc400, 0xc7ff, victory_videoram_w, &videoram },
-	{ 0xc800, 0xdfff, victory_charram_w, &victory_charram },
-	{ 0xe000, 0xefff, MWA_RAM },
-	{ 0xf000, 0xf7ff, MWA_RAM, &generic_nvram, &generic_nvram_size },
-	{ 0xf800, 0xf800, sound_command_w },
-MEMORY_END
-
-
-static PORT_READ_START( main_readport )
-	{ 0x00, 0x03, input_port_0_r },
-	{ 0x04, 0x07, input_port_1_r },
-	{ 0x08, 0x08, input_port_2_r },
-	{ 0x0a, 0x0a, input_port_3_r },
-	{ 0x0c, 0x0c, input_port_4_r },
-	{ 0x0e, 0x0e, input_port_5_r },
-PORT_END
-
-
-static PORT_WRITE_START( main_writeport )
-	{ 0x10, 0x13, lamp_control_w },
-PORT_END
+static ADDRESS_MAP_START( main_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x03) AM_READ(input_port_0_r)
+	AM_RANGE(0x04, 0x07) AM_READ(input_port_1_r)
+	AM_RANGE(0x08, 0x08) AM_READ(input_port_2_r)
+	AM_RANGE(0x0a, 0x0a) AM_READ(input_port_3_r)
+	AM_RANGE(0x0c, 0x0c) AM_READ(input_port_4_r)
+	AM_RANGE(0x0e, 0x0e) AM_READ(input_port_5_r)
+	AM_RANGE(0x10, 0x13) AM_WRITE(lamp_control_w)
+ADDRESS_MAP_END
 
 
 
@@ -261,25 +255,15 @@ PORT_END
  *
  *************************************/
 
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x01ff, MRA_RAM },
-	{ 0x1000, 0x1fff, exidy_shriot_r },
-	{ 0x2000, 0x200f, pia_0_r },
-	{ 0x3000, 0x3fff, exidy_sh8253_r },
-	{ 0x5000, 0x5fff, exidy_sh6840_r },
-	{ 0xc000, 0xffff, MRA_ROM },
-MEMORY_END
-
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0x01ff, MWA_RAM },
-	{ 0x1000, 0x1fff, exidy_shriot_w },
-	{ 0x2000, 0x200f, pia_0_w },
-	{ 0x3000, 0x3fff, exidy_sh8253_w },
-	{ 0x5000, 0x5fff, exidy_sh6840_w },
-	{ 0x6000, 0x6fff, exidy_sfxctrl_w },
-	{ 0xc000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x01ff) AM_RAM
+	AM_RANGE(0x1000, 0x1fff) AM_READWRITE(exidy_shriot_r, exidy_shriot_w)
+	AM_RANGE(0x2000, 0x200f) AM_READWRITE(pia_0_r, pia_0_w)
+	AM_RANGE(0x3000, 0x3fff) AM_READWRITE(exidy_sh8253_r, exidy_sh8253_w)
+	AM_RANGE(0x5000, 0x5fff) AM_READWRITE(exidy_sh6840_r, exidy_sh6840_w)
+	AM_RANGE(0x6000, 0x6fff) AM_WRITE(exidy_sfxctrl_w)
+	AM_RANGE(0xc000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
 
 
@@ -366,13 +350,13 @@ static MACHINE_DRIVER_START( victory )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 4000000)
-	MDRV_CPU_MEMORY(main_readmem,main_writemem)
-	MDRV_CPU_PORTS(main_readport,main_writeport)
+	MDRV_CPU_PROGRAM_MAP(main_map, 0)
+	MDRV_CPU_IO_MAP(main_portmap, 0)
 	MDRV_CPU_VBLANK_INT(victory_vblank_interrupt,1)
 
 	MDRV_CPU_ADD(M6502,3579545/4)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)

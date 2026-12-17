@@ -126,7 +126,7 @@ static WRITE16_HANDLER( control2_w )
 static INTERRUPT_GEN( asterix_interrupt )
 {
 	if (K054157_is_IRQ_enabled())
-		cpu_set_irq_line(0, 5, HOLD_LINE); /* ??? All irqs have the same vector, and the
+		cpunum_set_input_line(0, 5, HOLD_LINE); /* ??? All irqs have the same vector, and the
                                               mask used is 0 or 7 */
 }
 
@@ -137,18 +137,18 @@ static READ16_HANDLER( asterix_sound_r )
 
 static void nmi_callback(int param)
 {
-	cpu_set_nmi_line(1,ASSERT_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_NMI, ASSERT_LINE);
 }
 
-static WRITE_HANDLER( sound_arm_nmi_w )
+static WRITE8_HANDLER( sound_arm_nmi_w )
 {
-	cpu_set_nmi_line(1,CLEAR_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_NMI, CLEAR_LINE);
 	timer_set(TIME_IN_USEC(5),0,nmi_callback);
 }
 
 static WRITE16_HANDLER( sound_irq_w )
 {
-	cpu_set_irq_line(1, 0, HOLD_LINE);
+	cpunum_set_input_line(1, 0, HOLD_LINE);
 }
 
 /* Check the routine at 7f30 in the ead version.*/
@@ -168,10 +168,10 @@ static WRITE16_HANDLER( protection_w )
 		{
 		case 0x64:
 		{
-			UINT32 param1 = (cpu_readmem24bew_word(cmd & 0xffffff) << 16)
-				| cpu_readmem24bew_word((cmd & 0xffffff) + 2);
-			UINT32 param2 = (cpu_readmem24bew_word((cmd & 0xffffff) + 4) << 16)
-				| cpu_readmem24bew_word((cmd & 0xffffff) + 6);
+			UINT32 param1 = (program_read_word_16be(cmd & 0xffffff) << 16)
+				| program_read_word_16be((cmd & 0xffffff) + 2);
+			UINT32 param2 = (program_read_word_16be((cmd & 0xffffff) + 4) << 16)
+				| program_read_word_16be((cmd & 0xffffff) + 6);
 
 			switch (param1 >> 24)
 			{
@@ -182,7 +182,7 @@ static WRITE16_HANDLER( protection_w )
 				param2 &= 0xffffff;
 				while(size >= 0)
 				{
-					cpu_writemem24bew_word(param2, cpu_readmem24bew_word(param1));
+					program_write_word_16be(param2, program_read_word_16be(param1));
 					param1 += 2;
 					param2 += 2;
 					size--;
@@ -198,57 +198,37 @@ static WRITE16_HANDLER( protection_w )
 
 
 
-static MEMORY_READ16_START( readmem )
-	{ 0x000000, 0x0fffff, MRA16_ROM },
-	{ 0x100000, 0x107fff, MRA16_RAM },			/* Main RAM.*/
-	{ 0x180000, 0x1807ff, K053245_word_r },		/* Sprites*/
-	{ 0x180800, 0x180fff, MRA16_RAM },
-	{ 0x200000, 0x20000f, K053244_word_r },
-	{ 0x280000, 0x280fff, MRA16_RAM },
-	{ 0x300000, 0x30001f, K053244_lsb_r },
-	{ 0x380000, 0x380001, input_port_0_word_r },
-	{ 0x380002, 0x380003, control1_r },
-	{ 0x380200, 0x380203, asterix_sound_r },	/* 053260*/
-	{ 0x380600, 0x380601, MRA16_NOP },			/* Watchdog*/
-	{ 0x400000, 0x400fff, K054157_ram_half_word_r },	/* Graphic planes*/
-	{ 0x420000, 0x421fff, K054157_rom_word_r },		/* Passthrough to tile roms*/
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x100000, 0x107fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Main RAM.*/
+	AM_RANGE(0x180000, 0x1807ff) AM_READWRITE(K053245_word_r, K053245_word_w)	/* Sprites*/
+	AM_RANGE(0x180800, 0x180fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* extra RAM, or mirror for the above?*/
+	AM_RANGE(0x200000, 0x20000f) AM_READWRITE(K053244_word_r, K053244_word_w)
+	AM_RANGE(0x280000, 0x280fff) AM_READWRITE(MRA16_RAM, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x300000, 0x30001f) AM_READWRITE(K053244_lsb_r, K053244_lsb_w)
+	AM_RANGE(0x380000, 0x380001) AM_READ(input_port_0_word_r)
+	AM_RANGE(0x380002, 0x380003) AM_READ(control1_r)
+	AM_RANGE(0x380100, 0x380101) AM_WRITE(control2_w)
+	AM_RANGE(0x380200, 0x380203) AM_READWRITE(asterix_sound_r, K053260_0_lsb_w)	/* 053260*/
+	AM_RANGE(0x380300, 0x380301) AM_WRITE(sound_irq_w)
+	AM_RANGE(0x380400, 0x380401) AM_WRITE(asterix_spritebank_w)
+	AM_RANGE(0x380500, 0x38051f) AM_WRITE(K053251_lsb_w)
+	AM_RANGE(0x380600, 0x380601) AM_READWRITE(MRA16_NOP, MWA16_NOP)	/* Watchdog*/
+	AM_RANGE(0x380700, 0x380707) AM_WRITE(K054157_b_word_w)
+	AM_RANGE(0x380800, 0x380803) AM_WRITE(protection_w)
+	AM_RANGE(0x400000, 0x400fff) AM_READWRITE(K054157_ram_half_word_r, K054157_ram_half_word_w)	/* Graphic planes*/
+	AM_RANGE(0x420000, 0x421fff) AM_READ(K054157_rom_word_r)		/* Passthrough to tile roms*/
+	AM_RANGE(0x440000, 0x44003f) AM_WRITE(K054157_word_w)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE16_START( writemem )
-	{ 0x000000, 0x0fffff, MWA16_ROM },
-	{ 0x100000, 0x107fff, MWA16_RAM },
-	{ 0x180000, 0x1807ff, K053245_word_w },
-	{ 0x180800, 0x180fff, MWA16_RAM },	/* extra RAM, or mirror for the above?*/
-	{ 0x200000, 0x20000f, K053244_word_w },
-	{ 0x280000, 0x280fff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 },
-	{ 0x300000, 0x30001f, K053244_lsb_w },
-	{ 0x380100, 0x380101, control2_w },
-	{ 0x380200, 0x380203, K053260_0_lsb_w },
-	{ 0x380300, 0x380301, sound_irq_w },
-	{ 0x380400, 0x380401, asterix_spritebank_w },
-	{ 0x380500, 0x38051f, K053251_lsb_w },
-	{ 0x380600, 0x380601, MWA16_NOP },			/* Watchdog*/
-	{ 0x380700, 0x380707, K054157_b_word_w },
-	{ 0x380800, 0x380803, protection_w },
-	{ 0x400000, 0x400fff, K054157_ram_half_word_w },
-	{ 0x440000, 0x44003f, K054157_word_w },
-MEMORY_END
-
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0xefff, MRA_ROM },
-	{ 0xf000, 0xf7ff, MRA_RAM },
-	{ 0xf801, 0xf801, YM2151_status_port_0_r },
-	{ 0xfa00, 0xfa2f, K053260_0_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0xefff, MWA_ROM },
-	{ 0xf000, 0xf7ff, MWA_RAM },
-	{ 0xf801, 0xf801, YM2151_data_port_0_w },
-	{ 0xfa00, 0xfa2f, K053260_0_w },
-	{ 0xfc00, 0xfc00, sound_arm_nmi_w },
-	{ 0xfe00, 0xfe00, YM2151_register_port_0_w },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xefff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xf000, 0xf7ff) AM_RAM
+	AM_RANGE(0xf801, 0xf801) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0xfa00, 0xfa2f) AM_READWRITE(K053260_0_r, K053260_0_w)
+	AM_RANGE(0xfc00, 0xfc00) AM_WRITE(sound_arm_nmi_w)
+	AM_RANGE(0xfe00, 0xfe00) AM_WRITE(YM2151_register_port_0_w)
+ADDRESS_MAP_END
 
 
 
@@ -304,12 +284,12 @@ static MACHINE_DRIVER_START( asterix )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 12000000)
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(asterix_interrupt,1)
 
 	MDRV_CPU_ADD(Z80, 8000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)

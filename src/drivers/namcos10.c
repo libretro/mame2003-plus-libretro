@@ -95,7 +95,7 @@ static void unscramble_setup( const UINT8 *swap )
 	}
 }
 
-static INLINE UINT16 unscramble( UINT16 data )
+INLINE UINT16 unscramble( UINT16 data )
 {
 	return unscramble_lo[ data & 0xff ] ^ unscramble_hi[ data >> 8 ];
 }
@@ -278,7 +278,7 @@ static UINT16 crypt_type2( UINT16 cipherword )
 	return plainword;
 }
 
-static INLINE UINT16 crypt_decrypt( UINT16 data )
+INLINE UINT16 crypt_decrypt( UINT16 data )
 {
 	return crypt->emask == NULL ? crypt_type1( data ) : crypt_type2( data );
 }
@@ -1302,98 +1302,81 @@ NS10_HANDLERS( iobf, 0xbfb00000 )
 ***************************************************************************/
 
 #define NS10_READ \
-	{ 0x00000000, 0x003fffff, MRA32_RAM },    /* ram */ \
-	{ 0x00400000, 0x007fffff, MRA32_BANK3 },  /* ram mirror */ \
-	{ 0x1f800000, 0x1f8003ff, MRA32_BANK1 },  /* scratchpad */ \
-	{ 0x1f801000, 0x1f80100f, MRA32_RAM }, \
-	{ 0x1f801010, 0x1f801013, MRA32_NOP }, \
-	{ 0x1f801014, 0x1f801017, psx_spu_delay_r }, \
-	{ 0x1f801018, 0x1f80102f, MRA32_NOP }, \
-	{ 0x1f801040, 0x1f80105f, psx_sio_r }, \
-	{ 0x1f801060, 0x1f80106f, MRA32_RAM }, \
-	{ 0x1f801070, 0x1f801077, psx_irq_r }, \
-	{ 0x1f801080, 0x1f8010ff, psx_dma_r }, \
-	{ 0x1f801100, 0x1f80113f, psx_counter_r }, \
-	{ 0x1f801810, 0x1f801817, psx_gpu_r }, \
-	{ 0x1f801820, 0x1f801827, psx_mdec_r }, \
-	{ 0x1f801c00, 0x1f801dff, psx_spu_r }, \
-	{ 0x1f802020, 0x1f802033, MRA32_RAM }, \
-	{ 0x1fb00000, 0x1fbfffff, ns10_io1f_r }, \
-	{ 0x1fc00000, 0x1fffffff, MRA32_BANK2 },  /* bios */ \
-	{ 0x80000000, 0x803fffff, MRA32_BANK4 },  /* ram mirror */ \
-	{ 0x80400000, 0x807fffff, MRA32_BANK5 }, \
-	{ 0x9fb00000, 0x9fbfffff, ns10_io9f_r }, \
-	{ 0x9fc00000, 0x9fffffff, MRA32_BANK6 },  /* bios mirror */ \
-	{ 0xa0000000, 0xa03fffff, MRA32_BANK7 },  /* ram mirror */ \
-	{ 0xbfb00000, 0xbfbfffff, ns10_iobf_r }, \
-	{ 0xbfc00000, 0xbfffffff, MRA32_BANK8 },  /* bios mirror */
+	AM_RANGE(0x00000000, 0x003fffff) AM_READ(MRA32_RAM)    /* ram */ \
+	AM_RANGE(0x00400000, 0x007fffff) AM_READ(MRA32_BANK3)  /* ram mirror */ \
+	AM_RANGE(0x1f800000, 0x1f8003ff) AM_READ(MRA32_BANK1)  /* scratchpad */ \
+	AM_RANGE(0x1f801000, 0x1f80100f) AM_READ(MRA32_RAM) \
+	AM_RANGE(0x1f801010, 0x1f801013) AM_READ(MRA32_NOP) \
+	AM_RANGE(0x1f801014, 0x1f801017) AM_READ(psx_spu_delay_r) \
+	AM_RANGE(0x1f801018, 0x1f80102f) AM_READ(MRA32_NOP) \
+	AM_RANGE(0x1f801040, 0x1f80105f) AM_READ(psx_sio_r) \
+	AM_RANGE(0x1f801060, 0x1f80106f) AM_READ(MRA32_RAM) \
+	AM_RANGE(0x1f801070, 0x1f801077) AM_READ(psx_irq_r) \
+	AM_RANGE(0x1f801080, 0x1f8010ff) AM_READ(psx_dma_r) \
+	AM_RANGE(0x1f801100, 0x1f80113f) AM_READ(psx_counter_r) \
+	AM_RANGE(0x1f801810, 0x1f801817) AM_READ(psx_gpu_r) \
+	AM_RANGE(0x1f801820, 0x1f801827) AM_READ(psx_mdec_r) \
+	AM_RANGE(0x1f801c00, 0x1f801dff) AM_READ(psx_spu_r) \
+	AM_RANGE(0x1f802020, 0x1f802033) AM_READ(MRA32_RAM) \
+	AM_RANGE(0x1fb00000, 0x1fbfffff) AM_READ(ns10_io1f_r) \
+	AM_RANGE(0x1fc00000, 0x1fffffff) AM_READ(MRA32_BANK2)  /* bios */ \
+	AM_RANGE(0x80000000, 0x803fffff) AM_READ(MRA32_BANK4)  /* ram mirror */ \
+	AM_RANGE(0x80400000, 0x807fffff) AM_READ(MRA32_BANK5) \
+	AM_RANGE(0x9fb00000, 0x9fbfffff) AM_READ(ns10_io9f_r) \
+	AM_RANGE(0x9fc00000, 0x9fffffff) AM_READ(MRA32_BANK6)  /* bios mirror */ \
+	AM_RANGE(0xa0000000, 0xa03fffff) AM_READ(MRA32_BANK7)  /* ram mirror */ \
+	AM_RANGE(0xbfb00000, 0xbfbfffff) AM_READ(ns10_iobf_r) \
+	AM_RANGE(0xbfc00000, 0xbfffffff) AM_READ(MRA32_BANK8)  /* bios mirror */
 
 #define NS10_WRITE \
-	{ 0x00000000, 0x003fffff, MWA32_RAM }, \
-	{ 0x00400000, 0x007fffff, MWA32_BANK3 }, \
-	{ 0x1f800000, 0x1f8003ff, MWA32_BANK1 }, \
-	{ 0x1f801000, 0x1f80100f, MWA32_RAM }, \
-	{ 0x1f801010, 0x1f801013, MWA32_NOP }, \
-	{ 0x1f801014, 0x1f801017, psx_spu_delay_w }, \
-	{ 0x1f801018, 0x1f80102f, MWA32_NOP }, \
-	{ 0x1f801040, 0x1f80105f, psx_sio_w }, \
-	{ 0x1f801060, 0x1f80106f, MWA32_RAM }, \
-	{ 0x1f801070, 0x1f801077, psx_irq_w }, \
-	{ 0x1f801080, 0x1f8010ff, psx_dma_w }, \
-	{ 0x1f801100, 0x1f80113f, psx_counter_w }, \
-	{ 0x1f801810, 0x1f801817, psx_gpu_w }, \
-	{ 0x1f801820, 0x1f801827, psx_mdec_w }, \
-	{ 0x1f801c00, 0x1f801dff, psx_spu_w }, \
-	{ 0x1f802020, 0x1f802033, MWA32_RAM }, \
-	{ 0x1f802040, 0x1f802043, MWA32_NOP }, \
-	{ 0x1fb00000, 0x1fbfffff, ns10_io1f_w }, \
-	{ 0x1fc00000, 0x1fffffff, MWA32_ROM }, \
-	{ 0x80000000, 0x803fffff, MWA32_BANK4 }, \
-	{ 0x80400000, 0x807fffff, MWA32_BANK5 }, \
-	{ 0x9fb00000, 0x9fbfffff, ns10_io9f_w }, \
-	{ 0x9fc00000, 0x9fffffff, MWA32_ROM }, \
-	{ 0xa0000000, 0xa03fffff, MWA32_BANK7 }, \
-	{ 0xbfb00000, 0xbfbfffff, ns10_iobf_w }, \
-	{ 0xbfc00000, 0xbfffffff, MWA32_ROM }, \
-	{ 0xfffe0130, 0xfffe0133, MWA32_NOP },
+	AM_RANGE(0x00000000, 0x003fffff) AM_WRITE(MWA32_RAM) \
+	AM_RANGE(0x00400000, 0x007fffff) AM_WRITE(MWA32_BANK3) \
+	AM_RANGE(0x1f800000, 0x1f8003ff) AM_WRITE(MWA32_BANK1) \
+	AM_RANGE(0x1f801000, 0x1f80100f) AM_WRITE(MWA32_RAM) \
+	AM_RANGE(0x1f801010, 0x1f801013) AM_WRITE(MWA32_NOP) \
+	AM_RANGE(0x1f801014, 0x1f801017) AM_WRITE(psx_spu_delay_w) \
+	AM_RANGE(0x1f801018, 0x1f80102f) AM_WRITE(MWA32_NOP) \
+	AM_RANGE(0x1f801040, 0x1f80105f) AM_WRITE(psx_sio_w) \
+	AM_RANGE(0x1f801060, 0x1f80106f) AM_WRITE(MWA32_RAM) \
+	AM_RANGE(0x1f801070, 0x1f801077) AM_WRITE(psx_irq_w) \
+	AM_RANGE(0x1f801080, 0x1f8010ff) AM_WRITE(psx_dma_w) \
+	AM_RANGE(0x1f801100, 0x1f80113f) AM_WRITE(psx_counter_w) \
+	AM_RANGE(0x1f801810, 0x1f801817) AM_WRITE(psx_gpu_w) \
+	AM_RANGE(0x1f801820, 0x1f801827) AM_WRITE(psx_mdec_w) \
+	AM_RANGE(0x1f801c00, 0x1f801dff) AM_WRITE(psx_spu_w) \
+	AM_RANGE(0x1f802020, 0x1f802033) AM_WRITE(MWA32_RAM) \
+	AM_RANGE(0x1f802040, 0x1f802043) AM_WRITE(MWA32_NOP) \
+	AM_RANGE(0x1fb00000, 0x1fbfffff) AM_WRITE(ns10_io1f_w) \
+	AM_RANGE(0x1fc00000, 0x1fffffff) AM_WRITE(MWA32_ROM) \
+	AM_RANGE(0x80000000, 0x803fffff) AM_WRITE(MWA32_BANK4) \
+	AM_RANGE(0x80400000, 0x807fffff) AM_WRITE(MWA32_BANK5) \
+	AM_RANGE(0x9fb00000, 0x9fbfffff) AM_WRITE(ns10_io9f_w) \
+	AM_RANGE(0x9fc00000, 0x9fffffff) AM_WRITE(MWA32_ROM) \
+	AM_RANGE(0xa0000000, 0xa03fffff) AM_WRITE(MWA32_BANK7) \
+	AM_RANGE(0xbfb00000, 0xbfbfffff) AM_WRITE(ns10_iobf_w) \
+	AM_RANGE(0xbfc00000, 0xbfffffff) AM_WRITE(MWA32_ROM) \
+	AM_RANGE(0xfffe0130, 0xfffe0133) AM_WRITE(MWA32_NOP)
 
-static MEMORY_READ32_START( memm_readmem )
-	{ 0x1f300000, 0x1f5fffff, ns10_rom1f_r },
-	{ 0x9f300000, 0x9f5fffff, ns10_rom9f_r },
-	{ 0xbf300000, 0xbf5fffff, ns10_rombf_r },
+static ADDRESS_MAP_START( memm_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x1f300000, 0x1f5fffff) AM_READWRITE(ns10_rom1f_r, ns10_rom1f_w)
+	AM_RANGE(0x9f300000, 0x9f5fffff) AM_READWRITE(ns10_rom9f_r, ns10_rom9f_w)
+	AM_RANGE(0xbf300000, 0xbf5fffff) AM_READWRITE(ns10_rombf_r, ns10_rombf_w)
 	NS10_READ
-MEMORY_END
-
-static MEMORY_WRITE32_START( memm_writemem )
-	{ 0x1f300000, 0x1f5fffff, ns10_rom1f_w },
-	{ 0x9f300000, 0x9f5fffff, ns10_rom9f_w },
-	{ 0xbf300000, 0xbf5fffff, ns10_rombf_w },
 	NS10_WRITE
-MEMORY_END
+ADDRESS_MAP_END
 
-static MEMORY_READ32_START( memn_readmem )
-	{ 0x1f300000, 0x1f4fffff, ns10_rom1f_r },
-	{ 0x1f500000, 0x1f5fffff, MRA32_BANK9 },	/* ram */
-	{ 0x1fe40000, 0x1fe40003, MRA32_NOP },
-	{ 0x1fe48000, 0x1fe48003, MRA32_NOP },
-	{ 0x9f300000, 0x9f4fffff, ns10_rom9f_r },
-	{ 0x9f500000, 0x9f5fffff, MRA32_BANK10 },
-	{ 0xbf300000, 0xbf4fffff, ns10_rombf_r },
-	{ 0xbf500000, 0xbf5fffff, MRA32_BANK11 },
+static ADDRESS_MAP_START( memn_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x1f300000, 0x1f4fffff) AM_READWRITE(ns10_rom1f_r, ns10_rom1f_w)
+	AM_RANGE(0x1f500000, 0x1f5fffff) AM_READWRITE(MRA32_BANK9, MWA32_BANK9)	/* ram */
+	AM_RANGE(0x1fe40000, 0x1fe40003) AM_READWRITE(MRA32_NOP, MWA32_NOP)
+	AM_RANGE(0x1fe48000, 0x1fe48003) AM_READWRITE(MRA32_NOP, MWA32_NOP)
+	AM_RANGE(0x9f300000, 0x9f4fffff) AM_READWRITE(ns10_rom9f_r, ns10_rom9f_w)
+	AM_RANGE(0x9f500000, 0x9f5fffff) AM_READWRITE(MRA32_BANK10, MWA32_BANK10)
+	AM_RANGE(0xbf300000, 0xbf4fffff) AM_READWRITE(ns10_rombf_r, ns10_rombf_w)
+	AM_RANGE(0xbf500000, 0xbf5fffff) AM_READWRITE(MRA32_BANK11, MWA32_BANK11)
 	NS10_READ
-MEMORY_END
-
-static MEMORY_WRITE32_START( memn_writemem )
-	{ 0x1f300000, 0x1f4fffff, ns10_rom1f_w },
-	{ 0x1f500000, 0x1f5fffff, MWA32_BANK9 },
-	{ 0x1fe40000, 0x1fe40003, MWA32_NOP },
-	{ 0x1fe48000, 0x1fe48003, MWA32_NOP },
-	{ 0x9f300000, 0x9f4fffff, ns10_rom9f_w },
-	{ 0x9f500000, 0x9f5fffff, MWA32_BANK10 },
-	{ 0xbf300000, 0xbf4fffff, ns10_rombf_w },
-	{ 0xbf500000, 0xbf5fffff, MWA32_BANK11 },
 	NS10_WRITE
-MEMORY_END
+ADDRESS_MAP_END
 
 /***************************************************************************
 
@@ -1412,14 +1395,14 @@ static void ns10_driver_init( int board )
 	for( i = 0; i < memory_region_length( REGION_USER2 ) / 4; i++ )
 		bios[ i ] = 0x55555555;
 
-	cpu_setbank( 1, memory_region( REGION_USER1 ) );
-	cpu_setbank( 2, memory_region( REGION_USER2 ) );
-	cpu_setbank( 3, memory_region( REGION_CPU1 ) );
-	cpu_setbank( 4, memory_region( REGION_CPU1 ) );
-	cpu_setbank( 5, memory_region( REGION_CPU1 ) );
-	cpu_setbank( 6, memory_region( REGION_USER2 ) );
-	cpu_setbank( 7, memory_region( REGION_CPU1 ) );
-	cpu_setbank( 8, memory_region( REGION_USER2 ) );
+	memory_set_bankptr( 1, memory_region( REGION_USER1 ) );
+	memory_set_bankptr( 2, memory_region( REGION_USER2 ) );
+	memory_set_bankptr( 3, memory_region( REGION_CPU1 ) );
+	memory_set_bankptr( 4, memory_region( REGION_CPU1 ) );
+	memory_set_bankptr( 5, memory_region( REGION_CPU1 ) );
+	memory_set_bankptr( 6, memory_region( REGION_USER2 ) );
+	memory_set_bankptr( 7, memory_region( REGION_CPU1 ) );
+	memory_set_bankptr( 8, memory_region( REGION_USER2 ) );
 
 	psx_driver_init();
 	/* the movies of Point Blank 3 show only with a DrawSync callback after */
@@ -1520,9 +1503,9 @@ static void memn_driver_init( const struct ns10_crypt *c )
 
 	ns10_sram = auto_malloc( 0x100000 );
 	memset( ns10_sram, 0, 0x100000 );
-	cpu_setbank( 9, ns10_sram );
-	cpu_setbank( 10, ns10_sram );
-	cpu_setbank( 11, ns10_sram );
+	memory_set_bankptr( 9, ns10_sram );
+	memory_set_bankptr( 10, ns10_sram );
+	memory_set_bankptr( 11, ns10_sram );
 
 	psx_dma_install_read_handler( 5, memn_dma_read );
 
@@ -1569,12 +1552,12 @@ static DRIVER_INIT( ptblank3 )
 	ns10_gun_min[ 0 ] = 0; ns10_gun_max[ 0 ] = 0x13f;
 	ns10_gun_min[ 1 ] = 0; ns10_gun_max[ 1 ] = 0xef;
 
-	install_mem_read32_handler( 0, 0x1fe00000, 0x1fefffff, exio_1f_r );
-	install_mem_write32_handler( 0, 0x1fe00000, 0x1fefffff, exio_1f_w );
-	install_mem_read32_handler( 0, 0x9fe00000, 0x9fefffff, exio_9f_r );
-	install_mem_write32_handler( 0, 0x9fe00000, 0x9fefffff, exio_9f_w );
-	install_mem_read32_handler( 0, 0xbfe00000, 0xbfefffff, exio_bf_r );
-	install_mem_write32_handler( 0, 0xbfe00000, 0xbfefffff, exio_bf_w );
+	memory_install_read32_handler( 0, ADDRESS_SPACE_PROGRAM, 0x1fe00000, 0x1fefffff, 0, 0, exio_1f_r );
+	memory_install_write32_handler( 0, ADDRESS_SPACE_PROGRAM, 0x1fe00000, 0x1fefffff, 0, 0, exio_1f_w );
+	memory_install_read32_handler( 0, ADDRESS_SPACE_PROGRAM, 0x9fe00000, 0x9fefffff, 0, 0, exio_9f_r );
+	memory_install_write32_handler( 0, ADDRESS_SPACE_PROGRAM, 0x9fe00000, 0x9fefffff, 0, 0, exio_9f_w );
+	memory_install_read32_handler( 0, ADDRESS_SPACE_PROGRAM, 0xbfe00000, 0xbfefffff, 0, 0, exio_bf_r );
+	memory_install_write32_handler( 0, ADDRESS_SPACE_PROGRAM, 0xbfe00000, 0xbfefffff, 0, 0, exio_bf_w );
 
 	state_save_register_UINT8( "exio", 0, "ram", exio_ram, EXIO_RAM_SIZE );
 	state_save_register_UINT16( "exio", 0, "ctrl", &exio_ctrl, 1 );
@@ -1655,7 +1638,7 @@ static struct PSXSPUinterface ns10_spu_interface =
 
 static MACHINE_DRIVER_START( ns10_memn )
 	MDRV_CPU_ADD_TAG( "main", PSXCPU, 101491200 / 4 )	/* CXD8606BQ, 101.4912MHz XTAL; one cycle per four clocks as in current MAME */
-	MDRV_CPU_MEMORY( memn_readmem, memn_writemem )
+	MDRV_CPU_PROGRAM_MAP( memn_map, 0)
 	MDRV_CPU_VBLANK_INT( psx_vblank, 1 )
 
 	MDRV_FRAMES_PER_SECOND( 60 )
@@ -1683,7 +1666,7 @@ MACHINE_DRIVER_END
 static MACHINE_DRIVER_START( ns10_memm )
 	MDRV_IMPORT_FROM( ns10_memn )
 	MDRV_CPU_MODIFY( "main" )
-	MDRV_CPU_MEMORY( memm_readmem, memm_writemem )
+	MDRV_CPU_PROGRAM_MAP( memm_map, 0)
 MACHINE_DRIVER_END
 
 static MACHINE_DRIVER_START( ns10_gun )

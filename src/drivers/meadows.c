@@ -116,6 +116,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "artwork.h"
 #include "vidhrdw/generic.h"
 #include "cpu/s2650/s2650.h"
@@ -135,6 +136,15 @@ static UINT8 sound_sense_state;
 static UINT8 coin1_state;
 static UINT8 minferno_sense;
 
+void meadows_driver_register_state(void)
+{
+	state_save_register_int("meadows", 0, "cycles_at_vsync", &cycles_at_vsync);
+	state_save_register_UINT8("meadows", 0, "main_sense_state", &main_sense_state, 1);
+	state_save_register_UINT8("meadows", 0, "sound_sense_state", &sound_sense_state, 1);
+	state_save_register_UINT8("meadows", 0, "coin1_state", &coin1_state, 1);
+	state_save_register_UINT8("meadows", 0, "minferno_sense", &minferno_sense, 1);
+}
+
 
 
 /*************************************
@@ -143,7 +153,7 @@ static UINT8 minferno_sense;
  *
  *************************************/
 
-static READ_HANDLER( hsync_chain_r )
+static READ8_HANDLER( hsync_chain_r )
 {
 	/* horizontal sync divider chain */
 	UINT8 val = (cycles_currently_ran() - cycles_at_vsync) & 0xff;
@@ -151,7 +161,7 @@ static READ_HANDLER( hsync_chain_r )
 }
 
 
-static READ_HANDLER( vsync_chain_hi_r )
+static READ8_HANDLER( vsync_chain_hi_r )
 {
 	/* vertical sync divider chain */
 	UINT8 val = cpu_getscanline();
@@ -159,7 +169,7 @@ static READ_HANDLER( vsync_chain_hi_r )
 }
 
 
-static READ_HANDLER( vsync_chain_lo_r )
+static READ8_HANDLER( vsync_chain_lo_r )
 {
 	/* vertical sync divider chain */
 	UINT8 val = cpu_getscanline();
@@ -174,7 +184,7 @@ static READ_HANDLER( vsync_chain_lo_r )
  *
  *************************************/
 
-static WRITE_HANDLER( meadows_sound_w )
+static WRITE8_HANDLER( meadows_sound_w )
 {
 	switch (offset)
 	{
@@ -214,7 +224,7 @@ static INTERRUPT_GEN( meadows_interrupt )
 
     /* fake something toggling the sense input line of the S2650 */
 	main_sense_state ^= 1;
-	cpu_set_irq_line(0, 1, main_sense_state ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(0, 1, main_sense_state ? ASSERT_LINE : CLEAR_LINE);
 
 	/* check the fake coin input */
 	if (readinputport(3) & 0x01)
@@ -222,7 +232,7 @@ static INTERRUPT_GEN( meadows_interrupt )
 		if (!coin1_state)
 		{
 			coin1_state = 1;
-			cpu_set_irq_line_and_vector(0, 0, PULSE_LINE, 0x82);
+			cpunum_set_input_line_and_vector(0, 0, PULSE_LINE, 0x82);
 		}
 	}
 	else
@@ -242,7 +252,7 @@ static INTERRUPT_GEN( minferno_interrupt )
 	/* preserve the actual cycle count */
 	cycles_at_vsync = cycles_currently_ran();
 	minferno_sense++;
-	cpu_set_irq_line(0, 1, (minferno_sense & 0x40) ? ASSERT_LINE : CLEAR_LINE );
+	cpunum_set_input_line(0, 1, (minferno_sense & 0x40) ? ASSERT_LINE : CLEAR_LINE );
 }
 
 
@@ -253,7 +263,7 @@ static INTERRUPT_GEN( minferno_interrupt )
  *
  *************************************/
 
-static WRITE_HANDLER( sound_hardware_w )
+static WRITE8_HANDLER( sound_hardware_w )
 {
 	switch (offset & 3)
 	{
@@ -295,7 +305,7 @@ static WRITE_HANDLER( sound_hardware_w )
  *
  *************************************/
 
-static READ_HANDLER( sound_hardware_r )
+static READ8_HANDLER( sound_hardware_r )
 {
 	int data = 0;
 
@@ -324,7 +334,7 @@ static INTERRUPT_GEN( sound_interrupt )
 {
     /* fake something toggling the sense input line of the S2650 */
 	sound_sense_state ^= 1;
-	cpu_set_irq_line(1, 1, sound_sense_state ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1, 1, sound_sense_state ? ASSERT_LINE : CLEAR_LINE);
 }
 
 
@@ -424,50 +434,36 @@ static PALETTE_INIT( meadows )
  *
  *************************************/
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x0bff, MWA_ROM },
-	{ 0x0c00, 0x0c03, meadows_sound_w },
-	{ 0x0d00, 0x0d0f, meadows_spriteram_w, &spriteram },
-	{ 0x0e00, 0x0eff, MWA_RAM },
-	{ 0x1000, 0x1bff, MWA_ROM },
-	{ 0x1c00, 0x1fff, meadows_videoram_w, &videoram, &videoram_size },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0bff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x0c00, 0x0c00) AM_READ(input_port_0_r)
+	AM_RANGE(0x0c00, 0x0c03) AM_WRITE(meadows_sound_w)
+	AM_RANGE(0x0c01, 0x0c01) AM_READ(input_port_1_r)
+	AM_RANGE(0x0c02, 0x0c02) AM_READ(hsync_chain_r)
+	AM_RANGE(0x0c03, 0x0c03) AM_READ(input_port_2_r)
+	AM_RANGE(0x0d00, 0x0d0f) AM_WRITE(meadows_spriteram_w) AM_BASE(&spriteram)
+	AM_RANGE(0x0e00, 0x0eff) AM_RAM
+	AM_RANGE(0x1000, 0x1bff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x1c00, 0x1fff) AM_READWRITE(MRA8_RAM, meadows_videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x0bff, MRA_ROM },
-	{ 0x0c00, 0x0c00, input_port_0_r },
-	{ 0x0c01, 0x0c01, input_port_1_r },
-	{ 0x0c02, 0x0c02, hsync_chain_r },
-	{ 0x0c03, 0x0c03, input_port_2_r },
-	{ 0x0e00, 0x0eff, MRA_RAM },
-	{ 0x1000, 0x1bff, MRA_ROM },
-	{ 0x1c00, 0x1fff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( minferno_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0bff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x1c00, 0x1eff) AM_READWRITE(MRA8_RAM, meadows_videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0x1f00, 0x1f00) AM_READ(input_port_0_r)
+	AM_RANGE(0x1f00, 0x1f03) AM_WRITE(meadows_sound_w)
+	AM_RANGE(0x1f01, 0x1f01) AM_READ(input_port_1_r)
+	AM_RANGE(0x1f02, 0x1f02) AM_READ(input_port_2_r)
+	AM_RANGE(0x1f03, 0x1f03) AM_READ(input_port_3_r)
+	AM_RANGE(0x1f04, 0x1f04) AM_READ(vsync_chain_hi_r)
+	AM_RANGE(0x1f05, 0x1f05) AM_READ(vsync_chain_lo_r)
+ADDRESS_MAP_END
 
 
-static MEMORY_WRITE_START( minferno_writemem )
-	{ 0x0000, 0x0bff, MWA_ROM },
-	{ 0x1c00, 0x1eff, meadows_videoram_w, &videoram, &videoram_size },
-	{ 0x1f00, 0x1f03, meadows_sound_w },
-MEMORY_END
-
-
-static MEMORY_READ_START( minferno_readmem )
-	{ 0x0000, 0x0bff, MRA_ROM },
-	{ 0x1c00, 0x1eff, MRA_RAM },
-	{ 0x1f00, 0x1f00, input_port_0_r },
-	{ 0x1f01, 0x1f01, input_port_1_r },
-	{ 0x1f02, 0x1f02, input_port_2_r },
-	{ 0x1f03, 0x1f03, input_port_3_r },
-	{ 0x1f04, 0x1f04, vsync_chain_hi_r },
-	{ 0x1f05, 0x1f05, vsync_chain_lo_r },
-MEMORY_END
-
-
-static PORT_READ_START( minferno_readport )
-	{ S2650_DATA_PORT, S2650_DATA_PORT, input_port_4_r },
-PORT_END
+static ADDRESS_MAP_START( minferno_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(S2650_DATA_PORT, S2650_DATA_PORT) AM_READ(input_port_4_r)
+ADDRESS_MAP_END
 
 
 
@@ -477,18 +473,11 @@ PORT_END
  *
  *************************************/
 
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0x0bff, MWA_ROM },
-	{ 0x0c00, 0x0c03, sound_hardware_w },
-	{ 0x0e00, 0x0eff, MWA_RAM },
-MEMORY_END
-
-
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x0bff, MRA_ROM },
-	{ 0x0c00, 0x0c03, sound_hardware_r },
-	{ 0x0e00, 0x0eff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0bff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x0c00, 0x0c03) AM_READWRITE(sound_hardware_r, sound_hardware_w)
+	AM_RANGE(0x0e00, 0x0eff) AM_RAM
+ADDRESS_MAP_END
 
 
 
@@ -680,12 +669,12 @@ static MACHINE_DRIVER_START( meadows )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(S2650, 5000000/8/3) 	/* 5MHz / 8 = 625 kHz */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(meadows_interrupt,1) 	/* one interrupt per frame!? */
 
 	MDRV_CPU_ADD(S2650, 625000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU) 	/* 5MHz / 8 = 625 kHz */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 	MDRV_CPU_PERIODIC_INT(sound_interrupt,38)	/* 5000000/131072 interrupts per frame */
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -713,8 +702,8 @@ static MACHINE_DRIVER_START( minferno )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(S2650, 5000000/8/3) 	/* 5MHz / 8 = 625 kHz */
-	MDRV_CPU_MEMORY(minferno_readmem,minferno_writemem)
-	MDRV_CPU_PORTS(minferno_readport,0)
+	MDRV_CPU_PROGRAM_MAP(minferno_map, 0)
+	MDRV_CPU_IO_MAP(minferno_portmap,0)
 	MDRV_CPU_VBLANK_INT(minferno_interrupt,1)
 
 	MDRV_FRAMES_PER_SECOND(60)

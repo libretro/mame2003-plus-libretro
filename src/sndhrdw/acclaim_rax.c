@@ -83,10 +83,12 @@ static UINT32 rax_sample_rate;
 static UINT32 rax_sample_step;
 static UINT32 rax_sample_position;
 
+static data16_t *rax_data_ram;
+
 static void rax_update_data_ram_bank( void )
 {
 	int n_entry = ( rax_dmovlay == 0 ) ? 0 : 1 + rax_data_bank;
-	cpu_setbank( 14, rax_banked_ram + n_entry * 0x2000 );
+	memory_set_bank( 14, n_entry );
 }
 
 /* data memory as the ADSP sees it, outside its context (DMA, DACs) */
@@ -96,7 +98,7 @@ static UINT16 *rax_data_ptr( UINT32 n_addr )
 	if( n_addr < 0x2000 )
 		return rax_banked_ram + ( ( rax_dmovlay == 0 ) ? 0 : 1 + rax_data_bank ) * 0x2000 + n_addr;
 	if( n_addr < 0x3fe0 )
-		return (UINT16 *)( memory_region( REGION_CPU1 + rax_cpunum ) + ADSP2181_DATA_OFFSET + ( n_addr << 1 ) );
+		return rax_data_ram + ( n_addr - 0x2000 );
 	return NULL;
 }
 
@@ -109,9 +111,9 @@ static void rax_dma_done( int param )
 	rax_control_regs[ RAX_BDMA_CONTROL_REG ] |= ( ( param >> 14 ) & 0xff ) << 8;
 
 	if( rax_control_regs[ RAX_BDMA_CONTROL_REG ] & 8 )
-		cpu_set_reset_line( rax_cpunum, PULSE_LINE );
+		cpunum_set_input_line(rax_cpunum, INPUT_LINE_RESET, PULSE_LINE);
 	else
-		cpu_set_irq_line( rax_cpunum, ADSP2181_BDMA, PULSE_LINE );
+		cpunum_set_input_line( rax_cpunum, ADSP2181_BDMA, PULSE_LINE );
 
 	timer_adjust( rax_dma_timer, TIME_NEVER, 0, 0 );
 }
@@ -137,7 +139,7 @@ static void rax_bdma( UINT32 n_count_reg )
 				/* 24-bit words to program memory */
 				UINT32 n_word = ( adsp_rom[ ( src_addr + 0 ) & 0x3fffff ] << 16 ) |
 					( adsp_rom[ ( src_addr + 1 ) & 0x3fffff ] << 8 ) | adsp_rom[ ( src_addr + 2 ) & 0x3fffff ];
-				UINT32 *pgm = (UINT32 *)( memory_region( REGION_CPU1 + rax_cpunum ) + ADSP2181_PGM_OFFSET );
+				UINT32 *pgm = (UINT32 *)memory_region( REGION_CPU1 + rax_cpunum );
 				pgm[ n_addr & 0x3fff ] = n_word;
 				src_addr += 3;
 			}
@@ -225,7 +227,7 @@ static UINT16 rax_io_r( UINT32 offset )
 {
 	if( offset == 3 )
 	{
-		cpu_set_irq_line( rax_cpunum, ADSP2181_IRQL0, CLEAR_LINE );
+		cpunum_set_input_line( rax_cpunum, ADSP2181_IRQL0, CLEAR_LINE );
 		return rax_data_in;
 	}
 	return 0xffff;
@@ -399,19 +401,15 @@ struct CustomSound_interface acclaim_rax_custom_interface =
 	rax_custom_start, 0, 0
 };
 
-MEMORY_READ16_START( acclaim_rax_readmem )
-	{ ADSP_DATA_ADDR_RANGE( 0x0000, 0x1fff ), MRA16_BANK14 },	/* internal RAM, or external through DMOVLAY */
-	{ ADSP_DATA_ADDR_RANGE( 0x2000, 0x3fdf ), MRA16_RAM },		/* internal RAM */
-	{ ADSP_DATA_ADDR_RANGE( 0x3fe0, 0x3fff ), rax_control_r },	/* control registers */
-	{ ADSP_PGM_ADDR_RANGE( 0x0000, 0x3fff ), MRA16_RAM },		/* internal program RAM */
-MEMORY_END
+ADDRESS_MAP_START( acclaim_rax_program_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x0000, 0x3fff) AM_RAM	/* internal program RAM */
+ADDRESS_MAP_END
 
-MEMORY_WRITE16_START( acclaim_rax_writemem )
-	{ ADSP_DATA_ADDR_RANGE( 0x0000, 0x1fff ), MWA16_BANK14 },
-	{ ADSP_DATA_ADDR_RANGE( 0x2000, 0x3fdf ), MWA16_RAM },
-	{ ADSP_DATA_ADDR_RANGE( 0x3fe0, 0x3fff ), rax_control_w },
-	{ ADSP_PGM_ADDR_RANGE( 0x0000, 0x3fff ), MWA16_RAM },
-MEMORY_END
+ADDRESS_MAP_START( acclaim_rax_data_map, ADDRESS_SPACE_DATA, 16 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA16_BANK14, MWA16_BANK14)	/* internal RAM, or external through DMOVLAY */
+	AM_RANGE(0x2000, 0x3fdf) AM_RAM AM_BASE(&rax_data_ram)	/* internal RAM */
+	AM_RANGE(0x3fe0, 0x3fff) AM_READWRITE(rax_control_r, rax_control_w)	/* control registers */
+ADDRESS_MAP_END
 
 static void rax_presave( void )
 {
@@ -440,11 +438,12 @@ void acclaim_rax_init( int cpunum, int region )
 	if( rax_rom_banks < 1 )
 		rax_rom_banks = 1;
 	rax_banked_ram = auto_malloc( 0x2000 * 5 * sizeof( UINT16 ) );
+	memory_configure_bank( 14, 0, 5, rax_banked_ram, 0x2000 * sizeof( UINT16 ) );
 	memset( rax_banked_ram, 0, 0x2000 * 5 * sizeof( UINT16 ) );
 	rax_reg_timer = timer_alloc( rax_irq );
 	rax_dma_timer = timer_alloc( rax_dma_done );
 
-	adsp2181_set_tx_callback( rax_tx_callback );
+	cpunum_set_info_fct( rax_cpunum, CPUINFO_PTR_ADSP2100_TX_HANDLER, (genf *)rax_tx_callback );
 	adsp2181_set_io_callbacks( rax_io_r, rax_io_w );
 	adsp2181_set_dmovlay_callback( rax_dmovlay_w );
 
@@ -476,7 +475,7 @@ void acclaim_rax_init( int cpunum, int region )
 
 void acclaim_rax_reset( void )
 {
-	UINT32 *pgm = (UINT32 *)( memory_region( REGION_CPU1 + rax_cpunum ) + ADSP2181_PGM_OFFSET );
+	UINT32 *pgm = (UINT32 *)memory_region( REGION_CPU1 + rax_cpunum );
 	int i;
 
 	/* the boot: 32 program words (96 bytes) from the ROM, as by BDMA */
@@ -506,6 +505,6 @@ void acclaim_rax_reset( void )
 void acclaim_rax_data_w( UINT16 data )
 {
 	rax_data_in = data;
-	cpu_set_irq_line( rax_cpunum, ADSP2181_IRQL0, ASSERT_LINE );
+	cpunum_set_input_line( rax_cpunum, ADSP2181_IRQL0, ASSERT_LINE );
 	cpu_boost_interleave( 0, TIME_IN_USEC( 5 ) );
 }

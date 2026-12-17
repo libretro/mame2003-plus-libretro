@@ -60,7 +60,7 @@ static VIDEO_UPDATE( akkaarrh )
 			0, 0, akkaarrh_spriteram[i + 3], 240 - akkaarrh_spriteram[i + 2], cliprect, TRANSPARENCY_PEN, 0);
 }
 
-static WRITE_HANDLER( akkaarrh_videoram_w )
+static WRITE8_HANDLER( akkaarrh_videoram_w )
 {
 	int i;
 	akkaarrh_videoram[offset] = data;
@@ -68,23 +68,23 @@ static WRITE_HANDLER( akkaarrh_videoram_w )
 		tilemap_mark_tile_dirty(akkaarrh_tilemap[i], offset & 0x3ff);
 }
 
-static WRITE_HANDLER( akkaarrh_palette_w )
+static WRITE8_HANDLER( akkaarrh_palette_w )
 {
 	paletteram[offset] = data;
 	palette_set_color(offset, pal3bit(data >> 5), pal2bit(data >> 3), pal3bit(data));
 }
 
-static WRITE_HANDLER( akkaarrh_irq_ack_w )
+static WRITE8_HANDLER( akkaarrh_irq_ack_w )
 {
-	cpu_set_irq_line(0, M6502_IRQ_LINE, CLEAR_LINE);
+	cpunum_set_input_line(0, M6502_IRQ_LINE, CLEAR_LINE);
 }
 
-static WRITE_HANDLER( akkaarrh_mirror_w )
+static WRITE8_HANDLER( akkaarrh_mirror_w )
 {
 	video_mirror = data;
 }
 
-static WRITE_HANDLER( akkaarrh_output_w )
+static WRITE8_HANDLER( akkaarrh_output_w )
 {
 	int i;
 	if (!offset)
@@ -99,12 +99,12 @@ static WRITE_HANDLER( akkaarrh_output_w )
 			set_led_status(2 + (offset - 1) * 8 + i, (data >> i) & 1);
 }
 
-static READ_HANDLER( akkaarrh_earom_r )
+static READ8_HANDLER( akkaarrh_earom_r )
 {
 	return earom_data;
 }
 
-static WRITE_HANDLER( akkaarrh_earom_w )
+static WRITE8_HANDLER( akkaarrh_earom_w )
 {
 	earom_address = offset & 63;
 	earom_data = data;
@@ -122,7 +122,7 @@ static void earom_update(void)
 	}
 }
 
-static WRITE_HANDLER( akkaarrh_earom_control_w )
+static WRITE8_HANDLER( akkaarrh_earom_control_w )
 {
 	UINT8 old = earom_control;
 	earom_control = (old & 1) | ((data & 4) ? 0 : 2) | ((data & 2) ? 4 : 0) | (data & 8);
@@ -149,37 +149,26 @@ static NVRAM_HANDLER( akkaarrh )
 		memset(earom, 0xff, sizeof(earom));
 }
 
-static MEMORY_READ_START( akkaarrh_readmem )
-  { 0x0000, 0x07ff, MRA_RAM },
-	{ 0x1000, 0x10ff, MRA_RAM },
-	{ 0x2000, 0x27ff, MRA_RAM },
-	{ 0x3000, 0x30ff, MRA_RAM },
-	{ 0x7010, 0x701f, pokey1_r },
-	{ 0x7020, 0x702f, pokey2_r },
-	{ 0x7040, 0x707f, MRA_NOP },
-	{ 0x7080, 0x7080, input_port_0_r },
-	{ 0x7081, 0x7081, input_port_1_r },
-	{ 0x7082, 0x7082, input_port_2_r },
-	{ 0x7083, 0x7083, input_port_3_r },
-	{ 0x7087, 0x7087, akkaarrh_earom_r },
-	{ 0x8000, 0xffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( akkaarrh_writemem )
-	{ 0x0000, 0x07ff, MWA_RAM },
-	{ 0x1000, 0x10ff, MWA_RAM, &akkaarrh_spriteram },
-	{ 0x2000, 0x27ff, akkaarrh_videoram_w, &akkaarrh_videoram },
-	{ 0x3000, 0x30ff, akkaarrh_palette_w, &paletteram },
-	{ 0x4000, 0x4000, akkaarrh_irq_ack_w },
-	{ 0x5000, 0x5000, watchdog_reset_w },
-	{ 0x6000, 0x6000, akkaarrh_mirror_w },
-	{ 0x7010, 0x701f, pokey1_w },
-	{ 0x7020, 0x702f, pokey2_w },
-	{ 0x7040, 0x707f, akkaarrh_earom_w },
-	{ 0x70c0, 0x70c3, akkaarrh_output_w },
-	{ 0x70c7, 0x70c7, akkaarrh_earom_control_w },
-	{ 0x8000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( akkaarrh_map, ADDRESS_SPACE_PROGRAM, 8 )
+  AM_RANGE(0x0000, 0x07ff) AM_RAM
+  AM_RANGE(0x1000, 0x10ff) AM_RAM AM_BASE(&akkaarrh_spriteram)
+  AM_RANGE(0x2000, 0x27ff) AM_READWRITE(MRA8_RAM, akkaarrh_videoram_w) AM_BASE(&akkaarrh_videoram)
+  AM_RANGE(0x3000, 0x30ff) AM_READWRITE(MRA8_RAM, akkaarrh_palette_w) AM_BASE(&paletteram)
+	AM_RANGE(0x4000, 0x4000) AM_WRITE(akkaarrh_irq_ack_w)
+	AM_RANGE(0x5000, 0x5000) AM_WRITE(watchdog_reset_w)
+	AM_RANGE(0x6000, 0x6000) AM_WRITE(akkaarrh_mirror_w)
+  AM_RANGE(0x7010, 0x701f) AM_READWRITE(pokey1_r, pokey1_w)
+  AM_RANGE(0x7020, 0x702f) AM_READWRITE(pokey2_r, pokey2_w)
+  AM_RANGE(0x7040, 0x707f) AM_READWRITE(MRA8_NOP, akkaarrh_earom_w)
+	AM_RANGE(0x7080, 0x7080) AM_READ(input_port_0_r)
+	AM_RANGE(0x7081, 0x7081) AM_READ(input_port_1_r)
+	AM_RANGE(0x7082, 0x7082) AM_READ(input_port_2_r)
+	AM_RANGE(0x7083, 0x7083) AM_READ(input_port_3_r)
+	AM_RANGE(0x7087, 0x7087) AM_READ(akkaarrh_earom_r)
+	AM_RANGE(0x70c0, 0x70c3) AM_WRITE(akkaarrh_output_w)
+	AM_RANGE(0x70c7, 0x70c7) AM_WRITE(akkaarrh_earom_control_w)
+  AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
 INPUT_PORTS_START( akkaarrh )
 	PORT_START
@@ -258,7 +247,7 @@ static struct POKEYinterface pokey_interface =
 
 static MACHINE_DRIVER_START( akkaarrh )
 	MDRV_CPU_ADD(M6502, 12096000/8)
-	MDRV_CPU_MEMORY(akkaarrh_readmem, akkaarrh_writemem)
+	MDRV_CPU_PROGRAM_MAP(akkaarrh_map, 0)
 	/* The interrupt handler must sample VBLANK once per group of four IRQs. */
 	MDRV_CPU_VBLANK_INT(irq0_line_assert, 4)
 	

@@ -188,17 +188,17 @@ pen_t get_black_pen(void);
 /* here are some functions to handle commonly used palette layouts, so you don't
    have to write your own paletteram_w() function. */
 
-READ_HANDLER( paletteram_r );
-READ_HANDLER( paletteram_2_r );
+READ8_HANDLER( paletteram_r );
+READ8_HANDLER( paletteram_2_r );
 READ16_HANDLER( paletteram16_word_r );
 READ16_HANDLER( paletteram16_2_word_r );
 READ32_HANDLER( paletteram32_r );
 
-WRITE_HANDLER( paletteram_BBGGGRRR_w );
-WRITE_HANDLER( paletteram_RRRGGGBB_w );
-WRITE_HANDLER( paletteram_BBBGGGRR_w );
-WRITE_HANDLER( paletteram_IIBBGGRR_w );
-WRITE_HANDLER( paletteram_BBGGRRII_w );
+WRITE8_HANDLER( paletteram_BBGGGRRR_w );
+WRITE8_HANDLER( paletteram_RRRGGGBB_w );
+WRITE8_HANDLER( paletteram_BBBGGGRR_w );
+WRITE8_HANDLER( paletteram_IIBBGGRR_w );
+WRITE8_HANDLER( paletteram_BBGGRRII_w );
 
 /* _w       least significant byte first */
 /* _swap_w  most significant byte first */
@@ -206,41 +206,41 @@ WRITE_HANDLER( paletteram_BBGGRRII_w );
 /* _word_w  use with 16 bit CPU */
 /* R, G, B are bits, r, g, b are bytes */
 /*                        MSB          LSB */
-WRITE_HANDLER( paletteram_xxxxBBBBGGGGRRRR_w );
-WRITE_HANDLER( paletteram_xxxxBBBBGGGGRRRR_swap_w );
-WRITE_HANDLER( paletteram_xxxxBBBBGGGGRRRR_split1_w );	/* uses paletteram[] */
-WRITE_HANDLER( paletteram_xxxxBBBBGGGGRRRR_split2_w );	/* uses paletteram_2[] */
+WRITE8_HANDLER( paletteram_xxxxBBBBGGGGRRRR_w );
+WRITE8_HANDLER( paletteram_xxxxBBBBGGGGRRRR_swap_w );
+WRITE8_HANDLER( paletteram_xxxxBBBBGGGGRRRR_split1_w );	/* uses paletteram[] */
+WRITE8_HANDLER( paletteram_xxxxBBBBGGGGRRRR_split2_w );	/* uses paletteram_2[] */
 WRITE16_HANDLER( paletteram16_xxxxBBBBGGGGRRRR_word_w );
-WRITE_HANDLER( paletteram_xxxxBBBBRRRRGGGG_w );
-WRITE_HANDLER( paletteram_xxxxBBBBRRRRGGGG_swap_w );
-WRITE_HANDLER( paletteram_xxxxBBBBRRRRGGGG_split1_w );	/* uses paletteram[] */
-WRITE_HANDLER( paletteram_xxxxBBBBRRRRGGGG_split2_w );	/* uses paletteram_2[] */
+WRITE8_HANDLER( paletteram_xxxxBBBBRRRRGGGG_w );
+WRITE8_HANDLER( paletteram_xxxxBBBBRRRRGGGG_swap_w );
+WRITE8_HANDLER( paletteram_xxxxBBBBRRRRGGGG_split1_w );	/* uses paletteram[] */
+WRITE8_HANDLER( paletteram_xxxxBBBBRRRRGGGG_split2_w );	/* uses paletteram_2[] */
 WRITE16_HANDLER( paletteram16_xxxxBBBBRRRRGGGG_word_w );
-WRITE_HANDLER( paletteram_xxxxRRRRBBBBGGGG_split1_w );	/* uses paletteram[] */
-WRITE_HANDLER( paletteram_xxxxRRRRBBBBGGGG_split2_w );	/* uses paletteram_2[] */
-WRITE_HANDLER( paletteram_xxxxRRRRGGGGBBBB_w );
-WRITE_HANDLER( paletteram_xxxxRRRRGGGGBBBB_swap_w );
-WRITE_HANDLER( paletteram_xxxxRRRRGGGGBBBB_split1_w );	/* uses paletteram[] */
-WRITE_HANDLER( paletteram_xxxxRRRRGGGGBBBB_split2_w );	/* uses paletteram_2[] */
+WRITE8_HANDLER( paletteram_xxxxRRRRBBBBGGGG_split1_w );	/* uses paletteram[] */
+WRITE8_HANDLER( paletteram_xxxxRRRRBBBBGGGG_split2_w );	/* uses paletteram_2[] */
+WRITE8_HANDLER( paletteram_xxxxRRRRGGGGBBBB_w );
+WRITE8_HANDLER( paletteram_xxxxRRRRGGGGBBBB_swap_w );
+WRITE8_HANDLER( paletteram_xxxxRRRRGGGGBBBB_split1_w );	/* uses paletteram[] */
+WRITE8_HANDLER( paletteram_xxxxRRRRGGGGBBBB_split2_w );	/* uses paletteram_2[] */
 WRITE16_HANDLER( paletteram16_xxxxRRRRGGGGBBBB_word_w );
-WRITE_HANDLER( paletteram_RRRRGGGGBBBBxxxx_swap_w );
-WRITE_HANDLER( paletteram_RRRRGGGGBBBBxxxx_split1_w );	/* uses paletteram[] */
-WRITE_HANDLER( paletteram_RRRRGGGGBBBBxxxx_split2_w );	/* uses paletteram_2[] */
+WRITE8_HANDLER( paletteram_RRRRGGGGBBBBxxxx_swap_w );
+WRITE8_HANDLER( paletteram_RRRRGGGGBBBBxxxx_split1_w );	/* uses paletteram[] */
+WRITE8_HANDLER( paletteram_RRRRGGGGBBBBxxxx_split2_w );	/* uses paletteram_2[] */
 WRITE16_HANDLER( paletteram16_RRRRGGGGBBBBxxxx_word_w );
-WRITE_HANDLER( paletteram_BBBBGGGGRRRRxxxx_swap_w );
-WRITE_HANDLER( paletteram_BBBBGGGGRRRRxxxx_split1_w );	/* uses paletteram[] */
-WRITE_HANDLER( paletteram_BBBBGGGGRRRRxxxx_split2_w );	/* uses paletteram_2[] */
+WRITE8_HANDLER( paletteram_BBBBGGGGRRRRxxxx_swap_w );
+WRITE8_HANDLER( paletteram_BBBBGGGGRRRRxxxx_split1_w );	/* uses paletteram[] */
+WRITE8_HANDLER( paletteram_BBBBGGGGRRRRxxxx_split2_w );	/* uses paletteram_2[] */
 WRITE16_HANDLER( paletteram16_BBBBGGGGRRRRxxxx_word_w );
-WRITE_HANDLER( paletteram_xBBBBBGGGGGRRRRR_w );
-WRITE_HANDLER( paletteram_xBBBBBGGGGGRRRRR_swap_w );
-WRITE_HANDLER( paletteram_xBBBBBGGGGGRRRRR_split1_w );	/* uses paletteram[] */
-WRITE_HANDLER( paletteram_xBBBBBGGGGGRRRRR_split2_w );	/* uses paletteram_2[] */
+WRITE8_HANDLER( paletteram_xBBBBBGGGGGRRRRR_w );
+WRITE8_HANDLER( paletteram_xBBBBBGGGGGRRRRR_swap_w );
+WRITE8_HANDLER( paletteram_xBBBBBGGGGGRRRRR_split1_w );	/* uses paletteram[] */
+WRITE8_HANDLER( paletteram_xBBBBBGGGGGRRRRR_split2_w );	/* uses paletteram_2[] */
 WRITE16_HANDLER( paletteram16_xBBBBBGGGGGRRRRR_word_w );
-WRITE_HANDLER( paletteram_xRRRRRGGGGGBBBBB_w );
+WRITE8_HANDLER( paletteram_xRRRRRGGGGGBBBBB_w );
 WRITE16_HANDLER( paletteram16_xRRRRRGGGGGBBBBB_word_w );
 WRITE16_HANDLER( paletteram16_xGGGGGRRRRRBBBBB_word_w );
 WRITE16_HANDLER( paletteram16_xGGGGGBBBBBRRRRR_word_w );
-WRITE_HANDLER( paletteram_RRRRRGGGGGBBBBBx_w );
+WRITE8_HANDLER( paletteram_RRRRRGGGGGBBBBBx_w );
 WRITE16_HANDLER( paletteram16_RRRRRGGGGGBBBBBx_word_w );
 WRITE16_HANDLER( paletteram16_IIIIRRRRGGGGBBBB_word_w );
 WRITE16_HANDLER( paletteram16_RRRRGGGGBBBBIIII_word_w );
@@ -261,7 +261,7 @@ void palette_init_RRRR_GGGG_BBBB(UINT16 *colortable, const UINT8 *color_prom);
 
 
 /***************************************************************************
-    static INLINE FUNCTIONS
+    INLINE FUNCTIONS
 ***************************************************************************/
 
 /*-------------------------------------------------
@@ -269,7 +269,7 @@ void palette_init_RRRR_GGGG_BBBB(UINT16 *colortable, const UINT8 *color_prom);
     a 15-bit OSD-specified RGB value
 -------------------------------------------------*/
 
-static INLINE rgb15_t rgb_to_rgb15(rgb_t rgb)
+INLINE rgb15_t rgb_to_rgb15(rgb_t rgb)
 {
 	return ((RGB_RED(rgb) >> 3) << 10) | ((RGB_GREEN(rgb) >> 3) << 5) | ((RGB_BLUE(rgb) >> 3) << 0);
 }
@@ -279,7 +279,7 @@ static INLINE rgb15_t rgb_to_rgb15(rgb_t rgb)
     rgb_clamp - clamp an RGB component to 0-255
 -------------------------------------------------*/
 
-static INLINE UINT8 rgb_clamp(INT32 value)
+INLINE UINT8 rgb_clamp(INT32 value)
 {
 	if (value < 0)
 		return 0;
@@ -293,7 +293,7 @@ static INLINE UINT8 rgb_clamp(INT32 value)
     pal1bit - convert a 1-bit value to 8 bits
 -------------------------------------------------*/
 
-static INLINE UINT8 pal1bit(UINT8 bits)
+INLINE UINT8 pal1bit(UINT8 bits)
 {
 	return (bits & 1) ? 0xff : 0x00;
 }
@@ -303,7 +303,7 @@ static INLINE UINT8 pal1bit(UINT8 bits)
     pal2bit - convert a 2-bit value to 8 bits
 -------------------------------------------------*/
 
-static INLINE UINT8 pal2bit(UINT8 bits)
+INLINE UINT8 pal2bit(UINT8 bits)
 {
 	bits &= 3;
 	return (bits << 6) | (bits << 4) | (bits << 2) | bits;
@@ -314,7 +314,7 @@ static INLINE UINT8 pal2bit(UINT8 bits)
     pal3bit - convert a 3-bit value to 8 bits
 -------------------------------------------------*/
 
-static INLINE UINT8 pal3bit(UINT8 bits)
+INLINE UINT8 pal3bit(UINT8 bits)
 {
 	bits &= 7;
 	return (bits << 5) | (bits << 2) | (bits >> 1);
@@ -325,7 +325,7 @@ static INLINE UINT8 pal3bit(UINT8 bits)
     pal4bit - convert a 4-bit value to 8 bits
 -------------------------------------------------*/
 
-static INLINE UINT8 pal4bit(UINT8 bits)
+INLINE UINT8 pal4bit(UINT8 bits)
 {
 	bits &= 0xf;
 	return (bits << 4) | bits;
@@ -336,7 +336,7 @@ static INLINE UINT8 pal4bit(UINT8 bits)
     pal5bit - convert a 5-bit value to 8 bits
 -------------------------------------------------*/
 
-static INLINE UINT8 pal5bit(UINT8 bits)
+INLINE UINT8 pal5bit(UINT8 bits)
 {
 	bits &= 0x1f;
 	return (bits << 3) | (bits >> 2);
@@ -347,7 +347,7 @@ static INLINE UINT8 pal5bit(UINT8 bits)
     pal6bit - convert a 6-bit value to 8 bits
 -------------------------------------------------*/
 
-static INLINE UINT8 pal6bit(UINT8 bits)
+INLINE UINT8 pal6bit(UINT8 bits)
 {
 	bits &= 0x3f;
 	return (bits << 2) | (bits >> 4);
@@ -358,7 +358,7 @@ static INLINE UINT8 pal6bit(UINT8 bits)
     pal7bit - convert a 7-bit value to 8 bits
 -------------------------------------------------*/
 
-static INLINE UINT8 pal7bit(UINT8 bits)
+INLINE UINT8 pal7bit(UINT8 bits)
 {
 	bits &= 0x7f;
 	return (bits << 1) | (bits >> 6);

@@ -38,7 +38,7 @@ Dominos looks for the following:
 We remap our input ports because if we didn't, we'd use a bunch of ports.
 ***************************************************************************/
 
-READ_HANDLER( dominos_port_r )
+READ8_HANDLER( dominos_port_r )
 {
 	switch (offset)
 	{
@@ -98,7 +98,7 @@ When reading from SYNC:
 
 The only one of these I really understand is the VBLANK...
 ***************************************************************************/
-READ_HANDLER( dominos_sync_r )
+READ8_HANDLER( dominos_sync_r )
 {
 	return ((input_port_4_r(0) & 0x60) | dominos_attract | ac_line);
 }
@@ -108,7 +108,7 @@ READ_HANDLER( dominos_sync_r )
 /***************************************************************************
 Attract
 ***************************************************************************/
-WRITE_HANDLER( dominos_attract_w )
+WRITE8_HANDLER( dominos_attract_w )
 {
 	dominos_attract = (offset & 0x01) << 4;
 	discrete_sound_w(3, !(offset & 0x01));
@@ -117,13 +117,13 @@ WRITE_HANDLER( dominos_attract_w )
 /***************************************************************************
 Lamps
 ***************************************************************************/
-WRITE_HANDLER( dominos_lamp1_w )
+WRITE8_HANDLER( dominos_lamp1_w )
 {
 	/* Address Line 0 is the data passed to LAMP1 */
 	set_led_status(0,offset & 0x01);
 }
 
-WRITE_HANDLER( dominos_lamp2_w )
+WRITE8_HANDLER( dominos_lamp2_w )
 {
 	/* Address Line 0 is the data passed to LAMP2 */
 	set_led_status(1,offset & 0x01);
@@ -132,7 +132,7 @@ WRITE_HANDLER( dominos_lamp2_w )
 /***************************************************************************
 Sound function
 ***************************************************************************/
-WRITE_HANDLER( dominos_tumble_w )
+WRITE8_HANDLER( dominos_tumble_w )
 {
 	discrete_sound_w(2, offset & 0x01);
 }

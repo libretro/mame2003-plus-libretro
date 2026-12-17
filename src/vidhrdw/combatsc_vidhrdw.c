@@ -7,6 +7,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/konamiic.h"
 #include "vidhrdw/generic.h"
 
@@ -224,6 +225,7 @@ static void get_text_info_bootleg(int tile_index)
 
 VIDEO_START( combasc )
 {
+	K007121_register_state();
 	combasc_vreg = -1;
 
 	tilemap[0] = tilemap_create(get_tile_info0,tilemap_scan_rows,TILEMAP_TRANSPARENT,8,8,32,32);
@@ -251,6 +253,7 @@ VIDEO_START( combasc )
 
 VIDEO_START( combascb )
 {
+	K007121_register_state();
 	combasc_vreg = -1;
 
 	tilemap[0] = tilemap_create(get_tile_info0_bootleg,tilemap_scan_rows,TILEMAP_TRANSPARENT,8,8,32,32);
@@ -283,12 +286,12 @@ VIDEO_START( combascb )
 
 ***************************************************************************/
 
-READ_HANDLER( combasc_video_r )
+READ8_HANDLER( combasc_video_r )
 {
 	return videoram[offset];
 }
 
-WRITE_HANDLER( combasc_video_w )
+WRITE8_HANDLER( combasc_video_w )
 {
 	if( videoram[offset]!=data )
 	{
@@ -308,7 +311,7 @@ WRITE_HANDLER( combasc_video_w )
 }
 
 
-WRITE_HANDLER( combasc_vreg_w )
+WRITE8_HANDLER( combasc_vreg_w )
 {
 	if (data != combasc_vreg)
 	{
@@ -321,13 +324,13 @@ WRITE_HANDLER( combasc_vreg_w )
 	}
 }
 
-WRITE_HANDLER( combascb_sh_irqtrigger_w )
+WRITE8_HANDLER( combascb_sh_irqtrigger_w )
 {
 	soundlatch_w(offset,data);
-	cpu_set_irq_line_and_vector(1,0,HOLD_LINE,0xff);
+	cpunum_set_input_line_and_vector(1,0,HOLD_LINE,0xff);
 }
 
-READ_HANDLER( combasc_io_r )
+READ8_HANDLER( combasc_io_r )
 {
 	if ((offset <= 0x403) && (offset >= 0x400))
 	{
@@ -342,7 +345,7 @@ READ_HANDLER( combasc_io_r )
 	return banked_area[offset];
 }
 
-WRITE_HANDLER( combasc_io_w )
+WRITE8_HANDLER( combasc_io_w )
 {
 	switch (offset)
 	{
@@ -354,10 +357,11 @@ WRITE_HANDLER( combasc_io_w )
 	}
 }
 
-WRITE_HANDLER( combasc_bankselect_w )
-{
-	unsigned char *page = memory_region(REGION_CPU1) + 0x10000;
+static int combasc_bankselect_data;
 
+WRITE8_HANDLER( combasc_bankselect_w )
+{
+	combasc_bankselect_data = data;
 	if (data & 0x40)
 	{
 		combasc_video_circuit = 1;
@@ -375,59 +379,115 @@ WRITE_HANDLER( combasc_bankselect_w )
 
 	if (data & 0x10)
 	{
-		cpu_setbank(1,page + 0x4000 * ((data & 0x0e) >> 1));
+		memory_set_bank(1, (data & 0x0e) >> 1);
 	}
 	else
 	{
-		cpu_setbank(1,page + 0x20000 + 0x4000 * (data & 1));
+		memory_set_bank(1, 8 + (data & 1));
 	}
 }
 
-WRITE_HANDLER( combascb_bankselect_w )
-{
-	if (data & 0x40)
-	{
-		combasc_video_circuit = 1;
-		videoram = combasc_page[1];
-	}
-	else
-	{
-		combasc_video_circuit = 0;
-		videoram = combasc_page[0];
-	}
+static UINT8 *combascb_bank_ptr;
 
-	data = data & 0x1f;
-	if( data != combasc_bank_select )
+READ8_HANDLER( combascb_io_r )
+{
+	if (combasc_bank_select == 0x1f)
+		return readinputport(offset);
+	return combascb_bank_ptr ? combascb_bank_ptr[0x400 + offset] : 0;
+}
+
+WRITE8_HANDLER( combascb_io_w )
+{
+	if (combasc_bank_select != 0x1f)
+		return;
+
+	switch (offset)
+	{
+		case 0x400:
+			priority = data & 0x20;
+			combasc_video_circuit = (data >> 6) & 1;
+			videoram = combasc_page[combasc_video_circuit];
+			break;
+		case 0x800: combascb_sh_irqtrigger_w(0, data); break;
+		case 0xc00: combasc_vreg_w(0, data); break;
+		default:    combasc_io_ram[offset] = data; break;
+	}
+}
+
+WRITE8_HANDLER( combascb_bankselect_w )
+{
+	combasc_video_circuit = (data >> 6) & 1;
+	videoram = combasc_page[combasc_video_circuit];
+
+	data &= 0x1f;
+	if (data != combasc_bank_select)
 	{
 		unsigned char *page = memory_region(REGION_CPU1) + 0x10000;
 		combasc_bank_select = data;
 
-		if (data & 0x10)
+		if ((data & 0x10) && data != 0x1f)
 		{
-			cpu_setbank(1,page + 0x4000 * ((data & 0x0e) >> 1));
+			combascb_bank_ptr = page + 0x4000 * ((data & 0x0e) >> 1);
+			memory_set_bank(1, (data & 0x0e) >> 1);
 		}
 		else
 		{
-			cpu_setbank(1,page + 0x20000 + 0x4000 * (data & 1));
-		}
-
-		if (data == 0x1f)
-		{
-cpu_setbank(1,page + 0x20000 + 0x4000 * (data & 1));
-			memory_set_bankhandler_r (1, 0, combasc_io_r);/* IO RAM & Video Registers */
-			memory_set_bankhandler_w (1, 0, combasc_io_w);
-		}
-		else
-		{
-			memory_set_bankhandler_r (1, 0, MRA_BANK1);	/* banked ROM */
-			memory_set_bankhandler_w (1, 0, MWA_ROM);
+			combascb_bank_ptr = page + 0x20000 + 0x4000 * (data & 1);
+			memory_set_bank(1, 8 + (data & 1));
 		}
 	}
+}
+
+static int combasc_is_bootleg;
+
+static void combasc_postload(void)
+{
+	videoram = combasc_page[combasc_video_circuit];
+	combasc_scrollram = combasc_video_circuit ? combasc_scrollram1 : combasc_scrollram0;
+	if (combasc_is_bootleg)
+	{
+		int data = combasc_bank_select;
+		unsigned char *page = memory_region(REGION_CPU1) + 0x10000;
+		if (data >= 0)
+		{
+			if ((data & 0x10) && data != 0x1f)
+				combascb_bank_ptr = page + 0x4000 * ((data & 0x0e) >> 1);
+			else
+				combascb_bank_ptr = page + 0x20000 + 0x4000 * (data & 1);
+		}
+	}
+	else
+	{
+		int pri = priority;
+		combasc_bankselect_w(0, combasc_bankselect_data);
+		priority = pri;
+	}
+	tilemap_mark_all_tiles_dirty(tilemap[0]);
+	tilemap_mark_all_tiles_dirty(tilemap[1]);
+	tilemap_mark_all_tiles_dirty(textlayer);
+}
+
+static void combasc_register_state(int bootleg)
+{
+	combasc_is_bootleg = bootleg;
+	state_save_register_UINT8("combasc", 0, "ram", memory_region(REGION_CPU1) + 0x38000, 0x8000);
+	state_save_register_UINT8("combasc", 0, "scrollram0", combasc_scrollram0, 0x40);
+	state_save_register_UINT8("combasc", 0, "scrollram1", combasc_scrollram1, 0x40);
+	state_save_register_UINT8("combasc", 0, "private_spriteram0", private_spriteram[0], 0x800);
+	state_save_register_UINT8("combasc", 0, "private_spriteram1", private_spriteram[1], 0x800);
+	state_save_register_int("combasc", 0, "priority", &priority);
+	state_save_register_int("combasc", 0, "vreg", &combasc_vreg);
+	state_save_register_int("combasc", 0, "bank_select", &combasc_bank_select);
+	state_save_register_int("combasc", 0, "video_circuit", &combasc_video_circuit);
+	state_save_register_int("combasc", 0, "bankselect_data", &combasc_bankselect_data);
+	state_save_register_func_postload(combasc_postload);
 }
 
 MACHINE_INIT( combasc )
 {
 	unsigned char *MEM = memory_region(REGION_CPU1) + 0x38000;
+
+	memory_configure_bank(1, 0, 10, memory_region(REGION_CPU1) + 0x10000, 0x4000);
 
 
 	combasc_io_ram  = MEM + 0x0000;
@@ -440,9 +500,19 @@ MACHINE_INIT( combasc )
 
 	combasc_bank_select = -1;
 	combasc_bankselect_w( 0,0 );
+
+	combasc_register_state(0);
 }
 
-WRITE_HANDLER( combasc_pf_control_w )
+MACHINE_INIT( combascb )
+{
+	machine_init_combasc();
+	combasc_is_bootleg = 1;
+	combasc_bank_select = -1;
+	combascb_bankselect_w(0, 0);
+}
+
+WRITE8_HANDLER( combasc_pf_control_w )
 {
 	K007121_ctrl_w(combasc_video_circuit,offset,data);
 
@@ -458,12 +528,12 @@ WRITE_HANDLER( combasc_pf_control_w )
 	}
 }
 
-READ_HANDLER( combasc_scrollram_r )
+READ8_HANDLER( combasc_scrollram_r )
 {
 	return combasc_scrollram[offset];
 }
 
-WRITE_HANDLER( combasc_scrollram_w )
+WRITE8_HANDLER( combasc_scrollram_w )
 {
 	combasc_scrollram[offset] = data;
 }

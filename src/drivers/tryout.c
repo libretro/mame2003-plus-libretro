@@ -13,86 +13,68 @@
 extern data8_t *tryout_gfx_control;
 static data8_t *tryout_rom;
 
-extern READ_HANDLER( tryout_vram_r );
-extern WRITE_HANDLER( tryout_videoram_w );
-extern WRITE_HANDLER( tryout_vram_w );
-extern WRITE_HANDLER( tryout_vram_bankswitch_w );
-extern WRITE_HANDLER( tryout_flipscreen_w );
+extern READ8_HANDLER( tryout_vram_r );
+extern WRITE8_HANDLER( tryout_videoram_w );
+extern WRITE8_HANDLER( tryout_vram_w );
+extern WRITE8_HANDLER( tryout_vram_bankswitch_w );
+extern WRITE8_HANDLER( tryout_flipscreen_w );
 
 extern PALETTE_INIT( tryout );
 extern VIDEO_START( tryout );
 extern VIDEO_UPDATE( tryout );
 
-static WRITE_HANDLER( tryout_nmi_ack_w )
+static WRITE8_HANDLER( tryout_nmi_ack_w )
 {
-	cpu_set_nmi_line( 0, CLEAR_LINE );
+	cpunum_set_input_line(0, INPUT_LINE_NMI, CLEAR_LINE);
 }
 
-static WRITE_HANDLER( tryout_sound_w )
+static WRITE8_HANDLER( tryout_sound_w )
 {
 	soundlatch_w(0,data);
-	cpu_set_irq_line( 1, 0, PULSE_LINE );
+	cpunum_set_input_line( 1, 0, PULSE_LINE );
 }
 
-static WRITE_HANDLER( tryout_sound_irq_ack_w )
+static WRITE8_HANDLER( tryout_sound_irq_ack_w )
 {
-	cpu_set_irq_line( 1, 0, CLEAR_LINE );
+	cpunum_set_input_line( 1, 0, CLEAR_LINE );
 }
 
-static WRITE_HANDLER( tryout_bankswitch_w )
+static WRITE8_HANDLER( tryout_bankswitch_w )
 {
- 	data8_t *RAM = memory_region(REGION_CPU1);
-	int bankaddress;
-
-	bankaddress = 0x10000 + (data & 0x01) * 0x2000;
-	cpu_setbank(1,&RAM[bankaddress]);
+	memory_set_bank(1, data & 0x01);
 }
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x07ff, MRA_RAM },
-	{ 0x2000, 0x3fff, MRA_BANK1 },
-	{ 0x4000, 0xbfff, MRA_ROM },
-	{ 0xc800, 0xc87f, MRA_RAM },
-	{ 0xcc00, 0xcc7f, MRA_RAM },
-	{ 0xd000, 0xd7ff, tryout_vram_r },
-	{ 0xe000, 0xe000, input_port_0_r },
-	{ 0xe001, 0xe001, input_port_1_r },
-	{ 0xe002, 0xe002, input_port_2_r },
-	{ 0xe003, 0xe003, input_port_3_r },
-	{ 0xfff0, 0xffff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x07ff) AM_RAM
+	AM_RANGE(0x1000, 0x17ff) AM_WRITE(tryout_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0x2000, 0x3fff) AM_READWRITE(MRA8_BANK1, MWA8_BANK1)
+	AM_RANGE(0x4000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc800, 0xc87f) AM_RAM AM_BASE(&spriteram)
+	AM_RANGE(0xcc00, 0xcc7f) AM_RAM AM_BASE(&spriteram_2)
+	AM_RANGE(0xd000, 0xd7ff) AM_READWRITE(tryout_vram_r, tryout_vram_w)
+	AM_RANGE(0xe000, 0xe000) AM_READ(input_port_0_r)
+	AM_RANGE(0xe001, 0xe001) AM_READ(input_port_1_r)
+	AM_RANGE(0xe002, 0xe002) AM_READ(input_port_2_r)
+	AM_RANGE(0xe003, 0xe003) AM_READ(input_port_3_r)
+	AM_RANGE(0xe301, 0xe301) AM_WRITE(tryout_flipscreen_w)
+	AM_RANGE(0xe302, 0xe302) AM_WRITE(tryout_bankswitch_w)
+	AM_RANGE(0xe401, 0xe401) AM_WRITE(tryout_vram_bankswitch_w)
+	AM_RANGE(0xe402, 0xe404) AM_WRITE(MWA8_RAM) AM_BASE(&tryout_gfx_control)
+	AM_RANGE(0xe414, 0xe414) AM_WRITE(tryout_sound_w)
+	AM_RANGE(0xe417, 0xe417) AM_WRITE(tryout_nmi_ack_w)
+	AM_RANGE(0xfff0, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM) AM_BASE(&tryout_rom)
+	AM_RANGE(0xe303, 0xe400) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xe405, 0xe413) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x07ff, MWA_RAM },
-	{ 0x1000, 0x17ff, tryout_videoram_w , &videoram },
-	{ 0x2000, 0x3fff, MWA_BANK1 },
-	{ 0x4000, 0xbfff, MWA_ROM },
-	{ 0xc800, 0xc87f, MWA_RAM, &spriteram },
-	{ 0xcc00, 0xcc7f, MWA_RAM, &spriteram_2 },
-	{ 0xd000, 0xd7ff, tryout_vram_w },
-	{ 0xe301, 0xe301, tryout_flipscreen_w },
-	{ 0xe302, 0xe302, tryout_bankswitch_w },
-	{ 0xe401, 0xe401, tryout_vram_bankswitch_w },
-	{ 0xe402, 0xe404, MWA_RAM, &tryout_gfx_control },
-	{ 0xe414, 0xe414, tryout_sound_w },
-	{ 0xe417, 0xe417, tryout_nmi_ack_w },
-	{ 0xfff0, 0xffff, MWA_ROM, &tryout_rom },
-MEMORY_END
-
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x07ff, MRA_RAM },
-	{ 0x4000, 0x4000, YM2203_status_port_0_r },
-	{ 0xa000, 0xa000, soundlatch_r },
-	{ 0xc000, 0xffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0x07ff, MWA_RAM },
-	{ 0x4000, 0x4000, YM2203_control_port_0_w },
-	{ 0x4001, 0x4001, YM2203_write_port_0_w },
-	{ 0xd000, 0xd000, tryout_sound_irq_ack_w },
-	{ 0xc000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x07ff) AM_RAM
+	AM_RANGE(0x4000, 0x4000) AM_READWRITE(YM2203_status_port_0_r, YM2203_control_port_0_w)
+	AM_RANGE(0x4001, 0x4001) AM_WRITE(YM2203_write_port_0_w)
+	AM_RANGE(0xa000, 0xa000) AM_READ(soundlatch_r)
+	AM_RANGE(0xd000, 0xd000) AM_WRITE(tryout_sound_irq_ack_w)
+	AM_RANGE(0xc000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
 INPUT_PORTS_START( tryout )
 	PORT_START
@@ -197,7 +179,7 @@ static struct GfxDecodeInfo gfxdecodeinfo[] =
 static INTERRUPT_GEN( tryout_interrupt )
 {
 	if ((input_port_3_r(0) & 0x1c)!=0x1c)
-		cpu_set_nmi_line(0, ASSERT_LINE);
+		cpunum_set_input_line(0, INPUT_LINE_NMI, ASSERT_LINE);
 }
 
 static struct YM2203interface ym2203_interface =
@@ -215,12 +197,12 @@ static struct YM2203interface ym2203_interface =
 static MACHINE_DRIVER_START( tryout )
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6502, 2000000)		 /* ? */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(tryout_interrupt,1)
 
 	MDRV_CPU_ADD(M6502, 1500000)		/* ? */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,16) /* ? */
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -273,6 +255,7 @@ DRIVER_INIT( tryout )
 {
   /* set up data ROMs */
   memcpy(tryout_rom, &memory_region(REGION_CPU1)[0xbff0], 0x10);
+  memory_configure_bank(1, 0, 2, memory_region(REGION_CPU1) + 0x10000, 0x2000);
 }
 
 GAME( 1985, tryout, 0, tryout, tryout, tryout, ROT90, "Data East Corporation", "Pro Baseball Skill Tryout (Japan)" )

@@ -313,6 +313,7 @@ TODO:
 #define WELLTRIS_4P_HACK 0
 
 #include "driver.h"
+#include "state.h"
 
 data16_t *welltris_spriteram;
 size_t welltris_spriteram_size;
@@ -330,15 +331,18 @@ VIDEO_UPDATE( welltris );
 
 
 
-static WRITE_HANDLER( welltris_sh_bankswitch_w )
+static WRITE8_HANDLER( welltris_sh_bankswitch_w )
 {
-	data8_t *rom = memory_region(REGION_CPU2) + 0x10000;
-
-	cpu_setbank(1,rom + (data & 0x03) * 0x8000);
+	memory_set_bank(1, data & 0x03);
 }
 
 
 static int pending_command;
+
+void welltris_driver_register_state(void)
+{
+	state_save_register_int("welltris", 0, "pending_command", &pending_command);
+}
 
 static WRITE16_HANDLER( sound_command_w )
 {
@@ -346,7 +350,7 @@ static WRITE16_HANDLER( sound_command_w )
 	{
 		pending_command = 1;
 		soundlatch_w(0, data & 0xff);
-		cpu_set_nmi_line(1, PULSE_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_NMI, PULSE_LINE);
 	}
 }
 
@@ -355,76 +359,50 @@ static READ16_HANDLER( in0_r )
 	return readinputport(0) | (pending_command ? 0x80 : 0);
 }
 
-static WRITE_HANDLER( pending_command_clear_w )
+static WRITE8_HANDLER( pending_command_clear_w )
 {
 	pending_command = 0;
 }
 
 
-static MEMORY_READ16_START( welltris_readmem )
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x100000, 0x17ffff, MRA16_ROM },
-	{ 0x800000, 0x81ffff, MRA16_RAM }, /* Graph_1 & 2*/
-	{ 0xff8000, 0xffbfff, MRA16_RAM }, /* Work */
-	{ 0xffc000, 0xffc3ff, MRA16_RAM }, /* Sprite */
-	{ 0xffd000, 0xffdfff, MRA16_RAM }, /* Char */
-	{ 0xffe000, 0xffefff, MRA16_RAM }, /* Palette */
+static ADDRESS_MAP_START( welltris_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x100000, 0x17ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x800000, 0x81ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&welltris_pixelram)	/* Graph_1 & 2*/
+	AM_RANGE(0xff8000, 0xffbfff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Work */
 
-	{ 0xfff000, 0xfff001, input_port_1_word_r }, /* Bottom Controls */
-	{ 0xfff002, 0xfff003, input_port_2_word_r }, /* Top Controls */
-	{ 0xfff004, 0xfff005, input_port_3_word_r }, /* Left Side Ctrls */
-	{ 0xfff006, 0xfff007, input_port_4_word_r }, /* Right Side Ctrls */
+	AM_RANGE(0xffc000, 0xffc3ff) AM_READWRITE(MRA16_RAM, welltris_spriteram_w) AM_BASE(&welltris_spriteram)	/* Sprite */
+	AM_RANGE(0xffd000, 0xffdfff) AM_READWRITE(MRA16_RAM, welltris_charvideoram_w) AM_BASE(&welltris_charvideoram)	/* Char */
+	AM_RANGE(0xffe000, 0xffefff) AM_READWRITE(MRA16_RAM, paletteram16_xRRRRRGGGGGBBBBB_word_w) AM_BASE(&paletteram16)	/* Palette */
 
-	{ 0xfff008, 0xfff009, in0_r }, /* Coinage, Start Buttons, pending sound command etc. */  /* Bit 5 Tested at start of irq 1 */
-	{ 0xfff00a, 0xfff00b, input_port_5_word_r }, /* P3+P4 Coin + Start Buttons */
-	{ 0xfff00c, 0xfff00d, input_port_6_word_r }, /* DSW0 Coinage */
-	{ 0xfff00e, 0xfff00f, input_port_7_word_r }, /* DSW1 Game Options */
-MEMORY_END
+	AM_RANGE(0xfff000, 0xfff001) AM_READWRITE(input_port_1_word_r, welltris_palette_bank_w)	/* Bottom Controls */
+	AM_RANGE(0xfff002, 0xfff003) AM_READWRITE(input_port_2_word_r, welltris_gfxbank_w)	/* Top Controls */
+	AM_RANGE(0xfff004, 0xfff005) AM_READ(input_port_3_word_r) /* Left Side Ctrls */
+	AM_RANGE(0xfff004, 0xfff007) AM_WRITE(welltris_scrollreg_w)
+	AM_RANGE(0xfff006, 0xfff007) AM_READ(input_port_4_word_r) /* Right Side Ctrls */
 
-static MEMORY_WRITE16_START( welltris_writemem )
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x100000, 0x17ffff, MWA16_ROM },
-	{ 0x800000, 0x81ffff, MWA16_RAM, &welltris_pixelram },
-	{ 0xff8000, 0xffbfff, MWA16_RAM },
+	AM_RANGE(0xfff008, 0xfff009) AM_READWRITE(in0_r, sound_command_w)	/* Bit 5 Tested at start of irq 1 */
+	AM_RANGE(0xfff00a, 0xfff00b) AM_READ(input_port_5_word_r) /* P3+P4 Coin + Start Buttons */
+	AM_RANGE(0xfff00c, 0xfff00d) AM_READWRITE(input_port_6_word_r, MWA16_NOP)	/* DSW0 Coinage */ /* ??*/
+	AM_RANGE(0xfff00e, 0xfff00f) AM_READWRITE(input_port_7_word_r, MWA16_NOP)	/* DSW1 Game Options */ /* ??*/
+ADDRESS_MAP_END
 
-	{ 0xffc000, 0xffc3ff, welltris_spriteram_w, &welltris_spriteram },
-	{ 0xffd000, 0xffdfff, welltris_charvideoram_w, &welltris_charvideoram },
-	{ 0xffe000, 0xffefff, paletteram16_xRRRRRGGGGGBBBBB_word_w, &paletteram16 },
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x77ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x7800, 0x7fff) AM_RAM
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_BANK1, MWA8_ROM)
+ADDRESS_MAP_END
 
-	{ 0xfff000, 0xfff001, welltris_palette_bank_w },
-	{ 0xfff002, 0xfff003, welltris_gfxbank_w },
-	{ 0xfff004, 0xfff007, welltris_scrollreg_w },
-	{ 0xfff008, 0xfff009, sound_command_w },
-	{ 0xfff00c, 0xfff00d, MWA16_NOP },		/* ??*/
-	{ 0xfff00e, 0xfff00f, MWA16_NOP },		/* ??*/
-MEMORY_END
-
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x77ff, MRA_ROM },
-	{ 0x7800, 0x7fff, MRA_RAM },
-	{ 0x8000, 0xffff, MRA_BANK1 },
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0x77ff, MWA_ROM },
-	{ 0x7800, 0x7fff, MWA_RAM },
-	{ 0x8000, 0xffff, MWA_ROM },
-MEMORY_END
-
-static PORT_READ_START( sound_readport )
-	{ 0x08, 0x08, YM2610_status_port_0_A_r },
-	{ 0x0a, 0x0a, YM2610_status_port_0_B_r },
-	{ 0x10, 0x10, soundlatch_r },
-PORT_END
-
-static PORT_WRITE_START( sound_writeport )
-	{ 0x00, 0x00, welltris_sh_bankswitch_w },
-	{ 0x08, 0x08, YM2610_control_port_0_A_w },
-	{ 0x09, 0x09, YM2610_data_port_0_A_w },
-	{ 0x0a, 0x0a, YM2610_control_port_0_B_w },
-	{ 0x0b, 0x0b, YM2610_data_port_0_B_w },
-	{ 0x18, 0x18, pending_command_clear_w },
-PORT_END
+static ADDRESS_MAP_START( sound_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_WRITE(welltris_sh_bankswitch_w)
+	AM_RANGE(0x08, 0x08) AM_READWRITE(YM2610_status_port_0_A_r, YM2610_control_port_0_A_w)
+	AM_RANGE(0x09, 0x09) AM_WRITE(YM2610_data_port_0_A_w)
+	AM_RANGE(0x0a, 0x0a) AM_READWRITE(YM2610_status_port_0_B_r, YM2610_control_port_0_B_w)
+	AM_RANGE(0x0b, 0x0b) AM_WRITE(YM2610_data_port_0_B_w)
+	AM_RANGE(0x10, 0x10) AM_READ(soundlatch_r)
+	AM_RANGE(0x18, 0x18) AM_WRITE(pending_command_clear_w)
+ADDRESS_MAP_END
 
 
 
@@ -716,7 +694,7 @@ static struct GfxDecodeInfo welltris_gfxdecodeinfo[] =
 
 static void irqhandler(int irq)
 {
-	cpu_set_irq_line(1, 0, irq ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1, 0, irq ? ASSERT_LINE : CLEAR_LINE);
 }
 
 static struct YM2610interface ym2610_interface =
@@ -738,6 +716,7 @@ static struct YM2610interface ym2610_interface =
 
 static void init_welltris(void)
 {
+	memory_configure_bank(1, 0, 4, memory_region(REGION_CPU2) + 0x10000, 0x8000);
 #if WELLTRIS_4P_HACK
 	/* A Hack which shows 4 player mode in code which is disabled */
 	data16_t *RAM = (data16_t *)memory_region(REGION_CPU1);
@@ -748,7 +727,7 @@ static void init_welltris(void)
 
 static void init_quiz18k(void)
 {
-	;
+	memory_configure_bank(1, 0, 4, memory_region(REGION_CPU2) + 0x10000, 0x8000);
 }
 
 
@@ -757,13 +736,13 @@ static MACHINE_DRIVER_START( welltris )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000,20000000/2)	/* 10 MHz */
-	MDRV_CPU_MEMORY(welltris_readmem,welltris_writemem)
+	MDRV_CPU_PROGRAM_MAP(welltris_map, 0)
 	MDRV_CPU_VBLANK_INT(irq1_line_hold,1)
 
 	MDRV_CPU_ADD(Z80,8000000/2)		/* 4 MHz ??? */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
-	MDRV_CPU_PORTS(sound_readport,sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
+	MDRV_CPU_IO_MAP(sound_portmap, 0)
 								/* IRQs are triggered by the YM2610 */
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)

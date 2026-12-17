@@ -2,6 +2,7 @@
 
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "sound/ics2115.h"
 
@@ -22,6 +23,9 @@ static WRITE16_HANDLER( igs_priority_w )
 }
 
 
+static UINT16 igs_input_sel,igs_input_sel2;
+static UINT16 igs_magic[2];
+
 VIDEO_START(igs)
 {
 	int i;
@@ -32,6 +36,14 @@ VIDEO_START(igs)
 	}
 
 	chmplst2_pen_hi = 0;
+
+	for (i = 0; i < 8; i++)
+		state_save_register_UINT8("igs", i, "layer", layer[i], 512 * 256);
+	state_save_register_UINT16("igs", 0, "priority", &igs_priority, 1);
+	state_save_register_UINT8("igs", 0, "chmplst2_pen_hi", &chmplst2_pen_hi, 1);
+	state_save_register_UINT16("igs", 0, "input_sel", &igs_input_sel, 1);
+	state_save_register_UINT16("igs", 0, "input_sel2", &igs_input_sel2, 1);
+	state_save_register_UINT16("igs", 0, "magic", igs_magic, 2);
 
 	return 0;
 }
@@ -263,7 +275,6 @@ static WRITE16_HANDLER( igs_blit_flags_w )
 
 /* Inputs */
 
-static UINT16 igs_input_sel,igs_input_sel2;
 
 #define IGS_INPUT_RW( NUM )						\
 												\
@@ -595,7 +606,6 @@ void chindrag_gfx_decrypt(void)
 
 ***************************************************************************/
 
-static UINT16 igs_magic[2];
 
 static WRITE16_HANDLER( chmplst2_magic_w )
 {
@@ -998,37 +1008,30 @@ static WRITE16_HANDLER( igs_YM3812_write_port_0_w )
 		YM3812_write_port_0_w(0,data);
 }
 
-static MEMORY_READ16_START( chindrag_readmem)
-    { 0x000000, 0x07ffff, MRA16_ROM },
-	{ 0x100000, 0x103fff, MRA16_RAM },
-	{ 0x200000, 0x200fff, MRA16_RAM },
-	{ 0x400000, 0x401fff, MRA16_RAM },
-	{ 0x500000, 0x500001, input_port_3_word_r },
-	{ 0x600000, 0x600001, OKIM6295_status_0_lsb_r },
-	{ 0x800002, 0x800003, chindrag_magic_r },
-	{ 0xa88000, 0xa88001, igs_3_input_r },
-MEMORY_END
-
-static MEMORY_WRITE16_START( chindrag_writemem )
-    { 0x100000, 0x103fff, MWA16_RAM, (data16_t **)&generic_nvram, &generic_nvram_size },
-	{ 0x200000, 0x200fff, MWA16_RAM, &igs_priority_ram },
-	{ 0x400000, 0x401fff, igs_palette_w, &paletteram16 },
-	{ 0x600000, 0x600001, OKIM6295_data_0_lsb_w },
-	{ 0x700000, 0x700001, igs_YM3812_control_port_0_w },
-	{ 0x700002, 0x700003, igs_YM3812_write_port_0_w },
-	{ 0x800000, 0x800003, chindrag_magic_w },
-	{ 0xa20000, 0xa20001, igs_priority_w },
-	{ 0xa40000, 0xa40001, igs_3_input_w },
-	{ 0xa58000, 0xa58001, igs_blit_x_w },
-	{ 0xa58800, 0xa58801, igs_blit_y_w },
-	{ 0xa59000, 0xa59001, igs_blit_w_w },
-	{ 0xa59800, 0xa59801, igs_blit_h_w },
-	{ 0xa5a000, 0xa5a001, igs_blit_gfx_lo_w },
-	{ 0xa5a800, 0xa5a801, igs_blit_gfx_hi_w },
-	{ 0xa5b000, 0xa5b001, igs_blit_flags_w },
-	{ 0xa5b800, 0xa5b801, igs_blit_pen_w },
-	{ 0xa5c000, 0xa5c001, igs_blit_depth_w },
-MEMORY_END
+static ADDRESS_MAP_START( chindrag_map, ADDRESS_SPACE_PROGRAM, 16 )
+    AM_RANGE(0x000000, 0x07ffff) AM_READ(MRA16_ROM)
+    AM_RANGE(0x100000, 0x103fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE((data16_t **)&generic_nvram) AM_SIZE(&generic_nvram_size)
+    AM_RANGE(0x200000, 0x200fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&igs_priority_ram)
+    AM_RANGE(0x400000, 0x401fff) AM_READWRITE(MRA16_RAM, igs_palette_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x500000, 0x500001) AM_READ(input_port_3_word_r)
+    AM_RANGE(0x600000, 0x600001) AM_READWRITE(OKIM6295_status_0_lsb_r, OKIM6295_data_0_lsb_w)
+	AM_RANGE(0x700000, 0x700001) AM_WRITE(igs_YM3812_control_port_0_w)
+	AM_RANGE(0x700002, 0x700003) AM_WRITE(igs_YM3812_write_port_0_w)
+	AM_RANGE(0x800000, 0x800003) AM_WRITE(chindrag_magic_w)
+	AM_RANGE(0x800002, 0x800003) AM_READ(chindrag_magic_r)
+	AM_RANGE(0xa20000, 0xa20001) AM_WRITE(igs_priority_w)
+	AM_RANGE(0xa40000, 0xa40001) AM_WRITE(igs_3_input_w)
+	AM_RANGE(0xa58000, 0xa58001) AM_WRITE(igs_blit_x_w)
+	AM_RANGE(0xa58800, 0xa58801) AM_WRITE(igs_blit_y_w)
+	AM_RANGE(0xa59000, 0xa59001) AM_WRITE(igs_blit_w_w)
+	AM_RANGE(0xa59800, 0xa59801) AM_WRITE(igs_blit_h_w)
+	AM_RANGE(0xa5a000, 0xa5a001) AM_WRITE(igs_blit_gfx_lo_w)
+	AM_RANGE(0xa5a800, 0xa5a801) AM_WRITE(igs_blit_gfx_hi_w)
+	AM_RANGE(0xa5b000, 0xa5b001) AM_WRITE(igs_blit_flags_w)
+	AM_RANGE(0xa5b800, 0xa5b801) AM_WRITE(igs_blit_pen_w)
+	AM_RANGE(0xa5c000, 0xa5c001) AM_WRITE(igs_blit_depth_w)
+	AM_RANGE(0xa88000, 0xa88001) AM_READ(igs_3_input_r)
+ADDRESS_MAP_END
 
 
 
@@ -1089,47 +1092,38 @@ static WRITE16_HANDLER( vbowl_link_1_w )	{ }
 static WRITE16_HANDLER( vbowl_link_2_w )	{ }
 static WRITE16_HANDLER( vbowl_link_3_w )	{ }
 
-static MEMORY_READ16_START( vbowl_readmem )
-    { 0x000000, 0x07ffff, MRA16_ROM },
-	{ 0x100000, 0x103fff, MRA16_RAM },
-	{ 0x200000, 0x200fff, MRA16_RAM },
-	{ 0x300000, 0x3fffff, igs_layers_r },
-	{ 0x400000, 0x401fff, MRA16_RAM },
-	{ 0x520000, 0x520001, input_port_4_word_r },
-	{ 0x600000, 0x600007, ics2115_0_word_r },
-	{ 0x700000, 0x700003, MRA16_RAM },
-	{ 0x800002, 0x800003, vbowl_magic_r },
-	{ 0xa88000, 0xa88001, igs_4_input_r },
-	{ 0xa80000, 0xa80001, vbowl_unk_r },
-	{ 0xa90000, 0xa90001, vbowl_unk_r },
-	{ 0xa98000, 0xa98001, vbowl_unk_r },
-MEMORY_END
-
-static MEMORY_WRITE16_START( vbowl_writemem )
-    { 0x100000, 0x103fff, MWA16_RAM, (data16_t **)&generic_nvram, &generic_nvram_size },
-	{ 0x200000, 0x200fff, MWA16_RAM, &igs_priority_ram },
-	{ 0x300000, 0x3fffff, igs_layers_w },
-	{ 0x400000, 0x401fff, igs_palette_w, &paletteram16 },
-	{ 0x600000, 0x600007, ics2115_0_word_w },
-	{ 0x700000, 0x700003, MWA16_RAM, &vbowl_trackball },
-	{ 0x700004, 0x700005, vbowl_pen_hi_w },
-	{ 0x800000, 0x800003, vbowl_magic_w },
-	{ 0xa00000, 0xa00001, vbowl_link_0_w },
-	{ 0xa08000, 0xa08001, vbowl_link_1_w },
-	{ 0xa10000, 0xa10001, vbowl_link_2_w },
-	{ 0xa18000, 0xa18001, vbowl_link_3_w },
-	{ 0xa20000, 0xa20001, igs_priority_w },
-	{ 0xa40000, 0xa40001, igs_4_input_w },
-	{ 0xa58000, 0xa58001, igs_blit_x_w },
-	{ 0xa58800, 0xa58801, igs_blit_y_w },
-	{ 0xa59000, 0xa59001, igs_blit_w_w },
-	{ 0xa59800, 0xa59801, igs_blit_h_w },
-	{ 0xa5a000, 0xa5a001, igs_blit_gfx_lo_w },
-	{ 0xa5a800, 0xa5a801, igs_blit_gfx_hi_w },
-	{ 0xa5b000, 0xa5b001, igs_blit_flags_w },
-	{ 0xa5b800, 0xa5b801, igs_blit_pen_w },
-	{ 0xa5c000, 0xa5c001, igs_blit_depth_w },
-MEMORY_END
+static ADDRESS_MAP_START( vbowl_map, ADDRESS_SPACE_PROGRAM, 16 )
+    AM_RANGE(0x000000, 0x07ffff) AM_READ(MRA16_ROM)
+    AM_RANGE(0x100000, 0x103fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE((data16_t **)&generic_nvram) AM_SIZE(&generic_nvram_size)
+    AM_RANGE(0x200000, 0x200fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&igs_priority_ram)
+    AM_RANGE(0x300000, 0x3fffff) AM_READWRITE(igs_layers_r, igs_layers_w)
+    AM_RANGE(0x400000, 0x401fff) AM_READWRITE(MRA16_RAM, igs_palette_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x520000, 0x520001) AM_READ(input_port_4_word_r)
+    AM_RANGE(0x600000, 0x600007) AM_READWRITE(ics2115_0_word_r, ics2115_0_word_w)
+    AM_RANGE(0x700000, 0x700003) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&vbowl_trackball)
+	AM_RANGE(0x700004, 0x700005) AM_WRITE(vbowl_pen_hi_w)
+	AM_RANGE(0x800000, 0x800003) AM_WRITE(vbowl_magic_w)
+	AM_RANGE(0x800002, 0x800003) AM_READ(vbowl_magic_r)
+	AM_RANGE(0xa00000, 0xa00001) AM_WRITE(vbowl_link_0_w)
+	AM_RANGE(0xa08000, 0xa08001) AM_WRITE(vbowl_link_1_w)
+	AM_RANGE(0xa10000, 0xa10001) AM_WRITE(vbowl_link_2_w)
+	AM_RANGE(0xa18000, 0xa18001) AM_WRITE(vbowl_link_3_w)
+	AM_RANGE(0xa20000, 0xa20001) AM_WRITE(igs_priority_w)
+	AM_RANGE(0xa40000, 0xa40001) AM_WRITE(igs_4_input_w)
+	AM_RANGE(0xa58000, 0xa58001) AM_WRITE(igs_blit_x_w)
+	AM_RANGE(0xa58800, 0xa58801) AM_WRITE(igs_blit_y_w)
+	AM_RANGE(0xa59000, 0xa59001) AM_WRITE(igs_blit_w_w)
+	AM_RANGE(0xa59800, 0xa59801) AM_WRITE(igs_blit_h_w)
+	AM_RANGE(0xa5a000, 0xa5a001) AM_WRITE(igs_blit_gfx_lo_w)
+	AM_RANGE(0xa5a800, 0xa5a801) AM_WRITE(igs_blit_gfx_hi_w)
+	AM_RANGE(0xa5b000, 0xa5b001) AM_WRITE(igs_blit_flags_w)
+	AM_RANGE(0xa5b800, 0xa5b801) AM_WRITE(igs_blit_pen_w)
+	AM_RANGE(0xa5c000, 0xa5c001) AM_WRITE(igs_blit_depth_w)
+	AM_RANGE(0xa88000, 0xa88001) AM_READ(igs_4_input_r)
+	AM_RANGE(0xa80000, 0xa80001) AM_READ(vbowl_unk_r)
+	AM_RANGE(0xa90000, 0xa90001) AM_READ(vbowl_unk_r)
+	AM_RANGE(0xa98000, 0xa98001) AM_READ(vbowl_unk_r)
+ADDRESS_MAP_END
 
 
 /***************************************************************************
@@ -1605,9 +1599,9 @@ static INTERRUPT_GEN( chmplst2_interrupt )
 {
 	switch (cpu_getiloops())
 	{
-		case 0:	cpu_set_irq_line(0, 6, HOLD_LINE);	break;
+		case 0:	cpunum_set_input_line(0, 6, HOLD_LINE);	break;
 		default:
-		case 1:	cpu_set_irq_line(0, 5, HOLD_LINE);	break;
+		case 1:	cpunum_set_input_line(0, 5, HOLD_LINE);	break;
 	}
 }
 
@@ -1624,7 +1618,7 @@ static struct YM3812interface ym3812_interface =
 
 static void sound_irq(int state)
 {
-/*  cpu_set_irq_line(0, 3, state); */
+/*  cpunum_set_input_line(0, 3, state); */
 } 
 
 
@@ -1638,7 +1632,7 @@ static struct ics2115_interface pgm_ics2115_interface = {
 
 static MACHINE_DRIVER_START( chindrag )
 	MDRV_CPU_ADD(M68000, 22000000/3)
-	MDRV_CPU_MEMORY(chindrag_readmem,chindrag_writemem)
+	MDRV_CPU_PROGRAM_MAP(chindrag_map, 0)
 	MDRV_CPU_VBLANK_INT(chmplst2_interrupt,1+4)	/* lev5 frequency drives the music tempo */
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -1666,18 +1660,18 @@ static INTERRUPT_GEN( vbowl_interrupt )
 {
 	switch (cpu_getiloops())
 	{
-		case 0:	cpu_set_irq_line(0, 4, HOLD_LINE);	break;
-		case 1:	cpu_set_irq_line(0, 5, HOLD_LINE);	break;
-		case 2:	cpu_set_irq_line(0, 6, HOLD_LINE);	break;
+		case 0:	cpunum_set_input_line(0, 4, HOLD_LINE);	break;
+		case 1:	cpunum_set_input_line(0, 5, HOLD_LINE);	break;
+		case 2:	cpunum_set_input_line(0, 6, HOLD_LINE);	break;
 		default:
-		case 3:	cpu_set_irq_line(0, 3, HOLD_LINE);	break;	/* sound */
+		case 3:	cpunum_set_input_line(0, 3, HOLD_LINE);	break;	/* sound */
 	}
 }
 
 
 static MACHINE_DRIVER_START( vbowl )
 	MDRV_CPU_ADD(M68000, 22000000/3)
-	MDRV_CPU_MEMORY(vbowl_readmem,vbowl_writemem)
+	MDRV_CPU_PROGRAM_MAP(vbowl_map, 0)
 	MDRV_CPU_VBLANK_INT(vbowl_interrupt,3+4)
 
 	MDRV_FRAMES_PER_SECOND(60)

@@ -14,6 +14,7 @@ TODO:
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "cpu/m6809/m6809.h"
 #include "cpu/z80/z80.h"
 #include "cpu/i8039/i8039.h"
@@ -26,44 +27,55 @@ static int i8039_status;
 unsigned char *pandoras_sharedram;
 static unsigned char *pandoras_sharedram2;
 
+void pandoras_driver_register_state(void)
+{
+	state_save_register_UINT8("pandoras", 0, "sharedram", pandoras_sharedram, 0x1000);
+	state_save_register_UINT8("pandoras", 0, "sharedram2", pandoras_sharedram2, 0x800);
+	state_save_register_int("pandoras", 0, "irq_enable_a", &irq_enable_a);
+	state_save_register_int("pandoras", 0, "irq_enable_b", &irq_enable_b);
+	state_save_register_int("pandoras", 0, "firq_old_data_a", &firq_old_data_a);
+	state_save_register_int("pandoras", 0, "firq_old_data_b", &firq_old_data_b);
+	state_save_register_int("pandoras", 0, "i8039_status", &i8039_status);
+}
+
 /* from vidhrdw */
 PALETTE_INIT( pandoras );
-READ_HANDLER( pandoras_vram_r );
-READ_HANDLER( pandoras_cram_r );
-WRITE_HANDLER( pandoras_vram_w );
-WRITE_HANDLER( pandoras_cram_w );
-WRITE_HANDLER( pandoras_flipscreen_w );
-WRITE_HANDLER( pandoras_scrolly_w );
+READ8_HANDLER( pandoras_vram_r );
+READ8_HANDLER( pandoras_cram_r );
+WRITE8_HANDLER( pandoras_vram_w );
+WRITE8_HANDLER( pandoras_cram_w );
+WRITE8_HANDLER( pandoras_flipscreen_w );
+WRITE8_HANDLER( pandoras_scrolly_w );
 VIDEO_START( pandoras );
 VIDEO_UPDATE( pandoras );
 
 static INTERRUPT_GEN( pandoras_interrupt_a ){
 	if (irq_enable_a)
-		cpu_set_irq_line(0, M6809_IRQ_LINE, HOLD_LINE);
+		cpunum_set_input_line(0, M6809_IRQ_LINE, HOLD_LINE);
 }
 
 static INTERRUPT_GEN( pandoras_interrupt_b ){
 	if (irq_enable_b)
-		cpu_set_irq_line(1, M6809_IRQ_LINE, HOLD_LINE);
+		cpunum_set_input_line(1, M6809_IRQ_LINE, HOLD_LINE);
 }
 
-static READ_HANDLER( pandoras_sharedram_r ){
+static READ8_HANDLER( pandoras_sharedram_r ){
 	return pandoras_sharedram[offset];
 }
 
-static WRITE_HANDLER( pandoras_sharedram_w ){
+static WRITE8_HANDLER( pandoras_sharedram_w ){
 	pandoras_sharedram[offset] = data;
 }
 
-static READ_HANDLER( pandoras_sharedram2_r ){
+static READ8_HANDLER( pandoras_sharedram2_r ){
 	return pandoras_sharedram2[offset];
 }
 
-static WRITE_HANDLER( pandoras_sharedram2_w ){
+static WRITE8_HANDLER( pandoras_sharedram2_w ){
 	pandoras_sharedram2[offset] = data;
 }
 
-static WRITE_HANDLER( pandoras_int_control_w ){
+static WRITE8_HANDLER( pandoras_int_control_w ){
 	/*	byte 0:	irq enable (CPU A)
 		byte 2:	coin counter 1
 		byte 3: coin counter 2
@@ -74,7 +86,7 @@ static WRITE_HANDLER( pandoras_int_control_w ){
 		other bytes unknown */
 
 	switch (offset){
-		case 0x00:	if (!data) cpu_set_irq_line(0, M6809_IRQ_LINE, CLEAR_LINE);
+		case 0x00:	if (!data) cpunum_set_input_line(0, M6809_IRQ_LINE, CLEAR_LINE);
 					irq_enable_a = data;
 					break;
 		case 0x02:	coin_counter_w(0,data & 0x01);
@@ -83,10 +95,10 @@ static WRITE_HANDLER( pandoras_int_control_w ){
 					break;
 		case 0x05:	pandoras_flipscreen_w(0, data);
 					break;
-		case 0x06:	if (!data) cpu_set_irq_line(1, M6809_IRQ_LINE, CLEAR_LINE);
+		case 0x06:	if (!data) cpunum_set_input_line(1, M6809_IRQ_LINE, CLEAR_LINE);
 					irq_enable_b = data;
 					break;
-		case 0x07:	cpu_set_irq_line(1,IRQ_LINE_NMI,PULSE_LINE);
+		case 0x07:	cpunum_set_input_line(1,INPUT_LINE_NMI,PULSE_LINE);
 					break;
 
 		default:
@@ -94,126 +106,98 @@ static WRITE_HANDLER( pandoras_int_control_w ){
 	}
 }
 
-WRITE_HANDLER( pandoras_cpua_irqtrigger_w ){
+WRITE8_HANDLER( pandoras_cpua_irqtrigger_w ){
 	if (!firq_old_data_a && data){
-		cpu_set_irq_line(0,M6809_FIRQ_LINE,HOLD_LINE);
+		cpunum_set_input_line(0,M6809_FIRQ_LINE,HOLD_LINE);
 	}
 
 	firq_old_data_a = data;
 }
 
-WRITE_HANDLER( pandoras_cpub_irqtrigger_w ){
+WRITE8_HANDLER( pandoras_cpub_irqtrigger_w ){
 	if (!firq_old_data_b && data){
-		cpu_set_irq_line(1,M6809_FIRQ_LINE,HOLD_LINE);
+		cpunum_set_input_line(1,M6809_FIRQ_LINE,HOLD_LINE);
 	}
 
 	firq_old_data_b = data;
 }
 
-WRITE_HANDLER( pandoras_i8039_irqtrigger_w )
+WRITE8_HANDLER( pandoras_i8039_irqtrigger_w )
 {
-	cpu_set_irq_line(3, 0, ASSERT_LINE);
+	cpunum_set_input_line(3, 0, ASSERT_LINE);
 }
 
-static WRITE_HANDLER( i8039_irqen_and_status_w )
+static WRITE8_HANDLER( i8039_irqen_and_status_w )
 {
 	/* bit 7 enables IRQ */
 	if ((data & 0x80) == 0)
-		cpu_set_irq_line(3, 0, CLEAR_LINE);
+		cpunum_set_input_line(3, 0, CLEAR_LINE);
 
 	/* bit 5 goes to 8910 port A */
 	i8039_status = (data & 0x20) >> 5;
 }
 
-WRITE_HANDLER( pandoras_z80_irqtrigger_w )
+WRITE8_HANDLER( pandoras_z80_irqtrigger_w )
 {
-	cpu_set_irq_line_and_vector(2,0,HOLD_LINE,0xff);
+	cpunum_set_input_line_and_vector(2,0,HOLD_LINE,0xff);
 }
 
 
 
-static MEMORY_READ_START( pandoras_readmem_a )
-	{ 0x0000, 0x0fff, pandoras_sharedram_r },	/* Work RAM (Shared with CPU B) */
-	{ 0x1000, 0x13ff, pandoras_cram_r },		/* Color RAM (shared with CPU B) */
-	{ 0x1400, 0x17ff, pandoras_vram_r },		/* Video RAM (shared with CPU B) */
-	{ 0x4000, 0x5fff, MRA_ROM },				/* space for diagnostic ROM */
-	{ 0x6000, 0x67ff, pandoras_sharedram2_r },	/* Shared RAM with CPU B */
-	{ 0x8000, 0xffff, MRA_ROM },				/* ROM */
-MEMORY_END
+static ADDRESS_MAP_START( pandoras_map_a, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0fff) AM_READWRITE(pandoras_sharedram_r, pandoras_sharedram_w) AM_BASE(&pandoras_sharedram)	/* Work RAM (Shared with CPU B) */
+	AM_RANGE(0x1000, 0x13ff) AM_READWRITE(pandoras_cram_r, pandoras_cram_w) AM_BASE(&colorram)	/* Color RAM (shared with CPU B) */
+	AM_RANGE(0x1400, 0x17ff) AM_READWRITE(pandoras_vram_r, pandoras_vram_w) AM_BASE(&videoram)	/* Video RAM (shared with CPU B) */
+	AM_RANGE(0x1800, 0x1807) AM_WRITE(pandoras_int_control_w)						/* INT control */
+	AM_RANGE(0x1a00, 0x1a00) AM_WRITE(pandoras_scrolly_w)							/* bg scroll */
+	AM_RANGE(0x1c00, 0x1c00) AM_WRITE(pandoras_z80_irqtrigger_w)					/* cause INT on the Z80 */
+	AM_RANGE(0x1e00, 0x1e00) AM_WRITE(soundlatch_w)								/* sound command to the Z80 */
+	AM_RANGE(0x2000, 0x2000) AM_WRITE(pandoras_cpub_irqtrigger_w)					/* cause FIRQ on CPU B */
+	AM_RANGE(0x2001, 0x2001) AM_WRITE(watchdog_reset_w)							/* watchdog reset */
+	AM_RANGE(0x4000, 0x5fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* space for diagnostic ROM */ /* see notes */
+	AM_RANGE(0x6000, 0x67ff) AM_READWRITE(pandoras_sharedram2_r, pandoras_sharedram2_w) AM_BASE(&pandoras_sharedram2)	/* Shared RAM with CPU B */
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* ROM */
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( pandoras_writemem_a )
-	{ 0x0000, 0x0fff, pandoras_sharedram_w, &pandoras_sharedram },	/* Work RAM (Shared with CPU B) */
-	{ 0x1000, 0x13ff, pandoras_cram_w, &colorram },					/* Color RAM (shared with CPU B) */
-	{ 0x1400, 0x17ff, pandoras_vram_w, &videoram },					/* Video RAM (shared with CPU B) */
-	{ 0x1800, 0x1807, pandoras_int_control_w },						/* INT control */
-	{ 0x1a00, 0x1a00, pandoras_scrolly_w },							/* bg scroll */
-	{ 0x1c00, 0x1c00, pandoras_z80_irqtrigger_w },					/* cause INT on the Z80 */
-	{ 0x1e00, 0x1e00, soundlatch_w },								/* sound command to the Z80 */
-	{ 0x2000, 0x2000, pandoras_cpub_irqtrigger_w },					/* cause FIRQ on CPU B */
-	{ 0x2001, 0x2001, watchdog_reset_w },							/* watchdog reset */
-	{ 0x4000, 0x5fff, MWA_ROM },									/* see notes */
-	{ 0x6000, 0x67ff, pandoras_sharedram2_w, &pandoras_sharedram2 },/* Shared RAM with CPU B */
-	{ 0x8000, 0xffff, MWA_ROM },									/* ROM */
-MEMORY_END
+static ADDRESS_MAP_START( pandoras_map_b, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0fff) AM_READWRITE(pandoras_sharedram_r, pandoras_sharedram_w)	/* Work RAM (Shared with CPU A) */
+	AM_RANGE(0x1000, 0x13ff) AM_READWRITE(pandoras_cram_r, pandoras_cram_w)	/* Color RAM (shared with CPU A) */
+	AM_RANGE(0x1400, 0x17ff) AM_READWRITE(pandoras_vram_r, pandoras_vram_w)	/* Video RAM (shared with CPU A) */
+	AM_RANGE(0x1800, 0x1800) AM_READ(input_port_0_r)			/* DIPSW #1 */
+	AM_RANGE(0x1800, 0x1807) AM_WRITE(pandoras_int_control_w)	/* INT control */
+	AM_RANGE(0x1a00, 0x1a00) AM_READ(input_port_3_r)			/* COINSW */
+	AM_RANGE(0x1a01, 0x1a01) AM_READ(input_port_4_r)			/* 1P inputs */
+	AM_RANGE(0x1a02, 0x1a02) AM_READ(input_port_5_r)			/* 2P inputs */
+	AM_RANGE(0x1a03, 0x1a03) AM_READ(input_port_2_r)			/* DIPSW #3 */
+	AM_RANGE(0x1c00, 0x1c00) AM_READ(input_port_1_r)			/* DISPW #2 */
+	AM_RANGE(0x8000, 0x8000) AM_WRITE(watchdog_reset_w)		/* watchdog reset */
+	AM_RANGE(0xa000, 0xa000) AM_WRITE(pandoras_cpua_irqtrigger_w)/* cause FIRQ on CPU A */
+/*	{ 0x1e00, 0x1e00, MRA8_NOP },				 // ??? seems to be important /*/
+	AM_RANGE(0xc000, 0xc7ff) AM_READWRITE(pandoras_sharedram2_r, pandoras_sharedram2_w)	/* Shared RAM with the CPU A */
+	AM_RANGE(0xe000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* ROM */
+	AM_RANGE(0x1c01, 0xbfff) AM_ROM
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( pandoras_readmem_b )
-	{ 0x0000, 0x0fff, pandoras_sharedram_r },	/* Work RAM (Shared with CPU A) */
-	{ 0x1000, 0x13ff, pandoras_cram_r },		/* Color RAM (shared with CPU A) */
-	{ 0x1400, 0x17ff, pandoras_vram_r },		/* Video RAM (shared with CPU A) */
-	{ 0x1800, 0x1800, input_port_0_r },			/* DIPSW #1 */
-	{ 0x1a00, 0x1a00, input_port_3_r },			/* COINSW */
-	{ 0x1a01, 0x1a01, input_port_4_r },			/* 1P inputs */
-	{ 0x1a02, 0x1a02, input_port_5_r },			/* 2P inputs */
-	{ 0x1a03, 0x1a03, input_port_2_r },			/* DIPSW #3 */
-	{ 0x1c00, 0x1c00, input_port_1_r },			/* DISPW #2 */
-/*	{ 0x1e00, 0x1e00, MRA_NOP },				 // ??? seems to be important /*/
-	{ 0xc000, 0xc7ff, pandoras_sharedram2_r },	/* Shared RAM with the CPU A */
-	{ 0xe000, 0xffff, MRA_ROM },				/* ROM */
-MEMORY_END
+static ADDRESS_MAP_START( pandoras_map_snd, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* ROM */
+	AM_RANGE(0x2000, 0x23ff) AM_RAM	/* RAM */
+	AM_RANGE(0x4000, 0x4000) AM_READ(soundlatch_r)			/* soundlatch_r */
+	AM_RANGE(0x6000, 0x6000) AM_WRITE(AY8910_control_port_0_w)/* AY-8910 */
+	AM_RANGE(0x6001, 0x6001) AM_READ(AY8910_read_port_0_r)	/* AY-8910 */
+	AM_RANGE(0x6002, 0x6002) AM_WRITE(AY8910_write_port_0_w)	/* AY-8910 */
+	AM_RANGE(0x8000, 0x8000) AM_WRITE(pandoras_i8039_irqtrigger_w)/* cause INT on the 8039 */
+	AM_RANGE(0xa000, 0xa000) AM_WRITE(soundlatch2_w)			/* sound command to the 8039 */
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( pandoras_writemem_b )
-	{ 0x0000, 0x0fff, pandoras_sharedram_w },	/* Work RAM (Shared with CPU A) */
-	{ 0x1000, 0x13ff, pandoras_cram_w },		/* Color RAM (shared with CPU A) */
-	{ 0x1400, 0x17ff, pandoras_vram_w },		/* Video RAM (shared with CPU A) */
-	{ 0x1800, 0x1807, pandoras_int_control_w },	/* INT control */
-	{ 0x8000, 0x8000, watchdog_reset_w },		/* watchdog reset */
-	{ 0xa000, 0xa000, pandoras_cpua_irqtrigger_w },/* cause FIRQ on CPU A */
-	{ 0xc000, 0xc7ff, pandoras_sharedram2_w },	/* Shared RAM with the CPU A */
-	{ 0xe000, 0xffff, MWA_ROM },				/* ROM */
-MEMORY_END
+static ADDRESS_MAP_START( i8039_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( pandoras_readmem_snd )
-	{ 0x0000, 0x1fff, MRA_ROM },				/* ROM */
-	{ 0x2000, 0x23ff, MRA_RAM },				/* RAM */
-	{ 0x4000, 0x4000, soundlatch_r },			/* soundlatch_r */
-	{ 0x6001, 0x6001, AY8910_read_port_0_r },	/* AY-8910 */
-MEMORY_END
-
-static MEMORY_WRITE_START( pandoras_writemem_snd )
-	{ 0x0000, 0x1fff, MWA_ROM },				/* ROM */
-	{ 0x2000, 0x23ff, MWA_RAM },				/* RAM */
-	{ 0x6000, 0x6000, AY8910_control_port_0_w },/* AY-8910 */
-	{ 0x6002, 0x6002, AY8910_write_port_0_w },	/* AY-8910 */
-	{ 0x8000, 0x8000, pandoras_i8039_irqtrigger_w },/* cause INT on the 8039 */
-	{ 0xa000, 0xa000, soundlatch2_w },			/* sound command to the 8039 */
-MEMORY_END
-
-static MEMORY_READ_START( i8039_readmem )
-	{ 0x0000, 0x0fff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( i8039_writemem )
-	{ 0x0000, 0x0fff, MWA_ROM },
-MEMORY_END
-
-static PORT_READ_START( i8039_readport )
-	{ 0x00, 0xff, soundlatch2_r },
-PORT_END
-
-static PORT_WRITE_START( i8039_writeport )
-	{ I8039_p1, I8039_p1, DAC_0_data_w },
-	{ I8039_p2, I8039_p2, i8039_irqen_and_status_w },
-PORT_END
+static ADDRESS_MAP_START( i8039_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(I8039_p1, I8039_p1) AM_WRITE(DAC_0_data_w)
+	AM_RANGE(I8039_p2, I8039_p2) AM_WRITE(i8039_irqen_and_status_w)
+	AM_RANGE(0x00, 0xff) AM_READ(soundlatch2_r)
+ADDRESS_MAP_END
 
 
 /***************************************************************************
@@ -379,12 +363,12 @@ static MACHINE_INIT( pandoras )
 	irq_enable_a = irq_enable_b = 0;
 }
 
-static READ_HANDLER( pandoras_portA_r )
+static READ8_HANDLER( pandoras_portA_r )
 {
 	return i8039_status;
 }
 
-static READ_HANDLER( pandoras_portB_r )
+static READ8_HANDLER( pandoras_portB_r )
 {
 	return (activecpu_gettotalcycles() / 512) & 0x0f;
 }
@@ -410,21 +394,21 @@ static MACHINE_DRIVER_START( pandoras )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6809,18432000/6)	/* CPU A */
-	MDRV_CPU_MEMORY(pandoras_readmem_a,pandoras_writemem_a)
+	MDRV_CPU_PROGRAM_MAP(pandoras_map_a, 0)
 	MDRV_CPU_VBLANK_INT(pandoras_interrupt_a,1)
 
 	MDRV_CPU_ADD(M6809,18432000/6)	/* CPU B */
-	MDRV_CPU_MEMORY(pandoras_readmem_b,pandoras_writemem_b)
+	MDRV_CPU_PROGRAM_MAP(pandoras_map_b, 0)
 	MDRV_CPU_VBLANK_INT(pandoras_interrupt_b,1)
 
 	MDRV_CPU_ADD(Z80,14318000/8)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(pandoras_readmem_snd,pandoras_writemem_snd)
+	MDRV_CPU_PROGRAM_MAP(pandoras_map_snd, 0)
 
 	MDRV_CPU_ADD(I8039,(14318000/2)/I8039_CLOCK_DIVIDER)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(i8039_readmem,i8039_writemem)
-	MDRV_CPU_PORTS(i8039_readport,i8039_writeport)
+	MDRV_CPU_PROGRAM_MAP(i8039_map, 0)
+	MDRV_CPU_IO_MAP(i8039_portmap, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)

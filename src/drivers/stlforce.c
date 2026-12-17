@@ -89,52 +89,32 @@ static WRITE16_HANDLER( oki_bank_w )
 	OKIM6295_set_bank_base(0, 0x40000 * ((data>>8) & 3));
 }
 
-static MEMORY_READ16_START( stlforce_readmem )
-	{ 0x000000, 0x0fffff, MRA16_ROM }, /* rom */
-	{ 0x100000, 0x1007ff, MRA16_RAM }, /* stlforce_bg_videoram } */
-	{ 0x100800, 0x100fff, MRA16_RAM }, /* stlforce_mlow_videoram */
-	{ 0x101000, 0x1017ff, MRA16_RAM }, /* stlforce_mhigh_videoram shared ?*/
-	{ 0x101800, 0x1027ff, MRA16_RAM }, /* stlforce_tx_videoram shared?? */
-	{ 0x102800, 0x103fff, MRA16_RAM }, /* unknown / ram */
-	{ 0x103000, 0x1033ff, MRA16_RAM }, /* bg_scrollram shared? */
-	{ 0x103400, 0x1037ff, MRA16_RAM }, /* stlforce_mlow_scrollram shared? */
-	{ 0x103800, 0x103bff, MRA16_RAM }, /* stlforce_mhigh_scrollram shared? */
-	{ 0x103c00, 0x103fff, MRA16_RAM }, /* stlforce_vidattrram ? */
-	{ 0x104000, 0x104fff, MRA16_RAM }, /* paletteram16 shared ? */
-	{ 0x105000, 0x107fff, MRA16_RAM }, /* unknown / ram */
-	{ 0x108000, 0x1087ff, MRA16_RAM }, /* sprite ram shared? */
-	{ 0x108800, 0x108fff, MRA16_RAM },
-	{ 0x109000, 0x11ffff, MRA16_RAM }, /* unknown / ram */
-	{ 0x120000, 0x12ffff, MRA16_RAM }, /*  mortal race has piggybacked RAM chips to double RAM capacity */
-	{ 0x400000, 0x400001, input_port_0_word_r },
-	{ 0x400002, 0x400003, input_port_1_word_r },
-	{ 0x410000, 0x410001, OKIM6295_status_0_lsb_r },
-MEMORY_END
-
-
-static MEMORY_WRITE16_START( stlforce_writemem )
-	{ 0x000000, 0x0fffff, MWA16_ROM },
-	{ 0x100000, 0x1007ff, stlforce_bg_videoram_w, &stlforce_bg_videoram },
-	{ 0x100800, 0x100fff, stlforce_mlow_videoram_w, &stlforce_mlow_videoram },
-	{ 0x101000, 0x1017ff, stlforce_mhigh_videoram_w, &stlforce_mhigh_videoram },
-	{ 0x101800, 0x1027ff, stlforce_tx_videoram_w, &stlforce_tx_videoram },
-	{ 0x102800, 0x102fff, MWA16_RAM }, 
-	{ 0x103000, 0x1033ff, MWA16_RAM, &stlforce_bg_scrollram },
-	{ 0x103400, 0x1037ff, MWA16_RAM, &stlforce_mlow_scrollram },
-	{ 0x103800, 0x103bff, MWA16_RAM, &stlforce_mhigh_scrollram },
-	{ 0x103c00, 0x103fff, MWA16_RAM, &stlforce_vidattrram },
-	{ 0x104000, 0x104fff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 },
-	{ 0x105000, 0x107fff, MWA16_RAM }, /* unknown / ram */
-	{ 0x108000, 0x1087ff, MWA16_RAM, &stlforce_spriteram }, /* or is this not sprite ram .. */
-	{ 0x108800, 0x108fff, MWA16_RAM },
-	{ 0x109000, 0x11ffff, MWA16_RAM },
-	{ 0x120000, 0x12ffff, MWA16_RAM }, /*  mortal race has piggybacked RAM chips to double RAM capacity */
-	{ 0x400010, 0x400011, MWA16_NOP }, /* eprom not added to driver yet */
-	{ 0x400012, 0x400013, oki_bank_w },
-	{ 0x40001E, 0x40001F, sprites_commands_w },
-	{ 0x410000, 0x410001, OKIM6295_data_0_lsb_w },
-	{ 0xff0010, 0xff0011, MWA16_RAM }, /* not sure what this is mortalr and stlforce use it and its not mapped in mame*/  
-MEMORY_END
+static ADDRESS_MAP_START( stlforce_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* rom */
+	AM_RANGE(0x100000, 0x1007ff) AM_READWRITE(MRA16_RAM, stlforce_bg_videoram_w) AM_BASE(&stlforce_bg_videoram)	/* stlforce_bg_videoram } */
+	AM_RANGE(0x100800, 0x100fff) AM_READWRITE(MRA16_RAM, stlforce_mlow_videoram_w) AM_BASE(&stlforce_mlow_videoram)	/* stlforce_mlow_videoram */
+	AM_RANGE(0x101000, 0x1017ff) AM_READWRITE(MRA16_RAM, stlforce_mhigh_videoram_w) AM_BASE(&stlforce_mhigh_videoram)	/* stlforce_mhigh_videoram shared ?*/
+	AM_RANGE(0x101800, 0x1027ff) AM_READWRITE(MRA16_RAM, stlforce_tx_videoram_w) AM_BASE(&stlforce_tx_videoram)	/* stlforce_tx_videoram shared?? */
+	AM_RANGE(0x102800, 0x103fff) AM_READ(MRA16_RAM) /* unknown / ram */
+	AM_RANGE(0x102800, 0x102fff) AM_WRITE(MWA16_RAM) 
+	AM_RANGE(0x103000, 0x1033ff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&stlforce_bg_scrollram)	/* bg_scrollram shared? */
+	AM_RANGE(0x103400, 0x1037ff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&stlforce_mlow_scrollram)	/* stlforce_mlow_scrollram shared? */
+	AM_RANGE(0x103800, 0x103bff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&stlforce_mhigh_scrollram)	/* stlforce_mhigh_scrollram shared? */
+	AM_RANGE(0x103c00, 0x103fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&stlforce_vidattrram)	/* stlforce_vidattrram ? */
+	AM_RANGE(0x104000, 0x104fff) AM_READWRITE(MRA16_RAM, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)	/* paletteram16 shared ? */
+	AM_RANGE(0x105000, 0x107fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* unknown / ram */
+	AM_RANGE(0x108000, 0x1087ff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&stlforce_spriteram)	/* sprite ram shared? */ /* or is this not sprite ram .. */
+	AM_RANGE(0x108800, 0x108fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x109000, 0x11ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* unknown / ram */
+	AM_RANGE(0x120000, 0x12ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/*  mortal race has piggybacked RAM chips to double RAM capacity */
+	AM_RANGE(0x400000, 0x400001) AM_READ(input_port_0_word_r)
+	AM_RANGE(0x400002, 0x400003) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x400010, 0x400011) AM_WRITE(MWA16_NOP) /* eprom not added to driver yet */
+	AM_RANGE(0x400012, 0x400013) AM_WRITE(oki_bank_w)
+	AM_RANGE(0x40001E, 0x40001F) AM_WRITE(sprites_commands_w)
+	AM_RANGE(0x410000, 0x410001) AM_READWRITE(OKIM6295_status_0_lsb_r, OKIM6295_data_0_lsb_w)
+	AM_RANGE(0xff0010, 0xff0011) AM_WRITE(MWA16_RAM) /* not sure what this is mortalr and stlforce use it and its not mapped in mame*/  
+ADDRESS_MAP_END
 
 INPUT_PORTS_START( stlforce )
 	PORT_START
@@ -222,7 +202,7 @@ static struct OKIM6295interface okim6295_interface =
 static MACHINE_DRIVER_START( stlforce )
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 15000000) /* guess ... it might be 15000000 or 12000000/2 ... */
-	MDRV_CPU_MEMORY(stlforce_readmem,stlforce_writemem)
+	MDRV_CPU_PROGRAM_MAP(stlforce_map, 0)
 	MDRV_CPU_VBLANK_INT(irq4_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(58)

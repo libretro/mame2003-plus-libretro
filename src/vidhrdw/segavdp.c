@@ -151,6 +151,15 @@ static void recompute_palette_lookups(void)
 	}
 }
 
+static void segavdp_postload(void)
+{
+	recompute_palette_lookups();
+	if (vdp.intf.set_visible_area)
+		set_visible_area(0, ((vdp.regs[0x0c] & 0x81) ? 40 : 32)*8-1,
+			Machine->visible_area.min_y,
+			Machine->visible_area.max_y);
+}
+
 
 
 /******************************************************************************
@@ -256,7 +265,7 @@ int segavdp_start(const struct segavdp_interface *intf)
 	state_save_register_UINT8("C2_Video", 0, "Window Width",  &vdp.window_width, 1);
 	state_save_register_UINT8("C2_VDP", 0, "VBLANK",  &vdp.internal_vblank, 1);
 	state_save_register_UINT8("C2_Video", 0, "Alt Palette",  &vdp.alt_palette, 1);
-	state_save_register_func_postload(recompute_palette_lookups);
+	state_save_register_func_postload(segavdp_postload);
 
 	return 0;
 }
@@ -839,7 +848,7 @@ static void vdp_dma_68k(void)
 	/* handle the DMA */
 	for (count = 0; count < length; count++)
 	{
-		vdp_data_w(cpu_readmem24bew_word(source));
+		vdp_data_w(program_read_word_16be(source));
 		source += 2;
 	}
 }
@@ -896,7 +905,7 @@ static void vdp_dma_fill(int data)
 /*** Useful Little Functions **************************************************/
 
 /* Note: We Expect plane = 0 for Scroll A, plane = 2 for Scroll B */
-static INLINE int vdp_gethscroll(int plane, int line)
+INLINE int vdp_gethscroll(int plane, int line)
 {
 	line &= vdp.hscrollmask;
 	return 0x400 - (VDP_VRAM_WORD(vdp.hscrollbase + (4 * line) + plane) & 0x3ff);
@@ -1200,7 +1209,7 @@ static void drawline_tiles(UINT32 *tiles, UINT16 *bmap, int pri, int offset, int
 ******************************************************************************/
 
 /* draw a non-horizontally-flipped section of a sprite */
-static INLINE void draw8pixs(UINT16 *bmap, int patno, int priority, int colbase, int patline)
+INLINE void draw8pixs(UINT16 *bmap, int patno, int priority, int colbase, int patline)
 {
 	UINT32 tile = *(UINT32 *)&VDP_VRAM_BYTE(patno * 32 + 4 * patline);
 	int col;
@@ -1278,7 +1287,7 @@ static INLINE void draw8pixs(UINT16 *bmap, int patno, int priority, int colbase,
 
 
 /* draw a horizontally-flipped section of a sprite */
-static INLINE void draw8pixs_hflip(UINT16 *bmap, int patno, int priority, int colbase, int patline)
+INLINE void draw8pixs_hflip(UINT16 *bmap, int patno, int priority, int colbase, int patline)
 {
 	UINT32 tile = *(UINT32 *)&VDP_VRAM_BYTE(patno * 32 + 4 * patline);
 	int col;

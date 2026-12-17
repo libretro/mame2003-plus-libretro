@@ -88,7 +88,7 @@ VIDEO_START( kinst )
 #define KINST_SSE2 1
 #endif
 
-static INLINE UINT32 kinst_rgb2(UINT32 pix)
+INLINE UINT32 kinst_rgb2(UINT32 pix)
 {
 	return ((pix & 0x001f001f) << 10) | (pix & 0x03e003e0) | ((pix >> 10) & 0x001f001f);
 }

@@ -37,10 +37,10 @@ TODO:
 /* vidhrdw\toypop.c */
 extern data16_t *toypop_bg_image;
 extern data8_t *toypop_videoram;
-WRITE_HANDLER( toypop_videoram_w );
+WRITE8_HANDLER( toypop_videoram_w );
 READ16_HANDLER( toypop_merged_background_r );
 WRITE16_HANDLER( toypop_merged_background_w );
-WRITE_HANDLER( toypop_palettebank_w );
+WRITE8_HANDLER( toypop_palettebank_w );
 WRITE16_HANDLER( toypop_flipscreen_w );
 WRITE16_HANDLER( liblrabl_flipscreen_w );
 VIDEO_START( toypop );
@@ -55,27 +55,27 @@ PALETTE_INIT( toypop );
 
 ***************************************************************************/
 
-static READ_HANDLER( in0_l )	{ return readinputport(0); }		/* P1 joystick */
-static READ_HANDLER( in0_h )	{ return readinputport(0) >> 4; }	/* P2 joystick */
-static READ_HANDLER( in1_l )	{ return readinputport(1); }		/* fire and start buttons */
-static READ_HANDLER( in1_h )	{ return readinputport(1) >> 4; }	/* coins */
-static READ_HANDLER( dipA_l )	{ return readinputport(2); }		/* dips A */
-static READ_HANDLER( dipA_h )	{ return readinputport(2) >> 4; }	/* dips A */
-static READ_HANDLER( dipB_l )	{ return readinputport(3); }		/* dips B */
-static READ_HANDLER( dipB_h )	{ return readinputport(3) >> 4; }	/* dips B */
-static READ_HANDLER( in2_l )	{ return readinputport(4); }		/* P1 joystick left in liblrabl */
-static READ_HANDLER( in2_h )	{ return readinputport(4) >> 4; }	/* P2 joystick left in liblrabl */
-static READ_HANDLER( in3 )		{ return readinputport(5); }		/* test, cocktail, optional buttons */
-static WRITE_HANDLER( out_coin0 )
+static READ8_HANDLER( in0_l )	{ return readinputport(0); }		/* P1 joystick */
+static READ8_HANDLER( in0_h )	{ return readinputport(0) >> 4; }	/* P2 joystick */
+static READ8_HANDLER( in1_l )	{ return readinputport(1); }		/* fire and start buttons */
+static READ8_HANDLER( in1_h )	{ return readinputport(1) >> 4; }	/* coins */
+static READ8_HANDLER( dipA_l )	{ return readinputport(2); }		/* dips A */
+static READ8_HANDLER( dipA_h )	{ return readinputport(2) >> 4; }	/* dips A */
+static READ8_HANDLER( dipB_l )	{ return readinputport(3); }		/* dips B */
+static READ8_HANDLER( dipB_h )	{ return readinputport(3) >> 4; }	/* dips B */
+static READ8_HANDLER( in2_l )	{ return readinputport(4); }		/* P1 joystick left in liblrabl */
+static READ8_HANDLER( in2_h )	{ return readinputport(4) >> 4; }	/* P2 joystick left in liblrabl */
+static READ8_HANDLER( in3 )		{ return readinputport(5); }		/* test, cocktail, optional buttons */
+static WRITE8_HANDLER( out_coin0 )
 {
 	coin_lockout_global_w(data & 4);
 	coin_counter_w(0,~data & 8);
 }
-static WRITE_HANDLER( out_coin1 )
+static WRITE8_HANDLER( out_coin1 )
 {
 	coin_counter_w(1,~data & 1);
 }
-static WRITE_HANDLER( flip )
+static WRITE8_HANDLER( flip )
 {
 	flip_screen_set(data & 1);
 }
@@ -128,12 +128,12 @@ static int interrupt_enable_68k;
 static data8_t *toypop_m68000_sharedram;
 
 
-READ_HANDLER( toypop_sound_sharedram_r )
+READ8_HANDLER( toypop_sound_sharedram_r )
 {
 	return namco_soundregs[offset];
 }
 
-WRITE_HANDLER( toypop_sound_sharedram_w )
+WRITE8_HANDLER( toypop_sound_sharedram_w )
 {
 	if (offset < 0x40)
 		namco_15xx_w(offset,data);
@@ -152,30 +152,30 @@ WRITE16_HANDLER( toypop_m68000_sharedram_w )
 		toypop_m68000_sharedram[offset] = data & 0xff;
 }
 
-READ_HANDLER( toypop_main_interrupt_enable_r )
+READ8_HANDLER( toypop_main_interrupt_enable_r )
 {
 	cpu_interrupt_enable(0,1);
 	return 0;
 }
 
-WRITE_HANDLER( toypop_main_interrupt_enable_w )
+WRITE8_HANDLER( toypop_main_interrupt_enable_w )
 {
 	cpu_interrupt_enable(0,1);
-	cpu_set_irq_line(0, 0, CLEAR_LINE);
+	cpunum_set_input_line(0, 0, CLEAR_LINE);
 }
 
-WRITE_HANDLER( toypop_main_interrupt_disable_w )
+WRITE8_HANDLER( toypop_main_interrupt_disable_w )
 {
 	cpu_interrupt_enable(0,0);
 }
 
-WRITE_HANDLER( toypop_sound_interrupt_enable_acknowledge_w )
+WRITE8_HANDLER( toypop_sound_interrupt_enable_acknowledge_w )
 {
 	cpu_interrupt_enable(1,1);
-	cpu_set_irq_line(1, 0, CLEAR_LINE);
+	cpunum_set_input_line(1, 0, CLEAR_LINE);
 }
 
-WRITE_HANDLER( toypop_sound_interrupt_disable_w )
+WRITE8_HANDLER( toypop_sound_interrupt_disable_w )
 {
 	cpu_interrupt_enable(1,0);
 }
@@ -183,52 +183,52 @@ WRITE_HANDLER( toypop_sound_interrupt_disable_w )
 INTERRUPT_GEN( toypop_main_interrupt )
 {
 	irq0_line_assert();	/* this also checks if irq is enabled - IMPORTANT! */
-						/* so don't replace with cpu_set_irq_line(0, 0, ASSERT_LINE); */
+						/* so don't replace with cpunum_set_input_line(0, 0, ASSERT_LINE); */
 
 	namcoio_set_irq_line(0,PULSE_LINE);
 	namcoio_set_irq_line(1,PULSE_LINE);
 	namcoio_set_irq_line(2,PULSE_LINE);
 }
 
-WRITE_HANDLER( toypop_sound_clear_w )
+WRITE8_HANDLER( toypop_sound_clear_w )
 {
-	cpu_set_reset_line(1, CLEAR_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_RESET, CLEAR_LINE);
 }
 
-WRITE_HANDLER( toypop_sound_assert_w )
+WRITE8_HANDLER( toypop_sound_assert_w )
 {
-	cpu_set_reset_line(1, ASSERT_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_RESET, ASSERT_LINE);
 }
 
-WRITE_HANDLER( toypop_m68000_clear_w )
+WRITE8_HANDLER( toypop_m68000_clear_w )
 {
-	cpu_set_reset_line(2, CLEAR_LINE);
+	cpunum_set_input_line(2, INPUT_LINE_RESET, CLEAR_LINE);
 }
 
-WRITE_HANDLER( toypop_m68000_assert_w )
+WRITE8_HANDLER( toypop_m68000_assert_w )
 {
-	cpu_set_reset_line(2, ASSERT_LINE);
+	cpunum_set_input_line(2, INPUT_LINE_RESET, ASSERT_LINE);
 }
 
 MACHINE_INIT( toypop )
 {
 	cpu_interrupt_enable(0,0);
-	cpu_set_irq_line(0, 0, CLEAR_LINE);
+	cpunum_set_input_line(0, 0, CLEAR_LINE);
 	cpu_interrupt_enable(1,0);
-	cpu_set_irq_line(1, 0, CLEAR_LINE);
+	cpunum_set_input_line(1, 0, CLEAR_LINE);
 	interrupt_enable_68k = 0;
 }
 
 INTERRUPT_GEN( toypop_m68000_interrupt )
 {
 	if (interrupt_enable_68k)
-		cpu_set_irq_line(2, 6, HOLD_LINE);
+		cpunum_set_input_line(2, 6, HOLD_LINE);
 }
 
-static WRITE_HANDLER( toypop_68k_irq_trigger_w )
+static WRITE8_HANDLER( toypop_68k_irq_trigger_w )
 {
 	if (interrupt_enable_68k)
-		cpu_set_irq_line(2, 6, HOLD_LINE);
+		cpunum_set_input_line(2, 6, HOLD_LINE);
 }
 
 WRITE16_HANDLER( toypop_m68000_interrupt_enable_w )
@@ -249,62 +249,48 @@ WRITE16_HANDLER( toypop_m68000_interrupt_disable_w )
  *
  *************************************/
 
-static MEMORY_READ_START( readmem_mainCPU_liblrabl )
-    { 0x0000, 0x2fff, MRA_RAM },								/* RAM everywhere else */
-	{ 0x6000, 0x63ff, toypop_sound_sharedram_r },			/* shared RAM with sound CPU */
-	{ 0x6800, 0x683f, namcoio_r },								/* custom I/O */
-	{ 0x7800, 0x7800, watchdog_reset_r },					/* not sure; this is NOT irq enable (game crashes otherwise) */
-	{ 0x8000, 0xffff, MRA_ROM },								/* ROM code */
-MEMORY_END
+static ADDRESS_MAP_START( map_mainCPU_liblrabl, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x2fff) AM_READ(MRA8_RAM)								/* RAM everywhere else */
+    AM_RANGE(0x0000, 0x07ff) AM_WRITE(toypop_videoram_w) AM_BASE(&toypop_videoram)	/* video RAM */
+	AM_RANGE(0x0800, 0x0f7f) AM_WRITE(MWA8_RAM)								/* general RAM, area 1 */
+	AM_RANGE(0x0f80, 0x0fff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram)					/* sprite RAM, area 1 */
+	AM_RANGE(0x1000, 0x177f) AM_WRITE(MWA8_RAM)								/* general RAM, area 2 */
+	AM_RANGE(0x1780, 0x17ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram_2)					/* sprite RAM, area 2 */
+	AM_RANGE(0x1800, 0x1f7f) AM_WRITE(MWA8_RAM)								/* general RAM, area 3 */
+	AM_RANGE(0x1f80, 0x1fff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram_3)					/* sprite RAM, area 3 */
+	AM_RANGE(0x2800, 0x2fff) AM_WRITE(MWA8_RAM) AM_BASE(&toypop_m68000_sharedram)		/* shared RAM with the 68000 CPU */
+    AM_RANGE(0x6000, 0x63ff) AM_READWRITE(toypop_sound_sharedram_r, toypop_sound_sharedram_w)	/* shared RAM with sound CPU */
+    AM_RANGE(0x6800, 0x683f) AM_READWRITE(namcoio_r, namcoio_w)	/* custom I/O */
+	AM_RANGE(0x7000, 0x7000) AM_WRITE(toypop_main_interrupt_enable_w)			/* enable interrupt */
+    AM_RANGE(0x7800, 0x7800) AM_READWRITE(watchdog_reset_r, toypop_main_interrupt_disable_w)	/* not sure; this is NOT irq enable (game crashes otherwise) */ /* disable interrupt */
+	AM_RANGE(0x8000, 0x8000) AM_WRITE(toypop_m68000_clear_w)					/* reset 68000 */
+	AM_RANGE(0x8800, 0x8800) AM_WRITE(toypop_m68000_assert_w)					/* reset 68000 */
+	AM_RANGE(0x9000, 0x9000) AM_WRITE(toypop_sound_clear_w)				/* sound CPU reset */
+	AM_RANGE(0x9800, 0x9800) AM_WRITE(toypop_sound_assert_w)					/* sound CPU reset */
+	AM_RANGE(0xa000, 0xa001) AM_WRITE(toypop_palettebank_w)					/* background image palette */
+    AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* ROM code */
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( readmem_mainCPU_toypop )
-    { 0x0000, 0x2fff, MRA_RAM },								/* RAM everywhere else */
-	{ 0x6000, 0x603f, namcoio_r },								/* custom I/O */
-	{ 0x6800, 0x6bff, toypop_sound_sharedram_r },			/* shared RAM with sound CPU */
-	{ 0x7000, 0x7000, toypop_main_interrupt_enable_r },			/* enable interrupt?? */
-	{ 0x8000, 0xffff, MRA_ROM },							/* ROM code */
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem_mainCPU_liblrabl )
-    { 0x0000, 0x07ff, toypop_videoram_w, &toypop_videoram },	/* video RAM */
-	{ 0x0800, 0x0f7f, MWA_RAM },								/* general RAM, area 1 */
-	{ 0x0f80, 0x0fff, MWA_RAM, &spriteram },					/* sprite RAM, area 1 */
-	{ 0x1000, 0x177f, MWA_RAM },								/* general RAM, area 2 */
-	{ 0x1780, 0x17ff, MWA_RAM, &spriteram_2 },					/* sprite RAM, area 2 */
-	{ 0x1800, 0x1f7f, MWA_RAM },								/* general RAM, area 3 */
-	{ 0x1f80, 0x1fff, MWA_RAM, &spriteram_3 },					/* sprite RAM, area 3 */
-	{ 0x2800, 0x2fff, MWA_RAM, &toypop_m68000_sharedram },		/* shared RAM with the 68000 CPU */
-	{ 0x6000, 0x63ff, toypop_sound_sharedram_w },			/* shared RAM with sound CPU */
-	{ 0x6800, 0x683f, namcoio_w },								/* custom I/O */
-	{ 0x7000, 0x7000, toypop_main_interrupt_enable_w },			/* enable interrupt */
-	{ 0x7800, 0x7800, toypop_main_interrupt_disable_w },		/* disable interrupt */
-	{ 0x8000, 0x8000, toypop_m68000_clear_w },					/* reset 68000 */
-	{ 0x8800, 0x8800, toypop_m68000_assert_w },					/* reset 68000 */
-	{ 0x9000, 0x9000, toypop_sound_clear_w },				/* sound CPU reset */
-	{ 0x9800, 0x9800, toypop_sound_assert_w },					/* sound CPU reset */
-	{ 0xa000, 0xa001, toypop_palettebank_w },					/* background image palette */
-	{ 0x8000, 0xffff, MWA_ROM },							/* ROM code */
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem_mainCPU_toypop )
-    { 0x0000, 0x07ff, toypop_videoram_w, &toypop_videoram },	/* video RAM */
-	{ 0x0800, 0x0f7f, MWA_RAM },								/* general RAM, area 1 */
-	{ 0x0f80, 0x0fff, MWA_RAM, &spriteram },					/* sprite RAM, area 1 */
-	{ 0x1000, 0x177f, MWA_RAM },								/* general RAM, area 2 */
-	{ 0x1780, 0x17ff, MWA_RAM, &spriteram_2 },					/* sprite RAM, area 2 */
-	{ 0x1800, 0x1f7f, MWA_RAM },								/* general RAM, area 3 */
-	{ 0x1f80, 0x1fff, MWA_RAM, &spriteram_3 },					/* sprite RAM, area 3 */
-	{ 0x2800, 0x2fff, MWA_RAM, &toypop_m68000_sharedram },		/* shared RAM with the 68000 CPU */
-	{ 0x6000, 0x603f, namcoio_w },								/* custom I/O */
-	{ 0x6800, 0x6bff, toypop_sound_sharedram_w },			/* shared RAM with sound CPU */
-	{ 0x7000, 0x7000, toypop_main_interrupt_disable_w },		/* disable interrupt */
-	{ 0x8000, 0x8000, toypop_m68000_clear_w },					/* reset 68000 */
-	{ 0x8800, 0x8800, toypop_m68000_assert_w },					/* reset 68000 */
-	{ 0x9000, 0x9000, toypop_sound_clear_w },				/* sound CPU reset */
-	{ 0x9800, 0x9800, toypop_sound_assert_w },					/* sound CPU reset */
-	{ 0xa000, 0xa001, toypop_palettebank_w },				/* background image palette */
-	{ 0x8000, 0xffff, MWA_ROM },								/* ROM code */
-MEMORY_END
+static ADDRESS_MAP_START( map_mainCPU_toypop, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x2fff) AM_READ(MRA8_RAM)								/* RAM everywhere else */
+    AM_RANGE(0x0000, 0x07ff) AM_WRITE(toypop_videoram_w) AM_BASE(&toypop_videoram)	/* video RAM */
+	AM_RANGE(0x0800, 0x0f7f) AM_WRITE(MWA8_RAM)								/* general RAM, area 1 */
+	AM_RANGE(0x0f80, 0x0fff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram)					/* sprite RAM, area 1 */
+	AM_RANGE(0x1000, 0x177f) AM_WRITE(MWA8_RAM)								/* general RAM, area 2 */
+	AM_RANGE(0x1780, 0x17ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram_2)					/* sprite RAM, area 2 */
+	AM_RANGE(0x1800, 0x1f7f) AM_WRITE(MWA8_RAM)								/* general RAM, area 3 */
+	AM_RANGE(0x1f80, 0x1fff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram_3)					/* sprite RAM, area 3 */
+	AM_RANGE(0x2800, 0x2fff) AM_WRITE(MWA8_RAM) AM_BASE(&toypop_m68000_sharedram)		/* shared RAM with the 68000 CPU */
+    AM_RANGE(0x6000, 0x603f) AM_READWRITE(namcoio_r, namcoio_w)	/* custom I/O */
+    AM_RANGE(0x6800, 0x6bff) AM_READWRITE(toypop_sound_sharedram_r, toypop_sound_sharedram_w)	/* shared RAM with sound CPU */
+    AM_RANGE(0x7000, 0x7000) AM_READWRITE(toypop_main_interrupt_enable_r, toypop_main_interrupt_disable_w)	/* enable interrupt?? */ /* disable interrupt */
+	AM_RANGE(0x8000, 0x8000) AM_WRITE(toypop_m68000_clear_w)					/* reset 68000 */
+	AM_RANGE(0x8800, 0x8800) AM_WRITE(toypop_m68000_assert_w)					/* reset 68000 */
+	AM_RANGE(0x9000, 0x9000) AM_WRITE(toypop_sound_clear_w)				/* sound CPU reset */
+	AM_RANGE(0x9800, 0x9800) AM_WRITE(toypop_sound_assert_w)					/* sound CPU reset */
+	AM_RANGE(0xa000, 0xa001) AM_WRITE(toypop_palettebank_w)				/* background image palette */
+    AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* ROM code */
+ADDRESS_MAP_END
 
 
 /*************************************
@@ -313,18 +299,13 @@ MEMORY_END
  *
  *************************************/
 
-static MEMORY_READ_START( readmem_soundCPU )
-    { 0x0000, 0x03ff, toypop_sound_sharedram_r },
-	{ 0xe000, 0xffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem_soundCPU )
-    { 0x0000, 0x03ff, toypop_sound_sharedram_w, &namco_soundregs },	/* shared RAM with the main CPU + sound registers */
-	{ 0x2000, 0x2000, toypop_sound_interrupt_disable_w },	/* ??? toypop doesn't write here */
-	{ 0x4000, 0x4000, toypop_sound_interrupt_enable_acknowledge_w },
-	{ 0x6000, 0x6000, watchdog_reset_w },
-	{ 0xe000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( map_soundCPU, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x03ff) AM_READWRITE(toypop_sound_sharedram_r, toypop_sound_sharedram_w) AM_BASE(&namco_soundregs)	/* shared RAM with the main CPU + sound registers */
+	AM_RANGE(0x2000, 0x2000) AM_WRITE(toypop_sound_interrupt_disable_w)	/* ??? toypop doesn't write here */
+	AM_RANGE(0x4000, 0x4000) AM_WRITE(toypop_sound_interrupt_enable_acknowledge_w)
+	AM_RANGE(0x6000, 0x6000) AM_WRITE(watchdog_reset_w)
+    AM_RANGE(0xe000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
 
 
@@ -334,24 +315,16 @@ MEMORY_END
  *
  *************************************/
 
-static MEMORY_READ16_START( readmem_68k )
-    { 0x000000, 0x007fff, MRA16_ROM },				/* ROM code */
-	{ 0x080000, 0x0bffff, MRA16_RAM },				/* RAM */
-	{ 0x100000, 0x100fff, toypop_m68000_sharedram_r },	/* shared RAM with the main CPU */
-	{ 0x180000, 0x187fff, toypop_merged_background_r },	/* RAM merged with the background image */
-	{ 0x190000, 0x1dffff, MRA16_RAM },				/* RAM containing the background image */
-MEMORY_END
-
-static MEMORY_WRITE16_START( writemem_68k )
-    { 0x000000, 0x007fff, MWA16_ROM },						/* ROM code */
-	{ 0x080000, 0x0bffff, MWA16_RAM },						/* RAM */
-	{ 0x100000, 0x100fff, toypop_m68000_sharedram_w },		/* shared RAM with the main CPU */
-	{ 0x180000, 0x187fff, toypop_merged_background_w },		/* RAM that has to be merged with the background image */
-	{ 0x18fffc, 0x18ffff, toypop_flipscreen_w },			/* flip mode */
-	{ 0x190000, 0x1dffff, MWA16_RAM, &toypop_bg_image },			/* RAM containing the background image */
-	{ 0x300000, 0x300001, toypop_m68000_interrupt_enable_w },	/* interrupt enable */
-	{ 0x380000, 0x380001, toypop_m68000_interrupt_disable_w },		/* interrupt disable */
-MEMORY_END
+static ADDRESS_MAP_START( map_68k, ADDRESS_SPACE_PROGRAM, 16 )
+    AM_RANGE(0x000000, 0x007fff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* ROM code */
+    AM_RANGE(0x080000, 0x0bffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* RAM */
+    AM_RANGE(0x100000, 0x100fff) AM_READWRITE(toypop_m68000_sharedram_r, toypop_m68000_sharedram_w)	/* shared RAM with the main CPU */
+    AM_RANGE(0x180000, 0x187fff) AM_READWRITE(toypop_merged_background_r, toypop_merged_background_w)	/* RAM merged with the background image */ /* RAM that has to be merged with the background image */
+	AM_RANGE(0x18fffc, 0x18ffff) AM_WRITE(toypop_flipscreen_w)			/* flip mode */
+    AM_RANGE(0x190000, 0x1dffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&toypop_bg_image)	/* RAM containing the background image */
+	AM_RANGE(0x300000, 0x300001) AM_WRITE(toypop_m68000_interrupt_enable_w)	/* interrupt enable */
+	AM_RANGE(0x380000, 0x380001) AM_WRITE(toypop_m68000_interrupt_disable_w)		/* interrupt disable */
+ADDRESS_MAP_END
 
 
 
@@ -572,16 +545,16 @@ static MACHINE_DRIVER_START( liblrabl )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("main", M6809, 1536000)	/* 1.536 MHz (measured on Libble Rabble board) */
-	MDRV_CPU_MEMORY(readmem_mainCPU_liblrabl,writemem_mainCPU_liblrabl)
+	MDRV_CPU_PROGRAM_MAP(map_mainCPU_liblrabl, 0)
 	MDRV_CPU_VBLANK_INT(toypop_main_interrupt,1)
 
 	MDRV_CPU_ADD(M6809, 1536000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 1.536 MHz (measured on Libble Rabble board) */
-	MDRV_CPU_MEMORY(readmem_soundCPU,writemem_soundCPU)
+	MDRV_CPU_PROGRAM_MAP(map_soundCPU, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_assert,1)
 
 	MDRV_CPU_ADD(M68000, 6144000)	/* 6.144 MHz (measured on Libble Rabble board) */
-	MDRV_CPU_MEMORY(readmem_68k,writemem_68k)
+	MDRV_CPU_PROGRAM_MAP(map_68k, 0)
 	MDRV_CPU_VBLANK_INT(toypop_m68000_interrupt,1)
 
 	MDRV_FRAMES_PER_SECOND(60.606060)
@@ -611,7 +584,7 @@ static MACHINE_DRIVER_START( toypop )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(liblrabl)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(readmem_mainCPU_toypop,writemem_mainCPU_toypop)
+	MDRV_CPU_PROGRAM_MAP(map_mainCPU_toypop, 0)
 MACHINE_DRIVER_END
 
 

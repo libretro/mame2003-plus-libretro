@@ -7,6 +7,7 @@ Driver by Manuel Abadia <manu@teleline.es>
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "cpu/m6809/m6809.h"
 #include "vidhrdw/generic.h"
 
@@ -22,61 +23,88 @@ extern unsigned char *ddrible_fg_videoram;
 extern unsigned char *ddrible_bg_videoram;
 
 /* video hardware memory handlers */
-WRITE_HANDLER( ddrible_fg_videoram_w );
-WRITE_HANDLER( ddrible_bg_videoram_w );
+WRITE8_HANDLER( ddrible_fg_videoram_w );
+WRITE8_HANDLER( ddrible_bg_videoram_w );
 
 /* video hardware functions */
 PALETTE_INIT( ddrible );
 VIDEO_START( ddrible );
 VIDEO_UPDATE( ddrible );
-WRITE_HANDLER( K005885_0_w );
-WRITE_HANDLER( K005885_1_w );
+WRITE8_HANDLER( K005885_0_w );
+WRITE8_HANDLER( K005885_1_w );
 
 
 static INTERRUPT_GEN( ddrible_interrupt_0 )
 {
 	if (ddrible_int_enable_0)
-		cpu_set_irq_line(0, M6809_FIRQ_LINE, HOLD_LINE);
+		cpunum_set_input_line(0, M6809_FIRQ_LINE, HOLD_LINE);
 }
 
 static INTERRUPT_GEN( ddrible_interrupt_1 )
 {
 	if (ddrible_int_enable_1)
-		cpu_set_irq_line(1, M6809_FIRQ_LINE, HOLD_LINE);
+		cpunum_set_input_line(1, M6809_FIRQ_LINE, HOLD_LINE);
 }
 
 
-static WRITE_HANDLER( ddrible_bankswitch_w )
+static int ddrible_vlm_ctrl = -1;
+
+static void ddrible_set_vlm_rom_and_filters(int data)
 {
-	int bankaddress;
-	unsigned char *RAM = memory_region(REGION_CPU1);
+	unsigned char *SPEECH_ROM = memory_region(REGION_SOUND1);
+	VLM5030_set_rom(&SPEECH_ROM[data & 0x08 ? 0x10000 : 0]);
+	set_RC_filter(2,1000,2200,1000,data & 0x04 ? 150000 : 0); /* YM2203-SSG-C */
+	set_RC_filter(1,1000,2200,1000,data & 0x02 ? 150000 : 0); /* YM2203-SSG-B */
+	set_RC_filter(0,1000,2200,1000,data & 0x01 ? 150000 : 0); /* YM2203-SSG-A */
+}
 
-	bankaddress = 0x10000 + (data & 0x0f)*0x2000;
-	cpu_setbank(1,&RAM[bankaddress]);
+static void ddrible_postload(void)
+{
+	if (ddrible_vlm_ctrl >= 0)
+		ddrible_set_vlm_rom_and_filters(ddrible_vlm_ctrl);
+}
+
+void ddrible_driver_register_state(void)
+{
+	ddrible_vlm_ctrl = -1;
+	state_save_register_int("ddrible", 0, "int_enable_0", &ddrible_int_enable_0);
+	state_save_register_int("ddrible", 0, "int_enable_1", &ddrible_int_enable_1);
+	state_save_register_int("ddrible", 0, "vlm_ctrl", &ddrible_vlm_ctrl);
+	state_save_register_func_postload(ddrible_postload);
+}
+
+static WRITE8_HANDLER( ddrible_bankswitch_w )
+{
+	memory_set_bank(1, data & 0x0f);
+}
+
+static MACHINE_INIT( ddrible )
+{
+	memory_configure_bank(1, 0, (memory_region_length(REGION_CPU1) - 0x10000) / 0x2000, memory_region(REGION_CPU1) + 0x10000, 0x2000);
 }
 
 
-static READ_HANDLER( ddrible_sharedram_r )
+static READ8_HANDLER( ddrible_sharedram_r )
 {
 	return ddrible_sharedram[offset];
 }
 
-static WRITE_HANDLER( ddrible_sharedram_w )
+static WRITE8_HANDLER( ddrible_sharedram_w )
 {
 	ddrible_sharedram[offset] = data;
 }
 
-static READ_HANDLER( ddrible_snd_sharedram_r )
+static READ8_HANDLER( ddrible_snd_sharedram_r )
 {
 	return ddrible_snd_sharedram[offset];
 }
 
-static WRITE_HANDLER( ddrible_snd_sharedram_w )
+static WRITE8_HANDLER( ddrible_snd_sharedram_w )
 {
 	ddrible_snd_sharedram[offset] = data;
 }
 
-static WRITE_HANDLER( ddrible_coin_counter_w )
+static WRITE8_HANDLER( ddrible_coin_counter_w )
 {
 	/* b4-b7: unused */
 	/* b2-b3: unknown */
@@ -86,14 +114,14 @@ static WRITE_HANDLER( ddrible_coin_counter_w )
 	coin_counter_w(1,(data >> 1) & 0x01);
 }
 
-static READ_HANDLER( ddrible_vlm5030_busy_r )
+static READ8_HANDLER( ddrible_vlm5030_busy_r )
 {
 	return mame_rand_int(); /* patch */
 	if (VLM5030_BSY()) return 1;
 	else return 0;
 }
 
-static WRITE_HANDLER( ddrible_vlm5030_ctrl_w )
+static WRITE8_HANDLER( ddrible_vlm5030_ctrl_w )
 {
 	unsigned char *SPEECH_ROM = memory_region(REGION_SOUND1);
 	/* b7 : vlm data bus OE   */
@@ -104,6 +132,7 @@ static WRITE_HANDLER( ddrible_vlm5030_ctrl_w )
 	VLM5030_RST( data & 0x40 ? 1 : 0 );
 	VLM5030_ST(  data & 0x20 ? 1 : 0 );
 	VLM5030_VCU( data & 0x10 ? 1 : 0 );
+	ddrible_vlm_ctrl = data;
 	VLM5030_set_rom(&SPEECH_ROM[data & 0x08 ? 0x10000 : 0]);
 	/* b2 : SSG-C rc filter enable */
 	/* b1 : SSG-B rc filter enable */
@@ -114,63 +143,46 @@ static WRITE_HANDLER( ddrible_vlm5030_ctrl_w )
 }
 
 
-static MEMORY_READ_START( readmem_cpu0 )
-	{ 0x1800, 0x187f, MRA_RAM },			/* palette */
-	{ 0x2000, 0x3fff, MRA_RAM },			/* Video RAM 1 + Object RAM 1 */
-	{ 0x4000, 0x5fff, MRA_RAM },			/* shared RAM with CPU #1 */
-	{ 0x6000, 0x7fff, MRA_RAM },			/* Video RAM 2 + Object RAM 2 */
-	{ 0x8000, 0x9fff, MRA_BANK1 },			/* banked ROM */
-	{ 0xa000, 0xffff, MRA_ROM },			/* ROM */
-MEMORY_END
+static ADDRESS_MAP_START( map_cpu0, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0004) AM_WRITE(K005885_0_w)								/* video registers (005885 #1) */
+	AM_RANGE(0x0800, 0x0804) AM_WRITE(K005885_1_w)								/* video registers (005885 #2) */
+	AM_RANGE(0x1800, 0x187f) AM_READWRITE(MRA8_RAM, paletteram_xBBBBBGGGGGRRRRR_swap_w) AM_BASE(&paletteram)	/* palette */ /* seems wrong, MSB is used as well */
+	AM_RANGE(0x2000, 0x3fff) AM_READ(MRA8_RAM)			/* Video RAM 1 + Object RAM 1 */
+	AM_RANGE(0x2000, 0x2fff) AM_WRITE(ddrible_fg_videoram_w) AM_BASE(&ddrible_fg_videoram)/* Video RAM 1 */
+	AM_RANGE(0x3000, 0x3fff) AM_WRITE(MWA8_RAM) AM_BASE(&ddrible_spriteram_1)				/* Object RAM 1 */
+	AM_RANGE(0x4000, 0x5fff) AM_RAM AM_BASE(&ddrible_sharedram)	/* shared RAM with CPU #1 */
+	AM_RANGE(0x6000, 0x7fff) AM_READ(MRA8_RAM)			/* Video RAM 2 + Object RAM 2 */
+	AM_RANGE(0x6000, 0x6fff) AM_WRITE(ddrible_bg_videoram_w) AM_BASE(&ddrible_bg_videoram)/* Video RAM 2 */
+	AM_RANGE(0x7000, 0x7fff) AM_WRITE(MWA8_RAM) AM_BASE(&ddrible_spriteram_2)				/* Object RAM 2 + Work RAM */
+	AM_RANGE(0x8000, 0x9fff) AM_READ(MRA8_BANK1)			/* banked ROM */
+	AM_RANGE(0x8000, 0x8000) AM_WRITE(ddrible_bankswitch_w)						/* bankswitch control */
+	AM_RANGE(0x8000, 0xffff) AM_WRITE(MWA8_ROM)									/* ROM */
+	AM_RANGE(0xa000, 0xffff) AM_READ(MRA8_ROM)			/* ROM */
+	AM_RANGE(0x0005, 0x07ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x0805, 0x17ff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
+static ADDRESS_MAP_START( map_cpu1, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(ddrible_sharedram_r, ddrible_sharedram_w)	/* shared RAM with CPU #0 */
+	AM_RANGE(0x2000, 0x27ff) AM_READWRITE(ddrible_snd_sharedram_r, ddrible_snd_sharedram_w)	/* shared RAM with CPU #2 */
+	AM_RANGE(0x2800, 0x2800) AM_READ(input_port_3_r)				/* DSW #1 */
+	AM_RANGE(0x2801, 0x2801) AM_READ(input_port_0_r)				/* player 1 inputs */
+	AM_RANGE(0x2802, 0x2802) AM_READ(input_port_1_r)				/* player 2 inputs */
+	AM_RANGE(0x2803, 0x2803) AM_READ(input_port_2_r)				/* coinsw & start */
+	AM_RANGE(0x2c00, 0x2c00) AM_READ(input_port_4_r)				/* DSW #2 */
+	AM_RANGE(0x3000, 0x3000) AM_READ(input_port_5_r)				/* DSW #3 */
+	AM_RANGE(0x3400, 0x3400) AM_WRITE(ddrible_coin_counter_w)		/* coin counters */
+	AM_RANGE(0x3c00, 0x3c00) AM_WRITE(watchdog_reset_w)			/* watchdog reset */
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* ROM */
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem_cpu0 )
-	{ 0x0000, 0x0004, K005885_0_w },								/* video registers (005885 #1) */
-	{ 0x0800, 0x0804, K005885_1_w },								/* video registers (005885 #2) */
-	{ 0x1800, 0x187f, paletteram_xBBBBBGGGGGRRRRR_swap_w, &paletteram },/* seems wrong, MSB is used as well */
-	{ 0x2000, 0x2fff, ddrible_fg_videoram_w, &ddrible_fg_videoram },/* Video RAM 1 */
-	{ 0x3000, 0x3fff, MWA_RAM, &ddrible_spriteram_1 },				/* Object RAM 1 */
-	{ 0x4000, 0x5fff, MWA_RAM, &ddrible_sharedram },				/* shared RAM with CPU #1 */
-	{ 0x6000, 0x6fff, ddrible_bg_videoram_w, &ddrible_bg_videoram },/* Video RAM 2 */
-	{ 0x7000, 0x7fff, MWA_RAM, &ddrible_spriteram_2 },				/* Object RAM 2 + Work RAM */
-	{ 0x8000, 0x8000, ddrible_bankswitch_w },						/* bankswitch control */
-	{ 0x8000, 0xffff, MWA_ROM },									/* ROM */
-MEMORY_END
-
-static MEMORY_READ_START( readmem_cpu1 )
-	{ 0x0000, 0x1fff, ddrible_sharedram_r },		/* shared RAM with CPU #0 */
-	{ 0x2000, 0x27ff, ddrible_snd_sharedram_r },	/* shared RAM with CPU #2 */
-	{ 0x2800, 0x2800, input_port_3_r },				/* DSW #1 */
-	{ 0x2801, 0x2801, input_port_0_r },				/* player 1 inputs */
-	{ 0x2802, 0x2802, input_port_1_r },				/* player 2 inputs */
-	{ 0x2803, 0x2803, input_port_2_r },				/* coinsw & start */
-	{ 0x2c00, 0x2c00, input_port_4_r },				/* DSW #2 */
-	{ 0x3000, 0x3000, input_port_5_r },				/* DSW #3 */
-	{ 0x8000, 0xffff, MRA_ROM },					/* ROM */
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem_cpu1 )
-	{ 0x0000, 0x1fff, ddrible_sharedram_w },		/* shared RAM with CPU #0 */
-	{ 0x2000, 0x27ff, ddrible_snd_sharedram_w },	/* shared RAM with CPU #2 */
-	{ 0x3400, 0x3400, ddrible_coin_counter_w },		/* coin counters */
-	{ 0x3c00, 0x3c00, watchdog_reset_w },			/* watchdog reset */
-	{ 0x8000, 0xffff, MWA_ROM },					/* ROM */
-MEMORY_END
-
-static MEMORY_READ_START( readmem_cpu2 )
-	{ 0x0000, 0x07ff, MRA_RAM },					/* shared RAM with CPU #1 */
-	{ 0x1000, 0x1000, YM2203_status_port_0_r },		/* YM2203 */
-	{ 0x1001, 0x1001, YM2203_read_port_0_r },		/* YM2203 */
-	{ 0x8000, 0xffff, MRA_ROM },					/* ROM */
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem_cpu2 )
-	{ 0x0000, 0x07ff, MWA_RAM, &ddrible_snd_sharedram  },	/* shared RAM with CPU #1 */
-	{ 0x1000, 0x1000, YM2203_control_port_0_w },			/* YM2203 */
-	{ 0x1001, 0x1001, YM2203_write_port_0_w },				/* YM2203 */
-	{ 0x3000, 0x3000, VLM5030_data_w },						/* Speech data */
-	{ 0x8000, 0xffff, MWA_ROM },							/* ROM */
-MEMORY_END
+static ADDRESS_MAP_START( map_cpu2, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x07ff) AM_RAM AM_BASE(&ddrible_snd_sharedram)	/* shared RAM with CPU #1 */
+	AM_RANGE(0x1000, 0x1000) AM_READWRITE(YM2203_status_port_0_r, YM2203_control_port_0_w)	/* YM2203 */
+	AM_RANGE(0x1001, 0x1001) AM_READWRITE(YM2203_read_port_0_r, YM2203_write_port_0_w)	/* YM2203 */
+	AM_RANGE(0x3000, 0x3000) AM_WRITE(VLM5030_data_w)						/* Speech data */
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* ROM */
+ADDRESS_MAP_END
 
 INPUT_PORTS_START( ddribble )
 	PORT_START	/* PLAYER 1 INPUTS */
@@ -339,16 +351,17 @@ static MACHINE_DRIVER_START( ddribble )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6809,	1536000)	/* 18432000/12 MHz? */
-	MDRV_CPU_MEMORY(readmem_cpu0,writemem_cpu0)
+	MDRV_CPU_PROGRAM_MAP(map_cpu0, 0)
 	MDRV_CPU_VBLANK_INT(ddrible_interrupt_0,1)
 
 	MDRV_CPU_ADD(M6809,	1536000)	/* 18432000/12 MHz? */
-	MDRV_CPU_MEMORY(readmem_cpu1,writemem_cpu1)
+	MDRV_CPU_PROGRAM_MAP(map_cpu1, 0)
 	MDRV_CPU_VBLANK_INT(ddrible_interrupt_1,1)
 
 	MDRV_CPU_ADD(M6809,	1536000)	/* 18432000/12 MHz? */
-	MDRV_CPU_MEMORY(readmem_cpu2,writemem_cpu2)
+	MDRV_CPU_PROGRAM_MAP(map_cpu2, 0)
 
+	MDRV_MACHINE_INIT(ddrible)
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
 	MDRV_INTERLEAVE(100)	/* we need heavy synch */

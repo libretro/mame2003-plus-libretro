@@ -51,6 +51,7 @@ Hardcoded Values:
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "seta.h"
 
 
@@ -219,6 +220,12 @@ int seta_sh_start( const struct MachineSound *msound )
 	}
 	stream = stream_init_multi(2,name,vol,rate,0,seta_sh_update);
 
+	state_save_register_int  ("x1_010", 0, "sound_enable", &sound_enable);
+	state_save_register_UINT8("x1_010", 0, "reg", x1_010_reg, sizeof(x1_010_reg));
+	state_save_register_UINT8("x1_010", 0, "hi_word_buf", HI_WORD_BUF, sizeof(HI_WORD_BUF));
+	state_save_register_UINT32("x1_010", 0, "smp_offset", smp_offset, SETA_NUM_CHANNELS);
+	state_save_register_UINT32("x1_010", 0, "env_offset", env_offset, SETA_NUM_CHANNELS);
+
 	return 0;
 }
 
@@ -238,7 +245,7 @@ void seta_sound_enable_w(int data)
 /* Use these for 8 bit CPUs */
 
 
-READ_HANDLER( seta_sound_r )
+READ8_HANDLER( seta_sound_r )
 {
 	offset ^= address;
 	return x1_010_reg[offset];
@@ -247,7 +254,7 @@ READ_HANDLER( seta_sound_r )
 
 
 
-WRITE_HANDLER( seta_sound_w )
+WRITE8_HANDLER( seta_sound_w )
 {
 	int channel, reg;
 	offset ^= address;

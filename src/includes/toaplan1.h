@@ -16,8 +16,8 @@ WRITE16_HANDLER( demonwld_dsp_ctrl_w );
 READ16_HANDLER ( demonwld_BIO_r );
 READ16_HANDLER ( samesame_port_6_word_r );
 
-WRITE_HANDLER( rallybik_coin_w );
-WRITE_HANDLER( toaplan1_coin_w );
+WRITE8_HANDLER( rallybik_coin_w );
+WRITE8_HANDLER( toaplan1_coin_w );
 WRITE16_HANDLER( samesame_coin_w );
 
 MACHINE_INIT( toaplan1 );

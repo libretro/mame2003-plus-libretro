@@ -9,6 +9,7 @@ program types
 */
 
 #include "driver.h"
+#include "state.h"
 #include "tait8741.h"
 
 #define __log__ 0
@@ -32,7 +33,7 @@ typedef struct TAITO8741_status{
 	unsigned char pending4a;
 	int serial_out;
 	int coins;
-	mem_read_handler portHandler;
+	read8_handler portHandler;
 }I8741;
 
 static const struct TAITO8741interface *intf;
@@ -253,6 +254,20 @@ int TAITO8741_start(const struct TAITO8741interface *taito8741intf)
 		taito8741[i].portHandler = intf->portHandler_r[i];
 		taito8741[i].mode        = intf->mode[i];
 		TAITO8741_reset(i);
+
+		state_save_register_UINT8("taito8741", i, "toData", &taito8741[i].toData, 1);
+		state_save_register_UINT8("taito8741", i, "fromData", &taito8741[i].fromData, 1);
+		state_save_register_UINT8("taito8741", i, "fromCmd", &taito8741[i].fromCmd, 1);
+		state_save_register_UINT8("taito8741", i, "status", &taito8741[i].status, 1);
+		state_save_register_UINT8("taito8741", i, "mode", &taito8741[i].mode, 1);
+		state_save_register_UINT8("taito8741", i, "phase", &taito8741[i].phase, 1);
+		state_save_register_UINT8("taito8741", i, "txd", taito8741[i].txd, 8);
+		state_save_register_UINT8("taito8741", i, "rxd", taito8741[i].rxd, 8);
+		state_save_register_UINT8("taito8741", i, "parallelselect", &taito8741[i].parallelselect, 1);
+		state_save_register_UINT8("taito8741", i, "txpoint", &taito8741[i].txpoint, 1);
+		state_save_register_UINT8("taito8741", i, "pending4a", &taito8741[i].pending4a, 1);
+		state_save_register_int("taito8741", i, "serial_out", &taito8741[i].serial_out);
+		state_save_register_int("taito8741", i, "coins", &taito8741[i].coins);
 	}
 	return 0;
 }
@@ -316,44 +331,44 @@ static void I8741_command_w(int num, int data)
 }
 
 /* Write port handler */
-WRITE_HANDLER( TAITO8741_0_w )
+WRITE8_HANDLER( TAITO8741_0_w )
 {
 	if(offset&1) I8741_command_w(0,data);
 	else         I8741_data_w(0,data);
 }
-WRITE_HANDLER( TAITO8741_1_w )
+WRITE8_HANDLER( TAITO8741_1_w )
 {
 	if(offset&1) I8741_command_w(1,data);
 	else         I8741_data_w(1,data);
 }
-WRITE_HANDLER( TAITO8741_2_w )
+WRITE8_HANDLER( TAITO8741_2_w )
 {
 	if(offset&1) I8741_command_w(2,data);
 	else         I8741_data_w(2,data);
 }
-WRITE_HANDLER( TAITO8741_3_w )
+WRITE8_HANDLER( TAITO8741_3_w )
 {
 	if(offset&1) I8741_command_w(3,data);
 	else         I8741_data_w(3,data);
 }
 
 /* Read port handler */
-READ_HANDLER( TAITO8741_0_r )
+READ8_HANDLER( TAITO8741_0_r )
 {
 	if(offset&1) return I8741_status_r(0);
 	return I8741_data_r(0);
 }
-READ_HANDLER( TAITO8741_1_r )
+READ8_HANDLER( TAITO8741_1_r )
 {
 	if(offset&1) return I8741_status_r(1);
 	return I8741_data_r(1);
 }
-READ_HANDLER( TAITO8741_2_r )
+READ8_HANDLER( TAITO8741_2_r )
 {
 	if(offset&1) return I8741_status_r(2);
 	return I8741_data_r(2);
 }
-READ_HANDLER( TAITO8741_3_r )
+READ8_HANDLER( TAITO8741_3_r )
 {
 	if(offset&1) return I8741_status_r(3);
 	return I8741_data_r(3);
@@ -383,7 +398,7 @@ typedef struct josvolly_8741_struct {
 
 	UINT8 rst;
 
-	mem_read_handler initReadPort;
+	read8_handler initReadPort;
 }JV8741;
 
 static JV8741 i8741[4];
@@ -412,6 +427,17 @@ void josvolly_8741_reset(void)
 	i8741[1].initReadPort = input_port_4_r;  /* DSW2 */
 	i8741[2].initReadPort = input_port_3_r;  /* DUMMY */
 	i8741[3].initReadPort = input_port_4_r;  /* DUMMY */
+
+	state_save_register_int("josvolly_8741", 0, "nmi_enable", &josvolly_nmi_enable);
+	for(i=0;i<4;i++)
+	{
+		state_save_register_UINT8("josvolly_8741", i, "cmd", &i8741[i].cmd, 1);
+		state_save_register_UINT8("josvolly_8741", i, "sts", &i8741[i].sts, 1);
+		state_save_register_UINT8("josvolly_8741", i, "txd", &i8741[i].txd, 1);
+		state_save_register_UINT8("josvolly_8741", i, "outport", &i8741[i].outport, 1);
+		state_save_register_UINT8("josvolly_8741", i, "rxd", &i8741[i].rxd, 1);
+		state_save_register_UINT8("josvolly_8741", i, "rst", &i8741[i].rst, 1);
+	}
 }
 
 /* transmit data finish callback */
@@ -495,7 +521,7 @@ if(log)
 		{
 			if(josvolly_nmi_enable)
 			{
-				cpu_set_irq_line(1, IRQ_LINE_NMI, PULSE_LINE);
+				cpunum_set_input_line(1, INPUT_LINE_NMI, PULSE_LINE);
 				josvolly_nmi_enable = 0;
 			}
 		}
@@ -533,7 +559,7 @@ if(log)
 	return ret;
 }
 
-WRITE_HANDLER( josvolly_8741_0_w ){ josvolly_8741_w(0,offset,data,1); }
-READ_HANDLER( josvolly_8741_0_r ) { return josvolly_8741_r(0,offset,1); }
-WRITE_HANDLER( josvolly_8741_1_w ) { josvolly_8741_w(1,offset,data,1); }
-READ_HANDLER( josvolly_8741_1_r ) { return josvolly_8741_r(1,offset,1); }
+WRITE8_HANDLER( josvolly_8741_0_w ){ josvolly_8741_w(0,offset,data,1); }
+READ8_HANDLER( josvolly_8741_0_r ) { return josvolly_8741_r(0,offset,1); }
+WRITE8_HANDLER( josvolly_8741_1_w ) { josvolly_8741_w(1,offset,data,1); }
+READ8_HANDLER( josvolly_8741_1_r ) { return josvolly_8741_r(1,offset,1); }

@@ -75,7 +75,7 @@ VIDEO_START( crzrally )
 	return 0;
 }
 
-WRITE_HANDLER( holeland_videoram_w )
+WRITE8_HANDLER( holeland_videoram_w )
 {
 	if( videoram[offset]!=data )
 	{
@@ -84,7 +84,7 @@ WRITE_HANDLER( holeland_videoram_w )
 	}
 }
 
-WRITE_HANDLER( holeland_colorram_w )
+WRITE8_HANDLER( holeland_colorram_w )
 {
 	if( colorram[offset]!=data )
 	{
@@ -93,7 +93,7 @@ WRITE_HANDLER( holeland_colorram_w )
 	}
 }
 
-WRITE_HANDLER( holeland_pal_offs_w )
+WRITE8_HANDLER( holeland_pal_offs_w )
 {
 	static int po[2];
 	if ((data & 1) != po[offset])
@@ -104,12 +104,12 @@ WRITE_HANDLER( holeland_pal_offs_w )
 	}
 }
 
-WRITE_HANDLER( holeland_scroll_w )
+WRITE8_HANDLER( holeland_scroll_w )
 {
 	tilemap_set_scrollx(bg_tilemap, 0, data);
 }
 
-WRITE_HANDLER( holeland_flipscreen_w )
+WRITE8_HANDLER( holeland_flipscreen_w )
 {
 	if (offset) flip_screen_y_set(data);
 	else        flip_screen_x_set(data);

@@ -1,4 +1,5 @@
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 
@@ -11,59 +12,59 @@ static struct tilemap *bg_tilemap,*tx_tilemap;
 static int bg_select, tx_color_mode, bg_disable, bg_color_bank;
 
 unsigned char *digdug_sharedram;
-READ_HANDLER( digdug_sharedram0_r );
-WRITE_HANDLER( digdug_sharedram0_w );
-READ_HANDLER( digdug_sharedram1_r );
-WRITE_HANDLER( digdug_sharedram1_w );
-READ_HANDLER( digdug_sharedram2_r );
-WRITE_HANDLER( digdug_sharedram2_w );
-READ_HANDLER( digdug_sharedram3_r );
-WRITE_HANDLER( digdug_sharedram3_w );
+READ8_HANDLER( digdug_sharedram0_r );
+WRITE8_HANDLER( digdug_sharedram0_w );
+READ8_HANDLER( digdug_sharedram1_r );
+WRITE8_HANDLER( digdug_sharedram1_w );
+READ8_HANDLER( digdug_sharedram2_r );
+WRITE8_HANDLER( digdug_sharedram2_w );
+READ8_HANDLER( digdug_sharedram3_r );
+WRITE8_HANDLER( digdug_sharedram3_w );
 
-READ_HANDLER( digdug_sharedram0_r )
+READ8_HANDLER( digdug_sharedram0_r )
 {
 	return digdug_sharedram[offset];
 }
 
 
-WRITE_HANDLER( digdug_sharedram0_w )
+WRITE8_HANDLER( digdug_sharedram0_w )
 {
 
 	digdug_sharedram[offset] = data;
 }
 
 
-READ_HANDLER( digdug_sharedram1_r )
+READ8_HANDLER( digdug_sharedram1_r )
 {
 	return digdug_objram[offset];
 }
 
 
-WRITE_HANDLER( digdug_sharedram1_w )
+WRITE8_HANDLER( digdug_sharedram1_w )
 {
 
 	digdug_objram[offset] = data;
 }
 
-READ_HANDLER( digdug_sharedram2_r )
+READ8_HANDLER( digdug_sharedram2_r )
 {
 	return digdug_posram[offset];
 }
 
 
-WRITE_HANDLER( digdug_sharedram2_w )
+WRITE8_HANDLER( digdug_sharedram2_w )
 {
 
 	digdug_posram[offset] = data;
 }
 
-READ_HANDLER( digdug_sharedram3_r )
+READ8_HANDLER( digdug_sharedram3_r )
 {
 	return digdug_flpram[offset];
 }
 
 
-WRITE_HANDLER( digdug_sharedram3_w )
+WRITE8_HANDLER( digdug_sharedram3_w )
 {
 
 	digdug_flpram[offset] = data;
@@ -219,6 +220,11 @@ VIDEO_START( digdug )
 	spriteram_2 = digdug_posram + 0x380;
 	spriteram_3 = digdug_flpram + 0x380;
 
+	state_save_register_int("digdug_vid", 0, "bg_select", &bg_select);
+	state_save_register_int("digdug_vid", 0, "tx_color_mode", &tx_color_mode);
+	state_save_register_int("digdug_vid", 0, "bg_disable", &bg_disable);
+	state_save_register_int("digdug_vid", 0, "bg_color_bank", &bg_color_bank);
+
 	return 0;
 }
 
@@ -230,12 +236,12 @@ VIDEO_START( digdug )
 
 ***************************************************************************/
 
-READ_HANDLER( digdug_videoram_r )
+READ8_HANDLER( digdug_videoram_r )
 {
 	return digdug_videoram[offset];
 }
 
-WRITE_HANDLER( digdug_videoram_w )
+WRITE8_HANDLER( digdug_videoram_w )
 {
 	if (digdug_videoram[offset] != data)
 	{
@@ -244,7 +250,7 @@ WRITE_HANDLER( digdug_videoram_w )
 	}
 }
 
-WRITE_HANDLER( digdug_PORT_w )
+WRITE8_HANDLER( digdug_PORT_w )
 {
 	switch (offset)
 	{

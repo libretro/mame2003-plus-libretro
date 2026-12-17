@@ -95,6 +95,7 @@ static void get_tile_info1(int tile_index)
 
 VIDEO_START( labyrunr )
 {
+	K007121_register_state();
 	layer0 = tilemap_create(get_tile_info0,tilemap_scan_rows,TILEMAP_OPAQUE,8,8,32,32);
 	layer1 = tilemap_create(get_tile_info1,tilemap_scan_rows,TILEMAP_OPAQUE,8,8,32,32);
 
@@ -119,7 +120,7 @@ VIDEO_START( labyrunr )
 
 ***************************************************************************/
 
-WRITE_HANDLER( labyrunr_vram1_w )
+WRITE8_HANDLER( labyrunr_vram1_w )
 {
 	if (labyrunr_videoram1[offset] != data)
 	{
@@ -128,7 +129,7 @@ WRITE_HANDLER( labyrunr_vram1_w )
 	}
 }
 
-WRITE_HANDLER( labyrunr_vram2_w )
+WRITE8_HANDLER( labyrunr_vram2_w )
 {
 	if (labyrunr_videoram2[offset] != data)
 	{

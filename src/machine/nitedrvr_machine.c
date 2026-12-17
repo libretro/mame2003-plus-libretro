@@ -5,6 +5,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "nitedrvr.h"
 
@@ -18,11 +19,26 @@ static int nitedrvr_steering_val = 0x00;
 static int nitedrvr_crash_en = 0x00;
 static int nitedrvr_crash_data = 0x0f;
 static int nitedrvr_crash_data_en = 0x00;	/* IC D8*/
+static int nitedrvr_last_steering = 0;
+static int nitedrvr_ac_line = 0x00;
+
+void nitedrvr_machine_register_state(void)
+{
+	state_save_register_int("nitedrvr", 0, "gear", &nitedrvr_gear);
+	state_save_register_int("nitedrvr", 0, "track", &nitedrvr_track);
+	state_save_register_int("nitedrvr", 0, "steering_buf", &nitedrvr_steering_buf);
+	state_save_register_int("nitedrvr", 0, "steering_val", &nitedrvr_steering_val);
+	state_save_register_int("nitedrvr", 0, "crash_en", &nitedrvr_crash_en);
+	state_save_register_int("nitedrvr", 0, "crash_data", &nitedrvr_crash_data);
+	state_save_register_int("nitedrvr", 0, "crash_data_en", &nitedrvr_crash_data_en);
+	state_save_register_int("nitedrvr", 0, "last_steering", &nitedrvr_last_steering);
+	state_save_register_int("nitedrvr", 0, "ac_line", &nitedrvr_ac_line);
+}
 
 /***************************************************************************
 nitedrvr_ram_r
 ***************************************************************************/
-READ_HANDLER( nitedrvr_ram_r )
+READ8_HANDLER( nitedrvr_ram_r )
 {
 	return nitedrvr_ram[offset];
 }
@@ -30,7 +46,7 @@ READ_HANDLER( nitedrvr_ram_r )
 /***************************************************************************
 nitedrvr_ram_w
 ***************************************************************************/
-WRITE_HANDLER( nitedrvr_ram_w )
+WRITE8_HANDLER( nitedrvr_ram_w )
 {
 	nitedrvr_ram[offset]=data;
 }
@@ -46,14 +62,13 @@ change in-between can affect the direction you move.
 ***************************************************************************/
 static int nitedrvr_steering(void)
 {
-	static int last_val=0;
 	int this_val;
 	int delta;
 
 	this_val=input_port_5_r(0);
 
-	delta=this_val-last_val;
-	last_val=this_val;
+	delta=this_val-nitedrvr_last_steering;
+	nitedrvr_last_steering=this_val;
 	if (delta>128) delta-=256;
 	else if (delta<-128) delta+=256;
 	/* Divide by four to make our steering less sensitive */
@@ -80,13 +95,13 @@ static int nitedrvr_steering(void)
 /***************************************************************************
 nitedrvr_steering_reset
 ***************************************************************************/
-READ_HANDLER( nitedrvr_steering_reset_r )
+READ8_HANDLER( nitedrvr_steering_reset_r )
 {
 	nitedrvr_steering_val=0x00;
 	return 0;
 }
 
-WRITE_HANDLER( nitedrvr_steering_reset_w )
+WRITE8_HANDLER( nitedrvr_steering_reset_w )
 {
 	nitedrvr_steering_val=0x00;
 }
@@ -120,7 +135,7 @@ Night Driver looks for the following:
 Fill in the steering and gear bits in a special way.
 ***************************************************************************/
 
-READ_HANDLER( nitedrvr_in0_r )
+READ8_HANDLER( nitedrvr_in0_r )
 {
 	int gear;
 
@@ -180,12 +195,11 @@ Night Driver looks for the following:
 Fill in the track difficulty switch and special signal in a special way.
 ***************************************************************************/
 
-READ_HANDLER( nitedrvr_in1_r )
+READ8_HANDLER( nitedrvr_in1_r )
 {
-	static int ac_line=0x00;
 	int port;
 
-	ac_line=(ac_line+1) % 3;
+	nitedrvr_ac_line=(nitedrvr_ac_line+1) % 3;
 
 	port=input_port_4_r(0);
 	if (port & 0x10)				nitedrvr_track=0;
@@ -208,7 +222,7 @@ READ_HANDLER( nitedrvr_in1_r )
 			if (nitedrvr_track == 0) return 0x80; else return 0x00;
 		case 0x06:
 			/* TODO: fix alternating signal? */
-			if (ac_line==0) return 0x80; else return 0x00;
+			if (nitedrvr_ac_line==0) return 0x80; else return 0x00;
 		case 0x07:
 			return 0x00;
 		default:
@@ -228,7 +242,7 @@ D3 = !SPEED4
 D4 = SKID1
 D5 = SKID2
 ***************************************************************************/
-WRITE_HANDLER( nitedrvr_out0_w )
+WRITE8_HANDLER( nitedrvr_out0_w )
 {
 	discrete_sound_w(3, (~data) & 0x0f);		/* Motor freq data**/
 	discrete_sound_w(1, (data & 0x10) ? 1 : 0);	/* Skid1 enable*/
@@ -245,7 +259,7 @@ D3 = Not used?
 D4 = LED START
 D5 = Spare (Not used)
 ***************************************************************************/
-WRITE_HANDLER( nitedrvr_out1_w )
+WRITE8_HANDLER( nitedrvr_out1_w )
 {
 	set_led_status(0,data & 0x10);
 

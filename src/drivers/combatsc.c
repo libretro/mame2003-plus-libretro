@@ -118,6 +118,7 @@ e000-e001	YM2203
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "cpu/z80/z80.h"
 
 extern unsigned char* banked_area;
@@ -125,27 +126,30 @@ extern unsigned char* banked_area;
 /* from vidhrdw/combasc.c */
 PALETTE_INIT( combasc );
 PALETTE_INIT( combascb );
-READ_HANDLER( combasc_video_r );
-WRITE_HANDLER( combasc_video_w );
+READ8_HANDLER( combasc_video_r );
+WRITE8_HANDLER( combasc_video_w );
 VIDEO_START( combasc );
 VIDEO_START( combascb );
 
-WRITE_HANDLER( combascb_bankselect_w );
-WRITE_HANDLER( combasc_bankselect_w );
+WRITE8_HANDLER( combascb_bankselect_w );
+WRITE8_HANDLER( combasc_bankselect_w );
 MACHINE_INIT( combasc );
-WRITE_HANDLER( combasc_pf_control_w );
-READ_HANDLER( combasc_scrollram_r );
-WRITE_HANDLER( combasc_scrollram_w );
+MACHINE_INIT( combascb );
+READ8_HANDLER( combascb_io_r );
+WRITE8_HANDLER( combascb_io_w );
+WRITE8_HANDLER( combasc_pf_control_w );
+READ8_HANDLER( combasc_scrollram_r );
+WRITE8_HANDLER( combasc_scrollram_w );
 
 VIDEO_UPDATE( combascb );
 VIDEO_UPDATE( combasc );
-WRITE_HANDLER( combasc_io_w );
-WRITE_HANDLER( combasc_vreg_w );
+WRITE8_HANDLER( combasc_io_w );
+WRITE8_HANDLER( combasc_vreg_w );
 
 
 
 
-static WRITE_HANDLER( combasc_coin_counter_w )
+static WRITE8_HANDLER( combasc_coin_counter_w )
 {
 	/* b7-b3: unused? */
 	/* b1: coin counter 2 */
@@ -155,7 +159,7 @@ static WRITE_HANDLER( combasc_coin_counter_w )
 	coin_counter_w(1,data & 0x02);
 }
 
-static READ_HANDLER( trackball_r )
+static READ8_HANDLER( trackball_r )
 {
 	static UINT8 pos[4],sign[4];
 
@@ -194,15 +198,15 @@ static READ_HANDLER( trackball_r )
 /* the protection is a simple multiply */
 static int prot[2];
 
-static WRITE_HANDLER( protection_w )
+static WRITE8_HANDLER( protection_w )
 {
 	prot[offset] = data;
 }
-static READ_HANDLER( protection_r )
+static READ8_HANDLER( protection_r )
 {
 	return ((prot[0] * prot[1]) >> (offset * 8)) & 0xff;
 }
-static WRITE_HANDLER( protection_clock_w )
+static WRITE8_HANDLER( protection_clock_w )
 {
 	/* 0x3f is written here every time before accessing the other registers */
 }
@@ -210,43 +214,44 @@ static WRITE_HANDLER( protection_clock_w )
 
 /****************************************************************************/
 
-static WRITE_HANDLER( combasc_sh_irqtrigger_w )
+static WRITE8_HANDLER( combasc_sh_irqtrigger_w )
 {
-	cpu_set_irq_line_and_vector(1,0,HOLD_LINE,0xff);
+	cpunum_set_input_line_and_vector(1,0,HOLD_LINE,0xff);
 }
 
-static WRITE_HANDLER( combasc_play_w )
+static WRITE8_HANDLER( combasc_play_w )
 {
 	upd7759_start_w(0, data & 2);
 }
 
-static WRITE_HANDLER( combasc_voice_reset_w )
+static WRITE8_HANDLER( combasc_voice_reset_w )
 {
     upd7759_reset_w(0,data & 1);
 }
 
-static WRITE_HANDLER( combasc_portA_w )
+static WRITE8_HANDLER( combasc_portA_w )
 {
 	/* unknown. always write 0 */
 }
 
 static mame_timer *combasc_interleave_timer;
 
-static READ_HANDLER ( combasc_YM2203_status_port_0_r )
+static int combasc_boost = 1;
+
+static READ8_HANDLER ( combasc_YM2203_status_port_0_r )
 {
-	static int boost = 1;
 	int status = YM2203Read(0,0);
 
 	if (activecpu_get_pc() == 0x334)
 	{
-		if (boost)
+		if (combasc_boost)
 		{
-			boost = 0;
+			combasc_boost = 0;
 			timer_adjust(combasc_interleave_timer, TIME_NOW, 0, TIME_IN_CYCLES(80,1));
 		}
 		else if (status & 2)
 		{
-			boost = 1;
+			combasc_boost = 1;
 			timer_adjust(combasc_interleave_timer, TIME_NOW, 0, TIME_NEVER);
 		}
 	}
@@ -256,101 +261,52 @@ static READ_HANDLER ( combasc_YM2203_status_port_0_r )
 
 /****************************************************************************/
 
-static MEMORY_READ_START( combasc_readmem )
-	{ 0x0020, 0x005f, combasc_scrollram_r },
-	{ 0x0200, 0x0201, protection_r },
-	{ 0x0400, 0x0400, input_port_0_r },
-	{ 0x0401, 0x0401, input_port_1_r },			/* DSW #3 */
-	{ 0x0402, 0x0402, input_port_2_r },			/* DSW #1 */
-	{ 0x0403, 0x0403, input_port_3_r },			/* DSW #2 */
-	{ 0x0404, 0x0407, trackball_r },			/* 1P & 2P controls / trackball */
-	{ 0x0600, 0x06ff, MRA_RAM },				/* palette */
-	{ 0x0800, 0x1fff, MRA_RAM },
-	{ 0x2000, 0x3fff, combasc_video_r },
-	{ 0x4000, 0x7fff, MRA_BANK1 },				/* banked ROM area */
-	{ 0x8000, 0xffff, MRA_ROM },				/* ROM */
-MEMORY_END
+static ADDRESS_MAP_START( combasc_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0007) AM_WRITE(combasc_pf_control_w)
+	AM_RANGE(0x0020, 0x005f) AM_READWRITE(combasc_scrollram_r, combasc_scrollram_w)
+/*	{ 0x0060, 0x00ff, MWA8_RAM },					 // RAM /*/
+	AM_RANGE(0x0200, 0x0201) AM_READWRITE(protection_r, protection_w)
+	AM_RANGE(0x0206, 0x0206) AM_WRITE(protection_clock_w)
+	AM_RANGE(0x0400, 0x0400) AM_READ(input_port_0_r)
+	AM_RANGE(0x0401, 0x0401) AM_READ(input_port_1_r)			/* DSW #3 */
+	AM_RANGE(0x0402, 0x0402) AM_READ(input_port_2_r)			/* DSW #1 */
+	AM_RANGE(0x0403, 0x0403) AM_READ(input_port_3_r)			/* DSW #2 */
+	AM_RANGE(0x0404, 0x0407) AM_READ(trackball_r)			/* 1P & 2P controls / trackball */
+	AM_RANGE(0x0408, 0x0408) AM_WRITE(combasc_coin_counter_w)	/* coin counters */
+	AM_RANGE(0x040c, 0x040c) AM_WRITE(combasc_vreg_w)
+	AM_RANGE(0x0410, 0x0410) AM_WRITE(combasc_bankselect_w)
+	AM_RANGE(0x0414, 0x0414) AM_WRITE(soundlatch_w)
+	AM_RANGE(0x0418, 0x0418) AM_WRITE(combasc_sh_irqtrigger_w)
+	AM_RANGE(0x041c, 0x041c) AM_WRITE(watchdog_reset_w)			/* watchdog reset? */
+	AM_RANGE(0x0600, 0x06ff) AM_READWRITE(MRA8_RAM, paletteram_xBBBBBGGGGGRRRRR_w) AM_BASE(&paletteram)	/* palette */
+	AM_RANGE(0x0800, 0x1fff) AM_RAM	/* RAM */
+	AM_RANGE(0x2000, 0x3fff) AM_READWRITE(combasc_video_r, combasc_video_w)
+	AM_RANGE(0x4000, 0x7fff) AM_READWRITE(MRA8_BANK1, MWA8_ROM)	/* banked ROM area */
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* ROM */
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( combasc_writemem )
-	{ 0x0000, 0x0007, combasc_pf_control_w },
-	{ 0x0020, 0x005f, combasc_scrollram_w },
-/*	{ 0x0060, 0x00ff, MWA_RAM },					 // RAM /*/
-	{ 0x0200, 0x0201, protection_w },
-	{ 0x0206, 0x0206, protection_clock_w },
-	{ 0x0408, 0x0408, combasc_coin_counter_w },	/* coin counters */
-	{ 0x040c, 0x040c, combasc_vreg_w },
-	{ 0x0410, 0x0410, combasc_bankselect_w },
-	{ 0x0414, 0x0414, soundlatch_w },
-	{ 0x0418, 0x0418, combasc_sh_irqtrigger_w },
-	{ 0x041c, 0x041c, watchdog_reset_w },			/* watchdog reset? */
-	{ 0x0600, 0x06ff, paletteram_xBBBBBGGGGGRRRRR_w, &paletteram },
-	{ 0x0800, 0x1fff, MWA_RAM },					/* RAM */
-	{ 0x2000, 0x3fff, combasc_video_w },
-	{ 0x4000, 0x7fff, MWA_ROM },					/* banked ROM area */
-	{ 0x8000, 0xffff, MWA_ROM },					/* ROM */
-MEMORY_END
+static ADDRESS_MAP_START( combascb_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x04ff) AM_RAM
+	AM_RANGE(0x0500, 0x0500) AM_WRITE(combascb_bankselect_w)
+	AM_RANGE(0x0600, 0x06ff) AM_READWRITE(MRA8_RAM, paletteram_xBBBBBGGGGGRRRRR_w) AM_BASE(&paletteram)
+	AM_RANGE(0x0800, 0x1fff) AM_RAM
+	AM_RANGE(0x2000, 0x3fff) AM_READWRITE(combasc_video_r, combasc_video_w)
+	AM_RANGE(0x4400, 0x4403) AM_READ(combascb_io_r)
+	AM_RANGE(0x4000, 0x7fff) AM_READWRITE(MRA8_BANK1, combascb_io_w)
+	AM_RANGE(0x8000, 0xffff) AM_ROM
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( combascb_readmem )
-	{ 0x0000, 0x04ff, MRA_RAM },
-	{ 0x0600, 0x06ff, MRA_RAM },	/* palette */
-	{ 0x0800, 0x1fff, MRA_RAM },
-	{ 0x2000, 0x3fff, combasc_video_r },
-	{ 0x4000, 0x7fff, MRA_BANK1 },				/* banked ROM/RAM area */
-	{ 0x8000, 0xffff, MRA_ROM },				/* ROM */
-MEMORY_END
-
-static MEMORY_WRITE_START( combascb_writemem )
-	{ 0x0000, 0x04ff, MWA_RAM },
-	{ 0x0500, 0x0500, combascb_bankselect_w },
-	{ 0x0600, 0x06ff, paletteram_xBBBBBGGGGGRRRRR_w, &paletteram },
-	{ 0x0800, 0x1fff, MWA_RAM },
-	{ 0x2000, 0x3fff, combasc_video_w },
-	{ 0x4000, 0x7fff, MWA_BANK1, &banked_area },/* banked ROM/RAM area */
-	{ 0x8000, 0xffff, MWA_ROM },				/* ROM */
-MEMORY_END
-
-#if 0
-static MEMORY_READ_START( readmem_sound )
-	{ 0x0000, 0x7fff, MRA_ROM },					/* ROM */
-	{ 0x8000, 0x87ef, MRA_RAM },					/* RAM */
-	{ 0x87f0, 0x87ff, MRA_RAM },					/* ??? */
-	{ 0x9000, 0x9000, YM2203_status_port_0_r },		/* YM 2203 */
-	{ 0x9008, 0x9008, YM2203_status_port_0_r },		/* ??? */
-	{ 0xa000, 0xa000, soundlatch_r },				/* soundlatch_r? */
-	{ 0x8800, 0xfffb, MRA_ROM },					/* ROM? */
-	{ 0xfffc, 0xffff, MRA_RAM },					/* ??? */
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem_sound )
-	{ 0x0000, 0x7fff, MWA_ROM },				/* ROM */
-	{ 0x8000, 0x87ef, MWA_RAM },				/* RAM */
-	{ 0x87f0, 0x87ff, MWA_RAM },				/* ??? */
- 	{ 0x9000, 0x9000, YM2203_control_port_0_w },/* YM 2203 */
-	{ 0x9001, 0x9001, YM2203_write_port_0_w },	/* YM 2203 */
-	/*{ 0x9800, 0x9800, combasc_unknown_w_1 },	 // OKIM5205? /*/
-	/*{ 0xa800, 0xa800, combasc_unknown_w_2 },	 // OKIM5205? /*/
-	{ 0x8800, 0xfffb, MWA_ROM },				/* ROM */
-	{ 0xfffc, 0xffff, MWA_RAM },				/* ??? */
-MEMORY_END
-#endif
-
-static MEMORY_READ_START( combasc_readmem_sound )
-	{ 0x0000, 0x7fff, MRA_ROM },					/* ROM */
-	{ 0x8000, 0x87ff, MRA_RAM },					/* RAM */
-	{ 0xb000, 0xb000, upd7759_0_busy_r },			/* UPD7759 busy? */
-	{ 0xd000, 0xd000, soundlatch_r },				/* soundlatch_r? */
-	{ 0xe000, 0xe000, combasc_YM2203_status_port_0_r },	/* YM 2203 intercepted */
-MEMORY_END
-
-static MEMORY_WRITE_START( combasc_writemem_sound )
-	{ 0x0000, 0x7fff, MWA_ROM },				/* ROM */
-	{ 0x8000, 0x87ff, MWA_RAM },				/* RAM */
-	{ 0x9000, 0x9000, combasc_play_w },			/* uPD7759 play voice */
-	{ 0xa000, 0xa000, upd7759_0_port_w },		/* uPD7759 voice select */
-	{ 0xc000, 0xc000, combasc_voice_reset_w },	/* uPD7759 reset? */
- 	{ 0xe000, 0xe000, YM2203_control_port_0_w },/* YM 2203 */
-	{ 0xe001, 0xe001, YM2203_write_port_0_w },	/* YM 2203 */
-MEMORY_END
+static ADDRESS_MAP_START( combasc_map_sound, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* ROM */
+	AM_RANGE(0x8000, 0x87ff) AM_RAM	/* RAM */
+	AM_RANGE(0x9000, 0x9000) AM_WRITE(combasc_play_w)			/* uPD7759 play voice */
+	AM_RANGE(0xa000, 0xa000) AM_WRITE(upd7759_0_port_w)		/* uPD7759 voice select */
+	AM_RANGE(0xb000, 0xb000) AM_READ(upd7759_0_busy_r)			/* UPD7759 busy? */
+	AM_RANGE(0xc000, 0xc000) AM_WRITE(combasc_voice_reset_w)	/* uPD7759 reset? */
+	AM_RANGE(0xd000, 0xd000) AM_READ(soundlatch_r)				/* soundlatch_r? */
+	AM_RANGE(0xe000, 0xe000) AM_READWRITE(combasc_YM2203_status_port_0_r, YM2203_control_port_0_w)	/* YM 2203 intercepted */ /* YM 2203 */
+	AM_RANGE(0xe001, 0xe001) AM_WRITE(YM2203_write_port_0_w)	/* YM 2203 */
+ADDRESS_MAP_END
 
 
 #define COINAGE \
@@ -669,12 +625,12 @@ static MACHINE_DRIVER_START( combasc )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(HD6309, 3000000)	/* 3 MHz? */
-	MDRV_CPU_MEMORY(combasc_readmem,combasc_writemem)
+	MDRV_CPU_PROGRAM_MAP(combasc_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80,3579545)	/* 3.579545 MHz */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(combasc_readmem_sound,combasc_writemem_sound)
+	MDRV_CPU_PROGRAM_MAP(combasc_map_sound, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -704,18 +660,18 @@ static MACHINE_DRIVER_START( combascb )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(HD6309, 3000000)	/* 3 MHz? */
-	MDRV_CPU_MEMORY(combascb_readmem,combascb_writemem)
+	MDRV_CPU_PROGRAM_MAP(combascb_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80,3579545)	/* 3.579545 MHz */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(combasc_readmem_sound,combasc_writemem_sound) /* FAKE */
+	MDRV_CPU_PROGRAM_MAP(combasc_map_sound, 0) /* FAKE */
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
 	MDRV_INTERLEAVE(20)
 
-	MDRV_MACHINE_INIT(combasc)
+	MDRV_MACHINE_INIT(combascb)
 
 	/* video hardware */
 	MDRV_VIDEO_ATTRIBUTES(VIDEO_TYPE_RASTER)
@@ -893,6 +849,10 @@ ROM_END
 static void combasc_init_common(void)
 {
 	combasc_interleave_timer = timer_alloc(NULL);
+
+	combasc_boost = 1;
+	state_save_register_int("combasc", 0, "boost", &combasc_boost);
+	state_save_register_INT32("combasc", 0, "prot", (INT32 *)prot, 2);
 }
 
 static DRIVER_INIT( combasct )
@@ -903,7 +863,7 @@ static DRIVER_INIT( combasct )
 static DRIVER_INIT( combasc )
 {
 	/* joystick instead of trackball */
-	install_mem_read_handler(0,0x0404,0x0404,input_port_4_r);
+	memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM,0x0404,0x0404, 0, 0,input_port_4_r);
 
 	combasc_init_common();
 }

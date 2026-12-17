@@ -9,4 +9,4 @@
 VIDEO_START( atetris );
 VIDEO_UPDATE( atetris );
 
-WRITE_HANDLER( atetris_videoram_w );
+WRITE8_HANDLER( atetris_videoram_w );

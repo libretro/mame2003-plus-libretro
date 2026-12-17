@@ -72,11 +72,11 @@ Any comments/updates/bug reports to:
 
 /* Little endian uint read */
 #define	le_uint8(ptr) (*(UINT8*)ptr)
-static INLINE UINT16 le_uint16(const void* ptr) {
+INLINE UINT16 le_uint16(const void* ptr) {
 	const UINT8* ptr8 = (const UINT8*)ptr;
 	return (UINT16)ptr8[0] | (UINT16)ptr8[1] << 8;
 }
-static INLINE UINT32 le_uint32(const void* ptr) {
+INLINE UINT32 le_uint32(const void* ptr) {
 	const UINT8* ptr8 = (const UINT8*)ptr;
 	return (UINT32)ptr8[0] | (UINT32)ptr8[1] << 8 |	(UINT32)ptr8[2] << 16 | (UINT32)ptr8[3] << 24;
 }
@@ -1433,10 +1433,10 @@ unsigned DasmI86(char* buffer, unsigned pc)
 	for (c = 0;c < 20;c++)
 	{
 		int pc_masked = (pc+c)&0xfffff;
-		change_pc20(pc_masked);
-		map[c] = OP_ROM[pc_masked];
+		change_pc(pc_masked);
+		map[c] = opcode_base[pc_masked];
 	}
-	change_pc20(i86_get_reg(REG_PC));
+	change_pc(i86_get_reg(REG_PC));
 
 	/* output buffer */
 	ubufs = buffer;
@@ -1474,7 +1474,7 @@ unsigned DasmI186(char* buffer, unsigned pc)
 	instruction_segment = i86_get_reg(I86_CS);
 
 	/* input buffer */
-	getbyte_map = &OP_ROM[pc];
+	getbyte_map = &opcode_base[pc];
 	getbyte_mac = 0;
 
 	/* output buffer */
@@ -1513,7 +1513,7 @@ unsigned DasmV30(char* buffer, unsigned pc)
 	instruction_segment = i86_get_reg(I86_CS);
 
 	/* input buffer */
-	getbyte_map = &OP_ROM[pc];
+	getbyte_map = &opcode_base[pc];
 	getbyte_mac = 0;
 
 	/* output buffer */
@@ -1553,7 +1553,7 @@ unsigned DasmI286(char* buffer, unsigned pc)
 	instruction_segment = i286_get_reg(I286_CS);
 
 	/* input buffer */
-	getbyte_map = &OP_ROM[pc];
+	getbyte_map = &opcode_base[pc];
 	getbyte_mac = 0;
 
 	/* output buffer */
@@ -1594,7 +1594,7 @@ unsigned DasmI386(char* buffer, unsigned pc)
 
 
 	/* input buffer */
-	getbyte_map = &OP_ROM[pc];
+	getbyte_map = &opcode_base[pc];
 	getbyte_mac = 0;
 
 	/* output buffer */

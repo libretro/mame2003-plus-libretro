@@ -29,7 +29,7 @@
  check new fcw for switch to system mode
  and swap stack pointer if needed
  ******************************************/
-static INLINE void CHANGE_FCW(UINT16 fcw)
+INLINE void CHANGE_FCW(UINT16 fcw)
 {
 	if (fcw & F_S_N) {			/* system mode now? */
 		if (!(FCW & F_S_N)) {	/* and not before? */
@@ -51,26 +51,26 @@ static INLINE void CHANGE_FCW(UINT16 fcw)
     FCW = fcw;  /* set new FCW */
 }
 
-static INLINE void PUSHW(UINT8 dst, UINT16 value)
+INLINE void PUSHW(UINT8 dst, UINT16 value)
 {
     RW(dst) -= 2;
 	WRMEM_W( RW(dst), value );
 }
 
-static INLINE UINT16 POPW(UINT8 src)
+INLINE UINT16 POPW(UINT8 src)
 {
 	UINT16 result = RDMEM_W( RW(src) );
     RW(src) += 2;
 	return result;
 }
 
-static INLINE void PUSHL(UINT8 dst, UINT32 value)
+INLINE void PUSHL(UINT8 dst, UINT32 value)
 {
 	RW(dst) -= 4;
 	WRMEM_L( RW(dst), value );
 }
 
-static INLINE UINT32 POPL(UINT8 src)
+INLINE UINT32 POPL(UINT8 src)
 {
 	UINT32 result = RDMEM_L( RW(src) );
     RW(src) += 4;
@@ -114,7 +114,7 @@ static INLINE UINT32 POPL(UINT8 src)
  add byte
  flags:  CZSVDH
  ******************************************/
-static INLINE UINT8 ADDB(UINT8 dest, UINT8 value)
+INLINE UINT8 ADDB(UINT8 dest, UINT8 value)
 {
 	UINT8 result = dest + value;
     CLR_CZSVH;      /* first clear C, Z, S, P/V and H flags    */
@@ -130,7 +130,7 @@ static INLINE UINT8 ADDB(UINT8 dest, UINT8 value)
  add word
  flags:  CZSV--
  ******************************************/
-static INLINE UINT16 ADDW(UINT16 dest, UINT16 value)
+INLINE UINT16 ADDW(UINT16 dest, UINT16 value)
 {
 	UINT16 result = dest + value;
     CLR_CZSV;       /* first clear C, Z, S, P/V flags          */
@@ -144,7 +144,7 @@ static INLINE UINT16 ADDW(UINT16 dest, UINT16 value)
  add long
  flags:  CZSV--
  ******************************************/
-static INLINE UINT32 ADDL(UINT32 dest, UINT32 value)
+INLINE UINT32 ADDL(UINT32 dest, UINT32 value)
 {
 	UINT32 result = dest + value;
     CLR_CZSV;       /* first clear C, Z, S, P/V flags          */
@@ -158,7 +158,7 @@ static INLINE UINT32 ADDL(UINT32 dest, UINT32 value)
  add with carry byte
  flags:  CZSVDH
  ******************************************/
-static INLINE UINT8 ADCB(UINT8 dest, UINT8 value)
+INLINE UINT8 ADCB(UINT8 dest, UINT8 value)
 {
 	UINT8 result = dest + value + GET_C;
     CLR_CZSVH;      /* first clear C, Z, S, P/V and H flags    */
@@ -174,7 +174,7 @@ static INLINE UINT8 ADCB(UINT8 dest, UINT8 value)
  add with carry word
  flags:  CZSV--
  ******************************************/
-static INLINE UINT16 ADCW(UINT16 dest, UINT16 value)
+INLINE UINT16 ADCW(UINT16 dest, UINT16 value)
 {
 	UINT16 result = dest + value + GET_C;
     CLR_CZSV;       /* first clear C, Z, S, P/V flags          */
@@ -188,7 +188,7 @@ static INLINE UINT16 ADCW(UINT16 dest, UINT16 value)
  subtract byte
  flags:  CZSVDH
  ******************************************/
-static INLINE UINT8 SUBB(UINT8 dest, UINT8 value)
+INLINE UINT8 SUBB(UINT8 dest, UINT8 value)
 {
 	UINT8 result = dest - value;
     CLR_CZSVH;      /* first clear C, Z, S, P/V and H flags    */
@@ -204,7 +204,7 @@ static INLINE UINT8 SUBB(UINT8 dest, UINT8 value)
  subtract word
  flags:  CZSV--
  ******************************************/
-static INLINE UINT16 SUBW(UINT16 dest, UINT16 value)
+INLINE UINT16 SUBW(UINT16 dest, UINT16 value)
 {
 	UINT16 result = dest - value;
     CLR_CZSV;       /* first clear C, Z, S, P/V flags          */
@@ -218,7 +218,7 @@ static INLINE UINT16 SUBW(UINT16 dest, UINT16 value)
  subtract long
  flags:  CZSV--
  ******************************************/
-static INLINE UINT32 SUBL(UINT32 dest, UINT32 value)
+INLINE UINT32 SUBL(UINT32 dest, UINT32 value)
 {
 	UINT32 result = dest - value;
     CLR_CZSV;       /* first clear C, Z, S, P/V flags          */
@@ -232,7 +232,7 @@ static INLINE UINT32 SUBL(UINT32 dest, UINT32 value)
  subtract with carry byte
  flags:  CZSVDH
  ******************************************/
-static INLINE UINT8 SBCB(UINT8 dest, UINT8 value)
+INLINE UINT8 SBCB(UINT8 dest, UINT8 value)
 {
 	UINT8 result = dest - value - GET_C;
     CLR_CZSVH;      /* first clear C, Z, S, P/V and H flags    */
@@ -248,7 +248,7 @@ static INLINE UINT8 SBCB(UINT8 dest, UINT8 value)
  subtract with carry word
  flags:  CZSV--
  ******************************************/
-static INLINE UINT16 SBCW(UINT16 dest, UINT16 value)
+INLINE UINT16 SBCW(UINT16 dest, UINT16 value)
 {
 	UINT16 result = dest - value - GET_C;
     CLR_CZSV;       /* first clear C, Z, S, P/V flags          */
@@ -262,7 +262,7 @@ static INLINE UINT16 SBCW(UINT16 dest, UINT16 value)
  logical or byte
  flags:  -ZSP--
  ******************************************/
-static INLINE UINT8 ORB(UINT8 dest, UINT8 value)
+INLINE UINT8 ORB(UINT8 dest, UINT8 value)
 {
 	UINT8 result = dest | value;
 	CLR_ZSP;		/* first clear Z, S, P/V flags			   */
@@ -274,7 +274,7 @@ static INLINE UINT8 ORB(UINT8 dest, UINT8 value)
  logical or word
  flags:  -ZS---
  ******************************************/
-static INLINE UINT16 ORW(UINT16 dest, UINT16 value)
+INLINE UINT16 ORW(UINT16 dest, UINT16 value)
 {
 	UINT16 result = dest | value;
 	CLR_ZS; 		/* first clear Z, and S flags			   */
@@ -286,7 +286,7 @@ static INLINE UINT16 ORW(UINT16 dest, UINT16 value)
  logical and byte
  flags:  -ZSP--
  ******************************************/
-static INLINE UINT8 ANDB(UINT8 dest, UINT8 value)
+INLINE UINT8 ANDB(UINT8 dest, UINT8 value)
 {
 	UINT8 result = dest & value;
     CLR_ZSP;        /* first clear Z,S and P/V flags           */
@@ -298,7 +298,7 @@ static INLINE UINT8 ANDB(UINT8 dest, UINT8 value)
  logical and word
  flags:  -ZS---
  ******************************************/
-static INLINE UINT16 ANDW(UINT16 dest, UINT16 value)
+INLINE UINT16 ANDW(UINT16 dest, UINT16 value)
 {
 	UINT16 result = dest & value;
     CLR_ZS;         /* first clear Z and S flags               */
@@ -310,7 +310,7 @@ static INLINE UINT16 ANDW(UINT16 dest, UINT16 value)
  logical exclusive or byte
  flags:  -ZSP--
  ******************************************/
-static INLINE UINT8 XORB(UINT8 dest, UINT8 value)
+INLINE UINT8 XORB(UINT8 dest, UINT8 value)
 {
 	UINT8 result = dest ^ value;
     CLR_ZSP;        /* first clear Z, S and P/V flags          */
@@ -322,7 +322,7 @@ static INLINE UINT8 XORB(UINT8 dest, UINT8 value)
  logical exclusive or word
  flags:  -ZS---
  ******************************************/
-static INLINE UINT16 XORW(UINT16 dest, UINT16 value)
+INLINE UINT16 XORW(UINT16 dest, UINT16 value)
 {
 	UINT16 result = dest ^ value;
     CLR_ZS;         /* first clear Z and S flags               */
@@ -335,7 +335,7 @@ static INLINE UINT16 XORW(UINT16 dest, UINT16 value)
  compare byte
  flags:  CZSV--
  ******************************************/
-static INLINE void CPB(UINT8 dest, UINT8 value)
+INLINE void CPB(UINT8 dest, UINT8 value)
 {
 	UINT8 result = dest - value;
     CLR_CZSV;       /* first clear C, Z, S and P/V flags       */
@@ -348,7 +348,7 @@ static INLINE void CPB(UINT8 dest, UINT8 value)
  compare word
  flags:  CZSV--
  ******************************************/
-static INLINE void CPW(UINT16 dest, UINT16 value)
+INLINE void CPW(UINT16 dest, UINT16 value)
 {
 	UINT16 result = dest - value;
 	CLR_CZSV;
@@ -361,7 +361,7 @@ static INLINE void CPW(UINT16 dest, UINT16 value)
  compare long
  flags:  CZSV--
  ******************************************/
-static INLINE void CPL(UINT32 dest, UINT32 value)
+INLINE void CPL(UINT32 dest, UINT32 value)
 {
 	UINT32 result = dest - value;
 	CLR_CZSV;
@@ -374,7 +374,7 @@ static INLINE void CPL(UINT32 dest, UINT32 value)
  complement byte
  flags: -ZSP--
  ******************************************/
-static INLINE UINT8 COMB(UINT8 dest)
+INLINE UINT8 COMB(UINT8 dest)
 {
 	UINT8 result = ~dest;
 	CLR_ZSP;
@@ -386,7 +386,7 @@ static INLINE UINT8 COMB(UINT8 dest)
  complement word
  flags: -ZS---
  ******************************************/
-static INLINE UINT16 COMW(UINT16 dest)
+INLINE UINT16 COMW(UINT16 dest)
 {
 	UINT16 result = ~dest;
 	CLR_ZS;
@@ -398,7 +398,7 @@ static INLINE UINT16 COMW(UINT16 dest)
  negate byte
  flags:  CZSV--
  ******************************************/
-static INLINE UINT8 NEGB(UINT8 dest)
+INLINE UINT8 NEGB(UINT8 dest)
 {
 	UINT8 result = (UINT8) -dest;
 	CLR_CZSV;
@@ -412,7 +412,7 @@ static INLINE UINT8 NEGB(UINT8 dest)
  negate word
  flags:  CZSV--
  ******************************************/
-static INLINE UINT16 NEGW(UINT16 dest)
+INLINE UINT16 NEGW(UINT16 dest)
 {
 	UINT16 result = (UINT16) -dest;
 	CLR_CZSV;
@@ -426,7 +426,7 @@ static INLINE UINT16 NEGW(UINT16 dest)
  test byte
  flags:  -ZSP--
  ******************************************/
-static INLINE void TESTB(UINT8 result)
+INLINE void TESTB(UINT8 result)
 {
 	CLR_ZSP;
 	CHK_XXXB_ZSP;	/* set Z and S flags for result byte	   */
@@ -436,7 +436,7 @@ static INLINE void TESTB(UINT8 result)
  test word
  flags:  -ZS---
  ******************************************/
-static INLINE void TESTW(UINT16 dest)
+INLINE void TESTW(UINT16 dest)
 {
 	CLR_ZS;
     if (!dest) SET_Z; else if (dest & S16) SET_S;
@@ -446,7 +446,7 @@ static INLINE void TESTW(UINT16 dest)
  test long
  flags:  -ZS---
  ******************************************/
-static INLINE void TESTL(UINT32 dest)
+INLINE void TESTL(UINT32 dest)
 {
 	CLR_ZS;
 	if (!dest) SET_Z; else if (dest & S32) SET_S;
@@ -456,7 +456,7 @@ static INLINE void TESTL(UINT32 dest)
  increment byte
  flags: -ZSV--
  ******************************************/
-static INLINE UINT8 INCB(UINT8 dest, UINT8 value)
+INLINE UINT8 INCB(UINT8 dest, UINT8 value)
 {
     UINT8 result = dest + value;
 	CLR_ZSV;
@@ -469,7 +469,7 @@ static INLINE UINT8 INCB(UINT8 dest, UINT8 value)
  increment word
  flags: -ZSV--
  ******************************************/
-static INLINE UINT16 INCW(UINT16 dest, UINT16 value)
+INLINE UINT16 INCW(UINT16 dest, UINT16 value)
 {
     UINT16 result = dest + value;
 	CLR_ZSV;
@@ -482,7 +482,7 @@ static INLINE UINT16 INCW(UINT16 dest, UINT16 value)
  decrement byte
  flags: -ZSV--
  ******************************************/
-static INLINE UINT8 DECB(UINT8 dest, UINT8 value)
+INLINE UINT8 DECB(UINT8 dest, UINT8 value)
 {
     UINT8 result = dest - value;
 	CLR_ZSV;
@@ -495,7 +495,7 @@ static INLINE UINT8 DECB(UINT8 dest, UINT8 value)
  decrement word
  flags: -ZSV--
  ******************************************/
-static INLINE UINT16 DECW(UINT16 dest, UINT16 value)
+INLINE UINT16 DECW(UINT16 dest, UINT16 value)
 {
     UINT16 result = dest - value;
 	CLR_ZSV;
@@ -508,7 +508,7 @@ static INLINE UINT16 DECW(UINT16 dest, UINT16 value)
  multiply words
  flags:  CZSV--
  ******************************************/
-static INLINE UINT32 MULTW(UINT16 dest, UINT16 value)
+INLINE UINT32 MULTW(UINT16 dest, UINT16 value)
 {
 	UINT32 result = (INT32)(INT16)dest * (INT16)value;
 	CLR_CZSV;
@@ -526,7 +526,7 @@ static INLINE UINT32 MULTW(UINT16 dest, UINT16 value)
  multiply longs
  flags:  CZSV--
  ******************************************/
-static INLINE UINT64 MULTL(UINT32 dest, UINT32 value)
+INLINE UINT64 MULTL(UINT32 dest, UINT32 value)
 {
 	UINT64 result = (INT64)(INT32)dest * (INT32)value;
     if( !value )
@@ -550,7 +550,7 @@ static INLINE UINT64 MULTL(UINT32 dest, UINT32 value)
  divide long by word
  flags: CZSV--
  ******************************************/
-static INLINE UINT32 DIVW(UINT32 dest, UINT16 value)
+INLINE UINT32 DIVW(UINT32 dest, UINT16 value)
 {
 	UINT32 result = dest;
 	UINT16 remainder = 0;
@@ -594,7 +594,7 @@ static INLINE UINT32 DIVW(UINT32 dest, UINT16 value)
  divide quad word by long
  flags: CZSV--
  ******************************************/
-static INLINE UINT64 DIVL(UINT64 dest, UINT32 value)
+INLINE UINT64 DIVL(UINT64 dest, UINT32 value)
 {
 	UINT64 result = dest;
 	UINT32 remainder = 0;
@@ -638,7 +638,7 @@ static INLINE UINT64 DIVL(UINT64 dest, UINT32 value)
  rotate left byte
  flags:  CZSV--
  ******************************************/
-static INLINE UINT8 RLB(UINT8 dest, UINT8 twice)
+INLINE UINT8 RLB(UINT8 dest, UINT8 twice)
 {
 	UINT8 result = (dest << 1) | (dest >> 7);
 	CLR_CZSV;
@@ -653,7 +653,7 @@ static INLINE UINT8 RLB(UINT8 dest, UINT8 twice)
  rotate left word
  flags:  CZSV--
  ******************************************/
-static INLINE UINT16 RLW(UINT16 dest, UINT8 twice)
+INLINE UINT16 RLW(UINT16 dest, UINT8 twice)
 {
 	UINT16 result = (dest << 1) | (dest >> 15);
 	CLR_CZSV;
@@ -668,7 +668,7 @@ static INLINE UINT16 RLW(UINT16 dest, UINT8 twice)
  rotate left through carry byte
  flags:  CZSV--
  ******************************************/
-static INLINE UINT8 RLCB(UINT8 dest, UINT8 twice)
+INLINE UINT8 RLCB(UINT8 dest, UINT8 twice)
 {
     UINT8 c = dest & S08;
 	UINT8 result = (dest << 1) | GET_C;
@@ -688,7 +688,7 @@ static INLINE UINT8 RLCB(UINT8 dest, UINT8 twice)
  rotate left through carry word
  flags:  CZSV--
  ******************************************/
-static INLINE UINT16 RLCW(UINT16 dest, UINT8 twice)
+INLINE UINT16 RLCW(UINT16 dest, UINT8 twice)
 {
     UINT16 c = dest & S16;
 	UINT16 result = (dest << 1) | GET_C;
@@ -708,7 +708,7 @@ static INLINE UINT16 RLCW(UINT16 dest, UINT8 twice)
  rotate right byte
  flags:  CZSV--
  ******************************************/
-static INLINE UINT8 RRB(UINT8 dest, UINT8 twice)
+INLINE UINT8 RRB(UINT8 dest, UINT8 twice)
 {
 	UINT8 result = (dest >> 1) | (dest << 7);
 	CLR_CZSV;
@@ -722,7 +722,7 @@ static INLINE UINT8 RRB(UINT8 dest, UINT8 twice)
  rotate right word
  flags:  CZSV--
  ******************************************/
-static INLINE UINT16 RRW(UINT16 dest, UINT8 twice)
+INLINE UINT16 RRW(UINT16 dest, UINT8 twice)
 {
 	UINT16 result = (dest >> 1) | (dest << 15);
 	CLR_CZSV;
@@ -736,7 +736,7 @@ static INLINE UINT16 RRW(UINT16 dest, UINT8 twice)
  rotate right through carry byte
  flags:  CZSV--
  ******************************************/
-static INLINE UINT8 RRCB(UINT8 dest, UINT8 twice)
+INLINE UINT8 RRCB(UINT8 dest, UINT8 twice)
 {
 	UINT8 c = dest & 1;
 	UINT8 result = (dest >> 1) | (GET_C << 7);
@@ -756,7 +756,7 @@ static INLINE UINT8 RRCB(UINT8 dest, UINT8 twice)
  rotate right through carry word
  flags:  CZSV--
  ******************************************/
-static INLINE UINT16 RRCW(UINT16 dest, UINT8 twice)
+INLINE UINT16 RRCW(UINT16 dest, UINT8 twice)
 {
 	UINT16 c = dest & 1;
 	UINT16 result = (dest >> 1) | (GET_C << 15);
@@ -776,7 +776,7 @@ static INLINE UINT16 RRCW(UINT16 dest, UINT8 twice)
  shift dynamic arithmetic byte
  flags:  CZSV--
  ******************************************/
-static INLINE UINT8 SDAB(UINT8 dest, INT8 count)
+INLINE UINT8 SDAB(UINT8 dest, INT8 count)
 {
 	INT8 result = (INT8) dest;
 	UINT8 c = 0;
@@ -801,7 +801,7 @@ static INLINE UINT8 SDAB(UINT8 dest, INT8 count)
  shift dynamic arithmetic word
  flags:  CZSV--
  ******************************************/
-static INLINE UINT16 SDAW(UINT16 dest, INT8 count)
+INLINE UINT16 SDAW(UINT16 dest, INT8 count)
 {
 	INT16 result = (INT16) dest;
 	UINT16 c = 0;
@@ -826,7 +826,7 @@ static INLINE UINT16 SDAW(UINT16 dest, INT8 count)
  shift dynamic arithmetic long
  flags:  CZSV--
  ******************************************/
-static INLINE UINT32 SDAL(UINT32 dest, INT8 count)
+INLINE UINT32 SDAL(UINT32 dest, INT8 count)
 {
 	INT32 result = (INT32) dest;
 	UINT32 c = 0;
@@ -851,7 +851,7 @@ static INLINE UINT32 SDAL(UINT32 dest, INT8 count)
  shift dynamic logic byte
  flags:  CZSV--
  ******************************************/
-static INLINE UINT8 SDLB(UINT8 dest, INT8 count)
+INLINE UINT8 SDLB(UINT8 dest, INT8 count)
 {
 	UINT8 result = dest;
 	UINT8 c = 0;
@@ -876,7 +876,7 @@ static INLINE UINT8 SDLB(UINT8 dest, INT8 count)
  shift dynamic logic word
  flags:  CZSV--
  ******************************************/
-static INLINE UINT16 SDLW(UINT16 dest, INT8 count)
+INLINE UINT16 SDLW(UINT16 dest, INT8 count)
 {
 	UINT16 result = dest;
 	UINT16 c = 0;
@@ -901,7 +901,7 @@ static INLINE UINT16 SDLW(UINT16 dest, INT8 count)
  shift dynamic logic long
  flags:  CZSV--
  ******************************************/
-static INLINE UINT32 SDLL(UINT32 dest, INT8 count)
+INLINE UINT32 SDLL(UINT32 dest, INT8 count)
 {
 	UINT32 result = dest;
 	UINT32 c = 0;
@@ -926,7 +926,7 @@ static INLINE UINT32 SDLL(UINT32 dest, INT8 count)
  shift left arithmetic byte
  flags:  CZSV--
  ******************************************/
-static INLINE UINT8 SLAB(UINT8 dest, UINT8 count)
+INLINE UINT8 SLAB(UINT8 dest, UINT8 count)
 {
     UINT8 c = (count) ? (dest << (count - 1)) & S08 : 0;
 	UINT8 result = (UINT8)((INT8)dest << count);
@@ -941,7 +941,7 @@ static INLINE UINT8 SLAB(UINT8 dest, UINT8 count)
  shift left arithmetic word
  flags:  CZSV--
  ******************************************/
-static INLINE UINT16 SLAW(UINT16 dest, UINT8 count)
+INLINE UINT16 SLAW(UINT16 dest, UINT8 count)
 {
     UINT16 c = (count) ? (dest << (count - 1)) & S16 : 0;
 	UINT16 result = (UINT16)((INT16)dest << count);
@@ -956,7 +956,7 @@ static INLINE UINT16 SLAW(UINT16 dest, UINT8 count)
  shift left arithmetic long
  flags:  CZSV--
  ******************************************/
-static INLINE UINT32 SLAL(UINT32 dest, UINT8 count)
+INLINE UINT32 SLAL(UINT32 dest, UINT8 count)
 {
     UINT32 c = (count) ? (dest << (count - 1)) & S32 : 0;
 	UINT32 result = (UINT32)((INT32)dest << count);
@@ -971,7 +971,7 @@ static INLINE UINT32 SLAL(UINT32 dest, UINT8 count)
  shift left logic byte
  flags:  CZS---
  ******************************************/
-static INLINE UINT8 SLLB(UINT8 dest, UINT8 count)
+INLINE UINT8 SLLB(UINT8 dest, UINT8 count)
 {
     UINT8 c = (count) ? (dest << (count - 1)) & S08 : 0;
 	UINT8 result = dest << count;
@@ -985,7 +985,7 @@ static INLINE UINT8 SLLB(UINT8 dest, UINT8 count)
  shift left logic word
  flags:  CZS---
  ******************************************/
-static INLINE UINT16 SLLW(UINT16 dest, UINT8 count)
+INLINE UINT16 SLLW(UINT16 dest, UINT8 count)
 {
     UINT16 c = (count) ? (dest << (count - 1)) & S16 : 0;
 	UINT16 result = dest << count;
@@ -999,7 +999,7 @@ static INLINE UINT16 SLLW(UINT16 dest, UINT8 count)
  shift left logic long
  flags:  CZS---
  ******************************************/
-static INLINE UINT32 SLLL(UINT32 dest, UINT8 count)
+INLINE UINT32 SLLL(UINT32 dest, UINT8 count)
 {
     UINT32 c = (count) ? (dest << (count - 1)) & S32 : 0;
 	UINT32 result = dest << count;
@@ -1013,7 +1013,7 @@ static INLINE UINT32 SLLL(UINT32 dest, UINT8 count)
  shift right arithmetic byte
  flags:  CZSV--
  ******************************************/
-static INLINE UINT8 SRAB(UINT8 dest, UINT8 count)
+INLINE UINT8 SRAB(UINT8 dest, UINT8 count)
 {
 	UINT8 c = (count) ? ((INT8)dest >> (count - 1)) & 1 : 0;
 	UINT8 result = (UINT8)((INT8)dest >> count);
@@ -1027,7 +1027,7 @@ static INLINE UINT8 SRAB(UINT8 dest, UINT8 count)
  shift right arithmetic word
  flags:  CZSV--
  ******************************************/
-static INLINE UINT16 SRAW(UINT16 dest, UINT8 count)
+INLINE UINT16 SRAW(UINT16 dest, UINT8 count)
 {
 	UINT8 c = (count) ? ((INT16)dest >> (count - 1)) & 1 : 0;
 	UINT16 result = (UINT16)((INT16)dest >> count);
@@ -1041,7 +1041,7 @@ static INLINE UINT16 SRAW(UINT16 dest, UINT8 count)
  shift right arithmetic long
  flags:  CZSV--
  ******************************************/
-static INLINE UINT32 SRAL(UINT32 dest, UINT8 count)
+INLINE UINT32 SRAL(UINT32 dest, UINT8 count)
 {
 	UINT8 c = (count) ? ((INT32)dest >> (count - 1)) & 1 : 0;
 	UINT32 result = (UINT32)((INT32)dest >> count);
@@ -1055,7 +1055,7 @@ static INLINE UINT32 SRAL(UINT32 dest, UINT8 count)
  shift right logic byte
  flags:  CZSV--
  ******************************************/
-static INLINE UINT8 SRLB(UINT8 dest, UINT8 count)
+INLINE UINT8 SRLB(UINT8 dest, UINT8 count)
 {
 	UINT8 c = (count) ? (dest >> (count - 1)) & 1 : 0;
 	UINT8 result = dest >> count;
@@ -1069,7 +1069,7 @@ static INLINE UINT8 SRLB(UINT8 dest, UINT8 count)
  shift right logic word
  flags:  CZSV--
  ******************************************/
-static INLINE UINT16 SRLW(UINT16 dest, UINT8 count)
+INLINE UINT16 SRLW(UINT16 dest, UINT8 count)
 {
 	UINT8 c = (count) ? (dest >> (count - 1)) & 1 : 0;
 	UINT16 result = dest >> count;
@@ -1083,7 +1083,7 @@ static INLINE UINT16 SRLW(UINT16 dest, UINT8 count)
  shift right logic long
  flags:  CZSV--
  ******************************************/
-static INLINE UINT32 SRLL(UINT32 dest, UINT8 count)
+INLINE UINT32 SRLL(UINT32 dest, UINT8 count)
 {
 	UINT8 c = (count) ? (dest >> (count - 1)) & 1 : 0;
 	UINT32 result = dest >> count;
@@ -1841,7 +1841,7 @@ static void Z1E_ddN0_cccc(void)
 		case 14: if (CCE) PC = RW(dst); break;
 		case 15: if (CCF) PC = RW(dst); break;
 	}
-	change_pc16bew(PC);
+	change_pc(PC);
 }
 
 /******************************************
@@ -1853,7 +1853,7 @@ static void Z1F_ddN0_0000(void)
 	GET_DST(OP0,NIB2);
 	PUSHW( SP, PC );
     PC = RW(dst);
-	change_pc16bew(PC);
+	change_pc(PC);
 }
 
 /******************************************
@@ -2330,7 +2330,7 @@ static void Z39_ssN0_0000(void)
 	fcw = RDMEM_W( RW(src) );
 	PC	= RDMEM_W( (UINT16)(RW(src) + 2) );
 	CHANGE_FCW(fcw); /* check for user/system mode change */
-    change_pc16bew(PC);
+    change_pc(PC);
 }
 
 /******************************************
@@ -3785,7 +3785,7 @@ static void Z5E_0000_cccc_addr(void)
 		case 14: if (CCE) PC = addr; break;
 		case 15: if (CCF) PC = addr; break;
 	}
-	change_pc16bew(PC);
+	change_pc(PC);
 }
 
 /******************************************
@@ -3816,7 +3816,7 @@ static void Z5E_ddN0_cccc_addr(void)
 		case 14: if (CCE) PC = addr; break;
 		case 15: if (CCF) PC = addr; break;
 	}
-	change_pc16bew(PC);
+	change_pc(PC);
 }
 
 /******************************************
@@ -3828,7 +3828,7 @@ static void Z5F_0000_0000_addr(void)
 	GET_ADDR(OP1);
 	PUSHW( SP, PC );
 	PC = addr;
-	change_pc16bew(PC);
+	change_pc(PC);
 }
 
 /******************************************
@@ -3842,7 +3842,7 @@ static void Z5F_ddN0_0000_addr(void)
 	PUSHW( SP, PC );
 	addr += RW(dst);
 	PC = addr;
-	change_pc16bew(PC);
+	change_pc(PC);
 }
 
 /******************************************
@@ -4372,7 +4372,7 @@ static void Z79_0000_0000_addr(void)
 	fcw = RDMEM_W(addr);
 	PC	= RDMEM_W((UINT16)(addr + 2));
 	CHANGE_FCW(fcw); /* check for user/system mode change */
-    change_pc16bew(PC);
+    change_pc(PC);
 }
 
 /******************************************
@@ -4388,7 +4388,7 @@ static void Z79_ssN0_0000_addr(void)
 	fcw = RDMEM_W(addr);
 	PC	= RDMEM_W((UINT16)(addr + 2));
 	CHANGE_FCW(fcw); /* check for user/system mode change */
-    change_pc16bew(PC);
+    change_pc(PC);
 }
 
 /******************************************
@@ -4413,7 +4413,7 @@ static void Z7B_0000_0000(void)
 	PC	= POPW( SP );	/* get PC	*/
     IRQ_SRV &= ~tag;    /* remove IRQ serviced flag */
 	CHANGE_FCW(fcw);		 /* check for user/system mode change */
-    change_pc16bew(PC);
+    change_pc(PC);
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "Z8K#%d IRET tag $%04x, fcw $%04x, pc $%04x\n", cpu_getactivecpu(), tag, fcw, PC);
 }
 
@@ -5040,7 +5040,7 @@ static void Z9E_0000_cccc(void)
 		case 14: if (CCE) PC = POPW( SP ); break;
 		case 15: if (CCF) PC = POPW( SP ); break;
 	}
-	change_pc16bew(PC);
+	change_pc(PC);
 }
 
 /******************************************
@@ -6438,7 +6438,7 @@ static void ZD_dsp12(void)
 	PUSHW( SP, PC );
 	dsp12 = (dsp12 & 2048) ? 4096 -2 * (dsp12 & 2047) : -2 * (dsp12 & 2047);
 	PC += dsp12;
-	change_pc16bew(PC);
+	change_pc(PC);
 }
 
 /******************************************
@@ -6467,7 +6467,7 @@ static void ZE_cccc_dsp8(void)
 		case 14: if (CCE) PC += dsp8 * 2; break;
 		case 15: if (CCF) PC += dsp8 * 2; break;
     }
-	change_pc16bew(PC);
+	change_pc(PC);
 }
 
 /******************************************
@@ -6481,7 +6481,7 @@ static void ZF_dddd_0dsp7(void)
     RB(dst) -= 1;
     if (RB(dst)) {
         PC = PC - 2 * dsp7;
-        change_pc16bew(PC);
+        change_pc(PC);
     }
 }
 
@@ -6496,6 +6496,6 @@ static void ZF_dddd_1dsp7(void)
 	RW(dst) -= 1;
 	if (RW(dst)) {
 		PC = PC - 2 * dsp7;
-		change_pc16bew(PC);
+		change_pc(PC);
 	}
 }

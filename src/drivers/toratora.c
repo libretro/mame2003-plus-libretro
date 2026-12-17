@@ -26,7 +26,7 @@ TODO:
 
 
 
-WRITE_HANDLER( toratora_videoram_w )
+WRITE8_HANDLER( toratora_videoram_w )
 {
 	if (videoram[offset] != data)
 	{
@@ -47,7 +47,7 @@ WRITE_HANDLER( toratora_videoram_w )
 	}
 }
 
-WRITE_HANDLER( toratora_clear_tv_w )
+WRITE8_HANDLER( toratora_clear_tv_w )
 {
 	for (offset = 0;offset < 0x2000;offset++)
 		toratora_videoram_w(offset,0);
@@ -61,27 +61,27 @@ INTERRUPT_GEN( toratora_interrupt )
 	/* for simplicity, I generate an IRQ every vblank. In reality, the IRQ
 	   should be generated every time the status of an input
 	   (buttons + coins) changes. */
-	cpu_set_irq_line(0, 0, HOLD_LINE);
+	cpunum_set_input_line(0, 0, HOLD_LINE);
 }
 
 
 
-static READ_HANDLER( porta_0_r )
+static READ8_HANDLER( porta_0_r )
 {
 	return readinputport(0) & 0x0f;
 }
 
-static READ_HANDLER( ca1_0_r )
+static READ8_HANDLER( ca1_0_r )
 {
 	return (readinputport(0) & 0x10) >> 4;	/* coin A */
 }
 
-static READ_HANDLER( ca2_0_r )
+static READ8_HANDLER( ca2_0_r )
 {
 	return (readinputport(0) & 0x20) >> 5;	/* coin B */
 }
 
-static WRITE_HANDLER( portb_0_w )
+static WRITE8_HANDLER( portb_0_w )
 {
 	/* this is the coin counter output, however it is controlled by changing
 	   the PIA DDR (FF/DF) so we don't have a way to know which is which
@@ -90,18 +90,18 @@ static WRITE_HANDLER( portb_0_w )
 
 
 
-static READ_HANDLER( portb_1_r )
+static READ8_HANDLER( portb_1_r )
 {
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: read DIP\n",activecpu_get_pc());
 	return readinputport(1);
 }
 
-static WRITE_HANDLER( ca2_1_w )
+static WRITE8_HANDLER( ca2_1_w )
 {
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "76477 #0 VCO SEL = %d\n",data & 1);
 }
 
-static WRITE_HANDLER( cb2_1_w )
+static WRITE8_HANDLER( cb2_1_w )
 {
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "DIP tristate %sactive\n",(data & 1) ? "in" : "");
 }
@@ -147,40 +147,29 @@ INTERRUPT_GEN( toratora_timer )
 	if (timer & 0x100) usrintf_showmessage("watchdog!");
 }
 
-static READ_HANDLER( toratora_timer_r )
+static READ8_HANDLER( toratora_timer_r )
 {
 	return timer;
 }
 
-static WRITE_HANDLER( toratora_clear_timer_w )
+static WRITE8_HANDLER( toratora_clear_timer_w )
 {
 	timer = 0;
 }
 
 
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x0fff, MRA_RAM },
-	{ 0x1000, 0x2fff, MRA_ROM },
-	{ 0x8000, 0x9fff, MRA_RAM },
-	{ 0xf04b, 0xf04b, toratora_timer_r },
-	{ 0xf0a0, 0xf0a3, pia_0_r },
-	{ 0xf0a4, 0xf0a7, pia_1_r },
-	{ 0xf0a8, 0xf0ab, pia_2_r },
-	{ 0xf800, 0xffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x0fff, MWA_RAM },
-	{ 0x1000, 0x2fff, MWA_ROM },
-	{ 0x8000, 0x9fff, toratora_videoram_w, &videoram },
-	{ 0xf04a, 0xf04a, toratora_clear_tv_w },
-	{ 0xf04b, 0xf04b, toratora_clear_timer_w },
-	{ 0xf0a0, 0xf0a3, pia_0_w },
-	{ 0xf0a4, 0xf0a7, pia_1_w },
-	{ 0xf0a8, 0xf0ab, pia_2_w },
-	{ 0xf800, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0fff) AM_RAM
+	AM_RANGE(0x1000, 0x2fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x9fff) AM_READWRITE(MRA8_RAM, toratora_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0xf04a, 0xf04a) AM_WRITE(toratora_clear_tv_w)
+	AM_RANGE(0xf04b, 0xf04b) AM_READWRITE(toratora_timer_r, toratora_clear_timer_w)
+	AM_RANGE(0xf0a0, 0xf0a3) AM_READWRITE(pia_0_r, pia_0_w)
+	AM_RANGE(0xf0a4, 0xf0a7) AM_READWRITE(pia_1_r, pia_1_w)
+	AM_RANGE(0xf0a8, 0xf0ab) AM_READWRITE(pia_2_r, pia_2_w)
+	AM_RANGE(0xf800, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
 
 
@@ -222,7 +211,7 @@ static MACHINE_DRIVER_START( toratora )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6800,500000)	/* ?????? game speed is entirely controlled by this */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(toratora_interrupt,1)
 	MDRV_CPU_PERIODIC_INT(toratora_timer,16)	/* timer counting at 16 Hz */
 

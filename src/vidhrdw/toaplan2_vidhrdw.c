@@ -557,12 +557,12 @@ static void toaplan2_tx_decodechar(int code)
 
 /* the entry of the 68000 memory map setting this pointer, if any */
 /* (the pointers keep their value of the previous game) */
-static const struct Memory_WriteAddress16 *toaplan2_map_entry(void *base)
+static const struct address_map_t *toaplan2_map_entry(void *base)
 {
-	const struct Memory_WriteAddress16 *mwa = (const struct Memory_WriteAddress16 *)Machine->drv->cpu[0].memory_write;
+	const struct address_map_t *mwa = memory_get_map(0, ADDRESS_SPACE_PROGRAM);
 
-	for ( ; mwa && !IS_MEMPORT_END(mwa); mwa++)
-		if (!IS_MEMPORT_MARKER(mwa) && (void *)mwa->base == base)
+	for ( ; mwa && !IS_AMENTRY_END(mwa); mwa++)
+		if (!IS_AMENTRY_EXTENDED(mwa) && (void *)mwa->base == base)
 			return mwa;
 	return NULL;
 }
@@ -614,7 +614,7 @@ static void toaplan2_vh_register_state(int controllers)
 {
 	static void *const tx_ram[3] = { &toaplan2_txvideoram16, &toaplan2_txvideoram16_offs, &toaplan2_txscrollram16 };
 	static const char *const tx_name[3] = { "tx_vram", "tx_offs", "tx_scroll" };
-	const struct Memory_WriteAddress16 *mwa;
+	const struct address_map_t *mwa;
 	int controller, i;
 
 	toaplan2_vh_controllers = controllers;
@@ -1196,7 +1196,7 @@ void toaplan2_scroll_reg_data_w(offs_t offset, data16_t data, UINT32 mem_mask, i
 						/* HACK! When tilted, sound CPU needs to be reset. */
 						if (Machine->drv->sound[0].sound_type == SOUND_YM3812)
 						{
-							cpu_set_reset_line(1,PULSE_LINE);
+							cpunum_set_input_line(1, INPUT_LINE_RESET, PULSE_LINE);
 							YM3812_sh_reset();
 						}
 					}
@@ -1914,5 +1914,5 @@ VIDEO_EOF( toaplan2_1 )
 
 VIDEO_EOF( batrider_0 )
 {
-	cpu_set_irq_line(0, MC68000_IRQ_4, HOLD_LINE);  /* Frame done */
+	cpunum_set_input_line(0, MC68000_IRQ_4, HOLD_LINE);  /* Frame done */
 }

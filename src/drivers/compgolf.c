@@ -16,65 +16,47 @@ as well.
 extern data8_t *compgolf_bg_ram;
 extern int compgolf_scrollx_lo, compgolf_scrolly_lo, compgolf_scrollx_hi, compgolf_scrolly_hi;
 
-extern WRITE_HANDLER( compgolf_video_w );
-extern WRITE_HANDLER( compgolf_back_w );
+extern WRITE8_HANDLER( compgolf_video_w );
+extern WRITE8_HANDLER( compgolf_back_w );
 extern PALETTE_INIT ( compgolf );
 extern VIDEO_START  ( compgolf );
 extern VIDEO_UPDATE ( compgolf );
 
-static WRITE_HANDLER( compgolf_scrollx_lo_w )
+static WRITE8_HANDLER( compgolf_scrollx_lo_w )
 {
 	compgolf_scrollx_lo = data;
 }
 
-static WRITE_HANDLER( compgolf_scrolly_lo_w )
+static WRITE8_HANDLER( compgolf_scrolly_lo_w )
 {
 	compgolf_scrolly_lo = data;
 }
 
-static WRITE_HANDLER( compgolf_ctrl_w )
+static WRITE8_HANDLER( compgolf_ctrl_w )
 {
 	/* bit 4 and 6 are always set */
 
-	static int bank = -1;
-	int new_bank = (data & 4) >> 2;
-
-	if( bank != new_bank )
-	{
-		bank = new_bank;
-		cpu_setbank(1, memory_region(REGION_USER1) + 0x4000 * bank);
-	}
+	memory_set_bank(1, (data & 4) >> 2);
 
 	compgolf_scrollx_hi = (data & 1) << 8;
 	compgolf_scrolly_hi = (data & 2) << 7;
 }
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x07ff, MRA_RAM },
-	{ 0x1000, 0x17ff, MRA_RAM },
-	{ 0x1800, 0x1fff, MRA_RAM },
-	{ 0x2000, 0x2060, MRA_RAM },
-	{ 0x3000, 0x3000, input_port_0_r }, /*player 1 + start buttons*/
-	{ 0x3001, 0x3001, input_port_1_r }, /*player 2 + vblank*/
-	{ 0x3002, 0x3002, input_port_2_r }, /*dip-switches*/
-	{ 0x3003, 0x3003, input_port_3_r }, /*coins*/
-	{ 0x3800, 0x3800, YM2203_status_port_0_r },
-	{ 0x4000, 0x7fff, MRA_BANK1 },
-	{ 0x8000, 0xffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x07ff, MWA_RAM },
-	{ 0x1000, 0x17ff, compgolf_video_w, &videoram },
-	{ 0x1800, 0x1fff, compgolf_back_w, &compgolf_bg_ram },
-	{ 0x2000, 0x2060, MWA_RAM, &spriteram },
-	{ 0x2061, 0x2061, MWA_NOP },
-	{ 0x3001, 0x3001, compgolf_ctrl_w },
-	{ 0x3800, 0x3800, YM2203_control_port_0_w },
-	{ 0x3801, 0x3801, YM2203_write_port_0_w },
-	{ 0x4000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x07ff) AM_RAM
+	AM_RANGE(0x1000, 0x17ff) AM_READWRITE(MRA8_RAM, compgolf_video_w) AM_BASE(&videoram)
+	AM_RANGE(0x1800, 0x1fff) AM_READWRITE(MRA8_RAM, compgolf_back_w) AM_BASE(&compgolf_bg_ram)
+	AM_RANGE(0x2000, 0x2060) AM_RAM AM_BASE(&spriteram)
+	AM_RANGE(0x2061, 0x2061) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0x3000, 0x3000) AM_READ(input_port_0_r) /*player 1 + start buttons*/
+	AM_RANGE(0x3001, 0x3001) AM_READWRITE(input_port_1_r, compgolf_ctrl_w)	/*player 2 + vblank*/
+	AM_RANGE(0x3002, 0x3002) AM_READ(input_port_2_r) /*dip-switches*/
+	AM_RANGE(0x3003, 0x3003) AM_READ(input_port_3_r) /*coins*/
+	AM_RANGE(0x3800, 0x3800) AM_READWRITE(YM2203_status_port_0_r, YM2203_control_port_0_w)
+	AM_RANGE(0x3801, 0x3801) AM_WRITE(YM2203_write_port_0_w)
+	AM_RANGE(0x4000, 0x7fff) AM_READWRITE(MRA8_BANK1, MWA8_ROM)
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
 /***************************************************************************/
 
@@ -198,7 +180,7 @@ static struct GfxDecodeInfo gfxdecodeinfo[] =
 
 static void sound_irq(int linestate)
 {
-	cpu_set_irq_line(0,0,linestate);
+	cpunum_set_input_line(0,0,linestate);
 }
 
 static struct YM2203interface ym2203_interface =
@@ -215,7 +197,7 @@ static struct YM2203interface ym2203_interface =
 
 static MACHINE_DRIVER_START( compgolf )
 	MDRV_CPU_ADD(M6809, 2000000)
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -305,6 +287,7 @@ static void compgolf_expand_bg(void)
 
 static DRIVER_INIT( compgolf )
 {
+	memory_configure_bank(1, 0, 2, memory_region(REGION_USER1), 0x4000);
 	compgolf_expand_bg();
 }
 

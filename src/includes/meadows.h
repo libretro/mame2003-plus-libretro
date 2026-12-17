@@ -20,5 +20,5 @@ extern UINT8 meadows_0c03;
 
 VIDEO_START( meadows );
 VIDEO_UPDATE( meadows );
-WRITE_HANDLER( meadows_videoram_w );
-WRITE_HANDLER( meadows_spriteram_w );
+WRITE8_HANDLER( meadows_videoram_w );
+WRITE8_HANDLER( meadows_spriteram_w );

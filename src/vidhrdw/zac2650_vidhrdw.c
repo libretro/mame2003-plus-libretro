@@ -6,11 +6,12 @@
 
 #include "driver.h"
 #include "vidhrdw/generic.h"
+#include "state.h"
 
 UINT8 *s2636ram;
 struct mame_bitmap *spritebitmap;
 
-int dirtychar[16];
+static UINT8 dirtychar[256>>3];
 int CollisionBackground;
 int CollisionSprite;
 
@@ -23,7 +24,7 @@ static struct tilemap *bg_tilemap;
 /* once it's workings are fully understood.                   */
 /**************************************************************/
 
-WRITE_HANDLER( tinvader_videoram_w )
+WRITE8_HANDLER( tinvader_videoram_w )
 {
 	if (videoram[offset] != data)
 	{
@@ -32,7 +33,7 @@ WRITE_HANDLER( tinvader_videoram_w )
 	}
 }
 
-WRITE_HANDLER( zac_s2636_w )
+WRITE8_HANDLER( zac_s2636_w )
 {
 	if (s2636ram[offset] != data)
     {
@@ -41,13 +42,13 @@ WRITE_HANDLER( zac_s2636_w )
     }
 }
 
-READ_HANDLER( zac_s2636_r )
+READ8_HANDLER( zac_s2636_r )
 {
 	if(offset!=0xCB) return s2636ram[offset];
     else return CollisionSprite;
 }
 
-READ_HANDLER( tinvader_port_0_r )
+READ8_HANDLER( tinvader_port_0_r )
 {
 	return input_port_0_r(0) - CollisionBackground;
 }
@@ -141,6 +142,12 @@ static void get_bg_tile_info(int tile_index)
 	SET_TILE_INFO(0, code, 0, 0)
 }
 
+static void tinvader_postload(void)
+{
+	memset(dirtychar, 1, sizeof(dirtychar));
+	tilemap_mark_all_tiles_dirty(bg_tilemap);
+}
+
 VIDEO_START( tinvader )
 {
 	bg_tilemap = tilemap_create(get_bg_tile_info, tilemap_scan_rows,
@@ -154,6 +161,10 @@ VIDEO_START( tinvader )
 
 	if ((tmpbitmap = auto_bitmap_alloc(Machine->drv->screen_width,Machine->drv->screen_height)) == 0)
 		return 1;
+
+	state_save_register_int("zac2650", 0, "CollisionBackground", &CollisionBackground);
+	state_save_register_int("zac2650", 0, "CollisionSprite", &CollisionSprite);
+	state_save_register_func_postload(tinvader_postload);
 
 	return 0;
 }

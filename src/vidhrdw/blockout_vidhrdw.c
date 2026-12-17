@@ -1,4 +1,5 @@
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 
@@ -44,12 +45,12 @@ WRITE16_HANDLER( blockout_paletteram_w )
 	setcolor(offset,paletteram16[offset]);
 }
 
+static data16_t blockout_front_color;
+
 WRITE16_HANDLER( blockout_frontcolor_w )
 {
-	static data16_t color;
-
-	COMBINE_DATA(&color);
-	setcolor(512,color);
+	COMBINE_DATA(&blockout_front_color);
+	setcolor(512,blockout_front_color);
 }
 
 
@@ -59,11 +60,24 @@ WRITE16_HANDLER( blockout_frontcolor_w )
   Start the video hardware emulation.
 
 ***************************************************************************/
+static void updatepixels(int x,int y);
+
+static void blockout_video_postload(void)
+{
+	int x,y;
+	for (y = 0; y < 256; y++)
+		for (x = 0; x < 512; x += 2)
+			updatepixels(x,y);
+}
+
 VIDEO_START( blockout )
 {
 	/* Allocate temporary bitmaps */
 	if ((tmpbitmap = auto_bitmap_alloc(Machine->drv->screen_width,Machine->drv->screen_height)) == 0)
 		return 1;
+
+	state_save_register_UINT16("blockout_vid", 0, "front_color", &blockout_front_color, 1);
+	state_save_register_func_postload(blockout_video_postload);
 
 	return 0;
 }

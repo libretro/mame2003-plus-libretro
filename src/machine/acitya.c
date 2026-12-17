@@ -13,6 +13,7 @@ David Widel d_widel@hotmail.com
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 
 void machine_init_pacman(void);
 
@@ -157,10 +158,8 @@ static void acitya_decrypt_rom_B(void)
 }
 
 
-READ_HANDLER( acitya_decrypt_rom )
+READ8_HANDLER( acitya_decrypt_rom )
 {
-	unsigned char *RAM = memory_region(REGION_CPU1);
-
 	if (offset & 0x01)
 	{
 		counter = counter - 1;
@@ -174,10 +173,10 @@ READ_HANDLER( acitya_decrypt_rom )
 
 	switch(counter)
 	{
-		case 0x08:	cpu_setbank (1, &RAM[0x10000]);		break;
-		case 0x09:	cpu_setbank (1, &RAM[0x14000]);		break;
-		case 0x0A:	cpu_setbank (1, &RAM[0x18000]);		break;
-		case 0x0B:	cpu_setbank (1, &RAM[0x1C000]);		break;
+		case 0x08:
+		case 0x09:
+		case 0x0A:
+		case 0x0B:	memory_set_bank(1, counter - 0x08);	break;
 		default:
 			log_cb(RETRO_LOG_DEBUG, LOGPRE "Invalid counter = %02X\n",counter);
 			break;
@@ -189,8 +188,6 @@ READ_HANDLER( acitya_decrypt_rom )
 
 MACHINE_INIT( acitya )
 {
-	unsigned char *RAM = memory_region(REGION_CPU1);
-
 	/* While the PAL supports up to 16 decryption methods, only four
 		are actually used in the PAL.  Therefore, we'll take a little
 		memory overhead and decrypt the ROMs using each method in advance. */
@@ -201,7 +198,10 @@ MACHINE_INIT( acitya )
 
 	/* The initial state of the counter is 0x0B */
 	counter = 0x0B;
-	cpu_setbank (1, &RAM[0x1c000]);
+	memory_configure_bank(1, 0, 4, memory_region(REGION_CPU1) + 0x10000, 0x4000);
+	memory_set_bank(1, 3);
+
+	state_save_register_int("acitya", 0, "counter", &counter);
 
 	machine_init_pacman();
 }

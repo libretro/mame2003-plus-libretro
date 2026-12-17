@@ -1821,7 +1821,7 @@ UINT8 PDR2;
 
 static void smpc_ckchg_nmi(int param)
 {
-	cpu_set_nmi_line(0, PULSE_LINE);
+	cpunum_set_input_line(0, INPUT_LINE_NMI, PULSE_LINE);
 }
 
 static void system_reset()
@@ -2032,14 +2032,14 @@ static void stv_SMPC_w8 (int offset, UINT8 data)
 		if(!(smpc_ram[0x77] & 0x10))
 		{
 			log_cb(RETRO_LOG_DEBUG, LOGPRE "SMPC: M68k on\n");
-			cpu_set_reset_line(2, PULSE_LINE);
-			cpu_set_halt_line(2, CLEAR_LINE);
+			cpunum_set_input_line(2, INPUT_LINE_RESET, PULSE_LINE);
+			cpunum_set_input_line(2, INPUT_LINE_HALT, CLEAR_LINE);
 			en_68k = 1;
 		}
 		else
 		{
 			log_cb(RETRO_LOG_DEBUG, LOGPRE "SMPC: M68k off\n");
-			cpu_set_halt_line(2, ASSERT_LINE);
+			cpunum_set_input_line(2, INPUT_LINE_HALT, ASSERT_LINE);
 			en_68k = 0;
 		}
 		PDR2 = (data & 0x60);
@@ -2078,20 +2078,20 @@ static void stv_SMPC_w8 (int offset, UINT8 data)
 				logerror ("SMPC: Slave ON\n");
 				smpc_ram[0x5f]=0x02;
 				#if USE_SLAVE
-				cpu_set_halt_line(1,CLEAR_LINE);
+				cpunum_set_input_line(1, INPUT_LINE_HALT, CLEAR_LINE);
 				#endif
 				break;
 			case 0x03:
 				logerror ("SMPC: Slave OFF\n");
 				smpc_ram[0x5f]=0x03;
-				cpu_set_halt_line(1,ASSERT_LINE);
+				cpunum_set_input_line(1, INPUT_LINE_HALT, ASSERT_LINE);
 				break;
 			case 0x06:
 				logerror ("SMPC: Sound ON\n");
 				/* wrong? */
 				smpc_ram[0x5f]=0x06;
-				cpu_set_reset_line(2, PULSE_LINE);
-				cpu_set_halt_line(2, CLEAR_LINE);
+				cpunum_set_input_line(2, INPUT_LINE_RESET, PULSE_LINE);
+				cpunum_set_input_line(2, INPUT_LINE_HALT, CLEAR_LINE);
 				break;
 			case 0x07:
 				logerror ("SMPC: Sound OFF\n");
@@ -2103,7 +2103,7 @@ static void stv_SMPC_w8 (int offset, UINT8 data)
 			case 0x0d:
 				logerror ("SMPC: System Reset\n");
 				smpc_ram[0x5f]=0x0d;
-				cpu_set_reset_line(0, PULSE_LINE);
+				cpunum_set_input_line(0, INPUT_LINE_RESET, PULSE_LINE);
 				system_reset();
 				break;
 			case 0x0e:
@@ -2113,8 +2113,8 @@ static void stv_SMPC_w8 (int offset, UINT8 data)
 				   SLEEP that follows the command in the BIOS (as in MAME) */
 				logerror ("SMPC: Change Clock to %s\n", (data & 1) ? "320" : "352");
 				smpc_ram[0x5f]=data;
-				cpu_set_halt_line(1, ASSERT_LINE);
-				cpu_set_halt_line(2, ASSERT_LINE);
+				cpunum_set_input_line(1, INPUT_LINE_HALT, ASSERT_LINE);
+				cpunum_set_input_line(2, INPUT_LINE_HALT, ASSERT_LINE);
 				en_68k = 0;
 				timer_set(TIME_IN_HZ(60) * 4, 0, smpc_ckchg_nmi);
 				break;
@@ -2155,7 +2155,7 @@ static void stv_SMPC_w8 (int offset, UINT8 data)
 				logerror ("SMPC: NMI request\n");
 				smpc_ram[0x5f]=0x18;
 				/*NMI is unconditionally requested for the Sound CPU?*/
-				cpu_set_nmi_line(2,PULSE_LINE);
+				cpunum_set_input_line(2, INPUT_LINE_NMI, PULSE_LINE);
 				break;
 			case 0x19:
 				logerror ("SMPC: NMI Enable\n");
@@ -2279,7 +2279,7 @@ static void scu_test_pending_irqs(void)
 			scu_irq_level = scu_irq_levels[i];
 			scu_irq_vector = 0x40 + i;
 			scu_ist &= ~(1 << i);
-			cpu_set_irq_line_and_vector(0, scu_irq_level, HOLD_LINE, scu_irq_vector);
+			cpunum_set_input_line_and_vector(0, scu_irq_level, HOLD_LINE, scu_irq_vector);
 			return;
 		}
 	}
@@ -2304,11 +2304,11 @@ static void stv_slave_irl(int level)
 	if (slave_irl == level)
 		return;
 	if (slave_irl)
-		cpu_set_irq_line(1, slave_irl, CLEAR_LINE);
+		cpunum_set_input_line(1, slave_irl, CLEAR_LINE);
 	slave_irl = level;
 	/* the DCC drops it once taken, else the handler re-enters until the end of the blank */
 	if (level)
-		cpu_set_irq_line(1, level, HOLD_LINE);
+		cpunum_set_input_line(1, level, HOLD_LINE);
 }
 
 static void scu_timer1_cb(int param)
@@ -2878,8 +2878,8 @@ static UINT32 scu_dma_block(UINT32 *src, UINT32 *dst, UINT32 size, int src_add, 
 
 	do
 	{
-		data16_t data = cpu_readmem32bedw_word(*src & 0x07fffffe);
-		cpu_writemem32bedw_word(*dst & 0x07fffffe, data);
+		data16_t data = program_read_word_32be(*src & 0x07fffffe);
+		program_write_word_32be(*dst & 0x07fffffe, data);
 		if (sh2_jit_code_present)
 			sh2_jit_ram_written(*dst & 0x07fffffe, 2);
 		*src += src_add >> 1;
@@ -2923,9 +2923,9 @@ static void scu_dma_trigger(int level)
 		ticks = 8;
 		do
 		{
-			UINT32 size = cpu_readmem32bedw_dword(index);
-			UINT32 dst = cpu_readmem32bedw_dword(index + 4);
-			UINT32 src = cpu_readmem32bedw_dword(index + 8);
+			UINT32 size = program_read_dword_32be(index);
+			UINT32 dst = program_read_dword_32be(index + 4);
+			UINT32 src = program_read_dword_32be(index + 8);
 
 			end = src >> 31;
 			src &= 0x07ffffff;
@@ -3073,113 +3073,66 @@ static READ32_HANDLER( stv_workram_h_mirror_r )
 }
 
 
-static MEMORY_READ32_START( stv_master_readmem )
-	{ 0x00000000, 0x0007ffff, MRA32_ROM },   /* bios*/
-	{ 0x00100000, 0x0010007f, stv_SMPC_r32 },/*SMPC*/
-	{ 0x00180000, 0x0018ffff, MRA32_BANK5 },	 /*Back up RAM*/
-	{ 0x00200000, 0x002fffff, MRA32_BANK4 },
-	{ 0x00400000, 0x0040001f, stv_io_r32 },
-	{ 0x02000000, 0x04ffffff, MRA32_BANK1 }, /* cartridge*/
+static ADDRESS_MAP_START( stv_master_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x00000000, 0x0007ffff) AM_READWRITE(MRA32_ROM, MWA32_ROM)	/* bios*/
+	AM_RANGE(0x00100000, 0x0010007f) AM_READWRITE(stv_SMPC_r32, stv_SMPC_w32)	/*SMPC*/
+	AM_RANGE(0x00180000, 0x0018ffff) AM_READWRITE(MRA32_BANK5, MWA32_BANK5)	/*Back up RAM*/ /* backup ram*/
+	AM_RANGE(0x00200000, 0x002fffff) AM_READWRITE(MRA32_BANK4, MWA32_BANK4)	/* workram low*/
+	AM_RANGE(0x00400000, 0x0040001f) AM_READWRITE(stv_io_r32, stv_io_w32) AM_BASE(&ioga)
+	AM_RANGE(0x01000000, 0x017fffff) AM_WRITE(minit_w)	/* MINIT, the whole mirror (prikura writes 0x01406f40) */
+	AM_RANGE(0x01800000, 0x01ffffff) AM_WRITE(sinit_w)	/* SINIT */
+	AM_RANGE(0x02000000, 0x04ffffff) AM_READWRITE(MRA32_BANK1, MWA32_ROM)	/* cartridge*/
 /*	{ 0x02200000, 0x04ffffff, read_cart }, */ /* cartridge*/
 /*	{ 0x05000000, 0x058fffff, MRA32_RAM },*/
-	{ 0x05800000, 0x0589ffff, cdregister_r },
-	/* Sound */
-	{ 0x05a00000, 0x05afffff, stv_sh2_soundram_r },
-	{ 0x05b00000, 0x05b00fff, stv_scsp_regs_r32 },
-	/* VDP1 */
-	{ 0x05c00000, 0x05c7ffff, stv_vdp1_vram_r },
-	{ 0x05c80000, 0x05cbffff, stv_vdp1_framebuffer0_r },
-	{ 0x05d00000, 0x05d0001f, stv_vdp1_regs_r },
-	/* VDP2 (the VRAM is mirrored) */
-	{ 0x05e00000, 0x05efffff, stv_vdp2_vram_r },
-	{ 0x05f00000, 0x05f7ffff, stv_vdp2_cram_r },
-	{ 0x05f80000, 0x05fbffff, stv_vdp2_regs_r },
-	{ 0x05fe0000, 0x05fe00cf, stv_scu_r32 },
-	{ 0x06000000, 0x060fffff, MRA32_BANK3 },
-	{ 0x06100000, 0x07ffffff, stv_workram_h_mirror_r }, /* hanagumi reads the char select 1p icon and timer gfx from here ..*/
-MEMORY_END
-
-static MEMORY_WRITE32_START( stv_master_writemem )
-	{ 0x00000000, 0x0007ffff, MWA32_ROM },
-	{ 0x00100000, 0x0010007f, stv_SMPC_w32 },
-	{ 0x00180000, 0x0018ffff, MWA32_BANK5 }, /* backup ram*/
-	{ 0x00200000, 0x002fffff, MWA32_BANK4 }, /* workram low*/
-	{ 0x00400000, 0x0040001f, stv_io_w32 ,&ioga },
-	{ 0x01000000, 0x017fffff, minit_w },	/* MINIT, the whole mirror (prikura writes 0x01406f40) */
-	{ 0x01800000, 0x01ffffff, sinit_w },	/* SINIT */
-	{ 0x02000000, 0x04ffffff, MWA32_ROM },
 /*	{ 0x05000000, 0x058fffff, MWA32_RAM },*/
-	{ 0x05800000, 0x0589ffff, cdregister_w },
+	AM_RANGE(0x05800000, 0x0589ffff) AM_READWRITE(cdregister_r, cdregister_w)
 	/* Sound */
-	{ 0x05a00000, 0x05afffff, stv_sh2_soundram_w },
-	{ 0x05b00000, 0x05b00fff, stv_scsp_regs_w32 },
+	AM_RANGE(0x05a00000, 0x05afffff) AM_READWRITE(stv_sh2_soundram_r, stv_sh2_soundram_w)
+	AM_RANGE(0x05b00000, 0x05b00fff) AM_READWRITE(stv_scsp_regs_r32, stv_scsp_regs_w32)
 	/* VDP1 */
-	{ 0x05c00000, 0x05c7ffff, stv_vdp1_vram_w },
-	{ 0x05c80000, 0x05cbffff, stv_vdp1_framebuffer0_w },
-	{ 0x05d00000, 0x05d0001f, stv_vdp1_regs_w },
+	AM_RANGE(0x05c00000, 0x05c7ffff) AM_READWRITE(stv_vdp1_vram_r, stv_vdp1_vram_w)
+	AM_RANGE(0x05c80000, 0x05cbffff) AM_READWRITE(stv_vdp1_framebuffer0_r, stv_vdp1_framebuffer0_w)
+	AM_RANGE(0x05d00000, 0x05d0001f) AM_READWRITE(stv_vdp1_regs_r, stv_vdp1_regs_w)
 	/* VDP2 (the VRAM is mirrored) */
-	{ 0x05e00000, 0x05efffff, stv_vdp2_vram_w },
-	{ 0x05f00000, 0x05f7ffff, stv_vdp2_cram_w },
-	{ 0x05f80000, 0x05fbffff, stv_vdp2_regs_w },
-	{ 0x05fe0000, 0x05fe00cf, stv_scu_w32 },
-	{ 0x06000000, 0x060fffff, MWA32_BANK3 },
+	AM_RANGE(0x05e00000, 0x05efffff) AM_READWRITE(stv_vdp2_vram_r, stv_vdp2_vram_w)
+	AM_RANGE(0x05f00000, 0x05f7ffff) AM_READWRITE(stv_vdp2_cram_r, stv_vdp2_cram_w)
+	AM_RANGE(0x05f80000, 0x05fbffff) AM_READWRITE(stv_vdp2_regs_r, stv_vdp2_regs_w)
+	AM_RANGE(0x05fe0000, 0x05fe00cf) AM_READWRITE(stv_scu_r32, stv_scu_w32)
+	AM_RANGE(0x06000000, 0x060fffff) AM_READWRITE(MRA32_BANK3, MWA32_BANK3)
+	AM_RANGE(0x06100000, 0x07ffffff) AM_READ(stv_workram_h_mirror_r) /* hanagumi reads the char select 1p icon and timer gfx from here ..*/
 /*	{ 0x06100000, 0x07ffffff, MWA32_NOP },*/
-MEMORY_END
+ADDRESS_MAP_END
 
 /* slave cpu shares all devices with master */
 
-static MEMORY_READ32_START( stv_slave_readmem )
-	{ 0x00000000, 0x0007ffff, MRA32_ROM },   /* bios*/
-	{ 0x00100000, 0x0010007f, stv_SMPC_r32 },/*SMPC*/
-	{ 0x00180000, 0x0018ffff, MRA32_BANK5 },	 /*Back up RAM*/
-	{ 0x00200000, 0x002fffff, MRA32_BANK4 },
-	{ 0x00400000, 0x0040001f, stv_io_r32 },
-	{ 0x02000000, 0x04ffffff, MRA32_BANK1 }, /* cartridge*/
+static ADDRESS_MAP_START( stv_slave_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x00000000, 0x0007ffff) AM_READWRITE(MRA32_ROM, MWA32_ROM)	/* bios*/
+	AM_RANGE(0x00100000, 0x0010007f) AM_READWRITE(stv_SMPC_r32, stv_SMPC_w32)	/*SMPC*/
+	AM_RANGE(0x00180000, 0x0018ffff) AM_READWRITE(MRA32_BANK5, MWA32_BANK5)	/*Back up RAM*/
+	AM_RANGE(0x00200000, 0x002fffff) AM_READWRITE(MRA32_BANK4, MWA32_BANK4)
+	AM_RANGE(0x00400000, 0x0040001f) AM_READWRITE(stv_io_r32, stv_io_w32) AM_BASE(&ioga)
+	AM_RANGE(0x01000000, 0x017fffff) AM_WRITE(minit_w)
+	AM_RANGE(0x01800000, 0x01ffffff) AM_WRITE(sinit_w)
+	AM_RANGE(0x02000000, 0x04ffffff) AM_READWRITE(MRA32_BANK1, MWA32_ROM)	/* cartridge*/
 /*	{ 0x05000000, 0x058fffff, MRA32_RAM },*/
-	{ 0x05a00000, 0x05afffff, stv_sh2_soundram_r },
-	{ 0x05b00000, 0x05b00fff, stv_scsp_regs_r32 },
-	{ 0x05c00000, 0x05c7ffff, stv_vdp1_vram_r },
-	{ 0x05c80000, 0x05cbffff, stv_vdp1_framebuffer0_r },
-	{ 0x05d00000, 0x05d0001f, stv_vdp1_regs_r },
-	{ 0x05e00000, 0x05efffff, stv_vdp2_vram_r },
-	{ 0x05f00000, 0x05f7ffff, stv_vdp2_cram_r },
-	{ 0x05f80000, 0x05fbffff, stv_vdp2_regs_r },
-	{ 0x05fe0000, 0x05fe00cf, stv_scu_r32 },
-	{ 0x06000000, 0x060fffff, MRA32_BANK3 },
-	{ 0x06100000, 0x07ffffff, stv_workram_h_mirror_r }, /* hanagumi reads the char select 1p icon and timer gfx from here ..*/
-MEMORY_END
-
-static MEMORY_WRITE32_START( stv_slave_writemem )
-	{ 0x00000000, 0x0007ffff, MWA32_ROM },
-	{ 0x00100000, 0x0010007f, stv_SMPC_w32 },
-	{ 0x00180000, 0x0018ffff, MWA32_BANK5 },
-	{ 0x00200000, 0x002fffff, MWA32_BANK4 },
-	{ 0x00400000, 0x0040001f, stv_io_w32 ,&ioga },
-	{ 0x01000000, 0x017fffff, minit_w },
-	{ 0x01800000, 0x01ffffff, sinit_w },
-	{ 0x02000000, 0x04ffffff, MWA32_ROM },
 /*	{ 0x05000000, 0x058fffff, MWA32_RAM },*/
-	{ 0x05a00000, 0x05afffff, stv_sh2_soundram_w },
-	{ 0x05b00000, 0x05b00fff, stv_scsp_regs_w32 },
-	{ 0x05c00000, 0x05c7ffff, stv_vdp1_vram_w },
-	{ 0x05c80000, 0x05cbffff, stv_vdp1_framebuffer0_w },
-	{ 0x05d00000, 0x05d0001f, stv_vdp1_regs_w },
-	{ 0x05e00000, 0x05efffff, stv_vdp2_vram_w },
-	{ 0x05f00000, 0x05f7ffff, stv_vdp2_cram_w },
-	{ 0x05f80000, 0x05fbffff, stv_vdp2_regs_w },
-	{ 0x05fe0000, 0x05fe00cf, stv_scu_w32 },
-	{ 0x06000000, 0x060fffff, MWA32_BANK3 },
-MEMORY_END
+	AM_RANGE(0x05a00000, 0x05afffff) AM_READWRITE(stv_sh2_soundram_r, stv_sh2_soundram_w)
+	AM_RANGE(0x05b00000, 0x05b00fff) AM_READWRITE(stv_scsp_regs_r32, stv_scsp_regs_w32)
+	AM_RANGE(0x05c00000, 0x05c7ffff) AM_READWRITE(stv_vdp1_vram_r, stv_vdp1_vram_w)
+	AM_RANGE(0x05c80000, 0x05cbffff) AM_READWRITE(stv_vdp1_framebuffer0_r, stv_vdp1_framebuffer0_w)
+	AM_RANGE(0x05d00000, 0x05d0001f) AM_READWRITE(stv_vdp1_regs_r, stv_vdp1_regs_w)
+	AM_RANGE(0x05e00000, 0x05efffff) AM_READWRITE(stv_vdp2_vram_r, stv_vdp2_vram_w)
+	AM_RANGE(0x05f00000, 0x05f7ffff) AM_READWRITE(stv_vdp2_cram_r, stv_vdp2_cram_w)
+	AM_RANGE(0x05f80000, 0x05fbffff) AM_READWRITE(stv_vdp2_regs_r, stv_vdp2_regs_w)
+	AM_RANGE(0x05fe0000, 0x05fe00cf) AM_READWRITE(stv_scu_r32, stv_scu_w32)
+	AM_RANGE(0x06000000, 0x060fffff) AM_READWRITE(MRA32_BANK3, MWA32_BANK3)
+	AM_RANGE(0x06100000, 0x07ffffff) AM_READ(stv_workram_h_mirror_r) /* hanagumi reads the char select 1p icon and timer gfx from here ..*/
+ADDRESS_MAP_END
 
-static MEMORY_READ16_START( sound_readmem )
-	{ 0x000000, 0x0fffff, MRA16_BANK2 },
-	{ 0x100000, 0x100fff, SCSP_0_r },
-MEMORY_END
-
-static MEMORY_WRITE16_START( sound_writemem )
-	{ 0x000000, 0x0fffff, MWA16_BANK2 },	/*actually SDRAM*/
-	{ 0x100000, 0x100fff, SCSP_0_w },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA16_BANK2, MWA16_BANK2)	/*actually SDRAM*/
+	AM_RANGE(0x100000, 0x100fff) AM_READWRITE(SCSP_0_r, SCSP_0_w)
+ADDRESS_MAP_END
 
 #define STV_PLAYER_INPUTS(_n_, _b1_, _b2_, _b3_, _b4_) \
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_##_b1_         | IPF_PLAYER##_n_ ) \
@@ -3939,26 +3892,31 @@ DRIVER_INIT ( stv )
 {
 	unsigned char *ROM = memory_region(REGION_USER1);
 
-	cpu_setbank(1,&ROM[0x000000]);
+	memory_set_bankptr(1,&ROM[0x000000]);
 	stv_hopper = 0;
 	stv_critcrsh = 0;
 	stv_trackball = 0;
 	hopper_timer = NULL;
 	scu_dma_timer[0] = scu_dma_timer[1] = scu_dma_timer[2] = NULL;
 
-	/* we allocate the memory here so its easier to share between cpus */
 	smpc_ram = auto_malloc (0x80);
 	stv_scu = auto_malloc (0x100);
 	scsp_regs = auto_malloc (0x1000);
 
 	stv_workram_h = auto_malloc (0x100000);
 	stv_workram_l = auto_malloc (0x100000);
-	stv_workram_l = auto_malloc (0x100000);
 	stv_backupram = auto_malloc (0x10000);
 
-	cpu_setbank(3,&stv_workram_h[0x000000]);
-	cpu_setbank(4,&stv_workram_l[0x000000]);
-	cpu_setbank(5,&stv_backupram[0x000000]);
+	memset(smpc_ram, 0, 0x80);
+	memset(stv_scu, 0, 0x100);
+	memset(scsp_regs, 0, 0x1000);
+	memset(stv_workram_h, 0, 0x100000);
+	memset(stv_workram_l, 0, 0x100000);
+	memset(stv_backupram, 0, 0x10000);
+
+	memory_set_bankptr(3,&stv_workram_h[0x000000]);
+	memory_set_bankptr(4,&stv_workram_l[0x000000]);
+	memory_set_bankptr(5,&stv_backupram[0x000000]);
 
 	stv_state_save_register();
 
@@ -3987,15 +3945,15 @@ DRIVER_INIT ( stv )
 	if (memory_region_length(REGION_USER1) < 0x3000000)
 	{
 		offs_t end = 0x02000000 + memory_region_length(REGION_USER1);
-		install_mem_read32_handler(0, end, 0x04ffffff, stv_cart_unmapped_r);
-		install_mem_read32_handler(1, end, 0x04ffffff, stv_cart_unmapped_r);
+		memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, end, 0x04ffffff, 0, 0, stv_cart_unmapped_r);
+		memory_install_read32_handler(1, ADDRESS_SPACE_PROGRAM, end, 0x04ffffff, 0, 0, stv_cart_unmapped_r);
 	}
 
 	/* debug .. watch the command buffer rsgun, cottonbm etc. appear to use to communicate between cpus */
-	install_mem_write32_handler(0, 0x60ffc44, 0x60ffc47, w60ffc44_write );
-	install_mem_write32_handler(0, 0x60ffc48, 0x60ffc4b, w60ffc48_write );
-	install_mem_write32_handler(1, 0x60ffc44, 0x60ffc47, w60ffc44_write );
-	install_mem_write32_handler(1, 0x60ffc48, 0x60ffc4b, w60ffc48_write );
+	memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0x60ffc44, 0x60ffc47, 0, 0, w60ffc44_write );
+	memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0x60ffc48, 0x60ffc4b, 0, 0, w60ffc48_write );
+	memory_install_write32_handler(1, ADDRESS_SPACE_PROGRAM, 0x60ffc44, 0x60ffc47, 0, 0, w60ffc44_write );
+	memory_install_write32_handler(1, ADDRESS_SPACE_PROGRAM, 0x60ffc48, 0x60ffc4b, 0, 0, w60ffc48_write );
 
 	smpc_rtc_start();
 	smpc_rtc_fill();
@@ -4009,12 +3967,12 @@ MACHINE_INIT( stv )
 
 	unsigned char *SH2ROM = memory_region(REGION_USER1);
 	unsigned char *SNDRAM = memory_region(REGION_CPU3);
-	cpu_setbank(1,&SH2ROM[0x000000]);
-	cpu_setbank(2,&SNDRAM[0x000000]);
+	memory_set_bankptr(1,&SH2ROM[0x000000]);
+	memory_set_bankptr(2,&SNDRAM[0x000000]);
 
 	/* don't let the slave cpu and the 68k go anywhere*/
-	cpu_set_halt_line(1, ASSERT_LINE);
-	cpu_set_halt_line(2, ASSERT_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_HALT, ASSERT_LINE);
+	cpunum_set_input_line(2, INPUT_LINE_HALT, ASSERT_LINE);
 
 	scu_ist = 0;
 	scu_irq_level = 0;
@@ -4080,7 +4038,7 @@ static data16_t stv_opcode_read(offs_t pc)
 		UINT32 data = stv_workram_h[(pc & 0xfffff) >> 2];
 		return (pc & 2) ? (data & 0xffff) : (data >> 16);
 	}
-	return cpu_readmem32bedw_word(pc);
+	return program_read_word_32be(pc);
 }
 
 struct sh2_config sh2_conf_master = { 0, stv_opcode_read };
@@ -4098,12 +4056,12 @@ static void scsp_irq(int irq)
 	if (irq > 0)
 	{
 		scsp_last_line = irq;
-		cpu_set_irq_line(2, irq, ASSERT_LINE);
+		cpunum_set_input_line(2, irq, ASSERT_LINE);
 	}
 	else if (irq < 0)
-		cpu_set_irq_line(2, -irq, CLEAR_LINE);
+		cpunum_set_input_line(2, -irq, CLEAR_LINE);
 	else
-		cpu_set_irq_line(2, scsp_last_line, CLEAR_LINE);
+		cpunum_set_input_line(2, scsp_last_line, CLEAR_LINE);
 }
 
 static struct SCSPinterface scsp_interface =
@@ -4126,16 +4084,16 @@ static MACHINE_DRIVER_START( stv )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(SH2, 28000000) /* 28MHz*/
-	MDRV_CPU_MEMORY(stv_master_readmem,stv_master_writemem)
+	MDRV_CPU_PROGRAM_MAP(stv_master_map, 0)
 	MDRV_CPU_VBLANK_INT(stv_interrupt,STV_LINES)
 	MDRV_CPU_CONFIG(sh2_conf_master)
 
 	MDRV_CPU_ADD(SH2, 28000000) /* 28MHz*/
-	MDRV_CPU_MEMORY(stv_slave_readmem,stv_slave_writemem)
+	MDRV_CPU_PROGRAM_MAP(stv_slave_map, 0)
 	MDRV_CPU_CONFIG(sh2_conf_slave)
 
 	MDRV_CPU_ADD(M68000, 12000000)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -4170,7 +4128,8 @@ static MACHINE_DRIVER_START( batmanfr )
 
 	MDRV_CPU_ADD_TAG("rax", ADSP2181, RAX_CLOCK)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(acclaim_rax_readmem, acclaim_rax_writemem)
+	MDRV_CPU_PROGRAM_MAP(acclaim_rax_program_map, 0)
+	MDRV_CPU_DATA_MAP(acclaim_rax_data_map, 0)
 
 	MDRV_MACHINE_INIT(batmanfr)
 
@@ -5208,8 +5167,8 @@ static WRITE32_HANDLER( stv_common_prot_w )
 
 static void stv_install_common_protection(UINT32 key)
 {
-	install_mem_read32_handler(0, 0x04fffff0, 0x04ffffff, stv_common_prot_r);
-	install_mem_write32_handler(0, 0x04fffff0, 0x04ffffff, stv_common_prot_w);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x04fffff0, 0x04ffffff, 0, 0, stv_common_prot_r);
+	memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0x04fffff0, 0x04ffffff, 0, 0, stv_common_prot_w);
 
 	memset(stv_abus, 0, sizeof(stv_abus));
 	stv_abus_protenable = stv_abus_protkey = 0;
@@ -5288,11 +5247,11 @@ static DRIVER_INIT( decathlt )
 {
 	init_ic13();
 
-	install_mem_write32_handler(0, 0x02000000, 0x037fffff, stv_5838_w);
-	install_mem_read32_handler(0, 0x027ffff8, 0x027ffffb, stv_5838_bank0_r);
-	install_mem_read32_handler(0, 0x02fffff8, 0x02fffffb, stv_5838_bank1_r);
-	install_mem_read32_handler(0, 0x037ffff8, 0x037ffffb, stv_5838_bank2_r);
-	install_mem_write32_handler(0, 0x04200000, 0x04200003, stv_5838_control_w);
+	memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0x02000000, 0x037fffff, 0, 0, stv_5838_w);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x027ffff8, 0x027ffffb, 0, 0, stv_5838_bank0_r);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x02fffff8, 0x02fffffb, 0, 0, stv_5838_bank1_r);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x037ffff8, 0x037ffffb, 0, 0, stv_5838_bank2_r);
+	memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0x04200000, 0x04200003, 0, 0, stv_5838_control_w);
 
 	stv_5838_bank = stv_5838_source = 0;
 	stv_5838_control = 2;	/* DecAthlete reads the decoder without writing the control */
@@ -5364,8 +5323,8 @@ static WRITE32_HANDLER( batmanfr_sound_comms_w )
 static DRIVER_INIT( batmanfr )
 {
 	init_ic13();
-	install_mem_write32_handler(0, 0x04800000, 0x04800003, batmanfr_sound_comms_w);
-	install_mem_write32_handler(1, 0x04800000, 0x04800003, batmanfr_sound_comms_w);
+	memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0x04800000, 0x04800003, 0, 0, batmanfr_sound_comms_w);
+	memory_install_write32_handler(1, ADDRESS_SPACE_PROGRAM, 0x04800000, 0x04800003, 0, 0, batmanfr_sound_comms_w);
 	acclaim_rax_init(mame_find_cpu_index("rax"), REGION_USER4);
 }
 

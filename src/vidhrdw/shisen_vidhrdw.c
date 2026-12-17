@@ -1,11 +1,12 @@
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 static int gfxbank;
 
 static struct tilemap *bg_tilemap;
 
-WRITE_HANDLER( sichuan2_videoram_w )
+WRITE8_HANDLER( sichuan2_videoram_w )
 {
 	if (videoram[offset] != data)
 	{
@@ -14,17 +15,14 @@ WRITE_HANDLER( sichuan2_videoram_w )
 	}
 }
 
-WRITE_HANDLER( sichuan2_bankswitch_w )
+WRITE8_HANDLER( sichuan2_bankswitch_w )
 {
-	int bankaddress;
 	int bank;
-	UINT8 *RAM = memory_region(REGION_CPU1);
 
 	if (data & 0xc0) log_cb(RETRO_LOG_DEBUG, LOGPRE "bank switch %02x\n",data);
 
 	/* bits 0-2 select ROM bank */
-	bankaddress = 0x10000 + (data & 0x07) * 0x4000;
-	cpu_setbank(1, &RAM[bankaddress]);
+	memory_set_bank(1, data & 0x07);
 
 	/* bits 3-5 select gfx bank */
 	bank = (data & 0x38) >> 3;
@@ -38,7 +36,7 @@ WRITE_HANDLER( sichuan2_bankswitch_w )
 	/* bits 6-7 unknown */
 }
 
-WRITE_HANDLER( sichuan2_paletteram_w )
+WRITE8_HANDLER( sichuan2_paletteram_w )
 {
 	int r, g, b;
 
@@ -65,6 +63,11 @@ static void get_bg_tile_info(int tile_index)
 	SET_TILE_INFO(0, code, color, 0)
 }
 
+static void sichuan2_postload(void)
+{
+	tilemap_mark_all_tiles_dirty(bg_tilemap);
+}
+
 VIDEO_START( sichuan2 )
 {
 	bg_tilemap = tilemap_create(get_bg_tile_info, tilemap_scan_rows, 
@@ -72,6 +75,10 @@ VIDEO_START( sichuan2 )
 
 	if ( !bg_tilemap )
 		return 1;
+
+	memory_configure_bank(1, 0, 8, memory_region(REGION_CPU1) + 0x10000, 0x4000);
+	state_save_register_int("sichuan2_vid", 0, "gfxbank", &gfxbank);
+	state_save_register_func_postload(sichuan2_postload);
 
 	return 0;
 }

@@ -25,8 +25,8 @@ extern VIDEO_UPDATE( orbit );
 extern UINT8* orbit_playfield_ram;
 extern UINT8* orbit_sprite_ram;
 
-extern WRITE_HANDLER( orbit_playfield_w );
-extern WRITE_HANDLER( orbit_sprite_w );
+extern WRITE8_HANDLER( orbit_playfield_w );
+extern WRITE8_HANDLER( orbit_sprite_w );
 
 static int orbit_nmi_enable;
 
@@ -37,7 +37,7 @@ static INTERRUPT_GEN( orbit_interrupt )
 {
 	if (orbit_nmi_enable)
 	{
-		cpu_set_nmi_line(0, PULSE_LINE);
+		cpunum_set_input_line(0, INPUT_LINE_NMI, PULSE_LINE);
 	}
 }
 
@@ -72,30 +72,30 @@ static MACHINE_INIT( orbit )
 }
 
 
-WRITE_HANDLER( orbit_note_w )
+WRITE8_HANDLER( orbit_note_w )
 {
 	discrete_sound_w(0, (~data) & 0xff);
 }
 
-WRITE_HANDLER( orbit_note_amp_w )
+WRITE8_HANDLER( orbit_note_amp_w )
 {
 	discrete_sound_w(1, data & 0x0f);
 	discrete_sound_w(2, (data >> 4) & 0x0f);
 }
 
-WRITE_HANDLER( orbit_noise_amp_w )
+WRITE8_HANDLER( orbit_noise_amp_w )
 {
 	discrete_sound_w(3, data & 0x0f);
 	discrete_sound_w(4, (data & 0xf0) >> 4);
 }
 
-WRITE_HANDLER( orbit_noise_rst_w )
+WRITE8_HANDLER( orbit_noise_rst_w )
 {
 	discrete_sound_w(6, 0);
 }
 
 
-WRITE_HANDLER( orbit_misc_w )
+WRITE8_HANDLER( orbit_misc_w )
 {
 	UINT8 bit = offset >> 1;
 
@@ -110,46 +110,42 @@ WRITE_HANDLER( orbit_misc_w )
 }
 
 
-WRITE_HANDLER( orbit_zeropage_w )
+WRITE8_HANDLER( orbit_zeropage_w )
 {
 	memory_region(REGION_CPU1)[offset & 0xff] = data;
 }
 
 
-READ_HANDLER( orbit_zeropage_r )
+READ8_HANDLER( orbit_zeropage_r )
 {
 	return memory_region(REGION_CPU1)[offset & 0xff];
 }
 
 
-static MEMORY_READ_START( orbit_readmem )
-	{ 0x0000, 0x00ff, MRA_RAM },
-	{ 0x0100, 0x07ff, orbit_zeropage_r },
-	{ 0x0800, 0x0800, input_port_0_r },
-	{ 0x1000, 0x1000, input_port_1_r },
-	{ 0x1800, 0x1800, input_port_2_r },
-	{ 0x2000, 0x2000, input_port_3_r },
-	{ 0x2800, 0x2800, input_port_4_r },
-	{ 0x3000, 0x33ff, MRA_RAM },
-	{ 0x6800, 0x7fff, MRA_ROM }, /* program */
-	{ 0xfc00, 0xffff, MRA_ROM }, /* program mirror */
-MEMORY_END
-
-static MEMORY_WRITE_START( orbit_writemem )
-	{ 0x0000, 0x07ff, orbit_zeropage_w },
-	{ 0x3000, 0x33bf, orbit_playfield_w, &orbit_playfield_ram },
-	{ 0x33c0, 0x33ff, orbit_sprite_w, &orbit_sprite_ram },
-	{ 0x3400, 0x37bf, orbit_playfield_w },
-	{ 0x37c0, 0x37ff, orbit_sprite_w },
-	{ 0x3800, 0x3800, orbit_note_w },
-	{ 0x3900, 0x3900, orbit_noise_amp_w },
-	{ 0x3a00, 0x3a00, orbit_note_amp_w },
-	{ 0x3c00, 0x3c0f, orbit_misc_w },
-	{ 0x3e00, 0x3e00, orbit_noise_rst_w },
-	{ 0x3f00, 0x3f00, watchdog_reset_w },
-	{ 0x6800, 0x7fff, MWA_ROM }, /* program */
-	{ 0xfc00, 0xffff, MWA_ROM }, /* program mirror */
-MEMORY_END
+static ADDRESS_MAP_START( orbit_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x00ff) AM_READ(MRA8_RAM)
+	AM_RANGE(0x0000, 0x07ff) AM_WRITE(orbit_zeropage_w)
+	AM_RANGE(0x0100, 0x07ff) AM_READ(orbit_zeropage_r)
+	AM_RANGE(0x0800, 0x0800) AM_READ(input_port_0_r)
+	AM_RANGE(0x1000, 0x1000) AM_READ(input_port_1_r)
+	AM_RANGE(0x1800, 0x1800) AM_READ(input_port_2_r)
+	AM_RANGE(0x2000, 0x2000) AM_READ(input_port_3_r)
+	AM_RANGE(0x2800, 0x2800) AM_READ(input_port_4_r)
+	AM_RANGE(0x3000, 0x33ff) AM_READ(MRA8_RAM)
+	AM_RANGE(0x3000, 0x33bf) AM_WRITE(orbit_playfield_w) AM_BASE(&orbit_playfield_ram)
+	AM_RANGE(0x33c0, 0x33ff) AM_WRITE(orbit_sprite_w) AM_BASE(&orbit_sprite_ram)
+	AM_RANGE(0x3400, 0x37bf) AM_WRITE(orbit_playfield_w)
+	AM_RANGE(0x37c0, 0x37ff) AM_WRITE(orbit_sprite_w)
+	AM_RANGE(0x3800, 0x3800) AM_WRITE(orbit_note_w)
+	AM_RANGE(0x3900, 0x3900) AM_WRITE(orbit_noise_amp_w)
+	AM_RANGE(0x3a00, 0x3a00) AM_WRITE(orbit_note_amp_w)
+	AM_RANGE(0x3c00, 0x3c0f) AM_WRITE(orbit_misc_w)
+	AM_RANGE(0x3e00, 0x3e00) AM_WRITE(orbit_noise_rst_w)
+	AM_RANGE(0x3f00, 0x3f00) AM_WRITE(watchdog_reset_w)
+	AM_RANGE(0x6800, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* program */
+	AM_RANGE(0xfc00, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* program mirror */
+	AM_RANGE(0x3400, 0x67ff) AM_ROM
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( orbit )
@@ -418,7 +414,7 @@ static MACHINE_DRIVER_START( orbit )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6800, 12096000 / 16)
-	MDRV_CPU_MEMORY(orbit_readmem, orbit_writemem)
+	MDRV_CPU_PROGRAM_MAP(orbit_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_pulse, 1)
 	MDRV_CPU_PERIODIC_INT(orbit_interrupt, 240)
 

@@ -10,6 +10,8 @@
 #include <math.h>
 
 #include <retro_inline.h>
+#undef INLINE
+#define INLINE static inline
 
 #include "driver.h"
 #include "state.h"
@@ -171,7 +173,7 @@ typedef struct
 	UINT32		noise_tab[32];			/* 17bit Noise Generator periods */
 
 	void (*irqhandler)(int irq);		/* IRQ function handler */
-	mem_write_handler porthandler;		/* port write function handler */
+	write8_handler porthandler;		/* port write function handler */
 
 	unsigned int clock;					/* chip clock in Hz (passed from 2151intf.c) */
 	unsigned int sampfreq;				/* sampling frequency in Hz (passed from 2151intf.c) */
@@ -764,7 +766,7 @@ static void init_chip_tables(YM2151 *chip)
 		}														\
 }
 
-static INLINE void envelope_KONKOFF(YM2151Operator * op, int v)
+INLINE void envelope_KONKOFF(YM2151Operator * op, int v)
 {
 	if (v&0x08)	/* M1 */
 		KEY_ON (op+0, 1)
@@ -867,7 +869,7 @@ static void timer_callback_chip_busy (int n)
 
 
 
-static INLINE void set_connect( YM2151Operator *om1, int cha, int v)
+INLINE void set_connect( YM2151Operator *om1, int cha, int v)
 {
 	YM2151Operator *om2 = om1+1;
 	YM2151Operator *oc1 = om1+2;
@@ -959,7 +961,7 @@ static INLINE void set_connect( YM2151Operator *om1, int cha, int v)
 }
 
 
-static INLINE void refresh_EG(YM2151Operator * op)
+INLINE void refresh_EG(YM2151Operator * op)
 {
 	UINT32 kc;
 	UINT32 v;
@@ -1720,7 +1722,7 @@ void YM2151ResetChip(int num)
 
 
 
-static INLINE signed int op_calc(YM2151Operator * OP, unsigned int env, signed int pm)
+INLINE signed int op_calc(YM2151Operator * OP, unsigned int env, signed int pm)
 {
 	UINT32 p;
 
@@ -1733,7 +1735,7 @@ static INLINE signed int op_calc(YM2151Operator * OP, unsigned int env, signed i
 	return tl_tab[p];
 }
 
-static INLINE signed int op_calc1(YM2151Operator * OP, unsigned int env, signed int pm)
+INLINE signed int op_calc1(YM2151Operator * OP, unsigned int env, signed int pm)
 {
 	UINT32 p;
 	INT32  i;
@@ -1757,7 +1759,7 @@ static INLINE signed int op_calc1(YM2151Operator * OP, unsigned int env, signed 
 
 #define volume_calc(OP) ((OP)->tl + ((UINT32)(OP)->volume) + (AM & (OP)->AMmask))
 
-static INLINE void chan_calc(unsigned int chan)
+INLINE void chan_calc(unsigned int chan)
 {
 	YM2151Operator *op;
 	unsigned int env;
@@ -1806,7 +1808,7 @@ static INLINE void chan_calc(unsigned int chan)
 	/* M1 */
 	op->mem_value = mem;
 }
-static INLINE void chan7_calc(void)
+INLINE void chan7_calc(void)
 {
 	YM2151Operator *op;
 	unsigned int env;
@@ -2076,7 +2078,7 @@ rate 11 1         |
                                  --
 */
 
-static INLINE void advance_eg(void)
+INLINE void advance_eg(void)
 {
 	YM2151Operator *op;
 	unsigned int i;
@@ -2160,7 +2162,7 @@ static INLINE void advance_eg(void)
 }
 
 
-static INLINE void advance(void)
+INLINE void advance(void)
 {
 	YM2151Operator *op;
 	unsigned int i;
@@ -2341,7 +2343,7 @@ static INLINE void advance(void)
 }
 
 #if 0
-static INLINE signed int acc_calc(signed int value)
+INLINE signed int acc_calc(signed int value)
 {
 	if (value>=0)
 	{
@@ -2557,7 +2559,7 @@ void YM2151SetIrqHandler(int n, void(*handler)(int irq))
 	YMPSG[n].irqhandler = handler;
 }
 
-void YM2151SetPortWriteHandler(int n, mem_write_handler handler)
+void YM2151SetPortWriteHandler(int n, write8_handler handler)
 {
 	YMPSG[n].porthandler = handler;
 }

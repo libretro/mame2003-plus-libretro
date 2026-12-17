@@ -108,15 +108,14 @@ $8000 - $ffff	ROM
 
 extern VIDEO_UPDATE( renegade );
 extern VIDEO_START( renegade );
-WRITE_HANDLER( renegade_scroll0_w );
-WRITE_HANDLER( renegade_scroll1_w );
-WRITE_HANDLER( renegade_videoram_w );
-WRITE_HANDLER( renegade_videoram2_w );
-WRITE_HANDLER( renegade_flipscreen_w );
+WRITE8_HANDLER( renegade_scroll0_w );
+WRITE8_HANDLER( renegade_scroll1_w );
+WRITE8_HANDLER( renegade_videoram_w );
+WRITE8_HANDLER( renegade_videoram2_w );
+WRITE8_HANDLER( renegade_flipscreen_w );
 
 extern UINT8 *renegade_videoram2;
 
-static int bank;
 
 /* MCU */
 static int from_main;
@@ -130,7 +129,7 @@ static UINT8 port_a_in, port_b_in, port_c_in;
 
 /********************************************************************************************/
 
-static WRITE_HANDLER( adpcm_play_w )
+static WRITE8_HANDLER( adpcm_play_w )
 {
 	int offs;
 	int len;
@@ -148,62 +147,51 @@ static WRITE_HANDLER( adpcm_play_w )
 		log_cb(RETRO_LOG_DEBUG, LOGPRE "out of range adpcm command: 0x%02x\n",data);
 }
 
-static WRITE_HANDLER( sound_w )
+static WRITE8_HANDLER( sound_w )
 {
 	soundlatch_w(offset,data);
-	cpu_set_irq_line(1,M6809_IRQ_LINE,HOLD_LINE);
+	cpunum_set_input_line(1,M6809_IRQ_LINE,HOLD_LINE);
 }
 
 
-static void setbank(void)
+static MACHINE_INIT( renegade )
 {
-	UINT8 *RAM = memory_region(REGION_CPU1);
-	cpu_setbank(1, &RAM[bank ? 0x10000 : 0x4000]);
-}
-
-static void setup_statesave(void)
-{
-	state_save_register_int("renegade", 0, "bank", &bank);
-	state_save_register_func_postload(setbank);
-}
-
-DRIVER_INIT( renegade )
-{
-	setup_statesave();
+	memory_configure_bank(1, 0, 1, memory_region(REGION_CPU1) + 0x4000, 0);
+	memory_configure_bank(1, 1, 1, memory_region(REGION_CPU1) + 0x10000, 0);
 }
 
 /***************************************************************************
     MC68705P5 I/O
 ***************************************************************************/
 
-READ_HANDLER( renegade_68705_port_a_r )
+READ8_HANDLER( renegade_68705_port_a_r )
 {
 	return (port_a_out & ddr_a) | (port_a_in & ~ddr_a);
 }
 
-WRITE_HANDLER( renegade_68705_port_a_w )
+WRITE8_HANDLER( renegade_68705_port_a_w )
 {
 	port_a_out = data;
 }
 
-WRITE_HANDLER( renegade_68705_ddr_a_w )
+WRITE8_HANDLER( renegade_68705_ddr_a_w )
 {
 	ddr_a = data;
 }
 
-READ_HANDLER( renegade_68705_port_b_r )
+READ8_HANDLER( renegade_68705_port_b_r )
 {
 	return (port_b_out & ddr_b) | (port_b_in & ~ddr_b);
 }
 
-WRITE_HANDLER( renegade_68705_port_b_w )
+WRITE8_HANDLER( renegade_68705_port_b_w )
 {
 	if ((ddr_b & 0x02) && (~data & 0x02) && (port_b_out & 0x02))
 	{
 		port_a_in = from_main;
 
 		if (main_sent)
-			cpu_set_irq_line(2, 0, CLEAR_LINE);
+			cpunum_set_input_line(2, 0, CLEAR_LINE);
 
 		main_sent = 0;
 	}
@@ -216,13 +204,13 @@ WRITE_HANDLER( renegade_68705_port_b_w )
 	port_b_out = data;
 }
 
-WRITE_HANDLER( renegade_68705_ddr_b_w )
+WRITE8_HANDLER( renegade_68705_ddr_b_w )
 {
 	ddr_b = data;
 }
 
 
-READ_HANDLER( renegade_68705_port_c_r )
+READ8_HANDLER( renegade_68705_port_c_r )
 {
 	port_c_in = 0;
 	if (main_sent)
@@ -233,12 +221,12 @@ READ_HANDLER( renegade_68705_port_c_r )
 	return (port_c_out & ddr_c) | (port_c_in & ~ddr_c);
 }
 
-WRITE_HANDLER( renegade_68705_port_c_w )
+WRITE8_HANDLER( renegade_68705_port_c_w )
 {
 	port_c_out = data;
 }
 
-WRITE_HANDLER( renegade_68705_ddr_c_w )
+WRITE8_HANDLER( renegade_68705_ddr_c_w )
 {
 	ddr_c = data;
 }
@@ -248,28 +236,28 @@ WRITE_HANDLER( renegade_68705_ddr_c_w )
     MCU interface
 ***************************************************************************/
 
-static READ_HANDLER( mcu_reset_r )
+static READ8_HANDLER( mcu_reset_r )
 {
-	cpu_set_reset_line(2, PULSE_LINE);			
+	cpunum_set_input_line(2, INPUT_LINE_RESET, PULSE_LINE);			
 
 	return 0;
 }
 
-static WRITE_HANDLER( mcu_w )
+static WRITE8_HANDLER( mcu_w )
 {
 	from_main = data;
 	main_sent = 1;
-	cpu_set_irq_line(2, 0, ASSERT_LINE);			
+	cpunum_set_input_line(2, 0, ASSERT_LINE);			
 }
 
 
-static READ_HANDLER( mcu_r )
+static READ8_HANDLER( mcu_r )
 {
 	mcu_sent = 0;
 	return from_mcu;
 }
 
-static READ_HANDLER( renegade_status_r )
+static READ8_HANDLER( renegade_status_r )
 {
     int res = input_port_2_r(0);
  
@@ -285,13 +273,9 @@ static READ_HANDLER( renegade_status_r )
 
 /********************************************************************************************/
 
-static WRITE_HANDLER( bankswitch_w )
+static WRITE8_HANDLER( bankswitch_w )
 {
-	if ((data & 1) != bank)
-	{
-		bank = data & 1;
-		setbank();
-	}
+	memory_set_bank(1, data & 1);
 }
 
 static INTERRUPT_GEN( renegade_interrupt )
@@ -313,12 +297,12 @@ static INTERRUPT_GEN( renegade_interrupt )
 	static int count;
 	count = !count;
 	if (count)
-		cpu_set_irq_line(0, IRQ_LINE_NMI, PULSE_LINE);
+		cpunum_set_input_line(0, INPUT_LINE_NMI, PULSE_LINE);
 	else
-		cpu_set_irq_line(0, 0, HOLD_LINE);
+		cpunum_set_input_line(0, 0, HOLD_LINE);
 }
 
-static WRITE_HANDLER( renegade_coin_counter_w )
+static WRITE8_HANDLER( renegade_coin_counter_w )
 {
 	/*coin_counter_w(offset,data);*/
 }
@@ -326,99 +310,70 @@ static WRITE_HANDLER( renegade_coin_counter_w )
 
 /********************************************************************************************/
 
-static MEMORY_READ_START( main_readmem )
-	{ 0x0000, 0x37ff, MRA_RAM },
-	{ 0x3800, 0x3800, input_port_0_r }, /* Player#1 controls, P1,P2 start */
-	{ 0x3801, 0x3801, input_port_1_r }, /* Player#2 controls, coin triggers */
-	{ 0x3802, 0x3802, renegade_status_r }, /* DIP2  various IO ports + M68705 signal */
-	{ 0x3803, 0x3803, input_port_3_r }, /* DIP1 */
-	{ 0x3804, 0x3804, mcu_r },
-	{ 0x3805, 0x3805, mcu_reset_r },
-	{ 0x4000, 0x7fff, MRA_BANK1 },
-	{ 0x8000, 0xffff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( main_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x37ff) AM_READ(MRA8_RAM)
+	AM_RANGE(0x0000, 0x17ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x1800, 0x1fff) AM_WRITE(renegade_videoram2_w) AM_BASE(&renegade_videoram2)
+	AM_RANGE(0x2000, 0x27ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram)
+	AM_RANGE(0x2800, 0x2fff) AM_WRITE(renegade_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0x3000, 0x30ff) AM_WRITE(paletteram_xxxxBBBBGGGGRRRR_split1_w) AM_BASE(&paletteram)
+	AM_RANGE(0x3100, 0x31ff) AM_WRITE(paletteram_xxxxBBBBGGGGRRRR_split2_w) AM_BASE(&paletteram_2)
+	AM_RANGE(0x3800, 0x3800) AM_READWRITE(input_port_0_r, renegade_scroll0_w)	/* Player#1 controls, P1,P2 start */
+	AM_RANGE(0x3801, 0x3801) AM_READWRITE(input_port_1_r, renegade_scroll1_w)	/* Player#2 controls, coin triggers */
+	AM_RANGE(0x3802, 0x3802) AM_READWRITE(renegade_status_r, sound_w)	/* DIP2  various IO ports + M68705 signal */
+	AM_RANGE(0x3803, 0x3803) AM_READWRITE(input_port_3_r, renegade_flipscreen_w)	/* DIP1 */
+	AM_RANGE(0x3804, 0x3804) AM_READWRITE(mcu_r, mcu_w)
+	AM_RANGE(0x3805, 0x3805) AM_READWRITE(mcu_reset_r, bankswitch_w)
+	AM_RANGE(0x3806, 0x3806) AM_WRITE(MWA8_NOP) /* ?? watchdog*/
+	AM_RANGE(0x3807, 0x3807) AM_WRITE(renegade_coin_counter_w)
+	AM_RANGE(0x4000, 0x7fff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0x4000, 0xffff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xffff) AM_READ(MRA8_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( main_writemem )
-	{ 0x0000, 0x17ff, MWA_RAM },
-	{ 0x1800, 0x1fff, renegade_videoram2_w, &renegade_videoram2 },
-	{ 0x2000, 0x27ff, MWA_RAM, &spriteram },
-	{ 0x2800, 0x2fff, renegade_videoram_w, &videoram },
-	{ 0x3000, 0x30ff, paletteram_xxxxBBBBGGGGRRRR_split1_w, &paletteram },
-	{ 0x3100, 0x31ff, paletteram_xxxxBBBBGGGGRRRR_split2_w, &paletteram_2 },
-	{ 0x3800, 0x3800, renegade_scroll0_w },
-	{ 0x3801, 0x3801, renegade_scroll1_w },
-	{ 0x3802, 0x3802, sound_w },
-	{ 0x3803, 0x3803, renegade_flipscreen_w },
-	{ 0x3804, 0x3804, mcu_w },
-	{ 0x3805, 0x3805, bankswitch_w },
-	{ 0x3806, 0x3806, MWA_NOP }, /* ?? watchdog*/
-	{ 0x3807, 0x3807, renegade_coin_counter_w },
-	{ 0x4000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( bootleg_main_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x37ff) AM_READ(MRA8_RAM)
+	AM_RANGE(0x0000, 0x17ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x1800, 0x1fff) AM_WRITE(renegade_videoram2_w) AM_BASE(&renegade_videoram2)
+	AM_RANGE(0x2000, 0x27ff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram)
+	AM_RANGE(0x2800, 0x2fff) AM_WRITE(renegade_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0x3000, 0x30ff) AM_WRITE(paletteram_xxxxBBBBGGGGRRRR_split1_w) AM_BASE(&paletteram)
+	AM_RANGE(0x3100, 0x31ff) AM_WRITE(paletteram_xxxxBBBBGGGGRRRR_split2_w) AM_BASE(&paletteram_2)
+	AM_RANGE(0x3800, 0x3800) AM_READWRITE(input_port_0_r, renegade_scroll0_w)	/* Player#1 controls, P1,P2 start */
+	AM_RANGE(0x3801, 0x3801) AM_READWRITE(input_port_1_r, renegade_scroll1_w)	/* Player#2 controls, coin triggers */
+	AM_RANGE(0x3802, 0x3802) AM_READWRITE(input_port_2_r, sound_w)	/* DIP2  various IO ports */
+	AM_RANGE(0x3803, 0x3803) AM_READWRITE(input_port_3_r, renegade_flipscreen_w)	/* DIP1 */
+	AM_RANGE(0x3805, 0x3805) AM_READWRITE(MRA8_NOP, bankswitch_w)
+	AM_RANGE(0x3806, 0x3806) AM_WRITE(MWA8_NOP) /* ?? watchdog */
+	AM_RANGE(0x3807, 0x3807) AM_WRITE(renegade_coin_counter_w)
+	AM_RANGE(0x4000, 0x7fff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0x4000, 0xffff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xffff) AM_READ(MRA8_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( bootleg_main_readmem )
-	{ 0x0000, 0x37ff, MRA_RAM },
-	{ 0x3800, 0x3800, input_port_0_r }, /* Player#1 controls, P1,P2 start */
-	{ 0x3801, 0x3801, input_port_1_r }, /* Player#2 controls, coin triggers */
-	{ 0x3802, 0x3802, input_port_2_r }, /* DIP2  various IO ports */
-	{ 0x3803, 0x3803, input_port_3_r }, /* DIP1 */
-	{ 0x3805, 0x3805, MRA_NOP },
-	{ 0x4000, 0x7fff, MRA_BANK1 },
-	{ 0x8000, 0xffff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0fff) AM_RAM
+	AM_RANGE(0x1000, 0x1000) AM_READ(soundlatch_r)
+	AM_RANGE(0x1800, 0x1800) AM_WRITE(MWA8_NOP) /* this gets written the same values as 0x2000*/
+	AM_RANGE(0x2000, 0x2000) AM_WRITE(adpcm_play_w)
+	AM_RANGE(0x2800, 0x2800) AM_WRITE(YM3526_control_port_0_w)
+	AM_RANGE(0x2801, 0x2801) AM_READWRITE(YM3526_status_port_0_r, YM3526_write_port_0_w)
+	AM_RANGE(0x3000, 0x3000) AM_WRITE(MWA8_NOP) /* adpcm related? stereo pan? */
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( bootleg_main_writemem )
-	{ 0x0000, 0x17ff, MWA_RAM },
-	{ 0x1800, 0x1fff, renegade_videoram2_w, &renegade_videoram2 },
-	{ 0x2000, 0x27ff, MWA_RAM, &spriteram },
-	{ 0x2800, 0x2fff, renegade_videoram_w, &videoram },
-	{ 0x3000, 0x30ff, paletteram_xxxxBBBBGGGGRRRR_split1_w, &paletteram },
-	{ 0x3100, 0x31ff, paletteram_xxxxBBBBGGGGRRRR_split2_w, &paletteram_2 },
-	{ 0x3800, 0x3800, renegade_scroll0_w },
-	{ 0x3801, 0x3801, renegade_scroll1_w },
-	{ 0x3802, 0x3802, sound_w },
-	{ 0x3803, 0x3803, renegade_flipscreen_w },
-	{ 0x3805, 0x3805, bankswitch_w },
-	{ 0x3806, 0x3806, MWA_NOP }, /* ?? watchdog */
-	{ 0x3807, 0x3807, renegade_coin_counter_w },
-	{ 0x4000, 0xffff, MWA_ROM },
-MEMORY_END
-
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x0fff, MRA_RAM },
-	{ 0x1000, 0x1000, soundlatch_r },
-	{ 0x2801, 0x2801, YM3526_status_port_0_r },
-	{ 0x8000, 0xffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0x0fff, MWA_RAM },
-	{ 0x1800, 0x1800, MWA_NOP }, /* this gets written the same values as 0x2000*/
-	{ 0x2000, 0x2000, adpcm_play_w },
-	{ 0x2800, 0x2800, YM3526_control_port_0_w },
-	{ 0x2801, 0x2801, YM3526_write_port_0_w },
-	{ 0x3000, 0x3000, MWA_NOP }, /* adpcm related? stereo pan? */
-	{ 0x8000, 0xffff, MWA_ROM },
-MEMORY_END
-
-static MEMORY_READ_START( renegade_m68705_readmem )
-	{ 0x0000, 0x0000, renegade_68705_port_a_r },
-	{ 0x0001, 0x0001, renegade_68705_port_b_r },
-	{ 0x0002, 0x0002, renegade_68705_port_c_r },
-	{ 0x0010, 0x007f, MRA_RAM },
-	{ 0x0080, 0x07ff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( renegade_m68705_writemem )
-	{ 0x0000, 0x0000, renegade_68705_port_a_w },
-	{ 0x0001, 0x0001, renegade_68705_port_b_w },
-	{ 0x0002, 0x0002, renegade_68705_port_c_w },
-	{ 0x0004, 0x0004, renegade_68705_ddr_a_w },
-	{ 0x0005, 0x0005, renegade_68705_ddr_b_w },
-	{ 0x0006, 0x0006, renegade_68705_ddr_c_w },
-	{ 0x0010, 0x007f, MWA_RAM },
-	{ 0x0080, 0x07ff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( renegade_m68705_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0000) AM_READWRITE(renegade_68705_port_a_r, renegade_68705_port_a_w)
+	AM_RANGE(0x0001, 0x0001) AM_READWRITE(renegade_68705_port_b_r, renegade_68705_port_b_w)
+	AM_RANGE(0x0002, 0x0002) AM_READWRITE(renegade_68705_port_c_r, renegade_68705_port_c_w)
+	AM_RANGE(0x0004, 0x0004) AM_WRITE(renegade_68705_ddr_a_w)
+	AM_RANGE(0x0005, 0x0005) AM_WRITE(renegade_68705_ddr_b_w)
+	AM_RANGE(0x0006, 0x0006) AM_WRITE(renegade_68705_ddr_c_w)
+	AM_RANGE(0x0010, 0x007f) AM_RAM
+	AM_RANGE(0x0080, 0x07ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x0003, 0x000f) AM_ROM
+	AM_RANGE(0x0007, 0x000f) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( renegade )
@@ -617,7 +572,7 @@ static struct GfxDecodeInfo gfxdecodeinfo[] =
 /* handler called by the 3526 emulator when the internal timers cause an IRQ */
 static void irqhandler(int linestate)
 {
-	cpu_set_irq_line(1,M6809_FIRQ_LINE,linestate);
+	cpunum_set_input_line(1,M6809_FIRQ_LINE,linestate);
 }
 
 static struct YM3526interface ym3526_interface =
@@ -642,16 +597,17 @@ static MACHINE_DRIVER_START( renegade )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6502, 12000000/8)	/* 1.5 MHz (measured) */
-	MDRV_CPU_MEMORY(main_readmem,main_writemem)
+	MDRV_CPU_PROGRAM_MAP(main_map, 0)
 	MDRV_CPU_VBLANK_INT(renegade_interrupt,2)
 
 	MDRV_CPU_ADD(M6809, 12000000/8)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 1.5 MHz (measured) */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 								/* IRQs are caused by the main CPU */
 	MDRV_CPU_ADD(M68705, 12000000/4)
-	MDRV_CPU_MEMORY(renegade_m68705_readmem, renegade_m68705_writemem)	
+	MDRV_CPU_PROGRAM_MAP(renegade_m68705_map, 0)	
 
+	MDRV_MACHINE_INIT(renegade)
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION*2)
 
@@ -675,13 +631,14 @@ static MACHINE_DRIVER_START( kuniokub )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6502, 12000000/8)	/* 1.5 MHz (measured) */
-	MDRV_CPU_MEMORY(bootleg_main_readmem,bootleg_main_writemem)
+	MDRV_CPU_PROGRAM_MAP(bootleg_main_map, 0)
 	MDRV_CPU_VBLANK_INT(renegade_interrupt,2)
 
 	MDRV_CPU_ADD(M6809, 12000000/8)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 1.5 MHz (measured) */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 								/* IRQs are caused by the main CPU */	
+	MDRV_MACHINE_INIT(renegade)
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION*2)
 
@@ -868,7 +825,7 @@ ROM_START( kuniokub )
 ROM_END
 
 
-GAME( 1986, renegade, 0,		    renegade, renegade, renegade, ROT0, "Technos (Taito America license)", "Renegade (US)" )
+GAME( 1986, renegade, 0,		    renegade, renegade, 0,         ROT0, "Technos (Taito America license)", "Renegade (US)" )
 GAME( 1986, renegadeb,renegade, kuniokub, renegade, 0,        ROT0, "bootleg", "Renegade (US bootleg)" )
-GAME( 1986, kuniokun, renegade, renegade, renegade, renegade, ROT0, "Technos", "Nekketsu Kouha Kunio-kun (Japan)" )
+GAME( 1986, kuniokun, renegade, renegade, renegade, 0,         ROT0, "Technos", "Nekketsu Kouha Kunio-kun (Japan)" )
 GAME( 1986, kuniokub, renegade, kuniokub, renegade, 0, 	      ROT0, "bootleg", "Nekketsu Kouha Kunio-kun (Japan bootleg)" )

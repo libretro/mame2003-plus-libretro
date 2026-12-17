@@ -1441,22 +1441,22 @@ void YMF271_sh_reset( void )
 			ymf271_reset(&YMF271[i]);
 }
 
-READ_HANDLER( YMF271_0_r )
+READ8_HANDLER( YMF271_0_r )
 {
 	return ymf271_r(0, offset);
 }
 
-WRITE_HANDLER( YMF271_0_w )
+WRITE8_HANDLER( YMF271_0_w )
 {
 	ymf271_w(0, offset, data);
 }
 
-READ_HANDLER( YMF271_1_r )
+READ8_HANDLER( YMF271_1_r )
 {
 	return ymf271_r(1, offset);
 }
 
-WRITE_HANDLER( YMF271_1_w )
+WRITE8_HANDLER( YMF271_1_w )
 {
 	ymf271_w(1, offset, data);
 }

@@ -11,19 +11,25 @@ TO-DO: - Fix the input ports of Kaos
 ****************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 VIDEO_START( gameplan );
-READ_HANDLER( gameplan_video_r );
-WRITE_HANDLER( gameplan_video_w );
-READ_HANDLER( gameplan_sound_r );
-WRITE_HANDLER( gameplan_sound_w );
-READ_HANDLER( gameplan_via5_r );
-WRITE_HANDLER( gameplan_via5_w );
+READ8_HANDLER( gameplan_video_r );
+WRITE8_HANDLER( gameplan_video_w );
+READ8_HANDLER( gameplan_sound_r );
+WRITE8_HANDLER( gameplan_sound_w );
+READ8_HANDLER( gameplan_via5_r );
+WRITE8_HANDLER( gameplan_via5_w );
 
 static int gameplan_current_port;
 
-static WRITE_HANDLER( gameplan_port_select_w )
+void gameplan_driver_register_state(void)
+{
+	state_save_register_int("gameplan", 0, "current_port", &gameplan_current_port);
+}
+
+static WRITE8_HANDLER( gameplan_port_select_w )
 {
 #ifdef VERY_VERBOSE
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "VIA 2: PC %04x: %x -> reg%X\n",activecpu_get_pc(), data, offset);
@@ -83,63 +89,47 @@ static WRITE_HANDLER( gameplan_port_select_w )
 	}
 }
 
-static READ_HANDLER( gameplan_port_r )
+static READ8_HANDLER( gameplan_port_r )
 {
 	return readinputport(gameplan_current_port);
 }
 
-static MEMORY_READ_START( readmem )
-    { 0x0000, 0x03ff, MRA_RAM },
-    { 0x032d, 0x03d8, MRA_RAM }, /* note: 300-32c and 3d9-3ff is
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x03ff) AM_RAM
+    AM_RANGE(0x032d, 0x03d8) AM_READ(MRA8_RAM) /* note: 300-32c and 3d9-3ff is
 								  * written but never read?
 								  * (write by code at e1df and e1e9,
 								  * 32d is read by e258)*/
-    { 0x2000, 0x200f, gameplan_video_r },
-    { 0x2801, 0x2801, gameplan_port_r },
-	{ 0x3000, 0x300f, gameplan_sound_r },
-    { 0x9000, 0xffff, MRA_ROM },
+    AM_RANGE(0x2000, 0x200f) AM_READWRITE(gameplan_video_r, gameplan_video_w)	/* VIA 1 */
+    AM_RANGE(0x2800, 0x280f) AM_WRITE(gameplan_port_select_w)	/* VIA 2 */
+    AM_RANGE(0x2801, 0x2801) AM_READ(gameplan_port_r)
+    AM_RANGE(0x3000, 0x300f) AM_READWRITE(gameplan_sound_r, gameplan_sound_w)	/* VIA 3 */
+    AM_RANGE(0x9000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
 
-MEMORY_END
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-    { 0x0000, 0x03ff, MWA_RAM },
-    { 0x2000, 0x200f, gameplan_video_w },		/* VIA 1 */
-    { 0x2800, 0x280f, gameplan_port_select_w },	/* VIA 2 */
-    { 0x3000, 0x300f, gameplan_sound_w },       /* VIA 3 */
-    { 0x9000, 0xffff, MWA_ROM },
-
-MEMORY_END
-
-static MEMORY_READ_START( readmem_snd )
-	{ 0x0000, 0x0026, MRA_RAM },
-	{ 0x01f6, 0x01ff, MRA_RAM },
-	{ 0x0800, 0x080f, gameplan_via5_r },
+static ADDRESS_MAP_START( map_snd, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0026) AM_RAM
+	AM_RANGE(0x01f6, 0x01ff) AM_RAM
+	AM_RANGE(0x0800, 0x080f) AM_READWRITE(gameplan_via5_r, gameplan_via5_w)
 
 #if 0
-    { 0xa001, 0xa001, gameplan_ay_3_8910_1_r }, /* AY-3-8910 */
+    AM_RANGE(0xa001, 0xa001) AM_READ(gameplan_ay_3_8910_1_r) /* AY-3-8910 */
 #else
-    { 0xa001, 0xa001, soundlatch_r }, /* AY-3-8910 */
+    AM_RANGE(0xa001, 0xa001) AM_READ(soundlatch_r) /* AY-3-8910 */
 #endif
-
-    { 0xf800, 0xffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem_snd )
-	{ 0x0000, 0x0026, MWA_RAM },
-	{ 0x01f6, 0x01ff, MWA_RAM },
-	{ 0x0800, 0x080f, gameplan_via5_w },
 
 #if 0
-    { 0xa000, 0xa000, gameplan_ay_3_8910_0_w }, /* AY-3-8910 */
-    { 0xa002, 0xa002, gameplan_ay_3_8910_2_w }, /* AY-3-8910 */
+    AM_RANGE(0xa000, 0xa000) AM_WRITE(gameplan_ay_3_8910_0_w) /* AY-3-8910 */
+    AM_RANGE(0xa002, 0xa002) AM_WRITE(gameplan_ay_3_8910_2_w) /* AY-3-8910 */
 #else
-    { 0xa000, 0xa000, AY8910_control_port_0_w }, /* AY-3-8910 */
-    { 0xa002, 0xa002, AY8910_write_port_0_w }, /* AY-3-8910 */
+    AM_RANGE(0xa000, 0xa000) AM_WRITE(AY8910_control_port_0_w) /* AY-3-8910 */
+    AM_RANGE(0xa002, 0xa002) AM_WRITE(AY8910_write_port_0_w) /* AY-3-8910 */
 #endif
 
-	{ 0xf800, 0xffff, MWA_ROM },
-
-MEMORY_END
+	AM_RANGE(0xf800, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x0027, 0x01f5) AM_RAM
+ADDRESS_MAP_END
 
 INPUT_PORTS_START( kaos )
 	PORT_START      /* IN0 - from "TEST NO.7 - status locator - coin-door" */
@@ -504,12 +494,12 @@ static MACHINE_DRIVER_START( gameplan )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6502,3579000 / 4)		/* 3.579 / 4 MHz */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1) /* 1 interrupt per frame */
 
 	MDRV_CPU_ADD(M6502,3579000 / 4)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)		/* 3.579 / 4 MHz */
-	MDRV_CPU_MEMORY(readmem_snd,writemem_snd)
+	MDRV_CPU_PROGRAM_MAP(map_snd, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(57)

@@ -12,6 +12,7 @@ robbiex@rocketmail.com
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 UINT8 *tehkanwc_videoram2;
@@ -20,7 +21,7 @@ static UINT8 led0,led1;
 
 static struct tilemap *bg_tilemap, *fg_tilemap;
 
-WRITE_HANDLER( tehkanwc_videoram_w )
+WRITE8_HANDLER( tehkanwc_videoram_w )
 {
 	if (videoram[offset] != data)
 	{
@@ -29,7 +30,7 @@ WRITE_HANDLER( tehkanwc_videoram_w )
 	}
 }
 
-WRITE_HANDLER( tehkanwc_colorram_w )
+WRITE8_HANDLER( tehkanwc_colorram_w )
 {
 	if (colorram[offset] != data)
 	{
@@ -38,7 +39,7 @@ WRITE_HANDLER( tehkanwc_colorram_w )
 	}
 }
 
-WRITE_HANDLER( tehkanwc_videoram2_w )
+WRITE8_HANDLER( tehkanwc_videoram2_w )
 {
 	if (tehkanwc_videoram2[offset] != data)
 	{
@@ -47,31 +48,44 @@ WRITE_HANDLER( tehkanwc_videoram2_w )
 	}
 }
 
-WRITE_HANDLER( tehkanwc_scroll_x_w )
+WRITE8_HANDLER( tehkanwc_scroll_x_w )
 {
 	scroll_x[offset] = data;
 }
 
-WRITE_HANDLER( tehkanwc_scroll_y_w )
+static UINT8 tehkanwc_scroll_y;
+static UINT8 tehkanwc_flipx, tehkanwc_flipy;
+
+WRITE8_HANDLER( tehkanwc_scroll_y_w )
 {
+	tehkanwc_scroll_y = data;
 	tilemap_set_scrolly(bg_tilemap, 0, data);
 }
 
-WRITE_HANDLER( tehkanwc_flipscreen_x_w )
+WRITE8_HANDLER( tehkanwc_flipscreen_x_w )
 {
+	tehkanwc_flipx = data & 0x40;
 	flip_screen_x_set(data & 0x40);
 }
 
-WRITE_HANDLER( tehkanwc_flipscreen_y_w )
+WRITE8_HANDLER( tehkanwc_flipscreen_y_w )
 {
+	tehkanwc_flipy = data & 0x40;
 	flip_screen_y_set(data & 0x40);
 }
 
-WRITE_HANDLER( gridiron_led0_w )
+static void tehkanwc_video_postload(void)
+{
+	tilemap_set_scrolly(bg_tilemap, 0, tehkanwc_scroll_y);
+	flip_screen_x_set(tehkanwc_flipx);
+	flip_screen_y_set(tehkanwc_flipy);
+}
+
+WRITE8_HANDLER( gridiron_led0_w )
 {
 	led0 = data;
 }
-WRITE_HANDLER( gridiron_led1_w )
+WRITE8_HANDLER( gridiron_led1_w )
 {
 	led1 = data;
 }
@@ -99,6 +113,8 @@ static void get_fg_tile_info(int tile_index)
 	SET_TILE_INFO(0, code, color, flags)
 }
 
+void tehkanwc_driver_register_state(void);
+
 VIDEO_START( tehkanwc )
 {
 	bg_tilemap = tilemap_create(get_bg_tile_info, tilemap_scan_rows, 
@@ -114,6 +130,15 @@ VIDEO_START( tehkanwc )
 		return 1;
 
 	tilemap_set_transparent_pen(fg_tilemap, 0);
+
+	state_save_register_UINT8("tehkanwc", 0, "scroll_x", scroll_x, 2);
+	state_save_register_UINT8("tehkanwc", 0, "scroll_y", &tehkanwc_scroll_y, 1);
+	state_save_register_UINT8("tehkanwc", 0, "flipx", &tehkanwc_flipx, 1);
+	state_save_register_UINT8("tehkanwc", 0, "flipy", &tehkanwc_flipy, 1);
+	state_save_register_UINT8("tehkanwc", 0, "led0", &led0, 1);
+	state_save_register_UINT8("tehkanwc", 0, "led1", &led1, 1);
+	state_save_register_func_postload(tehkanwc_video_postload);
+	tehkanwc_driver_register_state();
 
 	return 0;
 }

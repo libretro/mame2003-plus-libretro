@@ -327,13 +327,13 @@ static const UINT16 ks_sample_dec[0x100] =
 
 static UINT32 ks_rom_lenmask;	/* ks_rom_len - 1 when it is a power of 2 */
 
-static INLINE UINT8 ks_byte(UINT32 a)
+INLINE UINT8 ks_byte(UINT32 a)
 {
 	UINT32 i = ks_rom_base + ((a & ks_rom_mask) ^ ks_swap);
 	return ks_rom[ks_rom_lenmask ? (i & ks_rom_lenmask) : (i % ks_rom_len)];
 }
 
-static INLINE UINT16 ks_word(UINT32 a)
+INLINE UINT16 ks_word(UINT32 a)
 {
 	a &= ~1;
 	return (ks_byte(a) << 8) | ks_byte(a + 1);
@@ -345,9 +345,9 @@ static void ks_set_irq(int line, int state)
 	   interrupt handlers acknowledge the timer and re-enable interrupts a few
 	   instructions later */
 	if (cpu_getactivecpu() == KS_CPU)
-		ks0164_set_irq_line(line, state);
+		activecpu_set_info_int(CPUINFO_INT_INPUT_STATE + line, state);
 	else
-		cpu_set_irq_line(KS_CPU, line, state);
+		cpunum_set_input_line(KS_CPU, line, state);
 }
 
 /* program ROM words for the CPU core, same as ks_rom_r */
@@ -463,32 +463,21 @@ static WRITE16_HANDLER( ks_irqen_w )
 		ks_irqen_77 = data & 0xff;
 }
 
-static MEMORY_READ16_START( ks0164_readmem )
-	{ 0x0000, 0x001f, ks_vec_r },
-	{ 0x0020, 0x005f, ks_voice_r },
-	{ 0x0060, 0x0061, ks_6061_r },
-	{ 0x0062, 0x0063, ks_bank1_select_r },
-	{ 0x0064, 0x0065, ks_bank2_select_r },
-	{ 0x0068, 0x0069, ks_mpu_r },
-	{ 0x006c, 0x006d, ks_midi_r },
-	{ 0x0076, 0x0077, ks_irqen_r },
-	{ 0x0080, 0x3fff, ks_rom_r },
-	{ 0x4000, 0x7fff, ks_bank1_r },
-	{ 0x8000, 0xbfff, ks_bank2_r },
-	{ 0xe000, 0xffff, MRA16_RAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( ks0164_writemem )
-	{ 0x0020, 0x005f, ks_voice_w },
-	{ 0x0060, 0x0061, ks_6061_w },
-	{ 0x0062, 0x0063, ks_bank1_select_w },
-	{ 0x0064, 0x0065, ks_bank2_select_w },
-	{ 0x0068, 0x0069, ks_mpu_w },
-	{ 0x006c, 0x006d, ks_midi_w },
-	{ 0x0076, 0x0077, ks_irqen_w },
-	{ 0x4000, 0xbfff, MWA16_NOP },	/* the banks map the (read only) sound ROM */
-	{ 0xe000, 0xffff, MWA16_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( ks0164_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x0000, 0x001f) AM_READ(ks_vec_r)
+	AM_RANGE(0x0020, 0x005f) AM_READWRITE(ks_voice_r, ks_voice_w)
+	AM_RANGE(0x0060, 0x0061) AM_READWRITE(ks_6061_r, ks_6061_w)
+	AM_RANGE(0x0062, 0x0063) AM_READWRITE(ks_bank1_select_r, ks_bank1_select_w)
+	AM_RANGE(0x0064, 0x0065) AM_READWRITE(ks_bank2_select_r, ks_bank2_select_w)
+	AM_RANGE(0x0068, 0x0069) AM_READWRITE(ks_mpu_r, ks_mpu_w)
+	AM_RANGE(0x006c, 0x006d) AM_READWRITE(ks_midi_r, ks_midi_w)
+	AM_RANGE(0x0076, 0x0077) AM_READWRITE(ks_irqen_r, ks_irqen_w)
+	AM_RANGE(0x0080, 0x3fff) AM_READ(ks_rom_r)
+	AM_RANGE(0x4000, 0x7fff) AM_READ(ks_bank1_r)
+	AM_RANGE(0x4000, 0xbfff) AM_WRITE(MWA16_NOP)	/* the banks map the (read only) sound ROM */
+	AM_RANGE(0x8000, 0xbfff) AM_READ(ks_bank2_r)
+	AM_RANGE(0xe000, 0xffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+ADDRESS_MAP_END
 
 static void ks_timer_tick(int param)
 {
@@ -758,7 +747,7 @@ static void dg_sound_bank(int data)
 		for (voice = 0; voice < 0x20; voice++)
 			ks_sregs[voice][0] &= ~1;
 	}
-	cpu_set_reset_line(KS_CPU, PULSE_LINE);
+	cpunum_set_input_line(KS_CPU, INPUT_LINE_RESET, PULSE_LINE);
 }
 
 static WRITE32_HANDLER( dg_sound_bank_w )
@@ -768,36 +757,22 @@ static WRITE32_HANDLER( dg_sound_bank_w )
 		dg_sound_bank(data >> 16);
 }
 
-static MEMORY_READ32_START( dgpix_readmem )
-	{ 0x00000000, 0x007fffff, MRA32_RAM },
-	{ 0x40000000, 0x4003ffff, dg_vram_r },
-	{ 0xf0c8b440, 0xf0c8b447, MRA32_NOP },	/* polled by xfiles (protection related?), unmapped in MAME */
-	{ 0xe0000000, 0xe3ffffff, flash32_r },
-	{ 0xfe000000, 0xffffffff, MRA32_BANK1 },
-MEMORY_END
+static ADDRESS_MAP_START( dgpix_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x00000000, 0x007fffff) AM_READWRITE(MRA32_RAM, MWA32_RAM)
+	AM_RANGE(0x40000000, 0x4003ffff) AM_READWRITE(dg_vram_r, dg_vram_w)
+	AM_RANGE(0xf0c8b440, 0xf0c8b447) AM_READ(MRA32_NOP)	/* polled by xfiles (protection related?), unmapped in MAME */
+	AM_RANGE(0xe0000000, 0xe3ffffff) AM_READWRITE(flash32_r, flash32_w)
+	AM_RANGE(0xfe000000, 0xffffffff) AM_READWRITE(MRA32_BANK1, MWA32_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE32_START( dgpix_writemem )
-	{ 0x00000000, 0x007fffff, MWA32_RAM },
-	{ 0x40000000, 0x4003ffff, dg_vram_w },
-	{ 0xe0000000, 0xe3ffffff, flash32_w },
-	{ 0xfe000000, 0xffffffff, MWA32_ROM },
-MEMORY_END
-
-static PORT_READ32_START( dgpix_readport )
-	{ 0x0200, 0x0203, MRA32_NOP },	/* used to sync with the protection PIC? tested bits 0 and 1 */
-	{ 0x0400, 0x0403, dg_vblank_r },
-	{ 0x0a10, 0x0a13, dg_inputs_r },
-	{ 0x0c80, 0x0c83, dg_mpu_data_r },
-	{ 0x0c84, 0x0c87, dg_mpu_status_r },
-PORT_END
-
-static PORT_WRITE32_START( dgpix_writeport )
-	{ 0x0200, 0x0203, dg_coin_w },
-	{ 0x0400, 0x0403, dg_vbuffer_w },
-	{ 0x0c00, 0x0c03, MWA32_NOP },	/* writes only: 1, 0, 1 at startup */
-	{ 0x0c80, 0x0c83, dg_mpu_data_w },
-	{ 0x0c84, 0x0c87, dg_mpu_ctrl_w },
-PORT_END
+static ADDRESS_MAP_START( dgpix_portmap, ADDRESS_SPACE_IO, 32 )
+	AM_RANGE(0x0200, 0x0203) AM_READWRITE(MRA32_NOP, dg_coin_w)	/* used to sync with the protection PIC? tested bits 0 and 1 */
+	AM_RANGE(0x0400, 0x0403) AM_READWRITE(dg_vblank_r, dg_vbuffer_w)
+	AM_RANGE(0x0a10, 0x0a13) AM_READ(dg_inputs_r)
+	AM_RANGE(0x0c00, 0x0c03) AM_WRITE(MWA32_NOP)	/* writes only: 1, 0, 1 at startup */
+	AM_RANGE(0x0c80, 0x0c83) AM_READWRITE(dg_mpu_data_r, dg_mpu_data_w)
+	AM_RANGE(0x0c84, 0x0c87) AM_READWRITE(dg_mpu_status_r, dg_mpu_ctrl_w)
+ADDRESS_MAP_END
 
 /***************************************************************************
     Video
@@ -933,18 +908,18 @@ static MACHINE_INIT( dgpix )
 	if (dg_bmkey)
 	{
 		ks_rom_base = 0;
-		cpu_set_reset_line(KS_CPU, PULSE_LINE);
+		cpunum_set_input_line(KS_CPU, INPUT_LINE_RESET, PULSE_LINE);
 	}
 }
 
 static MACHINE_DRIVER_START( dgpix )
 	MDRV_CPU_ADD(E132XT, 20000000*4)	/* 4x internal multiplier */
-	MDRV_CPU_MEMORY(dgpix_readmem,dgpix_writemem)
-	MDRV_CPU_PORTS(dgpix_readport,dgpix_writeport)
+	MDRV_CPU_PROGRAM_MAP(dgpix_map, 0)
+	MDRV_CPU_IO_MAP(dgpix_portmap, 0)
 
 	MDRV_CPU_ADD(KS0164, 16934400/6)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(ks0164_readmem,ks0164_writemem)
+	MDRV_CPU_PROGRAM_MAP(ks0164_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(2500)	/* not accurate */
@@ -1144,7 +1119,7 @@ static void dgpix_init_common(int bmkey, int first_flash)
 	dg_poll_pc = 0;
 
 	dg_flashmem = memory_region(REGION_USER1);
-	cpu_setbank(1, dg_flashmem);
+	memory_set_bankptr(1, dg_flashmem);
 
 	dg_bmkey = bmkey;
 	for (k = 0; k < 8; k++)
@@ -1167,7 +1142,7 @@ static void dgpix_init_common(int bmkey, int first_flash)
 	ks_swap = 1;
 
 	if (bmkey)
-		install_mem_write32_handler(0, 0xe1000000, 0xe1000003, dg_sound_bank_w);
+		memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0xe1000000, 0xe1000003, 0, 0, dg_sound_bank_w);
 
 	state_save_register_int   ("dgpix", 0, "vbuffer", &dg_vbuffer);
 	state_save_register_int   ("dgpix", 0, "old_vbuf", &dg_old_vbuf);

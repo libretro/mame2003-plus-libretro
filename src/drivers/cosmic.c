@@ -12,8 +12,11 @@ Devil Zone      - 8022
 
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "cpu/z80/z80.h"
+
+static void cosmic_statics_register(void);
 
 
 PALETTE_INIT( panic );
@@ -27,8 +30,8 @@ VIDEO_UPDATE( devzone );
 VIDEO_UPDATE( cosmica );
 VIDEO_UPDATE( cosmicg );
 VIDEO_UPDATE( nomnlnd );
-WRITE_HANDLER( cosmic_color_register_w );
-WRITE_HANDLER( cosmic_background_enable_w );
+WRITE8_HANDLER( cosmic_color_register_w );
+WRITE8_HANDLER( cosmic_background_enable_w );
 
 
 static unsigned int pixel_clock = 0;
@@ -37,9 +40,10 @@ static unsigned int pixel_clock = 0;
 
 /* Schematics show 12 triggers for discrete sound circuits */
 
-static WRITE_HANDLER( panic_sound_output_w )
+static int panic_sound_output_w_sound_enabled =1;
+
+static WRITE8_HANDLER( panic_sound_output_w )
 {
-    static int sound_enabled=1;
 
     /* Sound Enable / Disable */
 
@@ -49,10 +53,10 @@ static WRITE_HANDLER( panic_sound_output_w )
     	if (data == 0)
         	for(count=0; count<9; count++) sample_stop(count);
 
-    	sound_enabled = data;
+    	panic_sound_output_w_sound_enabled = data;
     }
 
-    if (sound_enabled)
+    if (panic_sound_output_w_sound_enabled)
     {
         switch (offset)
         {
@@ -108,16 +112,17 @@ static WRITE_HANDLER( panic_sound_output_w )
 	#endif
 }
 
-WRITE_HANDLER( panic_sound_output2_w )
+WRITE8_HANDLER( panic_sound_output2_w )
 {
 	panic_sound_output_w(offset+15, data);
 }
 
-WRITE_HANDLER( cosmicg_output_w )
+static int cosmicg_output_w_march_select;
+static int cosmicg_output_w_gun_die_select;
+static int cosmicg_output_w_sound_enabled;
+
+WRITE8_HANDLER( cosmicg_output_w )
 {
-	static int march_select;
-    static int gun_die_select;
-    static int sound_enabled;
 
     /* Sound Enable / Disable */
 
@@ -125,12 +130,12 @@ WRITE_HANDLER( cosmicg_output_w )
     {
 	    int count;
 
-    	sound_enabled = data;
+    	cosmicg_output_w_sound_enabled = data;
     	if (data == 0)
         	for(count=0;count<9;count++) sample_stop(count);
     }
 
-    if (sound_enabled)
+    if (cosmicg_output_w_sound_enabled)
     {
         switch (offset)
         {
@@ -139,10 +144,10 @@ WRITE_HANDLER( cosmicg_output_w )
 		/* be used for anything. It is implemented for sake of */
 		/* completness. Maybe it plays a tune if you win ?     */
 		case 1:  DAC_data_w(0, -data); break;
-		case 2:  if (data) sample_start (0, march_select, 0); break;	/* March Sound */
-		case 3:  march_select = (march_select & 0xfe) | data; break;
-        case 4:  march_select = (march_select & 0xfd) | (data << 1); break;
-        case 5:  march_select = (march_select & 0xfb) | (data << 2); break;
+		case 2:  if (data) sample_start (0, cosmicg_output_w_march_select, 0); break;	/* March Sound */
+		case 3:  cosmicg_output_w_march_select = (cosmicg_output_w_march_select & 0xfe) | data; break;
+        case 4:  cosmicg_output_w_march_select = (cosmicg_output_w_march_select & 0xfd) | (data << 1); break;
+        case 5:  cosmicg_output_w_march_select = (cosmicg_output_w_march_select & 0xfb) | (data << 2); break;
 
         case 6:  if (data)  							/* Killer Attack (crawly thing at bottom of screen) */
 					sample_start(1, 8, 1);
@@ -167,8 +172,8 @@ WRITE_HANDLER( cosmicg_output_w )
 
 		case 9:  if (data) sample_start(3, 11, 0); break;	/* Got Ship */
 /*		case 11: watchdog_reset_w(0, 0); break;				 // Watchdog /*/
-		case 13: if (data) sample_start(8, 13-gun_die_select, 0); break;  /* Got Monster / Gunshot */
-		case 14: gun_die_select = data; break;
+		case 13: if (data) sample_start(8, 13-cosmicg_output_w_gun_die_select, 0); break;  /* Got Monster / Gunshot */
+		case 14: cosmicg_output_w_gun_die_select = data; break;
 		case 15: if (data) sample_start(5, 14, 0); break;	/* Coin Extend (extra base) */
         }
     }
@@ -179,10 +184,11 @@ WRITE_HANDLER( cosmicg_output_w )
 }
 
 
-static WRITE_HANDLER( cosmica_sound_output_w )
+static int cosmica_sound_output_w_sound_enabled =1;
+static int cosmica_sound_output_w_dive_bomb_b_select =0;
+
+static WRITE8_HANDLER( cosmica_sound_output_w )
 {
-    static int  sound_enabled=1;
-    static int dive_bomb_b_select=0;
 
     /* Sound Enable / Disable */
     if (offset == 11)
@@ -195,10 +201,10 @@ static WRITE_HANDLER( cosmica_sound_output_w )
 	  sample_start(0, 0, 1); /*Background Noise*/
 	}
 
-    	sound_enabled = data;
+    	cosmica_sound_output_w_sound_enabled = data;
     }
 
-    if (sound_enabled)
+    if (cosmica_sound_output_w_sound_enabled)
     {
         switch (offset)
         {
@@ -210,7 +216,7 @@ static WRITE_HANDLER( cosmica_sound_output_w )
 			if (data)
 			{
 
-			  switch(dive_bomb_b_select)
+			  switch(cosmica_sound_output_w_dive_bomb_b_select)
 			  {
 
 			    case 2:
@@ -279,17 +285,17 @@ static WRITE_HANDLER( cosmica_sound_output_w )
 		case 3: /*Dive Bombing Type B (G.S.B)*/
 
 			if (data)
-			  dive_bomb_b_select |= 0x04;
+			  cosmica_sound_output_w_dive_bomb_b_select |= 0x04;
 			else
-			  dive_bomb_b_select &= 0xFB;
+			  cosmica_sound_output_w_dive_bomb_b_select &= 0xFB;
 			break;
 
 
 		case 4: /*Dive Bombing Type B (M.S.B)*/
 			if (data)
-			  dive_bomb_b_select |= 0x02;
+			  cosmica_sound_output_w_dive_bomb_b_select |= 0x02;
 			else
-			  dive_bomb_b_select &= 0xFD;
+			  cosmica_sound_output_w_dive_bomb_b_select &= 0xFD;
 
 			break;
 
@@ -297,9 +303,9 @@ static WRITE_HANDLER( cosmica_sound_output_w )
 
 
 			if (data)
-			  dive_bomb_b_select |= 0x01;
+			  cosmica_sound_output_w_dive_bomb_b_select |= 0x01;
 			else
-			  dive_bomb_b_select &= 0xFE;
+			  cosmica_sound_output_w_dive_bomb_b_select &= 0xFE;
 			break;
 
 
@@ -342,11 +348,11 @@ static INTERRUPT_GEN( panic_interrupt )
     	if ((input_port_3_r(0) & 0xc0) != 0xc0)
         	panic_sound_output_w(17,1);
 
-		cpu_set_irq_line_and_vector(0, 0, HOLD_LINE, 0xcf);	/* RST 08h */
+		cpunum_set_input_line_and_vector(0, 0, HOLD_LINE, 0xcf);	/* RST 08h */
     }
     else
     {
-        cpu_set_irq_line_and_vector(0, 0, HOLD_LINE, 0xd7);	/* RST 10h */
+        cpunum_set_input_line_and_vector(0, 0, HOLD_LINE, 0xd7);	/* RST 10h */
     }
 }
 
@@ -357,7 +363,7 @@ static INTERRUPT_GEN( cosmica_interrupt )
     if (pixel_clock == 0)
     {
 		if (readinputport(3) & 1)	/* Left Coin */
-			cpu_set_irq_line(0, IRQ_LINE_NMI, PULSE_LINE);
+			cpunum_set_input_line(0, INPUT_LINE_NMI, PULSE_LINE);
     }
 }
 
@@ -373,11 +379,11 @@ static INTERRUPT_GEN( cosmicg_interrupt )
 	if ((readinputport(2) & 1)) /* Coin */
 	{
 		/* on tms9980, a 6 on the interrupt bus means level 4 interrupt */
-		cpu_set_irq_line_and_vector(0, 0, ASSERT_LINE, 6);
+		cpunum_set_input_line_and_vector(0, 0, ASSERT_LINE, 6);
 	}
 	else
 	{
-		cpu_set_irq_line(0, 0, CLEAR_LINE);
+		cpunum_set_input_line(0, 0, CLEAR_LINE);
 	}
 }
 
@@ -386,11 +392,11 @@ static INTERRUPT_GEN( magspot2_interrupt )
 	/* Coin 1 causes an IRQ, Coin 2 an NMI */
 	if (input_port_4_r(0) & 0x01)
 	{
-  		cpu_set_irq_line(0, 0, HOLD_LINE);
+  		cpunum_set_input_line(0, 0, HOLD_LINE);
 	}
 	else if (input_port_4_r(0) & 0x02)
 	{
-		cpu_set_irq_line(0, IRQ_LINE_NMI, PULSE_LINE);
+		cpunum_set_input_line(0, INPUT_LINE_NMI, PULSE_LINE);
 	}
 }
 
@@ -399,25 +405,25 @@ static INTERRUPT_GEN( nomnlnd_interrupt )
 	/* Coin causes an NMI */
 	if (input_port_4_r(0) & 0x01)
 	{
-		cpu_set_irq_line(0, IRQ_LINE_NMI, PULSE_LINE);
+		cpunum_set_input_line(0, INPUT_LINE_NMI, PULSE_LINE);
 	}
 }
 
 
 
-static READ_HANDLER( cosmica_pixel_clock_r )
+static READ8_HANDLER( cosmica_pixel_clock_r )
 {
 	return pixel_clock;
 }
 
-static READ_HANDLER( cosmicg_port_0_r )
+static READ8_HANDLER( cosmicg_port_0_r )
 {
 	/* The top four address lines from the CRTC are bits 0-3 */
 
 	return (input_port_0_r(0) & 0xf0) | ((cpu_getscanline() & 0xf0) >> 4);
 }
 
-static READ_HANDLER( magspot2_coinage_dip_r )
+static READ8_HANDLER( magspot2_coinage_dip_r )
 {
 	return (input_port_5_r(0) & (1 << (7 - offset))) ? 0 : 1;
 }
@@ -425,7 +431,7 @@ static READ_HANDLER( magspot2_coinage_dip_r )
 
 /* Has 8 way joystick, remap combinations to missing directions */
 
-static READ_HANDLER( nomnlnd_port_0_1_r )
+static READ8_HANDLER( nomnlnd_port_0_1_r )
 {
 	int control;
     int fire = input_port_3_r(0);
@@ -451,90 +457,73 @@ static READ_HANDLER( nomnlnd_port_0_1_r )
 
 
 
-static WRITE_HANDLER( flip_screen_w )
+static WRITE8_HANDLER( flip_screen_w )
 {
 	flip_screen_set(data&0x80);
 }
 
 
-static MEMORY_READ_START( panic_readmem )
-	{ 0x0000, 0x3fff, MRA_ROM },
-	{ 0x4000, 0x5fff, MRA_RAM },
-	{ 0x6800, 0x6800, input_port_0_r }, /* IN1 */
-	{ 0x6801, 0x6801, input_port_1_r }, /* IN2 */
-	{ 0x6802, 0x6802, input_port_2_r }, /* DSW */
-	{ 0x6803, 0x6803, input_port_3_r }, /* IN0 */
-MEMORY_END
-
-static MEMORY_WRITE_START( panic_writemem )
-	{ 0x0000, 0x3fff, MWA_ROM },
-	{ 0x4000, 0x5fff, MWA_RAM, &videoram, &videoram_size },
-	{ 0x6000, 0x601f, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0x7000, 0x700b, panic_sound_output_w },
-	{ 0x700c, 0x700e, cosmic_color_register_w },
-	{ 0x700f, 0x700f, flip_screen_w },
-	{ 0x7800, 0x7801, panic_sound_output2_w },
-MEMORY_END
+static ADDRESS_MAP_START( panic_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x4000, 0x5fff) AM_RAM AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0x6000, 0x601f) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x6800, 0x6800) AM_READ(input_port_0_r) /* IN1 */
+	AM_RANGE(0x6801, 0x6801) AM_READ(input_port_1_r) /* IN2 */
+	AM_RANGE(0x6802, 0x6802) AM_READ(input_port_2_r) /* DSW */
+	AM_RANGE(0x6803, 0x6803) AM_READ(input_port_3_r) /* IN0 */
+	AM_RANGE(0x7000, 0x700b) AM_WRITE(panic_sound_output_w)
+	AM_RANGE(0x700c, 0x700e) AM_WRITE(cosmic_color_register_w)
+	AM_RANGE(0x700f, 0x700f) AM_WRITE(flip_screen_w)
+	AM_RANGE(0x7800, 0x7801) AM_WRITE(panic_sound_output2_w)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( cosmica_readmem )
-	{ 0x0000, 0x3fff, MRA_ROM },
-	{ 0x4000, 0x5fff, MRA_RAM },
-	{ 0x6800, 0x6800, input_port_0_r }, /* IN1 */
-	{ 0x6801, 0x6801, input_port_1_r }, /* IN2 */
-	{ 0x6802, 0x6802, input_port_2_r }, /* DSW */
-	{ 0x6803, 0x6803, cosmica_pixel_clock_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( cosmica_writemem )
-	{ 0x0000, 0x3fff, MWA_ROM },
-	{ 0x4000, 0x5fff, MWA_RAM, &videoram, &videoram_size },
-	{ 0x6000, 0x601f, MWA_RAM ,&spriteram, &spriteram_size },
-    { 0x7000, 0x700b, cosmica_sound_output_w  },
-	{ 0x700c, 0x700d, cosmic_color_register_w },
-	{ 0x700f, 0x700f, flip_screen_w },
-MEMORY_END
+static ADDRESS_MAP_START( cosmica_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x4000, 0x5fff) AM_RAM AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0x6000, 0x601f) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x6800, 0x6800) AM_READ(input_port_0_r) /* IN1 */
+	AM_RANGE(0x6801, 0x6801) AM_READ(input_port_1_r) /* IN2 */
+	AM_RANGE(0x6802, 0x6802) AM_READ(input_port_2_r) /* DSW */
+	AM_RANGE(0x6803, 0x6803) AM_READ(cosmica_pixel_clock_r)
+    AM_RANGE(0x7000, 0x700b) AM_WRITE(cosmica_sound_output_w)
+	AM_RANGE(0x700c, 0x700d) AM_WRITE(cosmic_color_register_w)
+	AM_RANGE(0x700f, 0x700f) AM_WRITE(flip_screen_w)
+	AM_RANGE(0x6804, 0xffff) AM_ROM
+	AM_RANGE(0x700e, 0x700e) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( cosmicg_readmem )
-	{ 0x0000, 0x1fff, MRA_ROM },
-	{ 0x2000, 0x3fff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( cosmicg_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x2000, 0x3fff) AM_RAM AM_BASE(&videoram) AM_SIZE(&videoram_size)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( cosmicg_writemem )
-	{ 0x0000, 0x1fff, MWA_ROM },
-	{ 0x2000, 0x3fff, MWA_RAM, &videoram, &videoram_size },
-MEMORY_END
-
-static PORT_READ_START( cosmicg_readport )
-	{ 0x00, 0x00, cosmicg_port_0_r },
-	{ 0x01, 0x01, input_port_1_r },
-PORT_END
-
-static PORT_WRITE_START( cosmicg_writeport )
-	{ 0x00, 0x15, cosmicg_output_w },
-	{ 0x16, 0x17, cosmic_color_register_w },
-PORT_END
+static ADDRESS_MAP_START( cosmicg_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x00, 0x00) AM_READ(cosmicg_port_0_r)
+	AM_RANGE(0x00, 0x15) AM_WRITE(cosmicg_output_w)
+	AM_RANGE(0x01, 0x01) AM_READ(input_port_1_r)
+	AM_RANGE(0x16, 0x17) AM_WRITE(cosmic_color_register_w)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( magspot2_readmem )
-	{ 0x0000, 0x2fff, MRA_ROM },
-	{ 0x3800, 0x3807, magspot2_coinage_dip_r },
-	{ 0x5000, 0x5000, input_port_0_r },
-	{ 0x5001, 0x5001, input_port_1_r },
-	{ 0x5002, 0x5002, input_port_2_r },
-	{ 0x5003, 0x5003, input_port_3_r },
-	{ 0x6000, 0x7fff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( magspot2_writemem )
-	{ 0x0000, 0x2fff, MWA_ROM },
-	{ 0x4000, 0x401f, MWA_RAM, &spriteram, &spriteram_size},
-	{ 0x4800, 0x4800, DAC_0_data_w },
-	{ 0x480c, 0x480d, cosmic_color_register_w },
-	{ 0x480f, 0x480f, flip_screen_w },
-	{ 0x6000, 0x7fff, MWA_RAM, &videoram, &videoram_size},
-MEMORY_END
+static ADDRESS_MAP_START( magspot2_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x2fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x3800, 0x3807) AM_READ(magspot2_coinage_dip_r)
+	AM_RANGE(0x4000, 0x401f) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x4800, 0x4800) AM_WRITE(DAC_0_data_w)
+	AM_RANGE(0x480c, 0x480d) AM_WRITE(cosmic_color_register_w)
+	AM_RANGE(0x480f, 0x480f) AM_WRITE(flip_screen_w)
+	AM_RANGE(0x5000, 0x5000) AM_READ(input_port_0_r)
+	AM_RANGE(0x5001, 0x5001) AM_READ(input_port_1_r)
+	AM_RANGE(0x5002, 0x5002) AM_READ(input_port_2_r)
+	AM_RANGE(0x5003, 0x5003) AM_READ(input_port_3_r)
+	AM_RANGE(0x6000, 0x7fff) AM_RAM AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0x3000, 0x3fff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x3808, 0x4fff) AM_ROM
+	AM_RANGE(0x4801, 0x480b) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x480e, 0x480e) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( panic )
@@ -1185,6 +1174,8 @@ static struct Samplesinterface cosmica_samples_interface =
 };
 
 
+VIDEO_START( cosmic );
+
 static MACHINE_DRIVER_START( cosmic )
 
 	/* basic machine hardware */
@@ -1194,6 +1185,7 @@ static MACHINE_DRIVER_START( cosmic )
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
 
 	/* video hardware */
+	MDRV_VIDEO_START(cosmic)
 	MDRV_VIDEO_ATTRIBUTES(VIDEO_TYPE_RASTER)
 	MDRV_SCREEN_SIZE(32*8, 32*8)
 	MDRV_VISIBLE_AREA(0*8, 32*8-1, 4*8, 28*8-1)
@@ -1206,7 +1198,7 @@ static MACHINE_DRIVER_START( panic )
 	MDRV_IMPORT_FROM(cosmic)
 	MDRV_CPU_MODIFY("main")
 
-	MDRV_CPU_MEMORY(panic_readmem,panic_writemem)
+	MDRV_CPU_PROGRAM_MAP(panic_map, 0)
 	MDRV_CPU_VBLANK_INT(panic_interrupt,2)
 
 	/* video hardware */
@@ -1229,7 +1221,7 @@ static MACHINE_DRIVER_START( cosmica )
 	MDRV_IMPORT_FROM(cosmic)
 	MDRV_CPU_MODIFY("main")
 
-	MDRV_CPU_MEMORY(cosmica_readmem,cosmica_writemem)
+	MDRV_CPU_PROGRAM_MAP(cosmica_map, 0)
 	MDRV_CPU_VBLANK_INT(cosmica_interrupt,32)
 
 	/* video hardware */
@@ -1253,14 +1245,15 @@ static MACHINE_DRIVER_START( cosmicg )
 			/* R Nabet : huh ? This would imply the crystal frequency is somehow divided by 2 before being
 			fed to the tms9904 or tms9980.  Also, I have never heard of a tms9900/9980 operating under
 			1.5MHz.  So, if someone can check this... */
-	MDRV_CPU_MEMORY(cosmicg_readmem,cosmicg_writemem)
-	MDRV_CPU_PORTS(cosmicg_readport,cosmicg_writeport)
+	MDRV_CPU_PROGRAM_MAP(cosmicg_map, 0)
+	MDRV_CPU_IO_MAP(cosmicg_portmap, 0)
 	MDRV_CPU_VBLANK_INT(cosmicg_interrupt,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(0)
 
 	/* video hardware */
+	MDRV_VIDEO_START(cosmic)
 	MDRV_VIDEO_ATTRIBUTES(VIDEO_TYPE_RASTER)
 	MDRV_SCREEN_SIZE(32*8, 32*8)
 	MDRV_VISIBLE_AREA(0*8, 32*8-1, 4*8, 28*8-1)
@@ -1281,7 +1274,7 @@ static MACHINE_DRIVER_START( magspot2 )
 	MDRV_IMPORT_FROM(cosmic)
 	MDRV_CPU_MODIFY("main")
 
-	MDRV_CPU_MEMORY(magspot2_readmem,magspot2_writemem)
+	MDRV_CPU_PROGRAM_MAP(magspot2_map, 0)
 	MDRV_CPU_VBLANK_INT(magspot2_interrupt,1)
 
 	/* video hardware */
@@ -1313,7 +1306,7 @@ static MACHINE_DRIVER_START( nomnlnd )
 	MDRV_IMPORT_FROM(cosmic)
 	MDRV_CPU_MODIFY("main")
 
-	MDRV_CPU_MEMORY(magspot2_readmem,magspot2_writemem)
+	MDRV_CPU_PROGRAM_MAP(magspot2_map, 0)
 	MDRV_CPU_VBLANK_INT(nomnlnd_interrupt,1)
 
 	/* video hardware */
@@ -1676,15 +1669,15 @@ static DRIVER_INIT( cosmicg )
 
 static DRIVER_INIT( devzone )
 {
-	install_mem_write_handler(0, 0x4807, 0x4807, cosmic_background_enable_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_PROGRAM, 0x4807, 0x4807, 0, 0, cosmic_background_enable_w);
 }
 
 
 static DRIVER_INIT( nomnlnd )
 {
-	install_mem_read_handler(0, 0x5000, 0x5001, nomnlnd_port_0_1_r);
+	memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM, 0x5000, 0x5001, 0, 0, nomnlnd_port_0_1_r);
 
-	install_mem_write_handler(0, 0x4807, 0x4807, cosmic_background_enable_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_PROGRAM, 0x4807, 0x4807, 0, 0, cosmic_background_enable_w);
 }
 
 
@@ -1702,3 +1695,20 @@ GAMEX(1980, devzone,  0,       devzone,  devzone,  devzone, ROT270, "Universal",
 GAMEX(1980, devzone2, devzone, devzone,  devzone2, devzone, ROT270, "Universal", "Devil Zone (easier)", GAME_IMPERFECT_SOUND )
 GAMEX(1980, nomnlnd,  0,       nomnlnd,  nomnlnd,  nomnlnd, ROT270, "Universal", "No Man's Land", GAME_IMPERFECT_SOUND )
 GAMEX(1980, nomnlndg, nomnlnd, nomnlnd,  nomnlndg, nomnlnd, ROT270, "Universal (Gottlieb license)", "No Man's Land (Gottlieb)", GAME_IMPERFECT_SOUND )
+
+
+static void cosmic_statics_register(void)
+{
+	state_save_register_int("cosmic", 0, "panic_sound_output_w_sound_enabled", &panic_sound_output_w_sound_enabled);
+	state_save_register_int("cosmic", 0, "cosmicg_output_w_march_select", &cosmicg_output_w_march_select);
+	state_save_register_int("cosmic", 0, "cosmicg_output_w_gun_die_select", &cosmicg_output_w_gun_die_select);
+	state_save_register_int("cosmic", 0, "cosmicg_output_w_sound_enabled", &cosmicg_output_w_sound_enabled);
+	state_save_register_int("cosmic", 0, "cosmica_sound_output_w_sound_enabled", &cosmica_sound_output_w_sound_enabled);
+	state_save_register_int("cosmic", 0, "cosmica_sound_output_w_dive_bomb_b_select", &cosmica_sound_output_w_dive_bomb_b_select);
+}
+
+
+void cosmic_driver_register_state(void)
+{
+	cosmic_statics_register();
+}

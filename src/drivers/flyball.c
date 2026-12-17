@@ -5,6 +5,7 @@ Atari Flyball Driver
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 
 extern VIDEO_START( flyball );
 extern VIDEO_UPDATE( flyball );
@@ -20,14 +21,14 @@ extern UINT8* flyball_playfield_ram;
 static UINT8 flyball_potmask;
 static UINT8 flyball_potsense;
 
-static UINT8* flyball_zero_page;
+static UINT8 flyball_zero_page[0x100];
 
 
 static void flyball_joystick_callback(int potsense)
 {
 	if (potsense & ~flyball_potmask)
 	{
-		cpu_set_irq_line(0, 0, PULSE_LINE);
+		cpunum_set_input_line(0, 0, PULSE_LINE);
 	}
 
 	flyball_potsense |= potsense;
@@ -79,68 +80,75 @@ static MACHINE_INIT( flyball )
 
 	timer_set(cpu_getscanlinetime(0), 0, flyball_quarter_callback);
 
-	flyball_zero_page = auto_malloc(0x100);
+	state_save_register_UINT8("flyball", 0, "zero_page", flyball_zero_page, 0x100);
+	state_save_register_UINT8("flyball", 0, "potmask", &flyball_potmask, 1);
+	state_save_register_UINT8("flyball", 0, "potsense", &flyball_potsense, 1);
+	state_save_register_UINT8("flyball", 0, "pitcher_pic", &flyball_pitcher_pic, 1);
+	state_save_register_UINT8("flyball", 0, "pitcher_vert", &flyball_pitcher_vert, 1);
+	state_save_register_UINT8("flyball", 0, "pitcher_horz", &flyball_pitcher_horz, 1);
+	state_save_register_UINT8("flyball", 0, "ball_vert", &flyball_ball_vert, 1);
+	state_save_register_UINT8("flyball", 0, "ball_horz", &flyball_ball_horz, 1);
 }
 
 
 /* two physical buttons (start game and stop runner) share the same port bit */
 
-READ_HANDLER( flyball_input_r )
+READ8_HANDLER( flyball_input_r )
 {
 	return readinputport(0) & readinputport(5);
 }
 
-READ_HANDLER( flyball_scanline_r )
+READ8_HANDLER( flyball_scanline_r )
 {
 	return cpu_getscanline() & 0x3f;
 }
 
-READ_HANDLER( flyball_potsense_r )
+READ8_HANDLER( flyball_potsense_r )
 {
 	return flyball_potsense & ~flyball_potmask;
 }
 
-READ_HANDLER( flyball_ram_r )
+READ8_HANDLER( flyball_ram_r )
 {
 	return flyball_zero_page[offset & 0xff];
 }
 
-WRITE_HANDLER( flyball_potmask_w )
+WRITE8_HANDLER( flyball_potmask_w )
 {
 	flyball_potmask |= data & 0xf;
 }
 
-WRITE_HANDLER( flyball_ram_w )
+WRITE8_HANDLER( flyball_ram_w )
 {
 	flyball_zero_page[offset & 0xff] = data;
 }
 
-WRITE_HANDLER( flyball_pitcher_pic_w )
+WRITE8_HANDLER( flyball_pitcher_pic_w )
 {
 	flyball_pitcher_pic = data & 0xf;
 }
 
-WRITE_HANDLER( flyball_ball_vert_w )
+WRITE8_HANDLER( flyball_ball_vert_w )
 {
 	flyball_ball_vert = data;
 }
 
-WRITE_HANDLER( flyball_ball_horz_w )
+WRITE8_HANDLER( flyball_ball_horz_w )
 {
 	flyball_ball_horz = data;
 }
 
-WRITE_HANDLER( flyball_pitcher_vert_w )
+WRITE8_HANDLER( flyball_pitcher_vert_w )
 {
 	flyball_pitcher_vert = data;
 }
 
-WRITE_HANDLER( flyball_pitcher_horz_w )
+WRITE8_HANDLER( flyball_pitcher_horz_w )
 {
 	flyball_pitcher_horz = data;
 }
 
-WRITE_HANDLER( flyball_misc_w )
+WRITE8_HANDLER( flyball_misc_w )
 {
 	int bit = ~data & 1;
 
@@ -168,30 +176,23 @@ WRITE_HANDLER( flyball_misc_w )
 }
 
 
-static MEMORY_READ_START( flyball_readmem )
-	{ 0x0000, 0x01ff, flyball_ram_r },
-	{ 0x0800, 0x0800, MRA_NOP },
-	{ 0x0802, 0x0802, flyball_scanline_r },
-	{ 0x0803, 0x0803, flyball_potsense_r },
-	{ 0x0b00, 0x0b00, flyball_input_r },
-	{ 0x1000, 0x1fff, MRA_ROM }, /* program */
-	{ 0xf000, 0xffff, MRA_ROM }, /* program mirror */
-MEMORY_END
-
-static MEMORY_WRITE_START( flyball_writemem )
-	{ 0x0000, 0x01ff, flyball_ram_w },
-	{ 0x0800, 0x0800, MWA_NOP },
-	{ 0x0801, 0x0801, flyball_pitcher_pic_w },
-	{ 0x0804, 0x0804, flyball_ball_vert_w },
-	{ 0x0805, 0x0805, flyball_ball_horz_w },
-	{ 0x0806, 0x0806, flyball_pitcher_vert_w },
-	{ 0x0807, 0x0807, flyball_pitcher_horz_w },
-	{ 0x0900, 0x0900, flyball_potmask_w },
-	{ 0x0a00, 0x0a07, flyball_misc_w },
-	{ 0x0d00, 0x0eff, MWA_RAM, &flyball_playfield_ram },
-	{ 0x1000, 0x1fff, MWA_ROM }, /* program */
-	{ 0xf000, 0xffff, MWA_ROM }, /* program mirror */
-MEMORY_END
+static ADDRESS_MAP_START( flyball_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x01ff) AM_READWRITE(flyball_ram_r, flyball_ram_w)
+	AM_RANGE(0x0800, 0x0800) AM_NOP
+	AM_RANGE(0x0801, 0x0801) AM_WRITE(flyball_pitcher_pic_w)
+	AM_RANGE(0x0802, 0x0802) AM_READ(flyball_scanline_r)
+	AM_RANGE(0x0803, 0x0803) AM_READ(flyball_potsense_r)
+	AM_RANGE(0x0804, 0x0804) AM_WRITE(flyball_ball_vert_w)
+	AM_RANGE(0x0805, 0x0805) AM_WRITE(flyball_ball_horz_w)
+	AM_RANGE(0x0806, 0x0806) AM_WRITE(flyball_pitcher_vert_w)
+	AM_RANGE(0x0807, 0x0807) AM_WRITE(flyball_pitcher_horz_w)
+	AM_RANGE(0x0900, 0x0900) AM_WRITE(flyball_potmask_w)
+	AM_RANGE(0x0a00, 0x0a07) AM_WRITE(flyball_misc_w)
+	AM_RANGE(0x0b00, 0x0b00) AM_READ(flyball_input_r)
+	AM_RANGE(0x0d00, 0x0eff) AM_WRITE(MWA8_RAM) AM_BASE(&flyball_playfield_ram)
+	AM_RANGE(0x1000, 0x1fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* program */
+	AM_RANGE(0xf000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* program mirror */
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( flyball )
@@ -283,7 +284,7 @@ static MACHINE_DRIVER_START( flyball )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6502, 12096000 / 16)
-	MDRV_CPU_MEMORY(flyball_readmem, flyball_writemem)
+	MDRV_CPU_PROGRAM_MAP(flyball_map, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse, 1)
 
 	MDRV_FRAMES_PER_SECOND(60)

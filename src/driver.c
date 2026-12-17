@@ -5162,10 +5162,16 @@ BOMULEUL CHAJARA SEGA ST-V  1997/04/11
 	DRIVER( battlane )	/* -0215, -0216 (Data East part number) (c) 1986 + Taito license */
 	DRIVER( battlan2 )	/* -0215, -0216 (Data East part number) (c) 1986 + Taito license */
 	DRIVER( battlan3 )	/* -0215, -0216 (Data East part number) (c) 1986 + Taito license */
-	DRIVER( ddragon )	/* TA-0021 (c) 1987 */
+	DRIVER( ddragon )	/* TA-0021 (c) 1987 Taito (World set 1) */
+	DRIVER( ddragona )	/* TA-0021 (c) 1987 Taito (World set 2) */
 	DRIVER( ddragonu )	/* TA-0021 (c) 1987 Taito America */
-	DRIVER( ddragonw )	/* TA-0021 (c) 1987 Taito */
-	DRIVER( ddragonb )	/* bootleg */
+	DRIVER( ddragonua )	/* TA-0021 (c) 1987 Taito America */
+	DRIVER( ddragonub )	/* TA-0021 (c) 1987 Taito America */
+	DRIVER( ddragonj )	/* TA-0021 (c) 1987 (Japan set 1) */
+	DRIVER( ddragonja )	/* TA-0021 (c) 1987 (Japan set 2) */
+	DRIVER( ddragonbl2 )	/* bootleg */
+	DRIVER( ddragonbl )
+	DRIVER( ddragonbla )
 	DRIVER( spdodgeb )	/* TA-0022 (c) 1987 */
 	DRIVER( nkdodgeb )	/* TA-0022 (c) 1987 (Japan) */
 	DRIVER( chinagat )	/* TA-0023 (c) 1988 Taito + Romstar license (US) */
@@ -5176,12 +5182,18 @@ BOMULEUL CHAJARA SEGA ST-V  1997/04/11
 	DRIVER( vball )		/* TA-0025 (c) 1988 */
 	DRIVER( vball2pj )	/* TA-0025 (c) 1988 (Japan) */
 	DRIVER( ddragon2 )	/* TA-0026 (c) 1988 (World) */
-	DRIVER( ddragn2u )	/* TA-0026 (c) 1988 (US) */
-	DRIVER( toffy )		/* (c) 1993 Midas */
-	DRIVER( stoffy )	/* (c) 1994 Midas + Unico */
+	DRIVER( ddragon2u )	/* TA-0026 (c) 1988 (US) */
+	DRIVER( ddragon2j )	/* TA-0026 (c) 1988 (Japan) */
+	DRIVER( ddragon2bl )	/* bootleg */
+	DRIVER( toffy )
+	DRIVER( toffya )
+	DRIVER( stoffy )	/* (c) 1994 Midas */
+	DRIVER( stoffyu )	/* (c) 1994 Midas + Unico */
 	DRIVER( ddungeon )	/* Game Room */
+	DRIVER( ddungeone )
 	DRIVER( darktowr )	/* Game Room */
-	DRIVER( tstrike )	/* Game Room */
+	DRIVER( tstrike )
+	DRIVER( tstrikea )	/* Game Room */
 	DRIVER( ctribe )	/* TA-0028 (c) 1990 (US) */
 	DRIVER( ctribeb )	/* bootleg */
 	DRIVER( blockout )	/* TA-0029 (c) 1989 + California Dreams */

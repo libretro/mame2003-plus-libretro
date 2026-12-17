@@ -64,8 +64,7 @@ SOURCES_C += \
 	$(CORE_DIR)/timer.c \
 	$(CORE_DIR)/ui_text.c \
 	$(CORE_DIR)/usrintrf.c \
-	$(CORE_DIR)/window.c \
-	$(CORE_DIR)/x86drc.c
+	$(CORE_DIR)/window.c
 
 SOURCES_C += \
 	$(CORE_DIR)/machine/fd1089.c \
@@ -1595,12 +1594,7 @@ CPU=$(strip $(findstring M68000@,$(CPUS)))
 ifneq ($(CPU),)
 OBJDIRS += $(CORE_DIR)/cpu/m68000
 CPUDEFS += -DHAS_M68000=1
-ifdef X86_ASM_68000
-SOURCES_C += $(CORE_DIR)/cpu/m68000/asmintf.c $(CORE_DIR)/cpu/m68000/68000.c
-ASMDEFS += -DA68K0
-else
 HAS_M68KCOMMON=1
-endif
 else
 CPUDEFS += -DHAS_M68000=0
 endif
@@ -1609,13 +1603,7 @@ CPU=$(strip $(findstring M68010@,$(CPUS)))
 ifneq ($(CPU),)
 OBJDIRS += $(CORE_DIR)/cpu/m68000
 CPUDEFS += -DHAS_M68010=1
-ifdef X86_ASM_68000
-SOURCES_C += $(CORE_DIR)/cpu/m68000/asmintf.c $(CORE_DIR)/cpu/m68000/68000.c
-ASMDEFS += -DA68K0
-$(CORE_DIR)/cpu/m68000/68kem.c: $(CORE_DIR)/cpu/m68000/68kem.asm make68k.c
-else
 HAS_M68KCOMMON=1
-endif
 else
 CPUDEFS += -DHAS_M68010=0
 endif
@@ -1624,14 +1612,7 @@ CPU=$(strip $(findstring M68EC020@,$(CPUS)))
 ifneq ($(CPU),)
 OBJDIRS += $(CORE_DIR)/cpu/m68000
 CPUDEFS += -DHAS_M68EC020=1
-ifdef X86_ASM_68020
-ASMDEFS += -DA68K2
-SOURCES_C += $(CORE_DIR)/cpu/m68000/asmintf.c $(CORE_DIR)/cpu/m68000/68020.c
-ASMDEFS += -DA68KEM
-$(CORE_DIR)/cpu/m68000/68kem.c: $(CORE_DIR)/cpu/m68000/68kem.asm make68k.c
-else
 HAS_M68KCOMMON=1
-endif
 else
 CPUDEFS += -DHAS_M68EC020=0
 endif
@@ -1641,14 +1622,7 @@ CPU=$(strip $(findstring M68020@,$(CPUS)))
 ifneq ($(CPU),)
 OBJDIRS += $(CORE_DIR)/cpu/m68000
 CPUDEFS += -DHAS_M68020=1
-ifdef X86_ASM_68020
-ASMDEFS += -DA68K2
-SOURCES_C += $(CORE_DIR)/cpu/m68000/asmintf.c $(CORE_DIR)/cpu/m68000/68020.c
-ASMDEFS += -DA68KEM
-$(CORE_DIR)/cpu/m68000/68kem.c: $(CORE_DIR)/cpu/m68000/68kem.asm make68k.c
-else
 HAS_M68KCOMMON=1
-endif
 else
 CPUDEFS += -DHAS_M68020=0
 endif
@@ -2016,11 +1990,8 @@ CPUDEFS += -DHAS_R5000=0
 endif
 
 ifeq ($(HAS_MIPS3),1)
-ifdef X86_MIPS3_DRC
-SOURCES_C += $(CORE_DIR)/cpu/mips/mips3drc.c
-else
+# mips3.c, with the sljit recompiler (mips3jit.c) on every host it supports
 SOURCES_C += $(CORE_DIR)/cpu/mips/mips3.c
-endif
 ifeq ($(DEBUGGER),1)
 SOURCES_C += $(CORE_DIR)/cpu/mips/mips3dsm.c
 endif

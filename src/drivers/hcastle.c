@@ -17,34 +17,35 @@ VIDEO_START( hcastle );
 
 extern data8_t *hcastle_pf1_videoram,*hcastle_pf2_videoram;
 
-WRITE_HANDLER( hcastle_pf1_video_w );
-WRITE_HANDLER( hcastle_pf2_video_w );
-READ_HANDLER( hcastle_gfxbank_r );
-WRITE_HANDLER( hcastle_gfxbank_w );
-WRITE_HANDLER( hcastle_pf1_control_w );
-WRITE_HANDLER( hcastle_pf2_control_w );
+WRITE8_HANDLER( hcastle_pf1_video_w );
+WRITE8_HANDLER( hcastle_pf2_video_w );
+READ8_HANDLER( hcastle_gfxbank_r );
+WRITE8_HANDLER( hcastle_gfxbank_w );
+WRITE8_HANDLER( hcastle_pf1_control_w );
+WRITE8_HANDLER( hcastle_pf2_control_w );
 
-static WRITE_HANDLER( hcastle_bankswitch_w )
+static WRITE8_HANDLER( hcastle_bankswitch_w )
 {
-	unsigned char *RAM = memory_region(REGION_CPU1);
-	int bankaddress;
-
-	bankaddress = 0x10000 + (data & 0x1f) * 0x2000;
-	cpu_setbank(1,&RAM[bankaddress]);
+	memory_set_bank(1, data & 0x1f);
 }
 
-static WRITE_HANDLER( hcastle_soundirq_w )
+static MACHINE_INIT( hcastle )
 {
-	cpu_set_irq_line( 1, 0, HOLD_LINE );
+	memory_configure_bank(1, 0, 16, memory_region(REGION_CPU1) + 0x10000, 0x2000);
 }
 
-static WRITE_HANDLER( hcastle_coin_w )
+static WRITE8_HANDLER( hcastle_soundirq_w )
+{
+	cpunum_set_input_line( 1, 0, HOLD_LINE );
+}
+
+static WRITE8_HANDLER( hcastle_coin_w )
 {
 	coin_counter_w(0,data & 0x40);
 	coin_counter_w(1,data & 0x80);
 }
 
-static READ_HANDLER( speedup_r )
+static READ8_HANDLER( speedup_r )
 {
 	unsigned char *RAM = memory_region(REGION_CPU1);
 
@@ -63,72 +64,58 @@ static READ_HANDLER( speedup_r )
 
 
 
-static MEMORY_READ_START( readmem )
-	{ 0x0020, 0x003f, MRA_RAM },
-	{ 0x0220, 0x023f, MRA_RAM },
-	{ 0x0410, 0x0410, input_port_0_r },
-	{ 0x0411, 0x0411, input_port_1_r },
-	{ 0x0412, 0x0412, input_port_2_r },
-	{ 0x0413, 0x0413, input_port_5_r }, /* Dip 3 */
-	{ 0x0414, 0x0414, input_port_4_r }, /* Dip 2 */
-	{ 0x0415, 0x0415, input_port_3_r }, /* Dip 1 */
-	{ 0x0418, 0x0418, hcastle_gfxbank_r },
-	{ 0x0600, 0x06ff, paletteram_r },
-	{ 0x18dc, 0x18dc, speedup_r },
-	{ 0x0700, 0x5fff, MRA_RAM },
-	{ 0x6000, 0x7fff, MRA_BANK1 },
-	{ 0x8000, 0xffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x0007, hcastle_pf1_control_w },
-	{ 0x0020, 0x003f, MWA_RAM },	/* rowscroll? */
-	{ 0x0200, 0x0207, hcastle_pf2_control_w },
-	{ 0x0220, 0x023f, MWA_RAM },	/* rowscroll? */
-	{ 0x0400, 0x0400, hcastle_bankswitch_w },
-	{ 0x0404, 0x0404, soundlatch_w },
-	{ 0x0408, 0x0408, hcastle_soundirq_w },
-	{ 0x040c, 0x040c, watchdog_reset_w },
-	{ 0x0410, 0x0410, hcastle_coin_w },
-	{ 0x0418, 0x0418, hcastle_gfxbank_w },
-	{ 0x0600, 0x06ff, paletteram_xBBBBBGGGGGRRRRR_swap_w, &paletteram },
-	{ 0x0700, 0x1fff, MWA_RAM },
-	{ 0x2000, 0x2fff, hcastle_pf1_video_w, &hcastle_pf1_videoram },
-	{ 0x3000, 0x3fff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0x4000, 0x4fff, hcastle_pf2_video_w, &hcastle_pf2_videoram },
-	{ 0x5000, 0x5fff, MWA_RAM, &spriteram_2, &spriteram_2_size },
- 	{ 0x6000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0007) AM_WRITE(hcastle_pf1_control_w)
+	AM_RANGE(0x0020, 0x003f) AM_RAM	/* rowscroll? */
+	AM_RANGE(0x0200, 0x0207) AM_WRITE(hcastle_pf2_control_w)
+	AM_RANGE(0x0220, 0x023f) AM_RAM	/* rowscroll? */
+	AM_RANGE(0x0400, 0x0400) AM_WRITE(hcastle_bankswitch_w)
+	AM_RANGE(0x0404, 0x0404) AM_WRITE(soundlatch_w)
+	AM_RANGE(0x0408, 0x0408) AM_WRITE(hcastle_soundirq_w)
+	AM_RANGE(0x040c, 0x040c) AM_WRITE(watchdog_reset_w)
+	AM_RANGE(0x0410, 0x0410) AM_READWRITE(input_port_0_r, hcastle_coin_w)
+	AM_RANGE(0x0411, 0x0411) AM_READ(input_port_1_r)
+	AM_RANGE(0x0412, 0x0412) AM_READ(input_port_2_r)
+	AM_RANGE(0x0413, 0x0413) AM_READ(input_port_5_r) /* Dip 3 */
+	AM_RANGE(0x0414, 0x0414) AM_READ(input_port_4_r) /* Dip 2 */
+	AM_RANGE(0x0415, 0x0415) AM_READ(input_port_3_r) /* Dip 1 */
+	AM_RANGE(0x0418, 0x0418) AM_READWRITE(hcastle_gfxbank_r, hcastle_gfxbank_w)
+	AM_RANGE(0x0600, 0x06ff) AM_READWRITE(paletteram_r, paletteram_xBBBBBGGGGGRRRRR_swap_w) AM_BASE(&paletteram)
+	AM_RANGE(0x0700, 0x1fff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x18dc, 0x18dc) AM_READ(speedup_r)
+	AM_RANGE(0x0700, 0x5fff) AM_READ(MRA8_RAM)
+	AM_RANGE(0x2000, 0x2fff) AM_WRITE(hcastle_pf1_video_w) AM_BASE(&hcastle_pf1_videoram)
+	AM_RANGE(0x3000, 0x3fff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x4000, 0x4fff) AM_WRITE(hcastle_pf2_video_w) AM_BASE(&hcastle_pf2_videoram)
+	AM_RANGE(0x5000, 0x5fff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram_2) AM_SIZE(&spriteram_2_size)
+	AM_RANGE(0x6000, 0x7fff) AM_READ(MRA8_BANK1)
+ 	AM_RANGE(0x6000, 0xffff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xffff) AM_READ(MRA8_ROM)
+ADDRESS_MAP_END
 
 /*****************************************************************************/
 
-static WRITE_HANDLER( sound_bank_w )
+static WRITE8_HANDLER( sound_bank_w )
 {
 	int bank_A=(data&0x3);
 	int bank_B=((data>>2)&0x3);
 	K007232_set_bank( 0, bank_A, bank_B );
 }
 
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0xa000, 0xa000, YM3812_status_port_0_r },
-	{ 0xb000, 0xb00d, K007232_read_port_0_r },
-	{ 0xd000, 0xd000, soundlatch_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-	{ 0x9800, 0x987f, K051649_waveform_w },
-	{ 0x9880, 0x9889, K051649_frequency_w },
-	{ 0x988a, 0x988e, K051649_volume_w },
-	{ 0x988f, 0x988f, K051649_keyonoff_w },
-	{ 0xa000, 0xa000, YM3812_control_port_0_w },
-	{ 0xa001, 0xa001, YM3812_write_port_0_w },
-	{ 0xb000, 0xb00d, K007232_write_port_0_w },
-	{ 0xc000, 0xc000, sound_bank_w }, /* 7232 bankswitch */
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM
+	AM_RANGE(0x9800, 0x987f) AM_WRITE(K051649_waveform_w)
+	AM_RANGE(0x9880, 0x9889) AM_WRITE(K051649_frequency_w)
+	AM_RANGE(0x988a, 0x988e) AM_WRITE(K051649_volume_w)
+	AM_RANGE(0x988f, 0x988f) AM_WRITE(K051649_keyonoff_w)
+	AM_RANGE(0xa000, 0xa000) AM_READWRITE(YM3812_status_port_0_r, YM3812_control_port_0_w)
+	AM_RANGE(0xa001, 0xa001) AM_WRITE(YM3812_write_port_0_w)
+	AM_RANGE(0xb000, 0xb00d) AM_READWRITE(K007232_read_port_0_r, K007232_write_port_0_w)
+	AM_RANGE(0xc000, 0xc000) AM_WRITE(sound_bank_w) /* 7232 bankswitch */
+	AM_RANGE(0xd000, 0xd000) AM_READ(soundlatch_r)
+	AM_RANGE(0x8800, 0x97ff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 /*****************************************************************************/
 
@@ -261,7 +248,7 @@ static struct GfxDecodeInfo gfxdecodeinfo[] =
 
 static void irqhandler(int linestate)
 {
-/*	cpu_set_irq_line(1,0,linestate);*/
+/*	cpunum_set_input_line(1,0,linestate);*/
 }
 
 static void volume_callback(int v)
@@ -297,13 +284,14 @@ static MACHINE_DRIVER_START( hcastle )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(KONAMI, 3000000)	/* Derived from 24 MHz clock */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 
+	MDRV_MACHINE_INIT(hcastle)
 	MDRV_FRAMES_PER_SECOND(59)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)	/* frames per second verified by comparison with real board */
 

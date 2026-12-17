@@ -71,27 +71,19 @@ static READ16_HANDLER( joystick_r )
  *
  *************************************/
 
-static MEMORY_READ16_START( readmem )
-	{ 0x000000, 0x00bfff, MRA16_ROM },
-	{ 0x022000, 0x022fff, nvram_r },
-	{ 0x027000, 0x027001, joystick_r },
-	{ 0x027004, 0x027005, input_port_3_word_r },
-	{ 0x027008, 0x027009, aztarac_sound_r },
-	{ 0x02700c, 0x02700d, input_port_2_word_r },
-	{ 0x02700e, 0x02700f, watchdog_reset16_r },
-	{ 0xff8000, 0xffafff, MRA16_RAM },
-	{ 0xffe000, 0xffffff, MRA16_RAM },
-MEMORY_END
-
-
-static MEMORY_WRITE16_START( writemem )
-	{ 0x000000, 0x00bfff, MWA16_ROM },
-	{ 0x022000, 0x0220ff, MWA16_RAM, (data16_t **)&generic_nvram, &generic_nvram_size },
-	{ 0x027008, 0x027009, aztarac_sound_w },
-	{ 0xff8000, 0xffafff, MWA16_RAM, &aztarac_vectorram },
-	{ 0xffb000, 0xffb001, aztarac_ubr_w },
-	{ 0xffe000, 0xffffff, MWA16_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x00bfff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x022000, 0x022fff) AM_READ(nvram_r)
+	AM_RANGE(0x022000, 0x0220ff) AM_WRITE(MWA16_RAM) AM_BASE((data16_t **)&generic_nvram) AM_SIZE(&generic_nvram_size)
+	AM_RANGE(0x027000, 0x027001) AM_READ(joystick_r)
+	AM_RANGE(0x027004, 0x027005) AM_READ(input_port_3_word_r)
+	AM_RANGE(0x027008, 0x027009) AM_READWRITE(aztarac_sound_r, aztarac_sound_w)
+	AM_RANGE(0x02700c, 0x02700d) AM_READ(input_port_2_word_r)
+	AM_RANGE(0x02700e, 0x02700f) AM_READ(watchdog_reset16_r)
+	AM_RANGE(0xff8000, 0xffafff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&aztarac_vectorram)
+	AM_RANGE(0xffb000, 0xffb001) AM_WRITE(aztarac_ubr_w)
+	AM_RANGE(0xffe000, 0xffffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+ADDRESS_MAP_END
 
 
 
@@ -101,31 +93,25 @@ MEMORY_END
  *
  *************************************/
 
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x1fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0x8800, 0x8800, aztarac_snd_command_r },
-	{ 0x8c00, 0x8c01, AY8910_read_port_0_r },
-	{ 0x8c02, 0x8c03, AY8910_read_port_1_r },
-	{ 0x8c04, 0x8c05, AY8910_read_port_2_r },
-	{ 0x8c06, 0x8c07, AY8910_read_port_3_r },
-	{ 0x9000, 0x9000, aztarac_snd_status_r },
-MEMORY_END
-
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0x1fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-	{ 0x8c00, 0x8c00, AY8910_write_port_0_w },
-	{ 0x8c01, 0x8c01, AY8910_control_port_0_w },
-	{ 0x8c02, 0x8c02, AY8910_write_port_1_w },
-	{ 0x8c03, 0x8c03, AY8910_control_port_1_w },
-	{ 0x8c04, 0x8c04, AY8910_write_port_2_w },
-	{ 0x8c05, 0x8c05, AY8910_control_port_2_w },
-	{ 0x8c06, 0x8c06, AY8910_write_port_3_w },
-	{ 0x8c07, 0x8c07, AY8910_control_port_3_w },
-	{ 0x9000, 0x9000, aztarac_snd_status_w },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM
+	AM_RANGE(0x8800, 0x8800) AM_READ(aztarac_snd_command_r)
+	AM_RANGE(0x8c00, 0x8c01) AM_READ(AY8910_read_port_0_r)
+	AM_RANGE(0x8c00, 0x8c00) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x8c01, 0x8c01) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x8c02, 0x8c03) AM_READ(AY8910_read_port_1_r)
+	AM_RANGE(0x8c02, 0x8c02) AM_WRITE(AY8910_write_port_1_w)
+	AM_RANGE(0x8c03, 0x8c03) AM_WRITE(AY8910_control_port_1_w)
+	AM_RANGE(0x8c04, 0x8c05) AM_READ(AY8910_read_port_2_r)
+	AM_RANGE(0x8c04, 0x8c04) AM_WRITE(AY8910_write_port_2_w)
+	AM_RANGE(0x8c05, 0x8c05) AM_WRITE(AY8910_control_port_2_w)
+	AM_RANGE(0x8c06, 0x8c07) AM_READ(AY8910_read_port_3_r)
+	AM_RANGE(0x8c06, 0x8c06) AM_WRITE(AY8910_write_port_3_w)
+	AM_RANGE(0x8c07, 0x8c07) AM_WRITE(AY8910_control_port_3_w)
+	AM_RANGE(0x9000, 0x9000) AM_READWRITE(aztarac_snd_status_r, aztarac_snd_status_w)
+	AM_RANGE(0x8c08, 0x8fff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
 
@@ -187,12 +173,12 @@ static MACHINE_DRIVER_START( aztarac )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 8000000)
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(irq4_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 2000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 	MDRV_CPU_PERIODIC_INT(aztarac_snd_timed_irq,100)
 
 	MDRV_FRAMES_PER_SECOND(40)

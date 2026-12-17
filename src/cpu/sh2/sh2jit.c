@@ -123,7 +123,7 @@ static int jit_nomem_logged;
  *************************************/
 
 /* the region holding 'size' bytes at 'address' (masked), or NULL */
-static INLINE struct jit_fastram *jit_find_ram(UINT32 address, UINT32 size)
+INLINE struct jit_fastram *jit_find_ram(UINT32 address, UINT32 size)
 {
 	int i;
 	for (i = 0; i < jit_ram_count; i++)
@@ -220,9 +220,9 @@ static int jit_build_pages(int cpunum)
 		wr = !ram->readonly;
 		for (a = 0; a < (1 << JIT_PAGE_SHIFT) && (rd || wr); a += 4)
 		{
-			if ((UINT8 *)memory_get_read_ptr(cpunum, start + a) != host + a || (UINT8 *)memory_get_read_ptr(cpunum, start + a + 3) != host + a + 3)
+			if ((UINT8 *)memory_get_read_ptr(cpunum, ADDRESS_SPACE_PROGRAM, start + a) != host + a || (UINT8 *)memory_get_read_ptr(cpunum, ADDRESS_SPACE_PROGRAM, start + a + 3) != host + a + 3)
 				rd = 0;
-			if (wr && ((UINT8 *)memory_get_write_ptr(cpunum, start + a) != host + a || (UINT8 *)memory_get_write_ptr(cpunum, start + a + 3) != host + a + 3))
+			if (wr && ((UINT8 *)memory_get_write_ptr(cpunum, ADDRESS_SPACE_PROGRAM, start + a) != host + a || (UINT8 *)memory_get_write_ptr(cpunum, ADDRESS_SPACE_PROGRAM, start + a + 3) != host + a + 3))
 				wr = 0;
 		}
 		if (rd)
@@ -1530,7 +1530,7 @@ static int jit_touches_pr(UINT16 op)
 	blocks compiled, replaced or flushed later are seen, and a block that
 	is not there or does not fit is simply a return to the dispatcher.
 */
-static INLINE UINT32 jit_table_index(UINT32 pc)
+INLINE UINT32 jit_table_index(UINT32 pc)
 {
 	return (pc >> 1) & (JIT_TABLE_SIZE - 1);
 }
@@ -1863,7 +1863,7 @@ static const UINT16 jit_idle_ops[JIT_IDLE_LEN] =
 };
 
 /* the host word of the RAM long at 'address', or NULL if it is not plain RAM of this CPU */
-static INLINE UINT32 *jit_idle_ram(UINT32 address)
+INLINE UINT32 *jit_idle_ram(UINT32 address)
 {
 	UINT8 *page;
 	if ((address & 3) || (address & 0xc0000000))
@@ -2162,7 +2162,7 @@ static void jit_compile(struct jit_block *block, UINT32 pc)
 	are only translated when a long one could run, so those steps do not
 	leave blocks starting at every instruction.
 */
-static INLINE int sh2_jit_run(void)
+INLINE int sh2_jit_run(void)
 {
 	struct jit_block *block = &jit_table[jit_table_index(sh2.pc)];
 	int before;
@@ -2206,7 +2206,7 @@ static INLINE int sh2_jit_run(void)
 	}
 	if (sh2_icount == before)
 		return 0;
-	change_pc32bedw(sh2.pc & AM);
+	change_pc(sh2.pc & AM);
 	/* an interrupt a memory handler raised is taken after its instruction */
 	if (sh2.test_irq)
 	{
@@ -2220,7 +2220,7 @@ static INLINE int sh2_jit_run(void)
 
 int sh2_jit_code_present;
 static const int jit_enabled = 0;
-static INLINE int sh2_jit_run(void) { return 0; }
+INLINE int sh2_jit_run(void) { return 0; }
 static void jit_flush(void) { }
 void sh2_jit_ram_written(UINT32 address, UINT32 bytes) { }
 void sh2_jit_add_fastram(offs_t start, offs_t end, int readonly, void *base) { }

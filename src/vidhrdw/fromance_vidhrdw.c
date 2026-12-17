@@ -8,6 +8,7 @@
 ******************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "fromance.h"
 
@@ -38,7 +39,7 @@ static void crtc_interrupt_gen(int param);
  *
  *************************************/
 
-static INLINE void get_fromance_tile_info(int tile_index,int layer)
+INLINE void get_fromance_tile_info(int tile_index,int layer)
 {
 	int tile = ((local_videoram[layer][0x0000 + tile_index] & 0x80) << 9) |
 				(local_videoram[layer][0x1000 + tile_index] << 8) |
@@ -51,7 +52,7 @@ static INLINE void get_fromance_tile_info(int tile_index,int layer)
 static void get_fromance_bg_tile_info(int tile_index) { get_fromance_tile_info(tile_index, 0); }
 static void get_fromance_fg_tile_info(int tile_index) { get_fromance_tile_info(tile_index, 1); }
 
-static INLINE void get_nekkyoku_tile_info(int tile_index,int layer)
+INLINE void get_nekkyoku_tile_info(int tile_index,int layer)
 {
 	int tile = (local_videoram[layer][0x0000 + tile_index] << 8) |
 				local_videoram[layer][0x1000 + tile_index];
@@ -71,6 +72,34 @@ static void get_nekkyoku_fg_tile_info(int tile_index) { get_nekkyoku_tile_info(t
  *
  *************************************/
 
+static int flipscreen_old;
+
+static void fromance_video_postload(void)
+{
+	if (flipscreen_old != -1)
+		tilemap_set_flip(ALL_TILEMAPS, flipscreen_old ? (TILEMAP_FLIPX | TILEMAP_FLIPY) : 0);
+	tilemap_mark_all_tiles_dirty(bg_tilemap);
+	tilemap_mark_all_tiles_dirty(fg_tilemap);
+}
+
+static void fromance_video_register_state(void)
+{
+	flipscreen_old = -1;
+	state_save_register_UINT8("fromance_vid", 0, "videoram0", local_videoram[0], 0x1000 * 3);
+	state_save_register_UINT8("fromance_vid", 0, "videoram1", local_videoram[1], 0x1000 * 3);
+	state_save_register_UINT8("fromance_vid", 0, "paletteram", local_paletteram, 0x800 * 2);
+	state_save_register_UINT8("fromance_vid", 0, "selected_videoram", &selected_videoram, 1);
+	state_save_register_UINT8("fromance_vid", 0, "selected_paletteram", &selected_paletteram, 1);
+	state_save_register_INT32("fromance_vid", 0, "scrollx", (INT32 *)scrollx, 2);
+	state_save_register_INT32("fromance_vid", 0, "scrolly", (INT32 *)scrolly, 2);
+	state_save_register_UINT8("fromance_vid", 0, "gfxreg", &gfxreg, 1);
+	state_save_register_UINT8("fromance_vid", 0, "flipscreen", &flipscreen, 1);
+	state_save_register_int("fromance_vid", 0, "flipscreen_old", &flipscreen_old);
+	state_save_register_UINT8("fromance_vid", 0, "crtc_register", &crtc_register, 1);
+	state_save_register_UINT8("fromance_vid", 0, "crtc_data", crtc_data, 0x10);
+	state_save_register_func_postload(fromance_video_postload);
+}
+
 VIDEO_START( fromance )
 {
 	/* allocate tilemaps */
@@ -88,11 +117,16 @@ VIDEO_START( fromance )
 	if (!bg_tilemap || !fg_tilemap || !local_videoram[0] || !local_videoram[1] || !local_paletteram)
 		return 1;
 
+	memset(local_videoram[0], 0, 0x1000 * 3);
+	memset(local_videoram[1], 0, 0x1000 * 3);
+	memset(local_paletteram, 0, 0x800 * 2);
+
 	/* configure tilemaps */
 	tilemap_set_transparent_pen(fg_tilemap,15);
 
 	/* reset the timer */
 	crtc_timer = timer_alloc(crtc_interrupt_gen);
+	fromance_video_register_state();
 	return 0;
 }
 
@@ -113,11 +147,16 @@ VIDEO_START( nekkyoku )
 	if (!bg_tilemap || !fg_tilemap || !local_videoram[0] || !local_videoram[1] || !local_paletteram)
 		return 1;
 
+	memset(local_videoram[0], 0, 0x1000 * 3);
+	memset(local_videoram[1], 0, 0x1000 * 3);
+	memset(local_paletteram, 0, 0x800 * 2);
+
 	/* configure tilemaps */
 	tilemap_set_transparent_pen(fg_tilemap,15);
 
 	/* reset the timer */
 	crtc_timer = timer_alloc(crtc_interrupt_gen);
+	fromance_video_register_state();
 	return 0;
 }
 
@@ -129,10 +168,8 @@ VIDEO_START( nekkyoku )
  *
  *************************************/
 
-WRITE_HANDLER( fromance_gfxreg_w )
+WRITE8_HANDLER( fromance_gfxreg_w )
 {
-	static int flipscreen_old = -1;
-
 	gfxreg = data;
 	flipscreen = (data & 0x01);
 	selected_videoram = (~data >> 1) & 1;
@@ -153,7 +190,7 @@ WRITE_HANDLER( fromance_gfxreg_w )
  *
  *************************************/
 
-READ_HANDLER( fromance_paletteram_r )
+READ8_HANDLER( fromance_paletteram_r )
 {
 	/* adjust for banking and read */
 	offset |= selected_paletteram << 11;
@@ -161,7 +198,7 @@ READ_HANDLER( fromance_paletteram_r )
 }
 
 
-WRITE_HANDLER( fromance_paletteram_w )
+WRITE8_HANDLER( fromance_paletteram_w )
 {
 	int palword;
 	int r, g, b;
@@ -191,13 +228,13 @@ WRITE_HANDLER( fromance_paletteram_w )
  *
  *************************************/
 
-READ_HANDLER( fromance_videoram_r )
+READ8_HANDLER( fromance_videoram_r )
 {
 	return local_videoram[selected_videoram][offset];
 }
 
 
-WRITE_HANDLER( fromance_videoram_w )
+WRITE8_HANDLER( fromance_videoram_w )
 {
 	local_videoram[selected_videoram][offset] = data;
 	tilemap_mark_tile_dirty(selected_videoram ? fg_tilemap : bg_tilemap, offset & 0x0fff);
@@ -211,7 +248,7 @@ WRITE_HANDLER( fromance_videoram_w )
  *
  *************************************/
 
-WRITE_HANDLER( fromance_scroll_w )
+WRITE8_HANDLER( fromance_scroll_w )
 {
 	if (flipscreen)
 	{
@@ -261,13 +298,13 @@ WRITE_HANDLER( fromance_scroll_w )
 
 static void crtc_interrupt_gen(int param)
 {
-	cpu_set_irq_line(1, 0, HOLD_LINE);
+	cpunum_set_input_line(1, 0, HOLD_LINE);
 	if (param != 0)
 		timer_adjust(crtc_timer, TIME_IN_HZ(Machine->drv->frames_per_second * param), 0, TIME_IN_HZ(Machine->drv->frames_per_second * param));
 }
 
 
-WRITE_HANDLER( fromance_crtc_data_w )
+WRITE8_HANDLER( fromance_crtc_data_w )
 {
 	crtc_data[crtc_register] = data;
 
@@ -285,7 +322,7 @@ WRITE_HANDLER( fromance_crtc_data_w )
 }
 
 
-WRITE_HANDLER( fromance_crtc_register_w )
+WRITE8_HANDLER( fromance_crtc_register_w )
 {
 	crtc_register = data;
 }

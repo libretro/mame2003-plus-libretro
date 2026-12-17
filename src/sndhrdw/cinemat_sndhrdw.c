@@ -15,6 +15,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "machine/z80fmly.h"
 #include "cinemat.h"
 
@@ -28,6 +29,8 @@ static UINT32 last_frame = 0;
 static int cinemat_outputs = 0xff;
 
 cinemat_sound_handler_proc cinemat_sound_handler;
+
+static void cinemat_sound_register_state(void);
 
 
 
@@ -69,6 +72,8 @@ MACHINE_INIT( cinemat_sound )
     last_shift16 = 0xffff;
     current_pitch = 0x20000;
     last_frame = 0;
+
+	cinemat_sound_register_state();
 
 /* Pitch the Drone sound will start off at*/
 
@@ -176,13 +181,13 @@ struct Samplesinterface tailg_samples_interface =
 	tailg_sample_names
 };
 
+static UINT8 OldOutReg = 0;
+static UINT8 XRreg = 0;
+static UINT8 OldXRreg = 0x22;
+
 void tailg_sound_w(UINT8 sound_val, UINT8 bits_changed)
 {
 	/*logerror ("Error %d soundval %d bitschanged\n",sound_val,bits_changed);*/
-
-	static UINT8 OldOutReg = 0;
-	static UINT8 XRreg = 0;
-	static UINT8 OldXRreg = 0x22;
 
 	UINT8   outReg;
 	UINT8   outDiff;		/* changed bits */
@@ -539,10 +544,11 @@ struct Samplesinterface ripoff_samples_interface =
 	ripoff_sample_names
 };
 
+static UINT8 last_bg_sound;
+
 void ripoff_sound_w(UINT8 sound_val, UINT8 bits_changed)
 {
 	UINT8 shift_diff, current_bg_sound;
-    static UINT8 last_bg_sound;
 
     cinemat_shift (sound_val, bits_changed, 0x01, 0x02);
 
@@ -857,7 +863,7 @@ void demon_sound_w(UINT8 sound_val, UINT8 bits_changed)
 	}
 }
 
-static READ_HANDLER( demon_sound_r )
+static READ8_HANDLER( demon_sound_r )
 {
 	int ret;
 
@@ -888,7 +894,7 @@ struct AY8910interface demon_ay8910_interface =
 
 static void ctc_interrupt(int state)
 {
-	cpu_set_irq_line_and_vector(1, 0, HOLD_LINE, Z80_VECTOR(0,state));
+	cpunum_set_input_line_and_vector(1, 0, HOLD_LINE, Z80_VECTOR(0,state));
 }
 
 
@@ -908,35 +914,31 @@ MACHINE_INIT( demon_sound )
 {
 	demon_z80ctc_interface.baseclock[0] = Machine->drv->cpu[1].cpu_clock;
 	z80ctc_init(&demon_z80ctc_interface);
+	cinemat_sound_register_state();
 }
 
 
-MEMORY_READ_START( demon_sound_readmem )
-	{ 0x0000, 0x0fff, MRA_ROM },
-	{ 0x3000, 0x33ff, MRA_RAM },
-	{ 0x4001, 0x4001, AY8910_read_port_0_r },
-	{ 0x5001, 0x5001, AY8910_read_port_1_r },
-	{ 0x6001, 0x6001, AY8910_read_port_2_r },
-MEMORY_END
+ADDRESS_MAP_START( demon_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x3000, 0x33ff) AM_RAM
+	AM_RANGE(0x4001, 0x4001) AM_READ(AY8910_read_port_0_r)
+	AM_RANGE(0x4002, 0x4002) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x4003, 0x4003) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x5001, 0x5001) AM_READ(AY8910_read_port_1_r)
+	AM_RANGE(0x5002, 0x5002) AM_WRITE(AY8910_write_port_1_w)
+	AM_RANGE(0x5003, 0x5003) AM_WRITE(AY8910_control_port_1_w)
+	AM_RANGE(0x6001, 0x6001) AM_READ(AY8910_read_port_2_r)
+	AM_RANGE(0x6002, 0x6002) AM_WRITE(AY8910_write_port_2_w)
+	AM_RANGE(0x6003, 0x6003) AM_WRITE(AY8910_control_port_2_w)
+	AM_RANGE(0x7000, 0x7000) AM_WRITE(MWA8_NOP)  /* watchdog? */
+ADDRESS_MAP_END
 
 
-MEMORY_WRITE_START( demon_sound_writemem )
-	{ 0x0000, 0x0fff, MWA_ROM },
-	{ 0x3000, 0x33ff, MWA_RAM },
-	{ 0x4002, 0x4002, AY8910_write_port_0_w },
-	{ 0x4003, 0x4003, AY8910_control_port_0_w },
-	{ 0x5002, 0x5002, AY8910_write_port_1_w },
-	{ 0x5003, 0x5003, AY8910_control_port_1_w },
-	{ 0x6002, 0x6002, AY8910_write_port_2_w },
-	{ 0x6003, 0x6003, AY8910_control_port_2_w },
-	{ 0x7000, 0x7000, MWA_NOP },  /* watchdog? */
-MEMORY_END
-
-
-PORT_WRITE_START( demon_sound_writeport )
-	{ 0x00, 0x03, z80ctc_0_w },
-	{ 0x1c, 0x1f, z80ctc_0_w },
-PORT_END
+ADDRESS_MAP_START( demon_sound_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x03) AM_WRITE(z80ctc_0_w)
+	AM_RANGE(0x1c, 0x1f) AM_WRITE(z80ctc_0_w)
+ADDRESS_MAP_END
 
 
 static Z80_DaisyChain daisy_chain[] =
@@ -952,11 +954,29 @@ MACHINE_DRIVER_START( demon_sound )
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU);
 	MDRV_CPU_CONFIG(daisy_chain)
-	MDRV_CPU_MEMORY(demon_sound_readmem,demon_sound_writemem)
-	MDRV_CPU_PORTS(0,demon_sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(demon_sound_map,0)
+	MDRV_CPU_IO_MAP(demon_sound_portmap, 0)
 
 	MDRV_MACHINE_INIT( demon_sound )
 
 	/* sound hardware */
 	MDRV_SOUND_ADD(AY8910, demon_ay8910_interface)
 MACHINE_DRIVER_END
+
+
+static void cinemat_sound_register_state(void)
+{
+	state_save_register_UINT32("cinemat_snd", 0, "current_shift", &current_shift, 1);
+	state_save_register_UINT32("cinemat_snd", 0, "last_shift",    &last_shift, 1);
+	state_save_register_UINT32("cinemat_snd", 0, "last_shift16",  &last_shift16, 1);
+	state_save_register_UINT32("cinemat_snd", 0, "current_pitch", &current_pitch, 1);
+	state_save_register_UINT32("cinemat_snd", 0, "last_frame",    &last_frame, 1);
+	state_save_register_int   ("cinemat_snd", 0, "outputs",       &cinemat_outputs);
+	state_save_register_UINT8 ("cinemat_snd", 0, "OldOutReg",     &OldOutReg, 1);
+	state_save_register_UINT8 ("cinemat_snd", 0, "XRreg",         &XRreg, 1);
+	state_save_register_UINT8 ("cinemat_snd", 0, "OldXRreg",      &OldXRreg, 1);
+	state_save_register_UINT8 ("cinemat_snd", 0, "last_bg_sound", &last_bg_sound, 1);
+	state_save_register_int   ("cinemat_snd", 0, "sound_latch_rp", &sound_latch_rp);
+	state_save_register_int   ("cinemat_snd", 0, "sound_latch_wp", &sound_latch_wp);
+	state_save_register_INT32 ("cinemat_snd", 0, "sound_latch",   (INT32 *)sound_latch, QUEUE_ENTRY_COUNT);
+}

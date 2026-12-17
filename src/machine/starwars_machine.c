@@ -60,10 +60,8 @@ static void run_mbox(void);
  *
  *************************************/
 
-WRITE_HANDLER( starwars_out_w )
+WRITE8_HANDLER( starwars_out_w )
 {
-	unsigned char *RAM = memory_region(REGION_CPU1);
-
 	switch (offset)
 	{
 		case 0:		/* Coin counter 1 */
@@ -83,16 +81,8 @@ WRITE_HANDLER( starwars_out_w )
 			break;
 
 		case 4:		/* bank switch */
-			if (data & 0x80)
-			{
-				cpu_setbank(1, &RAM[0x10000]);
-			    if (starwars_is_esb) cpu_setbank(2, &RAM[0x1c000]);
-			}
-			else
-			{
-				cpu_setbank(1, &RAM[0x06000]);
-				if (starwars_is_esb) cpu_setbank(2, &RAM[0x0a000]);
-			}
+			memory_set_bank(1, (data & 0x80) ? 1 : 0);
+			if (starwars_is_esb) memory_set_bank(2, (data & 0x80) ? 1 : 0);
 			break;
 
 		case 5:		/* reset PRNG */
@@ -117,7 +107,7 @@ WRITE_HANDLER( starwars_out_w )
  *
  *************************************/
 
-READ_HANDLER( starwars_input_1_r )
+READ8_HANDLER( starwars_input_1_r )
 {
 	int x = readinputport(1);
 
@@ -143,7 +133,7 @@ READ_HANDLER( starwars_input_1_r )
  *
  *************************************/
 
-READ_HANDLER( starwars_adc_r )
+READ8_HANDLER( starwars_adc_r )
 {
 	/* pitch */
 	if (control_num == kPitch)
@@ -159,7 +149,7 @@ READ_HANDLER( starwars_adc_r )
 }
 
 
-WRITE_HANDLER( starwars_adc_select_w )
+WRITE8_HANDLER( starwars_adc_select_w )
 {
 	control_num = offset;
 }
@@ -326,7 +316,7 @@ void run_mbox(void)
  *
  *************************************/
 
-READ_HANDLER( swmathbx_prng_r )
+READ8_HANDLER( swmathbx_prng_r )
 {
 	PRN = (int)((PRN + 0x2364) ^ 2); /* This is a total bodge for now, but it works!*/
 	return PRN;
@@ -340,19 +330,19 @@ READ_HANDLER( swmathbx_prng_r )
  *
  *************************************/
 
-READ_HANDLER( swmathbx_reh_r )
+READ8_HANDLER( swmathbx_reh_r )
 {
 	return (div_result & 0xff00) >> 8;
 }
 
 
-READ_HANDLER( swmathbx_rel_r )
+READ8_HANDLER( swmathbx_rel_r )
 {
 	return div_result & 0x00ff;
 }
 
 
-WRITE_HANDLER( swmathbx_w )
+WRITE8_HANDLER( swmathbx_w )
 {
 	data &= 0xff;	/* ASG 971002 -- make sure we only get bytes here */
 	switch (offset)

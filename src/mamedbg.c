@@ -842,7 +842,7 @@ static s_command commands[] = {
 	"SAVE",         0,          CODE_NONE,
 	"<filename> <start> <end> [OPCODES|DATA]",
 	"Save binary to <filename> from address <start> to <end>\n" \
-	"[either OPCODES (from OP_ROM, default) or DATA (from OP_RAM), also 0|1].",
+	"[either OPCODES (from opcode_base, default) or DATA (from opcode_arg_base), also 0|1].",
 	cmd_save_to_file },
 {	(1<<EDIT_CMDS),
 	"SCANLINE",     0,          CODE_NONE,
@@ -1033,7 +1033,7 @@ static s_command commands[] = {
 { 0,	},
 };
 
-static INLINE unsigned order( unsigned offset, unsigned size )
+INLINE unsigned order( unsigned offset, unsigned size )
 {
 	switch( size )
 	{
@@ -1059,7 +1059,7 @@ static INLINE unsigned order( unsigned offset, unsigned size )
 }
 
 /* adjust an offset by shifting it left activecpu_address_shift() times */
-static INLINE unsigned lshift( unsigned offset )
+INLINE unsigned lshift( unsigned offset )
 {
 	int shift = ASHIFT;
 	if (shift > 0)
@@ -1070,7 +1070,7 @@ static INLINE unsigned lshift( unsigned offset )
 }
 
 /* adjust an offset by shifting it right activecpu_address_shift() times */
-static INLINE unsigned rshift( unsigned offset )
+INLINE unsigned rshift( unsigned offset )
 {
 	int shift = ASHIFT;
 	if (shift > 0)
@@ -1088,7 +1088,7 @@ static INLINE unsigned rshift( unsigned offset )
  * and trailing space. The pointer to int size (if given) contains the
  * number of digits found.
  **************************************************************************/
-static INLINE unsigned dtou( char **parg, int *size)
+INLINE unsigned dtou( char **parg, int *size)
 {
 	unsigned val = 0, digit;
 
@@ -1111,7 +1111,7 @@ static INLINE unsigned dtou( char **parg, int *size)
  * and trailing space. The pointer to int size (if given) contains the
  * number of digits found.
  **************************************************************************/
-static INLINE unsigned xtou( char **parg, int *size)
+INLINE unsigned xtou( char **parg, int *size)
 {
 	unsigned val = 0, digit;
 
@@ -1252,7 +1252,7 @@ const char *set_ea_info( int what, unsigned value, int size, int access )
  * lower
  * Convert string into all lower case.
  **************************************************************************/
-static INLINE char *lower( const char *src)
+INLINE char *lower( const char *src)
 {
 	static char buffer[127+1];
 	char *dst = buffer;
@@ -1266,7 +1266,7 @@ static INLINE char *lower( const char *src)
  * upper
  * Convert string into all upper case.
  **************************************************************************/
-static INLINE char *upper( const char *src)
+INLINE char *upper( const char *src)
 {
 	static char buffer[127+1];
 	char *dst = buffer;
@@ -1280,7 +1280,7 @@ static INLINE char *upper( const char *src)
  * kilobyte
  * Format a byte count or size to a kilo or mega bytes string
  **************************************************************************/
-static INLINE char *kilobyte( unsigned bytes )
+INLINE char *kilobyte( unsigned bytes )
 {
 	static char buffer[2][31+1];
 	static int which = 0;
@@ -1867,24 +1867,24 @@ static const char *name_rdmem( unsigned base )
 #endif
 				switch( (FPTR)mr->handler )
 				{
-				case (FPTR)MRA_RAM:
+				case (FPTR)MRA8_RAM:
 					sprintf(dst, "RAM%d+%04X", ram_cnt, lshift(offset) );
 					break;
-				case (FPTR)MRA_ROM:
+				case (FPTR)MRA8_ROM:
 					name = name_rom("ROM", REGION_CPU1+active_cpu, &base, mr->start );
 					sprintf(dst, "%s+%04X", name, lshift(base) );
 					break;
-				case (FPTR)MRA_BANK1: case (FPTR)MRA_BANK2:
-				case (FPTR)MRA_BANK3: case (FPTR)MRA_BANK4:
-				case (FPTR)MRA_BANK5: case (FPTR)MRA_BANK6:
-				case (FPTR)MRA_BANK7: case (FPTR)MRA_BANK8:
-				case (FPTR)MRA_BANK9: case (FPTR)MRA_BANK10:
-				case (FPTR)MRA_BANK11: case (FPTR)MRA_BANK12:
-				case (FPTR)MRA_BANK13: case (FPTR)MRA_BANK14:
-				case (FPTR)MRA_BANK15: case (FPTR)MRA_BANK16:
-					sprintf(dst, "BANK%d+%04X", 1 + (int)(MRA_BANK1) - (int)(mr->handler), lshift(offset) );
+				case (FPTR)MRA8_BANK1: case (FPTR)MRA8_BANK2:
+				case (FPTR)MRA8_BANK3: case (FPTR)MRA8_BANK4:
+				case (FPTR)MRA8_BANK5: case (FPTR)MRA8_BANK6:
+				case (FPTR)MRA8_BANK7: case (FPTR)MRA8_BANK8:
+				case (FPTR)MRA8_BANK9: case (FPTR)MRA8_BANK10:
+				case (FPTR)MRA8_BANK11: case (FPTR)MRA8_BANK12:
+				case (FPTR)MRA8_BANK13: case (FPTR)MRA8_BANK14:
+				case (FPTR)MRA8_BANK15: case (FPTR)MRA8_BANK16:
+					sprintf(dst, "BANK%d+%04X", 1 + (int)(MRA8_BANK1) - (int)(mr->handler), lshift(offset) );
 					break;
-				case (FPTR)MRA_NOP:
+				case (FPTR)MRA8_NOP:
 					sprintf(dst, "NOP%d+%04X", nop_cnt, lshift(offset) );
 					break;
 				default:
@@ -1939,8 +1939,8 @@ static const char *name_rdmem( unsigned base )
 			}
 			switch( (FPTR)mr->handler )
 			{
-			case (FPTR)MRA_RAM: ram_cnt++; break;
-			case (FPTR)MRA_NOP: nop_cnt++; break;
+			case (FPTR)MRA8_RAM: ram_cnt++; break;
+			case (FPTR)MRA8_NOP: nop_cnt++; break;
 			}
 		}
 		mr++;
@@ -1993,36 +1993,36 @@ static const char *name_wrmem( unsigned base )
 #endif
 				switch( (FPTR)mw->handler )
 				{
-				case (FPTR)MWA_RAM:
+				case (FPTR)MWA8_RAM:
 					sprintf(dst, "RAM%d+%04X", ram_cnt, lshift(base - mw->start) );
 					break;
-				case (FPTR)MWA_ROM:
+				case (FPTR)MWA8_ROM:
 					name = name_rom("ROM", REGION_CPU1+active_cpu, &base, mw->start );
 					sprintf(dst, "%s+%04X", name, lshift(base) );
 					break;
-				case (FPTR)MWA_RAMROM:
+				case (FPTR)MWA8_RAMROM:
 					name = name_rom("RAMROM", REGION_CPU1+active_cpu, &base, mw->start);
 					sprintf(dst, "%s+%04X", name, lshift(base) );
 					break;
-				case (FPTR)MWA_BANK1: case (FPTR)MWA_BANK2:
-				case (FPTR)MWA_BANK3: case (FPTR)MWA_BANK4:
-				case (FPTR)MWA_BANK5: case (FPTR)MWA_BANK6:
-				case (FPTR)MWA_BANK7: case (FPTR)MWA_BANK8:
-				case (FPTR)MWA_BANK9: case (FPTR)MWA_BANK10:
-				case (FPTR)MWA_BANK11: case (FPTR)MWA_BANK12:
-				case (FPTR)MWA_BANK13: case (FPTR)MWA_BANK14:
-				case (FPTR)MWA_BANK15: case (FPTR)MWA_BANK16:
-					sprintf(dst, "BANK%d+%04X", 1 + (int)(MWA_BANK1) - (int)(mw->handler), lshift(base - mw->start) );
+				case (FPTR)MWA8_BANK1: case (FPTR)MWA8_BANK2:
+				case (FPTR)MWA8_BANK3: case (FPTR)MWA8_BANK4:
+				case (FPTR)MWA8_BANK5: case (FPTR)MWA8_BANK6:
+				case (FPTR)MWA8_BANK7: case (FPTR)MWA8_BANK8:
+				case (FPTR)MWA8_BANK9: case (FPTR)MWA8_BANK10:
+				case (FPTR)MWA8_BANK11: case (FPTR)MWA8_BANK12:
+				case (FPTR)MWA8_BANK13: case (FPTR)MWA8_BANK14:
+				case (FPTR)MWA8_BANK15: case (FPTR)MWA8_BANK16:
+					sprintf(dst, "BANK%d+%04X", 1 + (int)(MWA8_BANK1) - (int)(mw->handler), lshift(base - mw->start) );
 					break;
-				case (FPTR)MWA_NOP:
+				case (FPTR)MWA8_NOP:
 					sprintf(dst, "NOP%d+%04X", nop_cnt, lshift(base - mw->start) );
 					break;
 				}
 			}
 			switch( (FPTR)mw->handler )
 			{
-			case (FPTR)MRA_RAM: ram_cnt++; break;
-			case (FPTR)MRA_NOP: nop_cnt++; break;
+			case (FPTR)MRA8_RAM: ram_cnt++; break;
+			case (FPTR)MRA8_NOP: nop_cnt++; break;
 			}
 		}
 		mw++;
@@ -2117,7 +2117,7 @@ static int DECL_SPEC win_msgbox( UINT8 color, const char *title, const char *fmt
  * dbg_set_rect
  * set a rectangle from x,y,w and h
  **************************************************************************/
-static INLINE void dbg_set_rect( struct rectangle *r, int x, int y, int w, int h )
+INLINE void dbg_set_rect( struct rectangle *r, int x, int y, int w, int h )
 {
 	r->min_x = x;
 	r->max_x = x + w - 1;
@@ -2766,7 +2766,7 @@ static void dump_mem_hex( int which, unsigned len_addr, unsigned len_data )
 			*val = RDINT( DBGMEM[which].address );
 		else
 		if( DBGMEM[which].pgm_memory_base )
-			*val = OP_ROM[DBGMEM[which].pgm_memory_base + DBGMEM[which].address];
+			*val = opcode_base[DBGMEM[which].pgm_memory_base + DBGMEM[which].address];
 		else
 			*val = RDMEM( DBGMEM[which].address );
 
@@ -4111,7 +4111,7 @@ static void cmd_dump_to_file( void )
 
 /**************************************************************************
  * cmd_save_to_file
- * Save binary image of a range of OP_ROM or OP_RAM
+ * Save binary image of a range of opcode_base or opcode_arg_base
  **************************************************************************/
 static void cmd_save_to_file( void )
 {
@@ -4148,7 +4148,7 @@ static void cmd_save_to_file( void )
 	}
 
 	save_what = get_option_or_value( &cmd, &length, "OPCODES\0DATA\0");
-	if( !length ) save_what = 0;	/* default to OP_ROM */
+	if( !length ) save_what = 0;	/* default to opcode_base */
 
 	file = fopen(filename, "wb");
 	if( !file )

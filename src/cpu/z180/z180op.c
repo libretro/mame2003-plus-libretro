@@ -211,7 +211,8 @@ OP(op,3c) { _A = INC(_A);											} /* INC  A 		  */
 OP(op,3d) { _A = DEC(_A);											} /* DEC  A 		  */
 OP(op,3e) { _A = ARG(); 											} /* LD   A,n		  */
 OP(op,3f) { _F = ((_F&(SF|ZF|PF|CF))|((_F&CF)<<4)|(_A&(YF|XF)))^CF; } /* CCF			  */
-/*OP(op,3f) { _F = ((_F & ~(HF|NF)) | ((_F & CF)<<4)) ^ CF; 	    } */ /* CCF		      */
+/*OP(op,3f) { _F = ((_F & ~(HF|NF)) | ((_F & CF)<<4)) ^ CF; 		  } */ /* CCF				*/
+
 OP(op,40) { 														} /* LD   B,B		  */
 OP(op,41) { _B = _C;												} /* LD   B,C		  */
 OP(op,42) { _B = _D;												} /* LD   B,D		  */
@@ -450,7 +451,7 @@ static void take_interrupt(int irq)
 					/* Clear both interrupt flip flops */
 					_IFF1 = _IFF2 = 0;
 					irq_vector = Z180.irq[Z180.request_irq].interrupt_entry(Z180.irq[Z180.request_irq].irq_param);
-					log_cb(RETRO_LOG_DEBUG, LOGPRE "Z180 #%d daisy chain irq_vector $%02x\n", cpu_getactivecpu(), irq_vector);
+					LOG(("Z180 #%d daisy chain irq_vector $%02x\n", cpu_getactivecpu(), irq_vector));
 					Z180.request_irq = -1;
 				} else return;
 			}
@@ -460,7 +461,7 @@ static void take_interrupt(int irq)
 				_IFF1 = _IFF2 = 0;
 				/* call back the cpu interface to retrieve the vector */
 				irq_vector = (*Z180.irq_callback)(0);
-				log_cb(RETRO_LOG_DEBUG, LOGPRE "Z180 #%d single int. irq_vector $%02x\n", cpu_getactivecpu(), irq_vector);
+				LOG(("Z180 #%d single int. irq_vector $%02x\n", cpu_getactivecpu(), irq_vector));
 			}
 
 			/* Interrupt mode 2. Call [Z180.I:databyte] */
@@ -469,7 +470,7 @@ static void take_interrupt(int irq)
 				irq_vector = (irq_vector & 0xff) + (_I << 8);
 				PUSH( PC );
 				RM16( irq_vector, &Z180.PC );
-				log_cb(RETRO_LOG_DEBUG, LOGPRE "Z180 #%d IM2 [$%04x] = $%04x\n",cpu_getactivecpu() , irq_vector, _PCD);
+				LOG(("Z180 #%d IM2 [$%04x] = $%04x\n",cpu_getactivecpu() , irq_vector, _PCD));
 				/* CALL opcode timing */
 				Z180.extra_cycles += cc[Z180_TABLE_op][0xcd];
 			}
@@ -477,7 +478,7 @@ static void take_interrupt(int irq)
 			/* Interrupt mode 1. RST 38h */
 			if( _IM == 1 )
 			{
-				log_cb(RETRO_LOG_DEBUG, LOGPRE "Z180 #%d IM1 $0038\n",cpu_getactivecpu());
+				LOG(("Z180 #%d IM1 $0038\n",cpu_getactivecpu() ));
 				PUSH( PC );
 				_PCD = 0x0038;
 				/* RST $38 + 'interrupt latency' cycles */
@@ -488,7 +489,7 @@ static void take_interrupt(int irq)
 				/* Interrupt mode 0. We check for CALL and JP instructions, */
 				/* if neither of these were found we assume a 1 byte opcode */
 				/* was placed on the databus								*/
-				log_cb(RETRO_LOG_DEBUG, LOGPRE "Z180 #%d IM0 $%04x\n",cpu_getactivecpu() , irq_vector);
+				LOG(("Z180 #%d IM0 $%04x\n",cpu_getactivecpu() , irq_vector));
 				switch (irq_vector & 0xff0000)
 				{
 					case 0xcd0000:	/* call */
@@ -513,14 +514,15 @@ static void take_interrupt(int irq)
 		}
 		else
 		{
-			irq_vector = (Z180.io[Z180_IL] & Z180_IL_IL) + irq * 2;
+			irq_vector = (Z180.io[Z180_IL] & Z180_IL_IL) + (irq - Z180_INT1) * 2;
 			irq_vector = (_I << 8) + (irq_vector & 0xff);
 			PUSH( PC );
 			RM16( irq_vector, &Z180.PC );
-			log_cb(RETRO_LOG_DEBUG, LOGPRE "Z180 #%d INT%d [$%04x] = $%04x\n", cpu_getactivecpu(), irq, irq_vector, _PCD);
+			LOG(("Z180 #%d INT%d [$%04x] = $%04x\n", cpu_getactivecpu(), irq, irq_vector, _PCD));
 			/* CALL opcode timing */
 			Z180.extra_cycles += cc[Z180_TABLE_op][0xcd];
 		}
 		z180_change_pc(_PCD);
 	}
 }
+

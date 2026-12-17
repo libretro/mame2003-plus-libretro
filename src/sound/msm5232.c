@@ -459,7 +459,7 @@ static void msm5232_write(int which, int ofst, int data)
 #define VMAX	32768
 
 
-static INLINE void EG_voices_advance(MSM5232 *chip)
+INLINE void EG_voices_advance(MSM5232 *chip)
 {
 	VOICE *voi = &chip->voi[0];
 	int samplerate = chip->rate;
@@ -561,7 +561,7 @@ static INLINE void EG_voices_advance(MSM5232 *chip)
 
 static int o2,o4,o8,o16;
 
-static INLINE void TG_group_advance(MSM5232 *chip, int groupidx)
+INLINE void TG_group_advance(MSM5232 *chip, int groupidx)
 {
 	VOICE *voi = &chip->voi[groupidx*4];
 	int i;
@@ -762,6 +762,45 @@ int MSM5232_sh_start (const struct MachineSound *msound)
 			sprintf(buf[i],"%s #%d Group %c",sound_name(msound),chip,'1'+i);
 		}
 		stream[chip] = stream_init_multi(2,name,vol,Machine->sample_rate,chip,MSM5232_update_one);
+
+		{
+			MSM5232 *chp = &msm5232[chip];
+			const char *n = "msm5232";
+			char s[32];
+			int v;
+			for (v = 0; v < 8; v++)
+			{
+				VOICE *voi = &chp->voi[v];
+#define V_SAVE(type, field) sprintf(s, "v%d_" #field, v); state_save_register_##type(n, chip, s, &voi->field, 1)
+				V_SAVE(UINT8, mode);
+				V_SAVE(INT32, TG_count_period);
+				V_SAVE(INT32, TG_count);
+				V_SAVE(UINT8, TG_cnt);
+				V_SAVE(UINT8, TG_out16);
+				V_SAVE(UINT8, TG_out8);
+				V_SAVE(UINT8, TG_out4);
+				V_SAVE(UINT8, TG_out2);
+				V_SAVE(INT32, egvol);
+				V_SAVE(INT32, eg_sect);
+				V_SAVE(INT32, counter);
+				V_SAVE(INT32, eg);
+				V_SAVE(UINT8, eg_arm);
+				V_SAVE(double, ar_rate);
+				V_SAVE(double, dr_rate);
+				V_SAVE(double, rr_rate);
+				V_SAVE(INT32, pitch);
+#undef V_SAVE
+			}
+			state_save_register_UINT32(n, chip, "EN_out16", chp->EN_out16, 2);
+			state_save_register_UINT32(n, chip, "EN_out8", chp->EN_out8, 2);
+			state_save_register_UINT32(n, chip, "EN_out4", chp->EN_out4, 2);
+			state_save_register_UINT32(n, chip, "EN_out2", chp->EN_out2, 2);
+			state_save_register_INT32(n, chip, "noise_cnt", &chp->noise_cnt, 1);
+			state_save_register_INT32(n, chip, "noise_rng", &chp->noise_rng, 1);
+			state_save_register_INT32(n, chip, "noise_clocks", &chp->noise_clocks, 1);
+			state_save_register_UINT8(n, chip, "control1", &chp->control1, 1);
+			state_save_register_UINT8(n, chip, "control2", &chp->control2, 1);
+		}
 	}
 	return 0;
 }
@@ -775,13 +814,13 @@ void MSM5232_sh_reset (void)
 {
 }
 
-WRITE_HANDLER ( MSM5232_0_w )
+WRITE8_HANDLER ( MSM5232_0_w )
 {
 	stream_update (stream[0], 0);
 	msm5232_write(0, offset, data);
 }
 
-WRITE_HANDLER ( MSM5232_1_w )
+WRITE8_HANDLER ( MSM5232_1_w )
 {
 	stream_update (stream[1], 0);
 	msm5232_write(1, offset, data);

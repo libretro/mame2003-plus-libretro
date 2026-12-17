@@ -269,9 +269,9 @@ static void update_interrupts(void)
 
 	/* either set or clear the appropriate lines */
 	if (level)
-		cpu_set_irq_line(0, level, ASSERT_LINE);
+		cpunum_set_input_line(0, level, ASSERT_LINE);
 	else
-		cpu_set_irq_line(0, 7, CLEAR_LINE);
+		cpunum_set_input_line(0, 7, CLEAR_LINE);
 }
 
 static WRITE16_HANDLER( neo_irqack_w )
@@ -468,7 +468,7 @@ static WRITE16_HANDLER( neo_z80_w )
 
 	soundlatch_w(0,(data>>8)&0xff);
 	pending_command = 1;
-	cpu_set_irq_line(1, IRQ_LINE_NMI, PULSE_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_NMI, PULSE_LINE);
 	/* spin for a while to let the Z80 read the command (fixes hanging sound in pspikes2) */
 /*	cpu_spinuntil_time(TIME_IN_USEC(20));*/
 	cpu_boost_interleave(0, TIME_IN_USEC(20));
@@ -740,71 +740,51 @@ static READ16_HANDLER(controller1and4_16_r)
 
 /******************************************************************************/
 
-static MEMORY_READ16_START( neogeo_readmem )
-	{ 0x000000, 0x0fffff, MRA16_ROM },			/* Rom bank 1 */
-	{ 0x100000, 0x10ffff, MRA16_BANK1 },		/* Ram bank 1 */
-	{ 0x200000, 0x2fffff, MRA16_BANK4 },		/* Rom bank 2 */
-
-	{ 0x300000, 0x31ffff, controller1and4_16_r },
-	{ 0x320000, 0x320001, timer16_r },			/* Coins, Calendar, Z80 communication */
-	{ 0x340000, 0x35ffff, controller2_16_r },
-	{ 0x380000, 0x39ffff, controller3_16_r },
-	{ 0x3c0000, 0x3c0001, neogeo_vidram16_data_r }, /* Baseball Stars */
-	{ 0x3c0002, 0x3c0003, neogeo_vidram16_data_r },
-	{ 0x3c0004, 0x3c0005, neogeo_vidram16_modulo_r },
-
-	{ 0x3c0006, 0x3c0007, neo_control_16_r },
-	{ 0x3c000a, 0x3c000b, neogeo_vidram16_data_r }, /* Puzzle de Pon */
-
-	{ 0x400000, 0x7fffff, neogeo_paletteram16_r },
-	{ 0x800000, 0x800fff, neogeo_memcard16_r }, /* memory card */
-	{ 0xc00000, 0xc1ffff, MRA16_BANK3 },		/* system bios rom */
-	{ 0xd00000, 0xd0ffff, neogeo_sram16_r },	/* 64k battery backed SRAM */
-MEMORY_END
-
-static MEMORY_WRITE16_START( neogeo_writemem )
-	{ 0x000000, 0x0fffff, MWA16_ROM },	  /* ghost pilots writes to ROM */
-	{ 0x100000, 0x10ffff, MWA16_BANK1 },	/* WORK RAM*/
+static ADDRESS_MAP_START( neogeo_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* Rom bank 1 */ /* ghost pilots writes to ROM */
+	AM_RANGE(0x100000, 0x10ffff) AM_READWRITE(MRA16_BANK1, MWA16_BANK1)	/* Ram bank 1 */ /* WORK RAM*/
+	AM_RANGE(0x200000, 0x2fffff) AM_READ(MRA16_BANK4)		/* Rom bank 2 */
 /*	{ 0x200000, 0x200fff, whp copies ROM data here. Why? Is there RAM in the banked ROM space? */
 /* trally writes to 200000-200003 as well, probably looking for a serial link */
 /* both games write to 0000fe before writing to 200000. The two things could be related. */
 /* sidkicks reads and writes to several addresses in this range, using this for copy */
 /* protection. Custom parts instead of the banked ROMs? */
-	{ 0x2ffff0, 0x2fffff, neo_bankswitch_w },	/* NOTE THIS CHANGE TO END AT FF !!! */
-	{ 0x300000, 0x300001, watchdog_reset16_w },
-	{ 0x320000, 0x320001, neo_z80_w },				/* Sound CPU */
-	{ 0x380000, 0x39ffff, neogeo_syscontrol_w },		/* Coin Counters, LEDs, Clock etc. */
-	{ 0x3a0000, 0x3affff, neogeo_syscontrol2_w},		/* BIOS / Game select etc. */
+	AM_RANGE(0x2ffff0, 0x2fffff) AM_WRITE(neo_bankswitch_w)	/* NOTE THIS CHANGE TO END AT FF !!! */
 
-	{ 0x3c0000, 0x3c0001, neogeo_vidram16_offset_w },
-	{ 0x3c0002, 0x3c0003, neogeo_vidram16_data_w },
-	{ 0x3c0004, 0x3c0005, neogeo_vidram16_modulo_w },
+	AM_RANGE(0x300000, 0x31ffff) AM_READ(controller1and4_16_r)
+	AM_RANGE(0x300000, 0x300001) AM_WRITE(watchdog_reset16_w)
+	AM_RANGE(0x320000, 0x320001) AM_READWRITE(timer16_r, neo_z80_w)	/* Coins, Calendar, Z80 communication */ /* Sound CPU */
+	AM_RANGE(0x340000, 0x35ffff) AM_READ(controller2_16_r)
+	AM_RANGE(0x380000, 0x39ffff) AM_READWRITE(controller3_16_r, neogeo_syscontrol_w)	/* Coin Counters, LEDs, Clock etc. */
+	AM_RANGE(0x3a0000, 0x3affff) AM_WRITE(neogeo_syscontrol2_w)		/* BIOS / Game select etc. */
 
-	{ 0x3c0006, 0x3c0007, neo_control_16_w },	/* IRQ2 control */
-	{ 0x3c0008, 0x3c000b, neo_irq2pos_16_w },	/* IRQ2 position */
-	{ 0x3c000c, 0x3c000d, neo_irqack_w },		/* IRQ acknowledge */
+	AM_RANGE(0x3c0000, 0x3c0001) AM_READWRITE(neogeo_vidram16_data_r, neogeo_vidram16_offset_w)	/* Baseball Stars */
+	AM_RANGE(0x3c0002, 0x3c0003) AM_READWRITE(neogeo_vidram16_data_r, neogeo_vidram16_data_w)
+	AM_RANGE(0x3c0004, 0x3c0005) AM_READWRITE(neogeo_vidram16_modulo_r, neogeo_vidram16_modulo_w)
+
+	AM_RANGE(0x3c0006, 0x3c0007) AM_READWRITE(neo_control_16_r, neo_control_16_w)	/* IRQ2 control */
+	AM_RANGE(0x3c0008, 0x3c000b) AM_WRITE(neo_irq2pos_16_w)	/* IRQ2 position */
+	AM_RANGE(0x3c000a, 0x3c000b) AM_READ(neogeo_vidram16_data_r) /* Puzzle de Pon */
+	AM_RANGE(0x3c000c, 0x3c000d) AM_WRITE(neo_irqack_w)		/* IRQ acknowledge */
+
 /*	{ 0x3c000e, 0x3c000f },*/  /* Unknown, see control_r /*/ 
-
-	{ 0x400000, 0x7fffff, neogeo_paletteram16_w },	/* COLOR RAM BANK1*/
-	{ 0x800000, 0x800fff, neogeo_memcard16_w }, 	/* mem card */
-	{ 0xd00000, 0xd0ffff, neogeo_sram16_w, &neogeo_sram16 },	/* 64k battery backed SRAM */
-MEMORY_END
+	AM_RANGE(0x400000, 0x7fffff) AM_READWRITE(neogeo_paletteram16_r, neogeo_paletteram16_w)	/* COLOR RAM BANK1*/
+	AM_RANGE(0x800000, 0x800fff) AM_READWRITE(neogeo_memcard16_r, neogeo_memcard16_w)	/* memory card */ /* mem card */
+	AM_RANGE(0xc00000, 0xc1ffff) AM_READ(MRA16_BANK3)		/* system bios rom */
+	AM_RANGE(0xd00000, 0xd0ffff) AM_READWRITE(neogeo_sram16_r, neogeo_sram16_w) AM_BASE(&neogeo_sram16)	/* 64k battery backed SRAM */
+ADDRESS_MAP_END
 
 /******************************************************************************/
 
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK5 },
-	{ 0xc000, 0xdfff, MRA_BANK6 },
-	{ 0xe000, 0xefff, MRA_BANK7 },
-	{ 0xf000, 0xf7ff, MRA_BANK8 },
-	{ 0xf800, 0xffff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0xf7ff, MWA_ROM },
-	{ 0xf800, 0xffff, MWA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xf7ff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK5)
+	AM_RANGE(0xc000, 0xdfff) AM_READ(MRA8_BANK6)
+	AM_RANGE(0xe000, 0xefff) AM_READ(MRA8_BANK7)
+	AM_RANGE(0xf000, 0xf7ff) AM_READ(MRA8_BANK8)
+	AM_RANGE(0xf800, 0xffff) AM_RAM
+ADDRESS_MAP_END
 
 
 static UINT32 bank[4] = {
@@ -815,7 +795,7 @@ static UINT32 bank[4] = {
 };
 
 
-static READ_HANDLER( z80_port_r )
+static READ8_HANDLER( z80_port_r )
 {
 #if 0
 {
@@ -848,7 +828,7 @@ static READ_HANDLER( z80_port_r )
 		{
 			UINT8 *mem08 = memory_region(REGION_CPU2);
 			bank[3] = 0x0800 * ((offset >> 8) & 0x7f) + 0x10000;
-			cpu_setbank(8,&mem08[bank[3]]);
+			memory_set_bankptr(8,&mem08[bank[3]]);
 			return 0;
 			break;
 		}
@@ -857,7 +837,7 @@ static READ_HANDLER( z80_port_r )
 		{
 			UINT8 *mem08 = memory_region(REGION_CPU2);
 			bank[2] = 0x1000 * ((offset >> 8) & 0x3f) + 0x10000;
-			cpu_setbank(7,&mem08[bank[2]]);
+			memory_set_bankptr(7,&mem08[bank[2]]);
 			return 0;
 			break;
 		}
@@ -866,7 +846,7 @@ static READ_HANDLER( z80_port_r )
 		{
 			UINT8 *mem08 = memory_region(REGION_CPU2);
 			bank[1] = 0x2000 * ((offset >> 8) & 0x1f) + 0x10000;
-			cpu_setbank(6,&mem08[bank[1]]);
+			memory_set_bankptr(6,&mem08[bank[1]]);
 			return 0;
 			break;
 		}
@@ -875,7 +855,7 @@ static READ_HANDLER( z80_port_r )
 		{
 			UINT8 *mem08 = memory_region(REGION_CPU2);
 			bank[0] = 0x4000 * ((offset >> 8) & 0x0f) + 0x10000;
-			cpu_setbank(5,&mem08[bank[0]]);
+			memory_set_bankptr(5,&mem08[bank[0]]);
 			return 0;
 			break;
 		}
@@ -887,7 +867,7 @@ log_cb(RETRO_LOG_DEBUG, LOGPRE "CPU #1 PC %04x: read unmapped port %02x\n",activ
 	}
 }
 
-static WRITE_HANDLER( z80_port_w )
+static WRITE8_HANDLER( z80_port_w )
 {
 	switch (offset & 0xff)
 	{
@@ -925,13 +905,9 @@ log_cb(RETRO_LOG_DEBUG, LOGPRE "CPU #1 PC %04x: write %02x to unmapped port %02x
 	}
 }
 
-static PORT_READ_START( neo_readio )
-	{ 0x0000, 0xffff, z80_port_r },
-PORT_END
-
-static PORT_WRITE_START( neo_writeio )
-	{ 0x0000, 0xffff, z80_port_w },
-PORT_END
+static ADDRESS_MAP_START( neo_rwio, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x0000, 0xffff) AM_READWRITE(z80_port_r, z80_port_w)
+ADDRESS_MAP_END
 
 /******************************************************************************/
 
@@ -1555,7 +1531,7 @@ static struct GfxDecodeInfo neogeo_mvs_gfxdecodeinfo[] =
 
 static void neogeo_sound_irq( int irq )
 {
-	cpu_set_irq_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
 }
 
 struct YM2610interface neogeo_ym2610_interface =
@@ -1579,13 +1555,13 @@ static MACHINE_DRIVER_START( neogeo )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("main", M68000, 12000000) /* verified */
-	MDRV_CPU_MEMORY(neogeo_readmem,neogeo_writemem)
+	MDRV_CPU_PROGRAM_MAP(neogeo_map, 0)
 	MDRV_CPU_VBLANK_INT(neogeo_interrupt,RASTER_LINES)
 
 	MDRV_CPU_ADD(Z80, 4000000) /* verified */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU | CPU_16BIT_PORT)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
-	MDRV_CPU_PORTS(neo_readio,neo_writeio)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
+	MDRV_CPU_IO_MAP(neo_rwio, 0)
 
 	/* using a framerate of 59 will fix the sync of the kof98 video / sound however
 	   using it would be a kludge as 60 has been measured using the hardware */
@@ -7696,15 +7672,15 @@ DRIVER_INIT ( kof98 )
 
 DRIVER_INIT( mjneogeo )
 {
-	install_mem_read16_handler (0, 0x300000, 0x300001, mjneogeo_r);
-	install_mem_write16_handler(0, 0x380000, 0x380001, mjneogeo_w);
+	memory_install_read16_handler (0, ADDRESS_SPACE_PROGRAM, 0x300000, 0x300001, 0, 0, mjneogeo_r);
+	memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x380000, 0x380001, 0, 0, mjneogeo_w);
 	init_neogeo();
 }
 
 DRIVER_INIT( popbounc )
 {
-	install_mem_read16_handler (0, 0x300000, 0x300001, popbounc1_16_r);
-	install_mem_read16_handler (0, 0x340000, 0x340001, popbounc2_16_r);
+	memory_install_read16_handler (0, ADDRESS_SPACE_PROGRAM, 0x300000, 0x300001, 0, 0, popbounc1_16_r);
+	memory_install_read16_handler (0, ADDRESS_SPACE_PROGRAM, 0x340000, 0x340001, 0, 0, popbounc2_16_r);
 	init_neogeo();
 }
 
@@ -7869,12 +7845,12 @@ DRIVER_INIT( svc )
 	neogeo_cmc50_m1_decrypt();
 	kof2000_neogeo_gfx_decrypt(0x57);
 	neogeo_fix_bank_type = 2;
-	install_mem_read16_handler( 0, 0x2fe000, 0x2fffdf, MRA16_RAM );
-	install_mem_write16_handler( 0, 0x2fe000, 0x2fffdf, MWA16_RAM );
-	install_mem_read16_handler( 0, 0x2fffe0, 0x2fffef, mv0_prot_r );
-	install_mem_write16_handler( 0, 0x2fffe0, 0x2fffef, mv0_prot_w );
-	install_mem_read16_handler( 0, 0x2ffff0, 0x2fffff, mv0_bankswitch_r );
-	install_mem_write16_handler( 0, 0x2ffff0, 0x2fffff, mv0_bankswitch_w );
+	memory_install_read16_handler( 0, ADDRESS_SPACE_PROGRAM, 0x2fe000, 0x2fffdf, 0, 0, MRA16_RAM );
+	memory_install_write16_handler( 0, ADDRESS_SPACE_PROGRAM, 0x2fe000, 0x2fffdf, 0, 0, MWA16_RAM );
+	memory_install_read16_handler( 0, ADDRESS_SPACE_PROGRAM, 0x2fffe0, 0x2fffef, 0, 0, mv0_prot_r );
+	memory_install_write16_handler( 0, ADDRESS_SPACE_PROGRAM, 0x2fffe0, 0x2fffef, 0, 0, mv0_prot_w );
+	memory_install_read16_handler( 0, ADDRESS_SPACE_PROGRAM, 0x2ffff0, 0x2fffff, 0, 0, mv0_bankswitch_r );
+	memory_install_write16_handler( 0, ADDRESS_SPACE_PROGRAM, 0x2ffff0, 0x2fffff, 0, 0, mv0_bankswitch_w );
 	init_neogeo();
 }
 
@@ -7985,16 +7961,16 @@ DRIVER_INIT( kof2003d )
 	neogeo_fix_bank_type = 2;
 	
 
-	install_mem_read16_handler( 0, 0x2fe000, 0x2fffdf, MRA16_RAM );
-	install_mem_write16_handler( 0, 0x2fe000, 0x2fffdf, MWA16_RAM );
+	memory_install_read16_handler( 0, ADDRESS_SPACE_PROGRAM, 0x2fe000, 0x2fffdf, 0, 0, MRA16_RAM );
+	memory_install_write16_handler( 0, ADDRESS_SPACE_PROGRAM, 0x2fe000, 0x2fffdf, 0, 0, MWA16_RAM );
 
-	install_mem_read16_handler( 0, 0x2fffe0, 0x2fffef, mv0_prot_r );
-	install_mem_write16_handler( 0, 0x2fffe0, 0x2fffef, mv0_prot_w );
+	memory_install_read16_handler( 0, ADDRESS_SPACE_PROGRAM, 0x2fffe0, 0x2fffef, 0, 0, mv0_prot_r );
+	memory_install_write16_handler( 0, ADDRESS_SPACE_PROGRAM, 0x2fffe0, 0x2fffef, 0, 0, mv0_prot_w );
 
-	install_mem_read16_handler( 0, 0x2ffff0, 0x2fffff, mv0_bankswitch_r );
-	install_mem_write16_handler( 0, 0x2ffff0, 0x2fffff, mv0_bankswitch_w );
+	memory_install_read16_handler( 0, ADDRESS_SPACE_PROGRAM, 0x2ffff0, 0x2fffff, 0, 0, mv0_bankswitch_r );
+	memory_install_write16_handler( 0, ADDRESS_SPACE_PROGRAM, 0x2ffff0, 0x2fffff, 0, 0, mv0_bankswitch_w );
 
-	install_mem_read16_handler( 0, 0xc00000, 0xc3ffff, MRA16_BANK3 );  /* 256k bios */
+	memory_install_read16_handler( 0, ADDRESS_SPACE_PROGRAM, 0xc00000, 0xc3ffff, 0, 0, MRA16_BANK3 );  /* 256k bios */
 	init_neogeo();
 }
 
@@ -8011,7 +7987,7 @@ DRIVER_INIT( kf2k3pcb ) /* Jamama, Single Board */
 	neogeo_fix_bank_type = 2;
 	init_neogeo();
 	install_pvc_protection();
-	install_mem_read16_handler( 0, 0xc00000, 0xc7ffff, MRA16_BANK3 );  /* 512k bios */
+	memory_install_read16_handler( 0, ADDRESS_SPACE_PROGRAM, 0xc00000, 0xc7ffff, 0, 0, MRA16_BANK3 );  /* 512k bios */
 }
 
 
@@ -8072,17 +8048,17 @@ void neogeo_set_cpu1_second_bank(UINT32 bankaddress)
 	data8_t *RAM = memory_region(REGION_CPU1);
 
 	cpu1_second_bankaddress = bankaddress;
-	cpu_setbank(4,&RAM[bankaddress]);
+	memory_set_bankptr(4,&RAM[bankaddress]);
 }
 
 void neogeo_init_cpu2_setbank(void)
 {
 	UINT8 *mem08 = memory_region(REGION_CPU2);
 
-	cpu_setbank(5,&mem08[bank[0]]);
-	cpu_setbank(6,&mem08[bank[1]]);
-	cpu_setbank(7,&mem08[bank[2]]);
-	cpu_setbank(8,&mem08[bank[3]]);
+	memory_set_bankptr(5,&mem08[bank[0]]);
+	memory_set_bankptr(6,&mem08[bank[1]]);
+	memory_set_bankptr(7,&mem08[bank[2]]);
+	memory_set_bankptr(8,&mem08[bank[3]]);
 }
 
 static void neogeo_init_cpu_banks(void)

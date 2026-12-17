@@ -202,49 +202,49 @@ void sh2_jit_verify_store(UINT32 address, int size);
 #define SH2JIT_STORE(A, size)	do { if (sh2_jit_code_present) sh2_jit_ram_written((A) & AM, size); } while (0)
 #endif
 
-static INLINE data8_t RB(offs_t A)
+INLINE data8_t RB(offs_t A)
 {
 	if (A >= 0xe0000000)
 		return sh2_internal_r((A & 0x1fc)>>2, ~(0xff << (((~A) & 3)*8))) >> (((~A) & 3)*8);
 
 	if (A >= 0xc0000000)
-		return cpu_readmem32bedw(A);
+		return program_read_byte_32be(A);
 
 	if (A >= 0x40000000)
 		return 0xa5;
 
-	return cpu_readmem32bedw(A & AM);
+	return program_read_byte_32be(A & AM);
 }
 
-static INLINE data16_t RW(offs_t A)
+INLINE data16_t RW(offs_t A)
 {
 	if (A >= 0xe0000000)
 		return sh2_internal_r((A & 0x1fc)>>2, ~(0xffff << (((~A) & 2)*8))) >> (((~A) & 2)*8);
 
 	if (A >= 0xc0000000)
-		return cpu_readmem32bedw_word(A);
+		return program_read_word_32be(A);
 
 	if (A >= 0x40000000)
 		return 0xa5a5;
 
-	return cpu_readmem32bedw_word(A & AM);
+	return program_read_word_32be(A & AM);
 }
 
-static INLINE data32_t RL(offs_t A)
+INLINE data32_t RL(offs_t A)
 {
 	if (A >= 0xe0000000)
 		return sh2_internal_r((A & 0x1fc)>>2, 0);
 
 	if (A >= 0xc0000000)
-		return cpu_readmem32bedw_dword(A);
+		return program_read_dword_32be(A);
 
 	if (A >= 0x40000000)
 		return 0xa5a5a5a5;
 
-  return cpu_readmem32bedw_dword(A & AM);
+  return program_read_dword_32be(A & AM);
 }
 
-static INLINE void WB(offs_t A, data8_t V)
+INLINE void WB(offs_t A, data8_t V)
 {
 
 	if (A >= 0xe0000000)
@@ -255,7 +255,7 @@ static INLINE void WB(offs_t A, data8_t V)
 
 	if (A >= 0xc0000000)
 	{
-		cpu_writemem32bedw(A,V);
+		program_write_byte_32be(A,V);
 		SH2JIT_STORE(A, 1);
 		return;
 	}
@@ -263,11 +263,11 @@ static INLINE void WB(offs_t A, data8_t V)
 	if (A >= 0x40000000)
 		return;
 
-	cpu_writemem32bedw(A & AM,V);
+	program_write_byte_32be(A & AM,V);
 	SH2JIT_STORE(A, 1);
 }
 
-static INLINE void WW(offs_t A, data16_t V)
+INLINE void WW(offs_t A, data16_t V)
 {
 	if (A >= 0xe0000000)
 	{
@@ -277,7 +277,7 @@ static INLINE void WW(offs_t A, data16_t V)
 
 	if (A >= 0xc0000000)
 	{
-		cpu_writemem32bedw_word(A,V);
+		program_write_word_32be(A,V);
 		SH2JIT_STORE(A, 2);
 		return;
 	}
@@ -285,11 +285,11 @@ static INLINE void WW(offs_t A, data16_t V)
 	if (A >= 0x40000000)
 		return;
 
-	cpu_writemem32bedw_word(A & AM,V);
+	program_write_word_32be(A & AM,V);
 	SH2JIT_STORE(A, 2);
 }
 
-static INLINE void WL(offs_t A, data32_t V)
+INLINE void WL(offs_t A, data32_t V)
 {
 	if (A >= 0xe0000000)
 	{
@@ -299,7 +299,7 @@ static INLINE void WL(offs_t A, data32_t V)
 
 	if (A >= 0xc0000000)
 	{
-		cpu_writemem32bedw_dword(A,V);
+		program_write_dword_32be(A,V);
 		SH2JIT_STORE(A, 4);
 		return;
 	}
@@ -307,11 +307,11 @@ static INLINE void WL(offs_t A, data32_t V)
 	if (A >= 0x40000000)
 		return;
 
-	cpu_writemem32bedw_dword(A & AM,V);
+	program_write_dword_32be(A & AM,V);
 	SH2JIT_STORE(A, 4);
 }
 
-static INLINE void sh2_exception(const char *message, int irqline)
+INLINE void sh2_exception(const char *message, int irqline)
 {
 	int vector;
 
@@ -360,7 +360,7 @@ static INLINE void sh2_exception(const char *message, int irqline)
 
 	/* fetch PC */
 	sh2.pc = RL( sh2.vbr + vector * 4 );
-	change_pc32bedw(sh2.pc & AM);
+	change_pc(sh2.pc & AM);
 }
 
 #define CHECK_PENDING_IRQ(message)				\
@@ -410,7 +410,7 @@ static UINT8 sh2_win_layout[] = {
  *	0011 nnnn mmmm 1100  1		 -
  *	ADD 	Rm,Rn
  */
-static INLINE void ADD(UINT32 m, UINT32 n)
+INLINE void ADD(UINT32 m, UINT32 n)
 {
 	sh2.r[n] += sh2.r[m];
 }
@@ -419,7 +419,7 @@ static INLINE void ADD(UINT32 m, UINT32 n)
  *	0111 nnnn iiii iiii  1		 -
  *	ADD 	#imm,Rn
  */
-static INLINE void ADDI(UINT32 i, UINT32 n)
+INLINE void ADDI(UINT32 i, UINT32 n)
 {
 	sh2.r[n] += (INT32)(INT16)(INT8)i;
 }
@@ -428,7 +428,7 @@ static INLINE void ADDI(UINT32 i, UINT32 n)
  *	0011 nnnn mmmm 1110  1		 carry
  *	ADDC	Rm,Rn
  */
-static INLINE void ADDC(UINT32 m, UINT32 n)
+INLINE void ADDC(UINT32 m, UINT32 n)
 {
 	UINT32 tmp0, tmp1;
 
@@ -447,7 +447,7 @@ static INLINE void ADDC(UINT32 m, UINT32 n)
  *	0011 nnnn mmmm 1111  1		 overflow
  *	ADDV	Rm,Rn
  */
-static INLINE void ADDV(UINT32 m, UINT32 n)
+INLINE void ADDV(UINT32 m, UINT32 n)
 {
 	INT32 dest, src, ans;
 
@@ -481,7 +481,7 @@ static INLINE void ADDV(UINT32 m, UINT32 n)
  *	0010 nnnn mmmm 1001  1		 -
  *	AND 	Rm,Rn
  */
-static INLINE void AND(UINT32 m, UINT32 n)
+INLINE void AND(UINT32 m, UINT32 n)
 {
 	sh2.r[n] &= sh2.r[m];
 }
@@ -491,7 +491,7 @@ static INLINE void AND(UINT32 m, UINT32 n)
  *	1100 1001 iiii iiii  1		 -
  *	AND 	#imm,R0
  */
-static INLINE void ANDI(UINT32 i)
+INLINE void ANDI(UINT32 i)
 {
 	sh2.r[0] &= i;
 }
@@ -500,7 +500,7 @@ static INLINE void ANDI(UINT32 i)
  *	1100 1101 iiii iiii  1		 -
  *	AND.B	#imm,@(R0,GBR)
  */
-static INLINE void ANDM(UINT32 i)
+INLINE void ANDM(UINT32 i)
 {
 	UINT32 temp;
 
@@ -514,13 +514,13 @@ static INLINE void ANDM(UINT32 i)
  *	1000 1011 dddd dddd  3/1	 -
  *	BF		disp8
  */
-static INLINE void BF(UINT32 d)
+INLINE void BF(UINT32 d)
 {
 	if ((sh2.sr & T) == 0)
 	{
 		INT32 disp = ((INT32)d << 24) >> 24;
 		sh2.pc = sh2.ea = sh2.pc + disp * 2 + 2;
-		change_pc32bedw(sh2.pc & AM);
+		change_pc(sh2.pc & AM);
 		sh2_icount -= 2;
 	}
 }
@@ -529,7 +529,7 @@ static INLINE void BF(UINT32 d)
  *	1000 1111 dddd dddd  3/1	 -
  *	BFS 	disp8
  */
-static INLINE void BFS(UINT32 d)
+INLINE void BFS(UINT32 d)
 {
 	if ((sh2.sr & T) == 0)
 	{
@@ -544,7 +544,7 @@ static INLINE void BFS(UINT32 d)
  *	1010 dddd dddd dddd  2		 -
  *	BRA 	disp12
  */
-static INLINE void BRA(UINT32 d)
+INLINE void BRA(UINT32 d)
 {
 	INT32 disp = ((INT32)d << 20) >> 20;
 
@@ -568,7 +568,7 @@ static INLINE void BRA(UINT32 d)
  *	0000 mmmm 0010 0011  2		 -
  *	BRAF	Rm
  */
-static INLINE void BRAF(UINT32 m)
+INLINE void BRAF(UINT32 m)
 {
 	sh2.delay = sh2.pc;
 	sh2.pc += sh2.r[m] + 2;
@@ -579,7 +579,7 @@ static INLINE void BRAF(UINT32 m)
  *	1011 dddd dddd dddd  2		 -
  *	BSR 	disp12
  */
-static INLINE void BSR(UINT32 d)
+INLINE void BSR(UINT32 d)
 {
 	INT32 disp = ((INT32)d << 20) >> 20;
 
@@ -593,7 +593,7 @@ static INLINE void BSR(UINT32 d)
  *	0000 mmmm 0000 0011  2		 -
  *	BSRF	Rm
  */
-static INLINE void BSRF(UINT32 m)
+INLINE void BSRF(UINT32 m)
 {
 	sh2.pr = sh2.pc + 2;
 	sh2.delay = sh2.pc;
@@ -605,13 +605,13 @@ static INLINE void BSRF(UINT32 m)
  *	1000 1001 dddd dddd  3/1	 -
  *	BT		disp8
  */
-static INLINE void BT(UINT32 d)
+INLINE void BT(UINT32 d)
 {
 	if ((sh2.sr & T) != 0)
 	{
 		INT32 disp = ((INT32)d << 24) >> 24;
 		sh2.pc = sh2.ea = sh2.pc + disp * 2 + 2;
-		change_pc32bedw(sh2.pc & AM);
+		change_pc(sh2.pc & AM);
 		sh2_icount -= 2;
 	}
 }
@@ -620,7 +620,7 @@ static INLINE void BT(UINT32 d)
  *	1000 1101 dddd dddd  2/1	 -
  *	BTS 	disp8
  */
-static INLINE void BTS(UINT32 d)
+INLINE void BTS(UINT32 d)
 {
 	if ((sh2.sr & T) != 0)
 	{
@@ -635,7 +635,7 @@ static INLINE void BTS(UINT32 d)
  *	0000 0000 0010 1000  1		 -
  *	CLRMAC
  */
-static INLINE void CLRMAC(void)
+INLINE void CLRMAC(void)
 {
 	sh2.mach = 0;
 	sh2.macl = 0;
@@ -645,7 +645,7 @@ static INLINE void CLRMAC(void)
  *	0000 0000 0000 1000  1		 -
  *	CLRT
  */
-static INLINE void CLRT(void)
+INLINE void CLRT(void)
 {
 	sh2.sr &= ~T;
 }
@@ -654,7 +654,7 @@ static INLINE void CLRT(void)
  *	0011 nnnn mmmm 0000  1		 comparison result
  *	CMP_EQ	Rm,Rn
  */
-static INLINE void CMPEQ(UINT32 m, UINT32 n)
+INLINE void CMPEQ(UINT32 m, UINT32 n)
 {
 	if (sh2.r[n] == sh2.r[m])
 		sh2.sr |= T;
@@ -666,7 +666,7 @@ static INLINE void CMPEQ(UINT32 m, UINT32 n)
  *	0011 nnnn mmmm 0011  1		 comparison result
  *	CMP_GE	Rm,Rn
  */
-static INLINE void CMPGE(UINT32 m, UINT32 n)
+INLINE void CMPGE(UINT32 m, UINT32 n)
 {
 	if ((INT32) sh2.r[n] >= (INT32) sh2.r[m])
 		sh2.sr |= T;
@@ -678,7 +678,7 @@ static INLINE void CMPGE(UINT32 m, UINT32 n)
  *	0011 nnnn mmmm 0111  1		 comparison result
  *	CMP_GT	Rm,Rn
  */
-static INLINE void CMPGT(UINT32 m, UINT32 n)
+INLINE void CMPGT(UINT32 m, UINT32 n)
 {
 	if ((INT32) sh2.r[n] > (INT32) sh2.r[m])
 		sh2.sr |= T;
@@ -690,7 +690,7 @@ static INLINE void CMPGT(UINT32 m, UINT32 n)
  *	0011 nnnn mmmm 0110  1		 comparison result
  *	CMP_HI	Rm,Rn
  */
-static INLINE void CMPHI(UINT32 m, UINT32 n)
+INLINE void CMPHI(UINT32 m, UINT32 n)
 {
 	if ((UINT32) sh2.r[n] > (UINT32) sh2.r[m])
 		sh2.sr |= T;
@@ -702,7 +702,7 @@ static INLINE void CMPHI(UINT32 m, UINT32 n)
  *	0011 nnnn mmmm 0010  1		 comparison result
  *	CMP_HS	Rm,Rn
  */
-static INLINE void CMPHS(UINT32 m, UINT32 n)
+INLINE void CMPHS(UINT32 m, UINT32 n)
 {
 	if ((UINT32) sh2.r[n] >= (UINT32) sh2.r[m])
 		sh2.sr |= T;
@@ -715,7 +715,7 @@ static INLINE void CMPHS(UINT32 m, UINT32 n)
  *	0100 nnnn 0001 0101  1		 comparison result
  *	CMP_PL	Rn
  */
-static INLINE void CMPPL(UINT32 n)
+INLINE void CMPPL(UINT32 n)
 {
 	if ((INT32) sh2.r[n] > 0)
 		sh2.sr |= T;
@@ -727,7 +727,7 @@ static INLINE void CMPPL(UINT32 n)
  *	0100 nnnn 0001 0001  1		 comparison result
  *	CMP_PZ	Rn
  */
-static INLINE void CMPPZ(UINT32 n)
+INLINE void CMPPZ(UINT32 n)
 {
 	if ((INT32) sh2.r[n] >= 0)
 		sh2.sr |= T;
@@ -739,7 +739,7 @@ static INLINE void CMPPZ(UINT32 n)
  *	0010 nnnn mmmm 1100  1		 comparison result
  * CMP_STR	Rm,Rn
  */
-static INLINE void CMPSTR(UINT32 m, UINT32 n)
+INLINE void CMPSTR(UINT32 m, UINT32 n)
  {
   UINT32 temp;
   INT32 HH, HL, LH, LL;
@@ -759,7 +759,7 @@ static INLINE void CMPSTR(UINT32 m, UINT32 n)
  *	1000 1000 iiii iiii  1		 comparison result
  *	CMP/EQ #imm,R0
  */
-static INLINE void CMPIM(UINT32 i)
+INLINE void CMPIM(UINT32 i)
 {
 	UINT32 imm = (UINT32)(INT32)(INT16)(INT8)i;
 
@@ -773,7 +773,7 @@ static INLINE void CMPIM(UINT32 i)
  *	0010 nnnn mmmm 0111  1		 calculation result
  *	DIV0S	Rm,Rn
  */
-static INLINE void DIV0S(UINT32 m, UINT32 n)
+INLINE void DIV0S(UINT32 m, UINT32 n)
 {
 	if ((sh2.r[n] & 0x80000000) == 0)
 		sh2.sr &= ~Q;
@@ -793,7 +793,7 @@ static INLINE void DIV0S(UINT32 m, UINT32 n)
  *	0000 0000 0001 1001  1		 0
  *	DIV0U
  */
-static INLINE void DIV0U(void)
+INLINE void DIV0U(void)
 {
 	sh2.sr &= ~(M | Q | T);
 }
@@ -802,7 +802,7 @@ static INLINE void DIV0U(void)
  *	0011 nnnn mmmm 0100  1		 calculation result
  *	DIV1 Rm,Rn
  */
-static INLINE void DIV1(UINT32 m, UINT32 n)
+INLINE void DIV1(UINT32 m, UINT32 n)
 {
 	UINT32 tmp0;
 	UINT32 old_q;
@@ -894,7 +894,7 @@ static INLINE void DIV1(UINT32 m, UINT32 n)
 }
 
 /*	DMULS.L Rm,Rn */
-static INLINE void DMULS(UINT32 m, UINT32 n)
+INLINE void DMULS(UINT32 m, UINT32 n)
 {
 	UINT32 RnL, RnH, RmL, RmH, Res0, Res1, Res2;
 	UINT32 temp0, temp1, temp2, temp3;
@@ -943,7 +943,7 @@ static INLINE void DMULS(UINT32 m, UINT32 n)
 }
 
 /*	DMULU.L Rm,Rn */
-static INLINE void DMULU(UINT32 m, UINT32 n)
+INLINE void DMULU(UINT32 m, UINT32 n)
 {
 	UINT32 RnL, RnH, RmL, RmH, Res0, Res1, Res2;
 	UINT32 temp0, temp1, temp2, temp3;
@@ -971,7 +971,7 @@ static INLINE void DMULU(UINT32 m, UINT32 n)
 }
 
 /*	DT		Rn */
-static INLINE void DT(UINT32 n)
+INLINE void DT(UINT32 n)
 {
 	sh2.r[n]--;
 	if (sh2.r[n] == 0)
@@ -997,38 +997,38 @@ static INLINE void DT(UINT32 n)
 }
 
 /*	EXTS.B	Rm,Rn */
-static INLINE void EXTSB(UINT32 m, UINT32 n)
+INLINE void EXTSB(UINT32 m, UINT32 n)
 {
 	sh2.r[n] = ((INT32)sh2.r[m] << 24) >> 24;
 }
 
 /*	EXTS.W	Rm,Rn */
-static INLINE void EXTSW(UINT32 m, UINT32 n)
+INLINE void EXTSW(UINT32 m, UINT32 n)
 {
 	sh2.r[n] = ((INT32)sh2.r[m] << 16) >> 16;
 }
 
 /*	EXTU.B	Rm,Rn */
-static INLINE void EXTUB(UINT32 m, UINT32 n)
+INLINE void EXTUB(UINT32 m, UINT32 n)
 {
 	sh2.r[n] = sh2.r[m] & 0x000000ff;
 }
 
 /*	EXTU.W	Rm,Rn */
-static INLINE void EXTUW(UINT32 m, UINT32 n)
+INLINE void EXTUW(UINT32 m, UINT32 n)
 {
 	sh2.r[n] = sh2.r[m] & 0x0000ffff;
 }
 
 /*	JMP 	@Rm */
-static INLINE void JMP(UINT32 m)
+INLINE void JMP(UINT32 m)
 {
 	sh2.delay = sh2.pc;
 	sh2.pc = sh2.ea = sh2.r[m];
 }
 
 /*	JSR 	@Rm */
-static INLINE void JSR(UINT32 m)
+INLINE void JSR(UINT32 m)
 {
 	sh2.delay = sh2.pc;
 	sh2.pr = sh2.pc + 2;
@@ -1038,26 +1038,26 @@ static INLINE void JSR(UINT32 m)
 
 
 /*	LDC 	Rm,SR */
-static INLINE void LDCSR(UINT32 m)
+INLINE void LDCSR(UINT32 m)
 {
 	sh2.sr = sh2.r[m] & FLAGS;
 	sh2.test_irq = 1;
 }
 
 /*	LDC 	Rm,GBR */
-static INLINE void LDCGBR(UINT32 m)
+INLINE void LDCGBR(UINT32 m)
 {
 	sh2.gbr = sh2.r[m];
 }
 
 /*	LDC 	Rm,VBR */
-static INLINE void LDCVBR(UINT32 m)
+INLINE void LDCVBR(UINT32 m)
 {
 	sh2.vbr = sh2.r[m];
 }
 
 /*	LDC.L	@Rm+,SR */
-static INLINE void LDCMSR(UINT32 m)
+INLINE void LDCMSR(UINT32 m)
 {
 	sh2.ea = sh2.r[m];
 	sh2.sr = RL( sh2.ea ) & FLAGS;
@@ -1067,7 +1067,7 @@ static INLINE void LDCMSR(UINT32 m)
 }
 
 /*	LDC.L	@Rm+,GBR */
-static INLINE void LDCMGBR(UINT32 m)
+INLINE void LDCMGBR(UINT32 m)
 {
 	sh2.ea = sh2.r[m];
 	sh2.gbr = RL( sh2.ea );
@@ -1076,7 +1076,7 @@ static INLINE void LDCMGBR(UINT32 m)
 }
 
 /*	LDC.L	@Rm+,VBR */
-static INLINE void LDCMVBR(UINT32 m)
+INLINE void LDCMVBR(UINT32 m)
 {
 	sh2.ea = sh2.r[m];
 	sh2.vbr = RL( sh2.ea );
@@ -1085,25 +1085,25 @@ static INLINE void LDCMVBR(UINT32 m)
 }
 
 /*	LDS 	Rm,MACH */
-static INLINE void LDSMACH(UINT32 m)
+INLINE void LDSMACH(UINT32 m)
 {
 	sh2.mach = sh2.r[m];
 }
 
 /*	LDS 	Rm,MACL */
-static INLINE void LDSMACL(UINT32 m)
+INLINE void LDSMACL(UINT32 m)
 {
 	sh2.macl = sh2.r[m];
 }
 
 /*	LDS 	Rm,PR */
-static INLINE void LDSPR(UINT32 m)
+INLINE void LDSPR(UINT32 m)
 {
 	sh2.pr = sh2.r[m];
 }
 
 /*	LDS.L	@Rm+,MACH */
-static INLINE void LDSMMACH(UINT32 m)
+INLINE void LDSMMACH(UINT32 m)
 {
 	sh2.ea = sh2.r[m];
 	sh2.mach = RL( sh2.ea );
@@ -1111,7 +1111,7 @@ static INLINE void LDSMMACH(UINT32 m)
 }
 
 /*	LDS.L	@Rm+,MACL */
-static INLINE void LDSMMACL(UINT32 m)
+INLINE void LDSMMACL(UINT32 m)
 {
 	sh2.ea = sh2.r[m];
 	sh2.macl = RL( sh2.ea );
@@ -1119,7 +1119,7 @@ static INLINE void LDSMMACL(UINT32 m)
 }
 
 /*	LDS.L	@Rm+,PR */
-static INLINE void LDSMPR(UINT32 m)
+INLINE void LDSMPR(UINT32 m)
 {
 	sh2.ea = sh2.r[m];
 	sh2.pr = RL( sh2.ea );
@@ -1127,7 +1127,7 @@ static INLINE void LDSMPR(UINT32 m)
 }
 
 /*	MAC.L	@Rm+,@Rn+ */
-static INLINE void MAC_L(UINT32 m, UINT32 n)
+INLINE void MAC_L(UINT32 m, UINT32 n)
 {
 	UINT32 RnL, RnH, RmL, RmH, Res0, Res1, Res2;
 	UINT32 temp0, temp1, temp2, temp3;
@@ -1202,7 +1202,7 @@ static INLINE void MAC_L(UINT32 m, UINT32 n)
 }
 
 /*	MAC.W	@Rm+,@Rn+ */
-static INLINE void MAC_W(UINT32 m, UINT32 n)
+INLINE void MAC_W(UINT32 m, UINT32 n)
 {
 	INT32 tempm, tempn, dest, src, ans;
 	UINT32 templ;
@@ -1261,55 +1261,55 @@ static INLINE void MAC_W(UINT32 m, UINT32 n)
 }
 
 /*	MOV 	Rm,Rn */
-static INLINE void MOV(UINT32 m, UINT32 n)
+INLINE void MOV(UINT32 m, UINT32 n)
 {
 	sh2.r[n] = sh2.r[m];
 }
 
 /*	MOV.B	Rm,@Rn */
-static INLINE void MOVBS(UINT32 m, UINT32 n)
+INLINE void MOVBS(UINT32 m, UINT32 n)
 {
 	sh2.ea = sh2.r[n];
 	WB( sh2.ea, sh2.r[m] & 0x000000ff);
 }
 
 /*	MOV.W	Rm,@Rn */
-static INLINE void MOVWS(UINT32 m, UINT32 n)
+INLINE void MOVWS(UINT32 m, UINT32 n)
 {
 	sh2.ea = sh2.r[n];
 	WW( sh2.ea, sh2.r[m] & 0x0000ffff);
 }
 
 /*	MOV.L	Rm,@Rn */
-static INLINE void MOVLS(UINT32 m, UINT32 n)
+INLINE void MOVLS(UINT32 m, UINT32 n)
 {
 	sh2.ea = sh2.r[n];
 	WL( sh2.ea, sh2.r[m] );
 }
 
 /*	MOV.B	@Rm,Rn */
-static INLINE void MOVBL(UINT32 m, UINT32 n)
+INLINE void MOVBL(UINT32 m, UINT32 n)
 {
 	sh2.ea = sh2.r[m];
 	sh2.r[n] = (UINT32)(INT32)(INT16)(INT8) RB( sh2.ea );
 }
 
 /*	MOV.W	@Rm,Rn */
-static INLINE void MOVWL(UINT32 m, UINT32 n)
+INLINE void MOVWL(UINT32 m, UINT32 n)
 {
 	sh2.ea = sh2.r[m];
 	sh2.r[n] = (UINT32)(INT32)(INT16) RW( sh2.ea );
 }
 
 /*	MOV.L	@Rm,Rn */
-static INLINE void MOVLL(UINT32 m, UINT32 n)
+INLINE void MOVLL(UINT32 m, UINT32 n)
 {
 	sh2.ea = sh2.r[m];
 	sh2.r[n] = RL( sh2.ea );
 }
 
 /*	MOV.B	Rm,@-Rn */
-static INLINE void MOVBM(UINT32 m, UINT32 n)
+INLINE void MOVBM(UINT32 m, UINT32 n)
 {
 	/* SMG : bug fix, was reading sh2.r[n] */
 	UINT32 data = sh2.r[m] & 0x000000ff;
@@ -1319,7 +1319,7 @@ static INLINE void MOVBM(UINT32 m, UINT32 n)
 }
 
 /*	MOV.W	Rm,@-Rn */
-static INLINE void MOVWM(UINT32 m, UINT32 n)
+INLINE void MOVWM(UINT32 m, UINT32 n)
 {
 	UINT32 data = sh2.r[m] & 0x0000ffff;
 
@@ -1328,7 +1328,7 @@ static INLINE void MOVWM(UINT32 m, UINT32 n)
 }
 
 /*	MOV.L	Rm,@-Rn */
-static INLINE void MOVLM(UINT32 m, UINT32 n)
+INLINE void MOVLM(UINT32 m, UINT32 n)
 {
 	UINT32 data = sh2.r[m];
 
@@ -1337,7 +1337,7 @@ static INLINE void MOVLM(UINT32 m, UINT32 n)
 }
 
 /*	MOV.B	@Rm+,Rn */
-static INLINE void MOVBP(UINT32 m, UINT32 n)
+INLINE void MOVBP(UINT32 m, UINT32 n)
 {
 	sh2.r[n] = (UINT32)(INT32)(INT16)(INT8) RB( sh2.r[m] );
 	if (n != m)
@@ -1345,7 +1345,7 @@ static INLINE void MOVBP(UINT32 m, UINT32 n)
 }
 
 /*	MOV.W	@Rm+,Rn */
-static INLINE void MOVWP(UINT32 m, UINT32 n)
+INLINE void MOVWP(UINT32 m, UINT32 n)
 {
 	sh2.r[n] = (UINT32)(INT32)(INT16) RW( sh2.r[m] );
 	if (n != m)
@@ -1353,7 +1353,7 @@ static INLINE void MOVWP(UINT32 m, UINT32 n)
 }
 
 /*	MOV.L	@Rm+,Rn */
-static INLINE void MOVLP(UINT32 m, UINT32 n)
+INLINE void MOVLP(UINT32 m, UINT32 n)
 {
 	sh2.r[n] = RL( sh2.r[m] );
 	if (n != m)
@@ -1361,55 +1361,55 @@ static INLINE void MOVLP(UINT32 m, UINT32 n)
 }
 
 /*	MOV.B	Rm,@(R0,Rn) */
-static INLINE void MOVBS0(UINT32 m, UINT32 n)
+INLINE void MOVBS0(UINT32 m, UINT32 n)
 {
 	sh2.ea = sh2.r[n] + sh2.r[0];
 	WB( sh2.ea, sh2.r[m] & 0x000000ff );
 }
 
 /*	MOV.W	Rm,@(R0,Rn) */
-static INLINE void MOVWS0(UINT32 m, UINT32 n)
+INLINE void MOVWS0(UINT32 m, UINT32 n)
 {
 	sh2.ea = sh2.r[n] + sh2.r[0];
 	WW( sh2.ea, sh2.r[m] & 0x0000ffff );
 }
 
 /*	MOV.L	Rm,@(R0,Rn) */
-static INLINE void MOVLS0(UINT32 m, UINT32 n)
+INLINE void MOVLS0(UINT32 m, UINT32 n)
 {
 	sh2.ea = sh2.r[n] + sh2.r[0];
 	WL( sh2.ea, sh2.r[m] );
 }
 
 /*	MOV.B	@(R0,Rm),Rn */
-static INLINE void MOVBL0(UINT32 m, UINT32 n)
+INLINE void MOVBL0(UINT32 m, UINT32 n)
 {
 	sh2.ea = sh2.r[m] + sh2.r[0];
 	sh2.r[n] = (UINT32)(INT32)(INT16)(INT8) RB( sh2.ea );
 }
 
 /*	MOV.W	@(R0,Rm),Rn */
-static INLINE void MOVWL0(UINT32 m, UINT32 n)
+INLINE void MOVWL0(UINT32 m, UINT32 n)
 {
 	sh2.ea = sh2.r[m] + sh2.r[0];
 	sh2.r[n] = (UINT32)(INT32)(INT16) RW( sh2.ea );
 }
 
 /*	MOV.L	@(R0,Rm),Rn */
-static INLINE void MOVLL0(UINT32 m, UINT32 n)
+INLINE void MOVLL0(UINT32 m, UINT32 n)
 {
 	sh2.ea = sh2.r[m] + sh2.r[0];
 	sh2.r[n] = RL( sh2.ea );
 }
 
 /*	MOV 	#imm,Rn */
-static INLINE void MOVI(UINT32 i, UINT32 n)
+INLINE void MOVI(UINT32 i, UINT32 n)
 {
 	sh2.r[n] = (UINT32)(INT32)(INT16)(INT8) i;
 }
 
 /*	MOV.W	@(disp8,PC),Rn */
-static INLINE void MOVWI(UINT32 d, UINT32 n)
+INLINE void MOVWI(UINT32 d, UINT32 n)
 {
 	UINT32 disp = d & 0xff;
 	sh2.ea = sh2.pc + disp * 2 + 2;
@@ -1417,7 +1417,7 @@ static INLINE void MOVWI(UINT32 d, UINT32 n)
 }
 
 /*	MOV.L	@(disp8,PC),Rn */
-static INLINE void MOVLI(UINT32 d, UINT32 n)
+INLINE void MOVLI(UINT32 d, UINT32 n)
 {
 	UINT32 disp = d & 0xff;
 	sh2.ea = ((sh2.pc + 2) & ~3) + disp * 4;
@@ -1425,7 +1425,7 @@ static INLINE void MOVLI(UINT32 d, UINT32 n)
 }
 
 /*	MOV.B	@(disp8,GBR),R0 */
-static INLINE void MOVBLG(UINT32 d)
+INLINE void MOVBLG(UINT32 d)
 {
 	UINT32 disp = d & 0xff;
 	sh2.ea = sh2.gbr + disp;
@@ -1433,7 +1433,7 @@ static INLINE void MOVBLG(UINT32 d)
 }
 
 /*	MOV.W	@(disp8,GBR),R0 */
-static INLINE void MOVWLG(UINT32 d)
+INLINE void MOVWLG(UINT32 d)
 {
 	UINT32 disp = d & 0xff;
 	sh2.ea = sh2.gbr + disp * 2;
@@ -1441,7 +1441,7 @@ static INLINE void MOVWLG(UINT32 d)
 }
 
 /*	MOV.L	@(disp8,GBR),R0 */
-static INLINE void MOVLLG(UINT32 d)
+INLINE void MOVLLG(UINT32 d)
 {
 	UINT32 disp = d & 0xff;
 	sh2.ea = sh2.gbr + disp * 4;
@@ -1449,7 +1449,7 @@ static INLINE void MOVLLG(UINT32 d)
 }
 
 /*	MOV.B	R0,@(disp8,GBR) */
-static INLINE void MOVBSG(UINT32 d)
+INLINE void MOVBSG(UINT32 d)
 {
 	UINT32 disp = d & 0xff;
 	sh2.ea = sh2.gbr + disp;
@@ -1457,7 +1457,7 @@ static INLINE void MOVBSG(UINT32 d)
 }
 
 /*	MOV.W	R0,@(disp8,GBR) */
-static INLINE void MOVWSG(UINT32 d)
+INLINE void MOVWSG(UINT32 d)
 {
 	UINT32 disp = d & 0xff;
 	sh2.ea = sh2.gbr + disp * 2;
@@ -1465,7 +1465,7 @@ static INLINE void MOVWSG(UINT32 d)
 }
 
 /*	MOV.L	R0,@(disp8,GBR) */
-static INLINE void MOVLSG(UINT32 d)
+INLINE void MOVLSG(UINT32 d)
 {
 	UINT32 disp = d & 0xff;
 	sh2.ea = sh2.gbr + disp * 4;
@@ -1473,7 +1473,7 @@ static INLINE void MOVLSG(UINT32 d)
 }
 
 /*	MOV.B	R0,@(disp4,Rn) */
-static INLINE void MOVBS4(UINT32 d, UINT32 n)
+INLINE void MOVBS4(UINT32 d, UINT32 n)
 {
 	UINT32 disp = d & 0x0f;
 	sh2.ea = sh2.r[n] + disp;
@@ -1481,7 +1481,7 @@ static INLINE void MOVBS4(UINT32 d, UINT32 n)
 }
 
 /*	MOV.W	R0,@(disp4,Rn) */
-static INLINE void MOVWS4(UINT32 d, UINT32 n)
+INLINE void MOVWS4(UINT32 d, UINT32 n)
 {
 	UINT32 disp = d & 0x0f;
 	sh2.ea = sh2.r[n] + disp * 2;
@@ -1489,7 +1489,7 @@ static INLINE void MOVWS4(UINT32 d, UINT32 n)
 }
 
 /* MOV.L Rm,@(disp4,Rn) */
-static INLINE void MOVLS4(UINT32 m, UINT32 d, UINT32 n)
+INLINE void MOVLS4(UINT32 m, UINT32 d, UINT32 n)
 {
 	UINT32 disp = d & 0x0f;
 	sh2.ea = sh2.r[n] + disp * 4;
@@ -1497,7 +1497,7 @@ static INLINE void MOVLS4(UINT32 m, UINT32 d, UINT32 n)
 }
 
 /*	MOV.B	@(disp4,Rm),R0 */
-static INLINE void MOVBL4(UINT32 m, UINT32 d)
+INLINE void MOVBL4(UINT32 m, UINT32 d)
 {
 	UINT32 disp = d & 0x0f;
 	sh2.ea = sh2.r[m] + disp;
@@ -1505,7 +1505,7 @@ static INLINE void MOVBL4(UINT32 m, UINT32 d)
 }
 
 /*	MOV.W	@(disp4,Rm),R0 */
-static INLINE void MOVWL4(UINT32 m, UINT32 d)
+INLINE void MOVWL4(UINT32 m, UINT32 d)
 {
 	UINT32 disp = d & 0x0f;
 	sh2.ea = sh2.r[m] + disp * 2;
@@ -1513,7 +1513,7 @@ static INLINE void MOVWL4(UINT32 m, UINT32 d)
 }
 
 /*	MOV.L	@(disp4,Rm),Rn */
-static INLINE void MOVLL4(UINT32 m, UINT32 d, UINT32 n)
+INLINE void MOVLL4(UINT32 m, UINT32 d, UINT32 n)
 {
 	UINT32 disp = d & 0x0f;
 	sh2.ea = sh2.r[m] + disp * 4;
@@ -1521,7 +1521,7 @@ static INLINE void MOVLL4(UINT32 m, UINT32 d, UINT32 n)
 }
 
 /*	MOVA	@(disp8,PC),R0 */
-static INLINE void MOVA(UINT32 d)
+INLINE void MOVA(UINT32 d)
 {
 	UINT32 disp = d & 0xff;
 	sh2.ea = ((sh2.pc + 2) & ~3) + disp * 4;
@@ -1529,38 +1529,38 @@ static INLINE void MOVA(UINT32 d)
 }
 
 /*	MOVT	Rn */
-static INLINE void MOVT(UINT32 n)
+INLINE void MOVT(UINT32 n)
 {
 	sh2.r[n] = sh2.sr & T;
 }
 
 /*	MUL.L	Rm,Rn */
-static INLINE void MULL(UINT32 m, UINT32 n)
+INLINE void MULL(UINT32 m, UINT32 n)
 {
 	sh2.macl = sh2.r[n] * sh2.r[m];
 	sh2_icount--;
 }
 
 /*	MULS	Rm,Rn */
-static INLINE void MULS(UINT32 m, UINT32 n)
+INLINE void MULS(UINT32 m, UINT32 n)
 {
 	sh2.macl = (INT16) sh2.r[n] * (INT16) sh2.r[m];
 }
 
 /*	MULU	Rm,Rn */
-static INLINE void MULU(UINT32 m, UINT32 n)
+INLINE void MULU(UINT32 m, UINT32 n)
 {
 	sh2.macl = (UINT16) sh2.r[n] * (UINT16) sh2.r[m];
 }
 
 /*	NEG 	Rm,Rn */
-static INLINE void NEG(UINT32 m, UINT32 n)
+INLINE void NEG(UINT32 m, UINT32 n)
 {
 	sh2.r[n] = 0 - sh2.r[m];
 }
 
 /*	NEGC	Rm,Rn */
-static INLINE void NEGC(UINT32 m, UINT32 n)
+INLINE void NEGC(UINT32 m, UINT32 n)
 {
 	UINT32 temp;
 
@@ -1573,31 +1573,31 @@ static INLINE void NEGC(UINT32 m, UINT32 n)
 }
 
 /*	NOP */
-static INLINE void NOP(void)
+INLINE void NOP(void)
 {
 }
 
 /*	NOT 	Rm,Rn */
-static INLINE void NOT(UINT32 m, UINT32 n)
+INLINE void NOT(UINT32 m, UINT32 n)
 {
 	sh2.r[n] = ~sh2.r[m];
 }
 
 /*	OR		Rm,Rn */
-static INLINE void OR(UINT32 m, UINT32 n)
+INLINE void OR(UINT32 m, UINT32 n)
 {
 	sh2.r[n] |= sh2.r[m];
 }
 
 /*	OR		#imm,R0 */
-static INLINE void ORI(UINT32 i)
+INLINE void ORI(UINT32 i)
 {
 	sh2.r[0] |= i;
 	sh2_icount -= 2;
 }
 
 /*	OR.B	#imm,@(R0,GBR) */
-static INLINE void ORM(UINT32 i)
+INLINE void ORM(UINT32 i)
 {
 	UINT32 temp;
 
@@ -1608,7 +1608,7 @@ static INLINE void ORM(UINT32 i)
 }
 
 /*	ROTCL	Rn */
-static INLINE void ROTCL(UINT32 n)
+INLINE void ROTCL(UINT32 n)
 {
 	UINT32 temp;
 
@@ -1618,7 +1618,7 @@ static INLINE void ROTCL(UINT32 n)
 }
 
 /*	ROTCR	Rn */
-static INLINE void ROTCR(UINT32 n)
+INLINE void ROTCR(UINT32 n)
 {
 	UINT32 temp;
 	temp = (sh2.sr & T) << 31;
@@ -1630,21 +1630,21 @@ static INLINE void ROTCR(UINT32 n)
 }
 
 /*	ROTL	Rn */
-static INLINE void ROTL(UINT32 n)
+INLINE void ROTL(UINT32 n)
 {
 	sh2.sr = (sh2.sr & ~T) | ((sh2.r[n] >> 31) & T);
 	sh2.r[n] = (sh2.r[n] << 1) | (sh2.r[n] >> 31);
 }
 
 /*	ROTR	Rn */
-static INLINE void ROTR(UINT32 n)
+INLINE void ROTR(UINT32 n)
 {
 	sh2.sr = (sh2.sr & ~T) | (sh2.r[n] & T);
 	sh2.r[n] = (sh2.r[n] >> 1) | (sh2.r[n] << 31);
 }
 
 /*	RTE */
-static INLINE void RTE(void)
+INLINE void RTE(void)
 {
 	sh2.ea = sh2.r[15];
 	sh2.delay = sh2.pc;
@@ -1658,7 +1658,7 @@ static INLINE void RTE(void)
 }
 
 /*	RTS */
-static INLINE void RTS(void)
+INLINE void RTS(void)
 {
 	sh2.delay = sh2.pc;
 	sh2.pc = sh2.ea = sh2.pr;
@@ -1666,77 +1666,77 @@ static INLINE void RTS(void)
 }
 
 /*	SETT */
-static INLINE void SETT(void)
+INLINE void SETT(void)
 {
 	sh2.sr |= T;
 }
 
 /*	SHAL	Rn		(same as SHLL) */
-static INLINE void SHAL(UINT32 n)
+INLINE void SHAL(UINT32 n)
 {
 	sh2.sr = (sh2.sr & ~T) | ((sh2.r[n] >> 31) & T);
 	sh2.r[n] <<= 1;
 }
 
 /*	SHAR	Rn */
-static INLINE void SHAR(UINT32 n)
+INLINE void SHAR(UINT32 n)
 {
 	sh2.sr = (sh2.sr & ~T) | (sh2.r[n] & T);
 	sh2.r[n] = (UINT32)((INT32)sh2.r[n] >> 1);
 }
 
 /*	SHLL	Rn		(same as SHAL) */
-static INLINE void SHLL(UINT32 n)
+INLINE void SHLL(UINT32 n)
 {
 	sh2.sr = (sh2.sr & ~T) | ((sh2.r[n] >> 31) & T);
 	sh2.r[n] <<= 1;
 }
 
 /*	SHLL2	Rn */
-static INLINE void SHLL2(UINT32 n)
+INLINE void SHLL2(UINT32 n)
 {
 	sh2.r[n] <<= 2;
 }
 
 /*	SHLL8	Rn */
-static INLINE void SHLL8(UINT32 n)
+INLINE void SHLL8(UINT32 n)
 {
 	sh2.r[n] <<= 8;
 }
 
 /*	SHLL16	Rn */
-static INLINE void SHLL16(UINT32 n)
+INLINE void SHLL16(UINT32 n)
 {
 	sh2.r[n] <<= 16;
 }
 
 /*	SHLR	Rn */
-static INLINE void SHLR(UINT32 n)
+INLINE void SHLR(UINT32 n)
 {
 	sh2.sr = (sh2.sr & ~T) | (sh2.r[n] & T);
 	sh2.r[n] >>= 1;
 }
 
 /*	SHLR2	Rn */
-static INLINE void SHLR2(UINT32 n)
+INLINE void SHLR2(UINT32 n)
 {
 	sh2.r[n] >>= 2;
 }
 
 /*	SHLR8	Rn */
-static INLINE void SHLR8(UINT32 n)
+INLINE void SHLR8(UINT32 n)
 {
 	sh2.r[n] >>= 8;
 }
 
 /*	SHLR16	Rn */
-static INLINE void SHLR16(UINT32 n)
+INLINE void SHLR16(UINT32 n)
 {
 	sh2.r[n] >>= 16;
 }
 
 /*	SLEEP */
-static INLINE void SLEEP(void)
+INLINE void SLEEP(void)
 {
 	sh2.pc -= 2;
 	sh2_icount -= 2;
@@ -1744,25 +1744,25 @@ static INLINE void SLEEP(void)
 }
 
 /*	STC 	SR,Rn */
-static INLINE void STCSR(UINT32 n)
+INLINE void STCSR(UINT32 n)
 {
 	sh2.r[n] = sh2.sr;
 }
 
 /*	STC 	GBR,Rn */
-static INLINE void STCGBR(UINT32 n)
+INLINE void STCGBR(UINT32 n)
 {
 	sh2.r[n] = sh2.gbr;
 }
 
 /*	STC 	VBR,Rn */
-static INLINE void STCVBR(UINT32 n)
+INLINE void STCVBR(UINT32 n)
 {
 	sh2.r[n] = sh2.vbr;
 }
 
 /*	STC.L	SR,@-Rn */
-static INLINE void STCMSR(UINT32 n)
+INLINE void STCMSR(UINT32 n)
 {
 	sh2.r[n] -= 4;
 	sh2.ea = sh2.r[n];
@@ -1771,7 +1771,7 @@ static INLINE void STCMSR(UINT32 n)
 }
 
 /*	STC.L	GBR,@-Rn */
-static INLINE void STCMGBR(UINT32 n)
+INLINE void STCMGBR(UINT32 n)
 {
 	sh2.r[n] -= 4;
 	sh2.ea = sh2.r[n];
@@ -1780,7 +1780,7 @@ static INLINE void STCMGBR(UINT32 n)
 }
 
 /*	STC.L	VBR,@-Rn */
-static INLINE void STCMVBR(UINT32 n)
+INLINE void STCMVBR(UINT32 n)
 {
 	sh2.r[n] -= 4;
 	sh2.ea = sh2.r[n];
@@ -1789,25 +1789,25 @@ static INLINE void STCMVBR(UINT32 n)
 }
 
 /*	STS 	MACH,Rn */
-static INLINE void STSMACH(UINT32 n)
+INLINE void STSMACH(UINT32 n)
 {
 	sh2.r[n] = sh2.mach;
 }
 
 /*	STS 	MACL,Rn */
-static INLINE void STSMACL(UINT32 n)
+INLINE void STSMACL(UINT32 n)
 {
 	sh2.r[n] = sh2.macl;
 }
 
 /*	STS 	PR,Rn */
-static INLINE void STSPR(UINT32 n)
+INLINE void STSPR(UINT32 n)
 {
 	sh2.r[n] = sh2.pr;
 }
 
 /*	STS.L	MACH,@-Rn */
-static INLINE void STSMMACH(UINT32 n)
+INLINE void STSMMACH(UINT32 n)
 {
 	sh2.r[n] -= 4;
 	sh2.ea = sh2.r[n];
@@ -1815,7 +1815,7 @@ static INLINE void STSMMACH(UINT32 n)
 }
 
 /*	STS.L	MACL,@-Rn */
-static INLINE void STSMMACL(UINT32 n)
+INLINE void STSMMACL(UINT32 n)
 {
 	sh2.r[n] -= 4;
 	sh2.ea = sh2.r[n];
@@ -1823,7 +1823,7 @@ static INLINE void STSMMACL(UINT32 n)
 }
 
 /*	STS.L	PR,@-Rn */
-static INLINE void STSMPR(UINT32 n)
+INLINE void STSMPR(UINT32 n)
 {
 	sh2.r[n] -= 4;
 	sh2.ea = sh2.r[n];
@@ -1831,13 +1831,13 @@ static INLINE void STSMPR(UINT32 n)
 }
 
 /*	SUB 	Rm,Rn */
-static INLINE void SUB(UINT32 m, UINT32 n)
+INLINE void SUB(UINT32 m, UINT32 n)
 {
 	sh2.r[n] -= sh2.r[m];
 }
 
 /*	SUBC	Rm,Rn */
-static INLINE void SUBC(UINT32 m, UINT32 n)
+INLINE void SUBC(UINT32 m, UINT32 n)
 {
 	UINT32 tmp0, tmp1;
 
@@ -1853,7 +1853,7 @@ static INLINE void SUBC(UINT32 m, UINT32 n)
 }
 
 /*	SUBV	Rm,Rn */
-static INLINE void SUBV(UINT32 m, UINT32 n)
+INLINE void SUBV(UINT32 m, UINT32 n)
 {
 	INT32 dest, src, ans;
 
@@ -1884,7 +1884,7 @@ static INLINE void SUBV(UINT32 m, UINT32 n)
 }
 
 /*	SWAP.B	Rm,Rn */
-static INLINE void SWAPB(UINT32 m, UINT32 n)
+INLINE void SWAPB(UINT32 m, UINT32 n)
 {
 	UINT32 temp0, temp1;
 
@@ -1895,7 +1895,7 @@ static INLINE void SWAPB(UINT32 m, UINT32 n)
 }
 
 /*	SWAP.W	Rm,Rn */
-static INLINE void SWAPW(UINT32 m, UINT32 n)
+INLINE void SWAPW(UINT32 m, UINT32 n)
 {
 	UINT32 temp;
 
@@ -1904,7 +1904,7 @@ static INLINE void SWAPW(UINT32 m, UINT32 n)
 }
 
 /*	TAS.B	@Rn */
-static INLINE void TAS(UINT32 n)
+INLINE void TAS(UINT32 n)
 {
 	UINT32 temp;
 	sh2.ea = sh2.r[n];
@@ -1921,7 +1921,7 @@ static INLINE void TAS(UINT32 n)
 }
 
 /*	TRAPA	#imm */
-static INLINE void TRAPA(UINT32 i)
+INLINE void TRAPA(UINT32 i)
 {
 	UINT32 imm = i & 0xff;
 
@@ -1933,13 +1933,13 @@ static INLINE void TRAPA(UINT32 i)
 	WL( sh2.r[15], sh2.pc );
 
 	sh2.pc = RL( sh2.ea );
-	change_pc32bedw(sh2.pc & AM);
+	change_pc(sh2.pc & AM);
 
 	sh2_icount -= 7;
 }
 
 /*	TST 	Rm,Rn */
-static INLINE void TST(UINT32 m, UINT32 n)
+INLINE void TST(UINT32 m, UINT32 n)
 {
 	if ((sh2.r[n] & sh2.r[m]) == 0)
 		sh2.sr |= T;
@@ -1948,7 +1948,7 @@ static INLINE void TST(UINT32 m, UINT32 n)
 }
 
 /*	TST 	#imm,R0 */
-static INLINE void TSTI(UINT32 i)
+INLINE void TSTI(UINT32 i)
 {
 	UINT32 imm = i & 0xff;
 
@@ -1959,7 +1959,7 @@ static INLINE void TSTI(UINT32 i)
 }
 
 /*	TST.B	#imm,@(R0,GBR) */
-static INLINE void TSTM(UINT32 i)
+INLINE void TSTM(UINT32 i)
 {
 	UINT32 imm = i & 0xff;
 
@@ -1972,20 +1972,20 @@ static INLINE void TSTM(UINT32 i)
 }
 
 /*	XOR 	Rm,Rn */
-static INLINE void XOR(UINT32 m, UINT32 n)
+INLINE void XOR(UINT32 m, UINT32 n)
 {
 	sh2.r[n] ^= sh2.r[m];
 }
 
 /*	XOR 	#imm,R0 */
-static INLINE void XORI(UINT32 i)
+INLINE void XORI(UINT32 i)
 {
 	UINT32 imm = i & 0xff;
 	sh2.r[0] ^= imm;
 }
 
 /*	XOR.B	#imm,@(R0,GBR) */
-static INLINE void XORM(UINT32 i)
+INLINE void XORM(UINT32 i)
 {
 	UINT32 imm = i & 0xff;
 	UINT32 temp;
@@ -1998,7 +1998,7 @@ static INLINE void XORM(UINT32 i)
 }
 
 /*	XTRCT	Rm,Rn */
-static INLINE void XTRCT(UINT32 m, UINT32 n)
+INLINE void XTRCT(UINT32 m, UINT32 n)
 {
 	UINT32 temp;
 
@@ -2011,7 +2011,7 @@ static INLINE void XTRCT(UINT32 m, UINT32 n)
  *	OPCODE DISPATCHERS
  *****************************************************************************/
 
-static INLINE void op0000(UINT16 opcode)
+INLINE void op0000(UINT16 opcode)
 {
 	switch (opcode & 0x3F)
 	{
@@ -2085,12 +2085,12 @@ static INLINE void op0000(UINT16 opcode)
 	}
 }
 
-static INLINE void op0001(UINT16 opcode)
+INLINE void op0001(UINT16 opcode)
 {
 	MOVLS4(Rm, opcode & 0x0f, Rn);
 }
 
-static INLINE void op0010(UINT16 opcode)
+INLINE void op0010(UINT16 opcode)
 {
 	switch (opcode & 15)
 	{
@@ -2113,7 +2113,7 @@ static INLINE void op0010(UINT16 opcode)
 	}
 }
 
-static INLINE void op0011(UINT16 opcode)
+INLINE void op0011(UINT16 opcode)
 {
 	switch (opcode & 15)
 	{
@@ -2136,7 +2136,7 @@ static INLINE void op0011(UINT16 opcode)
 	}
 }
 
-static INLINE void op0100(UINT16 opcode)
+INLINE void op0100(UINT16 opcode)
 {
 	switch (opcode & 0x3F)
 	{
@@ -2210,12 +2210,12 @@ static INLINE void op0100(UINT16 opcode)
 	}
 }
 
-static INLINE void op0101(UINT16 opcode)
+INLINE void op0101(UINT16 opcode)
 {
 	MOVLL4(Rm, opcode & 0x0f, Rn);
 }
 
-static INLINE void op0110(UINT16 opcode)
+INLINE void op0110(UINT16 opcode)
 {
 	switch (opcode & 15)
 	{
@@ -2238,12 +2238,12 @@ static INLINE void op0110(UINT16 opcode)
 	}
 }
 
-static INLINE void op0111(UINT16 opcode)
+INLINE void op0111(UINT16 opcode)
 {
 	ADDI(opcode & 0xff, Rn);
 }
 
-static INLINE void op1000(UINT16 opcode)
+INLINE void op1000(UINT16 opcode)
 {
 	switch ((opcode >> 8) & 15)
 	{
@@ -2267,22 +2267,22 @@ static INLINE void op1000(UINT16 opcode)
 }
 
 
-static INLINE void op1001(UINT16 opcode)
+INLINE void op1001(UINT16 opcode)
 {
 	MOVWI(opcode & 0xff, Rn);
 }
 
-static INLINE void op1010(UINT16 opcode)
+INLINE void op1010(UINT16 opcode)
 {
 	BRA(opcode & 0xfff);
 }
 
-static INLINE void op1011(UINT16 opcode)
+INLINE void op1011(UINT16 opcode)
 {
 	BSR(opcode & 0xfff);
 }
 
-static INLINE void op1100(UINT16 opcode)
+INLINE void op1100(UINT16 opcode)
 {
 	switch ((opcode >> 8) & 15)
 	{
@@ -2305,23 +2305,23 @@ static INLINE void op1100(UINT16 opcode)
 	}
 }
 
-static INLINE void op1101(UINT16 opcode)
+INLINE void op1101(UINT16 opcode)
 {
 	MOVLI(opcode & 0xff, Rn);
 }
 
-static INLINE void op1110(UINT16 opcode)
+INLINE void op1110(UINT16 opcode)
 {
 	MOVI(opcode & 0xff, Rn);
 }
 
-static INLINE void op1111(UINT16 opcode)
+INLINE void op1111(UINT16 opcode)
 {
 	NOP();
 }
 
 /* one instruction (in the interpreter's loop and for the recompiler's checks) */
-static INLINE void sh2_dispatch(UINT16 opcode)
+INLINE void sh2_dispatch(UINT16 opcode)
 {
 	switch ((opcode >> 12) & 15)
 	{
@@ -2344,14 +2344,14 @@ static INLINE void sh2_dispatch(UINT16 opcode)
 	}
 }
 
-static INLINE void sh2_step(void)
+INLINE void sh2_step(void)
 {
 	UINT32 opcode;
 
 	if (sh2.delay)
 	{
 		opcode = sh2.opcode_read ? sh2.opcode_read(sh2.delay) : RW(sh2.delay & AM);
-		change_pc32bedw(sh2.pc & AM);
+		change_pc(sh2.pc & AM);
 		sh2.pc -= 2;
 	}
 	else
@@ -2379,7 +2379,7 @@ static INLINE void sh2_step(void)
  *	MAME CPU INTERFACE
  *****************************************************************************/
 
-void sh2_reset(void *param)
+static void sh2_reset(void *param)
 {
 	void *tsave, *tsaved0, *tsaved1;
 	UINT32 *m;
@@ -2415,13 +2415,13 @@ void sh2_reset(void *param)
 	sh2.pc = RL(0);
 	sh2.r[15] = RL(4);
 	sh2.sr = I;
-	change_pc32bedw(sh2.pc & AM);
+	change_pc(sh2.pc & AM);
 
 	sh2.internal_irq_level = -1;
 }
 
 /* Shut down CPU core */
-void sh2_exit(void)
+static void sh2_exit(void)
 {
 	sh2_jit_set(0);
 	if (sh2.m)
@@ -2433,7 +2433,7 @@ void sh2_exit(void)
 
 
 /* Execute cycles - returns number of cycles actually run */
-int sh2_execute(int cycles)
+static int sh2_execute(int cycles)
 {
 	sh2_icount = cycles;
 
@@ -2452,15 +2452,14 @@ int sh2_execute(int cycles)
 }
 
 /* Get registers, return context size */
-unsigned sh2_get_context(void *dst)
+static void sh2_get_context(void *dst)
 {
 	if( dst && dst != (void *)sh2p )
 		memcpy(dst, sh2p, sizeof(SH2));
-	return sizeof(SH2);
 }
 
 /* Set registers */
-void sh2_set_context(void *src)
+static void sh2_set_context(void *src)
 {
 	/* the core passes a CPU's own buffer: it becomes the live state */
 	if( src )
@@ -2650,7 +2649,7 @@ static void sh2_dmac_check(int dma)
 						src --;
 					if(incd == 2)
 						dst --;
-					cpu_writemem32bedw(dst, DMA_READ(src, dst, cpu_readmem32bedw(src), 0));
+					program_write_byte_32be(dst, DMA_READ(src, dst, program_read_byte_32be(src), 0));
 					SH2JIT_STORE(dst, 1);
 					if(incs == 1)
 						src ++;
@@ -2667,7 +2666,7 @@ static void sh2_dmac_check(int dma)
 						src -= 2;
 					if(incd == 2)
 						dst -= 2;
-					cpu_writemem32bedw_word(dst, DMA_READ(src, dst, cpu_readmem32bedw_word(src), 1));
+					program_write_word_32be(dst, DMA_READ(src, dst, program_read_word_32be(src), 1));
 					SH2JIT_STORE(dst, 2);
 					if(incs == 1)
 						src += 2;
@@ -2684,7 +2683,7 @@ static void sh2_dmac_check(int dma)
 						src -= 4;
 					if(incd == 2)
 						dst -= 4;
-					cpu_writemem32bedw_dword(dst, DMA_READ(src, dst, cpu_readmem32bedw_dword(src), 2));
+					program_write_dword_32be(dst, DMA_READ(src, dst, program_read_dword_32be(src), 2));
 					SH2JIT_STORE(dst, 4);
 					if(incs == 1)
 						src += 4;
@@ -2700,10 +2699,10 @@ static void sh2_dmac_check(int dma)
 				{
 					if(incd == 2)
 						dst -= 16;
-					cpu_writemem32bedw_dword(dst, DMA_READ(src, dst, cpu_readmem32bedw_dword(src), 2));
-					cpu_writemem32bedw_dword(dst+4, DMA_READ(src+4, dst+4, cpu_readmem32bedw_dword(src+4), 2));
-					cpu_writemem32bedw_dword(dst+8, DMA_READ(src+8, dst+8, cpu_readmem32bedw_dword(src+8), 2));
-					cpu_writemem32bedw_dword(dst+12, DMA_READ(src+12, dst+12, cpu_readmem32bedw_dword(src+12), 2));
+					program_write_dword_32be(dst, DMA_READ(src, dst, program_read_dword_32be(src), 2));
+					program_write_dword_32be(dst+4, DMA_READ(src+4, dst+4, program_read_dword_32be(src+4), 2));
+					program_write_dword_32be(dst+8, DMA_READ(src+8, dst+8, program_read_dword_32be(src+8), 2));
+					program_write_dword_32be(dst+12, DMA_READ(src+12, dst+12, program_read_dword_32be(src+12), 2));
 					SH2JIT_STORE(dst, 16);
 					src += 16;
 					if(incd == 1)
@@ -2961,87 +2960,9 @@ void sh2_set_frt_input(int cpunum, int state)
 	cpuintrf_pop_context();
 }
 
-unsigned sh2_get_reg(int regnum)
+static void sh2_set_irq_line(int irqline, int state)
 {
-	switch( regnum )
-	{
-	case REG_PREVIOUSPC:
-		return sh2.ppc;
-	case REG_PC:
-	case SH2_PC:
-		if (sh2.delay)
-			return sh2.delay & AM;
-		return sh2.pc & AM;
-	case REG_SP:   return sh2.r[15];
-	case SH2_PR:   return sh2.pr;
-	case SH2_SR:   return sh2.sr;
-	case SH2_GBR:  return sh2.gbr;
-	case SH2_VBR:  return sh2.vbr;
-	case SH2_MACH: return sh2.mach;
-	case SH2_MACL: return sh2.macl;
-	case SH2_R0:   return sh2.r[ 0];
-	case SH2_R1:   return sh2.r[ 1];
-	case SH2_R2:   return sh2.r[ 2];
-	case SH2_R3:   return sh2.r[ 3];
-	case SH2_R4:   return sh2.r[ 4];
-	case SH2_R5:   return sh2.r[ 5];
-	case SH2_R6:   return sh2.r[ 6];
-	case SH2_R7:   return sh2.r[ 7];
-	case SH2_R8:   return sh2.r[ 8];
-	case SH2_R9:   return sh2.r[ 9];
-	case SH2_R10:  return sh2.r[10];
-	case SH2_R11:  return sh2.r[11];
-	case SH2_R12:  return sh2.r[12];
-	case SH2_R13:  return sh2.r[13];
-	case SH2_R14:  return sh2.r[14];
-	case SH2_R15:  return sh2.r[15];
-	case SH2_EA:   return sh2.ea;
-	}
-	return 0;
-}
-
-void sh2_set_reg (int regnum, unsigned val)
-{
-	switch( regnum )
-	{
-	case SH2_PC:
-	case REG_PC:
-		sh2.pc = val;
-		sh2.delay = 0;
-		break;
-	case REG_SP:   sh2.r[15] = val;    break;
-	case SH2_PR:   sh2.pr = val;	   break;
-	case SH2_SR:
-		sh2.sr = val;
-		CHECK_PENDING_IRQ("sh2_set_reg");
-		break;
-	case SH2_GBR:  sh2.gbr = val;	   break;
-	case SH2_VBR:  sh2.vbr = val;	   break;
-	case SH2_MACH: sh2.mach = val;	   break;
-	case SH2_MACL: sh2.macl = val;	   break;
-	case SH2_R0:   sh2.r[ 0] = val;    break;
-	case SH2_R1:   sh2.r[ 1] = val;    break;
-	case SH2_R2:   sh2.r[ 2] = val;    break;
-	case SH2_R3:   sh2.r[ 3] = val;    break;
-	case SH2_R4:   sh2.r[ 4] = val;    break;
-	case SH2_R5:   sh2.r[ 5] = val;    break;
-	case SH2_R6:   sh2.r[ 6] = val;    break;
-	case SH2_R7:   sh2.r[ 7] = val;    break;
-	case SH2_R8:   sh2.r[ 8] = val;    break;
-	case SH2_R9:   sh2.r[ 9] = val;    break;
-	case SH2_R10:  sh2.r[10] = val;    break;
-	case SH2_R11:  sh2.r[11] = val;    break;
-	case SH2_R12:  sh2.r[12] = val;    break;
-	case SH2_R13:  sh2.r[13] = val;    break;
-	case SH2_R14:  sh2.r[14] = val;    break;
-	case SH2_R15:  sh2.r[15] = val;    break;
-	case SH2_EA:   sh2.ea = val;	   break;
-	}
-}
-
-void sh2_set_irq_line(int irqline, int state)
-{
-	if (irqline == IRQ_LINE_NMI)
+	if (irqline == INPUT_LINE_NMI)
     {
 		if (sh2.nmi_line_state == state)
 			return;
@@ -3078,68 +2999,7 @@ void sh2_set_irq_line(int irqline, int state)
 	}
 }
 
-void sh2_set_irq_callback(int (*callback)(int irqline))
-{
-	sh2.irq_callback = callback;
-}
-
-const char *sh2_info(void *context, int regnum)
-{
-	static char buffer[8][15+1];
-	static int which = 0;
-	SH2 *r = context;
-
-	which = (which + 1) % 8;
-	buffer[which][0] = '\0';
-	if( !context )
-		r = &sh2;
-
-	switch( regnum )
-	{
-	case CPU_INFO_REG+SH2_PC:  sprintf(buffer[which], "PC  :%08X", r->pc); break;
-	case CPU_INFO_REG+SH2_SR:  sprintf(buffer[which], "SR  :%08X", r->sr); break;
-	case CPU_INFO_REG+SH2_PR:  sprintf(buffer[which], "PR  :%08X", r->pr); break;
-	case CPU_INFO_REG+SH2_GBR: sprintf(buffer[which], "GBR :%08X", r->gbr); break;
-	case CPU_INFO_REG+SH2_VBR: sprintf(buffer[which], "VBR :%08X", r->vbr); break;
-	case CPU_INFO_REG+SH2_MACH:sprintf(buffer[which], "MACH:%08X", r->mach); break;
-	case CPU_INFO_REG+SH2_MACL:sprintf(buffer[which], "MACL:%08X", r->macl); break;
-	case CPU_INFO_REG+SH2_R0:  sprintf(buffer[which], "R0  :%08X", r->r[ 0]); break;
-	case CPU_INFO_REG+SH2_R1:  sprintf(buffer[which], "R1  :%08X", r->r[ 1]); break;
-	case CPU_INFO_REG+SH2_R2:  sprintf(buffer[which], "R2  :%08X", r->r[ 2]); break;
-	case CPU_INFO_REG+SH2_R3:  sprintf(buffer[which], "R3  :%08X", r->r[ 3]); break;
-	case CPU_INFO_REG+SH2_R4:  sprintf(buffer[which], "R4  :%08X", r->r[ 4]); break;
-	case CPU_INFO_REG+SH2_R5:  sprintf(buffer[which], "R5  :%08X", r->r[ 5]); break;
-	case CPU_INFO_REG+SH2_R6:  sprintf(buffer[which], "R6  :%08X", r->r[ 6]); break;
-	case CPU_INFO_REG+SH2_R7:  sprintf(buffer[which], "R7  :%08X", r->r[ 7]); break;
-	case CPU_INFO_REG+SH2_R8:  sprintf(buffer[which], "R8  :%08X", r->r[ 8]); break;
-	case CPU_INFO_REG+SH2_R9:  sprintf(buffer[which], "R9  :%08X", r->r[ 9]); break;
-	case CPU_INFO_REG+SH2_R10: sprintf(buffer[which], "R10 :%08X", r->r[10]); break;
-	case CPU_INFO_REG+SH2_R11: sprintf(buffer[which], "R11 :%08X", r->r[11]); break;
-	case CPU_INFO_REG+SH2_R12: sprintf(buffer[which], "R12 :%08X", r->r[12]); break;
-	case CPU_INFO_REG+SH2_R13: sprintf(buffer[which], "R13 :%08X", r->r[13]); break;
-	case CPU_INFO_REG+SH2_R14: sprintf(buffer[which], "R14 :%08X", r->r[14]); break;
-	case CPU_INFO_REG+SH2_R15: sprintf(buffer[which], "R15 :%08X", r->r[15]); break;
-	case CPU_INFO_REG+SH2_EA:  sprintf(buffer[which], "EA  :%08X", r->ea);    break;
-	case CPU_INFO_FLAGS:
-		sprintf(buffer[which], "%c%c%d%c%c",
-				r->sr & M ? 'M':'.',
-				r->sr & Q ? 'Q':'.',
-				(r->sr & I) >> 4,
-				r->sr & S ? 'S':'.',
-				r->sr & T ? 'T':'.');
-		break;
-	case CPU_INFO_NAME: return "SH-2";
-	case CPU_INFO_FAMILY: return "Hitachi SH7600";
-	case CPU_INFO_VERSION: return "1.01";
-	case CPU_INFO_FILE: return __FILE__;
-	case CPU_INFO_CREDITS: return "Copyright (c) 2000 Juergen Buchmueller, all rights reserved.";
-	case CPU_INFO_REG_LAYOUT: return (const char*)sh2_reg_layout;
-	case CPU_INFO_WIN_LAYOUT: return (const char*)sh2_win_layout;
-	}
-	return buffer[which];
-}
-
-unsigned sh2_dasm(char *buffer, unsigned pc)
+static offs_t sh2_dasm(char *buffer, offs_t pc)
 {
 #ifdef MAME_DEBUG
 	return DasmSH2( buffer, pc );
@@ -3149,7 +3009,7 @@ unsigned sh2_dasm(char *buffer, unsigned pc)
 #endif
 }
 
-void sh2_init(void)
+static void sh2_init(void)
 {
 	int cpu = cpu_getactivecpu();
 
@@ -3224,4 +3084,178 @@ void sh2_init(void)
 	state_save_register_int("sh2", cpu, "internal_irq_vector", &sh2.internal_irq_vector);
 	state_save_register_INT32("sh2", cpu, "dma_timer_active", (INT32 *)sh2.dma_timer_active, 2);
 	return;
+}
+
+/**************************************************************************
+ * Generic set_info
+ **************************************************************************/
+
+static void sh2_set_info(UINT32 state, union cpuinfo *info)
+{
+	if (state >= CPUINFO_INT_INPUT_STATE && state <= CPUINFO_INT_INPUT_STATE_LAST)
+	{
+		sh2_set_irq_line(state - CPUINFO_INT_INPUT_STATE, info->i);
+		return;
+	}
+	switch (state)
+	{
+		/* --- the following bits of info are set as 64-bit signed integers --- */
+	case CPUINFO_INT_REGISTER + SH2_PC:
+	case CPUINFO_INT_PC:
+		sh2.pc = info->i;
+		sh2.delay = 0;
+		break;
+	case CPUINFO_INT_SP:   sh2.r[15] = info->i;    break;
+	case CPUINFO_INT_REGISTER + SH2_PR:   sh2.pr = info->i;	   break;
+	case CPUINFO_INT_REGISTER + SH2_SR:
+		sh2.sr = info->i;
+		CHECK_PENDING_IRQ("sh2_set_reg");
+		break;
+	case CPUINFO_INT_REGISTER + SH2_GBR:  sh2.gbr = info->i;	   break;
+	case CPUINFO_INT_REGISTER + SH2_VBR:  sh2.vbr = info->i;	   break;
+	case CPUINFO_INT_REGISTER + SH2_MACH: sh2.mach = info->i;	   break;
+	case CPUINFO_INT_REGISTER + SH2_MACL: sh2.macl = info->i;	   break;
+	case CPUINFO_INT_REGISTER + SH2_R0:   sh2.r[ 0] = info->i;    break;
+	case CPUINFO_INT_REGISTER + SH2_R1:   sh2.r[ 1] = info->i;    break;
+	case CPUINFO_INT_REGISTER + SH2_R2:   sh2.r[ 2] = info->i;    break;
+	case CPUINFO_INT_REGISTER + SH2_R3:   sh2.r[ 3] = info->i;    break;
+	case CPUINFO_INT_REGISTER + SH2_R4:   sh2.r[ 4] = info->i;    break;
+	case CPUINFO_INT_REGISTER + SH2_R5:   sh2.r[ 5] = info->i;    break;
+	case CPUINFO_INT_REGISTER + SH2_R6:   sh2.r[ 6] = info->i;    break;
+	case CPUINFO_INT_REGISTER + SH2_R7:   sh2.r[ 7] = info->i;    break;
+	case CPUINFO_INT_REGISTER + SH2_R8:   sh2.r[ 8] = info->i;    break;
+	case CPUINFO_INT_REGISTER + SH2_R9:   sh2.r[ 9] = info->i;    break;
+	case CPUINFO_INT_REGISTER + SH2_R10:  sh2.r[10] = info->i;    break;
+	case CPUINFO_INT_REGISTER + SH2_R11:  sh2.r[11] = info->i;    break;
+	case CPUINFO_INT_REGISTER + SH2_R12:  sh2.r[12] = info->i;    break;
+	case CPUINFO_INT_REGISTER + SH2_R13:  sh2.r[13] = info->i;    break;
+	case CPUINFO_INT_REGISTER + SH2_R14:  sh2.r[14] = info->i;    break;
+	case CPUINFO_INT_REGISTER + SH2_R15:  sh2.r[15] = info->i;    break;
+	case CPUINFO_INT_REGISTER + SH2_EA:   sh2.ea = info->i;	   break;
+	
+
+		/* --- the following bits of info are set as pointers to data or functions --- */
+		case CPUINFO_PTR_IRQ_CALLBACK:					sh2.irq_callback = info->irqcallback;	break;
+	}
+}
+
+
+
+/**************************************************************************
+ * Generic get_info
+ **************************************************************************/
+
+void sh2_get_info(UINT32 state, union cpuinfo *info)
+{
+	switch (state)
+	{
+		/* --- the following bits of info are returned as 64-bit signed integers --- */
+		case CPUINFO_INT_CONTEXT_SIZE:					info->i = sizeof(SH2);	break;
+		case CPUINFO_INT_INPUT_LINES:					info->i = 16;	break;
+		case CPUINFO_INT_DEFAULT_IRQ_VECTOR:			info->i = 0;	break;
+		case CPUINFO_INT_ENDIANNESS:					info->i = CPU_IS_BE;	break;
+		case CPUINFO_INT_CLOCK_DIVIDER:					info->i = 1;	break;
+		case CPUINFO_INT_MIN_INSTRUCTION_BYTES:			info->i = 2;	break;
+		case CPUINFO_INT_MAX_INSTRUCTION_BYTES:			info->i = 2;	break;
+		case CPUINFO_INT_MIN_CYCLES:					info->i = 1;	break;
+		case CPUINFO_INT_MAX_CYCLES:					info->i = 4;	break;
+
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 32;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 32;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_PROGRAM:	info->i = 0;	break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_IO:		info->i = 0;	break;
+
+	case CPUINFO_INT_PREVIOUSPC:
+		info->i = sh2.ppc; break;
+	case CPUINFO_INT_PC:
+	case CPUINFO_INT_REGISTER + SH2_PC:
+		info->i = (sh2.delay ? sh2.delay : sh2.pc) & AM; break;
+	case CPUINFO_INT_SP:   info->i = sh2.r[15]; break;
+	case CPUINFO_INT_REGISTER + SH2_PR:   info->i = sh2.pr; break;
+	case CPUINFO_INT_REGISTER + SH2_SR:   info->i = sh2.sr; break;
+	case CPUINFO_INT_REGISTER + SH2_GBR:  info->i = sh2.gbr; break;
+	case CPUINFO_INT_REGISTER + SH2_VBR:  info->i = sh2.vbr; break;
+	case CPUINFO_INT_REGISTER + SH2_MACH: info->i = sh2.mach; break;
+	case CPUINFO_INT_REGISTER + SH2_MACL: info->i = sh2.macl; break;
+	case CPUINFO_INT_REGISTER + SH2_R0:   info->i = sh2.r[ 0]; break;
+	case CPUINFO_INT_REGISTER + SH2_R1:   info->i = sh2.r[ 1]; break;
+	case CPUINFO_INT_REGISTER + SH2_R2:   info->i = sh2.r[ 2]; break;
+	case CPUINFO_INT_REGISTER + SH2_R3:   info->i = sh2.r[ 3]; break;
+	case CPUINFO_INT_REGISTER + SH2_R4:   info->i = sh2.r[ 4]; break;
+	case CPUINFO_INT_REGISTER + SH2_R5:   info->i = sh2.r[ 5]; break;
+	case CPUINFO_INT_REGISTER + SH2_R6:   info->i = sh2.r[ 6]; break;
+	case CPUINFO_INT_REGISTER + SH2_R7:   info->i = sh2.r[ 7]; break;
+	case CPUINFO_INT_REGISTER + SH2_R8:   info->i = sh2.r[ 8]; break;
+	case CPUINFO_INT_REGISTER + SH2_R9:   info->i = sh2.r[ 9]; break;
+	case CPUINFO_INT_REGISTER + SH2_R10:  info->i = sh2.r[10]; break;
+	case CPUINFO_INT_REGISTER + SH2_R11:  info->i = sh2.r[11]; break;
+	case CPUINFO_INT_REGISTER + SH2_R12:  info->i = sh2.r[12]; break;
+	case CPUINFO_INT_REGISTER + SH2_R13:  info->i = sh2.r[13]; break;
+	case CPUINFO_INT_REGISTER + SH2_R14:  info->i = sh2.r[14]; break;
+	case CPUINFO_INT_REGISTER + SH2_R15:  info->i = sh2.r[15]; break;
+	case CPUINFO_INT_REGISTER + SH2_EA:   info->i = sh2.ea; break;
+	
+
+		/* --- the following bits of info are returned as pointers to data or functions --- */
+		case CPUINFO_PTR_SET_INFO:						info->setinfo = sh2_set_info;	break;
+		case CPUINFO_PTR_GET_CONTEXT:					info->getcontext = sh2_get_context;	break;
+		case CPUINFO_PTR_SET_CONTEXT:					info->setcontext = sh2_set_context;	break;
+		case CPUINFO_PTR_INIT:							info->init = sh2_init;	break;
+		case CPUINFO_PTR_RESET:							info->reset = sh2_reset;	break;
+		case CPUINFO_PTR_EXIT:							info->exit = sh2_exit;	break;
+		case CPUINFO_PTR_EXECUTE:						info->execute = sh2_execute;	break;
+		case CPUINFO_PTR_BURN:							info->burn = NULL;	break;
+		case CPUINFO_PTR_DISASSEMBLE:					info->disassemble = sh2_dasm;	break;
+		case CPUINFO_PTR_IRQ_CALLBACK:					info->irqcallback = sh2.irq_callback;	break;
+		case CPUINFO_PTR_INSTRUCTION_COUNTER:			info->icount = &sh2_icount;	break;
+
+
+
+		/* --- the following bits of info are returned as NULL-terminated strings --- */
+	case CPUINFO_STR_REGISTER + SH2_PC:  sprintf(info->s = cpuintrf_temp_str(), "PC  :%08X", sh2.pc); break;
+	case CPUINFO_STR_REGISTER + SH2_SR:  sprintf(info->s = cpuintrf_temp_str(), "SR  :%08X", sh2.sr); break;
+	case CPUINFO_STR_REGISTER + SH2_PR:  sprintf(info->s = cpuintrf_temp_str(), "PR  :%08X", sh2.pr); break;
+	case CPUINFO_STR_REGISTER + SH2_GBR: sprintf(info->s = cpuintrf_temp_str(), "GBR :%08X", sh2.gbr); break;
+	case CPUINFO_STR_REGISTER + SH2_VBR: sprintf(info->s = cpuintrf_temp_str(), "VBR :%08X", sh2.vbr); break;
+	case CPUINFO_STR_REGISTER + SH2_MACH:sprintf(info->s = cpuintrf_temp_str(), "MACH:%08X", sh2.mach); break;
+	case CPUINFO_STR_REGISTER + SH2_MACL:sprintf(info->s = cpuintrf_temp_str(), "MACL:%08X", sh2.macl); break;
+	case CPUINFO_STR_REGISTER + SH2_R0:  sprintf(info->s = cpuintrf_temp_str(), "R0  :%08X", sh2.r[ 0]); break;
+	case CPUINFO_STR_REGISTER + SH2_R1:  sprintf(info->s = cpuintrf_temp_str(), "R1  :%08X", sh2.r[ 1]); break;
+	case CPUINFO_STR_REGISTER + SH2_R2:  sprintf(info->s = cpuintrf_temp_str(), "R2  :%08X", sh2.r[ 2]); break;
+	case CPUINFO_STR_REGISTER + SH2_R3:  sprintf(info->s = cpuintrf_temp_str(), "R3  :%08X", sh2.r[ 3]); break;
+	case CPUINFO_STR_REGISTER + SH2_R4:  sprintf(info->s = cpuintrf_temp_str(), "R4  :%08X", sh2.r[ 4]); break;
+	case CPUINFO_STR_REGISTER + SH2_R5:  sprintf(info->s = cpuintrf_temp_str(), "R5  :%08X", sh2.r[ 5]); break;
+	case CPUINFO_STR_REGISTER + SH2_R6:  sprintf(info->s = cpuintrf_temp_str(), "R6  :%08X", sh2.r[ 6]); break;
+	case CPUINFO_STR_REGISTER + SH2_R7:  sprintf(info->s = cpuintrf_temp_str(), "R7  :%08X", sh2.r[ 7]); break;
+	case CPUINFO_STR_REGISTER + SH2_R8:  sprintf(info->s = cpuintrf_temp_str(), "R8  :%08X", sh2.r[ 8]); break;
+	case CPUINFO_STR_REGISTER + SH2_R9:  sprintf(info->s = cpuintrf_temp_str(), "R9  :%08X", sh2.r[ 9]); break;
+	case CPUINFO_STR_REGISTER + SH2_R10: sprintf(info->s = cpuintrf_temp_str(), "R10 :%08X", sh2.r[10]); break;
+	case CPUINFO_STR_REGISTER + SH2_R11: sprintf(info->s = cpuintrf_temp_str(), "R11 :%08X", sh2.r[11]); break;
+	case CPUINFO_STR_REGISTER + SH2_R12: sprintf(info->s = cpuintrf_temp_str(), "R12 :%08X", sh2.r[12]); break;
+	case CPUINFO_STR_REGISTER + SH2_R13: sprintf(info->s = cpuintrf_temp_str(), "R13 :%08X", sh2.r[13]); break;
+	case CPUINFO_STR_REGISTER + SH2_R14: sprintf(info->s = cpuintrf_temp_str(), "R14 :%08X", sh2.r[14]); break;
+	case CPUINFO_STR_REGISTER + SH2_R15: sprintf(info->s = cpuintrf_temp_str(), "R15 :%08X", sh2.r[15]); break;
+	case CPUINFO_STR_REGISTER + SH2_EA:  sprintf(info->s = cpuintrf_temp_str(), "EA  :%08X", sh2.ea);    break;
+	case CPUINFO_STR_FLAGS:
+		sprintf(info->s = cpuintrf_temp_str(), "%c%c%d%c%c",
+				sh2.sr & M ? 'M':'.',
+				sh2.sr & Q ? 'Q':'.',
+				(sh2.sr & I) >> 4,
+				sh2.sr & S ? 'S':'.',
+				sh2.sr & T ? 'T':'.');
+		break;
+	case CPUINFO_STR_NAME: strcpy(info->s = cpuintrf_temp_str(), "SH-2"); break;
+	case CPUINFO_STR_CORE_FAMILY: strcpy(info->s = cpuintrf_temp_str(), "Hitachi SH7600"); break;
+	case CPUINFO_STR_CORE_VERSION: strcpy(info->s = cpuintrf_temp_str(), "1.01"); break;
+	case CPUINFO_STR_CORE_FILE: strcpy(info->s = cpuintrf_temp_str(), __FILE__); break;
+	case CPUINFO_STR_CORE_CREDITS: strcpy(info->s = cpuintrf_temp_str(), "Copyright (c) 2000 Juergen Buchmueller, all rights reserved."); break;
+	case CPUINFO_PTR_REGISTER_LAYOUT: info->p = (void *)sh2_reg_layout; break;
+	case CPUINFO_PTR_WINDOW_LAYOUT: info->p = (void *)sh2_win_layout; break;
+	
+	}
 }

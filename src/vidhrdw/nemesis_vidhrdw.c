@@ -5,6 +5,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include <math.h>
 
@@ -255,6 +256,20 @@ static void nemesis_lsbify_gfx(void)
 }
 
 
+static void nemesis_video_postload(void)
+{
+	memset(char_dirty, 1, 2048);
+	memset(sprite_dirty, 1, 512);
+	memset(sprite3216_dirty, 1, 256);
+	memset(sprite1632_dirty, 1, 256);
+	memset(sprite3232_dirty, 1, 128);
+	memset(sprite168_dirty, 1, 1024);
+	memset(sprite816_dirty, 1, 1024);
+	memset(sprite6464_dirty, 1, 32);
+	tilemap_set_flip(ALL_TILEMAPS, tilemap_flip);
+	tilemap_mark_all_tiles_dirty(ALL_TILEMAPS);
+}
+
 /* claim a palette dirty array */
 VIDEO_START( nemesis )
 {
@@ -330,6 +345,10 @@ VIDEO_START( nemesis )
 
 	flipscreen = 0;
 	tilemap_flip = 0;
+
+	state_save_register_int("nemesis_vid", 0, "flipscreen", &flipscreen);
+	state_save_register_int("nemesis_vid", 0, "tilemap_flip", &tilemap_flip);
+	state_save_register_func_postload(nemesis_video_postload);
 
 	return 0;
 }

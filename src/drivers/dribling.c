@@ -26,6 +26,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "machine/8255ppi.h"
 #include "vidhrdw/generic.h"
 #include "dribling.h"
@@ -56,7 +57,7 @@ static data8_t di;
 static INTERRUPT_GEN( dribling_irq_gen )
 {
 	if (di)
-		cpu_set_irq_line(0, 0, ASSERT_LINE);
+		cpunum_set_input_line(0, 0, ASSERT_LINE);
 }
 
 
@@ -67,14 +68,14 @@ static INTERRUPT_GEN( dribling_irq_gen )
  *
  *************************************/
 
-static READ_HANDLER( dsr_r )
+static READ8_HANDLER( dsr_r )
 {
 	/* return DSR0-7 */
 	return (ds << sh) | (dr >> (8 - sh));
 }
 
 
-static READ_HANDLER( input_mux0_r )
+static READ8_HANDLER( input_mux0_r )
 {
 	/* low value in the given bit selects */
 	if (!(input_mux & 0x01))
@@ -94,12 +95,12 @@ static READ_HANDLER( input_mux0_r )
  *
  *************************************/
 
-static WRITE_HANDLER( misc_w )
+static WRITE8_HANDLER( misc_w )
 {
 	/* bit 7 = di */
 	di = (data >> 7) & 1;
 	if (!di)
-		cpu_set_irq_line(0, 0, CLEAR_LINE);
+		cpunum_set_input_line(0, 0, CLEAR_LINE);
 
 	/* bit 6 = parata */
 
@@ -117,7 +118,7 @@ static WRITE_HANDLER( misc_w )
 }
 
 
-static WRITE_HANDLER( sound_w )
+static WRITE8_HANDLER( sound_w )
 {
 	/* bit 7 = stop palla */
 	/* bit 6 = contrasto */
@@ -131,14 +132,14 @@ static WRITE_HANDLER( sound_w )
 }
 
 
-static WRITE_HANDLER( pb_w )
+static WRITE8_HANDLER( pb_w )
 {
 	/* write PB0-7 */
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "%04X:pb_w(%02X)\n", activecpu_get_previouspc(), data);
 }
 
 
-static WRITE_HANDLER( shr_w )
+static WRITE8_HANDLER( shr_w )
 {
 	/* bit 3 = watchdog */
 	if (data & 0x08)
@@ -156,7 +157,7 @@ static WRITE_HANDLER( shr_w )
  *
  *************************************/
 
-static READ_HANDLER( ioread )
+static READ8_HANDLER( ioread )
 {
 	if (offset & 0x08)
 		return ppi8255_0_r(offset & 3);
@@ -166,7 +167,7 @@ static READ_HANDLER( ioread )
 }
 
 
-static WRITE_HANDLER( iowrite )
+static WRITE8_HANDLER( iowrite )
 {
 	if (offset & 0x08)
 		ppi8255_0_w(offset & 3, data);
@@ -201,6 +202,13 @@ static ppi8255_interface ppi8255_intf =
 static MACHINE_INIT( dribling )
 {
 	ppi8255_init(&ppi8255_intf);
+
+	state_save_register_UINT8("dribling", 0, "abca", &dribling_abca, 1);
+	state_save_register_UINT8("dribling", 0, "dr", &dr, 1);
+	state_save_register_UINT8("dribling", 0, "ds", &ds, 1);
+	state_save_register_UINT8("dribling", 0, "sh", &sh, 1);
+	state_save_register_UINT8("dribling", 0, "input_mux", &input_mux, 1);
+	state_save_register_UINT8("dribling", 0, "di", &di, 1);
 }
 
 
@@ -211,30 +219,18 @@ static MACHINE_INIT( dribling )
  *
  *************************************/
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x1fff, MRA_ROM },
-	{ 0x2000, 0x3fff, MRA_RAM },
-	{ 0x4000, 0x7fff, MRA_ROM },
-	{ 0xc000, 0xdfff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x2000, 0x3fff) AM_RAM AM_BASE(&videoram)
+	AM_RANGE(0x4000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xdfff) AM_READWRITE(MRA8_RAM, dribling_colorram_w) AM_BASE(&colorram)
+ADDRESS_MAP_END
 
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x1fff, MWA_ROM },
-	{ 0x2000, 0x3fff, MWA_RAM, &videoram },
-	{ 0x4000, 0x7fff, MWA_ROM },
-	{ 0xc000, 0xdfff, dribling_colorram_w, &colorram },
-MEMORY_END
-
-
-static PORT_READ_START( readport )
-	{ 0x00, 0xff, ioread },
-MEMORY_END
-
-
-static PORT_WRITE_START( writeport )
-	{ 0x00, 0xff, iowrite },
-MEMORY_END
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0xff) AM_READWRITE(ioread, iowrite)
+ADDRESS_MAP_END
 
 
 
@@ -297,8 +293,8 @@ static MACHINE_DRIVER_START( dribling )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 5000000)
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(dribling_irq_gen,1)
 
 	MDRV_FRAMES_PER_SECOND(60)

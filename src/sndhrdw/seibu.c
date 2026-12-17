@@ -140,7 +140,7 @@ void seibu_adpcm_decrypt(int region)
 	}
 }
 
-WRITE_HANDLER( seibu_adpcm_adr_1_w )
+WRITE8_HANDLER( seibu_adpcm_adr_1_w )
 {
 	if (offset)
 	{
@@ -152,7 +152,7 @@ WRITE_HANDLER( seibu_adpcm_adr_1_w )
 	}
 }
 
-WRITE_HANDLER( seibu_adpcm_ctl_1_w )
+WRITE8_HANDLER( seibu_adpcm_ctl_1_w )
 {
 	/* sequence is 00 02 01 each time.*/
 	switch (data)
@@ -169,7 +169,7 @@ WRITE_HANDLER( seibu_adpcm_ctl_1_w )
 	}
 }
 
-WRITE_HANDLER( seibu_adpcm_adr_2_w )
+WRITE8_HANDLER( seibu_adpcm_adr_2_w )
 {
 	if (offset)
 	{
@@ -181,7 +181,7 @@ WRITE_HANDLER( seibu_adpcm_adr_2_w )
 	}
 }
 
-WRITE_HANDLER( seibu_adpcm_ctl_2_w )
+WRITE8_HANDLER( seibu_adpcm_ctl_2_w )
 {
 	/* sequence is 00 02 01 each time.*/
 	switch (data)
@@ -214,7 +214,6 @@ enum
 };
 
 static int irq1 = 0xff, irq2 = 0xff;	/* RST10 / RST18 vectors (0xff = clear) */
-static int seibu_bank, seibu_bank_used;	/* sound ROM bank (games using seibu_bank_w) */
 
 static void update_irq_lines(int param)
 {
@@ -242,23 +241,23 @@ static void update_irq_lines(int param)
 	}
 
 	if ((irq1 & irq2) == 0xff)	/* no IRQs pending */
-		cpu_set_irq_line(sound_cpu,0,CLEAR_LINE);
+		cpunum_set_input_line(sound_cpu,0,CLEAR_LINE);
 	else	/* IRQ pending */
-		cpu_set_irq_line_and_vector(sound_cpu,0,ASSERT_LINE,irq1 & irq2);
+		cpunum_set_input_line_and_vector(sound_cpu,0,ASSERT_LINE,irq1 & irq2);
 }
 
-WRITE_HANDLER( seibu_irq_clear_w )
+WRITE8_HANDLER( seibu_irq_clear_w )
 {
 	/* Denjin Makai and SD Gundam doesn't like this, it's tied to the rst18 ack ONLY so it could be related to it. */
 /*	update_irq_lines(VECTOR_INIT);*/
 }
 
-WRITE_HANDLER( seibu_rst10_ack_w )
+WRITE8_HANDLER( seibu_rst10_ack_w )
 {
 	/* Unused for now */
 }
 
-WRITE_HANDLER( seibu_rst18_ack_w )
+WRITE8_HANDLER( seibu_rst18_ack_w )
 {
 	update_irq_lines(RST18_CLEAR);
 }
@@ -283,11 +282,19 @@ void seibu_ym2203_irqhandler(int linestate)
 /* Use this if the sound cpu is cpu 1 */
 static void seibu_sound_state_register(void);
 
+static void seibu_sound_configure_bank(void)
+{
+	int romlength = memory_region_length(REGION_CPU1+sound_cpu);
+
+	if (romlength > 0x10000)
+		memory_configure_bank(1, 0, (romlength - 0x10000) / 0x8000, memory_region(REGION_CPU1+sound_cpu) + 0x10000, 0x8000);
+}
+
 MACHINE_INIT( seibu_sound_1 )
 {
 	sound_cpu=1;
-	seibu_bank = seibu_bank_used = 0;
 	update_irq_lines(VECTOR_INIT);
+	seibu_sound_configure_bank();
 	seibu_sound_state_register();
 
 	/* Denjin Makai definitely needs this at start-up, it never writes to the bankswitch */
@@ -301,8 +308,8 @@ MACHINE_INIT( seibu_sound_1 )
 MACHINE_INIT( seibu_sound_2 )
 {
 	sound_cpu=2;
-	seibu_bank = seibu_bank_used = 0;
 	update_irq_lines(VECTOR_INIT);
+	seibu_sound_configure_bank();
 	seibu_sound_state_register();
 }
 
@@ -311,27 +318,14 @@ MACHINE_INIT( seibu_sound_2 )
 static UINT8 main2sub[2],sub2main[2];
 static int main2sub_pending,sub2main_pending;
 
-WRITE_HANDLER( seibu_bank_w )
+WRITE8_HANDLER( seibu_bank_w )
 {
-	UINT8 *rom = memory_region(REGION_CPU1+sound_cpu);
-
-	seibu_bank = data & 1;
-	seibu_bank_used = 1;
-	cpu_setbank(1,rom + 0x10000 + 0x8000 * seibu_bank);
+	memory_set_bank(1, data & 1);
 }
 
 /* save states: the latches, the interrupt vectors and the bank (the IRQ line
    itself is in the CPU state). Registered from the machine init, which runs
    before any state is taken; registering again on a reset is ignored. */
-static void seibu_sound_postload(void)
-{
-	UINT8 *rom = memory_region(REGION_CPU1+sound_cpu);
-
-	/* only for the games that bank the sound ROM (bank 1 may be used by others) */
-	if (seibu_bank_used)
-		cpu_setbank(1,rom + 0x10000 + 0x8000 * seibu_bank);
-}
-
 static void seibu_sound_state_register(void)
 {
 	state_save_register_int  ("seibu_sound", 0, "irq1", &irq1);
@@ -340,37 +334,34 @@ static void seibu_sound_state_register(void)
 	state_save_register_UINT8("seibu_sound", 0, "sub2main", sub2main, 2);
 	state_save_register_int  ("seibu_sound", 0, "main2sub_pending", &main2sub_pending);
 	state_save_register_int  ("seibu_sound", 0, "sub2main_pending", &sub2main_pending);
-	state_save_register_int  ("seibu_sound", 0, "bank", &seibu_bank);
-	state_save_register_int  ("seibu_sound", 0, "bank_used", &seibu_bank_used);
 	state_save_register_int  ("seibu_sound", 0, "adpcm_start", &start);
 	state_save_register_int  ("seibu_sound", 0, "adpcm_end", &end);
 	state_save_register_int  ("seibu_sound", 0, "adpcm_start1", &start1);
 	state_save_register_int  ("seibu_sound", 0, "adpcm_end1", &end1);
-	state_save_register_func_postload(seibu_sound_postload);
 }
 
-WRITE_HANDLER( seibu_coin_w )
+WRITE8_HANDLER( seibu_coin_w )
 {
 	coin_counter_w(0,data & 1);
 	coin_counter_w(1,data & 2);
 }
 
-READ_HANDLER( seibu_soundlatch_r )
+READ8_HANDLER( seibu_soundlatch_r )
 {
 	return main2sub[offset];
 }
 
-READ_HANDLER( seibu_main_data_pending_r )
+READ8_HANDLER( seibu_main_data_pending_r )
 {
 	return sub2main_pending ? 1 : 0;
 }
 
-WRITE_HANDLER( seibu_main_data_w )
+WRITE8_HANDLER( seibu_main_data_w )
 {
 	sub2main[offset] = data;
 }
 
-WRITE_HANDLER( seibu_pending_w )
+WRITE8_HANDLER( seibu_pending_w )
 {
 	/* just a guess */
 	main2sub_pending = 0;
@@ -419,12 +410,12 @@ WRITE16_HANDLER( seibu_main_word_w )
 	}
 }
 
-READ_HANDLER( seibu_main_v30_r )
+READ8_HANDLER( seibu_main_v30_r )
 {
 	return seibu_main_word_r(offset/2,0) >> (8 * (offset & 1));
 }
 
-WRITE_HANDLER( seibu_main_v30_w )
+WRITE8_HANDLER( seibu_main_v30_w )
 {
 	seibu_main_word_w(offset/2,data << (8 * (offset & 1)),0xff00 >> (8 * (offset & 1)));
 }
@@ -441,107 +432,85 @@ WRITE16_HANDLER( seibu_main_mustb_w )
 
 /***************************************************************************/
 
-MEMORY_READ_START( seibu_sound_readmem )
-	{ 0x0000, 0x1fff, MRA_ROM },
-	{ 0x2000, 0x27ff, MRA_RAM },
-	{ 0x4008, 0x4008, YM3812_status_port_0_r },
-	{ 0x4010, 0x4011, seibu_soundlatch_r },
-	{ 0x4012, 0x4012, seibu_main_data_pending_r },
-	{ 0x4013, 0x4013, input_port_0_r },
-	{ 0x6000, 0x6000, OKIM6295_status_0_r },
-	{ 0x8000, 0xffff, MRA_BANK1 },
-MEMORY_END
+ADDRESS_MAP_START( seibu_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x2000, 0x27ff) AM_RAM
+	AM_RANGE(0x4000, 0x4000) AM_WRITE(seibu_pending_w)
+	AM_RANGE(0x4001, 0x4001) AM_WRITE(seibu_irq_clear_w)
+	AM_RANGE(0x4002, 0x4002) AM_WRITE(seibu_rst10_ack_w)
+	AM_RANGE(0x4003, 0x4003) AM_WRITE(seibu_rst18_ack_w)
+	AM_RANGE(0x4007, 0x4007) AM_WRITE(seibu_bank_w)
+	AM_RANGE(0x4008, 0x4008) AM_READWRITE(YM3812_status_port_0_r, YM3812_control_port_0_w)
+	AM_RANGE(0x4009, 0x4009) AM_WRITE(YM3812_write_port_0_w)
+	AM_RANGE(0x4010, 0x4011) AM_READ(seibu_soundlatch_r)
+	AM_RANGE(0x4012, 0x4012) AM_READ(seibu_main_data_pending_r)
+	AM_RANGE(0x4013, 0x4013) AM_READ(input_port_0_r)
+	AM_RANGE(0x4018, 0x4019) AM_WRITE(seibu_main_data_w)
+	AM_RANGE(0x401b, 0x401b) AM_WRITE(seibu_coin_w)
+	AM_RANGE(0x6000, 0x6000) AM_READWRITE(OKIM6295_status_0_r, OKIM6295_data_0_w)
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_BANK1, MWA8_ROM)
+ADDRESS_MAP_END
 
-MEMORY_WRITE_START( seibu_sound_writemem )
-	{ 0x0000, 0x1fff, MWA_ROM },
-	{ 0x2000, 0x27ff, MWA_RAM },
-	{ 0x4000, 0x4000, seibu_pending_w },
-	{ 0x4001, 0x4001, seibu_irq_clear_w },
-	{ 0x4002, 0x4002, seibu_rst10_ack_w },
-	{ 0x4003, 0x4003, seibu_rst18_ack_w },
-	{ 0x4007, 0x4007, seibu_bank_w },
-	{ 0x4008, 0x4008, YM3812_control_port_0_w },
-	{ 0x4009, 0x4009, YM3812_write_port_0_w },
-	{ 0x4018, 0x4019, seibu_main_data_w },
-	{ 0x401b, 0x401b, seibu_coin_w },
-	{ 0x6000, 0x6000, OKIM6295_data_0_w },
-	{ 0x8000, 0xffff, MWA_ROM },
-MEMORY_END
 
-MEMORY_READ_START( seibu2_sound_readmem )
-	{ 0x0000, 0x1fff, MRA_ROM },
-	{ 0x2000, 0x27ff, MRA_RAM },
-	{ 0x4009, 0x4009, YM2151_status_port_0_r },
-	{ 0x4010, 0x4011, seibu_soundlatch_r },
-	{ 0x4012, 0x4012, seibu_main_data_pending_r },
-	{ 0x4013, 0x4013, input_port_0_r },
-	{ 0x6000, 0x6000, OKIM6295_status_0_r },
-	{ 0x8000, 0xffff, MRA_BANK1 },
-MEMORY_END
+ADDRESS_MAP_START( seibu2_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x2000, 0x27ff) AM_RAM
+	AM_RANGE(0x4000, 0x4000) AM_WRITE(seibu_pending_w)
+	AM_RANGE(0x4001, 0x4001) AM_WRITE(seibu_irq_clear_w)
+	AM_RANGE(0x4002, 0x4002) AM_WRITE(seibu_rst10_ack_w)
+	AM_RANGE(0x4003, 0x4003) AM_WRITE(seibu_rst18_ack_w)
+	AM_RANGE(0x4007, 0x4007) AM_WRITE(seibu_bank_w)
+	AM_RANGE(0x4008, 0x4008) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0x4009, 0x4009) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0x4010, 0x4011) AM_READ(seibu_soundlatch_r)
+	AM_RANGE(0x4012, 0x4012) AM_READ(seibu_main_data_pending_r)
+	AM_RANGE(0x4013, 0x4013) AM_READ(input_port_0_r)
+	AM_RANGE(0x4018, 0x4019) AM_WRITE(seibu_main_data_w)
+	AM_RANGE(0x401b, 0x401b) AM_WRITE(seibu_coin_w)
+	AM_RANGE(0x6000, 0x6000) AM_READWRITE(OKIM6295_status_0_r, OKIM6295_data_0_w)
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_BANK1, MWA8_ROM)
+ADDRESS_MAP_END
 
-MEMORY_WRITE_START( seibu2_sound_writemem )
-	{ 0x0000, 0x1fff, MWA_ROM },
-	{ 0x2000, 0x27ff, MWA_RAM },
-	{ 0x4000, 0x4000, seibu_pending_w },
-	{ 0x4001, 0x4001, seibu_irq_clear_w },
-	{ 0x4002, 0x4002, seibu_rst10_ack_w },
-	{ 0x4003, 0x4003, seibu_rst18_ack_w },
-	{ 0x4007, 0x4007, seibu_bank_w },
-	{ 0x4008, 0x4008, YM2151_register_port_0_w },
-	{ 0x4009, 0x4009, YM2151_data_port_0_w },
-	{ 0x4018, 0x4019, seibu_main_data_w },
-	{ 0x401b, 0x401b, seibu_coin_w },
-	{ 0x6000, 0x6000, OKIM6295_data_0_w },
-	{ 0x8000, 0xffff, MWA_ROM },
-MEMORY_END
+ADDRESS_MAP_START( seibu3_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x2000, 0x27ff) AM_RAM
+	AM_RANGE(0x4000, 0x4000) AM_WRITE(seibu_pending_w)
+	AM_RANGE(0x4001, 0x4001) AM_WRITE(seibu_irq_clear_w)
+	AM_RANGE(0x4002, 0x4002) AM_WRITE(seibu_rst10_ack_w)
+	AM_RANGE(0x4003, 0x4003) AM_WRITE(seibu_rst18_ack_w)
+	AM_RANGE(0x4007, 0x4007) AM_WRITE(seibu_bank_w)
+	AM_RANGE(0x4008, 0x4008) AM_READWRITE(YM2203_status_port_0_r, YM2203_control_port_0_w)
+	AM_RANGE(0x4009, 0x4009) AM_READWRITE(YM2203_read_port_0_r, YM2203_write_port_0_w)
+	AM_RANGE(0x4010, 0x4011) AM_READ(seibu_soundlatch_r)
+	AM_RANGE(0x4012, 0x4012) AM_READ(seibu_main_data_pending_r)
+	AM_RANGE(0x4013, 0x4013) AM_READ(input_port_0_r)
+	AM_RANGE(0x4018, 0x4019) AM_WRITE(seibu_main_data_w)
+	AM_RANGE(0x401b, 0x401b) AM_WRITE(seibu_coin_w)
+	AM_RANGE(0x6008, 0x6008) AM_READWRITE(YM2203_status_port_1_r, YM2203_control_port_1_w)
+	AM_RANGE(0x6009, 0x6009) AM_READWRITE(YM2203_read_port_1_r, YM2203_write_port_1_w)
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_BANK1, MWA8_ROM)
+ADDRESS_MAP_END
 
-MEMORY_READ_START( seibu3_sound_readmem )
-	{ 0x0000, 0x1fff, MRA_ROM },
-	{ 0x2000, 0x27ff, MRA_RAM },
-	{ 0x4008, 0x4008, YM2203_status_port_0_r },
-	{ 0x4009, 0x4009, YM2203_read_port_0_r },
-	{ 0x4010, 0x4011, seibu_soundlatch_r },
-	{ 0x4012, 0x4012, seibu_main_data_pending_r },
-	{ 0x4013, 0x4013, input_port_0_r },
-	{ 0x6008, 0x6008, YM2203_status_port_1_r },
-	{ 0x6009, 0x6009, YM2203_read_port_1_r },
-	{ 0x8000, 0xffff, MRA_BANK1 },
-MEMORY_END
-
-MEMORY_WRITE_START( seibu3_sound_writemem )
-	{ 0x0000, 0x1fff, MWA_ROM },
-	{ 0x2000, 0x27ff, MWA_RAM },
-	{ 0x4000, 0x4000, seibu_pending_w },
-	{ 0x4001, 0x4001, seibu_irq_clear_w },
-	{ 0x4002, 0x4002, seibu_rst10_ack_w },
-	{ 0x4003, 0x4003, seibu_rst18_ack_w },
-	{ 0x4007, 0x4007, seibu_bank_w },
-	{ 0x4008, 0x4008, YM2203_control_port_0_w },
-	{ 0x4009, 0x4009, YM2203_write_port_0_w },
-	{ 0x4018, 0x4019, seibu_main_data_w },
-	{ 0x401b, 0x401b, seibu_coin_w },
-	{ 0x6008, 0x6008, YM2203_control_port_1_w },
-	{ 0x6009, 0x6009, YM2203_write_port_1_w },
-	{ 0x8000, 0xffff, MWA_ROM },
-MEMORY_END
-
-MEMORY_WRITE_START( seibu3_adpcm_sound_writemem )
-	{ 0x0000, 0x1fff, MWA_ROM },
-	{ 0x2000, 0x27ff, MWA_RAM },
-	{ 0x4000, 0x4000, seibu_pending_w },
-	{ 0x4001, 0x4001, seibu_irq_clear_w },
-	{ 0x4002, 0x4002, seibu_rst10_ack_w },
-	{ 0x4003, 0x4003, seibu_rst18_ack_w },
-	{ 0x4005, 0x4006, seibu_adpcm_adr_1_w },
-	{ 0x4007, 0x4007, seibu_bank_w },
-	{ 0x4008, 0x4008, YM2203_control_port_0_w },
-	{ 0x4009, 0x4009, YM2203_write_port_0_w },
-	{ 0x4018, 0x4019, seibu_main_data_w },
-	{ 0x401a, 0x401a, seibu_adpcm_ctl_1_w },
-	{ 0x401b, 0x401b, seibu_coin_w },
-	{ 0x6005, 0x6006, seibu_adpcm_adr_2_w },
-	{ 0x6008, 0x6008, YM2203_control_port_1_w },
-	{ 0x6009, 0x6009, YM2203_write_port_1_w },
-	{ 0x601a, 0x601a, seibu_adpcm_ctl_2_w },
-	{ 0x8000, 0xffff, MWA_ROM },
-MEMORY_END
+ADDRESS_MAP_START( seibu3_adpcm_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x2000, 0x27ff) AM_RAM
+	AM_RANGE(0x4000, 0x4000) AM_WRITE(seibu_pending_w)
+	AM_RANGE(0x4001, 0x4001) AM_WRITE(seibu_irq_clear_w)
+	AM_RANGE(0x4002, 0x4002) AM_WRITE(seibu_rst10_ack_w)
+	AM_RANGE(0x4003, 0x4003) AM_WRITE(seibu_rst18_ack_w)
+	AM_RANGE(0x4005, 0x4006) AM_WRITE(seibu_adpcm_adr_1_w)
+	AM_RANGE(0x4007, 0x4007) AM_WRITE(seibu_bank_w)
+	AM_RANGE(0x4008, 0x4008) AM_READWRITE(YM2203_status_port_0_r, YM2203_control_port_0_w)
+	AM_RANGE(0x4009, 0x4009) AM_READWRITE(YM2203_read_port_0_r, YM2203_write_port_0_w)
+	AM_RANGE(0x4010, 0x4011) AM_READ(seibu_soundlatch_r)
+	AM_RANGE(0x4012, 0x4012) AM_READ(seibu_main_data_pending_r)
+	AM_RANGE(0x4013, 0x4013) AM_READ(input_port_0_r)
+	AM_RANGE(0x4018, 0x4019) AM_WRITE(seibu_main_data_w)
+	AM_RANGE(0x401a, 0x401a) AM_WRITE(seibu_adpcm_ctl_1_w)
+	AM_RANGE(0x401b, 0x401b) AM_WRITE(seibu_coin_w)
+	AM_RANGE(0x6005, 0x6006) AM_WRITE(seibu_adpcm_adr_2_w)
+	AM_RANGE(0x6008, 0x6008) AM_READWRITE(YM2203_status_port_1_r, YM2203_control_port_1_w)
+	AM_RANGE(0x6009, 0x6009) AM_READWRITE(YM2203_read_port_1_r, YM2203_write_port_1_w)
+	AM_RANGE(0x601a, 0x601a) AM_WRITE(seibu_adpcm_ctl_2_w)
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_BANK1, MWA8_ROM)
+ADDRESS_MAP_END

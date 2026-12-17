@@ -133,10 +133,10 @@ out:
 
 /******************** Machine stuff **********************/
 MACHINE_INIT( wardner );
-READ_HANDLER( wardner_mainram_r );
-WRITE_HANDLER( wardner_mainram_w );
-WRITE_HANDLER( wardner_control_w );
-WRITE_HANDLER( wardner_coin_dsp_w );
+READ8_HANDLER( wardner_mainram_r );
+WRITE8_HANDLER( wardner_mainram_w );
+WRITE8_HANDLER( wardner_control_w );
+WRITE8_HANDLER( wardner_coin_dsp_w );
 READ16_HANDLER( twincobr_dsp_r );
 WRITE16_HANDLER( twincobr_dsp_w );
 READ16_HANDLER( twincobr_BIO_r );
@@ -151,15 +151,15 @@ extern data8_t *wardner_mainram;
 
 
 /******************** Video stuff **********************/
-WRITE_HANDLER( wardner_videoram_w );
-READ_HANDLER ( wardner_videoram_r );
-WRITE_HANDLER( wardner_bglayer_w );
-WRITE_HANDLER( wardner_fglayer_w );
-WRITE_HANDLER( wardner_txlayer_w );
-WRITE_HANDLER( wardner_bgscroll_w );
-WRITE_HANDLER( wardner_fgscroll_w );
-WRITE_HANDLER( wardner_txscroll_w );
-WRITE_HANDLER( wardner_exscroll_w );
+WRITE8_HANDLER( wardner_videoram_w );
+READ8_HANDLER ( wardner_videoram_r );
+WRITE8_HANDLER( wardner_bglayer_w );
+WRITE8_HANDLER( wardner_fglayer_w );
+WRITE8_HANDLER( wardner_txlayer_w );
+WRITE8_HANDLER( wardner_bgscroll_w );
+WRITE8_HANDLER( wardner_fgscroll_w );
+WRITE8_HANDLER( wardner_txscroll_w );
+WRITE8_HANDLER( wardner_exscroll_w );
 
 VIDEO_START( toaplan0 );
 VIDEO_UPDATE( toaplan0 );
@@ -173,29 +173,29 @@ static INTERRUPT_GEN( wardner_interrupt )
 {
 	if (twincobr_intenable) {
 		twincobr_intenable = 0;
-		cpu_set_irq_line(0, 0, HOLD_LINE);
+		cpunum_set_input_line(0, 0, HOLD_LINE);
 	}
 }
 
 
-static WRITE_HANDLER( CRTC_reg_sel_w )
+static WRITE8_HANDLER( CRTC_reg_sel_w )
 {
 	crtc6845_address_w(offset, data);
 }
 
-static WRITE_HANDLER( CRTC_data_w )
+static WRITE8_HANDLER( CRTC_data_w )
 {
 	crtc6845_register_w(0, data);
 	twincobr_display_on = 1;
 }
 
-static READ_HANDLER( wardner_sprite_r )
+static READ8_HANDLER( wardner_sprite_r )
 {
 	int shift = (offset & 1) * 8;
 	return spriteram16[offset/2] >> shift;
 }
 
-static WRITE_HANDLER( wardner_sprite_w )
+static WRITE8_HANDLER( wardner_sprite_w )
 {
 	if (offset & 1)
 		spriteram16[offset/2] = (spriteram16[offset/2] & 0x00ff) | (data << 8);
@@ -203,27 +203,27 @@ static WRITE_HANDLER( wardner_sprite_w )
 		spriteram16[offset/2] = (spriteram16[offset/2] & 0xff00) | data;
 }
 
-static READ_HANDLER( wardner_sharedram_r )
+static READ8_HANDLER( wardner_sharedram_r )
 {
 	return wardner_sharedram[offset];
 }
 
-static WRITE_HANDLER( wardner_sharedram_w )
+static WRITE8_HANDLER( wardner_sharedram_w )
 {
 	wardner_sharedram[offset] = data;
 }
 
-static READ_HANDLER( wardner_spare_pal_ram_r )
+static READ8_HANDLER( wardner_spare_pal_ram_r )
 {
 	return wardner_spare_pal_ram[offset];
 }
 
-static WRITE_HANDLER( wardner_spare_pal_ram_w )
+static WRITE8_HANDLER( wardner_spare_pal_ram_w )
 {
 	wardner_spare_pal_ram[offset] = data;
 }
 
-static READ_HANDLER( wardner_ram_rom_r )
+static READ8_HANDLER( wardner_ram_rom_r )
 {
 	int wardner_data = 0;
 
@@ -253,7 +253,7 @@ static READ_HANDLER( wardner_ram_rom_r )
 	return wardner_data;
 }
 
-static WRITE_HANDLER( wardner_ramrom_banks_w )
+static WRITE8_HANDLER( wardner_ramrom_banks_w )
 {
 	wardner_membank = data;
 }
@@ -261,104 +261,83 @@ static WRITE_HANDLER( wardner_ramrom_banks_w )
 
 
 /* Z80 #1 memory/port maps */
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x6fff, MRA_ROM },			/* Main CPU ROM code */
-	{ 0x7000, 0x7fff, wardner_mainram_r },	/* Main RAM */
-	{ 0x8000, 0xffff, wardner_ram_rom_r },	/* Overlapped RAM/Banked ROM - See below */
+
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x6fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* Main CPU ROM code */
+	AM_RANGE(0x7000, 0x7fff) AM_READWRITE(wardner_mainram_r, wardner_mainram_w) AM_BASE(&wardner_mainram)	/* Main RAM */
+	AM_RANGE(0x8000, 0xffff) AM_READ(wardner_ram_rom_r)	/* Overlapped RAM/Banked ROM - See below */
+	AM_RANGE(0x8000, 0x8fff) AM_WRITE(wardner_sprite_w) AM_BASE((data8_t **)&spriteram16) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x9000, 0x9fff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0xa000, 0xadff) AM_WRITE(paletteram_xBBBBBGGGGGRRRRR_w) AM_BASE(&paletteram)
+	AM_RANGE(0xae00, 0xafff) AM_WRITE(wardner_spare_pal_ram_w) AM_BASE(&wardner_spare_pal_ram)
+	AM_RANGE(0xc000, 0xc7ff) AM_WRITE(wardner_sharedram_w) AM_BASE(&wardner_sharedram)
+	AM_RANGE(0xb000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0xc800, 0xffff) AM_WRITE(MWA8_ROM)
 	/* memory layout in bank 0 is really as follows */
 /*	{ 0x8000, 0x8fff, wardner_sprite_r },	 // Sprite RAM data /*/
-/*	{ 0x9000, 0x9fff, MRA_ROM },			 // Banked ROM /*/
+/*	{ 0x9000, 0x9fff, MRA8_ROM },			 // Banked ROM /*/
 /*	{ 0xa000, 0xadff, paletteram_r },		 // Palette RAM /*/
-/*	{ 0xae00, 0xafff, MRA_BANK2 },			 // Unused Palette RAM /*/
-/*	{ 0xb000, 0xbfff, MRA_ROM },			 // Banked ROM /*/
-/*	{ 0xc000, 0xc7ff, MRA_BANK3 },			 // Shared RAM with Sound CPU RAM /*/
-/*	{ 0xc800, 0xffff, MRA_ROM },			 // Banked ROM /*/
-MEMORY_END
+/*	{ 0xae00, 0xafff, MRA8_BANK2 },			 // Unused Palette RAM /*/
+/*	{ 0xb000, 0xbfff, MRA8_ROM },			 // Banked ROM /*/
+/*	{ 0xc000, 0xc7ff, MRA8_BANK3 },			 // Shared RAM with Sound CPU RAM /*/
+/*	{ 0xc800, 0xffff, MRA8_ROM },			 // Banked ROM /*/
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x6fff, MWA_ROM },
-	{ 0x7000, 0x7fff, wardner_mainram_w, &wardner_mainram },
-	{ 0x8000, 0x8fff, wardner_sprite_w, (data8_t **)&spriteram16, &spriteram_size },
-	{ 0x9000, 0x9fff, MWA_ROM },
-	{ 0xa000, 0xadff, paletteram_xBBBBBGGGGGRRRRR_w, &paletteram },
-	{ 0xae00, 0xafff, wardner_spare_pal_ram_w, &wardner_spare_pal_ram },
-	{ 0xc000, 0xc7ff, wardner_sharedram_w, &wardner_sharedram },
-	{ 0xb000, 0xbfff, MWA_ROM },
-	{ 0xc800, 0xffff, MWA_ROM },
-MEMORY_END
-
-static PORT_READ_START( readport )
-	{ 0x50, 0x50, input_port_3_r },			/* DSW A */
-	{ 0x52, 0x52, input_port_4_r },			/* DSW B */
-	{ 0x54, 0x54, input_port_1_r },			/* Player 1 */
-	{ 0x56, 0x56, input_port_2_r },			/* Player 2 */
-	{ 0x58, 0x58, input_port_0_r },			/* V-Blank/Coin/Start */
-	{ 0x60, 0x65, wardner_videoram_r },		/* data from video layer RAM */
-PORT_END
-
-static PORT_WRITE_START( writeport )
-	{ 0x00, 0x00, CRTC_reg_sel_w },
-	{ 0x02, 0x02, CRTC_data_w },
-	{ 0x10, 0x13, wardner_txscroll_w },		/* scroll text layer */
-	{ 0x14, 0x15, wardner_txlayer_w },		/* offset in text video RAM */
-	{ 0x20, 0x23, wardner_bgscroll_w },		/* scroll bg layer */
-	{ 0x24, 0x25, wardner_bglayer_w },		/* offset in bg video RAM */
-	{ 0x30, 0x33, wardner_fgscroll_w },		/* scroll fg layer */
-	{ 0x34, 0x35, wardner_fglayer_w },		/* offset in fg video RAM */
-	{ 0x40, 0x43, wardner_exscroll_w },		/* scroll extra layer (not used) */
-	{ 0x60, 0x65, wardner_videoram_w },		/* data for video layer RAM */
-	{ 0x5a, 0x5a, wardner_coin_dsp_w },		/* Machine system control */
-	{ 0x5c, 0x5c, wardner_control_w },		/* Machine system control */
-	{ 0x70, 0x70, wardner_ramrom_banks_w },	/* ROM bank select */
-PORT_END
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_WRITE(CRTC_reg_sel_w)
+	AM_RANGE(0x02, 0x02) AM_WRITE(CRTC_data_w)
+	AM_RANGE(0x10, 0x13) AM_WRITE(wardner_txscroll_w)		/* scroll text layer */
+	AM_RANGE(0x14, 0x15) AM_WRITE(wardner_txlayer_w)		/* offset in text video RAM */
+	AM_RANGE(0x20, 0x23) AM_WRITE(wardner_bgscroll_w)		/* scroll bg layer */
+	AM_RANGE(0x24, 0x25) AM_WRITE(wardner_bglayer_w)		/* offset in bg video RAM */
+	AM_RANGE(0x30, 0x33) AM_WRITE(wardner_fgscroll_w)		/* scroll fg layer */
+	AM_RANGE(0x34, 0x35) AM_WRITE(wardner_fglayer_w)		/* offset in fg video RAM */
+	AM_RANGE(0x40, 0x43) AM_WRITE(wardner_exscroll_w)		/* scroll extra layer (not used) */
+	AM_RANGE(0x50, 0x50) AM_READ(input_port_3_r)			/* DSW A */
+	AM_RANGE(0x52, 0x52) AM_READ(input_port_4_r)			/* DSW B */
+	AM_RANGE(0x54, 0x54) AM_READ(input_port_1_r)			/* Player 1 */
+	AM_RANGE(0x56, 0x56) AM_READ(input_port_2_r)			/* Player 2 */
+	AM_RANGE(0x58, 0x58) AM_READ(input_port_0_r)			/* V-Blank/Coin/Start */
+	AM_RANGE(0x60, 0x65) AM_READWRITE(wardner_videoram_r, wardner_videoram_w)	/* data from video layer RAM */ /* data for video layer RAM */
+	AM_RANGE(0x5a, 0x5a) AM_WRITE(wardner_coin_dsp_w)		/* Machine system control */
+	AM_RANGE(0x5c, 0x5c) AM_WRITE(wardner_control_w)		/* Machine system control */
+	AM_RANGE(0x70, 0x70) AM_WRITE(wardner_ramrom_banks_w)	/* ROM bank select */
+ADDRESS_MAP_END
 
 
 /* Z80 #2 memory/port maps */
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x807f, MRA_BANK4 },
-	{ 0xc000, 0xc7ff, wardner_sharedram_r },
-	{ 0xc800, 0xcfff, MRA_BANK5 },
-MEMORY_END
 
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x807f, MWA_BANK4 },
-	{ 0xc000, 0xc7ff, wardner_sharedram_w },
-	{ 0xc800, 0xcfff, MWA_BANK5 },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x807f) AM_READWRITE(MRA8_BANK4, MWA8_BANK4)
+	AM_RANGE(0xc000, 0xc7ff) AM_READWRITE(wardner_sharedram_r, wardner_sharedram_w)
+	AM_RANGE(0xc800, 0xcfff) AM_READWRITE(MRA8_BANK5, MWA8_BANK5)
+ADDRESS_MAP_END
 
-static PORT_READ_START( sound_readport )
-	{ 0x00, 0x00, YM3812_status_port_0_r },
-PORT_END
-
-static PORT_WRITE_START( sound_writeport )
-	{ 0x00, 0x00, YM3812_control_port_0_w },
-	{ 0x01, 0x01, YM3812_write_port_0_w },
-PORT_END
+static ADDRESS_MAP_START( sound_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READWRITE(YM3812_status_port_0_r, YM3812_control_port_0_w)
+	AM_RANGE(0x01, 0x01) AM_WRITE(YM3812_write_port_0_w)
+ADDRESS_MAP_END
 
 
 /* TMS32010 memory/port maps */
-static MEMORY_READ16_START( DSP_readmem )
-	{ TMS32010_DATA_ADDR_RANGE(0x000, 0x08f), MRA16_RAM },	/* 90h words internal RAM */
-	{ TMS32010_PGM_ADDR_RANGE(0x000, 0x5ff), MRA16_ROM },	/* 600h words. The real DSPs ROM is at */
+
+static ADDRESS_MAP_START( DSP_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000, 0x5ff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* 600h words. The real DSPs ROM is at */
 									/* address 0 */
 									/* View it at 8000h in the debugger */
-MEMORY_END
+ADDRESS_MAP_END
 
-static MEMORY_WRITE16_START( DSP_writemem )
-	{ TMS32010_DATA_ADDR_RANGE(0x000, 0x08f), MWA16_RAM },
-	{ TMS32010_PGM_ADDR_RANGE(0x000, 0x5ff), MWA16_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( DSP_map_data, ADDRESS_SPACE_DATA, 16 )
+ADDRESS_MAP_END
 
-static PORT_READ16_START( DSP_readport )
-	{ TMS32010_PORT_RANGE(1, 1),  twincobr_dsp_r },
-	{ TMS32010_PORT_RANGE(TMS32010_BIO, TMS32010_BIO), twincobr_BIO_r },
-PORT_END
-
-static PORT_WRITE16_START( DSP_writeport )
-	{ TMS32010_PORT_RANGE(0, 3),       twincobr_dsp_w },
-PORT_END
+static ADDRESS_MAP_START( DSP_portmap, ADDRESS_SPACE_IO, 16 )
+	AM_RANGE(0, 3) AM_WRITE(twincobr_dsp_w)
+	AM_RANGE(1, 1) AM_READ(twincobr_dsp_r)
+	AM_RANGE(TMS32010_BIO, TMS32010_BIO) AM_READ(twincobr_BIO_r)
+ADDRESS_MAP_END
 
 
 
@@ -553,7 +532,7 @@ static struct GfxLayout spritelayout =
 /* handler called by the 3812 emulator when the internal timers cause an IRQ */
 static void irqhandler(int linestate)
 {
-	cpu_set_irq_line(1,0,linestate);
+	cpunum_set_input_line(1,0,linestate);
 }
 
 static struct YM3812interface ym3812_interface =
@@ -579,17 +558,18 @@ static MACHINE_DRIVER_START( wardner )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80,24000000/4)			/* 6MHz ??? - Real board crystal is 24MHz */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(wardner_interrupt,1)
 
 	MDRV_CPU_ADD(Z80,24000000/7)			/* 3.43MHz ??? */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
-	MDRV_CPU_PORTS(sound_readport,sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
+	MDRV_CPU_IO_MAP(sound_portmap, 0)
 
-	MDRV_CPU_ADD(TMS32010,14000000)			/* 14MHz Crystal CLKin */
-	MDRV_CPU_MEMORY(DSP_readmem,DSP_writemem)
-	MDRV_CPU_PORTS(DSP_readport,DSP_writeport)
+	MDRV_CPU_ADD(TMS32010,14000000/TMS32010_CLOCK_DIVIDER)			/* 14MHz Crystal CLKin */
+	MDRV_CPU_PROGRAM_MAP(DSP_map, 0)
+	MDRV_CPU_DATA_MAP(DSP_map_data, 0)
+	MDRV_CPU_IO_MAP(DSP_portmap, 0)
 
 	MDRV_FRAMES_PER_SECOND(56)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -785,7 +765,7 @@ ROM_END
 static DRIVER_INIT( wardner )
 {
 	data8_t *source = memory_region(REGION_USER1);
-	data16_t *dest = (data16_t *)&memory_region(REGION_CPU3)[TMS32010_PGM_OFFSET];
+	data16_t *dest = (data16_t *)&memory_region(REGION_CPU3)[0];
 	int A;
 
 	/* The ROM loader fixes the nibble images. Here we fix the byte ordering. */

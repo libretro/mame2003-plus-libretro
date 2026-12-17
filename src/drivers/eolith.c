@@ -192,7 +192,7 @@ static READ32_HANDLER( eolith_custom_r )
 	if (!vbl)
 		in0 |= 0x40;	/* active low */
 
-	return (in0 & ~0x300) | (rand() & 0x300);
+	return (in0 & ~0x300) | (mame_rand() & 0x300);
 }
 
 static WRITE32_HANDLER( systemcontrol_w )
@@ -210,7 +210,7 @@ static WRITE32_HANDLER( systemcontrol_w )
 static void eolith_soundlatch_cb(int data)
 {
 	eolith_soundlatch = data;
-	cpu_set_irq_line(1, I8051_INT0_LINE, ASSERT_LINE);
+	cpunum_set_input_line(1, I8051_INT0_LINE, ASSERT_LINE);
 }
 
 static WRITE32_HANDLER( eolith_soundlatch_w )
@@ -256,32 +256,24 @@ static READ32_HANDLER( hidctch3_pen2_r )
 	return readinputport(5) + readinputport(6) * 168 * 2;
 }
 
-static MEMORY_READ32_START( eolith_readmem )
-	{ 0x00000000, 0x001fffff, MRA32_RAM },	/* fort2b wants ram here */
-	{ 0x40000000, 0x401fffff, MRA32_RAM },
-	{ 0x90000000, 0x9003ffff, eolith_vram_r },
-	{ 0xfc000000, 0xfc000003, eolith_custom_r },
-	{ 0xfca00000, 0xfca00003, eolith_dsw_r },
-	{ 0xfd000000, 0xfeffffff, MRA32_BANK2 },
-	{ 0xfff80000, 0xffffffff, MRA32_BANK1 },
-MEMORY_END
-
-static MEMORY_WRITE32_START( eolith_writemem )
-	{ 0x00000000, 0x001fffff, MWA32_RAM },
-	{ 0x40000000, 0x401fffff, MWA32_RAM },
-	{ 0x90000000, 0x9003ffff, eolith_vram_w },
-	{ 0xfc400000, 0xfc400003, systemcontrol_w },
-	{ 0xfc800000, 0xfc800003, eolith_soundlatch_w },
-	{ 0xfcc00000, 0xfcc0005b, MWA32_NOP },	/* crt registers ? */
-	{ 0xfd000000, 0xfeffffff, MWA32_ROM },
-	{ 0xfff80000, 0xffffffff, MWA32_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( eolith_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x00000000, 0x001fffff) AM_READWRITE(MRA32_RAM, MWA32_RAM)	/* fort2b wants ram here */
+	AM_RANGE(0x40000000, 0x401fffff) AM_READWRITE(MRA32_RAM, MWA32_RAM)
+	AM_RANGE(0x90000000, 0x9003ffff) AM_READWRITE(eolith_vram_r, eolith_vram_w)
+	AM_RANGE(0xfc000000, 0xfc000003) AM_READ(eolith_custom_r)
+	AM_RANGE(0xfc400000, 0xfc400003) AM_WRITE(systemcontrol_w)
+	AM_RANGE(0xfc800000, 0xfc800003) AM_WRITE(eolith_soundlatch_w)
+	AM_RANGE(0xfca00000, 0xfca00003) AM_READ(eolith_dsw_r)
+	AM_RANGE(0xfcc00000, 0xfcc0005b) AM_WRITE(MWA32_NOP)	/* crt registers ? */
+	AM_RANGE(0xfd000000, 0xfeffffff) AM_READWRITE(MRA32_BANK2, MWA32_ROM)
+	AM_RANGE(0xfff80000, 0xffffffff) AM_READWRITE(MRA32_BANK1, MWA32_ROM)
+ADDRESS_MAP_END
 
 /***************************************************************************
     Sound CPU (8032)
 ***************************************************************************/
 
-static READ_HANDLER( eolith_sound_movx_r )
+static READ8_HANDLER( eolith_sound_movx_r )
 {
 	if (offset < 0x8000)
 		return memory_region(REGION_SOUND2)[(eolith_sndbank * 0x8000 + offset) % memory_region_length(REGION_SOUND2)];
@@ -289,27 +281,27 @@ static READ_HANDLER( eolith_sound_movx_r )
 	if (offset == 0x8000)
 	{
 		/* reading the latch acknowledges it */
-		cpu_set_irq_line(1, I8051_INT0_LINE, CLEAR_LINE);
+		cpunum_set_input_line(1, I8051_INT0_LINE, CLEAR_LINE);
 		return eolith_soundlatch;
 	}
 	return 0;
 }
 
-static WRITE_HANDLER( eolith_sound_movx_w )
+static WRITE8_HANDLER( eolith_sound_movx_w )
 {
 }
 
-static WRITE_HANDLER( eolith_sound_p1_w )
+static WRITE8_HANDLER( eolith_sound_p1_w )
 {
 	eolith_sndbank = data & 0x0f;
 }
 
-static WRITE_HANDLER( eolith_sound_p3_w )
+static WRITE8_HANDLER( eolith_sound_p3_w )
 {
 	eolith_sound_txd = (data >> 1) & 1;
 }
 
-static READ_HANDLER( eolith_port_ff_r )
+static READ8_HANDLER( eolith_port_ff_r )
 {
 	return 0xff;
 }
@@ -322,8 +314,8 @@ static void eolith_serial_tx(int data)
 		eolith_serial_fifo[(eolith_serial_head + eolith_serial_count) % EOLITH_SERIAL_FIFO] = data;
 		eolith_serial_count++;
 	}
-	cpu_set_irq_line(2, I8051_RX_LINE, ASSERT_LINE);
-	cpu_set_irq_line(2, I8051_RX_LINE, CLEAR_LINE);
+	cpunum_set_input_line(2, I8051_RX_LINE, ASSERT_LINE);
+	cpunum_set_input_line(2, I8051_RX_LINE, CLEAR_LINE);
 }
 
 static int eolith_serial_rx(void)
@@ -338,58 +330,48 @@ static int eolith_serial_rx(void)
 		/* more bytes waiting: start the next reception */
 		if (eolith_serial_count)
 		{
-			cpu_set_irq_line(2, I8051_RX_LINE, ASSERT_LINE);
-			cpu_set_irq_line(2, I8051_RX_LINE, CLEAR_LINE);
+			cpunum_set_input_line(2, I8051_RX_LINE, ASSERT_LINE);
+			cpunum_set_input_line(2, I8051_RX_LINE, CLEAR_LINE);
 		}
 	}
 	return data;
 }
 
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( sound_data_map, ADDRESS_SPACE_DATA, 8 )
+	AM_RANGE(0x0000, 0xffff) AM_READWRITE(eolith_sound_movx_r, eolith_sound_movx_w)
+ADDRESS_MAP_END
 
-static PORT_READ_START( sound_readport )
-	{ I8051_P0, I8051_P3, eolith_port_ff_r },
-PORT_END
-
-static PORT_WRITE_START( sound_writeport )
-	{ I8051_P0, I8051_P0, MWA_NOP },
-	{ I8051_P1, I8051_P1, eolith_sound_p1_w },
-	{ I8051_P2, I8051_P2, MWA_NOP },
-	{ I8051_P3, I8051_P3, eolith_sound_p3_w },
-PORT_END
+static ADDRESS_MAP_START( sound_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(I8051_P0, I8051_P3) AM_READ(eolith_port_ff_r)
+	AM_RANGE(I8051_P0, I8051_P0) AM_WRITE(MWA8_NOP)
+	AM_RANGE(I8051_P1, I8051_P1) AM_WRITE(eolith_sound_p1_w)
+	AM_RANGE(I8051_P2, I8051_P2) AM_WRITE(MWA8_NOP)
+	AM_RANGE(I8051_P3, I8051_P3) AM_WRITE(eolith_sound_p3_w)
+ADDRESS_MAP_END
 
 /***************************************************************************
     QS1000 (8052)
 ***************************************************************************/
 
-static READ_HANDLER( qs1000_p0_r ) { return 0; }
-static READ_HANDLER( qs1000_p1_r ) { return 1; }
-static READ_HANDLER( qs1000_p3_r ) { return eolith_sound_txd; }
+static READ8_HANDLER( qs1000_p0_r ) { return 0; }
+static READ8_HANDLER( qs1000_p1_r ) { return 1; }
+static READ8_HANDLER( qs1000_p3_r ) { return eolith_sound_txd; }
 
-static MEMORY_READ_START( qs1000_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( qs1000_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( qs1000_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-MEMORY_END
-
-static PORT_READ_START( qs1000_readport )
-	{ I8051_P0, I8051_P0, qs1000_p0_r },
-	{ I8051_P1, I8051_P1, qs1000_p1_r },
-	{ I8051_P2, I8051_P2, qs1000_p0_r },
-	{ I8051_P3, I8051_P3, qs1000_p3_r },
-PORT_END
-
-static PORT_WRITE_START( qs1000_writeport )
-	{ I8051_P0, I8051_P3, MWA_NOP },
-PORT_END
+static ADDRESS_MAP_START( qs1000_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(I8051_P0, I8051_P0) AM_READ(qs1000_p0_r)
+	AM_RANGE(I8051_P1, I8051_P1) AM_READ(qs1000_p1_r)
+	AM_RANGE(I8051_P2, I8051_P2) AM_READ(qs1000_p0_r)
+	AM_RANGE(I8051_P3, I8051_P3) AM_READ(qs1000_p3_r)
+	AM_RANGE(I8051_P0, I8051_P3) AM_WRITE(MWA8_NOP)
+ADDRESS_MAP_END
 
 /***************************************************************************
     Video
@@ -692,7 +674,7 @@ static void eolith_sound_int1_assert(int param)
 {
 	/* the sound CPU INT1 line is held asserted: it gates timer 1, the baud
 	   rate generator of its serial port (TMOD GATE bit) */
-	cpu_set_irq_line(1, I8051_INT1_LINE, ASSERT_LINE);
+	cpunum_set_input_line(1, I8051_INT1_LINE, ASSERT_LINE);
 }
 
 static MACHINE_INIT( eolith )
@@ -704,18 +686,20 @@ static MACHINE_INIT( eolith )
 
 static MACHINE_DRIVER_START( eolith45 )
 	MDRV_CPU_ADD_TAG("main", E132N, 45000000)	/* 45 MHz */
-	MDRV_CPU_MEMORY(eolith_readmem,eolith_writemem)
+	MDRV_CPU_PROGRAM_MAP(eolith_map, 0)
 	MDRV_CPU_VBLANK_INT(eolith_vblank_start,1)
 
 	MDRV_CPU_ADD_TAG("sound", I8052, 12000000 / I8051_CLOCK_DIVIDER)	/* 80c301 / AT89c52, 12 MHz */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
-	MDRV_CPU_PORTS(sound_readport,sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
+	MDRV_CPU_DATA_MAP(sound_data_map, 0)
+	MDRV_CPU_IO_MAP(sound_portmap, 0)
 
 	MDRV_CPU_ADD_TAG("qs1000", I8052, 24000000 / I8051_CLOCK_DIVIDER)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(qs1000_readmem,qs1000_writemem)
-	MDRV_CPU_PORTS(qs1000_readport,qs1000_writeport)
+	MDRV_CPU_PROGRAM_MAP(qs1000_map, 0)
+	MDRV_CPU_DATA_MAP(qs1000_data_map, 0)
+	MDRV_CPU_IO_MAP(qs1000_portmap, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(1400)	/* 22 of 262 lines */
@@ -1449,8 +1433,8 @@ static void eolith_postload(void)
 
 static void eolith_init_common(void)
 {
-	cpu_setbank(1, memory_region(REGION_USER1));
-	cpu_setbank(2, memory_region(REGION_USER2));
+	memory_set_bankptr(1, memory_region(REGION_USER1));
+	memory_set_bankptr(2, memory_region(REGION_USER2));
 
 	eolith_init_speedup();
 	eolith_stealsee = (strcmp(Machine->gamedrv->name, "stealsee") == 0);
@@ -1460,7 +1444,6 @@ static void eolith_init_common(void)
 	eolith_serial_head = eolith_serial_count = 0;
 
 	qs1000_init(2, REGION_CPU3, REGION_SOUND1, 0);
-	i8051_set_movx_handlers(1, eolith_sound_movx_r, eolith_sound_movx_w);
 	i8051_set_serial_tx_callback(1, eolith_serial_tx);
 	i8051_set_serial_rx_callback(2, eolith_serial_rx);
 
@@ -1523,11 +1506,11 @@ static DRIVER_INIT( hidctch3 )
 {
 	eolith_coin_counter_bit = 0;
 	eolith_init_common();
-	install_mem_write32_handler(0, 0xfc200000, 0xfc200003, MWA32_NOP);	/* pens vibration */
-	install_mem_read32_handler(0, 0xfce00000, 0xfce00003, hidctch3_pen1_r);
-	install_mem_read32_handler(0, 0xfce80000, 0xfce80003, hidctch3_pen1_r);
-	install_mem_read32_handler(0, 0xfcf00000, 0xfcf00003, hidctch3_pen2_r);
-	install_mem_read32_handler(0, 0xfcf80000, 0xfcf80003, hidctch3_pen2_r);
+	memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0xfc200000, 0xfc200003, 0, 0, MWA32_NOP);	/* pens vibration */
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0xfce00000, 0xfce00003, 0, 0, hidctch3_pen1_r);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0xfce80000, 0xfce80003, 0, 0, hidctch3_pen1_r);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0xfcf00000, 0xfcf00003, 0, 0, hidctch3_pen2_r);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0xfcf80000, 0xfcf80003, 0, 0, hidctch3_pen2_r);
 }
 
 /***************************************************************************
@@ -1590,27 +1573,19 @@ static WRITE16_HANDLER( klondkp_oki_w )
 		OKIM6295_data_0_w(0, data & 0xff);
 }
 
-static MEMORY_READ16_START( klondkp_readmem )
-	{ 0x00000000, 0x001fffff, MRA16_RAM },
-	{ 0x50000000, 0x5000ffff, klondkp_vram_r },
-	{ 0xff000000, 0xff1fffff, MRA16_BANK2 },
-	{ 0xffe40000, 0xffe40001, klondkp_oki_r },
-	{ 0xffea0000, 0xffea0001, klondkp_custom_r },
-	{ 0xffea0002, 0xffea0003, klondkp_system_r },
-	{ 0xffec0000, 0xffec0001, MRA16_NOP },	/* not used? */
-	{ 0xffec0002, 0xffec0003, klondkp_inputs_r },
-	{ 0xfff80000, 0xffffffff, MRA16_BANK1 },
-MEMORY_END
-
-static MEMORY_WRITE16_START( klondkp_writemem )
-	{ 0x00000000, 0x001fffff, MWA16_RAM },
-	{ 0x50000000, 0x5000ffff, klondkp_vram_w },
-	{ 0x90000000, 0x9000002f, MWA16_NOP },	/* ? */
-	{ 0xff000000, 0xff1fffff, MWA16_ROM },
-	{ 0xffe40000, 0xffe40001, klondkp_oki_w },
-	{ 0xffe80000, 0xffe80001, klondkp_eeprom_w },
-	{ 0xfff80000, 0xffffffff, MWA16_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( klondkp_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x00000000, 0x001fffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x50000000, 0x5000ffff) AM_READWRITE(klondkp_vram_r, klondkp_vram_w)
+	AM_RANGE(0x90000000, 0x9000002f) AM_WRITE(MWA16_NOP)	/* ? */
+	AM_RANGE(0xff000000, 0xff1fffff) AM_READWRITE(MRA16_BANK2, MWA16_ROM)
+	AM_RANGE(0xffe40000, 0xffe40001) AM_READWRITE(klondkp_oki_r, klondkp_oki_w)
+	AM_RANGE(0xffe80000, 0xffe80001) AM_WRITE(klondkp_eeprom_w)
+	AM_RANGE(0xffea0000, 0xffea0001) AM_READ(klondkp_custom_r)
+	AM_RANGE(0xffea0002, 0xffea0003) AM_READ(klondkp_system_r)
+	AM_RANGE(0xffec0000, 0xffec0001) AM_READ(MRA16_NOP)	/* not used? */
+	AM_RANGE(0xffec0002, 0xffec0003) AM_READ(klondkp_inputs_r)
+	AM_RANGE(0xfff80000, 0xffffffff) AM_READWRITE(MRA16_BANK1, MWA16_ROM)
+ADDRESS_MAP_END
 
 /* 8 bits per pixel: RRRGGGBB with the resistor weights of MAME */
 static PALETTE_INIT( klondkp )
@@ -1661,7 +1636,7 @@ static struct OKIM6295interface klondkp_okim6295_interface =
 
 static MACHINE_DRIVER_START( klondkp )
 	MDRV_CPU_ADD_TAG("main", E116T, 60000000)	/* 60 MHz, no internal multiplier */
-	MDRV_CPU_MEMORY(klondkp_readmem,klondkp_writemem)
+	MDRV_CPU_PROGRAM_MAP(klondkp_map, 0)
 	MDRV_CPU_VBLANK_INT(eolith_vblank_start,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -1705,8 +1680,8 @@ INPUT_PORTS_END
 
 static DRIVER_INIT( klondkp )
 {
-	cpu_setbank(1, memory_region(REGION_USER1));
-	cpu_setbank(2, memory_region(REGION_USER2));
+	memory_set_bankptr(1, memory_region(REGION_USER1));
+	memory_set_bankptr(2, memory_region(REGION_USER2));
 	eolith_init_speedup();
 	eolith_stealsee = 0;
 }
@@ -1831,44 +1806,35 @@ static READ32_HANDLER( vega_custom_r )
 
 static READ32_HANDLER( vega_p1_p2_r ) { return readinputport(1) | 0xffff0000; }	/* bits 16-31 unused, active low */
 
-static MEMORY_READ32_START( vega_readmem )
-	{ 0x00000000, 0x001fffff, MRA32_RAM },
-	{ 0x80000000, 0x80013fff, vega_vram_r },
-	{ 0xfc000000, 0xfc0000ff, vega_at28c16_r },
-	{ 0xfc200000, 0xfc2003ff, vega_palette_r },
-	{ 0xfcc00000, 0xfcc00003, vega_custom_r },
-	{ 0xfce00000, 0xfce00003, vega_p1_p2_r },
-	{ 0xfd000000, 0xfeffffff, MRA32_BANK2 },
-	{ 0xfff80000, 0xffffffff, MRA32_BANK1 },
-MEMORY_END
-
-static MEMORY_WRITE32_START( vega_writemem )
-	{ 0x00000000, 0x001fffff, MWA32_RAM },
-	{ 0x7fff0000, 0x7fffffff, MWA32_NOP },	/* drawing past the VRAM edges: unmapped in MAME too */
-	{ 0x80000000, 0x80013fff, vega_vram_w },
-	{ 0x80014000, 0x8001ffff, MWA32_NOP },
-	{ 0xfc000000, 0xfc0000ff, vega_at28c16_w },
-	{ 0xfc200000, 0xfc2003ff, vega_palette_w },
-	{ 0xfc400000, 0xfc40005b, MWA32_NOP },	/* crt registers ? */
-	{ 0xfc600000, 0xfc600003, vega_soundlatch_w },
-	{ 0xfc800000, 0xfc800003, MWA32_NOP },	/* written every frame, unmapped in MAME too */
-	{ 0xfca00000, 0xfca00003, vega_misc_w },
-	{ 0xfd000000, 0xfeffffff, MWA32_ROM },
-	{ 0xfff80000, 0xffffffff, MWA32_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( vega_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x00000000, 0x001fffff) AM_READWRITE(MRA32_RAM, MWA32_RAM)
+	AM_RANGE(0x7fff0000, 0x7fffffff) AM_WRITE(MWA32_NOP)	/* drawing past the VRAM edges: unmapped in MAME too */
+	AM_RANGE(0x80000000, 0x80013fff) AM_READWRITE(vega_vram_r, vega_vram_w)
+	AM_RANGE(0x80014000, 0x8001ffff) AM_WRITE(MWA32_NOP)
+	AM_RANGE(0xfc000000, 0xfc0000ff) AM_READWRITE(vega_at28c16_r, vega_at28c16_w)
+	AM_RANGE(0xfc200000, 0xfc2003ff) AM_READWRITE(vega_palette_r, vega_palette_w)
+	AM_RANGE(0xfc400000, 0xfc40005b) AM_WRITE(MWA32_NOP)	/* crt registers ? */
+	AM_RANGE(0xfc600000, 0xfc600003) AM_WRITE(vega_soundlatch_w)
+	AM_RANGE(0xfc800000, 0xfc800003) AM_WRITE(MWA32_NOP)	/* written every frame, unmapped in MAME too */
+	AM_RANGE(0xfca00000, 0xfca00003) AM_WRITE(vega_misc_w)
+	AM_RANGE(0xfcc00000, 0xfcc00003) AM_READ(vega_custom_r)
+	AM_RANGE(0xfce00000, 0xfce00003) AM_READ(vega_p1_p2_r)
+	AM_RANGE(0xfd000000, 0xfeffffff) AM_READWRITE(MRA32_BANK2, MWA32_ROM)
+	AM_RANGE(0xfff80000, 0xffffffff) AM_READWRITE(MRA32_BANK1, MWA32_ROM)
+ADDRESS_MAP_END
 
 /* QS1000: P1 = sound latch, P3 = program ROM bank and /IRQ clear */
-static READ_HANDLER( vega_qs_p1_r )
+static READ8_HANDLER( vega_qs_p1_r )
 {
 	return vega_qs_latch;
 }
 
-static READ_HANDLER( vega_qs_p0_r )
+static READ8_HANDLER( vega_qs_p0_r )
 {
 	return 0;
 }
 
-static WRITE_HANDLER( vega_qs_p3_w )
+static WRITE8_HANDLER( vega_qs_p3_w )
 {
 	/* .... .xxx - Data ROM bank (64kB), ..x. .... - /IRQ clear */
 	qs1000_set_bank(data & 7);
@@ -1879,16 +1845,13 @@ static WRITE_HANDLER( vega_qs_p3_w )
 	}
 }
 
-static PORT_READ_START( vega_qs1000_readport )
-	{ I8051_P0, I8051_P0, vega_qs_p0_r },
-	{ I8051_P1, I8051_P1, vega_qs_p1_r },
-	{ I8051_P2, I8051_P3, vega_qs_p0_r },
-PORT_END
-
-static PORT_WRITE_START( vega_qs1000_writeport )
-	{ I8051_P0, I8051_P2, MWA_NOP },
-	{ I8051_P3, I8051_P3, vega_qs_p3_w },
-PORT_END
+static ADDRESS_MAP_START( vega_qs1000_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(I8051_P0, I8051_P0) AM_READ(vega_qs_p0_r)
+	AM_RANGE(I8051_P1, I8051_P1) AM_READ(vega_qs_p1_r)
+	AM_RANGE(I8051_P2, I8051_P3) AM_READ(vega_qs_p0_r)
+	AM_RANGE(I8051_P0, I8051_P2) AM_WRITE(MWA8_NOP)
+	AM_RANGE(I8051_P3, I8051_P3) AM_WRITE(vega_qs_p3_w)
+ADDRESS_MAP_END
 
 static NVRAM_HANDLER( vega )
 {
@@ -1941,13 +1904,14 @@ static VIDEO_UPDATE( vega )
 
 static MACHINE_DRIVER_START( crazywar )
 	MDRV_CPU_ADD_TAG("main", GMS30C2132, 55000000)	/* 55 MHz */
-	MDRV_CPU_MEMORY(vega_readmem,vega_writemem)
+	MDRV_CPU_PROGRAM_MAP(vega_map, 0)
 	MDRV_CPU_VBLANK_INT(eolith_vblank_start,1)
 
 	MDRV_CPU_ADD_TAG("qs1000", I8052, 24000000 / I8051_CLOCK_DIVIDER)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(qs1000_readmem,qs1000_writemem)
-	MDRV_CPU_PORTS(vega_qs1000_readport,vega_qs1000_writeport)
+	MDRV_CPU_PROGRAM_MAP(qs1000_map, 0)
+	MDRV_CPU_DATA_MAP(qs1000_data_map, 0)
+	MDRV_CPU_IO_MAP(vega_qs1000_portmap, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(1400)	/* 22 of 262 lines */
@@ -1999,8 +1963,8 @@ INPUT_PORTS_END
 
 static DRIVER_INIT( crazywar )
 {
-	cpu_setbank(1, memory_region(REGION_USER1));
-	cpu_setbank(2, memory_region(REGION_USER2));
+	memory_set_bankptr(1, memory_region(REGION_USER1));
+	memory_set_bankptr(2, memory_region(REGION_USER2));
 	eolith_init_speedup();
 	eolith_stealsee = 0;
 

@@ -15,9 +15,9 @@
 #include "sndhrdw/t5182.h"
 #include "vidhrdw/generic.h"
 
-WRITE_HANDLER( mustache_videoram_w );
-WRITE_HANDLER( mustache_scroll_w );
-WRITE_HANDLER ( mustache_video_control_w);
+WRITE8_HANDLER( mustache_videoram_w );
+WRITE8_HANDLER( mustache_scroll_w );
+WRITE8_HANDLER ( mustache_video_control_w);
 VIDEO_START( mustache );
 VIDEO_UPDATE( mustache );
 PALETTE_INIT( mustache );
@@ -26,39 +26,31 @@ PALETTE_INIT( mustache );
 static int read_coins=0;
 
 
-READ_HANDLER ( mustache_coin_hack_r )
+READ8_HANDLER ( mustache_coin_hack_r )
 {
 	return (read_coins)?((offset&1	)?(input_port_5_r(0)<<5)|(input_port_5_r(0)<<7):(input_port_5_r(0)<<4)):0;
 }
 
 
-static MEMORY_READ_START( readmem )
-    { 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_ROM },
-	{ 0xc000, 0xcfff, videoram_r },
-	{ 0xd001, 0xd001, t5182_sharedram_semaphore_snd_r },
-	{ 0xd400, 0xd4ff, t5182shared_r },
-	{ 0xd800, 0xd800, input_port_0_r }, /* IN 0 */
-	{ 0xd801, 0xd801, input_port_1_r }, /* IN 1 */
-	{ 0xd802, 0xd802, input_port_2_r }, /* IN 2 */
-	{ 0xd803, 0xd803, input_port_3_r },	/* DSW A */
-	{ 0xd804, 0xd804, input_port_4_r },	/* DSW B */
-	{ 0xf000, 0xffff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem )
-    { 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xcfff, mustache_videoram_w, &videoram },
-	{ 0xd000, 0xd000, t5182_sound_irq_w },
-	{ 0xd002, 0xd002, t5182_sharedram_semaphore_main_acquire_w },
-	{ 0xd003, 0xd003, t5182_sharedram_semaphore_main_release_w },
-	{ 0xd400, 0xd4ff, t5182shared_w },
-	{ 0xd806, 0xd806, mustache_scroll_w },
-	{ 0xd807, 0xd807, mustache_video_control_w },
-	{ 0xe800, 0xefff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0xf000, 0xffff, MWA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+    AM_RANGE(0x8000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+    AM_RANGE(0xc000, 0xcfff) AM_READWRITE(videoram_r, mustache_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0xd000, 0xd000) AM_WRITE(t5182_sound_irq_w)
+	AM_RANGE(0xd001, 0xd001) AM_READ(t5182_sharedram_semaphore_snd_r)
+	AM_RANGE(0xd002, 0xd002) AM_WRITE(t5182_sharedram_semaphore_main_acquire_w)
+	AM_RANGE(0xd003, 0xd003) AM_WRITE(t5182_sharedram_semaphore_main_release_w)
+    AM_RANGE(0xd400, 0xd4ff) AM_READWRITE(t5182shared_r, t5182shared_w)
+	AM_RANGE(0xd800, 0xd800) AM_READ(input_port_0_r) /* IN 0 */
+	AM_RANGE(0xd801, 0xd801) AM_READ(input_port_1_r) /* IN 1 */
+	AM_RANGE(0xd802, 0xd802) AM_READ(input_port_2_r) /* IN 2 */
+	AM_RANGE(0xd803, 0xd803) AM_READ(input_port_3_r)	/* DSW A */
+	AM_RANGE(0xd804, 0xd804) AM_READ(input_port_4_r)	/* DSW B */
+	AM_RANGE(0xd806, 0xd806) AM_WRITE(mustache_scroll_w)
+	AM_RANGE(0xd807, 0xd807) AM_WRITE(mustache_video_control_w)
+	AM_RANGE(0xe800, 0xefff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+    AM_RANGE(0xf000, 0xffff) AM_RAM
+ADDRESS_MAP_END
 
 
 /******************************************************************************/
@@ -168,12 +160,12 @@ static struct GfxDecodeInfo gfxdecodeinfo[] =
 static void clear_irq_cb(int param)
 {
     read_coins^=1;
-	cpu_set_irq_line(0, 0, CLEAR_LINE);
+	cpunum_set_input_line(0, 0, CLEAR_LINE);
 }
 
 static void assert_irq(void)
 {
-	cpu_set_irq_line(0, 0, ASSERT_LINE);
+	cpunum_set_input_line(0, 0, ASSERT_LINE);
 	timer_set(TIME_IN_CYCLES(14288, 0),0, clear_irq_cb);
        /* Timing here is an educated GUESS, Z80 /INT must stay high so the irq
           fires no less than TWICE per frame, else game doesn't work right.
@@ -191,7 +183,7 @@ static MACHINE_DRIVER_START( mustache )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 18432000/4)
-	MDRV_CPU_MEMORY(readmem, writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
     MDRV_CPU_VBLANK_INT(assert_irq,1)
 
 	
@@ -249,7 +241,10 @@ static DRIVER_INIT( mustache )
 	int G2 = memory_region_length(REGION_GFX2)/2;
 	UINT8 *gfx1 = memory_region(REGION_GFX1);
 	UINT8 *gfx2 = memory_region(REGION_GFX2);
-	UINT8 *buf=auto_malloc(G2*2);
+	UINT8 *buf=malloc(G2*2);
+
+	if (!buf)
+		return;
 
 	/* BG data lines */
 	for (i=0;i<G1; i++)
@@ -288,7 +283,7 @@ static DRIVER_INIT( mustache )
 	free(buf);
 	seibu_sound_decrypt(REGION_CPU1,0x8000);
 
-	install_mem_read_handler( 0, 0xd400, 0xd401, mustache_coin_hack_r);
+	memory_install_read8_handler( 0, ADDRESS_SPACE_PROGRAM, 0xd400, 0xd401, 0, 0, mustache_coin_hack_r);
 }
 
 

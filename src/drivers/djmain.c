@@ -234,7 +234,7 @@ static WRITE32_HANDLER( v_ctrl_w )
 		if (pending_vb_int && !DISABLE_VB_INT)
 		{
 			pending_vb_int = 0;
-			cpu_set_irq_line(0, MC68000_IRQ_4, HOLD_LINE);
+			cpunum_set_input_line(0, MC68000_IRQ_4, HOLD_LINE);
 		}
 	}
 }
@@ -516,7 +516,7 @@ static INTERRUPT_GEN( vb_interrupt )
 	}
 
 	/*logerror("V-Blank interrupt\n");*/
-	cpu_set_irq_line(0, MC68000_IRQ_4, HOLD_LINE);
+	cpunum_set_input_line(0, MC68000_IRQ_4, HOLD_LINE);
 }
 
 
@@ -525,12 +525,12 @@ static void ide_interrupt(int state)
 	if (state != CLEAR_LINE)
 	{
 		/*logerror("IDE interrupt asserted\n");*/
-		cpu_set_irq_line(0, MC68000_IRQ_1, HOLD_LINE);
+		cpunum_set_input_line(0, MC68000_IRQ_1, HOLD_LINE);
 	}
 	else
 	{
 		/*logerror("IDE interrupt cleared\n");*/
-		cpu_set_irq_line(0, MC68000_IRQ_1, CLEAR_LINE);
+		cpunum_set_input_line(0, MC68000_IRQ_1, CLEAR_LINE);
 	}
 }
 
@@ -543,53 +543,35 @@ static void ide_interrupt(int state)
  *
  *************************************/
 
-static MEMORY_READ32_START( readmem )
-	{ 0x000000, 0x0fffff, MRA32_ROM },		/* PRG ROM*/
-	{ 0x400000, 0x40ffff, MRA32_RAM },		/* WORK RAM*/
-	{ 0x480000, 0x48443f, paletteram32_r },		/* COLOR RAM (tilemap)*/
-	{ 0x500000, 0x57ffff, sndram_r },		/* SOUND RAM*/
-	{ 0x580000, 0x58003f, K056832_long_r },		/* VIDEO REG (tilemap)*/
-	{ 0x5b0000, 0x5b04ff, dual539_r },		/* SOUND regs*/
-	{ 0x5c0000, 0x5c0003, inp1_r },			/* input port*/
-	{ 0x5c8000, 0x5c8003, inp2_r },			/* input port*/
-	{ 0x5e0000, 0x5e0003, scratch_r },		/* scratch input port*/
-	{ 0x600000, 0x601fff, v_rom_r },		/* VIDEO ROM readthrough (for POST)*/
-	{ 0x801000, 0x8017ff, MRA32_RAM },		/* OBJECT RAM*/
-	{ 0x803000, 0x80309f, obj_ctrl_r },		/* OBJECT REGS*/
-	{ 0x803800, 0x803fff, obj_rom_r },		/* OBJECT ROM readthrough (for POST)*/
-	{ 0xc00000, 0xc01fff, K056832_ram_long_r },	/* VIDEO RAM (tilemap) (beatmania)*/
-	{ 0xd00000, 0xd0000f, ide_std_r },		/* IDE control regs (hiphopmania)*/
-	{ 0xd4000c, 0xd4000f, ide_alt_r },		/* IDE status control reg (hiphopmania)*/
-	{ 0xe00000, 0xe01fff, K056832_ram_long_r },	/* VIDEO RAM (tilemap) (hiphopmania)*/
-	{ 0xf00000, 0xf0000f, ide_std_r },		/* IDE control regs (beatmania)*/
-	{ 0xf4000c, 0xf4000f, ide_alt_r },		/* IDE status control reg (beatmania)*/
-MEMORY_END
-
-static MEMORY_WRITE32_START( writemem )
-	{ 0x000000, 0x0fffff, MWA32_ROM },		/* PRG ROM*/
-	{ 0x400000, 0x40ffff, MWA32_RAM },		/* WORK RAM*/
-	{ 0x480000, 0x48443f, paletteram32_w, &paletteram32 },	/* COLOR RAM*/
-	{ 0x500000, 0x57ffff, sndram_w },		/* SOUND RAM*/
-	{ 0x580000, 0x58003f, K056832_long_w },		/* VIDEO REG (tilemap)*/
-	{ 0x590000, 0x590007, unknown590000_w },	/* ??*/
-	{ 0x5a0000, 0x5a005f, K055555_long_w },		/* 055555: priority encoder*/
-	{ 0x5b0000, 0x5b04ff, dual539_w },		/* SOUND regs*/
-	{ 0x5d0000, 0x5d0003, light_ctrl_1_w },		/* light/coin blocker control 1*/
-	{ 0x5d2000, 0x5d2003, light_ctrl_2_w },		/* light/coin blocker control 2*/
-	{ 0x5d4000, 0x5d4003, v_ctrl_w },		/* VIDEO control*/
-	{ 0x5d6000, 0x5d6003, sndram_bank_w },		/* SOUND RAM bank*/
-	{ 0x5e0000, 0x5e0003, scratch_w },		/* scratch input port*/
-	{ 0x801000, 0x8017ff, MWA32_RAM, &djmain_obj_ram },	/* OBJECT RAM*/
-	{ 0x802000, 0x802fff, unknown802000_w },	/* ??*/
-	{ 0x803000, 0x80309f, obj_ctrl_w },		/* OBJECT REGS*/
-	{ 0xc00000, 0xc01fff, K056832_ram_long_w },	/* VIDEO RAM (tilemap) (beatmania)*/
-	{ 0xc02000, 0xc02047, unknownc02000_w },	/* ??*/
-	{ 0xd00000, 0xd0000f, ide_std_w },		/* IDE control regs (hiphopmania)*/
-	{ 0xd4000c, 0xd4000f, ide_alt_w },		/* IDE status control reg (hiphopmania)*/
-	{ 0xe00000, 0xe01fff, K056832_ram_long_w },	/* VIDEO RAM (tilemap) (hiphopmania)*/
-	{ 0xf00000, 0xf0000f, ide_std_w },		/* IDE control regs (beatmania)*/
-	{ 0xf4000c, 0xf4000f, ide_alt_w },		/* IDE status control reg (beatmania)*/
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA32_ROM, MWA32_ROM)	/* PRG ROM*/
+	AM_RANGE(0x400000, 0x40ffff) AM_READWRITE(MRA32_RAM, MWA32_RAM)	/* WORK RAM*/
+	AM_RANGE(0x480000, 0x48443f) AM_READWRITE(paletteram32_r, paletteram32_w) AM_BASE(&paletteram32)	/* COLOR RAM (tilemap)*/ /* COLOR RAM*/
+	AM_RANGE(0x500000, 0x57ffff) AM_READWRITE(sndram_r, sndram_w)	/* SOUND RAM*/
+	AM_RANGE(0x580000, 0x58003f) AM_READWRITE(K056832_long_r, K056832_long_w)	/* VIDEO REG (tilemap)*/
+	AM_RANGE(0x590000, 0x590007) AM_WRITE(unknown590000_w)	/* ??*/
+	AM_RANGE(0x5a0000, 0x5a005f) AM_WRITE(K055555_long_w)		/* 055555: priority encoder*/
+	AM_RANGE(0x5b0000, 0x5b04ff) AM_READWRITE(dual539_r, dual539_w)	/* SOUND regs*/
+	AM_RANGE(0x5c0000, 0x5c0003) AM_READ(inp1_r)			/* input port*/
+	AM_RANGE(0x5c8000, 0x5c8003) AM_READ(inp2_r)			/* input port*/
+	AM_RANGE(0x5d0000, 0x5d0003) AM_WRITE(light_ctrl_1_w)		/* light/coin blocker control 1*/
+	AM_RANGE(0x5d2000, 0x5d2003) AM_WRITE(light_ctrl_2_w)		/* light/coin blocker control 2*/
+	AM_RANGE(0x5d4000, 0x5d4003) AM_WRITE(v_ctrl_w)		/* VIDEO control*/
+	AM_RANGE(0x5d6000, 0x5d6003) AM_WRITE(sndram_bank_w)		/* SOUND RAM bank*/
+	AM_RANGE(0x5e0000, 0x5e0003) AM_READWRITE(scratch_r, scratch_w)	/* scratch input port*/
+	AM_RANGE(0x600000, 0x601fff) AM_READ(v_rom_r)		/* VIDEO ROM readthrough (for POST)*/
+	AM_RANGE(0x801000, 0x8017ff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&djmain_obj_ram)	/* OBJECT RAM*/
+	AM_RANGE(0x802000, 0x802fff) AM_WRITE(unknown802000_w)	/* ??*/
+	AM_RANGE(0x803000, 0x80309f) AM_READWRITE(obj_ctrl_r, obj_ctrl_w)	/* OBJECT REGS*/
+	AM_RANGE(0x803800, 0x803fff) AM_READ(obj_rom_r)		/* OBJECT ROM readthrough (for POST)*/
+	AM_RANGE(0xc00000, 0xc01fff) AM_READWRITE(K056832_ram_long_r, K056832_ram_long_w)	/* VIDEO RAM (tilemap) (beatmania)*/
+	AM_RANGE(0xc02000, 0xc02047) AM_WRITE(unknownc02000_w)	/* ??*/
+	AM_RANGE(0xd00000, 0xd0000f) AM_READWRITE(ide_std_r, ide_std_w)	/* IDE control regs (hiphopmania)*/
+	AM_RANGE(0xd4000c, 0xd4000f) AM_READWRITE(ide_alt_r, ide_alt_w)	/* IDE status control reg (hiphopmania)*/
+	AM_RANGE(0xe00000, 0xe01fff) AM_READWRITE(K056832_ram_long_r, K056832_ram_long_w)	/* VIDEO RAM (tilemap) (hiphopmania)*/
+	AM_RANGE(0xf00000, 0xf0000f) AM_READWRITE(ide_std_r, ide_std_w)	/* IDE control regs (beatmania)*/
+	AM_RANGE(0xf4000c, 0xf4000f) AM_READWRITE(ide_alt_r, ide_alt_w)	/* IDE status control reg (beatmania)*/
+ADDRESS_MAP_END
 
 
 
@@ -983,7 +965,7 @@ static MACHINE_DRIVER_START( djmain )
 	/* popn3 works 9.6 MHz or slower in some songs */
 	/*MDRV_CPU_ADD(M68EC020, 18432000/2)	 //  9.216 MHz!? /*/
 	MDRV_CPU_ADD(M68EC020, 32000000/4)	/*  8.000 MHz!? */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(vb_interrupt, 1)
 
 	MDRV_FRAMES_PER_SECOND(58)

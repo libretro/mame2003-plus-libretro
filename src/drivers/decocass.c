@@ -63,12 +63,12 @@
  *
  ***************************************************************************/
 
-static INLINE int swap_bits_5_6(int data)
+INLINE int swap_bits_5_6(int data)
 {
 	return (data & 0x9f) | ((data & 0x20) << 1) | ((data & 0x40) >> 1);
 }
 
-WRITE_HANDLER( decocass_w )
+WRITE8_HANDLER( decocass_w )
 {
 	unsigned char *rom = memory_region(REGION_CPU1);
 	int diff = memory_region_length(REGION_CPU1) / 2;
@@ -111,101 +111,74 @@ WRITE_HANDLER( decocass_w )
 	rom[offset+diff] = swap_bits_5_6(data);
 }
 
-static MEMORY_READ_START( decocass_readmem )
-	{ 0x0000, 0x1fff, MRA_RAM },
-	{ 0x2000, 0xbfff, MRA_RAM },				/* RMS3 RAM */
-	{ 0xc000, 0xc7ff, MRA_RAM },				/* DSP3 videoram + colorram */
-	{ 0xc800, 0xcbff, decocass_mirrorvideoram_r },
-	{ 0xcc00, 0xcfff, decocass_mirrorcolorram_r },
-	{ 0xd000, 0xdbff, MRA_RAM },				/* B103 RAM */
-	{ 0xe300, 0xe300, input_port_7_r }, 		/* DSW1 */
-	{ 0xe301, 0xe301, input_port_8_r }, 		/* DSW2 */
-	{ 0xe500, 0xe5ff, decocass_e5xx_r },		/* read data from 8041/status */
-	{ 0xe600, 0xe6ff, decocass_input_r },		/* inputs */
-	{ 0xe700, 0xe700, decocass_sound_data_r },	/* read sound CPU data */
-	{ 0xe701, 0xe701, decocass_sound_ack_r },	/* read sound CPU ack status */
-	{ 0xf000, 0xffff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( decocass_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xffff) AM_WRITE(decocass_w)
 
-static MEMORY_WRITE_START( decocass_writemem )
-	{ 0x0000, 0xffff, decocass_w },
-
-	{ 0x0000, 0x1fff, MWA_RAM },
-	{ 0x2000, 0x5fff, MWA_RAM },	/* RMS3 RAM */
-	{ 0x6000, 0xbfff, decocass_charram_w, &decocass_charram }, /* still RMS3 RAM */
-	{ 0xc000, 0xc3ff, decocass_fgvideoram_w, &decocass_fgvideoram, &decocass_fgvideoram_size },  /* DSP3 RAM */
-	{ 0xc400, 0xc7ff, decocass_colorram_w, &decocass_colorram, &decocass_colorram_size },
-	{ 0xc800, 0xcbff, decocass_mirrorvideoram_w },
-	{ 0xcc00, 0xcfff, decocass_mirrorcolorram_w },
-	{ 0xd000, 0xd7ff, decocass_tileram_w, &decocass_tileram, &decocass_tileram_size },
-	{ 0xd800, 0xdbff, decocass_objectram_w, &decocass_objectram, &decocass_objectram_size },
-	{ 0xe000, 0xe0ff, decocass_paletteram_w, &paletteram },
-	{ 0xe300, 0xe300, decocass_watchdog_count_w },
-	{ 0xe301, 0xe301, decocass_watchdog_flip_w },
-	{ 0xe302, 0xe302, decocass_color_missiles_w },
-	{ 0xe400, 0xe400, decocass_reset_w },
+	AM_RANGE(0x0000, 0x1fff) AM_RAM
+	AM_RANGE(0x2000, 0xbfff) AM_READ(MRA8_RAM)				/* RMS3 RAM */
+	AM_RANGE(0x2000, 0x5fff) AM_WRITE(MWA8_RAM)	/* RMS3 RAM */
+	AM_RANGE(0x6000, 0xbfff) AM_WRITE(decocass_charram_w) AM_BASE(&decocass_charram) /* still RMS3 RAM */
+	AM_RANGE(0xc000, 0xc7ff) AM_READ(MRA8_RAM)				/* DSP3 videoram + colorram */
+	AM_RANGE(0xc000, 0xc3ff) AM_WRITE(decocass_fgvideoram_w) AM_BASE(&decocass_fgvideoram) AM_SIZE(&decocass_fgvideoram_size)  /* DSP3 RAM */
+	AM_RANGE(0xc400, 0xc7ff) AM_WRITE(decocass_colorram_w) AM_BASE(&decocass_colorram) AM_SIZE(&decocass_colorram_size)
+	AM_RANGE(0xc800, 0xcbff) AM_READWRITE(decocass_mirrorvideoram_r, decocass_mirrorvideoram_w)
+	AM_RANGE(0xcc00, 0xcfff) AM_READWRITE(decocass_mirrorcolorram_r, decocass_mirrorcolorram_w)
+	AM_RANGE(0xd000, 0xdbff) AM_READ(MRA8_RAM)				/* B103 RAM */
+	AM_RANGE(0xd000, 0xd7ff) AM_WRITE(decocass_tileram_w) AM_BASE(&decocass_tileram) AM_SIZE(&decocass_tileram_size)
+	AM_RANGE(0xd800, 0xdbff) AM_WRITE(decocass_objectram_w) AM_BASE(&decocass_objectram) AM_SIZE(&decocass_objectram_size)
+	AM_RANGE(0xe000, 0xe0ff) AM_WRITE(decocass_paletteram_w) AM_BASE(&paletteram)
+	AM_RANGE(0xe300, 0xe300) AM_READWRITE(input_port_7_r, decocass_watchdog_count_w)	/* DSW1 */
+	AM_RANGE(0xe301, 0xe301) AM_READWRITE(input_port_8_r, decocass_watchdog_flip_w)	/* DSW2 */
+	AM_RANGE(0xe302, 0xe302) AM_WRITE(decocass_color_missiles_w)
+	AM_RANGE(0xe400, 0xe400) AM_WRITE(decocass_reset_w)
 
 /* BIO-3 board */
-	{ 0xe402, 0xe402, decocass_mode_set_w },
-	{ 0xe403, 0xe403, decocass_back_h_shift_w },
-	{ 0xe404, 0xe404, decocass_back_vl_shift_w },
-	{ 0xe405, 0xe405, decocass_back_vr_shift_w },
-	{ 0xe406, 0xe406, decocass_part_h_shift_w },
-	{ 0xe407, 0xe407, decocass_part_v_shift_w },
+	AM_RANGE(0xe402, 0xe402) AM_WRITE(decocass_mode_set_w)
+	AM_RANGE(0xe403, 0xe403) AM_WRITE(decocass_back_h_shift_w)
+	AM_RANGE(0xe404, 0xe404) AM_WRITE(decocass_back_vl_shift_w)
+	AM_RANGE(0xe405, 0xe405) AM_WRITE(decocass_back_vr_shift_w)
+	AM_RANGE(0xe406, 0xe406) AM_WRITE(decocass_part_h_shift_w)
+	AM_RANGE(0xe407, 0xe407) AM_WRITE(decocass_part_v_shift_w)
 
-	{ 0xe410, 0xe410, decocass_color_center_bot_w },
-	{ 0xe411, 0xe411, decocass_center_h_shift_space_w },
-	{ 0xe412, 0xe412, decocass_center_v_shift_w },
-	{ 0xe413, 0xe413, decocass_coin_counter_w },
-	{ 0xe414, 0xe414, decocass_sound_command_w },
-	{ 0xe415, 0xe416, decocass_quadrature_decoder_reset_w },
-	{ 0xe417, 0xe417, decocass_nmi_reset_w },
-	{ 0xe420, 0xe42f, decocass_adc_w },
+	AM_RANGE(0xe410, 0xe410) AM_WRITE(decocass_color_center_bot_w)
+	AM_RANGE(0xe411, 0xe411) AM_WRITE(decocass_center_h_shift_space_w)
+	AM_RANGE(0xe412, 0xe412) AM_WRITE(decocass_center_v_shift_w)
+	AM_RANGE(0xe413, 0xe413) AM_WRITE(decocass_coin_counter_w)
+	AM_RANGE(0xe414, 0xe414) AM_WRITE(decocass_sound_command_w)
+	AM_RANGE(0xe415, 0xe416) AM_WRITE(decocass_quadrature_decoder_reset_w)
+	AM_RANGE(0xe417, 0xe417) AM_WRITE(decocass_nmi_reset_w)
+	AM_RANGE(0xe420, 0xe42f) AM_WRITE(decocass_adc_w)
 
-	{ 0xe500, 0xe5ff, decocass_e5xx_w },
+	AM_RANGE(0xe500, 0xe5ff) AM_READWRITE(decocass_e5xx_r, decocass_e5xx_w)	/* read data from 8041/status */
+	AM_RANGE(0xe600, 0xe6ff) AM_READ(decocass_input_r)		/* inputs */
+	AM_RANGE(0xe700, 0xe700) AM_READ(decocass_sound_data_r)	/* read sound CPU data */
+	AM_RANGE(0xe701, 0xe701) AM_READ(decocass_sound_ack_r)	/* read sound CPU ack status */
 
-	{ 0xf000, 0xffff, MWA_ROM },
-MEMORY_END
+	AM_RANGE(0xf000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( decocass_sound_readmem )
-	{ 0x0000, 0x0fff, MRA_RAM },
-	{ 0x1000, 0x17ff, decocass_sound_nmi_enable_r },
-	{ 0x1800, 0x1fff, decocass_sound_data_ack_reset_r },
-	{ 0xa000, 0xafff, decocass_sound_command_r },
-	{ 0xf800, 0xffff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( decocass_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0fff) AM_RAM
+	AM_RANGE(0x1000, 0x17ff) AM_READWRITE(decocass_sound_nmi_enable_r, decocass_sound_nmi_enable_w)
+	AM_RANGE(0x1800, 0x1fff) AM_READWRITE(decocass_sound_data_ack_reset_r, decocass_sound_data_ack_reset_w)
+	AM_RANGE(0x2000, 0x2fff) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x4000, 0x4fff) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x6000, 0x6fff) AM_WRITE(AY8910_write_port_1_w)
+	AM_RANGE(0x8000, 0x8fff) AM_WRITE(AY8910_control_port_1_w)
+	AM_RANGE(0xa000, 0xafff) AM_READ(decocass_sound_command_r)
+	AM_RANGE(0xc000, 0xcfff) AM_WRITE(decocass_sound_data_w)
+	AM_RANGE(0xf800, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( decocass_sound_writemem )
-	{ 0x0000, 0x0fff, MWA_RAM },
-	{ 0x1000, 0x17ff, decocass_sound_nmi_enable_w },
-	{ 0x1800, 0x1fff, decocass_sound_data_ack_reset_w },
-	{ 0x2000, 0x2fff, AY8910_write_port_0_w },
-	{ 0x4000, 0x4fff, AY8910_control_port_0_w },
-	{ 0x6000, 0x6fff, AY8910_write_port_1_w },
-	{ 0x8000, 0x8fff, AY8910_control_port_1_w },
-	{ 0xc000, 0xcfff, decocass_sound_data_w },
-	{ 0xf800, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( decocass_mcu_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x03ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x0800, 0x083f) AM_RAM
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( decocass_mcu_readmem )
-	{ 0x0000, 0x03ff, MRA_ROM },
-	{ 0x0800, 0x083f, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( decocass_mcu_writemem )
-	{ 0x0000, 0x03ff, MWA_ROM },
-	{ 0x0800, 0x083f, MWA_RAM },
-MEMORY_END
-
-static PORT_READ_START( decocass_mcu_readport )
-	{ 0x01, 0x01, i8041_p1_r },
-	{ 0x02, 0x02, i8041_p2_r },
-MEMORY_END
-
-static PORT_WRITE_START( decocass_mcu_writeport )
-	{ 0x01, 0x01, i8041_p1_w },
-	{ 0x02, 0x02, i8041_p2_w },
-MEMORY_END
+static ADDRESS_MAP_START( decocass_mcu_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x01, 0x01) AM_READWRITE(i8041_p1_r, i8041_p1_w)
+	AM_RANGE(0x02, 0x02) AM_READWRITE(i8041_p2_r, i8041_p2_w)
+ADDRESS_MAP_END
 
 INPUT_PORTS_START( decocass )
 	PORT_START		/* IN0 */
@@ -427,14 +400,14 @@ static MACHINE_DRIVER_START( decocass )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6502,750000)
-	MDRV_CPU_MEMORY(decocass_readmem,decocass_writemem)
+	MDRV_CPU_PROGRAM_MAP(decocass_map, 0)
 
 	MDRV_CPU_ADD(M6502,500000) /* 500 kHz */
-	MDRV_CPU_MEMORY(decocass_sound_readmem,decocass_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(decocass_sound_map, 0)
 
 	MDRV_CPU_ADD(I8X41,500000) /* 500 kHz ( I doubt it is 400kHz Al! )*/
-	MDRV_CPU_MEMORY(decocass_mcu_readmem,decocass_mcu_writemem)
-	MDRV_CPU_PORTS(decocass_mcu_readport,decocass_mcu_writeport)
+	MDRV_CPU_PROGRAM_MAP(decocass_mcu_map, 0)
+	MDRV_CPU_IO_MAP(decocass_mcu_portmap, 0)
 
 	MDRV_FRAMES_PER_SECOND(57)
 	MDRV_VBLANK_DURATION(3072)		/* frames per second, vblank duration */

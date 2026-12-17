@@ -108,7 +108,6 @@ Gunforce 2                    1994  Rev 3.53 M92
 
 static int irqvector;
 static int sound_status;
-static int bankaddress;
 
 static int m92_irq_vectorbase;
 static unsigned char *m92_ram,*m92_snd_ram;
@@ -121,16 +120,16 @@ static unsigned char *m92_ram,*m92_snd_ram;
 #define M92_SCANLINES	256
 
 /* From vidhrdw/m92.c */
-WRITE_HANDLER( m92_spritecontrol_w );
-WRITE_HANDLER( m92_videocontrol_w );
-READ_HANDLER( m92_paletteram_r );
-WRITE_HANDLER( m92_paletteram_w );
-READ_HANDLER( m92_vram_r );
-WRITE_HANDLER( m92_vram_w );
-WRITE_HANDLER( m92_pf1_control_w );
-WRITE_HANDLER( m92_pf2_control_w );
-WRITE_HANDLER( m92_pf3_control_w );
-WRITE_HANDLER( m92_master_control_w );
+WRITE8_HANDLER( m92_spritecontrol_w );
+WRITE8_HANDLER( m92_videocontrol_w );
+READ8_HANDLER( m92_paletteram_r );
+WRITE8_HANDLER( m92_paletteram_w );
+READ8_HANDLER( m92_vram_r );
+WRITE8_HANDLER( m92_vram_w );
+WRITE8_HANDLER( m92_pf1_control_w );
+WRITE8_HANDLER( m92_pf2_control_w );
+WRITE8_HANDLER( m92_pf3_control_w );
+WRITE8_HANDLER( m92_master_control_w );
 VIDEO_START( m92 );
 VIDEO_UPDATE( m92 );
 void m92_vh_raster_partial_refresh(struct mame_bitmap *bitmap,int start_line,int end_line);
@@ -142,29 +141,26 @@ extern int m92_sprite_buffer_busy,m92_game_kludge;
 
 /*****************************************************************************/
 
-static void set_m92_bank(void)
-{
-	unsigned char *RAM = memory_region(REGION_CPU1);
-	cpu_setbank(1,&RAM[bankaddress]);
-}
+static int m92_hasbanks = 1;
+
 
 /*****************************************************************************/
 
-static READ_HANDLER( m92_eeprom_r )
+static READ8_HANDLER( m92_eeprom_r )
 {
 	unsigned char *RAM = memory_region(REGION_USER1);
 /*	log_cb(RETRO_LOG_DEBUG, LOGPRE "%05x: EEPROM RE %04x\n",activecpu_get_pc(),offset);*/
 	return RAM[offset/2];
 }
 
-static WRITE_HANDLER( m92_eeprom_w )
+static WRITE8_HANDLER( m92_eeprom_w )
 {
 	unsigned char *RAM = memory_region(REGION_USER1);
 /*	log_cb(RETRO_LOG_DEBUG, LOGPRE "%05x: EEPROM WR %04x\n",activecpu_get_pc(),offset);*/
 	RAM[offset/2]=data;
 }
 
-static WRITE_HANDLER( m92_coincounter_w )
+static WRITE8_HANDLER( m92_coincounter_w )
 {
 	if (offset==0) {
 		coin_counter_w(0,data & 0x01);
@@ -175,14 +171,14 @@ static WRITE_HANDLER( m92_coincounter_w )
 	}
 }
 
-static WRITE_HANDLER( m92_bankswitch_w )
+static WRITE8_HANDLER( m92_bankswitch_w )
 {
 	if (offset==1) return; /* Unused top byte */
-	bankaddress = 0x100000 + ((data&0x7)*0x10000);
-	set_m92_bank();
+	if (m92_hasbanks)
+		memory_set_bank(1, data & 0x7);
 }
 
-static READ_HANDLER( m92_port_4_r )
+static READ8_HANDLER( m92_port_4_r )
 {
 	return readinputport(4) | m92_sprite_buffer_busy; /* Bit 7 low indicates busy */
 }
@@ -203,17 +199,17 @@ static void setvector_callback(int param)
 	}
 
 	if (irqvector & 0x2)		/* YM2151 has precedence */
-		cpu_irq_line_vector_w(1,0,0x18);
+		cpunum_set_input_line_vector(1,0,0x18);
 	else if (irqvector & 0x1)	/* V30 */
-		cpu_irq_line_vector_w(1,0,0x19);
+		cpunum_set_input_line_vector(1,0,0x19);
 
 	if (irqvector == 0)	/* no IRQs pending */
-		cpu_set_irq_line(1,0,CLEAR_LINE);
+		cpunum_set_input_line(1,0,CLEAR_LINE);
 	else	/* IRQ pending */
-		cpu_set_irq_line(1,0,ASSERT_LINE);
+		cpunum_set_input_line(1,0,ASSERT_LINE);
 }
 
-static WRITE_HANDLER( m92_soundlatch_w )
+static WRITE8_HANDLER( m92_soundlatch_w )
 {
 	if (offset==0)
 	{
@@ -223,7 +219,7 @@ static WRITE_HANDLER( m92_soundlatch_w )
 	}
 }
 
-static READ_HANDLER( m92_sound_status_r )
+static READ8_HANDLER( m92_sound_status_r )
 {
 /*logerror("%06x: read sound status\n",activecpu_get_pc());*/
 	if (offset == 0)
@@ -231,7 +227,7 @@ static READ_HANDLER( m92_sound_status_r )
 	return sound_status>>8;
 }
 
-static READ_HANDLER( m92_soundlatch_r )
+static READ8_HANDLER( m92_soundlatch_r )
 {
 	if (offset == 0)
 	{
@@ -242,129 +238,109 @@ static READ_HANDLER( m92_soundlatch_r )
 	else return 0xff;
 }
 
-static WRITE_HANDLER( m92_sound_irq_ack_w )
+static WRITE8_HANDLER( m92_sound_irq_ack_w )
 {
 	if (offset == 0)
 		timer_set(TIME_NOW,V30_CLEAR,setvector_callback);
 }
 
-static WRITE_HANDLER( m92_sound_status_w )
+static WRITE8_HANDLER( m92_sound_status_w )
 {
 	if (offset == 0) {
 		sound_status = data | (sound_status&0xff00);
-		cpu_set_irq_line_and_vector(0,0,HOLD_LINE,M92_IRQ_3);
+		cpunum_set_input_line_and_vector(0,0,HOLD_LINE,M92_IRQ_3);
 	}
 	else
 		sound_status = (data<<8) | (sound_status&0xff);
 }
 
-static WRITE_HANDLER( m92_sound_reset_w )	/* Added sound reset line for IREM M92 */
+static WRITE8_HANDLER( m92_sound_reset_w )	/* Added sound reset line for IREM M92 */
 {
-  cpu_set_reset_line( 1, (data) ? CLEAR_LINE : ASSERT_LINE);
+  cpunum_set_input_line(1, INPUT_LINE_RESET, (data) ? CLEAR_LINE : ASSERT_LINE);
 }
 
 /*****************************************************************************/
 
-static MEMORY_READ_START( readmem )
-	{ 0x00000, 0x9ffff, MRA_ROM },
-	{ 0xa0000, 0xbffff, MRA_BANK1 },
-	{ 0xc0000, 0xcffff, MRA_BANK2 }, /* Mirror of rom:  Used by In The Hunt as protection */
-	{ 0xd0000, 0xdffff, m92_vram_r },
-	{ 0xe0000, 0xeffff, MRA_RAM },
-	{ 0xf8000, 0xf87ff, MRA_RAM },
-	{ 0xf8800, 0xf8fff, m92_paletteram_r },
-	{ 0xffff0, 0xfffff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x00000, 0x9ffff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x00000, 0xbffff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0xa0000, 0xbffff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0xc0000, 0xcffff) AM_READ(MRA8_BANK2) /* Mirror of rom:  Used by In The Hunt as protection */
+	AM_RANGE(0xd0000, 0xdffff) AM_READWRITE(m92_vram_r, m92_vram_w) AM_BASE(&m92_vram_data)
+	AM_RANGE(0xe0000, 0xeffff) AM_RAM AM_BASE(&m92_ram)	/* System ram */
+	AM_RANGE(0xf8000, 0xf87ff) AM_RAM AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xf8800, 0xf8fff) AM_READWRITE(m92_paletteram_r, m92_paletteram_w)
+	AM_RANGE(0xf9000, 0xf900f) AM_WRITE(m92_spritecontrol_w) AM_BASE(&m92_spritecontrol)
+	AM_RANGE(0xf9800, 0xf9801) AM_WRITE(m92_videocontrol_w)
+	AM_RANGE(0xffff0, 0xfffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x00000, 0xbffff, MWA_ROM },
-	{ 0xd0000, 0xdffff, m92_vram_w, &m92_vram_data },
-	{ 0xe0000, 0xeffff, MWA_RAM, &m92_ram }, /* System ram */
-	{ 0xf8000, 0xf87ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0xf8800, 0xf8fff, m92_paletteram_w },
-	{ 0xf9000, 0xf900f, m92_spritecontrol_w, &m92_spritecontrol },
-	{ 0xf9800, 0xf9801, m92_videocontrol_w },
-	{ 0xffff0, 0xfffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( lethalth_map, ADDRESS_SPACE_PROGRAM, 8 ) /* Same as above but with different VRAM addressing PAL */
+	AM_RANGE(0x00000, 0x7ffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x80000, 0x8ffff) AM_READWRITE(m92_vram_r, m92_vram_w) AM_BASE(&m92_vram_data)
+	AM_RANGE(0xe0000, 0xeffff) AM_RAM AM_BASE(&m92_ram)	/* System ram */
+	AM_RANGE(0xf8000, 0xf87ff) AM_RAM AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xf8800, 0xf8fff) AM_READWRITE(paletteram_r, m92_paletteram_w)
+	AM_RANGE(0xf9000, 0xf900f) AM_WRITE(m92_spritecontrol_w) AM_BASE(&m92_spritecontrol)
+	AM_RANGE(0xf9800, 0xf9801) AM_WRITE(m92_videocontrol_w)
+	AM_RANGE(0xffff0, 0xfffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( lethalth_readmem ) /* Same as above but with different VRAM addressing PAL */
-	{ 0x00000, 0x7ffff, MRA_ROM },
-	{ 0x80000, 0x8ffff, m92_vram_r },
-	{ 0xe0000, 0xeffff, MRA_RAM },
-	{ 0xf8000, 0xf87ff, MRA_RAM },
-	{ 0xf8800, 0xf8fff, paletteram_r },
-	{ 0xffff0, 0xfffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( lethalth_writemem )
-	{ 0x00000, 0x7ffff, MWA_ROM },
-	{ 0x80000, 0x8ffff, m92_vram_w, &m92_vram_data },
-	{ 0xe0000, 0xeffff, MWA_RAM, &m92_ram }, /* System ram */
-	{ 0xf8000, 0xf87ff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0xf8800, 0xf8fff, m92_paletteram_w },
-	{ 0xf9000, 0xf900f, m92_spritecontrol_w, &m92_spritecontrol },
-	{ 0xf9800, 0xf9801, m92_videocontrol_w },
-	{ 0xffff0, 0xfffff, MWA_ROM },
-MEMORY_END
-
-static PORT_READ_START( readport )
-	{ 0x00, 0x00, input_port_0_r }, /* Player 1 */
-	{ 0x01, 0x01, input_port_1_r }, /* Player 2 */
-	{ 0x02, 0x02, m92_port_4_r },   /* Coins & VBL */
-	{ 0x03, 0x03, input_port_7_r }, /* Dip 3 */
-	{ 0x04, 0x04, input_port_6_r }, /* Dip 2 */
-	{ 0x05, 0x05, input_port_5_r }, /* Dip 1 */
-	{ 0x06, 0x06, input_port_2_r }, /* Player 3 */
-	{ 0x07, 0x07, input_port_3_r },	/* Player 4 */
-	{ 0x08, 0x09, m92_sound_status_r },	/* answer from sound CPU */
-PORT_END
-
-static PORT_WRITE_START( writeport )
-	{ 0x00, 0x01, m92_soundlatch_w },
-	{ 0x02, 0x03, m92_coincounter_w },
-	{ 0x20, 0x21, m92_bankswitch_w },
-	{ 0x40, 0x43, MWA_NOP }, /* Interrupt controller, only written to at bootup */
-	{ 0x80, 0x87, m92_pf1_control_w },
-	{ 0x88, 0x8f, m92_pf2_control_w },
-	{ 0x90, 0x97, m92_pf3_control_w },
-	{ 0x98, 0x9f, m92_master_control_w },
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x00, 0x00) AM_READ(input_port_0_r) /* Player 1 */
+	AM_RANGE(0x00, 0x01) AM_WRITE(m92_soundlatch_w)
+	AM_RANGE(0x01, 0x01) AM_READ(input_port_1_r) /* Player 2 */
+	AM_RANGE(0x02, 0x02) AM_READ(m92_port_4_r)   /* Coins & VBL */
+	AM_RANGE(0x02, 0x03) AM_WRITE(m92_coincounter_w)
+	AM_RANGE(0x03, 0x03) AM_READ(input_port_7_r) /* Dip 3 */
+	AM_RANGE(0x04, 0x04) AM_READ(input_port_6_r) /* Dip 2 */
+	AM_RANGE(0x05, 0x05) AM_READ(input_port_5_r) /* Dip 1 */
+	AM_RANGE(0x06, 0x06) AM_READ(input_port_2_r) /* Player 3 */
+	AM_RANGE(0x07, 0x07) AM_READ(input_port_3_r)	/* Player 4 */
+	AM_RANGE(0x08, 0x09) AM_READ(m92_sound_status_r)	/* answer from sound CPU */
+	AM_RANGE(0x20, 0x21) AM_WRITE(m92_bankswitch_w)
+	AM_RANGE(0x40, 0x43) AM_WRITE(MWA8_NOP) /* Interrupt controller, only written to at bootup */
+	AM_RANGE(0x80, 0x87) AM_WRITE(m92_pf1_control_w)
+	AM_RANGE(0x88, 0x8f) AM_WRITE(m92_pf2_control_w)
+	AM_RANGE(0x90, 0x97) AM_WRITE(m92_pf3_control_w)
+	AM_RANGE(0x98, 0x9f) AM_WRITE(m92_master_control_w)
 /*	{ 0xc0, 0xc1, m92_sound_reset_w }, */ /* causes breakage with certain games */
-PORT_END
+ADDRESS_MAP_END
 
-static PORT_WRITE_START( psoldier_writeport )
-	{ 0x00, 0x01, m92_soundlatch_w },
-	{ 0x02, 0x03, m92_coincounter_w },
-	{ 0x20, 0x21, m92_bankswitch_w },
-	{ 0x40, 0x43, MWA_NOP }, /* Interrupt controller, only written to at bootup */
-	{ 0x80, 0x87, m92_pf1_control_w },
-	{ 0x88, 0x8f, m92_pf2_control_w },
-	{ 0x90, 0x97, m92_pf3_control_w },
-	{ 0x98, 0x9f, m92_master_control_w },
-	{ 0xc0, 0xc1, m92_sound_reset_w },
-PORT_END
+static ADDRESS_MAP_START( psoldier_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x00, 0x00) AM_READ(input_port_0_r) /* Player 1 */
+	AM_RANGE(0x00, 0x01) AM_WRITE(m92_soundlatch_w)
+	AM_RANGE(0x01, 0x01) AM_READ(input_port_1_r) /* Player 2 */
+	AM_RANGE(0x02, 0x02) AM_READ(m92_port_4_r)   /* Coins & VBL */
+	AM_RANGE(0x02, 0x03) AM_WRITE(m92_coincounter_w)
+	AM_RANGE(0x03, 0x03) AM_READ(input_port_7_r) /* Dip 3 */
+	AM_RANGE(0x04, 0x04) AM_READ(input_port_6_r) /* Dip 2 */
+	AM_RANGE(0x05, 0x05) AM_READ(input_port_5_r) /* Dip 1 */
+	AM_RANGE(0x06, 0x06) AM_READ(input_port_2_r) /* Player 3 */
+	AM_RANGE(0x07, 0x07) AM_READ(input_port_3_r)	/* Player 4 */
+	AM_RANGE(0x08, 0x09) AM_READ(m92_sound_status_r)	/* answer from sound CPU */
+	AM_RANGE(0x20, 0x21) AM_WRITE(m92_bankswitch_w)
+	AM_RANGE(0x40, 0x43) AM_WRITE(MWA8_NOP) /* Interrupt controller, only written to at bootup */
+	AM_RANGE(0x80, 0x87) AM_WRITE(m92_pf1_control_w)
+	AM_RANGE(0x88, 0x8f) AM_WRITE(m92_pf2_control_w)
+	AM_RANGE(0x90, 0x97) AM_WRITE(m92_pf3_control_w)
+	AM_RANGE(0x98, 0x9f) AM_WRITE(m92_master_control_w)
+	AM_RANGE(0xc0, 0xc1) AM_WRITE(m92_sound_reset_w)
+ADDRESS_MAP_END
 
 /******************************************************************************/
 
-static MEMORY_READ_START( sound_readmem )
-	{ 0x00000, 0x1ffff, MRA_ROM },
-	{ 0xa0000, 0xa3fff, MRA_RAM },
-	{ 0xa8000, 0xa803f, IremGA20_r },
-	{ 0xa8042, 0xa8043, YM2151_status_port_0_r },
-	{ 0xa8044, 0xa8045, m92_soundlatch_r },
-	{ 0xffff0, 0xfffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x00000, 0x1ffff, MWA_ROM },
-	{ 0x9ff00, 0x9ffff, MWA_NOP }, /* Irq controller? */
-	{ 0xa0000, 0xa3fff, MWA_RAM, &m92_snd_ram },
-	{ 0xa8000, 0xa803f, IremGA20_w },
-	{ 0xa8040, 0xa8041, YM2151_register_port_0_w },
-	{ 0xa8042, 0xa8043, YM2151_data_port_0_w },
-	{ 0xa8044, 0xa8045, m92_sound_irq_ack_w },
-	{ 0xa8046, 0xa8047, m92_sound_status_w },
-	{ 0xffff0, 0xfffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x00000, 0x1ffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x9ff00, 0x9ffff) AM_WRITE(MWA8_NOP) /* Irq controller? */
+	AM_RANGE(0xa0000, 0xa3fff) AM_RAM AM_BASE(&m92_snd_ram)
+	AM_RANGE(0xa8000, 0xa803f) AM_READWRITE(IremGA20_r, IremGA20_w)
+	AM_RANGE(0xa8040, 0xa8041) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0xa8042, 0xa8043) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0xa8044, 0xa8045) AM_READWRITE(m92_soundlatch_r, m92_sound_irq_ack_w)
+	AM_RANGE(0xa8046, 0xa8047) AM_WRITE(m92_sound_status_w)
+	AM_RANGE(0xffff0, 0xfffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
 /******************************************************************************/
 
@@ -1163,7 +1139,7 @@ static INTERRUPT_GEN( m92_interrupt )
 	if (osd_skip_this_frame()==0)
 		m92_vh_raster_partial_refresh(Machine->scrbitmap,0,249);
 
-	cpu_set_irq_line_and_vector(0, 0, HOLD_LINE, M92_IRQ_0); /* VBL */
+	cpunum_set_input_line_and_vector(0, 0, HOLD_LINE, M92_IRQ_0); /* VBL */
 }
 
 static INTERRUPT_GEN( m92_raster_interrupt )
@@ -1176,7 +1152,7 @@ static INTERRUPT_GEN( m92_raster_interrupt )
 		if (osd_skip_this_frame()==0)
 			m92_vh_raster_partial_refresh(Machine->scrbitmap,last_line,line+1);
 		last_line=line+1;
-		cpu_set_irq_line_and_vector(0, 0, HOLD_LINE, M92_IRQ_2);
+		cpunum_set_input_line_and_vector(0, 0, HOLD_LINE, M92_IRQ_2);
 	}
 
 	/* Redraw screen, then set vblank and trigger the VBL interrupt */
@@ -1184,7 +1160,7 @@ static INTERRUPT_GEN( m92_raster_interrupt )
 		if (osd_skip_this_frame()==0)
 			m92_vh_raster_partial_refresh(Machine->scrbitmap,last_line,249);
 		last_line=249;
-		cpu_set_irq_line_and_vector(0, 0, HOLD_LINE, M92_IRQ_0);
+		cpunum_set_input_line_and_vector(0, 0, HOLD_LINE, M92_IRQ_0);
 	}
 
 	/* End of vblank */
@@ -1195,19 +1171,19 @@ static INTERRUPT_GEN( m92_raster_interrupt )
 
 void m92_sprite_interrupt(void)
 {
-	cpu_set_irq_line_and_vector(0,0,HOLD_LINE,M92_IRQ_1);
+	cpunum_set_input_line_and_vector(0,0,HOLD_LINE,M92_IRQ_1);
 }
 
 static MACHINE_DRIVER_START( raster )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(V33,18000000/2)	/* NEC V33, 18 MHz clock */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(m92_raster_interrupt,M92_SCANLINES) /* First visible line 8? */
 
 	MDRV_CPU_ADD(V30, 14318180/2)	/* 14.31818 MHz */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -1232,13 +1208,13 @@ static MACHINE_DRIVER_START( nonraster )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(V33, 18000000/2)	 /* NEC V33, 18 MHz clock */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(m92_interrupt,1)
 
 	MDRV_CPU_ADD(V30, 14318180/2)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 14.31818 MHz */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -1263,13 +1239,13 @@ static MACHINE_DRIVER_START( lethalth )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(V33, 18000000/2)	/* NEC V33, 18 MHz clock */
-	MDRV_CPU_MEMORY(lethalth_readmem,lethalth_writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(lethalth_map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(m92_interrupt,1)
 
 	MDRV_CPU_ADD(V30, 14318180/2)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 14.31818 MHz */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -1294,13 +1270,13 @@ static MACHINE_DRIVER_START( psoldier )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(V33, 18000000/2)		/* NEC V33, 18 MHz clock */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,psoldier_writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(psoldier_portmap, 0)
 	MDRV_CPU_VBLANK_INT(m92_interrupt,1)
 
 	MDRV_CPU_ADD(V30, 14318180/2)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 14.31818 MHz */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -2128,7 +2104,7 @@ ROM_END
 
 /***************************************************************************/
 
-static READ_HANDLER( lethalth_cycle_r )
+static READ8_HANDLER( lethalth_cycle_r )
 {
 	if (activecpu_get_pc()==0x1f4 && m92_ram[0x1e]==2 && offset==0)
 		cpu_spinuntil_int();
@@ -2136,7 +2112,7 @@ static READ_HANDLER( lethalth_cycle_r )
 	return m92_ram[0x1e + offset];
 }
 
-static READ_HANDLER( hook_cycle_r )
+static READ8_HANDLER( hook_cycle_r )
 {
 	if (activecpu_get_pc()==0x55ba && m92_ram[0x12]==0 && m92_ram[0x13]==0 && offset==0)
 		cpu_spinuntil_int();
@@ -2144,7 +2120,7 @@ static READ_HANDLER( hook_cycle_r )
 	return m92_ram[0x12 + offset];
 }
 
-static READ_HANDLER( bmaster_cycle_r )
+static READ8_HANDLER( bmaster_cycle_r )
 {
 	int d=activecpu_geticount();
 
@@ -2164,7 +2140,7 @@ static READ_HANDLER( bmaster_cycle_r )
 	return m92_ram[0x6fde + offset];
 }
 
-static READ_HANDLER( psoldier_cycle_r )
+static READ8_HANDLER( psoldier_cycle_r )
 {
 	int a=m92_ram[0]+(m92_ram[1]<<8);
 	int b=m92_ram[0x1aec]+(m92_ram[0x1aed]<<8);
@@ -2176,7 +2152,7 @@ static READ_HANDLER( psoldier_cycle_r )
 	return m92_ram[0x1aec + offset];
 }
 
-static READ_HANDLER( ssoldier_cycle_r )
+static READ8_HANDLER( ssoldier_cycle_r )
 {
 	int a=m92_ram[0]+(m92_ram[1]<<8);
 	int b=m92_ram[0x1aec]+(m92_ram[0x1aed]<<8);
@@ -2188,7 +2164,7 @@ static READ_HANDLER( ssoldier_cycle_r )
 	return m92_ram[0x1aec + offset];
 }
 
-static READ_HANDLER( psoldier_snd_cycle_r )
+static READ8_HANDLER( psoldier_snd_cycle_r )
 {
 	int a=m92_snd_ram[0xc34];
 /*logerror("%08x: %d %d\n",activecpu_get_pc(),a,offset);*/
@@ -2199,7 +2175,7 @@ static READ_HANDLER( psoldier_snd_cycle_r )
 	return m92_snd_ram[0xc34 + offset];
 }
 
-static READ_HANDLER( inthunt_cycle_r )
+static READ8_HANDLER( inthunt_cycle_r )
 {
 	int d=activecpu_geticount();
 	int line = 256 - cpu_getiloops();
@@ -2222,7 +2198,7 @@ static READ_HANDLER( inthunt_cycle_r )
 	return m92_ram[0x25e + offset];
 }
 
-static READ_HANDLER( kaiteids_cycle_r ) /* by bkc */
+static READ8_HANDLER( kaiteids_cycle_r ) /* by bkc */
 {
 	int d=activecpu_geticount();
 	int line = 256 - cpu_getiloops();
@@ -2246,7 +2222,7 @@ static READ_HANDLER( kaiteids_cycle_r ) /* by bkc */
 	return m92_ram[0x25e + offset];
 }
 
-static READ_HANDLER( uccops_cycle_r )
+static READ8_HANDLER( uccops_cycle_r )
 {
 	int a=m92_ram[0x3f28]+(m92_ram[0x3f29]<<8);
 	int b=m92_ram[0x3a00]+(m92_ram[0x3a01]<<8);
@@ -2269,7 +2245,7 @@ static READ_HANDLER( uccops_cycle_r )
 }
 
 
-static READ_HANDLER( uccopsj_cycle_r )
+static READ8_HANDLER( uccopsj_cycle_r )
 {
 	int a=m92_ram[0x3f18]+(m92_ram[0x3f19]<<8);
 	int b=m92_ram[0x3a00]+(m92_ram[0x3a01]<<8);
@@ -2292,7 +2268,7 @@ static READ_HANDLER( uccopsj_cycle_r )
 	
 }
 
-static READ_HANDLER( rtypeleo_cycle_r )
+static READ8_HANDLER( rtypeleo_cycle_r )
 {
 	if (activecpu_get_pc()==0x30791 && offset==0 && m92_ram[0x32]==2 && m92_ram[0x33]==0)
 		cpu_spinuntil_int();
@@ -2300,7 +2276,7 @@ static READ_HANDLER( rtypeleo_cycle_r )
 	return m92_ram[0x32 + offset];
 }
 
-static READ_HANDLER( rtypelej_cycle_r )
+static READ8_HANDLER( rtypelej_cycle_r )
 {
 	if (activecpu_get_pc()==0x307a3 && offset==0 && m92_ram[0x32]==2 && m92_ram[0x33]==0)
 		cpu_spinuntil_int();
@@ -2308,7 +2284,7 @@ static READ_HANDLER( rtypelej_cycle_r )
 	return m92_ram[0x32 + offset];
 }
 
-static READ_HANDLER( gunforce_cycle_r )
+static READ8_HANDLER( gunforce_cycle_r )
 {
 	int a=m92_ram[0x6542]+(m92_ram[0x6543]<<8);
 	int b=m92_ram[0x61d0]+(m92_ram[0x61d1]<<8);
@@ -2329,7 +2305,7 @@ static READ_HANDLER( gunforce_cycle_r )
 	return m92_ram[0x61d0 + offset];
 }
 
-static READ_HANDLER( dsccr94j_cycle_r )
+static READ8_HANDLER( dsccr94j_cycle_r )
 {
 	int a=m92_ram[0x965a]+(m92_ram[0x965b]<<8);
 	int d=activecpu_geticount();
@@ -2346,7 +2322,7 @@ static READ_HANDLER( dsccr94j_cycle_r )
 	return m92_ram[0x8636 + offset];
 }
 
-static READ_HANDLER( gunforc2_cycle_r )
+static READ8_HANDLER( gunforc2_cycle_r )
 {
 	int a=m92_ram[0x9fa0]+(m92_ram[0x9fa1]<<8);
 	int b=m92_ram[0x9fa2]+(m92_ram[0x9fa3]<<8);
@@ -2365,7 +2341,7 @@ static READ_HANDLER( gunforc2_cycle_r )
 	return m92_ram[0x9fa0 + offset];
 }
 
-static READ_HANDLER( gunforc2_snd_cycle_r )
+static READ8_HANDLER( gunforc2_snd_cycle_r )
 {
 	int a=m92_snd_ram[0xc31];
 
@@ -2383,12 +2359,17 @@ static void m92_startup(void)
 	unsigned char *RAM = memory_region(REGION_CPU1);
 
 	memcpy(RAM+0xffff0,RAM+0x7fff0,0x10); /* Start vector */
-	bankaddress = 0xa0000; /* Initial bank */
-	set_m92_bank();
+	if (m92_hasbanks)
+	{
+		memory_configure_bank(1, 0, 8, &RAM[0x100000], 0x10000);
+		memory_configure_bank(1, 8, 1, &RAM[0xa0000], 0);
+		memory_set_bank(1, 8); /* Initial bank */
+	}
 
 	/* Mirror used by In The Hunt for protection */
 	memcpy(RAM+0xc0000,RAM+0x00000,0x10000);
-	cpu_setbank(2,&RAM[0xc0000]);
+	if (m92_hasbanks)
+		memory_set_bankptr(2,&RAM[0xc0000]);
 
 	RAM = memory_region(REGION_CPU2);
 	memcpy(RAM+0xffff0,RAM+0x1fff0,0x10); /* Sound cpu Start vector */
@@ -2399,96 +2380,95 @@ static void m92_startup(void)
 	m92_sprite_buffer_busy=0x80;
 }
 
-static void init_m92(const unsigned char *decryption_table)
+static void init_m92(const unsigned char *decryption_table, int hasbanks)
 {
+	m92_hasbanks = hasbanks;
 	m92_startup();
 	setvector_callback(VECTOR_INIT);
 	irem_cpu_decrypt(1,decryption_table);
 
 	state_save_register_int  ("main", 0, "irqvector",    &irqvector);
 	state_save_register_int  ("main", 0, "sound_status", &sound_status);
-	state_save_register_int("main", 0, "bankaddress", &bankaddress);
-	state_save_register_func_postload(set_m92_bank);
 }
 
 static DRIVER_INIT( bmaster )
 {
-	install_mem_read_handler(0, 0xe6fde, 0xe6fdf, bmaster_cycle_r);
-	init_m92(bomberman_decryption_table);
+	memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM, 0xe6fde, 0xe6fdf, 0, 0, bmaster_cycle_r);
+	init_m92(bomberman_decryption_table, 1);
 }
 
 static DRIVER_INIT( gunforce )
 {
-	install_mem_read_handler(0, 0xe61d0, 0xe61d1, gunforce_cycle_r);
-	init_m92(gunforce_decryption_table);
+	memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM, 0xe61d0, 0xe61d1, 0, 0, gunforce_cycle_r);
+	init_m92(gunforce_decryption_table, 1);
 }
 
 static DRIVER_INIT( hook )
 {
-	install_mem_read_handler(0, 0xe0012, 0xe0013, hook_cycle_r);
-	init_m92(hook_decryption_table);
+	memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM, 0xe0012, 0xe0013, 0, 0, hook_cycle_r);
+	init_m92(hook_decryption_table, 1);
 }
 
 static DRIVER_INIT( mysticri )
 {
-	init_m92(mysticri_decryption_table);
+	init_m92(mysticri_decryption_table, 1);
 }
 
 static DRIVER_INIT( uccops )
 {
-	install_mem_read_handler(0, 0xe3a02, 0xe3a03, uccops_cycle_r);
-	init_m92(dynablaster_decryption_table);
+	memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM, 0xe3a02, 0xe3a03, 0, 0, uccops_cycle_r);
+	init_m92(dynablaster_decryption_table, 1);
 }
 
 static DRIVER_INIT( uccopsj )
 {
-	install_mem_read_handler(0, 0xe3a02, 0xe3a03, uccopsj_cycle_r);
-	init_m92(dynablaster_decryption_table);
+	memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM, 0xe3a02, 0xe3a03, 0, 0, uccopsj_cycle_r);
+	init_m92(dynablaster_decryption_table, 1);
 }
 
 static DRIVER_INIT( rtypeleo )
 {
-	install_mem_read_handler(0, 0xe0032, 0xe0033, rtypeleo_cycle_r);
-	init_m92(rtypeleo_decryption_table);
+	memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM, 0xe0032, 0xe0033, 0, 0, rtypeleo_cycle_r);
+	init_m92(rtypeleo_decryption_table, 1);
 	m92_irq_vectorbase=0x20;
 	m92_game_kludge=3;
 }
 
 static DRIVER_INIT( rtypelej )
 {
-	install_mem_read_handler(0, 0xe0032, 0xe0033, rtypelej_cycle_r);
-	init_m92(rtypeleo_decryption_table);
+	memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM, 0xe0032, 0xe0033, 0, 0, rtypelej_cycle_r);
+	init_m92(rtypeleo_decryption_table, 1);
 	m92_irq_vectorbase=0x20;
 	m92_game_kludge=3;
 }
 
 static DRIVER_INIT( majtitl2 )
 {
-	init_m92(majtitl2_decryption_table);
+	init_m92(majtitl2_decryption_table, 1);
 
 	/* This game has an eprom on the game board */
-	install_mem_read_handler(0, 0xf0000, 0xf3fff, m92_eeprom_r);
-	install_mem_write_handler(0, 0xf0000, 0xf3fff, m92_eeprom_w);
+	memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM, 0xf0000, 0xf3fff, 0, 0, m92_eeprom_r);
+	memory_install_write8_handler(0, ADDRESS_SPACE_PROGRAM, 0xf0000, 0xf3fff, 0, 0, m92_eeprom_w);
 
 	m92_game_kludge=2;
 }
 
 static DRIVER_INIT( inthunt )
 {
-	install_mem_read_handler(0, 0xe025e, 0xe025f, inthunt_cycle_r);
-	init_m92(inthunt_decryption_table);
+	memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM, 0xe025e, 0xe025f, 0, 0, inthunt_cycle_r);
+	init_m92(inthunt_decryption_table, 1);
 }
 
 static DRIVER_INIT( kaiteids )
 {
-	install_mem_read_handler(0, 0xe025e, 0xe025f, kaiteids_cycle_r);
-	init_m92(inthunt_decryption_table);
+	memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM, 0xe025e, 0xe025f, 0, 0, kaiteids_cycle_r);
+	init_m92(inthunt_decryption_table, 1);
 }
 
 static DRIVER_INIT( lethalth )
 {
-	install_mem_read_handler(0, 0xe001e, 0xe001f, lethalth_cycle_r);
-	init_m92(lethalth_decryption_table);
+	memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM, 0xe001e, 0xe001f, 0, 0, lethalth_cycle_r);
+	init_m92(lethalth_decryption_table, 0);
 	m92_irq_vectorbase=0x20;
 
 	/* This game sets the raster IRQ position, but the interrupt routine
@@ -2501,17 +2481,17 @@ static DRIVER_INIT( nbbatman )
 {
 	unsigned char *RAM = memory_region(REGION_CPU1);
 
-	init_m92(leagueman_decryption_table);
+	init_m92(leagueman_decryption_table, 1);
 
 	memcpy(RAM+0x80000,RAM+0x100000,0x20000);
 }
 
 static DRIVER_INIT( ssoldier )
 {
- install_mem_read_handler(0, 0xe1aec, 0xe1aed, ssoldier_cycle_r);
- install_mem_read_handler(1, 0xa0c34, 0xa0c35, psoldier_snd_cycle_r);
+ memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM, 0xe1aec, 0xe1aed, 0, 0, ssoldier_cycle_r);
+ memory_install_read8_handler(1, ADDRESS_SPACE_PROGRAM, 0xa0c34, 0xa0c35, 0, 0, psoldier_snd_cycle_r);
 
- init_m92(psoldier_decryption_table);
+ init_m92(psoldier_decryption_table, 1);
  m92_irq_vectorbase=0x20;
  /* main CPU expects an answer even before writing the first command */
  sound_status = 0x80;
@@ -2519,10 +2499,10 @@ static DRIVER_INIT( ssoldier )
 
 static DRIVER_INIT( psoldier )
 {
-	install_mem_read_handler(0, 0xe1aec, 0xe1aed, psoldier_cycle_r);
-	install_mem_read_handler(1, 0xa0c34, 0xa0c35, psoldier_snd_cycle_r);
+	memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM, 0xe1aec, 0xe1aed, 0, 0, psoldier_cycle_r);
+	memory_install_read8_handler(1, ADDRESS_SPACE_PROGRAM, 0xa0c34, 0xa0c35, 0, 0, psoldier_snd_cycle_r);
 
-	init_m92(psoldier_decryption_table);
+	init_m92(psoldier_decryption_table, 1);
 	m92_irq_vectorbase=0x20;
 	/* main CPU expects an answer even before writing the first command */
 	sound_status = 0x80;
@@ -2530,18 +2510,18 @@ static DRIVER_INIT( psoldier )
 
 static DRIVER_INIT( dsccr94j )
 {
-	install_mem_read_handler(0, 0xe8636, 0xe8637, dsccr94j_cycle_r);
-	init_m92(dsoccr94_decryption_table);
+	memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM, 0xe8636, 0xe8637, 0, 0, dsccr94j_cycle_r);
+	init_m92(dsoccr94_decryption_table, 1);
 }
 
 static DRIVER_INIT( gunforc2 )
 {
 	unsigned char *RAM = memory_region(REGION_CPU1);
-	init_m92(lethalth_decryption_table);
+	init_m92(lethalth_decryption_table, 1);
 	memcpy(RAM+0x80000,RAM+0x100000,0x20000);
 
-	install_mem_read_handler(0, 0xe9fa0, 0xe9fa1, gunforc2_cycle_r);
-	install_mem_read_handler(1, 0xa0c30, 0xa0c31, gunforc2_snd_cycle_r);
+	memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM, 0xe9fa0, 0xe9fa1, 0, 0, gunforc2_cycle_r);
+	memory_install_read8_handler(1, ADDRESS_SPACE_PROGRAM, 0xa0c30, 0xa0c31, 0, 0, gunforc2_snd_cycle_r);
 }
 
 /***************************************************************************/

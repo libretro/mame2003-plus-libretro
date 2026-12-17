@@ -25,18 +25,7 @@ struct mb86233_config
 
 extern int mb86233_icount;
 
-extern void mb86233_init(void);
-extern void mb86233_reset(void *param);
-extern void mb86233_exit(void);
-extern int mb86233_execute(int cycles);
-extern unsigned mb86233_get_context(void *dst);
-extern void mb86233_set_context(void *src);
-extern unsigned mb86233_get_reg(int regnum);
-extern void mb86233_set_reg(int regnum, unsigned val);
-extern void mb86233_set_irq_line(int irqline, int state);
-extern void mb86233_set_irq_callback(int (*callback)(int irqline));
-extern const char *mb86233_info(void *context, int regnum);
-extern unsigned mb86233_dasm(char *buffer, unsigned pc);
+void mb86233_get_info(UINT32 state, union cpuinfo *info);
 
 /* a memory callback that cannot complete now (FIFO empty or full):
    the instruction is repeated */

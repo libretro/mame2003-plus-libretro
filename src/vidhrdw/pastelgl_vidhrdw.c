@@ -7,6 +7,7 @@
 ******************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "nb1413m3.h"
 
@@ -20,6 +21,7 @@ static int pastelgl_gfxflag;
 static int pastelgl_flipscreen;
 static int pastelgl_flipx, pastelgl_flipy;
 static int pastelgl_screen_refresh;
+static int pastelgl_flipscreen_old = -1;
 static int pastelgl_palbank;
 
 static struct mame_bitmap *pastelgl_tmpbitmap;
@@ -107,7 +109,6 @@ void pastelgl_drawy_w(int data)
 
 void pastelgl_dispflag_w(int data)
 {
-	static int pastelgl_flipscreen_old = -1;
 
 	pastelgl_gfxflag = data;
 
@@ -279,6 +280,34 @@ void pastelgl_gfxdraw(void)
 	nb1413m3_busyflag = (nb1413m3_busyctr > 7000) ? 0 : 1;
 }
 
+
+static void pastelgl_video_postload(void)
+{
+	pastelgl_screen_refresh = 1;
+}
+
+static void pastelgl_register_state(void)
+{
+	state_save_register_int("pastelgl", 0, "pastelgl_drawx", &pastelgl_drawx);
+	state_save_register_int("pastelgl", 0, "pastelgl_drawy", &pastelgl_drawy);
+	state_save_register_int("pastelgl", 0, "pastelgl_sizex", &pastelgl_sizex);
+	state_save_register_int("pastelgl", 0, "pastelgl_sizey", &pastelgl_sizey);
+	state_save_register_int("pastelgl", 0, "pastelgl_radrx", &pastelgl_radrx);
+	state_save_register_int("pastelgl", 0, "pastelgl_radry", &pastelgl_radry);
+	state_save_register_int("pastelgl", 0, "pastelgl_gfxrom", &pastelgl_gfxrom);
+	state_save_register_int("pastelgl", 0, "pastelgl_dispflag", &pastelgl_dispflag);
+	state_save_register_int("pastelgl", 0, "pastelgl_gfxflag", &pastelgl_gfxflag);
+	state_save_register_int("pastelgl", 0, "pastelgl_flipscreen", &pastelgl_flipscreen);
+	state_save_register_int("pastelgl", 0, "pastelgl_flipx", &pastelgl_flipx);
+	state_save_register_int("pastelgl", 0, "pastelgl_flipy", &pastelgl_flipy);
+	state_save_register_int("pastelgl", 0, "pastelgl_palbank", &pastelgl_palbank);
+	state_save_register_int("pastelgl", 0, "pastelgl_flipscreen_old", &pastelgl_flipscreen_old);
+	state_save_register_UINT8("pastelgl", 0, "pastelgl_videoram", pastelgl_videoram, Machine->drv->screen_width * Machine->drv->screen_height);
+	state_save_register_UINT8("pastelgl", 0, "pastelgl_paltbl", pastelgl_paltbl, 0x10);
+	nb1413m3_register_state();
+	state_save_register_func_postload(pastelgl_video_postload);
+}
+
 /******************************************************************************
 
 
@@ -289,6 +318,7 @@ VIDEO_START( pastelgl )
 	if ((pastelgl_videoram = auto_malloc(Machine->drv->screen_width * Machine->drv->screen_height * sizeof(char))) == 0) return 1;
 	if ((pastelgl_paltbl = auto_malloc(0x10 * sizeof(char))) == 0) return 1;
 	memset(pastelgl_videoram, 0x00, (Machine->drv->screen_width * Machine->drv->screen_height * sizeof(char)));
+	pastelgl_register_state();
 	return 0;
 }
 

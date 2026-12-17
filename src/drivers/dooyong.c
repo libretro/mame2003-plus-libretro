@@ -49,11 +49,11 @@ extern unsigned char *lastday_bgscroll,*lastday_fgscroll,*bluehawk_fg2scroll;
 extern data16_t *rshark_scroll1,*rshark_scroll2,*rshark_scroll3,*rshark_scroll4;
 extern data8_t *paletteram_flytiger;
 
-WRITE_HANDLER( lastday_ctrl_w );
-WRITE_HANDLER( pollux_ctrl_w );
-WRITE_HANDLER( primella_ctrl_w );
-WRITE_HANDLER( paletteram_flytiger_w );
-WRITE_HANDLER( flytiger_ctrl_w );
+WRITE8_HANDLER( lastday_ctrl_w );
+WRITE8_HANDLER( pollux_ctrl_w );
+WRITE8_HANDLER( primella_ctrl_w );
+WRITE8_HANDLER( paletteram_flytiger_w );
+WRITE8_HANDLER( flytiger_ctrl_w );
 WRITE16_HANDLER( rshark_ctrl_w );
 VIDEO_UPDATE( lastday );
 VIDEO_UPDATE( gulfstrm );
@@ -67,256 +67,193 @@ VIDEO_EOF( rshark );
 
 
 
-static WRITE_HANDLER( lastday_bankswitch_w )
+static WRITE8_HANDLER( lastday_bankswitch_w )
 {
- 	int bankaddress;
-	unsigned char *RAM = memory_region(REGION_CPU1);
-
-	bankaddress = 0x10000 + (data & 0x07) * 0x4000;
-	cpu_setbank(1,&RAM[bankaddress]);
+	memory_set_bank(1, data & 0x07);
 
 if (data & 0xf8) usrintf_showmessage("bankswitch %02x",data);
 }
 
-static WRITE_HANDLER( flip_screen_w )
+static WRITE8_HANDLER( flip_screen_w )
 {
 	flip_screen_set(data);
 }
 
 
 
-static MEMORY_READ_START( lastday_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xc010, 0xc010, input_port_0_r },
-	{ 0xc011, 0xc011, input_port_1_r },
-	{ 0xc012, 0xc012, input_port_2_r },
-	{ 0xc013, 0xc013, input_port_3_r },	/* DSWA */
-	{ 0xc014, 0xc014, input_port_4_r },	/* DSWB */
-	{ 0xc800, 0xffff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( lastday_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0xc000, 0xc004) AM_WRITE(MWA8_RAM) AM_BASE(&lastday_bgscroll)
+	AM_RANGE(0xc008, 0xc00c) AM_WRITE(MWA8_RAM) AM_BASE(&lastday_fgscroll)
+	AM_RANGE(0xc010, 0xc010) AM_READWRITE(input_port_0_r, lastday_ctrl_w)	/* coin counter, flip screen */
+	AM_RANGE(0xc011, 0xc011) AM_READWRITE(input_port_1_r, lastday_bankswitch_w)
+	AM_RANGE(0xc012, 0xc012) AM_READWRITE(input_port_2_r, soundlatch_w)
+	AM_RANGE(0xc013, 0xc013) AM_READ(input_port_3_r)	/* DSWA */
+	AM_RANGE(0xc014, 0xc014) AM_READ(input_port_4_r)	/* DSWB */
+	AM_RANGE(0xc800, 0xffff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xc800, 0xcfff) AM_WRITE(paletteram_xxxxBBBBGGGGRRRR_w) AM_BASE(&paletteram)
+	AM_RANGE(0xd000, 0xdfff) AM_WRITE(MWA8_RAM) AM_BASE(&lastday_txvideoram)
+	AM_RANGE(0xe000, 0xefff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xf000, 0xffff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xc005, 0xc007) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xc00d, 0xc00f) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( lastday_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xc004, MWA_RAM, &lastday_bgscroll },
-	{ 0xc008, 0xc00c, MWA_RAM, &lastday_fgscroll },
-	{ 0xc010, 0xc010, lastday_ctrl_w },	/* coin counter, flip screen */
-	{ 0xc011, 0xc011, lastday_bankswitch_w },
-	{ 0xc012, 0xc012, soundlatch_w },
-	{ 0xc800, 0xcfff, paletteram_xxxxBBBBGGGGRRRR_w, &paletteram },
-	{ 0xd000, 0xdfff, MWA_RAM, &lastday_txvideoram },
-	{ 0xe000, 0xefff, MWA_RAM },
-	{ 0xf000, 0xffff, MWA_RAM, &spriteram, &spriteram_size },
-MEMORY_END
+static ADDRESS_MAP_START( pollux_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0xc000, 0xefff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xc000, 0xcfff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xd000, 0xdfff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xe000, 0xefff) AM_WRITE(MWA8_RAM) AM_BASE(&lastday_txvideoram)
+	AM_RANGE(0xf000, 0xf000) AM_READWRITE(input_port_0_r, lastday_bankswitch_w)
+	AM_RANGE(0xf001, 0xf001) AM_READ(input_port_1_r)
+	AM_RANGE(0xf002, 0xf002) AM_READ(input_port_2_r)
+	AM_RANGE(0xf003, 0xf003) AM_READ(input_port_3_r)
+	AM_RANGE(0xf004, 0xf004) AM_READ(input_port_4_r)
+	AM_RANGE(0xf008, 0xf008) AM_WRITE(pollux_ctrl_w)	/* coin counter, flip screen */
+	AM_RANGE(0xf010, 0xf010) AM_WRITE(soundlatch_w)
+	AM_RANGE(0xf018, 0xf01c) AM_WRITE(MWA8_RAM) AM_BASE(&lastday_bgscroll)
+	AM_RANGE(0xf020, 0xf024) AM_WRITE(MWA8_RAM) AM_BASE(&lastday_fgscroll)
+	AM_RANGE(0xf800, 0xffff) AM_READWRITE(MRA8_RAM, paletteram_xRRRRRGGGGGBBBBB_w) AM_BASE(&paletteram)
+	AM_RANGE(0xf005, 0xf7ff) AM_ROM
+	AM_RANGE(0xf01d, 0xf01f) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xf025, 0xf7ff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( pollux_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xc000, 0xefff, MRA_RAM },
-	{ 0xf000, 0xf000, input_port_0_r },
-	{ 0xf001, 0xf001, input_port_1_r },
-	{ 0xf002, 0xf002, input_port_2_r },
-	{ 0xf003, 0xf003, input_port_3_r },
-	{ 0xf004, 0xf004, input_port_4_r },
-	{ 0xf800, 0xffff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( bluehawk_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0xc000, 0xc000) AM_READWRITE(input_port_0_r, flip_screen_w)
+	AM_RANGE(0xc001, 0xc001) AM_READ(input_port_1_r)
+	AM_RANGE(0xc002, 0xc002) AM_READ(input_port_2_r)
+	AM_RANGE(0xc003, 0xc003) AM_READ(input_port_3_r)
+	AM_RANGE(0xc004, 0xc004) AM_READ(input_port_4_r)
+	AM_RANGE(0xc008, 0xc008) AM_WRITE(lastday_bankswitch_w)
+	AM_RANGE(0xc010, 0xc010) AM_WRITE(soundlatch_w)
+	AM_RANGE(0xc018, 0xc01c) AM_WRITE(MWA8_RAM) AM_BASE(&bluehawk_fg2scroll)
+	AM_RANGE(0xc040, 0xc044) AM_WRITE(MWA8_RAM) AM_BASE(&lastday_bgscroll)
+	AM_RANGE(0xc048, 0xc04c) AM_WRITE(MWA8_RAM) AM_BASE(&lastday_fgscroll)
+	AM_RANGE(0xc800, 0xffff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xc800, 0xcfff) AM_WRITE(paletteram_xRRRRRGGGGGBBBBB_w) AM_BASE(&paletteram)
+	AM_RANGE(0xd000, 0xdfff) AM_WRITE(MWA8_RAM) AM_BASE(&lastday_txvideoram)
+	AM_RANGE(0xe000, 0xefff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xf000, 0xffff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xc01d, 0xc03f) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xc045, 0xc047) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xc04d, 0xc7ff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( pollux_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xcfff, MWA_RAM },
-	{ 0xd000, 0xdfff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0xe000, 0xefff, MWA_RAM, &lastday_txvideoram },
-	{ 0xf000, 0xf000, lastday_bankswitch_w },
-	{ 0xf008, 0xf008, pollux_ctrl_w },	/* coin counter, flip screen */
-	{ 0xf010, 0xf010, soundlatch_w },
-	{ 0xf018, 0xf01c, MWA_RAM, &lastday_bgscroll },
-	{ 0xf020, 0xf024, MWA_RAM, &lastday_fgscroll },
-	{ 0xf800, 0xffff, paletteram_xRRRRRGGGGGBBBBB_w, &paletteram },
-MEMORY_END
+static ADDRESS_MAP_START( flytiger_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+    AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+    AM_RANGE(0xc000, 0xcfff) AM_RAM AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+    AM_RANGE(0xd000, 0xdfff) AM_RAM
+    AM_RANGE(0xe000, 0xe000) AM_READWRITE(input_port_2_r, lastday_bankswitch_w)
+	AM_RANGE(0xe002, 0xe002) AM_READ(input_port_3_r)
+	AM_RANGE(0xe004, 0xe004) AM_READ(input_port_4_r)
+	AM_RANGE(0xe006, 0xe006) AM_READ(input_port_0_r)
+	AM_RANGE(0xe008, 0xe008) AM_READ(input_port_1_r)
+	AM_RANGE(0xe010, 0xe010) AM_WRITE(flytiger_ctrl_w)	/* coin counter, flip screen */
+	AM_RANGE(0xe020, 0xe020) AM_WRITE(soundlatch_w)
+	AM_RANGE(0xe030, 0xe036) AM_WRITE(MWA8_RAM) AM_BASE(&lastday_bgscroll)
+	AM_RANGE(0xe040, 0xe046) AM_WRITE(MWA8_RAM) AM_BASE(&lastday_fgscroll)
+    AM_RANGE(0xe800, 0xefff) AM_READWRITE(MRA8_RAM, paletteram_flytiger_w) AM_BASE(&paletteram_flytiger)
+	AM_RANGE(0xf000, 0xf7ff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xf000, 0xffff) AM_WRITE(MWA8_RAM) AM_BASE(&lastday_txvideoram)
+	AM_RANGE(0xf800, 0xffff) AM_READ(MRA8_RAM)
+    AM_RANGE(0xe037, 0xe03f) AM_WRITE(MWA8_RAM)
+    AM_RANGE(0xe047, 0xe7ff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( bluehawk_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xc000, 0xc000, input_port_0_r },
-	{ 0xc001, 0xc001, input_port_1_r },
-	{ 0xc002, 0xc002, input_port_2_r },
-	{ 0xc003, 0xc003, input_port_3_r },
-	{ 0xc004, 0xc004, input_port_4_r },
-	{ 0xc800, 0xffff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( primella_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0xc000, 0xcfff) AM_RAM
+	AM_RANGE(0xd000, 0xd3ff) AM_RAM	/* what is this? looks like a palette? scratchpad RAM maybe? */
+	AM_RANGE(0xe000, 0xefff) AM_RAM AM_BASE(&lastday_txvideoram)
+	AM_RANGE(0xf000, 0xf7ff) AM_WRITE(paletteram_xRRRRRGGGGGBBBBB_w) AM_BASE(&paletteram)
+	AM_RANGE(0xf800, 0xf800) AM_READWRITE(input_port_0_r, primella_ctrl_w)	/* bank switch, flip screen etc */
+	AM_RANGE(0xf810, 0xf810) AM_READWRITE(input_port_1_r, soundlatch_w)
+	AM_RANGE(0xf820, 0xf820) AM_READ(input_port_2_r)
+	AM_RANGE(0xf830, 0xf830) AM_READ(input_port_3_r)
+	AM_RANGE(0xf840, 0xf840) AM_READ(input_port_4_r)
+	AM_RANGE(0xfc00, 0xfc04) AM_WRITE(MWA8_RAM) AM_BASE(&lastday_bgscroll)
+	AM_RANGE(0xfc08, 0xfc0c) AM_WRITE(MWA8_RAM) AM_BASE(&lastday_fgscroll)
+	AM_RANGE(0xfc05, 0xfc07) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xfc0d, 0xffff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( bluehawk_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xc000, flip_screen_w },
-	{ 0xc008, 0xc008, lastday_bankswitch_w },
-	{ 0xc010, 0xc010, soundlatch_w },
-	{ 0xc018, 0xc01c, MWA_RAM, &bluehawk_fg2scroll },
-	{ 0xc040, 0xc044, MWA_RAM, &lastday_bgscroll },
-	{ 0xc048, 0xc04c, MWA_RAM, &lastday_fgscroll },
-	{ 0xc800, 0xcfff, paletteram_xRRRRRGGGGGBBBBB_w, &paletteram },
-	{ 0xd000, 0xdfff, MWA_RAM, &lastday_txvideoram },
-	{ 0xe000, 0xefff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0xf000, 0xffff, MWA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( rshark_map, ADDRESS_SPACE_PROGRAM, 16 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(20) ) /* super-x needs this and is similar */
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x040000, 0x04cfff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x04d000, 0x04dfff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x04e000, 0x04ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x0c0002, 0x0c0003) AM_READ(input_port_0_word_r)
+	AM_RANGE(0x0c0004, 0x0c0005) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x0c0006, 0x0c0007) AM_READ(input_port_2_word_r)
+	AM_RANGE(0x0c4000, 0x0c4009) AM_WRITE(MWA16_RAM) AM_BASE(&rshark_scroll4)
+	AM_RANGE(0x0c4010, 0x0c4019) AM_WRITE(MWA16_RAM) AM_BASE(&rshark_scroll3)
+	AM_RANGE(0x0c8000, 0x0c8fff) AM_WRITE(paletteram16_xRRRRRGGGGGBBBBB_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x0c0012, 0x0c0013) AM_WRITE(soundlatch_word_w)
+	AM_RANGE(0x0c0014, 0x0c0015) AM_WRITE(rshark_ctrl_w)	/* flip screen + unknown stuff */
+	AM_RANGE(0x0cc000, 0x0cc009) AM_WRITE(MWA16_RAM) AM_BASE(&rshark_scroll2)
+	AM_RANGE(0x0cc010, 0x0cc019) AM_WRITE(MWA16_RAM) AM_BASE(&rshark_scroll1)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( flytiger_readmem )
-    { 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xc000, 0xcfff, MRA_RAM },
-	{ 0xd000, 0xdfff, MRA_RAM },
-	{ 0xe000, 0xe000, input_port_2_r },
-	{ 0xe002, 0xe002, input_port_3_r },
-	{ 0xe004, 0xe004, input_port_4_r },
-	{ 0xe006, 0xe006, input_port_0_r },
-	{ 0xe008, 0xe008, input_port_1_r },
-	{ 0xe800, 0xefff, MRA_RAM },
-	{ 0xf000, 0xf7ff, MRA_RAM },
-	{ 0xf800, 0xffff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( superx_map, ADDRESS_SPACE_PROGRAM, 16 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(20) )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x0d0000, 0x0dcfff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x0dd000, 0x0ddfff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x0de000, 0x0dffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x080002, 0x080003) AM_READ(input_port_0_word_r)
+	AM_RANGE(0x080004, 0x080005) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x080006, 0x080007) AM_READ(input_port_2_word_r)
+	AM_RANGE(0x084000, 0x084009) AM_WRITE(MWA16_RAM) AM_BASE(&rshark_scroll4)
+	AM_RANGE(0x084010, 0x084019) AM_WRITE(MWA16_RAM) AM_BASE(&rshark_scroll3)
+	AM_RANGE(0x088000, 0x088fff) AM_WRITE(paletteram16_xRRRRRGGGGGBBBBB_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x080012, 0x080013) AM_WRITE(soundlatch_word_w)
+	AM_RANGE(0x080014, 0x080015) AM_WRITE(rshark_ctrl_w)	/* flip screen + unknown stuff */
+	AM_RANGE(0x08c000, 0x08c009) AM_WRITE(MWA16_RAM) AM_BASE(&rshark_scroll2)
+	AM_RANGE(0x08c010, 0x08c019) AM_WRITE(MWA16_RAM) AM_BASE(&rshark_scroll1)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( flytiger_writemem )
-    { 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xcfff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0xd000, 0xdfff, MWA_RAM },
-	{ 0xe000, 0xe000, lastday_bankswitch_w },
-	{ 0xe010, 0xe010, flytiger_ctrl_w },	/* coin counter, flip screen */
-	{ 0xe020, 0xe020, soundlatch_w },
-	{ 0xe030, 0xe036, MWA_RAM, &lastday_bgscroll },
-	{ 0xe040, 0xe046, MWA_RAM, &lastday_fgscroll },
-	{ 0xe800, 0xefff, paletteram_flytiger_w, &paletteram_flytiger },
-	{ 0xf000, 0xffff, MWA_RAM, &lastday_txvideoram },
-MEMORY_END
+static ADDRESS_MAP_START( lastday_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xc7ff) AM_RAM
+	AM_RANGE(0xc800, 0xc800) AM_READ(soundlatch_r)
+	AM_RANGE(0xf000, 0xf000) AM_READWRITE(YM2203_status_port_0_r, YM2203_control_port_0_w)
+	AM_RANGE(0xf001, 0xf001) AM_READWRITE(YM2203_read_port_0_r, YM2203_write_port_0_w)
+	AM_RANGE(0xf002, 0xf002) AM_READWRITE(YM2203_status_port_1_r, YM2203_control_port_1_w)
+	AM_RANGE(0xf003, 0xf003) AM_READWRITE(YM2203_read_port_1_r, YM2203_write_port_1_w)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( primella_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xc000, 0xcfff, MRA_RAM },
-	{ 0xd000, 0xd3ff, MRA_RAM },
-	{ 0xe000, 0xefff, MRA_RAM },
-	{ 0xf800, 0xf800, input_port_0_r },
-	{ 0xf810, 0xf810, input_port_1_r },
-	{ 0xf820, 0xf820, input_port_2_r },
-	{ 0xf830, 0xf830, input_port_3_r },
-	{ 0xf840, 0xf840, input_port_4_r },
-MEMORY_END
+static ADDRESS_MAP_START( pollux_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xefff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xf000, 0xf7ff) AM_RAM
+	AM_RANGE(0xf800, 0xf800) AM_READ(soundlatch_r)
+	AM_RANGE(0xf802, 0xf802) AM_READWRITE(YM2203_status_port_0_r, YM2203_control_port_0_w)
+	AM_RANGE(0xf803, 0xf803) AM_READWRITE(YM2203_read_port_0_r, YM2203_write_port_0_w)
+	AM_RANGE(0xf804, 0xf804) AM_READWRITE(YM2203_status_port_1_r, YM2203_control_port_1_w)
+	AM_RANGE(0xf805, 0xf805) AM_READWRITE(YM2203_read_port_1_r, YM2203_write_port_1_w)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( primella_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xcfff, MWA_RAM },
-	{ 0xd000, 0xd3ff, MWA_RAM },	/* what is this? looks like a palette? scratchpad RAM maybe? */
-	{ 0xe000, 0xefff, MWA_RAM, &lastday_txvideoram },
-	{ 0xf000, 0xf7ff, paletteram_xRRRRRGGGGGBBBBB_w, &paletteram },
-	{ 0xf800, 0xf800, primella_ctrl_w },	/* bank switch, flip screen etc */
-	{ 0xf810, 0xf810, soundlatch_w },
-	{ 0xfc00, 0xfc04, MWA_RAM, &lastday_bgscroll },
-	{ 0xfc08, 0xfc0c, MWA_RAM, &lastday_fgscroll },
-MEMORY_END
-
-static MEMORY_READ16_START( rshark_readmem )
-	MEMORY_ADDRESS_BITS(20) /* super-x needs this and is similar */
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x040000, 0x04cfff, MRA16_RAM },
-	{ 0x04d000, 0x04dfff, MRA16_RAM },
-	{ 0x04e000, 0x04ffff, MRA16_RAM },
-	{ 0x0c0002, 0x0c0003, input_port_0_word_r },
-	{ 0x0c0004, 0x0c0005, input_port_1_word_r },
-	{ 0x0c0006, 0x0c0007, input_port_2_word_r },
-MEMORY_END
-
-static MEMORY_WRITE16_START( rshark_writemem )
-	MEMORY_ADDRESS_BITS(20) /* super-x needs this and is similar */
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x040000, 0x04cfff, MWA16_RAM },
-	{ 0x04d000, 0x04dfff, MWA16_RAM, &spriteram16, &spriteram_size },
-	{ 0x04e000, 0x04ffff, MWA16_RAM },
-	{ 0x0c4000, 0x0c4009, MWA16_RAM, &rshark_scroll4 },
-	{ 0x0c4010, 0x0c4019, MWA16_RAM, &rshark_scroll3 },
-	{ 0x0c8000, 0x0c8fff, paletteram16_xRRRRRGGGGGBBBBB_word_w, &paletteram16 },
-	{ 0x0c0012, 0x0c0013, soundlatch_word_w },
-	{ 0x0c0014, 0x0c0015, rshark_ctrl_w },	/* flip screen + unknown stuff */
-	{ 0x0cc000, 0x0cc009, MWA16_RAM, &rshark_scroll2 },
-	{ 0x0cc010, 0x0cc019, MWA16_RAM, &rshark_scroll1 },
-MEMORY_END
-
-static MEMORY_READ16_START( superx_readmem )
-	MEMORY_ADDRESS_BITS(20)
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x0d0000, 0x0dcfff, MRA16_RAM },
-	{ 0x0dd000, 0x0ddfff, MRA16_RAM },
-	{ 0x0de000, 0x0dffff, MRA16_RAM },
-	{ 0x080002, 0x080003, input_port_0_word_r },
-	{ 0x080004, 0x080005, input_port_1_word_r },
-	{ 0x080006, 0x080007, input_port_2_word_r },
-MEMORY_END
-
-static MEMORY_WRITE16_START( superx_writemem )
-	MEMORY_ADDRESS_BITS(20)
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x0d0000, 0x0dcfff, MWA16_RAM },
-	{ 0x0dd000, 0x0ddfff, MWA16_RAM, &spriteram16, &spriteram_size },
-	{ 0x0de000, 0x0dffff, MWA16_RAM },
-	{ 0x084000, 0x084009, MWA16_RAM, &rshark_scroll4 },
-	{ 0x084010, 0x084019, MWA16_RAM, &rshark_scroll3 },
-	{ 0x088000, 0x088fff, paletteram16_xRRRRRGGGGGBBBBB_word_w, &paletteram16 },
-	{ 0x080012, 0x080013, soundlatch_word_w },
-	{ 0x080014, 0x080015, rshark_ctrl_w },	/* flip screen + unknown stuff */
-	{ 0x08c000, 0x08c009, MWA16_RAM, &rshark_scroll2 },
-	{ 0x08c010, 0x08c019, MWA16_RAM, &rshark_scroll1 },
-MEMORY_END
-
-static MEMORY_READ_START( lastday_sound_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0xc000, 0xc7ff, MRA_RAM },
-	{ 0xc800, 0xc800, soundlatch_r },
-	{ 0xf000, 0xf000, YM2203_status_port_0_r },
-	{ 0xf001, 0xf001, YM2203_read_port_0_r },
-	{ 0xf002, 0xf002, YM2203_status_port_1_r },
-	{ 0xf003, 0xf003, YM2203_read_port_1_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( lastday_sound_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0xc000, 0xc7ff, MWA_RAM },
-	{ 0xf000, 0xf000, YM2203_control_port_0_w },
-	{ 0xf001, 0xf001, YM2203_write_port_0_w },
-	{ 0xf002, 0xf002, YM2203_control_port_1_w },
-	{ 0xf003, 0xf003, YM2203_write_port_1_w },
-MEMORY_END
-
-static MEMORY_READ_START( pollux_sound_readmem )
-	{ 0x0000, 0xefff, MRA_ROM },
-	{ 0xf000, 0xf7ff, MRA_RAM },
-	{ 0xf800, 0xf800, soundlatch_r },
-	{ 0xf802, 0xf802, YM2203_status_port_0_r },
-	{ 0xf803, 0xf803, YM2203_read_port_0_r },
-	{ 0xf804, 0xf804, YM2203_status_port_1_r },
-	{ 0xf805, 0xf805, YM2203_read_port_1_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( pollux_sound_writemem )
-	{ 0x0000, 0xefff, MWA_ROM },
-	{ 0xf000, 0xf7ff, MWA_RAM },
-	{ 0xf802, 0xf802, YM2203_control_port_0_w },
-	{ 0xf803, 0xf803, YM2203_write_port_0_w },
-	{ 0xf804, 0xf804, YM2203_control_port_1_w },
-	{ 0xf805, 0xf805, YM2203_write_port_1_w },
-MEMORY_END
-
-static MEMORY_READ_START( bluehawk_sound_readmem )
-	{ 0x0000, 0xefff, MRA_ROM },
-	{ 0xf000, 0xf7ff, MRA_RAM },
-	{ 0xf800, 0xf800, soundlatch_r },
-	{ 0xf809, 0xf809, YM2151_status_port_0_r },
-	{ 0xf80a, 0xf80a, OKIM6295_status_0_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( bluehawk_sound_writemem )
-	{ 0x0000, 0xefff, MWA_ROM },
-	{ 0xf000, 0xf7ff, MWA_RAM },
-	{ 0xf808, 0xf808, YM2151_register_port_0_w },
-	{ 0xf809, 0xf809, YM2151_data_port_0_w },
-	{ 0xf80a, 0xf80a, OKIM6295_data_0_w },
-MEMORY_END
+static ADDRESS_MAP_START( bluehawk_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xefff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xf000, 0xf7ff) AM_RAM
+	AM_RANGE(0xf800, 0xf800) AM_READ(soundlatch_r)
+	AM_RANGE(0xf808, 0xf808) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0xf809, 0xf809) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0xf80a, 0xf80a) AM_READWRITE(OKIM6295_status_0_r, OKIM6295_data_0_w)
+ADDRESS_MAP_END
 
 
 
@@ -1005,10 +942,10 @@ static struct GfxDecodeInfo rshark_gfxdecodeinfo[] =
 
 static void irqhandler(int irq)
 {
-	cpu_set_irq_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
 }
 
-READ_HANDLER( unk_r )
+READ8_HANDLER( unk_r )
 {
 	return 0;
 }
@@ -1053,17 +990,23 @@ static struct OKIM6295interface okim6295_interface =
 
 
 
+static MACHINE_INIT( dooyong )
+{
+	memory_configure_bank(1, 0, (memory_region_length(REGION_CPU1) - 0x10000) / 0x4000, memory_region(REGION_CPU1) + 0x10000, 0x4000);
+}
+
 static MACHINE_DRIVER_START( lastday )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 8000000)	/* ??? */
-	MDRV_CPU_MEMORY(lastday_readmem,lastday_writemem)
+	MDRV_CPU_PROGRAM_MAP(lastday_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* ??? */
-	MDRV_CPU_MEMORY(lastday_sound_readmem,lastday_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(lastday_sound_map, 0)
 
+	MDRV_MACHINE_INIT(dooyong)
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
 
@@ -1085,13 +1028,14 @@ static MACHINE_DRIVER_START( gulfstrm )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 8000000)	/* ??? */
-	MDRV_CPU_MEMORY(pollux_readmem,pollux_writemem)
+	MDRV_CPU_PROGRAM_MAP(pollux_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* ??? */
-	MDRV_CPU_MEMORY(lastday_sound_readmem,lastday_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(lastday_sound_map, 0)
 
+	MDRV_MACHINE_INIT(dooyong)
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
 
@@ -1113,13 +1057,14 @@ static MACHINE_DRIVER_START( pollux )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 8000000)	/* ??? */
-	MDRV_CPU_MEMORY(pollux_readmem,pollux_writemem)
+	MDRV_CPU_PROGRAM_MAP(pollux_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* ??? */
-	MDRV_CPU_MEMORY(pollux_sound_readmem,pollux_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(pollux_sound_map, 0)
 
+	MDRV_MACHINE_INIT(dooyong)
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
 
@@ -1141,13 +1086,14 @@ static MACHINE_DRIVER_START( bluehawk )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 8000000)	/* ??? */
-	MDRV_CPU_MEMORY(bluehawk_readmem,bluehawk_writemem)
+	MDRV_CPU_PROGRAM_MAP(bluehawk_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* ??? */
-	MDRV_CPU_MEMORY(bluehawk_sound_readmem,bluehawk_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(bluehawk_sound_map, 0)
 
+	MDRV_MACHINE_INIT(dooyong)
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
 
@@ -1170,13 +1116,14 @@ static MACHINE_DRIVER_START( flytiger )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 8000000)	/* ??? */
-	MDRV_CPU_MEMORY(flytiger_readmem,flytiger_writemem)
+	MDRV_CPU_PROGRAM_MAP(flytiger_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* ??? */	
-	MDRV_CPU_MEMORY(bluehawk_sound_readmem,bluehawk_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(bluehawk_sound_map, 0)
 
+	MDRV_MACHINE_INIT(dooyong)
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
 
@@ -1199,13 +1146,14 @@ static MACHINE_DRIVER_START( primella )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 8000000)	/* ??? */
-	MDRV_CPU_MEMORY(primella_readmem,primella_writemem)
+	MDRV_CPU_PROGRAM_MAP(primella_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 4000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* ??? */
-	MDRV_CPU_MEMORY(bluehawk_sound_readmem,bluehawk_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(bluehawk_sound_map, 0)
 
+	MDRV_MACHINE_INIT(dooyong)
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
 
@@ -1227,21 +1175,21 @@ MACHINE_DRIVER_END
 static INTERRUPT_GEN( rshark_interrupt )
 {
 	if (cpu_getiloops() == 0)
-		cpu_set_irq_line(0, 5, HOLD_LINE);
+		cpunum_set_input_line(0, 5, HOLD_LINE);
 	else
-		cpu_set_irq_line(0, 6, HOLD_LINE);
+		cpunum_set_input_line(0, 6, HOLD_LINE);
 }
 
 static MACHINE_DRIVER_START( rshark )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 8000000)	/* measured on super-x */
-	MDRV_CPU_MEMORY(rshark_readmem,rshark_writemem)
+	MDRV_CPU_PROGRAM_MAP(rshark_map, 0)
 	MDRV_CPU_VBLANK_INT(rshark_interrupt,2)	/* 5 and 6 */
 
 	MDRV_CPU_ADD(Z80, 4000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* measured on super-x */
-	MDRV_CPU_MEMORY(bluehawk_sound_readmem,bluehawk_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(bluehawk_sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -1265,12 +1213,12 @@ static MACHINE_DRIVER_START( superx ) /* dif mem map*/
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 8000000)	/* measured on super-x */
-	MDRV_CPU_MEMORY(superx_readmem,superx_writemem)
+	MDRV_CPU_PROGRAM_MAP(superx_map, 0)
 	MDRV_CPU_VBLANK_INT(rshark_interrupt,2)	/* 5 and 6 */
 
 	MDRV_CPU_ADD(Z80, 4000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* measured on super-x */
-	MDRV_CPU_MEMORY(bluehawk_sound_readmem,bluehawk_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(bluehawk_sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)

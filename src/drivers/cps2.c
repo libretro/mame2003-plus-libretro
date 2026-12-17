@@ -154,7 +154,7 @@ static INTERRUPT_GEN( cps2_interrupt )
 	if(scanline1 == scancount || (scanline1 < scancount && !scancalls))
 	{
 		cps1_output[0x50/2] = 0;
-		cpu_set_irq_line(0, 4, HOLD_LINE);
+		cpunum_set_input_line(0, 4, HOLD_LINE);
 		cps2_set_sprite_priorities();
 		force_partial_update(16 - 10 + scancount);	/* Machine->visible_area.min_y - [first visible line?] + scancount */
 		scancalls++;
@@ -165,7 +165,7 @@ static INTERRUPT_GEN( cps2_interrupt )
 	if(scanline2 == scancount || (scanline2 < scancount && !scancalls))
 	{
 		cps1_output[0x52/2] = 0;
-		cpu_set_irq_line(0, 4, HOLD_LINE);
+		cpunum_set_input_line(0, 4, HOLD_LINE);
 		cps2_set_sprite_priorities();
 		force_partial_update(16 - 10 + scancount);	/* Machine->visible_area.min_y - [first visible line?] + scancount */
 		scancalls++;
@@ -176,7 +176,7 @@ static INTERRUPT_GEN( cps2_interrupt )
 	{
 		cps1_output[0x50/2] = scanline1;
 		cps1_output[0x52/2] = scanline2;
-		cpu_set_irq_line(0, 2, HOLD_LINE);
+		cpunum_set_input_line(0, 2, HOLD_LINE);
 		if(scancalls)
 		{
 			cps2_set_sprite_priorities();
@@ -247,7 +247,7 @@ WRITE16_HANDLER( cps2_eeprom_port_w )
 	/* bit 7 - */
 
         /* Z80 Reset */
-		cpu_set_reset_line(1,(data & 0x0008) ? CLEAR_LINE : ASSERT_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_RESET, (data & 0x0008) ? CLEAR_LINE : ASSERT_LINE);
 
 	coin_counter_w(0, data & 0x0001);
 	coin_counter_w(1, data & 0x0002);
@@ -311,52 +311,33 @@ static READ16_HANDLER( kludge_r )
 }
 
 
-static MEMORY_READ16_START( cps2_readmem )
-	{ 0x000000, 0x3fffff, MRA16_ROM },				/* 68000 ROM */
-	{ 0x400000, 0x40000b, MRA16_RAM },				/* CPS2 object output */
-	{ 0x618000, 0x619fff, qsound_sharedram1_r },		/* Q RAM */
-	{ 0x662000, 0x662001, MRA16_RAM },				/* Network adapter related, accessed in SSF2TB */
-	{ 0x662008, 0x662009, MRA16_RAM },				/* Network adapter related, accessed in SSF2TB */
-	{ 0x662020, 0x662021, MRA16_RAM },				/* Network adapter related, accessed in SSF2TB */
-	{ 0x660000, 0x663fff, MRA16_RAM },				/* When bit 14 of 0x804030 equals 0 this space is available. Many games store highscores and other info here if available. */
-	{ 0x664000, 0x664001, MRA16_RAM },				/* Unknown - Only used if 0x660000-0x663fff available (could be RAM enable?) */
-	{ 0x708000, 0x709fff, cps2_objram2_r },			/* Object RAM */
-	{ 0x70a000, 0x70bfff, cps2_objram2_r },			/* mirror */
-	{ 0x70c000, 0x70dfff, cps2_objram2_r },			/* mirror */
-	{ 0x70e000, 0x70ffff, cps2_objram2_r },			/* mirror */
-	{ 0x800100, 0x8001ff, cps1_output_r },			/* Output ports mirror (sfa) */
-	{ 0x804000, 0x804001, input_port_0_word_r },		/* IN0 */
-	{ 0x804010, 0x804011, input_port_1_word_r },		/* IN1 */
-	{ 0x804020, 0x804021, cps2_eeprom_port_r  },		/* IN2 + EEPROM */
-	{ 0x804030, 0x804031, cps2_qsound_volume_r },		/* Master volume. Also when bit 14=0 addon memory is present, when bit 15=0 network adapter present. */
-	{ 0x8040b0, 0x8040b3, kludge_r },  				/* unknown (xmcotaj hangs if this is 0) */
-	{ 0x804100, 0x8041ff, cps1_output_r },			/* CPS1 Output ports */
-	{ 0x900000, 0x92ffff, MRA16_RAM },				/* Video RAM */
-	{ 0xff0000, 0xffffff, MRA16_RAM },				/* RAM */
-MEMORY_END
-
-static MEMORY_WRITE16_START( cps2_writemem )
-	{ 0x000000, 0x3fffff, MWA16_ROM },				/* ROM */
-	{ 0x400000, 0x40000b, MWA16_RAM, &cps2_output, &cps2_output_size },	/* CPS2 output */
-	{ 0x618000, 0x619fff, qsound_sharedram1_w },		/* Q RAM */
-	{ 0x662000, 0x662001, MWA16_RAM },				/* Network adapter related, accessed in SSF2TB */
-	{ 0x662008, 0x662009, MWA16_RAM },				/* Network adapter related, accessed in SSF2TB (not sure if this port is write only yet)*/
-	{ 0x662020, 0x662021, MWA16_RAM },				/* Network adapter related, accessed in SSF2TB */
-	{ 0x660000, 0x663fff, MWA16_RAM },				/* When bit 14 of 0x804030 equals 0 this space is available. Many games store highscores and other info here if available. */
-	{ 0x664000, 0x664001, MWA16_RAM },				/* Unknown - Only used if 0x660000-0x663fff available (could be RAM enable?) */
-	{ 0x700000, 0x701fff, cps2_objram1_w, &cps2_objram1 },	/* Object RAM, no game seems to use it directly */
-	{ 0x708000, 0x709fff, cps2_objram2_w, &cps2_objram2 },	/* Object RAM */
-	{ 0x70a000, 0x70bfff, cps2_objram2_w },			/* mirror */
-	{ 0x70c000, 0x70dfff, cps2_objram2_w },			/* mirror */
-	{ 0x70e000, 0x70ffff, cps2_objram2_w },			/* mirror */
-	{ 0x800100, 0x8001ff, cps1_output_w },			/* Output ports mirror (sfa) */
-	{ 0x804040, 0x804041, cps2_eeprom_port_w },		/* EEPROM */
-	{ 0x8040a0, 0x8040a1, MWA16_NOP },				/* Unknown (reset once on startup) */
-	{ 0x8040e0, 0x8040e1, cps2_objram_bank_w },		/* bit 0 = Object ram bank swap */
-	{ 0x804100, 0x8041ff, cps1_output_w, &cps1_output, &cps1_output_size },  /* Output ports */
-	{ 0x900000, 0x92ffff, cps1_gfxram_w, &cps1_gfxram, &cps1_gfxram_size },
-	{ 0xff0000, 0xffffff, MWA16_RAM },				/* RAM */
-MEMORY_END
+static ADDRESS_MAP_START( cps2_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x3fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* 68000 ROM */ /* ROM */
+	AM_RANGE(0x400000, 0x40000b) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&cps2_output) AM_SIZE(&cps2_output_size)	/* CPS2 object output */ /* CPS2 output */
+	AM_RANGE(0x618000, 0x619fff) AM_READWRITE(qsound_sharedram1_r, qsound_sharedram1_w)	/* Q RAM */
+	AM_RANGE(0x662000, 0x662001) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Network adapter related, accessed in SSF2TB */
+	AM_RANGE(0x662008, 0x662009) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Network adapter related, accessed in SSF2TB */ /* Network adapter related, accessed in SSF2TB (not sure if this port is write only yet)*/
+	AM_RANGE(0x662020, 0x662021) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Network adapter related, accessed in SSF2TB */
+	AM_RANGE(0x660000, 0x663fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* When bit 14 of 0x804030 equals 0 this space is available. Many games store highscores and other info here if available. */
+	AM_RANGE(0x664000, 0x664001) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Unknown - Only used if 0x660000-0x663fff available (could be RAM enable?) */
+	AM_RANGE(0x700000, 0x701fff) AM_WRITE(cps2_objram1_w) AM_BASE(&cps2_objram1)	/* Object RAM, no game seems to use it directly */
+	AM_RANGE(0x708000, 0x709fff) AM_READWRITE(cps2_objram2_r, cps2_objram2_w) AM_BASE(&cps2_objram2)	/* Object RAM */
+	AM_RANGE(0x70a000, 0x70bfff) AM_READWRITE(cps2_objram2_r, cps2_objram2_w)	/* mirror */
+	AM_RANGE(0x70c000, 0x70dfff) AM_READWRITE(cps2_objram2_r, cps2_objram2_w)	/* mirror */
+	AM_RANGE(0x70e000, 0x70ffff) AM_READWRITE(cps2_objram2_r, cps2_objram2_w)	/* mirror */
+	AM_RANGE(0x800100, 0x8001ff) AM_READWRITE(cps1_output_r, cps1_output_w)	/* Output ports mirror (sfa) */
+	AM_RANGE(0x804000, 0x804001) AM_READ(input_port_0_word_r)		/* IN0 */
+	AM_RANGE(0x804010, 0x804011) AM_READ(input_port_1_word_r)		/* IN1 */
+	AM_RANGE(0x804020, 0x804021) AM_READ(cps2_eeprom_port_r)		/* IN2 + EEPROM */
+	AM_RANGE(0x804030, 0x804031) AM_READ(cps2_qsound_volume_r)		/* Master volume. Also when bit 14=0 addon memory is present, when bit 15=0 network adapter present. */
+	AM_RANGE(0x804040, 0x804041) AM_WRITE(cps2_eeprom_port_w)		/* EEPROM */
+	AM_RANGE(0x8040a0, 0x8040a1) AM_WRITE(MWA16_NOP)				/* Unknown (reset once on startup) */
+	AM_RANGE(0x8040b0, 0x8040b3) AM_READ(kludge_r)  				/* unknown (xmcotaj hangs if this is 0) */
+	AM_RANGE(0x8040e0, 0x8040e1) AM_WRITE(cps2_objram_bank_w)		/* bit 0 = Object ram bank swap */
+	AM_RANGE(0x804100, 0x8041ff) AM_READWRITE(cps1_output_r, cps1_output_w) AM_BASE(&cps1_output) AM_SIZE(&cps1_output_size)	/* CPS1 Output ports */ /* Output ports */
+	AM_RANGE(0x900000, 0x92ffff) AM_READWRITE(MRA16_RAM, cps1_gfxram_w) AM_BASE(&cps1_gfxram) AM_SIZE(&cps1_gfxram_size)	/* Video RAM */
+	AM_RANGE(0xff0000, 0xffffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* RAM */
+ADDRESS_MAP_END
 
 INPUT_PORTS_START( cps2_4p4b )
     PORT_START      /* IN0 (0x00) */
@@ -1221,11 +1202,11 @@ static MACHINE_DRIVER_START( cps2 )
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("main", M68000, 11800000)
 	MDRV_CPU_CONFIG(cps2_encryption)
-	MDRV_CPU_MEMORY(cps2_readmem,cps2_writemem)
+	MDRV_CPU_PROGRAM_MAP(cps2_map, 0)
 	MDRV_CPU_VBLANK_INT(cps2_interrupt,262)	/* 262  ??? interrupts per frame*/
 
 	MDRV_CPU_ADD(Z80, 8000000)
-	MDRV_CPU_MEMORY(qsound_readmem,qsound_writemem)
+	MDRV_CPU_PROGRAM_MAP(qsound_map,0)
 	MDRV_CPU_PERIODIC_INT(irq0_line_hold,251)	/* 251 is good (see 'mercy mercy mercy'section of sgemf attract mode for accurate sound sync */
 
 	MDRV_FRAMES_PER_SECOND(59.633333)
@@ -1522,48 +1503,31 @@ static WRITE16_HANDLER( cps2turbo_qsound_sharedram1_w )
 	ram1[offset] = data;
 }
 
-static MEMORY_READ16_START( cps2turbo_readmem )
-	{ 0x000000, 0x5fffff, MRA16_ROM },				/* 68000 ROM */
-	{ 0x618000, 0x619fff, qsound_sharedram1_r },		/* Q RAM */
-	{ 0x660000, 0x663fff, MRA16_RAM },				/* Extra RAM, as on the other CPS2 games */
-	{ 0x664000, 0x664001, MRA16_RAM },				/* Unknown */
-	{ 0x665000, 0x66500b, MRA16_RAM },				/* CPS2 object output (0x400000 on CPS2) */
-	{ 0x708000, 0x709fff, cps2_objram2_r },			/* Object RAM */
-	{ 0x70a000, 0x70bfff, cps2_objram2_r },			/* mirror */
-	{ 0x70c000, 0x70dfff, cps2_objram2_r },			/* mirror */
-	{ 0x70e000, 0x70ffff, cps2_objram2_r },			/* mirror */
-	{ 0x800100, 0x8001ff, cps1_output_r },			/* Output ports mirror (sfa) */
-	{ 0x804000, 0x804001, input_port_0_word_r },		/* IN0 */
-	{ 0x804010, 0x804011, input_port_1_word_r },		/* IN1 */
-	{ 0x804020, 0x804021, cps2_eeprom_port_r  },		/* IN2 + EEPROM */
-	{ 0x804030, 0x804031, cps2_qsound_volume_r },		/* Master volume */
-	{ 0x8040b0, 0x8040b3, kludge_r },  				/* unknown */
-	{ 0x804100, 0x8041ff, cps1_output_r },			/* CPS1 Output ports */
-	{ 0x900000, 0x92ffff, MRA16_RAM },				/* Video RAM */
-	{ 0xfffff0, 0xfffffb, cps2turbo_output_mirror_r },	/* CPS2 object output */
-	{ 0xff0000, 0xffffff, MRA16_RAM },				/* RAM */
-MEMORY_END
-
-static MEMORY_WRITE16_START( cps2turbo_writemem )
-	{ 0x000000, 0x5fffff, MWA16_ROM },				/* ROM */
-	{ 0x618000, 0x619fff, cps2turbo_qsound_sharedram1_w },	/* Q RAM + music samples */
-	{ 0x660000, 0x663fff, MWA16_RAM },				/* Extra RAM */
-	{ 0x664000, 0x664001, MWA16_RAM },				/* Unknown */
-	{ 0x665000, 0x66500b, MWA16_RAM, &cps2_output, &cps2_output_size },	/* CPS2 object output */
-	{ 0x700000, 0x701fff, cps2_objram1_w, &cps2_objram1 },	/* Object RAM, no game seems to use it directly */
-	{ 0x708000, 0x709fff, cps2_objram2_w, &cps2_objram2 },	/* Object RAM */
-	{ 0x70a000, 0x70bfff, cps2_objram2_w },			/* mirror */
-	{ 0x70c000, 0x70dfff, cps2_objram2_w },			/* mirror */
-	{ 0x70e000, 0x70ffff, cps2_objram2_w },			/* mirror */
-	{ 0x800100, 0x8001ff, cps1_output_w },			/* Output ports mirror (sfa) */
-	{ 0x804040, 0x804041, cps2_eeprom_port_w },		/* EEPROM */
-	{ 0x8040a0, 0x8040a1, MWA16_NOP },				/* Unknown (reset once on startup) */
-	{ 0x8040e0, 0x8040e1, cps2_objram_bank_w },		/* bit 0 = Object ram bank swap */
-	{ 0x804100, 0x8041ff, cps1_output_w, &cps1_output, &cps1_output_size },  /* Output ports */
-	{ 0x900000, 0x92ffff, cps1_gfxram_w, &cps1_gfxram, &cps1_gfxram_size },
-	{ 0xfffff0, 0xfffffb, cps2turbo_output_mirror_w },	/* CPS2 object output */
-	{ 0xff0000, 0xffffff, MWA16_RAM },				/* RAM */
-MEMORY_END
+static ADDRESS_MAP_START( cps2turbo_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x5fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* 68000 ROM */ /* ROM */
+	AM_RANGE(0x618000, 0x619fff) AM_READWRITE(qsound_sharedram1_r, cps2turbo_qsound_sharedram1_w)	/* Q RAM */ /* Q RAM + music samples */
+	AM_RANGE(0x660000, 0x663fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Extra RAM, as on the other CPS2 games */ /* Extra RAM */
+	AM_RANGE(0x664000, 0x664001) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Unknown */
+	AM_RANGE(0x665000, 0x66500b) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&cps2_output) AM_SIZE(&cps2_output_size)	/* CPS2 object output (0x400000 on CPS2) */ /* CPS2 object output */
+	AM_RANGE(0x700000, 0x701fff) AM_WRITE(cps2_objram1_w) AM_BASE(&cps2_objram1)	/* Object RAM, no game seems to use it directly */
+	AM_RANGE(0x708000, 0x709fff) AM_READWRITE(cps2_objram2_r, cps2_objram2_w) AM_BASE(&cps2_objram2)	/* Object RAM */
+	AM_RANGE(0x70a000, 0x70bfff) AM_READWRITE(cps2_objram2_r, cps2_objram2_w)	/* mirror */
+	AM_RANGE(0x70c000, 0x70dfff) AM_READWRITE(cps2_objram2_r, cps2_objram2_w)	/* mirror */
+	AM_RANGE(0x70e000, 0x70ffff) AM_READWRITE(cps2_objram2_r, cps2_objram2_w)	/* mirror */
+	AM_RANGE(0x800100, 0x8001ff) AM_READWRITE(cps1_output_r, cps1_output_w)	/* Output ports mirror (sfa) */
+	AM_RANGE(0x804000, 0x804001) AM_READ(input_port_0_word_r)		/* IN0 */
+	AM_RANGE(0x804010, 0x804011) AM_READ(input_port_1_word_r)		/* IN1 */
+	AM_RANGE(0x804020, 0x804021) AM_READ(cps2_eeprom_port_r)		/* IN2 + EEPROM */
+	AM_RANGE(0x804030, 0x804031) AM_READ(cps2_qsound_volume_r)		/* Master volume */
+	AM_RANGE(0x804040, 0x804041) AM_WRITE(cps2_eeprom_port_w)		/* EEPROM */
+	AM_RANGE(0x8040a0, 0x8040a1) AM_WRITE(MWA16_NOP)				/* Unknown (reset once on startup) */
+	AM_RANGE(0x8040b0, 0x8040b3) AM_READ(kludge_r)  				/* unknown */
+	AM_RANGE(0x8040e0, 0x8040e1) AM_WRITE(cps2_objram_bank_w)		/* bit 0 = Object ram bank swap */
+	AM_RANGE(0x804100, 0x8041ff) AM_READWRITE(cps1_output_r, cps1_output_w) AM_BASE(&cps1_output) AM_SIZE(&cps1_output_size)	/* CPS1 Output ports */ /* Output ports */
+	AM_RANGE(0x900000, 0x92ffff) AM_READWRITE(MRA16_RAM, cps1_gfxram_w) AM_BASE(&cps1_gfxram) AM_SIZE(&cps1_gfxram_size)	/* Video RAM */
+	AM_RANGE(0xfffff0, 0xfffffb) AM_READWRITE(cps2turbo_output_mirror_r, cps2turbo_output_mirror_w)	/* CPS2 object output */
+	AM_RANGE(0xff0000, 0xffffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* RAM */
+ADDRESS_MAP_END
 
 /* the aspect ratio DIP switch is for the display only, the game doesn't read it */
 static VIDEO_UPDATE( cps2turbo )
@@ -1580,11 +1544,11 @@ static MACHINE_DRIVER_START( cps2turbo )
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 23600000)	/* 32MHz, slowed down like the CPS2 16MHz (11.8MHz) */
 	MDRV_CPU_CONFIG(cps2_encryption)
-	MDRV_CPU_MEMORY(cps2turbo_readmem,cps2turbo_writemem)
+	MDRV_CPU_PROGRAM_MAP(cps2turbo_map, 0)
 	MDRV_CPU_VBLANK_INT(cps2_interrupt,262)	/* 262  ??? interrupts per frame*/
 
 	MDRV_CPU_ADD(Z80, 16000000)
-	MDRV_CPU_MEMORY(qsound_readmem,qsound_writemem)
+	MDRV_CPU_PROGRAM_MAP(qsound_map,0)
 	MDRV_CPU_PERIODIC_INT(irq0_line_hold,251)
 
 	MDRV_FRAMES_PER_SECOND(59.633333)
@@ -1662,34 +1626,39 @@ static DRIVER_INIT( cps2turbo )
 /* cps2turbo_writemem without the music samples of sfz3mix */
 WRITE16_HANDLER( vsav2e_scroll_bank_w );
 
-static MEMORY_WRITE16_START( vsav2e_writemem )
-	{ 0x000000, 0x5fffff, MWA16_ROM },				/* ROM */
-	{ 0x618000, 0x619fff, qsound_sharedram1_w },		/* Q RAM */
-	{ 0x660000, 0x663fff, MWA16_RAM },				/* Extra RAM */
-	{ 0x664000, 0x664001, MWA16_RAM },				/* Unknown */
-	{ 0x665000, 0x66500b, MWA16_RAM, &cps2_output, &cps2_output_size },	/* CPS2 object output */
-	{ 0x700000, 0x701fff, cps2_objram1_w, &cps2_objram1 },	/* Object RAM, no game seems to use it directly */
-	{ 0x708000, 0x709fff, cps2_objram2_w, &cps2_objram2 },	/* Object RAM */
-	{ 0x70a000, 0x70bfff, cps2_objram2_w },			/* mirror */
-	{ 0x70c000, 0x70dfff, cps2_objram2_w },			/* mirror */
-	{ 0x70e000, 0x70ffff, cps2_objram2_w },			/* mirror */
-	{ 0x800100, 0x8001ff, cps1_output_w },			/* Output ports mirror (sfa) */
-	{ 0x804040, 0x804041, cps2_eeprom_port_w },		/* EEPROM */
-	{ 0x8040a0, 0x8040a1, MWA16_NOP },				/* Unknown (reset once on startup) */
-	{ 0x8040c0, 0x8040c1, vsav2e_scroll_bank_w },		/* vsav2e: scroll layers from the scroll bank */
-	{ 0x8040e0, 0x8040e1, cps2_objram_bank_w },		/* bit 0 = Object ram bank swap */
-	{ 0x804100, 0x8041ff, cps1_output_w, &cps1_output, &cps1_output_size },  /* Output ports */
-	{ 0x900000, 0x92ffff, cps1_gfxram_w, &cps1_gfxram, &cps1_gfxram_size },
-	{ 0xfffff0, 0xfffffb, cps2turbo_output_mirror_w },	/* CPS2 object output */
-	{ 0xff0000, 0xffffff, MWA16_RAM },				/* RAM */
-MEMORY_END
+static ADDRESS_MAP_START( vsav2e_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x5fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* 68000 ROM */ /* ROM */
+	AM_RANGE(0x618000, 0x619fff) AM_READWRITE(qsound_sharedram1_r, qsound_sharedram1_w)	/* Q RAM */
+	AM_RANGE(0x660000, 0x663fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Extra RAM, as on the other CPS2 games */ /* Extra RAM */
+	AM_RANGE(0x664000, 0x664001) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* Unknown */
+	AM_RANGE(0x665000, 0x66500b) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&cps2_output) AM_SIZE(&cps2_output_size)	/* CPS2 object output (0x400000 on CPS2) */ /* CPS2 object output */
+	AM_RANGE(0x700000, 0x701fff) AM_WRITE(cps2_objram1_w) AM_BASE(&cps2_objram1)	/* Object RAM, no game seems to use it directly */
+	AM_RANGE(0x708000, 0x709fff) AM_READWRITE(cps2_objram2_r, cps2_objram2_w) AM_BASE(&cps2_objram2)	/* Object RAM */
+	AM_RANGE(0x70a000, 0x70bfff) AM_READWRITE(cps2_objram2_r, cps2_objram2_w)	/* mirror */
+	AM_RANGE(0x70c000, 0x70dfff) AM_READWRITE(cps2_objram2_r, cps2_objram2_w)	/* mirror */
+	AM_RANGE(0x70e000, 0x70ffff) AM_READWRITE(cps2_objram2_r, cps2_objram2_w)	/* mirror */
+	AM_RANGE(0x800100, 0x8001ff) AM_READWRITE(cps1_output_r, cps1_output_w)	/* Output ports mirror (sfa) */
+	AM_RANGE(0x804000, 0x804001) AM_READ(input_port_0_word_r)		/* IN0 */
+	AM_RANGE(0x804010, 0x804011) AM_READ(input_port_1_word_r)		/* IN1 */
+	AM_RANGE(0x804020, 0x804021) AM_READ(cps2_eeprom_port_r)		/* IN2 + EEPROM */
+	AM_RANGE(0x804030, 0x804031) AM_READ(cps2_qsound_volume_r)		/* Master volume */
+	AM_RANGE(0x804040, 0x804041) AM_WRITE(cps2_eeprom_port_w)		/* EEPROM */
+	AM_RANGE(0x8040a0, 0x8040a1) AM_WRITE(MWA16_NOP)				/* Unknown (reset once on startup) */
+	AM_RANGE(0x8040b0, 0x8040b3) AM_READ(kludge_r)  				/* unknown */
+	AM_RANGE(0x8040c0, 0x8040c1) AM_WRITE(vsav2e_scroll_bank_w)		/* vsav2e: scroll layers from the scroll bank */
+	AM_RANGE(0x8040e0, 0x8040e1) AM_WRITE(cps2_objram_bank_w)		/* bit 0 = Object ram bank swap */
+	AM_RANGE(0x804100, 0x8041ff) AM_READWRITE(cps1_output_r, cps1_output_w) AM_BASE(&cps1_output) AM_SIZE(&cps1_output_size)	/* CPS1 Output ports */ /* Output ports */
+	AM_RANGE(0x900000, 0x92ffff) AM_READWRITE(MRA16_RAM, cps1_gfxram_w) AM_BASE(&cps1_gfxram) AM_SIZE(&cps1_gfxram_size)	/* Video RAM */
+	AM_RANGE(0xfffff0, 0xfffffb) AM_READWRITE(cps2turbo_output_mirror_r, cps2turbo_output_mirror_w)	/* CPS2 object output */
+	AM_RANGE(0xff0000, 0xffffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* RAM */
+ADDRESS_MAP_END
 
 static MACHINE_DRIVER_START( vsav2e )
 
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(cps2)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(cps2turbo_readmem,vsav2e_writemem)
+	MDRV_CPU_PROGRAM_MAP(vsav2e_map, 0)
 
 	/* video hardware */
 	MDRV_VIDEO_START(cps2turbo)

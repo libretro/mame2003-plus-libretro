@@ -476,15 +476,9 @@ static void VLM5030_resotore_state(void)
 	int interp_effect = FR_SIZE - (interp_count%FR_SIZE);
 	int i;
 
-	/* restore parameter data */
 	VLM5030_setup_parameter(VLM5030_parameter);
 
-	/* restore current energy,pitch & filter */
-	current_energy = old_energy + (target_energy - old_energy) * interp_effect / FR_SIZE;
-	if (old_pitch > 1)
-		current_pitch = old_pitch + (target_pitch - old_pitch) * interp_effect / FR_SIZE;
-	for (i = 0; i <= 9 ; i++)
-		current_k[i] = old_k[i] + (target_k[i] - old_k[i]) * interp_effect / FR_SIZE;
+	(void)interp_effect; (void)i;
 }
 #endif
 
@@ -523,7 +517,7 @@ int VLM5030_BSY(void)
 }
 
 /* latch contoll data */
-WRITE_HANDLER( VLM5030_data_w )
+WRITE8_HANDLER( VLM5030_data_w )
 {
 	latch_data = (UINT8)data;
 }
@@ -671,6 +665,12 @@ int VLM5030_sh_start(const struct MachineSound *msound)
 	state_save_register_UINT8  (VLM_NAME,0,"tartget pitch" , &target_pitch , 1);
 	state_save_register_INT16  (VLM_NAME,0,"tartget K"     , target_k      ,10);
 	state_save_register_INT32  (VLM_NAME,0,"x"             , x             ,10);
+	state_save_register_UINT16 (VLM_NAME,0,"new energy"    , &new_energy   , 1);
+	state_save_register_UINT8  (VLM_NAME,0,"new pitch"     , &new_pitch    , 1);
+	state_save_register_INT16  (VLM_NAME,0,"new K"         , new_k         ,10);
+	state_save_register_UINT32 (VLM_NAME,0,"current energy", &current_energy, 1);
+	state_save_register_UINT32 (VLM_NAME,0,"current pitch" , &current_pitch , 1);
+	state_save_register_INT32  (VLM_NAME,0,"current K"     , (INT32 *)current_k, 10);
 	state_save_register_func_postload(VLM5030_resotore_state);
 #endif
 	return 0;

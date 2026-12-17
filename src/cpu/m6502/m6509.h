@@ -30,10 +30,6 @@
 extern "C" {
 #endif
 
-#ifdef RUNTIME_LOADER
-	extern void m6509_runtime_loader_init(void);
-#endif
-
 enum {
 	M6509_PC=1, M6509_S, M6509_P, M6509_A, M6509_X, M6509_Y,
 	M6509_EA, M6509_ZP, M6509_NMI_STATE, M6509_IRQ_STATE, M6509_SO_STATE,
@@ -41,33 +37,12 @@ enum {
 };
 
 #define M6509_IRQ_LINE					M6502_IRQ_LINE
-/* use cpu_set_irq_line(cpu, M6509_SET_OVERFLOW, level)
+/* use cpunum_set_input_line(cpu, M6509_SET_OVERFLOW, level)
    to change level of the so input line
    positiv edge sets overflow flag */
 #define M6509_SET_OVERFLOW 3
 
-extern int m6509_ICount;				/* cycle count */
-
-extern void m6509_init(void);
-extern void m6509_reset(void *param);			/* Reset registers to the initial values */
-extern void m6509_exit(void);					/* Shut down CPU core */
-extern int	m6509_execute(int cycles);			/* Execute cycles - returns number of cycles actually run */
-extern unsigned m6509_get_context (void *dst);	/* Get registers, return context size */
-extern void m6509_set_context (void *src);		/* Set registers */
-extern unsigned m6509_get_reg (int regnum);
-extern void m6509_set_reg (int regnum, unsigned val);
-extern void m6509_set_irq_line(int irqline, int state);
-extern void m6509_set_irq_callback(int (*callback)(int irqline));
-extern void m6509_state_save(void *file);
-extern void m6509_state_load(void *file);
-extern const char *m6509_info(void *context, int regnum);
-extern unsigned m6509_dasm(char *buffer, unsigned pc);
-
-READ_HANDLER( m6509_read_00000 );
-READ_HANDLER( m6509_read_00001 );
-
-WRITE_HANDLER( m6509_write_00000 );
-WRITE_HANDLER( m6509_write_00001 );
+void m6509_get_info(UINT32 state, union cpuinfo *info);
 
 #ifdef MAME_DEBUG
 extern unsigned int Dasm6509( char *dst, unsigned pc );
@@ -78,3 +53,5 @@ extern unsigned int Dasm6509( char *dst, unsigned pc );
 #endif
 
 #endif /* _M6509_H */
+
+

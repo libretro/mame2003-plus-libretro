@@ -20,8 +20,6 @@
 
 #define CLAMPF( v, lo, hi )	( ( v ) < ( lo ) ? ( lo ) : ( ( v ) > ( hi ) ? ( hi ) : ( v ) ) )
 
-static INLINE float u2f( UINT32 v ) { union { float f; UINT32 u; } x; x.u = v; return x.f; }
-static INLINE UINT32 f2u( float v ) { union { float f; UINT32 u; } x; x.f = v; return x.u; }
 
 static void m2_error( const char *msg )
 {
@@ -250,7 +248,7 @@ void model2_vertical_sync_w( UINT16 data )
  *  Geometrizer and Z-sort / clip (model2_v.cpp of current MAME)
  *************************************/
 
-static INLINE void transform_point(poly_vertex *point, float *matrix)
+INLINE void transform_point(poly_vertex *point, float *matrix)
 {
 	float tx = (point->x * matrix[0]) + (point->y * matrix[3]) + (point->pz * matrix[6]) + (matrix[9]);
 	float ty = (point->x * matrix[1]) + (point->y * matrix[4]) + (point->pz * matrix[7]) + (matrix[10]);
@@ -264,12 +262,12 @@ static INLINE void transform_point(poly_vertex *point, float *matrix)
 /* Top Skater (compact object data): a vertex whose x has the lowest bit set
    goes through the second matrix (skinned joints), as in MAME pull
    request #16444 (jkind73, open) */
-static INLINE float *geo_vertex_matrix(geo_state *geo, const poly_vertex *p)
+INLINE float *geo_vertex_matrix(geo_state *geo, const poly_vertex *p)
 {
 	return ( geo->compact && ( f2u( p->x ) & 1 ) ) ? geo->matrix2 : geo->matrix;
 }
 
-static INLINE void transform_vector(poly_vertex *vector, float *matrix)
+INLINE void transform_vector(poly_vertex *vector, float *matrix)
 {
 	float tx = (vector->x * matrix[0]) + (vector->y * matrix[3]) + (vector->pz * matrix[6]);
 	float ty = (vector->x * matrix[1]) + (vector->y * matrix[4]) + (vector->pz * matrix[7]);
@@ -280,7 +278,7 @@ static INLINE void transform_vector(poly_vertex *vector, float *matrix)
 	vector->pz = tz;
 }
 
-static INLINE void normalize_vector(poly_vertex *vector)
+INLINE void normalize_vector(poly_vertex *vector)
 {
 	const float n = sqrt((vector->x * vector->x) + (vector->y * vector->y) + (vector->pz * vector->pz));
 
@@ -295,19 +293,19 @@ static INLINE void normalize_vector(poly_vertex *vector)
 
 /* NaN test on the bits: isnan() is C99 (not in MSVC before 2013), and
    x != x can be folded away with -ffast-math */
-static INLINE int m2_isnan(float x)
+INLINE int m2_isnan(float x)
 {
 	union { float f; UINT32 u; } v;
 	v.f = x;
 	return (v.u & 0x7f800000) == 0x7f800000 && (v.u & 0x007fffff) != 0;
 }
 
-static INLINE float dot_product(poly_vertex v1, poly_vertex v2)
+INLINE float dot_product(poly_vertex v1, poly_vertex v2)
 {
 	return (v1.x * v2.x) + (v1.y * v2.y) + (v1.pz * v2.pz);
 }
 
-static INLINE void vector_cross3(poly_vertex *dst, const poly_vertex *v0, const poly_vertex *v1, const poly_vertex *v2)
+INLINE void vector_cross3(poly_vertex *dst, const poly_vertex *v0, const poly_vertex *v1, const poly_vertex *v2)
 {
 	poly_vertex p1, p2;
 
@@ -319,7 +317,7 @@ static INLINE void vector_cross3(poly_vertex *dst, const poly_vertex *v0, const 
 	dst->pz = (p1.x * p2.y) - (p1.y * p2.x);
 }
 
-static INLINE void apply_focus(geo_state *geo, poly_vertex *p0)
+INLINE void apply_focus(geo_state *geo, poly_vertex *p0)
 {
 	p0->x *= geo->focus.x;
 	p0->y *= geo->focus.y;
@@ -2355,7 +2353,7 @@ static void m2_tex_pair_init( void )
 
 #define LERP( x, y, a )	( ( (x) + ( ( ( (y) - (x) ) * (a) ) >> 8 ) ) & 0x00ff00ff )
 
-static INLINE M2_ALWAYS_INLINE UINT32 fetch_bilinear_texel( const m2_poly_extra_data *object, int translucent, INT32 miplevel, INT32 u, INT32 v )
+INLINE M2_ALWAYS_INLINE UINT32 fetch_bilinear_texel( const m2_poly_extra_data *object, int translucent, INT32 miplevel, INT32 u, INT32 v )
 {
 	UINT32 tex_wrap_x = object->texwrapx;
 	UINT32 tex_wrap_y = object->texwrapy;
@@ -2494,7 +2492,7 @@ static INLINE M2_ALWAYS_INLINE UINT32 fetch_bilinear_texel( const m2_poly_extra_
 	return LERP( tex0x, tex1x, vfrac );
 }
 
-static INLINE INT32 fast_log2( float value )
+INLINE INT32 fast_log2( float value )
 {
 	static const UINT8 s_log2_table[ 128 ] =
 	{
@@ -2516,7 +2514,7 @@ static INLINE INT32 fast_log2( float value )
 	return ( exp << 8 ) | s_log2_table[ ival & 127 ];
 }
 
-static INLINE int count_leading_zeros32( UINT32 v )
+INLINE int count_leading_zeros32( UINT32 v )
 {
 	int n = 0;
 	if( v == 0 )
@@ -2570,7 +2568,7 @@ static void draw_scanline_solid( int scanline, int startx, int stopx, const m2_p
 static UINT32 m_texcolor[ 128 ];
 static UINT32 m_texcolor_key[ 3 ];
 
-static INLINE M2_ALWAYS_INLINE void draw_scanline_tex( int scanline, int startx, int stopx, float ooz, float uoz, float voz,
+INLINE M2_ALWAYS_INLINE void draw_scanline_tex( int scanline, int startx, int stopx, float ooz, float uoz, float voz,
 	float dooz, float duoz, float dvoz, const m2_poly_extra_data *object, int translucent )
 {
 	UINT32 *p = &m_destmap[ scanline * DEST_W ];
@@ -2879,7 +2877,7 @@ static void model2_3d_render( polygon *poly, const struct rectangle *cliprect )
 }
 
 /* 3D rasterizer projection: projects a polygon into screen coordinates */
-static INLINE void model2_3d_project( polygon *poly )
+INLINE void model2_3d_project( polygon *poly )
 {
 	int i;
 	for( i = 0; i < poly->num_vertices; i++ )

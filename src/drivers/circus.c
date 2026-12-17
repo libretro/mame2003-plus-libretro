@@ -32,11 +32,11 @@ D000      Paddle Position and Interrupt Reset
 #include "artwork.h"
 #include "vidhrdw/generic.h"
 
-extern WRITE_HANDLER( circus_clown_x_w );
-extern WRITE_HANDLER( circus_clown_y_w );
-extern WRITE_HANDLER( circus_clown_z_w );
+extern WRITE8_HANDLER( circus_clown_x_w );
+extern WRITE8_HANDLER( circus_clown_y_w );
+extern WRITE8_HANDLER( circus_clown_z_w );
 
-extern WRITE_HANDLER( circus_videoram_w );
+extern WRITE8_HANDLER( circus_videoram_w );
 
 extern VIDEO_START( circus );
 extern VIDEO_UPDATE( crash );
@@ -50,7 +50,7 @@ extern struct Samplesinterface circus_samples_interface;
 #if 0
 static int circus_interrupt;
 
-static READ_HANDLER( ripcord_IN2_r )
+static READ8_HANDLER( ripcord_IN2_r )
 {
 	circus_interrupt ++;
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "circus_int: %02x\n", circus_interrupt);
@@ -126,27 +126,19 @@ OVERLAY_START( crash_overlay )
 OVERLAY_END
 
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x01ff, MRA_RAM },
-	{ 0x1000, 0x1fff, MRA_ROM },
-	{ 0x4000, 0x43ff, MRA_RAM },
-	{ 0x8000, 0x8000, MRA_RAM },
-	{ 0xa000, 0xa000, input_port_0_r },
-	{ 0xc000, 0xc000, input_port_1_r }, /* DSW */
-	{ 0xd000, 0xd000, input_port_2_r }, /*AT*/
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x01ff) AM_RAM
+	AM_RANGE(0x1000, 0x1fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x2000, 0x2000) AM_WRITE(circus_clown_x_w)
+	AM_RANGE(0x3000, 0x3000) AM_WRITE(circus_clown_y_w)
+	AM_RANGE(0x4000, 0x43ff) AM_READWRITE(MRA8_RAM, circus_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0x8000, 0x8000) AM_READWRITE(MRA8_RAM, circus_clown_z_w)
+	AM_RANGE(0xa000, 0xa000) AM_READ(input_port_0_r)
+	AM_RANGE(0xc000, 0xc000) AM_READ(input_port_1_r) /* DSW */
+	AM_RANGE(0xd000, 0xd000) AM_READ(input_port_2_r) /*AT*/
 	/*{ 0xd000, 0xd000, ripcord_IN2_r },*/
-	{ 0xf000, 0xffff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x01ff, MWA_RAM },
-	{ 0x1000, 0x1fff, MWA_ROM },
-	{ 0x2000, 0x2000, circus_clown_x_w },
-	{ 0x3000, 0x3000, circus_clown_y_w },
-	{ 0x4000, 0x43ff, circus_videoram_w, &videoram },
-	{ 0x8000, 0x8000, circus_clown_z_w },
-	{ 0xf000, 0xffff, MWA_ROM },
-MEMORY_END
+	AM_RANGE(0xf000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( circus )
@@ -352,7 +344,7 @@ static MACHINE_DRIVER_START( circus )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6502,11289000/16) /* 705.562kHz */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(57)
@@ -379,7 +371,7 @@ static MACHINE_DRIVER_START( robotbwl )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6502,11289000/16) /* 705.562kHz */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(57)
@@ -404,7 +396,7 @@ static MACHINE_DRIVER_START( crash )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6502,11289000/16) /* 705.562kHz */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,2)
 
 	MDRV_FRAMES_PER_SECOND(57)
@@ -429,7 +421,7 @@ static MACHINE_DRIVER_START( ripcord )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6502, 705562)        /* 11.289MHz / 16 */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	/*MDRV_CPU_VBLANK_INT(ripcord_interrupt,1) */ /*AT*/
 
 	MDRV_FRAMES_PER_SECOND(57)

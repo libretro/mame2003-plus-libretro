@@ -5,6 +5,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 data16_t *gaiden_videoram,*gaiden_videoram2,*gaiden_videoram3;
@@ -76,6 +77,34 @@ static void get_tx_tile_info(int tile_index)
 
 ***************************************************************************/
 
+void gaiden_driver_register_state(void);
+static data16_t gaiden_scroll[6];
+static int gaiden_scrolly_set[3];
+
+static void gaiden_video_postload(void)
+{
+	tilemap_set_scrollx(text_layer, 0, gaiden_scroll[0]);
+	tilemap_set_scrollx(foreground, 0, gaiden_scroll[2]);
+	tilemap_set_scrollx(background, 0, gaiden_scroll[4]);
+	tilemap_set_scrolly(text_layer, 0, gaiden_scrolly_set[0]);
+	tilemap_set_scrolly(foreground, 0, gaiden_scrolly_set[1]);
+	tilemap_set_scrolly(background, 0, gaiden_scrolly_set[2]);
+}
+
+static void gaiden_video_register_state(void)
+{
+	memset(gaiden_scroll, 0, sizeof(gaiden_scroll));
+	memset(gaiden_scrolly_set, 0, sizeof(gaiden_scrolly_set));
+	state_save_register_UINT16("gaiden_vid", 0, "scroll", gaiden_scroll, 6);
+	state_save_register_INT32("gaiden_vid", 0, "scrolly_set", (INT32 *)gaiden_scrolly_set, 3);
+	state_save_register_INT8("gaiden_vid", 0, "tx_offset_y", &tx_offset_y, 1);
+	state_save_register_INT8("gaiden_vid", 0, "bg_offset_y", &bg_offset_y, 1);
+	state_save_register_INT8("gaiden_vid", 0, "fg_offset_y", &fg_offset_y, 1);
+	state_save_register_INT8("gaiden_vid", 0, "spr_offset_y", &spr_offset_y, 1);
+	state_save_register_func_postload(gaiden_video_postload);
+	gaiden_driver_register_state();
+}
+
 VIDEO_START( gaiden )
 {
 	/* set up tile layers */
@@ -98,6 +127,7 @@ VIDEO_START( gaiden )
 	tilemap_set_scrolldx(foreground, 0, -1);
 	tilemap_set_scrolldx(text_layer, 0, -1);
 
+	gaiden_video_register_state();
 	return 0;
 }
 
@@ -127,6 +157,7 @@ VIDEO_START( raiga )
 	if (!sprite_bitmap)
 		return 1;
 
+	gaiden_video_register_state();
 	return 0;
 }
 
@@ -146,6 +177,7 @@ VIDEO_START( drgnbowl )
 	tilemap_set_scrolldx(background, -248, 248);
 	tilemap_set_scrolldx(foreground, -252, 252);
 
+	gaiden_video_register_state();
 	return 0;
 }
 
@@ -163,72 +195,73 @@ WRITE16_HANDLER( gaiden_flip_w )
 		flip_screen_set(data & 1);
 }
 
+static data16_t gaiden_scroll[6];
+static int gaiden_scrolly_set[3];
+
+static void gaiden_set_scrolly(int layer, int value)
+{
+	struct tilemap *tm = layer == 0 ? text_layer : layer == 1 ? foreground : background;
+	gaiden_scrolly_set[layer] = value & 0xffff;
+	tilemap_set_scrolly(tm, 0, value & 0xffff);
+}
+
 WRITE16_HANDLER( gaiden_txscrollx_w )
 {
-	static data16_t scroll;
-	COMBINE_DATA(&scroll);
-	tilemap_set_scrollx(text_layer, 0, scroll);
+	COMBINE_DATA(&gaiden_scroll[0]);
+	tilemap_set_scrollx(text_layer, 0, gaiden_scroll[0]);
 }
 
 WRITE16_HANDLER( gaiden_txscrolly_w )
 {
-	static data16_t scroll;
-	COMBINE_DATA(&scroll);
-	tilemap_set_scrolly(text_layer, 0, (scroll - tx_offset_y) & 0xffff);
+	COMBINE_DATA(&gaiden_scroll[1]);
+	gaiden_set_scrolly(0, gaiden_scroll[1] - tx_offset_y);
 }
 
 WRITE16_HANDLER( gaiden_fgscrollx_w )
 {
-	static data16_t scroll;
-	COMBINE_DATA(&scroll);
-	tilemap_set_scrollx(foreground, 0, scroll);
+	COMBINE_DATA(&gaiden_scroll[2]);
+	tilemap_set_scrollx(foreground, 0, gaiden_scroll[2]);
 }
 
 WRITE16_HANDLER( gaiden_fgscrolly_w )
 {
-	static data16_t scroll;
-	COMBINE_DATA(&scroll);
-	tilemap_set_scrolly(foreground, 0, (scroll - fg_offset_y) & 0xffff);
+	COMBINE_DATA(&gaiden_scroll[3]);
+	gaiden_set_scrolly(1, gaiden_scroll[3] - fg_offset_y);
 }
 
 WRITE16_HANDLER( gaiden_bgscrollx_w )
 {
-	static data16_t scroll;
-	COMBINE_DATA(&scroll);
-	tilemap_set_scrollx(background, 0, scroll);
+	COMBINE_DATA(&gaiden_scroll[4]);
+	tilemap_set_scrollx(background, 0, gaiden_scroll[4]);
 }
 
 WRITE16_HANDLER( gaiden_bgscrolly_w )
 {
-	static data16_t scroll;
-	COMBINE_DATA(&scroll);
-	tilemap_set_scrolly(background, 0, (scroll - bg_offset_y) & 0xffff);
+	COMBINE_DATA(&gaiden_scroll[5]);
+	gaiden_set_scrolly(2, gaiden_scroll[5] - bg_offset_y);
 }
 
 WRITE16_HANDLER( gaiden_txoffsety_w )
 {
-    static data16_t scroll;
 	if (ACCESSING_LSB) {
 		tx_offset_y = data;
-		tilemap_set_scrolly(text_layer, 0, (scroll - tx_offset_y) & 0xffff);
+		gaiden_set_scrolly(0, 0 - tx_offset_y);
 	}
 }
 
 WRITE16_HANDLER( gaiden_fgoffsety_w )
 {
-    static data16_t scroll;
 	if (ACCESSING_LSB) {
 		fg_offset_y = data;
-		tilemap_set_scrolly(foreground, 0, (scroll - fg_offset_y) & 0xffff);
+		gaiden_set_scrolly(1, 0 - fg_offset_y);
 	}
 }
 
 WRITE16_HANDLER( gaiden_bgoffsety_w )
 {
-    static data16_t scroll;
 	if (ACCESSING_LSB) {
 		bg_offset_y = data;
-		tilemap_set_scrolly(background, 0, (scroll - bg_offset_y) & 0xffff);
+		gaiden_set_scrolly(2, 0 - bg_offset_y);
 	}
 }
 

@@ -35,7 +35,7 @@
 **	CODE CODE
 **#################################################################################################*/
 
-static INLINE char *signed_16bit(INT16 val)
+INLINE char *signed_16bit(INT16 val)
 {
 	static char temp[10];
 	if (val < 0)

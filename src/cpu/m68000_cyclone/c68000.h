@@ -1,6 +1,7 @@
 #ifndef C68000_H
 #define C68000_H
 #include "cyclone.h"
+#include "cpuintrf.h"
 
 typedef struct
 {
@@ -24,17 +25,6 @@ extern Cyclone_Regs cyclone;
 #define cyclone_INT_ACK_AUTOVECTOR    -1
 #define cyclone_STOP     0x10
 
-extern void cyclone_init(void);
-extern void cyclone_reset(void *param);
-extern void cyclone_exit(void);
-extern int  cyclone_execute(int cycles);
-extern unsigned cyclone_get_context(void *dst);
-extern void cyclone_set_context(void *src);
-extern unsigned cyclone_get_reg(int regnum);
-extern void cyclone_set_reg(int regnum, unsigned val);
-extern void cyclone_set_irq_line(int irqline, int state);
-extern void cyclone_set_irq_callback(int (*callback)(int irqline));
-extern const char *cyclone_info(void *context, int regnum);
-extern unsigned cyclone_dasm(char *buffer, unsigned pc);
+void cyclone_get_info(UINT32 state, union cpuinfo *info);
 
 #endif

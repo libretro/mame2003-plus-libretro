@@ -25,7 +25,6 @@ static data16_t *pasha2_wram;
 static UINT16 *pasha2_bg_bitmap[2];	/* 512 x 256, palette 0x100-0x1ff */
 static UINT16 *pasha2_fg_bitmap[2];	/* 512 x 256, palette 0x000-0x0ff, 0 = transparent */
 static int pasha2_vbuffer;
-static int pasha2_mainbank;
 static int pasha2_okibank[2];
 static UINT8 pasha2_palram[0x400];	/* 0x000-0x1ff: low bytes, 0x200-0x3ff: high bytes */
 
@@ -167,8 +166,7 @@ static WRITE16_HANDLER( pasha2_misc_w )
 				case 0xb000:
 				case 0xc000:
 				case 0xd000:
-					pasha2_mainbank = (bank >> 12) & 7;
-					cpu_setbank(1, memory_region(REGION_USER1) + pasha2_mainbank * 0x400000);
+					memory_set_bank(1, (bank >> 12) & 7);
 					break;
 			}
 		}
@@ -225,58 +223,43 @@ static READ16_HANDLER( pasha2_speedup_r )
     Memory maps
 ***************************************************************************/
 
-static MEMORY_READ16_START( pasha2_readmem )
-	{ 0x00000000, 0x001fffff, MRA16_RAM },
-	{ 0x40000000, 0x4003ffff, pasha2_bitmap_r },
-	{ 0x80000000, 0x803fffff, MRA16_BANK1 },
-	{ 0xe0000000, 0xe00003ff, pasha2_palette_r },
-	{ 0xfff80000, 0xffffffff, MRA16_BANK2 },
-MEMORY_END
+static ADDRESS_MAP_START( pasha2_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x00000000, 0x001fffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&pasha2_wram)
+	AM_RANGE(0x40000000, 0x4003ffff) AM_READ(pasha2_bitmap_r)
+	AM_RANGE(0x40000000, 0x4001ffff) AM_WRITE(pasha2_bg_bitmap_w)
+	AM_RANGE(0x40020000, 0x4003ffff) AM_WRITE(pasha2_fg_bitmap_w)
+	AM_RANGE(0x40060000, 0x40060001) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0x40064000, 0x40064001) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0x40068000, 0x40068001) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0x4006c000, 0x4006c001) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0x40070000, 0x40070001) AM_WRITE(pasha2_vbuffer_clear_w)
+	AM_RANGE(0x40074000, 0x40074001) AM_WRITE(pasha2_vbuffer_set_w)
+	AM_RANGE(0x40078000, 0x40078001) AM_WRITE(MWA16_NOP)	/* once at startup -> to disable the eeprom? */
+	AM_RANGE(0x80000000, 0x803fffff) AM_READWRITE(MRA16_BANK1, MWA16_ROM)
+	AM_RANGE(0xe0000000, 0xe00003ff) AM_READWRITE(pasha2_palette_r, pasha2_palette_w)
+	AM_RANGE(0xfff80000, 0xffffffff) AM_READWRITE(MRA16_BANK2, MWA16_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE16_START( pasha2_writemem )
-	{ 0x00000000, 0x001fffff, MWA16_RAM, &pasha2_wram },
-	{ 0x40000000, 0x4001ffff, pasha2_bg_bitmap_w },
-	{ 0x40020000, 0x4003ffff, pasha2_fg_bitmap_w },
-	{ 0x40060000, 0x40060001, MWA16_NOP },
-	{ 0x40064000, 0x40064001, MWA16_NOP },
-	{ 0x40068000, 0x40068001, MWA16_NOP },
-	{ 0x4006c000, 0x4006c001, MWA16_NOP },
-	{ 0x40070000, 0x40070001, pasha2_vbuffer_clear_w },
-	{ 0x40074000, 0x40074001, pasha2_vbuffer_set_w },
-	{ 0x40078000, 0x40078001, MWA16_NOP },	/* once at startup -> to disable the eeprom? */
-	{ 0x80000000, 0x803fffff, MWA16_ROM },
-	{ 0xe0000000, 0xe00003ff, pasha2_palette_w },
-	{ 0xfff80000, 0xffffffff, MWA16_ROM },
-MEMORY_END
-
-static PORT_READ16_START( pasha2_readport )
-	{ 0x08, 0x0b, MRA16_NOP },	/* sound status? */
-	{ 0x18, 0x1b, MRA16_NOP },	/* sound status? */
-	{ 0x40, 0x43, pasha2_coins_r },
-	{ 0x60, 0x63, pasha2_dsw_r },
-	{ 0x80, 0x83, pasha2_inputs_r },
-	{ 0xe2, 0xe3, pasha2_oki0_r },
-	{ 0xe6, 0xe7, pasha2_oki1_r },
-PORT_END
-
-static PORT_WRITE16_START( pasha2_writeport )
-	{ 0x20, 0x23, MWA16_NOP },	/* lamps */
-	{ 0xa0, 0xa3, MWA16_NOP },	/* soundlatch? */
-	{ 0xc0, 0xc3, pasha2_misc_w },
-	{ 0xe2, 0xe3, pasha2_oki0_w },
-	{ 0xe6, 0xe7, pasha2_oki1_w },
-	{ 0xe8, 0xeb, pasha2_oki0_bank_w },
-	{ 0xec, 0xef, pasha2_oki1_bank_w },
-PORT_END
+static ADDRESS_MAP_START( pasha2_portmap, ADDRESS_SPACE_IO, 16 )
+	AM_RANGE(0x08, 0x0b) AM_READ(MRA16_NOP)	/* sound status? */
+	AM_RANGE(0x18, 0x1b) AM_READ(MRA16_NOP)	/* sound status? */
+	AM_RANGE(0x20, 0x23) AM_WRITE(MWA16_NOP)	/* lamps */
+	AM_RANGE(0x40, 0x43) AM_READ(pasha2_coins_r)
+	AM_RANGE(0x60, 0x63) AM_READ(pasha2_dsw_r)
+	AM_RANGE(0x80, 0x83) AM_READ(pasha2_inputs_r)
+	AM_RANGE(0xa0, 0xa3) AM_WRITE(MWA16_NOP)	/* soundlatch? */
+	AM_RANGE(0xc0, 0xc3) AM_WRITE(pasha2_misc_w)
+	AM_RANGE(0xe2, 0xe3) AM_READWRITE(pasha2_oki0_r, pasha2_oki0_w)
+	AM_RANGE(0xe6, 0xe7) AM_READWRITE(pasha2_oki1_r, pasha2_oki1_w)
+	AM_RANGE(0xe8, 0xeb) AM_WRITE(pasha2_oki0_bank_w)
+	AM_RANGE(0xec, 0xef) AM_WRITE(pasha2_oki1_bank_w)
+ADDRESS_MAP_END
 
 /* AT89C52: ports are unimplemented in MAME too */
-static MEMORY_READ_START( pasha2_audio_readmem )
-	{ 0x0000, 0x1fff, MRA_ROM },
-MEMORY_END
 
-static MEMORY_WRITE_START( pasha2_audio_writemem )
-	{ 0x0000, 0x1fff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( pasha2_audio_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
 
 /***************************************************************************
@@ -375,13 +358,13 @@ static MACHINE_INIT( pasha2 )
 
 static MACHINE_DRIVER_START( pasha2 )
 	MDRV_CPU_ADD_TAG("main", E116XT, 20000000*4)	/* 4x internal multiplier */
-	MDRV_CPU_MEMORY(pasha2_readmem,pasha2_writemem)
-	MDRV_CPU_PORTS(pasha2_readport,pasha2_writeport)
+	MDRV_CPU_PROGRAM_MAP(pasha2_map, 0)
+	MDRV_CPU_IO_MAP(pasha2_portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD_TAG("audio", I8052, 12000000 / I8051_CLOCK_DIVIDER)	/* AT89C52, clock from docs */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(pasha2_audio_readmem,pasha2_audio_writemem)
+	MDRV_CPU_PROGRAM_MAP(pasha2_audio_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(0)
@@ -440,7 +423,6 @@ ROM_END
 static void pasha2_postload(void)
 {
 	int i;
-	cpu_setbank(1, memory_region(REGION_USER1) + pasha2_mainbank * 0x400000);
 	OKIM6295_set_bank_base(0, pasha2_okibank[0] * 0x40000);
 	OKIM6295_set_bank_base(1, pasha2_okibank[1] * 0x40000);
 	for (i = 0; i < 0x200; i++)
@@ -449,17 +431,16 @@ static void pasha2_postload(void)
 
 static DRIVER_INIT( pasha2 )
 {
-	pasha2_mainbank = 0;
 	pasha2_okibank[0] = pasha2_okibank[1] = 0;
 	pasha2_vbuffer = 0;
 	memset(pasha2_palram, 0, sizeof(pasha2_palram));
 
-	cpu_setbank(1, memory_region(REGION_USER1));
-	cpu_setbank(2, memory_region(REGION_USER2));
-	install_mem_read16_handler(0, 0x95744, 0x95747, pasha2_speedup_r);
+	memory_configure_bank(1, 0, 6, memory_region(REGION_USER1), 0x400000);
+	memory_set_bank(1, 0);
+	memory_set_bankptr(2, memory_region(REGION_USER2));
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x95744, 0x95747, 0, 0, pasha2_speedup_r);
 
 	state_save_register_int  ("pasha2", 0, "vbuffer", &pasha2_vbuffer);
-	state_save_register_int  ("pasha2", 0, "mainbank", &pasha2_mainbank);
 	state_save_register_INT32("pasha2", 0, "okibank", pasha2_okibank, 2);
 	state_save_register_UINT8("pasha2", 0, "palette", pasha2_palram, sizeof(pasha2_palram));
 	state_save_register_func_postload(pasha2_postload);

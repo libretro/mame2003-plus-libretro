@@ -35,11 +35,15 @@ static void get_tile_info(int tile_index)
  *
  *************************************/
 
+void meadows_driver_register_state(void);
+
 VIDEO_START( meadows )
 {
 	bg_tilemap = tilemap_create(get_tile_info, tilemap_scan_rows, TILEMAP_OPAQUE, 8,8, 32,30);
 	if (!bg_tilemap)
 		return 1;
+	meadows_driver_register_state();
+
 	return 0;
 }
 
@@ -51,7 +55,7 @@ VIDEO_START( meadows )
  *
  *************************************/
 
-WRITE_HANDLER( meadows_videoram_w )
+WRITE8_HANDLER( meadows_videoram_w )
 {
 	videoram[offset] = data;
 	tilemap_mark_tile_dirty(bg_tilemap, offset);
@@ -65,7 +69,7 @@ WRITE_HANDLER( meadows_videoram_w )
  *
  *************************************/
 
-WRITE_HANDLER( meadows_spriteram_w )
+WRITE8_HANDLER( meadows_spriteram_w )
 {
 	if (spriteram[offset] != data)
 		force_partial_update(cpu_getscanline());

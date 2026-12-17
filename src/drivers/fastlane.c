@@ -18,8 +18,8 @@ TODO:
 
 /* from vidhrdw/fastlane.c */
 extern unsigned char *fastlane_k007121_regs,*fastlane_videoram1,*fastlane_videoram2;
-WRITE_HANDLER( fastlane_vram1_w );
-WRITE_HANDLER( fastlane_vram2_w );
+WRITE8_HANDLER( fastlane_vram1_w );
+WRITE8_HANDLER( fastlane_vram2_w );
 PALETTE_INIT( fastlane );
 VIDEO_START( fastlane );
 VIDEO_UPDATE( fastlane );
@@ -29,16 +29,16 @@ static INTERRUPT_GEN( fastlane_interrupt )
 	if (cpu_getiloops() == 0)
 	{
 		if (K007121_ctrlram[0][0x07] & 0x02)
-			cpu_set_irq_line(0, HD6309_IRQ_LINE, HOLD_LINE);
+			cpunum_set_input_line(0, HD6309_IRQ_LINE, HOLD_LINE);
 	}
 	else if (cpu_getiloops() % 2)
 	{
 		if (K007121_ctrlram[0][0x07] & 0x01)
-			cpu_set_irq_line(0, IRQ_LINE_NMI, PULSE_LINE);
+			cpunum_set_input_line(0, INPUT_LINE_NMI, PULSE_LINE);
 	}
 }
 
-WRITE_HANDLER( k007121_registers_w )
+WRITE8_HANDLER( k007121_registers_w )
 {
 	if (offset < 8)
 		K007121_ctrl_0_w(offset,data);
@@ -46,18 +46,14 @@ WRITE_HANDLER( k007121_registers_w )
 		fastlane_k007121_regs[offset] = data;
 }
 
-static WRITE_HANDLER( fastlane_bankswitch_w )
+static WRITE8_HANDLER( fastlane_bankswitch_w )
 {
-	int bankaddress;
-	unsigned char *RAM = memory_region(REGION_CPU1);
-
 	/* bits 0 & 1 coin counters */
 	coin_counter_w(0,data & 0x01);
 	coin_counter_w(1,data & 0x02);
 
 	/* bits 2 & 3 = bank number */
-	bankaddress = 0x10000 + ((data & 0x0c) >> 2) * 0x4000;
-	cpu_setbank(1,&RAM[bankaddress]);
+	memory_set_bank(1, (data & 0x0c) >> 2);
 
 	/* bit 4: bank # for the 007232 (chip 2) */
 	K007232_set_bank(1,0 + ((data & 0x10) >> 4),2 + ((data & 0x10) >> 4));
@@ -65,59 +61,58 @@ static WRITE_HANDLER( fastlane_bankswitch_w )
 	/* other bits seems to be unused */
 }
 
+static MACHINE_INIT( fastlane )
+{
+	memory_configure_bank(1, 0, 4, memory_region(REGION_CPU1) + 0x10000, 0x4000);
+}
+
 /* Read and write handlers for one K007232 chip:
    even and odd register are mapped swapped */
 
-static READ_HANDLER( fastlane_K007232_read_port_0_r )
+static READ8_HANDLER( fastlane_K007232_read_port_0_r )
 {
 	return K007232_read_port_0_r(offset ^ 1);
 }
-static WRITE_HANDLER( fastlane_K007232_write_port_0_w )
+static WRITE8_HANDLER( fastlane_K007232_write_port_0_w )
 {
 	K007232_write_port_0_w(offset ^ 1, data);
 }
-static READ_HANDLER( fastlane_K007232_read_port_1_r )
+static READ8_HANDLER( fastlane_K007232_read_port_1_r )
 {
 	return K007232_read_port_1_r(offset ^ 1);
 }
-static WRITE_HANDLER( fastlane_K007232_write_port_1_w )
+static WRITE8_HANDLER( fastlane_K007232_write_port_1_w )
 {
 	K007232_write_port_1_w(offset ^ 1, data);
 }
 
 
 
-static MEMORY_READ_START( fastlane_readmem )
-	{ 0x0000, 0x005f, MRA_RAM },
-	{ 0x0800, 0x0800, input_port_2_r }, 	/* DIPSW #3 */
-	{ 0x0801, 0x0801, input_port_5_r }, 	/* 2P inputs */
-	{ 0x0802, 0x0802, input_port_4_r }, 	/* 1P inputs */
-	{ 0x0803, 0x0803, input_port_3_r }, 	/* COINSW */
-	{ 0x0900, 0x0900, input_port_0_r }, 	/* DIPSW #1 */
-	{ 0x0901, 0x0901, input_port_1_r }, 	/* DISPW #2 */
-	{ 0x0d00, 0x0d0d, fastlane_K007232_read_port_0_r },/* 007232 registers (chip 1) */
-	{ 0x0e00, 0x0e0d, fastlane_K007232_read_port_1_r },/* 007232 registers (chip 2) */
-	{ 0x0f00, 0x0f1f, K051733_r },			/* 051733 (protection) */
-	{ 0x1000, 0x1fff, MRA_RAM },			/* Palette RAM/Work RAM */
-	{ 0x2000, 0x3fff, MRA_RAM },			/* Video RAM + Sprite RAM */
-	{ 0x4000, 0x7fff, MRA_BANK1 },			/* banked ROM */
-	{ 0x8000, 0xffff, MRA_ROM },			/* ROM */
-MEMORY_END
-
-static MEMORY_WRITE_START( fastlane_writemem )
-	{ 0x0000, 0x005f, k007121_registers_w, &fastlane_k007121_regs },/* 007121 registers */
-	{ 0x0b00, 0x0b00, watchdog_reset_w },		/* watchdog reset */
-	{ 0x0c00, 0x0c00, fastlane_bankswitch_w },	/* bankswitch control */
-	{ 0x0d00, 0x0d0d, fastlane_K007232_write_port_0_w },	/* 007232 registers (chip 1) */
-	{ 0x0e00, 0x0e0d, fastlane_K007232_write_port_1_w },	/* 007232 registers (chip 2) */
-	{ 0x0f00, 0x0f1f, K051733_w },				/* 051733 (protection) */
-	{ 0x1000, 0x17ff, paletteram_xBBBBBGGGGGRRRRR_swap_w, &paletteram },/* palette RAM */
-	{ 0x1800, 0x1fff, MWA_RAM },				/* Work RAM */
-	{ 0x2000, 0x27ff, fastlane_vram1_w, &fastlane_videoram1 },
-	{ 0x2800, 0x2fff, fastlane_vram2_w, &fastlane_videoram2 },
-	{ 0x3000, 0x3fff, MWA_RAM, &spriteram },	/* Sprite RAM */
-	{ 0x4000, 0xffff, MWA_ROM },				/* ROM/banked ROM */
-MEMORY_END
+static ADDRESS_MAP_START( fastlane_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x005f) AM_READWRITE(MRA8_RAM, k007121_registers_w) AM_BASE(&fastlane_k007121_regs)	/* 007121 registers */
+	AM_RANGE(0x0800, 0x0800) AM_READ(input_port_2_r) 	/* DIPSW #3 */
+	AM_RANGE(0x0801, 0x0801) AM_READ(input_port_5_r) 	/* 2P inputs */
+	AM_RANGE(0x0802, 0x0802) AM_READ(input_port_4_r) 	/* 1P inputs */
+	AM_RANGE(0x0803, 0x0803) AM_READ(input_port_3_r) 	/* COINSW */
+	AM_RANGE(0x0900, 0x0900) AM_READ(input_port_0_r) 	/* DIPSW #1 */
+	AM_RANGE(0x0901, 0x0901) AM_READ(input_port_1_r) 	/* DISPW #2 */
+	AM_RANGE(0x0b00, 0x0b00) AM_WRITE(watchdog_reset_w)		/* watchdog reset */
+	AM_RANGE(0x0c00, 0x0c00) AM_WRITE(fastlane_bankswitch_w)	/* bankswitch control */
+	AM_RANGE(0x0d00, 0x0d0d) AM_READWRITE(fastlane_K007232_read_port_0_r, fastlane_K007232_write_port_0_w)	/* 007232 registers (chip 1) */
+	AM_RANGE(0x0e00, 0x0e0d) AM_READWRITE(fastlane_K007232_read_port_1_r, fastlane_K007232_write_port_1_w)	/* 007232 registers (chip 2) */
+	AM_RANGE(0x0f00, 0x0f1f) AM_READWRITE(K051733_r, K051733_w)	/* 051733 (protection) */
+	AM_RANGE(0x1000, 0x1fff) AM_READ(MRA8_RAM)			/* Palette RAM/Work RAM */
+	AM_RANGE(0x1000, 0x17ff) AM_WRITE(paletteram_xBBBBBGGGGGRRRRR_swap_w) AM_BASE(&paletteram)/* palette RAM */
+	AM_RANGE(0x1800, 0x1fff) AM_WRITE(MWA8_RAM)				/* Work RAM */
+	AM_RANGE(0x2000, 0x3fff) AM_READ(MRA8_RAM)			/* Video RAM + Sprite RAM */
+	AM_RANGE(0x2000, 0x27ff) AM_WRITE(fastlane_vram1_w) AM_BASE(&fastlane_videoram1)
+	AM_RANGE(0x2800, 0x2fff) AM_WRITE(fastlane_vram2_w) AM_BASE(&fastlane_videoram2)
+	AM_RANGE(0x3000, 0x3fff) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram)	/* Sprite RAM */
+	AM_RANGE(0x4000, 0x7fff) AM_READ(MRA8_BANK1)			/* banked ROM */
+	AM_RANGE(0x4000, 0xffff) AM_WRITE(MWA8_ROM)				/* ROM/banked ROM */
+	AM_RANGE(0x8000, 0xffff) AM_READ(MRA8_ROM)			/* ROM */
+	AM_RANGE(0x0060, 0x0aff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 /***************************************************************************
 
@@ -278,9 +273,10 @@ static MACHINE_DRIVER_START( fastlane )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(HD6309, 3000000)		/* 24MHz/8? */
-	MDRV_CPU_MEMORY(fastlane_readmem,fastlane_writemem)
+	MDRV_CPU_PROGRAM_MAP(fastlane_map, 0)
 	MDRV_CPU_VBLANK_INT(fastlane_interrupt,16)	/* 1 IRQ + ??? NMI (generated by the 007121) */
 
+	MDRV_MACHINE_INIT(fastlane)
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
 

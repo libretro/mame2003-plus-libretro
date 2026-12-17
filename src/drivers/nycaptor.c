@@ -147,6 +147,7 @@ Stephh's additional notes (based on the game Z80 code and some tests) :
 
 #include <math.h>
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "cpu/z80/z80.h"
 
@@ -161,67 +162,67 @@ static int sound_nmi_enable=0,pending_nmi=0;
 int nyc_gametype=0;
 
 
-WRITE_HANDLER( nycaptor_videoram_w );
-WRITE_HANDLER( nycaptor_spriteram_w );
-WRITE_HANDLER( nycaptor_palette_w );
-WRITE_HANDLER( nycaptor_gfxctrl_w );
-WRITE_HANDLER( nycaptor_scrlram_w );
-WRITE_HANDLER( nycaptor_68705_portA_w );
-WRITE_HANDLER( nycaptor_68705_portB_w );
-WRITE_HANDLER( nycaptor_68705_portC_w );
-WRITE_HANDLER( nycaptor_68705_ddrA_w );
-WRITE_HANDLER( nycaptor_68705_ddrB_w );
-WRITE_HANDLER( nycaptor_68705_ddrC_w );
-WRITE_HANDLER( nycaptor_mcu_w );
+WRITE8_HANDLER( nycaptor_videoram_w );
+WRITE8_HANDLER( nycaptor_spriteram_w );
+WRITE8_HANDLER( nycaptor_palette_w );
+WRITE8_HANDLER( nycaptor_gfxctrl_w );
+WRITE8_HANDLER( nycaptor_scrlram_w );
+WRITE8_HANDLER( nycaptor_68705_portA_w );
+WRITE8_HANDLER( nycaptor_68705_portB_w );
+WRITE8_HANDLER( nycaptor_68705_portC_w );
+WRITE8_HANDLER( nycaptor_68705_ddrA_w );
+WRITE8_HANDLER( nycaptor_68705_ddrB_w );
+WRITE8_HANDLER( nycaptor_68705_ddrC_w );
+WRITE8_HANDLER( nycaptor_mcu_w );
 
-READ_HANDLER( nycaptor_mcu_r );
-READ_HANDLER( nycaptor_mcu_status_r1 );
-READ_HANDLER( nycaptor_mcu_status_r2 );
-READ_HANDLER( nycaptor_spriteram_r );
-READ_HANDLER( nycaptor_palette_r );
-READ_HANDLER( nycaptor_gfxctrl_r );
-READ_HANDLER( nycaptor_scrlram_r );
-READ_HANDLER( nycaptor_68705_portC_r );
-READ_HANDLER( nycaptor_68705_portB_r );
-READ_HANDLER( nycaptor_68705_portA_r );
-READ_HANDLER( nycaptor_videoram_r );
+READ8_HANDLER( nycaptor_mcu_r );
+READ8_HANDLER( nycaptor_mcu_status_r1 );
+READ8_HANDLER( nycaptor_mcu_status_r2 );
+READ8_HANDLER( nycaptor_spriteram_r );
+READ8_HANDLER( nycaptor_palette_r );
+READ8_HANDLER( nycaptor_gfxctrl_r );
+READ8_HANDLER( nycaptor_scrlram_r );
+READ8_HANDLER( nycaptor_68705_portC_r );
+READ8_HANDLER( nycaptor_68705_portB_r );
+READ8_HANDLER( nycaptor_68705_portA_r );
+READ8_HANDLER( nycaptor_videoram_r );
 
 
-static WRITE_HANDLER( sub_cpu_halt_w )
+static WRITE8_HANDLER( sub_cpu_halt_w )
 {
-	cpu_set_halt_line(1, (data )? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_HALT, (data )? ASSERT_LINE : CLEAR_LINE);
 }
 
 static UINT8 snd_data;
 
-READ_HANDLER( from_snd_r )
+READ8_HANDLER( from_snd_r )
 {
 	return snd_data;
 }
 
-WRITE_HANDLER( to_main_w )
+WRITE8_HANDLER( to_main_w )
 {
 	snd_data = data;
 }
 
 
-READ_HANDLER(nycaptor_sharedram_r)
+READ8_HANDLER(nycaptor_sharedram_r)
 {
 	return nycaptor_sharedram[offset];
 }
 
-WRITE_HANDLER(nycaptor_sharedram_w)
+WRITE8_HANDLER(nycaptor_sharedram_w)
 {
 	nycaptor_sharedram[offset]=data;
 }
 
 
-static READ_HANDLER( nycaptor_b_r )
+static READ8_HANDLER( nycaptor_b_r )
 {
 		return 1;
 }
 
-static READ_HANDLER( nycaptor_by_r )
+static READ8_HANDLER( nycaptor_by_r )
 {
 	int port=readinputport(6);
 	if(nyc_gametype==1)
@@ -229,18 +230,20 @@ static READ_HANDLER( nycaptor_by_r )
 		return port-8;
 }
 
-static READ_HANDLER( nycaptor_bx_r )
+static READ8_HANDLER( nycaptor_bx_r )
 {
 		return (readinputport(5)+0x27)|1;
 }
 
 
-static WRITE_HANDLER( sound_cpu_reset_w )
+static WRITE8_HANDLER( sound_cpu_reset_w )
 {
-	cpu_set_reset_line(2, (data&1 )? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(2, INPUT_LINE_RESET, (data&1 )? ASSERT_LINE : CLEAR_LINE);
 }
 
 static int vol_ctrl[16];
+
+void nycaptor_mcu_register_state(void);
 
 static MACHINE_INIT( ta7630 )
 {
@@ -249,6 +252,14 @@ static MACHINE_INIT( ta7630 )
 	double db			= 0.0;
 	double db_step		= 0.50;	/* 0.50 dB step (at least, maybe more) */
 	double db_step_inc	= 0.275;
+
+	state_save_register_int("nycaptor", 0, "generic_control_reg", &generic_control_reg);
+	memory_configure_bank(1, 0, (memory_region_length(REGION_CPU1) - 0x10000) / 0x4000, memory_region(REGION_CPU1) + 0x10000, 0x4000);
+	state_save_register_int("nycaptor", 0, "sound_nmi_enable", &sound_nmi_enable);
+	state_save_register_int("nycaptor", 0, "pending_nmi", &pending_nmi);
+	state_save_register_UINT8("nycaptor", 0, "snd_data", &snd_data, 1);
+	nycaptor_mcu_register_state();
+
 	for (i=0; i<16; i++)
 	{
 		double max = 100.0 / pow(10.0, db/20.0 );
@@ -261,32 +272,32 @@ static MACHINE_INIT( ta7630 )
 
 static void nmi_callback(int param)
 {
-	if (sound_nmi_enable) cpu_set_irq_line(2,IRQ_LINE_NMI,PULSE_LINE);
+	if (sound_nmi_enable) cpunum_set_input_line(2,INPUT_LINE_NMI,PULSE_LINE);
 	else pending_nmi = 1;
 }
 
-static WRITE_HANDLER( sound_command_w )
+static WRITE8_HANDLER( sound_command_w )
 {
 	soundlatch_w(0,data);
 	timer_set(TIME_NOW,data,nmi_callback);
 }
 
-static WRITE_HANDLER( nmi_disable_w )
+static WRITE8_HANDLER( nmi_disable_w )
 {
 	sound_nmi_enable = 0;
 }
 
-static WRITE_HANDLER( nmi_enable_w )
+static WRITE8_HANDLER( nmi_enable_w )
 {
 	sound_nmi_enable = 1;
 	if (pending_nmi)
 	{
-		cpu_set_irq_line(2,IRQ_LINE_NMI,PULSE_LINE);
+		cpunum_set_input_line(2,INPUT_LINE_NMI,PULSE_LINE);
 		pending_nmi = 0;
 	}
 }
 
-static WRITE_HANDLER(unk_w)
+static WRITE8_HANDLER(unk_w)
 {
 
 }
@@ -311,158 +322,122 @@ static struct MSM5232interface msm5232_interface =
 };
 
 
-static READ_HANDLER ( nycaptor_generic_control_r )
+static READ8_HANDLER ( nycaptor_generic_control_r )
 {
 	return generic_control_reg;
 }
 
-static WRITE_HANDLER( nycaptor_generic_control_w )
+static WRITE8_HANDLER( nycaptor_generic_control_w )
 {
 	generic_control_reg = data;
-	cpu_setbank(1, memory_region(REGION_CPU1) + 0x10000 + ((data&0x08)>>3)*0x4000 );
+	memory_set_bank(1, (data & 0x08) >> 3);
 }
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xc000, 0xc7ff, nycaptor_videoram_r },
-	{ 0xd000, 0xd000, nycaptor_mcu_r },
-	{ 0xd002, 0xd002, nycaptor_generic_control_r },
-	{ 0xd400, 0xd400, from_snd_r },
-	{ 0xd401, 0xd401, MRA_NOP },
-	{ 0xd800, 0xd800, input_port_0_r },
-	{ 0xd801, 0xd801, input_port_1_r },
-	{ 0xd802, 0xd802, input_port_2_r },
-	{ 0xd803, 0xd803, input_port_3_r },
-	{ 0xd804, 0xd804, input_port_4_r },
-	{ 0xd805, 0xd805, nycaptor_mcu_status_r1 },
-	{ 0xd806, 0xd806, MRA_NOP }, /* unknown ?sound? */
-	{ 0xd807, 0xd807, nycaptor_mcu_status_r2 },
-	{ 0xdc00, 0xdc9f, nycaptor_spriteram_r},
-	{ 0xdca0, 0xdcbf, nycaptor_scrlram_r },
-	{ 0xdd00, 0xdeff, nycaptor_palette_r },
-	{ 0xdf03, 0xdf03, nycaptor_gfxctrl_r },
-	{ 0xe000, 0xffff, nycaptor_sharedram_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xc7ff, nycaptor_videoram_w, &videoram, &videoram_size },
-	{ 0xd000, 0xd000, nycaptor_mcu_w },
-	{ 0xd001, 0xd001, sub_cpu_halt_w },
-	{ 0xd002, 0xd002, nycaptor_generic_control_w },	/* bit 3 - memory bank at 0x8000-0xbfff */
-	{ 0xd400, 0xd400, sound_command_w },
-	{ 0xd403, 0xd403, sound_cpu_reset_w },
-	{ 0xdc00, 0xdc9f, nycaptor_spriteram_w},
-	{ 0xdca0, 0xdcbf, nycaptor_scrlram_w, &nycaptor_scrlram },
-	{ 0xdce1, 0xdce1, MWA_NOP},
-	{ 0xdd00, 0xdeff, nycaptor_palette_w },
-	{ 0xdf03, 0xdf03, nycaptor_gfxctrl_w },
-	{ 0xe000, 0xffff, nycaptor_sharedram_w,&nycaptor_sharedram },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0xc000, 0xc7ff) AM_READWRITE(nycaptor_videoram_r, nycaptor_videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0xd000, 0xd000) AM_READWRITE(nycaptor_mcu_r, nycaptor_mcu_w)
+	AM_RANGE(0xd001, 0xd001) AM_WRITE(sub_cpu_halt_w)
+	AM_RANGE(0xd002, 0xd002) AM_READWRITE(nycaptor_generic_control_r, nycaptor_generic_control_w)	/* bit 3 - memory bank at 0x8000-0xbfff */
+	AM_RANGE(0xd400, 0xd400) AM_READWRITE(from_snd_r, sound_command_w)
+	AM_RANGE(0xd401, 0xd401) AM_READ(MRA8_NOP)
+	AM_RANGE(0xd403, 0xd403) AM_WRITE(sound_cpu_reset_w)
+	AM_RANGE(0xd800, 0xd800) AM_READ(input_port_0_r)
+	AM_RANGE(0xd801, 0xd801) AM_READ(input_port_1_r)
+	AM_RANGE(0xd802, 0xd802) AM_READ(input_port_2_r)
+	AM_RANGE(0xd803, 0xd803) AM_READ(input_port_3_r)
+	AM_RANGE(0xd804, 0xd804) AM_READ(input_port_4_r)
+	AM_RANGE(0xd805, 0xd805) AM_READ(nycaptor_mcu_status_r1)
+	AM_RANGE(0xd806, 0xd806) AM_READ(MRA8_NOP) /* unknown ?sound? */
+	AM_RANGE(0xd807, 0xd807) AM_READ(nycaptor_mcu_status_r2)
+	AM_RANGE(0xdc00, 0xdc9f) AM_READWRITE(nycaptor_spriteram_r, nycaptor_spriteram_w)
+	AM_RANGE(0xdca0, 0xdcbf) AM_READWRITE(nycaptor_scrlram_r, nycaptor_scrlram_w) AM_BASE(&nycaptor_scrlram)
+	AM_RANGE(0xdce1, 0xdce1) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xdd00, 0xdeff) AM_READWRITE(nycaptor_palette_r, nycaptor_palette_w)
+	AM_RANGE(0xdf03, 0xdf03) AM_READWRITE(nycaptor_gfxctrl_r, nycaptor_gfxctrl_w)
+	AM_RANGE(0xe000, 0xffff) AM_READWRITE(nycaptor_sharedram_r, nycaptor_sharedram_w) AM_BASE(&nycaptor_sharedram)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( readmem_sub )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0xd800, 0xd800, input_port_0_r },
-	{ 0xd801, 0xd801, input_port_1_r },
-	{ 0xd802, 0xd802, input_port_2_r },
-	{ 0xd803, 0xd803, input_port_3_r },
-	{ 0xd804, 0xd804, input_port_4_r },
-	{ 0xdc00, 0xdc9f, nycaptor_spriteram_r},
-	{ 0xdd00, 0xdeff, nycaptor_palette_r },
-	{ 0xdf00, 0xdf00, nycaptor_bx_r },
-	{ 0xdf01, 0xdf01, nycaptor_by_r },
-	{ 0xdf02, 0xdf02, nycaptor_b_r },
-	{ 0xdf03, 0xdf03, nycaptor_gfxctrl_r },
-	{ 0xe000, 0xffff, nycaptor_sharedram_r },
-MEMORY_END
+static ADDRESS_MAP_START( map_sub, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0xc000, 0xc7ff) AM_WRITE(nycaptor_videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0xd800, 0xd800) AM_READ(input_port_0_r)
+	AM_RANGE(0xd801, 0xd801) AM_READ(input_port_1_r)
+	AM_RANGE(0xd802, 0xd802) AM_READ(input_port_2_r)
+	AM_RANGE(0xd803, 0xd803) AM_READ(input_port_3_r)
+	AM_RANGE(0xd804, 0xd804) AM_READ(input_port_4_r)
+	AM_RANGE(0xdc00, 0xdc9f) AM_READWRITE(nycaptor_spriteram_r, nycaptor_spriteram_w)
+	AM_RANGE(0xdca0, 0xdcbf) AM_WRITE(nycaptor_scrlram_w) AM_BASE(&nycaptor_scrlram)
+	AM_RANGE(0xdd00, 0xdeff) AM_READWRITE(nycaptor_palette_r, nycaptor_palette_w)
+	AM_RANGE(0xdf00, 0xdf00) AM_READ(nycaptor_bx_r)
+	AM_RANGE(0xdf01, 0xdf01) AM_READ(nycaptor_by_r)
+	AM_RANGE(0xdf02, 0xdf02) AM_READ(nycaptor_b_r)
+	AM_RANGE(0xdf03, 0xdf03) AM_READWRITE(nycaptor_gfxctrl_r, MWA8_NOP)	/* ? gfx control ? */
+	AM_RANGE(0xe000, 0xffff) AM_READWRITE(nycaptor_sharedram_r, nycaptor_sharedram_w)
+ADDRESS_MAP_END
 
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xc7ff) AM_RAM
+	AM_RANGE(0xc800, 0xc800) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0xc801, 0xc801) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0xc802, 0xc802) AM_WRITE(AY8910_control_port_1_w)
+	AM_RANGE(0xc803, 0xc803) AM_WRITE(AY8910_write_port_1_w)
+	AM_RANGE(0xc900, 0xc90d) AM_WRITE(MSM5232_0_w)
+	AM_RANGE(0xca00, 0xca00) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xcb00, 0xcb00) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xcc00, 0xcc00) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xd000, 0xd000) AM_READWRITE(soundlatch_r, to_main_w)
+	AM_RANGE(0xd200, 0xd200) AM_READWRITE(MRA8_NOP, nmi_enable_w)
+	AM_RANGE(0xd400, 0xd400) AM_WRITE(nmi_disable_w)
+	AM_RANGE(0xd600, 0xd600) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xe000, 0xefff) AM_NOP
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem_sub )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xc7ff, nycaptor_videoram_w, &videoram, &videoram_size },
-	{ 0xdc00, 0xdc9f, nycaptor_spriteram_w},
-	{ 0xdca0, 0xdcbf, nycaptor_scrlram_w, &nycaptor_scrlram },
-	{ 0xdd00, 0xdeff, nycaptor_palette_w },
-	{ 0xdf03, 0xdf03, MWA_NOP },/* ? gfx control ? */
-	{ 0xe000, 0xffff, nycaptor_sharedram_w },
-MEMORY_END
-
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0xbfff, MRA_ROM },
-	{ 0xc000, 0xc7ff, MRA_RAM },
-	{ 0xd000, 0xd000, soundlatch_r },
-	{ 0xd200, 0xd200, MRA_NOP },
-	{ 0xe000, 0xefff, MRA_NOP },
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xc7ff, MWA_RAM },
-	{ 0xc800, 0xc800, AY8910_control_port_0_w },
-	{ 0xc801, 0xc801, AY8910_write_port_0_w },
-	{ 0xc802, 0xc802, AY8910_control_port_1_w },
-	{ 0xc803, 0xc803, AY8910_write_port_1_w },
-	{ 0xc900, 0xc90d, MSM5232_0_w },
-	{ 0xca00, 0xca00, MWA_NOP},
-	{ 0xcb00, 0xcb00, MWA_NOP},
-	{ 0xcc00, 0xcc00, MWA_NOP},
-	{ 0xd000, 0xd000, to_main_w },
-	{ 0xd200, 0xd200, nmi_enable_w },
-	{ 0xd400, 0xd400, nmi_disable_w },
-	{ 0xd600, 0xd600, MWA_NOP},
-	{ 0xe000, 0xefff, MWA_NOP },
-MEMORY_END
-
-static MEMORY_READ_START( m68705_readmem )
-	{ 0x0000, 0x0000, nycaptor_68705_portA_r },
-	{ 0x0001, 0x0001, nycaptor_68705_portB_r },
-	{ 0x0002, 0x0002, nycaptor_68705_portC_r },
-	{ 0x0010, 0x007f, MRA_RAM },
-	{ 0x0080, 0x07ff, MRA_ROM },
-MEMORY_END
-
-static MEMORY_WRITE_START( m68705_writemem )
-	{ 0x0000, 0x0000, nycaptor_68705_portA_w },
-	{ 0x0001, 0x0001, nycaptor_68705_portB_w },
-	{ 0x0002, 0x0002, nycaptor_68705_portC_w },
-	{ 0x0004, 0x0004, nycaptor_68705_ddrA_w },
-	{ 0x0005, 0x0005, nycaptor_68705_ddrB_w },
-	{ 0x0006, 0x0006, nycaptor_68705_ddrC_w },
-	{ 0x0010, 0x007f, MWA_RAM },
-	{ 0x0080, 0x07ff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( m68705_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0000) AM_READWRITE(nycaptor_68705_portA_r, nycaptor_68705_portA_w)
+	AM_RANGE(0x0001, 0x0001) AM_READWRITE(nycaptor_68705_portB_r, nycaptor_68705_portB_w)
+	AM_RANGE(0x0002, 0x0002) AM_READWRITE(nycaptor_68705_portC_r, nycaptor_68705_portC_w)
+	AM_RANGE(0x0004, 0x0004) AM_WRITE(nycaptor_68705_ddrA_w)
+	AM_RANGE(0x0005, 0x0005) AM_WRITE(nycaptor_68705_ddrB_w)
+	AM_RANGE(0x0006, 0x0006) AM_WRITE(nycaptor_68705_ddrC_w)
+	AM_RANGE(0x0010, 0x007f) AM_RAM
+	AM_RANGE(0x0080, 0x07ff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
 
 /* Cycle Shooting */
 
 
-static READ_HANDLER(cyclshtg_mcu_status_r)
+static READ8_HANDLER(cyclshtg_mcu_status_r)
 {
   return 0xff;
 }
 
-static READ_HANDLER(cyclshtg_mcu_r)
+static READ8_HANDLER(cyclshtg_mcu_r)
 {
   return 7;
 }
 
-static WRITE_HANDLER(cyclshtg_mcu_w)
+static WRITE8_HANDLER(cyclshtg_mcu_w)
 {
 
 }
 
-static READ_HANDLER(cyclshtg_mcu_status_r1)
+static READ8_HANDLER(cyclshtg_mcu_status_r1)
 {
   return mame_rand_int();
 }
 
-static WRITE_HANDLER( cyclshtg_generic_control_w )
+static WRITE8_HANDLER( cyclshtg_generic_control_w )
 {
 	int bank=(data>>2)&3;
 	generic_control_reg = data;
-	cpu_setbank(1, memory_region(REGION_CPU1) + 0x10000 + bank*0x4000 );
+	memory_set_bank(1, bank);
 }
 
 static struct DACinterface dac_interface =
@@ -471,169 +446,138 @@ static struct DACinterface dac_interface =
 	{ 50 }
 };
 
-static MEMORY_READ_START( cyclshtg_readmem )
-    { 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-    { 0xc000, 0xcfff, nycaptor_videoram_r },
-    { 0xd000, 0xd000, cyclshtg_mcu_r },
-	{ 0xd002, 0xd002, nycaptor_generic_control_r },
-    { 0xd400, 0xd400, from_snd_r },
-	{ 0xd800, 0xd800, input_port_0_r },
-	{ 0xd801, 0xd801, input_port_1_r },
-	{ 0xd802, 0xd802, input_port_2_r },
-	{ 0xd803, 0xd803, input_port_3_r },
-	{ 0xd804, 0xd804, input_port_4_r },
-	{ 0xd805, 0xd805, cyclshtg_mcu_status_r },
-	{ 0xd806, 0xd806, MRA_NOP },
-	{ 0xd807, 0xd807, cyclshtg_mcu_status_r },
-	{ 0xdc00, 0xdc9f, nycaptor_spriteram_r},
-	{ 0xdca0, 0xdcbf, nycaptor_scrlram_r },
-	{ 0xdd00, 0xdeff, nycaptor_palette_r },
-	{ 0xdf03, 0xdf03, nycaptor_gfxctrl_r },
-    { 0xe000, 0xffff, nycaptor_sharedram_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( cyclshtg_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xcfff, nycaptor_videoram_w, &videoram, &videoram_size },
-	{ 0xd000, 0xd000, cyclshtg_mcu_w },
-	{ 0xd001, 0xd001, sub_cpu_halt_w },
-	{ 0xd002, 0xd002, cyclshtg_generic_control_w },
-	{ 0xd400, 0xd400, sound_command_w },
-	{ 0xd403, 0xd403, sound_cpu_reset_w },
-	{ 0xdc00, 0xdc9f, nycaptor_spriteram_w},
-	{ 0xdca0, 0xdcbf, nycaptor_scrlram_w, &nycaptor_scrlram },
-	{ 0xdce1, 0xdce1, MWA_NOP},
-	{ 0xdd00, 0xdeff, nycaptor_palette_w },
-	{ 0xdf03, 0xdf03, nycaptor_gfxctrl_w },
-	{ 0xe000, 0xffff, nycaptor_sharedram_w,&nycaptor_sharedram },
-MEMORY_END
+static ADDRESS_MAP_START( cyclshtg_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+    AM_RANGE(0xc000, 0xcfff) AM_READWRITE(nycaptor_videoram_r, nycaptor_videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+    AM_RANGE(0xd000, 0xd000) AM_READWRITE(cyclshtg_mcu_r, cyclshtg_mcu_w)
+	AM_RANGE(0xd001, 0xd001) AM_WRITE(sub_cpu_halt_w)
+    AM_RANGE(0xd002, 0xd002) AM_READWRITE(nycaptor_generic_control_r, cyclshtg_generic_control_w)
+    AM_RANGE(0xd400, 0xd400) AM_READWRITE(from_snd_r, sound_command_w)
+	AM_RANGE(0xd403, 0xd403) AM_WRITE(sound_cpu_reset_w)
+	AM_RANGE(0xd800, 0xd800) AM_READ(input_port_0_r)
+	AM_RANGE(0xd801, 0xd801) AM_READ(input_port_1_r)
+	AM_RANGE(0xd802, 0xd802) AM_READ(input_port_2_r)
+	AM_RANGE(0xd803, 0xd803) AM_READ(input_port_3_r)
+	AM_RANGE(0xd804, 0xd804) AM_READ(input_port_4_r)
+	AM_RANGE(0xd805, 0xd805) AM_READ(cyclshtg_mcu_status_r)
+	AM_RANGE(0xd806, 0xd806) AM_READ(MRA8_NOP)
+	AM_RANGE(0xd807, 0xd807) AM_READ(cyclshtg_mcu_status_r)
+    AM_RANGE(0xdc00, 0xdc9f) AM_READWRITE(nycaptor_spriteram_r, nycaptor_spriteram_w)
+    AM_RANGE(0xdca0, 0xdcbf) AM_READWRITE(nycaptor_scrlram_r, nycaptor_scrlram_w) AM_BASE(&nycaptor_scrlram)
+	AM_RANGE(0xdce1, 0xdce1) AM_WRITE(MWA8_NOP)
+    AM_RANGE(0xdd00, 0xdeff) AM_READWRITE(nycaptor_palette_r, nycaptor_palette_w)
+    AM_RANGE(0xdf03, 0xdf03) AM_READWRITE(nycaptor_gfxctrl_r, nycaptor_gfxctrl_w)
+    AM_RANGE(0xe000, 0xffff) AM_READWRITE(nycaptor_sharedram_r, nycaptor_sharedram_w) AM_BASE(&nycaptor_sharedram)
+    AM_RANGE(0xd401, 0xd7ff) AM_ROM
+    AM_RANGE(0xdcc0, 0xdce0) AM_WRITE(MWA8_RAM)
+    AM_RANGE(0xdf00, 0xdf02) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( cyclshtg_readmem_sub )
-  { 0x0000, 0xbfff, MRA_ROM },
-  { 0xd800, 0xd800, input_port_0_r },
-	{ 0xd801, 0xd801, input_port_1_r },
-	{ 0xd802, 0xd802, input_port_2_r },
-	{ 0xd803, 0xd803, input_port_3_r },
-	{ 0xd804, 0xd804, input_port_4_r },
-	{ 0xdc00, 0xdc9f, nycaptor_spriteram_r},
-	{ 0xdd00, 0xdeff, nycaptor_palette_r },
-	{ 0xdf00, 0xdf00, nycaptor_bx_r },
-	{ 0xdf01, 0xdf01, nycaptor_by_r },
-	{ 0xdf02, 0xdf02, nycaptor_b_r },
-	{ 0xdf03, 0xdf03, nycaptor_gfxctrl_r },
-  { 0xe000, 0xffff, nycaptor_sharedram_r },
-MEMORY_END
+static ADDRESS_MAP_START( cyclshtg_map_sub, ADDRESS_SPACE_PROGRAM, 8 )
+  AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xc7ff) AM_WRITE(nycaptor_videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+  AM_RANGE(0xd800, 0xd800) AM_READ(input_port_0_r)
+	AM_RANGE(0xd801, 0xd801) AM_READ(input_port_1_r)
+	AM_RANGE(0xd802, 0xd802) AM_READ(input_port_2_r)
+	AM_RANGE(0xd803, 0xd803) AM_READ(input_port_3_r)
+	AM_RANGE(0xd804, 0xd804) AM_READ(input_port_4_r)
+  AM_RANGE(0xdc00, 0xdc9f) AM_READWRITE(nycaptor_spriteram_r, nycaptor_spriteram_w)
+	AM_RANGE(0xdca0, 0xdcbf) AM_WRITE(nycaptor_scrlram_w) AM_BASE(&nycaptor_scrlram)
+  AM_RANGE(0xdd00, 0xdeff) AM_READWRITE(nycaptor_palette_r, nycaptor_palette_w)
+	AM_RANGE(0xdf00, 0xdf00) AM_READ(nycaptor_bx_r)
+	AM_RANGE(0xdf01, 0xdf01) AM_READ(nycaptor_by_r)
+	AM_RANGE(0xdf02, 0xdf02) AM_READ(nycaptor_b_r)
+  AM_RANGE(0xdf03, 0xdf03) AM_READWRITE(nycaptor_gfxctrl_r, MWA8_NOP)
+  AM_RANGE(0xe000, 0xffff) AM_READWRITE(nycaptor_sharedram_r, nycaptor_sharedram_w)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( cyclshtg_writemem_sub )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xc7ff, nycaptor_videoram_w, &videoram, &videoram_size },
-	{ 0xdc00, 0xdc9f, nycaptor_spriteram_w},
-	{ 0xdca0, 0xdcbf, nycaptor_scrlram_w, &nycaptor_scrlram },
-	{ 0xdd00, 0xdeff, nycaptor_palette_w },
-	{ 0xdf03, 0xdf03, MWA_NOP },
-	{ 0xe000, 0xffff, nycaptor_sharedram_w },
-MEMORY_END
-
-static READ_HANDLER(unk_r)
+static READ8_HANDLER(unk_r)
 {
   return mame_rand_int();
 }
 
-static MEMORY_READ_START( bronx_readmem )
-    { 0x0000, 0x7fff, MRA_ROM },
-    { 0x8000, 0xbfff, MRA_BANK1 },
-    { 0xc000, 0xcfff, nycaptor_videoram_r },
-    { 0xd000, 0xd000, cyclshtg_mcu_r },
-    { 0xd002, 0xd002, nycaptor_generic_control_r },
-    { 0xd400, 0xd400, from_snd_r },
-    { 0xd401, 0xd401, unk_r },
-    { 0xd800, 0xd800, input_port_0_r },
-	{ 0xd801, 0xd801, input_port_1_r },
-	{ 0xd802, 0xd802, input_port_2_r },
-	{ 0xd803, 0xd803, input_port_3_r },
-	{ 0xd804, 0xd804, input_port_4_r },
-	{ 0xd805, 0xd805, cyclshtg_mcu_status_r },
-	{ 0xd806, 0xd806, MRA_NOP },
-	{ 0xd807, 0xd807, cyclshtg_mcu_status_r },
-	{ 0xdc00, 0xdc9f, nycaptor_spriteram_r },
-	{ 0xdca0, 0xdcbf, nycaptor_scrlram_r },
-	{ 0xdd00, 0xdeff, nycaptor_palette_r },
-	{ 0xdf03, 0xdf03, nycaptor_gfxctrl_r },
-    { 0xe000, 0xffff, nycaptor_sharedram_r },
-MEMORY_END
+static ADDRESS_MAP_START( bronx_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+    AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+    AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+    AM_RANGE(0xc000, 0xcfff) AM_READWRITE(nycaptor_videoram_r, nycaptor_videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+    AM_RANGE(0xd000, 0xd000) AM_READWRITE(cyclshtg_mcu_r, MWA8_NOP)
+	AM_RANGE(0xd001, 0xd001) AM_WRITE(sub_cpu_halt_w)
+    AM_RANGE(0xd002, 0xd002) AM_READWRITE(nycaptor_generic_control_r, cyclshtg_generic_control_w)
+    AM_RANGE(0xd400, 0xd400) AM_READWRITE(from_snd_r, sound_command_w)
+    AM_RANGE(0xd401, 0xd401) AM_READ(unk_r)
+	AM_RANGE(0xd403, 0xd403) AM_WRITE(sound_cpu_reset_w)
+    AM_RANGE(0xd800, 0xd800) AM_READ(input_port_0_r)
+	AM_RANGE(0xd801, 0xd801) AM_READ(input_port_1_r)
+	AM_RANGE(0xd802, 0xd802) AM_READ(input_port_2_r)
+	AM_RANGE(0xd803, 0xd803) AM_READ(input_port_3_r)
+	AM_RANGE(0xd804, 0xd804) AM_READ(input_port_4_r)
+	AM_RANGE(0xd805, 0xd805) AM_READ(cyclshtg_mcu_status_r)
+	AM_RANGE(0xd806, 0xd806) AM_READ(MRA8_NOP)
+	AM_RANGE(0xd807, 0xd807) AM_READ(cyclshtg_mcu_status_r)
+    AM_RANGE(0xdc00, 0xdc9f) AM_READWRITE(nycaptor_spriteram_r, nycaptor_spriteram_w)
+    AM_RANGE(0xdca0, 0xdcbf) AM_READWRITE(nycaptor_scrlram_r, nycaptor_scrlram_w) AM_BASE(&nycaptor_scrlram)
+    AM_RANGE(0xdd00, 0xdeff) AM_READWRITE(nycaptor_palette_r, nycaptor_palette_w)
+    AM_RANGE(0xdf03, 0xdf03) AM_READWRITE(nycaptor_gfxctrl_r, nycaptor_gfxctrl_w)
+    AM_RANGE(0xe000, 0xffff) AM_READWRITE(nycaptor_sharedram_r, nycaptor_sharedram_w) AM_BASE(&nycaptor_sharedram)
+    AM_RANGE(0xd402, 0xd7ff) AM_ROM
+    AM_RANGE(0xdcc0, 0xdcff) AM_WRITE(MWA8_RAM)
+    AM_RANGE(0xdf00, 0xdf02) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( bronx_writemem )
-    { 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xcfff, nycaptor_videoram_w, &videoram, &videoram_size },
-	{ 0xd000, 0xd000, MWA_NOP },
-	{ 0xd001, 0xd001, sub_cpu_halt_w },
-	{ 0xd002, 0xd002, cyclshtg_generic_control_w },
-	{ 0xd400, 0xd400, sound_command_w },
-	{ 0xd403, 0xd403, sound_cpu_reset_w },
-	{ 0xdc00, 0xdc9f, nycaptor_spriteram_w },
-	{ 0xdca0, 0xdcbf, nycaptor_scrlram_w, &nycaptor_scrlram },
-	{ 0xdd00, 0xdeff, nycaptor_palette_w },
-    { 0xdf03, 0xdf03, nycaptor_gfxctrl_w },
-    { 0xe000, 0xffff, nycaptor_sharedram_w, &nycaptor_sharedram },
-MEMORY_END
+static ADDRESS_MAP_START( bronx_map_sub, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+    AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0xc000, 0xc7ff) AM_WRITE(nycaptor_videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+    AM_RANGE(0xd800, 0xd800) AM_READ(input_port_0_r)
+    AM_RANGE(0xd801, 0xd801) AM_READ(input_port_1_r)
+	AM_RANGE(0xd802, 0xd802) AM_READ(input_port_2_r)
+	AM_RANGE(0xd803, 0xd803) AM_READ(input_port_3_r)
+	AM_RANGE(0xd804, 0xd804) AM_READ(input_port_4_r)
+	AM_RANGE(0xd805, 0xd805) AM_READ(cyclshtg_mcu_status_r1)
+	AM_RANGE(0xd807, 0xd807) AM_READ(cyclshtg_mcu_status_r)
+    AM_RANGE(0xdc00, 0xdc9f) AM_READWRITE(nycaptor_spriteram_r, nycaptor_spriteram_w)
+	AM_RANGE(0xdca0, 0xdcbf) AM_WRITE(nycaptor_scrlram_w) AM_BASE(&nycaptor_scrlram)
+    AM_RANGE(0xdd00, 0xdeff) AM_READWRITE(nycaptor_palette_r, nycaptor_palette_w)
+	AM_RANGE(0xdf00, 0xdf00) AM_READ(nycaptor_bx_r)
+	AM_RANGE(0xdf01, 0xdf01) AM_READ(nycaptor_by_r)
+	AM_RANGE(0xdf02, 0xdf02) AM_READ(nycaptor_b_r)
+    AM_RANGE(0xdf03, 0xdf03) AM_READWRITE(nycaptor_gfxctrl_r, nycaptor_gfxctrl_w)
+    AM_RANGE(0xe000, 0xffff) AM_READWRITE(nycaptor_sharedram_r, nycaptor_sharedram_w)
+    AM_RANGE(0x8000, 0xd7ff) AM_ROM
+    AM_RANGE(0xc800, 0xdbff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( bronx_readmem_sub )
-    { 0x0000, 0x7fff, MRA_ROM },
-    { 0xd800, 0xd800, input_port_0_r },
-    { 0xd801, 0xd801, input_port_1_r },
-	{ 0xd802, 0xd802, input_port_2_r },
-	{ 0xd803, 0xd803, input_port_3_r },
-	{ 0xd804, 0xd804, input_port_4_r },
-	{ 0xd805, 0xd805, cyclshtg_mcu_status_r1 },
-	{ 0xd807, 0xd807, cyclshtg_mcu_status_r },
-	{ 0xdc00, 0xdc9f, nycaptor_spriteram_r },
-	{ 0xdd00, 0xdeff, nycaptor_palette_r },
-	{ 0xdf00, 0xdf00, nycaptor_bx_r },
-	{ 0xdf01, 0xdf01, nycaptor_by_r },
-	{ 0xdf02, 0xdf02, nycaptor_b_r },
-	{ 0xdf03, 0xdf03, nycaptor_gfxctrl_r },
-    { 0xe000, 0xffff, nycaptor_sharedram_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( bronx_writemem_sub )
-    { 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xc7ff, nycaptor_videoram_w, &videoram, &videoram_size },
-	{ 0xdc00, 0xdc9f, nycaptor_spriteram_w },
-	{ 0xdca0, 0xdcbf, nycaptor_scrlram_w, &nycaptor_scrlram },
-	{ 0xdd00, 0xdeff, nycaptor_palette_w },
-	{ 0xdf03, 0xdf03, nycaptor_gfxctrl_w },
-	{ 0xe000, 0xffff, nycaptor_sharedram_w },
-MEMORY_END
-
-static READ_HANDLER( port_fetch_r )
+static READ8_HANDLER( port_fetch_r )
 {
 	return memory_region(REGION_USER1)[offset];
 }
 
-static PORT_READ_START( bronx_readport )
-	{ 0x0000, 0x7fff, port_fetch_r },
-PORT_END
+static ADDRESS_MAP_START( bronx_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(port_fetch_r)
+ADDRESS_MAP_END
 
 
-static MEMORY_WRITE_START( bronx_sound_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xc7ff, MWA_RAM },
-	{ 0xc800, 0xc800, AY8910_control_port_0_w },
-	{ 0xc801, 0xc801, AY8910_write_port_0_w },
-	{ 0xc802, 0xc802, AY8910_control_port_1_w },
-	{ 0xc803, 0xc803, AY8910_write_port_1_w },
-	{ 0xc900, 0xc90d, MSM5232_0_w },
-	{ 0xca00, 0xca00, MWA_NOP},
-	{ 0xcb00, 0xcb00, MWA_NOP},
-	{ 0xcc00, 0xcc00, MWA_NOP},
-	{ 0xd000, 0xd000, to_main_w },
-	{ 0xd200, 0xd200, nmi_enable_w },
-	{ 0xd400, 0xd400, nmi_disable_w },
-	{ 0xd600, 0xd600, DAC_0_signed_data_w },
-	{ 0xe000, 0xefff, MWA_NOP },
-MEMORY_END
+static ADDRESS_MAP_START( bronx_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xc7ff) AM_RAM
+	AM_RANGE(0xc800, 0xc800) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0xc801, 0xc801) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0xc802, 0xc802) AM_WRITE(AY8910_control_port_1_w)
+	AM_RANGE(0xc803, 0xc803) AM_WRITE(AY8910_write_port_1_w)
+	AM_RANGE(0xc900, 0xc90d) AM_WRITE(MSM5232_0_w)
+	AM_RANGE(0xca00, 0xca00) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xcb00, 0xcb00) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xcc00, 0xcc00) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xd000, 0xd000) AM_READWRITE(soundlatch_r, to_main_w)
+	AM_RANGE(0xd200, 0xd200) AM_READWRITE(MRA8_NOP, nmi_enable_w)
+	AM_RANGE(0xd400, 0xd400) AM_WRITE(nmi_disable_w)
+	AM_RANGE(0xd600, 0xd600) AM_WRITE(DAC_0_signed_data_w)
+	AM_RANGE(0xe000, 0xefff) AM_NOP
+ADDRESS_MAP_END
 
 
 /* verified from Z80 code */
@@ -854,20 +798,20 @@ static struct GfxDecodeInfo gfxdecodeinfo[] =
 static MACHINE_DRIVER_START( nycaptor )
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80,8000000/2)		/* ??? */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80,8000000/2)
-	MDRV_CPU_MEMORY(readmem_sub,writemem_sub)
+	MDRV_CPU_PROGRAM_MAP(map_sub, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)	/* IRQ generated by ??? */
 
 	MDRV_CPU_ADD(Z80,8000000/2)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,2)	/* IRQ generated by ??? */
 
 	MDRV_CPU_ADD(M68705,2000000)
-	MDRV_CPU_MEMORY(m68705_readmem,m68705_writemem)
+	MDRV_CPU_PROGRAM_MAP(m68705_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -894,21 +838,21 @@ MACHINE_DRIVER_END
 static MACHINE_DRIVER_START( cyclshtg )
 	MDRV_CPU_ADD(Z80,8000000/2)
 
-	MDRV_CPU_MEMORY(cyclshtg_readmem,cyclshtg_writemem)
+	MDRV_CPU_PROGRAM_MAP(cyclshtg_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80,8000000/2)
-	MDRV_CPU_MEMORY(cyclshtg_readmem_sub,cyclshtg_writemem_sub)
+	MDRV_CPU_PROGRAM_MAP(cyclshtg_map_sub, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80,8000000/2)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem,bronx_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(bronx_sound_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,2)
 
 #ifdef USE_MCU
 	MDRV_CPU_ADD(M68705,2000000)
-	MDRV_CPU_MEMORY(m68705_readmem,m68705_writemem)
+	MDRV_CPU_PROGRAM_MAP(m68705_map, 0)
 #endif
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -933,19 +877,19 @@ MACHINE_DRIVER_END
 static MACHINE_DRIVER_START( bronx )
 	MDRV_CPU_ADD(Z80,8000000/2)
 
-	MDRV_CPU_MEMORY(bronx_readmem, bronx_writemem)
+	MDRV_CPU_PROGRAM_MAP(bronx_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80,8000000/2)
-	MDRV_CPU_MEMORY(bronx_readmem_sub, bronx_writemem_sub)
-	MDRV_CPU_PORTS(bronx_readport,0)
+	MDRV_CPU_PROGRAM_MAP(bronx_map_sub, 0)
+	MDRV_CPU_IO_MAP(bronx_portmap,0)
 	MDRV_CPU_FLAGS(CPU_16BIT_PORT)
 
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80,8000000/2)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem,bronx_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(bronx_sound_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,2)
 
 	MDRV_FRAMES_PER_SECOND(60)

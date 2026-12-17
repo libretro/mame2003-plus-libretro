@@ -13,7 +13,7 @@ extern data16_t*xmen6p_tilemapright;
 extern data16_t*xmen6p_tilemapleftalt;
 extern data16_t*xmen6p_tilemaprightalt;
 extern int xmen6p_tilemap_select;
-extern WRITE_HANDLER( K052109_w );
+extern WRITE8_HANDLER( K052109_w );
 
 struct mame_bitmap * screen_left;
 struct mame_bitmap * screen_right;

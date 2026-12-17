@@ -29,58 +29,61 @@
  * bit 4=UFO 2                8.raw
  */
 #include "driver.h"
+#include "state.h"
 #include "cpu/i8039/i8039.h"
 #include "machine/74123.h"
 #include "vidhrdw/generic.h"
 #include "8080bw.h"
 
-static WRITE_HANDLER( invad2ct_sh_port1_w );
-static WRITE_HANDLER( invaders_sh_port3_w );
-static WRITE_HANDLER( invaders_sh_port5_w );
-static WRITE_HANDLER( invad2ct_sh_port7_w );
+void c8080bw_sound_register_state(void);
 
-static WRITE_HANDLER( lrescue_sh_port3_w );
-static WRITE_HANDLER( lrescue_sh_port5_w );
+static WRITE8_HANDLER( invad2ct_sh_port1_w );
+static WRITE8_HANDLER( invaders_sh_port3_w );
+static WRITE8_HANDLER( invaders_sh_port5_w );
+static WRITE8_HANDLER( invad2ct_sh_port7_w );
 
-static WRITE_HANDLER( indianbt_sh_port3_w );
-static WRITE_HANDLER( indianbt_sh_port5_w );
+static WRITE8_HANDLER( lrescue_sh_port3_w );
+static WRITE8_HANDLER( lrescue_sh_port5_w );
 
-static WRITE_HANDLER( lupin3_sh_port3_w );
-static WRITE_HANDLER( lupin3_sh_port5_w );
+static WRITE8_HANDLER( indianbt_sh_port3_w );
+static WRITE8_HANDLER( indianbt_sh_port5_w );
 
-static WRITE_HANDLER( invrvnge_sh_port3_w );
-static WRITE_HANDLER( invrvnge_sh_port5_w );
+static WRITE8_HANDLER( lupin3_sh_port3_w );
+static WRITE8_HANDLER( lupin3_sh_port5_w );
 
-static WRITE_HANDLER( yosakdon_sh_port3_w );
-static WRITE_HANDLER( yosakdon_sh_port5_w );
+static WRITE8_HANDLER( invrvnge_sh_port3_w );
+static WRITE8_HANDLER( invrvnge_sh_port5_w );
 
-static WRITE_HANDLER( rollingc_sh_port0_w );
+static WRITE8_HANDLER( yosakdon_sh_port3_w );
+static WRITE8_HANDLER( yosakdon_sh_port5_w );
 
-static WRITE_HANDLER( astropal_sh_port3_w );
+static WRITE8_HANDLER( rollingc_sh_port0_w );
 
-static WRITE_HANDLER( galactic_sh_port3_w );
-static WRITE_HANDLER( galactic_sh_port5_w );
+static WRITE8_HANDLER( astropal_sh_port3_w );
 
-static WRITE_HANDLER( ballbomb_sh_port3_w );
-static WRITE_HANDLER( ballbomb_sh_port5_w );
+static WRITE8_HANDLER( galactic_sh_port3_w );
+static WRITE8_HANDLER( galactic_sh_port5_w );
 
-static WRITE_HANDLER( boothill_sh_port3_w );
-static WRITE_HANDLER( boothill_sh_port5_w );
+static WRITE8_HANDLER( ballbomb_sh_port3_w );
+static WRITE8_HANDLER( ballbomb_sh_port5_w );
 
-static WRITE_HANDLER( clowns_sh_port7_w );
+static WRITE8_HANDLER( boothill_sh_port3_w );
+static WRITE8_HANDLER( boothill_sh_port5_w );
+
+static WRITE8_HANDLER( clowns_sh_port7_w );
 extern struct Samplesinterface circus_samples_interface;
 
-static WRITE_HANDLER( seawolf_sh_port5_w );
+static WRITE8_HANDLER( seawolf_sh_port5_w );
 
-static WRITE_HANDLER( schaser_sh_port3_w );
-static WRITE_HANDLER( schaser_sh_port5_w );
+static WRITE8_HANDLER( schaser_sh_port3_w );
+static WRITE8_HANDLER( schaser_sh_port5_w );
 static int  schaser_sh_start(const struct MachineSound *msound);
 static void schaser_sh_stop(void);
 static void schaser_sh_update(void);
 
-static WRITE_HANDLER( polaris_sh_port2_w );
-static WRITE_HANDLER( polaris_sh_port4_w );
-static WRITE_HANDLER( polaris_sh_port6_w );
+static WRITE8_HANDLER( polaris_sh_port2_w );
+static WRITE8_HANDLER( polaris_sh_port4_w );
+static WRITE8_HANDLER( polaris_sh_port6_w );
 
 
 struct SN76477interface invaders_sn76477_interface =
@@ -183,8 +186,8 @@ struct Samplesinterface invad2ct_samples_interface =
 
 MACHINE_INIT( invaders )
 {
-	install_port_write_handler(0, 0x03, 0x03, invaders_sh_port3_w);
-	install_port_write_handler(0, 0x05, 0x05, invaders_sh_port5_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x03, 0x03, 0, 0, invaders_sh_port3_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x05, 0x05, 0, 0, invaders_sh_port5_w);
 
 	SN76477_envelope_1_w(0, 1);
 	SN76477_envelope_2_w(0, 0);
@@ -196,8 +199,8 @@ MACHINE_INIT( invaders )
 
 MACHINE_INIT( sstrangr )
 {
-	install_port_write_handler(0, 0x42, 0x42, invaders_sh_port3_w);
-	install_port_write_handler(0, 0x44, 0x44, invaders_sh_port5_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x42, 0x42, 0, 0, invaders_sh_port3_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x44, 0x44, 0, 0, invaders_sh_port5_w);
 
 	SN76477_envelope_1_w(0, 1);
 	SN76477_envelope_2_w(0, 0);
@@ -211,8 +214,8 @@ MACHINE_INIT( invad2ct )
 {
 	machine_init_invaders();
 
-	install_port_write_handler(0, 0x01, 0x01, invad2ct_sh_port1_w);
-	install_port_write_handler(0, 0x07, 0x07, invad2ct_sh_port7_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x01, 0x01, 0, 0, invad2ct_sh_port1_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x07, 0x07, 0, 0, invad2ct_sh_port7_w);
 
 	SN76477_envelope_1_w(1, 1);
 	SN76477_envelope_2_w(1, 0);
@@ -287,32 +290,36 @@ static void invaders_sh_2_w(int board, int data, unsigned char *last)
 }
 
 
-static WRITE_HANDLER( invad2ct_sh_port1_w )
-{
-	static unsigned char last = 0;
+static unsigned char invad2ct_sh_port1_w_last = 0;
 
-	invaders_sh_1_w(1, data, &last);
+static WRITE8_HANDLER( invad2ct_sh_port1_w )
+{
+
+	invaders_sh_1_w(1, data, &invad2ct_sh_port1_w_last);
 }
 
-static WRITE_HANDLER( invaders_sh_port3_w )
-{
-	static unsigned char last = 0;
+static unsigned char invaders_sh_port3_w_last = 0;
 
-	invaders_sh_1_w(0, data, &last);
+static WRITE8_HANDLER( invaders_sh_port3_w )
+{
+
+	invaders_sh_1_w(0, data, &invaders_sh_port3_w_last);
 }
 
-static WRITE_HANDLER( invaders_sh_port5_w )
-{
-	static unsigned char last = 0;
+static unsigned char invaders_sh_port5_w_last = 0;
 
-	invaders_sh_2_w(0, data, &last);
+static WRITE8_HANDLER( invaders_sh_port5_w )
+{
+
+	invaders_sh_2_w(0, data, &invaders_sh_port5_w_last);
 }
 
-static WRITE_HANDLER( invad2ct_sh_port7_w )
-{
-	static unsigned char last = 0;
+static unsigned char invad2ct_sh_port7_w_last = 0;
 
-	invaders_sh_2_w(1, data, &last);
+static WRITE8_HANDLER( invad2ct_sh_port7_w )
+{
+
+	invaders_sh_2_w(1, data, &invad2ct_sh_port7_w_last);
 }
 
 
@@ -368,8 +375,8 @@ struct Samplesinterface lrescue_samples_interface =
 
 MACHINE_INIT( lrescue )
 {
-  install_port_write_handler(0, 0x03, 0x03, lrescue_sh_port3_w);
-  install_port_write_handler(0, 0x05, 0x05, lrescue_sh_port5_w);
+  memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x03, 0x03, 0, 0, lrescue_sh_port3_w);
+  memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x05, 0x05, 0, 0, lrescue_sh_port5_w);
 
   SN76477_envelope_1_w(0, 1);
   SN76477_envelope_2_w(0, 0);
@@ -416,18 +423,20 @@ static void lrescue_sh_2_w(int board, int data, unsigned char *last)
   *last = data;
 }
 
-static WRITE_HANDLER( lrescue_sh_port3_w )
-{
-  static unsigned char last = 0;
+static unsigned char lrescue_sh_port3_w_last = 0;
 
-  lrescue_sh_1_w(0, data, &last);
+static WRITE8_HANDLER( lrescue_sh_port3_w )
+{
+
+  lrescue_sh_1_w(0, data, &lrescue_sh_port3_w_last);
 }
 
-static WRITE_HANDLER( lrescue_sh_port5_w )
-{
-  static unsigned char last = 0;
+static unsigned char lrescue_sh_port5_w_last = 0;
 
-  lrescue_sh_2_w(0, data, &last);
+static WRITE8_HANDLER( lrescue_sh_port5_w )
+{
+
+  lrescue_sh_2_w(0, data, &lrescue_sh_port5_w_last);
 }
 
 /*******************************************************/
@@ -438,8 +447,8 @@ static WRITE_HANDLER( lrescue_sh_port5_w )
 
 MACHINE_INIT( gunfight )
 {
-	install_port_read_handler(0, 0x00, 0x00, gunfight_port_0_r);
-	install_port_read_handler(0, 0x01, 0x01, gunfight_port_1_r);
+	memory_install_read8_handler(0, ADDRESS_SPACE_IO, 0x00, 0x00, 0, 0, gunfight_port_0_r);
+	memory_install_read8_handler(0, ADDRESS_SPACE_IO, 0x01, 0x01, 0, 0, gunfight_port_1_r);
 }
 
 
@@ -472,14 +481,14 @@ i dont know for sure... but that is my guess....... */
 
 MACHINE_INIT( boothill )
 {
-	install_port_read_handler (0, 0x00, 0x00, boothill_port_0_r);
-	install_port_read_handler (0, 0x01, 0x01, boothill_port_1_r);
+	memory_install_read8_handler (0, ADDRESS_SPACE_IO, 0x00, 0x00, 0, 0, boothill_port_0_r);
+	memory_install_read8_handler (0, ADDRESS_SPACE_IO, 0x01, 0x01, 0, 0, boothill_port_1_r);
 
-	install_port_write_handler(0, 0x03, 0x03, boothill_sh_port3_w);
-	install_port_write_handler(0, 0x05, 0x05, boothill_sh_port5_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x03, 0x03, 0, 0, boothill_sh_port3_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x05, 0x05, 0, 0, boothill_sh_port5_w);
 }
 
-static WRITE_HANDLER( boothill_sh_port3_w )
+static WRITE8_HANDLER( boothill_sh_port3_w )
 {
 	switch (data)
 	{
@@ -500,7 +509,7 @@ static WRITE_HANDLER( boothill_sh_port3_w )
 }
 
 /* HC 4/14/98 */
-static WRITE_HANDLER( boothill_sh_port5_w )
+static WRITE8_HANDLER( boothill_sh_port5_w )
 {
 	switch (data)
 	{
@@ -522,14 +531,15 @@ static WRITE_HANDLER( boothill_sh_port5_w )
 
 MACHINE_INIT( ballbomb )
 {
-	install_port_write_handler(0, 0x03, 0x03, ballbomb_sh_port3_w);
-	install_port_write_handler(0, 0x05, 0x05, ballbomb_sh_port5_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x03, 0x03, 0, 0, ballbomb_sh_port3_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x05, 0x05, 0, 0, ballbomb_sh_port5_w);
 }
 
-static WRITE_HANDLER( ballbomb_sh_port3_w )
+static unsigned char ballbomb_sh_port3_w_last = 0;
+
+static WRITE8_HANDLER( ballbomb_sh_port3_w )
 {
-	static unsigned char last = 0;
-	UINT8 rising_bits = data & ~last;
+	UINT8 rising_bits = data & ~ballbomb_sh_port3_w_last;
 
 	if (rising_bits & 0x01) sample_start(1, 2, 0);		/* Hit a balloon */
 	if (rising_bits & 0x02) sample_start(2, 0, 0);		/* Shot */
@@ -540,13 +550,14 @@ static WRITE_HANDLER( ballbomb_sh_port3_w )
 	mixer_sound_enable_global_w(data & 0x20);
 	c8080bw_screen_red_w(data & 0x04);
 
-	last = data;
+	ballbomb_sh_port3_w_last = data;
 }
 
-static WRITE_HANDLER( ballbomb_sh_port5_w )
+static unsigned char ballbomb_sh_port5_w_last = 0;
+
+static WRITE8_HANDLER( ballbomb_sh_port5_w )
 {
-	static unsigned char last = 0;
-	UINT8 rising_bits = data & ~last;
+	UINT8 rising_bits = data & ~ballbomb_sh_port5_w_last;
 
 	if (data & 0x01) sample_start(0, 7, 0);		/* Indicates plane will drop bombs */
 	if (data & 0x04) sample_start(0, 4, 0);		/* Plane is dropping new balloons at start of level */
@@ -554,7 +565,7 @@ static WRITE_HANDLER( ballbomb_sh_port5_w )
 
 	c8080bw_flip_screen_w(data & 0x20);
 
-	last = data;
+	ballbomb_sh_port5_w_last = data;
 }
 
 
@@ -847,17 +858,17 @@ DISCRETE_SOUND_END
 
 MACHINE_INIT( polaris )
 {
-	install_port_write_handler(0, 0x02, 0x02, polaris_sh_port2_w);
-	install_port_write_handler(0, 0x04, 0x04, polaris_sh_port4_w);
-	install_port_write_handler(0, 0x06, 0x06, polaris_sh_port6_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x02, 0x02, 0, 0, polaris_sh_port2_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x04, 0x04, 0, 0, polaris_sh_port4_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x06, 0x06, 0, 0, polaris_sh_port6_w);
 }
 
-static WRITE_HANDLER( polaris_sh_port2_w )
+static WRITE8_HANDLER( polaris_sh_port2_w )
 {
 	discrete_sound_w(0, (~data) & 0xff);
 }
 
-static WRITE_HANDLER( polaris_sh_port4_w )
+static WRITE8_HANDLER( polaris_sh_port4_w )
 {
 	/* 0x01 - SX0 - Shot */
 	discrete_sound_w(1, data & 0x01);
@@ -877,7 +888,7 @@ static WRITE_HANDLER( polaris_sh_port4_w )
 	discrete_sound_w(5, (data & 0x20) >> 5);
 }
 
-static WRITE_HANDLER( polaris_sh_port6_w )
+static WRITE8_HANDLER( polaris_sh_port6_w )
 {
 	coin_lockout_global_w(data & 0x04);  /* SX8 */
 
@@ -905,7 +916,7 @@ static WRITE_HANDLER( polaris_sh_port6_w )
 
 MACHINE_INIT( phantom2 )
 {
-	install_port_write_handler(0, 0x04, 0x04, watchdog_reset_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x04, 0x04, 0, 0, watchdog_reset_w);
 }
 
 
@@ -917,8 +928,8 @@ MACHINE_INIT( phantom2 )
 
 MACHINE_INIT( bowler )
 {
-	install_port_write_handler(0, 0x04, 0x04, watchdog_reset_w);
-	install_port_write_handler(0, 0x07, 0x07, bowler_bonus_display_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x04, 0x04, 0, 0, watchdog_reset_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x07, 0x07, 0, 0, bowler_bonus_display_w);
 }
 
 
@@ -985,13 +996,13 @@ Port 2:
 
 */
 
-	install_port_read_handler (0, 0x01, 0x01, seawolf_port_1_r);
+	memory_install_read8_handler (0, ADDRESS_SPACE_IO, 0x01, 0x01, 0, 0, seawolf_port_1_r);
 
-	install_port_write_handler(0, 0x05, 0x05, seawolf_sh_port5_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x05, 0x05, 0, 0, seawolf_sh_port5_w);
 
 }
 
-static WRITE_HANDLER( seawolf_sh_port5_w )
+static WRITE8_HANDLER( seawolf_sh_port5_w )
 {
 	if (data & 0x01)
 		sample_start (0, 0, 0);  /* Ship Hit */
@@ -1016,9 +1027,9 @@ static WRITE_HANDLER( seawolf_sh_port5_w )
 
 MACHINE_INIT( desertgu )
 {
-	install_port_read_handler (0, 0x01, 0x01, desertgu_port_1_r);
+	memory_install_read8_handler (0, ADDRESS_SPACE_IO, 0x01, 0x01, 0, 0, desertgu_port_1_r);
 
-	install_port_write_handler(0, 0x07, 0x07, desertgu_controller_select_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x07, 0x07, 0, 0, desertgu_controller_select_w);
 }
 
 
@@ -1090,8 +1101,8 @@ static INT16 backgroundwave[32] =
 
 MACHINE_INIT( schaser )
 {
-	install_port_write_handler(0, 0x03, 0x03, schaser_sh_port3_w);
-	install_port_write_handler(0, 0x05, 0x05, schaser_sh_port5_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x03, 0x03, 0, 0, schaser_sh_port3_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x05, 0x05, 0, 0, schaser_sh_port5_w);
 
 	SN76477_mixer_a_w(0, 0);
 	SN76477_mixer_c_w(0, 0);
@@ -1100,7 +1111,7 @@ MACHINE_INIT( schaser )
 	SN76477_envelope_2_w(0, 0);
 }
 
-static WRITE_HANDLER( schaser_sh_port3_w )
+static WRITE8_HANDLER( schaser_sh_port3_w )
 {
 	int explosion;
 
@@ -1137,7 +1148,7 @@ static WRITE_HANDLER( schaser_sh_port3_w )
 	SN76477_mixer_b_w(0, explosion);
 }
 
-static WRITE_HANDLER( schaser_sh_port5_w )
+static WRITE8_HANDLER( schaser_sh_port5_w )
 {
 	/* bit 0 - Music (DAC) (SX6)
 	   bit 1 - Sound Enable (SX7)
@@ -1176,7 +1187,7 @@ static void schaser_sh_update(void)
 }
 
 
-static WRITE_HANDLER( clowns_sh_port7_w )
+static WRITE8_HANDLER( clowns_sh_port7_w )
 {
 /* bit 0x08 seems to always be enabled.  Possibly sound enable? */
 /* A new sample set needs to be made with 3 different balloon sounds,
@@ -1203,7 +1214,7 @@ MACHINE_INIT( clowns )
 	/* Ports 5 & 6 are probably the music channels. They change value when
 	 * a bonus is made. */
 
-	install_port_write_handler (0, 0x07, 0x07, clowns_sh_port7_w);
+	memory_install_write8_handler (0, ADDRESS_SPACE_IO, 0x07, 0x07, 0, 0, clowns_sh_port7_w);
 }
 
 
@@ -1218,8 +1229,8 @@ MACHINE_INIT( clowns )
 
 MACHINE_INIT( indianbt )
 {
-	install_port_write_handler(0, 0x03, 0x03, indianbt_sh_port3_w);
-	install_port_write_handler(0, 0x05, 0x05, indianbt_sh_port5_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x03, 0x03, 0, 0, indianbt_sh_port3_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x05, 0x05, 0, 0, indianbt_sh_port5_w);
 
 	SN76477_envelope_1_w(0, 1);
 	SN76477_envelope_2_w(0, 0);
@@ -1229,10 +1240,11 @@ MACHINE_INIT( indianbt )
 	SN76477_vco_w(0, 1);
 }
 
-static WRITE_HANDLER( indianbt_sh_port3_w )
+static unsigned char indianbt_sh_port3_w_last = 0;
+
+static WRITE8_HANDLER( indianbt_sh_port3_w )
 {
-	static unsigned char last = 0;
-	UINT8 rising_bits = data & ~last;
+	UINT8 rising_bits = data & ~indianbt_sh_port3_w_last;
 
 	if (rising_bits & 0x01) sample_start(1, 7, 0);     /* Death */
 	if (rising_bits & 0x02) sample_start(0, 1, 0);     /* Shot Sound */
@@ -1242,20 +1254,21 @@ static WRITE_HANDLER( indianbt_sh_port3_w )
 	mixer_sound_enable_global_w(data & 0x20);
 	c8080bw_screen_red_w(data & 0x01);
 
-	last = data;
+	indianbt_sh_port3_w_last = data;
 }
 
-static WRITE_HANDLER( indianbt_sh_port5_w )
+static unsigned char indianbt_sh_port5_w_last = 0;
+
+static WRITE8_HANDLER( indianbt_sh_port5_w )
 {
-	static unsigned char last = 0;
-	UINT8 rising_bits = data & ~last;
+	UINT8 rising_bits = data & ~indianbt_sh_port5_w_last;
 
     	if (rising_bits & 0x01) sample_start(4, 0, 0);     /* Bird dropped an egg, Lasso used */
 	if (rising_bits & 0x02) sample_start(4, 2, 0);     /* Egg hatches, egg shot */
 	if (rising_bits & 0x08) sample_start(5, 0, 0);     /* Grabber, Lasso caught something */
 	if (rising_bits & 0x10) sample_start(3, 7, 0);     /* Lasso sound */
 
-	last = data;
+	indianbt_sh_port5_w_last = data;
 }
 
 
@@ -1269,8 +1282,8 @@ static WRITE_HANDLER( indianbt_sh_port5_w )
 
 MACHINE_INIT( lupin3 )
 {
-	install_port_write_handler(0, 0x03, 0x03, lupin3_sh_port3_w);
-	install_port_write_handler(0, 0x05, 0x05, lupin3_sh_port5_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x03, 0x03, 0, 0, lupin3_sh_port3_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x05, 0x05, 0, 0, lupin3_sh_port5_w);
 
 	SN76477_envelope_1_w(0, 1);
 	SN76477_envelope_2_w(0, 0);
@@ -1280,10 +1293,11 @@ MACHINE_INIT( lupin3 )
 	SN76477_vco_w(0, 1);
 }
 
-static WRITE_HANDLER( lupin3_sh_port3_w )
+static unsigned char lupin3_sh_port3_w_last = 0;
+
+static WRITE8_HANDLER( lupin3_sh_port3_w )
 {
-	static unsigned char last = 0;
-	UINT8 rising_bits = data & ~last;
+	UINT8 rising_bits = data & ~lupin3_sh_port3_w_last;
 
 	if (rising_bits & 0x01) sample_start(0, 6, 0);		/* Walking, get money */
 	SN76477_enable_w(0, !(data & 0x02));			/* Helicopter */
@@ -1291,13 +1305,14 @@ static WRITE_HANDLER( lupin3_sh_port3_w )
 	if (rising_bits & 0x08) sample_start(0, 1, 0);		/* Jail */
 	if (rising_bits & 0x10) sample_start(3, 8, 0);		/* Bonus man */
 
-	last = data;
+	lupin3_sh_port3_w_last = data;
 }
 
-static WRITE_HANDLER( lupin3_sh_port5_w )
+static unsigned char lupin3_sh_port5_w_last = 0;
+
+static WRITE8_HANDLER( lupin3_sh_port5_w )
 {
-	static unsigned char last = 0;
-	UINT8 rising_bits = data & ~last;
+	UINT8 rising_bits = data & ~lupin3_sh_port5_w_last;
 
     	if (rising_bits & 0x01) sample_start(0, 3, 0);		/* Land on building, wife kicks man */
 	if (rising_bits & 0x02) sample_start(1, 2, 0);		/* Deposit money, start intermission, end game */
@@ -1307,7 +1322,7 @@ static WRITE_HANDLER( lupin3_sh_port5_w )
 
 	c8080bw_flip_screen_w(data & 0x20);
 
-	last = data;
+	lupin3_sh_port5_w_last = data;
 }
 
 
@@ -1323,11 +1338,11 @@ static WRITE_HANDLER( lupin3_sh_port5_w )
 
 MACHINE_INIT( invrvnge )
 {
-	install_port_write_handler(0, 0x03, 0x03, invrvnge_sh_port3_w);
-	install_port_write_handler(0, 0x05, 0x05, invrvnge_sh_port5_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x03, 0x03, 0, 0, invrvnge_sh_port3_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x05, 0x05, 0, 0, invrvnge_sh_port5_w);
 }
 
-static WRITE_HANDLER( invrvnge_sh_port3_w )
+static WRITE8_HANDLER( invrvnge_sh_port3_w )
 {
         switch (data)
 	{
@@ -1360,7 +1375,7 @@ static WRITE_HANDLER( invrvnge_sh_port3_w )
 	}
 }
 
-static WRITE_HANDLER( invrvnge_sh_port5_w )
+static WRITE8_HANDLER( invrvnge_sh_port5_w )
 {
     /* No operations */
 }
@@ -1378,14 +1393,15 @@ static WRITE_HANDLER( invrvnge_sh_port5_w )
 
 MACHINE_INIT( yosakdon )
 {
-	install_port_write_handler(0, 0x03, 0x03, yosakdon_sh_port3_w);
-	install_port_write_handler(0, 0x05, 0x05, yosakdon_sh_port5_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x03, 0x03, 0, 0, yosakdon_sh_port3_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x05, 0x05, 0, 0, yosakdon_sh_port5_w);
 }
 
-static WRITE_HANDLER( yosakdon_sh_port3_w )
+static unsigned char yosakdon_sh_port3_w_last = 0;
+
+static WRITE8_HANDLER( yosakdon_sh_port3_w )
 {
-	static unsigned char last = 0;
-	UINT8 rising_bits = data & ~last;
+	UINT8 rising_bits = data & ~yosakdon_sh_port3_w_last;
 
 	if (rising_bits & 0x01) sample_start(0, 3, 0);     /* Game over */
 	if (rising_bits & 0x02) sample_start(2, 0, 0);     /* Bird dead */
@@ -1395,13 +1411,14 @@ static WRITE_HANDLER( yosakdon_sh_port3_w )
 
 	mixer_sound_enable_global_w(data & 0x20);
 
-	last = data;
+	yosakdon_sh_port3_w_last = data;
 }
 
-static WRITE_HANDLER( yosakdon_sh_port5_w )
+static unsigned char yosakdon_sh_port5_w_last = 0;
+
+static WRITE8_HANDLER( yosakdon_sh_port5_w )
 {
-	static unsigned char last = 0;
-	UINT8 rising_bits = data & ~last;
+	UINT8 rising_bits = data & ~yosakdon_sh_port5_w_last;
 
     	if (rising_bits & 0x01) sample_start(1, 6, 0);	/* Ready? */
 	if (rising_bits & 0x04) sample_start(3, 7, 0);	/* Big bird dead */
@@ -1410,7 +1427,7 @@ static WRITE_HANDLER( yosakdon_sh_port5_w )
 
 	c8080bw_flip_screen_w(data & 0x20);
 
-	last = data;
+	yosakdon_sh_port5_w_last = data;
 }
 
 /*******************************************************/
@@ -1425,11 +1442,11 @@ static WRITE_HANDLER( yosakdon_sh_port5_w )
 
 MACHINE_INIT( rollingc )
 {
-	install_port_write_handler(0, 0x00, 0x00, rollingc_sh_port0_w); /* Rolling Crash */
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x00, 0x00, 0, 0, rollingc_sh_port0_w); /* Rolling Crash */
 	/* Note Rolling Crash also uses some of the sounds from Moon Base. */
 	/* Though we basically use the Invaders sounds for Moon Base. */
-	install_port_write_handler(0, 0x03, 0x03, invaders_sh_port3_w); /* Moon Base */
-	install_port_write_handler(0, 0x05, 0x05, invaders_sh_port5_w); /* Moon Base */
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x03, 0x03, 0, 0, invaders_sh_port3_w); /* Moon Base */
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x05, 0x05, 0, 0, invaders_sh_port5_w); /* Moon Base */
 
 	SN76477_envelope_1_w(0, 1);
 	SN76477_envelope_2_w(0, 0);
@@ -1439,10 +1456,11 @@ MACHINE_INIT( rollingc )
 	SN76477_vco_w(0, 1);
 }
 
-static WRITE_HANDLER( rollingc_sh_port0_w )
+static unsigned char rollingc_sh_port0_w_last = 0;
+
+static WRITE8_HANDLER( rollingc_sh_port0_w )
 {
-	static unsigned char last = 0;
-	UINT8 rising_bits = data & ~last;
+	UINT8 rising_bits = data & ~rollingc_sh_port0_w_last;
 
 	if (rising_bits & 0x02) sample_start(2, 0, 0);	/* Steering */
 	if (rising_bits & 0x04) sample_start(0, 1, 0);	/* Collision */
@@ -1450,7 +1468,7 @@ static WRITE_HANDLER( rollingc_sh_port0_w )
 
 	/* Note sound of hitting a dot seem to come from Moon Base port handlers. */
 
-	last = data;
+	rollingc_sh_port0_w_last = data;
 }
 
 /*******************************************************/
@@ -1464,9 +1482,9 @@ static WRITE_HANDLER( rollingc_sh_port0_w )
 
 MACHINE_INIT( astropal )
 {
-	install_port_write_handler(0, 0x03, 0x03, astropal_sh_port3_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x03, 0x03, 0, 0, astropal_sh_port3_w);
 	/* Can use invaders handler for port 0x05 */
-	install_port_write_handler(0, 0x05, 0x05, invaders_sh_port5_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x05, 0x05, 0, 0, invaders_sh_port5_w);
 
 	SN76477_envelope_1_w(0, 1);
 	SN76477_envelope_2_w(0, 0);
@@ -1476,20 +1494,21 @@ MACHINE_INIT( astropal )
 	SN76477_vco_w(0, 1);
 }
 
-static WRITE_HANDLER( astropal_sh_port3_w )
+static unsigned char astropal_sh_port3_w_last = 0;
+static int astropal_sh_port3_w_exploding = 0;	/* Work around to stop exploding sound repeating */
+
+static WRITE8_HANDLER( astropal_sh_port3_w )
 {
-	static unsigned char last = 0;
-	static int exploding = 0; /* Work around to stop exploding sound repeating */
-	UINT8 rising_bits = data & ~last;
+	UINT8 rising_bits = data & ~astropal_sh_port3_w_last;
 
 	if (rising_bits & 0x02) {
 		sample_start (0, 0, 0);		/* Shot Sound */
-		exploding = 0; /* Use this to reset exploding sound */
+		astropal_sh_port3_w_exploding = 0; /* Use this to reset astropal_sh_port3_w_exploding sound */
 	}
 
-	if (rising_bits & 0x04 && !exploding)  {
+	if (rising_bits & 0x04 && !astropal_sh_port3_w_exploding)  {
 		sample_start (1, 1, 0);		/* Your Ship Hit */
-		exploding = 1;
+		astropal_sh_port3_w_exploding = 1;
 	}
 
 	if (rising_bits & 0x08)
@@ -1500,7 +1519,7 @@ static WRITE_HANDLER( astropal_sh_port3_w )
 
 	c8080bw_screen_red_w(data & 0x04);
 
-	last = data;
+	astropal_sh_port3_w_last = data;
 }
 
 
@@ -1523,14 +1542,15 @@ static WRITE_HANDLER( astropal_sh_port3_w )
 
 MACHINE_INIT( galactic )
 {
-	install_port_write_handler(0, 0x03, 0x03, galactic_sh_port3_w);
-	install_port_write_handler(0, 0x05, 0x05, galactic_sh_port5_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x03, 0x03, 0, 0, galactic_sh_port3_w);
+	memory_install_write8_handler(0, ADDRESS_SPACE_IO, 0x05, 0x05, 0, 0, galactic_sh_port5_w);
 }
 
-static WRITE_HANDLER( galactic_sh_port3_w )
+static unsigned char galactic_sh_port3_w_last = 0;
+
+static WRITE8_HANDLER( galactic_sh_port3_w )
 {
-	static unsigned char last = 0;
-	UINT8 rising_bits = data & ~last;
+	UINT8 rising_bits = data & ~galactic_sh_port3_w_last;
 
 	if (rising_bits & 0x02)
 		sample_start (0, 2, 0);		/* Enemy hit */
@@ -1546,13 +1566,14 @@ static WRITE_HANDLER( galactic_sh_port3_w )
 
 	c8080bw_screen_red_w(data & 0x04);
 
-	last = data;
+	galactic_sh_port3_w_last = data;
 }
 
-static WRITE_HANDLER( galactic_sh_port5_w )
+static unsigned char galactic_sh_port5_w_last = 0;
+
+static WRITE8_HANDLER( galactic_sh_port5_w )
 {
-	static unsigned char last = 0;
-	UINT8 rising_bits = data & ~last;
+	UINT8 rising_bits = data & ~galactic_sh_port5_w_last;
 
 	/* These are meant to be a deep base background. */
 	/* Can simulate by changing "rising_bits" to "data" */
@@ -1575,5 +1596,29 @@ static WRITE_HANDLER( galactic_sh_port5_w )
 
 	c8080bw_flip_screen_w(data & 0x20);
 
-	last = data;
+	galactic_sh_port5_w_last = data;
+}
+
+
+void c8080bw_sound_register_state(void)
+{
+	state_save_register_UINT8("c8080bw_snd", 0, "invad2ct_sh_port1_w_last", &invad2ct_sh_port1_w_last, 1);
+	state_save_register_UINT8("c8080bw_snd", 0, "invaders_sh_port3_w_last", &invaders_sh_port3_w_last, 1);
+	state_save_register_UINT8("c8080bw_snd", 0, "invaders_sh_port5_w_last", &invaders_sh_port5_w_last, 1);
+	state_save_register_UINT8("c8080bw_snd", 0, "invad2ct_sh_port7_w_last", &invad2ct_sh_port7_w_last, 1);
+	state_save_register_UINT8("c8080bw_snd", 0, "lrescue_sh_port3_w_last", &lrescue_sh_port3_w_last, 1);
+	state_save_register_UINT8("c8080bw_snd", 0, "lrescue_sh_port5_w_last", &lrescue_sh_port5_w_last, 1);
+	state_save_register_UINT8("c8080bw_snd", 0, "ballbomb_sh_port3_w_last", &ballbomb_sh_port3_w_last, 1);
+	state_save_register_UINT8("c8080bw_snd", 0, "ballbomb_sh_port5_w_last", &ballbomb_sh_port5_w_last, 1);
+	state_save_register_UINT8("c8080bw_snd", 0, "indianbt_sh_port3_w_last", &indianbt_sh_port3_w_last, 1);
+	state_save_register_UINT8("c8080bw_snd", 0, "indianbt_sh_port5_w_last", &indianbt_sh_port5_w_last, 1);
+	state_save_register_UINT8("c8080bw_snd", 0, "lupin3_sh_port3_w_last", &lupin3_sh_port3_w_last, 1);
+	state_save_register_UINT8("c8080bw_snd", 0, "lupin3_sh_port5_w_last", &lupin3_sh_port5_w_last, 1);
+	state_save_register_UINT8("c8080bw_snd", 0, "yosakdon_sh_port3_w_last", &yosakdon_sh_port3_w_last, 1);
+	state_save_register_UINT8("c8080bw_snd", 0, "yosakdon_sh_port5_w_last", &yosakdon_sh_port5_w_last, 1);
+	state_save_register_UINT8("c8080bw_snd", 0, "rollingc_sh_port0_w_last", &rollingc_sh_port0_w_last, 1);
+	state_save_register_UINT8("c8080bw_snd", 0, "astropal_sh_port3_w_last", &astropal_sh_port3_w_last, 1);
+	state_save_register_int("c8080bw_snd", 0, "astropal_sh_port3_w_exploding", &astropal_sh_port3_w_exploding);
+	state_save_register_UINT8("c8080bw_snd", 0, "galactic_sh_port3_w_last", &galactic_sh_port3_w_last, 1);
+	state_save_register_UINT8("c8080bw_snd", 0, "galactic_sh_port5_w_last", &galactic_sh_port5_w_last, 1);
 }

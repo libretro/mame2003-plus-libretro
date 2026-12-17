@@ -186,13 +186,13 @@ static READ16_HANDLER( tumblep_prot_r )
 static WRITE16_HANDLER( tumblep_sound_w )
 {
 	soundlatch_w(0,data & 0xff);
-	cpu_set_irq_line(1,0,HOLD_LINE);
+	cpunum_set_input_line(1,0,HOLD_LINE);
 }
 
 static WRITE16_HANDLER( jumppop_sound_w )
 {
 	soundlatch_w(0,data & 0xff);
-	cpu_set_irq_line( 1, 0, ASSERT_LINE );
+	cpunum_set_input_line( 1, 0, ASSERT_LINE );
 }
 
 /******************************************************************************/
@@ -217,196 +217,136 @@ static READ16_HANDLER( tumblepop_controls_r )
 
 /******************************************************************************/
 
-static MEMORY_READ16_START( tumblepop_readmem )
-	{ 0x000000, 0x07ffff, MRA16_ROM },
-	{ 0x120000, 0x123fff, MRA16_RAM },
-	{ 0x140000, 0x1407ff, MRA16_RAM },
-	{ 0x180000, 0x18000f, tumblepop_controls_r },
-	{ 0x1a0000, 0x1a07ff, MRA16_RAM },
-	{ 0x320000, 0x320fff, MRA16_RAM },
-	{ 0x322000, 0x322fff, MRA16_RAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( tumblepop_writemem )
+static ADDRESS_MAP_START( tumblepop_map, ADDRESS_SPACE_PROGRAM, 16 )
 #if TUMBLEP_HACK
-	{ 0x000000, 0x07ffff, MWA16_RAM },	/* To write levels modifications */
+	AM_RANGE(0x000000, 0x07ffff) AM_WRITE(MWA16_RAM)	/* To write levels modifications */
 #else
-	{ 0x000000, 0x07ffff, MWA16_ROM },
+	AM_RANGE(0x000000, 0x07ffff) AM_WRITE(MWA16_ROM)
 #endif
-	{ 0x100000, 0x100001, tumblep_sound_w },
-	{ 0x120000, 0x123fff, MWA16_RAM },
-	{ 0x140000, 0x1407ff, paletteram16_xxxxBBBBGGGGRRRR_word_w, &paletteram16 },
-	{ 0x18000c, 0x18000d, MWA16_NOP },
-	{ 0x1a0000, 0x1a07ff, MWA16_RAM, &spriteram16 },
-	{ 0x300000, 0x30000f, tumblep_control_0_w },
-	{ 0x320000, 0x320fff, tumblep_pf1_data_w, &tumblep_pf1_data },
-	{ 0x322000, 0x322fff, tumblep_pf2_data_w, &tumblep_pf2_data },
-	{ 0x340000, 0x3401ff, MWA16_NOP }, /* Unused row scroll */
-	{ 0x340400, 0x34047f, MWA16_NOP }, /* Unused col scroll */
-	{ 0x342000, 0x3421ff, MWA16_NOP },
-	{ 0x342400, 0x34247f, MWA16_NOP },
-MEMORY_END
+	AM_RANGE(0x000000, 0x07ffff) AM_READ(MRA16_ROM)
+	AM_RANGE(0x100000, 0x100001) AM_WRITE(tumblep_sound_w)
+	AM_RANGE(0x120000, 0x123fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x140000, 0x1407ff) AM_READWRITE(MRA16_RAM, paletteram16_xxxxBBBBGGGGRRRR_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x180000, 0x18000f) AM_READ(tumblepop_controls_r)
+	AM_RANGE(0x18000c, 0x18000d) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0x1a0000, 0x1a07ff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16)
+	AM_RANGE(0x300000, 0x30000f) AM_WRITE(tumblep_control_0_w)
+	AM_RANGE(0x320000, 0x320fff) AM_READWRITE(MRA16_RAM, tumblep_pf1_data_w) AM_BASE(&tumblep_pf1_data)
+	AM_RANGE(0x322000, 0x322fff) AM_READWRITE(MRA16_RAM, tumblep_pf2_data_w) AM_BASE(&tumblep_pf2_data)
+	AM_RANGE(0x340000, 0x3401ff) AM_WRITE(MWA16_NOP) /* Unused row scroll */
+	AM_RANGE(0x340400, 0x34047f) AM_WRITE(MWA16_NOP) /* Unused col scroll */
+	AM_RANGE(0x342000, 0x3421ff) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0x342400, 0x34247f) AM_WRITE(MWA16_NOP)
+ADDRESS_MAP_END
 
-static MEMORY_READ16_START( tumblepopb_readmem )
-	{ 0x000000, 0x07ffff, MRA16_ROM },
-	{ 0x100000, 0x100001, tumblep_prot_r },
-	{ 0x120000, 0x123fff, MRA16_RAM },
-	{ 0x140000, 0x1407ff, MRA16_RAM },
-	{ 0x160000, 0x1607ff, MRA16_RAM },
-	{ 0x180000, 0x18000f, tumblepop_controls_r },
-	{ 0x1a0000, 0x1a07ff, MRA16_RAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( tumblepopb_writemem )
+static ADDRESS_MAP_START( tumblepopb_map, ADDRESS_SPACE_PROGRAM, 16 )
 #if TUMBLEP_HACK
-	{ 0x000000, 0x07ffff, MWA16_RAM },	/* To write levels modifications */
+	AM_RANGE(0x000000, 0x07ffff) AM_WRITE(MWA16_RAM)	/* To write levels modifications */
 #else
-	{ 0x000000, 0x07ffff, MWA16_ROM },
+	AM_RANGE(0x000000, 0x07ffff) AM_WRITE(MWA16_ROM)
 #endif
-	{ 0x100000, 0x100001, tumblep_oki_w },
-	{ 0x120000, 0x123fff, MWA16_RAM },
-	{ 0x140000, 0x1407ff, paletteram16_xxxxBBBBGGGGRRRR_word_w, &paletteram16 },
-	{ 0x160000, 0x1607ff, MWA16_RAM, &spriteram16 }, /* Bootleg sprite buffer */
-	{ 0x18000c, 0x18000d, MWA16_NOP },
-	{ 0x1a0000, 0x1a07ff, MWA16_RAM },
-	{ 0x300000, 0x30000f, tumblep_control_0_w },
-	{ 0x320000, 0x320fff, tumblep_pf1_data_w, &tumblep_pf1_data },
-	{ 0x322000, 0x322fff, tumblep_pf2_data_w, &tumblep_pf2_data },
-	{ 0x340000, 0x3401ff, MWA16_NOP }, /* Unused row scroll */
-	{ 0x340400, 0x34047f, MWA16_NOP }, /* Unused col scroll */
-	{ 0x342000, 0x3421ff, MWA16_NOP },
-	{ 0x342400, 0x34247f, MWA16_NOP },
-MEMORY_END
+	AM_RANGE(0x000000, 0x07ffff) AM_READ(MRA16_ROM)
+	AM_RANGE(0x100000, 0x100001) AM_READWRITE(tumblep_prot_r, tumblep_oki_w)
+	AM_RANGE(0x120000, 0x123fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x140000, 0x1407ff) AM_READWRITE(MRA16_RAM, paletteram16_xxxxBBBBGGGGRRRR_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x160000, 0x1607ff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16)	/* Bootleg sprite buffer */
+	AM_RANGE(0x180000, 0x18000f) AM_READ(tumblepop_controls_r)
+	AM_RANGE(0x18000c, 0x18000d) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0x1a0000, 0x1a07ff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x300000, 0x30000f) AM_WRITE(tumblep_control_0_w)
+	AM_RANGE(0x320000, 0x320fff) AM_WRITE(tumblep_pf1_data_w) AM_BASE(&tumblep_pf1_data)
+	AM_RANGE(0x322000, 0x322fff) AM_WRITE(tumblep_pf2_data_w) AM_BASE(&tumblep_pf2_data)
+	AM_RANGE(0x340000, 0x3401ff) AM_WRITE(MWA16_NOP) /* Unused row scroll */
+	AM_RANGE(0x340400, 0x34047f) AM_WRITE(MWA16_NOP) /* Unused col scroll */
+	AM_RANGE(0x342000, 0x3421ff) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0x342400, 0x34247f) AM_WRITE(MWA16_NOP)
+ADDRESS_MAP_END
 
-static MEMORY_READ16_START( fncywld_readmem )
-	{ 0x000000, 0x0fffff, MRA16_ROM },
-	{ 0x100000, 0x100001, YM2151_status_port_0_lsb_r },
-	{ 0x100002, 0x100003, MRA16_NOP }, /* ym? */
-	{ 0x100004, 0x100005, OKIM6295_status_0_lsb_r },
-	{ 0x140000, 0x140fff, MRA16_RAM },
-	{ 0x160000, 0x1607ff, MRA16_RAM },
-	{ 0x180000, 0x18000f, tumblepop_controls_r },
-	{ 0x320000, 0x321fff, MRA16_RAM },
-	{ 0x322000, 0x323fff, MRA16_RAM },
-	{ 0x1a0000, 0x1a07ff, MRA16_RAM },
-	{ 0xff0000, 0xffffff, MRA16_RAM }, /* RAM */
-MEMORY_END
-
-static MEMORY_WRITE16_START( fncywld_writemem )
+static ADDRESS_MAP_START( fncywld_map, ADDRESS_SPACE_PROGRAM, 16 )
 #if FNCYWLD_HACK
-	{ 0x000000, 0x0fffff, MWA16_RAM },	/* To write levels modifications */
+	AM_RANGE(0x000000, 0x0fffff) AM_WRITE(MWA16_RAM)	/* To write levels modifications */
 #else
-	{ 0x000000, 0x0fffff, MWA16_ROM },
+	AM_RANGE(0x000000, 0x0fffff) AM_WRITE(MWA16_ROM)
 #endif
-	{ 0x100000, 0x100001, YM2151_register_port_0_lsb_w },
-	{ 0x100002, 0x100003, YM2151_data_port_0_lsb_w },
-	{ 0x100004, 0x100005, OKIM6295_data_0_lsb_w },
-	{ 0x140000, 0x140fff, paletteram16_xxxxRRRRGGGGBBBB_word_w, &paletteram16 },
-	{ 0x160000, 0x1607ff, MWA16_RAM, &spriteram16 }, /* sprites */
-	{ 0x160800, 0x16080f, MWA16_RAM }, /* goes slightly past the end of spriteram? */
-	{ 0x18000c, 0x18000d, MWA16_NOP },
-	{ 0x1a0000, 0x1a07ff, MWA16_RAM },
-	{ 0x300000, 0x30000f, tumblep_control_0_w },
-	{ 0x320000, 0x321fff, fncywld_pf1_data_w, &tumblep_pf1_data },
-	{ 0x322000, 0x323fff, fncywld_pf2_data_w, &tumblep_pf2_data },
-	{ 0x340000, 0x3401ff, MWA16_NOP }, /* Unused row scroll */
-	{ 0x340400, 0x34047f, MWA16_NOP }, /* Unused col scroll */
-	{ 0x342000, 0x3421ff, MWA16_NOP },
-	{ 0x342400, 0x34247f, MWA16_NOP },
-	{ 0xff0000, 0xffffff, MWA16_RAM }, /* RAM */
-MEMORY_END
+	AM_RANGE(0x000000, 0x0fffff) AM_READ(MRA16_ROM)
+	AM_RANGE(0x100000, 0x100001) AM_READWRITE(YM2151_status_port_0_lsb_r, YM2151_register_port_0_lsb_w)
+	AM_RANGE(0x100002, 0x100003) AM_READWRITE(MRA16_NOP, YM2151_data_port_0_lsb_w)	/* ym? */
+	AM_RANGE(0x100004, 0x100005) AM_READWRITE(OKIM6295_status_0_lsb_r, OKIM6295_data_0_lsb_w)
+	AM_RANGE(0x140000, 0x140fff) AM_READWRITE(MRA16_RAM, paletteram16_xxxxRRRRGGGGBBBB_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x160000, 0x1607ff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16)	/* sprites */
+	AM_RANGE(0x160800, 0x16080f) AM_WRITE(MWA16_RAM) /* goes slightly past the end of spriteram? */
+	AM_RANGE(0x180000, 0x18000f) AM_READ(tumblepop_controls_r)
+	AM_RANGE(0x18000c, 0x18000d) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0x1a0000, 0x1a07ff) AM_WRITE(MWA16_RAM)
+	AM_RANGE(0x300000, 0x30000f) AM_WRITE(tumblep_control_0_w)
+	AM_RANGE(0x320000, 0x321fff) AM_READWRITE(MRA16_RAM, fncywld_pf1_data_w) AM_BASE(&tumblep_pf1_data)
+	AM_RANGE(0x322000, 0x323fff) AM_READWRITE(MRA16_RAM, fncywld_pf2_data_w) AM_BASE(&tumblep_pf2_data)
+	AM_RANGE(0x1a0000, 0x1a07ff) AM_READ(MRA16_RAM)
+	AM_RANGE(0x340000, 0x3401ff) AM_WRITE(MWA16_NOP) /* Unused row scroll */
+	AM_RANGE(0x340400, 0x34047f) AM_WRITE(MWA16_NOP) /* Unused col scroll */
+	AM_RANGE(0x342000, 0x3421ff) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0x342400, 0x34247f) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0xff0000, 0xffffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* RAM */
+ADDRESS_MAP_END
 
-static MEMORY_READ16_START( magipur_readmem )
-    { 0x000000, 0x00ffff, MRA16_RAM },
-	{ 0xf00000, 0xffffff, MRA16_ROM },
-	{ 0x100000, 0x100001, YM2151_status_port_0_lsb_r },
-	{ 0x100002, 0x100003, MRA16_NOP }, /* ym? */
-	{ 0x100004, 0x100005, OKIM6295_status_0_lsb_r },
-	{ 0x140000, 0x140fff, MRA16_RAM },
-	{ 0x160000, 0x1607ff, MRA16_RAM },
-	{ 0x180000, 0x18000f, tumblepop_controls_r },
-	{ 0x320000, 0x321fff, MRA16_RAM },
-	{ 0x322000, 0x323fff, MRA16_RAM },
-	{ 0x1a0000, 0x1a07ff, MRA16_RAM },
-	{ 0xff0000, 0xffffff, MRA16_RAM }, /* RAM */
-MEMORY_END
+static ADDRESS_MAP_START( magipur_map, ADDRESS_SPACE_PROGRAM, 16 )
+    AM_RANGE(0x000000, 0x00ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&mainram)
+    AM_RANGE(0xf00000, 0xffffff) AM_READWRITE(MRA16_ROM, MWA16_ROM) AM_BASE(&maincpu)
+    AM_RANGE(0x100000, 0x100001) AM_READWRITE(YM2151_status_port_0_lsb_r, YM2151_register_port_0_lsb_w)
+    AM_RANGE(0x100002, 0x100003) AM_READWRITE(MRA16_NOP, YM2151_data_port_0_lsb_w)	/* ym? */
+    AM_RANGE(0x100004, 0x100005) AM_READWRITE(OKIM6295_status_0_lsb_r, OKIM6295_data_0_lsb_w)
+	AM_RANGE(0x100010, 0x100011) AM_WRITE(MWA16_NOP)
+    AM_RANGE(0x140000, 0x140fff) AM_READWRITE(MRA16_RAM, paletteram16_xxxxRRRRGGGGBBBB_word_w) AM_BASE(&paletteram16)
+    AM_RANGE(0x160000, 0x1607ff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16)	/* sprites */
+	AM_RANGE(0x160800, 0x16080f) AM_WRITE(MWA16_RAM) /* goes slightly past the end of spriteram? */
+	AM_RANGE(0x180000, 0x18000f) AM_READ(tumblepop_controls_r)
+	AM_RANGE(0x18000c, 0x18000d) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0x1a0000, 0x1a07ff) AM_WRITE(MWA16_RAM)
+	AM_RANGE(0x300000, 0x30000f) AM_WRITE(tumblep_control_0_w)
+    AM_RANGE(0x320000, 0x321fff) AM_READWRITE(MRA16_RAM, fncywld_pf1_data_w) AM_BASE(&tumblep_pf1_data)
+    AM_RANGE(0x322000, 0x323fff) AM_READWRITE(MRA16_RAM, fncywld_pf2_data_w) AM_BASE(&tumblep_pf2_data)
+	AM_RANGE(0x1a0000, 0x1a07ff) AM_READ(MRA16_RAM)
+	AM_RANGE(0x340000, 0x3401ff) AM_WRITE(MWA16_NOP) /* Unused row scroll */
+	AM_RANGE(0x340400, 0x34047f) AM_WRITE(MWA16_NOP) /* Unused col scroll */
+	AM_RANGE(0x342000, 0x3421ff) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0x342400, 0x34247f) AM_WRITE(MWA16_NOP)
+    AM_RANGE(0xff0000, 0xffffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* RAM */
+ADDRESS_MAP_END
 
-static MEMORY_WRITE16_START( magipur_writemem )
-    { 0x000000, 0x00ffff, MWA16_RAM, &mainram },
-	{ 0xf00000, 0xffffff, MWA16_ROM, &maincpu },
-	{ 0x100000, 0x100001, YM2151_register_port_0_lsb_w },
-	{ 0x100002, 0x100003, YM2151_data_port_0_lsb_w },
-	{ 0x100004, 0x100005, OKIM6295_data_0_lsb_w },
-	{ 0x100010, 0x100011, MWA16_NOP },
-	{ 0x140000, 0x140fff, paletteram16_xxxxRRRRGGGGBBBB_word_w, &paletteram16 },
-	{ 0x160000, 0x1607ff, MWA16_RAM, &spriteram16 }, /* sprites */
-	{ 0x160800, 0x16080f, MWA16_RAM }, /* goes slightly past the end of spriteram? */
-	{ 0x18000c, 0x18000d, MWA16_NOP },
-	{ 0x1a0000, 0x1a07ff, MWA16_RAM },
-	{ 0x300000, 0x30000f, tumblep_control_0_w },
-	{ 0x320000, 0x321fff, fncywld_pf1_data_w, &tumblep_pf1_data },
-	{ 0x322000, 0x323fff, fncywld_pf2_data_w, &tumblep_pf2_data },
-	{ 0x340000, 0x3401ff, MWA16_NOP }, /* Unused row scroll */
-	{ 0x340400, 0x34047f, MWA16_NOP }, /* Unused col scroll */
-	{ 0x342000, 0x3421ff, MWA16_NOP },
-	{ 0x342400, 0x34247f, MWA16_NOP },
-	{ 0xff0000, 0xffffff, MWA16_RAM }, /* RAM */
-MEMORY_END
-
-static MEMORY_READ16_START( htchctch_readmem )
-    { 0x000000, 0x0fffff, MRA16_ROM },
-	{ 0x120000, 0x123fff, MRA16_RAM },
-	{ 0x140000, 0x1407ff, MRA16_RAM },
-	{ 0x160000, 0x160fff, MRA16_RAM },
-	{ 0x180000, 0x18000f, tumblepop_controls_r },
-	{ 0x1a0000, 0x1a0fff, MRA16_RAM },
-	{ 0x341000, 0x342fff, MRA16_RAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( htchctch_writemem )
-    { 0x000000, 0x0fffff, MWA16_ROM },
-	{ 0x100000, 0x100001, semicom_soundcmd_w },
-	{ 0x100002, 0x100003, bcstory_tilebank_w },
-	{ 0x120000, 0x123fff, MWA16_RAM, &tumblep_mainram },
-	{ 0x140000, 0x1407ff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 },
-	{ 0x160000, 0x160fff, MWA16_RAM, &spriteram16, &spriteram_size }, /* Bootleg sprite buffer */
-	{ 0x18000c, 0x18000d, MWA16_NOP },
-	{ 0x1a0000, 0x1a0fff, MWA16_RAM },
-	{ 0x300000, 0x30000f, tumblep_control_0_w },
-	{ 0x320000, 0x321fff, tumblep_pf1_data_w, &tumblep_pf1_data }, /* 64x64 tiles of 8x8, or 64x32 of 16x16 */
-	{ 0x322000, 0x322fff, tumblep_pf2_data_w, &tumblep_pf2_data },
-	{ 0x341000, 0x342fff, MWA16_RAM }, /* extra ram? */
-MEMORY_END
+static ADDRESS_MAP_START( htchctch_map, ADDRESS_SPACE_PROGRAM, 16 )
+    AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x100000, 0x100001) AM_WRITE(semicom_soundcmd_w)
+	AM_RANGE(0x100002, 0x100003) AM_WRITE(bcstory_tilebank_w)
+    AM_RANGE(0x120000, 0x123fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&tumblep_mainram)
+    AM_RANGE(0x140000, 0x1407ff) AM_READWRITE(MRA16_RAM, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)
+    AM_RANGE(0x160000, 0x160fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)	/* Bootleg sprite buffer */
+	AM_RANGE(0x180000, 0x18000f) AM_READ(tumblepop_controls_r)
+	AM_RANGE(0x18000c, 0x18000d) AM_WRITE(MWA16_NOP)
+    AM_RANGE(0x1a0000, 0x1a0fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x300000, 0x30000f) AM_WRITE(tumblep_control_0_w)
+	AM_RANGE(0x320000, 0x321fff) AM_WRITE(tumblep_pf1_data_w) AM_BASE(&tumblep_pf1_data) /* 64x64 tiles of 8x8, or 64x32 of 16x16 */
+	AM_RANGE(0x322000, 0x322fff) AM_WRITE(tumblep_pf2_data_w) AM_BASE(&tumblep_pf2_data)
+    AM_RANGE(0x341000, 0x342fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* extra ram? */
+ADDRESS_MAP_END
 
 
-static MEMORY_READ16_START( suprtrio_readmem )
-    { 0x000000, 0x07ffff, MRA16_ROM },
-	{ 0x700000, 0x700fff, MRA16_RAM },
-	{ 0xa00000, 0xa0000f, MRA16_RAM },
-	{ 0xa20000, 0xa20fff, MRA16_RAM },
-	{ 0xa22000, 0xa22fff, MRA16_RAM },
-	{ 0xcf0000, 0xcf05ff, MRA16_RAM },
-	{ 0xe00000, 0xe00001, input_port_0_word_r },
-	{ 0xe40000, 0xe40001, input_port_1_word_r },
-	{ 0xe80002, 0xe80003, input_port_2_word_r },
-	{ 0xf00000, 0xf07fff, MRA16_RAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( suprtrio_writemem )
-    { 0x000000, 0x07ffff, MWA16_ROM },
-	{ 0x700000, 0x700fff, MWA16_RAM, &spriteram16, &spriteram_size },
-	{ 0xa00000, 0xa0000f, MWA16_RAM, &suprtrio_control },
-	{ 0xa20000, 0xa20fff, tumblep_pf1_data_w, &tumblep_pf1_data },
-	{ 0xa22000, 0xa22fff, tumblep_pf2_data_w, &tumblep_pf2_data },
-	{ 0xcf0000, 0xcf05ff, paletteram16_xBBBBBGGGGGRRRRR_word_w, &paletteram16 },
-	{ 0xe00000, 0xe00001, suprtrio_tilebank_w },
-	{ 0xec0000, 0xec0001, semicom_soundcmd_w },
-	{ 0xf00000, 0xf07fff, MWA16_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( suprtrio_map, ADDRESS_SPACE_PROGRAM, 16 )
+    AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+    AM_RANGE(0x700000, 0x700fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)
+    AM_RANGE(0xa00000, 0xa0000f) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&suprtrio_control)
+    AM_RANGE(0xa20000, 0xa20fff) AM_READWRITE(MRA16_RAM, tumblep_pf1_data_w) AM_BASE(&tumblep_pf1_data)
+    AM_RANGE(0xa22000, 0xa22fff) AM_READWRITE(MRA16_RAM, tumblep_pf2_data_w) AM_BASE(&tumblep_pf2_data)
+    AM_RANGE(0xcf0000, 0xcf05ff) AM_READWRITE(MRA16_RAM, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)
+    AM_RANGE(0xe00000, 0xe00001) AM_READWRITE(input_port_0_word_r, suprtrio_tilebank_w)
+	AM_RANGE(0xe40000, 0xe40001) AM_READ(input_port_1_word_r)
+	AM_RANGE(0xe80002, 0xe80003) AM_READ(input_port_2_word_r)
+	AM_RANGE(0xec0000, 0xec0001) AM_WRITE(semicom_soundcmd_w)
+    AM_RANGE(0xf00000, 0xf07fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+ADDRESS_MAP_END
 
 /******************************************************************************/
 
-static WRITE_HANDLER( YM2151_w )
+static WRITE8_HANDLER( YM2151_w )
 {
 	switch (offset) {
 	case 0:
@@ -419,26 +359,18 @@ static WRITE_HANDLER( YM2151_w )
 }
 
 /* Physical memory map (21 bits) */
-static MEMORY_READ_START( sound_readmem )
-	{ 0x000000, 0x00ffff, MRA_ROM },
-	{ 0x100000, 0x100001, MRA_NOP },
-	{ 0x110000, 0x110001, YM2151_status_port_0_r },
-	{ 0x120000, 0x120001, OKIM6295_status_0_r },
-	{ 0x130000, 0x130001, MRA_NOP }, /* This board only has 1 oki chip */
-	{ 0x140000, 0x140001, soundlatch_r },
-	{ 0x1f0000, 0x1f1fff, MRA_BANK8 },
-MEMORY_END
 
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x000000, 0x00ffff, MWA_ROM },
-	{ 0x100000, 0x100001, MWA_NOP }, /* YM2203 - this board doesn't have one */
-	{ 0x110000, 0x110001, YM2151_w },
-	{ 0x120000, 0x120001, OKIM6295_data_0_w },
-	{ 0x130000, 0x130001, MWA_NOP },
-	{ 0x1f0000, 0x1f1fff, MWA_BANK8 },
-	{ 0x1fec00, 0x1fec01, H6280_timer_w },
-	{ 0x1ff402, 0x1ff403, H6280_irq_status_w },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x000000, 0x00ffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x100000, 0x100001) AM_NOP	/* YM2203 - this board doesn't have one */
+	AM_RANGE(0x110000, 0x110001) AM_READWRITE(YM2151_status_port_0_r, YM2151_w)
+	AM_RANGE(0x120000, 0x120001) AM_READWRITE(OKIM6295_status_0_r, OKIM6295_data_0_w)
+	AM_RANGE(0x130000, 0x130001) AM_NOP	/* This board only has 1 oki chip */
+	AM_RANGE(0x140000, 0x140001) AM_READ(soundlatch_r)
+	AM_RANGE(0x1f0000, 0x1f1fff) AM_READWRITE(MRA8_BANK8, MWA8_BANK8)
+	AM_RANGE(0x1fec00, 0x1fec01) AM_WRITE(H6280_timer_w)
+	AM_RANGE(0x1ff402, 0x1ff403) AM_WRITE(H6280_irq_status_w)
+ADDRESS_MAP_END
 
 WRITE16_HANDLER( semicom_soundcmd_w )
 {
@@ -452,28 +384,40 @@ WRITE16_HANDLER( semicom_soundcmd_w )
 	}
 }
 
-static WRITE_HANDLER( oki_sound_bank_w )
+static int oki_sound_bank = -1;
+
+static WRITE8_HANDLER( oki_sound_bank_w )
 {
 	UINT8 *oki = memory_region(REGION_SOUND1);
+	oki_sound_bank = data;
 	memcpy(&oki[0x30000], &oki[(data * 0x10000) + 0x40000], 0x10000);
 }
 
-static MEMORY_READ_START( semicom_sound_readmem )
-    { 0x0000, 0xcfff, MRA_ROM },
-	{ 0xd000, 0xd7ff, MRA_RAM },
-	{ 0xf001, 0xf001, YM2151_status_port_0_r },
-	{ 0xf002, 0xf002, OKIM6295_status_0_r },
-	{ 0xf008, 0xf008, soundlatch_r },
-MEMORY_END
+static void tumblep_driver_postload(void)
+{
+	if (oki_sound_bank >= 0)
+	{
+		UINT8 *oki = memory_region(REGION_SOUND1);
+		memcpy(&oki[0x30000], &oki[(oki_sound_bank * 0x10000) + 0x40000], 0x10000);
+	}
+}
 
-static MEMORY_WRITE_START( semicom_sound_writemem )
-    { 0x0000, 0xcfff, MWA_ROM },
-	{ 0xd000, 0xd7ff, MWA_RAM },
-	{ 0xf000, 0xf000, YM2151_register_port_0_w },
-	{ 0xf001, 0xf001, YM2151_data_port_0_w },
-	{ 0xf002, 0xf002, OKIM6295_data_0_w },
-    { 0xf00e, 0xf00e, oki_sound_bank_w },
-MEMORY_END
+void tumblep_driver_register_state(void)
+{
+	oki_sound_bank = -1;
+	state_save_register_int("tumblep", 0, "oki_sound_bank", &oki_sound_bank);
+	state_save_register_func_postload(tumblep_driver_postload);
+}
+
+static ADDRESS_MAP_START( semicom_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0xcfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+    AM_RANGE(0xd000, 0xd7ff) AM_RAM
+	AM_RANGE(0xf000, 0xf000) AM_WRITE(YM2151_register_port_0_w)
+    AM_RANGE(0xf001, 0xf001) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+    AM_RANGE(0xf002, 0xf002) AM_READWRITE(OKIM6295_status_0_r, OKIM6295_data_0_w)
+	AM_RANGE(0xf008, 0xf008) AM_READ(soundlatch_r)
+    AM_RANGE(0xf00e, 0xf00e) AM_WRITE(oki_sound_bank_w)
+ADDRESS_MAP_END
 
 
 /* the sets added from current MAME have their inputs in three 16-bit ports */
@@ -506,7 +450,7 @@ static void jumpkids_set_oki_bank(void)
 	memcpy(memory_region(REGION_SOUND1) + 0x20000, memory_region(REGION_SOUND2) + jumpkids_oki_bank * 0x20000, 0x20000);
 }
 
-static WRITE_HANDLER( jumpkids_oki_bank_w )
+static WRITE8_HANDLER( jumpkids_oki_bank_w )
 {
 	jumpkids_oki_bank = data & 0x03;
 	jumpkids_set_oki_bank();
@@ -515,7 +459,7 @@ static WRITE_HANDLER( jumpkids_oki_bank_w )
 static WRITE16_HANDLER( jumpkids_sound_w )
 {
 	soundlatch_w(0, data & 0xff);
-	cpu_set_irq_line(1, 0, HOLD_LINE);
+	cpunum_set_input_line(1, 0, HOLD_LINE);
 }
 
 static MACHINE_INIT( jumpkids )
@@ -524,37 +468,32 @@ static MACHINE_INIT( jumpkids )
 	jumpkids_set_oki_bank();
 }
 
-static MEMORY_WRITE16_START( jumpkids_writemem )
-	{ 0x000000, 0x07ffff, MWA16_ROM },
-	{ 0x100000, 0x100001, jumpkids_sound_w },
-	{ 0x120000, 0x123fff, MWA16_RAM },
-	{ 0x140000, 0x1407ff, paletteram16_xxxxBBBBGGGGRRRR_word_w, &paletteram16 },
-	{ 0x160000, 0x1607ff, MWA16_RAM, &spriteram16, &spriteram_size }, /* Bootleg sprite buffer */
-	{ 0x160800, 0x160807, MWA16_NOP }, /* writes past the end of spriteram */
-	{ 0x18000c, 0x18000d, MWA16_NOP },
-	{ 0x1a0000, 0x1a07ff, MWA16_RAM },
-	{ 0x300000, 0x30000f, tumblep_control_0_w },
-	{ 0x320000, 0x320fff, tumblep_pf1_data_w, &tumblep_pf1_data },
-	{ 0x322000, 0x322fff, tumblep_pf2_data_w, &tumblep_pf2_data },
-	{ 0x340000, 0x3401ff, MWA16_NOP }, /* Unused row scroll */
-	{ 0x340400, 0x34047f, MWA16_NOP }, /* Unused col scroll */
-	{ 0x342000, 0x3421ff, MWA16_NOP },
-	{ 0x342400, 0x34247f, MWA16_NOP },
-MEMORY_END
+static ADDRESS_MAP_START( jumpkids_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x100000, 0x100001) AM_READWRITE(tumblep_prot_r, jumpkids_sound_w)
+	AM_RANGE(0x120000, 0x123fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x140000, 0x1407ff) AM_READWRITE(MRA16_RAM, paletteram16_xxxxBBBBGGGGRRRR_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x160000, 0x1607ff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)	/* Bootleg sprite buffer */
+	AM_RANGE(0x160800, 0x160807) AM_WRITE(MWA16_NOP) /* writes past the end of spriteram */
+	AM_RANGE(0x180000, 0x18000f) AM_READ(tumblepop_controls_r)
+	AM_RANGE(0x18000c, 0x18000d) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0x1a0000, 0x1a07ff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x300000, 0x30000f) AM_WRITE(tumblep_control_0_w)
+	AM_RANGE(0x320000, 0x320fff) AM_WRITE(tumblep_pf1_data_w) AM_BASE(&tumblep_pf1_data)
+	AM_RANGE(0x322000, 0x322fff) AM_WRITE(tumblep_pf2_data_w) AM_BASE(&tumblep_pf2_data)
+	AM_RANGE(0x340000, 0x3401ff) AM_WRITE(MWA16_NOP) /* Unused row scroll */
+	AM_RANGE(0x340400, 0x34047f) AM_WRITE(MWA16_NOP) /* Unused col scroll */
+	AM_RANGE(0x342000, 0x3421ff) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0x342400, 0x34247f) AM_WRITE(MWA16_NOP)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( jumpkids_sound_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0x9800, 0x9800, OKIM6295_status_0_r },
-	{ 0xa000, 0xa000, soundlatch_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( jumpkids_sound_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-	{ 0x9000, 0x9000, jumpkids_oki_bank_w },
-	{ 0x9800, 0x9800, OKIM6295_data_0_w },
-MEMORY_END
+static ADDRESS_MAP_START( jumpkids_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM
+	AM_RANGE(0x9000, 0x9000) AM_WRITE(jumpkids_oki_bank_w)
+	AM_RANGE(0x9800, 0x9800) AM_READWRITE(OKIM6295_status_0_r, OKIM6295_data_0_w)
+	AM_RANGE(0xa000, 0xa000) AM_READ(soundlatch_r)
+ADDRESS_MAP_END
 
 /******************************************************************************/
 
@@ -583,7 +522,7 @@ static void tumbleb2_playmusic(void)
 
 static INTERRUPT_GEN( tumbleb2_interrupt )
 {
-	cpu_set_irq_line(0, 6, HOLD_LINE);
+	cpunum_set_input_line(0, 6, HOLD_LINE);
 	tumbleb2_playmusic();
 }
 
@@ -692,29 +631,19 @@ static MACHINE_INIT( pangpang )
 	tumbleb2_music_is_playing = 0;
 }
 
-static MEMORY_READ16_START( pangpang_readmem )
-	{ 0x000000, 0x07ffff, MRA16_ROM },
-	{ 0x120000, 0x123fff, MRA16_RAM },
-	{ 0x140000, 0x1407ff, MRA16_RAM },
-	{ 0x160000, 0x1607ff, MRA16_RAM },
-	{ 0x180000, 0x18000f, tumblepop_controls_r },
-	{ 0x1a0000, 0x1a07ff, MRA16_RAM },
-	{ 0x320000, 0x321fff, MRA16_RAM },
-	{ 0x340000, 0x341fff, MRA16_RAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( pangpang_writemem )
-	{ 0x000000, 0x07ffff, MWA16_ROM },
-	{ 0x100000, 0x100001, tumbleb2_soundmcu_w },
-	{ 0x120000, 0x123fff, MWA16_RAM },
-	{ 0x140000, 0x1407ff, paletteram16_xxxxBBBBGGGGRRRR_word_w, &paletteram16 },
-	{ 0x160000, 0x1607ff, MWA16_RAM, &spriteram16 }, /* Bootleg sprite buffer */
-	{ 0x160800, 0x160807, MWA16_NOP }, /* writes past the end of spriteram */
-	{ 0x1a0000, 0x1a07ff, MWA16_RAM },
-	{ 0x300000, 0x30000f, tumblep_control_0_w },
-	{ 0x320000, 0x321fff, pangpang_pf1_data_w, &tumblep_pf1_data },
-	{ 0x340000, 0x341fff, pangpang_pf2_data_w, &tumblep_pf2_data },
-MEMORY_END
+static ADDRESS_MAP_START( pangpang_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x100000, 0x100001) AM_WRITE(tumbleb2_soundmcu_w)
+	AM_RANGE(0x120000, 0x123fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x140000, 0x1407ff) AM_READWRITE(MRA16_RAM, paletteram16_xxxxBBBBGGGGRRRR_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x160000, 0x1607ff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16)	/* Bootleg sprite buffer */
+	AM_RANGE(0x160800, 0x160807) AM_WRITE(MWA16_NOP) /* writes past the end of spriteram */
+	AM_RANGE(0x180000, 0x18000f) AM_READ(tumblepop_controls_r)
+	AM_RANGE(0x1a0000, 0x1a07ff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x300000, 0x30000f) AM_WRITE(tumblep_control_0_w)
+	AM_RANGE(0x320000, 0x321fff) AM_READWRITE(MRA16_RAM, pangpang_pf1_data_w) AM_BASE(&tumblep_pf1_data)
+	AM_RANGE(0x340000, 0x341fff) AM_READWRITE(MRA16_RAM, pangpang_pf2_data_w) AM_BASE(&tumblep_pf2_data)
+ADDRESS_MAP_END
 
 /******************************************************************************/
 
@@ -726,46 +655,39 @@ MEMORY_END
 static int semicom_prot_offset;
 static int semicom_protbase;
 
-static WRITE_HANDLER( semicom_prot_p0_w )
+static WRITE8_HANDLER( semicom_prot_p0_w )
 {
 	data16_t *word = &tumblep_mainram[(semicom_protbase/2) + semicom_prot_offset];
 	*word = (*word & 0xff00) | data;
 }
 
-static WRITE_HANDLER( semicom_prot_p1_w )
+static WRITE8_HANDLER( semicom_prot_p1_w )
 {
 	data16_t *word = &tumblep_mainram[(semicom_protbase/2) + semicom_prot_offset];
 	*word = (*word & 0x00ff) | (data << 8);
 }
 
-static WRITE_HANDLER( semicom_prot_p2_w )
+static WRITE8_HANDLER( semicom_prot_p2_w )
 {
 	semicom_prot_offset = data;
 }
 
-static READ_HANDLER( semicom_prot_port_r )
+static READ8_HANDLER( semicom_prot_port_r )
 {
 	return 0xff;
 }
 
-static MEMORY_READ_START( semicom_mcu_readmem )
-	{ 0x0000, 0x1fff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( semicom_mcu_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( semicom_mcu_writemem )
-	{ 0x0000, 0x1fff, MWA_ROM },
-MEMORY_END
-
-static PORT_READ_START( semicom_mcu_readport )
-	{ I8051_P0, I8051_P3, semicom_prot_port_r },
-PORT_END
-
-static PORT_WRITE_START( semicom_mcu_writeport )
-	{ I8051_P0, I8051_P0, semicom_prot_p0_w },
-	{ I8051_P1, I8051_P1, semicom_prot_p1_w },
-	{ I8051_P2, I8051_P2, semicom_prot_p2_w },
-	{ I8051_P3, I8051_P3, MWA_NOP },
-PORT_END
+static ADDRESS_MAP_START( semicom_mcu_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(I8051_P0, I8051_P3) AM_READ(semicom_prot_port_r)
+	AM_RANGE(I8051_P0, I8051_P0) AM_WRITE(semicom_prot_p0_w)
+	AM_RANGE(I8051_P1, I8051_P1) AM_WRITE(semicom_prot_p1_w)
+	AM_RANGE(I8051_P2, I8051_P2) AM_WRITE(semicom_prot_p2_w)
+	AM_RANGE(I8051_P3, I8051_P3) AM_WRITE(MWA8_NOP)
+ADDRESS_MAP_END
 
 /******************************************************************************/
 
@@ -2143,7 +2065,7 @@ static struct OKIM6295interface okim6295_interface =
 
 static void sound_irq(int state)
 {
-	cpu_set_irq_line(1,1,state); /* IRQ 2 */
+	cpunum_set_input_line(1,1,state); /* IRQ 2 */
 }
 
 static struct YM2151interface ym2151_interface =
@@ -2183,12 +2105,12 @@ static MACHINE_DRIVER_START( tumblep )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 14000000)
-	MDRV_CPU_MEMORY(tumblepop_readmem,tumblepop_writemem)
+	MDRV_CPU_PROGRAM_MAP(tumblepop_map, 0)
 	MDRV_CPU_VBLANK_INT(irq6_line_hold,1)
 
 	MDRV_CPU_ADD(H6280, 32220000/8)	/* Custom chip 45; Audio section crystal is 32.220 MHz */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(58)
 	MDRV_VBLANK_DURATION(529)
@@ -2214,7 +2136,7 @@ static MACHINE_DRIVER_START( tumblepb )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 14000000)
-	MDRV_CPU_MEMORY(tumblepopb_readmem,tumblepopb_writemem)
+	MDRV_CPU_PROGRAM_MAP(tumblepopb_map, 0)
 	MDRV_CPU_VBLANK_INT(irq6_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(58)
@@ -2246,12 +2168,12 @@ static MACHINE_DRIVER_START( jumpkids ) /* OSCs: 12MHz, 8MHz & 14.31818MHz */
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 12000000)
-	MDRV_CPU_MEMORY(tumblepopb_readmem,jumpkids_writemem)
+	MDRV_CPU_PROGRAM_MAP(jumpkids_map, 0)
 	MDRV_CPU_VBLANK_INT(irq6_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 8000000/2)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(jumpkids_sound_readmem,jumpkids_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(jumpkids_sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(529)
@@ -2275,7 +2197,7 @@ MACHINE_DRIVER_END
 static MACHINE_DRIVER_START( fncywld )
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 12000000)
-	MDRV_CPU_MEMORY(fncywld_readmem,fncywld_writemem)
+	MDRV_CPU_PROGRAM_MAP(fncywld_map, 0)
 	MDRV_CPU_VBLANK_INT(irq6_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -2300,7 +2222,7 @@ MACHINE_DRIVER_END
 static MACHINE_DRIVER_START( magipur )
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 12000000)
-	MDRV_CPU_MEMORY(magipur_readmem,magipur_writemem)
+	MDRV_CPU_PROGRAM_MAP(magipur_map, 0)
 	MDRV_CPU_VBLANK_INT(irq6_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -2324,7 +2246,7 @@ MACHINE_DRIVER_END
 
 static void semicom_irqhandler(int irq)
 {
-	cpu_set_irq_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
 }
 
 /* SemiCom Sound */
@@ -2372,13 +2294,13 @@ MACHINE_INIT (htchctch)
 static MACHINE_DRIVER_START( htchctch )
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 15000000) /* verified */
-	MDRV_CPU_MEMORY(htchctch_readmem,htchctch_writemem)
+	MDRV_CPU_PROGRAM_MAP(htchctch_map, 0)
 	MDRV_CPU_VBLANK_INT(irq6_line_hold,1)
 
 	MDRV_CPU_ADD( Z80, 15000000/4) /* 3.75MHz verified on dquizgo */
 
 	/* audio CPU */
-	MDRV_CPU_MEMORY(semicom_sound_readmem,semicom_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(semicom_sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(2400) /* cookbib needs it above ~2400 or the joystick on the How to Play screen is the wrong colour */
@@ -2422,16 +2344,16 @@ static MACHINE_DRIVER_START( htchctch_mcu )
 	MDRV_IMPORT_FROM(htchctch)
 
 	MDRV_CPU_ADD(I8052, 15000000/I8051_CLOCK_DIVIDER)
-	MDRV_CPU_MEMORY(semicom_mcu_readmem,semicom_mcu_writemem)
-	MDRV_CPU_PORTS(semicom_mcu_readport,semicom_mcu_writeport)
+	MDRV_CPU_PROGRAM_MAP(semicom_mcu_map, 0)
+	MDRV_CPU_IO_MAP(semicom_mcu_portmap, 0)
 MACHINE_DRIVER_END
 
 static MACHINE_DRIVER_START( cookbib_mcu )
 	MDRV_IMPORT_FROM(cookbib)
 
 	MDRV_CPU_ADD(I8052, 15000000/I8051_CLOCK_DIVIDER)
-	MDRV_CPU_MEMORY(semicom_mcu_readmem,semicom_mcu_writemem)
-	MDRV_CPU_PORTS(semicom_mcu_readport,semicom_mcu_writeport)
+	MDRV_CPU_PROGRAM_MAP(semicom_mcu_map, 0)
+	MDRV_CPU_IO_MAP(semicom_mcu_portmap, 0)
 MACHINE_DRIVER_END
 
 static MACHINE_DRIVER_START( semibase )
@@ -2455,7 +2377,7 @@ static struct OKIM6295interface pangpang_okim6295_interface =
 static MACHINE_DRIVER_START( pangpang )
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 14000000)
-	MDRV_CPU_MEMORY(pangpang_readmem,pangpang_writemem)
+	MDRV_CPU_PROGRAM_MAP(pangpang_map, 0)
 	MDRV_CPU_VBLANK_INT(tumbleb2_interrupt,1)
 
 	MDRV_FRAMES_PER_SECOND(58)
@@ -2481,12 +2403,12 @@ static MACHINE_DRIVER_START( suprtrio )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 14000000) /* 14mhz should be correct, but lots of sprite flicker later in game */
-	MDRV_CPU_MEMORY(suprtrio_readmem,suprtrio_writemem)
+	MDRV_CPU_PROGRAM_MAP(suprtrio_map, 0)
 	MDRV_CPU_VBLANK_INT(irq6_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 8000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(semicom_sound_readmem,semicom_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(semicom_sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(529)
@@ -3287,7 +3209,7 @@ static READ16_HANDLER( bcstory_1a0_read )
 static DRIVER_INIT ( bcstory )
 {
 	tumblepb_gfx1_decrypt();
-	install_mem_read16_handler(0, 0x180008, 0x180009, bcstory_1a0_read ); /* io should be here?? */
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x180008, 0x180009, 0, 0, bcstory_1a0_read ); /* io should be here?? */
 }
 
 
@@ -3536,7 +3458,7 @@ static DRIVER_INIT( htchctch )
 
 	HCROM[0x1e228/2] = 0x4e75;
 
-	install_mem_write16_handler(0, 0x140000, 0x1407ff, MWA16_NOP ); /* kill palette writes as the interrupt code we don't have controls them */
+	memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x140000, 0x1407ff, 0, 0, MWA16_NOP ); /* kill palette writes as the interrupt code we don't have controls them */
 
 
 	{
@@ -3558,31 +3480,31 @@ DRIVER_INIT( chokchok )
 	init_htchctch();
 
 	/* different palette format, closer to tumblep */
-	install_mem_write16_handler(0, 0x140000, 0x140fff, paletteram16_xxxxBBBBGGGGRRRR_word_w);
+	memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x140000, 0x140fff, 0, 0, paletteram16_xxxxBBBBGGGGRRRR_word_w);
 
 	/* slightly different banking */
-    install_mem_write16_handler(0, 0x100002, 0x100003, chokchok_tilebank_w);
+    memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x100002, 0x100003, 0, 0, chokchok_tilebank_w);
 }
 
 static DRIVER_INIT( htchmcu )
 {
 	init_htchctch();
-	install_mem_read16_handler(0, 0x180000, 0x18000f, semicom_controls_r);
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x180000, 0x18000f, 0, 0, semicom_controls_r);
 }
 
 static DRIVER_INIT( metlsavr )
 {
 	init_chokchok();
-	install_mem_read16_handler(0, 0x180000, 0x18000f, semicom_controls_r);
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x180000, 0x18000f, 0, 0, semicom_controls_r);
 }
 
 static DRIVER_INIT( carket )
 {
 	init_htchctch();
-	install_mem_read16_handler(0, 0x180000, 0x18000f, semicom_controls_r);
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x180000, 0x18000f, 0, 0, semicom_controls_r);
 
 	/* slightly different banking */
-	install_mem_write16_handler(0, 0x100002, 0x100003, chokchok_tilebank_w);
+	memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x100002, 0x100003, 0, 0, chokchok_tilebank_w);
 }
 
 static READ16_HANDLER( semibase_1a0_read )
@@ -3594,14 +3516,14 @@ static READ16_HANDLER( semibase_1a0_read )
 static DRIVER_INIT( semibase )
 {
 	tumblepb_gfx1_decrypt();
-	install_mem_read16_handler(0, 0x180000, 0x18000f, semicom_controls_r);
-	install_mem_read16_handler(0, 0x180008, 0x180009, semibase_1a0_read);
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x180000, 0x18000f, 0, 0, semicom_controls_r);
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x180008, 0x180009, 0, 0, semibase_1a0_read);
 }
 
 static DRIVER_INIT( dquizgo )
 {
 	tumblepb_gfx1_decrypt();
-	install_mem_read16_handler(0, 0x180000, 0x18000f, semicom_controls_r);
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x180000, 0x18000f, 0, 0, semicom_controls_r);
 
 	semicom_protbase = 0x0200;
 	state_save_register_int("semicom", 0, "prot_offset", &semicom_prot_offset);
@@ -3612,7 +3534,7 @@ static DRIVER_INIT( wondl96 )
 	init_dquizgo();
 
 	/* slightly different banking */
-	install_mem_write16_handler(0, 0x100002, 0x100003, wlstar_tilebank_w);
+	memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x100002, 0x100003, 0, 0, wlstar_tilebank_w);
 }
 
 static DRIVER_INIT( wlstar )

@@ -62,18 +62,7 @@ struct sharc_config
 extern int sharc_icount;
 
 /* CPU interface */
-extern void sharc_init(void);
-extern void sharc_reset(void *param);
-extern void sharc_exit(void);
-extern int sharc_execute(int cycles);
-extern unsigned sharc_get_context(void *dst);
-extern void sharc_set_context(void *src);
-extern unsigned sharc_get_reg(int regnum);
-extern void sharc_set_reg(int regnum, unsigned val);
-extern void sharc_set_irq_line(int irqline, int state);
-extern void sharc_set_irq_callback(int (*callback)(int irqline));
-extern const char *sharc_info(void *context, int regnum);
-extern unsigned sharc_dasm(char *buffer, unsigned pc);
+void sharc_get_info(UINT32 state, union cpuinfo *info);
 
 /* helpers acting on the (single) SHARC; safe to call while another CPU
    is executing, e.g. from the host CPU's memory handlers */

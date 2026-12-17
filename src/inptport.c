@@ -677,6 +677,37 @@ static void save_default_keys(void)
 }
 
 
+static UINT16 toggle_state[MAX_INPUT_PORTS];
+
+static void toggle_state_copy(int restore)
+{
+	struct InputPort *in = Machine->input_ports;
+	int port = 0;
+
+	if (in->type != IPT_PORT)
+		return;
+	in++;
+	while (in->type != IPT_END && port < MAX_INPUT_PORTS)
+	{
+		for (; in->type != IPT_END && in->type != IPT_PORT; in++)
+			if ((in->type & ~IPF_MASK) != IPT_DIPSWITCH_SETTING &&
+				(in->type & ~IPF_MASK) != IPT_EXTENSION &&
+				(in->type & IPF_TOGGLE))
+			{
+				if (restore)
+					in->default_value = (in->default_value & ~in->mask) | (toggle_state[port] & in->mask);
+				else
+					toggle_state[port] = (toggle_state[port] & ~in->mask) | (in->default_value & in->mask);
+			}
+		if (in->type == IPT_PORT)
+			in++;
+		port++;
+	}
+}
+
+static void toggle_state_presave(void)  { toggle_state_copy(0); }
+static void toggle_state_postload(void) { toggle_state_copy(1); }
+
 int load_input_port_settings(void)
 {
 	config_file *cfg;
@@ -735,6 +766,10 @@ getout:
 	state_save_register_INT32 ("input", 0, "analog current",  (INT32 *)input_analog_current_value,  MAX_INPUT_PORTS);
 	state_save_register_INT32 ("input", 0, "analog previous", (INT32 *)input_analog_previous_value, MAX_INPUT_PORTS);
 	state_save_register_INT32 ("input", 0, "analog init",     (INT32 *)input_analog_init,           MAX_INPUT_PORTS);
+	toggle_state_presave();
+	state_save_register_UINT16("input", 0, "toggle state", toggle_state, MAX_INPUT_PORTS);
+	state_save_register_func_presave(toggle_state_presave);
+	state_save_register_func_postload(toggle_state_postload);
 
 	update_input_ports();
 
@@ -1389,7 +1424,7 @@ profiler_mark(PROFILER_INPUT);
 						/* if IPF_RESET set, reset the first CPU */
 						if ((in->type & IPF_RESETCPU) && waspressed[ib] == 0 && !playback)
 						{
-							cpu_set_reset_line(0,PULSE_LINE);
+							cpunum_set_input_line(0, INPUT_LINE_RESET, PULSE_LINE);
 						}
 
 						if (in->type & IPF_IMPULSE)
@@ -1484,7 +1519,7 @@ profiler_mark(PROFILER_INPUT);
 					if((input_port_value[i] ^ in->default_value) & in->mask)
 					{
 						if (pbwaspressed[ib] == 0)
-							cpu_set_reset_line(0,PULSE_LINE);
+							cpunum_set_input_line(0, INPUT_LINE_RESET, PULSE_LINE);
 						pbwaspressed[ib] = 1;
 					}
 					else
@@ -1573,36 +1608,97 @@ int readinputport(int port)
 	return input_port_value[port];
 }
 
-READ_HANDLER( input_port_0_r ) { return readinputport(0); }
-READ_HANDLER( input_port_1_r ) { return readinputport(1); }
-READ_HANDLER( input_port_2_r ) { return readinputport(2); }
-READ_HANDLER( input_port_3_r ) { return readinputport(3); }
-READ_HANDLER( input_port_4_r ) { return readinputport(4); }
-READ_HANDLER( input_port_5_r ) { return readinputport(5); }
-READ_HANDLER( input_port_6_r ) { return readinputport(6); }
-READ_HANDLER( input_port_7_r ) { return readinputport(7); }
-READ_HANDLER( input_port_8_r ) { return readinputport(8); }
-READ_HANDLER( input_port_9_r ) { return readinputport(9); }
-READ_HANDLER( input_port_10_r ) { return readinputport(10); }
-READ_HANDLER( input_port_11_r ) { return readinputport(11); }
-READ_HANDLER( input_port_12_r ) { return readinputport(12); }
-READ_HANDLER( input_port_13_r ) { return readinputport(13); }
-READ_HANDLER( input_port_14_r ) { return readinputport(14); }
-READ_HANDLER( input_port_15_r ) { return readinputport(15); }
-READ_HANDLER( input_port_16_r ) { return readinputport(16); }
-READ_HANDLER( input_port_17_r ) { return readinputport(17); }
-READ_HANDLER( input_port_18_r ) { return readinputport(18); }
-READ_HANDLER( input_port_19_r ) { return readinputport(19); }
-READ_HANDLER( input_port_20_r ) { return readinputport(20); }
-READ_HANDLER( input_port_21_r ) { return readinputport(21); }
-READ_HANDLER( input_port_22_r ) { return readinputport(22); }
-READ_HANDLER( input_port_23_r ) { return readinputport(23); }
-READ_HANDLER( input_port_24_r ) { return readinputport(24); }
-READ_HANDLER( input_port_25_r ) { return readinputport(25); }
-READ_HANDLER( input_port_26_r ) { return readinputport(26); }
-READ_HANDLER( input_port_27_r ) { return readinputport(27); }
-READ_HANDLER( input_port_28_r ) { return readinputport(28); }
-READ_HANDLER( input_port_29_r ) { return readinputport(29); }
+int port_tag_to_index(const char *tag)
+{
+	const struct InputPort *in;
+	int port = -1;
+
+	if (Machine->input_ports == NULL || tag == NULL)
+		return -1;
+	for (in = Machine->input_ports; in->type != IPT_END; in++)
+		if (in->type == IPT_PORT)
+		{
+			port++;
+			if (in->name != NULL && !strcmp(in->name, tag))
+				return port;
+		}
+	return -1;
+}
+
+static void missing_port_tag(const char *tag, const char *where)
+{
+	static const struct GameDriver *game;
+	static const char *said[16];
+	static int nsaid;
+	int i;
+
+	if (game != Machine->gamedrv)
+	{
+		game = Machine->gamedrv;
+		nsaid = 0;
+	}
+	for (i = 0; i < nsaid; i++)
+		if (said[i] == tag || (said[i] && tag && !strcmp(said[i], tag)))
+			return;
+	if (nsaid < 16)
+		said[nsaid++] = tag;
+	log_cb(RETRO_LOG_ERROR, LOGPRE "%s: %s reads input port '%s', which the game doesn't have (reads nothing)\n",
+			Machine->gamedrv->name, where, tag ? tag : "(null)");
+	{
+		static char msg[128];
+		snprintf(msg, sizeof(msg), "Driver error: input port '%s' missing (reads nothing)", tag ? tag : "(null)");
+		frontend_message_cb(msg, 300);
+	}
+}
+
+UINT32 readinputportbytag(const char *tag)
+{
+	int port = port_tag_to_index(tag);
+	if (port != -1)
+		return readinputport(port);
+
+	missing_port_tag(tag, "the driver");
+	return 0;
+}
+
+UINT32 readinputportbytag_safe(const char *tag, UINT32 defvalue)
+{
+	int port = port_tag_to_index(tag);
+	if (port != -1)
+		return readinputport(port);
+	return defvalue;
+}
+
+READ8_HANDLER( input_port_0_r ) { return readinputport(0); }
+READ8_HANDLER( input_port_1_r ) { return readinputport(1); }
+READ8_HANDLER( input_port_2_r ) { return readinputport(2); }
+READ8_HANDLER( input_port_3_r ) { return readinputport(3); }
+READ8_HANDLER( input_port_4_r ) { return readinputport(4); }
+READ8_HANDLER( input_port_5_r ) { return readinputport(5); }
+READ8_HANDLER( input_port_6_r ) { return readinputport(6); }
+READ8_HANDLER( input_port_7_r ) { return readinputport(7); }
+READ8_HANDLER( input_port_8_r ) { return readinputport(8); }
+READ8_HANDLER( input_port_9_r ) { return readinputport(9); }
+READ8_HANDLER( input_port_10_r ) { return readinputport(10); }
+READ8_HANDLER( input_port_11_r ) { return readinputport(11); }
+READ8_HANDLER( input_port_12_r ) { return readinputport(12); }
+READ8_HANDLER( input_port_13_r ) { return readinputport(13); }
+READ8_HANDLER( input_port_14_r ) { return readinputport(14); }
+READ8_HANDLER( input_port_15_r ) { return readinputport(15); }
+READ8_HANDLER( input_port_16_r ) { return readinputport(16); }
+READ8_HANDLER( input_port_17_r ) { return readinputport(17); }
+READ8_HANDLER( input_port_18_r ) { return readinputport(18); }
+READ8_HANDLER( input_port_19_r ) { return readinputport(19); }
+READ8_HANDLER( input_port_20_r ) { return readinputport(20); }
+READ8_HANDLER( input_port_21_r ) { return readinputport(21); }
+READ8_HANDLER( input_port_22_r ) { return readinputport(22); }
+READ8_HANDLER( input_port_23_r ) { return readinputport(23); }
+READ8_HANDLER( input_port_24_r ) { return readinputport(24); }
+READ8_HANDLER( input_port_25_r ) { return readinputport(25); }
+READ8_HANDLER( input_port_26_r ) { return readinputport(26); }
+READ8_HANDLER( input_port_27_r ) { return readinputport(27); }
+READ8_HANDLER( input_port_28_r ) { return readinputport(28); }
+READ8_HANDLER( input_port_29_r ) { return readinputport(29); }
 
 READ16_HANDLER( input_port_0_word_r ) { return readinputport(0); }
 READ16_HANDLER( input_port_1_word_r ) { return readinputport(1); }
@@ -1635,9 +1731,239 @@ READ16_HANDLER( input_port_27_word_r ) { return readinputport(27); }
 READ16_HANDLER( input_port_28_word_r ) { return readinputport(28); }
 READ16_HANDLER( input_port_29_word_r ) { return readinputport(29); }
 
+READ32_HANDLER( input_port_0_dword_r ) { return readinputport(0); }
+READ32_HANDLER( input_port_1_dword_r ) { return readinputport(1); }
+READ32_HANDLER( input_port_2_dword_r ) { return readinputport(2); }
+READ32_HANDLER( input_port_3_dword_r ) { return readinputport(3); }
+READ32_HANDLER( input_port_4_dword_r ) { return readinputport(4); }
+READ32_HANDLER( input_port_5_dword_r ) { return readinputport(5); }
+READ32_HANDLER( input_port_6_dword_r ) { return readinputport(6); }
+READ32_HANDLER( input_port_7_dword_r ) { return readinputport(7); }
+READ32_HANDLER( input_port_8_dword_r ) { return readinputport(8); }
+READ32_HANDLER( input_port_9_dword_r ) { return readinputport(9); }
+READ32_HANDLER( input_port_10_dword_r ) { return readinputport(10); }
+READ32_HANDLER( input_port_11_dword_r ) { return readinputport(11); }
+READ32_HANDLER( input_port_12_dword_r ) { return readinputport(12); }
+READ32_HANDLER( input_port_13_dword_r ) { return readinputport(13); }
+READ32_HANDLER( input_port_14_dword_r ) { return readinputport(14); }
+READ32_HANDLER( input_port_15_dword_r ) { return readinputport(15); }
+READ32_HANDLER( input_port_16_dword_r ) { return readinputport(16); }
+READ32_HANDLER( input_port_17_dword_r ) { return readinputport(17); }
+READ32_HANDLER( input_port_18_dword_r ) { return readinputport(18); }
+READ32_HANDLER( input_port_19_dword_r ) { return readinputport(19); }
+READ32_HANDLER( input_port_20_dword_r ) { return readinputport(20); }
+READ32_HANDLER( input_port_21_dword_r ) { return readinputport(21); }
+READ32_HANDLER( input_port_22_dword_r ) { return readinputport(22); }
+READ32_HANDLER( input_port_23_dword_r ) { return readinputport(23); }
+READ32_HANDLER( input_port_24_dword_r ) { return readinputport(24); }
+READ32_HANDLER( input_port_25_dword_r ) { return readinputport(25); }
+READ32_HANDLER( input_port_26_dword_r ) { return readinputport(26); }
+READ32_HANDLER( input_port_27_dword_r ) { return readinputport(27); }
+READ32_HANDLER( input_port_28_dword_r ) { return readinputport(28); }
+READ32_HANDLER( input_port_29_dword_r ) { return readinputport(29); }
+
+static const read8_handler port_handler8[] =
+{
+	input_port_0_r, input_port_1_r, input_port_2_r, input_port_3_r,
+	input_port_4_r, input_port_5_r, input_port_6_r, input_port_7_r,
+	input_port_8_r, input_port_9_r, input_port_10_r, input_port_11_r,
+	input_port_12_r, input_port_13_r, input_port_14_r, input_port_15_r,
+	input_port_16_r, input_port_17_r, input_port_18_r, input_port_19_r,
+	input_port_20_r, input_port_21_r, input_port_22_r, input_port_23_r,
+	input_port_24_r, input_port_25_r, input_port_26_r, input_port_27_r,
+	input_port_28_r, input_port_29_r
+};
+
+static const read16_handler port_handler16[] =
+{
+	input_port_0_word_r, input_port_1_word_r, input_port_2_word_r, input_port_3_word_r,
+	input_port_4_word_r, input_port_5_word_r, input_port_6_word_r, input_port_7_word_r,
+	input_port_8_word_r, input_port_9_word_r, input_port_10_word_r, input_port_11_word_r,
+	input_port_12_word_r, input_port_13_word_r, input_port_14_word_r, input_port_15_word_r,
+	input_port_16_word_r, input_port_17_word_r, input_port_18_word_r, input_port_19_word_r,
+	input_port_20_word_r, input_port_21_word_r, input_port_22_word_r, input_port_23_word_r,
+	input_port_24_word_r, input_port_25_word_r, input_port_26_word_r, input_port_27_word_r,
+	input_port_28_word_r, input_port_29_word_r
+};
+
+static const read32_handler port_handler32[] =
+{
+	input_port_0_dword_r, input_port_1_dword_r, input_port_2_dword_r, input_port_3_dword_r,
+	input_port_4_dword_r, input_port_5_dword_r, input_port_6_dword_r, input_port_7_dword_r,
+	input_port_8_dword_r, input_port_9_dword_r, input_port_10_dword_r, input_port_11_dword_r,
+	input_port_12_dword_r, input_port_13_dword_r, input_port_14_dword_r, input_port_15_dword_r,
+	input_port_16_dword_r, input_port_17_dword_r, input_port_18_dword_r, input_port_19_dword_r,
+	input_port_20_dword_r, input_port_21_dword_r, input_port_22_dword_r, input_port_23_dword_r,
+	input_port_24_dword_r, input_port_25_dword_r, input_port_26_dword_r, input_port_27_dword_r,
+	input_port_28_dword_r, input_port_29_dword_r
+};
+
+static int port_tag_to_map_index(const char *tag)
+{
+	int port = port_tag_to_index(tag);
+	if (port == -1)
+		missing_port_tag(tag, "an address map");
+	return port;
+}
+
+read8_handler port_tag_to_handler8(const char *tag)
+{
+	int port = port_tag_to_map_index(tag);
+	return (port == -1) ? MRA8_NOP : port_handler8[port];
+}
+
+read16_handler port_tag_to_handler16(const char *tag)
+{
+	int port = port_tag_to_map_index(tag);
+	return (port == -1) ? MRA16_NOP : port_handler16[port];
+}
+
+read32_handler port_tag_to_handler32(const char *tag)
+{
+	int port = port_tag_to_map_index(tag);
+	return (port == -1) ? MRA32_NOP : port_handler32[port];
+}
+
 
 /***************************************************************************/
 /* InputPort conversion */
+
+struct ipt_table
+{
+	struct InputPortTiny *entry;
+	int count, max;
+};
+
+struct ipt_resolved
+{
+	const struct InputPortTiny *src;
+	struct InputPortTiny *table;
+	struct ipt_resolved *next;
+};
+
+static struct ipt_resolved *ipt_resolved_list;
+
+static int ipt_base(const struct InputPortTiny *in)
+{
+	return in->type & ~IPF_MASK;
+}
+
+static int ipt_group_length(const struct InputPortTiny *in, int limit)
+{
+	int n = 1;
+
+	while (n < limit && in[n].type != IPT_END && (ipt_base(&in[n]) == IPT_EXTENSION || ipt_base(&in[n]) == IPT_DIPSWITCH_SETTING))
+		n++;
+	return n;
+}
+
+static void ipt_table_insert(struct ipt_table *table, int at, const struct InputPortTiny *in, int n)
+{
+	if (table->count + n > table->max)
+	{
+		table->max = (table->count + n) * 2;
+		table->entry = realloc(table->entry, table->max * sizeof(*table->entry));
+	}
+	memmove(&table->entry[at + n], &table->entry[at], (table->count - at) * sizeof(*table->entry));
+	memcpy(&table->entry[at], in, n * sizeof(*table->entry));
+	table->count += n;
+}
+
+static void ipt_table_build(struct ipt_table *table, const struct InputPortTiny *src)
+{
+	const char *modify_tag = NULL;
+
+	while (src->type != IPT_END)
+	{
+		int type = ipt_base(src);
+		int n, port, i;
+
+		if (type == IPT_INCLUDE)
+		{
+			ipt_table_build(table, (const struct InputPortTiny *)src->name);
+			modify_tag = NULL;
+			src++;
+			continue;
+		}
+		if (type == IPT_MODIFY)
+		{
+			modify_tag = src->name;
+			src++;
+			continue;
+		}
+		if (type == IPT_PORT)
+		{
+			modify_tag = NULL;
+			ipt_table_insert(table, table->count, src, 1);
+			src++;
+			continue;
+		}
+
+		n = ipt_group_length(src, 0x7fffffff);
+		if (modify_tag == NULL)
+		{
+			ipt_table_insert(table, table->count, src, n);
+			src += n;
+			continue;
+		}
+
+		for (port = 0; port < table->count; port++)
+			if (ipt_base(&table->entry[port]) == IPT_PORT && table->entry[port].name && !strcmp(table->entry[port].name, modify_tag))
+				break;
+		if (port >= table->count)
+		{
+			log_cb(RETRO_LOG_ERROR, LOGPRE "PORT_MODIFY: no port tagged %s\n", modify_tag);
+			src += n;
+			continue;
+		}
+
+		i = port + 1;
+		while (i < table->count && ipt_base(&table->entry[i]) != IPT_PORT)
+		{
+			int g = ipt_group_length(&table->entry[i], table->count - i);
+
+			if (table->entry[i].mask & src->mask)
+			{
+				memmove(&table->entry[i], &table->entry[i + g], (table->count - i - g) * sizeof(*table->entry));
+				table->count -= g;
+			}
+			else
+				i += g;
+		}
+		ipt_table_insert(table, i, src, n);
+		src += n;
+	}
+}
+
+const struct InputPortTiny *input_port_resolve(const struct InputPortTiny *src)
+{
+	static const struct InputPortTiny end = { 0, 0, IPT_END, 0 };
+	const struct InputPortTiny *in;
+	struct ipt_resolved *resolved;
+	struct ipt_table table = { NULL, 0, 0 };
+
+	if (src == NULL)
+		return NULL;
+	for (in = src; in->type != IPT_END; in++)
+		if (ipt_base(in) == IPT_INCLUDE || ipt_base(in) == IPT_MODIFY)
+			break;
+	if (in->type == IPT_END)
+		return src;
+
+	for (resolved = ipt_resolved_list; resolved; resolved = resolved->next)
+		if (resolved->src == src)
+			return resolved->table;
+
+	ipt_table_build(&table, src);
+	ipt_table_insert(&table, table.count, &end, 1);
+
+	resolved = malloc(sizeof(*resolved));
+	resolved->src = src;
+	resolved->table = table.entry;
+	resolved->next = ipt_resolved_list;
+	ipt_resolved_list = resolved;
+	return resolved->table;
+}
 
 static unsigned input_port_count(const struct InputPortTiny *src)
 {
@@ -1665,6 +1991,7 @@ struct InputPort* input_port_allocate(const struct InputPortTiny *src)
 	struct InputPort* base;
 	unsigned total;
 
+	src = input_port_resolve(src);
 	total = input_port_count(src);
 
 	base = (struct InputPort*)malloc(total * sizeof(struct InputPort));

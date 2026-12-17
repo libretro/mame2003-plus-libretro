@@ -71,7 +71,7 @@ extern data16_t *othunder_ram;
 
 static void othunder_gun_interrupt(int x)
 {
-	cpu_set_irq_line(0,6,HOLD_LINE);
+	cpunum_set_input_line(0,6,HOLD_LINE);
 }
 
 
@@ -213,10 +213,10 @@ static int banknum = -1;
 
 static void reset_sound_region(void)
 {
-	cpu_setbank( 10, memory_region(REGION_CPU2) + (banknum * 0x4000) + 0x10000 );
+	memory_set_bank(10, banknum);
 }
 
-static WRITE_HANDLER( sound_bankswitch_w )
+static WRITE8_HANDLER( sound_bankswitch_w )
 {
 	banknum = (data - 1) & 7;
 	reset_sound_region();
@@ -242,63 +242,43 @@ static READ16_HANDLER( othunder_sound_r )
 			 MEMORY STRUCTURES
 ***********************************************************/
 
-static MEMORY_READ16_START( othunder_readmem )
-	{ 0x000000, 0x07ffff, MRA16_ROM },
-	{ 0x080000, 0x08ffff, MRA16_RAM },	/* main ram */
-	{ 0x090000, 0x09000f, othunder_input_bypass_r },
-	{ 0x100000, 0x100007, TC0110PCR_word_r },	/* palette */
-	{ 0x200000, 0x20ffff, TC0100SCN_word_0_r },	/* tilemaps */
-	{ 0x220000, 0x22000f, TC0100SCN_ctrl_word_0_r },
-	{ 0x300000, 0x300003, othunder_sound_r },
-	{ 0x400000, 0x4005ff, MRA16_RAM },	/* sprite ram */
-	{ 0x500000, 0x500007, othunder_lightgun_r },
-MEMORY_END
-
-static MEMORY_WRITE16_START( othunder_writemem )
-	{ 0x000000, 0x07ffff, MWA16_ROM },
-	{ 0x080000, 0x08ffff, MWA16_RAM, &othunder_ram },
-	{ 0x090000, 0x09000f, othunder_output_bypass_w },
+static ADDRESS_MAP_START( othunder_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x080000, 0x08ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&othunder_ram)	/* main ram */
+	AM_RANGE(0x090000, 0x09000f) AM_READWRITE(othunder_input_bypass_r, othunder_output_bypass_w)
 /*	{ 0x090006, 0x090007, eeprom_w },*/
 /*	{ 0x090008, 0x090009, MWA16_NOP },    // coin ctr, lockout ? /*/
 /*	{ 0x09000c, 0x09000d, MWA16_NOP },    // ?? (keeps writing 0x77) /*/
-	{ 0x100000, 0x100007, TC0110PCR_step1_rbswap_word_w },	/* palette */
-	{ 0x200000, 0x20ffff, TC0100SCN_word_0_w },	/* tilemaps */
-	{ 0x220000, 0x22000f, TC0100SCN_ctrl_word_0_w },
-	{ 0x300000, 0x300003, othunder_sound_w },
-	{ 0x400000, 0x4005ff, MWA16_RAM, &spriteram16, &spriteram_size },
-	{ 0x500000, 0x500007, othunder_lightgun_w },
-	{ 0x600000, 0x600003, MWA16_NOP },   /* zeros written: see code at $854 */
-MEMORY_END
+	AM_RANGE(0x100000, 0x100007) AM_READWRITE(TC0110PCR_word_r, TC0110PCR_step1_rbswap_word_w)	/* palette */
+	AM_RANGE(0x200000, 0x20ffff) AM_READWRITE(TC0100SCN_word_0_r, TC0100SCN_word_0_w)	/* tilemaps */
+	AM_RANGE(0x220000, 0x22000f) AM_READWRITE(TC0100SCN_ctrl_word_0_r, TC0100SCN_ctrl_word_0_w)
+	AM_RANGE(0x300000, 0x300003) AM_READWRITE(othunder_sound_r, othunder_sound_w)
+	AM_RANGE(0x400000, 0x4005ff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)	/* sprite ram */
+	AM_RANGE(0x500000, 0x500007) AM_READWRITE(othunder_lightgun_r, othunder_lightgun_w)
+	AM_RANGE(0x600000, 0x600003) AM_WRITE(MWA16_NOP)   /* zeros written: see code at $854 */
+ADDRESS_MAP_END
 
 
 /***************************************************************************/
 
-static MEMORY_READ_START( z80_sound_readmem )
-	{ 0x0000, 0x3fff, MRA_ROM },
-	{ 0x4000, 0x7fff, MRA_BANK10 },
-	{ 0xc000, 0xdfff, MRA_RAM },
-	{ 0xe000, 0xe000, YM2610_status_port_0_A_r },
-	{ 0xe001, 0xe001, YM2610_read_port_0_r },
-	{ 0xe002, 0xe002, YM2610_status_port_0_B_r },
-	{ 0xe200, 0xe200, MRA_NOP },
-	{ 0xe201, 0xe201, taitosound_slave_comm_r },
-	{ 0xea00, 0xea00, MRA_NOP },
-MEMORY_END
-
-static MEMORY_WRITE_START( z80_sound_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0xc000, 0xdfff, MWA_RAM },
-	{ 0xe000, 0xe000, YM2610_control_port_0_A_w },
-	{ 0xe001, 0xe001, YM2610_data_port_0_A_w },
-	{ 0xe002, 0xe002, YM2610_control_port_0_B_w },
-	{ 0xe003, 0xe003, YM2610_data_port_0_B_w },
-	{ 0xe200, 0xe200, taitosound_slave_port_w },
-	{ 0xe201, 0xe201, taitosound_slave_comm_w },
-	{ 0xe400, 0xe403, MWA_NOP }, /* pan */
-	{ 0xee00, 0xee00, MWA_NOP }, /* ? */
-	{ 0xf000, 0xf000, MWA_NOP }, /* ? */
-	{ 0xf200, 0xf200, sound_bankswitch_w },
-MEMORY_END
+static ADDRESS_MAP_START( z80_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x3fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0x7fff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x4000, 0x7fff) AM_READ(MRA8_BANK10)
+	AM_RANGE(0xc000, 0xdfff) AM_RAM
+	AM_RANGE(0xe000, 0xe000) AM_READWRITE(YM2610_status_port_0_A_r, YM2610_control_port_0_A_w)
+	AM_RANGE(0xe001, 0xe001) AM_READWRITE(YM2610_read_port_0_r, YM2610_data_port_0_A_w)
+	AM_RANGE(0xe002, 0xe002) AM_READWRITE(YM2610_status_port_0_B_r, YM2610_control_port_0_B_w)
+	AM_RANGE(0xe003, 0xe003) AM_WRITE(YM2610_data_port_0_B_w)
+	AM_RANGE(0xe200, 0xe200) AM_READWRITE(MRA8_NOP, taitosound_slave_port_w)
+	AM_RANGE(0xe201, 0xe201) AM_READWRITE(taitosound_slave_comm_r, taitosound_slave_comm_w)
+	AM_RANGE(0xe400, 0xe403) AM_WRITE(MWA8_NOP) /* pan */
+	AM_RANGE(0xea00, 0xea00) AM_READ(MRA8_NOP)
+	AM_RANGE(0xee00, 0xee00) AM_WRITE(MWA8_NOP) /* ? */
+	AM_RANGE(0xf000, 0xf000) AM_WRITE(MWA8_NOP) /* ? */
+	AM_RANGE(0xf200, 0xf200) AM_WRITE(sound_bankswitch_w)
+	AM_RANGE(0xe404, 0xedff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
 /***********************************************************
@@ -522,7 +502,7 @@ static struct GfxDecodeInfo othunder_gfxdecodeinfo[] =
 /* handler called by the YM2610 emulator when the internal timers cause an IRQ */
 static void irqhandler(int irq)
 {
-	cpu_set_irq_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
 }
 
 static struct YM2610interface ym2610_interface =
@@ -549,12 +529,12 @@ static MACHINE_DRIVER_START( othunder )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 12000000 )	/* 12 MHz ??? */
-	MDRV_CPU_MEMORY(othunder_readmem,othunder_writemem)
+	MDRV_CPU_PROGRAM_MAP(othunder_map, 0)
 	MDRV_CPU_VBLANK_INT(irq5_line_hold,1)
 
 	MDRV_CPU_ADD(Z80,16000000/4 )
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 4 MHz ??? */
-	MDRV_CPU_MEMORY(z80_sound_readmem,z80_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(z80_sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -650,8 +630,7 @@ ROM_END
 
 static DRIVER_INIT( othunder )
 {
-	state_save_register_int("sound1", 0, "sound region", &banknum);
-	state_save_register_func_postload(reset_sound_region);
+	memory_configure_bank(10, 0, (memory_region_length(REGION_CPU2) - 0x10000) / 0x4000, memory_region(REGION_CPU2) + 0x10000, 0x4000);
 }
 
 

@@ -12,6 +12,7 @@ drivers by Acho A. Tang
 /* Directives*/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 #define BMPAD 8
@@ -35,6 +36,7 @@ static int scrollx, scrolly;
 static int bgcolor[4];
 static struct rectangle halfclip;
 static struct PRESTEP_TYPE { unsigned sy, fdx; } *prestep;
+static int splndrbt_charsel;
 
 /******************************************************************************/
 /* Exports*/
@@ -183,6 +185,7 @@ static void splndrbt_video_reset(void)
 {
 	memset(spriteram16, 0, spriteram_size);
 
+	splndrbt_charsel = 0;
 	activecharram = charram0;
 	inactivecharram = charram1;
 
@@ -226,6 +229,19 @@ static void splndrbt_prestep(
 	}
 }
 
+WRITE16_HANDLER(splndrbt_selchar0_w);
+WRITE16_HANDLER(splndrbt_selchar1_w);
+extern int equites_flip, splndrbt_flip;
+
+static void splndrbt_postload(void)
+{
+	if (splndrbt_charsel)
+		splndrbt_selchar1_w(0, 0, 0);
+	else
+		splndrbt_selchar0_w(0, 0, 0);
+	memset(dirtybuf, 1, 0x800);
+}
+
 VIDEO_START( splndrbt )
 {
 #define BMW (1<<BMW_l2)
@@ -265,6 +281,15 @@ VIDEO_START( splndrbt )
 
 	video_init_common();
 	splndrbt_video_reset();
+
+	state_save_register_UINT16("splndrbt", 0, "charram", charram0, videoram_size);
+	state_save_register_int("splndrbt", 0, "charsel", &splndrbt_charsel);
+	state_save_register_int("splndrbt", 0, "scrollx", &scrollx);
+	state_save_register_int("splndrbt", 0, "scrolly", &scrolly);
+	state_save_register_INT32("splndrbt", 0, "bgcolor", (INT32 *)bgcolor, 4);
+	state_save_register_int("splndrbt", 0, "equites_flip", &equites_flip);
+	state_save_register_int("splndrbt", 0, "splndrbt_flip", &splndrbt_flip);
+	state_save_register_func_postload(splndrbt_postload);
 
 	return (0);
 }
@@ -630,6 +655,7 @@ WRITE16_HANDLER(equites_scrollreg_w)
 /* Splendor Blast Hardware*/
 WRITE16_HANDLER(splndrbt_selchar0_w)
 {
+	splndrbt_charsel = 0;
 	activecharram = charram0;
 	inactivecharram = charram1;
 
@@ -639,6 +665,7 @@ WRITE16_HANDLER(splndrbt_selchar0_w)
 
 WRITE16_HANDLER(splndrbt_selchar1_w)
 {
+	splndrbt_charsel = 1;
 	activecharram = charram1;
 	inactivecharram = charram0;
 

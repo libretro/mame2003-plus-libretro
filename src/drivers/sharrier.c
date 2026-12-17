@@ -56,7 +56,7 @@ static WRITE16_HANDLER( hangon_io_w )
 					case 0x00: /* Port A : Z80 sound command */
 						ppi_reg[0][0] = data;
 						soundlatch_w(0, data & 0xff);
-						cpu_set_nmi_line(1, PULSE_LINE);
+						cpunum_set_input_line(1, INPUT_LINE_NMI, PULSE_LINE);
 						return;
 
 					case 0x01: /* Port B : Miscellaneous outputs */
@@ -106,15 +106,15 @@ static WRITE16_HANDLER( hangon_io_w )
 
 					/* To S.RES of second CPU */
 					if(data & 0x20)
-					cpu_set_reset_line(2, CLEAR_LINE);
+					cpunum_set_input_line(2, INPUT_LINE_RESET, CLEAR_LINE);
 					else
-					cpu_set_reset_line(2, ASSERT_LINE);
+					cpunum_set_input_line(2, INPUT_LINE_RESET, ASSERT_LINE);
 					
 					/* To S.INT of second CPU */
 					if(data & 0x10)
-					cpu_set_irq_line(2, 1, HOLD_LINE);
+					cpunum_set_input_line(2, 1, HOLD_LINE);
 					else
-					cpu_set_irq_line(2, 1, CLEAR_LINE);
+					cpunum_set_input_line(2, 1, CLEAR_LINE);
 #endif
 					return;
 				
@@ -342,13 +342,13 @@ static void set_page( int page[4], data16_t data ){
 
 static INTERRUPT_GEN( sys16_interrupt ){
 	if(sys16_custom_irq) sys16_custom_irq();
-	cpu_set_irq_line(cpu_getactivecpu(), 4, HOLD_LINE); /* Interrupt vector 4, used by VBlank */
+	cpunum_set_input_line(cpu_getactivecpu(), 4, HOLD_LINE); /* Interrupt vector 4, used by VBlank */
 }
 
 static WRITE16_HANDLER( sound_command_nmi_w ){
 	if( ACCESSING_LSB ){
 		soundlatch_w( 0,data&0xff );
-		cpu_set_nmi_line(1, PULSE_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_NMI, PULSE_LINE);
 	}
 }
 
@@ -419,74 +419,46 @@ static READ16_HANDLER( hangon1_skip_r ){
 	return sys16_extraram[0x0400/2];
 }
 
-static MEMORY_READ16_START( hangon_readmem )
-    { 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x20c400, 0x20c401, hangon1_skip_r },
-	{ 0x20c000, 0x20ffff, SYS16_MRA16_EXTRAM },
-	{ 0x400000, 0x403fff, SYS16_MRA16_TILERAM },
-	{ 0x410000, 0x410fff, SYS16_MRA16_TEXTRAM },
-	{ 0x600000, 0x6007ff, SYS16_MRA16_SPRITERAM },
-	{ 0xa00000, 0xa00fff, SYS16_MRA16_PALETTERAM },
-	{ 0xc00000, 0xc0ffff, SYS16_CPU3ROM16_r },
-	{ 0xc68000, 0xc68fff, hangon_roadram_r },
-	{ 0xc7c000, 0xc7ffff, hangon_sharedram_r },
-	{ 0xe00000, 0xffffff, hangon_io_r },
-MEMORY_END
-
-static MEMORY_WRITE16_START( hangon_writemem )
-    { 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x20c000, 0x20ffff, SYS16_MWA16_EXTRAM, &sys16_extraram },
-	{ 0x400000, 0x403fff, SYS16_MWA16_TILERAM, &sys16_tileram },
-	{ 0x410000, 0x410fff, SYS16_MWA16_TEXTRAM, &sys16_textram },
-	{ 0x600000, 0x6007ff, SYS16_MWA16_SPRITERAM, &sys16_spriteram },
-	{ 0xa00000, 0xa00fff, SYS16_MWA16_PALETTERAM, &paletteram16 },
-	{ 0xc00000, 0xc3ffff, MWA16_NOP },
-	{ 0xc68000, 0xc68fff, hangon_roadram_w, &hangon_roadram },
-	{ 0xc7c000, 0xc7ffff, hangon_sharedram_w, &hangon_sharedram },
-	{ 0xe00000, 0xffffff, hangon_io_w },
-MEMORY_END
+static ADDRESS_MAP_START( hangon_map, ADDRESS_SPACE_PROGRAM, 16 )
+    AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x20c400, 0x20c401) AM_READ(hangon1_skip_r)
+    AM_RANGE(0x20c000, 0x20ffff) AM_READWRITE(SYS16_MRA16_EXTRAM, SYS16_MWA16_EXTRAM) AM_BASE(&sys16_extraram)
+    AM_RANGE(0x400000, 0x403fff) AM_READWRITE(SYS16_MRA16_TILERAM, SYS16_MWA16_TILERAM) AM_BASE(&sys16_tileram)
+    AM_RANGE(0x410000, 0x410fff) AM_READWRITE(SYS16_MRA16_TEXTRAM, SYS16_MWA16_TEXTRAM) AM_BASE(&sys16_textram)
+    AM_RANGE(0x600000, 0x6007ff) AM_READWRITE(SYS16_MRA16_SPRITERAM, SYS16_MWA16_SPRITERAM) AM_BASE(&sys16_spriteram)
+    AM_RANGE(0xa00000, 0xa00fff) AM_READWRITE(SYS16_MRA16_PALETTERAM, SYS16_MWA16_PALETTERAM) AM_BASE(&paletteram16)
+	AM_RANGE(0xc00000, 0xc0ffff) AM_READ(SYS16_CPU3ROM16_r)
+	AM_RANGE(0xc00000, 0xc3ffff) AM_WRITE(MWA16_NOP)
+    AM_RANGE(0xc68000, 0xc68fff) AM_READWRITE(hangon_roadram_r, hangon_roadram_w) AM_BASE(&hangon_roadram)
+    AM_RANGE(0xc7c000, 0xc7ffff) AM_READWRITE(hangon_sharedram_r, hangon_sharedram_w) AM_BASE(&hangon_sharedram)
+    AM_RANGE(0xe00000, 0xffffff) AM_READWRITE(hangon_io_r, hangon_io_w)
+ADDRESS_MAP_END
 
 static READ16_HANDLER( hangon2_skip_r ){
 	if (activecpu_get_pc()==0xf66) {cpu_spinuntil_int(); return 0xffff;}
 	return hangon_sharedram[0x01000/2];
 }
 
-static MEMORY_READ16_START( hangon_readmem2 )
-    { 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0xc7f000, 0xc7f001, hangon2_skip_r },
-	{ 0xc68000, 0xc68fff, hangon_roadram_r },
-	{ 0xc7c000, 0xc7ffff, hangon_sharedram_r },
-MEMORY_END
+static ADDRESS_MAP_START( hangon_map2, ADDRESS_SPACE_PROGRAM, 16 )
+    AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0xc7f000, 0xc7f001) AM_READ(hangon2_skip_r)
+    AM_RANGE(0xc68000, 0xc68fff) AM_READWRITE(hangon_roadram_r, hangon_roadram_w)
+    AM_RANGE(0xc7c000, 0xc7ffff) AM_READWRITE(hangon_sharedram_r, hangon_sharedram_w)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE16_START( hangon_writemem2 )
-    { 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0xc68000, 0xc68fff, hangon_roadram_w },
-	{ 0xc7c000, 0xc7ffff, hangon_sharedram_w },
-MEMORY_END
+static ADDRESS_MAP_START( hangon_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+    AM_RANGE(0xc000, 0xc7ff) AM_RAM
+    AM_RANGE(0xd000, 0xd000) AM_READWRITE(YM2203_status_port_0_r, YM2203_control_port_0_w)
+	AM_RANGE(0xd001, 0xd001) AM_WRITE(YM2203_write_port_0_w)
+    AM_RANGE(0xe000, 0xe7ff) AM_READWRITE(SegaPCM_r, SegaPCM_w)
+    AM_RANGE(0xf800, 0xffff) AM_RAM
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( hangon_sound_readmem )
-    { 0x0000, 0x7fff, MRA_ROM },
-	{ 0xc000, 0xc7ff, MRA_RAM },
-	{ 0xd000, 0xd000, YM2203_status_port_0_r },
-	{ 0xe000, 0xe7ff, SegaPCM_r },
-	{ 0xf800, 0xffff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( hangon_sound_writemem )
-    { 0x0000, 0x7fff, MWA_ROM },
-	{ 0xc000, 0xc7ff, MWA_RAM },
-	{ 0xd000, 0xd000, YM2203_control_port_0_w },
-	{ 0xd001, 0xd001, YM2203_write_port_0_w },
-	{ 0xe000, 0xe7ff, SegaPCM_w },
-	{ 0xf800, 0xffff, MWA_RAM },
-MEMORY_END
-
-static PORT_READ_START( hangon_sound_readport )
-    { 0x40, 0x40, soundlatch_r },
-PORT_END
-
-static PORT_WRITE_START( hangon_sound_writeport )
-PORT_END
+static ADDRESS_MAP_START( hangon_sound_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+    AM_RANGE(0x40, 0x40) AM_READ(soundlatch_r)
+ADDRESS_MAP_END
 
 /***************************************************************************/
 
@@ -537,6 +509,10 @@ static MACHINE_INIT( hangon ){
 	sys16_gr_colorflip[1][1]=0x04 / 2;
 	sys16_gr_colorflip[1][2]=0x02 / 2;
 	sys16_gr_colorflip[1][3]=0x02 / 2;
+
+	state_save_register_int("hangon", 0, "latched_analog_input", &latched_analog_input);
+	state_save_register_INT32("hangon", 0, "ppi_reg", (INT32 *)&ppi_reg[0][0], 2*4);
+	state_save_register_INT32("hangon", 0, "refreshenable", (INT32 *)&sys16_refreshenable, 1);
 }
 
 static DRIVER_INIT( hangon ){
@@ -549,17 +525,17 @@ static MACHINE_DRIVER_START( hangon )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 10000000)
-	MDRV_CPU_MEMORY(hangon_readmem,hangon_writemem)
+	MDRV_CPU_PROGRAM_MAP(hangon_map, 0)
 	MDRV_CPU_VBLANK_INT(sys16_interrupt,1)
 	
 	MDRV_CPU_ADD(Z80, 4096000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(hangon_sound_readmem,hangon_sound_writemem)
-	MDRV_CPU_PORTS(hangon_sound_readport,hangon_sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(hangon_sound_map, 0)
+	MDRV_CPU_IO_MAP(hangon_sound_portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,4)
 	
 	MDRV_CPU_ADD(M68000, 10000000)
-	MDRV_CPU_MEMORY(hangon_readmem2,hangon_writemem2)
+	MDRV_CPU_PROGRAM_MAP(hangon_map2, 0)
 	MDRV_CPU_VBLANK_INT(sys16_interrupt,1)
 	
 	MDRV_FRAMES_PER_SECOND(60)
@@ -603,68 +579,41 @@ static WRITE16_HANDLER( shared_ram_w ){
 static READ16_HANDLER( sh_motor_status_r ) { return 0x0; }
 
 
-static MEMORY_READ16_START( harrier_readmem )
-    { 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x040000, 0x043fff, SYS16_MRA16_EXTRAM },
-	{ 0x100000, 0x107fff, SYS16_MRA16_TILERAM },
-	{ 0x108000, 0x108fff, SYS16_MRA16_TEXTRAM },
-	{ 0x110000, 0x110fff, SYS16_MRA16_PALETTERAM },
-	{ 0x124000, 0x127fff, shared_ram_r },
-	{ 0x130000, 0x130fff, SYS16_MRA16_SPRITERAM },
-	{ 0x140002, 0x140003, sys16_coinctrl_r },
-	{ 0x140010, 0x140011, input_port_2_word_r }, /* service*/
-	{ 0x140014, 0x140015, input_port_3_word_r }, /* dip1*/
-	{ 0x140016, 0x140017, input_port_4_word_r }, /* dip2*/
-	{ 0x140024, 0x140027, sh_motor_status_r },
-	{ 0xc68000, 0xc68fff, SYS16_MRA16_EXTRAM2 },
-MEMORY_END
+static ADDRESS_MAP_START( harrier_map, ADDRESS_SPACE_PROGRAM, 16 )
+    AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+    AM_RANGE(0x040000, 0x043fff) AM_READWRITE(SYS16_MRA16_EXTRAM, SYS16_MWA16_EXTRAM) AM_BASE(&sys16_extraram)
+    AM_RANGE(0x100000, 0x107fff) AM_READWRITE(SYS16_MRA16_TILERAM, SYS16_MWA16_TILERAM) AM_BASE(&sys16_tileram)
+    AM_RANGE(0x108000, 0x108fff) AM_READWRITE(SYS16_MRA16_TEXTRAM, SYS16_MWA16_TEXTRAM) AM_BASE(&sys16_textram)
+    AM_RANGE(0x110000, 0x110fff) AM_READWRITE(SYS16_MRA16_PALETTERAM, SYS16_MWA16_PALETTERAM) AM_BASE(&paletteram16)
+    AM_RANGE(0x124000, 0x127fff) AM_READWRITE(shared_ram_r, shared_ram_w) AM_BASE(&shared_ram)
+    AM_RANGE(0x130000, 0x130fff) AM_READWRITE(SYS16_MRA16_SPRITERAM, SYS16_MWA16_SPRITERAM) AM_BASE(&sys16_spriteram)
+	AM_RANGE(0x140000, 0x140001) AM_WRITE(sound_command_nmi_w)
+    AM_RANGE(0x140002, 0x140003) AM_READWRITE(sys16_coinctrl_r, sys16_3d_coinctrl_w)
+	AM_RANGE(0x140010, 0x140011) AM_READ(input_port_2_word_r) /* service*/
+	AM_RANGE(0x140014, 0x140015) AM_READ(input_port_3_word_r) /* dip1*/
+	AM_RANGE(0x140016, 0x140017) AM_READ(input_port_4_word_r) /* dip2*/
+	AM_RANGE(0x140024, 0x140027) AM_READ(sh_motor_status_r)
+    AM_RANGE(0xc68000, 0xc68fff) AM_READWRITE(SYS16_MRA16_EXTRAM2, SYS16_MWA16_EXTRAM2) AM_BASE(&sys16_extraram2)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE16_START( harrier_writemem )
-    { 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x040000, 0x043fff, SYS16_MWA16_EXTRAM, &sys16_extraram },
-	{ 0x100000, 0x107fff, SYS16_MWA16_TILERAM, &sys16_tileram },
-	{ 0x108000, 0x108fff, SYS16_MWA16_TEXTRAM, &sys16_textram },
-	{ 0x110000, 0x110fff, SYS16_MWA16_PALETTERAM, &paletteram16 },
-	{ 0x124000, 0x127fff, shared_ram_w, &shared_ram },
-	{ 0x130000, 0x130fff, SYS16_MWA16_SPRITERAM, &sys16_spriteram },
-	{ 0x140000, 0x140001, sound_command_nmi_w },
-	{ 0x140002, 0x140003, sys16_3d_coinctrl_w },
-	{ 0xc68000, 0xc68fff, SYS16_MWA16_EXTRAM2, &sys16_extraram2 },
-MEMORY_END
+static ADDRESS_MAP_START( harrier_map2, ADDRESS_SPACE_PROGRAM, 16 )
+    AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+    AM_RANGE(0xc68000, 0xc68fff) AM_READWRITE(SYS16_MRA16_EXTRAM2, SYS16_MWA16_EXTRAM2) AM_BASE(&sys16_extraram2)
+    AM_RANGE(0xc7c000, 0xc7ffff) AM_READWRITE(shared_ram_r, shared_ram_w) AM_BASE(&shared_ram)
+ADDRESS_MAP_END
 
-static MEMORY_READ16_START( harrier_readmem2 )
-    { 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0xc68000, 0xc68fff, SYS16_MRA16_EXTRAM2 },
-	{ 0xc7c000, 0xc7ffff, shared_ram_r },
-MEMORY_END
+static ADDRESS_MAP_START( harrier_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+    AM_RANGE(0xd000, 0xd000) AM_READWRITE(YM2203_status_port_0_r, YM2203_control_port_0_w)
+	AM_RANGE(0xd001, 0xd001) AM_WRITE(YM2203_write_port_0_w)
+    AM_RANGE(0xe000, 0xe0ff) AM_READWRITE(SegaPCM_r, SegaPCM_w)
+    AM_RANGE(0x8000, 0xffff) AM_RAM
+ADDRESS_MAP_END
 
-static MEMORY_WRITE16_START( harrier_writemem2 )
-    { 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0xc68000, 0xc68fff, SYS16_MWA16_EXTRAM2, &sys16_extraram2 },
-	{ 0xc7c000, 0xc7ffff, shared_ram_w, &shared_ram },
-MEMORY_END
-
-static MEMORY_READ_START( harrier_sound_readmem )
-    { 0x0000, 0x7fff, MRA_ROM },
-	{ 0xd000, 0xd000, YM2203_status_port_0_r },
-	{ 0xe000, 0xe0ff, SegaPCM_r },
-	{ 0x8000, 0xffff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( harrier_sound_writemem )
-    { 0x0000, 0x7fff, MWA_ROM },
-	{ 0xd000, 0xd000, YM2203_control_port_0_w },
-	{ 0xd001, 0xd001, YM2203_write_port_0_w },
-	{ 0xe000, 0xe0ff, SegaPCM_w },
-	{ 0x8000, 0xffff, MWA_RAM },
-MEMORY_END
-
-static PORT_READ_START( harrier_sound_readport )
-    { 0x40, 0x40, soundlatch_r },
-PORT_END
-
-static PORT_WRITE_START( harrier_sound_writeport )
-PORT_END
+static ADDRESS_MAP_START( harrier_sound_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+    AM_RANGE(0x40, 0x40) AM_READ(soundlatch_r)
+ADDRESS_MAP_END
 
 /***************************************************************************/
 
@@ -744,17 +693,17 @@ static MACHINE_DRIVER_START( sharrier )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 10000000)
-	MDRV_CPU_MEMORY(harrier_readmem,harrier_writemem)
+	MDRV_CPU_PROGRAM_MAP(harrier_map, 0)
 	MDRV_CPU_VBLANK_INT(sys16_interrupt,1)
 	
 	MDRV_CPU_ADD(Z80, 4096000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(harrier_sound_readmem,harrier_sound_writemem)
-	MDRV_CPU_PORTS(harrier_sound_readport,harrier_sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(harrier_sound_map, 0)
+	MDRV_CPU_IO_MAP(harrier_sound_portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,4)
 	
 	MDRV_CPU_ADD(M68000, 10000000)
-	MDRV_CPU_MEMORY(harrier_readmem2,harrier_writemem2)
+	MDRV_CPU_PROGRAM_MAP(harrier_map2, 0)
 	MDRV_CPU_VBLANK_INT(sys16_interrupt,1)
 	
 	MDRV_FRAMES_PER_SECOND(60)
@@ -934,7 +883,7 @@ static void er_ppi0_portb_w(UINT8 data)
 	segaic16_tilemap_set_flip(0, data & 0x80);
 	segaic16_sprites_set_flip(0, data & 0x80);
 	segaic16_sprites_set_shadow(0, ~data & 0x40);	/* only used by the Hang-On sprite mixing */
-	cpu_set_reset_line(2, (data & 0x20) ? CLEAR_LINE : ASSERT_LINE);
+	cpunum_set_input_line(2, INPUT_LINE_RESET, (data & 0x20) ? CLEAR_LINE : ASSERT_LINE);
 	segaic16_set_display_enable(data & 0x10);
 	set_led_status(1, data & 0x08);
 	set_led_status(0, data & 0x04);
@@ -945,7 +894,7 @@ static void er_ppi0_portb_w(UINT8 data)
 static void er_ppi0_portc_w(UINT8 data)
 {
 	/*  D7 : port A /OBF (sound CPU NMI), D2-D1 : tilemap origin, D0 : mute */
-	cpu_set_irq_line(2, IRQ_LINE_NMI, (data & 0x80) ? CLEAR_LINE : ASSERT_LINE);
+	cpunum_set_input_line(2, INPUT_LINE_NMI, (data & 0x80) ? CLEAR_LINE : ASSERT_LINE);
 	segaic16_tilemap_set_colscroll(0, ~data & 0x04);
 	segaic16_tilemap_set_rowscroll(0, ~data & 0x02);
 	mixer_sound_enable_global_w(data & 0x01);
@@ -954,8 +903,8 @@ static void er_ppi0_portc_w(UINT8 data)
 static void er_ppi1_porta_w(UINT8 data)
 {
 	/*  D6 : INTR line on the sub CPU, D5 : RESET line on the sub CPU, D3-D2 : ADC select */
-	cpu_set_irq_line(1, 4, (data & 0x40) ? CLEAR_LINE : ASSERT_LINE);
-	cpu_set_reset_line(1, (data & 0x20) ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1, 4, (data & 0x40) ? CLEAR_LINE : ASSERT_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_RESET, (data & 0x20) ? ASSERT_LINE : CLEAR_LINE);
 	er_adc_select = (data >> 2) & 3;
 }
 
@@ -1008,7 +957,7 @@ static WRITE16_HANDLER( er_io_w )
 	}
 }
 
-static READ_HANDLER( er_sound_data_r )
+static READ8_HANDLER( er_sound_data_r )
 {
 	/* the Z80 read pulses /ACK: /OBF goes high again */
 	if (!er_ppi_obf[0])
@@ -1020,11 +969,11 @@ static READ_HANDLER( er_sound_data_r )
 }
 
 
-static READ_HANDLER( er_segapcm_r )		{ return SegaPCM_r(offset & 0xff); }
-static WRITE_HANDLER( er_segapcm_w )	{ SegaPCM_w(offset & 0xff, data); }
+static READ8_HANDLER( er_segapcm_r )		{ return SegaPCM_r(offset & 0xff); }
+static WRITE8_HANDLER( er_segapcm_w )	{ SegaPCM_w(offset & 0xff, data); }
 
-static READ_HANDLER( er_ym2151_r )		{ return YM2151_status_port_0_r(0); }
-static WRITE_HANDLER( er_ym2151_w )
+static READ8_HANDLER( er_ym2151_r )		{ return YM2151_status_port_0_r(0); }
+static WRITE8_HANDLER( er_ym2151_w )
 {
 	if (offset & 1)
 		YM2151_data_port_0_w(0, data);
@@ -1034,15 +983,15 @@ static WRITE_HANDLER( er_ym2151_w )
 
 /* YM2203 board: 2KB of RAM mirrored at 0xc000-0xcfff */
 static UINT8 *er_soundram;
-static READ_HANDLER( er_soundram_r )	{ return er_soundram[offset & 0x7ff]; }
-static WRITE_HANDLER( er_soundram_w )	{ er_soundram[offset & 0x7ff] = data; }
+static READ8_HANDLER( er_soundram_r )	{ return er_soundram[offset & 0x7ff]; }
+static WRITE8_HANDLER( er_soundram_w )	{ er_soundram[offset & 0x7ff] = data; }
 
-static READ_HANDLER( er_ym2203_0_r )
+static READ8_HANDLER( er_ym2203_0_r )
 {
 	return (offset & 1) ? YM2203_read_port_0_r(0) : YM2203_status_port_0_r(0);
 }
 
-static WRITE_HANDLER( er_ym2203_0_w )
+static WRITE8_HANDLER( er_ym2203_0_w )
 {
 	if (offset & 1)
 		YM2203_write_port_0_w(0, data);
@@ -1050,12 +999,12 @@ static WRITE_HANDLER( er_ym2203_0_w )
 		YM2203_control_port_0_w(0, data);
 }
 
-static READ_HANDLER( er_ym2203_1_r )
+static READ8_HANDLER( er_ym2203_1_r )
 {
 	return (offset & 1) ? YM2203_read_port_1_r(0) : YM2203_status_port_1_r(0);
 }
 
-static WRITE_HANDLER( er_ym2203_1_w )
+static WRITE8_HANDLER( er_ym2203_1_w )
 {
 	if (offset & 1)
 		YM2203_write_port_1_w(0, data);
@@ -1077,9 +1026,9 @@ static OPBASE_HANDLER( er_opbase )
 {
 	UINT8 *rom = memory_region(REGION_CPU1);
 
-	/* only the delta between OP_ROM and OP_RAM is used by the caller */
-	OP_RAM = rom;
-	OP_ROM = (address < 0x40000) ? (UINT8 *)er_opcodes : rom;
+	/* only the delta between opcode_base and opcode_arg_base is used by the caller */
+	opcode_arg_base = rom;
+	opcode_base = (address < 0x40000) ? (UINT8 *)er_opcodes : rom;
 	return address;
 }
 
@@ -1090,30 +1039,19 @@ static OPBASE_HANDLER( er_opbase )
 
 /* the ROM is read through a bank so that a jump between ROM and RAM changes
    the opcode base (only the ROM is encrypted) */
-static MEMORY_READ16_START( er_readmem )
-	{ 0x000000, 0x03ffff, MRA16_BANK1 },
-	{ 0x040000, 0x043fff, MRA16_RAM },
-	{ 0x100000, 0x107fff, segaic16_tileram_r },
-	{ 0x108000, 0x108fff, segaic16_textram_r },
-	{ 0x110000, 0x110fff, MRA16_RAM },
-	{ 0x124000, 0x127fff, er_subram_r },
-	{ 0x130000, 0x130fff, MRA16_RAM },
-	{ 0x140000, 0x14ffff, er_io_r },
-	{ 0xc68000, 0xc68fff, er_roadram_r },
-MEMORY_END
 
-static MEMORY_WRITE16_START( er_writemem )
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x040000, 0x043fff, MWA16_RAM },
-	{ 0x100000, 0x107fff, segaic16_tileram_0_w, &segaic16_tileram_0 },
-	{ 0x108000, 0x108fff, segaic16_textram_0_w, &segaic16_textram_0 },
-	{ 0x110000, 0x110fff, segaic16_paletteram_w, &paletteram16 },
-	{ 0x124000, 0x127fff, er_subram_w },
-	{ 0x130000, 0x130fff, MWA16_RAM, &segaic16_spriteram_0 },
-	{ 0x140000, 0x14ffff, er_io_w },
-	{ 0x150000, 0x15ffff, MWA16_NOP },
-	{ 0xc68000, 0xc68fff, er_roadram_w },
-MEMORY_END
+static ADDRESS_MAP_START( er_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_BANK1, MWA16_ROM)
+	AM_RANGE(0x040000, 0x043fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x100000, 0x107fff) AM_READWRITE(segaic16_tileram_r, segaic16_tileram_0_w) AM_BASE(&segaic16_tileram_0)
+	AM_RANGE(0x108000, 0x108fff) AM_READWRITE(segaic16_textram_r, segaic16_textram_0_w) AM_BASE(&segaic16_textram_0)
+	AM_RANGE(0x110000, 0x110fff) AM_READWRITE(MRA16_RAM, segaic16_paletteram_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x124000, 0x127fff) AM_READWRITE(er_subram_r, er_subram_w)
+	AM_RANGE(0x130000, 0x130fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&segaic16_spriteram_0)
+	AM_RANGE(0x140000, 0x14ffff) AM_READWRITE(er_io_r, er_io_w)
+	AM_RANGE(0x150000, 0x15ffff) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0xc68000, 0xc68fff) AM_READWRITE(er_roadram_r, er_roadram_w)
+ADDRESS_MAP_END
 
 /* the sub CPU decodes 19 address bits (global mask 0x7ffff): the program
    uses the mirror at 0xc00000, the other mirrors go through a handler */
@@ -1140,77 +1078,51 @@ static WRITE16_HANDLER( er_sub_mirror_w )
 		COMBINE_DATA(&er_subram[(addr - 0x7c000) / 2]);
 }
 
-static MEMORY_READ16_START( er_readmem2 )
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x068000, 0x068fff, MRA16_RAM },
-	{ 0x07c000, 0x07ffff, MRA16_RAM },
-	{ 0xc68000, 0xc68fff, er_roadram_r },
-	{ 0xc7c000, 0xc7ffff, er_subram_r },
-	{ 0x040000, 0xffffff, er_sub_mirror_r },
-MEMORY_END
-
-static MEMORY_WRITE16_START( er_writemem2 )
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x068000, 0x068fff, MWA16_RAM, &segaic16_roadram_0 },
-	{ 0x07c000, 0x07ffff, MWA16_RAM, &er_subram },
-	{ 0xc68000, 0xc68fff, er_roadram_w },
-	{ 0xc7c000, 0xc7ffff, er_subram_w },
-	{ 0x040000, 0xffffff, er_sub_mirror_w },
-MEMORY_END
+static ADDRESS_MAP_START( er_map2, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x068000, 0x068fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&segaic16_roadram_0)
+	AM_RANGE(0x07c000, 0x07ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&er_subram)
+	AM_RANGE(0xc68000, 0xc68fff) AM_READWRITE(er_roadram_r, er_roadram_w)
+	AM_RANGE(0xc7c000, 0xc7ffff) AM_READWRITE(er_subram_r, er_subram_w)
+	AM_RANGE(0x040000, 0xffffff) AM_READWRITE(er_sub_mirror_r, er_sub_mirror_w)
+ADDRESS_MAP_END
 
 /* sound board with YM2151 + 315-5218 */
-static MEMORY_READ_START( er_sound_readmem_2151 )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0xf000, 0xf7ff, er_segapcm_r },
-	{ 0xf800, 0xffff, MRA_RAM },
-MEMORY_END
 
-static MEMORY_WRITE_START( er_sound_writemem_2151 )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0xf000, 0xf7ff, er_segapcm_w },
-	{ 0xf800, 0xffff, MWA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( er_sound_map_2151, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xf000, 0xf7ff) AM_READWRITE(er_segapcm_r, er_segapcm_w)
+	AM_RANGE(0xf800, 0xffff) AM_RAM
+ADDRESS_MAP_END
 
-static PORT_READ_START( er_sound_readport_2151 )
-	{ 0x00, 0x3f, er_ym2151_r },
-	{ 0x40, 0x7f, er_sound_data_r },
-PORT_END
-
-static PORT_WRITE_START( er_sound_writeport_2151 )
-	{ 0x00, 0x3f, er_ym2151_w },
-PORT_END
+static ADDRESS_MAP_START( er_sound_portmap_2151, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x3f) AM_READWRITE(er_ym2151_r, er_ym2151_w)
+	AM_RANGE(0x40, 0x7f) AM_READ(er_sound_data_r)
+ADDRESS_MAP_END
 
 /* sound board with YM2203 + discrete Sega PCM */
-static MEMORY_READ_START( er_sound_readmem_2203 )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0xc000, 0xc7ff, MRA_RAM },
-	{ 0xc800, 0xcfff, er_soundram_r },
-	{ 0xd000, 0xdfff, er_ym2203_0_r },
-	{ 0xe000, 0xefff, er_segapcm_r },
-MEMORY_END
 
-static MEMORY_WRITE_START( er_sound_writemem_2203 )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0xc000, 0xc7ff, MWA_RAM, &er_soundram },
-	{ 0xc800, 0xcfff, er_soundram_w },
-	{ 0xd000, 0xdfff, er_ym2203_0_w },
-	{ 0xe000, 0xefff, er_segapcm_w },
-MEMORY_END
+static ADDRESS_MAP_START( er_sound_map_2203, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xc7ff) AM_RAM AM_BASE(&er_soundram)
+	AM_RANGE(0xc800, 0xcfff) AM_READWRITE(er_soundram_r, er_soundram_w)
+	AM_RANGE(0xd000, 0xdfff) AM_READWRITE(er_ym2203_0_r, er_ym2203_0_w)
+	AM_RANGE(0xe000, 0xefff) AM_READWRITE(er_segapcm_r, er_segapcm_w)
+	AM_RANGE(0xf000, 0xffff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static PORT_READ_START( er_sound_readport_2203 )
-	{ 0x40, 0x7f, er_sound_data_r },
-PORT_END
+static ADDRESS_MAP_START( er_sound_portmap_2203, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x40, 0x7f) AM_READ(er_sound_data_r)
+ADDRESS_MAP_END
 
-static PORT_READ_START( er_sound_readport_2203x2 )
-	{ 0x00, 0x3f, er_ym2203_0_r },
-	{ 0x40, 0x7f, er_sound_data_r },
-	{ 0xc0, 0xff, er_ym2203_1_r },
-PORT_END
-
-static PORT_WRITE_START( er_sound_writeport_2203x2 )
-	{ 0x00, 0x3f, er_ym2203_0_w },
-	{ 0xc0, 0xff, er_ym2203_1_w },
-PORT_END
+static ADDRESS_MAP_START( er_sound_portmap_2203x2, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x3f) AM_READWRITE(er_ym2203_0_r, er_ym2203_0_w)
+	AM_RANGE(0x40, 0x7f) AM_READ(er_sound_data_r)
+	AM_RANGE(0xc0, 0xff) AM_READWRITE(er_ym2203_1_r, er_ym2203_1_w)
+ADDRESS_MAP_END
 
 
 /*************************************
@@ -1276,7 +1188,7 @@ INPUT_PORTS_END
 
 static void er_sound_irq(int irq)
 {
-	cpu_set_irq_line(2, 0, irq ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(2, 0, irq ? ASSERT_LINE : CLEAR_LINE);
 }
 
 static struct YM2151interface er_ym2151_interface =
@@ -1395,12 +1307,23 @@ VIDEO_UPDATE( enduror )
  *	Machine
  *************************************/
 
+static void enduror_reset(void);
+
 static MACHINE_INIT( enduror )
 {
-	cpu_setbank(1, memory_region(REGION_CPU1));
+	memory_set_bankptr(1, memory_region(REGION_CPU1));
 	if (er_encrypted)
 		memory_set_opbase_handler(0, er_opbase);
+	enduror_reset();
+}
 
+static MACHINE_INIT( shangupb )
+{
+	enduror_reset();
+}
+
+static void enduror_reset(void)
+{
 	segaic16_tilemap_reset(0);
 	er_adc_select = 0;
 	er_adc_intr = 1;
@@ -1488,16 +1411,16 @@ static MACHINE_DRIVER_START( enduror_base )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("main", M68000, 10000000)
-	MDRV_CPU_MEMORY(er_readmem,er_writemem)
+	MDRV_CPU_PROGRAM_MAP(er_map, 0)
 	MDRV_CPU_VBLANK_INT(irq4_line_hold,1)
 
 	MDRV_CPU_ADD(M68000, 10000000)
-	MDRV_CPU_MEMORY(er_readmem2,er_writemem2)
+	MDRV_CPU_PROGRAM_MAP(er_map2, 0)
 
 	MDRV_CPU_ADD_TAG("sound", Z80, 4000000)	/* 8 MHz / 2 */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(er_sound_readmem_2151,er_sound_writemem_2151)
-	MDRV_CPU_PORTS(er_sound_readport_2151,er_sound_writeport_2151)
+	MDRV_CPU_PROGRAM_MAP(er_sound_map_2151, 0)
+	MDRV_CPU_IO_MAP(er_sound_portmap_2151, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(1000000 * (262 - 224) / (262 * 60))
@@ -1531,8 +1454,8 @@ static MACHINE_DRIVER_START( enduror1 )
 	MDRV_IMPORT_FROM(enduror_base)
 
 	MDRV_CPU_MODIFY("sound")
-	MDRV_CPU_MEMORY(er_sound_readmem_2203,er_sound_writemem_2203)
-	MDRV_CPU_PORTS(er_sound_readport_2203,0)
+	MDRV_CPU_PROGRAM_MAP(er_sound_map_2203, 0)
+	MDRV_CPU_IO_MAP(er_sound_portmap_2203,0)
 
 	MDRV_SOUND_REPLACE("ym", YM2203, er_ym2203_interface)
 	MDRV_SOUND_REPLACE("pcm", SEGAPCM, er_segapcm_discrete_interface)
@@ -1543,8 +1466,8 @@ static MACHINE_DRIVER_START( endurob2 )
 	MDRV_IMPORT_FROM(enduror_base)
 
 	MDRV_CPU_MODIFY("sound")
-	MDRV_CPU_MEMORY(er_sound_readmem_2151,er_sound_writemem_2151)
-	MDRV_CPU_PORTS(er_sound_readport_2203x2,er_sound_writeport_2203x2)
+	MDRV_CPU_PROGRAM_MAP(er_sound_map_2151, 0)
+	MDRV_CPU_IO_MAP(er_sound_portmap_2203x2, 0)
 
 	MDRV_SOUND_REPLACE("ym", YM2203, er_ym2203x2_interface)
 	MDRV_SOUND_REPLACE("pcm", SEGAPCM, er_segapcm_2203x2_interface)
@@ -1612,30 +1535,18 @@ static WRITE16_HANDLER( shor_io_w )
 	}
 }
 
-static MEMORY_READ16_START( shor_readmem )
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x20c000, 0x20ffff, MRA16_RAM },
-	{ 0x400000, 0x403fff, segaic16_tileram_r },
-	{ 0x410000, 0x410fff, segaic16_textram_r },
-	{ 0x600000, 0x6007ff, MRA16_RAM },
-	{ 0xa00000, 0xa00fff, MRA16_RAM },
-	{ 0xc00000, 0xc3ffff, shor_subrom_r },
-	{ 0xc68000, 0xc68fff, er_roadram_r },
-	{ 0xc7c000, 0xc7ffff, er_subram_r },
-	{ 0xe00000, 0xffffff, shor_io_r },
-MEMORY_END
-
-static MEMORY_WRITE16_START( shor_writemem )
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x20c000, 0x20ffff, MWA16_RAM },
-	{ 0x400000, 0x403fff, segaic16_tileram_0_w, &segaic16_tileram_0 },
-	{ 0x410000, 0x410fff, segaic16_textram_0_w, &segaic16_textram_0 },
-	{ 0x600000, 0x6007ff, MWA16_RAM, &segaic16_spriteram_0 },
-	{ 0xa00000, 0xa00fff, segaic16_paletteram_w, &paletteram16 },
-	{ 0xc68000, 0xc68fff, er_roadram_w },
-	{ 0xc7c000, 0xc7ffff, er_subram_w },
-	{ 0xe00000, 0xffffff, shor_io_w },
-MEMORY_END
+static ADDRESS_MAP_START( shor_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x20c000, 0x20ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x400000, 0x403fff) AM_READWRITE(segaic16_tileram_r, segaic16_tileram_0_w) AM_BASE(&segaic16_tileram_0)
+	AM_RANGE(0x410000, 0x410fff) AM_READWRITE(segaic16_textram_r, segaic16_textram_0_w) AM_BASE(&segaic16_textram_0)
+	AM_RANGE(0x600000, 0x6007ff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&segaic16_spriteram_0)
+	AM_RANGE(0xa00000, 0xa00fff) AM_READWRITE(MRA16_RAM, segaic16_paletteram_w) AM_BASE(&paletteram16)
+	AM_RANGE(0xc00000, 0xc3ffff) AM_READ(shor_subrom_r)
+	AM_RANGE(0xc68000, 0xc68fff) AM_READWRITE(er_roadram_r, er_roadram_w)
+	AM_RANGE(0xc7c000, 0xc7ffff) AM_READWRITE(er_subram_r, er_subram_w)
+	AM_RANGE(0xe00000, 0xffffff) AM_READWRITE(shor_io_r, shor_io_w)
+ADDRESS_MAP_END
 
 INPUT_PORTS_START( shangupb )
 	PORT_START	/* SERVICE */
@@ -1714,7 +1625,8 @@ static MACHINE_DRIVER_START( shangupb )
 	MDRV_IMPORT_FROM(enduror_base)
 
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(shor_readmem,shor_writemem)
+	MDRV_CPU_PROGRAM_MAP(shor_map, 0)
+	MDRV_MACHINE_INIT(shangupb)
 
 	MDRV_VIDEO_START(shangupb)
 MACHINE_DRIVER_END

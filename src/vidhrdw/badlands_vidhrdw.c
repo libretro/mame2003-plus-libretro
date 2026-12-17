@@ -5,6 +5,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "machine/atarigen.h"
 
 
@@ -89,6 +90,8 @@ VIDEO_START( badlands )
 	if (!atarimo_init(0, &modesc))
 		return 1;
 
+	playfield_tile_bank = 0;
+	state_save_register_UINT8("badlands_vid", 0, "playfield_tile_bank", &playfield_tile_bank, 1);
 	return 0;
 }
 

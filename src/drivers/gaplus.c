@@ -157,15 +157,15 @@ TODO:
 
 /* custom IO chips functions */
 extern data8_t *gaplus_customio_3;
-WRITE_HANDLER( gaplus_customio_3_w );
-READ_HANDLER( gaplus_customio_3_r );
+WRITE8_HANDLER( gaplus_customio_3_w );
+READ8_HANDLER( gaplus_customio_3_r );
 
 /* vidhrdw */
 extern data8_t *gaplus_videoram;
 extern data8_t *gaplus_spriteram;
-READ_HANDLER( gaplus_videoram_r );
-WRITE_HANDLER( gaplus_videoram_w );
-WRITE_HANDLER( gaplus_starfield_control_w );
+READ8_HANDLER( gaplus_videoram_r );
+WRITE8_HANDLER( gaplus_videoram_w );
+WRITE8_HANDLER( gaplus_starfield_control_w );
 VIDEO_START( gaplus );
 PALETTE_INIT( gaplus );
 VIDEO_UPDATE( gaplus );
@@ -179,22 +179,22 @@ VIDEO_EOF( gaplus );	/* update starfields */
 
 ***************************************************************************/
 
-static READ_HANDLER( in0_l )	{ return readinputport(0); }		/* P1 joystick */
-static READ_HANDLER( in0_h )	{ return readinputport(0) >> 4; }	/* P2 joystick */
-static READ_HANDLER( in1_l )	{ return readinputport(1); }		/* fire and start buttons */
-static READ_HANDLER( in1_h )	{ return readinputport(1) >> 4; }	/* coins */
-static READ_HANDLER( dipA_l )	{ return readinputport(2); }		/* dips A */
-static READ_HANDLER( dipA_h )	{ return readinputport(2) >> 4; }	/* dips A */
-static READ_HANDLER( dipB_l )	{ return readinputport(3); }		/* dips B */
-static READ_HANDLER( dipB_h )	{ return readinputport(3) >> 4; }	/* dips B */
-static WRITE_HANDLER( out_lamps0 )
+static READ8_HANDLER( in0_l )	{ return readinputport(0); }		/* P1 joystick */
+static READ8_HANDLER( in0_h )	{ return readinputport(0) >> 4; }	/* P2 joystick */
+static READ8_HANDLER( in1_l )	{ return readinputport(1); }		/* fire and start buttons */
+static READ8_HANDLER( in1_h )	{ return readinputport(1) >> 4; }	/* coins */
+static READ8_HANDLER( dipA_l )	{ return readinputport(2); }		/* dips A */
+static READ8_HANDLER( dipA_h )	{ return readinputport(2) >> 4; }	/* dips A */
+static READ8_HANDLER( dipB_l )	{ return readinputport(3); }		/* dips B */
+static READ8_HANDLER( dipB_h )	{ return readinputport(3) >> 4; }	/* dips B */
+static WRITE8_HANDLER( out_lamps0 )
 {
 	set_led_status(0,data & 1);
 	set_led_status(1,data & 2);
 	coin_lockout_global_w(data & 4);
 	coin_counter_w(0,~data & 8);
 }
-static WRITE_HANDLER( out_lamps1 )
+static WRITE8_HANDLER( out_lamps1 )
 {
 	coin_counter_w(1,~data & 1);
 }
@@ -245,22 +245,22 @@ static DRIVER_INIT( 58_56 )
 /***************************************************************************/
 
 
-static READ_HANDLER( gaplus_spriteram_r )
+static READ8_HANDLER( gaplus_spriteram_r )
 {
     return gaplus_spriteram[offset];
 }
 
-static WRITE_HANDLER( gaplus_spriteram_w )
+static WRITE8_HANDLER( gaplus_spriteram_w )
 {
     gaplus_spriteram[offset] = data;
 }
 
-static READ_HANDLER( gaplus_snd_sharedram_r )
+static READ8_HANDLER( gaplus_snd_sharedram_r )
 {
     return namco_soundregs[offset];
 }
 
-static WRITE_HANDLER( gaplus_snd_sharedram_w )
+static WRITE8_HANDLER( gaplus_snd_sharedram_w )
 {
 	if (offset < 0x40)
 		namco_15xx_w(offset,data);
@@ -269,39 +269,39 @@ static WRITE_HANDLER( gaplus_snd_sharedram_w )
 }
 
 
-static WRITE_HANDLER( gaplus_irq_1_ctrl_w )
+static WRITE8_HANDLER( gaplus_irq_1_ctrl_w )
 {
 	int bit = !BIT(offset,11);
 	cpu_interrupt_enable(0,bit);
 	if (!bit)
-		cpu_set_irq_line(0, 0, CLEAR_LINE);
+		cpunum_set_input_line(0, 0, CLEAR_LINE);
 }
 
-static WRITE_HANDLER( gaplus_irq_3_ctrl_w )
+static WRITE8_HANDLER( gaplus_irq_3_ctrl_w )
 {
 	int bit = !BIT(offset,13);
 	cpu_interrupt_enable(2,bit);
 	if (!bit)
-		cpu_set_irq_line(2, 0, CLEAR_LINE);
+		cpunum_set_input_line(2, 0, CLEAR_LINE);
 }
 
-static WRITE_HANDLER( gaplus_irq_2_ctrl_w )
+static WRITE8_HANDLER( gaplus_irq_2_ctrl_w )
 {
 	int bit = offset & 1;
 	cpu_interrupt_enable(1,bit);
 	if (!bit)
-		cpu_set_irq_line(1, 0, CLEAR_LINE);
+		cpunum_set_input_line(1, 0, CLEAR_LINE);
 }
 
-static WRITE_HANDLER( gaplus_sreset_w )
+static WRITE8_HANDLER( gaplus_sreset_w )
 {
 	int bit = !BIT(offset,11);
-    cpu_set_reset_line(1, bit ? CLEAR_LINE : ASSERT_LINE);
-    cpu_set_reset_line(2, bit ? CLEAR_LINE : ASSERT_LINE);
+    cpunum_set_input_line(1, INPUT_LINE_RESET, bit ? CLEAR_LINE : ASSERT_LINE);
+    cpunum_set_input_line(2, INPUT_LINE_RESET, bit ? CLEAR_LINE : ASSERT_LINE);
 	mappy_sound_enable(bit);
 }
 
-static WRITE_HANDLER( gaplus_freset_w )
+static WRITE8_HANDLER( gaplus_freset_w )
 {
 	int bit = !BIT(offset,11);
 logerror("%04x: freset %d\n",activecpu_get_pc(),bit);
@@ -313,69 +313,49 @@ static MACHINE_INIT( gaplus )
 {
 	/* on reset, VINTON is reset, while the other flags don't seem to be affected */
 	cpu_interrupt_enable(1,0);
-	cpu_set_irq_line(1, 0, CLEAR_LINE);
+	cpunum_set_input_line(1, 0, CLEAR_LINE);
 }
 
 static INTERRUPT_GEN( gaplus_interrupt_1 )
 {
 	irq0_line_assert();	/* this also checks if irq is enabled - IMPORTANT! */
-						/* so don't replace with cpu_set_irq_line(0, 0, ASSERT_LINE); */
+						/* so don't replace with cpunum_set_input_line(0, 0, ASSERT_LINE); */
 
 	namcoio_set_irq_line(0,PULSE_LINE);
 	namcoio_set_irq_line(1,PULSE_LINE);
 }
 
 
-static MEMORY_READ_START( readmem_cpu1 )
-    { 0x0000, 0x07ff, gaplus_videoram_r },		/* tilemap RAM (shared with CPU #2) */
-	{ 0x0800, 0x1fff, gaplus_spriteram_r },		/* shared RAM with CPU #2 & spriteram */
-	{ 0x6000, 0x63ff, gaplus_snd_sharedram_r }, /* shared RAM with CPU #3 */
-	{ 0x6820, 0x682f, gaplus_customio_3_r },	/* custom I/O chip #3 interface */
-	{ 0x6800, 0x6bff, namcoio_r },				/* custom I/O chips interface */
-	{ 0x7800, 0x7fff, watchdog_reset_r },	/* watchdog */
-	{ 0xa000, 0xffff, MRA_ROM },				/* ROM */
-MEMORY_END
+static ADDRESS_MAP_START( map_cpu1, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x07ff) AM_READWRITE(gaplus_videoram_r, gaplus_videoram_w) AM_BASE(&gaplus_videoram)	/* tilemap RAM (shared with CPU #2) */
+    AM_RANGE(0x0800, 0x1fff) AM_READWRITE(gaplus_spriteram_r, gaplus_spriteram_w) AM_BASE(&gaplus_spriteram)	/* shared RAM with CPU #2 & spriteram */ /* shared RAM with CPU #2 (includes sprite RAM) */
+    AM_RANGE(0x6000, 0x63ff) AM_READWRITE(gaplus_snd_sharedram_r, gaplus_snd_sharedram_w)	/* shared RAM with CPU #3 */
+    AM_RANGE(0x6820, 0x682f) AM_READWRITE(gaplus_customio_3_r, gaplus_customio_3_w) AM_BASE(&gaplus_customio_3)	/* custom I/O chip #3 interface */
+    AM_RANGE(0x6800, 0x6bff) AM_READWRITE(namcoio_r, namcoio_w)	/* custom I/O chips interface */
+	AM_RANGE(0x7000, 0x7fff) AM_WRITE(gaplus_irq_1_ctrl_w)					/* main CPU irq control */
+	AM_RANGE(0x7800, 0x7fff) AM_READ(watchdog_reset_r)	/* watchdog */
+	AM_RANGE(0x8000, 0x8fff) AM_WRITE(gaplus_sreset_w) 					/* reset CPU #2 & #3, enable sound */
+	AM_RANGE(0x9000, 0x9fff) AM_WRITE(gaplus_freset_w)	 					/* reset I/O chips */
+	AM_RANGE(0xa000, 0xa7ff) AM_WRITE(gaplus_starfield_control_w)				/* starfield control */
+    AM_RANGE(0xa000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* ROM */
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem_cpu1 )
-    { 0x0000, 0x07ff, gaplus_videoram_w, &gaplus_videoram },	/* tilemap RAM (shared with CPU #2) */
-	{ 0x0800, 0x1fff, gaplus_spriteram_w, &gaplus_spriteram },	/* shared RAM with CPU #2 (includes sprite RAM) */
-	{ 0x6000, 0x63ff, gaplus_snd_sharedram_w }, /* shared RAM with CPU #3 */
-	{ 0x6820, 0x682f, gaplus_customio_3_w, &gaplus_customio_3 },/* custom I/O chip #3 interface */
-	{ 0x6800, 0x6bff, namcoio_w },								/* custom I/O chips interface */
-	{ 0x7000, 0x7fff, gaplus_irq_1_ctrl_w },					/* main CPU irq control */
-	{ 0x8000, 0x8fff, gaplus_sreset_w }, 					/* reset CPU #2 & #3, enable sound */
-	{ 0x9000, 0x9fff, gaplus_freset_w },	 					/* reset I/O chips */
-	{ 0xa000, 0xa7ff, gaplus_starfield_control_w },				/* starfield control */
-	{ 0xa000, 0xffff, MWA_ROM },							/* ROM */
-MEMORY_END
-
-static MEMORY_READ_START( readmem_cpu2 )
-    { 0x0000, 0x07ff, gaplus_videoram_r },		/* tilemap RAM (shared with CPU #1) */
-	{ 0x0800, 0x1fff, gaplus_spriteram_r },		/* shared RAM with CPU #1 & spriteram */
-	{ 0xa000, 0xffff, MRA_ROM },				/* ROM */
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem_cpu2 )
-    { 0x0000, 0x07ff, gaplus_videoram_w },		/* tilemap RAM (shared with CPU #1) */
-	{ 0x0800, 0x1fff, gaplus_spriteram_w },		/* shared RAM with CPU #1 */
-/*	{ 0x500f, 0x500f, MWA_NOP },				 ??? written 256 times on startup */
-    { 0x6000, 0x6fff, gaplus_irq_2_ctrl_w },	/* IRQ 2 control */
-	{ 0xa000, 0xffff, MWA_ROM },				/* ROM */
-MEMORY_END
-
-static MEMORY_READ_START( readmem_cpu3 )
-    { 0x0000, 0x03ff, gaplus_snd_sharedram_r }, /* shared RAM with CPU #1 */
-	{ 0x2000, 0x3fff, watchdog_reset_r },		/* watchdog? */
-	{ 0xe000, 0xffff, MRA_ROM },				/* ROM */
-MEMORY_END
+static ADDRESS_MAP_START( map_cpu2, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x07ff) AM_READWRITE(gaplus_videoram_r, gaplus_videoram_w)	/* tilemap RAM (shared with CPU #1) */
+    AM_RANGE(0x0800, 0x1fff) AM_READWRITE(gaplus_spriteram_r, gaplus_spriteram_w)	/* shared RAM with CPU #1 & spriteram */ /* shared RAM with CPU #1 */
+/*	{ 0x500f, 0x500f, MWA8_NOP },				 ??? written 256 times on startup */
+    AM_RANGE(0x6000, 0x6fff) AM_WRITE(gaplus_irq_2_ctrl_w)	/* IRQ 2 control */
+    AM_RANGE(0xa000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* ROM */
+    AM_RANGE(0x2000, 0x5fff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 	/* CPU 3 (SOUND CPU) write addresses */
-static MEMORY_WRITE_START( writemem_cpu3 )
-    { 0x0000, 0x03ff, gaplus_snd_sharedram_w, &namco_soundregs },	/* shared RAM with the main CPU + sound registers */
-	{ 0x2000, 0x3fff, watchdog_reset_w },	/* watchdog? */
-	{ 0x4000, 0x7fff, gaplus_irq_3_ctrl_w },	/* interrupt enable/disable */
-	{ 0xe000, 0xffff, MWA_ROM },				/* ROM */
-MEMORY_END
+static ADDRESS_MAP_START( map_cpu3, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x03ff) AM_READWRITE(gaplus_snd_sharedram_r, gaplus_snd_sharedram_w) AM_BASE(&namco_soundregs)	/* shared RAM with CPU #1 */ /* shared RAM with the main CPU + sound registers */
+    AM_RANGE(0x2000, 0x3fff) AM_READWRITE(watchdog_reset_r, watchdog_reset_w)	/* watchdog? */
+	AM_RANGE(0x4000, 0x7fff) AM_WRITE(gaplus_irq_3_ctrl_w)	/* interrupt enable/disable */
+    AM_RANGE(0xe000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* ROM */
+ADDRESS_MAP_END
 
 
 
@@ -761,15 +741,15 @@ static MACHINE_DRIVER_START( gaplus )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6809,	24576000/16)	/* 1.536 MHz */
-	MDRV_CPU_MEMORY(readmem_cpu1,writemem_cpu1)
+	MDRV_CPU_PROGRAM_MAP(map_cpu1, 0)
 	MDRV_CPU_VBLANK_INT(gaplus_interrupt_1,1)
 
 	MDRV_CPU_ADD(M6809,	24576000/16)	/* 1.536 MHz */
-	MDRV_CPU_MEMORY(readmem_cpu2,writemem_cpu2)
+	MDRV_CPU_PROGRAM_MAP(map_cpu2, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_assert,1)
 
 	MDRV_CPU_ADD(M6809, 24576000/16)	/* 1.536 MHz */
-	MDRV_CPU_MEMORY(readmem_cpu3,writemem_cpu3)
+	MDRV_CPU_PROGRAM_MAP(map_cpu3, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_assert,1)
 
 	MDRV_FRAMES_PER_SECOND(60.606060)

@@ -31,10 +31,10 @@ void upd7759_port_w(int num, UINT8 data);
 void upd7759_start_w(int num, UINT8 data);
 int upd7759_busy_r(int num);
 void upd7759_reset(int which);
-WRITE_HANDLER( upd7759_0_reset_w );
-WRITE_HANDLER( upd7759_0_port_w );
-WRITE_HANDLER( upd7759_0_start_w );
-READ_HANDLER( upd7759_0_busy_r );
+WRITE8_HANDLER( upd7759_0_reset_w );
+WRITE8_HANDLER( upd7759_0_port_w );
+WRITE8_HANDLER( upd7759_0_start_w );
+READ8_HANDLER( upd7759_0_busy_r );
 
 #endif
 

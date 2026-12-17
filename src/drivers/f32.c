@@ -248,70 +248,49 @@ static WRITE32_HANDLER( royalpk2_nvram_w )
     Memory maps
 ***************************************************************************/
 
-static MEMORY_READ32_START( mosaicf2_readmem )
-	{ 0x00000000, 0x001fffff, MRA32_RAM },
-	{ 0x40000000, 0x4003ffff, MRA32_RAM },
-	{ 0x80000000, 0x80ffffff, MRA32_BANK2 },
-	{ 0xfff00000, 0xffffffff, MRA32_BANK1 },
-MEMORY_END
+static ADDRESS_MAP_START( mosaicf2_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x00000000, 0x001fffff) AM_READWRITE(MRA32_RAM, MWA32_RAM)
+	AM_RANGE(0x40000000, 0x4003ffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&f32_videoram)
+	AM_RANGE(0x80000000, 0x80ffffff) AM_READWRITE(MRA32_BANK2, MWA32_ROM)
+	AM_RANGE(0xfff00000, 0xffffffff) AM_READWRITE(MRA32_BANK1, MWA32_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE32_START( mosaicf2_writemem )
-	{ 0x00000000, 0x001fffff, MWA32_RAM },
-	{ 0x40000000, 0x4003ffff, MWA32_RAM, &f32_videoram },
-	{ 0x80000000, 0x80ffffff, MWA32_ROM },
-	{ 0xfff00000, 0xffffffff, MWA32_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( mosaicf2_portmap, ADDRESS_SPACE_IO, 32 )
+	AM_RANGE(0x4000, 0x4003) AM_READ(f32_oki_r)
+	AM_RANGE(0x4810, 0x4813) AM_READ(f32_ym_status_r)
+	AM_RANGE(0x5000, 0x5003) AM_READ(f32_p1_r)
+	AM_RANGE(0x5200, 0x5203) AM_READ(mosaicf2_system_p2_r)
+	AM_RANGE(0x5400, 0x5403) AM_READ(mosaicf2_eeprom_r)
+	AM_RANGE(0x6000, 0x6003) AM_WRITE(f32_oki_w)
+	AM_RANGE(0x6800, 0x6803) AM_WRITE(f32_ym_data_w)
+	AM_RANGE(0x6810, 0x6813) AM_WRITE(f32_ym_address_w)
+	AM_RANGE(0x7000, 0x7003) AM_WRITE(f32_eeprom_clk_w)
+	AM_RANGE(0x7200, 0x7203) AM_WRITE(f32_eeprom_cs_w)
+	AM_RANGE(0x7400, 0x7403) AM_WRITE(f32_eeprom_di_w)
+ADDRESS_MAP_END
 
-static PORT_READ32_START( mosaicf2_readport )
-	{ 0x4000, 0x4003, f32_oki_r },
-	{ 0x4810, 0x4813, f32_ym_status_r },
-	{ 0x5000, 0x5003, f32_p1_r },
-	{ 0x5200, 0x5203, mosaicf2_system_p2_r },
-	{ 0x5400, 0x5403, mosaicf2_eeprom_r },
-PORT_END
+static ADDRESS_MAP_START( royalpk2_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x00000000, 0x003fffff) AM_READWRITE(MRA32_RAM, MWA32_RAM)
+	AM_RANGE(0x40000000, 0x4003ffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&f32_videoram)
+	AM_RANGE(0x80000000, 0x807fffff) AM_READWRITE(MRA32_BANK2, MWA32_ROM)
+	AM_RANGE(0xfff00000, 0xffffffff) AM_READWRITE(MRA32_BANK1, MWA32_ROM)
+ADDRESS_MAP_END
 
-static PORT_WRITE32_START( mosaicf2_writeport )
-	{ 0x6000, 0x6003, f32_oki_w },
-	{ 0x6800, 0x6803, f32_ym_data_w },
-	{ 0x6810, 0x6813, f32_ym_address_w },
-	{ 0x7000, 0x7003, f32_eeprom_clk_w },
-	{ 0x7200, 0x7203, f32_eeprom_cs_w },
-	{ 0x7400, 0x7403, f32_eeprom_di_w },
-PORT_END
-
-static MEMORY_READ32_START( royalpk2_readmem )
-	{ 0x00000000, 0x003fffff, MRA32_RAM },
-	{ 0x40000000, 0x4003ffff, MRA32_RAM },
-	{ 0x80000000, 0x807fffff, MRA32_BANK2 },
-	{ 0xfff00000, 0xffffffff, MRA32_BANK1 },
-MEMORY_END
-
-static MEMORY_WRITE32_START( royalpk2_writemem )
-	{ 0x00000000, 0x003fffff, MWA32_RAM },
-	{ 0x40000000, 0x4003ffff, MWA32_RAM, &f32_videoram },
-	{ 0x80000000, 0x807fffff, MWA32_ROM },
-	{ 0xfff00000, 0xffffffff, MWA32_ROM },
-MEMORY_END
-
-static PORT_READ32_START( royalpk2_readport )
-	{ 0x4600, 0x4603, f32_oki_r },
-	{ 0x4800, 0x4803, f32_p1_r },
-	{ 0x4900, 0x4903, royalpk2_system_p2_r },
-	{ 0x4a00, 0x4a03, royalpk2_eeprom_r },
-	{ 0x4b00, 0x4b03, royalpk2_protection_response_r },
-	{ 0x6000, 0x61ff, royalpk2_nvram_r },
-PORT_END
-
-static PORT_WRITE32_START( royalpk2_writeport )
-	{ 0x6000, 0x61ff, royalpk2_nvram_w },
-	{ 0x6600, 0x6603, f32_oki_w },
-	{ 0x6800, 0x6803, f32_eeprom_clk_w },
-	{ 0x6900, 0x6903, f32_eeprom_cs_w },
-	{ 0x6a00, 0x6a03, f32_eeprom_di_w },
-	{ 0x6c00, 0x6c03, royalpk2_oki_bank_w },
-	{ 0x6d00, 0x6d03, royalpk2_protection_seed_w },
-	{ 0x7000, 0x7403, MWA32_NOP },	/* lamps */
-PORT_END
+static ADDRESS_MAP_START( royalpk2_portmap, ADDRESS_SPACE_IO, 32 )
+	AM_RANGE(0x4600, 0x4603) AM_READ(f32_oki_r)
+	AM_RANGE(0x4800, 0x4803) AM_READ(f32_p1_r)
+	AM_RANGE(0x4900, 0x4903) AM_READ(royalpk2_system_p2_r)
+	AM_RANGE(0x4a00, 0x4a03) AM_READ(royalpk2_eeprom_r)
+	AM_RANGE(0x4b00, 0x4b03) AM_READ(royalpk2_protection_response_r)
+	AM_RANGE(0x6000, 0x61ff) AM_READWRITE(royalpk2_nvram_r, royalpk2_nvram_w)
+	AM_RANGE(0x6600, 0x6603) AM_WRITE(f32_oki_w)
+	AM_RANGE(0x6800, 0x6803) AM_WRITE(f32_eeprom_clk_w)
+	AM_RANGE(0x6900, 0x6903) AM_WRITE(f32_eeprom_cs_w)
+	AM_RANGE(0x6a00, 0x6a03) AM_WRITE(f32_eeprom_di_w)
+	AM_RANGE(0x6c00, 0x6c03) AM_WRITE(royalpk2_oki_bank_w)
+	AM_RANGE(0x6d00, 0x6d03) AM_WRITE(royalpk2_protection_seed_w)
+	AM_RANGE(0x7000, 0x7403) AM_WRITE(MWA32_NOP)	/* lamps */
+ADDRESS_MAP_END
 
 
 /***************************************************************************
@@ -430,8 +409,8 @@ static struct OKIM6295interface royalpk2_okim6295_interface =
 
 static MACHINE_DRIVER_START( mosaicf2 )
 	MDRV_CPU_ADD_TAG("main", E132XN, 20000000*4)	/* 4x internal multiplier */
-	MDRV_CPU_MEMORY(mosaicf2_readmem,mosaicf2_writemem)
-	MDRV_CPU_PORTS(mosaicf2_readport,mosaicf2_writeport)
+	MDRV_CPU_PROGRAM_MAP(mosaicf2_map, 0)
+	MDRV_CPU_IO_MAP(mosaicf2_portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -457,8 +436,8 @@ MACHINE_DRIVER_END
 
 static MACHINE_DRIVER_START( royalpk2 )
 	MDRV_CPU_ADD_TAG("main", GMS30C2132, 50000000)	/* 50 MHz */
-	MDRV_CPU_MEMORY(royalpk2_readmem,royalpk2_writemem)
-	MDRV_CPU_PORTS(royalpk2_readport,royalpk2_writeport)
+	MDRV_CPU_PROGRAM_MAP(royalpk2_map, 0)
+	MDRV_CPU_IO_MAP(royalpk2_portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq1_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -531,8 +510,8 @@ ROM_END
 
 static DRIVER_INIT( mosaicf2 )
 {
-	cpu_setbank(1, memory_region(REGION_USER1));
-	cpu_setbank(2, memory_region(REGION_USER2));
+	memory_set_bankptr(1, memory_region(REGION_USER1));
+	memory_set_bankptr(2, memory_region(REGION_USER2));
 }
 
 static void royalpk2_postload(void)
@@ -546,8 +525,8 @@ static DRIVER_INIT( royalpk2 )
 	UINT8 *dst = memory_region(REGION_SOUND2);
 	int bank;
 
-	cpu_setbank(1, memory_region(REGION_USER1));
-	cpu_setbank(2, memory_region(REGION_USER2));
+	memory_set_bankptr(1, memory_region(REGION_USER1));
+	memory_set_bankptr(2, memory_region(REGION_USER2));
 
 	/* OKI space: 0x00000-0x1ffff fixed, 0x20000-0x3ffff = bank (0x20000 each) */
 	for (bank = 0; bank < 4; bank++)

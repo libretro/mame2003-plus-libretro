@@ -30,7 +30,7 @@ READ32_HANDLER( namco_spritepos32_r )
 	return (mSpritePos[offset]<<16)|mSpritePos[offset+1];
 }
 
-static INLINE data8_t
+INLINE data8_t
 nth_byte16( const data16_t *pSource, int which )
 {
 	data16_t data = pSource[which/2];
@@ -47,7 +47,7 @@ nth_byte16( const data16_t *pSource, int which )
 /* nth_word32 is a general-purpose utility function, which allows us to
  * read from 32-bit aligned memory as if it were an array of 16 bit words.
  */
-static INLINE data16_t
+INLINE data16_t
 nth_word32( const data32_t *pSource, int which )
 {
 	data32_t data = pSource[which/2];
@@ -64,7 +64,7 @@ nth_word32( const data32_t *pSource, int which )
 /* nth_byte32 is a general-purpose utility function, which allows us to
  * read from 32-bit aligned memory as if it were an array of bytes.
  */
-static INLINE data8_t
+INLINE data8_t
 nth_byte32( const data32_t *pSource, int which )
 {
 		data32_t data = pSource[which/4];
@@ -328,6 +328,10 @@ void namco_obj_init( int gfxbank, int palXOR, int (*codeToTile)( int code ) )
 	}
 	spriteram16 = auto_malloc(0x14200);
 	memset( mSpritePos,0x00,sizeof(mSpritePos) );
+
+	if( spriteram16 )
+		state_save_register_UINT16("namco_c355", 0, "spriteram", spriteram16, 0x14200 / 2);
+	state_save_register_UINT16("namco_c355", 0, "SpritePos", mSpritePos, 4);
 } /* namcosC355_init */
 
 static void
@@ -506,6 +510,11 @@ namco_roz_init( int gfxbank, int maskregion )
 
 			if( mRozTilemap[i] == NULL ) return 1; /* error */
 		}
+
+		state_save_register_UINT16("namco_roz", 0, "bank", rozbank16, 0x10 / 2);
+		state_save_register_UINT16("namco_roz", 0, "videoram", rozvideoram16, 0x20000 / 2);
+		state_save_register_UINT16("namco_roz", 0, "control", rozcontrol16, 0x20 / 2);
+		state_save_register_INT32("namco_roz", 0, "page", (INT32 *)mRozPage, 2);
 		return 0;
 	}
 	return -1;

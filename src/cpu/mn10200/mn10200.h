@@ -51,17 +51,6 @@ void mn10200_set_port_handlers(mn10200_port_read_func readfn, mn10200_port_write
 
 extern int mn10200_ICount;
 
-void mn10200_init(void);
-void mn10200_reset(void *param);
-void mn10200_exit(void);
-int mn10200_execute(int cycles);
-unsigned mn10200_get_context(void *dst);
-void mn10200_set_context(void *src);
-unsigned mn10200_get_reg(int regnum);
-void mn10200_set_reg(int regnum, unsigned val);
-void mn10200_set_irq_line(int irqline, int state);
-void mn10200_set_irq_callback(int (*callback)(int irqline));
-const char *mn10200_info(void *context, int regnum);
-unsigned mn10200_dasm(char *buffer, unsigned pc);
+void mn10200_get_info(UINT32 state, union cpuinfo *info);
 
 #endif

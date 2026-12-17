@@ -26,10 +26,10 @@ struct AY8910
 {
 	int Channel;
 	int SampleRate;
-	mem_read_handler PortAread;
-	mem_read_handler PortBread;
-	mem_write_handler PortAwrite;
-	mem_write_handler PortBwrite;
+	read8_handler PortAread;
+	read8_handler PortBread;
+	write8_handler PortAwrite;
+	write8_handler PortBwrite;
 	int register_latch;
 	unsigned char Regs[16];
 	int lastEnable;
@@ -68,6 +68,8 @@ struct AY8910
 static struct AY8910 AYPSG[MAX_8910];		/* array of PSG's */
 
 
+
+int AY8910_restoring;
 
 void _AYWriteReg(int n, int r, int v)
 {
@@ -129,7 +131,7 @@ void _AYWriteReg(int n, int r, int v)
 		    ((PSG->lastEnable & 0x40) != (PSG->Regs[AY_ENABLE] & 0x40)))
 		{
 			/* write out 0xff if port set to input */
-			if (PSG->PortAwrite)
+			if (PSG->PortAwrite && !AY8910_restoring)
 				(*PSG->PortAwrite)(0, (PSG->Regs[AY_ENABLE] & 0x40) ? PSG->Regs[AY_PORTA] : 0xff);
 		}
 
@@ -137,7 +139,7 @@ void _AYWriteReg(int n, int r, int v)
 		    ((PSG->lastEnable & 0x80) != (PSG->Regs[AY_ENABLE] & 0x80)))
 		{
 			/* write out 0xff if port set to input */
-			if (PSG->PortBwrite)
+			if (PSG->PortBwrite && !AY8910_restoring)
 				(*PSG->PortBwrite)(0, (PSG->Regs[AY_ENABLE] & 0x80) ? PSG->Regs[AY_PORTB] : 0xff);
 		}
 
@@ -217,7 +219,7 @@ void _AYWriteReg(int n, int r, int v)
 	case AY_PORTA:
 		if (PSG->Regs[AY_ENABLE] & 0x40)
 		{
-			if (PSG->PortAwrite)
+			if (PSG->PortAwrite && !AY8910_restoring)
 				(*PSG->PortAwrite)(0, PSG->Regs[AY_PORTA]);
 			else
 				log_cb(RETRO_LOG_DEBUG, LOGPRE "PC %04x: warning - write %02x to 8910 #%d Port A\n",activecpu_get_pc(),PSG->Regs[AY_PORTA],n);
@@ -230,7 +232,7 @@ void _AYWriteReg(int n, int r, int v)
 	case AY_PORTB:
 		if (PSG->Regs[AY_ENABLE] & 0x80)
 		{
-			if (PSG->PortBwrite)
+			if (PSG->PortBwrite && !AY8910_restoring)
 				(*PSG->PortBwrite)(0, PSG->Regs[AY_PORTB]);
 			else
 				log_cb(RETRO_LOG_DEBUG, LOGPRE "PC %04x: warning - write %02x to 8910 #%d Port B\n",activecpu_get_pc(),PSG->Regs[AY_PORTB],n);
@@ -318,11 +320,11 @@ int AY8910Read(int chip)
 
 
 /* AY8910 interface */
-READ_HANDLER( AY8910_read_port_0_r ) { return AY8910Read(0); }
-READ_HANDLER( AY8910_read_port_1_r ) { return AY8910Read(1); }
-READ_HANDLER( AY8910_read_port_2_r ) { return AY8910Read(2); }
-READ_HANDLER( AY8910_read_port_3_r ) { return AY8910Read(3); }
-READ_HANDLER( AY8910_read_port_4_r ) { return AY8910Read(4); }
+READ8_HANDLER( AY8910_read_port_0_r ) { return AY8910Read(0); }
+READ8_HANDLER( AY8910_read_port_1_r ) { return AY8910Read(1); }
+READ8_HANDLER( AY8910_read_port_2_r ) { return AY8910Read(2); }
+READ8_HANDLER( AY8910_read_port_3_r ) { return AY8910Read(3); }
+READ8_HANDLER( AY8910_read_port_4_r ) { return AY8910Read(4); }
 READ16_HANDLER( AY8910_read_port_0_lsb_r ) { return AY8910Read(0); }
 READ16_HANDLER( AY8910_read_port_1_lsb_r ) { return AY8910Read(1); }
 READ16_HANDLER( AY8910_read_port_2_lsb_r ) { return AY8910Read(2); }
@@ -334,11 +336,11 @@ READ16_HANDLER( AY8910_read_port_2_msb_r ) { return AY8910Read(2) << 8; }
 READ16_HANDLER( AY8910_read_port_3_msb_r ) { return AY8910Read(3) << 8; }
 READ16_HANDLER( AY8910_read_port_4_msb_r ) { return AY8910Read(4) << 8; }
 
-WRITE_HANDLER( AY8910_control_port_0_w ) { AY8910Write(0,0,data); }
-WRITE_HANDLER( AY8910_control_port_1_w ) { AY8910Write(1,0,data); }
-WRITE_HANDLER( AY8910_control_port_2_w ) { AY8910Write(2,0,data); }
-WRITE_HANDLER( AY8910_control_port_3_w ) { AY8910Write(3,0,data); }
-WRITE_HANDLER( AY8910_control_port_4_w ) { AY8910Write(4,0,data); }
+WRITE8_HANDLER( AY8910_control_port_0_w ) { AY8910Write(0,0,data); }
+WRITE8_HANDLER( AY8910_control_port_1_w ) { AY8910Write(1,0,data); }
+WRITE8_HANDLER( AY8910_control_port_2_w ) { AY8910Write(2,0,data); }
+WRITE8_HANDLER( AY8910_control_port_3_w ) { AY8910Write(3,0,data); }
+WRITE8_HANDLER( AY8910_control_port_4_w ) { AY8910Write(4,0,data); }
 WRITE16_HANDLER( AY8910_control_port_0_lsb_w ) { if (ACCESSING_LSB) AY8910Write(0,0,data & 0xff); }
 WRITE16_HANDLER( AY8910_control_port_1_lsb_w ) { if (ACCESSING_LSB) AY8910Write(1,0,data & 0xff); }
 WRITE16_HANDLER( AY8910_control_port_2_lsb_w ) { if (ACCESSING_LSB) AY8910Write(2,0,data & 0xff); }
@@ -350,11 +352,11 @@ WRITE16_HANDLER( AY8910_control_port_2_msb_w ) { if (ACCESSING_MSB) AY8910Write(
 WRITE16_HANDLER( AY8910_control_port_3_msb_w ) { if (ACCESSING_MSB) AY8910Write(3,0,data >> 8); }
 WRITE16_HANDLER( AY8910_control_port_4_msb_w ) { if (ACCESSING_MSB) AY8910Write(4,0,data >> 8); }
 
-WRITE_HANDLER( AY8910_write_port_0_w ) { AY8910Write(0,1,data); }
-WRITE_HANDLER( AY8910_write_port_1_w ) { AY8910Write(1,1,data); }
-WRITE_HANDLER( AY8910_write_port_2_w ) { AY8910Write(2,1,data); }
-WRITE_HANDLER( AY8910_write_port_3_w ) { AY8910Write(3,1,data); }
-WRITE_HANDLER( AY8910_write_port_4_w ) { AY8910Write(4,1,data); }
+WRITE8_HANDLER( AY8910_write_port_0_w ) { AY8910Write(0,1,data); }
+WRITE8_HANDLER( AY8910_write_port_1_w ) { AY8910Write(1,1,data); }
+WRITE8_HANDLER( AY8910_write_port_2_w ) { AY8910Write(2,1,data); }
+WRITE8_HANDLER( AY8910_write_port_3_w ) { AY8910Write(3,1,data); }
+WRITE8_HANDLER( AY8910_write_port_4_w ) { AY8910Write(4,1,data); }
 WRITE16_HANDLER( AY8910_write_port_0_lsb_w ) { if (ACCESSING_LSB) AY8910Write(0,1,data & 0xff); }
 WRITE16_HANDLER( AY8910_write_port_1_lsb_w ) { if (ACCESSING_LSB) AY8910Write(1,1,data & 0xff); }
 WRITE16_HANDLER( AY8910_write_port_2_lsb_w ) { if (ACCESSING_LSB) AY8910Write(2,1,data & 0xff); }
@@ -713,8 +715,8 @@ void AY8910_sh_reset(void)
 
 static int AY8910_init(const char *chip_name,int chip,
 		int clock,int volume,int sample_rate,
-		mem_read_handler portAread,mem_read_handler portBread,
-		mem_write_handler portAwrite,mem_write_handler portBwrite)
+		read8_handler portAread,read8_handler portBread,
+		write8_handler portAwrite,write8_handler portBwrite)
 {
 	int i;
 	struct AY8910 *PSG = &AYPSG[chip];

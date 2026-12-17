@@ -55,19 +55,19 @@
 
 #define ADDRESS_65816(A) ((A)&0x00ffffff)
 
-static INLINE uint g65816i_read_8_normal(uint address)
+INLINE uint g65816i_read_8_normal(uint address)
 {
 	address = ADDRESS_65816(address);
 	return g65816_read_8(address);
 }
 
-static INLINE uint g65816i_read_8_immediate(uint address)
+INLINE uint g65816i_read_8_immediate(uint address)
 {
 	address = ADDRESS_65816(address);
 	return g65816_read_8_immediate(address);
 }
 
-static INLINE uint g65816i_read_8_direct(uint address)
+INLINE uint g65816i_read_8_direct(uint address)
 {
 #if FLAG_SET_E
 	/* force address into zero page */
@@ -78,13 +78,21 @@ static INLINE uint g65816i_read_8_direct(uint address)
 	return g65816_read_8(address);
 }
 
-static INLINE void g65816i_write_8_normal(uint address, uint value)
+INLINE uint g65816i_read_8_vector(uint address)
+{
+	if (READ_VECTOR)
+		return READ_VECTOR(address);
+	else
+		return g65816i_read_8_normal(address);
+}
+
+INLINE void g65816i_write_8_normal(uint address, uint value)
 {
 	address = ADDRESS_65816(address);
 	g65816_write_8(address, MAKE_UINT_8(value));
 }
 
-static INLINE void g65816i_write_8_direct(uint address, uint value)
+INLINE void g65816i_write_8_direct(uint address, uint value)
 {
 #if FLAG_SET_E
 	/* force address into zero page */
@@ -95,51 +103,57 @@ static INLINE void g65816i_write_8_direct(uint address, uint value)
 	g65816_write_8(address, MAKE_UINT_8(value));
 }
 
-static INLINE uint g65816i_read_16_normal(uint address)
+INLINE uint g65816i_read_16_normal(uint address)
 {
 	return	 g65816i_read_8_normal(address) |
 			(g65816i_read_8_normal(address+1)<<8);
 }
 
-static INLINE uint g65816i_read_16_immediate(uint address)
+INLINE uint g65816i_read_16_immediate(uint address)
 {
 	return	 g65816i_read_8_immediate(address) |
 			(g65816i_read_8_immediate(address+1)<<8);
 }
 
-static INLINE uint g65816i_read_16_direct(uint address)
+INLINE uint g65816i_read_16_direct(uint address)
 {
 	return   g65816i_read_8_direct(address) |
 			(g65816i_read_8_direct(address+1)<<8);
 }
 
-static INLINE void g65816i_write_16_normal(uint address, uint value)
+INLINE uint g65816i_read_16_vector(uint address)
+{
+	return	 g65816i_read_8_vector(address) |
+			(g65816i_read_8_vector(address+1)<<8);
+}
+
+INLINE void g65816i_write_16_normal(uint address, uint value)
 {
 	g65816i_write_8_normal(address, value&0xff);
 	g65816i_write_8_normal(address+1, value>>8);
 }
 
-static INLINE void g65816i_write_16_direct(uint address, uint value)
+INLINE void g65816i_write_16_direct(uint address, uint value)
 {
 	g65816i_write_8_direct(address, value&0xff);
 	g65816i_write_8_direct(address+1, value>>8);
 }
 
-static INLINE uint g65816i_read_24_normal(uint address)
+INLINE uint g65816i_read_24_normal(uint address)
 {
 	return	 g65816i_read_8_normal(address)       |
 			(g65816i_read_8_normal(address+1)<<8) |
 			(g65816i_read_8_normal(address+2)<<16);
 }
 
-static INLINE uint g65816i_read_24_immediate(uint address)
+INLINE uint g65816i_read_24_immediate(uint address)
 {
 	return	 g65816i_read_8_immediate(address)       |
 			(g65816i_read_8_immediate(address+1)<<8) |
 			(g65816i_read_8_immediate(address+2)<<16);
 }
 
-static INLINE uint g65816i_read_24_direct(uint address)
+INLINE uint g65816i_read_24_direct(uint address)
 {
 	return	 g65816i_read_8_direct(address)         |
 			(g65816i_read_8_direct(address+1)<<8) |
@@ -152,7 +166,7 @@ static INLINE uint g65816i_read_24_direct(uint address)
 /* ================================= STACK ================================ */
 /* ======================================================================== */
 
-static INLINE void g65816i_push_8(uint value)
+INLINE void g65816i_push_8(uint value)
 {
 	g65816i_write_8_normal(REGISTER_S, value);
 #if FLAG_SET_E
@@ -162,7 +176,7 @@ static INLINE void g65816i_push_8(uint value)
 #endif
 }
 
-static INLINE uint g65816i_pull_8(void)
+INLINE uint g65816i_pull_8(void)
 {
 #if FLAG_SET_E
 	REGISTER_S = MAKE_UINT_8(REGISTER_S+1) | 0x100;
@@ -172,26 +186,26 @@ static INLINE uint g65816i_pull_8(void)
 	return g65816i_read_8_normal(REGISTER_S);
 }
 
-static INLINE void g65816i_push_16(uint value)
+INLINE void g65816i_push_16(uint value)
 {
 	g65816i_push_8(value>>8);
 	g65816i_push_8(value&0xff);
 }
 
-static INLINE uint g65816i_pull_16(void)
+INLINE uint g65816i_pull_16(void)
 {
 	uint res = g65816i_pull_8();
 	return res | (g65816i_pull_8() << 8);
 }
 
-static INLINE void g65816i_push_24(uint value)
+INLINE void g65816i_push_24(uint value)
 {
 	g65816i_push_8(value>>16);
 	g65816i_push_8((value>>8)&0xff);
 	g65816i_push_8(value&0xff);
 }
 
-static INLINE uint g65816i_pull_24(void)
+INLINE uint g65816i_pull_24(void)
 {
 	uint res = g65816i_pull_8();
 	res |= g65816i_pull_8() << 8;
@@ -203,20 +217,20 @@ static INLINE uint g65816i_pull_24(void)
 /* ============================ PROGRAM COUNTER =========================== */
 /* ======================================================================== */
 
-static INLINE void g65816i_jump_16(uint address)
+INLINE void g65816i_jump_16(uint address)
 {
 	REGISTER_PC = MAKE_UINT_16(address);
 	g65816i_jumping(REGISTER_PC);
 }
 
-static INLINE void g65816i_jump_24(uint address)
+INLINE void g65816i_jump_24(uint address)
 {
 	REGISTER_PB = address&0xff0000;
 	REGISTER_PC = MAKE_UINT_16(address);
 	g65816i_jumping(REGISTER_PC);
 }
 
-static INLINE void g65816i_branch_8(uint offset)
+INLINE void g65816i_branch_8(uint offset)
 {
 #if FLAG_SET_E
 	uint old_pc = REGISTER_PC;
@@ -229,7 +243,7 @@ static INLINE void g65816i_branch_8(uint offset)
 	g65816i_branching(REGISTER_PC);
 }
 
-static INLINE void g65816i_branch_16(uint offset)
+INLINE void g65816i_branch_16(uint offset)
 {
 	REGISTER_PC = MAKE_UINT_16(REGISTER_PC + offset);
 	g65816i_branching(REGISTER_PC);
@@ -241,7 +255,7 @@ static INLINE void g65816i_branch_16(uint offset)
 /* ======================================================================== */
 
 #if !FLAG_SET_E
-static INLINE void g65816i_set_flag_mx(uint value)
+INLINE void g65816i_set_flag_mx(uint value)
 {
 #if FLAG_SET_M
 	if(!(value & FLAGPOS_M))
@@ -275,7 +289,7 @@ static INLINE void g65816i_set_flag_mx(uint value)
 }
 #endif
 
-static INLINE void g65816i_set_flag_e(uint value)
+INLINE void g65816i_set_flag_e(uint value)
 {
 #if FLAG_SET_E
 	if(!value)
@@ -303,9 +317,9 @@ static INLINE void g65816i_set_flag_e(uint value)
 #endif
 }
 
-/*INLINE void g65816i_check_maskable_interrupt(void);*/
+/*INLINE void g65816i_check_maskable_interrupt(void); */
 
-static INLINE void g65816i_set_flag_i(uint value)
+INLINE void g65816i_set_flag_i(uint value)
 {
 	value &= FLAGPOS_I;
 	if(!FLAG_I || value)
@@ -314,14 +328,14 @@ static INLINE void g65816i_set_flag_i(uint value)
 		return;
 	}
 	FLAG_I = value;
-/*	g65816i_check_maskable_interrupt();*/
+/*	g65816i_check_maskable_interrupt(); */
 }
 
 
 
 
 /* Get the Processor Status Register */
-static INLINE uint g65816i_get_reg_p(void)
+INLINE uint g65816i_get_reg_p(void)
 {
 	return	(FLAG_N&0x80)		|
 			((FLAG_V>>1)&0x40)	|
@@ -333,7 +347,7 @@ static INLINE uint g65816i_get_reg_p(void)
 			((FLAG_C>>8)&1);
 }
 
-static INLINE void g65816i_set_reg_p(uint value)
+INLINE void g65816i_set_reg_p(uint value)
 {
 #if FLAG_SET_E
 	FLAG_N = value;
@@ -358,7 +372,7 @@ static INLINE void g65816i_set_reg_p(uint value)
 /* =============================== INTERRUPTS ============================= */
 /* ======================================================================== */
 
-static INLINE void g65816i_interrupt_hardware(uint vector)
+INLINE void g65816i_interrupt_hardware(uint vector)
 {
 #if FLAG_SET_E
 	CLK(7);
@@ -367,7 +381,7 @@ static INLINE void g65816i_interrupt_hardware(uint vector)
 	FLAG_D = DFLAG_CLEAR;
 	g65816i_set_flag_i(IFLAG_SET);
 	REGISTER_PB = 0;
-	g65816i_jump_16(g65816i_read_16_normal(vector));
+	g65816i_jump_16(g65816i_read_16_vector(vector));
 	if(INT_ACK) INT_ACK(0);
 #else
 	CLK(8);
@@ -377,12 +391,12 @@ static INLINE void g65816i_interrupt_hardware(uint vector)
 	FLAG_D = DFLAG_CLEAR;
 	g65816i_set_flag_i(IFLAG_SET);
 	REGISTER_PB = 0;
-	g65816i_jump_16(g65816i_read_16_normal(vector));
+	g65816i_jump_16(g65816i_read_16_vector(vector));
 	if(INT_ACK) INT_ACK(0);
 #endif
 }
 
-static INLINE void g65816i_interrupt_software(uint vector)
+INLINE void g65816i_interrupt_software(uint vector)
 {
 #if FLAG_SET_E
 	CLK(7);
@@ -404,7 +418,7 @@ static INLINE void g65816i_interrupt_software(uint vector)
 #endif
 }
 
-static INLINE void g65816i_interrupt_nmi(void)
+INLINE void g65816i_interrupt_nmi(void)
 {
 #if FLAG_SET_E
 	CLK(7);
@@ -425,7 +439,7 @@ static INLINE void g65816i_interrupt_nmi(void)
 }
 
 
-static INLINE void g65816i_check_maskable_interrupt(void)
+INLINE void g65816i_check_maskable_interrupt(void)
 {
 	if(!(CPU_STOPPED & STOP_LEVEL_STOP) && LINE_IRQ && !FLAG_I)
 	{
@@ -604,27 +618,27 @@ static INLINE void g65816i_check_maskable_interrupt(void)
 #define OPER_24_S()			read_24_S(EA_S())
 #define OPER_24_SIY()		read_24_SIY(EA_SIY())
 
-static INLINE uint EA_IMM8(void)  {REGISTER_PC += 1; return REGISTER_PB | MAKE_UINT_16(REGISTER_PC-1);}
-static INLINE uint EA_IMM16(void) {REGISTER_PC += 2; return REGISTER_PB | MAKE_UINT_16(REGISTER_PC-2);}
-static INLINE uint EA_IMM24(void) {REGISTER_PC += 3; return REGISTER_PB | MAKE_UINT_16(REGISTER_PC-3);}
-static INLINE uint EA_D(void)     {if(MAKE_UINT_8(REGISTER_D)) CLK(1); return MAKE_UINT_16(REGISTER_D + OPER_8_IMM());}
-static INLINE uint EA_A(void)     {return REGISTER_DB | OPER_16_IMM();}
-static INLINE uint EA_AL(void)    {return OPER_24_IMM();}
-static INLINE uint EA_DX(void)    {return MAKE_UINT_16(REGISTER_D + OPER_8_IMM() + REGISTER_X);}
-static INLINE uint EA_DY(void)    {return MAKE_UINT_16(REGISTER_D + OPER_8_IMM() + REGISTER_Y);}
-static INLINE uint EA_AX(void)    {uint tmp = EA_A(); if((tmp^(tmp+REGISTER_X))&0xff00) CLK(1); return tmp + REGISTER_X;}
-static INLINE uint EA_ALX(void)   {return EA_AL() + REGISTER_X;}
-static INLINE uint EA_AY(void)    {uint tmp = EA_A(); if((tmp^(tmp+REGISTER_X))&0xff00) CLK(1); return tmp + REGISTER_Y;}
-static INLINE uint EA_DI(void)    {return REGISTER_DB | OPER_16_D();}
-static INLINE uint EA_DLI(void)   {return OPER_24_D();}
-static INLINE uint EA_AI(void)    {return read_16_A(OPER_16_IMM());}
-static INLINE uint EA_ALI(void)   {return OPER_24_A();}
-static INLINE uint EA_DXI(void)   {return REGISTER_DB | OPER_16_DX();}
-static INLINE uint EA_DIY(void)   {uint tmp = REGISTER_DB | OPER_16_D(); if((tmp^(tmp+REGISTER_X))&0xff00) CLK(1); return tmp + REGISTER_Y;}
-static INLINE uint EA_DLIY(void)  {return OPER_24_D() + REGISTER_Y;}
-static INLINE uint EA_AXI(void)   {return read_16_AXI(MAKE_UINT_16(OPER_16_IMM() + REGISTER_X));}
-static INLINE uint EA_S(void)     {return MAKE_UINT_16(REGISTER_S + OPER_8_IMM());}
-static INLINE uint EA_SIY(void)   {return EA_S() + REGISTER_DB + REGISTER_Y;}
+INLINE uint EA_IMM8(void)  {REGISTER_PC += 1; return REGISTER_PB | MAKE_UINT_16(REGISTER_PC-1);}
+INLINE uint EA_IMM16(void) {REGISTER_PC += 2; return REGISTER_PB | MAKE_UINT_16(REGISTER_PC-2);}
+INLINE uint EA_IMM24(void) {REGISTER_PC += 3; return REGISTER_PB | MAKE_UINT_16(REGISTER_PC-3);}
+INLINE uint EA_D(void)     {if(MAKE_UINT_8(REGISTER_D)) CLK(1); return MAKE_UINT_16(REGISTER_D + OPER_8_IMM());}
+INLINE uint EA_A(void)     {return REGISTER_DB | OPER_16_IMM();}
+INLINE uint EA_AL(void)    {return OPER_24_IMM();}
+INLINE uint EA_DX(void)    {return MAKE_UINT_16(REGISTER_D + OPER_8_IMM() + REGISTER_X);}
+INLINE uint EA_DY(void)    {return MAKE_UINT_16(REGISTER_D + OPER_8_IMM() + REGISTER_Y);}
+INLINE uint EA_AX(void)    {uint tmp = EA_A(); if((tmp^(tmp+REGISTER_X))&0xff00) CLK(1); return tmp + REGISTER_X;}
+INLINE uint EA_ALX(void)   {return EA_AL() + REGISTER_X;}
+INLINE uint EA_AY(void)    {uint tmp = EA_A(); if((tmp^(tmp+REGISTER_X))&0xff00) CLK(1); return tmp + REGISTER_Y;}
+INLINE uint EA_DI(void)    {return REGISTER_DB | OPER_16_D();}
+INLINE uint EA_DLI(void)   {return OPER_24_D();}
+INLINE uint EA_AI(void)    {return read_16_A(OPER_16_IMM());}
+INLINE uint EA_ALI(void)   {return OPER_24_A();}
+INLINE uint EA_DXI(void)   {return REGISTER_DB | OPER_16_DX();}
+INLINE uint EA_DIY(void)   {uint tmp = REGISTER_DB | OPER_16_D(); if((tmp^(tmp+REGISTER_X))&0xff00) CLK(1); return tmp + REGISTER_Y;}
+INLINE uint EA_DLIY(void)  {return OPER_24_D() + REGISTER_Y;}
+INLINE uint EA_AXI(void)   {return read_16_AXI(MAKE_UINT_16(OPER_16_IMM() + REGISTER_X));}
+INLINE uint EA_S(void)     {return MAKE_UINT_16(REGISTER_S + OPER_8_IMM());}
+INLINE uint EA_SIY(void)   {return MAKE_UINT_16(read_16_SIY(REGISTER_S + OPER_8_IMM()) + REGISTER_Y) | REGISTER_DB;}
 
 
 
@@ -2117,7 +2131,7 @@ TABLE_FUNCTION(void, set_line, (int line, int state))
 					CPU_STOPPED &= ~STOP_LEVEL_WAI;
 				return;
 			}
-/*			g65816i_interrupt_hardware(VECTOR_IRQ);*/
+/*			g65816i_interrupt_hardware(VECTOR_IRQ); */
 			return;
 		case G65816_LINE_NMI:
 			if(state == CLEAR_LINE)
@@ -2166,9 +2180,6 @@ TABLE_FUNCTION(uint, get_reg, (int regnum))
 		case G65816_NMI_STATE: return LINE_NMI;
 		case G65816_IRQ_STATE: return LINE_IRQ;
 		case REG_PREVIOUSPC: return REGISTER_PPC;
-		default:
-			if(regnum <= REG_SP_CONTENTS)
-				return read_16_NORM(REGISTER_S + 2 * (REG_SP_CONTENTS - regnum));
 	}
 	return 0;
 }
@@ -2198,13 +2209,33 @@ TABLE_FUNCTION(void, set_reg, (int regnum, uint val))
 		case G65816_X: REGISTER_X = MAKE_UINT_16(val); break;
 		case G65816_Y: REGISTER_Y = MAKE_UINT_16(val); break;
 #endif
+		case G65816_DB: REGISTER_DB = MAKE_UINT_8(val); break;
+		case G65816_PB: REGISTER_PB = MAKE_UINT_8(val); break;
 		case G65816_NMI_STATE: FTABLE_SET_LINE(G65816_LINE_NMI, val == 0 ? CLEAR_LINE : ASSERT_LINE); break;
 		case G65816_IRQ_STATE: FTABLE_SET_LINE(G65816_LINE_IRQ, val == 0 ? CLEAR_LINE : ASSERT_LINE); break;
-		default:
-			if(regnum <= REG_SP_CONTENTS)
-				write_16_NORM(REGISTER_S + 2 * (REG_SP_CONTENTS - regnum), val);
 	 }
 }
+
+
+
+INLINE int g65816i_correct_mode(void)
+{
+#if EXECUTION_MODE == EXECUTION_MODE_E
+	return (FLAG_E == EFLAG_SET);
+#elif EXECUTION_MODE == EXECUTION_MODE_M0X0
+	return (FLAG_E == EFLAG_CLEAR) && (FLAG_M == MFLAG_CLEAR) && (FLAG_X == XFLAG_CLEAR);
+#elif EXECUTION_MODE == EXECUTION_MODE_M0X1
+	return (FLAG_E == EFLAG_CLEAR) && (FLAG_M == MFLAG_CLEAR) && (FLAG_X == XFLAG_SET);
+#elif EXECUTION_MODE == EXECUTION_MODE_M1X0
+	return (FLAG_E == EFLAG_CLEAR) && (FLAG_M == MFLAG_SET) && (FLAG_X == XFLAG_CLEAR);
+#elif EXECUTION_MODE == EXECUTION_MODE_M1X1
+	return (FLAG_E == EFLAG_CLEAR) && (FLAG_M == MFLAG_SET) && (FLAG_X == XFLAG_SET);
+#else
+#error Invalid EXECUTION_MODE
+#endif
+}
+
+
 
 TABLE_FUNCTION(int, execute, (int clocks))
 {
@@ -2213,17 +2244,18 @@ TABLE_FUNCTION(int, execute, (int clocks))
 		CLOCKS = clocks;
 		do
 		{
-			REGISTER_PPC = REGISTER_PC;
-			G65816_CALL_DEBUGGER;
-			REGISTER_PC++;
-			REGISTER_IR = read_8_IMM(REGISTER_PB | REGISTER_PPC);
-			FTABLE_OPCODES[REGISTER_IR]();
 			/* Note that I'm doing a per-instruction interrupt
 			 * check until this core is working well enough
 			 * to start trying fancy stuff.
 			 */
 			g65816i_check_maskable_interrupt();
-		} while(CLOCKS > 0);
+
+			REGISTER_PPC = REGISTER_PC;
+			G65816_CALL_DEBUGGER;
+			REGISTER_PC++;
+			REGISTER_IR = read_8_IMM(REGISTER_PB | REGISTER_PPC);
+			FTABLE_OPCODES[REGISTER_IR]();
+		} while((CLOCKS > 0) && g65816i_correct_mode());
 		return clocks - CLOCKS;
 	}
 	return clocks;

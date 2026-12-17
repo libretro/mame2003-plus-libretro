@@ -19,6 +19,7 @@
 #include <math.h>
 
 #include "driver.h"
+#include "state.h"
 #include "msm5205.h"
 
 /*
@@ -172,6 +173,14 @@ int MSM5205_sh_start (const struct MachineSound *msound)
                                 Machine->sample_rate,i,
 		                        MSM5205_update);
 		voice->timer = timer_alloc(MSM5205_vclk_callback);
+
+		state_save_register_int("msm5205", i, "data",      &voice->data);
+		state_save_register_int("msm5205", i, "vclk",      &voice->vclk);
+		state_save_register_int("msm5205", i, "reset",     &voice->reset);
+		state_save_register_int("msm5205", i, "prescaler", &voice->prescaler);
+		state_save_register_int("msm5205", i, "bitwidth",  &voice->bitwidth);
+		state_save_register_int("msm5205", i, "signal",    &voice->signal);
+		state_save_register_int("msm5205", i, "step",      &voice->step);
 	}
 	/* initialize */
 	MSM5205_sh_reset();

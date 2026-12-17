@@ -1,4 +1,5 @@
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 #define get_gfx_pointer(gfxelement,c,line) (gfxelement->gfxdata + (c*gfxelement->height+line) * gfxelement->line_modulo)
@@ -19,8 +20,8 @@
 #define SUB_COMPLETE 0x20
 
 /*#define TRY_PDRAWGFX 1*/
-WRITE_HANDLER( namcos1_main_update_w );
-WRITE_HANDLER( namcos1_sub_update_w );
+WRITE8_HANDLER( namcos1_main_update_w );
+WRITE8_HANDLER( namcos1_sub_update_w );
 
 struct playfield
 {
@@ -110,7 +111,7 @@ static void namcos1_set_flipscreen(int flip)
 	tilemap_set_flip(ALL_TILEMAPS,flipscreen ? TILEMAP_FLIPX|TILEMAP_FLIPY : 0);
 }
 
-static WRITE_HANDLER( namcos1_playfield_control_w )
+static WRITE8_HANDLER( namcos1_playfield_control_w )
 {
 	namcos1_playfield_control[offset] = data;
 	/* 0-15 : scrolling */
@@ -138,12 +139,12 @@ static WRITE_HANDLER( namcos1_playfield_control_w )
 	}
 }
 
-READ_HANDLER( namcos1_videoram_r )
+READ8_HANDLER( namcos1_videoram_r )
 {
 	return namcos1_videoram[offset];
 }
 
-WRITE_HANDLER( namcos1_videoram_w )
+WRITE8_HANDLER( namcos1_videoram_w )
 {
 	if (namcos1_videoram[offset] != data)
 	{
@@ -164,12 +165,12 @@ WRITE_HANDLER( namcos1_videoram_w )
 	}
 }
 
-READ_HANDLER( namcos1_paletteram_r )
+READ8_HANDLER( namcos1_paletteram_r )
 {
 	return namcos1_paletteram[offset];
 }
 
-WRITE_HANDLER( namcos1_paletteram_w )
+WRITE8_HANDLER( namcos1_paletteram_w )
 {
 	namcos1_paletteram[offset] = data;
 	if ((offset&0x1fff) < 0x1800)
@@ -225,7 +226,7 @@ static void namcos1_palette_refresh(int start,int offset,int num)
 7    sprite offset y
 8-15 unknown
 */
-static WRITE_HANDLER( namcos1_displaycontrol_w )
+static WRITE8_HANDLER( namcos1_displaycontrol_w )
 {
 	unsigned char *disp_reg = &namcos1_controlram[0xff0];
 	int newflip;
@@ -277,7 +278,7 @@ static WRITE_HANDLER( namcos1_displaycontrol_w )
 #endif
 }
 
-WRITE_HANDLER( namcos1_videocontrol_w )
+WRITE8_HANDLER( namcos1_videocontrol_w )
 {
 	int olddata = olddata = namcos1_controlram[offset];
 	namcos1_controlram[offset] = data;
@@ -302,7 +303,7 @@ WRITE_HANDLER( namcos1_videocontrol_w )
 }
 
 /* tilemap callback */
-static INLINE void background_get_info(int tile_index,int info_color,data8_t *info_vram)
+INLINE void background_get_info(int tile_index,int info_color,data8_t *info_vram)
 {
 	int code;
 
@@ -312,7 +313,7 @@ static INLINE void background_get_info(int tile_index,int info_color,data8_t *in
 	tile_info.mask_data = &mpMaskData[code<<3];
 }
 
-static INLINE void foreground_get_info(int tile_index,int info_color,data8_t *info_vram)
+INLINE void foreground_get_info(int tile_index,int info_color,data8_t *info_vram)
 {
 	int code;
 
@@ -565,6 +566,35 @@ static void namcos1_draw_screen(struct mame_bitmap *bitmap, const struct rectang
 }
 
 
+static INT32 sp_swapped;
+
+static void namcos1_video_presave(void)
+{
+	sp_swapped = (sp_updatebuffer == namcos1_videoram + 0x8800);
+}
+
+static void namcos1_video_postload(void)
+{
+	int i;
+
+	for (i = 0; i < 0x10; i++)
+		namcos1_displaycontrol_w(i, namcos1_controlram[0xff0 + i]);
+	for (i = 0; i < 0x100; i++)
+		namcos1_playfield_control_w(i, namcos1_playfield_control[i]);
+	for (i = 0; i <= MAX_SPRITES; i++)
+		sprite_palette_state[i] = 1;
+	for (i = 0; i < MAX_PLAYFIELDS; i++)
+	{
+		tilemap_palette_state[i] = 1;
+		tilemap_mark_all_tiles_dirty(tilemap[i]);
+	}
+	if (update_status & USE_SP_BUFFER)
+	{
+		sp_updatebuffer = namcos1_videoram + (sp_swapped ? 0x8800 : 0x8000);
+		sp_backbuffer = namcos1_videoram + (sp_swapped ? 0x8000 : 0x8800);
+	}
+}
+
 VIDEO_START( namcos1 )
 {
 	int i;
@@ -656,15 +686,15 @@ VIDEO_START( namcos1 )
 	{
 		if (!(update_status & UPDATE_SUBLEAD))
 		{
-			install_mem_write_handler(0, 0xf600, 0xf600, namcos1_main_update_w);
+			memory_install_write8_handler(0, ADDRESS_SPACE_PROGRAM, 0xf600, 0xf600, 0, 0, namcos1_main_update_w);
 			if (!(update_status & UPDATE_TIED) && update_status & USE_SP_BUFFER)
-				install_mem_write_handler(1, 0xf600, 0xf600, namcos1_sub_update_w);
+				memory_install_write8_handler(1, ADDRESS_SPACE_PROGRAM, 0xf600, 0xf600, 0, 0, namcos1_sub_update_w);
 		}
 		else
 		{
-			install_mem_write_handler(1, 0xf600, 0xf600, namcos1_main_update_w);
+			memory_install_write8_handler(1, ADDRESS_SPACE_PROGRAM, 0xf600, 0xf600, 0, 0, namcos1_main_update_w);
 			if (!(update_status & UPDATE_TIED) && update_status & USE_SP_BUFFER)
-				install_mem_write_handler(0, 0xf600, 0xf600, namcos1_sub_update_w);
+				memory_install_write8_handler(0, ADDRESS_SPACE_PROGRAM, 0xf600, 0xf600, 0, 0, namcos1_sub_update_w);
 		}
 	}
 
@@ -680,10 +710,18 @@ VIDEO_START( namcos1 )
 	for (i=0; i<8; i++) priority_xlat[i] = ~( ( 1 << (i+1) ) - 1 );
 #endif
 
+	state_save_register_UINT8("namcos1vid", 0, "videoram", namcos1_videoram, 0x9000);
+	state_save_register_UINT8("namcos1vid", 0, "playfield_control", namcos1_playfield_control, 0x100);
+	state_save_register_INT32("namcos1vid", 0, "update_status", &update_status, 1);
+	state_save_register_INT32("namcos1vid", 0, "idle_counter", &idle_counter, 1);
+	state_save_register_INT32("namcos1vid", 0, "sp_swapped", &sp_swapped, 1);
+	state_save_register_func_presave(namcos1_video_presave);
+	state_save_register_func_postload(namcos1_video_postload);
+
 	return 0;
 }
 
-WRITE_HANDLER( namcos1_main_update_w )
+WRITE8_HANDLER( namcos1_main_update_w )
 {
 	idle_counter = 0;
 
@@ -696,7 +734,7 @@ WRITE_HANDLER( namcos1_main_update_w )
 	namcos1_draw_screen(Machine->scrbitmap, &Machine->visible_area);
 }
 
-WRITE_HANDLER( namcos1_sub_update_w )
+WRITE8_HANDLER( namcos1_sub_update_w )
 {
 	if (update_status & SUB_COMPLETE) return;
 	update_status |= SUB_COMPLETE;

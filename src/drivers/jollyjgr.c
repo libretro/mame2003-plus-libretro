@@ -106,13 +106,13 @@ static UINT8 nmi_enable = 0, jullyjgr_flip_screen_x = 0, jullyjgr_flip_screen_y 
 static UINT8 *jollyjgr_bitmap;
 static UINT8 *bulletram;
 
-static WRITE_HANDLER( jollyjgr_videoram_w )
+static WRITE8_HANDLER( jollyjgr_videoram_w )
 {
 	videoram[offset] = data;
 	tilemap_mark_tile_dirty(bg_tilemap,offset);
 }
 
-static WRITE_HANDLER( jollyjgr_attrram_w )
+static WRITE8_HANDLER( jollyjgr_attrram_w )
 {
 	if(offset & 1)
 	{
@@ -130,7 +130,7 @@ static WRITE_HANDLER( jollyjgr_attrram_w )
 	colorram[offset] = data;
 }
 
-static WRITE_HANDLER( jollyjgr_misc_w )
+static WRITE8_HANDLER( jollyjgr_misc_w )
 {
 	/* they could be swapped, because it always set "data & 3" */
 	jullyjgr_flip_screen_x = data & 1;
@@ -147,72 +147,48 @@ static WRITE_HANDLER( jollyjgr_misc_w )
 	nmi_enable = data & 0x80;
 }
 
-static WRITE_HANDLER( jollyjgr_coin_lookout_w )
+static WRITE8_HANDLER( jollyjgr_coin_lookout_w )
 {
 	coin_lockout_global_w(data & 1);
 
 	/* bits 4, 5, 6 and 7 are used too */
 }
 
-static MEMORY_READ_START( jollyjgr_readmem )
-    { 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0x8ff8, 0x8ff8, input_port_0_r },
-	{ 0x8ff9, 0x8ff9, input_port_1_r },
-	{ 0x8ffa, 0x8ffa, input_port_2_r },
-	{ 0x8fff, 0x8fff, input_port_3_r },
-	{ 0x9000, 0x93ff, MRA_RAM },
-	{ 0x9800, 0x983f, MRA_RAM },
-	{ 0x9840, 0x987f, MRA_RAM },
-	{ 0x9880, 0x9bff, MRA_RAM },
-	{ 0xa000, 0xffff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( jollyjgr_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+    AM_RANGE(0x8000, 0x87ff) AM_RAM
+    AM_RANGE(0x8ff8, 0x8ff8) AM_READWRITE(input_port_0_r, AY8910_control_port_0_w)
+	AM_RANGE(0x8ff9, 0x8ff9) AM_READ(input_port_1_r)
+    AM_RANGE(0x8ffa, 0x8ffa) AM_READWRITE(input_port_2_r, AY8910_write_port_0_w)
+	AM_RANGE(0x8ffc, 0x8ffc) AM_WRITE(jollyjgr_misc_w)
+	AM_RANGE(0x8ffd, 0x8ffd) AM_WRITE(jollyjgr_coin_lookout_w)
+	AM_RANGE(0x8fff, 0x8fff) AM_READ(input_port_3_r)
+    AM_RANGE(0x9000, 0x93ff) AM_READWRITE(MRA8_RAM, jollyjgr_videoram_w) AM_BASE(&videoram)
+    AM_RANGE(0x9800, 0x983f) AM_READWRITE(MRA8_RAM, jollyjgr_attrram_w) AM_BASE(&colorram)
+    AM_RANGE(0x9840, 0x987f) AM_RAM AM_BASE(&spriteram)
+    AM_RANGE(0x9880, 0x9bff) AM_RAM
+    AM_RANGE(0xa000, 0xffff) AM_RAM AM_BASE(&jollyjgr_bitmap)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( jollyjgr_writemem )
-    { 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-	{ 0x8ff8, 0x8ff8, AY8910_control_port_0_w },
-	{ 0x8ffa, 0x8ffa, AY8910_write_port_0_w },
-	{ 0x8ffc, 0x8ffc, jollyjgr_misc_w },
-	{ 0x8ffd, 0x8ffd, jollyjgr_coin_lookout_w },
-	{ 0x9000, 0x93ff, jollyjgr_videoram_w, &videoram },
-	{ 0x9800, 0x983f, jollyjgr_attrram_w, &colorram },
-	{ 0x9840, 0x987f, MWA_RAM, &spriteram },
-	{ 0x9880, 0x9bff, MWA_RAM },
-	{ 0xa000, 0xffff, MWA_RAM, &jollyjgr_bitmap },
-MEMORY_END
-
-static MEMORY_READ_START( fspider_readmem )
-    { 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0x8ff8, 0x8ff8, input_port_0_r },
-	{ 0x8ff9, 0x8ff9, input_port_1_r },
-	{ 0x8ffa, 0x8ffa, input_port_2_r },
-	{ 0x8fff, 0x8fff, input_port_3_r },
-	{ 0x9000, 0x93ff, MRA_RAM },
-	{ 0x9800, 0x983f, MRA_RAM },
-	{ 0x9840, 0x987f, MRA_RAM },
-	{ 0x9880, 0x989f, MRA_RAM }, /* ? */
-	{ 0x98a0, 0x98af, MRA_RAM },
-	{ 0x98b0, 0x9bff, MRA_RAM }, /* ? */
-	{ 0xa000, 0xffff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( fspider_writemem )
-    { 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-	{ 0x8ff8, 0x8ff8, AY8910_control_port_0_w },
-	{ 0x8ffa, 0x8ffa, AY8910_write_port_0_w },
-	{ 0x8ffc, 0x8ffc, jollyjgr_misc_w },
-	{ 0x8ffd, 0x8ffd, jollyjgr_coin_lookout_w },
-	{ 0x9000, 0x93ff, jollyjgr_videoram_w, &videoram },
-	{ 0x9800, 0x983f, jollyjgr_attrram_w, &colorram },
-	{ 0x9840, 0x987f, MWA_RAM, &spriteram },
-	{ 0x9880, 0x989f, MWA_RAM }, /* ? */
-	{ 0x98a0, 0x98af, MWA_RAM, &bulletram },
-	{ 0x98b0, 0x9bff, MWA_RAM }, /* ? */
-	{ 0xa000, 0xffff, MWA_RAM, &jollyjgr_bitmap },
-MEMORY_END
+static ADDRESS_MAP_START( fspider_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+    AM_RANGE(0x8000, 0x87ff) AM_RAM
+    AM_RANGE(0x8ff8, 0x8ff8) AM_READWRITE(input_port_0_r, AY8910_control_port_0_w)
+	AM_RANGE(0x8ff9, 0x8ff9) AM_READ(input_port_1_r)
+    AM_RANGE(0x8ffa, 0x8ffa) AM_READWRITE(input_port_2_r, AY8910_write_port_0_w)
+	AM_RANGE(0x8ffc, 0x8ffc) AM_WRITE(jollyjgr_misc_w)
+	AM_RANGE(0x8ffd, 0x8ffd) AM_WRITE(jollyjgr_coin_lookout_w)
+	AM_RANGE(0x8fff, 0x8fff) AM_READ(input_port_3_r)
+    AM_RANGE(0x9000, 0x93ff) AM_READWRITE(MRA8_RAM, jollyjgr_videoram_w) AM_BASE(&videoram)
+    AM_RANGE(0x9800, 0x983f) AM_READWRITE(MRA8_RAM, jollyjgr_attrram_w) AM_BASE(&colorram)
+    AM_RANGE(0x9840, 0x987f) AM_RAM AM_BASE(&spriteram)
+    AM_RANGE(0x9880, 0x989f) AM_RAM	/* ? */
+    AM_RANGE(0x98a0, 0x98af) AM_RAM AM_BASE(&bulletram)
+    AM_RANGE(0x98b0, 0x9bff) AM_RAM	/* ? */
+    AM_RANGE(0xa000, 0xffff) AM_RAM AM_BASE(&jollyjgr_bitmap)
+    AM_RANGE(0x8ffb, 0x8ffb) AM_WRITE(MWA8_RAM)
+    AM_RANGE(0x8ffe, 0x8fff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( jollyjgr )
@@ -629,7 +605,7 @@ static struct GfxDecodeInfo jollyjgr_gfxdecodeinfo[] =
 static INTERRUPT_GEN( jollyjgr_interrupt )
 {
 	if(nmi_enable)
-		cpu_set_irq_line(0, IRQ_LINE_NMI, PULSE_LINE);
+		cpunum_set_input_line(0, INPUT_LINE_NMI, PULSE_LINE);
 }
 
 static struct AY8910interface ay8910_interface =
@@ -645,7 +621,7 @@ static struct AY8910interface ay8910_interface =
 
 static MACHINE_DRIVER_START( jollyjgr )
 	MDRV_CPU_ADD(Z80, 3579545)		 /* 3,579545 MHz */
-	MDRV_CPU_MEMORY(jollyjgr_readmem,jollyjgr_writemem)
+	MDRV_CPU_PROGRAM_MAP(jollyjgr_map, 0)
 	MDRV_CPU_VBLANK_INT(jollyjgr_interrupt,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -669,7 +645,7 @@ MACHINE_DRIVER_END
 
 static MACHINE_DRIVER_START( fspider )
 	MDRV_CPU_ADD(Z80, 3579545)		 /* 3,579545 MHz */
-	MDRV_CPU_MEMORY(fspider_readmem,fspider_writemem)
+	MDRV_CPU_PROGRAM_MAP(fspider_map, 0)
 	MDRV_CPU_VBLANK_INT(jollyjgr_interrupt,1)
 
 	MDRV_FRAMES_PER_SECOND(60)

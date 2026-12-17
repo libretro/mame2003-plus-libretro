@@ -7,6 +7,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 
@@ -93,6 +94,11 @@ PALETTE_INIT( gunsmoke )
 
 
 
+static void gunsmoke_video_postload(void)
+{
+	memset (bgmap, 0xff, sizeof (bgmap));
+}
+
 VIDEO_START( gunsmoke )
 {
 	if ((bgbitmap = auto_bitmap_alloc(9*32,9*32)) == 0)
@@ -103,24 +109,25 @@ VIDEO_START( gunsmoke )
 
 	memset (bgmap, 0xff, sizeof (bgmap));
 
+	memory_configure_bank(1, 0, 4, memory_region(REGION_CPU1) + 0x10000, 0x4000);
+	state_save_register_int("gunsmoke_vid", 0, "chon", &chon);
+	state_save_register_int("gunsmoke_vid", 0, "objon", &objon);
+	state_save_register_int("gunsmoke_vid", 0, "bgon", &bgon);
+	state_save_register_int("gunsmoke_vid", 0, "sprite3bank", &sprite3bank);
+	state_save_register_func_postload(gunsmoke_video_postload);
 	return 0;
 }
 
 
 
-WRITE_HANDLER( gunsmoke_c804_w )
+WRITE8_HANDLER( gunsmoke_c804_w )
 {
-	int bankaddress;
-	unsigned char *RAM = memory_region(REGION_CPU1);
-
-
 	/* bits 0 and 1 are for coin counters */
 	coin_counter_w(1,data & 1);
 	coin_counter_w(0,data & 2);
 
 	/* bits 2 and 3 select the ROM bank */
-	bankaddress = 0x10000 + (data & 0x0c) * 0x1000;
-	cpu_setbank(1,&RAM[bankaddress]);
+	memory_set_bank(1, (data & 0x0c) >> 2);
 
 	/* bit 5 resets the sound CPU? - we ignore it */
 
@@ -133,7 +140,7 @@ WRITE_HANDLER( gunsmoke_c804_w )
 
 
 
-WRITE_HANDLER( gunsmoke_d806_w )
+WRITE8_HANDLER( gunsmoke_d806_w )
 {
 	/* bits 0-2 select the sprite 3 bank */
 	sprite3bank = data & 0x07;

@@ -58,7 +58,7 @@ void segae_drawscanline(int line, int chips, int blank);
 
 /* the 4 bitplane bytes of a tile line, in VRAM order: read byte by byte,
    so that the bit layout is the same on big endian hosts */
-static INLINE UINT32 segae_tile_line(const UINT8 *p)
+INLINE UINT32 segae_tile_line(const UINT8 *p)
 {
 	return p[0] | (p[1] << 8) | (p[2] << 16) | ((UINT32)p[3] << 24);
 }
@@ -302,7 +302,7 @@ unsigned char segae_vdp_ctrl_r ( UINT8 chip )
 	temp |= (vintpending << 7);
 	temp |= (hintpending << 6);
 
-	cpu_set_irq_line(0, 0, CLEAR_LINE);
+	cpunum_set_input_line(0, 0, CLEAR_LINE);
 
 	hintpending = vintpending = 0;
 

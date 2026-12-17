@@ -68,13 +68,13 @@ static void unimpl(void)
 	PUSH(GET_ST());
 	RESET_ST();
 	PC = RLONG(0xfffffc20);
-	change_pc29lew(TOBYTE(PC));
+	change_pc(TOBYTE(PC));
   	COUNT_UNKNOWN_CYCLES(16);
 
 	/* extra check to prevent bad things */
 	if (PC == 0 || opcode_table[cpu_readop16(TOBYTE(PC)) >> 4] == unimpl)
 	{
-		cpu_set_halt_line(cpu_getactivecpu(),ASSERT_LINE);
+		cpunum_set_input_line(cpu_getactivecpu(), INPUT_LINE_HALT, ASSERT_LINE);
 #ifdef MAME_DEBUG
 		debug_key_pressed = 1;
 #endif
@@ -1382,7 +1382,7 @@ static void move1_aa (void) { MOVE_AA(1); }
 	PUSH(PC);													\
 	PC = R##REG(R##DSTREG);										\
 	CORRECT_ODD_PC("CALL");										\
-	change_pc29lew(TOBYTE(PC));										\
+	change_pc(TOBYTE(PC));										\
 	COUNT_CYCLES(3);											\
 }
 static void call_a (void) { CALL(A); }
@@ -1400,7 +1400,7 @@ static void calla(void)
 	PUSH(PC+0x20);
 	PC = PARAM_LONG_NO_INC();
 	CORRECT_ODD_PC("CALLA");
-	change_pc29lew(TOBYTE(PC));
+	change_pc(TOBYTE(PC));
 	COUNT_CYCLES(4);
 }
 
@@ -1507,7 +1507,7 @@ static void emu(void)
 	*rd = PC;													\
 	PC = temppc;												\
 	CORRECT_ODD_PC("EXGPC");									\
-	change_pc29lew(TOBYTE(PC));										\
+	change_pc(TOBYTE(PC));										\
 	COUNT_CYCLES(2);											\
 }
 static void exgpc_a (void) { EXGPC(A); }
@@ -1547,7 +1547,7 @@ static void getst_b (void) { GETST(B); }
 		{														\
 			PC = PARAM_LONG_NO_INC();							\
 			CORRECT_ODD_PC("J_XX_8");							\
-			change_pc29lew(TOBYTE(PC));								\
+			change_pc(TOBYTE(PC));								\
 			COUNT_CYCLES(3);									\
 		}											            \
 		else													\
@@ -1793,7 +1793,7 @@ static void j_NN_x(void)
 {																\
 	PC = R##REG(R##DSTREG);										\
 	CORRECT_ODD_PC("JUMP");										\
-	change_pc29lew(TOBYTE(PC));										\
+	change_pc(TOBYTE(PC));										\
 	COUNT_CYCLES(2);											\
 }
 static void jump_a (void) { JUMP(A); }
@@ -1824,7 +1824,7 @@ static void reti(void)
 	INT32 st = POP();
 	PC = POP();
 	CORRECT_ODD_PC("RETI");
-	change_pc29lew(TOBYTE(PC));
+	change_pc(TOBYTE(PC));
 	SET_ST(st);
 	COUNT_CYCLES(11);
 }
@@ -1834,7 +1834,7 @@ static void rets(void)
 	UINT32 offs;
 	PC = POP();
 	CORRECT_ODD_PC("RETS");
-	change_pc29lew(TOBYTE(PC));
+	change_pc(TOBYTE(PC));
 	offs = PARAM_N;
 	if (offs)
 	{
@@ -1862,7 +1862,7 @@ static void trap(void)
 	RESET_ST();
 	PC = RLONG(0xffffffe0-(t<<5));
 	CORRECT_ODD_PC("TRAP");
-	change_pc29lew(TOBYTE(PC));
+	change_pc(TOBYTE(PC));
 	COUNT_CYCLES(16);
 }
 

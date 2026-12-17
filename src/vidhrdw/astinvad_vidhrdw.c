@@ -5,6 +5,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 static int spaceint_color;
@@ -18,7 +19,7 @@ void astinvad_set_flash(int data)
 }
 
 
-WRITE_HANDLER( spaceint_color_w )
+WRITE8_HANDLER( spaceint_color_w )
 {
 	spaceint_color = data & 15;
 }
@@ -77,7 +78,7 @@ static void astinvad_refresh(int offset)
 }
 
 
-WRITE_HANDLER( spaceint_videoram_w )
+WRITE8_HANDLER( spaceint_videoram_w )
 {
 	videoram[offset] = data;
 	colorram[offset] = spaceint_color;
@@ -86,7 +87,7 @@ WRITE_HANDLER( spaceint_videoram_w )
 }
 
 
-WRITE_HANDLER( astinvad_videoram_w )
+WRITE8_HANDLER( astinvad_videoram_w )
 {
 	videoram[offset] = data;
 
@@ -94,9 +95,19 @@ WRITE_HANDLER( astinvad_videoram_w )
 }
 
 
+void astinvad_sound_register_state(void);
+
+static void astinvad_register_state(void)
+{
+	state_save_register_int("astinvad", 0, "spaceint_color", &spaceint_color);
+	state_save_register_int("astinvad", 0, "flash", &astinvad_flash);
+	astinvad_sound_register_state();
+}
+
 VIDEO_START( astinvad )
 {
 	astinvad_adjust = 0x80;
+	astinvad_register_state();
 
 	return video_start_generic_bitmapped();
 }
@@ -105,6 +116,7 @@ VIDEO_START( astinvad )
 VIDEO_START( spcking2 )
 {
 	astinvad_adjust = 0;
+	astinvad_register_state();
 
 	return video_start_generic_bitmapped();
 }
@@ -120,6 +132,8 @@ VIDEO_START( spaceint )
 	}
 
 	memset(colorram, 0, 0x2000);
+	state_save_register_UINT8("astinvad", 0, "colorram", colorram, 0x2000);
+	astinvad_register_state();
 
 	return video_start_generic_bitmapped();
 }

@@ -482,7 +482,7 @@ VIDEO_START( spi )
 
 *****************************************************************************/
 
-static INLINE UINT32 spi_alpha_blend(UINT32 d, UINT32 s)
+INLINE UINT32 spi_alpha_blend(UINT32 d, UINT32 s)
 {
 	/* level 0x7f, as MAME */
 	return ((((s & 0x0000ff) * 0x7f + (d & 0x0000ff) * 0x81) >> 8)) |
@@ -490,7 +490,7 @@ static INLINE UINT32 spi_alpha_blend(UINT32 d, UINT32 s)
 			((((s & 0xff0000) * 0x7f + (d & 0xff0000) * 0x81) >> 8) & 0xff0000);
 }
 
-static INLINE void blend_pixel(UINT32 *dest, int pen)
+INLINE void blend_pixel(UINT32 *dest, int pen)
 {
 	if (alpha_table[pen])
 		*dest = spi_alpha_blend(*dest, spi_pens[pen]);

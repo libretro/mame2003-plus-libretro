@@ -3456,6 +3456,8 @@ int segaic16_road_init(int which, int type, int colorbase1, int colorbase2, int 
 		default:
 			mame_done();
 	}
+
+	state_save_register_UINT8("segaic16_road", which, "control", &info->control, 1);
 	return 0;
 }
 

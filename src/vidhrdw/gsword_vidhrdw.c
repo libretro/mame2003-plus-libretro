@@ -6,6 +6,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 size_t gsword_spritexy_size;
@@ -108,7 +109,7 @@ PALETTE_INIT( gsword )
 		COLOR(1,i) = 0x80 + (BITSWAP8( color_prom[i], 7,6,5,4, 0,1,2,3) & 0xf);
 }
 
-WRITE_HANDLER( gsword_videoram_w )
+WRITE8_HANDLER( gsword_videoram_w )
 {
 	if (videoram[offset] != data)
 	{
@@ -117,7 +118,7 @@ WRITE_HANDLER( gsword_videoram_w )
 	}
 }
 
-WRITE_HANDLER( gsword_charbank_w )
+WRITE8_HANDLER( gsword_charbank_w )
 {
 	if (charbank != data)
 	{
@@ -126,7 +127,7 @@ WRITE_HANDLER( gsword_charbank_w )
 	}
 }
 
-WRITE_HANDLER( gsword_videoctrl_w )
+WRITE8_HANDLER( gsword_videoctrl_w )
 {
 	if (data & 0x8f)
 	{
@@ -154,9 +155,17 @@ WRITE_HANDLER( gsword_videoctrl_w )
 	/* other bits unused */
 }
 
-WRITE_HANDLER( gsword_scroll_w )
+static int gsword_scrolly;
+
+WRITE8_HANDLER( gsword_scroll_w )
 {
+	gsword_scrolly = data;
 	tilemap_set_scrolly(bg_tilemap, 0, data);
+}
+
+static void gsword_video_postload(void)
+{
+	tilemap_set_scrolly(bg_tilemap, 0, gsword_scrolly);
 }
 
 static void get_bg_tile_info(int tile_index)
@@ -168,6 +177,8 @@ static void get_bg_tile_info(int tile_index)
 	SET_TILE_INFO(0, code, color, flags)
 }
 
+void gsword_driver_register_state(void);
+
 VIDEO_START( gsword )
 {
 	bg_tilemap = tilemap_create(get_bg_tile_info, tilemap_scan_rows, 
@@ -175,6 +186,13 @@ VIDEO_START( gsword )
 
 	if ( !bg_tilemap )
 		return 1;
+
+	state_save_register_int("gsword", 0, "charbank", &charbank);
+	state_save_register_int("gsword", 0, "charpalbank", &charpalbank);
+	state_save_register_int("gsword", 0, "flipscreen", &flipscreen);
+	state_save_register_int("gsword", 0, "scrolly", &gsword_scrolly);
+	state_save_register_func_postload(gsword_video_postload);
+	gsword_driver_register_state();
 
 	return 0;
 }

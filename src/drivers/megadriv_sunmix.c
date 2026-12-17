@@ -39,54 +39,45 @@ static READ16_HANDLER( sbubsm_400002_r )
 	return 0x0f00;
 }
 
-static MEMORY_READ16_START( topshoot_readmem )
-	{ 0x000000, 0x1fffff, MRA16_ROM },					/* Cartridge Program Rom */
-	{ 0x200042, 0x200043, input_port_0_word_r },		/* shared RAM: the MCU puts the inputs here */
-	{ 0x200044, 0x200045, input_port_1_word_r },
-	{ 0x200046, 0x200047, input_port_2_word_r },
-	{ 0x200048, 0x200049, input_port_3_word_r },
-	{ 0x200050, 0x200051, topshoot_200051_r },
-	{ 0x200000, 0x2023ff, MRA16_RAM },
-	{ 0xa10000, 0xa1001f, genesis_68000_io_r },			/* Genesis Input */
-	{ 0xa11000, 0xa11203, genesis_ctrl_r },
-	{ 0xa00000, 0xa0ffff, genesis_68k_to_z80_r },
-	{ 0xc00000, 0xc0001f, segavdp_r },					/* VDP Access */
-	{ 0xe00000, 0xe1ffff, MRA16_BANK3 },
-	{ 0xfe0000, 0xfeffff, MRA16_BANK4 },
-	{ 0xff0000, 0xffffff, MRA16_RAM },					/* Main Ram */
-MEMORY_END
-
-static MEMORY_READ16_START( sbubsm_readmem )
-	{ 0x000000, 0x1fffff, MRA16_ROM },					/* Cartridge Program Rom */
-	{ 0x200042, 0x200043, input_port_0_word_r },		/* shared RAM: the MCU puts the inputs here */
-	{ 0x200044, 0x200045, input_port_1_word_r },
-	{ 0x200046, 0x200047, input_port_2_word_r },
-	{ 0x200048, 0x200049, input_port_3_word_r },
-	{ 0x200050, 0x200051, topshoot_200051_r },
-	{ 0x20007e, 0x20007f, input_port_4_word_r },
-	{ 0x200000, 0x2023ff, MRA16_RAM },
-	{ 0x400000, 0x400001, sbubsm_400000_r },
-	{ 0x400002, 0x400003, sbubsm_400002_r },
-	{ 0xa10000, 0xa1001f, genesis_68000_io_r },			/* Genesis Input */
-	{ 0xa11000, 0xa11203, genesis_ctrl_r },
-	{ 0xa00000, 0xa0ffff, genesis_68k_to_z80_r },
-	{ 0xc00000, 0xc0001f, segavdp_r },					/* VDP Access */
-	{ 0xe00000, 0xe1ffff, MRA16_BANK3 },
-	{ 0xfe0000, 0xfeffff, MRA16_BANK4 },
-	{ 0xff0000, 0xffffff, MRA16_RAM },					/* Main Ram */
-MEMORY_END
-
-static MEMORY_WRITE16_START( topshoot_writemem )
-	{ 0x000000, 0x1fffff, MWA16_ROM },					/* Cartridge Program Rom */
-	{ 0x200000, 0x2023ff, MWA16_RAM },					/* tested */
-	{ 0xa10000, 0xa1001f, genesis_68000_io_w, &genesis_io_ram },	/* Genesis Input */
-	{ 0xa11000, 0xa11203, genesis_ctrl_w },
-	{ 0xa00000, 0xa0ffff, genesis_68k_to_z80_w },
-	{ 0xc00000, 0xc0000f, segavdp_w },					/* VDP Access */
-	{ 0xc00010, 0xc00017, sn76489_w },					/* SN76489 Access */
-	{ 0xfe0000, 0xfeffff, MWA16_BANK4 },
-	{ 0xff0000, 0xffffff, MWA16_RAM, &genesis_68k_ram },	/* Main Ram */
-MEMORY_END
+static ADDRESS_MAP_START( topshoot_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x1fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* Cartridge Program Rom */
+	AM_RANGE(0x200042, 0x200043) AM_READ(input_port_0_word_r)		/* shared RAM: the MCU puts the inputs here */
+	AM_RANGE(0x200044, 0x200045) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x200046, 0x200047) AM_READ(input_port_2_word_r)
+	AM_RANGE(0x200048, 0x200049) AM_READ(input_port_3_word_r)
+	AM_RANGE(0x200050, 0x200051) AM_READ(topshoot_200051_r)
+	AM_RANGE(0x200000, 0x2023ff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* tested */
+	AM_RANGE(0xa10000, 0xa1001f) AM_READWRITE(genesis_68000_io_r, genesis_68000_io_w) AM_BASE(&genesis_io_ram)	/* Genesis Input */
+	AM_RANGE(0xa11000, 0xa11203) AM_READWRITE(genesis_ctrl_r, genesis_ctrl_w)
+	AM_RANGE(0xa00000, 0xa0ffff) AM_READWRITE(genesis_68k_to_z80_r, genesis_68k_to_z80_w)
+	AM_RANGE(0xc00000, 0xc0001f) AM_READ(segavdp_r)					/* VDP Access */
+	AM_RANGE(0xc00000, 0xc0000f) AM_WRITE(segavdp_w)					/* VDP Access */
+	AM_RANGE(0xc00010, 0xc00017) AM_WRITE(sn76489_w)					/* SN76489 Access */
+	AM_RANGE(0xe00000, 0xe1ffff) AM_READ(MRA16_BANK3)
+	AM_RANGE(0xfe0000, 0xfeffff) AM_READWRITE(MRA16_BANK4, MWA16_BANK4)
+	AM_RANGE(0xff0000, 0xffffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&genesis_68k_ram)	/* Main Ram */
+ADDRESS_MAP_END
+static ADDRESS_MAP_START( sbubsm_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x1fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* Cartridge Program Rom */
+	AM_RANGE(0x200042, 0x200043) AM_READ(input_port_0_word_r)		/* shared RAM: the MCU puts the inputs here */
+	AM_RANGE(0x200044, 0x200045) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x200046, 0x200047) AM_READ(input_port_2_word_r)
+	AM_RANGE(0x200048, 0x200049) AM_READ(input_port_3_word_r)
+	AM_RANGE(0x200050, 0x200051) AM_READ(topshoot_200051_r)
+	AM_RANGE(0x20007e, 0x20007f) AM_READ(input_port_4_word_r)
+	AM_RANGE(0x200000, 0x2023ff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* tested */
+	AM_RANGE(0x400000, 0x400001) AM_READ(sbubsm_400000_r)
+	AM_RANGE(0x400002, 0x400003) AM_READ(sbubsm_400002_r)
+	AM_RANGE(0xa10000, 0xa1001f) AM_READWRITE(genesis_68000_io_r, genesis_68000_io_w) AM_BASE(&genesis_io_ram)	/* Genesis Input */
+	AM_RANGE(0xa11000, 0xa11203) AM_READWRITE(genesis_ctrl_r, genesis_ctrl_w)
+	AM_RANGE(0xa00000, 0xa0ffff) AM_READWRITE(genesis_68k_to_z80_r, genesis_68k_to_z80_w)
+	AM_RANGE(0xc00000, 0xc0001f) AM_READ(segavdp_r)					/* VDP Access */
+	AM_RANGE(0xc00000, 0xc0000f) AM_WRITE(segavdp_w)					/* VDP Access */
+	AM_RANGE(0xc00010, 0xc00017) AM_WRITE(sn76489_w)					/* SN76489 Access */
+	AM_RANGE(0xe00000, 0xe1ffff) AM_READ(MRA16_BANK3)
+	AM_RANGE(0xfe0000, 0xfeffff) AM_READWRITE(MRA16_BANK4, MWA16_BANK4)
+	AM_RANGE(0xff0000, 0xffffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&genesis_68k_ram)	/* Main Ram */
+ADDRESS_MAP_END
 
 
 /******************************************************************************
@@ -160,7 +151,7 @@ INPUT_PORTS_END
 static MACHINE_DRIVER_START( topshoot )
 	MDRV_IMPORT_FROM( genesis )
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(topshoot_readmem, topshoot_writemem)
+	MDRV_CPU_PROGRAM_MAP(topshoot_map, 0)
 
 	MDRV_VISIBLE_AREA(0, 319, 0, 223)
 MACHINE_DRIVER_END
@@ -168,7 +159,7 @@ MACHINE_DRIVER_END
 static MACHINE_DRIVER_START( sbubsm )
 	MDRV_IMPORT_FROM( genesis )
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(sbubsm_readmem, topshoot_writemem)
+	MDRV_CPU_PROGRAM_MAP(sbubsm_map, 0)
 
 	MDRV_VISIBLE_AREA(0, 319, 0, 223)
 MACHINE_DRIVER_END
@@ -202,8 +193,8 @@ ROM_END
 
 static DRIVER_INIT( topshoot )
 {
-	cpu_setbank(3, memory_region(REGION_CPU1));
-	cpu_setbank(4, &genesis_68k_ram[0]);
+	memory_set_bankptr(3, memory_region(REGION_CPU1));
+	memory_set_bankptr(4, &genesis_68k_ram[0]);
 
 }
 

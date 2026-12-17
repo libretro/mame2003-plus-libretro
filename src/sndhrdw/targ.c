@@ -12,6 +12,7 @@
 */
 
 #include "driver.h"
+#include "state.h"
 #include "exidy.h"
 
 static int tone_channel;
@@ -67,6 +68,11 @@ void targ_tone_generator(int data)
 	}
 }
 
+static void targ_postload(void)
+{
+	targ_tone_generator(sound_a_freq);
+}
+
 int targ_sh_start(const struct MachineSound *msound)
 {
 	tone_channel = mixer_allocate_channel(50);
@@ -77,6 +83,14 @@ int targ_sh_start(const struct MachineSound *msound)
 	sound_a_freq = 0x00;
 	mixer_set_volume(tone_channel,0);
 	mixer_play_sample(tone_channel,(signed char*)waveform1,32,1000,1);
+
+	state_save_register_UINT8("targ", 0, "sh_ctrl0", &targ_sh_ctrl0, 1);
+	state_save_register_UINT8("targ", 0, "sh_ctrl1", &targ_sh_ctrl1, 1);
+	state_save_register_UINT8("targ", 0, "tone_active", &tone_active, 1);
+	state_save_register_int("targ", 0, "sound_a_freq", &sound_a_freq);
+	state_save_register_UINT8("targ", 0, "tone_pointer", &tone_pointer, 1);
+	state_save_register_UINT8("targ", 0, "tone_offset", &tone_offset, 1);
+	state_save_register_func_postload(targ_postload);
 	return 0;
 }
 
@@ -85,7 +99,7 @@ void targ_sh_stop(void)
     mixer_stop_sample(tone_channel);
 }
 
-WRITE_HANDLER( targ_sh_w )
+WRITE8_HANDLER( targ_sh_w )
 {
 	int maxfreq;
 

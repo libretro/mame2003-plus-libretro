@@ -158,6 +158,7 @@ Video sync   6 F   Video sync                 Post   6 F   Post
 /* Compiler Directives*/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "cpu/m6809/m6809.h"
 
@@ -941,7 +942,7 @@ COMMAND_MODE:
 
 
 /* draws Ben Bero Beh's color backdrop(verification required)*/
-static WRITE_HANDLER( bgtile_w )
+static WRITE8_HANDLER( bgtile_w )
 {
 	int yskip, xskip, ecx;
 	WORD *edi;
@@ -966,7 +967,7 @@ static WRITE_HANDLER( bgtile_w )
 }
 
 
-static READ_HANDLER( blitter_status_r )
+static READ8_HANDLER( blitter_status_r )
 {
 	if (game_id==GAME_HALLEYS && activecpu_get_pc()==0x8017) return(0x55); /* HACK: trick SRAM test on startup*/
 
@@ -974,7 +975,7 @@ static READ_HANDLER( blitter_status_r )
 }
 
 
-static READ_HANDLER( blitter_r )
+static READ8_HANDLER( blitter_r )
 {
 	int i = offset & 0xf;
 
@@ -990,7 +991,7 @@ static void blitter_reset(int param)
 }
 
 
-static WRITE_HANDLER( blitter_w )
+static WRITE8_HANDLER( blitter_w )
 {
 	int i = offset & 0xf;
 
@@ -1003,7 +1004,7 @@ static WRITE_HANDLER( blitter_w )
 		if (i==0 || (i==4 && !data))
 		{
 			blitter_busy = 0;
-			if (firq_level) cpu_set_irq_line(0, M6809_FIRQ_LINE, ASSERT_LINE); /* make up delayed FIRQ's*/
+			if (firq_level) cpunum_set_input_line(0, M6809_FIRQ_LINE, ASSERT_LINE); /* make up delayed FIRQ's*/
 		}
 		else
 		{
@@ -1014,7 +1015,7 @@ static WRITE_HANDLER( blitter_w )
 }
 
 
-static READ_HANDLER( collision_id_r )
+static READ8_HANDLER( collision_id_r )
 {
 /*
 	Collision detection abstract:
@@ -1145,7 +1146,7 @@ static void halleys_decode_rgb(DWORD *r, DWORD *g, DWORD *b, int addr, int data)
 	*b = prom_6330[0x40 + (bit0|bit1|bit2|bit3|bit4)];
 }
 
-static WRITE_HANDLER( halleys_paletteram_IIRRGGBB_w )
+static WRITE8_HANDLER( halleys_paletteram_IIRRGGBB_w )
 {
 	DWORD d, r, g, b, i, j;
 	DWORD *pal_ptr = internal_palette;
@@ -1528,9 +1529,9 @@ static VIDEO_UPDATE( benberob )
 
 #if HALLEYS_DEBUG
 
-static READ_HANDLER( zero_r ) { return(0); }
+static READ8_HANDLER( zero_r ) { return(0); }
 
-static READ_HANDLER( debug_r ) { return(io_ram[offset]); }
+static READ8_HANDLER( debug_r ) { return(io_ram[offset]); }
 
 #endif
 
@@ -1538,9 +1539,10 @@ static READ_HANDLER( debug_r ) { return(io_ram[offset]); }
 /****************************************************************************/
 /* Interrupt and Hardware Handlers*/
 
+static int halleys_latch_delay = 0;
+
 static INTERRUPT_GEN( halleys_interrupt )
 {
-	static int latch_delay = 0;
 	BYTE latch_data;
 
 	switch (cpu_getiloops())
@@ -1559,15 +1561,15 @@ static INTERRUPT_GEN( halleys_interrupt )
 
 				Current implementation is quite safe although not 100% foul-proof.
 			*/
-			if (latch_delay) latch_delay--; else
+			if (halleys_latch_delay) halleys_latch_delay--; else
 			if (ffcount)
 			{
 				ffcount--;
 				latch_data = sound_fifo[fftail];
 				fftail = (fftail + 1) & (MAX_SOUNDS - 1);
-				latch_delay = (latch_data) ? 0 : 4;
+				halleys_latch_delay = (latch_data) ? 0 : 4;
 				soundlatch_w(0, latch_data);
-				cpu_set_nmi_line(1, PULSE_LINE);
+				cpunum_set_input_line(1, INPUT_LINE_NMI, PULSE_LINE);
 			}
 
 			/* clear collision list of this frame unconditionally*/
@@ -1576,76 +1578,77 @@ static INTERRUPT_GEN( halleys_interrupt )
 
 		/* In Halley's Comet, NMI is used exclusively to handle coin input*/
 		case 1:
-			cpu_set_nmi_line(0, PULSE_LINE);
+			cpunum_set_input_line(0, INPUT_LINE_NMI, PULSE_LINE);
 		break;
 
 		/* FIRQ drives gameplay; we need both types of NMI each frame.*/
 		case 2:
-			mVectorType = 1; cpu_set_irq_line(0, M6809_FIRQ_LINE, ASSERT_LINE);
+			mVectorType = 1; cpunum_set_input_line(0, M6809_FIRQ_LINE, ASSERT_LINE);
 		break;
 
 		case 3:
-			mVectorType = 0; cpu_set_irq_line(0, M6809_FIRQ_LINE, ASSERT_LINE);
+			mVectorType = 0; cpunum_set_input_line(0, M6809_FIRQ_LINE, ASSERT_LINE);
 		break;
 	}
 }
 
 
+static int benberob_latch_delay = 0;
+
 static INTERRUPT_GEN( benberob_interrupt )
 {
-	static int latch_delay = 0;
 	BYTE latch_data;
 
 	switch (cpu_getiloops())
 	{
 		case 0:
-			if (latch_delay) latch_delay--; else
+			if (benberob_latch_delay) benberob_latch_delay--; else
 			if (ffcount)
 			{
 				ffcount--;
 				latch_data = sound_fifo[fftail];
 				fftail = (fftail + 1) & (MAX_SOUNDS - 1);
-				latch_delay = (latch_data) ? 0 : 4;
+				benberob_latch_delay = (latch_data) ? 0 : 4;
 				soundlatch_w(0, latch_data);
-				cpu_set_nmi_line(1, PULSE_LINE);
+				cpunum_set_input_line(1, INPUT_LINE_NMI, PULSE_LINE);
 			}
 		break;
 
 		case 1:
-			cpu_set_nmi_line(0, PULSE_LINE);
+			cpunum_set_input_line(0, INPUT_LINE_NMI, PULSE_LINE);
 		break;
 
 		case 2:
 		case 3:
 			/* FIRQ must not happen when the blitter is being updated or it'll cause serious screen artifacts*/
-			if (!blitter_busy) cpu_set_irq_line(0, M6809_FIRQ_LINE, ASSERT_LINE); else firq_level++;
+			if (!blitter_busy) cpunum_set_input_line(0, M6809_FIRQ_LINE, ASSERT_LINE); else firq_level++;
 		break;
 	}
 }
 
 
-static READ_HANDLER( vector_r )
+static READ8_HANDLER( vector_r )
 {
 	return(cpu1_base[0xffe0 + (offset^(mVectorType<<4))]);
 }
 
 
-static WRITE_HANDLER( firq_ack_w )
+static WRITE8_HANDLER( firq_ack_w )
 {
 	io_ram[0x9c] = data;
 
 	if (firq_level) firq_level--;
-	cpu_set_irq_line(0, M6809_FIRQ_LINE, CLEAR_LINE);
+	cpunum_set_input_line(0, M6809_FIRQ_LINE, CLEAR_LINE);
 }
 
 
-static WRITE_HANDLER( sndnmi_msk_w )
+static WRITE8_HANDLER( sndnmi_msk_w )
 {
 	sndnmi_mask = data & 1;
 }
 
 
-static WRITE_HANDLER( soundcommand_w )
+static WRITE8_HANDLER( soundcommand_w )
 {
 	if (ffcount < MAX_SOUNDS)
 	{
@@ -1656,7 +1659,7 @@ static WRITE_HANDLER( soundcommand_w )
 }
 
 
-static READ_HANDLER( coin_lockout_r )
+static READ8_HANDLER( coin_lockout_r )
 {
 	/* This is a hack, but it lets you coin up when COIN1 or COIN2 are signaled.*/
 	/* See NMI for the twisted logic that is involved in handling coin input.*/
@@ -1670,7 +1673,7 @@ static READ_HANDLER( coin_lockout_r )
 }
 
 
-static READ_HANDLER( io_mirror_r )
+static READ8_HANDLER( io_mirror_r )
 {
 	return(readinputport(offset + 3));
 }
@@ -1679,66 +1682,46 @@ static READ_HANDLER( io_mirror_r )
 /****************************************************************************/
 /* Memory Maps*/
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x0fff, blitter_r },
-	{ 0x1000, 0xefff, MRA_ROM },
-	{ 0xf000, 0xfeff, MRA_RAM },        /* work ram*/
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0fff) AM_READWRITE(blitter_r, blitter_w) AM_BASE(&blitter_ram) AM_SIZE(&blitter_ramsize)
+	AM_RANGE(0x1f00, 0x1fff) AM_WRITE(bgtile_w)       /* background tiles?(Ben Bero Beh only)*/
+	AM_RANGE(0x1000, 0xefff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xf000, 0xfeff) AM_RAM	/* work ram*/
 
-	{ 0xff66, 0xff66, collision_id_r }, /* HACK: collision detection bypass(Halley's Comet only)*/
-	{ 0xff71, 0xff71, blitter_status_r },
-	{ 0xff80, 0xff83, io_mirror_r },
-	{ 0xff90, 0xff90, input_port_3_r }, /* coin/start*/
-	{ 0xff91, 0xff91, input_port_4_r }, /* player 1*/
-	{ 0xff92, 0xff92, input_port_5_r }, /* player 2*/
-	{ 0xff93, 0xff93, input_port_6_r }, /* unused?*/
-	{ 0xff94, 0xff94, coin_lockout_r },
-	{ 0xff95, 0xff95, input_port_0_r }, /* dipswitch 4*/
-	{ 0xff96, 0xff96, input_port_1_r }, /* dipswitch 3*/
-	{ 0xff97, 0xff97, input_port_2_r }, /* dipswitch 2*/
-	{ 0xff00, 0xffbf, MRA_RAM },        /* I/O read fall-through*/
+	AM_RANGE(0xff66, 0xff66) AM_READ(collision_id_r) /* HACK: collision detection bypass(Halley's Comet only)*/
+	AM_RANGE(0xff71, 0xff71) AM_READ(blitter_status_r)
+	AM_RANGE(0xff80, 0xff83) AM_READ(io_mirror_r)
 
-	{ 0xffc0, 0xffdf, MRA_RAM },        /* palette read*/
-	{ 0xffe0, 0xffff, vector_r },
-MEMORY_END
+	AM_RANGE(0xff8a, 0xff8a) AM_WRITE(soundcommand_w)
+	AM_RANGE(0xff90, 0xff90) AM_READ(input_port_3_r) /* coin/start*/
+	AM_RANGE(0xff91, 0xff91) AM_READ(input_port_4_r) /* player 1*/
+	AM_RANGE(0xff92, 0xff92) AM_READ(input_port_5_r) /* player 2*/
+	AM_RANGE(0xff93, 0xff93) AM_READ(input_port_6_r) /* unused?*/
+	AM_RANGE(0xff94, 0xff94) AM_READ(coin_lockout_r)
+	AM_RANGE(0xff95, 0xff95) AM_READ(input_port_0_r) /* dipswitch 4*/
+	AM_RANGE(0xff96, 0xff96) AM_READ(input_port_1_r) /* dipswitch 3*/
+	AM_RANGE(0xff97, 0xff97) AM_READ(input_port_2_r) /* dipswitch 2*/
+	AM_RANGE(0xff9c, 0xff9c) AM_WRITE(firq_ack_w)
+	AM_RANGE(0xff00, 0xffbf) AM_RAM AM_BASE(&io_ram) AM_SIZE(&io_ramsize)	/* I/O read fall-through*/ /* I/O write fall-through*/
 
-
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x0fff, blitter_w, &blitter_ram, &blitter_ramsize },
-	{ 0x1f00, 0x1fff, bgtile_w },       /* background tiles?(Ben Bero Beh only)*/
-	{ 0x1000, 0xefff, MWA_ROM },
-	{ 0xf000, 0xfeff, MWA_RAM },        /* work ram*/
-
-	{ 0xff8a, 0xff8a, soundcommand_w },
-	{ 0xff9c, 0xff9c, firq_ack_w },
-	{ 0xff00, 0xffbf, MWA_RAM, &io_ram, &io_ramsize }, /* I/O write fall-through*/
-
-	{ 0xffc0, 0xffdf, halleys_paletteram_IIRRGGBB_w, &paletteram },
-	{ 0xffe0, 0xffff, MWA_ROM },
-MEMORY_END
+	AM_RANGE(0xffc0, 0xffdf) AM_READWRITE(MRA8_RAM, halleys_paletteram_IIRRGGBB_w) AM_BASE(&paletteram)	/* palette read*/
+	AM_RANGE(0xffe0, 0xffff) AM_READWRITE(vector_r, MWA8_ROM)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x3fff, MRA_ROM },
-	{ 0x4000, 0x47ff, MRA_RAM },
-	{ 0x4801, 0x4801, AY8910_read_port_1_r },
-	{ 0x4803, 0x4803, AY8910_read_port_2_r },
-	{ 0x4805, 0x4805, AY8910_read_port_3_r },
-	{ 0x5000, 0x5000, soundlatch_r },
-	{ 0xe000, 0xefff, MRA_ROM }, /* space for diagnostic ROM*/
-MEMORY_END
-
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0x3fff, MWA_ROM },
-	{ 0x4000, 0x47ff, MWA_RAM },
-	{ 0x4800, 0x4800, AY8910_control_port_1_w },
-	{ 0x4801, 0x4801, AY8910_write_port_1_w },
-	{ 0x4802, 0x4802, AY8910_control_port_2_w },
-	{ 0x4803, 0x4803, AY8910_write_port_2_w },
-	{ 0x4804, 0x4804, AY8910_control_port_3_w },
-	{ 0x4805, 0x4805, AY8910_write_port_3_w },
-	{ 0xe000, 0xefff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x4000, 0x47ff) AM_RAM
+	AM_RANGE(0x4800, 0x4800) AM_WRITE(AY8910_control_port_1_w)
+	AM_RANGE(0x4801, 0x4801) AM_READWRITE(AY8910_read_port_1_r, AY8910_write_port_1_w)
+	AM_RANGE(0x4802, 0x4802) AM_WRITE(AY8910_control_port_2_w)
+	AM_RANGE(0x4803, 0x4803) AM_READWRITE(AY8910_read_port_2_r, AY8910_write_port_2_w)
+	AM_RANGE(0x4804, 0x4804) AM_WRITE(AY8910_control_port_3_w)
+	AM_RANGE(0x4805, 0x4805) AM_READWRITE(AY8910_read_port_3_r, AY8910_write_port_3_w)
+	AM_RANGE(0x5000, 0x5000) AM_READ(soundlatch_r)
+	AM_RANGE(0xe000, 0xefff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* space for diagnostic ROM*/
+	AM_RANGE(0xf000, 0xffff) AM_RAM
+ADDRESS_MAP_END
 
 
 /****************************************************************************/
@@ -2006,6 +1989,23 @@ static MACHINE_INIT( halleys )
 	memset(render_layer[0], 0, SCREEN_BYTESIZE * MAX_LAYERS);
 
 	fillbitmap(Machine->scrbitmap, bgcolor, &Machine->visible_area);
+
+	state_save_register_UINT16("halleys", 0, "render_layers", render_layer[0], SCREEN_BYTESIZE * MAX_LAYERS / 2);
+	state_save_register_UINT8("halleys", 0, "blitter_ram", blitter_ram, blitter_ramsize);
+	state_save_register_UINT32("halleys", 0, "internal_palette", (UINT32 *)internal_palette, PALETTE_SIZE);
+	state_save_register_UINT8("halleys", 0, "sound_fifo", sound_fifo, MAX_SOUNDS);
+	state_save_register_UINT8("halleys", 0, "collision_list", collision_list, MAX_SPRITES);
+	state_save_register_int("halleys", 0, "blitter_busy", &blitter_busy);
+	state_save_register_int("halleys", 0, "collision_count", &collision_count);
+	state_save_register_int("halleys", 0, "stars_enabled", &stars_enabled);
+	state_save_register_int("halleys", 0, "ffcount", &ffcount);
+	state_save_register_int("halleys", 0, "ffhead", &ffhead);
+	state_save_register_int("halleys", 0, "fftail", &fftail);
+	state_save_register_int("halleys", 0, "mVectorType", &mVectorType);
+	state_save_register_int("halleys", 0, "sndnmi_mask", &sndnmi_mask);
+	state_save_register_int("halleys", 0, "firq_level", &firq_level);
+	state_save_register_int("halleys", 0, "halleys_latch_delay", &halleys_latch_delay);
+	state_save_register_int("halleys", 0, "benberob_latch_delay", &benberob_latch_delay);
 }
 
 
@@ -2023,12 +2023,12 @@ static struct AY8910interface ay8910_interface =
 
 static MACHINE_DRIVER_START( halleys )
 	MDRV_CPU_ADD_TAG("main", M6809, 19968000/4) /* 5Mhz?(19.968MHz XTAL)*/
-	MDRV_CPU_MEMORY(readmem, writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(halleys_interrupt, 4)
 
 	MDRV_CPU_ADD(Z80, 6000000/2) /* 3MHz(6MHz XTAL)*/
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem, sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 	MDRV_CPU_PERIODIC_INT(irq0_line_hold, 27306667) /* 6000000/(4*16*16*10*16) = 36.621Hz(27306667ns period)*/
 
 	MDRV_FRAMES_PER_SECOND(60)

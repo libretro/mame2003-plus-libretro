@@ -119,9 +119,9 @@ static MACHINE_INIT( seattle )
 	if (has_ethernet)
 		smc91c94_reset();
 
-	cpu_setbank(1, rambase);
-	cpu_setbank(2, rambase);
-	cpu_setbank(3, rombase);
+	memory_set_bankptr(1, rambase);
+	memory_set_bankptr(2, rambase);
+	memory_set_bankptr(3, rombase);
 
 	if (mame_find_cpu_index("dcs2") != -1)
 	{
@@ -196,7 +196,7 @@ static MACHINE_INIT( seattle )
 
 static void ide_interrupt(int state)
 {
-	cpu_set_irq_line(0, 2, state);
+	cpunum_set_input_line(0, 2, state);
 }
 
 /*
@@ -259,7 +259,7 @@ static struct ide_interface ide_intf =
 
 static void ioasic_irq(int state)
 {
-	cpu_set_irq_line(0, 1, state);
+	cpunum_set_input_line(0, 1, state);
 }
 
 
@@ -279,7 +279,7 @@ static void ioasic_irq(int state)
 static void update_vblank_irq(void)
 {
 	if (vblank_irq)
-		cpu_set_irq_line(0, vblank_irq, (vblank_latch && (*vblank_enable & 0x80)) ? ASSERT_LINE : CLEAR_LINE);
+		cpunum_set_input_line(0, vblank_irq, (vblank_latch && (*vblank_enable & 0x80)) ? ASSERT_LINE : CLEAR_LINE);
 }
 
 
@@ -300,7 +300,7 @@ static void ethernet_interrupt(int state)
 {
 	ethernet_irq_state = state ? 1 : 0;
 	if (ethernet_irq)
-		cpu_set_irq_line(0, ethernet_irq, (ethernet_irq_state && (*vblank_enable & 0x02)) ? ASSERT_LINE : CLEAR_LINE);
+		cpunum_set_input_line(0, ethernet_irq, (ethernet_irq_state && (*vblank_enable & 0x02)) ? ASSERT_LINE : CLEAR_LINE);
 }
 
 
@@ -335,14 +335,14 @@ static WRITE32_HANDLER( vblank_config_w )
 	int irq;
 	COMBINE_DATA(vblank_config);
 	if (vblank_irq)
-		cpu_set_irq_line(0, vblank_irq, CLEAR_LINE);
+		cpunum_set_input_line(0, vblank_irq, CLEAR_LINE);
 	irq = (*vblank_config >> 14) & 3;
 	vblank_irq = irq ? 2 + irq : 0;
 
 	if (has_ethernet)
 	{
 		if (ethernet_irq)
-			cpu_set_irq_line(0, ethernet_irq, CLEAR_LINE);
+			cpunum_set_input_line(0, ethernet_irq, CLEAR_LINE);
 		irq = (*vblank_config >> 2) & 3;
 		ethernet_irq = irq ? 2 + irq : 0;
 	}
@@ -488,13 +488,13 @@ static void update_galileo_irqs(void)
 	{
 		if (LOG_GALILEO)
 			log_cb(RETRO_LOG_DEBUG, LOGPRE "Galileo IRQ asserted\n");
-		cpu_set_irq_line(0, 0, ASSERT_LINE);
+		cpunum_set_input_line(0, 0, ASSERT_LINE);
 	}
 	else
 	{
 		if (LOG_GALILEO)
 			log_cb(RETRO_LOG_DEBUG, LOGPRE "Galileo IRQ cleared\n");
-		cpu_set_irq_line(0, 0, CLEAR_LINE);
+		cpunum_set_input_line(0, 0, CLEAR_LINE);
 	}
 }
 
@@ -1160,7 +1160,7 @@ static void wheel_board_w(data32_t data)
  *
  *************************************/
 
-static INLINE void get_crosshair_xy(int player, int *x, int *y)
+INLINE void get_crosshair_xy(int player, int *x, int *y)
 {
 	*x = (((readinputport(4 + player * 2) & 0xff) << 4) * Machine->visible_area.max_x) / 0xfff;
 	*y = (((readinputport(5 + player * 2) & 0xff) << 2) * Machine->visible_area.max_y) / 0x3ff;
@@ -1290,59 +1290,36 @@ static WRITE32_HANDLER( seattle_ram_w )
  *
  *************************************/
 
-static MEMORY_READ32_START( seattle_readmem )
-	{ 0x00000000, 0x007fffff, MRA32_BANK1 },
-	{ 0x80000000, 0x807fffff, MRA32_BANK2 },
-	{ 0x88000000, 0x883fffff, voodoo_regs_r },
-	{ 0x88400000, 0x887fffff, voodoo_framebuf_r },
-	{ 0x9fc00000, 0x9fc7ffff, MRA32_BANK3 },
-	{ 0xa0000000, 0xa07fffff, MRA32_RAM },			/* wg3dh only has 4MB; sfrush, blitz99 8MB*/
-	{ 0xa8000000, 0xa83fffff, voodoo_regs_r },
-	{ 0xa8400000, 0xa87fffff, voodoo_framebuf_r },
-	{ 0xaa000000, 0xaa0003ff, ide_controller32_0_r },
-	{ 0xaa00040c, 0xaa00040f, MRA32_NOP },			/* IDE-related, but annoying*/
-	{ 0xaa000f00, 0xaa000f07, ide_bus_master32_0_r },
-	{ 0xac000000, 0xac000fff, galileo_r },
-	{ 0xb6000000, 0xb600003f, midway_ioasic_r },
-	{ 0xb6100000, 0xb611ffff, cmos_r },
-	{ 0xb7000000, 0xb7000003, cmos_protect_r },
-	{ 0xb7300000, 0xb7300003, MRA32_RAM },
-	{ 0xb7400000, 0xb7400003, MRA32_RAM },
-	{ 0xb7500000, 0xb7500003, vblank_signalled_r },
-	{ 0xb7600000, 0xb7600003, interrupt_state2_r },
-	{ 0xb7900000, 0xb7900003, MRA32_NOP },			/* very noisy -- status LEDs?*/
-	{ 0xb7f00000, 0xb7f00003, MRA32_RAM },
-	{ 0xbfc00000, 0xbfc7ffff, MRA32_ROM },
-MEMORY_END
-
-
-static MEMORY_WRITE32_START( seattle_writemem )
-	{ 0x00000000, 0x007fffff, seattle_ram_w },
-	{ 0x80000000, 0x807fffff, seattle_ram_w },
-	{ 0x88000000, 0x883fffff, voodoo_regs_w },
-	{ 0x88400000, 0x887fffff, voodoo_framebuf_w },
-	{ 0x88800000, 0x88ffffff, voodoo_textureram_w },
-	{ 0x9fc00000, 0x9fc7ffff, MWA32_ROM },
-	{ 0xa0000000, 0xa07fffff, seattle_ram_w, &rambase },		/* wg3dh only has 4MB*/
-	{ 0xa8000000, 0xa83fffff, voodoo_regs_w, &voodoo_regs },
-	{ 0xa8400000, 0xa87fffff, voodoo_framebuf_w },
-	{ 0xa8800000, 0xa8ffffff, voodoo_textureram_w },
-	{ 0xaa000000, 0xaa0003ff, ide_controller32_0_w },
-	{ 0xaa000f00, 0xaa000f07, ide_bus_master32_0_w },
-	{ 0xac000000, 0xac000fff, galileo_w, &galileo_regs },
-	{ 0xb3000000, 0xb3000003, asic_fifo_w },
-	{ 0xb6000000, 0xb600003f, midway_ioasic_w },
-	{ 0xb6100000, 0xb611ffff, cmos_w, (data32_t **)&generic_nvram, &generic_nvram_size },
-	{ 0xb7000000, 0xb7000003, cmos_protect_w },
-	{ 0xb7100000, 0xb7100003, seattle_watchdog_w },
-	{ 0xb7300000, 0xb7300003, vblank_enable_w, &vblank_enable },
-	{ 0xb7400000, 0xb7400003, vblank_config_w, &vblank_config },
-	{ 0xb7700000, 0xb7700003, vblank_clear_w },
-	{ 0xb7800000, 0xb7800003, MWA32_NOP },						/* unknown*/
-	{ 0xb7900000, 0xb7900003, MWA32_NOP },						/* very noisy -- status LEDs?*/
-	{ 0xb7f00000, 0xb7f00003, asic_reset_w, &asic_reset },
-	{ 0xbfc00000, 0xbfc7ffff, MWA32_ROM, &rombase },
-MEMORY_END
+static ADDRESS_MAP_START( seattle_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x00000000, 0x007fffff) AM_READWRITE(MRA32_BANK1, seattle_ram_w)
+	AM_RANGE(0x80000000, 0x807fffff) AM_READWRITE(MRA32_BANK2, seattle_ram_w)
+	AM_RANGE(0x88000000, 0x883fffff) AM_READWRITE(voodoo_regs_r, voodoo_regs_w)
+	AM_RANGE(0x88400000, 0x887fffff) AM_READWRITE(voodoo_framebuf_r, voodoo_framebuf_w)
+	AM_RANGE(0x88800000, 0x88ffffff) AM_WRITE(voodoo_textureram_w)
+	AM_RANGE(0x9fc00000, 0x9fc7ffff) AM_READWRITE(MRA32_BANK3, MWA32_ROM)
+	AM_RANGE(0xa0000000, 0xa07fffff) AM_READWRITE(MRA32_RAM, seattle_ram_w) AM_BASE(&rambase)	/* wg3dh only has 4MB; sfrush, blitz99 8MB*/ /* wg3dh only has 4MB*/
+	AM_RANGE(0xa8000000, 0xa83fffff) AM_READWRITE(voodoo_regs_r, voodoo_regs_w) AM_BASE(&voodoo_regs)
+	AM_RANGE(0xa8400000, 0xa87fffff) AM_READWRITE(voodoo_framebuf_r, voodoo_framebuf_w)
+	AM_RANGE(0xa8800000, 0xa8ffffff) AM_WRITE(voodoo_textureram_w)
+	AM_RANGE(0xaa000000, 0xaa0003ff) AM_READWRITE(ide_controller32_0_r, ide_controller32_0_w)
+	AM_RANGE(0xaa00040c, 0xaa00040f) AM_READ(MRA32_NOP)			/* IDE-related, but annoying*/
+	AM_RANGE(0xaa000f00, 0xaa000f07) AM_READWRITE(ide_bus_master32_0_r, ide_bus_master32_0_w)
+	AM_RANGE(0xac000000, 0xac000fff) AM_READWRITE(galileo_r, galileo_w) AM_BASE(&galileo_regs)
+	AM_RANGE(0xb3000000, 0xb3000003) AM_WRITE(asic_fifo_w)
+	AM_RANGE(0xb6000000, 0xb600003f) AM_READWRITE(midway_ioasic_r, midway_ioasic_w)
+	AM_RANGE(0xb6100000, 0xb611ffff) AM_READWRITE(cmos_r, cmos_w) AM_BASE((data32_t **)&generic_nvram) AM_SIZE(&generic_nvram_size)
+	AM_RANGE(0xb7000000, 0xb7000003) AM_READWRITE(cmos_protect_r, cmos_protect_w)
+	AM_RANGE(0xb7100000, 0xb7100003) AM_WRITE(seattle_watchdog_w)
+	AM_RANGE(0xb7300000, 0xb7300003) AM_READWRITE(MRA32_RAM, vblank_enable_w) AM_BASE(&vblank_enable)
+	AM_RANGE(0xb7400000, 0xb7400003) AM_READWRITE(MRA32_RAM, vblank_config_w) AM_BASE(&vblank_config)
+	AM_RANGE(0xb7500000, 0xb7500003) AM_READ(vblank_signalled_r)
+	AM_RANGE(0xb7600000, 0xb7600003) AM_READ(interrupt_state2_r)
+	AM_RANGE(0xb7700000, 0xb7700003) AM_WRITE(vblank_clear_w)
+	AM_RANGE(0xb7800000, 0xb7800003) AM_WRITE(MWA32_NOP)						/* unknown*/
+	AM_RANGE(0xb7900000, 0xb7900003) AM_READWRITE(MRA32_NOP, MWA32_NOP)	/* very noisy -- status LEDs?*/
+	AM_RANGE(0xb7f00000, 0xb7f00003) AM_READWRITE(MRA32_RAM, asic_reset_w) AM_BASE(&asic_reset)
+	AM_RANGE(0xbfc00000, 0xbfc7ffff) AM_READWRITE(MRA32_ROM, MWA32_ROM) AM_BASE(&rombase)
+ADDRESS_MAP_END
 
 
 
@@ -2251,7 +2228,7 @@ MACHINE_DRIVER_START( seattle_flagstaff_common )
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("main", R5000LE, 50000000*3)
 	MDRV_CPU_CONFIG(config)
-	MDRV_CPU_MEMORY(seattle_readmem,seattle_writemem)
+	MDRV_CPU_PROGRAM_MAP(seattle_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(57)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -2601,7 +2578,7 @@ static DRIVER_INIT( wg3dh )
 	init_common(MIDWAY_IOASIC_STANDARD, 310/* others? */, 80);
 
 	/* speedups */
-	install_mem_read32_handler(0, 0x80115e00, 0x80115e03, generic_speedup_r);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x80115e00, 0x80115e03, 0, 0, generic_speedup_r);
 	generic_speedup = &rambase[0x115e00/4];
 }
 
@@ -2624,12 +2601,12 @@ static void init_sfrush_common(void)
 	/* the Flagstaff board's ethernet: the race waits on the link even with one cabinet */
 	has_ethernet = 1;
 	smc91c94_init(ethernet_interrupt);
-	install_mem_read32_handler(0, 0xb6c00000, 0xb6c0003f, ethernet_r);
-	install_mem_write32_handler(0, 0xb6c00000, 0xb6c0003f, ethernet_w);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0xb6c00000, 0xb6c0003f, 0, 0, ethernet_r);
+	memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0xb6c00000, 0xb6c0003f, 0, 0, ethernet_w);
 
 	/* set up the analog inputs */
-	install_mem_read32_handler(0, 0xb4000000, 0xb4000003, analog_port_r);
-	install_mem_write32_handler(0, 0xb4000000, 0xb4000003, analog_port_w);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0xb4000000, 0xb4000003, 0, 0, analog_port_r);
+	memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0xb4000000, 0xb4000003, 0, 0, analog_port_w);
 }
 
 
@@ -2640,9 +2617,9 @@ static DRIVER_INIT( sfrush )
 	init_sfrush_common();
 
 	/* speedups */
-	install_mem_read32_handler(0, 0x8012498c, 0x8012498f, generic_speedup_r);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x8012498c, 0x8012498f, 0, 0, generic_speedup_r);
 	generic_speedup = &rambase[0x12498c/4];
-	install_mem_read32_handler(0, 0x80120000, 0x80120003, generic_speedup2_r);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x80120000, 0x80120003, 0, 0, generic_speedup2_r);
 	generic_speedup2 = &rambase[0x120000/4];
 
 	/* direct RAM access and the recompiler: checked on this set */
@@ -2668,12 +2645,12 @@ static DRIVER_INIT( calspeed )
 	midway_ioasic_set_auto_ack(1);
 
 	/* set up the analog inputs */
-	install_mem_read32_handler(0, 0xb6c00010, 0xb6c00013, analog_port_r);
-	install_mem_write32_handler(0, 0xb6c00010, 0xb6c00013, analog_port_w);
-	install_mem_write32_handler(0, 0xb6c0000c, 0xb6c0000f, MWA32_NOP);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0xb6c00010, 0xb6c00013, 0, 0, analog_port_r);
+	memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0xb6c00010, 0xb6c00013, 0, 0, analog_port_w);
+	memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0xb6c0000c, 0xb6c0000f, 0, 0, MWA32_NOP);
 
 	/* speedups */
-	install_mem_read32_handler(0, 0x802e6480, 0x802e6483, generic_speedup_r);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x802e6480, 0x802e6483, 0, 0, generic_speedup_r);
 	generic_speedup = &rambase[0x2e6480/4];
 }
 
@@ -2684,7 +2661,7 @@ static DRIVER_INIT( biofreak )
 	init_common(MIDWAY_IOASIC_STANDARD, 231/* no alternates */, 80);
 
 	/* speedups */
-/*	install_mem_write32_handler(0, 0x802502bc, 0x802502bf, generic_speedup_w);*/
+/*	memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0x802502bc, 0x802502bf, 0, 0, generic_speedup_w);*/
 /*	generic_speedup = &rambase[0x2502bc/4];*/
 }
 
@@ -2700,7 +2677,7 @@ static DRIVER_INIT( blitz )
 	midway_ioasic_set_port_filter(blitz_port_filter);
 
 	/* speedups */
-	install_mem_write32_handler(0, 0x80243d58, 0x80243d5b, generic_speedup_w);
+	memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0x80243d58, 0x80243d5b, 0, 0, generic_speedup_w);
 	generic_speedup = &rambase[0x243d58/4];
 }
 
@@ -2714,7 +2691,7 @@ static DRIVER_INIT( blitz99 )
 	midway_ioasic_set_port_filter(blitz99_port_filter);
 
 	/* speedups */
-	install_mem_write32_handler(0, 0x802502bc, 0x802502bf, generic_speedup_w);
+	memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0x802502bc, 0x802502bf, 0, 0, generic_speedup_w);
 	generic_speedup = &rambase[0x2502bc/4];
 }
 
@@ -2728,7 +2705,7 @@ static DRIVER_INIT( blitz2k )
 	midway_ioasic_set_port_filter(blitz99_port_filter);
 
 	/* speedups */
-	install_mem_write32_handler(0, 0x8024e8d8, 0x8024e8db, generic_speedup_w);
+	memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0x8024e8d8, 0x8024e8db, 0, 0, generic_speedup_w);
 	generic_speedup = &rambase[0x24e8d8/4];
 }
 
@@ -2739,11 +2716,11 @@ static DRIVER_INIT( carnevil )
 	init_common(MIDWAY_IOASIC_CARNEVIL, 469/* or 486 or 528 */, 80);
 
 	/* set up the gun */
-	install_mem_read32_handler(0, 0xb6800000, 0xb680001f, carnevil_gun_r);
-	install_mem_write32_handler(0, 0xb6800000, 0xb680001f, carnevil_gun_w);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0xb6800000, 0xb680001f, 0, 0, carnevil_gun_r);
+	memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0xb6800000, 0xb680001f, 0, 0, carnevil_gun_w);
 
 	/* speedups */
-	install_mem_write32_handler(0, 0x801a2bac, 0x801a2baf, generic_speedup_w);
+	memory_install_write32_handler(0, ADDRESS_SPACE_PROGRAM, 0x801a2bac, 0x801a2baf, 0, 0, generic_speedup_w);
 	generic_speedup = &rambase[0x1a2bac/4];
 
 	/* direct RAM access and the recompiler: checked on this set */

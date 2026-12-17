@@ -121,6 +121,8 @@ WRITE16_HANDLER( sslam_bg_tileram_w )
 	tilemap_mark_tile_dirty(sslam_bg_tilemap,offset);
 }
 
+void sslam_driver_register_state(void);
+
 VIDEO_START(sslam)
 {
 	sslam_tx_tilemap = tilemap_create(get_sslam_tx_tile_info,tilemap_scan_rows,TILEMAP_TRANSPARENT,8,8,64,64);
@@ -134,6 +136,7 @@ VIDEO_START(sslam)
 	sslam_bg_tilemap = tilemap_create(get_sslam_bg_tile_info,tilemap_scan_rows,TILEMAP_OPAQUE,16,16,32,32);
 	if (!sslam_bg_tilemap) return 1;
 
+	sslam_driver_register_state();
 	return 0;
 }
 

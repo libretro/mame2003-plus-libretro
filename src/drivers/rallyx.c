@@ -58,38 +58,38 @@ IM 2 and IM 0)
 
 
 
-WRITE_HANDLER( pengo_sound_w );
+WRITE8_HANDLER( pengo_sound_w );
 extern unsigned char *pengo_soundregs;
 
 extern unsigned char *rallyx_videoram2,*rallyx_colorram2;
 extern unsigned char *rallyx_radarx,*rallyx_radary,*rallyx_radarattr;
 extern size_t rallyx_radarram_size;
 extern unsigned char *rallyx_scrollx,*rallyx_scrolly;
-WRITE_HANDLER( rallyx_videoram2_w );
-WRITE_HANDLER( rallyx_colorram2_w );
-WRITE_HANDLER( rallyx_spriteram_w );
-WRITE_HANDLER( rallyx_flipscreen_w );
+WRITE8_HANDLER( rallyx_videoram2_w );
+WRITE8_HANDLER( rallyx_colorram2_w );
+WRITE8_HANDLER( rallyx_spriteram_w );
+WRITE8_HANDLER( rallyx_flipscreen_w );
 PALETTE_INIT( rallyx );
 VIDEO_START( rallyx );
 VIDEO_UPDATE( rallyx );
 
 
-static WRITE_HANDLER( rallyx_coin_lockout_w )
+static WRITE8_HANDLER( rallyx_coin_lockout_w )
 {
 	coin_lockout_w(offset, data ^ 1);
 }
 
-static WRITE_HANDLER( rallyx_coin_counter_w )
+static WRITE8_HANDLER( rallyx_coin_counter_w )
 {
 	coin_counter_w(offset, data);
 }
 
-static WRITE_HANDLER( rallyx_leds_w )
+static WRITE8_HANDLER( rallyx_leds_w )
 {
 	set_led_status(offset,data & 1);
 }
 
-static WRITE_HANDLER( rallyx_play_sound_w )
+static WRITE8_HANDLER( rallyx_play_sound_w )
 {
 	static int last;
 
@@ -100,43 +100,46 @@ static WRITE_HANDLER( rallyx_play_sound_w )
 	last = data;
 }
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x3fff, MRA_ROM },
-	{ 0x8000, 0x8fff, MRA_RAM },
-	{ 0x9800, 0x9fff, MRA_RAM },
-	{ 0xa000, 0xa000, input_port_0_r }, /* IN0 */
-	{ 0xa080, 0xa080, input_port_1_r }, /* IN1 */
-	{ 0xa100, 0xa100, input_port_2_r }, /* DSW1 */
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x8fff) AM_READ(MRA8_RAM)
+	AM_RANGE(0x8000, 0x83ff) AM_WRITE(videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0x8400, 0x87ff) AM_WRITE(rallyx_videoram2_w) AM_BASE(&rallyx_videoram2)
+	AM_RANGE(0x8800, 0x8bff) AM_WRITE(colorram_w) AM_BASE(&colorram)
+	AM_RANGE(0x8c00, 0x8fff) AM_WRITE(rallyx_colorram2_w) AM_BASE(&rallyx_colorram2)
+	AM_RANGE(0x9800, 0x9fff) AM_RAM
+	AM_RANGE(0xa000, 0xa000) AM_READ(input_port_0_r) /* IN0 */
+	AM_RANGE(0xa004, 0xa00f) AM_WRITE(MWA8_RAM) AM_BASE(&rallyx_radarattr)
+	AM_RANGE(0xa080, 0xa080) AM_READWRITE(input_port_1_r, watchdog_reset_w)	/* IN1 */
+	AM_RANGE(0xa100, 0xa100) AM_READ(input_port_2_r) /* DSW1 */
+	AM_RANGE(0xa100, 0xa11f) AM_WRITE(pengo_sound_w) AM_BASE(&pengo_soundregs)
+	AM_RANGE(0xa130, 0xa130) AM_WRITE(MWA8_RAM) AM_BASE(&rallyx_scrollx)
+	AM_RANGE(0xa140, 0xa140) AM_WRITE(MWA8_RAM) AM_BASE(&rallyx_scrolly)
+	/*{ 0xa170, 0xa170, MWA8_NOP },	 // ????? /*/
+	AM_RANGE(0xa180, 0xa180) AM_WRITE(rallyx_play_sound_w)
+	AM_RANGE(0xa181, 0xa181) AM_WRITE(interrupt_enable_w)
+	AM_RANGE(0xa183, 0xa183) AM_WRITE(rallyx_flipscreen_w)
+	AM_RANGE(0xa184, 0xa185) AM_WRITE(rallyx_leds_w)
+	AM_RANGE(0xa186, 0xa186) AM_WRITE(rallyx_coin_lockout_w)
+	AM_RANGE(0xa187, 0xa187) AM_WRITE(rallyx_coin_counter_w)
+	AM_RANGE(0x8014, 0x801f) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)	/* these are here just to initialize */
+	AM_RANGE(0x8814, 0x881f) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram_2)	/* the pointers. */
+	AM_RANGE(0x8034, 0x803f) AM_WRITE(MWA8_RAM) AM_BASE(&rallyx_radarx) AM_SIZE(&rallyx_radarram_size) /* ditto */
+	AM_RANGE(0x8834, 0x883f) AM_WRITE(MWA8_RAM) AM_BASE(&rallyx_radary)
+	AM_RANGE(0xa000, 0xa003) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xa010, 0xa07f) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xa081, 0xa0ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xa120, 0xa12f) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xa131, 0xa13f) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xa141, 0xa17f) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xa182, 0xa182) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xa188, 0xffff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x3fff, MWA_ROM },
-	{ 0x8000, 0x83ff, videoram_w, &videoram, &videoram_size },
-	{ 0x8400, 0x87ff, rallyx_videoram2_w, &rallyx_videoram2 },
-	{ 0x8800, 0x8bff, colorram_w, &colorram },
-	{ 0x8c00, 0x8fff, rallyx_colorram2_w, &rallyx_colorram2 },
-	{ 0x9800, 0x9fff, MWA_RAM },
-	{ 0xa004, 0xa00f, MWA_RAM, &rallyx_radarattr },
-	{ 0xa080, 0xa080, watchdog_reset_w },
-	{ 0xa100, 0xa11f, pengo_sound_w, &pengo_soundregs },
-	{ 0xa130, 0xa130, MWA_RAM, &rallyx_scrollx },
-	{ 0xa140, 0xa140, MWA_RAM, &rallyx_scrolly },
-	/*{ 0xa170, 0xa170, MWA_NOP },	 // ????? /*/
-	{ 0xa180, 0xa180, rallyx_play_sound_w },
-	{ 0xa181, 0xa181, interrupt_enable_w },
-	{ 0xa183, 0xa183, rallyx_flipscreen_w },
-	{ 0xa184, 0xa185, rallyx_leds_w },
-	{ 0xa186, 0xa186, rallyx_coin_lockout_w },
-	{ 0xa187, 0xa187, rallyx_coin_counter_w },
-	{ 0x8014, 0x801f, MWA_RAM, &spriteram, &spriteram_size },	/* these are here just to initialize */
-	{ 0x8814, 0x881f, MWA_RAM, &spriteram_2 },	/* the pointers. */
-	{ 0x8034, 0x803f, MWA_RAM, &rallyx_radarx, &rallyx_radarram_size }, /* ditto */
-	{ 0x8834, 0x883f, MWA_RAM, &rallyx_radary },
-MEMORY_END
-
-static PORT_WRITE_START( writeport )
-	{ 0, 0, interrupt_vector_w },
-PORT_END
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0, 0) AM_WRITE(interrupt_vector_w)
+ADDRESS_MAP_END
 
 
 
@@ -356,8 +359,8 @@ static MACHINE_DRIVER_START( rallyx )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 3072000)	/* 3.072 MHz ? */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(0,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60.606060)

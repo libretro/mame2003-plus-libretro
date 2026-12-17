@@ -8,18 +8,19 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "8080bw.h"
 
 
 static int shift_data1,shift_data2,shift_amount;
 
 
-WRITE_HANDLER( c8080bw_shift_amount_w )
+WRITE8_HANDLER( c8080bw_shift_amount_w )
 {
 	shift_amount = data;
 }
 
-WRITE_HANDLER( c8080bw_shift_data_w )
+WRITE8_HANDLER( c8080bw_shift_data_w )
 {
 	shift_data2 = shift_data1;
 	shift_data1 = data;
@@ -29,19 +30,19 @@ WRITE_HANDLER( c8080bw_shift_data_w )
 #define SHIFT  (((((shift_data1 << 8) | shift_data2) << (shift_amount & 0x07)) >> 8) & 0xff)
 
 
-READ_HANDLER( c8080bw_shift_data_r )
+READ8_HANDLER( c8080bw_shift_data_r )
 {
 	return SHIFT;
 }
 
-READ_HANDLER( c8080bw_shift_data_rev_r )
+READ8_HANDLER( c8080bw_shift_data_rev_r )
 {
 	int	ret = SHIFT;
 
 	return BITSWAP8(ret,0,1,2,3,4,5,6,7);
 }
 
-READ_HANDLER( c8080bw_shift_data_comp_r )
+READ8_HANDLER( c8080bw_shift_data_comp_r )
 {
 	return SHIFT ^ 0xff;
 }
@@ -51,7 +52,7 @@ INTERRUPT_GEN( c8080bw_interrupt )
 {
 	int vector = cpu_getvblank() ? 0xcf : 0xd7;  /* RST 08h/10h */
 
-	cpu_set_irq_line_and_vector(0, 0, HOLD_LINE, vector);
+	cpunum_set_input_line_and_vector(0, 0, HOLD_LINE, vector);
 }
 
 
@@ -59,7 +60,7 @@ INTERRUPT_GEN( c8080bw_interrupt )
 	Extra / Different functions for Boot Hill                (MJC 300198)
 ****************************************************************************/
 
-READ_HANDLER( boothill_shift_data_r )
+READ8_HANDLER( boothill_shift_data_r )
 {
 	if (shift_amount < 0x10)
 		return c8080bw_shift_data_r(0);
@@ -74,12 +75,12 @@ static const int boothill_controller_table[8] =
 	0x00, 0x40, 0x60, 0x70, 0x30, 0x10, 0x50, 0x50
 };
 
-READ_HANDLER( boothill_port_0_r )
+READ8_HANDLER( boothill_port_0_r )
 {
     return (input_port_0_r(0) & 0x8f) | boothill_controller_table[input_port_3_r(0) >> 5];
 }
 
-READ_HANDLER( boothill_port_1_r )
+READ8_HANDLER( boothill_port_1_r )
 {
     return (input_port_1_r(0) & 0x8f) | boothill_controller_table[input_port_4_r(0) >> 5];
 }
@@ -90,12 +91,12 @@ static const int gunfight_controller_table[8] =
 	0x10, 0x50, 0x70, 0x30, 0x20, 0x60, 0x40, 0x00
 };
 
-READ_HANDLER( gunfight_port_0_r )
+READ8_HANDLER( gunfight_port_0_r )
 {
     return (input_port_0_r(0) & 0x8f) | (gunfight_controller_table[input_port_3_r(0) >> 5]);
 }
 
-READ_HANDLER( gunfight_port_1_r )
+READ8_HANDLER( gunfight_port_1_r )
 {
     return (input_port_1_r(0) & 0x8f) | (gunfight_controller_table[input_port_4_r(0) >> 5]);
 }
@@ -121,18 +122,18 @@ static const int graybit6_controller_table[64] =
     36 , 37 , 39 , 38 , 34 , 35 , 33 , 32
 };
 
-READ_HANDLER( spcenctr_port_0_r )
+READ8_HANDLER( spcenctr_port_0_r )
 {
     return (input_port_0_r(0) & 0xc0) | (graybit6_controller_table[input_port_0_r(0) & 0x3f] ^ 0x3f);
 }
 
-READ_HANDLER( spcenctr_port_1_r )
+READ8_HANDLER( spcenctr_port_1_r )
 {
     return (input_port_1_r(0) & 0xc0) | (graybit6_controller_table[input_port_1_r(0) & 0x3f] ^ 0x3f);
 }
 
 
-READ_HANDLER( seawolf_port_1_r )
+READ8_HANDLER( seawolf_port_1_r )
 {
 	return (input_port_0_r(0) & 0xe0) | graybit6_controller_table[input_port_0_r(0) & 0x1f];
 }
@@ -140,12 +141,20 @@ READ_HANDLER( seawolf_port_1_r )
 
 static int desertgu_controller_select;
 
-READ_HANDLER( desertgu_port_1_r )
+void c8080bw_machine_register_state(void)
+{
+	state_save_register_int("c8080bw", 0, "shift_data1", &shift_data1);
+	state_save_register_int("c8080bw", 0, "shift_data2", &shift_data2);
+	state_save_register_int("c8080bw", 0, "shift_amount", &shift_amount);
+	state_save_register_int("c8080bw", 0, "desertgu_controller_select", &desertgu_controller_select);
+}
+
+READ8_HANDLER( desertgu_port_1_r )
 {
 	return readinputport(desertgu_controller_select ? 0 : 2);
 }
 
-WRITE_HANDLER( desertgu_controller_select_w )
+WRITE8_HANDLER( desertgu_controller_select_w )
 {
 	desertgu_controller_select = data & 0x08;
 }

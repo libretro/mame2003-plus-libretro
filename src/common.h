@@ -444,7 +444,7 @@ void bitmap_free(struct mame_bitmap *bitmap);
 /* automatic resource management */
 void begin_resource_tracking(void);
 void end_resource_tracking(void);
-static INLINE int get_resource_tag(void)
+INLINE int get_resource_tag(void)
 {
 	extern int resource_tracking_tag;
 	return resource_tracking_tag;
@@ -452,6 +452,8 @@ static INLINE int get_resource_tag(void)
 
 /* automatically-freeing memory */
 void *auto_malloc(size_t size);
+
+size_t auto_malloc_size(const void *ptr);
 
 /* free one auto_malloc block (or auto bitmap) before its tag ends */
 void auto_free_ptr(void *ptr);

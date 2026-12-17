@@ -38,17 +38,17 @@ READ16_HANDLER( genesis_ctrl_r );
 WRITE16_HANDLER( genesis_ctrl_w );
 WRITE16_HANDLER( genesis_io_w );
 WRITE16_HANDLER( sn76489_w );
-READ_HANDLER( genesis_z80_r );
-WRITE_HANDLER( genesis_z80_w );
-READ_HANDLER( genesis_z80_bank_r );
+READ8_HANDLER( genesis_z80_r );
+WRITE8_HANDLER( genesis_z80_w );
+READ8_HANDLER( genesis_z80_bank_r );
 
 extern struct YM2612interface gen_ym3438_intf;
 
 /*----------- defined in drivers/megatech.c -----------*/
 
 /* the Master System VDP of the Mega-Tech and Mega Play BIOS */
-READ_HANDLER( megatech_bios_port_be_bf_r );
-WRITE_HANDLER( megatech_bios_port_be_bf_w );
+READ8_HANDLER( megatech_bios_port_be_bf_r );
+WRITE8_HANDLER( megatech_bios_port_be_bf_w );
 extern struct SN76496interface megatech_sn76489_intf;
 
 /*----------- defined in vidhrdw/segac2_vidhrdw.c -----------*/

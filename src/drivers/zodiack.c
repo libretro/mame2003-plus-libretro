@@ -26,10 +26,10 @@ extern UINT8 *zodiack_attributesram;
 extern UINT8 *zodiack_bulletsram;
 extern size_t zodiack_bulletsram_size;
 
-extern WRITE_HANDLER( zodiack_videoram_w );
-extern WRITE_HANDLER( zodiack_videoram2_w );
-extern WRITE_HANDLER( zodiack_attributes_w );
-extern WRITE_HANDLER( zodiack_flipscreen_w );
+extern WRITE8_HANDLER( zodiack_videoram_w );
+extern WRITE8_HANDLER( zodiack_videoram2_w );
+extern WRITE8_HANDLER( zodiack_attributes_w );
+extern WRITE8_HANDLER( zodiack_flipscreen_w );
 
 extern PALETTE_INIT( zodiack );
 extern VIDEO_START( zodiack );
@@ -38,9 +38,9 @@ extern VIDEO_UPDATE( zodiack );
 int percuss_hardware;
 
 extern MACHINE_INIT( espial );
-extern WRITE_HANDLER( zodiac_master_interrupt_enable_w );
+extern WRITE8_HANDLER( zodiac_master_interrupt_enable_w );
 extern INTERRUPT_GEN( zodiac_master_interrupt );
-extern WRITE_HANDLER( zodiac_master_soundlatch_w );
+extern WRITE8_HANDLER( zodiac_master_soundlatch_w );
 
 
 static MACHINE_INIT( zodiack )
@@ -56,7 +56,7 @@ static MACHINE_INIT( percuss )
 }
 
 
-static WRITE_HANDLER( zodiack_control_w )
+static WRITE8_HANDLER( zodiack_control_w )
 {
 	/* Bit 0-1 - coin counters */
 	coin_counter_w(0, data & 0x02);
@@ -65,56 +65,49 @@ static WRITE_HANDLER( zodiack_control_w )
 	/* Bit 2 - ???? */
 }
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x4fff, MRA_ROM },
-	{ 0x5800, 0x5fff, MRA_RAM },
-	{ 0x6081, 0x6081, input_port_0_r },
-	{ 0x6082, 0x6082, input_port_1_r },
-	{ 0x6083, 0x6083, input_port_2_r },
-	{ 0x6084, 0x6084, input_port_3_r },
-	{ 0x6090, 0x6090, soundlatch_r },
-	{ 0x7000, 0x7000, MRA_NOP },  /* ??? */
-	{ 0x9000, 0x93ff, MRA_RAM },
-	{ 0xa000, 0xa3ff, MRA_RAM },
-	{ 0xb000, 0xb3ff, MRA_RAM },
-	{ 0xc000, 0xcfff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x4fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x5800, 0x5fff) AM_RAM
+	AM_RANGE(0x6081, 0x6081) AM_READWRITE(input_port_0_r, zodiack_control_w)
+	AM_RANGE(0x6082, 0x6082) AM_READ(input_port_1_r)
+	AM_RANGE(0x6083, 0x6083) AM_READ(input_port_2_r)
+	AM_RANGE(0x6084, 0x6084) AM_READ(input_port_3_r)
+	AM_RANGE(0x6090, 0x6090) AM_READWRITE(soundlatch_r, zodiac_master_soundlatch_w)
+	AM_RANGE(0x7000, 0x7000) AM_READWRITE(MRA8_NOP, watchdog_reset_w)	/* ??? */
+	AM_RANGE(0x7100, 0x7100) AM_WRITE(zodiac_master_interrupt_enable_w)
+	AM_RANGE(0x7200, 0x7200) AM_WRITE(zodiack_flipscreen_w)
+	AM_RANGE(0x9000, 0x93ff) AM_READ(MRA8_RAM)
+	AM_RANGE(0x9000, 0x903f) AM_WRITE(zodiack_attributes_w) AM_BASE(&zodiack_attributesram)
+	AM_RANGE(0x9040, 0x905f) AM_WRITE(MWA8_RAM) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x9060, 0x907f) AM_WRITE(MWA8_RAM) AM_BASE(&zodiack_bulletsram) AM_SIZE(&zodiack_bulletsram_size)
+	AM_RANGE(0x9080, 0x93ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xa000, 0xa3ff) AM_READWRITE(MRA8_RAM, zodiack_videoram_w) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0xb000, 0xb3ff) AM_READWRITE(MRA8_RAM, zodiack_videoram2_w) AM_BASE(&zodiack_videoram2)
+	AM_RANGE(0xc000, 0xcfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x5000, 0x57ff) AM_ROM
+	AM_RANGE(0x6000, 0x6080) AM_ROM
+	AM_RANGE(0x6085, 0x608f) AM_ROM
+	AM_RANGE(0x6091, 0x6fff) AM_ROM
+	AM_RANGE(0x7001, 0x8fff) AM_ROM
+	AM_RANGE(0x7201, 0x8fff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0x9400, 0x9fff) AM_ROM
+	AM_RANGE(0xa400, 0xafff) AM_ROM
+	AM_RANGE(0xb400, 0xbfff) AM_RAM
+	AM_RANGE(0xd000, 0xffff) AM_ROM
+ADDRESS_MAP_END
 
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x2000, 0x23ff) AM_RAM
+	AM_RANGE(0x4000, 0x4000) AM_WRITE(interrupt_enable_w)
+	AM_RANGE(0x6000, 0x6000) AM_READWRITE(soundlatch_r, soundlatch_w)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0x4fff, MWA_ROM },
-	{ 0x5800, 0x5fff, MWA_RAM },
-	{ 0x6081, 0x6081, zodiack_control_w },
-	{ 0x6090, 0x6090, zodiac_master_soundlatch_w },
-	{ 0x7000, 0x7000, watchdog_reset_w },
-	{ 0x7100, 0x7100, zodiac_master_interrupt_enable_w },
-	{ 0x7200, 0x7200, zodiack_flipscreen_w },
-	{ 0x9000, 0x903f, zodiack_attributes_w, &zodiack_attributesram },
-	{ 0x9040, 0x905f, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0x9060, 0x907f, MWA_RAM, &zodiack_bulletsram, &zodiack_bulletsram_size },
-	{ 0x9080, 0x93ff, MWA_RAM },
-	{ 0xa000, 0xa3ff, zodiack_videoram_w, &videoram, &videoram_size },
-	{ 0xb000, 0xb3ff, zodiack_videoram2_w, &zodiack_videoram2 },
-	{ 0xc000, 0xcfff, MWA_ROM },
-MEMORY_END
-
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x1fff, MRA_ROM },
-	{ 0x2000, 0x23ff, MRA_RAM },
-	{ 0x6000, 0x6000, soundlatch_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0x1fff, MWA_ROM },
-	{ 0x2000, 0x23ff, MWA_RAM },
-	{ 0x4000, 0x4000, interrupt_enable_w },
-	{ 0x6000, 0x6000, soundlatch_w },
-MEMORY_END
-
-static PORT_WRITE_START( sound_writeport )
-	{ 0x00, 0x00, AY8910_control_port_0_w },
-	{ 0x01, 0x01, AY8910_write_port_0_w },
-PORT_END
+static ADDRESS_MAP_START( sound_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x01, 0x01) AM_WRITE(AY8910_write_port_0_w)
+ADDRESS_MAP_END
 
 
 
@@ -505,12 +498,12 @@ static MACHINE_DRIVER_START( zodiack )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 4000000)        /* 4.00 MHz??? */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(zodiac_master_interrupt,2)
 
 	MDRV_CPU_ADD(Z80, 14318000/8)	/* 1.78975 MHz??? */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
-	MDRV_CPU_PORTS(0,sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
+	MDRV_CPU_IO_MAP(sound_portmap, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,8)	/* IRQs are triggered by the main CPU */
 
 	MDRV_FRAMES_PER_SECOND(60)

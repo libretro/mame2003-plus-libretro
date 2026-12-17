@@ -12,6 +12,7 @@ Memo:
 
 #include <stdio.h>
 #include "driver.h"
+#include "state.h"
 #include "m68kfmly.h"
 #include "cpu/m68000/m68000.h"
 
@@ -145,6 +146,15 @@ static data16_t tmp68301_parallel_interface[0x10];
 static data16_t tmp68301_serial_interface[0x30];
 static data16_t tmp68301_timer[0x50];
 
+
+void tmp68301_register_state(void)
+{
+	state_save_register_UINT16("tmp68301", 0, "address_decoder",      tmp68301_address_decoder, 0x10);
+	state_save_register_UINT16("tmp68301", 0, "interrupt_controller", tmp68301_interrupt_controller, 0x20);
+	state_save_register_UINT16("tmp68301", 0, "parallel_interface",   tmp68301_parallel_interface, 0x10);
+	state_save_register_UINT16("tmp68301", 0, "serial_interface",     tmp68301_serial_interface, 0x30);
+	state_save_register_UINT16("tmp68301", 0, "timer",                tmp68301_timer, 0x50);
+}
 
 READ16_HANDLER( tmp68301_address_decoder_r )
 {

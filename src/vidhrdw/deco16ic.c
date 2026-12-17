@@ -140,7 +140,10 @@ Rowscroll style:
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
+
+static void deco16ic_statics_register(void);
 
 data16_t *deco16_pf1_data,*deco16_pf2_data;
 data16_t *deco16_pf3_data,*deco16_pf4_data;
@@ -433,40 +436,43 @@ void deco16_set_tilemap_transparency_mask(int tilemap, int mask)
 	}
 }
 
+static int deco16_pf12_set_gfxbank_last_small =-1;
+static int deco16_pf12_set_gfxbank_last_big =-1;
+
 void deco16_pf12_set_gfxbank(int small, int big)
 {
-	static int last_small=-1, last_big=-1;
 
-	if (last_small!=small) {
+	if (deco16_pf12_set_gfxbank_last_small!=small) {
 		if (pf1_tilemap_8x8)
 			tilemap_mark_all_tiles_dirty(pf1_tilemap_8x8);
 		if (pf2_tilemap_8x8)
 			tilemap_mark_all_tiles_dirty(pf2_tilemap_8x8);
-		last_small=small;
+		deco16_pf12_set_gfxbank_last_small=small;
 	}
 	deco16_pf12_8x8_gfx_bank=small;
 
-	if (last_big!=big) {
+	if (deco16_pf12_set_gfxbank_last_big!=big) {
 		if (pf1_tilemap_16x16)
 			tilemap_mark_all_tiles_dirty(pf1_tilemap_16x16);
 		if (pf2_tilemap_16x16)
 			tilemap_mark_all_tiles_dirty(pf2_tilemap_16x16);
-		last_big=big;
+		deco16_pf12_set_gfxbank_last_big=big;
 	}
 	deco16_pf12_16x16_gfx_bank=big;
 
 }
 
+static int deco16_pf34_set_gfxbank_last_big =-1;
+
 void deco16_pf34_set_gfxbank(int small, int big)
 {
-	static int last_big=-1;
 
-	if (last_big!=big) {
+	if (deco16_pf34_set_gfxbank_last_big!=big) {
 		if (pf3_tilemap_16x16)
 			tilemap_mark_all_tiles_dirty(pf3_tilemap_16x16);
 		if (pf4_tilemap_16x16)
 			tilemap_mark_all_tiles_dirty(pf4_tilemap_16x16);
-		last_big=big;
+		deco16_pf34_set_gfxbank_last_big=big;
 	}
 	deco16_pf34_16x16_gfx_bank=big;
 }
@@ -525,6 +531,32 @@ WRITE16_HANDLER( deco16_pf4_data_w )
 
 /*****************************************************************************************/
 
+
+static void deco16ic_postload(void)
+{
+	struct tilemap *tm[] = { pf1_tilemap_8x8, pf2_tilemap_8x8, pf1_tilemap_16x16, pf2_tilemap_16x16,
+			pf3_tilemap_16x16, pf4_tilemap_16x16 };
+	int i;
+	for (i = 0; i < 6; i++)
+		if (tm[i])
+			tilemap_mark_all_tiles_dirty(tm[i]);
+}
+
+static void deco16ic_register_state(void)
+{
+	state_save_register_func_postload(deco16ic_postload);
+	state_save_register_UINT16("deco16ic", 0, "priority", &deco16_priority, 1);
+	state_save_register_int("deco16ic", 0, "raster_display_position", &deco16_raster_display_position);
+	state_save_register_int("deco16ic", 0, "pf1_bank", &deco16_pf1_bank);
+	state_save_register_int("deco16ic", 0, "pf2_bank", &deco16_pf2_bank);
+	state_save_register_int("deco16ic", 0, "pf3_bank", &deco16_pf3_bank);
+	state_save_register_int("deco16ic", 0, "pf4_bank", &deco16_pf4_bank);
+	state_save_register_int("deco16ic", 0, "pf12_16x16_gfx_bank", &deco16_pf12_16x16_gfx_bank);
+	state_save_register_int("deco16ic", 0, "pf34_16x16_gfx_bank", &deco16_pf34_16x16_gfx_bank);
+	state_save_register_int("deco16ic", 0, "pf12_8x8_gfx_bank", &deco16_pf12_8x8_gfx_bank);
+	deco16ic_statics_register();
+}
+
 int deco16_1_video_init(void) /* 1 times playfield generator chip */
 {
 	pf2_tilemap_16x16 =	tilemap_create(get_pf2_tile_info,   deco16_scan_rows, TILEMAP_TRANSPARENT,16,16,64,32);
@@ -569,6 +601,7 @@ int deco16_1_video_init(void) /* 1 times playfield generator chip */
 
 	deco16_raster_display_position=0;
 
+	deco16ic_register_state();
 	return 0;
 }
 
@@ -623,6 +656,7 @@ int deco16_2_video_init(int split) /* 2 times playfield generator chips */
 
 	deco16_raster_display_position=0;
 
+	deco16ic_register_state();
 	return 0;
 }
 
@@ -1042,4 +1076,12 @@ static void custom_tilemap_draw(
 		}
 		src_y=(src_y+1)&height_mask;
 	}
+}
+
+
+static void deco16ic_statics_register(void)
+{
+	state_save_register_int("deco16ic", 0, "deco16_pf12_set_gfxbank_last_small", &deco16_pf12_set_gfxbank_last_small);
+	state_save_register_int("deco16ic", 0, "deco16_pf12_set_gfxbank_last_big", &deco16_pf12_set_gfxbank_last_big);
+	state_save_register_int("deco16ic", 0, "deco16_pf34_set_gfxbank_last_big", &deco16_pf34_set_gfxbank_last_big);
 }

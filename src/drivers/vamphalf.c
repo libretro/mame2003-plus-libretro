@@ -463,7 +463,7 @@ static void vh_speedup16(int which, UINT32 addr, UINT32 pc)
 {
 	vh_speedup_addr[which] = addr;
 	vh_speedup_pc[which] = pc;
-	install_mem_read16_handler(0, addr, addr + 1, which ? speedup16_1_r : speedup16_0_r);
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, addr, addr + 1, 0, 0, which ? speedup16_1_r : speedup16_0_r);
 }
 
 static void vh_speedup32n(int which, UINT32 addr, UINT32 pc)
@@ -471,7 +471,7 @@ static void vh_speedup32n(int which, UINT32 addr, UINT32 pc)
 	static const read32_handler h[3] = { speedup32_0_r, speedup32_1_r, speedup32_2_r };
 	vh_speedup_addr[which] = addr;
 	vh_speedup_pc[which] = pc;
-	install_mem_read32_handler(0, addr, addr + 3, h[which]);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, addr, addr + 3, 0, 0, h[which]);
 }
 
 static void vh_speedup32(UINT32 addr, UINT32 pc)
@@ -515,17 +515,17 @@ static WRITE32_HANDLER( yorijori_latch_w )
 		qs_latch_w((data >> 8) & 0xff);
 }
 
-static READ_HANDLER( qs_p1_r )
+static READ8_HANDLER( qs_p1_r )
 {
 	return qs_latch;
 }
 
-static READ_HANDLER( qs_p0_r )
+static READ8_HANDLER( qs_p0_r )
 {
 	return 0;
 }
 
-static WRITE_HANDLER( qs_p3_w )
+static WRITE8_HANDLER( qs_p3_w )
 {
 	if (!(data & 0x20))
 	{
@@ -535,24 +535,17 @@ static WRITE_HANDLER( qs_p3_w )
 	qs1000_set_bank(data & 7);
 }
 
-static MEMORY_READ_START( qs1000_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( qs1000_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( qs1000_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-MEMORY_END
-
-static PORT_READ_START( qs1000_readport )
-	{ I8051_P0, I8051_P0, qs_p0_r },
-	{ I8051_P1, I8051_P1, qs_p1_r },
-	{ I8051_P2, I8051_P3, qs_p0_r },
-PORT_END
-
-static PORT_WRITE_START( qs1000_writeport )
-	{ I8051_P0, I8051_P2, MWA_NOP },
-	{ I8051_P3, I8051_P3, qs_p3_w },
-PORT_END
+static ADDRESS_MAP_START( qs1000_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(I8051_P0, I8051_P0) AM_READ(qs_p0_r)
+	AM_RANGE(I8051_P1, I8051_P1) AM_READ(qs_p1_r)
+	AM_RANGE(I8051_P2, I8051_P3) AM_READ(qs_p0_r)
+	AM_RANGE(I8051_P0, I8051_P2) AM_WRITE(MWA8_NOP)
+	AM_RANGE(I8051_P3, I8051_P3) AM_WRITE(qs_p3_w)
+ADDRESS_MAP_END
 
 static void vh_qs1000_init(void)
 {
@@ -596,7 +589,7 @@ static READ32_HANDLER( in1_32lo_r ) { return readinputport(1); }
 static UINT8 *vh_gfx;
 static UINT32 vh_gfx_tiles;
 
-static INLINE UINT16 vh_tile(int i)
+INLINE UINT16 vh_tile(int i)
 {
 	if (vh_bus32)
 		return (i & 1) ? (vh_tiles32[i >> 1] & 0xffff) : (vh_tiles32[i >> 1] >> 16);
@@ -800,305 +793,212 @@ static VIDEO_UPDATE( vamphalf )
 ***************************************************************************/
 
 /* E1-16T / GMS30C2116: 16-bit data bus */
-static MEMORY_READ16_START( common_readmem )
-	{ 0x00000000, 0x001fffff, MRA16_RAM },
-	{ 0x40000000, 0x4003ffff, MRA16_RAM },
-	{ 0x80000000, 0x8000ffff, vh_palette16_r },
-	{ 0xfff00000, 0xffffffff, MRA16_BANK1 },
-MEMORY_END
 
-static MEMORY_WRITE16_START( common_writemem )
-	{ 0x00000000, 0x001fffff, MWA16_RAM, &vh_wram16 },
-	{ 0x40000000, 0x4003ffff, MWA16_RAM, &vh_tiles16 },
-	{ 0x80000000, 0x8000ffff, vh_palette16_w },
-	{ 0xfff00000, 0xffffffff, MWA16_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( common_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x00000000, 0x001fffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&vh_wram16)
+	AM_RANGE(0x40000000, 0x4003ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&vh_tiles16)
+	AM_RANGE(0x80000000, 0x8000ffff) AM_READWRITE(vh_palette16_r, vh_palette16_w)
+	AM_RANGE(0xfff00000, 0xffffffff) AM_READWRITE(MRA16_BANK1, MWA16_ROM)
+ADDRESS_MAP_END
 
 /* E1-32T: 32-bit data bus */
-static MEMORY_READ32_START( common32_readmem )
-	{ 0x00000000, 0x001fffff, MRA32_RAM },
-	{ 0x40000000, 0x4003ffff, MRA32_RAM },
-	{ 0x80000000, 0x8000ffff, vh_palette32_r },
-	{ 0xfff00000, 0xffffffff, MRA32_BANK1 },
-MEMORY_END
 
-static MEMORY_WRITE32_START( common32_writemem )
-	{ 0x00000000, 0x001fffff, MWA32_RAM, &vh_wram32 },
-	{ 0x40000000, 0x4003ffff, MWA32_RAM, &vh_tiles32 },
-	{ 0x80000000, 0x8000ffff, vh_palette32_w },
-	{ 0xfff00000, 0xffffffff, MWA32_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( common32_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x00000000, 0x001fffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&vh_wram32)
+	AM_RANGE(0x40000000, 0x4003ffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&vh_tiles32)
+	AM_RANGE(0x80000000, 0x8000ffff) AM_READWRITE(vh_palette32_r, vh_palette32_w)
+	AM_RANGE(0xfff00000, 0xffffffff) AM_READWRITE(MRA32_BANK1, MWA32_ROM)
+ADDRESS_MAP_END
 
 /* E1-32XN: Age of Heroes */
-static MEMORY_READ32_START( aoh_readmem )
-	{ 0x00000000, 0x003fffff, MRA32_RAM },
-	{ 0x40000000, 0x4003ffff, MRA32_RAM },
-	{ 0x80000000, 0x8000ffff, vh_palette32_r },
-	{ 0x80210000, 0x80210003, aoh_in1_r },
-	{ 0x80220000, 0x80220003, aoh_in0_r },
-	{ 0xffc00000, 0xffffffff, MRA32_BANK1 },
-MEMORY_END
 
-static MEMORY_WRITE32_START( aoh_writemem )
-	{ 0x00000000, 0x003fffff, MWA32_RAM, &vh_wram32 },
-	{ 0x40000000, 0x4003ffff, MWA32_RAM, &vh_tiles32 },
-	{ 0x80000000, 0x8000ffff, vh_palette32_w },
-	{ 0xffc00000, 0xffffffff, MWA32_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( aoh_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x00000000, 0x003fffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&vh_wram32)
+	AM_RANGE(0x40000000, 0x4003ffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&vh_tiles32)
+	AM_RANGE(0x80000000, 0x8000ffff) AM_READWRITE(vh_palette32_r, vh_palette32_w)
+	AM_RANGE(0x80210000, 0x80210003) AM_READ(aoh_in1_r)
+	AM_RANGE(0x80220000, 0x80220003) AM_READ(aoh_in0_r)
+	AM_RANGE(0xffc00000, 0xffffffff) AM_READWRITE(MRA32_BANK1, MWA32_ROM)
+ADDRESS_MAP_END
 
 /* Yori Jori Kuk Kuk: 2MB program ROM */
-static MEMORY_READ32_START( yorijori_readmem )
-	{ 0x00000000, 0x001fffff, MRA32_RAM },
-	{ 0x40000000, 0x4003ffff, MRA32_RAM },
-	{ 0x80000000, 0x8000ffff, vh_palette32_r },
-	{ 0xffe00000, 0xffffffff, MRA32_BANK1 },
-MEMORY_END
 
-static MEMORY_WRITE32_START( yorijori_writemem )
-	{ 0x00000000, 0x001fffff, MWA32_RAM, &vh_wram32 },
-	{ 0x40000000, 0x4003ffff, MWA32_RAM, &vh_tiles32 },
-	{ 0x80000000, 0x8000ffff, vh_palette32_w },
-	{ 0xffe00000, 0xffffffff, MWA32_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( yorijori_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x00000000, 0x001fffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&vh_wram32)
+	AM_RANGE(0x40000000, 0x4003ffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&vh_tiles32)
+	AM_RANGE(0x80000000, 0x8000ffff) AM_READWRITE(vh_palette32_r, vh_palette32_w)
+	AM_RANGE(0xffe00000, 0xffffffff) AM_READWRITE(MRA32_BANK1, MWA32_ROM)
+ADDRESS_MAP_END
 
 /***************************************************************************
     I/O maps (port address = (address >> 11) & 0x7ffc)
 ***************************************************************************/
 
-static PORT_READ16_START( vamphalf_readport )
-	{ 0x0c0, 0x0c3, oki16_r },
-	{ 0x144, 0x147, ym_status16_odd_r },
-	{ 0x1c0, 0x1c3, eeprom16_r },
-	{ 0x600, 0x603, in1_16_r },
-	{ 0x604, 0x607, in0_16_r },
-PORT_END
+static ADDRESS_MAP_START( vamphalf_portmap, ADDRESS_SPACE_IO, 16 )
+	AM_RANGE(0x0c0, 0x0c3) AM_READWRITE(oki16_r, oki16_w)
+	AM_RANGE(0x140, 0x143) AM_WRITE(ym_addr16_w)
+	AM_RANGE(0x144, 0x147) AM_READWRITE(ym_status16_odd_r, ym_data16_odd_w)
+	AM_RANGE(0x1c0, 0x1c3) AM_READ(eeprom16_r)
+	AM_RANGE(0x240, 0x243) AM_WRITE(flipscreen16_w)
+	AM_RANGE(0x600, 0x603) AM_READ(in1_16_r)
+	AM_RANGE(0x604, 0x607) AM_READ(in0_16_r)
+	AM_RANGE(0x608, 0x60b) AM_WRITE(eeprom16_w)
+ADDRESS_MAP_END
 
-static PORT_WRITE16_START( vamphalf_writeport )
-	{ 0x0c0, 0x0c3, oki16_w },
-	{ 0x140, 0x143, ym_addr16_w },
-	{ 0x144, 0x147, ym_data16_odd_w },
-	{ 0x240, 0x243, flipscreen16_w },
-	{ 0x608, 0x60b, eeprom16_w },
-PORT_END
+static ADDRESS_MAP_START( coolmini_portmap, ADDRESS_SPACE_IO, 16 )
+	AM_RANGE(0x200, 0x203) AM_WRITE(flipscreen16_w)
+	AM_RANGE(0x300, 0x303) AM_READ(in1_16_r)
+	AM_RANGE(0x304, 0x307) AM_READ(in0_16_r)
+	AM_RANGE(0x308, 0x30b) AM_WRITE(eeprom16_w)
+	AM_RANGE(0x4c0, 0x4c3) AM_READWRITE(oki16_r, oki16_w)
+	AM_RANGE(0x540, 0x543) AM_WRITE(ym_addr16_w)
+	AM_RANGE(0x544, 0x547) AM_READWRITE(ym_status16_r, ym_data16_w)
+	AM_RANGE(0x7c0, 0x7c3) AM_READ(eeprom16_r)
+ADDRESS_MAP_END
 
-static PORT_READ16_START( coolmini_readport )
-	{ 0x300, 0x303, in1_16_r },
-	{ 0x304, 0x307, in0_16_r },
-	{ 0x4c0, 0x4c3, oki16_r },
-	{ 0x544, 0x547, ym_status16_r },
-	{ 0x7c0, 0x7c3, eeprom16_r },
-PORT_END
+static ADDRESS_MAP_START( mrkicker_portmap, ADDRESS_SPACE_IO, 16 )
+	AM_RANGE(0x000, 0x003) AM_WRITE(mrkicker_oki_bank_w)
+	AM_RANGE(0x200, 0x203) AM_WRITE(flipscreen16_w)
+	AM_RANGE(0x300, 0x303) AM_READ(in1_16_r)
+	AM_RANGE(0x304, 0x307) AM_READ(in0_16_r)
+	AM_RANGE(0x308, 0x30b) AM_WRITE(eeprom16_w)
+	AM_RANGE(0x4c0, 0x4c3) AM_READWRITE(oki16_r, oki16_w)
+	AM_RANGE(0x540, 0x543) AM_WRITE(ym_addr16_w)
+	AM_RANGE(0x544, 0x547) AM_READWRITE(ym_status16_r, ym_data16_w)
+	AM_RANGE(0x7c0, 0x7c3) AM_READ(eeprom16_r)
+ADDRESS_MAP_END
 
-static PORT_WRITE16_START( coolmini_writeport )
-	{ 0x200, 0x203, flipscreen16_w },
-	{ 0x308, 0x30b, eeprom16_w },
-	{ 0x4c0, 0x4c3, oki16_w },
-	{ 0x540, 0x543, ym_addr16_w },
-	{ 0x544, 0x547, ym_data16_w },
-PORT_END
+static ADDRESS_MAP_START( suplup_portmap, ADDRESS_SPACE_IO, 16 )
+	AM_RANGE(0x020, 0x023) AM_WRITE(eeprom16_w)
+	AM_RANGE(0x040, 0x043) AM_READ(in0_16_r)
+	AM_RANGE(0x060, 0x063) AM_READ(in1_16_r)
+	AM_RANGE(0x080, 0x083) AM_READWRITE(oki16_r, oki16_w)
+	AM_RANGE(0x0c0, 0x0c3) AM_WRITE(ym_addr16_w)
+	AM_RANGE(0x0c4, 0x0c7) AM_READWRITE(ym_status16_r, ym_data16_w)
+	AM_RANGE(0x100, 0x103) AM_READ(eeprom16_r)
+ADDRESS_MAP_END
 
-static PORT_WRITE16_START( mrkicker_writeport )
-	{ 0x000, 0x003, mrkicker_oki_bank_w },
-	{ 0x200, 0x203, flipscreen16_w },
-	{ 0x308, 0x30b, eeprom16_w },
-	{ 0x4c0, 0x4c3, oki16_w },
-	{ 0x540, 0x543, ym_addr16_w },
-	{ 0x544, 0x547, ym_data16_w },
-PORT_END
+static ADDRESS_MAP_START( jmpbreak_portmap, ADDRESS_SPACE_IO, 16 )
+	AM_RANGE(0x0c0, 0x0c3) AM_READWRITE(MRA16_NOP, MWA16_NOP)
+	AM_RANGE(0x100, 0x103) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0x240, 0x243) AM_READ(in0_16_r)
+	AM_RANGE(0x280, 0x283) AM_WRITE(eeprom16_w)
+	AM_RANGE(0x2c0, 0x2c3) AM_READ(eeprom16_r)
+	AM_RANGE(0x440, 0x443) AM_READWRITE(oki16_r, oki16_w)
+	AM_RANGE(0x540, 0x543) AM_READ(in1_16_r)
+	AM_RANGE(0x680, 0x683) AM_WRITE(ym_addr16_w)
+	AM_RANGE(0x684, 0x687) AM_READWRITE(ym_status16_r, ym_data16_w)
+ADDRESS_MAP_END
 
-static PORT_READ16_START( suplup_readport )
-	{ 0x040, 0x043, in0_16_r },
-	{ 0x060, 0x063, in1_16_r },
-	{ 0x080, 0x083, oki16_r },
-	{ 0x0c4, 0x0c7, ym_status16_r },
-	{ 0x100, 0x103, eeprom16_r },
-PORT_END
+static ADDRESS_MAP_START( worldadv_portmap, ADDRESS_SPACE_IO, 16 )
+	AM_RANGE(0x180, 0x183) AM_WRITE(eeprom16_w)
+	AM_RANGE(0x280, 0x283) AM_READ(in0_16_r)
+	AM_RANGE(0x340, 0x343) AM_READ(in1_16_r)
+	AM_RANGE(0x640, 0x643) AM_READWRITE(oki16_r, oki16_w)
+	AM_RANGE(0x700, 0x703) AM_WRITE(ym_addr16_w)
+	AM_RANGE(0x704, 0x707) AM_READWRITE(ym_status16_r, ym_data16_w)
+	AM_RANGE(0x780, 0x783) AM_READ(eeprom16_r)
+ADDRESS_MAP_END
 
-static PORT_WRITE16_START( suplup_writeport )
-	{ 0x020, 0x023, eeprom16_w },
-	{ 0x080, 0x083, oki16_w },
-	{ 0x0c0, 0x0c3, ym_addr16_w },
-	{ 0x0c4, 0x0c7, ym_data16_w },
-PORT_END
+static ADDRESS_MAP_START( solitaire_portmap, ADDRESS_SPACE_IO, 16 )
+	AM_RANGE(0x000, 0x003) AM_READ(eeprom16_r)
+	AM_RANGE(0x0c0, 0x0c3) AM_READ(in0_16_r)
+	AM_RANGE(0x140, 0x143) AM_READWRITE(oki16_r, oki16_w)
+	AM_RANGE(0x440, 0x443) AM_READ(in1_16_r)
+	AM_RANGE(0x504, 0x50b) AM_WRITE(MWA16_NOP)	/* lamps */
+	AM_RANGE(0x580, 0x583) AM_WRITE(ym_addr16_w)
+	AM_RANGE(0x584, 0x587) AM_READWRITE(ym_status16_r, ym_data16_w)
+	AM_RANGE(0x680, 0x683) AM_WRITE(eeprom16_w)
+ADDRESS_MAP_END
 
-static PORT_READ16_START( jmpbreak_readport )
-	{ 0x0c0, 0x0c3, MRA16_NOP },
-	{ 0x240, 0x243, in0_16_r },
-	{ 0x2c0, 0x2c3, eeprom16_r },
-	{ 0x440, 0x443, oki16_r },
-	{ 0x540, 0x543, in1_16_r },
-	{ 0x684, 0x687, ym_status16_r },
-PORT_END
+static ADDRESS_MAP_START( mrdig_portmap, ADDRESS_SPACE_IO, 16 )
+	AM_RANGE(0x080, 0x083) AM_READWRITE(oki16_r, oki16_w)
+	AM_RANGE(0x0c0, 0x0c3) AM_WRITE(ym_addr16_w)
+	AM_RANGE(0x0c4, 0x0c7) AM_READWRITE(ym_status16_r, ym_data16_w)
+	AM_RANGE(0x180, 0x183) AM_READ(eeprom16_r)
+	AM_RANGE(0x280, 0x283) AM_READ(in1_16_r)
+	AM_RANGE(0x3c0, 0x3c3) AM_WRITE(eeprom16_w)
+	AM_RANGE(0x500, 0x503) AM_READ(in0_16_r)
+ADDRESS_MAP_END
 
-static PORT_WRITE16_START( jmpbreak_writeport )
-	{ 0x0c0, 0x0c3, MWA16_NOP },
-	{ 0x100, 0x103, MWA16_NOP },
-	{ 0x280, 0x283, eeprom16_w },
-	{ 0x440, 0x443, oki16_w },
-	{ 0x680, 0x683, ym_addr16_w },
-	{ 0x684, 0x687, ym_data16_w },
-PORT_END
+static ADDRESS_MAP_START( boonggab_portmap, ADDRESS_SPACE_IO, 16 )
+	AM_RANGE(0x0c0, 0x0c3) AM_READ(eeprom16_r)
+	AM_RANGE(0x200, 0x203) AM_READWRITE(MRA16_NOP, MWA16_NOP)
+	AM_RANGE(0x300, 0x303) AM_WRITE(flipscreen16_w)
+	AM_RANGE(0x400, 0x403) AM_READ(in1_16_r)
+	AM_RANGE(0x404, 0x407) AM_READ(boonggab_in0_r)
+	AM_RANGE(0x408, 0x40b) AM_WRITE(eeprom16_w)
+	AM_RANGE(0x410, 0x41b) AM_WRITE(MWA16_NOP)	/* prize, lamps */
+	AM_RANGE(0x600, 0x603) AM_WRITE(boonggab_oki_bank_w)
+	AM_RANGE(0x700, 0x703) AM_READWRITE(oki16_r, oki16_w)
+	AM_RANGE(0x740, 0x743) AM_WRITE(ym_addr16_odd_w)
+	AM_RANGE(0x744, 0x747) AM_READWRITE(ym_status16_odd_r, ym_data16_odd_w)
+ADDRESS_MAP_END
 
-static PORT_READ16_START( worldadv_readport )
-	{ 0x280, 0x283, in0_16_r },
-	{ 0x340, 0x343, in1_16_r },
-	{ 0x640, 0x643, oki16_r },
-	{ 0x704, 0x707, ym_status16_r },
-	{ 0x780, 0x783, eeprom16_r },
-PORT_END
+static ADDRESS_MAP_START( misncrft_portmap, ADDRESS_SPACE_IO, 16 )
+	AM_RANGE(0x100, 0x103) AM_WRITE(flipscreen16_w)
+	AM_RANGE(0x200, 0x203) AM_READ(in0_16_r)
+	AM_RANGE(0x240, 0x243) AM_READ(in1_16_r)
+	AM_RANGE(0x3c0, 0x3c3) AM_WRITE(eeprom16_w)
+	AM_RANGE(0x400, 0x403) AM_WRITE(qs_latch16_w)
+	AM_RANGE(0x580, 0x583) AM_READ(eeprom16_r)
+ADDRESS_MAP_END
 
-static PORT_WRITE16_START( worldadv_writeport )
-	{ 0x180, 0x183, eeprom16_w },
-	{ 0x640, 0x643, oki16_w },
-	{ 0x700, 0x703, ym_addr16_w },
-	{ 0x704, 0x707, ym_data16_w },
-PORT_END
+static ADDRESS_MAP_START( wyvernwg_portmap, ADDRESS_SPACE_IO, 32 )
+	AM_RANGE(0x1800, 0x1803) AM_READWRITE(wyvernwg_prot_r, wyvernwg_prot_w)
+	AM_RANGE(0x2000, 0x2003) AM_WRITE(flipscreen32_w)
+	AM_RANGE(0x2800, 0x2803) AM_READ(in0_32lo_r)
+	AM_RANGE(0x3000, 0x3003) AM_READ(in1_32lo_r)
+	AM_RANGE(0x5400, 0x5403) AM_WRITE(wyvernwg_latch_w)
+	AM_RANGE(0x7000, 0x7003) AM_WRITE(eeprom32_w)
+	AM_RANGE(0x7c00, 0x7c03) AM_READ(eeprom32_r)
+ADDRESS_MAP_END
 
-static PORT_READ16_START( solitaire_readport )
-	{ 0x000, 0x003, eeprom16_r },
-	{ 0x0c0, 0x0c3, in0_16_r },
-	{ 0x140, 0x143, oki16_r },
-	{ 0x440, 0x443, in1_16_r },
-	{ 0x584, 0x587, ym_status16_r },
-PORT_END
+static ADDRESS_MAP_START( yorijori_portmap, ADDRESS_SPACE_IO, 32 )
+	AM_RANGE(0x2400, 0x2403) AM_READ(finalgdr_prot_r)
+	AM_RANGE(0x3400, 0x3403) AM_READ(in0_32_r)
+	AM_RANGE(0x3800, 0x3803) AM_WRITE(yorijori_latch_w)
+	AM_RANGE(0x3c00, 0x3c03) AM_READ(in1_32_r)
+	AM_RANGE(0x4400, 0x4403) AM_READ(eeprom32_r)
+	AM_RANGE(0x6000, 0x6003) AM_READWRITE(MRA32_NOP, yorijori_eeprom_w)
+	AM_RANGE(0x6040, 0x6043) AM_WRITE(finalgdr_prot_w)
+ADDRESS_MAP_END
 
-static PORT_WRITE16_START( solitaire_writeport )
-	{ 0x140, 0x143, oki16_w },
-	{ 0x504, 0x50b, MWA16_NOP },	/* lamps */
-	{ 0x580, 0x583, ym_addr16_w },
-	{ 0x584, 0x587, ym_data16_w },
-	{ 0x680, 0x683, eeprom16_w },
-PORT_END
+static ADDRESS_MAP_START( finalgdr_portmap, ADDRESS_SPACE_IO, 32 )
+	AM_RANGE(0x2400, 0x2403) AM_READ(finalgdr_prot_r)
+	AM_RANGE(0x2800, 0x2803) AM_WRITE(finalgdr_backupram_bank_w)
+	AM_RANGE(0x2c00, 0x2dff) AM_READWRITE(finalgdr_backupram_r, finalgdr_backupram_w)
+	AM_RANGE(0x3000, 0x3007) AM_READWRITE(ym32_r, ym32_w)
+	AM_RANGE(0x3400, 0x3403) AM_READWRITE(oki32_0_r, oki32_0_w)
+	AM_RANGE(0x3800, 0x3803) AM_READ(in0_32_r)
+	AM_RANGE(0x3c00, 0x3c03) AM_READ(in1_32_r)
+	AM_RANGE(0x4400, 0x4403) AM_READ(eeprom32_r)
+	AM_RANGE(0x6000, 0x6003) AM_READWRITE(MRA32_NOP, finalgdr_eeprom_w)
+	AM_RANGE(0x6040, 0x6043) AM_WRITE(finalgdr_prot_w)
+	AM_RANGE(0x6060, 0x6063) AM_WRITE(MWA32_NOP)	/* prize */
+	AM_RANGE(0x60a0, 0x60a3) AM_WRITE(finalgdr_oki_bank_w)
+ADDRESS_MAP_END
 
-static PORT_READ16_START( mrdig_readport )
-	{ 0x080, 0x083, oki16_r },
-	{ 0x0c4, 0x0c7, ym_status16_r },
-	{ 0x180, 0x183, eeprom16_r },
-	{ 0x280, 0x283, in1_16_r },
-	{ 0x500, 0x503, in0_16_r },
-PORT_END
+static ADDRESS_MAP_START( mrkickera_portmap, ADDRESS_SPACE_IO, 32 )
+	AM_RANGE(0x2400, 0x2403) AM_READ(eeprom32_r)
+	AM_RANGE(0x4000, 0x4003) AM_READWRITE(MRA32_NOP, finalgdr_eeprom_w)
+	AM_RANGE(0x4040, 0x4043) AM_WRITE(finalgdr_prot_w)
+	AM_RANGE(0x4084, 0x4087) AM_WRITE(MWA32_NOP)
+	AM_RANGE(0x40a0, 0x40a3) AM_WRITE(finalgdr_oki_bank_w)
+	AM_RANGE(0x6400, 0x6403) AM_READ(finalgdr_prot_r)
+	AM_RANGE(0x7000, 0x7007) AM_READWRITE(ym32_r, ym32_w)
+	AM_RANGE(0x7400, 0x7403) AM_READWRITE(oki32_0_r, oki32_0_w)
+	AM_RANGE(0x7800, 0x7803) AM_READ(in0_32_r)
+	AM_RANGE(0x7c00, 0x7c03) AM_READ(in1_32_r)
+ADDRESS_MAP_END
 
-static PORT_WRITE16_START( mrdig_writeport )
-	{ 0x080, 0x083, oki16_w },
-	{ 0x0c0, 0x0c3, ym_addr16_w },
-	{ 0x0c4, 0x0c7, ym_data16_w },
-	{ 0x3c0, 0x3c3, eeprom16_w },
-PORT_END
-
-static PORT_READ16_START( boonggab_readport )
-	{ 0x0c0, 0x0c3, eeprom16_r },
-	{ 0x200, 0x203, MRA16_NOP },
-	{ 0x400, 0x403, in1_16_r },
-	{ 0x404, 0x407, boonggab_in0_r },
-	{ 0x700, 0x703, oki16_r },
-	{ 0x744, 0x747, ym_status16_odd_r },
-PORT_END
-
-static PORT_WRITE16_START( boonggab_writeport )
-	{ 0x200, 0x203, MWA16_NOP },
-	{ 0x300, 0x303, flipscreen16_w },
-	{ 0x408, 0x40b, eeprom16_w },
-	{ 0x410, 0x41b, MWA16_NOP },	/* prize, lamps */
-	{ 0x600, 0x603, boonggab_oki_bank_w },
-	{ 0x700, 0x703, oki16_w },
-	{ 0x740, 0x743, ym_addr16_odd_w },
-	{ 0x744, 0x747, ym_data16_odd_w },
-PORT_END
-
-static PORT_READ16_START( misncrft_readport )
-	{ 0x200, 0x203, in0_16_r },
-	{ 0x240, 0x243, in1_16_r },
-	{ 0x580, 0x583, eeprom16_r },
-PORT_END
-
-static PORT_WRITE16_START( misncrft_writeport )
-	{ 0x100, 0x103, flipscreen16_w },
-	{ 0x3c0, 0x3c3, eeprom16_w },
-	{ 0x400, 0x403, qs_latch16_w },
-PORT_END
-
-static PORT_READ32_START( wyvernwg_readport )
-	{ 0x1800, 0x1803, wyvernwg_prot_r },
-	{ 0x2800, 0x2803, in0_32lo_r },
-	{ 0x3000, 0x3003, in1_32lo_r },
-	{ 0x7c00, 0x7c03, eeprom32_r },
-PORT_END
-
-static PORT_WRITE32_START( wyvernwg_writeport )
-	{ 0x1800, 0x1803, wyvernwg_prot_w },
-	{ 0x2000, 0x2003, flipscreen32_w },
-	{ 0x5400, 0x5403, wyvernwg_latch_w },
-	{ 0x7000, 0x7003, eeprom32_w },
-PORT_END
-
-static PORT_READ32_START( yorijori_readport )
-	{ 0x2400, 0x2403, finalgdr_prot_r },
-	{ 0x3400, 0x3403, in0_32_r },
-	{ 0x3c00, 0x3c03, in1_32_r },
-	{ 0x4400, 0x4403, eeprom32_r },
-	{ 0x6000, 0x6003, MRA32_NOP },
-PORT_END
-
-static PORT_WRITE32_START( yorijori_writeport )
-	{ 0x3800, 0x3803, yorijori_latch_w },
-	{ 0x6000, 0x6003, yorijori_eeprom_w },
-	{ 0x6040, 0x6043, finalgdr_prot_w },
-PORT_END
-
-static PORT_READ32_START( finalgdr_readport )
-	{ 0x2400, 0x2403, finalgdr_prot_r },
-	{ 0x2c00, 0x2dff, finalgdr_backupram_r },
-	{ 0x3000, 0x3007, ym32_r },
-	{ 0x3400, 0x3403, oki32_0_r },
-	{ 0x3800, 0x3803, in0_32_r },
-	{ 0x3c00, 0x3c03, in1_32_r },
-	{ 0x4400, 0x4403, eeprom32_r },
-	{ 0x6000, 0x6003, MRA32_NOP },
-PORT_END
-
-static PORT_WRITE32_START( finalgdr_writeport )
-	{ 0x2800, 0x2803, finalgdr_backupram_bank_w },
-	{ 0x2c00, 0x2dff, finalgdr_backupram_w },
-	{ 0x3000, 0x3007, ym32_w },
-	{ 0x3400, 0x3403, oki32_0_w },
-	{ 0x6000, 0x6003, finalgdr_eeprom_w },
-	{ 0x6040, 0x6043, finalgdr_prot_w },
-	{ 0x6060, 0x6063, MWA32_NOP },	/* prize */
-	{ 0x60a0, 0x60a3, finalgdr_oki_bank_w },
-PORT_END
-
-static PORT_READ32_START( mrkickera_readport )
-	{ 0x2400, 0x2403, eeprom32_r },
-	{ 0x4000, 0x4003, MRA32_NOP },
-	{ 0x6400, 0x6403, finalgdr_prot_r },
-	{ 0x7000, 0x7007, ym32_r },
-	{ 0x7400, 0x7403, oki32_0_r },
-	{ 0x7800, 0x7803, in0_32_r },
-	{ 0x7c00, 0x7c03, in1_32_r },
-PORT_END
-
-static PORT_WRITE32_START( mrkickera_writeport )
-	{ 0x4000, 0x4003, finalgdr_eeprom_w },
-	{ 0x4040, 0x4043, finalgdr_prot_w },
-	{ 0x4084, 0x4087, MWA32_NOP },
-	{ 0x40a0, 0x40a3, finalgdr_oki_bank_w },
-	{ 0x7000, 0x7007, ym32_w },
-	{ 0x7400, 0x7403, oki32_0_w },
-PORT_END
-
-static PORT_READ32_START( aoh_readport )
-	{ 0x0620, 0x0623, oki32_1_r },
-	{ 0x0640, 0x0647, ym32_r },
-	{ 0x0660, 0x0663, oki32_0_r },
-PORT_END
-
-static PORT_WRITE32_START( aoh_writeport )
-	{ 0x0480, 0x0483, eeprom32_w },
-	{ 0x0620, 0x0623, oki32_1_w },
-	{ 0x0640, 0x0647, ym32_w },
-	{ 0x0660, 0x0663, oki32_0_w },
-	{ 0x0680, 0x0683, aoh_oki_bank_w },
-PORT_END
+static ADDRESS_MAP_START( aoh_portmap, ADDRESS_SPACE_IO, 32 )
+	AM_RANGE(0x0480, 0x0483) AM_WRITE(eeprom32_w)
+	AM_RANGE(0x0620, 0x0623) AM_READWRITE(oki32_1_r, oki32_1_w)
+	AM_RANGE(0x0640, 0x0647) AM_READWRITE(ym32_r, ym32_w)
+	AM_RANGE(0x0660, 0x0663) AM_READWRITE(oki32_0_r, oki32_0_w)
+	AM_RANGE(0x0680, 0x0683) AM_WRITE(aoh_oki_bank_w)
+ADDRESS_MAP_END
 
 /***************************************************************************
     Input ports
@@ -1343,8 +1243,8 @@ static struct OKIM6295interface okim6295_interface_aoh =
 
 static MACHINE_DRIVER_START( common )
 	MDRV_CPU_ADD_TAG("main", E116T, 50000000)	/* 50 MHz */
-	MDRV_CPU_MEMORY(common_readmem,common_writemem)
-	MDRV_CPU_PORTS(vamphalf_readport,vamphalf_writeport)
+	MDRV_CPU_PROGRAM_MAP(common_map, 0)
+	MDRV_CPU_IO_MAP(vamphalf_portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq1_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(59)
@@ -1374,19 +1274,19 @@ MACHINE_DRIVER_END
 static MACHINE_DRIVER_START( coolmini )
 	MDRV_IMPORT_FROM(common)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(coolmini_readport,coolmini_writeport)
+	MDRV_CPU_IO_MAP(coolmini_portmap, 0)
 MACHINE_DRIVER_END
 
 static MACHINE_DRIVER_START( mrkicker )
 	MDRV_IMPORT_FROM(common)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(coolmini_readport,mrkicker_writeport)
+	MDRV_CPU_IO_MAP(mrkicker_portmap, 0)
 MACHINE_DRIVER_END
 
 static MACHINE_DRIVER_START( suplup )
 	MDRV_IMPORT_FROM(common)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(suplup_readport,suplup_writeport)
+	MDRV_CPU_IO_MAP(suplup_portmap, 0)
 
 	/* 14.31818MHz instead of 28MHz */
 	MDRV_SOUND_REPLACE("ym", YM2151, ym2151_interface_14mhz)
@@ -1396,58 +1296,59 @@ MACHINE_DRIVER_END
 static MACHINE_DRIVER_START( jmpbreak )
 	MDRV_IMPORT_FROM(common)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(jmpbreak_readport,jmpbreak_writeport)
+	MDRV_CPU_IO_MAP(jmpbreak_portmap, 0)
 MACHINE_DRIVER_END
 
 static MACHINE_DRIVER_START( solitaire )
 	MDRV_IMPORT_FROM(common)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(solitaire_readport,solitaire_writeport)
+	MDRV_CPU_IO_MAP(solitaire_portmap, 0)
 MACHINE_DRIVER_END
 
 static MACHINE_DRIVER_START( newxpang )
 	MDRV_IMPORT_FROM(common)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(mrdig_readport,mrdig_writeport)
+	MDRV_CPU_IO_MAP(mrdig_portmap, 0)
 MACHINE_DRIVER_END
 
 static MACHINE_DRIVER_START( worldadv )
 	MDRV_IMPORT_FROM(common)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(worldadv_readport,worldadv_writeport)
+	MDRV_CPU_IO_MAP(worldadv_portmap, 0)
 MACHINE_DRIVER_END
 
 static MACHINE_DRIVER_START( mrdig )
 	MDRV_IMPORT_FROM(common)
 	MDRV_CPU_REPLACE("main", GMS30C2116, 50000000)	/* 50 MHz */
-	MDRV_CPU_PORTS(mrdig_readport,mrdig_writeport)
+	MDRV_CPU_IO_MAP(mrdig_portmap, 0)
 MACHINE_DRIVER_END
 
 static MACHINE_DRIVER_START( boonggab )
 	MDRV_IMPORT_FROM(common)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_PORTS(boonggab_readport,boonggab_writeport)
+	MDRV_CPU_IO_MAP(boonggab_portmap, 0)
 MACHINE_DRIVER_END
 
 static MACHINE_DRIVER_START( finalgdr )
 	MDRV_IMPORT_FROM(common)
 	MDRV_CPU_REPLACE("main", E132T, 50000000)	/* 50 MHz */
-	MDRV_CPU_MEMORY(common32_readmem,common32_writemem)
-	MDRV_CPU_PORTS(finalgdr_readport,finalgdr_writeport)
+	MDRV_CPU_PROGRAM_MAP(common32_map, 0)
+	MDRV_CPU_IO_MAP(finalgdr_portmap, 0)
 MACHINE_DRIVER_END
 
 static MACHINE_DRIVER_START( mrkickera )
 	MDRV_IMPORT_FROM(common)
 	MDRV_CPU_REPLACE("main", E132T, 50000000)	/* 50 MHz */
-	MDRV_CPU_MEMORY(common32_readmem,common32_writemem)
-	MDRV_CPU_PORTS(mrkickera_readport,mrkickera_writeport)
+	MDRV_CPU_PROGRAM_MAP(common32_map, 0)
+	MDRV_CPU_IO_MAP(mrkickera_portmap, 0)
 MACHINE_DRIVER_END
 
 static MACHINE_DRIVER_START( sound_qs1000 )
 	MDRV_CPU_ADD_TAG("qs1000", I8052, 24000000 / I8051_CLOCK_DIVIDER)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(qs1000_readmem,qs1000_writemem)
-	MDRV_CPU_PORTS(qs1000_readport,qs1000_writeport)
+	MDRV_CPU_PROGRAM_MAP(qs1000_map, 0)
+	MDRV_CPU_DATA_MAP(qs1000_data_map, 0)
+	MDRV_CPU_IO_MAP(qs1000_portmap, 0)
 
 	MDRV_SOUND_REMOVE("ym")
 	MDRV_SOUND_REMOVE("oki")
@@ -1457,31 +1358,31 @@ MACHINE_DRIVER_END
 static MACHINE_DRIVER_START( misncrft )
 	MDRV_IMPORT_FROM(common)
 	MDRV_CPU_REPLACE("main", GMS30C2116, 50000000)	/* 50 MHz */
-	MDRV_CPU_PORTS(misncrft_readport,misncrft_writeport)
+	MDRV_CPU_IO_MAP(misncrft_portmap, 0)
 	MDRV_IMPORT_FROM(sound_qs1000)
 MACHINE_DRIVER_END
 
 static MACHINE_DRIVER_START( wyvernwg )
 	MDRV_IMPORT_FROM(common)
 	MDRV_CPU_REPLACE("main", E132T, 50000000)	/* 50 MHz */
-	MDRV_CPU_MEMORY(common32_readmem,common32_writemem)
-	MDRV_CPU_PORTS(wyvernwg_readport,wyvernwg_writeport)
+	MDRV_CPU_PROGRAM_MAP(common32_map, 0)
+	MDRV_CPU_IO_MAP(wyvernwg_portmap, 0)
 	MDRV_IMPORT_FROM(sound_qs1000)
 MACHINE_DRIVER_END
 
 static MACHINE_DRIVER_START( yorijori )
 	MDRV_IMPORT_FROM(common)
 	MDRV_CPU_REPLACE("main", E132T, 50000000)	/* 50 MHz */
-	MDRV_CPU_MEMORY(yorijori_readmem,yorijori_writemem)
-	MDRV_CPU_PORTS(yorijori_readport,yorijori_writeport)
+	MDRV_CPU_PROGRAM_MAP(yorijori_map, 0)
+	MDRV_CPU_IO_MAP(yorijori_portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq2_line_hold,1)
 	MDRV_IMPORT_FROM(sound_qs1000)
 MACHINE_DRIVER_END
 
 static MACHINE_DRIVER_START( aoh )
 	MDRV_CPU_ADD_TAG("main", E132XN, 20000000*4)	/* 4x internal multiplier */
-	MDRV_CPU_MEMORY(aoh_readmem,aoh_writemem)
-	MDRV_CPU_PORTS(aoh_readport,aoh_writeport)
+	MDRV_CPU_PROGRAM_MAP(aoh_map, 0)
+	MDRV_CPU_IO_MAP(aoh_portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq1_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(59.185)
@@ -2193,7 +2094,7 @@ static void vh_postload(void)
 
 static void vh_init(int palshift, int flip_bit, int bus32)
 {
-	cpu_setbank(1, memory_region(REGION_USER2));
+	memory_set_bankptr(1, memory_region(REGION_USER2));
 
 	vh_palshift = palshift;
 	vh_flip_bit = flip_bit;
@@ -2231,7 +2132,7 @@ static void vh_init_backupram(void)
 
 static void vh_install_jmpbreak_flip(void)
 {
-	install_mem_write16_handler(0, 0xe0000000, 0xe0000003, jmpbreak_flipscreen_w);
+	memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0xe0000000, 0xe0000003, 0, 0, jmpbreak_flipscreen_w);
 }
 
 static DRIVER_INIT( vamphalf )   { vh_init(0, 0x80, 0); vh_speedup16(0, 0x4a7b8, 0x82ec); }
@@ -2266,7 +2167,7 @@ static DRIVER_INIT( newxpanga )
 {
 	vh_init(0, 0, 0);
 	vh_install_jmpbreak_flip();
-	install_mem_read16_handler(0, 0x82ad8, 0x82ad9, newxpanga_speedup_r);
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x82ad8, 0x82ad9, 0, 0, newxpanga_speedup_r);
 }
 static DRIVER_INIT( worldadv )   { vh_init(0, 0, 0); vh_install_jmpbreak_flip(); vh_speedup16(0, 0xc5e78, 0x93ae); }
 static DRIVER_INIT( solitaire )  { vh_init(0, 0, 0); vh_speedup16(0, 0x5d1c0, 0x8810); }
@@ -2342,7 +2243,7 @@ static DRIVER_INIT( yorijori )
 	romx[BYTE4_XOR_BE(0x8ff0)] = 3;
 	romx[BYTE4_XOR_BE(0x8ff1)] = 0;
 
-	install_mem_read32_handler(0, 0x5c400, 0x5c403, yorijori_speedup_r);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x5c400, 0x5c403, 0, 0, yorijori_speedup_r);
 }
 
 static DRIVER_INIT( aoh )
@@ -2352,7 +2253,7 @@ static DRIVER_INIT( aoh )
 	vh_banked_oki_init(1);
 	vh_speedup_pc[0] = 0xb994;
 	vh_speedup_pc[1] = 0xba40;
-	install_mem_read32_handler(0, 0x28a09c, 0x28a09f, aoh_speedup_r);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x28a09c, 0x28a09f, 0, 0, aoh_speedup_r);
 }
 
 /***************************************************************************

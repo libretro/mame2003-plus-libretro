@@ -18,15 +18,15 @@ READ16_HANDLER( taitosound_comm16_msb_r );
 
 
 /* MASTER (8bit bus) control functions */
-WRITE_HANDLER( taitosound_port_w );
-WRITE_HANDLER( taitosound_comm_w );
-READ_HANDLER( taitosound_comm_r );
+WRITE8_HANDLER( taitosound_port_w );
+WRITE8_HANDLER( taitosound_comm_w );
+READ8_HANDLER( taitosound_comm_r );
 
 
 /* SLAVE (8bit bus) control functions ONLY */
-WRITE_HANDLER( taitosound_slave_port_w );
-READ_HANDLER( taitosound_slave_comm_r );
-WRITE_HANDLER( taitosound_slave_comm_w );
+WRITE8_HANDLER( taitosound_slave_port_w );
+READ8_HANDLER( taitosound_slave_comm_r );
+WRITE8_HANDLER( taitosound_slave_comm_w );
 
 
 #endif /*__TAITOSND_H__*/

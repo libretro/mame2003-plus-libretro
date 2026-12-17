@@ -5,6 +5,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 
 
 /* 8 voices max */
@@ -152,6 +153,22 @@ static void flower_update_mono(int ch, INT16 *buffer, int length)
 
 
 
+static INT32 flower_wave_offset[MAX_VOICES];
+
+static void flower_sound_presave(void)
+{
+	int i;
+	for (i = 0; i < num_voices; i++)
+		flower_wave_offset[i] = channel_list[i].wave - sound_rom1;
+}
+
+static void flower_sound_postload(void)
+{
+	int i;
+	for (i = 0; i < num_voices; i++)
+		channel_list[i].wave = &sound_rom1[flower_wave_offset[i]];
+}
+
 int flower_sh_start(const struct MachineSound *msound)
 {
 	const char *mono_name = "Wiping";
@@ -188,6 +205,20 @@ int flower_sh_start(const struct MachineSound *msound)
 		voice->counter = 0;
 	}
 
+	for (voice = channel_list; voice < last_channel; voice++)
+	{
+		int i = voice - channel_list;
+		state_save_register_int("flower_sound", i, "frequency", &voice->frequency);
+		state_save_register_int("flower_sound", i, "counter", &voice->counter);
+		state_save_register_int("flower_sound", i, "volume", &voice->volume);
+		state_save_register_int("flower_sound", i, "oneshot", &voice->oneshot);
+		state_save_register_int("flower_sound", i, "oneshotplaying", &voice->oneshotplaying);
+	}
+	state_save_register_INT32("flower_sound", 0, "wave_offset", flower_wave_offset, MAX_VOICES);
+	state_save_register_int("flower_sound", 0, "sound_enable", &sound_enable);
+	state_save_register_func_presave(flower_sound_presave);
+	state_save_register_func_postload(flower_sound_postload);
+
 	return 0;
 }
 
@@ -199,7 +230,7 @@ void flower_sh_stop(void)
 
 /********************************************************************************/
 
-WRITE_HANDLER( flower_sound1_w )
+WRITE8_HANDLER( flower_sound1_w )
 {
 	sound_channel *voice;
 	int base;
@@ -236,7 +267,7 @@ WRITE_HANDLER( flower_sound1_w )
 	}
 }
 
-WRITE_HANDLER( flower_sound2_w )
+WRITE8_HANDLER( flower_sound2_w )
 {
 	sound_channel *voice;
 	int base = offset & 0xf8;

@@ -328,13 +328,13 @@ extern MODRM_TABLE i386_MODRM_table[256];
 
 /***********************************************************************************/
 
-static INLINE UINT32 i386_translate(i386_state *cpustate, int segment, UINT32 ip)
+INLINE UINT32 i386_translate(i386_state *cpustate, int segment, UINT32 ip)
 {
 	/* TODO: segment limit */
 	return cpustate->sreg[segment].base + ip;
 }
 
-static INLINE int translate_address(i386_state *cpustate, UINT32 *address)
+INLINE int translate_address(i386_state *cpustate, UINT32 *address)
 {
 	UINT32 a = *address;
 	UINT32 pdbr = cpustate->cr[3] & 0xfffff000;
@@ -344,15 +344,15 @@ static INLINE int translate_address(i386_state *cpustate, UINT32 *address)
 	UINT32 page_entry;
 
 	/* TODO: 4MB pages */
-	UINT32 page_dir = cpu_readmem32ledw_dword(pdbr + directory * 4);
+	UINT32 page_dir = program_read_dword_32le(pdbr + directory * 4);
 	if (!(cpustate->cr[4] & 0x10)) {
-		page_entry = cpu_readmem32ledw_dword((page_dir & 0xfffff000) + (table * 4));
+		page_entry = program_read_dword_32le((page_dir & 0xfffff000) + (table * 4));
 		*address = (page_entry & 0xfffff000) | offset;
 	} else {
 		if (page_dir & 0x80)
 			*address = (page_dir & 0xffc00000) | (a & 0x003fffff);
 		else {
-			page_entry = cpu_readmem32ledw_dword((page_dir & 0xfffff000) + (table * 4));
+			page_entry = program_read_dword_32le((page_dir & 0xfffff000) + (table * 4));
 			*address = (page_entry & 0xfffff000) | offset;
 		}
 	}
@@ -369,7 +369,7 @@ static INLINE int translate_address(i386_state *cpustate, UINT32 *address)
 
 static UINT8 *i386_fast_lookup(i386_state *cpustate, UINT32 address, UINT32 len, int kind);
 
-static INLINE UINT8 *i386_fast_ptr(i386_state *cpustate, UINT32 address, UINT32 len, int kind)
+INLINE UINT8 *i386_fast_ptr(i386_state *cpustate, UINT32 address, UINT32 len, int kind)
 {
 #ifndef MSB_FIRST
 	UINT32 off = address - cpustate->fast_start[kind];
@@ -382,7 +382,7 @@ static INLINE UINT8 *i386_fast_ptr(i386_state *cpustate, UINT32 address, UINT32 
 #endif
 }
 
-static INLINE void CHANGE_PC(i386_state *cpustate, UINT32 pc)
+INLINE void CHANGE_PC(i386_state *cpustate, UINT32 pc)
 {
 	UINT32 address;
 	cpustate->pc = i386_translate(cpustate, CS, pc );
@@ -395,7 +395,7 @@ static INLINE void CHANGE_PC(i386_state *cpustate, UINT32 pc)
 	}
 }
 
-static INLINE void NEAR_BRANCH(i386_state *cpustate, INT32 offs)
+INLINE void NEAR_BRANCH(i386_state *cpustate, INT32 offs)
 {
 	UINT32 address;
 	/* TODO: limit */
@@ -410,7 +410,7 @@ static INLINE void NEAR_BRANCH(i386_state *cpustate, INT32 offs)
 	}
 }
 
-static INLINE UINT8 FETCH(i386_state *cpustate);
+INLINE UINT8 FETCH(i386_state *cpustate);
 
 static UINT8 FETCH_slow(i386_state *cpustate)
 {
@@ -425,7 +425,7 @@ static UINT8 FETCH_slow(i386_state *cpustate)
 	address &= cpustate->a20_mask;
 	{
 		UINT8 *p = i386_fast_ptr(cpustate, address, 1, I386_FAST_FETCH);
-		value = p ? *p : cpu_readmem32ledw(address);
+		value = p ? *p : program_read_byte_32le(address);
 	}
 	cpustate->eip++;
 	cpustate->pc++;
@@ -447,7 +447,7 @@ static UINT16 FETCH16_slow(i386_state *cpustate)
 		address &= cpustate->a20_mask;
 		{
 			UINT8 *p = i386_fast_ptr(cpustate, address, 2, I386_FAST_FETCH);
-			value = p ? *(UINT16 *)p : cpu_readmem32ledw_word(address);
+			value = p ? *(UINT16 *)p : program_read_word_32le(address);
 		}
 		cpustate->eip += 2;
 		cpustate->pc += 2;
@@ -473,7 +473,7 @@ static UINT32 FETCH32_slow(i386_state *cpustate)
 		address &= cpustate->a20_mask;
 		{
 			UINT8 *p = i386_fast_ptr(cpustate, address, 4, I386_FAST_FETCH);
-			value = p ? *(UINT32 *)p : cpu_readmem32ledw_dword(address);
+			value = p ? *(UINT32 *)p : program_read_dword_32le(address);
 		}
 		cpustate->eip += 4;
 		cpustate->pc += 4;
@@ -489,7 +489,7 @@ static UINT32 FETCH32_slow(i386_state *cpustate)
 	if (off < (cs)->fast_size[I386_FAST_FETCH] && (cs)->fast_size[I386_FAST_FETCH] - off >= (n) && !((cs)->cr[0] & 0x80000000))
 #endif
 
-static INLINE UINT8 FETCH(i386_state *cpustate)
+INLINE UINT8 FETCH(i386_state *cpustate)
 {
 #ifndef MSB_FIRST
 	FAST_FETCH_OFFSET(cpustate, 1)
@@ -502,7 +502,7 @@ static INLINE UINT8 FETCH(i386_state *cpustate)
 	return FETCH_slow(cpustate);
 }
 
-static INLINE UINT16 FETCH16(i386_state *cpustate)
+INLINE UINT16 FETCH16(i386_state *cpustate)
 {
 #ifndef MSB_FIRST
 	FAST_FETCH_OFFSET(cpustate, 2)
@@ -516,7 +516,7 @@ static INLINE UINT16 FETCH16(i386_state *cpustate)
 	return FETCH16_slow(cpustate);
 }
 
-static INLINE UINT32 FETCH32(i386_state *cpustate)
+INLINE UINT32 FETCH32(i386_state *cpustate)
 {
 #ifndef MSB_FIRST
 	FAST_FETCH_OFFSET(cpustate, 4)
@@ -530,8 +530,8 @@ static INLINE UINT32 FETCH32(i386_state *cpustate)
 	return FETCH32_slow(cpustate);
 }
 
-static INLINE UINT8 READ8(i386_state *cpustate,UINT32 ea);
-static INLINE void WRITE8(i386_state *cpustate,UINT32 ea, UINT8 value);
+INLINE UINT8 READ8(i386_state *cpustate,UINT32 ea);
+INLINE void WRITE8(i386_state *cpustate,UINT32 ea, UINT8 value);
 
 static UINT8 READ8_slow(i386_state *cpustate,UINT32 ea)
 {
@@ -545,7 +545,7 @@ static UINT8 READ8_slow(i386_state *cpustate,UINT32 ea)
 	address &= cpustate->a20_mask;
 	{
 		UINT8 *p = i386_fast_ptr(cpustate, address, 1, I386_FAST_READ);
-		return p ? *p : cpu_readmem32ledw(address);
+		return p ? *p : program_read_byte_32le(address);
 	}
 }
 static UINT16 READ16_slow(i386_state *cpustate,UINT32 ea)
@@ -565,7 +565,7 @@ static UINT16 READ16_slow(i386_state *cpustate,UINT32 ea)
 		address &= cpustate->a20_mask;
 		{
 			UINT8 *p = i386_fast_ptr(cpustate, address, 2, I386_FAST_READ);
-			value = p ? *(UINT16 *)p : cpu_readmem32ledw_word(address);
+			value = p ? *(UINT16 *)p : program_read_word_32le(address);
 		}
 	}
 	return value;
@@ -589,13 +589,13 @@ static UINT32 READ32_slow(i386_state *cpustate,UINT32 ea)
 		address &= cpustate->a20_mask;
 		{
 			UINT8 *p = i386_fast_ptr(cpustate, address, 4, I386_FAST_READ);
-			value = p ? *(UINT32 *)p : cpu_readmem32ledw_dword(address);
+			value = p ? *(UINT32 *)p : program_read_dword_32le(address);
 		}
 	}
 	return value;
 }
 
-static INLINE UINT64 READ64(i386_state *cpustate,UINT32 ea)
+INLINE UINT64 READ64(i386_state *cpustate,UINT32 ea)
 {
 	UINT64 value;
 	UINT32 address = ea;
@@ -616,8 +616,8 @@ static INLINE UINT64 READ64(i386_state *cpustate,UINT32 ea)
 		}
 
 		address &= cpustate->a20_mask;
-		value = (((UINT64) cpu_readmem32ledw_dword(address+0 )) << 0) |
-				(((UINT64) cpu_readmem32ledw_dword(address+4 )) << 32);
+		value = (((UINT64) program_read_dword_32le(address+0 )) << 0) |
+				(((UINT64) program_read_dword_32le(address+4 )) << 32);
 	}
 	return value;
 }
@@ -637,7 +637,7 @@ static void WRITE8_slow(i386_state *cpustate,UINT32 ea, UINT8 value)
 		if (p)
 			*p = value;
 		else
-			cpu_writemem32ledw(address, value);
+			program_write_byte_32le(address, value);
 	}
 }
 static void WRITE16_slow(i386_state *cpustate,UINT32 ea, UINT16 value)
@@ -659,7 +659,7 @@ static void WRITE16_slow(i386_state *cpustate,UINT32 ea, UINT16 value)
 			if (p)
 				*(UINT16 *)p = value;
 			else
-				cpu_writemem32ledw_word(address, value);
+				program_write_word_32le(address, value);
 		}
 	}
 }
@@ -684,7 +684,7 @@ static void WRITE32_slow(i386_state *cpustate,UINT32 ea, UINT32 value)
 			if (p)
 				*(UINT32 *)p = value;
 			else
-				cpu_writemem32ledw_dword(address, value);
+				program_write_dword_32le(address, value);
 		}
 	}
 }
@@ -697,7 +697,7 @@ static void WRITE32_slow(i386_state *cpustate,UINT32 ea, UINT32 value)
 	if (off < (cs)->fast_size[kind] && (cs)->fast_size[kind] - off >= (n) && !((cs)->cr[0] & 0x80000000))
 #endif
 
-static INLINE UINT8 READ8(i386_state *cpustate,UINT32 ea)
+INLINE UINT8 READ8(i386_state *cpustate,UINT32 ea)
 {
 #ifndef MSB_FIRST
 	FAST_DATA_OFFSET(cpustate, ea, 1, I386_FAST_READ)
@@ -706,7 +706,7 @@ static INLINE UINT8 READ8(i386_state *cpustate,UINT32 ea)
 	return READ8_slow(cpustate, ea);
 }
 
-static INLINE UINT16 READ16(i386_state *cpustate,UINT32 ea)
+INLINE UINT16 READ16(i386_state *cpustate,UINT32 ea)
 {
 #ifndef MSB_FIRST
 	FAST_DATA_OFFSET(cpustate, ea, 2, I386_FAST_READ)
@@ -718,7 +718,7 @@ static INLINE UINT16 READ16(i386_state *cpustate,UINT32 ea)
 	return READ16_slow(cpustate, ea);
 }
 
-static INLINE UINT32 READ32(i386_state *cpustate,UINT32 ea)
+INLINE UINT32 READ32(i386_state *cpustate,UINT32 ea)
 {
 #ifndef MSB_FIRST
 	FAST_DATA_OFFSET(cpustate, ea, 4, I386_FAST_READ)
@@ -730,7 +730,7 @@ static INLINE UINT32 READ32(i386_state *cpustate,UINT32 ea)
 	return READ32_slow(cpustate, ea);
 }
 
-static INLINE void WRITE8(i386_state *cpustate,UINT32 ea, UINT8 value)
+INLINE void WRITE8(i386_state *cpustate,UINT32 ea, UINT8 value)
 {
 #ifndef MSB_FIRST
 	FAST_DATA_OFFSET(cpustate, ea, 1, I386_FAST_WRITE)
@@ -742,7 +742,7 @@ static INLINE void WRITE8(i386_state *cpustate,UINT32 ea, UINT8 value)
 	WRITE8_slow(cpustate, ea, value);
 }
 
-static INLINE void WRITE16(i386_state *cpustate,UINT32 ea, UINT16 value)
+INLINE void WRITE16(i386_state *cpustate,UINT32 ea, UINT16 value)
 {
 #ifndef MSB_FIRST
 	FAST_DATA_OFFSET(cpustate, ea, 2, I386_FAST_WRITE)
@@ -756,7 +756,7 @@ static INLINE void WRITE16(i386_state *cpustate,UINT32 ea, UINT16 value)
 	WRITE16_slow(cpustate, ea, value);
 }
 
-static INLINE void WRITE32(i386_state *cpustate,UINT32 ea, UINT32 value)
+INLINE void WRITE32(i386_state *cpustate,UINT32 ea, UINT32 value)
 {
 #ifndef MSB_FIRST
 	FAST_DATA_OFFSET(cpustate, ea, 4, I386_FAST_WRITE)
@@ -772,7 +772,7 @@ static INLINE void WRITE32(i386_state *cpustate,UINT32 ea, UINT32 value)
 	WRITE32_slow(cpustate, ea, value);
 }
 
-static INLINE void WRITE64(i386_state *cpustate,UINT32 ea, UINT64 value)
+INLINE void WRITE64(i386_state *cpustate,UINT32 ea, UINT64 value)
 {
 	UINT32 address = ea;
 
@@ -792,28 +792,28 @@ static INLINE void WRITE64(i386_state *cpustate,UINT32 ea, UINT64 value)
 		}
 
 		address &= cpustate->a20_mask;
-		cpu_writemem32ledw_dword(address+0, value & 0xffffffff);
-		cpu_writemem32ledw_dword(address+4, (value >> 32) & 0xffffffff);
+		program_write_dword_32le(address+0, value & 0xffffffff);
+		program_write_dword_32le(address+4, (value >> 32) & 0xffffffff);
 	}
 }
 
 /***********************************************************************************/
 
-static INLINE UINT8 OR8(i386_state *cpustate,UINT8 dst, UINT8 src)
+INLINE UINT8 OR8(i386_state *cpustate,UINT8 dst, UINT8 src)
 {
 	UINT8 res = dst | src;
 	cpustate->CF = cpustate->OF = 0;
 	SetSZPF8(res);
 	return res;
 }
-static INLINE UINT16 OR16(i386_state *cpustate,UINT16 dst, UINT16 src)
+INLINE UINT16 OR16(i386_state *cpustate,UINT16 dst, UINT16 src)
 {
 	UINT16 res = dst | src;
 	cpustate->CF = cpustate->OF = 0;
 	SetSZPF16(res);
 	return res;
 }
-static INLINE UINT32 OR32(i386_state *cpustate,UINT32 dst, UINT32 src)
+INLINE UINT32 OR32(i386_state *cpustate,UINT32 dst, UINT32 src)
 {
 	UINT32 res = dst | src;
 	cpustate->CF = cpustate->OF = 0;
@@ -821,21 +821,21 @@ static INLINE UINT32 OR32(i386_state *cpustate,UINT32 dst, UINT32 src)
 	return res;
 }
 
-static INLINE UINT8 AND8(i386_state *cpustate,UINT8 dst, UINT8 src)
+INLINE UINT8 AND8(i386_state *cpustate,UINT8 dst, UINT8 src)
 {
 	UINT8 res = dst & src;
 	cpustate->CF = cpustate->OF = 0;
 	SetSZPF8(res);
 	return res;
 }
-static INLINE UINT16 AND16(i386_state *cpustate,UINT16 dst, UINT16 src)
+INLINE UINT16 AND16(i386_state *cpustate,UINT16 dst, UINT16 src)
 {
 	UINT16 res = dst & src;
 	cpustate->CF = cpustate->OF = 0;
 	SetSZPF16(res);
 	return res;
 }
-static INLINE UINT32 AND32(i386_state *cpustate,UINT32 dst, UINT32 src)
+INLINE UINT32 AND32(i386_state *cpustate,UINT32 dst, UINT32 src)
 {
 	UINT32 res = dst & src;
 	cpustate->CF = cpustate->OF = 0;
@@ -843,21 +843,21 @@ static INLINE UINT32 AND32(i386_state *cpustate,UINT32 dst, UINT32 src)
 	return res;
 }
 
-static INLINE UINT8 XOR8(i386_state *cpustate,UINT8 dst, UINT8 src)
+INLINE UINT8 XOR8(i386_state *cpustate,UINT8 dst, UINT8 src)
 {
 	UINT8 res = dst ^ src;
 	cpustate->CF = cpustate->OF = 0;
 	SetSZPF8(res);
 	return res;
 }
-static INLINE UINT16 XOR16(i386_state *cpustate,UINT16 dst, UINT16 src)
+INLINE UINT16 XOR16(i386_state *cpustate,UINT16 dst, UINT16 src)
 {
 	UINT16 res = dst ^ src;
 	cpustate->CF = cpustate->OF = 0;
 	SetSZPF16(res);
 	return res;
 }
-static INLINE UINT32 XOR32(i386_state *cpustate,UINT32 dst, UINT32 src)
+INLINE UINT32 XOR32(i386_state *cpustate,UINT32 dst, UINT32 src)
 {
 	UINT32 res = dst ^ src;
 	cpustate->CF = cpustate->OF = 0;
@@ -866,7 +866,7 @@ static INLINE UINT32 XOR32(i386_state *cpustate,UINT32 dst, UINT32 src)
 }
 
 #define SUB8(cpu, dst, src) SBB8(cpu, dst, src, 0)
-static INLINE UINT8 SBB8(i386_state *cpustate,UINT8 dst, UINT8 src, UINT8 b)
+INLINE UINT8 SBB8(i386_state *cpustate,UINT8 dst, UINT8 src, UINT8 b)
 {
 	UINT16 res = (UINT16)dst - (UINT16)src - (UINT8)b;
 	SetCF8(res);
@@ -877,7 +877,7 @@ static INLINE UINT8 SBB8(i386_state *cpustate,UINT8 dst, UINT8 src, UINT8 b)
 }
 
 #define SUB16(cpu, dst, src) SBB16(cpu, dst, src, 0)
-static INLINE UINT16 SBB16(i386_state *cpustate,UINT16 dst, UINT16 src, UINT16 b)
+INLINE UINT16 SBB16(i386_state *cpustate,UINT16 dst, UINT16 src, UINT16 b)
 {
 	UINT32 res = (UINT32)dst - (UINT32)src - (UINT32)b;
 	SetCF16(res);
@@ -888,7 +888,7 @@ static INLINE UINT16 SBB16(i386_state *cpustate,UINT16 dst, UINT16 src, UINT16 b
 }
 
 #define SUB32(cpu, dst, src) SBB32(cpu, dst, src, 0)
-static INLINE UINT32 SBB32(i386_state *cpustate,UINT32 dst, UINT32 src, UINT32 b)
+INLINE UINT32 SBB32(i386_state *cpustate,UINT32 dst, UINT32 src, UINT32 b)
 {
 	UINT64 res = (UINT64)dst - (UINT64)src - (UINT64) b;
 	SetCF32(res);
@@ -899,7 +899,7 @@ static INLINE UINT32 SBB32(i386_state *cpustate,UINT32 dst, UINT32 src, UINT32 b
 }
 
 #define ADD8(cpu, dst, src) ADC8(cpu, dst, src, 0)
-static INLINE UINT8 ADC8(i386_state *cpustate,UINT8 dst, UINT8 src, UINT8 c)
+INLINE UINT8 ADC8(i386_state *cpustate,UINT8 dst, UINT8 src, UINT8 c)
 {
 	UINT16 res = (UINT16)dst + (UINT16)src + (UINT16)c;
 	SetCF8(res);
@@ -910,7 +910,7 @@ static INLINE UINT8 ADC8(i386_state *cpustate,UINT8 dst, UINT8 src, UINT8 c)
 }
 
 #define ADD16(cpu, dst, src) ADC16(cpu, dst, src, 0)
-static INLINE UINT16 ADC16(i386_state *cpustate,UINT16 dst, UINT16 src, UINT8 c)
+INLINE UINT16 ADC16(i386_state *cpustate,UINT16 dst, UINT16 src, UINT8 c)
 {
 	UINT32 res = (UINT32)dst + (UINT32)src + (UINT32)c;
 	SetCF16(res);
@@ -921,7 +921,7 @@ static INLINE UINT16 ADC16(i386_state *cpustate,UINT16 dst, UINT16 src, UINT8 c)
 }
 
 #define ADD32(cpu, dst, src) ADC32(cpu, dst, src, 0)
-static INLINE UINT32 ADC32(i386_state *cpustate,UINT32 dst, UINT32 src, UINT32 c)
+INLINE UINT32 ADC32(i386_state *cpustate,UINT32 dst, UINT32 src, UINT32 c)
 {
 	UINT64 res = (UINT64)dst + (UINT64)src + (UINT64) c;
 	SetCF32(res);
@@ -931,7 +931,7 @@ static INLINE UINT32 ADC32(i386_state *cpustate,UINT32 dst, UINT32 src, UINT32 c
 	return (UINT32)res;
 }
 
-static INLINE UINT8 INC8(i386_state *cpustate,UINT8 dst)
+INLINE UINT8 INC8(i386_state *cpustate,UINT8 dst)
 {
 	UINT16 res = (UINT16)dst + 1;
 	SetOF_Add8(res,1,dst);
@@ -939,7 +939,7 @@ static INLINE UINT8 INC8(i386_state *cpustate,UINT8 dst)
 	SetSZPF8(res);
 	return (UINT8)res;
 }
-static INLINE UINT16 INC16(i386_state *cpustate,UINT16 dst)
+INLINE UINT16 INC16(i386_state *cpustate,UINT16 dst)
 {
 	UINT32 res = (UINT32)dst + 1;
 	SetOF_Add16(res,1,dst);
@@ -947,7 +947,7 @@ static INLINE UINT16 INC16(i386_state *cpustate,UINT16 dst)
 	SetSZPF16(res);
 	return (UINT16)res;
 }
-static INLINE UINT32 INC32(i386_state *cpustate,UINT32 dst)
+INLINE UINT32 INC32(i386_state *cpustate,UINT32 dst)
 {
 	UINT64 res = (UINT64)dst + 1;
 	SetOF_Add32(res,1,dst);
@@ -956,7 +956,7 @@ static INLINE UINT32 INC32(i386_state *cpustate,UINT32 dst)
 	return (UINT32)res;
 }
 
-static INLINE UINT8 DEC8(i386_state *cpustate,UINT8 dst)
+INLINE UINT8 DEC8(i386_state *cpustate,UINT8 dst)
 {
 	UINT16 res = (UINT16)dst - 1;
 	SetOF_Sub8(res,1,dst);
@@ -964,7 +964,7 @@ static INLINE UINT8 DEC8(i386_state *cpustate,UINT8 dst)
 	SetSZPF8(res);
 	return (UINT8)res;
 }
-static INLINE UINT16 DEC16(i386_state *cpustate,UINT16 dst)
+INLINE UINT16 DEC16(i386_state *cpustate,UINT16 dst)
 {
 	UINT32 res = (UINT32)dst - 1;
 	SetOF_Sub16(res,1,dst);
@@ -972,7 +972,7 @@ static INLINE UINT16 DEC16(i386_state *cpustate,UINT16 dst)
 	SetSZPF16(res);
 	return (UINT16)res;
 }
-static INLINE UINT32 DEC32(i386_state *cpustate,UINT32 dst)
+INLINE UINT32 DEC32(i386_state *cpustate,UINT32 dst)
 {
 	UINT64 res = (UINT64)dst - 1;
 	SetOF_Sub32(res,1,dst);
@@ -983,7 +983,7 @@ static INLINE UINT32 DEC32(i386_state *cpustate,UINT32 dst)
 
 
 
-static INLINE void PUSH16(i386_state *cpustate,UINT16 value)
+INLINE void PUSH16(i386_state *cpustate,UINT16 value)
 {
 	UINT32 ea;
 	if( STACK_32BIT ) {
@@ -996,7 +996,7 @@ static INLINE void PUSH16(i386_state *cpustate,UINT16 value)
 		WRITE16(cpustate, ea, value );
 	}
 }
-static INLINE void PUSH32(i386_state *cpustate,UINT32 value)
+INLINE void PUSH32(i386_state *cpustate,UINT32 value)
 {
 	UINT32 ea;
 	if( STACK_32BIT ) {
@@ -1009,7 +1009,7 @@ static INLINE void PUSH32(i386_state *cpustate,UINT32 value)
 		WRITE32(cpustate, ea, value );
 	}
 }
-static INLINE void PUSH8(i386_state *cpustate,UINT8 value)
+INLINE void PUSH8(i386_state *cpustate,UINT8 value)
 {
 	if( cpustate->operand_size ) {
 		PUSH32(cpustate,(INT32)(INT8)value);
@@ -1018,7 +1018,7 @@ static INLINE void PUSH8(i386_state *cpustate,UINT8 value)
 	}
 }
 
-static INLINE UINT8 POP8(i386_state *cpustate)
+INLINE UINT8 POP8(i386_state *cpustate)
 {
 	UINT8 value;
 	UINT32 ea;
@@ -1033,7 +1033,7 @@ static INLINE UINT8 POP8(i386_state *cpustate)
 	}
 	return value;
 }
-static INLINE UINT16 POP16(i386_state *cpustate)
+INLINE UINT16 POP16(i386_state *cpustate)
 {
 	UINT16 value;
 	UINT32 ea;
@@ -1048,7 +1048,7 @@ static INLINE UINT16 POP16(i386_state *cpustate)
 	}
 	return value;
 }
-static INLINE UINT32 POP32(i386_state *cpustate)
+INLINE UINT32 POP32(i386_state *cpustate)
 {
 	UINT32 value;
 	UINT32 ea;
@@ -1064,7 +1064,7 @@ static INLINE UINT32 POP32(i386_state *cpustate)
 	return value;
 }
 
-static INLINE void BUMP_SI(i386_state *cpustate,int adjustment)
+INLINE void BUMP_SI(i386_state *cpustate,int adjustment)
 {
 	if ( cpustate->address_size )
 		REG32(ESI) += ((cpustate->DF) ? -adjustment : +adjustment);
@@ -1072,7 +1072,7 @@ static INLINE void BUMP_SI(i386_state *cpustate,int adjustment)
 		REG16(SI) += ((cpustate->DF) ? -adjustment : +adjustment);
 }
 
-static INLINE void BUMP_DI(i386_state *cpustate,int adjustment)
+INLINE void BUMP_DI(i386_state *cpustate,int adjustment)
 {
 	if ( cpustate->address_size )
 		REG32(EDI) += ((cpustate->DF) ? -adjustment : +adjustment);
@@ -1084,11 +1084,11 @@ static INLINE void BUMP_DI(i386_state *cpustate,int adjustment)
 
 /***********************************************************************************/
 
-#define READPORT8(port)		    	(cpu_readport16ledw(port))
-#define READPORT16(port)	    	(cpu_readport16ledw_word(port))
-#define READPORT32(port)	    	(cpu_readport16ledw_dword(port))
-#define WRITEPORT8(port, value)		(cpu_writeport16ledw(port, value))
-#define WRITEPORT16(port, value)	(cpu_writeport16ledw_word(port, value))
-#define WRITEPORT32(port, value)	(cpu_writeport16ledw_dword(port, value))
+#define READPORT8(port)		    	(io_read_byte_32le(port))
+#define READPORT16(port)	    	(io_read_word_32le(port))
+#define READPORT32(port)	    	(io_read_dword_32le(port))
+#define WRITEPORT8(port, value)		(io_write_byte_32le(port, value))
+#define WRITEPORT16(port, value)	(io_write_word_32le(port, value))
+#define WRITEPORT32(port, value)	(io_write_dword_32le(port, value))
 
 #endif /* __I386_H__ */

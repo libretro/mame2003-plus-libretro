@@ -19,25 +19,25 @@ VIDEO_UPDATE( bublbobl );
 
 /* machine/bublbobl.c */
 extern unsigned char *bublbobl_sharedram1,*bublbobl_sharedram2;
-READ_HANDLER( bublbobl_sharedram1_r );
-READ_HANDLER( bublbobl_sharedram2_r );
-WRITE_HANDLER( bublbobl_sharedram1_w );
-WRITE_HANDLER( bublbobl_sharedram2_w );
+READ8_HANDLER( bublbobl_sharedram1_r );
+READ8_HANDLER( bublbobl_sharedram2_r );
+WRITE8_HANDLER( bublbobl_sharedram1_w );
+WRITE8_HANDLER( bublbobl_sharedram2_w );
 INTERRUPT_GEN( bublbobl_m68705_interrupt );
-READ_HANDLER( bublbobl_68705_portA_r );
-WRITE_HANDLER( bublbobl_68705_portA_w );
-WRITE_HANDLER( bublbobl_68705_ddrA_w );
-READ_HANDLER( bublbobl_68705_portB_r );
-WRITE_HANDLER( bublbobl_68705_portB_w );
-WRITE_HANDLER( bublbobl_68705_ddrB_w );
-WRITE_HANDLER( bublbobl_bankswitch_w );
-WRITE_HANDLER( tokio_bankswitch_w );
-WRITE_HANDLER( tokio_videoctrl_w );
-WRITE_HANDLER( bublbobl_nmitrigger_w );
-READ_HANDLER( tokio_fake_r );
-WRITE_HANDLER( bublbobl_sound_command_w );
-WRITE_HANDLER( bublbobl_sh_nmi_disable_w );
-WRITE_HANDLER( bublbobl_sh_nmi_enable_w );
+READ8_HANDLER( bublbobl_68705_portA_r );
+WRITE8_HANDLER( bublbobl_68705_portA_w );
+WRITE8_HANDLER( bublbobl_68705_ddrA_w );
+READ8_HANDLER( bublbobl_68705_portB_r );
+WRITE8_HANDLER( bublbobl_68705_portB_w );
+WRITE8_HANDLER( bublbobl_68705_ddrB_w );
+WRITE8_HANDLER( bublbobl_bankswitch_w );
+WRITE8_HANDLER( tokio_bankswitch_w );
+WRITE8_HANDLER( tokio_videoctrl_w );
+WRITE8_HANDLER( bublbobl_nmitrigger_w );
+READ8_HANDLER( tokio_fake_r );
+WRITE8_HANDLER( bublbobl_sound_command_w );
+WRITE8_HANDLER( bublbobl_sh_nmi_disable_w );
+WRITE8_HANDLER( bublbobl_sh_nmi_enable_w );
 extern int bublbobl_video_enable;
 
 
@@ -135,7 +135,7 @@ VIDEO_UPDATE( missb2 )
 	}
 }
 
-static INLINE void bg_changecolor_RRRRGGGGBBBBxxxx(pen_t color,int data)
+INLINE void bg_changecolor_RRRRGGGGBBBBxxxx(pen_t color,int data)
 {
 	int r,g,b;
 
@@ -151,113 +151,85 @@ static INLINE void bg_changecolor_RRRRGGGGBBBBxxxx(pen_t color,int data)
 	palette_set_color(color+256,r,g,b);
 }
 
-WRITE_HANDLER( bg_paletteram_RRRRGGGGBBBBxxxx_swap_w )
+WRITE8_HANDLER( bg_paletteram_RRRRGGGGBBBBxxxx_swap_w )
 {
 	bg_paletteram[offset] = data;
 	bg_changecolor_RRRRGGGGBBBBxxxx(offset / 2,bg_paletteram[offset | 1] | (bg_paletteram[offset & ~1] << 8));
 }
 
-WRITE_HANDLER( bg_bank_w )
+WRITE8_HANDLER( bg_bank_w )
 {
-	int bankaddress;
-	unsigned char *RAM = memory_region(REGION_CPU2);
-
 	/*I don't know how this is really connected,bit 1 is always high afaik...*/
-	bankaddress = ((data & 2) ? 0x1000 : 0x0000) | ((data & 1) ? 0x4000 : 0x0000) | (0x8000);
-	cpu_setbank(2,&RAM[bankaddress]);
+	memory_set_bank(2, data & 3);
 }
 
 
 
-static MEMORY_READ_START( missb2_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xc000, 0xdfff, MRA_RAM },
-	{ 0xe000, 0xf7ff, bublbobl_sharedram1_r },
-	{ 0xf800, 0xf9ff, MRA_RAM },
-	{ 0xfc00, 0xfcff, bublbobl_sharedram2_r },
+static ADDRESS_MAP_START( missb2_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0xc000, 0xdfff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xc000, 0xdcff) AM_WRITE(MWA8_RAM) AM_BASE(&videoram) AM_SIZE(&videoram_size)
+	AM_RANGE(0xdd00, 0xdfff) AM_WRITE(MWA8_RAM) AM_BASE(&bublbobl_objectram) AM_SIZE(&bublbobl_objectram_size)
+	AM_RANGE(0xe000, 0xf7ff) AM_READWRITE(bublbobl_sharedram1_r, bublbobl_sharedram1_w) AM_BASE(&bublbobl_sharedram1)
+	AM_RANGE(0xf800, 0xf9ff) AM_READWRITE(MRA8_RAM, paletteram_RRRRGGGGBBBBxxxx_swap_w) AM_BASE(&paletteram)
+	AM_RANGE(0xfa00, 0xfa00) AM_WRITE(bublbobl_sound_command_w)
+	AM_RANGE(0xfa80, 0xfa80) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xfb00, 0xfb00) AM_WRITE(bublbobl_nmitrigger_w)	/* not used by Bubble Bobble, only by Tokio */
+	AM_RANGE(0xfb40, 0xfb40) AM_WRITE(bublbobl_bankswitch_w)
+	AM_RANGE(0xfc00, 0xfcff) AM_READWRITE(bublbobl_sharedram2_r, bublbobl_sharedram2_w) AM_BASE(&bublbobl_sharedram2)
+	AM_RANGE(0xfd00, 0xfdff) AM_WRITE(MWA8_RAM) /* ? */
 
-	{ 0xfe00, 0xfe03, MRA_RAM }, /* ?*/
-	{ 0xfe80, 0xfe83, MRA_RAM }, /* ?*/
+	AM_RANGE(0xfe00, 0xfe03) AM_RAM	/* ?*/
+	AM_RANGE(0xfe80, 0xfe83) AM_RAM	/* ?*/
 
-	{ 0xff00, 0xff00, input_port_0_r },
-	{ 0xff01, 0xff01, input_port_1_r },
-	{ 0xff02, 0xff02, input_port_2_r },
-	{ 0xff03, 0xff03, input_port_3_r },
-	{ 0xfd00, 0xfdff, MRA_RAM }, /* ? */
-MEMORY_END
+	AM_RANGE(0xff00, 0xff00) AM_READ(input_port_0_r)
+	AM_RANGE(0xff01, 0xff01) AM_READ(input_port_1_r)
+	AM_RANGE(0xff02, 0xff02) AM_READ(input_port_2_r)
+	AM_RANGE(0xff03, 0xff03) AM_READ(input_port_3_r)
+	AM_RANGE(0xfd00, 0xfdff) AM_READ(MRA8_RAM) /* ? */
 
-static MEMORY_WRITE_START( missb2_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xdcff, MWA_RAM, &videoram, &videoram_size },
-	{ 0xdd00, 0xdfff, MWA_RAM, &bublbobl_objectram, &bublbobl_objectram_size },
-	{ 0xe000, 0xf7ff, bublbobl_sharedram1_w, &bublbobl_sharedram1 },
-	{ 0xf800, 0xf9ff, paletteram_RRRRGGGGBBBBxxxx_swap_w, &paletteram  },
-	{ 0xfa00, 0xfa00, bublbobl_sound_command_w },
-	{ 0xfa80, 0xfa80, MWA_NOP },
-	{ 0xfb00, 0xfb00, bublbobl_nmitrigger_w },	/* not used by Bubble Bobble, only by Tokio */
-	{ 0xfb40, 0xfb40, bublbobl_bankswitch_w },
-	{ 0xfc00, 0xfcff, bublbobl_sharedram2_w, &bublbobl_sharedram2 },
-	{ 0xfd00, 0xfdff, MWA_RAM }, /* ? */
+	AM_RANGE(0xff94, 0xff94) AM_WRITE(MWA8_NOP) /* ?*/
+	AM_RANGE(0xfa01, 0xfa7f) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xff95, 0xffff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-	{ 0xfe00, 0xfe03, MWA_RAM }, /* ?*/
-	{ 0xfe80, 0xfe83, MWA_RAM }, /* ?*/
-
-	{ 0xff94, 0xff94, MWA_NOP }, /* ?*/
-MEMORY_END
-
-/*READ_HANDLER ( missb_random )*/
+/*READ8_HANDLER ( missb_random )*/
 /*{*/
 /*	return rand();*/
 /*}*/
 
-static MEMORY_READ_START( missb2_readmem2 )
-	{ 0x0000, 0x7fff, MRA_ROM },
+static ADDRESS_MAP_START( missb2_map2, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
 
-	{ 0x9000, 0xafff, MRA_BANK2 }, /* ROM data for the background palette ram*/
-	{ 0xb000, 0xb1ff, MRA_ROM }, /* ? banked ?*/
+	AM_RANGE(0x9000, 0xafff) AM_READ(MRA8_BANK2) /* ROM data for the background palette ram*/
+	AM_RANGE(0xb000, 0xb1ff) AM_READ(MRA8_ROM) /* ? banked ?*/
+	AM_RANGE(0xc000, 0xc1ff) AM_WRITE(bg_paletteram_RRRRGGGGBBBBxxxx_swap_w) AM_BASE(&bg_paletteram)
 
-	{ 0xc800, 0xcfff, MRA_RAM }, /* main? */
-	{ 0xe000, 0xf7ff, bublbobl_sharedram1_r },
-MEMORY_END
+	AM_RANGE(0xc800, 0xcfff) AM_RAM	/* main? */
 
-static MEMORY_WRITE_START( missb2_writemem2 )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0xc000, 0xc1ff, bg_paletteram_RRRRGGGGBBBBxxxx_swap_w,&bg_paletteram  },
-	{ 0xc800, 0xcfff, MWA_RAM }, /* main? */
-
-	{ 0xd000, 0xd000, bg_bank_w },
-	{ 0xd002, 0xd002, MWA_NOP },
-	{ 0xd003, 0xd003, MWA_RAM,&bg_vram },
-	{ 0xe000, 0xf7ff, bublbobl_sharedram1_w },
-MEMORY_END
+	AM_RANGE(0xd000, 0xd000) AM_WRITE(bg_bank_w)
+	AM_RANGE(0xd002, 0xd002) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xd003, 0xd003) AM_WRITE(MWA8_RAM) AM_BASE(&bg_vram)
+	AM_RANGE(0xe000, 0xf7ff) AM_READWRITE(bublbobl_sharedram1_r, bublbobl_sharedram1_w)
+ADDRESS_MAP_END
 
 /* does it actually use the original sound hw or is it just leftover code .. */
 
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x8fff, MRA_RAM },
-	{ 0x9000, 0x9000, YM2203_status_port_0_r },
-	{ 0x9001, 0x9001, YM2203_read_port_0_r },
-	{ 0xa000, 0xa000, YM3526_status_port_0_r },
-	{ 0xb000, 0xb000, soundlatch_r },
-	{ 0xb001, 0xb001, MRA_NOP },	/* bit 0: message pending for main cpu */
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x8fff) AM_RAM
+	AM_RANGE(0x9000, 0x9000) AM_READWRITE(YM2203_status_port_0_r, YM2203_control_port_0_w)
+	AM_RANGE(0x9001, 0x9001) AM_READWRITE(YM2203_read_port_0_r, YM2203_write_port_0_w)
+	AM_RANGE(0xa000, 0xa000) AM_READWRITE(YM3526_status_port_0_r, YM3526_control_port_0_w)
+	AM_RANGE(0xa001, 0xa001) AM_WRITE(YM3526_write_port_0_w)
+	AM_RANGE(0xb000, 0xb000) AM_READWRITE(soundlatch_r, MWA8_NOP)	/* message for main cpu */
+	AM_RANGE(0xb001, 0xb001) AM_READWRITE(MRA8_NOP, bublbobl_sh_nmi_enable_w)	/* bit 0: message pending for main cpu */
+	AM_RANGE(0xb002, 0xb002) AM_WRITE(bublbobl_sh_nmi_disable_w)
 									/* bit 1: message pending for sound cpu */
-	{ 0xe000, 0xefff, MRA_ROM },	/* space for diagnostic ROM? */
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x8fff, MWA_RAM },
-	{ 0x9000, 0x9000, YM2203_control_port_0_w },
-	{ 0x9001, 0x9001, YM2203_write_port_0_w },
-	{ 0xa000, 0xa000, YM3526_control_port_0_w },
-	{ 0xa001, 0xa001, YM3526_write_port_0_w },
-	{ 0xb000, 0xb000, MWA_NOP },	/* message for main cpu */
-	{ 0xb001, 0xb001, bublbobl_sh_nmi_enable_w },
-	{ 0xb002, 0xb002, bublbobl_sh_nmi_disable_w },
-	{ 0xe000, 0xefff, MWA_ROM },	/* space for diagnostic ROM? */
-MEMORY_END
+	AM_RANGE(0xe000, 0xefff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* space for diagnostic ROM? */
+ADDRESS_MAP_END
 
 
 
@@ -401,7 +373,7 @@ static struct GfxDecodeInfo gfxdecodeinfo[] =
 /* handler called by the 2203 emulator when the internal timers cause an IRQ */
 static void irqhandler(int irq)
 {
-	cpu_set_irq_line(2,0,irq ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(2,0,irq ? ASSERT_LINE : CLEAR_LINE);
 }
 
 static struct YM2203interface ym2203_interface =
@@ -438,16 +410,16 @@ static MACHINE_DRIVER_START( missb2 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, MAIN_XTAL/4)	/* 6 MHz */
-	MDRV_CPU_MEMORY(missb2_readmem,missb2_writemem)
+	MDRV_CPU_PROGRAM_MAP(missb2_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, MAIN_XTAL/4)	/* 6 MHz */
-	MDRV_CPU_MEMORY(missb2_readmem2,missb2_writemem2)
+	MDRV_CPU_PROGRAM_MAP(missb2_map2, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, MAIN_XTAL/8)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 3 MHz */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 								/* IRQs are triggered by the YM2203 */
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -510,6 +482,9 @@ static DRIVER_INIT( missb2 )
 	/* in Bubble Bobble, bank 0 has code falling from 7fff to 8000, */
 	/* so I have to copy it there because bank switching wouldn't catch it */
 	memcpy(ROM+0x08000,ROM+0x10000,0x4000);
+	memory_configure_bank(1, 0, 8, ROM + 0x10000, 0x4000);
+	memory_configure_bank(2, 0, 2, memory_region(REGION_CPU2) + 0x8000, 0x4000);
+	memory_configure_bank(2, 2, 2, memory_region(REGION_CPU2) + 0x9000, 0x4000);
 
 }
 

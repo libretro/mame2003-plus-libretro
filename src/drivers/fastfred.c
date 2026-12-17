@@ -14,7 +14,7 @@
 /* These values were derived based on disassembly of the code. Usually, it*/
 /* was pretty obvious what the values should be. Of course, this will have*/
 /* to change if a different ROM set ever surfaces.*/
-static READ_HANDLER( fastfred_custom_io_r )
+static READ8_HANDLER( fastfred_custom_io_r )
 {
     switch (activecpu_get_pc())
     {
@@ -46,7 +46,7 @@ static READ_HANDLER( fastfred_custom_io_r )
     return 0x00;
 }
 
-static READ_HANDLER( flyboy_custom1_io_r )
+static READ8_HANDLER( flyboy_custom1_io_r )
 {
 
 	switch (activecpu_get_pc())
@@ -74,7 +74,7 @@ static READ_HANDLER( flyboy_custom1_io_r )
 	return 0x00;
 }
 
-static READ_HANDLER( flyboy_custom2_io_r )
+static READ8_HANDLER( flyboy_custom2_io_r )
 {
 
 	switch (activecpu_get_pc())
@@ -99,7 +99,7 @@ static READ_HANDLER( flyboy_custom2_io_r )
 	return 0x00;
 }
 
-static READ_HANDLER( jumpcoas_custom_io_r )
+static READ8_HANDLER( jumpcoas_custom_io_r )
 {
 	if (offset == 0x100)  return 0x63;
 
@@ -114,17 +114,17 @@ static UINT8 imago_sprites[0x800*3];
 static UINT16 imago_sprites_address;
 static UINT8 imago_sprites_bank = 0;
 
-static WRITE_HANDLER( imago_dma_irq_w )
+static WRITE8_HANDLER( imago_dma_irq_w )
 {
-	cpu_set_irq_line(0, 0, data & 1 ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(0, 0, data & 1 ? ASSERT_LINE : CLEAR_LINE);
 }
 
-static WRITE_HANDLER( imago_sprites_bank_w )
+static WRITE8_HANDLER( imago_sprites_bank_w )
 {
 	imago_sprites_bank = (data & 2) >> 1;
 }
 
-static WRITE_HANDLER( imago_sprites_dma_w )
+static WRITE8_HANDLER( imago_sprites_dma_w )
 {
 	UINT8 *rom = (UINT8 *)memory_region(REGION_GFX2);
 	UINT8 sprites_data;
@@ -141,141 +141,108 @@ static WRITE_HANDLER( imago_sprites_dma_w )
 	decodechar(Machine->gfx[1], offset/32, imago_sprites, Machine->drv->gfxdecodeinfo[1].gfxlayout);
 }
 
-static READ_HANDLER( imago_sprites_offset_r )
+static READ8_HANDLER( imago_sprites_offset_r )
 {
 	imago_sprites_address = offset;
 	return 0xff; /* not really used */
 }
 
 
-static MEMORY_READ_START( fastfred_readmem )
-	{ 0x0000, 0xbfff, MRA_ROM },
-	{ 0xc000, 0xc7ff, MRA_RAM },
-	{ 0xd000, 0xd3ff, MRA_RAM },
-	{ 0xd800, 0xd8ff, MRA_RAM },
-	{ 0xe000, 0xe000, input_port_0_r },
-	{ 0xe800, 0xe800, input_port_1_r },
-	{ 0xf000, 0xf000, input_port_2_r },
-	{ 0xf800, 0xf800, watchdog_reset_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( fastfred_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xc7ff, MWA_RAM },
-	{ 0xd000, 0xd3ff, fastfred_videoram_w, &fastfred_videoram },
-	{ 0xd400, 0xd7ff, fastfred_videoram_w },  /* Mirrored for above*/
-	{ 0xd800, 0xd83f, fastfred_attributes_w, &fastfred_attributesram },
-	{ 0xd840, 0xd85f, MWA_RAM, &fastfred_spriteram, &fastfred_spriteram_size },
-	{ 0xd860, 0xdbff, MWA_RAM }, /* Unused, but initialized*/
-	{ 0xe000, 0xe000, fastfred_background_color_w },
-	{ 0xf000, 0xf000, MWA_NOP }, /* Unused, but initialized*/
-	{ 0xf001, 0xf001, interrupt_enable_w },
-	{ 0xf002, 0xf002, fastfred_colorbank1_w },
-	{ 0xf003, 0xf003, fastfred_colorbank2_w },
-	{ 0xf004, 0xf004, fastfred_charbank1_w },
-	{ 0xf005, 0xf005, fastfred_charbank2_w },
-	{ 0xf006, 0xf006, fastfred_flip_screen_x_w },
-	{ 0xf007, 0xf007, fastfred_flip_screen_y_w },
-	{ 0xf116, 0xf116, fastfred_flip_screen_x_w },
-	{ 0xf117, 0xf117, fastfred_flip_screen_y_w },
-	{ 0xf800, 0xf800, soundlatch_w },
-MEMORY_END
+static ADDRESS_MAP_START( fastfred_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xc7ff) AM_RAM
+	AM_RANGE(0xd000, 0xd3ff) AM_READWRITE(MRA8_RAM, fastfred_videoram_w) AM_BASE(&fastfred_videoram)
+	AM_RANGE(0xd400, 0xd7ff) AM_WRITE(fastfred_videoram_w)  /* Mirrored for above*/
+	AM_RANGE(0xd800, 0xd8ff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xd800, 0xd83f) AM_WRITE(fastfred_attributes_w) AM_BASE(&fastfred_attributesram)
+	AM_RANGE(0xd840, 0xd85f) AM_WRITE(MWA8_RAM) AM_BASE(&fastfred_spriteram) AM_SIZE(&fastfred_spriteram_size)
+	AM_RANGE(0xd860, 0xdbff) AM_WRITE(MWA8_RAM) /* Unused, but initialized*/
+	AM_RANGE(0xe000, 0xe000) AM_READWRITE(input_port_0_r, fastfred_background_color_w)
+	AM_RANGE(0xe800, 0xe800) AM_READ(input_port_1_r)
+	AM_RANGE(0xf000, 0xf000) AM_READWRITE(input_port_2_r, MWA8_NOP)	/* Unused, but initialized*/
+	AM_RANGE(0xf001, 0xf001) AM_WRITE(interrupt_enable_w)
+	AM_RANGE(0xf002, 0xf002) AM_WRITE(fastfred_colorbank1_w)
+	AM_RANGE(0xf003, 0xf003) AM_WRITE(fastfred_colorbank2_w)
+	AM_RANGE(0xf004, 0xf004) AM_WRITE(fastfred_charbank1_w)
+	AM_RANGE(0xf005, 0xf005) AM_WRITE(fastfred_charbank2_w)
+	AM_RANGE(0xf006, 0xf006) AM_WRITE(fastfred_flip_screen_x_w)
+	AM_RANGE(0xf007, 0xf007) AM_WRITE(fastfred_flip_screen_y_w)
+	AM_RANGE(0xf116, 0xf116) AM_WRITE(fastfred_flip_screen_x_w)
+	AM_RANGE(0xf117, 0xf117) AM_WRITE(fastfred_flip_screen_y_w)
+	AM_RANGE(0xf800, 0xf800) AM_READWRITE(watchdog_reset_r, soundlatch_w)
+	AM_RANGE(0xc800, 0xcfff) AM_RAM
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( jumpcoas_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0xc000, 0xc7ff, MRA_RAM },
-	{ 0xd000, 0xd3ff, MRA_RAM },
-	{ 0xd800, 0xdbff, MRA_RAM },
-	{ 0xe800, 0xe800, input_port_0_r },
-	{ 0xe801, 0xe801, input_port_1_r },
-	{ 0xe802, 0xe802, input_port_2_r },
-	{ 0xe803, 0xe803, input_port_3_r },
+static ADDRESS_MAP_START( jumpcoas_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xc7ff) AM_RAM
+	AM_RANGE(0xd000, 0xd3ff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xd000, 0xd03f) AM_WRITE(fastfred_attributes_w) AM_BASE(&fastfred_attributesram)
+	AM_RANGE(0xd040, 0xd05f) AM_WRITE(MWA8_RAM) AM_BASE(&fastfred_spriteram) AM_SIZE(&fastfred_spriteram_size)
+	AM_RANGE(0xd060, 0xd3ff) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xd800, 0xdbff) AM_READWRITE(MRA8_RAM, fastfred_videoram_w) AM_BASE(&fastfred_videoram)
+	AM_RANGE(0xdc00, 0xdfff) AM_WRITE(fastfred_videoram_w)	/* mirror address, used in the name entry screen */
+	AM_RANGE(0xe000, 0xe000) AM_WRITE(fastfred_background_color_w)
+	AM_RANGE(0xe800, 0xe800) AM_READ(input_port_0_r)
+	AM_RANGE(0xe801, 0xe801) AM_READ(input_port_1_r)
+	AM_RANGE(0xe802, 0xe802) AM_READ(input_port_2_r)
+	AM_RANGE(0xe803, 0xe803) AM_READ(input_port_3_r)
+	AM_RANGE(0xf000, 0xf000) AM_WRITE(MWA8_NOP) /* Unused, but initialized*/
+	AM_RANGE(0xf001, 0xf001) AM_WRITE(interrupt_enable_w)
+	AM_RANGE(0xf002, 0xf002) AM_WRITE(fastfred_colorbank1_w)
+	AM_RANGE(0xf003, 0xf003) AM_WRITE(fastfred_colorbank2_w)
+	AM_RANGE(0xf004, 0xf004) AM_WRITE(fastfred_charbank1_w)
+	AM_RANGE(0xf005, 0xf005) AM_WRITE(fastfred_charbank2_w)
+	AM_RANGE(0xf006, 0xf006) AM_WRITE(fastfred_flip_screen_x_w)
+	AM_RANGE(0xf007, 0xf007) AM_WRITE(fastfred_flip_screen_y_w)
+	AM_RANGE(0xf116, 0xf116) AM_WRITE(fastfred_flip_screen_x_w)
+	AM_RANGE(0xf117, 0xf117) AM_WRITE(fastfred_flip_screen_y_w)
 	/*{ 0xf800, 0xf800, watchdog_reset_r },  */ /* Why doesn't this work???*/
-	{ 0xf800, 0xf800, MRA_NOP },
-MEMORY_END
+	AM_RANGE(0xf800, 0xf800) AM_READWRITE(MRA8_NOP, AY8910_control_port_0_w)
+	AM_RANGE(0xf801, 0xf801) AM_WRITE(AY8910_write_port_0_w)
+ADDRESS_MAP_END
 
+static ADDRESS_MAP_START( imago_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x0fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x1000, 0x1fff) AM_READ(imago_sprites_offset_r)
+	AM_RANGE(0x2000, 0x6fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xb000, 0xb3ff) AM_RAM
+	AM_RANGE(0xb800, 0xbfff) AM_WRITE(imago_sprites_dma_w)
+	AM_RANGE(0xc000, 0xc7ff) AM_RAM
+	AM_RANGE(0xc800, 0xcbff) AM_READWRITE(MRA8_RAM, imago_fg_videoram_w) AM_BASE(&imago_fg_videoram)
+	AM_RANGE(0xd000, 0xd3ff) AM_READWRITE(MRA8_RAM, fastfred_videoram_w) AM_BASE(&fastfred_videoram)
+	AM_RANGE(0xd800, 0xd8ff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xd800, 0xd83f) AM_WRITE(fastfred_attributes_w) AM_BASE(&fastfred_attributesram)
+	AM_RANGE(0xd840, 0xd85f) AM_WRITE(MWA8_RAM) AM_BASE(&fastfred_spriteram) AM_SIZE(&fastfred_spriteram_size)
+	AM_RANGE(0xd860, 0xd8ff) AM_WRITE(MWA8_RAM) /* Unused, but initialized*/
+	AM_RANGE(0xe000, 0xe000) AM_READ(input_port_0_r)
+	AM_RANGE(0xe800, 0xe800) AM_READ(input_port_1_r)
+	AM_RANGE(0xf000, 0xf000) AM_READWRITE(input_port_2_r, MWA8_NOP)	/* writes 1 when level starts, 0 when game over*/
+	AM_RANGE(0xf001, 0xf001) AM_WRITE(interrupt_enable_w)
+	AM_RANGE(0xf002, 0xf002) AM_WRITE(fastfred_colorbank1_w)
+	AM_RANGE(0xf003, 0xf003) AM_WRITE(fastfred_colorbank2_w)
+	AM_RANGE(0xf004, 0xf004) AM_WRITE(imago_dma_irq_w)
+	AM_RANGE(0xf005, 0xf005) AM_WRITE(imago_charbank_w)
+	AM_RANGE(0xf006, 0xf006) AM_WRITE(MWA8_NOP) /* always 0*/
+	AM_RANGE(0xf007, 0xf007) AM_WRITE(MWA8_NOP) /* always 0*/
+	AM_RANGE(0xf400, 0xf400) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xf401, 0xf401) AM_WRITE(imago_sprites_bank_w)
+	AM_RANGE(0xf800, 0xf800) AM_READWRITE(MRA8_NOP, soundlatch_w)
+	AM_RANGE(0xcc00, 0xcfff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( jumpcoas_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0xc000, 0xc7ff, MWA_RAM },
-	{ 0xd000, 0xd03f, fastfred_attributes_w, &fastfred_attributesram },
-	{ 0xd040, 0xd05f, MWA_RAM, &fastfred_spriteram, &fastfred_spriteram_size },
-	{ 0xd060, 0xd3ff, MWA_NOP },
-	{ 0xd800, 0xdbff, fastfred_videoram_w, &fastfred_videoram },
-	{ 0xdc00, 0xdfff, fastfred_videoram_w },	/* mirror address, used in the name entry screen */
-	{ 0xe000, 0xe000, fastfred_background_color_w },
-	{ 0xf000, 0xf000, MWA_NOP }, /* Unused, but initialized*/
-	{ 0xf001, 0xf001, interrupt_enable_w },
-	{ 0xf002, 0xf002, fastfred_colorbank1_w },
-	{ 0xf003, 0xf003, fastfred_colorbank2_w },
-	{ 0xf004, 0xf004, fastfred_charbank1_w },
-	{ 0xf005, 0xf005, fastfred_charbank2_w },
-	{ 0xf006, 0xf006, fastfred_flip_screen_x_w },
-	{ 0xf007, 0xf007, fastfred_flip_screen_y_w },
-	{ 0xf116, 0xf116, fastfred_flip_screen_x_w },
-	{ 0xf117, 0xf117, fastfred_flip_screen_y_w },
-	{ 0xf800, 0xf800, AY8910_control_port_0_w },
-	{ 0xf801, 0xf801, AY8910_write_port_0_w },
-MEMORY_END
-
-static MEMORY_READ_START( imago_readmem )
-	{ 0x0000, 0x0fff, MRA_ROM },
-	{ 0x1000, 0x1fff, imago_sprites_offset_r },
-	{ 0x2000, 0x6fff, MRA_ROM },
-	{ 0xb000, 0xb3ff, MRA_RAM },
-	{ 0xc000, 0xc7ff, MRA_RAM },
-	{ 0xc800, 0xcbff, MRA_RAM },
-	{ 0xd000, 0xd3ff, MRA_RAM },
-	{ 0xd800, 0xd8ff, MRA_RAM },
-	{ 0xe000, 0xe000, input_port_0_r },
-	{ 0xe800, 0xe800, input_port_1_r },
-	{ 0xf000, 0xf000, input_port_2_r },
-	{ 0xf800, 0xf800, MRA_NOP },
-MEMORY_END
-
-static MEMORY_WRITE_START( imago_writemem )
-	{ 0x0000, 0x0fff, MWA_ROM },
-	{ 0x2000, 0x6fff, MWA_ROM },
-	{ 0xb000, 0xb3ff, MWA_RAM },
-	{ 0xb800, 0xbfff, imago_sprites_dma_w },
-	{ 0xc000, 0xc7ff, MWA_RAM },
-	{ 0xc800, 0xcbff, imago_fg_videoram_w, &imago_fg_videoram },
-	{ 0xd000, 0xd3ff, fastfred_videoram_w, &fastfred_videoram },
-	{ 0xd800, 0xd83f, fastfred_attributes_w, &fastfred_attributesram },
-	{ 0xd840, 0xd85f, MWA_RAM, &fastfred_spriteram, &fastfred_spriteram_size },
-	{ 0xd860, 0xd8ff, MWA_RAM }, /* Unused, but initialized*/
-	{ 0xf000, 0xf000, MWA_NOP }, /* writes 1 when level starts, 0 when game over*/
-	{ 0xf001, 0xf001, interrupt_enable_w },
-	{ 0xf002, 0xf002, fastfred_colorbank1_w },
-	{ 0xf003, 0xf003, fastfred_colorbank2_w },
-	{ 0xf004, 0xf004, imago_dma_irq_w },
-	{ 0xf005, 0xf005, imago_charbank_w },
-	{ 0xf006, 0xf006, MWA_NOP }, /* always 0*/
-	{ 0xf007, 0xf007, MWA_NOP }, /* always 0*/
-	{ 0xf400, 0xf400, MWA_NOP },
-	{ 0xf401, 0xf401, imago_sprites_bank_w },
-	{ 0xf800, 0xf800, soundlatch_w },
-MEMORY_END
-
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x1fff, MRA_ROM },
-	{ 0x2000, 0x23ff, MRA_RAM },
-	{ 0x3000, 0x3000, soundlatch_r },
-	{ 0x7000, 0x7000, MRA_NOP }, /* only for Imago, read but not used*/
-MEMORY_END
-
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0x1fff, MWA_ROM },
-	{ 0x2000, 0x23ff, MWA_RAM },
-	{ 0x3000, 0x3000, interrupt_enable_w },
-	{ 0x4000, 0x4000, MWA_RAM },  /* Reset PSG's*/
-	{ 0x5000, 0x5000, AY8910_control_port_0_w },
-	{ 0x5001, 0x5001, AY8910_write_port_0_w },
-	{ 0x6000, 0x6000, AY8910_control_port_1_w },
-	{ 0x6001, 0x6001, AY8910_write_port_1_w },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x2000, 0x23ff) AM_RAM
+	AM_RANGE(0x3000, 0x3000) AM_READWRITE(soundlatch_r, interrupt_enable_w)
+	AM_RANGE(0x4000, 0x4000) AM_WRITE(MWA8_RAM)  /* Reset PSG's*/
+	AM_RANGE(0x5000, 0x5000) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x5001, 0x5001) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x6000, 0x6000) AM_WRITE(AY8910_control_port_1_w)
+	AM_RANGE(0x6001, 0x6001) AM_WRITE(AY8910_write_port_1_w)
+	AM_RANGE(0x7000, 0x7000) AM_READ(MRA8_NOP) /* only for Imago, read but not used*/
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( fastfred )
@@ -727,12 +694,12 @@ static MACHINE_DRIVER_START( fastfred )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("main", Z80, CLOCK/4)     /* 3.108 MHz */
-	MDRV_CPU_MEMORY(fastfred_readmem,fastfred_writemem)
+	MDRV_CPU_PROGRAM_MAP(fastfred_map, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,1)
 
 	MDRV_CPU_ADD_TAG("audio", Z80, CLOCK/8)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)    /* 1.554 MHz */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,4)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -759,7 +726,7 @@ static MACHINE_DRIVER_START( jumpcoas )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(fastfred)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(jumpcoas_readmem,jumpcoas_writemem)
+	MDRV_CPU_PROGRAM_MAP(jumpcoas_map, 0)
 
 	MDRV_CPU_REMOVE("audio")
 
@@ -775,7 +742,7 @@ static MACHINE_DRIVER_START( imago )
 	/* basic machine hardware */
 	MDRV_IMPORT_FROM(fastfred)
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(imago_readmem,imago_writemem)
+	MDRV_CPU_PROGRAM_MAP(imago_map, 0)
 
 	/* video hardware */
 	MDRV_PALETTE_LENGTH(256+64+2) /* 256 for characters, 64 for the stars and 2 for the web */
@@ -1043,8 +1010,8 @@ extern int fastfred_hardware_type;
 
 static DRIVER_INIT( flyboy )
 {
-	install_mem_read_handler( 0, 0xc085, 0xc099, flyboy_custom1_io_r);
-	install_mem_read_handler( 0, 0xc8fb, 0xc900, flyboy_custom2_io_r);
+	memory_install_read8_handler( 0, ADDRESS_SPACE_PROGRAM, 0xc085, 0xc099, 0, 0, flyboy_custom1_io_r);
+	memory_install_read8_handler( 0, ADDRESS_SPACE_PROGRAM, 0xc8fb, 0xc900, 0, 0, flyboy_custom2_io_r);
 	fastfred_hardware_type = 1;
 }
 
@@ -1055,22 +1022,22 @@ static DRIVER_INIT( flyboyb )
 
 static DRIVER_INIT( fastfred )
 {
-	install_mem_write_handler(0, 0xc800, 0xcfff, MWA_NOP );
-	install_mem_read_handler( 0, 0xc800, 0xcfff, fastfred_custom_io_r);
+	memory_install_write8_handler(0, ADDRESS_SPACE_PROGRAM, 0xc800, 0xcfff, 0, 0, MWA8_NOP );
+	memory_install_read8_handler( 0, ADDRESS_SPACE_PROGRAM, 0xc800, 0xcfff, 0, 0, fastfred_custom_io_r);
 	fastfred_hardware_type = 1;
 }
 
 static DRIVER_INIT( jumpcoas )
 {
-	install_mem_write_handler(0, 0xc800, 0xcfff, MWA_NOP );
-	install_mem_read_handler(0,  0xc800, 0xcfff, jumpcoas_custom_io_r);
+	memory_install_write8_handler(0, ADDRESS_SPACE_PROGRAM, 0xc800, 0xcfff, 0, 0, MWA8_NOP );
+	memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM,  0xc800, 0xcfff, 0, 0, jumpcoas_custom_io_r);
 	fastfred_hardware_type = 0;
 }
 
 static DRIVER_INIT( boggy84 )
 {
-	install_mem_write_handler(0, 0xc800, 0xcfff, MWA_NOP );
-	install_mem_read_handler(0,  0xc800, 0xcfff, jumpcoas_custom_io_r);
+	memory_install_write8_handler(0, ADDRESS_SPACE_PROGRAM, 0xc800, 0xcfff, 0, 0, MWA8_NOP );
+	memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM,  0xc800, 0xcfff, 0, 0, jumpcoas_custom_io_r);
 	fastfred_hardware_type = 2;
 }
 

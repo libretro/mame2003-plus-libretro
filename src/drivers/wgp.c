@@ -386,7 +386,7 @@ static void parse_control(void)
 	/* bit 0 enables cpu B */
 	/* however this fails when recovering from a save state
 	   if cpu B is disabled !! */
-	cpu_set_reset_line(2,(cpua_ctrl &0x1) ? CLEAR_LINE : ASSERT_LINE);
+	cpunum_set_input_line(2, INPUT_LINE_RESET, (cpua_ctrl &0x1) ? CLEAR_LINE : ASSERT_LINE);
 
 	/* bit 1 is "vibration" acc. to test mode */
 }
@@ -412,20 +412,20 @@ static WRITE16_HANDLER( cpua_ctrl_w )	/* assumes Z80 sandwiched between 68Ks */
 /*
 void wgp_interrupt4(int x)
 {
-	cpu_set_irq_line(0,4,HOLD_LINE);
+	cpunum_set_input_line(0,4,HOLD_LINE);
 }
 */
 
 void wgp_interrupt6(int x)
 {
-	cpu_set_irq_line(0,6,HOLD_LINE);
+	cpunum_set_input_line(0,6,HOLD_LINE);
 }
 
 /* 68000 B */
 
 void wgp_cpub_interrupt6(int x)
 {
-	cpu_set_irq_line(2,6,HOLD_LINE);	/* assumes Z80 sandwiched between the 68Ks */
+	cpunum_set_input_line(2,6,HOLD_LINE);	/* assumes Z80 sandwiched between the 68Ks */
 }
 
 
@@ -438,7 +438,7 @@ void wgp_cpub_interrupt6(int x)
 static INTERRUPT_GEN( wgp_cpub_interrupt )
 {
 	timer_set(TIME_IN_CYCLES(200000-500,0),0, wgp_cpub_interrupt6);
-	cpu_set_irq_line(2, 4, HOLD_LINE);
+	cpunum_set_input_line(2, 4, HOLD_LINE);
 }
 
 
@@ -568,10 +568,10 @@ static int banknum = -1;
 
 static void reset_sound_region(void)	/* assumes Z80 sandwiched between the 68Ks */
 {
-	cpu_setbank( 10, memory_region(REGION_CPU2) + (banknum * 0x4000) + 0x10000 );
+	memory_set_bank(10, banknum);
 }
 
-static WRITE_HANDLER( sound_bankswitch_w )
+static WRITE8_HANDLER( sound_bankswitch_w )
 {
 	banknum = (data - 1) & 7;
 	reset_sound_region();
@@ -597,89 +597,58 @@ READ16_HANDLER( wgp_sound_r )
                          MEMORY STRUCTURES
 *****************************************************************/
 
-static MEMORY_READ16_START( wgp_readmem )
-	{ 0x000000, 0x0fffff, MRA16_ROM },
-	{ 0x100000, 0x10ffff, MRA16_RAM },	/* main CPUA ram */
-	{ 0x140000, 0x143fff, MRA16_RAM },
-	{ 0x180000, 0x18000f, TC0220IOC_halfword_byteswap_r },
-	{ 0x200000, 0x20000f, wgp_adinput_r },
-	{ 0x300000, 0x30ffff, TC0100SCN_word_0_r },	/* tilemaps */
-	{ 0x320000, 0x32000f, TC0100SCN_ctrl_word_0_r },
-	{ 0x400000, 0x40bfff, MRA16_RAM },	/* sprite tilemaps */
-	{ 0x40c000, 0x40dfff, MRA16_RAM },	/* sprite ram */
-	{ 0x500000, 0x501fff, MRA16_RAM },	/* unknown/unused */
-	{ 0x502000, 0x517fff, wgp_pivram_word_r },	/* piv tilemaps */
-	{ 0x520000, 0x52001f, wgp_piv_ctrl_word_r },
-	{ 0x700000, 0x701fff, paletteram16_word_r },
-MEMORY_END
+static ADDRESS_MAP_START( wgp_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x100000, 0x10ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* main CPUA ram */
+	AM_RANGE(0x140000, 0x143fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&sharedram) AM_SIZE(&sharedram_size)
+	AM_RANGE(0x180000, 0x18000f) AM_READWRITE(TC0220IOC_halfword_byteswap_r, TC0220IOC_halfword_byteswap_w)
+	AM_RANGE(0x1c0000, 0x1c0001) AM_WRITE(cpua_ctrl_w)
+	AM_RANGE(0x200000, 0x20000f) AM_READWRITE(wgp_adinput_r, wgp_adinput_w)
+	AM_RANGE(0x300000, 0x30ffff) AM_READWRITE(TC0100SCN_word_0_r, TC0100SCN_word_0_w)	/* tilemaps */
+	AM_RANGE(0x320000, 0x32000f) AM_READWRITE(TC0100SCN_ctrl_word_0_r, TC0100SCN_ctrl_word_0_w)
+	AM_RANGE(0x400000, 0x40bfff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&wgp_spritemap) AM_SIZE(&wgp_spritemap_size)	/* sprite tilemaps */
+	AM_RANGE(0x40c000, 0x40dfff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)	/* sprite ram */
+	AM_RANGE(0x40fff0, 0x40fff1) AM_WRITE(MWA16_NOP)	/* ?? (writes 0x8000 and 0 alternately - Wgp2 just 0)*/
+	AM_RANGE(0x500000, 0x501fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* unknown/unused */
+	AM_RANGE(0x502000, 0x517fff) AM_READWRITE(wgp_pivram_word_r, wgp_pivram_word_w) AM_BASE(&wgp_pivram)	/* piv tilemaps */
+	AM_RANGE(0x520000, 0x52001f) AM_READWRITE(wgp_piv_ctrl_word_r, wgp_piv_ctrl_word_w) AM_BASE(&wgp_piv_ctrlram)
+	AM_RANGE(0x600000, 0x600003) AM_WRITE(rotate_port_w)	/* rotation control ? */
+	AM_RANGE(0x700000, 0x701fff) AM_READWRITE(paletteram16_word_r, paletteram16_RRRRGGGGBBBBxxxx_word_w) AM_BASE(&paletteram16)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE16_START( wgp_writemem )
-	{ 0x000000, 0x0fffff, MWA16_ROM },
-	{ 0x100000, 0x10ffff, MWA16_RAM },
-	{ 0x140000, 0x143fff, MWA16_RAM, &sharedram, &sharedram_size },
-	{ 0x180000, 0x18000f, TC0220IOC_halfword_byteswap_w },
-	{ 0x1c0000, 0x1c0001, cpua_ctrl_w },
-	{ 0x200000, 0x20000f, wgp_adinput_w },
-	{ 0x300000, 0x30ffff, TC0100SCN_word_0_w },	/* tilemaps */
-	{ 0x320000, 0x32000f, TC0100SCN_ctrl_word_0_w },
-	{ 0x400000, 0x40bfff, MWA16_RAM, &wgp_spritemap, &wgp_spritemap_size },
-	{ 0x40c000, 0x40dfff, MWA16_RAM, &spriteram16, &spriteram_size  },	/* sprite ram */
-	{ 0x40fff0, 0x40fff1, MWA16_NOP },	/* ?? (writes 0x8000 and 0 alternately - Wgp2 just 0)*/
-	{ 0x500000, 0x501fff, MWA16_RAM },	/* unknown/unused */
-	{ 0x502000, 0x517fff, wgp_pivram_word_w, &wgp_pivram },	/* piv tilemaps */
-	{ 0x520000, 0x52001f, wgp_piv_ctrl_word_w, &wgp_piv_ctrlram },
-	{ 0x600000, 0x600003, rotate_port_w },	/* rotation control ? */
-	{ 0x700000, 0x701fff, paletteram16_RRRRGGGGBBBBxxxx_word_w, &paletteram16 },
-MEMORY_END
-
-static MEMORY_READ16_START( wgp_cpub_readmem )	/* LAN areas not mapped... */
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x100000, 0x103fff, MRA16_RAM },
-	{ 0x140000, 0x143fff, sharedram_r },
-	{ 0x200000, 0x200003, wgp_sound_r },
+static ADDRESS_MAP_START( wgp_cpub_map, ADDRESS_SPACE_PROGRAM, 16 )	/* LAN areas not mapped... */
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x100000, 0x103fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x140000, 0x143fff) AM_READWRITE(sharedram_r, sharedram_w)
+	AM_RANGE(0x200000, 0x200003) AM_READWRITE(wgp_sound_r, wgp_sound_w)
 /*	{ 0x380000, 0x383fff, MRA16_RAM },	*/ /* LAN RAM*/
-	{ 0x380000, 0x380001, lan_status_r },	/* ??*/
+	AM_RANGE(0x380000, 0x380001) AM_READ(lan_status_r)	/* ??*/
 	/* a lan input area is read somewhere above the status*/
 	/* (make the status return 0 and log)...*/
-MEMORY_END
-
-static MEMORY_WRITE16_START( wgp_cpub_writemem )
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x100000, 0x103fff, MWA16_RAM },
-	{ 0x140000, 0x143fff, sharedram_w },
-	{ 0x200000, 0x200003, wgp_sound_w },
 /*	{ 0x380000, 0x383fff, MWA16_RAM },	*/ /* LAN RAM*/
-MEMORY_END
+ADDRESS_MAP_END
 
 
 /***************************************************************************/
 
-static MEMORY_READ_START( z80_sound_readmem )
-	{ 0x0000, 0x3fff, MRA_ROM },
-	{ 0x4000, 0x7fff, MRA_BANK10 },
-	{ 0xc000, 0xdfff, MRA_RAM },
-	{ 0xe000, 0xe000, YM2610_status_port_0_A_r },
-	{ 0xe001, 0xe001, YM2610_read_port_0_r },
-	{ 0xe002, 0xe002, YM2610_status_port_0_B_r },
-	{ 0xe200, 0xe200, MRA_NOP },
-	{ 0xe201, 0xe201, taitosound_slave_comm_r },
-	{ 0xea00, 0xea00, MRA_NOP },
-MEMORY_END
-
-static MEMORY_WRITE_START( z80_sound_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0xc000, 0xdfff, MWA_RAM },
-	{ 0xe000, 0xe000, YM2610_control_port_0_A_w },
-	{ 0xe001, 0xe001, YM2610_data_port_0_A_w },
-	{ 0xe002, 0xe002, YM2610_control_port_0_B_w },
-	{ 0xe003, 0xe003, YM2610_data_port_0_B_w },
-	{ 0xe200, 0xe200, taitosound_slave_port_w },
-	{ 0xe201, 0xe201, taitosound_slave_comm_w },
-	{ 0xe400, 0xe403, MWA_NOP }, /* pan */
-	{ 0xee00, 0xee00, MWA_NOP }, /* ? */
-	{ 0xf000, 0xf000, MWA_NOP }, /* ? */
-	{ 0xf200, 0xf200, sound_bankswitch_w },
-MEMORY_END
+static ADDRESS_MAP_START( z80_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x3fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0x7fff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x4000, 0x7fff) AM_READ(MRA8_BANK10)
+	AM_RANGE(0xc000, 0xdfff) AM_RAM
+	AM_RANGE(0xe000, 0xe000) AM_READWRITE(YM2610_status_port_0_A_r, YM2610_control_port_0_A_w)
+	AM_RANGE(0xe001, 0xe001) AM_READWRITE(YM2610_read_port_0_r, YM2610_data_port_0_A_w)
+	AM_RANGE(0xe002, 0xe002) AM_READWRITE(YM2610_status_port_0_B_r, YM2610_control_port_0_B_w)
+	AM_RANGE(0xe003, 0xe003) AM_WRITE(YM2610_data_port_0_B_w)
+	AM_RANGE(0xe200, 0xe200) AM_READWRITE(MRA8_NOP, taitosound_slave_port_w)
+	AM_RANGE(0xe201, 0xe201) AM_READWRITE(taitosound_slave_comm_r, taitosound_slave_comm_w)
+	AM_RANGE(0xe400, 0xe403) AM_WRITE(MWA8_NOP) /* pan */
+	AM_RANGE(0xea00, 0xea00) AM_READ(MRA8_NOP)
+	AM_RANGE(0xee00, 0xee00) AM_WRITE(MWA8_NOP) /* ? */
+	AM_RANGE(0xf000, 0xf000) AM_WRITE(MWA8_NOP) /* ? */
+	AM_RANGE(0xf200, 0xf200) AM_WRITE(sound_bankswitch_w)
+	AM_RANGE(0xe404, 0xedff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
 /***********************************************************
@@ -1151,7 +1120,7 @@ static struct GfxDecodeInfo wgp_gfxdecodeinfo[] =
 /* handler called by the YM2610 emulator when the internal timers cause an IRQ */
 static void irqhandler(int irq)	/* assumes Z80 sandwiched between 68Ks*/
 {
-	cpu_set_irq_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
 }
 
 static struct YM2610interface ym2610_interface =
@@ -1182,15 +1151,15 @@ static MACHINE_DRIVER_START( wgp )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 12000000)	/* 12 MHz ??? */
-	MDRV_CPU_MEMORY(wgp_readmem,wgp_writemem)
+	MDRV_CPU_PROGRAM_MAP(wgp_map, 0)
 	MDRV_CPU_VBLANK_INT(irq4_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 16000000/4)	/* 4 MHz ??? */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(z80_sound_readmem,z80_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(z80_sound_map, 0)
 
 	MDRV_CPU_ADD(M68000, 12000000)	/* 12 MHz ??? */
-	MDRV_CPU_MEMORY(wgp_cpub_readmem,wgp_cpub_writemem)
+	MDRV_CPU_PROGRAM_MAP(wgp_cpub_map, 0)
 	MDRV_CPU_VBLANK_INT(wgp_cpub_interrupt,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -1217,15 +1186,15 @@ static MACHINE_DRIVER_START( wgp2 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 12000000)	/* 12 MHz ??? */
-	MDRV_CPU_MEMORY(wgp_readmem,wgp_writemem)
+	MDRV_CPU_PROGRAM_MAP(wgp_map, 0)
 	MDRV_CPU_VBLANK_INT(irq4_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 16000000/4)	/* 4 MHz ??? */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(z80_sound_readmem,z80_sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(z80_sound_map, 0)
 
 	MDRV_CPU_ADD(M68000, 12000000)	/* 12 MHz ??? */
-	MDRV_CPU_MEMORY(wgp_cpub_readmem,wgp_cpub_writemem)
+	MDRV_CPU_PROGRAM_MAP(wgp_cpub_map, 0)
 	MDRV_CPU_VBLANK_INT(wgp_cpub_interrupt,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -1466,10 +1435,8 @@ DRIVER_INIT( wgp )
 	cpua_ctrl = 0xff;
 
 	state_save_register_UINT16("main1", 0, "control", &cpua_ctrl, 1);
-	state_save_register_func_postload(parse_control);
 
-	state_save_register_int("sound1", 0, "sound region", &banknum);
-	state_save_register_func_postload(reset_sound_region);
+	memory_configure_bank(10, 0, (memory_region_length(REGION_CPU2) - 0x10000) / 0x4000, memory_region(REGION_CPU2) + 0x10000, 0x4000);
 }
 
 DRIVER_INIT( wgp2 )

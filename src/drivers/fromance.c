@@ -40,6 +40,7 @@ Memo:
 ******************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "cpu/z80/z80.h"
 #include "vidhrdw/generic.h"
 #include "fromance.h"
@@ -62,6 +63,7 @@ static UINT8 fromance_vclk_left;
  *
  *************************************/
 
+
 static MACHINE_INIT( fromance )
 {
 	fromance_directionflag = 0;
@@ -71,6 +73,14 @@ static MACHINE_INIT( fromance )
 	fromance_adpcm_reset = 0;
 	fromance_adpcm_data = 0;
 	fromance_vclk_left = 0;
+	memory_configure_bank(1, 0, (memory_region_length(REGION_CPU2) - 0x10000) / 0x4000, memory_region(REGION_CPU2) + 0x10000, 0x4000);
+
+	state_save_register_UINT8("fromance", 0, "directionflag", &fromance_directionflag, 1);
+	state_save_register_UINT8("fromance", 0, "commanddata", &fromance_commanddata, 1);
+	state_save_register_UINT8("fromance", 0, "portselect", &fromance_portselect, 1);
+	state_save_register_UINT8("fromance", 0, "adpcm_reset", &fromance_adpcm_reset, 1);
+	state_save_register_UINT8("fromance", 0, "adpcm_data", &fromance_adpcm_data, 1);
+	state_save_register_UINT8("fromance", 0, "vclk_left", &fromance_vclk_left, 1);
 }
 
 
@@ -81,7 +91,7 @@ static MACHINE_INIT( fromance )
  *
  *************************************/
 
-static READ_HANDLER( fromance_commanddata_r )
+static READ8_HANDLER( fromance_commanddata_r )
 {
 	return fromance_commanddata;
 }
@@ -94,14 +104,14 @@ static void deferred_commanddata_w(int data)
 }
 
 
-static WRITE_HANDLER( fromance_commanddata_w )
+static WRITE8_HANDLER( fromance_commanddata_w )
 {
 	/* do this on a timer to let the slave CPU synchronize */
 	timer_set(TIME_NOW, data, deferred_commanddata_w);
 }
 
 
-static READ_HANDLER( fromance_busycheck_main_r )
+static READ8_HANDLER( fromance_busycheck_main_r )
 {
 	/* set a timer to force synchronization after the read */
 	timer_set(TIME_NOW, 0, NULL);
@@ -111,14 +121,14 @@ static READ_HANDLER( fromance_busycheck_main_r )
 }
 
 
-static READ_HANDLER( fromance_busycheck_sub_r )
+static READ8_HANDLER( fromance_busycheck_sub_r )
 {
 	if (fromance_directionflag) return 0xff;		/* standby*/
 	else return 0x00;								/* busy*/
 }
 
 
-static WRITE_HANDLER( fromance_busycheck_sub_w )
+static WRITE8_HANDLER( fromance_busycheck_sub_w )
 {
 	fromance_directionflag = 0;
 }
@@ -131,11 +141,9 @@ static WRITE_HANDLER( fromance_busycheck_sub_w )
  *
  *************************************/
 
-static WRITE_HANDLER( fromance_rombank_w )
+static WRITE8_HANDLER( fromance_rombank_w )
 {
-	unsigned char *ROM = memory_region(REGION_CPU2);
-
-	cpu_setbank(1, &ROM[0x010000 + (0x4000 * data)]);
+	memory_set_bank(1, data);
 }
 
 
@@ -146,7 +154,7 @@ static WRITE_HANDLER( fromance_rombank_w )
  *
  *************************************/
 
-static WRITE_HANDLER( fromance_adpcm_reset_w )
+static WRITE8_HANDLER( fromance_adpcm_reset_w )
 {
 	fromance_adpcm_reset = (data & 0x01);
 	fromance_vclk_left = 0;
@@ -155,7 +163,7 @@ static WRITE_HANDLER( fromance_adpcm_reset_w )
 }
 
 
-static WRITE_HANDLER( fromance_adpcm_w )
+static WRITE8_HANDLER( fromance_adpcm_w )
 {
 	fromance_adpcm_data = data;
 	fromance_vclk_left = 2;
@@ -178,7 +186,7 @@ static void fromance_adpcm_int(int irq)
 
 	/* generate an NMI if we're out of data */
 	if (!fromance_vclk_left)
-		cpu_set_nmi_line(1, PULSE_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_NMI, PULSE_LINE);
 }
 
 
@@ -189,13 +197,13 @@ static void fromance_adpcm_int(int irq)
  *
  *************************************/
 
-static WRITE_HANDLER( fromance_portselect_w )
+static WRITE8_HANDLER( fromance_portselect_w )
 {
 	fromance_portselect = data;
 }
 
 
-static READ_HANDLER( fromance_keymatrix_r )
+static READ8_HANDLER( fromance_keymatrix_r )
 {
 	int ret = 0xff;
 
@@ -221,7 +229,7 @@ static READ_HANDLER( fromance_keymatrix_r )
  *
  *************************************/
 
-static WRITE_HANDLER( fromance_coinctr_w )
+static WRITE8_HANDLER( fromance_coinctr_w )
 {
 	/**/
 }
@@ -234,46 +242,29 @@ static WRITE_HANDLER( fromance_coinctr_w )
  *
  *************************************/
 
-static MEMORY_READ_START( nekkyoku_readmem_main )
-	{ 0x0000, 0xbfff, MRA_ROM },
-	{ 0xc000, 0xdfff, MRA_RAM },
-	{ 0xf000, 0xf000, input_port_0_r },
-	{ 0xf001, 0xf001, fromance_keymatrix_r },
-	{ 0xf002, 0xf002, input_port_1_r },
-	{ 0xf003, 0xf003, fromance_busycheck_main_r },
-	{ 0xf004, 0xf004, input_port_3_r },
-	{ 0xf005, 0xf005, input_port_2_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( nekkyoku_writemem_main )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xdfff, MWA_RAM },
-	{ 0xf000, 0xf000, fromance_portselect_w },
-	{ 0xf001, 0xf001, MWA_NOP },
-	{ 0xf002, 0xf002, fromance_coinctr_w },
-	{ 0xf003, 0xf003, fromance_commanddata_w },
-MEMORY_END
+static ADDRESS_MAP_START( nekkyoku_map_main, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xdfff) AM_RAM
+	AM_RANGE(0xf000, 0xf000) AM_READWRITE(input_port_0_r, fromance_portselect_w)
+	AM_RANGE(0xf001, 0xf001) AM_READWRITE(fromance_keymatrix_r, MWA8_NOP)
+	AM_RANGE(0xf002, 0xf002) AM_READWRITE(input_port_1_r, fromance_coinctr_w)
+	AM_RANGE(0xf003, 0xf003) AM_READWRITE(fromance_busycheck_main_r, fromance_commanddata_w)
+	AM_RANGE(0xf004, 0xf004) AM_READ(input_port_3_r)
+	AM_RANGE(0xf005, 0xf005) AM_READ(input_port_2_r)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( fromance_readmem_main )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0xc000, 0xdfff, MRA_RAM },
-	{ 0x9e89, 0x9e89, MRA_NOP },			/* unknown (idolmj)*/
-	{ 0xe000, 0xe000, input_port_0_r },
-	{ 0xe001, 0xe001, fromance_keymatrix_r },
-	{ 0xe002, 0xe002, input_port_1_r },
-	{ 0xe003, 0xe003, fromance_busycheck_main_r },
-	{ 0xe004, 0xe004, input_port_3_r },
-	{ 0xe005, 0xe005, input_port_2_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( fromance_writemem_main )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0xc000, 0xdfff, MWA_RAM },
-	{ 0xe000, 0xe000, fromance_portselect_w },
-	{ 0xe002, 0xe002, fromance_coinctr_w },
-	{ 0xe003, 0xe003, fromance_commanddata_w },
-MEMORY_END
+static ADDRESS_MAP_START( fromance_map_main, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xdfff) AM_RAM
+	AM_RANGE(0x9e89, 0x9e89) AM_READ(MRA8_NOP)			/* unknown (idolmj)*/
+	AM_RANGE(0xe000, 0xe000) AM_READWRITE(input_port_0_r, fromance_portselect_w)
+	AM_RANGE(0xe001, 0xe001) AM_READ(fromance_keymatrix_r)
+	AM_RANGE(0xe002, 0xe002) AM_READWRITE(input_port_1_r, fromance_coinctr_w)
+	AM_RANGE(0xe003, 0xe003) AM_READWRITE(fromance_busycheck_main_r, fromance_commanddata_w)
+	AM_RANGE(0xe004, 0xe004) AM_READ(input_port_3_r)
+	AM_RANGE(0xe005, 0xe005) AM_READ(input_port_2_r)
+ADDRESS_MAP_END
 
 
 
@@ -283,38 +274,22 @@ MEMORY_END
  *
  *************************************/
 
-static MEMORY_READ_START( nekkyoku_readmem_sub )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xc000, 0xefff, fromance_videoram_r },
-	{ 0xf000, 0xf7ff, MRA_RAM },
-	{ 0xf800, 0xffff, fromance_paletteram_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( nekkyoku_writemem_sub )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xefff, fromance_videoram_w },
-	{ 0xf000, 0xf7ff, MWA_RAM },
-	{ 0xf800, 0xffff, fromance_paletteram_w },
-MEMORY_END
+static ADDRESS_MAP_START( nekkyoku_map_sub, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READWRITE(MRA8_BANK1, MWA8_ROM)
+	AM_RANGE(0xc000, 0xefff) AM_READWRITE(fromance_videoram_r, fromance_videoram_w)
+	AM_RANGE(0xf000, 0xf7ff) AM_RAM
+	AM_RANGE(0xf800, 0xffff) AM_READWRITE(fromance_paletteram_r, fromance_paletteram_w)
+ADDRESS_MAP_END
 
 
-static MEMORY_READ_START( fromance_readmem_sub )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xc000, 0xc7ff, MRA_RAM },
-	{ 0xc800, 0xcfff, fromance_paletteram_r },
-	{ 0xd000, 0xffff, fromance_videoram_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( fromance_writemem_sub )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xc7ff, MWA_RAM },
-	{ 0xc800, 0xcfff, fromance_paletteram_w },
-	{ 0xd000, 0xffff, fromance_videoram_w },
-MEMORY_END
+static ADDRESS_MAP_START( fromance_map_sub, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READWRITE(MRA8_BANK1, MWA8_ROM)
+	AM_RANGE(0xc000, 0xc7ff) AM_RAM
+	AM_RANGE(0xc800, 0xcfff) AM_READWRITE(fromance_paletteram_r, fromance_paletteram_w)
+	AM_RANGE(0xd000, 0xffff) AM_READWRITE(fromance_videoram_r, fromance_videoram_w)
+ADDRESS_MAP_END
 
 
 
@@ -324,56 +299,50 @@ MEMORY_END
  *
  *************************************/
 
-static PORT_READ_START( nekkyoku_readport_sub )
-	{ 0x12, 0x12, IORP_NOP },				/* unknown*/
-	{ 0xe1, 0xe1, fromance_busycheck_sub_r },
-	{ 0xe6, 0xe6, fromance_commanddata_r },
-PORT_END
+static ADDRESS_MAP_START( nekkyoku_portmap_sub, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x10, 0x10) AM_WRITE(fromance_crtc_data_w)
+	AM_RANGE(0x11, 0x11) AM_WRITE(fromance_crtc_register_w)
+	AM_RANGE(0x12, 0x12) AM_READ(MRA8_NOP)				/* unknown*/
+	AM_RANGE(0xe0, 0xe0) AM_WRITE(fromance_rombank_w)
+	AM_RANGE(0xe1, 0xe1) AM_READWRITE(fromance_busycheck_sub_r, fromance_gfxreg_w)
+	AM_RANGE(0xe2, 0xe5) AM_WRITE(fromance_scroll_w)
+	AM_RANGE(0xe6, 0xe6) AM_READWRITE(fromance_commanddata_r, fromance_busycheck_sub_w)
+	AM_RANGE(0xe7, 0xe7) AM_WRITE(fromance_adpcm_reset_w)
+	AM_RANGE(0xe8, 0xe8) AM_WRITE(fromance_adpcm_w)
+	AM_RANGE(0xe9, 0xe9) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0xea, 0xea) AM_WRITE(AY8910_control_port_0_w)
+ADDRESS_MAP_END
 
-static PORT_WRITE_START( nekkyoku_writeport_sub )
-	{ 0x10, 0x10, fromance_crtc_data_w },
-	{ 0x11, 0x11, fromance_crtc_register_w },
-	{ 0xe0, 0xe0, fromance_rombank_w },
-	{ 0xe1, 0xe1, fromance_gfxreg_w },
-	{ 0xe2, 0xe5, fromance_scroll_w },
-	{ 0xe6, 0xe6, fromance_busycheck_sub_w },
-	{ 0xe7, 0xe7, fromance_adpcm_reset_w },
-	{ 0xe8, 0xe8, fromance_adpcm_w },
-	{ 0xe9, 0xe9, AY8910_write_port_0_w },
-	{ 0xea, 0xea, AY8910_control_port_0_w },
-PORT_END
+static ADDRESS_MAP_START( idolmj_portmap_sub, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x10, 0x10) AM_WRITE(fromance_crtc_data_w)
+	AM_RANGE(0x11, 0x11) AM_WRITE(fromance_crtc_register_w)
+	AM_RANGE(0x12, 0x12) AM_READ(MRA8_NOP)				/* unknown*/
+	AM_RANGE(0x20, 0x20) AM_WRITE(fromance_rombank_w)
+	AM_RANGE(0x21, 0x21) AM_READWRITE(fromance_busycheck_sub_r, fromance_gfxreg_w)
+	AM_RANGE(0x22, 0x25) AM_WRITE(fromance_scroll_w)
+	AM_RANGE(0x26, 0x26) AM_READWRITE(fromance_commanddata_r, fromance_busycheck_sub_w)
+	AM_RANGE(0x27, 0x27) AM_WRITE(fromance_adpcm_reset_w)
+	AM_RANGE(0x28, 0x28) AM_WRITE(fromance_adpcm_w)
+	AM_RANGE(0x29, 0x29) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x2a, 0x2a) AM_WRITE(AY8910_control_port_0_w)
+ADDRESS_MAP_END
 
-static PORT_READ_START( fromance_readport_sub )
-	{ 0x12, 0x12, IORP_NOP },				/* unknown*/
-	{ 0x21, 0x21, fromance_busycheck_sub_r },
-	{ 0x26, 0x26, fromance_commanddata_r },
-PORT_END
-
-static PORT_WRITE_START( idolmj_writeport_sub )
-	{ 0x10, 0x10, fromance_crtc_data_w },
-	{ 0x11, 0x11, fromance_crtc_register_w },
-	{ 0x20, 0x20, fromance_rombank_w },
-	{ 0x21, 0x21, fromance_gfxreg_w },
-	{ 0x22, 0x25, fromance_scroll_w },
-	{ 0x26, 0x26, fromance_busycheck_sub_w },
-	{ 0x27, 0x27, fromance_adpcm_reset_w },
-	{ 0x28, 0x28, fromance_adpcm_w },
-	{ 0x29, 0x29, AY8910_write_port_0_w },
-	{ 0x2a, 0x2a, AY8910_control_port_0_w },
-PORT_END
-
-static PORT_WRITE_START( fromance_writeport_sub )
-	{ 0x10, 0x10, fromance_crtc_data_w },
-	{ 0x11, 0x11, fromance_crtc_register_w },
-	{ 0x20, 0x20, fromance_rombank_w },
-	{ 0x21, 0x21, fromance_gfxreg_w },
-	{ 0x22, 0x25, fromance_scroll_w },
-	{ 0x26, 0x26, fromance_busycheck_sub_w },
-	{ 0x27, 0x27, fromance_adpcm_reset_w },
-	{ 0x28, 0x28, fromance_adpcm_w },
-	{ 0x2a, 0x2a, YM2413_register_port_0_w },
-	{ 0x2b, 0x2b, YM2413_data_port_0_w },
-PORT_END
+static ADDRESS_MAP_START( fromance_portmap_sub, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x10, 0x10) AM_WRITE(fromance_crtc_data_w)
+	AM_RANGE(0x11, 0x11) AM_WRITE(fromance_crtc_register_w)
+	AM_RANGE(0x12, 0x12) AM_READ(MRA8_NOP)				/* unknown*/
+	AM_RANGE(0x20, 0x20) AM_WRITE(fromance_rombank_w)
+	AM_RANGE(0x21, 0x21) AM_READWRITE(fromance_busycheck_sub_r, fromance_gfxreg_w)
+	AM_RANGE(0x22, 0x25) AM_WRITE(fromance_scroll_w)
+	AM_RANGE(0x26, 0x26) AM_READWRITE(fromance_commanddata_r, fromance_busycheck_sub_w)
+	AM_RANGE(0x27, 0x27) AM_WRITE(fromance_adpcm_reset_w)
+	AM_RANGE(0x28, 0x28) AM_WRITE(fromance_adpcm_w)
+	AM_RANGE(0x2a, 0x2a) AM_WRITE(YM2413_register_port_0_w)
+	AM_RANGE(0x2b, 0x2b) AM_WRITE(YM2413_data_port_0_w)
+ADDRESS_MAP_END
 
 
 
@@ -1085,12 +1054,12 @@ static MACHINE_DRIVER_START( nekkyoku )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80,12000000/2)		/* 6.00 Mhz ? */
-	MDRV_CPU_MEMORY(nekkyoku_readmem_main,nekkyoku_writemem_main)
+	MDRV_CPU_PROGRAM_MAP(nekkyoku_map_main, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80,12000000/2)		/* 6.00 Mhz ? */
-	MDRV_CPU_MEMORY(nekkyoku_readmem_sub,nekkyoku_writemem_sub)
-	MDRV_CPU_PORTS(nekkyoku_readport_sub,nekkyoku_writeport_sub)
+	MDRV_CPU_PROGRAM_MAP(nekkyoku_map_sub, 0)
+	MDRV_CPU_IO_MAP(nekkyoku_portmap_sub, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -1117,12 +1086,12 @@ static MACHINE_DRIVER_START( idolmj )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80,12000000/2)		/* 6.00 Mhz ? */
-	MDRV_CPU_MEMORY(fromance_readmem_main,fromance_writemem_main)
+	MDRV_CPU_PROGRAM_MAP(fromance_map_main, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80,12000000/2)		/* 6.00 Mhz ? */
-	MDRV_CPU_MEMORY(fromance_readmem_sub,fromance_writemem_sub)
-	MDRV_CPU_PORTS(fromance_readport_sub,idolmj_writeport_sub)
+	MDRV_CPU_PROGRAM_MAP(fromance_map_sub, 0)
+	MDRV_CPU_IO_MAP(idolmj_portmap_sub, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -1149,12 +1118,12 @@ static MACHINE_DRIVER_START( fromance )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80,12000000/2)		/* 6.00 Mhz ? */
-	MDRV_CPU_MEMORY(fromance_readmem_main,fromance_writemem_main)
+	MDRV_CPU_PROGRAM_MAP(fromance_map_main, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80,12000000/2)		/* 6.00 Mhz ? */
-	MDRV_CPU_MEMORY(fromance_readmem_sub,fromance_writemem_sub)
-	MDRV_CPU_PORTS(fromance_readport_sub,fromance_writeport_sub)
+	MDRV_CPU_PROGRAM_MAP(fromance_map_sub, 0)
+	MDRV_CPU_IO_MAP(fromance_portmap_sub, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)

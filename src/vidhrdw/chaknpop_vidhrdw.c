@@ -78,15 +78,7 @@ PALETTE_INIT( chaknpop )
 
 static void set_vram_bank(void)
 {
-	data8_t *RAM = memory_region(REGION_CPU1);
-	int bankaddress;
-
-	if (gfxmode & GFX_VRAM_BANK)
-		bankaddress = 0x14000;
-	else
-		bankaddress = 0x10000;
-
-	cpu_setbank(STATIC_BANK1, &RAM[bankaddress]);	 /* Select 2 banks of 16k */
+	memory_set_bank(STATIC_BANK1, (gfxmode & GFX_VRAM_BANK) ? 1 : 0);	 /* Select 2 banks of 16k */
 }
 
 
@@ -96,12 +88,12 @@ static void tx_tilemap_mark_all_dirty(void)
 	tilemap_set_flip(tx_tilemap, flip_x | flip_y);
 }
 
-READ_HANDLER( chaknpop_gfxmode_r )
+READ8_HANDLER( chaknpop_gfxmode_r )
 {
 	return gfxmode;
 }
 
-WRITE_HANDLER( chaknpop_gfxmode_w )
+WRITE8_HANDLER( chaknpop_gfxmode_w )
 {
 	if (gfxmode != data)
 	{
@@ -127,7 +119,7 @@ WRITE_HANDLER( chaknpop_gfxmode_w )
 	}
 }
 
-WRITE_HANDLER( chaknpop_txram_w )
+WRITE8_HANDLER( chaknpop_txram_w )
 {
 	if (chaknpop_txram[offset] != data)
 	{
@@ -136,7 +128,7 @@ WRITE_HANDLER( chaknpop_txram_w )
 	}
 }
 
-WRITE_HANDLER( chaknpop_attrram_w )
+WRITE8_HANDLER( chaknpop_attrram_w )
 {
 	if (chaknpop_attrram[offset] != data)
 	{
@@ -198,6 +190,7 @@ VIDEO_START( chaknpop )
 	vram3 = &RAM[0x14000];
 	vram4 = &RAM[0x16000];
 
+	memory_configure_bank(STATIC_BANK1, 0, 2, &RAM[0x10000], 0x4000);
 	set_vram_bank();
 	tx_tilemap_mark_all_dirty();
 

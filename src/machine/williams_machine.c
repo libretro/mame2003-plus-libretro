@@ -8,6 +8,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "sndhrdw/williams.h"
 #include "cpu/m6800/m6800.h"
@@ -39,39 +40,40 @@ static UINT16 joust2_current_sound_data;
 static void williams_main_irq(int state);
 static void williams_main_firq(int state);
 static void williams_snd_irq(int state);
-static WRITE_HANDLER( williams_snd_cmd_w );
-static WRITE_HANDLER( playball_snd_cmd_w );
+static WRITE8_HANDLER( williams_snd_cmd_w );
+static WRITE8_HANDLER( playball_snd_cmd_w );
 
 /* input port mapping */
 static UINT8 port_select;
-static WRITE_HANDLER( williams_port_select_w );
-static READ_HANDLER( williams_input_port_0_3_r );
-static READ_HANDLER( williams_input_port_49way_0_5_r );
-static READ_HANDLER( williams_input_port_1_4_r );
-static READ_HANDLER( williams_49way_port_0_r );
+static UINT8 defender_bank;
+static WRITE8_HANDLER( williams_port_select_w );
+static READ8_HANDLER( williams_input_port_0_3_r );
+static READ8_HANDLER( williams_input_port_49way_0_5_r );
+static READ8_HANDLER( williams_input_port_1_4_r );
+static READ8_HANDLER( williams_49way_port_0_r );
 
 /* newer-Williams routines */
-static WRITE_HANDLER( williams2_snd_cmd_w );
+static WRITE8_HANDLER( williams2_snd_cmd_w );
 
 /* Defender-specific code */
-READ_HANDLER( defender_input_port_0_r );
-static READ_HANDLER( defender_io_r );
-static WRITE_HANDLER( defender_io_w );
+READ8_HANDLER( defender_input_port_0_r );
+static READ8_HANDLER( defender_io_r );
+static WRITE8_HANDLER( defender_io_w );
 
 /* Stargate-specific code */
-READ_HANDLER( stargate_input_port_0_r );
+READ8_HANDLER( stargate_input_port_0_r );
 
 /* Lotto Fun-specific code */
-static READ_HANDLER( lottofun_input_port_0_r );
+static READ8_HANDLER( lottofun_input_port_0_r );
 
 /* Turkey Shoot-specific code */
-static READ_HANDLER( tshoot_input_port_0_3_r );
-static WRITE_HANDLER( tshoot_lamp_w );
-static WRITE_HANDLER( tshoot_maxvol_w );
+static READ8_HANDLER( tshoot_input_port_0_3_r );
+static WRITE8_HANDLER( tshoot_lamp_w );
+static WRITE8_HANDLER( tshoot_maxvol_w );
 
 /* Joust 2-specific code */
-static WRITE_HANDLER( joust2_snd_cmd_w );
-static WRITE_HANDLER( joust2_pia_3_cb1_w );
+static WRITE8_HANDLER( joust2_snd_cmd_w );
+static WRITE8_HANDLER( joust2_pia_3_cb1_w );
 
 
 
@@ -311,21 +313,21 @@ static void williams_count240_callback(int param)
 static void williams_main_irq(int state)
 {
 	/* IRQ to the main CPU */
-	cpu_set_irq_line(0, M6809_IRQ_LINE, state ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(0, M6809_IRQ_LINE, state ? ASSERT_LINE : CLEAR_LINE);
 }
 
 
 static void williams_main_firq(int state)
 {
 	/* FIRQ to the main CPU */
-	cpu_set_irq_line(0, M6809_FIRQ_LINE, state ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(0, M6809_FIRQ_LINE, state ? ASSERT_LINE : CLEAR_LINE);
 }
 
 
 static void williams_snd_irq(int state)
 {
 	/* IRQ to the sound CPU */
-	cpu_set_irq_line(1, M6800_IRQ_LINE, state ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1, M6800_IRQ_LINE, state ? ASSERT_LINE : CLEAR_LINE);
 }
 
 
@@ -336,8 +338,49 @@ static void williams_snd_irq(int state)
  *
  *************************************/
 
+VIDEO_START( blaster );
+static void blaster_configure_banks(void);
+
+static void williams_postload(void)
+{
+	if (Machine->drv->machine_init == machine_init_defender)
+	{
+		defender_bank_select_w(0, defender_bank);
+		memory_set_bankptr(1, williams_videoram);
+	}
+	else if (Machine->drv->machine_init == machine_init_williams2 || Machine->drv->machine_init == machine_init_joust2)
+		williams2_bank_select_w(0, williams2_bank);
+	else if (Machine->drv->video_start == video_start_blaster)
+		blaster_vram_select_w(0, vram_bank);
+	else
+		williams_vram_select_w(0, vram_bank | williams_cocktail | ((sinistar_clip != 0xffff) ? 0x04 : 0));
+}
+
+static void williams_register_state(void)
+{
+	state_save_register_UINT8("williams", 0, "blaster_bank", &blaster_bank, 1);
+	state_save_register_UINT8("williams", 0, "vram_bank", &vram_bank, 1);
+	state_save_register_UINT8("williams", 0, "williams2_bank", &williams2_bank, 1);
+	state_save_register_UINT16("williams", 0, "sinistar_clip", &sinistar_clip, 1);
+	state_save_register_UINT8("williams", 0, "williams_cocktail", &williams_cocktail, 1);
+	state_save_register_UINT16("williams", 0, "joust2_current_sound_data", &joust2_current_sound_data, 1);
+	state_save_register_UINT8("williams", 0, "port_select", &port_select, 1);
+	state_save_register_UINT8("williams", 0, "defender_bank", &defender_bank, 1);
+	state_save_register_func_postload(williams_postload);
+}
+
 MACHINE_INIT( williams )
 {
+	williams_register_state();
+
+	if (Machine->drv->video_start == video_start_blaster)
+		blaster_configure_banks();
+	else if (Machine->drv->machine_init != machine_init_defender)
+	{
+		memory_configure_bank(1, 0, 1, williams_videoram, 0);
+		memory_configure_bank(1, 1, 1, williams_bank_base, 0);
+	}
+
 	/* reset the PIAs */
 	pia_reset();
 
@@ -359,7 +402,7 @@ MACHINE_INIT( williams )
  *
  *************************************/
 
-WRITE_HANDLER( williams_vram_select_w )
+WRITE8_HANDLER( williams_vram_select_w )
 {
 	/* VRAM/ROM banking from bit 0 */
 	vram_bank = data & 0x01;
@@ -371,14 +414,7 @@ WRITE_HANDLER( williams_vram_select_w )
 	sinistar_clip = (data & 0x04) ? 0x7400 : 0xffff;
 
 	/* set the bank */
-	if (vram_bank)
-	{
-		cpu_setbank(1, williams_bank_base);
-	}
-	else
-	{
-		cpu_setbank(1, williams_videoram);
-	}
+	memory_set_bank(1, vram_bank);
 }
 
 
@@ -395,13 +431,13 @@ static void williams_deferred_snd_cmd_w(int param)
 	pia_2_cb1_w(0, (param == 0xff) ? 0 : 1);
 }
 
-WRITE_HANDLER( williams_snd_cmd_w )
+WRITE8_HANDLER( williams_snd_cmd_w )
 {
 	/* the high two bits are set externally, and should be 1 */
 	timer_set(TIME_NOW, data | 0xc0, williams_deferred_snd_cmd_w);
 }
 
-WRITE_HANDLER( playball_snd_cmd_w )
+WRITE8_HANDLER( playball_snd_cmd_w )
 {
 	timer_set(TIME_NOW, data, williams_deferred_snd_cmd_w);
 }
@@ -414,19 +450,19 @@ WRITE_HANDLER( playball_snd_cmd_w )
  *
  *************************************/
 
-WRITE_HANDLER( williams_port_select_w )
+WRITE8_HANDLER( williams_port_select_w )
 {
 	port_select = data;
 }
 
 
-READ_HANDLER( williams_input_port_0_3_r )
+READ8_HANDLER( williams_input_port_0_3_r )
 {
 	return readinputport(port_select ? 3 : 0);
 }
 
 
-READ_HANDLER( williams_input_port_1_4_r )
+READ8_HANDLER( williams_input_port_1_4_r )
 {
 	return readinputport(port_select ? 4 : 1);
 }
@@ -457,7 +493,7 @@ READ_HANDLER( williams_input_port_1_4_r )
  *
  */
 
-READ_HANDLER( williams_49way_port_0_r )
+READ8_HANDLER( williams_49way_port_0_r )
 {
 	int joy_x, joy_y;
 	int bits_x, bits_y;
@@ -472,7 +508,7 @@ READ_HANDLER( williams_49way_port_0_r )
 }
 
 
-READ_HANDLER( williams_input_port_49way_0_5_r )
+READ8_HANDLER( williams_input_port_49way_0_5_r )
 {
 	if (port_select)
 		return williams_49way_port_0_r(0);
@@ -533,10 +569,22 @@ static void williams2_endscreen_callback(int param)
 
 MACHINE_INIT( williams2 )
 {
+	williams_register_state();
+
 	/* reset the PIAs */
 	pia_reset();
 
 	/* make sure our banking is reset */
+	{
+		static const UINT32 bank[8] = { 0, 0x10000, 0x20000, 0x10000, 0, 0x30000, 0x40000, 0x30000 };
+		int i;
+
+		memory_configure_bank(1, 0, 1, williams_videoram, 0);
+		for (i = 1; i < 8; i++)
+			memory_configure_bank(1, i, 1, memory_region(REGION_CPU1) + bank[i], 0);
+		memory_configure_bank(2, 0, 1, williams_videoram + 0x8000, 0);
+		memory_configure_bank(2, 1, 1, williams2_paletteram, 0);
+	}
 	williams2_bank_select_w(0, 0);
 
 	/* set a timer to go off every 16 scanlines, to toggle the VA11 line and update the screen */
@@ -554,39 +602,22 @@ MACHINE_INIT( williams2 )
  *
  *************************************/
 
-WRITE_HANDLER( williams2_bank_select_w )
+WRITE8_HANDLER( williams2_bank_select_w )
 {
-	static const UINT32 bank[8] = { 0, 0x10000, 0x20000, 0x10000, 0, 0x30000, 0x40000, 0x30000 };
-
 	/* select bank index (only lower 3 bits used by IC56) */
 	williams2_bank = data & 0x07;
 
 	/* bank 0 references videoram */
-	if (williams2_bank == 0)
-	{
-		cpu_setbank(1, williams_videoram);
-		cpu_setbank(2, williams_videoram + 0x8000);
-	}
+	memory_set_bank(1, williams2_bank);
 
 	/* other banks reference ROM plus either palette RAM or the top of videoram */
+	if (williams2_bank != 0 && (williams2_bank & 0x03) == 0x03)
+		memory_set_bank(2, 1);
 	else
-	{
-		unsigned char *RAM = memory_region(REGION_CPU1);
-
-		cpu_setbank(1, &RAM[bank[williams2_bank]]);
-
-		if ((williams2_bank & 0x03) == 0x03)
-		{
-			cpu_setbank(2, williams2_paletteram);
-		}
-		else
-		{
-			cpu_setbank(2, williams_videoram + 0x8000);
-		}
-	}
+		memory_set_bank(2, 0);
 
 	/* regardless, the top 2k references videoram */
-	cpu_setbank(3, williams_videoram + 0x8800);
+	memory_set_bankptr(3, williams_videoram + 0x8800);
 }
 
 
@@ -603,7 +634,7 @@ static void williams2_deferred_snd_cmd_w(int param)
 }
 
 
-static WRITE_HANDLER( williams2_snd_cmd_w )
+static WRITE8_HANDLER( williams2_snd_cmd_w )
 {
 	timer_set(TIME_NOW, data, williams2_deferred_snd_cmd_w);
 }
@@ -616,7 +647,7 @@ static WRITE_HANDLER( williams2_snd_cmd_w )
  *
  *************************************/
 
-WRITE_HANDLER( williams2_7segment_w )
+WRITE8_HANDLER( williams2_7segment_w )
 {
 	int n;
 	char dot;
@@ -663,36 +694,43 @@ MACHINE_INIT( defender )
 	machine_init_williams();
 
 	/* make sure the banking is reset to 0 */
+	{
+		int i;
+		for (i = 0; i < 8; i++)
+			memory_configure_bank(2, i, 1, &memory_region(REGION_CPU1)[defender_bank_list[i]], 0);
+	}
 	defender_bank_select_w(0, 0);
-	cpu_setbank(1, williams_videoram);
+	memory_set_bankptr(1, williams_videoram);
 }
 
 
 
-WRITE_HANDLER( defender_bank_select_w )
+WRITE8_HANDLER( defender_bank_select_w )
 {
 	UINT32 bank_offset = defender_bank_list[data & 7];
 
+	defender_bank = data;
+
 	/* set bank address */
-	cpu_setbank(2, &memory_region(REGION_CPU1)[bank_offset]);
+	memory_set_bank(2, data & 7);
 
 	/* if the bank maps into normal RAM, it represents I/O space */
 	if (bank_offset < 0x10000)
 	{
-		memory_set_bankhandler_r(2, 0, defender_io_r);
-		memory_set_bankhandler_w(2, 0, defender_io_w);
+		memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM, 0xc000, 0xcfff, 0, 0, defender_io_r);
+		memory_install_write8_handler(0, ADDRESS_SPACE_PROGRAM, 0xc000, 0xcfff, 0, 0, defender_io_w);
 	}
 
 	/* otherwise, it's ROM space */
 	else
 	{
-		memory_set_bankhandler_r(2, 0, MRA_BANK2);
-		memory_set_bankhandler_w(2, 0, MWA_ROM);
+		memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM, 0xc000, 0xcfff, 0, 0, MRA8_BANK2);
+		memory_install_write8_handler(0, ADDRESS_SPACE_PROGRAM, 0xc000, 0xcfff, 0, 0, MWA8_ROM);
 	}
 }
 
 
-READ_HANDLER( defender_input_port_0_r )
+READ8_HANDLER( defender_input_port_0_r )
 {
 	int keys, altkeys;
 
@@ -717,7 +755,7 @@ READ_HANDLER( defender_input_port_0_r )
 }
 
 
-READ_HANDLER( defender_io_r )
+READ8_HANDLER( defender_io_r )
 {
 	/* PIAs */
 	if (offset >= 0x0c00 && offset < 0x0c04)
@@ -734,7 +772,7 @@ READ_HANDLER( defender_io_r )
 }
 
 
-WRITE_HANDLER( defender_io_w )
+WRITE8_HANDLER( defender_io_w )
 {
 	/* write the data through */
 	defender_bank_base[offset] = data;
@@ -762,7 +800,7 @@ WRITE_HANDLER( defender_io_w )
  *
  *************************************/
 
-READ_HANDLER( mayday_protection_r )
+READ8_HANDLER( mayday_protection_r )
 {
 	/* Mayday does some kind of protection check that is not currently understood  */
 	/* However, the results of that protection check are stored at $a190 and $a191 */
@@ -780,7 +818,7 @@ READ_HANDLER( mayday_protection_r )
  *
  *************************************/
 
-READ_HANDLER( stargate_input_port_0_r )
+READ8_HANDLER( stargate_input_port_0_r )
 {
 	int keys, altkeys;
 
@@ -819,38 +857,46 @@ static const UINT32 blaster_bank_offset[16] =
 };
 
 
-WRITE_HANDLER( blaster_vram_select_w )
+static void blaster_configure_banks(void)
 {
-	unsigned char *RAM = memory_region(REGION_CPU1);
+	int i;
 
+	memory_configure_bank(1, 0, 1, williams_videoram, 0);
+	for (i = 0; i < 16; i++)
+		memory_configure_bank(1, 1 + i, 1, memory_region(REGION_CPU1) + blaster_bank_offset[i], 0);
+	memory_configure_bank(2, 0, 1, williams_videoram + 0x4000, 0);
+	memory_configure_bank(2, 1, 1, williams_bank_base + 0x4000, 0);
+}
+
+
+WRITE8_HANDLER( blaster_vram_select_w )
+{
 	vram_bank = data;
 
 	/* non-zero banks map to RAM and the currently-selected bank */
 	if (vram_bank)
 	{
-		cpu_setbank(1, &RAM[blaster_bank_offset[blaster_bank]]);
-		cpu_setbank(2, williams_bank_base + 0x4000);
+		memory_set_bank(1, 1 + blaster_bank);
+		memory_set_bank(2, 1);
 	}
 
 	/* bank 0 maps to videoram */
 	else
 	{
-		cpu_setbank(1, williams_videoram);
-		cpu_setbank(2, williams_videoram + 0x4000);
+		memory_set_bank(1, 0);
+		memory_set_bank(2, 0);
 	}
 }
 
 
-WRITE_HANDLER( blaster_bank_select_w )
+WRITE8_HANDLER( blaster_bank_select_w )
 {
-	unsigned char *RAM = memory_region(REGION_CPU1);
-
 	blaster_bank = data & 15;
 
 	/* only need to change anything if we're not pointing to VRAM */
 	if (vram_bank)
 	{
-		cpu_setbank(1, &RAM[blaster_bank_offset[blaster_bank]]);
+		memory_set_bank(1, 1 + blaster_bank);
 	}
 }
 
@@ -862,7 +908,7 @@ WRITE_HANDLER( blaster_bank_select_w )
  *
  *************************************/
 
-static READ_HANDLER( lottofun_input_port_0_r )
+static READ8_HANDLER( lottofun_input_port_0_r )
 {
 	/* merge in the ticket dispenser status */
 	return input_port_0_r(offset) | ticket_dispenser_r(offset);
@@ -876,7 +922,7 @@ static READ_HANDLER( lottofun_input_port_0_r )
  *
  *************************************/
 
-static READ_HANDLER( tshoot_input_port_0_3_r )
+static READ8_HANDLER( tshoot_input_port_0_3_r )
 {
 	/* merge in the gun inputs with the standard data */
 	int data = williams_input_port_0_3_r(offset);
@@ -885,14 +931,14 @@ static READ_HANDLER( tshoot_input_port_0_3_r )
 }
 
 
-static WRITE_HANDLER( tshoot_maxvol_w )
+static WRITE8_HANDLER( tshoot_maxvol_w )
 {
 	/* something to do with the sound volume */
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "tshoot maxvol = %d (pc:%x)\n", data, activecpu_get_pc());
 }
 
 
-static WRITE_HANDLER( tshoot_lamp_w )
+static WRITE8_HANDLER( tshoot_lamp_w )
 {
 	/* set the grenade lamp */
 	set_led_status(0,data & 0x04);
@@ -942,14 +988,14 @@ static void joust2_deferred_snd_cmd_w(int param)
 }
 
 
-static WRITE_HANDLER( joust2_pia_3_cb1_w )
+static WRITE8_HANDLER( joust2_pia_3_cb1_w )
 {
 	joust2_current_sound_data = (joust2_current_sound_data & ~0x100) | ((data << 8) & 0x100);
 	pia_3_cb1_w(offset, data);
 }
 
 
-static WRITE_HANDLER( joust2_snd_cmd_w )
+static WRITE8_HANDLER( joust2_snd_cmd_w )
 {
 	joust2_current_sound_data = (joust2_current_sound_data & ~0xff) | (data & 0xff);
 	williams_cvsd_data_w(joust2_current_sound_data);

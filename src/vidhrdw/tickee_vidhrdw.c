@@ -23,7 +23,7 @@ static void *setup_gun_timer;
  *
  *************************************/
 
-static INLINE void get_crosshair_xy(int player, int *x, int *y)
+INLINE void get_crosshair_xy(int player, int *x, int *y)
 {
 	*x = ((readinputport(4 + player * 2) & 0xff) * Machine->drv->screen_width) >> 8;
 	*y = ((readinputport(5 + player * 2) & 0xff) * Machine->drv->screen_height) >> 8;
@@ -40,14 +40,14 @@ static INLINE void get_crosshair_xy(int player, int *x, int *y)
 static void trigger_gun_interrupt(int which)
 {
 	/* fire the IRQ at the correct moment */
-	cpu_set_irq_line(0, which, ASSERT_LINE);
+	cpunum_set_input_line(0, which, ASSERT_LINE);
 }
 
 
 static void clear_gun_interrupt(int which)
 {
 	/* clear the IRQ on the next scanline? */
-	cpu_set_irq_line(0, which, CLEAR_LINE);
+	cpunum_set_input_line(0, which, CLEAR_LINE);
 }
 
 

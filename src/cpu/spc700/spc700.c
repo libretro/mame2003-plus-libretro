@@ -66,7 +66,10 @@ spctodo says sleep and standby modes cannot be used.
 #include <limits.h>
 #include <stdio.h>
 #include <retro_inline.h>
+#undef INLINE
+#define INLINE static inline
 #include "spc700.h"
+#include "state.h"
 
 
 /* ======================================================================== */
@@ -90,7 +93,7 @@ spctodo says sleep and standby modes cannot be used.
 #define MAKE_INT_8(A) (int8)((A)&0xff)
 #else
 #define int8   int
-static INLINE int MAKE_INT_8(int A) {return (A & 0x80) ? A | ~0xff : A & 0xff;}
+INLINE int MAKE_INT_8(int A) {return (A & 0x80) ? A | ~0xff : A & 0xff;}
 #endif /* UCHAR_MAX == 0xff */
 
 #define MAKE_UINT_8(A) ((A)&0xff)
@@ -351,38 +354,38 @@ unsigned char daa_table[1024] =
 
 #define BREAKOUT break
 
-static INLINE uint read_8_normal(uint address)
+INLINE uint read_8_normal(uint address)
 {
 	address = MAKE_UINT_16(address);
 	return spc700_read_8(address);
 }
 
-static INLINE uint read_8_immediate(uint address)
+INLINE uint read_8_immediate(uint address)
 {
 	address = MAKE_UINT_16(address);
 	return spc700_read_8_immediate(address);
 }
 
-static INLINE uint read_8_instruction(uint address)
+INLINE uint read_8_instruction(uint address)
 {
 	address = MAKE_UINT_16(address);
 	return spc700_read_8_instruction(address);
 }
 
-static INLINE uint read_8_direct(uint address)
+INLINE uint read_8_direct(uint address)
 {
 	address = MAKE_UINT_8(address) | FLAG_P;
 	return spc700_read_8_direct(address);
 }
 
-static INLINE void write_8_normal(uint address, uint value)
+INLINE void write_8_normal(uint address, uint value)
 {
 	address = MAKE_UINT_16(address);
 	value = MAKE_UINT_8(value);
 	spc700_write_8(address, value);
 }
 
-static INLINE void write_8_direct(uint address, uint value)
+INLINE void write_8_direct(uint address, uint value)
 {
 	address = MAKE_UINT_8(address) | FLAG_P;
 	value = MAKE_UINT_8(value);
@@ -390,22 +393,22 @@ static INLINE void write_8_direct(uint address, uint value)
 }
 
 
-static INLINE uint read_16_normal(uint address)
+INLINE uint read_16_normal(uint address)
 {
 	return read_8_normal(address) | (read_8_normal(address+1)<<8);
 }
 
-static INLINE uint read_16_immediate(uint address)
+INLINE uint read_16_immediate(uint address)
 {
 	return read_8_immediate(address) | (read_8_immediate(address+1)<<8);
 }
 
-static INLINE uint read_16_direct(uint address)
+INLINE uint read_16_direct(uint address)
 {
 	return read_8_direct(address) | (read_8_direct(address+1)<<8);
 }
 
-static INLINE void write_16_direct(uint address, uint value)
+INLINE void write_16_direct(uint address, uint value)
 {
 	write_8_direct(address, value);
 	write_8_direct(address+1, value>>8);
@@ -508,32 +511,32 @@ static INLINE void write_16_direct(uint address, uint value)
 #define OPER_16_YI()	read_16_YI(EA_YI())
 
 /* Effective Address Caluclations */
-static INLINE uint EA_IMM(void)   {return REG_PC++;}
-static INLINE uint EA_IMM16(void) {REG_PC += 2; return REG_PC-2;}
-static INLINE uint EA_ABS(void)   {return OPER_16_IMM();}
-static INLINE uint EA_ABX(void)   {return EA_ABS() + REG_X;}
-static INLINE uint EA_ABY(void)   {return EA_ABS() + REG_Y;}
-static INLINE uint EA_AXI(void)   {return OPER_16_ABX();}
-static INLINE uint EA_DP(void)   {return OPER_8_IMM();}
-static INLINE uint EA_DPX(void)   {return (EA_DP() + REG_X)&0xff;}
-static INLINE uint EA_DPY(void)   {return (EA_DP() + REG_Y)&0xff;}
-static INLINE uint EA_DPI(void)   {return OPER_16_DP();}
-static INLINE uint EA_DXI(void)   {return OPER_16_DPX();}
-static INLINE uint EA_DIY(void)   {uint addr = OPER_16_DP(); if((addr&0xff00) != ((addr+REG_Y)&0xff00)) CLK(1); return addr + REG_Y;}
-static INLINE uint EA_XI(void)    {return REG_X;}
-static INLINE uint EA_XII(void)   {uint val = REG_X;REG_X = MAKE_UINT_8(REG_X+1);return val;}
-static INLINE uint EA_YI(void)    {return REG_Y;}
+INLINE uint EA_IMM(void)   {return REG_PC++;}
+INLINE uint EA_IMM16(void) {REG_PC += 2; return REG_PC-2;}
+INLINE uint EA_ABS(void)   {return OPER_16_IMM();}
+INLINE uint EA_ABX(void)   {return EA_ABS() + REG_X;}
+INLINE uint EA_ABY(void)   {return EA_ABS() + REG_Y;}
+INLINE uint EA_AXI(void)   {return OPER_16_ABX();}
+INLINE uint EA_DP(void)   {return OPER_8_IMM();}
+INLINE uint EA_DPX(void)   {return (EA_DP() + REG_X)&0xff;}
+INLINE uint EA_DPY(void)   {return (EA_DP() + REG_Y)&0xff;}
+INLINE uint EA_DPI(void)   {return OPER_16_DP();}
+INLINE uint EA_DXI(void)   {return OPER_16_DPX();}
+INLINE uint EA_DIY(void)   {uint addr = OPER_16_DP(); if((addr&0xff00) != ((addr+REG_Y)&0xff00)) CLK(1); return addr + REG_Y;}
+INLINE uint EA_XI(void)    {return REG_X;}
+INLINE uint EA_XII(void)   {uint val = REG_X;REG_X = MAKE_UINT_8(REG_X+1);return val;}
+INLINE uint EA_YI(void)    {return REG_Y;}
 
 
 
 /* Change the Program Counter */
-static INLINE void JUMP(uint address)
+INLINE void JUMP(uint address)
 {
 	REG_PC = address;
 	spc700_jumping(REG_PC);
 }
 
-static INLINE void BRANCH(uint offset)
+INLINE void BRANCH(uint offset)
 {
 	REG_PC = MAKE_UINT_16(REG_PC + MAKE_INT_8(offset));
 	spc700_branching(REG_PC);
@@ -542,7 +545,7 @@ static INLINE void BRANCH(uint offset)
 
 #define GET_REG_YA() (REG_A | (REG_Y<<8))
 
-static INLINE void SET_REG_YA(uint value)
+INLINE void SET_REG_YA(uint value)
 {
 	REG_A = MAKE_UINT_8(value);
 	REG_Y = MAKE_UINT_8(value>>8);
@@ -580,10 +583,10 @@ static INLINE void SET_REG_YA(uint value)
 	((!FLAG_NZ) << 1)		|	\
 	CFLAG_AS_1())
 
-static INLINE void SET_FLAG_I(uint value);
+INLINE void SET_FLAG_I(uint value);
 
 /* Set the Process Status Register */
-static INLINE void SET_REG_P(uint value)
+INLINE void SET_REG_P(uint value)
 {
 	FLAG_NZ = (value & 0x80) | !(value & 2);
 	FLAG_V = value<<1;
@@ -595,31 +598,31 @@ static INLINE void SET_REG_P(uint value)
 }
 
 /* Push/Pull data to/from the stack */
-static INLINE void PUSH_8(uint value)
+INLINE void PUSH_8(uint value)
 {
 	write_8_STK(REG_S+STACK_PAGE, value);
 	REG_S = MAKE_UINT_8(REG_S - 1);
 }
 
-static INLINE uint PULL_8(void)
+INLINE uint PULL_8(void)
 {
 	REG_S = MAKE_UINT_8(REG_S + 1);
 	return read_8_STK(REG_S+STACK_PAGE);
 }
 
-static INLINE void PUSH_16(uint value)
+INLINE void PUSH_16(uint value)
 {
 	PUSH_8(value>>8);
 	PUSH_8(value);
 }
 
-static INLINE uint PULL_16(void)
+INLINE uint PULL_16(void)
 {
 	uint value = PULL_8();
 	return value | (PULL_8()<<8);
 }
 
-static INLINE void SERVICE_IRQ(void)
+INLINE void SERVICE_IRQ(void)
 {
 	CLK(7);
 	PUSH_16(REG_PC);
@@ -631,7 +634,7 @@ static INLINE void SERVICE_IRQ(void)
 }
 
 #if !SPC700_OPTIMIZE_SNES
-static INLINE void CHECK_IRQ(void)
+INLINE void CHECK_IRQ(void)
 {
 	if(FLAG_I & LINE_IRQ)
 		SERVICE_IRQ();
@@ -640,7 +643,7 @@ static INLINE void CHECK_IRQ(void)
 #define CHECK_IRQ()
 #endif /* SPC700_OPTIMIZE_SNES */
 
-static INLINE void SET_FLAG_I(uint value)
+INLINE void SET_FLAG_I(uint value)
 {
 	FLAG_I = value & IFLAG_SET;
 	CHECK_IRQ();
@@ -1329,10 +1332,32 @@ static INLINE void SET_FLAG_I(uint value)
 /* ================================= API ================================== */
 /* ======================================================================== */
 
-void spc700_init(void) {}
+static void spc700_init(void)
+{
+	int cpu = cpu_getactivecpu();
+
+	state_save_register_UINT32("spc700", cpu, "a", &spc700i_cpu.a, 1);
+	state_save_register_UINT32("spc700", cpu, "x", &spc700i_cpu.x, 1);
+	state_save_register_UINT32("spc700", cpu, "y", &spc700i_cpu.y, 1);
+	state_save_register_UINT32("spc700", cpu, "s", &spc700i_cpu.s, 1);
+	state_save_register_UINT32("spc700", cpu, "pc", &spc700i_cpu.pc, 1);
+	state_save_register_UINT32("spc700", cpu, "ppc", &spc700i_cpu.ppc, 1);
+	state_save_register_UINT32("spc700", cpu, "flag_nz", &spc700i_cpu.flag_nz, 1);
+	state_save_register_UINT32("spc700", cpu, "flag_v", &spc700i_cpu.flag_v, 1);
+	state_save_register_UINT32("spc700", cpu, "flag_p", &spc700i_cpu.flag_p, 1);
+	state_save_register_UINT32("spc700", cpu, "flag_b", &spc700i_cpu.flag_b, 1);
+	state_save_register_UINT32("spc700", cpu, "flag_h", &spc700i_cpu.flag_h, 1);
+	state_save_register_UINT32("spc700", cpu, "flag_i", &spc700i_cpu.flag_i, 1);
+	state_save_register_UINT32("spc700", cpu, "flag_c", &spc700i_cpu.flag_c, 1);
+	state_save_register_UINT32("spc700", cpu, "line_irq", &spc700i_cpu.line_irq, 1);
+	state_save_register_UINT32("spc700", cpu, "line_nmi", &spc700i_cpu.line_nmi, 1);
+	state_save_register_UINT32("spc700", cpu, "line_rst", &spc700i_cpu.line_rst, 1);
+	state_save_register_UINT32("spc700", cpu, "ir", &spc700i_cpu.ir, 1);
+	state_save_register_UINT32("spc700", cpu, "stopped", &spc700i_cpu.stopped, 1);
+}
 
 
-void spc700_reset(void* param)
+static void spc700_reset(void* param)
 {
 	CPU_STOPPED = 0;
 #if !SPC700_OPTIMIZE_SNES
@@ -1351,22 +1376,21 @@ void spc700_reset(void* param)
 }
 
 /* Exit and clean up */
-void spc700_exit(void)
+static void spc700_exit(void)
 {
 	/* nothing to do yet */
 }
 
 
 /* Get the current CPU context */
-unsigned spc700_get_context(void *dst_context)
+static void spc700_get_context(void *dst_context)
 {
 	if(dst_context)
 		*(spc700i_cpu_struct*)dst_context = spc700i_cpu;
-	return sizeof(spc700i_cpu);
 }
 
 /* Set the current CPU context */
-void spc700_set_context(void *src_context)
+static void spc700_set_context(void *src_context)
 {
 	if(src_context)
 	{
@@ -1399,54 +1423,6 @@ void spc700_set_sp(unsigned val)
 	REG_S = MAKE_UINT_8(val);
 }
 
-/* Get a register from the CPU core */
-unsigned spc700_get_reg(int regnum)
-{
-	switch(regnum)
-	{
-		case SPC700_PC: return REG_PC;
-		case SPC700_S: return REG_S + STACK_PAGE;
-		case SPC700_P: return GET_REG_P();
-		case SPC700_A: return REG_A;
-		case SPC700_X: return REG_X;
-		case SPC700_Y: return REG_Y;
-		case REG_PREVIOUSPC: return REG_PPC;
-		default:
-			if(regnum <= REG_SP_CONTENTS)
-			{
-				unsigned offset = REG_S + STACK_PAGE + 2 * (REG_SP_CONTENTS - regnum);
-				if(offset < 0x1ff)
-					return read_8_STK(offset) | (read_8_STK(offset + 1) << 8);
-			}
-	}
-	return 0;
-}
-
-/* Set a register in the CPU core */
-void spc700_set_reg(int regnum, unsigned val)
-{
-	switch(regnum)
-	{
-		case SPC700_PC: REG_PC = MAKE_UINT_16(val); break;
-		case SPC700_S: REG_S = MAKE_UINT_8(val); break;
-		case SPC700_P: SET_REG_P(val); break;
-		case SPC700_A: REG_A = MAKE_UINT_8(val); break;
-		case SPC700_X: REG_X = MAKE_UINT_8(val); break;
-		case SPC700_Y: REG_Y = MAKE_UINT_8(val); break;
-		default:
-			if(regnum <= REG_SP_CONTENTS)
-			{
-				unsigned offset = REG_S + STACK_PAGE + 2 * (REG_SP_CONTENTS - regnum);
-				if(offset < 0x1ff)
-				{
-					write_8_STK(offset, MAKE_UINT_8(val));
-					write_8_STK(offset + 1, MAKE_UINT_8(val >> 8));
-				}
-			}
-	 }
-}
-
-
 /* Assert or clear the NMI line of the CPU */
 void spc700_set_nmi_line(int state)
 {
@@ -1465,7 +1441,7 @@ void spc700_set_nmi_line(int state)
 }
 
 /* Assert or clear the IRQ line of the CPU */
-void spc700_set_irq_line(int line, int state)
+static void spc700_set_irq_line(int line, int state)
 {
 #if !SPC700_OPTIMIZE_SNES
 	LINE_IRQ = (state != CLEAR_LINE) ? IRQ_SET : IRQ_CLEAR;
@@ -1473,108 +1449,11 @@ void spc700_set_irq_line(int line, int state)
 #endif /* SPC700_OPTIMIZE_SNES */
 }
 
-/* Set the callback that is called when servicing an interrupt */
-void spc700_set_irq_callback(int (*callback)(int))
-{
-	INT_ACK = callback;
-}
-
-/* Save the current CPU state to disk */
-void spc700_state_save(void *file)
-{
-#if 0
-	int cpu = cpu_getactivecpu();
-	uint p = GET_REG_P();
-	state_save_UINT16(file,"spc700",cpu,"PC",&REG_PC,2);
-	state_save_UINT16(file,"spc700",cpu,"PPC",&REG_PPC,2);
-	state_save_UINT8(file,"spc700",cpu,"SP",&REG_SP,1);
-	state_save_UINT8(file,"spc700",cpu,"P",&p,1);
-	state_save_UINT8(file,"spc700",cpu,"A",&REG_A,1);
-	state_save_UINT8(file,"spc700",cpu,"X",&REG_X,1);
-	state_save_UINT8(file,"spc700",cpu,"Y",&REG_Y,1);
-	state_save_UINT8(file,"spc700",cpu,"IRQ",&LINE_IRQ,1);
-	state_save_UINT8(file,"spc700",cpu,"NMI",&LINE_NMI,1);
-#endif
-}
-
-/* Load a CPU state from disk */
-void spc700_state_load(void *file)
-{
-#if 0
-	int cpu = cpu_getactivecpu();
-	uint p;
-	state_load_UINT16(file,"spc700",cpu,"PC",&REG_PC,2);
-	state_load_UINT16(file,"spc700",cpu,"PPC",&REG_PPC,2);
-	state_load_UINT8(file,"spc700",cpu,"SP",&REG_SP,1);
-	state_load_UINT8(file,"spc700",cpu,"P",&p,1);
-	state_load_UINT8(file,"spc700",cpu,"A",&REG_A,1);
-	state_load_UINT8(file,"spc700",cpu,"X",&REG_X,1);
-	state_load_UINT8(file,"spc700",cpu,"Y",&REG_Y,1);
-	state_load_UINT8(file,"spc700",cpu,"IRQ",&LINE_IRQ,1);
-	state_load_UINT8(file,"spc700",cpu,"NMI",&LINE_NMI,1);
-	SET_REG_P(p);
-#endif
-}
-
-
-/* Get a formatted string representing a register and its contents */
-const char *spc700_info(void *context, int regnum)
-{
-	static char buffer[16][47+1];
-	static int which = 0;
-	spc700i_cpu_struct* r = context;
-	uint p;
-
-	which = (which+1) % 16;
-	buffer[which][0] = '\0';
-	if(!context)
-		r = &spc700i_cpu;
-
-	p =  ((r->flag_nz & 0x80)			|
-			((r->flag_v & 0x80) >> 1)	|
-			r->flag_p>>3				|
-			r->flag_b					|
-			((r->flag_h&0x10) >> 1)		|
-			r->flag_i					|
-			((!r->flag_nz) << 1)		|
-			((r->flag_c >> 8)&1));
-
-	 switch(regnum)
-	{
-		case CPU_INFO_REG+SPC700_PC:		sprintf(buffer[which], "PC:%04X", r->pc); break;
-		case CPU_INFO_REG+SPC700_S:			sprintf(buffer[which], "S:%02X", r->s); break;
-		case CPU_INFO_REG+SPC700_P:			sprintf(buffer[which], "P:%02X", p); break;
-		case CPU_INFO_REG+SPC700_A:			sprintf(buffer[which], "A:%02X", r->a); break;
-		case CPU_INFO_REG+SPC700_X:			sprintf(buffer[which], "X:%02X", r->x); break;
-		case CPU_INFO_REG+SPC700_Y:			sprintf(buffer[which], "Y:%02X", r->y); break;
-		case CPU_INFO_FLAGS:
-			sprintf(buffer[which], "%c%c%c%c%c%c%c%c",
-				p & 0x80 ? 'N':'.',
-				p & 0x40 ? 'V':'.',
-				p & 0x20 ? 'P':'.',
-				p & 0x10 ? 'B':'.',
-				p & 0x08 ? 'H':'.',
-				p & 0x04 ? 'I':'.',
-				p & 0x02 ? 'Z':'.',
-				p & 0x01 ? 'C':'.');
-			break;
-		case CPU_INFO_NAME: return "SPC700";
-		case CPU_INFO_FAMILY: return "Sony SPC700";
-		case CPU_INFO_VERSION: return "1.0";
-		case CPU_INFO_FILE: return __FILE__;
-		case CPU_INFO_CREDITS: return "Copyright (c) , all rights reserved.";
-		case CPU_INFO_REG_LAYOUT: return (const char*)spc700_register_layout;
-		case CPU_INFO_WIN_LAYOUT: return (const char*)spc700_window_layout;
-	}
-	return buffer[which];
-}
-
-
 #ifdef MAME_DEBUG
 #include "spc700ds.h"
 #endif
 /* Disassemble an instruction */
-unsigned spc700_dasm(char *buffer, unsigned pc)
+static offs_t spc700_dasm(char *buffer, offs_t pc)
 {
 #ifdef MAME_DEBUG
 	return spc700_disassemble(buffer, pc);
@@ -1587,7 +1466,7 @@ unsigned spc700_dasm(char *buffer, unsigned pc)
 
 
 /* Execute instructions for <clocks> cycles */
-int spc700_execute(int clocks)
+static int spc700_execute(int clocks)
 {
 	CLOCKS = CPU_STOPPED ? 0 : clocks;
 	while(CLOCKS > 0)
@@ -1863,3 +1742,115 @@ int spc700_execute(int clocks)
 /* ======================================================================== */
 /* ============================== END OF FILE ============================= */
 /* ======================================================================== */
+
+#if (HAS_SPC700)
+/**************************************************************************
+ * Generic set_info
+ **************************************************************************/
+
+static void spc700_set_info(UINT32 state, union cpuinfo *info)
+{
+	if (state >= CPUINFO_INT_INPUT_STATE && state <= CPUINFO_INT_INPUT_STATE_LAST)
+	{
+		spc700_set_irq_line(state - CPUINFO_INT_INPUT_STATE, info->i);
+		return;
+	}
+	switch (state)
+	{
+		/* --- the following bits of info are set as 64-bit signed integers --- */
+		case CPUINFO_INT_REGISTER + SPC700_PC: REG_PC = MAKE_UINT_16(info->i); break;
+		case CPUINFO_INT_REGISTER + SPC700_S: REG_S = MAKE_UINT_8(info->i); break;
+		case CPUINFO_INT_REGISTER + SPC700_P: SET_REG_P(info->i); break;
+		case CPUINFO_INT_REGISTER + SPC700_A: REG_A = MAKE_UINT_8(info->i); break;
+		case CPUINFO_INT_REGISTER + SPC700_X: REG_X = MAKE_UINT_8(info->i); break;
+		case CPUINFO_INT_REGISTER + SPC700_Y: REG_Y = MAKE_UINT_8(info->i); break;
+
+		/* --- the following bits of info are set as pointers to data or functions --- */
+		case CPUINFO_PTR_IRQ_CALLBACK:					INT_ACK = info->irqcallback;	break;
+	}
+}
+
+
+
+/**************************************************************************
+ * Generic get_info
+ **************************************************************************/
+
+void spc700_get_info(UINT32 state, union cpuinfo *info)
+{
+	switch (state)
+	{
+		/* --- the following bits of info are returned as 64-bit signed integers --- */
+		case CPUINFO_INT_CONTEXT_SIZE:					info->i = sizeof(spc700i_cpu);	break;
+		case CPUINFO_INT_INPUT_LINES:					info->i = 0;	break;
+		case CPUINFO_INT_DEFAULT_IRQ_VECTOR:			info->i = 0;	break;
+		case CPUINFO_INT_ENDIANNESS:					info->i = CPU_IS_LE;	break;
+		case CPUINFO_INT_CLOCK_DIVIDER:					info->i = 1;	break;
+		case CPUINFO_INT_MIN_INSTRUCTION_BYTES:			info->i = 1;	break;
+		case CPUINFO_INT_MAX_INSTRUCTION_BYTES:			info->i = 3;	break;
+		case CPUINFO_INT_MIN_CYCLES:					info->i = 2;	break;
+		case CPUINFO_INT_MAX_CYCLES:					info->i = 8;	break;
+
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 8;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 16;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_PROGRAM:	info->i = 0;	break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_IO:		info->i = 0;	break;
+
+		case CPUINFO_INT_REGISTER + SPC700_PC: info->i = REG_PC; break;
+		case CPUINFO_INT_REGISTER + SPC700_S: info->i = REG_S + STACK_PAGE; break;
+		case CPUINFO_INT_REGISTER + SPC700_P: info->i = GET_REG_P(); break;
+		case CPUINFO_INT_REGISTER + SPC700_A: info->i = REG_A; break;
+		case CPUINFO_INT_REGISTER + SPC700_X: info->i = REG_X; break;
+		case CPUINFO_INT_REGISTER + SPC700_Y: info->i = REG_Y; break;
+		case CPUINFO_INT_PREVIOUSPC: info->i = REG_PPC; break;
+
+		/* --- the following bits of info are returned as pointers to data or functions --- */
+		case CPUINFO_PTR_SET_INFO:						info->setinfo = spc700_set_info;	break;
+		case CPUINFO_PTR_GET_CONTEXT:					info->getcontext = spc700_get_context;	break;
+		case CPUINFO_PTR_SET_CONTEXT:					info->setcontext = spc700_set_context;	break;
+		case CPUINFO_PTR_INIT:							info->init = spc700_init;	break;
+		case CPUINFO_PTR_RESET:							info->reset = spc700_reset;	break;
+		case CPUINFO_PTR_EXIT:							info->exit = spc700_exit;	break;
+		case CPUINFO_PTR_EXECUTE:						info->execute = spc700_execute;	break;
+		case CPUINFO_PTR_BURN:							info->burn = NULL;	break;
+		case CPUINFO_PTR_DISASSEMBLE:					info->disassemble = spc700_dasm;	break;
+		case CPUINFO_PTR_IRQ_CALLBACK:					info->irqcallback = INT_ACK;	break;
+		case CPUINFO_PTR_INSTRUCTION_COUNTER:			info->icount = &spc700_ICount;	break;
+
+		/* --- the following bits of info are returned as NULL-terminated strings --- */
+		case CPUINFO_STR_REGISTER + SPC700_PC:		sprintf(info->s = cpuintrf_temp_str(), "PC:%04X", spc700i_cpu.pc); break;
+		case CPUINFO_STR_REGISTER + SPC700_S:			sprintf(info->s = cpuintrf_temp_str(), "S:%02X", spc700i_cpu.s); break;
+		case CPUINFO_STR_REGISTER + SPC700_P:			sprintf(info->s = cpuintrf_temp_str(), "P:%02X", GET_REG_P()); break;
+		case CPUINFO_STR_REGISTER + SPC700_A:			sprintf(info->s = cpuintrf_temp_str(), "A:%02X", spc700i_cpu.a); break;
+		case CPUINFO_STR_REGISTER + SPC700_X:			sprintf(info->s = cpuintrf_temp_str(), "X:%02X", spc700i_cpu.x); break;
+		case CPUINFO_STR_REGISTER + SPC700_Y:			sprintf(info->s = cpuintrf_temp_str(), "Y:%02X", spc700i_cpu.y); break;
+		case CPUINFO_STR_FLAGS:
+		{
+			uint p = GET_REG_P();
+			sprintf(info->s = cpuintrf_temp_str(), "%c%c%c%c%c%c%c%c",
+				p & 0x80 ? 'N':'.',
+				p & 0x40 ? 'V':'.',
+				p & 0x20 ? 'P':'.',
+				p & 0x10 ? 'B':'.',
+				p & 0x08 ? 'H':'.',
+				p & 0x04 ? 'I':'.',
+				p & 0x02 ? 'Z':'.',
+				p & 0x01 ? 'C':'.');
+		}
+			break;
+		case CPUINFO_STR_NAME: strcpy(info->s = cpuintrf_temp_str(), "SPC700"); break;
+		case CPUINFO_STR_CORE_FAMILY: strcpy(info->s = cpuintrf_temp_str(), "Sony SPC700"); break;
+		case CPUINFO_STR_CORE_VERSION: strcpy(info->s = cpuintrf_temp_str(), "1.0"); break;
+		case CPUINFO_STR_CORE_FILE: strcpy(info->s = cpuintrf_temp_str(), __FILE__); break;
+		case CPUINFO_STR_CORE_CREDITS: strcpy(info->s = cpuintrf_temp_str(), "Copyright (c) , all rights reserved."); break;
+		case CPUINFO_PTR_REGISTER_LAYOUT: info->p = (void *)spc700_register_layout; break;
+		case CPUINFO_PTR_WINDOW_LAYOUT: info->p = (void *)spc700_window_layout; break;
+	
+	}
+}
+#endif

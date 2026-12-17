@@ -131,7 +131,7 @@ static MACHINE_INIT( segac2 )
 	megadriv_irq_init(&iochip_reg[7]);
 
 	/* the RAM mirror at 0xe00000 */
-	cpu_setbank(1, main_ram);
+	memory_set_bankptr(1, main_ram);
 
 	/* determine how many sound banks */
 	sound_banks = 0;
@@ -611,26 +611,17 @@ static WRITE16_HANDLER( ram_mirror_w )
 	COMBINE_DATA(&main_ram[offset & 0x7fff]);
 }
 
-static MEMORY_READ16_START( readmem )
-	{ 0x000000, 0x1fffff, MRA16_ROM },					/* Main 68k Program Roms */
-	{ 0x800000, 0x9fffff, io_space_r },					/* Protection, I/O chip, YM3438, palette RAM */
-	{ 0xc00000, 0xc0001f, segavdp_r },					/* VDP Access */
-	{ 0xc00020, 0xdfffff, vdp_mirror_r },				/* VDP mirrors */
-	{ 0xe00000, 0xe0ffff, MRA16_BANK1 },				/* Main Ram mirror */
-	{ 0xe10000, 0xfeffff, ram_mirror_r },				/* Main Ram mirrors */
-	{ 0xff0000, 0xffffff, MRA16_RAM },					/* Main Ram */
-MEMORY_END
-
-static MEMORY_WRITE16_START( writemem )
-	{ 0x000000, 0x1fffff, MWA16_ROM },					/* Main 68k Program Roms */
-	{ 0x800000, 0x9fffff, io_space_w },					/* Protection, I/O chip, YM3438, UPD7759, palette RAM */
-	{ 0xc00000, 0xc0000f, segavdp_w },					/* VDP Access */
-	{ 0xc00010, 0xc00017, sn76489_w },					/* SN76489 Access */
-	{ 0xc00020, 0xdfffff, vdp_mirror_w },				/* VDP mirrors */
-	{ 0xe00000, 0xe0ffff, MWA16_BANK1 },				/* Main Ram mirror */
-	{ 0xe10000, 0xfeffff, ram_mirror_w },				/* Main Ram mirrors */
-	{ 0xff0000, 0xffffff, MWA16_RAM, &main_ram },		/* Main Ram */
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x1fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* Main 68k Program Roms */
+	AM_RANGE(0x800000, 0x9fffff) AM_READWRITE(io_space_r, io_space_w)	/* Protection, I/O chip, YM3438, palette RAM */ /* Protection, I/O chip, YM3438, UPD7759, palette RAM */
+	AM_RANGE(0xc00000, 0xc0001f) AM_READ(segavdp_r)					/* VDP Access */
+	AM_RANGE(0xc00000, 0xc0000f) AM_WRITE(segavdp_w)					/* VDP Access */
+	AM_RANGE(0xc00010, 0xc00017) AM_WRITE(sn76489_w)					/* SN76489 Access */
+	AM_RANGE(0xc00020, 0xdfffff) AM_READWRITE(vdp_mirror_r, vdp_mirror_w)	/* VDP mirrors */
+	AM_RANGE(0xe00000, 0xe0ffff) AM_READWRITE(MRA16_BANK1, MWA16_BANK1)	/* Main Ram mirror */
+	AM_RANGE(0xe10000, 0xfeffff) AM_READWRITE(ram_mirror_r, ram_mirror_w)	/* Main Ram mirrors */
+	AM_RANGE(0xff0000, 0xffffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&main_ram)	/* Main Ram */
+ADDRESS_MAP_END
 
 
 /******************************************************************************
@@ -2572,7 +2563,7 @@ static MACHINE_DRIVER_START( segac )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("main",M68000, XL2_CLOCK/6)
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(genesis_vblank_interrupt,1)
 
 	MDRV_FRAMES_PER_SECOND((double)XL2_CLOCK / 10.0 / 262.0 / 342.0)	/* 59.92 Hz, as in current MAME */
@@ -3282,7 +3273,7 @@ static DRIVER_INIT( tfrceacb )
 	segac2_common_init(prot_func_dummy);
 
 	/* disable the palette bank switching from the protection chip */
-	install_mem_write16_handler(0, 0x800000, 0x800001, MWA16_NOP);
+	memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x800000, 0x800001, 0, 0, MWA16_NOP);
 }
 
 static READ16_HANDLER( ichirjbl_prot_r )
@@ -3294,7 +3285,7 @@ static DRIVER_INIT( ichirjbl )
 {
 	segac2_common_init(prot_func_dummy);
 
-	install_mem_read16_handler(0, 0x840108, 0x840109, ichirjbl_prot_r);
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x840108, 0x840109, 0, 0, ichirjbl_prot_r);
 }
 
 static DRIVER_INIT( wwmarine )
@@ -3320,9 +3311,9 @@ static void pclub_init(int (*func)(int in))
 {
 	segac2_common_init(func);
 
-	install_mem_read16_handler(0,  0x880120, 0x880121, printer_r );
-	install_mem_read16_handler(0,  0x880124, 0x880125, printer_r );
-	install_mem_write16_handler(0, 0x880124, 0x880125, print_club_camera_w);
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM,  0x880120, 0x880121, 0, 0, printer_r );
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM,  0x880124, 0x880125, 0, 0, printer_r );
+	memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x880124, 0x880125, 0, 0, print_club_camera_w);
 }
 
 static DRIVER_INIT( pclubj )	{ pclub_init(prot_func_pclub); }

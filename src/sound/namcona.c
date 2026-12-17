@@ -33,6 +33,7 @@
 
 #include <math.h>
 #include "driver.h"
+#include "state.h"
 #include "namcona1.h"
 
 #define kTwelfthRootTwo 1.059463094
@@ -624,6 +625,9 @@ NAMCONA_sh_start( const struct MachineSound *msound )
 
 	memset( mVoice, 0x00, sizeof(mVoice) );
 	memset( mSequence, 0x00, sizeof(mSequence) );
+
+	state_save_register_UINT8("namcona", 0, "voices", (UINT8 *)mVoice, sizeof(mVoice));
+	state_save_register_UINT8("namcona", 0, "sequences", (UINT8 *)mSequence, sizeof(mSequence));
 
 	mpMixerBuffer = auto_malloc( sizeof(INT16)*mSampleRate*2 );
 	if( mpMixerBuffer )

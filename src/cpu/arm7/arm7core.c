@@ -136,9 +136,9 @@ INLINE void arm7_cpu_write32(arm_state *cpustate, UINT32 addr, UINT32 data)
 
     addr &= ~3;
 	if ( cpustate->endian == ENDIANNESS_BIG )
-		cpu_writemem32ledw_dword(addr, data);
+		program_write_dword_32le(addr, data);
 	else
-	    cpu_writemem32ledw_dword(addr, data);
+	    program_write_dword_32le(addr, data);
 }
 
 
@@ -151,9 +151,9 @@ INLINE void arm7_cpu_write16(arm_state *cpustate, UINT32 addr, UINT16 data)
 
     addr &= ~1;
 	if ( cpustate->endian == ENDIANNESS_BIG )
-		cpu_writemem32ledw_word(addr, data);
+		program_write_word_32le(addr, data);
 	else
-		cpu_writemem32ledw_word(addr, data);
+		program_write_word_32le(addr, data);
 }
 
 INLINE void arm7_cpu_write8(arm_state *cpustate, UINT32 addr, UINT8 data)
@@ -164,9 +164,9 @@ INLINE void arm7_cpu_write8(arm_state *cpustate, UINT32 addr, UINT8 data)
     }
 
 	if ( cpustate->endian == ENDIANNESS_BIG )
-		cpu_writemem32ledw(addr, data);
+		program_write_byte_32le(addr, data);
 	else
-		cpu_writemem32ledw(addr, data);
+		program_write_byte_32le(addr, data);
 }
 
 INLINE UINT32 arm7_cpu_read32(arm_state *cpustate, offs_t addr)
@@ -181,17 +181,17 @@ INLINE UINT32 arm7_cpu_read32(arm_state *cpustate, offs_t addr)
     if (addr & 3)
     {
 		if ( cpustate->endian == ENDIANNESS_BIG )
-			result = cpu_readmem32ledw_dword(addr & ~3);
+			result = program_read_dword_32le(addr & ~3);
 		else
-			result = cpu_readmem32ledw_dword(addr & ~3);
+			result = program_read_dword_32le(addr & ~3);
         result = (result >> (8 * (addr & 3))) | (result << (32 - (8 * (addr & 3))));
     }
     else
     {
 		if ( cpustate->endian == ENDIANNESS_BIG )
-			result = cpu_readmem32ledw_dword(addr);
+			result = program_read_dword_32le(addr);
 		else
-			result = cpu_readmem32ledw_dword(addr);
+			result = program_read_dword_32le(addr);
     }
 
     return result;
@@ -207,9 +207,9 @@ INLINE UINT16 arm7_cpu_read16(arm_state *cpustate, offs_t addr)
     }
 
 	if ( cpustate->endian == ENDIANNESS_BIG )
-		result = cpu_readmem32ledw_word(addr & ~1);
+		result = program_read_word_32le(addr & ~1);
 	else
-		result = cpu_readmem32ledw_word(addr & ~1);
+		result = program_read_word_32le(addr & ~1);
 
     if (addr & 1)
     {
@@ -228,9 +228,9 @@ INLINE UINT8 arm7_cpu_read8(arm_state *cpustate, offs_t addr)
 
     /* Handle through normal 8 bit handler (for 32 bit cpu) */
 	if ( cpustate->endian == ENDIANNESS_BIG )
-		return cpu_readmem32ledw(addr);
+		return program_read_byte_32le(addr);
 	else
-		return cpu_readmem32ledw(addr);
+		return program_read_byte_32le(addr);
 }
 
 /***************

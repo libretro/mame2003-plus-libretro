@@ -301,7 +301,7 @@ static WRITE16_HANDLER( sound_w )
 	{
 		timer_set(TIME_NOW, 0, NULL);
 		soundlatch_w(0x00,data & 0xff);
-		cpu_set_nmi_line(1, PULSE_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_NMI, PULSE_LINE);
 	}
 }
 
@@ -603,27 +603,6 @@ static READ16_HANDLER( eeprom_r )
 }
 
 
-static MEMORY_READ16_START( readmem )
-  { 0x000000, 0x0fffff, MRA16_ROM },
-	{ 0x200000, 0x20ffff, MRA16_RAM }, /* work ram */
-	{ 0x210000, 0x210001, MRA16_NOP }, /* single byte overflow on stack defined as 0x210000 */
-	{ 0x300000, 0x3013ff, MRA16_RAM }, /* bg0 ram */
-	{ 0x400000, 0x4013ff, MRA16_RAM }, /* bg1 ram */
-	{ 0x500000, 0x5013ff, MRA16_RAM }, /* bg2 ram */
-	{ 0x700000, 0x703fff, MRA16_RAM }, /* fix ram   (all these names from test screen) */
-	{ 0x800000, 0x80ffff, MRA16_RAM }, /* obj ram */
-	{ 0x880000, 0x88000b, unk880000_r },
-	{ 0x900000, 0x907fff, MRA16_RAM }, /* obj pal */
-	{ 0x980000, 0x9807ff, MRA16_RAM }, /* bg pal  */
-	{ 0x980800, 0x980fff, MRA16_RAM }, /* fix pal */
-	{ 0xb80000, 0xb80001, prot_status_r },
-	{ 0xd00000, 0xd00001, input_port_0_word_r },
-	{ 0xd00002, 0xd00003, input_port_1_word_r },
-	{ 0xd80000, 0xd80001, eeprom_r },
-	{ 0xf00000, 0xf00001, sound_r },
-	{ 0xf80000, 0xf80001, prot_data_r },
-MEMORY_END
-
 static WRITE16_HANDLER( eeprom_w )
 {
 	if ( ACCESSING_MSB )
@@ -635,7 +614,7 @@ static WRITE16_HANDLER( eeprom_w )
 }
 
 
-static INLINE void set_color_555(pen_t color, int rshift, int gshift, int bshift, UINT16 data)
+INLINE void set_color_555(pen_t color, int rshift, int gshift, int bshift, UINT16 data)
 {
 	palette_set_color(color, pal5bit(data >> rshift), pal5bit(data >> gshift), pal5bit(data >> bshift));
 }
@@ -666,18 +645,24 @@ static WRITE16_HANDLER( bg2_tilemap_lineram_w )
 }
 
 
-static MEMORY_WRITE16_START( writemem )
-  { 0x000000, 0x0fffff, MWA16_ROM },
-	{ 0x200000, 0x20ffff, MWA16_RAM }, /* work ram */
-	{ 0x300000, 0x300fff, bg0_tilemap_w, &bg0tilemap_ram }, /* bg0 ram */
-	{ 0x301000, 0x3013ff, bg0_tilemap_lineram_w, &bg0tilemap_lineram }, /* bg0 linescroll? (guess) */
-	{ 0x400000, 0x400fff, bg1_tilemap_w, &bg1tilemap_ram }, /* bg1 ram */
-	{ 0x401000, 0x4013ff, bg1_tilemap_lineram_w, &bg1tilemap_lineram }, /* bg1 linescroll? (guess) */
-	{ 0x500000, 0x500fff, bg2_tilemap_w, &bg2tilemap_ram }, /* bg2 ram */
-	{ 0x501000, 0x5013ff, bg2_tilemap_lineram_w, &bg2tilemap_lineram }, /* bg2 linescroll? (guess) */
-	{ 0x700000, 0x703fff, fg_tilemap_w, &fgtilemap_ram },/* fix ram */
-	{ 0x800000, 0x80ffff, MWA16_RAM, &tecmosys_spriteram }, /* obj ram */
-	{ 0x900000, 0x907fff, paletteram16_xGGGGGRRRRRBBBBB_word_w, &paletteram16 }, /* AM_WRITE(MWA16_RAM) // obj pal */
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 16 )
+  AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+  AM_RANGE(0x200000, 0x20ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* work ram */
+	AM_RANGE(0x210000, 0x210001) AM_READ(MRA16_NOP) /* single byte overflow on stack defined as 0x210000 */
+	AM_RANGE(0x300000, 0x3013ff) AM_READ(MRA16_RAM) /* bg0 ram */
+	AM_RANGE(0x300000, 0x300fff) AM_WRITE(bg0_tilemap_w) AM_BASE(&bg0tilemap_ram) /* bg0 ram */
+	AM_RANGE(0x301000, 0x3013ff) AM_WRITE(bg0_tilemap_lineram_w) AM_BASE(&bg0tilemap_lineram) /* bg0 linescroll? (guess) */
+	AM_RANGE(0x400000, 0x4013ff) AM_READ(MRA16_RAM) /* bg1 ram */
+	AM_RANGE(0x400000, 0x400fff) AM_WRITE(bg1_tilemap_w) AM_BASE(&bg1tilemap_ram) /* bg1 ram */
+	AM_RANGE(0x401000, 0x4013ff) AM_WRITE(bg1_tilemap_lineram_w) AM_BASE(&bg1tilemap_lineram) /* bg1 linescroll? (guess) */
+	AM_RANGE(0x500000, 0x5013ff) AM_READ(MRA16_RAM) /* bg2 ram */
+	AM_RANGE(0x500000, 0x500fff) AM_WRITE(bg2_tilemap_w) AM_BASE(&bg2tilemap_ram) /* bg2 ram */
+	AM_RANGE(0x501000, 0x5013ff) AM_WRITE(bg2_tilemap_lineram_w) AM_BASE(&bg2tilemap_lineram) /* bg2 linescroll? (guess) */
+  AM_RANGE(0x700000, 0x703fff) AM_READWRITE(MRA16_RAM, fg_tilemap_w) AM_BASE(&fgtilemap_ram)	/* fix ram   (all these names from test screen) */ /* fix ram */
+  AM_RANGE(0x800000, 0x80ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&tecmosys_spriteram)	/* obj ram */
+	AM_RANGE(0x880000, 0x88000b) AM_READ(unk880000_r)
+  AM_RANGE(0x900000, 0x907fff) AM_READWRITE(MRA16_RAM, paletteram16_xGGGGGRRRRRBBBBB_word_w) AM_BASE(&paletteram16)	/* obj pal */ /* AM_WRITE(MWA16_RAM) // obj pal */
+	AM_RANGE(0x980000, 0x9807ff) AM_READ(MRA16_RAM) /* bg pal  */
 
 /*
 	{ 0x980000, 0x9807ff, MWA16_RAM }, /* bg pal */ 
@@ -685,17 +670,23 @@ static MEMORY_WRITE16_START( writemem )
 	{ 0x980800, 0x980fff, paletteram16_xGGGGGRRRRRBBBBB_word_w, &paletteram16 }, /* fix pal */
 
 	/* the two above are as tested by the game code, I've only rolled them into one below to get colours to show right. */
-	{ 0x980000, 0x980fff, tilemap_paletteram16_xGGGGGRRRRRBBBBB_word_w, &tilemap_paletteram16 },
-	{ 0x880000, 0x88002f, unk880000_w, &tecmosys_880000regs },	/* 10 byte dta@88000c, 880022=watchdog? */
-	{ 0xa00000, 0xa00001, eeprom_w },
-	{ 0xa80000, 0xa80005, MWA16_RAM, &tecmosys_a80000regs },	/* a80000-3 scroll? a80004 inverted ? 3 : 0 */
-	{ 0xb00000, 0xb00005, MWA16_RAM, &tecmosys_b00000regs },	/* b00000-3 scrool?, b00004 inverted ? 3 : 0 */
-	{ 0xb80000, 0xb80001, prot_status_w },
-	{ 0xc00000, 0xc00005, MWA16_RAM, &tecmosys_c00000regs },	/* c00000-3 scroll? c00004 inverted ? 13 : 10 */
-	{ 0xc80000, 0xc80005, MWA16_RAM, &tecmosys_c80000regs },	/* c80000-3 scrool? c80004 inverted ? 3 : 0 */
-	{ 0xe00000, 0xe00001, sound_w },
-	{ 0xe80000, 0xe80001, prot_data_w },
-MEMORY_END
+	AM_RANGE(0x980000, 0x980fff) AM_WRITE(tilemap_paletteram16_xGGGGGRRRRRBBBBB_word_w) AM_BASE(&tilemap_paletteram16)
+	AM_RANGE(0x880000, 0x88002f) AM_WRITE(unk880000_w) AM_BASE(&tecmosys_880000regs)	/* 10 byte dta@88000c, 880022=watchdog? */
+	AM_RANGE(0x980800, 0x980fff) AM_READ(MRA16_RAM) /* fix pal */
+	AM_RANGE(0xa00000, 0xa00001) AM_WRITE(eeprom_w)
+	AM_RANGE(0xa80000, 0xa80005) AM_WRITE(MWA16_RAM) AM_BASE(&tecmosys_a80000regs)	/* a80000-3 scroll? a80004 inverted ? 3 : 0 */
+	AM_RANGE(0xb00000, 0xb00005) AM_WRITE(MWA16_RAM) AM_BASE(&tecmosys_b00000regs)	/* b00000-3 scrool?, b00004 inverted ? 3 : 0 */
+  AM_RANGE(0xb80000, 0xb80001) AM_READWRITE(prot_status_r, prot_status_w)
+	AM_RANGE(0xc00000, 0xc00005) AM_WRITE(MWA16_RAM) AM_BASE(&tecmosys_c00000regs)	/* c00000-3 scroll? c00004 inverted ? 13 : 10 */
+	AM_RANGE(0xc80000, 0xc80005) AM_WRITE(MWA16_RAM) AM_BASE(&tecmosys_c80000regs)	/* c80000-3 scrool? c80004 inverted ? 3 : 0 */
+	AM_RANGE(0xd00000, 0xd00001) AM_READ(input_port_0_word_r)
+	AM_RANGE(0xd00002, 0xd00003) AM_READ(input_port_1_word_r)
+	AM_RANGE(0xd80000, 0xd80001) AM_READ(eeprom_r)
+	AM_RANGE(0xe00000, 0xe00001) AM_WRITE(sound_w)
+	AM_RANGE(0xe80000, 0xe80001) AM_WRITE(prot_data_w)
+	AM_RANGE(0xf00000, 0xf00001) AM_READ(sound_r)
+	AM_RANGE(0xf80000, 0xf80001) AM_READ(prot_data_r)
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( deroon )
@@ -772,31 +763,19 @@ static struct GfxDecodeInfo tecmosys_gfxdecodeinfo[] =
 	{ -1 } /* end of array */
 };
 
-static WRITE_HANDLER( deroon_bankswitch_w )
+static WRITE8_HANDLER( deroon_bankswitch_w )
 {
-	 cpu_setbank( 1, memory_region(REGION_CPU2) + ((data-2) & 0x0f) * 0x4000 + 0x10000 );
+	memory_set_bank(1, (data - 2) & 0x0f);
 }
 
-static MEMORY_READ_START( sound_readmem )
-  { 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0xbfff, MRA_BANK1 },
-	{ 0xe000, 0xf7ff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+  AM_RANGE(0x0000, 0x7fff) AM_READ(MRA8_ROM)
+  AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK1)
+  AM_RANGE(0xe000, 0xf7ff) AM_RAM
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( sound_writemem )
-  { 0x0000, 0xbfff, MWA_ROM },
-	{ 0xe000, 0xf7ff, MWA_RAM },
-MEMORY_END
-
-static PORT_READ_START( readport )
-	{ 0x00, 0x00, YMF262_status_0_r },
-	{ 0x10, 0x10, OKIM6295_status_0_r },
-	{ 0x40, 0x40, soundlatch_r },
-	{ 0x60, 0x60, YMZ280B_status_0_r },
-PORT_END
-
-
-static WRITE_HANDLER( tecmosys_oki_bank_w )
+static WRITE8_HANDLER( tecmosys_oki_bank_w )
 {
 	UINT8 upperbank = (data & 0x30) >> 4;
 	UINT8 lowerbank = (data & 0x03) >> 0;
@@ -806,18 +785,20 @@ static WRITE_HANDLER( tecmosys_oki_bank_w )
 	memcpy( region+0x20000, region+0x80000 + upperbank * 0x20000, 0x20000  );
 }
 
-static PORT_WRITE_START( writeport )
-	{ 0x00, 0x00, YMF262_register_A_0_w },
-	{ 0x01, 0x01, YMF262_data_A_0_w },
-	{ 0x02, 0x02, YMF262_register_B_0_w },
-	{ 0x03, 0x03, YMF262_data_B_0_w },
-	{ 0x10, 0x10, OKIM6295_data_0_w },
-	{ 0x20, 0x20, tecmosys_oki_bank_w },
-	{ 0x30, 0x30, deroon_bankswitch_w },
-	{ 0x50, 0x50, soundlatch2_w },
-	{ 0x60, 0x60, YMZ280B_register_0_w },
-	{ 0x61, 0x61, YMZ280B_data_0_w },
-PORT_END
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READWRITE(YMF262_status_0_r, YMF262_register_A_0_w)
+	AM_RANGE(0x01, 0x01) AM_WRITE(YMF262_data_A_0_w)
+	AM_RANGE(0x02, 0x02) AM_WRITE(YMF262_register_B_0_w)
+	AM_RANGE(0x03, 0x03) AM_WRITE(YMF262_data_B_0_w)
+	AM_RANGE(0x10, 0x10) AM_READWRITE(OKIM6295_status_0_r, OKIM6295_data_0_w)
+	AM_RANGE(0x20, 0x20) AM_WRITE(tecmosys_oki_bank_w)
+	AM_RANGE(0x30, 0x30) AM_WRITE(deroon_bankswitch_w)
+	AM_RANGE(0x40, 0x40) AM_READ(soundlatch_r)
+	AM_RANGE(0x50, 0x50) AM_WRITE(soundlatch2_w)
+	AM_RANGE(0x60, 0x60) AM_READWRITE(YMZ280B_status_0_r, YMZ280B_register_0_w)
+	AM_RANGE(0x61, 0x61) AM_WRITE(YMZ280B_data_0_w)
+ADDRESS_MAP_END
 
 static VIDEO_START(deroon)
 {
@@ -1107,7 +1088,7 @@ static VIDEO_UPDATE(deroon)
 static void sound_irq(int irq)
 {
 	/* IRQ */
-	cpu_set_irq_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1,0,irq ? ASSERT_LINE : CLEAR_LINE);
 }
 
 
@@ -1140,13 +1121,13 @@ static struct YMZ280Binterface ymz280b_interface =
 
 static MACHINE_DRIVER_START( deroon )
 	MDRV_CPU_ADD(M68000, 16000000)
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(irq1_line_hold,1)
 
 	/* audio CPU */
 	MDRV_CPU_ADD(Z80, 16000000/2 )	/* 8 MHz ??? */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 
 	MDRV_FRAMES_PER_SECOND(57.4458)
 	MDRV_VBLANK_DURATION(TIME_IN_USEC(3000))
@@ -1358,11 +1339,12 @@ ROM_END
 
 static void reset_callback(int param)
 {
-	cpu_set_reset_line(0, PULSE_LINE);
+	cpunum_set_input_line(0, INPUT_LINE_RESET, PULSE_LINE);
 }
 
 static MACHINE_INIT( deroon )
 {
+	memory_configure_bank(1, 0, (memory_region_length(REGION_CPU2) - 0x10000) / 0x4000, memory_region(REGION_CPU2) + 0x10000, 0x4000);
 	device_read_ptr = 0;
 	device_status = DS_IDLE;
 }

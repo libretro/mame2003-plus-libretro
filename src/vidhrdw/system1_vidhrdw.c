@@ -8,6 +8,7 @@
 *************************************************************************/
 
 #include "system1.h"
+#include "state.h"
 
 unsigned char *system1_scroll_y;
 unsigned char *system1_scroll_x;
@@ -63,7 +64,7 @@ PALETTE_INIT( system1 )
 	system1_color_prom = color_prom;
 }
 
-WRITE_HANDLER( system1_paletteram_w )
+WRITE8_HANDLER( system1_paletteram_w )
 {
 	int val,r,g,b;
 
@@ -112,6 +113,11 @@ WRITE_HANDLER( system1_paletteram_w )
 
 
 
+static void system1_video_postload(void)
+{
+	memset(bg_dirtybuffer,1,1024);
+}
+
 VIDEO_START( system1 )
 {
 	if ((sprite_onscreen_map = auto_malloc(256*256)) == 0)
@@ -127,10 +133,16 @@ VIDEO_START( system1 )
 	if ((tmp_bitmap = auto_bitmap_alloc(Machine->drv->screen_width,Machine->drv->screen_height)) == 0)
 		return 1;
 
+	state_save_register_int("system1_vid", 0, "video_mode", &system1_video_mode);
+	state_save_register_INT32("system1_vid", 0, "scrollx_row", (INT32 *)scrollx_row, 32);
+	state_save_register_UINT8("system1_vid", 0, "wbml_paged_videoram", wbml_paged_videoram, 0x4000);
+	state_save_register_UINT8("system1_vid", 0, "wbml_videoram_bank", &wbml_videoram_bank, 1);
+	state_save_register_UINT8("system1_vid", 0, "wbml_videoram_bank_latch", &wbml_videoram_bank_latch, 1);
+	state_save_register_func_postload(system1_video_postload);
 	return 0;
 }
 
-WRITE_HANDLER( system1_videomode_w )
+WRITE8_HANDLER( system1_videomode_w )
 {
 if (data & 0x6e) log_cb(RETRO_LOG_DEBUG, LOGPRE "videomode = %02x\n",data);
 
@@ -144,7 +156,7 @@ if (data & 0x6e) log_cb(RETRO_LOG_DEBUG, LOGPRE "videomode = %02x\n",data);
 	flip_screen_set(data & 0x80);
 }
 
-READ_HANDLER( system1_videomode_r )
+READ8_HANDLER( system1_videomode_r )
 {
 	return system1_video_mode;
 }
@@ -155,12 +167,12 @@ void system1_define_background_memory(int mode)
 }
 
 
-static INLINE int get_sprite_bottom_y(int spr_number)
+INLINE int get_sprite_bottom_y(int spr_number)
 {
 	return  spriteram[0x10 * spr_number + SPR_Y_BOTTOM];
 }
 
-static INLINE void draw_pixel(struct mame_bitmap *bitmap,
+INLINE void draw_pixel(struct mame_bitmap *bitmap,
 				  	   int x,int y,int x_flipped,int y_flipped,
 				  	   int spr_number,int color)
 {
@@ -212,14 +224,14 @@ static INLINE void draw_pixel(struct mame_bitmap *bitmap,
 	/* (TeddyBoy Blues, head of the tiger in girl bonus round) */
 }
 
-WRITE_HANDLER( system1_background_collisionram_w )
+WRITE8_HANDLER( system1_background_collisionram_w )
 {
 	/* to do the RAM check, Mister Viking writes 0xff and immediately */
 	/* reads it back, expecting bit 0 to be NOT set. */
 	system1_background_collisionram[offset] = 0x7e;
 }
 
-WRITE_HANDLER( system1_sprites_collisionram_w )
+WRITE8_HANDLER( system1_sprites_collisionram_w )
 {
 	/* to do the RAM check, Mister Viking write 0xff and immediately */
 	/* reads it back, expecting bit 0 to be NOT set. */
@@ -348,7 +360,7 @@ static void draw_sprites(struct mame_bitmap *bitmap)
 
 
 
-WRITE_HANDLER( system1_backgroundram_w )
+WRITE8_HANDLER( system1_backgroundram_w )
 {
 	system1_backgroundram[offset] = data;
 	bg_dirtybuffer[offset>>1] = 1;
@@ -540,7 +552,7 @@ VIDEO_UPDATE( system1 )
 
 
 
-WRITE_HANDLER( choplifter_scroll_x_w )
+WRITE8_HANDLER( choplifter_scroll_x_w )
 {
 	system1_scrollx_ram[offset] = data;
 
@@ -790,23 +802,23 @@ VIDEO_UPDATE( shtngmst )
 
 
 
-READ_HANDLER( wbml_videoram_bank_latch_r )
+READ8_HANDLER( wbml_videoram_bank_latch_r )
 {
 	return wbml_videoram_bank_latch;
 }
 
-WRITE_HANDLER( wbml_videoram_bank_latch_w )
+WRITE8_HANDLER( wbml_videoram_bank_latch_w )
 {
 	wbml_videoram_bank_latch = data;
 	wbml_videoram_bank = (data >> 1) & 0x03;	/* Select 4 banks of 4k, bit 2,1 */
 }
 
-READ_HANDLER( wbml_paged_videoram_r )
+READ8_HANDLER( wbml_paged_videoram_r )
 {
 	return wbml_paged_videoram[0x1000*wbml_videoram_bank + offset];
 }
 
-WRITE_HANDLER( wbml_paged_videoram_w )
+WRITE8_HANDLER( wbml_paged_videoram_w )
 {
 	wbml_paged_videoram[0x1000*wbml_videoram_bank + offset] = data;
 }

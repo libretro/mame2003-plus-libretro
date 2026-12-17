@@ -53,9 +53,12 @@ Known Issues:
 */
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "cpu/m68000/m68000.h"
 #include "cpu/z80/z80.h"
+
+static void twin16_statics_register(void);
 
 extern WRITE16_HANDLER( twin16_videoram2_w );
 extern WRITE16_HANDLER( twin16_paletteram_word_w );
@@ -138,6 +141,8 @@ static WRITE16_HANDLER( sound_command_w )
 	soundlatch_w( 0, twin16_sound_command&0xff );
 }
 
+static int twin16_sprite_status_r_k;
+
 static READ16_HANDLER( twin16_sprite_status_r )
 {
 	/*
@@ -146,9 +151,8 @@ static READ16_HANDLER( twin16_sprite_status_r )
 
 		for now, we'll just alternate the value every time it is read
 	*/
-	static int k;
-	k = 1-k;
-	return k;
+	twin16_sprite_status_r_k = 1-twin16_sprite_status_r_k;
+	return twin16_sprite_status_r_k;
 }
 
 static WRITE16_HANDLER( twin16_CPUA_register_w )
@@ -167,7 +171,7 @@ static WRITE16_HANDLER( twin16_CPUA_register_w )
 	{
 		if( (old&0x08)==0 && (twin16_CPUA_register&0x08) )
 		{
-			cpu_set_irq_line_and_vector( CPU_SOUND, 0, HOLD_LINE, 0xff );
+			cpunum_set_input_line_and_vector( CPU_SOUND, 0, HOLD_LINE, 0xff );
 		}
 
 		if( (old&0x40) && (twin16_CPUA_register&0x40)==0 )
@@ -177,7 +181,7 @@ static WRITE16_HANDLER( twin16_CPUA_register_w )
 
 		if( (old&0x10)==0 && (twin16_CPUA_register&0x10) )
 		{
-			cpu_set_irq_line( CPU_B, MC68000_IRQ_6, HOLD_LINE );
+			cpunum_set_input_line( CPU_B, MC68000_IRQ_6, HOLD_LINE );
 		}
 		coin_counter_w( 0, twin16_CPUA_register&0x01 );
 		coin_counter_w( 1, twin16_CPUA_register&0x02 );
@@ -199,7 +203,7 @@ static WRITE16_HANDLER( twin16_CPUB_register_w )
 	{
 		if( (old&0x01)==0 && (twin16_CPUB_register&0x1) )
 		{
-			cpu_set_irq_line( CPU_A, MC68000_IRQ_6, HOLD_LINE );
+			cpunum_set_input_line( CPU_A, MC68000_IRQ_6, HOLD_LINE );
 		}
 	}
 }
@@ -211,7 +215,7 @@ static WRITE16_HANDLER( fround_CPU_register_w )
 	if( twin16_CPUA_register!=old )
 	{
 		if( (old&0x08)==0 && (twin16_CPUA_register&0x08) )
-			cpu_set_irq_line_and_vector( CPU_SOUND, 0, HOLD_LINE, 0xff ); /* trigger IRQ on sound CPU*/
+			cpunum_set_input_line_and_vector( CPU_SOUND, 0, HOLD_LINE, 0xff ); /* trigger IRQ on sound CPU*/
 	}
 }
 
@@ -230,12 +234,12 @@ static READ16_HANDLER( twin16_input_r )
 	return 0;
 }
 
-static READ_HANDLER( twin16_sres_r )
+static READ8_HANDLER( twin16_sres_r )
 {
 	return twin16_soundlatch;
 }
 
-static WRITE_HANDLER( twin16_sres_w )
+static WRITE8_HANDLER( twin16_sres_w )
 {
 	/* bit 1 resets the UPD7795C sound chip */
 	upd7759_reset_w(0, data & 0x02);
@@ -259,115 +263,72 @@ static WRITE16_HANDLER( cuebrick_nvram_bank_w )
 
 /* Memory Maps */
 
-static MEMORY_READ_START( readmem_sound )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x8fff, MRA_RAM },
-	{ 0x9000, 0x9000, twin16_sres_r },
-	{ 0xa000, 0xa000, soundlatch_r },
-	{ 0xb000, 0xb00d, K007232_read_port_0_r },
-	{ 0xc001, 0xc001, YM2151_status_port_0_r },
-	{ 0xf000, 0xf000, upd7759_0_busy_r },
-MEMORY_END
+static ADDRESS_MAP_START( map_sound, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x8fff) AM_RAM
+	AM_RANGE(0x9000, 0x9000) AM_READWRITE(twin16_sres_r, twin16_sres_w)
+	AM_RANGE(0xa000, 0xa000) AM_READ(soundlatch_r)
+	AM_RANGE(0xb000, 0xb00d) AM_READWRITE(K007232_read_port_0_r, K007232_write_port_0_w)
+	AM_RANGE(0xc000, 0xc000) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0xc001, 0xc001) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0xd000, 0xd000) AM_WRITE(upd7759_0_port_w)
+	AM_RANGE(0xe000, 0xe000) AM_WRITE(upd7759_0_start_w)
+	AM_RANGE(0xf000, 0xf000) AM_READWRITE(upd7759_0_busy_r, MWA8_NOP)	/* ???*/
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem_sound )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x8fff, MWA_RAM },
-	{ 0x9000, 0x9000, twin16_sres_w },
-	{ 0xb000, 0xb00d, K007232_write_port_0_w  },
-	{ 0xc000, 0xc000, YM2151_register_port_0_w },
-	{ 0xc001, 0xc001, YM2151_data_port_0_w },
-	{ 0xd000, 0xd000, upd7759_0_port_w },
-	{ 0xe000, 0xe000, upd7759_0_start_w },
-	{ 0xf000, 0xf000, MWA_NOP },	/* ???*/
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x040000, 0x043fff) AM_READWRITE(COMRAM_r, COMRAM_w)
+	AM_RANGE(0x044000, 0x04ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* miaj*/
+	AM_RANGE(0x060000, 0x063fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x080000, 0x080fff) AM_READWRITE(MRA16_RAM, twin16_paletteram_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x081000, 0x081fff) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0x0a0000, 0x0a001b) AM_READ(twin16_input_r)
+	AM_RANGE(0x0a0000, 0x0a0001) AM_WRITE(twin16_CPUA_register_w)
+	AM_RANGE(0x0a0008, 0x0a0009) AM_WRITE(sound_command_w)
+	AM_RANGE(0x0a0010, 0x0a0011) AM_WRITE(watchdog_reset16_w)
+	AM_RANGE(0x0b0000, 0x0b03ff) AM_READWRITE(cuebrick_nvram_r, cuebrick_nvram_w)
+	AM_RANGE(0x0b0400, 0x0b0401) AM_WRITE(cuebrick_nvram_bank_w)
+	AM_RANGE(0x0c0000, 0x0c000f) AM_WRITE(twin16_video_register_w)
+	AM_RANGE(0x0c000e, 0x0c000f) AM_READ(twin16_sprite_status_r)
+	AM_RANGE(0x100000, 0x103fff) AM_READWRITE(MRA16_RAM, twin16_videoram2_w) AM_BASE(&twin16_videoram2)
+	AM_RANGE(0x104000, 0x105fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* miaj*/
+	AM_RANGE(0x120000, 0x123fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&videoram16)
+	AM_RANGE(0x140000, 0x143fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)
+ADDRESS_MAP_END
 
-static MEMORY_READ16_START( readmem )
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x040000, 0x043fff, COMRAM_r },
-	{ 0x044000, 0x04ffff, MRA16_RAM },	/* miaj*/
-	{ 0x060000, 0x063fff, MRA16_RAM },
-	{ 0x080000, 0x080fff, MRA16_RAM },
-	{ 0x0a0000, 0x0a001b, twin16_input_r },
-	{ 0x0b0000, 0x0b03ff, cuebrick_nvram_r },
-	{ 0x0c000e, 0x0c000f, twin16_sprite_status_r },
-	{ 0x100000, 0x103fff, MRA16_RAM },
-	{ 0x104000, 0x105fff, MRA16_RAM },	/* miaj*/
-	{ 0x120000, 0x123fff, MRA16_RAM },
-	{ 0x140000, 0x143fff, MRA16_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( map_sub, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x040000, 0x043fff) AM_READWRITE(COMRAM_r, COMRAM_w)
+	AM_RANGE(0x044000, 0x04ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* miaj*/
+	AM_RANGE(0x060000, 0x063fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x080000, 0x09ffff) AM_READ(extra_rom_r)
+	AM_RANGE(0x0a0000, 0x0a0001) AM_WRITE(twin16_CPUB_register_w)
+	AM_RANGE(0x400000, 0x403fff) AM_READWRITE(spriteram16_r, spriteram16_w)
+	AM_RANGE(0x480000, 0x483fff) AM_READWRITE(videoram16_r, videoram16_w)
+	AM_RANGE(0x500000, 0x53ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&twin16_tile_gfx_ram)
+	AM_RANGE(0x600000, 0x6fffff) AM_READ(twin16_gfx_rom1_r)
+	AM_RANGE(0x700000, 0x77ffff) AM_READ(twin16_gfx_rom2_r)
+	AM_RANGE(0x780000, 0x79ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&twin16_sprite_gfx_ram)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE16_START( writemem )
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x040000, 0x043fff, COMRAM_w },
-	{ 0x044000, 0x04ffff, MWA16_RAM },	/* miaj*/
-	{ 0x060000, 0x063fff, MWA16_RAM },
-	{ 0x080000, 0x080fff, twin16_paletteram_word_w, &paletteram16 },
-	{ 0x081000, 0x081fff, MWA16_NOP },
-	{ 0x0a0000, 0x0a0001, twin16_CPUA_register_w },
-	{ 0x0a0008, 0x0a0009, sound_command_w },
-	{ 0x0a0010, 0x0a0011, watchdog_reset16_w },
-	{ 0x0b0000, 0x0b03ff, cuebrick_nvram_w },
-	{ 0x0b0400, 0x0b0401, cuebrick_nvram_bank_w },
-	{ 0x0c0000, 0x0c000f, twin16_video_register_w },
-	{ 0x100000, 0x103fff, twin16_videoram2_w, &twin16_videoram2 },
-	{ 0x104000, 0x105fff, MWA16_RAM },	/* miaj*/
-	{ 0x120000, 0x123fff, MWA16_RAM, &videoram16 },
-	{ 0x140000, 0x143fff, MWA16_RAM, &spriteram16, &spriteram_size },
-MEMORY_END
-
-static MEMORY_READ16_START( readmem_sub )
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x040000, 0x043fff, COMRAM_r },
-	{ 0x044000, 0x04ffff, MRA16_RAM },	/* miaj*/
-	{ 0x060000, 0x063fff, MRA16_RAM },
-	{ 0x080000, 0x09ffff, extra_rom_r },
-	{ 0x400000, 0x403fff, spriteram16_r },
-	{ 0x480000, 0x483fff, videoram16_r },
-	{ 0x500000, 0x53ffff, MRA16_RAM },
-	{ 0x600000, 0x6fffff, twin16_gfx_rom1_r },
-	{ 0x700000, 0x77ffff, twin16_gfx_rom2_r },
-	{ 0x780000, 0x79ffff, MRA16_RAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( writemem_sub )
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x040000, 0x043fff, COMRAM_w },
-	{ 0x044000, 0x04ffff, MWA16_RAM },	/* miaj*/
-	{ 0x060000, 0x063fff, MWA16_RAM },
-	{ 0x0a0000, 0x0a0001, twin16_CPUB_register_w },
-	{ 0x400000, 0x403fff, spriteram16_w },
-	{ 0x480000, 0x483fff, videoram16_w },
-	{ 0x500000, 0x53ffff, MWA16_RAM, &twin16_tile_gfx_ram },
-	{ 0x780000, 0x79ffff, MWA16_RAM, &twin16_sprite_gfx_ram },
-MEMORY_END
-
-static MEMORY_READ16_START( fround_readmem )
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x040000, 0x043fff, COMRAM_r },
-	{ 0x060000, 0x063fff, MRA16_RAM },
-	{ 0x080000, 0x080fff, MRA16_RAM },
-	{ 0x0a0000, 0x0a001b, twin16_input_r },
-	{ 0x0c000e, 0x0c000f, twin16_sprite_status_r },
-	{ 0x100000, 0x103fff, MRA16_RAM },
-	{ 0x120000, 0x123fff, MRA16_RAM },
-	{ 0x140000, 0x143fff, MRA16_RAM },
-	{ 0x500000, 0x6fffff, twin16_gfx_rom1_r },
-MEMORY_END
-
-static MEMORY_WRITE16_START( fround_writemem )
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x040000, 0x043fff, COMRAM_w },
-	{ 0x060000, 0x063fff, MWA16_RAM },
-	{ 0x080000, 0x080fff, twin16_paletteram_word_w, &paletteram16 },
-	{ 0x0a0000, 0x0a0001, fround_CPU_register_w },
-	{ 0x0a0008, 0x0a0009, sound_command_w },
-	{ 0x0a0010, 0x0a0011, watchdog_reset16_w },
-	{ 0x0c0000, 0x0c000f, twin16_video_register_w },
-	{ 0x0e0000, 0x0e0001, fround_gfx_bank_w },
-	{ 0x100000, 0x103fff, twin16_videoram2_w, &twin16_videoram2 },
-	{ 0x120000, 0x123fff, MWA16_RAM, &videoram16 },
-	{ 0x140000, 0x143fff, MWA16_RAM, &spriteram16, &spriteram_size },
-MEMORY_END
+static ADDRESS_MAP_START( fround_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x040000, 0x043fff) AM_READWRITE(COMRAM_r, COMRAM_w)
+	AM_RANGE(0x060000, 0x063fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x080000, 0x080fff) AM_READWRITE(MRA16_RAM, twin16_paletteram_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x0a0000, 0x0a001b) AM_READ(twin16_input_r)
+	AM_RANGE(0x0a0000, 0x0a0001) AM_WRITE(fround_CPU_register_w)
+	AM_RANGE(0x0a0008, 0x0a0009) AM_WRITE(sound_command_w)
+	AM_RANGE(0x0a0010, 0x0a0011) AM_WRITE(watchdog_reset16_w)
+	AM_RANGE(0x0c0000, 0x0c000f) AM_WRITE(twin16_video_register_w)
+	AM_RANGE(0x0c000e, 0x0c000f) AM_READ(twin16_sprite_status_r)
+	AM_RANGE(0x0e0000, 0x0e0001) AM_WRITE(fround_gfx_bank_w)
+	AM_RANGE(0x100000, 0x103fff) AM_READWRITE(MRA16_RAM, twin16_videoram2_w) AM_BASE(&twin16_videoram2)
+	AM_RANGE(0x120000, 0x123fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&videoram16)
+	AM_RANGE(0x140000, 0x143fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x500000, 0x6fffff) AM_READ(twin16_gfx_rom1_r)
+ADDRESS_MAP_END
 
 /* Input Ports */
 
@@ -955,12 +916,12 @@ static struct upd7759_interface upd7759_interface =
 
 static INTERRUPT_GEN( CPUA_interrupt )
 {
-	if (CPUA_IRQ_ENABLE) cpu_set_irq_line(cpu_getactivecpu(), 5, HOLD_LINE);
+	if (CPUA_IRQ_ENABLE) cpunum_set_input_line(cpu_getactivecpu(), 5, HOLD_LINE);
 }
 
 static INTERRUPT_GEN( CPUB_interrupt )
 {
-	if (CPUB_IRQ_ENABLE) cpu_set_irq_line(cpu_getactivecpu(), 5, HOLD_LINE);
+	if (CPUB_IRQ_ENABLE) cpunum_set_input_line(cpu_getactivecpu(), 5, HOLD_LINE);
 }
 
 /* Machine Drivers */
@@ -969,14 +930,14 @@ static MACHINE_DRIVER_START( twin16 )
 	/* basic machine hardware*/
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(readmem_sound,writemem_sound)
+	MDRV_CPU_PROGRAM_MAP(map_sound, 0)
 
 	MDRV_CPU_ADD(M68000, 10000000)
-	MDRV_CPU_MEMORY(readmem_sub,writemem_sub)
+	MDRV_CPU_PROGRAM_MAP(map_sub, 0)
 	MDRV_CPU_VBLANK_INT(CPUB_interrupt,1)
 
 	MDRV_CPU_ADD(M68000, 10000000)
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(CPUA_interrupt,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -1010,10 +971,10 @@ static MACHINE_DRIVER_START( fround )
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(readmem_sound,writemem_sound)
+	MDRV_CPU_PROGRAM_MAP(map_sound, 0)
 
 	MDRV_CPU_ADD(M68000, 10000000)
-	MDRV_CPU_MEMORY(fround_readmem,fround_writemem)
+	MDRV_CPU_PROGRAM_MAP(fround_map, 0)
 	MDRV_CPU_VBLANK_INT(CPUA_interrupt,1)
 
 	MDRV_FRAMES_PER_SECOND(60)
@@ -1509,3 +1470,21 @@ GAME( 1988, froundl,  fround, fround,    fround,   fround,   ROT0, "Konami", "Th
 GAME( 1988, hpuncher, fround, hpuncher,  fround,   hpuncher, ROT0, "Konami", "Hard Puncher (Japan)" )
 GAME( 1989, miaj,     mia,    mia,       miaj,     hpuncher, ROT0, "Konami", "M.I.A. - Missing in Action (Japan)" )
 GAME( 1989, cuebrick, 0,      cuebrick,  cuebrick, cuebrick, ROT0, "Konami", "Cue Brick (Japan)" )
+
+
+static void twin16_statics_register(void)
+{
+	state_save_register_int("twin16", 0, "twin16_sprite_status_r_k", &twin16_sprite_status_r_k);
+}
+
+
+void twin16_driver_register_state(void)
+{
+	state_save_register_UINT16("twin16", 0, "CPUA_register", &twin16_CPUA_register, 1);
+	state_save_register_UINT16("twin16", 0, "CPUB_register", &twin16_CPUB_register, 1);
+	state_save_register_UINT8("twin16", 0, "soundlatch", &twin16_soundlatch, 1);
+	state_save_register_UINT16("twin16", 0, "sound_command", &twin16_sound_command, 1);
+	state_save_register_int("twin16", 0, "cuebrick_nvram_bank", &cuebrick_nvram_bank);
+	state_save_register_UINT16("twin16", 0, "cuebrick_nvram", cuebrick_nvram, 0x400*0x20);
+	twin16_statics_register();
+}

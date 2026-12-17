@@ -22,10 +22,10 @@ static unsigned char *ram;
 
 static INTERRUPT_GEN( parodius_interrupt )
 {
-	if (K052109_is_IRQ_enabled()) cpu_set_irq_line(0, 0, HOLD_LINE);
+	if (K052109_is_IRQ_enabled()) cpunum_set_input_line(0, 0, HOLD_LINE);
 }
 
-static READ_HANDLER( bankedram_r )
+static READ8_HANDLER( bankedram_r )
 {
 	if (videobank & 0x01)
 	{
@@ -38,7 +38,7 @@ static READ_HANDLER( bankedram_r )
 		return ram[offset];
 }
 
-static WRITE_HANDLER( bankedram_w )
+static WRITE8_HANDLER( bankedram_w )
 {
 	if (videobank & 0x01)
 	{
@@ -51,7 +51,7 @@ static WRITE_HANDLER( bankedram_w )
 		ram[offset] = data;
 }
 
-static READ_HANDLER( parodius_052109_053245_r )
+static READ8_HANDLER( parodius_052109_053245_r )
 {
 	if (videobank & 0x02)
 		return K053245_r(offset);
@@ -59,7 +59,7 @@ static READ_HANDLER( parodius_052109_053245_r )
 		return K052109_r(offset);
 }
 
-static WRITE_HANDLER( parodius_052109_053245_w )
+static WRITE8_HANDLER( parodius_052109_053245_w )
 {
 	if (videobank & 0x02)
 		K053245_w(offset,data);
@@ -67,7 +67,7 @@ static WRITE_HANDLER( parodius_052109_053245_w )
 		K052109_w(offset,data);
 }
 
-static WRITE_HANDLER( parodius_videobank_w )
+static WRITE8_HANDLER( parodius_videobank_w )
 {
 	if (videobank & 0xf8) log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: videobank = %02x\n",activecpu_get_pc(),data);
 
@@ -77,7 +77,7 @@ static WRITE_HANDLER( parodius_videobank_w )
 	videobank = data;
 }
 
-static WRITE_HANDLER( parodius_3fc0_w )
+static WRITE8_HANDLER( parodius_3fc0_w )
 {
 	if ((data & 0xf4) != 0x10) log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: 3fc0 = %02x\n",activecpu_get_pc(),data);
 
@@ -91,7 +91,7 @@ static WRITE_HANDLER( parodius_3fc0_w )
 	/* other bits unknown */
 }
 
-static READ_HANDLER( parodius_sound_r )
+static READ8_HANDLER( parodius_sound_r )
 {
 	/* If the sound CPU is running, read the status, otherwise
 	   just make it pass the test */
@@ -99,9 +99,9 @@ static READ_HANDLER( parodius_sound_r )
 	else return offset ? 0x00 : 0x80;
 }
 
-static WRITE_HANDLER( parodius_sh_irqtrigger_w )
+static WRITE8_HANDLER( parodius_sh_irqtrigger_w )
 {
-	cpu_set_irq_line_and_vector(1,0,HOLD_LINE,0xff);
+	cpunum_set_input_line_and_vector(1,0,HOLD_LINE,0xff);
 }
 
 #if 0
@@ -109,7 +109,7 @@ static int nmi_enabled;
 
 static void sound_nmi_callback( int param )
 {
-	cpu_set_nmi_line( 1, ( nmi_enabled ) ? CLEAR_LINE : ASSERT_LINE );
+	cpunum_set_input_line(1, INPUT_LINE_NMI, ( nmi_enabled ) ? CLEAR_LINE : ASSERT_LINE);
 
 	nmi_enabled = 0;
 }
@@ -117,17 +117,17 @@ static void sound_nmi_callback( int param )
 
 static void nmi_callback(int param)
 {
-	cpu_set_nmi_line(1,ASSERT_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_NMI, ASSERT_LINE);
 }
 
-static WRITE_HANDLER( sound_arm_nmi_w )
+static WRITE8_HANDLER( sound_arm_nmi_w )
 {
 /*	sound_nmi_enabled = 1;*/
-	cpu_set_nmi_line(1,CLEAR_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_NMI, CLEAR_LINE);
 	timer_set(TIME_IN_USEC(50),0,nmi_callback);	/* kludge until the K053260 is emulated correctly */
 }
 
-static READ_HANDLER( speedup_r )
+static READ8_HANDLER( speedup_r )
 {
 	int data = memory_region(REGION_CPU1)[0x1837];
 
@@ -139,54 +139,35 @@ static READ_HANDLER( speedup_r )
 
 /********************************************/
 
-static MEMORY_READ_START( parodius_readmem )
-	{ 0x0000, 0x07ff, bankedram_r },
-	{ 0x1837, 0x1837, speedup_r },
-	{ 0x0800, 0x1fff, MRA_RAM },
-	{ 0x3f8c, 0x3f8c, input_port_0_r },
-	{ 0x3f8d, 0x3f8d, input_port_1_r },
-	{ 0x3f8e, 0x3f8e, input_port_4_r },
-	{ 0x3f8f, 0x3f8f, input_port_2_r },
-	{ 0x3f90, 0x3f90, input_port_3_r },
-	{ 0x3fa0, 0x3faf, K053244_r },
-	{ 0x3fc0, 0x3fc0, watchdog_reset_r },
-	{ 0x3fcc, 0x3fcd, parodius_sound_r },	/* K053260 */
-	{ 0x2000, 0x27ff, parodius_052109_053245_r },
-	{ 0x2000, 0x5fff, K052109_r },
-	{ 0x6000, 0x9fff, MRA_BANK1 },			/* banked ROM */
-	{ 0xa000, 0xffff, MRA_ROM },			/* ROM */
-MEMORY_END
+static ADDRESS_MAP_START( parodius_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x07ff) AM_READWRITE(bankedram_r, bankedram_w) AM_BASE(&ram)
+	AM_RANGE(0x1837, 0x1837) AM_READ(speedup_r)
+	AM_RANGE(0x0800, 0x1fff) AM_RAM
+	AM_RANGE(0x3f8c, 0x3f8c) AM_READ(input_port_0_r)
+	AM_RANGE(0x3f8d, 0x3f8d) AM_READ(input_port_1_r)
+	AM_RANGE(0x3f8e, 0x3f8e) AM_READ(input_port_4_r)
+	AM_RANGE(0x3f8f, 0x3f8f) AM_READ(input_port_2_r)
+	AM_RANGE(0x3f90, 0x3f90) AM_READ(input_port_3_r)
+	AM_RANGE(0x3fa0, 0x3faf) AM_READWRITE(K053244_r, K053244_w)
+	AM_RANGE(0x3fb0, 0x3fbf) AM_WRITE(K053251_w)
+	AM_RANGE(0x3fc0, 0x3fc0) AM_READWRITE(watchdog_reset_r, parodius_3fc0_w)
+	AM_RANGE(0x3fc4, 0x3fc4) AM_WRITE(parodius_videobank_w)
+	AM_RANGE(0x3fc8, 0x3fc8) AM_WRITE(parodius_sh_irqtrigger_w)
+	AM_RANGE(0x3fcc, 0x3fcd) AM_READWRITE(parodius_sound_r, K053260_0_w)	/* K053260 */
+	AM_RANGE(0x2000, 0x27ff) AM_READWRITE(parodius_052109_053245_r, parodius_052109_053245_w)
+	AM_RANGE(0x2000, 0x5fff) AM_READWRITE(K052109_r, K052109_w)
+	AM_RANGE(0x6000, 0x9fff) AM_READWRITE(MRA8_BANK1, MWA8_ROM)	/* banked ROM */
+	AM_RANGE(0xa000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* ROM */
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( parodius_writemem )
-	{ 0x0000, 0x07ff, bankedram_w, &ram },
-	{ 0x0800, 0x1fff, MWA_RAM },
-	{ 0x3fa0, 0x3faf, K053244_w },
-	{ 0x3fb0, 0x3fbf, K053251_w },
-	{ 0x3fc0, 0x3fc0, parodius_3fc0_w },
-	{ 0x3fc4, 0x3fc4, parodius_videobank_w },
-	{ 0x3fc8, 0x3fc8, parodius_sh_irqtrigger_w },
-	{ 0x3fcc, 0x3fcd, K053260_0_w },
-	{ 0x2000, 0x27ff, parodius_052109_053245_w },
-	{ 0x2000, 0x5fff, K052109_w },
-	{ 0x6000, 0x9fff, MWA_ROM },					/* banked ROM */
-	{ 0xa000, 0xffff, MWA_ROM },					/* ROM */
-MEMORY_END
-
-static MEMORY_READ_START( parodius_readmem_sound )
-	{ 0x0000, 0xefff, MRA_ROM },
-	{ 0xf000, 0xf7ff, MRA_RAM },
-	{ 0xf801, 0xf801, YM2151_status_port_0_r },
-	{ 0xfc00, 0xfc2f, K053260_0_r },
-MEMORY_END
-
-static MEMORY_WRITE_START( parodius_writemem_sound )
-	{ 0x0000, 0xefff, MWA_ROM },
-	{ 0xf000, 0xf7ff, MWA_RAM },
-	{ 0xf800, 0xf800, YM2151_register_port_0_w },
-	{ 0xf801, 0xf801, YM2151_data_port_0_w },
-	{ 0xfa00, 0xfa00, sound_arm_nmi_w },
-	{ 0xfc00, 0xfc2f, K053260_0_w },
-MEMORY_END
+static ADDRESS_MAP_START( parodius_map_sound, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xefff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xf000, 0xf7ff) AM_RAM
+	AM_RANGE(0xf800, 0xf800) AM_WRITE(YM2151_register_port_0_w)
+	AM_RANGE(0xf801, 0xf801) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)
+	AM_RANGE(0xfa00, 0xfa00) AM_WRITE(sound_arm_nmi_w)
+	AM_RANGE(0xfc00, 0xfc2f) AM_READWRITE(K053260_0_r, K053260_0_w)
+ADDRESS_MAP_END
 
 /***************************************************************************
 
@@ -322,12 +303,12 @@ static MACHINE_DRIVER_START( parodius )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(KONAMI, 3000000)		/* 053248 */
-	MDRV_CPU_MEMORY(parodius_readmem,parodius_writemem)
+	MDRV_CPU_PROGRAM_MAP(parodius_map, 0)
 	MDRV_CPU_VBLANK_INT(parodius_interrupt,1)
 
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(parodius_readmem_sound,parodius_writemem_sound)
+	MDRV_CPU_PROGRAM_MAP(parodius_map_sound, 0)
 								/* NMIs are triggered by the 053260 */
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -405,14 +386,9 @@ ROM_END
 
 static void parodius_banking(int lines)
 {
-	unsigned char *RAM = memory_region(REGION_CPU1);
-	int offs = 0;
-
 	if (lines & 0xf0) log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: setlines %02x\n",activecpu_get_pc(),lines);
 
-	offs = 0x10000 + (((lines & 0x0f)^0x0f) * 0x4000);
-	if (offs >= 0x48000) offs -= 0x40000;
-	cpu_setbank( 1, &RAM[offs] );
+	memory_set_bank(1, (lines & 0x0f) ^ 0x0f);
 }
 
 static MACHINE_INIT( parodius )
@@ -426,7 +402,9 @@ static MACHINE_INIT( parodius )
 	videobank = 0;
 
 	/* init the default bank */
-	cpu_setbank(1,&RAM[0x10000]);
+	memory_configure_bank(1, 0, 14, &RAM[0x10000], 0x4000);
+	memory_configure_bank(1, 14, 2, &RAM[0x08000], 0x4000);
+	memory_set_bank(1, 0);
 }
 
 

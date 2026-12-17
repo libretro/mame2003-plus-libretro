@@ -7,6 +7,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 data8_t *retofinv_bg_videoram;
@@ -117,6 +118,15 @@ static void fg_get_tile_info(int tile_index)
 
 ***************************************************************************/
 
+void retofinv_driver_register_state(void);
+void retofinv_machine_register_state(void);
+
+static void retofinv_video_postload(void)
+{
+	tilemap_mark_all_tiles_dirty(bg_tilemap);
+	tilemap_mark_all_tiles_dirty(fg_tilemap);
+}
+
 VIDEO_START( retofinv )
 {
 	bg_tilemap = tilemap_create(bg_get_tile_info,tilemap_scan,TILEMAP_OPAQUE,8,8,36,28);
@@ -131,6 +141,15 @@ VIDEO_START( retofinv )
 	spriteram_2 = retofinv_sharedram + 0x0f80;
 	spriteram_3 = retofinv_sharedram + 0x1780;
 
+	state_save_register_UINT8("retofinv_vid", 0, "fg_videoram", retofinv_fg_videoram, 0x800);
+	state_save_register_UINT8("retofinv_vid", 0, "sharedram", retofinv_sharedram, 0x1800);
+	state_save_register_UINT8("retofinv_vid", 0, "bg_videoram", retofinv_bg_videoram, 0x800);
+	state_save_register_int("retofinv_vid", 0, "fg_bank", &fg_bank);
+	state_save_register_int("retofinv_vid", 0, "bg_bank", &bg_bank);
+	state_save_register_func_postload(retofinv_video_postload);
+	retofinv_driver_register_state();
+	retofinv_machine_register_state();
+
 	return 0;
 }
 
@@ -142,17 +161,17 @@ VIDEO_START( retofinv )
 
 ***************************************************************************/
 
-READ_HANDLER( retofinv_bg_videoram_r )
+READ8_HANDLER( retofinv_bg_videoram_r )
 {
 	return retofinv_bg_videoram[offset];
 }
 
-READ_HANDLER( retofinv_fg_videoram_r )
+READ8_HANDLER( retofinv_fg_videoram_r )
 {
 	return retofinv_fg_videoram[offset];
 }
 
-WRITE_HANDLER( retofinv_bg_videoram_w )
+WRITE8_HANDLER( retofinv_bg_videoram_w )
 {
 	if (retofinv_bg_videoram[offset] != data)
 	{
@@ -161,7 +180,7 @@ WRITE_HANDLER( retofinv_bg_videoram_w )
 	}
 }
 
-WRITE_HANDLER( retofinv_fg_videoram_w )
+WRITE8_HANDLER( retofinv_fg_videoram_w )
 {
 	if (retofinv_fg_videoram[offset] != data)
 	{
@@ -170,7 +189,7 @@ WRITE_HANDLER( retofinv_fg_videoram_w )
 	}
 }
 
-WRITE_HANDLER( retofinv_gfx_ctrl_w )
+WRITE8_HANDLER( retofinv_gfx_ctrl_w )
 {
 	switch (offset)
 	{

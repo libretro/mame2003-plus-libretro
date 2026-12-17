@@ -13,6 +13,7 @@
 #include <math.h>
 
 #include "driver.h"
+#include "state.h"
 #include "tms5110.h"
 
 
@@ -78,6 +79,38 @@ static int parse_frame(int removeit);
      tms5110_reset -- resets the TMS5110
 
 ***********************************************************************************************/
+
+void tms5110_register_state(void)
+{
+	const char *n = "tms5110";
+	state_save_register_UINT8(n, 0, "fifo", fifo, FIFO_SIZE);
+	state_save_register_UINT8(n, 0, "fifo_head", &fifo_head, 1);
+	state_save_register_UINT8(n, 0, "fifo_tail", &fifo_tail, 1);
+	state_save_register_UINT8(n, 0, "fifo_count", &fifo_count, 1);
+	state_save_register_UINT8(n, 0, "PDC", &PDC, 1);
+	state_save_register_UINT8(n, 0, "CTL_pins", &CTL_pins, 1);
+	state_save_register_UINT8(n, 0, "speaking_now", &speaking_now, 1);
+	state_save_register_UINT8(n, 0, "speak_delay_frames", &speak_delay_frames, 1);
+	state_save_register_UINT8(n, 0, "talk_status", &talk_status, 1);
+	state_save_register_UINT8(n, 0, "interp_count", &interp_count, 1);
+	state_save_register_UINT8(n, 0, "sample_count", &sample_count, 1);
+	state_save_register_UINT16(n, 0, "old_energy", &old_energy, 1);
+	state_save_register_UINT16(n, 0, "old_pitch", &old_pitch, 1);
+	state_save_register_UINT16(n, 0, "new_energy", &new_energy, 1);
+	state_save_register_UINT16(n, 0, "new_pitch", &new_pitch, 1);
+	state_save_register_UINT16(n, 0, "current_energy", &current_energy, 1);
+	state_save_register_UINT16(n, 0, "current_pitch", &current_pitch, 1);
+	state_save_register_UINT16(n, 0, "target_energy", &target_energy, 1);
+	state_save_register_UINT16(n, 0, "target_pitch", &target_pitch, 1);
+	state_save_register_INT32(n, 0, "old_k", old_k, 10);
+	state_save_register_INT32(n, 0, "new_k", new_k, 10);
+	state_save_register_INT32(n, 0, "current_k", current_k, 10);
+	state_save_register_INT32(n, 0, "target_k", target_k, 10);
+	state_save_register_INT32(n, 0, "u", u, 11);
+	state_save_register_INT32(n, 0, "x", x, 10);
+	state_save_register_int(n, 0, "pitch_count", &pitch_count);
+	state_save_register_INT8(n, 0, "randbit", &randbit, 1);
+}
 
 void tms5110_reset(void)
 {

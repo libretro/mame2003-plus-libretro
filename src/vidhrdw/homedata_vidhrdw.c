@@ -1,4 +1,5 @@
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "cpu/m6809/m6809.h"
 #include "homedata.h"
@@ -17,6 +18,26 @@ static int		blitter_param_count;
 static data8_t	blitter_param[4];		/* buffers last 4 writes to 0x8006 */
 
 static struct tilemap *tilemap[2][4];
+
+static void homedata_video_postload(void)
+{
+	tilemap_mark_all_tiles_dirty(ALL_TILEMAPS);
+}
+
+static void homedata_video_register_state(void)
+{
+	const char *n = "homedata_vid";
+	state_save_register_UINT8(n, 0, "reikaids_which", &reikaids_which, 1);
+	state_save_register_int(n, 0, "visible_page", &homedata_visible_page);
+	state_save_register_int(n, 0, "priority", &homedata_priority);
+	state_save_register_int(n, 0, "flipscreen", &homedata_flipscreen);
+	state_save_register_UINT8(n, 0, "reikaids_gfx_bank", reikaids_gfx_bank, 2);
+	state_save_register_UINT8(n, 0, "pteacher_gfx_bank", &pteacher_gfx_bank, 1);
+	state_save_register_UINT8(n, 0, "blitter_bank", &blitter_bank, 1);
+	state_save_register_int(n, 0, "blitter_param_count", &blitter_param_count);
+	state_save_register_UINT8(n, 0, "blitter_param", blitter_param, 4);
+	state_save_register_func_postload(homedata_video_postload);
+}
 
 
 /*
@@ -133,7 +154,7 @@ static void mrokumei_handleblit( int rom_base )
 	} /* for(;;) */
 
 finish:
-	cpu_set_irq_line(0,M6809_FIRQ_LINE,HOLD_LINE);
+	cpunum_set_input_line(0,M6809_FIRQ_LINE,HOLD_LINE);
 }
 
 static void reikaids_handleblit( int rom_base )
@@ -233,7 +254,7 @@ static void reikaids_handleblit( int rom_base )
 	}
 
 finish:
-	cpu_set_irq_line(0,M6809_FIRQ_LINE,HOLD_LINE);
+	cpunum_set_input_line(0,M6809_FIRQ_LINE,HOLD_LINE);
 }
 
 static void pteacher_handleblit( int rom_base )
@@ -321,7 +342,7 @@ static void pteacher_handleblit( int rom_base )
 	} /* for(;;) */
 
 finish:
-	cpu_set_irq_line(0,M6809_FIRQ_LINE,HOLD_LINE);
+	cpunum_set_input_line(0,M6809_FIRQ_LINE,HOLD_LINE);
 }
 
 
@@ -419,7 +440,7 @@ PALETTE_INIT( pteacher )
 
 ***************************************************************************/
 
-static INLINE void mrokumei_info0( int tile_index, int page, int gfxbank )
+INLINE void mrokumei_info0( int tile_index, int page, int gfxbank )
 {
 	int addr  = tile_index * 2 + 0x2000 * page;
 	int attr  = videoram[addr];
@@ -428,7 +449,7 @@ static INLINE void mrokumei_info0( int tile_index, int page, int gfxbank )
 
 	SET_TILE_INFO( 0, code, color, homedata_flipscreen );
 }
-static INLINE void mrokumei_info1( int tile_index, int page, int gfxbank )
+INLINE void mrokumei_info1( int tile_index, int page, int gfxbank )
 {
 	int addr  = tile_index * 2 + 0x1000 + 0x2000 * page;
 	int attr  = videoram[addr];
@@ -444,7 +465,7 @@ static void mrokumei_get_info0_1(int tile_index) { mrokumei_info1( tile_index, 0
 static void mrokumei_get_info1_1(int tile_index) { mrokumei_info1( tile_index, 1, (blitter_bank & 0x38) >> 3 ); }
 
 
-static INLINE void reikaids_info( int tile_index, int page, int layer, int gfxbank )
+INLINE void reikaids_info( int tile_index, int page, int layer, int gfxbank )
 {
 	int addr  = tile_index * 4 + layer + 0x2000 * page;
 	int attr  = videoram[addr];
@@ -475,7 +496,7 @@ static void reikaids_get_info0_3(int tile_index) { reikaids_info( tile_index, 0,
 static void reikaids_get_info1_3(int tile_index) { reikaids_info( tile_index, 1, 3,  (reikaids_gfx_bank[0]&0x7)); }
 
 
-static INLINE void pteacher_info( int tile_index, int page, int layer, int gfxbank )
+INLINE void pteacher_info( int tile_index, int page, int layer, int gfxbank )
 {
 	int addr  = tile_index * 2 + 0x1000 * layer + 0x2000 * page;
 	int attr  = videoram[addr];
@@ -491,7 +512,7 @@ static void pteacher_get_info0_1(int tile_index) { pteacher_info( tile_index, 0,
 static void pteacher_get_info1_1(int tile_index) { pteacher_info( tile_index, 1, 1, pteacher_gfx_bank >> 4 ); }
 
 
-static INLINE void lemnangl_info( int tile_index, int page, int layer, int gfxset, int gfxbank )
+INLINE void lemnangl_info( int tile_index, int page, int layer, int gfxset, int gfxbank )
 {
 	int addr  = tile_index * 2 + 0x1000 * layer + 0x2000 * page;
 	int attr  = videoram[addr];
@@ -526,6 +547,7 @@ VIDEO_START( mrokumei )
 	tilemap_set_transparent_pen(tilemap[0][1],0);
 	tilemap_set_transparent_pen(tilemap[1][1],0);
 
+	homedata_video_register_state();
 	return 0;
 }
 
@@ -553,6 +575,7 @@ VIDEO_START( reikaids )
 	tilemap_set_transparent_pen(tilemap[1][2],0xff);
 	tilemap_set_transparent_pen(tilemap[1][3],0xff);
 
+	homedata_video_register_state();
 	return 0;
 }
 
@@ -569,6 +592,7 @@ VIDEO_START( pteacher )
 	tilemap_set_transparent_pen(tilemap[0][1],0xff);
 	tilemap_set_transparent_pen(tilemap[1][1],0xff);
 
+	homedata_video_register_state();
 	return 0;
 }
 
@@ -585,6 +609,7 @@ VIDEO_START( lemnangl )
 	tilemap_set_transparent_pen(tilemap[0][1],0x0f);
 	tilemap_set_transparent_pen(tilemap[1][1],0x0f);
 
+	homedata_video_register_state();
 	return 0;
 }
 
@@ -596,7 +621,7 @@ VIDEO_START( lemnangl )
 
 ***************************************************************************/
 
-WRITE_HANDLER( mrokumei_videoram_w )
+WRITE8_HANDLER( mrokumei_videoram_w )
 {
 	if( videoram[offset] != data )
 	{
@@ -605,7 +630,7 @@ WRITE_HANDLER( mrokumei_videoram_w )
 	}
 }
 
-WRITE_HANDLER( reikaids_videoram_w )
+WRITE8_HANDLER( reikaids_videoram_w )
 {
 	if (videoram[offset] != data)
 	{
@@ -614,7 +639,7 @@ WRITE_HANDLER( reikaids_videoram_w )
 	}
 }
 
-WRITE_HANDLER( pteacher_videoram_w )
+WRITE8_HANDLER( pteacher_videoram_w )
 {
 	if( videoram[offset] != data )
 	{
@@ -623,7 +648,7 @@ WRITE_HANDLER( pteacher_videoram_w )
 	}
 }
 
-WRITE_HANDLER( reikaids_gfx_bank_w )
+WRITE8_HANDLER( reikaids_gfx_bank_w )
 {
 
 /*logerror( "%04x: [setbank %02x]\n",activecpu_get_pc(),data);*/
@@ -637,7 +662,7 @@ WRITE_HANDLER( reikaids_gfx_bank_w )
 	reikaids_which ^= 1;
 }
 
-WRITE_HANDLER( pteacher_gfx_bank_w )
+WRITE8_HANDLER( pteacher_gfx_bank_w )
 {
 /*	log_cb(RETRO_LOG_DEBUG, LOGPRE  "%04x: gfxbank:=%02x\n", activecpu_get_pc(), data );*/
 	if (pteacher_gfx_bank != data)
@@ -647,7 +672,7 @@ WRITE_HANDLER( pteacher_gfx_bank_w )
 	}
 }
 
-WRITE_HANDLER( homedata_blitter_param_w )
+WRITE8_HANDLER( homedata_blitter_param_w )
 {
 /*logerror("%04x: blitter_param_w %02x\n",activecpu_get_pc(),data);*/
 	blitter_param[blitter_param_count] = data;
@@ -655,7 +680,7 @@ WRITE_HANDLER( homedata_blitter_param_w )
 	blitter_param_count&=3;
 }
 
-WRITE_HANDLER( mrokumei_blitter_bank_w )
+WRITE8_HANDLER( mrokumei_blitter_bank_w )
 {
 	/* --xxx--- layer 1 gfx bank
 	   -----x-- blitter ROM bank
@@ -668,7 +693,7 @@ WRITE_HANDLER( mrokumei_blitter_bank_w )
 	blitter_bank = data;
 }
 
-WRITE_HANDLER( reikaids_blitter_bank_w )
+WRITE8_HANDLER( reikaids_blitter_bank_w )
 {
 	/* xxx----- priority control
 	   ----x--- target page? what's this for?
@@ -677,7 +702,7 @@ WRITE_HANDLER( reikaids_blitter_bank_w )
 	blitter_bank = data;
 }
 
-WRITE_HANDLER( pteacher_blitter_bank_w )
+WRITE8_HANDLER( pteacher_blitter_bank_w )
 {
 	/* xxx----- blitter ROM bank
 	   -----x-- pixel clock (normal/slow)
@@ -691,7 +716,7 @@ WRITE_HANDLER( pteacher_blitter_bank_w )
 	blitter_bank = data;
 }
 
-WRITE_HANDLER( mrokumei_blitter_start_w )
+WRITE8_HANDLER( mrokumei_blitter_start_w )
 {
 	if (data & 0x80) mrokumei_handleblit(((blitter_bank & 0x04) >> 2) * 0x10000);
 
@@ -699,12 +724,12 @@ WRITE_HANDLER( mrokumei_blitter_start_w )
 	   optional service mode ROM (not available in current dump) */
 }
 
-WRITE_HANDLER( reikaids_blitter_start_w )
+WRITE8_HANDLER( reikaids_blitter_start_w )
 {
 	reikaids_handleblit((blitter_bank & 3) * 0x10000);
 }
 
-WRITE_HANDLER( pteacher_blitter_start_w )
+WRITE8_HANDLER( pteacher_blitter_start_w )
 {
 	pteacher_handleblit((blitter_bank >> 5) * 0x10000 & (memory_region_length(REGION_USER1) - 1));
 }

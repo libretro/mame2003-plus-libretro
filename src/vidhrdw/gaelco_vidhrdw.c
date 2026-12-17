@@ -92,6 +92,8 @@ WRITE16_HANDLER( gaelco_vram_w )
 
 ***************************************************************************/
 
+void gaelco_driver_register_state(void);
+
 VIDEO_START( bigkarnk )
 {
 	int i;
@@ -112,6 +114,7 @@ VIDEO_START( bigkarnk )
 		}
 	}
 
+	gaelco_driver_register_state();
 	return 0;
 }
 
@@ -135,6 +138,7 @@ VIDEO_START( maniacsq )
 		}
 	}
 
+	gaelco_driver_register_state();
 	return 0;
 }
 

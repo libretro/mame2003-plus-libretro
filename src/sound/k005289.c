@@ -26,6 +26,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 
 #define FREQBASEBITS	16
 
@@ -53,6 +54,18 @@ static int k005289_A_frequency,k005289_B_frequency;
 static int k005289_A_volume,k005289_B_volume;
 static int k005289_A_waveform,k005289_B_waveform;
 static int k005289_A_latch,k005289_B_latch;
+
+static int k005289_wave_A, k005289_wave_B;
+static void k005289_presave(void)
+{
+	k005289_wave_A = channel_list[0].wave - sound_prom;
+	k005289_wave_B = channel_list[1].wave - sound_prom;
+}
+static void k005289_postload(void)
+{
+	channel_list[0].wave = &sound_prom[k005289_wave_A];
+	channel_list[1].wave = &sound_prom[k005289_wave_B];
+}
 
 /* build a table to divide by the number of voices */
 static int make_mixer_table(int voices)
@@ -178,6 +191,25 @@ int K005289_sh_start(const struct MachineSound *msound)
 	voice[1].wave = &sound_prom[0x100];
 	voice[1].counter = 0;
 
+	state_save_register_int("k005289", 0, "A_frequency", &k005289_A_frequency);
+	state_save_register_int("k005289", 0, "B_frequency", &k005289_B_frequency);
+	state_save_register_int("k005289", 0, "A_volume", &k005289_A_volume);
+	state_save_register_int("k005289", 0, "B_volume", &k005289_B_volume);
+	state_save_register_int("k005289", 0, "A_waveform", &k005289_A_waveform);
+	state_save_register_int("k005289", 0, "B_waveform", &k005289_B_waveform);
+	state_save_register_int("k005289", 0, "A_latch", &k005289_A_latch);
+	state_save_register_int("k005289", 0, "B_latch", &k005289_B_latch);
+	state_save_register_int("k005289", 0, "A_counter", &voice[0].counter);
+	state_save_register_int("k005289", 0, "B_counter", &voice[1].counter);
+	state_save_register_int("k005289", 0, "A_voice_frequency", &voice[0].frequency);
+	state_save_register_int("k005289", 0, "B_voice_frequency", &voice[1].frequency);
+	state_save_register_int("k005289", 0, "A_voice_volume", &voice[0].volume);
+	state_save_register_int("k005289", 0, "B_voice_volume", &voice[1].volume);
+	state_save_register_int("k005289", 0, "A_wave", &k005289_wave_A);
+	state_save_register_int("k005289", 0, "B_wave", &k005289_wave_B);
+	state_save_register_func_presave(k005289_presave);
+	state_save_register_func_postload(k005289_postload);
+
 	return 0;
 }
 
@@ -204,37 +236,37 @@ static void k005289_recompute(void)
 	voice[1].wave = &sound_prom[32 * k005289_B_waveform + 0x100];
 }
 
-WRITE_HANDLER( k005289_control_A_w )
+WRITE8_HANDLER( k005289_control_A_w )
 {
 	k005289_A_volume=data&0xf;
 	k005289_A_waveform=data>>5;
 	k005289_recompute();
 }
 
-WRITE_HANDLER( k005289_control_B_w )
+WRITE8_HANDLER( k005289_control_B_w )
 {
 	k005289_B_volume=data&0xf;
 	k005289_B_waveform=data>>5;
 	k005289_recompute();
 }
 
-WRITE_HANDLER( k005289_pitch_A_w )
+WRITE8_HANDLER( k005289_pitch_A_w )
 {
 	k005289_A_latch = 0x1000 - offset;
 }
 
-WRITE_HANDLER( k005289_pitch_B_w )
+WRITE8_HANDLER( k005289_pitch_B_w )
 {
 	k005289_B_latch = 0x1000 - offset;
 }
 
-WRITE_HANDLER( k005289_keylatch_A_w )
+WRITE8_HANDLER( k005289_keylatch_A_w )
 {
 	k005289_A_frequency = k005289_A_latch;
 	k005289_recompute();
 }
 
-WRITE_HANDLER( k005289_keylatch_B_w )
+WRITE8_HANDLER( k005289_keylatch_B_w )
 {
 	k005289_B_frequency = k005289_B_latch;
 	k005289_recompute();

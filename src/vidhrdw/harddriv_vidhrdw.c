@@ -4,6 +4,8 @@
 
 ****************************************************************************/
 
+#include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "cpu/tms34010/tms34010.h"
 #include "cpu/tms34010/34010ops.h"
@@ -70,6 +72,18 @@ static UINT8 gfx_palettebank;
  *
  *************************************/
 
+static INT32 gsp_shiftreg_offset;
+
+static void harddriv_video_presave(void)
+{
+	gsp_shiftreg_offset = gsp_shiftreg_source ? (INT32)(gsp_shiftreg_source - hdgsp_vram) : -1;
+}
+
+static void harddriv_video_postload(void)
+{
+	gsp_shiftreg_source = (gsp_shiftreg_offset >= 0) ? &hdgsp_vram[gsp_shiftreg_offset] : NULL;
+}
+
 VIDEO_START( harddriv )
 {
 	UINT32 *destmask, mask;
@@ -82,6 +96,16 @@ VIDEO_START( harddriv )
 	gfx_offsetscan = 0;
 	gfx_finescroll = 0;
 	gfx_palettebank = 0;
+
+	state_save_register_UINT8("harddriv_vid", 0, "shiftreg_enable", &shiftreg_enable, 1);
+	state_save_register_UINT32("harddriv_vid", 0, "gfx_offset", &gfx_offset, 1);
+	state_save_register_UINT32("harddriv_vid", 0, "gfx_rowbytes", &gfx_rowbytes, 1);
+	state_save_register_int("harddriv_vid", 0, "gfx_offsetscan", &gfx_offsetscan);
+	state_save_register_INT8("harddriv_vid", 0, "gfx_finescroll", &gfx_finescroll, 1);
+	state_save_register_UINT8("harddriv_vid", 0, "gfx_palettebank", &gfx_palettebank, 1);
+	state_save_register_INT32("harddriv_vid", 0, "gsp_shiftreg_offset", &gsp_shiftreg_offset, 1);
+	state_save_register_func_presave(harddriv_video_presave);
+	state_save_register_func_postload(harddriv_video_postload);
 
 	/* allocate the mask table */
 	mask_table = auto_malloc(sizeof(UINT32) * 4 * 65536);
@@ -397,7 +421,7 @@ WRITE16_HANDLER( hdgsp_vram_2bpp_w )
  *
  *************************************/
 
-static INLINE void gsp_palette_change(int offset)
+INLINE void gsp_palette_change(int offset)
 {
 	int red = (hdgsp_paletteram_lo[offset] >> 8) & 0xff;
 	int green = hdgsp_paletteram_lo[offset] & 0xff;

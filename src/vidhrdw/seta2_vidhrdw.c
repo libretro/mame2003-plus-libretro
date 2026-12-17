@@ -71,6 +71,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "seta.h"
 
@@ -355,6 +356,8 @@ static void seta2_draw_sprites(struct mame_bitmap *bitmap,const struct rectangle
 
 ***************************************************************************/
 
+void seta2_driver_register_state(void);
+
 VIDEO_START( seta2 )
 {
 	Machine->gfx[2]->color_granularity = 16;
@@ -365,6 +368,9 @@ VIDEO_START( seta2 )
 	buffered_spriteram16 = auto_malloc(spriteram_size);
 
 	yoffset = 0;
+
+	state_save_register_UINT16("seta2_vid", 0, "buffered_spriteram", buffered_spriteram16, spriteram_size / 2);
+	seta2_driver_register_state();
 	return 0;
 }
 

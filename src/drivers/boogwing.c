@@ -278,71 +278,45 @@ static WRITE16_HANDLER( boogwing_buffer_spriteram16_2_w )
 	memcpy (boogwing_buffered_spriteram16_2, boogwing_spriteram16_2, 0x800);
 }
 
-static MEMORY_READ16_START( boogwing_readmem )
-    { 0x000000, 0x1fffff, MRA16_ROM },
-	{ 0x200000, 0x20ffff, MRA16_RAM },
-	{ 0x242000, 0x2427ff, MRA16_RAM },
-	{ 0x246000, 0x2467ff, MRA16_RAM },
-	{ 0x24e6c0, 0x24e6c1, input_port_1_word_r },
-	{ 0x24e138, 0x24e139, input_port_0_word_r },
-	{ 0x24e344, 0x24e345, input_port_2_word_r },
-	{ 0x24e000, 0x24e7ff, MRA16_RAM },
-	{ 0x264000, 0x265fff, MRA16_RAM },
-	{ 0x266000, 0x267fff, MRA16_RAM },
-	{ 0x268000, 0x268fff, MRA16_RAM },
-	{ 0x26a000, 0x26afff, MRA16_RAM },
-	{ 0x274000, 0x275fff, MRA16_RAM },
-	{ 0x276000, 0x277fff, MRA16_RAM },
-	{ 0x278000, 0x278fff, MRA16_RAM },
-	{ 0x27a000, 0x27afff, MRA16_RAM },
-	{ 0x284000, 0x285fff, MRA16_RAM },
-	{ 0x3c0000, 0x3c004f, MRA16_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( boogwing_map, ADDRESS_SPACE_PROGRAM, 16 )
+    AM_RANGE(0x000000, 0x1fffff) AM_READ(MRA16_ROM)
+    AM_RANGE(0x000000, 0x0fffff) AM_WRITE(MWA16_ROM)
+    AM_RANGE(0x200000, 0x20ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x220000, 0x220001) AM_WRITE(deco16_priority_w)
+	AM_RANGE(0x240000, 0x240001) AM_WRITE(boogwing_buffer_spriteram16_w)
+    AM_RANGE(0x242000, 0x2427ff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&boogwing_spriteram16)
+	AM_RANGE(0x244000, 0x244001) AM_WRITE(boogwing_buffer_spriteram16_2_w)
+    AM_RANGE(0x246000, 0x2467ff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&boogwing_spriteram16_2)
+	AM_RANGE(0x24e6c0, 0x24e6c1) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x24e138, 0x24e139) AM_READ(input_port_0_word_r)
+	AM_RANGE(0x24e344, 0x24e345) AM_READ(input_port_2_word_r)
+    AM_RANGE(0x24e000, 0x24e7ff) AM_READWRITE(MRA16_RAM, deco16_104_prot_w) AM_BASE(&deco16_prot_ram)
+	AM_RANGE(0x260000, 0x26000f) AM_WRITE(MWA16_RAM) AM_BASE(&deco16_pf12_control)
+    AM_RANGE(0x264000, 0x265fff) AM_READWRITE(MRA16_RAM, deco16_pf1_data_w) AM_BASE(&deco16_pf1_data)
+    AM_RANGE(0x266000, 0x267fff) AM_READWRITE(MRA16_RAM, deco16_pf2_data_w) AM_BASE(&deco16_pf2_data)
+    AM_RANGE(0x268000, 0x268fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&deco16_pf1_rowscroll)
+    AM_RANGE(0x26a000, 0x26afff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&deco16_pf2_rowscroll)
+	AM_RANGE(0x270000, 0x27000f) AM_WRITE(MWA16_RAM) AM_BASE(&deco16_pf34_control)
+    AM_RANGE(0x274000, 0x275fff) AM_READWRITE(MRA16_RAM, deco16_pf3_data_w) AM_BASE(&deco16_pf3_data)
+    AM_RANGE(0x276000, 0x277fff) AM_READWRITE(MRA16_RAM, deco16_pf4_data_w) AM_BASE(&deco16_pf4_data)
+    AM_RANGE(0x278000, 0x278fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&deco16_pf3_rowscroll)
+    AM_RANGE(0x27a000, 0x27afff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&deco16_pf4_rowscroll)
+	AM_RANGE(0x282008, 0x282009) AM_WRITE(deco16_palette_dma_w)
+    AM_RANGE(0x284000, 0x285fff) AM_READWRITE(MRA16_RAM, deco16_buffered_palette_w) AM_BASE(&paletteram16)
+    AM_RANGE(0x3c0000, 0x3c004f) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE16_START( boogwing_writemem )
-    { 0x000000, 0x0fffff, MWA16_ROM },
-	{ 0x200000, 0x20ffff, MWA16_RAM },
-	{ 0x220000, 0x220001, deco16_priority_w },
-	{ 0x240000, 0x240001, boogwing_buffer_spriteram16_w },
-	{ 0x242000, 0x2427ff, MWA16_RAM, &boogwing_spriteram16 },
-	{ 0x244000, 0x244001, boogwing_buffer_spriteram16_2_w },
-	{ 0x246000, 0x2467ff, MWA16_RAM, &boogwing_spriteram16_2 },
-	{ 0x24e000, 0x24e7ff, deco16_104_prot_w, &deco16_prot_ram },
-	{ 0x260000, 0x26000f, MWA16_RAM, &deco16_pf12_control },
-	{ 0x264000, 0x265fff, deco16_pf1_data_w, &deco16_pf1_data },
-	{ 0x266000, 0x267fff, deco16_pf2_data_w, &deco16_pf2_data },
-	{ 0x268000, 0x268fff, MWA16_RAM, &deco16_pf1_rowscroll },
-	{ 0x26a000, 0x26afff, MWA16_RAM, &deco16_pf2_rowscroll },
-	{ 0x270000, 0x27000f, MWA16_RAM, &deco16_pf34_control },
-	{ 0x274000, 0x275fff, deco16_pf3_data_w, &deco16_pf3_data },
-	{ 0x276000, 0x277fff, deco16_pf4_data_w, &deco16_pf4_data },
-	{ 0x278000, 0x278fff, MWA16_RAM, &deco16_pf3_rowscroll },
-	{ 0x27a000, 0x27afff, MWA16_RAM, &deco16_pf4_rowscroll },
-	{ 0x282008, 0x282009, deco16_palette_dma_w },
-	{ 0x284000, 0x285fff, deco16_buffered_palette_w, &paletteram16 },
-	{ 0x3c0000, 0x3c004f, MWA16_RAM },
-MEMORY_END
-
-static MEMORY_READ_START( sound_readmem )
-    { 0x000000, 0x00ffff, MRA_ROM },
-	{ 0x100000, 0x100001, MRA_NOP },
-	{ 0x110000, 0x110001, YM2151_status_port_0_r },
-	{ 0x120000, 0x120001, OKIM6295_status_0_r },
-	{ 0x130000, 0x130001, OKIM6295_status_1_r },
-	{ 0x140000, 0x140001, soundlatch_r },
-	{ 0x1f0000, 0x1f1fff, MRA_BANK8 },
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-    { 0x000000, 0x00ffff, MWA_ROM },
-	{ 0x100000, 0x100001, MWA_NOP },
-	{ 0x110000, 0x110001, YM2151_word_0_w },
-	{ 0x120000, 0x120001, OKIM6295_data_0_w },
-	{ 0x130000, 0x130001, OKIM6295_data_1_w },
-	{ 0x1f0000, 0x1f1fff, MWA_BANK8 },
-	{ 0x1fec00, 0x1fec01, H6280_timer_w },
-	{ 0x1ff402, 0x1ff403, H6280_irq_status_w },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+    AM_RANGE(0x000000, 0x00ffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+    AM_RANGE(0x100000, 0x100001) AM_NOP
+    AM_RANGE(0x110000, 0x110001) AM_READWRITE(YM2151_status_port_0_r, YM2151_word_0_w)
+    AM_RANGE(0x120000, 0x120001) AM_READWRITE(OKIM6295_status_0_r, OKIM6295_data_0_w)
+    AM_RANGE(0x130000, 0x130001) AM_READWRITE(OKIM6295_status_1_r, OKIM6295_data_1_w)
+	AM_RANGE(0x140000, 0x140001) AM_READ(soundlatch_r)
+    AM_RANGE(0x1f0000, 0x1f1fff) AM_READWRITE(MRA8_BANK8, MWA8_BANK8)
+	AM_RANGE(0x1fec00, 0x1fec01) AM_WRITE(H6280_timer_w)
+	AM_RANGE(0x1ff402, 0x1ff403) AM_WRITE(H6280_irq_status_w)
+ADDRESS_MAP_END
 
 /**********************************************************************************/
 
@@ -482,10 +456,10 @@ static struct GfxDecodeInfo gfxdecodeinfo[] =
 
 static void sound_irq(int state)
 {
-	cpu_set_irq_line(1,1,state); /* IRQ 2 */
+	cpunum_set_input_line(1,1,state); /* IRQ 2 */
 }
 
-static WRITE_HANDLER( sound_bankswitch_w )
+static WRITE8_HANDLER( sound_bankswitch_w )
 {
 	OKIM6295_set_bank_base(0, ((data & 1)>>0) * 0x40000);
 	OKIM6295_set_bank_base(1, ((data & 2)>>1) * 0x40000);
@@ -514,12 +488,12 @@ static MACHINE_DRIVER_START( boogwing )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 14000000)
-	MDRV_CPU_MEMORY(boogwing_readmem,boogwing_writemem)
+	MDRV_CPU_PROGRAM_MAP(boogwing_map, 0)
 	MDRV_CPU_VBLANK_INT(irq6_line_hold,1)
 
 	MDRV_CPU_ADD(H6280,32220000/8)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(58)
 	MDRV_VBLANK_DURATION(TIME_IN_USEC(2500))

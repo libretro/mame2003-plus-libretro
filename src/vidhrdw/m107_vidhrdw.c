@@ -35,6 +35,7 @@
 *****************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 static struct tilemap *pf4_layer,*pf3_layer,*pf2_layer,*pf1_layer;
@@ -121,12 +122,12 @@ static void get_pf4_tile_info(int tile_index)
 
 /*****************************************************************************/
 
-READ_HANDLER( m107_vram_r )
+READ8_HANDLER( m107_vram_r )
 {
 	return m107_vram_data[offset];
 }
 
-WRITE_HANDLER( m107_vram_w )
+WRITE8_HANDLER( m107_vram_w )
 {
 	int a;
 
@@ -151,10 +152,10 @@ WRITE_HANDLER( m107_vram_w )
 
 /*****************************************************************************/
 
-WRITE_HANDLER( m107_control_w )
-{
-	static int last_pf1,last_pf2,last_pf3,last_pf4;
+static int last_pf1,last_pf2,last_pf3,last_pf4;
 
+WRITE8_HANDLER( m107_control_w )
+{
 	m107_control[offset]=data;
 
 	switch (offset) {
@@ -212,6 +213,18 @@ WRITE_HANDLER( m107_control_w )
 	}
 }
 
+static void m107_video_postload(void)
+{
+	int i;
+	last_pf1 = last_pf2 = last_pf3 = last_pf4 = -1;
+	for (i = 0x10; i <= 0x17; i++)
+		m107_control_w(i, m107_control[i]);
+	tilemap_mark_all_tiles_dirty(pf1_layer);
+	tilemap_mark_all_tiles_dirty(pf2_layer);
+	tilemap_mark_all_tiles_dirty(pf3_layer);
+	tilemap_mark_all_tiles_dirty(pf4_layer);
+}
+
 /*****************************************************************************/
 
 VIDEO_START( m107 )
@@ -262,6 +275,11 @@ VIDEO_START( m107 )
 
 	m107_sprite_list=0;
 
+	state_save_register_INT32("m107_vid", 0, "control", (INT32 *)m107_control, 0x20);
+	state_save_register_UINT8("m107_vid", 0, "spriteram", m107_spriteram, 0x1000);
+	state_save_register_int("m107_vid", 0, "raster_irq_position", &m107_raster_irq_position);
+	state_save_register_int("m107_vid", 0, "sprite_list", &m107_sprite_list);
+	state_save_register_func_postload(m107_video_postload);
 	return 0;
 }
 
@@ -457,7 +475,7 @@ void m107_vh_raster_partial_refresh(struct mame_bitmap *bitmap,int start_line,in
 
 /*****************************************************************************/
 
-WRITE_HANDLER( m107_spritebuffer_w )
+WRITE8_HANDLER( m107_spritebuffer_w )
 {
 	if (offset==0) {
 /*		log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: buffered spriteram\n",activecpu_get_pc());*/

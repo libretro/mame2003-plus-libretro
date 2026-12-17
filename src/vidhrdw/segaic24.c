@@ -370,7 +370,7 @@ static void sys24_tile_draw_rect(struct mame_bitmap *bm, struct mame_bitmap *tm,
 
 /* eight bytes of the transparency bitmap at once: nonzero when one of them is
    the byte repeated in every lane of 'pat' (the usual zero byte test) */
-static INLINE int sys24_trans8_has(const UINT8 *p, UINT64 pat)
+INLINE int sys24_trans8_has(const UINT8 *p, UINT64 pat)
 {
 	const UINT64 ones = ((UINT64)0x01010101 << 32) | 0x01010101;
 	UINT64 w;
@@ -380,7 +380,7 @@ static INLINE int sys24_trans8_has(const UINT8 *p, UINT64 pat)
 }
 
 /* eight bytes of the transparency bitmap all the byte of 'pat' */
-static INLINE int sys24_trans8_all(const UINT8 *p, UINT64 pat)
+INLINE int sys24_trans8_all(const UINT8 *p, UINT64 pat)
 {
 	UINT64 w;
 	memcpy(&w, p, 8);

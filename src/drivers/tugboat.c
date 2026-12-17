@@ -57,13 +57,13 @@ PALETTE_INIT( tugboat )
 
 /* see crtc6845.c. That file is only a placeholder, I process the writes here
    because I need the start_addr register to handle scrolling */
-static WRITE_HANDLER( tugboat_hd46505_0_w )
+static WRITE8_HANDLER( tugboat_hd46505_0_w )
 {
 	static int reg;
 	if (offset == 0) reg = data & 0x0f;
 	else if (reg < 18) hd46505_0_reg[reg] = data;
 }
-static WRITE_HANDLER( tugboat_hd46505_1_w )
+static WRITE8_HANDLER( tugboat_hd46505_1_w )
 {
 	static int reg;
 	if (offset == 0) reg = data & 0x0f;
@@ -72,7 +72,7 @@ static WRITE_HANDLER( tugboat_hd46505_1_w )
 
 
 
-static WRITE_HANDLER( tugboat_score_w )
+static WRITE8_HANDLER( tugboat_score_w )
 {
 	tugboat_ram[0x291d + 32*offset] = data ^ 0x0f;	/* ???? */
 }
@@ -127,7 +127,7 @@ VIDEO_UPDATE( tugboat )
 
 static int ctrl;
 
-static READ_HANDLER( tugboat_input_r )
+static READ8_HANDLER( tugboat_input_r )
 {
 	if (~ctrl & 0x80)
 		return readinputport(0);
@@ -141,12 +141,12 @@ static READ_HANDLER( tugboat_input_r )
 		return readinputport(4);
 }
 
-static READ_HANDLER( tugboat_ctrl_r )
+static READ8_HANDLER( tugboat_ctrl_r )
 {
 	return ctrl;
 }
 
-static WRITE_HANDLER( tugboat_ctrl_w )
+static WRITE8_HANDLER( tugboat_ctrl_w )
 {
 	ctrl = data;
 }
@@ -167,7 +167,7 @@ static struct pia6821_interface pia1_intf =
 
 static void interrupt_gen(int scanline)
 {
-	cpu_set_irq_line(0, 0, HOLD_LINE);
+	cpunum_set_input_line(0, 0, HOLD_LINE);
 	timer_set(cpu_getscanlinetime(1), 0, interrupt_gen);
 }
 
@@ -181,27 +181,19 @@ MACHINE_INIT( tugboat )
 }
 
 
-static MEMORY_READ_START( tugboat_readmem )
-	{ 0x0000, 0x01ff, MRA_RAM },
-	{ 0x11e4, 0x11e7, pia_0_r },
-	{ 0x11e8, 0x11eb, pia_1_r },
-	{ 0x2000, 0x2fff, MRA_RAM },
-	{ 0x5000, 0x7fff, MRA_ROM },
-	{ 0xfff0, 0xffff, MRA_ROM },	/* vectors */
-MEMORY_END
-
-static MEMORY_WRITE_START( tugboat_writemem )
-	{ 0x0000, 0x01ff, MWA_RAM, &tugboat_ram },
-	{ 0x1060, 0x1060, AY8910_control_port_0_w },
-	{ 0x1061, 0x1061, AY8910_write_port_0_w },
-	{ 0x10a0, 0x10a1, tugboat_hd46505_0_w },	/* scrolling is performed changing the start_addr register (0C/0D)*/
-	{ 0x10c0, 0x10c1, tugboat_hd46505_1_w },
-	{ 0x11e4, 0x11e7, pia_0_w },
-	{ 0x11e8, 0x11eb, pia_1_w },
-	{ 0x18e0, 0x18ef, tugboat_score_w },
-	{ 0x2000, 0x2fff, MWA_RAM },	/* tilemap RAM */
-    { 0x5000, 0x7fff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( tugboat_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x01ff) AM_RAM AM_BASE(&tugboat_ram)
+	AM_RANGE(0x1060, 0x1060) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x1061, 0x1061) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x10a0, 0x10a1) AM_WRITE(tugboat_hd46505_0_w)	/* scrolling is performed changing the start_addr register (0C/0D)*/
+	AM_RANGE(0x10c0, 0x10c1) AM_WRITE(tugboat_hd46505_1_w)
+	AM_RANGE(0x11e4, 0x11e7) AM_READWRITE(pia_0_r, pia_0_w)
+	AM_RANGE(0x11e8, 0x11eb) AM_READWRITE(pia_1_r, pia_1_w)
+	AM_RANGE(0x18e0, 0x18ef) AM_WRITE(tugboat_score_w)
+	AM_RANGE(0x2000, 0x2fff) AM_RAM	/* tilemap RAM */
+	AM_RANGE(0x5000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xfff0, 0xffff) AM_READ(MRA8_ROM)	/* vectors */
+ADDRESS_MAP_END
 
 
 
@@ -315,7 +307,7 @@ static struct AY8910interface ay8910_interface =
 
 static MACHINE_DRIVER_START( tugboat )
 	MDRV_CPU_ADD_TAG("main", M6502, 2000000)	/* 2 MHz ???? */
-	MDRV_CPU_MEMORY(tugboat_readmem,tugboat_writemem)
+	MDRV_CPU_PROGRAM_MAP(tugboat_map, 0)
 	MDRV_CPU_VBLANK_INT(nmi_line_pulse,1)
 
 	MDRV_FRAMES_PER_SECOND(60)

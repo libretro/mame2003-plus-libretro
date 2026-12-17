@@ -285,7 +285,7 @@ static WRITE32_HANDLER( color_ram_w )
 
 void undrfire_interrupt5(int x)
 {
-	cpu_set_irq_line(0,5,HOLD_LINE);
+	cpunum_set_input_line(0,5,HOLD_LINE);
 }
 
 
@@ -515,7 +515,7 @@ static WRITE32_HANDLER( cbombers_cpua_ctrl_w )
     ........ .x......   Vibration
 */
 
-	cpu_set_reset_line(2,(data & 0x1000) ? CLEAR_LINE : ASSERT_LINE);
+	cpunum_set_input_line(2, INPUT_LINE_RESET, (data & 0x1000) ? CLEAR_LINE : ASSERT_LINE);
 }
 
 static READ32_HANDLER( cbombers_adc_r )
@@ -549,117 +549,69 @@ static WRITE32_HANDLER( trampoline_32_8_w)
 			 MEMORY STRUCTURES
 ***********************************************************/
 
-static MEMORY_READ32_START( undrfire_readmem )
-	{ 0x000000, 0x1fffff, MRA32_ROM },
-	{ 0x200000, 0x21ffff, MRA32_RAM },	/* main CPUA ram */
-	{ 0x300000, 0x303fff, MRA32_RAM },	/* sprite ram */
-/*	{ 0x304000, 0x304003, MRA32_RAM },	*/ /* debugging*/
-/*	{ 0x304400, 0x304403, MRA32_RAM },	*/ /* debugging*/
-	{ 0x500000, 0x500007, undrfire_input_r },
-	{ 0x600000, 0x600007, unknown_hardware_r },	/* unknown byte reads at $156e */
-	{ 0x700000, 0x7007ff, MRA32_RAM },
-	{ 0x800000, 0x80ffff, TC0480SCP_long_r },	  /* tilemaps */
-	{ 0x830000, 0x83002f, TC0480SCP_ctrl_long_r },	/* debugging*/
-	{ 0x900000, 0x90ffff, TC0100SCN_long_r },	/* piv tilemaps */
-	{ 0x920000, 0x92000f, TC0100SCN_ctrl_long_r },
-	{ 0xa00000, 0xa0ffff, MRA32_RAM },	/* palette ram */
-	{ 0xb00000, 0xb003ff, MRA32_RAM },	/* ?? single bytes*/
-	{ 0xf00000, 0xf00007, undrfire_lightgun_r },	/* stick coords read at $11b2-bc */
-MEMORY_END
-
-static MEMORY_WRITE32_START( undrfire_writemem )
-	{ 0x000000, 0x1fffff, MWA32_ROM },
-	{ 0x200000, 0x21ffff, MWA32_RAM, &undrfire_ram },
-	{ 0x300000, 0x303fff, MWA32_RAM, &spriteram32, &spriteram_size },
+static ADDRESS_MAP_START( undrfire_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x000000, 0x1fffff) AM_READWRITE(MRA32_ROM, MWA32_ROM)
+	AM_RANGE(0x200000, 0x21ffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&undrfire_ram)	/* main CPUA ram */
+	AM_RANGE(0x300000, 0x303fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&spriteram32) AM_SIZE(&spriteram_size)	/* sprite ram */
 /*	{ 0x304000, 0x304003, MWA32_RAM },	*/ /* ??? doesn't change*/
 /*	{ 0x304400, 0x304403, MWA32_RAM },	*/ /* ??? doesn't change*/
-	{ 0x400000, 0x400003, motor_control_w },	/* gun vibration */
-	{ 0x500000, 0x500007, undrfire_input_w },	/* eerom etc. */
-	{ 0x600000, 0x600007, unknown_int_req_w },	/* int request for unknown hardware */
-	{ 0x700000, 0x7007ff, MWA32_RAM, &f3_shared_ram },
-	{ 0x800000, 0x80ffff, TC0480SCP_long_w },	  /* tilemaps */
-	{ 0x830000, 0x83002f, TC0480SCP_ctrl_long_w },
-	{ 0x900000, 0x90ffff, TC0100SCN_long_w },	/* piv tilemaps */
-	{ 0x920000, 0x92000f, TC0100SCN_ctrl_long_w },
-	{ 0xa00000, 0xa0ffff, color_ram_w, &paletteram32 },
-	{ 0xb00000, 0xb003ff, MWA32_RAM },	/* single bytes, blending ??*/
-	{ 0xd00000, 0xd00003, rotate_control_w },	/* perhaps port based rotate control? */
-MEMORY_END
+	AM_RANGE(0x400000, 0x400003) AM_WRITE(motor_control_w)	/* gun vibration */
+/*	{ 0x304000, 0x304003, MRA32_RAM },	*/ /* debugging*/
+/*	{ 0x304400, 0x304403, MRA32_RAM },	*/ /* debugging*/
+	AM_RANGE(0x500000, 0x500007) AM_READWRITE(undrfire_input_r, undrfire_input_w)	/* eerom etc. */
+	AM_RANGE(0x600000, 0x600007) AM_READWRITE(unknown_hardware_r, unknown_int_req_w)	/* unknown byte reads at $156e */ /* int request for unknown hardware */
+	AM_RANGE(0x700000, 0x7007ff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&f3_shared_ram)
+	AM_RANGE(0x800000, 0x80ffff) AM_READWRITE(TC0480SCP_long_r, TC0480SCP_long_w)	/* tilemaps */
+	AM_RANGE(0x830000, 0x83002f) AM_READWRITE(TC0480SCP_ctrl_long_r, TC0480SCP_ctrl_long_w)	/* debugging*/
+	AM_RANGE(0x900000, 0x90ffff) AM_READWRITE(TC0100SCN_long_r, TC0100SCN_long_w)	/* piv tilemaps */
+	AM_RANGE(0x920000, 0x92000f) AM_READWRITE(TC0100SCN_ctrl_long_r, TC0100SCN_ctrl_long_w)
+	AM_RANGE(0xa00000, 0xa0ffff) AM_READWRITE(MRA32_RAM, color_ram_w) AM_BASE(&paletteram32)	/* palette ram */
+	AM_RANGE(0xb00000, 0xb003ff) AM_READWRITE(MRA32_RAM, MWA32_RAM)	/* ?? single bytes*/ /* single bytes, blending ??*/
+	AM_RANGE(0xd00000, 0xd00003) AM_WRITE(rotate_control_w)	/* perhaps port based rotate control? */
+	AM_RANGE(0xf00000, 0xf00007) AM_READ(undrfire_lightgun_r)	/* stick coords read at $11b2-bc */
+ADDRESS_MAP_END
 
-static MEMORY_READ32_START( cbombers_readmem )
-	{ 0x000000, 0x1fffff, MRA32_ROM },
-	{ 0x200000, 0x21ffff, MRA32_RAM },
-	{ 0x300000, 0x303fff, MRA32_RAM },
-	{ 0x500000, 0x500007, undrfire_input_r },
-	{ 0x600000, 0x600007, cbombers_adc_r },
-	{ 0x700000, 0x7007ff, MRA32_RAM },
-	{ 0x800000, 0x80ffff, TC0480SCP_long_r },		/* tilemaps */
-	{ 0x830000, 0x83002f, TC0480SCP_ctrl_long_r },
-	{ 0x900000, 0x90ffff, TC0100SCN_long_r },		/* piv tilemaps */
-	{ 0x920000, 0x92000f, TC0100SCN_ctrl_long_r },
-	{ 0xa00000, 0xa0ffff, MRA32_RAM },	/* palette ram */
-	{ 0xb00000, 0xb0000f, MRA32_RAM }, /* priority read - unused */
-	{ 0xc00000, 0xc00007, MRA32_RAM }, /* LAN controller? */
-	{ 0xe00000, 0xe0ffff, MRA32_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( cbombers_map, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x000000, 0x1fffff) AM_READWRITE(MRA32_ROM, MWA32_ROM)
+	AM_RANGE(0x200000, 0x21ffff) AM_READWRITE(MRA32_RAM, MWA32_RAM)
+	AM_RANGE(0x300000, 0x303fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&spriteram32) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x400000, 0x400003) AM_WRITE(cbombers_cpua_ctrl_w)
+	AM_RANGE(0x500000, 0x500007) AM_READWRITE(undrfire_input_r, undrfire_input_w)
+	AM_RANGE(0x600000, 0x600007) AM_READWRITE(cbombers_adc_r, cbombers_adc_w)
+	AM_RANGE(0x700000, 0x7007ff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&f3_shared_ram)
+	AM_RANGE(0x800000, 0x80ffff) AM_READWRITE(TC0480SCP_long_r, TC0480SCP_long_w)	/* tilemaps */
+	AM_RANGE(0x830000, 0x83002f) AM_READWRITE(TC0480SCP_ctrl_long_r, TC0480SCP_ctrl_long_w)
+	AM_RANGE(0x900000, 0x90ffff) AM_READWRITE(TC0100SCN_long_r, TC0100SCN_long_w)	/* piv tilemaps */
+	AM_RANGE(0x920000, 0x92000f) AM_READWRITE(TC0100SCN_ctrl_long_r, TC0100SCN_ctrl_long_w)
+	AM_RANGE(0xa00000, 0xa0ffff) AM_READWRITE(MRA32_RAM, color_ram_w) AM_BASE(&paletteram32)	/* palette ram */
+	AM_RANGE(0xb00000, 0xb0000f) AM_READWRITE(MRA32_RAM, trampoline_32_8_w)	/* priority read - unused */ /* priority */
+	AM_RANGE(0xc00000, 0xc00007) AM_READWRITE(MRA32_RAM, MWA32_RAM)	/* LAN controller? */
+	AM_RANGE(0xd00000, 0xd00003) AM_WRITE(rotate_control_w)	/* perhaps port based rotate control? */
+	AM_RANGE(0xe00000, 0xe0ffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&shared_ram)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE32_START( cbombers_writemem )
-	{ 0x000000, 0x1fffff, MWA32_ROM },
-	{ 0x200000, 0x21ffff, MWA32_RAM },
-	{ 0x300000, 0x303fff, MWA32_RAM, &spriteram32, &spriteram_size },
-	{ 0x400000, 0x400003, cbombers_cpua_ctrl_w },
-	{ 0x500000, 0x500007, undrfire_input_w },
-	{ 0x600000, 0x600007, cbombers_adc_w },
-	{ 0x700000, 0x7007ff, MWA32_RAM, &f3_shared_ram },
-	{ 0x800000, 0x80ffff, TC0480SCP_long_w },		/* tilemaps */
-	{ 0x830000, 0x83002f, TC0480SCP_ctrl_long_w },
-	{ 0x900000, 0x90ffff, TC0100SCN_long_w },		/* piv tilemaps */
-	{ 0x920000, 0x92000f, TC0100SCN_ctrl_long_w },
-	{ 0xa00000, 0xa0ffff, color_ram_w, &paletteram32 },
-	{ 0xb00000, 0xb0000f, trampoline_32_8_w }, /* priority */
-	{ 0xc00000, 0xc00007, MWA32_RAM },/* LAN controller? */
-	{ 0xd00000, 0xd00003, rotate_control_w },	/* perhaps port based rotate control? */
-	{ 0xe00000, 0xe0ffff, MWA32_RAM, &shared_ram },
-MEMORY_END
-
-static MEMORY_READ16_START( cbombers_sub_readmem )
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x400000, 0x40ffff, MRA16_RAM	}, /* local ram */
+static ADDRESS_MAP_START( cbombers_sub_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x400000, 0x40ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)	/* local ram */
 /*	{ 0x600000, 0x60ffff, MRA16_RAM	},*/
-	{ 0x800000, 0x80ffff, shared_ram_r },
-MEMORY_END
-
-static MEMORY_WRITE16_START( cbombers_sub_writemem )
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x400000, 0x40ffff, MWA16_RAM	}, /* local ram */
 /*	{ 0x600000, 0x60ffff, TC0480SCP_word_w	}, Only written upon errors */
-	{ 0x800000, 0x80ffff, shared_ram_w },
-MEMORY_END
+	AM_RANGE(0x800000, 0x80ffff) AM_READWRITE(shared_ram_r, shared_ram_w)
+ADDRESS_MAP_END
 
 
 /******************************************************************************/
 
-static MEMORY_READ16_START( sound_readmem )
-	{ 0x000000, 0x03ffff, MRA16_RAM },
-	{ 0x140000, 0x140fff, f3_68000_share_r },
-	{ 0x200000, 0x20001f, ES5505_data_0_r },
-	{ 0x260000, 0x2601ff, es5510_dsp_r },
-	{ 0x280000, 0x28001f, f3_68681_r },
-	{ 0xc00000, 0xcfffff, MRA16_BANK1 },
-	{ 0xff8000, 0xffffff, MRA16_RAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( sound_writemem )
-	{ 0x000000, 0x03ffff, MWA16_RAM },
-	{ 0x140000, 0x140fff, f3_68000_share_w },
-	{ 0x200000, 0x20001f, ES5505_data_0_w },
-	{ 0x260000, 0x2601ff, es5510_dsp_w },
-	{ 0x280000, 0x28001f, f3_68681_w },
-	{ 0x300000, 0x30003f, f3_es5505_bank_w },
-	{ 0x340000, 0x340003, f3_volume_w }, /* 8 channel volume control */
-	{ 0xc00000, 0xcfffff, MWA16_ROM },
-	{ 0xff8000, 0xffffff, MWA16_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x140000, 0x140fff) AM_READWRITE(f3_68000_share_r, f3_68000_share_w)
+	AM_RANGE(0x200000, 0x20001f) AM_READWRITE(ES5505_data_0_r, ES5505_data_0_w)
+	AM_RANGE(0x260000, 0x2601ff) AM_READWRITE(es5510_dsp_r, es5510_dsp_w)
+	AM_RANGE(0x280000, 0x28001f) AM_READWRITE(f3_68681_r, f3_68681_w)
+	AM_RANGE(0x300000, 0x30003f) AM_WRITE(f3_es5505_bank_w)
+	AM_RANGE(0x340000, 0x340003) AM_WRITE(f3_volume_w) /* 8 channel volume control */
+	AM_RANGE(0xc00000, 0xcfffff) AM_READWRITE(MRA16_BANK1, MWA16_ROM)
+	AM_RANGE(0xff8000, 0xffffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+ADDRESS_MAP_END
 
 
 /***********************************************************
@@ -845,7 +797,7 @@ static MACHINE_INIT( undrfire )
 {
 	/* Sound cpu program loads to 0xc00000 so we use a bank */
 	data16_t *RAM = (data16_t *)memory_region(REGION_CPU2);
-	cpu_setbank(1,&RAM[0x80000]);
+	memory_set_bankptr(1,&RAM[0x80000]);
 
 	RAM[0]=RAM[0x80000]; /* Stack and Reset vectors */
 	RAM[1]=RAM[0x80001];
@@ -863,7 +815,7 @@ static MACHINE_INIT( cbombers )
 {
 	/* Sound cpu program loads to 0xc00000 so we use a bank */
 	data16_t *RAM = (data16_t *)memory_region(REGION_CPU2);
-	cpu_setbank(1,&RAM[0x80000]);
+	memory_set_bankptr(1,&RAM[0x80000]);
 
 	RAM[0]=RAM[0x80000]; /* Stack and Reset vectors */
 	RAM[1]=RAM[0x80001];
@@ -889,19 +841,19 @@ static struct ES5505interface es5505_interface =
 static INTERRUPT_GEN( undrfire_interrupt )
 {
 	frame_counter^=1;
-	cpu_set_irq_line(0, 4, HOLD_LINE);
+	cpunum_set_input_line(0, 4, HOLD_LINE);
 }
 
 static MACHINE_DRIVER_START( undrfire )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68EC020, 16000000)	/* 16 MHz */
-	MDRV_CPU_MEMORY(undrfire_readmem,undrfire_writemem)
+	MDRV_CPU_PROGRAM_MAP(undrfire_map, 0)
 	MDRV_CPU_VBLANK_INT(undrfire_interrupt,1)
 
 	MDRV_CPU_ADD(M68000, 16000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -929,15 +881,15 @@ static MACHINE_DRIVER_START( cbombers )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68EC020, 16000000)	/* 16 MHz */
-	MDRV_CPU_MEMORY(cbombers_readmem, cbombers_writemem)
+	MDRV_CPU_PROGRAM_MAP(cbombers_map, 0)
 	MDRV_CPU_VBLANK_INT(irq4_line_hold,1)
 
 	MDRV_CPU_ADD(M68000, 16000000)  /* 16 MHz */
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 
 	MDRV_CPU_ADD(M68000, 16000000)	/* 16 MHz */
-	MDRV_CPU_MEMORY(cbombers_sub_readmem, cbombers_sub_writemem)
+	MDRV_CPU_PROGRAM_MAP(cbombers_sub_map, 0)
 	MDRV_CPU_VBLANK_INT(irq4_line_hold,1)
 
 	MDRV_INTERLEAVE(5)	/* CPU slices - Need to interleave Cpu's 1 & 3 */
@@ -1297,7 +1249,7 @@ DRIVER_INIT( undrfire )
 	int data;
 
 	/* Speedup handlers */
-	install_mem_read32_handler(0, 0x2004f8, 0x2004fb, main_cycle_r);
+	memory_install_read32_handler(0, ADDRESS_SPACE_PROGRAM, 0x2004f8, 0x2004fb, 0, 0, main_cycle_r);
 
 	/* make piv tile GFX format suitable for gfxdecode */
 	offset = size/2;

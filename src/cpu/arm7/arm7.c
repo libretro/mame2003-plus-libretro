@@ -26,7 +26,7 @@
 
  mame2003-plus: modified. The core files (arm7core.c/h, arm7exec.c) are
  those of MAME 0.139, with the memory accesses going through this
- version's 32-bit little endian memory system (cpu_readmem32ledw...) and
+ version's 32-bit little endian memory system (program_read_byte_32le...) and
  the state in one static structure; this file is the cpu interface of
  this version. ARMv4T (ARM7TDMI): no MMU, no coprocessors.
 
@@ -60,11 +60,11 @@ int arm7_ICount;
 /* the core's inline functions are local to this file */
 #undef INLINE
 #if defined( _MSC_VER )
-#define INLINE static __inline
+#define INLINE __inline
 #elif defined( __GNUC__ )
-#define INLINE static __inline__
+#define INLINE __inline__
 #else
-#define INLINE static
+#define INLINE
 #endif
 
 /* ARMv5 helpers the core refers to (CLZ, QADD...): not reached on the ARMv4T */
@@ -104,7 +104,7 @@ INLINE UINT32 arm7_tlb_translate(arm_state *cpustate, UINT32 vaddr)
 
 #include "arm7core.c"
 
-void arm7_init(void)
+static void arm7_init(void)
 {
 	arm_state *cpustate = &arm7_state;
 
@@ -114,97 +114,136 @@ void arm7_init(void)
 	arm7_core_init(cpustate, "arm7", cpu_getactivecpu());
 }
 
-void arm7_reset(void *param)
+static void arm7_reset(void *param)
 {
 	arm7_core_reset(&arm7_state);
 }
 
-void arm7_exit(void)
+static void arm7_exit(void)
 {
 }
 
-int arm7_execute(int cycles)
+static int arm7_execute(int cycles)
 {
 	arm7_ICount = cycles;
 #include "arm7exec.c"
 	return cycles - arm7_ICount;
 }
 
-unsigned arm7_get_context(void *dst)
+static void arm7_get_context(void *dst)
 {
 	if (dst)
 		memcpy(dst, &arm7_state, sizeof(arm7_state));
-	return sizeof(arm7_state);
 }
 
-void arm7_set_context(void *src)
+static void arm7_set_context(void *src)
 {
 	if (src)
 		memcpy(&arm7_state, src, sizeof(arm7_state));
 }
 
-unsigned arm7_get_reg(int regnum)
-{
-	arm_state *cpustate = &arm7_state;
-
-	switch (regnum)
-	{
-		case REG_PC:
-		case ARM7_PC:			return R15;
-		case REG_SP:			return GetRegister(cpustate, 13);
-		case REG_PREVIOUSPC:	return 0;
-		case ARM7_CPSR:			return GET_CPSR;
-	}
-	if (regnum >= ARM7_R0 && regnum <= ARM7_R15)
-		return GetRegister(cpustate, regnum - ARM7_R0);
-	return 0;
-}
-
-void arm7_set_reg(int regnum, unsigned val)
-{
-	arm_state *cpustate = &arm7_state;
-
-	switch (regnum)
-	{
-		case REG_PC:
-		case ARM7_PC:			R15 = val; return;
-		case REG_SP:			SetRegister(cpustate, 13, val); return;
-		case ARM7_CPSR:			SET_CPSR(val); return;
-	}
-	if (regnum >= ARM7_R0 && regnum <= ARM7_R15)
-		SetRegister(cpustate, regnum - ARM7_R0, val);
-}
-
-void arm7_set_irq_line(int irqline, int state)
+static void arm7_set_irq_line(int irqline, int state)
 {
 	arm7_core_set_irq_line(&arm7_state, irqline, state);
 }
 
-void arm7_set_irq_callback(int (*callback)(int irqline))
+static offs_t arm7_dasm(char *buffer, offs_t pc)
 {
-	arm7_state.irq_callback = callback;
+	if (T_IS_SET(arm7_state.sArmRegister[eCPSR]))
+	{
+		sprintf(buffer, "$%04x", program_read_word_32le(pc & ~1));
+		return 2;
+	}
+	sprintf(buffer, "$%08x", program_read_dword_32le(pc & ~3));
+	return 4;
 }
 
-const char *arm7_info(void *context, int regnum)
+#if (HAS_ARM7)
+/**************************************************************************
+ * Generic set_info
+ **************************************************************************/
+
+static void arm7_set_info(UINT32 state, union cpuinfo *info)
 {
-	static char buffer[16][64];
-	static int which = 0;
-	arm_state *cpustate = context ? (arm_state *)context : &arm7_state;
+	arm_state *cpustate = &arm7_state;
 
-	which = (which + 1) % 16;
-	buffer[which][0] = '\0';
-
-	if (regnum >= CPU_INFO_REG + ARM7_R0 && regnum <= CPU_INFO_REG + ARM7_R15)
+	if (state >= CPUINFO_INT_INPUT_STATE && state <= CPUINFO_INT_INPUT_STATE_LAST)
 	{
-		sprintf(buffer[which], "R%-3d:%08x", regnum - CPU_INFO_REG - ARM7_R0, GetRegister(cpustate, regnum - CPU_INFO_REG - ARM7_R0));
-		return buffer[which];
+		arm7_set_irq_line(state - CPUINFO_INT_INPUT_STATE, info->i);
+		return;
 	}
-	switch (regnum)
+	switch (state)
 	{
-		case CPU_INFO_REG + ARM7_PC:	sprintf(buffer[which], "PC  :%08x", R15); break;
-		case CPU_INFO_REG + ARM7_CPSR:	sprintf(buffer[which], "CPSR:%08x", GET_CPSR); break;
-		case CPU_INFO_FLAGS:
-			sprintf(buffer[which], "%c%c%c%c%c%c%c %s",
+		/* --- the following bits of info are set as 64-bit signed integers --- */
+		case CPUINFO_INT_PC:
+		case CPUINFO_INT_REGISTER + ARM7_PC:			R15 = info->i; return;
+		case CPUINFO_INT_SP:			SetRegister(cpustate, 13, info->i); return;
+		case CPUINFO_INT_REGISTER + ARM7_CPSR:			SET_CPSR(info->i); return;
+	
+
+		/* --- the following bits of info are set as pointers to data or functions --- */
+		case CPUINFO_PTR_IRQ_CALLBACK:					arm7_state.irq_callback = info->irqcallback;	break;
+	}
+}
+
+
+
+/**************************************************************************
+ * Generic get_info
+ **************************************************************************/
+
+void arm7_get_info(UINT32 state, union cpuinfo *info)
+{
+	arm_state *cpustate = &arm7_state;
+
+	switch (state)
+	{
+		/* --- the following bits of info are returned as 64-bit signed integers --- */
+		case CPUINFO_INT_CONTEXT_SIZE:					info->i = sizeof(arm7_state);	break;
+		case CPUINFO_INT_INPUT_LINES:					info->i = 5;	break;
+		case CPUINFO_INT_DEFAULT_IRQ_VECTOR:			info->i = 0;	break;
+		case CPUINFO_INT_ENDIANNESS:					info->i = CPU_IS_LE;	break;
+		case CPUINFO_INT_CLOCK_DIVIDER:					info->i = 1;	break;
+		case CPUINFO_INT_MIN_INSTRUCTION_BYTES:			info->i = 2;	break;
+		case CPUINFO_INT_MAX_INSTRUCTION_BYTES:			info->i = 4;	break;
+		case CPUINFO_INT_MIN_CYCLES:					info->i = 3;	break;
+		case CPUINFO_INT_MAX_CYCLES:					info->i = 4;	break;
+
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 32;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 32;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_PROGRAM:	info->i = 0;	break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_IO:		info->i = 0;	break;
+
+		case CPUINFO_INT_PC:
+		case CPUINFO_INT_REGISTER + ARM7_PC:			info->i = R15; break;
+		case CPUINFO_INT_SP:			info->i = GetRegister(cpustate, 13); break;
+		case CPUINFO_INT_PREVIOUSPC:	info->i = 0; break;
+		case CPUINFO_INT_REGISTER + ARM7_CPSR:			info->i = GET_CPSR; break;
+	
+
+		/* --- the following bits of info are returned as pointers to data or functions --- */
+		case CPUINFO_PTR_SET_INFO:						info->setinfo = arm7_set_info;	break;
+		case CPUINFO_PTR_GET_CONTEXT:					info->getcontext = arm7_get_context;	break;
+		case CPUINFO_PTR_SET_CONTEXT:					info->setcontext = arm7_set_context;	break;
+		case CPUINFO_PTR_INIT:							info->init = arm7_init;	break;
+		case CPUINFO_PTR_RESET:							info->reset = arm7_reset;	break;
+		case CPUINFO_PTR_EXIT:							info->exit = arm7_exit;	break;
+		case CPUINFO_PTR_EXECUTE:						info->execute = arm7_execute;	break;
+		case CPUINFO_PTR_BURN:							info->burn = NULL;	break;
+		case CPUINFO_PTR_DISASSEMBLE:					info->disassemble = arm7_dasm;	break;
+		case CPUINFO_PTR_IRQ_CALLBACK:					info->irqcallback = arm7_state.irq_callback;	break;
+		case CPUINFO_PTR_INSTRUCTION_COUNTER:			info->icount = &arm7_ICount;	break;
+
+		/* --- the following bits of info are returned as NULL-terminated strings --- */
+		case CPUINFO_STR_REGISTER + ARM7_PC:	sprintf(info->s = cpuintrf_temp_str(), "PC  :%08x", R15); break;
+		case CPUINFO_STR_REGISTER + ARM7_CPSR:	sprintf(info->s = cpuintrf_temp_str(), "CPSR:%08x", GET_CPSR); break;
+		case CPUINFO_STR_FLAGS:
+			sprintf(info->s = cpuintrf_temp_str(), "%c%c%c%c%c%c%c %s",
 				(GET_CPSR & N_MASK) ? 'N' : '-',
 				(GET_CPSR & Z_MASK) ? 'Z' : '-',
 				(GET_CPSR & C_MASK) ? 'C' : '-',
@@ -214,22 +253,12 @@ const char *arm7_info(void *context, int regnum)
 				(GET_CPSR & T_MASK) ? 'T' : '-',
 				GetModeText(GET_CPSR));
 			break;
-		case CPU_INFO_NAME:		return "ARM7";
-		case CPU_INFO_FAMILY:	return "Acorn Risc Machine";
-		case CPU_INFO_VERSION:	return "2.0 (MAME 0.139 core)";
-		case CPU_INFO_FILE:		return __FILE__;
-		case CPU_INFO_CREDITS:	return "Copyright Steve Ellenoff, sellenoff@hotmail.com";
+		case CPUINFO_STR_NAME:		strcpy(info->s = cpuintrf_temp_str(), "ARM7"); break;
+		case CPUINFO_STR_CORE_FAMILY:	strcpy(info->s = cpuintrf_temp_str(), "Acorn Risc Machine"); break;
+		case CPUINFO_STR_CORE_VERSION:	strcpy(info->s = cpuintrf_temp_str(), "2.0 (MAME 0.139 core)"); break;
+		case CPUINFO_STR_CORE_FILE:		strcpy(info->s = cpuintrf_temp_str(), __FILE__); break;
+		case CPUINFO_STR_CORE_CREDITS:	strcpy(info->s = cpuintrf_temp_str(), "Copyright Steve Ellenoff, sellenoff@hotmail.com"); break;
+	
 	}
-	return buffer[which];
 }
-
-unsigned arm7_dasm(char *buffer, unsigned pc)
-{
-	if (T_IS_SET(arm7_state.sArmRegister[eCPSR]))
-	{
-		sprintf(buffer, "$%04x", cpu_readmem32ledw_word(pc & ~1));
-		return 2;
-	}
-	sprintf(buffer, "$%08x", cpu_readmem32ledw_dword(pc & ~3));
-	return 4;
-}
+#endif

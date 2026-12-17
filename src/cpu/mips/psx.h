@@ -199,19 +199,10 @@ extern int mips_ICount;
 
 extern void mips_stop(void);
 
-extern void mips_init(void);
-extern void mips_reset(void *param);
-extern void mips_exit(void);
-extern int mips_execute(int cycles);
-extern unsigned mips_get_context(void *dst);
-extern void mips_set_context(void *src);
-extern unsigned mips_get_reg(int regnum);
-extern void mips_set_reg(int regnum, unsigned val);
+void mips_get_info(UINT32 state, union cpuinfo *info);
 extern void mips_set_nmi_line(int linestate);
-extern void mips_set_irq_line(int irqline, int linestate);
-extern void mips_set_irq_callback(int (*callback)(int irqline));
-extern const char *mips_info(void *context, int regnum);
-extern unsigned mips_dasm(char *buffer, UINT32 pc);
+union cpuinfo;
+void mips_get_info(UINT32 state, union cpuinfo *info);
 
 /* optional speedups, off unless a driver enables them */
 /* loads and stores in a plain RAM region use a direct pointer */

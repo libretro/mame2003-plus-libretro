@@ -105,17 +105,6 @@ void h8_3002_set_idle_poll(UINT32 start, UINT32 end);
 
 extern int h8_3002_ICount;
 
-void h8_3002_init(void);
-void h8_3002_reset(void *param);
-void h8_3002_exit(void);
-int h8_3002_execute(int cycles);
-unsigned h8_3002_get_context(void *dst);
-void h8_3002_set_context(void *src);
-unsigned h8_3002_get_reg(int regnum);
-void h8_3002_set_reg(int regnum, unsigned val);
-void h8_3002_set_irq_line(int irqline, int state);
-void h8_3002_set_irq_callback(int (*callback)(int irqline));
-const char *h8_3002_info(void *context, int regnum);
-unsigned h8_3002_dasm(char *buffer, unsigned pc);
+void h8_3002_get_info(UINT32 state, union cpuinfo *info);
 
 #endif

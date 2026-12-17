@@ -8,35 +8,37 @@ Preliminary driver by:
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "cpu/hd6309/hd6309.h"
 #include "vidhrdw/generic.h"
 #include "cpu/z80/z80.h"
 #include "vidhrdw/konamiic.h"
 
 /* from vidhrdw */
-WRITE_HANDLER( battlnts_spritebank_w );
+WRITE8_HANDLER( battlnts_spritebank_w );
 VIDEO_START( battlnts );
 VIDEO_UPDATE( battlnts );
 
 static INTERRUPT_GEN( battlnts_interrupt )
 {
 	if (K007342_is_INT_enabled())
-		cpu_set_irq_line(0, HD6309_IRQ_LINE, HOLD_LINE);
+		cpunum_set_input_line(0, HD6309_IRQ_LINE, HOLD_LINE);
 }
 
-WRITE_HANDLER( battlnts_sh_irqtrigger_w )
+WRITE8_HANDLER( battlnts_sh_irqtrigger_w )
 {
-	cpu_set_irq_line_and_vector(1, 0, HOLD_LINE, 0xff);
+	cpunum_set_input_line_and_vector(1, 0, HOLD_LINE, 0xff);
 }
 
-static WRITE_HANDLER( battlnts_bankswitch_w )
+static MACHINE_INIT( battlnts )
 {
-	unsigned char *RAM = memory_region(REGION_CPU1);
-	int bankaddress;
+	memory_configure_bank(1, 0, 4, memory_region(REGION_CPU1) + 0x10000, 0x4000);
+}
 
+static WRITE8_HANDLER( battlnts_bankswitch_w )
+{
 	/* bits 6 & 7 = bank number */
-	bankaddress = 0x10000 + ((data & 0xc0) >> 6) * 0x4000;
-	cpu_setbank(1,&RAM[bankaddress]);
+	memory_set_bank(1, (data & 0xc0) >> 6);
 
 	/* bits 4 & 5 = coin counters */
 	coin_counter_w(0,data & 0x10);
@@ -45,51 +47,37 @@ static WRITE_HANDLER( battlnts_bankswitch_w )
 	/* other bits unknown */
 }
 
-static MEMORY_READ_START( battlnts_readmem )
-	{ 0x0000, 0x1fff, K007342_r },			/* Color RAM + Video RAM */
-	{ 0x2000, 0x21ff, K007420_r },			/* Sprite RAM */
-	{ 0x2200, 0x23ff, K007342_scroll_r },	/* Scroll RAM */
-	{ 0x2400, 0x24ff, paletteram_r },		/* Palette */
-	{ 0x2e00, 0x2e00, input_port_0_r }, 	/* DIPSW #1 */
-	{ 0x2e01, 0x2e01, input_port_4_r }, 	/* 2P controls */
-	{ 0x2e02, 0x2e02, input_port_3_r }, 	/* 1P controls */
-	{ 0x2e03, 0x2e03, input_port_2_r }, 	/* coinsw, testsw, startsw */
-	{ 0x2e04, 0x2e04, input_port_1_r }, 	/* DISPW #2 */
-	{ 0x4000, 0x7fff, MRA_BANK1 },			/* banked ROM */
-	{ 0x8000, 0xffff, MRA_ROM },			/* ROM 777e02.bin */
-MEMORY_END
+static ADDRESS_MAP_START( battlnts_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x1fff) AM_READWRITE(K007342_r, K007342_w)	/* Color RAM + Video RAM */
+	AM_RANGE(0x2000, 0x21ff) AM_READWRITE(K007420_r, K007420_w)	/* Sprite RAM */
+	AM_RANGE(0x2200, 0x23ff) AM_READWRITE(K007342_scroll_r, K007342_scroll_w)	/* Scroll RAM */
+	AM_RANGE(0x2400, 0x24ff) AM_READWRITE(paletteram_r, paletteram_xBBBBBGGGGGRRRRR_swap_w) AM_BASE(&paletteram)	/* Palette */ /* palette */
+	AM_RANGE(0x2600, 0x2607) AM_WRITE(K007342_vreg_w) 		/* Video Registers */
+	AM_RANGE(0x2e00, 0x2e00) AM_READ(input_port_0_r) 	/* DIPSW #1 */
+	AM_RANGE(0x2e01, 0x2e01) AM_READ(input_port_4_r) 	/* 2P controls */
+	AM_RANGE(0x2e02, 0x2e02) AM_READ(input_port_3_r) 	/* 1P controls */
+	AM_RANGE(0x2e03, 0x2e03) AM_READ(input_port_2_r) 	/* coinsw, testsw, startsw */
+	AM_RANGE(0x2e04, 0x2e04) AM_READ(input_port_1_r) 	/* DISPW #2 */
+	AM_RANGE(0x2e08, 0x2e08) AM_WRITE(battlnts_bankswitch_w)	/* bankswitch control */
+	AM_RANGE(0x2e0c, 0x2e0c) AM_WRITE(battlnts_spritebank_w)	/* sprite bank select */
+	AM_RANGE(0x2e10, 0x2e10) AM_WRITE(watchdog_reset_w)		/* watchdog reset */
+	AM_RANGE(0x2e14, 0x2e14) AM_WRITE(soundlatch_w)			/* sound code # */
+	AM_RANGE(0x2e18, 0x2e18) AM_WRITE(battlnts_sh_irqtrigger_w)/* cause interrupt on audio CPU */
+	AM_RANGE(0x4000, 0x7fff) AM_READWRITE(MRA8_BANK1, MWA8_ROM)	/* banked ROM */
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* ROM 777e02.bin */
+	AM_RANGE(0x2500, 0x2dff) AM_ROM
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( battlnts_writemem )
-	{ 0x0000, 0x1fff, K007342_w },				/* Color RAM + Video RAM */
-	{ 0x2000, 0x21ff, K007420_w },				/* Sprite RAM */
-	{ 0x2200, 0x23ff, K007342_scroll_w },		/* Scroll RAM */
-	{ 0x2400, 0x24ff, paletteram_xBBBBBGGGGGRRRRR_swap_w, &paletteram },/* palette */
-	{ 0x2600, 0x2607, K007342_vreg_w }, 		/* Video Registers */
-	{ 0x2e08, 0x2e08, battlnts_bankswitch_w },	/* bankswitch control */
-	{ 0x2e0c, 0x2e0c, battlnts_spritebank_w },	/* sprite bank select */
-	{ 0x2e10, 0x2e10, watchdog_reset_w },		/* watchdog reset */
-	{ 0x2e14, 0x2e14, soundlatch_w },			/* sound code # */
-	{ 0x2e18, 0x2e18, battlnts_sh_irqtrigger_w },/* cause interrupt on audio CPU */
-	{ 0x4000, 0x7fff, MWA_ROM },				/* banked ROM */
-	{ 0x8000, 0xffff, MWA_ROM },				/* ROM 777e02.bin */
-MEMORY_END
-
-static MEMORY_READ_START( battlnts_readmem_sound )
-	{ 0x0000, 0x7fff, MRA_ROM },				/* ROM 777c01.rom */
-	{ 0x8000, 0x87ff, MRA_RAM },				/* RAM */
-	{ 0xa000, 0xa000, YM3812_status_port_0_r }, /* YM3812 (chip 1) */
-	{ 0xc000, 0xc000, YM3812_status_port_1_r }, /* YM3812 (chip 2) */
-	{ 0xe000, 0xe000, soundlatch_r },			/* soundlatch_r */
-MEMORY_END
-
-static MEMORY_WRITE_START( battlnts_writemem_sound )
-	{ 0x0000, 0x7fff, MWA_ROM },					/* ROM 777c01.rom */
-	{ 0x8000, 0x87ff, MWA_RAM },					/* RAM */
-	{ 0xa000, 0xa000, YM3812_control_port_0_w },	/* YM3812 (chip 1) */
-	{ 0xa001, 0xa001, YM3812_write_port_0_w },		/* YM3812 (chip 1) */
-	{ 0xc000, 0xc000, YM3812_control_port_1_w },	/* YM3812 (chip 2) */
-	{ 0xc001, 0xc001, YM3812_write_port_1_w },		/* YM3812 (chip 2) */
-MEMORY_END
+static ADDRESS_MAP_START( battlnts_map_sound, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* ROM 777c01.rom */
+	AM_RANGE(0x8000, 0x87ff) AM_RAM	/* RAM */
+	AM_RANGE(0xa000, 0xa000) AM_READWRITE(YM3812_status_port_0_r, YM3812_control_port_0_w)	/* YM3812 (chip 1) */
+	AM_RANGE(0xa001, 0xa001) AM_WRITE(YM3812_write_port_0_w)		/* YM3812 (chip 1) */
+	AM_RANGE(0xc000, 0xc000) AM_READWRITE(YM3812_status_port_1_r, YM3812_control_port_1_w)	/* YM3812 (chip 2) */
+	AM_RANGE(0xc001, 0xc001) AM_WRITE(YM3812_write_port_1_w)		/* YM3812 (chip 2) */
+	AM_RANGE(0xe000, 0xe000) AM_READ(soundlatch_r)			/* soundlatch_r */
+	AM_RANGE(0xe001, 0xffff) AM_ROM
+ADDRESS_MAP_END
 
 /***************************************************************************
 
@@ -341,13 +329,14 @@ static MACHINE_DRIVER_START( battlnts )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(HD6309, 3000000)		/* ? */
-	MDRV_CPU_MEMORY(battlnts_readmem,battlnts_writemem)
+	MDRV_CPU_PROGRAM_MAP(battlnts_map, 0)
 	MDRV_CPU_VBLANK_INT(battlnts_interrupt,1)
 
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)		/* ? */
-	MDRV_CPU_MEMORY(battlnts_readmem_sound,battlnts_writemem_sound)
+	MDRV_CPU_PROGRAM_MAP(battlnts_map_sound, 0)
 
+	MDRV_MACHINE_INIT(battlnts)
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
 

@@ -32,35 +32,27 @@ Updates:
 extern VIDEO_START( kncljoe );
 extern PALETTE_INIT( kncljoe );
 extern VIDEO_UPDATE( kncljoe );
-extern WRITE_HANDLER(kncljoe_videoram_w);
-extern WRITE_HANDLER(kncljoe_control_w);
-extern WRITE_HANDLER(kncljoe_scroll_w);
+extern WRITE8_HANDLER(kncljoe_videoram_w);
+extern WRITE8_HANDLER(kncljoe_control_w);
+extern WRITE8_HANDLER(kncljoe_scroll_w);
 extern UINT8 *kncljoe_scrollregs;
 
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0xbfff, MRA_ROM },
-	{ 0xc000, 0xcfff, videoram_r },		/* videoram */
-	{ 0xd800, 0xd800, input_port_0_r }, /* IN 0 */
-	{ 0xd801, 0xd801, input_port_1_r }, /* IN 1 */
-	{ 0xd802, 0xd802, input_port_2_r }, /* IN 2 */
-	{ 0xd803, 0xd803, input_port_3_r },	/* DSW A */
-	{ 0xd804, 0xd804, input_port_4_r },	/* DSW B */
-	{ 0xd807, 0xd807, MRA_NOP },		/* unknown read */
-	{ 0xd817, 0xd817, MRA_NOP },		/* unknown read */
-	{ 0xe800, 0xefff, MRA_RAM },		/* spriteram */
-	{ 0xf000, 0xffff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xcfff, kncljoe_videoram_w, &videoram },
-	{ 0xd000, 0xd001, kncljoe_scroll_w, &kncljoe_scrollregs },
-	{ 0xd800, 0xd800, irem_sound_cmd_w },
-	{ 0xd801, 0xd803, kncljoe_control_w },
-	{ 0xe800, 0xefff, MWA_RAM, &spriteram, &spriteram_size },
-	{ 0xf000, 0xffff, MWA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xcfff) AM_READWRITE(videoram_r, kncljoe_videoram_w) AM_BASE(&videoram)	/* videoram */
+	AM_RANGE(0xd000, 0xd001) AM_WRITE(kncljoe_scroll_w) AM_BASE(&kncljoe_scrollregs)
+	AM_RANGE(0xd800, 0xd800) AM_READWRITE(input_port_0_r, irem_sound_cmd_w)	/* IN 0 */
+	AM_RANGE(0xd801, 0xd801) AM_READ(input_port_1_r) /* IN 1 */
+	AM_RANGE(0xd801, 0xd803) AM_WRITE(kncljoe_control_w)
+	AM_RANGE(0xd802, 0xd802) AM_READ(input_port_2_r) /* IN 2 */
+	AM_RANGE(0xd803, 0xd803) AM_READ(input_port_3_r)	/* DSW A */
+	AM_RANGE(0xd804, 0xd804) AM_READ(input_port_4_r)	/* DSW B */
+	AM_RANGE(0xd807, 0xd807) AM_READ(MRA8_NOP)		/* unknown read */
+	AM_RANGE(0xd817, 0xd817) AM_READ(MRA8_NOP)		/* unknown read */
+	AM_RANGE(0xe800, 0xefff) AM_RAM AM_BASE(&spriteram) AM_SIZE(&spriteram_size)	/* spriteram */
+	AM_RANGE(0xf000, 0xffff) AM_RAM
+ADDRESS_MAP_END
 
 /******************************************************************************/
 
@@ -184,7 +176,7 @@ static MACHINE_DRIVER_START( kncljoe )
 	/* basic machine hardware */
 /*	MDRV_CPU_ADD(Z80, 4000000)  // 4 MHz /*/
 	MDRV_CPU_ADD(Z80, 5500000) /* 4 MHz is too low. The game loop never finishes a frame in time. */
-	MDRV_CPU_MEMORY(readmem,writemem)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)

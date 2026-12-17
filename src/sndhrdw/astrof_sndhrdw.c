@@ -1,5 +1,6 @@
 
 #include "driver.h"
+#include "state.h"
 
 /* Make sure that the sample name definitions in drivers/astrof.c matches these */
 
@@ -64,10 +65,19 @@ struct Samplesinterface tomahawk_samples_interface =
 static int start_explosion = 0;
 static int death_playing = 0;
 static int bosskill_playing = 0;
+static int astrof_last1 = 0, astrof_last2 = 0;
 
-WRITE_HANDLER( astrof_sample1_w )
+void astrof_sound_register_state(void)
 {
-	static int last = 0;
+	state_save_register_int("astrof_snd", 0, "start_explosion", &start_explosion);
+	state_save_register_int("astrof_snd", 0, "death_playing", &death_playing);
+	state_save_register_int("astrof_snd", 0, "bosskill_playing", &bosskill_playing);
+	state_save_register_int("astrof_snd", 0, "last1", &astrof_last1);
+	state_save_register_int("astrof_snd", 0, "last2", &astrof_last2);
+}
+
+WRITE8_HANDLER( astrof_sample1_w )
+{
 
 	if (death_playing)
 	{
@@ -80,7 +90,7 @@ WRITE_HANDLER( astrof_sample1_w )
 	}
 
 	/* Bit 2 - Explosion trigger */
-	if ((data & 0x04) && !(last & 0x04))
+	if ((data & 0x04) && !(astrof_last1 & 0x04))
 	{
 		/* I *know* that the effect select port will be written shortly
 		   after this one, so this works */
@@ -88,7 +98,7 @@ WRITE_HANDLER( astrof_sample1_w )
 	}
 
 	/* Bit 0/1/3 - Background noise */
-	if ((data & 0x08) != (last & 0x08))
+	if ((data & 0x08) != (astrof_last1 & 0x08))
 	{
 		if (data & 0x08)
 		{
@@ -102,7 +112,7 @@ WRITE_HANDLER( astrof_sample1_w )
 	}
 
 	/* Bit 4 - Boss Laser */
-	if ((data & 0x10) && !(last & 0x10))
+	if ((data & 0x10) && !(astrof_last1 & 0x10))
 	{
 		if (!bosskill_playing)
 		{
@@ -111,7 +121,7 @@ WRITE_HANDLER( astrof_sample1_w )
 	}
 
 	/* Bit 5 - Fire */
-	if ((data & 0x20) && !(last & 0x20))
+	if ((data & 0x20) && !(astrof_last1 & 0x20))
 	{
 		if (!bosskill_playing)
 		{
@@ -123,13 +133,12 @@ WRITE_HANDLER( astrof_sample1_w )
 
 	/* Bit 7 - Don't know. Maybe a global sound enable bit? */
 
-	last = data;
+	astrof_last1 = data;
 }
 
 
-WRITE_HANDLER( astrof_sample2_w )
+WRITE8_HANDLER( astrof_sample2_w )
 {
-	static int last = 0;
 
 	/* Bit 0-2 Explosion select (triggered by Bit 2 of the other port */
 	if (start_explosion)
@@ -166,10 +175,10 @@ WRITE_HANDLER( astrof_sample2_w )
 	}
 
 	/* Bit 3 - Low Fuel Warning */
-	if ((data & 0x08) && !(last & 0x08))
+	if ((data & 0x08) && !(astrof_last2 & 0x08))
 	{
 		sample_start(CHANNEL_FUEL,SAMPLE_FUEL,0);
 	}
 
-	last = data;
+	astrof_last2 = data;
 }

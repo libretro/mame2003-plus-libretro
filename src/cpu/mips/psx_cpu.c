@@ -204,7 +204,7 @@ static struct psx_fastram fastram[ PSX_MAX_FASTRAM ];
 static int fastram_count;
 static struct psx_fastram *fastram_last = &fastram[ 0 ];
 
-static INLINE void psx_jit_check_write( const void *host );
+INLINE void psx_jit_check_write( const void *host );
 
 /* set by any access outside fast RAM (see psxloop.c) */
 static int psx_slow_access;
@@ -257,7 +257,7 @@ void psxcpu_add_fastram( offs_t start, offs_t end, int readonly, void *base )
 }
 
 /* the region holding all 'size' bytes at 'address', or NULL */
-static INLINE struct psx_fastram *find_fastram( offs_t address, int size )
+INLINE struct psx_fastram *find_fastram( offs_t address, int size )
 {
 	struct psx_fastram *r = fastram_last;
 	int i;
@@ -282,31 +282,31 @@ static INLINE struct psx_fastram *find_fastram( offs_t address, int size )
 	return NULL;
 }
 
-static INLINE data8_t psx_read8( offs_t address )
+INLINE data8_t psx_read8( offs_t address )
 {
 	struct psx_fastram *r = find_fastram( address, 1 );
 	if( r ) return r->base[ address - r->start ];
 	psx_slow_access = 1;
-	return cpu_readmem32ledw( address );
+	return program_read_byte_32le( address );
 }
 
-static INLINE data16_t psx_read16( offs_t address )
+INLINE data16_t psx_read16( offs_t address )
 {
 	struct psx_fastram *r = find_fastram( address, 2 );
 	if( r ) return *(data16_t *)&r->base[ address - r->start ];
 	psx_slow_access = 1;
-	return cpu_readmem32ledw_word( address );
+	return program_read_word_32le( address );
 }
 
-static INLINE data32_t psx_read32( offs_t address )
+INLINE data32_t psx_read32( offs_t address )
 {
 	struct psx_fastram *r = find_fastram( address, 4 );
 	if( r ) return *(data32_t *)&r->base[ address - r->start ];
 	psx_slow_access = 1;
-	return cpu_readmem32ledw_dword( address );
+	return program_read_dword_32le( address );
 }
 
-static INLINE void psx_write8( offs_t address, data8_t data )
+INLINE void psx_write8( offs_t address, data8_t data )
 {
 	struct psx_fastram *r = find_fastram( address, 1 );
 	if( r && !r->readonly )
@@ -317,10 +317,10 @@ static INLINE void psx_write8( offs_t address, data8_t data )
 		return;
 	}
 	psx_slow_access = 1;
-	cpu_writemem32ledw( address, data );
+	program_write_byte_32le( address, data );
 }
 
-static INLINE void psx_write16( offs_t address, data16_t data )
+INLINE void psx_write16( offs_t address, data16_t data )
 {
 	struct psx_fastram *r = find_fastram( address, 2 );
 	if( r && !r->readonly )
@@ -331,10 +331,10 @@ static INLINE void psx_write16( offs_t address, data16_t data )
 		return;
 	}
 	psx_slow_access = 1;
-	cpu_writemem32ledw_word( address, data );
+	program_write_word_32le( address, data );
 }
 
-static INLINE void psx_write32( offs_t address, data32_t data )
+INLINE void psx_write32( offs_t address, data32_t data )
 {
 	struct psx_fastram *r = find_fastram( address, 4 );
 	if( r && !r->readonly )
@@ -345,7 +345,7 @@ static INLINE void psx_write32( offs_t address, data32_t data )
 		return;
 	}
 	psx_slow_access = 1;
-	cpu_writemem32ledw_dword( address, data );
+	program_write_dword_32le( address, data );
 }
 
 /* a driver hook called before the instruction at one address runs (the */
@@ -422,7 +422,7 @@ void mips_stop( void )
 #endif
 }
 
-static INLINE void mips_set_cp0r( int reg, UINT32 value )
+INLINE void mips_set_cp0r( int reg, UINT32 value )
 {
 	mipscpu.cp0r[ reg ] = value;
 	if( reg == CP0_SR || reg == CP0_CAUSE )
@@ -439,7 +439,7 @@ static INLINE void mips_set_cp0r( int reg, UINT32 value )
 	}
 }
 
-static INLINE void mips_commit_delayed_load( void )
+INLINE void mips_commit_delayed_load( void )
 {
 	if( mipscpu.delayr != 0 )
 	{
@@ -449,7 +449,7 @@ static INLINE void mips_commit_delayed_load( void )
 	}
 }
 
-static INLINE void mips_delayed_branch( UINT32 n_adr )
+INLINE void mips_delayed_branch( UINT32 n_adr )
 {
 	if( ( n_adr & ( ( ( mipscpu.cp0r[ CP0_SR ] & SR_KUC ) << 30 ) | 3 ) ) != 0 )
 	{
@@ -465,15 +465,15 @@ static INLINE void mips_delayed_branch( UINT32 n_adr )
 	}
 }
 
-static INLINE void mips_set_pc( unsigned val )
+INLINE void mips_set_pc( unsigned val )
 {
 	mipscpu.pc = val;
-	change_pc32ledw( val );
+	change_pc( val );
 	mipscpu.delayr = 0;
 	mipscpu.delayv = 0;
 }
 
-static INLINE void mips_advance_pc( void )
+INLINE void mips_advance_pc( void )
 {
 	if( mipscpu.delayr == REGPC )
 	{
@@ -486,7 +486,7 @@ static INLINE void mips_advance_pc( void )
 	}
 }
 
-static INLINE void mips_load( UINT32 n_r, UINT32 n_v )
+INLINE void mips_load( UINT32 n_r, UINT32 n_v )
 {
 	mips_advance_pc();
 	if( n_r != 0 )
@@ -495,7 +495,7 @@ static INLINE void mips_load( UINT32 n_r, UINT32 n_v )
 	}
 }
 
-static INLINE void mips_delayed_load( UINT32 n_r, UINT32 n_v )
+INLINE void mips_delayed_load( UINT32 n_r, UINT32 n_v )
 {
 	if( mipscpu.delayr == REGPC )
 	{
@@ -538,7 +538,7 @@ static void mips_exception( int exception )
 	}
 }
 
-void mips_init( void )
+static void mips_init( void )
 {
 	int cpu = cpu_getactivecpu();
 
@@ -560,7 +560,7 @@ void mips_init( void )
 	state_save_register_UINT32( "psxcpu", cpu, "cp2dr", &mipscpu.cp2dr[ 0 ].d, 32 );
 }
 
-void mips_reset( void *param )
+static void mips_reset( void *param )
 {
 	/* machine init may patch RAM directly (boot hacks) */
 	jit_reset_flush();
@@ -570,7 +570,7 @@ void mips_reset( void *param )
 	mips_set_pc( 0xbfc00000 );
 }
 
-void mips_exit( void )
+static void mips_exit( void )
 {
 	psxcpu_set_jit( 0 );
 	pc_hook_pc = PC_HOOK_NONE;
@@ -586,7 +586,7 @@ void psxcpu_set_pc_hook( UINT32 pc, void ( *fn )( void ) )
 }
 
 /* one instruction at mipscpu.pc (opcode in mipscpu.op), without the cycle */
-static INLINE void mips_step( void )
+INLINE void mips_step( void )
 {
 	UINT32 n_res;
 
@@ -1791,7 +1791,7 @@ static INLINE void mips_step( void )
 	}
 }
 
-int mips_execute( int cycles )
+static int mips_execute( int cycles )
 {
 	mips_ICount = cycles;
 	/* a polling loop's pass is only trusted within one timeslice (psxloop.c): */
@@ -1825,310 +1825,20 @@ int mips_execute( int cycles )
 	return cycles - mips_ICount;
 }
 
-unsigned mips_get_context( void *dst )
+static void mips_get_context( void *dst )
 {
 	if( dst )
 	{
 		*(mips_cpu_context *)dst = mipscpu;
 	}
-	return sizeof( mips_cpu_context );
 }
 
-void mips_set_context( void *src )
+static void mips_set_context( void *src )
 {
 	if( src )
 	{
 		mipscpu = *(mips_cpu_context *)src;
-		change_pc32ledw( mipscpu.pc );
-	}
-}
-
-unsigned mips_get_reg( int regnum )
-{
-	switch( regnum )
-	{
-	case REG_PC:		return mipscpu.pc;
-	case MIPS_PC:		return mipscpu.pc;
-	case REG_SP:
-		/* because there is no hardware stack and the pipeline causes the cpu to execute the
-		instruction after a subroutine call before the subroutine is executed there is little
-		chance of cmd_step_over() in mamedbg.c working. */
-						return 0;
-	case MIPS_DELAYV:	return mipscpu.delayv;
-	case MIPS_DELAYR:	return mipscpu.delayr;
-	case MIPS_HI:		return mipscpu.hi;
-	case MIPS_LO:		return mipscpu.lo;
-	case MIPS_R0:		return mipscpu.r[ 0 ];
-	case MIPS_R1:		return mipscpu.r[ 1 ];
-	case MIPS_R2:		return mipscpu.r[ 2 ];
-	case MIPS_R3:		return mipscpu.r[ 3 ];
-	case MIPS_R4:		return mipscpu.r[ 4 ];
-	case MIPS_R5:		return mipscpu.r[ 5 ];
-	case MIPS_R6:		return mipscpu.r[ 6 ];
-	case MIPS_R7:		return mipscpu.r[ 7 ];
-	case MIPS_R8:		return mipscpu.r[ 8 ];
-	case MIPS_R9:		return mipscpu.r[ 9 ];
-	case MIPS_R10:		return mipscpu.r[ 10 ];
-	case MIPS_R11:		return mipscpu.r[ 11 ];
-	case MIPS_R12:		return mipscpu.r[ 12 ];
-	case MIPS_R13:		return mipscpu.r[ 13 ];
-	case MIPS_R14:		return mipscpu.r[ 14 ];
-	case MIPS_R15:		return mipscpu.r[ 15 ];
-	case MIPS_R16:		return mipscpu.r[ 16 ];
-	case MIPS_R17:		return mipscpu.r[ 17 ];
-	case MIPS_R18:		return mipscpu.r[ 18 ];
-	case MIPS_R19:		return mipscpu.r[ 19 ];
-	case MIPS_R20:		return mipscpu.r[ 20 ];
-	case MIPS_R21:		return mipscpu.r[ 21 ];
-	case MIPS_R22:		return mipscpu.r[ 22 ];
-	case MIPS_R23:		return mipscpu.r[ 23 ];
-	case MIPS_R24:		return mipscpu.r[ 24 ];
-	case MIPS_R25:		return mipscpu.r[ 25 ];
-	case MIPS_R26:		return mipscpu.r[ 26 ];
-	case MIPS_R27:		return mipscpu.r[ 27 ];
-	case MIPS_R28:		return mipscpu.r[ 28 ];
-	case MIPS_R29:		return mipscpu.r[ 29 ];
-	case MIPS_R30:		return mipscpu.r[ 30 ];
-	case MIPS_R31:		return mipscpu.r[ 31 ];
-	case MIPS_CP0R0:	return mipscpu.cp0r[ 0 ];
-	case MIPS_CP0R1:	return mipscpu.cp0r[ 1 ];
-	case MIPS_CP0R2:	return mipscpu.cp0r[ 2 ];
-	case MIPS_CP0R3:	return mipscpu.cp0r[ 3 ];
-	case MIPS_CP0R4:	return mipscpu.cp0r[ 4 ];
-	case MIPS_CP0R5:	return mipscpu.cp0r[ 5 ];
-	case MIPS_CP0R6:	return mipscpu.cp0r[ 6 ];
-	case MIPS_CP0R7:	return mipscpu.cp0r[ 7 ];
-	case MIPS_CP0R8:	return mipscpu.cp0r[ 8 ];
-	case MIPS_CP0R9:	return mipscpu.cp0r[ 9 ];
-	case MIPS_CP0R10:	return mipscpu.cp0r[ 10 ];
-	case MIPS_CP0R11:	return mipscpu.cp0r[ 11 ];
-	case MIPS_CP0R12:	return mipscpu.cp0r[ 12 ];
-	case MIPS_CP0R13:	return mipscpu.cp0r[ 13 ];
-	case MIPS_CP0R14:	return mipscpu.cp0r[ 14 ];
-	case MIPS_CP0R15:	return mipscpu.cp0r[ 15 ];
-	case MIPS_CP0R16:	return mipscpu.cp0r[ 16 ];
-	case MIPS_CP0R17:	return mipscpu.cp0r[ 17 ];
-	case MIPS_CP0R18:	return mipscpu.cp0r[ 18 ];
-	case MIPS_CP0R19:	return mipscpu.cp0r[ 19 ];
-	case MIPS_CP0R20:	return mipscpu.cp0r[ 20 ];
-	case MIPS_CP0R21:	return mipscpu.cp0r[ 21 ];
-	case MIPS_CP0R22:	return mipscpu.cp0r[ 22 ];
-	case MIPS_CP0R23:	return mipscpu.cp0r[ 23 ];
-	case MIPS_CP0R24:	return mipscpu.cp0r[ 24 ];
-	case MIPS_CP0R25:	return mipscpu.cp0r[ 25 ];
-	case MIPS_CP0R26:	return mipscpu.cp0r[ 26 ];
-	case MIPS_CP0R27:	return mipscpu.cp0r[ 27 ];
-	case MIPS_CP0R28:	return mipscpu.cp0r[ 28 ];
-	case MIPS_CP0R29:	return mipscpu.cp0r[ 29 ];
-	case MIPS_CP0R30:	return mipscpu.cp0r[ 30 ];
-	case MIPS_CP0R31:	return mipscpu.cp0r[ 31 ];
-	case MIPS_CP2DR0:	return mipscpu.cp2dr[ 0 ].d;
-	case MIPS_CP2DR1:	return mipscpu.cp2dr[ 1 ].d;
-	case MIPS_CP2DR2:	return mipscpu.cp2dr[ 2 ].d;
-	case MIPS_CP2DR3:	return mipscpu.cp2dr[ 3 ].d;
-	case MIPS_CP2DR4:	return mipscpu.cp2dr[ 4 ].d;
-	case MIPS_CP2DR5:	return mipscpu.cp2dr[ 5 ].d;
-	case MIPS_CP2DR6:	return mipscpu.cp2dr[ 6 ].d;
-	case MIPS_CP2DR7:	return mipscpu.cp2dr[ 7 ].d;
-	case MIPS_CP2DR8:	return mipscpu.cp2dr[ 8 ].d;
-	case MIPS_CP2DR9:	return mipscpu.cp2dr[ 9 ].d;
-	case MIPS_CP2DR10:	return mipscpu.cp2dr[ 10 ].d;
-	case MIPS_CP2DR11:	return mipscpu.cp2dr[ 11 ].d;
-	case MIPS_CP2DR12:	return mipscpu.cp2dr[ 12 ].d;
-	case MIPS_CP2DR13:	return mipscpu.cp2dr[ 13 ].d;
-	case MIPS_CP2DR14:	return mipscpu.cp2dr[ 14 ].d;
-	case MIPS_CP2DR15:	return mipscpu.cp2dr[ 15 ].d;
-	case MIPS_CP2DR16:	return mipscpu.cp2dr[ 16 ].d;
-	case MIPS_CP2DR17:	return mipscpu.cp2dr[ 17 ].d;
-	case MIPS_CP2DR18:	return mipscpu.cp2dr[ 18 ].d;
-	case MIPS_CP2DR19:	return mipscpu.cp2dr[ 19 ].d;
-	case MIPS_CP2DR20:	return mipscpu.cp2dr[ 20 ].d;
-	case MIPS_CP2DR21:	return mipscpu.cp2dr[ 21 ].d;
-	case MIPS_CP2DR22:	return mipscpu.cp2dr[ 22 ].d;
-	case MIPS_CP2DR23:	return mipscpu.cp2dr[ 23 ].d;
-	case MIPS_CP2DR24:	return mipscpu.cp2dr[ 24 ].d;
-	case MIPS_CP2DR25:	return mipscpu.cp2dr[ 25 ].d;
-	case MIPS_CP2DR26:	return mipscpu.cp2dr[ 26 ].d;
-	case MIPS_CP2DR27:	return mipscpu.cp2dr[ 27 ].d;
-	case MIPS_CP2DR28:	return mipscpu.cp2dr[ 28 ].d;
-	case MIPS_CP2DR29:	return mipscpu.cp2dr[ 29 ].d;
-	case MIPS_CP2DR30:	return mipscpu.cp2dr[ 30 ].d;
-	case MIPS_CP2DR31:	return mipscpu.cp2dr[ 31 ].d;
-	case MIPS_CP2CR0:	return mipscpu.cp2cr[ 0 ].d;
-	case MIPS_CP2CR1:	return mipscpu.cp2cr[ 1 ].d;
-	case MIPS_CP2CR2:	return mipscpu.cp2cr[ 2 ].d;
-	case MIPS_CP2CR3:	return mipscpu.cp2cr[ 3 ].d;
-	case MIPS_CP2CR4:	return mipscpu.cp2cr[ 4 ].d;
-	case MIPS_CP2CR5:	return mipscpu.cp2cr[ 5 ].d;
-	case MIPS_CP2CR6:	return mipscpu.cp2cr[ 6 ].d;
-	case MIPS_CP2CR7:	return mipscpu.cp2cr[ 7 ].d;
-	case MIPS_CP2CR8:	return mipscpu.cp2cr[ 8 ].d;
-	case MIPS_CP2CR9:	return mipscpu.cp2cr[ 9 ].d;
-	case MIPS_CP2CR10:	return mipscpu.cp2cr[ 10 ].d;
-	case MIPS_CP2CR11:	return mipscpu.cp2cr[ 11 ].d;
-	case MIPS_CP2CR12:	return mipscpu.cp2cr[ 12 ].d;
-	case MIPS_CP2CR13:	return mipscpu.cp2cr[ 13 ].d;
-	case MIPS_CP2CR14:	return mipscpu.cp2cr[ 14 ].d;
-	case MIPS_CP2CR15:	return mipscpu.cp2cr[ 15 ].d;
-	case MIPS_CP2CR16:	return mipscpu.cp2cr[ 16 ].d;
-	case MIPS_CP2CR17:	return mipscpu.cp2cr[ 17 ].d;
-	case MIPS_CP2CR18:	return mipscpu.cp2cr[ 18 ].d;
-	case MIPS_CP2CR19:	return mipscpu.cp2cr[ 19 ].d;
-	case MIPS_CP2CR20:	return mipscpu.cp2cr[ 20 ].d;
-	case MIPS_CP2CR21:	return mipscpu.cp2cr[ 21 ].d;
-	case MIPS_CP2CR22:	return mipscpu.cp2cr[ 22 ].d;
-	case MIPS_CP2CR23:	return mipscpu.cp2cr[ 23 ].d;
-	case MIPS_CP2CR24:	return mipscpu.cp2cr[ 24 ].d;
-	case MIPS_CP2CR25:	return mipscpu.cp2cr[ 25 ].d;
-	case MIPS_CP2CR26:	return mipscpu.cp2cr[ 26 ].d;
-	case MIPS_CP2CR27:	return mipscpu.cp2cr[ 27 ].d;
-	case MIPS_CP2CR28:	return mipscpu.cp2cr[ 28 ].d;
-	case MIPS_CP2CR29:	return mipscpu.cp2cr[ 29 ].d;
-	case MIPS_CP2CR30:	return mipscpu.cp2cr[ 30 ].d;
-	case MIPS_CP2CR31:	return mipscpu.cp2cr[ 31 ].d;
-	}
-	return 0;
-}
-
-void mips_set_reg( int regnum, unsigned val )
-{
-	switch( regnum )
-	{
-	case REG_PC:		mips_set_pc( val );				break;
-	case MIPS_PC:		mips_set_pc( val );				break;
-	case REG_SP:		/* no stack */					break;
-	case MIPS_DELAYV:	mipscpu.delayv = val;			break;
-	case MIPS_DELAYR:	if( val <= REGPC ) mipscpu.delayr = val; break;
-	case MIPS_HI:		mipscpu.hi = val;				break;
-	case MIPS_LO:		mipscpu.lo = val;				break;
-	case MIPS_R0:		mipscpu.r[ 0 ] = val;			break;
-	case MIPS_R1:		mipscpu.r[ 1 ] = val;			break;
-	case MIPS_R2:		mipscpu.r[ 2 ] = val;			break;
-	case MIPS_R3:		mipscpu.r[ 3 ] = val;			break;
-	case MIPS_R4:		mipscpu.r[ 4 ] = val;			break;
-	case MIPS_R5:		mipscpu.r[ 5 ] = val;			break;
-	case MIPS_R6:		mipscpu.r[ 6 ] = val;			break;
-	case MIPS_R7:		mipscpu.r[ 7 ] = val;			break;
-	case MIPS_R8:		mipscpu.r[ 8 ] = val;			break;
-	case MIPS_R9:		mipscpu.r[ 9 ] = val;			break;
-	case MIPS_R10:		mipscpu.r[ 10 ] = val;			break;
-	case MIPS_R11:		mipscpu.r[ 11 ] = val;			break;
-	case MIPS_R12:		mipscpu.r[ 12 ] = val;			break;
-	case MIPS_R13:		mipscpu.r[ 13 ] = val;			break;
-	case MIPS_R14:		mipscpu.r[ 14 ] = val;			break;
-	case MIPS_R15:		mipscpu.r[ 15 ] = val;			break;
-	case MIPS_R16:		mipscpu.r[ 16 ] = val;			break;
-	case MIPS_R17:		mipscpu.r[ 17 ] = val;			break;
-	case MIPS_R18:		mipscpu.r[ 18 ] = val;			break;
-	case MIPS_R19:		mipscpu.r[ 19 ] = val;			break;
-	case MIPS_R20:		mipscpu.r[ 20 ] = val;			break;
-	case MIPS_R21:		mipscpu.r[ 21 ] = val;			break;
-	case MIPS_R22:		mipscpu.r[ 22 ] = val;			break;
-	case MIPS_R23:		mipscpu.r[ 23 ] = val;			break;
-	case MIPS_R24:		mipscpu.r[ 24 ] = val;			break;
-	case MIPS_R25:		mipscpu.r[ 25 ] = val;			break;
-	case MIPS_R26:		mipscpu.r[ 26 ] = val;			break;
-	case MIPS_R27:		mipscpu.r[ 27 ] = val;			break;
-	case MIPS_R28:		mipscpu.r[ 28 ] = val;			break;
-	case MIPS_R29:		mipscpu.r[ 29 ] = val;			break;
-	case MIPS_R30:		mipscpu.r[ 30 ] = val;			break;
-	case MIPS_R31:		mipscpu.r[ 31 ] = val;			break;
-	case MIPS_CP0R0:	mips_set_cp0r( 0, val );		break;
-	case MIPS_CP0R1:	mips_set_cp0r( 1, val );		break;
-	case MIPS_CP0R2:	mips_set_cp0r( 2, val );		break;
-	case MIPS_CP0R3:	mips_set_cp0r( 3, val );		break;
-	case MIPS_CP0R4:	mips_set_cp0r( 4, val );		break;
-	case MIPS_CP0R5:	mips_set_cp0r( 5, val );		break;
-	case MIPS_CP0R6:	mips_set_cp0r( 6, val );		break;
-	case MIPS_CP0R7:	mips_set_cp0r( 7, val );		break;
-	case MIPS_CP0R8:	mips_set_cp0r( 8, val );		break;
-	case MIPS_CP0R9:	mips_set_cp0r( 9, val );		break;
-	case MIPS_CP0R10:	mips_set_cp0r( 10, val );		break;
-	case MIPS_CP0R11:	mips_set_cp0r( 11, val );		break;
-	case MIPS_CP0R12:	mips_set_cp0r( 12, val );		break;
-	case MIPS_CP0R13:	mips_set_cp0r( 13, val );		break;
-	case MIPS_CP0R14:	mips_set_cp0r( 14, val );		break;
-	case MIPS_CP0R15:	mips_set_cp0r( 15, val );		break;
-	case MIPS_CP0R16:	mips_set_cp0r( 16, val );		break;
-	case MIPS_CP0R17:	mips_set_cp0r( 17, val );		break;
-	case MIPS_CP0R18:	mips_set_cp0r( 18, val );		break;
-	case MIPS_CP0R19:	mips_set_cp0r( 19, val );		break;
-	case MIPS_CP0R20:	mips_set_cp0r( 20, val );		break;
-	case MIPS_CP0R21:	mips_set_cp0r( 21, val );		break;
-	case MIPS_CP0R22:	mips_set_cp0r( 22, val );		break;
-	case MIPS_CP0R23:	mips_set_cp0r( 23, val );		break;
-	case MIPS_CP0R24:	mips_set_cp0r( 24, val );		break;
-	case MIPS_CP0R25:	mips_set_cp0r( 25, val );		break;
-	case MIPS_CP0R26:	mips_set_cp0r( 26, val );		break;
-	case MIPS_CP0R27:	mips_set_cp0r( 27, val );		break;
-	case MIPS_CP0R28:	mips_set_cp0r( 28, val );		break;
-	case MIPS_CP0R29:	mips_set_cp0r( 29, val );		break;
-	case MIPS_CP0R30:	mips_set_cp0r( 30, val );		break;
-	case MIPS_CP0R31:	mips_set_cp0r( 31, val );		break;
-	case MIPS_CP2DR0:	mipscpu.cp2dr[ 0 ].d = val;		break;
-	case MIPS_CP2DR1:	mipscpu.cp2dr[ 1 ].d = val;		break;
-	case MIPS_CP2DR2:	mipscpu.cp2dr[ 2 ].d = val;		break;
-	case MIPS_CP2DR3:	mipscpu.cp2dr[ 3 ].d = val;		break;
-	case MIPS_CP2DR4:	mipscpu.cp2dr[ 4 ].d = val;		break;
-	case MIPS_CP2DR5:	mipscpu.cp2dr[ 5 ].d = val;		break;
-	case MIPS_CP2DR6:	mipscpu.cp2dr[ 6 ].d = val;		break;
-	case MIPS_CP2DR7:	mipscpu.cp2dr[ 7 ].d = val;		break;
-	case MIPS_CP2DR8:	mipscpu.cp2dr[ 8 ].d = val;		break;
-	case MIPS_CP2DR9:	mipscpu.cp2dr[ 9 ].d = val;		break;
-	case MIPS_CP2DR10:	mipscpu.cp2dr[ 10 ].d = val;	break;
-	case MIPS_CP2DR11:	mipscpu.cp2dr[ 11 ].d = val;	break;
-	case MIPS_CP2DR12:	mipscpu.cp2dr[ 12 ].d = val;	break;
-	case MIPS_CP2DR13:	mipscpu.cp2dr[ 13 ].d = val;	break;
-	case MIPS_CP2DR14:	mipscpu.cp2dr[ 14 ].d = val;	break;
-	case MIPS_CP2DR15:	mipscpu.cp2dr[ 15 ].d = val;	break;
-	case MIPS_CP2DR16:	mipscpu.cp2dr[ 16 ].d = val;	break;
-	case MIPS_CP2DR17:	mipscpu.cp2dr[ 17 ].d = val;	break;
-	case MIPS_CP2DR18:	mipscpu.cp2dr[ 18 ].d = val;	break;
-	case MIPS_CP2DR19:	mipscpu.cp2dr[ 19 ].d = val;	break;
-	case MIPS_CP2DR20:	mipscpu.cp2dr[ 20 ].d = val;	break;
-	case MIPS_CP2DR21:	mipscpu.cp2dr[ 21 ].d = val;	break;
-	case MIPS_CP2DR22:	mipscpu.cp2dr[ 22 ].d = val;	break;
-	case MIPS_CP2DR23:	mipscpu.cp2dr[ 23 ].d = val;	break;
-	case MIPS_CP2DR24:	mipscpu.cp2dr[ 24 ].d = val;	break;
-	case MIPS_CP2DR25:	mipscpu.cp2dr[ 25 ].d = val;	break;
-	case MIPS_CP2DR26:	mipscpu.cp2dr[ 26 ].d = val;	break;
-	case MIPS_CP2DR27:	mipscpu.cp2dr[ 27 ].d = val;	break;
-	case MIPS_CP2DR28:	mipscpu.cp2dr[ 28 ].d = val;	break;
-	case MIPS_CP2DR29:	mipscpu.cp2dr[ 29 ].d = val;	break;
-	case MIPS_CP2DR30:	mipscpu.cp2dr[ 30 ].d = val;	break;
-	case MIPS_CP2DR31:	mipscpu.cp2dr[ 31 ].d = val;	break;
-	case MIPS_CP2CR0:	mipscpu.cp2cr[ 0 ].d = val;		break;
-	case MIPS_CP2CR1:	mipscpu.cp2cr[ 1 ].d = val;		break;
-	case MIPS_CP2CR2:	mipscpu.cp2cr[ 2 ].d = val;		break;
-	case MIPS_CP2CR3:	mipscpu.cp2cr[ 3 ].d = val;		break;
-	case MIPS_CP2CR4:	mipscpu.cp2cr[ 4 ].d = val;		break;
-	case MIPS_CP2CR5:	mipscpu.cp2cr[ 5 ].d = val;		break;
-	case MIPS_CP2CR6:	mipscpu.cp2cr[ 6 ].d = val;		break;
-	case MIPS_CP2CR7:	mipscpu.cp2cr[ 7 ].d = val;		break;
-	case MIPS_CP2CR8:	mipscpu.cp2cr[ 8 ].d = val;		break;
-	case MIPS_CP2CR9:	mipscpu.cp2cr[ 9 ].d = val;		break;
-	case MIPS_CP2CR10:	mipscpu.cp2cr[ 10 ].d = val;	break;
-	case MIPS_CP2CR11:	mipscpu.cp2cr[ 11 ].d = val;	break;
-	case MIPS_CP2CR12:	mipscpu.cp2cr[ 12 ].d = val;	break;
-	case MIPS_CP2CR13:	mipscpu.cp2cr[ 13 ].d = val;	break;
-	case MIPS_CP2CR14:	mipscpu.cp2cr[ 14 ].d = val;	break;
-	case MIPS_CP2CR15:	mipscpu.cp2cr[ 15 ].d = val;	break;
-	case MIPS_CP2CR16:	mipscpu.cp2cr[ 16 ].d = val;	break;
-	case MIPS_CP2CR17:	mipscpu.cp2cr[ 17 ].d = val;	break;
-	case MIPS_CP2CR18:	mipscpu.cp2cr[ 18 ].d = val;	break;
-	case MIPS_CP2CR19:	mipscpu.cp2cr[ 19 ].d = val;	break;
-	case MIPS_CP2CR20:	mipscpu.cp2cr[ 20 ].d = val;	break;
-	case MIPS_CP2CR21:	mipscpu.cp2cr[ 21 ].d = val;	break;
-	case MIPS_CP2CR22:	mipscpu.cp2cr[ 22 ].d = val;	break;
-	case MIPS_CP2CR23:	mipscpu.cp2cr[ 23 ].d = val;	break;
-	case MIPS_CP2CR24:	mipscpu.cp2cr[ 24 ].d = val;	break;
-	case MIPS_CP2CR25:	mipscpu.cp2cr[ 25 ].d = val;	break;
-	case MIPS_CP2CR26:	mipscpu.cp2cr[ 26 ].d = val;	break;
-	case MIPS_CP2CR27:	mipscpu.cp2cr[ 27 ].d = val;	break;
-	case MIPS_CP2CR28:	mipscpu.cp2cr[ 28 ].d = val;	break;
-	case MIPS_CP2CR29:	mipscpu.cp2cr[ 29 ].d = val;	break;
-	case MIPS_CP2CR30:	mipscpu.cp2cr[ 30 ].d = val;	break;
-	case MIPS_CP2CR31:	mipscpu.cp2cr[ 31 ].d = val;	break;
+		change_pc( mipscpu.pc );
 	}
 }
 
@@ -2137,7 +1847,7 @@ void mips_set_nmi_line( int state )
 	/* no nmi */
 }
 
-void mips_set_irq_line( int irqline, int state )
+static void mips_set_irq_line( int irqline, int state )
 {
 	UINT32 ip;
 
@@ -2186,189 +1896,21 @@ void mips_set_irq_line( int irqline, int state )
 	}
 }
 
-void mips_set_irq_callback( int (*callback)(int irqline) )
-{
-	mipscpu.irq_callback = callback;
-}
-
 /****************************************************************************
  * Return a formatted string for a register
  ****************************************************************************/
 
-const char *mips_info( void *context, int regnum )
-{
-	static char buffer[ 64 ][ 47 + 1 ];
-	static int which = 0;
-	mips_cpu_context *r = context;
-
-	which++;
-	which %= 64;
-	buffer[ which ][ 0 ] = '\0';
-	if( !context )
-	{
-		static mips_cpu_context tmp;
-		mips_get_context( &tmp );
-		r = &tmp;
-	}
-
-	switch( regnum )
-	{
-	case CPU_INFO_REG + MIPS_PC:		sprintf( buffer[ which ], "pc      :%08x", r->pc );		break;
-	case CPU_INFO_REG + MIPS_DELAYV:	sprintf( buffer[ which ], "delay   :%08x", r->delayv );			break;
-	case CPU_INFO_REG + MIPS_DELAYR:	sprintf( buffer[ which ], "delay %s:%02x", delayn[ r->delayr ], r->delayr ); break;
-	case CPU_INFO_REG + MIPS_HI:		sprintf( buffer[ which ], "hi      :%08x", r->hi );		break;
-	case CPU_INFO_REG + MIPS_LO:		sprintf( buffer[ which ], "lo      :%08x", r->lo );		break;
-	case CPU_INFO_REG + MIPS_R0:		sprintf( buffer[ which ], "zero    :%08x", r->r[ 0 ] );			break;
-	case CPU_INFO_REG + MIPS_R1:		sprintf( buffer[ which ], "at      :%08x", r->r[ 1 ] );			break;
-	case CPU_INFO_REG + MIPS_R2:		sprintf( buffer[ which ], "v0      :%08x", r->r[ 2 ] );			break;
-	case CPU_INFO_REG + MIPS_R3:		sprintf( buffer[ which ], "v1      :%08x", r->r[ 3 ] );			break;
-	case CPU_INFO_REG + MIPS_R4:		sprintf( buffer[ which ], "a0      :%08x", r->r[ 4 ] );			break;
-	case CPU_INFO_REG + MIPS_R5:		sprintf( buffer[ which ], "a1      :%08x", r->r[ 5 ] );			break;
-	case CPU_INFO_REG + MIPS_R6:		sprintf( buffer[ which ], "a2      :%08x", r->r[ 6 ] );			break;
-	case CPU_INFO_REG + MIPS_R7:		sprintf( buffer[ which ], "a3      :%08x", r->r[ 7 ] );			break;
-	case CPU_INFO_REG + MIPS_R8:		sprintf( buffer[ which ], "t0      :%08x", r->r[ 8 ] );			break;
-	case CPU_INFO_REG + MIPS_R9:		sprintf( buffer[ which ], "t1      :%08x", r->r[ 9 ] );			break;
-	case CPU_INFO_REG + MIPS_R10:		sprintf( buffer[ which ], "t2      :%08x", r->r[ 10 ] );		break;
-	case CPU_INFO_REG + MIPS_R11:		sprintf( buffer[ which ], "t3      :%08x", r->r[ 11 ] );		break;
-	case CPU_INFO_REG + MIPS_R12:		sprintf( buffer[ which ], "t4      :%08x", r->r[ 12 ] );		break;
-	case CPU_INFO_REG + MIPS_R13:		sprintf( buffer[ which ], "t5      :%08x", r->r[ 13 ] );		break;
-	case CPU_INFO_REG + MIPS_R14:		sprintf( buffer[ which ], "t6      :%08x", r->r[ 14 ] );		break;
-	case CPU_INFO_REG + MIPS_R15:		sprintf( buffer[ which ], "t7      :%08x", r->r[ 15 ] );		break;
-	case CPU_INFO_REG + MIPS_R16:		sprintf( buffer[ which ], "s0      :%08x", r->r[ 16 ] );		break;
-	case CPU_INFO_REG + MIPS_R17:		sprintf( buffer[ which ], "s1      :%08x", r->r[ 17 ] );		break;
-	case CPU_INFO_REG + MIPS_R18:		sprintf( buffer[ which ], "s2      :%08x", r->r[ 18 ] );		break;
-	case CPU_INFO_REG + MIPS_R19:		sprintf( buffer[ which ], "s3      :%08x", r->r[ 19 ] );		break;
-	case CPU_INFO_REG + MIPS_R20:		sprintf( buffer[ which ], "s4      :%08x", r->r[ 20 ] );		break;
-	case CPU_INFO_REG + MIPS_R21:		sprintf( buffer[ which ], "s5      :%08x", r->r[ 21 ] );		break;
-	case CPU_INFO_REG + MIPS_R22:		sprintf( buffer[ which ], "s6      :%08x", r->r[ 22 ] );		break;
-	case CPU_INFO_REG + MIPS_R23:		sprintf( buffer[ which ], "s7      :%08x", r->r[ 23 ] );		break;
-	case CPU_INFO_REG + MIPS_R24:		sprintf( buffer[ which ], "t8      :%08x", r->r[ 24 ] );		break;
-	case CPU_INFO_REG + MIPS_R25:		sprintf( buffer[ which ], "t9      :%08x", r->r[ 25 ] );		break;
-	case CPU_INFO_REG + MIPS_R26:		sprintf( buffer[ which ], "k0      :%08x", r->r[ 26 ] );		break;
-	case CPU_INFO_REG + MIPS_R27:		sprintf( buffer[ which ], "k1      :%08x", r->r[ 27 ] );		break;
-	case CPU_INFO_REG + MIPS_R28:		sprintf( buffer[ which ], "gp      :%08x", r->r[ 28 ] );		break;
-	case CPU_INFO_REG + MIPS_R29:		sprintf( buffer[ which ], "sp      :%08x", r->r[ 29 ] );		break;
-	case CPU_INFO_REG + MIPS_R30:		sprintf( buffer[ which ], "fp      :%08x", r->r[ 30 ] );		break;
-	case CPU_INFO_REG + MIPS_R31:		sprintf( buffer[ which ], "ra      :%08x", r->r[ 31 ] );		break;
-	case CPU_INFO_REG + MIPS_CP0R0:		sprintf( buffer[ which ], "Index   :%08x", r->cp0r[ 0 ] );		break;
-	case CPU_INFO_REG + MIPS_CP0R1:		sprintf( buffer[ which ], "Random  :%08x", r->cp0r[ 1 ] );		break;
-	case CPU_INFO_REG + MIPS_CP0R2:		sprintf( buffer[ which ], "EntryLo :%08x", r->cp0r[ 2 ] );		break;
-	case CPU_INFO_REG + MIPS_CP0R3:		sprintf( buffer[ which ], "cp0r3   :%08x", r->cp0r[ 3 ] );		break;
-	case CPU_INFO_REG + MIPS_CP0R4:		sprintf( buffer[ which ], "Context :%08x", r->cp0r[ 4 ] );		break;
-	case CPU_INFO_REG + MIPS_CP0R5:		sprintf( buffer[ which ], "cp0r5   :%08x", r->cp0r[ 5 ] );		break;
-	case CPU_INFO_REG + MIPS_CP0R6:		sprintf( buffer[ which ], "cp0r6   :%08x", r->cp0r[ 6 ] );		break;
-	case CPU_INFO_REG + MIPS_CP0R7:		sprintf( buffer[ which ], "cp0r7   :%08x", r->cp0r[ 7 ] );		break;
-	case CPU_INFO_REG + MIPS_CP0R8:		sprintf( buffer[ which ], "BadVAddr:%08x", r->cp0r[ 8 ] );		break;
-	case CPU_INFO_REG + MIPS_CP0R9:		sprintf( buffer[ which ], "cp0r9   :%08x", r->cp0r[ 9 ] );		break;
-	case CPU_INFO_REG + MIPS_CP0R10:	sprintf( buffer[ which ], "EntryHi :%08x", r->cp0r[ 10 ] );		break;
-	case CPU_INFO_REG + MIPS_CP0R11:	sprintf( buffer[ which ], "cp0r11  :%08x", r->cp0r[ 11 ] );		break;
-	case CPU_INFO_REG + MIPS_CP0R12:	sprintf( buffer[ which ], "SR      :%08x", r->cp0r[ 12 ] );		break;
-	case CPU_INFO_REG + MIPS_CP0R13:	sprintf( buffer[ which ], "Cause   :%08x", r->cp0r[ 13 ] );		break;
-	case CPU_INFO_REG + MIPS_CP0R14:	sprintf( buffer[ which ], "EPC     :%08x", r->cp0r[ 14 ] );		break;
-	case CPU_INFO_REG + MIPS_CP0R15:	sprintf( buffer[ which ], "PRId    :%08x", r->cp0r[ 15 ] );		break;
-	case CPU_INFO_REG + MIPS_CP0R16:	sprintf( buffer[ which ], "cp0r16  :%08x", r->cp0r[ 16 ] );		break;
-	case CPU_INFO_REG + MIPS_CP0R17:	sprintf( buffer[ which ], "cp0r17  :%08x", r->cp0r[ 17 ] );		break;
-	case CPU_INFO_REG + MIPS_CP0R18:	sprintf( buffer[ which ], "cp0r18  :%08x", r->cp0r[ 18 ] );		break;
-	case CPU_INFO_REG + MIPS_CP0R19:	sprintf( buffer[ which ], "cp0r19  :%08x", r->cp0r[ 19 ] );		break;
-	case CPU_INFO_REG + MIPS_CP0R20:	sprintf( buffer[ which ], "cp0r20  :%08x", r->cp0r[ 20 ] );		break;
-	case CPU_INFO_REG + MIPS_CP0R21:	sprintf( buffer[ which ], "cp0r21  :%08x", r->cp0r[ 21 ] );		break;
-	case CPU_INFO_REG + MIPS_CP0R22:	sprintf( buffer[ which ], "cp0r22  :%08x", r->cp0r[ 22 ] );		break;
-	case CPU_INFO_REG + MIPS_CP0R23:	sprintf( buffer[ which ], "cp0r23  :%08x", r->cp0r[ 23 ] );		break;
-	case CPU_INFO_REG + MIPS_CP0R24:	sprintf( buffer[ which ], "cp0r24  :%08x", r->cp0r[ 24 ] );		break;
-	case CPU_INFO_REG + MIPS_CP0R25:	sprintf( buffer[ which ], "cp0r25  :%08x", r->cp0r[ 25 ] );		break;
-	case CPU_INFO_REG + MIPS_CP0R26:	sprintf( buffer[ which ], "cp0r26  :%08x", r->cp0r[ 26 ] );		break;
-	case CPU_INFO_REG + MIPS_CP0R27:	sprintf( buffer[ which ], "cp0r27  :%08x", r->cp0r[ 27 ] );		break;
-	case CPU_INFO_REG + MIPS_CP0R28:	sprintf( buffer[ which ], "cp0r28  :%08x", r->cp0r[ 28 ] );		break;
-	case CPU_INFO_REG + MIPS_CP0R29:	sprintf( buffer[ which ], "cp0r29  :%08x", r->cp0r[ 29 ] );		break;
-	case CPU_INFO_REG + MIPS_CP0R30:	sprintf( buffer[ which ], "cp0r30  :%08x", r->cp0r[ 30 ] );		break;
-	case CPU_INFO_REG + MIPS_CP0R31:	sprintf( buffer[ which ], "cp0r31  :%08x", r->cp0r[ 31 ] );		break;
-	case CPU_INFO_REG + MIPS_CP2DR0:	sprintf( buffer[ which ], "vxy0    :%08x", r->cp2dr[ 0 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2DR1:	sprintf( buffer[ which ], "vz0     :%08x", r->cp2dr[ 1 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2DR2:	sprintf( buffer[ which ], "vxy1    :%08x", r->cp2dr[ 2 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2DR3:	sprintf( buffer[ which ], "vz1     :%08x", r->cp2dr[ 3 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2DR4:	sprintf( buffer[ which ], "vxy2    :%08x", r->cp2dr[ 4 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2DR5:	sprintf( buffer[ which ], "vz2     :%08x", r->cp2dr[ 5 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2DR6:	sprintf( buffer[ which ], "rgb     :%08x", r->cp2dr[ 6 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2DR7:	sprintf( buffer[ which ], "otz     :%08x", r->cp2dr[ 7 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2DR8:	sprintf( buffer[ which ], "ir0     :%08x", r->cp2dr[ 8 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2DR9:	sprintf( buffer[ which ], "ir1     :%08x", r->cp2dr[ 9 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2DR10:	sprintf( buffer[ which ], "ir2     :%08x", r->cp2dr[ 10 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2DR11:	sprintf( buffer[ which ], "ir3     :%08x", r->cp2dr[ 11 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2DR12:	sprintf( buffer[ which ], "sxy0    :%08x", r->cp2dr[ 12 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2DR13:	sprintf( buffer[ which ], "sxy1    :%08x", r->cp2dr[ 13 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2DR14:	sprintf( buffer[ which ], "sxy2    :%08x", r->cp2dr[ 14 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2DR15:	sprintf( buffer[ which ], "sxyp    :%08x", r->cp2dr[ 15 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2DR16:	sprintf( buffer[ which ], "sz0     :%08x", r->cp2dr[ 16 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2DR17:	sprintf( buffer[ which ], "sz1     :%08x", r->cp2dr[ 17 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2DR18:	sprintf( buffer[ which ], "sz2     :%08x", r->cp2dr[ 18 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2DR19:	sprintf( buffer[ which ], "sz3     :%08x", r->cp2dr[ 19 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2DR20:	sprintf( buffer[ which ], "rgb0    :%08x", r->cp2dr[ 20 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2DR21:	sprintf( buffer[ which ], "rgb1    :%08x", r->cp2dr[ 21 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2DR22:	sprintf( buffer[ which ], "rgb2    :%08x", r->cp2dr[ 22 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2DR23:	sprintf( buffer[ which ], "res1    :%08x", r->cp2dr[ 23 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2DR24:	sprintf( buffer[ which ], "mac0    :%08x", r->cp2dr[ 24 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2DR25:	sprintf( buffer[ which ], "mac1    :%08x", r->cp2dr[ 25 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2DR26:	sprintf( buffer[ which ], "mac2    :%08x", r->cp2dr[ 26 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2DR27:	sprintf( buffer[ which ], "mac3    :%08x", r->cp2dr[ 27 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2DR28:	sprintf( buffer[ which ], "irgb    :%08x", r->cp2dr[ 28 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2DR29:	sprintf( buffer[ which ], "orgb    :%08x", r->cp2dr[ 29 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2DR30:	sprintf( buffer[ which ], "lzcs    :%08x", r->cp2dr[ 30 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2DR31:	sprintf( buffer[ which ], "lzcr    :%08x", r->cp2dr[ 31 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2CR0:	sprintf( buffer[ which ], "r11r12  :%08x", r->cp2cr[ 0 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2CR1:	sprintf( buffer[ which ], "r13r21  :%08x", r->cp2cr[ 1 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2CR2:	sprintf( buffer[ which ], "r22r23  :%08x", r->cp2cr[ 2 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2CR3:	sprintf( buffer[ which ], "r31r32  :%08x", r->cp2cr[ 3 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2CR4:	sprintf( buffer[ which ], "r33     :%08x", r->cp2cr[ 4 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2CR5:	sprintf( buffer[ which ], "trx     :%08x", r->cp2cr[ 5 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2CR6:	sprintf( buffer[ which ], "try     :%08x", r->cp2cr[ 6 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2CR7:	sprintf( buffer[ which ], "trz     :%08x", r->cp2cr[ 7 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2CR8:	sprintf( buffer[ which ], "l11l12  :%08x", r->cp2cr[ 8 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2CR9:	sprintf( buffer[ which ], "l13l21  :%08x", r->cp2cr[ 9 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2CR10:	sprintf( buffer[ which ], "l22l23  :%08x", r->cp2cr[ 10 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2CR11:	sprintf( buffer[ which ], "l31l32  :%08x", r->cp2cr[ 11 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2CR12:	sprintf( buffer[ which ], "l33     :%08x", r->cp2cr[ 12 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2CR13:	sprintf( buffer[ which ], "rbk     :%08x", r->cp2cr[ 13 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2CR14:	sprintf( buffer[ which ], "gbk     :%08x", r->cp2cr[ 14 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2CR15:	sprintf( buffer[ which ], "bbk     :%08x", r->cp2cr[ 15 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2CR16:	sprintf( buffer[ which ], "lr1lr2  :%08x", r->cp2cr[ 16 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2CR17:	sprintf( buffer[ which ], "lr31g1  :%08x", r->cp2cr[ 17 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2CR18:	sprintf( buffer[ which ], "lg2lg3  :%08x", r->cp2cr[ 18 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2CR19:	sprintf( buffer[ which ], "lb1lb2  :%08x", r->cp2cr[ 19 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2CR20:	sprintf( buffer[ which ], "lb3     :%08x", r->cp2cr[ 20 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2CR21:	sprintf( buffer[ which ], "rfc     :%08x", r->cp2cr[ 21 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2CR22:	sprintf( buffer[ which ], "gfc     :%08x", r->cp2cr[ 22 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2CR23:	sprintf( buffer[ which ], "bfc     :%08x", r->cp2cr[ 23 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2CR24:	sprintf( buffer[ which ], "ofx     :%08x", r->cp2cr[ 24 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2CR25:	sprintf( buffer[ which ], "ofy     :%08x", r->cp2cr[ 25 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2CR26:	sprintf( buffer[ which ], "h       :%08x", r->cp2cr[ 26 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2CR27:	sprintf( buffer[ which ], "dqa     :%08x", r->cp2cr[ 27 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2CR28:	sprintf( buffer[ which ], "dqb     :%08x", r->cp2cr[ 28 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2CR29:	sprintf( buffer[ which ], "zsf3    :%08x", r->cp2cr[ 29 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2CR30:	sprintf( buffer[ which ], "zsf4    :%08x", r->cp2cr[ 30 ].d );	break;
-	case CPU_INFO_REG + MIPS_CP2CR31:	sprintf( buffer[ which ], "flag    :%08x", r->cp2cr[ 31 ].d );	break;
-	case CPU_INFO_FLAGS:		return "";
-	case CPU_INFO_NAME:			return "PSX CPU";
-	case CPU_INFO_FAMILY:		return "mipscpu";
-	case CPU_INFO_VERSION:		return "1.4";
-	case CPU_INFO_FILE:			return __FILE__;
-	case CPU_INFO_CREDITS:		return "Copyright 2003 smf";
-	case CPU_INFO_REG_LAYOUT:	return (const char*)mips_reg_layout;
-	case CPU_INFO_WIN_LAYOUT:	return (const char*)mips_win_layout;
-	}
-	return buffer[ which ];
-}
-
 unsigned mips_dasm( char *buffer, UINT32 pc )
 {
 	unsigned ret;
-	change_pc32ledw( pc );
+	change_pc( pc );
 #ifdef MAME_DEBUG
 	ret = DasmMIPS( buffer, pc );
 #else
 	sprintf( buffer, "$%08x", cpu_readop32( pc ) );
 	ret = 4;
 #endif
-	change_pc32ledw( mipscpu.pc );
+	change_pc( mipscpu.pc );
 	return ret;
 }
 
@@ -2382,5 +1924,492 @@ static void docop2( int gteop )
 		usrintf_showmessage_secs( 1, "unknown GTE op %08x", gteop );
 		log_cb(RETRO_LOG_DEBUG, LOGPRE  "%08x: unknown GTE op %08x\n", mipscpu.pc, gteop );
 		mips_stop();
+	}
+}
+
+/**************************************************************************
+ * Generic set_info
+ **************************************************************************/
+
+static void mips_set_info(UINT32 state, union cpuinfo *info)
+{
+	if (state >= CPUINFO_INT_INPUT_STATE && state <= CPUINFO_INT_INPUT_STATE_LAST)
+	{
+		mips_set_irq_line(state - CPUINFO_INT_INPUT_STATE, info->i);
+		return;
+	}
+	switch (state)
+	{
+		/* --- the following bits of info are set as 64-bit signed integers --- */
+	case CPUINFO_INT_PC:		mips_set_pc( info->i );				break;
+	case CPUINFO_INT_REGISTER + MIPS_PC:		mips_set_pc( info->i );				break;
+	case CPUINFO_INT_SP:		/* no stack */					break;
+	case CPUINFO_INT_REGISTER + MIPS_DELAYV:	mipscpu.delayv = info->i;			break;
+	case CPUINFO_INT_REGISTER + MIPS_DELAYR:	if( info->i <= REGPC ) mipscpu.delayr = info->i; break;
+	case CPUINFO_INT_REGISTER + MIPS_HI:		mipscpu.hi = info->i;				break;
+	case CPUINFO_INT_REGISTER + MIPS_LO:		mipscpu.lo = info->i;				break;
+	case CPUINFO_INT_REGISTER + MIPS_R0:		mipscpu.r[ 0 ] = info->i;			break;
+	case CPUINFO_INT_REGISTER + MIPS_R1:		mipscpu.r[ 1 ] = info->i;			break;
+	case CPUINFO_INT_REGISTER + MIPS_R2:		mipscpu.r[ 2 ] = info->i;			break;
+	case CPUINFO_INT_REGISTER + MIPS_R3:		mipscpu.r[ 3 ] = info->i;			break;
+	case CPUINFO_INT_REGISTER + MIPS_R4:		mipscpu.r[ 4 ] = info->i;			break;
+	case CPUINFO_INT_REGISTER + MIPS_R5:		mipscpu.r[ 5 ] = info->i;			break;
+	case CPUINFO_INT_REGISTER + MIPS_R6:		mipscpu.r[ 6 ] = info->i;			break;
+	case CPUINFO_INT_REGISTER + MIPS_R7:		mipscpu.r[ 7 ] = info->i;			break;
+	case CPUINFO_INT_REGISTER + MIPS_R8:		mipscpu.r[ 8 ] = info->i;			break;
+	case CPUINFO_INT_REGISTER + MIPS_R9:		mipscpu.r[ 9 ] = info->i;			break;
+	case CPUINFO_INT_REGISTER + MIPS_R10:		mipscpu.r[ 10 ] = info->i;			break;
+	case CPUINFO_INT_REGISTER + MIPS_R11:		mipscpu.r[ 11 ] = info->i;			break;
+	case CPUINFO_INT_REGISTER + MIPS_R12:		mipscpu.r[ 12 ] = info->i;			break;
+	case CPUINFO_INT_REGISTER + MIPS_R13:		mipscpu.r[ 13 ] = info->i;			break;
+	case CPUINFO_INT_REGISTER + MIPS_R14:		mipscpu.r[ 14 ] = info->i;			break;
+	case CPUINFO_INT_REGISTER + MIPS_R15:		mipscpu.r[ 15 ] = info->i;			break;
+	case CPUINFO_INT_REGISTER + MIPS_R16:		mipscpu.r[ 16 ] = info->i;			break;
+	case CPUINFO_INT_REGISTER + MIPS_R17:		mipscpu.r[ 17 ] = info->i;			break;
+	case CPUINFO_INT_REGISTER + MIPS_R18:		mipscpu.r[ 18 ] = info->i;			break;
+	case CPUINFO_INT_REGISTER + MIPS_R19:		mipscpu.r[ 19 ] = info->i;			break;
+	case CPUINFO_INT_REGISTER + MIPS_R20:		mipscpu.r[ 20 ] = info->i;			break;
+	case CPUINFO_INT_REGISTER + MIPS_R21:		mipscpu.r[ 21 ] = info->i;			break;
+	case CPUINFO_INT_REGISTER + MIPS_R22:		mipscpu.r[ 22 ] = info->i;			break;
+	case CPUINFO_INT_REGISTER + MIPS_R23:		mipscpu.r[ 23 ] = info->i;			break;
+	case CPUINFO_INT_REGISTER + MIPS_R24:		mipscpu.r[ 24 ] = info->i;			break;
+	case CPUINFO_INT_REGISTER + MIPS_R25:		mipscpu.r[ 25 ] = info->i;			break;
+	case CPUINFO_INT_REGISTER + MIPS_R26:		mipscpu.r[ 26 ] = info->i;			break;
+	case CPUINFO_INT_REGISTER + MIPS_R27:		mipscpu.r[ 27 ] = info->i;			break;
+	case CPUINFO_INT_REGISTER + MIPS_R28:		mipscpu.r[ 28 ] = info->i;			break;
+	case CPUINFO_INT_REGISTER + MIPS_R29:		mipscpu.r[ 29 ] = info->i;			break;
+	case CPUINFO_INT_REGISTER + MIPS_R30:		mipscpu.r[ 30 ] = info->i;			break;
+	case CPUINFO_INT_REGISTER + MIPS_R31:		mipscpu.r[ 31 ] = info->i;			break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R0:	mips_set_cp0r( 0, info->i );		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R1:	mips_set_cp0r( 1, info->i );		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R2:	mips_set_cp0r( 2, info->i );		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R3:	mips_set_cp0r( 3, info->i );		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R4:	mips_set_cp0r( 4, info->i );		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R5:	mips_set_cp0r( 5, info->i );		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R6:	mips_set_cp0r( 6, info->i );		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R7:	mips_set_cp0r( 7, info->i );		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R8:	mips_set_cp0r( 8, info->i );		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R9:	mips_set_cp0r( 9, info->i );		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R10:	mips_set_cp0r( 10, info->i );		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R11:	mips_set_cp0r( 11, info->i );		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R12:	mips_set_cp0r( 12, info->i );		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R13:	mips_set_cp0r( 13, info->i );		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R14:	mips_set_cp0r( 14, info->i );		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R15:	mips_set_cp0r( 15, info->i );		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R16:	mips_set_cp0r( 16, info->i );		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R17:	mips_set_cp0r( 17, info->i );		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R18:	mips_set_cp0r( 18, info->i );		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R19:	mips_set_cp0r( 19, info->i );		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R20:	mips_set_cp0r( 20, info->i );		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R21:	mips_set_cp0r( 21, info->i );		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R22:	mips_set_cp0r( 22, info->i );		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R23:	mips_set_cp0r( 23, info->i );		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R24:	mips_set_cp0r( 24, info->i );		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R25:	mips_set_cp0r( 25, info->i );		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R26:	mips_set_cp0r( 26, info->i );		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R27:	mips_set_cp0r( 27, info->i );		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R28:	mips_set_cp0r( 28, info->i );		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R29:	mips_set_cp0r( 29, info->i );		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R30:	mips_set_cp0r( 30, info->i );		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R31:	mips_set_cp0r( 31, info->i );		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR0:	mipscpu.cp2dr[ 0 ].d = info->i;		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR1:	mipscpu.cp2dr[ 1 ].d = info->i;		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR2:	mipscpu.cp2dr[ 2 ].d = info->i;		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR3:	mipscpu.cp2dr[ 3 ].d = info->i;		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR4:	mipscpu.cp2dr[ 4 ].d = info->i;		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR5:	mipscpu.cp2dr[ 5 ].d = info->i;		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR6:	mipscpu.cp2dr[ 6 ].d = info->i;		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR7:	mipscpu.cp2dr[ 7 ].d = info->i;		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR8:	mipscpu.cp2dr[ 8 ].d = info->i;		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR9:	mipscpu.cp2dr[ 9 ].d = info->i;		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR10:	mipscpu.cp2dr[ 10 ].d = info->i;	break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR11:	mipscpu.cp2dr[ 11 ].d = info->i;	break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR12:	mipscpu.cp2dr[ 12 ].d = info->i;	break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR13:	mipscpu.cp2dr[ 13 ].d = info->i;	break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR14:	mipscpu.cp2dr[ 14 ].d = info->i;	break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR15:	mipscpu.cp2dr[ 15 ].d = info->i;	break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR16:	mipscpu.cp2dr[ 16 ].d = info->i;	break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR17:	mipscpu.cp2dr[ 17 ].d = info->i;	break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR18:	mipscpu.cp2dr[ 18 ].d = info->i;	break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR19:	mipscpu.cp2dr[ 19 ].d = info->i;	break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR20:	mipscpu.cp2dr[ 20 ].d = info->i;	break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR21:	mipscpu.cp2dr[ 21 ].d = info->i;	break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR22:	mipscpu.cp2dr[ 22 ].d = info->i;	break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR23:	mipscpu.cp2dr[ 23 ].d = info->i;	break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR24:	mipscpu.cp2dr[ 24 ].d = info->i;	break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR25:	mipscpu.cp2dr[ 25 ].d = info->i;	break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR26:	mipscpu.cp2dr[ 26 ].d = info->i;	break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR27:	mipscpu.cp2dr[ 27 ].d = info->i;	break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR28:	mipscpu.cp2dr[ 28 ].d = info->i;	break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR29:	mipscpu.cp2dr[ 29 ].d = info->i;	break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR30:	mipscpu.cp2dr[ 30 ].d = info->i;	break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR31:	mipscpu.cp2dr[ 31 ].d = info->i;	break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR0:	mipscpu.cp2cr[ 0 ].d = info->i;		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR1:	mipscpu.cp2cr[ 1 ].d = info->i;		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR2:	mipscpu.cp2cr[ 2 ].d = info->i;		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR3:	mipscpu.cp2cr[ 3 ].d = info->i;		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR4:	mipscpu.cp2cr[ 4 ].d = info->i;		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR5:	mipscpu.cp2cr[ 5 ].d = info->i;		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR6:	mipscpu.cp2cr[ 6 ].d = info->i;		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR7:	mipscpu.cp2cr[ 7 ].d = info->i;		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR8:	mipscpu.cp2cr[ 8 ].d = info->i;		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR9:	mipscpu.cp2cr[ 9 ].d = info->i;		break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR10:	mipscpu.cp2cr[ 10 ].d = info->i;	break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR11:	mipscpu.cp2cr[ 11 ].d = info->i;	break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR12:	mipscpu.cp2cr[ 12 ].d = info->i;	break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR13:	mipscpu.cp2cr[ 13 ].d = info->i;	break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR14:	mipscpu.cp2cr[ 14 ].d = info->i;	break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR15:	mipscpu.cp2cr[ 15 ].d = info->i;	break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR16:	mipscpu.cp2cr[ 16 ].d = info->i;	break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR17:	mipscpu.cp2cr[ 17 ].d = info->i;	break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR18:	mipscpu.cp2cr[ 18 ].d = info->i;	break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR19:	mipscpu.cp2cr[ 19 ].d = info->i;	break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR20:	mipscpu.cp2cr[ 20 ].d = info->i;	break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR21:	mipscpu.cp2cr[ 21 ].d = info->i;	break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR22:	mipscpu.cp2cr[ 22 ].d = info->i;	break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR23:	mipscpu.cp2cr[ 23 ].d = info->i;	break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR24:	mipscpu.cp2cr[ 24 ].d = info->i;	break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR25:	mipscpu.cp2cr[ 25 ].d = info->i;	break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR26:	mipscpu.cp2cr[ 26 ].d = info->i;	break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR27:	mipscpu.cp2cr[ 27 ].d = info->i;	break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR28:	mipscpu.cp2cr[ 28 ].d = info->i;	break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR29:	mipscpu.cp2cr[ 29 ].d = info->i;	break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR30:	mipscpu.cp2cr[ 30 ].d = info->i;	break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR31:	mipscpu.cp2cr[ 31 ].d = info->i;	break;
+	
+
+		/* --- the following bits of info are set as pointers to data or functions --- */
+		case CPUINFO_PTR_IRQ_CALLBACK:					mipscpu.irq_callback = info->irqcallback;	break;
+	}
+}
+
+
+
+/**************************************************************************
+ * Generic get_info
+ **************************************************************************/
+
+void mips_get_info(UINT32 state, union cpuinfo *info)
+{
+	switch (state)
+	{
+		/* --- the following bits of info are returned as 64-bit signed integers --- */
+		case CPUINFO_INT_CONTEXT_SIZE:					info->i = sizeof( mips_cpu_context );	break;
+		case CPUINFO_INT_INPUT_LINES:					info->i = 1;	break;
+		case CPUINFO_INT_DEFAULT_IRQ_VECTOR:			info->i = 0;	break;
+		case CPUINFO_INT_ENDIANNESS:					info->i = CPU_IS_LE;	break;
+		case CPUINFO_INT_CLOCK_DIVIDER:					info->i = 1;	break;
+		case CPUINFO_INT_MIN_INSTRUCTION_BYTES:			info->i = 4;	break;
+		case CPUINFO_INT_MAX_INSTRUCTION_BYTES:			info->i = 4;	break;
+		case CPUINFO_INT_MIN_CYCLES:					info->i = 1;	break;
+		case CPUINFO_INT_MAX_CYCLES:					info->i = 40;	break;
+
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 32;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 32;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_PROGRAM:	info->i = 0;	break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_DATA:	info->i = 0;	break;
+		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 0;	break;
+		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_IO:		info->i = 0;	break;
+
+	case CPUINFO_INT_PC:		info->i = mipscpu.pc; break;
+	case CPUINFO_INT_REGISTER + MIPS_PC:		info->i = mipscpu.pc; break;
+	case CPUINFO_INT_SP:
+		/* because there is no hardware stack and the pipeline causes the cpu to execute the
+		instruction after a subroutine call before the subroutine is executed there is little
+		chance of cmd_step_over() in mamedbg.c working. */
+						info->i = 0; break;
+	case CPUINFO_INT_REGISTER + MIPS_DELAYV:	info->i = mipscpu.delayv; break;
+	case CPUINFO_INT_REGISTER + MIPS_DELAYR:	info->i = mipscpu.delayr; break;
+	case CPUINFO_INT_REGISTER + MIPS_HI:		info->i = mipscpu.hi; break;
+	case CPUINFO_INT_REGISTER + MIPS_LO:		info->i = mipscpu.lo; break;
+	case CPUINFO_INT_REGISTER + MIPS_R0:		info->i = mipscpu.r[ 0 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_R1:		info->i = mipscpu.r[ 1 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_R2:		info->i = mipscpu.r[ 2 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_R3:		info->i = mipscpu.r[ 3 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_R4:		info->i = mipscpu.r[ 4 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_R5:		info->i = mipscpu.r[ 5 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_R6:		info->i = mipscpu.r[ 6 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_R7:		info->i = mipscpu.r[ 7 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_R8:		info->i = mipscpu.r[ 8 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_R9:		info->i = mipscpu.r[ 9 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_R10:		info->i = mipscpu.r[ 10 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_R11:		info->i = mipscpu.r[ 11 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_R12:		info->i = mipscpu.r[ 12 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_R13:		info->i = mipscpu.r[ 13 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_R14:		info->i = mipscpu.r[ 14 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_R15:		info->i = mipscpu.r[ 15 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_R16:		info->i = mipscpu.r[ 16 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_R17:		info->i = mipscpu.r[ 17 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_R18:		info->i = mipscpu.r[ 18 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_R19:		info->i = mipscpu.r[ 19 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_R20:		info->i = mipscpu.r[ 20 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_R21:		info->i = mipscpu.r[ 21 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_R22:		info->i = mipscpu.r[ 22 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_R23:		info->i = mipscpu.r[ 23 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_R24:		info->i = mipscpu.r[ 24 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_R25:		info->i = mipscpu.r[ 25 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_R26:		info->i = mipscpu.r[ 26 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_R27:		info->i = mipscpu.r[ 27 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_R28:		info->i = mipscpu.r[ 28 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_R29:		info->i = mipscpu.r[ 29 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_R30:		info->i = mipscpu.r[ 30 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_R31:		info->i = mipscpu.r[ 31 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R0:	info->i = mipscpu.cp0r[ 0 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R1:	info->i = mipscpu.cp0r[ 1 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R2:	info->i = mipscpu.cp0r[ 2 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R3:	info->i = mipscpu.cp0r[ 3 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R4:	info->i = mipscpu.cp0r[ 4 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R5:	info->i = mipscpu.cp0r[ 5 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R6:	info->i = mipscpu.cp0r[ 6 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R7:	info->i = mipscpu.cp0r[ 7 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R8:	info->i = mipscpu.cp0r[ 8 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R9:	info->i = mipscpu.cp0r[ 9 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R10:	info->i = mipscpu.cp0r[ 10 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R11:	info->i = mipscpu.cp0r[ 11 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R12:	info->i = mipscpu.cp0r[ 12 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R13:	info->i = mipscpu.cp0r[ 13 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R14:	info->i = mipscpu.cp0r[ 14 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R15:	info->i = mipscpu.cp0r[ 15 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R16:	info->i = mipscpu.cp0r[ 16 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R17:	info->i = mipscpu.cp0r[ 17 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R18:	info->i = mipscpu.cp0r[ 18 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R19:	info->i = mipscpu.cp0r[ 19 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R20:	info->i = mipscpu.cp0r[ 20 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R21:	info->i = mipscpu.cp0r[ 21 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R22:	info->i = mipscpu.cp0r[ 22 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R23:	info->i = mipscpu.cp0r[ 23 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R24:	info->i = mipscpu.cp0r[ 24 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R25:	info->i = mipscpu.cp0r[ 25 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R26:	info->i = mipscpu.cp0r[ 26 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R27:	info->i = mipscpu.cp0r[ 27 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R28:	info->i = mipscpu.cp0r[ 28 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R29:	info->i = mipscpu.cp0r[ 29 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R30:	info->i = mipscpu.cp0r[ 30 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP0R31:	info->i = mipscpu.cp0r[ 31 ]; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR0:	info->i = mipscpu.cp2dr[ 0 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR1:	info->i = mipscpu.cp2dr[ 1 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR2:	info->i = mipscpu.cp2dr[ 2 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR3:	info->i = mipscpu.cp2dr[ 3 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR4:	info->i = mipscpu.cp2dr[ 4 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR5:	info->i = mipscpu.cp2dr[ 5 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR6:	info->i = mipscpu.cp2dr[ 6 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR7:	info->i = mipscpu.cp2dr[ 7 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR8:	info->i = mipscpu.cp2dr[ 8 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR9:	info->i = mipscpu.cp2dr[ 9 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR10:	info->i = mipscpu.cp2dr[ 10 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR11:	info->i = mipscpu.cp2dr[ 11 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR12:	info->i = mipscpu.cp2dr[ 12 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR13:	info->i = mipscpu.cp2dr[ 13 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR14:	info->i = mipscpu.cp2dr[ 14 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR15:	info->i = mipscpu.cp2dr[ 15 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR16:	info->i = mipscpu.cp2dr[ 16 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR17:	info->i = mipscpu.cp2dr[ 17 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR18:	info->i = mipscpu.cp2dr[ 18 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR19:	info->i = mipscpu.cp2dr[ 19 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR20:	info->i = mipscpu.cp2dr[ 20 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR21:	info->i = mipscpu.cp2dr[ 21 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR22:	info->i = mipscpu.cp2dr[ 22 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR23:	info->i = mipscpu.cp2dr[ 23 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR24:	info->i = mipscpu.cp2dr[ 24 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR25:	info->i = mipscpu.cp2dr[ 25 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR26:	info->i = mipscpu.cp2dr[ 26 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR27:	info->i = mipscpu.cp2dr[ 27 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR28:	info->i = mipscpu.cp2dr[ 28 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR29:	info->i = mipscpu.cp2dr[ 29 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR30:	info->i = mipscpu.cp2dr[ 30 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2DR31:	info->i = mipscpu.cp2dr[ 31 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR0:	info->i = mipscpu.cp2cr[ 0 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR1:	info->i = mipscpu.cp2cr[ 1 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR2:	info->i = mipscpu.cp2cr[ 2 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR3:	info->i = mipscpu.cp2cr[ 3 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR4:	info->i = mipscpu.cp2cr[ 4 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR5:	info->i = mipscpu.cp2cr[ 5 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR6:	info->i = mipscpu.cp2cr[ 6 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR7:	info->i = mipscpu.cp2cr[ 7 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR8:	info->i = mipscpu.cp2cr[ 8 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR9:	info->i = mipscpu.cp2cr[ 9 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR10:	info->i = mipscpu.cp2cr[ 10 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR11:	info->i = mipscpu.cp2cr[ 11 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR12:	info->i = mipscpu.cp2cr[ 12 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR13:	info->i = mipscpu.cp2cr[ 13 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR14:	info->i = mipscpu.cp2cr[ 14 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR15:	info->i = mipscpu.cp2cr[ 15 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR16:	info->i = mipscpu.cp2cr[ 16 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR17:	info->i = mipscpu.cp2cr[ 17 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR18:	info->i = mipscpu.cp2cr[ 18 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR19:	info->i = mipscpu.cp2cr[ 19 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR20:	info->i = mipscpu.cp2cr[ 20 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR21:	info->i = mipscpu.cp2cr[ 21 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR22:	info->i = mipscpu.cp2cr[ 22 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR23:	info->i = mipscpu.cp2cr[ 23 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR24:	info->i = mipscpu.cp2cr[ 24 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR25:	info->i = mipscpu.cp2cr[ 25 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR26:	info->i = mipscpu.cp2cr[ 26 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR27:	info->i = mipscpu.cp2cr[ 27 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR28:	info->i = mipscpu.cp2cr[ 28 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR29:	info->i = mipscpu.cp2cr[ 29 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR30:	info->i = mipscpu.cp2cr[ 30 ].d; break;
+	case CPUINFO_INT_REGISTER + MIPS_CP2CR31:	info->i = mipscpu.cp2cr[ 31 ].d; break;
+	
+
+		/* --- the following bits of info are returned as pointers to data or functions --- */
+		case CPUINFO_PTR_SET_INFO:						info->setinfo = mips_set_info;	break;
+		case CPUINFO_PTR_GET_CONTEXT:					info->getcontext = mips_get_context;	break;
+		case CPUINFO_PTR_SET_CONTEXT:					info->setcontext = mips_set_context;	break;
+		case CPUINFO_PTR_INIT:							info->init = mips_init;	break;
+		case CPUINFO_PTR_RESET:							info->reset = mips_reset;	break;
+		case CPUINFO_PTR_EXIT:							info->exit = mips_exit;	break;
+		case CPUINFO_PTR_EXECUTE:						info->execute = mips_execute;	break;
+		case CPUINFO_PTR_BURN:							info->burn = NULL;	break;
+		case CPUINFO_PTR_DISASSEMBLE:					info->disassemble = mips_dasm;	break;
+		case CPUINFO_PTR_IRQ_CALLBACK:					info->irqcallback = mipscpu.irq_callback;	break;
+		case CPUINFO_PTR_INSTRUCTION_COUNTER:			info->icount = &mips_ICount;	break;
+
+		/* --- the following bits of info are returned as NULL-terminated strings --- */
+	case CPUINFO_STR_REGISTER + MIPS_PC:		sprintf( info->s = cpuintrf_temp_str(), "pc      :%08x", mipscpu.pc );		break;
+	case CPUINFO_STR_REGISTER + MIPS_DELAYV:	sprintf( info->s = cpuintrf_temp_str(), "delay   :%08x", mipscpu.delayv );			break;
+	case CPUINFO_STR_REGISTER + MIPS_DELAYR:	sprintf( info->s = cpuintrf_temp_str(), "delay %s:%02x", delayn[ mipscpu.delayr ], mipscpu.delayr ); break;
+	case CPUINFO_STR_REGISTER + MIPS_HI:		sprintf( info->s = cpuintrf_temp_str(), "hi      :%08x", mipscpu.hi );		break;
+	case CPUINFO_STR_REGISTER + MIPS_LO:		sprintf( info->s = cpuintrf_temp_str(), "lo      :%08x", mipscpu.lo );		break;
+	case CPUINFO_STR_REGISTER + MIPS_R0:		sprintf( info->s = cpuintrf_temp_str(), "zero    :%08x", mipscpu.r[ 0 ] );			break;
+	case CPUINFO_STR_REGISTER + MIPS_R1:		sprintf( info->s = cpuintrf_temp_str(), "at      :%08x", mipscpu.r[ 1 ] );			break;
+	case CPUINFO_STR_REGISTER + MIPS_R2:		sprintf( info->s = cpuintrf_temp_str(), "v0      :%08x", mipscpu.r[ 2 ] );			break;
+	case CPUINFO_STR_REGISTER + MIPS_R3:		sprintf( info->s = cpuintrf_temp_str(), "v1      :%08x", mipscpu.r[ 3 ] );			break;
+	case CPUINFO_STR_REGISTER + MIPS_R4:		sprintf( info->s = cpuintrf_temp_str(), "a0      :%08x", mipscpu.r[ 4 ] );			break;
+	case CPUINFO_STR_REGISTER + MIPS_R5:		sprintf( info->s = cpuintrf_temp_str(), "a1      :%08x", mipscpu.r[ 5 ] );			break;
+	case CPUINFO_STR_REGISTER + MIPS_R6:		sprintf( info->s = cpuintrf_temp_str(), "a2      :%08x", mipscpu.r[ 6 ] );			break;
+	case CPUINFO_STR_REGISTER + MIPS_R7:		sprintf( info->s = cpuintrf_temp_str(), "a3      :%08x", mipscpu.r[ 7 ] );			break;
+	case CPUINFO_STR_REGISTER + MIPS_R8:		sprintf( info->s = cpuintrf_temp_str(), "t0      :%08x", mipscpu.r[ 8 ] );			break;
+	case CPUINFO_STR_REGISTER + MIPS_R9:		sprintf( info->s = cpuintrf_temp_str(), "t1      :%08x", mipscpu.r[ 9 ] );			break;
+	case CPUINFO_STR_REGISTER + MIPS_R10:		sprintf( info->s = cpuintrf_temp_str(), "t2      :%08x", mipscpu.r[ 10 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_R11:		sprintf( info->s = cpuintrf_temp_str(), "t3      :%08x", mipscpu.r[ 11 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_R12:		sprintf( info->s = cpuintrf_temp_str(), "t4      :%08x", mipscpu.r[ 12 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_R13:		sprintf( info->s = cpuintrf_temp_str(), "t5      :%08x", mipscpu.r[ 13 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_R14:		sprintf( info->s = cpuintrf_temp_str(), "t6      :%08x", mipscpu.r[ 14 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_R15:		sprintf( info->s = cpuintrf_temp_str(), "t7      :%08x", mipscpu.r[ 15 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_R16:		sprintf( info->s = cpuintrf_temp_str(), "s0      :%08x", mipscpu.r[ 16 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_R17:		sprintf( info->s = cpuintrf_temp_str(), "s1      :%08x", mipscpu.r[ 17 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_R18:		sprintf( info->s = cpuintrf_temp_str(), "s2      :%08x", mipscpu.r[ 18 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_R19:		sprintf( info->s = cpuintrf_temp_str(), "s3      :%08x", mipscpu.r[ 19 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_R20:		sprintf( info->s = cpuintrf_temp_str(), "s4      :%08x", mipscpu.r[ 20 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_R21:		sprintf( info->s = cpuintrf_temp_str(), "s5      :%08x", mipscpu.r[ 21 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_R22:		sprintf( info->s = cpuintrf_temp_str(), "s6      :%08x", mipscpu.r[ 22 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_R23:		sprintf( info->s = cpuintrf_temp_str(), "s7      :%08x", mipscpu.r[ 23 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_R24:		sprintf( info->s = cpuintrf_temp_str(), "t8      :%08x", mipscpu.r[ 24 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_R25:		sprintf( info->s = cpuintrf_temp_str(), "t9      :%08x", mipscpu.r[ 25 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_R26:		sprintf( info->s = cpuintrf_temp_str(), "k0      :%08x", mipscpu.r[ 26 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_R27:		sprintf( info->s = cpuintrf_temp_str(), "k1      :%08x", mipscpu.r[ 27 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_R28:		sprintf( info->s = cpuintrf_temp_str(), "gp      :%08x", mipscpu.r[ 28 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_R29:		sprintf( info->s = cpuintrf_temp_str(), "sp      :%08x", mipscpu.r[ 29 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_R30:		sprintf( info->s = cpuintrf_temp_str(), "fp      :%08x", mipscpu.r[ 30 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_R31:		sprintf( info->s = cpuintrf_temp_str(), "ra      :%08x", mipscpu.r[ 31 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_CP0R0:		sprintf( info->s = cpuintrf_temp_str(), "Index   :%08x", mipscpu.cp0r[ 0 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_CP0R1:		sprintf( info->s = cpuintrf_temp_str(), "Random  :%08x", mipscpu.cp0r[ 1 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_CP0R2:		sprintf( info->s = cpuintrf_temp_str(), "EntryLo :%08x", mipscpu.cp0r[ 2 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_CP0R3:		sprintf( info->s = cpuintrf_temp_str(), "cp0r3   :%08x", mipscpu.cp0r[ 3 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_CP0R4:		sprintf( info->s = cpuintrf_temp_str(), "Context :%08x", mipscpu.cp0r[ 4 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_CP0R5:		sprintf( info->s = cpuintrf_temp_str(), "cp0r5   :%08x", mipscpu.cp0r[ 5 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_CP0R6:		sprintf( info->s = cpuintrf_temp_str(), "cp0r6   :%08x", mipscpu.cp0r[ 6 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_CP0R7:		sprintf( info->s = cpuintrf_temp_str(), "cp0r7   :%08x", mipscpu.cp0r[ 7 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_CP0R8:		sprintf( info->s = cpuintrf_temp_str(), "BadVAddr:%08x", mipscpu.cp0r[ 8 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_CP0R9:		sprintf( info->s = cpuintrf_temp_str(), "cp0r9   :%08x", mipscpu.cp0r[ 9 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_CP0R10:	sprintf( info->s = cpuintrf_temp_str(), "EntryHi :%08x", mipscpu.cp0r[ 10 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_CP0R11:	sprintf( info->s = cpuintrf_temp_str(), "cp0r11  :%08x", mipscpu.cp0r[ 11 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_CP0R12:	sprintf( info->s = cpuintrf_temp_str(), "SR      :%08x", mipscpu.cp0r[ 12 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_CP0R13:	sprintf( info->s = cpuintrf_temp_str(), "Cause   :%08x", mipscpu.cp0r[ 13 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_CP0R14:	sprintf( info->s = cpuintrf_temp_str(), "EPC     :%08x", mipscpu.cp0r[ 14 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_CP0R15:	sprintf( info->s = cpuintrf_temp_str(), "PRId    :%08x", mipscpu.cp0r[ 15 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_CP0R16:	sprintf( info->s = cpuintrf_temp_str(), "cp0r16  :%08x", mipscpu.cp0r[ 16 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_CP0R17:	sprintf( info->s = cpuintrf_temp_str(), "cp0r17  :%08x", mipscpu.cp0r[ 17 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_CP0R18:	sprintf( info->s = cpuintrf_temp_str(), "cp0r18  :%08x", mipscpu.cp0r[ 18 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_CP0R19:	sprintf( info->s = cpuintrf_temp_str(), "cp0r19  :%08x", mipscpu.cp0r[ 19 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_CP0R20:	sprintf( info->s = cpuintrf_temp_str(), "cp0r20  :%08x", mipscpu.cp0r[ 20 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_CP0R21:	sprintf( info->s = cpuintrf_temp_str(), "cp0r21  :%08x", mipscpu.cp0r[ 21 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_CP0R22:	sprintf( info->s = cpuintrf_temp_str(), "cp0r22  :%08x", mipscpu.cp0r[ 22 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_CP0R23:	sprintf( info->s = cpuintrf_temp_str(), "cp0r23  :%08x", mipscpu.cp0r[ 23 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_CP0R24:	sprintf( info->s = cpuintrf_temp_str(), "cp0r24  :%08x", mipscpu.cp0r[ 24 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_CP0R25:	sprintf( info->s = cpuintrf_temp_str(), "cp0r25  :%08x", mipscpu.cp0r[ 25 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_CP0R26:	sprintf( info->s = cpuintrf_temp_str(), "cp0r26  :%08x", mipscpu.cp0r[ 26 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_CP0R27:	sprintf( info->s = cpuintrf_temp_str(), "cp0r27  :%08x", mipscpu.cp0r[ 27 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_CP0R28:	sprintf( info->s = cpuintrf_temp_str(), "cp0r28  :%08x", mipscpu.cp0r[ 28 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_CP0R29:	sprintf( info->s = cpuintrf_temp_str(), "cp0r29  :%08x", mipscpu.cp0r[ 29 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_CP0R30:	sprintf( info->s = cpuintrf_temp_str(), "cp0r30  :%08x", mipscpu.cp0r[ 30 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_CP0R31:	sprintf( info->s = cpuintrf_temp_str(), "cp0r31  :%08x", mipscpu.cp0r[ 31 ] );		break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2DR0:	sprintf( info->s = cpuintrf_temp_str(), "vxy0    :%08x", mipscpu.cp2dr[ 0 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2DR1:	sprintf( info->s = cpuintrf_temp_str(), "vz0     :%08x", mipscpu.cp2dr[ 1 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2DR2:	sprintf( info->s = cpuintrf_temp_str(), "vxy1    :%08x", mipscpu.cp2dr[ 2 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2DR3:	sprintf( info->s = cpuintrf_temp_str(), "vz1     :%08x", mipscpu.cp2dr[ 3 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2DR4:	sprintf( info->s = cpuintrf_temp_str(), "vxy2    :%08x", mipscpu.cp2dr[ 4 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2DR5:	sprintf( info->s = cpuintrf_temp_str(), "vz2     :%08x", mipscpu.cp2dr[ 5 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2DR6:	sprintf( info->s = cpuintrf_temp_str(), "rgb     :%08x", mipscpu.cp2dr[ 6 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2DR7:	sprintf( info->s = cpuintrf_temp_str(), "otz     :%08x", mipscpu.cp2dr[ 7 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2DR8:	sprintf( info->s = cpuintrf_temp_str(), "ir0     :%08x", mipscpu.cp2dr[ 8 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2DR9:	sprintf( info->s = cpuintrf_temp_str(), "ir1     :%08x", mipscpu.cp2dr[ 9 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2DR10:	sprintf( info->s = cpuintrf_temp_str(), "ir2     :%08x", mipscpu.cp2dr[ 10 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2DR11:	sprintf( info->s = cpuintrf_temp_str(), "ir3     :%08x", mipscpu.cp2dr[ 11 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2DR12:	sprintf( info->s = cpuintrf_temp_str(), "sxy0    :%08x", mipscpu.cp2dr[ 12 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2DR13:	sprintf( info->s = cpuintrf_temp_str(), "sxy1    :%08x", mipscpu.cp2dr[ 13 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2DR14:	sprintf( info->s = cpuintrf_temp_str(), "sxy2    :%08x", mipscpu.cp2dr[ 14 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2DR15:	sprintf( info->s = cpuintrf_temp_str(), "sxyp    :%08x", mipscpu.cp2dr[ 15 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2DR16:	sprintf( info->s = cpuintrf_temp_str(), "sz0     :%08x", mipscpu.cp2dr[ 16 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2DR17:	sprintf( info->s = cpuintrf_temp_str(), "sz1     :%08x", mipscpu.cp2dr[ 17 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2DR18:	sprintf( info->s = cpuintrf_temp_str(), "sz2     :%08x", mipscpu.cp2dr[ 18 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2DR19:	sprintf( info->s = cpuintrf_temp_str(), "sz3     :%08x", mipscpu.cp2dr[ 19 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2DR20:	sprintf( info->s = cpuintrf_temp_str(), "rgb0    :%08x", mipscpu.cp2dr[ 20 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2DR21:	sprintf( info->s = cpuintrf_temp_str(), "rgb1    :%08x", mipscpu.cp2dr[ 21 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2DR22:	sprintf( info->s = cpuintrf_temp_str(), "rgb2    :%08x", mipscpu.cp2dr[ 22 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2DR23:	sprintf( info->s = cpuintrf_temp_str(), "res1    :%08x", mipscpu.cp2dr[ 23 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2DR24:	sprintf( info->s = cpuintrf_temp_str(), "mac0    :%08x", mipscpu.cp2dr[ 24 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2DR25:	sprintf( info->s = cpuintrf_temp_str(), "mac1    :%08x", mipscpu.cp2dr[ 25 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2DR26:	sprintf( info->s = cpuintrf_temp_str(), "mac2    :%08x", mipscpu.cp2dr[ 26 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2DR27:	sprintf( info->s = cpuintrf_temp_str(), "mac3    :%08x", mipscpu.cp2dr[ 27 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2DR28:	sprintf( info->s = cpuintrf_temp_str(), "irgb    :%08x", mipscpu.cp2dr[ 28 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2DR29:	sprintf( info->s = cpuintrf_temp_str(), "orgb    :%08x", mipscpu.cp2dr[ 29 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2DR30:	sprintf( info->s = cpuintrf_temp_str(), "lzcs    :%08x", mipscpu.cp2dr[ 30 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2DR31:	sprintf( info->s = cpuintrf_temp_str(), "lzcr    :%08x", mipscpu.cp2dr[ 31 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2CR0:	sprintf( info->s = cpuintrf_temp_str(), "r11r12  :%08x", mipscpu.cp2cr[ 0 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2CR1:	sprintf( info->s = cpuintrf_temp_str(), "r13r21  :%08x", mipscpu.cp2cr[ 1 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2CR2:	sprintf( info->s = cpuintrf_temp_str(), "r22r23  :%08x", mipscpu.cp2cr[ 2 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2CR3:	sprintf( info->s = cpuintrf_temp_str(), "r31r32  :%08x", mipscpu.cp2cr[ 3 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2CR4:	sprintf( info->s = cpuintrf_temp_str(), "r33     :%08x", mipscpu.cp2cr[ 4 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2CR5:	sprintf( info->s = cpuintrf_temp_str(), "trx     :%08x", mipscpu.cp2cr[ 5 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2CR6:	sprintf( info->s = cpuintrf_temp_str(), "try     :%08x", mipscpu.cp2cr[ 6 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2CR7:	sprintf( info->s = cpuintrf_temp_str(), "trz     :%08x", mipscpu.cp2cr[ 7 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2CR8:	sprintf( info->s = cpuintrf_temp_str(), "l11l12  :%08x", mipscpu.cp2cr[ 8 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2CR9:	sprintf( info->s = cpuintrf_temp_str(), "l13l21  :%08x", mipscpu.cp2cr[ 9 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2CR10:	sprintf( info->s = cpuintrf_temp_str(), "l22l23  :%08x", mipscpu.cp2cr[ 10 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2CR11:	sprintf( info->s = cpuintrf_temp_str(), "l31l32  :%08x", mipscpu.cp2cr[ 11 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2CR12:	sprintf( info->s = cpuintrf_temp_str(), "l33     :%08x", mipscpu.cp2cr[ 12 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2CR13:	sprintf( info->s = cpuintrf_temp_str(), "rbk     :%08x", mipscpu.cp2cr[ 13 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2CR14:	sprintf( info->s = cpuintrf_temp_str(), "gbk     :%08x", mipscpu.cp2cr[ 14 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2CR15:	sprintf( info->s = cpuintrf_temp_str(), "bbk     :%08x", mipscpu.cp2cr[ 15 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2CR16:	sprintf( info->s = cpuintrf_temp_str(), "lr1lr2  :%08x", mipscpu.cp2cr[ 16 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2CR17:	sprintf( info->s = cpuintrf_temp_str(), "lr31g1  :%08x", mipscpu.cp2cr[ 17 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2CR18:	sprintf( info->s = cpuintrf_temp_str(), "lg2lg3  :%08x", mipscpu.cp2cr[ 18 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2CR19:	sprintf( info->s = cpuintrf_temp_str(), "lb1lb2  :%08x", mipscpu.cp2cr[ 19 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2CR20:	sprintf( info->s = cpuintrf_temp_str(), "lb3     :%08x", mipscpu.cp2cr[ 20 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2CR21:	sprintf( info->s = cpuintrf_temp_str(), "rfc     :%08x", mipscpu.cp2cr[ 21 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2CR22:	sprintf( info->s = cpuintrf_temp_str(), "gfc     :%08x", mipscpu.cp2cr[ 22 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2CR23:	sprintf( info->s = cpuintrf_temp_str(), "bfc     :%08x", mipscpu.cp2cr[ 23 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2CR24:	sprintf( info->s = cpuintrf_temp_str(), "ofx     :%08x", mipscpu.cp2cr[ 24 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2CR25:	sprintf( info->s = cpuintrf_temp_str(), "ofy     :%08x", mipscpu.cp2cr[ 25 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2CR26:	sprintf( info->s = cpuintrf_temp_str(), "h       :%08x", mipscpu.cp2cr[ 26 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2CR27:	sprintf( info->s = cpuintrf_temp_str(), "dqa     :%08x", mipscpu.cp2cr[ 27 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2CR28:	sprintf( info->s = cpuintrf_temp_str(), "dqb     :%08x", mipscpu.cp2cr[ 28 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2CR29:	sprintf( info->s = cpuintrf_temp_str(), "zsf3    :%08x", mipscpu.cp2cr[ 29 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2CR30:	sprintf( info->s = cpuintrf_temp_str(), "zsf4    :%08x", mipscpu.cp2cr[ 30 ].d );	break;
+	case CPUINFO_STR_REGISTER + MIPS_CP2CR31:	sprintf( info->s = cpuintrf_temp_str(), "flag    :%08x", mipscpu.cp2cr[ 31 ].d );	break;
+	case CPUINFO_STR_FLAGS:		strcpy(info->s = cpuintrf_temp_str(), ""); break;
+	case CPUINFO_STR_NAME:			strcpy(info->s = cpuintrf_temp_str(), "PSX CPU"); break;
+	case CPUINFO_STR_CORE_FAMILY:		strcpy(info->s = cpuintrf_temp_str(), "mipscpu"); break;
+	case CPUINFO_STR_CORE_VERSION:		strcpy(info->s = cpuintrf_temp_str(), "1.4"); break;
+	case CPUINFO_STR_CORE_FILE:			strcpy(info->s = cpuintrf_temp_str(), __FILE__); break;
+	case CPUINFO_STR_CORE_CREDITS:		strcpy(info->s = cpuintrf_temp_str(), "Copyright 2003 smf"); break;
+	case CPUINFO_PTR_REGISTER_LAYOUT:	info->p = (void *)mips_reg_layout; break;
+	case CPUINFO_PTR_WINDOW_LAYOUT:	info->p = (void *)mips_win_layout; break;
+	
 	}
 }

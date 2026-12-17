@@ -80,7 +80,7 @@ extern WRITE16_HANDLER( SYS16_MWA16_WORKINGRAM2_SHARE );
 
 extern void (*sys16_custom_irq)(void);
 extern MACHINE_INIT( sys16_onetime );
-extern WRITE_HANDLER( UPD7759_bank_w );
+extern WRITE8_HANDLER( UPD7759_bank_w );
 extern struct upd7759_interface sys16b_upd7759_interface;
 
 #define SYS16_MRA16_SPRITERAM		MRA16_RAM

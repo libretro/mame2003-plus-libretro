@@ -12,7 +12,7 @@
 static int charbank;
 static struct tilemap *bg_tilemap;
 
-WRITE_HANDLER( hexa_videoram_w )
+WRITE8_HANDLER( hexa_videoram_w )
 {
 	if (videoram[offset] != data)
 	{
@@ -21,11 +21,8 @@ WRITE_HANDLER( hexa_videoram_w )
 	}
 }
 
-WRITE_HANDLER( hexa_d008_w )
+WRITE8_HANDLER( hexa_d008_w )
 {
-	unsigned char *RAM = memory_region(REGION_CPU1);
-	int bankaddress;
-
 	/* bit 0 = flipx (or y?) */
 	if (flip_screen_x != (data & 0x01))
 	{
@@ -43,8 +40,7 @@ WRITE_HANDLER( hexa_d008_w )
 	/* bit 2 - 3 unknown */
 
 	/* bit 4 could be the ROM bank selector for 8000-bfff (not sure) */
-	bankaddress = 0x10000 + ((data & 0x10) >> 4) * 0x4000;
-	cpu_setbank(1, &RAM[bankaddress]);
+	memory_set_bank(1, (data & 0x10) >> 4);
 
 	/* bit 5 = char bank */
 	if (charbank != ((data & 0x20) >> 5))

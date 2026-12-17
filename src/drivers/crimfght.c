@@ -21,19 +21,19 @@ VIDEO_START( crimfght );
 VIDEO_UPDATE( crimfght );
 
 
-static WRITE_HANDLER( crimfght_coin_w )
+static WRITE8_HANDLER( crimfght_coin_w )
 {
 	coin_counter_w(0,data & 1);
 	coin_counter_w(1,data & 2);
 }
 
-static WRITE_HANDLER( crimfght_sh_irqtrigger_w )
+static WRITE8_HANDLER( crimfght_sh_irqtrigger_w )
 {
 	soundlatch_w(offset,data);
-	cpu_set_irq_line_and_vector(1,0,HOLD_LINE,0xff);
+	cpunum_set_input_line_and_vector(1,0,HOLD_LINE,0xff);
 }
 
-static WRITE_HANDLER( crimfght_snd_bankswitch_w )
+static WRITE8_HANDLER( crimfght_snd_bankswitch_w )
 {
 	/* b1: bank for channel A */
 	/* b0: bank for channel B */
@@ -46,7 +46,7 @@ static WRITE_HANDLER( crimfght_snd_bankswitch_w )
 
 /********************************************/
 
-static READ_HANDLER( speedup_r )
+static READ8_HANDLER( speedup_r )
 {
 	unsigned char *RAM = memory_region(REGION_CPU1);
 
@@ -63,49 +63,33 @@ static READ_HANDLER( speedup_r )
 	return RAM[0x0414];
 }
 
-static MEMORY_READ_START( crimfght_readmem )
-	{ 0x0000, 0x03ff, MRA_BANK1 },			/* banked RAM */
-	{ 0x0414, 0x0414, speedup_r },
-	{ 0x0400, 0x1fff, MRA_RAM },			/* RAM */
-	{ 0x3f80, 0x3f80, input_port_7_r },		/* Coinsw */
-	{ 0x3f81, 0x3f81, input_port_3_r },		/* 1P controls */
-	{ 0x3f82, 0x3f82, input_port_4_r },		/* 2P controls */
-	{ 0x3f83, 0x3f83, input_port_1_r },		/* DSW #2 */
-	{ 0x3f84, 0x3f84, input_port_2_r },		/* DSW #3 */
-	{ 0x3f85, 0x3f85, input_port_5_r },		/* 3P controls */
-	{ 0x3f86, 0x3f86, input_port_6_r },		/* 4P controls */
-	{ 0x3f87, 0x3f87, input_port_0_r },		/* DSW #1 */
-	{ 0x3f88, 0x3f88, watchdog_reset_r },	/* watchdog reset */
-	{ 0x2000, 0x5fff, K052109_051960_r },	/* video RAM + sprite RAM */
-	{ 0x6000, 0x7fff, MRA_BANK2 },			/* banked ROM */
-	{ 0x8000, 0xffff, MRA_ROM },			/* ROM */
-MEMORY_END
+static ADDRESS_MAP_START( crimfght_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x03ff) AM_READWRITE(MRA8_BANK1, MWA8_BANK1)	/* banked RAM */
+	AM_RANGE(0x0414, 0x0414) AM_READ(speedup_r)
+	AM_RANGE(0x0400, 0x1fff) AM_RAM	/* RAM */
+	AM_RANGE(0x3f80, 0x3f80) AM_READ(input_port_7_r)		/* Coinsw */
+	AM_RANGE(0x3f81, 0x3f81) AM_READ(input_port_3_r)		/* 1P controls */
+	AM_RANGE(0x3f82, 0x3f82) AM_READ(input_port_4_r)		/* 2P controls */
+	AM_RANGE(0x3f83, 0x3f83) AM_READ(input_port_1_r)		/* DSW #2 */
+	AM_RANGE(0x3f84, 0x3f84) AM_READ(input_port_2_r)		/* DSW #3 */
+	AM_RANGE(0x3f85, 0x3f85) AM_READ(input_port_5_r)		/* 3P controls */
+	AM_RANGE(0x3f86, 0x3f86) AM_READ(input_port_6_r)		/* 4P controls */
+	AM_RANGE(0x3f87, 0x3f87) AM_READ(input_port_0_r)		/* DSW #1 */
+	AM_RANGE(0x3f88, 0x3f88) AM_READWRITE(watchdog_reset_r, crimfght_coin_w)	/* watchdog reset */ /* coin counters */
+	AM_RANGE(0x3f8c, 0x3f8c) AM_WRITE(crimfght_sh_irqtrigger_w)	/* cause interrupt on audio CPU? */
+	AM_RANGE(0x2000, 0x5fff) AM_READWRITE(K052109_051960_r, K052109_051960_w)	/* video RAM + sprite RAM */
+	AM_RANGE(0x6000, 0x7fff) AM_READWRITE(MRA8_BANK2, MWA8_ROM)	/* banked ROM */
+	AM_RANGE(0x8000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* ROM */
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( crimfght_writemem )
-	{ 0x0000, 0x03ff, MWA_BANK1 },					/* banked RAM */
-	{ 0x0400, 0x1fff, MWA_RAM },					/* RAM */
-	{ 0x3f88, 0x3f88, crimfght_coin_w },			/* coin counters */
-	{ 0x3f8c, 0x3f8c, crimfght_sh_irqtrigger_w },	/* cause interrupt on audio CPU? */
-	{ 0x2000, 0x5fff, K052109_051960_w },			/* video RAM + sprite RAM */
-	{ 0x6000, 0x7fff, MWA_ROM },					/* banked ROM */
-	{ 0x8000, 0xffff, MWA_ROM },					/* ROM */
-MEMORY_END
-
-static MEMORY_READ_START( crimfght_readmem_sound )
-	{ 0x0000, 0x7fff, MRA_ROM },				/* ROM 821l01.h4 */
-	{ 0x8000, 0x87ff, MRA_RAM },				/* RAM */
-	{ 0xa001, 0xa001, YM2151_status_port_0_r },	/* YM2151 */
-	{ 0xc000, 0xc000, soundlatch_r },			/* soundlatch_r */
-	{ 0xe000, 0xe00d, K007232_read_port_0_r },	/* 007232 registers */
-MEMORY_END
-
-static MEMORY_WRITE_START( crimfght_writemem_sound )
-	{ 0x0000, 0x7fff, MWA_ROM },					/* ROM 821l01.h4 */
-	{ 0x8000, 0x87ff, MWA_RAM },					/* RAM */
-	{ 0xa000, 0xa000, YM2151_register_port_0_w },	/* YM2151 */
-	{ 0xa001, 0xa001, YM2151_data_port_0_w },		/* YM2151 */
-	{ 0xe000, 0xe00d, K007232_write_port_0_w },		/* 007232 registers */
-MEMORY_END
+static ADDRESS_MAP_START( crimfght_map_sound, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)	/* ROM 821l01.h4 */
+	AM_RANGE(0x8000, 0x87ff) AM_RAM	/* RAM */
+	AM_RANGE(0xa000, 0xa000) AM_WRITE(YM2151_register_port_0_w)	/* YM2151 */
+	AM_RANGE(0xa001, 0xa001) AM_READWRITE(YM2151_status_port_0_r, YM2151_data_port_0_w)	/* YM2151 */
+	AM_RANGE(0xc000, 0xc000) AM_READ(soundlatch_r)			/* soundlatch_r */
+	AM_RANGE(0xe000, 0xe00d) AM_READWRITE(K007232_read_port_0_r, K007232_write_port_0_w)	/* 007232 registers */
+ADDRESS_MAP_END
 
 /***************************************************************************
 
@@ -388,12 +372,12 @@ static MACHINE_DRIVER_START( crimfght )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(KONAMI, 3000000)		/* ? */
-	MDRV_CPU_MEMORY(crimfght_readmem,crimfght_writemem)
+	MDRV_CPU_PROGRAM_MAP(crimfght_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 3579545)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(crimfght_readmem_sound,crimfght_writemem_sound)
+	MDRV_CPU_PROGRAM_MAP(crimfght_map_sound, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)
@@ -498,24 +482,20 @@ ROM_END
 
 static void crimfght_banking( int lines )
 {
-	unsigned char *RAM = memory_region(REGION_CPU1);
-	int offs = 0;
-
 	/* bit 5 = select work RAM or palette */
 	if (lines & 0x20){
-		memory_set_bankhandler_r (1, 0, paletteram_r);							/* palette */
-		memory_set_bankhandler_w (1, 0, paletteram_xBBBBBGGGGGRRRRR_swap_w);	/* palette */
+		memory_install_read8_handler (0, ADDRESS_SPACE_PROGRAM, 0x0000, 0x03ff, 0, 0, paletteram_r);							/* palette */
+		memory_install_write8_handler(0, ADDRESS_SPACE_PROGRAM, 0x0000, 0x03ff, 0, 0, paletteram_xBBBBBGGGGGRRRRR_swap_w);	/* palette */
 	}
 	else{
-		memory_set_bankhandler_r (1, 0, MRA_RAM);								/* RAM */
-		memory_set_bankhandler_w (1, 0, MWA_RAM);								/* RAM */
+		memory_install_read8_handler (0, ADDRESS_SPACE_PROGRAM, 0x0000, 0x03ff, 0, 0, MRA8_RAM);								/* RAM */
+		memory_install_write8_handler(0, ADDRESS_SPACE_PROGRAM, 0x0000, 0x03ff, 0, 0, MWA8_RAM);								/* RAM */
 	}
 
 	/* bit 6 = enable char ROM reading through the video RAM */
 	K052109_set_RMRD_line((lines & 0x40) ? ASSERT_LINE : CLEAR_LINE);
 
-	offs = 0x10000 + ( ( lines & 0x0f ) * 0x2000 );
-	cpu_setbank( 2, &RAM[offs] );
+	memory_set_bank(2, lines & 0x0f);
 }
 
 static MACHINE_INIT( crimfght )
@@ -525,7 +505,8 @@ static MACHINE_INIT( crimfght )
 	konami_cpu_setlines_callback = crimfght_banking;
 
 	/* init the default bank */
-	cpu_setbank( 2, &RAM[0x10000] );
+	memory_configure_bank(2, 0, 12, &RAM[0x10000], 0x2000);
+	memory_set_bank(2, 0);
 }
 
 static DRIVER_INIT( crimfght )

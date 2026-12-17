@@ -1,26 +1,39 @@
 #include "driver.h"
+#include "state.h"
 #include "irem.h"
 #include "cpu/m6800/m6800.h"
 
 
 
-WRITE_HANDLER( irem_sound_cmd_w )
+WRITE8_HANDLER( irem_sound_cmd_w )
 {
 	if ((data & 0x80) == 0)
 		soundlatch_w(0,data & 0x7f);
 	else
-		cpu_set_irq_line(1,0,HOLD_LINE);
+		cpunum_set_input_line(1,0,HOLD_LINE);
 }
 
 
 static int port1,port2;
 
-static WRITE_HANDLER( irem_port1_w )
+static int irem_sound_register_state(const struct MachineSound *msound)
+{
+	state_save_register_int("irem_snd", 0, "port1", &port1);
+	state_save_register_int("irem_snd", 0, "port2", &port2);
+	return 0;
+}
+
+static struct CustomSound_interface irem_state_interface =
+{
+	irem_sound_register_state, 0, 0
+};
+
+static WRITE8_HANDLER( irem_port1_w )
 {
 	port1 = data;
 }
 
-static WRITE_HANDLER( irem_port2_w )
+static WRITE8_HANDLER( irem_port2_w )
 {
 	/* write latch */
 	if ((port2 & 0x01) && !(data & 0x01))
@@ -47,7 +60,7 @@ static WRITE_HANDLER( irem_port2_w )
 }
 
 
-static READ_HANDLER( irem_port1_r )
+static READ8_HANDLER( irem_port1_r )
 {
 	/* PSG 0 or 1? */
 	if (port2 & 0x08)
@@ -57,14 +70,14 @@ static READ_HANDLER( irem_port1_r )
 	return 0xff;
 }
 
-static READ_HANDLER( irem_port2_r )
+static READ8_HANDLER( irem_port2_r )
 {
 	return 0;
 }
 
 
 
-static WRITE_HANDLER( irem_msm5205_w )
+static WRITE8_HANDLER( irem_msm5205_w )
 {
 	/* bits 2-4 select MSM5205 clock & 3b/4b playback mode */
 	MSM5205_playmode_w(0,(data >> 2) & 7);
@@ -75,21 +88,21 @@ static WRITE_HANDLER( irem_msm5205_w )
 	MSM5205_reset_w(1,data & 2);
 }
 
-static WRITE_HANDLER( irem_adpcm_w )
+static WRITE8_HANDLER( irem_adpcm_w )
 {
 	MSM5205_data_w(offset,data);
 }
 
 static void irem_adpcm_int(int data)
 {
-	cpu_set_nmi_line(1,PULSE_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_NMI, PULSE_LINE);
 
 	/* the first MSM5205 clocks the second */
 	MSM5205_vclk_w(1,1);
 	MSM5205_vclk_w(1,0);
 }
 
-static WRITE_HANDLER( irem_analog_w )
+static WRITE8_HANDLER( irem_analog_w )
 {
 	if (data == 0xff)
 		return;
@@ -145,30 +158,21 @@ struct MSM5205interface irem_msm5205_interface =
 
 
 
-MEMORY_READ_START( irem_sound_readmem )
-	{ 0x0000, 0x001f, m6803_internal_registers_r },
-	{ 0x0080, 0x00ff, MRA_RAM },
-	{ 0x4000, 0xffff, MRA_ROM },
-MEMORY_END
+ADDRESS_MAP_START( irem_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x001f) AM_READWRITE(m6803_internal_registers_r, m6803_internal_registers_w)
+	AM_RANGE(0x0080, 0x00ff) AM_RAM
+	AM_RANGE(0x0800, 0x0800) AM_WRITE(MWA8_NOP)    /* IACK */
+	AM_RANGE(0x0801, 0x0802) AM_WRITE(irem_adpcm_w)
+	AM_RANGE(0x9000, 0x9000) AM_WRITE(MWA8_NOP)    /* IACK */
+	AM_RANGE(0x4000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x0020, 0x007f) AM_ROM
+	AM_RANGE(0x0803, 0x3fff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-MEMORY_WRITE_START( irem_sound_writemem )
-	{ 0x0000, 0x001f, m6803_internal_registers_w },
-	{ 0x0080, 0x00ff, MWA_RAM },
-	{ 0x0800, 0x0800, MWA_NOP },    /* IACK */
-	{ 0x0801, 0x0802, irem_adpcm_w },
-	{ 0x9000, 0x9000, MWA_NOP },    /* IACK */
-	{ 0x4000, 0xffff, MWA_ROM },
-MEMORY_END
-
-PORT_READ_START( irem_sound_readport )
-	{ M6803_PORT1, M6803_PORT1, irem_port1_r },
-	{ M6803_PORT2, M6803_PORT2, irem_port2_r },
-PORT_END
-
-PORT_WRITE_START( irem_sound_writeport )
-	{ M6803_PORT1, M6803_PORT1, irem_port1_w },
-	{ M6803_PORT2, M6803_PORT2, irem_port2_w },
-PORT_END
+ADDRESS_MAP_START( irem_sound_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(M6803_PORT1, M6803_PORT1) AM_READWRITE(irem_port1_r, irem_port1_w)
+	AM_RANGE(M6803_PORT2, M6803_PORT2) AM_READWRITE(irem_port2_r, irem_port2_w)
+ADDRESS_MAP_END
 
 
 MACHINE_DRIVER_START( irem_audio )
@@ -176,10 +180,11 @@ MACHINE_DRIVER_START( irem_audio )
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M6803, 3579545/4)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(irem_sound_readmem,irem_sound_writemem)
-	MDRV_CPU_PORTS(irem_sound_readport,irem_sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(irem_sound_map,0)
+	MDRV_CPU_IO_MAP(irem_sound_portmap,0)
 
 	/* sound hardware */
 	MDRV_SOUND_ADD(AY8910, irem_ay8910_interface)
 	MDRV_SOUND_ADD(MSM5205, irem_msm5205_interface)
+	MDRV_SOUND_ADD(CUSTOM, irem_state_interface)
 MACHINE_DRIVER_END

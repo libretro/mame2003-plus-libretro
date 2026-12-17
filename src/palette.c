@@ -82,7 +82,7 @@ static void internal_modify_pen(pen_t pen, rgb_t color, int pen_bright);
 	a 15-bit OSD-specified RGB value
 -------------------------------------------------*/
 
-static INLINE UINT16 rgb_to_direct15(rgb_t rgb)
+INLINE UINT16 rgb_to_direct15(rgb_t rgb)
 {
 	return  (  RGB_RED(rgb) >> 3) * (direct_rgb_components[0] / 0x1f) +
 			(RGB_GREEN(rgb) >> 3) * (direct_rgb_components[1] / 0x1f) +
@@ -96,7 +96,7 @@ static INLINE UINT16 rgb_to_direct15(rgb_t rgb)
 	a 32-bit OSD-specified RGB value
 -------------------------------------------------*/
 
-static INLINE UINT32 rgb_to_direct32(rgb_t rgb)
+INLINE UINT32 rgb_to_direct32(rgb_t rgb)
 {
 	return    RGB_RED(rgb) * (direct_rgb_components[0] / 0xff) +
 			RGB_GREEN(rgb) * (direct_rgb_components[1] / 0xff) +
@@ -110,7 +110,7 @@ static INLINE UINT32 rgb_to_direct32(rgb_t rgb)
 	entry for brightness and gamma
 -------------------------------------------------*/
 
-static INLINE rgb_t adjust_palette_entry(rgb_t entry, int pen_bright)
+INLINE rgb_t adjust_palette_entry(rgb_t entry, int pen_bright)
 {
 	int r = color_correct_table[(RGB_RED(entry) * pen_bright) >> PEN_BRIGHTNESS_BITS];
 	int g = color_correct_table[(RGB_GREEN(entry) * pen_bright) >> PEN_BRIGHTNESS_BITS];
@@ -124,7 +124,7 @@ static INLINE rgb_t adjust_palette_entry(rgb_t entry, int pen_bright)
 	mark_pen_dirty - mark a given pen index dirty
 -------------------------------------------------*/
 
-static INLINE void mark_pen_dirty(int pen)
+INLINE void mark_pen_dirty(int pen)
 {
 	dirty_palette[pen / 32] |= 1 << (pen % 32);
 }
@@ -1282,12 +1282,12 @@ pen_t get_black_pen(void)
 
 ******************************************************************************/
 
-READ_HANDLER( paletteram_r )
+READ8_HANDLER( paletteram_r )
 {
 	return paletteram[offset];
 }
 
-READ_HANDLER( paletteram_2_r )
+READ8_HANDLER( paletteram_2_r )
 {
 	return paletteram_2[offset];
 }
@@ -1307,7 +1307,7 @@ READ32_HANDLER( paletteram32_r )
 	return paletteram32[offset];
 }
 
-WRITE_HANDLER( paletteram_RRRGGGBB_w )
+WRITE8_HANDLER( paletteram_RRRGGGBB_w )
 {
 	int r,g,b;
 	int bit0,bit1,bit2;
@@ -1334,7 +1334,7 @@ WRITE_HANDLER( paletteram_RRRGGGBB_w )
 	palette_set_color(offset,r,g,b);
 }
 
-WRITE_HANDLER( paletteram_BBBGGGRR_w )
+WRITE8_HANDLER( paletteram_BBBGGGRR_w )
 {
 	int r,g,b;
 	int bit0,bit1,bit2;
@@ -1359,7 +1359,7 @@ WRITE_HANDLER( paletteram_BBBGGGRR_w )
 	palette_set_color(offset,r,g,b);
 }
 
-WRITE_HANDLER( paletteram_BBGGGRRR_w )
+WRITE8_HANDLER( paletteram_BBGGGRRR_w )
 {
 	int r,g,b;
 	int bit0,bit1,bit2;
@@ -1387,7 +1387,7 @@ WRITE_HANDLER( paletteram_BBGGGRRR_w )
 }
 
 
-WRITE_HANDLER( paletteram_IIBBGGRR_w )
+WRITE8_HANDLER( paletteram_IIBBGGRR_w )
 {
 	int r,g,b,i;
 
@@ -1412,7 +1412,7 @@ WRITE_HANDLER( paletteram_IIBBGGRR_w )
 }
 
 
-WRITE_HANDLER( paletteram_BBGGRRII_w )
+WRITE8_HANDLER( paletteram_BBGGRRII_w )
 {
 	int r,g,b,i;
 
@@ -1431,7 +1431,7 @@ WRITE_HANDLER( paletteram_BBGGRRII_w )
 }
 
 
-static INLINE void changecolor_xxxxBBBBGGGGRRRR(pen_t color,int data)
+INLINE void changecolor_xxxxBBBBGGGGRRRR(pen_t color,int data)
 {
 	int r,g,b;
 
@@ -1447,25 +1447,25 @@ static INLINE void changecolor_xxxxBBBBGGGGRRRR(pen_t color,int data)
 	palette_set_color(color,r,g,b);
 }
 
-WRITE_HANDLER( paletteram_xxxxBBBBGGGGRRRR_w )
+WRITE8_HANDLER( paletteram_xxxxBBBBGGGGRRRR_w )
 {
 	paletteram[offset] = data;
 	changecolor_xxxxBBBBGGGGRRRR(offset / 2,paletteram[offset & ~1] | (paletteram[offset | 1] << 8));
 }
 
-WRITE_HANDLER( paletteram_xxxxBBBBGGGGRRRR_swap_w )
+WRITE8_HANDLER( paletteram_xxxxBBBBGGGGRRRR_swap_w )
 {
 	paletteram[offset] = data;
 	changecolor_xxxxBBBBGGGGRRRR(offset / 2,paletteram[offset | 1] | (paletteram[offset & ~1] << 8));
 }
 
-WRITE_HANDLER( paletteram_xxxxBBBBGGGGRRRR_split1_w )
+WRITE8_HANDLER( paletteram_xxxxBBBBGGGGRRRR_split1_w )
 {
 	paletteram[offset] = data;
 	changecolor_xxxxBBBBGGGGRRRR(offset,paletteram[offset] | (paletteram_2[offset] << 8));
 }
 
-WRITE_HANDLER( paletteram_xxxxBBBBGGGGRRRR_split2_w )
+WRITE8_HANDLER( paletteram_xxxxBBBBGGGGRRRR_split2_w )
 {
 	paletteram_2[offset] = data;
 	changecolor_xxxxBBBBGGGGRRRR(offset,paletteram[offset] | (paletteram_2[offset] << 8));
@@ -1478,7 +1478,7 @@ WRITE16_HANDLER( paletteram16_xxxxBBBBGGGGRRRR_word_w )
 }
 
 
-static INLINE void changecolor_xxxxBBBBRRRRGGGG(pen_t color,int data)
+INLINE void changecolor_xxxxBBBBRRRRGGGG(pen_t color,int data)
 {
 	int r,g,b;
 
@@ -1494,25 +1494,25 @@ static INLINE void changecolor_xxxxBBBBRRRRGGGG(pen_t color,int data)
 	palette_set_color(color,r,g,b);
 }
 
-WRITE_HANDLER( paletteram_xxxxBBBBRRRRGGGG_w )
+WRITE8_HANDLER( paletteram_xxxxBBBBRRRRGGGG_w )
 {
 	paletteram[offset] = data;
 	changecolor_xxxxBBBBRRRRGGGG(offset / 2,paletteram[offset & ~1] | (paletteram[offset | 1] << 8));
 }
 
-WRITE_HANDLER( paletteram_xxxxBBBBRRRRGGGG_swap_w )
+WRITE8_HANDLER( paletteram_xxxxBBBBRRRRGGGG_swap_w )
 {
 	paletteram[offset] = data;
 	changecolor_xxxxBBBBRRRRGGGG(offset / 2,paletteram[offset | 1] | (paletteram[offset & ~1] << 8));
 }
 
-WRITE_HANDLER( paletteram_xxxxBBBBRRRRGGGG_split1_w )
+WRITE8_HANDLER( paletteram_xxxxBBBBRRRRGGGG_split1_w )
 {
 	paletteram[offset] = data;
 	changecolor_xxxxBBBBRRRRGGGG(offset,paletteram[offset] | (paletteram_2[offset] << 8));
 }
 
-WRITE_HANDLER( paletteram_xxxxBBBBRRRRGGGG_split2_w )
+WRITE8_HANDLER( paletteram_xxxxBBBBRRRRGGGG_split2_w )
 {
 	paletteram_2[offset] = data;
 	changecolor_xxxxBBBBRRRRGGGG(offset,paletteram[offset] | (paletteram_2[offset] << 8));
@@ -1525,7 +1525,7 @@ WRITE16_HANDLER( paletteram16_xxxxBBBBRRRRGGGG_word_w )
 }
 
 
-static INLINE void changecolor_xxxxRRRRBBBBGGGG(pen_t color,int data)
+INLINE void changecolor_xxxxRRRRBBBBGGGG(pen_t color,int data)
 {
 	int r,g,b;
 
@@ -1541,20 +1541,20 @@ static INLINE void changecolor_xxxxRRRRBBBBGGGG(pen_t color,int data)
 	palette_set_color(color,r,g,b);
 }
 
-WRITE_HANDLER( paletteram_xxxxRRRRBBBBGGGG_split1_w )
+WRITE8_HANDLER( paletteram_xxxxRRRRBBBBGGGG_split1_w )
 {
 	paletteram[offset] = data;
 	changecolor_xxxxRRRRBBBBGGGG(offset,paletteram[offset] | (paletteram_2[offset] << 8));
 }
 
-WRITE_HANDLER( paletteram_xxxxRRRRBBBBGGGG_split2_w )
+WRITE8_HANDLER( paletteram_xxxxRRRRBBBBGGGG_split2_w )
 {
 	paletteram_2[offset] = data;
 	changecolor_xxxxRRRRBBBBGGGG(offset,paletteram[offset] | (paletteram_2[offset] << 8));
 }
 
 
-static INLINE void changecolor_xxxxRRRRGGGGBBBB(pen_t color,int data)
+INLINE void changecolor_xxxxRRRRGGGGBBBB(pen_t color,int data)
 {
 	int r,g,b;
 
@@ -1570,25 +1570,25 @@ static INLINE void changecolor_xxxxRRRRGGGGBBBB(pen_t color,int data)
 	palette_set_color(color,r,g,b);
 }
 
-WRITE_HANDLER( paletteram_xxxxRRRRGGGGBBBB_w )
+WRITE8_HANDLER( paletteram_xxxxRRRRGGGGBBBB_w )
 {
 	paletteram[offset] = data;
 	changecolor_xxxxRRRRGGGGBBBB(offset / 2,paletteram[offset & ~1] | (paletteram[offset | 1] << 8));
 }
 
-WRITE_HANDLER( paletteram_xxxxRRRRGGGGBBBB_swap_w )
+WRITE8_HANDLER( paletteram_xxxxRRRRGGGGBBBB_swap_w )
 {
 	paletteram[offset] = data;
 	changecolor_xxxxRRRRGGGGBBBB(offset / 2,paletteram[offset | 1] | (paletteram[offset & ~1] << 8));
 }
 
-WRITE_HANDLER( paletteram_xxxxRRRRGGGGBBBB_split1_w )
+WRITE8_HANDLER( paletteram_xxxxRRRRGGGGBBBB_split1_w )
 {
 	paletteram[offset] = data;
 	changecolor_xxxxRRRRGGGGBBBB(offset,paletteram[offset] | (paletteram_2[offset] << 8));
 }
 
-WRITE_HANDLER( paletteram_xxxxRRRRGGGGBBBB_split2_w )
+WRITE8_HANDLER( paletteram_xxxxRRRRGGGGBBBB_split2_w )
 {
 	paletteram_2[offset] = data;
 	changecolor_xxxxRRRRGGGGBBBB(offset,paletteram[offset] | (paletteram_2[offset] << 8));
@@ -1601,7 +1601,7 @@ WRITE16_HANDLER( paletteram16_xxxxRRRRGGGGBBBB_word_w )
 }
 
 
-static INLINE void changecolor_RRRRGGGGBBBBxxxx(pen_t color,int data)
+INLINE void changecolor_RRRRGGGGBBBBxxxx(pen_t color,int data)
 {
 	int r,g,b;
 
@@ -1617,19 +1617,19 @@ static INLINE void changecolor_RRRRGGGGBBBBxxxx(pen_t color,int data)
 	palette_set_color(color,r,g,b);
 }
 
-WRITE_HANDLER( paletteram_RRRRGGGGBBBBxxxx_swap_w )
+WRITE8_HANDLER( paletteram_RRRRGGGGBBBBxxxx_swap_w )
 {
 	paletteram[offset] = data;
 	changecolor_RRRRGGGGBBBBxxxx(offset / 2,paletteram[offset | 1] | (paletteram[offset & ~1] << 8));
 }
 
-WRITE_HANDLER( paletteram_RRRRGGGGBBBBxxxx_split1_w )
+WRITE8_HANDLER( paletteram_RRRRGGGGBBBBxxxx_split1_w )
 {
 	paletteram[offset] = data;
 	changecolor_RRRRGGGGBBBBxxxx(offset,paletteram[offset] | (paletteram_2[offset] << 8));
 }
 
-WRITE_HANDLER( paletteram_RRRRGGGGBBBBxxxx_split2_w )
+WRITE8_HANDLER( paletteram_RRRRGGGGBBBBxxxx_split2_w )
 {
 	paletteram_2[offset] = data;
 	changecolor_RRRRGGGGBBBBxxxx(offset,paletteram[offset] | (paletteram_2[offset] << 8));
@@ -1642,7 +1642,7 @@ WRITE16_HANDLER( paletteram16_RRRRGGGGBBBBxxxx_word_w )
 }
 
 
-static INLINE void changecolor_BBBBGGGGRRRRxxxx(pen_t color,int data)
+INLINE void changecolor_BBBBGGGGRRRRxxxx(pen_t color,int data)
 {
 	int r,g,b;
 
@@ -1658,19 +1658,19 @@ static INLINE void changecolor_BBBBGGGGRRRRxxxx(pen_t color,int data)
 	palette_set_color(color,r,g,b);
 }
 
-WRITE_HANDLER( paletteram_BBBBGGGGRRRRxxxx_swap_w )
+WRITE8_HANDLER( paletteram_BBBBGGGGRRRRxxxx_swap_w )
 {
 	paletteram[offset] = data;
 	changecolor_BBBBGGGGRRRRxxxx(offset / 2,paletteram[offset | 1] | (paletteram[offset & ~1] << 8));
 }
 
-WRITE_HANDLER( paletteram_BBBBGGGGRRRRxxxx_split1_w )
+WRITE8_HANDLER( paletteram_BBBBGGGGRRRRxxxx_split1_w )
 {
 	paletteram[offset] = data;
 	changecolor_BBBBGGGGRRRRxxxx(offset,paletteram[offset] | (paletteram_2[offset] << 8));
 }
 
-WRITE_HANDLER( paletteram_BBBBGGGGRRRRxxxx_split2_w )
+WRITE8_HANDLER( paletteram_BBBBGGGGRRRRxxxx_split2_w )
 {
 	paletteram_2[offset] = data;
 	changecolor_BBBBGGGGRRRRxxxx(offset,paletteram[offset] | (paletteram_2[offset] << 8));
@@ -1683,7 +1683,7 @@ WRITE16_HANDLER( paletteram16_BBBBGGGGRRRRxxxx_word_w )
 }
 
 
-static INLINE void changecolor_xBBBBBGGGGGRRRRR(pen_t color,int data)
+INLINE void changecolor_xBBBBBGGGGGRRRRR(pen_t color,int data)
 {
 	int r,g,b;
 
@@ -1699,25 +1699,25 @@ static INLINE void changecolor_xBBBBBGGGGGRRRRR(pen_t color,int data)
 	palette_set_color(color,r,g,b);
 }
 
-WRITE_HANDLER( paletteram_xBBBBBGGGGGRRRRR_w )
+WRITE8_HANDLER( paletteram_xBBBBBGGGGGRRRRR_w )
 {
 	paletteram[offset] = data;
 	changecolor_xBBBBBGGGGGRRRRR(offset / 2,paletteram[offset & ~1] | (paletteram[offset | 1] << 8));
 }
 
-WRITE_HANDLER( paletteram_xBBBBBGGGGGRRRRR_swap_w )
+WRITE8_HANDLER( paletteram_xBBBBBGGGGGRRRRR_swap_w )
 {
 	paletteram[offset] = data;
 	changecolor_xBBBBBGGGGGRRRRR(offset / 2,paletteram[offset | 1] | (paletteram[offset & ~1] << 8));
 }
 
-WRITE_HANDLER( paletteram_xBBBBBGGGGGRRRRR_split1_w )
+WRITE8_HANDLER( paletteram_xBBBBBGGGGGRRRRR_split1_w )
 {
 	paletteram[offset] = data;
 	changecolor_xBBBBBGGGGGRRRRR(offset,paletteram[offset] | (paletteram_2[offset] << 8));
 }
 
-WRITE_HANDLER( paletteram_xBBBBBGGGGGRRRRR_split2_w )
+WRITE8_HANDLER( paletteram_xBBBBBGGGGGRRRRR_split2_w )
 {
 	paletteram_2[offset] = data;
 	changecolor_xBBBBBGGGGGRRRRR(offset,paletteram[offset] | (paletteram_2[offset] << 8));
@@ -1730,7 +1730,7 @@ WRITE16_HANDLER( paletteram16_xBBBBBGGGGGRRRRR_word_w )
 }
 
 
-static INLINE void changecolor_xRRRRRGGGGGBBBBB(pen_t color,int data)
+INLINE void changecolor_xRRRRRGGGGGBBBBB(pen_t color,int data)
 {
 	int r,g,b;
 
@@ -1746,7 +1746,7 @@ static INLINE void changecolor_xRRRRRGGGGGBBBBB(pen_t color,int data)
 	palette_set_color(color,r,g,b);
 }
 
-WRITE_HANDLER( paletteram_xRRRRRGGGGGBBBBB_w )
+WRITE8_HANDLER( paletteram_xRRRRRGGGGGBBBBB_w )
 {
 	paletteram[offset] = data;
 	changecolor_xRRRRRGGGGGBBBBB(offset / 2,paletteram[offset & ~1] | (paletteram[offset | 1] << 8));
@@ -1759,7 +1759,7 @@ WRITE16_HANDLER( paletteram16_xRRRRRGGGGGBBBBB_word_w )
 }
 
 
-static INLINE void changecolor_xGGGGGRRRRRBBBBB(pen_t color,int data)
+INLINE void changecolor_xGGGGGRRRRRBBBBB(pen_t color,int data)
 {
 	int r,g,b;
 
@@ -1782,7 +1782,7 @@ WRITE16_HANDLER( paletteram16_xGGGGGRRRRRBBBBB_word_w )
 }
 
 
-static INLINE void changecolor_xGGGGGBBBBBRRRRR(pen_t color,int data)
+INLINE void changecolor_xGGGGGBBBBBRRRRR(pen_t color,int data)
 {
 	int r,g,b;
 
@@ -1805,7 +1805,7 @@ WRITE16_HANDLER( paletteram16_xGGGGGBBBBBRRRRR_word_w )
 }
 
 
-static INLINE void changecolor_RRRRRGGGGGBBBBBx(pen_t color,int data)
+INLINE void changecolor_RRRRRGGGGGBBBBBx(pen_t color,int data)
 {
 	int r,g,b;
 
@@ -1821,7 +1821,7 @@ static INLINE void changecolor_RRRRRGGGGGBBBBBx(pen_t color,int data)
 	palette_set_color(color,r,g,b);
 }
 
-WRITE_HANDLER( paletteram_RRRRRGGGGGBBBBBx_w )
+WRITE8_HANDLER( paletteram_RRRRRGGGGGBBBBBx_w )
 {
 	paletteram[offset] = data;
 	changecolor_RRRRRGGGGGBBBBBx(offset / 2,paletteram[offset & ~1] | (paletteram[offset | 1] << 8));
@@ -1834,7 +1834,7 @@ WRITE16_HANDLER( paletteram16_RRRRRGGGGGBBBBBx_word_w )
 }
 
 
-static INLINE void changecolor_IIIIRRRRGGGGBBBB(pen_t color,int data)
+INLINE void changecolor_IIIIRRRRGGGGBBBB(pen_t color,int data)
 {
 	int i,r,g,b;
 
@@ -1860,7 +1860,7 @@ WRITE16_HANDLER( paletteram16_IIIIRRRRGGGGBBBB_word_w )
 }
 
 
-static INLINE void changecolor_RRRRGGGGBBBBIIII(pen_t color,int data)
+INLINE void changecolor_RRRRGGGGBBBBIIII(pen_t color,int data)
 {
 	int i,r,g,b;
 
@@ -1932,7 +1932,7 @@ WRITE16_HANDLER( paletteram16_xbgr_word_w )
 }
 
 
-static INLINE void changecolor_RRRRGGGGBBBBRGBx(pen_t color,int data)
+INLINE void changecolor_RRRRGGGGBBBBRGBx(pen_t color,int data)
 {
 	int r,g,b;
 

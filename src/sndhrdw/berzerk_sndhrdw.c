@@ -17,6 +17,7 @@
  */
 
 #include "driver.h"
+#include "state.h"
 #include "includes/berzerk.h"
 
 
@@ -85,10 +86,22 @@ static int lastvoice = 0;
 /* sound controls */
 static int berzerknoisemulate = 0;
 static int voicevolume = 100;
-static long samplefrequency = 22320;
+static int samplefrequency = 22320;
 static int voice_playing;
 static int deathsound = 0;          /* trigger for playing collision sound */
 static int nextdata5 = -1;
+
+void berzerk_sound_register_state(void)
+{
+	state_save_register_int("berzerk_snd", 0, "lastfreq", &lastfreq);
+	state_save_register_int("berzerk_snd", 0, "lastnoise", &lastnoise);
+	state_save_register_int("berzerk_snd", 0, "lastvoice", &lastvoice);
+	state_save_register_int("berzerk_snd", 0, "voicevolume", &voicevolume);
+	state_save_register_int("berzerk_snd", 0, "samplefrequency", &samplefrequency);
+	state_save_register_int("berzerk_snd", 0, "voice_playing", &voice_playing);
+	state_save_register_int("berzerk_snd", 0, "deathsound", &deathsound);
+	state_save_register_int("berzerk_snd", 0, "nextdata5", &nextdata5);
+}
 
 static int berzerk_sh_start(const struct MachineSound *msound)
 {
@@ -108,7 +121,7 @@ static int berzerk_sh_start(const struct MachineSound *msound)
 	return 0;
 }
 
-WRITE_HANDLER( berzerk_sound_control_a_w )
+WRITE8_HANDLER( berzerk_sound_control_a_w )
 {
 	int noise = 0;
 	int voice = 0;
@@ -287,7 +300,7 @@ WRITE_HANDLER( berzerk_sound_control_a_w )
 	} /* End of berzerknoisemulate */
 }
 
-WRITE_HANDLER( berzerk_sound_control_b_w )
+WRITE8_HANDLER( berzerk_sound_control_b_w )
 {
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "B Data value %d and offset %d at %d\n", data, offset, lastfreq);
 }
@@ -300,7 +313,7 @@ static void berzerk_sh_update(void)
 }
 
 
-READ_HANDLER( berzerk_voiceboard_r )
+READ8_HANDLER( berzerk_voiceboard_r )
 {
    if (!voice_playing)
       return 0x00;

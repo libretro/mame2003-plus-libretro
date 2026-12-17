@@ -62,14 +62,15 @@ IO ports and memory map changes. Dip switches differ too.
 
 ***************************************************************************/
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "cpu/z80/z80.h"
 
 
 /* from vidhrdw */
-extern WRITE_HANDLER( kchamp_videoram_w );
-extern WRITE_HANDLER( kchamp_colorram_w );
-extern WRITE_HANDLER( kchamp_flipscreen_w );
+extern WRITE8_HANDLER( kchamp_videoram_w );
+extern WRITE8_HANDLER( kchamp_colorram_w );
+extern WRITE8_HANDLER( kchamp_flipscreen_w );
 
 extern PALETTE_INIT( kchamp );
 extern VIDEO_START( kchamp );
@@ -80,160 +81,130 @@ extern VIDEO_UPDATE( kchampvs );
 static int nmi_enable = 0;
 static int sound_nmi_enable = 0;
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0xbfff, MRA_ROM },
-	{ 0xc000, 0xcfff, MRA_RAM },
-	{ 0xd000, 0xd3ff, MRA_RAM },
-	{ 0xd400, 0xd7ff, MRA_RAM },
-	{ 0xd800, 0xd8ff, MRA_RAM },
-	{ 0xd900, 0xdfff, MRA_RAM },
-	{ 0xe000, 0xffff, MRA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xcfff) AM_RAM
+	AM_RANGE(0xd000, 0xd3ff) AM_READWRITE(MRA8_RAM, kchamp_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0xd400, 0xd7ff) AM_READWRITE(MRA8_RAM, kchamp_colorram_w) AM_BASE(&colorram)
+	AM_RANGE(0xd800, 0xd8ff) AM_READWRITE(MRA8_RAM, spriteram_w) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xd900, 0xdfff) AM_RAM
+	AM_RANGE(0xe000, 0xffff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xcfff, MWA_RAM },
-	{ 0xd000, 0xd3ff, kchamp_videoram_w, &videoram },
-	{ 0xd400, 0xd7ff, kchamp_colorram_w, &colorram },
-	{ 0xd800, 0xd8ff, spriteram_w, &spriteram, &spriteram_size },
-	{ 0xd900, 0xdfff, MWA_RAM },
-	{ 0xe000, 0xffff, MWA_ROM },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x5fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x6000, 0xffff) AM_RAM
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x5fff, MRA_ROM },
-	{ 0x6000, 0xffff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0x5fff, MWA_ROM },
-	{ 0x6000, 0xffff, MWA_RAM },
-MEMORY_END
-
-static WRITE_HANDLER( control_w ) {
+static WRITE8_HANDLER( control_w ) {
 	nmi_enable = data & 1;
 }
 
-static WRITE_HANDLER( sound_reset_w ) {
+static WRITE8_HANDLER( sound_reset_w ) {
 	if ( !( data & 1 ) )
-		cpu_set_reset_line(1,PULSE_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_RESET, PULSE_LINE);
 }
 
-static WRITE_HANDLER( sound_control_w ) {
+static WRITE8_HANDLER( sound_control_w ) {
 	MSM5205_reset_w( 0, !( data & 1 ) );
 	sound_nmi_enable = ( ( data >> 1 ) & 1 );
 }
 
-static WRITE_HANDLER( sound_command_w ) {
+static WRITE8_HANDLER( sound_command_w ) {
 	soundlatch_w( 0, data );
-	cpu_set_irq_line_and_vector( 1, 0, HOLD_LINE, 0xff );
+	cpunum_set_input_line_and_vector( 1, 0, HOLD_LINE, 0xff );
 }
 
 static int msm_data = 0;
 static int msm_play_lo_nibble = 1;
+static int kchamp_msm_counter;
 
-static WRITE_HANDLER( sound_msm_w ) {
+void kchamp_driver_register_state(void)
+{
+	state_save_register_int("kchamp", 0, "nmi_enable", &nmi_enable);
+	state_save_register_int("kchamp", 0, "sound_nmi_enable", &sound_nmi_enable);
+	state_save_register_int("kchamp", 0, "msm_data", &msm_data);
+	state_save_register_int("kchamp", 0, "msm_play_lo_nibble", &msm_play_lo_nibble);
+	state_save_register_int("kchamp", 0, "msm_counter", &kchamp_msm_counter);
+}
+
+static WRITE8_HANDLER( sound_msm_w ) {
 	msm_data = data;
 	msm_play_lo_nibble = 1;
 }
 
-static PORT_READ_START( readport )
-	{ 0x00, 0x00, input_port_0_r }, /* Player 1 controls - ACTIVE LOW */
-	{ 0x40, 0x40, input_port_1_r }, /* Player 2 controls - ACTIVE LOW */
-	{ 0x80, 0x80, input_port_2_r }, /* Coins & Start - ACTIVE LOW */
-	{ 0xC0, 0xC0, input_port_3_r }, /* Dipswitch */
-PORT_END
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READWRITE(input_port_0_r, kchamp_flipscreen_w)	/* Player 1 controls - ACTIVE LOW */
+	AM_RANGE(0x01, 0x01) AM_WRITE(control_w)
+	AM_RANGE(0x02, 0x02) AM_WRITE(sound_reset_w)
+	AM_RANGE(0x40, 0x40) AM_READWRITE(input_port_1_r, sound_command_w)	/* Player 2 controls - ACTIVE LOW */
+	AM_RANGE(0x80, 0x80) AM_READ(input_port_2_r) /* Coins & Start - ACTIVE LOW */
+	AM_RANGE(0xC0, 0xC0) AM_READ(input_port_3_r) /* Dipswitch */
+ADDRESS_MAP_END
 
-static PORT_WRITE_START( writeport )
-	{ 0x00, 0x00, kchamp_flipscreen_w },
-	{ 0x01, 0x01, control_w },
-	{ 0x02, 0x02, sound_reset_w },
-	{ 0x40, 0x40, sound_command_w },
-PORT_END
-
-static PORT_READ_START( sound_readport )
-	{ 0x01, 0x01, soundlatch_r },
-PORT_END
-
-static PORT_WRITE_START( sound_writeport )
-	{ 0x00, 0x00, AY8910_write_port_0_w },
-	{ 0x01, 0x01, AY8910_control_port_0_w },
-	{ 0x02, 0x02, AY8910_write_port_1_w },
-	{ 0x03, 0x03, AY8910_control_port_1_w },
-	{ 0x04, 0x04, sound_msm_w },
-	{ 0x05, 0x05, sound_control_w },
-PORT_END
+static ADDRESS_MAP_START( sound_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x01, 0x01) AM_READWRITE(soundlatch_r, AY8910_control_port_0_w)
+	AM_RANGE(0x02, 0x02) AM_WRITE(AY8910_write_port_1_w)
+	AM_RANGE(0x03, 0x03) AM_WRITE(AY8910_control_port_1_w)
+	AM_RANGE(0x04, 0x04) AM_WRITE(sound_msm_w)
+	AM_RANGE(0x05, 0x05) AM_WRITE(sound_control_w)
+ADDRESS_MAP_END
 
 /********************
 * 1 Player Version  *
 ********************/
 
-static MEMORY_READ_START( kc_readmem )
-	{ 0x0000, 0xbfff, MRA_ROM },
-	{ 0xc000, 0xdfff, MRA_RAM },
-	{ 0xe000, 0xe3ff, MRA_RAM },
-	{ 0xe400, 0xe7ff, MRA_RAM },
-	{ 0xea00, 0xeaff, MRA_RAM },
-	{ 0xeb00, 0xffff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( kc_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xbfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xc000, 0xdfff) AM_RAM
+	AM_RANGE(0xe000, 0xe3ff) AM_READWRITE(MRA8_RAM, kchamp_videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0xe400, 0xe7ff) AM_READWRITE(MRA8_RAM, kchamp_colorram_w) AM_BASE(&colorram)
+	AM_RANGE(0xea00, 0xeaff) AM_READWRITE(MRA8_RAM, spriteram_w) AM_BASE(&spriteram) AM_SIZE(&spriteram_size)
+	AM_RANGE(0xeb00, 0xffff) AM_RAM
+	AM_RANGE(0xe800, 0xe9ff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( kc_writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xdfff, MWA_RAM },
-	{ 0xe000, 0xe3ff, kchamp_videoram_w, &videoram },
-	{ 0xe400, 0xe7ff, kchamp_colorram_w, &colorram },
-	{ 0xea00, 0xeaff, spriteram_w, &spriteram, &spriteram_size },
-	{ 0xeb00, 0xffff, MWA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( kc_sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0xdfff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0xe000, 0xe2ff) AM_RAM
+	AM_RANGE(0xe300, 0xffff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( kc_sound_readmem )
-	{ 0x0000, 0xdfff, MRA_ROM },
-	{ 0xe000, 0xe2ff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( kc_sound_writemem )
-	{ 0x0000, 0xdfff, MWA_ROM },
-	{ 0xe000, 0xe2ff, MWA_RAM },
-MEMORY_END
-
-static READ_HANDLER( sound_reset_r ) {
-	cpu_set_reset_line(1,PULSE_LINE);
+static READ8_HANDLER( sound_reset_r ) {
+	cpunum_set_input_line(1, INPUT_LINE_RESET, PULSE_LINE);
 	return 0;
 }
 
-static WRITE_HANDLER( kc_sound_control_w ) {
+static WRITE8_HANDLER( kc_sound_control_w ) {
 	if ( offset == 0 )
 		sound_nmi_enable = ( ( data >> 7 ) & 1 );
 /*	else*/
 /*		DAC_set_volume(0,( data == 1 ) ? 255 : 0,0);*/
 }
 
-static PORT_READ_START( kc_readport )
-	{ 0x90, 0x90, input_port_0_r }, /* Player 1 controls - ACTIVE LOW */
-	{ 0x98, 0x98, input_port_1_r }, /* Player 2 controls - ACTIVE LOW */
-	{ 0xa0, 0xa0, input_port_2_r }, /* Coins & Start - ACTIVE LOW */
-	{ 0x80, 0x80, input_port_3_r }, /* Dipswitch */
-	{ 0xa8, 0xa8, sound_reset_r },
-PORT_END
+static ADDRESS_MAP_START( kc_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x90, 0x90) AM_READ(input_port_0_r) /* Player 1 controls - ACTIVE LOW */
+	AM_RANGE(0x98, 0x98) AM_READ(input_port_1_r) /* Player 2 controls - ACTIVE LOW */
+	AM_RANGE(0xa0, 0xa0) AM_READ(input_port_2_r) /* Coins & Start - ACTIVE LOW */
+	AM_RANGE(0x80, 0x80) AM_READWRITE(input_port_3_r, kchamp_flipscreen_w)	/* Dipswitch */
+	AM_RANGE(0x81, 0x81) AM_WRITE(control_w)
+	AM_RANGE(0xa8, 0xa8) AM_READWRITE(sound_reset_r, sound_command_w)
+ADDRESS_MAP_END
 
-static PORT_WRITE_START( kc_writeport )
-	{ 0x80, 0x80, kchamp_flipscreen_w },
-	{ 0x81, 0x81, control_w },
-	{ 0xa8, 0xa8, sound_command_w },
-PORT_END
-
-static PORT_READ_START( kc_sound_readport )
-	{ 0x06, 0x06, soundlatch_r },
-PORT_END
-
-static PORT_WRITE_START( kc_sound_writeport )
-	{ 0x00, 0x00, AY8910_write_port_0_w },
-	{ 0x01, 0x01, AY8910_control_port_0_w },
-	{ 0x02, 0x02, AY8910_write_port_1_w },
-	{ 0x03, 0x03, AY8910_control_port_1_w },
-	{ 0x04, 0x04, DAC_0_data_w },
-	{ 0x05, 0x05, kc_sound_control_w },
-PORT_END
+static ADDRESS_MAP_START( kc_sound_portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0x01, 0x01) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0x02, 0x02) AM_WRITE(AY8910_write_port_1_w)
+	AM_RANGE(0x03, 0x03) AM_WRITE(AY8910_control_port_1_w)
+	AM_RANGE(0x04, 0x04) AM_WRITE(DAC_0_data_w)
+	AM_RANGE(0x05, 0x05) AM_WRITE(kc_sound_control_w)
+	AM_RANGE(0x06, 0x06) AM_READ(soundlatch_r)
+ADDRESS_MAP_END
 
 
 INPUT_PORTS_START( kchampvs )
@@ -391,12 +362,10 @@ static struct GfxDecodeInfo gfxdecodeinfo[] =
 static INTERRUPT_GEN( kc_interrupt ) {
 
 	if ( nmi_enable )
-		cpu_set_irq_line(0, IRQ_LINE_NMI, PULSE_LINE);
+		cpunum_set_input_line(0, INPUT_LINE_NMI, PULSE_LINE);
 }
 
 static void msmint( int data ) {
-
-	static int counter = 0;
 
 	if ( msm_play_lo_nibble )
 		MSM5205_data_w( 0, msm_data & 0x0f );
@@ -405,9 +374,9 @@ static void msmint( int data ) {
 
 	msm_play_lo_nibble ^= 1;
 
-	if ( !( counter ^= 1 ) ) {
+	if ( !( kchamp_msm_counter ^= 1 ) ) {
 		if ( sound_nmi_enable ) {
-			cpu_set_irq_line( 1, IRQ_LINE_NMI, PULSE_LINE );
+			cpunum_set_input_line( 1, INPUT_LINE_NMI, PULSE_LINE );
 		}
 	}
 }
@@ -439,7 +408,7 @@ static struct MSM5205interface msm_interface =
 static INTERRUPT_GEN( sound_int ) {
 
 	if ( sound_nmi_enable )
-		cpu_set_irq_line(1, IRQ_LINE_NMI, PULSE_LINE);
+		cpunum_set_input_line(1, INPUT_LINE_NMI, PULSE_LINE);
 }
 
 static struct DACinterface dac_interface =
@@ -453,14 +422,14 @@ static MACHINE_DRIVER_START( kchampvs )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 3000000)	/* 12MHz / 4 = 3.0 MHz */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(kc_interrupt,1)
 
 	MDRV_CPU_ADD(Z80, 3000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 12MHz / 4 = 3.0 MHz */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
-	MDRV_CPU_PORTS(sound_readport,sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
+	MDRV_CPU_IO_MAP(sound_portmap, 0)
 			/* irq's triggered from main cpu */
 			/* nmi's from msm5205 */
 	MDRV_FRAMES_PER_SECOND(60)
@@ -491,14 +460,14 @@ static MACHINE_DRIVER_START( kchamp )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 3000000)	/* 12MHz / 4 = 3.0 MHz */
-	MDRV_CPU_MEMORY(kc_readmem,kc_writemem)
-	MDRV_CPU_PORTS(kc_readport,kc_writeport)
+	MDRV_CPU_PROGRAM_MAP(kc_map, 0)
+	MDRV_CPU_IO_MAP(kc_portmap, 0)
 	MDRV_CPU_VBLANK_INT(kc_interrupt,1)
 
 	MDRV_CPU_ADD(Z80, 3000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)	/* 12MHz / 4 = 3.0 MHz */
-	MDRV_CPU_MEMORY(kc_sound_readmem,kc_sound_writemem)
-	MDRV_CPU_PORTS(kc_sound_readport,kc_sound_writeport)
+	MDRV_CPU_PROGRAM_MAP(kc_sound_map, 0)
+	MDRV_CPU_IO_MAP(kc_sound_portmap, 0)
 	MDRV_CPU_PERIODIC_INT(sound_int, 125) /* Hz */
 			/* irq's triggered from main cpu */
 			/* nmi's from 125 Hz clock */

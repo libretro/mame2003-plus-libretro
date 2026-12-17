@@ -26,6 +26,7 @@ WHO AM I?      (In place of "ARIES ELECA")
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "crgolf.h"
 
 
@@ -45,16 +46,20 @@ static data8_t main_to_sound_data, sound_to_main_data;
  *
  *************************************/
 
-static WRITE_HANDLER( rom_bank_select_w )
+static WRITE8_HANDLER( rom_bank_select_w )
 {
-	UINT8 *region_base = memory_region(REGION_CPU1);
-	cpu_setbank(1, region_base + 0x10000 + (data & 15) * 0x2000);
+	memory_set_bank(1, data & 15);
 }
 
 
 static MACHINE_INIT( crgolf )
 {
+	memory_configure_bank(1, 0, 16, memory_region(REGION_CPU1) + 0x10000, 0x2000);
 	rom_bank_select_w(0, 0);
+
+	state_save_register_UINT8("crgolf", 0, "port_select", &port_select, 1);
+	state_save_register_UINT8("crgolf", 0, "main_to_sound_data", &main_to_sound_data, 1);
+	state_save_register_UINT8("crgolf", 0, "sound_to_main_data", &sound_to_main_data, 1);
 }
 
 
@@ -65,19 +70,19 @@ static MACHINE_INIT( crgolf )
  *
  *************************************/
 
-static READ_HANDLER( switch_input_r )
+static READ8_HANDLER( switch_input_r )
 {
 	return readinputport(port_select);
 }
 
 
-static READ_HANDLER( analog_input_r )
+static READ8_HANDLER( analog_input_r )
 {
 	return ((readinputport(7) >> 4) | (readinputport(8) & 0xf0)) ^ 0x88;
 }
 
 
-static WRITE_HANDLER( switch_input_select_w )
+static WRITE8_HANDLER( switch_input_select_w )
 {
 	if (!(data & 0x40)) port_select = 6;
 	if (!(data & 0x20)) port_select = 5;
@@ -89,7 +94,7 @@ static WRITE_HANDLER( switch_input_select_w )
 }
 
 
-static WRITE_HANDLER( unknown_w )
+static WRITE8_HANDLER( unknown_w )
 {
 	log_cb(RETRO_LOG_DEBUG, LOGPRE "%04X:unknown_w = %02X\n", activecpu_get_pc(), data);
 }
@@ -104,20 +109,20 @@ static WRITE_HANDLER( unknown_w )
 
 static void main_to_sound_callback(int param)
 {
-	cpu_set_irq_line(1, IRQ_LINE_NMI, ASSERT_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_NMI, ASSERT_LINE);
 	main_to_sound_data = param;
 }
 
 
-static WRITE_HANDLER( main_to_sound_w )
+static WRITE8_HANDLER( main_to_sound_w )
 {
 	timer_set(TIME_NOW, data, main_to_sound_callback);
 }
 
 
-static READ_HANDLER( main_to_sound_r )
+static READ8_HANDLER( main_to_sound_r )
 {
-	cpu_set_irq_line(1, IRQ_LINE_NMI, CLEAR_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_NMI, CLEAR_LINE);
 	return main_to_sound_data;
 }
 
@@ -131,20 +136,20 @@ static READ_HANDLER( main_to_sound_r )
 
 static void sound_to_main_callback(int param)
 {
-	cpu_set_irq_line(0, IRQ_LINE_NMI, ASSERT_LINE);
+	cpunum_set_input_line(0, INPUT_LINE_NMI, ASSERT_LINE);
 	sound_to_main_data = param;
 }
 
 
-static WRITE_HANDLER( sound_to_main_w )
+static WRITE8_HANDLER( sound_to_main_w )
 {
 	timer_set(TIME_NOW, data, sound_to_main_callback);
 }
 
 
-static READ_HANDLER( sound_to_main_r )
+static READ8_HANDLER( sound_to_main_r )
 {
-	cpu_set_irq_line(0, IRQ_LINE_NMI, CLEAR_LINE);
+	cpunum_set_input_line(0, INPUT_LINE_NMI, CLEAR_LINE);
 	return sound_to_main_data;
 }
 
@@ -156,32 +161,21 @@ static READ_HANDLER( sound_to_main_r )
  *
  *************************************/
 
-static MEMORY_READ_START( main_readmem )
-	{ 0x0000, 0x3fff, MRA_ROM },
-	{ 0x4000, 0x5fff, MRA_RAM },
-	{ 0x6000, 0x7fff, MRA_BANK1 },
-	{ 0x8800, 0x8800, sound_to_main_r },
-	{ 0xa000, 0xbfff, crgolf_videoram_bit1_r },
-	{ 0xc000, 0xdfff, crgolf_videoram_bit0_r },
-	{ 0xe000, 0xffff, crgolf_videoram_bit2_r },
-MEMORY_END
-
-
-static MEMORY_WRITE_START( main_writemem )
-	{ 0x0000, 0x3fff, MWA_ROM },
-	{ 0x4000, 0x5fff, MWA_RAM },
-	{ 0x6000, 0x7fff, MWA_ROM },
-	{ 0x8003, 0x8003, MWA_RAM, &crgolf_color_select },
-	{ 0x8004, 0x8004, MWA_RAM, &crgolf_screen_flip },
-	{ 0x8005, 0x8005, MWA_RAM, &crgolf_screen_select },
-	{ 0x8006, 0x8006, MWA_RAM, &crgolf_screenb_enable },
-	{ 0x8007, 0x8007, MWA_RAM, &crgolf_screena_enable },
-	{ 0x8800, 0x8800, main_to_sound_w },
-	{ 0x9000, 0x9000, rom_bank_select_w },
-	{ 0xa000, 0xbfff, crgolf_videoram_bit1_w },
-	{ 0xc000, 0xdfff, crgolf_videoram_bit0_w },
-	{ 0xe000, 0xffff, crgolf_videoram_bit2_w },
-MEMORY_END
+static ADDRESS_MAP_START( main_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x4000, 0x5fff) AM_RAM
+	AM_RANGE(0x6000, 0x7fff) AM_READWRITE(MRA8_BANK1, MWA8_ROM)
+	AM_RANGE(0x8003, 0x8003) AM_WRITE(MWA8_RAM) AM_BASE(&crgolf_color_select)
+	AM_RANGE(0x8004, 0x8004) AM_WRITE(MWA8_RAM) AM_BASE(&crgolf_screen_flip)
+	AM_RANGE(0x8005, 0x8005) AM_WRITE(MWA8_RAM) AM_BASE(&crgolf_screen_select)
+	AM_RANGE(0x8006, 0x8006) AM_WRITE(MWA8_RAM) AM_BASE(&crgolf_screenb_enable)
+	AM_RANGE(0x8007, 0x8007) AM_WRITE(MWA8_RAM) AM_BASE(&crgolf_screena_enable)
+	AM_RANGE(0x8800, 0x8800) AM_READWRITE(sound_to_main_r, main_to_sound_w)
+	AM_RANGE(0x9000, 0x9000) AM_WRITE(rom_bank_select_w)
+	AM_RANGE(0xa000, 0xbfff) AM_READWRITE(crgolf_videoram_bit1_r, crgolf_videoram_bit1_w)
+	AM_RANGE(0xc000, 0xdfff) AM_READWRITE(crgolf_videoram_bit0_r, crgolf_videoram_bit0_w)
+	AM_RANGE(0xe000, 0xffff) AM_READWRITE(crgolf_videoram_bit2_r, crgolf_videoram_bit2_w)
+ADDRESS_MAP_END
 
 
 
@@ -191,25 +185,17 @@ MEMORY_END
  *
  *************************************/
 
-static MEMORY_READ_START( sound_readmem )
-	{ 0x0000, 0x7fff, MRA_ROM },
-	{ 0x8000, 0x87ff, MRA_RAM },
-	{ 0xe000, 0xe000, switch_input_r },
-	{ 0xe001, 0xe001, analog_input_r },
-	{ 0xe003, 0xe003, main_to_sound_r },
-MEMORY_END
-
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x0000, 0x7fff, MWA_ROM },
-	{ 0x8000, 0x87ff, MWA_RAM },
-	{ 0xc000, 0xc000, AY8910_control_port_0_w },
-	{ 0xc001, 0xc001, AY8910_write_port_0_w },
-	{ 0xc002, 0xc002, MWA_NOP },
-	{ 0xe000, 0xe000, switch_input_select_w },
-	{ 0xe001, 0xe001, unknown_w },
-	{ 0xe003, 0xe003, sound_to_main_w },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x87ff) AM_RAM
+	AM_RANGE(0xc000, 0xc000) AM_WRITE(AY8910_control_port_0_w)
+	AM_RANGE(0xc001, 0xc001) AM_WRITE(AY8910_write_port_0_w)
+	AM_RANGE(0xc002, 0xc002) AM_WRITE(MWA8_NOP)
+	AM_RANGE(0xe000, 0xe000) AM_READWRITE(switch_input_r, switch_input_select_w)
+	AM_RANGE(0xe001, 0xe001) AM_READWRITE(analog_input_r, unknown_w)
+	AM_RANGE(0xe003, 0xe003) AM_READWRITE(main_to_sound_r, sound_to_main_w)
+	AM_RANGE(0xc003, 0xdfff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
 
@@ -318,11 +304,11 @@ static MACHINE_DRIVER_START( crgolf )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80,MASTER_CLOCK/3/2)
-	MDRV_CPU_MEMORY(main_readmem,main_writemem)
+	MDRV_CPU_PROGRAM_MAP(main_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80,MASTER_CLOCK/3/2)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(60)

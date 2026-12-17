@@ -8,6 +8,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "machine/6821pia.h"
 #include "cpu/m6800/m6800.h"
 #include "cpu/m6809/m6809.h"
@@ -16,28 +17,28 @@
 
 /* Declare inividual irq handlers, may be able to combine later */
 /* Main CPU */
-void spiders_irq0a(int state) { cpu_set_irq_line(0,M6809_IRQ_LINE,state ? ASSERT_LINE : CLEAR_LINE); }
-void spiders_irq0b(int state) { cpu_set_irq_line(0,M6809_IRQ_LINE,state ? ASSERT_LINE : CLEAR_LINE); }
-void spiders_irq1a(int state) { cpu_set_irq_line(0,M6809_IRQ_LINE,state ? ASSERT_LINE : CLEAR_LINE); }
-void spiders_irq1b(int state) { cpu_set_irq_line(0,M6809_IRQ_LINE,state ? ASSERT_LINE : CLEAR_LINE); }
-void spiders_irq2a(int state) { cpu_set_irq_line(0,M6809_IRQ_LINE,state ? ASSERT_LINE : CLEAR_LINE); }
-void spiders_irq2b(int state) { cpu_set_irq_line(0,M6809_IRQ_LINE,state ? ASSERT_LINE : CLEAR_LINE); }
+void spiders_irq0a(int state) { cpunum_set_input_line(0,M6809_IRQ_LINE,state ? ASSERT_LINE : CLEAR_LINE); }
+void spiders_irq0b(int state) { cpunum_set_input_line(0,M6809_IRQ_LINE,state ? ASSERT_LINE : CLEAR_LINE); }
+void spiders_irq1a(int state) { cpunum_set_input_line(0,M6809_IRQ_LINE,state ? ASSERT_LINE : CLEAR_LINE); }
+void spiders_irq1b(int state) { cpunum_set_input_line(0,M6809_IRQ_LINE,state ? ASSERT_LINE : CLEAR_LINE); }
+void spiders_irq2a(int state) { cpunum_set_input_line(0,M6809_IRQ_LINE,state ? ASSERT_LINE : CLEAR_LINE); }
+void spiders_irq2b(int state) { cpunum_set_input_line(0,M6809_IRQ_LINE,state ? ASSERT_LINE : CLEAR_LINE); }
 
 /* Sound CPU */
 void spiders_irq3a(int state) { log_cb(RETRO_LOG_DEBUG, LOGPRE "PIA3 irqA %d\n",state); }
 void spiders_irq3b(int state) { log_cb(RETRO_LOG_DEBUG, LOGPRE "PIA3 irqB %d\n",state); }
 
-static WRITE_HANDLER( soundcmd_w )
+static WRITE8_HANDLER( soundcmd_w )
 {
 	soundlatch_w(0,data);
-	cpu_set_irq_line(1,M6802_IRQ_LINE,(~data & 0x80) ? CLEAR_LINE : ASSERT_LINE);
+	cpunum_set_input_line(1,M6802_IRQ_LINE,(~data & 0x80) ? CLEAR_LINE : ASSERT_LINE);
 }
 
 /* Function prototypes */
 
-WRITE_HANDLER( spiders_flip_w );
-WRITE_HANDLER( spiders_vrif_w );
-READ_HANDLER( spiders_vrom_r );
+WRITE8_HANDLER( spiders_flip_w );
+WRITE8_HANDLER( spiders_vrif_w );
+READ8_HANDLER( spiders_vrom_r );
 
 
 /* Declare PIA structure */
@@ -140,19 +141,27 @@ static int vrom_ctrl_data;
 
 int spiders_video_flip=0;
 
-WRITE_HANDLER( spiders_flip_w )
+void spiders_machine_register_state(void)
+{
+	state_save_register_int("spiders", 0, "vrom_address", &vrom_address);
+	state_save_register_int("spiders", 0, "vrom_ctrl_mode", &vrom_ctrl_mode);
+	state_save_register_int("spiders", 0, "vrom_ctrl_latch", &vrom_ctrl_latch);
+	state_save_register_int("spiders", 0, "vrom_ctrl_data", &vrom_ctrl_data);
+}
+
+WRITE8_HANDLER( spiders_flip_w )
 {
 	spiders_video_flip=data;
 }
 
-WRITE_HANDLER( spiders_vrif_w )
+WRITE8_HANDLER( spiders_vrif_w )
 {
 	vrom_ctrl_mode=(data&0x80)>>7;
 	vrom_ctrl_latch=(data&0x30)>>4;
 	vrom_ctrl_data=15-(data&0x0f);
 }
 
-READ_HANDLER( spiders_vrom_r )
+READ8_HANDLER( spiders_vrom_r )
 {
 	int retval;
 	unsigned char *RAM = memory_region(REGION_GFX1);

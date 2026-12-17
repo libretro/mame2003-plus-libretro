@@ -99,40 +99,44 @@ E0     - Comunication port to 6809
 */
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "machine/tait8741.h"
 #include "cpu/z80/z80.h"
 
 /*Video functions*/
 extern unsigned char *gladiator_text;
-WRITE_HANDLER( gladiatr_video_registers_w );
-READ_HANDLER( gladiatr_video_registers_r );
-WRITE_HANDLER( gladiatr_paletteram_rg_w );
-WRITE_HANDLER( gladiatr_paletteram_b_w );
+WRITE8_HANDLER( gladiatr_video_registers_w );
+READ8_HANDLER( gladiatr_video_registers_r );
+WRITE8_HANDLER( gladiatr_paletteram_rg_w );
+WRITE8_HANDLER( gladiatr_paletteram_b_w );
 extern VIDEO_START( gladiatr );
 extern VIDEO_UPDATE( gladiatr );
-WRITE_HANDLER( gladiatr_spritebank_w );
+WRITE8_HANDLER( gladiatr_spritebank_w );
 
 /*Rom bankswitching*/
 static int banka;
-WRITE_HANDLER( gladiatr_bankswitch_w );
-READ_HANDLER( gladiatr_bankswitch_r );
+static void glad_set_adpcm_banks(int bank);
+WRITE8_HANDLER( gladiatr_bankswitch_w );
+READ8_HANDLER( gladiatr_bankswitch_r );
 
 /*Rom bankswitching*/
-WRITE_HANDLER( gladiatr_bankswitch_w ){
-	static int bank1[2] = { 0x10000, 0x12000 };
-	static int bank2[2] = { 0x14000, 0x18000 };
-	unsigned char *RAM = memory_region(REGION_CPU1);
-	banka = data;
-	cpu_setbank(1,&RAM[bank1[(data & 0x03)]]);
-	cpu_setbank(2,&RAM[bank2[(data & 0x03)]]);
+static void gladiatr_set_banks(void)
+{
+	memory_set_bank(1, banka & 1);
+	memory_set_bank(2, banka & 1);
 }
 
-READ_HANDLER( gladiatr_bankswitch_r ){
+WRITE8_HANDLER( gladiatr_bankswitch_w ){
+	banka = data;
+	gladiatr_set_banks();
+}
+
+READ8_HANDLER( gladiatr_bankswitch_r ){
 	return banka;
 }
 
-static READ_HANDLER( gladiator_dsw1_r )
+static READ8_HANDLER( gladiator_dsw1_r )
 {
 	int orig = readinputport(0); /* DSW1 */
 /*Reverse all bits for Input Port 0*/
@@ -143,7 +147,7 @@ return   ((orig&0x01)<<7) | ((orig&0x02)<<5)
        | ((orig&0x40)>>5) | ((orig&0x80)>>7);;
 }
 
-static READ_HANDLER( gladiator_dsw2_r )
+static READ8_HANDLER( gladiator_dsw2_r )
 {
 	int orig = readinputport(1); /* DSW2 */
 /*Bits 2-7 are reversed for Input Port 1*/
@@ -154,7 +158,7 @@ return	  (orig&0x01) | (orig&0x02)
 	| ((orig&0x40)>>3) | ((orig&0x80)>>5);
 }
 
-static READ_HANDLER( gladiator_controll_r )
+static READ8_HANDLER( gladiator_controll_r )
 {
 	int coins = 0;
 
@@ -172,7 +176,7 @@ static READ_HANDLER( gladiator_controll_r )
 	return 0;
 }
 
-static READ_HANDLER( gladiator_button3_r )
+static READ8_HANDLER( gladiator_button3_r )
 {
 	switch(offset)
 	{
@@ -194,30 +198,32 @@ static struct TAITO8741interface gsword_8741interface=
 static MACHINE_INIT( gladiator )
 {
 	TAITO8741_start(&gsword_8741interface);
+	memory_configure_bank(1, 0, 2, memory_region(REGION_CPU1) + 0x10000, 0x2000);
+	memory_configure_bank(2, 0, 2, memory_region(REGION_CPU1) + 0x14000, 0x4000);
+	memory_configure_bank(3, 0, 2, memory_region(REGION_CPU3) + 0x10000, 0x4000);
+	memory_configure_bank(4, 0, 2, memory_region(REGION_CPU3) + 0x18000, 0x4000);
+	memory_configure_bank(5, 0, 2, memory_region(REGION_CPU3) + 0x20000, 0x4000);
 	/* 6809 bank memory set */
 	{
-		unsigned char *RAM = memory_region(REGION_CPU3);
-		cpu_setbank(3,&RAM[0x10000]);
-		cpu_setbank(4,&RAM[0x18000]);
-		cpu_setbank(5,&RAM[0x20000]);
+		glad_set_adpcm_banks(0);
 	}
 }
 
 #if 1
 /* !!!!! patch to IRQ timming for 2nd CPU !!!!! */
-WRITE_HANDLER( gladiatr_irq_patch_w )
+WRITE8_HANDLER( gladiatr_irq_patch_w )
 {
-	cpu_set_irq_line(1,0,HOLD_LINE);
+	cpunum_set_input_line(1,0,HOLD_LINE);
 }
 #endif
 
 /* YM2203 port A handler (input) */
-static READ_HANDLER( gladiator_dsw3_r )
+static READ8_HANDLER( gladiator_dsw3_r )
 {
 	return input_port_2_r(offset)^0xff;
 }
 /* YM2203 port B handler (output) */
-static WRITE_HANDLER( gladiator_int_control_w )
+static WRITE8_HANDLER( gladiator_int_control_w )
 {
 	/* bit 7   : SSRST = sound reset ? */
 	/* bit 6-1 : N.C.                  */
@@ -227,116 +233,102 @@ static WRITE_HANDLER( gladiator_int_control_w )
 static void gladiator_ym_irq(int irq)
 {
 	/* NMI IRQ is not used by gladiator sound program */
-	cpu_set_nmi_line(1,irq ? ASSERT_LINE : CLEAR_LINE);
+	cpunum_set_input_line(1, INPUT_LINE_NMI, irq ? ASSERT_LINE : CLEAR_LINE);
 }
 
 /*Sound Functions*/
-static WRITE_HANDLER( glad_adpcm_w )
+
+static void glad_set_adpcm_banks(int bank)
 {
-	unsigned char *RAM = memory_region(REGION_CPU3);
+	memory_set_bank(3, bank);
+	memory_set_bank(4, bank);
+	memory_set_bank(5, bank);
+}
+
+void gladiatr_driver_register_state(void)
+{
+	state_save_register_int("gladiatr", 0, "banka", &banka);
+}
+
+static WRITE8_HANDLER( glad_adpcm_w )
+{
 	/* bit6 = bank offset */
-	int bankoffset = data&0x40 ? 0x4000 : 0;
-	cpu_setbank(3,&RAM[0x10000+bankoffset]);
-	cpu_setbank(4,&RAM[0x18000+bankoffset]);
-	cpu_setbank(5,&RAM[0x20000+bankoffset]);
+	glad_set_adpcm_banks((data & 0x40) ? 1 : 0);
 
 	MSM5205_data_w(0,data);         /* bit0..3  */
 	MSM5205_reset_w(0,(data>>5)&1); /* bit 5    */
 	MSM5205_vclk_w (0,(data>>4)&1); /* bit4     */
 }
 
-static WRITE_HANDLER( glad_cpu_sound_command_w )
+static WRITE8_HANDLER( glad_cpu_sound_command_w )
 {
 	soundlatch_w(0,data);
-	cpu_set_nmi_line(2,ASSERT_LINE);
+	cpunum_set_input_line(2, INPUT_LINE_NMI, ASSERT_LINE);
 }
 
-static READ_HANDLER( glad_cpu_sound_command_r )
+static READ8_HANDLER( glad_cpu_sound_command_r )
 {
-	cpu_set_nmi_line(2,CLEAR_LINE);
+	cpunum_set_input_line(2, INPUT_LINE_NMI, CLEAR_LINE);
 	return soundlatch_r(0);
 }
 
 
 
 
-static MEMORY_READ_START( readmem )
-	{ 0x0000, 0x5fff, MRA_ROM },
-	{ 0x6000, 0x7fff, MRA_BANK1},
-	{ 0x8000, 0xbfff, MRA_BANK2},
-	{ 0xc000, 0xcbff, MRA_RAM },
-	{ 0xcc00, 0xcfff, gladiatr_video_registers_r },
-	{ 0xd000, 0xffff, MRA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x5fff) AM_READ(MRA8_ROM)
+	AM_RANGE(0x0000, 0xbfff) AM_WRITE(MWA8_ROM)
+	AM_RANGE(0x6000, 0x7fff) AM_READ(MRA8_BANK1)
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK2)
+	AM_RANGE(0xc000, 0xcbff) AM_RAM AM_BASE(&spriteram)
+	AM_RANGE(0xcc00, 0xcfff) AM_READWRITE(gladiatr_video_registers_r, gladiatr_video_registers_w)
+	AM_RANGE(0xd000, 0xffff) AM_READ(MRA8_RAM)
+	AM_RANGE(0xd000, 0xd1ff) AM_WRITE(gladiatr_paletteram_rg_w) AM_BASE(&paletteram)
+	AM_RANGE(0xd200, 0xd3ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xd400, 0xd5ff) AM_WRITE(gladiatr_paletteram_b_w) AM_BASE(&paletteram_2)
+	AM_RANGE(0xd600, 0xd7ff) AM_WRITE(MWA8_RAM)
+	AM_RANGE(0xd800, 0xdfff) AM_WRITE(videoram_w) AM_BASE(&videoram)
+	AM_RANGE(0xe000, 0xe7ff) AM_WRITE(colorram_w) AM_BASE(&colorram)
+	AM_RANGE(0xe800, 0xefff) AM_WRITE(MWA8_RAM) AM_BASE(&gladiator_text)
+	AM_RANGE(0xf000, 0xf3ff) AM_WRITE(MWA8_RAM) AM_BASE(&generic_nvram) AM_SIZE(&generic_nvram_size) /* battery backed RAM */
+	AM_RANGE(0xf400, 0xffff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
-static MEMORY_WRITE_START( writemem )
-	{ 0x0000, 0xbfff, MWA_ROM },
-	{ 0xc000, 0xcbff, MWA_RAM, &spriteram },
-	{ 0xcc00, 0xcfff, gladiatr_video_registers_w },
-	{ 0xd000, 0xd1ff, gladiatr_paletteram_rg_w, &paletteram },
-	{ 0xd200, 0xd3ff, MWA_RAM },
-	{ 0xd400, 0xd5ff, gladiatr_paletteram_b_w, &paletteram_2 },
-	{ 0xd600, 0xd7ff, MWA_RAM },
-	{ 0xd800, 0xdfff, videoram_w, &videoram },
-	{ 0xe000, 0xe7ff, colorram_w, &colorram },
-	{ 0xe800, 0xefff, MWA_RAM, &gladiator_text },
-	{ 0xf000, 0xf3ff, MWA_RAM, &generic_nvram, &generic_nvram_size }, /* battery backed RAM */
-	{ 0xf400, 0xffff, MWA_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( map_cpu2, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x0000, 0x3fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
+	AM_RANGE(0x8000, 0x83ff) AM_RAM
+ADDRESS_MAP_END
 
-static MEMORY_READ_START( readmem_cpu2 )
-	{ 0x0000, 0x3fff, MRA_ROM },
-	{ 0x8000, 0x83ff, MRA_RAM },
-MEMORY_END
-
-static MEMORY_WRITE_START( writemem_cpu2 )
-	{ 0x0000, 0x3fff, MWA_ROM },
-	{ 0x8000, 0x83ff, MWA_RAM },
-MEMORY_END
-
-static MEMORY_READ_START( sound_readmem )
-	{ 0x2000, 0x2fff, glad_cpu_sound_command_r },
-	{ 0x4000, 0x7fff, MRA_BANK3 }, /* BANKED ROM */
-	{ 0x8000, 0xbfff, MRA_BANK4 }, /* BANKED ROM */
-	{ 0xc000, 0xffff, MRA_BANK5 }, /* BANKED ROM */
-MEMORY_END
-
-static MEMORY_WRITE_START( sound_writemem )
-	{ 0x1000, 0x1fff, glad_adpcm_w },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
+	AM_RANGE(0x1000, 0x1fff) AM_WRITE(glad_adpcm_w)
+	AM_RANGE(0x2000, 0x2fff) AM_READ(glad_cpu_sound_command_r)
+	AM_RANGE(0x4000, 0x7fff) AM_READ(MRA8_BANK3) /* BANKED ROM */
+	AM_RANGE(0x8000, 0xbfff) AM_READ(MRA8_BANK4) /* BANKED ROM */
+	AM_RANGE(0xc000, 0xffff) AM_READ(MRA8_BANK5) /* BANKED ROM */
+	AM_RANGE(0x2000, 0xffff) AM_WRITE(MWA8_RAM)
+ADDRESS_MAP_END
 
 
-static PORT_READ_START( readport )
-	{ 0x02, 0x02, gladiatr_bankswitch_r },
-	{ 0x9e, 0x9f, TAITO8741_0_r },
-PORT_END
+static ADDRESS_MAP_START( portmap, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x01, 0x01) AM_WRITE(gladiatr_spritebank_w)
+	AM_RANGE(0x02, 0x02) AM_READWRITE(gladiatr_bankswitch_r, gladiatr_bankswitch_w)
+	AM_RANGE(0x04, 0x04) AM_WRITE(gladiatr_irq_patch_w) /* !!! patch to 2nd CPU IRQ !!! */
+	AM_RANGE(0x9e, 0x9f) AM_READWRITE(TAITO8741_0_r, TAITO8741_0_w)
+	AM_RANGE(0xbf, 0xbf) AM_WRITE(MWA8_NOP)
+ADDRESS_MAP_END
 
-static PORT_WRITE_START( writeport )
-	{ 0x01, 0x01, gladiatr_spritebank_w},
-	{ 0x02, 0x02, gladiatr_bankswitch_w},
-	{ 0x04, 0x04, gladiatr_irq_patch_w}, /* !!! patch to 2nd CPU IRQ !!! */
-	{ 0x9e, 0x9f, TAITO8741_0_w },
-	{ 0xbf, 0xbf, IOWP_NOP },
-PORT_END
-
-static PORT_READ_START( readport_cpu2 )
-	{ 0x00, 0x00, YM2203_status_port_0_r },
-	{ 0x01, 0x01, YM2203_read_port_0_r },
-	{ 0x20, 0x21, TAITO8741_1_r },
-	{ 0x40, 0x40, IORP_NOP },
-	{ 0x60, 0x61, TAITO8741_2_r },
-	{ 0x80, 0x81, TAITO8741_3_r },
-PORT_END
-
-static PORT_WRITE_START( writeport_cpu2 )
-	{ 0x00, 0x00, YM2203_control_port_0_w },
-	{ 0x01, 0x01, YM2203_write_port_0_w },
-	{ 0x20, 0x21, TAITO8741_1_w },
-	{ 0x60, 0x61, TAITO8741_2_w },
-	{ 0x80, 0x81, TAITO8741_3_w },
+static ADDRESS_MAP_START( portmap_cpu2, ADDRESS_SPACE_IO, 8 )
+	ADDRESS_MAP_FLAGS( AMEF_ABITS(8) )
+	AM_RANGE(0x00, 0x00) AM_READWRITE(YM2203_status_port_0_r, YM2203_control_port_0_w)
+	AM_RANGE(0x01, 0x01) AM_READWRITE(YM2203_read_port_0_r, YM2203_write_port_0_w)
+	AM_RANGE(0x20, 0x21) AM_READWRITE(TAITO8741_1_r, TAITO8741_1_w)
+	AM_RANGE(0x40, 0x40) AM_READ(MRA8_NOP)
+	AM_RANGE(0x60, 0x61) AM_READWRITE(TAITO8741_2_r, TAITO8741_2_w)
+	AM_RANGE(0x80, 0x81) AM_READWRITE(TAITO8741_3_r, TAITO8741_3_w)
 /*	{ 0x40, 0x40, glad_sh_irq_clr }, */
-	{ 0xe0, 0xe0, glad_cpu_sound_command_w },
-PORT_END
+	AM_RANGE(0xe0, 0xe0) AM_WRITE(glad_cpu_sound_command_w)
+ADDRESS_MAP_END
 
 INPUT_PORTS_START( gladiatr )
 	PORT_START		/* DSW1 (8741-0 parallel port)*/
@@ -549,17 +541,17 @@ static MACHINE_DRIVER_START( gladiatr )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(Z80, 6000000) /* 6 MHz? */
-	MDRV_CPU_MEMORY(readmem,writemem)
-	MDRV_CPU_PORTS(readport,writeport)
+	MDRV_CPU_PROGRAM_MAP(map, 0)
+	MDRV_CPU_IO_MAP(portmap, 0)
 	MDRV_CPU_VBLANK_INT(irq0_line_hold,1)
 
 	MDRV_CPU_ADD(Z80, 3000000) /* 3 MHz? */
-	MDRV_CPU_MEMORY(readmem_cpu2,writemem_cpu2)
-	MDRV_CPU_PORTS(readport_cpu2,writeport_cpu2)
+	MDRV_CPU_PROGRAM_MAP(map_cpu2, 0)
+	MDRV_CPU_IO_MAP(portmap_cpu2, 0)
 
 	MDRV_CPU_ADD(M6809, 750000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU) /* 750 kHz (hand tuned) */
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION) /* fps, vblank duration */

@@ -1,4 +1,5 @@
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "cpu/m6502/m6502.h"
 
@@ -78,6 +79,12 @@ static void get_bg_tile_info(int tile_index)
 
 ***************************************************************************/
 
+static int lastscroll;
+static int spdodgeb_ctrl_latch = -1;
+
+static void spdodgeb_video_postload(void);
+void spdodgeb_driver_register_state(void);
+
 VIDEO_START( spdodgeb )
 {
 	bg_tilemap = tilemap_create(get_bg_tile_info,background_scan,TILEMAP_OPAQUE,8,8,64,32);
@@ -86,6 +93,15 @@ VIDEO_START( spdodgeb )
 		return 1;
 
 	tilemap_set_scroll_rows(bg_tilemap,32);
+
+	state_save_register_int("spdodgeb", 0, "tile_palbank", &tile_palbank);
+	state_save_register_int("spdodgeb", 0, "sprite_palbank", &sprite_palbank);
+	state_save_register_INT32("spdodgeb", 0, "scrollx", (INT32 *)scrollx, 30);
+	state_save_register_int("spdodgeb", 0, "lastscroll", &lastscroll);
+	memory_configure_bank(1, 0, 2, memory_region(REGION_CPU1) + 0x10000, 0x4000);
+	state_save_register_int("spdodgeb", 0, "ctrl", &spdodgeb_ctrl_latch);
+	state_save_register_func_postload(spdodgeb_video_postload);
+	spdodgeb_driver_register_state();
 
 	return 0;
 }
@@ -97,7 +113,13 @@ VIDEO_START( spdodgeb )
 
 ***************************************************************************/
 
-static int lastscroll;
+
+static void spdodgeb_video_postload(void)
+{
+	if (spdodgeb_ctrl_latch >= 0)
+		flip_screen_set(spdodgeb_ctrl_latch & 0x01);
+	tilemap_mark_all_tiles_dirty(bg_tilemap);
+}
 
 INTERRUPT_GEN( spdodgeb_interrupt )
 {
@@ -106,26 +128,25 @@ INTERRUPT_GEN( spdodgeb_interrupt )
 	if (iloop > 1 && iloop < 32)
 	{
 		scrollx[31-iloop] = lastscroll;
-		cpu_set_irq_line(0, M6502_IRQ_LINE, HOLD_LINE);
+		cpunum_set_input_line(0, M6502_IRQ_LINE, HOLD_LINE);
 	}
 	else if (!iloop)
-		cpu_set_irq_line(0, IRQ_LINE_NMI, PULSE_LINE);
+		cpunum_set_input_line(0, INPUT_LINE_NMI, PULSE_LINE);
 }
 
-WRITE_HANDLER( spdodgeb_scrollx_lo_w )
+WRITE8_HANDLER( spdodgeb_scrollx_lo_w )
 {
 	lastscroll = (lastscroll & 0x100) | data;
 }
 
-WRITE_HANDLER( spdodgeb_ctrl_w )
+WRITE8_HANDLER( spdodgeb_ctrl_w )
 {
-	const UINT8 *rom = memory_region(REGION_CPU1);
-
 	/* bit 0 = flip screen */
 	flip_screen_set(data & 0x01);
 
 	/* bit 1 = ROM bank switch */
-	cpu_setbank(1,rom + 0x10000 + 0x4000 * ((~data & 0x02) >> 1));
+	spdodgeb_ctrl_latch = data;
+	memory_set_bank(1, (~data & 0x02) >> 1);
 
 	/* bit 2 = scroll high bit */
 	lastscroll = (lastscroll & 0x0ff) | ((data & 0x04) << 6);
@@ -141,7 +162,7 @@ WRITE_HANDLER( spdodgeb_ctrl_w )
 	sprite_palbank = (data & 0xc0) >> 6;
 }
 
-WRITE_HANDLER( spdodgeb_videoram_w )
+WRITE8_HANDLER( spdodgeb_videoram_w )
 {
 	if (spdodgeb_videoram[offset] != data)
 	{

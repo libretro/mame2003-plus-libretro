@@ -174,35 +174,23 @@ static WRITE16_HANDLER(pktgaldx_oki_bank_w)
 /**********************************************************************************/
 
 
-static MEMORY_READ16_START( pktgaldx_readmem )
-    { 0x000000, 0x07ffff, MRA16_ROM },
-	{ 0x100000, 0x100fff, MRA16_RAM },
-	{ 0x102000, 0x102fff, MRA16_RAM },
-	{ 0x110000, 0x1107ff, MRA16_RAM },
-	{ 0x112000, 0x1127ff, MRA16_RAM },
-	{ 0x120000, 0x1207ff, MRA16_RAM },
-	{ 0x130000, 0x130fff, MRA16_RAM },
-	{ 0x140006, 0x140007, OKIM6295_status_0_lsb_r },
-	{ 0x150006, 0x150007, OKIM6295_status_1_lsb_r },
-	{ 0x167800, 0x167fff, deco16_104_pktgaldx_prot_r },
-	{ 0x170000, 0x17ffff, MRA16_RAM },
-MEMORY_END
-
-static MEMORY_WRITE16_START( pktgaldx_writemem )
-    { 0x000000, 0x07ffff, MWA16_ROM },
-	{ 0x100000, 0x100fff, deco16_pf1_data_w, &deco16_pf1_data },
-	{ 0x102000, 0x102fff, deco16_pf2_data_w, &deco16_pf2_data },
-	{ 0x110000, 0x1107ff, MWA16_RAM, &deco16_pf1_rowscroll },
-	{ 0x112000, 0x1127ff, MWA16_RAM, &deco16_pf2_rowscroll },
-	{ 0x120000, 0x1207ff, MWA16_RAM, &spriteram16, &spriteram_size },
-	{ 0x130000, 0x130fff, pktgaldx_nonbuffered_palette_w, &paletteram16 },
-	{ 0x140000, 0x14000f, OKIM6295_data_0_lsb_w },
-	{ 0x150000, 0x15000f, OKIM6295_data_1_lsb_w },
-	{ 0x161800, 0x16180f, MWA16_RAM, &deco16_pf12_control },
-	{ 0x164800, 0x164801, pktgaldx_oki_bank_w },
-	{ 0x167800, 0x167fff, deco16_104_pktgaldx_prot_w, &deco16_prot_ram },
-	{ 0x170000, 0x17ffff, MWA16_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( pktgaldx_map, ADDRESS_SPACE_PROGRAM, 16 )
+    AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+    AM_RANGE(0x100000, 0x100fff) AM_READWRITE(MRA16_RAM, deco16_pf1_data_w) AM_BASE(&deco16_pf1_data)
+    AM_RANGE(0x102000, 0x102fff) AM_READWRITE(MRA16_RAM, deco16_pf2_data_w) AM_BASE(&deco16_pf2_data)
+    AM_RANGE(0x110000, 0x1107ff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&deco16_pf1_rowscroll)
+    AM_RANGE(0x112000, 0x1127ff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&deco16_pf2_rowscroll)
+    AM_RANGE(0x120000, 0x1207ff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)
+    AM_RANGE(0x130000, 0x130fff) AM_READWRITE(MRA16_RAM, pktgaldx_nonbuffered_palette_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x140000, 0x14000f) AM_WRITE(OKIM6295_data_0_lsb_w)
+	AM_RANGE(0x140006, 0x140007) AM_READ(OKIM6295_status_0_lsb_r)
+	AM_RANGE(0x150000, 0x15000f) AM_WRITE(OKIM6295_data_1_lsb_w)
+	AM_RANGE(0x150006, 0x150007) AM_READ(OKIM6295_status_1_lsb_r)
+	AM_RANGE(0x161800, 0x16180f) AM_WRITE(MWA16_RAM) AM_BASE(&deco16_pf12_control)
+	AM_RANGE(0x164800, 0x164801) AM_WRITE(pktgaldx_oki_bank_w)
+    AM_RANGE(0x167800, 0x167fff) AM_READWRITE(deco16_104_pktgaldx_prot_r, deco16_104_pktgaldx_prot_w) AM_BASE(&deco16_prot_ram)
+    AM_RANGE(0x170000, 0x17ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+ADDRESS_MAP_END
 
 
 
@@ -342,7 +330,7 @@ static struct OKIM6295interface okim6295_interface =
 static MACHINE_DRIVER_START( pktgaldx )
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 14000000)
-	MDRV_CPU_MEMORY(pktgaldx_readmem, pktgaldx_writemem)
+	MDRV_CPU_PROGRAM_MAP(pktgaldx_map, 0)
 	MDRV_CPU_VBLANK_INT(irq6_line_hold,1)
 
 	MDRV_FRAMES_PER_SECOND(58)

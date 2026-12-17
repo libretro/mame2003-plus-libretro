@@ -23,7 +23,7 @@ static INT64 m_mac1;
 static INT64 m_mac2;
 static INT64 m_mac3;
 
-static INLINE int count_leading_zeros32( UINT32 v )
+INLINE int count_leading_zeros32( UINT32 v )
 {
 	int n = 0;
 	if( v == 0 )
@@ -46,7 +46,7 @@ typedef struct
 	int neg;
 } int44;
 
-static INLINE int44 i44( INT64 value )
+INLINE int44 i44( INT64 value )
 {
 	int44 r;
 	r.value = value;
@@ -55,7 +55,7 @@ static INLINE int44 i44( INT64 value )
 	return r;
 }
 
-static INLINE int44 i44_add( int44 a, INT64 add )
+INLINE int44 i44_add( int44 a, INT64 add )
 {
 	int44 r;
 	INT64 value = (INT64)( (UINT64)( a.value + add ) << 20 ) >> 20;
@@ -295,7 +295,7 @@ static void setcp2cr( int reg, UINT32 value )
 	mipscpu.cp2cr[ reg ].d = value;
 }
 
-static INLINE INT64 gte_shift( INT64 a, int sf )
+INLINE INT64 gte_shift( INT64 a, int sf )
 {
 	if( sf > 0 )
 	{
@@ -324,7 +324,7 @@ static INT32 BOUNDS( int44 value, UINT32 max_flag, UINT32 min_flag )
 	return gte_shift( value.value, m_sf );
 }
 
-static INLINE UINT32 gte_divide( UINT16 numerator, UINT16 denominator )
+INLINE UINT32 gte_divide( UINT16 numerator, UINT16 denominator )
 {
 	if( numerator < ( denominator * 2 ) )
 	{

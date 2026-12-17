@@ -33,6 +33,8 @@
 #define M68KCONF__HEADER
 
 #include <retro_inline.h>
+#undef INLINE
+#define INLINE static inline
 
 
 /* Configuration switches.

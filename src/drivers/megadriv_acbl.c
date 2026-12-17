@@ -185,7 +185,7 @@ static WRITE16_HANDLER( mcu_w )
 	mcu_in_latch_msb = data >> 8;
 }
 
-static WRITE_HANDLER( mcu_porta_w )
+static WRITE8_HANDLER( mcu_porta_w )
 {
 	/* 3---  select dsw (0) or latches (1)
 	   -2--  latch enable
@@ -202,17 +202,17 @@ static WRITE_HANDLER( mcu_porta_w )
 	mcu_porta = data;
 }
 
-static READ_HANDLER( mcu_portb_r )
+static READ8_HANDLER( mcu_portb_r )
 {
 	/* bit 0: coin */
 	return readinputport(3);
 }
 
-static WRITE_HANDLER( mcu_portb_w )
+static WRITE8_HANDLER( mcu_portb_w )
 {
 }
 
-static READ_HANDLER( mcu_portc_r )
+static READ8_HANDLER( mcu_portc_r )
 {
 	UINT8 data = 0xff;
 
@@ -227,31 +227,17 @@ static READ_HANDLER( mcu_portc_r )
 	return data;
 }
 
-static WRITE_HANDLER( mcu_portc_w )
+static WRITE8_HANDLER( mcu_portc_w )
 {
 	mcu_portc = data;
 }
 
-static MEMORY_READ_START( mcu_readmem )
-	{ PIC16C57_MEMORY_READ },
-MEMORY_END
-
-static MEMORY_WRITE_START( mcu_writemem )
-	{ PIC16C57_MEMORY_WRITE },
-MEMORY_END
-
-static PORT_READ_START( mcu_readport )
-	{ 0x00, 0x00, IORP_NOP },
-	{ 0x01, 0x01, mcu_portb_r },
-	{ 0x02, 0x02, mcu_portc_r },
-	{ PIC16C5x_T0, PIC16C5x_T0, IORP_NOP },		/* T0 is not connected */
-PORT_END
-
-static PORT_WRITE_START( mcu_writeport )
-	{ 0x00, 0x00, mcu_porta_w },
-	{ 0x01, 0x01, mcu_portb_w },
-	{ 0x02, 0x02, mcu_portc_w },
-PORT_END
+static ADDRESS_MAP_START( mcu_portmap, ADDRESS_SPACE_IO, 8 )
+	AM_RANGE(0x00, 0x00) AM_READWRITE(MRA8_NOP, mcu_porta_w)
+	AM_RANGE(0x01, 0x01) AM_READWRITE(mcu_portb_r, mcu_portb_w)
+	AM_RANGE(0x02, 0x02) AM_READWRITE(mcu_portc_r, mcu_portc_w)
+	AM_RANGE(PIC16C5x_T0, PIC16C5x_T0) AM_READ(MRA8_NOP)		/* T0 is not connected */
+ADDRESS_MAP_END
 
 
 /******************************************************************************
@@ -310,100 +296,68 @@ static void acbl_config(UINT8 version, int six_button, int exp_port, int xyz_por
 
 /* the PCB with the PIC (sonic2mb, sonic3mb, jparkmb, twinktmb) and barek2ch:
    a 2MB ROM area and some RAM at 0x200000 */
-static MEMORY_READ16_START( md_bootleg_readmem )
-	{ 0x000000, 0x1fffff, MRA16_ROM },					/* Cartridge Program Rom */
-	{ 0x202000, 0x2023ff, MRA16_RAM },
-	{ 0xa10000, 0xa1001f, acbl_io_r },					/* Genesis Input */
-	{ 0xa11000, 0xa11203, genesis_ctrl_r },
-	{ 0xa00000, 0xa0ffff, genesis_68k_to_z80_r },
-	{ 0xc00000, 0xc0001f, segavdp_r },					/* VDP Access */
-	{ 0xe00000, 0xe1ffff, MRA16_BANK3 },
-	{ 0xfe0000, 0xfeffff, MRA16_BANK4 },
-	{ 0xff0000, 0xffffff, MRA16_RAM },					/* Main Ram */
-MEMORY_END
 
-static MEMORY_WRITE16_START( md_bootleg_writemem )
-	{ 0x000000, 0x1fffff, MWA16_ROM },					/* Cartridge Program Rom */
-	{ 0x200000, 0x2023ff, MWA16_RAM }, /* tested */
-	{ 0xa10000, 0xa1001f, acbl_io_w, &genesis_io_ram },	/* Genesis Input */
-	{ 0xa11000, 0xa11203, genesis_ctrl_w },
-	{ 0xa00000, 0xa0ffff, genesis_68k_to_z80_w },
-	{ 0xc00000, 0xc0000f, segavdp_w },					/* VDP Access */
-	{ 0xc00010, 0xc00017, sn76489_w },					/* SN76489 Access */
-	{ 0xfe0000, 0xfeffff, MWA16_BANK4 },
-	{ 0xff0000, 0xffffff, MWA16_RAM, &genesis_68k_ram }, /* Main Ram */
-MEMORY_END
+static ADDRESS_MAP_START( md_bootleg_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x1fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* Cartridge Program Rom */
+	AM_RANGE(0x200000, 0x2023ff) AM_WRITE(MWA16_RAM) /* tested */
+	AM_RANGE(0x202000, 0x2023ff) AM_READ(MRA16_RAM)
+	AM_RANGE(0xa10000, 0xa1001f) AM_READWRITE(acbl_io_r, acbl_io_w) AM_BASE(&genesis_io_ram)	/* Genesis Input */
+	AM_RANGE(0xa11000, 0xa11203) AM_READWRITE(genesis_ctrl_r, genesis_ctrl_w)
+	AM_RANGE(0xa00000, 0xa0ffff) AM_READWRITE(genesis_68k_to_z80_r, genesis_68k_to_z80_w)
+	AM_RANGE(0xc00000, 0xc0001f) AM_READ(segavdp_r)					/* VDP Access */
+	AM_RANGE(0xc00000, 0xc0000f) AM_WRITE(segavdp_w)					/* VDP Access */
+	AM_RANGE(0xc00010, 0xc00017) AM_WRITE(sn76489_w)					/* SN76489 Access */
+	AM_RANGE(0xe00000, 0xe1ffff) AM_READ(MRA16_BANK3)
+	AM_RANGE(0xfe0000, 0xfeffff) AM_READWRITE(MRA16_BANK4, MWA16_BANK4)
+	AM_RANGE(0xff0000, 0xffffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&genesis_68k_ram)	/* Main Ram */
+ADDRESS_MAP_END
 
 /* the plain cartridge map */
-static MEMORY_READ16_START( megadrvb_readmem )
-	{ 0x000000, 0x3fffff, MRA16_ROM },					/* Cartridge Program Rom */
-	{ 0xa10000, 0xa1001f, acbl_io_r },					/* Genesis Input */
-	{ 0xa11000, 0xa11203, genesis_ctrl_r },
-	{ 0xa00000, 0xa0ffff, genesis_68k_to_z80_r },
-	{ 0xc00000, 0xc0001f, segavdp_r },					/* VDP Access */
-	{ 0xfe0000, 0xfeffff, MRA16_BANK3 },				/* Main Ram */
-	{ 0xff0000, 0xffffff, MRA16_RAM },					/* Main Ram */
-MEMORY_END
 
-static MEMORY_WRITE16_START( megadrvb_writemem )
-	{ 0x000000, 0x3fffff, MWA16_ROM },					/* Cartridge Program Rom */
-	{ 0xa10000, 0xa1001f, acbl_io_w, &genesis_io_ram },	/* Genesis Input */
-	{ 0xa11000, 0xa11203, genesis_ctrl_w },
-	{ 0xa00000, 0xa0ffff, genesis_68k_to_z80_w },
-	{ 0xc00000, 0xc0000f, segavdp_w },					/* VDP Access */
-	{ 0xc00010, 0xc00017, sn76489_w },					/* SN76489 Access */
-	{ 0xfe0000, 0xfeffff, MWA16_BANK3 },				/* Main Ram */
-	{ 0xff0000, 0xffffff, MWA16_RAM, &genesis_68k_ram },/* Main Ram */
-MEMORY_END
+static ADDRESS_MAP_START( megadrvb_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x3fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* Cartridge Program Rom */
+	AM_RANGE(0xa10000, 0xa1001f) AM_READWRITE(acbl_io_r, acbl_io_w) AM_BASE(&genesis_io_ram)	/* Genesis Input */
+	AM_RANGE(0xa11000, 0xa11203) AM_READWRITE(genesis_ctrl_r, genesis_ctrl_w)
+	AM_RANGE(0xa00000, 0xa0ffff) AM_READWRITE(genesis_68k_to_z80_r, genesis_68k_to_z80_w)
+	AM_RANGE(0xc00000, 0xc0001f) AM_READ(segavdp_r)					/* VDP Access */
+	AM_RANGE(0xc00000, 0xc0000f) AM_WRITE(segavdp_w)					/* VDP Access */
+	AM_RANGE(0xc00010, 0xc00017) AM_WRITE(sn76489_w)					/* SN76489 Access */
+	AM_RANGE(0xfe0000, 0xfeffff) AM_READWRITE(MRA16_BANK3, MWA16_BANK3)	/* Main Ram */
+	AM_RANGE(0xff0000, 0xffffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&genesis_68k_ram)	/* Main Ram */
+ADDRESS_MAP_END
 
 /* Super Street Fighter II: 6MB of ROM in a linear map, the cart mapper
    (0xa130f0) is disabled */
-static MEMORY_READ16_START( ssf2mdb_readmem )
-	{ 0x000000, 0x5fffff, MRA16_ROM },					/* Cartridge Program Rom */
-	{ 0x770070, 0x770075, acbl_dsw_r },
-	{ 0xa10000, 0xa1001f, acbl_io_r },					/* Genesis Input */
-	{ 0xa11000, 0xa11203, genesis_ctrl_r },
-	{ 0xa00000, 0xa0ffff, genesis_68k_to_z80_r },
-	{ 0xc00000, 0xc0001f, segavdp_r },					/* VDP Access */
-	{ 0xfe0000, 0xfeffff, MRA16_BANK3 },				/* Main Ram */
-	{ 0xff0000, 0xffffff, MRA16_RAM },					/* Main Ram */
-MEMORY_END
 
-static MEMORY_WRITE16_START( ssf2mdb_writemem )
-	{ 0x000000, 0x5fffff, MWA16_ROM },					/* Cartridge Program Rom */
-	{ 0xa10000, 0xa1001f, acbl_io_w, &genesis_io_ram },	/* Genesis Input */
-	{ 0xa11000, 0xa11203, genesis_ctrl_w },
-	{ 0xa130f0, 0xa130ff, MWA16_NOP },					/* no cart mapper */
-	{ 0xa00000, 0xa0ffff, genesis_68k_to_z80_w },
-	{ 0xc00000, 0xc0000f, segavdp_w },					/* VDP Access */
-	{ 0xc00010, 0xc00017, sn76489_w },					/* SN76489 Access */
-	{ 0xfe0000, 0xfeffff, MWA16_BANK3 },				/* Main Ram */
-	{ 0xff0000, 0xffffff, MWA16_RAM, &genesis_68k_ram },/* Main Ram */
-MEMORY_END
+static ADDRESS_MAP_START( ssf2mdb_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x5fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* Cartridge Program Rom */
+	AM_RANGE(0x770070, 0x770075) AM_READ(acbl_dsw_r)
+	AM_RANGE(0xa10000, 0xa1001f) AM_READWRITE(acbl_io_r, acbl_io_w) AM_BASE(&genesis_io_ram)	/* Genesis Input */
+	AM_RANGE(0xa11000, 0xa11203) AM_READWRITE(genesis_ctrl_r, genesis_ctrl_w)
+	AM_RANGE(0xa130f0, 0xa130ff) AM_WRITE(MWA16_NOP)					/* no cart mapper */
+	AM_RANGE(0xa00000, 0xa0ffff) AM_READWRITE(genesis_68k_to_z80_r, genesis_68k_to_z80_w)
+	AM_RANGE(0xc00000, 0xc0001f) AM_READ(segavdp_r)					/* VDP Access */
+	AM_RANGE(0xc00000, 0xc0000f) AM_WRITE(segavdp_w)					/* VDP Access */
+	AM_RANGE(0xc00010, 0xc00017) AM_WRITE(sn76489_w)					/* SN76489 Access */
+	AM_RANGE(0xfe0000, 0xfeffff) AM_READWRITE(MRA16_BANK3, MWA16_BANK3)	/* Main Ram */
+	AM_RANGE(0xff0000, 0xffffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&genesis_68k_ram)	/* Main Ram */
+ADDRESS_MAP_END
 
 /* the PCB with an emulated PIC (barek2mb) */
-static MEMORY_READ16_START( md_boot_mcu_readmem )
-	{ 0x000000, 0x1fffff, MRA16_ROM },					/* Cartridge Program Rom */
-	{ 0x330000, 0x330001, mcu_r },
-	{ 0xa10000, 0xa1001f, acbl_io_r },					/* Genesis Input */
-	{ 0xa11000, 0xa11203, genesis_ctrl_r },
-	{ 0xa00000, 0xa0ffff, genesis_68k_to_z80_r },
-	{ 0xc00000, 0xc0001f, segavdp_r },					/* VDP Access */
-	{ 0xfe0000, 0xfeffff, MRA16_BANK3 },				/* Main Ram */
-	{ 0xff0000, 0xffffff, MRA16_RAM },					/* Main Ram */
-MEMORY_END
 
-static MEMORY_WRITE16_START( md_boot_mcu_writemem )
-	{ 0x000000, 0x1fffff, MWA16_ROM },					/* Cartridge Program Rom */
-	{ 0x220000, 0x220001, mcu_w },
-	{ 0xa10000, 0xa1001f, acbl_io_w, &genesis_io_ram },	/* Genesis Input */
-	{ 0xa11000, 0xa11203, genesis_ctrl_w },
-	{ 0xa00000, 0xa0ffff, genesis_68k_to_z80_w },
-	{ 0xc00000, 0xc0000f, segavdp_w },					/* VDP Access */
-	{ 0xc00010, 0xc00017, sn76489_w },					/* SN76489 Access */
-	{ 0xfe0000, 0xfeffff, MWA16_BANK3 },				/* Main Ram */
-	{ 0xff0000, 0xffffff, MWA16_RAM, &genesis_68k_ram },/* Main Ram */
-MEMORY_END
+static ADDRESS_MAP_START( md_boot_mcu_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x1fffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)	/* Cartridge Program Rom */
+	AM_RANGE(0x220000, 0x220001) AM_WRITE(mcu_w)
+	AM_RANGE(0x330000, 0x330001) AM_READ(mcu_r)
+	AM_RANGE(0xa10000, 0xa1001f) AM_READWRITE(acbl_io_r, acbl_io_w) AM_BASE(&genesis_io_ram)	/* Genesis Input */
+	AM_RANGE(0xa11000, 0xa11203) AM_READWRITE(genesis_ctrl_r, genesis_ctrl_w)
+	AM_RANGE(0xa00000, 0xa0ffff) AM_READWRITE(genesis_68k_to_z80_r, genesis_68k_to_z80_w)
+	AM_RANGE(0xc00000, 0xc0001f) AM_READ(segavdp_r)					/* VDP Access */
+	AM_RANGE(0xc00000, 0xc0000f) AM_WRITE(segavdp_w)					/* VDP Access */
+	AM_RANGE(0xc00010, 0xc00017) AM_WRITE(sn76489_w)					/* SN76489 Access */
+	AM_RANGE(0xfe0000, 0xfeffff) AM_READWRITE(MRA16_BANK3, MWA16_BANK3)	/* Main Ram */
+	AM_RANGE(0xff0000, 0xffffff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&genesis_68k_ram)	/* Main Ram */
+ADDRESS_MAP_END
 
 
 /******************************************************************************
@@ -413,14 +367,14 @@ MEMORY_END
 static MACHINE_DRIVER_START( md_bootleg )
 	MDRV_IMPORT_FROM( genesis )
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(md_bootleg_readmem, md_bootleg_writemem)
+	MDRV_CPU_PROGRAM_MAP(md_bootleg_map, 0)
 	MDRV_MACHINE_INIT(acbl)
 MACHINE_DRIVER_END
 
 static MACHINE_DRIVER_START( megadrvb )
 	MDRV_IMPORT_FROM( genesis )
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(megadrvb_readmem, megadrvb_writemem)
+	MDRV_CPU_PROGRAM_MAP(megadrvb_map, 0)
 	MDRV_MACHINE_INIT(acbl)
 MACHINE_DRIVER_END
 
@@ -433,17 +387,16 @@ MACHINE_DRIVER_END
 static MACHINE_DRIVER_START( ssf2mdb )
 	MDRV_IMPORT_FROM( megadrvb_6b )
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(ssf2mdb_readmem, ssf2mdb_writemem)
+	MDRV_CPU_PROGRAM_MAP(ssf2mdb_map, 0)
 MACHINE_DRIVER_END
 
 static MACHINE_DRIVER_START( md_boot_mcu )
 	MDRV_IMPORT_FROM( megadrvb )
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(md_boot_mcu_readmem, md_boot_mcu_writemem)
+	MDRV_CPU_PROGRAM_MAP(md_boot_mcu_map, 0)
 
 	MDRV_CPU_ADD(PIC16C57, 4000000 / PIC16C5x_CLOCK_DIVIDER)	/* unknown clock, as in MAME */
-	MDRV_CPU_MEMORY(mcu_readmem, mcu_writemem)
-	MDRV_CPU_PORTS(mcu_readport, mcu_writeport)
+	MDRV_CPU_IO_MAP(mcu_portmap, 0)
 MACHINE_DRIVER_END
 
 
@@ -1213,8 +1166,8 @@ ROM_START( barek2mb )
 	ROM_LOAD16_BYTE( "m3.bin", 0x100001, 0x080000,  CRC(6ec5af5d) SHA1(9088a2d4cff5e7eb439ebaa91ad3bfff11366127) )
 	ROM_LOAD16_BYTE( "m4.bin", 0x100000, 0x080000,  CRC(d8c61e0d) SHA1(3d06e656f6621bb0741211f80c1ecff1669475ee) )
 
-	ROM_REGION( 0x2000, REGION_CPU3, 0 ) /* PIC16C57 */
-	ROM_LOAD( "bk_pic16c57rcp.bin", PIC16C57_PGM_OFFSET, 0x1000, CRC(434ad1b7) SHA1(9241554793c7375cf58239e762481a4b80a51df6) ) /* unprotected */
+	ROM_REGION( 0x1000, REGION_CPU3, 0 ) /* PIC16C57 */
+	ROM_LOAD( "bk_pic16c57rcp.bin", 0x0000, 0x1000, CRC(434ad1b7) SHA1(9241554793c7375cf58239e762481a4b80a51df6) ) /* unprotected */
 ROM_END
 
 ROM_START( barek3mba )
@@ -1318,8 +1271,8 @@ Game does a check @ 1afc00 with work ram fff57c that makes it play like it was i
 	#endif
 
 	/* 220000 = writes to mcu? 330000 = reads? */
-	install_mem_write16_handler(0, 0x220000, 0x220001, aladbl_w);
-	install_mem_read16_handler(0, 0x330000, 0x330001, aladbl_r);
+	memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x220000, 0x220001, 0, 0, aladbl_w);
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x330000, 0x330001, 0, 0, aladbl_r);
 
 	acbl_config(0x20, 0, -1, 0);
 }
@@ -1334,12 +1287,12 @@ static DRIVER_INIT( barek2ch )
 
 	src[0x06 / 2] = 0x0210; /* TODO: why is this needed? */
 
-	install_mem_read16_handler(0, 0x380070, 0x380071, input_port_2_word_r );
-	install_mem_read16_handler(0, 0x380078, 0x380079, input_port_3_word_r );
-	install_mem_read16_handler(0, 0x38007a, 0x38007b, input_port_4_word_r );
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x380070, 0x380071, 0, 0, input_port_2_word_r );
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x380078, 0x380079, 0, 0, input_port_3_word_r );
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x38007a, 0x38007b, 0, 0, input_port_4_word_r );
 
-	cpu_setbank(3, memory_region(REGION_CPU1) );
-	cpu_setbank(4, &genesis_68k_ram[0]);
+	memory_set_bankptr(3, memory_region(REGION_CPU1) );
+	memory_set_bankptr(4, &genesis_68k_ram[0]);
 
 	acbl_config(0x20, 0, -1, 0);
 }
@@ -1354,8 +1307,8 @@ static DRIVER_INIT( barek3 )
 		rom[BYTE_XOR_LE(x)] = BITSWAP8(rom[BYTE_XOR_LE(x)], 6,2,4,0,7,1,3,5);
 	}
 
-	install_mem_read16_handler(0, 0x380070, 0x380071, input_port_2_word_r );
-	install_mem_read16_handler(0, 0x380078, 0x380079, input_port_3_word_r );
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x380070, 0x380071, 0, 0, input_port_2_word_r );
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x380078, 0x380079, 0, 0, input_port_3_word_r );
 
 	acbl_config(0x20, 0, -1, 0);
 }
@@ -1363,11 +1316,11 @@ static DRIVER_INIT( barek3 )
 static DRIVER_INIT( sonic2mb )
 {
    /* 100000 = writes to unpopulated MCU? */
-	install_mem_write16_handler(0, 0x100000, 0x100001, aladbl_w);
-    install_mem_read16_handler(0, 0x300000, 0x300001, input_port_3_word_r);
+	memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x100000, 0x100001, 0, 0, aladbl_w);
+    memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x300000, 0x300001, 0, 0, input_port_3_word_r);
 
-	cpu_setbank(3, memory_region(REGION_CPU1) );
-	cpu_setbank(4, &genesis_68k_ram[0]);
+	memory_set_bankptr(3, memory_region(REGION_CPU1) );
+	memory_set_bankptr(4, &genesis_68k_ram[0]);
 
 	acbl_config(0x20, 0, -1, 0);
 }
@@ -1417,11 +1370,11 @@ static DRIVER_INIT( sonic3mb )
 	state_save_register_UINT8("genesis", 0, "prot_cmd", &prot_cmd, 1);
 
    /* 100000 = writes to unpopulated MCU? */
-	install_mem_write16_handler(0, 0x200000, 0x200000, sonic3mb_prot_w);
-  install_mem_read16_handler (0, 0x300000, 0x300001, sonic3mb_prot_r);
+	memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x200000, 0x200000, 0, 0, sonic3mb_prot_w);
+  memory_install_read16_handler (0, ADDRESS_SPACE_PROGRAM, 0x300000, 0x300001, 0, 0, sonic3mb_prot_r);
 
-	cpu_setbank(3, memory_region(REGION_CPU1) );
-	cpu_setbank(4, &genesis_68k_ram[0]);
+	memory_set_bankptr(3, memory_region(REGION_CPU1) );
+	memory_set_bankptr(4, &genesis_68k_ram[0]);
 
 	acbl_config(0x20, 0, -1, 0);
 }
@@ -1438,11 +1391,11 @@ static READ16_HANDLER( jparkmb_r )
 static DRIVER_INIT( jparkmb )
 {
    /* 100000 = writes to unpopulated MCU? */
-	install_mem_write16_handler(0, 0x100000, 0x100001, aladbl_w);
-    install_mem_read16_handler(0, 0x300000, 0x300001, jparkmb_r);
+	memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x100000, 0x100001, 0, 0, aladbl_w);
+    memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x300000, 0x300001, 0, 0, jparkmb_r);
 
-	cpu_setbank(3, memory_region(REGION_CPU1) );
-	cpu_setbank(4, &genesis_68k_ram[0]);
+	memory_set_bankptr(3, memory_region(REGION_CPU1) );
+	memory_set_bankptr(4, &genesis_68k_ram[0]);
 
 	acbl_config(0x20, 0, -1, 0);
 }
@@ -1470,11 +1423,11 @@ static DRIVER_INIT( twinktmb )
 	rom[BYTE_XOR_LE(0x06)] = 0xcc;
 	
     /* 100000 = writes to unpopulated MCU? */
-	install_mem_write16_handler(0, 0x100000, 0x100001, aladbl_w);
-    install_mem_read16_handler(0, 0x300000, 0x300001, twinktmb_r);
+	memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x100000, 0x100001, 0, 0, aladbl_w);
+    memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x300000, 0x300001, 0, 0, twinktmb_r);
 
-	cpu_setbank(3, memory_region(REGION_CPU1) );
-	cpu_setbank(4, &genesis_68k_ram[0]);
+	memory_set_bankptr(3, memory_region(REGION_CPU1) );
+	memory_set_bankptr(4, &genesis_68k_ram[0]);
 
 	acbl_config(0x20, 0, -1, 0);
 }
@@ -1487,7 +1440,7 @@ static DRIVER_INIT( twinktmb )
 /* the scrambled boards: the DIP switches at 0x770070 */
 static void acbl_install_dsw(void)
 {
-	install_mem_read16_handler(0, 0x770070, 0x770075, acbl_dsw_r);
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x770070, 0x770075, 0, 0, acbl_dsw_r);
 }
 
 /* This should be correct, the areas of the ROM that differ to the original
@@ -1640,7 +1593,7 @@ static DRIVER_INIT( biohzdmb )
 	rom[BYTE_XOR_LE(0x07)] = 0x02;
 
 	acbl_install_dsw();
-	install_mem_read16_handler(0, 0x770078, 0x770079, biohzdmb_coins_r);
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x770078, 0x770079, 0, 0, biohzdmb_coins_r);
 	acbl_config(0x20, 0, -1, 0);
 	acbl_iack = 1;
 }
@@ -1651,7 +1604,7 @@ static DRIVER_INIT( barek2mb )
 	/* the PIC core fetches its 12 bit opcodes as native 16 bit words, but
 	   its 8 bit data bus leaves the ROM region in the file's (little
 	   endian) byte order */
-	UINT8 *pic = memory_region(REGION_CPU3) + PIC16C57_PGM_OFFSET;
+	UINT8 *pic = memory_region(REGION_CPU3);
 	int i;
 
 	for (i = 0; i < 0x1000; i += 2)
@@ -1684,7 +1637,7 @@ static READ16_HANDLER( barek3mba_r )
 
 static DRIVER_INIT( barek3a )
 {
-	install_mem_read16_handler(0, 0x300000, 0x300001, barek3mba_r);
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x300000, 0x300001, 0, 0, barek3mba_r);
 
 	acbl_config(0x20, 0, -1, 0);
 	acbl_iack = 1;

@@ -81,13 +81,13 @@ void f3_68681_reset(void);
 
 static void galastrm_interrupt6(int x)
 {
-	cpu_set_irq_line(0, 6, HOLD_LINE);
+	cpunum_set_input_line(0, 6, HOLD_LINE);
 }
 
 static INTERRUPT_GEN( galastrm_interrupt )
 {
 	frame_counter ^= 1;
-	cpu_set_irq_line(0, 5, HOLD_LINE);
+	cpunum_set_input_line(0, 5, HOLD_LINE);
 }
 
 static int tc0110pcr_addr;
@@ -183,62 +183,38 @@ static WRITE32_HANDLER( galastrm_adstick_ctrl_w )
              MEMORY STRUCTURES
 ***********************************************************/
 
-static MEMORY_READ32_START( galastrm_readmem )
-    { 0x000000, 0x0fffff, MRA32_ROM },
-	{ 0x200000, 0x21ffff, MRA32_RAM },	/* main CPUA ram */
-	{ 0x300000, 0x303fff, MRA32_RAM },	/* sprite ram */
-	{ 0x400000, 0x400007, galastrm_input_r },
-	{ 0x500000, 0x500007, galastrm_adstick_ctrl_r },
-	{ 0x600000, 0x6007ff, MRA32_RAM },	/* Sound shared ram */
-	{ 0x800000, 0x80ffff, TC0480SCP_long_r },
-	{ 0x830000, 0x83002f, TC0480SCP_ctrl_long_r },
-	{ 0xd00000, 0xd0ffff, TC0100SCN_long_r },	/* piv tilemaps */
-	{ 0xd20000, 0xd2000f, TC0100SCN_ctrl_long_r },
-MEMORY_END
-
-static MEMORY_WRITE32_START( galastrm_writemem )
-    { 0x000000, 0x0fffff, MWA32_ROM },
-	{ 0x200000, 0x21ffff, MWA32_RAM, &galastrm_ram },
-	{ 0x300000, 0x303fff, MWA32_RAM, &spriteram32, &spriteram_size },
-	{ 0x400000, 0x400007, galastrm_input_w },	/* eerom etc. */
-	{ 0x40fff0, 0x40fff3, MWA32_NOP },
-	{ 0x500000, 0x500007, galastrm_adstick_ctrl_w },
-	{ 0x600000, 0x6007ff, MWA32_RAM, &f3_shared_ram },
-	{ 0x800000, 0x80ffff, TC0480SCP_long_w },
-	{ 0x830000, 0x83002f, TC0480SCP_ctrl_long_w },
-	{ 0x900000, 0x900003, galastrm_palette_w },	/* TC0110PCR */
-	{ 0xb00000, 0xb00003, galastrm_tc0610_0_w },	/* TC0610 */
-	{ 0xc00000, 0xc00003, galastrm_tc0610_1_w },
-	{ 0xd00000, 0xd0ffff, TC0100SCN_long_w },	/* piv tilemaps */
-	{ 0xd20000, 0xd2000f, TC0100SCN_ctrl_long_w },
-MEMORY_END
+static ADDRESS_MAP_START( galastrm_map, ADDRESS_SPACE_PROGRAM, 32 )
+    AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA32_ROM, MWA32_ROM)
+    AM_RANGE(0x200000, 0x21ffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&galastrm_ram)	/* main CPUA ram */
+    AM_RANGE(0x300000, 0x303fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&spriteram32) AM_SIZE(&spriteram_size)	/* sprite ram */
+    AM_RANGE(0x400000, 0x400007) AM_READWRITE(galastrm_input_r, galastrm_input_w)	/* eerom etc. */
+	AM_RANGE(0x40fff0, 0x40fff3) AM_WRITE(MWA32_NOP)
+    AM_RANGE(0x500000, 0x500007) AM_READWRITE(galastrm_adstick_ctrl_r, galastrm_adstick_ctrl_w)
+    AM_RANGE(0x600000, 0x6007ff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&f3_shared_ram)	/* Sound shared ram */
+    AM_RANGE(0x800000, 0x80ffff) AM_READWRITE(TC0480SCP_long_r, TC0480SCP_long_w)
+    AM_RANGE(0x830000, 0x83002f) AM_READWRITE(TC0480SCP_ctrl_long_r, TC0480SCP_ctrl_long_w)
+	AM_RANGE(0x900000, 0x900003) AM_WRITE(galastrm_palette_w)	/* TC0110PCR */
+	AM_RANGE(0xb00000, 0xb00003) AM_WRITE(galastrm_tc0610_0_w)	/* TC0610 */
+	AM_RANGE(0xc00000, 0xc00003) AM_WRITE(galastrm_tc0610_1_w)
+    AM_RANGE(0xd00000, 0xd0ffff) AM_READWRITE(TC0100SCN_long_r, TC0100SCN_long_w)	/* piv tilemaps */
+    AM_RANGE(0xd20000, 0xd2000f) AM_READWRITE(TC0100SCN_ctrl_long_r, TC0100SCN_ctrl_long_w)
+ADDRESS_MAP_END
 
 /******************************************************************************/
 
 
 
-static MEMORY_READ16_START( sound_readmem )
-	{ 0x000000, 0x03ffff, MRA16_RAM },
-	{ 0x140000, 0x140fff, f3_68000_share_r },
-	{ 0x200000, 0x20001f, ES5505_data_0_r },
-	{ 0x260000, 0x2601ff, es5510_dsp_r },
-	{ 0x280000, 0x28001f, f3_68681_r },
-	{ 0xc00000, 0xcfffff, MRA16_BANK1 },
-	{ 0xff8000, 0xffffff, MRA16_RAM },
-MEMORY_END
-
-
-static MEMORY_WRITE16_START( sound_writemem )
-	{ 0x000000, 0x03ffff, MWA16_RAM },
-	{ 0x140000, 0x140fff, f3_68000_share_w },
-	{ 0x200000, 0x20001f, ES5505_data_0_w },
-	{ 0x260000, 0x2601ff, es5510_dsp_w },
-	{ 0x280000, 0x28001f, f3_68681_w },
-	{ 0x300000, 0x30003f, f3_es5505_bank_w },
-	{ 0x340000, 0x340003, f3_volume_w }, /* 8 channel volume control */
-	{ 0xc00000, 0xcfffff, MWA16_ROM },
-	{ 0xff8000, 0xffffff, MWA16_RAM },
-MEMORY_END
+static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x140000, 0x140fff) AM_READWRITE(f3_68000_share_r, f3_68000_share_w)
+	AM_RANGE(0x200000, 0x20001f) AM_READWRITE(ES5505_data_0_r, ES5505_data_0_w)
+	AM_RANGE(0x260000, 0x2601ff) AM_READWRITE(es5510_dsp_r, es5510_dsp_w)
+	AM_RANGE(0x280000, 0x28001f) AM_READWRITE(f3_68681_r, f3_68681_w)
+	AM_RANGE(0x300000, 0x30003f) AM_WRITE(f3_es5505_bank_w)
+	AM_RANGE(0x340000, 0x340003) AM_WRITE(f3_volume_w) /* 8 channel volume control */
+	AM_RANGE(0xc00000, 0xcfffff) AM_READWRITE(MRA16_BANK1, MWA16_ROM)
+	AM_RANGE(0xff8000, 0xffffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+ADDRESS_MAP_END
 
 /***********************************************************
              INPUT PORTS (dips in eprom)
@@ -330,7 +306,7 @@ static MACHINE_INIT( galastrm )
 {
 	/* Sound cpu program loads to 0xc00000 so we use a bank */
 	data16_t *RAM = (data16_t *)memory_region(REGION_CPU2);
-	cpu_setbank(1,&RAM[0x80000]);
+	memory_set_bankptr(1,&RAM[0x80000]);
 
 	RAM[0]=RAM[0x80000]; /* Stack and Reset vectors */
 	RAM[1]=RAM[0x80001];
@@ -389,12 +365,12 @@ static MACHINE_DRIVER_START( galastrm )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68EC020, 16000000)	/* 16 MHz */
-	MDRV_CPU_MEMORY(galastrm_readmem,galastrm_writemem)
+	MDRV_CPU_PROGRAM_MAP(galastrm_map, 0)
 	MDRV_CPU_VBLANK_INT(galastrm_interrupt,1) /* VBL */
 
 	MDRV_CPU_ADD(M68000, 16000000)
 	MDRV_CPU_FLAGS(CPU_AUDIO_CPU)
-	MDRV_CPU_MEMORY(sound_readmem,sound_writemem)
+	MDRV_CPU_PROGRAM_MAP(sound_map, 0)
 
 	MDRV_FRAMES_PER_SECOND(60)
 	MDRV_VBLANK_DURATION(DEFAULT_60HZ_VBLANK_DURATION)

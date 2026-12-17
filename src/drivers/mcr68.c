@@ -72,7 +72,7 @@ static data16_t control_word;
  *
  *************************************/
 
-READ_HANDLER( zwackery_port_2_r )
+READ8_HANDLER( zwackery_port_2_r )
 {
 	int result = readinputport(2);
 	int wheel = readinputport(5);
@@ -312,29 +312,19 @@ static READ16_HANDLER( trisport_port_1_r )
  *
  *************************************/
 
-static MEMORY_READ16_START( mcr68_readmem )
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x060000, 0x063fff, MRA16_RAM },
-	{ 0x070000, 0x070fff, MRA16_RAM },
-	{ 0x071000, 0x071fff, MRA16_RAM },
-	{ 0x080000, 0x080fff, MRA16_RAM },
-	{ 0x0a0000, 0x0a000f, mcr68_6840_upper_r },
-	{ 0x0d0000, 0x0dffff, input_port_0_word_r },
-	{ 0x0e0000, 0x0effff, input_port_1_word_r },
-	{ 0x0f0000, 0x0fffff, input_port_2_word_r },
-MEMORY_END
-
-
-static MEMORY_WRITE16_START( mcr68_writemem )
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x060000, 0x063fff, MWA16_RAM },
-	{ 0x070000, 0x070fff, mcr68_videoram_w, &videoram16, &videoram_size },
-	{ 0x071000, 0x071fff, MWA16_RAM },
-	{ 0x080000, 0x080fff, MWA16_RAM, &spriteram16, &spriteram_size },
-	{ 0x090000, 0x09007f, mcr68_paletteram_w, &paletteram16 },
-	{ 0x0a0000, 0x0a000f, mcr68_6840_upper_w },
-	{ 0x0b0000, 0x0bffff, watchdog_reset16_w },
-MEMORY_END
+static ADDRESS_MAP_START( mcr68_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x060000, 0x063fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x070000, 0x070fff) AM_READWRITE(MRA16_RAM, mcr68_videoram_w) AM_BASE(&videoram16) AM_SIZE(&videoram_size)
+	AM_RANGE(0x071000, 0x071fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x080000, 0x080fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x090000, 0x09007f) AM_WRITE(mcr68_paletteram_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x0a0000, 0x0a000f) AM_READWRITE(mcr68_6840_upper_r, mcr68_6840_upper_w)
+	AM_RANGE(0x0b0000, 0x0bffff) AM_WRITE(watchdog_reset16_w)
+	AM_RANGE(0x0d0000, 0x0dffff) AM_READ(input_port_0_word_r)
+	AM_RANGE(0x0e0000, 0x0effff) AM_READ(input_port_1_word_r)
+	AM_RANGE(0x0f0000, 0x0fffff) AM_READ(input_port_2_word_r)
+ADDRESS_MAP_END
 
 
 
@@ -344,32 +334,18 @@ MEMORY_END
  *
  *************************************/
 
-static MEMORY_READ16_START( zwackery_readmem )
-	{ 0x000000, 0x037fff, MRA16_ROM },
-	{ 0x080000, 0x080fff, MRA16_RAM },
-	{ 0x084000, 0x084fff, MRA16_RAM },
-	{ 0x100000, 0x10000f, zwackery_6840_r },
-	{ 0x104000, 0x104007, pia_2_msb_r },
-	{ 0x108000, 0x108007, pia_3_lsb_r },
-	{ 0x10c000, 0x10c007, pia_4_lsb_r },
-	{ 0x800000, 0x800fff, MRA16_RAM },
-	{ 0x802000, 0x803fff, MRA16_RAM },
-	{ 0xc00000, 0xc00fff, MRA16_RAM },
-MEMORY_END
-
-
-static MEMORY_WRITE16_START( zwackery_writemem )
-	{ 0x000000, 0x037fff, MWA16_ROM },
-	{ 0x080000, 0x080fff, MWA16_RAM },
-	{ 0x084000, 0x084fff, MWA16_RAM },
-	{ 0x100000, 0x10000f, mcr68_6840_upper_w },
-	{ 0x104000, 0x104007, pia_2_msb_w },
-	{ 0x108000, 0x108007, pia_3_lsb_w },
-	{ 0x10c000, 0x10c007, pia_4_lsb_w },
-	{ 0x800000, 0x800fff, zwackery_videoram_w, &videoram16, &videoram_size },
-	{ 0x802000, 0x803fff, zwackery_paletteram_w, &paletteram16 },
-	{ 0xc00000, 0xc00fff, zwackery_spriteram_w, &spriteram16, &spriteram_size },
-MEMORY_END
+static ADDRESS_MAP_START( zwackery_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x037fff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x080000, 0x080fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x084000, 0x084fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x100000, 0x10000f) AM_READWRITE(zwackery_6840_r, mcr68_6840_upper_w)
+	AM_RANGE(0x104000, 0x104007) AM_READWRITE(pia_2_msb_r, pia_2_msb_w)
+	AM_RANGE(0x108000, 0x108007) AM_READWRITE(pia_3_lsb_r, pia_3_lsb_w)
+	AM_RANGE(0x10c000, 0x10c007) AM_READWRITE(pia_4_lsb_r, pia_4_lsb_w)
+	AM_RANGE(0x800000, 0x800fff) AM_READWRITE(MRA16_RAM, zwackery_videoram_w) AM_BASE(&videoram16) AM_SIZE(&videoram_size)
+	AM_RANGE(0x802000, 0x803fff) AM_READWRITE(MRA16_RAM, zwackery_paletteram_w) AM_BASE(&paletteram16)
+	AM_RANGE(0xc00000, 0xc00fff) AM_READWRITE(MRA16_RAM, zwackery_spriteram_w) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)
+ADDRESS_MAP_END
 
 
 
@@ -379,30 +355,20 @@ MEMORY_END
  *
  *************************************/
 
-static MEMORY_READ16_START( pigskin_readmem )
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x080000, 0x08ffff, pigskin_port_1_r },
-	{ 0x0a0000, 0x0affff, pigskin_port_2_r },
-	{ 0x100000, 0x100fff, MRA16_RAM },
-	{ 0x120000, 0x120001, pigskin_protection_r },
-	{ 0x140000, 0x143fff, MRA16_RAM },
-	{ 0x160000, 0x1607ff, MRA16_RAM },
-	{ 0x180000, 0x18000f, mcr68_6840_upper_r },
-	{ 0x1e0000, 0x1effff, input_port_0_word_r },
-MEMORY_END
-
-
-static MEMORY_WRITE16_START( pigskin_writemem )
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x0c0000, 0x0c007f, mcr68_paletteram_w, &paletteram16 },
-	{ 0x0e0000, 0x0effff, watchdog_reset16_w },
-	{ 0x100000, 0x100fff, mcr68_videoram_w, &videoram16, &videoram_size },
-	{ 0x120000, 0x120001, pigskin_protection_w },
-	{ 0x140000, 0x143fff, MWA16_RAM },
-	{ 0x160000, 0x1607ff, MWA16_RAM, &spriteram16, &spriteram_size },
-	{ 0x180000, 0x18000f, mcr68_6840_upper_w },
-	{ 0x1a0000, 0x1affff, archrivl_control_w },
-MEMORY_END
+static ADDRESS_MAP_START( pigskin_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x080000, 0x08ffff) AM_READ(pigskin_port_1_r)
+	AM_RANGE(0x0a0000, 0x0affff) AM_READ(pigskin_port_2_r)
+	AM_RANGE(0x0c0000, 0x0c007f) AM_WRITE(mcr68_paletteram_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x0e0000, 0x0effff) AM_WRITE(watchdog_reset16_w)
+	AM_RANGE(0x100000, 0x100fff) AM_READWRITE(MRA16_RAM, mcr68_videoram_w) AM_BASE(&videoram16) AM_SIZE(&videoram_size)
+	AM_RANGE(0x120000, 0x120001) AM_READWRITE(pigskin_protection_r, pigskin_protection_w)
+	AM_RANGE(0x140000, 0x143fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x160000, 0x1607ff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x180000, 0x18000f) AM_READWRITE(mcr68_6840_upper_r, mcr68_6840_upper_w)
+	AM_RANGE(0x1a0000, 0x1affff) AM_WRITE(archrivl_control_w)
+	AM_RANGE(0x1e0000, 0x1effff) AM_READ(input_port_0_word_r)
+ADDRESS_MAP_END
 
 
 
@@ -412,28 +378,19 @@ MEMORY_END
  *
  *************************************/
 
-static MEMORY_READ16_START( trisport_readmem )
-	{ 0x000000, 0x03ffff, MRA16_ROM },
-	{ 0x080000, 0x08ffff, trisport_port_1_r },
-	{ 0x0a0000, 0x0affff, input_port_2_word_r },
-	{ 0x100000, 0x103fff, MRA16_RAM },
-	{ 0x140000, 0x1407ff, MRA16_RAM },
-	{ 0x160000, 0x160fff, MRA16_RAM },
-	{ 0x180000, 0x18000f, mcr68_6840_upper_r },
-	{ 0x1e0000, 0x1effff, input_port_0_word_r },
-MEMORY_END
-
-
-static MEMORY_WRITE16_START( trisport_writemem )
-	{ 0x000000, 0x03ffff, MWA16_ROM },
-	{ 0x100000, 0x103fff, MWA16_RAM, (data16_t **)&generic_nvram, &generic_nvram_size },
-	{ 0x120000, 0x12007f, mcr68_paletteram_w, &paletteram16 },
-	{ 0x140000, 0x1407ff, MWA16_RAM, &spriteram16, &spriteram_size },
-	{ 0x160000, 0x160fff, mcr68_videoram_w, &videoram16, &videoram_size },
-	{ 0x180000, 0x18000f, mcr68_6840_upper_w },
-	{ 0x1a0000, 0x1affff, archrivl_control_w },
-	{ 0x1c0000, 0x1cffff, watchdog_reset16_w },
-MEMORY_END
+static ADDRESS_MAP_START( trisport_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x080000, 0x08ffff) AM_READ(trisport_port_1_r)
+	AM_RANGE(0x0a0000, 0x0affff) AM_READ(input_port_2_word_r)
+	AM_RANGE(0x100000, 0x103fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE((data16_t **)&generic_nvram) AM_SIZE(&generic_nvram_size)
+	AM_RANGE(0x120000, 0x12007f) AM_WRITE(mcr68_paletteram_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x140000, 0x1407ff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16) AM_SIZE(&spriteram_size)
+	AM_RANGE(0x160000, 0x160fff) AM_READWRITE(MRA16_RAM, mcr68_videoram_w) AM_BASE(&videoram16) AM_SIZE(&videoram_size)
+	AM_RANGE(0x180000, 0x18000f) AM_READWRITE(mcr68_6840_upper_r, mcr68_6840_upper_w)
+	AM_RANGE(0x1a0000, 0x1affff) AM_WRITE(archrivl_control_w)
+	AM_RANGE(0x1c0000, 0x1cffff) AM_WRITE(watchdog_reset16_w)
+	AM_RANGE(0x1e0000, 0x1effff) AM_READ(input_port_0_word_r)
+ADDRESS_MAP_END
 
 
 
@@ -930,7 +887,7 @@ static MACHINE_DRIVER_START( zwackery )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD(M68000, 7652400)
-	MDRV_CPU_MEMORY(zwackery_readmem,zwackery_writemem)
+	MDRV_CPU_PROGRAM_MAP(zwackery_map, 0)
 	MDRV_CPU_VBLANK_INT(mcr68_interrupt,1)
 
 	MDRV_FRAMES_PER_SECOND(30)
@@ -957,7 +914,7 @@ static MACHINE_DRIVER_START( mcr68 )
 
 	/* basic machine hardware */
 	MDRV_CPU_ADD_TAG("main", M68000, 7723800)
-	MDRV_CPU_MEMORY(mcr68_readmem,mcr68_writemem)
+	MDRV_CPU_PROGRAM_MAP(mcr68_map, 0)
 	MDRV_CPU_VBLANK_INT(mcr68_interrupt,1)
 
 	MDRV_FRAMES_PER_SECOND(30)
@@ -1009,7 +966,7 @@ static MACHINE_DRIVER_START( pigskin )
 	MDRV_IMPORT_FROM(williams_cvsd_sound)
 
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(pigskin_readmem,pigskin_writemem)
+	MDRV_CPU_PROGRAM_MAP(pigskin_map, 0)
 MACHINE_DRIVER_END
 
 
@@ -1020,7 +977,7 @@ static MACHINE_DRIVER_START( trisport )
 	MDRV_IMPORT_FROM(williams_cvsd_sound)
 
 	MDRV_CPU_MODIFY("main")
-	MDRV_CPU_MEMORY(trisport_readmem,trisport_writemem)
+	MDRV_CPU_PROGRAM_MAP(trisport_map, 0)
 
 	MDRV_NVRAM_HANDLER(generic_0fill)
 MACHINE_DRIVER_END
@@ -1303,7 +1260,7 @@ static DRIVER_INIT( xenophob )
 	mcr68_timing_factor = (256.0 + 16.0) / (double)(Machine->drv->cpu[0].cpu_clock / 10);
 
 	/* install control port handler */
-	install_mem_write16_handler(0, 0x0c0000, 0x0cffff, xenophobe_control_w);
+	memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x0c0000, 0x0cffff, 0, 0, xenophobe_control_w);
 }
 
 
@@ -1318,9 +1275,9 @@ static DRIVER_INIT( spyhunt2 )
 	mcr68_timing_factor = (256.0 + 16.0) / (double)(Machine->drv->cpu[0].cpu_clock / 10);
 
 	/* analog port handling is a bit tricky */
-	install_mem_write16_handler(0, 0x0c0000, 0x0cffff, spyhunt2_control_w);
-	install_mem_read16_handler(0, 0x0d0000, 0x0dffff, spyhunt2_port_0_r);
-	install_mem_read16_handler(0, 0x0e0000, 0x0effff, spyhunt2_port_1_r);
+	memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x0c0000, 0x0cffff, 0, 0, spyhunt2_control_w);
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x0d0000, 0x0dffff, 0, 0, spyhunt2_port_0_r);
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x0e0000, 0x0effff, 0, 0, spyhunt2_port_1_r);
 }
 
 
@@ -1337,11 +1294,11 @@ static DRIVER_INIT( blasted )
 	mcr68_timing_factor = (256.0 + 16.0) / (double)(Machine->drv->cpu[0].cpu_clock / 10);
 
 	/* handle control writes */
-	install_mem_write16_handler(0, 0x0c0000, 0x0cffff, blasted_control_w);
+	memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x0c0000, 0x0cffff, 0, 0, blasted_control_w);
 
 	/* 6840 is mapped to the lower 8 bits */
-	install_mem_write16_handler(0, 0x0a0000, 0x0a000f, mcr68_6840_lower_w);
-	install_mem_read16_handler(0, 0x0a0000, 0x0a000f, mcr68_6840_lower_r);
+	memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x0a0000, 0x0a000f, 0, 0, mcr68_6840_lower_w);
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x0a0000, 0x0a000f, 0, 0, mcr68_6840_lower_r);
 }
 
 
@@ -1356,14 +1313,14 @@ static DRIVER_INIT( archrivl )
 	mcr68_timing_factor = (256.0 + 16.0) / (double)(Machine->drv->cpu[0].cpu_clock / 10);
 
 	/* handle control writes */
-	install_mem_write16_handler(0, 0x0c0000, 0x0cffff, archrivl_control_w);
+	memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x0c0000, 0x0cffff, 0, 0, archrivl_control_w);
 
 	/* 49-way joystick handling is a bit tricky */
-	install_mem_read16_handler(0, 0x0e0000, 0x0effff, archrivl_port_1_r);
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x0e0000, 0x0effff, 0, 0, archrivl_port_1_r);
 
 	/* 6840 is mapped to the lower 8 bits */
-	install_mem_write16_handler(0, 0x0a0000, 0x0a000f, mcr68_6840_lower_w);
-	install_mem_read16_handler(0, 0x0a0000, 0x0a000f, mcr68_6840_lower_r);
+	memory_install_write16_handler(0, ADDRESS_SPACE_PROGRAM, 0x0a0000, 0x0a000f, 0, 0, mcr68_6840_lower_w);
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0x0a0000, 0x0a000f, 0, 0, mcr68_6840_lower_r);
 
 	/* expand the sound ROMs */
 	memcpy(&memory_region(REGION_CPU2)[0x18000], &memory_region(REGION_CPU2)[0x10000], 0x08000);

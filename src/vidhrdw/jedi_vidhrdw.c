@@ -5,6 +5,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "jedi.h"
 
@@ -30,6 +31,13 @@ static struct mame_bitmap *fgbitmap, *mobitmap, *bgbitmap, *bgexbitmap;
  *	Video startup
  *
  *************************************/
+
+static void jedi_video_postload(void)
+{
+	memset(bgdirty, 1, jedi_backgroundram_size);
+}
+
+void jedi_driver_register_state(void);
 
 VIDEO_START( jedi )
 {
@@ -68,6 +76,14 @@ VIDEO_START( jedi )
 
 	/* reserve color 1024 for black (disabled display) */
 	palette_set_color(1024, 0, 0, 0);
+
+	state_save_register_UINT32("jedi", 0, "vscroll", &jedi_vscroll, 1);
+	state_save_register_UINT32("jedi", 0, "hscroll", &jedi_hscroll, 1);
+	state_save_register_UINT32("jedi", 0, "alpha_bank", &jedi_alpha_bank, 1);
+	state_save_register_int("jedi", 0, "video_off", &video_off);
+	state_save_register_int("jedi", 0, "smooth_table", &smooth_table);
+	state_save_register_func_postload(jedi_video_postload);
+	jedi_driver_register_state();
 	return 0;
 }
 
@@ -99,7 +115,7 @@ VIDEO_START( jedi )
  *
  *************************************/
 
-WRITE_HANDLER( jedi_paletteram_w )
+WRITE8_HANDLER( jedi_paletteram_w )
 {
     int r, g, b, bits, intensity;
     UINT32 color;
@@ -126,7 +142,7 @@ WRITE_HANDLER( jedi_paletteram_w )
  *
  *************************************/
 
-WRITE_HANDLER( jedi_backgroundram_w )
+WRITE8_HANDLER( jedi_backgroundram_w )
 {
 	if (jedi_backgroundram[offset] != data)
 	{
@@ -143,7 +159,7 @@ WRITE_HANDLER( jedi_backgroundram_w )
  *
  *************************************/
 
-WRITE_HANDLER( jedi_alpha_banksel_w )
+WRITE8_HANDLER( jedi_alpha_banksel_w )
 {
 	if (jedi_alpha_bank != 2 * (data & 0x80))
 	{
@@ -160,13 +176,13 @@ WRITE_HANDLER( jedi_alpha_banksel_w )
  *
  *************************************/
 
-WRITE_HANDLER( jedi_vscroll_w )
+WRITE8_HANDLER( jedi_vscroll_w )
 {
     jedi_vscroll = data | (offset << 8);
 }
 
 
-WRITE_HANDLER( jedi_hscroll_w )
+WRITE8_HANDLER( jedi_hscroll_w )
 {
     jedi_hscroll = data | (offset << 8);
 }
@@ -179,13 +195,13 @@ WRITE_HANDLER( jedi_hscroll_w )
  *
  *************************************/
 
-WRITE_HANDLER( jedi_video_off_w )
+WRITE8_HANDLER( jedi_video_off_w )
 {
 	video_off = data;
 }
 
 
-WRITE_HANDLER( jedi_PIXIRAM_w )
+WRITE8_HANDLER( jedi_PIXIRAM_w )
 {
 	smooth_table = data & 0x03;
 	memset(bgdirty, 1, jedi_backgroundram_size);
