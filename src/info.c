@@ -32,11 +32,79 @@ static void xml_putc(RFILE *out, char c)
 	xml_buf[xml_len++] = c;
 }
 
+static void xml_putnum(RFILE *out, unsigned v, unsigned base)
+{
+	char digits[12];
+	int i = 0;
+
+	do
+	{
+		digits[i++] = "0123456789abcdef"[v % base];
+		v /= base;
+	} while (v);
+	while (i)
+		xml_putc(out, digits[--i]);
+}
+
+static int xml_simple_format(const char *fmt)
+{
+	for (; *fmt; fmt++)
+		if (*fmt == '%')
+		{
+			fmt++;
+			if (*fmt != 'd' && *fmt != 's' && *fmt != 'x' && *fmt != '%')
+				return 0;
+		}
+	return 1;
+}
+
 static void xml_printf(RFILE *out, const char *fmt, ...)
 {
 	va_list va;
 	int n;
 
+	if (xml_simple_format(fmt))
+	{
+		va_start(va, fmt);
+		for (; *fmt; fmt++)
+		{
+			const char *str;
+
+			if (*fmt != '%')
+			{
+				xml_putc(out, *fmt);
+				continue;
+			}
+			switch (*++fmt)
+			{
+				case 's':
+					str = va_arg(va, const char *);
+					if (!str)
+						str = "(null)";
+					while (*str)
+						xml_putc(out, *str++);
+					break;
+				case 'd':
+					n = va_arg(va, int);
+					if (n < 0)
+					{
+						xml_putc(out, '-');
+						xml_putnum(out, 0u - (unsigned)n, 10);
+					}
+					else
+						xml_putnum(out, (unsigned)n, 10);
+					break;
+				case 'x':
+					xml_putnum(out, va_arg(va, unsigned), 16);
+					break;
+				default:
+					xml_putc(out, '%');
+					break;
+			}
+		}
+		va_end(va);
+		return;
+	}
 	va_start(va, fmt);
 	n = vsnprintf(xml_buf + xml_len, sizeof(xml_buf) - xml_len, fmt, va);
 	va_end(va);
@@ -327,6 +395,17 @@ enum
 
 static int xml_dat_mode = XML_DAT_FULL;
 
+static int xml_hash_equal(const char *a, const char *b)
+{
+	int i;
+
+	if (a[0] == 'c' && a[1] == ':' && b[0] == 'c' && b[1] == ':')
+		for (i = 2; i < 10; i++)
+			if (tolower(a[i]) != tolower(b[i]))
+				return 0;
+	return hash_data_is_equal(a, b, 0);
+}
+
 static int game_has_disk(const struct GameDriver* game)
 {
 	const struct RomModule *region;
@@ -367,7 +446,7 @@ static int game_has_own_roms(const struct GameDriver* game)
 			if (parent)
 				for (pregion = rom_first_region(parent); pregion && !in_parent; pregion = rom_next_region(pregion))
 					for (prom = rom_first_file(pregion); prom && !in_parent; prom = rom_next_file(prom))
-						if (hash_data_is_equal(ROM_GETHASHDATA(rom), ROM_GETHASHDATA(prom), 0))
+						if (xml_hash_equal(ROM_GETHASHDATA(rom), ROM_GETHASHDATA(prom)))
 							in_parent = 1;
 			if (!in_parent)
 				return 1;
@@ -446,7 +525,7 @@ static void print_game_rom(RFILE* out, const struct GameDriver* game)
 				fprom=NULL;
 				for (pregion = rom_first_region(parent); pregion; pregion = rom_next_region(pregion))
 					for (prom = rom_first_file(pregion); prom; prom = rom_next_file(prom))
-						if (hash_data_is_equal(ROM_GETHASHDATA(rom), ROM_GETHASHDATA(prom), 0))
+						if (xml_hash_equal(ROM_GETHASHDATA(rom), ROM_GETHASHDATA(prom)))
 						{
 							if (!fprom || !strcmp(ROM_GETNAME(prom), name))
 								fprom=prom;
