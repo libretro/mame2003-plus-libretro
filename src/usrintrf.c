@@ -3360,16 +3360,10 @@ void CLIB_DECL usrintf_showmessage_secs(int seconds, const char *text,...)
 
 static void generate_xml_dat_step(void)
 {
-	static char dat_message[64];
-	int percent = 0;
-	int result = print_mame_xml_step(XML_DAT_GAMES_PER_FRAME, &percent);
+	int result = print_mame_xml_step(XML_DAT_GAMES_PER_FRAME);
 
 	if (result > 0)
-	{
-		sprintf(dat_message, "Generating XML DAT: %d%%", percent);
-		frontend_message_cb(dat_message, 60);
 		return;
-	}
 	generate_DAT = false;
 	if (result == 0)
 		frontend_message_cb("XML DAT written: " APPNAME "-roms.xml, " APPNAME "-chds.xml", 300);

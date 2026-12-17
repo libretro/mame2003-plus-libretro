@@ -1105,10 +1105,8 @@ void print_mame_xml()
 	print_xml_dat(xml_step_names[1], xml_step_modes[1]);
 }
 
-int print_mame_xml_step(int games, int *percent)
+int print_mame_xml_step(int games)
 {
-	int total, done;
-
 	if (xml_step_dat == 0 && xml_step_driver == 0 && !xml_step_file)
 		xml_step_failed = 0;
 
@@ -1135,12 +1133,6 @@ int print_mame_xml_step(int games, int *percent)
 		xml_step_file = NULL;
 		xml_step_dat++;
 	}
-
-	for (total = 0; drivers[total]; total++)
-		;
-	done = xml_step_dat * total + (xml_step_dat < 2 ? xml_step_driver : 0);
-	if (percent)
-		*percent = total ? done * 50 / total : 100;
 
 	if (xml_step_dat < 2)
 		return 1;
