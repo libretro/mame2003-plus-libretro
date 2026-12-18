@@ -1,4 +1,5 @@
 #include <ctype.h>
+#include <stdarg.h>
 
 #include "driver.h"
 #include <streams/file_stream.h>
@@ -14,6 +15,118 @@
 #define XML_TOP "game"
 
 /* Print a free format string */
+static char xml_buf[0x10000];
+static unsigned xml_len;
+
+static void xml_flush(RFILE *out)
+{
+	if (xml_len)
+		filestream_write(out, xml_buf, xml_len);
+	xml_len = 0;
+}
+
+static void xml_putc(RFILE *out, char c)
+{
+	if (xml_len == sizeof(xml_buf))
+		xml_flush(out);
+	xml_buf[xml_len++] = c;
+}
+
+static void xml_putnum(RFILE *out, unsigned v, unsigned base)
+{
+	char digits[12];
+	int i = 0;
+
+	do
+	{
+		digits[i++] = "0123456789abcdef"[v % base];
+		v /= base;
+	} while (v);
+	while (i)
+		xml_putc(out, digits[--i]);
+}
+
+static int xml_simple_format(const char *fmt)
+{
+	for (; *fmt; fmt++)
+		if (*fmt == '%')
+		{
+			fmt++;
+			if (*fmt != 'd' && *fmt != 's' && *fmt != 'x' && *fmt != '%')
+				return 0;
+		}
+	return 1;
+}
+
+static void xml_printf(RFILE *out, const char *fmt, ...)
+{
+	va_list va;
+	int n;
+
+	if (xml_simple_format(fmt))
+	{
+		va_start(va, fmt);
+		for (; *fmt; fmt++)
+		{
+			const char *str;
+
+			if (*fmt != '%')
+			{
+				xml_putc(out, *fmt);
+				continue;
+			}
+			switch (*++fmt)
+			{
+				case 's':
+					str = va_arg(va, const char *);
+					if (!str)
+						str = "(null)";
+					while (*str)
+						xml_putc(out, *str++);
+					break;
+				case 'd':
+					n = va_arg(va, int);
+					if (n < 0)
+					{
+						xml_putc(out, '-');
+						xml_putnum(out, 0u - (unsigned)n, 10);
+					}
+					else
+						xml_putnum(out, (unsigned)n, 10);
+					break;
+				case 'x':
+					xml_putnum(out, va_arg(va, unsigned), 16);
+					break;
+				default:
+					xml_putc(out, '%');
+					break;
+			}
+		}
+		va_end(va);
+		return;
+	}
+	va_start(va, fmt);
+	n = vsnprintf(xml_buf + xml_len, sizeof(xml_buf) - xml_len, fmt, va);
+	va_end(va);
+	if (n >= 0 && (unsigned)n < sizeof(xml_buf) - xml_len)
+	{
+		xml_len += n;
+		return;
+	}
+	xml_flush(out);
+	va_start(va, fmt);
+	n = vsnprintf(xml_buf, sizeof(xml_buf), fmt, va);
+	va_end(va);
+	if (n >= 0 && (unsigned)n < sizeof(xml_buf))
+	{
+		xml_len = n;
+		return;
+	}
+	va_start(va, fmt);
+	filestream_vprintf(out, fmt, va);
+	va_end(va);
+}
+
 static void print_free_string(RFILE* out, const char* s)
 {
     if (s)
@@ -22,15 +135,15 @@ static void print_free_string(RFILE* out, const char* s)
         {
             switch (*s)
             {
-                case '\"' : filestream_printf(out, "&quot;"); break;
-                case '&'  : filestream_printf(out, "&amp;"); break;
-                case '<'  : filestream_printf(out, "&lt;"); break;
-                case '>'  : filestream_printf(out, "&gt;"); break;
+                case '\"' : xml_printf(out, "&quot;"); break;
+                case '&'  : xml_printf(out, "&amp;"); break;
+                case '<'  : xml_printf(out, "&lt;"); break;
+                case '>'  : xml_printf(out, "&gt;"); break;
                 default:
                     if (*s>=' ' && *s<='~')
-                        filestream_printf(out, "%c", *s);
+                        xml_putc(out, *s);
                     else
-                        filestream_printf(out, "&#%d;", (unsigned)(unsigned char)*s);
+                        xml_printf(out, "&#%d;", (unsigned)(unsigned char)*s);
             }
             ++s;
         }
@@ -47,27 +160,27 @@ static void print_game_switch(RFILE* out, const struct GameDriver* game)
 		{
 			int def = input->default_value;
 
-			filestream_printf(out, "\t\t<dipswitch name=\"");
+			xml_printf(out, "\t\t<dipswitch name=\"");
 			print_free_string(out, input->name);
-			filestream_printf(out, "%s", "\">\n");
+			xml_printf(out, "%s", "\">\n");
 			++input;
 
 			while ((input->type & ~IPF_MASK)==IPT_DIPSWITCH_SETTING)
 			{
-				filestream_printf(out, "\t\t\t<dipvalue name=\"");
+				xml_printf(out, "\t\t\t<dipvalue name=\"");
 				print_free_string(out, input->name);
-				filestream_printf(out, "%s", "\"");
+				xml_printf(out, "%s", "\"");
 				if (def == input->default_value)
 				{
-					filestream_printf(out, " default=\"yes\"");
+					xml_printf(out, " default=\"yes\"");
 				}
 
-				filestream_printf(out, "%s", "/>\n");
+				xml_printf(out, "%s", "/>\n");
 
 				++input;
 			}
 
-			filestream_printf(out, "\t\t</dipswitch>\n");
+			xml_printf(out, "\t\t</dipswitch>\n");
 		}
 		else
 			++input;
@@ -227,19 +340,19 @@ static void print_game_input(RFILE* out, const struct GameDriver* game)
 		++input;
 	}
 
-	filestream_printf(out, "\t\t<input");
-	filestream_printf(out, " players=\"%d\"", nplayer );
+	xml_printf(out, "\t\t<input");
+	xml_printf(out, " players=\"%d\"", nplayer );
 	if (control)
-		filestream_printf(out, " control=\"%s\"", control );
+		xml_printf(out, " control=\"%s\"", control );
 	if (nbutton)
-		filestream_printf(out, " buttons=\"%d\"", nbutton );
+		xml_printf(out, " buttons=\"%d\"", nbutton );
 	if (ncoin)
-		filestream_printf(out, " coins=\"%d\"", ncoin );
+		xml_printf(out, " coins=\"%d\"", ncoin );
 	if (service)
-		filestream_printf(out, " service=\"%s\"", service );
+		xml_printf(out, " service=\"%s\"", service );
 	if (tilt)
-		filestream_printf(out, " tilt=\"%s\"", tilt );
-	filestream_printf(out, "/>\n");
+		xml_printf(out, " tilt=\"%s\"", tilt );
+	xml_printf(out, "/>\n");
 }
 
 static void print_game_bios(RFILE* out, const struct GameDriver* game)
@@ -254,16 +367,16 @@ static void print_game_bios(RFILE* out, const struct GameDriver* game)
 	/* Match against bios short names */
 	while(!BIOSENTRY_ISEND(thisbios))
 	{
-		filestream_printf(out, "\t\t<biosset");
+		xml_printf(out, "\t\t<biosset");
 
 		if (thisbios->_name)
-			filestream_printf(out, " name=\"%s\"", thisbios->_name);
+			xml_printf(out, " name=\"%s\"", thisbios->_name);
 		if (thisbios->_description)
-			filestream_printf(out, " description=\"%s\"", thisbios->_description);
+			xml_printf(out, " description=\"%s\"", thisbios->_description);
 		if (thisbios->value == 0)
-			filestream_printf(out, " default=\"yes\"");
+			xml_printf(out, " default=\"yes\"");
 
-		filestream_printf(out, "/>\n");
+		xml_printf(out, "/>\n");
 
 		thisbios++;
 	}
@@ -281,6 +394,17 @@ enum
 };
 
 static int xml_dat_mode = XML_DAT_FULL;
+
+static int xml_hash_equal(const char *a, const char *b)
+{
+	int i;
+
+	if (a[0] == 'c' && a[1] == ':' && b[0] == 'c' && b[1] == ':')
+		for (i = 2; i < 10; i++)
+			if (tolower(a[i]) != tolower(b[i]))
+				return 0;
+	return hash_data_is_equal(a, b, 0);
+}
 
 static int game_has_disk(const struct GameDriver* game)
 {
@@ -322,7 +446,7 @@ static int game_has_own_roms(const struct GameDriver* game)
 			if (parent)
 				for (pregion = rom_first_region(parent); pregion && !in_parent; pregion = rom_next_region(pregion))
 					for (prom = rom_first_file(pregion); prom && !in_parent; prom = rom_next_file(prom))
-						if (hash_data_is_equal(ROM_GETHASHDATA(rom), ROM_GETHASHDATA(prom), 0))
+						if (xml_hash_equal(ROM_GETHASHDATA(rom), ROM_GETHASHDATA(prom)))
 							in_parent = 1;
 			if (!in_parent)
 				return 1;
@@ -401,7 +525,7 @@ static void print_game_rom(RFILE* out, const struct GameDriver* game)
 				fprom=NULL;
 				for (pregion = rom_first_region(parent); pregion; pregion = rom_next_region(pregion))
 					for (prom = rom_first_file(pregion); prom; prom = rom_next_file(prom))
-						if (hash_data_is_equal(ROM_GETHASHDATA(rom), ROM_GETHASHDATA(prom), 0))
+						if (xml_hash_equal(ROM_GETHASHDATA(rom), ROM_GETHASHDATA(prom)))
 						{
 							if (!fprom || !strcmp(ROM_GETNAME(prom), name))
 								fprom=prom;
@@ -429,18 +553,18 @@ static void print_game_rom(RFILE* out, const struct GameDriver* game)
 
 
 			if (!is_disk)
-				filestream_printf(out, "\t\t<rom");
+				xml_printf(out, "\t\t<rom");
 			else
-				filestream_printf(out, "\t\t<disk");
+				xml_printf(out, "\t\t<disk");
 
 			if (*name)
-				filestream_printf(out, " name=\"%s\"", name);
+				xml_printf(out, " name=\"%s\"", name);
 			if (!is_disk && in_parent)
-				filestream_printf(out, " merge=\"%s\"", ROM_GETNAME(fprom));
+				xml_printf(out, " merge=\"%s\"", ROM_GETNAME(fprom));
 			if (!is_disk && found_bios)
-				filestream_printf(out, " bios=\"%s\"", bios_name);
+				xml_printf(out, " bios=\"%s\"", bios_name);
 			if (!is_disk)
-				filestream_printf(out, " size=\"%d\"", length);
+				xml_printf(out, " size=\"%d\"", length);
 
 			/* dump checksum information only if there is a known dump */
 			if (!hash_data_has_info(ROM_GETHASHDATA(rom), HASH_INFO_NO_DUMP))
@@ -453,69 +577,69 @@ static void print_game_rom(RFILE* out, const struct GameDriver* game)
 
 					if (hash_data_extract_printable_checksum(ROM_GETHASHDATA(rom), func, checksum))
 					{
-						filestream_printf(out, " %s=\"%s\"", func_name, checksum);
+						xml_printf(out, " %s=\"%s\"", func_name, checksum);
 					}
 				}
 			}
 
 			switch (ROMREGION_GETTYPE(region))
 			{
-				case REGION_CPU1:   filestream_printf(out, " region=\"cpu1\""); break;
-				case REGION_CPU2:   filestream_printf(out, " region=\"cpu2\""); break;
-				case REGION_CPU3:   filestream_printf(out, " region=\"cpu3\""); break;
-				case REGION_CPU4:   filestream_printf(out, " region=\"cpu4\""); break;
-				case REGION_CPU5:   filestream_printf(out, " region=\"cpu5\""); break;
-				case REGION_CPU6:   filestream_printf(out, " region=\"cpu6\""); break;
-				case REGION_CPU7:   filestream_printf(out, " region=\"cpu7\""); break;
-				case REGION_CPU8:   filestream_printf(out, " region=\"cpu8\""); break;
-				case REGION_GFX1:   filestream_printf(out, " region=\"gfx1\""); break;
-				case REGION_GFX2:   filestream_printf(out, " region=\"gfx2\""); break;
-				case REGION_GFX3:   filestream_printf(out, " region=\"gfx3\""); break;
-				case REGION_GFX4:   filestream_printf(out, " region=\"gfx4\""); break;
-				case REGION_GFX5:   filestream_printf(out, " region=\"gfx5\""); break;
-				case REGION_GFX6:   filestream_printf(out, " region=\"gfx6\""); break;
-				case REGION_GFX7:   filestream_printf(out, " region=\"gfx7\""); break;
-				case REGION_GFX8:   filestream_printf(out, " region=\"gfx8\""); break;
-				case REGION_PROMS:  filestream_printf(out, " region=\"proms\""); break;
-				case REGION_SOUND1: filestream_printf(out, " region=\"sound1\""); break;
-				case REGION_SOUND2: filestream_printf(out, " region=\"sound2\""); break;
-				case REGION_SOUND3: filestream_printf(out, " region=\"sound3\""); break;
-				case REGION_SOUND4: filestream_printf(out, " region=\"sound4\""); break;
-				case REGION_SOUND5: filestream_printf(out, " region=\"sound5\""); break;
-				case REGION_SOUND6: filestream_printf(out, " region=\"sound6\""); break;
-				case REGION_SOUND7: filestream_printf(out, " region=\"sound7\""); break;
-				case REGION_SOUND8: filestream_printf(out, " region=\"sound8\""); break;
-				case REGION_USER1:  filestream_printf(out, " region=\"user1\""); break;
-				case REGION_USER2:  filestream_printf(out, " region=\"user2\""); break;
-				case REGION_USER3:  filestream_printf(out, " region=\"user3\""); break;
-				case REGION_USER4:  filestream_printf(out, " region=\"user4\""); break;
-				case REGION_USER5:  filestream_printf(out, " region=\"user5\""); break;
-				case REGION_USER6:  filestream_printf(out, " region=\"user6\""); break;
-				case REGION_USER7:  filestream_printf(out, " region=\"user7\""); break;
-				case REGION_USER8:  filestream_printf(out, " region=\"user8\""); break;
-				case REGION_DISKS:  filestream_printf(out, " region=\"disks\""); break;
-				default:            filestream_printf(out, " region=\"0x%x\"", ROMREGION_GETTYPE(region));
+				case REGION_CPU1:   xml_printf(out, " region=\"cpu1\""); break;
+				case REGION_CPU2:   xml_printf(out, " region=\"cpu2\""); break;
+				case REGION_CPU3:   xml_printf(out, " region=\"cpu3\""); break;
+				case REGION_CPU4:   xml_printf(out, " region=\"cpu4\""); break;
+				case REGION_CPU5:   xml_printf(out, " region=\"cpu5\""); break;
+				case REGION_CPU6:   xml_printf(out, " region=\"cpu6\""); break;
+				case REGION_CPU7:   xml_printf(out, " region=\"cpu7\""); break;
+				case REGION_CPU8:   xml_printf(out, " region=\"cpu8\""); break;
+				case REGION_GFX1:   xml_printf(out, " region=\"gfx1\""); break;
+				case REGION_GFX2:   xml_printf(out, " region=\"gfx2\""); break;
+				case REGION_GFX3:   xml_printf(out, " region=\"gfx3\""); break;
+				case REGION_GFX4:   xml_printf(out, " region=\"gfx4\""); break;
+				case REGION_GFX5:   xml_printf(out, " region=\"gfx5\""); break;
+				case REGION_GFX6:   xml_printf(out, " region=\"gfx6\""); break;
+				case REGION_GFX7:   xml_printf(out, " region=\"gfx7\""); break;
+				case REGION_GFX8:   xml_printf(out, " region=\"gfx8\""); break;
+				case REGION_PROMS:  xml_printf(out, " region=\"proms\""); break;
+				case REGION_SOUND1: xml_printf(out, " region=\"sound1\""); break;
+				case REGION_SOUND2: xml_printf(out, " region=\"sound2\""); break;
+				case REGION_SOUND3: xml_printf(out, " region=\"sound3\""); break;
+				case REGION_SOUND4: xml_printf(out, " region=\"sound4\""); break;
+				case REGION_SOUND5: xml_printf(out, " region=\"sound5\""); break;
+				case REGION_SOUND6: xml_printf(out, " region=\"sound6\""); break;
+				case REGION_SOUND7: xml_printf(out, " region=\"sound7\""); break;
+				case REGION_SOUND8: xml_printf(out, " region=\"sound8\""); break;
+				case REGION_USER1:  xml_printf(out, " region=\"user1\""); break;
+				case REGION_USER2:  xml_printf(out, " region=\"user2\""); break;
+				case REGION_USER3:  xml_printf(out, " region=\"user3\""); break;
+				case REGION_USER4:  xml_printf(out, " region=\"user4\""); break;
+				case REGION_USER5:  xml_printf(out, " region=\"user5\""); break;
+				case REGION_USER6:  xml_printf(out, " region=\"user6\""); break;
+				case REGION_USER7:  xml_printf(out, " region=\"user7\""); break;
+				case REGION_USER8:  xml_printf(out, " region=\"user8\""); break;
+				case REGION_DISKS:  xml_printf(out, " region=\"disks\""); break;
+				default:            xml_printf(out, " region=\"0x%x\"", ROMREGION_GETTYPE(region));
 		}
 
 		if (!is_disk)
 		{
 
             if (hash_data_has_info(ROM_GETHASHDATA(rom), HASH_INFO_NO_DUMP))
-                filestream_printf(out, " status=\"nodump\"");
+                xml_printf(out, " status=\"nodump\"");
             if (hash_data_has_info(ROM_GETHASHDATA(rom), HASH_INFO_BAD_DUMP))
-                filestream_printf(out, " status=\"baddump\"");
+                xml_printf(out, " status=\"baddump\"");
             if (ROMREGION_GETFLAGS(region) & ROMREGION_DISPOSE)
-                filestream_printf(out, " dispose=\"yes\"");
+                xml_printf(out, " dispose=\"yes\"");
             if (ROMREGION_GETFLAGS(region) & ROMREGION_SOUNDONLY)
-                filestream_printf(out, " soundonly=\"yes\"");
+                xml_printf(out, " soundonly=\"yes\"");
 
-			filestream_printf(out, " offset=\"%x\"", offset);
-			filestream_printf(out, "/>\n");
+			xml_printf(out, " offset=\"%x\"", offset);
+			xml_printf(out, "/>\n");
 		}
 		else
 		{
-			filestream_printf(out, " index=\"%x\"", DISK_GETINDEX(rom));
-			filestream_printf(out, "/>\n");
+			xml_printf(out, " index=\"%x\"", DISK_GETINDEX(rom));
+			xml_printf(out, "/>\n");
 		}
 	}
 
@@ -539,7 +663,7 @@ static void print_game_sampleof(RFILE* out, const struct GameDriver* game)
 			if (samplenames[k][0]=='*'){
 				/* output sampleof only if different from game name */
 				if (strcmp(samplenames[k] + 1, game->name)!=0){
-					filestream_printf(out, " sampleof=\"%s\"", samplenames[k] + 1);
+					xml_printf(out, " sampleof=\"%s\"", samplenames[k] + 1);
 					sampleof=1;
 					++k;
 				}
@@ -578,7 +702,7 @@ static void print_game_sample(RFILE* out, const struct GameDriver* game)
 						while (l<k && strcmp(samplenames[k],samplenames[l])!=0)
 							++l;
 						if (l==k)
-							filestream_printf(out, "\t\t<sample name=\"%s\"/>\n", samplenames[k]);
+							xml_printf(out, "\t\t<sample name=\"%s\"/>\n", samplenames[k]);
 					}
 						++k;
 				}
@@ -603,17 +727,17 @@ static void print_game_micro(RFILE* out, const struct GameDriver* game)
 	{
 		if (cpu[j].cpu_type!=0)
 		{
-			filestream_printf(out, "\t\t<chip");
+			xml_printf(out, "\t\t<chip");
 			if (cpu[j].cpu_flags & CPU_AUDIO_CPU)
-				filestream_printf(out, " type=\"cpu\" soundonly=\"yes\"");
+				xml_printf(out, " type=\"cpu\" soundonly=\"yes\"");
 			else
-				filestream_printf(out, " type=\"cpu\"");
+				xml_printf(out, " type=\"cpu\"");
 
-			filestream_printf(out, " name=\"");
+			xml_printf(out, " name=\"");
 			print_free_string(out, cputype_name(cpu[j].cpu_type));
-			filestream_printf(out, "%s", "\"");
+			xml_printf(out, "%s", "\"");
 
-			filestream_printf(out, " clock=\"%d\"/>\n", cpu[j].cpu_clock);
+			xml_printf(out, " clock=\"%d\"/>\n", cpu[j].cpu_clock);
 		}
 	}
 
@@ -628,12 +752,12 @@ static void print_game_micro(RFILE* out, const struct GameDriver* game)
 
 			for(l=0;l<num;++l)
 			{
-				filestream_printf(out, "\t\t<chip type=\"audio\" name=\"");
+				xml_printf(out, "\t\t<chip type=\"audio\" name=\"");
 				print_free_string(out, sound_name(&sound[j]));
-				filestream_printf(out, "%s", "\"");
+				xml_printf(out, "%s", "\"");
 				if (sound_clock(&sound[j]))
-					filestream_printf(out, " clock=\"%d\"", sound_clock(&sound[j]));
-				filestream_printf(out, "/>\n");
+					xml_printf(out, " clock=\"%d\"", sound_clock(&sound[j]));
+				xml_printf(out, "/>\n");
 			}
 		}
 	}
@@ -652,15 +776,15 @@ static void print_game_video(RFILE* out, const struct GameDriver* game)
 
 	expand_machine_driver(game->drv, &driver);
 
-	filestream_printf(out, "\t\t<video");
+	xml_printf(out, "\t\t<video");
 	if (driver.video_attributes & VIDEO_TYPE_VECTOR)
 	{
-		filestream_printf(out, " screen=\"vector\"");
+		xml_printf(out, " screen=\"vector\"");
 		showxy = 0;
 	}
 	else
 	{
-		filestream_printf(out, " screen=\"raster\"");
+		xml_printf(out, " screen=\"raster\"");
 		showxy = 1;
 	}
 
@@ -689,13 +813,13 @@ static void print_game_video(RFILE* out, const struct GameDriver* game)
 		orientation = 0;
 	}
 
-	filestream_printf(out, " orientation=\"%s\"", orientation ? "vertical" : "horizontal" );
+	xml_printf(out, " orientation=\"%s\"", orientation ? "vertical" : "horizontal" );
 	if (showxy)
 	{
-		filestream_printf(out, " width=\"%d\" height=\"%d\"", dx, dy);
+		xml_printf(out, " width=\"%d\" height=\"%d\"", dx, dy);
 	}
 
-	filestream_printf(out, " aspectx=\"%d\" aspecty=\"%d\" refresh=\"%f\"/>\n", ax, ay, driver.frames_per_second);
+	xml_printf(out, " aspectx=\"%d\" aspecty=\"%d\" refresh=\"%f\"/>\n", ax, ay, driver.frames_per_second);
 }
 
 static void print_game_sound(RFILE* out, const struct GameDriver* game)
@@ -727,20 +851,20 @@ static void print_game_sound(RFILE* out, const struct GameDriver* game)
 		++i;
 	}
 
-	filestream_printf(out, "\t\t<sound");
+	xml_printf(out, "\t\t<sound");
 
 	/* sound channel */
 	if (has_sound)
 	{
 		if (driver.sound_attributes & SOUND_SUPPORTS_STEREO)
-			filestream_printf(out, " channels=\"2\"");
+			xml_printf(out, " channels=\"2\"");
 		else
-			filestream_printf(out, " channels=\"1\"");
+			xml_printf(out, " channels=\"1\"");
 	}
 	else
-		filestream_printf(out, " channels=\"0\"");
+		xml_printf(out, " channels=\"0\"");
 
-	filestream_printf(out, "/>\n");
+	xml_printf(out, "/>\n");
 }
 
 #define HISTORY_BUFFER_MAX 16384
@@ -751,9 +875,9 @@ static void print_game_history(RFILE* out, const struct GameDriver* game)
 
 	if (load_driver_history(game,buffer,HISTORY_BUFFER_MAX)==0)
 	{
-		filestream_printf(out, "\t\t<history>");
+		xml_printf(out, "\t\t<history>");
 		print_free_string(out, buffer);
-		filestream_printf(out, "</history>\n");
+		xml_printf(out, "</history>\n");
 	}
 }
 
@@ -763,34 +887,34 @@ static void print_game_driver(RFILE* out, const struct GameDriver* game)
 
 	expand_machine_driver(game->drv, &driver);
 
-	filestream_printf(out, "\t\t<driver");
+	xml_printf(out, "\t\t<driver");
 	if (game->flags & GAME_NOT_WORKING)
-		filestream_printf(out, " status=\"preliminary\"");
+		xml_printf(out, " status=\"preliminary\"");
 	else if (game->flags & GAME_UNEMULATED_PROTECTION)
-		filestream_printf(out, " status=\"protection\"");
+		xml_printf(out, " status=\"protection\"");
 	else
-		filestream_printf(out, " status=\"good\"");
+		xml_printf(out, " status=\"good\"");
 
 	if (game->flags & GAME_WRONG_COLORS)
-		filestream_printf(out, " color=\"preliminary\"");
+		xml_printf(out, " color=\"preliminary\"");
 	else if (game->flags & GAME_IMPERFECT_COLORS)
-		filestream_printf(out, " color=\"imperfect\"");
+		xml_printf(out, " color=\"imperfect\"");
 	else
-		filestream_printf(out, " color=\"good\"");
+		xml_printf(out, " color=\"good\"");
 
 	if (game->flags & GAME_NO_SOUND)
-		filestream_printf(out, " sound=\"preliminary\"");
+		xml_printf(out, " sound=\"preliminary\"");
 	else if (game->flags & GAME_IMPERFECT_SOUND)
-		filestream_printf(out, " sound=\"imperfect\"");
+		xml_printf(out, " sound=\"imperfect\"");
 	else
-		filestream_printf(out, " sound=\"good\"");
+		xml_printf(out, " sound=\"good\"");
 
 	if (game->flags & GAME_IMPERFECT_GRAPHICS)
-		filestream_printf(out, " graphic=\"imperfect\"");
+		xml_printf(out, " graphic=\"imperfect\"");
 	else
-		filestream_printf(out, " graphic=\"good\"");
+		xml_printf(out, " graphic=\"good\"");
 
-	filestream_printf(out, " palettesize=\"%d\"/>\n", driver.total_colors);
+	xml_printf(out, " palettesize=\"%d\"/>\n", driver.total_colors);
 
 }
 
@@ -806,42 +930,42 @@ static void print_game_info(RFILE* out, const struct GameDriver* game)
 
 	parent = xml_dat_parent(game);
 
-	filestream_printf(out, "\t<" XML_TOP);
+	xml_printf(out, "\t<" XML_TOP);
 
-	filestream_printf(out, " name=\"%s\"", game->name ); /* use GameDrv "name" field as the filename */
+	xml_printf(out, " name=\"%s\"", game->name ); /* use GameDrv "name" field as the filename */
 
 	start = strrchr(game->source_file, '/');
 	if (!start)
 		start = strrchr(game->source_file, '\\');
 	if (!start)
 		start = game->source_file - 1;
-	filestream_printf(out, " sourcefile=\"%s\"", start + 1);
+	xml_printf(out, " sourcefile=\"%s\"", start + 1);
 
 
 	if (parent && !(parent->flags & NOT_A_DRIVER))
-		filestream_printf(out, " cloneof=\"%s\"", parent->name);
+		xml_printf(out, " cloneof=\"%s\"", parent->name);
 
 	if (parent && parent != &driver_0)
-		filestream_printf(out, " romof=\"%s\"", parent->name);
+		xml_printf(out, " romof=\"%s\"", parent->name);
 
 	if (xml_dat_mode != XML_DAT_CHDS)
 		print_game_sampleof(out, game);
 
-	filestream_printf(out, "%s", ">\n");
+	xml_printf(out, "%s", ">\n");
 
-	filestream_printf(out, "\t\t<description>");
+	xml_printf(out, "\t\t<description>");
 	print_free_string(out, game->description);
-	filestream_printf(out, "</description>\n");
+	xml_printf(out, "</description>\n");
 
 	/* print the year */
 	if (game->year != NULL)
-		filestream_printf(out, "\t\t<year>%s</year>\n", game->year );
+		xml_printf(out, "\t\t<year>%s</year>\n", game->year );
 
 	if (game->manufacturer)
 	{
-		filestream_printf(out, "\t\t<manufacturer>");
+		xml_printf(out, "\t\t<manufacturer>");
 		print_free_string(out, game->manufacturer);
-		filestream_printf(out, "</manufacturer>\n");
+		xml_printf(out, "</manufacturer>\n");
 	}
 
 /*	print_game_history(out, game); */
@@ -857,37 +981,37 @@ static void print_game_info(RFILE* out, const struct GameDriver* game)
 	print_game_switch(out, game);
 	print_game_driver(out, game);
 
-	filestream_printf(out, "\t</" XML_TOP ">\n");
+	xml_printf(out, "\t</" XML_TOP ">\n");
 }
 
 /* Print the resource info */
 static void print_resource_info(RFILE* out, const struct GameDriver* game)
 {
-	filestream_printf(out, "\t<" XML_TOP " runnable=\"no\" name=\"%s\">\n", game->name);
+	xml_printf(out, "\t<" XML_TOP " runnable=\"no\" name=\"%s\">\n", game->name);
 
 	if (game->description)
 	{
-		filestream_printf(out, "\t\t<description>");
+		xml_printf(out, "\t\t<description>");
 		print_free_string(out, game->description);
-		filestream_printf(out, "</description>\n");
+		xml_printf(out, "</description>\n");
 	}
 
 	/* print the year */
 	if (game->year != NULL)
-		filestream_printf(out, "\t\t<year>%s</year>\n", game->year );
+		xml_printf(out, "\t\t<year>%s</year>\n", game->year );
 
 	if (game->manufacturer)
 	{
-		filestream_printf(out, "\t\t<manufacturer>");
+		xml_printf(out, "\t\t<manufacturer>");
 		print_free_string(out, game->manufacturer);
-		filestream_printf(out, "</manufacturer>\n");
+		xml_printf(out, "</manufacturer>\n");
 	}
 
 	print_game_bios(out, game);
 	print_game_rom(out, game);
 	print_game_sample(out, game);
 
-	filestream_printf(out, "\t</" XML_TOP ">\n");
+	xml_printf(out, "\t</" XML_TOP ">\n");
 }
 
 /* Import the driver object and print it as a resource */
@@ -900,9 +1024,8 @@ static void print_resource_info(RFILE* out, const struct GameDriver* game)
 
 
 /* Print the MAME database in XML format, as the DAT 'mode' */
-static void print_xml_dat(const char *filename, int mode)
+static RFILE *xml_dat_begin(const char *filename, int mode)
 {
-    int driver_index = 0;
     RFILE *xml_dat = osd_fopen(FILETYPE_XML_DAT, 1, filename, RETRO_VFS_FILE_ACCESS_WRITE);
 
     if (xml_dat != NULL)
@@ -910,12 +1033,12 @@ static void print_xml_dat(const char *filename, int mode)
 	    log_cb(RETRO_LOG_INFO, LOGPRE "Generating %s\n", filename);
     } else {
       log_cb(RETRO_LOG_WARN, LOGPRE "Unable to open %s for writing.\n", filename);
-      return;
+      return NULL;
     }
 
 	xml_dat_mode = mode;
 
-  filestream_printf(xml_dat,
+  xml_printf(xml_dat,
 		"<?xml version=\"1.0\"?>\n"
 		"<!DOCTYPE " XML_ROOT " [\n"
 		"<!ELEMENT " XML_ROOT " (" XML_TOP "+)>\n"
@@ -993,9 +1116,11 @@ static void print_xml_dat(const char *filename, int mode)
 		"<" XML_ROOT ">\n"
 	);
 
-	/* print games */
-	for(driver_index = 0;drivers[driver_index];++driver_index)
-		print_game_info(xml_dat, drivers[driver_index]);
+	return xml_dat;
+}
+
+static void xml_dat_end(RFILE *xml_dat)
+{
 #ifndef SPLIT_CORE
 	/* print the resources (only if linked) */
 	PRINT_RESOURCE(neogeo);
@@ -1026,15 +1151,72 @@ static void print_xml_dat(const char *filename, int mode)
 	PRINT_RESOURCE(model1io2);
 	PRINT_RESOURCE(cchip);
 #endif
-	filestream_printf(xml_dat, "</" XML_ROOT ">\n");
+	xml_printf(xml_dat, "</" XML_ROOT ">\n");
+	xml_flush(xml_dat);
     filestream_close(xml_dat);
 	xml_dat_mode = XML_DAT_FULL;
 }
+
+static void print_xml_dat(const char *filename, int mode)
+{
+	int driver_index;
+	RFILE *xml_dat = xml_dat_begin(filename, mode);
+
+	if (!xml_dat)
+		return;
+	for (driver_index = 0; drivers[driver_index]; ++driver_index)
+		print_game_info(xml_dat, drivers[driver_index]);
+	xml_dat_end(xml_dat);
+}
+
+static const char *xml_step_names[] = { APPNAME"-roms.xml", APPNAME"-chds.xml" };
+static const int xml_step_modes[] = { XML_DAT_ROMS, XML_DAT_CHDS };
+static RFILE *xml_step_file;
+static int xml_step_dat;
+static int xml_step_driver;
+static int xml_step_failed;
 
 /* Split chds no need for full*/
 void print_mame_xml()
 {
 //	print_xml_dat(APPNAME-full".xml", XML_DAT_FULL);
-	print_xml_dat(APPNAME"-roms.xml", XML_DAT_ROMS);
-	print_xml_dat(APPNAME"-chds.xml", XML_DAT_CHDS);
+	print_xml_dat(xml_step_names[0], xml_step_modes[0]);
+	print_xml_dat(xml_step_names[1], xml_step_modes[1]);
+}
+
+int print_mame_xml_step(int games)
+{
+	if (xml_step_dat == 0 && xml_step_driver == 0 && !xml_step_file)
+		xml_step_failed = 0;
+
+	while (games > 0 && xml_step_dat < 2)
+	{
+		if (!xml_step_file)
+		{
+			xml_step_file = xml_dat_begin(xml_step_names[xml_step_dat], xml_step_modes[xml_step_dat]);
+			xml_step_driver = 0;
+			if (!xml_step_file)
+			{
+				xml_step_failed = 1;
+				xml_step_dat++;
+				continue;
+			}
+		}
+		if (drivers[xml_step_driver])
+		{
+			print_game_info(xml_step_file, drivers[xml_step_driver++]);
+			games--;
+			continue;
+		}
+		xml_dat_end(xml_step_file);
+		xml_step_file = NULL;
+		xml_step_dat++;
+	}
+
+	if (xml_step_dat < 2)
+		return 1;
+
+	xml_step_dat = 0;
+	xml_step_driver = 0;
+	return xml_step_failed ? -1 : 0;
 }

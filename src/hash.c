@@ -383,7 +383,7 @@ int hash_data_extract_printable_checksum(const char* data, unsigned int function
 	
 	/* Copy the checksum (and make it lowercase)*/
 	for (i=0;i<info->size*2;i++)
-		checksum[i] = tolower(data[i]);
+		checksum[i] = data[i] | 0x20;
 
 	checksum[info->size*2] = '\0';
 
