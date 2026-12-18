@@ -6336,6 +6336,30 @@ Other Sun games
   DRIVER( puzzli2 )   /* (c) 1999 */
   DRIVER( puzzli2s )  /* (c) 2001 */
   DRIVER( py2k2 )     /* (c) 2001 */
+	/* IGS PGM2 */
+	DRIVER( orleg2 )       /* (c) 2007 IGS */
+	DRIVER( orleg2_103 )   /* (c) 2007 IGS */
+	DRIVER( orleg2_101 )   /* (c) 2007 IGS */
+	DRIVER( orleg2_104cn ) /* (c) 2007 IGS */
+	DRIVER( orleg2_103cn ) /* (c) 2007 IGS */
+	DRIVER( orleg2_101cn ) /* (c) 2007 IGS */
+	DRIVER( orleg2_104jp ) /* (c) 2007 IGS */
+	DRIVER( orleg2_103jp ) /* (c) 2007 IGS */
+	DRIVER( orleg2_101jp ) /* (c) 2007 IGS */
+	DRIVER( kov2nl )       /* (c) 2008 IGS */
+	DRIVER( kov2nl_301 )   /* (c) 2008 IGS */
+	DRIVER( kov2nl_300 )   /* (c) 2008 IGS */
+	DRIVER( kov2nl_302cn ) /* (c) 2008 IGS */
+	DRIVER( kov2nl_301cn ) /* (c) 2008 IGS */
+	DRIVER( kov2nl_300cn ) /* (c) 2008 IGS */
+	DRIVER( ddpdojt )      /* (c) 2010 IGS / Cave */
+	DRIVER( kov3 )         /* (c) 2011 IGS */
+	DRIVER( kov3_102 )     /* (c) 2011 IGS */
+	DRIVER( kov3_101 )     /* (c) 2011 IGS */
+	DRIVER( kov3_100 )     /* (c) 2011 IGS */
+	DRIVER( kof98umh )     /* (c) 2009 IGS / SNK Playmore */
+
+
   DRIVER( ddp2 )      /* (c) 2001 IGS */
   DRIVER( ddp2101 )   /* (c) 2001 IGS */
   DRIVER( ddp2100 )   /* (c) 2001 IGS */

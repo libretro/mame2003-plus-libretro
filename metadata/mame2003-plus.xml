@@ -382545,6 +382545,1196 @@
 		</dipswitch>
 		<driver status="good" color="good" sound="imperfect" graphic="good" palettesize="2560"/>
 	</game>
+	<game name="orleg2" sourcefile="pgm2.c">
+		<description>Oriental Legend 2 (V104, Oversea)</description>
+		<year>2007</year>
+		<manufacturer>IGS</manufacturer>
+		<rom name="ol2_fa.igs036" size="16384" crc="cc4d398a" sha1="c50bcc81f02cd5aa8ad157d73209dc53bdedc023" region="cpu1" offset="0"/>
+		<rom name="ol2_v104fa.u7" size="8388608" crc="7c24a4f5" sha1="3cd9f9264ef2aad0869afdf096e88eb8d74b2570" region="user1" offset="0"/>
+		<rom name="ig-a_text.u4" size="2097152" crc="fa444c32" sha1="31e5e3efa92d52bf9ab97a0ece51e3b77f52ce8a" region="gfx1" offset="0"/>
+		<rom name="ig-a_bgl.u35" size="8388608" crc="083a8315" sha1="0dba25e132fbb12faa59ced648c27b881dc73478" region="gfx2" offset="0"/>
+		<rom name="ig-a_bgh.u36" size="8388608" crc="e197221d" sha1="5574b1e3da4b202db725be906dd868edc2fd4634" region="gfx2" offset="2"/>
+		<rom name="ig-a_bml.u12" size="16777216" crc="113a331c" sha1="ee6b31bb2b052cc8799573de0d2f0a83f0ab4f6a" region="gfx3" offset="0"/>
+		<rom name="ig-a_bmh.u16" size="16777216" crc="fbf411c8" sha1="5089b5cc9bbf6496ef1367c6255e63e9ab895117" region="gfx3" offset="2"/>
+		<rom name="ig-a_cgl.u18" size="33554432" crc="43501fa6" sha1="58ccce6d393964b771fec3f5c583e3ede57482a3" region="gfx4" offset="0"/>
+		<rom name="ig-a_cgh.u26" size="33554432" crc="7051d020" sha1="3d9b24c6fda4c9699bb9f00742e0888059b623e1" region="gfx4" offset="2"/>
+		<rom name="ig-a_sp.u2" size="16777216" crc="8250688c" sha1="d2488477afc528aeee96826065deba2bce4f0a7d" region="sound1" offset="0"/>
+		<rom name="xyj2_nvram" size="65536" crc="ccccc71c" sha1="585b5ccbf89dd28d8532da785d7c8af12f31c6d6" region="user2" offset="0"/>
+		<chip type="cpu" name="ARM946E-S" clock="100000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="448" height="224" aspectx="4" aspecty="3" refresh="59.080002"/>
+		<sound channels="2"/>
+		<input players="4" control="joy8way" buttons="4" coins="4"/>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Music">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Voice">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Free">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Stop">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Debug">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="IC Cards">
+			<dipvalue name="Not inserted" default="yes"/>
+			<dipvalue name="Inserted"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="6656"/>
+	</game>
+	<game name="orleg2_103" sourcefile="pgm2.c" cloneof="orleg2" romof="orleg2">
+		<description>Oriental Legend 2 (V103, Oversea)</description>
+		<year>2007</year>
+		<manufacturer>IGS</manufacturer>
+		<rom name="ol2_fa.igs036" merge="ol2_fa.igs036" size="16384" crc="cc4d398a" sha1="c50bcc81f02cd5aa8ad157d73209dc53bdedc023" region="cpu1" offset="0"/>
+		<rom name="ol2_v103fa.u7" size="8388608" crc="21c1fae8" sha1="36eeb7a5e8dc8ee7c834f3ff1173c28cf6c2f1a3" region="user1" offset="0"/>
+		<rom name="ig-a_text.u4" merge="ig-a_text.u4" size="2097152" crc="fa444c32" sha1="31e5e3efa92d52bf9ab97a0ece51e3b77f52ce8a" region="gfx1" offset="0"/>
+		<rom name="ig-a_bgl.u35" merge="ig-a_bgl.u35" size="8388608" crc="083a8315" sha1="0dba25e132fbb12faa59ced648c27b881dc73478" region="gfx2" offset="0"/>
+		<rom name="ig-a_bgh.u36" merge="ig-a_bgh.u36" size="8388608" crc="e197221d" sha1="5574b1e3da4b202db725be906dd868edc2fd4634" region="gfx2" offset="2"/>
+		<rom name="ig-a_bml.u12" merge="ig-a_bml.u12" size="16777216" crc="113a331c" sha1="ee6b31bb2b052cc8799573de0d2f0a83f0ab4f6a" region="gfx3" offset="0"/>
+		<rom name="ig-a_bmh.u16" merge="ig-a_bmh.u16" size="16777216" crc="fbf411c8" sha1="5089b5cc9bbf6496ef1367c6255e63e9ab895117" region="gfx3" offset="2"/>
+		<rom name="ig-a_cgl.u18" merge="ig-a_cgl.u18" size="33554432" crc="43501fa6" sha1="58ccce6d393964b771fec3f5c583e3ede57482a3" region="gfx4" offset="0"/>
+		<rom name="ig-a_cgh.u26" merge="ig-a_cgh.u26" size="33554432" crc="7051d020" sha1="3d9b24c6fda4c9699bb9f00742e0888059b623e1" region="gfx4" offset="2"/>
+		<rom name="ig-a_sp.u2" merge="ig-a_sp.u2" size="16777216" crc="8250688c" sha1="d2488477afc528aeee96826065deba2bce4f0a7d" region="sound1" offset="0"/>
+		<rom name="xyj2_nvram" merge="xyj2_nvram" size="65536" crc="ccccc71c" sha1="585b5ccbf89dd28d8532da785d7c8af12f31c6d6" region="user2" offset="0"/>
+		<chip type="cpu" name="ARM946E-S" clock="100000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="448" height="224" aspectx="4" aspecty="3" refresh="59.080002"/>
+		<sound channels="2"/>
+		<input players="4" control="joy8way" buttons="4" coins="4"/>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Music">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Voice">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Free">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Stop">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Debug">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="IC Cards">
+			<dipvalue name="Not inserted" default="yes"/>
+			<dipvalue name="Inserted"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="6656"/>
+	</game>
+	<game name="orleg2_101" sourcefile="pgm2.c" cloneof="orleg2" romof="orleg2">
+		<description>Oriental Legend 2 (V101, Oversea)</description>
+		<year>2007</year>
+		<manufacturer>IGS</manufacturer>
+		<rom name="ol2_fa.igs036" merge="ol2_fa.igs036" size="16384" crc="cc4d398a" sha1="c50bcc81f02cd5aa8ad157d73209dc53bdedc023" region="cpu1" offset="0"/>
+		<rom name="ol2_v101fa.u7" size="8388608" crc="45805b53" sha1="f2a8399c821b75fadc53e914f6f318707e70787c" region="user1" offset="0"/>
+		<rom name="ig-a_text.u4" merge="ig-a_text.u4" size="2097152" crc="fa444c32" sha1="31e5e3efa92d52bf9ab97a0ece51e3b77f52ce8a" region="gfx1" offset="0"/>
+		<rom name="ig-a_bgl.u35" merge="ig-a_bgl.u35" size="8388608" crc="083a8315" sha1="0dba25e132fbb12faa59ced648c27b881dc73478" region="gfx2" offset="0"/>
+		<rom name="ig-a_bgh.u36" merge="ig-a_bgh.u36" size="8388608" crc="e197221d" sha1="5574b1e3da4b202db725be906dd868edc2fd4634" region="gfx2" offset="2"/>
+		<rom name="ig-a_bml.u12" merge="ig-a_bml.u12" size="16777216" crc="113a331c" sha1="ee6b31bb2b052cc8799573de0d2f0a83f0ab4f6a" region="gfx3" offset="0"/>
+		<rom name="ig-a_bmh.u16" merge="ig-a_bmh.u16" size="16777216" crc="fbf411c8" sha1="5089b5cc9bbf6496ef1367c6255e63e9ab895117" region="gfx3" offset="2"/>
+		<rom name="ig-a_cgl.u18" merge="ig-a_cgl.u18" size="33554432" crc="43501fa6" sha1="58ccce6d393964b771fec3f5c583e3ede57482a3" region="gfx4" offset="0"/>
+		<rom name="ig-a_cgh.u26" merge="ig-a_cgh.u26" size="33554432" crc="7051d020" sha1="3d9b24c6fda4c9699bb9f00742e0888059b623e1" region="gfx4" offset="2"/>
+		<rom name="ig-a_sp.u2" merge="ig-a_sp.u2" size="16777216" crc="8250688c" sha1="d2488477afc528aeee96826065deba2bce4f0a7d" region="sound1" offset="0"/>
+		<rom name="xyj2_nvram" merge="xyj2_nvram" size="65536" crc="ccccc71c" sha1="585b5ccbf89dd28d8532da785d7c8af12f31c6d6" region="user2" offset="0"/>
+		<chip type="cpu" name="ARM946E-S" clock="100000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="448" height="224" aspectx="4" aspecty="3" refresh="59.080002"/>
+		<sound channels="2"/>
+		<input players="4" control="joy8way" buttons="4" coins="4"/>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Music">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Voice">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Free">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Stop">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Debug">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="IC Cards">
+			<dipvalue name="Not inserted" default="yes"/>
+			<dipvalue name="Inserted"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="6656"/>
+	</game>
+	<game name="orleg2_104cn" sourcefile="pgm2.c" cloneof="orleg2" romof="orleg2">
+		<description>Xiyou Shi E Chuan 2 (V104, China)</description>
+		<year>2007</year>
+		<manufacturer>IGS (Huatong license)</manufacturer>
+		<rom name="xyj2_cn.igs036" size="16384" crc="bcce7641" sha1="c3b5cf6e9f6eae09b6785314777a52b34c3c7657" region="cpu1" offset="0"/>
+		<rom name="blank_orleg2_china_card.pg2" size="264" crc="dc29556f" sha1="2335cc7af25d4dd9763c6944d3f0eb50276de80a" region="user3" offset="0"/>
+		<rom name="xyj2_v104cn.u7" merge="ol2_v104fa.u7" size="8388608" crc="7c24a4f5" sha1="3cd9f9264ef2aad0869afdf096e88eb8d74b2570" region="user1" offset="0"/>
+		<rom name="ig-a_text.u4" merge="ig-a_text.u4" size="2097152" crc="fa444c32" sha1="31e5e3efa92d52bf9ab97a0ece51e3b77f52ce8a" region="gfx1" offset="0"/>
+		<rom name="ig-a_bgl.u35" merge="ig-a_bgl.u35" size="8388608" crc="083a8315" sha1="0dba25e132fbb12faa59ced648c27b881dc73478" region="gfx2" offset="0"/>
+		<rom name="ig-a_bgh.u36" merge="ig-a_bgh.u36" size="8388608" crc="e197221d" sha1="5574b1e3da4b202db725be906dd868edc2fd4634" region="gfx2" offset="2"/>
+		<rom name="ig-a_bml.u12" merge="ig-a_bml.u12" size="16777216" crc="113a331c" sha1="ee6b31bb2b052cc8799573de0d2f0a83f0ab4f6a" region="gfx3" offset="0"/>
+		<rom name="ig-a_bmh.u16" merge="ig-a_bmh.u16" size="16777216" crc="fbf411c8" sha1="5089b5cc9bbf6496ef1367c6255e63e9ab895117" region="gfx3" offset="2"/>
+		<rom name="ig-a_cgl.u18" merge="ig-a_cgl.u18" size="33554432" crc="43501fa6" sha1="58ccce6d393964b771fec3f5c583e3ede57482a3" region="gfx4" offset="0"/>
+		<rom name="ig-a_cgh.u26" merge="ig-a_cgh.u26" size="33554432" crc="7051d020" sha1="3d9b24c6fda4c9699bb9f00742e0888059b623e1" region="gfx4" offset="2"/>
+		<rom name="ig-a_sp.u2" merge="ig-a_sp.u2" size="16777216" crc="8250688c" sha1="d2488477afc528aeee96826065deba2bce4f0a7d" region="sound1" offset="0"/>
+		<rom name="xyj2_nvram" merge="xyj2_nvram" size="65536" crc="ccccc71c" sha1="585b5ccbf89dd28d8532da785d7c8af12f31c6d6" region="user2" offset="0"/>
+		<chip type="cpu" name="ARM946E-S" clock="100000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="448" height="224" aspectx="4" aspecty="3" refresh="59.080002"/>
+		<sound channels="2"/>
+		<input players="4" control="joy8way" buttons="4" coins="4"/>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Music">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Voice">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Free">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Stop">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Debug">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="IC Cards">
+			<dipvalue name="Not inserted" default="yes"/>
+			<dipvalue name="Inserted"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="6656"/>
+	</game>
+	<game name="orleg2_103cn" sourcefile="pgm2.c" cloneof="orleg2" romof="orleg2">
+		<description>Xiyou Shi E Chuan 2 (V103, China)</description>
+		<year>2007</year>
+		<manufacturer>IGS (Huatong license)</manufacturer>
+		<rom name="xyj2_cn.igs036" size="16384" crc="bcce7641" sha1="c3b5cf6e9f6eae09b6785314777a52b34c3c7657" region="cpu1" offset="0"/>
+		<rom name="blank_orleg2_china_card.pg2" size="264" crc="dc29556f" sha1="2335cc7af25d4dd9763c6944d3f0eb50276de80a" region="user3" offset="0"/>
+		<rom name="xyj2_v103cn.u7" size="8388608" crc="21c1fae8" sha1="36eeb7a5e8dc8ee7c834f3ff1173c28cf6c2f1a3" region="user1" offset="0"/>
+		<rom name="ig-a_text.u4" merge="ig-a_text.u4" size="2097152" crc="fa444c32" sha1="31e5e3efa92d52bf9ab97a0ece51e3b77f52ce8a" region="gfx1" offset="0"/>
+		<rom name="ig-a_bgl.u35" merge="ig-a_bgl.u35" size="8388608" crc="083a8315" sha1="0dba25e132fbb12faa59ced648c27b881dc73478" region="gfx2" offset="0"/>
+		<rom name="ig-a_bgh.u36" merge="ig-a_bgh.u36" size="8388608" crc="e197221d" sha1="5574b1e3da4b202db725be906dd868edc2fd4634" region="gfx2" offset="2"/>
+		<rom name="ig-a_bml.u12" merge="ig-a_bml.u12" size="16777216" crc="113a331c" sha1="ee6b31bb2b052cc8799573de0d2f0a83f0ab4f6a" region="gfx3" offset="0"/>
+		<rom name="ig-a_bmh.u16" merge="ig-a_bmh.u16" size="16777216" crc="fbf411c8" sha1="5089b5cc9bbf6496ef1367c6255e63e9ab895117" region="gfx3" offset="2"/>
+		<rom name="ig-a_cgl.u18" merge="ig-a_cgl.u18" size="33554432" crc="43501fa6" sha1="58ccce6d393964b771fec3f5c583e3ede57482a3" region="gfx4" offset="0"/>
+		<rom name="ig-a_cgh.u26" merge="ig-a_cgh.u26" size="33554432" crc="7051d020" sha1="3d9b24c6fda4c9699bb9f00742e0888059b623e1" region="gfx4" offset="2"/>
+		<rom name="ig-a_sp.u2" merge="ig-a_sp.u2" size="16777216" crc="8250688c" sha1="d2488477afc528aeee96826065deba2bce4f0a7d" region="sound1" offset="0"/>
+		<rom name="xyj2_nvram" merge="xyj2_nvram" size="65536" crc="ccccc71c" sha1="585b5ccbf89dd28d8532da785d7c8af12f31c6d6" region="user2" offset="0"/>
+		<chip type="cpu" name="ARM946E-S" clock="100000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="448" height="224" aspectx="4" aspecty="3" refresh="59.080002"/>
+		<sound channels="2"/>
+		<input players="4" control="joy8way" buttons="4" coins="4"/>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Music">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Voice">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Free">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Stop">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Debug">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="IC Cards">
+			<dipvalue name="Not inserted" default="yes"/>
+			<dipvalue name="Inserted"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="6656"/>
+	</game>
+	<game name="orleg2_101cn" sourcefile="pgm2.c" cloneof="orleg2" romof="orleg2">
+		<description>Xiyou Shi E Chuan 2 (V101, China)</description>
+		<year>2007</year>
+		<manufacturer>IGS (Huatong license)</manufacturer>
+		<rom name="xyj2_cn.igs036" size="16384" crc="bcce7641" sha1="c3b5cf6e9f6eae09b6785314777a52b34c3c7657" region="cpu1" offset="0"/>
+		<rom name="blank_orleg2_china_card.pg2" size="264" crc="dc29556f" sha1="2335cc7af25d4dd9763c6944d3f0eb50276de80a" region="user3" offset="0"/>
+		<rom name="xyj2_v101cn.u7" size="8388608" crc="45805b53" sha1="f2a8399c821b75fadc53e914f6f318707e70787c" region="user1" offset="0"/>
+		<rom name="ig-a_text.u4" merge="ig-a_text.u4" size="2097152" crc="fa444c32" sha1="31e5e3efa92d52bf9ab97a0ece51e3b77f52ce8a" region="gfx1" offset="0"/>
+		<rom name="ig-a_bgl.u35" merge="ig-a_bgl.u35" size="8388608" crc="083a8315" sha1="0dba25e132fbb12faa59ced648c27b881dc73478" region="gfx2" offset="0"/>
+		<rom name="ig-a_bgh.u36" merge="ig-a_bgh.u36" size="8388608" crc="e197221d" sha1="5574b1e3da4b202db725be906dd868edc2fd4634" region="gfx2" offset="2"/>
+		<rom name="ig-a_bml.u12" merge="ig-a_bml.u12" size="16777216" crc="113a331c" sha1="ee6b31bb2b052cc8799573de0d2f0a83f0ab4f6a" region="gfx3" offset="0"/>
+		<rom name="ig-a_bmh.u16" merge="ig-a_bmh.u16" size="16777216" crc="fbf411c8" sha1="5089b5cc9bbf6496ef1367c6255e63e9ab895117" region="gfx3" offset="2"/>
+		<rom name="ig-a_cgl.u18" merge="ig-a_cgl.u18" size="33554432" crc="43501fa6" sha1="58ccce6d393964b771fec3f5c583e3ede57482a3" region="gfx4" offset="0"/>
+		<rom name="ig-a_cgh.u26" merge="ig-a_cgh.u26" size="33554432" crc="7051d020" sha1="3d9b24c6fda4c9699bb9f00742e0888059b623e1" region="gfx4" offset="2"/>
+		<rom name="ig-a_sp.u2" merge="ig-a_sp.u2" size="16777216" crc="8250688c" sha1="d2488477afc528aeee96826065deba2bce4f0a7d" region="sound1" offset="0"/>
+		<rom name="xyj2_nvram" merge="xyj2_nvram" size="65536" crc="ccccc71c" sha1="585b5ccbf89dd28d8532da785d7c8af12f31c6d6" region="user2" offset="0"/>
+		<chip type="cpu" name="ARM946E-S" clock="100000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="448" height="224" aspectx="4" aspecty="3" refresh="59.080002"/>
+		<sound channels="2"/>
+		<input players="4" control="joy8way" buttons="4" coins="4"/>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Music">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Voice">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Free">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Stop">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Debug">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="IC Cards">
+			<dipvalue name="Not inserted" default="yes"/>
+			<dipvalue name="Inserted"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="6656"/>
+	</game>
+	<game name="orleg2_104jp" sourcefile="pgm2.c" cloneof="orleg2" romof="orleg2">
+		<description>Saiyuu Shakuyakuden 2 (V104, Japan)</description>
+		<year>2007</year>
+		<manufacturer>IGS (Alta license)</manufacturer>
+		<rom name="ol2_a10.igs036" size="16384" crc="69375284" sha1="a120c6a3d8d7898cc3ca508abea78e5e54090c66" region="cpu1" offset="0"/>
+		<rom name="ol2_v104a10.u7" merge="ol2_v104fa.u7" size="8388608" crc="7c24a4f5" sha1="3cd9f9264ef2aad0869afdf096e88eb8d74b2570" region="user1" offset="0"/>
+		<rom name="ig-a_text.u4" merge="ig-a_text.u4" size="2097152" crc="fa444c32" sha1="31e5e3efa92d52bf9ab97a0ece51e3b77f52ce8a" region="gfx1" offset="0"/>
+		<rom name="ig-a_bgl.u35" merge="ig-a_bgl.u35" size="8388608" crc="083a8315" sha1="0dba25e132fbb12faa59ced648c27b881dc73478" region="gfx2" offset="0"/>
+		<rom name="ig-a_bgh.u36" merge="ig-a_bgh.u36" size="8388608" crc="e197221d" sha1="5574b1e3da4b202db725be906dd868edc2fd4634" region="gfx2" offset="2"/>
+		<rom name="ig-a_bml.u12" merge="ig-a_bml.u12" size="16777216" crc="113a331c" sha1="ee6b31bb2b052cc8799573de0d2f0a83f0ab4f6a" region="gfx3" offset="0"/>
+		<rom name="ig-a_bmh.u16" merge="ig-a_bmh.u16" size="16777216" crc="fbf411c8" sha1="5089b5cc9bbf6496ef1367c6255e63e9ab895117" region="gfx3" offset="2"/>
+		<rom name="ig-a_cgl.u18" merge="ig-a_cgl.u18" size="33554432" crc="43501fa6" sha1="58ccce6d393964b771fec3f5c583e3ede57482a3" region="gfx4" offset="0"/>
+		<rom name="ig-a_cgh.u26" merge="ig-a_cgh.u26" size="33554432" crc="7051d020" sha1="3d9b24c6fda4c9699bb9f00742e0888059b623e1" region="gfx4" offset="2"/>
+		<rom name="ig-a_sp.u2" merge="ig-a_sp.u2" size="16777216" crc="8250688c" sha1="d2488477afc528aeee96826065deba2bce4f0a7d" region="sound1" offset="0"/>
+		<rom name="xyj2_nvram" merge="xyj2_nvram" size="65536" crc="ccccc71c" sha1="585b5ccbf89dd28d8532da785d7c8af12f31c6d6" region="user2" offset="0"/>
+		<chip type="cpu" name="ARM946E-S" clock="100000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="448" height="224" aspectx="4" aspecty="3" refresh="59.080002"/>
+		<sound channels="2"/>
+		<input players="4" control="joy8way" buttons="4" coins="4"/>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Music">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Voice">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Free">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Stop">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Debug">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="IC Cards">
+			<dipvalue name="Not inserted" default="yes"/>
+			<dipvalue name="Inserted"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="6656"/>
+	</game>
+	<game name="orleg2_103jp" sourcefile="pgm2.c" cloneof="orleg2" romof="orleg2">
+		<description>Saiyuu Shakuyakuden 2 (V103, Japan)</description>
+		<year>2007</year>
+		<manufacturer>IGS (Alta license)</manufacturer>
+		<rom name="ol2_a10.igs036" size="16384" crc="69375284" sha1="a120c6a3d8d7898cc3ca508abea78e5e54090c66" region="cpu1" offset="0"/>
+		<rom name="ol2_v103a10.u7" size="8388608" crc="21c1fae8" sha1="36eeb7a5e8dc8ee7c834f3ff1173c28cf6c2f1a3" region="user1" offset="0"/>
+		<rom name="ig-a_text.u4" merge="ig-a_text.u4" size="2097152" crc="fa444c32" sha1="31e5e3efa92d52bf9ab97a0ece51e3b77f52ce8a" region="gfx1" offset="0"/>
+		<rom name="ig-a_bgl.u35" merge="ig-a_bgl.u35" size="8388608" crc="083a8315" sha1="0dba25e132fbb12faa59ced648c27b881dc73478" region="gfx2" offset="0"/>
+		<rom name="ig-a_bgh.u36" merge="ig-a_bgh.u36" size="8388608" crc="e197221d" sha1="5574b1e3da4b202db725be906dd868edc2fd4634" region="gfx2" offset="2"/>
+		<rom name="ig-a_bml.u12" merge="ig-a_bml.u12" size="16777216" crc="113a331c" sha1="ee6b31bb2b052cc8799573de0d2f0a83f0ab4f6a" region="gfx3" offset="0"/>
+		<rom name="ig-a_bmh.u16" merge="ig-a_bmh.u16" size="16777216" crc="fbf411c8" sha1="5089b5cc9bbf6496ef1367c6255e63e9ab895117" region="gfx3" offset="2"/>
+		<rom name="ig-a_cgl.u18" merge="ig-a_cgl.u18" size="33554432" crc="43501fa6" sha1="58ccce6d393964b771fec3f5c583e3ede57482a3" region="gfx4" offset="0"/>
+		<rom name="ig-a_cgh.u26" merge="ig-a_cgh.u26" size="33554432" crc="7051d020" sha1="3d9b24c6fda4c9699bb9f00742e0888059b623e1" region="gfx4" offset="2"/>
+		<rom name="ig-a_sp.u2" merge="ig-a_sp.u2" size="16777216" crc="8250688c" sha1="d2488477afc528aeee96826065deba2bce4f0a7d" region="sound1" offset="0"/>
+		<rom name="xyj2_nvram" merge="xyj2_nvram" size="65536" crc="ccccc71c" sha1="585b5ccbf89dd28d8532da785d7c8af12f31c6d6" region="user2" offset="0"/>
+		<chip type="cpu" name="ARM946E-S" clock="100000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="448" height="224" aspectx="4" aspecty="3" refresh="59.080002"/>
+		<sound channels="2"/>
+		<input players="4" control="joy8way" buttons="4" coins="4"/>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Music">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Voice">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Free">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Stop">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Debug">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="IC Cards">
+			<dipvalue name="Not inserted" default="yes"/>
+			<dipvalue name="Inserted"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="6656"/>
+	</game>
+	<game name="orleg2_101jp" sourcefile="pgm2.c" cloneof="orleg2" romof="orleg2">
+		<description>Saiyuu Shakuyakuden 2 (V101, Japan)</description>
+		<year>2007</year>
+		<manufacturer>IGS (Alta license)</manufacturer>
+		<rom name="ol2_a10.igs036" size="16384" crc="69375284" sha1="a120c6a3d8d7898cc3ca508abea78e5e54090c66" region="cpu1" offset="0"/>
+		<rom name="ol2_v101a10.u7" size="8388608" crc="45805b53" sha1="f2a8399c821b75fadc53e914f6f318707e70787c" region="user1" offset="0"/>
+		<rom name="ig-a_text.u4" merge="ig-a_text.u4" size="2097152" crc="fa444c32" sha1="31e5e3efa92d52bf9ab97a0ece51e3b77f52ce8a" region="gfx1" offset="0"/>
+		<rom name="ig-a_bgl.u35" merge="ig-a_bgl.u35" size="8388608" crc="083a8315" sha1="0dba25e132fbb12faa59ced648c27b881dc73478" region="gfx2" offset="0"/>
+		<rom name="ig-a_bgh.u36" merge="ig-a_bgh.u36" size="8388608" crc="e197221d" sha1="5574b1e3da4b202db725be906dd868edc2fd4634" region="gfx2" offset="2"/>
+		<rom name="ig-a_bml.u12" merge="ig-a_bml.u12" size="16777216" crc="113a331c" sha1="ee6b31bb2b052cc8799573de0d2f0a83f0ab4f6a" region="gfx3" offset="0"/>
+		<rom name="ig-a_bmh.u16" merge="ig-a_bmh.u16" size="16777216" crc="fbf411c8" sha1="5089b5cc9bbf6496ef1367c6255e63e9ab895117" region="gfx3" offset="2"/>
+		<rom name="ig-a_cgl.u18" merge="ig-a_cgl.u18" size="33554432" crc="43501fa6" sha1="58ccce6d393964b771fec3f5c583e3ede57482a3" region="gfx4" offset="0"/>
+		<rom name="ig-a_cgh.u26" merge="ig-a_cgh.u26" size="33554432" crc="7051d020" sha1="3d9b24c6fda4c9699bb9f00742e0888059b623e1" region="gfx4" offset="2"/>
+		<rom name="ig-a_sp.u2" merge="ig-a_sp.u2" size="16777216" crc="8250688c" sha1="d2488477afc528aeee96826065deba2bce4f0a7d" region="sound1" offset="0"/>
+		<rom name="xyj2_nvram" merge="xyj2_nvram" size="65536" crc="ccccc71c" sha1="585b5ccbf89dd28d8532da785d7c8af12f31c6d6" region="user2" offset="0"/>
+		<chip type="cpu" name="ARM946E-S" clock="100000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="448" height="224" aspectx="4" aspecty="3" refresh="59.080002"/>
+		<sound channels="2"/>
+		<input players="4" control="joy8way" buttons="4" coins="4"/>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Music">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Voice">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Free">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Stop">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Debug">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="IC Cards">
+			<dipvalue name="Not inserted" default="yes"/>
+			<dipvalue name="Inserted"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="6656"/>
+	</game>
+	<game name="kov2nl" sourcefile="pgm2.c">
+		<description>Knights of Valour 2 New Legend / Sanguo Zhan Ji 2 Guang Sao Yu Jun (V302, Oversea)</description>
+		<year>2008</year>
+		<manufacturer>IGS</manufacturer>
+		<rom name="kov2nl_igs036_oversea.rom" size="16384" crc="25ec60cd" sha1="7dd12d2bc642bfa79520676fe5de458ce7d08ef6" region="cpu1" offset="0"/>
+		<rom name="blank_kov2nl_overseas_card.pg2" size="264" crc="1155f01f" sha1="60f7bed1461b362a3da687503cd72ed2d5e96f30" region="user3" offset="0"/>
+		<rom name="kov2nl_v302fa.u7" size="8388608" crc="b19cf540" sha1="25da5804bbfd7ef2cdf5cc5aabaa803d18b98929" region="user1" offset="0"/>
+		<rom name="ig-a3_text.u4" size="2097152" crc="214530ff" sha1="4231a02054b0345392a077042b95779fd45d6c22" region="gfx1" offset="0"/>
+		<rom name="ig-a3_bgl.u35" size="8388608" crc="2d46b1f6" sha1="ea8c805eda6292e86a642e9633d8fee7054d10b1" region="gfx2" offset="0"/>
+		<rom name="ig-a3_bgh.u36" size="8388608" crc="df710c36" sha1="f826c3f496c4f17b46d18af1d8e02cac7b7027ac" region="gfx2" offset="2"/>
+		<rom name="ig-a3_bml.u12" size="16777216" crc="0bf63836" sha1="b8e4f1951f8074b475b795bd7840c5a375b6f5ef" region="gfx3" offset="0"/>
+		<rom name="ig-a3_bmh.u16" size="16777216" crc="4a378542" sha1="5d06a8a8796285a786ebb690c34610f923ef5570" region="gfx3" offset="2"/>
+		<rom name="ig-a3_cgl.u18" size="33554432" crc="8d923e1f" sha1="14371cf385dd8857017d3111cd4710f4291b1ae2" region="gfx4" offset="0"/>
+		<rom name="ig-a3_cgh.u26" size="33554432" crc="5b6fbf3f" sha1="d1f52e230b91ee6cde939d7c2b74da7fd6527e73" region="gfx4" offset="2"/>
+		<rom name="ig-a3_sp.u37" size="33554432" crc="45cdf422" sha1="8005d284bcee73cff37a147fcd1c3e9f039a7203" region="sound1" offset="0"/>
+		<rom name="gsyx_nvram" size="65536" crc="22400c16" sha1="f775a16299c30f2ce23d683161b910e06eff37c1" region="user2" offset="0"/>
+		<chip type="cpu" name="ARM946E-S" clock="100000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="448" height="224" aspectx="4" aspecty="3" refresh="59.080002"/>
+		<sound channels="2"/>
+		<input players="4" control="joy8way" buttons="4" coins="4"/>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Music">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Voice">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Free">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Stop">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Debug">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="IC Cards">
+			<dipvalue name="Not inserted" default="yes"/>
+			<dipvalue name="Inserted"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="6656"/>
+	</game>
+	<game name="kov2nl_301" sourcefile="pgm2.c" cloneof="kov2nl" romof="kov2nl">
+		<description>Knights of Valour 2 New Legend / Sanguo Zhan Ji 2 Guang Sao Yu Jun (V301, Oversea)</description>
+		<year>2008</year>
+		<manufacturer>IGS</manufacturer>
+		<rom name="kov2nl_igs036_oversea.rom" merge="kov2nl_igs036_oversea.rom" size="16384" crc="25ec60cd" sha1="7dd12d2bc642bfa79520676fe5de458ce7d08ef6" region="cpu1" offset="0"/>
+		<rom name="blank_kov2nl_overseas_card.pg2" merge="blank_kov2nl_overseas_card.pg2" size="264" crc="1155f01f" sha1="60f7bed1461b362a3da687503cd72ed2d5e96f30" region="user3" offset="0"/>
+		<rom name="kov2nl_v301fa.u7" size="8388608" crc="c4595c2c" sha1="09e379556ef76f81a63664f46d3f1415b315f384" region="user1" offset="0"/>
+		<rom name="ig-a3_text.u4" merge="ig-a3_text.u4" size="2097152" crc="214530ff" sha1="4231a02054b0345392a077042b95779fd45d6c22" region="gfx1" offset="0"/>
+		<rom name="ig-a3_bgl.u35" merge="ig-a3_bgl.u35" size="8388608" crc="2d46b1f6" sha1="ea8c805eda6292e86a642e9633d8fee7054d10b1" region="gfx2" offset="0"/>
+		<rom name="ig-a3_bgh.u36" merge="ig-a3_bgh.u36" size="8388608" crc="df710c36" sha1="f826c3f496c4f17b46d18af1d8e02cac7b7027ac" region="gfx2" offset="2"/>
+		<rom name="ig-a3_bml.u12" merge="ig-a3_bml.u12" size="16777216" crc="0bf63836" sha1="b8e4f1951f8074b475b795bd7840c5a375b6f5ef" region="gfx3" offset="0"/>
+		<rom name="ig-a3_bmh.u16" merge="ig-a3_bmh.u16" size="16777216" crc="4a378542" sha1="5d06a8a8796285a786ebb690c34610f923ef5570" region="gfx3" offset="2"/>
+		<rom name="ig-a3_cgl.u18" merge="ig-a3_cgl.u18" size="33554432" crc="8d923e1f" sha1="14371cf385dd8857017d3111cd4710f4291b1ae2" region="gfx4" offset="0"/>
+		<rom name="ig-a3_cgh.u26" merge="ig-a3_cgh.u26" size="33554432" crc="5b6fbf3f" sha1="d1f52e230b91ee6cde939d7c2b74da7fd6527e73" region="gfx4" offset="2"/>
+		<rom name="ig-a3_sp.u37" merge="ig-a3_sp.u37" size="33554432" crc="45cdf422" sha1="8005d284bcee73cff37a147fcd1c3e9f039a7203" region="sound1" offset="0"/>
+		<rom name="gsyx_nvram" merge="gsyx_nvram" size="65536" crc="22400c16" sha1="f775a16299c30f2ce23d683161b910e06eff37c1" region="user2" offset="0"/>
+		<chip type="cpu" name="ARM946E-S" clock="100000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="448" height="224" aspectx="4" aspecty="3" refresh="59.080002"/>
+		<sound channels="2"/>
+		<input players="4" control="joy8way" buttons="4" coins="4"/>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Music">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Voice">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Free">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Stop">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Debug">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="IC Cards">
+			<dipvalue name="Not inserted" default="yes"/>
+			<dipvalue name="Inserted"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="6656"/>
+	</game>
+	<game name="kov2nl_300" sourcefile="pgm2.c" cloneof="kov2nl" romof="kov2nl">
+		<description>Knights of Valour 2 New Legend / Sanguo Zhan Ji 2 Guang Sao Yu Jun (V300, Oversea)</description>
+		<year>2008</year>
+		<manufacturer>IGS</manufacturer>
+		<rom name="kov2nl_igs036_oversea.rom" merge="kov2nl_igs036_oversea.rom" size="16384" crc="25ec60cd" sha1="7dd12d2bc642bfa79520676fe5de458ce7d08ef6" region="cpu1" offset="0"/>
+		<rom name="blank_kov2nl_overseas_card.pg2" merge="blank_kov2nl_overseas_card.pg2" size="264" crc="1155f01f" sha1="60f7bed1461b362a3da687503cd72ed2d5e96f30" region="user3" offset="0"/>
+		<rom name="kov2nl_v300fa.u7" size="8388608" crc="08da7552" sha1="303b97d7694405474c8133a259303ccb49db48b1" region="user1" offset="0"/>
+		<rom name="ig-a3_text.u4" merge="ig-a3_text.u4" size="2097152" crc="214530ff" sha1="4231a02054b0345392a077042b95779fd45d6c22" region="gfx1" offset="0"/>
+		<rom name="ig-a3_bgl.u35" merge="ig-a3_bgl.u35" size="8388608" crc="2d46b1f6" sha1="ea8c805eda6292e86a642e9633d8fee7054d10b1" region="gfx2" offset="0"/>
+		<rom name="ig-a3_bgh.u36" merge="ig-a3_bgh.u36" size="8388608" crc="df710c36" sha1="f826c3f496c4f17b46d18af1d8e02cac7b7027ac" region="gfx2" offset="2"/>
+		<rom name="ig-a3_bml.u12" merge="ig-a3_bml.u12" size="16777216" crc="0bf63836" sha1="b8e4f1951f8074b475b795bd7840c5a375b6f5ef" region="gfx3" offset="0"/>
+		<rom name="ig-a3_bmh.u16" merge="ig-a3_bmh.u16" size="16777216" crc="4a378542" sha1="5d06a8a8796285a786ebb690c34610f923ef5570" region="gfx3" offset="2"/>
+		<rom name="ig-a3_cgl.u18" merge="ig-a3_cgl.u18" size="33554432" crc="8d923e1f" sha1="14371cf385dd8857017d3111cd4710f4291b1ae2" region="gfx4" offset="0"/>
+		<rom name="ig-a3_cgh.u26" merge="ig-a3_cgh.u26" size="33554432" crc="5b6fbf3f" sha1="d1f52e230b91ee6cde939d7c2b74da7fd6527e73" region="gfx4" offset="2"/>
+		<rom name="ig-a3_sp.u37" merge="ig-a3_sp.u37" size="33554432" crc="45cdf422" sha1="8005d284bcee73cff37a147fcd1c3e9f039a7203" region="sound1" offset="0"/>
+		<rom name="gsyx_nvram" merge="gsyx_nvram" size="65536" crc="22400c16" sha1="f775a16299c30f2ce23d683161b910e06eff37c1" region="user2" offset="0"/>
+		<chip type="cpu" name="ARM946E-S" clock="100000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="448" height="224" aspectx="4" aspecty="3" refresh="59.080002"/>
+		<sound channels="2"/>
+		<input players="4" control="joy8way" buttons="4" coins="4"/>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Music">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Voice">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Free">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Stop">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Debug">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="IC Cards">
+			<dipvalue name="Not inserted" default="yes"/>
+			<dipvalue name="Inserted"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="6656"/>
+	</game>
+	<game name="kov2nl_302cn" sourcefile="pgm2.c" cloneof="kov2nl" romof="kov2nl">
+		<description>Sanguo Zhan Ji 2 Gaishi Yingxiong (V302, China)</description>
+		<year>2008</year>
+		<manufacturer>IGS (Huatong license)</manufacturer>
+		<rom name="gsyx_igs036_china.rom" size="16384" crc="e09fe4ce" sha1="c0cac64ef8727cbe79d503ec4df66ddb6f2c925e" region="cpu1" offset="0"/>
+		<rom name="blank_gsyx_china.pg2" size="264" crc="02842ae8" sha1="a6cda633b09a706039a79b73db2c258094826f85" region="user3" offset="0"/>
+		<rom name="gsyx_v302cn.u7" merge="kov2nl_v302fa.u7" size="8388608" crc="b19cf540" sha1="25da5804bbfd7ef2cdf5cc5aabaa803d18b98929" region="user1" offset="0"/>
+		<rom name="ig-a3_text.u4" merge="ig-a3_text.u4" size="2097152" crc="214530ff" sha1="4231a02054b0345392a077042b95779fd45d6c22" region="gfx1" offset="0"/>
+		<rom name="ig-a3_bgl.u35" merge="ig-a3_bgl.u35" size="8388608" crc="2d46b1f6" sha1="ea8c805eda6292e86a642e9633d8fee7054d10b1" region="gfx2" offset="0"/>
+		<rom name="ig-a3_bgh.u36" merge="ig-a3_bgh.u36" size="8388608" crc="df710c36" sha1="f826c3f496c4f17b46d18af1d8e02cac7b7027ac" region="gfx2" offset="2"/>
+		<rom name="ig-a3_bml.u12" merge="ig-a3_bml.u12" size="16777216" crc="0bf63836" sha1="b8e4f1951f8074b475b795bd7840c5a375b6f5ef" region="gfx3" offset="0"/>
+		<rom name="ig-a3_bmh.u16" merge="ig-a3_bmh.u16" size="16777216" crc="4a378542" sha1="5d06a8a8796285a786ebb690c34610f923ef5570" region="gfx3" offset="2"/>
+		<rom name="ig-a3_cgl.u18" merge="ig-a3_cgl.u18" size="33554432" crc="8d923e1f" sha1="14371cf385dd8857017d3111cd4710f4291b1ae2" region="gfx4" offset="0"/>
+		<rom name="ig-a3_cgh.u26" merge="ig-a3_cgh.u26" size="33554432" crc="5b6fbf3f" sha1="d1f52e230b91ee6cde939d7c2b74da7fd6527e73" region="gfx4" offset="2"/>
+		<rom name="ig-a3_sp.u37" merge="ig-a3_sp.u37" size="33554432" crc="45cdf422" sha1="8005d284bcee73cff37a147fcd1c3e9f039a7203" region="sound1" offset="0"/>
+		<rom name="gsyx_nvram" merge="gsyx_nvram" size="65536" crc="22400c16" sha1="f775a16299c30f2ce23d683161b910e06eff37c1" region="user2" offset="0"/>
+		<chip type="cpu" name="ARM946E-S" clock="100000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="448" height="224" aspectx="4" aspecty="3" refresh="59.080002"/>
+		<sound channels="2"/>
+		<input players="4" control="joy8way" buttons="4" coins="4"/>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Music">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Voice">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Free">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Stop">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Debug">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="IC Cards">
+			<dipvalue name="Not inserted" default="yes"/>
+			<dipvalue name="Inserted"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="6656"/>
+	</game>
+	<game name="kov2nl_301cn" sourcefile="pgm2.c" cloneof="kov2nl" romof="kov2nl">
+		<description>Sanguo Zhan Ji 2 Gaishi Yingxiong (V301, China)</description>
+		<year>2008</year>
+		<manufacturer>IGS (Huatong license)</manufacturer>
+		<rom name="gsyx_igs036_china.rom" size="16384" crc="e09fe4ce" sha1="c0cac64ef8727cbe79d503ec4df66ddb6f2c925e" region="cpu1" offset="0"/>
+		<rom name="blank_gsyx_china.pg2" size="264" crc="02842ae8" sha1="a6cda633b09a706039a79b73db2c258094826f85" region="user3" offset="0"/>
+		<rom name="gsyx_v301cn.u7" size="8388608" crc="c4595c2c" sha1="09e379556ef76f81a63664f46d3f1415b315f384" region="user1" offset="0"/>
+		<rom name="ig-a3_text.u4" merge="ig-a3_text.u4" size="2097152" crc="214530ff" sha1="4231a02054b0345392a077042b95779fd45d6c22" region="gfx1" offset="0"/>
+		<rom name="ig-a3_bgl.u35" merge="ig-a3_bgl.u35" size="8388608" crc="2d46b1f6" sha1="ea8c805eda6292e86a642e9633d8fee7054d10b1" region="gfx2" offset="0"/>
+		<rom name="ig-a3_bgh.u36" merge="ig-a3_bgh.u36" size="8388608" crc="df710c36" sha1="f826c3f496c4f17b46d18af1d8e02cac7b7027ac" region="gfx2" offset="2"/>
+		<rom name="ig-a3_bml.u12" merge="ig-a3_bml.u12" size="16777216" crc="0bf63836" sha1="b8e4f1951f8074b475b795bd7840c5a375b6f5ef" region="gfx3" offset="0"/>
+		<rom name="ig-a3_bmh.u16" merge="ig-a3_bmh.u16" size="16777216" crc="4a378542" sha1="5d06a8a8796285a786ebb690c34610f923ef5570" region="gfx3" offset="2"/>
+		<rom name="ig-a3_cgl.u18" merge="ig-a3_cgl.u18" size="33554432" crc="8d923e1f" sha1="14371cf385dd8857017d3111cd4710f4291b1ae2" region="gfx4" offset="0"/>
+		<rom name="ig-a3_cgh.u26" merge="ig-a3_cgh.u26" size="33554432" crc="5b6fbf3f" sha1="d1f52e230b91ee6cde939d7c2b74da7fd6527e73" region="gfx4" offset="2"/>
+		<rom name="ig-a3_sp.u37" merge="ig-a3_sp.u37" size="33554432" crc="45cdf422" sha1="8005d284bcee73cff37a147fcd1c3e9f039a7203" region="sound1" offset="0"/>
+		<rom name="gsyx_nvram" merge="gsyx_nvram" size="65536" crc="22400c16" sha1="f775a16299c30f2ce23d683161b910e06eff37c1" region="user2" offset="0"/>
+		<chip type="cpu" name="ARM946E-S" clock="100000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="448" height="224" aspectx="4" aspecty="3" refresh="59.080002"/>
+		<sound channels="2"/>
+		<input players="4" control="joy8way" buttons="4" coins="4"/>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Music">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Voice">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Free">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Stop">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Debug">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="IC Cards">
+			<dipvalue name="Not inserted" default="yes"/>
+			<dipvalue name="Inserted"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="6656"/>
+	</game>
+	<game name="kov2nl_300cn" sourcefile="pgm2.c" cloneof="kov2nl" romof="kov2nl">
+		<description>Sanguo Zhan Ji 2 Gaishi Yingxiong (V300, China)</description>
+		<year>2008</year>
+		<manufacturer>IGS (Huatong license)</manufacturer>
+		<rom name="gsyx_igs036_china.rom" size="16384" crc="e09fe4ce" sha1="c0cac64ef8727cbe79d503ec4df66ddb6f2c925e" region="cpu1" offset="0"/>
+		<rom name="blank_gsyx_china.pg2" size="264" crc="02842ae8" sha1="a6cda633b09a706039a79b73db2c258094826f85" region="user3" offset="0"/>
+		<rom name="gsyx_v300cn.u7" size="8388608" crc="08da7552" sha1="303b97d7694405474c8133a259303ccb49db48b1" region="user1" offset="0"/>
+		<rom name="ig-a3_text.u4" merge="ig-a3_text.u4" size="2097152" crc="214530ff" sha1="4231a02054b0345392a077042b95779fd45d6c22" region="gfx1" offset="0"/>
+		<rom name="ig-a3_bgl.u35" merge="ig-a3_bgl.u35" size="8388608" crc="2d46b1f6" sha1="ea8c805eda6292e86a642e9633d8fee7054d10b1" region="gfx2" offset="0"/>
+		<rom name="ig-a3_bgh.u36" merge="ig-a3_bgh.u36" size="8388608" crc="df710c36" sha1="f826c3f496c4f17b46d18af1d8e02cac7b7027ac" region="gfx2" offset="2"/>
+		<rom name="ig-a3_bml.u12" merge="ig-a3_bml.u12" size="16777216" crc="0bf63836" sha1="b8e4f1951f8074b475b795bd7840c5a375b6f5ef" region="gfx3" offset="0"/>
+		<rom name="ig-a3_bmh.u16" merge="ig-a3_bmh.u16" size="16777216" crc="4a378542" sha1="5d06a8a8796285a786ebb690c34610f923ef5570" region="gfx3" offset="2"/>
+		<rom name="ig-a3_cgl.u18" merge="ig-a3_cgl.u18" size="33554432" crc="8d923e1f" sha1="14371cf385dd8857017d3111cd4710f4291b1ae2" region="gfx4" offset="0"/>
+		<rom name="ig-a3_cgh.u26" merge="ig-a3_cgh.u26" size="33554432" crc="5b6fbf3f" sha1="d1f52e230b91ee6cde939d7c2b74da7fd6527e73" region="gfx4" offset="2"/>
+		<rom name="ig-a3_sp.u37" merge="ig-a3_sp.u37" size="33554432" crc="45cdf422" sha1="8005d284bcee73cff37a147fcd1c3e9f039a7203" region="sound1" offset="0"/>
+		<rom name="gsyx_nvram" merge="gsyx_nvram" size="65536" crc="22400c16" sha1="f775a16299c30f2ce23d683161b910e06eff37c1" region="user2" offset="0"/>
+		<chip type="cpu" name="ARM946E-S" clock="100000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="448" height="224" aspectx="4" aspecty="3" refresh="59.080002"/>
+		<sound channels="2"/>
+		<input players="4" control="joy8way" buttons="4" coins="4"/>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Music">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Voice">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Free">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Stop">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Debug">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="IC Cards">
+			<dipvalue name="Not inserted" default="yes"/>
+			<dipvalue name="Inserted"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="6656"/>
+	</game>
+	<game name="ddpdojt" sourcefile="pgm2.c">
+		<description>DoDonPachi Dai-Ou-Jou Tamashii (V201, China)</description>
+		<year>2010</year>
+		<manufacturer>IGS / Cave (Tong Li Animation license)</manufacturer>
+		<rom name="ddpdoj_igs036_china.rom" size="16384" crc="5db91464" sha1="723d8086285805bd815e62120dfa9a4269bcd932" region="cpu1" offset="0"/>
+		<rom name="ddpdoj_v201cn.u4" size="2097152" crc="89e4b760" sha1="9fad1309da31d12a413731b416a8bbfdb304ed9e" region="user1" offset="0"/>
+		<rom name="ddpdoj_text.u1" size="2097152" crc="f18141d1" sha1="a16e0a76bc926a158bb92dfd35aca749c569ef50" region="gfx1" offset="0"/>
+		<rom name="ddpdoj_bgl.u23" size="16777216" crc="ff65fdab" sha1="abdd5ca43599a2daa722547a999119123dd9bb28" region="gfx2" offset="0"/>
+		<rom name="ddpdoj_bgh.u24" size="16777216" crc="bb84d2a6" sha1="a576a729831b5946287fa8f0d923016f43a9bedb" region="gfx2" offset="2"/>
+		<rom name="ddpdoj_mapl0.u13" size="8388608" crc="bcfbb0fc" sha1="9ec478eba9905913cf997bd9b46c70c1ad383630" region="gfx3" offset="0"/>
+		<rom name="ddpdoj_maph0.u15" size="8388608" crc="0cc75d4e" sha1="6d1b5ef0fdebf1e84fa199b939ffa07b810b12c9" region="gfx3" offset="2"/>
+		<rom name="ddpdoj_spa0.u9" size="16777216" crc="1232c1b4" sha1="ecc1c549ae19d2f052a85fe4a993608aedf49a25" region="gfx4" offset="0"/>
+		<rom name="ddpdoj_spb0.u18" size="16777216" crc="6a9e2cbf" sha1="8e0a4ea90f5ef534820303d62f0873f8ac9f080e" region="gfx4" offset="2"/>
+		<rom name="ddpdoj_wave0.u12" size="16777216" crc="2b71a324" sha1="f69076cc561f40ca564d804bc7bd455066f8d77c" region="sound1" offset="0"/>
+		<rom name="ddpdojt_sram" size="65536" crc="af99e304" sha1="e44fed22b902431298748eca84533f8685926afd" region="user2" offset="0"/>
+		<chip type="cpu" name="ARM946E-S" clock="100000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="vertical" width="224" height="448" aspectx="3" aspecty="4" refresh="59.080002"/>
+		<sound channels="2"/>
+		<input players="4" control="joy8way" buttons="4" coins="4"/>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Music">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Voice">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Free">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Stop">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Debug">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="IC Cards">
+			<dipvalue name="Not inserted" default="yes"/>
+			<dipvalue name="Inserted"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="6656"/>
+	</game>
+	<game name="kov3" sourcefile="pgm2.c">
+		<description>Knights of Valour 3 / Sanguo Zhan Ji 3 (V104, China, Hong Kong, Taiwan)</description>
+		<year>2011</year>
+		<manufacturer>IGS (Huatong license)</manufacturer>
+		<rom name="kov3_igs036_china.rom" size="16384" crc="c7d33764" sha1="5cd48f876e637d60391d39ac6e40bf243300cc75" region="cpu1" offset="0"/>
+		<rom name="blank_kov3_china_card.pg2" size="264" crc="bd5a968f" sha1="b9045eb70e02afda7810431c592208053d863980" region="user3" offset="0"/>
+		<rom name="kov3_v104cn_raw.bin" size="8388608" crc="1b5cbd24" sha1="6471d4842a08f404420dea2bd1c8b88798c80fd5" region="user1" offset="0"/>
+		<rom name="kov3_text.u1" size="2097152" crc="198b52d6" sha1="e4502abe7ba01053d16c02114f0c88a3f52f6f40" region="gfx1" offset="0"/>
+		<rom name="kov3_bgl.u6" size="16777216" crc="49a4c5bc" sha1="26b7da91067bda196252520e9b4893361c2fc675" region="gfx2" offset="0"/>
+		<rom name="kov3_bgh.u7" size="16777216" crc="adc1aff1" sha1="b10490f0dbef9905cdb064168c529f0b5a2b28b8" region="gfx2" offset="2"/>
+		<rom name="kov3_mapl0.u15" size="33554432" crc="9e569bf7" sha1="03d26e000e9d8e744546be9649628d2130f2ec4c" region="gfx3" offset="0"/>
+		<rom name="kov3_maph0.u16" size="33554432" crc="6f200ad8" sha1="cd12c136d4f5d424bd7daeeacd5c4127beb3d565" region="gfx3" offset="2"/>
+		<rom name="kov3_spa0.u17" size="67108864" crc="3a1e58a9" sha1="6ba251407c69ee62f7ea0baae91bc133acc70c6f" region="gfx4" offset="0"/>
+		<rom name="kov3_spb0.u10" size="67108864" crc="90396065" sha1="01bf9f69d77a792d5b39afbba70fbfa098e194f1" region="gfx4" offset="2"/>
+		<rom name="kov3_wave0.u13" size="67108864" crc="aa639152" sha1="2314c6bd05524525a31a2a4668a36a938b924ba4" region="sound1" offset="0"/>
+		<rom name="kov3_sram" size="65536" crc="d9608102" sha1="dec5631642393f4ec76912c81fd60249bb45aa13" region="user2" offset="0"/>
+		<chip type="cpu" name="ARM946E-S" clock="100000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="512" height="240" aspectx="4" aspecty="3" refresh="59.080002"/>
+		<sound channels="2"/>
+		<input players="4" control="joy8way" buttons="4" coins="4"/>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Music">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Voice">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Free">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Stop">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Debug">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="IC Cards">
+			<dipvalue name="Not inserted" default="yes"/>
+			<dipvalue name="Inserted"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="6656"/>
+	</game>
+	<game name="kov3_102" sourcefile="pgm2.c" cloneof="kov3" romof="kov3">
+		<description>Knights of Valour 3 / Sanguo Zhan Ji 3 (V102, China, Hong Kong, Taiwan)</description>
+		<year>2011</year>
+		<manufacturer>IGS (Huatong license)</manufacturer>
+		<rom name="kov3_igs036_china.rom" merge="kov3_igs036_china.rom" size="16384" crc="c7d33764" sha1="5cd48f876e637d60391d39ac6e40bf243300cc75" region="cpu1" offset="0"/>
+		<rom name="blank_kov3_china_card.pg2" merge="blank_kov3_china_card.pg2" size="264" crc="bd5a968f" sha1="b9045eb70e02afda7810431c592208053d863980" region="user3" offset="0"/>
+		<rom name="kov3_v102cn_raw.bin" size="8388608" crc="61d0dabd" sha1="959b22ef4e342ca39c2386549ac7274f9d580ab8" region="user1" offset="0"/>
+		<rom name="kov3_text.u1" merge="kov3_text.u1" size="2097152" crc="198b52d6" sha1="e4502abe7ba01053d16c02114f0c88a3f52f6f40" region="gfx1" offset="0"/>
+		<rom name="kov3_bgl.u6" merge="kov3_bgl.u6" size="16777216" crc="49a4c5bc" sha1="26b7da91067bda196252520e9b4893361c2fc675" region="gfx2" offset="0"/>
+		<rom name="kov3_bgh.u7" merge="kov3_bgh.u7" size="16777216" crc="adc1aff1" sha1="b10490f0dbef9905cdb064168c529f0b5a2b28b8" region="gfx2" offset="2"/>
+		<rom name="kov3_mapl0.u15" merge="kov3_mapl0.u15" size="33554432" crc="9e569bf7" sha1="03d26e000e9d8e744546be9649628d2130f2ec4c" region="gfx3" offset="0"/>
+		<rom name="kov3_maph0.u16" merge="kov3_maph0.u16" size="33554432" crc="6f200ad8" sha1="cd12c136d4f5d424bd7daeeacd5c4127beb3d565" region="gfx3" offset="2"/>
+		<rom name="kov3_spa0.u17" merge="kov3_spa0.u17" size="67108864" crc="3a1e58a9" sha1="6ba251407c69ee62f7ea0baae91bc133acc70c6f" region="gfx4" offset="0"/>
+		<rom name="kov3_spb0.u10" merge="kov3_spb0.u10" size="67108864" crc="90396065" sha1="01bf9f69d77a792d5b39afbba70fbfa098e194f1" region="gfx4" offset="2"/>
+		<rom name="kov3_wave0.u13" merge="kov3_wave0.u13" size="67108864" crc="aa639152" sha1="2314c6bd05524525a31a2a4668a36a938b924ba4" region="sound1" offset="0"/>
+		<rom name="kov3_sram" merge="kov3_sram" size="65536" crc="d9608102" sha1="dec5631642393f4ec76912c81fd60249bb45aa13" region="user2" offset="0"/>
+		<chip type="cpu" name="ARM946E-S" clock="100000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="512" height="240" aspectx="4" aspecty="3" refresh="59.080002"/>
+		<sound channels="2"/>
+		<input players="4" control="joy8way" buttons="4" coins="4"/>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Music">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Voice">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Free">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Stop">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Debug">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="IC Cards">
+			<dipvalue name="Not inserted" default="yes"/>
+			<dipvalue name="Inserted"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="6656"/>
+	</game>
+	<game name="kov3_101" sourcefile="pgm2.c" cloneof="kov3" romof="kov3">
+		<description>Knights of Valour 3 / Sanguo Zhan Ji 3 (V101, China, Hong Kong, Taiwan)</description>
+		<year>2011</year>
+		<manufacturer>IGS (Huatong license)</manufacturer>
+		<rom name="kov3_igs036_china.rom" merge="kov3_igs036_china.rom" size="16384" crc="c7d33764" sha1="5cd48f876e637d60391d39ac6e40bf243300cc75" region="cpu1" offset="0"/>
+		<rom name="blank_kov3_china_card.pg2" merge="blank_kov3_china_card.pg2" size="264" crc="bd5a968f" sha1="b9045eb70e02afda7810431c592208053d863980" region="user3" offset="0"/>
+		<rom name="kov3_v101.bin" size="8388608" crc="d6664449" sha1="64d912425f018c3531951019b33e909657724547" region="user1" status="baddump" offset="0"/>
+		<rom name="kov3_text.u1" merge="kov3_text.u1" size="2097152" crc="198b52d6" sha1="e4502abe7ba01053d16c02114f0c88a3f52f6f40" region="gfx1" offset="0"/>
+		<rom name="kov3_bgl.u6" merge="kov3_bgl.u6" size="16777216" crc="49a4c5bc" sha1="26b7da91067bda196252520e9b4893361c2fc675" region="gfx2" offset="0"/>
+		<rom name="kov3_bgh.u7" merge="kov3_bgh.u7" size="16777216" crc="adc1aff1" sha1="b10490f0dbef9905cdb064168c529f0b5a2b28b8" region="gfx2" offset="2"/>
+		<rom name="kov3_mapl0.u15" merge="kov3_mapl0.u15" size="33554432" crc="9e569bf7" sha1="03d26e000e9d8e744546be9649628d2130f2ec4c" region="gfx3" offset="0"/>
+		<rom name="kov3_maph0.u16" merge="kov3_maph0.u16" size="33554432" crc="6f200ad8" sha1="cd12c136d4f5d424bd7daeeacd5c4127beb3d565" region="gfx3" offset="2"/>
+		<rom name="kov3_spa0.u17" merge="kov3_spa0.u17" size="67108864" crc="3a1e58a9" sha1="6ba251407c69ee62f7ea0baae91bc133acc70c6f" region="gfx4" offset="0"/>
+		<rom name="kov3_spb0.u10" merge="kov3_spb0.u10" size="67108864" crc="90396065" sha1="01bf9f69d77a792d5b39afbba70fbfa098e194f1" region="gfx4" offset="2"/>
+		<rom name="kov3_wave0.u13" merge="kov3_wave0.u13" size="67108864" crc="aa639152" sha1="2314c6bd05524525a31a2a4668a36a938b924ba4" region="sound1" offset="0"/>
+		<rom name="kov3_sram" merge="kov3_sram" size="65536" crc="d9608102" sha1="dec5631642393f4ec76912c81fd60249bb45aa13" region="user2" offset="0"/>
+		<chip type="cpu" name="ARM946E-S" clock="100000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="512" height="240" aspectx="4" aspecty="3" refresh="59.080002"/>
+		<sound channels="2"/>
+		<input players="4" control="joy8way" buttons="4" coins="4"/>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Music">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Voice">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Free">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Stop">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Debug">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="IC Cards">
+			<dipvalue name="Not inserted" default="yes"/>
+			<dipvalue name="Inserted"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="6656"/>
+	</game>
+	<game name="kov3_100" sourcefile="pgm2.c" cloneof="kov3" romof="kov3">
+		<description>Knights of Valour 3 / Sanguo Zhan Ji 3 (V100, China, Hong Kong, Taiwan)</description>
+		<year>2011</year>
+		<manufacturer>IGS (Huatong license)</manufacturer>
+		<rom name="kov3_igs036_china.rom" merge="kov3_igs036_china.rom" size="16384" crc="c7d33764" sha1="5cd48f876e637d60391d39ac6e40bf243300cc75" region="cpu1" offset="0"/>
+		<rom name="blank_kov3_china_card.pg2" merge="blank_kov3_china_card.pg2" size="264" crc="bd5a968f" sha1="b9045eb70e02afda7810431c592208053d863980" region="user3" offset="0"/>
+		<rom name="kov3_v100cn_raw.bin" size="8388608" crc="93bca924" sha1="ecaf2c4676eb3d9f5e4fdbd9388be41e51afa0e4" region="user1" offset="0"/>
+		<rom name="kov3_text.u1" merge="kov3_text.u1" size="2097152" crc="198b52d6" sha1="e4502abe7ba01053d16c02114f0c88a3f52f6f40" region="gfx1" offset="0"/>
+		<rom name="kov3_bgl.u6" merge="kov3_bgl.u6" size="16777216" crc="49a4c5bc" sha1="26b7da91067bda196252520e9b4893361c2fc675" region="gfx2" offset="0"/>
+		<rom name="kov3_bgh.u7" merge="kov3_bgh.u7" size="16777216" crc="adc1aff1" sha1="b10490f0dbef9905cdb064168c529f0b5a2b28b8" region="gfx2" offset="2"/>
+		<rom name="kov3_mapl0.u15" merge="kov3_mapl0.u15" size="33554432" crc="9e569bf7" sha1="03d26e000e9d8e744546be9649628d2130f2ec4c" region="gfx3" offset="0"/>
+		<rom name="kov3_maph0.u16" merge="kov3_maph0.u16" size="33554432" crc="6f200ad8" sha1="cd12c136d4f5d424bd7daeeacd5c4127beb3d565" region="gfx3" offset="2"/>
+		<rom name="kov3_spa0.u17" merge="kov3_spa0.u17" size="67108864" crc="3a1e58a9" sha1="6ba251407c69ee62f7ea0baae91bc133acc70c6f" region="gfx4" offset="0"/>
+		<rom name="kov3_spb0.u10" merge="kov3_spb0.u10" size="67108864" crc="90396065" sha1="01bf9f69d77a792d5b39afbba70fbfa098e194f1" region="gfx4" offset="2"/>
+		<rom name="kov3_wave0.u13" merge="kov3_wave0.u13" size="67108864" crc="aa639152" sha1="2314c6bd05524525a31a2a4668a36a938b924ba4" region="sound1" offset="0"/>
+		<rom name="kov3_sram" merge="kov3_sram" size="65536" crc="d9608102" sha1="dec5631642393f4ec76912c81fd60249bb45aa13" region="user2" offset="0"/>
+		<chip type="cpu" name="ARM946E-S" clock="100000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="512" height="240" aspectx="4" aspecty="3" refresh="59.080002"/>
+		<sound channels="2"/>
+		<input players="4" control="joy8way" buttons="4" coins="4"/>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Music">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Voice">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Free">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Stop">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Debug">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="IC Cards">
+			<dipvalue name="Not inserted" default="yes"/>
+			<dipvalue name="Inserted"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="6656"/>
+	</game>
+	<game name="kof98umh" sourcefile="pgm2.c">
+		<description>The King of Fighters '98: Ultimate Match HERO (China, V100, 09-08-23)</description>
+		<year>2009</year>
+		<manufacturer>IGS / SNK Playmore / New Channel</manufacturer>
+		<rom name="kof98umh_internal_rom.bin" size="16384" crc="3ed2e50f" sha1="35310045d375d9dda36c325e35257123a7b5b8c7" region="cpu1" offset="0"/>
+		<rom name="kof98umh_v100cn.u4" size="16777216" crc="2ea91e3b" sha1="5a586bb99cc4f1b02e0db462d5aff721512e0640" region="user1" offset="0"/>
+		<rom name="ig-d3_text.u1" size="2097152" crc="9a0ea82e" sha1="7844fd7e46c3fbb2164060f160da528254fd177e" region="gfx1" offset="0"/>
+		<rom name="ig-d3_mapl0.u13" size="67108864" crc="5571d63e" sha1="dad73797a35738013d82e3b8ca96fa001ec56f69" region="gfx3" offset="0"/>
+		<rom name="ig-d3_maph0.u15" size="67108864" crc="0da7b1b8" sha1="87741242bd827eca3788b490df6dcb65f7a89733" region="gfx3" offset="2"/>
+		<rom name="ig-d3_spa0.u9" size="67108864" crc="cfef8f7d" sha1="54f58d1b9eb7d2e4bbe13fbdfd98f5b14ce2086b" region="gfx4" offset="0"/>
+		<rom name="ig-d3_spb0.u18" size="67108864" crc="f199d5c8" sha1="91f5e8efd1f6a9e5aada51afdf5a8f52bac24185" region="gfx4" offset="2"/>
+		<rom name="ig-d3_spa2.u10" size="67108864" crc="03bfd35c" sha1="814998cd5ee01c9da775b73f7a0ba4216fe4970e" region="gfx4" offset="8000000"/>
+		<rom name="ig-d3_spb2.u20" size="67108864" crc="9aaa840b" sha1="3c6078d53bb5eca5c501540214287dd102102ea1" region="gfx4" offset="8000002"/>
+		<rom name="ig-d3_wave0.u12" size="67108864" crc="edf2332d" sha1="7e01c7e03e515814d7de117c265c3668d32842fa" region="sound1" offset="0"/>
+		<rom name="ig-d3_wave1.u11" size="67108864" crc="62321b20" sha1="a388c8a2489430fbe92fb26b3ef81c66ce97f318" region="sound1" offset="4000000"/>
+		<rom name="kof98umh_sram" size="65536" crc="60460ed9" sha1="55cd8de37cee04ff7ad940fb52f8fb8db042c26e" region="user2" offset="0"/>
+		<chip type="cpu" name="ARM946E-S" clock="100000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="59.185608"/>
+		<sound channels="2"/>
+		<input players="4" control="joy8way" buttons="4" coins="4"/>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Music">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Voice">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Free">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Stop">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Debug">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="IC Cards">
+			<dipvalue name="Not inserted" default="yes"/>
+			<dipvalue name="Inserted"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="6656"/>
+	</game>
 	<game name="ddp2" sourcefile="pgm.c" romof="pgm">
 		<description>DoDonPachi II - Bee Storm (World, ver. 102)</description>
 		<year>2001</year>

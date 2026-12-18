@@ -30,6 +30,12 @@
  the state in one static structure; this file is the cpu interface of
  this version. ARMv4T (ARM7TDMI): no MMU, no coprocessors.
 
+ ARM946E-S (ARMv5TE, as the IGS036 of the PGM2): the same core with the
+ v5 instructions (BLX, interworking loads of the PC; CLZ and the DSP
+ multiplies and saturated additions were already in the core), the system
+ control coprocessor (CP15) and the two tightly coupled memories, as in
+ current MAME (arm946es_cpu_device).
+
  ******************************************************************************/
 
 #include "driver.h"
@@ -86,6 +92,41 @@ INLINE INT64 saturate_qbit_overflow(arm_state *cpustate, INT64 res)
 	return res;
 }
 
+/* ARM946E-S tightly coupled memories: 32KB for the instructions, 16KB for
+   the data, both kept in little endian byte order */
+static UINT8 arm946es_itcm[0x8000];
+static UINT8 arm946es_dtcm[0x4000];
+
+/* the TCM byte at this address, or NULL when the address is outside of them
+   (only called when one of the two memories is enabled) */
+INLINE UINT8 *arm946es_tcm(arm_state *cpustate, UINT32 addr)
+{
+	if (addr >= cpustate->cp15_itcm_base && addr <= cpustate->cp15_itcm_end)
+		return &arm946es_itcm[addr & 0x7fff];
+	if (addr >= cpustate->cp15_dtcm_base && addr <= cpustate->cp15_dtcm_end)
+		return &arm946es_dtcm[addr & 0x3fff];
+	return NULL;
+}
+
+/* ARM946E-S opcode fetch: the instructions are read straight from the
+   memory of the 4KB page of the PC when it is plain memory (ROM, RAM, a
+   bank), without going through the memory system. As in current MAME the
+   fetch does not see the tightly coupled memories. */
+static UINT32 arm946es_fetch_page = 1;	/* not a page address: nothing cached */
+static const UINT8 *arm946es_fetch_base;
+
+INLINE const UINT32 *arm946es_fetch(UINT32 addr)
+{
+	if ((addr & ~0xfff) != arm946es_fetch_page)
+	{
+		arm946es_fetch_page = addr & ~0xfff;
+		arm946es_fetch_base = memory_get_read_ptr(cpu_getactivecpu(), ADDRESS_SPACE_PROGRAM, arm946es_fetch_page);
+	}
+	if (!arm946es_fetch_base)
+		return NULL;
+	return (const UINT32 *)(arm946es_fetch_base + (addr & 0xffc));
+}
+
 /* no MMU on the ARM7TDMI: the core only calls this when one is enabled */
 INLINE UINT32 arm7_tlb_translate(arm_state *cpustate, UINT32 vaddr)
 {
@@ -98,6 +139,9 @@ static void arm7_init(void)
 {
 	arm_state *cpustate = &arm7_state;
 
+	arm7_coproc_rt_r_callback = NULL;
+	arm7_coproc_rt_w_callback = NULL;
+
 	memset(cpustate, 0, sizeof(*cpustate));
 	cpustate->archRev = 4;
 	cpustate->archFlags = eARM_ARCHFLAGS_T;
@@ -107,6 +151,152 @@ static void arm7_init(void)
 static void arm7_reset(void *param)
 {
 	arm7_core_reset(&arm7_state);
+}
+
+/***************************************************************************
+ * ARM946E-S
+ ***************************************************************************/
+
+static void arm946es_refresh_tcm(arm_state *cpustate)
+{
+	/* data TCM: enabled by bit 16 of the control register */
+	if (cpustate->cp15_control & (1 << 16))
+	{
+		cpustate->cp15_dtcm_base = cpustate->cp15_dtcm_reg & ~0xfff;
+		cpustate->cp15_dtcm_end = cpustate->cp15_dtcm_base + (512 << ((cpustate->cp15_dtcm_reg & 0x3f) >> 1));
+	}
+	else
+	{
+		cpustate->cp15_dtcm_base = 0xffffffff;
+		cpustate->cp15_dtcm_end = 0;
+	}
+
+	/* instruction TCM: enabled by bit 18, always at address 0 */
+	if (cpustate->cp15_control & (1 << 18))
+	{
+		cpustate->cp15_itcm_base = 0;
+		cpustate->cp15_itcm_end = 512 << ((cpustate->cp15_itcm_reg & 0x3f) >> 1);
+	}
+	else
+	{
+		cpustate->cp15_itcm_base = 0xffffffff;
+		cpustate->cp15_itcm_end = 0;
+	}
+
+	cpustate->tcmOn = (cpustate->cp15_control & ((1 << 16) | (1 << 18))) ? 1 : 0;
+}
+
+/* MRC: the opcode is in offset */
+static UINT32 arm946es_rt_r_callback(void *unused, UINT32 offset, UINT32 mem_mask)
+{
+	arm_state *cpustate = &arm7_state;
+	UINT8 cReg = (offset & INSN_COPRO_CREG) >> INSN_COPRO_CREG_SHIFT;
+	UINT8 op2 = (offset & INSN_COPRO_OP2) >> INSN_COPRO_OP2_SHIFT;
+	UINT8 op3 = offset & INSN_COPRO_OP3;
+	UINT8 cpnum = (offset & INSN_COPRO_CPNUM) >> INSN_COPRO_CPNUM_SHIFT;
+
+	if (cpnum == 15)
+	{
+		switch (cReg)
+		{
+			case 0:
+				switch (op2)
+				{
+					case 0:	return 0x41059461;	/* chip ID */
+					case 1:	return 0x0f0d2112;	/* cache ID */
+					case 2:	return (6 << 6) | (5 << 18);	/* TCM size */
+				}
+				break;
+
+			case 1:
+				return cpustate->cp15_control;
+
+			case 9:
+				if (op3 == 1)
+					return (op2 == 0) ? cpustate->cp15_dtcm_reg : cpustate->cp15_itcm_reg;
+				break;
+		}
+	}
+	return 0;
+}
+
+/* MCR */
+static void arm946es_rt_w_callback(void *unused, UINT32 offset, UINT32 data, UINT32 mem_mask)
+{
+	arm_state *cpustate = &arm7_state;
+	UINT8 cReg = (offset & INSN_COPRO_CREG) >> INSN_COPRO_CREG_SHIFT;
+	UINT8 op2 = (offset & INSN_COPRO_OP2) >> INSN_COPRO_OP2_SHIFT;
+	UINT8 op3 = offset & INSN_COPRO_OP3;
+	UINT8 cpnum = (offset & INSN_COPRO_CPNUM) >> INSN_COPRO_CPNUM_SHIFT;
+
+	if (cpnum == 15)
+	{
+		switch (cReg)
+		{
+			case 1:	/* control */
+				cpustate->cp15_control = data;
+				arm946es_refresh_tcm(cpustate);
+				break;
+
+			/* 2, 3, 5, 6: protection unit, 7: cache commands: nothing to do */
+
+			case 9:	/* cache lockdown and TCM controls */
+				if (op3 == 1)
+				{
+					if (op2 == 0)
+					{
+						cpustate->cp15_dtcm_reg = data;
+						arm946es_refresh_tcm(cpustate);
+					}
+					else if (op2 == 1)
+					{
+						cpustate->cp15_itcm_reg = data;
+						arm946es_refresh_tcm(cpustate);
+					}
+				}
+				break;
+		}
+	}
+}
+
+static void arm946es_postload(void)
+{
+	arm946es_fetch_page = 1;
+	arm946es_refresh_tcm(&arm7_state);
+}
+
+static void arm946es_init(void)
+{
+	arm_state *cpustate = &arm7_state;
+	int cpunum = cpu_getactivecpu();
+
+	memset(cpustate, 0, sizeof(*cpustate));
+	cpustate->archRev = 5;
+	cpustate->archFlags = eARM_ARCHFLAGS_T | eARM_ARCHFLAGS_E;
+	arm7_core_init(cpustate, "arm946es", cpunum);
+
+	memset(arm946es_itcm, 0, sizeof(arm946es_itcm));
+	memset(arm946es_dtcm, 0, sizeof(arm946es_dtcm));
+	arm7_coproc_rt_r_callback = arm946es_rt_r_callback;
+	arm7_coproc_rt_w_callback = arm946es_rt_w_callback;
+
+	state_save_register_UINT32("arm946es", cpunum, "cp15_control", &cpustate->cp15_control, 1);
+	state_save_register_UINT32("arm946es", cpunum, "cp15_itcm_reg", &cpustate->cp15_itcm_reg, 1);
+	state_save_register_UINT32("arm946es", cpunum, "cp15_dtcm_reg", &cpustate->cp15_dtcm_reg, 1);
+	state_save_register_UINT8("arm946es", cpunum, "ITCM", arm946es_itcm, sizeof(arm946es_itcm));
+	state_save_register_UINT8("arm946es", cpunum, "DTCM", arm946es_dtcm, sizeof(arm946es_dtcm));
+	state_save_register_func_postload(arm946es_postload);
+}
+
+static void arm946es_reset(void *param)
+{
+	arm_state *cpustate = &arm7_state;
+
+	arm7_core_reset(cpustate);
+	arm946es_fetch_page = 1;
+	cpustate->cp15_control = 0x78;
+	cpustate->cp15_itcm_reg = cpustate->cp15_dtcm_reg = 0;
+	arm946es_refresh_tcm(cpustate);
 }
 
 static void arm7_exit(void)
@@ -249,6 +439,23 @@ void arm7_get_info(UINT32 state, union cpuinfo *info)
 		case CPUINFO_STR_CORE_FILE:		strcpy(info->s = cpuintrf_temp_str(), __FILE__); break;
 		case CPUINFO_STR_CORE_CREDITS:	strcpy(info->s = cpuintrf_temp_str(), "Copyright Steve Ellenoff, sellenoff@hotmail.com"); break;
 	
+	}
+}
+#endif
+
+#if (HAS_ARM7)
+/**************************************************************************
+ * ARM946E-S get_info: the ARM7 one, with its own init, reset and name
+ **************************************************************************/
+
+void arm946es_get_info(UINT32 state, union cpuinfo *info)
+{
+	switch (state)
+	{
+		case CPUINFO_PTR_INIT:			info->init = arm946es_init;	break;
+		case CPUINFO_PTR_RESET:			info->reset = arm946es_reset;	break;
+		case CPUINFO_STR_NAME:			strcpy(info->s = cpuintrf_temp_str(), "ARM946E-S"); break;
+		default:						arm7_get_info(state, info);	break;
 	}
 }
 #endif

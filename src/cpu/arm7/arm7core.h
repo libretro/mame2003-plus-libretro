@@ -168,6 +168,12 @@ typedef struct
 	UINT8 archRev;			/* ARM architecture revision (3, 4, and 5 are valid) */
 	UINT8 archFlags;		/* architecture flags */
 
+	/* ARM946E-S: CP15 control and the tightly coupled memories */
+	UINT8 tcmOn;			/* set when the ITCM or the DTCM is enabled */
+	UINT32 cp15_control;
+	UINT32 cp15_itcm_base, cp15_itcm_end, cp15_itcm_reg;
+	UINT32 cp15_dtcm_base, cp15_dtcm_end, cp15_dtcm_reg;
+
 } arm_state;
 
 /****************************************************************************************************

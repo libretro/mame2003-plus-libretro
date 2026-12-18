@@ -129,6 +129,16 @@ char *(*arm7_dasm_cop_do_callback)(arm_state *cpustate, char *pBuf, UINT32 opcod
  ***************************************************************************/
 INLINE void arm7_cpu_write32(arm_state *cpustate, UINT32 addr, UINT32 data)
 {
+    if( cpustate->tcmOn )
+    {
+        UINT8 *tcm = arm946es_tcm( cpustate, addr & ~3 );
+        if( tcm )
+        {
+            tcm[0] = data; tcm[1] = data >> 8; tcm[2] = data >> 16; tcm[3] = data >> 24;
+            return;
+        }
+    }
+
     if( COPRO_CTRL & COPRO_CTRL_MMU_EN )
     {
         addr = arm7_tlb_translate( cpustate, addr );
@@ -144,6 +154,16 @@ INLINE void arm7_cpu_write32(arm_state *cpustate, UINT32 addr, UINT32 data)
 
 INLINE void arm7_cpu_write16(arm_state *cpustate, UINT32 addr, UINT16 data)
 {
+    if( cpustate->tcmOn )
+    {
+        UINT8 *tcm = arm946es_tcm( cpustate, addr & ~1 );
+        if( tcm )
+        {
+            tcm[0] = data; tcm[1] = data >> 8;
+            return;
+        }
+    }
+
     if( COPRO_CTRL & COPRO_CTRL_MMU_EN )
     {
         addr = arm7_tlb_translate( cpustate, addr );
@@ -158,6 +178,16 @@ INLINE void arm7_cpu_write16(arm_state *cpustate, UINT32 addr, UINT16 data)
 
 INLINE void arm7_cpu_write8(arm_state *cpustate, UINT32 addr, UINT8 data)
 {
+    if( cpustate->tcmOn )
+    {
+        UINT8 *tcm = arm946es_tcm( cpustate, addr );
+        if( tcm )
+        {
+            tcm[0] = data;
+            return;
+        }
+    }
+
     if( COPRO_CTRL & COPRO_CTRL_MMU_EN )
     {
         addr = arm7_tlb_translate( cpustate, addr );
@@ -172,6 +202,18 @@ INLINE void arm7_cpu_write8(arm_state *cpustate, UINT32 addr, UINT8 data)
 INLINE UINT32 arm7_cpu_read32(arm_state *cpustate, offs_t addr)
 {
     UINT32 result;
+
+    if( cpustate->tcmOn )
+    {
+        UINT8 *tcm = arm946es_tcm( cpustate, addr & ~3 );
+        if( tcm )
+        {
+            result = tcm[0] | (tcm[1] << 8) | (tcm[2] << 16) | ((UINT32)tcm[3] << 24);
+            if (addr & 3)
+                result = (result >> (8 * (addr & 3))) | (result << (32 - (8 * (addr & 3))));
+            return result;
+        }
+    }
 
     if( COPRO_CTRL & COPRO_CTRL_MMU_EN )
     {
@@ -201,6 +243,13 @@ INLINE UINT16 arm7_cpu_read16(arm_state *cpustate, offs_t addr)
 {
     UINT16 result;
 
+    if( cpustate->tcmOn )
+    {
+        UINT8 *tcm = arm946es_tcm( cpustate, addr & ~1 );
+        if( tcm )
+            return tcm[0] | (tcm[1] << 8);
+    }
+
     if( COPRO_CTRL & COPRO_CTRL_MMU_EN )
     {
         addr = arm7_tlb_translate( cpustate, addr );
@@ -221,6 +270,13 @@ INLINE UINT16 arm7_cpu_read16(arm_state *cpustate, offs_t addr)
 
 INLINE UINT8 arm7_cpu_read8(arm_state *cpustate, offs_t addr)
 {
+    if( cpustate->tcmOn )
+    {
+        UINT8 *tcm = arm946es_tcm( cpustate, addr );
+        if( tcm )
+            return tcm[0];
+    }
+
     if( COPRO_CTRL & COPRO_CTRL_MMU_EN )
     {
         addr = arm7_tlb_translate( cpustate, addr );
@@ -816,8 +872,8 @@ INLINE void HandleBranch(arm_state *cpustate, UINT32 insn)
 {
     UINT32 off = (insn & INSN_BRANCH) << 2;
 
-    /* Save PC into LR if this is a branch with link */
-    if (insn & INSN_BL)
+    /* Save PC into LR if this is a branch with link or a BLX (v5: condition field 1111) */
+    if ((insn & INSN_BL) || ((insn & 0xfe000000) == 0xfa000000))
     {
         SET_REGISTER(cpustate, 14, R15 + 4);
     }
@@ -905,6 +961,12 @@ static void HandleMemSingle(arm_state *cpustate, UINT32 insn)
                 R15 -= 4;
                 /* LDR, PC takes 2S + 2N + 1I (5 total cycles) */
                 ARM7_ICOUNT -= 2;
+                /* v5: loading the PC with bit 0 set enters Thumb state */
+                if ((R15 & 1) && cpustate->archRev >= 5)
+                {
+                    SET_CPSR(GET_CPSR | T_MASK);
+                    R15--;
+                }
             }
             else
             {
@@ -1445,6 +1507,17 @@ static void HandleALU(arm_state *cpustate, UINT32 insn)
 #endif
         }
     }
+
+    /* v5 cores, cycle counts of current MAME: 1 cycle, one more with a
+       register as second operand, two more when the PC is written */
+    if (cpustate->archRev >= 5)
+    {
+        ARM7_ICOUNT += 2;
+        if (!(insn & INSN_I))
+            ARM7_ICOUNT -= 1;
+        if (rdn == eR15)
+            ARM7_ICOUNT -= 2;
+    }
 }
 
 static void HandleMul(arm_state *cpustate, UINT32 insn)
@@ -1610,6 +1683,11 @@ static void HandleMemBlock(arm_state *cpustate, UINT32 insn)
                     SET_CPSR(GET_REGISTER(cpustate, SPSR));
                     SwitchMode(cpustate, GET_MODE);
                 }
+                /* v5: loading the PC with bit 0 set enters Thumb state */
+                else if ((R15 & 1) && cpustate->archRev >= 5) {
+                    SET_CPSR(GET_CPSR | T_MASK);
+                    R15--;
+                }
             }
             /* LDM PC - takes 1 extra cycle */
             ARM7_ICOUNT -= 1;
@@ -1650,6 +1728,11 @@ static void HandleMemBlock(arm_state *cpustate, UINT32 insn)
                 if (insn & INSN_BDT_S) {
                     SET_CPSR(GET_REGISTER(cpustate, SPSR));
                     SwitchMode(cpustate, GET_MODE);
+                }
+                /* v5: loading the PC with bit 0 set enters Thumb state */
+                else if ((R15 & 1) && cpustate->archRev >= 5) {
+                    SET_CPSR(GET_CPSR | T_MASK);
+                    R15--;
                 }
                 /* LDM PC - takes 1 extra cycle */
                 ARM7_ICOUNT -= 1;
@@ -1731,5 +1814,8 @@ static void HandleMemBlock(arm_state *cpustate, UINT32 insn)
 
         /* STM takes (n+1)S+2N+1I cycles (n = # of register transfers) */
         ARM7_ICOUNT -= (result + 1) + 2 + 1;
+        /* v5 cores, as in current MAME: (n-1)S + 2N */
+        if (cpustate->archRev >= 5)
+            ARM7_ICOUNT += 3;
     }
 } /* HandleMemBlock */

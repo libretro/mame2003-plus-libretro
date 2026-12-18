@@ -29,4 +29,7 @@ extern int arm7_ICount;
 
 void arm7_get_info(UINT32 state, union cpuinfo *info);
 
+/* ARM946E-S (ARMv5TE, CP15, tightly coupled memories): the same core */
+void arm946es_get_info(UINT32 state, union cpuinfo *info);
+
 #endif /* ARM7_H */

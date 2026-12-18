@@ -958,6 +958,7 @@ SOURCES_C += \
 	$(CORE_DIR)/drivers/grtwall.c \
 	$(CORE_DIR)/vidhrdw/pgm_vidhrdw.c $(CORE_DIR)/drivers/pgm.c \
 	$(CORE_DIR)/machine/pgmprot_machine.c $(CORE_DIR)/machine/pgmcrypt.c $(CORE_DIR)/machine/pgmy2ks.c \
+	$(CORE_DIR)/drivers/pgm2.c $(CORE_DIR)/machine/igs036crypt.c \
 	$(CORE_DIR)/vidhrdw/hitme_vidhrdw.c $(CORE_DIR)/drivers/hitme.c \
 	$(CORE_DIR)/vidhrdw/starcrus_vidhrdw.c $(CORE_DIR)/drivers/starcrus.c \
 	$(CORE_DIR)/vidhrdw/battlex_vidhrdw.c $(CORE_DIR)/drivers/battlex.c \
