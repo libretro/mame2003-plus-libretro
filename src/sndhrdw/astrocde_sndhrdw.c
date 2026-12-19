@@ -130,11 +130,9 @@ READ8_HANDLER( wow_speech_r )
 	int Phoneme,Intonation;
 	int i = 0;
 
-	int data;
+	UINT8 data = offset >> 8;
 
 	totalword_ptr = totalword;
-
-	data = activecpu_get_reg(Z80_BC) >> 8;
 
 	Phoneme = data & 0x3F;
 	Intonation = data >> 6;

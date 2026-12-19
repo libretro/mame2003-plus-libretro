@@ -9,6 +9,7 @@
 #include "driver.h"
 #include "state.h"
 #include "artwork.h"
+#include "includes/astrocde.h"
 #include "cpu/z80/z80.h"
 
 #include <math.h> /* for sin() and cos() */
@@ -22,7 +23,7 @@
 static UINT8 interrupt_enable;
 static UINT8 interrupt_vector;
 
-unsigned char *wow_videoram;
+UINT8 *wow_videoram;
 static int magic_expand_color, magic_control, magic_expand_count, magic_shift_leftover;
 static int collision;
 
@@ -48,11 +49,9 @@ static int BackgroundData,VerticalBlank;
 
 static int sparkle[MAX_INT_PER_FRAME][4];	/* sparkle[line][0] is star enable */
 
-
-void wow_update_line(struct mame_bitmap *bitmap,int line);
-void astrocde_machine_state_register(void);
-
-
+/* This is the handler for reading the display memory */
+/* It is switched at init time for different games */
+read8_handler astrocde_videoram_r;
 
 PALETTE_INIT( astrocde )
 {
@@ -290,14 +289,157 @@ WRITE8_HANDLER( astrocde_colour_block_w )
 }
 
 
+static READ8_HANDLER( wow_videoram_r )
+{
+	return wow_videoram[offset];
+}
+
 WRITE8_HANDLER( wow_videoram_w )
 {
-	if ((offset < 0x4000) && (wow_videoram[offset] != data))
+	wow_videoram[offset] = data;
+}
+
+static UINT16 profpac_color_mapping[4];
+
+static UINT16 profpac_map_colors(UINT8 data)
+{
+	UINT16 temp = 0x0000;
+	temp |= profpac_color_mapping[data>>6] << 12;
+	temp |= profpac_color_mapping[(data>>4)&0x03] << 8;
+	temp |= profpac_color_mapping[(data>>2)&0x03] << 4;
+	temp |= profpac_color_mapping[data&0x03];
+	return temp;
+}
+
+static UINT8 profpac_read_page = 0;
+static UINT8 profpac_write_page = 0;
+static UINT8 profpac_visible_page = 0;
+
+WRITE8_HANDLER( profpac_page_select_w )
+{
+	profpac_read_page = data&3;
+	profpac_write_page = (data>>2)&3;
+	profpac_visible_page = (data>>4)&3;
+}
+
+static UINT8 profpac_read_half = 0;
+static UINT8 profpac_write_mode = 0;
+
+READ8_HANDLER( profpac_intercept_r )
+{
+	/* TBD */
+	return 0;
+}
+
+static UINT16 *profpac_videoram = 0;
+static UINT8 profpac_vw = 0;
+static UINT8 profpac_cw = 0;
+
+WRITE8_HANDLER( profpac_screenram_ctrl_w )
+{
+	UINT8 r, g, b;
+
+	switch (offset)
 	{
-		wow_videoram[offset] = data;
+		case 0: /* port 0xC0 - red component */
+			palette_get_color( (data>>4)&0x0f, &r, &g, &b);
+			palette_set_color( (data>>4)&0x0f, (data&0x0f)*0x11, g, b );
+		break;
+		case 1: /* port 0xC1 - green component */
+			palette_get_color( (data>>4)&0x0f, &r, &g, &b);
+			palette_set_color( (data>>4)&0x0f, r, (data&0x0f)*0x11, b );
+		break;
+		case 2: /* port 0xC2 - blue component */
+			palette_get_color( (data>>4)&0x0f, &r, &g, &b);
+			palette_set_color( (data>>4)&0x0f, r, g, (data&0x0f)*0x11 );
+		break;
+		case 3: /* port 0xC3 - set 2bpp to 4bpp mapping */
+			profpac_color_mapping[(data>>4)&0x03] = data&0x0f;
+		break;
+		case 4: /* port 0xC4 - which half to read on a memory access */
+			profpac_vw = data&0x0f; /* refresh write enable lines TBD */
+			profpac_read_half = (data>>4)&1;
+		break;
+		case 5: /* port 0xC5 */
+			profpac_cw = data&0x0f; /* bitplane write enable lines */
+			profpac_write_mode = (data>>4)&0x03;
+		break;
 	}
 }
 
+static READ8_HANDLER( profpac_videoram_r )
+{
+	UINT16 temp = profpac_videoram[profpac_read_page*0x4000 + offset];
+
+	if (profpac_read_half == 0)
+		return ((temp>>6)&0xc0) + ((temp>>4)&0x30) + ((temp>>2)&0x0c) + (temp&0x03);
+	else
+		return ((temp>>8)&0xc0) + ((temp>>6)&0x30) + ((temp>>4)&0x0c) + ((temp>>2)&0x03);
+}
+
+WRITE8_HANDLER( profpac_videoram_w )
+{
+	UINT16 address = profpac_write_page*0x4000 + offset;
+	UINT16 current_value = profpac_videoram[address];
+	UINT16 new_value = profpac_map_colors(data);
+	UINT16 composite_value;
+
+	static const UINT16 mask_table[16] =
+	{
+		0x0000, 0x1111, 0x2222, 0x3333, 0x4444, 0x5555, 0x6666, 0x7777,
+		0x8888, 0x9999, 0xaaaa, 0xbbbb, 0xcccc, 0xdddd, 0xeeee, 0xffff
+	};
+
+	composite_value = 0;
+	switch(profpac_write_mode)
+	{
+		case 0: /* normal write */
+			composite_value = new_value;
+			break;
+		case 1: /* xor write */
+			composite_value = current_value ^ new_value;
+			break;
+		case 2: /* overlay write */
+			composite_value = 0;
+			if ((new_value&0xf000) != 0x0000)
+				composite_value |= (profpac_color_mapping[data>>6] << 12);
+			else
+				composite_value |= (current_value&0xf000);
+			if ((new_value&0x0f00) != 0x0000)
+				composite_value |= (profpac_color_mapping[(data>>4)&0x03] << 8);
+			else
+				composite_value |= (current_value&0x0f00);
+			if ((new_value&0x00f0) != 0x0000)
+				composite_value |= (profpac_color_mapping[(data>>2)&0x03] << 4);
+			else
+				composite_value |= (current_value&0x00f0);
+			if ((new_value&0x000f) != 0x0000)
+				composite_value |= (profpac_color_mapping[data&0x03]);
+			else
+				composite_value |= (current_value&0x000f);
+			break;
+		case 3: /* underlay write */
+			if ((current_value&0xf000) == 0x0000)
+				composite_value |= (profpac_color_mapping[data>>6] << 12);
+			else
+				composite_value |= (current_value&0xf000);
+			if ((current_value&0x0f00) == 0x0000)
+				composite_value |= (profpac_color_mapping[(data>>4)&0x03] << 8);
+			else
+				composite_value |= (current_value&0x0f00);
+			if ((current_value&0x00f0) == 0x0000)
+				composite_value |= (profpac_color_mapping[(data>>2)&0x03] << 4);
+			else
+				composite_value |= (current_value&0x00f0);
+			if ((current_value&0x000f) == 0x0000)
+				composite_value |= (profpac_color_mapping[data&0x03]);
+			else
+				composite_value |= (current_value&0x000f);
+			break;
+	}
+	profpac_videoram[address] = composite_value & mask_table[profpac_cw];
+	profpac_videoram[address] |= current_value & ~mask_table[profpac_cw];
+}
 
 WRITE8_HANDLER( astrocde_magic_expand_color_w )
 {
@@ -328,7 +470,7 @@ WRITE8_HANDLER( astrocde_magic_control_w )
 static void copywithflip(int offset,int data)
 {
 	int shift,data1;
-
+	UINT8 old_data;
 
 	if (magic_control & 0x40)	/* copy backwards */
 	{
@@ -373,17 +515,25 @@ static void copywithflip(int offset,int data)
 
 	if (magic_control & 0x30)
 	{
-		/* TODO: the collision detection should be made */
-		/* independently for each of the four pixels    */
+		old_data = program_read_byte(0x4000+offset);
+		collision &= 0x0f;
 
-		if (data && wow_videoram[offset])
-			collision |= 0xff;
-		else collision &= 0x0f;
+		if (data | old_data)
+		{
+			if ((data & 0x03) && (old_data & 0x03))
+				collision |= 0x88;
+			if ((data & 0x0c) && (old_data & 0x0c))
+				collision |= 0x44;
+			if ((data & 0x30) && (old_data & 0x30))
+				collision |= 0x22;
+			if ((data & 0xc0) && (old_data & 0xc0))
+				collision |= 0x11;
+		}
 	}
 
-	if (magic_control & 0x20) data ^= wow_videoram[offset];	/* draw in XOR mode */
-	else if (magic_control & 0x10) data |= wow_videoram[offset];	/* draw in OR mode */
-	wow_videoram_w(offset,data);
+	if (magic_control & 0x20) data ^= program_read_byte(0x4000+offset);	/* draw in XOR mode */
+	else if (magic_control & 0x10) data |= program_read_byte(0x4000+offset);	/* draw in OR mode */
+	program_write_byte(0x4000+offset,data);
 }
 
 
@@ -426,9 +576,6 @@ static int pattern_loops;	/* rows to copy - 1 */
 
 WRITE8_HANDLER( astrocde_pattern_board_w )
 {
-	unsigned char *RAM = memory_region(REGION_CPU1);
-
-
 	switch (offset)
 	{
 		case 0:
@@ -465,7 +612,7 @@ WRITE8_HANDLER( astrocde_pattern_board_w )
 
 		/* Kludge: have to steal some cycles from the Z80 otherwise text
 		   scrolling in Gorf is too fast. */
-		z80_ICount -= 4 * (pattern_length+1) * (pattern_loops+1);
+		activecpu_adjust_icount(- 4 * (pattern_length+1) * (pattern_loops+1));
 
 		for (i = 0; i <= pattern_loops;i++)
 		{
@@ -474,13 +621,13 @@ WRITE8_HANDLER( astrocde_pattern_board_w )
 				if (!(pattern_mode & 0x08) || j < pattern_length)
 				{
 					if (pattern_mode & 0x01)			/* Direction */
-						RAM[pattern_src]=RAM[pattern_dest];
+						program_write_byte(pattern_src,program_read_byte(pattern_dest));
 					else
-						if (pattern_dest >= 0) program_write_byte_8(pattern_dest,RAM[pattern_src]);	/* ASG 971005 */
+						if (pattern_dest >= 0) program_write_byte(pattern_dest,program_read_byte(pattern_src));	/* ASG 971005 */
 				}
 				/* close out writes in case of shift... I think this is wrong */
 				else if (j == pattern_length)
-					if (pattern_dest >= 0) program_write_byte_8(pattern_dest,0);
+					if (pattern_dest >= 0) program_write_byte(pattern_dest,0);
 
 				if ((j & 1) || !(pattern_mode & 0x02))  /* Expand Mode - don't increment source on odd loops */
 					if (pattern_mode & 0x04) pattern_src++;		/* Constant mode - don't increment at all! */
@@ -613,11 +760,10 @@ static void init_star_field(void)
  *
  */
 
-READ8_HANDLER( gorf_io_r )
+READ8_HANDLER( gorf_io_1_r )
 {
-	int data;
-
-	data = (activecpu_get_reg(Z80_BC) >> 8) & 0x0f;
+	UINT8 data = offset >> 8;
+	offset &= 0xff;
 
 	offset = (offset << 3) + (data >> 1);
 	data = ~data & 0x01;
@@ -630,21 +776,39 @@ READ8_HANDLER( gorf_io_r )
 	case 0x03: sparkle[CurrentScan][1] = data; break;
 	case 0x04: sparkle[CurrentScan][2] = data; break;
 	case 0x05: sparkle[CurrentScan][3] = data; break;
-	case 0x08: artwork_show("lamp0", !data); break;
-	case 0x09: artwork_show("lamp1", !data); break;
-	case 0x0a: artwork_show("lamp2", !data); break;
-	case 0x0b: artwork_show("lamp3", !data); break;
-	case 0x0c: artwork_show("lamp4", !data); break;
-	case 0x0d: artwork_show("lamp5", !data); break;
 #ifdef MAME_DEBUG
 	default:
-		log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: Latch IO %02x set to %d\n",activecpu_get_pc(),offset,data);
+		log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: Latch IO1 %02x set to %d\n",activecpu_get_pc(),offset,data);
 #endif
 	}
 
 	return 0;
 }
 
+READ8_HANDLER( gorf_io_2_r )
+{
+	UINT8 data = offset >> 8;
+	offset &= 0xff;
+
+	offset = (offset << 3) + (data >> 1);
+	data = ~data & 0x01;
+
+	switch (offset)
+	{
+	case 0x00: artwork_show("lamp0", !data); break;
+	case 0x01: artwork_show("lamp1", !data); break;
+	case 0x02: artwork_show("lamp2", !data); break;
+	case 0x03: artwork_show("lamp3", !data); break;
+	case 0x04: artwork_show("lamp4", !data); break;
+	case 0x05: artwork_show("lamp5", !data); break;
+#ifdef MAME_DEBUG
+	default:
+		log_cb(RETRO_LOG_DEBUG, LOGPRE "%04x: Latch IO2 %02x set to %d\n",activecpu_get_pc(),offset,data);
+#endif
+	}
+
+	return 0;
+}
 
 /* Wizard of Wor Special Registers
  *
@@ -667,9 +831,8 @@ READ8_HANDLER( gorf_io_r )
 
 READ8_HANDLER( wow_io_r )
 {
-	int data;
-
-	data = (activecpu_get_reg(Z80_AF) >> 8) & 0x0f;
+	UINT8 data = offset >> 8;
+	offset &= 0xff;
 
 	offset = (offset << 3) + (data >> 1);
 	data = ~data & 0x01;
@@ -694,17 +857,8 @@ READ8_HANDLER( wow_io_r )
 
 /****************************************************************************/
 
-VIDEO_START( astrocde )
+static void astrocde_state_register(void)
 {
-	rng = auto_malloc(RNG_PERIOD * sizeof(rng[0]));
-	star = auto_malloc(SCREEN_WIDTH * MAX_LINES * sizeof(star[0]));
-
-	if (!rng || !star)
-		return 1;
-
-	memset(sparkle,0,sizeof(sparkle));
-	CurrentScan = 0;
-
 	state_save_register_UINT8("astrocde", 0, "interrupt_enable", &interrupt_enable, 1);
 	state_save_register_UINT8("astrocde", 0, "interrupt_vector", &interrupt_vector, 1);
 	state_save_register_INT32("astrocde", 0, "InterruptFlag", (INT32 *)&InterruptFlag, 1);
@@ -729,6 +883,22 @@ VIDEO_START( astrocde )
 	state_save_register_INT32("astrocde", 0, "pattern_length", (INT32 *)&pattern_length, 1);
 	state_save_register_INT32("astrocde", 0, "pattern_loops", (INT32 *)&pattern_loops, 1);
 	astrocde_machine_state_register();
+}
+
+VIDEO_START( astrocde )
+{
+	astrocde_videoram_r = wow_videoram_r;
+
+	rng = auto_malloc(RNG_PERIOD * sizeof(rng[0]));
+	star = auto_malloc(SCREEN_WIDTH * MAX_LINES * sizeof(star[0]));
+
+	if (!rng || !star)
+		return 1;
+
+	memset(sparkle,0,sizeof(sparkle));
+	CurrentScan = 0;
+
+	astrocde_state_register();
 
 	return 0;
 }
@@ -745,11 +915,9 @@ VIDEO_START( astrocde_stars )
 	return res;
 }
 
-
-
 /****************************************************************************/
 
-void wow_update_line(struct mame_bitmap *bitmap,int line)
+static void wow_update_line(struct mame_bitmap *bitmap,int line)
 {
 	/* Copy one line to bitmap, using current color register settings */
 
@@ -837,6 +1005,49 @@ void wow_update_line(struct mame_bitmap *bitmap,int line)
 	draw_scanline8(bitmap, 0, line, 80*4+3, scanline, Machine->pens, -1);
 }
 
+VIDEO_START( profpac )
+{
+	profpac_videoram = auto_malloc(0x4000* 4 * sizeof(UINT16));
+	if (!profpac_videoram)
+		return 1;
+	memset(profpac_videoram, 0, 0x4000 * 4 * sizeof(UINT16));
+
+	astrocde_videoram_r = profpac_videoram_r;
+
+	CurrentScan = 0;
+
+	astrocde_state_register();
+	state_save_register_UINT16("profpac", 0, "color_mapping", profpac_color_mapping, 4);
+	state_save_register_UINT8("profpac", 0, "read_page", &profpac_read_page, 1);
+	state_save_register_UINT8("profpac", 0, "write_page", &profpac_write_page, 1);
+	state_save_register_UINT8("profpac", 0, "visible_page", &profpac_visible_page, 1);
+	state_save_register_UINT8("profpac", 0, "read_half", &profpac_read_half, 1);
+	state_save_register_UINT8("profpac", 0, "write_mode", &profpac_write_mode, 1);
+	state_save_register_UINT8("profpac", 0, "vw", &profpac_vw, 1);
+	state_save_register_UINT8("profpac", 0, "cw", &profpac_cw, 1);
+	state_save_register_UINT16("profpac", 0, "videoram", profpac_videoram, 0x4000 * 4);
+
+	return 0;
+}
+
+static void profpac_update_line(struct mame_bitmap *bitmap,int line)
+{
+	int i,j;
+	UINT8 scanline[80*4];
+
+	if (line >= MAX_LINES) return;
+
+	for(i=0;i<80;i++)
+	{
+		for(j=0;j<4;j++)
+		{
+			scanline[i*4+j] =
+				profpac_videoram[profpac_visible_page*0x4000+i+line*80]>>((3-j)*4)&0x0f;
+		}
+	}
+
+	draw_scanline8(bitmap, 0, line, 80*4, scanline, Machine->pens, -1);
+}
 
 
 VIDEO_UPDATE( astrocde )
@@ -845,6 +1056,14 @@ VIDEO_UPDATE( astrocde )
 
 	for (i = 0;i < MAX_LINES;i++)
 		wow_update_line(bitmap,i);
+}
+
+VIDEO_UPDATE( profpac )
+{
+	int i;
+
+	for (i = 0;i < MAX_LINES;i++)
+		profpac_update_line(bitmap,i);
 }
 
 VIDEO_UPDATE( seawolf2 )
@@ -889,4 +1108,40 @@ VIDEO_UPDATE( seawolf2 )
 				&Machine->visible_area,TRANSPARENCY_NONE,0);
 		}
 	}
+}
+
+READ8_HANDLER( robby_io_r )
+{
+	UINT8 data = (offset >> 8)&1;
+	offset = (offset >> 9)&7;
+
+	switch(offset)
+	{
+	case 0x00: coin_counter_w(0,data); break;
+	case 0x01: coin_counter_w(1,data); break;
+	case 0x02: coin_counter_w(2,data); break;
+	case 0x06: set_led_status(0,data); break;
+	case 0x07: set_led_status(1,data); break;
+	}
+	return 0;
+}
+
+READ8_HANDLER( profpac_io_1_r )
+{
+	if(offset & 0x0100) coin_counter_w(0,1); else coin_counter_w(0,0);
+	if(offset & 0x0200) coin_counter_w(1,1); else coin_counter_w(1,0);
+	if(offset & 0x0400) set_led_status(0,1); else set_led_status(0,0);
+	if(offset & 0x0800) set_led_status(1,1); else set_led_status(1,0);
+	return 0;
+}
+
+READ8_HANDLER( profpac_io_2_r )
+{
+	if(offset & 0x0100) artwork_show("left lamp A", 1); else artwork_show("left lamp A", 0);
+	if(offset & 0x0200) artwork_show("left lamp B", 1); else artwork_show("left lamp B", 0);
+	if(offset & 0x0400) artwork_show("left lamp C", 1); else artwork_show("left lamp C", 0);
+	if(offset & 0x1000) artwork_show("right lamp A", 1); else artwork_show("right lamp A", 0);
+	if(offset & 0x2000) artwork_show("right lamp B", 1); else artwork_show("right lamp B", 0);
+	if(offset & 0x4000) artwork_show("right lamp C", 1); else artwork_show("right lamp C", 0);
+	return 0;
 }
