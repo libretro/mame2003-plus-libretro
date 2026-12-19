@@ -16,6 +16,8 @@ NVRAM_HANDLER( robby_nvram );
 READ8_HANDLER( robby_nvram_r );
 WRITE8_HANDLER( robby_nvram_w );
 WRITE8_HANDLER( profpac_banksw_w );
+void profpac_init_banks(void);
+void astrocde_machine_state_register(void);
 WRITE8_HANDLER( profpac_page_select_w );
 WRITE8_HANDLER( profpac_screenram_ctrl_w );
 READ8_HANDLER( profpac_nvram_r );

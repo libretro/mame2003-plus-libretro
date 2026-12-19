@@ -7,11 +7,28 @@
 **************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "includes/astrocde.h"
+
+
+static int Skip=0;
+static int ebases_trackball_select = 0;
+static UINT8 ram_write_enable = 0;
+static int profpac_bank = -1;
+
+#define NVRAM_SIZE 0x800
+static UINT8 nvram[NVRAM_SIZE];
+
+void astrocde_machine_state_register(void)
+{
+	state_save_register_INT32("astrocde", 0, "gorf_timer_skip", (INT32 *)&Skip, 1);
+	state_save_register_INT32("astrocde", 0, "ebases_trackball_select", (INT32 *)&ebases_trackball_select, 1);
+	state_save_register_UINT8("astrocde", 0, "ram_write_enable", &ram_write_enable, 1);
+	state_save_register_UINT8("astrocde", 0, "nvram", nvram, NVRAM_SIZE);
+}
 
 READ8_HANDLER( gorf_timer_r )
 {
-	static int Skip=0;
 	unsigned char *RAM = memory_region(REGION_CPU1);
 
 
@@ -70,8 +87,6 @@ READ8_HANDLER( seawolf2_controller2_r )
 }
 
 
-static int ebases_trackball_select = 0;
-
 WRITE8_HANDLER( ebases_trackball_select_w )
 {
 	ebases_trackball_select = data;
@@ -86,7 +101,6 @@ READ8_HANDLER( ebases_trackball_r )
 	return ret;
 }
 
-static UINT8 ram_write_enable = 0;
 UINT8 *wow_protected_ram;
 size_t wow_protected_ram_size;
 
@@ -119,9 +133,6 @@ WRITE8_HANDLER( wow_protected_ram_w )
 #endif
 	ram_write_enable = 0;
 }
-
-#define NVRAM_SIZE 0x800
-static UINT8 nvram[NVRAM_SIZE];
 
 READ8_HANDLER( robby_nvram_r )
 {
@@ -178,29 +189,30 @@ NVRAM_HANDLER( robby_nvram )
 		memset(nvram,0,NVRAM_SIZE);
 }
 
-READ8_HANDLER( profpac_blank_r )
+static READ8_HANDLER( profpac_blank_r )
 {
 	return 0xff;
 }
 
 WRITE8_HANDLER( profpac_banksw_w )
 {
+	profpac_bank = data;
+
 	/* Note: There is a jumper which could map them from 0xa8-0xb6 instead */
 	if (data >= 0x80) /* 0x80-0xa7 maps x1-x40 */
 	{
 		if (data < 0x8e)
 		{
 			/* 640K eprom board bank handling */
-			int bankoffset = (data-0x80) * 0x4000;
 			memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM, 0x4000, 0x7fff, 0, 0, MRA8_BANK1);
-			memory_set_bankptr(1, memory_region(REGION_USER1) + bankoffset);
+			memory_set_bank(1, data-0x80);
 		}
 		else
 		{
 			memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM, 0x4000, 0x7fff, 0, 0, profpac_blank_r);
 		}
 		memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM, 0x8000, 0xbfff, 0, 0, MRA8_BANK2);
-		memory_set_bankptr(2, memory_region(REGION_CPU1) + 0x8000);
+		memory_set_bank(2, 0);
 	}
 	else
 	{
@@ -209,14 +221,14 @@ WRITE8_HANDLER( profpac_banksw_w )
 		{
 			memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM, 0x4000, 0x7fff, 0, 0, astrocde_videoram_r);
 			memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM, 0x8000, 0xbfff, 0, 0, MRA8_BANK2);
-			memory_set_bankptr(2, memory_region(REGION_CPU1) + 0x8000);
+			memory_set_bank(2, 0);
 		}
 		else if (data == 0x20)
 		{
 			memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM, 0x4000, 0x7fff, 0, 0, MRA8_BANK1);
 			memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM, 0x8000, 0xbfff, 0, 0, MRA8_BANK2);
-			memory_set_bankptr(1, memory_region(REGION_CPU1) + 0x14000);
-			memory_set_bankptr(2, memory_region(REGION_CPU1) + 0x18000);
+			memory_set_bank(1, 14);
+			memory_set_bank(2, 1);
 		}
 		else
 		{
@@ -224,6 +236,26 @@ WRITE8_HANDLER( profpac_banksw_w )
 			memory_install_read8_handler(0, ADDRESS_SPACE_PROGRAM, 0x8000, 0xbfff, 0, 0, profpac_blank_r);
 		}
 	}
+}
+
+static void profpac_postload(void)
+{
+	if (profpac_bank >= 0)
+		profpac_banksw_w(0, profpac_bank);
+}
+
+void profpac_init_banks(void)
+{
+	memory_configure_bank(1, 0, 14, memory_region(REGION_USER1), 0x4000);
+	memory_configure_bank(1, 14, 1, memory_region(REGION_CPU1) + 0x14000, 0);
+	memory_configure_bank(2, 0, 1, memory_region(REGION_CPU1) + 0x8000, 0);
+	memory_configure_bank(2, 1, 1, memory_region(REGION_CPU1) + 0x18000, 0);
+	memory_set_bank(1, 0);
+	memory_set_bank(2, 0);
+
+	profpac_bank = -1;
+	state_save_register_INT32("profpac", 0, "bank", (INT32 *)&profpac_bank, 1);
+	state_save_register_func_postload(profpac_postload);
 }
 
 READ8_HANDLER( spacezap_io_r )

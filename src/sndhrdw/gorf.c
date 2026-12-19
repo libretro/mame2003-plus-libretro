@@ -22,6 +22,7 @@ the variable GorfBaseFrequency, this is defaulted to 8000
 **************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "cpu/z80/z80.h"
 
 
@@ -109,7 +110,7 @@ const char *gorf_sample_names[] =
  "warrior.wav","warriors.wav","will.wav",
  "you.wav","you.wav","you.wav","you.wav","your.wav","your.wav","yourself.wav",
  "s.wav","for.wav","for.wav","will.wav","gorph.wav",
-// Missing Samples
+/* Missing Samples*/
  "coin.wav", "attack.wav","bite.wav","conquer.wav","devour.wav","dust.wav",
  "galaxy.wav","got.wav","power.wav","try.wav","supreme.wav","all.wav",
  "hail.wav","emperor.wav",
@@ -122,11 +123,19 @@ char totalword[256], *totalword_ptr;
 char oldword[256];
 int plural = 0;
 
+void astrocde_speech_state_register(void)
+{
+	state_save_register_UINT8("astrocde_speech", 0, "totalword", (UINT8 *)totalword, sizeof(totalword));
+	state_save_register_UINT8("astrocde_speech", 0, "oldword", (UINT8 *)oldword, sizeof(oldword));
+	state_save_register_INT32("astrocde_speech", 0, "plural", (INT32 *)&plural, 1);
+}
+
 int gorf_sh_start(const struct MachineSound *msound)
 {
     GorfBaseFrequency = 11025;
     GorfBaseVolume = 230;
     GorfChannel = 0;
+    astrocde_speech_state_register();
     return 0;
 }
 
@@ -136,7 +145,6 @@ READ8_HANDLER( gorf_speech_r )
     int i = 0;
 
 	UINT8 data = offset >> 8;
-	offset &= 0xff;
 
     totalword_ptr = totalword;
 
