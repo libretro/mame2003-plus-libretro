@@ -628,6 +628,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Photo Y2k - Romset `photoy2k`
 * Pigskin 621AD - Romset `pigskin`
 * Princess Clara Daisakusen - Romset `prikura`
+* Professor PacMan - Romset `profpac`
 * Power Drive - Romset `powerdrv`
 * Prebillian - `pbillian`
 * Pro Baseball Skill Tryout - `tryout`
@@ -782,6 +783,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Dig Dug II
 * Diver Boy
 * Dolmen
+* Extra Bases
 * Final Fight - Added OST soundtrack (via KMFDManic)
 * Flower
 * Funny Bubble - `funybubl` * Mature *
@@ -790,6 +792,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Galaxy Rescue - (Added lrescue.zip sample support)
 * Gaplus
 * Go Go! Mile Smile / Susume! Mile Smile
+* Gorf
 * Grobda
 * Hit The Ice
 * Horizon
@@ -823,11 +826,13 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Rim Rockin Basketball (commentary voices)
 * Rohga Armor Force
 * R-Type Leo
+* Sea Wolf II
 * Shark Attack
 * Sheriff
 * Space Fever
 * Space Fever High Splitter
 * Space Launcher
+* Space Zap
 * Steel Force
 * Spelunker
 * Spelunker (Japan)
@@ -836,6 +841,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Super Spacefortress Macross II
 * Super Xevious
 * Tecmo Bowl
+* The Adventures Of Robby Roto
 * The Legend OF Silkroad
 * Thief
 * Title Fight
@@ -846,6 +852,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Twin Action
 * Twin Hawk
 * Two Tigers - `twotigra` romset
+* Wizard Of Wor
 * WWF Wrestlemania
 * Xevious
 * Zero Point
@@ -1395,6 +1402,8 @@ could crash on the score calc between levels is sorted [amadvance, arcadez]
 * Added fixes from later MAME so that Princess Clara Daisakusen now works [MAMEDev, arcadez]
 * Ported a new raiden2.c driver Raiden II Raiden DX and Zero Team etc etc now playable [Salvia, MAMEDev, FBN, vanni and claude, arcadez]
 * Ported the Cave CV1000 driver from current MAME: SH-3 CPU (interpreter and a recompiler with the same results), the blitter, the YMZ770 sound chip, the NAND flash and the RTC9701 [MAMEDev, vanni and claude]
+* Updated the Astrocade driver to MAME89 adding stereo sound to Extra Bases, Gorf, Sea Wolf II
+Space Zap, Robby Roto and Wizard Of Wor also Professor Pacman is now playable [arcadez, grant2258 and claude]
 * Added support for the hvyunit.c driver ported across from my xbox project [arcadez, mistydreams, vanni and claude]
 * Added Sky Robo / Tatakae! Big Fighter to armedf.c and hooked it up to the new mcs51 cpu
 [arcadez, grant2258, AdvanceMAME, Zanac]
