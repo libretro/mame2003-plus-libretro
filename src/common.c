@@ -158,6 +158,8 @@ int resource_tracking_tag = 0;
 /* generic NVRAM */
 size_t generic_nvram_size;
 data8_t *generic_nvram;
+data16_t *generic_nvram16;
+data32_t *generic_nvram32;
 
 /* disks */
 static struct hard_disk_file *disk_handle[4];
