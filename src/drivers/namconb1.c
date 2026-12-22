@@ -6,10 +6,16 @@ Notes:
 
 ToDo:
 - gunbulet force feedback
-- scanline interrupts? (see IRQ2 in GunBullet)
-- sound CPU (unknown)
-- improvements needed to namcoic for gfx priority, shadows, screen flip, sprite wrap
+
 - MCU simulation (coin/inputs) is incomplete; it doesn't handle coinage
+
+- sound support
+
+- roz priority isn't understood; it's hacked with values that work for most stages, but are
+	clearly wrong for attract mode and cut scenes.  ROZ control attribute#1 appears to be
+	involved, but I don't see a direct relationship between it and the expected 3 bit priority code.
+
+- some roz layer glitches in Mach Breakers
 
 Main CPU : Motorola 68020 32-bit processor @ 25MHz
 Secondary CPUs : C329 + 137 (both custom)
@@ -204,21 +210,6 @@ Changes from Namcon System NB1 include:
 - more complex sprite and tile banking
 - 2 additional ROZ layers
 
-To do:
-- sprite-tilemap priority is hacked; there's a lot of layers (4 scrolling, 2 fixed, 2 ROZ) and
-  no guarentee that the constraints necessary for pdrawgfx will be met.
-  At the moment, we draw sprites in multiple passes in-between drawing the tilemap layers.
-
-- roz priority isn't understood; it's hacked with values that work for most stages, but are
-	clearly wrong for attract mode and cut scenes.  ROZ control attribute#1 appears to be
-	involved, but I don't see a direct relationship between it and the expected 3 bit priority code.
-
-- in attract mode/intro, some of the sprites overlap oddly (i.e. in the television sets).
-	I suspect there is an "ignore transparency" register that makes a sprite opaque.
-
-- sound; identify the sound CPU (we have code for it)
-
-
 -----------------------------
 The Outfoxies by NAMCO (1994)
 -----------------------------
@@ -294,6 +285,7 @@ GFX:                Custom 145     ( 80 pin PQFP)
 #include "namcos2.h"
 #include "namcoic.h"
 #include "machine/random.h"
+#include "sndhrdw/namcoc7x.h"
 
 void namconb1_statics_register(void);
 
@@ -302,7 +294,172 @@ static data32_t *nvmem32;
 
 data32_t *namconb1_workram32;
 data32_t *namconb1_spritebank32;
+data32_t *namconb1_tilebank32;
 data32_t *namconb1_scrollram32;
+
+/****************************************************************************/
+
+	/**
+	 * 801800: 004b016b 00210101 01450100 (Outfoxies)
+	 *         00db00db 00910091 01450100 (Outfoxies: video blanked)
+	 *         004b016b 00210101 00000000 (Mach Breakers)
+	 *         004b016b 00e90101 00000000 (Mach Breakers: video blanked)
+	 *         00da00da 00910091          (Mach Breakers: start of first event)
+	 *         00dc00da 00910091			...
+	 *         00d400e2 008b0097
+	 *         00cd00e9 0085009d
+	 *         00c600f0 008000a2
+	 *         00bf00f7 007a00a8
+	 *         00b700ff 007500ad
+	 *         00b00106 006f00b3
+	 *         00a9010d 006900b9
+	 *         00a20114 006400be
+	 *         009a011c 005e00c4
+	 *         00930123 005900c9
+	 *         008c012a 005300cf
+	 *         00850131 004d00d5
+	 *         007d0139 004800da
+	 *         00760140 004200e0
+	 *         006f0147 003d00e5
+	 *         0068014e 003700eb
+	 *         00600156 003100f1
+	 *         0059015d 002c00f6
+	 *         00520164 002600fc
+	 *         004b016b 00210101
+	 *         
+	 *
+	 *
+	 * 701800: 004a016a 00210101 01440020 (Nebulsray) tilemap#3 is invisible
+	 *                  00210021          (Nebulsray: coin up)
+	 *
+	 *         004a016a 00210101 00000000 (Great Sluggers '94)
+	 *
+	 *         004a016a 00210101 00000000 (Point Blank)
+	 *
+	 *                               xxxx posirq scanline
+	 */
+
+static data32_t *namconb_cpureg32;
+
+static int
+GetCPURegister(int which)
+{
+	return (namconb_cpureg32[which/4]<<((which&3)*8))>>24;
+}
+
+static void namconb1_TriggerPOSIRQ( int scanline )
+{
+	int irqlevel = GetCPURegister(0x04)>>4;
+	force_partial_update(scanline);
+	cpunum_set_input_line(0, irqlevel, PULSE_LINE);
+}
+
+static void namconb2_TriggerPOSIRQ( int scanline )
+{
+	int irqlevel = GetCPURegister(0x02);
+	force_partial_update(scanline);
+	cpunum_set_input_line(0, irqlevel, PULSE_LINE);
+}
+
+static INTERRUPT_GEN( namconb2_interrupt )
+{
+	/**
+	 * f00000 0x01 // VBLANK irq level
+	 * f00001 0x00
+	 * f00002 0x05 // POSIRQ level
+	 * f00003 0x00
+	 *
+	 * f00004 VBLANK ack
+	 * f00005
+	 * f00006 POSIRQ ack
+	 * f00007
+	 *
+	 * f00008
+	 *
+	 * f00009 0x62
+	 * f0000a 0x0f
+	 * f0000b 0x41
+	 * f0000c 0x70
+	 * f0000d 0x70
+	 * f0000e 0x23
+	 * f0000f 0x50
+	 * f00010 0x00
+	 * f00011 0x64
+	 * f00012 0x18
+	 * f00013 0xe7
+	 * f00014 (watchdog)
+	 * f00016 0x00
+	 * f0001e 0x00
+	 * f0001f 0x01
+	 */
+	int scanline = (paletteram32[0x1808/4]&0xffff)-32;
+	int irqlevel = GetCPURegister(0x00);
+	cpunum_set_input_line( 0, irqlevel, HOLD_LINE);
+
+	if( scanline<0 )
+	{
+		scanline = 0;
+	}
+	if( scanline < NAMCONB1_ROWS*8 )
+	{
+		timer_set( cpu_getscanlinetime(scanline), scanline, namconb2_TriggerPOSIRQ );
+	}
+}
+static INTERRUPT_GEN( namconb1_interrupt )
+{
+	/**
+	 * 400000 0x00
+	 * 400001 0x00
+	 * 400002 0x00
+	 * 400003 0x00
+	 * 400004 0x35 // irq levels
+	 * 400005 0x00
+	 * 400006 0x00
+	 * 400007 0x00
+	 * 400008 0x00
+	 * 400009 0x00 VBLANK ack
+	 * 40000a 0x00
+	 * 40000b 0x03
+	 * 40000c 0x07
+	 * 40000d 0x01
+	 * 40000e 0x10
+	 * 40000f 0x03
+	 * 400010 0x00
+	 * 400011 0x07
+	 * 400012 0x10
+	 * 400013 0x10
+	 * 400014 0x00
+	 * 400015 0x01
+	 * 400016 (watchdog)
+	 * 400017 0x00
+	 * 400018 0x01
+	 * 400019 0x00
+	 * 40001a 0x00
+	 * 40001b 0x00
+	 * 40001c 0x00
+	 * 40001d 0x00
+	 * 40001e 0x00
+	 * 40001f 0x00
+	 */
+	int scanline = (paletteram32[0x1808/4]&0xffff)-32;
+	int irqlevel = GetCPURegister(0x04)&0xf;
+	cpunum_set_input_line( 0, irqlevel, HOLD_LINE);
+	if( scanline<0 )
+	{
+		scanline = 0;
+	}
+	if( scanline < NAMCONB1_ROWS*8 )
+	{
+		timer_set( cpu_getscanlinetime(scanline), scanline, namconb1_TriggerPOSIRQ );
+	}
+}
+
+static WRITE32_HANDLER( namconb_cpureg_w )
+{
+	COMBINE_DATA( &namconb_cpureg32[offset] );
+}
+
+/****************************************************************************/
 
 static NVRAM_HANDLER( namconb1 ){
 	int i;
@@ -343,37 +500,45 @@ static NVRAM_HANDLER( namconb1 ){
 static DRIVER_INIT( nebulray )
 {
 	namcos2_gametype = NAMCONB1_NEBULRAY;
-}
+
+	namcoc7x_on_driver_init();
+} /* nebulray */
 
 static DRIVER_INIT( gslgr94u )
 {
 	namcos2_gametype = NAMCONB1_GSLGR94U;
-}
+	namcoc7x_on_driver_init();
+} /* gslgr94u */
 
 static DRIVER_INIT( sws95 )
 {
 	namcos2_gametype = NAMCONB1_SWS95;
-}
+	namcoc7x_on_driver_init();
+} /* sws95 */
 
 static DRIVER_INIT( sws96 )
 {
 	namcos2_gametype = NAMCONB1_SWS96;
-}
+	namcoc7x_on_driver_init();
+} /* sws96 */
 
 static DRIVER_INIT( sws97 )
 {
 	namcos2_gametype = NAMCONB1_SWS97;
-}
+	namcoc7x_on_driver_init();
+} /* sws97 */
 
 static DRIVER_INIT( gunbulet )
 {
 	namcos2_gametype = NAMCONB1_GUNBULET;
-}
+	namcoc7x_on_driver_init();
+} /* gunbulet */
 
 static DRIVER_INIT( vshoot )
 {
 	namcos2_gametype = NAMCONB1_VSHOOT;
-}
+	namcoc7x_on_driver_init();
+} /* vshoot */
 
 static void
 ShuffleDataROMs( void )
@@ -395,24 +560,25 @@ static DRIVER_INIT( machbrkr )
 {
 	namcos2_gametype = NAMCONB2_MACH_BREAKERS;
 	ShuffleDataROMs();
+	namcoc7x_on_driver_init();
 }
 
 static DRIVER_INIT( outfxies )
 {
 	namcos2_gametype = NAMCONB2_OUTFOXIES;
 	ShuffleDataROMs();
+	namcoc7x_on_driver_init();
 }
-
-static data16_t custom_key_r_count;
 
 static READ32_HANDLER( custom_key_r )
 {
-	data16_t old_count;
-	old_count = custom_key_r_count;
+	static data16_t count;
+	data16_t old_count = count;
+
 	do
-	{
-		custom_key_r_count = mame_rand();
-	} while( custom_key_r_count==old_count );
+	{ /* pick a random number, but don't pick the same twice in a row */
+		count = mame_rand();
+	} while( count==old_count );
 
 	switch( namcos2_gametype )
 	{
@@ -423,7 +589,7 @@ static READ32_HANDLER( custom_key_r )
 		switch( offset )
 		{
 		case 0: return 0x0189;
-		case 1: return  custom_key_r_count<<16;
+		case 1: return  count<<16;
 		}
 		break;
 
@@ -431,7 +597,7 @@ static READ32_HANDLER( custom_key_r )
 		switch( offset )
 		{
 		case 0: return 0x01aa<<16;
-		case 4: return custom_key_r_count<<16;
+		case 4: return count<<16;
 		}
 		break;
 
@@ -439,7 +605,7 @@ static READ32_HANDLER( custom_key_r )
 		switch( offset )
 		{
 		case 2: return 0x1b2<<16;
-		case 5: return custom_key_r_count<<16;
+		case 5: return count<<16;
 		}
 		break;
 
@@ -447,7 +613,7 @@ static READ32_HANDLER( custom_key_r )
 		switch( offset )
 		{
 		case 0: return 0x0167;
-		case 1: return custom_key_r_count<<16;
+		case 1: return count<<16;
 		}
 		break;
 
@@ -455,14 +621,14 @@ static READ32_HANDLER( custom_key_r )
 		switch( offset )
 		{
 		case 1: return 0x016e;
-		case 3: return custom_key_r_count;
+		case 3: return count;
 		}
 		break;
 
 	case NAMCONB1_VSHOOT:
 		switch( offset )
 		{
-		case 2: return custom_key_r_count<<16;
+		case 2: return count<<16;
 		case 3: return 0x0170<<16;
 		}
 		break;
@@ -470,8 +636,8 @@ static READ32_HANDLER( custom_key_r )
 	case NAMCONB2_OUTFOXIES:
 		switch( offset )
 		{
-		case 0: /* 0x00 */ return 0x0186;
-		case 1: /* 0x04 */ return custom_key_r_count<<16;
+		case 0: return 0x0186;
+		case 1: return count<<16;
 		}
 		break;
 
@@ -562,136 +728,158 @@ static READ32_HANDLER( gunbulet_gun_r )
 	return result<<24;
 }
 
-static ADDRESS_MAP_START( namconb1_map, ADDRESS_SPACE_PROGRAM, 32 )
-	AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA32_ROM, MWA32_ROM)
+static
+READ32_HANDLER( randgen_r )
+{
+	return mame_rand();
+}
+
+static
+WRITE32_HANDLER( srand_w )
+{
+	/**
+     * Used to seed the hardware random number generator.
+     * We don't yet know the algorithm that is used, so for now this is a NOP.
+     */
+} /* srand_w */
+
+static WRITE32_HANDLER( sharedram_w )
+{
+	if (offset < 0xb0)
+	{
+		if (mem_mask == 0x0000ffff)
+		{
+			namcoc7x_sound_write16((data>>16), offset*2);
+		}
+		else if (mem_mask == 0xffff0000)
+		{
+			namcoc7x_sound_write16((data&0xffff), (offset*2)+1);
+		}
+	}
+
+	COMBINE_DATA(&namconb1_workram32[offset]);
+}
+
+static ADDRESS_MAP_START( namconb1_readmem, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x000000, 0x0fffff) AM_READ(MRA32_ROM)
 	AM_RANGE(0x100000, 0x10001f) AM_READ(gunbulet_gun_r)
-	AM_RANGE(0x1c0000, 0x1cffff) AM_READWRITE(MRA32_RAM, MWA32_RAM)	/* workram */
-	AM_RANGE(0x1e4000, 0x1e4003) AM_READ(MRA32_NOP) /* unknown */
-	AM_RANGE(0x200000, 0x23ffff) AM_READ(MRA32_RAM) /* workram (shared with MCU) */
-	AM_RANGE(0x200000, 0x2fffff) AM_WRITE(MWA32_RAM) AM_BASE(&namconb1_workram32) /* vshoot */
-	AM_RANGE(0x240000, 0x2fffff) AM_READ(MRA32_RAM) /* vshoot */
-	AM_RANGE(0x400000, 0x40001f) AM_READWRITE(MRA32_RAM, MWA32_RAM)	/* ? */ /* cpu control registers */
-	/*  400016: watchdog */
-	AM_RANGE(0x580000, 0x5807ff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&nvmem32)	/* nvmem */
-	AM_RANGE(0x600000, 0x6141ff) AM_READWRITE(namco_obj32_r, namco_obj32_w)
-	AM_RANGE(0x618000, 0x618003) AM_WRITE(MWA32_NOP) /* spriteram latch */
-	AM_RANGE(0x620000, 0x620007) AM_READWRITE(namco_spritepos32_r, namco_spritepos32_w)
-	AM_RANGE(0x640000, 0x64ffff) AM_READWRITE(MRA32_RAM, namconb1_videoram_w) AM_BASE(&videoram32)	/* videoram (4 scrolling + 2 fixed) */
-	AM_RANGE(0x660000, 0x66003f) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&namconb1_scrollram32)	/* scrollram */
-	/*	660000..66001f: tilemap scroll/flip
-	 *	660020..66002f: tilemap priority
-	 *	660030..66003f: tilemap color
-	 */
-	AM_RANGE(0x680000, 0x68000f) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&namconb1_spritebank32)	/* spritebank */
-	AM_RANGE(0x6e0000, 0x6e001f) AM_READWRITE(custom_key_r, MWA32_NOP)	/* custom key write */
-	AM_RANGE(0x700000, 0x707fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&paletteram32)	/* palette */
+	AM_RANGE(0x1c0000, 0x1cffff) AM_READ(MRA32_RAM) /* workram */
+	AM_RANGE(0x1e4000, 0x1e4003) AM_READ(randgen_r)
+    AM_RANGE(0x200000, 0x2fffff) AM_READ(MRA32_RAM) /* shared with MCU) */
+	AM_RANGE(0x400000, 0x40001f) AM_READ(MRA32_RAM) /* namconb_cpureg32 */
+	AM_RANGE(0x580000, 0x5807ff) AM_READ(MRA32_RAM) /* nvmem */
+	AM_RANGE(0x600000, 0x61ffff) AM_READ(namco_obj32_r)
+	AM_RANGE(0x620000, 0x620007) AM_READ(namco_spritepos32_r)
+	AM_RANGE(0x640000, 0x64ffff) AM_READ(MRA32_RAM) /* videoram (4 scrolling + 2 fixed) */
+	AM_RANGE(0x660000, 0x66003f) AM_READ(MRA32_RAM) /* scrollram */
+	AM_RANGE(0x680000, 0x68000f) AM_READ(MRA32_RAM) /* spritebank */
+	AM_RANGE(0x6e0000, 0x6e001f) AM_READ(custom_key_r)
+	AM_RANGE(0x700000, 0x707fff) AM_READ(MRA32_RAM) /* palette */
 ADDRESS_MAP_END
 
-static ADDRESS_MAP_START( namconb2_map, ADDRESS_SPACE_PROGRAM, 32 )
-	AM_RANGE(0x000000, 0x0fffff) AM_READWRITE(MRA32_ROM, MWA32_ROM)
-	AM_RANGE(0x1c0000, 0x1cffff) AM_READWRITE(MRA32_RAM, MWA32_RAM)	/* workram */
-	AM_RANGE(0x1e4000, 0x1e4003) AM_READ(MRA32_NOP)	/* ? */
-/*	{ 0x200000, 0x23ffff, MRA32_RAM },	 // workram (shared with MCU) /*/
-	AM_RANGE(0x200000, 0x2fffff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&namconb1_workram32)	/* workram (shared with MCU) */
+static ADDRESS_MAP_START( namconb1_writemem, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x000000, 0x0fffff) AM_WRITE(MWA32_ROM)
+	AM_RANGE(0x1c0000, 0x1cffff) AM_WRITE(MWA32_RAM) /* workram */
+	AM_RANGE(0x1e4000, 0x1e4003) AM_WRITE(srand_w)
+	AM_RANGE(0x200000, 0x2fffff) AM_WRITE(sharedram_w) AM_BASE(&namconb1_workram32) /* shared with MCU) */
+	AM_RANGE(0x400000, 0x40001f) AM_WRITE(namconb_cpureg_w) AM_BASE(&namconb_cpureg32) /* cpu control registers */
+	AM_RANGE(0x580000, 0x5807ff) AM_WRITE(MWA32_RAM) AM_BASE(&nvmem32)
+	AM_RANGE(0x600000, 0x61ffff) AM_WRITE(namco_obj32_w)
+	AM_RANGE(0x620000, 0x620007) AM_WRITE(namco_spritepos32_w)
+	AM_RANGE(0x640000, 0x64ffff) AM_WRITE(namconb1_videoram_w) AM_BASE(&videoram32)
+	AM_RANGE(0x660000, 0x66003f) AM_WRITE(MWA32_RAM) AM_BASE(&namconb1_scrollram32)
+	AM_RANGE(0x680000, 0x68000f) AM_WRITE(MWA32_RAM) AM_BASE(&namconb1_spritebank32)
+	AM_RANGE(0x6e0000, 0x6e001f) AM_WRITE(MWA32_NOP) /* custom key write */
+	AM_RANGE(0x700000, 0x707fff) AM_WRITE(MWA32_RAM) AM_BASE(&paletteram32)
+ADDRESS_MAP_END
+
+static ADDRESS_MAP_START( namconb2_readmem, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x000000, 0x0fffff) AM_READ(MRA32_ROM)
+	AM_RANGE(0x1c0000, 0x1cffff) AM_READ(MRA32_RAM)	/* workram */
+	AM_RANGE(0x1e4000, 0x1e4003) AM_READ(randgen_r)
+	AM_RANGE(0x200000, 0x2fffff) AM_READ(MRA32_RAM)	/* workram (shared with MCU) */
 	AM_RANGE(0x400000, 0x4fffff) AM_READ(MRA32_BANK1)/* data ROMs */
-	AM_RANGE(0x600000, 0x6023ff) AM_READ(MRA32_RAM) /* ? */
-	AM_RANGE(0x602400, 0x60247f) AM_READ(MRA32_RAM) /* ? */
-	AM_RANGE(0x602480, 0x603fff) AM_READ(MRA32_RAM) /* ? */
-	AM_RANGE(0x600000, 0x6141ff) AM_READWRITE(namco_obj32_r, namco_obj32_w)
-	AM_RANGE(0x618000, 0x618003) AM_WRITE(MWA32_NOP) /* written when spriteram has been updated */
-	AM_RANGE(0x620000, 0x620007) AM_READWRITE(namco_spritepos32_r, namco_spritepos32_w)
-	AM_RANGE(0x640000, 0x64000f) AM_READWRITE(MRA32_RAM, MWA32_RAM)	/* unknown xy offset */ /* ? */
-	AM_RANGE(0x680000, 0x68ffff) AM_READWRITE(MRA32_RAM, namconb1_videoram_w) AM_BASE(&videoram32)	/* videoram (4 scrolling + 2 fixed) */
-	AM_RANGE(0x6c0000, 0x6c003f) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&namconb1_scrollram32)	/* scrollram, color, pri */
-		/* 0x00..0x1f	tilemap (scrollx,scrolly) pairs
-		 * 0x20..0x2f	tilemap priority
-		 * 0x30..0x3f	tilemap color
-		 */
-	AM_RANGE(0x700000, 0x71ffff) AM_READWRITE(namco_rozvideoram32_r, namco_rozvideoram32_w)
-	AM_RANGE(0x740000, 0x74001f) AM_READWRITE(namco_rozcontrol32_r, namco_rozcontrol32_w)
-	AM_RANGE(0x800000, 0x807fff) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&paletteram32)	/* palette */
-	AM_RANGE(0x900008, 0x90000f) AM_READWRITE(MRA32_RAM, MWA32_RAM) AM_BASE(&namconb1_spritebank32)	/* sprite bank */
-	AM_RANGE(0x940000, 0x94000f) AM_READWRITE(MRA32_RAM, MWA32_RAM)	/* ? */
-	AM_RANGE(0x980000, 0x98000f) AM_READWRITE(namco_rozbank32_r, namco_rozbank32_w)
-	AM_RANGE(0xa00000, 0xa007ff) AM_READWRITE(MRA32_RAM, MWA32_RAM)	/* nvmem */
+	AM_RANGE(0x600000, 0x61ffff) AM_READ(namco_obj32_r)
+	AM_RANGE(0x620000, 0x620007) AM_READ(namco_spritepos32_r)
+	AM_RANGE(0x640000, 0x64000f) AM_READ(MRA32_RAM) /* unknown xy offset */
+	AM_RANGE(0x680000, 0x68ffff) AM_READ(MRA32_RAM) /* videoram (4 scrolling + 2 fixed) */
+	AM_RANGE(0x6c0000, 0x6c003f) AM_READ(MRA32_RAM) /* scrollram, color, pri */
+	AM_RANGE(0x700000, 0x71ffff) AM_READ(namco_rozvideoram32_r)
+	AM_RANGE(0x740000, 0x74001f) AM_READ(namco_rozcontrol32_r)
+	AM_RANGE(0x800000, 0x807fff) AM_READ(MRA32_RAM) /* palette */
+	AM_RANGE(0x900008, 0x90000f) AM_READ(MRA32_RAM) /* sprite bank */
+	AM_RANGE(0x940000, 0x94000f) AM_READ(MRA32_RAM) /* tile bank */
+	AM_RANGE(0x980000, 0x98000f) AM_READ(namco_rozbank32_r)
+	AM_RANGE(0xa00000, 0xa007ff) AM_READ(MRA32_RAM) /* nvmem */
 	AM_RANGE(0xc00000, 0xc0001f) AM_READ(custom_key_r)
-	AM_RANGE(0xc00000, 0xc00003) AM_WRITE(MWA32_NOP) /* custom key (protection) */
-	AM_RANGE(0xf00000, 0xf0001f) AM_READWRITE(MRA32_RAM, MWA32_RAM)	/* ? */ /* misc cpu control registers */
-ADDRESS_MAP_END
+	AM_RANGE(0xf00000, 0xf0001f) AM_READ(MRA32_RAM) /* namconb_cpureg32 */
+ADDRESS_MAP_END /* namconb2_readmem */
 
-static INTERRUPT_GEN( namconb1_interrupt )
-{
-	if( namcos2_gametype == NAMCONB1_GUNBULET )
-	{
-		cpunum_set_input_line(0, 5, HOLD_LINE);
-	}
-	else
-	{
-		cpunum_set_input_line(0, 2, HOLD_LINE);
-	}
-}
+static ADDRESS_MAP_START( namconb2_writemem, ADDRESS_SPACE_PROGRAM, 32 )
+	AM_RANGE(0x000000, 0x0fffff) AM_WRITE(MWA32_ROM)
+	AM_RANGE(0x1c0000, 0x1cffff) AM_WRITE(MWA32_RAM) /* workram */
+	AM_RANGE(0x1e4000, 0x1e4003) AM_WRITE(srand_w)
+	AM_RANGE(0x200000, 0x2fffff) AM_WRITE(sharedram_w) AM_BASE(&namconb1_workram32) /* shared with MCU */
+	AM_RANGE(0x600000, 0x61ffff) AM_WRITE(namco_obj32_w)
+	AM_RANGE(0x620000, 0x620007) AM_WRITE(namco_spritepos32_w)
+	AM_RANGE(0x640000, 0x64000f) AM_WRITE(MWA32_RAM) /* unk xy offset */
+	AM_RANGE(0x680000, 0x68ffff) AM_WRITE(namconb1_videoram_w) AM_BASE(&videoram32)
+	AM_RANGE(0x6c0000, 0x6c003f) AM_WRITE(MWA32_RAM) AM_BASE(&namconb1_scrollram32)
+	AM_RANGE(0x700000, 0x71ffff) AM_WRITE(namco_rozvideoram32_w)
+	AM_RANGE(0x740000, 0x74001f) AM_WRITE(namco_rozcontrol32_w)
+	AM_RANGE(0x800000, 0x807fff) AM_WRITE(MWA32_RAM) AM_BASE(&paletteram32)
+	AM_RANGE(0x900008, 0x90000f) AM_WRITE(MWA32_RAM) AM_BASE(&namconb1_spritebank32)
+	AM_RANGE(0x940000, 0x94000f) AM_WRITE(MWA32_RAM) AM_BASE(&namconb1_tilebank32)
+	AM_RANGE(0x980000, 0x98000f) AM_WRITE(namco_rozbank32_w)
+	AM_RANGE(0xa00000, 0xa007ff) AM_WRITE(MWA32_RAM) /* nvmem */
+	AM_RANGE(0xc00000, 0xc0001f) AM_WRITE(MWA32_NOP) /* custom key (protection) */
+	AM_RANGE(0xf00000, 0xf0001f) AM_WRITE(MWA32_RAM) AM_BASE(&namconb_cpureg32)
+ADDRESS_MAP_END /* namconb2_writemem */
 
-static INTERRUPT_GEN( namconb2_interrupt )
-{
-	if (cpu_getiloops() == 0)
-	{
-		cpunum_set_input_line(0, 1, HOLD_LINE);
-	}
-	else
-	{
-		cpunum_set_input_line(0, 5, HOLD_LINE);
-	}
-}
+#define MASTER_CLOCK_HZ 48384000
+
+NAMCO_C7X_HARDWARE
+
 
 static MACHINE_DRIVER_START( namconb1 )
-
-	/* basic machine hardware */
-	MDRV_CPU_ADD(M68EC020,25000000/2) /* 25 MHz? */
-	MDRV_CPU_PROGRAM_MAP(namconb1_map, 0)
+	MDRV_CPU_ADD(M68EC020,MASTER_CLOCK_HZ/2)
+	MDRV_CPU_PROGRAM_MAP(namconb1_readmem,namconb1_writemem)
 	MDRV_CPU_VBLANK_INT(namconb1_interrupt,1)
 
-	MDRV_FRAMES_PER_SECOND(60)
+	NAMCO_C7X_MCU(MASTER_CLOCK_HZ/3)
+
+	MDRV_FRAMES_PER_SECOND(59.7)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
-
 	MDRV_NVRAM_HANDLER(namconb1)
-
-	/* video hardware */
-	MDRV_VIDEO_ATTRIBUTES(VIDEO_TYPE_RASTER)
+	MDRV_VIDEO_ATTRIBUTES(VIDEO_TYPE_RASTER|VIDEO_HAS_SHADOWS)
 	MDRV_SCREEN_SIZE(NAMCONB1_COLS*8, NAMCONB1_ROWS*8) /* 288x224 pixels */
 	MDRV_VISIBLE_AREA(0*8, NAMCONB1_COLS*8-1, 0*8, NAMCONB1_ROWS*8-1)
 	MDRV_GFXDECODE(gfxdecodeinfo)
 	MDRV_PALETTE_LENGTH(0x2000)
-
 	MDRV_VIDEO_START(namconb1)
 	MDRV_VIDEO_UPDATE(namconb1)
 
-	/* sound hardware */
-	MDRV_SOUND_ATTRIBUTES(SOUND_SUPPORTS_STEREO)
-	/* similar to C140?  managed by MCU */
+	NAMCO_C7X_SOUND(MASTER_CLOCK_HZ/3)
 MACHINE_DRIVER_END
 
 static MACHINE_DRIVER_START( namconb2 )
-
-	/* basic machine hardware */
-	MDRV_CPU_ADD(M68EC020,25000000) /* 25 MHz? */
-	MDRV_CPU_PROGRAM_MAP(namconb2_map, 0)
+	MDRV_CPU_ADD(M68EC020,MASTER_CLOCK_HZ/2)
+	MDRV_CPU_PROGRAM_MAP(namconb2_readmem,namconb2_writemem)
 	MDRV_CPU_VBLANK_INT(namconb2_interrupt,1)
 
-	MDRV_FRAMES_PER_SECOND(60)
+	NAMCO_C7X_MCU(MASTER_CLOCK_HZ/3)
+	
+	MDRV_FRAMES_PER_SECOND(59.7)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
-
-	/* video hardware */
-	MDRV_VIDEO_ATTRIBUTES(VIDEO_TYPE_RASTER)
+	MDRV_VIDEO_ATTRIBUTES(VIDEO_TYPE_RASTER|VIDEO_HAS_SHADOWS)
 	MDRV_SCREEN_SIZE(NAMCONB1_COLS*8, NAMCONB1_ROWS*8) /* 288x224 pixels */
 	MDRV_VISIBLE_AREA(0*8, NAMCONB1_COLS*8-1, 0*8, NAMCONB1_ROWS*8-1)
 	MDRV_GFXDECODE(gfxdecodeinfo2)
 	MDRV_PALETTE_LENGTH(0x2000)
-
 	MDRV_VIDEO_START(namconb2)
 	MDRV_VIDEO_UPDATE(namconb2)
 
-	/* sound hardware */
-	MDRV_SOUND_ATTRIBUTES(SOUND_SUPPORTS_STEREO)
+	NAMCO_C7X_SOUND(MASTER_CLOCK_HZ/3) 
 MACHINE_DRIVER_END
 
 /***************************************************************/
@@ -702,7 +890,10 @@ ROM_START( ptblank )
 	ROM_LOAD32_WORD( "gn2mprub.13b", 0x00000, 0x80000, CRC(3bf4985a) SHA1(f559e0d5f55d23d886fe61bd7d5ca556acc7f87c) )
 
 	ROM_REGION( 0x20000, REGION_CPU2, 0 ) /* sound program */
+
+	ROM_REGION( 0x100000, REGION_USER4, 0 ) /* sound data and MCU BIOS */
 	ROM_LOAD( "gn1-spr0.bin", 0, 0x20000, CRC(6836ba38) SHA1(6ea17ea4bbb59be108e8887acd7871409580732f) )
+	NAMCO_C7X_BIOS
 
 	ROM_REGION( 0x200000, REGION_SOUND1, 0 )
 	ROM_LOAD( "gn1-voi0.bin", 0, 0x200000, CRC(05477eb7) SHA1(f2eaacb5dbac06c37c56b9b131230c9cf6602221) )
@@ -729,7 +920,10 @@ ROM_START( gunbulet )
 	ROM_LOAD32_WORD( "gn1-mpru.bin", 0x00000, 0x80000, CRC(72a4db07) SHA1(8c5e1e51cd961b311d03f7b21f36a5bd5e8e9104) )
 
 	ROM_REGION( 0x20000, REGION_CPU2, 0 ) /* sound program */
+
+	ROM_REGION( 0x100000, REGION_USER4, 0 ) /* sound data and MCU BIOS */
 	ROM_LOAD( "gn1-spr0.bin", 0, 0x20000, CRC(6836ba38) SHA1(6ea17ea4bbb59be108e8887acd7871409580732f) )
+	NAMCO_C7X_BIOS
 
 	ROM_REGION( 0x200000, REGION_SOUND1, 0 )
 	ROM_LOAD( "gn1-voi0.bin", 0, 0x200000, CRC(05477eb7) SHA1(f2eaacb5dbac06c37c56b9b131230c9cf6602221) )
@@ -756,7 +950,10 @@ ROM_START( nebulray )
 	ROM_LOAD32_WORD( "nr2-mprl.15b", 0x00002, 0x80000, CRC(0431b6d4) SHA1(54c96e8ac9e753956c31bdef79d390f1c20e10ff) )
 
 	ROM_REGION( 0x20000, REGION_CPU2, 0 ) /* sound program */
+
+	ROM_REGION( 0x100000, REGION_USER4, 0 ) /* sound data and MCU BIOS */
 	ROM_LOAD( "nr1-spr0", 0, 0x20000, CRC(1cc2b44b) SHA1(161f4ed39fabe89d7ee1d539f8b9f08cd0ff3111) )
+	NAMCO_C7X_BIOS
 
 	ROM_REGION( 0x200000, REGION_SOUND1, 0 )
 	ROM_LOAD( "nr1-voi0", 0, 0x200000, CRC(332d5e26) SHA1(9daddac3fbe0709e25ed8e0b456bac15bfae20d7) )
@@ -790,7 +987,10 @@ ROM_START( nebulryj )
 	ROM_LOAD32_WORD( "nr1-mprl", 0x00002, 0x80000, CRC(fae5f62c) SHA1(143d716abbc834aac6270db3bbb89ec71ea3804d) )
 
 	ROM_REGION( 0x20000, REGION_CPU2, 0 ) /* sound program */
+
+	ROM_REGION( 0x100000, REGION_USER4, 0 ) /* sound data and MCU BIOS */
 	ROM_LOAD( "nr1-spr0", 0, 0x20000, CRC(1cc2b44b) SHA1(161f4ed39fabe89d7ee1d539f8b9f08cd0ff3111) )
+	NAMCO_C7X_BIOS
 
 	ROM_REGION( 0x200000, REGION_SOUND1, 0 )
 	ROM_LOAD( "nr1-voi0", 0, 0x200000, CRC(332d5e26) SHA1(9daddac3fbe0709e25ed8e0b456bac15bfae20d7) )
@@ -824,7 +1024,10 @@ ROM_START( gslgr94u )
 	ROM_LOAD32_WORD( "gse2mpru.bin", 0x00000, 0x80000, CRC(b6afd238) SHA1(438a3411ac8ce3d22d5da8c0800738cb8d2994a9) )
 
 	ROM_REGION( 0x20000, REGION_CPU2, 0 ) /* sound program */
+
+	ROM_REGION( 0x100000, REGION_USER4, 0 ) /* sound data and MCU BIOS */
 	ROM_LOAD( "gse2spr0.bin", 0, 0x20000, CRC(17e87cfc) SHA1(9cbeadb6dfcb736e8c80eab344f70fc2f58469d6) )
+	NAMCO_C7X_BIOS
 
 	ROM_REGION( 0x200000, REGION_SOUND1, 0 )
 	ROM_LOAD( "gse-voi0.bin", 0, 0x200000, CRC(d3480574) SHA1(0c468ed060769b36b7e41cf4919cb6d8691d64f6) )
@@ -849,7 +1052,10 @@ ROM_START( sws95 )
 	ROM_LOAD32_WORD( "ss51mpru.bin", 0x00000, 0x80000, CRC(0d93d261) SHA1(5edef26e2c86dbc09727d910af92747d022e4fed) )
 
 	ROM_REGION( 0x80000, REGION_CPU2, 0 ) /* sound program */
+
+	ROM_REGION( 0x100000, REGION_USER4, 0 ) /* sound data and MCU BIOS */
 	ROM_LOAD( "ss51spr0.bin", 0, 0x80000, CRC(71cb12f5) SHA1(6e13bd16a5ba14d6e47a21875db3663ada3c06a5) )
+	NAMCO_C7X_BIOS
 
 	ROM_REGION( 0x200000, REGION_SOUND1, 0 )
 	ROM_LOAD( "ss51voi0.bin", 0, 0x200000, CRC(2740ec72) SHA1(9694a7378ea72771d2b1d43db6d74ed347ba27d3) )
@@ -875,7 +1081,10 @@ ROM_START( sws96 )
 	ROM_LOAD32_WORD( "ss61mpru.bin", 0x00000, 0x80000, CRC(0abdbb83) SHA1(67e8b712291f9bcf2c3a52fbc451fad54679cab8) )
 
 	ROM_REGION( 0x80000, REGION_CPU2, 0 ) /* sound program */
+
+	ROM_REGION( 0x100000, REGION_USER4, 0 ) /* sound data and MCU BIOS */
 	ROM_LOAD( "ss61spr0.bin", 0, 0x80000, CRC(71cb12f5) SHA1(6e13bd16a5ba14d6e47a21875db3663ada3c06a5) )
+	NAMCO_C7X_BIOS
 
 	ROM_REGION( 0x200000, REGION_SOUND1, 0 )
 	ROM_LOAD( "ss61voi0.bin", 0, 0x200000, CRC(2740ec72) SHA1(9694a7378ea72771d2b1d43db6d74ed347ba27d3) )
@@ -900,7 +1109,10 @@ ROM_START( sws97 )
 	ROM_LOAD32_WORD( "ss71mpru.bin", 0x00000, 0x80000, CRC(3444f5a8) SHA1(8d0f35b3ba8f65dbc67c3b2d273833227a8b8b2a) )
 
 	ROM_REGION( 0x80000, REGION_CPU2, 0 ) /* sound program */
+
+	ROM_REGION( 0x100000, REGION_USER4, 0 ) /* sound data and MCU BIOS */
 	ROM_LOAD( "ss71spr0.bin", 0, 0x80000, CRC(71cb12f5) SHA1(6e13bd16a5ba14d6e47a21875db3663ada3c06a5) )
+	NAMCO_C7X_BIOS
 
 	ROM_REGION( 0x200000, REGION_SOUND1, 0 )
 	ROM_LOAD( "ss71voi0.bin", 0, 0x200000, CRC(2740ec72) SHA1(9694a7378ea72771d2b1d43db6d74ed347ba27d3) )
@@ -925,7 +1137,10 @@ ROM_START( vshoot )
 	ROM_LOAD32_WORD( "vsj1mpru.13b", 0x00000, 0x80000, CRC(c63eb92d) SHA1(f93bd4b91daee645677955020dc8df14dc9bfd27) )
 
 	ROM_REGION( 0x80000, REGION_CPU2, 0 ) /* sound program */
+
+	ROM_REGION( 0x100000, REGION_USER4, 0 ) /* sound data and MCU BIOS */
 	ROM_LOAD( "vsj1spr0.5b", 0, 0x80000, CRC(b0c71aa6) SHA1(a94fae02b46a645ff728d2f98827c85ff155892b) )
+	NAMCO_C7X_BIOS
 
 	ROM_REGION( 0x200000, REGION_SOUND1, 0 )
 	ROM_LOAD( "vsjvoi-0.5j", 0, 0x200000, CRC(0528c9ed) SHA1(52b67978fdeb97b77065575774a7ddeb49fe1d81) )
@@ -952,7 +1167,10 @@ ROM_START( outfxies )
 	ROM_LOAD32_WORD( "ou2mpru.11d", 0x00000, 0x80000, CRC(ab5083fb) SHA1(cb2e7a4838c2b80057edb83ea63116bccb1394d3) )
 
 	ROM_REGION( 0x80000, REGION_CPU2, 0 ) /* sound program */
+
+	ROM_REGION( 0x100000, REGION_USER4, 0 ) /* sound data and MCU BIOS */
 	ROM_LOAD( "ou1spr0.5b", 0, 0x80000, CRC(60cee566) SHA1(2f3b96793816d90011586e0f9f71c58b636b6d4c) )
+	NAMCO_C7X_BIOS
 
 	ROM_REGION( 0x200000, REGION_SOUND1, 0 )
 	ROM_LOAD( "ou1voi0.6n", 0, 0x200000, CRC(2d8fb271) SHA1(bde9d45979728f5a2cd8ec89f5f81bf16b694cc2) )
@@ -994,7 +1212,10 @@ ROM_START( outfxesj )
 	ROM_LOAD32_WORD( "ou1-mpru.11d", 0x00000, 0x80000, CRC(d98308fb) SHA1(fdefeebf56464a20e3aaefd88df4eee9f7b5c4f3) )
 
 	ROM_REGION( 0x80000, REGION_CPU2, 0 ) /* sound program */
+
+	ROM_REGION( 0x100000, REGION_USER4, 0 ) /* sound data and MCU BIOS */
 	ROM_LOAD( "ou1spr0.5b", 0, 0x80000, CRC(60cee566) SHA1(2f3b96793816d90011586e0f9f71c58b636b6d4c) )
+	NAMCO_C7X_BIOS
 
 	ROM_REGION( 0x200000, REGION_SOUND1, 0 )
 	ROM_LOAD( "ou1voi0.6n", 0, 0x200000, CRC(2d8fb271) SHA1(bde9d45979728f5a2cd8ec89f5f81bf16b694cc2) )
@@ -1037,11 +1258,16 @@ ROM_START( machbrkr )
 	ROM_LOAD32_WORD( "mb1_mpru.11d", 0x00000, 0x80000, CRC(fb1ff916) SHA1(e0ba96c1f26a60f87d8050e582e164d91e132183) )
 
 	ROM_REGION( 0x80000, REGION_CPU2, 0 ) /* sound program */
-	ROM_LOAD( "mb1_spr0.5b", 0, 0x80000, CRC(d10f6272) SHA1(cb99e06e050dbf86998ea51ef2ca130b2acfb2f6) )
 
-	ROM_REGION( 0x400000, REGION_SOUND1, 0 )
+	ROM_REGION( 0x100000, REGION_USER4, 0 ) /* sound data and MCU BIOS */
+	ROM_LOAD( "mb1_spr0.5b", 0, 0x80000, CRC(d10f6272) SHA1(cb99e06e050dbf86998ea51ef2ca130b2acfb2f6) )
+	NAMCO_C7X_BIOS
+
+	ROM_REGION( 0x1000000, REGION_SOUND1, 0 )
 	ROM_LOAD( "mb1_voi0.6n", 0x000000, 0x200000, CRC(d363ca3b) SHA1(71650b66ca3eb00f6ad7d3f1df0f37210b77b942) )
-	ROM_LOAD( "mb1_voi1.6p", 0x200000, 0x200000, CRC(7e1c2603) SHA1(533098a54fb897931f1d75be9e69a5c047e4c446) )
+	ROM_RELOAD( 0x400000, 0x200000)
+	ROM_LOAD( "mb1_voi1.6p", 0x800000, 0x200000, CRC(7e1c2603) SHA1(533098a54fb897931f1d75be9e69a5c047e4c446) )
+	ROM_RELOAD( 0xc00000, 0x200000)
 
 	ROM_REGION( 0x200000, NAMCONB1_TILEMASKREGION, 0 )
 	ROM_LOAD( "mb1_shas.12s", 0, 0x100000, CRC(c51c614b) SHA1(519ecad2e4543c05ec35a727f4c875ab006291af) )
@@ -1100,13 +1326,13 @@ INPUT_PORTS_START( gunbulet )
 	PORT_BIT( 0x80, IP_ACTIVE_HIGH, IPT_START2 )
 
 	PORT_START
-	PORT_ANALOG( 0xff, 0x80, IPT_LIGHTGUN_X, 50, 4, 0, 255 )
+	PORT_ANALOG( 0xff, 0x80, IPT_LIGHTGUN_X, 50, 10, 0, 255 )
 	PORT_START
-	PORT_ANALOG( 0xff, 0x80, IPT_LIGHTGUN_Y, 50, 4, 0, 255 )
+	PORT_ANALOG( 0xff, 0x80, IPT_LIGHTGUN_Y, 50, 10, 0, 255 )
 	PORT_START
-	PORT_ANALOG( 0xff, 0x80, IPT_LIGHTGUN_X | IPF_PLAYER2, 50, 4, 0, 255 )
+	PORT_ANALOG( 0xff, 0x80, IPT_LIGHTGUN_X | IPF_PLAYER2, 50, 10, 0, 255 )
 	PORT_START
-	PORT_ANALOG( 0xff, 0x80, IPT_LIGHTGUN_Y | IPF_PLAYER2, 50, 4, 0, 255 )
+	PORT_ANALOG( 0xff, 0x80, IPT_LIGHTGUN_Y | IPF_PLAYER2, 50, 10, 0, 255 )
 INPUT_PORTS_END
 
 INPUT_PORTS_START( machbrkr )
@@ -1161,6 +1387,54 @@ INPUT_PORTS_START( machbrkr )
 	PORT_BIT( 0x80, IP_ACTIVE_HIGH, IPT_START4 )
 INPUT_PORTS_END
 
+INPUT_PORTS_START( outfxies )
+	PORT_START
+	PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_COIN1 )
+	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_COIN2 )
+
+	PORT_START
+	PORT_DIPNAME( 0x01, 0x00, "Freeze Screen" )
+	PORT_DIPSETTING(    0x00, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x01, DEF_STR( On ) )
+	PORT_DIPNAME( 0x02, 0x00, "DSW1 (Test)" )
+	PORT_DIPSETTING(    0x00, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x02, DEF_STR( On ) )
+	PORT_DIPNAME( 0x04, 0x00, "Alternate Test Switch" )
+	PORT_DIPSETTING(    0x00, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x04, DEF_STR( On ) )
+	PORT_BIT( 0x08, IP_ACTIVE_HIGH, IPT_SERVICE1 )
+	PORT_DIPNAME( 0x10, 0x00, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x10, DEF_STR( On ) )
+	PORT_DIPNAME( 0x20, 0x00, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x20, DEF_STR( On ) )
+	PORT_DIPNAME( 0x40, 0x00, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x40, DEF_STR( On ) )
+	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_UNUSED ) /* C75 status */
+
+	PORT_START
+	PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_JOYSTICK_RIGHT | IPF_8WAY )
+	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_JOYSTICK_LEFT | IPF_8WAY )
+	PORT_BIT( 0x04, IP_ACTIVE_HIGH, IPT_JOYSTICK_DOWN | IPF_8WAY )
+	PORT_BIT( 0x08, IP_ACTIVE_HIGH, IPT_JOYSTICK_UP | IPF_8WAY )
+	PORT_BIT( 0x10, IP_ACTIVE_HIGH, IPT_BUTTON1 )
+	PORT_BIT( 0x20, IP_ACTIVE_HIGH, IPT_BUTTON2 )
+	PORT_BIT( 0x40, IP_ACTIVE_HIGH, IPT_BUTTON3 )
+	PORT_BIT( 0x80, IP_ACTIVE_HIGH, IPT_START1 )
+
+	PORT_START
+	PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_JOYSTICK_RIGHT | IPF_8WAY | IPF_PLAYER2 )
+	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_JOYSTICK_LEFT | IPF_8WAY | IPF_PLAYER2 )
+	PORT_BIT( 0x04, IP_ACTIVE_HIGH, IPT_JOYSTICK_DOWN | IPF_8WAY | IPF_PLAYER2 )
+	PORT_BIT( 0x08, IP_ACTIVE_HIGH, IPT_JOYSTICK_UP | IPF_8WAY | IPF_PLAYER2 )
+	PORT_BIT( 0x10, IP_ACTIVE_HIGH, IPT_BUTTON1 | IPF_PLAYER2 )
+	PORT_BIT( 0x20, IP_ACTIVE_HIGH, IPT_BUTTON2 | IPF_PLAYER2 )
+	PORT_BIT( 0x40, IP_ACTIVE_HIGH, IPT_BUTTON3 | IPF_PLAYER2 )
+	PORT_BIT( 0x80, IP_ACTIVE_HIGH, IPT_START2 )
+INPUT_PORTS_END
+
 INPUT_PORTS_START( namconb1 )
 	PORT_START
 	PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_COIN1 )
@@ -1197,7 +1471,7 @@ INPUT_PORTS_START( namconb1 )
 	PORT_BIT( 0x20, IP_ACTIVE_HIGH, IPT_BUTTON2 )
 	PORT_BIT( 0x40, IP_ACTIVE_HIGH, IPT_BUTTON3 )
 	PORT_BIT( 0x80, IP_ACTIVE_HIGH, IPT_START1 )
-
+	
 	PORT_START
 	PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_JOYSTICK_RIGHT | IPF_8WAY | IPF_PLAYER2 )
 	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_JOYSTICK_LEFT | IPF_8WAY | IPF_PLAYER2 )
@@ -1209,22 +1483,20 @@ INPUT_PORTS_START( namconb1 )
 	PORT_BIT( 0x80, IP_ACTIVE_HIGH, IPT_START2 )
 INPUT_PORTS_END
 
-
-
-GAMEX( 1994, nebulray, 0,        namconb1, namconb1, nebulray, ROT90, "Namco", "Nebulas Ray (World)", GAME_NO_SOUND )
-GAMEX( 1994, nebulryj, nebulray, namconb1, namconb1, nebulray, ROT90, "Namco", "Nebulas Ray (Japan)", GAME_NO_SOUND )
-GAMEX( 1994, ptblank,  0,        namconb1, gunbulet, gunbulet, ROT0,  "Namco", "Point Blank", GAME_NO_SOUND )
-GAMEX( 1994, gunbulet, ptblank,  namconb1, gunbulet, gunbulet, ROT0,  "Namco", "Gun Bullet (Japan)", GAME_NO_SOUND )
-GAMEX( 1994, gslgr94u, 0,        namconb1, namconb1, gslgr94u, ROT0,  "Namco", "Great Sluggers '94", GAME_NO_SOUND )
-GAMEX( 1995, sws95,    0,        namconb1, namconb1, sws95,    ROT0,  "Namco", "Super World Stadium '95 (Japan)", GAME_NO_SOUND )
-GAMEX( 1996, sws96,    0,        namconb1, namconb1, sws96,    ROT0,  "Namco", "Super World Stadium '96 (Japan)", GAME_NO_SOUND )
-GAMEX( 1997, sws97,    0,        namconb1, namconb1, sws97,    ROT0,  "Namco", "Super World Stadium '97 (Japan)", GAME_NO_SOUND )
-GAMEX( 1994, vshoot,   0,        namconb1, namconb1, vshoot,   ROT0,  "Namco", "J-League Soccer V-Shoot", GAME_NO_SOUND )
+GAMEX( 1994, nebulray, 0,        namconb1, namconb1, nebulray, ROT90, "Namco", "Nebulas Ray (World)", GAME_IMPERFECT_SOUND )
+GAMEX( 1994, nebulryj, nebulray, namconb1, namconb1, nebulray, ROT90, "Namco", "Nebulas Ray (Japan)", GAME_IMPERFECT_SOUND )
+GAMEX( 1994, ptblank,  0,        namconb1, gunbulet, gunbulet, ROT0,  "Namco", "Point Blank", GAME_IMPERFECT_SOUND )
+GAMEX( 1994, gunbulet, ptblank,  namconb1, gunbulet, gunbulet, ROT0,  "Namco", "Gun Bullet (Japan)", GAME_IMPERFECT_SOUND )
+GAMEX( 1994, gslgr94u, 0,        namconb1, namconb1, gslgr94u, ROT0,  "Namco", "Great Sluggers '94", GAME_IMPERFECT_SOUND )
+GAMEX( 1995, sws95,    0,        namconb1, namconb1, sws95,    ROT0,  "Namco", "Super World Stadium '95 (Japan)", GAME_IMPERFECT_SOUND )
+GAMEX( 1996, sws96,    0,        namconb1, namconb1, sws96,    ROT0,  "Namco", "Super World Stadium '96 (Japan)", GAME_IMPERFECT_SOUND )
+GAMEX( 1997, sws97,    0,        namconb1, namconb1, sws97,    ROT0,  "Namco", "Super World Stadium '97 (Japan)", GAME_IMPERFECT_SOUND )
+GAMEX( 1994, vshoot,   0,        namconb1, namconb1, vshoot,   ROT0,  "Namco", "J-League Soccer V-Shoot", GAME_IMPERFECT_SOUND )
 
 /*     YEAR, NAME,     PARENT,   MACHINE,  INPUT,    INIT,     MNTR,  COMPANY, FULLNAME,   FLAGS)*/
-GAMEX( 1994, outfxies, 0,		 namconb2, namconb1, outfxies, ROT0, "Namco", "Outfoxies", GAME_IMPERFECT_GRAPHICS|GAME_NO_SOUND )
-GAMEX( 1994, outfxesj, outfxies, namconb2, namconb1, outfxies, ROT0, "Namco", "Outfoxies (Japan)", GAME_IMPERFECT_GRAPHICS|GAME_NO_SOUND )
-GAMEX( 1995, machbrkr, 0,		 namconb2, namconb1, machbrkr, ROT0, "Namco", "Mach Breakers (Japan)", GAME_IMPERFECT_GRAPHICS|GAME_NO_SOUND )
+GAMEX( 1994, outfxies, 0,		 namconb2, outfxies, outfxies, ROT0, "Namco", "Outfoxies", GAME_IMPERFECT_SOUND )
+GAMEX( 1994, outfxesj, outfxies, namconb2, outfxies, outfxies, ROT0, "Namco", "Outfoxies (Japan)", GAME_IMPERFECT_SOUND )
+GAMEX( 1995, machbrkr, 0,		 namconb2, namconb1, machbrkr, ROT0, "Namco", "Mach Breakers (Japan)", GAME_IMPERFECT_GRAPHICS | GAME_IMPERFECT_SOUND )
 
 
 void namconb1_statics_register(void)
