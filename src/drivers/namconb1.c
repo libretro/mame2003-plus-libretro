@@ -570,9 +570,11 @@ static DRIVER_INIT( outfxies )
 	namcoc7x_on_driver_init();
 }
 
+static data16_t count;
+
 static READ32_HANDLER( custom_key_r )
 {
-	static data16_t count;
+	data16_t count;
 	data16_t old_count = count;
 
 	do
