@@ -1501,5 +1501,5 @@ GAMEX( 1995, machbrkr, 0,		 namconb2, namconb1, machbrkr, ROT0, "Namco", "Mach B
 
 void namconb1_statics_register(void)
 {
-	state_save_register_UINT16("namconb1", 0, "custom_key_r_count", &custom_key_r_count, 1);
+	state_save_register_UINT16("namconb1", 0, "count", &count, 1);
 }
