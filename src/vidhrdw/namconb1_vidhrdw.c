@@ -137,6 +137,14 @@ namconb1_install_palette( void )
 	}
 }
 
+  static int toggle;
+	static data16_t credits;
+	static int old_coin_state;
+	static int old_p1;
+	static int old_p2;
+	static int old_p3;
+	static int old_p4;
+
 /**
  * MCU simulation.  It manages coinage, input ports, and presumably
  * communication with the sound CPU.
@@ -144,13 +152,6 @@ namconb1_install_palette( void )
 static void
 handle_mcu( void )
 {
-	static int toggle;
-	static data16_t credits;
-	static int old_coin_state;
-	static int old_p1;
-	static int old_p2;
-	static int old_p3;
-	static int old_p4;
 	int new_coin_state = readinputport(0)&0x3; /* coin1,2 */
 	unsigned dsw = readinputport(1)<<16;
 	unsigned p1 = readinputport(2);
