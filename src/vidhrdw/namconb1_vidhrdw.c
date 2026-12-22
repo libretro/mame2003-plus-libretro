@@ -434,11 +434,11 @@ VIDEO_START( namconb2 )
 
 static void namconb1_video_statics_register(void)
 {
-	state_save_register_int("namconb1_vid", 0, "handle_mcu_toggle", &handle_mcu_toggle);
-	state_save_register_UINT16("namconb1_vid", 0, "handle_mcu_credits", &handle_mcu_credits, 1);
-	state_save_register_int("namconb1_vid", 0, "handle_mcu_old_coin_state", &handle_mcu_old_coin_state);
-	state_save_register_int("namconb1_vid", 0, "handle_mcu_old_p1", &handle_mcu_old_p1);
-	state_save_register_int("namconb1_vid", 0, "handle_mcu_old_p2", &handle_mcu_old_p2);
-	state_save_register_int("namconb1_vid", 0, "handle_mcu_old_p3", &handle_mcu_old_p3);
-	state_save_register_int("namconb1_vid", 0, "handle_mcu_old_p4", &handle_mcu_old_p4);
+	state_save_register_int("namconb1_vid", 0, "toggle", &toggle);
+	state_save_register_UINT16("namconb1_vid", 0, "credits", &credits, 1);
+	state_save_register_int("namconb1_vid", 0, "old_coin_state", &old_coin_state);
+	state_save_register_int("namconb1_vid", 0, "old_p1", &old_p1);
+	state_save_register_int("namconb1_vid", 0, "old_p2", &old_p2);
+	state_save_register_int("namconb1_vid", 0, "old_p3", &old_p3);
+	state_save_register_int("namconb1_vid", 0, "old_p4", &old_p4);
 }
