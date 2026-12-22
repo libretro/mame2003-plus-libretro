@@ -17,11 +17,13 @@ void namconb1_statics_register(void);
 static int tilemap_palette_bank[6];
 static UINT8 *mpMaskData;
 static struct tilemap *background[6];
+static data32_t tilemap_tile_bank[4];
 
 /* nth_word32 is a general-purpose utility function, which allows us to
  * read from 32-bit aligned memory as if it were an array of 16 bit words.
  */
-INLINE data16_t nth_word32( const data32_t *source, int which )
+INLINE data16_t
+nth_word32( const data32_t *source, int which )
 {
 	source += which/2;
 	if( which&1 )
@@ -50,7 +52,8 @@ nth_byte32( const data32_t *pSource, int which )
 		}
 } /* nth_byte32 */
 
-INLINE void tilemapNB1_get_info(int tile_index,int tilemap_color,const data32_t *tilemap_videoram)
+INLINE void
+tilemapNB1_get_info(int tile_index,int tilemap_color,const data32_t *tilemap_videoram)
 {
 	data16_t tile = nth_word32( tilemap_videoram, tile_index );
 	SET_TILE_INFO(
@@ -105,7 +108,8 @@ WRITE32_HANDLER( namconb1_videoram_w )
 	}
 }
 
-static void namconb1_install_palette( void )
+static void
+namconb1_install_palette( void )
 {
 	int pen, page, dword_offset, byte_offset;
 	data32_t r,g,b;
@@ -133,14 +137,6 @@ static void namconb1_install_palette( void )
 	}
 }
 
-static int handle_mcu_toggle;
-static data16_t handle_mcu_credits;
-static int handle_mcu_old_coin_state;
-static int handle_mcu_old_p1;
-static int handle_mcu_old_p2;
-static int handle_mcu_old_p3;
-static int handle_mcu_old_p4;
-
 /**
  * MCU simulation.  It manages coinage, input ports, and presumably
  * communication with the sound CPU.
@@ -148,14 +144,21 @@ static int handle_mcu_old_p4;
 static void
 handle_mcu( void )
 {
+	static int toggle;
+	static data16_t credits;
+	static int old_coin_state;
+	static int old_p1;
+	static int old_p2;
+	static int old_p3;
+	static int old_p4;
 	int new_coin_state = readinputport(0)&0x3; /* coin1,2 */
 	unsigned dsw = readinputport(1)<<16;
 	unsigned p1 = readinputport(2);
 	unsigned p2 = readinputport(3);
 	unsigned p3;
 	unsigned p4;
-	handle_mcu_toggle = !handle_mcu_toggle;
-	if( handle_mcu_toggle ) dsw &= ~(0x80<<16);
+	toggle = !toggle;
+	if( toggle ) dsw &= ~(0x80<<16);
 	if( namcos2_gametype == NAMCONB2_MACH_BREAKERS )
 	{
 		p3 = readinputport(4);
@@ -167,27 +170,27 @@ handle_mcu( void )
 		p4 = 0;
 	}
 
-	p1 = (p1&(~handle_mcu_old_p1))|(p1<<8);
-	p2 = (p2&(~handle_mcu_old_p2))|(p2<<8);
-	p3 = (p3&(~handle_mcu_old_p3))|(p3<<8);
-	p4 = (p4&(~handle_mcu_old_p4))|(p4<<8);
+	p1 = (p1&(~old_p1))|(p1<<8);
+	p2 = (p2&(~old_p2))|(p2<<8);
+	p3 = (p3&(~old_p3))|(p3<<8);
+	p4 = (p4&(~old_p4))|(p4<<8);
 
-	handle_mcu_old_p1 = p1;
-	handle_mcu_old_p2 = p2;
-	handle_mcu_old_p3 = p3;
-	handle_mcu_old_p4 = p4;
+	old_p1 = p1;
+	old_p2 = p2;
+	old_p3 = p3;
+	old_p4 = p4;
 
 	namconb1_workram32[0x6000/4] = dsw|p1;
 	namconb1_workram32[0x6004/4] = (p2<<16)|p3;
 	namconb1_workram32[0x6008/4] = p4<<16;
 
-	if( new_coin_state && !handle_mcu_old_coin_state )
+	if( new_coin_state && !old_coin_state )
 	{
-		handle_mcu_credits++;
+		credits++;
 	}
-	handle_mcu_old_coin_state = new_coin_state;
+	old_coin_state = new_coin_state;
 	namconb1_workram32[0x601e/4] &= 0xffff0000;
-	namconb1_workram32[0x601e/4] |= handle_mcu_credits;
+	namconb1_workram32[0x601e/4] |= credits;
 } /* handle_mcu */
 
 static void
@@ -198,10 +201,8 @@ video_update_common( struct mame_bitmap *bitmap, const struct rectangle *cliprec
 
 	handle_mcu();
 	namconb1_install_palette();
-	fillbitmap(priority_bitmap,0,NULL); /* not actually used (yet) */
 
-	/* I have no idea what the background color should be, but I doubt it ever pokes through. */
-	fillbitmap( bitmap, 0, 0 );
+	fillbitmap( bitmap, get_black_pen(), cliprect );
 
 	for( i=0; i<6; i++ )
 	{
@@ -224,12 +225,18 @@ video_update_common( struct mame_bitmap *bitmap, const struct rectangle *cliprec
 		{
 			namco_roz_draw( bitmap,cliprect,pri );
 		}
-
 		for( i=0; i<6; i++ )
 		{
 			if( nth_word32( &namconb1_scrollram32[0x20/4],i ) == pri )
 			{
-				tilemap_draw( bitmap,cliprect,background[i],0,0/*1<<pri*/ );
+				if( namcos2_gametype == NAMCONB1_NEBULRAY && i==3 )
+				{
+					/* HACK; don't draw this tilemap - it contains garbage */
+				}
+				else
+				{
+					tilemap_draw( bitmap,cliprect,background[i],0,0/*1<<pri*/ );
+				}
 			}
 		}
 		namco_obj_draw( bitmap, cliprect, pri );
@@ -256,7 +263,8 @@ VIDEO_UPDATE( namconb1 )
 	}
 }
 
-static int NB1objcode2tile( int code )
+static int
+NB1objcode2tile( int code )
 {
 	int bank;
 	bank = nth_word32( namconb1_spritebank32, code>>11 );
@@ -306,22 +314,27 @@ VIDEO_START( namconb1 )
 INLINE void
 tilemapNB2_get_info(int tile_index,int which,const data32_t *tilemap_videoram)
 {
-	data16_t tile = nth_word32( tilemap_videoram, tile_index );
+	int code = nth_word32( tilemap_videoram, tile_index );
 	int mangle;
 
 	if( namcos2_gametype == NAMCONB2_MACH_BREAKERS )
 	{
-		mangle = tile;
+		/*	00010203 04050607 00010203 04050607 (normal) */
+		/*	00010718 191a1b07 00010708 090a0b07 (alt bank) */
+		int bank = nth_byte32( namconb1_tilebank32, (code>>13)+8 );
+		code &= 0x1fff;
+		code += bank*0x2000;
+		mangle = code;
 	}
 	else
 	{
 		/* the pixmap index is mangled, the transparency bitmask index is not */
-		mangle = tile&~(0x140);
-		if( tile&0x100 ) mangle |= 0x040;
-		if( tile&0x040 ) mangle |= 0x100;
+		mangle = code&~(0x140);
+		if( code&0x100 ) mangle |= 0x040;
+		if( code&0x040 ) mangle |= 0x100;
 	}
 	SET_TILE_INFO( NAMCONB1_TILEGFX,mangle,tilemap_palette_bank[which],0)
-	tile_info.mask_data = 8*tile + mpMaskData;
+	tile_info.mask_data = 8*code + mpMaskData;
 } /* tilemapNB2_get_info */
 
 static void tilemapNB2_get_info0(int tile_index) { tilemapNB2_get_info(tile_index,0,&videoram32[0x0000/4]); }
@@ -333,13 +346,31 @@ static void tilemapNB2_get_info5(int tile_index) { tilemapNB2_get_info(tile_inde
 
 VIDEO_UPDATE( namconb2 )
 {
+	if( paletteram32[0x1800/4]==0x00db00db &&
+		paletteram32[0x1804/4]==0x00910091 )
+	{ /* HACK: adds screen blanking for Outfoxies.
+	   * I'm not sure the exact behavior of these registers.
+	   */
+		fillbitmap( bitmap, get_black_pen(), cliprect );
+		return;
+	}
+
+	if( memcmp(tilemap_tile_bank,namconb1_tilebank32,sizeof(tilemap_tile_bank))!=0 )
+	{
+		int i;
+		for( i=0; i<6; i++ )
+		{
+			tilemap_mark_all_tiles_dirty( background[i] );
+		}
+		memcpy(tilemap_tile_bank,namconb1_tilebank32,sizeof(tilemap_tile_bank));
+	}
 	video_update_common( bitmap, cliprect, 1 );
 } /* namconb2_vh_screenrefresh */
 
-static int NB2objcode2tile( int code )
+static int
+NB2objcode2tile( int code )
 {
-	int bank;
-	bank = nth_byte32( namconb1_spritebank32, (code>>11)&0xf );
+	int bank = nth_byte32( namconb1_spritebank32, (code>>11)&0xf );
 	code &= 0x7ff;
 	if( namcos2_gametype == NAMCONB2_MACH_BREAKERS )
 	{
