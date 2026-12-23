@@ -378,7 +378,7 @@ INLINE void MODIFY_AR_ARP(void)
 
 INLINE void CALCULATE_ADD_CARRY(void)
 {
-	if ( ((INT32)(oldacc.d) < 0) && ((INT32)(R.ACC.d) >= 0) ) {
+	if ( (UINT32)(oldacc.d) > (UINT32)(R.ACC.d) ) {
 		SET1(C_FLAG);
 	}
 	else {
@@ -388,7 +388,7 @@ INLINE void CALCULATE_ADD_CARRY(void)
 
 INLINE void CALCULATE_SUB_CARRY(void)
 {
-	if ( ((INT32)(oldacc.d) >= 0) && ((INT32)(R.ACC.d) < 0) ) {
+	if ( (UINT32)(oldacc.d) < (UINT32)(R.ACC.d) ) {
 		CLR1(C_FLAG);
 	}
 	else {
@@ -531,9 +531,10 @@ static void abst(void)
 {
 		if ( (INT32)(R.ACC.d) < 0 ) {
 			R.ACC.d = -R.ACC.d;
-			if (OVM) {
+			if (R.ACC.d == 0x80000000)
+			{
 				SET0(OV_FLAG);
-				if (R.ACC.d == 0x80000000) R.ACC.d-- ;
+				if (OVM) R.ACC.d-- ;
 			}
 		}
 		CLR1(C_FLAG);
@@ -710,7 +711,7 @@ static void blkd(void)
 		R.ALU.d = M_RDRAM(R.PFC);
 		PUTDATA(R.ALU.d);
 		R.PFC++;
-		tms32025_icount -= (1*CLK);
+		R.tms32025_dec_cycles += (1*CLK);
 }
 static void blkp(void)
 {										/** Fix cycle timing **/
@@ -721,7 +722,7 @@ static void blkp(void)
 		R.ALU.d = M_RDROM(R.PFC);
 		PUTDATA(R.ALU.d);
 		R.PFC++;
-		tms32025_icount -= (2*CLK);
+		R.tms32025_dec_cycles += (2*CLK);
 }
 static void blz(void)
 {
@@ -1089,9 +1090,9 @@ static void mac(void)			/** RAM blocks B0,B1,B2 may be important ! */
 		CALCULATE_ADD_CARRY();
 		GETDATA(0,0);
 		R.Treg = R.ALU.w.l;
-		R.Preg.d = ( R.ALU.w.l * M_RDROM(R.PFC) );
+		R.Preg.d = ( (INT16)R.ALU.w.l * (INT16)M_RDROM(R.PFC) );
 		R.PFC++;
-		tms32025_icount -= (2*CLK);
+		R.tms32025_dec_cycles += (2*CLK);
 }
 static void macd(void)			/** RAM blocks B0,B1,B2 may be important ! */
 {								/** Fix cycle timing **/
@@ -1109,9 +1110,9 @@ static void macd(void)			/** RAM blocks B0,B1,B2 may be important ! */
 			M_WRTRAM((memaccess+1),R.ALU.w.l);
 		}
 		R.Treg = R.ALU.w.l;
-		R.Preg.d = ( R.ALU.w.l * M_RDROM(R.PFC) );
+		R.Preg.d = ( (INT16)R.ALU.w.l * (INT16)M_RDROM(R.PFC) );
 		R.PFC++;
-		tms32025_icount -= (2*CLK);
+		R.tms32025_dec_cycles += (2*CLK);
 }
 static void mar(void)		/* LARP and NOP are a subset of this instruction */
 {
@@ -1381,7 +1382,7 @@ static void sqra(void)
 		CALCULATE_ADD_CARRY();
 		GETDATA(0,0);
 		R.Treg = R.ALU.w.l;
-		R.Preg.d = (R.ALU.w.l * R.ALU.w.l);
+		R.Preg.d = ((INT16)R.ALU.w.l * (INT16)R.ALU.w.l);
 }
 static void sqrs(void)
 {
@@ -1392,7 +1393,7 @@ static void sqrs(void)
 		CALCULATE_SUB_CARRY();
 		GETDATA(0,0);
 		R.Treg = R.ALU.w.l;
-		R.Preg.d = (R.ALU.w.l * R.ALU.w.l);
+		R.Preg.d = ((INT16)R.ALU.w.l * (INT16)R.ALU.w.l);
 }
 static void sst(void)
 {
@@ -1517,7 +1518,7 @@ static void tblr(void)
 		}
 		R.ALU.w.l = M_RDROM(R.PFC);
 		if ( (CNF0) && ( (UINT16)(R.PFC) >= 0xff00 ) ) {}	/** TMS32025 only */
-		else tms32025_icount -= (1*CLK);
+		else R.tms32025_dec_cycles += (1*CLK);
 		PUTDATA(R.ALU.w.l);
 		R.PFC++;
 }
@@ -1527,9 +1528,9 @@ static void tblw(void)
 		{
 			R.PFC = R.ACC.w.l;
 		}
-		tms32025_icount -= (1*CLK);
+		R.tms32025_dec_cycles += (1*CLK);
 		GETDATA(0,0);
-		if (R.external_mem_access) tms32025_icount -= (1*CLK);
+		if (R.external_mem_access) R.tms32025_dec_cycles += (1*CLK);
 		M_WRTROM(R.PFC, R.ALU.w.l);
 		R.PFC++;
 }
@@ -2005,7 +2006,7 @@ static int tms32025_execute(int cycles)
 	else {
 		if (R.hold == 1) {
 			S_OUT(TMS32025_HOLDA,CLEAR_LINE);	/* Hold-Ack (active low) */
-			tms32025_icount -= 3;
+			process_timer(3);
 		}
 		R.hold = 0;
 	}
@@ -2273,10 +2274,10 @@ void tms32025_get_info(UINT32 state, union cpuinfo *info)
 		case CPUINFO_INT_MAX_CYCLES:					info->i = 5*CLK;						break;
 		
 		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_PROGRAM:	info->i = 16;					break;
-		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_PROGRAM: info->i = 16+1;					break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_PROGRAM: info->i = 16;					break;
 		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_PROGRAM: info->i = -1;					break;
 		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_DATA:	info->i = 16;					break;
-		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_DATA: 	info->i = 16+1;					break;
+		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_DATA: 	info->i = 16;					break;
 		case CPUINFO_INT_ADDRBUS_SHIFT + ADDRESS_SPACE_DATA: 	info->i = -1;					break;
 		case CPUINFO_INT_DATABUS_WIDTH + ADDRESS_SPACE_IO:		info->i = 16;					break;
 		case CPUINFO_INT_ADDRBUS_WIDTH + ADDRESS_SPACE_IO: 		info->i = 17;					break;
