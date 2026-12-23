@@ -191,7 +191,12 @@ CPUS+=PSXCPU@
 CPUS+=H83002@
 CPUS+=I386@
 CPUS+=MN10200@
-CPUS+=M37702@
+CPUS+=M37702M2@
+CPUS+=M37702S1@
+CPUS+=M37710S4@
+CPUS+=M37720S1@
+CPUS+=M37730S2@
+CPUS+=M37732S4@
 CPUS+=ASAP@
 CPUS+=UPD7810@
 CPUS+=UPD7807@
@@ -1997,13 +2002,53 @@ else
 CPUDEFS += -DHAS_MN10200=0
 endif
 
-CPU=$(strip $(findstring M37702@,$(CPUS)))
+CPU=$(strip $(findstring M37702M2@,$(CPUS)))
+ifneq ($(CPU),)
+CPUDEFS += -DHAS_M37702M2=1
+else
+CPUDEFS += -DHAS_M37702M2=0
+endif
+
+CPU=$(strip $(findstring M37702S1@,$(CPUS)))
+ifneq ($(CPU),)
+CPUDEFS += -DHAS_M37702S1=1
+else
+CPUDEFS += -DHAS_M37702S1=0
+endif
+
+CPU=$(strip $(findstring M37710S4@,$(CPUS)))
+ifneq ($(CPU),)
+CPUDEFS += -DHAS_M37710S4=1
+else
+CPUDEFS += -DHAS_M37710S4=0
+endif
+
+CPU=$(strip $(findstring M37720S1@,$(CPUS)))
+ifneq ($(CPU),)
+CPUDEFS += -DHAS_M37720S1=1
+else
+CPUDEFS += -DHAS_M37720S1=0
+endif
+
+CPU=$(strip $(findstring M37730S2@,$(CPUS)))
+ifneq ($(CPU),)
+CPUDEFS += -DHAS_M37730S2=1
+else
+CPUDEFS += -DHAS_M37730S2=0
+endif
+
+CPU=$(strip $(findstring M37732S4@,$(CPUS)))
+ifneq ($(CPU),)
+CPUDEFS += -DHAS_M37732S4=1
+else
+CPUDEFS += -DHAS_M37732S4=0
+endif
+
+# all the M377xx variants share one core
+CPU=$(strip $(findstring M377,$(CPUS)))
 ifneq ($(CPU),)
 OBJDIRS += $(CORE_DIR)/cpu/m37710
-CPUDEFS += -DHAS_M37702=1
 SOURCES_C += $(CORE_DIR)/cpu/m37710/m37710.c $(CORE_DIR)/cpu/m37710/m37710o0.c $(CORE_DIR)/cpu/m37710/m37710o1.c $(CORE_DIR)/cpu/m37710/m37710o2.c $(CORE_DIR)/cpu/m37710/m37710o3.c
-else
-CPUDEFS += -DHAS_M37702=0
 endif
 
 CPU=$(strip $(findstring ASAP@,$(CPUS)))

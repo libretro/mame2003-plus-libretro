@@ -163,7 +163,7 @@
 #if (HAS_I386)
 #include "cpu/i386/i386.h"
 #endif
-#if (HAS_M37702)
+#if (HAS_M37702M2 || HAS_M37702S1 || HAS_M37710S4 || HAS_M37720S1 || HAS_M37730S2 || HAS_M37732S4)
 #include "cpu/m37710/m37710.h"
 #endif
 #if (HAS_ASAP)
@@ -647,8 +647,23 @@ void i386_get_info(UINT32 state, union cpuinfo *info);
 #if (HAS_MN10200)
 void mn10200_get_info(UINT32 state, union cpuinfo *info);
 #endif
-#if (HAS_M37702)
-void m37702_get_info(UINT32 state, union cpuinfo *info);
+#if (HAS_M37702M2)
+void m37702m2_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_M37702S1)
+void m37702s1_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_M37710S4)
+void m37710s4_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_M37720S1)
+void m37720s1_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_M37730S2)
+void m37730s2_get_info(UINT32 state, union cpuinfo *info);
+#endif
+#if (HAS_M37732S4)
+void m37732s4_get_info(UINT32 state, union cpuinfo *info);
 #endif
 #if (HAS_ASAP)
 void asap_get_info(UINT32 state, union cpuinfo *info);
@@ -1023,8 +1038,23 @@ static const struct
 #if (HAS_MN10200)
 	{ CPU_MN10200,	mn10200_get_info },
 #endif
-#if (HAS_M37702)
-	{ CPU_M37702,	m37702_get_info },
+#if (HAS_M37702M2)
+	{ CPU_M37702M2,	m37702m2_get_info },
+#endif
+#if (HAS_M37702S1)
+	{ CPU_M37702S1,	m37702s1_get_info },
+#endif
+#if (HAS_M37710S4)
+	{ CPU_M37710S4,	m37710s4_get_info },
+#endif
+#if (HAS_M37720S1)
+	{ CPU_M37720S1,	m37720s1_get_info },
+#endif
+#if (HAS_M37730S2)
+	{ CPU_M37730S2,	m37730s2_get_info },
+#endif
+#if (HAS_M37732S4)
+	{ CPU_M37732S4,	m37732s4_get_info },
 #endif
 #if (HAS_ASAP)
 	{ CPU_ASAP,	asap_get_info },

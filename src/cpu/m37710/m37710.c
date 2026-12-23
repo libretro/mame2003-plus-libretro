@@ -65,8 +65,10 @@ enum { CPUINTRF_REG_PC = REG_PC };
 
 static void m37710_set_irq_line(int line, int state);
 
-/* on-chip RAM (0x80-0x27f), internal mask ROM (0xc000-0xffff) and I/O hooks */
-static UINT8 m37710_iram[0x200];
+/* on-chip RAM (0x80-0x27f on the M37702, 0x80-0x87f on the M37710S4),
+   internal mask ROM (0xc000-0xffff) and I/O hooks */
+static UINT8 m37710_iram[0x800];
+static UINT32 m37710_iram_end = 0x280;	/* first address after the on-chip RAM */
 static const UINT8 *m37710_irom = NULL;
 /* XIN: the timer prescalers count it, while the CPU runs one cycle per two
    XIN clocks (current MAME, execute_clocks_to_cycles); the driver gives the
@@ -98,15 +100,22 @@ void m37710_set_idle_loop(UINT32 pc, int count)
 	m37710_idle_count = count;
 }
 
+/* the ports go to the driver's handlers when it set them, otherwise to the
+   I/O address space of the cpu (MDRV_CPU_IO_MAP, port numbers M37710_PORTx,
+   M37710_ADCx, M37710_SERx) */
 static data8_t m37710_ioport_rb(int port)
 {
-	return m37710_io_read ? m37710_io_read(port) : 0xff;
+	if (m37710_io_read)
+		return m37710_io_read(port);
+	return io_read_byte_8(port);
 }
 
 static void m37710_ioport_wb(int port, data8_t data)
 {
 	if (m37710_io_write)
 		m37710_io_write(port, data);
+	else
+		io_write_byte_8(port, data);
 }
 
 /* Our CPU structure */
@@ -751,7 +760,7 @@ UINT8 m37710_mem_read8(UINT32 address)
 	address &= 0xffffff;
 	if (address < 0x80)
 		return m37710_internal_r(address);
-	if (address < 0x280)
+	if (address < m37710_iram_end)
 		return m37710_iram[address - 0x80];
 	if (m37710_irom && address >= 0xc000 && address < 0x10000)
 		return m37710_irom[address - 0xc000];
@@ -761,7 +770,7 @@ UINT8 m37710_mem_read8(UINT32 address)
 UINT16 m37710_mem_read16(UINT32 address)
 {
 	address &= 0xffffff;
-	if (address < 0x280 || (m37710_irom && address >= 0xc000 && address < 0x10000))
+	if (address < m37710_iram_end || (m37710_irom && address >= 0xc000 && address < 0x10000))
 		return m37710_mem_read8(address) | (m37710_mem_read8(address + 1) << 8);
 	return program_read_word_16le(address);
 }
@@ -774,7 +783,7 @@ void m37710_mem_write8(UINT32 address, UINT8 data)
 		m37710_internal_w(address, data);
 		return;
 	}
-	if (address < 0x280)
+	if (address < m37710_iram_end)
 	{
 		m37710_iram[address - 0x80] = data;
 		return;
@@ -787,7 +796,7 @@ void m37710_mem_write8(UINT32 address, UINT8 data)
 void m37710_mem_write16(UINT32 address, UINT16 data)
 {
 	address &= 0xffffff;
-	if (address < 0x280 || (m37710_irom && address >= 0xc000 && address < 0x10000))
+	if (address < m37710_iram_end || (m37710_irom && address >= 0xc000 && address < 0x10000))
 	{
 		m37710_mem_write8(address, data & 0xff);
 		m37710_mem_write8(address + 1, data >> 8);
@@ -1109,7 +1118,7 @@ static void m37710_restore_state(void)
 	}
 }
 
-static void m37710_init(void)
+static void m377xx_init_common(void)
 {
 	int index = cpu_getactivecpu();
 	char name[16];
@@ -1159,7 +1168,7 @@ static void m37710_init(void)
 	state_save_register_UINT32("M377xx", index, "irq_level",&m37710i_cpu.irq_level, 1);
 	state_save_register_UINT32("M377xx", index, "stopped",  &m37710i_cpu.stopped, 1);
 	state_save_register_UINT8 ("M377xx", index, "regs",     m37710i_cpu.m37710_regs, 128);
-	state_save_register_UINT8 ("M377xx", index, "iram",     m37710_iram, sizeof(m37710_iram));
+	state_save_register_UINT8 ("M377xx", index, "iram",     m37710_iram, m37710_iram_end - 0x80);
 	for (i = 0; i < 8; i++)
 	{
 		sprintf(name, "reload%d", i);
@@ -1175,7 +1184,8 @@ static void m37710_init(void)
 /* ============================== END OF FILE ============================= */
 /* ======================================================================== */
 
-#if (HAS_M37702)
+#if (HAS_M37702M2 || HAS_M37702S1 || HAS_M37710S4 || HAS_M37720S1 || HAS_M37730S2 || HAS_M37732S4)
+
 /**************************************************************************
  * Generic set_info
  **************************************************************************/
@@ -1214,7 +1224,7 @@ static void m37710_set_info(UINT32 state, union cpuinfo *info)
  * Generic get_info
  **************************************************************************/
 
-void m37702_get_info(UINT32 state, union cpuinfo *info)
+static void m377xx_get_info(UINT32 state, union cpuinfo *info)
 {
 	switch (state)
 	{
@@ -1249,7 +1259,6 @@ void m37702_get_info(UINT32 state, union cpuinfo *info)
 		case CPUINFO_PTR_SET_INFO:						info->setinfo = m37710_set_info;	break;
 		case CPUINFO_PTR_GET_CONTEXT:					info->getcontext = m37710_get_context;	break;
 		case CPUINFO_PTR_SET_CONTEXT:					info->setcontext = m37710_set_context;	break;
-		case CPUINFO_PTR_INIT:							info->init = m37710_init;	break;
 		case CPUINFO_PTR_RESET:							info->reset = m37710_reset;	break;
 		case CPUINFO_PTR_EXIT:							info->exit = m37710_exit;	break;
 		case CPUINFO_PTR_EXECUTE:						info->execute = m37710_execute;	break;
@@ -1279,7 +1288,6 @@ void m37702_get_info(UINT32 state, union cpuinfo *info)
 				m37710i_cpu.flag_z == 0        ? 'Z':'.',
 				m37710i_cpu.flag_c & CFLAG_SET ? 'C':'.');
 			break;
-		case CPUINFO_STR_NAME: strcpy(info->s = cpuintrf_temp_str(), "M37702"); break;
 		case CPUINFO_STR_CORE_FAMILY: strcpy(info->s = cpuintrf_temp_str(), "M7700"); break;
 		case CPUINFO_STR_CORE_VERSION: strcpy(info->s = cpuintrf_temp_str(), "1.2"); break;
 		case CPUINFO_STR_CORE_FILE: strcpy(info->s = cpuintrf_temp_str(), __FILE__); break;
@@ -1287,4 +1295,41 @@ void m37702_get_info(UINT32 state, union cpuinfo *info)
 	
 	}
 }
+/* the variants of current MAME: same core, they differ in the size of the
+   on-chip RAM (from 0x80) and in which peripherals they have; the internal
+   mask ROM (M37702M2) is given by the driver with m37710_set_internal_rom() */
+#define M377XX_VARIANT(lname, uname, iram_end)							\
+static void lname##_init(void)											\
+{																		\
+	m37710_iram_end = iram_end;											\
+	m377xx_init_common();												\
+}																		\
+void lname##_get_info(UINT32 state, union cpuinfo *info)				\
+{																		\
+	switch (state)														\
+	{																	\
+		case CPUINFO_PTR_INIT:	info->init = lname##_init;	break;		\
+		case CPUINFO_STR_NAME:	strcpy(info->s = cpuintrf_temp_str(), uname); break;	\
+		default:				m377xx_get_info(state, info); break;	\
+	}																	\
+}
+
+#if (HAS_M37702M2)	/* 512 bytes RAM, 16KB internal mask ROM (m37710_set_internal_rom) */
+M377XX_VARIANT(m37702m2, "M37702M2", 0x280)
+#endif
+#if (HAS_M37702S1)	/* 512 bytes RAM, no internal ROM */
+M377XX_VARIANT(m37702s1, "M37702S1", 0x280)
+#endif
+#if (HAS_M37710S4)	/* 2KB RAM, no internal ROM */
+M377XX_VARIANT(m37710s4, "M37710S4", 0x880)
+#endif
+#if (HAS_M37720S1)	/* 512 bytes RAM, no internal ROM, built-in DMA (not emulated) */
+M377XX_VARIANT(m37720s1, "M37720S1", 0x280)
+#endif
+#if (HAS_M37730S2)	/* 1KB RAM, no internal ROM, 6-channel timers */
+M377XX_VARIANT(m37730s2, "M37730S2", 0x480)
+#endif
+#if (HAS_M37732S4)	/* 2KB RAM, no internal ROM */
+M377XX_VARIANT(m37732s4, "M37732S4", 0x880)
+#endif
 #endif

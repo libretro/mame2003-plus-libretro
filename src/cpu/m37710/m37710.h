@@ -121,7 +121,12 @@ void m37710_set_idle_loop(UINT32 pc, int count);
 
 extern int m37710_ICount;				/* cycle count */
 
-void m37702_get_info(UINT32 state, union cpuinfo *info);
+void m37702m2_get_info(UINT32 state, union cpuinfo *info);
+void m37702s1_get_info(UINT32 state, union cpuinfo *info);
+void m37710s4_get_info(UINT32 state, union cpuinfo *info);
+void m37720s1_get_info(UINT32 state, union cpuinfo *info);
+void m37730s2_get_info(UINT32 state, union cpuinfo *info);
+void m37732s4_get_info(UINT32 state, union cpuinfo *info);
 
 
 /* memory access, including the on-chip resources */
