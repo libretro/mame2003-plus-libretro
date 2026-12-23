@@ -280,8 +280,23 @@ enum
 #if (HAS_MN10200)
 	CPU_MN10200,
 #endif
-#if (HAS_M37702)
-	CPU_M37702,
+#if (HAS_M37702M2)
+	CPU_M37702M2,
+#endif
+#if (HAS_M37702S1)
+	CPU_M37702S1,
+#endif
+#if (HAS_M37710S4)
+	CPU_M37710S4,
+#endif
+#if (HAS_M37720S1)
+	CPU_M37720S1,
+#endif
+#if (HAS_M37730S2)
+	CPU_M37730S2,
+#endif
+#if (HAS_M37732S4)
+	CPU_M37732S4,
 #endif
 #if (HAS_ASAP)
 	CPU_ASAP,
@@ -393,6 +408,11 @@ enum
 
     CPU_COUNT
 };
+
+/* M377xx: the short names used by the drivers (namcos11, namcos22 and the
+   Namco C7x sound MCU) */
+#define CPU_M37702	CPU_M37702M2
+#define CPU_M37710	CPU_M37710S4
 
 
 
