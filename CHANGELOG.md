@@ -9,698 +9,1883 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 
 ## New games
 
-* 119
-* 3 On 3 Dunk Madness
-* 96 Flag Rally
-* 1943 - The Battle Of Midway Mark II
-* 19XX: The War Against Destiny (All Sets)
+* '96 Flag Rally
+* 1 on 1 Government (Japan)
+* 119 (bootleg?)
+* 1943 - The Battle of Midway Mark II (US)
+* 1944: The Loop Master (Euro 000620)
 * 1945k III
-* A.B. COP
-* Action Fighter (Unprotected)
+* 19XX: The War Against Destiny (Euro 960104)
+* 3 On 3 Dunk Madness (US, prototype? 1997/02/04)
+* A.B. Cop (World) (bootleg of FD1094 317-0169b set)
+* Ace Driver: Victory Lap (World, ADV2 Ver.B)
 * Action Hollywood
 * Adventure Canoe
+* Aero Fighters Special (USA)
+* Aero Fighters Special (VER 1.00G)
 * Age Of Heroes - Silkroad 2 (v0.63 - 2001/02/07)
-* Air Attack
+* Air Attack (set 1)
 * Air Rescue
+* Air Walkers
+* Akai Katana (2010/ 8/13 MASTER VER.)
 * Akka Arrh (prototype)
-* Aladdin (bootleg of Megadrive version)
-* Angler Dangler (Deco Cassette)
+* Aladdin (bootleg of Mega Drive version)
+* Alien Arena
+* Alien Arena (Stargate upgrade)
+* Alpine Racer 2 (World, ARS2 Ver.B)
+* Alpine Surfer (World, AF2 Ver.A)
+* Aqua Jet (World, AJ2 Ver.B)
 * Argus (Gottlieb, prototype)
+* Armadillo Racing (World, AM2 Ver.A)
+* Armored Warriors (Euro 941024)
 * Astropal
-* Asura Buster
-* Backfire!
+* Asura Buster - Eternal Warriors (USA)
 * Back Fire (Tecmo)
+* Backfire!
 * Bang Bang Busters
-* Bare Knuckle (scrambled bootleg of Mega Drive version) - Romset `barekch` - 6 button pads
-* Bare Knuckle II (bootleg of Mega Drive version) - Romset `barek2mb` - its PIC16C57 emulated
-* Bare Knuckle II (chinese bootleg of Megadrive version)
-* Bare Knuckle III (bootleg of Megadrive version)
-* Baryon: Future Assault
-* Beastie Feastie (Epos Tristar 9000) - Romset `beastf`; the Pac-Man conversion is now `beastfp`, as in current MAME
-* Bestri (Korea) - Romset `bestri`
+* Bare Knuckle (scrambled bootleg of Mega Drive version)
+* Bare Knuckle II (bootleg of Mega Drive version)
+* Bare Knuckle II (scrambled bootleg of Mega Drive version)
+* Bare Knuckle III (scrambled bootleg of Mega Drive version)
+* Baryon - Future Assault
+* Batsugun
+* Battle Arena Toshinden 2 (Europe 951124)
+* Behind Enemy Lines
+* Bestri (Korea, set 1)
 * Big Fight - Big Trouble In The Atlantic Ocean
-* Bio-Hazard Battle (scrambled bootleg of Mega Drive version) - Romset `biohzdmb`
+* Bio-Hazard Battle
+* Bio-Hazard Battle (scrambled bootleg of Mega Drive version)
+* Bloody Roar 2 (World)
 * Bomb Kick
-* Boogie Wings
+* Boogie Wings (Euro v1.5)
 * Boong-Ga Boong-Ga (Spank'em!)
 * Born To Fight
-* Botanic (English / Spanish set 1)
-* Bronx (Cycle Shooting bootleg)
-* Bubble Bobble 2 - The Return Of Super Drunk (prototype)
-* Bubble Buster
-* Buccaneers
-* Buggy Boy/Speed Buggy (cockpit, rev. D and B), Buggy Boy Junior/Speed Buggy (upright)
-* Bullet (unprotected of FD1094 317-0041 set)" )
+* Botanic (English / Spanish, set 1)
+* Brave Blade (VER 1.40G)
+* Bubble Bobble
+* Buccaneers (set 1)
+* Buggy Boy/Speed Buggy (cockpit, rev. D)
+* Bullet (unprotected of FD1094 317-0041 set)
 * Cabal (World, Joystick version)
 * Calorie Kun vs Moguranian
 * Candy Candy
+* Capcom Sports Club (Euro 971017)
 * Carket Ball
-* Center Court
-* Chain Reaction
+* Cassette: Angler Dangler
+* Cassette: Manhattan
+* Cassette: Oozumou - The Grand Sumo (Japan)
+* Cassette: Skater (Japan)
+* Cassette: Super Doubles Tennis (Japan)
+* Chain Reaction (World, Version 2.2)
+* Chaos Heat (V2.09O 1998/10/02 17:00)
 * Charlie Ninja
-* Chase Bombers
+* Chase Bombers (Japan Prototype)
+* Chase Bombers (Japan)
+* Chase Bombers (World)
 * Choky! Choky!
-* Choutetsu Brikin'ger - iron clad
-* Clockwork Aquario
-* Columns II: The Voyage Through Time (World) - Romset `columns2`; the old `columns2` (Japan) is now its clone `column2j`, as in current MAME
+* Choutetsu Brikin'ger - Ironclad (Prototype)
+* Chuugokuryuu 2001 [Dragon World 2001] (V100 02/21/01 16:05:16, Japan)
+* Clockwork Aquario (prototype)
+* Columns II: The Voyage Through Time (World)
+* Columns III
 * Combat Hawk
 * Come Back Toto
+* Command War - Super Special Battle & War Game (Prototype)
+* Competition Golf Final Round (revision 3)
 * Cookie & Bibi
 * Cookie & Bibi 3
-* Command War - Super Special Battle & War Game (prototype)
+* Cool Boarders Arcade Jam (Export)
 * Cool Minigame Collection
 * Cosmic Monsters II
-* Cotton (set 4, World) (unprotected of FD1094 317-0181a set)
-* Counter Run (Bootleg, Set 1)
-* Counter Run (Bootleg, Set 3)
 * Crazy War
+* Critter Crusher
 * Crossed Swords 2
 * Cute Fighter
+* Cyber Troopers Virtual-On - Twin (Export)
+* Cyberbots: Fullmetal Madness (Euro 950424)
 * Cycle Warriors
+* D. D. Crew (World, 3 Players) (FD1094 317-0190)
 * Daikaiju no Gyakushu
+* Danchi de Quiz: Okusan Yontaku Desuyo!
+* Dancing Eyes (World, DC2/VER.B)
 * Danger Express (prototype)
-* Date Quiz Go Go (Korea) - Romset `dquizgo`
+* Date Quiz Go Go (Korea)
 * Date Quiz Go Go Episode 2
-* Deathsmiles - Romset `deathsml`
-* Deathsmiles MegaBlack Label - Romset `dsmbl`
-* Deluxe 5
-* Denjin Makai 
-* Deer Hunting
-* Deroon DeroDero 
-* Dice - The Dice Game
+* Daytona USA (Japan, Revision A)
+* Dead or Alive (Model 2B, Revision C)
+* Deathsmiles (Japan, 2007/10/09 MASTER VER)
+* Deathsmiles MegaBlack Label (Japan, 2008/10/06 MEGABLACK LABEL VER)
+* Deer Hunting USA V4.3
+* Deluxe 5 (ver. 0107, 07-01-2000)
+* Demon Front / Moyu Zhanxian (68k label V105, ROM M105XX 08/05/02) (ARM label V105, ROM 08/05/02 S105XX)
+* Denjin Makai
+* Desert Breaker (World) (FD1094 317-0196)
+* Desert Tank
+* Dice - The Dice Game!
 * Diet Family
-* Diet Go Go
+* Diet Go Go (Euro v1.1)
 * Digger (CVS)
-* DoDonPachi Dai-Fukkatsu (Ver 1.5 and 1.0) - Romsets `ddpdfk`, `ddpdfk10`
-* DoDonPachi Dai-Fukkatsu Black Label - Romset `dfkbl`
-* Dolmen
+* Dimahoo (Euro 000121)
+* Dirt Dash (World, DT2 Ver.C)
 * Dodge Man
+* DoDonPachi Dai-Fukkatsu Black Label (Japan, 2010/1/18 BLACK LABEL)
+* DoDonPachi Dai-Fukkatsu Ver 1.5 (Japan, 2008/06/23 MASTER VER 1.5)
 * DoDonPachi Dai-Ou-Jou
-* DoDonPachi Dai-Ou-Jou Tamashii
+* DoDonPachi Dai-Ou-Jou Tamashii (V201, China)
+* DoDonPachi II - Bee Storm (World, ver. 102)
+* DoDonPachi SaiDaiOuJou (2012/ 4/20)
 * Doki Doki Penguin Land
+* Dolmen
+* Double Dragon One demo (2025-01-03)
 * Double Wings
 * Dragon Bowl
+* Dragon World (World, V040O)
+* Dragoon Might (ver AAB)
 * Dream World
-* Dunk shot all sets
-* Dyna Gear
+* Dunk Shot (Rev C, FD1089A 317-0022)
+* Dyna Gears
+* Dynamite Baseball
+* Dynamite Baseball 97 (Revision A)
 * Dynamite Bomber (Korea, Rev 1.5)
+* Dynamite Cop (Export, Model 2A)
 * Eeekk!
+* Ehrgeiz (World, EG2/VER.A)
 * Elfin
-* ESPGaluda
-* Espgaluda II (all sets) - Romsets `espgal2`, `espgal2a`, `espgal2b`
+* Escape Kids (Asia 4 Players)
+* EspGaluda
+* Espgaluda II (Japan, 2005/11/14.MASTER VER.)
 * F1 Super Lap (World)
 * Fantasy Zone II - The Tears of Opa-Opa (System 16C version)
-* Fever SOS
+* Fighters' Impact (VER 2.10G)
+* Fighting Vipers (Revision D)
 * Final Godori (Korea, version 2.20.5915)
 * Final Tetris
 * Fire Hawk
 * Fishing Maniac 2+
 * Fishing Maniac 3
-* FixEight (bootleg)
+* Flame Gunner (Export)
+* Flame Gunner (VER 1.40G)
+* Flip Maze (V2.04J 1999/09/02 20:00)
 * Flying Tiger
 * Fortress 2 Blue Arcade (World) (ver 1.01 / pcb ver 3.05)
-* Frog & Spiders (bootleg)
-* G-LOC Air Battle (World, Japan, US) and G-LOC R360 (World, Japan) - Romsets `gloc`, `glocj`, `glocu`, `glocr360`, `glocr360j`
+* Frog & Spiders (bootleg?)
+* G-Darius (VER 2.70G)
+* G-LOC Air Battle (World)
 * G-Stream G2020
-* Gaia: The Last Choice Of Earth
+* Gaia - The Last Choice of Earth
+* Galactic Storm (Japan)
 * Galactica - Batalha Espacial
-* Galaxy Force 2 - Romsets `gforce2`, `gforce2sd`, `gforce2ja`, `gforce2j`
-* Galactic Storm
-* Ghostlop
-* Gladmort (NeoGeo Final Release)
-* Glass (Ver 1.1, Break Edition, Checksum D419AB69, Version 1994) (censored, unprotected)
-* Golden Par Golf
-* Golden Tee 3D Golf (v1.93N)
+* Galaga (Namco rev. B)
+* Galaxy Force 2
+* Gallop Racer (English Ver 10.17.K)
+* Gallop Racer 3 (Export)
+* Gals Panic DX (Asia)
+* Gamshara (20020912A / 10021 Ver.A)
+* GekiToride-Jong Space (10011 Ver.A)
+* Ghostlop (Prototype)
+* Ghoul Panic (World, OB2/VER.A)
+* Gladmort
+* Go By RC (V2.03O 1999/05/25 13:31)
+* Golden Par Golf (Joystick, V1.1)
 * Golden Tee '97 (v1.30)
 * Golden Tee '98 (v1.10)
 * Golden Tee '99 (v1.00)
 * Golden Tee 2K (v1.00)
+* Golden Tee 3D Golf (v1.93N)
 * Golden Tee Classic (v1.00)
-* Gulun.Pa! 
+* Golgo 13 Kiseki no Dandou (Japan, GLS1/VER.A)
+* Grand Slam
+* Gulun.Pa! (Japan 931220 L Prototype)
+* Gun Master
 * Gunbarich
-* GunMaster
-* Gut's N' Glory (Atari Prototype)
-* Hammer Away
-* Hang Zo
+* Gunblade NY (Revision A)
+* Gunstar Heroes
+* Guts n' Glory (prototype)
+* Hammer Away (Japan, prototype)
+* Hanguk Pro Yagu 98
+* Hangzo (Japan, Prototype)
 * Hard Times
-* Head On Channel (Japan, Prototype)
-* Heavy Smash
-* Heavy Unit
+* Hashire Patrol Car
+* Hayaoshi Quiz Nettou Namahousou (ver 1.5)
+* Heaven's Gate
+* Heavy Smash (Europe version -2)
+* Heavy Unit (World)
 * Heuk Sun Baek Sa (Korea)
 * Hidden Catch 2 (pcb ver 3.03) (Kor/Eng) (AT89c52 protected)
 * Hidden Catch 2000 (AT89c52 protected)
 * Hidden Catch 3 (ver 1.00 / pcb ver 3.05)
-* Hoops '96
-* Hypernoid
-* Hyper Crash
-* Hyper Street Fighter II (All Sets)
-* Ibara (all sets) - Romsets `ibara`, `ibarao`
-* Ibara Kuro Black Label (all sets) - Romsets `ibarablk`, `ibarablka`
-* In Your Face
-* Inca * Mature *
+* Hoops '96 (Europe/Asia 2.0)
+* Huanle Liuhe Yi (Happy 6-in-1) (M68K ver. V101, ARM ver. V102CN)
+* Hyper Crash (version D)
+* Hyper Street Fighter II: The Anniversary Edition (USA 040202)
+* Hypernoid (2021-11-28)
+* Ibara (Japan, 2005/03/22 MASTER VER.., '06. 3. 7 ver.)
+* Ibara Kuro Black Label (Japan, 2006/02/06. MASTER VER.)
+* Imago (cocktail set)
+* In Your Face (US, prototype)
 * Indian Battle
-* Invasion
+* INDY 500 Twin (Revision A, Newer)
+* Invasion (Sidam)
 * Iron Fortress
-* Jammin (Atari Prototype)
-* Jingling Jiazu Genie 2000 - Romset `jingling`
-* Joe & Mac Returns
+* Jammin' (prototype)
+* Janpai Puzzle Choukou (Japan 010820)
+* Joe and Mac Returns (World, Version 1.1)
+* JoJo's Bizarre Adventure (Europe 991015, NO CD)
+* JoJo's Venture (Europe 990128)
 * Jolly Jogger
-* Jump Jump
-* Jumping Break
-* Jurassic Park (Bootleg Of Megadrive Version)
 * Juezhan Tianhuang
-* Jump Kun
+* Jump Jump
+* Jump Kun (prototype)
+* Jumping Break (set 1)
+* Jurassic Park (bootleg of Mega Drive version)
+* Jyangokushi: Haoh no Saihai (Japan 990527)
 * Kabuki-Z (World)
-* Ketsui: Kizuna Jigoku Tachi
-* Ketsui: Kizuna Jigoku Tachi - IKD 2007 Special Version
+* Kaiun Quiz (Japan, KW1/VER.A)
+* Kart Duel (World, KTD2/VER.A)
+* Ketsui Kizuna Jigoku Tachi
+* Killer Instinct (v1.5d)
 * King of Dynast Gear (version 1.8)
 * KlonDike+
-* Knightmare
-* Knights Chance (NeoGeo)
-* Knights of Valour 2 New Legend (All Sets)
-* Knights of Valour 3 (All Sets)
+* Knight's Chance
+* Knightmare (prototype)
+* Knights of Valour 2 / Sanguo Zhan Ji 2 / Sangoku Senki 2 (ver. 107, 102, 100HK)
+* Knights of Valour 2 New Legend / Sanguo Zhan Ji 2 Guang Sao Yu Jun (V302, Oversea)
+* Knights of Valour 2 Plus - Nine Dragons / Sanguo Zhan Ji 2 Qunxiong Zhengba / Sanguo Zhan Ji 2 Feilong Zai Tian / Sangoku Senki Busyou Souha (ver. M205XX, 200, 100CN)
+* Knights of Valour 3 / Sanguo Zhan Ji 3 (V104, China, Hong Kong, Taiwan)
+* Knuckle Bash 2
+* Kollon (V2.04JA 2003/11/01 12:00)
+* Kono e Tako (10021 Ver.A)
+* Kotoba no Puzzle Mojipittan (Japan, KPM1 Ver.A)
+* Land Breaker (World) / Miss Tang Ja Ru Gi (Korea) (pcb ver 3.02)
+* Laser Ghost (World) (FD1094 317-0166)
+* Last Bronx (Export, Revision A)
 * Last Hope
-* Led Storm Rally 2011
+* Led Storm Rally 2011 (World)
 * Legend of Heroes
-* Lethal Enforcers
-* Line Of Fire
+* Lethal Enforcers (ver UAE)
+* Libero Grande (World, LG2/VER.A)
 * Linky Pipe
+* Logic Pro Adventure (Japan)
+* Mace: The Dark Age (boot ROM 1.0ce, HDD 1.0b)
 * Mad Alien
-* Mad Ball V2.0 * Mature * - Romset `madballn`
+* Mad Ball V2.0 * Mature *
 * Magic Purple
 * Magicball Fighting (Korea)
+* Mahjong Oh (V2.06J 1999/11/23 08:52:22)
 * Mahjong Senpu
-* Manhattan (Deco Cassette)
+* Manx TT Superbike - DX/Twin (Revision D)
 * Marble Madness II (prototype)
+* Martial Masters / Xing Yi Quan (ver. 104, 102, 102US)
+* Marvel Super Heroes Vs. Street Fighter (Euro 970625)
+* Marvel Vs. Capcom: Clash of Super Heroes (Euro 980123)
 * Master's Fury
 * Match It II * Mature *
-* Maze Invaders 
+* Mawasunda!! (V2.08J 2000/02/01 11:02:54)
+* Maze Invaders (prototype)
+* Mazin Wars / Mazin Saga
 * Megumi Rescue
-* Metal Freezer
+* Metal Freezer (Japan)
 * Metal Saver
 * Metal Slug 4
 * Metal Slug 5
-* Mighty Pang (All Sets)
+* Microman Battle Charge
 * Mighty Warriors
+* Mighty! Pang (Euro 001010)
 * Mirax
-* Mobile Suit Gundam Final Shooting
-* Monsters World (Bootleg Of Super Pang)
-* Monster Maulers
+* Mobile Suit Gundam Final Shooting (Japan)
+* Monster Farm Jump (Japan)
+* Monster Maulers (ver EAA)
+* Monsters World (bootleg of Super Pang)
 * More More
-* Mortal Kombat 3 (scrambled bootleg of Mega Drive version) - Romset `mk3mdb` - 6 button pads
+* Mortal Kombat 3 (scrambled bootleg of Mega Drive version)
 * Mortal Race
 * Mosaic (F2 System)
+* Motor Raid - Twin
 * Mouse Shooter GoGo
 * Mr. Dig
-* Mr. Kicker
-* Ms. Pacman Twin
+* Mr. Driller (US, DRI3/VER.A2)
+* Mr. Driller 2 (World, DR22 Ver.A)
+* Mr. Driller G (Japan, DRG1 Ver.A)
+* Mr. Kicker (F-E1-16-010 PCB)
 * Mrs. Dynamite
-* Muchi Muchi Pork! - Romset `mmpork`
-* MuHanSeungBu (SemiCom Baseball) (Korea) - Romset `semibase`
-* Multi Champ Deluxe * Mature *
-* Mushihime-Sama (all sets) - Romsets `mushisam`, `mushisama`, `mushisamb`
-* Mushihime-Sama Futari Black Label (all sets) - Romsets `futaribl`, `futariblj`
-* Mushihime-Sama Futari Ver 1.5 and 1.0 (all sets) - Romsets `futari15`, `futari15a`, `futari10`
-* New Cross Pang
+* Ms. Pac-Man Twin (Argentina)
+* Muchi Muchi Pork! (Japan, 2007/ 4/17 MASTER VER.)
+* MuHanSeungBu (SemiCom Baseball) (Korea)
+* Multi Champ (World, ver. 2.5)
+* Multi Champ Deluxe (ver. 0106, 06-01-2000)
+* Mushihime-Sama (Japan, 2004/10/12.MASTER VER.)
+* Mushihime-Sama Futari Black Label - Another Ver (World, 2009/11/27 INTERNATIONAL BL)
+* Mushihime-Sama Futari Ver 1.5 (Japan, 2006/12/8.MASTER VER. 1.54.)
+* NBA Jam Extreme (ver. 1.10I)
+* Nerae! Super Goal
+* New Cross Pang (set 1)
 * New Hidden Catch (World) / New Tul Lin Gu Lim Chat Ki '98 (Korea) (pcb ver 3.02)
-* New Zero Team
-* Ninja Kazan
-* Oo Parts (Japan, Prototype)
-* Opa Opa (Rev A Unprotected)
-* Oriental Legend 2 (All Sets)
+* Night Raid (V2.03J 2001/02/26 17:00)
+* Night Warriors: Darkstalkers' Revenge (Euro 950316)
+* Ninja Kazan (World)
+* Operation Wolf (World, rev 2, set 1)
+* Oriental Legend 2 (V104, Oversea)
 * Oriental Legend Special - Xi You Shi E Zhuan Super (ver. 101, Korean Board)
-* Oriental Legend Special - Xi You Shi E Zhuan Super (ver. 103, China, Tencent) (unprotected)
-* Osman
-* Oozumou - The Grand Sumo (Deco Cassette)
+* Osman (World)
+* Otenami Haiken (V2.04J 1999/02/01 18:00:00)
+* Otenami Haiken Final (V2.07JC 2005/04/20 15:36)
+* Otenki Kororin (V2.01J 2001/07/02 10:00)
+* Over Rev (Model 2C, Revision A)
+* P-47 Aces (ver 1.1)
+* Paca Paca Passion 2 (Japan, PKS1/VER.A)
+* Paca Paca Passion Special (Japan, PSP1/VER.A)
 * Pack'n Bang Bang
 * Pang Pang
+* Panikuru Panekuru (Japan, PPA1 Ver.A)
 * Parallel Turn
-* Party Time: Gonta the Diver II / Ganbare! Gonta!! 2 * Mature *
+* Party Time: Gonta the Diver II / Ganbare! Gonta!! 2 (World Release)
 * Pasha Pasha 2
-* Passing Shot (Japan 2 players) 
-* Penfan Girls - Step1. Mild Mind
+* Penfan Girls - Step1. Mild Mind (set 1)
 * Penky
+* Photo Y2K / Chaoji Bi Yi Bi / Dajia Lai Zhao Cha / Real and Fake (ver. 105)
 * Photo Y2K 2
-* Pink Sweets: Ibara Sorekara (all sets) - Romsets `pinkswts`, `pinkswtsa`, `pinkswtsb`, `pinkswtsx`
+* Pilot Kids (Model 2B, Revision A)
+* Pink Sweets: Ibara Sorekara (Japan, 2006/04/06 MASTER VER....)
 * Pirate Treasure
-* Pitapat Puzzle
-* Planet Probe
-* Pochi & Nyaa
-* Pocket Gal Deluxe * Mature *
+* Pitapat Puzzle (set 1)
+* Planet Probe (prototype?)
+* Plasma Sword: Nightmare of Bilstein (USA 980316)
+* Pochi and Nyaa
+* Pocket Gal Deluxe (Euro v3.00)
+* Pocket Racer (Japan, PKR1/VER.B)
+* Point Blank 2 (World, GNB5/VER.A)
+* Point Blank 3 (World, GNN2 Ver.A)
+* Pole Position (World)
 * Poosho Poosho
 * Power Balls
-* Power Drift (World and Japan revisions) - Romsets `pdrift`, `pdrifta`, `pdrifte`, `pdriftj`, `pdriftjb`, `pdriftja`; the link version `pdriftl` is not working (no cabinet link), as in current MAME
-* Power Instinct Legends
+* Power Drift (World, Rev A)
+* Power Instinct Legends (USA)
 * Power Instinct Matrimelee
-* Power Up Baseball
-* Progear
-* Puckman Pockimon Genie 2000 - Romset `puckpkmn` - the set of current MAME; the old `puckpkmn` set is now its clone `puckpkmnb`, as in current MAME
-* Puyo Puyo (World) - Romset `puyo`; the old `puyopuyo`, `puyopuya` and `puyopuyb` are now its clones `puyoj`, `puyoja` and `puyobl`, as in current MAME
-* Puzz Loop 2 (All Sets)
-* Puzz Love
+* Power Up Baseball (V1.5, Prototype)
+* Progear (USA 010117)
+* Psyvariar -Medium Unit- (V2.02O 2000/02/22 13:00)
+* Psyvariar -Revision- (V2.04J 2000/08/11 22:00)
+* Puckman Pockimon Genie 2000
+* Puyo Puyo (World)
+* Puzz Loop 2 (Euro 010302)
 * Puzzle Break
 * Puzzle King (Dance & Puzzle)
 * Puzzle Star
-* Puzzle! Mushihime-Tama (all sets) - Romsets `mushitam`, `mushitama`
-* Puzzli 2
-* Puzzli 2 Super
-* Quick Shots (Clone Of Target Hits)
-* Racing Beat
-* Racing Hero
-* Rage Of The Dragons
-* Raiden II
-* Raiden DX
-* Raiden II / Raiden DX New
-* Rail Chase (World, Japan) - Romsets `rchase`, `rchasej`, `rchasejb`
-* Recalhorn (prototype)
-* Revenger '84 (newer) - Romset `revngr84`; the older set `revenger` is a bad dump and stays not working
+* Puzzle! Mushihime-Tama (Japan, 2005/09/09.MASTER VER)
+* Puzzli 2 (ver. 100)
+* PuzzLove
+* Racing Beat (World)
+* Racing Hero (bootleg of FD1094 317-0144 set)
+* Radar Scope (TRS02, rev. D)
+* Rage of the Dragons
+* Raiden DX (UK)
+* Raiden Fighters (Germany)
+* Raiden Fighters 2 - Operation Hell Dive (Germany)
+* Raiden Fighters Jet (Germany)
+* Raiden II New / Raiden DX (newer V33 PCB) (Raiden DX EEPROM)
+* Rail Chase (World)
+* Rail Chase 2 (Revision A)
+* RayCrisis (V2.03O 1998/11/15 15:43)
+* RayStorm (Ver 2.06A)
+* RayStorm (VER 2.60G)
+* Recalhorn (Prototype)
+* Red Earth (Europe 961121)
+* Revenger '84 (newer)
+* Ridge Racer (World, RR2 Ver.B)
+* Ridge Racer 2 (World, RRS2)
 * Riot
-* Rolling Crush
+* Rival Schools: United By Fate (Europe 971117)
+* Rock'n 3 (Japan)
+* Rock'n 4 (Japan)
+* Rock'n Tread 2 (Japan)
+* Rolling Crush (version 1.07.E - 1999/02/11)
 * Round Up 5 - Super Delta Force
-* Royal Poker 2 (Network version 3.12)
 * Rumba Lumber
+* S.V.G. - Spectral vs Generation / Sheng Mo Shiji (M68k label V200) (ARM label V200, ROM 10/11/05 S.V.G V201)
+* Safari Rally (World)
 * Samurai Shodown V
 * Samurai Shodown V Special
-* Saurian Front (Williams Prototype)
-* SD Fighters
-* Sega Megaplay : Bio Hazard Battle
-* Sega Megaplay : Columns III
-* Sega Megaplay : Shinobi III
-* Sega Megaplay : Sonic The Hedgehog 2
-* Sega Megaplay : Streets Of Rage II
-* Sega Megaplay : Tecmo World Cup
-* Sega Sonic Bros (Japan, Prototype)
-* SegaSonic Cosmo Fighter (World and Japan) - Romsets `sonicfgt`, `sonicfgtj`
-* SegaSonic Popcorn Shop (Rev B) - Romset `sonicpop` - the popcorn machine itself isn't emulated, as in current MAME
+* San Francisco Rush: The Rock (boot rom L 1.0, GUTS Oct 6 1997 / MAIN Oct 16 1997)
+* SD Fighter (Korea)
+* Sega NetMerc
+* Sega Rally Championship - Twin/DX (Revision C)
+* Sega Ski Super G
+* Sega Touring Car Championship (newer)
+* Sega Water Ski (Japan, Revision A)
+* SegaSonic Cosmo Fighter (World)
+* SegaSonic Popcorn Shop (Rev B)
 * Sengoku 3
+* Senkyu (Japan, newer)
+* Shanghai Matekibuyuu (Japan)
+* Shanghai Matekibuyuu (VER 1.20G)
+* Shanghai Sangokuhai Tougi (Ver 2.01J 2002/01/18 18:26:58)
+* Shanghai Shoryu Sairin (V2.03J 2000/05/26 12:45:28)
+* Shikigami no Shiro (V2.03J 2001/08/07 18:11)
+* Shin Nihon Pro Wrestling Toukon Retsuden 3 Arcade Edition (Japan, TR1/VER.A)
+* Shinobi III
 * Shuihu Feng Yun Zhuan
-* Silver Millenium
-* Skater (Deco Cassette)
-* Skull Fang
-* Sky Robo / Tatakae! Big Fighter
+* Silver Millennium
+* Skull Fang (Europe 1.13)
+* Sky Challenger
+* Sky Robo
+* Sky Target
 * Slap Shooter
+* Snapper (Korea)
 * Snow Brothers 3 - Magical Adventure
-* Snk Vs Capcom : Svc Chaos (MVS)
-* Snapper
 * Solitaire (version 2.5)
+* Songjiangyanyi Final
 * Sonic Boom
-* Sonic The Hedgehog 2 (Bootleg Of Megadrive Version)
-* Sonic The Hedgehog 3 (Bootleg Of Megadrive Version)
-* Soreike! Anpanman Popcorn Koujou (Rev B and Rev A) - Romsets `anpanman`, `anpanmana` - the popcorn machine itself isn't emulated, as in current MAME
-* Space Fever High Splitter
+* Sonic Championship (USA)
+* Sonic The Hedgehog 2
+* Sonic The Hedgehog 2 (bootleg of Mega Drive version)
+* Sonic The Hedgehog 3 (bootleg of Mega Drive version)
+* Soreike! Anpanman Popcorn Koujou (Rev B)
+* Soul Calibur (World, SOC12/VER.A2)
+* Soutenryu (V2.07J 2000/12/14 11:13:02)
+* Space Invaders Anniversary (V2.02J 2003/09/12 20:00)
 * Space Launcher
 * Space Raider
 * Spectrum 2000 (Euro)
 * Spotty (Ver. 2.0.2)
 * Squash
-* Stack Columns (World) - Romset `stkclmns`; the old `stkclmns` (Japan) is now its clone `stkclmnsj`, as in current MAME
-* Stadium Cross (World, linkable) and (US) - Romsets `scrossa`, `scrossu`; `scross` now uses the ROM names of current MAME
+* Stack Columns (World)
 * Star Fire 2
+* Star Sweep (World, STP2/VER.A)
+* Star Trigon (Japan, STT1 Ver.A)
+* Star Wars Arcade (US)
 * Steal See
 * Steel Worker
-* Street Fighter III 3rd Strike: Fight for the Future (Widescreen 20220908, Bank Bank hack) - Romset `sfiii3ws`
-* Street Fighter Zero 3 Mix v0.32 (Zero800 hack, CPS2Turbo) - Romset `sfz3mix`, optional music samples `sfz3mix.zip`
-* Strike Fighter (World, Japan) - Romsets `strkfgtr`, `strkfgtrj`
-* Success Joe
+* Street Fighter Alpha 2 (Euro 960229)
+* Street Fighter Alpha 3 (Euro 980904)
+* Street Fighter EX (Europe 961219)
+* Street Fighter EX Plus (USA 970407)
+* Street Fighter EX2 (Europe 980312)
+* Street Fighter EX2 Plus (Europe 990611)
+* Street Fighter III 2nd Impact: Giant Attack (USA 970930)
+* Street Fighter III 3rd Strike: Fight for the Future (Europe 990608)
+* Street Fighter III: New Generation (Europe 970204)
+* Streets Of Rage II
+* Strider 2 (Europe 991213)
+* Strike Fighter (World)
+* Success Joe (World)
+* Sunset Riders (scrambled bootleg of Mega Drive version)
 * Super Bishi Bashi Championship (ver JAA, 2 Players)
 * Super Bubble 2003 (World, Ver 1.0)
-* Super Bubble Bobble (Sun Mixing, Megadrive clone hardware)
-* Super Doubles Tennis (Deco Cassette)
-* Sunset Riders (scrambled bootleg of Mega Drive version) - Romset `srmdb`
+* Super Bubble Bobble (Sun Mixing, Mega Drive clone hardware)
+* Super Football Champ (Ver 2.5O)
+* Super GT 24h
+* Super Hang-On (sitdown/upright) (unprotected)
 * Super Lup Lup Puzzle / Zhuan Zhuan Puzzle (version 4.0 / 990518)
-* Super Monaco GP
+* Super Monaco GP (World, Rev B) (bootleg of FD1094 317-0126a set)
+* Super Puzzle Bobble (V2.05O 1999/2/24 18:00)
+* Super Puzzle Fighter II Turbo (Euro 960529)
 * Super Rider
-* Super Street Fighter II - The New Challengers (scrambled bootleg of Mega Drive version) - Romset `ssf2mdb` - 6 button pads
+* Super Street Fighter II - The New Challengers (scrambled bootleg of Mega Drive version)
+* Super Street Fighter II: The New Challengers (World 931005)
+* Super Toffy
 * Super Trio
+* Super World Stadium '98 (Japan, SS81/VER.A)
+* SvC Chaos - SNK vs Capcom (JAMMA PCB)
+* SvC Chaos - SNK vs Capcom (MVS)
 * SWAT Police
-* Tang Tang
-* Teeter Torture
+* Tang Tang (ver. 0526, 26-05-2000)
+* Technical Bowling
+* Tecmo World Cup
+* Tecmo World Cup Millennium (Japan)
+* Teeter Torture (prototype)
+* Tekken (World, TE2/VER.C)
+* Tekken 2 Ver.B (World, TES2/VER.D)
+* Tekken 3 (World, TET2/VER.E1)
+* Tekken Tag Tournament (World, TEG2/VER.C1)
 * Tenchi wo Kurau II: Sekiheki no Tatakai (CPS Changer, Japan 921031)
-* Tetris (Sega System E)
-* Tetris The Absolute The Grand Master 2
-* The Killing Blade
-* The King of Fighters '98: Ultimate Match HERO
+* Tenkomori Shooting (World, TKM2/VER.A1)
+* Tetris (Japan, System E)
+* Tetris the Absolute The Grand Master 2
+* The Block Kuzushi (Japan)
+* The Block Kuzushi (VER 1.10G)
+* The Destroyer From Jail (Korea)
+* The Eye of Typhoon (Tsunami Edition, beta 7)
+* The Gladiator / Shen Jian Fu Mo Lu / Shen Jian Fengyun (M68k label V101) (ARM label V107, ROM 06/06/03 SHEN JIAN V107)
+* The House of the Dead (Revision A)
+* The Killing Blade (ver. 109, Chinese Board)
+* The Killing Blade Plus / Ao Jian Kuang Dao Jiaqiang Ban (China, ver. 300)
+* The King of Fighters '98: Ultimate Match HERO (China, V100, 09-08-23)
 * The King of Fighters 2001
 * The King of Fighters 2002
-* The King of Fighters 2003
-* The Lost Castle In Darkmist
-* ThunderForce AC (Japan, prototype, bootleg)
-* Top Driving
-* Top Roller
-* Top Shooter - Romset `topshoot`
-* Toppy & Rappy
-* Torus * Mature *
-* Touch & Go (Korea, unprotected)
+* The King of Fighters 2003 (Japan, JAMMA PCB)
+* The King of Fighters 2003 (World / US, MVS)
+* The Lost Castle in Darkmist
+* The X-Files
 * Thunder Heroes
 * Thunder Hoop
-* Title Fight
-* Touki Denshou -Angel Eyes
+* Thunder Strike (set 1)
+* Time Crisis (World, TS2 Ver.B)
+* Tokyo Wars (World, TW2 Ver.A)
+* Top Driving (version 1.1)
+* Top Roller
+* Top Shooter
+* Top Skater (Export, Revision A)
+* Toppy & Rappy
+* Torus * Mature *
 * Toy Land Adventure
-* Trophy Hunting Bear & Moose
-* Turkey Hunting
-* Twin Cobra 2
+* Trophy Hunting - Bear & Moose V1.0
+* Turkey Hunting USA V1.0
 * Twin Action
-* Twin Squash - Romset `twinsqua`
+* Twin Cobra 2 (World)
+* Twin Squash
 * Twinkle
-* Twinkle Tale (Bootleg Of Megadrive Version)
-* TX-1 (World, Japan rev. B and C)
-* Tylz
-* Ufo Senshi Yohko Chan
+* Twinkle Tale (bootleg of Mega Drive version)
+* TX-1 (World)
+* Tylz (prototype)
+* Uchuu Daisakusen: Chocovader Contactee (Japan, CVC1 Ver.A)
+* Usagi (V2.02J 2001/10/02 12:41:19)
+* Vamf x1/2 (Europe, version 1.1.0908)
 * Varia Metal
-* Vasara 2
-* Virtua Bowling
+* Vasara 2 (set 1)
+* Victorious Nine
+* Viper Phase 1 (New Version, World)
+* Virtua Bowling (World, V101XCM )
+* Virtua Cop (Revision B)
+* Virtua Cop 2
 * Virtua Fighter
-* Waku Waku Anpanman (Rev A and original) - Romsets `wwanpanm`, `wwanpanmo`
-* Waku Waku Jumbo (Rev A) - Romset `wwjumbo`
-* Waku Waku Marine - Romset `wwmarine`
-* Waku Waku Pajero - Romset `wwpajero`
-* Waku Waku Sonic Patrol Car - Romset `soniccar`
+* Virtua Fighter 2 (Version 2.1)
+* Virtua Racing
+* Virtua Striker (Revision A)
+* Waku Waku Anpanman (Rev A)
+* Waku Waku Jumbo (Rev A)
+* Waku Waku Marine
+* Waku Waku Pajero
+* Waku Waku Sonic Patrol Car
+* Wally wo Sagase! (rev B, Japan, 2 players) (FD1094 317-0197B)
+* Wave Runner (Japan, Revision A)
 * Wheels Runner
-* Wing Force
-* Wing Shooting Championship
+* Wing Force (Japan, prototype)
+* Wing Shooting Championship V2.0
+* Wing War (World)
 * Wivern Wings
-* Wiz Warz
+* Wiz Warz (prototype)
 * Wonder League '96 (Korea)
-* Wonder League Star - Sok-Magicball Fighting (Korea) - Romset `wlstar`
-* Wonderboy In Monsterland (English Virtual Console Version)
-* Woodpecker
-* World Cup Volley 95
-* Wyvern F0
+* Wonder League Star - Sok-Magicball Fighting (Korea)
+* Woodpecker (set 1)
+* World Cup Volley 95 (Japan v1.0)
+* World PK Soccer V2 (ver 1.1)
+* Wyvern F-0 (Rev 1)
+* X-Men Vs. Street Fighter (Euro 961004)
+* X-Men: Children of the Atom (Euro 950331)
 * X2222 (final debug?)
-* Xeno Crisis
-* Zero Team 2000
-* Zintrick
-* Zupapa
+* Xeno Crisis (Neo Geo MVS)
+* Xevious 3D/G (World, XV32/VER.B)
+* XII Stag (V2.01J 2002/6/26 22:27)
+* Zero Gunner (Export, Model 2B)
+* Zoku Otenamihaiken (V2.05J 2003/05/12 18:00)
+* Zooo (V2.01JA 2004/04/13 12:00)
+* Zupapa!
 
 ## New Clones
 
-* Bestri (Korea, set 2) - Romset `bestria`
-* Bonze Adventure (World), (World, prototype, newer) and (World, prototype, older), Jigoku Meguri (Japan) - Romsets `bonzeadvo`, `bonzeadvp`, `bonzeadvp2`, `jigkmgria`; the US set is now `bonzeadvu`, as in current MAME
-* Cookie & Bibi (set 2) - Romset `cookbiba`
+* 19XX: The War Against Destiny (Asia 960104)
+* 19XX: The War Against Destiny (Brazil 951218)
+* 19XX: The War Against Destiny (Japan 960104, yellow case)
+* 800 Fathoms (older)
+* Ace Driver: Victory Lap (Japan, ADV1 Ver.C)
+* Action Fighter (unprotected)
+* Aero Fighters Special (Taiwan)
+* Air Attack (set 2)
+* Alien Storm (Japan, 2 Players) (bootleg of FD1094 317-0146 set)
+* Alien Storm (US, 3 Players) (bootleg of FD1094 317-0147 set)
+* Alien Storm (US, 3 Players) (FD1094 317-0147)
+* Alien Storm (World, 3 Players) (bootleg of FD1094 317-0148 set)
+* Alien Storm (World, 3 Players) (FD1094 317-0148)
+* Alien vs. Predator (Hispanic 940520)
+* All Japan Pro-Wrestling Featuring Virtua (English translation)
+* All Japan Pro-Wrestling Featuring Virtua (Taiwan)
+* Alpine Racer (Japan, AR1 Ver.C)
+* Alpine Racer 2 (World, ARS2 Ver.A)
+* Armadillo Racing (Japan, AM1 Ver.A)
+* Armored Warriors (Asia 941024)
+* Armored Warriors (Brazil 941024)
+* Armored Warriors (USA 940920)
+* Asura Buster - Eternal Warriors (Japan) (ARCADIA review build)
+* Asura Buster - Eternal Warriors (Japan, set 1)
+* Asura Buster - Eternal Warriors (Japan, set 2)
+* Aurail (set 1, Japan) (FD1089A 317-0167)
+* Aurail (set 1, Japan) (unprotected of FD1089A 317-0167 set)
+* Aurail (set 2, World) (unprotected of FD1089B 317-0168 set)
+* Avengers In Galactic Storm (Japan 1.2)
+* B.C. Story (set 2)
+* B.Rap Boys Special (Japan)
+* Batsugun (Korean PCB)
+* Batsugun (older, set 2)
+* Battle Arena Toshinden 2 (Japan 951124)
+* Battle Arena Toshinden 2 (USA 951124)
+* Battle Balls (Germany, earlier)
+* Battle Balls (Germany, newer)
+* Battle Balls (Hong Kong)
+* Battle Balls (Hong Kong, earlier)
+* Battle Balls (Portugal)
+* Battle Balls (US)
+* Battle Shark (Japan, Joystick)
+* Beastie Feastie
+* Beastorizer (USA, Jun 21 1997)
+* Bestri (Korea, set 2)
+* Bloody Roar (Japan, Jun 21 1997)
+* Bloody Roar 2 (Asia)
+* Bloody Roar 2 (Japan)
+* Bloody Roar 2 (USA)
+* Bloxeed (Japan) (bootleg of FD1094 317-0139 set)
+* Bloxeed (Japan, earlier) (FD1094 317-0139)
+* Bloxeed (US, C System, Rev A)
+* Bonze Adventure (World)
+* Bonze Adventure (World, prototype, newer)
+* Bonze Adventure (World, prototype, older)
+* Boogie Wings (Asia v1.5)
+* Borench (Japan)
+* Borench (set 2)
+* Botanic (French)
+* Brave Blade (Asia)
+* Brave Blade (Japan)
+* Brave Blade (USA)
+* Bronx
+* Bubble Bobble (prototype on Tokio hardware)
+* Bubble Bobble 2 (prototype)
+* Bubble Buster (US)
+* Buccaneers (set 2)
+* Buggy Boy Junior/Speed Buggy (upright)
+* Buggy Boy/Speed Buggy (cockpit, rev. B)
+* Cabal (Alpha Trading)
+* Calorie Kun vs Moguranian (bootleg)
+* Cannon Dancer (Japan)
+* Capcom Sports Club (Japan 970722, yellow case)
+* Cassette: Fishing
+* Center Court (prototype)
+* Chaos Heat (V2.08J 1998/09/25 17:00)
+* Chuugokuryuu Pretty Chance [Dragon World Pretty Chance] (V101 09/26/01 10:23:26, Japan)
+* Clutch Hitter (Japan) (bootleg of FD1094 317-0175 set)
+* Clutch Hitter (Japan) (FD1094 317-0175)
+* Clutch Hitter (US) (bootleg of FD1094 317-0176 set)
+* Columns (US, cocktail, Rev A)
+* Cookie & Bibi (set 2)
+* Cool Boarders Arcade Jam (Export bootleg)
 * Cool Minigame Collection (Italy)
+* Cotton (set 1, Japan, Rev A) (bootleg of FD1094 317-0179a set)
+* Cotton (set 2, Japan, Rev B) (bootleg of FD1094 317-0179b set)
+* Cotton (set 2, Japan, Rev B) (FD1094 317-0179b)
+* Cotton (set 3, US) (bootleg of FD1094 317-0180 set)
+* Cotton (set 3, US) (FD1094 317-0180)
+* Cotton (set 4, World) (bootleg of FD1094 317-0181a set)
+* Cotton 2 (English translation)
+* Cotton Boomerang (English bootleg)
+* Counter Run (bootleg set 1)
+* Counter Run (bootleg set 3)
+* Crouching Tiger Hidden Dragon 2003 (The King of Fighters 2001 bootleg)
+* Crouching Tiger Hidden Dragon 2003 Super Plus (The King of Fighters 2001 bootleg)
+* Crystal Castles (joystick version)
+* Cyber Cycles (Japan, CB1 Ver.C)
+* Cyber Troopers Virtual-On - Twin (Japan, Revision B)
+* Cyber Troopers Virtual-On - Twin (USA, Revision B)
+* D. D. Crew (Japan, 2 Players) (bootleg of FD1094 317-0182 set)
+* D. D. Crew (Japan, 2 Players) (FD1094 317-0182)
+* D. D. Crew (Japan, 4 Players) (bootleg of FD1094 317-0185 set)
+* D. D. Crew (Japan, 4 Players) (FD1094 317-0185)
+* D. D. Crew (US, 4 Players) (bootleg of FD1094 317-0186 set)
+* D. D. Crew (World, 2 Players) (bootleg of FD1094 317-0184 set)
+* D. D. Crew (World, 2 Players) (FD1094 317-0184)
+* D. D. Crew (World, 3 Players) (bootleg of FD1094 317-0190 set)
+* D. D. Crew (World, 4 Players) (bootleg of FD1094 317-0187 set)
+* D. D. Crew (World, 4 Players) (FD1094 317-0187)
+* DaeJeon! SanJeon SuJeon
+* Dancing Eyes (US, DC3/VER.C)
+* Dangerous Dungeons (set 2)
+* Darkstalkers 3 (Vampire Savior 2 full roster English bootleg)
+* Darkstalkers: The Night Warriors (Hispanic 940818)
+* Daytona USA (Deluxe '93)
+* Daytona USA (with Saturn advertisements)
+* Daytona USA Special Edition (Japan, Revision A)
+* Dead or Alive (Export, Model 2A, Revision A)
+* Dead or Alive (Model 2A)
+* Dead or Alive (Model 2A, Revision A)
+* Dead or Alive (Model 2B, Revision B)
+* Dead Or Alive ++ (Korea)
+* Deer Hunting USA V4.0
+* Deer Hunting USA V4.2
+* Defense (System 16B, FD1089A 317-0028)
+* Demon Front / Moyu Zhanxian (68k label V102, ROM M102XX 06/19/02) (ARM label V102, ROM 05/24/02 S101XX)
+* Demon Front / Moyu Zhanxian (68k label V103, ROM M103XX 07/05/02) (ARM label V103, ROM 07/05/02 S103XX)
+* Deroon DeroDero / Tecmo Stackers
+* Desert Breaker (Japan) (bootleg of FD1094 317-0194 set)
+* Desert Breaker (Japan) (FD1094 317-0194)
+* Desert Breaker (World) (bootleg of FD1094 317-0196 set)
+* Diet Go Go (Euro v1.1,1992.08.04)
+* Diet Go Go (Japan v1.1)
+* Diet Go Go (USA v1.1)
+* Dirt Dash (Japan, DT1 Ver.A)
+* Dirt Dash (World, DT2 Ver.A)
+* Dirt Dash (World, DT2 Ver.B)
+* DJ Boy (Japan)
+* DoDonPachi - Feng Bao (China, ver. 100)
+* DoDonPachi - Feng Bao (China, ver. 101)
+* DoDonPachi - Feng Bao (China, ver. 102)
+* DoDonPachi - Feng Bao (Taiwan, ver. 100)
+* DoDonPachi - Feng Bao (Taiwan, ver. 101)
+* DoDonPachi - Feng Bao (Taiwan, ver. 102)
+* DoDonPachi Dai-Fukkatsu Ver 1.0 (Japan, 2008/05/16 MASTER VER)
+* DoDonPachi Dai-Ou-Jou (Black Label)
+* DoDonPachi Dai-Ou-Jou (V100, first revision)
+* DoDonPachi Dai-Ou-Jou (V100, second revision)
+* DoDonPachi II (Japan, ver. 100)
+* DoDonPachi II (Japan, ver. 101)
+* DoDonPachi II (Japan, ver. 102)
+* DoDonPachi II - Bee Storm (Korea, ver. 100)
+* DoDonPachi II - Bee Storm (Korea, ver. 101)
+* DoDonPachi II - Bee Storm (Korea, ver. 102)
+* DoDonPachi II - Bee Storm (World, ver. 100)
+* DoDonPachi II - Bee Storm (World, ver. 101)
+* DoDonPachi II - Fung Bou (Hong Kong, ver. 100)
+* DoDonPachi II - Fung Bou (Hong Kong, ver. 101)
+* DoDonPachi II - Fung Bou (Hong Kong, ver. 102)
+* Dogyuun (10/9/1992 location test)
+* Dogyuun (8/25/1992 location test)
+* Dogyuun (older set)
+* Dogyuun (oldest set)
+* Double Dragon (bootleg with MC6803)
+* Double Dragon (bootleg)
+* Double Dragon (Japan set 2)
+* Double Dragon (US set 2)
+* Double Dragon (US set 3)
+* Double Dragon (World set 2)
+* Double Dragon 3 - The Rosetta Stone (Japan)
+* Double Dragon II: The Revenge (Japan)
+* Double Dragon II: The Revenge (US, bootleg)
+* Double Dragon One beta 2 (2025-09-03)
+* Double Dragon One beta 3 (2025-09-14)
+* Double Dragon One demo (2025-01-23)
+* Double Dragon One demo (2025-02-17)
+* Double Dragon One demo (2025-06-29)
+* Double Wings (Asia)
+* Dungeons & Dragons: Shadow over Mystara (Asia 960208)
+* Dungeons & Dragons: Shadow over Mystara (Brazil 960223)
+* Dungeons & Dragons: Shadow over Mystara (Euro 960208)
+* Dungeons & Dragons: Shadow over Mystara (Euro 960223)
+* Dungeons & Dragons: Shadow over Mystara (Hispanic 960223)
+* Dungeons & Dragons: Shadow over Mystara (Japan 960223)
+* Dungeons & Dragons: Tower of Doom (Asia 940412)
+* Dungeons & Dragons: Tower of Doom (Euro 940113)
+* Dungeons & Dragons: Tower of Doom (Hispanic 940113)
+* Dungeons & Dragons: Tower of Doom (Hispanic 940412)
+* Dungeons & Dragons: Tower of Doom (Japan 940125)
+* Dungeons & Dragons: Tower of Doom (Japan 940412)
+* Dunk Dream '95 (Japan 1.4 EAM)
+* Dunk Mania (Japan, DM1/VER.C)
+* Dunk Shot (Rev A, FD1089A 317-0022)
+* Dynamite Cop (Export, Model 2B)
+* Dynamite Cop (USA, Model 2C)
+* Dynamite Deka 2 (Japan, Model 2A)
+* Dynamite Deka 2 (Japan, Model 2B)
+* E.D.F. - Earth Defense Force (North America)
+* Eco Fighters (Hispanic 931203)
+* Eco Fighters (USA 931203)
+* Eco Fighters (USA 940215)
+* Ehrgeiz (Japan, EG1/VER.A)
+* Enduro Racer (bootleg of Rev A, YM2151, FD1089B 317-0013A set)
+* Enduro Racer (bootleg of YM2203, FD1089B 317-0013A set)
+* Enduro Racer (Rev A, YM2151, mask ROM sprites, FD1089B 317-0013A)
+* Enduro Racer (YM2151, FD1089B 317-0013A)
+* Enduro Racer (YM2203, FD1089B 317-0013A)
+* Espgaluda II (Japan, 2005/11/14 MASTER VER, newer CV1000-B PCB)
+* Espgaluda II (Japan, 2005/11/14 MASTER VER, original CV1000-B PCB)
+* Fever SOS (International)
+* Fighters History (Japan ver 42-03)
+* Fighters' Impact (Ver 2.02A)
+* Fighters' Impact (Ver 2.02J)
+* Fighters' Impact (Ver 2.02O)
+* Fighting Layer (Japan, FTL0/VER.A)
+* Fighting Vipers (Revision A)
+* Fighting Vipers (Revision B)
+* Final Fight 30th Anniversary Edition
+* FixEight (Europe, Taito license)
+* FixEight (Hong Kong)
+* FixEight (Hong Kong, Taito license)
+* FixEight (Korea)
+* FixEight (Korea, bootleg)
+* FixEight (Korea, Taito license)
+* FixEight (Southeast Asia)
+* FixEight (Southeast Asia, Taito license)
+* FixEight (Taiwan)
+* FixEight (Taiwan, Taito license)
+* FixEight (USA)
+* FixEight (USA, Taito license)
+* FixEight - Jigoku no Eiyuu Densetsu (Japan)
+* FixEight - Jigoku no Eiyuu Densetsu (Japan, Taito license)
+* Flame Gunner (Japan)
+* Flower (bootleg)
 * Fortress 2 Blue Arcade (Korea) (ver 1.00 / pcb ver 3.05)
+* G-Darius (Ver 2.02A)
+* G-Darius (Ver 2.02O)
+* G-LOC Air Battle (Japan)
+* G-LOC Air Battle (US)
+* G-LOC R360 (Japan)
+* G-LOC R360 (World)
+* Galaga (Midway set 2)
+* Galaxy Force 2 (Japan)
+* Galaxy Force 2 (Japan, Rev A)
+* Galaxy Force 2 (Super Deluxe unit)
+* Gallop Racer 3 (Japan)
+* Gamshara (20020716A / 10021 Ver.A)
+* Ganbare! Gonta!! 2 / Party Time: Gonta the Diver II (Japan Release)
+* Ghosts'n Goblins (Enhanced) (US)
+* Ghosts'n Goblins (Enhanced) (World? set 1)
+* Ghosts'n Goblins (Enhanced) (World? set 2)
+* Ghosts'n Goblins (Enhanced) (World? set 3)
+* Ghosts'n Goblins (Enhanced) (World? set 4)
+* Ghosts'n Goblins - Knight Artoria Edition (Enhanced) (US)
+* Ghosts'n Goblins - Knight Artoria Edition (Enhanced) (World? 1)
+* Ghosts'n Goblins - Knight Artoria Edition (Enhanced) (World? 2)
+* Ghosts'n Goblins - Knight Artoria Edition (Enhanced) (World? 3)
+* Ghosts'n Goblins - Knight Artoria Edition (Enhanced) (World? 4)
+* Ghosts'n Goblins - Knight Artoria Edition (US)
+* Ghosts'n Goblins - Knight Artoria Edition (World? 1)
+* Ghosts'n Goblins - Knight Artoria Edition (World? 2)
+* Ghosts'n Goblins - Knight Artoria Edition (World? 3)
+* Ghosts'n Goblins - Knight Artoria Edition (World? 4)
+* Ghosts'n Goblins - Maiden Artoria Edition (Enhanced) (US)
+* Ghosts'n Goblins - Maiden Artoria Edition (Enhanced) (World? 1)
+* Ghosts'n Goblins - Maiden Artoria Edition (Enhanced) (World? 2)
+* Ghosts'n Goblins - Maiden Artoria Edition (Enhanced) (World? 3)
+* Ghosts'n Goblins - Maiden Artoria Edition (Enhanced) (World? 4)
+* Ghosts'n Goblins - Maiden Artoria Edition (US)
+* Ghosts'n Goblins - Maiden Artoria Edition (World? 1)
+* Ghosts'n Goblins - Maiden Artoria Edition (World? 2)
+* Ghosts'n Goblins - Maiden Artoria Edition (World? 3)
+* Ghosts'n Goblins - Maiden Artoria Edition (World? 4)
+* Ghosts'n Goblins - Princess Prin Prin Edition (Enhanced) (US)
+* Ghosts'n Goblins - Princess Prin Prin Edition (Enhanced) (World? 1)
+* Ghosts'n Goblins - Princess Prin Prin Edition (Enhanced) (World? 2)
+* Ghosts'n Goblins - Princess Prin Prin Edition (Enhanced) (World? 3)
+* Ghosts'n Goblins - Princess Prin Prin Edition (Enhanced) (World? 4)
+* Ghosts'n Goblins - Princess Prin Prin Edition (US)
+* Ghosts'n Goblins - Princess Prin Prin Edition (World? 1)
+* Ghosts'n Goblins - Princess Prin Prin Edition (World? 2)
+* Ghosts'n Goblins - Princess Prin Prin Edition (World? 3)
+* Ghosts'n Goblins - Princess Prin Prin Edition (World? 4)
+* Ghox (joystick)
+* Giga Wing (Asia 990222)
+* Giga Wing (Brazil 990222)
+* Giga Wing (Hispanic 990222)
+* Glass (Ver 1.1, Break Edition, Checksum D419AB69, Version 1994) (censored, unprotected)
+* Golden Axe II
 * Gongtit Jiucoi Iron Fortress (Hong Kong)
+* Gunbalina (Japan, GNN1 Ver.A)
+* Gunbarl (Japan, GNB1/VER.A)
+* Gunbarl (Japan, GNB4/VER.A)
+* GunNail (location test)
+* Guwange (Japan Special Ver 2000 7-7)
+* Hacha Mecha Fighter (unprotected)
+* Hayaoshi Quiz Nettou Namahousou (ver 1.2)
+* Head Panic (ver. 0315, 15-03-2000)
+* Head Panic (ver. 0615, 15-06-1999)
+* Heavy Smash (Asia version -4)
+* Heavy Smash (Japan version -2)
+* Heavy Unit (Japan, Newer)
+* Heavy Unit (Japan, Older)
+* Heavy Unit -U.S.A. Version- (US)
 * Hidden Catch (World) / Tul Lin Gu Lim Chat Ki '98 (Korea) (pcb ver 3.02)
 * Hidden Catch 2 (pcb ver 1.00) (Kor/Eng/Jpn/Chi)
-* Jumping Break (set 2)
-* Land Breaker (World) / Miss Tang Ja Ru Gi (Korea) (pcb ver 3.03) and (pcb ver 1.0) (AT89c52 protected)
-* Lup Lup Puzzle / Zhuan Zhuan Puzzle (version 3.0 / 990128), (version 2.9 / 990108) and (version 1.05 / 981214)
-* New Cross Pang (set 2)
-* Operation Wolf (World, rev 2, set 1), (World, rev 2, set 2), (Japan, rev 2) and (Japan, SC) - Romsets `opwolf`, `opwolfa`, `opwolfj`, `opwolfjsc`; the old `opwolf` (US) is now `opwolfu`, as in current MAME
-* Penfan Girls - Step1. Mild Mind (set 2)
-* Pitapat Puzzle (set 2) - Romset `pitapata`
-* Puzzle Bang Bang (Korea, version 2.9 / 990108) and (Korea, version 2.8 / 990106)
-* Super Bubble 2003 (Asia, Ver 1.0)
-* Superman (US) and (Japan) - Romsets `supermanu`, `supermanj`
-* The X-Files (Censored, Korea)
-* Vamf x1/2 (Europe, version 1.0.0903), Vamp x1/2 (Korea, version 1.1.0908)
-* Volfied (World), (US) and (Japan) - Romsets `volfiedo`, `volfieduo`, `volfiedjo`
-* 800 Fathoms (older), Knock Out!! (bootleg, set 2 and set 3), Triple Punch (set 2) - Romsets `800fatha`, `knockoutb`, `knockoutc`, `triplepa`
-* Alien Storm (bootlegs of the 3 players and Japan sets) - Romsets `astorm3d`, `astormud`, `astormjd`
-* Asura Buster - Eternal Warriors (USA), (Japan, set 2) and (Japan) (ARCADIA review build) - Romsets `asurabus`, `asurabusja`, `asurabusjr`; the Japan set 1 is now `asurabusj`, as in current MAME
-* Bare Knuckle III (bootleg of Mega Drive version, alt set, the PIC simulated) - Romset `barek3mba` - not working, as in current MAME
-* Bare Knuckle III / Sunset Riders (scrambled bootleg of Mega Drive versions) - Romset `bk3ssrmb` - not working, as in current MAME (only Bare Knuckle III boots)
-* Bloxeed (US, C System, Rev A) - Romset `bloxeedu`
-* Borench (set 2) and (Japan) - Romsets `borencha`, `borenchj`
-* Columns (US, cocktail, Rev A) - Romset `columnsu`
-* Print Club (World) and (Japan Vol.3) - Romsets `pclub`, `pclubjv3` - not working (camera and printer), as in current MAME
-* Puzzle & Action: Ichidant-R (World) (bootleg) - Romset `ichirbl`
-* Puzzle & Action: Tant-R (Japan) (bootleg set 3 and set 4) - Romsets `tantrbl3`, `tantrbl4`
-* Ribbit! (Japan) - Romset `ribbitj`
-* Sunset Riders / Super Street Fighter II - The New Challengers (scrambled bootleg of Mega Drive versions) - Romset `srssf2mb` - not working, as in current MAME (the order of the ROMs is not known)
-* Battle Shark (Japan, Joystick)
-* Bloxeed (bootleg) - Romset `bloxeedd`
-* Botanic (French version)
-* Bubble Bobble (prototype on tokio hardware)
-* Calorie Kun vs Moguranian (bootleg)
-* Cannon Dancer
-* Clutch Hitter (bootlegs) - Romsets `cltchitrd`, `cltchitrjd`
-* Competition Golf Final Round (old version) - `compglfo`
-* Cotton (bootlegs of the US and Japan sets) - Romsets `cottonud`, `cottonjd`, `cottonjad`
-* Crouching Tiger Hidden Dragon 2003
-* Crouching Tiger Hidden Dragon 2003 Super Plus
-* Crystal Castles (Joystick Version)
-* D. D. Crew (bootlegs of the six FD1094 sets) - Romsets `ddcrewd`, `ddcrewud`, `ddcrew1d`, `ddcrew2d`, `ddcrewjd`, `ddcrewj2d`
-* Desert Breaker (bootlegs) - Romsets `desertbrd`, `desertbrjd`
-* DJ Boy (Japan)
-* DoDonPachi Dai-Ou-Jou (Black Label)
-* Double Dragon 3 - The Rosetta Stone (Japan)
-* Dunk Dream '95
-* Dogyuun (8/25/1992 location test)
-* E.D.F. : Earth Defense Force (North America)
-* Escape Kids (Asia 4 Players)
-* Fishing
-* Flower (bootleg)
-* Fujiyama Buster
-* Gals Panic DX * Mature *
-* Ghox (Joystick)
-* Ganbare! Gonta!! 2 / Party Time: Gonta the Diver II * Mature *
-* Golden Axe II (Mega Play, original revision) - Romset `mp_gaxe2a`
-* GunNail (Location Test)
-* Guwange Special Version
-* Hacha Mecha Fighter (bootleg)
-* Hook (Japan Version)
+* Hook (Japan)
+* Huanle Liuhe Yi (Happy 6-in-1) (M68K ver. V100, ARM ver. V100CN)
+* Huanle Liuhe Yi (Happy 6-in-1) (M68K ver. V100, ARM ver. V101CN)
+* Huanle Liuhe Yi (Happy 6-in-1) (M68K ver. V100HK, ARM ver. V100HK)
+* Hyper Crash (version C)
+* Hyper Street Fighter II: The Anniversary Edition (Asia 040202)
+* Hyper Street Fighter II: The Anniversary Edition (Japan 031222)
+* Hyper Street Fighter II: The Anniversary Edition (Japan 040202)
+* Ibara (Japan, 2005/03/22 MASTER VER..)
+* Ibara Kuro Black Label (Japan, 2006/02/06 MASTER VER.)
 * Ikari III - The Rescue (World, 8-Way Joystick)
-* Invasion (bootleg set 1, normal graphics)
-* Invasion (bootleg set 2, no copyright)
-* Imago (cocktail set)
+* Inca * Mature *
+* INDY 500 Deluxe (Revision A)
+* INDY 500 Twin (Revision A)
+* Invasion (bootleg, set 1, normal graphics)
+* Invasion (bootleg, set 2, no copyright)
+* Jigoku Meguri (Japan)
+* Jingling Jiazu Genie 2000
+* Joe and Mac Returns (World, Version 1.0)
+* JoJo no Kimyou na Bouken (Japan 981202)
+* JoJo no Kimyou na Bouken (Japan 990108)
+* JoJo no Kimyou na Bouken (Japan 990128)
+* JoJo no Kimyou na Bouken: Mirai e no Isan (Japan 990913)
+* JoJo no Kimyou na Bouken: Mirai e no Isan (Japan 990913, NO CD)
+* JoJo no Kimyou na Bouken: Mirai e no Isan (Japan 990927)
+* JoJo no Kimyou na Bouken: Mirai e no Isan (Japan 990927, NO CD)
+* JoJo no Kimyou na Bouken: Mirai e no Isan (Japan 991015, NO CD)
+* JoJo's Bizarre Adventure (Europe 990913)
+* JoJo's Bizarre Adventure (Europe 990913, NO CD)
+* JoJo's Bizarre Adventure (Europe 990927)
+* JoJo's Bizarre Adventure (Europe 990927, NO CD)
+* JoJo's Venture (Asia 981202)
+* JoJo's Venture (Asia 981202, NO CD)
+* JoJo's Venture (Asia 990108)
+* JoJo's Venture (Asia 990108, NO CD)
+* JoJo's Venture (Asia 990128)
+* JoJo's Venture (Asia 990128, NO CD)
+* JoJo's Venture (Europe 981202)
+* JoJo's Venture (Europe 990108)
+* JoJo's Venture (USA 981202)
+* JoJo's Venture (USA 990108)
+* JoJo's Venture (USA 990128)
+* Jumping Break (set 2)
 * Kabuki-Z (Japan)
-* King of Gladiator
-* Knuckle Bash 2
-* Kyukyoku Tiger (Japan, 2 Players) 
-* Laser Ghost (bootlegs) - Romsets `lghostd`, `lghostud`
-* Mad Ball V2.0 * Mature * - Romset `madball`
-* Magical Drop
-* Magical Drop Plus 1
+* Kart Duel (Japan, KTD1/VER.A)
+* Ketsui Kizuna Jigoku Tachi (first revision)
+* Ketsui Kizuna Jigoku Tachi (IKD 2007 Special - 2007 Cave Matsuri Version)
+* Ketsui Kizuna Jigoku Tachi (older)
+* Killer Instinct (proto v4.7)
+* Killer Instinct (v1.3)
+* Killer Instinct 2 (v1.0)
+* Killer Instinct 2 (v1.1)
+* Killer Instinct 2 (v1.3)
+* King of Gladiator (The King of Fighters '97 bootleg)
+* Knights of Valour 2 / Sanguo Zhan Ji 2 / Sangoku Senki 2 (ver. 100, 100, 100HK)
+* Knights of Valour 2 / Sanguo Zhan Ji 2 / Sangoku Senki 2 (ver. 101, 101, 100HK)
+* Knights of Valour 2 / Sanguo Zhan Ji 2 / Sangoku Senki 2 (ver. 102, 101, 100HK)
+* Knights of Valour 2 / Sanguo Zhan Ji 2 / Sangoku Senki 2 (ver. 102, 102, 100HK)
+* Knights of Valour 2 / Sanguo Zhan Ji 2 / Sangoku Senki 2 (ver. 103, 101, 100HK)
+* Knights of Valour 2 / Sanguo Zhan Ji 2 / Sangoku Senki 2 (ver. 104, 102, 100HK)
+* Knights of Valour 2 / Sanguo Zhan Ji 2 / Sangoku Senki 2 (ver. 106, 102, 100HK)
+* Knights of Valour 2 New Legend / Sanguo Zhan Ji 2 Guang Sao Yu Jun (V300, Oversea)
+* Knights of Valour 2 New Legend / Sanguo Zhan Ji 2 Guang Sao Yu Jun (V301, Oversea)
+* Knights of Valour 2 Plus - Nine Dragons / Sanguo Zhan Ji 2 Qunxiong Zhengba / Sanguo Zhan Ji 2 Feilong Zai Tian / Sangoku Senki Busyou Souha (ver. M200XX, 200, 100CN)
+* Knights of Valour 2 Plus - Nine Dragons / Sanguo Zhan Ji 2 Qunxiong Zhengba / Sanguo Zhan Ji 2 Feilong Zai Tian / Sangoku Senki Busyou Souha (ver. M202XX, 200, 100CN)
+* Knights of Valour 2 Plus - Nine Dragons / Sanguo Zhan Ji 2 Qunxiong Zhengba / Sanguo Zhan Ji 2 Feilong Zai Tian / Sangoku Senki Busyou Souha (ver. M203XX, 200, 100CN)
+* Knights of Valour 2 Plus - Nine Dragons / Sanguo Zhan Ji 2 Qunxiong Zhengba / Sanguo Zhan Ji 2 Feilong Zai Tian / Sangoku Senki Busyou Souha (ver. M204XX, 200, 100CN)
+* Knights of Valour 3 / Sanguo Zhan Ji 3 (V100, China, Hong Kong, Taiwan)
+* Knights of Valour 3 / Sanguo Zhan Ji 3 (V101, China, Hong Kong, Taiwan)
+* Knights of Valour 3 / Sanguo Zhan Ji 3 (V102, China, Hong Kong, Taiwan)
+* Knights of Valour Super Heroes / Sanguo Zhan Ji Fengyun Zaiqi / Sangoku Senki Super Heroes (ver. 100, CN)
+* Knights of Valour Super Heroes / Sanguo Zhan Ji Fengyun Zaiqi / Sangoku Senki Super Heroes (ver. 101, CN)
+* Knights of Valour Super Heroes / Sanguo Zhan Ji Fengyun Zaiqi / Sangoku Senki Super Heroes (ver. 102, CN)
+* Knights of Valour Super Heroes / Sanguo Zhan Ji Fengyun Zaiqi / Sangoku Senki Super Heroes (ver. 103, CN)
+* Knock Out!! (bootleg, set 2)
+* Knock Out!! (bootleg, set 3)
+* Knuckle Bash (Korean PCB)
+* Knuckle Bash (location test)
+* Kollon (V2.04JC 2003/11/01 12:00)
+* Kyukyoku Tiger (Japan, 2 Players)
+* Land Breaker (World) / Miss Tang Ja Ru Gi (Korea) (pcb ver 1.0) (AT89c52 protected)
+* Laser Ghost (Japan) (FD1094 317-0164)
+* Laser Ghost (US) (bootleg of FD1094 317-0165 set)
+* Laser Ghost (US) (FD1094 317-0165)
+* Laser Ghost (World) (bootleg of FD1094 317-0166 set)
+* Last Bronx (USA, Revision A)
+* Last Bronx: Tokyo Bangaichi (Japan, Revision A)
+* Limited Edition Hang-On
+* Lup Lup Puzzle / Zhuan Zhuan Puzzle (version 1.05 / 981214)
+* Lup Lup Puzzle / Zhuan Zhuan Puzzle (version 2.9 / 990108)
+* Lup Lup Puzzle / Zhuan Zhuan Puzzle (version 3.0 / 990128)
+* Mad Ball V2.0 (With Nudity) * Mature *
+* Magical Drop (Japan, Version 1.1)
+* Magical Drop Plus 1 (Japan, Version 2.1)
+* Mahjong Angel Kiss (ver 1.0, 92048-01 version)
+* Makaimura (Enhanced) (Japan revision A?)
+* Makaimura (Enhanced) (Japan revision B)
+* Makaimura (Enhanced) (Japan revision C)
+* Makaimura (Enhanced) (Japan revision G)
+* Makaimura - Knight Artoria Edition
+* Makaimura - Knight Artoria Edition (Enhanced)
+* Makaimura - Knight Artoria Edition (Enhanced) (Japan revision B)
+* Makaimura - Knight Artoria Edition (Enhanced) (Japan revision C)
+* Makaimura - Knight Artoria Edition (Enhanced) (Japan revision G)
+* Makaimura - Knight Artoria Edition (Japan revision B)
+* Makaimura - Knight Artoria Edition (Japan revision C)
+* Makaimura - Knight Artoria Edition (Japan revision G)
+* Makaimura - Maiden Artoria Edition
+* Makaimura - Maiden Artoria Edition (Enhanced)
+* Makaimura - Maiden Artoria Edition (Enhanced) (Japan revision B)
+* Makaimura - Maiden Artoria Edition (Enhanced) (Japan revision C)
+* Makaimura - Maiden Artoria Edition (Enhanced) (Japan revision G)
+* Makaimura - Maiden Artoria Edition (Japan revision B)
+* Makaimura - Maiden Artoria Edition (Japan revision C)
+* Makaimura - Maiden Artoria Edition (Japan revision G)
+* Makaimura - Princess Prin Prin Edition
+* Makaimura - Princess Prin Prin Edition (Enhanced)
+* Makaimura - Princess Prin Prin Edition (Enhanced) (Japan revision B)
+* Makaimura - Princess Prin Prin Edition (Enhanced) (Japan revision C)
+* Makaimura - Princess Prin Prin Edition (Enhanced) (Japan revision G)
+* Makaimura - Princess Prin Prin Edition (Japan revision B)
+* Makaimura - Princess Prin Prin Edition (Japan revision C)
+* Makaimura - Princess Prin Prin Edition (Japan revision G)
+* Manx TT Superbike - DX
+* Manx TT Superbike - DX/Twin (Revision C)
+* Mario Bros. (US, Revision E)
+* Mario Bros. (US, Revision F)
+* Mars Matrix: Hyper Solid Shooting (Asia 000412)
+* Martial Masters / Xing Yi Quan (ver. 102, 101, 101CN)
+* Martial Masters / Xing Yi Quan (ver. 103, 102, 101CN)
+* Martial Masters / Xing Yi Quan (ver. 104, 102, 101CN)
+* Marvel Super Heroes (Brazil 951024)
+* Marvel Super Heroes (Japan 951117)
+* Marvel Vs. Capcom: Clash of Super Heroes (Asia 980123)
+* Marvel Vs. Capcom: Clash of Super Heroes (Brazil 980123)
+* Marvel Vs. Capcom: Clash of Super Heroes (Euro 980112)
+* Marvel Vs. Capcom: Clash of Super Heroes (Japan 980123) (Single PCB)
+* Marvel Vs. Capcom: Clash of Super Heroes (USA 971222)
+* Mega Man 2: The Power Fighters (Hispanic 960712)
+* Mega Man: The Power Battle (CPS2, USA 950925, SAMPLE Version)
+* Mega Man: The Power Battle (CPS2, USA 950926, SAMPLE Version)
+* Mega Man: The Power Battle (CPS2, USA 951006, SAMPLE Version)
+* Michael Jackson's Moonwalker (Japan) (bootleg of FD1094/8751 317-0157 set)
+* Michael Jackson's Moonwalker (Japan) (FD1094/8751 317-0157)
+* Michael Jackson's Moonwalker (US) (bootleg of FD1094/8751 317-0158 set)
+* Michael Jackson's Moonwalker (World) (bootleg of FD1094/8751 317-0159 set)
+* Mighty! Pang (Asia 001010)
+* Mighty! Pang (Euro 000925)
+* Mighty! Pang (USA 001010)
 * Mirax (set 2)
-* Progear No Arashi
-* Renegade (US, Bootleg)
-* Safari Rally (World) - safarir
-* Sexy Parodius (Ver AAA) * Mature *
-* Shadow Dancer (World, Japan and US) - Romsets `shdancer`, `shdancerj`, `shdancer1` (were `shdancer`, `shdancrj`, `shdancrb`), now on the System 18 memory mapper and video as in current MAME
-* Snk Vs Capcom : Svc Chaos (bootleg)
+* Motor Raid - Twin/DX
+* Mr. Driller 2 (Japan, DR21 Ver.A)
+* Mr. Driller 2 (US, DR23 Ver.A)
+* Multi Champ Deluxe (ver. 1126, 26-11-1999)
+* Mushihime-Sama (Japan, 2004/10/12 MASTER VER)
+* Mushihime-Sama (Japan, 2004/10/12 MASTER VER.)
+* Mushihime-Sama Futari Black Label (Japan, 2007/12/11 BLACK LABEL VER)
+* Mushihime-Sama Futari Ver 1.0 (Japan, 2006/10/23 MASTER VER.)
+* Mushihime-Sama Futari Ver 1.5 (Japan, 2006/12/8 MASTER VER 1.54)
+* Mustafa and 40 Thieves (bootleg)
+* NBA Jam TE Rewind ver 1.1
+* NBA Maximum Hangtime (rev 1.03 06/09/97)
+* New Cross Pang (set 2)
+* New Zero Team (V33 SYSTEM TYPE_B hardware)
+* New Zero Team (V33 SYSTEM TYPE_B hardware, Haoyunlai Trading Company license)
+* New Zero Team (V33 SYSTEM TYPE_B hardware, Zhongguo Shantou Yihuang license)
+* NFL Blitz '99 (ver 1.2, Aug 28 1998)
+* Night Slashers (Japan Rev 1.2)
+* Night Slashers (Over Sea Rev 1.2)
+* Night Slashers (US Rev 1.2)
+* Night Warriors: Darkstalkers' Revenge (Asia 950302)
+* Oh! Bakyuuun (Japan, OB1/VER.A)
+* Opa Opa (Rev A, unprotected)
+* Operation Wolf (Japan, rev 2)
+* Operation Wolf (Japan, SC)
+* Operation Wolf (World, rev 2, set 2)
+* Oriental Legend 2 (V101, Oversea)
+* Oriental Legend 2 (V103, Oversea)
+* Oriental Legend Special - Xi You Shi E Zhuan Super (ver. 103, China, Tencent) (unprotected)
+* Over Rev (Model 2B, Revision A)
+* Over Rev (Model 2B, Revision B)
+* Passing Shot (Japan, 4 Players) (bootleg of FD1094 317-0070 set)
+* Penfan Girls - Step1. Mild Mind (set 2)
+* Pengo (Japan, 315-5007 type, rev A)
+* Pengo (World, 315-5010 type, set 2)
+* Pengo (World, 315-5010 type, set 3)
+* Photo Y2K / Chaoji Bi Yi Bi / Dajia Lai Zhao Cha / Real and Fake (ver. 102, Japanese Board)
+* Photo Y2K / Chaoji Bi Yi Bi / Dajia Lai Zhao Cha / Real and Fake (ver. 103, Japanese Board)
+* Pilot Kids (Model 2A)
+* Pink Sweets: Ibara Sorekara (Japan, 2006/04/06 MASTER VER.)
+* Pink Sweets: Ibara Sorekara (Japan, 2006/04/06 MASTER VER...)
+* Pink Sweets: Ibara Sorekara (Japan, 2006/xx/xx MASTER VER.)
+* Pitapat Puzzle (set 2)
+* Plasma Sword: Nightmare of Bilstein (Asia 980316)
+* Pocket Gal Deluxe (Japan v3.00)
+* Point Blank 2 (US, GNB3/VER.A)
+* Point Blank 2 (World, GNB2/VER.A alt)
+* Point Blank 2 (World, GNB2/VER.A)
+* Point Blank 2 (World, unknown version)
+* Pole Position (Atari version 1 on Namco PCB)
+* Power Drift (Japan, Rev A)
+* Power Drift (Japan, Rev B)
+* Power Drift (Japan, Rev C)
+* Power Drift (World)
+* Power Drift (World, earlier)
+* Progear (Asia 010117)
+* Progear no Arashi (Japan 010117)
+* Prop Cycle (Japan, PR1 Ver.A)
+* Psychic Force (Ver 2.4J)
+* Psychic Force EX (Ver 2.0J)
+* Psyvariar -Medium Unit- (V2.04J 2000/02/15 11:00)
+* Puyo Puyo 2 (English Bootleg)
+* Puyo Puyo Sun (English translation)
+* Puzz Loop 2 (Japan 010205)
+* Puzz Loop 2 (Japan 010226)
+* Puzzle & Action: Ichidant-R (Korea)
+* Puzzle & Action: Ichidant-R (World) (bootleg)
+* Puzzle & Action: Tant-R (Japan) (bootleg set 3)
+* Puzzle & Action: Tant-R (Japan) (bootleg set 4)
+* Puzzle & Action: Tant-R (Korea)
+* Puzzle Bang Bang (Korea, version 2.8 / 990106)
+* Puzzle Bang Bang (Korea, version 2.9 / 990108)
+* Puzzle! Mushihime-Tama (Japan, 2005/09/09 MASTER VER)
+* Puzzli 2 Super (ver. 200)
+* PuzzLove (Korea)
+* Quick Shots (ver 1.0)
+* Radar Scope (TRS01)
+* Raiden DX (China)
+* Raiden DX (Germany)
+* Raiden DX (Holland)
+* Raiden DX (Hong Kong, set 1)
+* Raiden DX (Hong Kong, set 2)
+* Raiden DX (Japan, set 1)
+* Raiden DX (Japan, set 2)
+* Raiden DX (Korea)
+* Raiden DX (Portugal)
+* Raiden DX (US)
+* Raiden Fighters (Australia)
+* Raiden Fighters (Austria)
+* Raiden Fighters (Evaluation Software For Show, Germany)
+* Raiden Fighters (Great Britain)
+* Raiden Fighters (Greece)
+* Raiden Fighters (Hong Kong)
+* Raiden Fighters (Italy)
+* Raiden Fighters (Japan, earlier)
+* Raiden Fighters (Japan, earliest)
+* Raiden Fighters (Japan, newer)
+* Raiden Fighters (Korea, SUB2 cart)
+* Raiden Fighters (Korea, SUB4 cart)
+* Raiden Fighters (Taiwan, single board)
+* Raiden Fighters (US, earlier)
+* Raiden Fighters (US, newer)
+* Raiden Fighters 2 - Operation Hell Dive (Hong Kong)
+* Raiden Fighters 2 - Operation Hell Dive (Italy)
+* Raiden Fighters 2 - Operation Hell Dive (Japan set 1)
+* Raiden Fighters 2 - Operation Hell Dive (Japan set 2)
+* Raiden Fighters 2 - Operation Hell Dive (Japan set 3)
+* Raiden Fighters 2 - Operation Hell Dive (Japan set 4)
+* Raiden Fighters 2 - Operation Hell Dive (Korea)
+* Raiden Fighters 2 - Operation Hell Dive (Switzerland)
+* Raiden Fighters 2 - Operation Hell Dive (Taiwan)
+* Raiden Fighters 2 - Operation Hell Dive (US)
+* Raiden Fighters 2 - Operation Hell Dive (US, single board)
+* Raiden Fighters 2 - Operation Hell Dive 2000 (China, SYS386I)
+* Raiden Fighters Jet (Japan)
+* Raiden Fighters Jet (Korea)
+* Raiden Fighters Jet (Taiwan)
+* Raiden Fighters Jet (US)
+* Raiden Fighters Jet (US, single board)
+* Raiden Fighters Jet (US, single board, test version?)
+* Raiden Fighters Jet 2000 (China, SYS386I)
+* Raiden II (Australia)
+* Raiden II (easier, Germany)
+* Raiden II (easier, Japan)
+* Raiden II (easier, Korea)
+* Raiden II (easier, US set 1)
+* Raiden II (easier, US set 2)
+* Raiden II (easier, US set 3)
+* Raiden II (easier, US, prototype? 11-16)
+* Raiden II (France)
+* Raiden II (Germany)
+* Raiden II (Great Britain)
+* Raiden II (harder, Korea)
+* Raiden II (harder, Raiden DX hardware, Korea)
+* Raiden II (Holland)
+* Raiden II (Hong Kong)
+* Raiden II (Italy)
+* Raiden II (Japan)
+* Raiden II (Spain)
+* Raiden II (Switzerland)
+* Raiden II (US, set 2)
+* Raiden II New / Raiden DX (newer V33 PCB) (Raiden II EEPROM)
+* Rail Chase (Japan)
+* Rail Chase (Japan, Rev B)
+* Rail Chase 2
+* Rave Racer (Japan, RV1 Ver.B)
+* Rave Racer (Japan, RV1)
+* RayCrisis (V2.03J 1998/11/15 15:43)
+* RayStorm (Ver 2.05A)
+* RayStorm (Ver 2.05O)
+* RC De Go (V2.03J 1999/05/22 19:29)
+* Red Earth (Asia 961023, NO CD)
+* Red Earth (Asia 961121, NO CD)
+* Red Earth (Europe 961023)
+* Renegade (US bootleg)
+* Ribbit! (Japan)
+* Ridge Racer (US, RR3 Ver.B)
+* Ridge Racer (US, RR3)
+* Ridge Racer (World, RR2)
+* Ridge Racer 2 (Japan, RRS1 Ver.B)
+* Ridge Racer 2 (Japan, RRS1)
+* Ridge Racer 2 (World, RRS8)
+* Ring of Destruction: Slammasters II (Asia 940831)
+* Ring of Destruction: Slammasters II (Brazil 940902)
+* Ring of Destruction: Slammasters II (Hispanic 940902)
+* Rival Schools: United By Fate (Asia 971117)
+* Rock'n Tread (Japan, alternate)
+* Rockman: The Power Battle (CPS2, Japan 950922)
+* Ryuusei Janshi Kirara Star (ver 1.0, 91022-10 version)
+* S.V.G. - Spectral vs Generation / Sheng Mo Shiji (M68k label V100JP) (ARM label V100JP, ROM 05/12/05 S.V.G V100) (Japan, JAMMA PCB)
+* S.V.G. - Spectral vs Generation / Sheng Mo Shiji (M68k label V101HK) (ARM label V101HK, ROM 06/20/05 S.V.G V100)
+* Saboten Bombers (set 2)
+* Saiyuu Shakuyakuden 2 (V101, Japan)
+* Saiyuu Shakuyakuden 2 (V103, Japan)
+* Saiyuu Shakuyakuden 2 (V104, Japan)
+* Sanguo Zhan Ji 2 Gaishi Yingxiong (V300, China)
+* Sanguo Zhan Ji 2 Gaishi Yingxiong (V301, China)
+* Sanguo Zhan Ji 2 Gaishi Yingxiong (V302, China)
+* Saurian Front (proto v5.0 8/07/90)
+* SDI - Strategic Defense Initiative (System 16B, FD1089A 317-0028)
+* Sega Rally Championship - DX
+* Sega Rally Championship - DX (Revision A)
+* Sega Rally Championship - Twin/DX (Revision A)
+* Sega Rally Championship - Twin/DX (Revision B)
+* Sega Touring Car Championship
+* Sega Touring Car Championship (Revision A)
+* Sega Touring Car Championship (Revision B)
+* SegaSonic Cosmo Fighter (Japan)
+* Senkyu (Japan, earlier)
+* Sexy Parodius (ver AAA)
+* Shadow Dancer (US)
+* Shikigami no Shiro - internal build (V1.02J 2001/09/27 18:45)
+* Shiritsu Justice Gakuen: Legion of Heroes (Japan 971216)
+* Skull Fang (Japan 1.09)
+* Slipstream (Hispanic)
+* Sonic the Fighters (Japan)
+* Soreike! Anpanman Popcorn Koujou (Rev A)
+* Soul Calibur (Asia, SOC14/VER.B)
+* Soul Calibur (Japan, SOC11/VER.A2)
+* Soul Calibur (Japan, SOC11/VER.B)
+* Soul Calibur (Japan, SOC11/VER.C)
+* Soul Calibur (US, SOC13/VER.B)
+* Soul Calibur (US, SOC13/VER.C)
+* Soul Edge (US, SO3/VER.A)
+* Soul Edge Ver. II (US, SO3/VER.C)
+* Space Fever (Old Ver)
+* Space Fever High Splitter (set 2)
+* Space Missile - Space Fighting Game
+* Speed Up (Spanish bootleg of Pole Position)
+* Stadium Cross (US)
+* Stadium Cross (World, linkable)
+* Star Gladiator Episode I: Final Crusade (Japan 960627)
+* Star Wars Arcade (Japan)
+* Street Fighter Alpha 2 (USA 960430)
+* Street Fighter Alpha 3 (Brazil 980629)
+* Street Fighter Alpha 3 (Hispanic 980629)
+* Street Fighter Alpha 3 (Hispanic 980904)
+* Street Fighter Alpha 3 (USA 980616, SAMPLE Version)
+* Street Fighter Alpha: Warriors' Dreams (Euro 950627)
+* Street Fighter EX (USA 961219)
+* Street Fighter EX Plus (Japan 970407)
+* Street Fighter EX2 (Asia 980312)
+* Street Fighter EX2 (Hispanic 980312)
+* Street Fighter EX2 (USA 980312)
+* Street Fighter EX2 (USA 980526)
+* Street Fighter EX2 Plus (Asia 990611)
+* Street Fighter EX2 Plus (Hispanic 990611)
+* Street Fighter EX2 Plus (USA 990611)
+* Street Fighter II: Champion Edition (Mix 1.3)
+* Street Fighter III 2nd Impact: Giant Attack (Asia 970930)
+* Street Fighter III 2nd Impact: Giant Attack (Asia 970930, NO CD)
+* Street Fighter III 2nd Impact: Giant Attack (Hispanic 970930)
+* Street Fighter III 2nd Impact: Giant Attack (Japan 970930)
+* Street Fighter III 3rd Strike: Fight for the Future (Asia 990512, NO CD)
+* Street Fighter III 3rd Strike: Fight for the Future (Asia 990608, NO CD)
+* Street Fighter III 3rd Strike: Fight for the Future (Europe 990512)
+* Street Fighter III 3rd Strike: Fight for the Future (Japan 990512)
+* Street Fighter III 3rd Strike: Fight for the Future (Japan 990512, NO CD)
+* Street Fighter III 3rd Strike: Fight for the Future (Japan 990608)
+* Street Fighter III 3rd Strike: Fight for the Future (Japan 990608, NO CD)
+* Street Fighter III 3rd Strike: Fight for the Future (USA 990512)
+* Street Fighter III 3rd Strike: Fight for the Future (USA 990608)
+* Street Fighter III: New Generation (Asia 970204)
+* Street Fighter III: New Generation (Asia 970204, NO CD, BIOS set 1)
+* Street Fighter III: New Generation (Asia 970204, NO CD, BIOS set 2)
+* Street Fighter III: New Generation (Hispanic 970204)
+* Street Fighter III: New Generation (Japan 970204)
+* Street Fighter III: New Generation (USA 970204)
+* Street Fighter Zero (Asia 950605)
+* Street Fighter Zero (Asia 950627)
+* Street Fighter Zero (Brazil 950727)
+* Street Fighter Zero (Hispanic 950718)
+* Street Fighter Zero 2 (Hispanic 960304)
+* Street Fighter Zero 2 (Japan 960430)
+* Street Fighter Zero 2 (Oceania 960229)
+* Street Fighter Zero 2 Alpha (Asia 960805)
+* Street Fighter Zero 3 (Asia 980904)
+* Street Fighter Zero 3 (Japan 980904)
+* Strike Fighter (Japan)
 * Super Bishi Bashi Championship (ver KAA, 3 Players)
-* Target Ball * Mature * (Romset `tgtballa`)
+* Super Bubble 2003 (Asia, Ver 1.0)
+* Super Football Champ (Ver 2.4A)
+* Super Football Champ (Ver 2.4O)
+* Super Hang-On (Hang-On conversion, Beta bootleg)
+* Super Hang-On (Hang-On conversion, bootleg)
+* Super Hang-On (sitdown/upright) (bootleg of FD1089B 317-0034 set)
+* Super Hang-On (sitdown/upright) (FD1089B 317-0034)
+* Super Puzzle Bobble (V2.04J 1999/2/17 02:10)
+* Super Puzzle Fighter II Turbo (Asia 960529)
+* Super Puzzle Fighter II Turbo (Hispanic 960531)
+* Super Slam (set 2)
+* Super Street Fighter II Turbo (Hispanic 940223)
+* Super Street Fighter II X: Grand Master Challenge (Japan 940223 rent version)
+* Super Street Fighter II X: Grand Master Challenge (Japan 940311)
+* Super Street Fighter II: The New Challengers (Hispanic 930911)
+* Super Street Fighter II: The New Challengers Super 2 (USA 930911)
+* Super Street Fighter II: The Tournament Battle (Asia 931005)
+* Super Street Fighter II: The Tournament Battle (Hispanic 931005)
+* Super Street Fighter II: The Tournament Battle (Japan 931005)
+* Super Street Fighter II: The Tournament Battle (USA 930911)
+* Super Street Fighter II: The Tournament Battle (World 930911)
+* Superman (Japan)
+* Superman (US)
+* SvC Chaos - SNK vs Capcom (Bootleg)
+* SvC Chaos - SNK vs Capcom Plus (set 1, bootleg)
+* SvC Chaos - SNK vs Capcom Plus (set 2, bootleg)
+* SvC Chaos - SNK vs Capcom Super Plus (bootleg)
+* Target Ball * Mature *
+* Tatacot (Japan)
+* Tatakae! Big Fighter (Japan)
+* Tech Romancer (Asia 980914)
+* Tech Romancer (USA 980914)
+* Tekken 2 (US, TES3/VER.A)
+* Tekken 2 Ver.B (Japan, TES1/VER.B)
+* Tekken 2 Ver.B (Japan, TES1/VER.C)
+* Tekken 2 Ver.B (US, TES3/VER.D)
+* Tekken 3 (Japan, TET1/VER.A)
+* Tekken 3 (Japan, TET1/VER.D)
+* Tekken 3 (US, TET3/VER.A)
+* Tekken 3 (US, TET3/VER.D)
+* Tekken 3 (World, TET2/VER.A)
+* Tekken 3 (World, TET2/VER.B)
+* Tekken 3 (World, TET2/VER.C)
+* Tekken 3 (World, TET2/VER.D)
+* Tekken Tag Tournament (Japan, TEG1/VER.C1)
+* Tekken Tag Tournament (US, TEG3/VER.B)
+* Tekken Tag Tournament (World, TEG2/VER.C1, set 2)
+* Tenkomori Shooting (Japan, TKM1/VER.A1)
 * Tetris the Absolute The Grand Master 2 Plus
-* The Great Ragtime Show
-* The King of Fighters '97 Plus
-* The King of Fighters '98 (Korean board, set 1)
+* The Gladiator / Shen Jian Fu Mo Lu / Shen Jian Fengyun (M68k label V100) (ARM label V100, ROM 01/16/03 SHEN JIAN)
+* The Gladiator / Shen Jian Fu Mo Lu / Shen Jian Fengyun (M68k label V100) (ARM label V101, ROM 03/13/03 SHEN JIAN)
+* The Gladiator / Shen Jian Fu Mo Lu / Shen Jian Fengyun (M68k label V100) (ARM label V104, ROM 04/02/03 SHEN JIAN V104)
+* The Great Ragtime Show (Japan v1.3)
+* The Great Ragtime Show (Japan v1.5)
+* The House of the Dead
+* The King of Fighters '97 Plus (bootleg)
+* The King of Fighters '98 - The Slugfest / King of Fighters '98 - dream match never ends (Korean board)
 * The King of Fighters 10th Anniversary
-* The King of Fighters 10th Anniversary 2005 Unique
-* The King of Fighters 10th Anniversary Extra Plus
-* The King of Fighters 2001 (NGH-2621)
-* The King of Fighters 2002 Magic Plus
-* The King of Fighters 2002 Magic Plus II
-* The King of Fighters 2002 Plus
-* The King of Fighters 2002 Plus (bootleg set 2)
+* The King of Fighters 10th Anniversary 2005 Unique (The King of Fighters 2002 bootleg)
+* The King of Fighters 10th Anniversary Extra Plus (The King of Fighters 2002 bootleg)
+* The King of Fighters 2001 (set 2)
+* The King of Fighters 2002 Magic Plus (bootleg)
+* The King of Fighters 2002 Magic Plus II (bootleg)
+* The King of Fighters 2002 Plus (set 1, bootleg)
+* The King of Fighters 2002 Plus (set 2, bootleg)
 * The King of Fighters 2003 (bootleg set 1)
 * The King of Fighters 2003 (bootleg set 2)
 * The King of Fighters 2003 (Decrypted)
-* The King of Fighters 2004 Plus / Hero
-* The King of Fighters 2004 Ultra Plus
-* The King of Fighters Special Edition 2004
+* The King of Fighters 2004 Plus / Hero (The King of Fighters 2003 bootleg)
+* The King of Fighters 2004 Ultra Plus (The King of Fighters 2003 bootleg)
+* The King of Fighters Special Edition 2004 (The King of Fighters 2002 bootleg)
+* Thunder Force AC (Japan, prototype, bootleg)
+* Time Crisis (World, TS2 Ver.A)
+* Toffy (unencrypted)
+* Tokyo Wars (Japan, TW1 Ver.A)
+* Top Racer (with MB8841 + MB8842, 1983)
+* Top Skater (Japan)
+* Top Skater (USA)
+* Top Skater (USA, Revision A)
+* Touch and Go (Korea, unprotected)
+* Tougenkyou - Road of the Sword (M68k label V100) (ARM label V100, ROM 02/25/03 SHEN JIAN) (Japan, JAMMA PCB)
+* Tougenkyou - Road of the Sword (M68k label V100) (ARM label V101, ROM 03/13/03 SHEN JIAN) (Japan, JAMMA PCB)
+* Toukidenshou - Angel Eyes (VER. 960427)
+* Triple Punch (set 2)
+* Tron (freeplay)
+* Twin Cobra 2 (US)
+* TX-1 (Japan rev. B)
+* TX-1 (Japan rev. C)
 * Ufo Senshi Yohko Chan (not encrypted)
 * Undercover Cops (Alpha Renewal Version)
-* World Cup Volley 95 Extra Version
-* Wyvern Wings (set 1) and (set 2)
-* X-men (6 Players ver UCB)
+* Vamf x1/2 (Europe, version 1.0.0903)
+* Vampire Hunter: Darkstalkers' Revenge (Japan 950307 stop version)
+* Vampire Hunter: Darkstalkers' Revenge (Japan 950307)
+* Vampire Savior: The Lord of Vampire (Brazil 970519)
+* Vasara 2 (set 2)
+* Viper Phase 1 (Germany)
+* Viper Phase 1 (Hong Kong)
+* Viper Phase 1 (Japan)
+* Viper Phase 1 (New Version, Germany)
+* Viper Phase 1 (New Version, Holland)
+* Viper Phase 1 (New Version, Japan)
+* Viper Phase 1 (New Version, Korea)
+* Viper Phase 1 (New Version, Portugal)
+* Viper Phase 1 (New Version, Switzerland)
+* Viper Phase 1 (New Version, US set 1)
+* Viper Phase 1 (New Version, US set 2)
+* Virtua Bowling (Japan, V100JCM)
+* Virtua Cop (Revision A)
+* Virtua Fighter 2
+* Virtua Fighter 2 (Revision A)
+* Virtua Fighter 2 (Revision B)
+* Virtua Formula
+* Virtua Striker
+* Volfied (Japan)
+* Volfied (US)
+* Volfied (World)
+* Waku Waku Anpanman
+* Wally wo Sagase! (rev A, Japan) (bootleg of FD1094 317-0197A set)
+* Wally wo Sagase! (rev A, Japan, 2 players) (FD1094 317-0197A)
+* Wally wo Sagase! (rev A, Japan, 3 players) (FD1094 317-0198A)
+* Wally wo Sagase! (rev B, Japan) (bootleg of FD1094 317-0197B set)
+* Warzard (Japan 961023)
+* Warzard (Japan 961121)
+* Wayne Gretzky's 3D Hockey Fatality Edition (prototype)
+* Wing Shooting Championship V1.01
+* Wing War (Japan)
+* Wing War (US)
+* Wing War R360 (US)
+* Wolf Fang -Kuhga 2001- (Japan)
+* Wonder Boy in Monster Land (English, Virtual Console)
+* Woodpecker (set 2)
+* World Cup Volley 95 Extra Version (Asia v2.0B)
+* Wyvern F-0
+* Wyvern Wings (set 1)
+* Wyvern Wings (set 2)
+* X-Men (Euro 6 Players)
+* X-Men Vs. Street Fighter (Asia 960910)
+* X-Men Vs. Street Fighter (Asia 960919)
+* X-Men Vs. Street Fighter (Asia 961004)
+* X-Men Vs. Street Fighter (Japan 961023)
+* X-Men Vs. Street Fighter (USA 960910)
+* X-Men: Children of the Atom (Asia 941219)
+* X-Men: Children of the Atom (Asia 950105)
+* X-Men: Children of the Atom (Brazil 950331)
+* X-Men: Children of the Atom (Hispanic 950105)
+* X-Men: Children of the Atom (Japan 941222)
+* X-Men: Children of the Atom (Japan 950105)
 * X2222 (5-level prototype)
+* Xevious (Atari set 3)
+* Xevious 3D/G (World, XV32/VER.A)
+* Xiyou Shi E Chuan 2 (V101, China)
+* Xiyou Shi E Chuan 2 (V103, China)
+* Xiyou Shi E Chuan 2 (V104, China)
 * Yosaku To Donbei (set 2)
-
+* Zero Gunner (Export, Model 2A)
+* Zero Gunner (Japan, Model 2A)
+* Zero Gunner (Japan, Model 2B)
+* Zero Team 2000
+* Zoku Otenamihaiken (V2.03J 2001/02/16 16:00)
 
 ## New Hacks
 
-* Bubble Bobble Lost Cave
-* Bubble Bobble Ultra
+* Bubble Bobble (Ultra Version)(USA)
+* Bubble Bobble: Lost Cave V1.2
 * Captain Barrel
 * Cyborg Force
-* Do DonPachi (Arrange Ver. 1.1) (trap15, hack)
-* Dogou Souken / Victory Road (joystick hack bootleg)
-* Donkey Kong II Jumpman Returns
-* Donkey Kong Remix
+* Daimakaimura - Knight Artoria Edition (Japan)
+* Daimakaimura - Maiden Artoria Edition (Japan)
+* Daytona USA (GTX 2004 Edition)
+* Daytona USA (To The MAXX)
+* Daytona USA (Turbo hack, set 1)
+* Daytona USA (Turbo hack, set 2)
+* DoDonPachi (Arrange Ver. 1.1) (trap15, hack)
+* Dogou Souken (joystick hack bootleg)
+* Donkey Kong - Pauline Edition
 * Donkey Kong Christmas Remix
-* Dottori-Man Jr. (Hack by Chris Covell)
-* Double Dragon One (Beta 7)
+* Donkey Kong II - Jumpman Returns (Hack V1.2)
+* Donkey Kong Remix
+* Dottori-Man Jr.
 * DownTown (joystick hack)
-* Final Fight 30th Anniversary Edition (Grego And Rotwang)
-* Food Fight - Live Center Rev 5 w/ debounce delay position hack
-* Guerrilla War (joystick hack bootleg)
-* Ikari (joystick hack bootleg)
+* Fix-It Felix Jr. (CPS2)
+* Fix-It Felix Jr. (NEO GEO)
+* Galaga (Midway set 1 with fast shoot hack)
+* Ghouls'n Ghosts - Knight Artoria Edition (USA)
+* Ghouls'n Ghosts - Knight Artoria Edition (World)
+* Ghouls'n Ghosts - Maiden Artoria Edition (USA)
+* Ghouls'n Ghosts - Maiden Artoria Edition (World)
+* Jr. Pac-Man (speedup hack)
 * Metal Slug 2 - Turbo (Trap15, Hack)
 * Midnight Resistance (joystick hack bootleg)
-* Mortal Kombat 2 Plus Beta 2
-* Pink Sweets: Suicide Club (2017 hack of Pink Sweets) - Romset `pinkswtssc`
-* TANK III (joystick hack bootleg)
-* The Eye Of The Typhoon (Beta 7)
-* Tron freeplay custom rom
-* Ultimate Mortal Kombat 3 Plus Beta 2
+* Monita to Rimoko no Head On Channel (prototype, hack)
+* Mortal Kombat II Plus (Beta 2)
+* Ms. Pac-Man (speedup hack)
+* OOPArts (prototype, joystick hack)
+* Pac-Man (speedup hack)
+* Pink Sweets: Suicide Club (2017/10/31 SUICIDECLUB VER., bootleg)
+* SegaSonic Bros. (prototype, hack)
+* Street Fighter III 3rd Strike: Fight for the Future (4rd Arrange Edition 2013)
+* Street Fighter III 3rd Strike: Fight for the Future (Widescreen 20220908)
+* Street Fighter Zero 3 Mix v0.32 (CPS2Turbo)
+* Super Puzzle Fighter 2 Turbo X"
+* Super Puzzle Fighter 2 Turbo X" (Neo Geo)
+* Super Puzzle Fighter 2 X'
+* T.A.N.K. (joystick hack bootleg)
+* The Addams Family ARCADE (Mega Play)
+* Ultimate Mortal Kombat 3 Plus (Beta 2)
+* Zintrick - Oshidashi Zentrix (Hack-bootleg)
 
 
 ## Games fixed and now working
 
-* Agent Super Bond - Romset `superbon` - colors fixed
-* Alcon - Romset: `alcon`
-* Alien Storm (World and Japan 2 players, World and US 3 players) - Romsets `astorm`, `astormj`, `astorm3`, `astormu` - FD1094 encrypted 68000, Sega System 18
-* Bloxeed (Japan, two sets) - Romsets `bloxeed`, `bloxeeda` - FD1094 encrypted 68000, Sega System 18
-* Arch Rivals - Romset: `archrivl`
-* Avengers In Galactic Storm US - Romset: `avengrgs`
-* Avengers In Galactic Storm Japan - Romset: `avengrgsj`
+* 1944: The Loop Master (Japan 000620) - Romset `1944j`
+* 19XX: The War Against Destiny (Asia 951207) - Romset `19xxar1`
+* 19XX: The War Against Destiny (Japan 951225) - Romset `19xxjr1`
+* 9-Ball Shootout (set 1) - Romset `9ballsht`
+* 9-Ball Shootout (set 2) - Romset `9ballsh2`
+* 9-Ball Shootout (set 3) - Romset `9ballsh3`
+* Ace Driver (World, AD2) - Romset `acedrive`
+* Ace Driver: Victory Lap (World, ADV2) - Romset `victlapa`
+* Action Fighter (FD1089A 317-0018) - Romset `afighter`
+* After Burner (Mega-Tech, SMS based) - Romset `mt_aftrb`
+* Agent Super Bond (Super Cobra conversion) - Romset `superbon`
+* Air Combat (Japan) - Romset `aircombj`
+* Air Combat (US) - Romset `aircombu`
+* Air Combat 22 (Japan, ACS1 Ver.B) - Romset `airco22b`
+* Alcon - Romset `alcon`
+* Alex Kidd: The Lost Stars (set 1, FD1089A 317-0021) - Romset `alexkidd1`
+* Alien Storm (Japan, 2 Players) (FD1094 317-0146) - Romset `astormj`
+* Alien Storm (World, 2 Players) (FD1094 317-0154) - Romset `astorm`
+* Alien vs. Predator (Asia 940520) - Romset `avspa`
+* Alpine Racer (World, AR2 Ver.C) - Romset `alpinerc`
+* Alpine Racer (World, AR2 Ver.D) - Romset `alpinerd`
+* Altered Beast (Mega-Tech) - Romset `mt_beast`
+* Arch Rivals (rev 4.0) - Romset `archrivl`
+* Armored Warriors (Asia 940920) - Romset `armwarar1`
+* Arnold Palmer Tournament Golf (Mega-Tech) - Romset `mt_tgolf`
+* Astra SuperStars - Romset `astrass`
+* Astro Blaster (version 1) - Romset `astrob1`
+* Astro Warrior (Mega-Tech, SMS based) - Romset `mt_astro`
+* Avengers In Galactic Storm (US/Europe 1.0) - Romset `avengrgs`
 * Avenging Spirit - Romset `avspirit`
+* B.C. Story (set 1) - Romset `bcstry`
+* B.Rap Boys (World) - Romset `brapboys`
+* Bakuretsu Breaker - Romset `bakubrkr`
+* Batman Forever - Romset `batmanfr`
+* Battle Arena Toshinden 2 (Japan 951124, 32Mb mask ROMs) - Romset `ts2ja`
+* Battle Arena Toshinden 2 (USA 951124, 32Mb mask ROMs) - Romset `ts2ua`
+* Battle Circuit (Asia 970319) - Romset `batcira`
 * Battle Cross - Romset `battlex`
-* B.C. Story - Romset `bcstry`
-* B-Rap Boys - Romset: `brapboys` - Playable with minor remaining graphical issues
-* B-Rap Boys Special - Romset `brapboysj` - Playable with minor remaining graphical issues
-* Bakuretsu Breaker - Romset `bakubrkr` - Playable with minor remaining graphical issues
-* Baseball Stars (Playchoice 10) - Romset `pc_bstar`
-* BeatHead - Romset `beathead`
+* Bay Route (set 2) (FD1094 317-0116) - Romset `bayrouta`
+* Beastorizer (USA bootleg) - Romset `beastrzrb`
+* Beastorizer (USA, Sep 22 1997) - Romset `beastrzr`
+* BeatHead (prototype) - Romset `beathead`
 * Blasted - Romset `blasted`
-* Blood Warrior - Romset `bloodwar` - Playable with minor remaining graphical issues
-* Bonk's Adventure - Romset `bonkadv` - Playable with minor remaining graphical issues
-* Cheeky Mouse - Romset `cheekyms` - colors fixed
-* Chouji Meikyuu Legion (ver 1.05) - Romset `legiono`
-* Competition Golf Final Round (revision 3) - `compgolf`
-* Cotton (World, US, Japan Rev A and Rev B) - Romsets `cotton`, `cottonu`, `cottonj`, `cottonja` - FD1094 encrypted 68000
-* Clutch Hitter (US and Japan) - Romsets `cltchitr`, `cltchitrj` - FD1094 encrypted 68000, Sega System 18
+* Blood Warrior - Romset `bloodwar`
+* Bloxeed (Japan) (FD1094 317-0139) - Romset `bloxeed`
+* Bonanza Bros. (Mega-Tech) - Romset `mt_bbros`
+* Bonk's Adventure - Romset `bonkadv`
+* Brave Blade (World) - Romset `brvblade`
+* Capcom Sports Club (Hispanic 970722) - Romset `csclubh`
+* Cassette: Highway Chase - Romset `chwy`
+* Cassette: Zeroize - Romset `czeroize`
+* Cheeky Mouse - Romset `cheekyms`
+* Chouji Meikyuu Legion (Japan bootleg ver 1.05) - Romset `legiono`
+* Choukou Senki Kikaioh (Japan 980914) - Romset `kikaioh`
+* Clutch Hitter (US) (FD1094 317-0176) - Romset `cltchitr`
+* Competition Golf Final Round (old version) - Romset `compglfo`
+* Cool Pool - Romset `coolpool`
+* Cotton (set 1, Japan, Rev A) (FD1094 317-0179a) - Romset `cottonja`
+* Cotton (set 4, World) (FD1094 317-0181a) - Romset `cotton`
 * Crater Raider - Romset `crater`
-* Crazy Climber 2 - Romset `cclimbr2`
+* Crazy Climber 2 (Japan) - Romset `cclimbr2`
+* Cyber Commando (Japan, CY1) - Romset `cybrcomm`
+* Cyber Cycles (World, CB2 Ver.C) - Romset `cybrcycc`
+* Cyber Police ESWAT: Enhanced Special Weapons and Tactics (Mega-Tech) - Romset `mt_eswat`
+* Cyber Sled - Romset `cybsled`
+* D. D. Crew (US, 4 Players) (FD1094 317-0186) - Romset `ddcrewu`
+* Danchi de Hanafuda - Romset `danchih`
 * Dark Edge - Romset `darkedge`
-* DD Crew - Romset `ddcrew`
-* D. D. Crew (all FD1094 sets: World 2, 3 and 4 players, US, Japan 2 and 4 players) - Romsets `ddcrew`, `ddcrew1`, `ddcrew2`, `ddcrewu`, `ddcrewj`, `ddcrewj2` - Sega System 18, as in current MAME
-* Desert Breaker (World and Japan) - Romsets `desertbr`, `desertbrj` - FD1094 encrypted 68000, Sega System 18
+* Dead Or Alive ++ (Japan/USA/Export) - Romset `doapp`
+* Decathlete - Romset `decathlt`
 * Demolition Derby - Romset `demoderb`
-* Die Hard Arcade - Romset `diehard` - Requires a fast system; video and sound issues remain
-* Discs Of Tron - Romsets `dotron` and `dotrone`
+* Derby Quiz My Dream Horse (Japan, MDH1/VER.A2) - Romset `mdhorse`
+* Deroon DeroDero - Romset `deroon`
+* Die Hard Arcade (US) - Romset `diehard`
+* Discs of Tron (Environmental) - Romset `dotrone`
+* Discs of Tron (Upright) - Romset `dotron`
 * DJ Boy - Romset `djboy`
-* Dragon Ball Z V.R.V.S. - Romset `dbzvrvs`
-* Driving Force (galaxian hardware) - Romset `drivfrcg` - colors fixed
 * Domino Man - Romset `domino`
-* Dragon World - Romset `drgnwrld`
-* Driftout 94 - Romset `drifto94`
-* Eagle Shot Golf - Romsets `eaglshot` and `eaglshta` - Playable with minor remaining graphical issues
-* Eight Ball Action (Pacman conversion) - Romset `8bpm` - colors fixed
+* Dragon Ball Z V.R.V.S. - Romset `dbzvrvs`
+* Drift Out '94 - The Hard Order (Japan) - Romset `drifto94`
+* Driving Force (Galaxian conversion) - Romset `drivfrcg`
+* Dungeons & Dragons: Tower of Doom (Asia 940113) - Romset `ddtodar1`
+* Dunk Mania (World, DM2/VER.C) - Romset `dunkmnia`
+* Dunk Shot (FD1089A 317-0022) - Romset `dunkshoto`
+* Eagle Shot Golf (alt) - Romset `eaglshta`
+* Eagle Shot Golf - Romset `eaglshot`
+* Eco Fighters (Asia 931203) - Romset `ecofghtra`
+* Eight Ball Action (Pac-Man conversion) - Romset `8bpm`
+* Enduro Racer (Rev A, YM2151, FD1089B 317-0013A) - Romset `enduror`
 * F-1 Grand Prix Star II - Romset `f1gpstr2`
+* F-1 Super Battle - Romset `f1superb`
 * F1 Super Lap (Japan) - Romset `f1lapj`
-* Fantastic Journey - Romset `fanjour`
-* Fighters History - Romsets `fghthist`, `fghthsta`, and `fghthstw` - Playable with minor remaining unemulated protection
-* Find Out - Romset `findout` - colors fixed
-* Fire Barrel - Romset `firebarr`
-* Final Lap 2 - Romsets `finalap2` and `finalp2j`
-* Final Lap 3 - Romsets `finalap3` and `finalp3a`
+* Fantastic Journey - Romset `fantjour`
+* Fantasy Zone II - The Tears of Opa-Opa (MC-8123, 317-0057) - Romset `fantzn2`
+* Fighters History (US ver 42-03) - Romset `fghthistu`
+* Fighters History (US ver 42-05, alternate hardware) - Romset `fghthista`
+* Fighters History (World ver 43-07) - Romset `fghthist`
+* Fighters' Impact A (Ver 2.00J) - Romset `ftimpcta`
+* Fighting Dragon Legend Elan Doree - Romset `elandore`
+* Final Arch (Japan) - Romset `finlarch`
+* Final Fight Revenge - Romset `ffreveng`
+* Final Lap 2 (Japan) - Romset `finalp2j`
+* Final Lap 2 - Romset `finalap2`
+* Final Lap 3 (Japan set 1) - Romset `finalap3`
+* Final Lap 3 (World) - Romset `finalp3a`
+* Find Love - Romset `findlove`
+* Find Out - Romset `findout`
+* Fire Barrel (Japan) - Romset `firebarr`
+* Fire Shark (Mega-Tech) - Romset `mt_fshrk`
+* FixEight (Europe) - Romset `fixeight`
 * Flower - Romset `flower`
+* Fly-Boy - Romset `flyboy`
 * Free Kick - Romset `freekick`
+* Fujiyama Buster (Japan) - Romset `fjbuster`
+* Funky Head Boxers - Romset `fhboxers`
 * Funky Jet - Romset `funkyjet`
+* G-Darius (Ver 2.01J) - Romset `gdariusj`
+* G-Darius Ver.2 (Ver 2.03J) - Romset `gdarius2`
+* Gallop Racer (Japanese Ver 9.01.12) - Romset `glpracrj`
+* Gallop Racer 2 (Export) - Romset `glpracr2`
+* Gallop Racer 2 (Japan) - Romset `glpracr2j`
+* Gallop Racer 2 Link HW (Japan) - Romset `glpracr2l`
 * Gardia - Romset `gardia`
-* Get Star / Guardian - Romsets `getstar` and `getstarj`
-* Great 1000 Miles Rally - Romsets `gtmr`, `gtmr2`, `gtmre`, and `gtmrusa`
-* Green Beret - Romset `greenber`
-* Gussun Oyoyo - Romset `gussun`
-* Hacha Mecha Figher - Romsets `hachamf` and `hachamfb` - `hachamf` is playable but has remaining unemulated protection
+* Get Star (Japan) - Romset `getstarj`
+* Ghouls'n Ghosts (Mega-Tech) - Romset `mt_gng`
+* Gold Medalist (bootleg) - Romset `goldmedb`
+* Golden Axe (set 1, World) (FD1094 317-0110) - Romset `goldnaxb`
+* Golden Axe (set 4, Japan) (FD1094 317-0121) - Romset `goldnaxj`
+* Golden Axe (set 5, US) (FD1094 317-0122) - Romset `goldnaxc`
+* Golden Axe - The Duel - Romset `gaxeduel`
+* Golden Axe II (Mega-Tech) - Romset `mt_gaxe2`
+* Golden Axe II (revision B) - Romset `mp_gaxe2`
+* Golgo 13 (Japan, GLG1/VER.A) - Romset `golgo13`
+* Great 1000 Miles Rally (Evolution Model) - Romset `gtmre`
+* Great 1000 Miles Rally (USA) - Romset `gtmrusa`
+* Great 1000 Miles Rally - Romset `gtmr`
+* Great Golf (Mega-Tech, SMS based) - Romset `mt_ggolf`
+* Guardian (US) - Romset `getstar`
+* Guardian Force - Romset `grdforce`
+* Gussun Oyoyo (Japan) - Romset `gussun`
+* Hacha Mecha Fighter - Romset `hachamf`
 * Hang-On - Romset `hangon`
-* Hard Head 2 - Romset `hardhea2`
-* Hidden Catch (World) / Tul Lin Gu Lim Chat Ki '98 (Korea) (pcb ver 3.03) - Eolith driver (`eolith.c`) from current MAME
-* Highway Chase - Romset `chwy`
-* Hyper Duel - Romsets `hyprduel`, and `hyprdelj`
-* IGMO - Romset `igmo` color fixed
-* Imago - Romsets `imago` and `imagoa`
+* Hard Head 2 (v2.0) - Romset `hardhea2`
+* Hidden Catch (World) / Tul Lin Gu Lim Chat Ki '98 (Korea) (pcb ver 3.03) - Romset `hidnctch`
+* Hunchback (DK conversion) - Romset `hunchbkd`
+* Hyper Duel (Japan) - Romset `hyprdelj`
+* Hyper Duel (World) - Romset `hyprduel`
+* IGMO - Romset `igmo`
+* Imago (no cocktail set) - Romset `imagoa`
 * Iron Horse - Romset `ironhors`
 * Joshi Volleyball - Romset `josvolly`
 * Journey - Romset `journey`
+* Judge Dredd (Rev B Nov. 26 1997) - Romset `jdreddb`
+* Judge Dredd (Rev C Dec. 17 1997) - Romset `jdredd`
 * Juno First - Romset `junofrst`
-* Kick - Romset `kick`
-* Kick'N Run- Romset `kicknrun`
+* Karaoke Quiz Intro Don Don! - Romset `introdon`
+* Kick (upright) - Romset `kick`
+* Kick and Run - Romset `kicknrun`
+* Kid Chameleon (Mega-Tech) - Romset `mt_kcham`
+* Knights of Valour Super Heroes / Sanguo Zhan Ji Fengyun Zaiqi / Sangoku Senki Super Heroes (ver. 104, CN) - Romset `kovsh`
 * Kozmik Kroozr - Romset `kroozr`
-* Land Breaker (World) / Miss Tang Ja Ru Gi (Korea) (pcb ver 3.02) - Eolith driver (`eolith.c`) from current MAME
-* Laser Ghost (World, US and Japan) - Romsets `lghost`, `lghostu`, `lghostj` - FD1094 encrypted 68000, Sega System 18, light guns
-* Legion (ver 2.03) - Romset `legion`
-* Macho Mouse - Romset `machomou` - colors fixed
-* Mario's Open Golf (Playchoice 10) - Romset `pc_moglf`
+* Land Breaker (World) / Miss Tang Ja Ru Gi (Korea) (pcb ver 3.03) (AT89c52 protected) - Romset `landbrka`
+* Last Battle (Mega-Tech) - Romset `mt_lastb`
+* Legion - Spinner-87 (World ver 2.03) - Romset `legion`
+* Line of Fire / Bakudan Yarou (World) (bootleg of FD1094 317-0136 set) - Romset `loffire`
+* M.A.C.H. 3 - Romset `mach3`
+* Macho Mouse - Romset `machomou`
+* Magical Date / Magical Date - Dokidoki Kokuhaku Daisakusen (Ver 2.02J) - Romset `mgcldate`
+* Magical Date EX / Magical Date - Sotsugyou Kokuhaku Daisakusen (Ver 2.01J) - Romset `mgcldtex`
+* Mahjong Ikaga Desu ka (Japan) - Romset `mjikaga`
+* Maru-Chan de Goo! - Romset `maruchan`
+* Marvel Super Heroes (Brazil 951117) - Romset `mshb`
+* Marvel Super Heroes (Euro 951024) - Romset `msh`
+* Marvel Super Heroes Vs. Street Fighter (Asia 970620) - Romset `mshvsfa1`
+* Marvel Super Heroes Vs. Street Fighter (Asia 970625) - Romset `mshvsfa`
+* Marvel Super Heroes Vs. Street Fighter (Brazil 970625) - Romset `mshvsfb1`
+* Marvel Super Heroes Vs. Street Fighter (Brazil 970827) - Romset `mshvsfb`
+* Marvel Super Heroes Vs. Street Fighter (Hispanic 970625) - Romset `mshvsfh`
+* Marvel Super Heroes Vs. Street Fighter (Japan 970625) - Romset `mshvsfj2`
+* Marvel Vs. Capcom: Clash of Super Heroes (Hispanic 980123) - Romset `mvsch`
 * Max RPM - Romset `maxrpm`
-* Metroid (Playchoice 10) - Romset `pc_mtoid`
-* Monster Slider - Romset `mslider`
+* Mega Man 2: The Power Fighters (Asia 960708) - Romset `megaman2a`
+* Mermaid - Romset `mermaid`
+* Michael Jackson's Moonwalker (US) (FD1094/8751 317-0158) - Romset `mwalku`
+* Michael Jackson's Moonwalker (World) (FD1094/8751 317-0159) - Romset `mwalk`
+* Mighty Guy - Romset `mightguy`
+* Mille Miglia 2 - Great 1000 Miles Rally - Romset `gtmr2`
+* Monster Slider (Japan) - Romset `mslider`
 * More More Plus - Romset `moremorp`
-* Mr. TNT - Romset `mrtnt` - colors fixed
+* Moto Frenzy - Romset `motofren`
+* Mr. TNT - Romset `mrtnt`
+* Mystic Defender (Mega-Tech) - Romset `mt_mystd`
+* NBA Jam Extreme (ver. 1.04) - Romset `nbajamexa`
 * New HyperMan (3-in-1 with Cookie & Bibi & HyperMan) - Romset `3in1semi`
-* New Sinbad 7 - Romset `newsin7` - colors fixed
-* Night Slashers - Romset `nslasher`
-* Off Road Challenge - Romset `offroadc` - Requires a fast system
-* Passing Shot 4 player bootleg - Romset `passht4b`
-* Phantasm - Romset `phantasm`
-* Photo Y2k - Romset `photoy2k`
+* New Sinbad 7 - Romset `newsin7`
+* Night Slashers (Korea Rev 1.3) - Romset `nslasher`
+* Night Warriors: Darkstalkers' Revenge (Brazil 950403) - Romset `nwarrb`
+* Night Warriors: Darkstalkers' Revenge (Hispanic 950403) - Romset `nwarrh`
+* Nintendo Super System - Contra 3 - The Alien Wars - Romset `nss_con3`
+* Nintendo Super System - David Crane's Amazing Tennis - Romset `nss_aten`
+* Nintendo Super System - Lethal Weapon - Romset `nss_lwep`
+* Off Road Challenge - Romset `offroadc`
+* Opa Opa (MC-8123, 317-0042) - Romset `opaopa`
+* Othello Shiyouyo - Romset `othellos`
+* Paca Paca Passion (Japan, PPP1/VER.A2) - Romset `pacapp`
+* Parlour Games (Mega-Tech, SMS based) - Romset `mt_parlg`
+* Passing Shot (4 Players) (bootleg) - Romset `passht4b`
+* Pebble Beach - The Great Shot - Romset `pblbeach`
+* Phantasm (Japan) - Romset `phantasm`
+* Photo Y2K / Chaoji Bi Yi Bi / Dajia Lai Zhao Cha / Real and Fake (ver. 104) - Romset `photoy2k104`
 * Pigskin 621AD - Romset `pigskin`
-* Princess Clara Daisakusen - Romset `prikura`
-* Professor PacMan - Romset `profpac`
+* PlayChoice-10 - Baseball Stars - Romset `pc_bstar`
+* PlayChoice-10 - Mario's Open Golf - Romset `pc_moglf`
+* PlayChoice-10 - Metroid - Romset `pc_mtoid`
 * Power Drive - Romset `powerdrv`
-* Prebillian - `pbillian`
-* Pro Baseball Skill Tryout - `tryout`
-* Puzzle King (PacMan 2 with Tetris & HyperMan 2 & Snow Bros - `4in1boot`
-* Rabbit - Romset `rabbit` - no sound
-* Raiden II - Romset `raiden2`
-* Rampage - Romsets `rampage` and `rampage2`
+* Power Instinct 3 - Groove On Fight - Romset `groovef`
+* Prebillian - Romset `pbillian`
+* Primal Rage II (Test Version 0.36a) - Romset `primrag2`
+* Princess Clara Daisakusen - Romset `prikura`
+* Pro Baseball Skill Tryout (Japan) - Romset `tryout`
+* Pro Mahjong Kiwame S - Romset `kiwames`
+* Professor PacMan - Romset `profpac`
+* Psychic Force (Ver 2.4O) - Romset `psyforce`
+* Puzzle King (PacMan 2 with Tetris & HyperMan 2 & Snow Bros) - Romset `4in1boot`
+* Rabbit - Romset `rabbit`
+* Radiant Silvergun - Romset `rsgun`
+* Raiden II (US, set 1) - Romset `raiden2`
+* Rampage (revision 2) - Romset `rampage2`
+* Rampage (revision 3) - Romset `rampage`
+* Rave Racer (World, RV2 Ver.B) - Romset `raverace`
+* RayStorm (Ver 2.05J) - Romset `raystormj`
+* Red Hawk (US) - Romset `redhawk`
+* Ridge Racer (Japan, RR1) - Romset `ridgeracj`
 * Risky Challenge - Romset `riskchal`
-* Rohga Armor Force - Romsets `rohga`, `rohgah`, `rohgau`
-* Run And Gun - Romset `rungun`
-* Rush'N Attack - Romset `rushatck`
-* Safari Rally - Romset `safarir` - colors fixed
+* Rival Schools: United By Fate (USA 971117) - Romset `rvschoolu`
+* Road Riot's Revenge (prototype alt) - Romset `rrrevenp`
+* Road Riot's Revenge (prototype) - Romset `rrreveng`
+* Rohga Armour Force (Asia-Europe v3.0) - Romset `rohga`
+* Rohga Armour Force (Hong Kong v3.0) - Romset `rohgah`
+* Rohga Armour Force (US v1.0) - Romset `rohgau`
+* Rougien - Romset `rougien`
+* Run and Gun (World ver. EAA) - Romset `rungun`
+* Rush'n Attack - Romset `rushatck`
+* San Francisco Rush - Romset `sfrush`
 * Sarge - Romset `sarge`
-* Satan's Hollow - Romset `shollow`
-* Sega Megaplay : Golden Axe II - Romset `mp_gaxe2`
-* Sega Megaplay : Sonic The Hedgehog - Romset `mp_sonic`
-* Sega Mega-Tech : After Burner - Romset `mt_aftrb` - SMS based
-* Sega Mega-Tech : Astro Warrior - Romset `mt_astro` - SMS based
-* Sega Mega-Tech : Bonanza Bros. - Romset `mt_bbros` - the good dump of current MAME
-* Sega Mega-Tech : Ghouls'n Ghosts - Romset `mt_gng` - the good dump of current MAME
-* Sega Mega-Tech : Golden Axe II - Romset `mt_gaxe2`
-* Sega Mega-Tech : Great Golf - Romset `mt_ggolf` - SMS based, the good dump of current MAME
-* Sega Mega-Tech : Parlour Games - Romset `mt_parlg` - SMS based
-* Sega Mega-Tech : Shinobi - Romset `mt_shnbi` - SMS based
-* Sega Mega-Tech : Tetris - Romset `mt_tetri` - the good dump of current MAME
-* Shisensho II * Mature * - Romset `shisen2`
+* Satan's Hollow (set 1) - Romset `shollow`
+* Sea Bass Fishing - Romset `seabass`
+* Segasonic the Hedgehog (Japan rev. C) - Romset `sonic`
+* Sen Jin - Guardian Storm (Korea) - Romset `grdnstrm`
+* Shadow Dancer (bootleg) - Romset `shdancbl`
+* Shanghai - The Great Wall - Shanghai Triple Threat - Romset `shanhigw`
+* Shinobi (Mega-Tech, SMS based) - Romset `mt_shnbi`
+* Shiritsu Justice Gakuen: Legion of Heroes (Japan 971117) - Romset `jgakuen1`
+* Shisensho II - Romset `shisen2`
 * Shogun Warriors - Romset `shogwarr`
-* Shrike Avenger - Romset `shrike`
+* Shooting Gallery - Romset `shootgal`
+* Shooting Master (8751 315-5159a) - Romset `shtngmst`
+* Shrike Avenger (prototype) - Romset `shrike`
 * Sky Army - Romset `skyarmy`
-* Slap Fight (Official Version) - Romset `slapfigh`
-* Slipstream - Romset `slipstrm`
-* Snowboard Championship - Romset `snowboar`
+* Slap Fight - Romset `slapfigh`
+* Slipstream (Brazil) - Romset `slipstrm`
+* Snow Board Championship (set 1) - Romset `snowboar`
 * Solar Fox - Romset `solarfox`
-* Songjiangyanyi Final - Romset `songjang` - the Mega Drive board of current MAME, the HBLANK status it waits for
-* Space Position - Romset `spcpostn`
+* Sonic The Hedgehog (Mega-Tech, set 1) - Romset `mt_sonic`
+* Sonic The Hedgehog - Romset `mp_sonic`
+* Sonic Wings Limited (Japan) - Romset `sncwgltd`
+* Soukyugurentai - Terra Diver - Romset `sokyugrt`
+* Soul Calibur (Asia, SOC14/VER.C) - Romset `soulclbrac`
+* Soul Edge Ver. II (Asia, SO4/VER.C) - Romset `souledge`
+* Space Harrier II (Mega-Tech) - Romset `mt_shar2`
+* Space Position (Japan) - Romset `spcpostn`
 * Space Seeker - Romset `spaceskr`
-* Speed Spin - Romset `speedspn` - gfx glitches
+* Speed Spin - Romset `speedspn`
 * Spy Hunter - Romset `spyhunt`
-* Spy Hunter 2 - Romset `spyhunt2`
+* Spy Hunter 2 (rev 2) - Romset `spyhunt2`
+* Stagger I (Japan) - Romset `stagger1`
+* Star Gladiator 2: Nightmare of Bilstein (Japan 980316) - Romset `stargld2`
+* Star Gladiator Episode I: Final Crusade (USA 960627) - Romset `starglad`
 * Star Guards - Romset `stargrds`
-* Street Fighter (With Added Speedups) - Romsets `sf1`, `sf1jp`, `sf1p`, `sf1us`
-* Strike Bowling - Romset `sbowling` - colors fixed
-* Super Stingray - Romset `sstingry` - colors fixed
-* Tapper - Romset `tapper`
+* Steep Slope Sliders - Romset `sss`
+* Street Fighter (Japan) - Romset `sf1jp`
+* Street Fighter (prototype) - Romset `sf1p`
+* Street Fighter (US) - Romset `sf1us`
+* Street Fighter (World) - Romset `sf1`
+* Street Fighter EX (Asia 961219) - Romset `sfexa`
+* Street Fighter EX (Japan 961130) - Romset `sfexj`
+* Street Fighter EX Plus (Japan 970311) - Romset `sfexpj1`
+* Street Fighter EX Plus (USA 970311) - Romset `sfexpu1`
+* Street Fighter EX2 (Japan 980312) - Romset `sfex2j`
+* Street Fighter EX2 Plus (Japan 990611) - Romset `sfex2pj`
+* Street Fighter Zero (Brazil 951109) - Romset `sfzb`
+* Street Fighter Zero (Hispanic 950627) - Romset `sfzhr1`
+* Street Fighter Zero 2 (Brazil 960304) - Romset `sfz2br1`
+* Street Fighter Zero 2 (Brazil 960531) - Romset `sfz2b`
+* Street Fighter Zero 2 Alpha (Brazil 960813) - Romset `sfz2alb`
+* Street Fighter Zero 2 Alpha (Hispanic 960813) - Romset `sfz2alh`
+* Strider 2 (Asia 991213) - Romset `strider2a`
+* Strider 2 (USA 991213) - Romset `strider2u`
+* Strider Hiryu 2 (Japan 991213) - Romset `shiryu2`
+* Strike Bowling - Romset `sbowling`
+* Suikoenbu - Romset `suikoenb`
+* Super Football Champ (Ver 2.4J) - Romset `sfchampj`
+* Super Gem Fighter: Mini Mix (Hispanic 970904) - Romset `sgemfh`
+* Super Hang-On (mini ride-on) (FD1089B 317-0034) - Romset `shangon1`
+* Super High Impact (prototype, rev 5.0 09-15-91) - Romset `shimpacp`
+* Super High Impact (rev LA1 09-30-91) - Romset `shimpact`
+* Super Major League (US) - Romset `smleague`
+* Super Stingray - Romset `sstingry`
+* Super Street Fighter II Turbo (USA 940323) - Romset `ssf2tu`
+* Super Street Fighter II: The Tournament Battle (Japan 930911) - Romset `ssf2tbj1`
+* Super Street Fighter II: The Tournament Battle (World 931119) - Romset `ssf2tb`
+* Super Thunder Blade (Mega-Tech) - Romset `mt_stbld`
+* Taisen Tanto-R Sashissu!! - Romset `sasissu`
+* Tapper (Budweiser) - Romset `tapper`
 * Target Ball (Nude) - Romset `tgtball`
-* Task Force Harrier - Romsets `tharrier` and `tharierj`
-* The Dealer - Romset `dealer` - Epos Tristar 9000 board from current MAME
-* The X-Files - dgPIX driver (`dgpix.c`) from current MAME
-* Thunder Blade - Romsets `thndrbld` and `thndrbld1`
-* Thunder Dragon - Romset `tdragon` - Minor sound issues remaining
-* Thunder Strike - Romset `tstrike`
+* Task Force Harrier (Japan) - Romset `tharierj`
+* Task Force Harrier - Romset `tharrier`
+* Tech Romancer (Europe 980914) - Romset `techromn`
+* Tecmo World Cup '98 - Romset `twcup98`
+* Tekken Tag Tournament (US, TEG3/VER.C1) - Romset `tektagtuc1`
+* Tetris (Mega-Tech) - Romset `mt_tetri`
+* Tetris: The Grand Master (Japan 980710) - Romset `tgmj`
+* The Dealer - Romset `dealer`
+* The J.League 1994 (Japan) - Romset `jleague`
+* The Revenge of Shinobi (Mega-Tech) - Romset `mt_revsh`
+* The X-Files (Censored, Korea) - Romset `xfilesk`
+* Thunder Blade (deluxe/standing) (unprotected) - Romset `thndrbld1`
+* Thunder Blade (upright) (bootleg of FD1094 317-0056 set) - Romset `thndrbld`
+* Thunder Dragon - Romset `tdragon`
+* Thunder Strike (set 2, older) - Romset `tstrikea`
 * Timber - Romset `timber`
-* Time Limit - Romset `timelimt` - colors fixed
+* Time Crisis (Japan, TS1 Ver.B) - Romset `timecrisj`
+* Time Limit - Romset `timelimt`
+* Title Fight (World) - Romset `titlef`
 * Tokio / Scramble Formation (US) - Romset `tokio`
+* Tommy Lasorda Baseball (Mega-Tech) - Romset `mt_tlbba`
+* Tondemo Crisis (Japan) - Romset `tondemo`
+* Tora Tora - Romset `toratora`
+* Toukidenshou - Angel Eyes (VER. 960614) - Romset `tkdensho`
 * Tri-Sports - Romset `trisport`
-* Tron - Romset `tron`
-* Turbo Out Run - Romsets `toutrun` and `toutrun3`
-* Turbo Tag - Romset `turbotag`
-* Twin Eagle 2 - Romsets `twineagl` and `twineag2`
+* Tron (set 1) - Romset `tron`
+* Turbo Out Run (cockpit) (bootleg of FD1094 317-0107 set) - Romset `toutrun3`
+* Turbo Out Run (Out Run upgrade) (bootleg of FD1094 317-0118 set) - Romset `toutrun`
+* Turbo Tag (prototype) - Romset `turbotag`
+* Twin Eagle - Revenge Joe's Brother - Romset `twineagl`
+* Twin Eagle II - The Rescue Mission - Romset `twineag2`
 * Two Tigers - Romset `twotiger`
-* Under Fire - Romset `undrfire`
-* U.S. Classic - Romset `usclssic` - colors fixed
-* Vamf x1/2 (Europe, version 1.1.0908) - `vamphalf.c` rewritten from current MAME
-* VS. Hot Smash - `hotsmash`
-* Wally wo Sagase! (rev A and B, 2 and 3 players) - Romsets `wwallyj`, `wwallyja`, `wwallyja3p` - FD1094 encrypted 68000, Sega System 18, trackballs
-* Wonder Boy in Monster Land (Japan New Ver.) - Romset `wbml`
-* Wonder Boy in Monster Land (Japan Old Ver.) - Romset `wbmljo`
-* Xenophobe - Romset `xenophob`
-* X-men (6 players) - Romset `xmen6p` and `xmen6pu`
+* U.S. Classic - Romset `usclssic`
+* Ufo Senshi Yohko Chan - Romset `ufosensi`
+* Ultimate Ecology (Japan 931203) - Romset `uecology`
+* Under Fire (World) - Romset `undrfire`
+* Us vs. Them - Romset `usvsthem`
+* Vamp x1/2 (Korea, version 1.1.0908) - Romset `vamphalfk`
+* Vampire Hunter 2: Darkstalkers Revenge (Japan 970929) - Romset `vhunt2`
+* Vampire Savior: The Lord of Vampire (Hispanic 970519) - Romset `vsavh`
+* Virtua Fighter Remix - Romset `vfremix`
+* Virtual Mahjong - Romset `vmahjong`
+* Virtual Mahjong 2 - My Fair Lady - Romset `myfairld`
+* Vs. Hot Smash - Romset `hotsmash`
 * Wacko - Romset `wacko`
 * Whizz - Romset `whizz`
-* Zeroize - Romset `czeroize`
+* Wonder Boy in Monster Land (Japan New Ver.) - Romset `wbml`
+* Wonder Boy in Monster Land (Japan Old Ver.) - Romset `wbmljo`
+* World Championship Soccer (Mega-Tech) - Romset `mt_wcsoc`
+* X-Men (US 6 Players) - Romset `xmen6pu`
+* X-Men Vs. Street Fighter (Asia 961023) - Romset `xmvsfa`
+* X-Men Vs. Street Fighter (Brazil 961023) - Romset `xmvsfb`
+* X-Men Vs. Street Fighter (Hispanic 961004) - Romset `xmvsfh`
+* X-Men Vs. Street Fighter (Japan 960909) - Romset `xmvsfjr3`
+* X-Men Vs. Street Fighter (Japan 960910) - Romset `xmvsfjr2`
+* X-Men Vs. Street Fighter (Japan 961004) - Romset `xmvsfjr1`
+* X-Men Vs. Street Fighter (USA 961023) - Romset `xmvsfu`
+* X-Men: Children of the Atom (Hispanic 950331) - Romset `xmcotah`
+* Xenophobe - Romset `xenophob`
+* Zen Nippon Pro-Wrestling Featuring Virtua - Romset `znpwfv`
 * Zwackery - Romset `zwackery`
 
 ## Games now with sound
@@ -723,10 +1908,10 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Hacha Mecha Fighter
 * Invader's Revenge
 * Jump Kids
-* Koutetsu Yousai Strahl
 * Knights Of Valour / Sangoku Senki
 * Knights of Valour Plus / Sangoku Senki Plus
 * Knuckle Bash (Partial)
+* Koutetsu Yousai Strahl
 * Lady Killer * Mature *
 * Last Fortress - Toride
 * Lupin III
@@ -764,8 +1949,8 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 
 ## Games now with improved sound
 
-* 800 Fathoms, Knock Out!!, Mariner, Triple Punch: AY-8910 clock of current MAME (1.536 MHz, verified on hardware), the sound was 16% too high and too fast
 * 1945kIII
+* 800 Fathoms, Knock Out!!, Mariner, Triple Punch: AY-8910 clock of current MAME (1.536 MHz, verified on hardware), the sound was 16% too high and too fast
 * Air Buster
 * Ashita no Joe
 * Asterix
@@ -778,18 +1963,18 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Congo Bongo
 * Cookie & Bibi 2
 * Crazy Balloon
-* Destination Earth - (Added lrescue.zip sample support)
+* Destination Earth
 * Dig Dug
 * Dig Dug II
 * Diver Boy
 * Dolmen
 * Extra Bases
-* Final Fight - Added OST soundtrack (via KMFDManic)
+* Final Fight
 * Flower
-* Funny Bubble - `funybubl` * Mature *
+* Funny Bubble * Mature *
 * Galaga
 * Galaga 3
-* Galaxy Rescue - (Added lrescue.zip sample support)
+* Galaxy Rescue
 * Gaplus
 * Go Go! Mile Smile / Susume! Mile Smile
 * Gorf
@@ -802,30 +1987,30 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Kid Niki - Radical Ninja (US)
 * Legion
 * Libble Rabble
-* Lunar Rescue - (Added lrescue.zip sample support)
+* Lunar Rescue
 * Mappy
-* Mortal Kombat - Added OST soundtrack (via KMFDManic)
+* Mortal Kombat
 * Motos
 * NATO Defense
 * NBA Hangtime
-* NBA Jam - Added OST Soundtrack (via KMFDManic)
+* NBA Jam
 * NBA Maximum Hangtime
 * New Sinbad 7
 * Nibbler
 * Open Ice
-* Out Run - Added ost soundtrack (via KMFDManic)
+* Out Run
+* Pac & Pal
 * Pack 'n Bang Bang
 * Pacman & Chomp Chomp
-* Pac & Pal
 * Passing Shot (4 Player Bootleg)
 * Performan
 * Pole Position
 * Pole Position II
+* R-Type Leo
 * Rampage World Tour
 * Revolution X
 * Rim Rockin Basketball (commentary voices)
 * Rohga Armor Force
-* R-Type Leo
 * Sea Wolf II
 * Shark Attack
 * Sheriff
@@ -833,10 +2018,10 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Space Fever High Splitter
 * Space Launcher
 * Space Zap
-* Steel Force
 * Spelunker
 * Spelunker (Japan)
 * Spelunker II
+* Steel Force
 * Super Pacman
 * Super Spacefortress Macross II
 * Super Xevious
@@ -851,7 +2036,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Trojan / Tatakai No Banka 
 * Twin Action
 * Twin Hawk
-* Two Tigers - `twotigra` romset
+* Two Tigers
 * Wizard Of Wor
 * WWF Wrestlemania
 * Xevious
@@ -861,20 +2046,20 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 ## Games now with sound sample support
 
 * Cosmic Alien
-* Destination Earth - lrescue
+* Destination Earth
 * Frogs
-* Galaxy Rescue - lrescue
+* Galaxy Rescue
 * Journey
-* Lunar Rescue - lrescue
+* Lunar Rescue
 * NATO Defense
-* Safari Rally - safarir
+* Safari Rally
 * Sasuke Vs Commander 
 * Sea Wolf II
 * Shark Attack
 * Space Firebird
 * Tailgunner
 * Thief
-* Two Tigers - `twotigra` romset
+* Two Tigers
 * Zero Hour
 
 
@@ -966,6 +2151,10 @@ Notes on this option:
       Sensitivity: 100%
       X-Way Joystick: On
 
+* Vector Resolution: applied while the game runs; new 4:3 choices up to 4K height (800x600, 1152x864, 1400x1050, 1920x1440, 2048x1536, 2560x1920, 2880x2160), and "screen", which uses the size of the display RetroArch reports (RetroArch from commit b9504b89 of 2026-10-18, in no release yet; older builds get 1024x768)
+
+* CPU Clock Scale: an option for each CPU of the game, its key named after the romset [markwkidd]
+
 
 ## Misc Changes
 * `crospang.c` brought up to current MAME (tile banking, the sprite generator of the Tumble Pop bootlegs, save states) for Heuk Sun Baek Sa, Bestri and Pitapat Puzzle; `tumblep.c`: the SemiCom games of current MAME, with the dumped 87C52/AT89C52 protection MCU run on the 8052 core for Wonder League Star, Wonder League '96 and Date Quiz Go Go, and Pang Pang with the simulated PIC sound of current MAME. SemiCom boards on this hardware as in current MAME: Z80 and YM2151 at 3.75 MHz (15 MHz / 4), sprites one pixel to the right, longer vertical blank (fixes the joystick colour in the Cookie & Bibi how to play screen); Choky! Choky! and SD Fighters background offsets and SD Fighters 64x64 text layer as in current MAME; Hatch Catch, Choky! Choky! and Jump Kids moved to the romsets of current MAME: the first two run their dumped protection MCU in place of `protdata.bin`, Jump Kids has the good dumps of its Z80 and sprite ROMs, sound and sprites; Hatch Catch DIP switches from current MAME; scroll registers and tile bank added to the save states [MAMEDev, vanni and claude]
@@ -979,7 +2168,7 @@ Notes on this option:
 * Operation Wolf and Operation Bear: the two TC0060DCA programmable volume controls of the sound board (sample and master volumes, curve as in current MAME) and the YM2151/MSM5205 mix of current MAME, so the overall volume now matches MAME (it was about 33% louder)
 * Sega Y-Board: new driver (`drivers/segaybd.c`, as in current MAME, sets and ROM names of current MAME), with the Y-Board sprite planes (the 16B front plane and the indirected back plane) and the rotation layer added to `vidhrdw/segaic16.c`; three 68000s, Z80 with YM2151 and SegaPCM, analog sticks, pedals and the Rail Chase light guns
 * Save states (RunAhead, netplay) of the Galaxian/Scramble/Frogger hardware: Galaxian video (stars, flip, banks, background), the 7474 flip-flops, the Scramble sound RAM and timer, the RC filters of the sound streams, the global sound enable
-* Sega System 18: all the games on the 315-5195 memory mapper, the segaic16 video and the VDP layer as in current MAME (171-5874, 171-5987 and Shadow Dancer ROM boards, FD1094 sets, Laser Ghost light guns, Wally wo Sagase! trackballs); the old `astorm` and `astorm2p` are now `astormj` and `astorm`
+* Sega System 18: all the games on the 315-5195 memory mapper, the segaic16 video and the VDP layer as in current MAME (171-5874, 171-5987 and Shadow Dancer ROM boards, FD1094 sets, Laser Ghost light guns, Wally wo Sagase! trackballs); the old `astorm` and `astorm2p` are now `astormj` and `astorm`, and the Shadow Dancer sets `shdancer`, `shdancrj` and `shdancrb` are now `shdancer` (World), `shdancerj` (Japan) and `shdancer1` (US)
 * Sega Mega Drive VDP (315-5313): now a module of its own (`vidhrdw/segavdp.c`), started with its own configuration by System C/C2, Mega-Tech, Mega Play, the Mega Drive bootlegs and System 18, so a change for one board no longer reaches the others; a game loaded after a Mega Play game in the same session no longer inherits its interrupt mode (e.g. Columns attract out of sync), and the VDP window position and VBLANK flag are in the save states
 * Sega Mega Play: its own driver (`drivers/megaplay.c`, as in current MAME), the Mega Drive part shared with the other Mega Drive based boards; Tecmo World Cup is now `mp_twcup` and the BIOS version 2 ROM `epr-a15294.ic2`, as in current MAME
 * Sega Mega-Tech: its own driver (`drivers/megatech.c`, as in current MAME), sets, ROMs and names as in current MAME (good dumps of `mt_bbros`, `mt_ggolf`, `mt_gng`, `mt_tetri`, the instruction ROMs in the cart at 0x300000); the Master System carts now run, on the Mega Drive in Mark III mode as in current MAME (the VDP in mode 4, the Z80 with the Sega mapper); the BIOS cart slots as in current MAME (the menu lists the one cart in slot 1, the slot RAM, the window into the cart), the BIOS display in its 224 line mode (the MENU title was cut) and drawn line by line; the Mega Drive VDP line timing and partial updates now count its own lines below the BIOS screen (they used the scanlines of the double screen); the 68000 writes to 0xa02000 of the boards without the Mega Play BIOS no longer go through a NULL pointer (Great Golf and Great Soccer crashed)
@@ -1416,3 +2605,56 @@ Space Zap, Robby Roto and Wizard Of Wor also Professor Pacman is now playable [a
 * Added Support for Coreland / Sega's 119 to the galaxian driver [arcadez, vanni and claude]
 * Hooked up the proper M68705 MCU for the Arkanoid sets [arcadez, grant2258]
 * Ported the IGS PGM2 driver from current MAME: ARM946E-S (ARMv5TE) in the ARM7 core for the IGS036, the YMZ774 in the YMZ770 sound core, the IGS036 program decryption, the KOV3 program module and the IC cards [MAMEDev, vanni and claude]
+* Sony ZN-1 / ZN-2 hardware from current MAME with the PSX recompiler: the Capcom games playable with sound (CAT702 keys from the sets, QSound at 250 Hz), Acclaim (Judge Dredd with light guns, NBA Jam Extreme with the RAX sound board and ADSP-2181), Atari (Primal Rage II), Atlus (Heaven's Gate), Video System (Aero Fighters Special, Sonic Wings Limited), Eighting / Raizing (68000 + YMF271 sound), Tecmo TPS, Taito FX-1A (Z80 + YM2610B sound) and FX-1B (Taito Zoom sound); Beastorizer bootleg as `beastrzrb`, the sets of current MAME [MAMEDev, vanni and claude]
+* PSX: GPU commands and 11-bit signed coordinates of current MAME, the vertical display range honoured, GPUSTAT bit 31 as current MAME (Bloody Roar 2 no longer hangs after the intro movie), SPU ADSR envelopes, SPUSTAT and the end and repeat flags; the recompiler tracks translated code per word [MAMEDev, vanni and claude]
+* Namco System 11 and 12 from current MAME (Tekken series, Soul Calibur, Golgo 13, Kart Duel and the other sets of current MAME) with sound, light guns and a MIPS recompiler [MAMEDev, vanni and claude]
+* Namco System 10 (MEM(M), MEM(N) and EXIO(G) boards) and Namco System 22 / Super System 22 from current MAME, Time Crisis light gun with crosshair [MAMEDev, vanni and claude]
+* Sega Model 2 (original, 2A, 2B, 2C) from current MAME, 84 sets: light gun crosshairs (Virtua Cop, Virtua Cop 2, The House of the Dead), faster 3D, 2D layers, SCSP DSP, i960 (idle loops skipped) and SHARC [MAMEDev, vanni and claude]
+* Sega Model 1: new driver, the TGP HLE checked bit for bit against the real TGP [MAMEDev, vanni and claude]
+* Sega ST-V: driver, VDP1/VDP2 video and SCU from current MAME, SCSP voices of current MAME and the Batman Forever RAX board, optional SH-2 recompiler and threaded video, faster VDP1/VDP2 drawing, no freeze on reset, trackball for the medal games, Critter Crusher hammer and light gun crosshair [MAMEDev, vanni and claude]
+* Sega ST-V and Model 2: save states, run-ahead and netplay [vanni and claude]
+* Capcom CPS-3: new driver, all the games including 3rd Strike 4rd Arrange Edition [MAMEDev, vanni and claude]
+* Seibu SPI and SYS386I: driver and i386 CPU from current MAME, 57 sets [MAMEDev, vanni and claude]
+* Taito G-NET: the 39 games of current MAME (PC card games in flash, Zoom sound) [MAMEDev, vanni and claude]
+* Jaleco Mega System 32: driver, video and YMF271 as current MAME, F-1 Super Battle, the sets of current MAME [MAMEDev, vanni and claude]
+* Killer Instinct 1 & 2: the sets of current MAME, MIPS III and ADSP-2100 recompilers, wait states on the boot EPROM data reads (the attract mode music), no crash on exit, save states that load [MAMEDev, vanni and claude]
+* CarnEvil and the Seattle driver: MIPS III recompiler, Voodoo and timing as current MAME, San Francisco Rush playable [MAMEDev, vanni and claude]
+* PolyGame Master (PGM) from current MAME, with the IGS023 video (sprite zoom, priority, IRQs) [MAMEDev, vanni and claude]
+* Sega System 1: the 8751 MCU of Shooting Master and Choplifter emulated, and their sets of current MAME [MAMEDev, vanni and claude]
+* Sega System E MC-8123, Super Hang-On and Enduro Racer from current MAME [MAMEDev, vanni and claude]
+* Ghosts'n Goblins: the Princess Prin Prin Edition hacks [GoodLuckTrying]
+* Cool Pool and 9-Ball Shootout: the driver of the Xbox core, with the TMS32025 changes they need [arcadez]
+* Primal Rage: the blood is red again [arcadez]
+* Sega System 32: sprite blending and pen priority, opaque blending by default (Dragon Ball Z V.R.V.S. backgrounds) [mahoneyt944, dukeeeey]
+* Save states: the timer system and CPU scheduling, the random number generator of current MAME (in place of the C library's rand()), the interrupt event queue, the values the board latched on its input ports, the CPS1/CPS2 state, the YM2203/YM2610/YM2612, MultiPCM and 6809 state, an exact load for Ms. Pac-Man, SNK, Bubble Bobble, OPL, SCSP and Model 2, and the save state modules freed on reset, for RunAhead and netplay [vanni and claude]
+* Save states: the sound stays identical after a load; the Konami CPU registers, the QSound, YM2151, YM3812 and Namco wave sound state, Aliens, The Simpsons, X-Men and Galaga [Federico Pereira]
+* Save states: the Neo Geo's pd4990a clock [Chris Dixon]
+* Save states: H6280 CPU state and the HuC6270 VDC of Battle Rangers and Act-Fancer; read-only banks of 1 MiB or more left out [Squirbie]
+* Save states: YMF278B, YMF262 and Fuuki FG-3; YM2610 FM timers and the FM and SSG state, as an opt-in [vanni and claude]
+* GAME_DOESNT_SERIALIZE has a flag bit of its own (it was IMPERFECT_SOUND | WRONG_COLORS) [vanni and claude]
+* Hard disks: CHDs read with libchdr in place of the legacy CHD code, 4 MB of decompressed hunks kept per disk [vanni and claude]
+* ROM loading: the expected CRC is looked for in a zip before the name [vanni and claude]
+* Files are read and written through the frontend's VFS [vanni and claude]
+* Input: self-centering analog controls return at the key speed, controller ports past the 8 players of the core ignored, the joystick list built only when a controller layout changes [vanni and claude]
+* Input: normalized analog scaling fixed for wide input ports [andrewsil1]
+* Sound: 0-100 volume standard for the mixer and the samples [vanni and claude]
+* Discrete sound: the adjuster ports and their defaults fixed [markwkidd]
+* YMF271: the left and right outputs were swapped [vanni and claude]
+* Cyclone mode: DrZ80 (snd) also takes the unflagged sound Z80, default list cleanup [vanni and claude]
+* CPU cores: the Z80 delay-loop shortcut counts the DEC cycles of each skipped iteration; SH-2 FRT clock / 128 and MAC saturation; TMS34010 MMTM leaves the N flag alone on the 34010; M377xx: all the variants of current MAME (M37702M2/S1, M37710S4, M37720S1, M37730S2, M37732S4), ports through the I/O map [MAMEDev, vanni and claude]
+* Voodoo: texture RAM writes fixed on big-endian hosts [vanni and claude]
+* Helifire uses 8 bits per gun output; Ali Baba mystery item clock from current MAME [MAMEDev, vanni and claude]
+* Lunar Lander: thrust mapped to up/down too [grant2258]
+* Cheats: the cheat database loads again (cheat.dat / cheat.rzip), the rzip is rebuilt when cheat.dat is newer [vanni and claude, grant2258]
+* Generate XML DAT: written a slice per frame, with an OSD message while it runs [grant2258, claude]
+* Threaded video: lock-free band workers [libretroadmin]
+* Sets renamed as in current MAME: Asura Buster Japan set 1 is now `asurabusj`, Bonze Adventure US `bonzeadvu`, Operation Wolf US `opwolfu`, the Pac-Man conversion of Beastie Feastie `beastfp`, the Japan `columns2` `column2j`, the Japan `stkclmns` `stkclmnsj`, the old `puckpkmn` `puckpkmnb`, and `puyopuyo`, `puyopuya` and `puyopuyb` `puyoj`, `puyoja` and `puyobl`; Stadium Cross `scross` uses the ROM names of current MAME [MAMEDev, vanni and claude]
+* Not working, as in current MAME: Bare Knuckle III (`barek3mba`), Bare Knuckle III / Sunset Riders (`bk3ssrmb`, only Bare Knuckle III boots), Sunset Riders / Super Street Fighter II (`srssf2mb`, the order of the ROMs is not known), Print Club (`pclub`, `pclubjv3`, camera and printer), Royal Poker 2 (`royalpk2`), the Power Drift link version `pdriftl` (no cabinet link) and the older Revenger '84 `revenger` (bad dump); the popcorn machine of SegaSonic Popcorn Shop and Soreike! Anpanman Popcorn Koujou isn't emulated [MAMEDev, vanni and claude]
+* Green Beret (Irem) (`greenber`) is still not working in this core (current MAME runs it), so it comes out of Games fixed; Konami's Green Beret (`gberet`) has always worked [grant2258, claude]
+* Street Fighter Zero 3 Mix v0.32: optional music samples `sfz3mix.zip` [MAMEDev, vanni and claude]
+* Food Fight: the Live Center option (rev 5), with a debounce delay on the position [mahoneyt944, grant2258]
+* CPU cores, as current MAME, checked instruction by instruction against MAME 0.289: Konami CPU (052001) looped shifts (LSRD, RORD, ASRD, ASLD, ROLD) in memory modes shift the memory word by A (the background parallax of Parodius DA! levels 7 and 9 is fixed), the shift count is 4 bits, the V and C flags of the 16-bit INC/DEC; HD6309 TFR/EXG between 8 and 16-bit registers, ADCD, SEXW, DIVD/DIVQ, BITD, the bit instructions (BAND to STBT), the 16-bit INC/DEC V flag; HD63701 V flag of the right shifts and rotates [MAMEDev, grant2258, claude]
+* Technos Double Dragon hardware (`drivers/ddragon.c`): the logic of MAME 0.151 from Phil Bennett's schematics rework (the sub CPU held in reset or halted by the main CPU, the shared RAM only reachable while it is, the bus available and VBLK bits, the interrupt acks, the HD63701 port 6), so the Double Dragon ending no longer crashes and needs no workaround, the sets, ROM names, inputs, DIP switches, sound levels and video code of current MAME (256x240 screen, also for China Gate); the old `ddragon`, `ddragonw`, `ddragonb`, `ddragn2u`, `stoffy`, `ddungeon` and `tstrike` are now `ddragonj`, `ddragon`, `ddragonbl`, `ddragon2u`, `stoffyu`, `ddungeone` and `tstrikea`, as in current MAME; the OST music support and the faster main CPU of Double Dragon kept [MAMEDev, grant2258, claude]
+* MAME 0.95 memory system and CPU interface: address maps per CPU space, the bank functions of MAME 0.106, save states and CPU core updates [MAMEDev, grant2258, claude]
+* Vector Resolution: a size bigger than the display RetroArch reports is fitted to it, so no lines are lost; vertical games fit the screen height too (TATE mode keeps them sideways at full size); changing it while the game runs no longer crashes current RetroArch builds [grant2258, claude]
+* Changelog: tools/changelog_check.py checks the game lists against the sets the core builds, read from the source, and the MAME 0.78 sets in tools/changelog_mame078.txt; the rules and how to run it are in .github/CONTRIBUTING.md [grant2258, claude]

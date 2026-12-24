@@ -184,6 +184,7 @@ extern void frontend_message_cb(const char *message_string, unsigned frames_to_d
 
 /* set when the vector resolution option changes while the game runs */
 extern int vector_resize_pending;
+void vector_res_screen_poll(void);
 
 
 /******************************************************************************
@@ -319,6 +320,7 @@ void osd_close_display(void);
 
 /* defined in video.c */
 void mame2003_video_get_geometry(struct retro_game_geometry *geom);
+void mame2003_video_set_max_size(unsigned width, unsigned height);
 
 
 /*

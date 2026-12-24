@@ -934,10 +934,8 @@ static void scale_vectorgames(int gfx_width, int gfx_height, int *width, int *he
 	Returns 0 on success.
 -------------------------------------------------*/
 
-int vector_resize_display(void)
+int vector_resize_size(int *width, int *height)
 {
-	struct osd_create_params params;
-	struct mame_bitmap *bitmap;
 	int bmwidth = Machine->drv->screen_width;
 	int bmheight = Machine->drv->screen_height;
 
@@ -949,6 +947,20 @@ int vector_resize_display(void)
 	if (options.vector_height == 0) options.vector_height = Machine->drv->screen_height;
 
 	scale_vectorgames(options.vector_width, options.vector_height, &bmwidth, &bmheight);
+	*width = bmwidth;
+	*height = bmheight;
+	return 0;
+}
+
+int vector_resize_display(void)
+{
+	struct osd_create_params params;
+	struct mame_bitmap *bitmap;
+	int bmwidth;
+	int bmheight;
+
+	if (vector_resize_size(&bmwidth, &bmheight))
+		return 1;
 
 	/* the same display parameters as vh_open() */
 	params.width = bmwidth;
