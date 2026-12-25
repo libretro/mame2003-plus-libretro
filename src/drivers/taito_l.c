@@ -487,7 +487,7 @@ static WRITE8_HANDLER( mcu_data_w )
 	case 0x43:
 		mcu_pos = 0;
 		mcu_reply = puzznic_mcu_reply;
-		mcu_reply_len = sizeof(puzznic_mcu_reply);
+		mcu_reply_len = sizeof(puzznic_mcu_reply) / sizeof(puzznic_mcu_reply[0]);
 		break;
 	}
 }
