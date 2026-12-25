@@ -42,6 +42,14 @@ Before opening a pull request, make sure that:
 - Code taken from current MAME is adapted to the MAME 0.78 API of this core (memory maps, `mem_mask`, timers, interrupts). Modern MAME frameworks are not imported.
 - Save states work: new state is registered with `state_save_register_*`, and a save state reloaded gives the same frames.
 - `CHANGELOG.md` and `metadata/mame2003-plus.xml` are updated for new or changed games.
+- The `CHANGELOG.md` entries follow the rules in [CONTRIBUTING.md](.github/CONTRIBUTING.md#changelog-entries), and `tools/changelog_check.py` reports `0 errors`.
+
+**The changelog is checked with `tools/changelog_check.py`**
+
+Write your lines in the game lists of `CHANGELOG.md` by the rules, but don't check them by eye or let an AI tool guess them: run the script, fix what it reports, and run it again until it says `0 errors`.
+- Run `python3 tools/changelog_check.py` in the repository. It needs Python 3 and the C compiler that builds the core (`cc`, or set `CC` or `--cc`).
+- It reads the sets the core builds from the source (`src/driver.c` and the drivers, through the C preprocessor, so only what a build includes counts) and the sets of MAME 0.78 from `tools/changelog_mame078.txt`, and compares every line of New games, New Clones, New Hacks and Games fixed and now working with them. It reports, with the line number: a name that is not the driver's, a set that is not working, a set that was already in 0.78 in a new-game list, a new set in Games fixed, the wrong section, more than one romset on a line, a note after the romset, lines out of alphabetical order, repeats, and every new or fixed set that has no line.
+- When your change renames a set, change its name in `tools/changelog_mame078.txt` too; the script stops with an error until you do. The table is in the repository because the core cannot work it out: it holds each MAME 0.78 set, its status then and its name now, from MAME's rename history checked against the ROMs. Don't regenerate it; see [Checking the changelog](.github/CONTRIBUTING.md#checking-the-changelog).
 
 **The pull request is easy to review**
 - One topic per pull request, submitted as **a single squashed commit**.

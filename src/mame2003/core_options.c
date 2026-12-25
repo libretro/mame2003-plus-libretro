@@ -467,11 +467,19 @@ static struct retro_core_option_v2_definition option_def_vector_resolution = {
    "cat_key_vector",
    {
       { "640x480",   NULL },
+      { "800x600",   NULL },
       { "1024x768",  NULL },
+      { "1152x864",  NULL },
       { "1280x960",  NULL },
+      { "1400x1050", NULL },
       { "1440x1080", NULL },
       { "1600x1200", NULL },
       { "1707x1280", NULL },
+      { "1920x1440", NULL },
+      { "2048x1536", NULL },
+      { "2560x1920", NULL },
+      { "2880x2160", NULL },
+      { "screen",    NULL },
       { "original",  NULL },
       { NULL, NULL },
    },
@@ -1139,6 +1147,88 @@ static void set_variables(void)
 }
 
 
+static char vector_res_value[32];
+static int vector_res_tate;
+static int vector_res_width;
+static int vector_res_height;
+
+static void vector_res_size(const char *value, int *width, int *height)
+{
+  struct retro_display_metadata metadata;
+  int display_width = 0;
+  int display_height = 0;
+  memset(&metadata, 0, sizeof(metadata));
+  metadata.version = 1;
+  metadata.size = sizeof(metadata);
+  if (environ_cb(RETRO_ENVIRONMENT_GET_DISPLAY_METADATA, &metadata)
+   && metadata.geo.native_width && metadata.geo.native_height)
+  {
+    display_width = metadata.geo.native_width;
+    display_height = metadata.geo.native_height;
+  }
+  *width = 0;
+  *height = 0;
+  if (strcmp(value, "screen") == 0)
+  {
+    if (display_width)
+    {
+      *width = display_width;
+      *height = display_height;
+    }
+    else
+    {
+      *width = 1024;
+      *height = 768;
+    }
+  }
+  else
+  {
+    sscanf(value, "%dx%d", width, height);
+    if (display_width && *width && *height)
+    {
+      if (*width > display_width)
+        *width = display_width;
+      if (*height > display_height)
+        *height = display_height;
+    }
+  }
+  if (game_driver && (game_driver->flags & ORIENTATION_SWAP_XY) && !options.tate_mode)
+  {
+    int swap = *width;
+    *width = *height;
+    *height = swap;
+  }
+}
+
+static void vector_res_apply(const char *value, bool first_time)
+{
+  int width;
+  int height;
+  vector_res_size(value, &width, &height);
+  if (!first_time && strcmp(vector_res_value, value) == 0 && vector_res_tate == options.tate_mode
+   && vector_res_width == width && vector_res_height == height)
+    return;
+  /* if they are still 0, mame will set from driver resolution set */
+  options.vector_width = width;
+  options.vector_height = height;
+  vector_res_width = width;
+  vector_res_height = height;
+  vector_res_tate = options.tate_mode;
+  strncpy(vector_res_value, value, sizeof(vector_res_value) - 1);
+  vector_res_value[sizeof(vector_res_value) - 1] = 0;
+  if (!first_time)
+    vector_resize_pending = 1;
+}
+
+void vector_res_screen_poll(void)
+{
+  static unsigned frames;
+  if (!options.content_flags[CONTENT_VECTOR] || !vector_res_value[0])
+    return;
+  if (frames++ % 60 == 0)
+    vector_res_apply(vector_res_value, false);
+}
+
 void update_variables(bool first_time)
 {
   struct retro_led_interface ledintf;
@@ -1321,24 +1411,9 @@ void update_variables(bool first_time)
           break;
 
         case OPT_VECTOR_RESOLUTION:
-          {
-            /* applied when the game starts, and again when it changes: the
-               display is resized while the game runs (retro_run) */
-            static char applied[32];
-            if (first_time || strcmp(applied, var.value) != 0)
-            {
-              int width = 0;
-              int height = 0;
-              sscanf(var.value, "%dx%d", &width, &height);
-              /* if they are still 0, mame will set from driver resolution set */
-              options.vector_width = width;
-              options.vector_height = height;
-              if (!first_time)
-                vector_resize_pending = 1;
-              strncpy(applied, var.value, sizeof(applied) - 1);
-              applied[sizeof(applied) - 1] = 0;
-            }
-          }
+          /* applied when the game starts, and again when it changes: the
+             display is resized while the game runs (retro_run) */
+          vector_res_apply(var.value, first_time);
           break;
 
         case OPT_VECTOR_ANTIALIAS:
