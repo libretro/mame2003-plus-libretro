@@ -1416,3 +1416,5 @@ Space Zap, Robby Roto and Wizard Of Wor also Professor Pacman is now playable [a
 * Added Support for Coreland / Sega's 119 to the galaxian driver [arcadez, vanni and claude]
 * Hooked up the proper M68705 MCU for the Arkanoid sets [arcadez, grant2258]
 * Ported the IGS PGM2 driver from current MAME: ARM946E-S (ARMv5TE) in the ARM7 core for the IGS036, the YMZ774 in the YMZ770 sound core, the IGS036 program decryption, the KOV3 program module and the IC cards [MAMEDev, vanni and claude]
+* Fixed save states that differed between runs for Battle Toads, Monte Carlo, Chain Reaction, Charlie Ninja, Magical Drop, Magical Drop Plus 1 and Osman: the simpl156.c EEPROM defaults are 0x80 bytes as in current MAME, the BSMT2000 voices and the CPU contexts and memory regions start cleared, and the discrete mixer node pointers are no longer saved [MAMEDev, grant2258, claude]
+* Updated the Pit and Run machine to current MAME: the main Z80 at 3.072 MHz, the 60.606 Hz refresh with its VBLANK, the M68705 MCU at 768 kHz and its Z80 handshake; Jump Kun has no MCU, as in current MAME [MAMEDev, grant2258, claude]

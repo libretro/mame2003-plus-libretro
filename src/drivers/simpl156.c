@@ -619,7 +619,7 @@ static NVRAM_HANDLER( simpl156 )
 				data8_t eeprom_data[0x100]; /* lazy*/
 				memcpy (eeprom_data, simpl156_default_eeprom, 0x80);
 
-				EEPROM_set_data(eeprom_data,0x100);
+				EEPROM_set_data(eeprom_data,0x80);
 			}
 		}
 	}
@@ -637,7 +637,7 @@ static NVRAM_HANDLER( prtytime )
 		else
 		{
 			if (simpl156_default_eeprom)	/* Set the EEPROM to Factory Defaults */
-				EEPROM_set_data(simpl156_default_eeprom,0x100);
+				EEPROM_set_data(simpl156_default_eeprom,0x80);
 		}
 	}
 }

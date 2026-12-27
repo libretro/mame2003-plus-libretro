@@ -43,12 +43,12 @@ void pitnrun_mcu_real_data_w(int data)
 WRITE8_HANDLER( pitnrun_mcu_data_w )
 {
 	timer_set(TIME_NOW,data,pitnrun_mcu_real_data_w);
+	cpu_boost_interleave(0, TIME_IN_USEC(5));
 }
 
 READ8_HANDLER( pitnrun_mcu_status_r )
 {
 	/* mcu synchronization */
-	cpu_yielduntil_time (TIME_IN_USEC(5));
 	/* bit 0 = the 68705 has read data from the Z80 */
 	/* bit 1 = the 68705 has written data for the Z80 */
 	return ~((zready << 1) | (zaccept << 0));

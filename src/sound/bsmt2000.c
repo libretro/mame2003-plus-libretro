@@ -374,7 +374,7 @@ int BSMT2000_sh_start(const struct MachineSound *msound)
 	{
 		/* allocate the voices */
 		bsmt2000[i].voices = intf->voices[i];
-		bsmt2000[i].voice = malloc(bsmt2000[i].voices * sizeof(struct BSMT2000Voice));
+		bsmt2000[i].voice = calloc(bsmt2000[i].voices, sizeof(struct BSMT2000Voice));
 		if (!bsmt2000[i].voice)
 			return 1;
 

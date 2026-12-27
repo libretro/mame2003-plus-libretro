@@ -243,7 +243,11 @@ static void discrete_presave(void)
 	int nodenum;
 	for (nodenum = 0; nodenum < node_count; nodenum++)
 		if (node_list[nodenum].context)
+		{
 			memcpy(ss_context[nodenum], node_list[nodenum].context, node_list[nodenum].module.contextsize);
+			if (node_list[nodenum].module.type == DST_MIXER)
+				memset(((struct dst_mixer_context *)ss_context[nodenum])->rNode, 0, sizeof(((struct dst_mixer_context *)ss_context[nodenum])->rNode));
+		}
 }
 
 static void discrete_postload(void)
