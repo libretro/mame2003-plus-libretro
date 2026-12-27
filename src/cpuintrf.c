@@ -1386,7 +1386,7 @@ int cpuintrf_init_cpu(int cpunum, int cputype)
 	}
 
 	/* allocate a context buffer for the CPU */
-	cpu[cpunum].context = malloc(size);
+	cpu[cpunum].context = calloc(1, size);
 	if (cpu[cpunum].context == NULL)
 	{
 		/* that's really bad :( */

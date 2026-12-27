@@ -637,7 +637,7 @@ int new_memory_region(int num, size_t length, UINT32 flags)
     if (num < MAX_MEMORY_REGIONS)
     {
         Machine->memory_region[num].length = length;
-        Machine->memory_region[num].base = malloc(length);
+        Machine->memory_region[num].base = calloc(1, length);
         return (Machine->memory_region[num].base == NULL) ? 1 : 0;
     }
     else
@@ -649,7 +649,7 @@ int new_memory_region(int num, size_t length, UINT32 flags)
                 Machine->memory_region[i].length = length;
                 Machine->memory_region[i].type = num;
                 Machine->memory_region[i].flags = flags;
-                Machine->memory_region[i].base = malloc(length);
+                Machine->memory_region[i].base = calloc(1, length);
                 return (Machine->memory_region[i].base == NULL) ? 1 : 0;
             }
         }
