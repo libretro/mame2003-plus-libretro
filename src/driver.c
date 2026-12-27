@@ -7105,6 +7105,7 @@ Other Sun games
 	DRIVER( mirax )   /* (c) Current Technologies */
 	DRIVER( miraxa )  /* (c) Current Technologies */
 
+  /* Tatsumi */
 	DRIVER( roundup5 )
 	DRIVER( bigfight )
 	DRIVER( cyclwarr )
@@ -7121,5 +7122,8 @@ Other Sun games
  DRIVER( puzzlove ) /* (c) 1994 Para */
  DRIVER( puzzlovek ) /* (c) 1994 Para (Korea) */
  DRIVER( silvmil ) /* (c) 1995 Para */
+
+ DRIVER( pengadvb )
+ DRIVER( pengadvb2 )
 
 #endif	/* DRIVER_RECURSIVE */
