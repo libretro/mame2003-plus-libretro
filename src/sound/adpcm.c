@@ -275,7 +275,8 @@ static void adpcm_state_save_base_store (void)
 	for (i=0; i<num_voices; i++)
 	{
 		voice = &adpcm[i];
-		voice_base_offset[i] = voice->base - voice->region_base;
+		/* base is NULL until the voice has played something */
+		voice_base_offset[i] = voice->base ? voice->base - voice->region_base : 0;
 	}
 }
 
