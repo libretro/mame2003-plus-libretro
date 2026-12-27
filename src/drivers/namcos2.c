@@ -447,7 +447,6 @@ $a00000 checks have been seen on the Final Lap boards.
 #include "cpu/m6809/m6809.h"
 #include "namcoic.h"
 #include "artwork.h"
-#include "bootstrap.h"
 #include "inptport.h"
 
 
@@ -3491,6 +3490,9 @@ ROM_START( sgunner )
 	ROM_REGION( 0x100000, REGION_SOUND1, 0 ) /* Sound voices */
 	ROM_LOAD( "sn_voi1.3m",  0x000000, 0x080000, CRC(464e616d) SHA1(7279a2af64bdf76972bcf326611e6bff57a9cd39) )
 	ROM_LOAD( "sn_voi2.3l",  0x080000, 0x080000, CRC(8c3251b5) SHA1(fa364c8462f490c636605262c5492a6a9b00e5b1) )
+
+	ROM_REGION( 0x4000, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "sgunner_default.nv", 0x0000, 0x4000, CRC(7e621a8b) SHA1(64b9938a5c40b113e8221c838622ced1e2415794) )
 ROM_END
 
 /* STEEL GUNNER 2 */
@@ -3543,6 +3545,9 @@ ROM_START( sgunner2)
 	ROM_REGION( 0x100000, REGION_SOUND1, 0 ) /* Sound voices */
 	ROM_LOAD( "sns_voi1.bin",  0x000000, 0x080000, CRC(219c97f7) SHA1(d4b1d81e3d0e2585bc2fa305c0d80beef15b2a9f) )
 	ROM_LOAD( "sns_voi2.bin",  0x080000, 0x080000, CRC(562ec86b) SHA1(c9874c7e1f38c5b38d21f45a82028651cf9089a5) )
+
+	ROM_REGION( 0x4000, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "sgunner2_default.nv", 0x0000, 0x4000, CRC(512ee644) SHA1(fe5093dfbbcc8bab6d2cf9fdd42602a2f4ef62b8) )
 ROM_END
 
 /* STEEL GUNNER 2 (Japan) */
@@ -3595,6 +3600,9 @@ ROM_START( sgunnr2j)
 	ROM_REGION( 0x100000, REGION_SOUND1, 0 ) /* Sound voices */
 	ROM_LOAD( "sns_voi1.bin",  0x000000, 0x080000, CRC(219c97f7) SHA1(d4b1d81e3d0e2585bc2fa305c0d80beef15b2a9f) )
 	ROM_LOAD( "sns_voi2.bin",  0x080000, 0x080000, CRC(562ec86b) SHA1(c9874c7e1f38c5b38d21f45a82028651cf9089a5) )
+
+	ROM_REGION( 0x4000, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "sgunnr2j_default.nv", 0x0000, 0x4000, CRC(38aa7a47) SHA1(32bd2c324c4ef4932229f8c6c6cad1ac32fde363) )
 ROM_END
 
 /* SUPER WORLD STADIUM 92 */
@@ -4099,6 +4107,9 @@ ROM_START( gollygho )
 
 	ROM_REGION( 0x100000, REGION_SOUND1, 0 ) /* Sound voices */
 	ROM_LOAD( "gl1voi1.3m",  0x000000, 0x080000, CRC(0eca0efb) SHA1(4e8e1b3118ee0b76c34dd6631047080ba1fcf576) )
+
+	ROM_REGION( 0x4000, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "gollygho_default.nv", 0x0000, 0x4000, CRC(ca785f66) SHA1(0fa8aa8d05c95b5ad55c74d93df26f76f500586e) )
 ROM_END
 
 /* LUCKY & WILD */
@@ -4159,6 +4170,9 @@ ROM_START( luckywld )
 	ROM_REGION( 0x100000, REGION_SOUND1, 0 ) /* Sound voices */
 	ROM_LOAD( "lw1voi1.3m",  0x000000, 0x080000, CRC(b3e57993) SHA1(ff7071fc2e2c00f0cf819860c2a9be353474920a) )
 	ROM_LOAD( "lw1voi2.3l",  0x080000, 0x080000, CRC(cd8b86a2) SHA1(54bbc91e995ea0c33874ce6fe5c3f014e173da07) )
+
+	ROM_REGION( 0x4000, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "luckywld_default.nv", 0x0000, 0x4000, CRC(15317242) SHA1(e210c66f7e34a56982f133364d77efb97802f6db) )
 ROM_END
 
 
@@ -4375,18 +4389,18 @@ GAMEX(1990, dsaber,   0,        default,  default,  dsaber,   ROT90,  "Namco", "
 GAMEX(1990, dsaberj,  dsaber,   default,  default,  dsaberj,  ROT90,  "Namco", "Dragon Saber (Japan)", GAME_IMPERFECT_GRAPHICS )
 GAMEX(1990, finalap2, 0,        finallap, finallap, finalap2, ROT0,   "Namco", "Final Lap 2", GAME_IMPERFECT_GRAPHICS  )
 GAMEX(1990, finalp2j, finalap2, finallap, finallap, finalap2, ROT0,   "Namco", "Final Lap 2 (Japan)", GAME_IMPERFECT_GRAPHICS  )
-GAMEC(1990, gollygho, 0,        gollygho, gollygho, gollygho, ROT180, "Namco", "Golly! Ghost!", &gollygho_ctrl, &gollygho_bootstrap )
+GAMEC(1990, gollygho, 0,        gollygho, gollygho, gollygho, ROT180, "Namco", "Golly! Ghost!", &gollygho_ctrl )
 /* Not dumped: Bubble Trouble (Golly Ghost II) */
 GAME( 1990, rthun2,   0,        default,  default,  rthun2,   ROT0,   "Namco", "Rolling Thunder 2" )
 GAME( 1990, rthun2j,  rthun2,   default,  default,  rthun2j,  ROT0,   "Namco", "Rolling Thunder 2 (Japan)" )
-GAMEC(1990, sgunner,  0,        sgunner,  sgunner,  sgunner2, ROT0,   "Namco", "Steel Gunner", &sgunner_ctrl, &sgunner_bootstrap )
-GAMEC(1991, sgunner2, 0,        sgunner,  sgunner,  sgunner2, ROT0,   "Namco", "Steel Gunner 2 (US)", &sgunner2_ctrl, &sgunner2_bootstrap )
-GAMEC(1991, sgunnr2j, sgunner2, sgunner,  sgunner,  sgunner2, ROT0,   "Namco", "Steel Gunner 2 (Japan)", &sgunner2_ctrl, &sgunnr2j_bootstrap )
+GAMEC(1990, sgunner,  0,        sgunner,  sgunner,  sgunner2, ROT0,   "Namco", "Steel Gunner", &sgunner_ctrl )
+GAMEC(1991, sgunner2, 0,        sgunner,  sgunner,  sgunner2, ROT0,   "Namco", "Steel Gunner 2 (US)", &sgunner2_ctrl )
+GAMEC(1991, sgunnr2j, sgunner2, sgunner,  sgunner,  sgunner2, ROT0,   "Namco", "Steel Gunner 2 (Japan)", &sgunner2_ctrl )
 GAME( 1991, cosmogng, 0,        default,  default,  cosmogng, ROT90,  "Namco", "Cosmo Gang the Video (US)" )
 GAME( 1991, cosmognj, cosmogng, default,  default,  cosmogng, ROT90,  "Namco", "Cosmo Gang the Video (Japan)" )
 GAMEX(1992, finalap3, 0,        finallap, finalap3, finalap3, ROT0,   "Namco", "Final Lap 3 (Japan set 1)", GAME_IMPERFECT_GRAPHICS  )
 GAMEX(1992, finalp3a, finalap3, finallap, finalap3, finalap3, ROT0,   "Namco", "Final Lap 3 (World)", GAME_IMPERFECT_GRAPHICS  )
-GAMECX(1992, luckywld, 0,        luckywld, luckywld, luckywld, ROT0,   "Namco", "Lucky and Wild",GAME_IMPERFECT_GRAPHICS, &generic_ctrl, &luckywld_bootstrap )
+GAMECX(1992, luckywld, 0,        luckywld, luckywld, luckywld, ROT0,   "Namco", "Lucky and Wild",GAME_IMPERFECT_GRAPHICS, &generic_ctrl )
 GAMEX(1992, suzuka8h, 0,        luckywld, suzuka,   suzuka8h, ROT0,   "Namco", "Suzuka 8 Hours (World[Q])", GAME_IMPERFECT_GRAPHICS )
 GAMEX(1992, suzuk8hj, suzuka8h, luckywld, suzuka,   suzuka8h, ROT0,   "Namco", "Suzuka 8 Hours (Japan)", GAME_IMPERFECT_GRAPHICS  )
 GAME( 1992, sws92,    0,        default,  default,  sws92,    ROT0,   "Namco", "Super World Stadium '92 (Japan)" )

@@ -237,6 +237,27 @@ int cpu_getvblank(void);
 /* Returns the number of the video frame we are currently playing */
 int cpu_getcurrentframe(void);
 
+struct rectangle;
+
+#define HZ_TO_ATTOSECONDS(hz)	TIME_IN_HZ(hz)
+#define ATTOSECONDS_TO_HZ(p)	(1.0 / (p))
+
+void screen_configure(int width, int height, const struct rectangle *visarea, double frame_period);
+void screen_set_raw(UINT32 pixclock, UINT16 htotal, UINT16 hbend, UINT16 hbstart, UINT16 vtotal, UINT16 vbend, UINT16 vbstart);
+int screen_vpos(void);
+int screen_hpos(void);
+int screen_vblank(void);
+int screen_hblank(void);
+double screen_time_until_pos(int vpos, int hpos);
+double screen_time_until_vblank_start(void);
+double screen_time_until_vblank_end(void);
+double screen_scan_period(void);
+double screen_frame_period(void);
+int screen_width(void);
+int screen_height(void);
+const struct rectangle *screen_visible_area(void);
+int screen_frame_number(void);
+
 
 
 /*************************************

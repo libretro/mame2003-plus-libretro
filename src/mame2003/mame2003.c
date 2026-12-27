@@ -41,6 +41,7 @@ int            orig_samples_per_frame = 0;
 short*         samples_buffer;
 short*         conversion_buffer;
 int            usestereo = 1;
+static int     refresh_rate_pending = 0;
 static double  applied_cpu_clock_scale[CPU_CLOCK_SCALE_SLOTS]; /* last CPU clock scale core option values applied, per CPU */
 
 
@@ -422,6 +423,29 @@ void retro_run (void)
     }
   }
 
+  if (refresh_rate_pending)
+  {
+    struct retro_system_av_info av_info;
+    refresh_rate_pending = 0;
+    if (Machine->sample_rate != 0)
+    {
+      short *samples = (short *) realloc(samples_buffer, (Machine->sample_rate / Machine->drv->frames_per_second + 16) * (2 + usestereo * 2));
+      short *conversion = usestereo ? conversion_buffer : (short *) realloc(conversion_buffer, (Machine->sample_rate / Machine->drv->frames_per_second + 16) * 4);
+      if (samples)
+        samples_buffer = samples;
+      if (conversion)
+        conversion_buffer = conversion;
+      if (samples && conversion)
+      {
+        samples_per_frame = Machine->sample_rate / Machine->drv->frames_per_second;
+        orig_samples_per_frame = samples_per_frame;
+        delta_samples = 0.0f;
+      }
+    }
+    retro_get_system_av_info(&av_info);
+    environ_cb(RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO, &av_info);
+  }
+
   /* a CPU's clock scale core option sets its overclock, which multiplies the clock scale */
   /* that drivers and CPU cores set.                                                       */
   for (cpunum = 0; cpunum < cpu_gettotalcpu() && cpunum < CPU_CLOCK_SCALE_SLOTS; cpunum++)
@@ -589,6 +613,11 @@ static void osd_audio_postload(void)
 {
   if (samples_per_frame < orig_samples_per_frame || samples_per_frame > orig_samples_per_frame + 16)
     samples_per_frame = orig_samples_per_frame;
+}
+
+void osd_refresh_rate_changed(void)
+{
+  refresh_rate_pending = 1;
 }
 
 int osd_start_audio_stream(int stereo)

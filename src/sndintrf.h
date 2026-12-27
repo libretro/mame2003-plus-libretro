@@ -416,6 +416,7 @@ int sound_start(void);
 void sound_stop(void);
 void sound_update(void);
 void sound_reset(void);
+void sound_refresh_rate_changed(void);
 
 /* returns name of the sound system */
 const char *soundtype_name(int soundtype);

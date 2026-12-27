@@ -95,7 +95,7 @@ struct sprite_cave {
 	int zoomx_re, zoomy_re;
 };
 
-static int screen_width, screen_height;
+static int cave_screen_width, cave_screen_height;
 
 static struct {
 	int clip_left, clip_right, clip_top, clip_bottom;
@@ -744,8 +744,8 @@ static int sprite_init_cave(void)
 {
 	struct mame_bitmap *bitmap = Machine->scrbitmap;
 
-	screen_width = Machine->scrbitmap->width;
-	screen_height = Machine->scrbitmap->height;
+	cave_screen_width = Machine->scrbitmap->width;
+	cave_screen_height = Machine->scrbitmap->height;
 
 	blit.origin_x = 0;
 	blit.origin_y = 0;

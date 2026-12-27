@@ -581,21 +581,6 @@ static struct retro_core_option_v2_definition option_def_vector_intensity = {
    "1.5"
 };
 
-static struct retro_core_option_v2_definition option_def_nvram_bootstraps = {
-   APPNAME"_nvram_bootstraps",
-   "NVRAM Bootstraps",
-   NULL,
-   "Used to automatically initialize games that otherwise require special startup procedures or configurations.",
-   NULL,
-   "cat_key_system",
-   {
-      { "enabled",  NULL },
-      { "disabled", NULL },
-      { NULL, NULL },
-   },
-   "enabled"
-};
-
 static struct retro_core_option_v2_definition option_def_sample_rate = {
    APPNAME"_sample_rate",
    "Sample Rate",
@@ -1004,7 +989,6 @@ void init_core_options(void)
   default_options[OPT_VECTOR_TRANSLUCENCY]       = option_def_vector_translucency;
   default_options[OPT_VECTOR_FLICKER]            = option_def_vector_flicker;
   default_options[OPT_VECTOR_INTENSITY]          = option_def_vector_intensity;
-  default_options[OPT_NVRAM_BOOTSTRAP]           = option_def_nvram_bootstraps;
   default_options[OPT_SAMPLE_RATE]               = option_def_sample_rate;
   default_options[OPT_INPUT_INTERFACE]           = option_def_input_interface;
   default_options[OPT_MAME_REMAPPING]            = option_def_mame_remapping;
@@ -1115,10 +1099,6 @@ static void set_variables(void)
       case OPT_VECTOR_FLICKER:
       case OPT_VECTOR_INTENSITY:
          if(!options.content_flags[CONTENT_VECTOR])
-           continue;
-         break;
-      case OPT_NVRAM_BOOTSTRAP:
-         if(!options.content_flags[CONTENT_NVRAM_BOOTSTRAP])
            continue;
          break;
       case OPT_CHEAT_INPUT_PORTS:
@@ -1365,13 +1345,6 @@ void update_variables(bool first_time)
 
         case OPT_VECTOR_INTENSITY:
           options.vector_intensity_correction = atof(var.value); /* float: vector beam intensity */
-          break;
-
-        case OPT_NVRAM_BOOTSTRAP:
-          if(strcmp(var.value, "enabled") == 0)
-            options.nvram_bootstrap = true;
-          else
-            options.nvram_bootstrap = false;
           break;
 
         case OPT_SAMPLE_RATE:
@@ -1842,10 +1815,6 @@ void set_content_flags(void)
   if(game_driver->ctrl_dat->mirrored_controls)
     options.content_flags[CONTENT_MIRRORED_CTRLS] = true;
 
-  /************ DRIVERS WITH NVRAM BOOTSTRAP PATCHES ************/
-  if(game_driver->bootstrap != NULL)
-    options.content_flags[CONTENT_NVRAM_BOOTSTRAP] = true;
-
   /************ NUMBER OF CPUS, EACH WITH ITS OWN CLOCK SCALE CORE OPTION ************/
   for( i = 0; i < CPU_CLOCK_SCALE_SLOTS && Machine->drv->cpu[i].cpu_type != CPU_DUMMY; i++ )
     ;
@@ -1897,7 +1866,6 @@ void set_content_flags(void)
   else
       log_cb(RETRO_LOG_INFO, LOGPRE "* Uses 8-way joystick controls.\n");
 
-  if(options.content_flags[CONTENT_NVRAM_BOOTSTRAP])    log_cb(RETRO_LOG_INFO, LOGPRE "* Uses an NVRAM bootstrap controlled via core option.\n");
   if(options.content_flags[CONTENT_CHEAT_INPUT_PORT])   log_cb(RETRO_LOG_INFO, LOGPRE "* Uses a cheat input port / dip switch.\n");
 
   log_cb(RETRO_LOG_INFO, LOGPRE "==== END DRIVER CONTENT ATTRIBUTES ====\n");

@@ -40,7 +40,6 @@
 #include "machine/midwayic.h"
 #include "machine/smc91c9x.h"
 #include "vidhrdw/voodoo.h"
-#include "bootstrap.h"
 #include "inptport.h"
 
 
@@ -2543,6 +2542,9 @@ ROM_START( carnevil )
 
 	ROM_REGION( 0x2000, REGION_USER4, ROMREGION_ERASEFF )	/* security PIC (simulated: not needed) */
 	ROM_LOAD_OPTIONAL( "486_carnevil.u96", 0x0000, 0x2000, CRC(40eea9d4) SHA1(60a5f5c4de716722fa2ff55dccfc5fbbd7cd02e1) )
+
+	ROM_REGION( 0x20000, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "carnevil_default.nv", 0x0000, 0x20000, CRC(86e2e15f) SHA1(b7fb150d7abf2cb9a46bd8eb07123e28ec915e37) )
 ROM_END
 
 
@@ -2740,14 +2742,14 @@ GAME ( 1996, wg3dh,    0,        phoenix,    wg3dh,    wg3dh,    ROT0, "Atari Ga
 GAME ( 1996, wg3dhfe,  wg3dh,    phoenix,    wg3dh,    wg3dh,    ROT0, "Atari Games",  "Wayne Gretzky's 3D Hockey Fatality Edition (prototype)" )
 GAME ( 1996, mace,     0,        mace,       mace,     mace,     ROT0, "Atari Games",  "Mace: The Dark Age (boot ROM 1.0ce, HDD 1.0b)" )
 GAME ( 1997, macea,    mace,     mace,       mace,     mace,     ROT0, "Atari Games",  "Mace: The Dark Age (HDD 1.0a)" )
-GAMEC( 1996, sfrush,   0,        flagstaff,  sfrush,   sfrush,   ROT0, "Atari Games",  "San Francisco Rush", &sfrush_ctrl, NULL )
-GAMEC( 1997, sfrushrk, 0,        flagstaff,  sfrush,   sfrushrk, ROT0, "Atari Games",  "San Francisco Rush: The Rock (boot rom L 1.0, GUTS Oct 6 1997 / MAIN Oct 16 1997)", &sfrush_ctrl, NULL )
+GAMEC( 1996, sfrush,   0,        flagstaff,  sfrush,   sfrush,   ROT0, "Atari Games",  "San Francisco Rush", &sfrush_ctrl )
+GAMEC( 1997, sfrushrk, 0,        flagstaff,  sfrush,   sfrushrk, ROT0, "Atari Games",  "San Francisco Rush: The Rock (boot rom L 1.0, GUTS Oct 6 1997 / MAIN Oct 16 1997)", &sfrush_ctrl )
 GAME ( 1998, calspeed, 0,        seattle150, calspeed, calspeed, ROT0, "Atari Games",  "California Speed (Version 2.1a Apr 17 1998, GUTS 1.25 Apr 17 1998 / MAIN Apr 17 1998)" )
 
 /* Midway */
-GAMEC( 1997, biofreak, 0,        seattle150, biofreak, biofreak, ROT0, "Midway Games", "Bio F.R.E.A.K.S (prototype, boot ROM 0.1i)", &biofreak_ctrl, NULL )
+GAMEC( 1997, biofreak, 0,        seattle150, biofreak, biofreak, ROT0, "Midway Games", "Bio F.R.E.A.K.S (prototype, boot ROM 0.1i)", &biofreak_ctrl )
 GAME ( 1997, blitz,    0,        blitz,      blitz,    blitz,    ROT0, "Midway Games", "NFL Blitz (ver 1.21, Dec 5 1997)" )
 GAME ( 1998, blitz99,  0,        blitz,      blitz99,  blitz99,  ROT0, "Midway Games", "NFL Blitz '99 (ver 1.30, Sep 22 1998)" )
 GAME ( 1998, blitz99a, blitz99,  blitz,      blitz99,  blitz99,  ROT0, "Midway Games", "NFL Blitz '99 (ver 1.2, Aug 28 1998)" )
 GAME ( 1999, blitz2k,  0,        seattle150, blitz99,  blitz2k,  ROT0, "Midway Games", "NFL Blitz 2000 Gold Edition (ver 1.2, Sep 22 1999)" )
-GAMEC( 1998, carnevil, 0,        carnevil,   carnevil, carnevil, ROT0, "Midway Games", "CarnEvil", &carnevil_ctrl, &carnevil_bootstrap )
+GAMEC( 1998, carnevil, 0,        carnevil,   carnevil, carnevil, ROT0, "Midway Games", "CarnEvil", &carnevil_ctrl )

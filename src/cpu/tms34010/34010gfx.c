@@ -27,7 +27,7 @@ static void line(void)
 
 		P_FLAG = 1;
 		TEMP = (state.op & 0x80) ? 1 : 0;  /* boundary value depends on the algorithm */
-		log_cb(RETRO_LOG_DEBUG, LOGPRE "%08X(%3d):LINE (%d,%d)-(%d,%d)\n", PC, cpu_getscanline(), DADDR_X, DADDR_Y, DADDR_X + DYDX_X, DADDR_Y + DYDX_Y);
+		log_cb(RETRO_LOG_DEBUG, LOGPRE "%08X(%3d):LINE (%d,%d)-(%d,%d)\n", PC, log_vpos(), DADDR_X, DADDR_Y, DADDR_X + DYDX_X, DADDR_Y + DYDX_Y);
 	}
 
 	if (COUNT > 0)

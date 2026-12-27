@@ -32,7 +32,6 @@
 #include "cpu/z80/z80.h"
 #include "machine/eeprom.h"
 #include "sound/k054539.h"
-#include "bootstrap.h"
 #include "inptport.h"
 
 VIDEO_START(gaiapols);
@@ -1413,6 +1412,9 @@ ROM_START( viostorm )
 	ROM_REGION( 0x400000, REGION_SOUND1, 0)
 	ROM_LOAD( "168a06.1c", 0x000000, 2*1024*1024, CRC(25404fd7) SHA1(282cf523728b38d0bf14d765dd7257aa1fb2af39) )
 	ROM_LOAD( "168a07.1e", 0x200000, 2*1024*1024, CRC(fdbbf8cc) SHA1(a8adf72a25fe2b9c4c338350d02c92deb5f8c8e9) )
+
+	ROM_REGION( 0x80, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "viostorm_default.nv", 0x0000, 0x80, CRC(cbdd2601) SHA1(5a333d2de744c57b08a40bbc0ed72ad065f2936f) )
 ROM_END
 
 ROM_START( viostrmu )
@@ -1477,6 +1479,9 @@ ROM_START( viostrma )
 	ROM_REGION( 0x400000, REGION_SOUND1, 0 )
 	ROM_LOAD( "168a06.1c", 0x000000, 2*1024*1024, CRC(25404fd7) SHA1(282cf523728b38d0bf14d765dd7257aa1fb2af39) )
 	ROM_LOAD( "168a07.1e", 0x200000, 2*1024*1024, CRC(fdbbf8cc) SHA1(a8adf72a25fe2b9c4c338350d02c92deb5f8c8e9) )
+
+	ROM_REGION( 0x80, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "viostrma_default.nv", 0x0000, 0x80, CRC(36604f96) SHA1(4a6ca14846f9c9f41183c2b69559e4f25efadf43) )
 ROM_END
 
 ROM_START( viostrmj )
@@ -1509,6 +1514,9 @@ ROM_START( viostrmj )
 	ROM_REGION( 0x400000, REGION_SOUND1, 0 )
 	ROM_LOAD( "168a06.1c", 0x000000, 2*1024*1024, CRC(25404fd7) SHA1(282cf523728b38d0bf14d765dd7257aa1fb2af39) )
 	ROM_LOAD( "168a07.1e", 0x200000, 2*1024*1024, CRC(fdbbf8cc) SHA1(a8adf72a25fe2b9c4c338350d02c92deb5f8c8e9) )
+
+	ROM_REGION( 0x80, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "viostrmj_default.nv", 0x0000, 0x80, CRC(286e6e4c) SHA1(194b237658d8e1b58385eaae75e88628b31242b9) )
 ROM_END
 
 ROM_START( metamrph )
@@ -1692,6 +1700,9 @@ ROM_START( gaiapols )
 	ROM_REGION( 0x400000, REGION_SOUND1, 0 )
 	ROM_LOAD( "123e14.2g", 0x000000, 2*1024*1024, CRC(65dfd3ff) SHA1(57e13c05f420747c1c2010cc5340dd70e2c28971) )
 	ROM_LOAD( "123e15.2m", 0x200000, 2*1024*1024, CRC(7017ff07) SHA1(37ecd54f2c757c5385305ab726d9f66aa1afd456) )
+
+	ROM_REGION( 0x80, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "gaiapolsj.nv", 0x0000, 0x80, CRC(c4b970df) SHA1(d4a24b4950ee33a832342c752c24b58e033d9240) )
 ROM_END
 
 ROM_START( dadandrn )
@@ -1782,6 +1793,9 @@ ROM_START( mmaulers )
 	ROM_REGION( 0x400000, REGION_SOUND1, 0 )
 	ROM_LOAD("170a14.2g", 0x000000, 2*1024*1024, CRC(83317cda) SHA1(c5398c5959ef3ea73835e13db69660dd28c31486) )
 	ROM_LOAD("170a15.2m", 0x200000, 2*1024*1024, CRC(d4113ae9) SHA1(e234d06f462e3db64455c384c2f42174f9ef9c6a) )
+
+	ROM_REGION( 0x80, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "mmaulers.nv", 0x0000, 0x80, CRC(8324f517) SHA1(4697d091a1924e1a5d6c3ffc64a40fd36eebe557) )
 ROM_END
 
 static void init_common(void)
@@ -1923,14 +1937,14 @@ static DRIVER_INIT(gaiapols)
 /*           ROM       parent    machine   inp       init */
 GAMEX ( 1993, mystwarr, 0,        mystwarr, mystwarr, mystwarr, ROT0,  "Konami", "Mystic Warriors (Europe ver EAA)", GAME_IMPERFECT_GRAPHICS )
 GAMEX ( 1993, mystwaru, mystwarr, mystwarr, mystwarr, mystwarr, ROT0,  "Konami", "Mystic Warriors (US ver UAA)", GAME_IMPERFECT_GRAPHICS )
-GAMECX( 1993, mmaulers, 0,        dadandrn, dadandrn, dadandrn, ROT0,  "Konami", "Monster Maulers (ver EAA)", GAME_IMPERFECT_GRAPHICS, &generic_ctrl, &mmaulers_bootstrap )
+GAMECX( 1993, mmaulers, 0,        dadandrn, dadandrn, dadandrn, ROT0,  "Konami", "Monster Maulers (ver EAA)", GAME_IMPERFECT_GRAPHICS, &generic_ctrl )
 GAMEX ( 1993, dadandrn, mmaulers, dadandrn, dadandrn, dadandrn, ROT0,  "Konami", "Kyukyoku Sentai Dadandarn (Japan ver JAA)", GAME_IMPERFECT_GRAPHICS )
-GAMECX( 1993, viostorm, 0,        viostorm, viostorm, viostorm, ROT0,  "Konami", "Violent Storm (Europe ver EAB)", GAME_IMPERFECT_GRAPHICS, &generic_ctrl, &viostorm_bootstrap )
+GAMECX( 1993, viostorm, 0,        viostorm, viostorm, viostorm, ROT0,  "Konami", "Violent Storm (Europe ver EAB)", GAME_IMPERFECT_GRAPHICS, &generic_ctrl )
 GAMEX ( 1993, viostrmu, viostorm, viostorm, viostorm, viostorm, ROT0,  "Konami", "Violent Storm (US ver UAB)", GAME_IMPERFECT_GRAPHICS )
-GAMECX( 1993, viostrmj, viostorm, viostorm, viostorm, viostorm, ROT0,  "Konami", "Violent Storm (Japan ver JAC)", GAME_IMPERFECT_GRAPHICS, &generic_ctrl, &viostrmj_bootstrap )
-GAMECX( 1993, viostrma, viostorm, viostorm, viostorm, viostorm, ROT0,  "Konami", "Violent Storm (Asia ver AAC)", GAME_IMPERFECT_GRAPHICS, &generic_ctrl, &viostrma_bootstrap )
+GAMECX( 1993, viostrmj, viostorm, viostorm, viostorm, viostorm, ROT0,  "Konami", "Violent Storm (Japan ver JAC)", GAME_IMPERFECT_GRAPHICS, &generic_ctrl )
+GAMECX( 1993, viostrma, viostorm, viostorm, viostorm, viostorm, ROT0,  "Konami", "Violent Storm (Asia ver AAC)", GAME_IMPERFECT_GRAPHICS, &generic_ctrl )
 GAMEX ( 1993, metamrph, 0,        metamrph, metamrph, metamrph, ROT0,  "Konami", "Metamorphic Force (US ver UAA)", GAME_IMPERFECT_GRAPHICS )
 GAMEX ( 1993, metamrpj, metamrph, metamrph, metamrph, metamrph, ROT0,  "Konami", "Metamorphic Force (Japan ver JAA)", GAME_IMPERFECT_GRAPHICS )
 GAMEX ( 1993, mtlchamp, 0,        martchmp, martchmp, martchmp, ROT0,  "Konami", "Martial Champion (Europe ver EAA)", GAME_IMPERFECT_GRAPHICS )
 GAMEX ( 1993, mtlchmpj, mtlchamp, martchmp, martchmp, martchmp, ROT0,  "Konami", "Martial Champion (Japan ver JAA)", GAME_IMPERFECT_GRAPHICS )
-GAMECX( 1993, gaiapols, 0,        gaiapols, dadandrn, gaiapols, ROT90, "Konami", "Gaiapolis (Japan ver JAF)", GAME_IMPERFECT_GRAPHICS, &generic_ctrl, &gaiapols_bootstrap )
+GAMECX( 1993, gaiapols, 0,        gaiapols, dadandrn, gaiapols, ROT90, "Konami", "Gaiapolis (Japan ver JAF)", GAME_IMPERFECT_GRAPHICS, &generic_ctrl )

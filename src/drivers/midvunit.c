@@ -27,7 +27,6 @@
 #include "machine/midwayic.h"
 #include "midvunit.h"
 #include <time.h>
-#include "bootstrap.h"
 #include "inptport.h"
 
 
@@ -1103,6 +1102,9 @@ ROM_START( crusnusa )
 	ROM_LOAD32_BYTE( "cusa.u27",     0x800001, 0x80000, CRC(2d977a8e) SHA1(8f4d511bfd6c3bee18daa7253be1a27d079aec8f) )
 	ROM_LOAD32_BYTE( "cusa.u28",     0x800002, 0x80000, CRC(cffa5fb1) SHA1(fb73bc8f65b604c374f88d0ecf06c50ef52f0547) )
 	ROM_LOAD32_BYTE( "cusa.u29",     0x800003, 0x80000, CRC(cbe52c60) SHA1(3f309ce8ef1784c830f4160cfe76dc3a0b438cac) )
+
+	ROM_REGION( 0x8000, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "crusnusa_default.nv", 0x0000, 0x8000, CRC(cdf82a82) SHA1(84ba9d2860a557e6e10ccec0351903d89e3c4c05) )
 ROM_END
 
 
@@ -1140,6 +1142,9 @@ ROM_START( crusnu40 )
 	ROM_LOAD32_BYTE( "cusa.u27",     0x800001, 0x80000, CRC(2d977a8e) SHA1(8f4d511bfd6c3bee18daa7253be1a27d079aec8f) )
 	ROM_LOAD32_BYTE( "cusa.u28",     0x800002, 0x80000, CRC(cffa5fb1) SHA1(fb73bc8f65b604c374f88d0ecf06c50ef52f0547) )
 	ROM_LOAD32_BYTE( "cusa.u29",     0x800003, 0x80000, CRC(cbe52c60) SHA1(3f309ce8ef1784c830f4160cfe76dc3a0b438cac) )
+
+	ROM_REGION( 0x8000, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "crusnu40_default.nv", 0x0000, 0x8000, CRC(40a61fc7) SHA1(48a5b2936de89e5e551fb622a344900eeb292c10) )
 ROM_END
 
 
@@ -1177,6 +1182,9 @@ ROM_START( crusnu21 )
 	ROM_LOAD32_BYTE( "cusa.u27",     0x800001, 0x80000, CRC(2d977a8e) SHA1(8f4d511bfd6c3bee18daa7253be1a27d079aec8f) )
 	ROM_LOAD32_BYTE( "cusa.u28",     0x800002, 0x80000, CRC(cffa5fb1) SHA1(fb73bc8f65b604c374f88d0ecf06c50ef52f0547) )
 	ROM_LOAD32_BYTE( "cusa.u29",     0x800003, 0x80000, CRC(cbe52c60) SHA1(3f309ce8ef1784c830f4160cfe76dc3a0b438cac) )
+
+	ROM_REGION( 0x8000, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "crusnu21_default.nv", 0x0000, 0x8000, CRC(a3c9a723) SHA1(10c774047abda5a4739ac02307d41cb4839a85d6) )
 ROM_END
 
 
@@ -1309,6 +1317,9 @@ ROM_START( offroadc )
 	ROM_LOAD32_BYTE( "offroadc.u23", 0x0c00001, 0x100000, CRC(1cba6e20) SHA1(a7c9c58bfc4d26decb08979d83cccedb27528eb6) )
 	ROM_LOAD32_BYTE( "offroadc.u24", 0x0c00002, 0x100000, CRC(fd3ce11f) SHA1(78c65267712488784bc6dc14eef98a90494a9553) )
 	ROM_LOAD32_BYTE( "offroadc.u25", 0x0c00003, 0x100000, CRC(78f8e5db) SHA1(7ec2a5add27d66c43ba5cb7182554321007f5798) )
+
+	ROM_REGION( 0x8000, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "offroadc_default.nv", 0x0000, 0x8000, CRC(5bd1874f) SHA1(bc5e94d516421499ca4b71d3d027f50e53bfe761) )
 ROM_END
 
 
@@ -1438,12 +1449,12 @@ static DRIVER_INIT( wargods )
  *
  *************************************/
 
-GAMEC( 1994, crusnusa, 0,        midvunit, crusnusa, crusnusa, ROT0, "Midway", "Cruis'n USA (rev L4.1)", &generic_ctrl, &crusnusa_bootstrap )
-GAMEC( 1994, crusnu40, crusnusa, midvunit, crusnusa, crusnu40, ROT0, "Midway", "Cruis'n USA (rev L4.0)", &generic_ctrl, &crusnu40_bootstrap )
-GAMEC( 1994, crusnu21, crusnusa, midvunit, crusnusa, crusnu21, ROT0, "Midway", "Cruis'n USA (rev L2.1)", &generic_ctrl, &crusnu21_bootstrap )
+GAMEC( 1994, crusnusa, 0,        midvunit, crusnusa, crusnusa, ROT0, "Midway", "Cruis'n USA (rev L4.1)", &generic_ctrl )
+GAMEC( 1994, crusnu40, crusnusa, midvunit, crusnusa, crusnu40, ROT0, "Midway", "Cruis'n USA (rev L4.0)", &generic_ctrl )
+GAMEC( 1994, crusnu21, crusnusa, midvunit, crusnusa, crusnu21, ROT0, "Midway", "Cruis'n USA (rev L2.1)", &generic_ctrl )
 GAME ( 1996, crusnwld, 0,        midvunit, crusnwld, crusnwld, ROT0, "Midway", "Cruis'n World (rev L2.3)" )
 GAME ( 1996, crusnw20, crusnwld, midvunit, crusnwld, crusnwld, ROT0, "Midway", "Cruis'n World (rev L2.0)" )
 GAME ( 1996, crusnw13, crusnwld, midvunit, crusnwld, crusnwld, ROT0, "Midway", "Cruis'n World (rev L1.3)" )
-GAMEC( 1997, offroadc, 0,        midvunit, offroadc, offroadc, ROT0, "Midway", "Off Road Challenge", &generic_ctrl, &offroadc_bootstrap )
+GAMEC( 1997, offroadc, 0,        midvunit, offroadc, offroadc, ROT0, "Midway", "Off Road Challenge", &generic_ctrl )
 
 GAME ( 1995, wargods,  0,        midvplus, wargods,  wargods,  ROT0, "Midway", "War Gods" )

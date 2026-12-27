@@ -202,7 +202,6 @@ enum CORE_OPTIONS  /* controls the order in which core options appear. common, i
   OPT_DISPLAY_SETUP,
   OPT_MAME_REMAPPING,
   OPT_AUTOSAVE_HISCORE,
-  OPT_NVRAM_BOOTSTRAP,
   OPT_CORE_SYS_SUBFOLDER,
   OPT_CORE_SAVE_SUBFOLDER,
   OPT_XY_DEVICE,
@@ -383,6 +382,7 @@ extern void mame_pause(bool pause);
   adjustment is necessary to avoid drifting over time.
 */
 int osd_start_audio_stream(int stereo);
+void osd_refresh_rate_changed(void);
 int osd_update_audio_stream(INT16 *buffer);
 void osd_update_silent_stream(void);
 void osd_stop_audio_stream(void);
