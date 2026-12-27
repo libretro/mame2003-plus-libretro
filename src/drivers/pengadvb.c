@@ -314,7 +314,5 @@ ROM_START( pengadvb2 )
 	ROM_LOAD( "7e",  0x18000, 0x8000, CRC(60764899) SHA1(a75e59c2ecf8cebdb99708cb18390157ad7b6993) )
 ROM_END
 
-/*
 GAME( 1988, pengadvb,  0,        pengadvb, pengadvb,  pengadvb, ROT0, "bootleg (Screen)", "Penguin Adventure (bootleg of MSX version, encrypted)" )
 GAME( 1988, pengadvb2, pengadvb, pengadvb, pengadvb2, 0,        ROT0, "bootleg (Comet)", "Penguin Adventure (bootleg of MSX version, not encrypted)" )
-*/
