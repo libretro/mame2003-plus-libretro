@@ -816,7 +816,7 @@ struct mame_bitmap *bitmap_alloc_core(int width,int height,int depth,int use_aut
 	}
 
 	/* allocate memory for the bitmap struct */
-	bitmap = use_auto ? auto_malloc(sizeof(struct mame_bitmap)) : malloc(sizeof(struct mame_bitmap));
+	bitmap = use_auto ? auto_malloc(sizeof(struct mame_bitmap)) : calloc(1, sizeof(struct mame_bitmap));
 	if (bitmap != NULL)
 	{
 		int i, rowlen, rdwidth, bitmapsize, linearraysize, pixelsize;
@@ -933,7 +933,8 @@ void bitmap_free(struct mame_bitmap *bitmap)
 
 void *auto_malloc(size_t size)
 {
-	void *result = malloc(size);
+	/* start from zero: leftovers from malloc differ from run to run and end up in save states */
+	void *result = calloc(1, size);
 	if (result)
 	{
 		struct malloc_info *info;
