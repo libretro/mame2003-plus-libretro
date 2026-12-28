@@ -239,6 +239,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Pasha Pasha 2
 * Passing Shot (Japan 2 players) 
 * Penfan Girls - Step1. Mild Mind
+* Penguin Adventure (MSX Bootleg) 
 * Penky
 * Photo Y2K 2
 * Pink Sweets: Ibara Sorekara (all sets) - Romsets `pinkswts`, `pinkswtsa`, `pinkswtsb`, `pinkswtsx`
@@ -538,6 +539,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 
 ## Games fixed and now working
 
+* 9 Ball Shootout  - Romset: `9ballsht`
 * Agent Super Bond - Romset `superbon` - colors fixed
 * Alcon - Romset: `alcon`
 * Alien Storm (World and Japan 2 players, World and US 3 players) - Romsets `astorm`, `astormj`, `astorm3`, `astormu` - FD1094 encrypted 68000, Sega System 18
@@ -559,6 +561,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Cheeky Mouse - Romset `cheekyms` - colors fixed
 * Chouji Meikyuu Legion (ver 1.05) - Romset `legiono`
 * Competition Golf Final Round (revision 3) - `compgolf`
+* Cool Pool - Romset `coolpool`
 * Cotton (World, US, Japan Rev A and Rev B) - Romsets `cotton`, `cottonu`, `cottonj`, `cottonja` - FD1094 encrypted 68000
 * Clutch Hitter (US and Japan) - Romsets `cltchitr`, `cltchitrj` - FD1094 encrypted 68000, Sega System 18
 * Crater Raider - Romset `crater`
@@ -1418,3 +1421,5 @@ Space Zap, Robby Roto and Wizard Of Wor also Professor Pacman is now playable [a
 * Ported the IGS PGM2 driver from current MAME: ARM946E-S (ARMv5TE) in the ARM7 core for the IGS036, the YMZ774 in the YMZ770 sound core, the IGS036 program decryption, the KOV3 program module and the IC cards [MAMEDev, vanni and claude]
 * Fixed save states that differed between runs for Battle Toads, Monte Carlo, Chain Reaction, Charlie Ninja, Magical Drop, Magical Drop Plus 1 and Osman: the simpl156.c EEPROM defaults are 0x80 bytes as in current MAME, the BSMT2000 voices and the CPU contexts and memory regions start cleared, and the discrete mixer node pointers are no longer saved [MAMEDev, grant2258, claude]
 * Updated the Pit and Run machine to current MAME: the main Z80 at 3.072 MHz, the 60.606 Hz refresh with its VBLANK, the M68705 MCU at 768 kHz and its Z80 handshake; Jump Kun has no MCU, as in current MAME [MAMEDev, grant2258, claude]
+* Ported the Penguin Adventure driver across from AdvanceMAME [arcadez, grant2258]
+* Ported the coolpool driver across from my xbox project 9 Ball Shootout and Cool Pool now playable [arcadez, grant2258]
