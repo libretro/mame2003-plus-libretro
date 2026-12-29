@@ -9,7 +9,7 @@
 
 static void namconb1_video_statics_register(void);
 void namconb1_statics_register(void);
-
+extern data32_t *namconb1_tilebank32;
 
 /* tilemap_palette_bank is used to cache tilemap color, so that we can
  * mark whole tilemaps dirty only when necessary.
