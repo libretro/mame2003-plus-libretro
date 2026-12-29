@@ -409,16 +409,19 @@ void retro_run (void)
 
   /* the vector resolution changed: resize the display before this frame and
      give the frontend the new size (it can grow past the old maximum) */
+  vector_res_screen_poll();
   if (vector_resize_pending)
   {
+    int width;
+    int height;
     vector_resize_pending = 0;
-    if (vector_resize_display() == 0)
+    if (vector_resize_size(&width, &height) == 0)
     {
-      extern unsigned vis_width, vis_height;
       struct retro_system_av_info av_info;
-      vis_width = vis_height = 0;	/* the whole new bitmap until the frame sets it */
+      mame2003_video_set_max_size(width, height);
       retro_get_system_av_info(&av_info);
       environ_cb(RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO, &av_info);
+      vector_resize_display();
     }
   }
 

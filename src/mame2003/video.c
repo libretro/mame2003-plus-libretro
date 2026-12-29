@@ -69,6 +69,13 @@ void mame2003_video_get_geometry(struct retro_game_geometry *geom)
 
 }
 
+void mame2003_video_set_max_size(unsigned width, unsigned height)
+{
+   video_max_width = width;
+   video_max_height = height;
+   vis_width = vis_height = 0;	/* the whole new bitmap until the frame sets it */
+}
+
 void mame2003_video_update_visible_area(struct mame_display *display)
 {
    struct retro_game_geometry geom = { 0 };
