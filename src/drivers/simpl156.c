@@ -94,7 +94,6 @@ Are the OKI M6295 clocks from Heavy Smash are correct at least for the Mitchell 
 #include "machine/eeprom.h"
 #include "deco16ic.h"
 #include "vidhrdw/generic.h"
-#include "bootstrap.h"
 #include "inptport.h"
 
 static void simpl156_statics_register(void);
@@ -1117,6 +1116,9 @@ ROM_START( charlien )
 
 	ROM_REGION( 0x200000, REGION_SOUND2, 0 ) /* samples? (banked?) */
 	ROM_LOAD( "mbr-02.12f",    0x00000, 0x100000, CRC(4f67d333) SHA1(608f921bfa6b7020c0ce72e5229b3f1489208b23) ) /* 00, 01, 04, 05*/
+
+	ROM_REGION( 0x80, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "charlien_default.nv", 0x0000, 0x80, CRC(652d544c) SHA1(cd5bd20e9a0f22d7367cc169e2844a02751c7c91) )
 ROM_END
 
 /*
@@ -1517,7 +1519,7 @@ GAME( 1995, magdrop,  chainrec, magdrop,     simpl156, chainrec, ROT0,  "Data Ea
 GAME( 1995, magdropp, chainrec, magdropp,    simpl156, chainrec, ROT0,  "Data East Corporation", "Magical Drop Plus 1 (Japan, Version 2.1)" )
 
 /* Mitchell games running on the DEC-22VO / MT5601-0 PCB */
-GAMEC(1995, charlien, 0,        mitchell156, simpl156, charlien, ROT0,  "Mitchell", "Charlie Ninja" , &generic_ctrl, &charlien_bootstrap) /* language in service mode */
+GAMEC(1995, charlien, 0,        mitchell156, simpl156, charlien, ROT0,  "Mitchell", "Charlie Ninja" , &generic_ctrl) /* language in service mode */
 GAME( 1996, osman,    0,        mitchell156, simpl156, osman,    ROT0,  "Mitchell", "Osman (World)" )
 GAME( 1996, candance, osman,    mitchell156, simpl156, candance, ROT0,  "Mitchell", "Cannon Dancer (Japan)" )
 GAME( 1995, prtytime, 0,        prtytime,    simpl156, prtytime, ROT90, "Mitchell", "Party Time: Gonta the Diver II / Ganbare! Gonta!! 2 (World Release)") /* language in service mode */

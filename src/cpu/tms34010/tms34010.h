@@ -66,6 +66,8 @@ struct tms34010_config
 	void	(*from_shiftreg)(offs_t, data16_t *);/* shift register read */
 	void	(*display_addr_changed)(UINT32 offs, int rowbytes, int scanline);/* display address changed */
 	void	(*display_int_callback)(int scanline);/* display interrupt callback */
+	UINT32	pixclock;
+	int		pixels_per_clock;
 };
 
 

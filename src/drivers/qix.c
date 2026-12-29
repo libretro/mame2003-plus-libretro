@@ -196,7 +196,6 @@
 #include "machine/6821pia.h"
 #include "vidhrdw/generic.h"
 
-#include "bootstrap.h"
 #include "inptport.h"
 
 
@@ -718,6 +717,9 @@ ROM_START( qix )
 
 	ROM_REGION( 0x10000, REGION_CPU3, 0 )
 	ROM_LOAD( "u27", 0xf800, 0x0800, CRC(f3782bd0) SHA1(bfc6d29f9668e02857453e96c005c81568ae931d) )
+
+	ROM_REGION( 0x400, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "qix_default.nv", 0x0000, 0x400, CRC(c439652d) SHA1(345ce7ad0042a9db58185c84e25cb9ace41f18e8) )
 ROM_END
 
 
@@ -744,6 +746,9 @@ ROM_START( qixa )
 
 	ROM_REGION( 0x10000, REGION_CPU3, 0 )
 	ROM_LOAD( "u27",  0xf800, 0x0800, CRC(f3782bd0) SHA1(bfc6d29f9668e02857453e96c005c81568ae931d) )
+
+	ROM_REGION( 0x400, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "qix_default.nv", 0x0000, 0x400, CRC(c439652d) SHA1(345ce7ad0042a9db58185c84e25cb9ace41f18e8) )
 ROM_END
 
 
@@ -762,6 +767,9 @@ ROM_START( qixb )
 
 	ROM_REGION( 0x10000, REGION_CPU3, 0 )
 	ROM_LOAD( "u27",      0xf800, 0x0800, CRC(f3782bd0) SHA1(bfc6d29f9668e02857453e96c005c81568ae931d) )
+
+	ROM_REGION( 0x400, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "qix_default.nv", 0x0000, 0x400, CRC(c439652d) SHA1(345ce7ad0042a9db58185c84e25cb9ace41f18e8) )
 ROM_END
 
 
@@ -788,6 +796,9 @@ ROM_START( qix2 )
 
 	ROM_REGION( 0x10000, REGION_CPU3, 0 )
 	ROM_LOAD( "u27",     0xf800, 0x0800, CRC(f3782bd0) SHA1(bfc6d29f9668e02857453e96c005c81568ae931d) )
+
+	ROM_REGION( 0x400, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "qix_default.nv", 0x0000, 0x400, CRC(c439652d) SHA1(345ce7ad0042a9db58185c84e25cb9ace41f18e8) )
 ROM_END
 
 
@@ -968,6 +979,9 @@ ROM_START( zookeep )
 
 	ROM_REGION( 0x0800, REGION_CPU4, 0 )
 	ROM_LOAD( "za_coin.bin", 0x0000, 0x0800, CRC(364d3557) SHA1(049d0759750c576187053306e07984b1e5877df7) )
+
+	ROM_REGION( 0x400, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "zookeep_default.nv", 0x0000, 0x400, CRC(d1d46c13) SHA1(bda3d946439be5625734afe2ec3370b761ec6edc) )
 ROM_END
 
 
@@ -1000,6 +1014,9 @@ ROM_START( zookeep2 )
 
 	ROM_REGION( 0x0800, REGION_CPU4, 0 )
 	ROM_LOAD( "za_coin.bin", 0x0000, 0x0800, CRC(364d3557) SHA1(049d0759750c576187053306e07984b1e5877df7) )
+
+	ROM_REGION( 0x400, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "zookeep_default.nv", 0x0000, 0x400, CRC(d1d46c13) SHA1(bda3d946439be5625734afe2ec3370b761ec6edc) )
 ROM_END
 
 
@@ -1032,6 +1049,9 @@ ROM_START( zookeep3 )
 
 	ROM_REGION( 0x0800, REGION_CPU4, 0 )
 	ROM_LOAD( "za_coin.bin", 0x0000, 0x0800, CRC(364d3557) SHA1(049d0759750c576187053306e07984b1e5877df7) )
+
+	ROM_REGION( 0x400, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "zookeep_default.nv", 0x0000, 0x400, CRC(d1d46c13) SHA1(bda3d946439be5625734afe2ec3370b761ec6edc) )
 ROM_END
 
 
@@ -1129,19 +1149,19 @@ static DRIVER_INIT( slither )
  *
  *************************************/
 
-GAMEC(1981, qix,      0,        qix,     qix,      0,        ROT270, "Taito America Corporation", "Qix (set 1)", &generic_ctrl, &qix_bootstrap)
-GAMEC(1981, qixa,     qix,      qix,     qix,      0,        ROT270, "Taito America Corporation", "Qix (set 2)", &generic_ctrl, &qix_bootstrap)
-GAMEC(1981, qixb,     qix,      qix,     qix,      0,        ROT270, "Taito America Corporation", "Qix (set 3)", &generic_ctrl, &qix_bootstrap)
-GAMEC(1981, qix2,     qix,      qix,     qix,      0,        ROT270, "Taito America Corporation", "Qix II (Tournament)", &generic_ctrl, &qix_bootstrap)
+GAMEC(1981, qix,      0,        qix,     qix,      0,        ROT270, "Taito America Corporation", "Qix (set 1)", &generic_ctrl)
+GAMEC(1981, qixa,     qix,      qix,     qix,      0,        ROT270, "Taito America Corporation", "Qix (set 2)", &generic_ctrl)
+GAMEC(1981, qixb,     qix,      qix,     qix,      0,        ROT270, "Taito America Corporation", "Qix (set 3)", &generic_ctrl)
+GAMEC(1981, qix2,     qix,      qix,     qix,      0,        ROT270, "Taito America Corporation", "Qix II (Tournament)", &generic_ctrl)
 GAME( 1981, sdungeon, 0,        mcu,     sdungeon, 0,        ROT270, "Taito America Corporation", "Space Dungeon" )
 GAME( 1982, elecyoyo, 0,        elecyoyo,elecyoyo, 0,        ROT270, "Taito America Corporation", "The Electric Yo-Yo (set 1)" )
 GAME( 1982, elecyoy2, elecyoyo, elecyoyo,elecyoyo, 0,        ROT270, "Taito America Corporation", "The Electric Yo-Yo (set 2)" )
 GAME( 1982, kram,     0,        mcu,     kram,     kram,     ROT0,   "Taito America Corporation", "Kram (set 1)" )
 GAME( 1982, kram2,    kram,     mcu,     kram,     kram,     ROT0,   "Taito America Corporation", "Kram (set 2)" )
 GAMEX(1982, kram3,    kram,     qix,     kram,     kram,     ROT0,   "Taito America Corporation", "Kram (encrypted)", GAME_UNEMULATED_PROTECTION )
-GAMEC(1982, zookeep,  0,        zookeep, zookeep,  zookeep,  ROT0,   "Taito America Corporation", "Zoo Keeper (set 1)", &generic_ctrl, &zookeep_bootstrap )
-GAMEC(1982, zookeep2, zookeep,  zookeep, zookeep,  zookeep,  ROT0,   "Taito America Corporation", "Zoo Keeper (set 2)", &generic_ctrl, &zookeep_bootstrap )
-GAMEC(1982, zookeep3, zookeep,  zookeep, zookeep,  zookeep,  ROT0,   "Taito America Corporation", "Zoo Keeper (set 3)", &generic_ctrl, &zookeep_bootstrap )
+GAMEC(1982, zookeep,  0,        zookeep, zookeep,  zookeep,  ROT0,   "Taito America Corporation", "Zoo Keeper (set 1)", &generic_ctrl )
+GAMEC(1982, zookeep2, zookeep,  zookeep, zookeep,  zookeep,  ROT0,   "Taito America Corporation", "Zoo Keeper (set 2)", &generic_ctrl )
+GAMEC(1982, zookeep3, zookeep,  zookeep, zookeep,  zookeep,  ROT0,   "Taito America Corporation", "Zoo Keeper (set 3)", &generic_ctrl )
 GAME( 1982, slither,  0,        slither, slither,  slither,  ROT270, "Century II",                "Slither (set 1)" )
 GAME( 1982, slithera, slither,  slither, slither,  slither,  ROT270, "Century II",                "Slither (set 2)" )
 GAME( 1984, complexx, 0,        qix,     complexx, 0,        ROT270, "Taito America Corporation", "Complex X" )

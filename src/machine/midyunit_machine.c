@@ -994,6 +994,40 @@ DRIVER_INIT( mkprot9 )
 	INSTALL_SPEEDUP_3(0x0104ef90, 0xffcdb3f0, 0x104b6b0, 0x104b6f0, 0x104b710);
 }
 
+static READ16_HANDLER( mkturbo_prot_r )
+{
+	return mame_rand();
+}
+
+DRIVER_INIT( mkyturbo )
+{
+	init_mk_common();
+	INSTALL_SPEEDUP_3(0x0104f000, 0xffcddc00, 0x104b6b0, 0x104b6f0, 0x104b710);
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0xfffff400, 0xfffff40f, 0, 0, mkturbo_prot_r);
+}
+
+DRIVER_INIT( mkrep )
+{
+	data16_t *rom = (data16_t *)memory_region(REGION_USER1);
+
+	rom[0x94234 / 2] = 0x05a0;
+	rom[0x94236 / 2] = 0xe660;
+	rom[0x94238 / 2] = 0x0104;
+
+	rom[0x9637c / 2] = 0x0d3f;
+	rom[0x9637e / 2] = 0xf343;
+	rom[0x96380 / 2] = 0x4c00;
+
+	rom[0x9c476 / 2] = 0xb5a0;
+	rom[0x9c478 / 2] = 0x0030;
+	rom[0x9c47a / 2] = 0x1420;
+	rom[0x9c47c / 2] = 0xb00d;
+	rom[0x9c47e / 2] = 0x0030;
+
+	init_mk_common();
+	INSTALL_SPEEDUP_3(0x0104f000, 0xffcddc00, 0x104b6b0, 0x104b6f0, 0x104b710);
+}
+
 DRIVER_INIT( mkla1 )
 {
 	init_mk_common();

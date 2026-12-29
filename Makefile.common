@@ -32,7 +32,6 @@ SOURCES_C := \
 
 SOURCES_C += \
 	$(CORE_DIR)/artwork.c \
-	$(CORE_DIR)/bootstrap.c \
 	$(CORE_DIR)/cheat.c \
 	$(CORE_DIR)/common.c \
 	$(CORE_DIR)/config.c \

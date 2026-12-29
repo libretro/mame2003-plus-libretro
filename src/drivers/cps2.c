@@ -95,7 +95,6 @@
 #include "driver.h"
 #include "machine/eeprom.h"
 #include "cpu/m68000/m68000.h"
-#include "bootstrap.h"
 #include "inptport.h"
 #include "state.h"
 
@@ -3300,6 +3299,9 @@ ROM_START( ddsom )
 
 	ROM_REGION( 0x20, REGION_USER5, 0 )
 	ROM_LOAD( "ddsom.key",    0x000000, 0x000014, CRC(541e425d) SHA1(9239f9ad7c2ed0d7d062da2db92b07104b5bb9a7) )
+
+	ROM_REGION( 0x80, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "ddsom_default.nv", 0x0000, 0x80, CRC(ed786f6a) SHA1(fa19847ccc08f1e94c4a2e69c31d1e461063db30) )
 ROM_END
 
 ROM_START( ddsomr1 )
@@ -3334,6 +3336,9 @@ ROM_START( ddsomr1 )
 
 	ROM_REGION( 0x20, REGION_USER5, 0 )
 	ROM_LOAD( "ddsom.key",    0x000000, 0x000014, CRC(541e425d) SHA1(9239f9ad7c2ed0d7d062da2db92b07104b5bb9a7) )
+
+	ROM_REGION( 0x80, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "ddsom_default.nv", 0x0000, 0x80, CRC(ed786f6a) SHA1(fa19847ccc08f1e94c4a2e69c31d1e461063db30) )
 ROM_END
 
 ROM_START( ddsomr2 )
@@ -3368,6 +3373,9 @@ ROM_START( ddsomr2 )
 
 	ROM_REGION( 0x20, REGION_USER5, 0 )
 	ROM_LOAD( "ddsom.key",    0x000000, 0x000014, CRC(541e425d) SHA1(9239f9ad7c2ed0d7d062da2db92b07104b5bb9a7) )
+
+	ROM_REGION( 0x80, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "ddsom_default.nv", 0x0000, 0x80, CRC(ed786f6a) SHA1(fa19847ccc08f1e94c4a2e69c31d1e461063db30) )
 ROM_END
 
 ROM_START( ddsomr3 )
@@ -3402,6 +3410,9 @@ ROM_START( ddsomr3 )
 
 	ROM_REGION( 0x20, REGION_USER5, 0 )
 	ROM_LOAD( "ddsom.key",    0x000000, 0x000014, CRC(541e425d) SHA1(9239f9ad7c2ed0d7d062da2db92b07104b5bb9a7) )
+
+	ROM_REGION( 0x80, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "ddsom_default.nv", 0x0000, 0x80, CRC(ed786f6a) SHA1(fa19847ccc08f1e94c4a2e69c31d1e461063db30) )
 ROM_END
 
 ROM_START( ddsomu )
@@ -3436,6 +3447,9 @@ ROM_START( ddsomu )
 
 	ROM_REGION( 0x20, REGION_USER5, 0 )
 	ROM_LOAD( "ddsomu.key",   0x000000, 0x000014, CRC(09ae0f7c) SHA1(c8c4e8298c8a6c37b91f9ae95474a15dfad3e986) )
+
+	ROM_REGION( 0x80, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "ddsomu_default.nv", 0x0000, 0x80, CRC(5a56f928) SHA1(481e92ad15747539accb5358574f7fbad823d5e2) )
 ROM_END
 
 ROM_START( ddsomur1 )
@@ -3470,6 +3484,9 @@ ROM_START( ddsomur1 )
 
 	ROM_REGION( 0x20, REGION_USER5, 0 )
 	ROM_LOAD( "ddsomu.key",   0x000000, 0x000014, CRC(09ae0f7c) SHA1(c8c4e8298c8a6c37b91f9ae95474a15dfad3e986) )
+
+	ROM_REGION( 0x80, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "ddsomu_default.nv", 0x0000, 0x80, CRC(5a56f928) SHA1(481e92ad15747539accb5358574f7fbad823d5e2) )
 ROM_END
 
 ROM_START( ddsomj )
@@ -3504,6 +3521,9 @@ ROM_START( ddsomj )
 
 	ROM_REGION( 0x20, REGION_USER5, 0 )
 	ROM_LOAD( "ddsomj.key",   0x000000, 0x000014, CRC(d8dadb22) SHA1(e07b50ae464c35439333dd983e2acac48a1ce529) )
+
+	ROM_REGION( 0x80, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "ddsomj_default.nv", 0x0000, 0x80, CRC(91d56886) SHA1(bdfbe9c22144b32541c7d1a4e7dc106457646c48) )
 ROM_END
 
 ROM_START( ddsomjr1 )
@@ -3538,6 +3558,9 @@ ROM_START( ddsomjr1 )
 
 	ROM_REGION( 0x20, REGION_USER5, 0 )
 	ROM_LOAD( "ddsomj.key",   0x000000, 0x000014, CRC(d8dadb22) SHA1(e07b50ae464c35439333dd983e2acac48a1ce529) )
+
+	ROM_REGION( 0x80, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "ddsomj_default.nv", 0x0000, 0x80, CRC(91d56886) SHA1(bdfbe9c22144b32541c7d1a4e7dc106457646c48) )
 ROM_END
 
 ROM_START( ddsomjr2 )
@@ -3572,6 +3595,9 @@ ROM_START( ddsomjr2 )
 
 	ROM_REGION( 0x20, REGION_USER5, 0 )
 	ROM_LOAD( "ddsomj.key",   0x000000, 0x000014, CRC(d8dadb22) SHA1(e07b50ae464c35439333dd983e2acac48a1ce529) )
+
+	ROM_REGION( 0x80, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "ddsomj_default.nv", 0x0000, 0x80, CRC(91d56886) SHA1(bdfbe9c22144b32541c7d1a4e7dc106457646c48) )
 ROM_END
 
 ROM_START( ddsoma )
@@ -3606,6 +3632,9 @@ ROM_START( ddsoma )
 
 	ROM_REGION( 0x20, REGION_USER5, 0 )
 	ROM_LOAD( "ddsoma.key",   0x000000, 0x000014, CRC(8c3cc560) SHA1(ad19e78b938a67c9f5ed0dcd5c68b383e6ce0575) )
+
+	ROM_REGION( 0x80, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "ddsoma_default.nv", 0x0000, 0x80, CRC(0dcd9a38) SHA1(c5fa260e6dcb6479976dc3617b019224c81da8a5) )
 ROM_END
 
 
@@ -3641,6 +3670,9 @@ ROM_START( ddsomar1 )
 
 	ROM_REGION( 0x20, REGION_USER5, 0 )
 	ROM_LOAD( "ddsoma.key",   0x000000, 0x000014, CRC(8c3cc560) SHA1(ad19e78b938a67c9f5ed0dcd5c68b383e6ce0575) )
+
+	ROM_REGION( 0x80, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "ddsoma_default.nv", 0x0000, 0x80, CRC(0dcd9a38) SHA1(c5fa260e6dcb6479976dc3617b019224c81da8a5) )
 ROM_END
 
 ROM_START( ddsomb )
@@ -12508,17 +12540,17 @@ GAME( 1996, 19xxjr1,    19xx,     cps2,     cps2_2p2b,  my_cps2,     ROT270, "Ca
 GAME( 1996, 19xxjr2,    19xx,     cps2,     cps2_2p2b,  my_cps2,     ROT270, "Capcom", "19XX: The War Against Destiny (Japan 951207)")
 GAME( 1996, 19xxh,      19xx,     cps2,     cps2_2p2b,  my_cps2,     ROT270, "Capcom", "19XX: The War Against Destiny (Hispanic 951218)")
 GAME( 1996, 19xxb,      19xx,     cps2,     cps2_2p2b,  my_cps2,     ROT270, "Capcom", "19XX: The War Against Destiny (Brazil 951218)")
-GAMEC(1996, ddsom,      0,        cps2,     cps2_4p4b,  my_cps2,     ROT0,   "Capcom", "Dungeons & Dragons: Shadow over Mystara (Euro 960619)", &ddsom_ctrl, &ddsom_bootstrap)
-GAMEC(1996, ddsomr1,    ddsom,    cps2,     cps2_4p4b,  my_cps2,     ROT0,   "Capcom", "Dungeons & Dragons: Shadow over Mystara (Euro 960223)", &ddsom_ctrl, &ddsom_bootstrap)
-GAMEC(1996, ddsomr2,    ddsom,    cps2,     cps2_4p4b,  my_cps2,     ROT0,   "Capcom", "Dungeons & Dragons: Shadow over Mystara (Euro 960209)", &ddsom_ctrl, &ddsom_bootstrap)
-GAMEC(1996, ddsomr3,    ddsom,    cps2,     cps2_4p4b,  my_cps2,     ROT0,   "Capcom", "Dungeons & Dragons: Shadow over Mystara (Euro 960208)", &ddsom_ctrl, &ddsom_bootstrap)
-GAMEC(1996, ddsomu,     ddsom,    cps2,     cps2_4p4b,  my_cps2,     ROT0,   "Capcom", "Dungeons & Dragons: Shadow over Mystara (USA 960619)", &ddsom_ctrl, &ddsomu_bootstrap)
-GAMEC(1996, ddsomur1,   ddsom,    cps2,     cps2_4p4b,  my_cps2,     ROT0,   "Capcom", "Dungeons & Dragons: Shadow over Mystara (USA 960209)", &ddsom_ctrl, &ddsomu_bootstrap)
-GAMEC(1996, ddsomj,     ddsom,    cps2,     cps2_4p4b,  my_cps2,     ROT0,   "Capcom", "Dungeons & Dragons: Shadow over Mystara (Japan 960619)", &ddsom_ctrl, &ddsomj_bootstrap)
-GAMEC(1996, ddsomjr1,   ddsom,    cps2,     cps2_4p4b,  my_cps2,     ROT0,   "Capcom", "Dungeons & Dragons: Shadow over Mystara (Japan 960206)", &ddsom_ctrl, &ddsomj_bootstrap)
-GAMEC(1996, ddsomjr2,   ddsom,    cps2,     cps2_4p4b,  my_cps2,     ROT0,   "Capcom", "Dungeons & Dragons: Shadow over Mystara (Japan 960223)", &ddsom_ctrl, &ddsomj_bootstrap)
-GAMEC(1996, ddsoma,     ddsom,    cps2,     cps2_4p4b,  my_cps2,     ROT0,   "Capcom", "Dungeons & Dragons: Shadow over Mystara (Asia 960619)", &ddsom_ctrl, &ddsoma_bootstrap)
-GAMEC(1996, ddsomar1,   ddsom,    cps2,     cps2_4p4b,  my_cps2,     ROT0,   "Capcom", "Dungeons & Dragons: Shadow over Mystara (Asia 960208)", &ddsom_ctrl, &ddsoma_bootstrap)
+GAMEC(1996, ddsom,      0,        cps2,     cps2_4p4b,  my_cps2,     ROT0,   "Capcom", "Dungeons & Dragons: Shadow over Mystara (Euro 960619)", &ddsom_ctrl)
+GAMEC(1996, ddsomr1,    ddsom,    cps2,     cps2_4p4b,  my_cps2,     ROT0,   "Capcom", "Dungeons & Dragons: Shadow over Mystara (Euro 960223)", &ddsom_ctrl)
+GAMEC(1996, ddsomr2,    ddsom,    cps2,     cps2_4p4b,  my_cps2,     ROT0,   "Capcom", "Dungeons & Dragons: Shadow over Mystara (Euro 960209)", &ddsom_ctrl)
+GAMEC(1996, ddsomr3,    ddsom,    cps2,     cps2_4p4b,  my_cps2,     ROT0,   "Capcom", "Dungeons & Dragons: Shadow over Mystara (Euro 960208)", &ddsom_ctrl)
+GAMEC(1996, ddsomu,     ddsom,    cps2,     cps2_4p4b,  my_cps2,     ROT0,   "Capcom", "Dungeons & Dragons: Shadow over Mystara (USA 960619)", &ddsom_ctrl)
+GAMEC(1996, ddsomur1,   ddsom,    cps2,     cps2_4p4b,  my_cps2,     ROT0,   "Capcom", "Dungeons & Dragons: Shadow over Mystara (USA 960209)", &ddsom_ctrl)
+GAMEC(1996, ddsomj,     ddsom,    cps2,     cps2_4p4b,  my_cps2,     ROT0,   "Capcom", "Dungeons & Dragons: Shadow over Mystara (Japan 960619)", &ddsom_ctrl)
+GAMEC(1996, ddsomjr1,   ddsom,    cps2,     cps2_4p4b,  my_cps2,     ROT0,   "Capcom", "Dungeons & Dragons: Shadow over Mystara (Japan 960206)", &ddsom_ctrl)
+GAMEC(1996, ddsomjr2,   ddsom,    cps2,     cps2_4p4b,  my_cps2,     ROT0,   "Capcom", "Dungeons & Dragons: Shadow over Mystara (Japan 960223)", &ddsom_ctrl)
+GAMEC(1996, ddsoma,     ddsom,    cps2,     cps2_4p4b,  my_cps2,     ROT0,   "Capcom", "Dungeons & Dragons: Shadow over Mystara (Asia 960619)", &ddsom_ctrl)
+GAMEC(1996, ddsomar1,   ddsom,    cps2,     cps2_4p4b,  my_cps2,     ROT0,   "Capcom", "Dungeons & Dragons: Shadow over Mystara (Asia 960208)", &ddsom_ctrl)
 GAME( 1996, ddsomh,     ddsom,    cps2,     cps2_4p4b,  my_cps2,     ROT0,   "Capcom", "Dungeons & Dragons: Shadow over Mystara (Hispanic 960223)") /* 2 players only */
 GAME( 1996, ddsomb,     ddsom,    cps2,     cps2_4p4b,  my_cps2,     ROT0,   "Capcom", "Dungeons & Dragons: Shadow over Mystara (Brazil 960223)") /* 2 players only */
 GAME( 1996, sfa2,       0,        cps2,     cps2_2p6b,  my_cps2,     ROT0,   "Capcom", "Street Fighter Alpha 2 (Euro 960229)")
@@ -12622,10 +12654,10 @@ GAME( 1998, sfz3a,      sfa3,     cps2,     cps2_2p6b,  my_cps2,     ROT0,   "Ca
 GAME( 1998, sfz3ar1,    sfa3,     cps2,     cps2_2p6b,  my_cps2,     ROT0,   "Capcom", "Street Fighter Zero 3 (Asia 980701)")
 GAME( 2026, sfz3mix,    sfa3,     cps2turbo, sfz3mix,   cps2turbo,   ROT0,   "hack",   "Street Fighter Zero 3 Mix v0.32 (CPS2Turbo)")
 GAME( 1999, jyangoku,   0,        cps2,     cps2_1p2b,  my_cps2,     ROT0,   "Capcom", "Jyangokushi: Haoh no Saihai (Japan 990527)")
-GAMEC( 2004, hsf2,       0,        cps2,     cps2_2p6b,  my_cps2,     ROT0,   "Capcom", "Hyper Street Fighter II: The Anniversary Edition (USA 040202)", &sf2_ctrl, NULL )
-GAMEC( 2004, hsf2a,      hsf2,     cps2,     cps2_2p6b,  my_cps2,     ROT0,   "Capcom", "Hyper Street Fighter II: The Anniversary Edition (Asia 040202)", &sf2_ctrl, NULL )
-GAMEC( 2004, hsf2j,      hsf2,     cps2,     cps2_2p6b,  my_cps2,     ROT0,   "Capcom", "Hyper Street Fighter II: The Anniversary Edition (Japan 040202)", &sf2_ctrl, NULL )
-GAMEC( 2004, hsf2j1,     hsf2,     cps2,     cps2_2p6b,  my_cps2,     ROT0,   "Capcom", "Hyper Street Fighter II: The Anniversary Edition (Japan 031222)", &sf2_ctrl, NULL )
+GAMEC( 2004, hsf2,       0,        cps2,     cps2_2p6b,  my_cps2,     ROT0,   "Capcom", "Hyper Street Fighter II: The Anniversary Edition (USA 040202)", &sf2_ctrl )
+GAMEC( 2004, hsf2a,      hsf2,     cps2,     cps2_2p6b,  my_cps2,     ROT0,   "Capcom", "Hyper Street Fighter II: The Anniversary Edition (Asia 040202)", &sf2_ctrl )
+GAMEC( 2004, hsf2j,      hsf2,     cps2,     cps2_2p6b,  my_cps2,     ROT0,   "Capcom", "Hyper Street Fighter II: The Anniversary Edition (Japan 040202)", &sf2_ctrl )
+GAMEC( 2004, hsf2j1,     hsf2,     cps2,     cps2_2p6b,  my_cps2,     ROT0,   "Capcom", "Hyper Street Fighter II: The Anniversary Edition (Japan 031222)", &sf2_ctrl )
 
  /* Games released on CPS-2 hardware by Takumi */
 

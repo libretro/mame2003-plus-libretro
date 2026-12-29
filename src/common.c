@@ -7,7 +7,6 @@
 #include "png.h"
 #include "harddisk.h"
 #include "artwork.h"
-#include "bootstrap.h"
 #include <stdarg.h>
 #include <ctype.h>
 #include "libretro_inline_begin.h"
@@ -1267,10 +1266,18 @@ static void fill_random(UINT8 *base, UINT32 length)
 	for missing files
 -------------------------------------------------*/
 
+static int nvram_missing;
+
 static void handle_missing_file(struct rom_load_data *romdata, const struct RomModule *romp)
 {
 	/* optional files are okay */
-	if (ROM_ISOPTIONAL(romp))
+	if (ROM_ISOPTIONAL(romp) && romdata->regionbase == memory_region(REGION_NVRAM))
+	{
+		log_cb(RETRO_LOG_INFO, LOGPRE "OPTIONAL %-12s NOT FOUND, no default NVRAM\n", ROM_GETNAME(romp));
+		nvram_missing = 1;
+	}
+
+	else if (ROM_ISOPTIONAL(romp))
 	{
 		log_cb(RETRO_LOG_ERROR, LOGPRE  "OPTIONAL %-12s NOT FOUND\n", ROM_GETNAME(romp));
 		romdata->warnings++;
@@ -2022,6 +2029,7 @@ int rom_load(const struct RomModule *romp)
 	/* reset the romdata struct */
 	memset(&romdata, 0, sizeof(romdata));
 	romdata.romstotal = count_roms(romp);
+	nvram_missing = 0;
 
 	/* reset the disk list */
 	memset(disk_handle, 0, sizeof(disk_handle));
@@ -2078,6 +2086,11 @@ int rom_load(const struct RomModule *romp)
 		{
 			if (!process_rom_entries(&romdata, region + 1))
 				return 1;
+			if (regiontype == REGION_NVRAM && nvram_missing)
+			{
+				free_memory_region(REGION_NVRAM);
+				continue;
+			}
 		}
 		else if (ROMREGION_ISDISKDATA(region))
 		{

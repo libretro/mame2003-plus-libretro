@@ -480,7 +480,6 @@
 #include "vidhrdw/generic.h"
 #include "williams.h"
 
-#include "bootstrap.h"
 #include "inptport.h"
 
 /**** configuration macros ****/
@@ -1464,6 +1463,9 @@ ROM_START( defender )
 	ROM_REGION( 0x10000, REGION_CPU2, 0 )
 	ROM_LOAD( "defend.snd",   0xf800, 0x0800, CRC(fefd5b48) SHA1(ceb0d18483f0691978c604db94417e6941ad7ff2) )
 	
+
+	ROM_REGION( 0x100, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "defender_default.nv", 0x0000, 0x100, CRC(ee4573e2) SHA1(3fab31db38a357eca1b93a6f508641b31bf27c25) )
 ROM_END
 
 
@@ -1485,6 +1487,9 @@ ROM_START( defendg )
 
 	ROM_REGION( 0x10000, REGION_CPU2, 0 )
 	ROM_LOAD( "defend.snd",   0xf800, 0x0800, CRC(fefd5b48) SHA1(ceb0d18483f0691978c604db94417e6941ad7ff2) )
+
+	ROM_REGION( 0x100, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "defendg_default.nv", 0x0000, 0x100, CRC(441f7efa) SHA1(8d737a511f23d45152c2a6df940fd0c68414a84b) )
 ROM_END
 
 
@@ -1505,6 +1510,9 @@ ROM_START( defendw )
 
 	ROM_REGION( 0x10000, REGION_CPU2, 0 )
 	ROM_LOAD( "defend.snd",   0xf800, 0x0800, CRC(fefd5b48) SHA1(ceb0d18483f0691978c604db94417e6941ad7ff2) )
+
+	ROM_REGION( 0x100, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "defendg_default.nv", 0x0000, 0x100, CRC(441f7efa) SHA1(8d737a511f23d45152c2a6df940fd0c68414a84b) )
 ROM_END
 
 
@@ -1541,6 +1549,9 @@ ROM_START( defcmnd )
 
 	ROM_REGION( 0x10000, REGION_CPU2, 0 )
 	ROM_LOAD( "defcmnda.snd", 0xf800, 0x0800, CRC(f122d9c9) SHA1(70092fc354a2efbe7365be922fa36309b50d5c6f) )
+
+	ROM_REGION( 0x100, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "defcmnd_default.nv", 0x0000, 0x100, CRC(87992196) SHA1(049c612d466948721a6a713950357ccb24f82f1f) )
 ROM_END
 
 
@@ -1560,6 +1571,9 @@ ROM_START( defence )
 
 	ROM_REGION( 0x10000, REGION_CPU2, 0 )
 	ROM_LOAD( "defcmnda.snd", 0xf800, 0x0800, CRC(f122d9c9) SHA1(70092fc354a2efbe7365be922fa36309b50d5c6f) )
+
+	ROM_REGION( 0x100, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "defence_default.nv", 0x0000, 0x100, CRC(d0d8c501) SHA1(ac40dff5df81b4cd9a2fc2b3413fbdbceeb44b3b) )
 ROM_END
 
 
@@ -1693,6 +1707,9 @@ ROM_START( joust )
 
 	ROM_REGION( 0x10000, REGION_CPU2, 0 )
 	ROM_LOAD( "joust.snd",    0xf000, 0x1000, CRC(f1835bdd) SHA1(af7c066d2949d36b87ea8c425ca7d12f82b5c653) )
+
+	ROM_REGION( 0x400, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "joust_default.nv", 0x0000, 0x400, CRC(dd57e455) SHA1(7cafe947fbb3ecee4dd60274fcf597bb5c12fd23) )
 ROM_END
 
 
@@ -1713,6 +1730,9 @@ ROM_START( joustwr )
 
 	ROM_REGION( 0x10000, REGION_CPU2, 0 )
 	ROM_LOAD( "joust.snd",    0xf000, 0x1000, CRC(f1835bdd) SHA1(af7c066d2949d36b87ea8c425ca7d12f82b5c653) )
+
+	ROM_REGION( 0x400, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "joust_default.nv", 0x0000, 0x400, CRC(dd57e455) SHA1(7cafe947fbb3ecee4dd60274fcf597bb5c12fd23) )
 ROM_END
 
 
@@ -1733,6 +1753,9 @@ ROM_START( joustr )
 
 	ROM_REGION( 0x10000, REGION_CPU2, 0 )
 	ROM_LOAD( "joust.snd",    0xf000, 0x1000, CRC(f1835bdd) SHA1(af7c066d2949d36b87ea8c425ca7d12f82b5c653) )
+
+	ROM_REGION( 0x400, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "joust_default.nv", 0x0000, 0x400, CRC(dd57e455) SHA1(7cafe947fbb3ecee4dd60274fcf597bb5c12fd23) )
 ROM_END
 
 
@@ -1753,6 +1776,9 @@ ROM_START( robotron )
 
 	ROM_REGION( 0x10000, REGION_CPU2, 0 )
 	ROM_LOAD( "robotron.snd", 0xf000, 0x1000, CRC(c56c1d28) SHA1(15afefef11bfc3ab78f61ab046701db78d160ec3) )
+
+	ROM_REGION( 0x400, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "robotron_default.nv", 0x0000, 0x400, CRC(074fdabb) SHA1(33d4ba5bb1c36c4cc263acb30f14d08e7a22c47c) )
 ROM_END
 
 
@@ -1773,6 +1799,9 @@ ROM_START( robotryo )
 
 	ROM_REGION( 0x10000, REGION_CPU2, 0 )
 	ROM_LOAD( "robotron.snd", 0xf000, 0x1000, CRC(c56c1d28) SHA1(15afefef11bfc3ab78f61ab046701db78d160ec3) )
+
+	ROM_REGION( 0x400, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "robotryo_default.nv", 0x0000, 0x400, CRC(07837beb) SHA1(e84f01dadf6593da03a49a6326db9cb57877e578) )
 ROM_END
 
 
@@ -1940,6 +1969,9 @@ ROM_START( sinistar )
 	ROM_LOAD( "speech.ic6",   0xd000, 0x1000, CRC(ff8d2645) SHA1(16fa2a602acbbc182dd96bab113ab18356f3daf0) )
 	ROM_LOAD( "speech.ic4",   0xe000, 0x1000, CRC(4b56a626) SHA1(44430cd5c110ec751b0bfb8ae99b26d443350db1) )
 	ROM_LOAD( "sinistar.snd", 0xf000, 0x1000, CRC(b82f4ddb) SHA1(c70c7dd6e88897920d7709a260f27810f66aade1) )
+
+	ROM_REGION( 0x400, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "sinistar_default.nv", 0x0000, 0x400, CRC(c9b5572a) SHA1(ab8f03d6f580d9f7984c5c482852b3ffa6f82c38) )
 ROM_END
 
 
@@ -1963,6 +1995,9 @@ ROM_START( sinista1 )
 	ROM_LOAD( "speech.ic6",   0xd000, 0x1000, CRC(ff8d2645) SHA1(16fa2a602acbbc182dd96bab113ab18356f3daf0) )
 	ROM_LOAD( "speech.ic4",   0xe000, 0x1000, CRC(4b56a626) SHA1(44430cd5c110ec751b0bfb8ae99b26d443350db1) )
 	ROM_LOAD( "sinistar.snd", 0xf000, 0x1000, CRC(b82f4ddb) SHA1(c70c7dd6e88897920d7709a260f27810f66aade1) )
+
+	ROM_REGION( 0x400, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "sinista1_default.nv", 0x0000, 0x400, CRC(0c909bce) SHA1(a078564e10b5e65d885f6ad1eb8a673bedd16344) )
 ROM_END
 
 
@@ -1986,6 +2021,9 @@ ROM_START( sinista2 )
 	ROM_LOAD( "speech.ic6",   0xd000, 0x1000, CRC(ff8d2645) SHA1(16fa2a602acbbc182dd96bab113ab18356f3daf0) )
 	ROM_LOAD( "speech.ic4",   0xe000, 0x1000, CRC(4b56a626) SHA1(44430cd5c110ec751b0bfb8ae99b26d443350db1) )
 	ROM_LOAD( "sinistar.snd", 0xf000, 0x1000, CRC(b82f4ddb) SHA1(c70c7dd6e88897920d7709a260f27810f66aade1) )
+
+	ROM_REGION( 0x400, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "sinista2_default.nv", 0x0000, 0x400, CRC(fae7e0e0) SHA1(0293a9a3470891120cda5cc8dcf201f568c16029) )
 ROM_END
 
 
@@ -2231,6 +2269,9 @@ ROM_START( joust2 )
 	ROM_LOAD( "ic57_r1.vid", 0x00000, 0x4000, CRC(572c6b01) SHA1(651df3223c1dc42543f57a7204ae492eb15a4999) )	/* IC57 ROM20 */
 	ROM_LOAD( "ic58_r1.vid", 0x04000, 0x4000, CRC(aa94bf05) SHA1(3412dd181e2c12dc2dd1caabfe7e737005b0ccd7) )	/* IC58 ROM21 */
 	ROM_LOAD( "ic41_r1.vid", 0x08000, 0x4000, CRC(c41e3daa) SHA1(fafe76bebd6eaf2cd124c1030e3a58eb5a6cddc6) )	/* IC41 ROM22 */
+
+	ROM_REGION( 0x400, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "joust2_default.nv", 0x0000, 0x400, CRC(55605afa) SHA1(f0b89f83f02308d66018e8a0c44453cca1424d28) )
 ROM_END
 
 
@@ -2610,12 +2651,12 @@ static DRIVER_INIT( joust2 )
  *
  *************************************/
 
-GAMEC( 1980, defender, 0,        defender, defender, defender, ROT0,   "Williams", "Defender (Red label)",   &generic_ctrl, &defender_bootstrap )
-GAMEC( 1980, defendg,  defender, defender, defender, defender, ROT0,   "Williams", "Defender (Green label)", &generic_ctrl, &defendg_bootstrap )
-GAMEC( 1980, defendw,  defender, defender, defender, defender, ROT0,   "Williams", "Defender (White label)", &generic_ctrl, &defendg_bootstrap )
+GAMEC( 1980, defender, 0,        defender, defender, defender, ROT0,   "Williams", "Defender (Red label)",   &generic_ctrl )
+GAMEC( 1980, defendg,  defender, defender, defender, defender, ROT0,   "Williams", "Defender (Green label)", &generic_ctrl )
+GAMEC( 1980, defendw,  defender, defender, defender, defender, ROT0,   "Williams", "Defender (White label)", &generic_ctrl )
 GAMEX( 1980, defndjeu, defender, defender, defender, defndjeu, ROT0,   "Jeutel", "Defender [Q] (bootleg)",   GAME_NOT_WORKING )
-GAMEC( 1980, defcmnd,  defender, defender, defender, defender, ROT0,   "bootleg", "Defense Command (set 1)", &generic_ctrl, &defcmnd_bootstrap )
-GAMEC( 1981, defence,  defender, defender, defender, defender, ROT0,   "Outer Limits", "Defence Command",    &generic_ctrl, &defence_bootstrap   )
+GAMEC( 1980, defcmnd,  defender, defender, defender, defender, ROT0,   "bootleg", "Defense Command (set 1)", &generic_ctrl )
+GAMEC( 1981, defence,  defender, defender, defender, defender, ROT0,   "Outer Limits", "Defence Command",    &generic_ctrl   )
 
 GAME(  1980, mayday,   0,        defender, defender, mayday,   ROT0,   "<unknown>", "Mayday (set 1)" )
 GAME(  1980, maydaya,  mayday,   defender, defender, mayday,   ROT0,   "<unknown>", "Mayday (set 2)" )
@@ -2626,12 +2667,12 @@ GAME(  1981, colony7a, colony7,  defender, colony7,  colony7,  ROT270, "Taito", 
 
 GAME(  1981, stargate, 0,        williams, stargate, stargate, ROT0,   "Williams", "Stargate" )
 
-GAMEC( 1982, robotron, 0,        williams, robotron, robotron, ROT0,   "Williams", "Robotron (Solid Blue label)",    &robotron_ctrl, &robotron_bootstrap )
-GAMEC( 1982, robotryo, robotron, williams, robotron, robotron, ROT0,   "Williams", "Robotron (Yellow-Orange label)", &robotron_ctrl, &robotryo_bootstrap )
+GAMEC( 1982, robotron, 0,        williams, robotron, robotron, ROT0,   "Williams", "Robotron (Solid Blue label)",    &robotron_ctrl )
+GAMEC( 1982, robotryo, robotron, williams, robotron, robotron, ROT0,   "Williams", "Robotron (Yellow-Orange label)", &robotron_ctrl )
 
-GAMEC( 1982, joust,    0,        williams, joust,    joust,    ROT0,   "Williams", "Joust (White-Green label)", &joust_ctrl, &joust_bootstrap )
-GAMEC( 1982, joustr,   joust,    williams, joust,    joust,    ROT0,   "Williams", "Joust (Solid Red label)",   &joust_ctrl, &joust_bootstrap )
-GAMEC( 1982, joustwr,  joust,    williams, joust,    joust,    ROT0,   "Williams", "Joust (White-Red label)",   &joust_ctrl, &joust_bootstrap )
+GAMEC( 1982, joust,    0,        williams, joust,    joust,    ROT0,   "Williams", "Joust (White-Green label)", &joust_ctrl )
+GAMEC( 1982, joustr,   joust,    williams, joust,    joust,    ROT0,   "Williams", "Joust (Solid Red label)",   &joust_ctrl )
+GAMEC( 1982, joustwr,  joust,    williams, joust,    joust,    ROT0,   "Williams", "Joust (White-Red label)",   &joust_ctrl )
 
 GAME(  1982, bubbles,  0,        williams, bubbles,  bubbles,  ROT0,   "Williams", "Bubbles" )
 GAME(  1982, bubblesr, bubbles,  williams, bubbles,  bubbles,  ROT0,   "Williams", "Bubbles (Solid Red label)" )
@@ -2639,9 +2680,9 @@ GAME(  1982, bubblesp, bubbles,  williams, bubbles,  bubbles,  ROT0,   "Williams
 
 GAME(  1982, splat,    0,        williams, splat,    splat,    ROT0,   "Williams", "Splat!" )
 
-GAMEC( 1982, sinistar, 0,        sinistar, sinistar, sinistar, ROT270, "Williams", "Sinistar (revision 3)",         &generic_ctrl, &sinistar_bootstrap)
-GAMEC( 1982, sinista1, sinistar, sinistar, sinistar, sinistar, ROT270, "Williams", "Sinistar (prototype version)",  &generic_ctrl, &sinista1_bootstrap )
-GAMEC( 1982, sinista2, sinistar, sinistar, sinistar, sinistar, ROT270, "Williams", "Sinistar (revision 2)",         &generic_ctrl, &sinista2_bootstrap )
+GAMEC( 1982, sinistar, 0,        sinistar, sinistar, sinistar, ROT270, "Williams", "Sinistar (revision 3)",         &generic_ctrl)
+GAMEC( 1982, sinista1, sinistar, sinistar, sinistar, sinistar, ROT270, "Williams", "Sinistar (prototype version)",  &generic_ctrl )
+GAMEC( 1982, sinista2, sinistar, sinistar, sinistar, sinistar, ROT270, "Williams", "Sinistar (revision 2)",         &generic_ctrl )
 
 GAME(  1983, playball, 0,        playball, playball, playball, ROT270, "Williams", "PlayBall! (prototype)" )
 
@@ -2654,7 +2695,7 @@ GAME(  1985, alienaru,  0,       alienaru, alienar,  alienar,  ROT0,   "Duncan B
 
 GAME(  1983, mysticm,  0,        williams2,mysticm,  mysticm,  ROT0,   "Williams", "Mystic Marathon" )
 GAME(  1984, tshoot,   0,        williams2,tshoot,   tshoot,   ROT0,   "Williams", "Turkey Shoot" )
-GAMEC( 1984, inferno,  0,        williams2,inferno,  inferno,  ROT0,   "Williams", "Inferno (Williams)", &inferno_ctrl, NULL  )
-GAMEC( 1986, joust2,   0,        joust2,   joust2,   joust2,   ROT270, "Williams", "Joust 2 - Survival of the Fittest (set 1)", &joust2_ctrl, &joust2_bootstrap )
+GAMEC( 1984, inferno,  0,        williams2,inferno,  inferno,  ROT0,   "Williams", "Inferno (Williams)", &inferno_ctrl  )
+GAMEC( 1986, joust2,   0,        joust2,   joust2,   joust2,   ROT270, "Williams", "Joust 2 - Survival of the Fittest (set 1)", &joust2_ctrl )
 
 GAME(  1987, lottofun, 0,        williams, lottofun, lottofun, ROT0,   "H.A.R. Management", "Lotto Fun" )

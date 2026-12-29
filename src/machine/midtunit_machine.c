@@ -514,6 +514,18 @@ static void init_mk_tunit_common(void)
 	memory_install_write8_handler(1, ADDRESS_SPACE_PROGRAM, 0xfb9c, 0xfbc6, 0, 0, MWA8_RAM);
 }
 
+static READ16_HANDLER( mkturbo_prot_r )
+{
+	return mame_rand();
+}
+
+DRIVER_INIT( mkturbo )
+{
+	init_mk_tunit_common();
+	INSTALL_SPEEDUP_3(0x01053360, 0xffce2100, 0x104f9d0, 0x104fa10, 0x104fa30);
+	memory_install_read16_handler(0, ADDRESS_SPACE_PROGRAM, 0xfffff400, 0xfffff40f, 0, 0, mkturbo_prot_r);
+}
+
 DRIVER_INIT( mk )
 {
 	init_mk_tunit_common();

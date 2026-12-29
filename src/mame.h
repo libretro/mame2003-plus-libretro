@@ -174,7 +174,6 @@ enum /* used to index content-specific flags */
   CONTENT_BUTTON_COUNT,
   CONTENT_LIGHTGUN_COUNT,
   CONTENT_JOYSTICK_DIRECTIONS,
-  CONTENT_NVRAM_BOOTSTRAP,
   CONTENT_CHEAT_INPUT_PORT,
   CONTENT_MIPS_DYNAREC,
   CONTENT_ADSP_DYNAREC,
@@ -255,7 +254,6 @@ struct GameOptions
 
   char     savegame;		         /* character representing a savegame to load */
   int      crc_only;             /* specify if only CRC should be used as checksum */
-  bool     nvram_bootstrap;
 
   const char *bios;			         /* specify system bios (if used), 0 is default */
 
@@ -370,6 +368,7 @@ void expand_machine_driver(void (*constructor)(struct InternalMachineDriver *), 
 
 /* set the current visible area of the screen bitmap */
 void set_visible_area(int min_x, int max_x, int min_y, int max_y);
+void apply_visible_area(int min_x, int max_x, int min_y, int max_y);
 
 /* change the display aspect ratio while the game runs (the geometry is sent
    again to the frontend with the next display update) */

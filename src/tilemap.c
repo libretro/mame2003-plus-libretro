@@ -100,7 +100,7 @@ UINT32					priority_bitmap_pitch_line;
 UINT32					priority_bitmap_pitch_row;
 
 static struct tilemap *	first_tilemap; /* resource tracking */
-static UINT32			screen_width, screen_height;
+static UINT32			tilemap_screen_width, tilemap_screen_height;
 struct tile_info		tile_info;
 
 static UINT32 g_mask32[32];
@@ -1586,12 +1586,12 @@ static void tilemap_reset(void)
 
 int tilemap_init( void )
 {
-	screen_width	= Machine->scrbitmap->width;
-	screen_height	= Machine->scrbitmap->height;
+	tilemap_screen_width	= Machine->scrbitmap->width;
+	tilemap_screen_height	= Machine->scrbitmap->height;
 	first_tilemap	= NULL;
 
 	state_save_register_func_postload(tilemap_reset);
-	priority_bitmap = bitmap_alloc_depth( screen_width, screen_height, -8 );
+	priority_bitmap = bitmap_alloc_depth( tilemap_screen_width, tilemap_screen_height, -8 );
 	if( priority_bitmap )
 	{
 		priority_bitmap_pitch_line = ((UINT8 *)priority_bitmap->line[1]) - ((UINT8 *)priority_bitmap->line[0]);
@@ -1959,7 +1959,7 @@ void tilemap_set_scrollx( struct tilemap *tilemap, int which, int value )
 		if( tilemap->orientation & ORIENTATION_FLIP_Y )
 		{
 			/* adjust scroll amount */
-			value = screen_height-tilemap->cached_height-value;
+			value = tilemap_screen_height-tilemap->cached_height-value;
 		}
 		tilemap->cached_colscroll[which] = value;
 	}
@@ -1973,7 +1973,7 @@ void tilemap_set_scrollx( struct tilemap *tilemap, int which, int value )
 		if( tilemap->orientation & ORIENTATION_FLIP_X )
 		{
 			/* adjust scroll amount */
-			value = screen_width-tilemap->cached_width-value;
+			value = tilemap_screen_width-tilemap->cached_width-value;
 		}
 		tilemap->cached_rowscroll[which] = value;
 	}
@@ -1995,7 +1995,7 @@ void tilemap_set_scrolly( struct tilemap *tilemap, int which, int value )
 		if( tilemap->orientation & ORIENTATION_FLIP_X )
 		{
 			/* adjust scroll amount */
-			value = screen_width-tilemap->cached_width-value;
+			value = tilemap_screen_width-tilemap->cached_width-value;
 		}
 		tilemap->cached_rowscroll[which] = value;
 	}
@@ -2009,7 +2009,7 @@ void tilemap_set_scrolly( struct tilemap *tilemap, int which, int value )
 		if( tilemap->orientation & ORIENTATION_FLIP_Y )
 		{
 			/* adjust scroll amount */
-			value = screen_height-tilemap->cached_height-value;
+			value = tilemap_screen_height-tilemap->cached_height-value;
 		}
 		tilemap->cached_colscroll[which] = value;
 	}
@@ -2065,15 +2065,15 @@ profiler_mark(PROFILER_TILEMAP_DRAW);
 			if( Machine->orientation & ORIENTATION_FLIP_X )
 			{
 				SWAP(left,right)
-				left	= screen_width-left;
-				right	= screen_width-right;
+				left	= tilemap_screen_width-left;
+				right	= tilemap_screen_width-right;
 			}
 
 			if( Machine->orientation & ORIENTATION_FLIP_Y )
 			{
 				SWAP(top,bottom)
-				top		= screen_height-top;
-				bottom	= screen_height-bottom;
+				top		= tilemap_screen_height-top;
+				bottom	= tilemap_screen_height-bottom;
 			}
 		}
 		else

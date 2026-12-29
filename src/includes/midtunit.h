@@ -15,6 +15,7 @@ READ16_HANDLER( midtunit_cmos_r );
 READ16_HANDLER( midtunit_input_r );
 
 DRIVER_INIT( mk );
+DRIVER_INIT( mkturbo );
 DRIVER_INIT( mkr4 );
 DRIVER_INIT( jdreddp );
 DRIVER_INIT( nbajam );

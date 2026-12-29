@@ -26,7 +26,6 @@
 #include "sndhrdw/atarijsa.h"
 #include "vidhrdw/atarirle.h"
 #include "atarig42.h"
-#include "bootstrap.h"
 #include "inptport.h"
 
 static void atarig42_statics_register(void);
@@ -746,6 +745,9 @@ ROM_START( dangerex )
 	ROM_LOAD( "092-1001.bin",  0x0000, 0x0200, CRC(b3251eeb) SHA1(5e83baa70aaa28f07f32657bf974fd87719972d3) )
 	ROM_LOAD( "092-1002.bin",  0x0200, 0x0200, CRC(0c5314da) SHA1(a9c7ee3ab015c7f3ada4200acd2854eb9a5c74b0) )
 	ROM_LOAD( "092-1003.bin",  0x0400, 0x0200, CRC(344b406a) SHA1(f4422f8c0d7004d0277a4fc77718d555f80fcf69) )
+
+	ROM_REGION( 0x1000, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "dangerex_default.nv", 0x0000, 0x1000, CRC(8fe77b70) SHA1(7b7694a8b2271300e09ddbb9504b01b9b4b12664) )
 ROM_END
 
 
@@ -912,7 +914,7 @@ static DRIVER_INIT( dangerex )
 
 GAMEX( 1991, roadriot, 0,        atarig42, roadriot, roadriot, ROT0, "Atari Games", "Road Riot 4WD", GAME_UNEMULATED_PROTECTION )
 GAME ( 1992, guardian, 0,        atarig42, guardian, guardian, ROT0, "Atari Games", "Guardians of the Hood" )
-GAMEC( 1992, dangerex, 0,        atarig42, dangerex, dangerex, ROT0, "Atari Games", "Danger Express (prototype)", &generic_ctrl, &dangerex_bootstrap )
+GAMEC( 1992, dangerex, 0,        atarig42, dangerex, dangerex, ROT0, "Atari Games", "Danger Express (prototype)", &generic_ctrl )
 
 
 static void atarig42_statics_register(void)
