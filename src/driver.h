@@ -182,9 +182,11 @@
 /* core parameters */
 #define MDRV_FRAMES_PER_SECOND(rate)									\
 	machine->frames_per_second = (rate);								\
+	machine->screen_timing_mode |= SCREEN_TIMING_LEGACY;				\
 
 #define MDRV_VBLANK_DURATION(duration)									\
 	machine->vblank_duration = (duration);								\
+	machine->screen_timing_mode |= SCREEN_TIMING_LEGACY;				\
 
 #define MDRV_INTERLEAVE(interleave)										\
 	machine->cpu_slices_per_frame = (interleave);						\
@@ -212,12 +214,27 @@
 #define MDRV_SCREEN_SIZE(width, height)									\
 	machine->screen_width = (width);									\
 	machine->screen_height = (height);									\
+	machine->screen_timing_mode |= SCREEN_TIMING_LEGACY;				\
 
 #define MDRV_VISIBLE_AREA(minx, maxx, miny, maxy)						\
 	machine->default_visible_area.min_x = (minx);						\
 	machine->default_visible_area.max_x = (maxx);						\
 	machine->default_visible_area.min_y = (miny);						\
 	machine->default_visible_area.max_y = (maxy);						\
+	machine->screen_timing_mode |= SCREEN_TIMING_LEGACY;				\
+
+#define MDRV_SCREEN_RAW_PARAMS(pixclock, htotal, hbend, hbstart, vtotal, vbend, vbstart)	\
+	machine->screen_pixel_clock = (pixclock);							\
+	machine->screen_width = (htotal);									\
+	machine->screen_height = (vtotal);									\
+	machine->default_visible_area.min_x = (hbend);						\
+	machine->default_visible_area.max_x = (hbstart) - 1;				\
+	machine->default_visible_area.min_y = (vbend);						\
+	machine->default_visible_area.max_y = (vbstart) - 1;				\
+	machine->frames_per_second = (double)(pixclock) / ((double)(htotal) * (double)(vtotal));	\
+	machine->vblank_duration = ((vtotal) > (vbstart) - (vbend)) ?		\
+		(int)((double)((vtotal) - ((vbstart) - (vbend))) * (double)(htotal) * 1000000.0 / (double)(pixclock) + 0.5) : 0;	\
+	machine->screen_timing_mode |= SCREEN_TIMING_HVEC;					\
 
 #define MDRV_GFXDECODE(gfx)												\
 	machine->gfxdecodeinfo = (gfx);										\
@@ -321,7 +338,15 @@ struct InternalMachineDriver
 
 	UINT32 sound_attributes;
 	struct MachineSound sound[MAX_SOUND+1]; /* add one code is assuming its +1 in a lot of places and is causing overflows */
+
+	int screen_timing_mode;
+	UINT32 screen_pixel_clock;
 };
+
+
+#define SCREEN_TIMING_NONE		0
+#define SCREEN_TIMING_LEGACY	(1 << 0)
+#define SCREEN_TIMING_HVEC		(1 << 1)
 
 
 
@@ -423,7 +448,6 @@ struct GameDriver
   UINT32 flags;	/* orientation and other flags; see defines below */
 
   const struct ControlInfo *ctrl_dat;
-  const struct bin2cFILE *bootstrap;
 };
 
 
@@ -476,8 +500,7 @@ const struct GameDriver driver_##NAME =          \
   init_##INIT,          \
   rom_##NAME,           \
   MONITOR,              \
-  (&generic_ctrl), \
-  NULL                  \
+  (&generic_ctrl) \
 };
 
 #define GAMEX(YEAR, NAME, PARENT, MACHINE, INPUT, INIT, MONITOR, COMPANY, FULLNAME, FLAGS)  \
@@ -496,11 +519,10 @@ const struct GameDriver driver_##NAME =           \
   init_##INIT,          \
   rom_##NAME,           \
   (MONITOR)|(FLAGS),    \
-  (&generic_ctrl), \
-  NULL                  \
+  (&generic_ctrl) \
 };
 
-#define GAMEC(YEAR, NAME, PARENT, MACHINE, INPUT, INIT, MONITOR, COMPANY, FULLNAME, CTRL_INFO, BOOTSTRAP)  \
+#define GAMEC(YEAR, NAME, PARENT, MACHINE, INPUT, INIT, MONITOR, COMPANY, FULLNAME, CTRL_INFO)  \
 extern const struct GameDriver driver_##PARENT;  \
 const struct GameDriver driver_##NAME =          \
 {                       \
@@ -516,11 +538,10 @@ const struct GameDriver driver_##NAME =          \
   init_##INIT,          \
   rom_##NAME,           \
   MONITOR,              \
-  CTRL_INFO,            \
-  BOOTSTRAP             \
+  CTRL_INFO             \
 };
 
-#define GAMECX(YEAR, NAME, PARENT, MACHINE, INPUT, INIT, MONITOR, COMPANY, FULLNAME, FLAGS, CTRL_INFO, BOOTSTRAP)  \
+#define GAMECX(YEAR, NAME, PARENT, MACHINE, INPUT, INIT, MONITOR, COMPANY, FULLNAME, FLAGS, CTRL_INFO)  \
 extern const struct GameDriver driver_##PARENT;   \
 const struct GameDriver driver_##NAME =           \
 {                       \
@@ -536,11 +557,10 @@ const struct GameDriver driver_##NAME =           \
   init_##INIT,          \
   rom_##NAME,           \
   (MONITOR)|(FLAGS),    \
-  CTRL_INFO,            \
-  BOOTSTRAP             \
+  CTRL_INFO             \
 };
 
-#define GAMEB(YEAR, NAME, PARENT, BIOS, MACHINE, INPUT, INIT, MONITOR, COMPANY, FULLNAME, CTRL_INFO, BOOTSTRAP)  \
+#define GAMEB(YEAR, NAME, PARENT, BIOS, MACHINE, INPUT, INIT, MONITOR, COMPANY, FULLNAME, CTRL_INFO)  \
 extern const struct GameDriver driver_##PARENT;    \
 const struct GameDriver driver_##NAME =            \
 {                       \
@@ -556,11 +576,10 @@ const struct GameDriver driver_##NAME =            \
   init_##INIT,          \
   rom_##NAME,           \
   MONITOR,              \
-  CTRL_INFO,          \
-  BOOTSTRAP             \
+  CTRL_INFO           \
 };
 
-#define GAMEBX(YEAR, NAME, PARENT, BIOS, MACHINE, INPUT, INIT, MONITOR, COMPANY, FULLNAME, FLAGS, BTN_LABELER, BOOTSTRAP)  \
+#define GAMEBX(YEAR, NAME, PARENT, BIOS, MACHINE, INPUT, INIT, MONITOR, COMPANY, FULLNAME, FLAGS, BTN_LABELER)  \
 extern const struct GameDriver driver_##PARENT;  \
 const struct GameDriver driver_##NAME =          \
 {                       \
@@ -576,8 +595,7 @@ const struct GameDriver driver_##NAME =          \
   init_##INIT,          \
   rom_##NAME,           \
   (MONITOR)|(FLAGS),    \
-  BTN_LABELER,          \
-  BOOTSTRAP             \
+  BTN_LABELER           \
 };
 
 /* monitor parameters to be used with the GAME() macro */

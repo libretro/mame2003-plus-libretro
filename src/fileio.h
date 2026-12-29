@@ -62,11 +62,6 @@ typedef struct _mame_file mame_file;
 /* Return the number of paths for a given type */
 int osd_get_path_count(int pathtype);
 
-struct bin2cFILE {
-  const unsigned int length;
-  const unsigned char data[]; 
-};
-
 /******************************************************************************
 
  osd_get_path
@@ -133,11 +128,11 @@ const char *get_extension_for_filetype(int filetype);
 
 
 /***************************************************************************
-	spawn_bootstrap_nvram
+	spawn_default_nvram
   creates a new nvram file for the current romset (as specified in
-  options.romset_filename_noext) using bootstrap_nvram as the source.
+  options.romset_filename_noext) using default_nvram as the source.
 ***************************************************************************/
-mame_file *spawn_bootstrap_nvram(unsigned char const *bootstrap_nvram, unsigned nvram_length);
+mame_file *spawn_default_nvram(unsigned char const *default_nvram, unsigned nvram_length);
 
 #ifdef __GNUC__
 int CLIB_DECL mame_fprintf(mame_file *f, const char *fmt, ...)

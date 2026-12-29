@@ -467,11 +467,19 @@ static struct retro_core_option_v2_definition option_def_vector_resolution = {
    "cat_key_vector",
    {
       { "640x480",   NULL },
+      { "800x600",   NULL },
       { "1024x768",  NULL },
+      { "1152x864",  NULL },
       { "1280x960",  NULL },
+      { "1400x1050", NULL },
       { "1440x1080", NULL },
       { "1600x1200", NULL },
       { "1707x1280", NULL },
+      { "1920x1440", NULL },
+      { "2048x1536", NULL },
+      { "2560x1920", NULL },
+      { "2880x2160", NULL },
+      { "screen",    NULL },
       { "original",  NULL },
       { NULL, NULL },
    },
@@ -579,21 +587,6 @@ static struct retro_core_option_v2_definition option_def_vector_intensity = {
       { NULL, NULL },
    },
    "1.5"
-};
-
-static struct retro_core_option_v2_definition option_def_nvram_bootstraps = {
-   APPNAME"_nvram_bootstraps",
-   "NVRAM Bootstraps",
-   NULL,
-   "Used to automatically initialize games that otherwise require special startup procedures or configurations.",
-   NULL,
-   "cat_key_system",
-   {
-      { "enabled",  NULL },
-      { "disabled", NULL },
-      { NULL, NULL },
-   },
-   "enabled"
 };
 
 static struct retro_core_option_v2_definition option_def_sample_rate = {
@@ -1004,7 +997,6 @@ void init_core_options(void)
   default_options[OPT_VECTOR_TRANSLUCENCY]       = option_def_vector_translucency;
   default_options[OPT_VECTOR_FLICKER]            = option_def_vector_flicker;
   default_options[OPT_VECTOR_INTENSITY]          = option_def_vector_intensity;
-  default_options[OPT_NVRAM_BOOTSTRAP]           = option_def_nvram_bootstraps;
   default_options[OPT_SAMPLE_RATE]               = option_def_sample_rate;
   default_options[OPT_INPUT_INTERFACE]           = option_def_input_interface;
   default_options[OPT_MAME_REMAPPING]            = option_def_mame_remapping;
@@ -1117,10 +1109,6 @@ static void set_variables(void)
          if(!options.content_flags[CONTENT_VECTOR])
            continue;
          break;
-      case OPT_NVRAM_BOOTSTRAP:
-         if(!options.content_flags[CONTENT_NVRAM_BOOTSTRAP])
-           continue;
-         break;
       case OPT_CHEAT_INPUT_PORTS:
          if(!options.content_flags[CONTENT_CHEAT_INPUT_PORT])
            continue;
@@ -1138,6 +1126,88 @@ static void set_variables(void)
   determine_core_options_version( &options_us );
 }
 
+
+static char vector_res_value[32];
+static int vector_res_tate;
+static int vector_res_width;
+static int vector_res_height;
+
+static void vector_res_size(const char *value, int *width, int *height)
+{
+  struct retro_display_metadata metadata;
+  int display_width = 0;
+  int display_height = 0;
+  memset(&metadata, 0, sizeof(metadata));
+  metadata.version = 1;
+  metadata.size = sizeof(metadata);
+  if (environ_cb(RETRO_ENVIRONMENT_GET_DISPLAY_METADATA, &metadata)
+   && metadata.geo.native_width && metadata.geo.native_height)
+  {
+    display_width = metadata.geo.native_width;
+    display_height = metadata.geo.native_height;
+  }
+  *width = 0;
+  *height = 0;
+  if (strcmp(value, "screen") == 0)
+  {
+    if (display_width)
+    {
+      *width = display_width;
+      *height = display_height;
+    }
+    else
+    {
+      *width = 1024;
+      *height = 768;
+    }
+  }
+  else
+  {
+    sscanf(value, "%dx%d", width, height);
+    if (display_width && *width && *height)
+    {
+      if (*width > display_width)
+        *width = display_width;
+      if (*height > display_height)
+        *height = display_height;
+    }
+  }
+  if (game_driver && (game_driver->flags & ORIENTATION_SWAP_XY) && !options.tate_mode)
+  {
+    int swap = *width;
+    *width = *height;
+    *height = swap;
+  }
+}
+
+static void vector_res_apply(const char *value, bool first_time)
+{
+  int width;
+  int height;
+  vector_res_size(value, &width, &height);
+  if (!first_time && strcmp(vector_res_value, value) == 0 && vector_res_tate == options.tate_mode
+   && vector_res_width == width && vector_res_height == height)
+    return;
+  /* if they are still 0, mame will set from driver resolution set */
+  options.vector_width = width;
+  options.vector_height = height;
+  vector_res_width = width;
+  vector_res_height = height;
+  vector_res_tate = options.tate_mode;
+  strncpy(vector_res_value, value, sizeof(vector_res_value) - 1);
+  vector_res_value[sizeof(vector_res_value) - 1] = 0;
+  if (!first_time)
+    vector_resize_pending = 1;
+}
+
+void vector_res_screen_poll(void)
+{
+  static unsigned frames;
+  if (!options.content_flags[CONTENT_VECTOR] || !vector_res_value[0])
+    return;
+  if (frames++ % 60 == 0)
+    vector_res_apply(vector_res_value, false);
+}
 
 void update_variables(bool first_time)
 {
@@ -1321,24 +1391,9 @@ void update_variables(bool first_time)
           break;
 
         case OPT_VECTOR_RESOLUTION:
-          {
-            /* applied when the game starts, and again when it changes: the
-               display is resized while the game runs (retro_run) */
-            static char applied[32];
-            if (first_time || strcmp(applied, var.value) != 0)
-            {
-              int width = 0;
-              int height = 0;
-              sscanf(var.value, "%dx%d", &width, &height);
-              /* if they are still 0, mame will set from driver resolution set */
-              options.vector_width = width;
-              options.vector_height = height;
-              if (!first_time)
-                vector_resize_pending = 1;
-              strncpy(applied, var.value, sizeof(applied) - 1);
-              applied[sizeof(applied) - 1] = 0;
-            }
-          }
+          /* applied when the game starts, and again when it changes: the
+             display is resized while the game runs (retro_run) */
+          vector_res_apply(var.value, first_time);
           break;
 
         case OPT_VECTOR_ANTIALIAS:
@@ -1365,13 +1420,6 @@ void update_variables(bool first_time)
 
         case OPT_VECTOR_INTENSITY:
           options.vector_intensity_correction = atof(var.value); /* float: vector beam intensity */
-          break;
-
-        case OPT_NVRAM_BOOTSTRAP:
-          if(strcmp(var.value, "enabled") == 0)
-            options.nvram_bootstrap = true;
-          else
-            options.nvram_bootstrap = false;
           break;
 
         case OPT_SAMPLE_RATE:
@@ -1842,10 +1890,6 @@ void set_content_flags(void)
   if(game_driver->ctrl_dat->mirrored_controls)
     options.content_flags[CONTENT_MIRRORED_CTRLS] = true;
 
-  /************ DRIVERS WITH NVRAM BOOTSTRAP PATCHES ************/
-  if(game_driver->bootstrap != NULL)
-    options.content_flags[CONTENT_NVRAM_BOOTSTRAP] = true;
-
   /************ NUMBER OF CPUS, EACH WITH ITS OWN CLOCK SCALE CORE OPTION ************/
   for( i = 0; i < CPU_CLOCK_SCALE_SLOTS && Machine->drv->cpu[i].cpu_type != CPU_DUMMY; i++ )
     ;
@@ -1897,7 +1941,6 @@ void set_content_flags(void)
   else
       log_cb(RETRO_LOG_INFO, LOGPRE "* Uses 8-way joystick controls.\n");
 
-  if(options.content_flags[CONTENT_NVRAM_BOOTSTRAP])    log_cb(RETRO_LOG_INFO, LOGPRE "* Uses an NVRAM bootstrap controlled via core option.\n");
   if(options.content_flags[CONTENT_CHEAT_INPUT_PORT])   log_cb(RETRO_LOG_INFO, LOGPRE "* Uses a cheat input port / dip switch.\n");
 
   log_cb(RETRO_LOG_INFO, LOGPRE "==== END DRIVER CONTENT ATTRIBUTES ====\n");

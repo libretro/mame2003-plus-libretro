@@ -1,7 +1,6 @@
 #include "driver.h"
 #include "eeprom.h"
 #include "state.h"
-#include "bootstrap.h"
 
 #define VERBOSE 0
 

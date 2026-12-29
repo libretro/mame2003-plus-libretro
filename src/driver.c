@@ -5311,34 +5311,66 @@ BOMULEUL CHAJARA SEGA ST-V  1997/04/11
 
 	/* Williams/Midway games */
 	DRIVER( narc )		/* (c) 1988 Williams */
+	DRIVER( narc1 )	/* (c) 1988 Williams */
 	DRIVER( narc3 )		/* (c) 1988 Williams */
-	DRIVER( trog )		/* (c) 1990 Midway */
+	DRIVER( narc2 )	/* (c) 1988 Williams */
+	DRIVER( narc4 )	/* (c) 1988 Williams */
+	DRIVER( narc6 )	/* (c) 1988 Williams */
+	DRIVER( trog )	/* (c) 1990 Midway */
+	DRIVER( trog4 )		/* (c) 1990 Midway */
+	DRIVER( trog3a )	/* (c) 1990 Midway */
 	DRIVER( trog3 )		/* (c) 1990 Midway */
 	DRIVER( trogpa6 )	/* (c) 1990 Midway */
-	DRIVER( trogp )		/* (c) 1990 Midway */
+	DRIVER( trogpa5 )	/* (c) 1990 Midway */
+	DRIVER( trogpa4 )		/* (c) 1990 Midway */
 	DRIVER( smashtv )	/* (c) 1990 Williams */
+	DRIVER( smashtv3 )	/* (c) 1990 Williams */
 	DRIVER( smashtv6 )	/* (c) 1990 Williams */
 	DRIVER( smashtv5 )	/* (c) 1990 Williams */
 	DRIVER( smashtv4 )	/* (c) 1990 Williams */
 	DRIVER( hiimpact )	/* (c) 1990 Williams */
+	DRIVER( hiimpact3 )	/* (c) 1990 Williams */
+	DRIVER( hiimpact1 )	/* (c) 1990 Williams */
+	DRIVER( hiimpact2 )	/* (c) 1990 Williams */
+	DRIVER( hiimpact4 )	/* (c) 1990 Williams */
+	DRIVER( hiimpactp )	/* (c) 1990 Williams */
 	DRIVER( shimpact )	/* (c) 1991 Midway */
-	DRIVER( shimpacp )	/* (c) 1991 Midway */
+	DRIVER( shimpactl1 )	/* (c) 1991 Midway */
+	DRIVER( shimpactp6 )	/* (c) 1991 Midway */
+	DRIVER( shimpactp5 )	/* (c) 1991 Midway */
+	DRIVER( shimpactp4 )	/* (c) 1991 Midway */
 	DRIVER( strkforc )	/* (c) 1991 Midway */
 	DRIVER( saurnfrnt )	/* (c) 1991 Williams */
 	DRIVER( mk )		/* (c) 1992 Midway */
+	DRIVER( mktturbo )	/* hack */
 	DRIVER( mkr4 )		/* (c) 1992 Midway */
 	DRIVER( mkprot9 )	/* (c) 1992 Midway */
 	DRIVER( mkla1 )		/* (c) 1992 Midway */
+	DRIVER( mknifty )	/* hack */
+	DRIVER( mknifty666 )	/* hack */
+	DRIVER( mkprot4 )	/* (c) 1992 Midway */
+	DRIVER( mkprot8 )	/* (c) 1992 Midway */
+	DRIVER( mkrep )	/* hack */
+	DRIVER( mkyturbo )	/* hack */
+	DRIVER( mkyturboe )	/* hack */
 	DRIVER( mkla2 )		/* (c) 1992 Midway */
 	DRIVER( mkla3 )		/* (c) 1992 Midway */
 	DRIVER( mkla4 )		/* (c) 1992 Midway */
-	DRIVER( term2 )		/* (c) 1992 Midway */
+	DRIVER( term2 )	/* (c) 1991 Midway */
+	DRIVER( term2la3 )		/* (c) 1992 Midway */
+	DRIVER( term2lg1 )	/* (c) 1991 Midway */
+	DRIVER( term2pa2 )	/* (c) 1991 Midway */
 	DRIVER( term2la2 )	/* (c) 1992 Midway */
 	DRIVER( term2la1 )	/* (c) 1992 Midway */
 	DRIVER( totcarn )	/* (c) 1992 Midway */
-	DRIVER( totcarnp )	/* (c) 1992 Midway */
+	DRIVER( totcarnp2 )	/* (c) 1992 Midway */
+	DRIVER( totcarnp1 )	/* (c) 1992 Midway */
 	DRIVER( mk2 )		/* (c) 1993 Midway */
-	DRIVER( mk2r32 )	/* (c) 1993 Midway */
+	DRIVER( mk2r11 )	/* (c) 1993 Midway */
+	DRIVER( mk2r20 )	/* (c) 1993 Midway */
+	DRIVER( mk2r30 )	/* (c) 1993 Midway */
+	DRIVER( mk2r31e )	/* (c) 1993 Midway */
+	DRIVER( mk2r32e )	/* (c) 1993 Midway */
 	DRIVER( mk2r21 )	/* (c) 1993 Midway */
 	DRIVER( mk2r14 )	/* (c) 1993 Midway */
 	DRIVER( mk2r42 )	/* hack */
@@ -5347,24 +5379,47 @@ BOMULEUL CHAJARA SEGA ST-V  1997/04/11
 	DRIVER( mk2p )		/* hack plus beta 2*/
 	DRIVER( jdreddp )	/* (c) 1993 Midway */
 	DRIVER( nbajam )	/* (c) 1993 Midway */
+	DRIVER( nbajamr1 )	/* (c) 1993 Midway */
+	DRIVER( nbajamp1 )	/* (c) 1993 Midway */
+	DRIVER( nbajamp2 )	/* (c) 1993 Midway */
 	DRIVER( nbajamr2 )	/* (c) 1993 Midway */
 	DRIVER( nbajamte )	/* (c) 1994 Midway */
-	DRIVER( nbajamt1 )	/* (c) 1994 Midway */
-	DRIVER( nbajamt2 )	/* (c) 1994 Midway */
-	DRIVER( nbajamt3 )	/* (c) 1994 Midway */
+	DRIVER( nbajamte1 )	/* (c) 1994 Midway */
+	DRIVER( nbajamte2 )	/* (c) 1994 Midway */
+	DRIVER( nbajamte3a )	/* (c) 1994 Midway */
+	DRIVER( nbajamte4 )	/* (c) 1994 Midway */
+	DRIVER( nbajamten )	/* (c) 1995 Midway */
+	DRIVER( nbajamtep2 )	/* (c) 1993 Midway */
+	DRIVER( nbajamte2a )	/* (c) 1994 Midway */
+	DRIVER( nbajamte3 )	/* (c) 1994 Midway */
 	DRIVER( nbajamtr )	/* 2022 DemiGodX */
-	DRIVER( revx )		/* (c) 1994 Midway */
+	DRIVER( revx )	/* (c) 1994 Midway */
+	DRIVER( revx1 )		/* (c) 1994 Midway */
+	DRIVER( revxp5 )	/* (c) 1994 Midway */
 	DRIVER( mk3 )		/* (c) 1994 Midway */
+	DRIVER( mk3p40 )	/* (c) 1994 Midway */
 	DRIVER( mk3r20 )	/* (c) 1994 Midway */
 	DRIVER( mk3r10 )	/* (c) 1994 Midway */
 	DRIVER( umk3 )		/* (c) 1994 Midway */
+	DRIVER( umk3r10 )	/* (c) 1994 Midway */
 	DRIVER( umk3r11 )	/* (c) 1994 Midway */
 	DRIVER( umk3p )		/* hack plus beta 2*/
 	DRIVER( wwfmania )	/* (c) 1995 Midway */
+	DRIVER( wwfmaniab )	/* (c) 1995 Midway */
+	DRIVER( wwfmaniac )	/* (c) 1995 Midway */
+	DRIVER( wwfmaniap )	/* (c) 1995 Midway */
 	DRIVER( openice )	/* (c) 1995 Midway */
+	DRIVER( openicea )	/* (c) 1995 Midway */
 	DRIVER( nbahangt )	/* (c) 1996 Midway */
+	DRIVER( nbahangtl11 )	/* (c) 1996 Midway */
+	DRIVER( nbahangtl12 )	/* (c) 1996 Midway */
+	DRIVER( nbahangtm11 )	/* (c) 1996 Midway */
+	DRIVER( nbahangtm12 )	/* (c) 1996 Midway */
+	DRIVER( nbahangtm13 )	/* (c) 1996 Midway */
+	DRIVER( nbamhtm10 )	/* (c) 1996 Midway */
+	DRIVER( nbamhtp )	/* (c) 1996 Midway */
   DRIVER( nbamht )	/* (c) 1997 Midway */
-	DRIVER( nbamht1 )	/* (c) 1996 Midway */
+	DRIVER( nbamhtl10 )	/* (c) 1996 Midway */
 	DRIVER( rmpgwt )	/* (c) 1997 Midway */
 	DRIVER( rmpgwt11 )	/* (c) 1997 Midway */
 	DRIVER( crusnusa )	/* (c) 1994 Midway */

@@ -24,7 +24,6 @@ extern void deco156_decrypt(void);
 #include "state.h"
 
 #include "mame2003.h"
-#include "bootstrap.h"
 #include "inptport.h"
 
 UINT32 *backfire_spriteram32_1;

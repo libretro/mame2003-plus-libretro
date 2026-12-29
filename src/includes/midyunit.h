@@ -56,6 +56,8 @@ DRIVER_INIT( strkforc );
 
 DRIVER_INIT( mkprot9 );
 DRIVER_INIT( mkla1 );
+DRIVER_INIT( mkyturbo );
+DRIVER_INIT( mkrep );
 DRIVER_INIT( mkla2 );
 DRIVER_INIT( mkla3 );
 DRIVER_INIT( mkla4 );

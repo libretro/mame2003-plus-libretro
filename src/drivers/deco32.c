@@ -111,7 +111,6 @@ from Dragon Gun.
 #include "machine/eeprom.h"
 #include "deco32.h"
 #include "cpu/z80/z80.h"
-#include "bootstrap.h"
 #include "inptport.h"
 
 static data32_t *deco32_ram;
@@ -2833,6 +2832,9 @@ ROM_START( nslashers )
 
 	ROM_REGION(0x80000, REGION_SOUND2, 0 )
 	ROM_LOAD( "mbh-11.16l", 0x000000,  0x80000,  CRC(0ec40b6b) SHA1(9fef44149608ae2a00f6a75a6f77f2efcab6e78e) )
+
+	ROM_REGION( 0x80, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "nslashers_default.nv", 0x0000, 0x80, CRC(56764de9) SHA1(5a021cb0ee2f2a83f8e520cf74e8f17757da18fd) )
 ROM_END
 
 ROM_START( nslasheru )
@@ -3052,5 +3054,5 @@ GAMEX(1994, tattass,  0,        tattass,  tattass,  tattass,  ROT0, "Data East P
 GAMEX(1994, tattassa, tattass,  tattass,  tattass,  tattass,  ROT0, "Data East Pinball",     "Tattoo Assassins (Asia Prototype)", GAME_IMPERFECT_GRAPHICS )
 GAME( 1994, nslasher, 0,        nslasher, nslasher, nslasher, ROT0, "Data East Corporation", "Night Slashers (Korea Rev 1.3)" )
 GAME( 1994, nslasherj,nslasher, nslasher, nslasher, nslasher, ROT0, "Data East Corporation", "Night Slashers (Japan Rev 1.2)" )
-GAMEC(1994, nslashers,nslasher, nslasher, nslasher, nslasher, ROT0, "Data East Corporation", "Night Slashers (Over Sea Rev 1.2)", &generic_ctrl, &nslashers_bootstrap )
+GAMEC(1994, nslashers,nslasher, nslasher, nslasher, nslasher, ROT0, "Data East Corporation", "Night Slashers (Over Sea Rev 1.2)", &generic_ctrl )
 GAME( 1994, nslasheru,nslasher, nslasheru,nslasher, nslasher, ROT0, "Data East Corporation", "Night Slashers (US Rev 1.2)" )

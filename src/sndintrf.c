@@ -1333,6 +1333,13 @@ void sound_update(void)
 }
 
 
+void sound_refresh_rate_changed(void)
+{
+	refresh_period = TIME_IN_HZ(Machine->drv->frames_per_second);
+	refresh_period_inv = 1.0 / refresh_period;
+}
+
+
 void sound_reset(void)
 {
 	int totalsound = 0;

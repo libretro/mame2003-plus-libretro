@@ -149,6 +149,7 @@ enum
 	REGION_USER8,
 	REGION_DISKS,
 	audiocrypt,
+	REGION_NVRAM,
 	REGION_MAX
 };
 

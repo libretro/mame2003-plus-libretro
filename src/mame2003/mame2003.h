@@ -184,6 +184,7 @@ extern void frontend_message_cb(const char *message_string, unsigned frames_to_d
 
 /* set when the vector resolution option changes while the game runs */
 extern int vector_resize_pending;
+void vector_res_screen_poll(void);
 
 
 /******************************************************************************
@@ -202,7 +203,6 @@ enum CORE_OPTIONS  /* controls the order in which core options appear. common, i
   OPT_DISPLAY_SETUP,
   OPT_MAME_REMAPPING,
   OPT_AUTOSAVE_HISCORE,
-  OPT_NVRAM_BOOTSTRAP,
   OPT_CORE_SYS_SUBFOLDER,
   OPT_CORE_SAVE_SUBFOLDER,
   OPT_XY_DEVICE,
@@ -319,6 +319,7 @@ void osd_close_display(void);
 
 /* defined in video.c */
 void mame2003_video_get_geometry(struct retro_game_geometry *geom);
+void mame2003_video_set_max_size(unsigned width, unsigned height);
 
 
 /*
@@ -383,6 +384,7 @@ extern void mame_pause(bool pause);
   adjustment is necessary to avoid drifting over time.
 */
 int osd_start_audio_stream(int stereo);
+void osd_refresh_rate_changed(void);
 int osd_update_audio_stream(INT16 *buffer);
 void osd_update_silent_stream(void);
 void osd_stop_audio_stream(void);

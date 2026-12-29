@@ -942,8 +942,8 @@ VIDEO_UPDATE( midtunit )
 	width = cliprect->max_x - xoffs + 1;
 
 	/* adjust the offset */
-	offset += xoffs;
-	offset += 512 * cliprect->min_y;
+	offset += xoffs - Machine->visible_area.min_x;
+	offset += 512 * (cliprect->min_y - Machine->visible_area.min_y);
 	offset &= 0x3ffff;
 
 	/* loop over rows */

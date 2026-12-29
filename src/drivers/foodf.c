@@ -77,7 +77,6 @@
 #include "machine/atarigen.h"
 #include "vidhrdw/generic.h"
 #include "foodf.h"
-#include "bootstrap.h"
 #include "inptport.h"
 
 
@@ -504,6 +503,9 @@ ROM_START( foodf )
 	ROM_REGION( 0x4000, REGION_GFX2, ROMREGION_DISPOSE )
 	ROM_LOAD( "110-4d.020",   0x000000, 0x002000, CRC(8870e3d6) SHA1(702007d3d543f872b5bf5d00b49f6e05b46d6600) )
 	ROM_LOAD( "111-4e.020",   0x002000, 0x002000, CRC(84372edf) SHA1(9beef3ff3b28405c45d691adfbc233921073be47) )
+
+	ROM_REGION( 0x200, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "foodf_default.nv", 0x0000, 0x200, CRC(a408abd5) SHA1(29bc5cefec2e861a1f39e86098cd4569aca2aa5c) )
 ROM_END
 
 
@@ -524,6 +526,9 @@ ROM_START( foodf2 )
 	ROM_REGION( 0x4000, REGION_GFX2, ROMREGION_DISPOSE )
 	ROM_LOAD( "110-4d.020",   0x000000, 0x002000, CRC(8870e3d6) SHA1(702007d3d543f872b5bf5d00b49f6e05b46d6600) )
 	ROM_LOAD( "111-4e.020",   0x002000, 0x002000, CRC(84372edf) SHA1(9beef3ff3b28405c45d691adfbc233921073be47) )
+
+	ROM_REGION( 0x200, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "foodf_default.nv", 0x0000, 0x200, CRC(a408abd5) SHA1(29bc5cefec2e861a1f39e86098cd4569aca2aa5c) )
 ROM_END
 
 
@@ -544,6 +549,9 @@ ROM_START( foodfc )
 	ROM_REGION( 0x4000, REGION_GFX2, ROMREGION_DISPOSE )
 	ROM_LOAD( "110-4d.020",   0x000000, 0x002000, CRC(8870e3d6) SHA1(702007d3d543f872b5bf5d00b49f6e05b46d6600) )
 	ROM_LOAD( "111-4e.020",   0x002000, 0x002000, CRC(84372edf) SHA1(9beef3ff3b28405c45d691adfbc233921073be47) )
+
+	ROM_REGION( 0x200, REGION_NVRAM, 0 )
+	ROM_LOAD_OPTIONAL( "foodfc_default.nv", 0x0000, 0x200, CRC(f7a10c2f) SHA1(0fb3439e9a3aa9ff0ef4498171fa9ca601a8d561) )
 ROM_END
 
 
@@ -554,6 +562,6 @@ ROM_END
  *
  *************************************/
 
-GAMEC( 1982, foodf,  0,     foodf, foodf, 0, ROT0, "Atari", "Food Fight (rev 3)",    &foodf_ctrl, &foodf_bootstrap  )
-GAMEC( 1982, foodf2, foodf, foodf, foodf, 0, ROT0, "Atari", "Food Fight (rev 2)",    &foodf_ctrl, &foodf_bootstrap  )
-GAMEC( 1982, foodfc, foodf, foodf, foodf, 0, ROT0, "Atari", "Food Fight (cocktail)", &foodf_ctrl, &foodfc_bootstrap )
+GAMEC( 1982, foodf,  0,     foodf, foodf, 0, ROT0, "Atari", "Food Fight (rev 3)",    &foodf_ctrl  )
+GAMEC( 1982, foodf2, foodf, foodf, foodf, 0, ROT0, "Atari", "Food Fight (rev 2)",    &foodf_ctrl  )
+GAMEC( 1982, foodfc, foodf, foodf, foodf, 0, ROT0, "Atari", "Food Fight (cocktail)", &foodf_ctrl )

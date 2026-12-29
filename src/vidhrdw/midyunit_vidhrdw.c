@@ -69,6 +69,20 @@ static struct
 static void update_partial(int scanline, int render);
 static void scanline0_callback(int param);
 
+static int current_scanline(void)
+{
+	if (Machine->drv->screen_timing_mode == SCREEN_TIMING_HVEC)
+		return screen_vpos();
+	return cpu_getscanline();
+}
+
+static double time_until_scanline0(void)
+{
+	if (Machine->drv->screen_timing_mode == SCREEN_TIMING_HVEC)
+		return screen_time_until_pos(0, 0);
+	return cpu_getscanlinetime(0);
+}
+
 
 
 /*************************************
@@ -110,7 +124,7 @@ static VIDEO_START( common )
 	state_save_register_UINT8("midyunit_vid", 0, "dma_state", (UINT8 *)&dma_state, sizeof(dma_state));
 
 	/* set up scanline 0 timer */
-	timer_set(cpu_getscanlinetime(0), 0, scanline0_callback);
+	timer_set(time_until_scanline0(), 0, scanline0_callback);
 	return 0;
 }
 
@@ -279,8 +293,8 @@ WRITE16_HANDLER( midyunit_control_w )
 		{
 			if (autoerase_enable)
 			{
-				log_cb(RETRO_LOG_DEBUG, LOGPRE "autoerase off @ %d\n", cpu_getscanline());
-				update_partial(cpu_getscanline() - 1, 1);
+				log_cb(RETRO_LOG_DEBUG, LOGPRE "autoerase off @ %d\n", current_scanline());
+				update_partial(current_scanline() - 1, 1);
 			}
 			autoerase_enable = 0;
 		}
@@ -290,8 +304,8 @@ WRITE16_HANDLER( midyunit_control_w )
 		{
 			if (!autoerase_enable)
 			{
-				log_cb(RETRO_LOG_DEBUG, LOGPRE "autoerase on @ %d\n", cpu_getscanline());
-				update_partial(cpu_getscanline() - 1, 1);
+				log_cb(RETRO_LOG_DEBUG, LOGPRE "autoerase on @ %d\n", current_scanline());
+				update_partial(current_scanline() - 1, 1);
 			}
 			autoerase_enable = 1;
 		}
@@ -702,7 +716,6 @@ static void update_partial(int scanline, int render)
 		/* determine how many pixels to copy */
 		xoffs = Machine->visible_area.min_x;
 		width = Machine->visible_area.max_x - xoffs + 1;
-		offset += xoffs;
 
 		/* loop over rows */
 		for (v = starty; v <= stopy; v++)
@@ -756,7 +769,7 @@ WRITE16_HANDLER( midyunit_io_register_w )
 	{
 		int oldval = tms34010_io_register_r(offset, mem_mask);
 		if ((data & ~mem_mask) != (oldval & ~mem_mask))
-			update_partial(cpu_getscanline(), 1);
+			update_partial(current_scanline(), 1);
 	}
 
 	/* pass the write through */
@@ -781,7 +794,7 @@ VIDEO_EOF( midyunit )
 static void scanline0_callback(int param)
 {
 	last_update_scanline = 0;
-	timer_set(cpu_getscanlinetime(0), 0, scanline0_callback);
+	timer_set(time_until_scanline0(), 0, scanline0_callback);
 }
 
 
@@ -814,24 +827,25 @@ VIDEO_UPDATE( midyunit )
 	/* determine how many pixels to copy */
 	xoffs = cliprect->min_x;
 	width = cliprect->max_x - xoffs + 1;
-	offset += xoffs;
+	offset += xoffs - Machine->visible_area.min_x;
 
 	/* adjust for the left scroll hack */
 	xoffs += leftscroll;
 	width -= leftscroll;
 
 	/* loop over rows */
-	for (v = cliprect->min_y; v <= cliprect->max_y; v++)
-	{
-		draw_scanline16(bitmap, xoffs, v, width, &local_videoram[offset & 0x3ffff], pen_map, -1);
-		offset += 512;
-	}
+	if (width > 0)
+		for (v = cliprect->min_y; v <= cliprect->max_y; v++)
+		{
+			draw_scanline16(bitmap, xoffs, v, width, &local_videoram[offset & 0x3ffff], pen_map, -1);
+			offset += 512;
+		}
 
 	/* blank the left side */
 	if (leftscroll > 0)
 	{
 		struct rectangle erase = *cliprect;
-		erase.max_x = leftscroll - 1;
+		erase.max_x = Machine->visible_area.min_x + leftscroll - 1;
 		fillbitmap(bitmap, get_black_pen(), &erase);
 	}
 }

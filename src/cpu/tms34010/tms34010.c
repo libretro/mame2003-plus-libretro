@@ -152,6 +152,14 @@ static tms34010_regs 	state;
 static UINT8			external_host_access;
 static void *			dpyint_timer[MAX_CPU];		  /* Display interrupt timer */
 static void *			vsblnk_timer[MAX_CPU];		  /* VBLANK start timer */
+static int				hblank_stable[MAX_CPU];
+
+static int log_vpos(void)
+{
+	if (Machine->drv->screen_timing_mode == SCREEN_TIMING_HVEC)
+		return screen_vpos();
+	return cpu_getscanline();
+}
 
 /* internal interrupts are delivered through TIME_NOW timers, which the */
 /* core does not save; remember the queued ones so a save state taken  */
@@ -1261,6 +1269,47 @@ INLINE int vcount_to_scanline(int vcount)
 	return vcount;
 }
 
+static int hvec_active(void)
+{
+	return Machine->drv->screen_timing_mode == SCREEN_TIMING_HVEC && state.config->pixclock;
+}
+
+static int current_vcount(void)
+{
+	if (hvec_active())
+		return screen_vpos();
+	return scanline_to_vcount(cpu_getscanline());
+}
+
+static void hvec_update_screen(int cpunum)
+{
+	int htotal = SMART_IOREG(HTOTAL);
+	int vtotal = SMART_IOREG(VTOTAL);
+	int ppc = state.config->pixels_per_clock ? state.config->pixels_per_clock : 1;
+	int width, height;
+	struct rectangle visarea;
+	const struct rectangle *current;
+
+	if (htotal <= 0 || vtotal <= 0)
+		return;
+
+	width = (htotal + 1) * ppc;
+	height = vtotal + 1;
+	visarea.min_x = SMART_IOREG(HEBLNK) * ppc;
+	visarea.max_x = SMART_IOREG(HSBLNK) * ppc - 1;
+	visarea.min_y = SMART_IOREG(VEBLNK);
+	visarea.max_y = SMART_IOREG(VSBLNK) - 1;
+
+	if (visarea.min_x < visarea.max_x && visarea.max_x <= width && visarea.min_y < visarea.max_y && visarea.max_y <= height)
+	{
+		current = screen_visible_area();
+		if (width != screen_width() || height != screen_height() || visarea.min_y != current->min_y || visarea.max_y != current->max_y ||
+			(hblank_stable[cpunum] > 2 && (visarea.min_x != current->min_x || visarea.max_x != current->max_x)))
+			screen_configure(width, height, &visarea, (double)(htotal + 1) * (double)(vtotal + 1) / (double)state.config->pixclock);
+		hblank_stable[cpunum]++;
+	}
+}
+
 
 static void update_display_address(int vcount)
 {
@@ -1304,9 +1353,21 @@ static void vsblnk_callback(int cpunum)
 
 	/* reset timer for next frame before going into the CPU context */
 	timer_adjust(vsblnk_timer[cpunum], interval, cpunum, 0);
+	if (Machine->drv->screen_timing_mode == SCREEN_TIMING_HVEC)
+	{
+		int vsblnk;
+
+		cpuintrf_push_context(cpunum);
+		vsblnk = hvec_active() ? SMART_IOREG(VSBLNK) : -1;
+		cpuintrf_pop_context();
+		if (vsblnk >= 0)
+			timer_adjust(vsblnk_timer[cpunum], screen_time_until_pos(vsblnk, 0), cpunum, 0);
+	}
 
 	/* set the CPU's context and update the display state */
 	cpuintrf_push_context(cpunum);
+	if (hvec_active())
+		hvec_update_screen(cpunum);
 	IOREG(REG_DPYADR) = IOREG(REG_DPYSTRT);
 	update_display_address(SMART_IOREG(VSBLNK));
 
@@ -1318,10 +1379,20 @@ static void dpyint_callback(int cpunum)
 {
 	double interval = TIME_IN_HZ(Machine->drv->frames_per_second);
 
-  log_cb(RETRO_LOG_DEBUG, LOGPRE "-- dpyint(%d) @ %d --\n", cpunum, cpu_getscanline());
+  log_cb(RETRO_LOG_DEBUG, LOGPRE "-- dpyint(%d) @ %d --\n", cpunum, log_vpos());
 
 	/* reset timer for next frame before going into the CPU context */
 	timer_adjust(dpyint_timer[cpunum], interval, cpunum, 0);
+	if (Machine->drv->screen_timing_mode == SCREEN_TIMING_HVEC)
+	{
+		int dpyint;
+
+		cpuintrf_push_context(cpunum);
+		dpyint = hvec_active() ? IOREG(REG_DPYINT) : -1;
+		cpuintrf_pop_context();
+		if (dpyint >= 0)
+			timer_adjust(dpyint_timer[cpunum], screen_time_until_pos(dpyint, 0), cpunum, 0);
+	}
 
 	/* set the CPU's context and queue an interrupt */
 	cpuintrf_push_context(cpunum);
@@ -1342,6 +1413,12 @@ static void update_timers(void)
 	int vsblnk = SMART_IOREG(VSBLNK);
 
 	/* set new timers */
+	if (hvec_active())
+	{
+		timer_adjust(dpyint_timer[cpunum], screen_time_until_pos(dpyint, 0), cpunum, 0);
+		timer_adjust(vsblnk_timer[cpunum], screen_time_until_pos(vsblnk, 0), cpunum, 0);
+		return;
+	}
 	timer_adjust(dpyint_timer[cpunum], cpu_getscanlinetime(vcount_to_scanline(dpyint)), cpunum, 0);
 	timer_adjust(vsblnk_timer[cpunum], cpu_getscanlinetime(vcount_to_scanline(vsblnk)), cpunum, 0);
 }
@@ -1393,6 +1470,12 @@ WRITE16_HANDLER( tms34010_io_register_w )
 				update_timers();
 			break;
 
+		case REG_HEBLNK:
+		case REG_HSBLNK:
+			if (data != oldreg)
+				hblank_stable[cpunum] = 0;
+			break;
+
 		case REG_CONTROL:
 			state.transparency = data & 0x20;
 			state.window_checking = (data >> 6) & 0x03;
@@ -1421,25 +1504,25 @@ WRITE16_HANDLER( tms34010_io_register_w )
 		case REG_DPYCTL:
 			set_pixel_function();
 			if ((oldreg ^ data) & 0x03fc)
-				update_display_address(scanline_to_vcount(cpu_getscanline()));
+				update_display_address(current_vcount());
 			break;
 
 		case REG_DPYADR:
 			if (data != oldreg)
 			{
-				state.last_update_vcount = scanline_to_vcount(cpu_getscanline());
+				state.last_update_vcount = current_vcount();
 				update_display_address(state.last_update_vcount);
 			}
 			break;
 
 		case REG_DPYSTRT:
 			if (data != oldreg)
-				update_display_address(scanline_to_vcount(cpu_getscanline()));
+				update_display_address(current_vcount());
 			break;
 
 		case REG_DPYTAP:
 			if ((oldreg ^ data) & 0x3fff)
-				update_display_address(scanline_to_vcount(cpu_getscanline()));
+				update_display_address(current_vcount());
 			break;
 
 		case REG_HSTCTLH:
@@ -1574,6 +1657,12 @@ WRITE16_HANDLER( tms34020_io_register_w )
 				update_timers();
 			break;
 
+		case REG020_HEBLNK:
+		case REG020_HSBLNK:
+			if (data != oldreg)
+				hblank_stable[cpunum] = 0;
+			break;
+
 		case REG020_CONTROL:
 		case REG020_CONTROL2:
 			IOREG(REG020_CONTROL) = data;
@@ -1606,7 +1695,7 @@ WRITE16_HANDLER( tms34020_io_register_w )
 		case REG020_DPYCTL:
 			set_pixel_function();
 			if ((oldreg ^ data) & 0x03fc)
-				update_display_address(scanline_to_vcount(cpu_getscanline()));
+				update_display_address(current_vcount());
 			break;
 
 		case REG020_HSTCTLH:
@@ -1718,7 +1807,7 @@ WRITE16_HANDLER( tms34020_io_register_w )
 		case REG020_DPYSTH:
 			if (data != oldreg)
 			{
-				state.last_update_vcount = scanline_to_vcount(cpu_getscanline());
+				state.last_update_vcount = current_vcount();
 				update_display_address(state.last_update_vcount);
 			}
 			break;
@@ -1741,9 +1830,20 @@ READ16_HANDLER( tms34010_io_register_r )
 	switch (offset)
 	{
 		case REG_VCOUNT:
-			return scanline_to_vcount(cpu_getscanline());
+			return current_vcount();
 
 		case REG_HCOUNT:
+			if (hvec_active())
+			{
+				result = screen_hpos();
+				total = IOREG(REG_HTOTAL) + 1;
+				result = result * total / screen_width();
+				result += IOREG(REG_HEBLNK);
+				if (result > total)
+					result -= total;
+				return result;
+			}
+
 			/* scale the horizontal position from screen width to HTOTAL */
 			result = cpu_gethorzbeampos();
 			total = IOREG(REG_HTOTAL);
@@ -1758,7 +1858,7 @@ READ16_HANDLER( tms34010_io_register_r )
 			return result;
 
 		case REG_DPYADR:
-			update_display_address(scanline_to_vcount(cpu_getscanline()));
+			update_display_address(current_vcount());
 			break;
 
 		case REG_REFCNT:
@@ -1789,9 +1889,20 @@ READ16_HANDLER( tms34020_io_register_r )
 	switch (offset)
 	{
 		case REG020_VCOUNT:
-			return scanline_to_vcount(cpu_getscanline());
+			return current_vcount();
 
 		case REG020_HCOUNT:
+			if (hvec_active())
+			{
+				result = screen_hpos();
+				total = IOREG(REG020_HTOTAL) + 1;
+				result = result * total / screen_width();
+				result += IOREG(REG020_HEBLNK);
+				if (result > total)
+					result -= total;
+				return result;
+			}
+
 			/* scale the horizontal position from screen width to HTOTAL */
 			result = cpu_gethorzbeampos();
 			total = IOREG(REG020_HTOTAL);
@@ -1806,7 +1917,7 @@ READ16_HANDLER( tms34020_io_register_r )
 			return result;
 
 		case REG020_DPYADR:
-			update_display_address(scanline_to_vcount(cpu_getscanline()));
+			update_display_address(current_vcount());
 			break;
 
 		case REG020_REFADR:

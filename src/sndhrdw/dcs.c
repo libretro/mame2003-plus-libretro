@@ -91,6 +91,8 @@ struct dcs_state
 	UINT32	buffer_in;
 	UINT32	sample_step;
 	UINT32	sample_position;
+	UINT32	sample_step_rem;
+	UINT32	sample_rem;
 	INT16	current_sample;
 
 	UINT16	latch_control;
@@ -366,6 +368,8 @@ static void dcs_reset(void)
 	dcs.buffer_in = 0;
 	dcs.sample_step = 0x10000;
 	dcs.sample_position = 0;
+	dcs.sample_step_rem = 0;
+	dcs.sample_rem = 0;
 	dcs.current_sample = 0;
 
 	/* initialize the ADSP Tx callback */
@@ -449,6 +453,8 @@ static void dcs_register_state(void)
 	state_save_register_UINT32("dcs", 0, "buffer_in",        &dcs.buffer_in, 1);
 	state_save_register_UINT32("dcs", 0, "sample_step",      &dcs.sample_step, 1);
 	state_save_register_UINT32("dcs", 0, "sample_position",  &dcs.sample_position, 1);
+	state_save_register_UINT32("dcs", 0, "sample_step_rem",  &dcs.sample_step_rem, 1);
+	state_save_register_UINT32("dcs", 0, "sample_rem",       &dcs.sample_rem, 1);
 	state_save_register_INT16 ("dcs", 0, "current_sample",   &dcs.current_sample, 1);
 	state_save_register_UINT16("dcs", 0, "latch_control",    &dcs.latch_control, 1);
 	state_save_register_UINT16("dcs", 0, "input_data",       &dcs.input_data, 1);
@@ -965,7 +971,7 @@ int dcs_data2_r(void)
 
 static void dcs_dac_update(int num, INT16 *buffer, int length)
 {
-	UINT32 current, step, indx;
+	UINT32 current, step, indx, rem, step_rem, rate;
 	INT16 *source;
 	int i;
 
@@ -975,6 +981,9 @@ static void dcs_dac_update(int num, INT16 *buffer, int length)
 		source = dcs.buffer;
 		current = dcs.sample_position;
 		step = dcs.sample_step;
+		rem = dcs.sample_rem;
+		step_rem = dcs.sample_step_rem;
+		rate = Machine->sample_rate;
 
 		/* fill in with samples until we hit the end or run out */
 		for (i = 0; i < length; i++)
@@ -983,6 +992,12 @@ static void dcs_dac_update(int num, INT16 *buffer, int length)
 			if (indx >= dcs.buffer_in)
 				break;
 			current += step;
+			rem += step_rem;
+			if (rem >= rate)
+			{
+				rem -= rate;
+				current++;
+			}
 			*buffer++ = source[indx & DCS_BUFFER_MASK];
 		}
 
@@ -1004,6 +1019,7 @@ static void dcs_dac_update(int num, INT16 *buffer, int length)
 
 		/* update the final values */
 		dcs.sample_position = current;
+		dcs.sample_rem = rem;
 	}
 	else
 		memset(buffer, 0, length * sizeof(INT16));
@@ -1013,7 +1029,7 @@ static void dcs_dac_update(int num, INT16 *buffer, int length)
 static void dcs2_dac_update(int num, INT16 **buffer, int length)
 {
 	INT16 *destl = buffer[0], *destr = buffer[1];
-	UINT32 current, step, indx;
+	UINT32 current, step, indx, rem, step_rem, rate;
 	INT16 *sourcel, *sourcer;
 	int i;
 
@@ -1024,6 +1040,9 @@ static void dcs2_dac_update(int num, INT16 **buffer, int length)
 		sourcer = dcs.buffer2;
 		current = dcs.sample_position;
 		step = dcs.sample_step;
+		rem = dcs.sample_rem;
+		step_rem = dcs.sample_step_rem;
+		rate = Machine->sample_rate;
 
 		/* fill in with samples until we hit the end or run out */
 		for (i = 0; i < length; i++)
@@ -1032,6 +1051,12 @@ static void dcs2_dac_update(int num, INT16 **buffer, int length)
 			if (indx >= dcs.buffer_in)
 				break;
 			current += step;
+			rem += step_rem;
+			if (rem >= rate)
+			{
+				rem -= rate;
+				current++;
+			}
 			*destl++ = sourcel[indx & DCS_BUFFER_MASK];
 			*destr++ = sourcer[indx & DCS_BUFFER_MASK];
 		}
@@ -1057,6 +1082,7 @@ static void dcs2_dac_update(int num, INT16 **buffer, int length)
 
 		/* update the final values */
 		dcs.sample_position = current;
+		dcs.sample_rem = rem;
 	}
 	else
 	{
@@ -1262,7 +1288,9 @@ static void sound_tx_callback(int port, INT32 data)
 
 			/* configure the DAC generator */
 			dcs.sample_step = (int)(sample_rate * 65536.0 / (double)Machine->sample_rate);
+			dcs.sample_step_rem = (UINT32)((double)sample_rate * 65536.0 - (double)dcs.sample_step * (double)Machine->sample_rate);
 			dcs.sample_position = 0;
+			dcs.sample_rem = 0;
 			dcs.buffer_in = 0;
 
 			return;

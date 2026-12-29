@@ -115,7 +115,6 @@
 #include "harddisk.h"
 #include "driver.h"
 #include "mame.h"
-#include "bootstrap.h"
 
 
 /***************************************************************************
@@ -249,6 +248,11 @@ bool init_game(int game)
 	Machine->gamedrv = gamedrv = drivers[game];
 	expand_machine_driver(gamedrv->drv, &internal_drv);
 	Machine->drv = &internal_drv;
+
+	if (internal_drv.screen_timing_mode == (SCREEN_TIMING_LEGACY | SCREEN_TIMING_HVEC))
+		fatalerror("Driver '%s' mixes legacy screen macros and MDRV_SCREEN_RAW_PARAMS; use one or the other", gamedrv->name);
+	if ((internal_drv.video_attributes & VIDEO_TYPE_VECTOR) && (internal_drv.screen_timing_mode & SCREEN_TIMING_HVEC))
+		fatalerror("Vector driver '%s' cannot use MDRV_SCREEN_RAW_PARAMS", gamedrv->name);
   return true;
 }
 
@@ -490,16 +494,10 @@ void pause_action_start_emulator(void)
     if(!nvram_file)
       log_cb(RETRO_LOG_INFO, LOGPRE "First run: NVRAM handler found for %s but no existing NVRAM file found.\n", Machine->gamedrv->name);
 
-    log_cb(RETRO_LOG_INFO, LOGPRE "options.nvram_bootstrap: %i \n", options.nvram_bootstrap);
-    if(!nvram_file && (Machine->gamedrv->bootstrap != NULL))
+    if(!nvram_file && memory_region(REGION_NVRAM))
     {
-      if(options.nvram_bootstrap)
-      {
-        log_cb(RETRO_LOG_INFO, LOGPRE "Spwaning NVRAM bootstrap as the initial NVRAM image.\n");
-        nvram_file = spawn_bootstrap_nvram(Machine->gamedrv->bootstrap->data, Machine->gamedrv->bootstrap->length);
-      }
-      else
-        log_cb(RETRO_LOG_INFO, LOGPRE "NVRAM bootstrap available, but disabled via core option.\n");
+      log_cb(RETRO_LOG_INFO, LOGPRE "Spawning the default NVRAM from the romset as the initial NVRAM image.\n");
+      nvram_file = spawn_default_nvram(memory_region(REGION_NVRAM), memory_region_length(REGION_NVRAM));
     }
     else
       log_cb(RETRO_LOG_INFO, LOGPRE "Delegating population of initial NVRAM to emulated system.\n");
@@ -643,8 +641,8 @@ static int vh_open(void)
 		goto cant_create_scrbitmap;
 
 	/* set the default visible area */
-	set_visible_area(0,1,0,1);	/* make sure everything is recalculated on multiple runs */
-	set_visible_area(
+	apply_visible_area(0,1,0,1);	/* make sure everything is recalculated on multiple runs */
+	apply_visible_area(
 			Machine->drv->default_visible_area.min_x,
 			Machine->drv->default_visible_area.max_x,
 			Machine->drv->default_visible_area.min_y,
@@ -934,10 +932,8 @@ static void scale_vectorgames(int gfx_width, int gfx_height, int *width, int *he
 	Returns 0 on success.
 -------------------------------------------------*/
 
-int vector_resize_display(void)
+int vector_resize_size(int *width, int *height)
 {
-	struct osd_create_params params;
-	struct mame_bitmap *bitmap;
 	int bmwidth = Machine->drv->screen_width;
 	int bmheight = Machine->drv->screen_height;
 
@@ -949,6 +945,20 @@ int vector_resize_display(void)
 	if (options.vector_height == 0) options.vector_height = Machine->drv->screen_height;
 
 	scale_vectorgames(options.vector_width, options.vector_height, &bmwidth, &bmheight);
+	*width = bmwidth;
+	*height = bmheight;
+	return 0;
+}
+
+int vector_resize_display(void)
+{
+	struct osd_create_params params;
+	struct mame_bitmap *bitmap;
+	int bmwidth;
+	int bmheight;
+
+	if (vector_resize_size(&bmwidth, &bmheight))
+		return 1;
 
 	/* the same display parameters as vh_open() */
 	params.width = bmwidth;
@@ -1047,6 +1057,14 @@ static int init_buffered_spriteram(void)
 -------------------------------------------------*/
 
 void set_visible_area(int min_x, int max_x, int min_y, int max_y)
+{
+	if (Machine->drv->screen_timing_mode == SCREEN_TIMING_HVEC)
+		fatalerror("Legacy screen/scanline API called on HVEC driver '%s'; use screen_*() API instead", Machine->gamedrv->name);
+	apply_visible_area(min_x, max_x, min_y, max_y);
+}
+
+
+void apply_visible_area(int min_x, int max_x, int min_y, int max_y)
 {
 	if (       Machine->visible_area.min_x == min_x
 			&& Machine->visible_area.max_x == max_x

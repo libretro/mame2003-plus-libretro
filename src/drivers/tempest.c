@@ -594,8 +594,8 @@ ROM_END
  *
  *************************************/
 
-GAMEC( 1980, tempest,  0,       tempest, tempest, 0, ROT270, "Atari", "Tempest (rev 3)",   &tempest_ctrl, NULL )
-GAMEC( 1980, tempest1, tempest, tempest, tempest, 0, ROT270, "Atari", "Tempest (rev 1)",   &tempest_ctrl, NULL )
-GAMEC( 1980, tempest2, tempest, tempest, tempest, 0, ROT270, "Atari", "Tempest (rev 2)",   &tempest_ctrl, NULL )
-GAMEC( 1980, tempest3, tempest, tempest, tempest, 0, ROT270, "Atari", "Tempest (rev [Q])", &tempest_ctrl, NULL )
-GAMEC( 1980, temptube, tempest, tempest, tempest, 0, ROT270, "hack", "Tempest Tubes",      &tempest_ctrl, NULL )
+GAMEC( 1980, tempest,  0,       tempest, tempest, 0, ROT270, "Atari", "Tempest (rev 3)",   &tempest_ctrl )
+GAMEC( 1980, tempest1, tempest, tempest, tempest, 0, ROT270, "Atari", "Tempest (rev 1)",   &tempest_ctrl )
+GAMEC( 1980, tempest2, tempest, tempest, tempest, 0, ROT270, "Atari", "Tempest (rev 2)",   &tempest_ctrl )
+GAMEC( 1980, tempest3, tempest, tempest, tempest, 0, ROT270, "Atari", "Tempest (rev [Q])", &tempest_ctrl )
+GAMEC( 1980, temptube, tempest, tempest, tempest, 0, ROT270, "hack", "Tempest Tubes",      &tempest_ctrl )

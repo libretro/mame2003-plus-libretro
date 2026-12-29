@@ -573,4 +573,4 @@ ROM_END
  *
  *************************************/
 
-GAMEC( 1978, skydiver, 0, skydiver, skydiver, 0, ROT0, "Atari", "Sky Diver", &skydiver_ctrl, NULL )
+GAMEC( 1978, skydiver, 0, skydiver, skydiver, 0, ROT0, "Atari", "Sky Diver", &skydiver_ctrl )

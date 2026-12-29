@@ -287,6 +287,20 @@ static double timeslice_period;
 static double scanline_period;
 static double scanline_period_inv;
 
+static struct
+{
+	UINT32 pixclock;
+	int htotal, vtotal;
+	struct rectangle visarea;
+	double frame_period;
+	double scan_period;
+	double pixel_period;
+	double vblank_time;
+	double refresh_start;
+	int frame_number;
+} hvec;
+static double hvec_applied_period;
+
 static void *interleave_boost_timer;
 static void *interleave_boost_timer_end;
 static double perfect_interleave;
@@ -305,6 +319,7 @@ static void cpu_inittimers(void);
 static void cpu_vblankreset(void);
 static void cpu_vblankcallback(int param);
 static void cpu_updatecallback(int param);
+static void hvec_init(void);
 static void end_interleave_boost(int param);
 static void compute_perfect_interleave(void);
 
@@ -1137,6 +1152,9 @@ void cpu_init_refresh_timer(void)
 
 	/* while we're at it, compute the scanline times */
 	cpu_compute_scanline_timing();
+
+	if (Machine->drv->screen_timing_mode == SCREEN_TIMING_HVEC)
+		hvec_init();
 }
 
 
@@ -1176,7 +1194,11 @@ void cpu_compute_scanline_timing(void)
 
 int cpu_getscanline(void)
 {
-	double result = floor(timer_timeelapsed(refresh_timer) * scanline_period_inv);
+	double result;
+
+	if (Machine->drv->screen_timing_mode == SCREEN_TIMING_HVEC)
+		fatalerror("Legacy screen/scanline API called on HVEC driver '%s'; use screen_*() API instead", Machine->gamedrv->name);
+	result = floor(timer_timeelapsed(refresh_timer) * scanline_period_inv);
 	return (int)result;
 }
 
@@ -1190,9 +1212,12 @@ int cpu_getscanline(void)
 
 double cpu_getscanlinetime(int scanline)
 {
-	double scantime = timer_starttime(refresh_timer) + (double)scanline * scanline_period;
-	double abstime = timer_get_time();
-	double result;
+	double scantime, abstime, result;
+
+	if (Machine->drv->screen_timing_mode == SCREEN_TIMING_HVEC)
+		fatalerror("Legacy screen/scanline API called on HVEC driver '%s'; use screen_*() API instead", Machine->gamedrv->name);
+	scantime = timer_starttime(refresh_timer) + (double)scanline * scanline_period;
+	abstime = timer_get_time();
 
 	/* if we're already past the computed time, count it for the next frame */
 	if (abstime >= scantime)
@@ -1232,9 +1257,14 @@ double cpu_getscanlineperiod(void)
 
 int cpu_gethorzbeampos(void)
 {
-	double elapsed_time = timer_timeelapsed(refresh_timer);
-	int scanline = (int)(elapsed_time * scanline_period_inv);
-	double time_since_scanline = elapsed_time - (double)scanline * scanline_period;
+	double elapsed_time, time_since_scanline;
+	int scanline;
+
+	if (Machine->drv->screen_timing_mode == SCREEN_TIMING_HVEC)
+		fatalerror("Legacy screen/scanline API called on HVEC driver '%s'; use screen_*() API instead", Machine->gamedrv->name);
+	elapsed_time = timer_timeelapsed(refresh_timer);
+	scanline = (int)(elapsed_time * scanline_period_inv);
+	time_since_scanline = elapsed_time - (double)scanline * scanline_period;
 	return (int)(time_since_scanline * scanline_period_inv * (double)Machine->drv->screen_width);
 }
 
@@ -1248,6 +1278,8 @@ int cpu_gethorzbeampos(void)
 
 int cpu_getvblank(void)
 {
+	if (Machine->drv->screen_timing_mode == SCREEN_TIMING_HVEC)
+		fatalerror("Legacy screen/scanline API called on HVEC driver '%s'; use screen_*() API instead", Machine->gamedrv->name);
 	return vblank;
 }
 
@@ -1262,6 +1294,295 @@ int cpu_getvblank(void)
 int cpu_getcurrentframe(void)
 {
 	return current_frame;
+}
+
+
+
+#if 0
+#pragma mark -
+#pragma mark SCREEN TIMING (HVEC)
+#endif
+
+static void hvec_check(void)
+{
+	if (Machine->drv->screen_timing_mode != SCREEN_TIMING_HVEC)
+		fatalerror("HVEC screen API called on legacy driver '%s'; migrate driver to MDRV_SCREEN_RAW_PARAMS", Machine->gamedrv->name);
+}
+
+
+static void hvec_compute_periods(void)
+{
+	struct InternalMachineDriver *drv = (struct InternalMachineDriver *)Machine->drv;
+
+	hvec.scan_period = hvec.frame_period / (double)hvec.vtotal;
+	hvec.pixel_period = hvec.scan_period / (double)hvec.htotal;
+	hvec.vblank_time = (double)(hvec.vtotal - (hvec.visarea.max_y - hvec.visarea.min_y + 1)) * hvec.scan_period;
+	if (hvec.vblank_time < 0)
+		hvec.vblank_time = 0;
+	drv->vblank_duration = (int)(hvec.vblank_time * 1000000.0 + 0.5);
+}
+
+
+static void hvec_apply_visarea(void)
+{
+	struct rectangle vis = hvec.visarea;
+
+	if (Machine->scrbitmap)
+	{
+		if (vis.min_x < 0) vis.min_x = 0;
+		if (vis.min_y < 0) vis.min_y = 0;
+		if (vis.max_x > Machine->scrbitmap->width - 1) vis.max_x = Machine->scrbitmap->width - 1;
+		if (vis.max_y > Machine->scrbitmap->height - 1) vis.max_y = Machine->scrbitmap->height - 1;
+	}
+	if (vis.min_x > vis.max_x || vis.min_y > vis.max_y)
+		return;
+
+	if (       Machine->visible_area.min_x == vis.min_x
+			&& Machine->visible_area.max_x == vis.max_x
+			&& Machine->visible_area.min_y == vis.min_y
+			&& Machine->visible_area.max_y == vis.max_y)
+		return;
+
+	apply_visible_area(vis.min_x, vis.max_x, vis.min_y, vis.max_y);
+	tilemap_mark_all_tiles_dirty(ALL_TILEMAPS);
+	schedule_full_refresh();
+}
+
+
+static void hvec_retime(void)
+{
+	struct InternalMachineDriver *drv = (struct InternalMachineDriver *)Machine->drv;
+	double period = hvec.frame_period;
+	int cpunum, ipf;
+
+	hvec_applied_period = period;
+	drv->frames_per_second = 1.0 / period;
+	refresh_period = period;
+	refresh_period_inv = 1.0 / period;
+
+	if (vblank_timer && vblank_multiplier > 0)
+	{
+		vblank_period = period / (double)vblank_multiplier;
+		if (timer_timeleft(vblank_timer) < TIME_NEVER)
+			timer_adjust(vblank_timer, timer_timeleft(vblank_timer), 0, vblank_period);
+	}
+
+	if (timeslice_timer)
+	{
+		ipf = Machine->drv->cpu_slices_per_frame;
+		if (ipf <= 0)
+			ipf = 1;
+		timeslice_period = period / (double)ipf;
+		timer_adjust(timeslice_timer, timer_timeleft(timeslice_timer), 0, timeslice_period);
+	}
+
+	for (cpunum = 0; cpunum < cpu_gettotalcpu(); cpunum++)
+	{
+		ipf = Machine->drv->cpu[cpunum].vblank_interrupts_per_frame;
+		if (ipf <= 0)
+			ipf = 1;
+		cpu[cpunum].vblankint_period = period / (double)ipf;
+	}
+
+	sound_refresh_rate_changed();
+	osd_refresh_rate_changed();
+}
+
+
+static void hvec_postload(void)
+{
+	hvec_compute_periods();
+	if (hvec.frame_period != hvec_applied_period)
+		hvec_retime();
+	hvec_apply_visarea();
+}
+
+
+static void hvec_init(void)
+{
+	hvec.pixclock = Machine->drv->screen_pixel_clock;
+	hvec.htotal = Machine->drv->screen_width;
+	hvec.vtotal = Machine->drv->screen_height;
+	hvec.visarea = Machine->drv->default_visible_area;
+	hvec.frame_period = (double)hvec.htotal * (double)hvec.vtotal / (double)hvec.pixclock;
+	hvec_applied_period = hvec.frame_period;
+	hvec_compute_periods();
+
+	refresh_period = hvec.frame_period;
+	refresh_period_inv = 1.0 / refresh_period;
+
+	state_save_register_UINT32("screen", 0, "pixclock", &hvec.pixclock, 1);
+	state_save_register_int("screen", 0, "htotal", &hvec.htotal);
+	state_save_register_int("screen", 0, "vtotal", &hvec.vtotal);
+	state_save_register_int("screen", 0, "vis_min_x", &hvec.visarea.min_x);
+	state_save_register_int("screen", 0, "vis_max_x", &hvec.visarea.max_x);
+	state_save_register_int("screen", 0, "vis_min_y", &hvec.visarea.min_y);
+	state_save_register_int("screen", 0, "vis_max_y", &hvec.visarea.max_y);
+	state_save_register_double("screen", 0, "frame_period", &hvec.frame_period, 1);
+	state_save_register_double("screen", 0, "refresh_start", &hvec.refresh_start, 1);
+	state_save_register_int("screen", 0, "frame_number", &hvec.frame_number);
+	state_save_register_func_postload(hvec_postload);
+}
+
+
+void screen_configure(int width, int height, const struct rectangle *visarea, double frame_period)
+{
+	hvec_check();
+	if (width <= 0 || height <= 0 || frame_period <= 0)
+		return;
+
+	hvec.htotal = width;
+	hvec.vtotal = height;
+	hvec.visarea = *visarea;
+	hvec.frame_period = frame_period;
+	hvec_compute_periods();
+	if (hvec.frame_period != hvec_applied_period)
+		hvec_retime();
+	hvec_apply_visarea();
+}
+
+
+void screen_set_raw(UINT32 pixclock, UINT16 htotal, UINT16 hbend, UINT16 hbstart, UINT16 vtotal, UINT16 vbend, UINT16 vbstart)
+{
+	struct rectangle visarea;
+
+	hvec_check();
+	if (pixclock == 0 || htotal == 0 || vtotal == 0)
+		return;
+
+	visarea.min_x = hbend;
+	visarea.max_x = hbstart - 1;
+	visarea.min_y = vbend;
+	visarea.max_y = vbstart - 1;
+	hvec.pixclock = pixclock;
+	screen_configure(htotal, vtotal, &visarea, (double)htotal * (double)vtotal / (double)pixclock);
+}
+
+
+int screen_vpos(void)
+{
+	double line, vpos;
+
+	hvec_check();
+	line = floor((timer_get_time() - hvec.refresh_start + hvec.pixel_period * 0.5) / hvec.scan_period);
+	vpos = fmod((double)hvec.visarea.min_y + line, (double)hvec.vtotal);
+	if (vpos < 0)
+		vpos += hvec.vtotal;
+	return (int)vpos;
+}
+
+
+int screen_hpos(void)
+{
+	double elapsed, line;
+	int hpos;
+
+	hvec_check();
+	elapsed = timer_get_time() - hvec.refresh_start + hvec.pixel_period * 0.5;
+	line = floor(elapsed / hvec.scan_period);
+	hpos = (int)((elapsed - line * hvec.scan_period) / hvec.pixel_period);
+	if (hpos < 0)
+		hpos = 0;
+	if (hpos > hvec.htotal - 1)
+		hpos = hvec.htotal - 1;
+	return hpos;
+}
+
+
+int screen_vblank(void)
+{
+	int vpos = screen_vpos();
+	return (vpos < hvec.visarea.min_y || vpos > hvec.visarea.max_y) ? 1 : 0;
+}
+
+
+int screen_hblank(void)
+{
+	int hpos = screen_hpos();
+	return (hpos < hvec.visarea.min_x || hpos > hvec.visarea.max_x) ? 1 : 0;
+}
+
+
+double screen_time_until_pos(int vpos, int hpos)
+{
+	double now, target, half;
+	int line;
+
+	hvec_check();
+	vpos %= hvec.vtotal;
+	if (vpos < 0)
+		vpos += hvec.vtotal;
+	if (hpos < 0)
+		hpos = 0;
+	if (hpos > hvec.htotal - 1)
+		hpos = hvec.htotal - 1;
+
+	line = vpos - hvec.visarea.min_y;
+	if (line < 0)
+		line += hvec.vtotal;
+
+	now = timer_get_time();
+	target = hvec.refresh_start + (double)line * hvec.scan_period + (double)hpos * hvec.pixel_period;
+	half = hvec.pixel_period * 0.5;
+	if (target <= now + half)
+		target += hvec.frame_period * (floor((now + half - target) / hvec.frame_period) + 1.0);
+	else if (target - hvec.frame_period > now + half)
+		target -= hvec.frame_period * floor((target - now - half) / hvec.frame_period);
+	return target - now;
+}
+
+
+double screen_time_until_vblank_start(void)
+{
+	return screen_time_until_pos(hvec.visarea.max_y + 1, 0);
+}
+
+
+double screen_time_until_vblank_end(void)
+{
+	return screen_time_until_pos(hvec.visarea.min_y, 0);
+}
+
+
+double screen_scan_period(void)
+{
+	hvec_check();
+	return hvec.scan_period;
+}
+
+
+double screen_frame_period(void)
+{
+	hvec_check();
+	return hvec.frame_period;
+}
+
+
+int screen_width(void)
+{
+	hvec_check();
+	return hvec.htotal;
+}
+
+
+int screen_height(void)
+{
+	hvec_check();
+	return hvec.vtotal;
+}
+
+
+const struct rectangle *screen_visible_area(void)
+{
+	hvec_check();
+	return &Machine->visible_area;
+}
+
+
+int screen_frame_number(void)
+{
+	hvec_check();
+	return hvec.frame_number;
 }
 
 
@@ -1558,12 +1879,18 @@ static void cpu_vblankcallback(int param)
 	/* is it a real VBLANK? */
 	if (!--vblank_countdown)
 	{
+		if (Machine->drv->screen_timing_mode == SCREEN_TIMING_HVEC)
+			hvec.frame_number++;
+
 		/* do we update the screen now? */
 		if (!(Machine->drv->video_attributes & VIDEO_UPDATE_AFTER_VBLANK))
 			time_to_quit = updatescreen();
 
 		/* Set the timer to update the screen */
-		timer_set(TIME_IN_USEC(Machine->drv->vblank_duration), 0, cpu_updatecallback);
+		if (Machine->drv->screen_timing_mode == SCREEN_TIMING_HVEC)
+			timer_set(hvec.vblank_time, 0, cpu_updatecallback);
+		else
+			timer_set(TIME_IN_USEC(Machine->drv->vblank_duration), 0, cpu_updatecallback);
 
 		/* reset the globals */
 		cpu_vblankreset();
@@ -1607,6 +1934,18 @@ static void cpu_updatecallback(int param)
 
 	/* reset the refresh timer */
 	timer_adjust(refresh_timer, TIME_NEVER, 0, 0);
+	if (Machine->drv->screen_timing_mode == SCREEN_TIMING_HVEC)
+		hvec.refresh_start = timer_get_time();
+}
+
+
+static void hvec_first_refresh(int param)
+{
+	vblank = 0;
+	inputport_vblank_end();
+	reset_partial_updates();
+	timer_adjust(refresh_timer, TIME_NEVER, 0, 0);
+	hvec.refresh_start = timer_get_time();
 }
 
 
@@ -1743,7 +2082,10 @@ static void cpu_inittimers(void)
 	ipf = Machine->drv->cpu_slices_per_frame;
 	if (ipf <= 0)
 		ipf = 1;
-	timeslice_period = TIME_IN_HZ(Machine->drv->frames_per_second * ipf);
+	if (Machine->drv->screen_timing_mode == SCREEN_TIMING_HVEC)
+		timeslice_period = hvec.frame_period / (double)ipf;
+	else
+		timeslice_period = TIME_IN_HZ(Machine->drv->frames_per_second * ipf);
 	timeslice_timer = timer_alloc(cpu_timeslicecallback);
 	timer_adjust(timeslice_timer, timeslice_period, 0, timeslice_period);
 
@@ -1792,7 +2134,10 @@ static void cpu_inittimers(void)
 	}
 
 	/* allocate a vblank timer at the frame rate * the LCD number of interrupts per frame */
-	vblank_period = TIME_IN_HZ(Machine->drv->frames_per_second * vblank_multiplier);
+	if (Machine->drv->screen_timing_mode == SCREEN_TIMING_HVEC)
+		vblank_period = hvec.frame_period / (double)vblank_multiplier;
+	else
+		vblank_period = TIME_IN_HZ(Machine->drv->frames_per_second * vblank_multiplier);
 	vblank_timer = timer_alloc(cpu_vblankcallback);
 	vblank_countdown = vblank_multiplier;
 
@@ -1809,7 +2154,10 @@ static void cpu_inittimers(void)
 		/* compute the average number of cycles per interrupt */
 		if (ipf <= 0)
 			ipf = 1;
-		cpu[cpunum].vblankint_period = TIME_IN_HZ(Machine->drv->frames_per_second * ipf);
+		if (Machine->drv->screen_timing_mode == SCREEN_TIMING_HVEC)
+			cpu[cpunum].vblankint_period = hvec.frame_period / (double)ipf;
+		else
+			cpu[cpunum].vblankint_period = TIME_IN_HZ(Machine->drv->frames_per_second * ipf);
 		cpu[cpunum].vblankint_timer = timer_alloc(NULL);
 
 		/* see if we need to allocate a CPU timer */
@@ -1825,6 +2173,15 @@ static void cpu_inittimers(void)
 	/* note that since we start the first frame on the refresh, we can't pulse starting
 	   immediately; instead, we back up one VBLANK period, and inch forward until we hit
 	   positive time. That time will be the time of the first VBLANK timer callback */
+	if (Machine->drv->screen_timing_mode == SCREEN_TIMING_HVEC)
+	{
+		vblank = 1;
+		hvec.frame_number = 0;
+		hvec.refresh_start = timer_get_time() + hvec.vblank_time;
+		timer_set(hvec.vblank_time, 0, hvec_first_refresh);
+		timer_set(vblank_period, 0, cpu_firstvblankcallback);
+		return;
+	}
 	first_time = -TIME_IN_USEC(Machine->drv->vblank_duration) + vblank_period;
 	while (first_time < 0)
 	{
