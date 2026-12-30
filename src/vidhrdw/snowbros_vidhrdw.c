@@ -222,3 +222,90 @@ VIDEO_UPDATE( snowbro3 )
 				&Machine->visible_area,TRANSPARENCY_PEN,0);
 	}
 }
+
+
+/* Honey Doll: two sprite lists interleaved, 8bpp (high bytes) and 4bpp (low bytes) */
+VIDEO_UPDATE( honeydol )
+{
+	int offs;
+
+	fillbitmap(bitmap, Machine->pens[0xf0], cliprect);
+
+	for (offs = 0x0000/2; offs < 0x2000/2; offs += 8)
+	{
+		int dx, dy, tilecolour, attr, flipx, flipy, tile;
+
+		/* 8bpp gfx */
+		dx         = (spriteram16[offs+4] >> 8) & 0xff;
+		dy         = (spriteram16[offs+5] >> 8) & 0xff;
+		tilecolour = (spriteram16[offs+3] >> 8) & 3;
+		attr       = spriteram16[offs+7] >> 8;
+		flipx      = attr & 0x80;
+		flipy      = attr & 0x40;
+		tile       = ((attr & 0x3f) << 8) + ((spriteram16[offs+6] >> 8) & 0xff);
+
+		if (flip_screen)
+		{
+			dx = 240 - dx;
+			dy = 240 - dy;
+			flipx = !flipx;
+			flipy = !flipy;
+		}
+
+		drawgfx(bitmap, Machine->gfx[1], tile, tilecolour, flipx, flipy, dx, dy, cliprect, TRANSPARENCY_PEN, 0);
+
+		/* 4bpp gfx */
+		dx         = spriteram16[offs+4] & 0xff;
+		dy         = spriteram16[offs+5] & 0xff;
+		tilecolour = spriteram16[offs+3];
+		attr       = spriteram16[offs+7];
+		flipx      = attr & 0x80;
+		flipy      = attr & 0x40;
+		tile       = ((attr & 0x3f) << 8) + (spriteram16[offs+6] & 0xff);
+
+		if (flip_screen)
+		{
+			dx = 240 - dx;
+			dy = 240 - dy;
+			flipx = !flipx;
+			flipy = !flipy;
+		}
+
+		tilecolour = (tilecolour & 0x03f0) >> 4;
+		tilecolour ^= 0x3f;	/* unusual, but correct */
+
+		drawgfx(bitmap, Machine->gfx[0], tile, tilecolour, flipx, flipy, dx, dy, cliprect, TRANSPARENCY_PEN, 0);
+	}
+}
+
+/* Twin Adventure: like Honey Doll, without the 8bpp list */
+VIDEO_UPDATE( twinadv )
+{
+	int offs;
+
+	fillbitmap(bitmap, Machine->pens[0xf0], cliprect);
+
+	for (offs = 0x0000/2; offs < 0x2000/2; offs += 8)
+	{
+		int dx         = spriteram16[offs+4] & 0xff;
+		int dy         = spriteram16[offs+5] & 0xff;
+		int tilecolour = spriteram16[offs+3];
+		int attr       = spriteram16[offs+7] & 0xff;
+		int flipx      = attr & 0x80;
+		int flipy      = attr & 0x40;
+		int tile       = ((attr & 0x3f) << 8) + (spriteram16[offs+6] & 0xff);
+
+		if (flip_screen)
+		{
+			dx = 240 - dx;
+			dy = 240 - dy;
+			flipx = !flipx;
+			flipy = !flipy;
+		}
+
+		tilecolour = (tilecolour & 0x00f0) >> 4;
+		tilecolour ^= 0xf;	/* unusual, but correct */
+
+		drawgfx(bitmap, Machine->gfx[0], tile, tilecolour, flipx, flipy, dx, dy, cliprect, TRANSPARENCY_PEN, 0);
+	}
+}
