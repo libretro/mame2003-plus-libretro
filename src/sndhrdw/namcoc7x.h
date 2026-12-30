@@ -50,4 +50,4 @@ static struct C352interface namcoc7x_c352_interface =	\
 
 #define NAMCO_C7X_SOUND(clock)	\
 	MDRV_SOUND_ATTRIBUTES(SOUND_SUPPORTS_STEREO)\
-	MDRV_SOUND_ADD(C352, namcoc7x_c352_interface )	\
+	MDRV_SOUND_ADD(C352, namcoc7x_c352_interface )
