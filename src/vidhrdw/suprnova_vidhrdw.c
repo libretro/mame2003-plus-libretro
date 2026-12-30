@@ -32,10 +32,11 @@ static int old_depthA=0, depthA=0;
 static int old_depthB=0, depthB=0;
 
 static int sprite_kludge_x=0, sprite_kludge_y=0;
+static int skns_sprite_region = REGION_GFX1;	/* RLE sprite data (galpani3 uses the same sprite chip) */
 
 static int skns_rle_decode ( int romoffset, int size )
 {
-	data8_t *src = memory_region (REGION_GFX1)+ romoffset;
+	data8_t *src = memory_region (skns_sprite_region)+ romoffset;
 	data8_t *dst = decodebuffer;
 
 	while(size>0) {
@@ -55,7 +56,7 @@ static int skns_rle_decode ( int romoffset, int size )
 			} while(code != 0xff);
 		}
 	}
-	return src-memory_region (REGION_GFX1);
+	return src-memory_region (skns_sprite_region);
 }
 
 void skns_sprite_kludge(int x, int y)
@@ -241,7 +242,9 @@ static void (*blit_z[4])(struct mame_bitmap *bitmap, const struct rectangle *cli
 	blit_fxy_z,
 };
 
-void skns_drawsprites( struct mame_bitmap *bitmap, const struct rectangle *cliprect )
+/* the sprite chip (CG24173 / CG24143), also on Gals Panic 3: draws spriteram (size bytes, 16 bytes per sprite)
+   with the sprite registers spc_regs; with pri_bits the pen gets the sprite priority in bits 14-15 */
+void skns_drawsprites_ex( struct mame_bitmap *bitmap, const struct rectangle *cliprect, data32_t *spriteram_source, int spriteram_bytes, data32_t *spc_regs, int region, int pri_bits )
 {
 	/*- SPR RAM Format -**
 
@@ -277,8 +280,8 @@ void skns_drawsprites( struct mame_bitmap *bitmap, const struct rectangle *clipr
 
 	/* sprite ram start / end is not really fixed registers change it */
 
-	data32_t *source = buffered_spriteram32;
-	data32_t *finish = source + spriteram_size/4;
+	data32_t *source = spriteram_source;
+	data32_t *finish = source + spriteram_bytes/4;
 
 	int group_x_offset[4];
 	int group_y_offset[4];
@@ -287,7 +290,7 @@ void skns_drawsprites( struct mame_bitmap *bitmap, const struct rectangle *clipr
 	int sprite_flip;
 	int sprite_x_scroll;
 	int sprite_y_scroll;
-	int disabled = skns_spc_regs[0x04/4] & 0x08; /* RWR1 */
+	int disabled = spc_regs[0x04/4] & 0x08; /* RWR1 */
 	int xsize,ysize, size, xpos=0,ypos=0, pri=0, romoffset, colour=0, xflip,yflip, joint;
 	int sx,sy;
 	int endromoffs=0;
@@ -295,38 +298,38 @@ void skns_drawsprites( struct mame_bitmap *bitmap, const struct rectangle *clipr
 	/*UINT16 zoomx, zoomy; */
 	UINT16 zoomx_m, zoomx_s, zoomy_m, zoomy_s;
 	
-	buffer_spriteram32_w(0,0,0);  /*hack */
+	skns_sprite_region = region;
 
 
 	if (!disabled){
 
-		group_enable    = (skns_spc_regs[0x00/4] & 0x0040) >> 6; /* RWR0 */
+		group_enable    = (spc_regs[0x00/4] & 0x0040) >> 6; /* RWR0 */
 
 		/* Sengekis uses global flip */
-		sprite_flip = (skns_spc_regs[0x04/4] & 0x03); /* RWR1 */
+		sprite_flip = (spc_regs[0x04/4] & 0x03); /* RWR1 */
 
-		sprite_y_scroll = ((skns_spc_regs[0x08/4] & 0x7fc0) >> 6); /* RWR2 */
-		sprite_x_scroll = ((skns_spc_regs[0x10/4] & 0x7fc0) >> 6); /* RWR4 */
+		sprite_y_scroll = ((spc_regs[0x08/4] & 0x7fc0) >> 6); /* RWR2 */
+		sprite_x_scroll = ((spc_regs[0x10/4] & 0x7fc0) >> 6); /* RWR4 */
 		if (sprite_y_scroll&0x100) sprite_y_scroll -= 0x200; /* Signed */
 		if (sprite_x_scroll&0x100) sprite_x_scroll -= 0x200; /* Signed */
 
-		group_x_offset[0] = (skns_spc_regs[0x18/4] & 0xffc0) >> 6; /* RWR6 */
-		group_y_offset[0] = (skns_spc_regs[0x1c/4] & 0xffc0) >> 6; /* RWR7 */
+		group_x_offset[0] = (spc_regs[0x18/4] & 0xffc0) >> 6; /* RWR6 */
+		group_y_offset[0] = (spc_regs[0x1c/4] & 0xffc0) >> 6; /* RWR7 */
 		if (group_x_offset[0]&0x200) group_x_offset[0] -= 0x400; /* Signed */
 		if (group_y_offset[0]&0x200) group_y_offset[0] -= 0x400; /* Signed */
 
-		group_x_offset[1] = (skns_spc_regs[0x20/4] & 0xffc0) >> 6; /* RWR8 */
-		group_y_offset[1] = (skns_spc_regs[0x24/4] & 0xffc0) >> 6; /* RWR9 */
+		group_x_offset[1] = (spc_regs[0x20/4] & 0xffc0) >> 6; /* RWR8 */
+		group_y_offset[1] = (spc_regs[0x24/4] & 0xffc0) >> 6; /* RWR9 */
 		if (group_x_offset[1]&0x200) group_x_offset[1] -= 0x400; /* Signed */
 		if (group_y_offset[1]&0x200) group_y_offset[1] -= 0x400; /* Signed */
 
-		group_x_offset[2] = (skns_spc_regs[0x28/4] & 0xffc0) >> 6; /* RWR10 */
-		group_y_offset[2] = (skns_spc_regs[0x2c/4] & 0xffc0) >> 6; /* RWR11 */
+		group_x_offset[2] = (spc_regs[0x28/4] & 0xffc0) >> 6; /* RWR10 */
+		group_y_offset[2] = (spc_regs[0x2c/4] & 0xffc0) >> 6; /* RWR11 */
 		if (group_x_offset[2]&0x200) group_x_offset[2] -= 0x400; /* Signed */
 		if (group_y_offset[2]&0x200) group_y_offset[2] -= 0x400; /* Signed */
 
-		group_x_offset[3] = (skns_spc_regs[0x30/4] & 0xffc0) >> 6; /* RWR12 */
-		group_y_offset[3] = (skns_spc_regs[0x34/4] & 0xffc0) >> 6; /* RWR13 */
+		group_x_offset[3] = (spc_regs[0x30/4] & 0xffc0) >> 6; /* RWR12 */
+		group_y_offset[3] = (spc_regs[0x34/4] & 0xffc0) >> 6; /* RWR13 */
 		if (group_x_offset[3]&0x200) group_x_offset[3] -= 0x400; /* Signed */
 		if (group_y_offset[3]&0x200) group_y_offset[3] -= 0x400; /* Signed */
 
@@ -460,7 +463,7 @@ void skns_drawsprites( struct mame_bitmap *bitmap, const struct rectangle *clipr
 			/*zoomx = source[2] >> 16; */
 			/*zoomy = source[3] >> 16; */
 
-			romoffset &= memory_region_length (REGION_GFX1)-1;
+			romoffset &= memory_region_length (region)-1;
 
 			endromoffs = skns_rle_decode ( romoffset, size );
 
@@ -468,7 +471,7 @@ void skns_drawsprites( struct mame_bitmap *bitmap, const struct rectangle *clipr
 /*			if(!( (keyboard_pressed(KEYCODE_Q)&&(pri==0)) || (keyboard_pressed(KEYCODE_W)&&(pri==1)) || (keyboard_pressed(KEYCODE_E)&&(pri==2)) || (keyboard_pressed(KEYCODE_D)&&(pri==3)) )) */
 /*			if( !(keyboard_pressed(KEYCODE_Q) && ((source[0] & 0x00800000)>>24)) ) */
 			{
-				int NewColour = colour*256;
+				int NewColour = colour*256 + (pri_bits ? (pri << 14) : 0);
 
 				if(zoomx_m || zoomx_s || zoomy_m || zoomy_s)
 				{
@@ -560,6 +563,13 @@ void skns_drawsprites( struct mame_bitmap *bitmap, const struct rectangle *clipr
 		source+=4;
 		}
 	}
+}
+
+void skns_drawsprites( struct mame_bitmap *bitmap, const struct rectangle *cliprect )
+{
+	data32_t *source = buffered_spriteram32;
+	buffer_spriteram32_w(0,0,0);  /*hack */
+	skns_drawsprites_ex(bitmap, cliprect, source, spriteram_size, skns_spc_regs, REGION_GFX1, 0);
 }
 
 static struct tilemap *skns_tilemap_A;
