@@ -1,0 +1,4139 @@
+<?xml version="1.0"?>
+<!DOCTYPE mame [
+<!ELEMENT mame (game+)>
+	<!ELEMENT game (description, year?, manufacturer, history?, biosset*, rom*, disk*, sample*, chip*, video?, sound?, input?, dipswitch*, driver?)>
+		<!ATTLIST game name CDATA #REQUIRED>
+		<!ATTLIST game sourcefile CDATA #IMPLIED>
+		<!ATTLIST game runnable (yes|no) "yes">
+		<!ATTLIST game cloneof CDATA #IMPLIED>
+		<!ATTLIST game romof CDATA #IMPLIED>
+		<!ATTLIST game sampleof CDATA #IMPLIED>
+		<!ELEMENT description (#PCDATA)>
+		<!ELEMENT year (#PCDATA)>
+		<!ELEMENT manufacturer (#PCDATA)>
+		<!ELEMENT biosset EMPTY>
+			<!ATTLIST biosset name CDATA #REQUIRED>
+			<!ATTLIST biosset description CDATA #REQUIRED>
+			<!ATTLIST biosset default (yes|no) "no">
+		<!ELEMENT rom EMPTY>
+			<!ATTLIST rom name CDATA #REQUIRED>
+			<!ATTLIST rom bios CDATA #IMPLIED>
+			<!ATTLIST rom size CDATA #REQUIRED>
+			<!ATTLIST rom crc CDATA #IMPLIED>
+			<!ATTLIST rom md5 CDATA #IMPLIED>
+			<!ATTLIST rom sha1 CDATA #IMPLIED>
+			<!ATTLIST rom merge CDATA #IMPLIED>
+			<!ATTLIST rom region CDATA #IMPLIED>
+			<!ATTLIST rom offset CDATA #IMPLIED>
+			<!ATTLIST rom status (baddump|nodump|good) "good">
+			<!ATTLIST rom dispose (yes|no) "no">
+			<!ATTLIST rom soundonly (yes|no) "no">
+		<!ELEMENT disk EMPTY>
+			<!ATTLIST disk name CDATA #REQUIRED>
+			<!ATTLIST disk md5 CDATA #IMPLIED>
+			<!ATTLIST disk sha1 CDATA #IMPLIED>
+			<!ATTLIST disk region CDATA #IMPLIED>
+			<!ATTLIST disk index CDATA #IMPLIED>
+		<!ELEMENT sample EMPTY>
+			<!ATTLIST sample name CDATA #REQUIRED>
+		<!ELEMENT chip EMPTY>
+			<!ATTLIST chip name CDATA #REQUIRED>
+			<!ATTLIST chip type (cpu|audio) #REQUIRED>
+			<!ATTLIST chip soundonly (yes|no) "no">
+			<!ATTLIST chip clock CDATA #IMPLIED>
+		<!ELEMENT video EMPTY>
+			<!ATTLIST video screen (raster|vector) #REQUIRED>
+			<!ATTLIST video orientation (vertical|horizontal) #REQUIRED>
+			<!ATTLIST video width CDATA #IMPLIED>
+			<!ATTLIST video height CDATA #IMPLIED>
+			<!ATTLIST video aspectx CDATA #IMPLIED>
+			<!ATTLIST video aspecty CDATA #IMPLIED>
+			<!ATTLIST video refresh CDATA #REQUIRED>
+		<!ELEMENT sound EMPTY>
+			<!ATTLIST sound channels CDATA #REQUIRED>
+		<!ELEMENT input EMPTY>
+			<!ATTLIST input service (yes|no) "no">
+			<!ATTLIST input tilt (yes|no) "no">
+			<!ATTLIST input players CDATA #REQUIRED>
+			<!ATTLIST input control CDATA #IMPLIED>
+			<!ATTLIST input buttons CDATA #IMPLIED>
+			<!ATTLIST input coins CDATA #IMPLIED>
+		<!ELEMENT dipswitch (dipvalue*)>
+			<!ATTLIST dipswitch name CDATA #REQUIRED>
+			<!ELEMENT dipvalue EMPTY>
+				<!ATTLIST dipvalue name CDATA #REQUIRED>
+				<!ATTLIST dipvalue default (yes|no) "no">
+		<!ELEMENT driver EMPTY>
+			<!ATTLIST driver status (good|preliminary|protection) #REQUIRED>
+			<!ATTLIST driver color (good|imperfect|preliminary) #REQUIRED>
+			<!ATTLIST driver sound (good|imperfect|preliminary) #REQUIRED>
+			<!ATTLIST driver graphic (good|imperfect) #REQUIRED>
+			<!ATTLIST driver palettesize CDATA #REQUIRED>
+]>
+
+<mame>
+	<game name="primrag2" sourcefile="zn.c">
+		<description>Primal Rage II (Test Version 0.36a)</description>
+		<year>1997</year>
+		<manufacturer>Atari</manufacturer>
+		<disk name="primrag2" sha1="bc615068ddf4fd967f770ee01c02f285c052c4c5" region="disks" index="0"/>
+		<chip type="cpu" name="PSX CPU" clock="16934400"/>
+		<chip type="audio" name="PSX SPU"/>
+		<video screen="raster" orientation="horizontal" width="640" height="480" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="6" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Freeze">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="jdredd" sourcefile="zn.c">
+		<description>Judge Dredd (Rev C Dec. 17 1997)</description>
+		<year>1996</year>
+		<manufacturer>Acclaim</manufacturer>
+		<disk name="jdreddc" sha1="eee205f83e5f590f8baf36452c873d7063156bd0" region="disks" index="0"/>
+		<chip type="cpu" name="PSX CPU" clock="16934400"/>
+		<chip type="audio" name="PSX SPU"/>
+		<video screen="raster" orientation="horizontal" width="640" height="480" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="lightgun" buttons="2" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Freeze">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="jdreddb" sourcefile="zn.c" cloneof="jdredd" romof="jdredd">
+		<description>Judge Dredd (Rev B Nov. 26 1997)</description>
+		<year>1996</year>
+		<manufacturer>Acclaim</manufacturer>
+		<disk name="jdreddb" sha1="20f696fa6e1fbf97793bac2a794631c5dd4fb39a" region="disks" index="0"/>
+		<chip type="cpu" name="PSX CPU" clock="16934400"/>
+		<chip type="audio" name="PSX SPU"/>
+		<video screen="raster" orientation="horizontal" width="640" height="480" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="lightgun" buttons="2" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Freeze">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="chaoshea" sourcefile="zn.c">
+		<description>Chaos Heat (V2.09O 1998/10/02 17:00)</description>
+		<year>1998</year>
+		<manufacturer>Taito</manufacturer>
+		<disk name="chaosheat" sha1="c13b7d7025eee05f1f696d108801c7bafb3f1356" region="disks" index="0"/>
+		<chip type="cpu" name="PSX CPU" clock="25000000"/>
+		<chip type="cpu" soundonly="yes" name="MN10200" clock="6250000"/>
+		<chip type="audio" name="PSX SPU"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="640" height="480" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="3" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Test Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="BIOS Flash (JP1, restart)">
+			<dipvalue name="Auto"/>
+			<dipvalue name="On"/>
+			<dipvalue name="Off" default="yes"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="chaosheaj" sourcefile="zn.c" cloneof="chaoshea" romof="chaoshea">
+		<description>Chaos Heat (V2.08J 1998/09/25 17:00)</description>
+		<year>1998</year>
+		<manufacturer>Taito</manufacturer>
+		<disk name="chaosheatj" sha1="2f211ac08675ea8ec33c7659a13951db94eaa627" region="disks" index="0"/>
+		<chip type="cpu" name="PSX CPU" clock="25000000"/>
+		<chip type="cpu" soundonly="yes" name="MN10200" clock="6250000"/>
+		<chip type="audio" name="PSX SPU"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="640" height="480" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="3" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Test Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="BIOS Flash (JP1, restart)">
+			<dipvalue name="Auto"/>
+			<dipvalue name="On"/>
+			<dipvalue name="Off" default="yes"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="raycris" sourcefile="zn.c">
+		<description>RayCrisis (V2.03O 1998/11/15 15:43)</description>
+		<year>1998</year>
+		<manufacturer>Taito</manufacturer>
+		<disk name="raycris" sha1="9d255710c87c3286542d357820d828807cc6ca07" region="disks" index="0"/>
+		<chip type="cpu" name="PSX CPU" clock="25000000"/>
+		<chip type="cpu" soundonly="yes" name="MN10200" clock="6250000"/>
+		<chip type="audio" name="PSX SPU"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="640" height="480" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="3" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Test Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="BIOS Flash (JP1, restart)">
+			<dipvalue name="Auto"/>
+			<dipvalue name="On"/>
+			<dipvalue name="Off" default="yes"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="raycrisj" sourcefile="zn.c" cloneof="raycris" romof="raycris">
+		<description>RayCrisis (V2.03J 1998/11/15 15:43)</description>
+		<year>1998</year>
+		<manufacturer>Taito</manufacturer>
+		<disk name="raycrisj" sha1="015cb0e6c4421cc38809de28c4793b4491386aee" region="disks" index="0"/>
+		<chip type="cpu" name="PSX CPU" clock="25000000"/>
+		<chip type="cpu" soundonly="yes" name="MN10200" clock="6250000"/>
+		<chip type="audio" name="PSX SPU"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="640" height="480" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="3" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Test Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="BIOS Flash (JP1, restart)">
+			<dipvalue name="Auto"/>
+			<dipvalue name="On"/>
+			<dipvalue name="Off" default="yes"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="spuzbobl" sourcefile="zn.c">
+		<description>Super Puzzle Bobble (V2.05O 1999/2/24 18:00)</description>
+		<year>1999</year>
+		<manufacturer>Taito</manufacturer>
+		<disk name="spuzbobl" sha1="1b1c72fb7e5656021485fefaef8f2ba48e2b4ea8" region="disks" index="0"/>
+		<chip type="cpu" name="PSX CPU" clock="25000000"/>
+		<chip type="cpu" soundonly="yes" name="MN10200" clock="6250000"/>
+		<chip type="audio" name="PSX SPU"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="640" height="480" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="3" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Test Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="BIOS Flash (JP1, restart)">
+			<dipvalue name="Auto"/>
+			<dipvalue name="On"/>
+			<dipvalue name="Off" default="yes"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="spuzboblj" sourcefile="zn.c" cloneof="spuzbobl" romof="spuzbobl">
+		<description>Super Puzzle Bobble (V2.04J 1999/2/17 02:10)</description>
+		<year>1999</year>
+		<manufacturer>Taito</manufacturer>
+		<disk name="spuzbobj" sha1="dac433cf88543d2499bf797d7406b82ae4338726" region="disks" index="0"/>
+		<chip type="cpu" name="PSX CPU" clock="25000000"/>
+		<chip type="cpu" soundonly="yes" name="MN10200" clock="6250000"/>
+		<chip type="audio" name="PSX SPU"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="640" height="480" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="3" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Test Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="BIOS Flash (JP1, restart)">
+			<dipvalue name="Auto"/>
+			<dipvalue name="On"/>
+			<dipvalue name="Off" default="yes"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="gobyrc" sourcefile="zn.c">
+		<description>Go By RC (V2.03O 1999/05/25 13:31)</description>
+		<year>1999</year>
+		<manufacturer>Taito</manufacturer>
+		<disk name="gobyrc" sha1="0bee1f495fc8b033fd56aad9260ae94abb35eb58" region="disks" index="0"/>
+		<chip type="cpu" name="PSX CPU" clock="25000000"/>
+		<chip type="cpu" soundonly="yes" name="MN10200" clock="6250000"/>
+		<chip type="audio" name="PSX SPU"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="640" height="480" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="1" control="paddle" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Test Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="BIOS Flash (JP1, restart)">
+			<dipvalue name="Auto"/>
+			<dipvalue name="On"/>
+			<dipvalue name="Off" default="yes"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="rcdego" sourcefile="zn.c" cloneof="gobyrc" romof="gobyrc">
+		<description>RC De Go (V2.03J 1999/05/22 19:29)</description>
+		<year>1999</year>
+		<manufacturer>Taito</manufacturer>
+		<disk name="rcdego" sha1="9e177f2a3954cfea0c8c5a288e116324d10f5dd1" region="disks" index="0"/>
+		<chip type="cpu" name="PSX CPU" clock="25000000"/>
+		<chip type="cpu" soundonly="yes" name="MN10200" clock="6250000"/>
+		<chip type="audio" name="PSX SPU"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="640" height="480" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="1" control="paddle" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Test Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="BIOS Flash (JP1, restart)">
+			<dipvalue name="Auto"/>
+			<dipvalue name="On"/>
+			<dipvalue name="Off" default="yes"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="flipmaze" sourcefile="zn.c">
+		<description>Flip Maze (V2.04J 1999/09/02 20:00)</description>
+		<year>1999</year>
+		<manufacturer>MOSS / Taito</manufacturer>
+		<disk name="flipmaze" sha1="423b6c06f4f2d9a608ce20b61a3ac11687d22c40" region="disks" index="0"/>
+		<chip type="cpu" name="PSX CPU" clock="25000000"/>
+		<chip type="cpu" soundonly="yes" name="MN10200" clock="6250000"/>
+		<chip type="audio" name="PSX SPU"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="640" height="480" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="3" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Test Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="BIOS Flash (JP1, restart)">
+			<dipvalue name="Auto"/>
+			<dipvalue name="On"/>
+			<dipvalue name="Off" default="yes"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="mawasunda" sourcefile="zn.c">
+		<description>Mawasunda!! (V2.08J 2000/02/01 11:02:54)</description>
+		<year>2000</year>
+		<manufacturer>Taito</manufacturer>
+		<disk name="e83-01__" sha1="ae5b14186905c93401ca65231dec43724df7957a" region="disks" index="0"/>
+		<chip type="cpu" name="PSX CPU" clock="16934400"/>
+		<chip type="cpu" soundonly="yes" name="MN10200" clock="6250000"/>
+		<chip type="audio" name="PSX SPU"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="640" height="480" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="stick" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Test Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="BIOS Flash (JP1, restart)">
+			<dipvalue name="Auto"/>
+			<dipvalue name="On"/>
+			<dipvalue name="Off" default="yes"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="shikigam" sourcefile="zn.c">
+		<description>Shikigami no Shiro (V2.03J 2001/08/07 18:11)</description>
+		<year>2001</year>
+		<manufacturer>Alfa System / Taito</manufacturer>
+		<disk name="shikigam" sha1="fa49a0bc47f5cb7c30d7e49e2c3696b21bafb840" region="disks" index="0"/>
+		<chip type="cpu" name="PSX CPU" clock="25000000"/>
+		<chip type="cpu" soundonly="yes" name="MN10200" clock="6250000"/>
+		<chip type="audio" name="PSX SPU"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="vertical" width="480" height="640" aspectx="3" aspecty="4" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="3" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Test Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="BIOS Flash (JP1, restart)">
+			<dipvalue name="Auto"/>
+			<dipvalue name="On"/>
+			<dipvalue name="Off" default="yes"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="shikigama" sourcefile="zn.c" cloneof="shikigam" romof="shikigam">
+		<description>Shikigami no Shiro - internal build (V1.02J 2001/09/27 18:45)</description>
+		<year>2001</year>
+		<manufacturer>Alfa System / Taito</manufacturer>
+		<disk name="shikigama" sha1="a6fe194c86730963301be9710782ca4ac1bf3e8d" region="disks" index="0"/>
+		<chip type="cpu" name="PSX CPU" clock="25000000"/>
+		<chip type="cpu" soundonly="yes" name="MN10200" clock="6250000"/>
+		<chip type="audio" name="PSX SPU"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="vertical" width="480" height="640" aspectx="3" aspecty="4" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="3" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Test Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="BIOS Flash (JP1, restart)">
+			<dipvalue name="Auto"/>
+			<dipvalue name="On"/>
+			<dipvalue name="Off" default="yes"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="sianniv" sourcefile="zn.c">
+		<description>Space Invaders Anniversary (V2.02J 2003/09/12 20:00)</description>
+		<year>2003</year>
+		<manufacturer>Taito</manufacturer>
+		<disk name="sianniv" sha1="1e08b813190a9e1baf29bc16884172d6c8da7ae3" region="disks" index="0"/>
+		<chip type="cpu" name="PSX CPU" clock="25000000"/>
+		<chip type="cpu" soundonly="yes" name="MN10200" clock="6250000"/>
+		<chip type="audio" name="PSX SPU"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="vertical" width="480" height="640" aspectx="3" aspecty="4" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="3" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Test Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="BIOS Flash (JP1, restart)">
+			<dipvalue name="Auto"/>
+			<dipvalue name="On"/>
+			<dipvalue name="Off" default="yes"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="kollon" sourcefile="zn.c">
+		<description>Kollon (V2.04JA 2003/11/01 12:00)</description>
+		<year>2003</year>
+		<manufacturer>CyberFront</manufacturer>
+		<disk name="kollon" sha1="d8ea5b5b0ee99004b16ef89883e23de6c7ddd7ce" region="disks" index="0"/>
+		<chip type="cpu" name="PSX CPU" clock="25000000"/>
+		<chip type="cpu" soundonly="yes" name="MN10200" clock="6250000"/>
+		<chip type="audio" name="PSX SPU"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="640" height="480" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="3" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Test Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="BIOS Flash (JP1, restart)">
+			<dipvalue name="Auto"/>
+			<dipvalue name="On"/>
+			<dipvalue name="Off" default="yes"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="kollonc" sourcefile="zn.c" cloneof="kollon" romof="kollon">
+		<description>Kollon (V2.04JC 2003/11/01 12:00)</description>
+		<year>2003</year>
+		<manufacturer>CyberFront</manufacturer>
+		<disk name="kollonc" sha1="ce62181659701cfb8f7c564870ab902be4d8e060" region="disks" index="0"/>
+		<chip type="cpu" name="PSX CPU" clock="25000000"/>
+		<chip type="cpu" soundonly="yes" name="MN10200" clock="6250000"/>
+		<chip type="audio" name="PSX SPU"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="640" height="480" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="3" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Test Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="BIOS Flash (JP1, restart)">
+			<dipvalue name="Auto" default="yes"/>
+			<dipvalue name="On"/>
+			<dipvalue name="Off"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="otenamih" sourcefile="zn.c">
+		<description>Otenami Haiken (V2.04J 1999/02/01 18:00:00)</description>
+		<year>1999</year>
+		<manufacturer>Success</manufacturer>
+		<disk name="otenamih" sha1="b3babe3a1876c43745616ee1e7d87276ce7dad0b" region="disks" index="0"/>
+		<chip type="cpu" name="PSX CPU" clock="25000000"/>
+		<chip type="cpu" soundonly="yes" name="MN10200" clock="6250000"/>
+		<chip type="audio" name="PSX SPU"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="640" height="480" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="3" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Test Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="BIOS Flash (JP1, restart)">
+			<dipvalue name="Auto"/>
+			<dipvalue name="On"/>
+			<dipvalue name="Off" default="yes"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="psyvaria" sourcefile="zn.c">
+		<description>Psyvariar -Medium Unit- (V2.02O 2000/02/22 13:00)</description>
+		<year>2000</year>
+		<manufacturer>Success</manufacturer>
+		<disk name="psyvaria" sha1="3c7fca5180356190a8bf94b22a847fdd2e6a4e13" region="disks" index="0"/>
+		<chip type="cpu" name="PSX CPU" clock="25000000"/>
+		<chip type="cpu" soundonly="yes" name="MN10200" clock="6250000"/>
+		<chip type="audio" name="PSX SPU"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="vertical" width="480" height="640" aspectx="3" aspecty="4" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="3" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Test Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="BIOS Flash (JP1, restart)">
+			<dipvalue name="Auto"/>
+			<dipvalue name="On"/>
+			<dipvalue name="Off" default="yes"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="psyvarij" sourcefile="zn.c" cloneof="psyvaria" romof="psyvaria">
+		<description>Psyvariar -Medium Unit- (V2.04J 2000/02/15 11:00)</description>
+		<year>2000</year>
+		<manufacturer>Success</manufacturer>
+		<disk name="psyvarij" sha1="b981a42a10069322b77f7a268beae1d409b4156d" region="disks" index="0"/>
+		<chip type="cpu" name="PSX CPU" clock="25000000"/>
+		<chip type="cpu" soundonly="yes" name="MN10200" clock="6250000"/>
+		<chip type="audio" name="PSX SPU"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="vertical" width="480" height="640" aspectx="3" aspecty="4" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="3" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Test Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="BIOS Flash (JP1, restart)">
+			<dipvalue name="Auto"/>
+			<dipvalue name="On"/>
+			<dipvalue name="Off" default="yes"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="psyvarrv" sourcefile="zn.c">
+		<description>Psyvariar -Revision- (V2.04J 2000/08/11 22:00)</description>
+		<year>2000</year>
+		<manufacturer>Success</manufacturer>
+		<disk name="psyvarrv" sha1="277c4f52502bcd7acc1889840962ec80d56465f3" region="disks" index="0"/>
+		<chip type="cpu" name="PSX CPU" clock="25000000"/>
+		<chip type="cpu" soundonly="yes" name="MN10200" clock="6250000"/>
+		<chip type="audio" name="PSX SPU"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="vertical" width="480" height="640" aspectx="3" aspecty="4" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="3" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Test Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="BIOS Flash (JP1, restart)">
+			<dipvalue name="Auto"/>
+			<dipvalue name="On"/>
+			<dipvalue name="Off" default="yes"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="zokuoten" sourcefile="zn.c">
+		<description>Zoku Otenamihaiken (V2.05J 2003/05/12 18:00)</description>
+		<year>2003</year>
+		<manufacturer>Success</manufacturer>
+		<disk name="zokuoten" sha1="116e58c90f39a3c18ca6fe0216c998ba02c58814" region="disks" index="0"/>
+		<chip type="cpu" name="PSX CPU" clock="25000000"/>
+		<chip type="cpu" soundonly="yes" name="MN10200" clock="6250000"/>
+		<chip type="audio" name="PSX SPU"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="640" height="480" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="3" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Test Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="BIOS Flash (JP1, restart)">
+			<dipvalue name="Auto"/>
+			<dipvalue name="On"/>
+			<dipvalue name="Off" default="yes"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="zokuotena" sourcefile="zn.c" cloneof="zokuoten" romof="zokuoten">
+		<description>Zoku Otenamihaiken (V2.03J 2001/02/16 16:00)</description>
+		<year>2001</year>
+		<manufacturer>Success</manufacturer>
+		<disk name="zokuotena" sha1="5ce13db00518f96af64935176c71ec68d2a51938" region="disks" index="0"/>
+		<chip type="cpu" name="PSX CPU" clock="25000000"/>
+		<chip type="cpu" soundonly="yes" name="MN10200" clock="6250000"/>
+		<chip type="audio" name="PSX SPU"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="640" height="480" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="3" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Test Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="BIOS Flash (JP1, restart)">
+			<dipvalue name="Auto"/>
+			<dipvalue name="On"/>
+			<dipvalue name="Off" default="yes"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="zooo" sourcefile="zn.c">
+		<description>Zooo (V2.01JA 2004/04/13 12:00)</description>
+		<year>2004</year>
+		<manufacturer>Success</manufacturer>
+		<disk name="zooo" sha1="e275b3141b2bc49142990e6b497a5394a314a30b" region="disks" index="0"/>
+		<chip type="cpu" name="PSX CPU" clock="25000000"/>
+		<chip type="cpu" soundonly="yes" name="MN10200" clock="6250000"/>
+		<chip type="audio" name="PSX SPU"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="640" height="480" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="3" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Test Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="BIOS Flash (JP1, restart)">
+			<dipvalue name="Auto"/>
+			<dipvalue name="On"/>
+			<dipvalue name="Off" default="yes"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="otenamhf" sourcefile="zn.c">
+		<description>Otenami Haiken Final (V2.07JC 2005/04/20 15:36)</description>
+		<year>2005</year>
+		<manufacturer>Success / Warashi</manufacturer>
+		<disk name="otenamhf" sha1="5b15c33bf401e5546d78e905f538513d6ffcf562" region="disks" index="0"/>
+		<chip type="cpu" name="PSX CPU" clock="25000000"/>
+		<chip type="cpu" soundonly="yes" name="MN10200" clock="6250000"/>
+		<chip type="audio" name="PSX SPU"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="640" height="480" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="3" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Test Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="BIOS Flash (JP1, restart)">
+			<dipvalue name="Auto" default="yes"/>
+			<dipvalue name="On"/>
+			<dipvalue name="Off"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="mahjngoh" sourcefile="zn.c">
+		<description>Mahjong Oh (V2.06J 1999/11/23 08:52:22)</description>
+		<year>1999</year>
+		<manufacturer>Warashi / Mahjong Kobo / Taito</manufacturer>
+		<disk name="mahjngoh" sha1="3ef1110d15582d7c0187438d7ad61765dd121cff" region="disks" index="0"/>
+		<chip type="cpu" name="PSX CPU" clock="25000000"/>
+		<chip type="cpu" soundonly="yes" name="MN10200" clock="6250000"/>
+		<chip type="audio" name="PSX SPU"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="640" height="480" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="1" control="joy8way" buttons="3" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Test Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="BIOS Flash (JP1, restart)">
+			<dipvalue name="Auto"/>
+			<dipvalue name="On"/>
+			<dipvalue name="Off" default="yes"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="shanghss" sourcefile="zn.c">
+		<description>Shanghai Shoryu Sairin (V2.03J 2000/05/26 12:45:28)</description>
+		<year>2000</year>
+		<manufacturer>Warashi</manufacturer>
+		<disk name="shanghss" sha1="7964f71ec5c81d2120d83b63a82f97fbad5a8e6d" region="disks" index="0"/>
+		<chip type="cpu" name="PSX CPU" clock="25000000"/>
+		<chip type="cpu" soundonly="yes" name="MN10200" clock="6250000"/>
+		<chip type="audio" name="PSX SPU"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="640" height="480" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="3" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Test Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="BIOS Flash (JP1, restart)">
+			<dipvalue name="Auto"/>
+			<dipvalue name="On"/>
+			<dipvalue name="Off" default="yes"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="soutenry" sourcefile="zn.c">
+		<description>Soutenryu (V2.07J 2000/12/14 11:13:02)</description>
+		<year>2000</year>
+		<manufacturer>Warashi</manufacturer>
+		<disk name="soutenry" sha1="9204d0be833d29f37b8cd3fbdf09da69b622254b" region="disks" index="0"/>
+		<chip type="cpu" name="PSX CPU" clock="25000000"/>
+		<chip type="cpu" soundonly="yes" name="MN10200" clock="6250000"/>
+		<chip type="audio" name="PSX SPU"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="640" height="480" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="3" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Test Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="BIOS Flash (JP1, restart)">
+			<dipvalue name="Auto"/>
+			<dipvalue name="On"/>
+			<dipvalue name="Off" default="yes"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="usagi" sourcefile="zn.c">
+		<description>Usagi (V2.02J 2001/10/02 12:41:19)</description>
+		<year>2001</year>
+		<manufacturer>Warashi / Mahjong Kobo / Taito</manufacturer>
+		<disk name="usagi" sha1="edf9dd271957f6cb06feed238ae21100514bef8e" region="disks" index="0"/>
+		<chip type="cpu" name="PSX CPU" clock="25000000"/>
+		<chip type="cpu" soundonly="yes" name="MN10200" clock="6250000"/>
+		<chip type="audio" name="PSX SPU"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="640" height="480" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="1" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Test Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="BIOS Flash (JP1, restart)">
+			<dipvalue name="Auto"/>
+			<dipvalue name="On"/>
+			<dipvalue name="Off" default="yes"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="shangtou" sourcefile="zn.c">
+		<description>Shanghai Sangokuhai Tougi (Ver 2.01J 2002/01/18 18:26:58)</description>
+		<year>2002</year>
+		<manufacturer>Warashi / Sunsoft / Taito</manufacturer>
+		<disk name="shanghaito" sha1="9901db5a9aae77e3af4157aa2c601eaab5b7ca85" region="disks" index="0"/>
+		<chip type="cpu" name="PSX CPU" clock="25000000"/>
+		<chip type="cpu" soundonly="yes" name="MN10200" clock="6250000"/>
+		<chip type="audio" name="PSX SPU"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="640" height="480" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="3" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Test Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="BIOS Flash (JP1, restart)">
+			<dipvalue name="Auto"/>
+			<dipvalue name="On"/>
+			<dipvalue name="Off" default="yes"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="nightrai" sourcefile="zn.c">
+		<description>Night Raid (V2.03J 2001/02/26 17:00)</description>
+		<year>2001</year>
+		<manufacturer>Takumi</manufacturer>
+		<disk name="nightrai" sha1="74d0458f851cbcf10453c5cc4c47bb4388244cdf" region="disks" index="0"/>
+		<chip type="cpu" name="PSX CPU" clock="25000000"/>
+		<chip type="cpu" soundonly="yes" name="MN10200" clock="6250000"/>
+		<chip type="audio" name="PSX SPU"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="640" height="480" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="3" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Test Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="BIOS Flash (JP1, restart)">
+			<dipvalue name="Auto"/>
+			<dipvalue name="On"/>
+			<dipvalue name="Off" default="yes"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="otenki" sourcefile="zn.c">
+		<description>Otenki Kororin (V2.01J 2001/07/02 10:00)</description>
+		<year>2001</year>
+		<manufacturer>Takumi</manufacturer>
+		<disk name="otenki" sha1="7e745ca4c4570215f452fd09cdd56a42c39caeba" region="disks" index="0"/>
+		<chip type="cpu" name="PSX CPU" clock="25000000"/>
+		<chip type="cpu" soundonly="yes" name="MN10200" clock="6250000"/>
+		<chip type="audio" name="PSX SPU"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="640" height="480" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="3" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Test Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="BIOS Flash (JP1, restart)">
+			<dipvalue name="Auto"/>
+			<dipvalue name="On"/>
+			<dipvalue name="Off" default="yes"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="xiistag" sourcefile="zn.c">
+		<description>XII Stag (V2.01J 2002/6/26 22:27)</description>
+		<year>2002</year>
+		<manufacturer>Triangle Service</manufacturer>
+		<disk name="xiistag" sha1="586e37c8d926293b2bd928e5f0d693910cfb05a2" region="disks" index="0"/>
+		<chip type="cpu" name="PSX CPU" clock="25000000"/>
+		<chip type="cpu" soundonly="yes" name="MN10200" clock="6250000"/>
+		<chip type="audio" name="PSX SPU"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="vertical" width="480" height="640" aspectx="3" aspecty="4" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="3" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Test Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="BIOS Flash (JP1, restart)">
+			<dipvalue name="Auto"/>
+			<dipvalue name="On"/>
+			<dipvalue name="Off" default="yes"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="aerofgtsg" sourcefile="zn.c">
+		<description>Aero Fighters Special (VER 1.00G)</description>
+		<year>2011</year>
+		<manufacturer>bootleg (Arcade MOD BIOS)</manufacturer>
+		<disk name="aerofsp" sha1="2e768dc83d10e38b4814734f0c748cf55bb2b3ca" region="disks" index="0"/>
+		<chip type="cpu" name="PSX CPU" clock="25000000"/>
+		<chip type="cpu" soundonly="yes" name="MN10200" clock="6250000"/>
+		<chip type="audio" name="PSX SPU"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="vertical" width="480" height="640" aspectx="3" aspecty="4" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="2" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Test Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Save">
+			<dipvalue name="Yes" default="yes"/>
+			<dipvalue name="No"/>
+		</dipswitch>
+		<dipswitch name="BIOS Flash (JP1, restart)">
+			<dipvalue name="Auto" default="yes"/>
+			<dipvalue name="On"/>
+			<dipvalue name="Off"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="brvbladeg" sourcefile="zn.c">
+		<description>Brave Blade (VER 1.40G)</description>
+		<year>2011</year>
+		<manufacturer>bootleg (Arcade MOD BIOS)</manufacturer>
+		<disk name="braveblade" sha1="63d6de481eb34b261b4f91d1127dbadae01210be" region="disks" index="0"/>
+		<chip type="cpu" name="PSX CPU" clock="25000000"/>
+		<chip type="cpu" soundonly="yes" name="MN10200" clock="6250000"/>
+		<chip type="audio" name="PSX SPU"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="vertical" width="480" height="640" aspectx="3" aspecty="4" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="3" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Test Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="BIOS Flash (JP1, restart)">
+			<dipvalue name="Auto" default="yes"/>
+			<dipvalue name="On"/>
+			<dipvalue name="Off"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="flamegung" sourcefile="zn.c">
+		<description>Flame Gunner (VER 1.40G)</description>
+		<year>2011</year>
+		<manufacturer>bootleg (Arcade MOD BIOS)</manufacturer>
+		<disk name="flamegun" sha1="4f011a88985620d4d5b696340c48d9ea2454b647" region="disks" index="0"/>
+		<chip type="cpu" name="PSX CPU" clock="25000000"/>
+		<chip type="cpu" soundonly="yes" name="MN10200" clock="6250000"/>
+		<chip type="audio" name="PSX SPU"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="640" height="480" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="3" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Test Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="BIOS Flash (JP1, restart)">
+			<dipvalue name="Auto" default="yes"/>
+			<dipvalue name="On"/>
+			<dipvalue name="Off"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="ftimpactg" sourcefile="zn.c">
+		<description>Fighters' Impact (VER 2.10G)</description>
+		<year>2011</year>
+		<manufacturer>bootleg (Arcade MOD BIOS)</manufacturer>
+		<disk name="ftimpact" sha1="aa6a0c1002c02b4a4ddb41eed64f9e47ac6adfa8" region="disks" index="0"/>
+		<chip type="cpu" name="PSX CPU" clock="25000000"/>
+		<chip type="cpu" soundonly="yes" name="MN10200" clock="6250000"/>
+		<chip type="audio" name="PSX SPU"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="640" height="480" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="3" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Test Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="BIOS Flash (JP1, restart)">
+			<dipvalue name="Auto" default="yes"/>
+			<dipvalue name="On"/>
+			<dipvalue name="Off"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="gdariusg" sourcefile="zn.c">
+		<description>G-Darius (VER 2.70G)</description>
+		<year>2011</year>
+		<manufacturer>bootleg (Arcade MOD BIOS)</manufacturer>
+		<disk name="gdarius" sha1="2888fb3989c6628ad09307258ae78c175a8867c6" region="disks" index="0"/>
+		<chip type="cpu" name="PSX CPU" clock="25000000"/>
+		<chip type="cpu" soundonly="yes" name="MN10200" clock="6250000"/>
+		<chip type="audio" name="PSX SPU"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="640" height="480" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="3" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Test Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="BIOS Flash (JP1, restart)">
+			<dipvalue name="Auto" default="yes"/>
+			<dipvalue name="On"/>
+			<dipvalue name="Off"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="raystormg" sourcefile="zn.c">
+		<description>RayStorm (VER 2.60G)</description>
+		<year>2011</year>
+		<manufacturer>bootleg (Arcade MOD BIOS)</manufacturer>
+		<disk name="raystorm" sha1="3ff1979c45670d813f292a88ada1a0e9586718e7" region="disks" index="0"/>
+		<chip type="cpu" name="PSX CPU" clock="25000000"/>
+		<chip type="cpu" soundonly="yes" name="MN10200" clock="6250000"/>
+		<chip type="audio" name="PSX SPU"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="640" height="480" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="2" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Test Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="BIOS Flash (JP1, restart)">
+			<dipvalue name="Auto" default="yes"/>
+			<dipvalue name="On"/>
+			<dipvalue name="Off"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="shngmtkbg" sourcefile="zn.c">
+		<description>Shanghai Matekibuyuu (VER 1.20G)</description>
+		<year>2011</year>
+		<manufacturer>bootleg (Arcade MOD BIOS)</manufacturer>
+		<disk name="shangmtkb" sha1="ba4067698b92fa83202ea10b2f836c094cbfc357" region="disks" index="0"/>
+		<chip type="cpu" name="PSX CPU" clock="25000000"/>
+		<chip type="cpu" soundonly="yes" name="MN10200" clock="6250000"/>
+		<chip type="audio" name="PSX SPU"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="640" height="480" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="3" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Test Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="BIOS Flash (JP1, restart)">
+			<dipvalue name="Auto" default="yes"/>
+			<dipvalue name="On"/>
+			<dipvalue name="Off"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="tblkkuzug" sourcefile="zn.c">
+		<description>The Block Kuzushi (VER 1.10G)</description>
+		<year>2011</year>
+		<manufacturer>bootleg (Arcade MOD BIOS)</manufacturer>
+		<disk name="tblkkuzushi" sha1="2801a8b1c789a8b0ea73f083d4bd3db1ef6971d8" region="disks" index="0"/>
+		<chip type="cpu" name="PSX CPU" clock="25000000"/>
+		<chip type="cpu" soundonly="yes" name="MN10200" clock="6250000"/>
+		<chip type="audio" name="PSX SPU"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="640" height="480" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="3" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Test Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="BIOS Flash (JP1, restart)">
+			<dipvalue name="Auto" default="yes"/>
+			<dipvalue name="On"/>
+			<dipvalue name="Off"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="cryptklr" sourcefile="konamigq.c">
+		<description>Crypt Killer (ver. UAA)</description>
+		<year>1995</year>
+		<manufacturer>Konami</manufacturer>
+		<disk name="420uaa04" sha1="18fe867c44982bacf0d3ff8453487cd06425a6b7" md5="179464886f58a2e14b284e3813227a86" region="disks" index="0"/>
+		<chip type="cpu" name="PSX CPU" clock="16934400"/>
+		<chip type="cpu" soundonly="yes" name="68000" clock="8000000"/>
+		<chip type="audio" name="054539" clock="48000"/>
+		<chip type="audio" name="054539" clock="48000"/>
+		<video screen="raster" orientation="horizontal" width="640" height="480" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="3" control="lightgun" buttons="2" coins="3"/>
+		<dipswitch name="Stereo">
+			<dipvalue name="Stereo" default="yes"/>
+			<dipvalue name="Mono"/>
+		</dipswitch>
+		<dipswitch name="Stage Set">
+			<dipvalue name="Endless"/>
+			<dipvalue name="6st End" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Mirror">
+			<dipvalue name="No" default="yes"/>
+			<dipvalue name="Yes"/>
+		</dipswitch>
+		<dipswitch name="Woofer">
+			<dipvalue name="No" default="yes"/>
+			<dipvalue name="Yes"/>
+		</dipswitch>
+		<dipswitch name="Number of Players">
+			<dipvalue name="2"/>
+			<dipvalue name="3" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Coin Mechanism (2p only)">
+			<dipvalue name="Common" default="yes"/>
+			<dipvalue name="Independent"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="imperfect" palettesize="65536"/>
+	</game>
+	<game name="bm1stmix" sourcefile="djmain.c">
+		<description>beatmania (ver JA-B)</description>
+		<year>1997</year>
+		<manufacturer>Konami</manufacturer>
+		<disk name="753jaa11" sha1="71d200d1bd3f1f3a01f4daa78dc9abcca8b8a1fb" md5="d56ec7b9877d1f26d7fc1cabed404947" region="disks" index="0"/>
+		<chip type="cpu" name="68EC020" clock="8000000"/>
+		<chip type="audio" name="054539" clock="48000"/>
+		<chip type="audio" name="054539" clock="48000"/>
+		<video screen="raster" orientation="horizontal" width="488" height="384" aspectx="4" aspecty="3" refresh="58.000000"/>
+		<sound channels="2"/>
+		<input players="2" buttons="7" coins="1" service="yes"/>
+		<dipswitch name="Coinage">
+			<dipvalue name="1P 8C / 2P 16C / Continue 8C"/>
+			<dipvalue name="1P 8C / 2P 16C / Continue 7C"/>
+			<dipvalue name="1P 8C / 2P 16C / Continue 6C"/>
+			<dipvalue name="1P 7C / 2P 14C / Continue 7C"/>
+			<dipvalue name="1P 7C / 2P 14C / Continue 6C"/>
+			<dipvalue name="1P 7C / 2P 14C / Continue 5C"/>
+			<dipvalue name="1P 6C / 2P 12C / Continue 6C"/>
+			<dipvalue name="1P 6C / 2P 12C / Continue 5C"/>
+			<dipvalue name="1P 6C / 2P 12C / Continue 4C"/>
+			<dipvalue name="1P 5C / 2P 10C / Continue 5C"/>
+			<dipvalue name="1P 5C / 2P 10C / Continue 3C"/>
+			<dipvalue name="1P 5C / 2P 10C / Continue 4C"/>
+			<dipvalue name="1P 4C / 2P 8C / Continue 4C"/>
+			<dipvalue name="1P 4C / 2P 8C / Continue 3C"/>
+			<dipvalue name="1P 4C / 2P 8C / Continue 2C"/>
+			<dipvalue name="1P 3C / 2P 6C / Continue 3C"/>
+			<dipvalue name="1P 3C / 2P 6C / Continue 2C"/>
+			<dipvalue name="1P 3C / 2P 6C / Continue 1C"/>
+			<dipvalue name="1P 3C / 2P 4C / Continue 3C"/>
+			<dipvalue name="1P 3C / 2P 4C / Continue 2C"/>
+			<dipvalue name="1P 3C / 2P 4C / Continue 1C"/>
+			<dipvalue name="1P 3C / 2P 3C / Continue 3C"/>
+			<dipvalue name="1P 3C / 2P 3C / Continue 2C"/>
+			<dipvalue name="1P 3C / 2P 3C / Continue 1C"/>
+			<dipvalue name="1P 2C / 2P 3C / Continue 2C"/>
+			<dipvalue name="1P 2C / 2P 3C / Continue 1C"/>
+			<dipvalue name="1P 2C / 2P 4C / Continue 2C"/>
+			<dipvalue name="1P 2C / 2P 4C / Continue 1C" default="yes"/>
+			<dipvalue name="1P 2C / 2P 2C / Continue 2C"/>
+			<dipvalue name="1P 2C / 2P 2C / Continue 1C"/>
+			<dipvalue name="1P 1C / 2P 2C / Continue 1C"/>
+			<dipvalue name="1P 1C / 2P 1C / Continue 1C"/>
+			<dipvalue name="Free Play"/>
+		</dipswitch>
+		<dipswitch name="Score Display">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Demo Sounds">
+			<dipvalue name="Loud" default="yes"/>
+			<dipvalue name="Medium"/>
+			<dipvalue name="Low"/>
+			<dipvalue name="Silent"/>
+		</dipswitch>
+		<dipswitch name="Difficulty">
+			<dipvalue name="Level 0"/>
+			<dipvalue name="Level 1"/>
+			<dipvalue name="Level 2"/>
+			<dipvalue name="Level 3"/>
+			<dipvalue name="Level 4"/>
+			<dipvalue name="Level 5" default="yes"/>
+			<dipvalue name="Level 6"/>
+			<dipvalue name="Level 7"/>
+			<dipvalue name="Level 8"/>
+			<dipvalue name="Level 9"/>
+			<dipvalue name="Level 10"/>
+			<dipvalue name="Level 11"/>
+			<dipvalue name="Level 12"/>
+			<dipvalue name="Level 13"/>
+			<dipvalue name="Level 14"/>
+			<dipvalue name="Level 15"/>
+		</dipswitch>
+		<dipswitch name="Event Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Normal Mode Stages">
+			<dipvalue name="3"/>
+			<dipvalue name="4" default="yes"/>
+			<dipvalue name="5"/>
+		</dipswitch>
+		<dipswitch name="Free Hidden Songs">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="4368"/>
+	</game>
+	<game name="bm2ndmix" sourcefile="djmain.c">
+		<description>beatmania 2nd MIX (ver JA-B)</description>
+		<year>1998</year>
+		<manufacturer>Konami</manufacturer>
+		<disk name="853jaa11" sha1="03d6cc5aea5920163fbaba34c4f838ca605a87e3" md5="37281741b748bea7dfa711a956649d1e" region="disks" index="0"/>
+		<chip type="cpu" name="68EC020" clock="8000000"/>
+		<chip type="audio" name="054539" clock="48000"/>
+		<chip type="audio" name="054539" clock="48000"/>
+		<video screen="raster" orientation="horizontal" width="488" height="384" aspectx="4" aspecty="3" refresh="58.000000"/>
+		<sound channels="2"/>
+		<input players="2" buttons="7" coins="1" service="yes"/>
+		<dipswitch name="Coinage">
+			<dipvalue name="1P 8C / 2P 16C / Continue 8C"/>
+			<dipvalue name="1P 8C / 2P 16C / Continue 7C"/>
+			<dipvalue name="1P 8C / 2P 16C / Continue 6C"/>
+			<dipvalue name="1P 7C / 2P 14C / Continue 7C"/>
+			<dipvalue name="1P 7C / 2P 14C / Continue 6C"/>
+			<dipvalue name="1P 7C / 2P 14C / Continue 5C"/>
+			<dipvalue name="1P 6C / 2P 12C / Continue 6C"/>
+			<dipvalue name="1P 6C / 2P 12C / Continue 5C"/>
+			<dipvalue name="1P 6C / 2P 12C / Continue 4C"/>
+			<dipvalue name="1P 5C / 2P 10C / Continue 5C"/>
+			<dipvalue name="1P 5C / 2P 10C / Continue 3C"/>
+			<dipvalue name="1P 5C / 2P 10C / Continue 4C"/>
+			<dipvalue name="1P 4C / 2P 8C / Continue 4C"/>
+			<dipvalue name="1P 4C / 2P 8C / Continue 3C"/>
+			<dipvalue name="1P 4C / 2P 8C / Continue 2C"/>
+			<dipvalue name="1P 3C / 2P 6C / Continue 3C"/>
+			<dipvalue name="1P 3C / 2P 6C / Continue 2C"/>
+			<dipvalue name="1P 3C / 2P 6C / Continue 1C"/>
+			<dipvalue name="1P 3C / 2P 4C / Continue 3C"/>
+			<dipvalue name="1P 3C / 2P 4C / Continue 2C"/>
+			<dipvalue name="1P 3C / 2P 4C / Continue 1C"/>
+			<dipvalue name="1P 3C / 2P 3C / Continue 3C"/>
+			<dipvalue name="1P 3C / 2P 3C / Continue 2C"/>
+			<dipvalue name="1P 3C / 2P 3C / Continue 1C"/>
+			<dipvalue name="1P 2C / 2P 3C / Continue 2C"/>
+			<dipvalue name="1P 2C / 2P 3C / Continue 1C"/>
+			<dipvalue name="1P 2C / 2P 4C / Continue 2C"/>
+			<dipvalue name="1P 2C / 2P 4C / Continue 1C" default="yes"/>
+			<dipvalue name="1P 2C / 2P 2C / Continue 2C"/>
+			<dipvalue name="1P 2C / 2P 2C / Continue 1C"/>
+			<dipvalue name="1P 1C / 2P 2C / Continue 1C"/>
+			<dipvalue name="1P 1C / 2P 1C / Continue 1C"/>
+			<dipvalue name="Free Play"/>
+		</dipswitch>
+		<dipswitch name="Score Display">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Demo Sounds">
+			<dipvalue name="Loud" default="yes"/>
+			<dipvalue name="Medium"/>
+			<dipvalue name="Low"/>
+			<dipvalue name="Silent"/>
+		</dipswitch>
+		<dipswitch name="Difficulty">
+			<dipvalue name="Level 0"/>
+			<dipvalue name="Level 1"/>
+			<dipvalue name="Level 2"/>
+			<dipvalue name="Level 3"/>
+			<dipvalue name="Level 4"/>
+			<dipvalue name="Level 5" default="yes"/>
+			<dipvalue name="Level 6"/>
+			<dipvalue name="Level 7"/>
+			<dipvalue name="Level 8"/>
+			<dipvalue name="Level 9"/>
+			<dipvalue name="Level 10"/>
+			<dipvalue name="Level 11"/>
+			<dipvalue name="Level 12"/>
+			<dipvalue name="Level 13"/>
+			<dipvalue name="Level 14"/>
+			<dipvalue name="Level 15"/>
+		</dipswitch>
+		<dipswitch name="Event Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Normal Mode Stages">
+			<dipvalue name="3"/>
+			<dipvalue name="4" default="yes"/>
+			<dipvalue name="5"/>
+		</dipswitch>
+		<dipswitch name="Free Hidden Songs">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="4368"/>
+	</game>
+	<game name="bm2ndmxa" sourcefile="djmain.c" cloneof="bm2ndmix" romof="bm2ndmix">
+		<description>beatmania 2nd MIX (ver JA-A)</description>
+		<year>1998</year>
+		<manufacturer>Konami</manufacturer>
+		<disk name="853jaa11" sha1="03d6cc5aea5920163fbaba34c4f838ca605a87e3" md5="37281741b748bea7dfa711a956649d1e" region="disks" index="0"/>
+		<chip type="cpu" name="68EC020" clock="8000000"/>
+		<chip type="audio" name="054539" clock="48000"/>
+		<chip type="audio" name="054539" clock="48000"/>
+		<video screen="raster" orientation="horizontal" width="488" height="384" aspectx="4" aspecty="3" refresh="58.000000"/>
+		<sound channels="2"/>
+		<input players="2" buttons="7" coins="1" service="yes"/>
+		<dipswitch name="Coinage">
+			<dipvalue name="1P 8C / 2P 16C / Continue 8C"/>
+			<dipvalue name="1P 8C / 2P 16C / Continue 7C"/>
+			<dipvalue name="1P 8C / 2P 16C / Continue 6C"/>
+			<dipvalue name="1P 7C / 2P 14C / Continue 7C"/>
+			<dipvalue name="1P 7C / 2P 14C / Continue 6C"/>
+			<dipvalue name="1P 7C / 2P 14C / Continue 5C"/>
+			<dipvalue name="1P 6C / 2P 12C / Continue 6C"/>
+			<dipvalue name="1P 6C / 2P 12C / Continue 5C"/>
+			<dipvalue name="1P 6C / 2P 12C / Continue 4C"/>
+			<dipvalue name="1P 5C / 2P 10C / Continue 5C"/>
+			<dipvalue name="1P 5C / 2P 10C / Continue 3C"/>
+			<dipvalue name="1P 5C / 2P 10C / Continue 4C"/>
+			<dipvalue name="1P 4C / 2P 8C / Continue 4C"/>
+			<dipvalue name="1P 4C / 2P 8C / Continue 3C"/>
+			<dipvalue name="1P 4C / 2P 8C / Continue 2C"/>
+			<dipvalue name="1P 3C / 2P 6C / Continue 3C"/>
+			<dipvalue name="1P 3C / 2P 6C / Continue 2C"/>
+			<dipvalue name="1P 3C / 2P 6C / Continue 1C"/>
+			<dipvalue name="1P 3C / 2P 4C / Continue 3C"/>
+			<dipvalue name="1P 3C / 2P 4C / Continue 2C"/>
+			<dipvalue name="1P 3C / 2P 4C / Continue 1C"/>
+			<dipvalue name="1P 3C / 2P 3C / Continue 3C"/>
+			<dipvalue name="1P 3C / 2P 3C / Continue 2C"/>
+			<dipvalue name="1P 3C / 2P 3C / Continue 1C"/>
+			<dipvalue name="1P 2C / 2P 3C / Continue 2C"/>
+			<dipvalue name="1P 2C / 2P 3C / Continue 1C"/>
+			<dipvalue name="1P 2C / 2P 4C / Continue 2C"/>
+			<dipvalue name="1P 2C / 2P 4C / Continue 1C" default="yes"/>
+			<dipvalue name="1P 2C / 2P 2C / Continue 2C"/>
+			<dipvalue name="1P 2C / 2P 2C / Continue 1C"/>
+			<dipvalue name="1P 1C / 2P 2C / Continue 1C"/>
+			<dipvalue name="1P 1C / 2P 1C / Continue 1C"/>
+			<dipvalue name="Free Play"/>
+		</dipswitch>
+		<dipswitch name="Score Display">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Demo Sounds">
+			<dipvalue name="Loud" default="yes"/>
+			<dipvalue name="Medium"/>
+			<dipvalue name="Low"/>
+			<dipvalue name="Silent"/>
+		</dipswitch>
+		<dipswitch name="Difficulty">
+			<dipvalue name="Level 0"/>
+			<dipvalue name="Level 1"/>
+			<dipvalue name="Level 2"/>
+			<dipvalue name="Level 3"/>
+			<dipvalue name="Level 4"/>
+			<dipvalue name="Level 5" default="yes"/>
+			<dipvalue name="Level 6"/>
+			<dipvalue name="Level 7"/>
+			<dipvalue name="Level 8"/>
+			<dipvalue name="Level 9"/>
+			<dipvalue name="Level 10"/>
+			<dipvalue name="Level 11"/>
+			<dipvalue name="Level 12"/>
+			<dipvalue name="Level 13"/>
+			<dipvalue name="Level 14"/>
+			<dipvalue name="Level 15"/>
+		</dipswitch>
+		<dipswitch name="Event Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Normal Mode Stages">
+			<dipvalue name="3"/>
+			<dipvalue name="4" default="yes"/>
+			<dipvalue name="5"/>
+		</dipswitch>
+		<dipswitch name="Free Hidden Songs">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="4368"/>
+	</game>
+	<game name="bmcompmx" sourcefile="djmain.c">
+		<description>beatmania complete MIX (ver JA-B)</description>
+		<year>1999</year>
+		<manufacturer>Konami</manufacturer>
+		<disk name="858jaa11" sha1="86f8bb393d3db3c3f492f007a5b4eaec58dfca09" md5="e7b26f6f03f807a32b2e5e291324d582" region="disks" index="0"/>
+		<chip type="cpu" name="68EC020" clock="8000000"/>
+		<chip type="audio" name="054539" clock="48000"/>
+		<chip type="audio" name="054539" clock="48000"/>
+		<video screen="raster" orientation="horizontal" width="488" height="384" aspectx="4" aspecty="3" refresh="58.000000"/>
+		<sound channels="2"/>
+		<input players="2" buttons="7" coins="1" service="yes"/>
+		<dipswitch name="Coinage">
+			<dipvalue name="1P 8C / 2P 16C / Continue 8C"/>
+			<dipvalue name="1P 8C / 2P 16C / Continue 7C"/>
+			<dipvalue name="1P 8C / 2P 16C / Continue 6C"/>
+			<dipvalue name="1P 7C / 2P 14C / Continue 7C"/>
+			<dipvalue name="1P 7C / 2P 14C / Continue 6C"/>
+			<dipvalue name="1P 7C / 2P 14C / Continue 5C"/>
+			<dipvalue name="1P 6C / 2P 12C / Continue 6C"/>
+			<dipvalue name="1P 6C / 2P 12C / Continue 5C"/>
+			<dipvalue name="1P 6C / 2P 12C / Continue 4C"/>
+			<dipvalue name="1P 5C / 2P 10C / Continue 5C"/>
+			<dipvalue name="1P 5C / 2P 10C / Continue 3C"/>
+			<dipvalue name="1P 5C / 2P 10C / Continue 4C"/>
+			<dipvalue name="1P 4C / 2P 8C / Continue 4C"/>
+			<dipvalue name="1P 4C / 2P 8C / Continue 3C"/>
+			<dipvalue name="1P 4C / 2P 8C / Continue 2C"/>
+			<dipvalue name="1P 3C / 2P 6C / Continue 3C"/>
+			<dipvalue name="1P 3C / 2P 6C / Continue 2C"/>
+			<dipvalue name="1P 3C / 2P 6C / Continue 1C"/>
+			<dipvalue name="1P 3C / 2P 4C / Continue 3C"/>
+			<dipvalue name="1P 3C / 2P 4C / Continue 2C"/>
+			<dipvalue name="1P 3C / 2P 4C / Continue 1C"/>
+			<dipvalue name="1P 3C / 2P 3C / Continue 3C"/>
+			<dipvalue name="1P 3C / 2P 3C / Continue 2C"/>
+			<dipvalue name="1P 3C / 2P 3C / Continue 1C"/>
+			<dipvalue name="1P 2C / 2P 3C / Continue 2C"/>
+			<dipvalue name="1P 2C / 2P 3C / Continue 1C"/>
+			<dipvalue name="1P 2C / 2P 4C / Continue 2C"/>
+			<dipvalue name="1P 2C / 2P 4C / Continue 1C" default="yes"/>
+			<dipvalue name="1P 2C / 2P 2C / Continue 2C"/>
+			<dipvalue name="1P 2C / 2P 2C / Continue 1C"/>
+			<dipvalue name="1P 1C / 2P 2C / Continue 1C"/>
+			<dipvalue name="1P 1C / 2P 1C / Continue 1C"/>
+			<dipvalue name="Free Play"/>
+		</dipswitch>
+		<dipswitch name="Score Display">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Demo Sounds">
+			<dipvalue name="Loud" default="yes"/>
+			<dipvalue name="Medium"/>
+			<dipvalue name="Low"/>
+			<dipvalue name="Silent"/>
+		</dipswitch>
+		<dipswitch name="Difficulty">
+			<dipvalue name="Level 0"/>
+			<dipvalue name="Level 1"/>
+			<dipvalue name="Level 2"/>
+			<dipvalue name="Level 3"/>
+			<dipvalue name="Level 4"/>
+			<dipvalue name="Level 5" default="yes"/>
+			<dipvalue name="Level 6"/>
+			<dipvalue name="Level 7"/>
+			<dipvalue name="Level 8"/>
+			<dipvalue name="Level 9"/>
+			<dipvalue name="Level 10"/>
+			<dipvalue name="Level 11"/>
+			<dipvalue name="Level 12"/>
+			<dipvalue name="Level 13"/>
+			<dipvalue name="Level 14"/>
+			<dipvalue name="Level 15"/>
+		</dipswitch>
+		<dipswitch name="Event Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Normal Mode Stages">
+			<dipvalue name="3"/>
+			<dipvalue name="4" default="yes"/>
+			<dipvalue name="5"/>
+		</dipswitch>
+		<dipswitch name="Secret Expert Course">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="4368"/>
+	</game>
+	<game name="hmcompmx" sourcefile="djmain.c" cloneof="bmcompmx" romof="bmcompmx">
+		<description>hiphopmania complete MIX (ver UA-B)</description>
+		<year>1999</year>
+		<manufacturer>Konami</manufacturer>
+		<disk name="858jaa11" sha1="86f8bb393d3db3c3f492f007a5b4eaec58dfca09" md5="e7b26f6f03f807a32b2e5e291324d582" region="disks" index="0"/>
+		<chip type="cpu" name="68EC020" clock="8000000"/>
+		<chip type="audio" name="054539" clock="48000"/>
+		<chip type="audio" name="054539" clock="48000"/>
+		<video screen="raster" orientation="horizontal" width="488" height="384" aspectx="4" aspecty="3" refresh="58.000000"/>
+		<sound channels="2"/>
+		<input players="2" buttons="7" coins="1" service="yes"/>
+		<dipswitch name="Coinage">
+			<dipvalue name="1P 8C / 2P 16C / Continue 8C"/>
+			<dipvalue name="1P 8C / 2P 16C / Continue 7C"/>
+			<dipvalue name="1P 8C / 2P 16C / Continue 6C"/>
+			<dipvalue name="1P 7C / 2P 14C / Continue 7C"/>
+			<dipvalue name="1P 7C / 2P 14C / Continue 6C"/>
+			<dipvalue name="1P 7C / 2P 14C / Continue 5C"/>
+			<dipvalue name="1P 6C / 2P 12C / Continue 6C"/>
+			<dipvalue name="1P 6C / 2P 12C / Continue 5C"/>
+			<dipvalue name="1P 6C / 2P 12C / Continue 4C"/>
+			<dipvalue name="1P 5C / 2P 10C / Continue 5C"/>
+			<dipvalue name="1P 5C / 2P 10C / Continue 3C"/>
+			<dipvalue name="1P 5C / 2P 10C / Continue 4C"/>
+			<dipvalue name="1P 4C / 2P 8C / Continue 4C"/>
+			<dipvalue name="1P 4C / 2P 8C / Continue 3C"/>
+			<dipvalue name="1P 4C / 2P 8C / Continue 2C"/>
+			<dipvalue name="1P 3C / 2P 6C / Continue 3C"/>
+			<dipvalue name="1P 3C / 2P 6C / Continue 2C"/>
+			<dipvalue name="1P 3C / 2P 6C / Continue 1C"/>
+			<dipvalue name="1P 3C / 2P 4C / Continue 3C"/>
+			<dipvalue name="1P 3C / 2P 4C / Continue 2C"/>
+			<dipvalue name="1P 3C / 2P 4C / Continue 1C"/>
+			<dipvalue name="1P 3C / 2P 3C / Continue 3C"/>
+			<dipvalue name="1P 3C / 2P 3C / Continue 2C"/>
+			<dipvalue name="1P 3C / 2P 3C / Continue 1C"/>
+			<dipvalue name="1P 2C / 2P 3C / Continue 2C"/>
+			<dipvalue name="1P 2C / 2P 3C / Continue 1C"/>
+			<dipvalue name="1P 2C / 2P 4C / Continue 2C"/>
+			<dipvalue name="1P 2C / 2P 4C / Continue 1C" default="yes"/>
+			<dipvalue name="1P 2C / 2P 2C / Continue 2C"/>
+			<dipvalue name="1P 2C / 2P 2C / Continue 1C"/>
+			<dipvalue name="1P 1C / 2P 2C / Continue 1C"/>
+			<dipvalue name="1P 1C / 2P 1C / Continue 1C"/>
+			<dipvalue name="Free Play"/>
+		</dipswitch>
+		<dipswitch name="Score Display">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Demo Sounds">
+			<dipvalue name="Loud" default="yes"/>
+			<dipvalue name="Medium"/>
+			<dipvalue name="Low"/>
+			<dipvalue name="Silent"/>
+		</dipswitch>
+		<dipswitch name="Difficulty">
+			<dipvalue name="Level 0"/>
+			<dipvalue name="Level 1"/>
+			<dipvalue name="Level 2"/>
+			<dipvalue name="Level 3"/>
+			<dipvalue name="Level 4"/>
+			<dipvalue name="Level 5" default="yes"/>
+			<dipvalue name="Level 6"/>
+			<dipvalue name="Level 7"/>
+			<dipvalue name="Level 8"/>
+			<dipvalue name="Level 9"/>
+			<dipvalue name="Level 10"/>
+			<dipvalue name="Level 11"/>
+			<dipvalue name="Level 12"/>
+			<dipvalue name="Level 13"/>
+			<dipvalue name="Level 14"/>
+			<dipvalue name="Level 15"/>
+		</dipswitch>
+		<dipswitch name="Event Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Normal Mode Stages">
+			<dipvalue name="3"/>
+			<dipvalue name="4" default="yes"/>
+			<dipvalue name="5"/>
+		</dipswitch>
+		<dipswitch name="Secret Expert Course">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="4368"/>
+	</game>
+	<game name="bm4thmix" sourcefile="djmain.c">
+		<description>beatmania 4th MIX (ver JA-A)</description>
+		<year>1999</year>
+		<manufacturer>Konami</manufacturer>
+		<disk name="847jaa11" sha1="374d5d5340d4a8818577f9ae81021651d6ee3429" md5="47cb5c1b856aa11cf38f0c7ea4a7d1c3" region="disks" index="0"/>
+		<chip type="cpu" name="68EC020" clock="8000000"/>
+		<chip type="audio" name="054539" clock="48000"/>
+		<chip type="audio" name="054539" clock="48000"/>
+		<video screen="raster" orientation="horizontal" width="488" height="384" aspectx="4" aspecty="3" refresh="58.000000"/>
+		<sound channels="2"/>
+		<input players="2" buttons="7" coins="1" service="yes"/>
+		<dipswitch name="Coinage">
+			<dipvalue name="1P 8C / 2P 16C / Continue 8C"/>
+			<dipvalue name="1P 8C / 2P 16C / Continue 7C"/>
+			<dipvalue name="1P 8C / 2P 16C / Continue 6C"/>
+			<dipvalue name="1P 7C / 2P 14C / Continue 7C"/>
+			<dipvalue name="1P 7C / 2P 14C / Continue 6C"/>
+			<dipvalue name="1P 7C / 2P 14C / Continue 5C"/>
+			<dipvalue name="1P 6C / 2P 12C / Continue 6C"/>
+			<dipvalue name="1P 6C / 2P 12C / Continue 5C"/>
+			<dipvalue name="1P 6C / 2P 12C / Continue 4C"/>
+			<dipvalue name="1P 5C / 2P 10C / Continue 5C"/>
+			<dipvalue name="1P 5C / 2P 10C / Continue 3C"/>
+			<dipvalue name="1P 5C / 2P 10C / Continue 4C"/>
+			<dipvalue name="1P 4C / 2P 8C / Continue 4C"/>
+			<dipvalue name="1P 4C / 2P 8C / Continue 3C"/>
+			<dipvalue name="1P 4C / 2P 8C / Continue 2C"/>
+			<dipvalue name="1P 3C / 2P 6C / Continue 3C"/>
+			<dipvalue name="1P 3C / 2P 6C / Continue 2C"/>
+			<dipvalue name="1P 3C / 2P 6C / Continue 1C"/>
+			<dipvalue name="1P 3C / 2P 4C / Continue 3C"/>
+			<dipvalue name="1P 3C / 2P 4C / Continue 2C"/>
+			<dipvalue name="1P 3C / 2P 4C / Continue 1C"/>
+			<dipvalue name="1P 3C / 2P 3C / Continue 3C"/>
+			<dipvalue name="1P 3C / 2P 3C / Continue 2C"/>
+			<dipvalue name="1P 3C / 2P 3C / Continue 1C"/>
+			<dipvalue name="1P 2C / 2P 3C / Continue 2C"/>
+			<dipvalue name="1P 2C / 2P 3C / Continue 1C"/>
+			<dipvalue name="1P 2C / 2P 4C / Continue 2C"/>
+			<dipvalue name="1P 2C / 2P 4C / Continue 1C" default="yes"/>
+			<dipvalue name="1P 2C / 2P 2C / Continue 2C"/>
+			<dipvalue name="1P 2C / 2P 2C / Continue 1C"/>
+			<dipvalue name="1P 1C / 2P 2C / Continue 1C"/>
+			<dipvalue name="1P 1C / 2P 1C / Continue 1C"/>
+			<dipvalue name="Free Play"/>
+		</dipswitch>
+		<dipswitch name="Score Display">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Demo Sounds">
+			<dipvalue name="Loud" default="yes"/>
+			<dipvalue name="Medium"/>
+			<dipvalue name="Low"/>
+			<dipvalue name="Silent"/>
+		</dipswitch>
+		<dipswitch name="Level Display">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Normal Difficulty">
+			<dipvalue name="Level 0"/>
+			<dipvalue name="Level 1" default="yes"/>
+			<dipvalue name="Level 2"/>
+			<dipvalue name="Level 3"/>
+		</dipswitch>
+		<dipswitch name="Expert Difficulty">
+			<dipvalue name="Level 0"/>
+			<dipvalue name="Level 1" default="yes"/>
+			<dipvalue name="Level 2"/>
+			<dipvalue name="Level 3"/>
+		</dipswitch>
+		<dipswitch name="Event Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Normal Mode Stages">
+			<dipvalue name="3"/>
+			<dipvalue name="4" default="yes"/>
+			<dipvalue name="5"/>
+		</dipswitch>
+		<dipswitch name="Secret Expert Course">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="4368"/>
+	</game>
+	<game name="hmcompm2" sourcefile="djmain.c">
+		<description>hiphopmania complete MIX 2 (ver UA-A)</description>
+		<year>2000</year>
+		<manufacturer>Konami</manufacturer>
+		<disk name="988jaa11" sha1="9ccc04973b035d20dada83842c8ee5387472870e" md5="cc21d58d6bee58f1c4baf08f345fe2c5" region="disks" index="0"/>
+		<chip type="cpu" name="68EC020" clock="8000000"/>
+		<chip type="audio" name="054539" clock="48000"/>
+		<chip type="audio" name="054539" clock="48000"/>
+		<video screen="raster" orientation="horizontal" width="488" height="384" aspectx="4" aspecty="3" refresh="58.000000"/>
+		<sound channels="2"/>
+		<input players="2" buttons="7" coins="1" service="yes"/>
+		<dipswitch name="Coinage">
+			<dipvalue name="1P 8C / 2P 16C / Continue 8C"/>
+			<dipvalue name="1P 8C / 2P 16C / Continue 7C"/>
+			<dipvalue name="1P 8C / 2P 16C / Continue 6C"/>
+			<dipvalue name="1P 7C / 2P 14C / Continue 7C"/>
+			<dipvalue name="1P 7C / 2P 14C / Continue 6C"/>
+			<dipvalue name="1P 7C / 2P 14C / Continue 5C"/>
+			<dipvalue name="1P 6C / 2P 12C / Continue 6C"/>
+			<dipvalue name="1P 6C / 2P 12C / Continue 5C"/>
+			<dipvalue name="1P 6C / 2P 12C / Continue 4C"/>
+			<dipvalue name="1P 5C / 2P 10C / Continue 5C"/>
+			<dipvalue name="1P 5C / 2P 10C / Continue 3C"/>
+			<dipvalue name="1P 5C / 2P 10C / Continue 4C"/>
+			<dipvalue name="1P 4C / 2P 8C / Continue 4C"/>
+			<dipvalue name="1P 4C / 2P 8C / Continue 3C"/>
+			<dipvalue name="1P 4C / 2P 8C / Continue 2C"/>
+			<dipvalue name="1P 3C / 2P 6C / Continue 3C"/>
+			<dipvalue name="1P 3C / 2P 6C / Continue 2C"/>
+			<dipvalue name="1P 3C / 2P 6C / Continue 1C"/>
+			<dipvalue name="1P 3C / 2P 4C / Continue 3C"/>
+			<dipvalue name="1P 3C / 2P 4C / Continue 2C"/>
+			<dipvalue name="1P 3C / 2P 4C / Continue 1C"/>
+			<dipvalue name="1P 3C / 2P 3C / Continue 3C"/>
+			<dipvalue name="1P 3C / 2P 3C / Continue 2C"/>
+			<dipvalue name="1P 3C / 2P 3C / Continue 1C"/>
+			<dipvalue name="1P 2C / 2P 3C / Continue 2C"/>
+			<dipvalue name="1P 2C / 2P 3C / Continue 1C"/>
+			<dipvalue name="1P 2C / 2P 4C / Continue 2C"/>
+			<dipvalue name="1P 2C / 2P 4C / Continue 1C" default="yes"/>
+			<dipvalue name="1P 2C / 2P 2C / Continue 2C"/>
+			<dipvalue name="1P 2C / 2P 2C / Continue 1C"/>
+			<dipvalue name="1P 1C / 2P 2C / Continue 1C"/>
+			<dipvalue name="1P 1C / 2P 1C / Continue 1C"/>
+			<dipvalue name="Free Play"/>
+		</dipswitch>
+		<dipswitch name="Score Display">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Demo Sounds">
+			<dipvalue name="Loud" default="yes"/>
+			<dipvalue name="Medium"/>
+			<dipvalue name="Low"/>
+			<dipvalue name="Silent"/>
+		</dipswitch>
+		<dipswitch name="Level Display">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Normal Difficulty">
+			<dipvalue name="Level 0"/>
+			<dipvalue name="Level 1" default="yes"/>
+			<dipvalue name="Level 2"/>
+			<dipvalue name="Level 3"/>
+		</dipswitch>
+		<dipswitch name="Expert Difficulty">
+			<dipvalue name="Level 0"/>
+			<dipvalue name="Level 1" default="yes"/>
+			<dipvalue name="Level 2"/>
+			<dipvalue name="Level 3"/>
+		</dipswitch>
+		<dipswitch name="Event Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Normal Mode Stages">
+			<dipvalue name="3"/>
+			<dipvalue name="4" default="yes"/>
+			<dipvalue name="5"/>
+		</dipswitch>
+		<dipswitch name="Game Over Mode">
+			<dipvalue name="On Stage Middle" default="yes"/>
+			<dipvalue name="On Stage Last"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="4368"/>
+	</game>
+	<game name="bmdct" sourcefile="djmain.c">
+		<description>beatmania f. Dreams Come True (ver JA-A)</description>
+		<year>2000</year>
+		<manufacturer>Konami</manufacturer>
+		<disk name="995jaa11" sha1="deed0fca533f3e56e04f9967f3f76145ca106f06" md5="8f5936d2b0b0914b5c88f5432c6cac21" region="disks" index="0"/>
+		<chip type="cpu" name="68EC020" clock="8000000"/>
+		<chip type="audio" name="054539" clock="48000"/>
+		<chip type="audio" name="054539" clock="48000"/>
+		<video screen="raster" orientation="horizontal" width="488" height="384" aspectx="4" aspecty="3" refresh="58.000000"/>
+		<sound channels="2"/>
+		<input players="2" buttons="7" coins="1" service="yes"/>
+		<dipswitch name="Coinage">
+			<dipvalue name="1P 8C / 2P 16C / Continue 8C"/>
+			<dipvalue name="1P 8C / 2P 16C / Continue 7C"/>
+			<dipvalue name="1P 8C / 2P 16C / Continue 6C"/>
+			<dipvalue name="1P 7C / 2P 14C / Continue 7C"/>
+			<dipvalue name="1P 7C / 2P 14C / Continue 6C"/>
+			<dipvalue name="1P 7C / 2P 14C / Continue 5C"/>
+			<dipvalue name="1P 6C / 2P 12C / Continue 6C"/>
+			<dipvalue name="1P 6C / 2P 12C / Continue 5C"/>
+			<dipvalue name="1P 6C / 2P 12C / Continue 4C"/>
+			<dipvalue name="1P 5C / 2P 10C / Continue 5C"/>
+			<dipvalue name="1P 5C / 2P 10C / Continue 3C"/>
+			<dipvalue name="1P 5C / 2P 10C / Continue 4C"/>
+			<dipvalue name="1P 4C / 2P 8C / Continue 4C"/>
+			<dipvalue name="1P 4C / 2P 8C / Continue 3C"/>
+			<dipvalue name="1P 4C / 2P 8C / Continue 2C"/>
+			<dipvalue name="1P 3C / 2P 6C / Continue 3C"/>
+			<dipvalue name="1P 3C / 2P 6C / Continue 2C"/>
+			<dipvalue name="1P 3C / 2P 6C / Continue 1C"/>
+			<dipvalue name="1P 3C / 2P 4C / Continue 3C"/>
+			<dipvalue name="1P 3C / 2P 4C / Continue 2C"/>
+			<dipvalue name="1P 3C / 2P 4C / Continue 1C"/>
+			<dipvalue name="1P 3C / 2P 3C / Continue 3C"/>
+			<dipvalue name="1P 3C / 2P 3C / Continue 2C"/>
+			<dipvalue name="1P 3C / 2P 3C / Continue 1C"/>
+			<dipvalue name="1P 2C / 2P 3C / Continue 2C"/>
+			<dipvalue name="1P 2C / 2P 3C / Continue 1C"/>
+			<dipvalue name="1P 2C / 2P 4C / Continue 2C"/>
+			<dipvalue name="1P 2C / 2P 4C / Continue 1C" default="yes"/>
+			<dipvalue name="1P 2C / 2P 2C / Continue 2C"/>
+			<dipvalue name="1P 2C / 2P 2C / Continue 1C"/>
+			<dipvalue name="1P 1C / 2P 2C / Continue 1C"/>
+			<dipvalue name="1P 1C / 2P 1C / Continue 1C"/>
+			<dipvalue name="Free Play"/>
+		</dipswitch>
+		<dipswitch name="Score Display">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Demo Sounds">
+			<dipvalue name="Loud" default="yes"/>
+			<dipvalue name="Medium"/>
+			<dipvalue name="Low"/>
+			<dipvalue name="Silent"/>
+		</dipswitch>
+		<dipswitch name="Level Display">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Normal Difficulty">
+			<dipvalue name="Level 0"/>
+			<dipvalue name="Level 1" default="yes"/>
+			<dipvalue name="Level 2"/>
+			<dipvalue name="Level 3"/>
+		</dipswitch>
+		<dipswitch name="Expert Difficulty">
+			<dipvalue name="Level 0"/>
+			<dipvalue name="Level 1" default="yes"/>
+			<dipvalue name="Level 2"/>
+			<dipvalue name="Level 3"/>
+		</dipswitch>
+		<dipswitch name="Event Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Normal / Event Mode Stages">
+			<dipvalue name="3 / 1"/>
+			<dipvalue name="3 / 2"/>
+			<dipvalue name="4 / 3"/>
+			<dipvalue name="3 / 4" default="yes"/>
+			<dipvalue name="3 / 5"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="4368"/>
+	</game>
+	<game name="bmcorerm" sourcefile="djmain.c">
+		<description>beatmania CORE REMIX (ver JA-A)</description>
+		<year>2000</year>
+		<manufacturer>Konami</manufacturer>
+		<disk name="a05jaa11" sha1="1a45e99667c158517d8edcd66453cd56631b5f6a" md5="180f7b1b2145fab2d2ba717780f2ca26" region="disks" index="0"/>
+		<chip type="cpu" name="68EC020" clock="8000000"/>
+		<chip type="audio" name="054539" clock="48000"/>
+		<chip type="audio" name="054539" clock="48000"/>
+		<video screen="raster" orientation="horizontal" width="488" height="384" aspectx="4" aspecty="3" refresh="58.000000"/>
+		<sound channels="2"/>
+		<input players="2" buttons="7" coins="1" service="yes"/>
+		<dipswitch name="Coinage">
+			<dipvalue name="1P 8C / 2P 16C / Continue 8C"/>
+			<dipvalue name="1P 8C / 2P 16C / Continue 7C"/>
+			<dipvalue name="1P 8C / 2P 16C / Continue 6C"/>
+			<dipvalue name="1P 7C / 2P 14C / Continue 7C"/>
+			<dipvalue name="1P 7C / 2P 14C / Continue 6C"/>
+			<dipvalue name="1P 7C / 2P 14C / Continue 5C"/>
+			<dipvalue name="1P 6C / 2P 12C / Continue 6C"/>
+			<dipvalue name="1P 6C / 2P 12C / Continue 5C"/>
+			<dipvalue name="1P 6C / 2P 12C / Continue 4C"/>
+			<dipvalue name="1P 5C / 2P 10C / Continue 5C"/>
+			<dipvalue name="1P 5C / 2P 10C / Continue 3C"/>
+			<dipvalue name="1P 5C / 2P 10C / Continue 4C"/>
+			<dipvalue name="1P 4C / 2P 8C / Continue 4C"/>
+			<dipvalue name="1P 4C / 2P 8C / Continue 3C"/>
+			<dipvalue name="1P 4C / 2P 8C / Continue 2C"/>
+			<dipvalue name="1P 3C / 2P 6C / Continue 3C"/>
+			<dipvalue name="1P 3C / 2P 6C / Continue 2C"/>
+			<dipvalue name="1P 3C / 2P 6C / Continue 1C"/>
+			<dipvalue name="1P 3C / 2P 4C / Continue 3C"/>
+			<dipvalue name="1P 3C / 2P 4C / Continue 2C"/>
+			<dipvalue name="1P 3C / 2P 4C / Continue 1C"/>
+			<dipvalue name="1P 3C / 2P 3C / Continue 3C"/>
+			<dipvalue name="1P 3C / 2P 3C / Continue 2C"/>
+			<dipvalue name="1P 3C / 2P 3C / Continue 1C"/>
+			<dipvalue name="1P 2C / 2P 3C / Continue 2C"/>
+			<dipvalue name="1P 2C / 2P 3C / Continue 1C"/>
+			<dipvalue name="1P 2C / 2P 4C / Continue 2C"/>
+			<dipvalue name="1P 2C / 2P 4C / Continue 1C" default="yes"/>
+			<dipvalue name="1P 2C / 2P 2C / Continue 2C"/>
+			<dipvalue name="1P 2C / 2P 2C / Continue 1C"/>
+			<dipvalue name="1P 1C / 2P 2C / Continue 1C"/>
+			<dipvalue name="1P 1C / 2P 1C / Continue 1C"/>
+			<dipvalue name="Free Play"/>
+		</dipswitch>
+		<dipswitch name="Score Display">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Demo Sounds">
+			<dipvalue name="Loud" default="yes"/>
+			<dipvalue name="Medium"/>
+			<dipvalue name="Low"/>
+			<dipvalue name="Silent"/>
+		</dipswitch>
+		<dipswitch name="Level Display">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Normal Difficulty">
+			<dipvalue name="Level 0"/>
+			<dipvalue name="Level 1" default="yes"/>
+			<dipvalue name="Level 2"/>
+			<dipvalue name="Level 3"/>
+		</dipswitch>
+		<dipswitch name="Expert Difficulty">
+			<dipvalue name="Level 0"/>
+			<dipvalue name="Level 1" default="yes"/>
+			<dipvalue name="Level 2"/>
+			<dipvalue name="Level 3"/>
+		</dipswitch>
+		<dipswitch name="Event Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Normal Mode Stages">
+			<dipvalue name="3"/>
+			<dipvalue name="4" default="yes"/>
+			<dipvalue name="5"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="4368"/>
+	</game>
+	<game name="area51" sourcefile="cojag.c">
+		<description>Area 51</description>
+		<year>1995</year>
+		<manufacturer>Atari Games</manufacturer>
+		<disk name="area51" sha1="9ea749404c9a5d44f407cdb8803293ec0d61410d" md5="130b330eff59403f8fc3433ff501852b" region="disks" index="0"/>
+		<chip type="cpu" name="68EC020" clock="25000000"/>
+		<chip type="cpu" name="Jaguar GPU" clock="26000000"/>
+		<chip type="cpu" soundonly="yes" name="Jaguar DSP" clock="26000000"/>
+		<chip type="audio" name="DAC"/>
+		<chip type="audio" name="DAC"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="lightgun" buttons="1" coins="4"/>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65534"/>
+	</game>
+	<game name="area51mx" sourcefile="cojag.c">
+		<description>Area 51 - Maximum Force Duo v2.0</description>
+		<year>1998</year>
+		<manufacturer>Atari Games</manufacturer>
+		<disk name="area51mx" sha1="7e629045eb5baa8cd522273befffbf8520828938" md5="fce1a0954759fa22e50747959716823d" region="disks" index="0"/>
+		<chip type="cpu" name="68EC020" clock="25000000"/>
+		<chip type="cpu" name="Jaguar GPU" clock="26000000"/>
+		<chip type="cpu" soundonly="yes" name="Jaguar DSP" clock="26000000"/>
+		<chip type="audio" name="DAC"/>
+		<chip type="audio" name="DAC"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="lightgun" buttons="1" coins="4"/>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65534"/>
+	</game>
+	<game name="a51mxr3k" sourcefile="cojag.c" cloneof="area51mx" romof="area51mx">
+		<description>Area 51 - Maximum Force Duo (R3000)</description>
+		<year>1998</year>
+		<manufacturer>Atari Games</manufacturer>
+		<disk name="area51mx" sha1="7e629045eb5baa8cd522273befffbf8520828938" md5="fce1a0954759fa22e50747959716823d" region="disks" index="0"/>
+		<chip type="cpu" name="R3000" clock="33000000"/>
+		<chip type="cpu" name="Jaguar GPU" clock="26000000"/>
+		<chip type="cpu" soundonly="yes" name="Jaguar DSP" clock="26000000"/>
+		<chip type="audio" name="DAC"/>
+		<chip type="audio" name="DAC"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="lightgun" buttons="1" coins="4"/>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65534"/>
+	</game>
+	<game name="maxforce" sourcefile="cojag.c">
+		<description>Maximum Force v1.05</description>
+		<year>1996</year>
+		<manufacturer>Atari Games</manufacturer>
+		<disk name="maxforce" sha1="59d77280afdb2d1f801ee81786aa7d3166ec2695" md5="b0a214c7b3f8ba9d592396332fc974c9" region="disks" index="0"/>
+		<chip type="cpu" name="R3000" clock="33000000"/>
+		<chip type="cpu" name="Jaguar GPU" clock="26000000"/>
+		<chip type="cpu" soundonly="yes" name="Jaguar DSP" clock="26000000"/>
+		<chip type="audio" name="DAC"/>
+		<chip type="audio" name="DAC"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="lightgun" buttons="1" coins="4"/>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65534"/>
+	</game>
+	<game name="maxf_102" sourcefile="cojag.c" cloneof="maxforce" romof="maxforce">
+		<description>Maximum Force v1.02</description>
+		<year>1996</year>
+		<manufacturer>Atari Games</manufacturer>
+		<disk name="maxforce" sha1="59d77280afdb2d1f801ee81786aa7d3166ec2695" md5="b0a214c7b3f8ba9d592396332fc974c9" region="disks" index="0"/>
+		<chip type="cpu" name="R3000" clock="33000000"/>
+		<chip type="cpu" name="Jaguar GPU" clock="26000000"/>
+		<chip type="cpu" soundonly="yes" name="Jaguar DSP" clock="26000000"/>
+		<chip type="audio" name="DAC"/>
+		<chip type="audio" name="DAC"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="lightgun" buttons="1" coins="4"/>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65534"/>
+	</game>
+	<game name="vcircle" sourcefile="cojag.c">
+		<description>Vicious Circle (prototype)</description>
+		<year>1996</year>
+		<manufacturer>Atari Games</manufacturer>
+		<disk name="vcircle" sha1="f1d3e3d081d10ec42d07cd695d52b44812264983" md5="fc316bd92363573d60083514223c6816" region="disks" index="0"/>
+		<chip type="cpu" name="R3000" clock="33000000"/>
+		<chip type="cpu" name="Jaguar GPU" clock="26000000"/>
+		<chip type="cpu" soundonly="yes" name="Jaguar DSP" clock="26000000"/>
+		<chip type="audio" name="DAC"/>
+		<chip type="audio" name="DAC"/>
+		<video screen="raster" orientation="horizontal" width="336" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="6" coins="4"/>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65534"/>
+	</game>
+	<game name="wargods" sourcefile="midvunit.c">
+		<description>War Gods</description>
+		<year>1995</year>
+		<manufacturer>Midway</manufacturer>
+		<disk name="wargods" sha1="4b02f8f33027a0e7b2c750c10da1fe22222b3e1e" md5="9a41ae319a67fc626377b6d9ea34c860" region="disks" index="0"/>
+		<chip type="cpu" name="TMS32031" clock="50000000"/>
+		<chip type="cpu" soundonly="yes" name="ADSP2115" clock="16000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="512" height="400" aspectx="4" aspecty="3" refresh="57.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="6" coins="4" service="yes" tilt="yes"/>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Blood">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Graphics">
+			<dipvalue name="Normal" default="yes"/>
+			<dipvalue name="Family"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Coinage Source">
+			<dipvalue name="Dipswitch" default="yes"/>
+			<dipvalue name="CMOS"/>
+		</dipswitch>
+		<dipswitch name="Coinage">
+			<dipvalue name="USA-1" default="yes"/>
+			<dipvalue name="USA-2"/>
+			<dipvalue name="USA-3"/>
+			<dipvalue name="USA-4"/>
+			<dipvalue name="USA-9"/>
+			<dipvalue name="USA-10"/>
+			<dipvalue name="USA-ECA"/>
+			<dipvalue name="German-1"/>
+			<dipvalue name="German-2"/>
+			<dipvalue name="German-3"/>
+			<dipvalue name="German-4"/>
+			<dipvalue name="German-5"/>
+			<dipvalue name="German-ECA"/>
+			<dipvalue name="French-1"/>
+			<dipvalue name="French-2"/>
+			<dipvalue name="French-3"/>
+			<dipvalue name="French-4"/>
+			<dipvalue name="French-11"/>
+			<dipvalue name="French-12"/>
+			<dipvalue name="French-ECA"/>
+			<dipvalue name="Free Play"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Test Switch">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="wg3dh" sourcefile="seattle.c">
+		<description>Wayne Gretzky's 3D Hockey (ver 1.3)</description>
+		<year>1996</year>
+		<manufacturer>Atari Games</manufacturer>
+		<disk name="wg3dh" sha1="4fc6f25d7f043d9bcf8743aa8df1d9be3cbc375b" region="disks" index="0"/>
+		<chip type="cpu" name="R4600" clock="100000000"/>
+		<chip type="cpu" soundonly="yes" name="ADSP2115" clock="16000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="512" height="400" aspectx="4" aspecty="3" refresh="56.250000"/>
+		<sound channels="2"/>
+		<input players="4" control="joy8way" buttons="4" coins="4" service="yes" tilt="yes"/>
+		<dipswitch name="Unknown0001">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Unknown0004">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0008">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0010">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0020">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0040">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0080">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0100">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0200">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0400">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0800">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown1000">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown2000">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown4000">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown8000">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="wg3dhfe" sourcefile="seattle.c" cloneof="wg3dh" romof="wg3dh">
+		<description>Wayne Gretzky's 3D Hockey Fatality Edition (prototype)</description>
+		<year>1996</year>
+		<manufacturer>Atari Games</manufacturer>
+		<disk name="wg3dhfe" sha1="49b72e7e76036b119bfc8b9a0ef8b9acd346d0be" region="disks" index="0"/>
+		<chip type="cpu" name="R4600" clock="100000000"/>
+		<chip type="cpu" soundonly="yes" name="ADSP2115" clock="16000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="512" height="400" aspectx="4" aspecty="3" refresh="56.250000"/>
+		<sound channels="2"/>
+		<input players="4" control="joy8way" buttons="4" coins="4" service="yes" tilt="yes"/>
+		<dipswitch name="Unknown0001">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Unknown0004">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0008">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0010">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0020">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0040">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0080">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0100">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0200">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0400">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0800">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown1000">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown2000">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown4000">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown8000">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="mace" sourcefile="seattle.c">
+		<description>Mace: The Dark Age (boot ROM 1.0ce, HDD 1.0b)</description>
+		<year>1996</year>
+		<manufacturer>Atari Games</manufacturer>
+		<disk name="mace" sha1="96ec8d3ff5dd894e21aa81403bcdbeba44bb97ea" region="disks" index="0"/>
+		<chip type="cpu" name="R5000" clock="150000000"/>
+		<chip type="cpu" soundonly="yes" name="ADSP2115" clock="16000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="512" height="400" aspectx="4" aspecty="3" refresh="60.386475"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="4" coins="4" service="yes" tilt="yes"/>
+		<dipswitch name="Unknown0001">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0002">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0004">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0008">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0010">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0020">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Unknown0080">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0100">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0200">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0400">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0800">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown1000">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown2000">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown4000">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Resolution">
+			<dipvalue name="Low"/>
+			<dipvalue name="Medium" default="yes"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="macea" sourcefile="seattle.c" cloneof="mace" romof="mace">
+		<description>Mace: The Dark Age (HDD 1.0a)</description>
+		<year>1997</year>
+		<manufacturer>Atari Games</manufacturer>
+		<disk name="macea" sha1="9bd4a60627915d71932cab24f89c48ea21f4c1cb" region="disks" index="0"/>
+		<chip type="cpu" name="R5000" clock="150000000"/>
+		<chip type="cpu" soundonly="yes" name="ADSP2115" clock="16000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="512" height="400" aspectx="4" aspecty="3" refresh="60.386475"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="4" coins="4" service="yes" tilt="yes"/>
+		<dipswitch name="Unknown0001">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0002">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0004">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0008">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0010">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0020">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Unknown0080">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0100">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0200">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0400">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0800">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown1000">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown2000">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown4000">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Resolution">
+			<dipvalue name="Low"/>
+			<dipvalue name="Medium" default="yes"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="sfrush" sourcefile="seattle.c">
+		<description>San Francisco Rush</description>
+		<year>1996</year>
+		<manufacturer>Atari Games</manufacturer>
+		<disk name="sfrush" sha1="e2db0270a707fb2115207f988d5751081d6b4994" region="disks" index="0"/>
+		<chip type="cpu" name="R5000" clock="200000000"/>
+		<chip type="cpu" soundonly="yes" name="TMS32031" clock="33868800"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="512" height="400" aspectx="4" aspecty="3" refresh="60.386475"/>
+		<sound channels="2"/>
+		<input players="2" control="paddle" buttons="10" coins="4" service="yes" tilt="yes"/>
+		<dipswitch name="Boot ROM Test">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0004">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0008">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0010">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0020">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0040">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0080">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0100">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0200">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0400">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0800">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown1000">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown2000">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown4000">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown8000">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="sfrushrk" sourcefile="seattle.c">
+		<description>San Francisco Rush: The Rock (boot rom L 1.0, GUTS Oct 6 1997 / MAIN Oct 16 1997)</description>
+		<year>1997</year>
+		<manufacturer>Atari Games</manufacturer>
+		<disk name="sfrushrk" sha1="e763f26aca67ebc17fe8b8df4fba91d492cf7837" region="disks" index="0"/>
+		<chip type="cpu" name="R5000" clock="200000000"/>
+		<chip type="cpu" soundonly="yes" name="TMS32031" clock="33868800"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="512" height="400" aspectx="4" aspecty="3" refresh="60.386475"/>
+		<sound channels="2"/>
+		<input players="2" control="paddle" buttons="10" coins="4" service="yes" tilt="yes"/>
+		<dipswitch name="Boot ROM Test">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0004">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0008">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0010">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0020">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0040">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0080">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0100">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0200">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0400">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0800">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown1000">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown2000">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown4000">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown8000">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="calspeed" sourcefile="seattle.c">
+		<description>California Speed (Version 2.1a Apr 17 1998, GUTS 1.25 Apr 17 1998 / MAIN Apr 17 1998)</description>
+		<year>1998</year>
+		<manufacturer>Atari Games</manufacturer>
+		<disk name="calspeed" sha1="08d411c591d4b8bbdd6437ea80d01c4cec8516f8" region="disks" index="0"/>
+		<chip type="cpu" name="R5000" clock="150000000"/>
+		<chip type="cpu" soundonly="yes" name="ADSP2115" clock="16000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="512" height="400" aspectx="4" aspecty="3" refresh="57.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="paddle" buttons="5" coins="4" service="yes" tilt="yes"/>
+		<dipswitch name="Unknown0001">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0002">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0004">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0008">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0010">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0020">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Boot ROM Test">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0100">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0200">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0400">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0800">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown1000">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown2000">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown4000">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown8000">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="carnevil" sourcefile="seattle.c">
+		<description>CarnEvil</description>
+		<year>1998</year>
+		<manufacturer>Midway Games</manufacturer>
+		<disk name="carnevil" sha1="5e6524d4b97de141c38e301a17e8af15661cb5d6" md5="6eafae86091c0a915cf8cfdc3d73adc2" region="disks" index="0"/>
+		<chip type="cpu" name="R5000" clock="150000000"/>
+		<chip type="cpu" soundonly="yes" name="ADSP2115" clock="16000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="512" height="400" aspectx="4" aspecty="3" refresh="54.123711"/>
+		<sound channels="2"/>
+		<input players="2" control="lightgun" buttons="2" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Coinage Source">
+			<dipvalue name="Dipswitch"/>
+			<dipvalue name="CMOS" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Coinage">
+			<dipvalue name="USA 1" default="yes"/>
+			<dipvalue name="USA 2"/>
+			<dipvalue name="USA 3"/>
+			<dipvalue name="USA 4"/>
+			<dipvalue name="USA 5"/>
+			<dipvalue name="USA 6"/>
+			<dipvalue name="USA 7"/>
+			<dipvalue name="USA ECA"/>
+			<dipvalue name="France 1"/>
+			<dipvalue name="France 2"/>
+			<dipvalue name="France 3"/>
+			<dipvalue name="France 4"/>
+			<dipvalue name="France 5"/>
+			<dipvalue name="France 6"/>
+			<dipvalue name="France 7"/>
+			<dipvalue name="France ECA"/>
+			<dipvalue name="German 1"/>
+			<dipvalue name="German 2"/>
+			<dipvalue name="German 3"/>
+			<dipvalue name="German 4"/>
+			<dipvalue name="German 5"/>
+			<dipvalue name="German ECA"/>
+			<dipvalue name="U.K. 1"/>
+			<dipvalue name="U.K. 2"/>
+			<dipvalue name="U.K. 3"/>
+			<dipvalue name="U.K. 4"/>
+			<dipvalue name="U.K. 5"/>
+			<dipvalue name="U.K. 6"/>
+			<dipvalue name="U.K. 7 ECA"/>
+			<dipvalue name="Free Play"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="0"/>
+			<dipvalue name="1" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Power Up Test Loop">
+			<dipvalue name="No" default="yes"/>
+			<dipvalue name="Yes"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="0"/>
+			<dipvalue name="1" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Resolution">
+			<dipvalue name="Low" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Graphics Speed">
+			<dipvalue name="45 MHz"/>
+			<dipvalue name="47 MHz"/>
+			<dipvalue name="49 MHz"/>
+			<dipvalue name="51 MHz" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="0"/>
+			<dipvalue name="1" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Power On Self Test">
+			<dipvalue name="No" default="yes"/>
+			<dipvalue name="Yes"/>
+		</dipswitch>
+		<dipswitch name="Test Switch">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="biofreak" sourcefile="seattle.c">
+		<description>Bio F.R.E.A.K.S (prototype, boot ROM 0.1i)</description>
+		<year>1997</year>
+		<manufacturer>Midway Games</manufacturer>
+		<disk name="biofreak" sha1="711241642f92ded8eaf20c418ea748989183fe10" region="disks" index="0"/>
+		<chip type="cpu" name="R5000" clock="150000000"/>
+		<chip type="cpu" soundonly="yes" name="ADSP2115" clock="16000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="512" height="400" aspectx="4" aspecty="3" refresh="57.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="6" coins="4" service="yes" tilt="yes"/>
+		<dipswitch name="Unknown0001">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0002">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0004">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0008">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0010">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0020">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0040">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0080">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0100">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0200">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0400">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown0800">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown1000">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown2000">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown4000">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown8000">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="blitz" sourcefile="seattle.c">
+		<description>NFL Blitz (ver 1.21, Dec 5 1997)</description>
+		<year>1997</year>
+		<manufacturer>Midway Games</manufacturer>
+		<disk name="blitz" sha1="9131c7888e89b3c172780156ed3fe1fe46f78b0a" region="disks" index="0"/>
+		<chip type="cpu" name="R5000" clock="150000000"/>
+		<chip type="cpu" soundonly="yes" name="ADSP2115" clock="16000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="512" height="400" aspectx="4" aspecty="3" refresh="56.947609"/>
+		<sound channels="2"/>
+		<input players="4" control="stick" buttons="3" coins="4" service="yes" tilt="yes"/>
+		<dipswitch name="Coinage Source">
+			<dipvalue name="Dipswitch"/>
+			<dipvalue name="CMOS" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Coinage">
+			<dipvalue name="Mode 1" default="yes"/>
+			<dipvalue name="Mode 2"/>
+			<dipvalue name="Mode 3"/>
+			<dipvalue name="Mode 4"/>
+			<dipvalue name="Mode ECA"/>
+			<dipvalue name="Free Play"/>
+		</dipswitch>
+		<dipswitch name="Curency Type">
+			<dipvalue name="USA" default="yes"/>
+			<dipvalue name="French"/>
+			<dipvalue name="German"/>
+			<dipvalue name="Free Play"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="0"/>
+			<dipvalue name="1" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Power Up Test Loop">
+			<dipvalue name="One Time" default="yes"/>
+			<dipvalue name="Continuous"/>
+		</dipswitch>
+		<dipswitch name="Joysticks">
+			<dipvalue name="8-Way" default="yes"/>
+			<dipvalue name="49-Way"/>
+		</dipswitch>
+		<dipswitch name="Graphics Mode">
+			<dipvalue name="512x385 @ 25KHz" default="yes"/>
+			<dipvalue name="512x256 @ 15KHz"/>
+		</dipswitch>
+		<dipswitch name="Graphics Speed">
+			<dipvalue name="45 MHz"/>
+			<dipvalue name="47 MHz"/>
+			<dipvalue name="49 MHz"/>
+			<dipvalue name="51 MHz" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Bill Validator">
+			<dipvalue name="None"/>
+			<dipvalue name="One" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Power On Self Test">
+			<dipvalue name="No" default="yes"/>
+			<dipvalue name="Yes"/>
+		</dipswitch>
+		<dipswitch name="Test Switch">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="blitz99" sourcefile="seattle.c">
+		<description>NFL Blitz '99 (ver 1.30, Sep 22 1998)</description>
+		<year>1998</year>
+		<manufacturer>Midway Games</manufacturer>
+		<disk name="blitz99" sha1="19877e26ffce81dd525031e9e2b4f83ff982e2d9" region="disks" index="0"/>
+		<chip type="cpu" name="R5000" clock="150000000"/>
+		<chip type="cpu" soundonly="yes" name="ADSP2115" clock="16000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="512" height="400" aspectx="4" aspecty="3" refresh="56.947609"/>
+		<sound channels="2"/>
+		<input players="4" control="stick" buttons="3" coins="4" service="yes" tilt="yes"/>
+		<dipswitch name="Coinage Source">
+			<dipvalue name="Dipswitch"/>
+			<dipvalue name="CMOS" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Coinage">
+			<dipvalue name="USA 1" default="yes"/>
+			<dipvalue name="USA 2"/>
+			<dipvalue name="USA 3"/>
+			<dipvalue name="USA 4"/>
+			<dipvalue name="USA 5"/>
+			<dipvalue name="USA 6"/>
+			<dipvalue name="USA 7"/>
+			<dipvalue name="USA ECA"/>
+			<dipvalue name="France 1"/>
+			<dipvalue name="France 2"/>
+			<dipvalue name="France 3"/>
+			<dipvalue name="France 4"/>
+			<dipvalue name="France 5"/>
+			<dipvalue name="France 6"/>
+			<dipvalue name="France 7"/>
+			<dipvalue name="France ECA"/>
+			<dipvalue name="German 1"/>
+			<dipvalue name="German 2"/>
+			<dipvalue name="German 3"/>
+			<dipvalue name="German 4"/>
+			<dipvalue name="German 5"/>
+			<dipvalue name="German ECA"/>
+			<dipvalue name="U.K. 1 ECA"/>
+			<dipvalue name="U.K. 2 ECA"/>
+			<dipvalue name="U.K. 3 ECA"/>
+			<dipvalue name="U.K. 4"/>
+			<dipvalue name="U.K. 5"/>
+			<dipvalue name="U.K. 6 ECA"/>
+			<dipvalue name="U.K. 7 ECA"/>
+			<dipvalue name="Free Play"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="0"/>
+			<dipvalue name="1" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Power Up Test Loop">
+			<dipvalue name="No" default="yes"/>
+			<dipvalue name="Yes"/>
+		</dipswitch>
+		<dipswitch name="Joysticks">
+			<dipvalue name="8-Way" default="yes"/>
+			<dipvalue name="49-Way"/>
+		</dipswitch>
+		<dipswitch name="Graphics Mode">
+			<dipvalue name="512x385 @ 25KHz" default="yes"/>
+			<dipvalue name="512x256 @ 15KHz"/>
+		</dipswitch>
+		<dipswitch name="Graphics Speed">
+			<dipvalue name="45 MHz"/>
+			<dipvalue name="47 MHz"/>
+			<dipvalue name="49 MHz"/>
+			<dipvalue name="51 MHz" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Players">
+			<dipvalue name="2"/>
+			<dipvalue name="4" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Power On Self Test">
+			<dipvalue name="No" default="yes"/>
+			<dipvalue name="Yes"/>
+		</dipswitch>
+		<dipswitch name="Test Switch">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="blitz99a" sourcefile="seattle.c" cloneof="blitz99" romof="blitz99">
+		<description>NFL Blitz '99 (ver 1.2, Aug 28 1998)</description>
+		<year>1998</year>
+		<manufacturer>Midway Games</manufacturer>
+		<disk name="blitz99a" sha1="43f834727ce01d7a63b482fc28cbf292477fc6f2" region="disks" index="0"/>
+		<chip type="cpu" name="R5000" clock="150000000"/>
+		<chip type="cpu" soundonly="yes" name="ADSP2115" clock="16000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="512" height="400" aspectx="4" aspecty="3" refresh="56.947609"/>
+		<sound channels="2"/>
+		<input players="4" control="stick" buttons="3" coins="4" service="yes" tilt="yes"/>
+		<dipswitch name="Coinage Source">
+			<dipvalue name="Dipswitch"/>
+			<dipvalue name="CMOS" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Coinage">
+			<dipvalue name="USA 1" default="yes"/>
+			<dipvalue name="USA 2"/>
+			<dipvalue name="USA 3"/>
+			<dipvalue name="USA 4"/>
+			<dipvalue name="USA 5"/>
+			<dipvalue name="USA 6"/>
+			<dipvalue name="USA 7"/>
+			<dipvalue name="USA ECA"/>
+			<dipvalue name="France 1"/>
+			<dipvalue name="France 2"/>
+			<dipvalue name="France 3"/>
+			<dipvalue name="France 4"/>
+			<dipvalue name="France 5"/>
+			<dipvalue name="France 6"/>
+			<dipvalue name="France 7"/>
+			<dipvalue name="France ECA"/>
+			<dipvalue name="German 1"/>
+			<dipvalue name="German 2"/>
+			<dipvalue name="German 3"/>
+			<dipvalue name="German 4"/>
+			<dipvalue name="German 5"/>
+			<dipvalue name="German ECA"/>
+			<dipvalue name="U.K. 1 ECA"/>
+			<dipvalue name="U.K. 2 ECA"/>
+			<dipvalue name="U.K. 3 ECA"/>
+			<dipvalue name="U.K. 4"/>
+			<dipvalue name="U.K. 5"/>
+			<dipvalue name="U.K. 6 ECA"/>
+			<dipvalue name="U.K. 7 ECA"/>
+			<dipvalue name="Free Play"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="0"/>
+			<dipvalue name="1" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Power Up Test Loop">
+			<dipvalue name="No" default="yes"/>
+			<dipvalue name="Yes"/>
+		</dipswitch>
+		<dipswitch name="Joysticks">
+			<dipvalue name="8-Way" default="yes"/>
+			<dipvalue name="49-Way"/>
+		</dipswitch>
+		<dipswitch name="Graphics Mode">
+			<dipvalue name="512x385 @ 25KHz" default="yes"/>
+			<dipvalue name="512x256 @ 15KHz"/>
+		</dipswitch>
+		<dipswitch name="Graphics Speed">
+			<dipvalue name="45 MHz"/>
+			<dipvalue name="47 MHz"/>
+			<dipvalue name="49 MHz"/>
+			<dipvalue name="51 MHz" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Players">
+			<dipvalue name="2"/>
+			<dipvalue name="4" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Power On Self Test">
+			<dipvalue name="No" default="yes"/>
+			<dipvalue name="Yes"/>
+		</dipswitch>
+		<dipswitch name="Test Switch">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="blitz2k" sourcefile="seattle.c">
+		<description>NFL Blitz 2000 Gold Edition (ver 1.2, Sep 22 1999)</description>
+		<year>1999</year>
+		<manufacturer>Midway Games</manufacturer>
+		<disk name="blitz2k" sha1="e89b7fbd4b4a9854d47ae97493e0afffbd1f69e7" region="disks" index="0"/>
+		<chip type="cpu" name="R5000" clock="150000000"/>
+		<chip type="cpu" soundonly="yes" name="ADSP2115" clock="16000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="512" height="400" aspectx="4" aspecty="3" refresh="57.000000"/>
+		<sound channels="2"/>
+		<input players="4" control="stick" buttons="3" coins="4" service="yes" tilt="yes"/>
+		<dipswitch name="Coinage Source">
+			<dipvalue name="Dipswitch"/>
+			<dipvalue name="CMOS" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Coinage">
+			<dipvalue name="USA 1" default="yes"/>
+			<dipvalue name="USA 2"/>
+			<dipvalue name="USA 3"/>
+			<dipvalue name="USA 4"/>
+			<dipvalue name="USA 5"/>
+			<dipvalue name="USA 6"/>
+			<dipvalue name="USA 7"/>
+			<dipvalue name="USA ECA"/>
+			<dipvalue name="France 1"/>
+			<dipvalue name="France 2"/>
+			<dipvalue name="France 3"/>
+			<dipvalue name="France 4"/>
+			<dipvalue name="France 5"/>
+			<dipvalue name="France 6"/>
+			<dipvalue name="France 7"/>
+			<dipvalue name="France ECA"/>
+			<dipvalue name="German 1"/>
+			<dipvalue name="German 2"/>
+			<dipvalue name="German 3"/>
+			<dipvalue name="German 4"/>
+			<dipvalue name="German 5"/>
+			<dipvalue name="German ECA"/>
+			<dipvalue name="U.K. 1 ECA"/>
+			<dipvalue name="U.K. 2 ECA"/>
+			<dipvalue name="U.K. 3 ECA"/>
+			<dipvalue name="U.K. 4"/>
+			<dipvalue name="U.K. 5"/>
+			<dipvalue name="U.K. 6 ECA"/>
+			<dipvalue name="U.K. 7 ECA"/>
+			<dipvalue name="Free Play"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="0"/>
+			<dipvalue name="1" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Power Up Test Loop">
+			<dipvalue name="No" default="yes"/>
+			<dipvalue name="Yes"/>
+		</dipswitch>
+		<dipswitch name="Joysticks">
+			<dipvalue name="8-Way" default="yes"/>
+			<dipvalue name="49-Way"/>
+		</dipswitch>
+		<dipswitch name="Graphics Mode">
+			<dipvalue name="512x385 @ 25KHz" default="yes"/>
+			<dipvalue name="512x256 @ 15KHz"/>
+		</dipswitch>
+		<dipswitch name="Graphics Speed">
+			<dipvalue name="45 MHz"/>
+			<dipvalue name="47 MHz"/>
+			<dipvalue name="49 MHz"/>
+			<dipvalue name="51 MHz" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Players">
+			<dipvalue name="2"/>
+			<dipvalue name="4" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Power On Self Test">
+			<dipvalue name="No" default="yes"/>
+			<dipvalue name="Yes"/>
+		</dipswitch>
+		<dipswitch name="Test Switch">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="65536"/>
+	</game>
+	<game name="kinst" sourcefile="kinst.c">
+		<description>Killer Instinct (v1.5d)</description>
+		<year>1994</year>
+		<manufacturer>Rare / Nintendo (Midway license)</manufacturer>
+		<disk name="kinst" sha1="81d833236e994528d1482979261401b198d1ca53" region="disks" index="0"/>
+		<chip type="cpu" name="R4600" clock="100000000"/>
+		<chip type="cpu" soundonly="yes" name="ADSP2105" clock="10000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="58.981182"/>
+		<sound channels="1"/>
+		<input players="2" control="joy8way" buttons="6" coins="4" service="yes" tilt="yes"/>
+		<dipswitch name="Blood Level">
+			<dipvalue name="High" default="yes"/>
+			<dipvalue name="Medium"/>
+			<dipvalue name="Low"/>
+			<dipvalue name="None"/>
+		</dipswitch>
+		<dipswitch name="Demo Sounds">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Finishing Moves">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Display Warning">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Blood">
+			<dipvalue name="Red" default="yes"/>
+			<dipvalue name="White"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Coinage Source">
+			<dipvalue name="Dipswitch" default="yes"/>
+			<dipvalue name="Disk"/>
+		</dipswitch>
+		<dipswitch name="Coinage">
+			<dipvalue name="USA-1" default="yes"/>
+			<dipvalue name="USA-2"/>
+			<dipvalue name="USA-3"/>
+			<dipvalue name="USA-4"/>
+			<dipvalue name="USA-9"/>
+			<dipvalue name="USA-10"/>
+			<dipvalue name="USA-ECA"/>
+			<dipvalue name="USA-Free Play"/>
+			<dipvalue name="German-1"/>
+			<dipvalue name="German-2"/>
+			<dipvalue name="German-3"/>
+			<dipvalue name="German-4"/>
+			<dipvalue name="German-ECA"/>
+			<dipvalue name="German-Free Play"/>
+			<dipvalue name="French-1"/>
+			<dipvalue name="French-2"/>
+			<dipvalue name="French-3"/>
+			<dipvalue name="French-4"/>
+			<dipvalue name="French-ECA"/>
+			<dipvalue name="French-Free Play"/>
+		</dipswitch>
+		<dipswitch name="Coin Counters">
+			<dipvalue name="1" default="yes"/>
+			<dipvalue name="2"/>
+		</dipswitch>
+		<dipswitch name="Test Switch">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="kinst14" sourcefile="kinst.c" cloneof="kinst" romof="kinst">
+		<description>Killer Instinct (v1.4)</description>
+		<year>1994</year>
+		<manufacturer>Rare / Nintendo (Midway license)</manufacturer>
+		<disk name="kinst" sha1="81d833236e994528d1482979261401b198d1ca53" region="disks" index="0"/>
+		<chip type="cpu" name="R4600" clock="100000000"/>
+		<chip type="cpu" soundonly="yes" name="ADSP2105" clock="10000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="58.981182"/>
+		<sound channels="1"/>
+		<input players="2" control="joy8way" buttons="6" coins="4" service="yes" tilt="yes"/>
+		<dipswitch name="Blood Level">
+			<dipvalue name="High" default="yes"/>
+			<dipvalue name="Medium"/>
+			<dipvalue name="Low"/>
+			<dipvalue name="None"/>
+		</dipswitch>
+		<dipswitch name="Demo Sounds">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Finishing Moves">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Display Warning">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Blood">
+			<dipvalue name="Red" default="yes"/>
+			<dipvalue name="White"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Coinage Source">
+			<dipvalue name="Dipswitch" default="yes"/>
+			<dipvalue name="Disk"/>
+		</dipswitch>
+		<dipswitch name="Coinage">
+			<dipvalue name="USA-1" default="yes"/>
+			<dipvalue name="USA-2"/>
+			<dipvalue name="USA-3"/>
+			<dipvalue name="USA-4"/>
+			<dipvalue name="USA-9"/>
+			<dipvalue name="USA-10"/>
+			<dipvalue name="USA-ECA"/>
+			<dipvalue name="USA-Free Play"/>
+			<dipvalue name="German-1"/>
+			<dipvalue name="German-2"/>
+			<dipvalue name="German-3"/>
+			<dipvalue name="German-4"/>
+			<dipvalue name="German-ECA"/>
+			<dipvalue name="German-Free Play"/>
+			<dipvalue name="French-1"/>
+			<dipvalue name="French-2"/>
+			<dipvalue name="French-3"/>
+			<dipvalue name="French-4"/>
+			<dipvalue name="French-ECA"/>
+			<dipvalue name="French-Free Play"/>
+		</dipswitch>
+		<dipswitch name="Coin Counters">
+			<dipvalue name="1" default="yes"/>
+			<dipvalue name="2"/>
+		</dipswitch>
+		<dipswitch name="Test Switch">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="kinst13" sourcefile="kinst.c" cloneof="kinst" romof="kinst">
+		<description>Killer Instinct (v1.3)</description>
+		<year>1994</year>
+		<manufacturer>Rare / Nintendo (Midway license)</manufacturer>
+		<disk name="kinst" sha1="81d833236e994528d1482979261401b198d1ca53" region="disks" index="0"/>
+		<chip type="cpu" name="R4600" clock="100000000"/>
+		<chip type="cpu" soundonly="yes" name="ADSP2105" clock="10000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="58.981182"/>
+		<sound channels="1"/>
+		<input players="2" control="joy8way" buttons="6" coins="4" service="yes" tilt="yes"/>
+		<dipswitch name="Blood Level">
+			<dipvalue name="High" default="yes"/>
+			<dipvalue name="Medium"/>
+			<dipvalue name="Low"/>
+			<dipvalue name="None"/>
+		</dipswitch>
+		<dipswitch name="Demo Sounds">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Finishing Moves">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Display Warning">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Blood">
+			<dipvalue name="Red" default="yes"/>
+			<dipvalue name="White"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Coinage Source">
+			<dipvalue name="Dipswitch" default="yes"/>
+			<dipvalue name="Disk"/>
+		</dipswitch>
+		<dipswitch name="Coinage">
+			<dipvalue name="USA-1" default="yes"/>
+			<dipvalue name="USA-2"/>
+			<dipvalue name="USA-3"/>
+			<dipvalue name="USA-4"/>
+			<dipvalue name="USA-9"/>
+			<dipvalue name="USA-10"/>
+			<dipvalue name="USA-ECA"/>
+			<dipvalue name="USA-Free Play"/>
+			<dipvalue name="German-1"/>
+			<dipvalue name="German-2"/>
+			<dipvalue name="German-3"/>
+			<dipvalue name="German-4"/>
+			<dipvalue name="German-ECA"/>
+			<dipvalue name="German-Free Play"/>
+			<dipvalue name="French-1"/>
+			<dipvalue name="French-2"/>
+			<dipvalue name="French-3"/>
+			<dipvalue name="French-4"/>
+			<dipvalue name="French-ECA"/>
+			<dipvalue name="French-Free Play"/>
+		</dipswitch>
+		<dipswitch name="Coin Counters">
+			<dipvalue name="1" default="yes"/>
+			<dipvalue name="2"/>
+		</dipswitch>
+		<dipswitch name="Test Switch">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="kinstp" sourcefile="kinst.c" cloneof="kinst" romof="kinst">
+		<description>Killer Instinct (proto v4.7)</description>
+		<year>1994</year>
+		<manufacturer>Rare / Nintendo (Midway license)</manufacturer>
+		<disk name="kinst" sha1="81d833236e994528d1482979261401b198d1ca53" region="disks" index="0"/>
+		<chip type="cpu" name="R4600" clock="100000000"/>
+		<chip type="cpu" soundonly="yes" name="ADSP2105" clock="10000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="58.981182"/>
+		<sound channels="1"/>
+		<input players="2" control="joy8way" buttons="6" coins="4" service="yes" tilt="yes"/>
+		<dipswitch name="Blood Level">
+			<dipvalue name="High" default="yes"/>
+			<dipvalue name="Medium"/>
+			<dipvalue name="Low"/>
+			<dipvalue name="None"/>
+		</dipswitch>
+		<dipswitch name="Demo Sounds">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Finishing Moves">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Display Warning">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Blood">
+			<dipvalue name="Red" default="yes"/>
+			<dipvalue name="White"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Coinage Source">
+			<dipvalue name="Dipswitch" default="yes"/>
+			<dipvalue name="Disk"/>
+		</dipswitch>
+		<dipswitch name="Coinage">
+			<dipvalue name="USA-1" default="yes"/>
+			<dipvalue name="USA-2"/>
+			<dipvalue name="USA-3"/>
+			<dipvalue name="USA-4"/>
+			<dipvalue name="USA-9"/>
+			<dipvalue name="USA-10"/>
+			<dipvalue name="USA-ECA"/>
+			<dipvalue name="USA-Free Play"/>
+			<dipvalue name="German-1"/>
+			<dipvalue name="German-2"/>
+			<dipvalue name="German-3"/>
+			<dipvalue name="German-4"/>
+			<dipvalue name="German-ECA"/>
+			<dipvalue name="German-Free Play"/>
+			<dipvalue name="French-1"/>
+			<dipvalue name="French-2"/>
+			<dipvalue name="French-3"/>
+			<dipvalue name="French-4"/>
+			<dipvalue name="French-ECA"/>
+			<dipvalue name="French-Free Play"/>
+		</dipswitch>
+		<dipswitch name="Coin Counters">
+			<dipvalue name="1" default="yes"/>
+			<dipvalue name="2"/>
+		</dipswitch>
+		<dipswitch name="Test Switch">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="kinst2" sourcefile="kinst.c">
+		<description>Killer Instinct 2 (v1.4)</description>
+		<year>1996</year>
+		<manufacturer>Rare / Nintendo (Midway license)</manufacturer>
+		<disk name="kinst2" sha1="e7c9291b4648eae0012ea0cc230731ed4987d1d5" region="disks" index="0"/>
+		<chip type="cpu" name="R4600" clock="100000000"/>
+		<chip type="cpu" soundonly="yes" name="ADSP2105" clock="10000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="58.981182"/>
+		<sound channels="1"/>
+		<input players="2" control="joy8way" buttons="6" coins="4" service="yes" tilt="yes"/>
+		<dipswitch name="Blood Level">
+			<dipvalue name="High" default="yes"/>
+			<dipvalue name="Medium"/>
+			<dipvalue name="Low"/>
+			<dipvalue name="None"/>
+		</dipswitch>
+		<dipswitch name="Demo Sounds">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Finishing Moves">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Display Warning">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Coinage Source">
+			<dipvalue name="Dipswitch" default="yes"/>
+			<dipvalue name="Disk"/>
+		</dipswitch>
+		<dipswitch name="Coinage">
+			<dipvalue name="USA-1" default="yes"/>
+			<dipvalue name="USA-2"/>
+			<dipvalue name="USA-3"/>
+			<dipvalue name="USA-4"/>
+			<dipvalue name="USA-9"/>
+			<dipvalue name="USA-10"/>
+			<dipvalue name="USA-ECA"/>
+			<dipvalue name="USA-Free Play"/>
+			<dipvalue name="German-1"/>
+			<dipvalue name="German-2"/>
+			<dipvalue name="German-3"/>
+			<dipvalue name="German-4"/>
+			<dipvalue name="German-ECA"/>
+			<dipvalue name="German-Free Play"/>
+			<dipvalue name="French-1"/>
+			<dipvalue name="French-2"/>
+			<dipvalue name="French-3"/>
+			<dipvalue name="French-4"/>
+			<dipvalue name="French-ECA"/>
+			<dipvalue name="French-Free Play"/>
+		</dipswitch>
+		<dipswitch name="Coin Counters">
+			<dipvalue name="1" default="yes"/>
+			<dipvalue name="2"/>
+		</dipswitch>
+		<dipswitch name="Test Switch">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="kinst213" sourcefile="kinst.c" cloneof="kinst2" romof="kinst2">
+		<description>Killer Instinct 2 (v1.3)</description>
+		<year>1996</year>
+		<manufacturer>Rare / Nintendo (Midway license)</manufacturer>
+		<disk name="kinst2" sha1="e7c9291b4648eae0012ea0cc230731ed4987d1d5" region="disks" index="0"/>
+		<chip type="cpu" name="R4600" clock="100000000"/>
+		<chip type="cpu" soundonly="yes" name="ADSP2105" clock="10000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="58.981182"/>
+		<sound channels="1"/>
+		<input players="2" control="joy8way" buttons="6" coins="4" service="yes" tilt="yes"/>
+		<dipswitch name="Blood Level">
+			<dipvalue name="High" default="yes"/>
+			<dipvalue name="Medium"/>
+			<dipvalue name="Low"/>
+			<dipvalue name="None"/>
+		</dipswitch>
+		<dipswitch name="Demo Sounds">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Finishing Moves">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Display Warning">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Coinage Source">
+			<dipvalue name="Dipswitch" default="yes"/>
+			<dipvalue name="Disk"/>
+		</dipswitch>
+		<dipswitch name="Coinage">
+			<dipvalue name="USA-1" default="yes"/>
+			<dipvalue name="USA-2"/>
+			<dipvalue name="USA-3"/>
+			<dipvalue name="USA-4"/>
+			<dipvalue name="USA-9"/>
+			<dipvalue name="USA-10"/>
+			<dipvalue name="USA-ECA"/>
+			<dipvalue name="USA-Free Play"/>
+			<dipvalue name="German-1"/>
+			<dipvalue name="German-2"/>
+			<dipvalue name="German-3"/>
+			<dipvalue name="German-4"/>
+			<dipvalue name="German-ECA"/>
+			<dipvalue name="German-Free Play"/>
+			<dipvalue name="French-1"/>
+			<dipvalue name="French-2"/>
+			<dipvalue name="French-3"/>
+			<dipvalue name="French-4"/>
+			<dipvalue name="French-ECA"/>
+			<dipvalue name="French-Free Play"/>
+		</dipswitch>
+		<dipswitch name="Coin Counters">
+			<dipvalue name="1" default="yes"/>
+			<dipvalue name="2"/>
+		</dipswitch>
+		<dipswitch name="Test Switch">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="kinst211" sourcefile="kinst.c" cloneof="kinst2" romof="kinst2">
+		<description>Killer Instinct 2 (v1.1)</description>
+		<year>1996</year>
+		<manufacturer>Rare / Nintendo (Midway license)</manufacturer>
+		<disk name="kinst2" sha1="e7c9291b4648eae0012ea0cc230731ed4987d1d5" region="disks" index="0"/>
+		<chip type="cpu" name="R4600" clock="100000000"/>
+		<chip type="cpu" soundonly="yes" name="ADSP2105" clock="10000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="58.981182"/>
+		<sound channels="1"/>
+		<input players="2" control="joy8way" buttons="6" coins="4" service="yes" tilt="yes"/>
+		<dipswitch name="Blood Level">
+			<dipvalue name="High" default="yes"/>
+			<dipvalue name="Medium"/>
+			<dipvalue name="Low"/>
+			<dipvalue name="None"/>
+		</dipswitch>
+		<dipswitch name="Demo Sounds">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Finishing Moves">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Display Warning">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Coinage Source">
+			<dipvalue name="Dipswitch" default="yes"/>
+			<dipvalue name="Disk"/>
+		</dipswitch>
+		<dipswitch name="Coinage">
+			<dipvalue name="USA-1" default="yes"/>
+			<dipvalue name="USA-2"/>
+			<dipvalue name="USA-3"/>
+			<dipvalue name="USA-4"/>
+			<dipvalue name="USA-9"/>
+			<dipvalue name="USA-10"/>
+			<dipvalue name="USA-ECA"/>
+			<dipvalue name="USA-Free Play"/>
+			<dipvalue name="German-1"/>
+			<dipvalue name="German-2"/>
+			<dipvalue name="German-3"/>
+			<dipvalue name="German-4"/>
+			<dipvalue name="German-ECA"/>
+			<dipvalue name="German-Free Play"/>
+			<dipvalue name="French-1"/>
+			<dipvalue name="French-2"/>
+			<dipvalue name="French-3"/>
+			<dipvalue name="French-4"/>
+			<dipvalue name="French-ECA"/>
+			<dipvalue name="French-Free Play"/>
+		</dipswitch>
+		<dipswitch name="Coin Counters">
+			<dipvalue name="1" default="yes"/>
+			<dipvalue name="2"/>
+		</dipswitch>
+		<dipswitch name="Test Switch">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+	<game name="kinst210" sourcefile="kinst.c" cloneof="kinst2" romof="kinst2">
+		<description>Killer Instinct 2 (v1.0)</description>
+		<year>1996</year>
+		<manufacturer>Rare / Nintendo (Midway license)</manufacturer>
+		<disk name="kinst2" sha1="e7c9291b4648eae0012ea0cc230731ed4987d1d5" region="disks" index="0"/>
+		<chip type="cpu" name="R4600" clock="100000000"/>
+		<chip type="cpu" soundonly="yes" name="ADSP2105" clock="10000000"/>
+		<chip type="audio" name="Custom"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="58.981182"/>
+		<sound channels="1"/>
+		<input players="2" control="joy8way" buttons="6" coins="4" service="yes" tilt="yes"/>
+		<dipswitch name="Blood Level">
+			<dipvalue name="High" default="yes"/>
+			<dipvalue name="Medium"/>
+			<dipvalue name="Low"/>
+			<dipvalue name="None"/>
+		</dipswitch>
+		<dipswitch name="Demo Sounds">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Finishing Moves">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Display Warning">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Coinage Source">
+			<dipvalue name="Dipswitch" default="yes"/>
+			<dipvalue name="Disk"/>
+		</dipswitch>
+		<dipswitch name="Coinage">
+			<dipvalue name="USA-1" default="yes"/>
+			<dipvalue name="USA-2"/>
+			<dipvalue name="USA-3"/>
+			<dipvalue name="USA-4"/>
+			<dipvalue name="USA-9"/>
+			<dipvalue name="USA-10"/>
+			<dipvalue name="USA-ECA"/>
+			<dipvalue name="USA-Free Play"/>
+			<dipvalue name="German-1"/>
+			<dipvalue name="German-2"/>
+			<dipvalue name="German-3"/>
+			<dipvalue name="German-4"/>
+			<dipvalue name="German-ECA"/>
+			<dipvalue name="German-Free Play"/>
+			<dipvalue name="French-1"/>
+			<dipvalue name="French-2"/>
+			<dipvalue name="French-3"/>
+			<dipvalue name="French-4"/>
+			<dipvalue name="French-ECA"/>
+			<dipvalue name="French-Free Play"/>
+		</dipswitch>
+		<dipswitch name="Coin Counters">
+			<dipvalue name="1" default="yes"/>
+			<dipvalue name="2"/>
+		</dipswitch>
+		<dipswitch name="Test Switch">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="32768"/>
+	</game>
+</mame>
