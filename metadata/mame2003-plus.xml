@@ -355603,6 +355603,226 @@
 		</dipswitch>
 		<driver status="good" color="good" sound="good" graphic="imperfect" palettesize="34816"/>
 	</game>
+	<game name="galpani3" sourcefile="galpani3.c">
+		<description>Gals Panic 3 (Euro)</description>
+		<year>1995</year>
+		<manufacturer>Kaneko</manufacturer>
+		<rom name="g3p0e0.u71" size="524288" crc="fa681118" sha1="982b568a77ed620ba5708fec4c186d329d48cb48" region="cpu1" offset="0"/>
+		<rom name="g3p1e0.u102" size="524288" crc="f1150f1b" sha1="a6fb719937927a9a39c7a4888017c63c47c2dd6c" region="cpu1" offset="1"/>
+		<rom name="gp320000.1" size="2097152" crc="a0112827" sha1="0a6c78d71b75a1d78215aab3104176aa1769b14f" region="gfx1" offset="0"/>
+		<rom name="gp340000.123" size="2097152" crc="a58a26b1" sha1="832d70cce1b4f04fa50fc221962ff6cc4287cb92" region="gfx2" offset="0"/>
+		<rom name="gp340100.122" size="2097152" crc="746fe4a8" sha1="a5126ae9e83d556277d31b166296a708c311a902" region="gfx2" offset="200000"/>
+		<rom name="gp340200.121" size="2097152" crc="e9bc15c8" sha1="2c6a10e768709d1937d9206970553f4101ce9016" region="gfx2" offset="400000"/>
+		<rom name="gp340300.120" size="2097152" crc="59062eef" sha1="936977c20d83540c1e0f65d429c7ebea201ef991" region="gfx2" offset="600000"/>
+		<rom name="g3g0j0.101" size="262144" crc="fbb1e0dc" sha1="14f6377afd93054aa5dc38af235ae12b932e847f" region="gfx2" offset="e00000"/>
+		<rom name="g3g1j0.100" size="262144" crc="18edb5f0" sha1="5e2ed0105b3e6037f6116494d3b186a368824171" region="gfx2" offset="e00001"/>
+		<rom name="gp310100.40" size="2097152" crc="6a0b1d12" sha1="11fed80b96d07fddb27599743991c58c12c048e0" region="sound1" offset="0"/>
+		<rom name="gp310000.41" size="1048576" crc="641062ef" sha1="c8902fc46319eac94b3f95d18afa24bd895078d6" region="sound1" offset="200000"/>
+		<rom name="g3d0x0.134" size="131072" crc="4ace10f9" sha1="d19e4540d535ce10d23cb0844be03a3239b3402e" region="user1" offset="0"/>
+		<chip type="cpu" name="68000" clock="14318181"/>
+		<chip type="audio" name="YMZ280B" clock="16666500"/>
+		<video screen="raster" orientation="vertical" width="240" height="320" aspectx="3" aspecty="4" refresh="60.000000"/>
+		<sound channels="1"/>
+		<input players="2" control="joy8way" buttons="1" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Test Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Flip Screen">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Demo Sounds">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="imperfect" palettesize="16"/>
+	</game>
+	<game name="galpani3j" sourcefile="galpani3.c" cloneof="galpani3" romof="galpani3">
+		<description>Gals Panic 3 (Japan)</description>
+		<year>1995</year>
+		<manufacturer>Kaneko</manufacturer>
+		<rom name="g3p0j1.71" size="524288" crc="52893326" sha1="78fdbf3436a4ba754d7608fedbbede5c719a4505" region="cpu1" offset="0"/>
+		<rom name="g3p1j1.102" size="524288" crc="05f935b4" sha1="81e78875585bcdadad1c302614b2708e60563662" region="cpu1" offset="1"/>
+		<rom name="gp320000.1" merge="gp320000.1" size="2097152" crc="a0112827" sha1="0a6c78d71b75a1d78215aab3104176aa1769b14f" region="gfx1" offset="0"/>
+		<rom name="gp340000.123" merge="gp340000.123" size="2097152" crc="a58a26b1" sha1="832d70cce1b4f04fa50fc221962ff6cc4287cb92" region="gfx2" offset="0"/>
+		<rom name="gp340100.122" merge="gp340100.122" size="2097152" crc="746fe4a8" sha1="a5126ae9e83d556277d31b166296a708c311a902" region="gfx2" offset="200000"/>
+		<rom name="gp340200.121" merge="gp340200.121" size="2097152" crc="e9bc15c8" sha1="2c6a10e768709d1937d9206970553f4101ce9016" region="gfx2" offset="400000"/>
+		<rom name="gp340300.120" merge="gp340300.120" size="2097152" crc="59062eef" sha1="936977c20d83540c1e0f65d429c7ebea201ef991" region="gfx2" offset="600000"/>
+		<rom name="g3g0j0.101" merge="g3g0j0.101" size="262144" crc="fbb1e0dc" sha1="14f6377afd93054aa5dc38af235ae12b932e847f" region="gfx2" offset="e00000"/>
+		<rom name="g3g1j0.100" merge="g3g1j0.100" size="262144" crc="18edb5f0" sha1="5e2ed0105b3e6037f6116494d3b186a368824171" region="gfx2" offset="e00001"/>
+		<rom name="gp310100.40" merge="gp310100.40" size="2097152" crc="6a0b1d12" sha1="11fed80b96d07fddb27599743991c58c12c048e0" region="sound1" offset="0"/>
+		<rom name="gp310000.41" merge="gp310000.41" size="1048576" crc="641062ef" sha1="c8902fc46319eac94b3f95d18afa24bd895078d6" region="sound1" offset="200000"/>
+		<rom name="g3d0x0.134" merge="g3d0x0.134" size="131072" crc="4ace10f9" sha1="d19e4540d535ce10d23cb0844be03a3239b3402e" region="user1" offset="0"/>
+		<chip type="cpu" name="68000" clock="14318181"/>
+		<chip type="audio" name="YMZ280B" clock="16666500"/>
+		<video screen="raster" orientation="vertical" width="240" height="320" aspectx="3" aspecty="4" refresh="60.000000"/>
+		<sound channels="1"/>
+		<input players="2" control="joy8way" buttons="1" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Test Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Flip Screen">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Demo Sounds">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="imperfect" palettesize="16"/>
+	</game>
+	<game name="galpani3k" sourcefile="galpani3.c" cloneof="galpani3" romof="galpani3">
+		<description>Gals Panic 3 (Korea)</description>
+		<year>1995</year>
+		<manufacturer>Kaneko</manufacturer>
+		<rom name="g3p0k0.71" size="524288" crc="98147760" sha1="6db614e1af4e163488ab9675d96db829f45cec22" region="cpu1" offset="0"/>
+		<rom name="g3p1k0.102" size="524288" crc="27416b22" sha1="dbb3ec78cf70fd9a56e4f51c1c2b65feabc14190" region="cpu1" offset="1"/>
+		<rom name="gp320000.1" merge="gp320000.1" size="2097152" crc="a0112827" sha1="0a6c78d71b75a1d78215aab3104176aa1769b14f" region="gfx1" offset="0"/>
+		<rom name="gp340000.123" merge="gp340000.123" size="2097152" crc="a58a26b1" sha1="832d70cce1b4f04fa50fc221962ff6cc4287cb92" region="gfx2" offset="0"/>
+		<rom name="gp340100.122" merge="gp340100.122" size="2097152" crc="746fe4a8" sha1="a5126ae9e83d556277d31b166296a708c311a902" region="gfx2" offset="200000"/>
+		<rom name="gp340200.121" merge="gp340200.121" size="2097152" crc="e9bc15c8" sha1="2c6a10e768709d1937d9206970553f4101ce9016" region="gfx2" offset="400000"/>
+		<rom name="gp340300.120" merge="gp340300.120" size="2097152" crc="59062eef" sha1="936977c20d83540c1e0f65d429c7ebea201ef991" region="gfx2" offset="600000"/>
+		<rom name="g3g0k0.101" size="524288" crc="23d895b0" sha1="621cc1500e26c3fe4410eefadd325891e7806f85" region="gfx2" offset="e00000"/>
+		<rom name="g3g1k0.100" size="524288" crc="9b1eac6d" sha1="1393d42a7ad70af90fa0f48fb8da7e2f9085f98f" region="gfx2" offset="e00001"/>
+		<rom name="gp310100.40" merge="gp310100.40" size="2097152" crc="6a0b1d12" sha1="11fed80b96d07fddb27599743991c58c12c048e0" region="sound1" offset="0"/>
+		<rom name="gp310000.41" merge="gp310000.41" size="1048576" crc="641062ef" sha1="c8902fc46319eac94b3f95d18afa24bd895078d6" region="sound1" offset="200000"/>
+		<rom name="g3d0x0.134" merge="g3d0x0.134" size="131072" crc="4ace10f9" sha1="d19e4540d535ce10d23cb0844be03a3239b3402e" region="user1" offset="0"/>
+		<chip type="cpu" name="68000" clock="14318181"/>
+		<chip type="audio" name="YMZ280B" clock="16666500"/>
+		<video screen="raster" orientation="vertical" width="240" height="320" aspectx="3" aspecty="4" refresh="60.000000"/>
+		<sound channels="1"/>
+		<input players="2" control="joy8way" buttons="1" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Test Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Flip Screen">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Demo Sounds">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="imperfect" palettesize="16"/>
+	</game>
+	<game name="galpani3hk" sourcefile="galpani3.c" cloneof="galpani3" romof="galpani3">
+		<description>Gals Panic 3 (Hong Kong)</description>
+		<year>1995</year>
+		<manufacturer>Kaneko</manufacturer>
+		<rom name="gp3_hk.u71" size="524288" crc="b8fc7826" sha1="9ce97f2bb6af6a3aa19d2a7d4c159e3c33f43f63" region="cpu1" offset="0"/>
+		<rom name="gp3_hk.u102" size="524288" crc="658f5fe8" sha1="09c52d7676ccf31a7696596279cb07564ae018b3" region="cpu1" offset="1"/>
+		<rom name="gp320000.1" merge="gp320000.1" size="2097152" crc="a0112827" sha1="0a6c78d71b75a1d78215aab3104176aa1769b14f" region="gfx1" offset="0"/>
+		<rom name="gp340000.123" merge="gp340000.123" size="2097152" crc="a58a26b1" sha1="832d70cce1b4f04fa50fc221962ff6cc4287cb92" region="gfx2" offset="0"/>
+		<rom name="gp340100.122" merge="gp340100.122" size="2097152" crc="746fe4a8" sha1="a5126ae9e83d556277d31b166296a708c311a902" region="gfx2" offset="200000"/>
+		<rom name="gp340200.121" merge="gp340200.121" size="2097152" crc="e9bc15c8" sha1="2c6a10e768709d1937d9206970553f4101ce9016" region="gfx2" offset="400000"/>
+		<rom name="gp340300.120" merge="gp340300.120" size="2097152" crc="59062eef" sha1="936977c20d83540c1e0f65d429c7ebea201ef991" region="gfx2" offset="600000"/>
+		<rom name="g3g0h0.101" size="262144" crc="dca3109a" sha1="d7741e992ffc9f8f57ce6770bf4bcb8d0858d72b" region="gfx2" offset="e00000"/>
+		<rom name="g3g1h0.100" size="262144" crc="2ebe6ed0" sha1="72d487c7f6339d7a39b04e95e76d0c4f3e432240" region="gfx2" offset="e00001"/>
+		<rom name="gp310100.40" merge="gp310100.40" size="2097152" crc="6a0b1d12" sha1="11fed80b96d07fddb27599743991c58c12c048e0" region="sound1" offset="0"/>
+		<rom name="gp310000.41" merge="gp310000.41" size="1048576" crc="641062ef" sha1="c8902fc46319eac94b3f95d18afa24bd895078d6" region="sound1" offset="200000"/>
+		<rom name="g3d0x0.134" merge="g3d0x0.134" size="131072" crc="4ace10f9" sha1="d19e4540d535ce10d23cb0844be03a3239b3402e" region="user1" offset="0"/>
+		<chip type="cpu" name="68000" clock="14318181"/>
+		<chip type="audio" name="YMZ280B" clock="16666500"/>
+		<video screen="raster" orientation="vertical" width="240" height="320" aspectx="3" aspecty="4" refresh="60.000000"/>
+		<sound channels="1"/>
+		<input players="2" control="joy8way" buttons="1" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Test Mode">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Flip Screen">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Demo Sounds">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="imperfect" palettesize="16"/>
+	</game>
 	<game name="galpani4" sourcefile="suprnova.c" romof="skns">
 		<description>Gals Panic 4 (Japan)</description>
 		<year>1996</year>
@@ -356017,6 +356237,53 @@
 		<rom name="gs220100.u9" size="4194304" crc="8d51f197" sha1="19d2afab823ea179918e7bcbf4df2283e77570f0" region="gfx2" dispose="yes" offset="400000"/>
 		<rom name="gs221000.u3" size="4194304" crc="58800a18" sha1="5e6d55ecd12275662d6f59559e137b759f23fff6" region="gfx3" offset="400000"/>
 		<rom name="gs230000.u1" size="4194304" crc="0348e8e1" sha1="8a21c7e5cea0bc08a2595213d689c58c0251fdb5" region="sound1" offset="0"/>
+		<chip type="cpu" name="SH-2" clock="28638000"/>
+		<chip type="audio" name="YMZ280B" clock="16666666"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="4" control="dial" buttons="5" coins="2" service="yes" tilt="yes"/>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Flip Screen">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Use Backup Ram">
+			<dipvalue name="No"/>
+			<dipvalue name="Yes" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Freeze">
+			<dipvalue name="Freezes the game"/>
+			<dipvalue name="Right value" default="yes"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="imperfect" palettesize="32768"/>
+	</game>
+	<game name="galpans3" sourcefile="suprnova.c" romof="skns">
+		<description>Gals Panic S3 (Japan)</description>
+		<year>2002</year>
+		<manufacturer>Kaneko</manufacturer>
+		<rom name="sknsj1.u10" merge="sknsj1.u10" size="524288" crc="7e2b836c" sha1="92c5a7a2472496028bff0e5980d41dd294f42144" region="cpu1" offset="0"/>
+		<rom name="gpss3.u10" size="1048576" crc="c1449a72" sha1="02db81a0ea349742d6ddf71d59fcfce45f0c5212" region="user1" offset="0"/>
+		<rom name="gpss3.u8" size="1048576" crc="11eb44cf" sha1="482ef27fa86d6777def46918eac8be019896c0b0" region="user1" offset="1"/>
+		<rom name="u24.bin" size="8388608" crc="70613168" sha1="637c50e733dbc0226b1e0acc8000faa7e8977cb6" region="gfx1" offset="0"/>
+		<rom name="u16.bin" size="8388608" crc="a96daf2a" sha1="40f4c32158d320146aeeac34c15ca6816a6876bc" region="gfx2" dispose="yes" offset="0"/>
+		<rom name="u4.bin" size="4194304" crc="bf5736c6" sha1="781292d87e9da1d21c1ac540baefff5e2f84a3f5" region="sound1" offset="0"/>
 		<chip type="cpu" name="SH-2" clock="28638000"/>
 		<chip type="audio" name="YMZ280B" clock="16666666"/>
 		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="60.000000"/>

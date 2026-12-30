@@ -126,6 +126,8 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Galactica - Batalha Espacial
 * Galaxy Force 2 - Romsets `gforce2`, `gforce2sd`, `gforce2ja`, `gforce2j`
 * Galactic Storm
+* Gals Panic 3 (Euro) * Mature *
+* Gals Panic S3 (Japan) * Mature *
 * Ghostlop
 * Gladmort (NeoGeo Final Release)
 * Glass (Ver 1.1, Break Edition, Checksum D419AB69, Version 1994) (censored, unprotected)
@@ -400,6 +402,9 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Cookie & Bibi (set 2) - Romset `cookbiba`
 * Cool Minigame Collection (Italy)
 * Fortress 2 Blue Arcade (Korea) (ver 1.00 / pcb ver 3.05)
+* Gals Panic 3 (Hong Kong) * Mature *
+* Gals Panic 3 (Japan) * Mature *
+* Gals Panic 3 (Korea) * Mature *
 * Gongtit Jiucoi Iron Fortress (Hong Kong)
 * Hidden Catch (World) / Tul Lin Gu Lim Chat Ki '98 (Korea) (pcb ver 3.02)
 * Hidden Catch 2 (pcb ver 1.00) (Kor/Eng/Jpn/Chi)
@@ -1423,3 +1428,4 @@ Space Zap, Robby Roto and Wizard Of Wor also Professor Pacman is now playable [a
 * Updated the Pit and Run machine to current MAME: the main Z80 at 3.072 MHz, the 60.606 Hz refresh with its VBLANK, the M68705 MCU at 768 kHz and its Z80 handshake; Jump Kun has no MCU, as in current MAME [MAMEDev, grant2258, claude]
 * Ported the Penguin Adventure driver across from AdvanceMAME [arcadez, grant2258]
 * Ported the coolpool driver across from my xbox project 9 Ball Shootout and Cool Pool now playable [arcadez, grant2258]
+* Added the Gals Panic 3 driver from current MAME: the three GRAP2 RLE blitter / framebuffer chips, the priority layer, the ToyBox MCU simulation with its EEPROM, and the Super Kaneko Nova sprite chip from the suprnova sprite code; Gals Panic S3 on the Super Kaneko Nova driver, with an idle loop speedup [MAMEDev, vanni and claude]

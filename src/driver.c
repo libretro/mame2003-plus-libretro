@@ -5970,6 +5970,10 @@ BOMULEUL CHAJARA SEGA ST-V  1997/04/11
 	DRIVER( packbang )      /* (c) 1994 Kaneko */
 
 	/* Kaneko "Super Nova System" games */
+	DRIVER( galpani3 )	/* (c) 1995 Kaneko */
+	DRIVER( galpani3j )	/* (c) 1995 Kaneko */
+	DRIVER( galpani3k )	/* (c) 1995 Kaneko */
+	DRIVER( galpani3hk )	/* (c) 1995 Kaneko */
 	DRIVER( galpani4 )	/* (c) 1996 Kaneko (Japan) */
 	DRIVER( galpandx )	/* (c) 2001 Kaneko (Asia) */
 	DRIVER( galpanis )	/* (c) 1997 Kaneko (Japan) */
@@ -5979,6 +5983,7 @@ BOMULEUL CHAJARA SEGA ST-V  1997/04/11
 	DRIVER( sarukani )	/* (c) 1997 Kaneko / Mediaworks (Japan) */
 	DRIVER( cyvern )	/* (c) 1998 Kaneko (Japan) */
 	DRIVER( galpans2 )	/* (c) 1999 Kaneko (Japan) */
+	DRIVER( galpans3 )	/* (c) 2002 Kaneko (Japan) */
 	DRIVER( panicstr )	/* (c) 1999 Kaneko (Japan) */
 	DRIVER( senknow )	/* (c) 1999 Kaneko / Kouyousha (Japan) */
 	DRIVER( gutsn )		/* (c) 2000 Kaneko / Kouyousha (Japan) */
