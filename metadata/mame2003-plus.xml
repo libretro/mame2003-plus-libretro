@@ -119135,6 +119135,324 @@
 		</dipswitch>
 		<driver status="good" color="good" sound="good" graphic="good" palettesize="256"/>
 	</game>
+	<game name="honeydol" sourcefile="snowbros.c">
+		<description>Honey Doll</description>
+		<year>1995</year>
+		<manufacturer>Barko Corp.</manufacturer>
+		<rom name="d-16.uh12" size="131072" crc="cee1a2e3" sha1="6d1ff5358ec704616b724eea2ab9b60b84709eb1" region="cpu1" offset="1"/>
+		<rom name="d-17.ui12" size="131072" crc="cac44154" sha1="2c30dc033001fc9303da7e117e3401bc7af16607" region="cpu1" offset="0"/>
+		<rom name="d-12.uh15" size="32768" crc="386f1b63" sha1="d719875226cd3d380e2ebec49209590d91b6f07b" region="cpu2" offset="0"/>
+		<rom name="d-13.1" size="524288" crc="ff6a57fb" sha1="2fbf61f4ac2655a60b1fa82bb6d001f0ef8b4654" region="gfx1" offset="0"/>
+		<rom name="d-14.5" size="524288" crc="2178996f" sha1="04368384cb191b28b23199c8175e93271ab79103" region="gfx2" offset="0"/>
+		<rom name="d-15.6" size="524288" crc="6629239e" sha1="5f462c04eb11c2b662236fd65bbf74fa08038eec" region="gfx2" offset="80000"/>
+		<rom name="d-18.9" size="524288" crc="0210507a" sha1="5b7348bf253b1ae8bfa86cdee2ff80aa2b3faa79" region="gfx2" offset="100000"/>
+		<rom name="d-19.10" size="524288" crc="d27375d5" sha1="2a39ce9b985e00a290c3ea75be3b1edbc00d39ec" region="gfx2" offset="180000"/>
+		<rom name="d-11.u14" size="262144" crc="f3ee4861" sha1="f24f1f855ae6c96a6d84a4b5e5c196df8f922d0a" region="sound1" offset="0"/>
+		<chip type="cpu" name="68000" clock="12000000"/>
+		<chip type="cpu" soundonly="yes" name="Z80" clock="4000000"/>
+		<chip type="audio" name="YM3812" clock="3000000"/>
+		<chip type="audio" name="MSM6295" clock="7575"/>
+		<video screen="raster" orientation="horizontal" width="256" height="224" aspectx="4" aspecty="3" refresh="57.500000"/>
+		<sound channels="1"/>
+		<input players="2" control="joy8way" buttons="3" coins="3" tilt="yes"/>
+		<dipswitch name="Coinage">
+			<dipvalue name="3 Coins/1 Credit"/>
+			<dipvalue name="2 Coins/1 Credit"/>
+			<dipvalue name="1 Coin/1 Credit" default="yes"/>
+			<dipvalue name="1 Coin/2 Credits"/>
+		</dipswitch>
+		<dipswitch name="Show Girls">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Demo Sounds">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Level Select">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Slide Show On Boot-up">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Difficulty">
+			<dipvalue name="Normal" default="yes"/>
+			<dipvalue name="Hard"/>
+			<dipvalue name="Harder"/>
+			<dipvalue name="Hardest"/>
+		</dipswitch>
+		<dipswitch name="Timer Speed">
+			<dipvalue name="Normal" default="yes"/>
+			<dipvalue name="Fast"/>
+			<dipvalue name="Faster"/>
+			<dipvalue name="Fastest"/>
+		</dipswitch>
+		<dipswitch name="Lives">
+			<dipvalue name="1"/>
+			<dipvalue name="2"/>
+			<dipvalue name="3" default="yes"/>
+			<dipvalue name="5"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Max Vs Round">
+			<dipvalue name="3" default="yes"/>
+			<dipvalue name="1"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="1024"/>
+	</game>
+	<game name="twinadv" sourcefile="snowbros.c">
+		<description>Twin Adventure (World)</description>
+		<year>1995</year>
+		<manufacturer>Barko Corp.</manufacturer>
+		<rom name="13.uh12" size="131072" crc="9f70a39b" sha1="d49823be58b00c4c5a4f6cc4e4371531492aff1e" region="cpu1" offset="1"/>
+		<rom name="12.ui12" size="131072" crc="d8776495" sha1="15b93ded80bf9f240faef2d89b6076f33f1f4ece" region="cpu1" offset="0"/>
+		<rom name="uh15.bin" size="32768" crc="3d5acd08" sha1="c19f686862dfc12d2fa91c2dd3d3b75d9cb410c3" region="cpu2" offset="0"/>
+		<rom name="16.ua4" size="524288" crc="f491e171" sha1="f31b945b0c4b30d1b3dc6c5928b77aad4e956bc7" region="gfx1" offset="0"/>
+		<rom name="15.ua5" size="524288" crc="79a08b8d" sha1="034c0a3b9e27ac174092d265b32fb82d6ee45d47" region="gfx1" offset="80000"/>
+		<rom name="14.ua6" size="524288" crc="79faee0b" sha1="7421a5fa038d01658ba5ac1f65ea87b97ac25c36" region="gfx1" offset="100000"/>
+		<rom name="sra.bin" size="262144" crc="82f452c4" sha1="95ad6ede87ceafb045ed7df40496baf96190b97f" region="sound1" offset="0"/>
+		<rom name="srb.bin" size="262144" crc="109e51e6" sha1="3344c68d63bbad4a02b47143b2d2f72ce9bcb4bb" region="sound1" offset="40000"/>
+		<chip type="cpu" name="68000" clock="12000000"/>
+		<chip type="cpu" soundonly="yes" name="Z80" clock="4000000"/>
+		<chip type="audio" name="MSM6295" clock="7575"/>
+		<video screen="raster" orientation="horizontal" width="256" height="224" aspectx="4" aspecty="3" refresh="57.500000"/>
+		<sound channels="1"/>
+		<input players="2" control="joy8way" buttons="3" coins="3" tilt="yes"/>
+		<dipswitch name="Coinage">
+			<dipvalue name="3 Coins/1 Credit"/>
+			<dipvalue name="2 Coins/1 Credit"/>
+			<dipvalue name="1 Coin/1 Credit" default="yes"/>
+			<dipvalue name="1 Coin/2 Credits"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Demo Sounds">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Flip Screen">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Level Select">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Difficulty">
+			<dipvalue name="Normal" default="yes"/>
+			<dipvalue name="Hard"/>
+			<dipvalue name="Harder"/>
+			<dipvalue name="Hardest"/>
+		</dipswitch>
+		<dipswitch name="Lives">
+			<dipvalue name="3" default="yes"/>
+			<dipvalue name="5"/>
+		</dipswitch>
+		<dipswitch name="Ticket Mode #1">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Ticket Mode #2">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Free Play">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="256"/>
+	</game>
+	<game name="twinadvk" sourcefile="snowbros.c" cloneof="twinadv" romof="twinadv">
+		<description>Twin Adventure (Korea)</description>
+		<year>1995</year>
+		<manufacturer>Barko Corp.</manufacturer>
+		<rom name="uh12" size="131072" crc="e0bcc738" sha1="7fc6a793fcdd80122c0ac6409ae4cac5597b7b5a" region="cpu1" offset="1"/>
+		<rom name="ui12" size="131072" crc="a3ee6451" sha1="9c0b415a2f325513739f2047780c2a56df350aa5" region="cpu1" offset="0"/>
+		<rom name="uh15.bin" merge="uh15.bin" size="32768" crc="3d5acd08" sha1="c19f686862dfc12d2fa91c2dd3d3b75d9cb410c3" region="cpu2" offset="0"/>
+		<rom name="ua4" size="524288" crc="a5aff49b" sha1="ee162281ba643729ee007f9634c21fadd3c1cb48" region="gfx1" offset="0"/>
+		<rom name="ua5" size="524288" crc="f83b3b97" sha1="2e967d49ef411d164a0b6cf32444f60fcd8068a9" region="gfx1" offset="80000"/>
+		<rom name="ua6" size="524288" crc="4dfcffb9" sha1="c157e031acbb321b9435389f9fc4e1ffebca106d" region="gfx1" offset="100000"/>
+		<rom name="sra.bin" merge="sra.bin" size="262144" crc="82f452c4" sha1="95ad6ede87ceafb045ed7df40496baf96190b97f" region="sound1" offset="0"/>
+		<rom name="srb.bin" merge="srb.bin" size="262144" crc="109e51e6" sha1="3344c68d63bbad4a02b47143b2d2f72ce9bcb4bb" region="sound1" offset="40000"/>
+		<chip type="cpu" name="68000" clock="12000000"/>
+		<chip type="cpu" soundonly="yes" name="Z80" clock="4000000"/>
+		<chip type="audio" name="MSM6295" clock="7575"/>
+		<video screen="raster" orientation="horizontal" width="256" height="224" aspectx="4" aspecty="3" refresh="57.500000"/>
+		<sound channels="1"/>
+		<input players="2" control="joy8way" buttons="3" coins="3" tilt="yes"/>
+		<dipswitch name="Coinage">
+			<dipvalue name="3 Coins/1 Credit"/>
+			<dipvalue name="2 Coins/1 Credit"/>
+			<dipvalue name="1 Coin/1 Credit" default="yes"/>
+			<dipvalue name="1 Coin/2 Credits"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Demo Sounds">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Flip Screen">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Level Select">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Difficulty">
+			<dipvalue name="Normal" default="yes"/>
+			<dipvalue name="Hard"/>
+			<dipvalue name="Harder"/>
+			<dipvalue name="Hardest"/>
+		</dipswitch>
+		<dipswitch name="Lives">
+			<dipvalue name="3" default="yes"/>
+			<dipvalue name="5"/>
+		</dipswitch>
+		<dipswitch name="Ticket Mode #1">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Ticket Mode #2">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Free Play">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="256"/>
+	</game>
+	<game name="multi96" sourcefile="snowbros.c" cloneof="twinadv" romof="twinadv">
+		<description>Multi Game '96 (Italy)</description>
+		<year>1996</year>
+		<manufacturer>Barko Corp.</manufacturer>
+		<rom name="uh12" size="131072" crc="e912ea4e" sha1="cf0b37d6b6fbdd311ef7b404c4ba2c6a7e1f8486" region="cpu1" offset="1"/>
+		<rom name="ui12" size="131072" crc="ac99e837" sha1="20bc1599f78a4eac65cae54350872fa292daa807" region="cpu1" offset="0"/>
+		<rom name="uh15.bin" merge="uh15.bin" size="32768" crc="3d5acd08" sha1="c19f686862dfc12d2fa91c2dd3d3b75d9cb410c3" region="cpu2" offset="0"/>
+		<rom name="ua4" size="524288" crc="66cae586" sha1="22af524b26241a6456b777a847db73ff8d3db11f" region="gfx1" offset="0"/>
+		<rom name="ua5" size="524288" crc="0bd9f6bb" sha1="400ddff7a76860caacfe8bfd803f9ccd2dba3356" region="gfx1" offset="80000"/>
+		<rom name="ua6" size="524288" crc="0e90b26c" sha1="fd9b40988d03db8ed797abf859a8828bb65db8d5" region="gfx1" offset="100000"/>
+		<rom name="sra.bin" merge="sra.bin" size="262144" crc="82f452c4" sha1="95ad6ede87ceafb045ed7df40496baf96190b97f" region="sound1" offset="0"/>
+		<rom name="srb.bin" merge="srb.bin" size="262144" crc="109e51e6" sha1="3344c68d63bbad4a02b47143b2d2f72ce9bcb4bb" region="sound1" offset="40000"/>
+		<chip type="cpu" name="68000" clock="12000000"/>
+		<chip type="cpu" soundonly="yes" name="Z80" clock="4000000"/>
+		<chip type="audio" name="MSM6295" clock="7575"/>
+		<video screen="raster" orientation="horizontal" width="256" height="224" aspectx="4" aspecty="3" refresh="57.500000"/>
+		<sound channels="1"/>
+		<input players="2" control="joy8way" buttons="3" coins="3" tilt="yes"/>
+		<dipswitch name="Coinage">
+			<dipvalue name="3 Coins/1 Credit"/>
+			<dipvalue name="2 Coins/1 Credit"/>
+			<dipvalue name="1 Coin/1 Credit" default="yes"/>
+			<dipvalue name="1 Coin/2 Credits"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Demo Sounds">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Flip Screen">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Level Select">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Difficulty">
+			<dipvalue name="Normal" default="yes"/>
+			<dipvalue name="Hard"/>
+			<dipvalue name="Harder"/>
+			<dipvalue name="Hardest"/>
+		</dipswitch>
+		<dipswitch name="Lives">
+			<dipvalue name="3" default="yes"/>
+			<dipvalue name="5"/>
+		</dipswitch>
+		<dipswitch name="Ticket Mode #1">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Ticket Mode #2">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Free Play">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="256"/>
+	</game>
 	<game name="toto" sourcefile="snowbros.c">
 		<description>Come Back Toto</description>
 		<year>1996</year>
@@ -120374,6 +120692,386 @@
 			<dipvalue name="Korea (Unite license)"/>
 			<dipvalue name="Hong Kong"/>
 			<dipvalue name="Taiwan"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="2048"/>
+	</game>
+	<game name="enmadaio" sourcefile="toaplan2.c">
+		<description>Enma Daio (Japan)</description>
+		<year>1993</year>
+		<manufacturer>Toaplan / Taito</manufacturer>
+		<rom name="03n_u53.c8" size="524288" crc="1a6ca2ee" sha1="13d34a10004ca172db7953e2be8daa90fc5b62ed" region="cpu1" offset="0"/>
+		<rom name="rom4_u30.c19" size="1048576" crc="7a012d8b" sha1="a33d9490573a9fd1e799d3fe567f991926851c51" region="gfx1" offset="0"/>
+		<rom name="rom5_u31.c18" size="1048576" crc="60b127ab" sha1="98785dfd6a86b4bd2c9786f6f72796c023b5b73a" region="gfx1" offset="100000"/>
+		<rom name="rom6_u65.a1" size="2097152" crc="f33c6c0b" sha1="06d73cd5b6d27de4d68f2dde1ed4dfa72b9a9178" region="sound1" offset="0"/>
+		<rom name="rom7_u66.a3" size="2097152" crc="1306f8b3" sha1="21b0d3180f1f4af77074c35c66844e38a464fea0" region="sound1" offset="200000"/>
+		<rom name="rom8_u61.a4" size="2097152" crc="4f211c00" sha1="b067de95ad595a4915effefb83789e4e3d9db6f9" region="sound1" offset="400000"/>
+		<rom name="rom9_u62.a6" size="2097152" crc="292d3ef6" sha1="d027d4c64e57f46e444ee83b62f6c3bdf02e4eed" region="sound1" offset="600000"/>
+		<rom name="rom10_u67.a8" size="2097152" crc="5219bf86" sha1="946c8fcf3c04a88517d1a66ccd56609d22da945f" region="sound1" offset="800000"/>
+		<rom name="rom11_u68.a10" size="2097152" crc="56fe4b1d" sha1="2ea0413b435dd178174eb66d38dc9f7ab3d07ba5" region="sound1" offset="a00000"/>
+		<rom name="rom12_u63.a11" size="2097152" crc="cc48ff18" sha1="10f6d9f445c9244b797846450f0c94700ccc7367" region="sound1" offset="c00000"/>
+		<rom name="rom13_u64.a13" size="2097152" crc="a3cd181a" sha1="6a87479c24a61f7ac940e9c9bb62a18f26c9c843" region="sound1" offset="e00000"/>
+		<rom name="rom14_u69.a14" size="2097152" crc="5d8cddec" sha1="1912850d065d4ce1a1cdfd5a704218e660b5345b" region="sound1" offset="1000000"/>
+		<rom name="rom15_u70.a16" size="2097152" crc="c75012f5" sha1="b1ba0abab3eb8e9e3778eecab4951d828c85cecb" region="sound1" offset="1200000"/>
+		<rom name="rom16_u71.a18" size="2097152" crc="efd02b0d" sha1="b23fa3298fc29086f9ab05bc58775ff47b4cb7a9" region="sound1" offset="1400000"/>
+		<rom name="rom17_u72.a19" size="2097152" crc="6b8717c3" sha1="b5b7e35deaa2f34bccd1e83844d4bc0be845d0b8" region="sound1" offset="1600000"/>
+		<chip type="cpu" name="68000" clock="10000000"/>
+		<chip type="audio" name="YM2151" clock="3375000"/>
+		<chip type="audio" name="MSM6295" clock="24242"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="59.637405"/>
+		<sound channels="1"/>
+		<input players="1" control="dial" buttons="2" coins="2" tilt="yes"/>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Game Mode">
+			<dipvalue name="Normal Game" default="yes"/>
+			<dipvalue name="Stop and Slow Mode"/>
+		</dipswitch>
+		<dipswitch name="Flip Screen">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Demo Sounds">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Coin A">
+			<dipvalue name="1 Coin/1 Credit" default="yes"/>
+			<dipvalue name="2 Coins/1 Credit"/>
+			<dipvalue name="3 Coins/1 Credit"/>
+			<dipvalue name="4 Coins/1 Credit"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="2">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="3">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="4">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Status of Something 1">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Status of Something 2">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Freeze">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="2048"/>
+	</game>
+	<game name="pwrkick" sourcefile="toaplan2.c">
+		<description>Power Kick (Japan)</description>
+		<year>1994</year>
+		<manufacturer>Sunwise</manufacturer>
+		<rom name="1.u61" size="524288" crc="118b5899" sha1="7a1637a63eb17e3892d79aede5730013a1dc00f9" region="cpu1" offset="0"/>
+		<rom name="2.u26" size="524288" crc="a190eaea" sha1="2c7b8c8026873e0f591fbcbc2e72b196ef84e162" region="gfx1" offset="0"/>
+		<rom name="3.u27" size="524288" crc="0b81e038" sha1="8376617ae519a8ef604f20b26e941aa5b8066602" region="gfx1" offset="80000"/>
+		<rom name="4.u33" size="524288" crc="3ab742f1" sha1="ce8ca02ca57fd77872e421ce601afd017d3518a0" region="sound1" offset="0"/>
+		<chip type="cpu" name="68000" clock="10000000"/>
+		<chip type="audio" name="MSM6295" clock="24242"/>
+		<video screen="raster" orientation="horizontal" width="320" height="240" aspectx="4" aspecty="3" refresh="59.637405"/>
+		<sound channels="1"/>
+		<input players="1" buttons="4" coins="3" service="yes"/>
+		<dipswitch name="Difficulty">
+			<dipvalue name="Easy" default="yes"/>
+			<dipvalue name="Normal"/>
+			<dipvalue name="Hard"/>
+			<dipvalue name="Very Hard"/>
+		</dipswitch>
+		<dipswitch name="Payout">
+			<dipvalue name="110" default="yes"/>
+			<dipvalue name="105"/>
+			<dipvalue name="100"/>
+			<dipvalue name="95"/>
+			<dipvalue name="90"/>
+			<dipvalue name="85"/>
+			<dipvalue name="80"/>
+			<dipvalue name="75"/>
+			<dipvalue name="70"/>
+			<dipvalue name="65"/>
+			<dipvalue name="60"/>
+			<dipvalue name="55"/>
+			<dipvalue name="50"/>
+			<dipvalue name="45"/>
+			<dipvalue name="40"/>
+			<dipvalue name="35"/>
+		</dipswitch>
+		<dipswitch name="Demo Sounds">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Diagnostic">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Play Credit">
+			<dipvalue name="10 Yen" default="yes"/>
+			<dipvalue name="20 Yen"/>
+			<dipvalue name="30 Yen"/>
+			<dipvalue name="40 Yen"/>
+		</dipswitch>
+		<dipswitch name="Coin Exchange">
+			<dipvalue name="12" default="yes"/>
+			<dipvalue name="10"/>
+			<dipvalue name="6"/>
+			<dipvalue name="5"/>
+		</dipswitch>
+		<dipswitch name="Game Mode">
+			<dipvalue name="Normal" default="yes"/>
+			<dipvalue name="Shot"/>
+			<dipvalue name="Auto"/>
+			<dipvalue name="S-Manual"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Unused">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
 		</dipswitch>
 		<driver status="good" color="good" sound="good" graphic="good" palettesize="2048"/>
 	</game>
@@ -376556,6 +377254,84 @@
 			<dipvalue name="1 Coin/4 Credits"/>
 		</dipswitch>
 		<driver status="good" color="good" sound="good" graphic="imperfect" palettesize="768"/>
+	</game>
+	<game name="popspops" sourcefile="afega.c">
+		<description>Pop's Pop's</description>
+		<year>1999</year>
+		<manufacturer>Afega</manufacturer>
+		<rom name="afega4.u112" size="262144" crc="db191762" sha1="901fdc20374473127d694513d4291e29e65eafe8" region="cpu1" offset="0"/>
+		<rom name="afega5.u107" size="262144" crc="17e0c48b" sha1="833c61c4b3ee293b0bcddfa86dfa9c1014375115" region="cpu1" offset="1"/>
+		<rom name="afega1.u92" size="65536" crc="5d8cf28e" sha1="2a440bf5136f95af137b6688e566a14e65be94b1" region="cpu2" offset="0"/>
+		<rom name="afega6.uc8" size="2097152" crc="6d506c97" sha1="4909c0b530f9526c8bf76e502c914ef10a50d1fc" region="gfx2" dispose="yes" offset="0"/>
+		<rom name="afega7.uc3" size="2097152" crc="02d7f9de" sha1="10102ffbf37a57afa300b01cb5067b7e672f4999" region="gfx2" dispose="yes" offset="200000"/>
+		<rom name="afega3.u4" size="65536" crc="f39dd5d2" sha1="80d05d57a621b0063f63ce05be9314f718b3c111" region="gfx3" dispose="yes" offset="0"/>
+		<rom name="afega2.u95" size="262144" crc="ecd8eeac" sha1="849beba8f04cc322bb8435fa4c26551a6d0dec64" region="sound1" soundonly="yes" offset="0"/>
+		<chip type="cpu" name="68000" clock="10000000"/>
+		<chip type="cpu" soundonly="yes" name="Z80" clock="3000000"/>
+		<chip type="audio" name="YM2151" clock="4000000"/>
+		<chip type="audio" name="MSM6295" clock="8000"/>
+		<video screen="raster" orientation="horizontal" width="256" height="224" aspectx="4" aspecty="3" refresh="60.000000"/>
+		<sound channels="2"/>
+		<input players="2" control="joy8way" buttons="2" coins="2"/>
+		<dipswitch name="Service Mode">
+		</dipswitch>
+		<dipswitch name="Demo Sounds">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off"/>
+			<dipvalue name="On" default="yes"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Free Play">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Unknown">
+			<dipvalue name="Off" default="yes"/>
+			<dipvalue name="On"/>
+		</dipswitch>
+		<dipswitch name="Difficulty">
+			<dipvalue name="Easy"/>
+			<dipvalue name="Normal" default="yes"/>
+			<dipvalue name="Hard"/>
+			<dipvalue name="Hardest"/>
+		</dipswitch>
+		<dipswitch name="Coinage">
+			<dipvalue name="4 Coins/1 Credit"/>
+			<dipvalue name="3 Coins/1 Credit"/>
+			<dipvalue name="2 Coins/1 Credit"/>
+			<dipvalue name="3 Coins/2 Credits"/>
+			<dipvalue name="1 Coin/1 Credit" default="yes"/>
+			<dipvalue name="2 Coins/3 Credits"/>
+			<dipvalue name="1 Coin/2 Credits"/>
+			<dipvalue name="1 Coin/3 Credits"/>
+		</dipswitch>
+		<driver status="good" color="good" sound="good" graphic="good" palettesize="768"/>
 	</game>
 	<game name="spec2k" sourcefile="afega.c">
 		<description>Spectrum 2000 (Euro)</description>

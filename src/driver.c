@@ -1924,6 +1924,10 @@ const struct GameDriver *test_drivers[] =
 
 	/* Cloned snow bros hardware */
 	DRIVER( finalttr )  /* (c) 1993 Jeil */
+	DRIVER( honeydol )	/* (c) 1995 Barko Corp. */
+	DRIVER( twinadv )	/* (c) 1995 Barko Corp. */
+	DRIVER( twinadvk )	/* (c) 1995 Barko Corp. */
+	DRIVER( multi96 )	/* (c) 1996 Barko Corp. */
 	DRIVER( toto )	    /* (c) 1996 SoftClub */
 	DRIVER( 4in1boot )	/* (c) 1999 K1 Soft */
 	DRIVER( snowbro3 )  /* (c) 2002 Syrmex */
@@ -1942,6 +1946,8 @@ const struct GameDriver *test_drivers[] =
 	DRIVER( kbashk )	/* TP-023 (c) 1993 Toaplan */
 	DRIVER( kbashp )	/* TP-023 (c) 1993 Toaplan */
 	DRIVER( kbash2 )	/* TP-023 */
+	DRIVER( enmadaio )	/* (c) 1993 Toaplan / Taito */
+	DRIVER( pwrkick )	/* (c) 1994 Sunwise */
 	DRIVER( truxton2 )	/* TP-024 (c) 1992 Toaplan */
 	DRIVER( pipibibs )	/* TP-025 */
 	DRIVER( whoopee )	/* TP-025 */
@@ -6303,6 +6309,7 @@ Other Sun games
 	DRIVER( redhawk )	  /* (c) 1997 */
 	DRIVER( grdnstrm )	/* (c) 1998 */
 	DRIVER( bubl2000 )	/* (c) 1998 Tuning */
+	DRIVER( popspops )	/* (c) 1999 Afega */
   DRIVER( spec2k )    /* (c) 2000 Yonatech */
 
 	/* ESD games */

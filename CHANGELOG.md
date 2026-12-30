@@ -106,6 +106,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Dynamite Bomber (Korea, Rev 1.5)
 * Eeekk!
 * Elfin
+* Enma Daio (Japan)
 * ESPGaluda
 * Espgaluda II (all sets) - Romsets `espgal2`, `espgal2a`, `espgal2b`
 * F1 Super Lap (World)
@@ -150,6 +151,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Hidden Catch 2 (pcb ver 3.03) (Kor/Eng) (AT89c52 protected)
 * Hidden Catch 2000 (AT89c52 protected)
 * Hidden Catch 3 (ver 1.00 / pcb ver 3.05)
+* Honey Doll * Mature *
 * Hoops '96
 * Hypernoid
 * Hyper Crash
@@ -249,10 +251,12 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Pochi & Nyaa
 * Pocket Gal Deluxe * Mature *
 * Poosho Poosho
+* Pop's Pop's
 * Power Balls
 * Power Drift (World and Japan revisions) - Romsets `pdrift`, `pdrifta`, `pdrifte`, `pdriftj`, `pdriftjb`, `pdriftja`; the link version `pdriftl` is not working (no cabinet link), as in current MAME
 * Power Instinct Legends
 * Power Instinct Matrimelee
+* Power Kick (Japan)
 * Power Up Baseball
 * Progear
 * Puckman Pockimon Genie 2000 - Romset `puckpkmn` - the set of current MAME; the old `puckpkmn` set is now its clone `puckpkmnb`, as in current MAME
@@ -359,6 +363,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Toy Land Adventure
 * Trophy Hunting Bear & Moose
 * Turkey Hunting
+* Twin Adventure (World)
 * Twin Cobra 2
 * Twin Action
 * Twin Squash - Romset `twinsqua`
@@ -406,6 +411,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Jumping Break (set 2)
 * Land Breaker (World) / Miss Tang Ja Ru Gi (Korea) (pcb ver 3.03) and (pcb ver 1.0) (AT89c52 protected)
 * Lup Lup Puzzle / Zhuan Zhuan Puzzle (version 3.0 / 990128), (version 2.9 / 990108) and (version 1.05 / 981214)
+* Multi Game '96 (Italy)
 * New Cross Pang (set 2)
 * Operation Wolf (World, rev 2, set 1), (World, rev 2, set 2), (Japan, rev 2) and (Japan, SC) - Romsets `opwolf`, `opwolfa`, `opwolfj`, `opwolfjsc`; the old `opwolf` (US) is now `opwolfu`, as in current MAME
 * Penfan Girls - Step1. Mild Mind (set 2)
@@ -414,6 +420,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Super Bubble 2003 (Asia, Ver 1.0)
 * Superman (US) and (Japan) - Romsets `supermanu`, `supermanj`
 * The X-Files (Censored, Korea)
+* Twin Adventure (Korea)
 * Vamf x1/2 (Europe, version 1.0.0903), Vamp x1/2 (Korea, version 1.1.0908)
 * Volfied (World), (US) and (Japan) - Romsets `volfiedo`, `volfieduo`, `volfiedjo`
 * 800 Fathoms (older), Knock Out!! (bootleg, set 2 and set 3), Triple Punch (set 2) - Romsets `800fatha`, `knockoutb`, `knockoutc`, `triplepa`
@@ -1423,3 +1430,6 @@ Space Zap, Robby Roto and Wizard Of Wor also Professor Pacman is now playable [a
 * Updated the Pit and Run machine to current MAME: the main Z80 at 3.072 MHz, the 60.606 Hz refresh with its VBLANK, the M68705 MCU at 768 kHz and its Z80 handshake; Jump Kun has no MCU, as in current MAME [MAMEDev, grant2258, claude]
 * Ported the Penguin Adventure driver across from AdvanceMAME [arcadez, grant2258]
 * Ported the coolpool driver across from my xbox project 9 Ball Shootout and Cool Pool now playable [arcadez, grant2258]
+* Added the Barko games Twin Adventure and Honey Doll to the snowbros driver from current MAME, with their own sound hardware (Z80 with OKI M6295 banking, and YM3812 plus OKI M6295) and video update [MAMEDev, vanni and claude]
+* Added Pop's Pop's to the afega driver, on the Bubble 2000 hardware with the Guardian Storm code decryption, as in current MAME [MAMEDev, vanni and claude]
+* Added the Sunwise Power Kick (GP9001, OKI M6295 banking, NEC uPD4992 RTC, hopper) and the Toaplan Enma Daio (GP9001, YM2151, 24 MB of banked OKI M6295 samples) to the toaplan2 driver, as in current MAME [MAMEDev, vanni and claude]

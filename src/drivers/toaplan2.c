@@ -246,6 +246,8 @@ To Do / Unknowns:
 #include "cpu/nec/v25.h"
 #include "state.h"
 #include "machine/eeprom.h"
+#include "machine/ticket.h"
+#include <time.h>
 
 
 /**************** Machine stuff ******************/
@@ -1609,6 +1611,192 @@ static ADDRESS_MAP_START( kbash2_map, ADDRESS_SPACE_PROGRAM, 16 )
 	AM_RANGE(0x700000, 0x700001) AM_READ(video_count_r)			/* test bit 8 */
 ADDRESS_MAP_END
 
+/***************************************************************************
+  Sunwise (Power Kick) and Enma Daio specific handlers
+***************************************************************************/
+
+/* NEC uPD4992 RTC: 8 BCD registers (sec, min, hour, weekday, day, month, year, control) */
+static data8_t upd4992_regs[8];
+static void *upd4992_timer;
+
+static int upd4992_bcd2int(int v) { return ((v >> 4) & 0x0f) * 10 + (v & 0x0f); }
+static int upd4992_int2bcd(int v) { return ((v / 10) << 4) | (v % 10); }
+
+static void upd4992_tick(int param)
+{
+	static const int mdays[12] = { 31,28,31,30,31,30,31,31,30,31,30,31 };
+	int sec, min, hour, day, month, year, dim;
+
+	if (upd4992_regs[7] & 0x01) return;	/* clock stopped */
+
+	sec = upd4992_bcd2int(upd4992_regs[0]) + 1;
+	min = upd4992_bcd2int(upd4992_regs[1]);
+	hour = upd4992_bcd2int(upd4992_regs[2] & 0x3f);
+	day = upd4992_bcd2int(upd4992_regs[4]);
+	month = upd4992_bcd2int(upd4992_regs[5]);
+	year = upd4992_bcd2int(upd4992_regs[6]);
+	if (sec > 59) { sec = 0; min++; }
+	if (min > 59) { min = 0; hour++; }
+	if (hour > 23)
+	{
+		hour = 0; day++;
+		upd4992_regs[3] = (upd4992_regs[3] & 0xf8) | (((upd4992_regs[3] & 0x07) + 1) % 7);
+		dim = (month >= 1 && month <= 12) ? mdays[month - 1] : 31;
+		if (month == 2 && (year & 3) == 0) dim = 29;
+		if (day > dim) { day = 1; month++; }
+		if (month > 12) { month = 1; year = (year + 1) % 100; }
+	}
+	upd4992_regs[0] = upd4992_int2bcd(sec);
+	upd4992_regs[1] = upd4992_int2bcd(min);
+	upd4992_regs[2] = (upd4992_regs[2] & 0xc0) | upd4992_int2bcd(hour);
+	upd4992_regs[4] = upd4992_int2bcd(day);
+	upd4992_regs[5] = upd4992_int2bcd(month);
+	upd4992_regs[6] = upd4992_int2bcd(year);
+}
+
+static void upd4992_init(void)
+{
+	time_t now = time(NULL);
+	struct tm *t = localtime(&now);
+
+	memset(upd4992_regs, 0, sizeof(upd4992_regs));
+	if (t)
+	{
+		upd4992_regs[0] = upd4992_int2bcd(t->tm_sec > 59 ? 59 : t->tm_sec);
+		upd4992_regs[1] = upd4992_int2bcd(t->tm_min);
+		upd4992_regs[2] = upd4992_int2bcd(t->tm_hour);
+		upd4992_regs[3] = ((t->tm_year & 3) << 4) | (t->tm_wday & 0x07);
+		upd4992_regs[4] = upd4992_int2bcd(t->tm_mday);
+		upd4992_regs[5] = upd4992_int2bcd(t->tm_mon + 1);
+		upd4992_regs[6] = upd4992_int2bcd(t->tm_year % 100);
+	}
+	upd4992_timer = timer_alloc(upd4992_tick);
+	timer_adjust(upd4992_timer, TIME_IN_SEC(1), 0, TIME_IN_SEC(1));
+	state_save_register_UINT8("upd4992", 0, "regs", upd4992_regs, 8);
+}
+
+static READ16_HANDLER( pwrkick_rtc_r )
+{
+	return upd4992_regs[offset & 7];
+}
+
+static WRITE16_HANDLER( pwrkick_rtc_w )
+{
+	if (!ACCESSING_LSB) return;
+	offset &= 7;
+	data &= 0xff;
+	if (offset == 7)
+		upd4992_regs[7] = (data & 0xf0) | ((data & 0x08) ? (upd4992_regs[7] & 0x01) : (data & 0x01));
+	else if (offset == 3 && !(data & 0x40))
+		upd4992_regs[3] = (data & 0xcf) | (upd4992_regs[3] & 0x30);
+	else
+		upd4992_regs[offset] = data;
+}
+
+static READ16_HANDLER( pwrkick_in2_r )
+{
+	/* bit 3: hopper sensor */
+	return (readinputport(4) & ~0x08) | ((ticket_dispenser_0_r(0) & 0x80) ? 0x08 : 0x00);
+}
+
+static WRITE16_HANDLER( pwrkick_oki_bank_w )
+{
+	if (ACCESSING_LSB)
+		OKIM6295_set_bank_base(0, (data & 1) * 0x40000);
+}
+
+static WRITE16_HANDLER( pwrkick_coin_w )
+{
+	if (ACCESSING_LSB)
+	{
+		coin_counter_w(0, (data >> 1) & 1);	/* medal */
+		coin_counter_w(1, (data >> 3) & 1);	/* 10 yen */
+		coin_counter_w(2, data & 1);		/* 100 yen */
+		ticket_dispenser_0_w(0, data & 0x80);	/* hopper motor */
+	}
+}
+
+static WRITE16_HANDLER( pwrkick_coin_lockout_w )
+{
+	if (ACCESSING_LSB)
+	{
+		coin_lockout_w(0, (~data >> 2) & 1);
+		coin_lockout_w(1, (~data >> 2) & 1);
+		coin_lockout_w(2, (~data >> 1) & 1);
+	}
+}
+
+static WRITE16_HANDLER( enmadaio_oki_bank_w )
+{
+	data &= ~mem_mask;
+	if (data < 0x60)
+		OKIM6295_set_bank_base(0, data * 0x40000);
+}
+
+static READ16_HANDLER( enmadaio_unk_r )
+{
+	return (readinputport(5) & 0x00ff) | (readinputport(6) & 0xff00);
+}
+
+static MACHINE_INIT( pwrkick )
+{
+	mcu_data = 0;
+	ticket_dispenser_init(50, 1, 1);
+	upd4992_init();
+}
+
+static MACHINE_INIT( enmadaio )
+{
+	mcu_data = 0;
+	OKIM6295_set_bank_base(0, 0);
+}
+
+static ADDRESS_MAP_START( pwrkick_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x100000, 0x10ffff) AM_MIRROR(0x010000) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&generic_nvram16) AM_SIZE(&generic_nvram_size)
+	AM_RANGE(0x200000, 0x20000f) AM_READWRITE(pwrkick_rtc_r, pwrkick_rtc_w)
+	AM_RANGE(0x300000, 0x300001) AM_WRITE(toaplan2_0_voffs_w)
+	AM_RANGE(0x300004, 0x300007) AM_READWRITE(toaplan2_0_videoram16_r, toaplan2_0_videoram16_w)
+	AM_RANGE(0x300008, 0x300009) AM_WRITE(toaplan2_0_scroll_reg_select_w)
+	AM_RANGE(0x30000c, 0x30000d) AM_READWRITE(toaplan2_inputport_0_word_r, toaplan2_0_scroll_reg_data_w)
+	AM_RANGE(0x400000, 0x400fff) AM_READWRITE(paletteram16_word_r, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x600000, 0x600001) AM_READWRITE(OKIM6295_status_0_lsb_r, OKIM6295_data_0_lsb_w)
+	AM_RANGE(0x700000, 0x700001) AM_READ(video_count_r)
+	AM_RANGE(0x700004, 0x700005) AM_READ(input_port_0_word_r)	/* DSWA */
+	AM_RANGE(0x700008, 0x700009) AM_READ(input_port_1_word_r)	/* DSWB */
+	AM_RANGE(0x70000c, 0x70000d) AM_READ(input_port_3_word_r)	/* IN1 */
+	AM_RANGE(0x700014, 0x700015) AM_READ(pwrkick_in2_r)		/* IN2 */
+	AM_RANGE(0x700018, 0x700019) AM_READ(input_port_2_word_r)	/* DSWC */
+	AM_RANGE(0x70001c, 0x70001d) AM_READ(input_port_5_word_r)	/* SYS */
+	AM_RANGE(0x700030, 0x700031) AM_WRITE(pwrkick_oki_bank_w)
+	AM_RANGE(0x700034, 0x700035) AM_WRITE(pwrkick_coin_w)
+	AM_RANGE(0x700038, 0x700039) AM_WRITE(pwrkick_coin_lockout_w)
+ADDRESS_MAP_END
+
+static ADDRESS_MAP_START( enmadaio_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+	AM_RANGE(0x100000, 0x10ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0x200000, 0x200001) AM_WRITE(toaplan2_0_voffs_w)
+	AM_RANGE(0x200004, 0x200007) AM_READWRITE(toaplan2_0_videoram16_r, toaplan2_0_videoram16_w)
+	AM_RANGE(0x200008, 0x200009) AM_WRITE(toaplan2_0_scroll_reg_select_w)
+	AM_RANGE(0x20000c, 0x20000d) AM_READWRITE(toaplan2_inputport_0_word_r, toaplan2_0_scroll_reg_data_w)
+	AM_RANGE(0x300000, 0x300fff) AM_READWRITE(paletteram16_word_r, paletteram16_xBBBBBGGGGGRRRRR_word_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x400000, 0x400001) AM_WRITE(YM2151_register_port_0_lsb_w)
+	AM_RANGE(0x400002, 0x400003) AM_READWRITE(YM2151_status_port_0_lsb_r, YM2151_data_port_0_lsb_w)
+	AM_RANGE(0x500000, 0x500001) AM_READWRITE(OKIM6295_status_0_lsb_r, OKIM6295_data_0_lsb_w)
+	AM_RANGE(0x700000, 0x700001) AM_READ(video_count_r)
+	AM_RANGE(0x700004, 0x700005) AM_READ(input_port_1_word_r)	/* DSWA */
+	AM_RANGE(0x70000c, 0x70000d) AM_READ(input_port_2_word_r)	/* MISC2 */
+	AM_RANGE(0x700010, 0x700011) AM_READ(input_port_3_word_r)	/* MISC3 */
+	AM_RANGE(0x700014, 0x700015) AM_READ(input_port_4_word_r)	/* MISC4 */
+	AM_RANGE(0x700018, 0x700019) AM_READ(input_port_0_word_r)	/* SYS */
+	AM_RANGE(0x70001c, 0x70001d) AM_READ(enmadaio_unk_r)		/* sensor */
+	AM_RANGE(0x700020, 0x700021) AM_WRITE(enmadaio_oki_bank_w)
+	AM_RANGE(0x700028, 0x700029) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0x70002c, 0x70002d) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0x70003c, 0x70003d) AM_WRITE(MWA16_NOP)
+ADDRESS_MAP_END
+
 static ADDRESS_MAP_START( truxton2_map, ADDRESS_SPACE_PROGRAM, 16 )
 	AM_RANGE(0x000000, 0x07ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
 	AM_RANGE(0x100000, 0x10ffff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
@@ -2657,6 +2845,325 @@ INPUT_PORTS_START( kbash2 )
 	PORT_DIPSETTING(		0x0005, "Taiwan" )
 	PORT_BIT( 0xfff0, IP_ACTIVE_HIGH, IPT_UNKNOWN )
 	INPUT_PORTS_END
+
+INPUT_PORTS_START( pwrkick )
+	PORT_START	/* DSWA */
+	PORT_DIPNAME( 0x03, 0x00, DEF_STR( Difficulty ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( Easy ) )
+	PORT_DIPSETTING(    0x01, DEF_STR( Normal ) )
+	PORT_DIPSETTING(    0x02, DEF_STR( Hard ) )
+	PORT_DIPSETTING(    0x03, "Very Hard" )
+	PORT_DIPNAME( 0x5c, 0x00, "Payout" )
+	PORT_DIPSETTING(    0x00, "110" )
+	PORT_DIPSETTING(    0x04, "105" )
+	PORT_DIPSETTING(    0x08, "100" )
+	PORT_DIPSETTING(    0x0c, "95" )
+	PORT_DIPSETTING(    0x10, "90" )
+	PORT_DIPSETTING(    0x14, "85" )
+	PORT_DIPSETTING(    0x18, "80" )
+	PORT_DIPSETTING(    0x1c, "75" )
+	PORT_DIPSETTING(    0x40, "70" )
+	PORT_DIPSETTING(    0x44, "65" )
+	PORT_DIPSETTING(    0x48, "60" )
+	PORT_DIPSETTING(    0x4c, "55" )
+	PORT_DIPSETTING(    0x50, "50" )
+	PORT_DIPSETTING(    0x54, "45" )
+	PORT_DIPSETTING(    0x58, "40" )
+	PORT_DIPSETTING(    0x5c, "35" )
+	PORT_DIPNAME( 0x20, 0x00, DEF_STR( Demo_Sounds ) )
+	PORT_DIPSETTING(    0x20, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0x80, 0x00, "Diagnostic" )
+	PORT_DIPSETTING(    0x00, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x80, DEF_STR( On ) )
+
+	PORT_START	/* DSWB */
+	PORT_DIPNAME( 0x03, 0x00, "Play Credit" )
+	PORT_DIPSETTING(    0x00, "10 Yen" )
+	PORT_DIPSETTING(    0x01, "20 Yen" )
+	PORT_DIPSETTING(    0x02, "30 Yen" )
+	PORT_DIPSETTING(    0x03, "40 Yen" )
+	PORT_DIPNAME( 0x0c, 0x00, "Coin Exchange" )
+	PORT_DIPSETTING(    0x00, "12" )
+	PORT_DIPSETTING(    0x04, "10" )
+	PORT_DIPSETTING(    0x08, "6" )
+	PORT_DIPSETTING(    0x0c, "5" )
+	PORT_DIPNAME( 0x30, 0x00, "Game Mode" )
+	PORT_DIPSETTING(    0x00, DEF_STR( Normal ) )
+	PORT_DIPSETTING(    0x10, "Shot" )
+	PORT_DIPSETTING(    0x20, "Auto" )
+	PORT_DIPSETTING(    0x30, "S-Manual" )
+	PORT_DIPNAME( 0x40, 0x00, DEF_STR( Unused ) )
+	PORT_DIPSETTING(      0x40, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x80, 0x00, DEF_STR( Unused ) )
+	PORT_DIPSETTING(      0x80, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+
+	PORT_START	/* DSWC */
+	PORT_DIPNAME( 0x01, 0x00, DEF_STR( Unused ) )
+	PORT_DIPSETTING(      0x01, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x02, 0x00, DEF_STR( Unused ) )
+	PORT_DIPSETTING(      0x02, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x04, 0x00, DEF_STR( Unused ) )
+	PORT_DIPSETTING(      0x04, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x08, 0x00, DEF_STR( Unused ) )
+	PORT_DIPSETTING(      0x08, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x10, 0x00, DEF_STR( Unused ) )
+	PORT_DIPSETTING(      0x10, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x20, 0x00, DEF_STR( Unused ) )
+	PORT_DIPSETTING(      0x20, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x40, 0x00, DEF_STR( Unused ) )
+	PORT_DIPSETTING(      0x40, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x80, 0x00, DEF_STR( Unused ) )
+	PORT_DIPSETTING(      0x80, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+
+	PORT_START	/* IN1 */
+	PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_START1 )
+	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_BUTTON1 ) /* PORT_NAME("Left") */
+	PORT_BIT( 0x04, IP_ACTIVE_HIGH, IPT_BUTTON2 ) /* PORT_NAME("Center") */
+	PORT_BIT( 0x08, IP_ACTIVE_HIGH, IPT_BUTTON3 ) /* PORT_NAME("Right") */
+	PORT_BIT( 0xf0, IP_ACTIVE_HIGH, IPT_UNKNOWN )
+
+	PORT_START	/* IN2 */
+	PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_COIN2 )
+	PORT_SERVICE_NO_TOGGLE( 0x02, IP_ACTIVE_HIGH )
+	PORT_BIT( 0x04, IP_ACTIVE_HIGH, IPT_BUTTON4 ) /* PORT_NAME("Down") */
+	PORT_BIT( 0x08, IP_ACTIVE_HIGH, IPT_SPECIAL )
+	PORT_BIT( 0x10, IP_ACTIVE_HIGH, IPT_SERVICE3 )
+	PORT_BIT( 0xe0, IP_ACTIVE_HIGH, IPT_UNKNOWN )
+
+	PORT_START	/* SYS */
+	PORT_BIT( 0x03, IP_ACTIVE_HIGH, IPT_UNKNOWN )
+	PORT_BIT( 0x04, IP_ACTIVE_HIGH, IPT_COIN3 )
+	PORT_BIT( 0x08, IP_ACTIVE_HIGH, IPT_SERVICE2 )
+	PORT_BIT( 0x30, IP_ACTIVE_HIGH, IPT_UNKNOWN )
+	PORT_BIT( 0x40, IP_ACTIVE_HIGH, IPT_SERVICE1 ) /* PORT_NAME("Attendant Key") */
+	PORT_BIT( 0x80, IP_ACTIVE_HIGH, IPT_COIN1 ) /* PORT_NAME("Coin 1 (Medal)") */
+INPUT_PORTS_END
+
+
+INPUT_PORTS_START( enmadaio )
+	PORT_START	/* SYS */
+	PORT_BIT( 0x0001, IP_ACTIVE_HIGH, IPT_SERVICE1 )
+	PORT_BIT( 0x0002, IP_ACTIVE_HIGH, IPT_TILT )
+	PORT_SERVICE( 0x0004, IP_ACTIVE_HIGH )
+	PORT_BIT( 0x0008, IP_ACTIVE_HIGH, IPT_COIN1 )
+	PORT_BIT( 0x0010, IP_ACTIVE_HIGH, IPT_COIN2 )
+	PORT_BIT( 0x0020, IP_ACTIVE_HIGH, IPT_START1 )
+	PORT_BIT( 0x0040, IP_ACTIVE_HIGH, IPT_START2 )
+	PORT_BIT( 0x0080, IP_ACTIVE_HIGH, IPT_UNKNOWN )
+
+	PORT_START	/* DSWA */
+	PORT_DIPNAME( 0x0001, 0x0000, "Game Mode" )
+	PORT_DIPSETTING(      0x0000, "Normal Game" )
+	PORT_DIPSETTING(      0x0001, "Stop and Slow Mode" )
+	PORT_DIPNAME( 0x0002, 0x0000, DEF_STR( Flip_Screen ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0002, DEF_STR( On ) )
+	PORT_DIPNAME( 0x0004, 0x0000, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0004, DEF_STR( On ) )
+	PORT_DIPNAME( 0x0008, 0x0000, DEF_STR( Demo_Sounds ) )
+	PORT_DIPSETTING(      0x0008, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x0030, 0x0030, DEF_STR( Coin_A ) )
+	PORT_DIPSETTING(      0x0030, DEF_STR( 1C_1C ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( 2C_1C ) )
+	PORT_DIPSETTING(      0x0010, DEF_STR( 3C_1C ) )
+	PORT_DIPSETTING(      0x0020, DEF_STR( 4C_1C ) )
+	PORT_DIPNAME( 0x0040, 0x0000, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0040, DEF_STR( On ) )
+	PORT_DIPNAME( 0x0080, 0x0000, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0080, DEF_STR( On ) )
+
+	PORT_START	/* MISC2 */
+	PORT_DIPNAME( 0x0001, 0x0001, "2" )
+	PORT_DIPSETTING(      0x0001, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x0002, 0x0002, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x0002, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x0004, 0x0004, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x0004, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x0008, 0x0008, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x0008, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x0010, 0x0010, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x0010, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x0020, 0x0020, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x0020, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x0040, 0x0040, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x0040, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x0080, 0x0080, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x0080, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x0100, 0x0100, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x0100, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x0200, 0x0200, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x0200, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x0400, 0x0400, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x0400, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x0800, 0x0800, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x0800, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x1000, 0x1000, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x1000, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x2000, 0x2000, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x2000, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x4000, 0x4000, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x4000, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x8000, 0x8000, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x8000, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+
+	PORT_START	/* MISC3 */
+	PORT_DIPNAME( 0x0001, 0x0001, "3" )
+	PORT_DIPSETTING(      0x0001, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x0002, 0x0002, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x0002, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x0004, 0x0004, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x0004, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x0008, 0x0008, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x0008, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_BIT( 0x0010, IP_ACTIVE_HIGH, IPT_BUTTON1 ) /* PORT_NAME("yes") */
+	PORT_BIT( 0x0020, IP_ACTIVE_HIGH, IPT_BUTTON2 ) /* PORT_NAME("no") */
+	PORT_DIPNAME( 0x0040, 0x0040, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x0040, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x0080, 0x0080, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x0080, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x0100, 0x0100, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x0100, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x0200, 0x0200, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x0200, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x0400, 0x0400, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x0400, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x0800, 0x0800, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x0800, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x1000, 0x1000, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x1000, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x2000, 0x2000, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x2000, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x4000, 0x4000, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x4000, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x8000, 0x8000, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x8000, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+
+	PORT_START	/* MISC4 */
+	PORT_DIPNAME( 0x0001, 0x0001, "4" )
+	PORT_DIPSETTING(      0x0001, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x0002, 0x0002, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x0002, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x0004, 0x0000, "Status of Something 1" )
+	PORT_DIPSETTING(      0x0004, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x0008, 0x0008, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x0008, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x0010, 0x0010, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x0010, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x0020, 0x0020, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x0020, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x0040, 0x0000, "Status of Something 2" )
+	PORT_DIPSETTING(      0x0040, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x0080, 0x0080, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x0080, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x0100, 0x0100, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x0100, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x0200, 0x0200, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x0200, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x0400, 0x0400, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x0400, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x0800, 0x0800, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x0800, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x1000, 0x1000, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x1000, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x2000, 0x2000, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x2000, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x4000, 0x4000, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x4000, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x8000, 0x8000, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x8000, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+
+	PORT_START	/* UNK (low byte): sensor */
+	PORT_ANALOG( 0xff, 0x00, IPT_DIAL, 30, 15, 0, 0 )
+
+
+	PORT_START	/* UNK (high byte) */
+	PORT_DIPNAME( 0x0100, 0x0100, "Freeze" )
+	PORT_DIPSETTING(      0x0100, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x0200, 0x0200, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x0200, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x0400, 0x0400, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x0400, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x0800, 0x0800, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x0800, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x1000, 0x1000, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x1000, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x2000, 0x2000, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x2000, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x4000, 0x4000, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x4000, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPNAME( 0x8000, 0x8000, DEF_STR( Unknown ) )
+	PORT_DIPSETTING(      0x8000, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+INPUT_PORTS_END
+
 
 INPUT_PORTS_START( truxton2 )
 	PORT_START		/* (0) VBlank */
@@ -4198,6 +4705,30 @@ static struct OKIM6295interface kbash_okim6295_interface =
 	{ 25 }
 };
 
+static struct OKIM6295interface pwrkick_okim6295_interface =
+{
+	1,
+	{ 4000000/165 },	/* 16MHz / 4, pin 7 low */
+	{ REGION_SOUND1 },
+	{ 50 }
+};
+
+static struct YM2151interface enmadaio_ym2151_interface =
+{
+	1,
+	27000000/8,
+	{ YM3012_VOL(50,MIXER_PAN_CENTER,50,MIXER_PAN_CENTER) },
+	{ 0 }
+};
+
+static struct OKIM6295interface enmadaio_okim6295_interface =
+{
+	1,
+	{ 4000000/165 },	/* 16MHz / 4, pin 7 low (not confirmed) */
+	{ REGION_SOUND1 },
+	{ 50 }
+};
+
 static struct OKIM6295interface kbash2_okim6295_interface =
 {
 	2,										/* 2 chips */
@@ -4431,6 +4962,63 @@ static MACHINE_DRIVER_START( kbash2 )
 	/* sound hardware */
 	MDRV_SOUND_ADD(OKIM6295, kbash2_okim6295_interface)
 MACHINE_DRIVER_END
+
+static MACHINE_DRIVER_START( pwrkick )
+
+	/* basic machine hardware */
+	MDRV_CPU_ADD(M68000, 20000000/2)
+	MDRV_CPU_PROGRAM_MAP(pwrkick_map, 0)
+	MDRV_CPU_VBLANK_INT(toaplan2_vblank_irq4,262)
+
+	MDRV_FRAMES_PER_SECOND(27000000.0/4/432/262)
+	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
+
+	MDRV_MACHINE_INIT(pwrkick)
+	MDRV_NVRAM_HANDLER(generic_0fill)
+
+	/* video hardware */
+	MDRV_VIDEO_ATTRIBUTES(VIDEO_TYPE_RASTER | VIDEO_UPDATE_BEFORE_VBLANK)
+	MDRV_SCREEN_SIZE(32*16, 32*16)
+	MDRV_VISIBLE_AREA(0, 319, 0, 239)
+	MDRV_GFXDECODE(gfxdecodeinfo)
+	MDRV_PALETTE_LENGTH(2048)
+
+	MDRV_VIDEO_START(toaplan2_0)
+	MDRV_VIDEO_EOF(toaplan2_0)
+	MDRV_VIDEO_UPDATE(toaplan2_0)
+
+	/* sound hardware */
+	MDRV_SOUND_ADD(OKIM6295, pwrkick_okim6295_interface)
+MACHINE_DRIVER_END
+
+static MACHINE_DRIVER_START( enmadaio )
+
+	/* basic machine hardware */
+	MDRV_CPU_ADD(M68000, 20000000/2)
+	MDRV_CPU_PROGRAM_MAP(enmadaio_map, 0)
+	MDRV_CPU_VBLANK_INT(toaplan2_vblank_irq4,262)
+
+	MDRV_FRAMES_PER_SECOND(27000000.0/4/432/262)
+	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
+
+	MDRV_MACHINE_INIT(enmadaio)
+
+	/* video hardware */
+	MDRV_VIDEO_ATTRIBUTES(VIDEO_TYPE_RASTER | VIDEO_UPDATE_BEFORE_VBLANK)
+	MDRV_SCREEN_SIZE(32*16, 32*16)
+	MDRV_VISIBLE_AREA(0, 319, 0, 239)
+	MDRV_GFXDECODE(gfxdecodeinfo)
+	MDRV_PALETTE_LENGTH(2048)
+
+	MDRV_VIDEO_START(toaplan2_0)
+	MDRV_VIDEO_EOF(toaplan2_0)
+	MDRV_VIDEO_UPDATE(toaplan2_0)
+
+	/* sound hardware */
+	MDRV_SOUND_ADD(YM2151, enmadaio_ym2151_interface)
+	MDRV_SOUND_ADD(OKIM6295, enmadaio_okim6295_interface)
+MACHINE_DRIVER_END
+
 
 static MACHINE_DRIVER_START( truxton2 )
 
@@ -5081,6 +5669,39 @@ ROM_START( kbash2 )
 	ROM_LOAD( "050917-10", 0x0000, 0x10000, CRC(6b213183) SHA1(599c59d155d11edb151bfaed1d24ef964462a447) )
 ROM_END
 
+ROM_START( pwrkick )
+	ROM_REGION( 0x80000, REGION_CPU1, ROMREGION_ERASE00 )
+	ROM_LOAD16_WORD_SWAP( "1.u61", 0x000000, 0x080000, CRC(118b5899) SHA1(7a1637a63eb17e3892d79aede5730013a1dc00f9) )
+	ROM_REGION( 0x100000, REGION_GFX1, ROMREGION_ERASE00 )
+	ROM_LOAD( "2.u26", 0x000000, 0x080000, CRC(a190eaea) SHA1(2c7b8c8026873e0f591fbcbc2e72b196ef84e162) )
+	ROM_LOAD( "3.u27", 0x080000, 0x080000, CRC(0b81e038) SHA1(8376617ae519a8ef604f20b26e941aa5b8066602) )
+	ROM_REGION( 0x80000, REGION_SOUND1, ROMREGION_ERASE00 )
+	ROM_LOAD( "4.u33", 0x000000, 0x080000, CRC(3ab742f1) SHA1(ce8ca02ca57fd77872e421ce601afd017d3518a0) )
+ROM_END
+
+
+ROM_START( enmadaio )
+	ROM_REGION( 0x080000, REGION_CPU1, 0 )
+	ROM_LOAD16_WORD_SWAP( "03n_u53.c8",        0x00000, 0x80000, CRC(1a6ca2ee) SHA1(13d34a10004ca172db7953e2be8daa90fc5b62ed) )
+	ROM_REGION( 0x200000, REGION_GFX1, 0 )
+	ROM_LOAD( "rom4_u30.c19",       0x000000, 0x100000, CRC(7a012d8b) SHA1(a33d9490573a9fd1e799d3fe567f991926851c51) )
+	ROM_LOAD( "rom5_u31.c18",       0x100000, 0x100000, CRC(60b127ab) SHA1(98785dfd6a86b4bd2c9786f6f72796c023b5b73a) )
+	ROM_REGION( 0x1800000, REGION_SOUND1, 0 )    /* OKIM6295 samples */ /* each rom contains 8 0x40000 banks, there are 12 roms, so 96 (0x60) banks here! */
+	ROM_LOAD( "rom6_u65.a1",   0x0000000, 0x0200000, CRC(f33c6c0b) SHA1(06d73cd5b6d27de4d68f2dde1ed4dfa72b9a9178) )
+	ROM_LOAD( "rom7_u66.a3",   0x0200000, 0x0200000, CRC(1306f8b3) SHA1(21b0d3180f1f4af77074c35c66844e38a464fea0) )
+	ROM_LOAD( "rom8_u61.a4",   0x0400000, 0x0200000, CRC(4f211c00) SHA1(b067de95ad595a4915effefb83789e4e3d9db6f9) )
+	ROM_LOAD( "rom9_u62.a6",   0x0600000, 0x0200000, CRC(292d3ef6) SHA1(d027d4c64e57f46e444ee83b62f6c3bdf02e4eed) )
+	ROM_LOAD( "rom10_u67.a8",  0x0800000, 0x0200000, CRC(5219bf86) SHA1(946c8fcf3c04a88517d1a66ccd56609d22da945f) )
+	ROM_LOAD( "rom11_u68.a10", 0x0a00000, 0x0200000, CRC(56fe4b1d) SHA1(2ea0413b435dd178174eb66d38dc9f7ab3d07ba5) )
+	ROM_LOAD( "rom12_u63.a11", 0x0c00000, 0x0200000, CRC(cc48ff18) SHA1(10f6d9f445c9244b797846450f0c94700ccc7367) )
+	ROM_LOAD( "rom13_u64.a13", 0x0e00000, 0x0200000, CRC(a3cd181a) SHA1(6a87479c24a61f7ac940e9c9bb62a18f26c9c843) )
+	ROM_LOAD( "rom14_u69.a14", 0x1000000, 0x0200000, CRC(5d8cddec) SHA1(1912850d065d4ce1a1cdfd5a704218e660b5345b) )
+	ROM_LOAD( "rom15_u70.a16", 0x1200000, 0x0200000, CRC(c75012f5) SHA1(b1ba0abab3eb8e9e3778eecab4951d828c85cecb) )
+	ROM_LOAD( "rom16_u71.a18", 0x1400000, 0x0200000, CRC(efd02b0d) SHA1(b23fa3298fc29086f9ab05bc58775ff47b4cb7a9) )
+	ROM_LOAD( "rom17_u72.a19", 0x1600000, 0x0200000, CRC(6b8717c3) SHA1(b5b7e35deaa2f34bccd1e83844d4bc0be845d0b8) )
+ROM_END
+
+
 ROM_START( truxton2 )
 	ROM_REGION( 0x080000, REGION_CPU1, 0 )			/* Main 68K code */
 	ROM_LOAD16_WORD( "tp024_1.bin", 0x000000, 0x080000, CRC(f5cfe6ee) SHA1(30979888a4cd6500244117748f28386a7e20a169) )
@@ -5697,6 +6318,8 @@ GAME(  1993, kbash,    0,        kbash,    kbash,    kbash,    ROT0,   "Toaplan 
 GAME(  1993, kbashk,   kbash,    kbash,    kbashk,   kbash,    ROT0,   "Toaplan / Taito", "Knuckle Bash (Korean PCB)" )
 GAME(  1993, kbashp,   kbash,    kbash,    kbash,    kbash,    ROT0,   "Toaplan / Taito", "Knuckle Bash (location test)" )
 GAME(  1999, kbash2,   0,        kbash2,   kbash2,   T2_noZ80, ROT0,   "Toaplan", "Knuckle Bash 2" )
+GAME(  1993, enmadaio, 0,        enmadaio, enmadaio, T2_noZ80, ROT0,   "Toaplan / Taito", "Enma Daio (Japan)" )
+GAME(  1994, pwrkick,  0,        pwrkick,  pwrkick,  T2_noZ80, ROT0,   "Sunwise", "Power Kick (Japan)" )
 GAME ( 1992, truxton2, 0,        truxton2, truxton2, T2_noZ80, ROT270, "Toaplan", "Truxton II - Tatsujin II - Tatsujin Oh (Japan)" )
 GAME ( 1991, pipibibs, 0,        pipibibs, pipibibs, T2_Z80,   ROT0,   "Toaplan", "Pipi and Bibis - Whoopee!!" )
 GAME ( 1991, whoopee,  pipibibs, tekipaki, whoopee,  T2_Z180,  ROT0,   "Toaplan", "Whoopee!! - Pipi and Bibis" )
