@@ -88,7 +88,7 @@ static READ16_HANDLER( c7x_shared_r )
 		return namcoc7x_mcuram[offset];
 	}
 
-	return share16[BYTE_XOR_LE(offset)];
+	return share16[BYTE_XOR_BE(offset)];
 }
 
 static WRITE16_HANDLER( c7x_shared_w )
@@ -101,7 +101,7 @@ static WRITE16_HANDLER( c7x_shared_w )
 	}
 	else
 	{
-		COMBINE_DATA(&share16[BYTE_XOR_LE(offset)]);
+		COMBINE_DATA(&share16[BYTE_XOR_BE(offset)]);
 	}
 }
 
