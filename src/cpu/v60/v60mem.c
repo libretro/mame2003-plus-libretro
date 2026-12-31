@@ -376,9 +376,9 @@ static struct cpu_info v70_i =
 #define PortWrite32 v60.info.pw32
 
 #if defined(LSB_FIRST) && !defined(ALIGN_INTS)
-#define OpRead8(a)	(opcode_base[a])
-#define OpRead16(a)	(*(UINT16 *)&opcode_base[a])
-#define OpRead32(a)	(*(UINT32 *)&opcode_base[a])
+#define OpRead8(a)	(cpu_readop(a))
+#define OpRead16(a)	(cpu_readop16(a))
+#define OpRead32(a)	(cpu_readop32(a))
 #else
 #define OpRead8     v60.info.mr8
 #define OpRead16    v60.info.mr16
