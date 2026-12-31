@@ -722,9 +722,13 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Dogyuun (8/25/1992 location test)
 * Fire Shark
 * Ghox
+* Great Sluggers
+* Great Sluggers 94
+* Gun Bullet
 * GunNail
 * Hacha Mecha Fighter
 * Invader's Revenge
+* J-League Soccer V-Shoot
 * Jump Kids
 * Koutetsu Yousai Strahl
 * Knights Of Valour / Sangoku Senki
@@ -733,10 +737,14 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Lady Killer * Mature *
 * Last Fortress - Toride
 * Lupin III
+* Mach Breakersv - Numan Athletics 2
 * Mustache Boy
+* Nebulas Ray
 * Ninja Kid II
 * Oriental Legend / Xi Yo Gi Shi Re Zuang
+* Outfoxies
 * Pang Poms
+* Point Blank
 * Poitto!
 * Pururun
 * Puzzli
@@ -753,6 +761,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Special Forces II
 * Super Slam
 * Super Spacefortress Macross
+* Super World Stadium 95/96/97
 * Teki Paki
 * The Karate Tournament
 * Thunder Dragon
@@ -1423,3 +1432,7 @@ Space Zap, Robby Roto and Wizard Of Wor also Professor Pacman is now playable [a
 * Updated the Pit and Run machine to current MAME: the main Z80 at 3.072 MHz, the 60.606 Hz refresh with its VBLANK, the M68705 MCU at 768 kHz and its Z80 handshake; Jump Kun has no MCU, as in current MAME [MAMEDev, grant2258, claude]
 * Ported the Penguin Adventure driver across from AdvanceMAME [arcadez, grant2258]
 * Ported the coolpool driver across from my xbox project 9 Ball Shootout and Cool Pool now playable [arcadez, grant2258]
+* Added the Namcoc7x soundcore and hooked it up to the M37710 CPU and the C352 sound core all games in the namconb1 driver
+* now have full sound and music [arcadez, grant2258, vanni and claude ]
+* backported some video fixes for the namconb1 games from MAME 79.u1 vastly improving Mach Breakers Numan Athletics 2
+* and The Outfoxies [arcadez, grant2258 and claude ]
