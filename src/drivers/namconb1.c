@@ -502,42 +502,49 @@ static DRIVER_INIT( nebulray )
 	namcos2_gametype = NAMCONB1_NEBULRAY;
 
 	namcoc7x_on_driver_init();
+	namcoc7x_set_host_ram(namconb1_workram32);
 } /* nebulray */
 
 static DRIVER_INIT( gslgr94u )
 {
 	namcos2_gametype = NAMCONB1_GSLGR94U;
 	namcoc7x_on_driver_init();
+	namcoc7x_set_host_ram(namconb1_workram32);
 } /* gslgr94u */
 
 static DRIVER_INIT( sws95 )
 {
 	namcos2_gametype = NAMCONB1_SWS95;
 	namcoc7x_on_driver_init();
+	namcoc7x_set_host_ram(namconb1_workram32);
 } /* sws95 */
 
 static DRIVER_INIT( sws96 )
 {
 	namcos2_gametype = NAMCONB1_SWS96;
 	namcoc7x_on_driver_init();
+	namcoc7x_set_host_ram(namconb1_workram32);
 } /* sws96 */
 
 static DRIVER_INIT( sws97 )
 {
 	namcos2_gametype = NAMCONB1_SWS97;
 	namcoc7x_on_driver_init();
+	namcoc7x_set_host_ram(namconb1_workram32);
 } /* sws97 */
 
 static DRIVER_INIT( gunbulet )
 {
 	namcos2_gametype = NAMCONB1_GUNBULET;
 	namcoc7x_on_driver_init();
+	namcoc7x_set_host_ram(namconb1_workram32);
 } /* gunbulet */
 
 static DRIVER_INIT( vshoot )
 {
 	namcos2_gametype = NAMCONB1_VSHOOT;
 	namcoc7x_on_driver_init();
+	namcoc7x_set_host_ram(namconb1_workram32);
 } /* vshoot */
 
 static void
@@ -561,6 +568,7 @@ static DRIVER_INIT( machbrkr )
 	namcos2_gametype = NAMCONB2_MACH_BREAKERS;
 	ShuffleDataROMs();
 	namcoc7x_on_driver_init();
+	namcoc7x_set_host_ram(namconb1_workram32);
 }
 
 static DRIVER_INIT( outfxies )
@@ -568,6 +576,7 @@ static DRIVER_INIT( outfxies )
 	namcos2_gametype = NAMCONB2_OUTFOXIES;
 	ShuffleDataROMs();
 	namcoc7x_on_driver_init();
+	namcoc7x_set_host_ram(namconb1_workram32);
 }
 
 static data16_t count;
@@ -848,7 +857,7 @@ static MACHINE_DRIVER_START( namconb1 )
 	MDRV_CPU_PROGRAM_MAP(namconb1_readmem,namconb1_writemem)
 	MDRV_CPU_VBLANK_INT(namconb1_interrupt,1)
 
-	NAMCO_C7X_MCU(MASTER_CLOCK_HZ/6)
+	NAMCO_C7X_MCU_SHARED(MASTER_CLOCK_HZ/6)
 
 	MDRV_FRAMES_PER_SECOND(59.7)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
@@ -869,7 +878,7 @@ static MACHINE_DRIVER_START( namconb2 )
 	MDRV_CPU_PROGRAM_MAP(namconb2_readmem,namconb2_writemem)
 	MDRV_CPU_VBLANK_INT(namconb2_interrupt,1)
 
-	NAMCO_C7X_MCU(MASTER_CLOCK_HZ/6)
+	NAMCO_C7X_MCU_SHARED(MASTER_CLOCK_HZ/6)
 	
 	MDRV_FRAMES_PER_SECOND(59.7)
 	MDRV_VBLANK_DURATION(DEFAULT_REAL_60HZ_VBLANK_DURATION)
