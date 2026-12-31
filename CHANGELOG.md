@@ -737,7 +737,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Lady Killer * Mature *
 * Last Fortress - Toride
 * Lupin III
-* Mach Breakersv - Numan Athletics 2
+* Mach Breakers - Numan Athletics 2
 * Mustache Boy
 * Nebulas Ray
 * Ninja Kid II
@@ -1432,7 +1432,8 @@ Space Zap, Robby Roto and Wizard Of Wor also Professor Pacman is now playable [a
 * Updated the Pit and Run machine to current MAME: the main Z80 at 3.072 MHz, the 60.606 Hz refresh with its VBLANK, the M68705 MCU at 768 kHz and its Z80 handshake; Jump Kun has no MCU, as in current MAME [MAMEDev, grant2258, claude]
 * Ported the Penguin Adventure driver across from AdvanceMAME [arcadez, grant2258]
 * Ported the coolpool driver across from my xbox project 9 Ball Shootout and Cool Pool now playable [arcadez, grant2258]
-* Added the Namcoc7x soundcore and hooked it up to the M37710 CPU and the C352 sound core all games in the namconb1 driver
-* now have full sound and music [arcadez, grant2258, vanni and claude ]
-* backported some video fixes for the namconb1 games from MAME 79.u1 vastly improving Mach Breakers Numan Athletics 2
-* and The Outfoxies [arcadez, grant2258 and claude ]
+* Added the Namcoc7x soundcore and hooked it up to the M37710 CPU and the C352 sound
+* all games in the namconb1 driver now have full sound and music
+* [arcadez, grant2258, vanni and claude ]
+* backported some video fixes for the namconb1 games from MAME 79.u1 vastly improving
+* Mach Breakers Numan Athletics 2 and The Outfoxies [arcadez, grant2258 and claude ]
