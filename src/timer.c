@@ -82,10 +82,11 @@ double sec_to_cycles[MAX_CPU];
 /* list of active timers */
 static mame_timer timers[MAX_TIMERS];
 static mame_timer *timer_head;
-/* free entries have tag -1; a new timer takes the free entry with the lowest
-   index, so that the timers allocated again after a reset (in the same
-   order) get the same entries, and the pointers that drivers keep stay
-   valid with a save state from before the reset */
+/* free entries have tag -1; a permanent timer takes the free entry with the
+   lowest index and a one-shot timer the one with the highest, so that the
+   permanent timers allocated again after a reset (in the same order) get the
+   same entries whatever one-shot timers are waiting, and the pointers that
+   drivers keep stay valid with a save state from before the reset */
 
 /* other internal states */
 static double global_offset;
@@ -123,11 +124,24 @@ INLINE double get_relative_time(void)
 	timer_new - allocate a new timer
 -------------------------------------------------*/
 
-INLINE mame_timer *timer_new(void)
+INLINE mame_timer *timer_new(int temporary)
 {
 	mame_timer *timer;
+	int i;
 
-	/* take the free entry with the lowest index */
+	/* a one-shot timer takes the free entry with the highest index */
+	if (temporary)
+	{
+		for (i = MAX_TIMERS - 1; i >= 0; i--)
+			if (timers[i].tag == -1)
+			{
+				timers[i].next = timers[i].prev = NULL;
+				return &timers[i];
+			}
+		return NULL;
+	}
+
+	/* and a permanent one the free entry with the lowest */
 	for (timer = timers; timer < &timers[MAX_TIMERS]; timer++)
 		if (timer->tag == -1)
 		{
@@ -362,14 +376,14 @@ void timer_adjust_global_time(double delta)
 
 
 /*-------------------------------------------------
-	timer_alloc - allocate a permament timer that
+	timer_alloc_entry - allocate a timer that
 	isn't primed yet
 -------------------------------------------------*/
 
-mame_timer *timer_alloc(void (*callback)(int))
+static mame_timer *timer_alloc_entry(void (*callback)(int), int temporary)
 {
 	double time = get_relative_time();
-	mame_timer *timer = timer_new();
+	mame_timer *timer = timer_new(temporary);
 
 	/* fail if we can't allocate a new entry */
 	if (!timer)
@@ -379,7 +393,7 @@ mame_timer *timer_alloc(void (*callback)(int))
 	timer->callback = callback;
 	timer->callback_param = 0;
 	timer->enabled = 0;
-	timer->temporary = 0;
+	timer->temporary = temporary;
 	timer->tag = get_resource_tag();
 	timer->period = 0;
 
@@ -390,6 +404,18 @@ mame_timer *timer_alloc(void (*callback)(int))
 
 	/* return a handle */
 	return timer;
+}
+
+
+
+/*-------------------------------------------------
+	timer_alloc - allocate a permament timer that
+	isn't primed yet
+-------------------------------------------------*/
+
+mame_timer *timer_alloc(void (*callback)(int))
+{
+	return timer_alloc_entry(callback, 0);
 }
 
 
@@ -456,14 +482,11 @@ void timer_pulse(double period, int param, void (*callback)(int))
 
 void timer_set(double duration, int param, void (*callback)(int))
 {
-	mame_timer *timer = timer_alloc(callback);
+	mame_timer *timer = timer_alloc_entry(callback, 1);
 
 	/* fail if we can't allocate */
 	if (!timer)
 		return;
-
-	/* mark the timer temporary */
-	timer->temporary = 1;
 
 	/* adjust to our liking */
 	timer_adjust(timer, duration, param, 0);
