@@ -16,13 +16,8 @@
 
 /* Perform basic machine initialisation */
 
-static UINT8 namcond1_h8_irq5_enabled;
-static UINT8 coin_state;
-static UINT8 coin_count[4];
-int namcond1_gfxbank;
-static UINT8 plyr1 = 0, plyr2 = 0;
-
-extern data16_t *namcond1_shared_ram;
+UINT8 namcond1_h8_irq5_enabled;
+UINT8 namcond1_gfxbank;
 
 MACHINE_INIT( namcond1 )
 {
@@ -46,93 +41,20 @@ MACHINE_INIT( namcond1 )
 
     /* initialise MCU states*/
     namcond1_h8_irq5_enabled = 0;
-    coin_state = 0;
-    coin_count[0] = coin_count[1] =
-    coin_count[2] = coin_count[3] = 0;
+    // halt the MCU
+    
+    cpunum_set_input_line(1,INPUT_LINE_RESET,ASSERT_LINE);
 
     state_save_register_UINT16("namcond1", 0, "shared_ram", namcond1_shared_ram, 0x10000/2);
     state_save_register_UINT8("namcond1", 0, "h8_irq5_enabled", &namcond1_h8_irq5_enabled, 1);
-    state_save_register_UINT8("namcond1", 0, "coin_state", &coin_state, 1);
-    state_save_register_UINT8("namcond1", 0, "coin_count", coin_count, 4);
-    state_save_register_UINT8("namcond1", 0, "plyr1", &plyr1, 1);
-    state_save_register_UINT8("namcond1", 0, "plyr2", &plyr2, 1);
 }
 
 /* instance of the shared ram pointer*/
-data16_t *namcond1_shared_ram;
+UINT16 *namcond1_shared_ram;
 
 READ16_HANDLER( namcond1_shared_ram_r )
 {
-
-    data16_t data;
-	UINT8 poll_coins;
-    UINT8   current, pressed;
-
-    /* the H8 IRQ5 does polling of inputs and writes to shared RAM*/
-    if( !namcond1_h8_irq5_enabled )
-        return( namcond1_shared_ram[offset] );
-
-    switch( offset )
-    {
-        case (0>>1) : /* sub mailbox - sub busy*/
-            data = 0;    /* sub not busy*/
-            break;
-
-        case (2>>1) : /* test switch*/
-            /* high bit is set/cleared by MCU*/
-            data = ( 1 << 15 ) | readinputport( 2 );
-            break;
-
-        case (4>>1) : /* plyr1*/
-            current = readinputport( 0 );
-            pressed = plyr1 & ( plyr1 ^ current );
-            plyr1 = current;
-            data = ( ~current << 8 ) | pressed;
-            break;
-
-        case (6>>1) : /* plyr2*/
-            current = readinputport( 1 );
-            pressed = plyr2 & ( plyr2 ^ current );
-            plyr2 = current;
-            data = ( ~current << 8 ) | pressed;
-            break;
-
-	    case (0x18>>1) : /* coin #1*/
-		    data = (coin_count[0]<<8) | coin_count[1];
-            break;
-
-        case (0x1a>>1) : /* coin #2*/
-		    data = (coin_count[2]<<8) | coin_count[3];
-            break;
-
-        case (0x51>>1) : /* player 1 latched*/
-            plyr1 = input_port_1_r( 0 );
-            data = plyr1;
-            break;
-
-        case (0x52>>1) : /* player 2 latched*/
-            plyr2 = input_port_1_r( 0 );
-            data =  plyr2 << 8;
-            break;
-
-        case (0x580>>1) : /* sub-cpu signal*/
-            data = 0;    /* sub finished*/
-            break;
-
-        default :
-            data = namcond1_shared_ram[offset];
-            break;
-    }
-
-    /* Is this the best place to so this? maybe not...*/
-	poll_coins = readinputport( 3 );
-	if( ( poll_coins & 0x8 ) & ~( coin_state & 0x8 ) ) coin_count[0]++;
-	if( ( poll_coins & 0x4 ) & ~( coin_state & 0x4 ) ) coin_count[1]++;
-	if( ( poll_coins & 0x2 ) & ~( coin_state & 0x2 ) ) coin_count[2]++;
-	if( ( poll_coins & 0x1 ) & ~( coin_state & 0x1 ) ) coin_count[3]++;
-	coin_state = poll_coins;
-
-    return( data );
+	return namcond1_shared_ram[offset];
 }
 
 /* $c3ff00-$c3ffff*/
@@ -148,7 +70,7 @@ READ16_HANDLER( namcond1_cuskey_r )
             return( 0x0000 );
 
         default :
-            logerror( "offset $%X accessed from $%X\n",
+            log_cb(RETRO_LOG_DEBUG, LOGPRE  "offset $%X accessed from $%X\n",
                       offset<<1, activecpu_get_pc() );
             return( 0 );
     }
@@ -160,12 +82,6 @@ WRITE16_HANDLER( namcond1_shared_ram_w )
     switch( offset )
     {
         default :
-        #if 0
-            if( namcond1_shared_ram[offset] == 0x0000 &&
-                data == 0x0001 )
-              logerror( "changing 0$->$1 to $%x @$%x\n",
-                        offset<<1, activecpu_get_pc() );
-        #endif
             COMBINE_DATA( namcond1_shared_ram + offset );
             break;
     }
@@ -173,21 +89,20 @@ WRITE16_HANDLER( namcond1_shared_ram_w )
 
 WRITE16_HANDLER( namcond1_cuskey_w )
 {
-
-/*	if (offset != 0x07) logerror ("namco_cus_w %04x, %04x\n",offset,data);*/
-
-/*	if (offset == 0x06) usrintf_showmessage ("namco_cus_w %04x, %04x",offset,data);*/
-
     switch( offset )
     {
         case (0x0a>>1):
-            /* this is a kludge until we emulate the h8*/
+            // this is a kludge until we emulate the h8
+	    if ((namcond1_h8_irq5_enabled == 0) && (data != 0x0000))
+	    {
+	    	cpunum_set_input_line(1, INPUT_LINE_RESET, CLEAR_LINE);
+	    }
             namcond1_h8_irq5_enabled = ( data != 0x0000 );
             break;
 
 		case (0x0c>>1):
-			namcond1_gfxbank = (data & 0x0002) >>1; /* i think*/
-			/* should mark tilemaps dirty but i think they already are*/
+			namcond1_gfxbank = (data & 0x0002) >>1; // i think
+			// should mark tilemaps dirty but i think they already are
 			break;
 
         default :
