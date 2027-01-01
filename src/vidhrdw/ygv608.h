@@ -337,4 +337,7 @@ VIDEO_STOP( ygv608 );
 READ16_HANDLER( ygv608_r );
 WRITE16_HANDLER( ygv608_w );
 
+// to be removed
+extern READ16_HANDLER( debug_trigger );
+
 #endif
