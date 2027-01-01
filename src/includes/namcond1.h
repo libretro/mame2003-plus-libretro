@@ -18,8 +18,9 @@
 extern void nvsram( offs_t offset, data16_t data );
 
 /* MACHINE */
-extern int namcond1_gfxbank;
+extern UINT8 namcond1_gfxbank;
 
+extern UINT8 namcond1_h8_irq5_enabled;
 extern unsigned short int *namcond1_shared_ram;
 extern unsigned short int *namcond1_eeprom;
 
@@ -31,7 +32,4 @@ extern WRITE16_HANDLER( namcond1_cuskey_w );
 NVRAM_HANDLER( namcond1 );
 MACHINE_INIT( namcond1 );
 
-/* VIDHRDW */
 
-/* to be removed*/
-extern READ16_HANDLER( debug_trigger );
