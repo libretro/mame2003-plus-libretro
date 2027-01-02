@@ -1529,8 +1529,7 @@ static MACHINE_INIT( pgm2 )
 	pgm2_module_sum_read = 0;
 	pgm2_module_clk_cnt = 151;	/* needed because of the "false" clock pulse during the gpio init */
 
-	if (!pgm2_mcu_timer)
-		pgm2_mcu_timer = timer_alloc(pgm2_mcu_interrupt);
+	pgm2_mcu_timer = timer_alloc(pgm2_mcu_interrupt);
 
 	memory_set_bankptr(1, (UINT8 *)pgm2_mainrom + pgm2_bank_offset);
 	aic_reset();

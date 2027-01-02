@@ -12,6 +12,7 @@ drivers by Acho A. Tang
 /* Directives*/
 
 #include "driver.h"
+#include "state.h"
 #include "cpu/i8085/i8085.h"
 #include "machine/random.h"
 
@@ -158,11 +159,11 @@ data16_t *equites_8404ram;
 /******************************************************************************/
 /* Local Functions*/
 
+static int equites_synth_parity;
+
 static void equites_synth_callback (int param)
 {
-	static int parity = 0;
-
-	if (parity^=1) cpunum_set_input_line(1, I8085_INTR_LINE, HOLD_LINE);
+	if (equites_synth_parity^=1) cpunum_set_input_line(1, I8085_INTR_LINE, HOLD_LINE);
 	cpunum_set_input_line(1, I8085_RST75_LINE, HOLD_LINE);
 }
 
@@ -228,6 +229,18 @@ INLINE uint32 randomMT(void)
 	return(y ^ (y >> 18));
 }
 
+static int equites_mt_next;
+
+static void equites_mt_presave(void)
+{
+	equites_mt_next = next ? next - state : 0;
+}
+
+static void equites_mt_postload(void)
+{
+	next = state + equites_mt_next;
+}
+
 /******************************************************************************/
 /* Export Functions*/
 
@@ -244,6 +257,14 @@ void equites_8404init(void)
 	timer_pulse(TIME_IN_HZ(106.0), 0, equites_synth_callback); /* hand tuned*/
 
 	seedMT(mame_rand());
+
+	equites_synth_parity = 0;
+	state_save_register_int("equites_8404", 0, "synth_parity", &equites_synth_parity);
+	state_save_register_UINT8("equites_8404", 0, "mt_state", (UINT8 *)state, sizeof(state));
+	state_save_register_int("equites_8404", 0, "mt_left", &left);
+	state_save_register_int("equites_8404", 0, "mt_next", &equites_mt_next);
+	state_save_register_func_presave(equites_mt_presave);
+	state_save_register_func_postload(equites_mt_postload);
 }
 
 void equites_8404rule(unsigned pc, int offset, int data)

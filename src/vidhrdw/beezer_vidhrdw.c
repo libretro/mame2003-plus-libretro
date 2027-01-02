@@ -1,4 +1,5 @@
 #include "driver.h"
+#include "state.h"
 #include "cpu/m6809/m6809.h"
 #include "machine/6522via.h"
 #include "vidhrdw/generic.h"
@@ -13,6 +14,12 @@ INTERRUPT_GEN( beezer_interrupt )
 		cpunum_set_input_line(0, M6809_FIRQ_LINE, ASSERT_LINE);
 	else
 		cpunum_set_input_line(0, M6809_FIRQ_LINE, CLEAR_LINE);
+}
+
+VIDEO_START( beezer )
+{
+	state_save_register_int("beezer", 0, "scanline", &scanline);
+	return video_start_generic();
 }
 
 VIDEO_UPDATE( beezer )

@@ -33,6 +33,7 @@ extern VIDEO_UPDATE( bsktball );
 
 extern WRITE8_HANDLER( bsktball_nmion_w );
 extern INTERRUPT_GEN( bsktball_interrupt );
+extern void bsktball_register_state(void);
 extern WRITE8_HANDLER( bsktball_ld1_w );
 extern WRITE8_HANDLER( bsktball_ld2_w );
 extern READ8_HANDLER( bsktball_in0_r );
@@ -428,4 +429,10 @@ ROM_END
  *
  *************************************/
 
-GAME( 1979, bsktball, 0, bsktball, bsktball, 0, ROT0, "Atari", "Basketball" )
+static DRIVER_INIT( bsktball )
+{
+	bsktball_register_state();
+}
+
+
+GAME( 1979, bsktball, 0, bsktball, bsktball, bsktball, ROT0, "Atari", "Basketball" )

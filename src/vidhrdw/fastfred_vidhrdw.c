@@ -136,9 +136,8 @@ static void fastfred_video_postload(void)
 
 	tilemap_mark_all_tiles_dirty(ALL_TILEMAPS);
 	tilemap_set_flip(bg_tilemap, (flip_screen_x ? TILEMAP_FLIPX : 0) | (flip_screen_y ? TILEMAP_FLIPY : 0));
-	if (!fastfred_hardware_type_is_imago)
-		for (i = 0; i < 32; i++)
-			tilemap_set_scrolly(bg_tilemap, i, fastfred_attributesram[i * 2]);
+	for (i = 0; i < 32; i++)
+		tilemap_set_scrolly(bg_tilemap, i, fastfred_attributesram[i * 2]);
 }
 
 static void fastfred_video_register_state(void)

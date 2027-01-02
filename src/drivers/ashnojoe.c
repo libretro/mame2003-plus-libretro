@@ -65,6 +65,7 @@ Coin B is not used
 *************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 
 extern data16_t *ashnojoetileram16, *ashnojoetileram16_2, *ashnojoetileram16_3, *ashnojoetileram16_4, *ashnojoetileram16_5, *ashnojoetileram16_6, *ashnojoetileram16_7;
 extern data16_t *ashnojoe_tilemap_reg;
@@ -337,6 +338,10 @@ static DRIVER_INIT( ashnojoe )
 {
 	memory_configure_bank(4, 0, 16, memory_region(REGION_SOUND1), 0x8000);
 	memory_set_bank(4, 0);
+
+	state_save_register_UINT8("ashnojoe", 0, "adpcm_byte", &adpcm_byte, 1);
+	state_save_register_int("ashnojoe", 0, "soundlatch_status", &soundlatch_status);
+	state_save_register_int("ashnojoe", 0, "msm5205_vclk_toggle", &msm5205_vclk_toggle);
 }
 
 static MACHINE_DRIVER_START( ashnojoe )

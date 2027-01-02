@@ -5,6 +5,7 @@
 #include <stdio.h>
 
 #include "driver.h"
+#include "state.h"
 #include "hiscore.h"
 #include "log.h"
 #include "../precompile/hiscore_dat.h"
@@ -320,6 +321,9 @@ void hs_init (void)
 {
 	struct mem_range *mem_range = state.mem_range;
 	state.hiscores_have_been_loaded = 0;
+
+	state_save_register_int("hiscore", 0, "loaded", &state.hiscores_have_been_loaded);
+	state_save_register_int("hiscore", 0, "sync_delay", &state.hs_sync_delay);
 
 	while (mem_range)
 	{

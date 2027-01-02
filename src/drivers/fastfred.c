@@ -6,6 +6,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "fastfred.h"
 
 
@@ -1041,9 +1042,20 @@ static DRIVER_INIT( boggy84 )
 	fastfred_hardware_type = 2;
 }
 
+static void imago_postload(void)
+{
+	int i;
+	for (i = 0; i < 0x800; i += 32)
+		decodechar(Machine->gfx[1], i/32, imago_sprites, Machine->drv->gfxdecodeinfo[1].gfxlayout);
+}
+
 static DRIVER_INIT( imago )
 {
 	fastfred_hardware_type = 3;
+	state_save_register_UINT8("imago", 0, "sprites", imago_sprites, 0x800*3);
+	state_save_register_UINT16("imago", 0, "sprites_address", &imago_sprites_address, 1);
+	state_save_register_UINT8("imago", 0, "sprites_bank", &imago_sprites_bank, 1);
+	state_save_register_func_postload(imago_postload);
 }
 
 GAME( 1982, flyboy,   0,      fastfred, flyboy,   flyboy,   ROT90, "Kaneko", "Fly-Boy" )

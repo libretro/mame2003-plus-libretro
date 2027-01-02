@@ -34,6 +34,7 @@ Notes:
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "machine/6821pia.h"
 #include "machine/8255ppi.h"
@@ -115,51 +116,52 @@ static WRITE8_HANDLER( zaccaria_port0a_w )
 	port0a = data;
 }
 
+static int port0b_last;
+
 static WRITE8_HANDLER( zaccaria_port0b_w )
 {
-	static int last;
 
 
 	/* bit 1 goes to 8910 #0 BDIR pin  */
-	if ((last & 0x02) == 0x02 && (data & 0x02) == 0x00)
+	if ((port0b_last & 0x02) == 0x02 && (data & 0x02) == 0x00)
 	{
 		/* bit 0 goes to the 8910 #0 BC1 pin */
-		if (last & 0x01)
+		if (port0b_last & 0x01)
 			AY8910_control_port_0_w(0,port0a);
 		else
 			AY8910_write_port_0_w(0,port0a);
 	}
-	else if ((last & 0x02) == 0x00 && (data & 0x02) == 0x02)
+	else if ((port0b_last & 0x02) == 0x00 && (data & 0x02) == 0x02)
 	{
 		/* bit 0 goes to the 8910 #0 BC1 pin */
-		if (last & 0x01)
+		if (port0b_last & 0x01)
 			active_8910 = 0;
 	}
 	/* bit 3 goes to 8910 #1 BDIR pin  */
-	if ((last & 0x08) == 0x08 && (data & 0x08) == 0x00)
+	if ((port0b_last & 0x08) == 0x08 && (data & 0x08) == 0x00)
 	{
 		/* bit 2 goes to the 8910 #1 BC1 pin */
-		if (last & 0x04)
+		if (port0b_last & 0x04)
 			AY8910_control_port_1_w(0,port0a);
 		else
 			AY8910_write_port_1_w(0,port0a);
 	}
-	else if ((last & 0x08) == 0x00 && (data & 0x08) == 0x08)
+	else if ((port0b_last & 0x08) == 0x00 && (data & 0x08) == 0x08)
 	{
 		/* bit 2 goes to the 8910 #1 BC1 pin */
-		if (last & 0x04)
+		if (port0b_last & 0x04)
 			active_8910 = 1;
 	}
 
-	last = data;
+	port0b_last = data;
 }
+
+static int cb1_toggle;
 
 static INTERRUPT_GEN( zaccaria_cb1_toggle )
 {
-	static int toggle;
-
-	pia_0_cb1_w(0,toggle & 1);
-	toggle ^= 1;
+	pia_0_cb1_w(0,cb1_toggle & 1);
+	cb1_toggle ^= 1;
 }
 
 
@@ -835,7 +837,20 @@ ROM_END
 
 
 
-GAMEX( 1983, monymony, 0,        zaccaria, monymony, 0, ROT90, "Zaccaria", "Money Money", GAME_IMPERFECT_SOUND )
-GAMEX( 1984, jackrabt, 0,        zaccaria, jackrabt, 0, ROT90, "Zaccaria", "Jack Rabbit (set 1)", GAME_IMPERFECT_SOUND )
-GAMEX( 1984, jackrab2, jackrabt, zaccaria, jackrabt, 0, ROT90, "Zaccaria", "Jack Rabbit (set 2)", GAME_IMPERFECT_SOUND )
-GAMEX( 1984, jackrabs, jackrabt, zaccaria, jackrabt, 0, ROT90, "Zaccaria", "Jack Rabbit (special)", GAME_IMPERFECT_SOUND )
+static DRIVER_INIT( zaccaria )
+{
+	state_save_register_int("zaccaria", 0, "dsw", &dsw);
+	state_save_register_int("zaccaria", 0, "active_8910", &active_8910);
+	state_save_register_int("zaccaria", 0, "port0a", &port0a);
+	state_save_register_int("zaccaria", 0, "acs", &acs);
+	state_save_register_int("zaccaria", 0, "port0b_last", &port0b_last);
+	state_save_register_int("zaccaria", 0, "cb1_toggle", &cb1_toggle);
+	state_save_register_int("zaccaria", 0, "port1a", &port1a);
+	state_save_register_int("zaccaria", 0, "port1b", &port1b);
+}
+
+
+GAMEX( 1983, monymony, 0,        zaccaria, monymony, zaccaria, ROT90, "Zaccaria", "Money Money", GAME_IMPERFECT_SOUND )
+GAMEX( 1984, jackrabt, 0,        zaccaria, jackrabt, zaccaria, ROT90, "Zaccaria", "Jack Rabbit (set 1)", GAME_IMPERFECT_SOUND )
+GAMEX( 1984, jackrab2, jackrabt, zaccaria, jackrabt, zaccaria, ROT90, "Zaccaria", "Jack Rabbit (set 2)", GAME_IMPERFECT_SOUND )
+GAMEX( 1984, jackrabs, jackrabt, zaccaria, jackrabt, zaccaria, ROT90, "Zaccaria", "Jack Rabbit (special)", GAME_IMPERFECT_SOUND )

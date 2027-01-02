@@ -123,6 +123,11 @@ VIDEO_START( equites )
 
 	video_init_common();
 
+	state_save_register_int("equites", 0, "scrollx", &scrollx);
+	state_save_register_int("equites", 0, "scrolly", &scrolly);
+	state_save_register_INT32("equites", 0, "bgcolor", (INT32 *)bgcolor, 4);
+	state_save_register_int("equites", 0, "equites_flip", &equites_flip);
+
 	return (0);
 }
 

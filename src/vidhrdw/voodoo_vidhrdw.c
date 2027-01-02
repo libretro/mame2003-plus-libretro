@@ -8,6 +8,7 @@
 
 #include "driver.h"
 #include "voodoo.h"
+#include "state.h"
 #include "cpu/mips/mips3.h"
 #include <math.h>
 
@@ -761,6 +762,185 @@ static void vblank_callback(int scanline)
  *
  *************************************/
 
+static UINT8 save_frontbuf;
+static UINT8 save_cliprect;
+static UINT8 save_dither;
+static UINT8 save_draw_buffer;
+static UINT8 save_lfb_write_buffer;
+static UINT8 save_lfb_read_buffer;
+static UINT8 save_lod_offset[3];
+static UINT8 save_lod_width_shift[3];
+
+static UINT8 buffer_index(UINT16 **buffer)
+{
+	int i;
+
+	for (i = 0; i < 4; i++)
+		if (buffer_access[i] == buffer)
+			return i;
+	return 0;
+}
+
+static void voodoo_presave(void)
+{
+	int i;
+
+	save_frontbuf = (frontbuf == framebuf[1]);
+	save_cliprect = (fbz_cliprect == &fbz_clip);
+	save_dither = (fbz_dither_matrix == dither_matrix_2x2);
+	save_draw_buffer = buffer_index(fbz_draw_buffer);
+	save_lfb_write_buffer = buffer_index(lfb_write_buffer);
+	save_lfb_read_buffer = buffer_index(lfb_read_buffer);
+	for (i = 0; i < 3; i++)
+	{
+		save_lod_offset[i] = trex_lod_offset[i] ? (trex_lod_offset[i] - &lod_offset_table[0][0]) / 16 : 0xff;
+		save_lod_width_shift[i] = trex_lod_width_shift[i] ? (trex_lod_width_shift[i] - &lod_width_shift[0][0]) / 16 : 0xff;
+	}
+}
+
+static void voodoo_postload(void)
+{
+	int i;
+
+	frontbuf = framebuf[save_frontbuf];
+	backbuf = framebuf[save_frontbuf ^ 1];
+	fbz_cliprect = save_cliprect ? &fbz_clip : &fbz_noclip;
+	fbz_dither_matrix = save_dither ? dither_matrix_2x2 : dither_matrix_4x4;
+	fbz_draw_buffer = buffer_access[save_draw_buffer & 3];
+	lfb_write_buffer = buffer_access[save_lfb_write_buffer & 3];
+	lfb_read_buffer = buffer_access[save_lfb_read_buffer & 3];
+	for (i = 0; i < 3; i++)
+	{
+		trex_lod_offset[i] = (save_lod_offset[i] == 0xff) ? NULL : &lod_offset_table[save_lod_offset[i] & 3][0];
+		trex_lod_width_shift[i] = (save_lod_width_shift[i] == 0xff) ? NULL : &lod_width_shift[save_lod_width_shift[i] & 7][0];
+	}
+	memset(texel_lookup_dirty, 1, sizeof(texel_lookup_dirty));
+	set_visible_area(0, video_width - 1, 0, video_height - 1);
+}
+
+static void voodoo_register_state(void)
+{
+	int i;
+
+	state_save_register_UINT32("voodoo", 0, "regs", voodoo_regs, 0x400);
+	state_save_register_UINT16("voodoo", 0, "framebuf0", framebuf[0], FRAMEBUF_WIDTH * FRAMEBUF_HEIGHT);
+	state_save_register_UINT16("voodoo", 0, "framebuf1", framebuf[1], FRAMEBUF_WIDTH * FRAMEBUF_HEIGHT);
+	state_save_register_UINT16("voodoo", 0, "depthbuf", depthbuf, FRAMEBUF_WIDTH * FRAMEBUF_HEIGHT);
+	for (i = 0; i < tmus; i++)
+		state_save_register_UINT8("voodoo", i, "textureram", textureram[i], texram_mask + 1 + 65536);
+	if (voodoo2)
+		state_save_register_UINT32("voodoo", 0, "cmdfifo", cmdfifo, CMDFIFO_SIZE / 4);
+	state_save_register_UINT32("voodoo", 0, "cmdfifo_expected", &cmdfifo_expected, 1);
+
+	state_save_register_UINT8("voodoo", 0, "dac_regs", dac_regs, 8);
+	state_save_register_UINT8("voodoo", 0, "dac_read", &dac_read, 1);
+	state_save_register_UINT32("voodoo", 0, "init_enable", &init_enable, 1);
+	state_save_register_UINT8("voodoo", 0, "texel_lookup_dirty", &texel_lookup_dirty[0][0], MAX_TMUS * 16);
+	state_save_register_INT32("voodoo", 0, "ncc_y", &ncc_y[0][0][0], MAX_TMUS * 2 * 16);
+	state_save_register_INT32("voodoo", 0, "ncc_ir", &ncc_ir[0][0][0], MAX_TMUS * 2 * 4);
+	state_save_register_INT32("voodoo", 0, "ncc_ig", &ncc_ig[0][0][0], MAX_TMUS * 2 * 4);
+	state_save_register_INT32("voodoo", 0, "ncc_ib", &ncc_ib[0][0][0], MAX_TMUS * 2 * 4);
+	state_save_register_INT32("voodoo", 0, "ncc_qr", &ncc_qr[0][0][0], MAX_TMUS * 2 * 4);
+	state_save_register_INT32("voodoo", 0, "ncc_qg", &ncc_qg[0][0][0], MAX_TMUS * 2 * 4);
+	state_save_register_INT32("voodoo", 0, "ncc_qb", &ncc_qb[0][0][0], MAX_TMUS * 2 * 4);
+	state_save_register_UINT8("voodoo", 0, "fog_blend", fog_blend, 64);
+	state_save_register_UINT8("voodoo", 0, "fog_delta", fog_delta, 64);
+
+	state_save_register_int("voodoo", 0, "vblank_count", &vblank_count);
+	state_save_register_int("voodoo", 0, "swaps_pending", &swaps_pending);
+	state_save_register_int("voodoo", 0, "vblanks_before_swap", &vblanks_before_swap);
+	state_save_register_int("voodoo", 0, "blocked_on_swap", &blocked_on_swap);
+	state_save_register_int("voodoo", 0, "pending_fastfill", &pending_fastfill);
+	state_save_register_UINT32("voodoo", 0, "pending_fastfill_zaColor", &pending_fastfill_zaColor, 1);
+	state_save_register_UINT32("voodoo", 0, "pending_fastfill_color1", &pending_fastfill_color1, 1);
+
+	state_save_register_INT32("voodoo", 0, "fbz_noclip", (INT32 *)&fbz_noclip, 4);
+	state_save_register_INT32("voodoo", 0, "fbz_clip", (INT32 *)&fbz_clip, 4);
+	state_save_register_UINT8("voodoo", 0, "fbz_chroma_key", &fbz_chroma_key, 1);
+	state_save_register_UINT8("voodoo", 0, "fbz_stipple_mask", &fbz_stipple_mask, 1);
+	state_save_register_UINT8("voodoo", 0, "fbz_wbuffer_select", &fbz_wbuffer_select, 1);
+	state_save_register_UINT8("voodoo", 0, "fbz_depth_buffering", &fbz_depth_buffering, 1);
+	state_save_register_UINT8("voodoo", 0, "fbz_depth_buffer_func", &fbz_depth_buffer_func, 1);
+	state_save_register_UINT8("voodoo", 0, "fbz_dithering", &fbz_dithering, 1);
+	state_save_register_UINT8("voodoo", 0, "fbz_rgb_write", &fbz_rgb_write, 1);
+	state_save_register_UINT8("voodoo", 0, "fbz_depth_write", &fbz_depth_write, 1);
+	state_save_register_UINT8("voodoo", 0, "fbz_invert_y", &fbz_invert_y, 1);
+	state_save_register_UINT8("voodoo", 0, "lfb_write_format", &lfb_write_format, 1);
+	state_save_register_UINT8("voodoo", 0, "lfb_flipy", &lfb_flipy, 1);
+	state_save_register_int("voodoo", 0, "video_width", &video_width);
+	state_save_register_int("voodoo", 0, "video_height", &video_height);
+	state_save_register_UINT8("voodoo", 0, "triple_buffer", &triple_buffer, 1);
+	state_save_register_UINT16("voodoo", 0, "inverted_yorigin", &inverted_yorigin, 1);
+
+	state_save_register_UINT8("voodoo", 0, "trex_perspective", trex_perspective, 3);
+	state_save_register_UINT8("voodoo", 0, "trex_minification", trex_minification, 3);
+	state_save_register_UINT8("voodoo", 0, "trex_magnification", trex_magnification, 3);
+	state_save_register_UINT8("voodoo", 0, "trex_clamps", trex_clamps, 3);
+	state_save_register_UINT8("voodoo", 0, "trex_clampt", trex_clampt, 3);
+	state_save_register_UINT8("voodoo", 0, "trex_format", trex_format, 3);
+	state_save_register_UINT8("voodoo", 0, "trex_lodmin", trex_lodmin, 3);
+	state_save_register_UINT8("voodoo", 0, "trex_lodmax", trex_lodmax, 3);
+	state_save_register_INT8("voodoo", 0, "trex_lodbias", trex_lodbias, 3);
+	state_save_register_UINT32("voodoo", 0, "trex_width", trex_width, 3);
+	state_save_register_UINT32("voodoo", 0, "trex_height", trex_height, 3);
+
+	state_save_register_float("voodoo", 0, "tri_va", &tri_va.x, 2);
+	state_save_register_float("voodoo", 0, "tri_vb", &tri_vb.x, 2);
+	state_save_register_float("voodoo", 0, "tri_vc", &tri_vc.x, 2);
+	state_save_register_INT32("voodoo", 0, "tri_r", &tri_startr, 1);
+	state_save_register_INT32("voodoo", 0, "tri_drdx", &tri_drdx, 1);
+	state_save_register_INT32("voodoo", 0, "tri_drdy", &tri_drdy, 1);
+	state_save_register_INT32("voodoo", 0, "tri_g", &tri_startg, 1);
+	state_save_register_INT32("voodoo", 0, "tri_dgdx", &tri_dgdx, 1);
+	state_save_register_INT32("voodoo", 0, "tri_dgdy", &tri_dgdy, 1);
+	state_save_register_INT32("voodoo", 0, "tri_b", &tri_startb, 1);
+	state_save_register_INT32("voodoo", 0, "tri_dbdx", &tri_dbdx, 1);
+	state_save_register_INT32("voodoo", 0, "tri_dbdy", &tri_dbdy, 1);
+	state_save_register_INT32("voodoo", 0, "tri_a", &tri_starta, 1);
+	state_save_register_INT32("voodoo", 0, "tri_dadx", &tri_dadx, 1);
+	state_save_register_INT32("voodoo", 0, "tri_dady", &tri_dady, 1);
+	state_save_register_INT32("voodoo", 0, "tri_z", &tri_startz, 1);
+	state_save_register_INT32("voodoo", 0, "tri_dzdx", &tri_dzdx, 1);
+	state_save_register_INT32("voodoo", 0, "tri_dzdy", &tri_dzdy, 1);
+	state_save_register_float("voodoo", 0, "tri_w", &tri_startw, 1);
+	state_save_register_float("voodoo", 0, "tri_dwdx", &tri_dwdx, 1);
+	state_save_register_float("voodoo", 0, "tri_dwdy", &tri_dwdy, 1);
+	state_save_register_float("voodoo", 0, "tri_s0", &tri_starts0, 1);
+	state_save_register_float("voodoo", 0, "tri_ds0dx", &tri_ds0dx, 1);
+	state_save_register_float("voodoo", 0, "tri_ds0dy", &tri_ds0dy, 1);
+	state_save_register_float("voodoo", 0, "tri_t0", &tri_startt0, 1);
+	state_save_register_float("voodoo", 0, "tri_dt0dx", &tri_dt0dx, 1);
+	state_save_register_float("voodoo", 0, "tri_dt0dy", &tri_dt0dy, 1);
+	state_save_register_float("voodoo", 0, "tri_w0", &tri_startw0, 1);
+	state_save_register_float("voodoo", 0, "tri_dw0dx", &tri_dw0dx, 1);
+	state_save_register_float("voodoo", 0, "tri_dw0dy", &tri_dw0dy, 1);
+	state_save_register_float("voodoo", 0, "tri_s1", &tri_starts1, 1);
+	state_save_register_float("voodoo", 0, "tri_ds1dx", &tri_ds1dx, 1);
+	state_save_register_float("voodoo", 0, "tri_ds1dy", &tri_ds1dy, 1);
+	state_save_register_float("voodoo", 0, "tri_t1", &tri_startt1, 1);
+	state_save_register_float("voodoo", 0, "tri_dt1dx", &tri_dt1dx, 1);
+	state_save_register_float("voodoo", 0, "tri_dt1dy", &tri_dt1dy, 1);
+	state_save_register_float("voodoo", 0, "tri_w1", &tri_startw1, 1);
+	state_save_register_float("voodoo", 0, "tri_dw1dx", &tri_dw1dx, 1);
+	state_save_register_float("voodoo", 0, "tri_dw1dy", &tri_dw1dy, 1);
+	state_save_register_int("voodoo", 0, "setup_count", &setup_count);
+	state_save_register_float("voodoo", 0, "setup_verts", &setup_verts[0].x, 3 * sizeof(struct setup_vert) / sizeof(float));
+	state_save_register_float("voodoo", 0, "setup_pending", &setup_pending.x, sizeof(struct setup_vert) / sizeof(float));
+	state_save_register_UINT32("voodoo", 0, "status_lastpc", &status_lastpc, 1);
+	state_save_register_int("voodoo", 0, "status_lastpc_count", &status_lastpc_count);
+
+	state_save_register_UINT8("voodoo", 0, "save_frontbuf", &save_frontbuf, 1);
+	state_save_register_UINT8("voodoo", 0, "save_cliprect", &save_cliprect, 1);
+	state_save_register_UINT8("voodoo", 0, "save_dither", &save_dither, 1);
+	state_save_register_UINT8("voodoo", 0, "save_draw_buffer", &save_draw_buffer, 1);
+	state_save_register_UINT8("voodoo", 0, "save_lfb_write_buffer", &save_lfb_write_buffer, 1);
+	state_save_register_UINT8("voodoo", 0, "save_lfb_read_buffer", &save_lfb_read_buffer, 1);
+	state_save_register_UINT8("voodoo", 0, "save_lod_offset", save_lod_offset, 3);
+	state_save_register_UINT8("voodoo", 0, "save_lod_width_shift", save_lod_width_shift, 3);
+	state_save_register_func_presave(voodoo_presave);
+	state_save_register_func_postload(voodoo_postload);
+}
+
 int voodoo_start_common(void)
 {
 	int i, j;
@@ -841,6 +1021,7 @@ int voodoo_start_common(void)
 	vblank_client = NULL;
 	
 	voodoo_reset();
+	voodoo_register_state();
 	return 0;
 }
 

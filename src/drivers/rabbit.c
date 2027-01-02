@@ -43,6 +43,7 @@ Custom:	Imagetek 15000 (2ch video & 2ch sound)
 */
 
 #include "driver.h"
+#include "state.h"
 #include "machine/random.h"
 #include "machine/eeprom.h"
 
@@ -307,6 +308,13 @@ static void rabbit_drawsprite_bitmap( struct mame_bitmap *bitmap, const struct r
 
 
 }
+static void rabbit_video_postload(void)
+{
+	int i;
+	for (i = 0; i < 4; i++)
+		tilemap_mark_all_tiles_dirty(rabbit_tilemap[i]);
+}
+
 VIDEO_START(rabbit)
 {
 	/* the tilemaps are bigger than the regions the cpu can see, need to allocate the ram here */
@@ -334,6 +342,11 @@ VIDEO_START(rabbit)
 	rabbit_sprite_clip.min_y = 0;
 	rabbit_sprite_clip.max_y = 0x1000-1;
 
+	state_save_register_UINT32("rabbit", 0, "tilemap_ram0", rabbit_tilemap_ram[0], 0x1000);
+	state_save_register_UINT32("rabbit", 0, "tilemap_ram1", rabbit_tilemap_ram[1], 0x1000);
+	state_save_register_UINT32("rabbit", 0, "tilemap_ram2", rabbit_tilemap_ram[2], 0x1000);
+	state_save_register_UINT32("rabbit", 0, "tilemap_ram3", rabbit_tilemap_ram[3], 0x1000);
+	state_save_register_func_postload(rabbit_video_postload);
 	return 0;
 }
 

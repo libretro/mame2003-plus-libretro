@@ -63,6 +63,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "cpu/m68000/m68000.h"
 #include "vidhrdw/generic.h"
 #include "vidhrdw/taitoic.h"
@@ -548,6 +549,10 @@ DRIVER_INIT( groundfx )
 		gfx[offset] = (d3<<2) | (d4<<6);
 		offset++;
 	}
+	state_save_register_UINT16("groundfx", 0, "coin_word", &coin_word, 1);
+	state_save_register_UINT16("groundfx", 0, "frame_counter", &frame_counter, 1);
+	state_save_register_UINT16("groundfx", 0, "port_sel", &port_sel, 1);
+	state_save_register_UINT16("groundfx", 0, "rotate_ctrl", groundfx_rotate_ctrl, 8);
 }
 
 

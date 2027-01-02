@@ -1,4 +1,5 @@
 #include "driver.h"
+#include "state.h"
 
 data16_t *polepos_view16_memory;
 data16_t *polepos_road16_memory;
@@ -194,6 +195,11 @@ static void tx_get_tile_info(int tile_index)
 
 ***************************************************************************/
 
+static void polepos_video_postload(void)
+{
+	tilemap_mark_all_tiles_dirty(tx_tilemap);
+}
+
 VIDEO_START( polepos )
 {
 	bg_tilemap = tilemap_create(bg_get_tile_info,tilemap_scan_cols,TILEMAP_OPAQUE,8,8,64,16);
@@ -203,6 +209,10 @@ VIDEO_START( polepos )
 		return 1;
 
 	tilemap_set_transparent_pen(tx_tilemap, 0x2f);
+
+	state_save_register_UINT16("polepos", 0, "road16_vscroll", &road16_vscroll, 1);
+	state_save_register_int("polepos", 0, "chacl", &polepos_chacl);
+	state_save_register_func_postload(polepos_video_postload);
 
 	return 0;
 }

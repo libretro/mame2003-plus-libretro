@@ -5,6 +5,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 
 UINT8* sprint2_video_ram;
 
@@ -32,6 +33,8 @@ VIDEO_START( sprint2 )
 	}
 
 	tilemap = tilemap_create(get_tile_info, tilemap_scan_rows, TILEMAP_OPAQUE, 16, 8, 32, 32);
+
+	state_save_register_INT32("sprint2", 0, "collision", (INT32 *)collision, 2);
 
 	if (tilemap == NULL)
 	{

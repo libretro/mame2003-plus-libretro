@@ -54,6 +54,7 @@ Stephh's notes (based on the games M68000 code and some tests) :
 #include "driver.h"
 #include "state.h"
 #include "vidhrdw/generic.h"
+#include "decoprot.h"
 
 #define SSHANGHA_HACK	0
 
@@ -92,10 +93,16 @@ static WRITE16_HANDLER( sshangha_protection16_w )
 	}
 }
 
-static WRITE16_HANDLER( sshangha_sound_w )
+static data16_t *sshangha_sound_shared_ram;
+
+static READ8_HANDLER( sshangha_sound_shared_r )
 {
-	soundlatch_w(0,data&0xff);
-	cpunum_set_input_line(1, INPUT_LINE_NMI, PULSE_LINE);
+	return sshangha_sound_shared_ram[offset] & 0xff;
+}
+
+static WRITE8_HANDLER( sshangha_sound_shared_w )
+{
+	sshangha_sound_shared_ram[offset] = data;
 }
 
 /* Protection/IO chip 146 */
@@ -131,6 +138,46 @@ static READ16_HANDLER( sshanghb_protection16_r )
 	return sshangha_prot_data[offset];
 }
 
+static UINT16 sshangha_146_port_a(void)
+{
+	return readinputport(0) | (readinputport(1) << 8);
+}
+
+static UINT16 sshangha_146_port_b(void)
+{
+	return readinputport(2);
+}
+
+static UINT16 sshangha_146_port_c(void)
+{
+	return readinputport(3) | (readinputport(4) << 8);
+}
+
+static int sshangha_146_address(offs_t address)
+{
+	return (((address >> 14) & 0xf) << 11) | (address & 0x7ff);
+}
+
+static READ16_HANDLER( sshangha_146_config_r )
+{
+	return deco146_read_data(sshangha_146_address(0xfe0000 + (offset << 1)));
+}
+
+static WRITE16_HANDLER( sshangha_146_config_w )
+{
+	deco146_write_data(sshangha_146_address(0xfe0000 + (offset << 1)), data, mem_mask);
+}
+
+static READ16_HANDLER( sshangha_146_r )
+{
+	return deco146_read_data(sshangha_146_address(0xff4000 + (offset << 1)));
+}
+
+static WRITE16_HANDLER( sshangha_146_w )
+{
+	deco146_write_data(sshangha_146_address(0xff4000 + (offset << 1)), data, mem_mask);
+}
+
 /* Probably returns 0xffff when sprite DMA is complete, the game waits on it */
 static READ16_HANDLER( deco_71_r )
 {
@@ -148,6 +195,7 @@ static MACHINE_INIT( sshangha )
          (check the game code from 0x0006b8 to 0x0006f0).
 	   I can't tell however if this is accurate or not. */
 	sshangha_control_0_w(0, 0x10, 0xff00);
+	deco146_reset();
 }
 
 /******************************************************************************/
@@ -155,10 +203,34 @@ static MACHINE_INIT( sshangha )
 static ADDRESS_MAP_START( sshangha_map, ADDRESS_SPACE_PROGRAM, 16 )
 	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
 
+	AM_RANGE(0x100000, 0x10000f) AM_RAM AM_BASE(&sshangha_sound_shared_ram)
+
+	AM_RANGE(0x200000, 0x207fff) AM_READ(MRA16_RAM)
+	AM_RANGE(0x200000, 0x201fff) AM_WRITE(sshangha_pf1_data_w) AM_BASE(&sshangha_pf1_data)
+	AM_RANGE(0x202000, 0x203fff) AM_WRITE(sshangha_pf2_data_w) AM_BASE(&sshangha_pf2_data)
+	AM_RANGE(0x204000, 0x2047ff) AM_WRITE(MWA16_RAM) AM_BASE(&sshangha_pf1_rowscroll)
+	AM_RANGE(0x206000, 0x2067ff) AM_WRITE(MWA16_RAM) AM_BASE(&sshangha_pf2_rowscroll)
+	AM_RANGE(0x300000, 0x30000f) AM_WRITE(sshangha_control_0_w)
+	AM_RANGE(0x320000, 0x320001) AM_WRITE(sshangha_video_w)
+	AM_RANGE(0x320002, 0x320005) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0x340000, 0x340fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16)
+	AM_RANGE(0x350000, 0x350001) AM_READ(deco_71_r)
+	AM_RANGE(0x350000, 0x350007) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0x360000, 0x360fff) AM_READWRITE(MRA16_RAM, MWA16_RAM) AM_BASE(&spriteram16_2)
+	AM_RANGE(0x370000, 0x370001) AM_READ(deco_71_r)
+	AM_RANGE(0x370000, 0x370007) AM_WRITE(MWA16_NOP)
+	AM_RANGE(0x380000, 0x383fff) AM_READWRITE(MRA16_RAM, sshangha_palette_24bit_w) AM_BASE(&paletteram16)
+	AM_RANGE(0x3c0000, 0x3c0fff) AM_WRITE(MWA16_RAM)	/* Sprite ram buffer on bootleg only?? */
+	AM_RANGE(0xfe0000, 0xfe3fff) AM_READWRITE(sshangha_146_config_r, sshangha_146_config_w)
+	AM_RANGE(0xfec000, 0xff3fff) AM_READWRITE(MRA16_RAM, MWA16_RAM)
+	AM_RANGE(0xff4000, 0xff7fff) AM_READWRITE(sshangha_146_r, sshangha_146_w)
+ADDRESS_MAP_END
+
+static ADDRESS_MAP_START( sshanghb_map, ADDRESS_SPACE_PROGRAM, 16 )
+	AM_RANGE(0x000000, 0x03ffff) AM_READWRITE(MRA16_ROM, MWA16_ROM)
+
 	AM_RANGE(0x084000, 0x0847ff) AM_READ(sshanghb_protection16_r)
-	AM_RANGE(0x10000c, 0x10000d) AM_WRITE(sshangha_sound_w)
-	AM_RANGE(0x101000, 0x101001) AM_READ(deco_71_r)/*bootleg hack*/
-	AM_RANGE(0x10100c, 0x10100d) AM_WRITE(sshangha_sound_w)	/* the bootleg writes here */
+	AM_RANGE(0x101000, 0x10100f) AM_RAM AM_BASE(&sshangha_sound_shared_ram)	/* the bootleg writes here */
 
 	AM_RANGE(0x200000, 0x207fff) AM_READ(MRA16_RAM)
 	AM_RANGE(0x200000, 0x201fff) AM_WRITE(sshangha_pf1_data_w) AM_BASE(&sshangha_pf1_data)
@@ -185,9 +257,10 @@ ADDRESS_MAP_END
 static ADDRESS_MAP_START( sound_map, ADDRESS_SPACE_PROGRAM, 8 )
 	AM_RANGE(0x0000, 0x7fff) AM_READWRITE(MRA8_ROM, MWA8_ROM)
 	AM_RANGE(0xc000, 0xc000) AM_READWRITE(YM2203_status_port_0_r, YM2203_control_port_0_w)
-	AM_RANGE(0xc001, 0xc001) AM_WRITE(YM2203_write_port_0_w)
-	AM_RANGE(0xf800, 0xffff) AM_RAM
-/*	{ 0xf800, 0xf800, soundlatch_r },*/
+	AM_RANGE(0xc001, 0xc001) AM_READWRITE(YM2203_read_port_0_r, YM2203_write_port_0_w)
+	AM_RANGE(0xc200, 0xc201) AM_READWRITE(OKIM6295_status_0_r, OKIM6295_data_0_w)
+	AM_RANGE(0xf800, 0xf807) AM_READWRITE(sshangha_sound_shared_r, sshangha_sound_shared_w)
+	AM_RANGE(0xf808, 0xffff) AM_RAM
 ADDRESS_MAP_END
 
 /******************************************************************************/
@@ -329,9 +402,9 @@ static struct GfxDecodeInfo gfxdecodeinfo[] =
 static struct OKIM6295interface okim6295_interface =
 {
 	1,          /* 1 chip */
-	{ 7757 },	/* Frequency */
+	{ 2000000/132 },	/* Frequency */
 	{ REGION_SOUND1 },      /* memory region */
-	{ 50 }
+	{ 28 }
 };
 
 static void irqhandler(int state)
@@ -343,7 +416,7 @@ static struct YM2203interface ym2203_interface =
 {
 	1,
 	16000000/4,
-	{ YM2203_VOL(60,60) },
+	{ YM2203_VOL(34,17) },
 	{ 0 },
 	{ 0 },
 	{ 0 },
@@ -354,7 +427,7 @@ static struct YM2203interface ym2203_interface =
 static MACHINE_DRIVER_START( sshangha )
 
 	/* basic machine hardware */
-	MDRV_CPU_ADD(M68000, 28000000/2)
+	MDRV_CPU_ADD_TAG("main", M68000, 28000000/2)
 	MDRV_CPU_PROGRAM_MAP(sshangha_map, 0)
 	MDRV_CPU_VBLANK_INT(irq6_line_hold,1)
 
@@ -377,9 +450,14 @@ static MACHINE_DRIVER_START( sshangha )
 	MDRV_VIDEO_UPDATE(sshangha)
 
 	/* sound hardware */
-	MDRV_SOUND_ATTRIBUTES(SOUND_SUPPORTS_STEREO)
 	MDRV_SOUND_ADD(YM2203, ym2203_interface)
 	MDRV_SOUND_ADD(OKIM6295, okim6295_interface)
+MACHINE_DRIVER_END
+
+static MACHINE_DRIVER_START( sshanghb )
+	MDRV_IMPORT_FROM(sshangha)
+	MDRV_CPU_MODIFY("main")
+	MDRV_CPU_PROGRAM_MAP(sshanghb_map, 0)
 MACHINE_DRIVER_END
 
 /******************************************************************************/
@@ -425,7 +503,7 @@ ROM_START( sshanghb )
 ROM_END
 
 
-static DRIVER_INIT( sshangha )
+static DRIVER_INIT( sshanghb )
 {
 #if SSHANGHA_HACK
 	/* This is a hack to allow you to use the extra features
@@ -441,6 +519,12 @@ static DRIVER_INIT( sshangha )
 #endif
 }
 
+static DRIVER_INIT( sshangha )
+{
+	init_sshanghb();
+	deco146_init(sshangha_146_port_a, sshangha_146_port_b, sshangha_146_port_c);
+}
 
-GAMEX( 1992, sshangha, 0,        sshangha, sshangha, sshangha, ROT0, "Hot-B.",   "Super Shanghai Dragon's Eye (Japan)", GAME_UNEMULATED_PROTECTION | GAME_NO_SOUND )
-GAMEX( 1992, sshanghb, sshangha, sshangha, sshangha, sshangha, ROT0, "bootleg", "Super Shanghai Dragon's Eye (World, bootleg)", GAME_NO_SOUND )
+
+GAMEX( 1992, sshangha, 0,        sshangha, sshangha, sshangha, ROT0, "Hot-B.",   "Super Shanghai Dragon's Eye (Japan)", 0 )
+GAMEX( 1992, sshanghb, sshangha, sshanghb, sshangha, sshanghb, ROT0, "bootleg", "Super Shanghai Dragon's Eye (World, bootleg)", 0 )

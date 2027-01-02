@@ -1431,6 +1431,8 @@ static void ym2151_postload_refresh(void)
 		}
 
 #ifdef USE_MAME_TIMERS
+		if (timer_state_loaded())
+			continue;
 		if (YMPSG[i].timer_A_left >= 0)
 			timer_adjust(YMPSG[i].timer_A, YMPSG[i].timer_A_left, i, 0);
 		else

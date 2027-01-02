@@ -94,8 +94,10 @@ static WRITE8_HANDLER( bladestl_sh_irqtrigger_w )
 }
 
 static WRITE8_HANDLER( bladestl_port_B_w ){
+	int banks = memory_region_length(REGION_SOUND1) / 0x20000;
+
 	/* bit 1, 2 unknown */
-	upd7759_set_bank_base(0, ((data & 0x38) >> 3)*0x20000);
+	upd7759_set_bank_base(0, (((data & 0x38) >> 3) % banks)*0x20000);
 }
 
 static WRITE8_HANDLER( bladestl_speech_ctrl_w ){

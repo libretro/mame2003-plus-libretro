@@ -3178,7 +3178,7 @@ void memory_register_banks(void)
 	int blocknum, cpunum, spacenum, banknum, entries = 0;
 
 	for (banknum = STATIC_BANK1; banknum <= STATIC_BANKMAX; banknum++)
-		if (bankdata[banknum].used || bank_entry[banknum][0] || bank_curentry[banknum] < MAX_BANK_ENTRIES)
+		if ((bankdata[banknum].used && !bankdata[banknum].dynamic) || bank_entry[banknum][0] || bank_curentry[banknum] < MAX_BANK_ENTRIES)
 		{
 			state_save_register_int("bank", banknum, "entry", &bank_curentry[banknum]);
 			entries = 1;

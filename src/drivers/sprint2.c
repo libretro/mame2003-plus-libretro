@@ -18,6 +18,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 
 extern READ8_HANDLER( sprint2_collision1_r );
 extern READ8_HANDLER( sprint2_collision2_r );
@@ -39,23 +40,35 @@ static int gear[2];
 static int game;
 
 
+static UINT8 dial[2];
+
+static void sprint2_register_state(void)
+{
+	state_save_register_int("sprint2", 0, "attract", &attract);
+	state_save_register_INT32("sprint2", 0, "steering", (INT32 *)steering, 2);
+	state_save_register_INT32("sprint2", 0, "gear", (INT32 *)gear, 2);
+	state_save_register_UINT8("sprint2", 0, "dial", dial, 2);
+}
+
 static DRIVER_INIT( sprint1 )
 {
 	game = 1;
+	sprint2_register_state();
 }
 static DRIVER_INIT( sprint2 )
 {
 	game = 2;
+	sprint2_register_state();
 }
 static DRIVER_INIT( dominos )
 {
 	game = 3;
+	sprint2_register_state();
 }
 
 
 static INTERRUPT_GEN( sprint2 )
 {
-	static UINT8 dial[2];
 
 	/* handle steering wheels */
 

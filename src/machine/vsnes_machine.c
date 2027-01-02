@@ -1190,14 +1190,18 @@ static READ8_HANDLER ( set_bnglngby_irq_r )
 
 DRIVER_INIT( bnglngby )
 {
+	data8_t *extra_ram;
+
 	memory_install_read8_handler( 0, ADDRESS_SPACE_PROGRAM, 0x0231, 0x0231, 0, 0, set_bnglngby_irq_r );
 	memory_install_write8_handler( 0, ADDRESS_SPACE_PROGRAM, 0x0231, 0x0231, 0, 0, set_bnglngby_irq_w );
 
 	/* extra ram */
-	memory_install_read8_handler( 0, ADDRESS_SPACE_PROGRAM, 0x6000, 0x7fff, 0, 0, MRA8_RAM );
+	extra_ram = memory_install_read8_handler( 0, ADDRESS_SPACE_PROGRAM, 0x6000, 0x7fff, 0, 0, MRA8_RAM );
 	memory_install_write8_handler( 0, ADDRESS_SPACE_PROGRAM, 0x6000, 0x7fff, 0, 0, MWA8_RAM );
 
 	ret = 0;
+	state_save_register_int("bnglngby", 0, "ret", &ret);
+	state_save_register_UINT8("bnglngby", 0, "extra_ram", extra_ram, 0x2000);
 
 	/* common init */
 	init_vsnes();
