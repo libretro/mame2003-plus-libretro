@@ -2004,6 +2004,7 @@ The list of direct contributors to the MAME 2003-Plus github repository can be f
 * Space Chaser (CV version)
 * Special Forces
 * Special Forces II
+* Super Shanghai Dragon's Eye
 * Super Slam
 * Super Spacefortress Macross
 * Super World Stadium '95 (Japan)
@@ -2774,3 +2775,40 @@ Space Zap, Robby Roto and Wizard Of Wor also Professor Pacman is now playable [a
 * Super Puzzle Fighter 2 Turbo X (Neo Geo, `spf2ng`): the optional second sample ROM (V2) of the current release, with the drums and sampled instruments of the new music; sets with only V1 still load; `spf2enh` and `spf2ng` in catver.ini [vanni and claude]
 * Namco ND-1 (namcond1.c): the H8/3002 sound MCU and the C352 sound, the EEPROM, and YGV608 video improvements; Namco Classic Collection Vol.2 (`ncv2`, `ncv2j`) now works, with sound; the sets are named "Namco Classic Collection" (were "Namco Classics Collection") and `nc1cg0.10c` has the checksum of current MAME [arcadez, grant2258, claude]
 * `LSB_FIRST` is defined on little-endian builds (Makefile and Android), so the code taken from MAME that tests it takes the little-endian path; V60 opcode reads as in MAME [grant2258, claude]
+* Sega FD1094 sets (System 16 and System 18): a reset freed the decrypted copies of the program made during play while the CPU kept using them, so a reset, or a state loaded after one, crashed 30 of the 35 working sets; the copies are now dropped at reset [grant2258, claude]
+* Namco NA-1 (`namcona1.c`): after a reset the 68000 read its reset vectors through the last code bank and crashed; the vectors are now fetched from the MCU area [grant2258, claude]
+* Cosmo Gang the Puzzle (`namcona1.c`): the default EEPROM of current MAME (US and Japan) is written when there is no NVRAM file, so the game no longer locks up with a black screen after its self test on the first boot; an NVRAM file left by an earlier run must be deleted [MAMEDev, grant2258, claude]
+* Neo Geo: the BIOS vectors are selected at reset, as in MAME 0.106, so Fatal Fury 3 (`fatfury3`), whose cartridge has a corrupt vector, no longer crashes after a reset [MAMEDev, grant2258, claude]
+* Blades of Steel (`bladestl.c`): the uPD7759 sample bank wraps into the sound ROM as in current MAME; banks 6 and 7 read past its end and crashed the game [MAMEDev, grant2258, claude]
+* Cruis'n World (rev L1.3) (`crusnw13`): program ROM `cwld_l13.u10` is the good dump of current MAME (CRC d361d17d) in place of the bad dump, which crashed the game at boot; the set needs the new file [MAMEDev, grant2258, claude]
+* IGS PGM2 (`pgm2.c`): the MCU timer is allocated again at each reset; a reset left the driver using the freed timer and 12 sets hung [grant2258, claude]
+* Super Shanghai Dragon's Eye (`sshangha`): the DECO 146 protection chip of current MAME (`machine/decoprot.c`: its address table, XOR and mask registers, RAM banks and chip selects), so the game no longer crashes during play and is no longer flagged with unemulated protection; the bootleg `sshanghb` keeps its own map [MAMEDev, grant2258, claude]
+* Super Shanghai Dragon's Eye sound (`sshangha.c`): the sound board of current MAME: the 8 words of RAM shared by the 68000 and the Z80 (in place of a sound latch and NMI), the OKI M6295 at 0xc200, the YM2203 data port read back by the Z80 (its SSG mixer writes read the register first; without it every tone and noise channel was on, a constant hiss), and the chip levels of current MAME; no longer flagged without sound [MAMEDev, grant2258, claude]
+* 7jigen no Youseitachi (`7jigen`): its NVRAM is mapped at 0x7000-0x7fff as in current MAME; without it the generic NVRAM handler stopped the game from loading [MAMEDev, grant2258, claude]
+* Midway Seattle (`seattle.c`) and the 3dfx Voodoo (`vidhrdw/voodoo_vidhrdw.c`): save states, with the Galileo timers and PCI registers, the Voodoo registers, frame, depth and texture memory and its drawing modes; a state loaded after a reset or in a new session no longer gives a different picture (CarnEvil) [grant2258, claude]
+* Vigilante (`vigilant.c`): the scroll and background plane registers are in the save states, so a state loaded after a reset shows the right background (Buccaneers) [grant2258, claude]
+* Alpha Denshi Equites hardware (`equites.c`): the Equites video registers, the interrupt phase of the sound board and the random generator of the protection simulation are in the save states, so a state loaded after a reset plays the same sound [grant2258, claude]
+* Fire Trap (`firetrap.c`): the scroll registers, the ADPCM and interrupt state and the 8751 simulation are in the save states [grant2258, claude]
+* Blue Print (`blueprnt.c`): the tile bank, flip and the sound DIP switch latch are in the save states (Saturn) [grant2258, claude]
+* Super Speed Race (`sspeedr.c`): the car, drone and track positions are in the save states [grant2258, claude]
+* High scores (`hiscore.c`): whether the scores have been put in memory is in the save states, so a state loaded after a reset no longer gets the scores of the file written over the game's memory (Crush Roller, Mad Gear, Pole Position II, Sauro and others) [grant2258, claude]
+* Pole Position (`polepos.c`): the character colour select, road scroll, ADC channel, start lamp mask and the Pole Position II IC25 protection are in the save states [grant2258, claude]
+* Zaccaria (`zaccaria.c`): the sound board latches and the CB1 toggle are in the save states (Money Money, Jack Rabbit) [grant2258, claude]
+* Basketball (`bsktball.c`): the interrupt phase, the LED latches and the NMI enable are in the save states [grant2258, claude]
+* 6522 VIA (`machine/6522via.c`): its registers and timer state are in the save states (Beezer, Leprechaun) [grant2258, claude]
+* TMS9928A (`vidhrdw/tms9928a.c`): the chip's tables are rebuilt after a save state is loaded, and the last status is saved (Champion Boxing, Champion Pro Wrestling, Doki Doki Penguin Land, Penguin Adventure) [grant2258, claude]
+* Beezer (`beezer.c`): the scanline counter that drives the VIA CA2 and the FIRQ is in the save states [grant2258, claude]
+* Penguin Adventure (`pengadvb.c`): the slot select, the mapper banks and the 16KB RAM are in the save states [grant2258, claude]
+* Pocket Gal (`pcktgal.c`): the ADPCM data latch and the sound IRQ toggle are in the save states (Pocket Gal, Pocket Gal 2, Super Pool III) [grant2258, claude]
+* Sprint 1/2, Dominos (`sprint2.c`): the steering, gears, attract mode, dial and collision latches are in the save states [grant2258, claude]
+* Ashita no Joe (`ashnojoe.c`): the ADPCM byte, the sound latch status and the MSM5205 clock toggle are in the save states (Success Joe, Ashita no Joe) [grant2258, claude]
+* Under Fire, Chase Bombers, Ground Effects (`undrfire.c`, `groundfx.c`): the frame toggle read on the input port, the coin and port select latches and the rotation control are in the save states [grant2258, claude]
+* Vs. Raid on Bungeling Bay (`vsnes.c`): the extra 8KB RAM and the IRQ latch are in the save states [grant2258, claude]
+* X-Men 6 Players (`xmen.c`): the frame toggle read on the input port and used to pick the screen is in the save states [grant2258, claude]
+* Straight Flush (`8080bw.c`): the flag that flips on every read of the input port is in the save states [grant2258, claude]
+* Driving Force, Eight Ball Action, Porky (`pacman.c`): the column scrolls of the S2650 boards are kept and set again after a save state is loaded [grant2258, claude]
+* Imago (`fastfred.c`): the column scroll is set again after a save state is loaded, and the sprite graphics built by the sprite DMA are in the save states [grant2258, claude]
+* I, Robot (`irobot.c`): the last line of the screen is drawn from the polygon bitmap too, as in MAME, so it no longer keeps the pixels of an earlier frame [grant2258, claude, MAMEDev]
+* Rabbit (`rabbit.c`): the tilemap RAM of the 4 layers is in the save states, and the layers are redrawn after a load [grant2258, claude]
+* YM2151 (`sound/ym2151.c`): after a load the timers keep the times of the save state when the timer system loaded them, instead of being started again from the time left [grant2258, claude]
+* Save states (`mame-memory.c`, `state.c`): the automatic banks the memory system gives RAM and ROM ranges are no longer registered (they never switch, as in MAME), and a registration the save-state table refuses is logged once instead of once per entry [grant2258, claude]

@@ -521,6 +521,11 @@ void fd1094_set_window(int which, offs_t start, offs_t end, offs_t rgnoffs)
 
 void fd1094_machine_init(void)
 {
+	int i;
+
+	for (i = 1; i < 256; i++)
+		fd1094_cache[i] = NULL;
+
 	/* the hooks are cleared when the CPUs are initialised */
 	m68k_cmpild_callback = fd1094_cmpild_callback;
 	m68k_rte_callback = fd1094_rte_callback;

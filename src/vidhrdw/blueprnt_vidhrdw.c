@@ -7,6 +7,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 
@@ -85,6 +86,22 @@ WRITE8_HANDLER( blueprnt_flipscreen_w )
   the main emulation engine.
 
 ***************************************************************************/
+static void blueprnt_postload(void)
+{
+	memset(dirtybuffer, 1, videoram_size);
+}
+
+VIDEO_START( blueprnt )
+{
+	if (video_start_generic())
+		return 1;
+
+	state_save_register_int("blueprnt", 0, "gfx_bank", &gfx_bank);
+	state_save_register_int("blueprnt", 0, "flipscreen", &flipscreen);
+	state_save_register_func_postload(blueprnt_postload);
+	return 0;
+}
+
 VIDEO_UPDATE( blueprnt )
 {
 	int offs;

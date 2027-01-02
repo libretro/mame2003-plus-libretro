@@ -15,6 +15,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 
@@ -39,12 +40,25 @@ static int rear_refresh=1;
 static struct mame_bitmap *bg_bitmap;
 
 
+static void vigilant_postload(void)
+{
+	rear_refresh = 1;
+}
+
 VIDEO_START( vigilant )
 {
 	video_start_generic();
 
 	if ((bg_bitmap = auto_bitmap_alloc(512*4,256)) == 0)
 		return 1;
+
+	state_save_register_int("vigilant", 0, "horiz_scroll_low", &horiz_scroll_low);
+	state_save_register_int("vigilant", 0, "horiz_scroll_high", &horiz_scroll_high);
+	state_save_register_int("vigilant", 0, "rear_horiz_scroll_low", &rear_horiz_scroll_low);
+	state_save_register_int("vigilant", 0, "rear_horiz_scroll_high", &rear_horiz_scroll_high);
+	state_save_register_int("vigilant", 0, "rear_color", &rear_color);
+	state_save_register_int("vigilant", 0, "rear_disable", &rear_disable);
+	state_save_register_func_postload(vigilant_postload);
 
 	return 0;
 }

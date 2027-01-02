@@ -13,6 +13,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "cpu/m6502/m6502.h"
 
@@ -43,11 +44,10 @@ static WRITE8_HANDLER( pcktgal_sound_w )
 }
 
 static int msm5205next;
+static int toggle;
 
 static void pcktgal_adpcm_int(int data)
 {
-	static int toggle;
-
 	MSM5205_data_w(0,msm5205next >> 4);
 	msm5205next<<=4;
 
@@ -251,6 +251,9 @@ static MACHINE_INIT( pcktgal )
 	memory_configure_bank(2, 0, 1, rom + 0x12000, 0);
 	memory_configure_bank(2, 1, 1, rom + 0x6000, 0);
 	memory_configure_bank(3, 0, 2, memory_region(REGION_CPU2) + 0x10000, 0x4000);
+
+	state_save_register_int("pcktgal", 0, "msm5205next", &msm5205next);
+	state_save_register_int("pcktgal", 0, "toggle", &toggle);
 }
 
 static MACHINE_DRIVER_START( pcktgal )

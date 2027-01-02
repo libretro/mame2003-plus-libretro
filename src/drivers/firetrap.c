@@ -57,6 +57,7 @@ write:
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "cpu/m6502/m6502.h"
 
@@ -115,9 +116,10 @@ static READ8_HANDLER( firetrap_8751_r )
 	return i8751_return;
 }
 
+static int i8751_init_ptr;
+
 static WRITE8_HANDLER( firetrap_8751_w )
 {
-	static int i8751_init_ptr=0;
 	static const data8_t i8751_init_data[]={
 		0xf5,0xd5,0xdd,0x21,0x05,0xc1,0x87,0x5f,0x87,0x83,0x5f,0x16,0x00,0xdd,0x19,0xd1,
 		0xf1,0xc9,0xf5,0xd5,0xfd,0x21,0x2f,0xc1,0x87,0x5f,0x16,0x00,0xfd,0x19,0xd1,0xf1,
@@ -213,15 +215,15 @@ static WRITE8_HANDLER( firetrap_sound_bankselect_w )
 
 static int msm5205next;
 
+static int firetrap_adpcm_toggle;
+
 static void firetrap_adpcm_int (int data)
 {
-	static int toggle=0;
-
 	MSM5205_data_w (0,msm5205next>>4);
 	msm5205next<<=4;
 
-	toggle ^= 1;
-	if (firetrap_irq_enable && toggle)
+	firetrap_adpcm_toggle ^= 1;
+	if (firetrap_irq_enable && firetrap_adpcm_toggle)
 		cpunum_set_input_line (1, M6502_IRQ_LINE, HOLD_LINE);
 }
 
@@ -762,5 +764,17 @@ ROM_END
 
 
 
-GAME( 1986, firetrap, 0,        firetrap, firetrap, 0, ROT90, "Data East USA", "Fire Trap (US)" )
-GAME( 1986, firetpbl, firetrap, firetpbl, firetpbl, 0, ROT90, "bootleg", "Fire Trap (Japan bootleg)" )
+static DRIVER_INIT( firetrap )
+{
+	state_save_register_int("firetrap", 0, "irq_enable", &firetrap_irq_enable);
+	state_save_register_int("firetrap", 0, "nmi_enable", &firetrap_nmi_enable);
+	state_save_register_int("firetrap", 0, "i8751_return", &i8751_return);
+	state_save_register_int("firetrap", 0, "i8751_current_command", &i8751_current_command);
+	state_save_register_int("firetrap", 0, "i8751_init_ptr", &i8751_init_ptr);
+	state_save_register_int("firetrap", 0, "msm5205next", &msm5205next);
+	state_save_register_int("firetrap", 0, "adpcm_toggle", &firetrap_adpcm_toggle);
+}
+
+
+GAME( 1986, firetrap, 0,        firetrap, firetrap, firetrap, ROT90, "Data East USA", "Fire Trap (US)" )
+GAME( 1986, firetpbl, firetrap, firetpbl, firetpbl, firetrap, ROT90, "bootleg", "Fire Trap (Japan bootleg)" )

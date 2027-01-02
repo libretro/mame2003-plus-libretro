@@ -20,5 +20,10 @@ WRITE16_HANDLER( deco16_146_nitroball_prot_w );
 WRITE16_HANDLER( deco16_104_pktgaldx_prot_w );
 WRITE32_HANDLER( deco32_fghthist_prot_w );
 
+void deco146_init(UINT16 (*port_a)(void), UINT16 (*port_b)(void), UINT16 (*port_c)(void));
+void deco146_reset(void);
+UINT16 deco146_read_data(int address);
+void deco146_write_data(int address, data16_t data, data16_t mem_mask);
+
 extern data16_t *deco16_prot_ram;
 extern data32_t *deco32_prot_ram;

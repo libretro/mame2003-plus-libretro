@@ -5,6 +5,7 @@ Taito Super Speed Race video emulation
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 
 static int toggle;
 
@@ -254,6 +255,17 @@ static void draw_driver(struct mame_bitmap* bitmap, const struct rectangle* clip
 VIDEO_START( sspeedr )
 {
 	toggle = 0;
+
+	state_save_register_int("sspeedr", 0, "toggle", &toggle);
+	state_save_register_UINT32("sspeedr", 0, "driver_horz", &driver_horz, 1);
+	state_save_register_UINT32("sspeedr", 0, "driver_vert", &driver_vert, 1);
+	state_save_register_UINT32("sspeedr", 0, "driver_pic", &driver_pic, 1);
+	state_save_register_UINT32("sspeedr", 0, "drones_horz", &drones_horz, 1);
+	state_save_register_UINT32("sspeedr", 0, "drones_vert", drones_vert, 3);
+	state_save_register_UINT32("sspeedr", 0, "drones_mask", &drones_mask, 1);
+	state_save_register_UINT32("sspeedr", 0, "track_horz", &track_horz, 1);
+	state_save_register_UINT32("sspeedr", 0, "track_vert", track_vert, 2);
+	state_save_register_UINT32("sspeedr", 0, "track_ice", &track_ice, 1);
 
 	return 0;
 }

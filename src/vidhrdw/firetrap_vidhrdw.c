@@ -7,6 +7,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 
@@ -135,6 +136,10 @@ static void get_bg2_tile_info(int tile_index)
 
 ***************************************************************************/
 
+static UINT8 firetrap_scroll[4][2];
+
+static void firetrap_set_scroll(void);
+
 VIDEO_START( firetrap )
 {
 	fg_tilemap  = tilemap_create(get_fg_tile_info, get_fg_memory_offset,TILEMAP_TRANSPARENT, 8, 8,32,32);
@@ -146,6 +151,9 @@ VIDEO_START( firetrap )
 
 	tilemap_set_transparent_pen(fg_tilemap,0);
 	tilemap_set_transparent_pen(bg1_tilemap,0);
+
+	state_save_register_UINT8("firetrap", 0, "scroll", &firetrap_scroll[0][0], 4 * 2);
+	state_save_register_func_postload(firetrap_set_scroll);
 
 	return 0;
 }
@@ -176,36 +184,36 @@ WRITE8_HANDLER( firetrap_bg2videoram_w )
 }
 
 
+static void firetrap_set_scroll(void)
+{
+	tilemap_set_scrollx(bg1_tilemap,0,firetrap_scroll[0][0] | (firetrap_scroll[0][1] << 8));
+	tilemap_set_scrolly(bg1_tilemap,0,-(firetrap_scroll[1][0] | (firetrap_scroll[1][1] << 8)));
+	tilemap_set_scrollx(bg2_tilemap,0,firetrap_scroll[2][0] | (firetrap_scroll[2][1] << 8));
+	tilemap_set_scrolly(bg2_tilemap,0,-(firetrap_scroll[3][0] | (firetrap_scroll[3][1] << 8)));
+}
+
 WRITE8_HANDLER( firetrap_bg1_scrollx_w )
 {
-	static unsigned char scroll[2];
-
-	scroll[offset] = data;
-	tilemap_set_scrollx(bg1_tilemap,0,scroll[0] | (scroll[1] << 8));
+	firetrap_scroll[0][offset] = data;
+	firetrap_set_scroll();
 }
 
 WRITE8_HANDLER( firetrap_bg1_scrolly_w )
 {
-	static unsigned char scroll[2];
-
-	scroll[offset] = data;
-	tilemap_set_scrolly(bg1_tilemap,0,-(scroll[0] | (scroll[1] << 8)));
+	firetrap_scroll[1][offset] = data;
+	firetrap_set_scroll();
 }
 
 WRITE8_HANDLER( firetrap_bg2_scrollx_w )
 {
-	static unsigned char scroll[2];
-
-	scroll[offset] = data;
-	tilemap_set_scrollx(bg2_tilemap,0,scroll[0] | (scroll[1] << 8));
+	firetrap_scroll[2][offset] = data;
+	firetrap_set_scroll();
 }
 
 WRITE8_HANDLER( firetrap_bg2_scrolly_w )
 {
-	static unsigned char scroll[2];
-
-	scroll[offset] = data;
-	tilemap_set_scrolly(bg2_tilemap,0,-(scroll[0] | (scroll[1] << 8)));
+	firetrap_scroll[3][offset] = data;
+	firetrap_set_scroll();
 }
 
 

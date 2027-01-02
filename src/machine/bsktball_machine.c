@@ -5,6 +5,7 @@
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "bsktball.h"
 
@@ -24,9 +25,18 @@ WRITE8_HANDLER( bsktball_nmion_w )
 bsktball_interrupt
 ***************************************************************************/
 /* NMI every 32V, IRQ every VBLANK */
+static int i256V;
+
+void bsktball_register_state(void)
+{
+	state_save_register_int("bsktball", 0, "i256V", &i256V);
+	state_save_register_int("bsktball", 0, "LD1", &LD1);
+	state_save_register_int("bsktball", 0, "LD2", &LD2);
+	state_save_register_UINT32("bsktball", 0, "NMION", &NMION, 1);
+}
+
 INTERRUPT_GEN( bsktball_interrupt )
 {
-	static int i256V=0;
 
 	/* We mod by 8 because we're interrupting 8x per frame, 1 per 32V */
 	i256V=(i256V+1) % 8;

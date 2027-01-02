@@ -23,6 +23,7 @@
  */
 
 #include "driver.h"
+#include "state.h"
 #include "6522via.h"
 
 /*#define TRACE_VIA*/
@@ -292,6 +293,16 @@ void via_reset(void)
 
 		via[i] = v;
     }
+
+	for (i = 0; i < MAX_VIA; i++)
+		if (via[i].intf)
+		{
+			state_save_register_UINT8("via6522", i, "regs", &via[i].in_a, (UINT8 *)&via[i].ifr - (UINT8 *)&via[i].in_a + 1);
+			state_save_register_double("via6522", i, "time1", &via[i].time1, 1);
+			state_save_register_UINT8("via6522", i, "t1_active", (UINT8 *)&via[i].t1_active, 1);
+			state_save_register_double("via6522", i, "time2", &via[i].time2, 1);
+			state_save_register_UINT8("via6522", i, "t2_active", (UINT8 *)&via[i].t2_active, 1);
+		}
 }
 
 /******************* CPU interface for VIA read *******************/

@@ -78,6 +78,7 @@ typedef struct ss_module {
 } ss_module;
 
 static ss_module *ss_registry;
+static int ss_refused;
 
 typedef struct ss_func {
 	struct ss_func *next;
@@ -164,6 +165,7 @@ void state_save_reset(void)
 		m = mn;
 	}
 	ss_registry = 0;
+	ss_refused = 0;
 
 	f = ss_prefunc_reg;
 	while(f) {
@@ -217,7 +219,8 @@ static ss_entry *ss_register_entry(const char *module, int instance, const char 
 	ss_entry *e;
 	if (instance < 0 || instance >= MAX_INSTANCES)
 	{
-		log_cb(RETRO_LOG_ERROR, LOGPRE "Save state registration %s instance %d is out of range (max %d), not saved: %s\n", module, instance, MAX_INSTANCES - 1, name);
+		if (!ss_refused++)
+			log_cb(RETRO_LOG_ERROR, LOGPRE "Save state registration %s instance %d is out of range (max %d), not saved: %s (later ones not logged)\n", module, instance, MAX_INSTANCES - 1, name);
 		return NULL;
 	}
 	m = ss_get_module(module);

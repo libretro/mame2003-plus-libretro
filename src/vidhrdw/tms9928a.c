@@ -252,6 +252,8 @@ static int TMS9928A_start (const TMS9928a_interface *intf) {
 	state_save_register_UINT16 ("tms9928a", 0, "vram_latch", (UINT16*)&tms.Addr, 1);
 	state_save_register_UINT8 ("tms9928a", 0, "interrupt_line", &tms.INT, 1);
 	state_save_register_UINT8 ("tms9928a", 0, "VRAM", tms.vMem, intf->vram);
+	state_save_register_UINT8 ("tms9928a", 0, "old_status", &tms.oldStatusReg, 1);
+	state_save_register_func_postload (TMS9928A_post_load);
 
     return 0;
 }

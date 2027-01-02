@@ -14,6 +14,7 @@
 /* from vidhrdw/beezer.c */
 extern UINT8 *videoram;
 INTERRUPT_GEN( beezer_interrupt );
+VIDEO_START( beezer );
 VIDEO_UPDATE( beezer );
 WRITE8_HANDLER( beezer_ram_w );
 
@@ -104,7 +105,7 @@ static MACHINE_DRIVER_START( beezer )
 	MDRV_VISIBLE_AREA(0, 256-1, 16, 303)
 	MDRV_PALETTE_LENGTH(16)
 
-	MDRV_VIDEO_START(generic)
+	MDRV_VIDEO_START(beezer)
 	MDRV_VIDEO_UPDATE(beezer)
 
 	/* sound hardware */

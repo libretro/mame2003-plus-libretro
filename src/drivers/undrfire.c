@@ -187,6 +187,7 @@ Board contains only 29 ROMs and not much else.
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "cpu/m68000/m68000.h"
 #include "vidhrdw/generic.h"
 #include "vidhrdw/taitoic.h"
@@ -1241,6 +1242,14 @@ static READ32_HANDLER( main_cycle_r )
 	return undrfire_ram[0x4f8/4];
 }
 
+static void undrfire_register_state(void)
+{
+	state_save_register_UINT16("undrfire", 0, "coin_word", &coin_word, 1);
+	state_save_register_UINT16("undrfire", 0, "port_sel", &port_sel, 1);
+	state_save_register_int("undrfire", 0, "frame_counter", &frame_counter);
+	state_save_register_UINT16("undrfire", 0, "rotate_ctrl", undrfire_rotate_ctrl, 8);
+}
+
 DRIVER_INIT( undrfire )
 {
 	unsigned int offset,i;
@@ -1270,6 +1279,7 @@ DRIVER_INIT( undrfire )
 		gfx[offset] = (d3<<2) | (d4<<6);
 		offset++;
 	}
+	undrfire_register_state();
 }
 
 
@@ -1300,6 +1310,7 @@ DRIVER_INIT( cbombers )
 		gfx[offset] = (d3<<2) | (d4<<6);
 		offset++;
 	}
+	undrfire_register_state();
 }
 
 GAME( 1993, undrfire,  0,        undrfire, undrfire, undrfire, ROT0, "Taito Corporation Japan", "Under Fire (World)" )

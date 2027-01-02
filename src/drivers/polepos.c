@@ -211,6 +211,7 @@ Notes:
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "machine/namcoio.h"
 #include "sound/namco.h"
 #include "sound/namco52.h"
@@ -262,13 +263,13 @@ WRITE16_HANDLER( polepos_road16_vscroll_w );
 /* Pole Position II protection														 */
 /*************************************************************************************/
 
+static INT16 last_result;
+static INT8 last_signed;
+static UINT8 last_unsigned;
+
 READ16_HANDLER( polepos2_ic25_r )
 {
 	int result;
-	/* protection states */
-	static INT16 last_result;
-	static INT8 last_signed;
-	static UINT8 last_unsigned;
 
 	offset = offset & 0x1ff;
 	if (offset < 0x100)
@@ -2302,8 +2303,18 @@ ROM_END
  * Initialization routines
  *********************************************************************/
 
+static DRIVER_INIT( polepos )
+{
+	state_save_register_int("polepos", 0, "adc_input", &adc_input);
+	state_save_register_int("polepos", 0, "auto_start_mask", &auto_start_mask);
+}
+
 static DRIVER_INIT( polepos2 )
 {
+	init_polepos();
+	state_save_register_INT16("polepos2", 0, "ic25_last_result", &last_result, 1);
+	state_save_register_INT8("polepos2", 0, "ic25_last_signed", &last_signed, 1);
+	state_save_register_UINT8("polepos2", 0, "ic25_last_unsigned", &last_unsigned, 1);
 	/* note that the bootleg version doesn't need this custom IC; it has a hacked ROM in its place */
 	memory_install_read16_handler(1, ADDRESS_SPACE_PROGRAM, 0x4000, 0x5fff, 0, 0, polepos2_ic25_r);
 }
@@ -2314,19 +2325,19 @@ static DRIVER_INIT( polepos2 )
  *********************************************************************/
 
 
-GAME( 1982, polepos,    0,        polepos,    poleposa,  0,        ROT0, "Namco",                   "Pole Position (World)")
-GAME( 1982, poleposj,   polepos,  polepos,    polepos,   0,        ROT0, "Namco",                   "Pole Position (Japan)")
-GAME( 1982, poleposa1,  polepos,  polepos,    poleposa,  0,        ROT0, "Namco (Atari license)",   "Pole Position (Atari version 1)")
-GAME( 1982, poleposa1n, polepos,  polepos,    poleposa,  0,        ROT0, "Namco (Atari license)",   "Pole Position (Atari version 1 on Namco PCB)")
-GAME( 1982, poleposa2,  polepos,  polepos,    poleposa,  0,        ROT0, "Namco (Atari license)",   "Pole Position (Atari version 2)")
-GAME( 1984, topracer,   polepos,  polepos,    polepos,   0,        ROT0, "bootleg",                 "Top Racer (with MB8841 + MB8842, 1984)" ) // the NAMCO customs have been cloned on these bootlegs
-GAME( 1983, topracera,  polepos,  polepos,    polepos,   0,        ROT0, "bootleg",                 "Top Racer (with MB8841 + MB8842, 1983)" ) // the only difference between them is the year displayed on the title screen
-GAME( 1983, ppspeed,    polepos,  polepos,    polepos,   0,        ROT0, "bootleg",                 "Speed Up (Spanish bootleg of Pole Position)") // very close to topracer / topracera
+GAME( 1982, polepos,    0,        polepos,    poleposa,  polepos,  ROT0, "Namco",                   "Pole Position (World)")
+GAME( 1982, poleposj,   polepos,  polepos,    polepos,   polepos,  ROT0, "Namco",                   "Pole Position (Japan)")
+GAME( 1982, poleposa1,  polepos,  polepos,    poleposa,  polepos,  ROT0, "Namco (Atari license)",   "Pole Position (Atari version 1)")
+GAME( 1982, poleposa1n, polepos,  polepos,    poleposa,  polepos,  ROT0, "Namco (Atari license)",   "Pole Position (Atari version 1 on Namco PCB)")
+GAME( 1982, poleposa2,  polepos,  polepos,    poleposa,  polepos,  ROT0, "Namco (Atari license)",   "Pole Position (Atari version 2)")
+GAME( 1984, topracer,   polepos,  polepos,    polepos,   polepos,  ROT0, "bootleg",                 "Top Racer (with MB8841 + MB8842, 1984)" ) // the NAMCO customs have been cloned on these bootlegs
+GAME( 1983, topracera,  polepos,  polepos,    polepos,   polepos,  ROT0, "bootleg",                 "Top Racer (with MB8841 + MB8842, 1983)" ) // the only difference between them is the year displayed on the title screen
+GAME( 1983, ppspeed,    polepos,  polepos,    polepos,   polepos,  ROT0, "bootleg",                 "Speed Up (Spanish bootleg of Pole Position)") // very close to topracer / topracera
 //GAME( 1982, topracern,  polepos,  topracern,  topracern, polepos_state, empty_init,    ROT0, "bootleg",                 "Top Racer (no MB8841 + MB8842)",                       MACHINE_SUPPORTS_SAVE | MACHINE_IMPERFECT_SOUND ) // explosion sound generator missing
 
 GAME( 1983, polepos2,   0,        polepos,    polepos2/*polepos2j*/,polepos2, ROT0, "Namco",                   "Pole Position II (Japan)")
 GAME( 1983, polepos2a,  polepos2, polepos,    polepos2,  polepos2, ROT0, "Namco (Atari license)",   "Pole Position II (Atari)")
-GAME( 1983, polepos2b,  polepos2, polepos,    polepos2,  0,        ROT0, "bootleg",                 "Pole Position II (bootleg)")
+GAME( 1983, polepos2b,  polepos2, polepos,    polepos2,  polepos,  ROT0, "bootleg",                 "Pole Position II (bootleg)")
 //GAME( 1984, polepos2bi, polepos2, polepos2bi, polepos2bi,polepos_state, empty_init,    ROT0, "bootleg",                 "Gran Premio F1 (Italian bootleg of Pole Position II)", MACHINE_SUPPORTS_SAVE | MACHINE_IMPERFECT_COLORS | MACHINE_IMPERFECT_SOUND )
 //GAME( 1984, polepos2bs, polepos2, polepos2bi, polepos2bi,polepos_state, empty_init,    ROT0, "bootleg (BCN Internacional S.A.)", "Gran Premio F1 (Spanish bootleg of Pole Position II)", MACHINE_SUPPORTS_SAVE | MACHINE_IMPERFECT_COLORS | MACHINE_IMPERFECT_SOUND )
 //GAME( 1984, grally,     polepos2, polepos2bi, polepos2bi,polepos_state, empty_init,    ROT0, "bootleg (Niemer)",        "Gran Rally (Spanish bootleg of Pole Position II)", MACHINE_SUPPORTS_SAVE | MACHINE_IMPERFECT_COLORS | MACHINE_IMPERFECT_SOUND )

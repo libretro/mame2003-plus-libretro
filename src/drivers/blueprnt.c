@@ -42,6 +42,7 @@ write:
 ***************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 #include "cpu/z80/z80.h"
 
@@ -51,6 +52,7 @@ extern unsigned char *blueprnt_scrollram;
 
 PALETTE_INIT( blueprnt );
 WRITE8_HANDLER( blueprnt_flipscreen_w );
+VIDEO_START( blueprnt );
 VIDEO_UPDATE( blueprnt );
 
 
@@ -336,7 +338,7 @@ static MACHINE_DRIVER_START( blueprnt )
 	MDRV_COLORTABLE_LENGTH(128*4+8)
 
 	MDRV_PALETTE_INIT(blueprnt)
-	MDRV_VIDEO_START(generic)
+	MDRV_VIDEO_START(blueprnt)
 	MDRV_VIDEO_UPDATE(blueprnt)
 
 	/* sound hardware */
@@ -420,6 +422,12 @@ ROM_END
 
 
 
-GAME( 1982, blueprnt, 0,        blueprnt, blueprnt, 0, ROT270, "[Zilec Electronics] Bally Midway", "Blue Print (Midway)" )
-GAME( 1982, blueprnj, blueprnt, blueprnt, blueprnt, 0, ROT270, "[Zilec Electronics] Jaleco", "Blue Print (Jaleco)" )
-GAME( 1983, saturn,   0,        blueprnt, saturn,   0, ROT270, "[Zilec Electronics] Jaleco", "Saturn" )
+static DRIVER_INIT( blueprnt )
+{
+	state_save_register_int("blueprnt", 0, "dipsw", &dipsw);
+}
+
+
+GAME( 1982, blueprnt, 0,        blueprnt, blueprnt, blueprnt, ROT270, "[Zilec Electronics] Bally Midway", "Blue Print (Midway)" )
+GAME( 1982, blueprnj, blueprnt, blueprnt, blueprnt, blueprnt, ROT270, "[Zilec Electronics] Jaleco", "Blue Print (Jaleco)" )
+GAME( 1983, saturn,   0,        blueprnt, saturn,   blueprnt, ROT270, "[Zilec Electronics] Jaleco", "Saturn" )

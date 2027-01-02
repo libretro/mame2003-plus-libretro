@@ -17,6 +17,7 @@
 **************************************************************************/
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/generic.h"
 
 static struct tilemap *tilemap;
@@ -447,6 +448,16 @@ static void s2650_get_tile_info(int tile_index)
 	SET_TILE_INFO(0,code,attr & 0x1f,0)
 }
 
+static UINT8 s2650games_scroll[32];
+
+static void s2650games_postload(void)
+{
+	int i;
+	for (i = 0; i < 32; i++)
+		tilemap_set_scrolly(tilemap, i, s2650games_scroll[i]);
+	tilemap_mark_all_tiles_dirty(tilemap);
+}
+
 VIDEO_START( s2650games )
 {
 	xoffsethack = 1;
@@ -458,6 +469,8 @@ VIDEO_START( s2650games )
 
 	tilemap_set_scroll_cols(tilemap, 32);
 
+	state_save_register_UINT8("s2650games", 0, "scroll", s2650games_scroll, 32);
+	state_save_register_func_postload(s2650games_postload);
 	return 0;
 }
 
@@ -519,6 +532,7 @@ WRITE8_HANDLER( s2650games_colorram_w )
 
 WRITE8_HANDLER( s2650games_scroll_w )
 {
+	s2650games_scroll[offset & 0x1f] = data;
 	tilemap_set_scrolly(tilemap, offset, data);
 }
 

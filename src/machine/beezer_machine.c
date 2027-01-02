@@ -1,4 +1,5 @@
 #include "driver.h"
+#include "state.h"
 #include "cpu/m6809/m6809.h"
 #include "machine/6522via.h"
 
@@ -118,6 +119,7 @@ DRIVER_INIT( beezer )
 	via_config(1, &b_via_1_interface);
 	via_reset();
 	pbus = 0;
+	state_save_register_int("beezer", 0, "pbus", &pbus);
 }
 
 WRITE8_HANDLER( beezer_bankswitch_w )

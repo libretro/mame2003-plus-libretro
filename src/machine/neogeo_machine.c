@@ -99,6 +99,8 @@ MACHINE_INIT( neogeo )
 	}
 
 	neogeo_rng = 0x2345;	/* seed for the protection RNG in KOF99 onwards */
+
+	neogeo_select_bios_vectors(0,0,0);
 }
 
 

@@ -24,6 +24,7 @@
 */
 
 #include "driver.h"
+#include "state.h"
 #include "vidhrdw/tms9928a.h"
 #include "vidhrdw/generic.h"
 
@@ -286,10 +287,20 @@ static void decrypt(int region)
 		mem[i] = buf[BITSWAP24(i,23,22,21,20,19,18,17,16,15,14,13,5,11,10,9,8,7,6,12,4,3,2,1,0)];
 }
 
+static DRIVER_INIT( pengadvb2 )
+{
+	state_save_register_UINT8("pengadvb", 0, "primary_slot_reg", &primary_slot_reg, 1);
+	state_save_register_UINT8("pengadvb", 0, "ppi_port_c", &ppi_port_c, 1);
+	state_save_register_UINT8("pengadvb", 0, "megarom_bank", megarom_bank, 4);
+	state_save_register_UINT8("pengadvb", 0, "ram", ram, 0x4000);
+	state_save_register_func_postload(update_banks);
+}
+
 static DRIVER_INIT( pengadvb )
 {
 	decrypt(REGION_CPU1);
 	decrypt(REGION_USER1);
+	init_pengadvb2();
 }
 
 ROM_START( pengadvb )
@@ -315,4 +326,4 @@ ROM_START( pengadvb2 )
 ROM_END
 
 GAME( 1988, pengadvb,  0,        pengadvb, pengadvb,  pengadvb, ROT0, "bootleg (Screen)", "Penguin Adventure (bootleg of MSX version, encrypted)" )
-GAME( 1988, pengadvb2, pengadvb, pengadvb, pengadvb2, 0,        ROT0, "bootleg (Comet)", "Penguin Adventure (bootleg of MSX version, not encrypted)" )
+GAME( 1988, pengadvb2, pengadvb, pengadvb, pengadvb2, pengadvb2, ROT0, "bootleg (Comet)", "Penguin Adventure (bootleg of MSX version, not encrypted)" )

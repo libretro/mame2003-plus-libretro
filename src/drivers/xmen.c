@@ -672,6 +672,7 @@ static DRIVER_INIT( xmen )
 	   that starts without a saved EEPROM */
 	state_save_register_int("main", 0, "init eeprom count", &init_eeprom_count);
 	state_save_register_int("main", 0, "tilemap select",    &xmen6p_tilemap_select);
+	state_save_register_UINT16("main", 0, "current frame", &xmen_current_frame, 1);
 }
 
 

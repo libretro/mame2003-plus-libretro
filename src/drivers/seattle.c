@@ -41,6 +41,7 @@
 #include "machine/smc91c9x.h"
 #include "vidhrdw/voodoo.h"
 #include "inptport.h"
+#include "state.h"
 
 
 #define TIMER_CLOCK			TIME_IN_HZ(50000000)
@@ -2568,6 +2569,25 @@ static void init_common(int ioasic, int serialnum, int yearoffs)
 
 	/* copy the boot ROM into its home location */
 	memcpy(rombase, memory_region(REGION_USER1), memory_region_length(REGION_USER1));
+
+	state_save_register_UINT32("seattle", 0, "galileo_regs", galileo_regs, 0x1000/4);
+	state_save_register_UINT32("seattle", 0, "pci_bridge_regs", pci_bridge_regs, 0x40);
+	state_save_register_UINT32("seattle", 0, "pci_3dfx_regs", pci_3dfx_regs, 0x40);
+	state_save_register_UINT32("seattle", 0, "timer_count", timer_count, 4);
+	state_save_register_UINT8("seattle", 0, "timer_active", timer_active, 4);
+	state_save_register_UINT8("seattle", 0, "vblank_latch", &vblank_latch, 1);
+	state_save_register_UINT8("seattle", 0, "vblank_state", &vblank_state, 1);
+	state_save_register_UINT8("seattle", 0, "vblank_irq", &vblank_irq, 1);
+	state_save_register_UINT8("seattle", 0, "ethernet_irq", &ethernet_irq, 1);
+	state_save_register_UINT8("seattle", 0, "ethernet_irq_state", &ethernet_irq_state, 1);
+	state_save_register_UINT8("seattle", 0, "pending_analog_read", &pending_analog_read, 1);
+	state_save_register_UINT16("seattle", 0, "wheel_output_last", &wheel_output_last, 1);
+	state_save_register_INT8("seattle", 0, "wheel_force", &wheel_force, 1);
+	state_save_register_int("seattle", 0, "wheel_offset", &wheel_offset);
+	state_save_register_UINT8("seattle", 0, "wheel_calibrated", &wheel_calibrated, 1);
+	state_save_register_UINT32("seattle", 0, "sfrush_gear", &sfrush_gear, 1);
+	state_save_register_UINT32("seattle", 0, "i40_data", &i40_data, 1);
+	state_save_register_UINT32("seattle", 0, "cmos_write_enabled", &cmos_write_enabled, 1);
 
 	/* set the fastest DRC options, but strict verification */
 	mips3drc_set_options(0, MIPS3DRC_FASTEST_OPTIONS + MIPS3DRC_STRICT_VERIFY);
